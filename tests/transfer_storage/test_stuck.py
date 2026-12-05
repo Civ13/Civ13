@@ -1,0 +1,178 @@
+"""Stuck transfer report and guarded abort-stale (DESIGN 3.3/4.3, slice S3)."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sim import Node, deliver  # noqa: E402
+from tools.transfer_storage import coordinator as coord  # noqa: E402
+from tools.transfer_storage.region import IN, OUT, TransferError, abort_stale, stuck  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OLD = 16 * 60
+
+
+def pair(folder):
+    a = Node(folder, 'alpha', {'a0', 'a1'})
+    b = Node(folder, 'beta', {'b0'})
+    for x, y in ((a, b), (b, a)):
+        x.store.enroll(y.name, OUT)
+        x.store.enroll(y.name, IN)
+    return a, b
+
+
+def phase(n, tid):
+    return [r['phase'] for r in n.store.status()['active'] if r['transfer_id'] == tid]
+
+
+def age(n, tid, seconds):
+    n.store.db.execute('UPDATE phase_clock SET since = since - ? WHERE transfer_id = ?', (seconds, tid))
+
+
+class Stuck(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.a, self.b = pair(self.tmp.name)
+
+    def tearDown(self):
+        self.a.store.close()
+        self.b.store.close()
+        self.tmp.cleanup()
+
+    def test_report_rows_and_age_filter(self):
+        tid = self.a.start_transfer('beta', {'a0'})
+        self.a.save()
+        now = time.time()
+        self.assertEqual([], stuck(self.a.store, now, 60))
+        age(self.a, tid, OLD)
+        [row] = stuck(self.a.store, now, 60)
+        self.assertEqual(('Escrowed', 'beta', 'out:beta', 'T1', 1, ''),
+                         (row['phase'], row['peer'], row['channel'], row['finding'], row['peer_pending_outbox'],
+                          row['hold_reason']))
+        self.assertGreaterEqual(row['age_s'], OLD)
+
+    def test_requested_is_T2_and_abort_stale_refuses(self):
+        tid = self.a.start_transfer('beta', {'a0'})
+        age(self.a, tid, OLD)
+        self.assertEqual('T2', stuck(self.a.store, time.time(), 60)[0]['finding'])
+        r = abort_stale(self.a.store, tid, 900, time.time())
+        self.assertFalse(r['aborted'])
+        self.assertEqual(['Requested'], phase(self.a, tid))
+
+    def test_abort_stale_acts_on_aged_escrowed_and_returns_one_copy(self):
+        tid = self.a.start_transfer('beta', {'a0'})
+        self.a.save()
+        age(self.a, tid, OLD)
+        self.assertTrue(abort_stale(self.a.store, tid, 900, time.time())['aborted'])
+        for _ in range(5):
+            for n in (self.a, self.b):
+                n.run_pending()
+                n.save()
+            deliver([self.a, self.b])
+        self.assertIn('a0', self.a.live)
+        self.assertNotIn('a0', self.b.live)
+
+    def test_abort_stale_refuses_young_escrowed_and_low_min_age(self):
+        tid = self.a.start_transfer('beta', {'a0'})
+        self.a.save()
+        self.assertIn('less than', abort_stale(self.a.store, tid, 900, time.time())['refused'])
+        age(self.a, tid, OLD)
+        self.assertIn('min-age', abort_stale(self.a.store, tid, 1, time.time())['refused'])
+        self.assertEqual(['Escrowed'], phase(self.a, tid))
+
+    def test_abort_stale_refuses_commit_decided_T4(self):
+        tid = self.a.start_transfer('beta', {'a0'})
+        self.a.save()
+        deliver([self.a, self.b])
+        deliver([self.a, self.b])
+        self.assertEqual(['CommitDecided'], phase(self.a, tid))
+        age(self.a, tid, OLD)
+        self.assertEqual('T4', stuck(self.a.store, time.time(), 60)[0]['finding'])
+        self.assertFalse(abort_stale(self.a.store, tid, 900, time.time())['aborted'])
+        self.assertEqual(['CommitDecided'], phase(self.a, tid))
+
+    def test_abort_stale_refuses_incoming_and_unknown(self):
+        tid = self.a.start_transfer('beta', {'a0'})
+        self.a.save()
+        for _ in range(3):
+            deliver([self.a, self.b])
+        age(self.b, tid, OLD)
+        self.assertEqual('T5', stuck(self.b.store, time.time(), 60)[0]['finding'])
+        self.assertFalse(abort_stale(self.b.store, tid, 900, time.time())['aborted'])
+        self.assertFalse(abort_stale(self.a.store, 'nope', 900, time.time())['aborted'])
+
+    def test_crossing_prepare_leaves_one_copy(self):
+        tid = self.a.start_transfer('beta', {'a0'})
+        self.a.save()
+        deliver([self.a, self.b])  # beta Prepared, PREPARE waiting in beta's outbox
+        age(self.a, tid, OLD)
+        self.assertTrue(abort_stale(self.a.store, tid, 900, time.time())['aborted'])
+        for _ in range(6):
+            for n in (self.a, self.b):
+                n.run_pending()
+                n.save()
+            deliver([self.a, self.b])
+        self.assertEqual(1, int('a0' in self.a.live) + int('a0' in self.b.live))
+
+    def test_crossing_commit_refuses_abort_and_keeps_one_copy(self):
+        tid = self.a.start_transfer('beta', {'a0'})
+        self.a.save()
+        deliver([self.a, self.b])
+        deliver([self.a, self.b])  # PREPARE applied: COMMIT decided before the abort
+        age(self.a, tid, OLD)
+        self.assertFalse(abort_stale(self.a.store, tid, 900, time.time())['aborted'])
+        for _ in range(6):
+            for n in (self.a, self.b):
+                n.run_pending()
+                n.save()
+            deliver([self.a, self.b])
+        self.assertEqual(1, int('a0' in self.a.live) + int('a0' in self.b.live))
+        self.assertIn('a0', self.b.live)
+
+    def test_rollback_hold_is_T6_and_abort_refused(self):
+        tid = self.a.start_transfer('beta', {'a0'})
+        self.a.save()
+        age(self.a, tid, OLD)
+        self.a.store.reconcile_load('alpha-old', [], 0)
+        row = stuck(self.a.store, time.time(), 60)[0]
+        self.assertEqual('T6', row['finding'])
+        self.assertTrue(row['hold_reason'])
+        self.assertFalse(abort_stale(self.a.store, tid, 900, time.time())['aborted'])
+
+    def test_cli_stuck_and_abort_stale(self):
+        tid = self.a.start_transfer('beta', {'a0'})
+        self.a.save()
+        age(self.a, tid, OLD)
+        agent = os.path.join(ROOT, 'tools', 'transfer_storage', 'agent.py')
+
+        def run(*args):
+            out = subprocess.run([sys.executable, '-I', '-B', agent] + list(args), capture_output=True, text=True,
+                                 check=True).stdout
+            return json.loads(out.strip().splitlines()[-1])
+        self.assertEqual(tid, run('stuck', '--store', self.a.path, '--older-than', '60')['rows'][0]['transfer_id'])
+        self.assertTrue(run('abort-stale', '--store', self.a.path, '--transfer', tid, '--min-age', '900')['aborted'])
+        self.assertEqual(['AbortDecided'], phase(self.a, tid))
+
+
+class RelayErrors(unittest.TestCase):
+    def test_relay_errors_written_to_jsonl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            c = coord.Coordinator(os.path.join(tmp, 'coord.sqlite'), 'g', mainland='alpha')
+            try:
+                with mock.patch.object(c, 'regions', return_value={'alpha': ('http://127.0.0.1:1', 't')}), \
+                        mock.patch.object(coord, 'call', side_effect=OSError('down')):
+                    self.assertEqual(0, c.relay_once())
+            finally:
+                c.close()
+            with open(os.path.join(tmp, 'relay-errors.jsonl'), encoding='utf-8') as f:
+                line = json.loads(f.readline())
+            self.assertEqual(('alpha', 'OSError'), (line['region'], line['kind']))
+
+
+if __name__ == '__main__':
+    unittest.main()

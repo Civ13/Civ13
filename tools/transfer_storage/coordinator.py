@@ -494,6 +494,7 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         # Where new characters (and fallen ones with no bed keeping their home)
         # start: the mainland unless the host chose another region.
         self.start_region = start_region or mainland
+        self.relay_errors_path = os.path.join(os.path.dirname(os.path.abspath(path)), 'relay-errors.jsonl')
         self.db = sqlite3.connect(path, isolation_level=None)
         self.db.execute('PRAGMA journal_mode=WAL')
         self.db.execute('PRAGMA synchronous=FULL')
@@ -1165,6 +1166,25 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
                 except (OSError, KeyError, TypeError, ValueError):
                     continue  # A reply that did not arrive can safely be retried.
 
+    RELAY_ERRORS_MAX = 5 << 20
+
+    def relay_error(self, region, envelope, error):
+        """Keep a relay failure for the stuck report (T9): stderr plus one line
+        in relay-errors.jsonl beside the coordinator store (rotated at 5 MB)."""
+        print('relay pass failed for %s: %s' % (region, error), file=sys.stderr)
+        line = {'ts': int(time.time()), 'region': region, 'error': str(error),
+                'kind': type(error).__name__ if isinstance(error, BaseException) else 'refused'}
+        if envelope:
+            line.update({k: envelope.get(k) for k in ('step', 'sender', 'transfer_id', 'seq')})
+        try:
+            path = self.relay_errors_path
+            if os.path.exists(path) and os.path.getsize(path) > self.RELAY_ERRORS_MAX:
+                os.replace(path, path + '.1')
+            with open(path, 'a', encoding='utf-8') as f:
+                f.write(json.dumps(line, sort_keys=True) + '\n')
+        except OSError:
+            pass  # the log is advisory; the relay carries on
+
     def relay_once(self):
         """Deliver every outbox envelope once. Returns the number delivered.
         An agent that is down (restarting, say) only holds up its own envelopes
@@ -1176,7 +1196,7 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
             try:
                 answer = call(url, token, '/outbox')
             except (OSError, ValueError) as e:
-                print('relay pass failed for %s: %s' % (name, e), file=sys.stderr)
+                self.relay_error(name, None, e)
                 continue
             for envelope in (answer.get('result') or {}).get('envelopes', []):
                 target = regions.get(envelope.get('recipient'))
@@ -1199,8 +1219,10 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
                 try:
                     result = call(target[0], target[1], '/receive', {'envelope': forwarded})
                 except (OSError, ValueError) as e:
-                    print('relay pass failed for %s: %s' % (envelope.get('recipient'), e), file=sys.stderr)
+                    self.relay_error(envelope.get('recipient'), envelope, e)
                     continue
+                if not result.get('ok'):
+                    self.relay_error(envelope.get('recipient'), envelope, result.get('error'))
                 if result.get('ok'):
                     delivered += 1
                     reply = result['result'].get('reply')

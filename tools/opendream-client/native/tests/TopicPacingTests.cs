@@ -192,6 +192,11 @@ internal static class TopicPacingTests {
         }
         if (linkSkips != 0) Console.WriteLine($"SKIP: {linkSkips} linked-state controls need existing symlink support; no permissions changed.");
 
+        // Lock contention relies on Windows FileShare.None sharing violations (HRESULT 32/33). On
+        // Linux .NET maps it to advisory locks with other error codes, so these cases run on Windows only (A1).
+        var windowsLocks = OperatingSystem.IsWindows();
+        if (!windowsLocks) Console.WriteLine("SKIP: request-lock contention controls need Windows file sharing semantics.");
+        if (windowsLocks) {
         var childPath = Scope(); var childClock = new Clock(); var parentPacer = childClock.Pacer(childPath);
         parentPacer.Reserve(Target, new[] { Address });
         using (var first = StartChild(childPath)) using (var second = StartChild(childPath)) {
@@ -201,6 +206,7 @@ internal static class TopicPacingTests {
         }
         using (var held = new FileStream(Path.Combine(childPath, "requests.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             using (var blocked = StartChild(childPath)) Require(FinishChild(blocked) == "WAIT", "Existing process lock was bypassed");
+        }
 
         var wirePath = Scope(); var wireClock = new Clock(); var wirePacer = wireClock.Pacer(wirePath);
         var attempts = 0; var writes = 0;
@@ -243,6 +249,7 @@ internal static class TopicPacingTests {
             }
             Require(Wait(() => failedPacer.Check(Target)) == 137, "Failed response lost its durable reservation: " + failure);
         }
+        if (windowsLocks) {
         var contentionPath = Scope(); var contentionClock = new Clock(); var contentionPacer = contentionClock.Pacer(contentionPath);
         FileStream? competingOwner = null; var contendedWrites = 0;
         var contendedUi = new DiscoveryFixture(_ => Task.FromResult(new ServerSnapshot(new[] { verified.Status }, 0)), selected =>
@@ -273,6 +280,7 @@ internal static class TopicPacingTests {
             Require(uncachedSuccess.Status.Players == 0, "Display cache contention invalidated a fresh successful verification");
         } finally { cacheOwner?.Dispose(); }
         Require(Wait(() => successPacer.Check(Target)) == 137, "Successful cache contention lost its reservation");
+        }
 
         var invalidClock = new Clock(); var invalidPacer = invalidClock.Pacer(Scope()); var invalidAttempts = 0;
         var invalidDiscovery = new ServerDiscovery(candidate => ByondStatus.Query(candidate,
@@ -312,7 +320,7 @@ internal static class TopicPacingTests {
         }
 
         var metadataPath = Scope(); var metadataClock = new Clock(); var metadataPacer = metadataClock.Pacer(metadataPath);
-        var maximumMap = new string('é', 64); var maximumMode = new string('m', 80);
+        var maximumMap = new string('\u00e9', 64); var maximumMode = new string('m', 80);
         var metadataJson = System.Text.Json.JsonSerializer.Serialize(new { players = 10000, map_name = maximumMap,
             map_gamemode = maximumMode, map_age = new string('e', 32), game_id = new string('i', 80), round_duration_in_ticks = int.MaxValue });
         await ByondStatus.Query(Target, _ => Task.FromResult(new[] { Address }),

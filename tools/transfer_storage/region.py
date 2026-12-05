@@ -293,6 +293,68 @@ def _safehouse_forward(payloads):
     return isinstance(payload, dict) and payload.get('kind') == 'freight' and payload.get('route') == 'safehouse'
 
 
+# Stuck report (DESIGN 3.3/4.3): which finding each phase maps to.
+STUCK_FINDINGS = {(OUT, REQUESTED): 'T2', (OUT, ESCROWED): 'T1', (OUT, COMMIT_DECIDED): 'T4',
+                  (IN, COMMIT_RECEIVED): 'T5'}
+ABORT_STALE_MIN_AGE = 15 * 60
+
+
+def stuck(store, now, older_than):
+    """Active transfers that have sat in one phase for at least older_than seconds.
+
+    Read only. Rows: transfer_id, channel ("out:peer"), phase, age_s, peer,
+    peer_pending_outbox (envelopes here waiting for that peer), hold_reason,
+    finding (T1/T2/T4/T5/T6, or null). A rollback hold reports every active
+    transfer as T6, since nothing may move until an operator reviews it.
+    """
+    hold = store._meta('hold_reason')
+    rows = []
+    for direction, peer, tid, phase, since in store.db.execute(
+            'SELECT a.direction, a.peer, a.transfer_id, a.phase, c.since FROM active a '
+            'LEFT JOIN phase_clock c ON c.transfer_id = a.transfer_id ORDER BY a.direction, a.peer'):
+        age = max(0, int(now - since)) if since is not None else 0
+        if age < older_than:
+            continue
+        pending = store.db.execute('SELECT COUNT(*) FROM outbox WHERE peer = ?', (peer,)).fetchone()[0]
+        finding = 'T6' if hold.startswith('rollback') else STUCK_FINDINGS.get((direction, phase))
+        rows.append({'transfer_id': tid, 'channel': '%s:%s' % (direction, peer), 'phase': phase, 'age_s': age,
+                     'peer': peer, 'peer_pending_outbox': pending, 'hold_reason': hold, 'finding': finding})
+    return rows
+
+
+def abort_stale(store, tid, min_age, now):
+    """Guarded abort for T1. Returns {"ok", "aborted", "refused"?}.
+
+    Aborts only an outgoing transfer that is Escrowed (so the peer's PREPARE
+    has not been applied here), has been Escrowed for at least min_age
+    seconds, and whose outbox to the peer still holds only our ESCROW. Every
+    other case is refused; RegionStore.abort re-checks the phase in its own
+    transaction, and a PREPARE that crosses the ABORT leaves one copy.
+    """
+    def refuse(reason):
+        return {'ok': True, 'aborted': False, 'refused': reason, 'transfer_id': tid}
+    row = store.db.execute('SELECT a.direction, a.peer, a.phase, c.since FROM active a '
+                           'LEFT JOIN phase_clock c ON c.transfer_id = a.transfer_id WHERE a.transfer_id = ?',
+                           (tid,)).fetchone()
+    if row is None:
+        return refuse('no such active transfer')
+    direction, peer, phase, since = row
+    if direction != OUT or phase != ESCROWED:
+        return refuse('phase %s %s is not an aborted-safe Escrowed outgoing transfer' % (direction, phase))
+    if min_age < ABORT_STALE_MIN_AGE:
+        return refuse('min-age below %d s' % ABORT_STALE_MIN_AGE)
+    if since is None or now - since < min_age:
+        return refuse('escrowed for less than %d s' % min_age)
+    sent = store.db.execute('SELECT body FROM outbox WHERE direction = ? AND peer = ?', (OUT, peer)).fetchone()
+    if sent is None or json.loads(sent[0]).get('step') != 'ESCROW' or json.loads(sent[0]).get('transfer_id') != tid:
+        return refuse('outbox does not hold this escrow')
+    try:
+        store.abort(tid)
+    except TransferError as e:
+        return refuse(str(e) or type(e).__name__)
+    return {'ok': True, 'aborted': True, 'transfer_id': tid}
+
+
 class RegionStore(TrainLeaseQueue, VehicleLockQueue):
     def __init__(self, path, region_id, group_id):
         self.region = region_id
@@ -461,6 +523,23 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
             reservation TEXT NOT NULL)''')
         # Shared player records waiting for the coordinator (records.py).
         player_records.init_region(db)
+        # When each active transfer entered its phase, for the stuck report
+        # (stuck()). Kept by triggers so no phase change can forget it; rows
+        # that predate the table start their clock at the upgrade.
+        db.execute('''CREATE TABLE IF NOT EXISTS phase_clock(
+            transfer_id TEXT PRIMARY KEY, phase TEXT NOT NULL, since INTEGER NOT NULL)''')
+        db.execute('''CREATE TRIGGER IF NOT EXISTS phase_clock_insert AFTER INSERT ON active BEGIN
+            INSERT OR REPLACE INTO phase_clock VALUES (new.transfer_id, new.phase, CAST(strftime('%s','now') AS INTEGER));
+            END''')
+        db.execute('''CREATE TRIGGER IF NOT EXISTS phase_clock_update AFTER UPDATE OF phase ON active
+            WHEN new.phase IS NOT old.phase BEGIN
+            INSERT OR REPLACE INTO phase_clock VALUES (new.transfer_id, new.phase, CAST(strftime('%s','now') AS INTEGER));
+            END''')
+        db.execute('''CREATE TRIGGER IF NOT EXISTS phase_clock_delete AFTER DELETE ON active BEGIN
+            DELETE FROM phase_clock WHERE transfer_id = old.transfer_id;
+            END''')
+        db.execute('''INSERT OR IGNORE INTO phase_clock SELECT transfer_id, phase, CAST(strftime('%s','now') AS INTEGER)
+            FROM active''')
 
     def _meta(self, key):
         return self.db.execute('SELECT value FROM meta WHERE key = ?', (key,)).fetchone()[0]

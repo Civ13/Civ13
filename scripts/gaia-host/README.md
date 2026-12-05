@@ -321,6 +321,29 @@ and every Gaia start crashed on the timeout, so these rules hold:
   name nothing that runs now. Before this a restart or a killed worker left a
   region saying "another action is still running" until someone deleted the
   file, and a reused pid kept the relay or coordinator from being started.
+- **A lock names its holder and its boot.** `action.lock` holds JSON
+  `{token, pid, pid_started, boot_id, created}`, written whole to a temporary
+  file and linked into place (no empty window). A plain-token lock still reads.
+  The boot is `/proc/sys/kernel/random/boot_id` on Linux and, on Windows, an id
+  written once at host start (`serve`) to `<state_dir>/boot.json` (tmp, fsync,
+  replace) with the uptime then; reads never rewrite it, and a missing,
+  unreadable or older-boot record reads as unknown. A boot-id change alone never
+  releases a lock. Released automatically only when the holder is proven gone
+  (pid not running, or the pid now another process): the worker ended; the
+  requester gone and the lock older than `WORKER_START_SECONDS`+30 s with no
+  matching operation, or older than `WORKER_START_SECONDS` while accepted with no
+  worker; an empty lock older than 120 s. Never on age alone. Never released: a holder that cannot be
+  inspected (reported, escalated after 1 h), a plain-token lock only the wall
+  clock calls stale (escalated), any lock in a `state_dir` on a network share.
+- **diagnose and heal.** `gaia_host.py --config C diagnose [--region R]` prints
+  `{schema:1, ok, region, state_dir_local, findings:[{id, region, class, detail,
+  evidence, heal, step}]}` and changes nothing. `class` is safe,
+  bounded_retry or escalate. `heal --finding ID [--region R]` re-runs the check
+  and acts only on a safe finding: L1/L2 (stale action lock), L8 (map_saves
+  `.lk` with no listener, server pid or action), V4 (rewrite
+  `config/server-build.json` to the answering world's revision). L3, L4, L10
+  and V3 ("running X, record unverified") are escalate only. Answer:
+  `{ok, healed, refused?, finding}`, exit 1 when refused.
 - **Status files survive a reader.** Windows refuses replacing or deleting a
   file another process has open, and the launcher and host service read these
   every few seconds, so every status write and marker removal goes through

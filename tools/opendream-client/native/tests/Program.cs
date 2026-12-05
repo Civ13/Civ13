@@ -102,6 +102,7 @@ try {
         LocalHelpTests.Run(root);
         LocalTranslatorTests.Run(root);
         StartMenuShortcutTests.Run(root);
+        await ManagerWiringTests.Run(root);
         return 0;
     }
     if (args.SequenceEqual(new[] { "--presence-only" })) {
@@ -140,6 +141,7 @@ try {
     assertions += LocalHelpTests.Run(root);
     assertions += LocalTranslatorTests.Run(root);
     assertions += StartMenuShortcutTests.Run(root);
+    assertions += await ManagerWiringTests.Run(root);
     assertions += DiscordPresenceTests.Run(root);
     assertions += await DiscordSignInTests.Run(root);
     const string privateFailure = "PRIVATE https://name:password@example.test/private?token=secret\r\nINJECTED";
@@ -148,7 +150,7 @@ try {
     var requestFailure = new HttpRequestException(HttpRequestError.SecureConnectionError, privateFailure, tls);
     var safeTls = Updater.DescribeFailure(requestFailure);
     Require(safeTls.Contains("SecureConnectionError") && safeTls.Contains("AuthenticationException"), "TLS diagnostic lost nested framework classification");
-    Require(safeTls.Contains("SocketException") && safeTls.Contains("native=10054/0x00002746"), "TLS diagnostic lost actual nested socket reset code");
+    Require(safeTls.Contains("SocketException") && safeTls.Contains(OperatingSystem.IsWindows() ? "native=10054/0x00002746" : $"native={reset.NativeErrorCode}/"), "TLS diagnostic lost actual nested socket reset code");
     Require(safeTls.Contains("HRESULT=0x"), "TLS diagnostic omitted numeric HRESULT");
     Require(!safeTls.Contains("PRIVATE") && !safeTls.Contains("password") && !safeTls.Contains("token=") && !safeTls.Contains("example.test"), "TLS diagnostic leaked exception message or URL credentials");
     Require(safeTls.All(character => character is >= ' ' and <= '~'), "TLS diagnostic included injected line breaks or non-printable content");
@@ -189,6 +191,9 @@ try {
     using var linkError = new StringWriter();
     CommunityLinks.TryOpen("7", _ => throw new System.ComponentModel.Win32Exception("No browser"), linkError);
     Require(linkError.ToString().Contains("Could not open Discord") && linkError.ToString().Contains(expectedLinks[2]), "browser failure omitted usable destination");
+    // Local DreamDaemon receipts are Windows drive paths (C:/D:), which are not absolute on Linux (A1).
+    if (!OperatingSystem.IsWindows()) Console.WriteLine("SKIP: local DreamDaemon C:/D: path controls need Windows.");
+    else {
     var localHost = new LocalHostReceipt(1, 18459, 123, 456, @"C:\verified\DreamDaemon.exe",
         @"D:\isolated\civ13.dmb", new string('a', 64), new string('b', 40), "Gaia Nomads");
     LocalHostIdentity InspectLocal(int pid) => new(456, localHost.Daemon, "5.0.516.1689");
@@ -227,6 +232,7 @@ try {
     Reject(() => LocalStart(localHost, () => @"D:\BYOND-user", client: _ => false), "missing BYOND client");
     Reject(() => LocalDreamDaemon.RequireDPath(@"C:\isolated"), "C launcher root");
     Reject(() => LocalStart(localHost with { Port = 0 }, () => @"D:\BYOND-user"), "invalid local port");
+    }
     var resolverCalls = 0;
     Task<System.Net.IPAddress[]> ResolveFixture(string name) {
         Require(name == "play.valzargaming.com", "connection resolved a different hostname");

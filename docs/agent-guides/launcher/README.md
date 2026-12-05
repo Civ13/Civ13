@@ -330,3 +330,22 @@ maintenance now** runs `shard_group.py maintenance` (it only starts the detached
 line ends with LocalHosting.DescribeMaintenance (next start, a run under way, the last run's problems);
 keep its wording in step with daily_maintenance.py phases. HostSettings mirrors check_settings' default
 (on only for a live, saving group that fetches); change both together. Launcher 1.5.43.
+
+Stuck transfers (slice S3, DESIGN 3.3/4.3): `python -I -B tools/transfer_storage/agent.py stuck --store <db> --older-than <s>`
+prints one JSON line {ok, rows:[{transfer_id, channel, phase, age_s, peer, peer_pending_outbox, hold_reason, finding}]}
+(finding T1 Escrowed, T2 Requested, T4 CommitDecided, T5 CommitReceived, T6 any row under a rollback hold). Phase ages
+come from the store's phase_clock table (triggers on active; rows older than the upgrade start at the upgrade).
+`abort-stale --store <db> --transfer <id> --min-age <s>` aborts only an outgoing Escrowed transfer aged >= min-age
+(min-age floor 900 s) whose outbox still holds its ESCROW; anything else returns aborted:false with "refused" and the
+manager escalates. The coordinator also appends relay failures to relay-errors.jsonl beside coordinator.sqlite (T9).
+
+2026-12-05 - Manager wiring (slice S5, DESIGN 2-3): ManagerWiring.cs compiles tools/server-management/Manager into the
+launcher. ManagerSession takes manager.lock exactly once and drives ReconcileLoop.Tick itself; never call
+ReconcileLoop.RunAsync from the launcher (it takes the lock again and throws). `Civ13.exe --manage [--once] [--root <dir>]`
+exits 0 ran, 2 no control.group, 3 another manager holds the lock; the window hosts the same session or only views
+state.json. Records live in <state_dir>/manager, where state_dir is the group config's state_dir, else its root;
+transfer stores are <root>/<region>/data/shard-host/transfers.sqlite. LocalHostRunner runs only the configured
+gaia_host.py and shard_group.py, and tools/transfer_storage/agent.py (beside shard_group's checkout) only for stuck and
+abort-stale. Command files go through Manager Commands.Send; run_fix takes only ReconcileLoop.OperatorFixes and a region;
+ack carries the escalation's since. ManagerAdvice may only make a verdict stricter (unknown id or escalate class shows
+NeedsYou). Tests: tests/ManagerWiringTests.cs runs --manage --once against the real Playbook with fake scripts.

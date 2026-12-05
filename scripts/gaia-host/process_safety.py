@@ -241,6 +241,106 @@ def identity(pid):
         return None
 
 
+def windows_uptime_ms():
+    k = ctypes.windll.kernel32
+    k.GetTickCount64.restype = ctypes.c_ulonglong
+    return int(k.GetTickCount64())
+
+
+def read_boot_record(state_dir):
+    """The stored {'boot_id', 'uptime_ms'} record, None when missing, False when unreadable."""
+    import json
+    try:
+        record = json.loads((Path(state_dir) / 'boot.json').read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return False
+    if isinstance(record, dict) and isinstance(record.get('boot_id'), str) and record['boot_id'] \
+            and type(record.get('uptime_ms')) is int:
+        return record
+    return False
+
+
+def boot_id(state_dir=None):
+    """An identity of this boot of the machine that a wall-clock step cannot change, or None
+    when it is unknown. Only reads; never invents an id.
+
+    Linux: /proc/sys/kernel/random/boot_id. Windows: the id record_boot() stored in
+    <state_dir>/boot.json at host start, trusted only while the uptime has not gone below the
+    uptime it was stored at. A missing, unreadable or older-boot record answers None
+    ('unknown'). Callers never release a lock on a boot id alone (see gaia_host.holder_dead)."""
+    try:
+        if os.name != 'nt':
+            value = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+            return value or None
+        if state_dir is None:
+            return None
+        record = read_boot_record(state_dir)
+        if not record or record['uptime_ms'] > windows_uptime_ms():
+            return None
+        return record['boot_id']
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
+def record_boot(state_dir):
+    """Windows, once at host start: store a new boot id when there is none or the stored one
+    is from an earlier boot (uptime went down). An existing record that cannot be read is
+    left alone (a read error must not mint a new id). Written whole: tmp, fsync, replace."""
+    if os.name != 'nt':
+        return boot_id(state_dir)
+    try:
+        import json
+        import secrets
+        uptime = windows_uptime_ms()
+        record = read_boot_record(state_dir)
+        if record is False:
+            return None
+        if record and record['uptime_ms'] <= uptime:
+            return record['boot_id']
+        value = secrets.token_hex(16)
+        Path(state_dir).mkdir(parents=True, exist_ok=True)
+        path = Path(state_dir) / 'boot.json'
+        temporary = path.with_name('boot.%d.tmp' % os.getpid())
+        with open(temporary, 'w', encoding='utf-8') as handle:
+            handle.write(json.dumps({'boot_id': value, 'uptime_ms': uptime}))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+        return value
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
+NETWORK_FILESYSTEMS = ('nfs', 'nfs4', 'cifs', 'smb3', 'smbfs', 'fuse.sshfs', '9p', 'afs', 'davfs')
+
+
+def path_is_local(path):
+    """False for a folder on a network share (UNC path, mapped network drive, NFS/SMB mount),
+    True for a local disk, None when unknown. O_EXCL and mtimes are not trustworthy on a share (L10)."""
+    try:
+        text = str(path)
+        if text.startswith('\\\\') or text.startswith('//'):
+            return False
+        if os.name == 'nt':
+            drive = os.path.splitdrive(os.path.abspath(text))[0]
+            if not drive:
+                return None
+            kind = ctypes.windll.kernel32.GetDriveTypeW(drive + '\\')
+            return None if kind in (0, 1) else kind != 4  # DRIVE_REMOTE
+        best, kind = '', None
+        target = os.path.realpath(text)
+        for line in Path('/proc/mounts').read_text().splitlines():
+            fields = line.split()
+            if len(fields) >= 3 and (target == fields[1] or target.startswith(fields[1].rstrip('/') + '/')) \
+                    and len(fields[1]) >= len(best):
+                best, kind = fields[1], fields[2]
+        return None if kind is None else kind.lower() not in NETWORK_FILESYSTEMS
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
 def running_in_session(image, session=None):
     """True/False whether a process named image runs in the logon session (this process's
     session by default), or None when that cannot be told. Windows only; None elsewhere."""
