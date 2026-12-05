@@ -15,6 +15,8 @@ checks it at the start and again after the wait, and pays only then.
 from pathlib import Path
 import json
 import re
+import subprocess
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -207,6 +209,16 @@ class CraftNeeds(unittest.TestCase):
         self.assertIn('for (var/obj/item/I in T)', candidates)
         self.assertIn('if (craft_nearby_loose_item(H, I))', candidates)
         self.assertNotIn('get_contents', candidates)
+
+    def test_tool_handle_sheets_match_their_script(self):
+        done = subprocess.run([sys.executable, str(ROOT / 'tests/sprites/create_tool_handle.py'), '--check'], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr + 'rerun tests/sprites/create_tool_handle.py')
+        misc = (ROOT / 'code/game/objects/items/weapons/material/misc.dm').read_text(encoding='utf-8', errors='ignore').replace('\r', '')
+        handle = misc.split('/obj/item/weapon/material/handle\n', 1)[1].split('\n/', 1)[0]
+        for needle in ("icon = 'icons/obj/tool_handle.dmi'", 'icon_state = "handle"', 'item_state = "handle"',
+                       "slot_l_hand_str = 'icons/mob/items/lefthand_tool_handle.dmi'", "slot_r_hand_str = 'icons/mob/items/righthand_tool_handle.dmi'",
+                       "icon_override = 'icons/mob/tool_handle_worn.dmi'", 'item_state_slots = list(slot_shoulder_str = "handle_shoulder")'):
+            self.assertIn(needle, handle)
 
 
 if __name__ == '__main__':
