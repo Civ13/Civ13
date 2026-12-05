@@ -352,7 +352,12 @@ class Bridge(unittest.TestCase):
         self.assertLess(body.index('if(isnull(ledger_base))'), body.index('loaded_capture.Copy()'))
         saved = proc(BRIDGE, '/datum/transfer_bridge/proc/saved')
         self.assertEqual(saved.splitlines()[1].strip(), 'set waitfor = FALSE')
-        self.assertIn('if(isnull(ledger_base) || capture["ledger_seq"] > ledger_base) return', saved)
+        report = proc(BRIDGE, '/datum/transfer_bridge/proc/report_completed_save')
+        self.assertIn('if(isnull(ledger_base) || capture["ledger_seq"] > ledger_base) return', report)
+        self.assertIn('train_arrival_saved()', saved)
+        self.assertNotIn('train_arrival_saved()', report)
+        self.assertIn('report_completed_save(ship_placement_capture, null)',
+                      proc(BRIDGE, '/datum/transfer_bridge/proc/poll_once'))
 
 
 

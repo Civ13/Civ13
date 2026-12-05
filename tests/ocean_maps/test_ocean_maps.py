@@ -234,9 +234,13 @@ class ShipEdgeCrossingTests(unittest.TestCase):
         ok = dm_body(edge, '/proc/sea_edge_payload_ok(list/P)')
         self.assertIn('E.len == 2', ok)
         self.assertIn('islist(P["ship"])', ok)
-        arrival = dm_body(read('code/modules/naval/ship_crossing.dm'), '/proc/sea_crossing_arrival_turf(list/P, incoming)')
-        self.assertIn('sea_edge_anchorage(offsets, P["sea_edge"], P["from"], hold, upper)', arrival)
-        self.assertLess(arrival.index('sea_edge_anchorage'), arrival.index('sea_crossing_anchorage(offsets, sides, hold, upper)'))
+        ship = read('code/modules/naval/ship_crossing.dm')
+        arrival = dm_body(ship, '/proc/sea_crossing_arrival_turf(list/P, incoming)')
+        self.assertIn('sea_crossing_arrival_anchorage(R, P, incoming)', arrival)
+        search = dm_body(ship, '/proc/sea_crossing_arrival_anchorage(list/R, list/P, incoming, intact = FALSE)')
+        self.assertIn('sea_edge_anchorage(offsets, P["sea_edge"], P["from"], hold, upper)', search)
+        self.assertLess(search.index('sea_edge_anchorage'),
+                        search.index('sea_crossing_anchorage(offsets, sides, hold, upper)'))
 
     def test_only_a_seaworthy_crewed_ship_sails_on_and_only_when_switched_on(self):
         edge = read('code/modules/naval/ship_edge_crossing.dm')

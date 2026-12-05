@@ -1,5 +1,6 @@
 """Crash and retry tests for the SQLite transfer store (phase 1 of
 tools/server-management/TRANSFER-STORAGE-SQLITE.md)."""
+import json
 import os
 import random
 import sys
@@ -71,6 +72,111 @@ class Basics(unittest.TestCase):
         self.assertEqual({tid: ['']}, st['pending_kinds'])
         settle(self.a, self.b)
         self.assertEqual({}, self.b.store.status()['pending_kinds'])
+
+    def committed_ship(self):
+        payloads = [
+            json.dumps({'kind': 'character', 'owner': 'pilot', 'from': 'alpha', 'voyage': 'v1',
+                        'ship': {'v': 2, 'tiles': [[0, 0, 'wood']], 'upper': [[0, 0, 'wood']]}}),
+            json.dumps({'kind': 'character', 'owner': 'passenger', 'from': 'alpha', 'voyage': 'v1'}),
+        ]
+        tid, _ = self.a.store.begin_escrow('beta', payloads, fast=True)
+        for _ in range(3):
+            deliver([self.a, self.b])
+        return tid, self.b.store.pending_ship_footprint(tid)['manifest_hash'], payloads
+
+    def test_ship_claim_retries_and_only_a_durable_save_sends_the_receipt(self):
+        tid, manifest, payloads = self.committed_ship()
+        b = self.b.store
+        nonce = '1' * 32
+        epoch = self.b.store.pending_ship_import_attempt(tid)['load_epoch']
+        with self.assertRaises(TransferError):
+            b.claim_ship_import(tid, '0' * 64, 1, nonce, epoch)
+        effect, received = b.claim_ship_import(tid, manifest, 1, nonce, epoch)
+        self.assertEqual(payloads, received)
+        self.assertEqual((effect, payloads), b.claim_ship_import(tid, manifest, 1, nonce, epoch))
+        for repeat in (1, 2):
+            with self.assertRaises(TransferError):
+                b.claim_ship_import(tid, manifest, repeat, '2' * 32, epoch)
+        with self.assertRaises(TransferError):
+            b.begin_import(tid, fast=True)
+        self.assertEqual([], b.replay())
+        self.assertFalse(any(row['step'] == 'IMPORTED' for row in b.outbox()))
+        seq = b.report_save('save-hull', [effect], b.ledger_seq())
+        self.assertTrue(any(row['step'] == 'IMPORTED' for row in b.outbox()))
+        self.assertEqual(seq, b.report_save('save-hull', [effect], seq - 1))
+        self.assertFalse(b.release_ship_import(tid, manifest, 1, nonce))
+        self.assertEqual(seq, b.reconcile_load('save-hull', [effect], seq - 1))
+        self.assertFalse(b.release_ship_import(tid, manifest, 1, nonce))
+
+    def test_ship_claim_release_and_load_cannot_revive_old_witness(self):
+        tid, manifest, _ = self.committed_ship()
+        nonce = '1' * 32
+        epoch = self.b.store.pending_ship_import_attempt(tid)['load_epoch']
+        effect, _ = self.b.store.claim_ship_import(tid, manifest, 1, nonce, epoch)
+        self.assertFalse(self.b.store.release_ship_import(tid, manifest, 1, '2' * 32))
+        self.assertTrue(self.b.store.release_ship_import(tid, manifest, 1, nonce))
+        with self.assertRaises(TransferError):
+            self.b.store.begin_import(tid, fast=True)
+        with self.assertRaises(TransferError):
+            self.b.store.claim_ship_import(tid, manifest, 1, nonce, epoch)
+        self.assertEqual(manifest, self.b.store.pending_ship_footprint(tid)['manifest_hash'])
+        second, _ = self.b.store.claim_ship_import(tid, manifest, 2, '2' * 32, epoch)
+        self.assertNotEqual(effect, second)
+        self.b.save()  # This save does not include the second placement attempt.
+        self.b.crash()
+        with self.assertRaises(TransferError):
+            self.b.store.claim_ship_import(tid, manifest, 2, '2' * 32, epoch)
+        epoch = self.b.store.pending_ship_import_attempt(tid)['load_epoch']
+        third, _ = self.b.store.claim_ship_import(tid, manifest, 3, '3' * 32, epoch)
+        self.assertFalse(self.b.store.release_ship_import(tid, manifest, 2, '2' * 32))
+        seq = self.b.store.ledger_seq()
+        # A delayed save report listing an earlier canceled effect cannot
+        # acknowledge the replacement attempt.
+        self.b.store.report_save('late-canceled-effect', [effect], seq)
+        self.assertFalse(any(row['step'] == 'IMPORTED' for row in self.b.store.outbox()))
+        self.b.store.report_save('completed-placement', [third], seq + 1)
+        self.assertTrue(any(row['step'] == 'IMPORTED' for row in self.b.store.outbox()))
+
+    def test_ship_claim_prepared_before_reload_cannot_strand_a_late_request(self):
+        tid, manifest, payloads = self.committed_ship()
+        b = self.b.store
+        self.b.save()
+        attempt = b.pending_ship_import_attempt(tid)
+        b.reconcile_load(b.status()['confirmed_generation'], [], b.ledger_seq())
+        with self.assertRaisesRegex(TransferError, 'predates current world load'):
+            b.claim_ship_import(tid, manifest, 1, '1' * 32, attempt['load_epoch'])
+        current = b.pending_ship_import_attempt(tid)
+        self.assertEqual(1, current['next_attempt'])
+        self.assertNotEqual(attempt['load_epoch'], current['load_epoch'])
+        self.assertEqual(payloads, b.claim_ship_import(tid, manifest, 1, '2' * 32, current['load_epoch'])[1])
+
+    def test_uncredited_ship_and_crew_can_wait_through_a_destination_restart(self):
+        # Simulate a destination choosing not to call /import while it has
+        # nowhere to build the ship. This tests only the store, not placement.
+        payloads = [
+            json.dumps({'kind': 'character', 'owner': 'pilot', 'voyage': 'v1',
+                        'ship': {'tiles': [[0, 0]], 'upper': [[0, 0]], 'wiring': ['lead']}}),
+            json.dumps({'kind': 'character', 'owner': 'passenger', 'voyage': 'v1'}),
+        ]
+        tid, _ = self.a.store.begin_escrow('beta', payloads, fast=True)
+        for _ in range(3):
+            deliver([self.a, self.b])
+        rng = random.Random(8808)
+        for _ in range(2):
+            self.assertEqual([tid], self.b.store.status()['pending_transfers'])
+            self.assertEqual([], self.b.store.replay())
+            self.assertTrue(any(row['transfer_id'] == tid for row in self.a.store.status()['active']))
+            self.assertFalse(any(row['step'] == 'IMPORTED' for row in self.b.store.outbox()))
+            self.b.save()
+            self.b.crash()
+            deliver([self.a, self.b], duplicate=1.0, rng=rng)
+        effect, received = self.b.store.begin_import(tid, fast=True)
+        self.assertEqual(payloads, received)
+        self.assertEqual([effect], [row['effect_id'] for row in self.b.store.replay()])
+        with self.assertRaises(TransferError):
+            self.b.store.begin_import(tid, fast=True)
+        deliver([self.a, self.b], duplicate=1.0, rng=rng)
+        self.assertFalse(self.a.store.status()['active'])
 
     def test_payload_kinds_reads_json_object_kinds(self):
         import json

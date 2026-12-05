@@ -646,7 +646,7 @@ var/global/list/agent_departures = list()
 	if (!account)
 		return
 	for (var/mob/living/human/H in human_mob_list)
-		if (H.persistence_owner_ckey != account || H.client || H.key || H.stat == DEAD || QDELETED(H) || agent_characters[H])
+		if (H.pending_ship_arrival_save || H.persistence_owner_ckey != account || H.client || H.key || H.stat == DEAD || QDELETED(H) || agent_characters[H])
 			continue
 		var/owned = 0
 		for (var/mob/M in agent_characters)

@@ -359,7 +359,7 @@
 /map_storage/proc/return_player_eligible(mob/living/human/H, account)
 	var/list/registered = persistence_restored_bodies[account]
 	if(registered && registered.len && (registered.len != 1 || registered[1] != H)) return FALSE
-	return H && H.persistence_owner_ckey == account && !H.gc_destroyed && !H.gcDestroyed && H.stat != DEAD && !H.client && !H.key && get_turf(H)
+	return H && !H.pending_ship_arrival_save && H.persistence_owner_ckey == account && !H.gc_destroyed && !H.gcDestroyed && H.stat != DEAD && !H.client && !H.key && get_turf(H)
 
 // A player who chose to sleep stays asleep on reconnect until they use Wake Up.
 // The refresh loop did not survive the save, so restart it here.

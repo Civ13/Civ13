@@ -332,20 +332,25 @@
 			else
 				line = 3 - O[1]
 	along = round(along)
-	for (var/depth = 0, depth <= SEA_EDGE_DEPTH, depth += 2)
-		for (var/off = 0, off <= SEA_EDGE_SEARCH, off += 2)
-			for (var/sign in list(1, -1))
-				if (!off && sign < 0)
+	// Keep the normal search cheap. If it misses, check the skipped coordinates
+	// within the same bounds before an otherwise viable hull is sent to salvage.
+	for (var/step = 2, step >= 1, step--)
+		for (var/depth = 0, depth <= SEA_EDGE_DEPTH, depth += step)
+			for (var/off = 0, off <= SEA_EDGE_SEARCH, off += step)
+				if (step == 1 && !(depth % 2) && !(off % 2))
 					continue
-				var/a = along + off * sign
-				var/l = line + depth * out
-				var/x = (side == "north" || side == "south") ? a : l
-				var/y = (side == "north" || side == "south") ? l : a
-				if (x + O[1] < 1 || y + O[2] < 1 || x + O[3] > world.maxx || y + O[4] > world.maxy)
-					continue
-				var/turf/P = locate(x, y, z)
-				if (P && sea_crossing_water(P) && sea_crossing_fits(offsets, x, y, z, hold, upper))
-					return P
+				for (var/sign in list(1, -1))
+					if (!off && sign < 0)
+						continue
+					var/a = along + off * sign
+					var/l = line + depth * out
+					var/x = (side == "north" || side == "south") ? a : l
+					var/y = (side == "north" || side == "south") ? l : a
+					if (x + O[1] < 1 || y + O[2] < 1 || x + O[3] > world.maxx || y + O[4] > world.maxy)
+						continue
+					var/turf/P = locate(x, y, z)
+					if (P && sea_crossing_water(P) && sea_crossing_fits(offsets, x, y, z, hold, upper))
+						return P
 	return null
 
 #undef SEA_EDGE_BAND

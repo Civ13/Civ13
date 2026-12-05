@@ -228,6 +228,16 @@ class PointerContracts(unittest.TestCase):
         self.assertFalse(f.backend(f.store, 'load'))
         self.assertEqual(f.save_results, [])
 
+    def test_partial_ship_placement_blocks_save_but_allows_checkpoint_reload(self):
+        from test_guard import Fixture
+        f = Fixture()
+        f.store.ship_placement_fault = True
+        self.assertIsNone(f.begin(f.store, 'save'))
+        self.assertEqual(f.save_results, [])
+        load = f.begin(f.store, 'load')
+        self.assertIsNotNone(load)
+        load.finish(False)
+
     def test_alert_counts_only_admitted_save_backend_and_uses_existing_sinks(self):
         source = read(FUNCTIONS)
         backend = extract(source, '/map_storage/proc/run_world_operation')

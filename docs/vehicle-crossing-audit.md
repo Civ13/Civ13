@@ -115,6 +115,26 @@ record on return. Include rollback checks on both sides of the source
 removal and destination import checkpoints before enabling keyed handoffs
 between independent stores.
 
+
+### Linked-edge ship anchorage and blocked arrivals
+
+The linked-edge search checks the existing two-tile grid and then the skipped
+positions. This allows a wired hull to use a fitting berth one tile away.
+
+With the updated game and transfer agent, a committed inbound ship stays in
+transit with its crew and cargo while no berth fits every deck and hold.
+A main-deck-only hull only needs water that fits that deck, even with wiring.
+The world retries during its normal transfer poll. It validates the whole group and commissions the
+hull before applying the placement effect. The destination save has to include
+that exact placement attempt before the agent reports arrival and queues the
+passengers' destination home. An interrupted, unsaved placement can retry
+after the destination reloads; requests queued before that reload cannot claim
+placement afterward. A released witness cannot record an arrival.
+
+The managed path does not change how a refusal sends a ship back to its source,
+and older transfer agents still use the legacy behavior. Test a blocked
+crossing and a retry on two running regions before any live rollout.
+
 ## Commissioned submarine wiring
 
 The surfaced route may carry a built steel hull's wired diving station.
@@ -124,7 +144,5 @@ the hull, verifies the connections and then dives and refills on the
 destination layout. This does not add direct travel to pen-built
 submarines or allow a commissioned hull to travel while submerged.
 
-Still open: if no surface anchorage accepts a hull's full footprint, the
-current arrival path may put its cargo ashore and discard the hull after
-source departure. A blocked wired deck test must show either intact
-admission or recoverable return, not a flattened circuit or destroyed hull.
+The save-backed inbound placement applies to surfaced hulls carried in the
+same ship manifest. Pen-built submarines and legacy return paths are separate.
