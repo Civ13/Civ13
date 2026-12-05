@@ -335,6 +335,8 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		R.pixel_x = round(p[1] - 16) - pixel_x
 		R.pixel_y = round(p[2] - 16) - pixel_y
 		overlays += R
+	// Worn wheels and harness (craft/vehicle_upkeep.dm).
+	refresh_upkeep_overlays(TRUE)
 
 /obj/structure/vehicle/carriage/update_icon()
 	dir = facing

@@ -124,6 +124,21 @@ var/body_runtime_error = FALSE
 	var/datum/vehicle_jobs/single/CQ = new(null, null, C)
 	body_check(C.upkeep_job("wheel", CQ) == "wood or planks" && C.upkeep_job("harness", CQ) == "nothing to mend", "carriage jobs name what they need")
 
+	// Worn looks drawn on the vehicles.
+	C.refresh_upkeep_overlays()
+	body_check(C.upkeep_worn_key == "carriage_wheels_worn" && length(C.upkeep_worn_overlays) == 1, "worn carriage wheels show on the carriage ([C.upkeep_worn_key])")
+	C.upkeep_restore("wheel")
+	C.upkeep_restore("axle")
+	body_check(!length(C.upkeep_worn_overlays), "a mended running gear drops the worn look")
+	var/list/worn_states = icon_states('icons/obj/vehicles/vehicle_upkeep.dmi')
+	var/list/worn_big = icon_states('icons/obj/vehicles/vehicle_upkeep96.dmi')
+	body_check(("bike_wheels_worn" in worn_states) && ("bike_chain_worn" in worn_states) && ("bike_frame_worn" in worn_states) && ("moto_wheels_worn" in worn_states) && ("moto_tank_leak" in worn_states), "every small worn look has a sprite")
+	body_check(("carriage_wheels_worn" in worn_big) && ("carriage_harness_worn" in worn_big), "every carriage worn look has a sprite")
+	var/obj/structure/vehicle/motorcycle/LM = new(locate(12, 12, 1))
+	LM.tank_leak = TRUE
+	LM.refresh_upkeep_overlays()
+	body_check(LM.upkeep_worn_key == "moto_tank_leak", "a leaking tank drips on the motorcycle")
+
 	// Raft and boat: shown and called.
 	var/obj/structure/vehicle/raft/R = new(locate(8, 8, 1))
 	R.health = 10
