@@ -24,3 +24,29 @@ while a vehicle stands still and nothing breaks at random.
   `parts_attackby()` and `condition_examine()`. The welding repairs in
   `frame.dm` and `movement.dm` now go through `weld_mend()`.
 - Probe: `tests/vehicle_wear/probe.dm`.
+
+## Part 2: doors, glass and panels (`modular_vehicles/vehicle_body_parts.dm`)
+
+Plain walls (`c_wall`, `c_thin`), doors (`c_door`, `c_windoweddoor`) and glass
+(windows, windshields) on a land vehicle are bolt-on parts. Armour, `sub_`,
+`boat_` and a model's own `*_frame` hull sections are not.
+
+- **Off:** a wrench on a frame with an axis; pick the side; 4 s (mechanic
+  trade time). A locked vehicle (`has_door_lock()` and not unlocked) unbolts
+  only from inside (`door_inside()`). The part comes away as an item that
+  keeps the wall list (type, health) and `full`, what it held new.
+- **On:** hold the part with a wrench in the other hand and use it on a frame
+  with an open outer side (no wall, not facing another frame of the same
+  vehicle); 4 s. A bare frame from a vehicle sheet gets its body this way.
+- **Benefits follow the wall:** a door gives cover, keeps weather out and is
+  the only thing the vehicle's lock works on (`opening_walls()`); with no door
+  on a side there is no lock and no cover there. Glass stops light shots and
+  lets you see out; a panel is cover with no view.
+- **Crafting** (steel or glass, Automobiles): car body panel 2 steel, car door
+  3 steel, car window 2 glass, windshield 3 glass, glazed car door 3 glass.
+- **Art:** `icons/obj/vehicles/vehicle_maintenance.dmi` by Fable 5.2 from
+  `tests/sprites/create_vehicle_maintenance.py`: the five loose parts, a car
+  battery, headlight, screw and hydraulic jacks, and overlays for a holed
+  tank (`fuel_leak`), worn wheels and tracks (`wheel_worn`, `track_worn`,
+  four directions, drawn on the wheel below 60) and a jacked corner.
+- Probe: `tests/vehicle_body_parts/probe.dm`.

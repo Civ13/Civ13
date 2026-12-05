@@ -1,0 +1,648 @@
+"""Hand-placed 32px art for component-level vehicle maintenance: loose car
+body parts (panel, door, glazed door, window, windshield), a car battery, a
+headlight, a screw jack and a hydraulic jack, plus four overlays (fuel leak,
+worn wheel, worn track, jacked corner).
+
+Every pixel is placed by this script (Pillow only) from the palette of the
+car states of icons/obj/vehicles/vehicleparts.dmi: the body greys of c_wall /
+c_door, the tinted glass of c_window / c_windshield, the blue-black rubber of
+wheel_t_dark and the olive drab of the fueltank states. No external or
+generated artwork. Lit from the upper left, objects ringed with a dark
+outline like the car doors.
+
+"wheel_worn" and "track_worn" have four directions (S, N, E, W) because the
+sprites they lie over, "wheel_t_dark" and "tracks", do: S/N is the tread seen
+end on, E/W the side view. Every other state has one direction.
+
+    python3 create_vehicle_maintenance.py --out <dir> [--repo <Civ13 checkout>]
+
+writes <dir>/vehicle_maintenance.dmi and <dir>/preview.png. With --repo the
+preview also shows each overlay on the existing sprite it is meant for.
+Released under Civ13 AGPL-3.0.
+"""
+import argparse
+import math
+import re
+from pathlib import Path
+from PIL import Image, ImageDraw, PngImagePlugin
+
+COLUMNS = 5
+
+# car body steel (c_wall, c_door): glint, lit, face, inner edge, mid, outline, door outline
+B_GL, B_LI, B_FA, B_IN, B_MD, B_OL, B_DK = ((214, 214, 214), (189, 189, 189), (160, 160, 160),
+                                            (142, 142, 142), (113, 115, 117), (84, 84, 84), (43, 43, 43))
+BLACK = (26, 26, 26)
+# glass (c_window / c_windshield tint, a little more solid for a loose pane)
+GLASS, GLASS_D, GLINT, GLINT2 = (24, 42, 42), (8, 18, 18), (74, 104, 104), (128, 158, 158)
+GLASS_A = 205
+# rubber and battery case (wheel_t_dark)
+R = [(12, 14, 15), (18, 22, 23), (29, 34, 36), (48, 54, 57), (77, 87, 92)]
+# olive drab (fueltank)
+OD = [(38, 38, 38), (57, 56, 51), (74, 73, 66), (86, 85, 78), (98, 97, 87)]
+LEAD = [(176, 176, 172), (124, 124, 122)]
+RED, RED_D = (168, 50, 42), (112, 34, 30)
+LENS = [(255, 250, 222), (230, 226, 196), (198, 194, 164), (160, 156, 132)]
+FUEL, FUEL_E, SHEEN, SHEEN2 = (104, 78, 30), (60, 43, 16), (186, 156, 76), (232, 210, 136)
+RUST = (120, 76, 44)
+CORD = (150, 132, 100)
+
+
+class Frame:
+    def __init__(self):
+        self.px = {}
+
+    def put(self, x, y, c, a=255):
+        if 0 <= x < 32 and 0 <= y < 32:
+            self.px[(x, y)] = (c[0], c[1], c[2], a)
+
+    def pts(self, c, *points, a=255):
+        for x, y in points:
+            self.put(x, y, c, a)
+
+    def rect(self, x0, y0, x1, y1, c, a=255):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                self.put(x, y, c, a)
+
+    def hline(self, x0, x1, y, c, a=255):
+        self.rect(x0, y, x1, y, c, a)
+
+    def vline(self, x, y0, y1, c, a=255):
+        self.rect(x, y0, x, y1, c, a)
+
+    def line(self, x0, y0, x1, y1, c, a=255):
+        n = max(abs(x1 - x0), abs(y1 - y0), 1)
+        for i in range(n + 1):
+            self.put(round(x0 + (x1 - x0) * i / n), round(y0 + (y1 - y0) * i / n), c, a)
+
+    def tint(self, c, *points, a=255):
+        for p in points:
+            if p in self.px:
+                self.put(p[0], p[1], c, a)
+
+    def rim(self, c):
+        """Recolour the outermost drawn pixels (an inner border)."""
+        for (x, y) in [p for p in self.px
+                       if any(n not in self.px for n in ((p[0] - 1, p[1]), (p[0] + 1, p[1]),
+                                                         (p[0], p[1] - 1), (p[0], p[1] + 1)))]:
+            self.put(x, y, c)
+        return self
+
+    def outline(self, c, a=255):
+        edge = set()
+        for (x, y) in self.px:
+            for n in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                if n not in self.px:
+                    edge.add(n)
+        for x, y in edge:
+            self.put(x, y, c, a)
+        return self
+
+    def over(self, other):
+        self.px.update(other.px)
+        return self
+
+    def image(self):
+        im = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
+        for (x, y), c in self.px.items():
+            im.putpixel((x, y), c)
+        return im
+
+
+# ------------------------------------------------------------ body parts
+
+def car_panel():
+    """Pressed-steel side panel: flanged sheet with a swage line, a wheel
+    arch cut out of the lower rear corner and four bolt holes."""
+    f = Frame()
+    for y in range(9, 23):
+        for x in range(3, 29):
+            if (x - 21.5) ** 2 + (y - 24.5) ** 2 < 6.2 ** 2:
+                continue  # wheel arch
+            c = B_LI
+            if y == 9:
+                c = B_GL
+            elif y in (13, 14):
+                c = B_FA  # swage line, like the band of c_wall
+            elif y >= 19:
+                c = B_FA
+            f.put(x, y, c)
+    f.hline(4, 14, 22, B_IN)
+    f.pts(B_IN, (28, 20), (28, 21), (28, 22))
+    # arch lip: the pressed edge catches the light
+    for (x, y) in list(f.px):
+        if y > 16 and 6.2 ** 2 <= (x - 21.5) ** 2 + (y - 24.5) ** 2 < 7.3 ** 2:
+            f.put(x, y, B_IN)
+    f.pts(B_OL, (5, 11), (26, 11), (5, 20), (12, 20))
+    f.hline(7, 12, 16, B_FA)  # shallow pressing
+    f.hline(7, 12, 17, B_GL)
+    return f.outline(B_OL)
+
+
+def door_shell():
+    f = Frame()
+    for y in range(6, 27):
+        right = 23 if y >= 14 else 23 - (14 - y) // 2  # raked window frame
+        left = 8 if y >= 8 else 9
+        for x in range(left, right + 1):
+            f.put(x, y, B_LI if y < 16 else B_FA)
+    f.rim(B_IN)
+    f.hline(9, 22, 20, B_LI)  # pressed crease
+    f.hline(9, 22, 26, B_MD)
+    # handle, the L of c_door
+    f.hline(18, 21, 16, B_OL)
+    f.put(21, 17, B_OL)
+    f.hline(18, 20, 15, B_GL)
+    return f
+
+
+def hinges(f):
+    for y in (10, 22):
+        f.rect(5, y, 7, y + 1, B_MD)
+        f.put(5, y, B_GL)
+        f.put(6, y + 1, B_OL)
+    return f
+
+
+def car_door():
+    f = door_shell()
+    # blank upper pressing where the glazed door has its window
+    for y in range(8, 13):
+        for x in range(11, 22 - (14 - y) // 2):
+            f.put(x, y, B_FA)
+    f.hline(11, 17, 8, B_IN)
+    f.outline(B_DK)
+    hinges(f)
+    return ring_hinges(f)
+
+
+def ring_hinges(f):
+    for y in (10, 22):
+        f.hline(5, 7, y - 1, B_DK)
+        f.hline(5, 7, y + 2, B_DK)
+        f.vline(4, y, y + 1, B_DK)
+    return f
+
+
+def glaze(f, cells, a=GLASS_A):
+    """Tinted glass with two diagonal reflections."""
+    cells = set(cells)
+    for (x, y) in cells:
+        f.put(x, y, GLASS, a)
+    xs = [x for x, _ in cells]
+    ys = [y for _, y in cells]
+    x0, y0, y1 = min(xs), min(ys), max(ys)
+    for k, (off, c) in enumerate(((3, GLINT2), (4, GLINT), (8, GLINT))):
+        for y in range(y0, y1 + 1):
+            p = (x0 + off + (y1 - y), y)
+            if p in cells:
+                f.put(p[0], p[1], c, a)
+    for (x, y) in cells:
+        if (x, y + 1) not in cells or (x + 1, y) not in cells:
+            if f.px[(x, y)][:3] == GLASS:
+                f.put(x, y, GLASS_D, a)
+
+
+def car_door_glazed():
+    f = door_shell()
+    cells = [(x, y) for y in range(8, 14) for x in range(11, 22 - (14 - y) // 2)]
+    for (x, y) in cells:
+        f.put(x, y, B_DK)
+    glaze(f, [(x, y) for (x, y) in cells if y < 13 and x > 11 and (x + 1, y) in cells])
+    f.outline(B_DK)
+    hinges(f)
+    return ring_hinges(f)
+
+
+def car_window():
+    """Side glass in its rubber seal."""
+    f = Frame()
+    cells = []
+    for y in range(9, 23):
+        for x in range(6, 26):
+            if (x in (6, 25)) and (y in (9, 22)):
+                continue
+            f.put(x, y, R[3])
+            if 8 <= x <= 23 and 11 <= y <= 20 and not ((x in (8, 23)) and (y in (11, 20))):
+                cells.append((x, y))
+    f.rim(R[2])
+    f.hline(8, 22, 10, R[4])  # lit top of the seal
+    f.vline(7, 11, 19, R[4])
+    glaze(f, cells)
+    return f.outline(R[0])
+
+
+def car_windshield():
+    """Curved windscreen: the bowed shape of c_windshield, enlarged."""
+    f = Frame()
+    shape = set()
+    for x in range(2, 30):
+        t = ((x - 15.5) / 14.0) ** 2
+        top = 9 + round(t * 5)
+        bottom = 22 - round(t * 3)
+        for y in range(top, bottom + 1):
+            shape.add((x, y))
+    for p in shape:
+        f.put(p[0], p[1], R[3])
+    inner = set(p for p in shape if all((p[0] + dx, p[1] + dy) in shape
+                                         for dx in (-1, 0, 1) for dy in (-1, 0, 1)))
+    inner = set(p for p in inner if all((p[0] + dx, p[1]) in shape for dx in (-2, 2)))
+    f.rim(R[2])
+    for (x, y) in shape - inner:
+        if (x, y - 1) in shape and (x, y - 2) not in shape and 5 < x < 26:
+            f.put(x, y, R[4])
+    glaze(f, inner)
+    # wiper rest mark and the lighter band of c_windshield
+    for x in range(8, 15):
+        if (x, 12) in inner:
+            f.put(x, 12, (16, 28, 28), GLASS_A)
+    return f.outline(R[0])
+
+
+# ------------------------------------------------------- battery, headlight
+
+def car_battery():
+    f = Frame()
+    f.rect(7, 12, 24, 15, R[4])     # top
+    f.rect(7, 16, 24, 25, R[3])     # front
+    f.hline(7, 24, 12, (104, 114, 120))
+    f.hline(7, 24, 16, R[2])        # lid seam
+    f.hline(7, 24, 25, R[2])
+    f.vline(24, 16, 25, R[2])
+    for x in (9, 12, 15, 18, 21):   # cell caps
+        f.rect(x, 13, x + 1, 14, R[2])
+        f.put(x, 13, R[3])
+    for x in (10, 13, 16, 19, 22):  # case ribs
+        f.vline(x, 18, 24, R[2])
+    f.rect(9, 19, 17, 22, B_LI)     # label
+    f.hline(9, 17, 19, RED)
+    f.pts(B_OL, (10, 21), (11, 21), (13, 21), (14, 21), (16, 21))
+    # terminals: positive (red collar) left, negative right
+    for x, collar in ((9, RED), (21, R[1])):
+        f.rect(x, 9, x + 1, 11, LEAD[0])
+        f.vline(x + 1, 9, 11, LEAD[1])
+        f.put(x, 9, (232, 232, 228))
+        f.hline(x - 1, x + 2, 12, collar)
+    f.outline(R[0])
+    f.pts(RED, (5, 9), (4, 9), (6, 9), (5, 8), (5, 10))  # + mark
+    f.pts(B_GL, (26, 9), (27, 9), (25, 9))               # - mark
+    return f
+
+
+def headlight():
+    f = Frame()
+    cx, cy = 15.5, 14.5
+    for y in range(32):
+        for x in range(32):
+            d = math.hypot(x - cx, y - cy)
+            if d < 9.3:
+                if d >= 7.2:   # chrome bezel
+                    c = B_GL if (x + y) < 26 else (B_LI if (x + y) < 33 else B_IN)
+                elif d >= 6.2:
+                    c = B_OL
+                else:          # fluted lens
+                    c = LENS[1] if x % 2 else LENS[2]
+                    if y - cy > 2.5:
+                        c = LENS[2] if x % 2 else LENS[3]
+                    if math.hypot(x - cx, y - cy) < 2.2:
+                        c = LENS[0]
+                    if math.hypot(x - 12.5, y - 11.5) < 1.6:
+                        c = (255, 255, 255)
+                f.put(x, y, c)
+    # mounting stud and pigtail lead
+    f.rect(14, 24, 17, 26, B_MD)
+    f.hline(14, 17, 24, B_OL)
+    f.outline(B_DK)
+    f.pts(R[0], (19, 26), (20, 27), (21, 27), (22, 27), (23, 26), (24, 25), (25, 25))
+    f.pts(RED, (26, 25), (27, 24))
+    f.pts(LEAD[0], (28, 24))
+    return f
+
+
+# ------------------------------------------------------------------ jacks
+
+def scissor(f, cx2, top, half, height, lit=B_LI, shade=B_IN):
+    """Four arms of a scissor jack; cx2 is twice the centre x."""
+    cl, cr = cx2 // 2, cx2 // 2 + 1
+    mid = top + height // 2
+    bot = top + height
+    for (xa, ya, xb, yb, c) in ((cl, top, cl - half, mid, lit), (cr, top, cr + half, mid, shade),
+                                (cl - half, mid, cl, bot, lit), (cr + half, mid, cr, bot, shade)):
+        f.line(xa, ya, xb, yb, c)
+        f.line(xa, ya + 1, xb, yb + 1, c if c == shade else B_FA)
+    return cl, cr, mid, bot
+
+
+def screw_jack():
+    f = Frame()
+    cl, cr, mid, bot = scissor(f, 28, 9, 7, 14)
+    f.rect(11, 7, 18, 8, B_LI)             # saddle
+    f.hline(11, 18, 7, B_GL)
+    f.pts(B_OL, (11, 6), (18, 6))
+    f.put(11, 6, B_LI)
+    f.put(18, 6, B_FA)
+    f.rect(8, bot + 1, 21, bot + 2, B_FA)  # base plate
+    f.hline(8, 21, bot + 1, B_LI)
+    f.hline(8, 21, bot + 2, B_IN)
+    # lead screw through both trunnions, crank on the right
+    f.hline(5, 26, mid, LEAD[0])
+    f.hline(5, 26, mid + 1, B_MD)
+    for x in range(9, 22, 2):
+        f.put(x, mid, B_MD)
+        f.put(x, mid + 1, B_OL)
+    for x in (6, 22):
+        f.rect(x, mid - 1, x + 1, mid + 2, B_OL)
+        f.put(x, mid - 1, B_IN)
+    f.vline(27, mid, mid + 5, B_IN)        # crank throw
+    f.hline(27, 30, mid + 5, B_IN)
+    f.hline(28, 30, mid + 6, R[3])         # grip
+    f.pts(B_DK, (cl, 9), (cr, 9), (cl, bot), (cr, bot))  # pivots
+    return f.outline(B_DK)
+
+
+def hydraulic_jack():
+    f = Frame()
+    # low olive chassis on four small wheels
+    f.rect(4, 20, 22, 23, OD[4])
+    f.hline(4, 22, 20, (120, 119, 106))
+    f.hline(4, 22, 23, OD[2])
+    f.rect(4, 22, 9, 23, OD[3])
+    f.hline(2, 4, 21, OD[3])              # nose
+    f.hline(2, 4, 22, OD[2])
+    # lifting arm and saddle
+    for i in range(9):
+        x = 8 + i
+        y = 19 - (i * 6) // 8
+        f.rect(x, y, x + 1, y + 1, OD[3])
+        f.put(x, y, OD[4])
+    f.rect(14, 10, 21, 11, B_LI)
+    f.hline(14, 21, 10, B_GL)
+    f.hline(15, 20, 12, B_OL)
+    f.rect(17, 13, 18, 14, B_FA)
+    # ram (bright piston in a dark cylinder)
+    f.rect(19, 15, 21, 19, R[3])
+    f.vline(19, 15, 19, R[4])
+    f.rect(19, 13, 20, 14, LEAD[0])
+    # pump socket and long handle
+    f.rect(23, 18, 25, 22, OD[2])
+    f.put(23, 18, OD[4])
+    f.line(24, 17, 29, 4, B_IN)
+    f.line(25, 17, 30, 4, B_OL)
+    f.line(29, 5, 30, 3, R[3])
+    f.line(30, 5, 31, 3, R[2])
+    f.outline(OD[0])
+    for cx in (6, 20):                    # castors, over the outline
+        f.rect(cx - 1, 24, cx + 1, 26, R[1])
+        f.hline(cx - 1, cx + 1, 27, R[0])
+        f.vline(cx - 2, 25, 26, R[0])
+        f.vline(cx + 2, 25, 26, R[0])
+        f.put(cx, 25, B_MD)
+        f.put(cx - 1, 24, R[3])
+    return f
+
+
+# --------------------------------------------------------------- overlays
+
+def jacked():
+    """A small screw jack standing at the bottom of the tile with its
+    saddle up against the sill, and its shadow on the ground."""
+    f = Frame()
+    cl, cr, mid, bot = scissor(f, 30, 21, 5, 8)
+    f.rect(13, 19, 18, 20, B_LI)
+    f.hline(13, 18, 19, B_GL)
+    f.hline(11, 20, bot + 1, B_FA)
+    f.hline(9, 23, mid, LEAD[0])
+    f.pts(B_MD, (12, mid), (14, mid), (16, mid), (18, mid), (20, mid))
+    f.vline(24, mid, mid + 3, B_IN)
+    f.hline(24, 26, mid + 3, B_IN)
+    f.outline(B_DK)
+    for x in range(8, 25):
+        if (x, 31) not in f.px:
+            f.put(x, 31, (0, 0, 0), 111)
+    for x in range(21, 27):
+        if (x, 30) not in f.px:
+            f.put(x, 30, (0, 0, 0), 70)
+    return f
+
+
+def fuel_leak():
+    f = Frame()
+    # puddle, ragged ellipse low on the tile
+    for y in range(24, 32):
+        for x in range(32):
+            d = ((x - 15.5) / 10.5) ** 2 + ((y - 28.0) / 3.4) ** 2
+            wob = 0.12 * math.sin(x * 1.7) + 0.1 * math.cos(x * 0.9 + y)
+            if d + wob < 1.0:
+                f.put(x, y, FUEL, 214)
+    f.pts(FUEL, (4, 27), (27, 29), (26, 30), (6, 30), (3, 28), a=214)
+    f.rim(FUEL_E)
+    for p in list(f.px):
+        f.px[p] = f.px[p][:3] + (228 if f.px[p][:3] == FUEL_E else 214,)
+    # sheen on the surface
+    f.tint(SHEEN, (10, 27), (11, 27), (12, 27), (13, 26), (14, 26), (19, 29), (20, 29), (21, 29),
+           (22, 28), (9, 29), a=200)
+    f.tint(SHEEN2, (12, 26), (11, 26), (20, 28), (21, 28), a=200)
+    # a run down from the holed tank and falling drops
+    f.vline(14, 13, 18, FUEL, 200)
+    f.vline(15, 15, 20, FUEL_E, 220)
+    f.put(14, 12, FUEL, 150)
+    f.put(15, 14, FUEL, 170)
+    for (x, y) in ((15, 22), (19, 17), (10, 20)):
+        f.put(x, y, FUEL, 190)
+        f.put(x, y + 1, FUEL_E, 225)
+    f.vline(19, 14, 15, FUEL, 150)
+    f.put(15, 21, SHEEN, 180)
+    f.pts(FUEL_E, (2, 30), (29, 27), (24, 31), a=190)  # splashes
+    return f
+
+
+def wheel_worn_tread():
+    """Over wheel_t_dark S/N (tyre end on, x12..18, y9..25): the tread
+    blocks are rubbed flat down the middle and the cord shows through."""
+    f = Frame()
+    bald = (88, 92, 92)
+    for y in range(12, 24):
+        f.put(15, y, bald, 235)
+        if y % 3:
+            f.put(14 if y % 2 else 16, y, bald, 215)
+    # the bright tread studs of the base sprite, dulled where worn
+    f.pts(R[3], (13, 13), (17, 16), (13, 19), (17, 22), (15, 17), (15, 20))
+    f.pts(CORD, (15, 15), (16, 19), a=230)
+    f.pts(CORD, (14, 21), a=190)
+    f.pts(R[0], (14, 14), (16, 17), (14, 18), (16, 22))  # cracks
+    return f
+
+
+def wheel_worn_side():
+    """Over wheel_t_dark E/W (side view, tyre x7..24, y0..17): scuffed
+    shoulder, sidewall cracks and a pale bald band on the tread edge."""
+    f = Frame()
+    bald = (88, 92, 92)
+    cx, cy = 15.5, 8.5
+    for deg in list(range(20, 80, 6)) + list(range(110, 160, 7)) + list(range(200, 250, 9)) \
+            + list(range(285, 340, 8)):
+        x = round(cx + 7.6 * math.cos(math.radians(deg)))
+        y = round(cy + 7.6 * math.sin(math.radians(deg)))
+        f.put(x, y, bald, 225)
+    for deg, c, a in ((35, CORD, 230), (128, CORD, 200), (300, CORD, 215)):
+        f.put(round(cx + 6.6 * math.cos(math.radians(deg))),
+              round(cy + 6.6 * math.sin(math.radians(deg))), c, a)
+    # radial cracks in the sidewall
+    for deg in (65, 170, 235, 330):
+        for r in (4.6, 5.6):
+            f.put(round(cx + r * math.cos(math.radians(deg))),
+                  round(cy + r * math.sin(math.radians(deg))), R[0], 255)
+    f.pts((92, 96, 96), (11, 3), (12, 2), (20, 13), a=170)  # scuffs
+    return f
+
+
+def track_worn_tread():
+    """Over tracks S/N (links seen from above, x4..25): polished wear
+    stripes, rust, and gaps where link pins have gone."""
+    f = Frame()
+    for (x0, x1, y) in ((7, 10, 3), (15, 19, 8), (9, 13, 14), (17, 21, 19), (8, 11, 25), (14, 18, 29)):
+        f.hline(x0, x1, y, (150, 150, 150), 150)
+        f.put(x1 + 1, y, (120, 120, 120), 110)
+    for (x0, x1, y) in ((5, 8, 10), (20, 24, 16), (11, 15, 22)):  # opened joints
+        f.hline(x0, x1, y, (0, 0, 0), 235)
+        f.hline(x0, x1 - 1, y + 1, (0, 0, 0), 120)
+    f.pts(RUST, (6, 6), (22, 5), (12, 11), (23, 12), (7, 18), (16, 24), (21, 27), (10, 30), (19, 2),
+          a=215)
+    f.pts((88, 56, 34), (7, 6), (22, 6), (13, 11), (16, 25), (21, 28), a=200)
+    return f
+
+
+def track_worn_side():
+    """Over tracks E/W (side view): the top run hangs slack between the
+    return rollers, and the ground run shows rust and worn-down cleats."""
+    f = Frame()
+    for x in range(2, 30):
+        sag = round(4.0 * math.sin(math.pi * ((x - 2) % 14) / 13.0))
+        y = 5 + sag
+        if sag:
+            f.put(x, y, (139, 139, 139))
+            f.put(x, y + 1, (0, 0, 0))
+            for yy in range(5, y):
+                f.put(x, yy, (57, 57, 57) if (x + yy) % 2 else (87, 87, 87))
+    f.pts(RUST, (3, 28), (9, 28), (14, 28), (20, 28), (26, 28), (6, 2), (17, 1), (27, 3), a=220)
+    f.pts((150, 150, 150), (11, 28), (12, 28), (23, 28), (24, 28), (30, 28), a=170)
+    # cleats worn short: ground-coloured notches are left to the base art,
+    # here the worn stubs are marked with rust instead
+    f.pts(RUST, (3, 30), (8, 30), (13, 30), (23, 30), (28, 30), a=230)
+    return f
+
+
+def states():
+    """name -> (frames, dirs)"""
+    return {
+        'car_panel': ([car_panel()], 1),
+        'car_door': ([car_door()], 1),
+        'car_door_glazed': ([car_door_glazed()], 1),
+        'car_window': ([car_window()], 1),
+        'car_windshield': ([car_windshield()], 1),
+        'car_battery': ([car_battery()], 1),
+        'headlight': ([headlight()], 1),
+        'screw_jack': ([screw_jack()], 1),
+        'hydraulic_jack': ([hydraulic_jack()], 1),
+        'fuel_leak': ([fuel_leak()], 1),
+        'wheel_worn': ([wheel_worn_tread(), wheel_worn_tread(), wheel_worn_side(), wheel_worn_side()], 4),
+        'track_worn': ([track_worn_tread(), track_worn_tread(), track_worn_side(), track_worn_side()], 4),
+        'jacked': ([jacked()], 1),
+    }
+
+
+# -------------------------------------------------------------------- dmi
+
+def render(st):
+    frames = [fr for group, _ in st.values() for fr in group]
+    rows = -(-len(frames) // COLUMNS)
+    sheet = Image.new('RGBA', (32 * COLUMNS, 32 * rows), (0, 0, 0, 0))
+    for i, fr in enumerate(frames):
+        sheet.paste(fr.image(), (i % COLUMNS * 32, i // COLUMNS * 32))
+    text = '# BEGIN DMI\nversion = 4.0\n\twidth = 32\n\theight = 32\n'
+    for name, (group, dirs) in st.items():
+        text += 'state = "%s"\n\tdirs = %d\n\tframes = %d\n' % (name, dirs, len(group) // dirs)
+    text += '# END DMI\n'
+    return sheet, text
+
+
+def write_dmi(path, st):
+    sheet, text = render(st)
+    meta = PngImagePlugin.PngInfo()
+    meta.add_text('Description', text, zip=True)
+    sheet.save(path, format='PNG', pnginfo=meta)
+
+
+# ---------------------------------------------------------------- preview
+
+BG, BG2, INK = (112, 116, 108), (96, 100, 94), (240, 240, 232)
+UNDER = {  # overlay -> (existing state it lies on, per direction)
+    'fuel_leak': 'frame_steel', 'wheel_worn': 'wheel_t_dark', 'track_worn': 'tracks',
+    'jacked': 'frame_steel',
+}
+DIRNAMES = ('S', 'N', 'E', 'W')
+
+
+def existing(repo, name):
+    """The frames of one state of vehicleparts.dmi, or None."""
+    path = Path(repo) / 'icons/obj/vehicles/vehicleparts.dmi' if repo else None
+    if not path or not path.is_file():
+        return None
+    with Image.open(path) as im:
+        text = im.info.get('Description', '')
+        im = im.convert('RGBA')
+    cols, index = im.width // 32, 0
+    for n, d, fr in re.findall(r'state = "([^"]*)"\n\tdirs = (\d+)\n\tframes = (\d+)', text):
+        count = int(d) * int(fr)
+        if n == name:
+            return [im.crop(((index + k) % cols * 32, (index + k) // cols * 32,
+                             (index + k) % cols * 32 + 32, (index + k) // cols * 32 + 32))
+                    for k in range(int(d))]
+        index += count
+    return None
+
+
+def write_preview(path, st, repo=None, scale=4):
+    cell, pad, label = 32 * scale, 8, 14
+    boxes = []  # (label, image)
+    for name, (group, dirs) in st.items():
+        for k in range(dirs):
+            boxes.append((name + (' ' + DIRNAMES[k] if dirs > 1 else ''), group[k].image()))
+    for name, base in UNDER.items():
+        frames = existing(repo, base)
+        if not frames:
+            continue
+        group, dirs = st[name]
+        for k in range(dirs):
+            under = frames[k if dirs > 1 and len(frames) > k else 0].copy()
+            under.alpha_composite(group[k].image())
+            boxes.append(('%s%s on base' % (name, ' ' + DIRNAMES[k] if dirs > 1 else ''), under))
+    per_row = 6
+    rows = -(-len(boxes) // per_row)
+    bw, bh = cell + pad * 2, cell + pad * 2 + label
+    sheet = Image.new('RGBA', (bw * per_row, bh * rows), BG + (255,))
+    draw = ImageDraw.Draw(sheet)
+    for i, (text, im) in enumerate(boxes):
+        x, y = i % per_row * bw, i // per_row * bh
+        draw.rectangle((x + pad - 1, y + label + pad - 1, x + pad + cell, y + label + pad + cell),
+                       outline=BG2)
+        draw.text((x + pad, y + 3), text, fill=INK)
+        sheet.alpha_composite(im.resize((cell, cell), Image.NEAREST), (x + pad, y + label + pad))
+    sheet.convert('RGB').save(path, format='PNG')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    ap.add_argument('--out', required=True, help='directory for vehicle_maintenance.dmi and preview.png')
+    ap.add_argument('--repo', default=None, help='Civ13 checkout, to show overlays on existing sprites')
+    args = ap.parse_args()
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    st = states()
+    write_dmi(out / 'vehicle_maintenance.dmi', st)
+    write_preview(out / 'preview.png', st, args.repo)
+    print('wrote %s (%d states) and preview.png' % (out / 'vehicle_maintenance.dmi', len(st)))
+
+
+if __name__ == '__main__':
+    main()

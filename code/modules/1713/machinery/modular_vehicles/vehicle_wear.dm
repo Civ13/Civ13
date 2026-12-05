@@ -95,8 +95,12 @@
 /obj/structure/vehicleparts/movement/proc/wear_tile(turf/T)
 	if (broken)
 		return FALSE
+	var/before = condition
 	condition = max(0, condition - VEHICLE_GEAR_WEAR_PER_TILE * vehicle_ground_wear(T))
 	if (condition > 0)
+		// Redraw as it turns worn, so it looks it.
+		if (before >= VEHICLE_PART_WORN && condition < VEHICLE_PART_WORN)
+			update_icon()
 		return FALSE
 	give_out()
 	return TRUE
@@ -124,6 +128,15 @@
 	if (worst < VEHICLE_PART_WORN)
 		return VEHICLE_GEAR_WORN_DELAY
 	return 1
+
+/// Adds the worn look to the wheel's drawn image I when it is worn or failing.
+/obj/structure/vehicleparts/movement/proc/add_wear_overlay(image/I)
+	var/c = part_condition()
+	if (!I || c <= 0 || c >= VEHICLE_PART_WORN)
+		return
+	var/image/worn = image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state=(ntype == "track" ? "track_worn" : "wheel_worn"), dir=I.dir)
+	worn.appearance_flags = RESET_COLOR
+	I.overlays += worn
 
 /// Welds a broken or worn wheel back to full. Returns TRUE when it handled the tool.
 /obj/structure/vehicleparts/movement/proc/weld_mend(obj/item/I, mob/living/human/H)
@@ -157,6 +170,8 @@
 		return FALSE
 	holes++
 	visible_message(SPAN_DANGER("\The [src] is holed and starts to leak!"))
+	for (var/obj/structure/vehicleparts/frame/F in loc)
+		F.update_icon()
 	return TRUE
 
 /// Lets out fuel for one tile driven with holes in the tank.
@@ -164,6 +179,13 @@
 	if (holes <= 0 || !reagents || reagents.total_volume <= 0)
 		return
 	reagents.remove_any(holes * VEHICLE_TANK_LEAK_PER_TILE)
+
+/// Returns TRUE when a fuel tank on this frame's tile is holed.
+/obj/structure/vehicleparts/frame/proc/leaking_tank()
+	for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in loc)
+		if (T.holes > 0)
+			return TRUE
+	return FALSE
 
 /// Returns TRUE when I can patch a hole in a fuel tank.
 /proc/vehicle_tank_patch(obj/item/I)
@@ -178,6 +200,8 @@
 		return TRUE
 	holes--
 	H.visible_message(SPAN_NOTICE("[H] patches a hole in \the [src]."))
+	for (var/obj/structure/vehicleparts/frame/F in loc)
+		F.update_icon()
 	return TRUE
 
 /obj/item/weapon/reagent_containers/glass/barrel/fueltank/examine(mob/user, distance = -1)
@@ -256,6 +280,9 @@
 /obj/structure/vehicleparts/frame/proc/parts_attackby(obj/item/I, mob/living/human/H)
 	if (!istype(H) || !I || !(Adjacent(H) || get_turf(H) == get_turf(src)))
 		return FALSE
+	// Doors, glass and panels on and off (vehicle_body_parts.dm).
+	if (body_parts_attackby(I, H))
+		return TRUE
 	if (vehicle_tank_patch(I))
 		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in loc)
 			if (T.holes > 0)
