@@ -71,6 +71,35 @@
 		if (I.damage > 0 && !(I.status & ORGAN_DEAD))
 			. += I.damage
 
+/// Describes where an internal ache is felt without naming the injured organ.
+/obj/item/organ/proc/ache_location(obj/item/organ/external/body_part)
+	switch (organ_tag)
+		if ("heart")
+			return "behind your breastbone"
+		if ("lungs")
+			return "beneath your ribs"
+		if ("liver")
+			return "under your right ribs"
+		if ("kidneys")
+			return "in your sides near your lower back"
+		if ("appendix")
+			return "in the lower right side of your belly"
+		if ("eyes")
+			return "behind your eyes"
+	if (body_part.limb_name == "chest")
+		return "in your chest"
+	if (body_part.limb_name == "groin")
+		return "in your lower abdomen"
+	return "in your [body_part.limb_name == "head" ? "head" : body_part.name]"
+
+/// Returns the location of the strongest living internal ache in this body part.
+/obj/item/organ/external/proc/internal_ache_location()
+	var/obj/item/organ/strongest
+	for (var/obj/item/organ/I in internal_organs)
+		if (I.damage > 0 && !(I.status & ORGAN_DEAD) && (!strongest || I.damage > strongest.damage))
+			strongest = I
+	return strongest?.ache_location(src)
+
 /// Periodic pain check that gives pain messages for damaged organs.
 /mob/living/human/proc/handle_pain()
 	if(stat)
@@ -107,7 +136,7 @@
 		var/msg
 		if (prob(10))
 			if (deep_ache)
-				msg = "You feel a deep ache in your [damaged_organ.name], as if the pain is coming from inside."
+				msg = "You feel a deep ache [damaged_organ.internal_ache_location()]."
 			else
 				switch(maxdam)
 					if(1 to 40)
@@ -127,7 +156,7 @@
 			var/obj/item/organ/external/parent = get_organ(I.parent_organ)
 			if(parent)
 				// Existing damage can ache, but reporting it must not inflict fresh pain or roll a scream.
-				src.custom_pain("You feel a deep ache inside your [parent.name].", min(50, I.damage), affecting = parent, nohalloss = TRUE)
+				src.custom_pain("You feel a deep ache [I.ache_location(parent)].", min(50, I.damage), affecting = parent, nohalloss = TRUE)
 
 	if(prob(2))
 		var/poison_damage = getToxLoss()
