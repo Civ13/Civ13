@@ -154,6 +154,9 @@
 		return ""
 	if (E.limb_name == "l_hand" || E.limb_name == "r_hand")
 		if (gloves)
+			var/obj/item/clothing/gloves/G = gloves
+			if (istype(G) && G.waste_soiled)
+				return G.blood_DNA ? "bloody gloves; soiled with waste" : "gloves soiled with waste"
 			return gloves.blood_DNA ? "bloody gloves" : ""
 		if (bloody_hands)
 			return "bloody"
