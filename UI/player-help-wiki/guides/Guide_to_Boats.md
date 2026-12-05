@@ -22,7 +22,7 @@ From left to right: raft, outrigger canoe, outrigger under sail, outrigger with 
 | --- | --- | --- | --- |
 | Raft | 10 wood logs | Carts | Industrial 22 |
 | Outrigger canoe | A dugout canoe, 4 wood and 3 rope | Basic Toolmaking | None |
-| Small sail | 15 cloth or 15 wool | Oared Ships | Medical 22 |
+| Small sail | 15 woven cloth or 15 woolcloth | Oared Ships | Medical 22 |
 | Log rollers | 3 wood | Basic Toolmaking | None |
 | Wood ship frame | 4 planks per tile | Wagons & Ships | Industrial 41 |
 | Ship rudder control (the wheel) | 10 planks | Wagons & Ships | Industrial 41 |
@@ -38,7 +38,9 @@ From left to right: raft, outrigger canoe, outrigger under sail, outrigger with 
 | Engine maker | 5 iron | Machined Tools | Industrial 115 |
 | Fuel tanks | 2-36 steel | Combustion Engine | Industrial 120 |
 
-The small sail is in the cloth (or wool) crafting menu, not in vehicle parts. Engines are built with the engine maker; see [Engines](Guide_to_Crafting.md#engines) for engine types and the fuel each one burns.
+**Cotton isn't required.** For an early sail, start with flax linen: put two flax in a [retting trough](Guide_to_Crafting.md#retting-trough), then weave the resulting retted fabric on a [loom](Guide_to_Crafting.md#loom). Two hemp can go in the trough instead. With **Oared Ships** unlocked, use a stack of **15 woven cloth** and pick **small cloth sail** (or **small sail**, depending on the map). Existing cotton cloth works too; **small wool sail** takes **15 woven woolcloth**, not raw wool.
+
+The sail is in the cloth or woolcloth crafting menu, not in vehicle parts. Engines are built with the engine maker; see [Engines](Guide_to_Crafting.md#engines) for engine types and the fuel each one burns.
 
 ## Where to build
 
