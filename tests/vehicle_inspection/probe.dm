@@ -1,0 +1,136 @@
+// Inspect vehicle window (docs/vehicle-maintenance.md, vehicle_inspection.dm).
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 10
+	maxy = 10
+	maxz = 1
+	turf = /turf
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/vehicle_inspection_probe/New()
+	return
+var/body_failures = 0
+var/body_runtime_error = FALSE
+/proc/body_check(condition, label)
+	if (!condition)
+		body_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	body_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+
+/proc/body_checks()
+	for (var/x = 1, x <= world.maxx, x++)
+		for (var/y = 1, y <= world.maxy, y++)
+			locate(x, y, 1).ChangeTurf(/turf/floor/plating)
+
+	// A bare 2x2 car: frames on an axis, nothing else.
+	var/obj/structure/vehicleparts/axis/car/A = new(locate(4, 4, 1))
+	A.dir = NORTH
+	var/list/frames = list()
+	for (var/xy in list(list(4, 5), list(5, 5), list(4, 4), list(5, 4)))
+		var/obj/structure/vehicleparts/frame/F = new(locate(xy[1], xy[2], 1))
+		F.dir = NORTH
+		F.axis = A
+		frames += F
+	A.components = frames.Copy()
+	var/obj/structure/vehicleparts/frame/FL = frames[1]
+	var/obj/structure/vehicleparts/frame/FR = frames[2]
+
+	A.check_corners()
+	body_check(A.corners[1] == FR && A.corners[2] == FL, "the front corners are found")
+	body_check(A.frame_place(FL) == "front left" && A.frame_place(frames[4]) == "rear right", "frames are named by where they sit")
+
+	var/list/why = A.drive_needs()
+	body_check(("an engine" in why) && ("a driver's seat" in why) && ("4 wheels" in why), "a bare frame says what it still needs to drive")
+
+	// Job ids round trip and are checked.
+	var/id = A.job_id("fit_body", FL, "left")
+	var/list/job = A.parse_job(id)
+	body_check(job && job[1] == "fit_body" && job[2] == FL && job[3] == "left", "a job id names the job, frame and side")
+	body_check(!A.parse_job("explode:1:left") && !A.parse_job("fit_body:99:left") && !A.parse_job("fit_body:1:up") && !A.parse_job(5), "a forged job id is refused")
+	body_check(A.parse_job(A.job_id("fit_seat"))[2] == null, "a job with no frame parses")
+
+	// The window's rows build on a bare frame, with Fit buttons on empty slots.
+	var/list/wheels = A.wheel_rows()
+	body_check(wheels.len == 4 && wheels[1]["label"] == "Front left" && wheels[1]["value"] == "Empty" && wheels[1]["buttons"][1]["label"] == "Fit", "every empty corner offers Fit, left first")
+	var/list/engine_rows = A.engine_rows()
+	body_check(engine_rows.len >= 2 && engine_rows[1]["label"] == "Engine" && engine_rows[1]["tone"] == "warn", "no engine is a warning with Fit")
+	var/list/body = A.body_rows("front") + A.body_rows("left") + A.body_rows("right") + A.body_rows("back")
+	body_check(body.len == 8, "a 2x2 car has eight outer sides")
+	var/list/fronts = A.body_rows("front")
+	body_check(fronts.len == 2 && fronts[1]["label"] == "Left", "front rows are named along the side")
+	var/list/electric = A.electric_rows()
+	body_check(electric.len == 3, "the battery and two front headlight rows show")
+
+	// What a worker can reach: carried first, then the vehicle's floor.
+	var/mob/living/W = new(locate(8, 8, 1))
+	var/datum/vehicle_jobs/Q = new(W, A)
+	body_check(Q.missing(list("fit_body", FL, "left")) == "a car door, window or panel", "a missing part is named")
+	var/obj/item/vehicle_body_part/door/D = new(locate(4, 4, 1))
+	body_check(Q.missing(list("fit_body", FL, "left")) == "a wrench", "the part on the vehicle floor is found; the wrench is missing")
+	new /obj/item/weapon/wrench(locate(5, 4, 1))
+	body_check(!Q.missing(list("fit_body", FL, "left")), "with the part and a wrench nothing is missing")
+	new /obj/item/vehicle_body_part/glass/windshield(locate(4, 4, 1))
+	body_check(istype(Q.body_part_for("front"), /obj/item/vehicle_body_part/glass/windshield) && Q.body_part_for("left") == D, "the usual part is picked for each side")
+
+	// Spare wheels beside the vehicle.
+	body_check(Q.missing(list("fit_wheel", FL, null)) == "a spare wheel beside the vehicle", "no spare wheel is named")
+	var/obj/structure/vehicleparts/movement/S = new(locate(3, 5, 1))
+	body_check(Q.spare_wheel(FL) == S && !Q.missing(list("fit_wheel", FL, null)), "a loose wheel beside the vehicle is a spare")
+	S.MouseDrop(FL)
+	body_check(FL.mwheel == S, "the spare goes on the empty corner")
+	S.condition = 40
+	var/obj/structure/vehicleparts/movement/S2 = new(locate(3, 4, 1))
+	body_check(Q.spare_wheel(FL) == S2, "a spare in better shape is offered to replace a worn wheel")
+	body_check(Q.missing(list("replace_wheel", FL, null)) == "a jack", "replacing a wheel needs a jack")
+	new /obj/item/vehicle_jack(locate(5, 5, 1))
+	body_check(!Q.missing(list("replace_wheel", FL, null)), "with a jack, wrench and spare the wheel can be replaced")
+
+	// Everything I can: only the jobs the worker has things for.
+	var/list/all = A.all_jobs(W)
+	var/list/kinds = list()
+	for (var/list/J in all)
+		kinds |= J[1]
+	body_check(("fit_body" in kinds) && ("replace_wheel" in kinds) && !("fit_battery" in kinds) && !("fit_engine" in kinds), "everything I can lists only jobs with tools and parts at hand")
+
+	// A part-built car for the window: doors, a damaged windshield, a headlight.
+	FL.fit_body_part(new /obj/item/vehicle_body_part/door(locate(1, 1, 1)), "left")
+	FR.fit_body_part(new /obj/item/vehicle_body_part/glass/windshield(locate(1, 1, 1)), "front")
+	FR.update_icon()
+	FR.w_front[5] = 12
+	FL.fit_headlight()
+	var/list/sections = A.inspect_sections(W)
+	body_check(sections.len == 8 && sections[1]["title"] == "Condition" && sections[5]["title"] == "Body: front", "the window has its sections, one per body side")
+
+	// The sheet press is asked, not changed.
+	body_check(!A.sheet_press(), "a vehicle not on a press has no sheet line")
+	qdel(Q)
+
+
+/proc/body_run()
+	try
+		body_checks()
+	catch(var/exception/e)
+		body_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = body_failures, "runtime_error" = body_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		movementMachine = new
+		map = new /obj/map_metadata/vehicle_inspection_probe
+	catch(var/exception/e)
+		body_check(FALSE, "exception [e] [e.file]:[e.line]")
+	spawn(0)
+		body_run()
