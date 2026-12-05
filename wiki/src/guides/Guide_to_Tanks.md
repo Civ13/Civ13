@@ -211,6 +211,10 @@ The **steam traction engine** is a road locomotive. The automobile workshop buil
 - It is slow, but it pulls very heavy loads. Tow vehicles behind it with a rope, or hitch a hand cart with **Hitch Cart**.
 - Parked with its engine running, it drives belted machines next to it like a stationary engine.
 
+### Driving to a neighbouring land
+
+Where one land carries on into the next, a tank or armoured car can drive over the border like a car (see [Walking to a neighbouring land](Guide_to_Travel.md#walking-to-a-neighbouring-land)). Drive forward off the edge with the crew aboard. It arrives whole, with its turret aimed where it was, the shell still in the breech, the belts in its machine guns, its shell racks and radio, and the wear on its tracks. Anyone who is not crossing must get out of the turret seats first. A tank cannot be put into vehicle storage.
+
 ### Vehicle papers
 
 A vehicle nobody has registered drives for anyone who sits in it. To make a tank, truck or car yours, **right-click the driver's seat** and choose **Vehicle Papers**.
