@@ -17435,7 +17435,7 @@
 ":sea_haul_money": ["atom/at", "Returns the money stacks lying in open crates and chests near at."],
 ":sea_home_block": ["", "Returns the bounding block of cells that make up the home waters, as column and row ranges."],
 ":sea_home_cell": ["", "Returns the number of the home cell."],
-":sea_hull_wiring_kind": ["path", "Built sea hulls can also carry a powered bilge sump."],
+":sea_hull_wiring_kind": ["path", "Built sea hulls can also carry a powered bilge sump or diving station."],
 ":sea_in_blob": ["dx, dy, list/blobs", "Returns TRUE when the offset dx, dy lies within any of the circles in blobs."],
 ":sea_lane_sides": ["from", "Returns the sides of this place's coast from which sea lanes lead to place from."],
 ":sea_layer_build": ["surface_z, below_z", "Builds the sea layer under the surface level. Returns the number of cells built."],
