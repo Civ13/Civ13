@@ -20,6 +20,7 @@ import time
 from tools.transfer_storage.train import validate as validate_train
 from tools.transfer_storage.train_lease import TrainLeaseQueue
 from tools.transfer_storage import records as player_records
+from tools.transfer_storage.ship_arrival import footprint as ship_arrival_footprint
 from tools.transfer_storage.managed_returns import death_id, death_record as valid_death_record, managed_join_effect
 
 SCHEMA_VERSION = 1
@@ -607,6 +608,21 @@ class RegionStore(TrainLeaseQueue):
                 return False
             self._journal(effect_id, effect[0], REMOVE, payloads)
             return True
+
+    def pending_ship_footprint(self, tid):
+        """Read one committed inbound ship without issuing credit or reserving a berth."""
+        if not isinstance(tid, str) or not re.fullmatch(r'[0-9a-f]{64}', tid):
+            raise TransferError('ship preview needs a valid transfer id')
+        self._require_open()
+        row = self._active_by_id(tid)
+        if row is None or row[0] != IN or row[4] != COMMIT_RECEIVED:
+            return None
+        if self.db.execute('SELECT 1 FROM effect WHERE effect_id = ?', (tid + ':' + CREDIT,)).fetchone():
+            return None
+        geometry = ship_arrival_footprint(json.loads(row[3])['items'], row[1])
+        if geometry is not None:
+            geometry['manifest_hash'] = hashlib.sha256(row[3].encode('utf-8')).hexdigest()
+        return geometry
 
     def begin_import(self, tid, fast=False):
         """Destination: record the tentative credit, before DM creates the items.

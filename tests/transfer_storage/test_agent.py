@@ -1,5 +1,6 @@
 """The loopback agent and coordinator relay, end to end over HTTP."""
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -72,6 +73,59 @@ class AgentTests(unittest.TestCase):
         self.assertEqual([], store.outbox())
         # Ordinary goods and settlement of already recorded trips are not gated.
         self.assertIn('effect_id', route['/escrow'](dict(check, payloads=['bread'])))
+
+    def test_ship_preview_exposes_only_committed_geometry_without_credit(self):
+        endpoint = '/ship/arrival-footprint'
+        ship = {'v': 2, 'name': 'Secret ship', 'papers': 'Secret logbook',
+                'tiles': [[0, 0, [['f', 'plank'], ['i', 'Cargo']]], [1, 0, []]],
+                'hold': [[1, 0, []]], 'upper': [[0, 0, []]], 'top': [[0, 0, []]],
+                'wiring': {'nodes': [['tiles', 1, 1]], 'edges': []}}
+        lead = {'kind': 'character', 'owner': 'pilot', 'from': 'alpha',
+                'voyage': 'voyage-secret', 'ship': ship, 'sea_edge': ['west', 0.5]}
+        crew = {'kind': 'character', 'owner': 'passenger', 'from': 'alpha', 'voyage': 'voyage-secret'}
+        payloads = [json.dumps(p) for p in (lead, crew)]
+        started = self.a('/escrow', {'peer': 'beta', 'payloads': payloads, 'fast': 1})['result']
+        body = {'transfer_id': started['transfer_id']}
+        manifest = self.a('/outbox')['result']['envelopes'][0]['manifest']
+        expected = {'source': 'alpha', 'edge': ['west', 0.5], 'wired': True,
+                    'decks': {'tiles': [[0, 0], [1, 0]], 'hold': [[1, 0]], 'upper': [[0, 0]], 'top': [[0, 0]]},
+                    'manifest_hash': hashlib.sha256(json.dumps(manifest, sort_keys=True).encode('utf-8')).hexdigest()}
+        self.assertIsNone(self.a(endpoint, body)['result']['footprint'])
+        self.assertIsNone(self.b(endpoint, body)['result']['footprint'])
+        self.assertEqual('bad token', call(self.urls['beta'], TOKEN_A, endpoint, body)['error'])
+        self.coordinator.relay_once()  # only incoming preparation, no source commit
+        self.assertIsNone(self.b(endpoint, body)['result']['footprint'])
+        for _ in range(3):
+            self.coordinator.relay_once()
+        snapshot = self.b('/status')['result']
+        for _ in range(2):
+            self.assertEqual(expected, self.b(endpoint, body)['result']['footprint'])
+            self.assertEqual(snapshot, self.b('/status')['result'])
+        credit = self.b('/import', body)['result']  # tentative, not yet reported in a save
+        self.assertEqual(payloads, credit['payloads'])
+        self.assertIsNone(self.b(endpoint, body)['result']['footprint'])
+
+    def test_ship_preview_refuses_invalid_geometry_without_changing_the_trip(self):
+        endpoint = '/ship/arrival-footprint'
+        items = [json.dumps({'kind': 'character', 'owner': 'pilot', 'from': 'alpha', 'voyage': 'v',
+                             'ship': {'v': 1, 'tiles': [[0, 0, []]], 'upper': [[2, 0, []]]}})]
+        trip = self.a('/escrow', {'peer': 'beta', 'payloads': items, 'fast': 1})['result']
+        for _ in range(4):
+            self.coordinator.relay_once()
+        snapshot = self.b('/status')['result']
+        reply = self.b(endpoint, {'transfer_id': trip['transfer_id']})
+        self.assertFalse(reply['ok'])
+        self.assertIn('incompatible deck footprint', reply['error'])
+        self.assertEqual(snapshot, self.b('/status')['result'])
+
+    def test_ship_preview_does_not_classify_walkers_as_ships(self):
+        traveller = json.dumps({'kind': 'character', 'owner': 'walker', 'from': 'alpha'})
+        body = self.a('/escrow', {'peer': 'beta', 'payloads': [traveller], 'fast': 1})['result']
+        for _ in range(4):
+            self.coordinator.relay_once()
+        self.assertEqual([body['transfer_id']], self.b('/status')['result']['pending_transfers'])
+        self.assertIsNone(self.b('/ship/arrival-footprint', body)['result']['footprint'])
+        self.assertEqual([traveller], self.b('/import', body)['result']['payloads'])
 
     def test_canceled_scholar_returns_with_source_state_only(self):
         owner = '@2pupil'

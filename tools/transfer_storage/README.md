@@ -31,6 +31,13 @@ handles one request at a time. Every route is a POST with a JSON body:
 `/save` and `/load`. A refusal answers 409 with `ok: false` (and `held: true`
 while the region is on hold).
 
+`/ship/arrival-footprint` accepts one transfer ID and returns a pending committed
+inbound ship's geometry and exact manifest hash, or a null footprint. The
+authenticated local lookup issues no arrival credit and returns no character
+identities, cargo, ship papers or wiring details. It does not reserve a berth
+or accept a ship. Any future caller must validate the full transfer and prove
+the destination footprint is still available before it records credit.
+
 `coordinator.py` keeps the region directory in its own SQLite file and moves
 outbox envelopes between agents (`relay_once`). It holds no custody, and for
 the pilot it only enrolls loopback agents.

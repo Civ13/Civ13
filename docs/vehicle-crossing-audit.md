@@ -130,4 +130,8 @@ footprint can be secured.
 A two-store test keeps the exact ship and crew in a pending inbound trip
 through receiving saves and restarts. It confirms the store can wait without
 credit until an explicit import, which is useful for the future recovery path.
-It does not connect the world poll to that recovery path.
+It does not connect the world poll to that recovery path. The receiving
+agent can now inspect an uncredited ship's bounded deck geometry and exact
+manifest hash without taking custody or exposing cargo and crew details. This
+is a preview, not a reservation: keep the current salvage path until the
+world can use a save-backed berth or another durable recovery path.

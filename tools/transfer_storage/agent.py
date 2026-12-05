@@ -123,6 +123,7 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
         '/travel/build': lambda body: {'problem': travel_problem(body['peer'])},
         '/escrow': escrow,
         '/freight/safehouse/dispatch': lambda body: {'dispatched': store.dispatch_safehouse_forward(body['effect_id'])},
+        '/ship/arrival-footprint': lambda body: {'footprint': store.pending_ship_footprint(body['transfer_id'])},
         '/import': lambda body: dict(zip(('effect_id', 'payloads'), store.begin_import(body['transfer_id'], _fast(body)))),
         '/return': lambda body: store.return_effect(body['transfer_id'], _fast(body)),
         '/abort': lambda body: store.abort(body['transfer_id']) or {},
