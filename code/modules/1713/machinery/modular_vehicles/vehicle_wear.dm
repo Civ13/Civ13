@@ -115,6 +115,8 @@
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in F.loc)
 			T.leak_tile()
+	// Driving charges the battery (vehicle_electrics.dm).
+	charge_battery_tile()
 
 /// Returns the step delay factor for the worst wheel or track: 1 when all are in good condition.
 /obj/structure/vehicleparts/axis/proc/running_gear_delay_factor()
@@ -275,11 +277,15 @@
 	for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/T in loc)
 		if (prob(chance))
 			T.hole()
+	electrics_hit(proj)
 
 /// Patches holed tanks and mends worn walls and glass on this frame. Returns TRUE when it took the action.
 /obj/structure/vehicleparts/frame/proc/parts_attackby(obj/item/I, mob/living/human/H)
 	if (!istype(H) || !I || !(Adjacent(H) || get_turf(H) == get_turf(src)))
 		return FALSE
+	// Battery, headlights, jacks and wheel swaps (vehicle_electrics.dm).
+	if (electrics_attackby(I, H))
+		return TRUE
 	// Doors, glass and panels on and off (vehicle_body_parts.dm).
 	if (body_parts_attackby(I, H))
 		return TRUE
@@ -320,6 +326,7 @@
 		var/list/wall = wall_list(side)
 		var/share = round(100 * wall[5] / max(1, wall_full_health(side)))
 		to_chat(user, SPAN_WARNING("The [side] [vehicle_wall_glass(wall) ? "glass" : "wall"] is damaged ([share]%)."))
+	electrics_examine(user)
 
 #undef VEHICLE_PART_FULL
 #undef VEHICLE_PART_WORN

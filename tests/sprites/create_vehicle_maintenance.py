@@ -1,7 +1,8 @@
 """Hand-placed 32px art for component-level vehicle maintenance: loose car
 body parts (panel, door, glazed door, window, windshield), a car battery, a
 headlight, a screw jack and a hydraulic jack, plus four overlays (fuel leak,
-worn wheel, worn track, jacked corner).
+worn wheel, worn track, jacked corner) and three fitted-headlamp overlays
+(headlight_off, headlight_on, headlight_smashed).
 
 Every pixel is placed by this script (Pillow only) from the palette of the
 car states of icons/obj/vehicles/vehicleparts.dmi: the body greys of c_wall /
@@ -12,7 +13,10 @@ outline like the car doors.
 
 "wheel_worn" and "track_worn" have four directions (S, N, E, W) because the
 sprites they lie over, "wheel_t_dark" and "tracks", do: S/N is the tread seen
-end on, E/W the side view. Every other state has one direction.
+end on, E/W the side view. The fitted-headlamp overlays also have four
+directions (S, N, E, W): the direction is the vehicle's facing and the lamp
+sits on that edge of the frame tile (S bottom, N top, E right, W left).
+Every other state has one direction.
 
     python3 create_vehicle_maintenance.py --out <dir> [--repo <Civ13 checkout>]
 
@@ -531,6 +535,94 @@ def track_worn_side():
     f.pts(RUST, (3, 30), (8, 30), (13, 30), (23, 30), (28, 30), a=230)
     return f
 
+WARM, WARM_HOT, WARM_EDGE, GLOW = (255, 246, 208), (255, 255, 244), (240, 214, 150), (255, 236, 160)
+SHARD = (190, 214, 214)
+LAMP_DIRS = ('S', 'N', 'E', 'W')
+
+
+def fitted_headlight(facing, mode):
+    """A headlamp fitted on the front edge of a car frame tile, seen from
+    above: grey bucket inboard, chrome rim, domed lens pointing out of the
+    tile. Drawn once in lamp coordinates (u across 0..7, d = distance in
+    from the tile edge) and turned to the facing; the lit side is always
+    the upper or left one. mode is 'off', 'on' or 'smashed'."""
+    f = Frame()
+
+    def at(u, d):
+        if facing == 'S':
+            return 12 + u, 31 - d
+        if facing == 'N':
+            return 12 + u, d
+        if facing == 'E':
+            return 31 - d, 12 + u
+        return d, 12 + u
+
+    def put(u, d, c, a=255):
+        x, y = at(u, d)
+        f.put(x, y, c, a)
+
+    # bucket (d 7..8), chrome rim (d 6 and the cheeks of the lens)
+    for u in range(1, 7):
+        put(u, 8, B_MD)
+    for u in range(8):
+        put(u, 7, B_LI if u < 3 else (B_FA if u < 6 else B_IN))
+        put(u, 6, B_GL if u < 5 else B_LI)
+    put(1, 8, B_FA)
+    for d in (4, 5):
+        put(0, d, B_GL)
+        put(7, d, B_IN)
+    put(1, 3, B_LI)
+    put(6, 3, B_IN)
+    lens = [(u, d) for d in (4, 5) for u in range(1, 7)] + [(u, 3) for u in range(2, 6)]
+    if mode == 'off':
+        for u, d in lens:
+            put(u, d, GLASS_D if (d == 3 or u == 6) else GLASS)
+        put(1, 5, GLINT2)
+        put(2, 5, GLINT)
+        put(2, 4, GLINT)
+        put(4, 4, (16, 28, 28))
+    elif mode == 'on':
+        for u, d in lens:
+            put(u, d, WARM)
+        for u, d in ((3, 4), (4, 4), (3, 5), (4, 5), (3, 3)):
+            put(u, d, WARM_HOT)
+        put(1, 5, WARM_EDGE)
+        put(6, 5, WARM_EDGE)
+        put(6, 4, WARM_EDGE)
+    else:
+        for u, d in lens:
+            put(u, d, BLACK if (u + d) % 2 else GLASS_D)
+        # jagged glass left in the rim, and the bare bulb holder
+        put(1, 5, SHARD)
+        put(1, 4, GLINT2)
+        put(2, 5, GLINT)
+        put(6, 5, GLINT2)
+        put(5, 3, SHARD)
+        put(4, 5, GLINT)
+        put(3, 4, B_MD)
+        put(4, 4, B_OL)
+    f.outline(B_DK)
+    if mode == 'on':
+        # glow fan widening toward the tile edge
+        for d, u0, u1, a in ((2, 0, 7, 170), (1, -1, 8, 110), (0, -2, 9, 60)):
+            for u in range(u0, u1 + 1):
+                put(u, d, GLOW, a if u0 < u < u1 else a * 2 // 3)
+        for u in (2, 3, 4, 5):
+            put(u, 2, WARM, 215)
+        put(-1, 3, GLOW, 70)
+        put(8, 3, GLOW, 70)
+    elif mode == 'smashed':
+        # shards fallen in front of the lamp
+        put(2, 1, SHARD, 240)
+        put(5, 0, GLINT2, 240)
+        put(6, 1, SHARD, 220)
+        put(0, 0, GLINT2, 215)
+    return f
+
+
+def lamp_state(mode):
+    return ([fitted_headlight(k, mode) for k in LAMP_DIRS], 4)
+
 
 def states():
     """name -> (frames, dirs)"""
@@ -548,6 +640,9 @@ def states():
         'wheel_worn': ([wheel_worn_tread(), wheel_worn_tread(), wheel_worn_side(), wheel_worn_side()], 4),
         'track_worn': ([track_worn_tread(), track_worn_tread(), track_worn_side(), track_worn_side()], 4),
         'jacked': ([jacked()], 1),
+        'headlight_off': lamp_state('off'),
+        'headlight_on': lamp_state('on'),
+        'headlight_smashed': lamp_state('smashed'),
     }
 
 
@@ -579,6 +674,7 @@ BG, BG2, INK = (112, 116, 108), (96, 100, 94), (240, 240, 232)
 UNDER = {  # overlay -> (existing state it lies on, per direction)
     'fuel_leak': 'frame_steel', 'wheel_worn': 'wheel_t_dark', 'track_worn': 'tracks',
     'jacked': 'frame_steel',
+    'headlight_off': 'frame_steel', 'headlight_on': 'frame_steel', 'headlight_smashed': 'frame_steel',
 }
 DIRNAMES = ('S', 'N', 'E', 'W')
 
