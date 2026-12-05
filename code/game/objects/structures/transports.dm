@@ -66,8 +66,11 @@
 		for (var/obj/O in ontop_o)
 			O.forceMove(get_step(src, m_dir))
 			O.dir = dir
+		var/turf/upkeep_start = loc
 		forceMove(get_step(src, m_dir))
 		update_icon()
+		if (loc != upkeep_start)
+			upkeep_step(upkeep_start)
 	catch (var/exception/E)
 		lease.release()
 		throw E
@@ -247,6 +250,9 @@
 		return
 
 /obj/structure/vehicle/attackby(obj/item/weapon/W as obj, mob/living/human/user as mob)
+	// Wheels, chains, frames, tanks and harness (craft/vehicle_upkeep.dm).
+	if (upkeep_attackby(W, user))
+		return TRUE
 	if (istype(W, /obj/item/vehicleparts/wheel))
 		if ((user in ontop))
 			if (user == driver && engine)
@@ -926,6 +932,13 @@
 
 /obj/structure/vehicle/motorcycle/do_vehicle_check()
 	update_customdesc()
+	var/upkeep_why = upkeep_move_refusal()
+	if (upkeep_why)
+		if (driver)
+			to_chat(driver, SPAN_WARNING("\The [src] won't go: [upkeep_why]."))
+		moving = FALSE
+		stopmovementloop()
+		return FALSE
 	var/turf/T = get_turf(get_step(src,driver.dir))
 	var/area/A = get_area(T)
 	// Off a linked map edge the rider goes on (region_edge_motorbike.dm).

@@ -659,10 +659,16 @@ var/global/list/region_edge_spans = list()
 	if (!istype(B) || QDELETED(B) || !region_edge_bike_ok(B.type) || !isturf(B.loc) || get_dist(B, H) > 1 || B.driver || B.buckled_mob || length(B.ontop))
 		return null
 	var/list/record = list("[B.type]", B.frame_material, clamp(round(B.health), 1, initial(B.health)))
+	// Wear on its wheels and chain rides along (craft/vehicle_upkeep.dm).
+	var/list/upkeep = B.upkeep_record()
+	if (length(upkeep))
+		record += list(upkeep)
 	return region_edge_bike_valid(record) ? record : null
 
 /proc/region_edge_bike_valid(list/R)
-	if (!islist(R) || R.len != 3 || !istext(R[1]) || !istext(R[2]) || !isnum(R[3]))
+	if (!islist(R) || (R.len != 3 && R.len != 4) || !istext(R[1]) || !istext(R[2]) || !isnum(R[3]))
+		return FALSE
+	if (R.len == 4 && !upkeep_record_ok(R[4]))
 		return FALSE
 	var/obj/structure/vehicle/bicycle/path = text2path(R[1])
 	if (!region_edge_bike_ok(path) || !get_material_by_name(R[2]))
@@ -684,6 +690,8 @@ var/global/list/region_edge_spans = list()
 	var/path = text2path(R[1])
 	var/obj/structure/vehicle/bicycle/B = new path(T, R[2])
 	B.health = R[3]
+	if (R.len == 4)
+		B.upkeep_apply(R[4])
 	if (region_edge_bike_id_valid(id))
 		B.region_crossing_id = id
 	return B

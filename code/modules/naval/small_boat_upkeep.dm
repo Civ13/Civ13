@@ -20,7 +20,6 @@
 // ============================================================
 
 #define BOAT_UPKEEP_TIME 50
-#define BOAT_SAIL_CLOTH 2
 
 /obj/structure/vehicle/raft
 	var/lash_wear = BOAT_RAFT_NEW_WEAR
@@ -247,4 +246,3 @@
 		. = trim("[.] Her sail is torn: [BOAT_SAIL_CLOTH] pieces of cloth mend it.")
 
 #undef BOAT_UPKEEP_TIME
-#undef BOAT_SAIL_CLOTH

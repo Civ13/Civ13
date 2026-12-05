@@ -280,6 +280,9 @@ var/global/list/region_edge_wagons
 		if (length(text) > REGION_EDGE_WAGON_PAPERS_MAX)
 			return "The papers of \the [C] are too long to carry across."
 		extra["papers"] = text
+	var/list/upkeep = C.upkeep_record()
+	if (length(upkeep))
+		extra["upkeep"] = upkeep
 	var/list/record = list("[C.type]", clamp(round(C.health), 1, initial(C.health)), team, cargo, extra)
 	return region_edge_wagon_valid(record) ? record : "\The [C] cannot make the crossing."
 
@@ -334,6 +337,8 @@ var/global/list/region_edge_wagons
 		return FALSE
 	if (!isnull(X["gear"]) && (!isnum(X["gear"]) || X["gear"] < 0 || X["gear"] > 3 || X["gear"] != round(X["gear"])))
 		return FALSE
+	if (!isnull(X["upkeep"]) && !upkeep_record_ok(X["upkeep"]))
+		return FALSE
 	var/list/T = X["team"]
 	if (!isnull(T))
 		if (!islist(T) || !islist(team) || T.len != team.len)
@@ -375,6 +380,7 @@ var/global/list/region_edge_wagons
 		C.apply_shape()
 	C.health = R[2]
 	var/list/X = R.len >= 5 ? R[5] : list()
+	C.upkeep_apply(X["upkeep"])
 	if (region_edge_bike_id_valid(X["id"]))
 		C.region_crossing_id = X["id"]
 		C.ensure_region_crossing_id()

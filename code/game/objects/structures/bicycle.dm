@@ -302,6 +302,11 @@ var/global/list/region_edge_bikes
 	interval = bicycle_ground_delay(bicycle_step_delay(load_ratio, pedal_fastest, pedal_slowest), ground[1], ground[2])
 	// Hills: slower uphill, a little quicker coasting down.
 	interval = Clamp(interval + slope_delay(start, target, interval), 1, max(10, pedal_slowest))
+	// Worn wheels slow it; a worn chain slips (craft/vehicle_upkeep.dm).
+	interval *= upkeep_pace_factor()
+	if (chain_slips())
+		to_chat(H, SPAN_WARNING("The chain of \the [src] slips and you stop. Work some oil into it."))
+		return FALSE
 	vehicle_m_delay = interval
 	// Timers land on whole server ticks. Keep to the schedule while it is less
 	// than one step behind, so late ticks do not stretch the average pace.
@@ -324,6 +329,7 @@ var/global/list/region_edge_bikes
 	for (var/atom/movable/member in lease.members)
 		member.carriage_glide_step = null
 	update_icon()
+	upkeep_step(start)
 	return H && driver == H && H.loc == loc && H.buckled == src
 
 /obj/structure/vehicle/bicycle/unbuckle_mob()

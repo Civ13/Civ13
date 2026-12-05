@@ -858,6 +858,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 /obj/structure/vehicle/carriage/examine(mob/user, distance = -1)
 	. = ..()
 	to_chat(user, SPAN_NOTICE(status_text()))
+	upkeep_examine(user)
 	if (craft && craft.register && craft.register.party)
 		to_chat(user, SPAN_NOTICE("It is registered to [party_train_party_name(craft.register.party)]. Right-click it and choose Vehicle Papers to read its papers."))
 	else
@@ -1034,6 +1035,10 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 			return FALSE
 	if (!do_vehicle_check())
 		return FALSE
+	var/upkeep_why = upkeep_move_refusal()
+	if (upkeep_why)
+		refuse(upkeep_why)
+		return FALSE
 	var/ratio = load_ratio()
 	if (ratio > CARRIAGE_MAX_LOAD_RATIO)
 		refuse("\The [src] is too heavy for the team.")
@@ -1056,7 +1061,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 			refuse("\The [src] stops: [why].")
 			health -= rand(1, 3) * gear
 			return FALSE
-	interval = step_interval(start, target)
+	interval = step_interval(start, target) * upkeep_pace_factor()
 	vehicle_m_delay = interval
 	// Timers land on whole server ticks. Keep to the schedule while it is
 	// less than one step behind, so late ticks do not stretch the pace.
@@ -1075,6 +1080,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	for (var/atom/movable/member in lease.members)
 		member.carriage_glide_step = null
 	feed_team(terrain_step_levels(start, target))
+	upkeep_step(start)
 	lay_out()
 	if (craft)
 		craft.on_hop(start)

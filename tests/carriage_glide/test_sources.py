@@ -138,6 +138,16 @@ class Sources(unittest.TestCase):
         # (the earlier frozen projection with the carriage block cut off).
         self.assertNotIn('/obj/structure/vehicle/carriage',self.s.split('// Appearance-only leases.')[0])
         s=self.s.split('// Appearance-only leases.')[0].removesuffix('\n\n')
+        # Project out the vehicle upkeep hooks (craft/vehicle_upkeep.dm).
+        upkeep_hooks = (
+            '\t// Wheels, chains, frames, tanks and harness (craft/vehicle_upkeep.dm).\n\tif (upkeep_attackby(W, user))\n\t\treturn TRUE\n',
+            '\t\tvar/turf/upkeep_start = loc\n',
+            '\t\tif (loc != upkeep_start)\n\t\t\tupkeep_step(upkeep_start)\n',
+            '\tvar/upkeep_why = upkeep_move_refusal()\n\tif (upkeep_why)\n\t\tif (driver)\n\t\t\tto_chat(driver, SPAN_WARNING("\\The [src] won\'t go: [upkeep_why]."))\n\t\tmoving = FALSE\n\t\tstopmovementloop()\n\t\treturn FALSE\n',
+        )
+        for hook in upkeep_hooks:
+            self.assertEqual(s.count(hook), 1)
+            s = s.replace(hook, '')
         # health moved up to /obj/structure (shared structure damage).
         shared_health='\thealth = 100\n\tvar/customcolor'
         self.assertEqual(s.count(shared_health),1)
