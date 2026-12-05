@@ -189,8 +189,18 @@ only when diagnose offers that heal and the row's evidence is present; missing
 evidence waits or escalates. History (attempts, first_seen) survives a vanished
 finding and a failed diagnose; a failed or timed-out fix stays counted until an
 operator acks it, and an ack must carry the escalation's `since`. A timed-out
-fix is escalated as possibly half done. T1 calls
-`agent.py abort-stale --store DB --transfer ID --min-age 900`.
+fix is escalated as possibly half done. An ack resets the retry bound but not
+the cap: a finding gets at most 8 automatic actions in any 24 hours, then it
+escalates until the window passes. T1 first starts the peer (a start that finds
+the world already running is refused by shard_group before it writes anything,
+and is journaled as "already running", not a failure), then calls
+`agent.py abort-stale --store DB --transfer ID --min-age 900 --peer-store PEER_DB`;
+agent.py reads the destination's own store and aborts only when the peer has not
+taken the ESCROW (so cannot have sent PREPARE), refusing when it cannot read it.
+Players veto: gaia_host diagnose puts `players` (0 with no world, the live count,
+or null when unknown) on every region finding; any act that would stop, restart
+or replace a world needs `players` = 0 or it escalates. No current playbook row
+emits such an act.
 The playbook never emits deploy, force-unlock, kill, clear-travel-hold,
 match-mainland, fresh world or credential actions; the operator-confirmed ones
 run only from a `run_fix` command. Files under `<state_dir>/manager/`:

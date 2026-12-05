@@ -1101,6 +1101,35 @@ class ShardGroupTests(unittest.TestCase):
         region = next(r for r in group['regions'] if r['id'] == region_id)
         return shard_group.RegionHost(shard_group.region_config(group, region), self.machine)
 
+    def test_manager_start_leaves_a_running_world_alone(self):
+        # The manager's T1/T3/T4 start (shard_group start --region R) may reach a world that is
+        # already up: it must be refused before anything is written, detached or started.
+        group = self.write_group()
+        for region_id in ('gaia', 'deep'):
+            host = self.host(group, region_id)
+            (host.repo / '.git').mkdir(parents=True, exist_ok=True)
+            host.state_dir.mkdir(parents=True, exist_ok=True)
+            host.write_json(host.state_file, {'action': 'start', 'operation': 'f' * 32, 'phase': 'done', 'error': None})
+
+            def snapshot():
+                return {str(p): p.read_bytes() for root in (host.repo, host.state_dir)
+                        for p in sorted(root.rglob('*')) if p.is_file()}
+            before, calls = snapshot(), len(self.machine.calls)
+            with mock.patch.object(shard_group, 'Platform', return_value=self.machine), \
+                    mock.patch.object(shard_group, 'RegionPlatform', return_value=self.machine), \
+                    mock.patch.object(self.machine, 'listening', return_value=True), \
+                    mock.patch.object(shard_group, 'ensure_coordinator', side_effect=AssertionError('coordinator touched')), \
+                    mock.patch('sys.stdout', new_callable=io.StringIO) as out:
+                code = shard_group.main(['--config', str(self.path), 'start', '--region', region_id])
+            answer = json.loads(out.getvalue().strip().splitlines()[-1])
+            self.assertEqual((1, False), (code, answer['ok']), region_id)
+            self.assertIn('already running', answer['refused'][region_id])
+            self.assertEqual([], self.machine.detached, 'no worker was started for ' + region_id)
+            self.assertFalse(any(argv[0] in ('start', 'standby') for argv, _ in self.machine.calls[calls:]),
+                             'no world was launched for ' + region_id)
+            self.assertFalse(host.lock.exists())
+            self.assertEqual(before, snapshot(), 'nothing in the region changed for ' + region_id)
+
     def test_travel_uses_active_dmb_stamp_not_inactive_slot(self):
         group = self.write_group()
         for region_id in ('gaia', 'deep'):

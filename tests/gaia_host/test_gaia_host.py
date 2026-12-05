@@ -1397,13 +1397,31 @@ class SelfHealingLockTests(GaiaHostTests):
         self.assertNotIn('V4', self.ids())
         self.assertIn('not present', self.host.heal('V4')['refused'])
 
+    def test_every_finding_reports_players_online(self):
+        # The manager's players veto reads this: 0 with no world, the live count when it answers,
+        # None (unknown) when a world serves the port but does not say.
+        self.host.state_dir.mkdir(parents=True)
+        self.host.lock.write_text('')
+        self.age(3600)
+        report = self.host.diagnose()
+        self.assertEqual(0, report['players'])
+        self.assertTrue(report['findings'])
+        self.assertTrue(all(item['evidence']['players'] == 0 for item in report['findings']))
+        self.prep()
+        self.machine.up, self.machine.clients = True, 3
+        (self.repo / 'config' / 'server-build.json').write_text(json.dumps({'schema': 1, 'revision': 'd' * 40}))
+        found = self.ids()
+        self.assertEqual(3, found['V4']['evidence']['players'])
+        self.machine.hung = True
+        self.assertIsNone(self.host.diagnose()['players'])
+
     # -- schema and command line
     def test_diagnose_schema(self):
         self.host.state_dir.mkdir(parents=True)
         self.host.lock.write_text('')
         self.age(3600)
         report = self.host.diagnose()
-        self.assertEqual(set(report), {'schema', 'ok', 'region', 'state_dir_local', 'findings'})
+        self.assertEqual(set(report), {'schema', 'ok', 'region', 'state_dir_local', 'players', 'findings'})
         self.assertEqual((report['schema'], report['ok']), (1, True))
         for item in report['findings']:
             self.assertEqual(set(item), {'id', 'region', 'class', 'detail', 'evidence', 'heal', 'step'})

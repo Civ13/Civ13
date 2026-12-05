@@ -316,8 +316,11 @@ def _open_store(path):
 
 
 def maintenance(argv):
-    """`stuck --store DB --older-than S` and `abort-stale --store DB --transfer ID --min-age S`.
-    Print one JSON line; abort-stale exits 0 even when it refuses (see "refused")."""
+    """`stuck --store DB --older-than S` and
+    `abort-stale --store DB --transfer ID --min-age S --peer-store PEER_DB`.
+    abort-stale reads the destination's store (read only) to confirm it has not
+    prepared; without a readable --peer-store it refuses. Print one JSON line;
+    abort-stale exits 0 even when it refuses (see "refused")."""
     import time
     from tools.transfer_storage.region import abort_stale, stuck
     parser = argparse.ArgumentParser(prog='agent.py ' + argv[0])
@@ -327,6 +330,7 @@ def maintenance(argv):
     else:
         parser.add_argument('--transfer', required=True)
         parser.add_argument('--min-age', type=int, required=True)
+        parser.add_argument('--peer-store')
     args = parser.parse_args(argv[1:])
     store = _open_store(args.store)
     try:
@@ -334,7 +338,7 @@ def maintenance(argv):
         if argv[0] == 'stuck':
             result = {'ok': True, 'rows': stuck(store, now, args.older_than)}
         else:
-            result = abort_stale(store, args.transfer, args.min_age, now)
+            result = abort_stale(store, args.transfer, args.min_age, now, args.peer_store)
     finally:
         store.close()
     print(json.dumps(result, sort_keys=True))

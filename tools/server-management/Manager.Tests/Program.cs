@@ -320,11 +320,60 @@ var paths = new HostPaths("C:/g.json", "C:/store");
     var row = "{\"transfer_id\":\"tx9\",\"channel\":\"out:ocean\",\"phase\":\"Escrowed\",\"age_s\":1200,\"peer\":\"ocean\",\"peer_pending_outbox\":1,\"hold_reason\":\"\",\"finding\":\"T1\"}";
     runner.On = (s, a) => a.Contains("diagnose") ? new HostReply(0, J(Diag("{\"id\":\"T1\",\"region\":\"land\",\"class\":\"bounded_retry\",\"detail\":\"d\",\"evidence\":" + row + ",\"heal\":null}")), "", false)
         : s == Scripts.Transfer ? new HostReply(0, J("{\"ok\":true,\"aborted\":true,\"transfer_id\":\"tx9\"}"), "", false) : new HostReply(0, J("{\"ok\":true}"), "", false);
-    var loop = new ReconcileLoop(runner, clock, dir, new HostPaths("C:/g.json", null, new Dictionary<string, string> { ["land"] = "C:/land.db" }));
+    var loop = new ReconcileLoop(runner, clock, dir, new HostPaths("C:/g.json", null, new Dictionary<string, string> { ["land"] = "C:/land.db", ["ocean"] = "C:/ocean.db" }));
     for (var i = 0; i < 3; i++) { await loop.Tick(default); clock.Now += TimeSpan.FromMinutes(1); }
     var abc = runner.Calls.FirstOrDefault(c => c.Script == Scripts.Transfer);
-    Check(abc.Args != null && abc.Args.SequenceEqual(new[] { "abort-stale", "--store", "C:/land.db", "--transfer", "tx9", "--min-age", "900" }), "T1 abort-stale argv matches agent.py");
+    Check(abc.Args != null && abc.Args.SequenceEqual(new[] { "abort-stale", "--store", "C:/land.db", "--transfer", "tx9", "--min-age", "900", "--peer-store", "C:/ocean.db" }), "T1 abort-stale argv matches agent.py, with the peer's store");
     Check(File.ReadAllText(ManagerFiles.Journal(dir)).Contains("\"result\":\"healed\""), "aborted:true is success");
+}
+{   // T1 abort-stale needs the peer's own store: no peer store (or only the fallback) escalates, never aborts blind
+    var p1 = new HostPaths("C:/g.json", "C:/fallback.db", new Dictionary<string, string> { ["land"] = "C:/land.db" });
+    Check(p1.Argv(Scripts.Transfer, "land", ["abort-stale", "--transfer", "tx9", "--min-age", "900", "--peer", "ocean"]) == null, "no peer store -> no argv");
+    Check(p1.Argv(Scripts.Transfer, "land", ["abort-stale", "--transfer", "tx9", "--min-age", "900", "--peer"]) == null, "dangling --peer -> no argv");
+    Check(C(F("T1", ev: [("transfer_id", "tx9"), ("phase", "Escrowed"), ("age_s", "1200"), ("channel", "in:ocean"), ("hold_reason", "")]), H(attempts: 1, lastAgo: 100)) is Escalate, "T1 without a known peer escalates");
+    Check(C(F("T1", ev: [("transfer_id", "tx9"), ("phase", "Escrowed"), ("age_s", "1200"), ("channel", "out:ocean"), ("hold_reason", "")]), H(attempts: 1, lastAgo: 100)) is Act { Args: var ap } && ap[^2..].SequenceEqual(new[] { "--peer", "ocean" }), "T1 takes the peer from the channel");
+}
+{   // Players veto: a world-stopping act needs players=0 evidence; other acts are not vetoed by players
+    var restart = new Act(Scripts.Group, ["restart", "--region", "mainland"]);
+    Check(Playbook.Guard(F("V6", ev: ("players", "0")), restart) is Act, "restart with players=0 passes the guard");
+    Check(Playbook.Guard(F("V6", ev: ("players", "2")), restart) is Escalate { Step: var vs } && vs.Contains("Players may be online"), "restart with players online is vetoed");
+    Check(Playbook.Guard(F("V6"), restart) is Escalate, "restart without players evidence is vetoed");
+    Check(Playbook.Guard(F("V6", ev: ("players", "null")), restart) is Escalate, "restart with unknown players is vetoed");
+    Check(Playbook.Guard(F("V6", ev: ("players", "0")), new Act(Scripts.Group, ["stop", "--region", "mainland"])) is Act, "stop with players=0 passes");
+    // Safe heals keep working on a busy region: the players count only gates world-stopping verbs.
+    Check(IsHeal(C(F("L7", SafetyClass.Safe, ev: ("players", "5"))), Scripts.Group, "L7"), "L7 heals with players online");
+    Check(IsAct(C(F("P11", ev: [("world_running", "false"), ("players", "0")])), Scripts.Group, "start"), "P11 start not vetoed");
+}
+{   // T1/T3 start reaching a world that is already up: not a failure, the next step can follow
+    var dir = NewDir(); var clock = new FakeClock(t0); var runner = new FakeRunner();
+    var row = "{\"transfer_id\":\"tx9\",\"channel\":\"out:ocean\",\"phase\":\"Escrowed\",\"age_s\":1200,\"peer\":\"ocean\",\"peer_pending_outbox\":1,\"hold_reason\":\"\",\"finding\":\"T1\"}";
+    runner.On = (s, a) => a.Contains("diagnose") ? new HostReply(0, J(Diag("{\"id\":\"T1\",\"region\":\"land\",\"class\":\"bounded_retry\",\"detail\":\"d\",\"evidence\":" + row + ",\"heal\":null}")), "", false)
+        : a.Contains("start") ? new HostReply(1, J("{\"ok\":false,\"refused\":{\"ocean\":\"the server is already running\"}}"), "", false)
+        : new HostReply(0, J("{\"ok\":true,\"aborted\":true,\"transfer_id\":\"tx9\"}"), "", false);
+    var loop = new ReconcileLoop(runner, clock, dir, new HostPaths("C:/g.json", null, new Dictionary<string, string> { ["land"] = "C:/land.db", ["ocean"] = "C:/ocean.db" }));
+    await loop.Tick(default);
+    Check(File.ReadAllText(ManagerFiles.Journal(dir)).Contains("\"result\":\"already running\""), "start on a running world journals already running");
+    Check(loop.History[("land", "T1")].Failures == 0, "already running is not a failure");
+    clock.Now += TimeSpan.FromMinutes(1);
+    await loop.Tick(default);
+    Check(runner.Calls.Any(c => c.Script == Scripts.Transfer && c.Args[0] == "abort-stale"), "T1 moves on to abort-stale after the start");
+}
+{   // operator acks reset the retry bound but not the 24 h cap on automatic fixes
+    var dir = NewDir(); var clock = new FakeClock(t0); var runner = new FakeRunner();
+    runner.On = (s, a) => a.Contains("diagnose") ? new HostReply(0, J(Diag(Fd("L2"))), "", false) : new HostReply(1, J("{\"ok\":false,\"healed\":false,\"refused\":\"holder alive\",\"finding\":\"L2\"}"), "", false);
+    var loop = new ReconcileLoop(runner, clock, dir, paths);
+    int Heals() => runner.Calls.Count(c => c.Args.Contains("heal"));
+    for (var round = 0; round < 5; round++) {
+        for (var i = 0; i < 40; i++) { await loop.Tick(default); clock.Now += TimeSpan.FromSeconds(30); }
+        if (StateFile.Read(dir)!.Escalations.FirstOrDefault(e => e.Id == "L2") is { } esc)
+            Commands.Send(dir, new ManagerCommand(1, "ack", "mainland", "L2", null, esc.Since));
+    }
+    Check(Heals() == ReconcileLoop.CapActions, "acks never take a finding past the daily cap, got " + Heals());
+    Check(StateFile.Read(dir)!.Escalations.Any(e => e.Id == "L2" && e.Step.Contains("automatic fixes")), "cap escalation names the cap");
+    clock.Now += ReconcileLoop.CapWindow;
+    Commands.Send(dir, new ManagerCommand(1, "ack", "mainland", "L2", null, StateFile.Read(dir)!.Escalations.First(e => e.Id == "L2").Since));
+    await loop.Tick(default);
+    Check(Heals() == ReconcileLoop.CapActions + 1, "after the window and an ack, fixes resume");
 }
 Console.WriteLine($"Manager tests passed: {assertions} assertions");
 
