@@ -101,6 +101,8 @@
 
 // todo: fix eggs not roasting & roasted meat sandwiches turning to burnt mess
 /obj/structure/oven/attack_hand(var/mob/living/human/H)
+	if (!on && fuel <= 0)
+		electric_cooker_charge(H) // electric_cookers.dm: one cycle on cable power
 	if (!on && fuel > 0)
 		visible_message("<span class = 'notice'>[H] turns the [name] on.</span>")
 		on = TRUE
@@ -438,7 +440,7 @@
 /obj/structure/oven/stove
 	open_flame = FALSE
 	name = "stove"
-	desc = "A stove that runs on electricity."
+	desc = "An electric stove. Wired to a powered cable it cooks on the grid; it also burns wood or coal."
 	icon = 'icons/obj/kitchen.dmi'
 	icon_state = "stove"
 	layer = 2.9
@@ -479,7 +481,7 @@
 /obj/structure/oven/griddle
 	open_flame = FALSE
 	name = "electric griddle"
-	desc = "A heavy, flat iron plate that is heated and used for cooking food."
+	desc = "A heavy, flat iron plate that is heated and used for cooking food. Wired to a powered cable it heats on the grid; it also burns wood or coal."
 	icon = 'icons/obj/kitchen.dmi'
 	icon_state = "griddle"
 	layer = 3
@@ -494,7 +496,7 @@
 /obj/structure/oven/fryer
 	open_flame = FALSE
 	name = "fryer"
-	desc = "A large, deep container for frying food."
+	desc = "A large, deep container for frying food. Wired to a powered cable it heats on the grid; it also burns wood or coal."
 	icon = 'icons/obj/kitchen.dmi'
 	icon_state = "fryer"
 	layer = 3

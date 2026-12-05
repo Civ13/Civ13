@@ -20,6 +20,10 @@
 	icon_update = FALSE
 	return
 var/dish_failures = 0
+var/dish_grid_power = FALSE
+// Stands in for a live cable grid.
+/obj/structure/oven/griddle/draw_cable_power()
+	return dish_grid_power
 var/dish_runtime_error = FALSE
 /proc/dish_check(condition, label)
 	if (!condition)
@@ -42,6 +46,7 @@ var/dish_runtime_error = FALSE
 		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		dish_station_checks()
+		dish_electric_checks()
 		dish_season_checks()
 		dish_credit_checks()
 	catch(var/exception/e)
@@ -86,6 +91,18 @@ var/dish_runtime_error = FALSE
 	W.icon_state = "chicken_wing_crumbed"
 	R = dish_cook(/obj/structure/oven/fryer, W, 16)
 	dish_check(istype(R, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/fried_wing), "a crumbed wing fries")
+	R = dish_cook(/obj/structure/oven/griddle, new /obj/item/weapon/reagent_containers/food/snacks/rawschnitzel, 24)
+	dish_check(istype(R, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/schnitzel), "a griddle pan-fries a schnitzel")
+	R = dish_cook(/obj/structure/oven/griddle, new /obj/item/weapon/reagent_containers/food/snacks/rawcrab, 26)
+	dish_check(istype(R, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/griddled_crab) && !R.reagents.get_reagent_amount("food_poisoning"), "a griddle sears crab meat and kills its food poisoning")
+	var/obj/item/weapon/reagent_containers/food/snacks/chicken/breast/B = new
+	B.icon_state = "chicken_breast_flat_crumbed"
+	R = dish_cook(/obj/structure/oven/fryer, B, 28)
+	dish_check(istype(R, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/chicken_katsu), "a fryer turns a crumbed breast into katsu")
+	B = new
+	B.icon_state = "chicken_breast_flat_crumbed"
+	R = dish_cook(/obj/structure/oven/griddle, B, 29)
+	dish_check(istype(R, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/chicken_milanesa), "a griddle still makes milanesa from a crumbed breast")
 	R = dish_cook(/obj/structure/oven, new /obj/item/weapon/reagent_containers/food/snacks/grown/potato, 18)
 	dish_check(istype(R, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/baked_potato), "an oven bakes a potato")
 	var/obj/item/weapon/reagent_containers/food/snacks/meat/salted = new
@@ -156,3 +173,25 @@ var/dish_runtime_error = FALSE
 	H.mood = 50
 	S.dish_bite_credit(H, 4, list())
 	dish_check(H.mood == 50, "a rotten dish gives no meal floor")
+
+/proc/dish_electric_checks()
+	var/turf/T = locate(5, 25, 1)
+	var/obj/structure/oven/griddle/G = new(T)
+	G.fuel = 0
+	var/mob/living/human/dish_probe/H = new(locate(6, 25, 1))
+	dish_check(G.electric_cooker && G.powerneeded > 0, "the griddle is an electric cooker")
+	dish_check(!G.electric_cooker_charge(H) && G.fuel == 0, "an unwired griddle gets no heat from the grid")
+	G.attack_hand(H)
+	dish_check(!G.on, "an unwired, unfuelled griddle does not switch on")
+	dish_grid_power = TRUE
+	G.anchored = FALSE
+	dish_check(!G.electric_cooker_charge(H), "a loose griddle draws no power")
+	G.anchored = TRUE
+	G.attack_hand(H)
+	dish_check(G.on && G.fuel == 0, "a powered griddle switches on and spends one cycle of grid heat")
+	dish_grid_power = FALSE
+	var/obj/structure/oven/stove/old/S = new(locate(8, 25, 1))
+	dish_check(!S.electric_cooker, "the old gas stove stays fuel-only")
+	qdel(G)
+	qdel(S)
+	qdel(H)

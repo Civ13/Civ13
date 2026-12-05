@@ -100,6 +100,17 @@ class CookedDishSourceTests(unittest.TestCase):
         self.assertIn('max(0, M.meal_reward_food - food_eaten)', bite)
         self.assertIn('dish_bite_credit(H, food_eaten, diet_flavours)', bite)
 
+    def test_electric_cookers_are_craftable(self):
+        recipes = read(ROOT / 'config/crafting/material_recipes_global.txt')
+        nodes = read(ROOT / 'code/modules/research_tree/research_node.dm')
+        for path in ('/obj/structure/oven/stove', '/obj/structure/oven/griddle', '/obj/structure/oven/fryer'):
+            self.assertRegex(recipes, r'(?m)^RECIPE: /material/steel/,[^,]+,' + re.escape(path) + ',')
+            self.assertIn(f'"{path}" = "electricity"', nodes)
+        cookers = read(ROOT / 'code/game/objects/structures/kitchen/electric_cookers.dm')
+        self.assertIn('electric_cooker_charge(H)', read(ROOT / 'code/game/objects/structures/kitchen/oven.dm'))
+        self.assertIn('#undef ELECTRIC_COOKER_POWER', cookers)
+        self.assertIn('#include "code\\game\\objects\\structures\\kitchen\\electric_cookers.dm"', read(ROOT / 'civ13.dme'))
+
     def test_dishes_count_as_roasted(self):
         base = dish_blocks(self.source)['/obj/item/weapon/reagent_containers/food/snacks/cooked_dish']
         self.assertEqual(base.get('roasted'), 'TRUE')
