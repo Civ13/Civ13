@@ -42,6 +42,8 @@
 var/global/list/room_description_index = null
 /// Player ckey -> room_description_key() of the room they last walked into.
 var/global/list/room_description_last_seen = null
+/// Descriptions whose room is not closed right now (a wall is down); retried as people walk near.
+var/global/list/room_description_unplaced = null
 /// config/region_look_around.json, read once.
 var/global/list/region_look_around_cache = null
 
@@ -66,8 +68,9 @@ var/global/list/region_look_around_cache = null
 		return null
 	return list(istext(entry["name"]) ? entry["name"] : "", entry["text"])
 
+// Its name is set at creation, not declared, so the Crafting Atlas (which
+// lists types by their declared names) never offers this hidden marker.
 /obj/structure/room_description
-	name = "room description"
 	desc = "The written description of a room."
 	icon = null
 	icon_state = null
@@ -94,6 +97,10 @@ var/global/list/region_look_around_cache = null
 /obj/structure/room_description/persistence_runtime_var(key)
 	return key == "room_tiles" || key == "room_tiles_at" || ..()
 
+/obj/structure/room_description/New()
+	..()
+	name = "room description"
+
 /obj/structure/room_description/initialize()
 	..()
 	if (!restoring)
@@ -104,6 +111,8 @@ var/global/list/region_look_around_cache = null
 	reindex()
 
 /obj/structure/room_description/Destroy()
+	if (room_description_unplaced)
+		room_description_unplaced -= src
 	var/list/others = room_description_index ? room_description_index[loc] : null
 	others = islist(others) ? others - src : null
 	unindex()
@@ -132,8 +141,14 @@ var/global/list/region_look_around_cache = null
 	unindex()
 	room_tiles_at = world.time
 	var/list/markers = list()
+	if (room_description_unplaced)
+		room_description_unplaced -= src
 	if (!QDELETED(src) && isturf(loc))
 		var/list/tiles = room_description_tiles(loc)
+		if (!tiles)
+			// Not a closed room now (a wall is down): retry when someone walks near.
+			LAZYINITLIST(room_description_unplaced)
+			room_description_unplaced |= src
 		if (tiles)
 			markers = room_description_all(tiles)
 			LAZYINITLIST(room_description_index)
@@ -394,22 +409,30 @@ var/global/list/region_look_around_cache = null
 		return "You are in no state to do that."
 	if (!islist(tiles))
 		return "Stand inside a closed room first: walls, a roof and a door."
-	var/list/plot
+	// A room may span several registered plots: H must be allowed on each.
+	var/list/plots = list()
 	for (var/turf/T in tiles)
-		plot = map.land_plot_at(T)
+		var/list/plot = map.land_plot_at(T)
 		if (plot)
-			break
-	if (plot)
+			plots["[plot[1]]\n[plot[2]]"] = plot
+	for (var/key in plots)
+		var/list/plot = plots[key]
 		if (room_description_holds_deed(H, plot))
-			return null
+			continue
 		var/faction = plot[1]
 		if (H.civilization == faction && (map.faction_power(H, faction, "registry") || map.faction_power(H, faction, "works")))
-			return null
+			continue
 		return "This room stands on land registered with [faction]. Only the deed holder, or its registrar or works office, can describe it."
+	if (plots.len)
+		return null
+	// Unregistered land belongs to the first describer's house, so a
+	// describer must have one: an ownerless description could be claimed.
+	var/house = faction_house_key(H)
+	if (!house)
+		return "Only a character with a house can describe a room here."
 	if (!D || !length(D.author_house))
 		return null
-	var/house = faction_house_key(H)
-	if (house && faction_house_same(D.author_house, house))
+	if (faction_house_same(D.author_house, house))
 		return null
 	return "[D.author_name ? D.author_name : "Someone else"] described this room. Only their house can change it."
 
@@ -550,11 +573,13 @@ var/global/list/region_look_around_cache = null
 	if (!seen)
 		room_description_last_seen -= ckey
 		return
+	// Someone who cannot see on the way in reads it on a later step instead.
+	if (!room_description_can_look(src))
+		return
 	room_description_last_seen[ckey] = seen
-	if (room_description_can_look(src))
-		var/line = room_description_chat_lines(entered[2])
-		if (line)
-			to_chat(src, line)
+	var/line = room_description_chat_lines(entered[2])
+	if (line)
+		to_chat(src, line)
 
 // What a step onto T means for someone who last walked into the room keyed
 // last: null when nothing changed, else list(key or null, descriptions).
@@ -563,6 +588,15 @@ var/global/list/region_look_around_cache = null
 /// Returns null when stepping onto T changes nothing, else list(room key, descriptions).
 /proc/room_description_entering(turf/T, last)
 	var/list/markers = room_description_index ? room_description_index[T] : null
+	// Indoors with no description indexed: a nearby description whose room
+	// was open when last read may be closed again (a wall was rebuilt).
+	if (!markers && length(room_description_unplaced) && isturf(T))
+		var/area/A = get_area(T)
+		if (A && A.location == AREA_INSIDE)
+			for (var/obj/structure/room_description/D in room_description_unplaced.Copy())
+				if (!QDELETED(D) && D.z == T.z && get_dist(D, T) <= 24 && world.time - D.room_tiles_at >= 10 SECONDS)
+					D.reindex()
+			markers = room_description_index ? room_description_index[T] : null
 	var/seen = room_description_key(markers)
 	if (seen == last)
 		return null
@@ -662,6 +696,10 @@ var/global/datum/topic_state/room_view/room_view_state = new
 
 /datum/room_view/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	if (user != viewer)
+		return
+	// A reader who can no longer look (blinded, knocked out) loses the window.
+	if (!room_description_can_look(viewer))
+		GLOB.nanomanager.close_user_uis(viewer, src)
 		return
 	var/list/room = current_room()
 	var/list/tiles = room[1]

@@ -263,6 +263,7 @@ var/list/coefflist = list()
 	if (!. || !target || origin == target)
 		return .
 	process_static_roofs()
+	room_description_step() // room_descriptions.dm
 	var/obj/structure/vehicleparts/axis/vehicle = target.vehicle_transforming
 	if (!vehicle && origin)
 		vehicle = origin.vehicle_transforming

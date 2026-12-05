@@ -191,6 +191,24 @@ var/list/room_fixture_failures = list()
 	room_fixture_check(!entered && !room_description_index[locate(5, 8, 1)] && room_description_key(room_description_index[locate(5, 5, 1)]) == room_description_key(list(saloon)), "after the wall goes back up, the next visitor's storeroom no longer reads the saloon")
 	owner.forceMove(locate(5, 5, 1))
 
+	// An outside wall down: the saloon is open, so it walks in to nothing...
+	var/turf/hole = locate(3, 5, 1)
+	for (var/obj/covers/C in hole)
+		qdel(C)
+	saloon.reindex()
+	room_fixture_check(!room_description_index[locate(5, 5, 1)] && (saloon in room_description_unplaced), "an opened room walks in to nothing and waits to be found again")
+	// ...and once the wall is rebuilt, walking in finds it again.
+	new /obj/covers/wood_wall(hole)
+	saloon.room_tiles_at = world.time - 20 SECONDS
+	entered = room_description_entering(locate(5, 5, 1), null)
+	room_fixture_check(entered && entered[1] == room_description_key(list(saloon)) && !(saloon in room_description_unplaced), "after the wall is rebuilt, walking in finds the description again")
+
+	// Unregistered rooms belong to a house; a character with none cannot claim one.
+	var/mob/living/human/guest = room_fixture_human(6, 5, "Guest Nobody")
+	guest.persistence_owner_ckey = null
+	room_fixture_check(room_description_refusal(guest, room_description_tiles(get_turf(guest)), saloon), "a character with no house cannot describe a room")
+	qdel(guest)
+
 /proc/room_fixture_restore(mob/living/human/owner, mob/living/human/stranger)
 	var/savefile/F = new("room.sav")
 	var/room_id

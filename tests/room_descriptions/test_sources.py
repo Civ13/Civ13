@@ -24,7 +24,12 @@ class RoomDescriptionSource(unittest.TestCase):
         entering = self.core.split("/proc/room_description_entering(turf/T, last)", 1)[1].split("\n/", 1)[0]
         # A step inside the same room is one index lookup; the room is only
         # re-read on walking into a different one.
-        self.assertLess(entering.index("if (seen == last)"), entering.index("D.reindex()"))
+        in_room = entering.index("var/obj/structure/room_description/D = markers[1]")
+        self.assertLess(entering.index("if (seen == last)"), in_room)
+        # Only an unindexed indoor tile retries descriptions left unplaced
+        # (a wall hole that has since been rebuilt), at most every 10 seconds.
+        retry = entering.split("if (!markers && length(room_description_unplaced)", 1)[1][:600]
+        self.assertIn("world.time - D.room_tiles_at >= 10 SECONDS", retry)
 
     def test_joined_rooms_keep_every_description(self):
         self.assertIn("room_description_index[T] = markers", self.core)
