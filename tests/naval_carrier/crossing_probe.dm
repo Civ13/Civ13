@@ -325,6 +325,14 @@ var/naval_runtime_error = FALSE
 	var/turf/free = wired_passenger ? sea_crossing_arrival_anchorage(wired_record, wired_passenger, TRUE) : null
 	naval_check(free == pivot && !sea_crossing_ship("wired-preview") && !hull_floor_in(pivot), "the same wired manifest has an intact berth after clearing the obstruction, without building it early")
 
+	// Shift the linked arrival one cell along the coast. Only the original
+	// footprint still fits; it now lies on the other parity of the old search.
+	var/list/wired_offsets = list()
+	for (var/list/tile in wired_record["tiles"])
+		wired_offsets += list(list(tile[1], tile[2]))
+	var/turf/offset_berth = sea_edge_anchorage(wired_offsets, list("west", 6 / (world.maxy - 1)), wired_passenger["from"], sea_crossing_hold_offsets(wired_record), sea_crossing_upper_offsets(wired_record))
+	naval_check(offset_berth == pivot, "linked edge finds a legal wired berth one tile off the old two-tile sampling grid")
+
 	// A one-tile authored landing has no dry walk four tiles away.
 	var/turf/landing = locate(20, 20, 1)
 	landing = landing.ChangeTurf(/turf/floor/beach/sand)

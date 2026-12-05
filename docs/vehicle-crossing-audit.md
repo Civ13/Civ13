@@ -114,3 +114,20 @@ destination rekey advances authority instead of reviving an older source
 record on return. Include rollback checks on both sides of the source
 removal and destination import checkpoints before enabling keyed handoffs
 between independent stores.
+
+
+### Linked-edge ship anchorage search
+
+The linked-edge search first checks the existing two-tile grid. If that grid
+has no fit, it now checks the skipped positions within the same limits. A
+wired ship can otherwise miss a valid footprint just one tile to either side.
+The preview must not be treated as holding a berth through an agent call or
+restart. If every footprint is genuinely blocked, this draft does not yet
+change the existing salvage behavior. The next step must retain the ship and
+crew in durable custody without granting destination credit until the exact
+footprint can be secured.
+
+A two-store test keeps the exact ship and crew in a pending inbound trip
+through receiving saves and restarts. It confirms the store can wait without
+credit until an explicit import, which is useful for the future recovery path.
+It does not connect the world poll to that recovery path.

@@ -1,5 +1,6 @@
 """Crash and retry tests for the SQLite transfer store (phase 1 of
 tools/server-management/TRANSFER-STORAGE-SQLITE.md)."""
+import json
 import os
 import random
 import sys
@@ -71,6 +72,33 @@ class Basics(unittest.TestCase):
         self.assertEqual({tid: ['']}, st['pending_kinds'])
         settle(self.a, self.b)
         self.assertEqual({}, self.b.store.status()['pending_kinds'])
+
+    def test_uncredited_ship_and_crew_can_wait_through_a_destination_restart(self):
+        # Simulate a destination choosing not to call /import while it has
+        # nowhere to build the ship. This tests only the store, not placement.
+        payloads = [
+            json.dumps({'kind': 'character', 'owner': 'pilot', 'voyage': 'v1',
+                        'ship': {'tiles': [[0, 0]], 'upper': [[0, 0]], 'wiring': ['lead']}}),
+            json.dumps({'kind': 'character', 'owner': 'passenger', 'voyage': 'v1'}),
+        ]
+        tid, _ = self.a.store.begin_escrow('beta', payloads, fast=True)
+        for _ in range(3):
+            deliver([self.a, self.b])
+        for _ in range(2):
+            self.assertEqual([tid], self.b.store.status()['pending_transfers'])
+            self.assertEqual([], self.b.store.replay())
+            self.assertTrue(any(row['transfer_id'] == tid for row in self.a.store.status()['active']))
+            self.assertFalse(any(row['step'] == 'IMPORTED' for row in self.b.store.outbox()))
+            self.b.save()
+            self.b.crash()
+            deliver([self.a, self.b], duplicate=1.0)
+        effect, received = self.b.store.begin_import(tid, fast=True)
+        self.assertEqual(payloads, received)
+        self.assertEqual([effect], [row['effect_id'] for row in self.b.store.replay()])
+        with self.assertRaises(TransferError):
+            self.b.store.begin_import(tid, fast=True)
+        deliver([self.a, self.b], duplicate=1.0)
+        self.assertFalse(self.a.store.status()['active'])
 
     def test_payload_kinds_reads_json_object_kinds(self):
         import json
