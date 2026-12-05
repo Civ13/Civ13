@@ -39,8 +39,9 @@ Example:
 - On a registered plot (see [Land and deeds](Guide_to_Money.md#land-and-deeds)),
   the person holding the plot's deed in hand, or the faction's leader or an
   office with the Land register or Hall and fixtures power (see [Factions](Guide_to_Factions.md)).
-- Anywhere else, the first person to describe the room. After that, only
-  characters of their house can change it.
+  A room that spans several plots needs that right on every one of them.
+- Anywhere else, the first character with a house to describe the room. After
+  that, only characters of their house can change it.
 
 ## Reading a room
 
