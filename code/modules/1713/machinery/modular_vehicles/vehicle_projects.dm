@@ -388,7 +388,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 				.["Start a [model] piece by piece"] = model
 		var/list/examples = sheet_project_examples()
 		for (var/example in examples)
-			.["Lay down a [example] piece by piece"] = "sheet:[examples[example]]"
+			.["Lay down the [example] piece by piece"] = "sheet:[examples[example]]"
 		return
 	if (project_finished())
 		.["Roll out the [project]"] = "roll out"
