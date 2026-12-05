@@ -205,9 +205,10 @@ static class ManagerWiringTests {
         // 3. Missing evidence: the host said safe, but without the world's revision the Playbook only waits.
         Require(Line("V4").GetProperty("decision").GetString() == "wait" && Line("V4").GetProperty("action").ValueKind == JsonValueKind.Null, "a finding with missing evidence was acted on");
         Require(!argv.Any(line => line.Contains("V4") || line.Contains("--region desert")), "the manager ran something for the finding with missing evidence");
-        // The stuck transfer goes through agent.py abort-stale with the region's own store.
+        // The stuck transfer goes through agent.py abort-stale with the region's own store and the peer's store to check.
         var store = Path.Combine(groupRoot, "plains", "data", "shard-host", "transfers.sqlite");
-        Require(argv.Contains("agent.py abort-stale --store " + store + " --transfer tx1 --min-age 900") && Line("T1").GetProperty("result").GetString() == "healed",
+        var peerStore = Path.Combine(groupRoot, "ocean", "data", "shard-host", "transfers.sqlite");
+        Require(argv.Contains("agent.py abort-stale --store " + store + " --transfer tx1 --min-age 900 --peer-store " + peerStore) && Line("T1").GetProperty("result").GetString() == "healed",
             "the stuck transfer was not aborted through agent.py abort-stale");
         Require(!argv.Any(line => line.StartsWith("gaia_host.py")), "the manager ran gaia_host.py directly");
         Require(!argv.Any(line => line.Split(' ').Any(word => Playbook.Forbidden.Contains(word))), "the manager ran an operator-confirmed or forbidden action");

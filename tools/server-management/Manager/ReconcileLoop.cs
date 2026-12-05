@@ -20,6 +20,10 @@ public sealed class ReconcileLoop(IHostRunner runner, IClock clock, string state
     readonly Dictionary<(string Region, string Id), FindingHistory> history = [];
     readonly Dictionary<(string Region, string Id), DateTimeOffset> escalatedSince = [];
     readonly Dictionary<(string Region, string Id), string> escalatedStep = [];
+    // Every automatic action per finding, kept across operator acks: an ack resets the retry bound, never this cap.
+    readonly Dictionary<(string Region, string Id), List<DateTimeOffset>> actionLog = [];
+    public static readonly TimeSpan CapWindow = TimeSpan.FromHours(24);
+    public const int CapActions = 8;
     // How long a vanished finding keeps its history (attempts, first_seen, outcomes).
     public static readonly TimeSpan CoolDown = Playbook.FlapWindow;
     readonly DateTimeOffset started = clock.Now;
@@ -59,6 +63,9 @@ public sealed class ReconcileLoop(IHostRunner runner, IClock clock, string state
             if (!history.TryGetValue(key, out var h)) history[key] = h = FindingHistory.New(now);
             h.GoneAt = null;
             var decision = Playbook.Classify(f, h, now);
+            if (decision is Act && RecentActions(key, now) >= CapActions)
+                decision = new Escalate($"Needed {CapActions} automatic fixes in {CapWindow.TotalHours:0} h; find the cause before acking again: "
+                    + (f.Step ?? (Playbook.Entries.TryGetValue(f.Id, out var capped) ? capped.Step : f.Detail)));
             string? action = null, result = null;
             DateTimeOffset? next = null;
             string? step = null;
@@ -106,8 +113,18 @@ public sealed class ReconcileLoop(IHostRunner runner, IClock clock, string state
     static string ClassName(SafetyClass c) => c switch { SafetyClass.Safe => "safe", SafetyClass.BoundedRetry => "bounded_retry", _ => "escalate" };
     static string Describe(Act a) => a.Script + " " + string.Join(' ', a.Args);
 
+    int RecentActions((string, string) key, DateTimeOffset now) {
+        if (!actionLog.TryGetValue(key, out var times)) return 0;
+        times.RemoveAll(t => now - t >= CapWindow);
+        if (times.Count == 0) actionLog.Remove(key);
+        return times.Count;
+    }
+
     async Task<string> Perform(Act a, Finding f, FindingHistory h, DateTimeOffset now, CancellationToken ct) {
         h.Attempts++; h.LastAction = now;
+        var key = (f.Region, f.Id);
+        if (!actionLog.TryGetValue(key, out var times)) actionLog[key] = times = [];
+        times.Add(now);
         var argv = paths.Argv(a.Script, f.Region, a.Args);
         if (argv == null) { h.Failures++; h.LastFailed = now; return "no store for region " + f.Region; }
         var reply = await runner.Run(a.Script, argv, Limits.For(a.Args[0]), ct);
@@ -115,6 +132,9 @@ public sealed class ReconcileLoop(IHostRunner runner, IClock clock, string state
         var json = reply.Json;
         string? fail = null;
         if (json is { ValueKind: JsonValueKind.Object } o) {
+            // A start that reached a world already up: shard_group refuses it before writing anything
+            // (tests/gaia_host test_manager_start_leaves_a_running_world_alone), so it is neither a fix nor a failure.
+            if (a.Args[0] == "start" && AlreadyRunning(o)) return "already running";
             if (o.TryGetProperty("refused", out var r) && r.ValueKind == JsonValueKind.String) fail = "refused: " + r.GetString();
             else {
                 bool True(string k) => o.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.True;
@@ -126,6 +146,11 @@ public sealed class ReconcileLoop(IHostRunner runner, IClock clock, string state
         h.Failures++; h.LastFailed = now;
         return fail ?? "failed exit " + reply.Exit;
     }
+
+    static bool AlreadyRunning(JsonElement o) =>
+        o.TryGetProperty("refused", out var r) && r.ValueKind == JsonValueKind.Object && r.EnumerateObject().Any()
+        && r.EnumerateObject().All(p => p.Value.ValueKind == JsonValueKind.String && p.Value.GetString()!.Contains("already running", StringComparison.OrdinalIgnoreCase))
+        && !(o.TryGetProperty("accepted", out var acc) && acc.ValueKind == JsonValueKind.Object && acc.EnumerateObject().Any());
 
     async Task<(List<Finding>, bool)> Observe(CancellationToken ct) {
         HostReply reply;

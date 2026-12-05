@@ -41,7 +41,15 @@ public sealed record HostPaths(string GroupConfig, string? TransferStore = null,
     public string[]? Argv(string script, string region, string[] args) {
         if (script != Scripts.Transfer) return [.. Prefix(script), .. args];
         var store = StoreFor(region);
-        return store == null ? null : [args[0], "--store", store, .. args[1..]];
+        if (store == null) return null;
+        var rest = args[1..].ToList();
+        // "--peer REGION" names the destination; agent.py wants that region's own store, never the fallback.
+        var at = rest.IndexOf("--peer");
+        if (at >= 0) {
+            if (at + 1 >= rest.Count || TransferStores == null || !TransferStores.TryGetValue(rest[at + 1], out var peerStore)) return null;
+            rest[at] = "--peer-store"; rest[at + 1] = peerStore;
+        }
+        return [args[0], "--store", store, .. rest];
     }
 }
 

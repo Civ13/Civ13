@@ -33,6 +33,11 @@ public static class Playbook {
         "publish-verified-access", "consume-verified-access", "config-apply", "merge",
     };
 
+    // Verbs that stop, restart or replace a running world: only ever acted on with players=0 evidence.
+    public static readonly IReadOnlySet<string> WorldVerbs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+        "stop", "restart", "handover", "auto-handover", "update", "update-handover", "update-unsaved", "kill", "force-restart", "freeze",
+    };
+
     static Entry E(string id, AutoKind k, string step, string script = Scripts.Gaia, int max = 4, TimeSpan? ceiling = null) => new(id, k, step, script, max, ceiling);
     static readonly string G = Scripts.Group;
 
@@ -88,10 +93,16 @@ public static class Playbook {
     // A heal row whose host finding is not yet healable (no heal field / not proven) waits this long, then escalates.
     public static readonly TimeSpan HostWaitCeiling = TimeSpan.FromHours(1);
 
-    public static Decision Classify(Finding f, FindingHistory h, DateTimeOffset now) {
-        var d = Decide(f, h, now);
+    public static Decision Classify(Finding f, FindingHistory h, DateTimeOffset now) => Guard(f, Decide(f, h, now));
+
+    // The last word on any decision, whatever row produced it: forbidden verbs and the players veto.
+    public static Decision Guard(Finding f, Decision d) {
         if (d is Act a && a.Args.Any(Forbidden.Contains))
             return new Escalate("Refused forbidden action " + string.Join(' ', a.Args) + ": " + StepOf(f));
+        // Players veto: anything that would stop or restart a world needs proof nobody is on it. The host
+        // reports "players" on every region finding (gaia_host diagnose); missing or unknown is not proof.
+        if (d is Act w && WorldVerbs.Contains(w.Args[0]) && f.Ev("players") != "0")
+            return new Escalate($"Players may be online in {f.Region} ({f.Ev("players") ?? "count unknown"}): {StepOf(f)}");
         return d;
     }
 
@@ -129,8 +140,7 @@ public static class Playbook {
     // Evidence that makes any automatic action unsafe, even when the host said otherwise.
     static bool Vetoed(Finding f) =>
         (f.Id.StartsWith('L') && Is(f, "state_dir_local", "false"))
-        || Is(f, "listener", "true") || Is(f, "handover_live", "true") || Is(f, "arrival_turf", "false")
-        || (f.Ev("players") is { } p && p != "0");
+        || Is(f, "listener", "true") || Is(f, "handover_live", "true") || Is(f, "arrival_turf", "false");
 
     // Act only on proof: the host must offer exactly this heal, own it, and row-specific evidence must be present.
     // Missing evidence never counts as safe.
@@ -161,8 +171,12 @@ public static class Playbook {
                 // Proof that the peer's PREPARE is not applied: explicit peer_prepared=false, or (S3's rule) an outgoing
                 // Escrowed transfer, whose phase would have moved on had PREPARE arrived. abort-stale rechecks the outbox.
                 var notPrepared = Is(f, "peer_prepared", "false") || (!Is(f, "peer_prepared", "true") && (f.Ev("channel")?.StartsWith("out:") ?? false));
-                if (Empty(id) || !escrowed || !old || !notPrepared || !Empty(f.Ev("hold_reason")) && f.Ev("hold_reason") != null) return new Escalate(StepOf(f));
-                return new Act(Scripts.Transfer, ["abort-stale", "--transfer", id!, "--min-age", ((int)EscrowMinAge.TotalSeconds).ToString()]);
+                // The peer whose store is checked: the row's peer, else the channel's ("out:peer").
+                var dest = !Empty(peer) ? peer : f.Ev("channel") is { } ch && ch.StartsWith("out:") ? ch[4..] : null;
+                if (Empty(id) || Empty(dest) || !escrowed || !old || !notPrepared || !Empty(f.Ev("hold_reason")) && f.Ev("hold_reason") != null) return new Escalate(StepOf(f));
+                // --peer becomes --peer-store (the peer's own store): agent.py reads it to confirm the peer has not
+                // taken the ESCROW, so has not sent PREPARE (DESIGN 3.3), and refuses when it cannot.
+                return new Act(Scripts.Transfer, ["abort-stale", "--transfer", id!, "--min-age", ((int)EscrowMinAge.TotalSeconds).ToString(), "--peer", dest!]);
             }
             case "T3":
                 if (Empty(peer) || f.Ev("hold_reason") is not { } hr || !Empty(hr) || Is(f, "peer_refuses", "true")

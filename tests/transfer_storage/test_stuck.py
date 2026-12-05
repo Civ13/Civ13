@@ -11,7 +11,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sim import Node, deliver  # noqa: E402
 from tools.transfer_storage import coordinator as coord  # noqa: E402
-from tools.transfer_storage.region import IN, OUT, TransferError, abort_stale, stuck  # noqa: E402
+from tools.transfer_storage.region import IN, OUT, TransferError, abort_stale, peer_transfer_state, stuck  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OLD = 16 * 60
@@ -68,7 +68,7 @@ class Stuck(unittest.TestCase):
         tid = self.a.start_transfer('beta', {'a0'})
         self.a.save()
         age(self.a, tid, OLD)
-        self.assertTrue(abort_stale(self.a.store, tid, 900, time.time())['aborted'])
+        self.assertTrue(abort_stale(self.a.store, tid, 900, time.time(), self.b.path)['aborted'])
         for _ in range(5):
             for n in (self.a, self.b):
                 n.run_pending()
@@ -106,12 +106,54 @@ class Stuck(unittest.TestCase):
         self.assertFalse(abort_stale(self.b.store, tid, 900, time.time())['aborted'])
         self.assertFalse(abort_stale(self.a.store, 'nope', 900, time.time())['aborted'])
 
-    def test_crossing_prepare_leaves_one_copy(self):
+    def test_peer_prepared_refuses_abort(self):
         tid = self.a.start_transfer('beta', {'a0'})
         self.a.save()
         deliver([self.a, self.b])  # beta Prepared, PREPARE waiting in beta's outbox
         age(self.a, tid, OLD)
-        self.assertTrue(abort_stale(self.a.store, tid, 900, time.time())['aborted'])
+        r = abort_stale(self.a.store, tid, 900, time.time(), self.b.path)
+        self.assertFalse(r['aborted'])
+        self.assertIn('Prepared', r['refused'])
+        self.assertEqual(['Escrowed'], phase(self.a, tid))
+        for _ in range(6):
+            for n in (self.a, self.b):
+                n.run_pending()
+                n.save()
+            deliver([self.a, self.b])
+        self.assertIn('a0', self.b.live)
+        self.assertNotIn('a0', self.a.live)
+
+    def test_abort_stale_refuses_without_peer_evidence(self):
+        tid = self.a.start_transfer('beta', {'a0'})
+        self.a.save()
+        age(self.a, tid, OLD)
+        self.assertIn('cannot read', abort_stale(self.a.store, tid, 900, time.time())['refused'])
+        missing = os.path.join(self.tmp.name, 'missing.sqlite')
+        self.assertIn('cannot read', abort_stale(self.a.store, tid, 900, time.time(), missing)['refused'])
+        # The store of a different region is not evidence about beta.
+        self.assertIn('cannot read', abort_stale(self.a.store, tid, 900, time.time(), self.a.path)['refused'])
+        self.assertEqual(['Escrowed'], phase(self.a, tid))
+
+    def test_peer_transfer_state(self):
+        tid = self.a.start_transfer('beta', {'a0'})
+        self.a.save()
+        seq = self.a.store._active_by_id(tid)[2]
+        self.assertEqual('absent', peer_transfer_state(self.b.path, 'alpha', 'beta', tid, seq))
+        self.assertEqual('unknown', peer_transfer_state(self.b.path, 'alpha', 'gamma', tid, seq))
+        self.assertEqual('unknown', peer_transfer_state(None, 'alpha', 'beta', tid, seq))
+        deliver([self.a, self.b])
+        self.assertEqual('Prepared', peer_transfer_state(self.b.path, 'alpha', 'beta', tid, seq))
+        self.assertEqual('settled', peer_transfer_state(self.b.path, 'alpha', 'beta', tid, 0))
+
+    def test_crossing_prepare_leaves_one_copy(self):
+        # The peer takes the ESCROW after the check but before the ABORT: still one copy.
+        tid = self.a.start_transfer('beta', {'a0'})
+        self.a.save()
+        age(self.a, tid, OLD)
+        self.assertEqual('absent', peer_transfer_state(self.b.path, 'alpha', 'beta', tid,
+                                                       self.a.store._active_by_id(tid)[2]))
+        deliver([self.a, self.b])  # beta Prepared, PREPARE waiting in beta's outbox
+        self.a.store.abort(tid)
         for _ in range(6):
             for n in (self.a, self.b):
                 n.run_pending()
@@ -155,7 +197,9 @@ class Stuck(unittest.TestCase):
                                  check=True).stdout
             return json.loads(out.strip().splitlines()[-1])
         self.assertEqual(tid, run('stuck', '--store', self.a.path, '--older-than', '60')['rows'][0]['transfer_id'])
-        self.assertTrue(run('abort-stale', '--store', self.a.path, '--transfer', tid, '--min-age', '900')['aborted'])
+        self.assertIn('cannot read', run('abort-stale', '--store', self.a.path, '--transfer', tid, '--min-age', '900')['refused'])
+        self.assertTrue(run('abort-stale', '--store', self.a.path, '--transfer', tid, '--min-age', '900',
+                            '--peer-store', self.b.path)['aborted'])
         self.assertEqual(['AbortDecided'], phase(self.a, tid))
 
 

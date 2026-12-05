@@ -335,9 +335,11 @@ Stuck transfers (slice S3, DESIGN 3.3/4.3): `python -I -B tools/transfer_storage
 prints one JSON line {ok, rows:[{transfer_id, channel, phase, age_s, peer, peer_pending_outbox, hold_reason, finding}]}
 (finding T1 Escrowed, T2 Requested, T4 CommitDecided, T5 CommitReceived, T6 any row under a rollback hold). Phase ages
 come from the store's phase_clock table (triggers on active; rows older than the upgrade start at the upgrade).
-`abort-stale --store <db> --transfer <id> --min-age <s>` aborts only an outgoing Escrowed transfer aged >= min-age
-(min-age floor 900 s) whose outbox still holds its ESCROW; anything else returns aborted:false with "refused" and the
-manager escalates. The coordinator also appends relay failures to relay-errors.jsonl beside coordinator.sqlite (T9).
+`abort-stale --store <db> --transfer <id> --min-age <s> --peer-store <peer db>` aborts only an outgoing Escrowed
+transfer aged >= min-age (min-age floor 900 s) whose outbox still holds its ESCROW and whose peer store (read only, must
+be the named peer, enrolled, sequence unsettled, no row for the transfer) shows the ESCROW never arrived, so no PREPARE
+was sent (DESIGN 3.3); anything else, including no readable peer store, returns aborted:false with "refused" and the
+manager escalates. The manager passes `--peer <region>` and HostPaths.Argv swaps in that region's own store. The coordinator also appends relay failures to relay-errors.jsonl beside coordinator.sqlite (T9).
 
 2026-12-05 - Manager wiring (slice S5, DESIGN 2-3): ManagerWiring.cs compiles tools/server-management/Manager into the
 launcher. ManagerSession takes manager.lock exactly once and drives ReconcileLoop.Tick itself; never call

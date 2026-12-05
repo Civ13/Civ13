@@ -12,11 +12,13 @@ lacks a journaled effect gets it back to replay, so a trip takes seconds rather
 than two world saves.
 """
 import hashlib
+import os
 import re
 import secrets
 import json
 import sqlite3
 import time
+from pathlib import Path
 from tools.transfer_storage.train import validate as validate_train
 from tools.transfer_storage.train_lease import TrainLeaseQueue
 from tools.transfer_storage.vehicle_lock_protocol import VehicleLockQueue, wire_lock_identity
@@ -322,23 +324,61 @@ def stuck(store, now, older_than):
     return rows
 
 
-def abort_stale(store, tid, min_age, now):
+def peer_transfer_state(peer_store, source, peer, tid, seq):
+    """What the destination's own store says about an outgoing transfer, read only.
+
+    Returns 'absent' only when the peer's store is the expected region, is
+    enrolled for transfers from source, has not settled this sequence and holds
+    no active row for tid: the peer has not applied the ESCROW, so it cannot
+    have sent PREPARE. Otherwise the peer's phase, 'settled', or 'unknown'
+    (no store, wrong region, unreadable): missing evidence is never 'absent'.
+    """
+    if not peer_store or not os.path.isfile(peer_store):
+        return 'unknown'
+    try:
+        db = sqlite3.connect(Path(peer_store).resolve().as_uri() + '?mode=ro', uri=True)
+    except sqlite3.Error:
+        return 'unknown'
+    try:
+        region = db.execute("SELECT value FROM meta WHERE key = 'region'").fetchone()
+        if region is None or region[0] != peer:
+            return 'unknown'
+        fence = db.execute('SELECT settled_seq FROM fence WHERE direction = ? AND peer = ?', (IN, source)).fetchone()
+        if fence is None:
+            return 'unknown'
+        if fence[0] >= seq:
+            return 'settled'
+        row = db.execute('SELECT phase FROM active WHERE transfer_id = ?', (tid,)).fetchone()
+        if row is not None:
+            return row[0]
+        other = db.execute('SELECT 1 FROM active WHERE direction = ? AND peer = ?', (IN, source)).fetchone()
+        return 'unknown' if other else 'absent'
+    except sqlite3.Error:
+        return 'unknown'
+    finally:
+        db.close()
+
+
+def abort_stale(store, tid, min_age, now, peer_store=None):
     """Guarded abort for T1. Returns {"ok", "aborted", "refused"?}.
 
     Aborts only an outgoing transfer that is Escrowed (so the peer's PREPARE
     has not been applied here), has been Escrowed for at least min_age
-    seconds, and whose outbox to the peer still holds only our ESCROW. Every
-    other case is refused; RegionStore.abort re-checks the phase in its own
-    transaction, and a PREPARE that crosses the ABORT leaves one copy.
+    seconds, whose outbox to the peer still holds only our ESCROW, and whose
+    peer store (peer_store, read only) shows the peer has not taken the ESCROW,
+    so it has not sent PREPARE (DESIGN 3.3). Every other case, including a peer
+    store that cannot be read, is refused; RegionStore.abort re-checks the
+    phase in its own transaction, and a PREPARE that crosses the ABORT still
+    leaves one copy.
     """
     def refuse(reason):
         return {'ok': True, 'aborted': False, 'refused': reason, 'transfer_id': tid}
-    row = store.db.execute('SELECT a.direction, a.peer, a.phase, c.since FROM active a '
+    row = store.db.execute('SELECT a.direction, a.peer, a.phase, c.since, a.seq FROM active a '
                            'LEFT JOIN phase_clock c ON c.transfer_id = a.transfer_id WHERE a.transfer_id = ?',
                            (tid,)).fetchone()
     if row is None:
         return refuse('no such active transfer')
-    direction, peer, phase, since = row
+    direction, peer, phase, since, seq = row
     if direction != OUT or phase != ESCROWED:
         return refuse('phase %s %s is not an aborted-safe Escrowed outgoing transfer' % (direction, phase))
     if min_age < ABORT_STALE_MIN_AGE:
@@ -348,6 +388,11 @@ def abort_stale(store, tid, min_age, now):
     sent = store.db.execute('SELECT body FROM outbox WHERE direction = ? AND peer = ?', (OUT, peer)).fetchone()
     if sent is None or json.loads(sent[0]).get('step') != 'ESCROW' or json.loads(sent[0]).get('transfer_id') != tid:
         return refuse('outbox does not hold this escrow')
+    seen = peer_transfer_state(peer_store, store.region, peer, tid, seq)
+    if seen != 'absent':
+        if seen == 'unknown':
+            return refuse('cannot read %s\'s transfer store to confirm it has not prepared' % peer)
+        return refuse('%s already holds this transfer (%s): let the relay deliver it' % (peer, seen))
     try:
         store.abort(tid)
     except TransferError as e:

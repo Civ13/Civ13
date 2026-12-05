@@ -1263,8 +1263,8 @@ class Host:
                                  step='confirm the server process is gone (or stop it), then use Force unlock')]
         return [self.finding('L8', 'safe', 'map_saves has lock files left by a world that ended', evidence, heal='L8')]
 
-    def version_findings(self):
-        world = self.world()
+    def version_findings(self, world=None):
+        world = self.world() if world is None else world
         revision = world.get('revision') if isinstance(world, dict) else None
         if not (isinstance(revision, str) and HEX40.fullmatch(revision)):
             return []
@@ -1289,9 +1289,22 @@ class Host:
                                          {'state_dir': str(self.state_dir)}, step='move state_dir to a local disk'))
         else:
             findings += self.lock_findings() + self.save_lock_findings()
-        findings += self.version_findings()
+        world = self.world()
+        findings += self.version_findings(world or {})
+        # Every finding carries who is online, so the manager can refuse anything that would
+        # stop or restart a world with players on it (its "players" veto). None: unknown.
+        players = self.players_online(world)
+        for item in findings:
+            item['evidence'].setdefault('players', players)
         return {'schema': 1, 'ok': True, 'region': self.region_name(), 'state_dir_local': local is not False,
-                'findings': findings}
+                'players': players, 'findings': findings}
+
+    def players_online(self, world):
+        """Clients on the world: 0 when nothing serves the port, None when it serves but does not say."""
+        if not self.platform.listening(self.config['port']):
+            return 0
+        clients = world.get('clients') if isinstance(world, dict) else None
+        return clients if type(clients) is int and clients >= 0 else None
 
     def heal(self, ident):
         def refused(reason):
