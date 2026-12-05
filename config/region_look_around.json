@@ -1,0 +1,21 @@
+{
+	"_comment": "Default Look Around text for each region (code/modules/1713/room_descriptions.dm), shown outside described rooms. Keys are shard region ids; default is used for any other region. Plain text, no markup.",
+	"default": {"name": "The Open Land", "text": "Wind moves over country nobody has written about yet. Whatever stands here, someone built it, and whatever is missing, someone could."},
+	"gaia": {"name": "Gaia", "text": "Rivers wind between forest, hills and open grass, and every road you find was cut by someone before you. Smoke on the horizon usually means a town."},
+	"europe": {"name": "Europe", "text": "Broad forests give way to farmland and cold rivers. Old ground underfoot, hard winters and plenty of stone for anyone willing to quarry it."},
+	"mediterranean": {"name": "The Mediterranean", "text": "Dry hills, olive-grey scrub and a warm blue sea. Salt hangs in the air, and every good harbour is worth fighting over."},
+	"desert": {"name": "The Desert", "text": "Sand and bare rock run to the horizon under a hard sun. Water decides where people live here, and how long."},
+	"africa": {"name": "Africa", "text": "Wide grassland, thorn trees and distant herds. The sky feels enormous, and the heat makes every journey a plan."},
+	"asia": {"name": "Asia", "text": "Steppe, mountain and river valley stretch further than one life can walk. The land is vast, and so are the distances between friends."},
+	"oceania": {"name": "Oceania", "text": "Islands of red earth, green bush and bright reef, with the ocean never far away. Boats matter more than roads here."},
+	"jungle": {"name": "The Jungle", "text": "Green walls of leaves close in on every side, loud with birds and insects. Paths vanish within a season unless someone keeps them open."},
+	"northamerica": {"name": "North America", "text": "Endless forest, lakes and plains under a big sky. The land is rich and wide, and far from everything you know."},
+	"southamerica": {"name": "South America", "text": "Rainforest rivers, high mountains and long coasts. Much of it is still unmapped, and the weather changes with the slope."},
+	"greenland": {"name": "Greenland", "text": "Ice, rock and a short bright summer. Shelter and fuel come before anything else."},
+	"antarctica": {"name": "Antarctica", "text": "White in every direction, and a cold that hurts to breathe. Nothing here forgives a careless camp."},
+	"atlantic": {"name": "The Atlantic", "text": "Grey swells roll under a wide sky. Land is a rumour beyond the horizon, and the ship under your feet is the whole world."},
+	"pacific": {"name": "The Pacific", "text": "Blue water without end. Islands are rare, distances are huge, and a good navigator is worth more than gold."},
+	"indian": {"name": "The Indian Ocean", "text": "Warm water and steady trade winds. Sails fill easily here, when the storms allow it."},
+	"arctic": {"name": "The Arctic", "text": "Black water between drifting ice under a pale sun. Keep the hull clear and the stove lit."},
+	"southern": {"name": "The Southern Ocean", "text": "Huge waves, freezing spray and wind that never rests. Few sail these waters for pleasure."}
+}

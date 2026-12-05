@@ -20,7 +20,7 @@ class PrayerTab(unittest.TestCase):
         self.assertIn('#define CHAT_PRAYER	"prayer"', CHAT)
         self.assertIn("['prayer', 'Prayers and answers from the gods']", HTML)
         self.assertIn("{ name: 'Prayer', types: ['prayer'], auto: 'prayer' }", HTML)
-        self.assertIn("const ADDED_TYPES = ['prayer'];", HTML)
+        self.assertIn("const ADDED_TYPES = ['prayer', 'flavor'];", HTML)
 
     def test_every_prayer_line_is_typed(self):
         pray = body(PRAY, '/mob/verb/pray()')

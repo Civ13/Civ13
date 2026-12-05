@@ -1456,6 +1456,7 @@ var/list/coefflist = list()
 		reset_corpse_decay_age()
 		process_static_roofs() // show or hide roofs on the step, not the next Life()
 		update_directional_cover()
+		room_description_step() // room_descriptions.dm
 	if (human_subtile_pulse)
 		return .
 	if (subtile_pull_ownership.owners[src])

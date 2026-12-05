@@ -1140,6 +1140,8 @@
 #include "code\modules\1713\oil_fires.dm"
 #include "code\modules\1713\ores.dm"
 #include "code\modules\1713\resource_sifting.dm"
+#include "code\modules\1713\room_descriptions.dm"
+#include "code\modules\1713\room_descriptions_view.dm"
 #include "code\modules\1713\hydraulic_fracturing.dm"
 #include "code\modules\1713\automated_sifting.dm"
 #include "code\modules\1713\rubber_tapping.dm"
