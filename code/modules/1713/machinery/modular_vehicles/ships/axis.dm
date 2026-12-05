@@ -131,6 +131,9 @@
 			if (reverse)
 				T = get_turf(get_step(FR.loc,OPPOSITE_DIR(dir)))
 			if (!T)
+				// Off a linked sea edge she sails on (ship_frame_crossing.dm).
+				if (!reverse)
+					ship_edge_sail_on(FR, dir)
 				moving = FALSE
 				stopmovementloop()
 				return FALSE
@@ -141,6 +144,8 @@
 			if (reverse)
 				TT = get_turf(get_step(T,OPPOSITE_DIR(dir)))
 			if (!TT)
+				if (!reverse)
+					ship_edge_sail_on(FR, dir)
 				moving = FALSE
 				stopmovementloop()
 			for(var/mob/living/L in TT)

@@ -1,0 +1,185 @@
+// Frame ships over sea edges (ship_frame_crossing.dm, vehicle_codec.dm): a
+// hand-built boat with a mast and a wheel, a landing craft with an engine,
+// and a surfaced submarine pack for a crossing with their helmsman, come
+// back on open water whole, and refuse with a reason when they cannot go.
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 60
+	maxy = 60
+	maxz = 1
+	turf = /turf
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/frame_ship_probe/New()
+	return
+/mob/living/human/frame_ship_probe/New()
+	return
+/mob/living/human/frame_ship_probe/travel_held()
+	return TRUE
+var/fs_failures = 0
+var/fs_runtime_error = FALSE
+/proc/fs_check(condition, label)
+	if (!condition)
+		fs_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+	return condition
+/world/Error(exception/e)
+	fs_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+
+// Packs ship A for a crossing with H at her wheel. Returns the capture.
+/proc/fs_capture(obj/structure/vehicleparts/axis/ship/A, mob/living/human/H)
+	var/obj/structure/vehicleparts/shipwheel/W = A.ship_wheel()
+	if (W && H)
+		H.loc = get_turf(W)
+		W.user = H
+	A.ground_edge_asking = TRUE
+	var/datum/extraction_vehicle_transfer/t = new
+	t.ignore_ground = TRUE
+	t.ground_crew = H ? list(H) : list()
+	t.capture(A, TRUE, TRUE)
+	return t
+
+/proc/fs_remove(obj/structure/vehicleparts/axis/A, datum/extraction_vehicle_transfer/t)
+	for (var/obj/item/I in t.cargo)
+		qdel(I)
+	for (var/obj/O in t.parts - t.cargo)
+		for (var/obj/child in O.contents.Copy())
+			if (!istype(child, /atom/movable/lighting_overlay))
+				qdel(child)
+		if (O != A)
+			qdel(O)
+	qdel(A)
+
+// Packs, sends over the wire, removes and rebuilds A at destination.
+/proc/fs_roundtrip(obj/structure/vehicleparts/axis/ship/A, mob/living/human/H, turf/destination, label)
+	var/datum/extraction_vehicle_transfer/t = fs_capture(A, H)
+	if (!fs_check(!t.last_error, "[label] packs for a crossing ([t.last_error || "ok"])"))
+		return null
+	var/datum/extraction_vehicle_codec/codec = new
+	codec.ignore_ground = TRUE
+	var/list/record = codec.encode(A, t)
+	if (!fs_check(islist(record), "[label] record is made ([codec.last_error || "ok"])"))
+		return null
+	var/list/wire = json_decode(json_encode(record))
+	fs_check(codec.validate(wire), "[label] record survives the wire")
+	fs_check(ground_crossing_vehicle_ok(list("v" = 1, "record" = wire, "name" = "x", "dir" = NORTH, "gear" = 0, "from" = list(1, 1, 1), "edge" = list("east", 0.5, "beyond"), "sea" = list("west", 0.25))), "[label] crossing record with a sea route is accepted")
+	fs_check(ship_frame_crossing_clear(wire, destination), "[label] fits on the open water she is sent to")
+	fs_remove(A, t)
+	sleep(2)
+	var/obj/structure/vehicleparts/axis/ship/back = codec.decode(wire, destination)
+	fs_check(istype(back) && (back in codec.built), "[label] is rebuilt on the water")
+	return back
+
+/proc/fs_checks()
+	for (var/x = 1, x <= world.maxx, x++)
+		for (var/y = 1, y <= world.maxy, y++)
+			var/turf/T = locate(x, y, 1)
+			T.ChangeTurf(x <= 2 ? /turf/floor/beach/sand : /turf/floor/beach/water/deep/saltwater)
+	// ---- A hand-built boat: three by two ship frames, a mast, a wheel ----
+	for (var/dx = 0, dx < 3, dx++)
+		for (var/dy = 0, dy < 2, dy++)
+			new /obj/structure/vehicleparts/frame/ship(locate(5 + dx, 5 + dy, 1))
+	var/obj/structure/vehicleparts/movement/sail/premade/mast = new(locate(6, 6, 1))
+	var/obj/structure/vehicleparts/shipwheel/wheel = new(locate(5, 5, 1))
+	var/obj/structure/vehicleparts/axis/ship/boat = new(locate(5, 5, 1))
+	boat.name = "Teal"
+	var/why = boat.assemble(EAST)
+	if (!fs_check(isnull(why) && boat.masts.len == 1 && wheel.ship == boat, "the Teal is assembled with her mast and wheel ([why])"))
+		return
+	mast.sails_on = TRUE
+	mast.canvas = 60
+	boat.anchor = FALSE
+	var/obj/structure/closet/crate/crate = new(locate(7, 6, 1))
+	new /obj/item/stack/material/rope(crate)
+	new /obj/item/weapon/material/shovel/trench(locate(7, 5, 1))
+	var/mob/living/human/frame_ship_probe/helmsman = new(locate(5, 5, 1))
+	// Nobody at the wheel: nobody can take her on.
+	fs_check(isnull(boat.crossing_driver()), "with nobody at the wheel there is no helmsman")
+	wheel.user = helmsman
+	fs_check(boat.crossing_driver() == helmsman, "the sailor at the wheel is her helmsman")
+	fs_check(isnull(boat.ship_edge_route()), "with sea edge travel off she sails nowhere")
+	// Never into a garage.
+	var/datum/extraction_vehicle_transfer/stored = new
+	stored.ignore_ground = TRUE
+	fs_check(!stored.capture(boat, TRUE) && findtext(stored.last_error, "boathouse"), "a frame ship is not put into vehicle storage ([stored.last_error])")
+	var/obj/structure/vehicleparts/axis/ship/teal = fs_roundtrip(boat, helmsman, locate(30, 10, 1), "the Teal")
+	if (teal)
+		var/obj/structure/vehicleparts/movement/sail/mast2 = teal.masts.len ? teal.masts[1] : null
+		fs_check(mast2 && mast2.sails && mast2.sails.loc == mast2 && mast2.sails_on && mast2.canvas == 60 && mast2.axis == teal, "her mast comes back rigged, sail set and canvas worn as it was")
+		var/obj/structure/vehicleparts/shipwheel/wheel2 = teal.ship_wheel()
+		fs_check(wheel2 && wheel2.ship == teal && teal.name == "Teal" && !teal.anchor, "her wheel steers her again and she keeps her name and raised anchor")
+		var/obj/structure/closet/crate/crate2 = locate() in range(4, get_turf(teal))
+		fs_check(crate2 && locate(/obj/item/stack/material/rope) in crate2, "the crate on her deck comes along with what it holds")
+		fs_check(locate(/obj/item/weapon/material/shovel/trench) in range(4, get_turf(teal)), "loose deck cargo comes along")
+		fs_check(teal in ship_axes, "she is on the ship list again")
+		ship_frame_crossing_take_helm(teal, helmsman)
+		fs_check(get_turf(helmsman) == get_turf(wheel2) && wheel2.user == helmsman, "the helmsman is back at the wheel")
+	fs_check(!ship_frame_crossing_clear(list("nodes" = list(list("parent" = 0, "dx" = 0, "dy" = 0))), locate(1, 30, 1)), "a ship is never put down on the shore")
+	var/list/bad_sea = list("v" = 1, "record" = null, "name" = "x", "dir" = NORTH, "gear" = 0, "from" = list(1, 1, 1), "edge" = list("east", 0.5, "beyond"), "sea" = list("up", 2))
+	fs_check(!ground_crossing_vehicle_ok(bad_sea), "a bad sea route is refused")
+
+	// ---- A landing craft with her diesel ----
+	new /obj/effects/premadevehicles/ship/lc13(locate(20, 40, 1))
+	sleep(40)
+	var/obj/structure/vehicleparts/axis/ship/heavy/lc
+	for (var/obj/structure/vehicleparts/axis/ship/heavy/L in world)
+		lc = L
+	if (fs_check(istype(lc) && lc.engine, "a landing craft is built with her engine"))
+		var/engine_type = lc.engine.type
+		var/mob/living/human/frame_ship_probe/cox = new(get_turf(lc))
+		var/obj/structure/vehicleparts/axis/ship/lc2 = fs_roundtrip(lc, cox, locate(40, 40, 1), "the landing craft")
+		if (lc2)
+			fs_check(lc2.engine && lc2.engine.type == engine_type && lc2.engine.fueltank && lc2.components.len == 15, "the landing craft keeps her engine, tank and all 15 frames")
+
+	// ---- A Scout submarine ----
+	var/obj/structure/vehicleparts/axis/ship/submarine/sub = build_submarine(locate(10, 25, 1), "Minnow")
+	if (fs_check(istype(sub), "a Scout submarine is built"))
+		var/mob/living/human/frame_ship_probe/skipper = new(get_turf(sub))
+		sub.battery = 123
+		sub.air_bank = 45
+		sub.submerged = TRUE
+		var/datum/extraction_vehicle_transfer/dived = fs_capture(sub, skipper)
+		fs_check(dived.last_error && findtext(dived.last_error, "surface"), "a submerged submarine must surface first ([dived.last_error])")
+		fs_check(findtext(sub.ground_crossing_refusal(skipper), "surface"), "the skipper of a submerged submarine is told to surface")
+		sub.submerged = FALSE
+		var/stations = 0
+		for (var/obj/structure/vehicleparts/sub_station/S in range(5, get_turf(sub)))
+			stations++
+		var/obj/structure/vehicleparts/axis/ship/submarine/sub2 = fs_roundtrip(sub, skipper, locate(40, 20, 1), "the submarine")
+		if (sub2)
+			fs_check(sub2.name == "Minnow" && sub2.battery == 123 && sub2.air_bank == 45 && sub2.hull_class == "scout" && (sub2 in player_submarines), "the submarine keeps her name, battery, air bank and class")
+			var/stations2 = 0
+			for (var/obj/structure/vehicleparts/sub_station/S in range(5, get_turf(sub2)))
+				if (S.boat() == sub2)
+					stations2++
+			fs_check(stations && stations2 == stations, "her ballast station is fitted to her again ([stations2] of [stations])")
+			fs_check(locate(/obj/structure/closet/dive_locker) in range(5, get_turf(sub2)), "her dive locker comes along")
+	fs_check(!fs_runtime_error, "the fixture completed cleanly")
+
+/proc/fs_run()
+	try
+		fs_checks()
+	catch(var/exception/e)
+		fs_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = fs_failures, "runtime_error" = fs_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		movementMachine = new
+		map = new /obj/map_metadata/frame_ship_probe
+	catch(var/exception/e)
+		fs_check(FALSE, "exception [e] [e.file]:[e.line]")
+	spawn(0)
+		fs_run()

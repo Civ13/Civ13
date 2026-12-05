@@ -85,7 +85,8 @@
 	var/turf/T = get_turf(U)
 	return list("type" = "[U.type]", "dx" = T.x - origin.x, "dy" = T.y - origin.y, "dir" = U.dir,
 		"azimuth" = U.azimuth, "distance" = U.distance, "selected" = U.selected_weapon, "broken" = U.broken ? 1 : 0,
-		"name" = copytext(U.name, 1, 81), "icon" = U.turret_icon, "color" = U.turret_color, "weapons" = weapons, "seats" = seats)
+		"name" = copytext(U.name, 1, 81), "icon" = U.turret_icon, "color" = U.turret_color, "weapons" = weapons, "seats" = seats,
+		"turret_x" = U.turret_x, "turret_y" = U.turret_y)
 
 /// Returns TRUE when the turret records L are well formed and stand on root parts of nodes.
 /proc/extraction_turrets_valid(list/L, list/nodes, reach)
@@ -104,7 +105,8 @@
 
 /// Returns TRUE when E is a well formed turret record.
 /proc/extraction_turret_entry_valid(list/E, reach)
-	if (!islist(E) || E.len != 13 || !istext(E["type"]) || !ispath(text2path(E["type"]), /obj/structure/turret))
+	// turret_x and turret_y (a converted car's centred turret) came later: optional.
+	if (!islist(E) || (E.len != 13 && E.len != 15) || !istext(E["type"]) || !ispath(text2path(E["type"]), /obj/structure/turret))
 		return FALSE
 	for (var/key in list("dx", "dy"))
 		if (!isnum(E[key]) || round(E[key]) != E[key] || abs(E[key]) > reach)
@@ -114,6 +116,10 @@
 	for (var/key in list("azimuth", "distance", "selected"))
 		if (!isnum(E[key]) || abs(E[key]) > 1000)
 			return FALSE
+	if (E.len == 15)
+		for (var/key in list("turret_x", "turret_y"))
+			if (!isnum(E[key]) || abs(E[key]) > 256)
+				return FALSE
 	if (!istext(E["name"]) || !length(E["name"]) || length(E["name"]) > 80)
 		return FALSE
 	if ((!isnull(E["icon"]) && (!istext(E["icon"]) || length(E["icon"]) > 64)) || (!isnull(E["color"]) && (!istext(E["color"]) || length(E["color"]) > 16)))
@@ -167,6 +173,9 @@
 	U.azimuth = E["azimuth"]
 	U.distance = E["distance"]
 	U.broken = !!E["broken"]
+	if (isnum(E["turret_x"]))
+		U.turret_x = E["turret_x"]
+		U.turret_y = E["turret_y"]
 	for (var/list/G in E["weapons"])
 		var/atom/movable/gun = sea_crossing_cargo_build(G, T)
 		if (!gun)
