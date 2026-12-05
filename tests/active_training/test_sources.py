@@ -94,7 +94,7 @@ class TrainingGearSources(unittest.TestCase):
         self.assertIn('exercise_pay_steps(skill, paid * 1000, cap)', CORE)
         # Natural recovery pauses while a session spends stamina.
         life = read('code/game/mob/living/carbon/human/human_life.dm')
-        self.assertIn('if (!training_in_progress())\n\t\tdiet_recover_stamina()\n\t\twanderer_recover_stamina()\n\t\thome_recover_stamina()', life)
+        self.assertIn('if (!training_in_progress() && !survival_heavy_actions)\n\t\tdiet_recover_stamina()\n\t\twanderer_recover_stamina()\n\t\thome_recover_stamina()', life)
         self.assertIn('#include "code\\__defines\\training.dm"', DME)
         self.assertIn('return stats["stamina"][2] * TRAINING_STAMINA_DRAIN * duration / 10', CORE)
         # Stop Exercise ends every kind of session, not only equipment sets.

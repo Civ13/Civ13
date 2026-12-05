@@ -358,9 +358,9 @@
 			grab_list = list()
 	..()
 
-	// recover stamina, except while a training session is spending it (Val, 2026-11-22)
+	// Heavy timed work is not rest: do not refund its stamina during the wait.
 	var/stamina_before = stats["stamina"][1]
-	if (!training_in_progress())
+	if (!training_in_progress() && !survival_heavy_actions)
 		diet_recover_stamina()
 		wanderer_recover_stamina()
 		home_recover_stamina()
