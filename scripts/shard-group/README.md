@@ -915,3 +915,20 @@ and restarts it if it exits. Every region's merged config gets `CHAT_TRANSLATE_U
 at its next update or `config-apply`, unless its config.local.txt sets or turns off that line.
 `translator-status`, `translator-start` and `translator-stop` (kept stopped until start) back the launcher's
 Translator tab.
+
+## Diagnose and heal (self-healing manager)
+`shard_group.py --config C diagnose [--region R]` prints one JSON (schema 1) with every finding:
+each region's gaia_host diagnose (when that host has it), shard_group's own stage/slot findings, the mainland
+version findings and stuck transfers (`tools/transfer_storage/agent.py stuck`). Each finding carries a
+class (safe, bounded_retry, escalate), a heal id or null, and one operator step.
+`heal --region R --finding ID` rechecks the guard itself and answers {ok, healed, refused?}:
+- L5 stage.lock empty or matching no stage, older than 120 s, no stage worker: released. A running worker escalates.
+- L6 compile.lock/handover.lock whose holder pid is gone (or was taken before the last boot): released. A
+  handover.lock whose holder may still run, or any holder that cannot be checked, escalates.
+- L7 install-after-stage marker without a stage.lock: removed.
+- L9 git index.lock: cleared only while heal holds the compile slot and no process has that worktree as its
+  working folder. Where that cannot be checked (Windows) it waits for the 30 min age rule.
+- V7 failed stage record beside an intact build: cleared. Without an intact build it escalates.
+- V1/V5/V8 (standby, mainland not ready or not answering, downstream waiting) are bounded_retry; V2/V6
+  (unknown process on the port, live build differs from the record) escalate. Transfer rows (T*) are reported
+  only; shard_group heals none of them. Heals that touch locks are refused when the state folder is not local (L10).

@@ -5421,3 +5421,257 @@ class LiveStatusEncodingTests(unittest.TestCase):
         self.assertIn('generation != persistence_restart.save_failure_generation', snapshot)
         self.assertLess(snapshot.index('if(!error) error = map_storage.last_error'),
                         snapshot.index('generation != persistence_restart.save_failure_generation'))
+
+
+class SelfHealTests(unittest.TestCase):
+    """diagnose/heal for stage and group-slot wedges (DESIGN.md sec. 4.2, L5-L7, L9, V7) and the
+    group diagnose that aggregates region, version and transfer findings."""
+
+    setUp = ShardGroupTests.setUp
+    tearDown = ShardGroupTests.tearDown
+    write_group = ShardGroupTests.write_group
+    host = ShardGroupTests.host
+    built = StagedBuildTests.built
+
+    def plain(self):
+        group = self.write_group()
+        host = self.host(group, 'gaia')
+        host.state_dir.mkdir(parents=True, exist_ok=True)
+        return group, host
+
+    @staticmethod
+    def age(path, seconds):
+        moment = time.time() - seconds
+        os.utime(path, (moment, moment))
+
+    def ids(self, host):
+        return {(f['id'], f['class'], f['heal']) for f in host.group_findings()}
+
+    # gaia_host findings pass through to Host.heal (slice S1)
+    def test_region_findings_pass_through_to_gaia_host_heal(self):
+        group, host = self.plain()
+        self.assertTrue(callable(getattr(shard_group.gaia_host, 'read_lock', None)))
+        self.assertTrue(callable(getattr(shard_group.gaia_host, 'state_dir_local', None)))
+        lock = host.state_dir / 'action.lock'
+        lock.write_text('')
+        self.age(lock, 300)
+        with mock.patch.object(shard_group.gaia_host.process_safety, 'path_is_local', lambda path: True):
+            refused = shard_group.heal_group(group, 'gaia', 'L3', platform=self.machine)
+            self.assertFalse(refused['healed'])
+            self.assertIn('refused', refused)
+            answer = shard_group.heal_group(group, 'gaia', 'L2', platform=self.machine)
+        self.assertEqual((answer['healed'], answer['finding']), (True, 'L2'))
+        self.assertFalse(lock.exists())
+
+    # L5
+    def test_l5_empty_old_stage_lock_is_released(self):
+        group, host = self.plain()
+        host.stage_lock.write_text('')
+        self.age(host.stage_lock, 300)
+        self.assertIn(('L5', 'safe', 'L5'), self.ids(host))
+        self.assertTrue(host.group_heal('L5')['healed'])
+        self.assertFalse(host.stage_lock.exists())
+
+    def test_l5_refused_while_young_or_worker_runs(self):
+        group, host = self.plain()
+        host.stage_lock.write_text('')
+        self.assertFalse(host.group_heal('L5')['healed'], 'a lock being taken right now stays')
+        self.age(host.stage_lock, 300)
+        host.write_json(host.stage_file, {'operation': 'other', 'worker': {'pid': 77}})
+        self.machine.pids.add(77)
+        self.assertIn(('L5', 'escalate', None), self.ids(host))
+        answer = host.group_heal('L5')
+        self.assertFalse(answer['healed'])
+        self.assertIn('Unlock', answer['refused'])
+        self.assertTrue(host.stage_lock.exists())
+
+    def test_l5_owned_stage_is_not_a_finding(self):
+        group, host = self.plain()
+        host.stage_lock.write_text('tok')
+        self.age(host.stage_lock, 300)
+        host.write_json(host.stage_file, {'operation': 'tok', 'phase': 'compiling'})
+        self.assertFalse(any(f['id'] == 'L5' for f in host.group_findings()))
+        self.assertFalse(host.group_heal('L5')['healed'])
+
+    # L6
+    def slot(self, host, name, text):
+        lock = host.group_slot_path(name)
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.write_text(text)
+        return lock
+
+    def test_l6_dead_compile_holder_is_released(self):
+        group, host = self.plain()
+        lock = self.slot(host, 'compile.lock', '4321')
+        self.assertIn(('L6', 'bounded_retry', 'L6'), self.ids(host))
+        self.assertEqual(['compile.lock'], host.group_heal('L6')['released'])
+        self.assertFalse(lock.exists())
+
+    def test_l6_live_holder_and_maybe_live_handover_are_kept(self):
+        group, host = self.plain()
+        compile_lock = self.slot(host, 'compile.lock', '55')
+        self.machine.pids.add(55)
+        self.assertEqual(set(), self.ids(host), 'a live holder is busy, not stuck')
+        handover = self.slot(host, 'handover.lock', '66')
+        self.machine.pids.add(66)
+        self.machine.boot_time = lambda: time.time() + 3600  # taken before the machine restarted: pid maybe reused
+        self.assertIn(('L6', 'escalate', None), self.ids(host))
+        answer = host.group_heal('L6')
+        self.assertTrue(handover.exists(), 'a handover that may still run is never released')
+        self.assertFalse(answer.get('released'), 'the clock alone never frees a lock held by a live pid')
+        self.assertTrue(compile_lock.exists())
+        self.assertNotIn(('L6', 'bounded_retry', 'L6'), self.ids(host))
+
+    def test_l6_unknown_liveness_escalates(self):
+        group, host = self.plain()
+        self.slot(host, 'compile.lock', '88')
+        self.machine.worker_alive = lambda pid, started=None: None
+        self.assertIn(('L6', 'escalate', None), self.ids(host))
+        self.assertFalse(host.group_heal('L6')['healed'])
+
+    # L7
+    def test_l7_orphan_marker_is_removed_but_not_during_a_stage(self):
+        group, host = self.plain()
+        host.install_marker.write_text('update\n')
+        os.utime(host.install_marker, (time.time() - 3600,) * 2)
+        host.stage_lock.write_text('tok')
+        self.assertFalse(host.group_heal('L7')['healed'], 'a running stage keeps its marker')
+        self.assertTrue(host.install_marker.exists())
+        host.stage_lock.unlink()
+        self.assertIn(('L7', 'safe', 'L7'), self.ids(host))
+        self.assertTrue(host.group_heal('L7')['healed'])
+        self.assertFalse(host.install_marker.exists())
+
+    def test_l7_fresh_marker_is_not_removed(self):
+        # a live asleep-update writes the marker just before request_stage takes stage.lock
+        group, host = self.plain()
+        host.install_marker.write_text('update\n')
+        self.assertIn(('L7', 'bounded_retry', None), self.ids(host))
+        self.assertFalse(host.group_heal('L7')['healed'])
+        self.assertTrue(host.install_marker.exists())
+
+    # L9
+    def index_lock(self, host):
+        (host.repo / '.git').mkdir(parents=True, exist_ok=True)
+        lock = host.repo / '.git' / 'index.lock'
+        lock.write_text('')
+        return lock
+
+    def test_l9_cleared_when_slot_free_and_no_git_runs(self):
+        group, host = self.plain()
+        lock = self.index_lock(host)
+        self.machine.processes_in = lambda path: []
+        self.assertIn(('L9', 'bounded_retry', 'L9'), self.ids(host))
+        self.assertTrue(host.group_heal('L9')['healed'])
+        self.assertFalse(lock.exists())
+        self.assertFalse(host.group_slot_path('compile.lock').exists(), 'the compile slot is given back')
+
+    def test_l9_waits_when_slot_busy_or_git_may_run(self):
+        group, host = self.plain()
+        lock = self.index_lock(host)
+        self.machine.processes_in = lambda path: None  # cannot tell (Windows)
+        self.assertIn('wait', host.group_heal('L9')['refused'])
+        self.machine.processes_in = lambda path: [123]
+        self.assertFalse(host.group_heal('L9')['healed'])
+        self.machine.processes_in = lambda path: []
+        self.slot(host, 'compile.lock', '9')
+        self.machine.pids.add(9)
+        self.assertIn('compile slot', host.group_heal('L9')['refused'])
+        self.assertTrue(lock.exists())
+        self.assertEqual('9', host.group_slot_path('compile.lock').read_text(), 'another holder\'s slot is untouched')
+
+    # V7
+    def test_v7_failed_stage_cleared_beside_intact_build(self):
+        group, host = self.built()
+        host.write_json(host.stage_file, {'phase': 'failed', 'error': 'x'})
+        self.assertIn(('V7', 'safe', 'V7'), self.ids(host))
+        self.assertTrue(host.group_heal('V7')['healed'])
+        self.assertFalse(host.stage_file.exists())
+
+    def test_v7_escalates_without_intact_build_and_waits_for_stage(self):
+        group, host = self.plain()
+        host.write_json(host.stage_file, {'phase': 'failed', 'error': 'x'})
+        self.assertIn(('V7', 'escalate', None), self.ids(host))
+        self.assertFalse(host.group_heal('V7')['healed'])
+        host.stage_lock.write_text('tok')
+        self.assertFalse(any(f['id'] == 'V7' for f in host.group_findings()))
+        self.assertTrue(host.stage_file.exists())
+
+    def test_unknown_and_network_state_refused(self):
+        group, host = self.plain()
+        self.assertFalse(host.group_heal('P99')['healed'])
+        host.install_marker.write_text('update\n')
+        with mock.patch.object(shard_group.gaia_host, 'state_dir_local', create=True, return_value=False):
+            self.assertIn('L10', host.group_heal('L7')['refused'])
+        self.assertTrue(host.install_marker.exists())
+
+    # group diagnose
+    def test_diagnose_aggregates_regions_versions_and_transfers(self):
+        self.group['transfers'] = True
+        group, host = self.plain()
+        host.install_marker.write_text('update\n')
+        os.utime(host.install_marker, (time.time() - 3600,) * 2)
+        rows = {'gaia': [{'transfer_id': 't1', 'phase': 'Escrowed', 'age_s': 1000, 'peer': 'deep'}],
+                'deep': [{'transfer_id': 't2', 'phase': 'CommitDecided', 'age_s': 50, 'peer': 'gaia'}]}
+        answer = shard_group.diagnose_group(
+            group, platform=self.machine,
+            per_region=lambda h: [{'id': 'L1', 'region': h.config['region'], 'class': 'safe', 'heal': 'L1'}],
+            stuck=lambda g, region: rows[region['id']],
+            versions=lambda g, p: [{'id': 'V6', 'region': 'gaia', 'class': 'escalate'}])
+        self.assertEqual(1, answer['schema'])
+        self.assertEqual('europe', answer['group'])
+        got = {(f['id'], f['region'], f['class']) for f in answer['findings']}
+        self.assertTrue({('L1', 'gaia', 'safe'), ('L1', 'deep', 'safe'), ('L7', 'gaia', 'safe'),
+                         ('T1', 'gaia', 'bounded_retry'), ('T4', 'deep', 'escalate'), ('V6', 'gaia', 'escalate')} <= got, got)
+        for f in answer['findings']:
+            if f['id'].startswith('T'):
+                self.assertIsNone(f['heal'], 'transfers are never healed by shard_group')
+
+    def test_diagnose_reports_broken_region_and_transfer_tool(self):
+        self.group['transfers'] = True
+        group, host = self.plain()
+        def broken(h):
+            raise RuntimeError('boom')
+        answer = shard_group.diagnose_group(group, platform=self.machine, per_region=broken,
+                                            stuck=lambda g, region: None, versions=lambda g, p: [])
+        got = {(f['id'], f['region']) for f in answer['findings']}
+        self.assertTrue({('P17', 'gaia'), ('P17', 'deep'), ('T9', 'gaia')} <= got, got)
+
+    def test_shared_slot_is_reported_once(self):
+        group, host = self.plain()
+        self.slot(host, 'compile.lock', '4321')
+        answer = shard_group.diagnose_group(group, platform=self.machine, per_region=lambda h: [],
+                                            stuck=lambda g, r: [], versions=lambda g, p: [])
+        self.assertEqual(1, sum(1 for f in answer['findings'] if f['id'] == 'L6'))
+
+    def test_version_findings(self):
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        live_mainland(group, self.machine, REVISION)
+        self.assertEqual([], shard_group.version_findings(group, self.machine))
+        self.machine.live_revisions[1720] = 'd' * 40
+        found = shard_group.version_findings(group, self.machine)
+        self.assertEqual([('V6', 'escalate'), ('V8', 'bounded_retry')], [(f['id'], f['class']) for f in found])
+        self.machine.live_revisions[1720] = None
+        self.assertEqual('V2', shard_group.version_findings(group, self.machine)[0]['id'])
+        self.machine.live_revisions[1720] = REVISION
+        with mock.patch.object(self.machine, 'query', return_value={'ready': False, 'revision': REVISION}):
+            found = shard_group.version_findings(group, self.machine)
+        self.assertEqual([('V5', 'bounded_retry'), ('V8', 'bounded_retry')], [(f['id'], f['class']) for f in found])
+        self.assertIn('not ready', found[1]['detail'], 'downstream shows the single mainland reason')
+        with mock.patch.object(self.machine, 'query', return_value={'ready': True, 'standby': True, 'revision': REVISION}):
+            self.assertEqual('V1', shard_group.version_findings(group, self.machine)[0]['id'])
+
+    def test_cli_heal_and_diagnose(self):
+        group, host = self.plain()
+        host.install_marker.write_text('update\n')
+        os.utime(host.install_marker, (time.time() - 3600,) * 2)
+        region = next(r for r in group['regions'] if r['id'] == 'gaia')
+        with mock.patch.object(shard_group, 'hosts', return_value=[(region, host)]), \
+                mock.patch.object(shard_group, 'version_findings', return_value=[]), \
+                mock.patch('sys.stdout', new_callable=io.StringIO) as out:
+            self.assertEqual(0, shard_group.main(['--config', str(self.path), 'diagnose']))
+            self.assertEqual(0, shard_group.main(['--config', str(self.path), 'heal', '--region', 'gaia', '--finding', 'L7']))
+        first, second = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith('{')]
+        self.assertIn('L7', [f['id'] for f in first['findings']])
+        self.assertEqual({'ok': True, 'healed': True, 'finding': 'L7'}, second)

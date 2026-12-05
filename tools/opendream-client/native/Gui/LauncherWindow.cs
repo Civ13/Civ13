@@ -93,6 +93,11 @@ internal sealed partial class LauncherWindow : Form {
     private readonly List<(Button Button, HostGate Gate)> hostActions = [];
     private readonly List<(ToolStripItem Item, HostGate Gate)> hostMenuActions = [];
     private System.Windows.Forms.Timer? hostPoll, hostIdlePoll;
+    // The self-healing manager (ManagerWiring.cs): hosted here when no headless Civ13.exe --manage holds its lock,
+    // otherwise this window only shows its state and sends it commands. managerStateDir is null without a group.
+    private ManagerHost? manager;
+    private string? managerStateDir;
+    private readonly HashSet<string> managerLinesShown = [];
     private bool hostControlBusy;
     private bool groupScriptRunning, groupDeployBuilding;
     private CancellationTokenSource? groupScriptCancel;
@@ -182,7 +187,7 @@ internal sealed partial class LauncherWindow : Form {
         if (renderTo == null) Shown += async (_, _) => await Startup();
         else Shown += async (_, _) => await RenderTabsTo(renderTo);
         FormClosing += async (_, e) => await StopBotBeforeClosing(e);
-        FormClosed += (_, _) => { waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
+        FormClosed += (_, _) => { manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
         waitTimer.Tick += (_, _) => UpdatePendingWait();
     }
 
@@ -321,6 +326,8 @@ internal sealed partial class LauncherWindow : Form {
                 ("Run daily maintenance now", () => GroupAction("maintenance", "Run daily maintenance now"), HostGate.All),
                 ("Match mainland build…", () => GroupAction("match-mainland", "Match mainland build"), HostGate.All),
                 ("Restart host service", () => GroupAction("restart-host", "Restart host service"), HostGate.AllIdle),
+                ("Pause automatic fixes", () => { ManagerCommand("pause"); return Task.CompletedTask; }, null),
+                ("Resume automatic fixes", () => { ManagerCommand("resume"); return Task.CompletedTask; }, null),
                 ("Advance epoch…", AdvanceEpoch, HostGate.AllIdle),
                 ("-", null, null),
                 ("Host settings…", () => { ShowHostSettings(); return Task.CompletedTask; }, null),
@@ -404,6 +411,7 @@ internal sealed partial class LauncherWindow : Form {
             }, null));
             server.Controls.Add(MoreButton([.. menu]));
         }
+        if (profile.Control is { Group: not null } managed) StartManager(managed);
         if (profile.Control != null) {
             // Group actions poll faster too (ApplyHostGates), so the timer does not depend on the server's own buttons.
             hostPoll = new System.Windows.Forms.Timer { Interval = 5000 };
@@ -985,6 +993,11 @@ internal sealed partial class LauncherWindow : Form {
         }
         // A failed check keeps the last rows under its message rather than blanking the board.
         // Only a status that answered can tell that a dismissed problem has gone away.
+        if (managerStateDir != null) {
+            var (withManager, other) = ManagerAdvice.Merge(cards, ManagerView.TryRead(managerStateDir));
+            cards = [.. withManager];
+            foreach (var line in other) if (managerLinesShown.Add(line)) HostLine(line);
+        }
         if (hostStatusProblem == null) hostBoard.Dismissed?.Prune(cards);
         if (cards.Count > 0 || hostStatusProblem == null) hostBoard.ShowCards(cards, coordinator, "Checked " + hostCheckedAt.ToString("T"));
         if (hostStatusProblem != null) hostBoard.ShowMessage(hostStatusProblem, true);
@@ -1151,6 +1164,10 @@ internal sealed partial class LauncherWindow : Form {
 
     private async Task RunFixNow(IReadOnlyList<RegionCard> cards, RegionFix fix) {
         if (host == null) return;
+        if (fix.Action.StartsWith(ManagerAdvice.AckPrefix, StringComparison.Ordinal)) {
+            if (ManagerAdvice.ParseAck(fix.Action) is { } ack) foreach (var card in cards) ManagerCommand("ack", card.Id, ack.Finding, ack.Since);
+            return;
+        }
         switch (fix.Action) {
             case RegionFix.CheckStatus: await RefreshHostState(); return;
             case RegionFix.RestartHost: await GroupAction("restart-host", "Restart host service"); return;
@@ -1858,6 +1875,28 @@ internal sealed partial class LauncherWindow : Form {
 
     // Host action results go to the launcher log under the tabs, which every tab shares.
     private void HostLine(string line) => Console.WriteLine(line);
+
+    // Runs the manager in this window unless a headless one already does; either way the board shows its state.
+    private void StartManager(HostControl control) {
+        try {
+            managerStateDir = ManagerPaths.StateDir(control);
+            manager = ManagerHost.Start(control);
+            HostLine(manager != null ? "Automatic fixes: this launcher runs the manager (records in " + ManagerPaths.Folder(managerStateDir) + ")."
+                : "Automatic fixes: another manager runs (Civ13.exe --manage or another window); this window shows its state.");
+        } catch (Exception e) when (e is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException) {
+            managerStateDir = null;
+            HostLine("Automatic fixes unavailable: " + e.Message);
+        }
+    }
+
+    private void ManagerCommand(string cmd, string? region = null, string? finding = null, DateTimeOffset? since = null) {
+        if (managerStateDir == null) { HostLine("Automatic fixes are not set up for this host."); return; }
+        try {
+            ManagerCommands.Write(managerStateDir, cmd, region, finding, since: since);
+            HostLine(cmd switch { "pause" => "Automatic fixes paused; status checks continue.", "resume" => "Automatic fixes resumed.",
+                _ => $"Acknowledged {finding} on {region}." });
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { HostLine("Manager command failed: " + e.Message); }
+    }
 
     private void UpdateSignInLink() {
         signInLink.Text = signIn?.SignedIn == true ? "Signed in with Discord (sign out)" : "Sign in with Discord";

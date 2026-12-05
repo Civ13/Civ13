@@ -95,7 +95,7 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'players', 'send-players', 'publish-verified-access', 'consume-verified-access',
                  'activity', 'agents', 'ports', 'set-gate', 'set-port',
                  'translator-status', 'translator-start', 'translator-stop', 'maintenance', 'maintenance-status', 'match-mainland',
-                 'migrate-underground', 'records', 'accounts', 'add-regions', 'clear-travel-hold')
+                 'migrate-underground', 'records', 'accounts', 'add-regions', 'clear-travel-hold', 'diagnose', 'heal')
 # send-players landings (region_admin_send.dm): the nearest dry shore facing the source,
 # exact coordinates, or the destination's normal arrival point.
 SEND_LANDINGS = ('shore', 'coords', 'arrival')
@@ -1213,6 +1213,299 @@ class RegionHost(Host):
             return self.stage_lock.read_text().strip() or None
         except OSError:
             return (self.read_json(self.stage_file) or {}).get('operation')
+
+    # -- diagnose and heal (DESIGN.md sec. 4.2; the manager calls these) -----------------
+    # Every heal recomputes its own guard here and never trusts the caller; a finding that is
+    # not provably safe is reported with one operator step instead (repo AGENTS.md boundary).
+    EMPTY_LOCK_SECONDS = 120
+
+    def read_lock_info(self, path):
+        """{'token', 'pid', 'started', 'age'} for a lock file, or None when there is none.
+        Takes the gaia_host lock format (JSON with token and pid, slice S1) and the older
+        plain token / plain pid files."""
+        path = Path(path)
+        try:
+            text = path.read_text(encoding='utf-8').strip()
+            age = time.time() - path.stat().st_mtime
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError):
+            text, age = '', None
+        info = None
+        reader = getattr(gaia_host, 'read_lock', None)
+        if reader is not None:
+            try:
+                parsed = reader(path)
+            except (OSError, ValueError, TypeError):
+                parsed = None
+            if parsed is not None:
+                get = parsed.get if isinstance(parsed, dict) else lambda key, default=None: getattr(parsed, key, default)
+                info = {'token': get('token') or '', 'pid': get('pid'), 'started': get('pid_started')}
+                if get('legacy') and text.isdigit():  # a plain pid file (group slots): its holder
+                    info = None
+        if info is None:
+            try:
+                value = json.loads(text) if text.startswith('{') else None
+            except ValueError:
+                value = None
+            if isinstance(value, dict):
+                info = {'token': str(value.get('token') or ''), 'pid': value.get('pid'), 'started': value.get('pid_started')}
+            elif text.isdigit():
+                info = {'token': '', 'pid': int(text), 'started': None}
+            else:
+                info = {'token': text, 'pid': None, 'started': None}
+        if type(info.get('pid')) is not int:
+            info['pid'] = None
+        info['age'] = age
+        return info
+
+    def lock_holder_dead(self, pid, started=None):
+        """True when the holder pid is proven gone, False when it runs, None when unknown."""
+        if pid is None:
+            return None
+        worker_alive = getattr(self.platform, 'worker_alive', None)
+        try:
+            alive = worker_alive(pid, started) if worker_alive is not None else self.platform.alive(pid)
+        except (OSError, ValueError, TypeError):
+            return None
+        return None if alive is None else not alive
+
+    def stage_worker_running(self):
+        """True/False for the stage worker recorded in stage.json, None when none is recorded."""
+        worker = (self.read_json(self.stage_file) or {}).get('worker')
+        if not isinstance(worker, dict) or type(worker.get('pid')) is not int:
+            return None
+        dead = self.lock_holder_dead(worker['pid'], worker.get('started'))
+        return None if dead is None else not dead
+
+    def group_slot_path(self, name):
+        return self.repo.parent / '.staging' / name
+
+    def worktree_in_use(self, path):
+        """True when some process has its working directory inside path, False when none
+        does, None when this machine cannot tell (Windows: no cwd query without WMI)."""
+        probe = getattr(self.platform, 'processes_in', None)
+        if probe is not None:
+            found = probe(path)
+            return None if found is None else bool(found)
+        if os.name == 'nt' or not os.path.isdir('/proc'):
+            return None
+        root = os.path.realpath(path)
+        try:
+            names = os.listdir('/proc')
+        except OSError:
+            return None
+        for name in names:
+            if not name.isdigit():
+                continue
+            try:
+                cwd = os.path.realpath(os.readlink('/proc/%s/cwd' % name))
+            except OSError:
+                continue
+            if cwd == root or cwd.startswith(root + os.sep):
+                return True
+        return False
+
+    def finding(self, finding_id, klass, detail, evidence=None, heal=None, step=None):
+        return {'id': finding_id, 'region': self.config['region'], 'class': klass, 'detail': detail,
+                'evidence': evidence or {}, 'heal': heal, 'step': step}
+
+    def check_stage_lock(self):
+        """L5: stage.lock whose token is empty or matches no stage record, past the claim time,
+        with no stage worker running."""
+        info = self.read_lock_info(self.stage_lock)
+        if info is None:
+            return None
+        stage = self.read_json(self.stage_file) or {}
+        if info['token'] and stage.get('operation') == info['token']:
+            return None  # an owned stage; stage_running settles a dead worker on its own
+        evidence = {'token': info['token'], 'stage_operation': stage.get('operation'), 'age_s': info['age']}
+        if info['age'] is None or info['age'] <= self.EMPTY_LOCK_SECONDS:
+            return None  # being taken right now
+        if info['pid'] is not None and self.lock_holder_dead(info['pid'], info['started']) is False:
+            return None
+        if self.stage_worker_running():
+            return self.finding('L5', 'escalate', 'stage.lock matches no stage record but a stage worker still runs',
+                                evidence, step='Wait for the stage worker to end, then Unlock the region')
+        return self.finding('L5', 'safe', 'stage.lock is empty or matches no stage, and no stage worker runs', evidence,
+                            heal='L5')
+
+    def check_group_slots(self):
+        """L6: a group slot (compile.lock, handover.lock) whose holder is gone or reused."""
+        found = []
+        for name in ('compile.lock', 'handover.lock'):
+            lock = self.group_slot_path(name)
+            info = self.read_lock_info(lock)
+            if info is None:
+                continue
+            evidence = {'slot': name, 'pid': info['pid'], 'age_s': info['age']}
+            if info['pid'] is None:
+                if info['age'] is not None and info['age'] > self.EMPTY_LOCK_SECONDS:
+                    found.append(self.finding('L6', 'bounded_retry', '%s is empty past its claim time' % name, evidence,
+                                              heal='L6'))
+                continue
+            dead = self.lock_holder_dead(info['pid'], info['started'])
+            reused = dead is False and self.slot_from_before_boot(lock)
+            if dead is False and not reused:
+                continue  # held by a live process: busy, not stuck
+            if reused:
+                # S1: the clock alone never frees a lock. A live pid whose lock predates boot
+                # may be a reused pid or the real holder; only an operator can tell.
+                found.append(self.finding('L6', 'escalate', '%s holder pid %s is running but the lock predates the machine restart' % (name, info['pid']),
+                                          evidence, step='Confirm pid %s is not the holder, then Unlock' % info['pid']))
+            elif name == 'handover.lock' and dead is not True:
+                found.append(self.finding('L6', 'escalate', 'handover.lock holder pid %s may still be running' % info['pid'],
+                                          evidence, step='Confirm pid %s is not a handover, then Unlock' % info['pid']))
+            elif dead is None:
+                found.append(self.finding('L6', 'escalate', '%s holder pid %s cannot be checked' % (name, info['pid']),
+                                          evidence, step='Confirm pid %s is gone, then Unlock' % info['pid']))
+            else:
+                found.append(self.finding('L6', 'bounded_retry', '%s holder pid %s is gone%s' % (
+                    name, info['pid'], ' (taken before the machine restarted)' if reused else ''), evidence, heal='L6'))
+        return found
+
+    def check_install_marker(self):
+        """L7: an install-after-stage marker with no stage running would install a later,
+        unrelated stage."""
+        if not self.install_marker.exists() or self.stage_lock.exists():
+            return None
+        # The asleep-update path writes the marker just before request_stage takes stage.lock,
+        # so a fresh marker may belong to a live request: only an old one is provably orphaned.
+        try:
+            age = time.time() - self.install_marker.stat().st_mtime
+        except OSError:
+            return None
+        if age < INSTALL_MARKER_MIN_AGE:
+            return self.finding('L7', 'bounded_retry', 'install-after-stage marker is fresh; a stage may be starting',
+                                {'age_seconds': int(age)}, step='Wait; check again after %d s' % INSTALL_MARKER_MIN_AGE)
+        return self.finding('L7', 'safe', 'install-after-stage marker left without a stage', heal='L7')
+
+    def index_locks(self):
+        paths = [self.repo]
+        shared = self.repo.parent / '.staging' / 'compile'
+        if shared.exists():
+            paths.append(shared)
+        locks = []
+        for path in paths:
+            lock = worktree_index_lock(path)
+            if lock is not None and lock.exists():
+                locks.append((path, lock))
+        return locks
+
+    def check_index_locks(self):
+        """L9: a git index.lock in this region's worktree or the shared compile tree."""
+        found = []
+        for path, lock in self.index_locks():
+            try:
+                age = time.time() - lock.stat().st_mtime
+            except OSError:
+                continue
+            found.append(self.finding('L9', 'bounded_retry', 'git index.lock in %s' % path,
+                                      {'lock': str(lock), 'age_s': age}, heal='L9',
+                                      step='Wait for git in %s to end; it is cleared after %d s' % (path, STALE_INDEX_LOCK_SECONDS)))
+        return found
+
+    def check_failed_stage(self):
+        """V7: a failed stage record kept on the status line."""
+        stage = self.read_json(self.stage_file) or {}
+        if stage.get('phase') != 'failed' or self.stage_lock.exists():
+            return None
+        evidence = {'error': stage.get('error')}
+        if not self.built_revision():
+            return self.finding('V7', 'escalate', 'the stage failed and the installed build is not intact', evidence,
+                                step='Read the stage error, then run Build update')
+        return self.finding('V7', 'safe', 'a failed stage record is left beside an intact build', evidence, heal='V7')
+
+    def group_findings(self):
+        found = []
+        for check in (self.check_stage_lock, self.check_install_marker, self.check_failed_stage):
+            one = check()
+            if one:
+                found.append(one)
+        return found + self.check_group_slots() + self.check_index_locks()
+
+    def take_compile_slot_now(self):
+        """The compile slot without waiting, or None when someone holds it."""
+        lock = self.group_slot_path('compile.lock')
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except OSError:
+            return None
+        with os.fdopen(descriptor, 'w') as handle:
+            handle.write(str(os.getpid()))
+        return lock
+
+    def group_heal(self, finding_id):
+        """Heal one shard_group finding after recomputing its guard: {'ok', 'healed', 'refused'?, 'finding'}."""
+        def refused(reason):
+            return {'ok': True, 'healed': False, 'refused': reason, 'finding': finding_id}
+
+        def healed(**extra):
+            return dict({'ok': True, 'healed': True, 'finding': finding_id}, **extra)
+        local = getattr(gaia_host, 'state_dir_local', None)
+        if local is not None and finding_id in ('L5', 'L6', 'L7', 'L9'):
+            try:
+                if local(self.state_dir) is False:
+                    return refused('the state folder is not on a local disk (L10)')
+            except (OSError, TypeError, ValueError):
+                return refused('cannot tell whether the state folder is local (L10)')
+        if finding_id == 'L5':
+            now = self.check_stage_lock()
+            if not now or now['class'] != 'safe':
+                return refused(now['step'] if now else 'no stale stage lock now')
+            info = self.read_lock_info(self.stage_lock)
+            raw = self.stage_lock.read_text(encoding='utf-8').strip() if info else ''
+            if not info or not gaia_host.release_lock(self.stage_lock, raw):
+                return refused('the stage lock changed while it was checked')
+            gaia_host.remove_file(self.urgent_marker(), quiet=True)
+            return healed()
+        if finding_id == 'L6':
+            done = []
+            for one in self.check_group_slots():
+                if one['heal'] != 'L6':
+                    continue
+                lock = self.group_slot_path(one['evidence']['slot'])
+                try:
+                    raw = lock.read_text(encoding='utf-8').strip()
+                except OSError:
+                    continue
+                if (self.read_lock_info(lock) or {}).get('pid') == one['evidence']['pid'] and gaia_host.release_lock(lock, raw):
+                    done.append(one['evidence']['slot'])
+            if not done:
+                return refused('no group slot is provably free now')
+            return healed(released=done)
+        if finding_id == 'L7':
+            now = self.check_install_marker()
+            if not now or now['class'] != 'safe':
+                return refused(now['step'] if now else 'no orphaned install marker now')
+            gaia_host.remove_file(self.install_marker)
+            return healed()
+        if finding_id == 'L9':
+            locks = self.index_locks()
+            if not locks:
+                return refused('no index.lock now')
+            slot = self.take_compile_slot_now()
+            if slot is None:
+                return refused('another region holds the compile slot; wait for it or for the index.lock age rule')
+            try:
+                cleared = []
+                for path, lock in locks:
+                    if self.worktree_in_use(path) is not False:
+                        return refused('a process may still run git in %s; wait for the index.lock age rule' % path)
+                    lock.unlink(missing_ok=True)
+                    cleared.append(str(lock))
+                return healed(cleared=cleared)
+            finally:
+                gaia_host.remove_file(slot, quiet=True)
+        if finding_id == 'V7':
+            now = self.check_failed_stage()
+            if not now or now['class'] != 'safe':
+                return refused(now['step'] if now else 'no failed stage now')
+            if not self.clear_failed_stage():
+                return refused('a stage started meanwhile')
+            return healed()
+        return refused('%s is not healed by shard_group' % finding_id)
 
     def request_stage(self, urgent=False, allow_gateway=False):
         """Build the latest revision beside the running world. urgent: a person is waiting on
@@ -4266,6 +4559,156 @@ def ensure_coordinator(group, start=detach, refresh=False, terminate=None):
     return True
 
 
+def version_findings(group, platform=None):
+    """V1/V2/V5/V6/V8: what keeps the mainland from reporting the build it runs. Reported only;
+    the fixes are a handover or update the manager runs through the normal actions."""
+    authority = group.get('compile_source_region') or group['mainland']
+    try:
+        (_region, host), = hosts(group, authority, platform)
+    except (ValueError, KeyError):
+        return []
+    if not host.platform.listening(host.config['port']) or host.frozen():
+        return []  # down or asleep: the start and wake paths own that, not version reporting
+    built = host.built_revision()
+    world = host.world()
+    evidence = {'built': built, 'running': (world or {}).get('revision')}
+    found = []
+    if world is None:
+        found.append(host.finding('V5', 'bounded_retry', 'the mainland holds its port but does not answer', evidence,
+                                  step='Wait for the mainland to load; if it never answers, check its log'))
+    elif world.get('standby'):
+        found.append(host.finding('V1', 'bounded_retry', 'a handover standby is present on the mainland', evidence,
+                                  step='Wait for the handover to finish or time out'))
+    elif not HEX40.fullmatch(str(world.get('revision') or '')):
+        found.append(host.finding('V2', 'escalate', 'the world on the mainland port does not identify its build', evidence,
+                                  step='Check which process holds port %s' % host.config['port']))
+    elif built and world['revision'] != built:
+        found.append(host.finding('V6', 'escalate', 'the mainland runs %s but its record says %s' % (world['revision'][:8], built[:8]),
+                                  evidence, step='Update or hand over the mainland when it is empty'))
+    elif not world.get('ready') or world.get('restart_hold'):
+        found.append(host.finding('V5', 'bounded_retry', 'the mainland world is not ready', evidence,
+                                  step='Wait; never restart it with players on it'))
+    if found and len(group['regions']) > 1:
+        first = found[0]
+        found.append(host.finding('V8', 'bounded_retry',
+                                  'other regions wait for the mainland: %s' % first['detail'],
+                                  {'blocking': first['id']}, step=first['step']))
+    return found
+
+
+TRANSFER_STUCK_SECONDS = 300
+
+
+def transfer_stuck_rows(group, region):
+    """The region's stuck transfer rows from tools/transfer_storage (agent.py stuck), or None
+    when it has no store or the tool cannot answer."""
+    store = Path(region_config(group, region)['state_dir']) / 'transfers.sqlite'
+    if not store.exists():
+        return []
+    try:
+        done = subprocess.run([sys.executable, '-I', '-B', str(TRANSFER_TOOLS / 'agent.py'), 'stuck', '--store', str(store),
+                               '--older-than', str(TRANSFER_STUCK_SECONDS)], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    line = next((l for l in reversed(done.stdout.splitlines()) if l.startswith('{') or l.startswith('[')), None)
+    try:
+        value = json.loads(line) if line else None
+    except ValueError:
+        return None
+    if isinstance(value, dict):
+        value = value.get('rows', value.get('stuck'))
+    return value if isinstance(value, list) else None
+
+
+def transfer_finding(region_id, row):
+    """One stuck transfer row as a finding (DESIGN.md sec. 5, T1-T9). shard_group heals none of
+    them: the manager wakes peers or calls request_save / abort-stale, which recheck their own guard."""
+    phase, age = row.get('phase'), row.get('age_s') or 0
+    evidence = dict(row)
+    def make(finding_id, klass, detail, step):
+        return {'id': finding_id, 'region': region_id, 'class': klass, 'detail': detail, 'evidence': evidence,
+                'heal': None, 'step': step}
+    if row.get('hold_reason') and 'rollback' in str(row['hold_reason']):
+        return make('T6', 'escalate', 'travel store held: %s' % row['hold_reason'], 'Review the effects, then clear the travel hold')
+    if phase == 'Escrowed' and age >= 900:
+        return make('T1', 'bounded_retry', 'transfer %s escrowed for %d s' % (row.get('transfer_id'), age),
+                    'Start %s; abort-stale only if it still never answers' % row.get('peer'))
+    if phase == 'Requested':
+        return make('T2', 'bounded_retry', 'transfer %s waiting for a save' % row.get('transfer_id'), 'Request a save')
+    if row.get('peer_pending_outbox'):
+        return make('T3', 'bounded_retry', '%d messages wait for %s' % (row['peer_pending_outbox'], row.get('peer')),
+                    'Start %s' % row.get('peer'))
+    if phase == 'CommitDecided':
+        return make('T4', 'escalate', 'transfer %s committed but its destination is gone' % row.get('transfer_id'),
+                    'Restore or start %s' % row.get('peer'))
+    if phase == 'CommitReceived':
+        return make('T5', 'bounded_retry', 'transfer %s arrived but did not land' % row.get('transfer_id'), 'Request a save')
+    return make('T9', 'escalate', 'transfer %s stuck in %s' % (row.get('transfer_id'), phase), 'Read relay-errors.jsonl')
+
+
+def region_diagnose(host):
+    """The per-region gaia_host diagnose (slice S1) when this host has it, else nothing."""
+    own = getattr(gaia_host.Host, 'diagnose', None)
+    if own is None:
+        return []
+    answer = own(host)
+    return list((answer or {}).get('findings') or [])
+
+
+def diagnose_group(group, only=None, platform=None, per_region=region_diagnose, stuck=transfer_stuck_rows,
+                   versions=version_findings):
+    """One answer for the manager (DESIGN.md sec. 3.1): every region's gaia_host findings,
+    shard_group's own stage/slot findings, the mainland version findings and stuck transfers.
+    One region that cannot be read becomes a finding instead of hiding the rest."""
+    findings, seen_slots = [], set()
+    for region, host in hosts(group, only, platform):
+        try:
+            findings += per_region(host)
+        except Exception as error:  # noqa: BLE001 - reported, never hidden
+            findings.append(host.finding('P17', 'bounded_retry', 'region diagnose failed: %s' % str(error)[:200],
+                                         step='Restart the host service'))
+        for one in host.group_findings():
+            if one['id'] == 'L6':  # group slots are shared: report each once
+                key = one['evidence'].get('slot')
+                if key in seen_slots:
+                    continue
+                seen_slots.add(key)
+            findings.append(one)
+        if group.get('transfers'):
+            rows = stuck(group, region)
+            if rows is None:
+                findings.append(host.finding('T9', 'escalate', 'the travel store could not report stuck transfers',
+                                             step='Check tools/transfer_storage agent.py stuck on this region'))
+            else:
+                findings += [transfer_finding(region['id'], row) for row in rows]
+    if only is None:
+        findings += versions(group, platform)
+    local = getattr(gaia_host, 'state_dir_local', None)
+    state_local = True
+    if local is not None:
+        try:
+            state_local = local(Path(group['root'])) is not False
+        except (OSError, TypeError, ValueError):
+            state_local = False
+    return {'schema': 1, 'group': group['group'], 'state_dir_local': state_local, 'findings': findings}
+
+
+INSTALL_MARKER_MIN_AGE = 300  # seconds; the gap before request_stage takes stage.lock is far shorter
+
+GROUP_HEALS = ('L5', 'L6', 'L7', 'L9', 'V7')
+
+
+def heal_group(group, region_id, finding_id, platform=None):
+    """shard_group heal --region R --finding ID. Region findings gaia_host owns are passed to it."""
+    (_region, host), = hosts(group, region_id, platform)
+    if finding_id in GROUP_HEALS:
+        return host.group_heal(finding_id)
+    own = getattr(gaia_host.Host, 'heal', None)
+    if own is not None:
+        return own(host, finding_id)
+    return {'ok': True, 'healed': False, 'refused': '%s has no automatic heal' % finding_id, 'finding': finding_id}
+
+
 def group_busy(group):
     """Whether a region runs an action or a handover: helpers are not restarted then,
     because the world saving or handing over talks to its agent."""
@@ -5455,6 +5898,7 @@ def main(argv=None):
                         help='handover: save at once, without the players\' countdown, even with players online')
     parser.add_argument('--scheduled', action='store_true', help=argparse.SUPPRESS)  # maintenance: the host service's daily run
     parser.add_argument('--run', action='store_true', help=argparse.SUPPRESS)  # maintenance: the detached run of Run maintenance now
+    parser.add_argument('--finding', help='heal: the finding id from diagnose (L5, L6, L7, L9, V7; others go to gaia_host)')
     parser.add_argument('--worker', nargs=2, metavar=('ACTION', 'OPERATION'), help=argparse.SUPPRESS)
     parser.add_argument('--ports-worker', metavar='OPERATION', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
@@ -5507,6 +5951,12 @@ def main(argv=None):
             if not args.region:
                 parser.error('clear-travel-hold needs --region')
             result = clear_travel_hold(group, args.region, args.apply)
+        elif args.action == 'diagnose':
+            result = diagnose_group(group, args.region)
+        elif args.action == 'heal':
+            if not args.region or not args.finding:
+                parser.error('heal needs --region and --finding')
+            result = heal_group(group, args.region, args.finding)
         elif args.action == 'status':
             result = group_status(group, args.region)
         elif args.action == 'check-update':

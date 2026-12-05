@@ -1008,15 +1008,27 @@ class StaleLockTests(GaiaHostTests):
     def test_a_lock_from_before_the_machine_restarted_is_released(self):
         self.accepted()
         self.host.record(phase='saving', worker={'pid': 999, 'started': 5})
-        self.machine.worker_alive = lambda pid, started: True  # the pid is another process now
-        self.machine.boot_time = lambda: time.time() + 3600
+        self.machine.worker_alive = lambda pid, started: False  # the worker is gone after the reboot
+        self.machine.boot_id = lambda state_dir=None: 'a-later-boot'  # the lock names the boot it was taken in
         self.assertFalse(self.host.status()['busy'])
         self.assertIn('the machine restarted', self.host.read_state()['error'])
+
+    def test_a_boot_id_change_alone_keeps_a_live_workers_lock(self):
+        # Windows: an unreadable boot.json once minted a fresh id and freed every live lock.
+        self.accepted()
+        self.host.record(phase='saving', worker={'pid': 999, 'started': 5})
+        self.machine.worker_alive = lambda pid, started: True
+        self.machine.boot_id = lambda state_dir=None: 'a-later-boot'
+        self.assertTrue(self.host.status()['busy'])
 
     def test_an_accepted_action_whose_worker_never_started_is_released(self):
         self.accepted()
         self.assertTrue(self.host.status()['busy'], 'a worker gets time to start')
         long_ago = time.time() - gaia_host.WORKER_START_SECONDS - 5
+        os.utime(self.host.lock, (long_ago, long_ago))
+        self.assertTrue(self.host.status()['busy'], 'the requester still runs: age alone never releases')
+        record = json.loads(self.host.lock.read_text())
+        self.host.lock.write_text(json.dumps(dict(record, pid=2 ** 22 + 12345)))  # the requester is gone
         os.utime(self.host.lock, (long_ago, long_ago))
         self.assertFalse(self.host.status()['busy'])
         self.assertIn('its worker never started', self.host.read_state()['error'])
@@ -1148,6 +1160,276 @@ class StaleLockTests(GaiaHostTests):
         self.assertEqual(code, 1)
         self.assertFalse(answer['ok'])
         self.assertIn('kill failed: PermissionError', answer['refused'])
+
+
+class SelfHealingLockTests(GaiaHostTests):
+    """DESIGN sec. 4.1 (slice S1): JSON locks with holder identity and boot id, the diag
+    wedges W1-W4 healed (W3 now kept), and diagnose/heal for the manager."""
+
+    def setUp(self):
+        super().setUp()
+        self.machine.boot_id = lambda state_dir=None: 'boot-1'
+        self.local = mock.patch.object(gaia_host.process_safety, 'path_is_local', lambda path: True)
+        self.local.start()
+        self.addCleanup(self.local.stop)
+
+    def prep(self):
+        write_save(self.repo / 'map_saves')
+        self.give_token()
+
+    def age(self, seconds):
+        moment = time.time() - seconds
+        os.utime(self.host.lock, (moment, moment))
+
+    def ids(self):
+        return {item['id']: item for item in self.host.diagnose()['findings']}
+
+    def dead_requester_lock(self):
+        self.prep()
+        self.accept('start')
+        self.host.record(phase='done')
+        self.host.lock.unlink()
+        self.host.lock.write_text(json.dumps({'token': 'e' * 32, 'pid': 777, 'pid_started': 5.0, 'boot_id': 'boot-1', 'created': 1}))
+
+    # -- lock format
+    def test_a_lock_is_json_with_its_holder_and_boot(self):
+        self.prep()
+        operation = self.accept('start')
+        info = gaia_host.read_lock(self.host.lock)
+        record = json.loads(self.host.lock.read_text())
+        self.assertEqual((info.token, info.pid, info.boot_id, info.legacy), (operation, os.getpid(), 'boot-1', False))
+        self.assertEqual(set(record), {'token', 'pid', 'pid_started', 'boot_id', 'created'})
+        self.assertEqual([p.name for p in self.host.state_dir.glob('*.tmp')], [], 'no temporary left')
+
+    def test_a_plain_token_lock_still_reads(self):
+        self.host.state_dir.mkdir(parents=True)
+        self.host.lock.write_text('f' * 32 + '\n')
+        info = gaia_host.read_lock(self.host.lock)
+        self.assertEqual((info.token, info.pid, info.legacy), ('f' * 32, None, True))
+        self.assertTrue(gaia_host.release_lock(self.host.lock, 'f' * 32))
+
+    def test_release_lock_compares_json_tokens(self):
+        self.host.state_dir.mkdir(parents=True)
+        gaia_host.write_lock(self.host.lock, 'new', self.host.state_dir)
+        self.assertFalse(gaia_host.release_lock(self.host.lock, 'old'))
+        self.assertTrue(gaia_host.release_lock(self.host.lock, 'new'))
+
+    def test_a_second_writer_cannot_take_a_held_lock(self):
+        self.host.state_dir.mkdir(parents=True)
+        gaia_host.write_lock(self.host.lock, 'one')
+        with self.assertRaises(FileExistsError):
+            gaia_host.write_lock(self.host.lock, 'two')
+        self.assertEqual(gaia_host.read_lock(self.host.lock).token, 'one')
+
+    def test_holder_dead(self):
+        self.assertIsNone(gaia_host.holder_dead(gaia_host.LockInfo('t', pid=os.getpid(), boot_id='old'), None, 'boot-1'),
+                          'a boot-id change alone proves nothing')
+        self.assertTrue(gaia_host.holder_dead(gaia_host.LockInfo('t', pid=2 ** 22 + 12345), None, 'boot-1'))
+        me = gaia_host.process_safety.identity(os.getpid())
+        self.assertFalse(gaia_host.holder_dead(gaia_host.LockInfo('t', pid=os.getpid(), pid_started=me['created']), None, None))
+        self.assertTrue(gaia_host.holder_dead(gaia_host.LockInfo('t', pid=os.getpid(), pid_started=me['created'] - 100), None, None),
+                        'a reused pid')
+        self.assertIsNone(gaia_host.holder_dead(gaia_host.LockInfo('t'), None, None), 'no pid recorded')
+
+    # -- verifier S1 cases: no release on a boot-id flip or on age alone
+    def test_boot_id_flip_with_live_holder_keeps_lock(self):
+        self.prep()
+        self.accept('start')
+        self.machine.boot_id = lambda state_dir=None: 'boot-2'  # e.g. boot.json unreadable
+        self.assertTrue(self.host.busy(), 'live holder lock released on boot-id change alone')
+        self.assertTrue(self.host.lock.exists())
+
+    def test_slow_live_worker_accepted_old(self):
+        self.prep()
+        self.accept('start')
+        self.age(3600)
+        self.assertTrue(self.host.busy(), 'accepted op with live requester released on wall clock')
+        self.assertNotEqual(self.ids().get('L1', {}).get('class'), 'safe')
+        self.assertFalse(self.host.heal('L1')['healed'])
+
+    def test_pid_reuse_releases(self):
+        self.dead_requester_lock()
+        info = gaia_host.read_lock(self.host.lock)
+        with mock.patch.object(gaia_host.process_safety, 'identity', lambda pid: {'created': 999999.0}):
+            self.machine.alive = lambda pid: True
+            self.assertIs(gaia_host.holder_dead(info, self.machine, 'boot-1'), True)
+
+    # -- W1: requester killed before operation.json was written
+    def test_W1_a_lock_whose_requester_died_is_healed(self):
+        self.dead_requester_lock()
+        self.age(gaia_host.WORKER_START_SECONDS + 31)
+        found = self.ids()['L1']
+        self.assertEqual((found['class'], found['heal']), ('safe', 'L1'))
+        answer = self.host.heal('L1')
+        self.assertEqual(answer, {'ok': True, 'healed': True, 'finding': 'L1'})
+        self.assertFalse(self.host.lock.exists())
+        self.accept('start')
+
+    def test_W1_a_young_lock_waits(self):
+        self.dead_requester_lock()
+        self.age(30)
+        self.assertEqual(self.ids()['L1']['class'], 'bounded_retry')
+        self.assertFalse(self.host.heal('L1')['healed'])
+        self.assertTrue(self.host.lock.exists())
+
+    def test_W1_a_live_requester_keeps_its_lock(self):
+        self.dead_requester_lock()
+        self.machine.alive = lambda pid: True
+        with mock.patch.object(gaia_host.process_safety, 'identity', lambda pid: None):
+            self.age(gaia_host.WORKER_START_SECONDS + 31)
+            self.assertTrue(self.host.busy())
+            self.assertEqual(self.ids()['L4']['class'], 'bounded_retry')
+            self.age(gaia_host.UNKNOWN_HOLDER_SECONDS + 1)
+            found = self.ids()['L4']
+            self.assertEqual(found['class'], 'escalate')
+            self.assertIn('777', found['step'])
+            self.assertIn('refused', self.host.heal('L4'))
+        self.assertTrue(self.host.lock.exists())
+
+    # -- W2: empty lock
+    def test_W2_an_empty_lock_is_healed_after_two_minutes(self):
+        self.host.state_dir.mkdir(parents=True)
+        self.host.lock.write_text('')
+        self.age(30)
+        self.assertTrue(self.host.busy())
+        self.assertEqual(self.ids()['L2']['class'], 'bounded_retry')
+        self.assertFalse(self.host.heal('L2')['healed'])
+        self.age(gaia_host.EMPTY_LOCK_SECONDS + 1)
+        self.assertEqual(self.ids()['L2']['class'], 'safe')
+        self.assertTrue(self.host.heal('L2')['healed'])
+        self.assertFalse(self.host.lock.exists())
+
+    # -- W3: a clock step never releases a live worker's lock
+    def test_W3_a_clock_jump_keeps_a_live_lock(self):
+        self.prep()
+        self.accept('start')
+        self.host.record(phase='compiling', worker={'pid': 999, 'started': 5})
+        self.machine.worker_alive = lambda pid, started: True
+        self.machine.boot_time = lambda: time.time() + 120  # the wall clock says the machine booted since
+        self.age(10)
+        self.assertTrue(self.host.busy())
+        self.assertEqual(self.host.read_state()['phase'], 'compiling')
+        self.assertNotIn('L1', self.ids())
+
+    def test_a_legacy_lock_the_wall_clock_alone_calls_stale_escalates(self):
+        self.host.state_dir.mkdir(parents=True)
+        self.host.lock.write_text('f' * 32)
+        self.machine.boot_time = lambda: time.time() + 3600
+        self.assertTrue(self.host.busy())
+        found = self.ids()['L3']
+        self.assertEqual((found['class'], found['heal']), ('escalate', None))
+        self.assertIn('refused', self.host.heal('L3'))
+
+    # -- W4: an uninspectable worker pid
+    def test_W4_an_uninspectable_worker_is_reported_never_released(self):
+        self.prep()
+        self.accept('start')
+        self.host.record(phase='compiling', worker={'pid': 999, 'started': 5})
+        self.machine.worker_state = lambda pid, started: None
+        self.assertTrue(self.host.busy())
+        self.assertEqual(self.ids()['L4']['class'], 'bounded_retry')
+        self.age(gaia_host.UNKNOWN_HOLDER_SECONDS + 1)
+        self.assertEqual(self.ids()['L4']['class'], 'escalate')
+        self.assertTrue(self.host.busy())
+
+    def test_W4_platform_worker_state_answers_unknown(self):
+        with mock.patch.object(gaia_host.process_safety, 'identity', lambda pid: None):
+            self.assertIsNone(gaia_host.Platform().worker_state(os.getpid(), started=int(time.time()) - 5))
+
+    # -- L10
+    def test_a_network_state_dir_refuses_every_lock_heal(self):
+        self.host.state_dir.mkdir(parents=True)
+        self.host.lock.write_text('')
+        self.age(3600)
+        with mock.patch.object(gaia_host.process_safety, 'path_is_local', lambda path: False):
+            report = self.host.diagnose()
+            self.assertFalse(report['state_dir_local'])
+            self.assertEqual([item['id'] for item in report['findings']], ['L10'])
+            self.assertEqual(report['findings'][0]['class'], 'escalate')
+            for ident in ('L1', 'L2', 'L8'):
+                self.assertIn('network share', self.host.heal(ident)['refused'])
+            self.assertTrue(self.host.busy())
+        self.assertTrue(self.host.lock.exists())
+
+    # -- L8
+    def test_L8_save_locks_of_an_ended_world_are_healed(self):
+        self.prep()
+        (self.repo / 'map_saves' / '2.sav.lk').write_text('')
+        found = self.ids()['L8']
+        self.assertEqual(found['class'], 'safe')
+        self.assertTrue(self.host.heal('L8')['healed'])
+        self.assertEqual(self.host.save_locks(), [])
+
+    def test_L8_save_locks_with_a_listener_escalate(self):
+        self.prep()
+        (self.repo / 'map_saves' / '2.sav.lk').write_text('')
+        self.machine.up = True
+        found = self.ids()['L8']
+        self.assertEqual(found['class'], 'escalate')
+        self.assertIn('Force unlock', found['step'])
+        self.assertIn('refused', self.host.heal('L8'))
+        self.assertTrue((self.repo / 'map_saves' / '2.sav.lk').exists())
+
+    def test_L8_save_locks_during_an_action_wait(self):
+        self.prep()
+        self.accept('start')
+        (self.repo / 'map_saves' / '2.sav.lk').write_text('')
+        self.assertEqual(self.ids()['L8']['class'], 'bounded_retry')
+        self.assertIn('refused', self.host.heal('L8'))
+
+    # -- V3 / V4
+    def test_V3_and_V4_when_the_world_runs_another_revision(self):
+        self.give_token()
+        self.machine.up = True
+        (self.repo / 'config' / 'server-build.json').write_text(json.dumps({'schema': 1, 'revision': 'd' * 40}))
+        found = self.ids()
+        self.assertEqual((found['V3']['class'], found['V3']['heal']), ('escalate', None))
+        self.assertIn('record unverified', found['V3']['detail'])
+        self.assertEqual((found['V4']['class'], found['V4']['heal']), ('safe', 'V4'))
+        self.assertTrue(self.host.heal('V4')['healed'])
+        self.assertEqual(json.loads((self.repo / 'config' / 'server-build.json').read_text())['revision'], REVISION)
+        self.assertNotIn('V4', self.ids())
+        self.assertFalse(self.host.build_file().exists(), 'V3 never rewrites build.json')
+        self.assertIn('refused', self.host.heal('V3'))
+
+    def test_V4_is_refused_when_no_world_answers(self):
+        (self.repo / 'config' / 'server-build.json').write_text(json.dumps({'schema': 1, 'revision': 'd' * 40}))
+        self.assertNotIn('V4', self.ids())
+        self.assertIn('not present', self.host.heal('V4')['refused'])
+
+    # -- schema and command line
+    def test_diagnose_schema(self):
+        self.host.state_dir.mkdir(parents=True)
+        self.host.lock.write_text('')
+        self.age(3600)
+        report = self.host.diagnose()
+        self.assertEqual(set(report), {'schema', 'ok', 'region', 'state_dir_local', 'findings'})
+        self.assertEqual((report['schema'], report['ok']), (1, True))
+        for item in report['findings']:
+            self.assertEqual(set(item), {'id', 'region', 'class', 'detail', 'evidence', 'heal', 'step'})
+            self.assertIn(item['class'], ('safe', 'bounded_retry', 'escalate'))
+            self.assertTrue(item['heal'] is None or item['class'] == 'safe')
+            self.assertTrue(item['step'] or item['class'] != 'escalate')
+        self.assertTrue(self.host.lock.exists(), 'diagnose changes nothing')
+
+    def test_unknown_findings_are_refused(self):
+        self.assertIn('not healed automatically', self.host.heal('P99')['refused'])
+
+    def test_command_line_diagnose_and_heal(self):
+        self.config.pop('_path')
+        path = self.root / 'gaia-host.json'
+        path.write_text(json.dumps(dict(self.config, region='gaia')))
+        with mock.patch('sys.stdout', new_callable=io.StringIO) as out:
+            self.assertEqual(gaia_host.main(['--config', str(path), 'diagnose', '--region', 'gaia']), 0)
+        answer = json.loads(out.getvalue().strip().splitlines()[-1])
+        self.assertEqual((answer['schema'], answer['ok'], answer['findings']), (1, True, []))
+        with mock.patch('sys.stdout', new_callable=io.StringIO) as out:
+            self.assertEqual(gaia_host.main(['--config', str(path), 'heal', '--region', 'gaia', '--finding', 'L1', '--epoch', '3']), 1)
+        answer = json.loads(out.getvalue().strip().splitlines()[-1])
+        self.assertEqual((answer['ok'], answer['healed'], answer['finding']), (False, False, 'L1'))
+        with mock.patch('sys.stdout', new_callable=io.StringIO) as out:
+            self.assertEqual(gaia_host.main(['--config', str(path), 'diagnose', '--region', 'orbit']), 1)
+        self.assertIn('not orbit', out.getvalue())
 
 
 class ForcedStopTests(GaiaHostTests):

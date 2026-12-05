@@ -71,7 +71,7 @@ class MobileTests(unittest.TestCase):
         machine.detach.assert_called_once()
         argv = machine.detach.call_args.args[0]
         self.assertEqual(argv[-3:-1], ['--worker', 'start'])
-        self.assertEqual(host.lock.read_text(), argv[-1])
+        self.assertEqual(mobile.gaia_host.lock_token(host.lock.read_text()), argv[-1])  # the lock is JSON now (DESIGN 4.1)
         self.assertEqual(host.read_state()['operation'], argv[-1])
         fresh = mobile.Controller(host, self.root)
         fresh.submit(self.device, 'start', token)

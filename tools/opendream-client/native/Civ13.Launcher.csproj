@@ -60,6 +60,9 @@
     <Compile Include="Gui/*.cs" Condition="'$(Civ13Gui)' == 'true'" />
     <!-- Compiled in directly: a self-contained -r win-x64 restore would otherwise need runtime packs for the offline server-management feed. -->
     <Compile Include="../../server-management/Core/*.cs" />
+    <!-- The self-healing manager (loop, playbook, journal, lock), compiled in the same way as Core. -->
+    <Compile Include="../../server-management/Manager/*.cs" />
+    <Compile Include="ManagerWiring.cs" />
     <!-- Offline fixtures construct clock-bound proofs without DNS or sockets. -->
     <InternalsVisibleTo Include="Civ13.Launcher.SocialContracts" />
     <InternalsVisibleTo Include="Launcher.Tests" />
