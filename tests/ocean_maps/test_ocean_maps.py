@@ -274,7 +274,7 @@ class ShipEdgeCrossingTests(unittest.TestCase):
         link = dm_body(edge, '/proc/sea_edge_link_at(here, list/B)')
         self.assertIn('var/list/boxes = world_insets[here]', link)
         self.assertIn('var/ocean = sea_edge_inset_ocean(here)', link)
-        anchor = dm_body(edge, '/proc/sea_edge_anchorage(list/offsets, list/E, from, list/hold = null, list/upper = null)')
+        anchor = dm_body(edge, '/proc/sea_edge_anchorage(list/offsets, list/E, from, list/hold = null, list/upper = null, frame_ship = FALSE)')
         self.assertIn('boxes[from]', anchor)
         self.assertIn('map.edge_crossing_z', anchor)
         self.assertIn('#include "code\\modules\\naval\\ship_edge_crossing.dm"', read('civ13.dme'))

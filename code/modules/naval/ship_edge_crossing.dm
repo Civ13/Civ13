@@ -279,8 +279,8 @@
 
 // Where a ship with these offsets comes out from region from, arriving on
 // side at fraction along it (sea_edge_link()). A pivot turf, or null.
-/// Finds a spot along the arrival edge for a hull with the given offsets. Returns it or null.
-/proc/sea_edge_anchorage(list/offsets, list/E, from, list/hold = null, list/upper = null)
+/// Finds a spot along the arrival edge for a hull with the given offsets. Returns it or null. A frame ship also needs its footprint clear of loose cargo.
+/proc/sea_edge_anchorage(list/offsets, list/E, from, list/hold = null, list/upper = null, frame_ship = FALSE)
 	var/side = E[1]
 	var/f = E[2]
 	var/list/O = list(0, 0, 0, 0)
@@ -350,7 +350,8 @@
 						continue
 					var/turf/P = locate(x, y, z)
 					if (P && sea_crossing_water(P) && sea_crossing_fits(offsets, x, y, z, hold, upper))
-						return P
+						if (!frame_ship || ship_frame_crossing_offsets_clear(offsets, P))
+							return P
 	return null
 
 #undef SEA_EDGE_BAND
