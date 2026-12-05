@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import secrets
 
-from gaia_host import Refused
+from gaia_host import Refused, lock_token
 
 WORLD_PATHS = ('map_saves', 'map_backups', 'map_rollback')
 # Region-local data belongs to this world, unlike account data or shared custody.
@@ -128,7 +128,7 @@ def request(host, confirmation):
 
 
 def work(host, operation):
-    if not host.lock.exists() or host.lock.read_text().strip() != operation:
+    if not host.lock.exists() or lock_token(host.lock.read_text()) != operation:
         return
     try:
         host.note_worker()  # so a lock this worker never releases is seen as stale (Host.stale_lock)

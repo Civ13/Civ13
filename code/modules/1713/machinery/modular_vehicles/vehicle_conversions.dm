@@ -18,7 +18,13 @@
 //   own armour does not.
 // - Turret: a built tank turret beside a heavy vehicle is set on its middle
 //   frame with any loose tank cannon, machine gun and crew seats beside it,
-//   and fitted (vehicle_turret.dm, fit_parts()).
+//   and fitted (vehicle_turret.dm, fit_parts()). It is drawn centred on the
+//   hull (centre_turret()).
+// - Gun mount: a jeep, car or truck takes a gun mount instead, the way a
+//   technical carries its gun. The mount goes on the rear row, centred across
+//   the vehicle, with a loose emplaced machine gun and a gunner's seat beside
+//   it; that frame loses its roof so the gunner stands up through it. A heavy
+//   vehicle takes either.
 // ============================================================
 
 #define VEHICLE_SWAP_TIME (20 SECONDS)
@@ -133,6 +139,69 @@
 
 // ------------------------------------------------------------ turret
 
+// ------------------------------------------------------------ gun mount
+
+/obj/structure/turret/built/gun_mount
+	name = "gun mount"
+	desc = "A steel pintle on a bolted base plate. Set it beside a jeep, car or truck with an emplaced machine gun and a gunner's seat, then fit it from the Inspect vehicle window: the gun goes on the back, centred, and the gunner stands up through an open top."
+	icon = 'icons/obj/vehicles/vehicle_maintenance.dmi'
+	icon_state = "gun_mount"
+	turret_icon = ""
+	gunner_x = 0
+	gunner_y = 4
+	rotation_speed = 0.2
+
+/obj/structure/turret/built/gun_mount/lacking()
+	. = list()
+	if (!turret_machine_gun())
+		. += "an emplaced machine gun"
+	if (!gunner_seat)
+		. += "a gunner's seat"
+
+/obj/structure/turret/built/gun_mount/fit()
+	. = ..()
+	// A pintle carries a machine gun, never a tank cannon.
+	var/turf/T = get_turf(src)
+	for (var/obj/structure/cannon/modern/tank/C in weapons)
+		weapons -= C
+		C.forceMove(T)
+		.--
+	update_icon()
+
+/obj/structure/turret/built/gun_mount/update_icon()
+	..()
+	underlays.Cut()
+	var/obj/item/weapon/gun/projectile/automatic/stationary/G = turret_machine_gun()
+	if (!G)
+		icon = 'icons/obj/vehicles/vehicle_maintenance.dmi'
+		icon_state = "gun_mount"
+		return
+	// The gun on its pedestal.
+	icon = G.icon
+	icon_state = G.icon_state
+	underlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="gun_mount")
+
+/// Returns the rear frame nearest the vehicle's centre line, where a gun mount goes.
+/obj/structure/vehicleparts/axis/proc/mount_frame()
+	var/across = (dir == EAST || dir == WEST)
+	var/sum = 0
+	var/n = 0
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		sum += across ? F.y : F.x
+		n++
+	if (!n)
+		return null
+	var/obj/structure/vehicleparts/frame/best = null
+	var/best_d = 1000
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		if (frame_row(F) != "rear")
+			continue
+		var/d = abs((across ? F.y : F.x) - sum / n)
+		if (d < best_d)
+			best_d = d
+			best = F
+	return best ? best : middle_frame()
+
 /// Returns a built tank turret standing on this vehicle's frames, or null.
 /obj/structure/vehicleparts/axis/proc/fitted_turret()
 	for (var/obj/structure/vehicleparts/frame/F in components)
@@ -182,33 +251,54 @@
 
 /// Returns why H cannot fit a turret to this vehicle now, or null.
 /obj/structure/vehicleparts/axis/proc/turret_refusal(mob/living/human/H)
-	if (!vehicle_axis_heavy(src))
-		return "only a heavy vehicle carries a turret"
 	if (!hand_built)
 		return "only a hand-built vehicle takes new parts"
+	var/heavy = vehicle_axis_heavy(src)
 	var/obj/structure/turret/built/B = fitted_turret()
 	if (B)
 		var/list/lacks = B.lacking()
 		if (!lacks.len)
-			return "its turret is already fitted"
-		if (!loose_beside(/obj/structure/cannon/modern/tank) && !loose_beside(/obj/structure/bed/chair/gunner))
-			return "its turret still needs [english_list(lacks)] beside the vehicle"
+			return "its [B.name] is already fitted"
+		if (!loose_beside(/obj/structure/cannon/modern/tank) && !loose_beside(/obj/structure/bed/chair/gunner) && !loose_beside(/obj/item/weapon/gun/projectile/automatic/stationary))
+			return "its [B.name] still needs [english_list(lacks)] beside the vehicle"
 		return null
-	if (!loose_beside(/obj/structure/turret/built))
-		return "set a tank turret beside it first"
+	if (heavy)
+		if (!loose_beside(/obj/structure/turret/built))
+			return "set a tank turret beside it first"
+		return null
+	if (!loose_beside(/obj/structure/turret/built/gun_mount))
+		return loose_beside(/obj/structure/turret/built) ? "a car carries a gun mount, not a tank turret" : "set a gun mount beside it first"
 	return null
+
+/// Returns the loose turret or gun mount this vehicle would take: a heavy vehicle prefers a tank turret.
+/obj/structure/vehicleparts/axis/proc/loose_turret()
+	if (vehicle_axis_heavy(src))
+		for (var/obj/structure/turret/built/B in loose_turrets())
+			if (!istype(B, /obj/structure/turret/built/gun_mount))
+				return B
+	return loose_beside(/obj/structure/turret/built/gun_mount)
+
+/// Returns every loose built turret beside the vehicle.
+/obj/structure/vehicleparts/axis/proc/loose_turrets()
+	. = list()
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		for (var/obj/structure/turret/built/B in range(VEHICLE_CONVERT_REACH, F))
+			if (!(locate(/obj/structure/vehicleparts/frame) in get_turf(B)))
+				. |= B
 
 /// Sets a loose turret on the middle frame, brings the loose cannon and seats onto its tile and fits them. Returns the turret, or null.
 /obj/structure/vehicleparts/axis/proc/fit_turret()
 	var/obj/structure/turret/built/B = fitted_turret()
 	if (!B)
-		var/obj/structure/vehicleparts/frame/M = middle_frame()
-		B = loose_beside(/obj/structure/turret/built)
+		B = loose_turret()
+		var/obj/structure/vehicleparts/frame/M = istype(B, /obj/structure/turret/built/gun_mount) ? mount_frame() : middle_frame()
 		if (!B || !M)
 			return null
 		B.forceMove(get_turf(M))
+	var/mount = istype(B, /obj/structure/turret/built/gun_mount)
 	var/turf/T = get_turf(B)
-	for (var/path in list(/obj/structure/cannon/modern/tank, /obj/structure/bed/chair/gunner, /obj/structure/bed/chair/loader, /obj/structure/bed/chair/commander))
+	var/list/parts = mount ? list(/obj/structure/bed/chair/gunner) : list(/obj/structure/cannon/modern/tank, /obj/structure/bed/chair/gunner, /obj/structure/bed/chair/loader, /obj/structure/bed/chair/commander)
+	for (var/path in parts)
 		var/obj/structure/S = loose_beside(path)
 		if (S && get_turf(S) != T)
 			S.forceMove(T)
@@ -218,11 +308,18 @@
 			break
 	fit_parts()
 	B.fit()
-	centre_turret(B)
+	centre_turret(B, mount)
+	if (mount)
+		// The gunner stands up through an open top.
+		var/obj/structure/vehicleparts/frame/F = locate(/obj/structure/vehicleparts/frame) in T
+		if (F && !F.noroof)
+			F.noroof = TRUE
+			F.update_icon()
 	return B
 
 /// Offsets turret B so it draws over the middle of the hull, not over the one frame it stands on.
-/obj/structure/vehicleparts/axis/proc/centre_turret(obj/structure/turret/B)
+/// across_only keeps a gun mount on its own row, centred only across the vehicle.
+/obj/structure/vehicleparts/axis/proc/centre_turret(obj/structure/turret/B, across_only = FALSE)
 	var/turf/T = get_turf(B)
 	var/sx = 0
 	var/sy = 0
@@ -236,6 +333,11 @@
 	// Pixels from the turret's tile to the hull's middle, on the map.
 	var/wx = round((sx / n - T.x) * world.icon_size)
 	var/wy = round((sy / n - T.y) * world.icon_size)
+	if (across_only)
+		if (dir == EAST || dir == WEST)
+			wx = 0
+		else
+			wy = 0
 	// turret_x and turret_y are kept as the vehicle faces south (turret.dm update_dir()).
 	switch (dir)
 		if (NORTH)
@@ -275,13 +377,13 @@
 	. = list()
 	var/heavy = vehicle_axis_heavy(src)
 	. += list(panel_row("Axis", heavy ? "Heavy axis (tank)" : "Car axis", "good", list(panel_button(heavy ? "Swap for a car axis" : "Swap for a heavy axis", "job", job_id("swap_axis")))))
-	if (heavy)
-		var/obj/structure/turret/built/B = fitted_turret()
-		if (B)
-			var/list/lacks = B.lacking()
-			. += list(panel_row("Turret", lacks.len ? "Needs [english_list(lacks)]" : "Fitted", lacks.len ? "warn" : "good", lacks.len ? list(panel_button("Fit parts", "job", job_id("fit_turret"))) : null))
-		else
-			. += list(panel_row("Turret", "None", "muted", list(panel_button("Fit", "job", job_id("fit_turret")))))
+	var/obj/structure/turret/built/B = fitted_turret()
+	var/label = B ? capitalize(B.name) : (heavy ? "Turret" : "Gun mount")
+	if (B)
+		var/list/lacks = B.lacking()
+		. += list(panel_row(label, lacks.len ? "Needs [english_list(lacks)]" : "Fitted", lacks.len ? "warn" : "good", lacks.len ? list(panel_button("Fit parts", "job", job_id("fit_turret"))) : null))
+	else
+		. += list(panel_row(label, "None", "muted", list(panel_button("Fit", "job", job_id("fit_turret")))))
 
 #undef VEHICLE_SWAP_TIME
 #undef VEHICLE_TURRET_TIME

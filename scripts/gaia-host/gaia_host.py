@@ -111,9 +111,11 @@ def popen_detached(argv, relay=True, log=None, **options):
 # Save, update and restart (Val, 2026-12-04: an option to update with players online).
 SKIP_WARNING_ACTIONS = ('handover',)
 ACTIONS = ('status', 'start', 'stop', 'restart', 'update', 'freeze', 'thaw', 'watch', 'serve', 'check-update',
-           'kill', 'force-restart', 'stage', 'unlock', 'force-unlock', 'handover', 'auto-handover', 'start-current', 'update-unsaved', 'update-handover')
+           'kill', 'force-restart', 'stage', 'unlock', 'force-unlock', 'handover', 'auto-handover', 'start-current', 'update-unsaved', 'update-handover',
+           'diagnose', 'heal')
 # quick or long-running; no detached worker (stage starts its own, beside the action lock)
-DIRECT = ('freeze', 'thaw', 'watch', 'serve', 'check-update', 'kill', 'force-restart', 'stage', 'unlock', 'force-unlock')
+DIRECT = ('freeze', 'thaw', 'watch', 'serve', 'check-update', 'kill', 'force-restart', 'stage', 'unlock', 'force-unlock',
+          'diagnose', 'heal')
 BELOW_NORMAL_PRIORITY = 0x00004000  # Windows: staged compiles yield to the running worlds
 # Status pollers such as the Discord bot connect from this machine, so by
 # default only other addresses wake a frozen server.
@@ -121,6 +123,10 @@ BELOW_NORMAL_PRIORITY = 0x00004000  # Windows: staged compiles yield to the runn
 # in slows the wake past the launcher's patience, so it is opt-in.
 # A detached worker records itself within seconds; an accepted action with none after this long has no worker.
 WORKER_START_SECONDS = 120
+# An empty or unreadable lock older than this was never finished by its writer (L2).
+EMPTY_LOCK_SECONDS = 120
+# A lock whose holder cannot be inspected is waited on this long, then escalated (L4).
+UNKNOWN_HOLDER_SECONDS = 3600
 # history.jsonl is trimmed to its newest half past this size (about a few thousand entries).
 HISTORY_LIMIT_BYTES = 1024 * 1024
 # The watchdog counts restarts in this window, and status only reports those as recent.
@@ -519,6 +525,19 @@ class Platform:
         identity = process_safety.identity(pid)
         return identity is None or process_safety.python_expect(born_before=started).problem(identity) is None
 
+    def worker_state(self, pid, started=None):
+        """True/False whether pid is still the recorded worker, None when it runs but cannot
+        be inspected (another user's or an elevated process: W4). Never releases on None."""
+        if not self.alive(pid):
+            return False
+        identity = process_safety.identity(pid)
+        if identity is None:
+            return None
+        return process_safety.python_expect(born_before=started).problem(identity) is None
+
+    def boot_id(self, state_dir=None):
+        return process_safety.boot_id(state_dir)
+
     def alive(self, pid):
         if os.name == 'nt':
             kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
@@ -638,7 +657,8 @@ def release_lock(lock, expected):
     except OSError:
         return False
     try:
-        if aside.read_text().strip() == expected:
+        text = aside.read_text()
+        if text.strip() == expected or (expected and lock_token(text) == expected):
             return True
         try:
             os.link(aside, lock)  # never replaces a lock taken meanwhile
@@ -649,6 +669,114 @@ def release_lock(lock, expected):
         return False
     finally:
         remove_file(aside, quiet=True)
+
+
+# -- lock files ------------------------------------------------------------------
+# A lock holds JSON {token, pid, pid_started, boot_id, created}: who took it, in which boot
+# of the machine. A plain token (older hosts, the group fresh world) still reads, with no
+# holder. It is written whole to a temporary file and linked into place, so no reader ever
+# sees an empty lock (L2).
+class LockInfo(tuple):
+    __slots__ = ()
+    _fields = ('token', 'pid', 'pid_started', 'boot_id', 'created', 'legacy', 'mtime')
+
+    def __new__(cls, token, pid=None, pid_started=None, boot_id=None, created=None, legacy=False, mtime=None):
+        return tuple.__new__(cls, (token, pid, pid_started, boot_id, created, legacy, mtime))
+
+    token = property(lambda self: self[0])
+    pid = property(lambda self: self[1])
+    pid_started = property(lambda self: self[2])
+    boot_id = property(lambda self: self[3])
+    created = property(lambda self: self[4])
+    legacy = property(lambda self: self[5])
+    mtime = property(lambda self: self[6])
+
+
+def parse_lock(text, mtime=None):
+    text = (text or '').strip()
+    if text.startswith('{'):
+        try:
+            value = json.loads(text)
+        except ValueError:
+            return LockInfo('', mtime=mtime)
+        if not isinstance(value, dict) or not isinstance(value.get('token'), str):
+            return LockInfo('', mtime=mtime)
+        pid = value.get('pid')
+        started = value.get('pid_started')
+        return LockInfo(value['token'], pid if type(pid) is int else None,
+                        started if isinstance(started, (int, float)) and not isinstance(started, bool) else None,
+                        value.get('boot_id') if isinstance(value.get('boot_id'), str) else None,
+                        value.get('created') if isinstance(value.get('created'), (int, float)) else None,
+                        False, mtime)
+    return LockInfo(text if re.fullmatch(r'[0-9A-Za-z._:-]{1,200}', text) else '', legacy=True, mtime=mtime)
+
+
+def lock_token(text):
+    return parse_lock(text).token
+
+
+def read_lock(path):
+    """LockInfo for a lock file, or None when there is none. An empty or unparseable
+    lock answers token ''."""
+    try:
+        path = Path(path)
+        mtime = path.stat().st_mtime
+        return parse_lock(path.read_text(encoding='utf-8', errors='replace'), mtime)
+    except OSError:
+        return None
+
+
+def boot_id(state_dir=None):
+    return process_safety.boot_id(state_dir)
+
+
+def state_dir_local(path):
+    """False when path is on a network share (L10), True when local, None unknown."""
+    return process_safety.path_is_local(path)
+
+
+def write_lock(path, token, state_dir=None, boot=None):
+    """Take a lock atomically with its holder identity. FileExistsError when it is held."""
+    path = Path(path)
+    me = process_safety.identity(os.getpid()) or {}
+    record = {'token': token, 'pid': os.getpid(), 'pid_started': me.get('created'),
+              'boot_id': boot or boot_id(state_dir or path.parent), 'created': time.time()}
+    temporary = path.with_name('%s.%d.tmp' % (path.name, os.getpid()))
+    temporary.write_text(json.dumps(record), encoding='utf-8')
+    try:
+        try:
+            os.link(temporary, path)
+        except FileExistsError:
+            raise
+        except (OSError, NotImplementedError):  # no hard links here: exclusive create instead
+            descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            with os.fdopen(descriptor, 'w') as handle:
+                handle.write(json.dumps(record))
+    finally:
+        remove_file(temporary, quiet=True)
+    return record
+
+
+def holder_dead(info, platform=None, current_boot=None):
+    """True when a lock's holder is provably gone (its pid is not running, or the pid now
+    belongs to another process), False when it runs, None when unknown (no pid recorded,
+    or it cannot be inspected). A boot-id mismatch alone never proves anything: on Windows
+    the id comes from boot.json, and a misread or recreated file must not free a live
+    holder's lock. current_boot is kept for callers and reporting only."""
+    if info is None:
+        return True
+    if info.pid is None:
+        return None
+    alive = getattr(platform, 'alive', None) if platform is not None else None
+    running = info.pid == os.getpid() or (alive(info.pid) if alive else Platform().alive(info.pid))
+    if not running:
+        return True
+    ident = process_safety.identity(info.pid)
+    if ident is None or ident.get('created') is None:
+        return None
+    if info.pid_started is not None and abs(ident['created'] - info.pid_started) > process_safety.BORN_SLACK_SECONDS:
+        return True
+    return False if info.pid_started is not None else None
 
 
 def sha256(path):
@@ -912,26 +1040,52 @@ class Host:
     def note_worker(self):
         self.record(worker={'pid': os.getpid(), 'started': int(time.time())})
 
+    def current_boot(self):
+        reader = getattr(self.platform, 'boot_id', None)
+        value = reader(self.state_dir) if reader else boot_id(self.state_dir)
+        return value if isinstance(value, str) and value else None
+
+    def worker_state(self, pid, started):
+        state = getattr(self.platform, 'worker_state', None)
+        if state:
+            return state(pid, started)
+        alive = getattr(self.platform, 'worker_alive', None)
+        return None if alive is None else bool(alive(pid, started))
+
     def stale_lock(self):
         """(why, operation) when the action lock is held by nobody, else None (no lock, or
-        its worker runs)."""
-        try:
-            operation = self.lock.read_text().strip()
-            held_since = self.lock.stat().st_mtime
-        except OSError:
+        its holder runs or cannot be shown to be gone). Reads only; busy() releases."""
+        info = read_lock(self.lock)
+        if info is None:
             return None
-        if self.booted_since(held_since):
-            return 'the machine restarted', operation
+        age = time.time() - info.mtime
+        operation = info.token
+        if not operation:
+            return ('the lock was left empty', operation) if age > EMPTY_LOCK_SECONDS else None
         state = self.read_state()
-        if not operation or state.get('operation') != operation:
+        if state.get('operation') != operation:
+            # L1: the requester died before handing the action to a worker.
+            if not info.legacy and age > WORKER_START_SECONDS + 30 \
+                    and holder_dead(info, self.platform, self.current_boot()) is True:
+                return self.restarted_or('its request ended before a worker took it', info), operation
             return None  # being taken right now, or held by a caller that works in its own process
         worker = state.get('worker')
         if isinstance(worker, dict) and type(worker.get('pid')) is int:
-            alive = getattr(self.platform, 'worker_alive', None)
-            return ('its worker ended', operation) if alive and not alive(worker['pid'], worker.get('started')) else None
-        if state.get('phase') == 'accepted' and time.time() - held_since > WORKER_START_SECONDS:
-            return 'its worker never started', operation
+            if self.worker_state(worker['pid'], worker.get('started')) is False:
+                return self.restarted_or('its worker ended', info), operation
+            return None
+        # No worker recorded yet: only a requester proven gone frees the lock, never the
+        # lock's age alone (a slow live requester or a clock step keeps it). A plain-token
+        # lock names no requester, so it is reported (diagnose L3/L4), never released here.
+        if state.get('phase') == 'accepted' and age > WORKER_START_SECONDS and not info.legacy \
+                and holder_dead(info, self.platform, self.current_boot()) is True:
+            return self.restarted_or('its worker never started', info), operation
         return None
+
+    def restarted_or(self, reason, info):
+        """The release reason; names the restart when a trusted boot id differs too."""
+        current = self.current_boot()
+        return 'the machine restarted' if info.boot_id and current and info.boot_id != current else reason
 
     def busy(self):
         """Whether an action holds the lock. A lock nobody holds any more is released, and
@@ -944,6 +1098,8 @@ class Host:
         the stale one. A lock a new request took in between is put back."""
         if not self.lock.exists():
             return False
+        if self.state_dir_local() is False:
+            return True  # L10: a lock on a network share is never judged from here
         stale = self.stale_lock()
         if not stale:
             return True
@@ -1031,6 +1187,141 @@ class Host:
                     report['world']['committed'] = committed
         return report
 
+    # -- diagnose and heal (the manager's view; DESIGN sec. 3.1/3.2) -----------------
+    # diagnose only reads. Each finding carries the host's own safety class: safe (heal
+    # may act), bounded_retry (wait and look again) or escalate (an operator step). heal
+    # recomputes the finding and its guard itself and never trusts the caller.
+    HEALS = ('L1', 'L2', 'L8', 'V4')
+
+    def state_dir_local(self):
+        """False when state_dir is on a network share (L10), True when local, None unknown."""
+        return process_safety.path_is_local(self.state_dir)
+
+    def region_name(self):
+        return self.config.get('region') or self.config.get('name') or Path(self.config.get('_path') or 'host').stem
+
+    def finding(self, ident, safety, detail, evidence=None, heal=None, step=None):
+        return {'id': ident, 'region': self.region_name(), 'class': safety, 'detail': detail,
+                'evidence': evidence or {}, 'heal': heal, 'step': step}
+
+    def lock_findings(self):
+        info = read_lock(self.lock)
+        if info is None:
+            return []
+        age = time.time() - info.mtime
+        evidence = {'lock': str(self.lock), 'age_s': int(age), 'pid': info.pid, 'legacy': info.legacy,
+                    'token': info.token or None}
+        stale = self.stale_lock()
+        if stale:
+            reason, operation = stale
+            ident = 'L1' if operation else 'L2'
+            return [self.finding(ident, 'safe', 'action.lock is held by nobody (%s)' % reason, dict(evidence, reason=reason), heal=ident)]
+        if not info.token:
+            return [self.finding('L2', 'bounded_retry', 'action.lock is empty; released once it is %ds old' % EMPTY_LOCK_SECONDS, evidence)]
+        state = self.read_state()
+        unknown_step = ('confirm pid %s is not the worker of %s, then remove %s'
+                        % (info.pid, state.get('action') or 'the last action', self.lock))
+        if state.get('operation') != info.token:
+            if info.legacy:
+                if self.booted_since(info.mtime):
+                    return [self.finding('L3', 'escalate', 'only the wall clock says action.lock predates the last boot', evidence,
+                                         step='check the clock, confirm no worker or group action runs, then remove %s' % self.lock)]
+                if age > UNKNOWN_HOLDER_SECONDS:
+                    return [self.finding('L4', 'escalate', 'action.lock without a holder record, held for %d min' % (age // 60), evidence,
+                                         step='confirm no group action (such as a fresh world) still runs, then remove %s' % self.lock)]
+                return []
+            dead = holder_dead(info, self.platform, self.current_boot())
+            if dead is True:
+                return [self.finding('L1', 'bounded_retry', 'the request that took action.lock ended; released after %ds'
+                                     % (WORKER_START_SECONDS + 30), evidence)]
+            if dead is None:
+                return [self.unknown_holder(age, evidence, unknown_step)]
+            return []
+        worker = state.get('worker')
+        if isinstance(worker, dict) and type(worker.get('pid')) is int:
+            if self.worker_state(worker['pid'], worker.get('started')) is None:
+                return [self.unknown_holder(age, dict(evidence, worker=worker['pid']),
+                                            unknown_step.replace('pid %s' % info.pid, 'pid %s' % worker['pid']))]
+        return []
+
+    def unknown_holder(self, age, evidence, step):
+        if age > UNKNOWN_HOLDER_SECONDS:
+            return self.finding('L4', 'escalate', 'the holder of action.lock cannot be inspected (held %d min)' % (age // 60), evidence, step=step)
+        return self.finding('L4', 'bounded_retry', 'the holder of action.lock cannot be inspected; waiting', evidence)
+
+    def save_lock_findings(self):
+        locks = self.save_locks()
+        if not locks:
+            return []
+        evidence = {'locks': [item.name for item in locks]}
+        if self.lock.exists():
+            return [self.finding('L8', 'bounded_retry', 'map_saves has lock files while an action runs', evidence)]
+        live = bool(self.frozen(reconcile=False)) or any(self.platform.listening(port) or self.platform.server_pid(port)
+                                                         for port in self.save_owner_ports())
+        if live:
+            return [self.finding('L8', 'escalate', 'map_saves has lock files and a server still holds the port', evidence,
+                                 step='confirm the server process is gone (or stop it), then use Force unlock')]
+        return [self.finding('L8', 'safe', 'map_saves has lock files left by a world that ended', evidence, heal='L8')]
+
+    def version_findings(self):
+        world = self.world()
+        revision = world.get('revision') if isinstance(world, dict) else None
+        if not (isinstance(revision, str) and HEX40.fullmatch(revision)):
+            return []
+        found = []
+        built = (self.read_json(self.build_file()) or {}).get('revision')
+        if built != revision:
+            found.append(self.finding('V3', 'escalate', 'running %s, record unverified (build.json says %s)' % (revision[:12], built and built[:12]),
+                                      {'running': revision, 'recorded': built},
+                                      step='confirm the running build on the next restart or handover'))
+        record = self.read_json(self.repo / 'config' / 'server-build.json') or {}
+        if record.get('revision') != revision:
+            found.append(self.finding('V4', 'safe', 'server-build.json names %s but the world runs %s'
+                                      % (str(record.get('revision'))[:12], revision[:12]),
+                                      {'running': revision, 'file': record.get('revision')}, heal='V4'))
+        return found
+
+    def diagnose(self):
+        local = self.state_dir_local()
+        findings = []
+        if local is False:
+            findings.append(self.finding('L10', 'escalate', 'state_dir is on a network share; locks there are not trusted',
+                                         {'state_dir': str(self.state_dir)}, step='move state_dir to a local disk'))
+        else:
+            findings += self.lock_findings() + self.save_lock_findings()
+        findings += self.version_findings()
+        return {'schema': 1, 'ok': True, 'region': self.region_name(), 'state_dir_local': local is not False,
+                'findings': findings}
+
+    def heal(self, ident):
+        def refused(reason):
+            return {'ok': False, 'healed': False, 'refused': reason, 'finding': ident}
+        if ident not in self.HEALS:
+            return refused('%s is not healed automatically' % ident)
+        if ident in ('L1', 'L2', 'L8') and self.state_dir_local() is False:
+            return refused('state_dir is on a network share (L10)')
+        current = [item for item in self.diagnose()['findings'] if item['id'] == ident]
+        if not current:
+            return refused('%s is not present now' % ident)
+        item = current[0]
+        if item['class'] != 'safe' or item['heal'] != ident:
+            return refused('%s is %s now: %s' % (ident, item['class'], item['step'] or item['detail']))
+        if ident in ('L1', 'L2'):
+            healed = not self.busy()
+        elif ident == 'L8':
+            try:
+                self.unlock(force=False)  # re-checks the server and the action lock itself
+            except Refused as refusal:
+                return refused(str(refusal))
+            healed = not self.save_locks()
+        else:
+            revision = item['evidence']['running']
+            self.write_server_build(revision)
+            healed = (self.read_json(self.repo / 'config' / 'server-build.json') or {}).get('revision') == revision
+        if healed:
+            self.history({'healed': ident, 'detail': item['detail'], 'via': self.via})
+        return {'ok': healed, 'healed': healed, 'finding': ident}
+
     # -- requests from callers ---------------------------------------------
     def request(self, action, skip_warning=False):
         """Check and accept an action, then hand it to a detached worker. skip_warning (the
@@ -1044,13 +1335,11 @@ class Host:
         if action in ('stop', 'restart', 'update') and self.frozen():
             self.thaw('before ' + action)
         self.busy()  # releases a lock whose worker is gone
+        operation = secrets.token_hex(16)
         try:
-            descriptor = os.open(self.lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            write_lock(self.lock, operation, self.state_dir, self.current_boot())
         except FileExistsError:
             raise Refused('another action is still running: %s' % self.read_state().get('action'))
-        operation = secrets.token_hex(16)
-        with os.fdopen(descriptor, 'w') as handle:
-            handle.write(operation)
         try:
             remove_file(self.killed_file)  # left by a worker that never finished
             self.precheck(action)
@@ -1257,7 +1546,11 @@ class Host:
         if not self.cold():
             raise Refused('the server is not waiting for a cold start')
         try:  # an action that was running when the machine went down never finished
-            if self.lock.exists() and self.booted_since(self.lock.stat().st_mtime):
+            info = read_lock(self.lock)
+            # A JSON lock names its boot; a plain-token lock (an older host) keeps the old
+            # wall-clock rule here only, since a cold record already says the world is gone.
+            if info is not None and ((not info.legacy and holder_dead(info, self.platform, self.current_boot()) is True)
+                                     or (info.legacy and self.booted_since(info.mtime))):
                 self.lock.unlink()
                 self.log({'stale_lock_removed': self.read_state().get('action')})
         except OSError:
@@ -1439,10 +1732,8 @@ class Host:
 
     def note_kill_during_action(self, reason):
         """Tell the action holding the lock, if any, that a forced stop ended its world."""
-        try:
-            operation = self.lock.read_text().strip()
-        except OSError:
-            return None
+        info = read_lock(self.lock)
+        operation = info.token if info else None
         if operation:
             self.write_json(self.killed_file, {'operation': operation, 'reason': reason,
                                                'at': int(self.platform.now())})
@@ -2067,7 +2358,7 @@ class Host:
     # -- worker ------------------------------------------------------------
     def work(self, action, operation):
         try:
-            if self.lock.read_text().strip() != operation:
+            if lock_token(self.lock.read_text()) != operation:
                 return  # another request owns the lock; leave it alone
         except OSError:
             return
@@ -2556,6 +2847,9 @@ def main(argv=None):
     parser.add_argument('action', nargs='?', choices=ACTIONS)
     parser.add_argument('--group', action='append', default=[],
                         help='serve only: a region group config (scripts/shard-group); every region is served too')
+    parser.add_argument('--region', help='diagnose/heal: the region this config serves (checked)')
+    parser.add_argument('--finding', help='heal: the finding id to heal')
+    parser.add_argument('--epoch', type=int, help=argparse.SUPPRESS)  # accepted for the manager; heal re-checks anyway
     parser.add_argument('--worker', nargs=2, metavar=('ACTION', 'OPERATION'), help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if not args.config and not (args.group and args.action == 'serve'):
@@ -2591,6 +2885,8 @@ def main(argv=None):
         return 0
     if args.action == 'serve':
         from doorman import Doorman
+        for each in hosts:  # the boot identity is recorded once, at host start
+            process_safety.record_boot(each.state_dir)
         for each in hosts:
             each.via = 'service'
         start_pager_first(hosts)
@@ -2603,7 +2899,18 @@ def main(argv=None):
     try:
         if args.action == 'start' and not host.platform.listening(host.config['port']):
             host.wait_for_byond()  # a start right after a reboot: let the pager start and sign in first
-        if args.action == 'status':
+        if args.action in ('diagnose', 'heal'):
+            if args.region and args.region != host.region_name():
+                raise Refused('this config serves %s, not %s' % (host.region_name(), args.region))
+            if args.action == 'diagnose':
+                result = host.diagnose()
+            else:
+                if not args.finding:
+                    raise Refused('heal needs --finding')
+                answer = host.heal(args.finding)
+                print(json.dumps(answer))
+                return 0 if answer['ok'] else 1
+        elif args.action == 'status':
             result = host.status()
             if host.config.get('group_config'):  # a region: the bot also shows its peers
                 try:

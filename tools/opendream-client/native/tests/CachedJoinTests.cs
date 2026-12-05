@@ -248,6 +248,9 @@ internal static class CachedJoinTests {
         Require(await Menu(restarted, input) == 1 && restarted.Writes == 2 && restarted.Dns == 2 && inputCount == 2,
             "Restarted display-only cache bypassed proof or created an endless refresh/prejoin delay");
 
+        // FileShare.None only excludes other opens on Windows; .NET on Linux uses advisory locks
+        // the pacer's own open does not see, so the contention case is Windows-only (A1).
+        if (OperatingSystem.IsWindows()) {
         var contended = new Scene(root); FileStream? held = null; var clockCalls = 0;
         var contentionStatus = await ByondStatus.Query(contended.Target, _ => Task.FromResult(new[] { Game }),
             (_, _, beforeWrite, _) => { beforeWrite(); return Task.FromResult<ReadOnlyMemory<byte>>(ByondStatusTests.Packet()); },
@@ -256,6 +259,7 @@ internal static class CachedJoinTests {
         held!.Dispose();
         Require(contended.Start(await contended.Query(contentionStatus.Status)) == "byond://72.218.249.221:1714" && contended.Writes == 0,
             "Successful in-process proof was lost to display-cache contention");
+        }
 
         var slow = new Scene(root); var responseClockCalls = 0;
         var slowStatus = await ByondStatus.Query(slow.Target, _ => Task.FromResult(new[] { Game }),

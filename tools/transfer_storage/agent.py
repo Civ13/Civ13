@@ -14,6 +14,7 @@ import os
 import socket
 import sys
 import threading
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 if __package__ in (None, ''):
@@ -301,7 +302,49 @@ class AgentServer(ThreadingHTTPServer):
         super().server_bind()
 
 
+def _open_store(path):
+    """Open an existing store for the stuck/abort-stale commands; never creates one."""
+    import sqlite3
+    if not os.path.isfile(path):
+        raise SystemExit('no transfer store at %s' % path)
+    probe = sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True)
+    try:
+        meta = dict(probe.execute("SELECT key, value FROM meta WHERE key IN ('region', 'group')"))
+    finally:
+        probe.close()
+    return RegionStore(path, meta['region'], meta['group'])
+
+
+def maintenance(argv):
+    """`stuck --store DB --older-than S` and `abort-stale --store DB --transfer ID --min-age S`.
+    Print one JSON line; abort-stale exits 0 even when it refuses (see "refused")."""
+    import time
+    from tools.transfer_storage.region import abort_stale, stuck
+    parser = argparse.ArgumentParser(prog='agent.py ' + argv[0])
+    parser.add_argument('--store', required=True)
+    if argv[0] == 'stuck':
+        parser.add_argument('--older-than', type=int, default=0)
+    else:
+        parser.add_argument('--transfer', required=True)
+        parser.add_argument('--min-age', type=int, required=True)
+    args = parser.parse_args(argv[1:])
+    store = _open_store(args.store)
+    try:
+        now = time.time()
+        if argv[0] == 'stuck':
+            result = {'ok': True, 'rows': stuck(store, now, args.older_than)}
+        else:
+            result = abort_stale(store, args.transfer, args.min_age, now)
+    finally:
+        store.close()
+    print(json.dumps(result, sort_keys=True))
+    return 0
+
+
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in ('stuck', 'abort-stale'):
+        return maintenance(argv)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--db', required=True)
     parser.add_argument('--region', required=True)

@@ -156,6 +156,10 @@ offline cached clients, concurrency, version/downgrade controls, account retenti
 and actual executable replacement. `--version` and `--self-check` exercise the
 single-file entrypoint without network, accounts or installation. Actual live
 update-channel delivery and real client sign-in/gameplay need separate acceptance.
+The same tests also run on Linux (`dotnet run --project tests/Launcher.Tests.csproj`,
+or `-- --hosting-only` for the hosting, process-safety and manager parts). Cases that
+depend on Windows file sharing (request-lock contention) or C:/D: drive paths (local
+DreamDaemon receipts) print SKIP there and run only on Windows.
 
 ## Local DreamDaemon hosting (operators)
 
@@ -242,6 +246,34 @@ only for `status`, `check-update` and `help-status`, and writes one PNG per tab 
 state and refuse every other action. CI draws them on each launcher pull request and
 uploads them with the executable. Add `--single` to `make` for a host without a
 region group.
+
+### Automatic fixes (the manager)
+
+With a region group, the launcher runs a self-healing manager
+(tools/server-management/Manager, compiled into the launcher; wiring in
+ManagerWiring.cs). Every few seconds it asks `shard_group.py diagnose` what is
+stuck, and for findings the host scripts themselves mark safe (a lock whose holder
+is proven dead, a stale install marker, a server-build.json that disagrees with the
+answering world, ...) it calls `heal --finding <id>`, which re-checks its own guard
+and may refuse. Anything that could lose player data, double a character or stop a
+world with players stays on the board as "The manager stopped at <id> and needs
+you" with one next step and an Acknowledge button. The manager never deploys,
+force-unlocks, kills, clears travel holds, matches the mainland, makes a fresh world
+or touches credentials. Stuck transfers are resolved only through
+`tools/transfer_storage/agent.py stuck` / `abort-stale`, which recheck the escrow state.
+Records: `<state_dir>/manager/journal.jsonl` (one line per decision) and
+`state.json`, where state_dir is the group config's `state_dir`, else its `root`;
+commands from the window go to `<state_dir>/manager/commands/`.
+
+Only one manager runs per group (`manager.lock`, released when its process ends).
+The window hosts it unless a headless one already holds the lock, in which case the
+window only shows its state. All regions > More > Pause/Resume automatic fixes
+stops or restarts its actions; status checks continue.
+
+Headless: `Civ13.exe --manage [--once] [--root <folder>]` uses that folder's
+host.json (control.group). `--once` runs one check and exits, printing the
+findings; without it the loop runs until Ctrl+C. Exit 2: no group configured;
+exit 3: another manager already runs.
 
 ### One region and group status
 

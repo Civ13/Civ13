@@ -174,3 +174,26 @@ host ownership or live management readiness. Future stages are explicit adoption
 fenced process adapters, accepted lifecycle/save/restore, resource admission and
 only then scheduling, shard custody and management UI. Private-world economies
 must remain isolated from authoritative imports until trusted custody gates exist.
+
+## Manager (self-healing reconcile loop)
+
+`Manager/` (net8.0, no WinForms or WMI) runs `shard_group.py --config C diagnose`,
+classifies each finding with `Playbook` (DESIGN sec. 5) and calls at most one
+host `heal`/`start`/`stage`/`abort-stale` per region per tick. The host
+re-checks its own guard; refusals are journaled and retried with backoff
+5s/15s/60s/300s, at most 4 times (or the row's ceiling), then escalated with one
+operator step. A finding acted on 3 times (healed or failed) that returns within
+10 min escalates. It acts only on proof: heals only the IDs the hosts own
+(gaia_host L1/L2/L8/V4, shard_group L5/L6/L7/L9/V7, all via `shard_group heal`),
+only when diagnose offers that heal and the row's evidence is present; missing
+evidence waits or escalates. History (attempts, first_seen) survives a vanished
+finding and a failed diagnose; a failed or timed-out fix stays counted until an
+operator acks it, and an ack must carry the escalation's `since`. A timed-out
+fix is escalated as possibly half done. T1 calls
+`agent.py abort-stale --store DB --transfer ID --min-age 900`.
+The playbook never emits deploy, force-unlock, kill, clear-travel-hold,
+match-mainland, fresh world or credential actions; the operator-confirmed ones
+run only from a `run_fix` command. Files under `<state_dir>/manager/`:
+`journal.jsonl` (rotated at 5 MB), `state.json` (schema 1, tmp+rename),
+`manager.lock` (OS handle, dies with holder), `commands/<guid>.json`
+(ack, pause, resume, run_fix). Tests: `dotnet run --project Manager.Tests`.

@@ -161,6 +161,13 @@ public static class LocalHosting {
     // Both streams are read asynchronously, so the limit holds even while a hung child keeps its pipes open
     // (reading stdout to the end first made the old 15 minute timeout unreachable).
     public static (int Exit, string Output) RunCaptured(ProcessStartInfo step) {
+        var (exit, output, error) = RunCapturedSplit(step);
+        return (exit, output + error);
+    }
+
+    // RunCaptured with stdout and stderr kept apart, for the manager's host runner (ManagerWiring.cs), which reads
+    // the JSON answer from stdout only.
+    public static (int Exit, string Output, string Error) RunCapturedSplit(ProcessStartInfo step) {
         var limit = LimitOf(step);
         using var process = Process.Start(step) ?? throw new IOException("Could not start " + Path.GetFileName(step.FileName) + ".");
         if (step.RedirectStandardInput) process.StandardInput.Close();
@@ -176,7 +183,7 @@ public static class LocalHosting {
         }
         // Keep the output already read even when an inherited pipe never reaches EOF.
         Task.WaitAll([readOutput, readError], TimeSpan.FromSeconds(10));
-        return (process.ExitCode, Text(output) + Text(error));
+        return (process.ExitCode, Text(output), Text(error));
 
         static async Task Capture(StreamReader stream, StringBuilder text) {
             var buffer = new char[4096];

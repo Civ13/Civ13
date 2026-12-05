@@ -27,6 +27,9 @@ public static class Program {
         output.WriteLine("  --wmi check  (experimental: is Windows' WMI service answering? read-only, lists the repair steps)");
         output.WriteLine("  --bot log-level [debug|info|notice|warning|error] [--root <absolute folder>]  (show or set; info by default, used from the next start)");
         output.WriteLine("      Manage host.json's Civilizationbot without the window; start leaves it running.");
+        output.WriteLine("  --manage [--once] [--root <absolute folder>]");
+        output.WriteLine("      Run the self-healing server manager for host.json's region group without the window; --once runs one check.");
+        output.WriteLine("      Safe fixes run by themselves; anything that could lose player data waits for you in the launcher.");
         output.WriteLine("  --render-tabs <launcher data folder> <output folder>");
         output.WriteLine("      Draw the hosting tabs to PNG files for review, from that folder's host.json. Starts nothing.");
         output.WriteLine("Run without options for the normal launcher. The launcher is optional for BYOND gameplay.");
@@ -76,6 +79,14 @@ public static class Program {
                 RequiredByond().Validate();
                 Console.WriteLine(BundledByond());
                 return 0;
+            }
+            // The headless manager has no window, WMI or Windows-only step, so it runs before the platform check.
+            if (args.Length > 0 && args[0] == ManageCommand.Option) {
+                using var stop = new CancellationTokenSource();
+                ConsoleCancelEventHandler cancel = (_, e) => { e.Cancel = true; stop.Cancel(); };
+                Console.CancelKeyPress += cancel;
+                try { return await ManageCommand.Run(args, Console.Out, stop.Token); }
+                finally { Console.CancelKeyPress -= cancel; }
             }
             if (!OperatingSystem.IsWindows() || !Environment.Is64BitOperatingSystem)
                 throw new PlatformNotSupportedException("Civ13 requires Windows x64.");
@@ -181,7 +192,7 @@ public static class Program {
             }
         } catch (Exception e) {
             Console.Error.WriteLine("Civ13: " + e.Message);
-            if (!(args.Length > 0 && args[0] is "--apply-update" or BotCommand.Option or WmiHealth.Option or MidiKeyboard.Option) && !Console.IsInputRedirected) { Console.WriteLine("Press Enter to close."); Console.ReadLine(); }
+            if (!(args.Length > 0 && args[0] is "--apply-update" or ManageCommand.Option or BotCommand.Option or WmiHealth.Option or MidiKeyboard.Option) && !Console.IsInputRedirected) { Console.WriteLine("Press Enter to close."); Console.ReadLine(); }
             return 1;
         }
     }
