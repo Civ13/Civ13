@@ -243,9 +243,29 @@ var/effort_runtime = FALSE
 	effort_check(abs(resource_power_delay(H, 60, 4) - 60 / 1.4) < 0.01 && !H.stats["stamina"][1], "Push chopping pays only from available stamina")
 	H.stats["stamina"][1] = 5
 	effort_check(resource_power_delay(H, 60, 4) == 60 && H.stats["stamina"][1] == 1, "unfunded Push drops to the normal timed action")
-	effort_check(resource_power_delay(H, 60, 4) == 75 && H.stats["stamina"][1] == 1, "exhausted players can still work slowly")
+	effort_check(resource_power_delay(H, 60, 4) == 75 && !H.stats["stamina"][1], "exhausted players can still work slowly after spending the last point")
 	H.stats["stamina"][1] = 100
 	H.may_do_after = FALSE
 	effort_check(resource_power_delay(H, 60, 4) == 60 && H.stats["stamina"][1] == 100, "a repeated action rejected by do_after spends nothing")
 	H.may_do_after = TRUE
 	H.stamina_conserve_ticks = 0
+
+	// Run the ordinary timed-work path long enough for several real Life
+	// recovery ticks; an active action must not refill the cost just paid.
+	H.set_stamina_weight("Power", "Balanced")
+	H.stats["stamina"][1] = 50
+	var/obj/structure/wild/tree/tree = new(get_turf(H))
+	var/datum/pickaxe_mining_action/mining = new
+	for (var/kind in list("chopping", "mining"))
+		H.stats["stamina"][1] = 50
+		var/cost = kind == "chopping" ? 4 : 6
+		resource_power_delay(H, 60, cost)
+		var/workload = H.survival_action_started(kind == "chopping" ? tree : null, kind == "mining" ? mining : null)
+		for (var/i = 1 to 5)
+			H.Life()
+		effort_check(workload == 3 && H.stats["stamina"][1] == 50 - cost, "[kind] keeps the stamina debit through five Life ticks")
+		H.survival_action_finished(workload)
+		H.Life()
+		effort_check(H.stats["stamina"][1] > 50 - cost, "[kind] allows recovery as soon as its timed action ends")
+	qdel(tree)
+	qdel(mining)
