@@ -161,6 +161,8 @@ var/global/list/faith_god_rules_cache = null
 	if (!F)
 		. += "the faith is unknown"
 		return
+	if (pantheon_god_fallen(god)) // pantheon.dm: a fallen god keeps no faith
+		. += "its god has fallen silent"
 	if (!islist(rules))
 		rules = faith_god_rules_of(god)
 	for (var/id in rules)
@@ -329,6 +331,8 @@ var/global/list/faith_god_rules_cache = null
 
 // Whether this character's god-given gifts are asleep.
 /mob/living/human/proc/faith_god_dormant()
+	if (divine_patron && pantheon_god_fallen(divine_patron)) // pantheon.dm: a fallen god's gifts sleep, knowledge stays
+		return TRUE
 	return faith_dormant_of && divine_book_key(divine_patron) == faith_dormant_of
 
 // ---- Rank rows in the god's permission policy ----------------------------------

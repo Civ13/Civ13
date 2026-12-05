@@ -1,0 +1,11 @@
+{
+  "enabled": {
+    "voice": true,
+    "favour": true,
+    "avatar": true,
+    "trials": true,
+    "holy_war": true
+  },
+  "sleep_days": 30,
+  "log_max": 1000
+}

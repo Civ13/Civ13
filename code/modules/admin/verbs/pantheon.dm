@@ -1,0 +1,161 @@
+// Divine Patron > Pantheon: the gods, their domains and standing, handover,
+// retiring and the divine log (code/modules/divine/pantheon.dm).
+// Hidden mechanic: keep it out of changelog lines and the wiki.
+
+/client/proc/pantheon_menu()
+	if (!check_rights(R_ADMIN))
+		return
+	var/list/mine = divine_identity_of(ckey)
+	var/god = mine ? divine_book_key(mine["name"]) : null
+	if (god)
+		pantheon_god(god)
+	var/list/actions = list("List the pantheon", "Divine log")
+	if (god && !pantheon_god_fallen(god))
+		actions += list("Set my domains", "Set my ethos", "Set my sigil", "Set my colour", "Set a relation", "Hand over my god", "Retire my god")
+	if (check_rights(R_PERMISSIONS, FALSE))
+		actions += list("Hand over a god", "Retire a god", "Restore a god")
+	var/action = input(src, god ? "You play [divine_label_for(god)] ([pantheon_status(god)])." : "You play no god. Set your divine name first.", "Pantheon") as null|anything in actions
+	if (!action || !check_rights(R_ADMIN))
+		return
+	switch (action)
+		if ("List the pantheon")
+			pantheon_list_page()
+		if ("Divine log")
+			var/list/options = list("Every god")
+			for (var/key in pantheon_all_gods())
+				options[divine_label_for(key)] = key
+			var/picked = input(src, "Whose acts?", "Divine log") as null|anything in options
+			if (!picked)
+				return
+			var/list/lines = list()
+			for (var/list/row in divine_log_entries(options[picked], 40))
+				lines += divine_log_line(row)
+			to_chat(src, "<b>Divine log, newest first ([picked]):</b><br>[lines.len ? jointext(lines, "<br>") : "nothing yet"]")
+		if ("Set my domains")
+			var/list/row = pantheon_god(god)
+			var/list/domains = islist(row["domains"]) ? row["domains"].Copy() : list()
+			while (TRUE)
+				var/list/options = list("Done")
+				for (var/d in pantheon_domains())
+					options["[(d in domains) ? "\[x\]" : "\[ \]"] [d]"] = d
+				var/picked = input(src, "Pick up to 3 domains. Players see them beside your name when they pray. Now: [domains.len ? english_list(domains) : "none"].", "Domains") as null|anything in options
+				if (!picked || !check_rights(R_ADMIN))
+					return
+				if (picked == "Done")
+					break
+				var/d = options[picked]
+				if (d in domains)
+					domains -= d
+				else if (domains.len < 3)
+					domains += d
+				else
+					to_chat(src, SPAN_WARNING("A god has at most 3 domains. Untick one first."))
+			if (pantheon_set(god, "domains", domains, ckey))
+				to_chat(src, SPAN_NOTICE("Domains saved: [domains.len ? english_list(domains) : "none"]."))
+		if ("Set my ethos", "Set my sigil", "Set my colour")
+			var/field = action == "Set my ethos" ? "ethos" : (action == "Set my sigil" ? "sigil" : "colour")
+			var/list/options = field == "ethos" ? pantheon_ethos_list() : (field == "sigil" ? pantheon_sigils() : pantheon_colours())
+			var/picked = input(src, field == "ethos" ? "Players see your ethos at altars. Malign gods may still be worshipped." : "Shown to staff and in the god's own windows.", "Pantheon") as null|anything in options
+			if (picked && check_rights(R_ADMIN) && pantheon_set(god, field, picked, ckey))
+				to_chat(src, SPAN_NOTICE("Your [field] is now [picked]."))
+		if ("Set a relation")
+			var/list/options = list()
+			for (var/key in pantheon_all_gods())
+				if (key != god && !pantheon_god_fallen(key))
+					options["[divine_label_for(key)] (now [pantheon_relation(god, key)])"] = key
+			if (!options.len)
+				to_chat(src, SPAN_NOTICE("There is no other god."))
+				return
+			var/picked = input(src, "Which god?", "Relations") as null|anything in options
+			var/other = options[picked]
+			if (!other)
+				return
+			var/want = input(src, "Rival and neutral take effect at once. Allied and feud need [divine_label_for(other)] to ask the same.", "Relations") as null|anything in pantheon_relation_states()
+			if (!want || !check_rights(R_ADMIN))
+				return
+			var/now = pantheon_want_relation(god, other, want, ckey)
+			to_chat(src, SPAN_NOTICE(now == want ? "You are now [want] with [divine_label_for(other)]." : "You asked to be [want] with [divine_label_for(other)]. You stay [now] until it agrees."))
+		if ("Hand over my god", "Hand over a god")
+			var/target_god = god
+			if (action == "Hand over a god")
+				var/list/options = list()
+				for (var/key in pantheon_all_gods())
+					options[divine_label_for(key)] = key
+				var/picked = input(src, "Hand over which god?", "Pantheon") as null|anything in options
+				target_god = options[picked]
+			if (!target_god)
+				return
+			var/list/staff = list()
+			for (var/client/C in clients)
+				if (C.holder && (C.holder.rights & R_ADMIN) && C.ckey != pantheon_player(target_god))
+					var/list/theirs = divine_identity_of(C.ckey)
+					if (!theirs || divine_book_key(theirs["name"]) == target_god)
+						staff["[C.key]"] = C.ckey
+			if (!staff.len)
+				to_chat(src, SPAN_WARNING("No online staff member without a god of their own can take it."))
+				return
+			var/picked = input(src, "Who plays [divine_label_for(target_god)] from now on? They keep its faiths, followers, book and reserve.", "Hand over") as null|anything in staff
+			if (!picked || !check_rights(R_ADMIN) || alert(src, "Hand [divine_label_for(target_god)] to [picked]? You stop playing it.", "Hand over", "Hand over", "Cancel") != "Hand over")
+				return
+			if (pantheon_handover(target_god, staff[picked], ckey))
+				to_chat(src, SPAN_NOTICE("[divine_label_for(target_god)] is now played by [picked]."))
+				var/client/C = directory[staff[picked]]
+				if (C)
+					to_chat(C, SPAN_NOTICE("[key] handed you the god [divine_label_for(target_god)]. Divine Patron > Speak as a god to take it up."))
+			else
+				to_chat(src, SPAN_WARNING("The handover failed."))
+		if ("Retire my god", "Retire a god")
+			var/target_god = god
+			if (action == "Retire a god")
+				var/list/options = list()
+				for (var/key in pantheon_all_gods())
+					if (!pantheon_god_fallen(key))
+						options[divine_label_for(key)] = key
+				var/picked = input(src, "Retire which god?", "Pantheon") as null|anything in options
+				target_god = options[picked]
+			if (!target_god || alert(src, "Retire [divine_label_for(target_god)]? Its faiths fall away after 3 days and its followers' gifts go dormant (they keep what they know).", "Retire", "Retire", "Cancel") != "Retire" || !check_rights(R_ADMIN))
+				return
+			if (pantheon_fall(target_god, ckey))
+				to_chat(src, SPAN_NOTICE("[divine_label_for(target_god)] has fallen."))
+		if ("Restore a god")
+			var/list/options = list()
+			for (var/key in pantheon_all_gods())
+				if (pantheon_god_fallen(key))
+					options[divine_label_for(key)] = key
+			if (!options.len)
+				to_chat(src, SPAN_NOTICE("No god has fallen."))
+				return
+			var/picked = input(src, "Restore which god? Faiths that already fell away stay ordinary religions.", "Pantheon") as null|anything in options
+			if (picked && check_rights(R_PERMISSIONS) && pantheon_restore(options[picked], ckey))
+				to_chat(src, SPAN_NOTICE("[picked] is back in the pantheon."))
+
+// Every god, for staff: who plays it, its standing and how recently it acted.
+/client/proc/pantheon_list_page()
+	var/list/lines = list()
+	var/list/gods = pantheon_all_gods()
+	for (var/key in gods)
+		var/list/row = pantheon_god(key, FALSE)
+		if (!row)
+			continue
+		var/list/bits = list()
+		bits += pantheon_status(key)
+		bits += islist(row["domains"]) && length(row["domains"]) ? english_list(row["domains"]) : "no domains"
+		bits += row["ethos"]
+		if (row["sigil"])
+			bits += "sigil [row["sigil"]]"
+		if (row["colour"])
+			bits += "colour [row["colour"]]"
+		var/player = pantheon_player(key)
+		bits += player ? "played by [player]" : "no player"
+		if (isnum(row["last_played"]))
+			bits += "last acted [time2text(row["last_played"], "YYYY-MM-DD")]"
+		var/list/rels = list()
+		for (var/other in gods)
+			if (other != key)
+				var/state = pantheon_relation(key, other)
+				if (state != "neutral")
+					rels += "[state] with [divine_label_for(other)]"
+		if (rels.len)
+			bits += english_list(rels)
+		lines += "<b>[divine_label_for(key)]</b>: [jointext(bits, "; ")]"
+	to_chat(src, "<b>The pantheon:</b><br>[lines.len ? jointext(lines, "<br>") : "no gods yet"]")

@@ -14,6 +14,7 @@
 	else
 		actions += "Speak as a god"
 	actions += "Set my divine name"
+	actions += "Pantheon" // pantheon.dm, admin/verbs/pantheon.dm
 	actions += "Tend repositories"
 	actions += "List the stained"
 	actions += "Heteromorph forms"
@@ -23,9 +24,13 @@
 		return
 	claim = divine_claim_of(src)
 	var/claim_label = divine_label_for(claim)
+	if (claim)
+		pantheon_touch(claim, ckey) // pantheon.dm: acting as the god keeps it awake
 	switch (action)
 		if ("Set my divine name")
 			divine_edit_identity()
+		if ("Pantheon")
+			pantheon_menu() // admin/verbs/pantheon.dm
 		if ("List the stained")
 			taboo_list_stained() // taboo_admin.dm
 		if ("Taboo stances")
@@ -43,6 +48,10 @@
 			var/key = divine_book_key(deity)
 			if (!key || divine_claim_of(src))
 				return
+			if (pantheon_god_fallen(key)) // pantheon.dm
+				to_chat(usr, SPAN_WARNING("[deity] has fallen. Restore it in Divine Patron > Pantheon first."))
+				return
+			pantheon_touch(key, ckey)
 			if (!islist(divine_patron_claims[key]))
 				divine_patron_claims[key] = list()
 			divine_patron_claims[key] |= ckey

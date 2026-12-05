@@ -97,10 +97,10 @@ var/global/list/divine_identities = null
 			continue
 		var/list/entry = L[who]
 		var/key = divine_book_key(entry["name"])
-		if (!key || (key in seen))
+		if (!key || (key in seen) || pantheon_god_fallen(key)) // pantheon.dm: fallen gods hear no prayers
 			continue
 		seen += key
-		.[divine_identity_label(entry)] = entry["name"]
+		.["[divine_identity_label(entry)][pantheon_label_suffix(key)]"] = entry["name"]
 	. = sortList(.)
 
 // The full "Name, Title" shown for a deity name, or the name itself.
@@ -139,6 +139,10 @@ var/global/list/divine_identities = null
 		return null
 	var/title = player_input(src, "Your god's title, shown after the name (for example The Weaver). Leave empty for none.", "Divine Name", current ? current["title"] : null, "text", null, TRUE)
 	if (!check_rights(R_ADMIN))
+		return null
+	var/holder = pantheon_player(name) // pantheon.dm: one staff member per god
+	if (holder && holder != ckey)
+		to_chat(src, SPAN_WARNING("[name] is already played by another staff member. Ask them to hand it over (Divine Patron > Pantheon)."))
 		return null
 	var/claim = divine_claim_of(src)
 	if (claim && claim != divine_book_key(name))

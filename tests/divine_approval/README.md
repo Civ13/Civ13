@@ -265,3 +265,21 @@ there and back through `region_travel_payload`, `region_travel_decode` and
 python3 -B -m unittest tests/divine_approval/test_travel_faith.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/travel_faith_probe.dm 300
 ```
+
+## Pantheon
+
+`test_pantheon.py` checks the pantheon (`code/modules/divine/pantheon.dm`,
+Divine Patron > Pantheon in `code/modules/admin/verbs/pantheon.dm`): shared
+pantheon and divine log files, fixed domain, ethos, sigil and colour lists, the
+`config/god_balance.json` kill switches, and the hooks in identity, faiths,
+covenant and Divine Sight. `pantheon_probe.dm` runs the records natively
+(36 checks): existing divine names becoming records, domains in the Pray list,
+sleeping after 30 days and waking, relations (rival alone, allied and feud by
+both, a holy war's feud), one staff member per god and handover, fallen gods
+leaving the Pray list with their faiths in grace and gifts dormant, restore,
+public lines without players, and the capped log:
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_pantheon.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/pantheon_probe.dm 300
+```
