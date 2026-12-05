@@ -1,5 +1,6 @@
 """The loopback agent and coordinator relay, end to end over HTTP."""
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -72,6 +73,105 @@ class AgentTests(unittest.TestCase):
         self.assertEqual([], store.outbox())
         # Ordinary goods and settlement of already recorded trips are not gated.
         self.assertIn('effect_id', route['/escrow'](dict(check, payloads=['bread'])))
+
+    def test_ship_preview_exposes_only_committed_geometry_without_credit(self):
+        endpoint = '/ship/arrival-footprint'
+        ship = {'v': 2, 'name': 'Secret ship', 'papers': 'Secret logbook',
+                'tiles': [[0, 0, [['f', 'plank'], ['i', 'Cargo']]], [1, 0, []]],
+                'hold': [[1, 0, []]], 'upper': [[0, 0, []]], 'top': [[0, 0, []]],
+                'wiring': {'nodes': [['tiles', 1, 1]], 'edges': []}}
+        lead = {'kind': 'character', 'owner': 'pilot', 'from': 'alpha',
+                'voyage': 'voyage-secret', 'ship': ship, 'sea_edge': ['west', 0.5]}
+        crew = {'kind': 'character', 'owner': 'passenger', 'from': 'alpha', 'voyage': 'voyage-secret'}
+        payloads = [json.dumps(p) for p in (lead, crew)]
+        started = self.a('/escrow', {'peer': 'beta', 'payloads': payloads, 'fast': 1})['result']
+        body = {'transfer_id': started['transfer_id']}
+        manifest = self.a('/outbox')['result']['envelopes'][0]['manifest']
+        expected = {'source': 'alpha', 'edge': ['west', 0.5], 'wired': True,
+                    'decks': {'tiles': [[0, 0], [1, 0]], 'hold': [[1, 0]], 'upper': [[0, 0]], 'top': [[0, 0]]},
+                    'manifest_hash': hashlib.sha256(json.dumps(manifest, sort_keys=True).encode('utf-8')).hexdigest()}
+        self.assertIsNone(self.a(endpoint, body)['result']['footprint'])
+        self.assertIsNone(self.b(endpoint, body)['result']['footprint'])
+        self.assertEqual('bad token', call(self.urls['beta'], TOKEN_A, endpoint, body)['error'])
+        self.coordinator.relay_once()  # only incoming preparation, no source commit
+        self.assertIsNone(self.b(endpoint, body)['result']['footprint'])
+        for _ in range(3):
+            self.coordinator.relay_once()
+        snapshot = self.b('/status')['result']
+        for _ in range(2):
+            self.assertEqual(expected, self.b(endpoint, body)['result']['footprint'])
+            self.assertEqual(snapshot, self.b('/status')['result'])
+        credit = self.b('/import', body)['result']  # tentative, not yet reported in a save
+        self.assertEqual(payloads, credit['payloads'])
+        self.assertIsNone(self.b(endpoint, body)['result']['footprint'])
+
+    def test_ship_claim_round_trip_uses_the_exact_attempt_without_credit(self):
+        ship = {'v': 1, 'tiles': [[0, 0, []]]}
+        leader = {'kind': 'character', 'owner': 'pilot', 'from': 'alpha', 'voyage': 'v', 'ship': ship}
+        crew = {'kind': 'character', 'owner': 'crew', 'from': 'alpha', 'voyage': 'v'}
+        payloads = [json.dumps(p) for p in (leader, crew)]
+        body = {'transfer_id': self.a('/escrow', {'peer': 'beta', 'payloads': payloads, 'fast': 1})
+                ['result']['transfer_id']}
+        status = '/ship/import-status'
+        claim = '/ship/import-claim'
+        release = '/ship/import-release'
+        self.assertIsNone(self.b(status, body)['result']['attempt'])
+        for _ in range(4):
+            self.coordinator.relay_once()
+        self.assertEqual(['character', 'ship_placement'], self.b('/status')['result']['pending_kinds'][body['transfer_id']])
+        status1 = self.b(status, body)['result']['attempt']
+        self.assertEqual(1, status1['next_attempt'])
+        self.assertEqual({'manifest_hash', 'next_attempt', 'load_epoch'}, set(status1))
+        witness = dict(body, manifest_hash=status1['manifest_hash'], attempt=1, nonce='a' * 32, load_epoch=status1['load_epoch'])
+        other = dict(witness, nonce='b' * 32)
+        self.assertFalse(self.b(claim, dict(witness, manifest_hash='0' * 64))['ok'])
+        received = self.b(claim, witness)['result']
+        self.assertEqual(payloads, received['payloads'])
+        self.assertEqual(received, self.b(claim, witness)['result'])
+        self.assertIsNone(self.b(status, body)['result']['attempt'])
+        self.assertFalse(self.b(claim, other)['ok'])
+        self.assertFalse(self.b(release, other)['result']['released'])
+        self.assertEqual([], self.b('/outbox')['result']['envelopes'])
+        self.assertTrue(self.b(release, witness)['result']['released'])
+        self.assertFalse(self.b(claim, witness)['ok'])
+        self.assertFalse(self.b('/import', body)['ok'])
+        self.assertEqual(dict(status1, next_attempt=2), self.b(status, body)['result']['attempt'])
+        replacement = self.b(claim, dict(other, attempt=2))['result']
+        self.assertEqual(payloads, replacement['payloads'])
+        self.assertNotEqual(received['effect_id'], replacement['effect_id'])
+        self.assertLessEqual(len(replacement['effect_id']), 96)
+        self.assertEqual([], self.b('/outbox')['result']['envelopes'])
+        self.assertTrue(self.b('/save', {'generation': 'beta-stale', 'effects': [received['effect_id']],
+                                         'ledger_seq': 1})['ok'])
+        self.assertEqual([], self.b('/outbox')['result']['envelopes'])
+        self.assertTrue(self.b('/save', {'generation': 'beta-placed', 'effects': [replacement['effect_id']],
+                                         'ledger_seq': 2})['ok'])
+        self.assertEqual(['IMPORTED'], [message['step'] for message in self.b('/outbox')['result']['envelopes']])
+        self.assertEqual([('crew', 'arrive'), ('pilot', 'arrive')],
+                         [(row['ckey'], row['op']) for row in self.b('/accounts')['result']['requests']])
+        self.assertFalse(self.b(release, dict(other, attempt=2))['result']['released'])
+
+    def test_ship_preview_refuses_invalid_geometry_without_changing_the_trip(self):
+        endpoint = '/ship/arrival-footprint'
+        items = [json.dumps({'kind': 'character', 'owner': 'pilot', 'from': 'alpha', 'voyage': 'v',
+                             'ship': {'v': 1, 'tiles': [[0, 0, []]], 'upper': [[2, 0, []]]}})]
+        trip = self.a('/escrow', {'peer': 'beta', 'payloads': items, 'fast': 1})['result']
+        for _ in range(4):
+            self.coordinator.relay_once()
+        snapshot = self.b('/status')['result']
+        reply = self.b(endpoint, {'transfer_id': trip['transfer_id']})
+        self.assertFalse(reply['ok'])
+        self.assertIn('incompatible deck footprint', reply['error'])
+        self.assertEqual(snapshot, self.b('/status')['result'])
+
+    def test_ship_preview_does_not_classify_walkers_as_ships(self):
+        traveller = json.dumps({'kind': 'character', 'owner': 'walker', 'from': 'alpha'})
+        body = self.a('/escrow', {'peer': 'beta', 'payloads': [traveller], 'fast': 1})['result']
+        for _ in range(4):
+            self.coordinator.relay_once()
+        self.assertEqual([body['transfer_id']], self.b('/status')['result']['pending_transfers'])
+        self.assertIsNone(self.b('/ship/arrival-footprint', body)['result']['footprint'])
+        self.assertEqual([traveller], self.b('/import', body)['result']['payloads'])
 
     def test_canceled_scholar_returns_with_source_state_only(self):
         owner = '@2pupil'

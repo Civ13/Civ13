@@ -29,6 +29,10 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	// handed off again until the save that contains the vehicle is confirmed.
 	var/list/pending_imported_key_effects
 	var/list/unapplied_key_cancellations
+	// Exact claims retained across missed HTTP replies, never across world loads.
+	var/list/ship_placement_claims = list()
+	var/list/ship_placement_applied = list()
+	var/list/ship_placement_capture
 	// The transfer capture of the loaded save, repeated by saves made before
 	// reconciliation succeeds (no effect can happen in between).
 	var/list/loaded_capture = null
@@ -288,17 +292,38 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	set waitfor = FALSE
 	train_escrow_saved()
 	train_arrival_saved()
+	report_completed_save(capture, source_deaths)
+
+/datum/transfer_bridge/proc/report_completed_save(list/capture, list/source_deaths)
+	set waitfor = FALSE
 	// An older base is fine: the previous save's report may still be in
 	// flight or lost, and the agent skips effects it already confirmed.
 	if(isnull(ledger_base) || capture["ledger_seq"] > ledger_base) return
+	for(var/effect_id in capture["effects"])
+		if(ship_placement_applied[effect_id])
+			ship_placement_capture = capture
+			break
+	var/list/placement_batch = ship_placement_applied
 	var/list/answer = request("/save", capture)
+	if(placement_batch != ship_placement_applied) return
 	var/list/result = answer && answer["ok"] ? answer["result"] : null
 	if(!islist(result) || !isnum(result["ledger_seq"])) return
+	if(ship_placement_capture == capture) ship_placement_capture = null
 	ledger_base = max(ledger_base, result["ledger_seq"])
 	applied -= capture["effects"]
 	for(var/vehicle_id in pending_imported_key_effects?.Copy())
 		if(pending_imported_key_effects[vehicle_id] in capture["effects"])
 			pending_imported_key_effects -= vehicle_id
+	for(var/effect_id in capture["effects"])
+		var/list/arrival = ship_placement_applied[effect_id]
+		if(!arrival) continue
+		ship_placement_applied -= effect_id
+		var/obj/structure/hull_tiller/helm = arrival["helm"]
+		if(!QDELETED(helm)) helm.pending_arrival_save = FALSE
+		for(var/mob/living/human/H in arrival["crew"])
+			if(QDELETED(H)) continue
+			H.pending_ship_arrival_save = FALSE
+			addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(region_travel_offer), H), 1)
 	for(var/effect_id in capture["effects"])
 		var/list/rows = deferred_agent_departures?[effect_id]
 		if(!rows)
@@ -323,6 +348,10 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	deferred_agent_departures = null
 	pending_imported_key_effects = null
 	unapplied_key_cancellations = null
+	ship_placement_claims = list()
+	ship_placement_applied = list()
+	map_storage.ship_placement_fault = FALSE
+	ship_placement_capture = null
 	managed_join_attempts = null
 	loaded_source_death_candidates = null
 	if(!enabled())
@@ -462,6 +491,9 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		var/trip = cancellations[1]
 		var/list/cancel = request("/vehicle-lock/cancel", list("trip" = trip))
 		if(cancel?["ok"]) cancellations -= trip
+	// Retry the exact latest completed save if its acknowledgement was lost.
+	if(ship_placement_capture && !persistence_active_operation && fexists("map_saves/save_complete.txt") && trim(file2text("map_saves/save_complete.txt")) == ship_placement_capture["generation"])
+		report_completed_save(ship_placement_capture, null)
 	var/polled_ledger = ledger_base
 	var/list/polled_applied = applied
 	var/list/state = status(applied.Copy())
@@ -478,6 +510,9 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	for(var/transfer_id in state["pending_transfers"])
 		if(!istext(transfer_id)) continue
 		var/list/transfer_kinds = kinds[transfer_id]
+		if(directions[transfer_id] == "in" && islist(transfer_kinds) && ("ship_placement" in transfer_kinds))
+			poll_ship_placement(transfer_id)
+			continue
 		if(islist(transfer_kinds) && ("character" in transfer_kinds))
 			poll_character(transfer_id, directions[transfer_id] == "in", key_locks?[transfer_id])
 			continue
@@ -515,6 +550,56 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	region_travel_arrive(result["payloads"], incoming, T, FALSE, result["return_scholars"])
 	if(incoming && vehicle_lock)
 		shard_group.request_save_soon()
+
+// Retry a committed ship as one batch. No successful placement is exposed
+// to players or acknowledged by the agent before a world save captures it.
+/datum/transfer_bridge/proc/poll_ship_placement(transfer_id)
+	if(!ready() || map_storage.ship_placement_fault || persistence_active_operation || persistence_save_active() || length(applied) >= TRANSFER_CAPTURE_MAX / 2) return
+	var/list/claims = ship_placement_claims
+	var/list/claim = claims[transfer_id]
+	if(!claim)
+		var/list/answer = request("/ship/import-status", list("transfer_id" = transfer_id))
+		var/list/result = answer?["result"]
+		var/list/next_attempt = result?["attempt"]
+		if(claims != ship_placement_claims || !ready() || !istext(next_attempt?["manifest_hash"]) || !isnum(next_attempt?["next_attempt"]) || !istext(next_attempt?["load_epoch"])) return
+		claim = list("transfer_id" = transfer_id, "manifest_hash" = next_attempt["manifest_hash"], "attempt" = next_attempt["next_attempt"], "load_epoch" = next_attempt["load_epoch"], "nonce" = md5("[world.realtime]|[world.time]|[rand(1, 2147483647)]|[transfer_id]"))
+		claims[transfer_id] = claim
+	if(claim["release_pending"])
+		var/list/released = request("/ship/import-release", claim)
+		if(released?["ok"]) claims -= transfer_id
+		return
+	var/list/answer = request("/ship/import-claim", claim)
+	if(claims != ship_placement_claims || !ready() || persistence_active_operation || persistence_save_active()) return
+	if(!answer) return // The reply may be lost; retry the identical witness.
+	if(!answer["ok"])
+		claims -= transfer_id // A definitive refusal did not authorize placement.
+		return
+	var/list/result = answer["result"]
+	var/effect_id = result?["effect_id"]
+	if(!istext(effect_id)) return
+	if(effect_id in applied)
+		claims -= transfer_id
+		return
+	var/list/arrival
+	try
+		arrival = sea_crossing_place_claim(result["payloads"])
+	catch(var/exception/error)
+		// An unexpected partial build is not safe to release or save. A reload
+		// of the preceding completed checkpoint voids the tentative credit.
+		map_storage.ship_placement_fault = TRUE
+		message_admins("Ship arrival hit an unexpected build error. Saves are held until the last complete checkpoint is reloaded.")
+		log_game("Transfer bridge: ship placement failed ([error]); reload the last complete checkpoint.")
+		return
+	if(!arrival)
+		claim["release_pending"] = TRUE
+		var/list/released = request("/ship/import-release", claim)
+		if(released?["ok"]) claims -= transfer_id
+		return
+	// Nothing below the agent call yields before the whole arrival is applied.
+	ship_placement_applied[effect_id] = arrival
+	applied += effect_id
+	claims -= transfer_id
+	shard_group.request_save_soon()
 
 // An uncrewed freighter's cargo (space/orbit_freight.dm) lands at the party's
 // station or launch complex, or comes back where it left.

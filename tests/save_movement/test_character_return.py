@@ -67,6 +67,7 @@ class Body:
         self.persistence_owner_ckey = owner
         self.persistence_restored = True
         self.event_return_spot_pending = False
+        self.pending_ship_arrival_save = False
         self.stat, self.client, self._key = 1, None, None
         self.inducedSSD, self.sleeping = True, 66
         self.buckled = None
@@ -364,6 +365,15 @@ class CharacterReturnTests(unittest.TestCase):
         self.assertIn('nutrition', saved)
         self.assertIn('water', saved)
         self.assertEqual((human.vars['nutrition'], human.vars['water']), (83, 29))
+
+    def test_arriving_ship_passenger_cannot_load_in_before_the_checkpoint(self):
+        f = ReturnFixture()
+        f.body.pending_ship_arrival_save = True
+        self.assertFalse(f.store.reclaim_saved_player(f.lobby))
+        self.assertIs(f.client.mob, f.lobby)
+        f.body.pending_ship_arrival_save = False
+        self.assertTrue(f.store.reclaim_saved_player(f.lobby))
+        self.assertIs(f.client.mob, f.body)
 
     def test_valid_bed_reclaims_same_body_inventory_and_medical_graph(self):
         f = ReturnFixture()

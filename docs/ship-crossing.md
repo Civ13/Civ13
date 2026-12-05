@@ -109,21 +109,23 @@ partly off her deck, on her hold or upper deck, with something loose on its
 tiles, or of a kind the codec does not take (a tank's turret, a heavy axis)
 keeps her in port with the reason. Taken off the water, its parts and boot
 cargo go first. On arrival it is parked again where it stood once her deck is
-built, saved like any vehicle; ashore (no anchorage) it is put down at the
-first clear ground nearby. At most 8 vehicles.
+built and saved like any vehicle. At most 8 vehicles.
 
 ## Arriving
 
 The crew member carrying the record arrives first: the ship is built off the
 far side's edge, as near it as she fits on free deep water, on a land's coast
 side first (`config/expedition_land.json`), anchored, with her papers. The rest
-of the crew arrive on her deck. With no water to bring her in, what she carried
-is put ashore and her hull is lost (admins are told).
+of the crew arrive on her deck. With the updated game and transfer agent, a
+committed inbound crossing waits intact if there is no safe berth. The
+destination checks again during its next transfer poll. The crew can rejoin and
+the ship can cross again once a destination save records the whole arrival.
 
 A crossing refused by the far side comes back the same way: the ship is built
 where she left if that water is still free, otherwise off the nearest edge.
-After a reload that lost the departure, the replay takes the ship off the water
-again.
+This return path, and arrivals using older transfer agents, can still salvage
+cargo ashore when there is no anchorage. After a reload that lost the departure,
+the replay takes the ship off the water again.
 
 ## Tests
 

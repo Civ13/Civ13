@@ -84,6 +84,10 @@ var/travel_runtime_error = FALSE
 	var/mob/living/human/travel_probe/dead = travel_body(8)
 	dead.persistence_owner_ckey = "agent@ada"
 	dead.stat = DEAD
+	arrived.pending_ship_arrival_save = TRUE
+	agent_control.adopt_travellers(A)
+	travel_check(!agent_characters[arrived] && arrived.region_arrival_pending, "unsaved ship travellers cannot be adopted")
+	arrived.pending_ship_arrival_save = FALSE
 	agent_control.adopt_travellers(A)
 	var/datum/agent_character/AC = agent_characters[arrived]
 	travel_check(AC && AC.owner_agent == "Ada" && AC.body == arrived, "the arrived body becomes the agent's character")

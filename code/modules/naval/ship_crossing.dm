@@ -50,6 +50,8 @@
 	var/tmp/mob/living/human/berth_pilot
 	var/tmp/datum/agent_sea_crossing/agent_order
 
+/obj/structure/hull_tiller/var/tmp/pending_arrival_save = FALSE
+
 /obj/structure/region_gate/sea_crossing/accepts_arrivals()
 	return FALSE
 
@@ -1241,6 +1243,8 @@ var/global/list/sea_crossing_marked = list()
 // Why she cannot leave the map now, or null.
 /// Returns why the ship cannot cross to another land now, or null when she can.
 /obj/structure/hull_tiller/proc/crossing_refusal(mob/living/human/H, edge_destination = null)
+	if (pending_arrival_save)
+		return "Wait for the harbour to record her arrival before crossing again."
 	if (craft?.ledger?.dived)
 		return "Surface her before leaving these waters."
 	if (craft?.ledger?.depth_disabled)
@@ -1677,6 +1681,70 @@ var/global/list/sea_crossing_tillers = list()
 			return T
 	return null
 
+// Finds a suitable hull footprint without placing, flattening or salvaging anything.
+// A caller must check again at placement time unless a durable reservation holds it.
+/proc/sea_crossing_arrival_anchorage(list/R, list/P, incoming, intact = FALSE)
+	var/list/offsets = list()
+	for (var/list/tile in R["tiles"])
+		offsets += list(list(tile[1], tile[2]))
+	var/turf/pivot = null
+	var/list/hold = sea_crossing_hold_offsets(R)
+	var/list/upper = sea_crossing_upper_offsets(R)
+	var/wired = !!R["wiring"]
+	var/need_levels = (wired || intact) && (hold.len || upper.len)
+	// A crossing refused at the far side comes back where she left, if the water is still free.
+	if (!incoming)
+		var/list/from = R["from"]
+		if (sea_crossing_fits(offsets, from[1], from[2], from[3], need_levels ? hold : null, need_levels ? upper : null))
+			pivot = locate(from[1], from[2], from[3])
+	// Over a linked map edge (ship_edge_crossing.dm): the matching place on the facing edge.
+	if (!pivot && incoming && islist(P["sea_edge"]))
+		if (hold.len || upper.len)
+			pivot = sea_edge_anchorage(offsets, P["sea_edge"], P["from"], hold, upper)
+		if (!pivot && !need_levels)
+			pivot = sea_edge_anchorage(offsets, P["sea_edge"], P["from"])
+	var/list/sides = incoming ? sea_crossing_sides(P["from"]) : cardinal
+	// Water with ground below for her hold and open air above for her
+	// upper deck first; failing that, any water (what her hold or upper
+	// deck carried is then stowed on deck).
+	if (!pivot && (hold.len || upper.len))
+		pivot = sea_crossing_anchorage(offsets, sides, hold, upper)
+	if (!pivot && !need_levels)
+		pivot = sea_crossing_anchorage(offsets, sides)
+	return pivot
+
+// Validate before the first world mutation. A blocked or refused commission
+// leaves the whole manifest in the agent. Only the legacy arrival path salvages.
+/proc/sea_crossing_place_claim(list/payloads)
+	if (!islist(payloads) || !payloads.len)
+		return null
+	var/list/lead
+	var/list/owners = list()
+	for (var/payload in payloads)
+		var/list/P = region_travel_decode(payload)
+		if (!islist(P) || owners[P["owner"]] || sea_berth_already_arrived(P))
+			return null
+		owners[P["owner"]] = TRUE
+		if (!lead)
+			if (!islist(P["ship"]) || sea_crossing_ship(P["voyage"]))
+				return null
+			lead = P
+		else if (P["voyage"] != lead["voyage"] || P["from"] != lead["from"] || !isnull(P["ship"]))
+			return null
+	var/turf/pivot = sea_crossing_arrival_anchorage(lead["ship"], lead, TRUE, intact = TRUE)
+	if (!pivot)
+		return null
+	var/obj/structure/hull_tiller/helm = sea_crossing_build(lead["ship"], pivot, lead["voyage"])
+	if (!helm)
+		return null
+	helm.landfall_at = world.time
+	helm.pending_arrival_save = TRUE
+	var/list/crew = list()
+	region_travel_arrive(payloads, TRUE, pivot, pending_ship_crew = crew)
+	if (crew.len != payloads.len)
+		throw EXCEPTION("The arriving ship did not restore its full crew")
+	return list("helm" = helm, "crew" = crew)
+
 // Where an arriving (or refused) crew member of a crossing appears. The one
 // carrying the ship builds her first; the rest come aboard her.
 /// Returns the turf where the crossing described by P arrives, or null.
@@ -1686,32 +1754,7 @@ var/global/list/sea_crossing_tillers = list()
 	var/obj/structure/hull_tiller/tiller = sea_crossing_ship(P["voyage"])
 	if (!tiller && islist(P["ship"]))
 		var/list/R = P["ship"]
-		var/list/offsets = list()
-		for (var/list/tile in R["tiles"])
-			offsets += list(list(tile[1], tile[2]))
-		var/turf/pivot = null
-		var/list/hold = sea_crossing_hold_offsets(R)
-		var/list/upper = sea_crossing_upper_offsets(R)
-		var/wired = !!R["wiring"]
-		// A crossing refused at the far side comes back where she left, if the water is still free.
-		if (!incoming)
-			var/list/from = R["from"]
-			if (sea_crossing_fits(offsets, from[1], from[2], from[3], wired ? hold : null, wired ? upper : null))
-				pivot = locate(from[1], from[2], from[3])
-		// Over a linked map edge (ship_edge_crossing.dm): the matching place on the facing edge.
-		if (!pivot && incoming && islist(P["sea_edge"]))
-			if (hold.len || upper.len)
-				pivot = sea_edge_anchorage(offsets, P["sea_edge"], P["from"], hold, upper)
-			if (!pivot && !wired)
-				pivot = sea_edge_anchorage(offsets, P["sea_edge"], P["from"])
-		var/list/sides = incoming ? sea_crossing_sides(P["from"]) : cardinal
-		// Water with ground below for her hold and open air above for her
-		// upper deck first; failing that, any water (what her hold or upper
-		// deck carried is then stowed on deck).
-		if (!pivot && (hold.len || upper.len))
-			pivot = sea_crossing_anchorage(offsets, sides, hold, upper)
-		if (!pivot && !wired)
-			pivot = sea_crossing_anchorage(offsets, sides)
+		var/turf/pivot = sea_crossing_arrival_anchorage(R, P, incoming)
 		if (pivot)
 			tiller = sea_crossing_build(R, pivot, P["voyage"])
 		if (tiller && incoming)

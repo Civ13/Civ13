@@ -28,6 +28,7 @@ var/global/list/region_gates = list()
 
 // Saved: a body that arrived and has not been claimed yet.
 /mob/living/human/var/region_arrival_pending = FALSE
+/mob/living/human/var/tmp/pending_ship_arrival_save = FALSE
 
 var/global/list/region_travel_slots = region_travel_slots_table()
 /proc/region_travel_slots_table()
@@ -560,7 +561,7 @@ var/global/list/region_travel_carry_types = list(
 // Builds recorded characters at T: arrivals at the destination, or travellers
 // a peer refused back at the source. Callers have already recorded the effect,
 // so this never refuses; an unreadable payload is reported and dropped.
-/proc/region_travel_arrive(list/payloads, incoming, turf/T, replayed = FALSE, list/return_scholars = null)
+/proc/region_travel_arrive(list/payloads, incoming, turf/T, replayed = FALSE, list/return_scholars = null, list/pending_ship_crew = null)
 	if(!islist(payloads)) return
 	if(!isturf(T) || QDELETED(T)) T = region_travel_arrival_turf()
 	if(!isturf(T)) T = locate(1, 1, 1)
@@ -582,6 +583,9 @@ var/global/list/region_travel_carry_types = list(
 		// Someone coming up from a mine comes out at its head (mine_heads.dm).
 		var/turf/at = mine_trip_arrival_turf(P, incoming) || space_flight_arrival_turf(P, incoming) || sea_crossing_arrival_turf(P, incoming) || air_crossing_arrival_turf(P, incoming) || airship_voyage_arrival(P, incoming, T) || region_admin_send_arrival_turf(P, incoming) || train_edge_arrival_turf(P, incoming) || ground_crossing_arrival_turf(P, incoming) || party_train_arrival_turf(P) || region_edge_arrival_turf(P, incoming) || (incoming ? region_travel_return_trail_turf(P) : null) || T
 		var/mob/living/human/H = region_travel_build(P, at)
+		if(islist(pending_ship_crew))
+			H.pending_ship_arrival_save = TRUE
+			pending_ship_crew += H
 		if(!incoming && islist(return_scholars))
 			var/list/record = return_scholars[P["owner"]]
 			if(islist(record))
@@ -601,14 +605,14 @@ var/global/list/region_travel_carry_types = list(
 		// A recorded trip (or a refused one coming back) makes this land the home.
 		// A journal replay after a reload already told the coordinator once;
 		// saying it again could pull the home back from a later trip.
-		if(!replayed)
+		if(!replayed && !islist(pending_ship_crew))
 			spawn(0)
 				region_home_note(P["owner"], "arrive")
 		log_game("Region travel: [P["owner"]]'s character [H.real_name] [incoming ? "arrived" : "came back"] at [at.x],[at.y],[at.z].")
 		if(!replayed)
 			player_activity.arrive(P, incoming)
 			accolade_note_land(accolade_account_ckey(P["owner"]))
-		region_travel_offer(H)
+		if(!islist(pending_ship_crew)) region_travel_offer(H)
 	// Resolve labels after every member exists, including a returning mentor
 	// listed after their apprentice. Only the recorded life grants the bonus.
 	for(var/mob/living/human/apprentice in returned)
@@ -858,7 +862,7 @@ var/global/list/region_travel_carry_types = list(
 /proc/region_travel_waiting_body(account)
 	var/mob/living/human/found = null
 	for(var/mob/living/human/H in human_mob_list)
-		if(!H.region_arrival_pending || H.persistence_owner_ckey != account) continue
+		if(!H.region_arrival_pending || H.pending_ship_arrival_save || H.persistence_owner_ckey != account) continue
 		if(found) return null
 		found = H
 	if(!found || found.client || found.key || found.stat == DEAD || !get_turf(found)) return null
