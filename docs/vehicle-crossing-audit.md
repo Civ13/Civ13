@@ -132,3 +132,10 @@ outer transaction. It is unused by the game. Before wiring it in:
 4. Exercise a real keyed car and key across separate DreamDaemon saves and
    stores, covering refusal, successful drive-away, restart, and return
    after rekey. Repeat on aircraft before enabling it for that family.
+
+The draft's internal coordinator import accepts only a complete reconciled
+roster for its current epoch. Duplicate vehicle IDs abort the whole import,
+and a completed import cannot be repeated to resurrect stale local
+generations. There is still no agent endpoint or host migration command.
+The eventual trusted caller must freeze locksmith work and departures and
+verify the actual committed checkpoints before handing records to this code.

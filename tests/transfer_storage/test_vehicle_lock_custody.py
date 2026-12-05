@@ -135,3 +135,51 @@ class VehicleLockCustodyTests(unittest.TestCase):
         self.assertEqual(('gaia', 1), self.locks.owner(self.trip.vehicle))
         self.locks.settle(self.trip, 'trip:remove', True)
         self.assertEqual(('africa', 1), self.locks.owner(self.trip.vehicle))
+
+
+class CoordinatorVehicleLockImportTests(unittest.TestCase):
+    def setUp(self):
+        from tools.transfer_storage.coordinator import Coordinator
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / 'group.db'
+        self.coordinator = Coordinator(str(self.path), 'earth')
+        self.addCleanup(lambda: self.coordinator.close())
+        self.coordinator.enroll('gaia', 'http://127.0.0.1:1', 'a' * 40)
+        self.coordinator.enroll('africa', 'http://127.0.0.1:2', 'b' * 40)
+        # The test starts at the migration boundary after normal group recovery.
+        self.coordinator.db.execute("""UPDATE ledger SET value='ready' WHERE key='recovery'""")
+        self.coordinator.db.execute("""UPDATE ledger SET value='["africa","gaia"]' WHERE key='roster'""")
+        self.epoch = self.coordinator._ledger('epoch')
+
+    def test_import_needs_complete_current_authority(self):
+        import_locks = self.coordinator.import_verified_vehicle_locks
+        complete = {'gaia': [('a' * 32, 1)], 'africa': []}
+        with self.assertRaises(ValueError):
+            import_locks('wrong-epoch', complete)
+        with self.assertRaises(ValueError):
+            import_locks(self.epoch, {'gaia': complete['gaia']})
+        self.coordinator.db.execute("""UPDATE ledger SET value='quarantined' WHERE key='recovery'""")
+        with self.assertRaises(ValueError):
+            import_locks(self.epoch, complete)
+
+    def test_duplicate_aborts_all_seeding(self):
+        import_locks = self.coordinator.import_verified_vehicle_locks
+        with self.assertRaises(ValueError):
+            import_locks(self.epoch, {'gaia': [('a' * 32, 1)], 'africa': [('a' * 32, 2)]})
+        locks = VehicleLockLedger(self.coordinator.db)
+        self.assertIsNone(locks.owner('a' * 32))
+        self.assertEqual(1, import_locks(self.epoch, {'gaia': [], 'africa': [('a' * 32, 2)]}))
+        self.assertEqual(('africa', 2), locks.owner('a' * 32))
+
+    def test_migration_is_durable_and_cannot_restore_old_key_generation(self):
+        from tools.transfer_storage.coordinator import Coordinator
+        import_locks = self.coordinator.import_verified_vehicle_locks
+        snapshot = {'gaia': [('a' * 32, 1)], 'africa': []}
+        self.assertEqual(1, import_locks(self.epoch, snapshot))
+        VehicleLockLedger(self.coordinator.db).rekey('a' * 32, 'gaia', 1)
+        self.coordinator.close()
+        self.coordinator = Coordinator(str(self.path), 'earth')
+        with self.assertRaises(ValueError):
+            self.coordinator.import_verified_vehicle_locks(self.epoch, snapshot)
+        self.assertEqual(('gaia', 2), VehicleLockLedger(self.coordinator.db).owner('a' * 32))

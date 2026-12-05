@@ -572,6 +572,48 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         # Hidden karma (karma.py): per-ckey files in shared-records/karma/.
         self.karma = player_karma.KarmaFiles(self.db, self.records.root)
 
+    def import_verified_vehicle_locks(self, epoch, checkpoint_locks):
+        """One-time internal import of an already-reconciled checkpoint roster.
+
+        Not reachable through the agent or player API. The future migration
+        caller must freeze transfers and locksmith service, check every
+        region's confirmed checkpoint, and reject uncommitted local records
+        before calling this method. Never pass raw region or travel payloads.
+        """
+        from tools.transfer_storage.vehicle_lock_custody import VehicleLockLedger
+
+        if type(checkpoint_locks) is not dict:
+            raise ValueError('invalid verified vehicle lock roster')
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            recovery = self.recovery_status()
+            roster = set(recovery['roster'])
+            if (recovery['state'] != 'ready' or epoch != self._ledger('epoch')
+                    or not roster or roster != set(self.regions()) or roster != checkpoint_locks.keys()):
+                raise ValueError('vehicle lock import needs the full reconciled epoch roster')
+            if self.db.execute("SELECT 1 FROM ledger WHERE key='vehicle_lock_imported'").fetchone():
+                raise ValueError('vehicle lock migration was already completed')
+            locks = VehicleLockLedger(self.db)
+            seen = set()
+            for region in sorted(roster):
+                rows = checkpoint_locks[region]
+                if type(rows) is not list:
+                    raise ValueError('invalid verified vehicle locks for region')
+                for row in rows:
+                    if type(row) is not tuple or len(row) != 2 or type(row[0]) is not str:
+                        raise ValueError('invalid verified vehicle lock row')
+                    vehicle, generation = row
+                    if vehicle in seen:
+                        raise ValueError('duplicate authority in vehicle checkpoint roster')
+                    seen.add(vehicle)
+                    locks.enroll_committed(vehicle, region, generation)
+            self.db.execute("INSERT INTO ledger VALUES ('vehicle_lock_imported', ?)", (epoch,))
+            self.db.execute('COMMIT')
+        except BaseException:
+            self.db.execute('ROLLBACK')
+            raise
+        return len(seen)
+
     def enroll(self, region, url, token):
         if not url.startswith('http://127.0.0.1:'):
             raise ValueError('the pilot coordinator only reaches loopback agents')
