@@ -110,7 +110,7 @@ A longer plane carries more and pays for it on the ground. The wings of a twin b
 
 ## Building a plane from a sheet
 
-A plane drawn on a [vehicle sheet](Guide_to_Crafting.md#drawing-a-vehicle-sheet) can be built at the hangar: use the sheet on the hangar, with the square northeast of it clear as far as the plane's longest side (6x6 for a 6-long plane). A twin's sheet needs **Aviation & Rocketry**. See the crafting guide for what it costs.
+A plane drawn on a [vehicle sheet](Guide_to_Crafting.md#drawing-a-vehicle-sheet) can be built at the hangar: use the sheet on the hangar, with the square northeast of it clear as far as the plane's longest side (6x6 for a 6-long plane). A twin's sheet needs **Aviation & Rocketry**. See the crafting guide for what it costs. The hangar can also build the sheet [piece by piece](Guide_to_Crafting.md#drawing-a-vehicle-sheet), the way a slipway builds a ship.
 
 **Stores and fittings on a sheet.** The designer's parts list also offers what a plane is [fitted with](#rockets-missiles-and-flares) once she is built, and the hangar fits them as it builds her:
 
