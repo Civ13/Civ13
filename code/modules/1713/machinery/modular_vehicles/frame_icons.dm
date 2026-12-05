@@ -3,6 +3,9 @@
 	// What each wall held new, for mending (vehicle_wear.dm).
 	note_wall_full()
 	overlays.Cut()
+	// A holed fuel tank drips (vehicle_wear.dm).
+	if (leaking_tank())
+		overlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="fuel_leak", layer=layer+0.01)
 	var/ticon = normal_icon
 	if (!axis)
 		dir = 1
@@ -12,6 +15,8 @@
 		else
 			icon = normal_icon
 		movemento = image(icon=mwheel.icon, loc=src, icon_state=mwheel.icon_state, layer=6, dir=mwheel.dir)
+		// Worn and failing wheels and tracks look it (vehicle_wear.dm).
+		mwheel.add_wear_overlay(movemento)
 		if (mwheel.ntype == "track")
 			movemento.color = axis.color
 			var/_offset = 32

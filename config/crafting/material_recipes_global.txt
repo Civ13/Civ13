@@ -2328,6 +2328,11 @@ RECIPE: /material/steel/,tank turret,/obj/structure/turret/built,30,400,1,1,weap
 
 RECIPE: /material/steel/,rubber wheel,/obj/structure/vehicleparts/movement,1,20,0,1,vehicle parts,115,0,0,8,null
 RECIPE: /material/steel/,tank track,/obj/structure/vehicleparts/movement/tracks,4,60,0,1,vehicle parts,135,0,0,8,null
+RECIPE: /material/steel/,car body panel,/obj/item/vehicle_body_part,2,40,0,1,vehicle parts,126,0,0,8,null
+RECIPE: /material/steel/,car door,/obj/item/vehicle_body_part/door,3,60,0,1,vehicle parts,126,0,0,8,null
+RECIPE: /material/glass/,car window,/obj/item/vehicle_body_part/glass,2,40,0,1,vehicle parts,126,0,0,8,null
+RECIPE: /material/glass/,windshield,/obj/item/vehicle_body_part/glass/windshield,3,50,0,1,vehicle parts,126,0,0,8,null
+RECIPE: /material/glass/,glazed car door,/obj/item/vehicle_body_part/door/glazed,3,60,0,1,vehicle parts,126,0,0,8,null
 
 RECIPE: /material/steel/,light axis (800 weight),/obj/structure/vehicleparts/axis/car,10,80,0,1,vehicle parts,126,0,0,8,null
 RECIPE: /material/steel/,automobile workshop,/obj/structure/car_workshop,30,230,1,1,production,126,0,0,8,null

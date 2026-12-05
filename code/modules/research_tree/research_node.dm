@@ -1191,6 +1191,11 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/vehicleparts/frame" = "automobiles",
 		"/obj/structure/vehicleparts/frame/wood" = "automobiles",
 		"/obj/structure/vehicleparts/movement" = "automobiles",
+		"/obj/item/vehicle_body_part" = "automobiles",
+		"/obj/item/vehicle_body_part/door" = "automobiles",
+		"/obj/item/vehicle_body_part/door/glazed" = "automobiles",
+		"/obj/item/vehicle_body_part/glass" = "automobiles",
+		"/obj/item/vehicle_body_part/glass/windshield" = "automobiles",
 		// --- irrigation (10) ---
 		"/obj/structure/sluice_gate" = "irrigation",
 		"/obj/structure/retention_pond" = "irrigation",
