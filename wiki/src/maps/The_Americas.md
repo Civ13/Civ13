@@ -57,7 +57,9 @@ Some things to know:
 - **Hand carts and travois** that you pull by hand cross with their load, shut inside. Everything in the load must be something that could travel on its own (the same list as above); if not, the game names what to unload first. A cart hitched behind a horse or carriage must be unhitched and pulled by hand.
 - **Bicycles.** Ride or wheel a bicycle or running bike to the edge: you get off and wheel it across, and it stands beside you on the far side.
 - **Carriages.** Drive the team straight on at the edge to cross. The carriage crosses with its team in harness (horses or cattle) and the shut crates on its seats; the driver climbs back up on the far side. Passengers must get down and walk across themselves, and anything aboard that cannot travel, such as a barrel or a hitched cart, keeps the carriage on this side.
-- **Motor vehicles and anything else you drag cannot cross.** Get down or let go and walk on.
+- **Motorcycles and forklifts** are ridden across with you still aboard, if they carry nothing and nobody else.
+- **Cars, trucks, buses, rovers and traction engines** drive across with their crew and any loose things aboard (see [Walking to a neighbouring land](../guides/Guide_to_Travel.md#walking-to-a-neighbouring-land)). Tanks and other armoured vehicles cannot.
+- **Anything else you drag cannot cross.** Let go and walk on.
 - If the other land is asleep, your arrival wakes it. If it is stopped, the crossing is closed and the staff are told someone is waiting.
 - The crossing is closed for a moment while the world saves.
 
