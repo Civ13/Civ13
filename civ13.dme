@@ -2682,6 +2682,7 @@
 #include "code\modules\1713\extraction\groups.dm"
 #include "code\modules\1713\extraction\vehicle_transfer.dm"
 #include "code\modules\1713\extraction\vehicle_codec.dm"
+#include "code\modules\1713\extraction\vehicle_turrets.dm"
 #include "code\modules\1713\extraction\vehicle_wiring.dm"
 #include "code\modules\1713\extraction\garage.dm"
 #include "code\modules\1713\extraction\vehicle_purchase.dm"

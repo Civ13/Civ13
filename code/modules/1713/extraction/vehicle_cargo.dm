@@ -115,3 +115,29 @@
 				nodes_count++
 			if (units > EXTRACTION_CAR_CARGO_UNITS || nodes_count > EXTRACTION_EQUIPMENT_NODES) return FALSE
 		return TRUE
+
+// TRUE when the boot cargo (vehicle_cargo.dm) can hold item I and what it
+// holds beside members, the things it already holds; adds them to members.
+/// Returns TRUE and adds I's things to members when the boot cargo can also hold item I.
+/proc/extraction_vehicle_cargo_carries(obj/item/I, list/members)
+	var/list/roots = list()
+	for (var/obj/item/M in members)
+		if (isturf(M.loc))
+			roots += M
+	if (roots.len >= EXTRACTION_CAR_CARGO_ROOTS)
+		return FALSE
+	var/list/trial = members.Copy()
+	var/list/seen = list()
+	for (var/M in members)
+		seen[M] = TRUE
+	var/datum/extraction_vehicle_cargo/C = new
+	if (!C.collect_members(I, trial, seen, 1, new /datum/extraction_equipment_codec))
+		return FALSE
+	var/units = 0
+	for (var/obj/item/M in trial)
+		units += initial(M.w_class)
+	if (units > EXTRACTION_CAR_CARGO_UNITS)
+		return FALSE
+	members.Cut()
+	members += trial
+	return TRUE

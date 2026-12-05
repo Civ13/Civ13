@@ -431,12 +431,9 @@ var/global/list/air_crossing_planes = list()
 		if (A)
 			qdel(A)
 		return null
-	var/datum/extraction_vehicle_transfer/transfer = new
-	transfer.ignore_ground = TRUE
-	transfer.include_wiring = TRUE
-	if (transfer.capture(A, TRUE))
-		for (var/obj/O in vehicle_storage_objects(transfer.parts))
-			O.should_save = initial(O.should_save)
+	// Decode builds account-owned parts; a plane in the world is saved with it.
+	for (var/obj/O in vehicle_storage_objects(codec.built))
+		O.should_save = initial(O.should_save)
 	A.should_save = initial(A.should_save)
 	A.add_transporting(FALSE)
 	A.air_crossing = flight

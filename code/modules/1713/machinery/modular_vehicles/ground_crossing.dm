@@ -83,9 +83,9 @@ var/global/list/ground_crossing_vehicles = null
 /obj/structure/vehicleparts/axis/proc/ground_crossing_refusal(mob/living/human/H)
 	if (!H || H != driver)
 		return "only the driver can take it over."
-	// The vehicle codec packs cars only (extraction/vehicle_transfer.dm).
-	if (vehicle_type != "car")
-		return "tanks and other armoured vehicles cannot cross yet."
+	// The vehicle codec packs cars, trucks and tanks (extraction/vehicle_transfer.dm).
+	if (!extraction_vehicle_axis_path(type))
+		return "this kind of vehicle cannot cross yet."
 	if (!transfer_bridge || !transfer_bridge.ready())
 		return "the way is closed right now. Try again in a moment."
 	if (persistence_save_active())
@@ -232,9 +232,15 @@ var/global/list/ground_crossing_vehicles = null
 	return null
 
 /obj/structure/region_gate/ground_crossing/departure_leave_behind(mob/living/human/H)
+	. = list()
 	if (H == driver && vehicle_axis.wheel?.loc == H)
-		return list(vehicle_axis.wheel)
-	return null
+		. += vehicle_axis.wheel
+	// A gunner's turret controls belong to the seat; the turret's record makes new ones.
+	for (var/obj/item/turret_controls/C in H.contents)
+		if (C.turret && extraction_turret_on(C.turret, vehicle_axis))
+			. += C
+	if (!length(.))
+		return null
 
 /obj/structure/region_gate/ground_crossing/departure_keyed_vehicle()
 	return !QDELETED(vehicle_axis) && vehicle_axis.keyed_vehicle_id ? vehicle_axis : null
@@ -264,6 +270,10 @@ var/global/list/ground_crossing_vehicles = null
 	if (H == driver && wheel?.loc == H)
 		H.remove_from_mob(wheel)
 		wheel.forceMove(wheel.drivingchair)
+	for (var/obj/item/turret_controls/C in leave_behind)
+		if (C.loc == H)
+			H.remove_from_mob(C)
+			C.forceMove(C.turret?.gunner_seat || origin)
 	H.stop_pulling()
 	if (H.buckled)
 		H.buckled.unbuckle_mob()
@@ -342,11 +352,9 @@ var/global/list/ground_crossing_vehicles = null
 		if (A)
 			qdel(A)
 		return null
-	var/datum/extraction_vehicle_transfer/transfer = new
-	transfer.ignore_ground = TRUE
-	if (transfer.capture(A, TRUE))
-		for (var/obj/O in vehicle_storage_objects(transfer.parts))
-			O.should_save = initial(O.should_save)
+	// Decode builds account-owned parts; a vehicle in the world is saved with it.
+	for (var/obj/O in vehicle_storage_objects(codec.built))
+		O.should_save = initial(O.should_save)
 	A.should_save = initial(A.should_save)
 	A.add_transporting(FALSE)
 	if (trip)

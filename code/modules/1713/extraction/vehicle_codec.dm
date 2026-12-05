@@ -8,14 +8,18 @@
 	. = ..()
 	if (extraction_vehicle_part_id) . |= "extraction_vehicle_part_id"
 
-// Car axes and the light aircraft axis share the same bounded graph.
-/// Returns TRUE when path is a car or aircraft vehicle axis.
+// Car, tank and aircraft axes share the same bounded graph.
+/// Returns TRUE when path is a car, tank (heavy) or aircraft vehicle axis.
 /proc/extraction_vehicle_axis_path(path)
-	return ispath(path, /obj/structure/vehicleparts/axis/car) || ispath(path, /obj/structure/vehicleparts/axis/aircraft)
+	return ispath(path, /obj/structure/vehicleparts/axis/car) || ispath(path, /obj/structure/vehicleparts/axis/heavy) || ispath(path, /obj/structure/vehicleparts/axis/aircraft)
 
-/// Returns TRUE when path is a car or aircraft driver seat.
+/// Returns TRUE when path is a car, tank or aircraft driver seat.
 /proc/extraction_vehicle_driver_path(path)
-	return ispath(path, /obj/structure/bed/chair/drivers/car) || ispath(path, /obj/structure/bed/chair/drivers/aircraft) || path == /obj/structure/bed/chair/drivers
+	return ispath(path, /obj/structure/bed/chair/drivers/car) || ispath(path, /obj/structure/bed/chair/drivers/tank) || ispath(path, /obj/structure/bed/chair/drivers/aircraft) || path == /obj/structure/bed/chair/drivers
+
+/// Returns TRUE when path is a land vehicle frame: a car's, a tank's or an aircraft's, not a ship's or a cart's.
+/proc/extraction_vehicle_frame_path(path)
+	return ispath(path, /obj/structure/vehicleparts/frame) && !ispath(path, /obj/structure/vehicleparts/frame/ship) && !ispath(path, /obj/structure/vehicleparts/frame/wood)
 
 /datum/extraction_vehicle_codec
 	var/last_error
@@ -26,6 +30,8 @@
 	var/allow_sky = FALSE
 	var/list/objects
 	var/list/index
+	// Everything the last decode() built, so a caller can mark it for saving.
+	var/list/built
 	proc/fail(message)
 		last_error = message
 		objects = null
@@ -34,12 +40,12 @@
 	proc/supported(path)
 		if (vehicle_crossing_wire_kind(path)) return TRUE
 		if (ispath(path, /obj/structure/bed/chair)) return extraction_vehicle_driver_path(path) || ispath(path, /obj/structure/bed/chair/carseat) || ispath(path, /obj/structure/bed/chair/office)
-		return extraction_vehicle_axis_path(path) || ispath(path, /obj/structure/vehicleparts/frame/car) || ispath(path, /obj/structure/vehicleparts/movement) || ispath(path, /obj/structure/vehicleparts/license_plate) || ispath(path, /obj/structure/engine/internal) || ispath(path, /obj/structure/engine/external/steam) || ispath(path, /obj/structure/heatsource) || ispath(path, /obj/structure/bed/chair) || ispath(path, /obj/structure/table/carboot) || ispath(path, /obj/item/vehicleparts/wheel/modular) || ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || path == /obj/effect/pseudovehicle
+		return extraction_vehicle_axis_path(path) || extraction_vehicle_frame_path(path) || ispath(path, /obj/structure/vehicleparts/movement) || ispath(path, /obj/structure/vehicleparts/license_plate) || ispath(path, /obj/structure/engine/internal) || ispath(path, /obj/structure/engine/external/steam) || ispath(path, /obj/structure/heatsource) || ispath(path, /obj/structure/bed/chair) || ispath(path, /obj/structure/table/carboot) || ispath(path, /obj/item/vehicleparts/wheel/modular) || ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || path == /obj/effect/pseudovehicle
 	proc/scalars(path)
 		var/list/fields = list("name", "desc", "dir", "color", "icon_state", "anchored", "density", "opacity")
-		if (ispath(path, /obj/structure/vehicleparts/axis)) fields |= list("vehicle_type", "speeds", "maxpower", "maxdist", "turntimer", "doorcode", "reg_number", "reverse", "keyed_vehicle_id", "key_generation", "experimental_node", "experimental_use_left")
-		if (ispath(path, /obj/structure/vehicleparts/frame)) fields |= list("resistance", "doorcode", "noroof", "removesroof", "override_roof_icon", "override_frame_icon", "broken", "override_color", "hasoverlay")
-		if (ispath(path, /obj/structure/vehicleparts/movement)) fields |= list("broken", "reversed", "ntype", "base_icon", "movement_icon", "type_name")
+		if (ispath(path, /obj/structure/vehicleparts/axis)) fields |= list("vehicle_type", "speeds", "maxpower", "maxdist", "turntimer", "doorcode", "reg_number", "reverse", "keyed_vehicle_id", "key_generation", "experimental_node", "experimental_use_left", "battery_charge")
+		if (ispath(path, /obj/structure/vehicleparts/frame)) fields |= list("resistance", "doorcode", "noroof", "removesroof", "override_roof_icon", "override_frame_icon", "broken", "override_color", "hasoverlay", "headlight")
+		if (ispath(path, /obj/structure/vehicleparts/movement)) fields |= list("broken", "reversed", "ntype", "base_icon", "movement_icon", "type_name", "condition", "upgrade")
 		if (ispath(path, /obj/structure/vehicleparts/license_plate)) fields |= "reg_number"
 		if (ispath(path, /obj/structure/engine/internal)) fields |= list("engineclass", "broken", "weight", "maxpower", "torque", "fuelefficiency", "enginesize")
 		switch (vehicle_crossing_wire_kind(path))
@@ -49,6 +55,14 @@
 		// A traction engine's steam engine and its furnace (traction_engine.dm).
 		if (ispath(path, /obj/structure/engine/external/steam)) fields |= list("engineclass", "broken", "weight", "defaultmaxpower", "torque")
 		if (ispath(path, /obj/structure/heatsource)) fields |= list("fuel", "on")
+		return fields
+	// Scalars added after records were first stored: a record without them
+	// still loads, and the part keeps what a new one has.
+	proc/optional_scalars(path)
+		var/list/fields = list()
+		if (ispath(path, /obj/structure/vehicleparts/axis)) fields += "battery_charge"
+		if (ispath(path, /obj/structure/vehicleparts/frame)) fields += "headlight"
+		if (ispath(path, /obj/structure/vehicleparts/movement)) fields += list("condition", "upgrade")
 		return fields
 	proc/references(path)
 		var/list/fields = list()
@@ -75,7 +89,7 @@
 	proc/scalar_valid(key, value)
 		if (key == "keyed_vehicle_id") return isnull(value) || (istext(value) && length(value) == 32 && ckey(value) == value)
 		if (key == "key_generation") return isnum(value) && round(value) == value && value >= 0 && value <= 1000000
-		var/list/text_fields = list("name", "desc", "color", "icon_state", "vehicle_type", "reg_number", "override_roof_icon", "override_frame_icon", "override_color", "hasoverlay", "ntype", "base_icon", "movement_icon", "type_name", "engineclass", "wall_type", "tiledir", "cable_color", "tilepos", "base_icon_state", "movement_icon_state", "position", "side", "experimental_node")
+		var/list/text_fields = list("name", "desc", "color", "icon_state", "vehicle_type", "reg_number", "override_roof_icon", "override_frame_icon", "override_color", "hasoverlay", "ntype", "base_icon", "movement_icon", "type_name", "engineclass", "wall_type", "tiledir", "cable_color", "tilepos", "base_icon_state", "movement_icon_state", "position", "side", "experimental_node", "upgrade")
 		if (isnull(value)) return TRUE
 		if (key in text_fields) return istext(value) && length(value) <= 2048
 		return isnum(value) && abs(value) <= 1000000
@@ -110,11 +124,11 @@
 			// Explicit legacy initial issuance for parked vehicles.
 			if (!T.capture(A, TRUE, TRUE, TRUE)) return fail("Vehicle cannot be packed: [T.last_error]")
 		objects = list(A)
-		objects |= T.parts - T.cargo - T.structures
+		objects |= T.parts - T.cargo - T.structures - T.turrets - T.turret_seats
 		if (held_wheel)
 			objects |= held_wheel
 		for (var/obj/O in T.parts)
-			if ((O in T.cargo) || (O in T.structures)) continue
+			if ((O in T.cargo) || (O in T.structures) || (O in T.turrets) || (O in T.turret_seats)) continue
 			for (var/obj/child in O.contents)
 				if (!istype(child, /atom/movable/lighting_overlay)) objects |= child
 		var/air = istype(A, /obj/structure/vehicleparts/axis/aircraft)
@@ -175,6 +189,13 @@
 				// Keep the strict schema-1 scalar map unchanged. Older readers
 				// ignore this optional frame-node field and can still load the vehicle.
 				if (!isnull(F.hull_material)) node["hull_material"] = F.hull_material
+				// Optional: walls shot down to a hole remember what they were until welded.
+				if (length(F.breached_walls))
+					var/list/breached = list()
+					for (var/side in F.breached_walls)
+						if (!(side in list("front", "back", "left", "right")) || !plain(F.breached_walls[side])) return fail("Invalid breach state")
+						breached[side] = F.breached_walls[side]:Copy()
+					node["breached"] = breached
 				var/list/walls = list()
 				for (var/side in list("front", "back", "left", "right")) walls[side] = config(F.walls.vars[side], "wall")
 				node["walls"] = walls
@@ -190,6 +211,9 @@
 		// Optional: crates and closets aboard; records without them still load.
 		if (length(T.structure_record))
 			record["structures"] = T.structure_record
+		// Optional: turrets with their guns and crew seats.
+		if (length(T.turret_record))
+			record["turrets"] = T.turret_record
 		if (!isnull(wiring))
 			record["schema"] = 2
 			record["wiring"] = wiring
@@ -222,8 +246,8 @@
 			if ("fueltank") return ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank)
 			if ("powersource") return wire_crossing_cable_path(path)
 			if ("wiring_frame") return ispath(path, /obj/structure/vehicleparts/frame/car)
-			if ("connected", "control") return ispath(path, /obj/structure/vehicleparts/frame/car)
-			if ("components") return ispath(path, /obj/structure/vehicleparts/frame/car) || path == /obj/effect/pseudovehicle
+			if ("connected", "control") return extraction_vehicle_frame_path(path)
+			if ("components") return extraction_vehicle_frame_path(path) || path == /obj/effect/pseudovehicle
 		return FALSE
 	proc/validate(list/record, include_wiring = FALSE)
 		if (!islist(record) || (record["schema"] != 1 && (!include_wiring || record["schema"] != 2)) || !islist(record["nodes"]) || length(json_encode(record)) > 524288) return FALSE
@@ -257,7 +281,10 @@
 			var/list/L = N["lists"]
 			if (!islist(S) || !islist(R) || !islist(L)) return FALSE
 			var/legacy_keys = ispath(path, /obj/structure/vehicleparts/axis) && !("keyed_vehicle_id" in S) && !("key_generation" in S)
-			if (S.len != scalars(path).len - (legacy_keys ? 2 : 0)) return !!fail("Missing scalar state on [path]")
+			var/list/required = scalars(path) - optional_scalars(path)
+			if (legacy_keys) required -= list("keyed_vehicle_id", "key_generation")
+			for (var/key in required)
+				if (!(key in S)) return !!fail("Missing scalar state on [path]")
 			if (ispath(path, /obj/structure/vehicleparts/axis) && !legacy_keys)
 				if (S["keyed_vehicle_id"])
 					if (wired) return FALSE
@@ -284,6 +311,13 @@
 				var/material = N["hull_material"]
 				if (!ispath(path, /obj/structure/vehicleparts/frame) || (!isnull(material) && (!istext(material) || !vehicle_hull_stats(material)))) return FALSE
 			if (!isnull(N["walls"]) && !ispath(path, /obj/structure/vehicleparts/frame)) return FALSE
+			if (!isnull(N["breached"]))
+				if (!ispath(path, /obj/structure/vehicleparts/frame) || !islist(N["breached"]) || !N["breached"].len || N["breached"].len > 4) return FALSE
+				for (var/side in N["breached"])
+					var/list/wall = N["breached"][side]
+					if (!(side in list("front", "back", "left", "right")) || !islist(wall) || wall.len < 7 || wall.len > 8 || !plain(wall) || !istext(wall[1])) return FALSE
+					for (var/j in 2 to wall.len)
+						if (!isnum(wall[j])) return FALSE
 			if (ispath(path, /obj/structure/vehicleparts/frame))
 				if (!islist(N["walls"]) || N["walls"].len != 4) return FALSE
 				for (var/side in list("front", "back", "left", "right"))
@@ -324,14 +358,14 @@
 			var/list/R = N["refs"]
 			var/parent = N["parent"]
 			if (i == 1)
-				if (!parent || !ispath(text2path(nodes[parent]["type"]), /obj/structure/vehicleparts/frame/car)) return FALSE
+				if (!parent || !extraction_vehicle_frame_path(text2path(nodes[parent]["type"]))) return FALSE
 			else if (ispath(path, /obj/structure/vehicleparts/movement))
 				if (R["axis"] != 1 || !parent || parent != R["connected"] || !(i in wheels)) return FALSE
 			else if (ispath(path, /obj/item/vehicleparts/wheel/modular))
 				if (i != root_refs["wheel"] || !parent || !extraction_vehicle_driver_path(text2path(nodes[parent]["type"])) || !R["control"] || nodes[R["control"]]["refs"]["axis"] != 1) return FALSE
 			else
 				if (parent) return FALSE
-				if (ispath(path, /obj/structure/vehicleparts/frame/car))
+				if (extraction_vehicle_frame_path(path))
 					if (R["axis"] != 1 || !(i in components)) return FALSE
 				if (path == /obj/effect/pseudovehicle && (R["link"] != 1 || !(i in components))) return FALSE
 				if (ispath(path, /obj/structure/vehicleparts/license_plate) && R["axis"] != 1) return FALSE
@@ -343,25 +377,30 @@
 			var/datum/extraction_vehicle_cargo/C = new
 			if (!C.valid(record["cargo"], nodes)) return FALSE
 		if (!isnull(record["structures"]) && !valid_structures(record["structures"], nodes, reach)) return FALSE
+		if (!isnull(record["turrets"]) && !extraction_turrets_valid(record["turrets"], nodes, reach)) return FALSE
 		return TRUE
-	// Each crate or closet stands on a root part tile of the vehicle and is a
-	// well formed generic travel record of a standing closet type.
+	// Each crate, closet, fitting or loose thing stands on a root part tile of the vehicle
+	// and is a well formed generic travel record of a type that may ride one.
 	proc/valid_structures(list/S, list/nodes, reach)
-		if (!islist(S) || !S.len || S.len > 4) return FALSE
+		if (!islist(S) || !S.len || S.len > 16) return FALSE
+		var/closets = 0
 		for (var/list/E in S)
 			if (!islist(E) || E.len != 3 || !isnum(E["dx"]) || !isnum(E["dy"]) || abs(E["dx"]) > reach || abs(E["dy"]) > reach || round(E["dx"]) != E["dx"] || round(E["dy"]) != E["dy"]) return FALSE
 			if (!sea_crossing_cargo_valid(E["entry"])) return FALSE
 			var/list/G = region_travel_generic_record(E["entry"][2], TRUE)
 			var/path = islist(G) ? text2path(G["t"]) : null
-			if (!ispath(path, /obj/structure/closet)) return FALSE
-			var/obj/structure/closet/proto = path
-			if (initial(proto.wall_mounted)) return FALSE
+			if (ispath(path, /obj/structure/closet))
+				var/obj/structure/closet/proto = path
+				if (initial(proto.wall_mounted) || ++closets > 4) return FALSE
+			else if (!extraction_vehicle_fitting_path(path) && !ispath(path, /obj/item))
+				return FALSE
 			var/on_board = FALSE
 			for (var/list/N in nodes)
 				if (!N["parent"] && N["dx"] == E["dx"] && N["dy"] == E["dy"]) on_board = TRUE
 			if (!on_board) return FALSE
 		return TRUE
 	proc/decode(list/record, turf/destination, include_wiring = FALSE)
+		built = null
 		if (!destination || !validate(record, include_wiring)) return null
 		var/list/nodes = record["nodes"]
 		var/list/targets = list()
@@ -399,6 +438,9 @@
 				var/obj/structure/vehicleparts/frame/F = O
 				// Wall values are already stored at their built strength and damage.
 				F.hull_material = N["hull_material"]
+				if (N["breached"])
+					F.breached_walls = list()
+					for (var/side in N["breached"]) F.breached_walls[side] = N["breached"][side]:Copy()
 				for (var/side in N["walls"])
 					var/datum/wall_config/C = F.walls.vars[side]
 					for (var/key in N["walls"][side]) C.vars[key] = N["walls"][side][key]
@@ -448,4 +490,13 @@
 				for (var/obj/O in created) qdel(O)
 				return null
 			cargo_created += box
+		for (var/list/E in record["turrets"])
+			var/obj/structure/turret/U = extraction_turret_build(E, locate(destination.x + E["dx"], destination.y + E["dy"], destination.z))
+			if (!U)
+				for (var/atom/movable/made in cargo_created) qdel(made)
+				for (var/obj/O in created) qdel(O)
+				return null
+			cargo_created += U
+			cargo_created += extraction_turret_seats(U)
+		built = created + cargo_created
 		return A
