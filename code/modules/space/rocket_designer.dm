@@ -438,7 +438,7 @@ function nameOf(k){if(k=='x')return 'eraser';if(k=='B')return 'strap-on boosters
 function sections(){var n=0,i;for(i=0;i<stack.length;i++)if(tall(stack[i]))n++;return n;}
 
 // ---- Pictures: every piece is drawn here, 72 wide and 40 (a section) or 12 (a fitting) tall ----
-var FR={s:['#878f98','#aab2ba','#596069'],a:['#c3c9cf','#e9edf0','#8b9299']};
+var FR={s:['#878f98','#aab2ba','#596069'],a:['#c3c9cf','#e9edf0','#8b9299'],t:['#8f92a8','#cec4b8','#5a5d7c'],c:['#464950','#686c72','#22232b']};
 var INK=' stroke="#14100c" stroke-width="1"';
 function R(x,y,w,h,f,o){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+f+'"'+(o||'')+'/>';}
 function P(d,f,o){return '<path d="'+d+'" fill="'+f+'"'+(o||'')+'/>';}

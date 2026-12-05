@@ -8,7 +8,9 @@ pass their checks, read back from their design codes and each supports its
 own mission only: the crew orbiter reaches orbit and brings its crew home but
 cannot reach the Moon, the cargo hauler reaches orbit only, and the lunar
 probe transfers and lands but never comes home. It pins the tradeoffs: a
-steel frame lifts a small probe to orbit but not a crew capsule, two cargo
+steel frame lifts a small probe to orbit but not a crew capsule, titanium
+and composite frames are lighter and paid in titanium and fiberglass (composite
+only from 2013), the works builds boosters after the stack, two cargo
 bays need boosters, six boosters still fall short of the Moon, and a rocket
 too heavy for its engines cannot lift off. It checks that empty cargo bays
 leave more delta-v, that each fitting check fires (heat shield, heavy heat
@@ -27,7 +29,10 @@ sheet from its stock and spends what the sheet costs; the stand mounts them
 in order, refuses the wrong, distant or worn section, mounts upper storeys
 only from the level above and raises the rocket's body there; the finished
 rocket takes the sheet's propellant and seats, carries the planner, flies
-only to orbit and takes its storeys and sections with it.
+only to orbit and takes its storeys and sections with it. A titanium sheet
+with boosters is built stack first, boosters last, from poured titanium and
+steel; boosters strap on only after the bottom engine, the rocket is
+complete only with all of them, and one comes off again.
 
     python3 tests/ecology_spawning/run_linux.py . tests/rocket_plans/works_probe.dm 300
 

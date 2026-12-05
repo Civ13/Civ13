@@ -5,13 +5,20 @@
 // one, but only a local rocket works and launch stand build and fly it:
 //
 // - The rocket works takes a sheet as its order and builds its pieces one
-//   at a time from the steel, aluminium, copper and electronics delivered to
-//   it. Each comes out as a rocket section: a heavy part only a hoist lifts
-//   between levels, carrying its own condition.
+//   at a time from the steel, aluminium, fiberglass, titanium, copper and
+//   electronics delivered to it. Each comes out as a rocket section: a heavy
+//   part only a hoist lifts between levels, carrying its own condition.
+//   After the stack it builds the sheet's strap-on boosters, one section each.
+// - Titanium is poured in as the purified element from any open container
+//   (feedstock_ores.dm); it is melted into the works' stock and never
+//   unloads again.
 // - A launch stand beside a launch pad takes the same sheet and mounts the
 //   sections in its order, from the pad up. The stack is a modular rocket
 //   standing on the stand's tile; crew strap in, cargo is stowed and
 //   propellant loaded there, like any crewed lander (lander.dm).
+// - Boosters strap on beside the first stage from the stand's own level,
+//   any time after the bottom engine is mounted. A rocket is complete with
+//   every stack piece and every booster; the boosters are spent at launch.
 // - Each storey holds ROCKET_STOREY_SECTIONS sections. Storey 1 mounts on
 //   the stand's own level; storey 2 and up mount from the levels above it,
 //   through open sky, from a platform players build beside the column. A
@@ -38,6 +45,7 @@
 		table = list(
 		"steel" = /obj/item/stack/material/steel,
 		"aluminium" = /obj/item/stack/material/aluminium,
+		"fiberglass" = /obj/item/stack/material/fiberglass, // composite frames (fiberglass.dm)
 		"copper" = /obj/item/stack/material/copper,
 		"electronics" = /obj/item/stack/material/electronics,
 		"iridium" = /obj/item/stack/iridium, // nuclear thermal engines (antarctic_programme.dm)
@@ -50,8 +58,20 @@
 	. = list()
 	var/list/C = rocket_plan_piece_costs(key)
 	for (var/material in C)
-		var/to_material = material == "frame" ? (D.frame == "a" ? "aluminium" : "steel") : material
-		.[to_material] = (.[to_material] || 0) + C[material]
+		var/list/add = material == "frame" ? rocket_frame_cost(D.frame, C[material]) : list("[material]" = C[material])
+		for (var/to_material in add)
+			.[to_material] = (.[to_material] || 0) + add[to_material]
+
+// A section's piece entry: the stack pieces, and "B" for a strap-on booster,
+// which the works builds and the stand mounts but the sheet only counts.
+/// Returns the piece table entry for a section key, including "B" for a booster.
+/proc/rocket_section_piece(key)
+	if (key == "B")
+		var/static/list/booster
+		if (!booster)
+			booster = list("name" = "strap-on booster", "what" = "A solid rocket booster. It straps on beside the first stage once that stage's bottom engine is mounted, burns with it off the pad and drops away when it is empty. It is spent at launch.", "height" = 0)
+		return booster
+	return rocket_plan_pieces()[key]
 
 /// Returns the cost list C as readable text, one amount and material per part.
 /proc/rocket_cost_text(list/C)
@@ -98,7 +118,7 @@
 	icon_state = "section_[lowertext(piece)]"
 	if (frame && (piece in list("T", "D")))
 		icon_state = "[icon_state]_[frame]"
-	var/list/P = rocket_plan_pieces()[piece]
+	var/list/P = rocket_section_piece(piece)
 	if (!P)
 		return
 	var/list/F = frame ? rocket_plan_frames()[frame] : null
@@ -106,7 +126,7 @@
 
 /obj/structure/rocket_section/examine(mob/user)
 	..()
-	var/list/P = rocket_plan_pieces()[piece]
+	var/list/P = rocket_section_piece(piece)
 	if (P)
 		to_chat(user, SPAN_NOTICE(P["what"]))
 	to_chat(user, SPAN_NOTICE("Condition: [round(condition)]%. Flights: [flights].[inspected ? "" : " It has not been inspected since its last flight."]"))
@@ -158,7 +178,7 @@
 
 /obj/structure/rocket_works
 	name = "rocket works"
-	desc = "A tall assembly hall with jigs, welding bays and a test cell. Feed it steel, aluminium, copper and electronics (and iridium for nuclear engines), give it a rocket sheet, and it builds the sheet's sections one by one."
+	desc = "A tall assembly hall with jigs, welding bays and a test cell. Feed it steel, aluminium, copper and electronics (fiberglass or poured titanium for lighter frames, iridium for nuclear engines), give it a rocket sheet, and it builds the sheet's sections and boosters one by one."
 	icon = 'icons/obj/vehicle_presses.dmi' // tests/sprites/create_vehicle_presses.py
 	icon_state = "rocket_works"
 	anchored = TRUE
@@ -166,7 +186,7 @@
 	flammable = FALSE
 	not_movable = TRUE
 	not_disassemblable = TRUE
-	var/list/stock = list("steel" = 0, "aluminium" = 0, "copper" = 0, "electronics" = 0, "iridium" = 0)
+	var/list/stock = list("steel" = 0, "aluminium" = 0, "fiberglass" = 0, "titanium" = 0, "copper" = 0, "electronics" = 0, "iridium" = 0)
 	// The sheet it builds, as a design code, and how many of its pieces are built.
 	var/order_code = ""
 	var/built = 0
@@ -196,7 +216,23 @@
 	var/list/parts = list()
 	for (var/key in rocket_works_stock_types())
 		parts += "[stock[key] || 0] [key]"
+	parts += "[stock["titanium"] || 0] titanium"
 	return english_list(parts)
+
+// Purified titanium (feedstock_ores.dm) is poured in from any container.
+/// Pours the titanium in container I into the works' stock for H. Returns TRUE when I held titanium.
+/obj/structure/rocket_works/proc/take_titanium(obj/item/I, mob/living/human/H)
+	if (!I.reagents || !I.reagents.has_reagent("titanium"))
+		return FALSE
+	var/amount = min(round(I.reagents.get_reagent_amount("titanium")), ROCKET_WORKS_STOCK_CAP - (stock["titanium"] || 0))
+	if (amount <= 0)
+		to_chat(H, SPAN_WARNING("\The [src] holds no more titanium."))
+		return TRUE
+	I.reagents.remove_reagent("titanium", amount)
+	I.update_icon()
+	stock["titanium"] = (stock["titanium"] || 0) + amount
+	to_chat(H, SPAN_NOTICE("You pour [amount] units of titanium into \the [src]'s melt pot. Stored: [stock_text()]."))
+	return TRUE
 
 /obj/structure/rocket_works/attackby(obj/item/I, mob/living/human/H)
 	if (busy || !istype(H) || !Adjacent(H))
@@ -204,6 +240,8 @@
 	var/obj/item/ship_draught/sheet = I
 	if (istype(sheet) && sheet.rocket_plan_kind())
 		take_order(H, sheet)
+		return
+	if (istype(I, /obj/item/weapon/reagent_containers) && take_titanium(I, H))
 		return
 	var/obj/item/stack/S = I
 	if (istype(S))
@@ -249,7 +287,7 @@
 		order_code = D.to_code()
 		built = 0
 	log_game("Rocket works: [key_name(H)] set the works at [x],[y],[z] to build [D.name] ([order_code]).")
-	to_chat(H, SPAN_NOTICE("\The [src] will build the [D.name]: [D.stack.len] pieces for [D.costs_text()]."))
+	to_chat(H, SPAN_NOTICE("\The [src] will build the [D.name]: [D.stack.len] pieces[D.boosters ? " and [D.boosters] boosters" : ""] for [D.costs_text()]."))
 	qdel(D)
 	return TRUE
 
@@ -263,10 +301,11 @@
 	var/list/options = list()
 	var/text = "Stored: [stock_text()]."
 	if (D)
-		text += " Building the [D.name]: [built]/[D.stack.len] pieces built."
-		if (built < D.stack.len)
-			var/key = D.stack[built + 1]
-			var/list/P = rocket_plan_pieces()[key]
+		var/list/order = D.build_list()
+		text += " Building the [D.name]: [built]/[order.len] pieces built[D.boosters ? ", boosters last" : ""]."
+		if (built < order.len)
+			var/key = order[built + 1]
+			var/list/P = rocket_section_piece(key)
 			options["Build the next piece: [P["name"]] ([rocket_cost_text(rocket_piece_cost(D, key))])"] = "build"
 		options["Build it again from the first piece"] = "restart"
 	else
@@ -306,10 +345,11 @@
 /// Builds the next piece of the ordered rocket for H if the works hold the materials.
 /obj/structure/rocket_works/proc/build_next(mob/living/human/H)
 	var/datum/rocket_plan/D = order()
-	if (!D || built >= D.stack.len)
+	var/list/order = D ? D.build_list() : list()
+	if (!D || built >= order.len)
 		qdel(D)
 		return null
-	var/key = D.stack[built + 1]
+	var/key = order[built + 1]
 	var/list/cost = rocket_piece_cost(D, key)
 	var/list/short = list()
 	for (var/material in cost)
@@ -330,7 +370,7 @@
 	icon_state = initial(icon_state)
 	busy = FALSE
 	var/turf/T = output_turf()
-	if (QDELETED(src) || !done || !T || order_code != D.to_code() || D.stack[built + 1] != key)
+	if (QDELETED(src) || !done || !T || order_code != D.to_code() || built >= order.len || order[built + 1] != key)
 		qdel(D)
 		return null
 	for (var/material in cost)
@@ -339,14 +379,14 @@
 			return null
 	for (var/material in cost)
 		stock[material] -= cost[material]
-	var/list/P = rocket_plan_pieces()[key]
+	var/list/P = rocket_section_piece(key)
 	var/obj/structure/rocket_section/S = new(T, key, P["framed"] ? D.frame : null)
 	built++
-	visible_message(SPAN_NOTICE("\The [src] rolls out \a [S] ([built]/[D.stack.len])."))
+	visible_message(SPAN_NOTICE("\The [src] rolls out \a [S] ([built]/[order.len])."))
 	qdel(D)
 	return S
 
-/// Unloads all stocked materials from the works onto the floor as stacks.
+/// Unloads all stocked materials from the works onto the floor as stacks. Titanium stays melted in.
 /obj/structure/rocket_works/proc/unload()
 	var/list/types = rocket_works_stock_types()
 	for (var/key in types)
@@ -434,6 +474,10 @@
 	var/datum/rocket_plan/D = plan()
 	if (!D)
 		return "Use a rocket sheet on \the [src] first, so it knows what to stack."
+	if (S.piece == "B")
+		. = booster_refusal(user, S, D)
+		qdel(D)
+		return
 	var/list/have = mounted()
 	var/i = have.len + 1
 	if (i > D.stack.len)
@@ -461,6 +505,28 @@
 		return column.z == z ? "Bring \the [S] beside \the [src]." : "That section belongs on a higher storey: hoist it to a platform beside the rocket on the level above and mount it from there."
 	if (user && (user.z != column.z || get_dist(user, S) > 1 || user.incapacitated()))
 		return "Stand beside \the [S] to mount it."
+	if (S.anchored || S.pulledby && S.pulledby != user)
+		return "Someone else is holding \the [S]."
+	return null
+
+// Boosters strap on beside the first stage, from the stand's own level, once
+// the bottom engine stands on the stand.
+/// Returns a text reason user cannot strap booster S onto plan D's rocket, or null.
+/obj/structure/rocket_stand/proc/booster_refusal(mob/living/human/user, obj/structure/rocket_section/S, datum/rocket_plan/D)
+	if (!D.boosters)
+		return "The [D.name] takes no strap-on boosters."
+	var/obj/structure/crewed_lander/modular_rocket/R = rocket()
+	if (!R || !R.sections().len)
+		return "Mount the bottom engine first: boosters strap on beside the first stage."
+	if (R.boosters_mounted().len >= D.boosters)
+		return "All [D.boosters] boosters of the [D.name] are strapped on."
+	var/reason = S.mount_refusal()
+	if (reason)
+		return reason
+	if (S.z != z || get_dist(S, src) > 1)
+		return "Bring \the [S] beside \the [src]: boosters strap on from the pad."
+	if (user && (user.z != z || get_dist(user, S) > 1 || user.incapacitated()))
+		return "Stand beside \the [S] to strap it on."
 	if (S.anchored || S.pulledby && S.pulledby != user)
 		return "Someone else is holding \the [S]."
 	return null
@@ -500,14 +566,18 @@
 	if (S.pulledby)
 		S.pulledby.stop_pulling()
 	S.forceMove(R)
-	var/list/have = R.sections()
-	var/turf/column = storey_turf(rocket_storey_of(D, have.len))
-	if (column && column.z != z && !(locate(/obj/structure/rocket_storey) in column))
-		new /obj/structure/rocket_storey(column)
+	if (S.piece == "B")
+		if (user)
+			user.visible_message(SPAN_NOTICE("[user] straps \the [S] on beside the first stage ([R.boosters_mounted().len]/[D.boosters] boosters)."))
+	else
+		var/list/have = R.sections()
+		var/turf/column = storey_turf(rocket_storey_of(D, have.len))
+		if (column && column.z != z && !(locate(/obj/structure/rocket_storey) in column))
+			new /obj/structure/rocket_storey(column)
+		if (user)
+			user.visible_message(SPAN_NOTICE("[user] mounts \the [S] on the rocket ([have.len]/[D.stack.len])."))
 	R.refresh()
-	if (user)
-		user.visible_message(SPAN_NOTICE("[user] mounts \the [S] on the rocket ([have.len]/[D.stack.len])."))
-	if (have.len >= D.stack.len)
+	if (R.complete())
 		visible_message(SPAN_NOTICE("The [D.name] stands complete on \the [src]. Load its propellant and check it with the launch planner."))
 	qdel(D)
 	return TRUE
@@ -547,23 +617,54 @@
 		to_chat(H, SPAN_NOTICE("Use a rocket sheet on \the [src] to stack that rocket here."))
 		return
 	var/list/have = mounted()
+	var/obj/structure/crewed_lander/modular_rocket/R = rocket()
+	var/strapped = R ? R.boosters_mounted().len : 0
 	var/list/options = list("Launch planner" = "planner")
 	if (have.len)
 		options["Take down the top section"] = "down"
+	if (strapped)
+		options["Take off a booster"] = "booster"
 	var/next = have.len < D.stack.len ? D.stack[have.len + 1] : null
 	var/list/P = next ? rocket_plan_pieces()[next] : null
-	var/text = "[D.name]: [have.len]/[D.stack.len] pieces mounted.[P ? " Next: [P["name"]], on storey [rocket_storey_of(D, have.len + 1)]." : " It is complete."]"
+	var/text = "[D.name]: [have.len]/[D.stack.len] pieces mounted.[P ? " Next: [P["name"]], on storey [rocket_storey_of(D, have.len + 1)]." : (strapped >= D.boosters ? " It is complete." : "")]"
+	if (D.boosters)
+		text += " Boosters: [strapped]/[D.boosters] strapped on beside the first stage."
 	var/choice = WWinput(H, text, name, "Cancel", options + list("Cancel"))
 	if (QDELETED(src) || !Adjacent(H) || !(choice in options))
 		qdel(D)
 		return
 	switch (options[choice])
 		if ("planner")
-			var/obj/structure/crewed_lander/modular_rocket/R = rocket()
+			R = rocket()
 			to_chat(H, R ? R.planner_text() : D.summary_text())
 		if ("down")
 			take_down(H)
+		if ("booster")
+			take_off_booster(H)
 	qdel(D)
+
+// Takes one strap-on booster off and sets it down beside the stand.
+/// Takes a booster off the stand's rocket for H. Returns the booster section, or null.
+/obj/structure/rocket_stand/proc/take_off_booster(mob/living/human/H)
+	var/obj/structure/crewed_lander/modular_rocket/R = rocket()
+	var/list/strapped = R ? R.boosters_mounted() : list()
+	if (!strapped.len)
+		return null
+	var/turf/drop = null
+	for (var/d in cardinal)
+		var/turf/T = get_step(src, d)
+		if (T && !T.density && ledge_landing_clear(T))
+			drop = T
+			break
+	if (!drop)
+		if (H)
+			to_chat(H, SPAN_WARNING("There is no clear floor beside \the [src] to set the booster down on."))
+		return null
+	var/obj/structure/rocket_section/S = strapped[strapped.len]
+	S.forceMove(drop)
+	if (H)
+		to_chat(H, SPAN_NOTICE("You take \the [S] off the rocket."))
+	return S
 
 // Takes the top section off and sets it down beside the column on its level.
 /// Takes the top section off the stand's rocket for H. Returns the section, or null.
@@ -575,6 +676,10 @@
 		return null
 	var/list/have = R.sections()
 	if (!have.len)
+		qdel(D)
+		return null
+	if (have.len == 1 && R.boosters_mounted().len)
+		to_chat(H, SPAN_WARNING("Take the boosters off before the bottom engine comes down."))
 		qdel(D)
 		return null
 	var/obj/structure/rocket_section/S = have[have.len]
@@ -638,16 +743,24 @@
 /obj/structure/crewed_lander/modular_rocket/proc/plan()
 	return plan_code ? rocket_plan_from_code(plan_code) : null
 
-/// Returns the rocket sections inside this rocket.
+/// Returns the stack sections inside this rocket, from the pad up (boosters are not in the stack).
 /obj/structure/crewed_lander/modular_rocket/proc/sections()
 	. = list()
 	for (var/obj/structure/rocket_section/S in contents)
-		. += S
+		if (S.piece != "B")
+			. += S
 
-/// Returns TRUE when every section in the plan has been mounted.
+/// Returns the strap-on booster sections on this rocket.
+/obj/structure/crewed_lander/modular_rocket/proc/boosters_mounted()
+	. = list()
+	for (var/obj/structure/rocket_section/S in contents)
+		if (S.piece == "B")
+			. += S
+
+/// Returns TRUE when every stack section and every booster in the plan has been mounted.
 /obj/structure/crewed_lander/modular_rocket/proc/complete()
 	var/datum/rocket_plan/D = plan()
-	. = D && sections().len >= D.stack.len
+	. = D && sections().len >= D.stack.len && boosters_mounted().len >= D.boosters
 	qdel(D)
 
 // Seats, hold and tank follow what is mounted.
@@ -684,6 +797,9 @@
 	var/list/have = sections()
 	if (have.len < D.stack.len)
 		lines += "<span class='warning'>[D.stack.len - have.len] piece\s still to mount.</span>"
+	var/strapped = boosters_mounted().len
+	if (strapped < D.boosters)
+		lines += "<span class='warning'>[D.boosters - strapped] booster\s still to strap on.</span>"
 	for (var/obj/structure/rocket_section/S in have)
 		var/reason = S.mount_refusal()
 		if (reason)
@@ -710,7 +826,7 @@
 		return "\The [src] has no sheet."
 	. = null
 	if (!complete())
-		. = "\The [src] is not finished: mount every section first."
+		. = "\The [src] is not finished: mount every section and booster first."
 	else
 		for (var/obj/structure/rocket_section/S in sections())
 			var/reason = S.mount_refusal()

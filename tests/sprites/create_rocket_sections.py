@@ -26,9 +26,11 @@ light at the upper left:
   section_b      strap-on solid booster: a slim white round with a red nose
                  (boosters are only a count today; drawn for later use)
 
-The framed pieces come in both frames: section_t_s and section_d_s in steel
-(the plain section_t and section_d are the same pictures), section_t_a and
-section_d_a in bright aluminium.
+The framed pieces come in every frame material: section_t_s and section_d_s in
+steel (the plain section_t and section_d are the same pictures), section_t_a
+and section_d_a in bright aluminium, section_t_t and section_d_t in titanium
+(a blue-violet gunmetal with heat-tinted welds) and section_t_c and section_d_c in
+composite (a charcoal lay-up with a woven surface and no stringers).
 
   launch_stand   a steel launch mount flat on the ground: a deck of plate
                  around an opening over the flame trench, four yellow
@@ -75,7 +77,28 @@ CORK = [(220, 206, 176), (190, 174, 144), (158, 142, 116), (122, 108, 90), (90, 
 CHAR = [(140, 104, 84), (108, 76, 62), (82, 56, 48), (60, 40, 38), (42, 28, 30)]
 # toolbox enamel
 BOX = [(232, 96, 76), (196, 62, 52), (150, 42, 42), (106, 30, 36)]
-RAMPS = {'s': STEEL, 'a': ENV}
+# frame titanium: a blue-violet gunmetal with a warm glint, its welds
+# heat-tinted straw, purple and blue
+TITAN = [(206, 196, 184), (150, 152, 170), (108, 112, 136), (76, 78, 104), (52, 52, 76)]
+HEAT = [(196, 156, 100), (132, 100, 144), (84, 106, 164)]
+# frame composite: a matte charcoal lay-up; WEAVE is the lighter tow of its cloth
+CARBON = [(104, 108, 114), (70, 73, 80), (48, 50, 57), (34, 36, 42), (24, 25, 31)]
+RAMPS = {'s': STEEL, 'a': ENV, 't': TITAN, 'c': CARBON}
+FRAMES = ('s', 'a', 't', 'c')
+FRAME_NAMES = {'s': 'steel', 'a': 'aluminium', 't': 'titanium', 'c': 'composite'}
+
+
+def weave(x, y, nx, ramp):
+    """The cloth of a composite lay-up: a twill of lighter tows over the body."""
+    c = shade(nx, ramp)
+    if (x + y) % 4 == 0 or (x - y) % 4 == 1:
+        return shade(max(-0.6, nx - 0.5), ramp) if nx > -0.5 else ramp[1]
+    return c
+
+
+def heat(nx):
+    """A heat-tinted titanium weld: straw in the light, purple, then blue."""
+    return HEAT[0] if nx < -0.1 else HEAT[1] if nx < 0.45 else HEAT[2]
 
 
 def shade(nx, ramp):
@@ -231,6 +254,12 @@ def tank(frame='s'):
     f = Frame()
 
     def bands(x, y, nx, c):
+        if frame == 'c':                     # wound in one piece: cloth, two joints
+            if y in (9, 26):
+                return ramp[4] if nx > 0.3 else ramp[3]
+            return weave(x, y, nx, ramp)
+        if frame == 't' and y in (9, 18, 26):
+            return heat(nx)
         if y in (9, 18, 26):                 # weld bands
             return shade(min(1.0, nx + 0.45), ramp)
         if frame == 's' and y in (10, 19) and nx < 0.3:
@@ -246,6 +275,8 @@ def tank(frame='s'):
             if abs(x - CX) <= r:
                 nx = (x - CX) / 11.6
                 c = shade(nx - 0.12 * (6 - y), ramp)
+                if frame == 'c':
+                    c = weave(x, y, nx - 0.12 * (6 - y), ramp)
                 f.put(x, y, c)
     f.rect(14, 1, 17, 1, IRON[1])            # the vent valve
     f.pts(IRON[0], (14, 1))
@@ -256,6 +287,12 @@ def tank(frame='s'):
         for x in range(4, 28):
             if (x, 22) in f.px:
                 f.put(x, 22, HAZ_Y[0] if (x // 2) % 2 == 0 else HAZ_K)
+    elif frame == 't':
+        pass                                 # bare metal: the welds are its marking
+    elif frame == 'c':
+        for x in range(4, 28):
+            if (x, 22) in f.px:
+                f.put(x, 22, WHITE[1] if x < 14 else WHITE[3] if x < 22 else WHITE[4])
     else:
         for x in range(4, 28):
             if (x, 22) in f.px:
@@ -270,6 +307,10 @@ def decoupler(frame='s'):
     def seam(x, y, nx, c):
         if y == 24 - int(round(1.6 * (1.0 - nx * nx) ** 0.5)) + 2:
             return HAZ_K                     # the separation plane
+        if frame == 'c':
+            return weave(x, y, nx, ramp)
+        if frame == 't' and y == 27 + int(round(1.6 * (1.0 - nx * nx) ** 0.5)):
+            return heat(nx)                  # the heat-tinted foot weld
         return c
     body(f, 18, 27, 12.6, 12.6, ramp, sag=1.6, band=seam)
     cap(f, 18, 12.6, 4.2, [ramp[0], ramp[1], ramp[2]], well=(DARK[0], DARK[2]))
@@ -744,7 +785,7 @@ def states():
     """[(state, image)] in sheet order."""
     out = [('section_' + key, draw()) for key, draw in SECTIONS]
     for key, draw in FRAMED.items():
-        for frame in ('s', 'a'):
+        for frame in FRAMES:
             out.append(('section_%s_%s' % (key, frame), draw(frame)))
     out.append(('launch_stand', launch_stand()))
     out.append(('overhaul_kit', overhaul_kit()))
@@ -840,8 +881,8 @@ def preview(path, scale=6):
         gx, gy = pad + (i % cols) * cell, top + (i // cols) * (label + cell)
         key = name[8:9] if name.startswith('section_') else ''
         draw.text((gx, gy), 'AFTER ' + name, fill=(230, 230, 230, 255))
-        draw.text((gx, gy + 12), NAMES.get(key, '') + (' (steel)' if name.endswith('_s') else
-                                                      ' (aluminium)' if name.endswith('_a') else ''),
+        framed = name[9:10] == '_' and name[8:9] in FRAMED
+        draw.text((gx, gy + 12), NAMES.get(key, '') + (' (%s)' % FRAME_NAMES[name[10:]] if framed else ''),
                   fill=(160, 170, 180, 255))
         ground = GROUNDS[1] if name == 'launch_stand' else GROUNDS[0]
         tile = Image.new('RGBA', (big, big), ground)

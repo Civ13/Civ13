@@ -78,6 +78,24 @@ var/rocket_runtime_error = FALSE
 	rocket_check(steel_sat.supports(ROCKET_LEG_ORBIT), "steel frame lifts a small probe to orbit ([rocket_legs_text(steel_sat)])")
 	rocket_check(steel_crew.costs()["steel"] > crew.costs()["steel"] && !steel_crew.costs()["aluminium"] && crew.costs()["aluminium"], "aluminium frames take aluminium in place of steel")
 
+	// ---- Titanium and composite: lighter frames from their own stock ----
+	var/datum/rocket_plan/ti_crew = rocket_plan_make("titanium crew", "t", 0, "ETTTDVTXCRM")
+	var/datum/rocket_plan/al_crew = rocket_plan_make("aluminium crew", "a", 0, "ETTTDVTXCRM")
+	var/datum/rocket_plan/cf_crew = rocket_plan_make("composite crew", "c", 0, "ETTTDVTXCRM")
+	rocket_check(ti_crew.total_mass() < al_crew.total_mass() && cf_crew.total_mass() < ti_crew.total_mass(), "titanium is lighter than aluminium and composite lighter still ([ti_crew.total_mass()], [al_crew.total_mass()], [cf_crew.total_mass()])")
+	rocket_check(ti_crew.total_dv(0) > al_crew.total_dv(0), "a lighter frame carries the same rocket farther")
+	var/list/ti_cost = ti_crew.costs()
+	var/list/cf_cost = cf_crew.costs()
+	rocket_check(ti_cost["titanium"] && !ti_cost["aluminium"] && cf_cost["fiberglass"] && !cf_cost["aluminium"], "titanium frames take titanium and composite frames fiberglass ([json_encode(ti_cost)], [json_encode(cf_cost)])")
+	rocket_check(ti_cost["titanium"] < al_crew.costs()["aluminium"], "a titanium frame takes less of its stock than aluminium")
+	rocket_check(!rocket_report_has(ti_crew, DESIGN_ERROR, "frame") && rocket_report_has(cf_crew, DESIGN_ERROR, "composite frame"), "titanium frames build from 1969, composite ones not yet")
+	var/datum/rocket_plan/read_ti = rocket_plan_from_code(ti_crew.to_code())
+	rocket_check(read_ti && read_ti.frame == "t" && rocket_plan_from_code(cf_crew.to_code()), "titanium and composite frames read back from their codes")
+	rocket_check(rocket_frame_wear("t") < 1 && rocket_frame_wear("c") > 1 && rocket_frame_wear("a") == 1, "titanium wears less on a flight back and composite more")
+	var/datum/rocket_plan/strapped = rocket_plan_make("strapped", "a", 4, "ETQ")
+	var/list/order = strapped.build_list()
+	rocket_check(order.len == 7 && order[4] == "B" && order[7] == "B" && strapped.costs()["steel"] == 30 + 4 * ROCKET_BOOSTER_STEEL, "the works builds the boosters after the stack for [ROCKET_BOOSTER_STEEL] steel each ([jointext(order, "")])")
+
 	// ---- Boosters: lift off the pad, not much farther ----
 	var/datum/rocket_plan/bare = rocket_plan_make("no boosters", "a", 0, "EETTTTDVTTTKK")
 	rocket_check(!bare.supports(ROCKET_LEG_ORBIT), "two cargo bays need boosters ([rocket_legs_text(bare)])")

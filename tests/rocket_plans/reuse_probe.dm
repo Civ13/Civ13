@@ -144,6 +144,14 @@ var/ru_runtime_error = FALSE
 	F.refresh()
 	var/list/recs = F.flyback_records()
 	ru_check(recs.len == 8, "the first stage's seven sections and its decoupler fly back ([recs.len])")
+	// The frame sets how hard the flight back wears its sections.
+	var/turf/pad_t = locate(40, 40, 1)
+	rocket_flyback_land(pad_t, list(list("T", "a", 100, 0), list("T", "t", 100, 0), list("T", "c", 100, 0)))
+	var/list/worn = list()
+	for (var/obj/structure/rocket_section/S in range(8, pad_t))
+		if (S.piece == "T")
+			worn[S.frame] = S.condition
+	ru_check(worn["a"] == 80 && worn["t"] == 90 && worn["c"] == 70, "a flyback wears aluminium 20, titanium 10 and composite 30 ([json_encode(worn)])")
 	map.ordinal_age = 7
 
 /proc/ru_run()
