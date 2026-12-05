@@ -48,9 +48,14 @@ var/ground_runtime_error = FALSE
 	ground_check(istype(car), "the workshop builds a car")
 	if (!istype(car))
 		return
-	for (var/obj/item/vehicle_key/K in get_turf(workshop))
-		qdel(K)
+	var/obj/item/vehicle_key/source_key = locate() in get_turf(workshop)
+	var/list/key_wire = region_travel_worn_entry(source_key)
+	ground_check(key_wire && source_key.matches(car) && vehicle_key_service.ready_vehicle(car), "the issued key and committed vehicle lock record are distinct and both exist at source")
+	if (source_key)
+		qdel(source_key)
 	qdel(workshop)
+	var/obj/structure/engine/internal/source_engine = car.engine
+	source_engine.fueltank.reagents.add_reagent(source_engine.fuels[1], 30, safety = TRUE)
 	var/frames = ground_frames(car)
 	var/id = car.keyed_vehicle_id
 	ground_check(car.ground_crossing_kind(), "a car crosses by road")
@@ -100,6 +105,28 @@ var/ground_runtime_error = FALSE
 	ground_check(istype(A) && ground_frames(A) == frames && A.keyed_vehicle_id == id, "the car is built whole with its key binding")
 	ground_check(ground_crossing_find("t-1") == A, "the crew can find it by the trip")
 	ground_check(!ground_crossing_build(wire, pivot, "t-2"), "never built on top of another")
+	// Model two independently configured regions with two separate stores.
+	// The same saved vehicle and carried key enter the real receiving codec.
+	var/obj/item/vehicle_key/arrival_key = key_wire ? region_travel_make_worn(key_wire[1], key_wire[2], pivot) : null
+	if (ground_check(arrival_key && arrival_key.matches(A), "the worn-item codec preserves the original vehicle key"))
+		arrival_key.forceMove(H)
+		var/datum/extraction_account_store/source_store = vehicle_key_service.store
+		var/datum/extraction_account_store/destination_store = new
+		destination_store.root = "data/ground_crossing_destination_keys/"
+		var/obj/structure/engine/internal/arrived_engine = A.engine
+		ground_check(arrived_engine?.key_axis == A && A.key_access(H), "positive control: the rebuilt vehicle recognizes its key when the committed record is available")
+		vehicle_key_service.store = destination_store
+		try
+			arrived_engine?.turn_on(H)
+			ground_check(arrival_key.matches(A) && !A.key_access(H) && !arrived_engine?.on, "the same key cannot start the arrived vehicle without the destination lock record")
+		catch (var/exception/e)
+			vehicle_key_service.store = source_store
+			throw e
+		vehicle_key_service.store = source_store
+		arrived_engine?.turn_on(H)
+		ground_check(arrived_engine?.on, "positive control: normal ignition works again with the unchanged source store")
+		if (arrived_engine)
+			arrived_engine.on = FALSE
 	// Crew are put aboard (the driver's seat is buckled as a plane's pilot is).
 	var/mob/living/human/ground_crossing_probe/C = new(locate(30, 25, 1))
 	ground_crossing_seat(A, null, list(C))
