@@ -4303,6 +4303,7 @@
 "/mob/living/human:disease_resistance_to": ["kind", "Returns how much resistance this human has built up against disease kind."],
 "/mob/living/human:dive_verb": ["", "Verb that dives from the open sea to the seabed on one breath.", "Dive"],
 "/mob/living/human:divine_beseech": ["", "Ask your god for a favour.", "Beseech"],
+"/mob/living/human:divine_champion_echo": ["", "As Champion, proclaim your god's latest words to everyone in this land.", "Echo your god"],
 "/mob/living/human:divine_leave_avatar": ["", "Let this body go and return to Divine Sight.", "Leave the avatar"],
 "/mob/living/human:do_floor_exercise": ["kind", "Runs one repetition of the floor exercise kind, or ends the exercise when one is already running."],
 "/mob/living/human:do_intimidate": ["mob/living/human/T", "Intimidates T: shows a message, may lower their mood, and startles nearby animals."],

@@ -64,6 +64,7 @@ var/global/list/divine_alert_next = null      // "god|ckey" -> world.time the ne
 		return
 	var/colour = pantheon_colour_hex(key)
 	var/label = divine_label_for(key)
+	divine_voice_remember(key, msg) // divine_trials.dm: the Champion may echo it
 	for (var/mob/living/human/H in human_mob_list)
 		if (QDELETED(H) || !H.client || H.stat == DEAD || divine_book_key(H.divine_patron) != key || H.faith_god_dormant())
 			continue
