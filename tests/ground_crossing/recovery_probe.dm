@@ -187,6 +187,23 @@ var/mob/living/human/ground_audit_rider
 		if (!ground_audit_check(ground_audit_front(A) == 2 && !A.moving && !A.ground_edge_asking, "[label]: an unlinked edge retains its ordinary stop"))
 			return
 
+	var/obj/structure/closet/crate/rover_trailer/trailer
+	var/obj/item/extraction_salvage/trailer_load
+	var/obj/structure/vehicleparts/axis/carrier
+	var/turf/trailer_turf
+	if (retry)
+		trailer_turf = locate(x + 3, 12, 1)
+		trailer = new(trailer_turf)
+		trailer_load = new(trailer)
+		trailer_load.health = 49
+		ground_audit_check(trailer.hitch_to(A), "[label]: fixture attaches a loaded trailer")
+		var/hitch_problem = A.ground_cross("beyond", list("south", 0.5, "beyond"), H)
+		ground_audit_check(hitch_problem == "unhitch the trailer first." && ground_audit_escrows == requests && trailer.hitch == A && trailer.loc == trailer_turf && trailer_load.loc == trailer && trailer_load.health == 49 && A.driver == H && E.on && !length(travel_holds), "[label]: own loaded trailer is refused before holding or altering the original vehicle")
+		trailer.unhitch()
+		ground_audit_check(!A.ground_crossing_refusal(H), "[label]: an unhitched trailer does not block crossing")
+		carrier = new(locate(x + 3, 13, 1))
+		ground_audit_check(trailer.hitch_to(carrier) && trailer.hitch != A, "[label]: another vehicle owns the unrelated trailer")
+
 	var/preflights = ground_audit_build_checks
 	if (!ground_audit_edge(A, actor, label))
 		return
@@ -214,6 +231,8 @@ var/mob/living/human/ground_audit_rider
 	for (var/obj/O in parts)
 		ground_audit_check(QDELETED(O), "[label]: acceptance removes original [O.type]")
 	ground_audit_check(!length(travel_holds), "[label]: acceptance releases the crew and footprint holds")
+	if (retry)
+		ground_audit_check(!QDELETED(carrier) && trailer.hitch == carrier && trailer.loc == trailer_turf && trailer_load.loc == trailer && trailer_load.health == 49, "[label]: accepted retry leaves the unrelated vehicle, hitch and load alone")
 	var/list/driver_payload = length(ground_audit_payloads) == 2 ? region_travel_decode(ground_audit_payloads[1]) : null
 	var/list/rider_payload = length(ground_audit_payloads) == 2 ? region_travel_decode(ground_audit_payloads[2]) : null
 	var/list/manifest = driver_payload?["vehicle"]?["record"]
