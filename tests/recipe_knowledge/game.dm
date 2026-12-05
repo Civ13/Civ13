@@ -414,14 +414,15 @@ var/knowledge_failures = 0
 	var/obj/item/stack/material/woodplank/planks = new(locate(2,3,1))
 	planks.amount = 10
 	var/obj/item/weapon/paper/sheet = new(locate(2,3,1))
-	knowledge_check(!bench.feed_research_supply(sheet, scholar) && !QDELETED(sheet), "supplies must suit the subject's discipline")
+	knowledge_check(bench.feed_research_supply(sheet, scholar) && bench.supply_points("mathematics") == 5 && !bench.supply_points("engineering"), "an engineering assignment can stock paper without treating it as engineering supplies")
 	knowledge_check(bench.feed_research_supply(planks, scholar) && bench.supply_points("engineering") == 20, "wood feeds engineering research")
 	knowledge_check(bench.use_research_supply("iron_tools") == 1 && bench.supply_points("engineering") == 19, "each research tick uses a supply")
 	bench.research_supplies = ""
 	knowledge_check(bench.use_research_supply("iron_tools") == SCHOLAR_UNSUPPLIED_RATE, "without supplies research runs at half speed")
-	knowledge_check(scholar_supply_value(sheet, "mathematics") == 5 && scholar_supply_value(new /obj/item/stack/farming/seeds(locate(2,3,1)), "agriculture") > 0 && !scholar_supply_value(sheet, "medicine"), "each discipline has its own supplies")
+	var/obj/item/weapon/paper/fresh_sheet = new(locate(2,3,1))
+	knowledge_check(scholar_supply_value(fresh_sheet, "mathematics") == 5 && scholar_supply_value(new /obj/item/stack/farming/seeds(locate(2,3,1)), "agriculture") > 0 && !scholar_supply_value(fresh_sheet, "medicine"), "each discipline has its own supplies")
 	knowledge_check(bench.research_lit(), "a lit bench can research")
-	qdel(sheet)
+	qdel(fresh_sheet)
 	qdel(bench)
 
 // Instruments (Val, 2026-11-10): from the Imperial Age a node needs its

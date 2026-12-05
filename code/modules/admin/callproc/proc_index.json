@@ -10720,7 +10720,7 @@
 "/obj/structure/research_bench:copy_chapter_commit": ["mob/living/human/H, obj/item/weapon/book/source, obj/item/weapon/book/dest, node_id, obj/item/weapon/paper/sheet", "Commits a chapter copy by spending H's stamina and a blank sheet, then writing node_id into dest. Returns TRUE on success."],
 "/obj/structure/research_bench:credit_field_work": ["", "Credits any completed field work from people at the bench into the placed book. Returns TRUE when anything was credited."],
 "/obj/structure/research_bench:feed_research_bundle": ["obj/item/weapon/paper_bundle/B, mob/living/human/user, discipline", "Feeds the blank sheets of bundle B from user into the bench's supplies for discipline. Returns TRUE when handled."],
-"/obj/structure/research_bench:feed_research_supply": ["obj/item/W, mob/living/human/user", "Feeds item W from user into the bench's supplies for the assigned subject. Returns TRUE when W was handled."],
+"/obj/structure/research_bench:feed_research_supply": ["obj/item/W, mob/living/human/user", "Deposits W into the bench's shared stock, preferring the selected discipline if it uses W."],
 "/obj/structure/research_bench:field_work_rows": ["mob/living/human/H, node_id", "Builds the interface rows describing node_id's field experiments and their status for H."],
 "/obj/structure/research_bench:has_research_facility": ["node_id", "Returns TRUE when node_id needs no special facility or a working one is near the bench."],
 "/obj/structure/research_bench:has_research_instrument": ["node_id, mob/living/human/researcher = null", "Returns TRUE when node_id needs no instrument, or a suitable instrument is near the bench or in researcher's hands."],

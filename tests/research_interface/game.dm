@@ -309,13 +309,12 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		qdel(hide)
 
 		// Blank sheets usually come clipped in a bundle.
-		var/math_node = null
-		for(var/node_id in research_nodes)
-			if(node_discipline(node_id) == "mathematics")
-				math_node = node_id
-				break
 		var/obj/structure/research_bench/interface_fixture/desk = new(locate(5,5,1))
-		desk.assigned_node = math_node
+		var/mob/living/human/interface_fixture/supply_tester = new(locate(5,4,1))
+		var/obj/item/stack/material/woodplank/stock_planks = new(locate(5,4,1))
+		stock_planks.amount = 3
+		desk.attackby(stock_planks, supply_tester)
+		interface_check(desk.supply_points("engineering") == 6 && QDELETED(stock_planks) && !desk.placed_book() && !desk.assigned_node, "an idle bench takes supplies before a book or subject is chosen")
 		var/obj/item/weapon/paper_bundle/clip = new(locate(5,4,1))
 		for(var/i = 1, i <= 3, i++)
 			var/obj/item/weapon/paper/S = new(clip)
@@ -324,8 +323,41 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		written.info = "a note"
 		clip.pages += written
 		interface_check(bundle_blank_sheets(clip).len == 3, "a bundle's blank sheets are found and written ones are not")
-		interface_check(desk.feed_research_supply(clip, H) && desk.supply_points("mathematics") == 15, "a bundle feeds mathematics research one sheet at a time ([desk.supply_points("mathematics")])")
+		desk.attackby(clip, supply_tester)
+		interface_check(desk.supply_points("mathematics") == 15, "an idle bench preloads mathematics from a bundle ([desk.supply_points("mathematics")])")
 		interface_check(QDELETED(clip) && written.loc == locate(5,4,1), "the written sheet is left when the bundle runs out of blanks")
+		var/obj/item/weapon/book/first_stock_book = new(supply_tester)
+		var/obj/item/weapon/book/second_stock_book = new(supply_tester)
+		desk.book_place(first_stock_book, supply_tester)
+		desk.book_place(second_stock_book, supply_tester)
+		desk.book_try_assign_node(supply_tester, "early_economy")
+		interface_check(desk.assigned_node == "early_economy" && desk.use_research_supply(desk.assigned_node, 3) == 1 && desk.supply_points("engineering") == 6, "mathematics draws only from its own stock")
+		desk.book_try_assign_node(supply_tester, "iron_tools")
+		interface_check(desk.assigned_node == "iron_tools" && desk.use_research_supply(desk.assigned_node) == 1 && desk.supply_points("engineering") == 5 && desk.supply_points("mathematics") == 12, "changing disciplines preserves unused supplies")
+		desk.book_try_assign_node(supply_tester, "basic_tools")
+		interface_check(desk.assigned_node == "basic_tools" && desk.use_research_supply(desk.assigned_node) == 1 && desk.supply_points("engineering") == 4, "subjects in the same discipline use the same stock")
+		desk.book_try_assign_node(supply_tester, "early_economy")
+		interface_check(desk.assigned_node == "early_economy" && desk.use_research_supply(desk.assigned_node) == 1 && desk.supply_points("mathematics") == 11, "switching back uses the original reserves")
+		var/saved_stock = desk.research_supplies
+		desk.book_swap(supply_tester)
+		interface_check(desk.placed_book() == second_stock_book && desk.research_supplies == saved_stock, "swapping the research book leaves the bench's stock intact")
+		desk.book_take(supply_tester, 1)
+		interface_check(desk.placed_book() == first_stock_book && desk.research_supplies == saved_stock, "taking the research book preserves stock on the bench")
+		interface_check("research_supplies" in desk.get_saved_vars(), "the bench's supply ledger is included in its saveable fields")
+		desk.research_supplies = "engineering=[SCHOLAR_SUPPLY_CAP - 3]"
+		var/obj/item/stack/material/woodplank/overflow_planks = new(locate(5,4,1))
+		overflow_planks.amount = 3
+		desk.assigned_node = null
+		desk.attackby(overflow_planks, supply_tester)
+		interface_check(overflow_planks.amount == 2 && desk.supply_points("engineering") == SCHOLAR_SUPPLY_CAP - 1, "loading a near-full shelf leaves excess units in the original stack")
+		desk.attackby(overflow_planks, supply_tester)
+		interface_check(overflow_planks.amount == 2, "the bench does not destroy a unit it cannot fully store")
+		desk.research_supplies += ";mathematics=[SCHOLAR_SUPPLY_CAP - 3]"
+		var/obj/item/weapon/paper_bundle/excess_clip = new(locate(5,4,1))
+		var/obj/item/weapon/paper/extra_sheet = new(excess_clip)
+		excess_clip.pages += extra_sheet
+		desk.attackby(excess_clip, supply_tester)
+		interface_check(!QDELETED(extra_sheet) && extra_sheet.loc == excess_clip && desk.supply_points("mathematics") == SCHOLAR_SUPPLY_CAP - 3, "preloading never destroys a sheet that does not fit")
 		var/obj/structure/printingpress/press = new(locate(6,6,1))
 		var/obj/item/weapon/paper_bundle/stack = new(locate(6,5,1))
 		for(var/i = 1, i <= 2, i++)

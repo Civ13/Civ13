@@ -179,9 +179,14 @@ node's groundwork or in its discipline, in books on bookcases within 3 tiles
 A bench makes no progress in the dark (turf light below 0.3,
 `research_lit`). Each research tick uses one supply point for the subject's
 discipline; with none, research runs at half speed (`use_research_supply`).
-Using a supply on the bench stores points, up to 200 per discipline, saved on
-the bench as `research_supplies` text (`discipline=points;...`, validated on
-read). Supplies by discipline (`scholar_supply_value`): blank paper or
+Use supplies on the bench even before placing a book or choosing a subject.
+Examine the bench to see all its supplies, not just the selected discipline's.
+Unused supplies stay at the desk when you change subjects or books. Materials
+that match several disciplines go to a compatible selected subject first, or
+to a compatible shelf with room. Any units or sheets that do not fit stay with
+the original stack or bundle. The bench keeps up to 200 points per discipline
+as saved `research_supplies` text (`discipline=points;...`, validated on read).
+Supplies by discipline (`scholar_supply_value`): blank paper or
 parchment for Basic Mathematics, material stacks for Engineering, ore or glass
 for Natural Science, medical stacks or grown herbs for Medicine, seeds or
 produce for Agriculture, and ammunition or ammunition parts for Military
