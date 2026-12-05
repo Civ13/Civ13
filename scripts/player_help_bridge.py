@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'db99d1366d52341c2d554ef0cbcb7d5168fb42dd'
+WIKI_REVIEWED_REVISION = '9bd195f7bd23b68d1a024d82de51807343f9afe2'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -222,7 +222,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Resins_and_Fabrics.md': ('f58893457eddd89d4cdfedbebf97fe6a31f2f7a77e285609981cd42f7a3464d5', 'resin resins pitch tar turpentine rubber latex silk silkworm fabric fabrics waxed cloth oilcloth laminate'),
     'guides/Guide_to_Space_Stations.md': ('f44dadcb5a28d118252a5c08200a4096a1f1aa543f8eae3336ec162c5bcae3c9', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
     'guides/Guide_to_Underwater_Bases.md': ('099f7b05693e16008ab5ceaa750df12311b04dc568fa52f8106f78a91e1a79b6', 'underwater base bases seabed habitat moon pool bilge pump flooding flood marker buoy seabed works subsea cable gland landing station'),
-    'guides/Guide_to_Rockets.md': ('5ae16c545f69de2b2d909cc311f3f1c40ada316420185d5d7fd5e2866ce4ac53', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
+    'guides/Guide_to_Rockets.md': ('66f69544561dbb054c049c7b8a41fe2680c49762529f1dc2566fc8eae745cceb', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
     'guides/Guide_to_Tool_Materials.md': ('f8376edaf9a5ef514db91d89b74e7a7bf1edfb3172803f2e9e4a207c091f1747', 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks'),
     'guides/Guide_to_Trapping.md': ('fc6cef498c71f3f42acbab1129fb66817fbb6e7c6c022f14244ed993d343839a', 'trapping trap traps snare snares deadfall fish weir pit trap rabbit fox catch'),
     'guides/Guide_to_Travel.md': ('59f802e8ad6afbf0a4c0f44f36433015a6b255772234607414370753aafe15f9', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
