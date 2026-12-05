@@ -32,8 +32,15 @@ A hammer takes a dugout (6 wood) or an outrigger (8 wood, 3 rope, her sail, engi
 
 ## Sail
 
-A small sail (cloth or wool, now on Oared Ships) used on her steps a mast: `mast`, `sail_path` (the
-sail given back by the Strike Mast verb or by taking her apart). The steerer's Set or Furl Sail verb
+Flax linen is the standard early sailcloth; no cotton crop is required. Ret flax
+in a retting trough (two flax per retted fabric) or follow the
+[flax comb route](flax-processing.md). Weave the retted fabric on a loom, then
+select **small cloth sail** on a stack of 15 cloth with **Oared Ships** unlocked.
+The same trough accepts hemp instead. The loom's finished cloth works whether
+it came from flax, hemp, or cotton; the separate wool and tarred sails still work.
+
+Using a small sail on the canoe steps a mast. The canoe keeps the type of sail
+fitted and returns that type when you use **Strike Mast** or dismantle the canoe. The steerer's Set or Furl Sail verb
 toggles `sail_set`. Set, `step_delay()` takes the lower of the paddle's pace and
 `sail_step_time(src, heading)` (naval/points_of_sail.dm), so the wind only ever helps.
 

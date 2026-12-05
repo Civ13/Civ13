@@ -390,6 +390,8 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 
 /datum/crafting_atlas_reference/proc/description_reference(resource_id, description)
 	switch (resource_id)
+		if ("/obj/item/sail")
+			return inline_reference(description, "retted fabric", "/material/rettedfabric")
 		if ("/obj/item/weapon/storage_pit_lining")
 			return inline_reference(description, "storage pit", "/obj/structure/storage_container/storage_pit")
 		if ("/obj/item/weapon/flint", "/material/wood/piece", "/obj/item/stack/material/wood_piece")
