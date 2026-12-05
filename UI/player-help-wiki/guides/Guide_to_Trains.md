@@ -1083,15 +1083,17 @@ Where one land carries on into the next (see [Walking to a neighbouring land](Gu
 1. Lay **straight** track right up to the edge of the map, on the stretch of edge that leads into the other land.
 2. Someone in the other land lays track up to its own edge, close to where a walker from your side would come out (within about two dozen tiles). The rail at the edge must point straight inland, and from there the line needs at least one connected rail tile for each section of your train. It can bend, follow a wide curve or run through a switch (the way the switch is set), as long as nothing stands on the track or the tiles beside it.
 3. Drive the train **forward**, front car first, to the end of your line with the throttle open. There is no prompt: if the player who opened the throttle is still awake and aboard, the train carries on over the edge by itself. Otherwise it stays at the edge.
-4. Everyone aboard is held still while the train leaves, and it comes out on the other land's line: its last car just inside the edge, each car following the track and standing still, with each rider back where they stood.
+4. Everyone aboard is held still while the train leaves, and it comes out on the other land's line: its last car just inside the edge, each car following the track and standing still, with each rider back where they stood and seated riders back in their seats. An engine that was running is running again if it can start where it stands (fuel, boiler water, or a live overhead wire for an electric engine), and it keeps its set route.
+
+Hand cars, chaldron wagons and the light armored locomotive can cross as well as ordinary engines and cars.
 
 If no line meets yours on the far side, or it is too short, the driver is told before anything leaves. Everyone aboard goes, or nobody does: a train that cannot leave stays where it stood, with everyone still on it.
 
 A train cannot drive on while:
 
 - it is still moving, or it is backing up with its rear car first
-- any car faces the wrong way, is off the rails, or stands on a curve or switch (the whole train must be on straight track)
-- an animal, a body or something the train cannot carry over is aboard (crates, loose items, benches, tables, booths, brake wheels, hopper levers and tank valves can go)
+- its front car is coupled back to front, any car is off the rails, or any car stands on a curve or switch (the whole train must be on straight track)
+- an animal, a body or something the train cannot carry over is aboard (crates, closets and lockers with what is in them, loose items, what is in a storage wagon, benches, tables, booths, brake wheels, hopper levers and tank valves can go)
 - someone aboard is logged out, playing as a guest, unconscious, restrained or riding a mount
 
 Riders take what they wear and carry, as with any other trip (see [What you can take](Guide_to_Travel.md#what-you-can-take)).
