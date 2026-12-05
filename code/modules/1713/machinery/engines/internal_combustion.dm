@@ -135,6 +135,9 @@
 		if (user)
 			to_chat(user, SPAN_WARNING(refusal))
 		return
+	// A car starts from its battery, or by hand crank (vehicle_electrics.dm).
+	if (!vehicle_starter(user) || on)
+		return
 	if (user)
 		visible_message("[user] turns the [src] on.","You turn the [src] on.")
 		on = TRUE

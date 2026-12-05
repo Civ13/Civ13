@@ -50,3 +50,16 @@ Plain walls (`c_wall`, `c_thin`), doors (`c_door`, `c_windoweddoor`) and glass
   tank (`fuel_leak`), worn wheels and tracks (`wheel_worn`, `track_worn`,
   four directions, drawn on the wheel below 60) and a jacked corner.
 - Probe: `tests/vehicle_body_parts/probe.dm`.
+
+## Part 3: battery, hand crank, headlights and jacks
+
+`code/modules/1713/machinery/modular_vehicles/vehicle_electrics.dm`; probe `tests/vehicle_electrics/probe.dm`.
+
+Cars and heavy vehicles (not planes, and not rovers, whose electric drive runs off its own pack):
+
+- **Battery.** Every vehicle comes with a full one (`axis.battery_charge`, 0-100, -1 when taken out). A start draws 10; each tile driven with the engine running puts back 0.4, less 0.05 per lit headlight. With no battery or under 10 charge the engine starts by hand crank: the user must stand next to the engine (or start it there with an empty hand), crank for 3 s, and it catches 65% of the time. A wrench on the engine's frame takes the battery out with its charge; hold a battery with a wrench in the other hand to fit one. Recipe: car battery (3 steel, Electricity).
+- **Headlights.** Bolt onto a frame on the front row (no frame of the same vehicle ahead of it). They light while the engine runs and the battery holds charge, and only hits smash them (20% per hit on that frame). A smashed one is cleared with a wrench as broken glass. Recipe: headlight (1 glass, Automobiles). The design check for lamps counts headlights.
+- **Jacks.** Use a screw jack (8 s, Automobiles) or hydraulic jack (3 s, Assembly Line) on a frame with a wheel or track. A jacked vehicle cannot drive. A wrench on a jacked frame takes the wheel or track off (6 s) or lowers the jack. Putting a wheel on an empty corner (drag it onto the frame) needs no jack, and an engine still goes into an empty bay by dragging it there.
+- **Wrench menu.** With several jobs on one frame, the wrench asks which: take off the wheel, lower the jack, unbolt or clear the headlight, take out the battery, or unbolt a door, window or panel (part 2). A locked vehicle is worked on only from inside.
+
+Hooks: `turn_on()` asks `vehicle_starter()` after the fuel checks; engine `update_icon()` calls `refresh_vehicle_lights()`; `do_vehicle_check()` stops on `jacked_frame()`; `wear_running_gear()` calls `charge_battery_tile()`; `parts_hit()`, `parts_attackby()` and `condition_examine()` call the `electrics_` procs; the frame's `update_icon()` calls `add_electrics_overlays()` (states `headlight_on`, `headlight_off`, `headlight_smashed`, 4 dirs, and `jacked`).

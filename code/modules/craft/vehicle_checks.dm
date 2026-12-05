@@ -85,4 +85,6 @@
 	for (var/obj/structure/vehicleparts/frame/F in S.frames)
 		if (locate(/obj/structure/lamp/lamp_small/tank) in get_turf(F))
 			return
-	R.note("It has no lamp: at night the driver sees no further than anyone else. Stand a vehicle lamp on a frame.")
+		if (F.headlight > 0)
+			return
+	R.note("It has no lamp: at night the driver sees no further than anyone else. Stand a vehicle lamp on a frame or bolt a headlight onto the front row.")

@@ -132,6 +132,13 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 /obj/structure/vehicleparts/axis/proc/do_vehicle_check()
 	if (ground_edge_asking)
 		return FALSE
+	// A corner standing on a jack holds the vehicle still (vehicle_electrics.dm).
+	var/obj/structure/vehicleparts/frame/up = jacked_frame()
+	if (up)
+		visible_message(SPAN_WARNING("\The [name] can't move, it stands on a jack."))
+		moving = FALSE
+		stopmovementloop()
+		return FALSE
 	if (check_engine())
 		if (wheels.len < 4)
 			moving = FALSE

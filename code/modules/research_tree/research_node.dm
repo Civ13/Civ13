@@ -1196,6 +1196,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/vehicle_body_part/door/glazed" = "automobiles",
 		"/obj/item/vehicle_body_part/glass" = "automobiles",
 		"/obj/item/vehicle_body_part/glass/windshield" = "automobiles",
+		"/obj/item/car_battery" = "electricity",
+		"/obj/item/headlight" = "automobiles",
+		"/obj/item/vehicle_jack" = "automobiles",
+		"/obj/item/vehicle_jack/hydraulic" = "assembly_line",
 		// --- irrigation (10) ---
 		"/obj/structure/sluice_gate" = "irrigation",
 		"/obj/structure/retention_pond" = "irrigation",

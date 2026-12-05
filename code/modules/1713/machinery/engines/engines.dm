@@ -159,6 +159,8 @@
 
 /obj/structure/engine/update_icon()
 	..()
+	// Headlights follow the engine (modular_vehicles/vehicle_electrics.dm).
+	refresh_vehicle_lights()
 	// An airframe nose shows its propeller turning while the engine runs.
 	for (var/obj/structure/vehicleparts/frame/car/aircraft/F in loc)
 		F.update_icon()
