@@ -245,17 +245,24 @@
 // The gunner stands at the mount, over the roof: raised while seated, put back when they leave.
 /mob/living/human/var/tmp/gun_mount_old_layer = null
 
+/// Returns the mask state that hides this human below a roof gun mount's hatch, or null.
+/mob/living/human/proc/gun_hatch_mask_state()
+	return isnull(gun_mount_old_layer) ? null : "gunner_hatch_mask"
+
 /obj/structure/turret/built/gun_mount/gunner_seat_changed(mob/living/seated, mob/living/left)
 	var/mob/living/human/H = left
 	if (istype(H) && !isnull(H.gun_mount_old_layer))
 		H.layer = H.gun_mount_old_layer
 		H.gun_mount_old_layer = null
+		H.update_fire(1)
 	H = seated
 	// Only through a sunroof: at a rear mount the gunner stands down in the open bed.
 	if (placement == "roof" && istype(H) && (locate(/obj/structure/vehicleparts/frame) in loc))
 		if (isnull(H.gun_mount_old_layer))
 			H.gun_mount_old_layer = H.layer
 		H.layer = dir == NORTH ? GUN_MOUNT_GUNNER_OVER_LAYER : GUN_MOUNT_GUNNER_LAYER
+		// Only the upper body shows above the hatch (gunner_hatch_mask through the water mask, update_icons.dm).
+		H.update_fire(1)
 
 /// Returns the frame a gun mount goes on: the middle frame for a roof mount, else the rear frame nearest the centre line.
 /obj/structure/vehicleparts/axis/proc/mount_frame(placement = "rear")
