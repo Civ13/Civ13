@@ -400,6 +400,8 @@
 	var/harvest_verb = "harvest"
 	var/readyStageMin = 7
 	var/readyStageMax = 10
+	// Keep legacy ripe stages harvestable when loading older saves.
+	// Weather and watering still apply after reaching this range.
 	var/plant = "name" // icon and name control, also harvested product type: /obj/item/weapon/reagent_containers/food/snacks/grown/plant
 	var/sprite_plant = null // Optional existing sprite family for new crops.
 	var/last_growth_sprite = 6 // Keep the last drawn stage visible until the crop ripens.
