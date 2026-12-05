@@ -11,7 +11,7 @@
 		pantheon_god(god)
 	var/list/actions = list("List the pantheon", "Divine log")
 	if (god && !pantheon_god_fallen(god))
-		actions += list("Set my domains", "Set my ethos", "Set my sigil", "Set my colour", "Set a relation", "Hand over my god", "Retire my god")
+		actions += list("Set my domains", "Set my ethos", "Set my sigil", "Set my colour", "Name alerts", "Set a relation", "Hand over my god", "Retire my god")
 	if (check_rights(R_PERMISSIONS, FALSE))
 		actions += list("Hand over a god", "Retire a god", "Restore a god")
 	var/action = input(src, god ? "You play [divine_label_for(god)] ([pantheon_status(god)])." : "You play no god. Set your divine name first.", "Pantheon") as null|anything in actions
@@ -58,6 +58,12 @@
 			var/picked = input(src, field == "ethos" ? "Players see your ethos at altars. Malign gods may still be worshipped." : "Shown to staff and in the god's own windows.", "Pantheon") as null|anything in options
 			if (picked && check_rights(R_ADMIN) && pantheon_set(god, field, picked, ckey))
 				to_chat(src, SPAN_NOTICE("Your [field] is now [picked]."))
+		if ("Name alerts")
+			var/list/row = pantheon_god(god)
+			var/list/modes = list("Off" = "off", "Only when followers say it" = "followers", "When anyone says it" = "all")
+			var/picked = input(src, "Get a quiet line when someone says [row["name"]] aloud or in a prayer? Now: [row["alerts"] ? row["alerts"] : "off"].", "Name alerts") as null|anything in modes
+			if (picked && check_rights(R_ADMIN) && pantheon_set(god, "alerts", modes[picked], ckey))
+				to_chat(src, SPAN_NOTICE("Name alerts: [lowertext(picked)]."))
 		if ("Set a relation")
 			var/list/options = list()
 			for (var/key in pantheon_all_gods())

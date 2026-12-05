@@ -5680,6 +5680,8 @@
 "/mob/observer/ghost:arcane_linger": ["", "Stay close to where your body lies, or stop.", "Linger"],
 "/mob/observer/ghost:divine_lift_sleep_protection": ["", "Remove a logged-off sleeper's protection when a prayer asks for it.", "Lift Sleep Protection"],
 "/mob/observer/ghost:divine_manifest": ["", "Appear to the living around you for half a minute.", "Manifest"],
+"/mob/observer/ghost:divine_pantheon_say_verb": ["", "Speak to the other staff who play gods.", "Pantheon Channel"],
+"/mob/observer/ghost:divine_speak_faithful_verb": ["", "Speak to every follower of your god, in every region.", "Speak to the Faithful"],
 "/mob/observer/ghost:divine_whisper": ["", "Speak to one living person alone, as your god.", "Whisper"],
 "/mob/observer/ghost:follow": ["input in observer_targets_for(usr)+\"Cancel\"", "Ghost verb that follows the chosen mob around.", "Haunt"],
 "/mob/observer/ghost:jumptomob": ["target in observer_targets_for(usr) + \"Cancel\"", "Ghost verb that teleports to the chosen mob.", "Jump to Mob"],

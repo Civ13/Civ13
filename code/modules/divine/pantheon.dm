@@ -143,6 +143,16 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 		.["sigil"] = row["sigil"]
 	if (row["colour"] in pantheon_colours())
 		.["colour"] = row["colour"]
+	if (row["alerts"] in list("followers", "all"))
+		.["alerts"] = row["alerts"]
+	if (islist(row["daily"]))
+		var/list/daily = list()
+		for (var/kind in row["daily"])
+			var/list/used = row["daily"][kind]
+			if (istext(kind) && islist(used) && isnum(used["day"]) && isnum(used["n"]))
+				daily[kind] = list("day" = used["day"], "n" = used["n"])
+		if (daily.len)
+			.["daily"] = daily
 	.["status"] = row["status"] == "fallen" ? "fallen" : "active"
 	for (var/field in list("last_played", "fell_at", "since"))
 		if (isnum(row[field]))
@@ -270,6 +280,42 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 		divine_log_add(key, player, "woke", null, 0, "the god acts again")
 	return TRUE
 
+// The god's colour as hex, gold when none is set.
+/proc/pantheon_colour_hex(god)
+	var/list/row = pantheon_god(god, FALSE)
+	var/list/colours = pantheon_colours()
+	return (row && row["colour"] && colours[row["colour"]]) ? colours[row["colour"]] : colours["gold"]
+
+// ---- Daily limits (counted across regions in the shared file) ----------------
+
+/proc/pantheon_today()
+	return round(world.realtime / PANTHEON_DAY)
+
+/proc/pantheon_daily_count(god, kind)
+	var/list/row = pantheon_god(god, FALSE)
+	if (!row || !islist(row["daily"]))
+		return 0
+	var/list/used = row["daily"][kind]
+	return (islist(used) && used["day"] == pantheon_today()) ? used["n"] : 0
+
+// Counts one use of kind today. FALSE (and nothing counted) at the cap.
+/proc/pantheon_daily_use(god, kind, cap)
+	var/key = divine_book_key(god)
+	if (!key || !pantheon_god(key))
+		return FALSE
+	var/list/L = pantheon_load(TRUE)
+	var/list/row = L["gods"][key]
+	var/list/daily = islist(row["daily"]) ? row["daily"] : list()
+	var/list/used = daily[kind]
+	var/today = pantheon_today()
+	var/n = (islist(used) && used["day"] == today) ? used["n"] : 0
+	if (n >= cap)
+		return FALSE
+	daily[kind] = list("day" = today, "n" = n + 1)
+	row["daily"] = daily
+	pantheon_save()
+	return TRUE
+
 // ---- Editing a god ---------------------------------------------------------------
 
 /proc/pantheon_set(god, field, value, actor)
@@ -299,6 +345,14 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 			if (!(value in pantheon_colours()))
 				return FALSE
 			row["colour"] = value
+		if ("alerts") // divine_voice.dm: name alerts
+			if (!(value in list("off", "followers", "all")))
+				return FALSE
+			if (value == "off")
+				row -= "alerts"
+			else
+				row["alerts"] = value
+			divine_alert_gods = null
 		else
 			return FALSE
 	pantheon_save()

@@ -53,6 +53,8 @@ var/global/region_asay_next_poll = 0
 	// The sender sanitized the line; anything with raw markup did not come from it.
 	if (findtext(msg, "<") || findtext(msg, ">"))
 		return FALSE
+	if (divine_voice_envelope(envelope)) // divine_voice.dm: a god's voice or the pantheon channel, never admin chat
+		return divine_voice_receive(envelope, source)
 	var/region_name = html_encode(region_ooc_region_name(source))
 	name = html_encode(name)
 	var/rank = istext(envelope["rank"]) ? html_encode(envelope["rank"]) : ""

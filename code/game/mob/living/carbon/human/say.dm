@@ -47,6 +47,8 @@
 
 	for (var/mob/living/simple_animal/complex_animal/dog/D in view(7, src))
 		D.hear_command(message_without_html, src)
+	if (!animalistic)
+		divine_name_heard(message_without_html) // divine_voice.dm: name alerts for gods
 
 	message_without_html = handle_speech_problems(message_without_html)[1]
 	if (!animalistic)
