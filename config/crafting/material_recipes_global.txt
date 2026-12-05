@@ -2342,6 +2342,8 @@ RECIPE: /material/rubber/,mud tyre,/obj/item/wheel_upgrade/mud_tyre,3,60,0,1,veh
 RECIPE: /material/rubber/,run-flat tyre,/obj/item/wheel_upgrade/runflat_tyre,4,80,0,1,vehicle parts,126,0,0,8,null
 RECIPE: /material/steel/,track grousers,/obj/item/wheel_upgrade/grousers,3,60,0,1,vehicle parts,135,0,0,8,null
 RECIPE: /material/steel/,armour plate,/obj/item/vehicle_body_part/armour_plate,8,120,0,1,vehicle parts,135,0,0,8,null
+RECIPE: /material/wood/,propeller,/obj/item/aircraft_blades,6,90,0,1,vehicle parts,126,0,0,8,null
+RECIPE: /material/aluminium/,rotor blades,/obj/item/aircraft_blades/rotor,8,150,0,1,vehicle parts,150,0,0,8,null
 
 RECIPE: /material/steel/,light axis (800 weight),/obj/structure/vehicleparts/axis/car,10,80,0,1,vehicle parts,126,0,0,8,null
 RECIPE: /material/steel/,automobile workshop,/obj/structure/car_workshop,30,230,1,1,production,126,0,0,8,null

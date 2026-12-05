@@ -317,6 +317,12 @@ var/global/list/airborne_aircraft = list()
 		pilot_message(SPAN_WARNING("The plane is too heavy to lift off. Unload some cargo or passengers."))
 		runway_roll = 0
 		return FALSE
+	// Broken blades or torn-through wings (aircraft_maintenance.dm).
+	var/why = flight_part_refusal()
+	if (why)
+		pilot_message(SPAN_WARNING(why))
+		runway_roll = 0
+		return FALSE
 	var/up = multiz_level_above(flight_z())
 	if (!up)
 		if (!no_airspace_warned)
@@ -359,6 +365,10 @@ var/global/list/airborne_aircraft = list()
 	if (!engine || !engine.on || landing_gear_broken())
 		to_chat(user, SPAN_WARNING(landing_gear_broken() ? "The landing gear is broken. Weld any part of the airframe to fix it." : takeoff_hint()))
 		return FALSE
+	var/why = flight_part_refusal()
+	if (why)
+		to_chat(user, SPAN_WARNING(why))
+		return FALSE
 	if (!takeoff_armed)
 		takeoff_armed = TRUE
 		runway_roll = 0
@@ -370,10 +380,12 @@ var/global/list/airborne_aircraft = list()
 	switch (flight_state)
 		if (AIRCRAFT_GROUND)
 			return arm_takeoff(user)
-	if (target_altitude >= AIRCRAFT_MAX_ALTITUDE)
-		to_chat(user, SPAN_WARNING("You are already climbing as high as the aircraft goes."))
+	// Worn wings lower the ceiling (aircraft_maintenance.dm).
+	var/ceiling = aircraft_ceiling()
+	if (target_altitude >= ceiling)
+		to_chat(user, SPAN_WARNING(ceiling < AIRCRAFT_MAX_ALTITUDE ? "The worn wings won't carry her any higher." : "You are already climbing as high as the aircraft goes."))
 		return FALSE
-	target_altitude = min(AIRCRAFT_MAX_ALTITUDE, max(target_altitude, altitude) + AIRCRAFT_CLIMB_STEP)
+	target_altitude = min(ceiling, max(target_altitude, altitude) + AIRCRAFT_CLIMB_STEP)
 	to_chat(user, SPAN_NOTICE("You pull back and climb toward height [target_altitude][target_altitude > AIRCRAFT_SURFACE_CEILING ? ", above the hilltops and rooftops" : ""]."))
 	return TRUE
 
@@ -410,6 +422,8 @@ var/global/list/airborne_aircraft = list()
 		if (!aircraft_shift(down))
 			return FALSE
 		set_flight_state(AIRCRAFT_GROUND)
+		// Each landing wears the gear (aircraft_maintenance.dm).
+		landing_gear_touchdown(runway)
 		currentspeed = min(currentspeed, 1)
 		// Roll out at first gear's pace, ready to taxi.
 		vehicle_m_delay = get_speed()
@@ -552,6 +566,8 @@ var/global/list/airborne_aircraft = list()
 	var/obj/structure/engine/internal/E = engine
 	if (!istype(E))
 		return 0
+	// The blades wear while they turn in flight (aircraft_maintenance.dm).
+	wear_blades_second()
 	var/amount = flight_burn_per_second()
 	for (var/F in E.fuels)
 		if (E.fueltank.reagents.has_reagent(F, amount))

@@ -100,3 +100,41 @@ Art by Fable 5.2 in `vehicle_maintenance.dmi`: items `snow_chains`, `mud_tyre`, 
 - **Armour plates** (`/obj/item/vehicle_body_part/armour_plate`, 8 steel, Mechanized War): bolt onto open outer sides of a heavy vehicle like body panels, as the stock `c_armoredwall`. The frame records them in `plated`; only those come off again. Mended with steel and a welder like other walls. On a heavy vehicle the Inspect window fits plates first.
 - **Turret** (`fit_turret()`, 10 s): a loose built tank turret within two tiles goes on the middle frame, with any loose tank cannon, emplaced machine gun and gunner's, loader's and commander's seats within reach, then `fit_parts()` fits them.
 - Art by Fable 5.2: `armour_plate` item state; the fitted plate draws the existing armoured wall.
+
+## Part 5: planes and helicopters (`aircraft/aircraft_maintenance.dm`)
+
+- **Airframe sections:** the airframe damage pool is split into fuselage,
+  wings (with nacelles) and tail (`section_damage`); `airframe_damage` stays
+  the total, so the hull fails at 150 as before. A group is torn through at 75.
+  Worn wings (under 60) lengthen the takeoff roll by a quarter and cap the
+  climb at 18; failing wings (under 25) add half and keep her below cruise;
+  torn-through wings refuse a takeoff. A weld on a section mends its own group
+  first, then the worst. Hits land on the struck section's group; a warhead
+  on a random group; a rough landing on the fuselage.
+- **Landing gear:** each landing wears the gear: 0.5 on a runway, 1.5 on a
+  field, 4 on a rough landing. Worn gear buckles on a rough landing; failing
+  gear buckles on any landing off a runway. A welding tool mends it.
+- **Propellers and rotors:** each set wears 0.0007 a second of flight (about
+  40 hours) and a hit on its section may chip 25. Worn blades fly 10% slower
+  and climb a level a tile less; failing ones 25% slower. Broken blades stop a
+  plane's engine and bring a helicopter down, and refuse a takeoff. A spare
+  propeller (6 wood, Powered Flight) or rotor blades (8 aluminium,
+  Rotorcraft) and a wrench swap them on the ground with the engine stopped;
+  worn blades taken off come back as a used spare.
+- **Canopy:** hits on the cockpit crack the canopy (30%), and a cracked one
+  shatters at the next. Whole, it keeps ground fire off the pilot; open, a hit
+  on the cockpit can wound them. One glass sheet mends a crack, two refit it.
+- **Window:** the Inspect vehicle window covers aircraft ("Ready to fly"),
+  with Airframe and Blades and canopy sections and only walled body sides. In
+  flight it shows condition only.
+- **Art (Fable 5.2):** `vehicle_maintenance.dmi` gained `propeller`,
+  `rotor_blades`, `airframe_worn`, `airframe_torn`, `canopy_cracked` (all
+  drawn inset to the section's own sprite) and `prop_broken`,
+  `twin_prop_left_broken`, `twin_prop_right_broken`; `huey_rotor.dmi` and
+  `r4_rotor.dmi` gained `rotor_broken` (`scripts/draw_huey.py`,
+  `tests/sprites/create_r4_helicopter.py`).
+- **Drawing fixes:** headlights, the fuel drip and the jacked corner draw at
+  `VEHICLE_EDGE_OVERLAY_LAYER` (11.15), above the roof, so they show from
+  outside; wheel upgrade and worn-track overlays are inset to the wheel or
+  track sprite.
+- Probe: `tests/aircraft_maintenance/probe.dm`.

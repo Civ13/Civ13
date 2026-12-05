@@ -76,6 +76,14 @@ var/body_runtime_error = FALSE
 	body_check(!N.turret_refusal(null), "with a turret beside it the turret can be fitted")
 	var/obj/structure/turret/built/T = N.fit_turret()
 	body_check(T == B && (get_turf(B) in N.assembly_square()) && B.gunner_seat, "the turret stands on the vehicle with its gunner's seat fitted")
+	var/list/mid = list(0, 0, 0)
+	for (var/obj/structure/vehicleparts/frame/G in N.components)
+		mid[1] += G.x * world.icon_size
+		mid[2] += G.y * world.icon_size
+		mid[3]++
+	mid[1] /= mid[3]
+	mid[2] /= mid[3]
+	body_check(B.x * world.icon_size + B.pixel_x == mid[1] && B.y * world.icon_size + B.pixel_y == mid[2], "the turret is drawn over the middle of the hull (offset [B.pixel_x], [B.pixel_y])")
 	var/list/rows = N.conversion_rows()
 	body_check(rows.len == 2 && rows[1]["value"] == "Heavy axis (tank)" && findtext(rows[2]["value"], "Needs"), "the window shows the axis and what the turret lacks")
 

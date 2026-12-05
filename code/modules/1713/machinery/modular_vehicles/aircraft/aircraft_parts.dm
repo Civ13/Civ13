@@ -46,7 +46,11 @@
 			if (E.on)
 				spinning = TRUE
 				break
-		overlays += image(icon=icon, icon_state=spinning ? prop_spin_state : prop_state, layer=11.2, dir=dir)
+		// Broken blades are drawn stopped and splintered (aircraft_maintenance.dm).
+		var/image/broken = broken_blades_image()
+		overlays += broken ? broken : image(icon=icon, icon_state=spinning ? prop_spin_state : prop_state, layer=11.2, dir=dir)
+	// Worn or torn skin and a cracked canopy (aircraft_maintenance.dm).
+	add_airframe_overlays()
 
 /obj/structure/vehicleparts/frame/car/aircraft/nose
 	engine_section = TRUE

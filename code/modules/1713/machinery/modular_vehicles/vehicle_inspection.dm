@@ -38,7 +38,7 @@
 	if (!istype(H) || !axis)
 		to_chat(usr, SPAN_WARNING("Connect the frame to an axis first."))
 		return
-	if (!axis.uses_starter())
+	if (!axis.inspect_covered())
 		to_chat(usr, SPAN_WARNING("This kind of vehicle is not covered by the Inspect window yet; examine its parts instead."))
 		return
 	axis.ui_interact(H)
@@ -177,6 +177,14 @@
 
 // ------------------------------------------------------------ readiness
 
+/// Returns TRUE when the Inspect window covers this kind of vehicle. Aircraft answer too (aircraft_maintenance.dm).
+/obj/structure/vehicleparts/axis/proc/inspect_covered()
+	return uses_starter()
+
+/// Returns the label of the window's readiness row.
+/obj/structure/vehicleparts/axis/proc/ready_label()
+	return "Ready to drive"
+
 /// Returns what this vehicle still needs before it can drive; empty when it is ready.
 /obj/structure/vehicleparts/axis/proc/drive_needs()
 	. = list()
@@ -214,18 +222,23 @@
 	return list("job", "all", "stop")
 
 /obj/structure/vehicleparts/axis/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
-	if (!uses_starter())
+	if (!inspect_covered())
 		return ..()
 	var/datum/topic_state/vehicle_inspect/state = new
 	open_panel(user, "Inspect: [name]", 520, 640, inspect_sections(user), ui = ui, force_open = force_open, state = state, auto_update = TRUE)
 
 /// Returns the Inspect vehicle window's sections as user sees them.
 /obj/structure/vehicleparts/axis/proc/inspect_sections(mob/user)
+	var/list/sections = list(condition_section(user))
+	sections += kind_sections(user)
+	return sections
+
+/// Returns the window's Condition section: readiness, notes and the queue buttons.
+/obj/structure/vehicleparts/axis/proc/condition_section(mob/user)
 	var/mob/living/human/H = user
-	var/list/sections = list()
 	var/list/needs = drive_needs()
 	var/list/top = list()
-	top += list(panel_row("Ready to drive", needs.len ? "No" : "Yes", needs.len ? "warn" : "good"))
+	top += list(panel_row(ready_label(), needs.len ? "No" : "Yes", needs.len ? "warn" : "good"))
 	if (needs.len)
 		top += list(panel_row("Still needs", english_list(needs), "warn"))
 	var/obj/structure/car_workshop/press = sheet_press()
@@ -239,7 +252,11 @@
 	var/list/top_buttons = list(panel_button("Fix and fit everything I can", "all"))
 	if (working)
 		top_buttons += list(panel_button("Stop", "stop"))
-	sections += list(panel_section("Condition", notes = notes, rows = top, buttons = top_buttons))
+	return panel_section("Condition", notes = notes, rows = top, buttons = top_buttons)
+
+/// Returns the window's sections for this kind of vehicle's parts.
+/obj/structure/vehicleparts/axis/proc/kind_sections(mob/user)
+	var/list/sections = list()
 	sections += list(panel_section("Engine, fuel and seat", rows = engine_rows()))
 	sections += list(panel_section("Wheels and tracks", rows = wheel_rows()))
 	sections += list(panel_section("Battery and lights", rows = electric_rows()))
@@ -328,13 +345,15 @@
 			buttons += list(panel_button("Lower jack", "job", job_id("lower_jack", F)))
 		. += list(panel_row(names[i], value, tone, buttons))
 
-/// Returns the window rows for the outer walls on side of every frame.
-/obj/structure/vehicleparts/axis/proc/body_rows(side)
+/// Returns the window rows for the outer walls on side of every frame; walled_only leaves out open sides.
+/obj/structure/vehicleparts/axis/proc/body_rows(side, walled_only = FALSE)
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (!F.outer_side(side))
 			continue
 		var/list/wall = F.wall_list(side)
+		if (walled_only && (!wall || !wall[1]))
+			continue
 		var/list/buttons = list()
 		var/value
 		var/tone = "good"
@@ -376,7 +395,7 @@
 
 /obj/structure/vehicleparts/axis/ui_act(action, list/params, mob/viewer, datum/nanoui/ui)
 	var/mob/living/human/H = viewer
-	if (!istype(H) || !uses_starter() || inspect_distance(H) > VEHICLE_INSPECT_REACH)
+	if (!istype(H) || !inspect_covered() || inspect_distance(H) > VEHICLE_INSPECT_REACH)
 		return TRUE
 	var/datum/vehicle_jobs/Q = H.vehicle_jobs
 	switch (action)
@@ -425,7 +444,8 @@
 		"fit_wheel", "mend_wheel", "replace_wheel", "lower_jack", "jack", "unbolt_wheel",
 		"fit_body", "mend_wall", "remove_body",
 		"fit_battery", "remove_battery", "fit_headlight", "replace_headlight", "remove_headlight",
-		"fit_upgrade", "remove_upgrade", "swap_axis", "fit_turret")
+		"fit_upgrade", "remove_upgrade", "swap_axis", "fit_turret",
+		"weld_airframe", "mend_gear", "swap_blades", "mend_canopy", "refit_canopy")
 
 /// Returns every repair and fitting job H has the tools and parts for now.
 /obj/structure/vehicleparts/axis/proc/all_jobs(mob/living/human/H)
@@ -470,6 +490,14 @@
 			doable += list(job)
 	qdel(probe)
 	return doable
+
+/// Returns what Q's worker lacks for a job only this kind of vehicle has, or null.
+/obj/structure/vehicleparts/axis/proc/extra_job_missing(list/job, datum/vehicle_jobs/Q)
+	return null
+
+/// Does a job only this kind of vehicle has for Q's worker. Returns TRUE when it was done.
+/obj/structure/vehicleparts/axis/proc/extra_do_job(list/job, datum/vehicle_jobs/Q)
+	return FALSE
 
 // ------------------------------------------------------------ the job queue
 
@@ -544,7 +572,9 @@
 		"fit_battery" = "fitting the battery", "remove_battery" = "taking out the battery", "fit_headlight" = "fitting a headlight",
 		"replace_headlight" = "replacing a headlight", "remove_headlight" = "unbolting a headlight",
 		"fit_upgrade" = "fitting a wheel upgrade", "remove_upgrade" = "taking off a wheel upgrade",
-		"swap_axis" = "changing the axis", "fit_turret" = "fitting the turret")
+		"swap_axis" = "changing the axis", "fit_turret" = "fitting the turret",
+		"weld_airframe" = "welding the airframe", "mend_gear" = "mending the landing gear", "swap_blades" = "swapping the blades",
+		"mend_canopy" = "mending the canopy", "refit_canopy" = "refitting the canopy")
 	var/obj/structure/vehicleparts/frame/F = job[2]
 	var/text = verbs[job[1]] || replacetext(job[1], "_", " ")
 	if (F && axis)
@@ -711,7 +741,8 @@
 			if (initial(P.needs_jack) && !F.jacked && !find_item(/obj/item/vehicle_jack))
 				return "a jack"
 			return find_item(null, TOOL_WRENCH) ? null : "a wrench"
-	return null
+	// Kinds of vehicle with their own jobs answer here (aircraft_maintenance.dm).
+	return axis.extra_job_missing(job, src)
 
 /// Returns the wheel upgrade the worker can reach that suits frame F's wheel or track, or null.
 /datum/vehicle_jobs/proc/upgrade_for(obj/structure/vehicleparts/frame/F)
@@ -965,7 +996,7 @@
 			if (!(side in F.mendable_wall_sides(S)) || !ready_hands(S, W))
 				return FALSE
 			return F.mend_wall_by(side, S, worker)
-	return FALSE
+	return axis.extra_do_job(job, src)
 
 #undef VEHICLE_INSPECT_REACH
 #undef VEHICLE_INSPECT_VIEW

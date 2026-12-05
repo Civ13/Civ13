@@ -66,7 +66,7 @@
 // TRUE when nothing holds the aircraft up this second: the stall watch.
 /// Returns TRUE when the aircraft is losing lift, for example it is too slow or stopped.
 /obj/structure/vehicleparts/axis/aircraft/proc/losing_lift()
-	return !moving || edge_blocked || currentspeed < stall_gear || !check_engine()
+	return !moving || edge_blocked || currentspeed < stall_gear || !check_engine() || blades_thrust_lost()
 
 // ---- The glider ----
 

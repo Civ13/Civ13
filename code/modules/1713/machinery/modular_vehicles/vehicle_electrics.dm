@@ -194,9 +194,9 @@
 /obj/structure/vehicleparts/frame/proc/add_electrics_overlays()
 	if (headlight && axis)
 		var/state = headlight < 0 ? "headlight_smashed" : (headlight_lit ? "headlight_on" : "headlight_off")
-		overlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state=state, layer=layer+0.02, dir=axis.dir)
+		overlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state=state, layer=VEHICLE_EDGE_OVERLAY_LAYER, dir=axis.dir)
 	if (jacked)
-		overlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="jacked", layer=layer+0.01)
+		overlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="jacked", layer=VEHICLE_EDGE_OVERLAY_LAYER)
 
 // parts_hit() (vehicle_wear.dm) calls this for every hit on the frame.
 /// Smashes this frame's headlight on some hits.
