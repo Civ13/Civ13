@@ -255,6 +255,38 @@
 		n++
 		. += "<br>[n]. [line]"
 
+// ---- What the Inspect ship window asks (hull_inspection.dm) ----
+
+/// Returns the masts whose sails are handled from her deck, in the order of her drives.
+/datum/hull_ledger/proc/duty_masts()
+	. = list()
+	if (!craft)
+		return
+	for (var/datum/craft_drive/fitted/sail/D in craft.drives)
+		var/obj/structure/vehicleparts/movement/sail/M = D.source
+		if (istype(M) && !QDELETED(M) && M.handled_here())
+			. += M
+
+/// Returns TRUE when this mast's rigging is chafed enough to want splicing.
+/obj/structure/vehicleparts/movement/sail/proc/splice_due()
+	return chafe >= HULL_CHAFE_WORN
+
+/// Returns TRUE when her seams want caulking.
+/datum/hull_ledger/proc/caulk_due()
+	return has_seams() && seams > HULL_SEAMS_FAIR + 0.01
+
+/// Returns TRUE when her deck wants swabbing.
+/datum/hull_ledger/proc/swab_due()
+	return deck_dries() && deck_dry >= HULL_DECK_DRY_SHOW
+
+/// Returns TRUE when her bottom is foul enough to want scraping.
+/datum/hull_ledger/proc/scrape_due()
+	return fouls() && fouling >= HULL_FOUL_WEEDY
+
+/// Returns TRUE when W holds water enough for one swab.
+/proc/hull_swab_ready(obj/item/W)
+	return W && W.reagents && W.reagents.has_reagent("water", HULL_SWAB_WATER)
+
 #undef HULL_DECK_DRY_LIFE
 #undef HULL_DECK_DRY_SHOW
 #undef HULL_SWAB_TILES
