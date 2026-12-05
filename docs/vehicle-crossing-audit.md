@@ -114,3 +114,17 @@ destination rekey advances authority instead of reviving an older source
 record on return. Include rollback checks on both sides of the source
 removal and destination import checkpoints before enabling keyed handoffs
 between independent stores.
+
+## Commissioned submarine wiring
+
+The surfaced route may carry a built steel hull's wired diving station.
+Native coverage uses a surfaced steel hull with a real cable, ballast,
+sealed compartment and partially depleted air bank. It packs and rebuilds
+the hull, verifies the connections and then dives and refills on the
+destination layout. This does not add direct travel to pen-built
+submarines or allow a commissioned hull to travel while submerged.
+
+Still open: if no surface anchorage accepts a hull's full footprint, the
+current arrival path may put its cargo ashore and discard the hull after
+source departure. A blocked wired deck test must show either intact
+admission or recoverable return, not a flattened circuit or destroyed hull.
