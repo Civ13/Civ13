@@ -1,0 +1,74 @@
+"""Source contracts: avatars and defiler marks (staff gods plan PR 4). Never launches BYOND.
+
+Native evidence: python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_avatar_probe.dm 300
+"""
+from pathlib import Path
+import json
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+AVATAR = read('code/modules/divine/divine_avatar.dm')
+BALANCE = json.loads(read('config/god_balance.json'))
+
+
+def body(text, path):
+    return text.split(path, 1)[1].split('\n/', 1)[0]
+
+
+class DivineAvatarSources(unittest.TestCase):
+    def test_built_hidden_and_lazy(self):
+        self.assertIn('#include "code\\modules\\divine\\divine_avatar.dm"', read('civ13.dme'))
+        self.assertIn('Hidden mechanic: keep it', AVATAR)
+        self.assertIn('var/global/list/divine_avatars = null', AVATAR)
+        self.assertIn('/mob/observer/ghost/proc/divine_take_avatar, // divine_avatar.dm', read('code/modules/divine/divine_sight.dm'))
+
+    def test_balance(self):
+        self.assertEqual(BALANCE['avatar_cost'], 300)
+        self.assertEqual(BALANCE['avatar_hours'], 1)
+        self.assertEqual(BALANCE['avatar_slain_bar_hours'], 24)
+        self.assertEqual(BALANCE['defiler_mark_days'], 14)
+        self.assertTrue(BALANCE['enabled']['avatar'])
+
+    def test_taking_one_is_checked_paid_and_logged(self):
+        take = body(AVATAR, '/mob/observer/ghost/proc/divine_take_avatar()')
+        self.assertIn('divine_allowed()', take)
+        self.assertIn('divine_avatar_refusal(god, T)', take)
+        self.assertIn('pantheon_daily_use(god, "avatar", 1)', take)
+        self.assertIn('divine_reserve_spend(god, cost, ckey, "took an avatar"', take)
+        refusal = body(AVATAR, '/proc/divine_avatar_refusal(')
+        for needle in ('magic_access_applies()', 'god_feature_enabled("avatar")', 'pantheon_god_awake(god)',
+                       'divine_avatar_of(god)', 'divine_avatar_barred_until(god)', 'divine_holy_ground(god, T)'):
+            self.assertIn(needle, refusal)
+
+    def test_never_saved_and_never_dies(self):
+        rooms = body(read('code/modules/1713/practice_rooms.dm'), '/proc/practice_rooms_close_for_save()')
+        self.assertTrue(rooms.lstrip().startswith('divine_avatars_dismiss_for_save()'))
+        self.assertIn('kind == "save" && !practice_rooms_close_for_save()', read('code/modules/persistence/functions.dm'))
+        self.assertIn('if (divine_avatar_god)', body(read('code/modules/divine/magic_access.dm'), '/mob/living/human/proc/magic_allowed()'))
+        death = body(read('code/game/mob/living/carbon/human/death.dm'), '/mob/living/human/death(')
+        self.assertLess(death.index('divine_avatar_slain()'), death.index('taboo_on_death(src)'))
+        self.assertLess(death.index('divine_avatar_slain()'), death.index('death_legacy_note(src, gibbed)'))
+
+    def test_ending_drops_everything(self):
+        end = body(AVATAR, '/mob/living/human/proc/divine_avatar_end(why)')
+        self.assertIn('get_equipped_items(TRUE)', end)
+        self.assertIn('drop_from_inventory(I, T, TRUE)', end)
+        self.assertIn('qdel(src)', end)
+        self.assertIn('divine_sight_start(entry)', end)
+
+    def test_marks_travel(self):
+        travel = read('code/modules/persistence/region_travel_faith.dm')
+        self.assertIn('D["marks"] = divine_marks', travel)
+        self.assertIn('divine_marks_clean(D["marks"])', travel)
+        self.assertIn('divine_marks = D["marks"]', travel)
+        self.assertIn('H.divine_marked_by(god)', read('code/modules/divine/divine_favour.dm'))
+
+
+if __name__ == '__main__':
+    unittest.main()

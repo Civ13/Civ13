@@ -1,0 +1,122 @@
+// Isolated native smoke test for avatars and defiler marks (staff gods plan PR 4).
+// Run: python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_avatar_probe.dm 300
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 12
+	maxy = 12
+	maxz = 1
+	turf = /turf/floor/dirt
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/divine_avatar_probe/New()
+	return
+var/divine_avatar_failures = 0
+var/divine_avatar_runtime_error = FALSE
+/proc/divine_avatar_check(condition, label)
+	if (!condition)
+		divine_avatar_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	divine_avatar_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+/world/New()
+	OpenPort("none")
+	sleep(1)
+	try
+		config = new
+		config.webhook_can_fire = FALSE
+		makeDatumRefLists()
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		GLOB.stat_set_event = new
+		GLOB.name_set_event = new
+		movementMachine = new
+		map = new /obj/map_metadata/divine_avatar_probe
+		Master.start_timer_loop()
+		divine_avatar_checks()
+	catch(var/exception/e)
+		divine_avatar_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = divine_avatar_failures, "runtime_error" = divine_avatar_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/proc/divine_avatar_checks()
+	map.persistence = TRUE
+	map.tribes = TRUE
+	new /datum/admins("Host", R_ADMIN, "sunplayer")
+	divine_identities = list("sunplayer" = list("name" = "Sun Below", "title" = "The Deep"))
+	divine_identities_save()
+	pantheon_data = null
+	var/sun = divine_book_key("Sun Below")
+	pantheon_god(sun)
+	pantheon_touch(sun, "sunplayer")
+	approved_list = list("p1", "p2")
+	approved_list_ready = TRUE
+	fdel(divine_reserve_path())
+	divine_reserve_data = null
+	divine_reserve_pending = null
+	divine_reserve_feed(sun, 1000)
+	divine_avatar_check(god_balance_num("avatar_cost", 0) == 300 && god_balance_num("avatar_hours", 0) == 1 && god_feature_enabled("avatar"), "balance file: 300 for an hour")
+	var/turf/T = locate(6, 6, 1)
+	divine_avatar_check(!divine_holy_ground(sun, T), "bare ground is not holy")
+	divine_avatar_check(divine_avatar_refusal(sun, T) == "you must stand on holy ground of one of your faiths", "an avatar needs holy ground")
+	var/mob/living/human/head = new(locate(2, 2, 1))
+	head.ckey = "p2"
+	head.real_name = "Ida Vale"
+	head.complete_religion_founding("Sun Faith", null, "Shamans", "Sun", "#000000", "#FFFFFF")
+	var/obj/structure/altar/stone/A = new(locate(8, 6, 1))
+	A.religion = "Sun Faith"
+	faith_god_rules_cache = list()
+	faith_god_rules_cache[sun] = faith_god_clean(list("rules" = list()))
+	faith_god_take_up(sun, "Sun Faith")
+	sleep(15) // a new altar is hidden from range() for a second
+	divine_avatar_check(faith_god_of("Sun Faith") == sun, "the god holds the faith ([faith_god_of("Sun Faith")])")
+	divine_avatar_check(divine_holy_ground(sun, T) == A, "ground near the faith's altar is holy")
+	divine_avatar_check(!divine_holy_ground(sun, locate(1, 1, 1)), "ground far from it is not")
+	divine_avatar_check(divine_avatar_refusal(sun, T) == null, "the god may take an avatar here")
+	map.persistence = FALSE
+	divine_avatar_check(divine_avatar_refusal(sun, T) != null, "persistent worlds only")
+	map.persistence = TRUE
+	// Made without a player (the probe has no clients).
+	var/mob/living/human/V = divine_avatar_make(sun, T, null, 600)
+	divine_avatar_check(istype(V) && V.divine_avatar_god == sun && (V in divine_avatars) && V.real_name == divine_label_for(sun), "an avatar is made, named for the god ([V.real_name])")
+	divine_avatar_check(divine_avatar_of(sun) == V && divine_avatar_refusal(sun, T) == "your avatar already walks", "one avatar at a time")
+	divine_avatar_check(!V.divine_avatar_end("time"), "it does not end before its time")
+	divine_avatar_check(!V.magic_allowed(), "an avatar takes no part in magic or repositories")
+	var/obj/item/weapon/branch/stick = new(T)
+	V.put_in_hands(stick)
+	divine_avatar_check(stick.loc == V, "the avatar holds a stick")
+	divine_avatar_check(V.divine_avatar_end("left") && QDELETED(V) && stick.loc == T, "ending drops what it held and removes the body")
+	divine_avatar_check(!divine_avatar_of(sun), "no avatar walks now")
+	// Slain.
+	var/mob/living/human/K = new(locate(5, 6, 1))
+	K.ckey = "p1"
+	K.real_name = "Kai"
+	V = divine_avatar_make(sun, T, null, 600)
+	V.last_harmed = K
+	var/before = divine_reserve_of(sun)
+	V.death()
+	divine_avatar_check(QDELETED(V), "a slain avatar vanishes")
+	divine_avatar_check(before - divine_reserve_of(sun) == 300, "the god pays 300 again")
+	divine_avatar_check(divine_avatar_barred_until(sun) > world.realtime + 23 * 36000, "and takes no avatar for a day")
+	divine_avatar_check(findtext(divine_avatar_refusal(sun, T), "slain"), "the bar refuses a new avatar")
+	divine_avatar_check(K.divine_marked_by(sun), "the slayer carries the god's mark")
+	divine_avatar_check(divine_favour_refusal(sun, K, -1, "sunplayer") == null, "the god may curse its marked")
+	var/list/carried = divine_marks_clean(K.divine_marks)
+	divine_avatar_check(islist(carried) && carried[sun] > world.realtime, "marks travel between regions")
+	K.divine_marks[sun] = world.realtime - 1
+	divine_avatar_check(!K.divine_marked_by(sun) && !K.divine_marks, "a mark fades with time")
+	divine_avatar_check(!divine_marks_clean(list(sun = world.realtime - 5)), "a faded mark does not travel")
+	// Saves send avatars home.
+	divine_avatar_bar(sun, 0)
+	V = divine_avatar_make(sun, T, null, 600)
+	practice_rooms_close_for_save()
+	divine_avatar_check(QDELETED(V) && !divine_avatar_of(sun), "a save sends every avatar home")
+	pantheon_daily_use(sun, "avatar", 1)
+	divine_avatar_check(divine_avatar_refusal(sun, T) == "you have walked in a body once today already", "once a day")

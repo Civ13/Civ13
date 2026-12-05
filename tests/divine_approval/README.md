@@ -314,3 +314,19 @@ no staff, alts, custody, disfavour only on the god's own); the effect hooks
 python3 -B -m unittest tests/divine_approval/test_divine_favour.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_favour_probe.dm 300
 ```
+
+## Avatars and defiler marks
+
+`test_divine_avatar.py` checks avatars (`code/modules/divine/divine_avatar.dm`):
+taken from Divine Sight on holy ground of the god's faiths (300 from the
+reserve, once a day, one at a time, persistent worlds only), never saved (a
+save sends every avatar home through `practice_rooms_close_for_save`; no magic or repositories), never dying (slain, it vanishes
+before any death handling in `death.dm`: the god pays 300 again, takes no
+avatar for a day and the slayer carries its defiler mark for 14 days), dropping
+everything it held when it ends, and marks travelling between regions.
+`divine_avatar_probe.dm` runs it natively (25 checks):
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_avatar.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_avatar_probe.dm 300
+```

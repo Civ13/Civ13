@@ -25,6 +25,7 @@ var/global/list/divine_sight_verbs = list(
 	/mob/observer/ghost/proc/divine_whisper,
 	/mob/observer/ghost/proc/divine_speak_faithful_verb, // divine_voice.dm
 	/mob/observer/ghost/proc/divine_pantheon_say_verb, // divine_voice.dm
+	/mob/observer/ghost/proc/divine_take_avatar, // divine_avatar.dm
 	/mob/observer/ghost/proc/divine_patron_menu,
 	/mob/observer/ghost/proc/divine_lift_sleep_protection,
 	/mob/observer/ghost/proc/divine_sight_leave,
