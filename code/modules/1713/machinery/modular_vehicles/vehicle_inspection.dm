@@ -572,7 +572,7 @@
 		"fit_battery" = "fitting the battery", "remove_battery" = "taking out the battery", "fit_headlight" = "fitting a headlight",
 		"replace_headlight" = "replacing a headlight", "remove_headlight" = "unbolting a headlight",
 		"fit_upgrade" = "fitting a wheel upgrade", "remove_upgrade" = "taking off a wheel upgrade",
-		"swap_axis" = "changing the axis", "fit_turret" = "fitting the turret",
+		"swap_axis" = "changing the axis", "fit_turret" = "fitting the turret or gun mount",
 		"weld_airframe" = "welding the airframe", "mend_gear" = "mending the landing gear", "swap_blades" = "swapping the blades",
 		"mend_canopy" = "mending the canopy", "refit_canopy" = "refitting the canopy")
 	var/obj/structure/vehicleparts/frame/F = job[2]

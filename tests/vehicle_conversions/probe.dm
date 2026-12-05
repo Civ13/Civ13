@@ -91,6 +91,32 @@ var/body_runtime_error = FALSE
 	RL.jacked = /obj/item/vehicle_jack
 	body_check(N.swap_candidate() == A, "the old car axis is offered to swap back")
 
+	// A jeep takes a gun mount on its rear row, centred across, with an open top.
+	var/list/jf = list()
+	for (var/xy in list(list(1, 9), list(2, 9), list(1, 8), list(2, 8), list(1, 7), list(2, 7)))
+		jf += new /obj/structure/vehicleparts/frame(locate(xy[1], xy[2], 1))
+	var/obj/structure/vehicleparts/axis/car/J = new(locate(1, 9, 1))
+	why = J.assemble(NORTH)
+	body_check(!why && J.hand_built, "a 2x3 jeep assembles[why ? ": [why]" : ""]")
+	body_check(J.turret_refusal(null) == "set a gun mount beside it first", "a car with nothing beside it asks for a gun mount")
+	new /obj/structure/turret/built(locate(3, 9, 1))
+	body_check(J.turret_refusal(null) == "a car carries a gun mount, not a tank turret", "a car refuses a tank turret")
+	var/obj/structure/turret/built/gun_mount/GM = new(locate(3, 7, 1))
+	var/obj/item/weapon/gun/projectile/automatic/stationary/MG = new /obj/item/weapon/gun/projectile/automatic/stationary/m2browning(locate(3, 8, 1))
+	new /obj/structure/bed/chair/gunner(locate(3, 8, 1))
+	body_check(!J.turret_refusal(null), "with a gun mount beside it the car can take it")
+	var/list/jrows = J.conversion_rows()
+	body_check(jrows.len == 2 && jrows[2]["label"] == "Gun mount" && jrows[2]["value"] == "None", "the window offers a gun mount on a car")
+	var/obj/structure/turret/built/F2 = J.fit_turret()
+	body_check(F2 == GM && GM.y == 7 && (GM.x == 1 || GM.x == 2), "the mount goes on the rear row")
+	body_check((MG in GM.weapons) && GM.gunner_seat && !GM.lacking().len, "it takes the machine gun and the gunner's seat")
+	body_check(abs(GM.pixel_x) == 16 && GM.pixel_y == 0, "it is drawn centred across the jeep and kept on its row (offset [GM.pixel_x], [GM.pixel_y])")
+	var/obj/structure/vehicleparts/frame/rear = locate() in get_turf(GM)
+	body_check(rear && rear.noroof, "its frame is open-topped for the gunner")
+	body_check(GM.icon == MG.icon && GM.icon_state == MG.icon_state && GM.underlays.len == 1, "it is drawn as the gun on its pedestal")
+	jrows = J.conversion_rows()
+	body_check(jrows[2]["value"] == "Fitted", "the window shows the mount fitted")
+
 /proc/body_run()
 	try
 		body_checks()
