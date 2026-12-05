@@ -107,8 +107,19 @@
 		shard_group.region = previous_region
 	aircraft_check(B && !air_crossing_clear(record, pivot), "the sky she fills is no longer clear")
 	B.air_crossing_hold = 0
+	var/run_before = BE.run_generation
 	B.air_crossing_resume(3, null)
 	aircraft_check(B.moving && B.currentspeed >= B.stall_gear && BE.on, "she flies on with her engine running")
+	aircraft_check(BE.run_generation > run_before, "her engine's running loop starts again, not only marked on")
+	var/mob/living/human/passenger = new(pivot)
+	var/seated = air_crossing_seat_passenger(B, passenger)
+	var/has_seat = FALSE
+	for (var/obj/structure/vehicleparts/frame/PF in B.components)
+		for (var/obj/structure/bed/chair/PC in get_turf(PF))
+			if (!istype(PC, /obj/structure/bed/chair/drivers))
+				has_seat = TRUE
+	aircraft_check(seated || !has_seat, "a passenger is sat down on a free seat aboard")
+	qdel(passenger)
 	qdel(B)
 
 	// ---- Over linked edges (aircraft_edge.dm) ----

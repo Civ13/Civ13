@@ -13694,6 +13694,7 @@
 ":air_crossing_flight_z": ["", "Returns the level used for flights between continents, or null if none is free."],
 ":air_crossing_payload_ok": ["list/P", "Returns TRUE when the air crossing payload P is valid."],
 ":air_crossing_plane_ok": ["list/plane", "Returns TRUE when the stored plane data is valid for an air crossing."],
+":air_crossing_seat_passenger": ["obj/structure/vehicleparts/axis/aircraft/A, mob/living/human/H", "Sits passenger H down on a free seat aboard A, nearest first. Returns TRUE when seated."],
 ":air_deck_catch_fire": ["turf/T", "Sets the wooden airship deck on T on fire if it is not already burning."],
 ":air_deck_lay_refusal": ["turf/T, mob/user", "Returns the reason user cannot lay an airship deck on T, or null when it is allowed."],
 ":air_deck_open": ["turf/T", "Returns TRUE when T is clear open air where an airship deck can be laid."],
