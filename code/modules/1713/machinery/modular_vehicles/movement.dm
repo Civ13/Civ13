@@ -123,20 +123,9 @@
 		return ..()
 
 	attackby(var/obj/item/I, var/mob/living/human/H)
-		if (broken && is_tool(I, TOOL_WELDER))
-			var/repair_type = src.type_name
-			if (wconfig)
-				repair_type = wconfig.type_name
-			visible_message("[H] starts repairing \the [repair_type]...")
-			if (do_after(H, trade_time(H, 200, "mechanic"), src))
-				visible_message("[H] successfully repairs \the [repair_type].")
-				broken = FALSE
-				update_icon()
-				// A plane's landing gear is one part.
-				if (istype(axis, /obj/structure/vehicleparts/axis/aircraft))
-					var/obj/structure/vehicleparts/axis/aircraft/plane = axis
-					plane.mend_landing_gear()
-				return
+		// Broken or worn: a welding tool mends it (vehicle_wear.dm).
+		if (weld_mend(I, H))
+			return
 		else
 			..()
 
