@@ -2133,21 +2133,38 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 		reagents.add_reagent("protein", 1)
 
 /obj/item/weapon/reagent_containers/food/snacks/cutlet/attack_self(mob/user)
-	if (istype(user.l_hand, /obj/item/weapon/reagent_containers/glass) || istype(user.r_hand, /obj/item/weapon/reagent_containers/glass))
-		var/obj/item/weapon/reagent_containers/glass/G
-		if (istype(user.l_hand, /obj/item/weapon/reagent_containers/glass))
-			G  = user.l_hand
-		else
-			G  = user.r_hand
-		if (G.reagents.get_reagent_amount("flour") >= 5)
-			if (do_after(user, 90))
-				visible_message("[user.name] pours the [src.name] onto the [G.name], covering it.")
-				G.reagents.remove_reagent("flour", 5)
-				new/obj/item/weapon/reagent_containers/food/snacks/rawschnitzel(user.loc)
-				qdel(src)
-				return
-	else
-		return ..()
+	if (flour_into_schnitzel(user))
+		return
+	return ..()
+
+/obj/item/weapon/reagent_containers/food/snacks/rawcutlet/attack_self(mob/user)
+	if (flour_into_schnitzel(user))
+		return
+	return ..()
+
+// A cutlet, raw or cooked, rolled in 5 flour from a container in the other hand.
+/// Turns this cutlet into a raw schnitzel for user. Returns TRUE when user held a container to flour it from.
+/obj/item/weapon/reagent_containers/food/snacks/proc/flour_into_schnitzel(mob/user)
+	var/obj/item/weapon/reagent_containers/glass/G = null
+	if (istype(user.l_hand, /obj/item/weapon/reagent_containers/glass))
+		G = user.l_hand
+	else if (istype(user.r_hand, /obj/item/weapon/reagent_containers/glass))
+		G = user.r_hand
+	if (!G)
+		return FALSE
+	if (rotten || G.reagents.get_reagent_amount("flour") < 5)
+		to_chat(user, SPAN_WARNING("You need a fresh cutlet and at least 5 units of flour in \the [G]."))
+		return TRUE
+	if (!do_after(user, 90, src))
+		return TRUE
+	if (QDELETED(src) || QDELETED(G) || loc != user || G.loc != user || G.reagents.get_reagent_amount("flour") < 5)
+		return TRUE
+	visible_message("[user.name] rolls \the [name] in the flour from \the [G].")
+	G.reagents.remove_reagent("flour", 5)
+	var/obj/item/weapon/reagent_containers/food/snacks/rawschnitzel/R = new(user.loc)
+	R.radiation = radiation
+	qdel(src)
+	return TRUE
 
 /obj/item/weapon/reagent_containers/food/snacks/rawschnitzel
 	name = "uncooked schnitzel"

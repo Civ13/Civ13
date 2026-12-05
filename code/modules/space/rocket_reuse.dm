@@ -17,7 +17,9 @@
 //   the parachutes come back to be repacked; landing rockets come back worn.
 // - From 2013 (ROCKET_FLYBACK_AGE) landing legs on the first stage fly it
 //   back beside the stand after staging, each of its sections worn
-//   ROCKET_WEAR_FLYBACK, at the cost of the propellant it keeps to land.
+//   ROCKET_WEAR_FLYBACK (half on a titanium frame, half again more on a
+//   composite one: rocket_frame_wear), at the cost of the propellant it
+//   keeps to land. Strap-on boosters are always spent.
 //
 // Every returned section must be inspected (a wrench, a short wait) before
 // it mounts again. Steel sheets restore frames and capsules, an engine
@@ -270,7 +272,7 @@
 		return
 	var/turf/landing = rocket_landing_ground(T, ROCKET_LAND_RANGE, FALSE) || T
 	for (var/list/rec in back)
-		rocket_section_returned(landing, rec[1], rec[2], rec[3], rec[4], ROCKET_WEAR_FLYBACK)
+		rocket_section_returned(landing, rec[1], rec[2], rec[3], rec[4], ROCKET_WEAR_FLYBACK * rocket_frame_wear(rec[2]))
 	landing.visible_message(SPAN_NOTICE("The first stage flies back and drops onto its landing legs beside the stand."))
 	log_game("Rocket reuse: first stage of [back.len] sections back at [landing.x],[landing.y],[landing.z].")
 

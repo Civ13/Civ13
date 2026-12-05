@@ -31,9 +31,16 @@ A rocket sheet can be exported as a code and imported on another land, but every
 
 Nuclear Thermal Propulsion follows Nuclear Power and the **Polar Analogue Programme**, which can only be studied at a polar research station on [Antarctica](../regions/Antarctica.md#polar-research-station). Iridium comes only from [Antarctic meteorites](../regions/Antarctica.md#meteorites-on-the-blue-ice). Stock the rocket works with it as you would with steel.
 
-**Boosters** (0, 2, 4 or 6) burn alongside the first stage. They get a heavier load off the pad, but they do not carry it much farther.
+**Boosters** (0, 2, 4 or 6) burn alongside the first stage. They get a heavier load off the pad, but they do not carry it much farther. The rocket works builds each booster as its own section for 15 steel, after the rest of the rocket.
 
-**Frames.** Tanks, decouplers, capsules, bays and probes are built in a **steel** or **aluminium** frame. Steel is cheap but heavy: a steel frame can put a small probe in orbit but struggles with a crew capsule. Aluminium is lighter and lets the same engines go farther.
+**Frames.** Tanks, decouplers, capsules, bays and probes are built in the frame you pick on the sheet. Steel is cheap but heavy: a steel frame can put a small probe in orbit but struggles with a crew capsule. The lighter the frame, the farther the same engines carry the rocket.
+
+| Frame | Weight | Built from | Notes |
+| --- | --- | --- | --- |
+| **Steel** | Heaviest | Steel sheets | Cheap and easy to find. |
+| **Aluminium** | Light | Aluminium sheets | The usual choice. |
+| **Titanium** | Lighter | Purified **titanium**, poured into the rocket works from a container | Needs half as much material as aluminium. A first stage that flies back wears half as much. Titanium comes from **rutile** ore, purified with an extraction kit. |
+| **Composite** | Lightest | **Fiberglass** sheets from a layup table | From **2013**. Needs half as much material as aluminium, but a first stage that flies back wears more. |
 
 ### Legs
 
@@ -64,13 +71,14 @@ The biggest rocket is not always best: six boosters still will not reach the Moo
 
 ## Building a rocket
 
-1. Build a **rocket works** (60 electronics). Use your rocket sheet on it to give it the order, then stock it with steel, aluminium, copper and electronics. Use it to build the next section; each one comes out beside it, in order, and the menu shows what the next piece costs.
+1. Build a **rocket works** (60 electronics). Use your rocket sheet on it to give it the order, then stock it with steel, copper and electronics and your frame's material (aluminium or fiberglass sheets, or titanium poured in from a container). Use it to build the next section. Each one comes out beside it, in order, and the menu shows what the next piece costs. The boosters come out last.
 2. Build a **launch pad** (40 steel), and a **launch stand** (40 steel) beside it. Give the stand the same sheet.
 3. Drag each section onto the stand, bottom first. The stand refuses a section that is out of order.
 4. Every four sections make a storey. From the second storey up, the next sections must be mounted from the level above the stand. Lift them up with **shear legs** or a **tower crane**, and keep the space over the stand open. On a land without enough levels, the top storeys mount from the highest level.
-5. When the last section is on, the stack is a finished rocket. Fill it with propellant and examine it to see its launch planner.
+5. Strap each booster on from the stand's own level by dragging it onto the stand. Boosters go on beside the first stage, any time after the bottom engine is mounted.
+6. When the last section and every booster are on, the stack is a finished rocket. Fill it with propellant and examine it to see its launch planner.
 
-To take the top section down again, use the stand.
+To take the top section or a booster down again, use the stand. Take the boosters off before the bottom engine comes down.
 
 ## Missions
 

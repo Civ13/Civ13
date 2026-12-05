@@ -67,6 +67,8 @@
 #define ROCKET_BOOSTER_PROPELLANT 10
 #define ROCKET_BOOSTER_THRUST 800
 #define ROCKET_BOOSTER_VE 2.4
+/// Steel the rocket works spends on one strap-on booster section (rocket_works.dm).
+#define ROCKET_BOOSTER_STEEL 15
 /// Propellant units (reagent) a tonne of propellant takes to load.
 #define ROCKET_UNITS_PER_TONNE 5
 /// Reuse (space/rocket_reuse.dm): from 2013 a first stage with landing legs

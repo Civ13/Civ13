@@ -63,7 +63,7 @@
 /// Returns a text reason the rocket is not ready to fly, or null.
 /obj/structure/crewed_lander/modular_rocket/proc/stack_refusal()
 	if (!complete())
-		return "\The [src] is not finished: mount every section first."
+		return "\The [src] is not finished: mount every section and booster first."
 	for (var/obj/structure/rocket_section/S in sections())
 		var/reason = S.mount_refusal()
 		if (reason)

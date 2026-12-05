@@ -127,6 +127,63 @@ var/rw_runtime_error = FALSE
 	rw_check(top && top.z == 3 && !R.complete(), "the top section comes down onto the platform of its storey")
 	rw_check(stand.mount(null, top) && R.complete(), "and goes back up")
 
+	// ---- Boosters and titanium frames ----
+	new /obj/structure/region_gate/trail_marker/launch_pad(locate(6, 16, 1))
+	var/obj/structure/rocket_stand/stand2 = new(locate(5, 16, 1))
+	var/datum/rocket_plan/B = rocket_plan_make("Strapped", "t", 2, "ETTDVTQ")
+	rw_check(!length(B.problems()), "a titanium rocket with two boosters is buildable ([json_encode(B.problems())])")
+	var/obj/structure/rocket_works/W2 = new(locate(5, 12, 1))
+	W2.order_code = B.to_code()
+	for (var/key in W2.stock)
+		W2.stock[key] = 400
+	var/list/built2 = list()
+	for (var/i in 1 to 20)
+		var/obj/structure/rocket_section/S = W2.build_next(null)
+		if (!S)
+			break
+		built2 += S
+		S.forceMove(locate(4, 16, 1))
+	var/list/order2 = B.build_list()
+	var/obj/structure/rocket_section/last = built2.len ? built2[built2.len] : null
+	rw_check(built2.len == order2.len && last && last.piece == "B" && last.name == "strap-on booster" && last.icon_state == "section_b", "the works builds the stack, then the boosters ([built2.len]/[order2.len])")
+	var/list/costs2 = B.costs()
+	rw_check(W2.stock["titanium"] == 400 - costs2["titanium"] && W2.stock["steel"] == 400 - costs2["steel"] && !costs2["aluminium"], "it spends titanium for the frame and steel for the boosters ([json_encode(W2.stock)])")
+	var/obj/structure/rocket_section/ti_tank = built2[2]
+	rw_check(ti_tank.name == "titanium propellant tank" && ti_tank.icon_state == "section_t_t" && (ti_tank.icon_state in states), "a titanium tank has its own sprite ([ti_tank.icon_state])")
+	var/obj/structure/rocket_section/cf_tank = new(null, "T", "c")
+	rw_check(cf_tank.icon_state == "section_t_c" && (cf_tank.icon_state in states), "so does a composite tank")
+	qdel(cf_tank)
+	var/obj/item/weapon/reagent_containers/glass/beaker/pot = new(locate(5, 13, 1))
+	pot.reagents.add_reagent("titanium", 20)
+	var/had = W2.stock["titanium"]
+	W2.take_titanium(pot, null)
+	rw_check(W2.stock["titanium"] == had + 20 && !pot.reagents.has_reagent("titanium"), "purified titanium pours into the works")
+	stand2.plan_code = B.to_code()
+	var/obj/structure/rocket_section/b1 = built2[order2.len - 1]
+	var/obj/structure/rocket_section/b2 = built2[order2.len]
+	rw_check(findtext(stand2.mount_refusal(null, b1), "bottom engine"), "a booster waits for the bottom engine")
+	rw_check(stand2.mount(null, built2[1]), "the bottom engine mounts")
+	rw_check(stand2.mount(null, b1), "then a booster straps on beside it: [stand2.mount_refusal(null, b1)]")
+	new /turf/sky/building(locate(5, 16, 2))
+	for (var/i in 2 to B.stack.len)
+		var/turf/col2 = stand2.storey_turf(rocket_storey_of(B, i))
+		var/obj/structure/rocket_section/S2 = built2[i]
+		if (col2.z != stand2.z)
+			S2.forceMove(locate(col2.x - 1, col2.y, col2.z))
+		if (!stand2.mount(null, S2))
+			rw_check(FALSE, "section [i] mounts: [stand2.mount_refusal(null, built2[i])]")
+	var/obj/structure/crewed_lander/modular_rocket/R2 = stand2.rocket()
+	rw_check(R2.sections().len == B.stack.len && !R2.complete() && findtext(R2.planner_text(), "1 booster still"), "without every booster the rocket is not complete")
+	rw_check(stand2.mount(null, b2) && R2.complete() && R2.boosters_mounted().len == 2, "with both boosters it is")
+	var/obj/structure/rocket_section/extra = new(locate(4, 16, 1), "B")
+	rw_check(findtext(stand2.mount_refusal(null, extra), "strapped on"), "a third booster is refused")
+	qdel(extra)
+	var/obj/structure/rocket_section/off = stand2.take_off_booster(null)
+	rw_check(off && off.piece == "B" && isturf(off.loc) && !R2.complete(), "a booster comes off again")
+	stand2.mount(null, off)
+	qdel(R2)
+	qdel(B)
+
 	// The rocket leaves with its storeys and sections.
 	qdel(R)
 	rw_check(!(locate(/obj/structure/rocket_storey) in locate(10, 10, 2)) && !(locate(/obj/structure/rocket_storey) in locate(10, 10, 3)), "a launched rocket takes its storeys with it")

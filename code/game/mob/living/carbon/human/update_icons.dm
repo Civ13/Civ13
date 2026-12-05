@@ -1523,6 +1523,10 @@ var/global/list/human_face_icon_cache = list()
 
 // The beach.dmi state that hides the submerged part of the body, or null on dry ground.
 /mob/living/human/proc/water_mask_state()
+	// A gunner standing up through a vehicle's roof hatch shows only above it (vehicle_conversions.dm).
+	var/hatch = gun_hatch_mask_state()
+	if (hatch)
+		return hatch
 	if (drowning || water_overlay)
 		var/turf/D = get_turf(src)
 		// Determine mask state based on water type and depth
@@ -1552,6 +1556,9 @@ var/global/list/human_face_icon_cache = list()
 	return null
 
 /mob/living/human/proc/get_water_mask_icon()
+	var/hatch = gun_hatch_mask_state()
+	if (hatch)
+		return icon('icons/obj/vehicles/vehicle_maintenance.dmi', hatch)
 	var/mask_state = water_mask_state()
 	return mask_state ? icon('icons/turf/beach.dmi', mask_state) : null
 

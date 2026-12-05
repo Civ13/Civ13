@@ -333,6 +333,10 @@
 	R["under_way"] = craft.anchored ? 0 : 1
 	if (running.len)
 		R["running"] = running
+	// Optional: worn deck tiles and airscrews (air_maintenance.dm).
+	var/list/wear = airship_voyage_pack_wear(B, x, y)
+	if (wear.len)
+		R["wear"] = wear
 	if (!airship_voyage_record_ok(R))
 		return "The airship or her cargo is too large or cannot be packed safely."
 	return list("record" = R, "objects" = objects)
@@ -462,6 +466,8 @@
 		for (var/P in running)
 			if (!islist(P))
 				return FALSE
+	if (!isnull(R["wear"]) && !airship_voyage_wear_ok(R["wear"]))
+		return FALSE
 	var/list/origin = R["origin"]
 	if (!islist(origin) || origin.len != 3)
 		return FALSE
@@ -690,6 +696,7 @@
 				engine.on = TRUE
 				engine.update_icon()
 				engine.running()
+	airship_voyage_apply_wear(R["wear"], pivot, made)
 	helm.craft.fit_drives()
 	helm.craft.update_views()
 	if (isnum(R["speed"]))

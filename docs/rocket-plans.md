@@ -19,9 +19,21 @@ A rocket sheet is the draught kind `ROCKET` (`naval/draught_kinds.dm`), from
 
     C13ROCKET/1/<name>/<frame>/<boosters>/<stack, bottom first>
 
-`frame` is `s` (steel) or `a` (aluminium); framed pieces (tanks and
-decouplers) weigh 1.0x or 0.6x on them. `boosters` is 0, 2, 4 or 6 strap-on
-solid boosters on the first stage. The stack is at most
+`frame` is a key of `rocket_plan_frames()`; framed pieces (tanks and
+decouplers) weigh the frame's factor of their steel mass, every "frame" cost
+is paid in the frame's own works stock at its cost factor, and a first stage
+that flies back (from 2013) is worn by the frame's wear factor:
+
+| Key | Frame | Mass | Stock | Cost | Flyback wear | From |
+| --- | --- | --- | --- | --- | --- | --- |
+| s | steel | 1.0 | steel sheets | 1.0 | 1.0 | 1969 |
+| a | aluminium | 0.6 | aluminium sheets | 1.0 | 1.0 | 1969 |
+| t | titanium | 0.5 | titanium, poured in purified | 0.5 | 0.5 | 1969 |
+| c | composite | 0.4 | fiberglass sheets | 0.5 | 1.5 | 2013 |
+
+`boosters` is 0, 2, 4 or 6 strap-on solid boosters on the first stage. The
+works builds each booster as its own section (key `B`, never on the stack)
+after the stack, for `ROCKET_BOOSTER_STEEL` steel. The stack is at most
 `ROCKET_PLAN_MAX_PIECES` piece keys and `ROCKET_PLAN_MAX_SECTIONS` sections;
 fittings take no section. A launch stand holds `ROCKET_STOREY_SECTIONS`
 sections a storey.
@@ -83,14 +95,19 @@ rocket still fall short of the Moon.
 
 Rockets are no longer a single recipe. With Orbital Flight researched, a
 rocket works (`code/modules/space/rocket_works.dm`) takes a rocket sheet
-and steel, aluminium, copper and electronics, and builds the sheet's
+and steel, aluminium, fiberglass, titanium (poured in from any container
+of the purified element), copper and electronics, and builds the sheet's
 sections one at a time in the sheet's frame, each onto a floor tile beside
-it. A launch stand placed beside a launch pad takes the same sheet and
+it, then one booster section per strap-on booster. A launch stand placed beside a launch pad takes the same sheet and
 mounts the sections bottom-up, refusing any section out of order. Every
 `ROCKET_STOREY_SECTIONS` sections make a storey: storey 2 and up mount from
 the level above the stand (open sky over it), so upper sections are hauled
 up with shear legs or a tower crane (`hoist_only_types`). Where the world
 has fewer levels, the remaining storeys mount from the highest level.
+Boosters strap on from the stand's own level once the bottom engine is
+mounted, in any order with the rest of the stack, and come off again before
+the bottom engine can. A rocket is complete with every stack section and
+every booster; boosters are spent at launch.
 
 The finished stack is a modular rocket on the stand's tile. It takes the
 sheet's propellant and seats and shows the launch planner on examine.

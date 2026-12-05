@@ -165,7 +165,38 @@ Art by Fable 5.2 in `vehicle_maintenance.dmi`: items `snow_chains`, `mud_tyre`, 
   water (water-cooled), medium, autocannon or gatling (`gun_mount_family()`).
   A roof gunner draws over the gun while it aims north (11.35), so the breech
   does not cover their head.
+- A roof gunner shows only from the waist up above the hatch: their
+  `water_mask_state()` and `get_water_mask_icon()` use the hard-edged
+  `gunner_hatch_mask` (rows 20-31 opaque) from `gun_hatch_mask_state()`.
 - The gunner stands inside the vehicle at every gun heading: the turret hook
   `place_gunner_seat()` puts the seat 4 px behind a roof gun (in the hatch)
   or 12 px forward of a rear gun (in the bed), along the vehicle.
 - Probe: `tests/vehicle_conversions/probe.dm` (the jeep section).
+
+## Part 6: airships (`naval/air_maintenance.dm`)
+
+- Deck: each `airship_deck` tile has `deck_condition` (0-100). Shots from the
+  ground that thud into the deck wear it 15-30 (`air_deck_shot()`), branches
+  10 (`air_deck_torn()`). Under 60 it shows `air_deck_worn`; at 0 it is holed
+  (`air_deck_holed`): shots from below hit the crew on that tile twice as
+  often (`air_deck_crew_hit_chance()`), and `lift_off_refusal()` refuses with
+  a holed deck. A bundle of the tile's own planks or frame mends 50 in 3 s,
+  on the ground or while she holds position.
+- Airscrews: an engine on an airship's deck has `airscrew_condition`. It
+  wears 0.0007 a second under way (`craft_hop_wear()` from the engine drive's
+  `burn()`, about forty hours to nothing) and a shot hitting its tile chips 25
+  one time in four. Push (`craft_push_factor()`): 1, 0.8 under 60, 0.5 under
+  25, 0 at nothing. A propeller (`/obj/item/aircraft_blades`) swaps it in 8 s
+  with a wrench in the other hand, the engine stopped and the ship held in
+  place; the old airscrew is set down if it is not shattered.
+- Gas cells keep their rules (cloth patches holes; a wrench takes a cell
+  down).
+- Window: "Inspect airship" on the helm. Condition (ready to lift off or
+  airworthy, still needs, lift), Gas cells (Patch), Engines and airscrews
+  (Swap airscrew, Repair), Deck (Mend). Jobs run through
+  `/datum/vehicle_jobs/airship`, which walks to the part, takes the tools
+  and spares from the hands, bags or her deck and calls the part's own
+  `attackby()`.
+- Crossing regions: the voyage record carries an optional `wear` list of
+  `(dx, dy, deck condition, airscrew condition or null)`.
+- Probe: `tests/airship_maintenance/probe.dm`.
