@@ -95,7 +95,7 @@ class SpiritHudSource(unittest.TestCase):
         has_body = body(TEXT, '/mob/observer/ghost/proc/spirit_hud_has_body()')
         self.assertIn('mind && mind.current && can_reenter_corpse', has_body)
         refresh = body(TEXT, '/mob/observer/ghost/proc/spirit_hud_refresh()')
-        self.assertIn('if (spirit_hud_has_body())\n\t\tclient.screen |= body\n\telse\n\t\tclient.screen -= body', refresh)
+        self.assertIn('if (spirit_hud_has_body() && mind.current.stat != DEAD)\n\t\tclient.screen |= body\n\telse\n\t\tclient.screen -= body', refresh)
 
     def test_clicks_only_act_for_the_owning_spirit(self):
         click = body(TEXT, '/obj/screen/spirit_hud/Click(')

@@ -246,8 +246,10 @@
 	client.screen |= spirit_hud["haunt"]
 	client.screen |= spirit_hud["jump"]
 
+	// Only a living body takes its spirit back; a revival returns the spirit by
+	// itself, and stepping into a dead body only left the player stuck in it.
 	var/obj/screen/spirit_hud/body = spirit_hud["body"]
-	if (spirit_hud_has_body())
+	if (spirit_hud_has_body() && mind.current.stat != DEAD)
 		client.screen |= body
 	else
 		client.screen -= body
