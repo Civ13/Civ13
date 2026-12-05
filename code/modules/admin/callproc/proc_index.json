@@ -15555,6 +15555,7 @@
 ":gun_drill_reload": ["obj/structure/cannon/C", "Reloads cannon C using its nearby crew. Returns FALSE when it cannot be reloaded."],
 ":gun_drill_round": ["obj/structure/cannon/C", "Returns the round that crew can load into cannon C from nearby, or null if none."],
 ":gun_drill_time": ["crew", "Returns the time a gun drill takes for the given number of crew, faster with more hands."],
+":gun_mount_family": ["obj/item/weapon/gun/projectile/automatic/stationary/G", "Returns which mounted-gun sprite stands for G: \"heavy\" (12.7 mm), \"water\" (water-cooled), \"autocannon\", \"gatling\" or \"medium\"."],
 ":gunsmith_tech_band": ["mob/living/human/H", "Returns the gunsmithing tech band (4 to 7) for human H based on the research they know."],
 ":habitat_clamp": ["value, low, high", "Returns value clamped between low and high, or low when it is not finite."],
 ":habitat_finite": ["value", "Returns TRUE when value is a finite number within sane bounds."],

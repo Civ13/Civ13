@@ -160,6 +160,11 @@ Art by Fable 5.2 in `vehicle_maintenance.dmi`: items `snow_chains`, `mud_tyre`, 
   vehicle heading) at 11.05. At a roof mount the seated gunner is raised to
   11.25 through the turret hook `gunner_seat_changed()` (put back when they
   get up); at a rear mount they stay down in the bed.
+- The fitted gun draws as `mounted_<family>` from `vehicle_maintenance.dmi`
+  (a pintle-mounted gun, no tripod, 4 dirs by aim): heavy (12.7 mm),
+  water (water-cooled), medium, autocannon or gatling (`gun_mount_family()`).
+  A roof gunner draws over the gun while it aims north (11.35), so the breech
+  does not cover their head.
 - The gunner stands inside the vehicle at every gun heading: the turret hook
   `place_gunner_seat()` puts the seat 4 px behind a roof gun (in the hatch)
   or 12 px forward of a rear gun (in the bed), along the vehicle.

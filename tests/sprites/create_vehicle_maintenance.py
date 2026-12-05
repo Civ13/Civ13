@@ -24,7 +24,11 @@ seen from straight above, one state for each heading of the vehicle
 (sunroof_ring_north/south/east/west: a raised ring round a dark sunroof
 opening, lid open toward the vehicle's front; gun_mount_rear_north/south/
 east/west: a clamp bar on the rear roof edge with a half-round shelf hung
-off the back).
+off the back), and last the gun itself as it shows on a fitted mount,
+without tripod or carriage, seen from straight above with its pivot at the
+tile centre, in the gunmetal of icons/obj/guns/mgs.dmi (mounted_heavy,
+mounted_water, mounted_medium, mounted_autocannon, mounted_gatling: four
+directions each, S, N, E, W, the direction being the gun's aim).
 
 Every pixel is placed by this script (Pillow only) from the palette of the
 car states of icons/obj/vehicles/vehicleparts.dmi: the body greys of c_wall /
@@ -1062,6 +1066,174 @@ def gun_mount_rear_fitted(facing):
 
 # --------------------------------------------------- aircraft maintenance
 
+# gunmetal of the emplaced guns of icons/obj/guns/mgs.dmi: outline, deep, shade, face, lit, glint
+GM = [(15, 15, 15), (25, 25, 25), (39, 39, 39), (56, 56, 56), (78, 78, 79), (110, 109, 105)]
+CAN = [(38, 39, 18), (63, 63, 43), (81, 81, 53), (106, 118, 54)]      # olive ammo can (dshk, pkm)
+BELT = [(241, 185, 67), (203, 167, 58)]                               # brass of a cartridge belt (vickers)
+GRIP = [(126, 66, 0), (82, 68, 64), (51, 47, 44)]                     # wooden grips (pkm)
+GRIP_D = [(82, 68, 64), (69, 62, 59), (51, 47, 44)]                   # dark grips (m2)
+GAT_BRASS = [(204, 160, 70), (170, 126, 76), (100, 70, 26)]           # gatling.dmi breech casing
+
+
+class MountedGun:
+    """A gun seen from straight above, pivot at the tile centre. Parts are
+    given for a gun aimed north (muzzle toward row 0, grips toward row 31,
+    the gun's left at low x) and turned to the aim; each part is lit after
+    turning, so the light stays upper left whichever way the gun points.
+    The gun rides FORWARD pixels ahead of its drawn rows, on the back of
+    its receiver, so the breech end stays short and the gunner standing
+    just behind the pivot keeps his head clear of it."""
+    FORWARD = 3
+
+    def __init__(self, aim):
+        self.aim = aim
+        self.f = Frame()
+
+    def box(self, x0, y0, x1, y1, face, lit, shade, fixed=False):
+        part = Frame()
+        d = 0 if fixed else self.FORWARD
+        part.rect(x0, y0 - d, x1, y1 - d, face)
+        self.f.over(bevel(turn(part, self.aim), lit, shade))
+
+    def tube(self, x0, y0, x1, y1, ramp):
+        """A round barrel or jacket lying along the gun: ramp runs across it
+        from its lit side to its shaded side."""
+        if self.aim in ('S', 'W'):            # turned, the gun's left is now right or bottom
+            ramp = ramp[::-1]
+        for x in range(x0, x1 + 1):
+            for y in range(y0 - self.FORWARD, y1 - self.FORWARD + 1):
+                if y >= 0:
+                    self.f.put(*turned_point(x, y, self.aim), ramp[x - x0])
+
+    def dots(self, c, *points):
+        for x, y in points:
+            self.f.put(*turned_point(x, y - self.FORWARD, self.aim), c)
+
+    def swivel(self, half=4):
+        """The short cradle stub the gun rides on, in the mount's own steel:
+        two trunnion ears showing either side of the receiver at the pivot."""
+        self.box(15 - half, 14, 16 + half, 17, B_IN, B_LI, B_OL, fixed=True)
+
+    def done(self):
+        return self.f.outline(GM[0])
+
+
+def mounted_heavy(aim):
+    """12.7 mm heavy machine gun on a pintle (M2 Browning, DShK, NSVT): a
+    thick barrel in a perforated jacket, a big receiver, spade grips and an
+    ammunition can hung on the gun's left with the belt running in."""
+    g = MountedGun(aim)
+    g.swivel(4)
+    g.tube(15, 4, 16, 6, (GM[5], GM[3]))                  # barrel
+    g.dots(GM[2], (15, 4), (16, 4))                       # muzzle
+    g.tube(14, 6, 17, 11, (GM[5], GM[4], GM[3], GM[2]))   # perforated jacket
+    g.dots(GM[1], (15, 7), (16, 9), (15, 11), (14, 8), (17, 10))
+    g.box(8, 12, 12, 18, CAN[2], CAN[3], CAN[1])          # ammunition can
+    g.dots(CAN[0], (9, 15), (10, 15), (11, 15))           # its lid seam ...
+    g.dots(BELT[0], (12, 13), (13, 13))                   # ... and the belt into the feed
+    g.dots(BELT[1], (12, 14))
+    g.box(13, 12, 18, 20, GM[3], GM[5], GM[2])            # receiver
+    g.box(14, 13, 17, 15, GM[4], GM[5], GM[3])            # feed cover
+    g.dots(GM[1], (15, 17), (16, 17), (15, 19), (16, 19))  # top plate slot, rear sight
+    g.dots(GM[5], (15, 18))
+    g.box(13, 21, 14, 23, GRIP_D[1], GRIP_D[0], GRIP_D[2])      # spade grips
+    g.box(17, 21, 18, 23, GRIP_D[1], GRIP_D[0], GRIP_D[2])
+    g.dots(GM[2], (15, 21), (16, 21))                     # butterfly trigger
+    return g.done()
+
+
+def mounted_water(aim):
+    """Water-cooled machine gun on a pintle (Maxim, MG08, Vickers): a fat
+    round water jacket with end caps and a filler plug, a narrow receiver,
+    spade grips and a belt box on the gun's right."""
+    g = MountedGun(aim)
+    g.swivel(4)
+    g.tube(15, 4, 16, 5, (GM[4], GM[2]))                  # muzzle booster
+    g.tube(13, 6, 18, 12, (GM[5], GM[4], GM[4], GM[3], GM[3], GM[2]))   # water jacket
+    g.tube(13, 6, 18, 6, (BELT[0], BELT[1], BELT[1], GAT_BRASS[1], GAT_BRASS[1], GAT_BRASS[2]))  # brass end caps
+    g.tube(13, 12, 18, 12, (BELT[0], BELT[1], BELT[1], GAT_BRASS[1], GAT_BRASS[1], GAT_BRASS[2]))
+    g.dots(GM[1], (15, 8), (16, 8))                       # filler plug
+    g.dots(GM[5], (15, 9))
+    g.dots(GM[2], (14, 10), (16, 10), (14, 11), (16, 11))  # corrugations
+    g.box(19, 12, 23, 17, CAN[2], CAN[3], CAN[1])         # belt box
+    g.dots(CAN[0], (20, 14), (21, 14), (22, 14))
+    g.dots(BELT[0], (18, 13), (19, 13), (20, 13))         # belt into the feed block
+    g.dots(BELT[1], (19, 14))
+    g.box(14, 13, 17, 20, GM[3], GM[5], GM[2])            # receiver
+    g.dots(GM[1], (15, 16), (16, 16), (15, 18), (16, 18))
+    g.dots(GM[5], (15, 17))
+    g.box(13, 21, 14, 22, GRIP[1], GRIP[0], GRIP[2])      # spade grips
+    g.box(17, 21, 18, 22, GRIP[1], GRIP[0], GRIP[2])
+    g.dots(GM[2], (15, 21), (16, 21))                     # thumb trigger
+    return g.done()
+
+
+def mounted_medium(aim):
+    """Air-cooled medium machine gun on a pintle (PKM, M1919, MG34, FN MAG
+    and the like): a slim barrel in a slotted jacket with a flash hider, a
+    narrow receiver, a small belt box on the left and a short grip."""
+    g = MountedGun(aim)
+    g.swivel(3)
+    g.tube(15, 4, 16, 11, (GM[5], GM[3]))                 # barrel jacket
+    g.dots(GM[1], (15, 6), (16, 8), (15, 10))             # cooling slots
+    g.dots(GM[2], (15, 4), (16, 4))                       # flash hider
+    g.box(10, 13, 13, 17, CAN[2], CAN[3], CAN[1])         # belt box
+    g.dots(CAN[0], (11, 15), (12, 15))
+    g.dots(BELT[0], (13, 13), (14, 13))                   # belt
+    g.box(14, 12, 17, 19, GM[3], GM[5], GM[2])            # receiver
+    g.dots(GM[1], (15, 15), (16, 15), (16, 17))
+    g.dots(GM[5], (15, 16))
+    g.box(15, 20, 16, 22, GRIP[1], GRIP[0], GRIP[2])      # pistol grip and stub of the butt
+    return g.done()
+
+
+def mounted_autocannon(aim):
+    """20-30 mm autocannon on a pintle (autocannon, Bofors, Solothurn): a
+    long heavy barrel stepped down to a slotted muzzle brake, a wide
+    receiver with the magazine on top, and twin handles."""
+    g = MountedGun(aim)
+    g.swivel(5)
+    g.tube(15, 6, 16, 7, (GM[5], GM[3]))                  # barrel
+    g.tube(14, 3, 17, 5, (GM[5], GM[4], GM[3], GM[2]))    # muzzle brake ...
+    g.dots(GM[0], (14, 4), (17, 4))                       # ... and its side slots
+    g.tube(14, 8, 17, 11, (GM[5], GM[4], GM[3], GM[2]))   # recoil sleeve
+    g.dots(GM[1], (14, 9), (15, 9), (16, 9), (17, 9))
+    g.box(12, 12, 19, 21, GM[3], GM[5], GM[2])            # receiver
+    g.box(13, 13, 18, 18, GM[1], GM[4], GM[0])            # magazine on top, a dark box
+    g.dots(GM[2], (15, 15), (16, 15), (15, 16), (16, 16))  # ribbed lid
+    g.dots(GM[1], (15, 20), (16, 20))                     # rear sight
+    g.box(12, 22, 13, 23, GRIP_D[1], GRIP_D[0], GRIP_D[2])      # twin handles
+    g.box(18, 22, 19, 23, GRIP_D[1], GRIP_D[0], GRIP_D[2])
+    return g.done()
+
+
+def mounted_gatling(aim):
+    """Crank Gatling on a pintle: a cluster of barrels held by two plates,
+    a brass breech casing, the magazine standing on top of it and the crank
+    on the gun's right."""
+    g = MountedGun(aim)
+    g.swivel(4)
+    barrels = (GM[5], GM[2], GM[4], GM[1], GM[4], GM[2])
+    g.tube(13, 4, 18, 12, barrels)                        # three barrels show from above
+    g.tube(13, 5, 18, 5, (GAT_BRASS[0],) * 3 + (GAT_BRASS[1],) * 2 + (GAT_BRASS[2],))   # front plate
+    g.tube(13, 9, 18, 9, (GAT_BRASS[0],) * 3 + (GAT_BRASS[1],) * 2 + (GAT_BRASS[2],))   # middle plate
+    g.box(12, 13, 19, 19, GAT_BRASS[1], GAT_BRASS[0], GAT_BRASS[2])   # breech casing
+    g.box(15, 14, 16, 17, GM[1], GM[1], GM[1])            # magazine, end on
+    g.dots(GM[4], (15, 15))
+    g.box(20, 16, 22, 16, GM[3], GM[4], GM[2])            # crank arm ...
+    g.box(22, 17, 22, 19, GRIP[1], GRIP[0], GRIP[2])      # ... and its wooden handle
+    g.box(15, 20, 16, 22, GM[3], GM[5], GM[2])            # cascabel knob, the aiming handle
+    return g.done()
+
+
+MOUNTED = {'heavy': mounted_heavy, 'water': mounted_water, 'medium': mounted_medium,
+           'autocannon': mounted_autocannon, 'gatling': mounted_gatling}
+
+
+def mounted_state(family):
+    return ([MOUNTED[family](k) for k in LAMP_DIRS], 4)
+
+
 WOOD = [(226, 182, 116), (196, 148, 86), (160, 112, 60), (118, 78, 40), (70, 44, 24)]
 BRASS = [(250, 226, 130), (214, 174, 70), (150, 112, 38)]
 ALU = [(226, 230, 232), (188, 193, 198), (150, 156, 162), (112, 118, 124), (58, 62, 66)]
@@ -1464,6 +1636,11 @@ def states():
         'gun_mount_rear_south': ([gun_mount_rear_fitted('S')], 1),
         'gun_mount_rear_east': ([gun_mount_rear_fitted('E')], 1),
         'gun_mount_rear_west': ([gun_mount_rear_fitted('W')], 1),
+        'mounted_heavy': mounted_state('heavy'),
+        'mounted_water': mounted_state('water'),
+        'mounted_medium': mounted_state('medium'),
+        'mounted_autocannon': mounted_state('autocannon'),
+        'mounted_gatling': mounted_state('gatling'),
     }
 
 
