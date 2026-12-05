@@ -1,6 +1,7 @@
 // Better cooked dishes: station dishes, seasonings and garnishes.
 //
-// Station dishes: a grill, griddle, fryer or enclosed oven turns some raw
+// Station dishes: a grill, griddle, fryer or enclosed oven (the electric
+// stove, griddle and fryer are crafted and wired in electric_cookers.dm) turns some raw
 // ingredients into their own dish instead of plain "roasted" food. Campfires and
 // fireplaces still roast. The dish keeps the ingredient's real food (scaled the
 // same way roasting scales it), its germs are killed and its age carries over.
@@ -43,10 +44,13 @@ var/global/list/station_dishes = null
 			new /datum/station_dish("grill", /obj/item/weapon/reagent_containers/food/snacks/salmonfillet, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/grilled_salmon),
 			new /datum/station_dish("griddle", /obj/item/weapon/reagent_containers/food/snacks/egg, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/fried_egg),
 			new /datum/station_dish("griddle", /obj/item/weapon/reagent_containers/food/snacks/chicken/breast, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/chicken_milanesa, TRUE),
+			new /datum/station_dish("griddle", /obj/item/weapon/reagent_containers/food/snacks/rawschnitzel, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/schnitzel),
+			new /datum/station_dish("griddle", /obj/item/weapon/reagent_containers/food/snacks/rawcrab, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/griddled_crab),
 			new /datum/station_dish("fryer", /obj/item/weapon/reagent_containers/food/snacks/fishfillet, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/fried_fish),
 			new /datum/station_dish("fryer", /obj/item/weapon/reagent_containers/food/snacks/grown/carrot, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/carrot_fries),
 			new /datum/station_dish("fryer", /obj/item/weapon/reagent_containers/food/snacks/chicken/wing, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/fried_wing, TRUE),
 			new /datum/station_dish("fryer", /obj/item/weapon/reagent_containers/food/snacks/chicken/drumstick, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/fried_drumstick, TRUE),
+			new /datum/station_dish("fryer", /obj/item/weapon/reagent_containers/food/snacks/chicken/breast, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/chicken_katsu, TRUE),
 			new /datum/station_dish("oven", /obj/item/weapon/reagent_containers/food/snacks/grown/potato, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/baked_potato),
 		)
 	return station_dishes
@@ -162,6 +166,23 @@ var/global/list/station_dishes = null
 	filling_color = "#D9A441"
 	satisfaction = 12
 
+/obj/item/weapon/reagent_containers/food/snacks/cooked_dish/schnitzel
+	name = "schnitzel"
+	desc = "A thin floured cutlet pan-fried crisp on the griddle."
+	icon = 'icons/obj/complex_foods.dmi'
+	icon_state = "schnitzel-cooked"
+	rotten_icon_state = "schnitzel-breaded-rotten"
+	filling_color = "#C8862F"
+	satisfaction = 12
+
+/obj/item/weapon/reagent_containers/food/snacks/cooked_dish/griddled_crab
+	name = "griddled crab"
+	desc = "Crab meat seared on a hot griddle until sweet and flaky."
+	icon_state = "cooked_crabmeat"
+	rotten_icon_state = "rotcooked_crabmeat"
+	filling_color = "#F2E3D5"
+	decay = 12*600
+
 /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/fried_fish
 	name = "fried fish"
 	desc = "Strips of fish fried crisp."
@@ -193,6 +214,13 @@ var/global/list/station_dishes = null
 	icon = 'icons/obj/food/chicken.dmi'
 	icon_state = "chicken_drumstick_fried"
 	rotten_icon_state = "rotten_chicken_drumstick"
+	filling_color = "#D9A441"
+	satisfaction = 12
+
+/obj/item/weapon/reagent_containers/food/snacks/cooked_dish/chicken_katsu
+	name = "chicken katsu"
+	desc = "A flattened, crumbed chicken breast deep-fried golden and sliced."
+	icon_state = "katsu"
 	filling_color = "#D9A441"
 	satisfaction = 12
 
