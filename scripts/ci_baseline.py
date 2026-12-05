@@ -3014,6 +3014,11 @@ SUITES = {
     'bamboo_sheet': {'files': ('tests/sprites/test_bamboo_sheet.py',), 'paths': (
         'tests/sprites/test_bamboo_sheet.py', 'tests/sprites/create_bamboo.py', 'icons/obj/flora/bamboo.dmi'),
         'shared_paths': ('code/game/objects/structures/wild.dm',)},
+    # The slipway post sheet matches its generator and holds every state the game sets.
+    'slipway_sheet': {'files': ('tests/sprites/test_slipway_sheet.py',), 'paths': (
+        'tests/sprites/test_slipway_sheet.py', 'tests/sprites/create_slipway.py', 'icons/obj/slipway.dmi'),
+        'shared_paths': ('code/modules/naval/slipway.dm', 'code/modules/naval/slipway_draught.dm',
+            'tests/sprites/create_clay_lime_fire.py')},
     # Read-only Examine navigation source contracts; no DM runtime is launched.
     'atlas_examine': {'files': ('tests/test_atlas_examine.py',), 'paths': (
         'tests/test_atlas_examine.py', 'code/game/mob/crafting_atlas_examine.dm'),

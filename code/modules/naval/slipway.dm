@@ -105,8 +105,8 @@ var/global/list/slipway_designs = null
 /obj/structure/slipway
 	name = "slipway"
 	desc = "The head of a slipway, where the shipwright's plans are pinned. Build it on the shore facing the water; the ground in front of it is the berth where a ship is built, stern to the post and bow to the water. Lay a keel here, bring the materials for each piece, and launch her down the ways when she is finished."
-	icon = 'icons/obj/structures.dmi'
-	icon_state = "nboard00"
+	icon = 'icons/obj/slipway.dmi'
+	icon_state = "slipway"
 	anchored = TRUE
 	density = TRUE
 	flammable = FALSE
@@ -125,6 +125,12 @@ var/global/list/slipway_designs = null
 	..()
 	busy = FALSE
 	update_frames()
+	update_icon()
+
+// A ship's lines are pinned to the board while one is on the berth
+// (tests/sprites/create_slipway.py).
+/obj/structure/slipway/update_icon()
+	icon_state = design ? "slipway_plan" : "slipway"
 
 /obj/structure/slipway/Destroy()
 	clear_frames()
@@ -452,6 +458,7 @@ var/global/list/slipway_designs = null
 /obj/structure/slipway/proc/lay_keel(datum/slipway_design/D)
 	draught_code = ""
 	design = D.name
+	update_icon()
 	pieces_done = 0
 	paid = list()
 	update_frames()
@@ -468,6 +475,7 @@ var/global/list/slipway_designs = null
 		. = piece_refund(draught_code ? paid : D.spent(pieces_done, paid), get_turf(src))
 	draught_code = ""
 	design = null
+	update_icon()
 	pieces_done = 0
 	paid = list()
 	clear_frames()
@@ -558,6 +566,7 @@ var/global/list/slipway_designs = null
 	if (stern)
 		stern.visible_message(SPAN_NOTICE("The [V.name] slides down the ways and into the water with a great splash!"))
 	design = null
+	update_icon()
 	pieces_done = 0
 	paid = list()
 	// A schooner sails as a hull of objects, like one built by hand (slipway_hull.dm).
