@@ -106,7 +106,7 @@ var/body_runtime_error = FALSE
 	FR.w_front[5] = 12
 	FL.fit_headlight()
 	var/list/sections = A.inspect_sections(W)
-	body_check(sections.len == 8 && sections[1]["title"] == "Condition" && sections[5]["title"] == "Body: front", "the window has its sections, one per body side")
+	body_check(sections.len == 9 && sections[1]["title"] == "Condition" && sections[5]["title"] == "Axis and turret" && sections[6]["title"] == "Body: front", "the window has its sections, one per body side")
 
 	// The sheet press is asked, not changed.
 	body_check(!A.sheet_press(), "a vehicle not on a press has no sheet line")

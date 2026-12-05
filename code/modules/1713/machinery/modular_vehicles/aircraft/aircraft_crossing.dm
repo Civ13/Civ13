@@ -239,6 +239,11 @@ var/global/list/air_crossing_planes = list()
 	if (engine)
 		engine.on = TRUE
 		engine.update_icon()
+		// A fresh fuel and power chain: the rebuilt engine has none running.
+		if (istype(engine, /obj/structure/engine/internal))
+			var/obj/structure/engine/internal/E = engine
+			E.start_running()
+		sync_wing_engines()
 	if (istype(pilot) && wheel && wheel.drivingchair && !QDELETED(pilot))
 		pilot.forceMove(get_turf(wheel.drivingchair))
 		wheel.drivingchair.buckle_mob(pilot)
@@ -535,7 +540,27 @@ var/global/list/air_crossing_planes = list()
 		A.air_crossing_resume(islist(plane) ? plane["gear"] : A.stall_gear, H)
 		to_chat(H, SPAN_NOTICE(incoming ? "Land comes into sight below. You have the controls." : "The flight was turned back. You are over the place you set out from, and you have the controls."))
 	else
+		air_crossing_seat_passenger(A, H)
 		to_chat(H, SPAN_NOTICE(incoming ? "Land comes into sight below." : "The flight was turned back."))
+
+/// Sits passenger H down on a free seat aboard A, nearest first. Returns TRUE when seated.
+/proc/air_crossing_seat_passenger(obj/structure/vehicleparts/axis/aircraft/A, mob/living/human/H)
+	if (!A || !istype(H) || QDELETED(H) || H.buckled)
+		return FALSE
+	var/obj/structure/bed/chair/best = null
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		if (F.axis != A)
+			continue
+		for (var/obj/structure/bed/chair/C in get_turf(F))
+			if (C.buckled_mob || istype(C, /obj/structure/bed/chair/drivers))
+				continue
+			if (!best || get_dist(H, C) < get_dist(H, best))
+				best = C
+	if (!best)
+		return FALSE
+	H.forceMove(get_turf(best))
+	best.buckle_mob(H)
+	return H.buckled == best
 
 #undef AIR_CROSSING_EDGE
 #undef AIR_CROSSING_SECONDS_PER_TILE

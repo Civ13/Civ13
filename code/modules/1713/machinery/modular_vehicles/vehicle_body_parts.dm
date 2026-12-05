@@ -126,11 +126,20 @@
 	for (var/side in list("front", "back", "left", "right"))
 		if (vehicle_body_part_type(wall_list(side)))
 			. += side
+		// Armour plates a player bolted on (vehicle_conversions.dm).
+		else if (plated && (side in plated))
+			var/list/wall = wall_list(side)
+			if (wall && wall[1] && wall[5] > 0)
+				. += side
 
 /// Bolts part P onto side. Returns TRUE when it was fitted.
 /obj/structure/vehicleparts/frame/proc/fit_body_part(obj/item/vehicle_body_part/P, side)
 	if (!P || !(side in open_body_sides()))
 		return FALSE
+	if (istype(P, /obj/item/vehicle_body_part/armour_plate))
+		if (!armour_allowed())
+			return FALSE
+		LAZYDISTINCTADD(plated, side)
 	var/list/wall = P.wall.Copy()
 	while (wall.len < 8)
 		wall += FALSE
@@ -146,6 +155,9 @@
 /obj/structure/vehicleparts/frame/proc/remove_body_part(side, atom/loc_to)
 	var/list/wall = wall_list(side)
 	var/part_type = vehicle_body_part_type(wall)
+	if (plated && (side in plated))
+		part_type = wall && wall[1] && wall[5] > 0 ? /obj/item/vehicle_body_part/armour_plate : null
+		LAZYREMOVE(plated, side)
 	if (!part_type)
 		return null
 	var/obj/item/vehicle_body_part/P = new part_type(loc_to)
@@ -164,6 +176,9 @@
 		var/obj/item/W = H.get_inactive_hand()
 		if (!W || !is_tool(W, TOOL_WRENCH))
 			to_chat(H, SPAN_WARNING("Hold a wrench in your other hand to bolt \the [I] on."))
+			return TRUE
+		if (istype(I, /obj/item/vehicle_body_part/armour_plate) && !armour_allowed())
+			to_chat(H, SPAN_WARNING("Armour plates go on a heavy vehicle. Change it onto a heavy axis first."))
 			return TRUE
 		var/list/sides = open_body_sides()
 		if (!sides.len)
