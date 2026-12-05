@@ -16,7 +16,6 @@
 #define AIRCRAFT_HULL_FAILURE 150      // accumulated hit damage that breaks the airframe
 #define AIRCRAFT_ENGINE_HIT_CHANCE 30  // a nose hit's chance of stopping the engine
 #define AIRCRAFT_FLAK_HIT_BONUS 30     // anti-aircraft rounds (aa_gun.dm) are fused and aimed for aircraft
-#define AIRCRAFT_WELD_REPAIR 50
 // Airframe damage a rough landing on open ground adds; a plane already shaken
 // to half its hull strength lands rough on a broken landing gear instead.
 #define AIRCRAFT_ROUGH_LANDING_DAMAGE 25
@@ -76,14 +75,18 @@
 /obj/structure/vehicleparts/axis/aircraft/proc/airframe_hit(obj/structure/vehicleparts/frame/F, obj/item/projectile/P)
 	if (!F || !P)
 		return FALSE
-	airframe_damage += max(1, P.damage)
+	var/obj/structure/vehicleparts/frame/car/aircraft/section = F
+	// The damage lands on the section's group (aircraft_maintenance.dm).
+	damage_section(istype(section) ? section.airframe_group() : "fuselage", max(1, P.damage))
 	F.visible_message(SPAN_DANGER("\The [P] tears into \the [F]!"))
 	var/turf/here = get_turf(F)
 	if (here)
 		playsound(here, 'sound/effects/bang.ogg', 50, TRUE)
 	// Wheels and wall plating take their ordinary hit.
 	F.bullet_act(P, null)
-	var/obj/structure/vehicleparts/frame/car/aircraft/section = F
+	// Blades on the section may be chipped; the cockpit canopy may crack.
+	blades_hit(section)
+	canopy_hit(section, P.damage)
 	if (istype(section) && section.engine_section && engine && engine.on && prob(AIRCRAFT_ENGINE_HIT_CHANCE))
 		engine.on = FALSE
 		engine.update_icon()
@@ -103,7 +106,7 @@
 // a chance of stopping the engine wherever it strikes. TRUE when she breaks up.
 /// Applies a warhead hit of the given damage to the aircraft, with a chance of damaging the engine.
 /obj/structure/vehicleparts/axis/aircraft/proc/warhead_hit(damage, engine_chance)
-	airframe_damage += max(1, damage)
+	damage_section(pick(airframe_groups() | list("fuselage")), max(1, damage))
 	var/turf/here = footprint_centre()
 	if (here)
 		playsound(here, 'sound/effects/bang.ogg', 80, TRUE)
@@ -153,7 +156,8 @@
 				A.mend_landing_gear()
 				to_chat(user, SPAN_NOTICE("The landing gear is fixed. The plane can roll again."))
 			else
-				A.airframe_damage = max(0, A.airframe_damage - AIRCRAFT_WELD_REPAIR)
+				// This section's group first (aircraft_maintenance.dm).
+				A.weld_section(airframe_group())
 				to_chat(user, SPAN_NOTICE(A.airframe_damage ? "The airframe is sounder, but still torn." : (A.landing_gear_broken() ? "The airframe is whole again. Weld it once more to fix the landing gear." : "The airframe is whole again.")))
 		return
 	return ..()
@@ -166,6 +170,7 @@
 		to_chat(user, SPAN_WARNING("The airframe is holed in places."))
 	if (landing_gear_broken())
 		to_chat(user, SPAN_WARNING("The landing gear is broken. Weld any part of the airframe to fix it."))
+	maintenance_examine(user)
 
 // Down on open ground without a runway: the plane lands, but the rough ground
 // strains the airframe and drags it to a stop. One already badly shaken lands
@@ -175,8 +180,9 @@
 	if (!aircraft_shift(down))
 		return FALSE
 	set_flight_state(AIRCRAFT_GROUND)
-	var/worn = airframe_damage >= AIRCRAFT_HULL_FAILURE / 2
-	airframe_damage = min(airframe_damage + AIRCRAFT_ROUGH_LANDING_DAMAGE, AIRCRAFT_HULL_FAILURE - 1)
+	// Worn landing gear buckles too (aircraft_maintenance.dm).
+	var/worn = airframe_damage >= AIRCRAFT_HULL_FAILURE / 2 || gear_condition() < 60
+	damage_section("fuselage", min(airframe_damage + AIRCRAFT_ROUGH_LANDING_DAMAGE, AIRCRAFT_HULL_FAILURE - 1) - airframe_damage)
 	currentspeed = 0
 	moving = FALSE
 	if (worn)
@@ -186,6 +192,7 @@
 		visible_message(SPAN_DANGER("\The [src] slams down on the rough ground and its landing gear buckles!"))
 		pilot_message(SPAN_WARNING("The landing gear is broken. Weld any part of the airframe to fix it."))
 	else
+		rough_landing_gear_wear()
 		visible_message(SPAN_WARNING("\The [src] bounces down on the rough ground and lurches to a stop."))
 		pilot_message(SPAN_WARNING("A rough landing: the airframe took a beating. Weld it to repair it."))
 	return TRUE
@@ -196,5 +203,4 @@
 #undef AIRCRAFT_HULL_FAILURE
 #undef AIRCRAFT_ENGINE_HIT_CHANCE
 #undef AIRCRAFT_FLAK_HIT_BONUS
-#undef AIRCRAFT_WELD_REPAIR
 #undef AIRCRAFT_ROUGH_LANDING_DAMAGE

@@ -27,6 +27,8 @@ Rows 4 and 5 have no floor states: the tail is the same from inside and out.
 icons/obj/vehicles/r4_rotor.dmi, 160x160, 1 direction:
   rotor       1 frame, the three blades at rest
   rotor_spin  4 frames of 1 ds, looping: a faint disc with three blurred blades
+  rotor_broken  1 frame, the rotor at rest with the blade over the right
+              side snapped short: torn fabric, the bare spar sticking out
 The hub is the centre of the sheet, so pixel offsets of -64 centre it on the
 mast tile (r4_2_3).
 
@@ -345,6 +347,42 @@ def rotor_still():
     return im
 
 
+def rotor_broken():
+    """rotor_still() with the third blade broken off at two fifths of its
+    span: a jagged fabric edge, the steel spar bare beyond it and a strip of
+    fabric trailing from the break."""
+    im = Image.new('RGBA', (ROTOR, ROTOR), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    c = ROTOR / 2.0 - 0.5
+    r = ROTOR / 2.0 - 3
+    for k in range(3):
+        a = math.radians(115 + 120 * k)
+        ca, sa = math.cos(a), math.sin(a)
+
+        def at(along, across):
+            return (c + ca * along - sa * across, c + sa * along + ca * across)
+
+        if k == 2:
+            e = r * 0.40
+            d.polygon([at(5, -1.2), at(14, -2.6), at(e + 3, -2.5), at(e, -1.0), at(e + 2, 0.2),
+                       at(e - 2, 1.2), at(e + 1, 2.5), at(14, 2.6), at(5, 1.2)], fill=BLADE + (255,))
+            d.line([at(14, -2.6), at(e + 3, -2.5)], fill=BLADE_LIT + (255,), width=1)
+            d.line([at(14, 2.6), at(e + 1, 2.5)], fill=BLADE_DARK + (255,), width=1)
+            d.line([at(e, 0), at(e + 9, 0.4)], fill=HUB_LIT + (255,), width=1)   # the bare spar
+            d.point([at(e + 10, 0.6), at(e + 11, 1.2)], fill=HUB_RING + (255,))
+            # a strip of torn fabric hanging from the trailing edge
+            d.line([at(e + 1, 2.5), at(e + 5, 6.0), at(e + 6, 10.0)], fill=BLADE + (255,), width=2)
+            d.point([at(e + 6, 11.0), at(e + 7, 12.0)], fill=BLADE_LIT + (255,))
+        else:
+            d.polygon([at(5, -1.2), at(14, -2.6), at(r, -2.2), at(r, 2.2), at(14, 2.6), at(5, 1.2)],
+                      fill=BLADE + (255,))
+            d.line([at(14, -2.6), at(r, -2.2)], fill=BLADE_LIT + (255,), width=1)
+            d.line([at(14, 2.6), at(r, 2.2)], fill=BLADE_DARK + (255,), width=1)
+        d.line([at(4, 0), at(14, 0)], fill=HUB_RING + (255,), width=2)       # the blade root spar
+    hub(d)
+    return im
+
+
 def rotor_spin(frame):
     im = Image.new('RGBA', (ROTOR, ROTOR), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -366,7 +404,8 @@ def rotor_spin(frame):
 
 def build_rotor():
     return [('rotor', [rotor_still()], None),
-            ('rotor_spin', [rotor_spin(i) for i in range(SPIN_FRAMES)], 'anim')]
+            ('rotor_spin', [rotor_spin(i) for i in range(SPIN_FRAMES)], 'anim'),
+            ('rotor_broken', [rotor_broken()], None)]
 
 
 # ---- DMI in and out ----

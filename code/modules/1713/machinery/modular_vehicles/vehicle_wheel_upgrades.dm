@@ -147,6 +147,8 @@
 		return
 	var/image/O = image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="[upgrade == "chains" ? "chains" : upgrade]_on", dir=I.dir)
 	O.appearance_flags = RESET_COLOR
+	// Only over the wheel or track itself: a track end fills part of its tile.
+	O.blend_mode = BLEND_INSET_OVERLAY
 	I.overlays += O
 
 /// Returns why upgrade item U cannot go on this frame's wheel now, or null.

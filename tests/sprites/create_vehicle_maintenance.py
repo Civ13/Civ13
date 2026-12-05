@@ -5,8 +5,21 @@ worn wheel, worn track, jacked corner) and three fitted-headlamp overlays
 (headlight_off, headlight_on, headlight_smashed). Wheel upgrades follow:
 four loose items (snow_chains, mud_tyre, runflat_tyre, grousers) and three
 fitted overlays (chains_on and mud_on over a tyre, grousers_on over a track).
-Last comes armour_plate, a loose thick armour plate in the banded steel of
-c_armoredwall.
+Then comes armour_plate, a loose thick armour plate in the banded steel of
+c_armoredwall. Aircraft maintenance follows: two loose parts (propeller, a
+two-blade laminated wooden airscrew with brass tip caps, and rotor_blades, a
+strapped bundle of metal helicopter rotor blades), two damage overlays for
+any aircraft section tile of lightplane.dmi, huey_airframe.dmi or
+r4_airframe.dmi (airframe_worn: scuffs, dents and small bullet holes;
+airframe_torn: torn skin with the ribs showing, holes and soot),
+canopy_cracked (a crack star for cockpit glass, centred on the tile) and
+the broken stopped propellers prop_broken, twin_prop_left_broken and
+twin_prop_right_broken, drawn INSTEAD of "prop", "twin_prop_left" and
+"twin_prop_right" of lightplane.dmi. The last state is gun_mount, a loose
+vehicle gun mount with no gun in it: a short steel pintle post on a round
+base plate with six bolts, and a swivel cradle (an empty U-shaped yoke with
+its two trunnion pin holes) on top, in the steel greys of armour_plate and
+the jacks.
 
 Every pixel is placed by this script (Pillow only) from the palette of the
 car states of icons/obj/vehicles/vehicleparts.dmi: the body greys of c_wall /
@@ -21,13 +34,23 @@ end on, E/W the side view; "chains_on", "mud_on" (over "wheel_t_dark") and
 "grousers_on" (over "tracks") have the same four for the same reason. The
 fitted-headlamp overlays also have four directions (S, N, E, W): the
 direction is the vehicle's facing and the lamp sits on that edge of the
-frame tile (S bottom, N top, E right, W left).
+frame tile (S bottom, N top, E right, W left). The three broken propellers
+have four directions (S, N, E, W) too, on the same rows, columns and hub as
+the lightplane.dmi propeller each replaces: one blade is snapped off near
+the hub and the other has lost its tip, with pale splintered wood at both
+breaks. The aircraft overlays keep their marks toward the middle of the
+tile and use dark and light pixels side by side, so they read on the light
+grey plane skin and on olive drab alike.
 Every other state has one direction.
 
     python3 create_vehicle_maintenance.py --out <dir> [--repo <Civ13 checkout>]
 
 writes <dir>/vehicle_maintenance.dmi and <dir>/preview.png. With --repo the
-preview also shows each overlay on the existing sprite it is meant for.
+preview also shows each overlay on the existing sprite it is meant for, and
+--planes-preview <png> writes a review sheet of the aircraft states alone,
+on the aircraft sections, beside the normal propellers and (from the rotor
+sheets of scripts/draw_huey.py and create_r4_helicopter.py) rotor_broken
+beside rotor.
 Released under Civ13 AGPL-3.0.
 """
 import argparse
@@ -819,6 +842,328 @@ def armour_plate():
     return f.outline(B_DK)
 
 
+def gun_mount():
+    """Loose vehicle gun mount, seen from above and a little from the front
+    like armour_plate: a round base plate with six bolts, a short pintle
+    post standing on a collar in its middle, and on the post a swivel
+    cradle - an empty U-shaped yoke with a trunnion pin hole in each arm."""
+    f = Frame()
+    cx, cy = 15.5, 21.5
+    for y in range(32):                       # base plate, a disc seen at a slant
+        for x in range(32):
+            d = ((x - cx) / 10.6) ** 2 + ((y - cy) / 6.2) ** 2
+            if d < 1.0:
+                c = B_IN if (x - cx) * 0.6 + (y - cy) < 1 else B_MD
+                if d > 0.80:                  # bevel: lit far-left rim, shaded near-right
+                    c = B_LI if (x - cx) * 0.6 + (y - cy) < -1 else B_OL
+                f.put(x, y, c)
+    for x in range(6, 26):                    # the plate's thickness, along its near edge
+        y = max(p[1] for p in f.px if p[0] == x)
+        if y > 23:
+            f.put(x, y + 1, B_FA if x < 17 else B_MD)
+    f.hline(11, 14, 16, B_GL)                 # glint on the far rim
+    for (x, y) in ((8, 21), (11, 18), (19, 18), (22, 21), (11, 25), (19, 25)):
+        f.put(x, y, B_GL)                     # bolts, heads catching the light
+        f.put(x + 1, y, B_DK)
+        f.put(x, y + 1, B_DK)
+        f.put(x + 1, y + 1, B_DK)
+    f.rect(12, 20, 19, 22, B_FA)              # collar round the foot of the post
+    f.hline(12, 19, 20, B_LI)
+    f.hline(12, 19, 23, B_OL)
+    f.pts(B_OL, (12, 22), (19, 22))
+    f.pts(B_OL, (20, 22), (20, 23), (21, 23), (22, 24), (21, 24), (20, 24))  # its shadow on the plate
+    f.rect(14, 11, 17, 21, B_FA)              # pintle post: lit left, shaded right
+    f.vline(14, 11, 21, B_GL)
+    f.vline(15, 11, 21, B_LI)
+    f.vline(17, 11, 21, B_MD)
+    f.hline(14, 17, 14, B_OL)                 # swivel joint
+    f.hline(14, 17, 15, B_IN)
+    f.pts(B_GL, (14, 15))
+    f.rect(9, 9, 22, 11, B_FA)                # cradle: the bridge of the yoke ...
+    f.hline(9, 22, 9, B_LI)
+    f.hline(9, 22, 11, B_MD)
+    for x0 in (9, 20):                        # ... and its two arms
+        f.rect(x0, 3, x0 + 2, 9, B_FA)
+        f.vline(x0, 3, 9, B_GL if x0 == 9 else B_LI)
+        f.vline(x0 + 2, 3, 8, B_MD)
+        f.put(x0 + 1, 5, B_DK)                # trunnion pin hole
+        f.put(x0 + 1, 4, B_GL)
+    f.hline(12, 19, 8, B_DK)                  # empty seat of the cradle
+    f.pts(B_DK, (15, 10), (16, 10))           # head of the pivot bolt
+    f.put(15, 9, B_GL)
+    return f.outline(B_DK)
+
+
+# --------------------------------------------------- aircraft maintenance
+
+WOOD = [(226, 182, 116), (196, 148, 86), (160, 112, 60), (118, 78, 40), (70, 44, 24)]
+BRASS = [(250, 226, 130), (214, 174, 70), (150, 112, 38)]
+ALU = [(226, 230, 232), (188, 193, 198), (150, 156, 162), (112, 118, 124), (58, 62, 66)]
+TIP_Y = (222, 200, 70)
+# the lightplane.dmi propeller: black blade, yellow tips (create_twin_plane.py)
+P_BLADE, P_SPLIT, P_SPLIT_D = (44, 44, 46), (214, 176, 116), (150, 108, 62)
+SOOT = (14, 13, 12)
+RIB, RIB_D = (150, 154, 148), (92, 96, 92)
+BARE, BARE2 = (232, 234, 232), (170, 174, 176)
+CRACK, CRACK_S = (232, 246, 246), (10, 22, 24)
+
+
+def propeller():
+    """Loose two-blade wooden airscrew lying flat: each blade has a
+    straight leading edge and a curved trailing edge, the second blade being
+    the first turned half a circle about the hub (so the left one shows its
+    lit face and the right its shaded one). Laminations run along the
+    blades, brass sheathing covers the tips, and a steel hub plate with six
+    bolts sits in the middle."""
+    f = Frame()
+    cx, cy = 15.5, 15.5
+    top = {1: 15, 2: 14, 3: 13, 4: 12, 5: 12, 6: 11, 7: 11, 8: 11, 9: 12, 10: 12, 11: 13, 12: 14,
+           13: 14, 14: 14}                              # trailing edge of the left blade, by column
+    for x, y0 in top.items():
+        for y in range(y0, 18):
+            c = WOOD[0] if y % 2 else WOOD[1]           # laminations
+            c2 = WOOD[1] if y % 2 else WOOD[2]          # the same on the shaded blade
+            if y == y0:
+                c, c2 = WOOD[0], WOOD[3]
+            if y == 17:
+                c, c2 = WOOD[3], WOOD[1]
+            if x <= 4:                                  # brass tip cap
+                c = BRASS[0] if y == y0 else (BRASS[2] if y == 17 else BRASS[1])
+                c2 = BRASS[2] if y == y0 else (BRASS[0] if y == 17 else BRASS[1])
+            f.put(x, y, c)
+            f.put(31 - x, 31 - y, c2)
+    f.pts(WOOD[3], (5, 14), (5, 16), (26, 15), (26, 17))                   # the edge of the sheathing
+    for y in range(11, 21):                             # hub plate
+        for x in range(11, 21):
+            d = math.hypot(x - cx, y - cy)
+            if d < 3.4:
+                c = B_LI if (x - cx) + (y - cy) < -1 else (B_FA if (x - cx) + (y - cy) < 3 else B_IN)
+                if d < 1.2:
+                    c = BLACK                           # shaft bore
+                f.put(x, y, c)
+    for deg in range(0, 360, 60):                       # bolts
+        f.put(round(cx + 2.3 * math.cos(math.radians(deg))), round(cy + 2.3 * math.sin(math.radians(deg))),
+              B_DK)
+    f.pts(B_GL, (14, 13), (15, 13))
+    return f.outline(WOOD[4])
+
+
+def rotor_blades():
+    """Three metal rotor blades strapped into a bundle, lying on a slant:
+    lit leading edge, shaded trailing edge, a dark root cuff with its
+    retaining-bolt hole at the near end and a yellow tip band at the far."""
+    f = Frame()
+    for k in range(3):
+        x0, x1 = 1 + k, 27 + k
+        for x in range(x0, x1 + 1):
+            y = 19 - (x - 1) // 4 + (k - 1) * 4
+            lit, face, shade = ALU[0], ALU[1], ALU[3]
+            if x <= x0 + 3:
+                lit, face, shade = ALU[2], ALU[3], ALU[4]   # root cuff
+            elif x >= x1 - 1:
+                lit, face, shade = BRASS[0], TIP_Y, BRASS[2]
+            f.put(x, y - 1, lit)
+            f.put(x, y, face)
+            f.put(x, y + 1, shade)
+        f.put(x0 + 1, 19 - x0 // 4 + (k - 1) * 4, BLACK)   # bolt hole
+    f.outline(B_DK)
+    for x in (9, 10, 21, 22):                               # two webbing straps
+        for y in range(32):
+            if (x, y) in f.px:
+                f.put(x, y, CORD if x in (9, 21) else (112, 98, 72))
+    return f
+
+
+def dent(f, x, y, w=3):
+    """A shallow dent lit from the upper left: shaded on its upper-left
+    lip, bright on the lower right."""
+    for i in range(w):
+        f.put(x + i, y, (30, 34, 36), 105)
+        f.put(x + i + 1, y + 2, (244, 246, 246), 125)
+    f.put(x - 1, y + 1, (30, 34, 36), 105)
+    f.put(x + w + 1, y + 1, (244, 246, 246), 125)
+
+
+def bullet_hole(f, x, y, big=False):
+    """A black hole with bare metal turned up on its lower-right rim."""
+    f.put(x, y, BLACK)
+    if big:
+        f.pts(BLACK, (x + 1, y), (x, y + 1), (x + 1, y + 1))
+        f.pts(BARE, (x + 2, y + 1), (x + 1, y + 2))
+        f.pts(BARE2, (x + 2, y), (x, y + 2))
+        f.put(x - 1, y, SOOT, 120)
+        f.put(x, y - 1, SOOT, 120)
+    else:
+        f.put(x + 1, y, BARE)
+        f.put(x, y + 1, BARE2)
+        f.put(x - 1, y, SOOT, 110)
+
+
+def airframe_worn():
+    """Light damage over any aircraft section tile: paint scuffed through
+    to primer and bare metal, three dents and three small bullet holes."""
+    f = Frame()
+    scuff, prime = (52, 56, 58), (214, 216, 212)
+    for (x, y, n) in ((6, 7, 5), (19, 11, 4), (9, 22, 6), (22, 24, 3)):   # scuffs, down to the right
+        for i in range(n):
+            f.put(x + i, y + i // 2, scuff, 88)
+            if i % 2 == 0:
+                f.put(x + i, y + i // 2 + 1, prime, 120)
+    f.pts(prime, (13, 9), (14, 9), (24, 17), (7, 16), (17, 26), a=110)     # chipped paint
+    f.pts(scuff, (13, 10), (25, 17), (7, 17), (16, 26), a=80)
+    dent(f, 12, 13)
+    dent(f, 21, 19, 2)
+    dent(f, 6, 26, 2)
+    bullet_hole(f, 17, 16)
+    bullet_hole(f, 20, 7)
+    bullet_hole(f, 12, 19)
+    return f
+
+
+def gash(f, cx, cy, rx, ry, phase, ribs_vertical):
+    """A torn opening: dark inside with the airframe ribs crossing it, the
+    skin curled back bright along the lower-right edge, soot around it."""
+    cells = set()
+    for y in range(32):
+        for x in range(32):
+            d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+            d += 0.22 * math.sin(x * 1.9 + phase) + 0.2 * math.cos(y * 2.3 + phase * 2)
+            if d < 1.0:
+                cells.add((x, y))
+            elif d < 1.9 and (x * 3 + y * 5) % 4 == 0:
+                f.put(x, y, SOOT, 95)                       # dithered soot halo
+    for (x, y) in cells:
+        f.put(x, y, SOOT, 240)
+    for (x, y) in cells:                                    # ribs and a stringer
+        k = x if ribs_vertical else y
+        j = y if ribs_vertical else x
+        if (k + phase) % 4 == 0:
+            f.put(x, y, RIB if (j % 3) else RIB_D, 245)
+        elif j == (cy if ribs_vertical else cx) and (k + phase) % 4 == 2:
+            f.put(x, y, RIB_D, 245)
+    for (x, y) in cells:                                    # curled skin
+        if (x + 1, y) not in cells and (x, y + 1) not in cells:
+            f.put(x + 1, y + 1, BARE)
+        elif (x + 1, y) not in cells and y % 2:
+            f.put(x + 1, y, BARE2)
+        elif (x, y + 1) not in cells and x % 2:
+            f.put(x, y + 1, BARE2)
+        if (x - 1, y) not in cells and (x, y - 1) not in cells:
+            f.put(x - 1, y - 1, (30, 34, 36), 150)          # shadow under the lifted upper lip
+    return cells
+
+
+def airframe_torn():
+    """Heavy damage over any aircraft section tile: two torn openings with
+    ribs showing, four bullet holes and soot streaked aft of them."""
+    f = Frame()
+    for (x, y, n) in ((13, 15, 6), (22, 26, 4), (5, 20, 4)):  # soot streaks, under everything
+        for i in range(n):
+            f.put(x + (i % 2), y + i, SOOT, 120 - i * 16)
+            f.put(x + 1 + (i % 2), y + i, SOOT, 70 - i * 9)
+    gash(f, 11, 10, 5.2, 3.6, 1, True)
+    gash(f, 21, 21, 3.8, 4.2, 2, False)
+    bullet_hole(f, 23, 8, True)
+    bullet_hole(f, 6, 22, True)
+    bullet_hole(f, 14, 20)
+    bullet_hole(f, 26, 14)
+    bullet_hole(f, 11, 27)
+    f.pts(BARE2, (17, 13), (18, 14), (15, 6), a=200)        # torn strips
+    f.pts((30, 34, 36), (18, 13), (19, 14), a=170)
+    return f
+
+
+def canopy_cracked():
+    """Crack star for cockpit glass, struck at the centre of the tile:
+    kinked pale cracks, each with a dark edge below it so the star shows on
+    blue perspex and on light skin alike, and two broken rings between."""
+    f = Frame()
+    cx, cy = 15.5, 15.5
+    rays = ((8, 11.0, 0.5), (52, 7.0, -0.6), (97, 10.0, 0.4), (141, 12.0, -0.4), (188, 8.0, 0.5),
+            (236, 11.0, -0.5), (281, 7.5, 0.6), (327, 10.5, -0.3))
+    pale = {}
+    for deg, length, kink in rays:
+        a = math.radians(deg)
+        for i in range(2, int(length) + 1):
+            r = float(i)
+            bend = kink * (r - length * 0.45) if r > length * 0.45 else 0.0   # each crack kinks once
+            x = int(round(cx + r * math.cos(a) - bend * math.sin(a)))
+            y = int(round(cy + r * math.sin(a) + bend * math.cos(a)))
+            pale[(x, y)] = 225 if r < length * 0.7 else 150
+    for (deg0, deg1, r) in ((8, 52, 5.0), (141, 188, 6.0), (236, 281, 5.0)):
+        for deg in range(deg0 + 6, deg1 - 5, 8):                            # ring cracks, chords
+            x = int(round(cx + r * math.cos(math.radians(deg))))
+            y = int(round(cy + r * math.sin(math.radians(deg))))
+            pale.setdefault((x, y), 130)
+    for (x, y), a in pale.items():
+        if (x, y + 1) not in pale:
+            f.put(x, y + 1, CRACK_S, a // 2)
+    for (x, y), a in pale.items():
+        f.put(x, y, CRACK, a)
+    f.rect(15, 15, 16, 16, CRACK_S)                                          # the strike
+    f.pts((255, 255, 255), (14, 15), (17, 16), (15, 14), (16, 17))
+    return f
+
+
+# the stopped propellers of lightplane.dmi, north-facing: (blade row, first
+# and last blade column, the two hub columns); the hub nub is one row aft
+NOSE_PROP = (4, 1, 30, (15, 16))
+TWIN_PROP = (20, 0, 25, (12, 13))       # twin_prop_left; the right one is its mirror
+
+
+def turn(north, facing):
+    """A north-facing frame turned to a BYOND direction, as create_twin_plane.turned does."""
+    f = Frame()
+    for (x, y), c in north.px.items():
+        if facing == 'S':
+            q = (31 - x, 31 - y)
+        elif facing == 'E':
+            q = (31 - y, x)
+        elif facing == 'W':
+            q = (y, 31 - x)
+        else:
+            q = (x, y)
+        f.px[q] = c
+    return f
+
+
+def broken_prop(geometry, mirrored=False):
+    """The stopped propeller with both blades broken, north-facing: the
+    left blade snapped off a hand from the hub, the right one broken at
+    two thirds with its tip gone, raw splintered wood at both breaks."""
+    row, x0, x1, (h0, h1) = geometry
+    f = Frame()
+    f.rect(h0 - 2, row, h1 + 2, row + 1, P_BLADE)        # hub and blade roots
+    f.hline(h0, h1, row + 2, P_BLADE)                    # the nub toward the engine
+    # left stub: the two rows break at different lengths
+    f.hline(h0 - 5, h0 - 3, row, P_BLADE)
+    f.hline(h0 - 7, h0 - 3, row + 1, P_BLADE)
+    f.put(h0 - 6, row, P_SPLIT)
+    f.put(h0 - 8, row + 1, P_SPLIT)
+    f.put(h0 - 7, row, P_SPLIT_D)
+    f.put(h0 - 9, row + 1, P_SPLIT_D, 200)
+    # right blade: sound to two thirds, then a long splintered break
+    b = h1 + round((x1 - h1) * 0.62)
+    f.hline(h1 + 3, b, row, P_BLADE)
+    f.hline(h1 + 3, b - 3, row + 1, P_BLADE)
+    f.put(b + 1, row, P_SPLIT)
+    f.put(b + 2, row, P_SPLIT_D, 200)
+    f.put(b - 2, row + 1, P_SPLIT)
+    f.put(b - 1, row + 1, P_SPLIT_D)
+    f.put(h1 + 5, row + 1, P_SPLIT_D)                    # a crack along the grain
+    f.put(h1 + 6, row, P_SPLIT_D)
+    if mirrored:
+        m = Frame()
+        m.px = {(31 - x, y): c for (x, y), c in f.px.items()}
+        f = m
+    return f
+
+
+def prop_state(geometry, mirrored=False):
+    north = broken_prop(geometry, mirrored)
+    return ([turn(north, k) for k in LAMP_DIRS], 4)
+
+
 WARM, WARM_HOT, WARM_EDGE, GLOW = (255, 246, 208), (255, 255, 244), (240, 214, 150), (255, 236, 160)
 SHARD = (190, 214, 214)
 LAMP_DIRS = ('S', 'N', 'E', 'W')
@@ -935,6 +1280,15 @@ def states():
         'mud_on': ([mud_tread(), mud_tread(), mud_side(), mud_side()], 4),
         'grousers_on': ([grousers_tread(), grousers_tread(), grousers_side(), grousers_side()], 4),
         'armour_plate': ([armour_plate()], 1),
+        'propeller': ([propeller()], 1),
+        'rotor_blades': ([rotor_blades()], 1),
+        'airframe_worn': ([airframe_worn()], 1),
+        'airframe_torn': ([airframe_torn()], 1),
+        'canopy_cracked': ([canopy_cracked()], 1),
+        'prop_broken': prop_state(NOSE_PROP),
+        'twin_prop_left_broken': prop_state(TWIN_PROP),
+        'twin_prop_right_broken': prop_state(TWIN_PROP, True),
+        'gun_mount': ([gun_mount()], 1),
     }
 
 
@@ -1020,16 +1374,111 @@ def write_preview(path, st, repo=None, scale=4):
     sheet.convert('RGB').save(path, format='PNG')
 
 
+def sheet_state(path, name, size=32):
+    """The cells of one state of any DMI (dirs x frames), or None."""
+    path = Path(path)
+    if not path.is_file():
+        return None
+    with Image.open(path) as im:
+        text = im.info.get('Description', '')
+        im = im.convert('RGBA')
+    cols, index = im.width // size, 0
+    for n, d, fr in re.findall(r'state = "([^"]*)"\n\tdirs = (\d+)\n\tframes = (\d+)', text):
+        count = int(d) * int(fr)
+        if n == name:
+            return [im.crop(((index + k) % cols * size, (index + k) // cols * size,
+                             (index + k) % cols * size + size, (index + k) // cols * size + size))
+                    for k in range(count)]
+        index += count
+    return None
+
+
+PLANE_STATES = ('propeller', 'rotor_blades', 'airframe_worn', 'airframe_torn', 'canopy_cracked',
+                'prop_broken', 'twin_prop_left_broken', 'twin_prop_right_broken')
+AIRFRAME_UNDER = (('lightplane.dmi', 'fuselage_center'), ('lightplane.dmi', 'wing_left'),
+                  ('huey_airframe.dmi', 'huey_2_3'), ('huey_airframe.dmi', 'huey_1_3'),
+                  ('r4_airframe.dmi', 'r4_2_3'))
+CANOPY_UNDER = (('lightplane.dmi', 'cockpit'), ('huey_airframe.dmi', 'huey_2_1'), ('r4_airframe.dmi', 'r4_2_1'))
+PROP_UNDER = (('prop', 'nose_center'), ('twin_prop_left', 'twin_engine_left'),
+              ('twin_prop_right', 'twin_engine_right'))
+
+
+def write_planes_preview(path, st, repo, scale=4):
+    """Review sheet of the aircraft states: each alone, the overlays on the
+    sections they are meant for, every broken propeller beside the normal
+    one on its engine tile, and rotor_broken beside rotor (2x)."""
+    vehicles = Path(repo) / 'icons/obj/vehicles'
+    cell, pad, label = 32 * scale, 8, 14
+    rows = [[]]
+    for name in PLANE_STATES:
+        group, dirs = st[name]
+        if dirs > 1 and rows[-1]:
+            rows.append([])
+        for k in range(dirs):
+            rows[-1].append((name + (' ' + DIRNAMES[k] if dirs > 1 else ''), group[k].image()))
+    for names, unders in ((('airframe_worn', 'airframe_torn'), AIRFRAME_UNDER), (('canopy_cracked',), CANOPY_UNDER)):
+        rows.append([])
+        for sheet_name, base in unders:
+            frames = sheet_state(vehicles / sheet_name, base)
+            if not frames:
+                continue
+            rows[-1].append((base, frames[1].copy()))
+            for name in names:
+                under = frames[1].copy()                       # the north-facing tile
+                under.alpha_composite(st[name][0][0].image())
+                rows[-1].append((name.replace('airframe_', '') + ' on ' + base, under))
+    for normal, tile in PROP_UNDER:
+        rows.append([])
+        base = sheet_state(vehicles / 'lightplane.dmi', tile)
+        prop = sheet_state(vehicles / 'lightplane.dmi', normal)
+        if not base or not prop:
+            continue
+        for k in range(4):
+            for text, over in ((normal + ' ' + DIRNAMES[k], prop[k]), ('broken ' + DIRNAMES[k],
+                                                                      st[normal + '_broken'][0][k].image())):
+                under = base[k].copy()
+                under.alpha_composite(over)
+                rows[-1].append((text, under))
+    rotors = []
+    for sheet_name, size in (('huey_rotor.dmi', 224), ('r4_rotor.dmi', 160)):
+        for name in ('rotor', 'rotor_broken'):
+            frames = sheet_state(vehicles / sheet_name, name, size)
+            if frames:
+                rotors.append(('%s %s (2x)' % (sheet_name, name), frames[0]))
+    bw, bh = cell + pad * 2, cell + pad * 2 + label
+    width = max(max(len(r) for r in rows) * bw, sum(im.width * 2 + pad * 2 for _, im in rotors))
+    height = bh * len(rows) + (max(im.height for _, im in rotors) * 2 + pad * 2 + label if rotors else 0)
+    sheet = Image.new('RGBA', (width, height), BG + (255,))
+    draw = ImageDraw.Draw(sheet)
+    for j, row in enumerate(rows):
+        for i, (text, im) in enumerate(row):
+            x, y = i * bw, j * bh
+            draw.rectangle((x + pad - 1, y + label + pad - 1, x + pad + cell, y + label + pad + cell),
+                           outline=BG2)
+            draw.text((x + pad, y + 3), text[:23], fill=INK)
+            sheet.alpha_composite(im.resize((cell, cell), Image.NEAREST), (x + pad, y + label + pad))
+    x, y = 0, bh * len(rows)
+    for text, im in rotors:
+        draw.text((x + pad, y + 3), text, fill=INK)
+        sheet.alpha_composite(im.resize((im.width * 2, im.height * 2), Image.NEAREST), (x + pad, y + label + pad))
+        x += im.width * 2 + pad * 2
+    sheet.convert('RGB').save(path, format='PNG')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--out', required=True, help='directory for vehicle_maintenance.dmi and preview.png')
     ap.add_argument('--repo', default=None, help='Civ13 checkout, to show overlays on existing sprites')
+    ap.add_argument('--planes-preview', default=None, metavar='PNG',
+                    help='with --repo: review sheet of the aircraft states on the aircraft sprites')
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     st = states()
     write_dmi(out / 'vehicle_maintenance.dmi', st)
     write_preview(out / 'preview.png', st, args.repo)
+    if args.planes_preview and args.repo:
+        write_planes_preview(args.planes_preview, st, args.repo)
     print('wrote %s (%d states) and preview.png' % (out / 'vehicle_maintenance.dmi', len(st)))
 
 

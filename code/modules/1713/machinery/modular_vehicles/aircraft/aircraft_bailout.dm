@@ -182,6 +182,9 @@
 	return FALSE
 
 /obj/structure/vehicleparts/frame/car/aircraft/canopy_refit(obj/item/I, mob/living/human/H)
+	// A cracked pane is mended with one sheet (aircraft_maintenance.dm).
+	if (canopy_mend_by(I, H))
+		return TRUE
 	if (!canopy_gone || !istype(I, /obj/item/stack/material/glass))
 		return FALSE
 	var/obj/structure/vehicleparts/axis/aircraft/A = aircraft()
@@ -196,6 +199,10 @@
 	if (!do_after(H, 8 SECONDS, src) || !canopy_gone || !G.use(AIRCRAFT_CANOPY_GLASS))
 		return TRUE
 	canopy_gone = FALSE
+	canopy_cracked = FALSE
+	var/obj/structure/vehicleparts/axis/aircraft/plane = aircraft()
+	if (plane)
+		plane.refresh_airframe_icons()
 	H.visible_message(SPAN_NOTICE("[H] fits a new canopy to \the [src]."))
 	return TRUE
 

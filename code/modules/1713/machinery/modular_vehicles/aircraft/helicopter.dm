@@ -86,6 +86,11 @@
 	if (!check_engine() || landing_gear_broken())
 		to_chat(user, SPAN_WARNING(takeoff_hint()))
 		return FALSE
+	// A broken rotor or torn airframe (aircraft_maintenance.dm).
+	var/why = flight_part_refusal()
+	if (why)
+		to_chat(user, SPAN_WARNING(why))
+		return FALSE
 	if (!multiz_level_above(flight_z()))
 		to_chat(user, SPAN_WARNING("There is no open sky above this place to fly into."))
 		return FALSE
@@ -310,7 +315,7 @@
 		if (E.on)
 			spinning = TRUE
 			break
-	var/image/rotor = image(icon='icons/obj/vehicles/huey_rotor.dmi', icon_state=spinning ? "rotor_spin" : "rotor", layer=11.3)
+	var/image/rotor = image(icon='icons/obj/vehicles/huey_rotor.dmi', icon_state=blade_part_condition() <= 0 ? "rotor_broken" : (spinning ? "rotor_spin" : "rotor"), layer=11.3)
 	rotor.pixel_x = HELICOPTER_ROTOR_OFFSET
 	rotor.pixel_y = HELICOPTER_ROTOR_OFFSET
 	overlays += rotor

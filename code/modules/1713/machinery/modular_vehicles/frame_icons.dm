@@ -5,7 +5,7 @@
 	overlays.Cut()
 	// A holed fuel tank drips (vehicle_wear.dm).
 	if (leaking_tank())
-		overlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="fuel_leak", layer=layer+0.01)
+		overlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="fuel_leak", layer=VEHICLE_EDGE_OVERLAY_LAYER)
 	// Headlights and a jacked corner (vehicle_electrics.dm).
 	add_electrics_overlays()
 	var/ticon = normal_icon

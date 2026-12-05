@@ -85,17 +85,20 @@
 	if (runway == -1)
 		runway = on_runway()
 	var/base = runway ? takeoff_roll : rough_takeoff_roll
-	return max(3, round(base * load_scale(), 1))
+	// Worn wings need a longer roll (aircraft_maintenance.dm).
+	return max(3, round(base * load_scale() * wing_roll_factor(), 1))
 
 // Altitude levels gained per tile flown.
 /// Returns how many levels per step the aircraft climbs, lower when heavily loaded.
 /obj/structure/vehicleparts/axis/aircraft/proc/aircraft_climb_rate()
 	var/L = load_scale()
+	var/rate = 2
 	if (L >= AIRCRAFT_HEAVY_LOAD)
-		return 1
-	if (L <= AIRCRAFT_LIGHT_LOAD)
-		return 3
-	return 2
+		rate = 1
+	else if (L <= AIRCRAFT_LIGHT_LOAD)
+		rate = 3
+	// Worn blades climb slower (aircraft_maintenance.dm).
+	return max(1, rate - blade_climb_penalty())
 
 // Tenths of a second per tile at the current gear and flight state. The
 // aircraft loop schedules this interval directly, with no added overhead.
@@ -104,7 +107,8 @@
 	var/interval = vehicle_m_delay + AIRCRAFT_STEP_OVERHEAD
 	if (!airborne())
 		return interval
-	return aircraft_flight_interval(interval, flight_state == AIRCRAFT_CRUISE, load_scale())
+	// Worn blades are slower (aircraft_maintenance.dm).
+	return aircraft_flight_interval(interval * blade_pace_factor(), flight_state == AIRCRAFT_CRUISE, load_scale())
 
 // The same pace on plain figures, for a plane that is only drawn
 // (craft/vehicle_figures.dm). interval is the ground interval of the gear.

@@ -143,6 +143,8 @@
 		return
 	var/image/worn = image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state=(ntype == "track" ? "track_worn" : "wheel_worn"), dir=I.dir)
 	worn.appearance_flags = RESET_COLOR
+	// Only over the wheel or track itself: a track end fills part of its tile.
+	worn.blend_mode = BLEND_INSET_OVERLAY
 	I.overlays += worn
 
 /// Welds a broken or worn wheel back to full. Returns TRUE when it handled the tool.

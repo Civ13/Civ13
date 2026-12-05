@@ -218,7 +218,39 @@
 			break
 	fit_parts()
 	B.fit()
+	centre_turret(B)
 	return B
+
+/// Offsets turret B so it draws over the middle of the hull, not over the one frame it stands on.
+/obj/structure/vehicleparts/axis/proc/centre_turret(obj/structure/turret/B)
+	var/turf/T = get_turf(B)
+	var/sx = 0
+	var/sy = 0
+	var/n = 0
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		sx += F.x
+		sy += F.y
+		n++
+	if (!T || !n)
+		return
+	// Pixels from the turret's tile to the hull's middle, on the map.
+	var/wx = round((sx / n - T.x) * world.icon_size)
+	var/wy = round((sy / n - T.y) * world.icon_size)
+	// turret_x and turret_y are kept as the vehicle faces south (turret.dm update_dir()).
+	switch (dir)
+		if (NORTH)
+			B.turret_x = -wx
+			B.turret_y = -wy
+		if (WEST)
+			B.turret_x = -wy
+			B.turret_y = wx
+		if (EAST)
+			B.turret_x = wy
+			B.turret_y = -wx
+		else
+			B.turret_x = wx
+			B.turret_y = wy
+	B.update_icon()
 
 /// H fits a turret to this vehicle. Returns TRUE when something was fitted.
 /obj/structure/vehicleparts/axis/proc/fit_turret_by(mob/living/human/H)

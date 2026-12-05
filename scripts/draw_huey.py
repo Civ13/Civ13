@@ -15,7 +15,9 @@ its nose). Each state holds the four directions the helicopter can face.
 
 The main rotor is drawn here with plain Pillow shapes into its own 224x224
 sheet (icons/obj/vehicles/huey_rotor.dmi): "rotor" is the stopped two-blade
-rotor, "rotor_spin" a faint turning disc.
+rotor, "rotor_spin" a faint turning disc and "rotor_broken" the stopped rotor
+with one blade snapped short (same size and hub centre as "rotor"; it is
+appended after the other two, so their cells do not move).
 
 Usage: python3 scripts/draw_huey.py [--preview out.png]
 """
@@ -156,6 +158,41 @@ def rotor_still():
     return im
 
 
+def rotor_broken():
+    """The stopped rotor of rotor_still() with the lower-right blade snapped
+    at two fifths of its span: a ragged bare-metal break, the skin beyond it
+    folded back and hanging from the spar."""
+    im = Image.new('RGBA', (ROTOR, ROTOR), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    c = ROTOR / 2
+    a = math.radians(30)
+    ca, sa = math.cos(a), math.sin(a)
+    dx, dy = ca * (c - 2), sa * (c - 2)
+    k = 0.40
+    bx, by = c + dx * k, c + dy * k
+    d.line([c - dx, c - dy, bx, by], fill=(30, 30, 28, 255), width=5)
+    d.line([c - dx, c - dy - 1, bx, by - 1], fill=(70, 70, 64, 255), width=1)
+    # the folded-back length of blade, hanging at an angle from the break
+    b = math.radians(30 + 62)
+    fx, fy = bx + math.cos(b) * 17, by + math.sin(b) * 17
+    d.line([bx, by, fx, fy], fill=(30, 30, 28, 255), width=4)
+    d.line([bx + 1, by, fx + 1, fy], fill=(70, 70, 64, 255), width=1)
+    # ragged end: bare spar stub and torn skin, pixel by pixel
+    px = im.load()
+    bare, bare2 = (172, 172, 162, 255), (118, 118, 110, 255)
+    ix, iy = int(round(bx)), int(round(by))
+    for ox, oy, col in ((2, 0, bare), (3, 1, bare), (4, 1, bare2), (5, 2, bare2), (2, -2, bare2),
+                        (1, -3, bare), (3, -1, (30, 30, 28, 255)), (4, 3, (30, 30, 28, 255)),
+                        (-1, 3, bare2), (0, 4, bare)):
+        px[ix + ox, iy + oy] = col
+    ex, ey = int(round(fx)), int(round(fy))
+    for ox, oy, col in ((0, 1, bare), (-1, 2, bare2), (1, 2, (30, 30, 28, 255)), (-2, 0, bare2)):
+        px[ex + ox, ey + oy] = col
+    d.ellipse([c - 6, c - 6, c + 6, c + 6], fill=(30, 30, 28, 255))
+    d.ellipse([c - 3, c - 3, c + 3, c + 3], fill=(96, 96, 88, 255))
+    return im
+
+
 def rotor_spin(frame, frames=4):
     im = Image.new('RGBA', (ROTOR, ROTOR), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -191,7 +228,8 @@ def build_hull_states(root):
 
 
 def build_rotor_states():
-    return [('rotor', [rotor_still()], None), ('rotor_spin', [rotor_spin(i) for i in range(4)], 'anim')]
+    return [('rotor', [rotor_still()], None), ('rotor_spin', [rotor_spin(i) for i in range(4)], 'anim'),
+            ('rotor_broken', [rotor_broken()], None)]
 
 
 def write_dmi(states, path, size, cols):

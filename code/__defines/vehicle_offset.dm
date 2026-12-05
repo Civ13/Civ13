@@ -5,3 +5,7 @@
 #define VEHICLE_OFFSET_WATCH_RECHECK 20
 // Tiles from a player within which a vehicle moves by pixels.
 #define VEHICLE_OFFSET_WATCH_RANGE 12
+
+// Drawn over a vehicle's roof (9.9) and walls (10) so it shows from outside:
+// headlights, a fuel drip and a jacked corner (frame_icons.dm, vehicle_electrics.dm).
+#define VEHICLE_EDGE_OVERLAY_LAYER 11.15
