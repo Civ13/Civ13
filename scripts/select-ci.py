@@ -109,7 +109,8 @@ AMERICAS_MAPS_OFFLINE_TESTS = frozenset({'tests/americas_maps/test_americas_maps
                                          'tests/americas_maps/continents.py'})
 EDGE_CROSSINGS_OFFLINE_TESTS = frozenset({'tests/edge_crossings/test_edge_crossings.py'})
 # Isolated DreamDaemon fixture run manually via tests/ecology_spawning/run_linux.py.
-EDGE_CROSSINGS_MANUAL_NATIVE = frozenset({'tests/edge_crossings/handcart_replay_probe.dm'})
+EDGE_CROSSINGS_MANUAL_NATIVE = frozenset({'tests/edge_crossings/handcart_replay_probe.dm',
+                                         'tests/edge_crossings/smallcraft_crossing_probe.dm'})
 OCEAN_MAPS_OFFLINE_TESTS = frozenset({'tests/ocean_maps/test_ocean_maps.py'})
 EARTH_MAPS_OFFLINE_TESTS = frozenset({'tests/earth_maps/test_earth_maps.py', 'tests/earth_maps/generate.py',
                                       'tests/earth_maps/world_overview.py', 'tests/earth_maps/lands.py',

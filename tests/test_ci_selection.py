@@ -248,9 +248,10 @@ class SelectionTests(unittest.TestCase):
                 selection.introduced_tests('a' * 40, 'b' * 40, 'pull_request')
 
     def test_handcart_replay_probe_is_manual_and_admission_is_exact(self):
-        path = 'tests/edge_crossings/handcart_replay_probe.dm'
-        with patch.object(selection.subprocess, 'check_output', return_value=(path + '\0').encode()):
-            self.assertEqual(selection.introduced_tests('a' * 40, 'b' * 40, 'pull_request'), [])
+        for path in ('tests/edge_crossings/handcart_replay_probe.dm',
+                     'tests/edge_crossings/smallcraft_crossing_probe.dm'):
+            with patch.object(selection.subprocess, 'check_output', return_value=(path + '\0').encode()):
+                self.assertEqual(selection.introduced_tests('a' * 40, 'b' * 40, 'pull_request'), [])
         other = 'tests/edge_crossings/unregistered.dm'
         with patch.object(selection.subprocess, 'check_output', return_value=(other + '\0').encode()):
             with self.assertRaisesRegex(RuntimeError, 'Unregistered edge-crossings'):
