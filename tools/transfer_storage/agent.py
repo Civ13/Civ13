@@ -128,7 +128,7 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
         # attempt may resume or release it. No route credits or acknowledges.
         '/ship/import-status': lambda body: {'attempt': store.pending_ship_import_attempt(body['transfer_id'])},
         '/ship/import-claim': lambda body: dict(zip(('effect_id', 'payloads'), store.claim_ship_import(
-            body['transfer_id'], body['manifest_hash'], body['attempt'], body['nonce']))),
+            body['transfer_id'], body['manifest_hash'], body['attempt'], body['nonce'], body['load_epoch']))),
         '/ship/import-release': lambda body: {'released': store.release_ship_import(
             body['transfer_id'], body['manifest_hash'], body['attempt'], body['nonce'])},
         '/import': lambda body: dict(zip(('effect_id', 'payloads'), store.begin_import(body['transfer_id'], _fast(body)))),

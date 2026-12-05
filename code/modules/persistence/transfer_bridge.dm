@@ -249,6 +249,10 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	set waitfor = FALSE
 	train_escrow_saved()
 	train_arrival_saved()
+	report_completed_save(capture, source_deaths)
+
+/datum/transfer_bridge/proc/report_completed_save(list/capture, list/source_deaths)
+	set waitfor = FALSE
 	// An older base is fine: the previous save's report may still be in
 	// flight or lost, and the agent skips effects it already confirmed.
 	if(isnull(ledger_base) || capture["ledger_seq"] > ledger_base) return
@@ -256,7 +260,9 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		if(ship_placement_applied[effect_id])
 			ship_placement_capture = capture
 			break
+	var/list/placement_batch = ship_placement_applied
 	var/list/answer = request("/save", capture)
+	if(placement_batch != ship_placement_applied) return
 	var/list/result = answer && answer["ok"] ? answer["result"] : null
 	if(!islist(result) || !isnum(result["ledger_seq"])) return
 	if(ship_placement_capture == capture) ship_placement_capture = null
@@ -432,7 +438,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 /datum/transfer_bridge/proc/poll_once()
 	// Retry the exact latest completed save if its acknowledgement was lost.
 	if(ship_placement_capture && !persistence_active_operation && fexists("map_saves/save_complete.txt") && trim(file2text("map_saves/save_complete.txt")) == ship_placement_capture["generation"])
-		saved(ship_placement_capture, null)
+		report_completed_save(ship_placement_capture, null)
 	var/polled_ledger = ledger_base
 	var/list/polled_applied = applied
 	var/list/state = status(applied.Copy())
@@ -490,8 +496,8 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		var/list/answer = request("/ship/import-status", list("transfer_id" = transfer_id))
 		var/list/result = answer?["result"]
 		var/list/next_attempt = result?["attempt"]
-		if(claims != ship_placement_claims || !ready() || !istext(next_attempt?["manifest_hash"]) || !isnum(next_attempt?["next_attempt"])) return
-		claim = list("transfer_id" = transfer_id, "manifest_hash" = next_attempt["manifest_hash"], "attempt" = next_attempt["next_attempt"], "nonce" = md5("[world.realtime]|[world.time]|[rand(1, 2147483647)]|[transfer_id]"))
+		if(claims != ship_placement_claims || !ready() || !istext(next_attempt?["manifest_hash"]) || !isnum(next_attempt?["next_attempt"]) || !istext(next_attempt?["load_epoch"])) return
+		claim = list("transfer_id" = transfer_id, "manifest_hash" = next_attempt["manifest_hash"], "attempt" = next_attempt["next_attempt"], "load_epoch" = next_attempt["load_epoch"], "nonce" = md5("[world.realtime]|[world.time]|[rand(1, 2147483647)]|[transfer_id]"))
 		claims[transfer_id] = claim
 	if(claim["release_pending"])
 		var/list/released = request("/ship/import-release", claim)

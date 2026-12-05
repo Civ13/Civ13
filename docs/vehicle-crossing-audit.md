@@ -122,12 +122,14 @@ The linked-edge search checks the existing two-tile grid and then the skipped
 positions. This allows a wired hull to use a fitting berth one tile away.
 
 With the updated game and transfer agent, a committed inbound ship stays in
-transit with its crew and cargo while no berth fits. The world retries during
-its normal transfer poll. It validates the whole group and commissions the
+transit with its crew and cargo while no berth fits every deck and hold.
+A main-deck-only hull only needs water that fits that deck, even with wiring.
+The world retries during its normal transfer poll. It validates the whole group and commissions the
 hull before applying the placement effect. The destination save has to include
 that exact placement attempt before the agent reports arrival and queues the
 passengers' destination home. An interrupted, unsaved placement can retry
-after the destination reloads; a released witness cannot record an arrival.
+after the destination reloads; requests queued before that reload cannot claim
+placement afterward. A released witness cannot record an arrival.
 
 The managed path does not change how a refusal sends a ship back to its source,
 and older transfer agents still use the legacy behavior. Test a blocked

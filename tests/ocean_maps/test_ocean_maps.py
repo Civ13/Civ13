@@ -237,7 +237,7 @@ class ShipEdgeCrossingTests(unittest.TestCase):
         ship = read('code/modules/naval/ship_crossing.dm')
         arrival = dm_body(ship, '/proc/sea_crossing_arrival_turf(list/P, incoming)')
         self.assertIn('sea_crossing_arrival_anchorage(R, P, incoming)', arrival)
-        search = dm_body(ship, '/proc/sea_crossing_arrival_anchorage(list/R, list/P, incoming)')
+        search = dm_body(ship, '/proc/sea_crossing_arrival_anchorage(list/R, list/P, incoming, intact = FALSE)')
         self.assertIn('sea_edge_anchorage(offsets, P["sea_edge"], P["from"], hold, upper)', search)
         self.assertLess(search.index('sea_edge_anchorage'),
                         search.index('sea_crossing_anchorage(offsets, sides, hold, upper)'))

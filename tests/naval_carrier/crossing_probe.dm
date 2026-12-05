@@ -325,6 +325,15 @@ var/naval_runtime_error = FALSE
 	crew_member["owner"] = "probecrewmember"
 	var/list/passengers = list(json_encode(wired_passenger), json_encode(crew_member))
 	naval_check(!sea_crossing_place_claim(passengers) && !sea_crossing_ship("wired-preview") && !hull_floor_in(pivot) && !region_travel_waiting_body("probecrewmember"), "a blocked claimed arrival neither salvages the hull nor lands passengers")
+	var/list/unwired = wired_record.Copy()
+	unwired["wiring"] = null
+	naval_check(!sea_crossing_arrival_anchorage(unwired, wired_passenger, TRUE, intact = TRUE), "an unwired ship under a blocked upper deck must wait intact too")
+	naval_check(sea_crossing_arrival_anchorage(unwired, wired_passenger, TRUE) == pivot, "legacy arrival can still stow an unwired upper deck as before")
+	var/list/single_deck = wired_record.Copy()
+	single_deck["hold"] = null
+	single_deck["upper"] = null
+	single_deck["top"] = null
+	naval_check(sea_crossing_arrival_anchorage(single_deck, wired_passenger, TRUE, intact = TRUE) == pivot, "a wired main deck does not require a second level")
 	locate(7, 7, 3).ChangeTurf(/turf/sky/building)
 	var/turf/free = wired_passenger ? sea_crossing_arrival_anchorage(wired_record, wired_passenger, TRUE) : null
 	naval_check(free == pivot && !sea_crossing_ship("wired-preview") && !hull_floor_in(pivot), "the same wired manifest has an intact berth after clearing the obstruction, without building it early")
@@ -344,6 +353,11 @@ var/naval_runtime_error = FALSE
 	naval_check(inbound && get_turf(inbound) == pivot && crew?.len == 2 && passenger?.z == pivot.z, "clearing the berth lands the same hull and both crew together")
 	naval_check(inbound?.pending_arrival_save && passenger?.pending_ship_arrival_save && !region_travel_waiting_body("probecrewmember"), "the hull and crew wait for destination save acknowledgement")
 	naval_check(!sea_crossing_place_claim(passengers), "retrying an already placed voyage cannot rebuild it")
+	if (passenger)
+		var/map_storage/return_policy = new
+		naval_check(!return_policy.return_player_eligible(passenger, "probecrewmember"), "bed return cannot admit an unsaved ship passenger")
+		passenger.pending_ship_arrival_save = FALSE
+		naval_check(return_policy.return_player_eligible(passenger, "probecrewmember"), "bed return can admit the same passenger after the save flag clears")
 
 	// A one-tile authored landing has no dry walk four tiles away.
 	var/turf/landing = locate(20, 20, 1)

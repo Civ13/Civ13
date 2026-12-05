@@ -121,8 +121,8 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(['character', 'ship_placement'], self.b('/status')['result']['pending_kinds'][body['transfer_id']])
         status1 = self.b(status, body)['result']['attempt']
         self.assertEqual(1, status1['next_attempt'])
-        self.assertEqual({'manifest_hash', 'next_attempt'}, set(status1))
-        witness = dict(body, manifest_hash=status1['manifest_hash'], attempt=1, nonce='a' * 32)
+        self.assertEqual({'manifest_hash', 'next_attempt', 'load_epoch'}, set(status1))
+        witness = dict(body, manifest_hash=status1['manifest_hash'], attempt=1, nonce='a' * 32, load_epoch=status1['load_epoch'])
         other = dict(witness, nonce='b' * 32)
         self.assertFalse(self.b(claim, dict(witness, manifest_hash='0' * 64))['ok'])
         received = self.b(claim, witness)['result']

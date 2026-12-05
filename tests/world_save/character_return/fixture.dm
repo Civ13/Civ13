@@ -13,6 +13,7 @@ var/turf/return_origin
 	return character_return_profile
 /mob/living/human
 	var/riding
+	var/tmp/pending_ship_arrival_save = FALSE
 	var/driver
 	var/driver_vehicle
 	var/riding_mob

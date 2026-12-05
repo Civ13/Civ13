@@ -32,7 +32,7 @@
     "code/modules/persistence/bed_return.dm": {
       "/map_storage/proc/prepare_character_return": "4f00aaf50671a9ca6526ccf1eccc0b7aaa014e40bbf6dcccbd65e6c30ac443c2",
       "/map_storage/proc/character_return_pending": "16dda9021c738bfb89b1981d1bec668ffd1b2735f1762781b9868e42b9ad6f27",
-      "/map_storage/proc/return_player_eligible": "3fd7f5cb76cc978c64043463c50a2bd5e66005c8d11863a52c554f884832c63f",
+      "/map_storage/proc/return_player_eligible": "d1b59176a9d364907147b5f84f242271fc13bccb9f3044d481509111fc48ca0a",
       "/map_storage/proc/finish_character_return": "b086cf7f2c928a0f10c5eb66d498f8345d14eb34e51163477b109287d8ae455c",
       "/map_storage/proc/character_return_turf": "6623e202a4cc833ff2adb745ec20d7e48d916bf4357ed53aba4da7bf173ec4e2",
       "/map_storage/proc/character_recovery_unready": "ad3acc9efa31ae0d786fa2a3f7992168cd6abf33a96f954e5a0ec51ef80b3d10",

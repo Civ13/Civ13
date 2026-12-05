@@ -338,6 +338,8 @@ class RegionStore(TrainLeaseQueue):
                 db.execute('INSERT INTO meta VALUES (?, ?)', (key, value))
         elif found['schema'] != str(SCHEMA_VERSION) or found['region'] != self.region or found['group'] != self.group:
             raise TransferError('transfer store belongs to another region, group or schema')
+        if 'ship_load_epoch' not in found:
+            db.execute('INSERT OR IGNORE INTO meta VALUES (?, ?)', ('ship_load_epoch', secrets.token_hex(16)))
         db.execute('''CREATE TABLE IF NOT EXISTS fence(
             direction TEXT NOT NULL, peer TEXT NOT NULL, epoch INTEGER NOT NULL, settled_seq INTEGER NOT NULL,
             PRIMARY KEY(direction, peer))''')
@@ -644,7 +646,8 @@ class RegionStore(TrainLeaseQueue):
         next_attempt = (last[0] + 1) if last else 1
         if next_attempt > 2 ** 31 - 1:
             raise TransferError('ship import attempts exhausted')
-        return {'manifest_hash': footprint['manifest_hash'], 'next_attempt': next_attempt}
+        return {'manifest_hash': footprint['manifest_hash'], 'next_attempt': next_attempt,
+                'load_epoch': self._meta('ship_load_epoch')}
 
     def _has_import_effect(self, tid):
         # Ordinary imports and ship claims must share this guard even though
@@ -666,7 +669,7 @@ class RegionStore(TrainLeaseQueue):
         witness = f'{tid}:{manifest_hash}:{attempt}:{nonce}'
         return 'ship-credit:' + hashlib.sha256(witness.encode('ascii')).hexdigest()
 
-    def claim_ship_import(self, tid, manifest_hash, attempt, nonce):
+    def claim_ship_import(self, tid, manifest_hash, attempt, nonce, load_epoch):
         """Reserve one exact ship manifest without granting credit or issuing a receipt.
 
         The trusted world must serialize placement within an attempt. Repeating
@@ -676,6 +679,8 @@ class RegionStore(TrainLeaseQueue):
         self._check_ship_import_witness(tid, manifest_hash, attempt, nonce)
         with self._tx():
             self._require_open()
+            if not isinstance(load_epoch, str) or load_epoch != self._meta('ship_load_epoch'):
+                raise TransferError('ship import attempt predates current world load')
             row = self._active_by_id(tid)
             if row is None or row[0] != IN or row[4] != COMMIT_RECEIVED:
                 raise TransferError('ship transfer is not ready to import')
@@ -868,6 +873,9 @@ class RegionStore(TrainLeaseQueue):
             else:
                 self._set_meta('hold_reason', 'rollback: loaded save ledger %s, store ledger %s' % (ledger_seq, current))
                 return None
+            # Reject queued placement requests prepared against the world
+            # we just replaced, even when reloading the same save generation.
+            self._set_meta('ship_load_epoch', secrets.token_hex(16))
             listed = set(effect_ids)
             for effect_id in listed:
                 self.db.execute('DELETE FROM journal WHERE effect_id = ?', (effect_id,))

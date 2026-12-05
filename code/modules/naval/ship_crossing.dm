@@ -1683,7 +1683,7 @@ var/global/list/sea_crossing_tillers = list()
 
 // Finds a suitable hull footprint without placing, flattening or salvaging anything.
 // A caller must check again at placement time unless a durable reservation holds it.
-/proc/sea_crossing_arrival_anchorage(list/R, list/P, incoming)
+/proc/sea_crossing_arrival_anchorage(list/R, list/P, incoming, intact = FALSE)
 	var/list/offsets = list()
 	for (var/list/tile in R["tiles"])
 		offsets += list(list(tile[1], tile[2]))
@@ -1691,16 +1691,17 @@ var/global/list/sea_crossing_tillers = list()
 	var/list/hold = sea_crossing_hold_offsets(R)
 	var/list/upper = sea_crossing_upper_offsets(R)
 	var/wired = !!R["wiring"]
+	var/need_levels = (wired || intact) && (hold.len || upper.len)
 	// A crossing refused at the far side comes back where she left, if the water is still free.
 	if (!incoming)
 		var/list/from = R["from"]
-		if (sea_crossing_fits(offsets, from[1], from[2], from[3], wired ? hold : null, wired ? upper : null))
+		if (sea_crossing_fits(offsets, from[1], from[2], from[3], need_levels ? hold : null, need_levels ? upper : null))
 			pivot = locate(from[1], from[2], from[3])
 	// Over a linked map edge (ship_edge_crossing.dm): the matching place on the facing edge.
 	if (!pivot && incoming && islist(P["sea_edge"]))
 		if (hold.len || upper.len)
 			pivot = sea_edge_anchorage(offsets, P["sea_edge"], P["from"], hold, upper)
-		if (!pivot && !wired)
+		if (!pivot && !need_levels)
 			pivot = sea_edge_anchorage(offsets, P["sea_edge"], P["from"])
 	var/list/sides = incoming ? sea_crossing_sides(P["from"]) : cardinal
 	// Water with ground below for her hold and open air above for her
@@ -1708,7 +1709,7 @@ var/global/list/sea_crossing_tillers = list()
 	// deck carried is then stowed on deck).
 	if (!pivot && (hold.len || upper.len))
 		pivot = sea_crossing_anchorage(offsets, sides, hold, upper)
-	if (!pivot && !wired)
+	if (!pivot && !need_levels)
 		pivot = sea_crossing_anchorage(offsets, sides)
 	return pivot
 
@@ -1730,7 +1731,7 @@ var/global/list/sea_crossing_tillers = list()
 			lead = P
 		else if (P["voyage"] != lead["voyage"] || P["from"] != lead["from"] || !isnull(P["ship"]))
 			return null
-	var/turf/pivot = sea_crossing_arrival_anchorage(lead["ship"], lead, TRUE)
+	var/turf/pivot = sea_crossing_arrival_anchorage(lead["ship"], lead, TRUE, intact = TRUE)
 	if (!pivot)
 		return null
 	var/obj/structure/hull_tiller/helm = sea_crossing_build(lead["ship"], pivot, lead["voyage"])
