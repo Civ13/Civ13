@@ -261,6 +261,10 @@
 	tank_hud_poke()
 
 /// Updates the icons of the turret's seats.
+/// Called at the end of the gunner seat's update_icon() to move seat S somewhere else. Does nothing here; a gun mount keeps its gunner inside the vehicle.
+/obj/structure/turret/proc/place_gunner_seat(obj/structure/bed/chair/gunner/S)
+	return
+
 /// Called by the gunner's seat when seated sits down in it or left gets up. Does nothing here; a gun mount raises its gunner over the roof.
 /obj/structure/turret/proc/gunner_seat_changed(mob/living/seated, mob/living/left)
 	return

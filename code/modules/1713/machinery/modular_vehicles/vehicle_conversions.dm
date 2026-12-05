@@ -25,8 +25,9 @@
 //   gunner's seat beside it. A roof gun mount is a ring over a sunroof cut in
 //   the middle of the roof: the gun and the gunner stand up through the
 //   hatch, and the roof stays on. A rear gun mount is a pintle clamped to the
-//   back of the vehicle, centred across it, with the gun over the tailgate.
-//   Either draws above the roof, and so does its gunner.
+//   back of the vehicle, centred across it, with the gun over the tailgate;
+//   the back row becomes an open bed and the gunner stands in it, forward of
+//   the gun. Either gun draws above the roof.
 // ============================================================
 
 #define VEHICLE_SWAP_TIME (20 SECONDS)
@@ -38,6 +39,10 @@
 #define GUN_MOUNT_HATCH_LAYER 11.05
 // How far a rear mount's pintle sits behind the middle of the back row, in pixels.
 #define GUN_MOUNT_REAR_PUSH 14
+// Where the gunner stands from the gun, in pixels along the vehicle: forward of a rear gun, inside the
+// back; just behind a roof gun, in the hatch.
+#define GUN_MOUNT_REAR_GUNNER_AHEAD 12
+#define GUN_MOUNT_ROOF_GUNNER_BEHIND 4
 
 /obj/item/vehicle_body_part/armour_plate
 	name = "armour plate"
@@ -155,7 +160,7 @@
 	icon = 'icons/obj/vehicles/vehicle_maintenance.dmi'
 	icon_state = "gun_mount"
 	turret_icon = ""
-	// -8 keeps the gunner in one spot behind the gun at every heading (gunner seat update_icon() in wheels.dm).
+	// Unfitted only: once fitted, place_gunner_seat() stands the gunner inside the vehicle.
 	gunner_x = 0
 	gunner_y = -8
 	rotation_speed = 0.2
@@ -164,7 +169,7 @@
 
 /obj/structure/turret/built/gun_mount/rear
 	name = "rear gun mount"
-	desc = "A steel pintle on a clamp that bolts to the back of a jeep, car or truck. Set it beside the vehicle with an emplaced machine gun and a gunner's seat, then fit it from the Inspect vehicle window: the gun sits over the tailgate, centred, and the gunner stands behind it."
+	desc = "A steel pintle on a clamp that bolts to the back of a jeep, car or truck. Set it beside the vehicle with an emplaced machine gun and a gunner's seat, then fit it from the Inspect vehicle window: the gun sits over the tailgate, centred, and the back becomes an open bed the gunner stands in."
 	icon_state = "gun_mount_rear"
 	placement = "rear"
 
@@ -206,6 +211,18 @@
 	else
 		underlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="gun_mount_rear_[heading]", layer=fitted ? GUN_MOUNT_HATCH_LAYER : FLOAT_LAYER)
 
+// The gunner stands inside the vehicle whichever way the gun points: in the
+// hatch just behind a roof gun, or in the back, forward of a rear gun.
+/obj/structure/turret/built/gun_mount/place_gunner_seat(obj/structure/bed/chair/gunner/S)
+	var/obj/structure/vehicleparts/frame/F = locate() in loc
+	if (!F)
+		return
+	var/fx = (F.dir & EAST) ? 1 : ((F.dir & WEST) ? -1 : 0)
+	var/fy = (F.dir & NORTH) ? 1 : ((F.dir & SOUTH) ? -1 : 0)
+	var/ahead = placement == "rear" ? GUN_MOUNT_REAR_GUNNER_AHEAD : -GUN_MOUNT_ROOF_GUNNER_BEHIND
+	S.pixel_x = pixel_x + fx * ahead
+	S.pixel_y = pixel_y + fy * ahead
+
 // The gunner stands at the mount, over the roof: raised while seated, put back when they leave.
 /mob/living/human/var/tmp/gun_mount_old_layer = null
 
@@ -215,7 +232,8 @@
 		H.layer = H.gun_mount_old_layer
 		H.gun_mount_old_layer = null
 	H = seated
-	if (istype(H) && (locate(/obj/structure/vehicleparts/frame) in loc))
+	// Only through a sunroof: at a rear mount the gunner stands down in the open bed.
+	if (placement == "roof" && istype(H) && (locate(/obj/structure/vehicleparts/frame) in loc))
 		if (isnull(H.gun_mount_old_layer))
 			H.gun_mount_old_layer = H.layer
 		H.layer = GUN_MOUNT_GUNNER_LAYER
@@ -361,7 +379,12 @@
 		if (F)
 			F.sunroof = TRUE
 	else
+		// The back row becomes an open bed the gunner stands in, like a technical's.
 		centre_turret(B, TRUE, GUN_MOUNT_REAR_PUSH)
+		for (var/obj/structure/vehicleparts/frame/F in components)
+			if (frame_row(F) == "rear" && !F.noroof)
+				F.noroof = TRUE
+				F.update_icon()
 	if (GM.gunner_seat && GM.gunner_seat.buckled_mob)
 		GM.gunner_seat_changed(GM.gunner_seat.buckled_mob)
 	return B
@@ -445,3 +468,5 @@
 #undef GUN_MOUNT_GUNNER_LAYER
 #undef GUN_MOUNT_HATCH_LAYER
 #undef GUN_MOUNT_REAR_PUSH
+#undef GUN_MOUNT_REAR_GUNNER_AHEAD
+#undef GUN_MOUNT_ROOF_GUNNER_BEHIND

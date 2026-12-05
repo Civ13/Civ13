@@ -150,14 +150,17 @@ Art by Fable 5.2 in `vehicle_maintenance.dmi`: items `snow_chains`, `mud_tyre`, 
     is centred on the hull.
   - Rear gun mount (`/gun_mount/rear`): a pintle clamped to the back. It goes
     on the rear frame nearest the centre line, centred across the vehicle and
-    pushed 14 px back over the tailgate. The roof stays on.
+    pushed 14 px back over the tailgate. The whole back row loses its roof
+    and becomes an open bed, like a technical's.
 - Fitting (Inspect window "Gun mount: Fit", or the turret job) brings a loose
   emplaced machine gun (not a tank cannon) and a gunner's seat from beside
   the car.
 - Drawing: the gun at layer 11.3 over the roof, its ring or clamp
   (`sunroof_ring_<heading>`, `gun_mount_rear_<heading>`, one state per
-  vehicle heading) at 11.05, and the seated gunner raised to 11.25 through
-  the turret hook `gunner_seat_changed()` (put back when they get up).
-  `gunner_y = -8` keeps the gunner in one spot behind the gun at every
-  heading.
+  vehicle heading) at 11.05. At a roof mount the seated gunner is raised to
+  11.25 through the turret hook `gunner_seat_changed()` (put back when they
+  get up); at a rear mount they stay down in the bed.
+- The gunner stands inside the vehicle at every gun heading: the turret hook
+  `place_gunner_seat()` puts the seat 4 px behind a roof gun (in the hatch)
+  or 12 px forward of a rear gun (in the bed), along the vehicle.
 - Probe: `tests/vehicle_conversions/probe.dm` (the jeep section).

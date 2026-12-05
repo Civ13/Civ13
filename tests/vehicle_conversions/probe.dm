@@ -112,11 +112,20 @@ var/body_runtime_error = FALSE
 	body_check((MG in GM.weapons) && GM.gunner_seat && !GM.lacking().len, "it takes the machine gun and the gunner's seat")
 	body_check(abs(GM.pixel_x) == 16 && GM.pixel_y == -14, "it is drawn centred across the jeep and pushed back over the tailgate (offset [GM.pixel_x], [GM.pixel_y])")
 	var/obj/structure/vehicleparts/frame/rear = locate() in get_turf(GM)
-	body_check(rear && !rear.noroof && !rear.sunroof, "the rear row keeps its roof")
+	var/open_bed = TRUE
+	for (var/obj/structure/vehicleparts/frame/RF in J.components)
+		if ((J.frame_row(RF) == "rear") != RF.noroof)
+			open_bed = FALSE
+	body_check(rear && open_bed && !rear.sunroof, "the back row becomes an open bed and the rest keeps its roof")
 	body_check(GM.icon == MG.icon && GM.icon_state == MG.icon_state && GM.underlays.len == 1, "it is drawn as the gun on its pintle clamp")
 	body_check(GM.layer > 11 && GM.layer < 11.5, "the gun draws over the roof and under roof riders (layer [GM.layer])")
 	jrows = J.conversion_rows()
 	body_check(jrows[2]["value"] == "Fitted", "the window shows the mount fitted")
+	var/obj/structure/bed/chair/gunner/rear_seat = GM.gunner_seat
+	body_check(rear_seat.pixel_x == GM.pixel_x && rear_seat.pixel_y == GM.pixel_y + 12, "the rear gunner stands inside the back, forward of the gun (seat [rear_seat.pixel_x], [rear_seat.pixel_y])")
+	GM.azimuth = 180
+	GM.update_icon()
+	body_check(rear_seat.pixel_x == GM.pixel_x && rear_seat.pixel_y == GM.pixel_y + 12, "and stays inside when the gun points back")
 
 	// A second jeep takes a roof gun mount over a sunroof in the middle of its roof.
 	var/list/kf = list()
@@ -135,6 +144,7 @@ var/body_runtime_error = FALSE
 	body_check(mid_f && !mid_f.noroof && mid_f.sunroof, "its frame keeps the roof with a sunroof cut in it")
 	body_check((MG2 in RM.weapons) && RM.gunner_seat == GS && RM.underlays.len == 1, "it carries the gun over its hatch ring")
 	body_check(vehicle_deck_hatch(mid_f), "the gunner can climb out through the sunroof")
+	body_check(GS.pixel_x == RM.pixel_x && GS.pixel_y == RM.pixel_y - 4, "the roof gunner stands in the hatch just behind the gun (seat [GS.pixel_x], [GS.pixel_y])")
 
 /proc/body_run()
 	try
