@@ -838,7 +838,7 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 // Scout and 7x7 for the Explorer.
 /obj/structure/car_workshop/submarine_pen
 	name = "submarine pen"
-	desc = "A covered slipway and riveting press. Feed it steel, glass and cable. It launches a submarine into the clear square of deep sea northeast of the press: 5x5 for a Scout, 7x7 for an Explorer. The boat leaves with an empty diesel tank."
+	desc = "A covered slipway and riveting press. Feed it steel, glass and cable. It launches a submarine into the clear square of deep sea northeast of the press: 5x5 for a Scout, 7x7 for an Explorer. The boat leaves with an empty diesel tank. Hand it a submarine sheet, or choose the Scout or Explorer from its menu, to lay a boat down piece by piece the way a slipway builds a ship."
 	icon = 'icons/obj/submarine_pen.dmi' // tests/sprites/create_submarine_pen.py
 	icon_state = "submarine_pen"
 

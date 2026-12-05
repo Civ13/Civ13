@@ -1757,6 +1757,7 @@
 #include "code\modules\craft\vehicle_draught.dm"
 #include "code\modules\craft\vehicle_draught_checks.dm"
 #include "code\modules\craft\vehicle_figures.dm"
+#include "code\modules\craft\vehicle_sheet_projects.dm"
 #include "code\modules\craft\vehicle_sheet_works.dm"
 #include "code\modules\craft\vehicle_offset.dm"
 #include "code\modules\craft\vehicle_offset_ride.dm"

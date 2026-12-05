@@ -350,6 +350,8 @@ There are two boats:
 
 Or build one [by hand](#building-one-by-hand) from hull sections, without a pen.
 
+**Piece by piece.** Like a slipway, the pen can also lay a boat down a piece at a time, by as many people as want to help. Click the pen and choose **Lay down the Scout piece by piece** or **Lay down the Explorer piece by piece**, or use a [submarine sheet](#designing-a-submarine-on-a-sheet) on the pen to build your own design. The square northeast of the pen, as long as she is, must be open deep sea. A jig marks her sections, and anyone can hit the pen or the jig with the stack the next piece needs. Each piece floats into its place as soon as it is paid: her hull sections from stern to bow (6 steel each), her controls and stern fuel tank (56 steel), her marine diesel (20 steel and 10 cable), then her wheel, station, banks and other fittings at their hand-made cost. Examine the pen to see what the next piece needs. When the last piece is in, choose **Launch**: it draws **20 power** and assembles her bow to the north, with a key and an empty tank. **Abandon** gives back only what was paid towards the next piece; the sections and fittings already built stay afloat, where they can still be assembled by hand.
+
 The boat is launched into the square with an **empty diesel tank** and a vehicle key. Her marine diesel is thrifty: a full tank of 450 units runs it for about 75 minutes. The hull is roofed, so from outside you see only its steel shell.
 
 ### Building one by hand
@@ -391,7 +393,7 @@ A [design sheet](#design-sheets) can hold a submarine instead of a ship, so you 
 - **Copying a boat afloat:** hold a blank sheet of paper, use her ballast and periscope station and choose **Draw her lines**.
 - **Sharing it:** use the sheet and choose **Export its design code** for a code starting `C13SUB`, or press **Export code** in the drawing window. **Import a design code** (or **Import code** in the window) draws any shared plan onto the sheet, as described under [Sharing plans as design codes](#sharing-plans-as-design-codes).
 
-A slipway only builds ships, so it refuses a submarine sheet.
+A slipway only builds ships, so it refuses a submarine sheet. The [submarine pen](#building-one) builds one piece by piece.
 
 ### Finding your way around
 

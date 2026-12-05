@@ -24,8 +24,6 @@
 
 /obj/structure/car_workshop/shipyard
 	piece_projects = FALSE
-/obj/structure/car_workshop/submarine_pen
-	piece_projects = FALSE
 /obj/structure/car_workshop/rover_bay
 	piece_projects = FALSE
 /obj/structure/car_workshop/extraction_private
@@ -159,6 +157,9 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 
 /// Returns the piece plan of the current project, or null.
 /obj/structure/car_workshop/proc/get_project_plan()
+	// A sheet laid down piece by piece (craft/vehicle_sheet_projects.dm).
+	if (sheet_project)
+		return sheet_project_plan()
 	return project ? project_plan(project) : null
 
 /// Returns TRUE when every piece of the current project is done.
@@ -177,7 +178,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 	if (!P)
 		return "No project is under way in the bay."
 	if (project_finished())
-		return "The [P.name] is finished ([P.total_pieces()] pieces). Roll it out from the [name] (assembly draws 20 power)."
+		return "The [P.name] is finished ([P.total_pieces()] pieces). [sub_sheets() ? "Launch her" : "Roll it out"] from the [name] (assembly draws 20 power)."
 	return P.progress_text(project_done, project_paid)
 
 // Why a project for model could not start here, or null.
@@ -185,8 +186,8 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 /obj/structure/car_workshop/proc/project_refusal(model, mob/living/human/H)
 	if (!piece_projects || !project_plan(model) || !project_layout(model))
 		return "The [name] cannot build a [model] piece by piece."
-	if (project)
-		return "A [project] is already being built in the bay."
+	if (project || sheet_project)
+		return "Something is already being built in the bay."
 	if (H && !allowed(H))
 		return requirement_text(H)
 	var/list/unknown = H ? model_missing_research(H, model) : list()
@@ -249,6 +250,8 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 		return FALSE
 	project_done++
 	project_paid = list()
+	if (sheet_project)
+		place_sheet_piece(project_done)
 	update_project_frames()
 	return TRUE
 
@@ -292,7 +295,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 		return TRUE
 	var/list/next = P.next_piece(project_done)
 	if (!next)
-		to_chat(H, SPAN_NOTICE("The [P.name] is finished. Roll it out from the [name]."))
+		to_chat(H, SPAN_NOTICE("The [P.name] is finished. [sub_sheets() ? "Launch her" : "Roll it out"] from the [name]."))
 		return TRUE
 	var/list/needed = project_needed()
 	var/key = istype(I, /obj/structure/vehicleparts/movement) ? workshop_wheel_key(I) : (istype(I, /obj/item/stack) ? piece_material(I) : null)
@@ -303,7 +306,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 	busy = TRUE
 	to_chat(H, SPAN_NOTICE("You start work on the [stage["verb"]]..."))
 	var/index = P.index_of(next)
-	if (!wait_for_piece(H, target) || QDELETED(src) || QDELETED(I) || project != P.name || project_done != index)
+	if (!wait_for_piece(H, target) || QDELETED(src) || QDELETED(I) || get_project_plan() != P || project_done != index)
 		busy = FALSE
 		return TRUE
 	var/before = project_done
@@ -370,12 +373,22 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 	. = list()
 	if (!piece_projects)
 		return
+	if (sheet_project)
+		var/datum/piece_plan/sheet/S = sheet_project_plan()
+		var/sheet_name = S ? S.name : "sheet"
+		if (project_finished())
+			.["[sub_sheets() ? "Launch" : "Roll out"] the [sheet_name]"] = "roll out"
+		.["Abandon the [sheet_name]"] = "abandon"
+		return
 	if (!project)
 		for (var/model in models())
 			if (H && length(model_missing_research(H, model)))
 				continue
 			if (project_plan(model) && project_layout(model))
 				.["Start a [model] piece by piece"] = model
+		var/list/examples = sheet_project_examples()
+		for (var/example in examples)
+			.["Lay down the [example] piece by piece"] = "sheet:[examples[example]]"
 		return
 	if (project_finished())
 		.["Roll out the [project]"] = "roll out"
@@ -384,7 +397,21 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 /// Handles a project menu action chosen by H, such as rolling out or abandoning.
 /obj/structure/car_workshop/proc/project_action(mob/living/human/H, action)
 	if (action == "roll out")
-		roll_out_project(H)
+		if (sheet_project)
+			roll_out_sheet_project(H)
+		else
+			roll_out_project(H)
+		return
+	if (copytext(action, 1, 7) == "sheet:")
+		start_sheet_project(H, copytext(action, 7))
+		return
+	if (action == "abandon" && sheet_project)
+		var/datum/piece_plan/sheet/S = sheet_project_plan()
+		if (!S || WWinput(H, "Give up building the [S.name]? What was paid towards the next piece is stacked by the [name]; the pieces already built stay in the bay.", name, "No", list("Yes", "No")) != "Yes" || busy || !Adjacent(H) || !sheet_project)
+			return
+		log_game("[key_name(H)] abandoned a [S.name] sheet ([project_done] pieces) at [x],[y],[z].")
+		var/list/sheet_back = abandon_sheet_project()
+		to_chat(H, SPAN_NOTICE("The jig is cleared.[sheet_back.len ? " [capitalize(piece_cost_text(sheet_back))] [sheet_back.len == 1 && sheet_back[sheet_back[1]] == 1 ? "is" : "are"] stacked by the [name]." : ""]"))
 		return
 	if (action == "abandon")
 		var/datum/piece_plan/P = get_project_plan()
@@ -557,6 +584,9 @@ var/global/list/vehicle_project_wheel_cache = list() // wheel and seat looks by 
 // vehicle from the back row to the front, a share per piece fitted.
 /// Redraws the project frame markers in the bay to match the project progress.
 /obj/structure/car_workshop/proc/update_project_frames()
+	if (sheet_project)
+		update_sheet_frames()
+		return
 	clear_project_frames()
 	var/datum/piece_plan/P = get_project_plan()
 	var/list/layout = project ? project_layout(project) : null

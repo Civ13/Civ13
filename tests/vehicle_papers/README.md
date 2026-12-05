@@ -73,6 +73,21 @@ key); a sheet press holds 1000 steel and the shipyard office the carrier's
 
     python3 tests/ecology_spawning/run_linux.py . tests/vehicle_papers/sheet_works_probe.dm 300
 
+## Sheets built piece by piece (`sheet_projects_probe.dm`)
+
+A native probe for `code/modules/craft/vehicle_sheet_projects.dm`: the
+automobile workshop lays the field car sheet down as a jig over every tile,
+costing what the one-go build does; nothing else starts meanwhile; each paid
+piece is set in the bay (the first steel frame in the back row), the axis
+stands with the sheet clipped and what the press set down assembles into the
+car; abandoning stacks only the part payment. The submarine pen offers the
+Scout and the Explorer piece by piece, takes a submarine sheet over open sea
+(and refuses a car sheet, as the workshop refuses a submarine one), floats
+her fifteen sections, stands her controls in the stern and what it set down
+assembles into a Scout with her diesel, tank and helm.
+
+    python3 tests/ecology_spawning/run_linux.py . tests/vehicle_papers/sheet_projects_probe.dm 300
+
 ## Tank crew instruments (`tank_crew_probe.dm`)
 
 A native probe for `code/modules/1713/machinery/modular_vehicles/tank_crew_hud.dm`,
