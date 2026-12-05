@@ -96,7 +96,13 @@ Loose items anywhere on the vehicle's tiles (a boot table is not needed) ride
 as cargo with their nested contents, through the extraction equipment codec,
 and come back on the same tile: at most 8 loose items and 32 size units.
 Tanks, APCs and other armoured vehicles stay behind, and the driver is told so.
-Crates, closets, cargo holds, mounted guns, spare fuel tanks, items the
+Up to four shut, standing crates and closets ride along whole with what they
+hold, as generic travel records (`region_travel_generic.dm`, the same records
+a ship's deck cargo uses), in the optional record field `structures`
+(`dx`, `dy`, `entry`); each comes back on its own tile. An open crate, a
+wall-mounted closet, a fifth crate or one holding something the generic
+record cannot keep is refused by name. Crates on a parked vehicle that is not
+crossing are still refused. Mounted guns, spare fuel tanks, items the
 equipment codec cannot store and too many loose items keep the vehicle here
 too. The driver is told which thing to unload. Nothing is deleted.
 

@@ -64,7 +64,7 @@
 			aircraft_models_clear(B)
 		qdel(pilot)
 		aircraft_models_clear(A)
-	// Still refused, with a reason: a grounded plane, and a crate aboard.
+	// Refused with a reason: a grounded plane. A crate aboard travels.
 	var/obj/structure/vehicleparts/axis/aircraft/G = build_light_plane(locate(12, 30, 2))
 	var/obj/structure/bed/chair/drivers/gseat = G.wheel.drivingchair
 	var/mob/living/human/gp = aircraft_recovery_sailor(get_turf(gseat), "modelsground")
@@ -72,9 +72,50 @@
 	var/r = aircraft_models_pack(G, list(gp))
 	aircraft_check(istext(r) && findtext(r, "not airborne"), "a grounded plane is refused with a reason ([r])")
 	G.set_flight_state(AIRCRAFT_CRUISE)
-	var/obj/structure/closet/crate/crate = new(get_turf(gseat))
+	// A shut crate rides along whole, with what it holds.
+	var/turf/crate_at = get_turf(gseat)
+	for (var/obj/structure/vehicleparts/frame/CF in G.frames())
+		var/turf/CT = get_turf(CF)
+		if (CT != crate_at && !(locate(/obj/structure/bed) in CT) && !(locate(/obj/structure/engine) in CT) && !(locate(/obj/item) in CT))
+			crate_at = CT
+			break
+	var/obj/structure/closet/crate/crate = new(crate_at)
+	crate.name = "pilot's stores"
+	new /obj/item/stack/material/steel(crate)
+	crate.close()
+	var/list/crate_rec = aircraft_models_pack(G, list(gp))
+	aircraft_check(islist(crate_rec) && length(crate_rec["structures"]) == 1, "a shut crate aboard packs with the plane ([islist(crate_rec) ? "ok" : crate_rec])")
+	if (islist(crate_rec))
+		var/datum/extraction_vehicle_codec/CC = new
+		var/list/crate_wire = json_decode(json_encode(crate_rec))
+		aircraft_check(CC.validate(crate_wire), "the record with a crate validates")
+		var/list/off_board = json_decode(json_encode(crate_rec))
+		off_board["structures"][1]["dx"] = 6
+		off_board["structures"][1]["dy"] = 6
+		aircraft_check(!CC.validate(off_board), "a crate off the plane's tiles is refused")
+		var/list/legacy_crate = crate_rec.Copy()
+		legacy_crate -= "structures"
+		aircraft_check(CC.validate(legacy_crate), "a record without crates still loads")
+		CC.ignore_ground = TRUE
+		CC.allow_sky = TRUE
+		var/obj/structure/vehicleparts/axis/aircraft/GB = CC.decode(crate_wire, locate(10, 46, 2))
+		var/turf/plane_was = get_turf(G)
+		var/turf/plane_now = GB ? get_turf(GB) : null
+		var/turf/crate_back = plane_now ? locate(plane_now.x + crate_at.x - plane_was.x, plane_now.y + crate_at.y - plane_was.y, plane_now.z) : null
+		var/obj/structure/closet/crate/crate2 = crate_back ? (locate(/obj/structure/closet/crate) in crate_back) : null
+		aircraft_check(crate2 && crate2.name == "pilot's stores" && (locate(/obj/item/stack/material/steel) in crate2), "the crate comes back on its own tile with its name and contents")
+		aircraft_models_clear(GB)
+	crate.open()
 	r = aircraft_models_pack(G, list(gp))
-	aircraft_check(istext(r) && findtext(r, "/obj/structure/closet/crate"), "a crate aboard is still refused by name ([r])")
+	aircraft_check(istext(r) && findtext(r, "close"), "an open crate is refused until it is shut ([r])")
+	crate.close()
+	var/list/extra_crates = list()
+	for (var/i in 1 to 4)
+		extra_crates += new /obj/structure/closet/crate(crate_at)
+	r = aircraft_models_pack(G, list(gp))
+	aircraft_check(istext(r) && findtext(r, "at most 4"), "more than four crates are refused with a count ([r])")
+	for (var/obj/O in extra_crates)
+		qdel(O)
 	qdel(crate)
 	qdel(gp)
 	aircraft_models_clear(G)

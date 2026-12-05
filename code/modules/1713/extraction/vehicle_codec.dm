@@ -110,11 +110,11 @@
 			// Explicit legacy initial issuance for parked vehicles.
 			if (!T.capture(A, TRUE, TRUE, TRUE)) return fail("Vehicle cannot be packed: [T.last_error]")
 		objects = list(A)
-		objects |= T.parts - T.cargo
+		objects |= T.parts - T.cargo - T.structures
 		if (held_wheel)
 			objects |= held_wheel
 		for (var/obj/O in T.parts)
-			if (O in T.cargo) continue
+			if ((O in T.cargo) || (O in T.structures)) continue
 			for (var/obj/child in O.contents)
 				if (!istype(child, /atom/movable/lighting_overlay)) objects |= child
 		var/air = istype(A, /obj/structure/vehicleparts/axis/aircraft)
@@ -187,6 +187,9 @@
 				node["tank_capacity"] = O.reagents.maximum_volume
 			nodes += list(node)
 		var/list/record = list("schema" = 1, "id" = nodes[1]["id"], "nodes" = nodes, "cargo" = T.cargo_record)
+		// Optional: crates and closets aboard; records without them still load.
+		if (length(T.structure_record))
+			record["structures"] = T.structure_record
 		if (!isnull(wiring))
 			record["schema"] = 2
 			record["wiring"] = wiring
@@ -339,6 +342,24 @@
 		if (!isnull(record["cargo"]))
 			var/datum/extraction_vehicle_cargo/C = new
 			if (!C.valid(record["cargo"], nodes)) return FALSE
+		if (!isnull(record["structures"]) && !valid_structures(record["structures"], nodes, reach)) return FALSE
+		return TRUE
+	// Each crate or closet stands on a root part tile of the vehicle and is a
+	// well formed generic travel record of a standing closet type.
+	proc/valid_structures(list/S, list/nodes, reach)
+		if (!islist(S) || !S.len || S.len > 4) return FALSE
+		for (var/list/E in S)
+			if (!islist(E) || E.len != 3 || !isnum(E["dx"]) || !isnum(E["dy"]) || abs(E["dx"]) > reach || abs(E["dy"]) > reach || round(E["dx"]) != E["dx"] || round(E["dy"]) != E["dy"]) return FALSE
+			if (!sea_crossing_cargo_valid(E["entry"])) return FALSE
+			var/list/G = region_travel_generic_record(E["entry"][2], TRUE)
+			var/path = islist(G) ? text2path(G["t"]) : null
+			if (!ispath(path, /obj/structure/closet)) return FALSE
+			var/obj/structure/closet/proto = path
+			if (initial(proto.wall_mounted)) return FALSE
+			var/on_board = FALSE
+			for (var/list/N in nodes)
+				if (!N["parent"] && N["dx"] == E["dx"] && N["dy"] == E["dy"]) on_board = TRUE
+			if (!on_board) return FALSE
 		return TRUE
 	proc/decode(list/record, turf/destination, include_wiring = FALSE)
 		if (!destination || !validate(record, include_wiring)) return null
@@ -420,4 +441,11 @@
 				for (var/obj/O in created) qdel(O)
 				return null
 			cargo_created += I
+		for (var/list/E in record["structures"])
+			var/atom/movable/box = sea_crossing_cargo_build(E["entry"], locate(destination.x + E["dx"], destination.y + E["dy"], destination.z))
+			if (!box)
+				for (var/atom/movable/made in cargo_created) qdel(made)
+				for (var/obj/O in created) qdel(O)
+				return null
+			cargo_created += box
 		return A
