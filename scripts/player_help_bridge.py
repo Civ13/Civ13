@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '84b9f5132c72504ac0f66063c95081bdd5d2bb7e'
+WIKI_REVIEWED_REVISION = '9bd195f7bd23b68d1a024d82de51807343f9afe2'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -131,7 +131,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Construction.md': ('1acee8be17dde5728f458cd2cb186eb1639355dc5b84c3ac03bbd5b5c1794858', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('7eb556242d833ebbfeea4e39b8ddd1494dc3ff85401b36d3d46fa33b004ac3b7', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
-    'guides/Guide_to_Cooking.md': ('dd7c400b6209aa6debf20d5e6e6a40f3fecb35a6b0e669f4b356695ecad79d4d', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
+    'guides/Guide_to_Cooking.md': ('aaa1cf32d0813bf72df3f529a9a9d1daad98a1942a5e0a6a9ac30cb02690cdcf', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
     'guides/Guide_to_Exercise.md': ('20b6faea72a31ca885745b3245f751b6dc47424117879aa0d27ad569b5a8feb1', 'exercise training strength weights running fatigue'),
     'guides/Guide_to_Factory_Automation.md': ('a6cba0bae5b8693d0ffce2fddbcd7c1c8bc5a6a1ebbd702d64c75ce75c3fac6a', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
     'guides/Guide_to_Breeding_and_Genetics.md': ('ec7bc6981c2b7a39393fb50d5b276b2dae486f7a7f01820c028f85be3fec9208', 'breeding genetics strain strains seed hybrid gmo gene lab blight herd book insemination mutation'),
@@ -222,7 +222,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Resins_and_Fabrics.md': ('f58893457eddd89d4cdfedbebf97fe6a31f2f7a77e285609981cd42f7a3464d5', 'resin resins pitch tar turpentine rubber latex silk silkworm fabric fabrics waxed cloth oilcloth laminate'),
     'guides/Guide_to_Space_Stations.md': ('f44dadcb5a28d118252a5c08200a4096a1f1aa543f8eae3336ec162c5bcae3c9', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
     'guides/Guide_to_Underwater_Bases.md': ('099f7b05693e16008ab5ceaa750df12311b04dc568fa52f8106f78a91e1a79b6', 'underwater base bases seabed habitat moon pool bilge pump flooding flood marker buoy seabed works subsea cable gland landing station'),
-    'guides/Guide_to_Rockets.md': ('5ae16c545f69de2b2d909cc311f3f1c40ada316420185d5d7fd5e2866ce4ac53', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
+    'guides/Guide_to_Rockets.md': ('66f69544561dbb054c049c7b8a41fe2680c49762529f1dc2566fc8eae745cceb', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
     'guides/Guide_to_Tool_Materials.md': ('f8376edaf9a5ef514db91d89b74e7a7bf1edfb3172803f2e9e4a207c091f1747', 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks'),
     'guides/Guide_to_Trapping.md': ('fc6cef498c71f3f42acbab1129fb66817fbb6e7c6c022f14244ed993d343839a', 'trapping trap traps snare snares deadfall fish weir pit trap rabbit fox catch'),
     'guides/Guide_to_Travel.md': ('59f802e8ad6afbf0a4c0f44f36433015a6b255772234607414370753aafe15f9', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),

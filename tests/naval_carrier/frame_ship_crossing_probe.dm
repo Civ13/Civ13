@@ -57,7 +57,7 @@ var/fs_runtime_error = FALSE
 	qdel(A)
 
 // Packs, sends over the wire, removes and rebuilds A at destination.
-/proc/fs_roundtrip(obj/structure/vehicleparts/axis/ship/A, mob/living/human/H, turf/destination, label)
+/proc/fs_roundtrip(obj/structure/vehicleparts/axis/ship/A, mob/living/human/H, turf/destination, label, check_arrival_search = FALSE)
 	var/datum/extraction_vehicle_transfer/t = fs_capture(A, H)
 	if (!fs_check(!t.last_error, "[label] packs for a crossing ([t.last_error || "ok"])"))
 		return null
@@ -72,7 +72,27 @@ var/fs_runtime_error = FALSE
 	fs_check(ship_frame_crossing_clear(wire, destination), "[label] fits on the open water she is sent to")
 	fs_remove(A, t)
 	sleep(2)
-	var/obj/structure/vehicleparts/axis/ship/back = codec.decode(wire, destination)
+	var/obj/structure/vehicleparts/axis/ship/back
+	if (check_arrival_search)
+		var/list/vehicle = list("v" = 1, "record" = wire, "name" = label,
+			"dir" = wire["dir"], "gear" = 0, "from" = list(5, 5, 1),
+			"edge" = list("west", 0.5, "beyond"), "sea" = list("west", 0.5))
+		var/list/offsets = ship_frame_crossing_offsets(wire)
+		var/turf/preferred = sea_edge_anchorage(offsets, vehicle["sea"], "beyond")
+		if (!fs_check(preferred && ship_frame_crossing_anchorage(vehicle, "beyond") == preferred, "an empty approach keeps the preferred landing"))
+			return null
+		var/list/first_offset = offsets[1]
+		var/turf/occupied = locate(preferred.x + first_offset[1], preferred.y + first_offset[2], preferred.z)
+		var/obj/item/weapon/material/shovel/trench/blocker = new(occupied)
+		fs_check(sea_crossing_water(occupied) && !ship_frame_crossing_clear(wire, preferred), "loose cargo only blocks the frame ship footprint")
+		var/trip = "teal-alternate-landing"
+		var/turf/arrival = ground_crossing_arrival_turf(list("from" = "beyond", "ground_trip" = trip, "vehicle" = vehicle), TRUE)
+		back = ground_crossing_find(trip)
+		fs_check(arrival && arrival != preferred && istype(back) && get_turf(back) == arrival, "production arrival searches past a blocked footprint and rebuilds the ship")
+		fs_check(blocker.loc == occupied, "the arrival leaves the loose cargo in place")
+		qdel(blocker)
+		return back
+	back = codec.decode(wire, destination)
 	fs_check(istype(back) && (back in codec.built), "[label] is rebuilt on the water")
 	return back
 
@@ -108,7 +128,7 @@ var/fs_runtime_error = FALSE
 	var/datum/extraction_vehicle_transfer/stored = new
 	stored.ignore_ground = TRUE
 	fs_check(!stored.capture(boat, TRUE) && findtext(stored.last_error, "boathouse"), "a frame ship is not put into vehicle storage ([stored.last_error])")
-	var/obj/structure/vehicleparts/axis/ship/teal = fs_roundtrip(boat, helmsman, locate(30, 10, 1), "the Teal")
+	var/obj/structure/vehicleparts/axis/ship/teal = fs_roundtrip(boat, helmsman, locate(30, 10, 1), "the Teal", TRUE)
 	if (teal)
 		var/obj/structure/vehicleparts/movement/sail/mast2 = teal.masts.len ? teal.masts[1] : null
 		fs_check(mast2 && mast2.sails && mast2.sails.loc == mast2 && mast2.sails_on && mast2.canvas == 60 && mast2.axis == teal, "her mast comes back rigged, sail set and canvas worn as it was")

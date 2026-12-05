@@ -59,6 +59,7 @@ var/global/list/divine_sight_verbs = list(
 		return
 	divine_sight = TRUE
 	divine_saved_name = name
+	pantheon_touch(entry["name"], ckey) // pantheon.dm: watching as the god keeps it awake
 	name = divine_identity_label(entry)
 	real_name = name
 	verbs |= divine_sight_verbs

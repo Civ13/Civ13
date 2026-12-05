@@ -39,7 +39,7 @@ var/rm_runtime_error = FALSE
 /proc/rm_rocket(datum/rocket_plan/D, turf/T)
 	var/obj/structure/crewed_lander/modular_rocket/R = new(T)
 	R.plan_code = D.to_code()
-	for (var/key in D.stack)
+	for (var/key in D.build_list())
 		new /obj/structure/rocket_section(R, key, D.frame)
 	R.refresh()
 	R.propellant = R.propellant_needed

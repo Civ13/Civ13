@@ -58,16 +58,37 @@
 		)
 	return table
 
-// Frame materials: key = list(name, dry mass factor for framed pieces, earliest age).
+// Frame materials: key = list(name, dry mass factor for framed pieces,
+// earliest age, the rocket works stock it is built from, how much of that
+// stock a framed piece takes against steel, and how hard a flight back wears
+// its sections against steel).
+//   steel      heavy and cheap.
+//   aluminium  the 1969 standard.
+//   titanium   lighter still and tough: a flyback wears it half as much.
+//              Built from purified titanium poured into the works.
+//   composite  fiberglass laid up on a mould: the lightest frame, but its
+//              resin cooks on a flight back. From 2013.
 /// Returns the table of rocket frame materials.
 /proc/rocket_plan_frames()
 	var/static/list/table
 	if (!table)
 		table = list(
-		"s" = list("name" = "steel", "factor" = 1.0, "age" = 7),
-		"a" = list("name" = "aluminium", "factor" = 0.6, "age" = 7),
+		"s" = list("name" = "steel", "factor" = 1.0, "age" = 7, "stock" = "steel", "cost" = 1, "wear" = 1),
+		"a" = list("name" = "aluminium", "factor" = 0.6, "age" = 7, "stock" = "aluminium", "cost" = 1, "wear" = 1),
+		"t" = list("name" = "titanium", "factor" = 0.5, "age" = 7, "stock" = "titanium", "cost" = 0.5, "wear" = 0.5),
+		"c" = list("name" = "composite", "factor" = 0.4, "age" = 8, "stock" = "fiberglass", "cost" = 0.5, "wear" = 1.5),
 		)
 	return table
+
+/// Returns the frame material cost list for amount units of "frame" on frame key: list(stock = units).
+/proc/rocket_frame_cost(frame, amount)
+	var/list/F = rocket_plan_frames()[frame] || rocket_plan_frames()["s"]
+	return list(F["stock"] = ceil(amount * F["cost"]))
+
+/// Returns how much a flight back wears a section on frame key, against steel's 1.
+/proc/rocket_frame_wear(frame)
+	var/list/F = frame ? rocket_plan_frames()[frame] : null
+	return F ? F["wear"] : 1
 
 // The legs, in the order a mission flies them: id = list(name, delta-v it
 // costs on top of the leg it follows, the leg it follows).
@@ -398,24 +419,29 @@
 	var/list/orbit = L[ROCKET_LEG_ORBIT]
 	var/list/transfer = L[ROCKET_LEG_TRANSFER]
 	if (!orbit["ok"])
-		return "Add a tank to an upper stage, a lighter frame, boosters or fewer payload pieces to reach orbit."
+		return "Add a tank to an upper stage, a lighter frame (aluminium, titanium or composite), boosters or fewer payload pieces to reach orbit."
 	if (!transfer["ok"])
 		return "An upper stage turns an orbital rocket into a lunar one: add a third stage or more tanks above the first decoupler."
 	return null
 
 /// Returns the list of materials needed to build this rocket.
 /datum/rocket_plan/proc/costs()
-	. = list("steel" = 0, "aluminium" = 0, "copper" = 0, "electronics" = 0)
-	var/framed = frame == "a" ? "aluminium" : "steel"
-	for (var/key in stack)
-		var/list/C = rocket_plan_piece_costs(key)
+	. = list()
+	for (var/key in build_list())
+		var/list/C = rocket_piece_cost(src, key)
 		for (var/material in C)
-			var/to_material = material == "frame" ? framed : material
-			.[to_material] += C[material]
-	.["steel"] += boosters * 15
+			.[material] = (.[material] || 0) + C[material]
 	for (var/material in .)
 		if (!.[material])
 			. -= material
+
+// What the rocket works builds, in order: the stack from the pad up, then
+// one strap-on booster ("B") for each the sheet calls for.
+/// Returns the piece keys the rocket works builds for this plan, boosters last.
+/datum/rocket_plan/proc/build_list()
+	. = stack.Copy()
+	for (var/i in 1 to boosters)
+		. += "B"
 
 /// Returns the build costs as readable text.
 /datum/rocket_plan/proc/costs_text()
@@ -468,10 +494,13 @@
 			return TRUE
 	return FALSE
 
-// What each piece costs at the rocket works; "frame" is steel or aluminium.
+// What each piece costs at the rocket works; "frame" is the frame's own
+// stock (rocket_frame_cost). "B" is one strap-on booster.
 /// Returns the material costs of one rocket piece key.
 /proc/rocket_plan_piece_costs(key)
 	switch (key)
+		if ("B")
+			return list("steel" = ROCKET_BOOSTER_STEEL)
 		if ("E")
 			return list("steel" = 30, "copper" = 10, "electronics" = 10)
 		if ("V")
