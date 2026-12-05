@@ -713,7 +713,7 @@ var/global/list/air_hull_crafts = list()
 	for (var/mob/living/L in D)
 		if (L.loc == D)
 			people += L
-	if (people.len && prob(AIR_HULL_CREW_HIT_CHANCE))
+	if (people.len && prob(air_deck_crew_hit_chance(D, AIR_HULL_CREW_HIT_CHANCE)))
 		var/mob/living/L = pick(people)
 		L.visible_message(SPAN_DANGER("\The [P] punches up through the deck into [L]!"))
 		P.def_zone = pickweight(list("l_leg" = 3, "r_leg" = 3, "groin" = 2, "chest" = 1))
@@ -727,9 +727,12 @@ var/global/list/air_hull_crafts = list()
 			G.hole(P)
 		check_lift()
 		return T
+	if (air_airscrew_shot(D, P))
+		return T
 	if (projectile_ignites_gas(P) && prob(25))
 		air_deck_catch_fire(D)
 	D.visible_message(SPAN_WARNING("\The [P] thuds into the deck."))
+	air_deck_shot(D)
 	return T
 
 // A wooden deck tile on T catches fire; metal decks do not burn.
@@ -852,6 +855,7 @@ var/global/list/air_hull_crafts = list()
 // whoever stands there; it is flattened, or only damaged when she snags.
 /// Applies damage from trees hit at deck tile D: tears the gas cell, hurts people aboard and damages tree W.
 /datum/craft/air/proc/tear_on_tree(turf/D, obj/structure/wild/W, flatten)
+	air_deck_torn(D)
 	var/obj/structure/airship_gas_cell/G = locate() in D
 	if (G && !G.burnt)
 		G.holes++
@@ -878,6 +882,9 @@ var/global/list/air_hull_crafts = list()
 	if (!anchored)
 		return "hold position first"
 	var/short = B.lift_refusal()
+	if (short)
+		return short
+	short = B.holed_deck_refusal()
 	if (short)
 		return short
 	var/up = multiz_level_above(B.z)

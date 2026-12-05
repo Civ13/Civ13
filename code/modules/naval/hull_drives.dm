@@ -105,11 +105,14 @@
 // under it pushes less than one with three.
 /datum/craft_drive/fitted/engine/push()
 	var/obj/structure/engine/E = source
-	return ready() ? max(0, E.maxpower) : 0
+	return ready() ? max(0, E.maxpower) * E.craft_push_factor(craft) : 0
 
 /datum/craft_drive/fitted/engine/burn(share = 1)
 	var/obj/structure/engine/E = source
-	return ready() ? E.craft_burn(share, VESSEL_HOP_INTERVAL / 10) : 0
+	if (!ready())
+		return 0
+	E.craft_hop_wear(craft)
+	return E.craft_burn(share, VESSEL_HOP_INTERVAL / 10)
 
 // Loose on a deck, not fitted to a vehicle's frame.
 /obj/structure/engine/craft_drive()

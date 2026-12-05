@@ -59,6 +59,7 @@
 /obj/structure/engine/examine(mob/user)
 	..()
 	machine_examine_parts(src, user)
+	airscrew_examine(user)
 	if (waterlogged)
 		to_chat(user, SPAN_WARNING("It is waterlogged. Once it is out of the water, service it with a wrench."))
 	if (user in range(1,src))
@@ -245,6 +246,9 @@
 	update_icon()
 
 /obj/structure/engine/attackby(obj/item/W as obj, mob/user as mob)
+	// A propeller for its airscrew, aboard an airship (naval/air_maintenance.dm).
+	if (airscrew_attackby(W, user))
+		return TRUE
 	// Spare bearings and springs for a combustion engine (materials/machine_slots.dm).
 	if (istype(W, /obj/item/machine_part) && machine_slots(src) && machine_install_part(src, W, user))
 		return TRUE

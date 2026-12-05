@@ -28,7 +28,14 @@ off the back), and last the gun itself as it shows on a fitted mount,
 without tripod or carriage, seen from straight above with its pivot at the
 tile centre, in the gunmetal of icons/obj/guns/mgs.dmi (mounted_heavy,
 mounted_water, mounted_medium, mounted_autocannon, mounted_gatling: four
-directions each, S, N, E, W, the direction being the gun's aim).
+directions each, S, N, E, W, the direction being the gun's aim. Two
+overlays for an airship deck tile close the sheet, the same pair for the
+wood_ship planks of icons/turf/floors.dmi and the airship_deck_aluminium
+and airship_deck_steel plates of airship_hull.dmi: air_deck_worn (scuffs,
+dents, a hairline crack and a sliver torn out along a plank edge) and
+air_deck_holed (a ragged hole with the dark drop below, a splintered rim
+and cracks running out); both use only dark shade, pale glints and neutral
+greys so they read on all three decks.
 
 Every pixel is placed by this script (Pillow only) from the palette of the
 car states of icons/obj/vehicles/vehicleparts.dmi: the body greys of c_wall /
@@ -1503,6 +1510,127 @@ def prop_state(geometry, mirrored=False):
 
 
 WARM, WARM_HOT, WARM_EDGE, GLOW = (255, 246, 208), (255, 255, 244), (240, 214, 150), (255, 236, 160)
+# ------------------------------------------------------------ airship deck
+
+DECK_DK, DECK_LT = (30, 34, 36), (244, 246, 246)     # the shade and glint of dent()
+
+
+def deck_crack(f, points, a=175, lip=95):
+    """A hairline crack through the points given: dark, with a pale lip
+    under it so it reads on dark steel as well as on pale aluminium."""
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        n = max(abs(x1 - x0), abs(y1 - y0), 1)
+        for i in range(n + 1):
+            x, y = round(x0 + (x1 - x0) * i / n), round(y0 + (y1 - y0) * i / n)
+            if (x, y + 1) not in f.px:
+                f.put(x, y + 1, DECK_LT, lip)
+            f.put(x, y, DECK_DK, a)
+
+
+def air_deck_worn():
+    """Wear over any airship deck tile (wood_ship planks, riveted aluminium
+    or steel plates): boot scuffs, two dents, a hairline crack, chips, and a
+    sliver torn out along a plank edge with its splinters standing up. Only
+    dark shade, pale glints and neutral greys, so it reads on all three."""
+    f = Frame()
+    for (x, y, n) in ((3, 4, 8), (19, 3, 7), (6, 24, 9), (21, 26, 6), (16, 11, 5)):   # scuffs, down to the right
+        for i in range(n):
+            f.put(x + i, y + i // 2, DECK_DK, 96 if 0 < i < n - 1 else 56)
+            f.put(x + i, y + i // 2 + 1, DECK_LT, 46 if 0 < i < n - 1 else 24)
+    f.pts(DECK_DK, (11, 4), (27, 9), (3, 13), (13, 28), (28, 20), (18, 7), a=120)     # chips
+    f.pts(DECK_LT, (12, 5), (28, 10), (4, 14), (14, 29), (29, 21), a=90)
+    dent(f, 23, 12, 2)
+    dent(f, 3, 18, 2)
+    deck_crack(f, ((4, 9), (7, 10), (9, 12), (12, 12), (14, 14)))
+    deck_crack(f, ((11, 12), (11, 15)), a=140, lip=0)
+    # the torn sliver: a dark wedge, deepest at the left, pale splinters at its ends
+    f.hline(15, 24, 20, R[0], 235)
+    f.hline(16, 22, 21, R[0], 235)
+    f.hline(17, 20, 22, R[1], 215)
+    f.hline(15, 23, 19, DECK_DK, 150)
+    f.pts(R[2], (18, 21), (19, 21), (21, 20), a=235)
+    f.pts(LEAD[0], (14, 19), (25, 21), (23, 22), (16, 22))                           # splinter tips
+    f.pts(LEAD[1], (14, 20), (25, 20), (24, 22), (22, 23), (21, 23))
+    f.pts(DECK_LT, (17, 23), (18, 23), (19, 23), (20, 23), (26, 22), a=110)          # lit lower lip
+    deck_crack(f, ((25, 20), (27, 19), (29, 19)), a=150)
+    deck_crack(f, ((14, 20), (12, 21), (10, 21)), a=150)
+    return f
+
+
+def gunner_hatch_mask():
+    """Not drawn art: an alpha mask (MASK_INVERSE) that hides a roof gunner
+    from the waist down, rows 20-31 from the top fully opaque."""
+    f = Frame()
+    for y in range(20, 32):
+        for x in range(32):
+            f.put(x, y, (255, 255, 255))
+    return f
+
+
+def air_deck_holed():
+    """A ragged hole through any airship deck tile. The gap is the blue-black
+    haze of a long drop (the wheel_t_dark rubber ramp), darkest under the
+    upper-left lip; the broken edge is shaded on the upper left and stands
+    up pale on the lower right, four long splinters reach into the gap,
+    cracks run out from it and a broken strip hangs over the lower right."""
+    f = Frame()
+    cells = set()
+    for y in range(32):
+        for x in range(32):
+            d = ((x - 15.5) / 9.0) ** 2 + ((y - 15.5) / 7.2) ** 2
+            d += 0.16 * math.sin(x * 1.3 + 0.6) + 0.18 * math.cos(y * 1.5 + 1.3) + 0.08 * math.sin((x + y) * 0.9)
+            if d < 1.0:
+                cells.add((x, y))
+    cells -= {(8, 13), (8, 12), (23, 20), (22, 21), (23, 21), (15, 9), (16, 9), (16, 10)}   # teeth left standing
+    cells |= {(6, 17), (5, 17), (25, 12), (26, 12), (13, 23), (13, 24), (20, 8), (20, 7)}  # torn-out notches
+
+    def depth(x, y):
+        """How many cells of gap lie up and to the left of this one."""
+        n = 0
+        while (x - n - 1, y - n - 1) in cells and (x - n - 1, y) in cells and (x, y - n - 1) in cells:
+            n += 1
+        return n
+
+    for (x, y) in sorted(cells):
+        n = depth(x, y)
+        f.put(x, y, R[0] if n < 1 else R[1] if n < 3 else R[2] if n < 5 else R[3])
+    f.pts(R[4], (18, 17), (19, 18), (17, 19), (20, 16), (21, 17), (19, 20))            # haze far below
+    for (x, y) in sorted(cells):                                                      # the broken edge
+        right, below = (x + 1, y) not in cells, (x, y + 1) not in cells
+        left, above = (x - 1, y) not in cells, (x, y - 1) not in cells
+        if right and below:
+            f.put(x + 1, y + 1, BARE)                                                 # lifted, lit corner
+        if right and (x + 1, y) not in f.px:
+            f.put(x + 1, y, LEAD[0])
+        if below and (x, y + 1) not in f.px:
+            f.put(x, y + 1, LEAD[0] if x % 4 else BARE)
+        if left and (x - 1, y) not in f.px:
+            f.put(x - 1, y, DECK_DK, 205)                                             # shaded upper-left lip
+        if above and (x, y - 1) not in f.px:
+            f.put(x, y - 1, DECK_DK, 205)
+    # long splinters and bent tongues reaching into the gap, lit along the top
+    for pts in (((7, 13), (9, 13), (11, 14), (12, 14)), ((16, 9), (16, 11), (17, 13)),
+                ((24, 21), (22, 20), (20, 19), (19, 19)), ((12, 22), (13, 20), (13, 19))):
+        for i, (x0, y0) in enumerate(pts[:-1]):
+            f.line(x0, y0, pts[i + 1][0], pts[i + 1][1], LEAD[1])
+        f.put(pts[-1][0], pts[-1][1], LEAD[0])
+        f.put(pts[-2][0], pts[-2][1], LEAD[0])
+    # a broken strip hanging over the lower right, its shadow on the deck
+    f.line(25, 18, 29, 20, LEAD[0])
+    f.line(25, 19, 28, 20, LEAD[1])
+    f.put(29, 20, BARE)
+    f.line(26, 20, 30, 21, DECK_DK, 150)
+    # cracks running out from the hole
+    deck_crack(f, ((5, 11), (3, 9), (2, 7), (0, 6)))
+    deck_crack(f, ((22, 6), (24, 4), (24, 2), (26, 1)))
+    deck_crack(f, ((10, 25), (8, 27), (8, 29), (6, 30)))
+    deck_crack(f, ((21, 25), (22, 27), (24, 28)), a=150)
+    deck_crack(f, ((3, 20), (1, 21), (0, 23)), a=150)
+    f.pts(DECK_DK, (29, 8), (3, 27), (27, 27), (12, 3), a=120)                         # chips
+    f.pts(DECK_LT, (30, 9), (4, 28), (28, 28), (13, 4), a=80)
+    return f
+
+
 SHARD = (190, 214, 214)
 LAMP_DIRS = ('S', 'N', 'E', 'W')
 
@@ -1641,6 +1769,9 @@ def states():
         'mounted_medium': mounted_state('medium'),
         'mounted_autocannon': mounted_state('autocannon'),
         'mounted_gatling': mounted_state('gatling'),
+        'air_deck_worn': ([air_deck_worn()], 1),
+        'air_deck_holed': ([air_deck_holed()], 1),
+        'gunner_hatch_mask': ([gunner_hatch_mask()], 1),
     }
 
 
