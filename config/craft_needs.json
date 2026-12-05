@@ -1,4 +1,11 @@
 {
+  "/obj/structure/gong": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/bronze": 5
+    },
+    "hold_inputs": true
+  },
   "/obj/structure/vehicle/raft": {
     "tools": [],
     "inputs": {
