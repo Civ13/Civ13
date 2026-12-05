@@ -4,6 +4,8 @@
 #define TRAIN_TRANSFER_ENTITIES 256
 #define TRAIN_TRANSFER_TEXT 200000
 #define TRAIN_TRANSFER_CRATE_ITEMS 60
+#define TRAIN_TRANSFER_BIN_ITEMS 60
+#define TRAIN_TRANSFER_ROUTE_STOPS 32
 
 /atom/movable/var/train_transfer_id = null
 // Stable train identity is distinct from a particular trip. A stale replay may
@@ -13,7 +15,7 @@
 /obj/structure/trains/var/train_transfer_built = FALSE
 
 /proc/train_transfer_path(text)
-	var/static/list/paths = list(/obj/structure/trains, /obj/structure/trains/storage, /obj/structure/trains/storage/miningcart, /obj/structure/trains/storage/tender, /obj/structure/trains/storage/closed, /obj/structure/trains/transport, /obj/structure/trains/transport/flatbed, /obj/structure/trains/transport/cabin, /obj/structure/trains/locomotive, /obj/structure/trains/locomotive/coal, /obj/structure/trains/platform, /obj/structure/trains/locomotive/coal/heavy, /obj/structure/trains/locomotive/coal/mainline, /obj/structure/trains/locomotive/coal/armored/heavy, /obj/structure/trains/locomotive/heavy_diesel, /obj/structure/trains/locomotive/heavy_diesel/mainline, /obj/structure/trains/locomotive/electric, /obj/structure/trains/locomotive/electric/tram)
+	var/static/list/paths = list(/obj/structure/trains, /obj/structure/trains/storage, /obj/structure/trains/storage/miningcart, /obj/structure/trains/storage/tender, /obj/structure/trains/storage/closed, /obj/structure/trains/transport, /obj/structure/trains/transport/flatbed, /obj/structure/trains/transport/cabin, /obj/structure/trains/locomotive, /obj/structure/trains/locomotive/coal, /obj/structure/trains/platform, /obj/structure/trains/locomotive/coal/heavy, /obj/structure/trains/locomotive/coal/mainline, /obj/structure/trains/locomotive/coal/armored/heavy, /obj/structure/trains/locomotive/heavy_diesel, /obj/structure/trains/locomotive/heavy_diesel/mainline, /obj/structure/trains/locomotive/electric, /obj/structure/trains/locomotive/electric/tram, /obj/structure/trains/locomotive/coal/armored, /obj/structure/trains/transport/handcar, /obj/structure/trains/storage/chaldron)
 	for(var/path in paths)
 		if(text == "[path]") return path
 	return null
@@ -23,6 +25,16 @@
 	for(var/path in paths)
 		if(text == "[path]") return path
 	return null
+
+// A closet or crate that rides on a car with what is inside it. Any standing
+// closet subtype; wall-mounted ones are part of a wall. Custom subtype vars
+// still refuse through train_transfer_structure_state.
+/proc/train_transfer_closet_path(text)
+	if(!istext(text) || length(text) > 100) return null
+	var/path = text2path(text)
+	if(!ispath(path, /obj/structure/closet)) return null
+	var/obj/structure/closet/C = path
+	return initial(C.wall_mounted) ? null : path
 
 /proc/train_transfer_number(value, lo, hi)
 	return isnum(value) && value >= lo && value <= hi && value == round(value)
@@ -104,6 +116,41 @@
 			state[key] = value ? "[value]" : null
 	return train_transfer_state_valid(car.type, state) ? state : null
 
+// Optional per-segment fields added after manifest version 2 (segment key
+// "extra"). Records without them still load. "reversed": the car is coupled
+// back to front. "reverser": an engine's reverser (1 or -1). "route": the
+// engine's set train_route (train_routes.dm). "bin": the items in a storage
+// wagon's bin, as party freight entries.
+/proc/train_transfer_extra_valid(path, list/extra)
+	if(isnull(extra)) return TRUE
+	if(!islist(extra) || extra.len > 4) return FALSE
+	for(var/key in extra)
+		var/value = extra[key]
+		switch(key)
+			if("reversed")
+				if(!(value in list(FALSE, TRUE))) return FALSE
+			if("reverser")
+				if(!ispath(path, /obj/structure/trains/locomotive) || !(value in list(-1, 1))) return FALSE
+			if("route")
+				if(!ispath(path, /obj/structure/trains/locomotive) || !islist(value) || length(value) > TRAIN_TRANSFER_ROUTE_STOPS) return FALSE
+				for(var/stop in value)
+					if(!train_transfer_string(stop, 64)) return FALSE
+			if("bin")
+				if(!ispath(path, /obj/structure/trains/storage) || !islist(value) || length(value) > TRAIN_TRANSFER_BIN_ITEMS) return FALSE
+				var/obj/structure/trains/storage/W = path
+				if(length(value) > initial(W.max_storage)) return FALSE
+				var/list/item_ids = list()
+				for(var/entry in value)
+					if(!party_freight_entry_valid(entry)) return FALSE
+					var/list/L = entry
+					var/source_id = L["edge_source_id"]
+					if(!isnull(source_id))
+						if(!train_edge_source_id_valid(source_id) || item_ids[source_id]) return FALSE
+						item_ids[source_id] = TRUE
+			else
+				return FALSE
+	return TRUE
+
 /proc/train_transfer_apply_car_state(obj/structure/trains/car, list/state)
 	if(!car || !train_transfer_state_valid(car.type, state)) return FALSE
 	for(var/key in train_transfer_state_fields(car.type))
@@ -114,8 +161,10 @@
 // instead of silently resetting a customized structure to its type defaults.
 /proc/train_transfer_structure_fields(path)
 	var/list/fields = list("name", "desc", "dir", "color", "icon_state", "anchored", "density", "opacity", "pixel_x", "pixel_y", "layer", "flammable")
-	if(path == /obj/structure/closet/crate)
-		fields |= list("opened", "welded", "health", "storage_capacity", "custom_code", "locked", "rigged", "storagecap", "icon_closed", "icon_opened", "store_misc", "store_items", "store_mobs", "wall_mounted")
+	if(train_transfer_closet_path("[path]"))
+		fields |= list("opened", "welded", "health", "storage_capacity", "custom_code", "locked", "icon_closed", "icon_opened", "store_misc", "store_items", "store_mobs", "wall_mounted")
+		if(ispath(path, /obj/structure/closet/crate))
+			fields |= list("rigged", "storagecap")
 	else if(ispath(path, /obj/structure/bed) && train_transfer_fitting_path("[path]"))
 		fields |= list("material", "padding_material", "base_icon", "applies_material_colour", "can_buckle", "buckle_dir", "buckle_lying", "persistence_bed_owner_ckey")
 	else if(!train_transfer_fitting_path("[path]"))
@@ -235,8 +284,8 @@
 		B.icon_state = state["icon_state"]
 	return TRUE
 
-// An empty constructor-owned bin is rebuilt when its wagon is constructed
-// at the destination. The bin is never a freight manifest entity.
+// The constructor-owned bin is rebuilt when its wagon is constructed at the
+// destination; what it holds travels in the segment's "bin" extra.
 /// Returns the canonical internal container of a legacy storage wagon.
 /proc/train_transfer_wagon_storage(obj/structure/trains/storage/W)
 	if(!istype(W) || length(W.contents) != 1)
@@ -262,10 +311,13 @@
 		if(!train_transfer_path("[car.type]") || !isturf(car.loc)) return list("error" = "This car or its contained load cannot travel yet.")
 		if(length(car.contents) || istype(car, /obj/structure/trains/storage))
 			var/obj/item/weapon/storage/internal/bin = train_transfer_wagon_storage(car)
-			if(!bin || length(bin.contents))
+			if(!bin)
 				return list("error" = "This car or its contained load cannot travel yet.")
+			if(length(bin.contents) > TRAIN_TRANSFER_BIN_ITEMS)
+				return list("error" = "[car.name] holds too much to travel. Unload some of it first.")
 		if(car.health <= 0) return list("error" = "Repair the train before travelling.")
-		if(car.reversed) return list("error" = "Every car must face the front of the train to travel between regions.")
+		// A car coupled back to front faces the other way and travels as such.
+		if(car.reversed && car == head) return list("error" = "The front car is coupled back to front. Turn the train round to travel between regions.")
 		if(car.derailed) return list("error" = "Put the whole train back on the rails first.")
 		if(istype(car, /obj/structure/trains/platform))
 			var/obj/structure/trains/platform/P = car
@@ -275,7 +327,7 @@
 			if(E.engine_disabled()) return list("error" = "Repair the locomotive before travelling.")
 		if(cars.len)
 			var/obj/structure/trains/previous = cars[cars.len]
-			if(car.dir != head.dir || car.loc != get_step(previous, turn(head.dir, 180))) return list("error" = "Stage the whole train on straight track before travelling.")
+			if(car.train_heading() != head.dir || car.loc != get_step(previous, turn(head.dir, 180))) return list("error" = "Stage the whole train on straight track before travelling.")
 		cars += car
 		car = car.connected
 	if(!head.train_transfer_id)
@@ -294,6 +346,29 @@
 		var/list/S = list("id" = "[id]:s[i]", "type" = "[car.type]", "dir" = car.dir, "health" = max(1, round(car.health, 1)), "on" = !!car.on, "fuel" = 0, "car_kind" = "", "car_id" = "", "seg_index" = 0, "open_doors" = 0, "state" = train_transfer_car_state(car))
 		if(islist(riders)) S["id"] = car.ensure_train_edge_source_id()
 		if(!S["state"]) return list("error" = "[car.name] is in a state that cannot travel yet.")
+		var/list/extra = list()
+		if(car.reversed) extra["reversed"] = TRUE
+		if(istype(car, /obj/structure/trains/locomotive))
+			var/obj/structure/trains/locomotive/RL = car
+			if(RL.reverser in list(-1, 1)) extra["reverser"] = RL.reverser
+			if(islist(car.train_route) && length(car.train_route))
+				var/list/route = list()
+				for(var/stop in car.train_route)
+					if(!train_transfer_string(stop, 64) || route.len >= TRAIN_TRANSFER_ROUTE_STOPS) return list("error" = "[car.name]'s set route cannot travel. Clear it first.")
+					route += stop
+				extra["route"] = route
+		if(istype(car, /obj/structure/trains/storage))
+			var/obj/structure/trains/storage/SW = car
+			var/list/bin_items = list()
+			for(var/atom/movable/inside in SW.storage)
+				var/list/entry = istype(inside, /obj/item) ? party_freight_encode_item(inside) : null
+				if(!entry) return list("error" = "[inside.name] in [car.name] cannot be carried over the border. Take it out first.")
+				if(islist(riders))
+					var/obj/item/BI = inside
+					entry["edge_source_id"] = BI.ensure_train_edge_source_id()
+				bin_items += list(entry)
+			if(bin_items.len) extra["bin"] = bin_items
+		if(extra.len) S["extra"] = extra
 		var/list/tiles = list(null, car.loc, null)
 		if(istype(car, /obj/structure/trains/locomotive))
 			var/obj/structure/trains/locomotive/L = car
@@ -337,22 +412,25 @@
 				else if(istype(A, /obj/item))
 					E["kind"] = "item"
 					E["payload"] = party_freight_encode_item(A)
-					if(!E["payload"]) return list("error" = "An item aboard cannot be preserved by the freight codec.")
-				else if(istype(A, /obj/structure/closet/crate))
-					var/obj/structure/closet/crate/C = A
-					if(C.type != /obj/structure/closet/crate || C.opened) return list("error" = "Close cargo crates before travelling.")
+					if(!E["payload"]) return list("error" = "[A.name] aboard cannot be carried over the border. Take it off the train first.")
+				else if(istype(A, /obj/structure/closet))
+					var/obj/structure/closet/C = A
+					if(!train_transfer_closet_path("[C.type]")) return list("error" = "[C.name] is fixed to a wall and cannot travel in a physical train.")
+					if(C.opened) return list("error" = "Close [C.name] before travelling.")
 					var/list/entries = list()
 					for(var/atom/movable/inside in C)
-						if(!istype(inside, /obj/item) || entries.len >= TRAIN_TRANSFER_CRATE_ITEMS) return list("error" = "A crate contains an unsupported load.")
+						if(ismob(inside)) return list("error" = "Someone is inside [C.name]. They must come out before the train travels.")
+						if(!istype(inside, /obj/item)) return list("error" = "[inside.name] in [C.name] cannot travel. Take it out first.")
+						if(entries.len >= TRAIN_TRANSFER_CRATE_ITEMS) return list("error" = "[C.name] holds too many things to travel. Unload some first.")
 						var/list/entry = party_freight_encode_item(inside)
-						if(!entry) return list("error" = "A crate item cannot be preserved.")
+						if(!entry) return list("error" = "[inside.name] in [C.name] cannot be carried over the border. Take it out first.")
 						if(islist(riders))
 							var/obj/item/I = inside
 							entry["edge_source_id"] = I.ensure_train_edge_source_id()
 						entries += list(entry)
 					E["kind"] = "crate"
 					var/list/state = train_transfer_structure_state(C)
-					if(!state) return list("error" = "A crate has unsupported custom state.")
+					if(!state) return list("error" = "[C.name] has custom state that cannot travel yet.")
 					E["payload"] = list("type" = "[C.type]", "items" = entries, "state" = state)
 				else if(train_transfer_fitting_path("[A.type]") && !length(A.contents))
 					var/list/state = train_transfer_structure_state(A, islist(riders))
@@ -398,7 +476,7 @@
 		if(!islist(S) || !train_transfer_string(S["id"]) || (S["id"] in ids)) return null
 		ids += S["id"]
 		var/path = train_transfer_path(S["type"])
-		if(!path || S.len != 11 || !(S["dir"] in cardinal) || !train_transfer_number(S["health"], 1, train_transfer_health_limit(path)) || !(S["on"] in list(FALSE, TRUE)) || !train_transfer_number(S["fuel"], 0, train_transfer_fuel_limit(path))) return null
+		if(!path || (S.len != 11 && !(S.len == 12 && ("extra" in S))) || !train_transfer_extra_valid(path, S["extra"]) || !(S["dir"] in cardinal) || !train_transfer_number(S["health"], 1, train_transfer_health_limit(path)) || !(S["on"] in list(FALSE, TRUE)) || !train_transfer_number(S["fuel"], 0, train_transfer_fuel_limit(path))) return null
 		var/body = train_transfer_body_kind(path)
 		if(path == /obj/structure/trains/platform)
 			if(!train_car_layout(S["car_kind"]) || !train_transfer_string(S["car_id"]) || !train_transfer_number(S["seg_index"], 1, train_car_length(S["car_kind"])) || !train_transfer_number(S["open_doors"], 0, 65535)) return null
@@ -443,7 +521,7 @@
 				if(!party_freight_entry_valid(E["payload"])) return null
 			if("crate")
 				var/list/P = E["payload"]
-				if(!islist(P) || !istext(P["type"]) || P["type"] != "/obj/structure/closet/crate" || !islist(P["items"]) || length(P["items"]) > TRAIN_TRANSFER_CRATE_ITEMS || !train_transfer_structure_state_valid(/obj/structure/closet/crate, P["state"])) return null
+				if(!islist(P) || !train_transfer_closet_path(P["type"]) || !islist(P["items"]) || length(P["items"]) > TRAIN_TRANSFER_CRATE_ITEMS || !train_transfer_structure_state_valid(train_transfer_closet_path(P["type"]), P["state"])) return null
 				var/list/item_ids = list()
 				for(var/list/entry in P["items"])
 					if(!party_freight_entry_valid(entry)) return null
@@ -523,6 +601,27 @@
 		car.on = FALSE
 		car.automovement = FALSE
 		train_transfer_apply_car_state(car, S["state"])
+		var/list/extra = S["extra"]
+		if(islist(extra))
+			if(extra["reversed"])
+				car.reversed = TRUE
+				car.dir = turn(car.dir, 180)
+			if(islist(extra["route"]))
+				var/list/route = extra["route"]
+				car.train_route = route.Copy()
+			if(istype(car, /obj/structure/trains/locomotive) && extra["reverser"])
+				var/obj/structure/trains/locomotive/RL = car
+				RL.reverser = extra["reverser"]
+			if(islist(extra["bin"]))
+				var/obj/structure/trains/storage/SW = car
+				var/obj/item/weapon/storage/internal/bin = train_transfer_wagon_storage(SW)
+				if(!bin)
+					for(var/atom/movable/B in built) qdel(B)
+					return null
+				for(var/list/entry in extra["bin"])
+					if(!party_freight_build_item(entry, bin))
+						for(var/atom/movable/B in built) qdel(B)
+						return null
 		if(istype(car, /obj/structure/trains/locomotive))
 			var/obj/structure/trains/locomotive/L = car
 			L.fuel = S["fuel"]
@@ -530,6 +629,10 @@
 				L.car_id = S["car_id"]
 				L.build_body()
 			if(headings) train_arc_pose(L, L.body_parts, L.dir)
+			// The engine keeps running when it still could be started here.
+			if(S["on"] && !L.engine_disabled() && (L.fuel > 0 || !L.max_fuel) && !L.start_problem())
+				L.on = TRUE
+				L.update_icon()
 		else if(istype(car, /obj/structure/trains/platform))
 			var/obj/structure/trains/platform/P = car
 			P.car_kind = S["car_kind"]
@@ -557,8 +660,11 @@
 			if("item")
 				A = party_freight_build_item(P, T)
 			if("crate")
-				var/path = text2path(P["type"])
+				var/path = train_transfer_closet_path(P["type"])
 				A = new path(T)
+				// A closet subtype may stock itself when made: only what travelled goes in.
+				for(var/atom/movable/stocked in A.contents.Copy())
+					if(!ismob(stocked)) qdel(stocked)
 				train_transfer_apply_structure_state(A, P["state"])
 				for(var/list/entry in P["items"])
 					if(!party_freight_build_item(entry, A))
@@ -582,6 +688,9 @@
 			car_rotation = angles["[car.dir]"] - angles["[S["dir"]]"]
 		A.dir = turn(E["dir"], car_rotation)
 		A.anchored = E["anchored"]
+		// A secured load rides with a legacy transport car (trains.dm Move).
+		if(A.anchored && isobj(A) && istype(car, /obj/structure/trains/transport))
+			car.transporting |= A
 	var/obj/structure/trains/head = cars[1]
 	head.train_transfer_built = TRUE
 	return head
@@ -592,3 +701,6 @@
 	for(var/atom/movable/A in world)
 		if(A.train_transfer_id == id && A.train_transfer_journey == journey) qdel(A)
 	return TRUE
+
+#undef TRAIN_TRANSFER_BIN_ITEMS
+#undef TRAIN_TRANSFER_ROUTE_STOPS

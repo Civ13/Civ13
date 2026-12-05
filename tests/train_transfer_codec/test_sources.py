@@ -33,7 +33,8 @@ class CodecContracts(unittest.TestCase):
     def test_rejects_unpreservable_entities(self):
         self.assertIn('All riders must be healthy, unrestrained and unbuckled', S)
         self.assertIn('cannot travel in a physical train yet', S)
-        self.assertIn('C.type != /obj/structure/closet/crate', S)
+        self.assertIn('if(!train_transfer_closet_path("[C.type]"))', S)
+        self.assertIn('Close [C.name] before travelling.', S)
         self.assertIn('if(accounts.len != owners.len) return null', S)
 
     def test_removal_is_scoped_to_the_exact_journey(self):

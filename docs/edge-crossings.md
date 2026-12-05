@@ -4,7 +4,7 @@ Where one land mass is split over two regions, players walk off the shared map
 edge and come out on the facing edge of the neighbouring region. Keep walking
 straight outward at the border to cross without a menu. Walking along the
 border does not cross. Mounts, one led animal, a pulled
-hand cart, a bicycle and a carriage go with them (see
+hand cart, a bicycle, a motorcycle, forklift or flying mop and a carriage go with them (see
 [americas-regions.md](americas-regions.md)).
 
 ## The links
@@ -81,14 +81,24 @@ whole: see [trains over linked map edges](train-edge-crossing.md).
 
 ## Vehicles
 
-A car, truck, tank or rover driven forward off a linked border drives on into
+A car, truck, bus, halftrack, traction engine or rover driven forward off a linked border drives on into
 the land beyond (`code/modules/1713/machinery/modular_vehicles/ground_crossing.dm`).
 It goes the way a plane does: the stopped vehicle is packed by the bounded
 vehicle codec (`extraction_vehicle_codec`, as garages store it), the driver
 carries the record, and everyone aboard leaves in one transfer. The
 far land builds it on open ground three tiles in from the facing edge, matched
 along the border as a walker is, facing on, with the driver back at the wheel
-and the crew aboard.
+and the crew aboard. An engine that was running when it set out starts again
+for the driver if it has fuel (record field `engine_on`, optional, so older
+records still load).
+
+Loose items anywhere on the vehicle's tiles (a boot table is not needed) ride
+as cargo with their nested contents, through the extraction equipment codec,
+and come back on the same tile: at most 8 loose items and 32 size units.
+Tanks, APCs and other armoured vehicles stay behind, and the driver is told so.
+Crates, closets, cargo holds, mounted guns, spare fuel tanks, items the
+equipment codec cannot store and too many loose items keep the vehicle here
+too. The driver is told which thing to unload. Nothing is deleted.
 
 A vehicle the codec cannot pack, or a crew member who cannot travel, keeps it
 here. The driver is told why and another attempt can start after 30 seconds.
@@ -96,8 +106,20 @@ While the destination wakes or records the trip, the vehicle, crew and cargo
 stay in place. A refusal leaves the original controls, engine and buckled
 passengers in place. The source removes the vehicle after the whole party is
 accepted. Reversing into an edge never crosses. Bikes, carriages, boats, ships
-and planes cross their own ways.
+and planes cross their own ways (motorcycles, forklifts and mops:
+`region_edge_motorbike.dm`, probe `tests/bike_crossing/probe.dm`). A modular
+vehicle on a motorcycle axis is refused at the edge with a message.
+
+Tanks and other armoured (`axis/heavy`) vehicles cannot cross yet: the
+driver is told so at the edge. A traction engine carries its steam engine
+and its furnace's fuel and flame. Loose items anywhere on the footprint ride
+as cargo with their nested contents, within the cargo budget and the
+equipment codec's supported items; anything else, and any crate or closet on
+board, refuses the crossing with a reason and stays. An engine that was
+running when the vehicle set out is started again for the driver on arrival.
 
 Checks: `ground_crossing` offline suite (`tests/ground_crossing/test_sources.py`)
 and the native probe
-`python3 tests/ecology_spawning/run_linux.py . tests/ground_crossing/probe.dm`.
+`python3 tests/ecology_spawning/run_linux.py . tests/ground_crossing/probe.dm`
+(also `car_family_probe.dm` for cargo, refusals, premades and the engine),
+and `tests/heavy_crossing/probe.dm` for heavy vehicles and deck cargo.

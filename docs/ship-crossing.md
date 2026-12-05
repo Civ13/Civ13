@@ -24,7 +24,8 @@ discovering tiles) is the next step; for now the crossing is immediate.
 The ship must be at all stop, not grappled, with the world not saving. Then:
 
 1. **Packing.** Everything aboard is recorded: each floor (type, facing,
-   health), masts (rigged or not), chests and crates with what is in them, and
+   health), masts (rigged or not), chests and crates with what is in them (and
+   their name, lock, key code, weld and wear), and
    loose things on deck. Items cross as they do for a traveller: stacks and
    coins by kind and amount, anything else whole (`region_travel_generic.dm`).
    Animals, the dead and other structures (barrels, tables, troughs, doors)
@@ -49,7 +50,8 @@ The ship must be at all stop, not grappled, with the world not saving. Then:
    places (spawners, traders, money printers, stairs and other level links,
    docks, helms). A barrel holds at most 10000
    units. At most 400 loose things and 40 animals, bodies and structures;
-   chests hold at most 30. The animals and dead stay aboard until the transfer
+   chests hold at most 30 (a fuller one is refused with "holds more than 30
+   things; move some out"). The animals and dead stay aboard until the transfer
    is recorded. A
    structure's contents are removed with it, so a case or workbench that
    drops what it holds when deleted leaves no copy behind.

@@ -119,7 +119,8 @@
 		stopmovementloop()
 		return FALSE
 	// Against the edge of a narrows she goes on across (naval/strait_boats.dm).
-	if (driver && !get_step(src, driver.dir) && strait_edge_reached())
+	// A 2x2 boat meets the east and north edges with her far half (strait_boat_bow).
+	if (driver && !get_step(strait_boat_bow(), driver.dir) && strait_edge_reached())
 		moving = FALSE
 		stopmovementloop()
 		return FALSE

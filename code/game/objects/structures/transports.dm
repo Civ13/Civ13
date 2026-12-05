@@ -309,6 +309,9 @@
 	if (!driver || swamped_refusal())
 		return FALSE
 	var/turf/DT = get_turf(get_step(src,driver.dir))
+	// Against a linked edge she goes on across (naval/strait_boats.dm).
+	if (!DT && strait_edge_reached())
+		return FALSE
 	if (!DT)
 		return FALSE
 	if (canal_step_blocked(get_turf(src), DT))
@@ -389,8 +392,11 @@
 
 /obj/structure/vehicle/boat/b400/New()
 	..()
-	engine = new/obj/structure/engine/internal/diesel
-	fueltank = new/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small
+	// A save or crossing rebuild brings her own engine and tank (crossing_rebuilt).
+	if (persistence_saved_atom_construction)
+		return
+	engine = new/obj/structure/engine/internal/diesel(src)
+	fueltank = new/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small(src)
 	spawn(1)
 		engine.enginesize = 400
 		engine.weight = 20*(engine.enginesize/1000)
@@ -411,8 +417,11 @@
 
 /obj/structure/vehicle/boat/rhib/premade/New()
 	..()
-	engine = new/obj/structure/engine/internal/gasoline
-	fueltank = new/obj/item/weapon/reagent_containers/glass/barrel/fueltank/smalltank
+	// A save or crossing rebuild brings her own engine and tank (crossing_rebuilt).
+	if (persistence_saved_atom_construction)
+		return
+	engine = new/obj/structure/engine/internal/gasoline(src)
+	fueltank = new/obj/item/weapon/reagent_containers/glass/barrel/fueltank/smalltank(src)
 	spawn(1)
 		engine.enginesize = 400
 		engine.weight = 20*(engine.enginesize/1000)
@@ -919,6 +928,11 @@
 	update_customdesc()
 	var/turf/T = get_turf(get_step(src,driver.dir))
 	var/area/A = get_area(T)
+	// Off a linked map edge the rider goes on (region_edge_motorbike.dm).
+	if (!T && driver && check_engine() && driver.region_edge_step(driver.dir, TRUE))
+		moving = FALSE
+		stopmovementloop()
+		return FALSE
 	if (!check_engine() || !T)
 		moving = FALSE
 		stopmovementloop()

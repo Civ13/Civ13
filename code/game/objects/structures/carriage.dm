@@ -179,10 +179,15 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		team = list()
 	apply_shape()
 	check_aboard()
+	// Saved crossing ids are re-registered so a replayed departure finds them (region_edge_carriage.dm).
+	if (region_crossing_id)
+		ensure_region_crossing_id()
 	if (!safety_timer)
 		safety_check()
 
 /obj/structure/vehicle/carriage/Destroy()
+	if (region_edge_wagons)
+		region_edge_wagons -= src
 	stopmovementloop()
 	if (safety_timer)
 		deltimer(safety_timer)

@@ -121,7 +121,7 @@ var/global/list/train_edge_rolling_stock = null
 		return "The train cannot be made ready to cross here. Ask an admin."
 	pending = list()
 	for (var/list/seat in seats)
-		pending[seat[1]] = list("rail_trip" = manifest["journey"], "rail_seat" = list(seat[2], seat[3]))
+		pending[seat[1]] = list("rail_trip" = manifest["journey"], "rail_seat" = list(seat[2], seat[3], train_edge_seated(seat[1])))
 	var/list/lead = pending[driver]
 	if (!lead)
 		return "The driver is no longer aboard."
@@ -441,6 +441,10 @@ var/global/list/train_edge_railhead_rims_cache = null
 		var/woke = shard_group.wake_peer(destination, driver)
 		if (woke)
 			return woke
+		// The far railhead was not checked while the peer slept.
+		var/far = train_edge_far_problem(destination, route[1], route[3], cars.len)
+		if (far)
+			return far
 	// The driver carries the consist. The generic gate escrows the whole
 	// party in order, keeping everybody on their original tiles.
 	var/list/party = list(driver)
@@ -498,13 +502,27 @@ var/global/list/train_edge_railhead_rims_cache = null
 			if ("item")
 				party_freight_build_item(P, T)
 			if ("crate")
-				var/obj/structure/closet/crate/C = new /obj/structure/closet/crate(T)
-				for (var/atom/movable/inside in C)
-					inside.forceMove(T)
+				var/path = train_transfer_closet_path(P["type"]) || /obj/structure/closet/crate
+				var/obj/structure/closet/C = new path(T)
+				for (var/atom/movable/inside in C.contents.Copy())
+					if (!ismob(inside))
+						qdel(inside)
+				train_transfer_apply_structure_state(C, P["state"])
 				for (var/list/entry in P["items"])
 					party_freight_build_item(entry, C)
-				C.update_capacity(length(C.contents))
 				C.update_icon()
+			if ("fitting")
+				var/fpath = train_transfer_fitting_path(P["type"])
+				if (fpath)
+					var/obj/structure/F = new fpath(T)
+					train_transfer_apply_structure_state(F, P["state"])
+					F.anchored = FALSE
+	// Storage wagon bins.
+	for (var/list/S in M["segments"])
+		var/list/extra = S["extra"]
+		if (islist(extra) && islist(extra["bin"]))
+			for (var/list/entry in extra["bin"])
+				party_freight_build_item(entry, T)
 
 // ---------------------------------------------------------------- the record
 
@@ -546,7 +564,7 @@ var/global/list/train_edge_railhead_rims_cache = null
 	if (!train_edge_trip_ok(P["rail_trip"]))
 		return FALSE
 	var/list/S = P["rail_seat"]
-	if (!islist(S) || S.len != 2 || !isnum(S[1]) || S[1] < 1 || S[1] > 64 || S[1] != round(S[1]) || !(S[2] in list(1, 2, 3)))
+	if (!islist(S) || (S.len != 2 && !(S.len == 3 && (S[3] in list(0, 1)))) || !isnum(S[1]) || S[1] < 1 || S[1] > 64 || S[1] != round(S[1]) || !(S[2] in list(1, 2, 3)))
 		return FALSE
 	if (isnull(P["train"]))
 		return TRUE
@@ -756,8 +774,34 @@ var/global/list/train_edge_railhead_rims_cache = null
 						break
 			if (islist(P["rail_journey"]))
 				rail_journey_arrived(head, P["rail_journey"], H)
+		var/list/seat = P["rail_seat"]
+		if (islist(seat) && seat.len == 3 && seat[3])
+			train_edge_reseat(H)
 	else if (islist(P["train"]))
 		to_chat(H, SPAN_WARNING("There was no line to bring the train in on. What it carried is here."))
+
+// 1 when H sits on a seat or car that can take them again on arrival.
+/proc/train_edge_seated(mob/living/human/H)
+	return (istype(H) && istype(H.buckled, /obj) && H.buckled.loc == H.loc) ? 1 : 0
+
+// Sits H back down on a free seat on their tile: a fitting first, else the car.
+/proc/train_edge_reseat(mob/living/human/H)
+	if (!istype(H) || H.buckled || !isturf(H.loc))
+		return FALSE
+	var/obj/seat = null
+	for (var/obj/structure/bed/B in H.loc)
+		if (B.can_buckle && !B.buckled_mob)
+			seat = B
+			break
+	if (!seat)
+		for (var/obj/structure/trains/car in H.loc)
+			if (car.can_buckle && !car.buckled_mob)
+				seat = car
+				break
+	if (!seat)
+		return FALSE
+	seat.buckle_mob(H)
+	return H.buckled == seat
 
 // These IDs identify source objects within a checkpoint. A newly rebuilt
 // train receives its own IDs, so an older departure cannot claim its return.
@@ -776,12 +820,12 @@ var/global/list/train_edge_railhead_rims_cache = null
 /obj/before_save_context(map_storage/exporter, datum/save_export_frame/frame)
 	if (train_edge_rolling_stock && !train_edge_source_id)
 		var/atom/where = loc
-		if (istype(where, /obj/structure/closet/crate) && istype(src, /obj/item))
+		if ((istype(where, /obj/structure/closet) || istype(where, /obj/item/weapon/storage/internal)) && istype(src, /obj/item))
 			where = where.loc
 		if (istype(src, /obj/structure/trains))
 			ensure_train_edge_source_id()
 		else if (isturf(where) && ((locate(/obj/structure/trains) in where) || (locate(/obj/structure/train_part/deck) in where)))
-			if (istype(src, /obj/item) || type == /obj/structure/closet/crate || train_transfer_fitting_path("[type]"))
+			if (istype(src, /obj/item) || train_transfer_closet_path("[type]") || train_transfer_fitting_path("[type]"))
 				ensure_train_edge_source_id()
 	return ..()
 
@@ -861,20 +905,39 @@ var/global/list/train_edge_railhead_rims_cache = null
 		log_game("Train edge: skipped departure cleanup for trip [P["rail_trip"]]; the recorded consist could not be identified.")
 		return
 	var/list/bins = list()
-	for (var/obj/structure/trains/storage/W in cars)
+	var/list/carried = list()
+	for (var/i = 1 to cars.len)
+		var/obj/structure/trains/storage/W = cars[i]
+		if (!istype(W))
+			continue
 		var/obj/item/weapon/storage/internal/bin = train_transfer_wagon_storage(W)
 		if (!bin)
 			log_game("Train edge: skipped departure cleanup for trip [P["rail_trip"]]; a storage wagon's interior changed.")
 			return
 		bins[bin] = W.loc
+		var/list/extra = M["segments"][i]["extra"]
+		if (islist(extra) && islist(extra["bin"]))
+			for (var/list/entry in extra["bin"])
+				if (entry["edge_source_id"])
+					carried[entry["edge_source_id"]] = TRUE
 	var/list/loads = train_edge_checkpoint_loads(cars, M["entities"])
-	// A checkpoint may still hold cargo unloaded before departure. The
-	// crossing never captured the contents of an internal storage bin.
+	// A checkpoint may still hold bin cargo the crossing never captured:
+	// set that down. What travelled (by source id, once) leaves with the car.
 	for (var/obj/item/weapon/storage/internal/bin in bins)
 		var/turf/T = bins[bin]
+		var/list/counts = list()
+		for (var/obj/item/I in bin)
+			if (I.train_edge_source_id)
+				counts[I.train_edge_source_id] = (counts[I.train_edge_source_id] || 0) + 1
 		for (var/atom/movable/A in bin.contents.Copy())
-			A.forceMove(T)
-		if (length(bin.contents))
+			var/obj/item/I = A
+			if (!istype(I) || !carried[I.train_edge_source_id] || counts[I.train_edge_source_id] != 1)
+				A.forceMove(T)
+		var/stray = FALSE
+		for (var/obj/item/I in bin)
+			if (!carried[I.train_edge_source_id])
+				stray = TRUE
+		if (stray)
 			log_game("Train edge: skipped departure cleanup for trip [P["rail_trip"]]; some wagon cargo could not be set down.")
 			return
 	train_edge_strip(list("cars" = cars, "loads" = loads))

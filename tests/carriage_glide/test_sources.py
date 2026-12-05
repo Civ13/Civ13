@@ -240,6 +240,18 @@ class Sources(unittest.TestCase):
             loading = proc(s, path)
             self.assertEqual(loading.count(cargo_recheck), 1)
             s = s.replace(loading, loading.replace(cargo_recheck, legacy_load), 1)
+        # Project out the small craft crossing hooks (naval/strait_boats.dm).
+        raft_hook = '\t// Against a linked edge she goes on across (naval/strait_boats.dm).\n\tif (!DT && strait_edge_reached())\n\t\treturn FALSE\n'
+        rebuild_guard = '\t// A save or crossing rebuild brings her own engine and tank (crossing_rebuilt).\n\tif (persistence_saved_atom_construction)\n\t\treturn\n'
+        self.assertEqual(s.count(raft_hook), 1)
+        self.assertEqual(s.count(rebuild_guard), 2)
+        s = s.replace(raft_hook, '').replace(rebuild_guard, '')
+        # Project out the ridden motorbike edge hook (persistence/region_edge_motorbike.dm).
+        bike_hook = '\t// Off a linked map edge the rider goes on (region_edge_motorbike.dm).\n\tif (!T && driver && check_engine() && driver.region_edge_step(driver.dir, TRUE))\n\t\tmoving = FALSE\n\t\tstopmovementloop()\n\t\treturn FALSE\n'
+        self.assertEqual(s.count(bike_hook), 1)
+        s = s.replace(bike_hook, '')
+        for part in ('engine/internal/diesel', 'fueltank/small', 'engine/internal/gasoline', 'fueltank/smalltank'):
+            s = s.replace(part + '(src)\n', part + '\n')
         b=s.encode();self.assertEqual(hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest(),'a2916e33f2d5228ae2774344fc3c7966bf903781')
     def test_ci_is_explicit_source_only_and_preserves_mixed_file_fallback(self):
         s=(ROOT/'scripts/ci_baseline.py').read_text()

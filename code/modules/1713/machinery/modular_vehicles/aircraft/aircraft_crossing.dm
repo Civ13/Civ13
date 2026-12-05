@@ -87,9 +87,10 @@ var/global/list/air_crossing_planes = list()
 	var/reason = airframe.air_crossing_refusal(pilot)
 	if (reason)
 		return reason
-	var/need = airframe.air_crossing_fuel_need(legs, pilot)
-	var/fuel = airframe.air_crossing_fuel(need)
-	if (!fuel)
+	// A glider has no engine: she glides across and burns nothing.
+	var/need = airframe.engine ? airframe.air_crossing_fuel_need(legs, pilot) : 0
+	var/fuel = airframe.engine ? airframe.air_crossing_fuel(need) : null
+	if (airframe.engine && !fuel)
 		return "She has too little fuel to reach that land and fly on after arrival."
 	capture = new
 	capture.ignore_ground = TRUE
@@ -135,6 +136,8 @@ var/global/list/air_crossing_planes = list()
 // encoded tank pays for the cruise leg.
 /proc/air_crossing_charge_fuel(list/record, fuel, amount)
 	var/list/nodes = record["nodes"]
+	if (!fuel || !nodes[1]["refs"]["engine"])
+		return
 	var/list/engine = nodes[nodes[1]["refs"]["engine"]]
 	var/list/tank = nodes[engine["refs"]["fueltank"]]
 	for (var/list/entry in tank["fuel"])

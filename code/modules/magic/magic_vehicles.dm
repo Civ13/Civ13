@@ -60,7 +60,11 @@
 		return FALSE
 
 	var/turf/T = get_turf(get_step(src, driver.dir))
-	if (!T) return FALSE
+	// Off a linked map edge the rider flies on (region_edge_motorbike.dm).
+	if (!T)
+		if (on && driver.region_edge_step(driver.dir, TRUE))
+			stopmovementloop()
+		return FALSE
 
 	if (!check_engine())
 		moving = FALSE

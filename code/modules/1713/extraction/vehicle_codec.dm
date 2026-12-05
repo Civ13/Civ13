@@ -15,7 +15,7 @@
 
 /// Returns TRUE when path is a car or aircraft driver seat.
 /proc/extraction_vehicle_driver_path(path)
-	return ispath(path, /obj/structure/bed/chair/drivers/car) || ispath(path, /obj/structure/bed/chair/drivers/aircraft)
+	return ispath(path, /obj/structure/bed/chair/drivers/car) || ispath(path, /obj/structure/bed/chair/drivers/aircraft) || path == /obj/structure/bed/chair/drivers
 
 /datum/extraction_vehicle_codec
 	var/last_error
@@ -33,8 +33,8 @@
 		return null
 	proc/supported(path)
 		if (vehicle_crossing_wire_kind(path)) return TRUE
-		if (ispath(path, /obj/structure/bed/chair)) return extraction_vehicle_driver_path(path) || ispath(path, /obj/structure/bed/chair/carseat)
-		return extraction_vehicle_axis_path(path) || ispath(path, /obj/structure/vehicleparts/frame/car) || ispath(path, /obj/structure/vehicleparts/movement) || ispath(path, /obj/structure/vehicleparts/license_plate) || ispath(path, /obj/structure/engine/internal) || ispath(path, /obj/structure/bed/chair) || ispath(path, /obj/structure/table/carboot) || ispath(path, /obj/item/vehicleparts/wheel/modular) || ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || path == /obj/effect/pseudovehicle
+		if (ispath(path, /obj/structure/bed/chair)) return extraction_vehicle_driver_path(path) || ispath(path, /obj/structure/bed/chair/carseat) || ispath(path, /obj/structure/bed/chair/office)
+		return extraction_vehicle_axis_path(path) || ispath(path, /obj/structure/vehicleparts/frame/car) || ispath(path, /obj/structure/vehicleparts/movement) || ispath(path, /obj/structure/vehicleparts/license_plate) || ispath(path, /obj/structure/engine/internal) || ispath(path, /obj/structure/engine/external/steam) || ispath(path, /obj/structure/heatsource) || ispath(path, /obj/structure/bed/chair) || ispath(path, /obj/structure/table/carboot) || ispath(path, /obj/item/vehicleparts/wheel/modular) || ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || path == /obj/effect/pseudovehicle
 	proc/scalars(path)
 		var/list/fields = list("name", "desc", "dir", "color", "icon_state", "anchored", "density", "opacity")
 		if (ispath(path, /obj/structure/vehicleparts/axis)) fields |= list("vehicle_type", "speeds", "maxpower", "maxdist", "turntimer", "doorcode", "reg_number", "reverse", "keyed_vehicle_id", "key_generation", "experimental_node", "experimental_use_left")
@@ -46,6 +46,9 @@
 			if ("cable") fields += list("d1", "d2", "tiledir", "cable_color", "tilepos")
 			if ("lamp") fields += list("lamp_inside", "lamp_broken")
 			if ("battery") fields += list("stored_energy", "assembled", "commissioned", "electrodes_ready")
+		// A traction engine's steam engine and its furnace (traction_engine.dm).
+		if (ispath(path, /obj/structure/engine/external/steam)) fields |= list("engineclass", "broken", "weight", "defaultmaxpower", "torque")
+		if (ispath(path, /obj/structure/heatsource)) fields |= list("fuel", "on")
 		return fields
 	proc/references(path)
 		var/list/fields = list()
@@ -105,7 +108,7 @@
 			T = new
 			T.ignore_ground = ignore_ground
 			// Explicit legacy initial issuance for parked vehicles.
-			if (!T.capture(A, TRUE, TRUE, TRUE)) return fail("Vehicle is not a stopped, unoccupied bounded car: [T.last_error]")
+			if (!T.capture(A, TRUE, TRUE, TRUE)) return fail("Vehicle cannot be packed: [T.last_error]")
 		objects = list(A)
 		objects |= T.parts - T.cargo
 		if (held_wheel)
@@ -114,7 +117,8 @@
 			if (O in T.cargo) continue
 			for (var/obj/child in O.contents)
 				if (!istype(child, /atom/movable/lighting_overlay)) objects |= child
-		if (objects.len > 128) return fail("Vehicle exceeds part budget")
+		var/air = istype(A, /obj/structure/vehicleparts/axis/aircraft)
+		if (objects.len > (air ? 256 : 128)) return fail("Vehicle exceeds part budget")
 		index = list()
 		for (var/i in 1 to objects.len) index[objects[i]] = i
 		var/has_wiring = (locate(/obj/structure/cable) in objects) || (locate(/obj/structure/civ_generator/shore_port/inlet) in objects)
@@ -128,9 +132,9 @@
 			if (!supported(O.type)) return fail("Unsupported vehicle part [O.type]")
 			if (!crossing)
 				O.should_save = FALSE
-			if (istype(O, /obj/structure/engine/internal))
-				var/obj/structure/engine/internal/engine = O
-				if (engine.connections.len && isnull(wiring)) return fail("Engine has external power connections")
+			if (istype(O, /obj/structure/engine/internal) || istype(O, /obj/structure/engine/external/steam))
+				var/obj/structure/engine/engine = O
+				if (engine.connections.len && (isnull(wiring) || !istype(O, /obj/structure/engine/internal))) return fail("Engine has external power connections")
 			var/id = O.extraction_vehicle_part_id || new_extraction_item_id()
 			if (!crossing)
 				O.extraction_vehicle_part_id = id
@@ -186,6 +190,16 @@
 		if (!isnull(wiring))
 			record["schema"] = 2
 			record["wiring"] = wiring
+		// Optional aircraft fields: older readers and records without them still load.
+		if (air)
+			var/obj/structure/vehicleparts/axis/aircraft/plane = A
+			var/list/extra = list()
+			for (var/obj/structure/engine/internal/E in plane.wing_engines())
+				if (!index[E] || (E.fueltank && !index[E.fueltank])) return fail("Wing engine [E] is not aboard")
+				if (E.connections.len) return fail("Engine has external power connections")
+				extra += index[E]
+			if (extra.len) record["extra_engines"] = extra
+			record["aircraft"] = list("airframe_damage" = plane.airframe_damage, "altitude" = plane.altitude, "target_altitude" = plane.target_altitude)
 		objects = null
 		index = null
 		return validate(record, !isnull(wiring)) ? record : fail(last_error ? last_error : "Encoded vehicle failed schema validation")
@@ -199,7 +213,7 @@
 	proc/ref_type(key, path)
 		switch (key)
 			if ("axis", "link") return extraction_vehicle_axis_path(path)
-			if ("engine") return ispath(path, /obj/structure/engine/internal)
+			if ("engine") return ispath(path, /obj/structure/engine/internal) || ispath(path, /obj/structure/engine/external/steam)
 			if ("wheel") return ispath(path, /obj/item/vehicleparts/wheel/modular)
 			if ("mwheel", "wheels") return ispath(path, /obj/structure/vehicleparts/movement)
 			if ("fueltank") return ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank)
@@ -211,7 +225,9 @@
 	proc/validate(list/record, include_wiring = FALSE)
 		if (!islist(record) || (record["schema"] != 1 && (!include_wiring || record["schema"] != 2)) || !islist(record["nodes"]) || length(json_encode(record)) > 524288) return FALSE
 		var/list/nodes = record["nodes"]
-		if (!nodes.len || nodes.len > 128 || !islist(nodes[1]) || !istext(nodes[1]["type"]) || nodes[1]["id"] != record["id"] || !extraction_vehicle_axis_path(text2path(nodes[1]["type"]))) return FALSE
+		var/air_root = islist(nodes) && nodes.len && islist(nodes[1]) && istext(nodes[1]["type"]) && ispath(text2path(nodes[1]["type"]), /obj/structure/vehicleparts/axis/aircraft)
+		var/reach = air_root ? 6 : 3
+		if (!nodes.len || nodes.len > (air_root ? 256 : 128) || !islist(nodes[1]) || !istext(nodes[1]["type"]) || nodes[1]["id"] != record["id"] || !extraction_vehicle_axis_path(text2path(nodes[1]["type"]))) return FALSE
 		var/wired = record["schema"] == 2
 		if (!wired && ("wiring" in record)) return FALSE
 		var/list/ids = list()
@@ -232,7 +248,7 @@
 				parent = nodes[parent]["parent"]
 				if (!parent) break
 				if (!valid_index(parent, nodes.len) || parent == i || depth == 9) return FALSE
-			if (!N["parent"] && (!isnum(N["dx"]) || !isnum(N["dy"]) || abs(N["dx"]) > 3 || abs(N["dy"]) > 3 || round(N["dx"]) != N["dx"] || round(N["dy"]) != N["dy"])) return FALSE
+			if (!N["parent"] && (!isnum(N["dx"]) || !isnum(N["dy"]) || abs(N["dx"]) > reach || abs(N["dy"]) > reach || round(N["dx"]) != N["dx"] || round(N["dy"]) != N["dy"])) return FALSE
 			var/list/S = N["scalars"]
 			var/list/R = N["refs"]
 			var/list/L = N["lists"]
@@ -251,7 +267,7 @@
 				if (!(key in R) || !valid_index(R[key], nodes.len) || (R[key] && !ref_type(key, text2path(nodes[R[key]]["type"])))) return !!fail("Invalid reference [key] on [path]")
 			for (var/key in ref_lists(path))
 				var/list/seen = list()
-				if (!islist(L[key]) || !L[key].len || L[key].len > 16) return FALSE
+				if (!islist(L[key]) || !L[key].len || L[key].len > (air_root ? 64 : 16)) return FALSE
 				for (var/ref in L[key])
 					if (!valid_index(ref, nodes.len) || !ref || seen["[ref]"] || !ref_type(key, text2path(nodes[ref]["type"]))) return FALSE
 					seen["[ref]"] = TRUE
@@ -282,8 +298,21 @@
 					fuels[fuel["id"]] = TRUE
 					volume += fuel["volume"]
 				if (volume > N["tank_capacity"]) return FALSE
-		if (axes != 1 || !nodes[1]["refs"]["engine"] || !nodes[1]["refs"]["wheel"]) return FALSE
+		if (axes != 1 || (!nodes[1]["refs"]["engine"] && !air_root) || !nodes[1]["refs"]["wheel"]) return FALSE
 		var/list/root_refs = nodes[1]["refs"]
+		var/list/engines = list()
+		if (root_refs["engine"]) engines += root_refs["engine"]
+		if (!isnull(record["extra_engines"]))
+			if (!air_root || !islist(record["extra_engines"]) || record["extra_engines"].len > 8) return FALSE
+			for (var/e in record["extra_engines"])
+				if (!valid_index(e, nodes.len) || !e || (e in engines) || !ispath(text2path(nodes[e]["type"]), /obj/structure/engine/internal)) return FALSE
+				engines += e
+		var/list/tanks = list()
+		for (var/e in engines) tanks += nodes[e]["refs"]["fueltank"]
+		if (!isnull(record["aircraft"]))
+			if (!air_root || !islist(record["aircraft"]) || record["aircraft"].len > 3) return FALSE
+			for (var/key in record["aircraft"])
+				if (!(key in list("airframe_damage", "altitude", "target_altitude")) || !isnum(record["aircraft"][key]) || abs(record["aircraft"][key]) > 1000) return FALSE
 		var/list/components = nodes[1]["lists"]["components"]
 		var/list/wheels = nodes[1]["lists"]["wheels"]
 		for (var/i in 1 to nodes.len)
@@ -304,8 +333,8 @@
 				if (path == /obj/effect/pseudovehicle && (R["link"] != 1 || !(i in components))) return FALSE
 				if (ispath(path, /obj/structure/vehicleparts/license_plate) && R["axis"] != 1) return FALSE
 				if (ispath(path, /obj/structure/bed/chair/drivers) && (R["axis"] != 1 || R["wheel"] != root_refs["wheel"])) return FALSE
-				if (ispath(path, /obj/structure/engine/internal) && (i != root_refs["engine"] || !R["fueltank"])) return FALSE
-				if (ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) && i != nodes[root_refs["engine"]]["refs"]["fueltank"]) return FALSE
+				if (ispath(path, /obj/structure/engine/internal) && (!(i in engines) || !R["fueltank"])) return FALSE
+				if (ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) && !(i in tanks)) return FALSE
 		if (wired && !valid_wiring(record, nodes, components, root_refs["engine"])) return FALSE
 		if (!isnull(record["cargo"]))
 			var/datum/extraction_vehicle_cargo/C = new
@@ -362,9 +391,20 @@
 		// steering wheel back at its seat so a dropped wheel returns there.
 		for (var/obj/item/vehicleparts/wheel/modular/W in created)
 			if (istype(W.loc, /obj/structure/bed/chair/drivers)) W.drivingchair = W.loc
-		A.engine.key_axis = A
-		A.engine.on = FALSE
-		A.engine.icon = 'icons/obj/vehicles/vehicleparts.dmi'
+		var/list/engines_aboard = list()
+		if (A.engine) engines_aboard += A.engine
+		for (var/e in record["extra_engines"]) engines_aboard += created[e]
+		for (var/obj/structure/engine/E in engines_aboard)
+			E.key_axis = A
+			E.on = FALSE
+			// A steam engine keeps its own look (car_workshop.dm).
+			if (!istype(E, /obj/structure/engine/external))
+				E.icon = 'icons/obj/vehicles/vehicleparts.dmi'
+		for (var/obj/structure/heatsource/furnace in created)
+			furnace.icon_state = furnace.on ? "furnace_open_on" : "furnace_open_off"
+			furnace.set_light(furnace.on ? 5 : 0)
+		if (islist(record["aircraft"]))
+			for (var/key in record["aircraft"]) A.vars[key] = record["aircraft"][key]
 		A.transporting.Cut()
 		A.matrix_current_locs.Cut()
 		A.check_corners()

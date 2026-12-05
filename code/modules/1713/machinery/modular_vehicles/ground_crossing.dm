@@ -55,6 +55,13 @@ var/global/list/ground_crossing_vehicles = null
 // driving m_dir. TRUE when the vehicle sets off over it.
 /// Checks whether the vehicle, moving in m_dir from frame F, is driving onto a linked region edge and starts the crossing. Returns FALSE if not.
 /obj/structure/vehicleparts/axis/proc/ground_edge_drive_on(obj/structure/vehicleparts/frame/F, m_dir)
+	// A motorcycle axis cannot be packed: say so rather than stop silently.
+	if (istype(src, /obj/structure/vehicleparts/axis/bike) && driver && !reverse && world.time >= ground_edge_refused_at + GROUND_CROSSING_RETRY)
+		var/bike_dest = ground_edge_destination(get_turf(F), m_dir)
+		if (bike_dest)
+			ground_edge_refused_at = world.time
+			ground_crossing_tell(SPAN_WARNING("The land runs on into [train_edge_place(bike_dest)], but a vehicle built on a motorcycle axis cannot drive across. Leave it here and walk on, or ride a motorcycle over."))
+		return FALSE
 	if (!ground_crossing_kind() || reverse || !driver || ground_edge_asking || world.time < ground_edge_refused_at + GROUND_CROSSING_RETRY)
 		return FALSE
 	var/turf/T = get_turf(F)
@@ -76,6 +83,9 @@ var/global/list/ground_crossing_vehicles = null
 /obj/structure/vehicleparts/axis/proc/ground_crossing_refusal(mob/living/human/H)
 	if (!H || H != driver)
 		return "only the driver can take it over."
+	// The vehicle codec packs cars only (extraction/vehicle_transfer.dm).
+	if (vehicle_type != "car")
+		return "tanks and other armoured vehicles cannot cross yet."
 	if (!transfer_bridge || !transfer_bridge.ready())
 		return "the way is closed right now. Try again in a moment."
 	if (persistence_save_active())
@@ -246,7 +256,7 @@ var/global/list/ground_crossing_vehicles = null
 		return "The vehicle cannot go on: [codec.last_error]."
 	var/turf/pivot = capture.origin
 	vehicle_record = list("v" = 1, "record" = record, "name" = copytext(vehicle_axis.name, 1, 81),
-		"dir" = vehicle_axis.dir, "gear" = vehicle_axis.currentspeed, "from" = list(pivot.x, pivot.y, pivot.z), "edge" = crossing_edge)
+		"dir" = vehicle_axis.dir, "gear" = vehicle_axis.currentspeed, "engine_on" = vehicle_axis.engine?.on ? 1 : 0, "from" = list(pivot.x, pivot.y, pivot.z), "edge" = crossing_edge)
 	return null
 
 /obj/structure/region_gate/ground_crossing/departure_before_finish(mob/living/human/H, list/leave_behind, turf/origin)
@@ -285,6 +295,9 @@ var/global/list/ground_crossing_vehicles = null
 	if (!islist(V) || V["v"] != 1 || !islist(V["record"]) || !istext(V["name"]) || length(V["name"]) > 80)
 		return FALSE
 	if (!(V["dir"] in cardinal) || !isnum(V["gear"]) || V["gear"] < -10 || V["gear"] > 10)
+		return FALSE
+	// Optional: older records have no engine_on and arrive with the engine off.
+	if (!isnull(V["engine_on"]) && V["engine_on"] != 0 && V["engine_on"] != 1)
 		return FALSE
 	var/list/from = V["from"]
 	if (!islist(from) || from.len != 3)
@@ -441,7 +454,22 @@ var/global/list/ground_crossing_vehicles = null
 		return
 	var/driving = (P["ground_driver"] || islist(P["vehicle"])) && !A.driver
 	ground_crossing_seat(A, driving ? H : null, list(H))
+	// The engine runs on if it was running when the vehicle set out and has fuel.
+	if (driving)
+		ground_crossing_engine_resume(A, P["vehicle"], H)
 	to_chat(H, SPAN_NOTICE(incoming ? "You come over the border[driving ? ", at the wheel" : ""]." : "The crossing was turned back. You are where you set out[driving ? ", at the wheel" : ""]."))
+
+/// Starts A's engine again for driver H if it was running when record V set out.
+/proc/ground_crossing_engine_resume(obj/structure/vehicleparts/axis/A, list/V, mob/living/human/H)
+	if (!A || !islist(V) || V["engine_on"] != 1 || !A.engine || A.engine.on)
+		return FALSE
+	// It was already running under this driver's key when it set out, so the
+	// key check is not asked again; fuel, air and damage still are.
+	var/key_holder = A.engine.key_axis
+	A.engine.key_axis = null
+	A.engine.turn_on(H)
+	A.engine.key_axis = key_holder
+	return A.engine.on
 
 // Puts crew aboard A, and driver (if any) in the driving seat.
 /// Seats the driver and crew in vehicle A after a ground crossing.

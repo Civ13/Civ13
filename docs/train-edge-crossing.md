@@ -38,7 +38,8 @@ it uses the recorded `from` tiles on the source map.
 
 The bounded train codec (`train_transfer_codec.dm`, manifest version 2)
 admits supported train types in `train_transfer_path()`, car
-working state, plain crates and their items, freight-codec items and the
+working state, closed crates, large crates, closets and lockers with their
+items (wall-mounted closets refuse), freight-codec items and the
 whitelisted fittings (benches, booths, tables, brake wheels, hopper levers,
 tank valves). Riders are not encoded in the manifest (`riders` capture mode):
 they travel as characters, so the manifest's `accounts` must be empty.
@@ -47,17 +48,29 @@ stopped with their collectors down; the destination supplies power, not the
 source line. The arrival prefers a clear line with live overhead wire above
 the electric units. If none is clear, the train can still arrive intact on
 ordinary track, but it needs a local power connection or a tow to move on.
-Installed overhead masts stay with the rails.
+Installed overhead masts stay with the rails. Hand cars, chaldron wagons and
+the light armored locomotive cross too.
 
-Legacy storage wagons can cross with their original internal bins empty.
-The wagon constructor creates the empty bin at the destination. A loaded
-internal bin or any extra contained object refuses the whole crossing.
-If departure is replayed from an earlier checkpoint, uncaptured bin cargo
-stays on the source tile. Crates on a supported flatbed use the ordinary
-cargo path.
+A storage wagon's bin travels: each item in it becomes a freight entry in the
+segment's optional `extra["bin"]` and is put back in the rebuilt bin. Any
+other contained object, or a bin item the freight codec cannot keep, refuses
+the crossing and names the item. If departure is replayed from an earlier
+checkpoint, bin cargo that was not captured is set down on the source tile.
+A loaded container (a box of ammo, a backpack in a crate) that the equipment
+codec cannot rebuild whole travels as a freight "nest" entry
+(`party_freight.dm`): the container alone, then each thing inside, at most
+4 levels deep and 60 items per container. A secured crate on a legacy
+flatbed is put back on the car's `transporting` list, so it moves with it.
 
-Refused, with the reason told to the driver: a moving train, reversed or
-derailed cars, track that is not straight under the whole train, animals,
+A segment may carry optional `extra` fields: `reversed` (a car coupled back
+to front, rebuilt facing the same way), `reverser` and `route` (an
+engine's reverser and set train route) and `bin`. Records without `extra`
+still load. An engine that was running arrives running when it could be
+started where it stands (fuel, boiler water, a live overhead line); else it
+arrives stopped. Speed is always zero: the train must stop to cross.
+
+Refused, with the reason told to the driver: a moving train, a front car
+coupled back to front (a train pushed tail first), derailed cars, track that is not straight under the whole train, animals,
 corpses, unsupported loads or fittings, logged-out or guest riders,
 unconscious or restrained riders, someone riding a mount, and no matching
 line on the far side.
@@ -72,8 +85,10 @@ a driver is refused before setting off when none on the far side meets the
 crossing within its window or the run is too short. The arrival rechecks the
 real track; if every line there is blocked, fresh straight track is laid on
 bare dry ground nearby (logged), and only when even that fails are the loads
-put down where walkers come out and the admins told (as a ship with no
-anchorage).
+(items, crates and closets of their own type, fittings and bin items) put
+down where walkers come out and the admins told (as a ship with no
+anchorage); the train itself is then lost. A driver setting off towards a
+sleeping land has the far railhead checked again once it wakes.
 
 ## Journeys
 
@@ -88,7 +103,7 @@ the driver (`rail_journey`) and ends at the destination's board. See
 | Field | Who | Meaning |
 | --- | --- | --- |
 | `rail_trip` | every rider | the trip (manifest journey, 32 hex) |
-| `rail_seat` | every rider | `list(segment, slot)` on the train |
+| `rail_seat` | every rider | `list(segment, slot)` on the train, optionally `list(segment, slot, seated)`: a seated rider is sat back down on a free seat (or the car) on that tile |
 | `train` | the driver | `list(manifest, from, heading, edge)` |
 | `rail_journey` | the driver, optional | `list(to, station, legs)` (train_journeys.dm) |
 

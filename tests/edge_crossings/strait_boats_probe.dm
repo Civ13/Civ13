@@ -39,7 +39,8 @@ var/strait_runtime_error = FALSE
 	strait_check(isnull(strait_boat_side(locate(40, 10, 1), EAST)), "the rest of that edge is open ocean, for ships only")
 	strait_check(isnull(strait_boat_side(locate(39, 37, 1), EAST)) && isnull(strait_boat_side(locate(40, 37, 1), NORTH)), "only heading off the edge itself")
 	shard_group.region = "europe"
-	strait_check(isnull(strait_boat_side(locate(40, 37, 1), EAST)), "lands without a narrows have none")
+	// Since small craft also use ordinary walk links, only a side with no link at all has none.
+	strait_check(isnull(strait_boat_side(locate(40, 37, 1), EAST)) == !length(region_edge_destinations("east")), "a side without any link has no boat crossing")
 	shard_group.region = "asia"
 
 	var/turf/T = locate(40, 37, 1)
@@ -95,6 +96,8 @@ var/strait_runtime_error = FALSE
 	// A departure replayed after a reload takes the boat that left again.
 	var/mob/living/human/H3 = new(locate(30, 10, 1))
 	var/obj/structure/vehicle/raft/dugout/outrigger/V3 = new(locate(30, 10, 1))
+	V3.strait_crossing_id = "0123456789abcdef0123456789abcdef"
+	P["boat_id"] = V3.strait_crossing_id
 	strait_boat_replayed(H3, P)
 	strait_check(QDELETED(V3), "a replayed departure takes the boat that left again")
 	strait_check(!strait_runtime_error, "no runtime errors")

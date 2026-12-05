@@ -29,6 +29,14 @@ pause while the crew wait. A refusal leaves the original airframe, column,
 crew and fuel in place. Turn away from the edge to fly on or come back for
 another attempt.
 
+Every aircraft model packs: the capture allows up to 64 frames in a 13x13
+footprint for aircraft (cars keep 16 frames in 7x7). Wing engines and their
+own tanks travel as the optional record field `extra_engines`; a glider with
+no engine crosses without a fuel charge. Airframe damage, altitude and set
+altitude travel in the optional `aircraft` field, so older records still load.
+A refused capture names its cause (not airborne, too many parts, too big, an
+unsupported atom aboard). Covered by `tests/aircraft/crossing_models.dm`.
+
 ## Arriving
 
 The pilot's arrival builds her on the open-air level (the lowest level whose
@@ -66,7 +74,8 @@ it, by the world links table (`aircraft_edge.dm`, `air_edge_route()`).
 ## Crewed airship voyages
 
 A built airship has **Set out on a voyage** on its helm. Fly within eight
-tiles of the map edge and **Hold position** before using it. Where regions
+tiles of the map edge and finish any turn or climb before using it; she may
+stay under way. Where regions
 use linked map edges, face the edge you intend to cross; your position on
 that edge determines the route and the arrival coast. Elsewhere, choose a
 land from the flight chart. The helm asks for confirmation and can wake a
@@ -82,11 +91,15 @@ must be able to travel; a refusal leaves the entire party and ship where they
 are. Supported cargo includes loose items, chests with their contents, and
 deck engines with nearby attached fuel barrels. The deck materials, damage,
 gas type and amount, and gas-cell holes carry over. Unload any unsupported
-fixture (including a bomb hatch) or animal first. Pedal airships are not
+fixture (including a bomb hatch) or animal first, and let anyone hiding in a
+chest out (the helm names them). Pedal airships are not
 crewed hulls and do not have this helm option.
 
-The airship arrives holding position. Crew return to their original deck
-positions and engines arrive switched off. A turned-back voyage first tries
+The airship arrives with the telegraph speed and anchor state she left with
+(optional record fields `speed`, `under_way`, `running`; older records
+arrive holding position). Crew return to their original deck positions.
+Internal combustion engines that were running start again when their
+coupled barrel still holds fuel they burn; others arrive switched off. A turned-back voyage first tries
 to return where it started. If no clear sky fits the *entire* deck, the crew
 instead arrive at the region entry point with an intact **packed airship**.
 The pilot can use it to redeploy the ship once there is room. Older worlds
