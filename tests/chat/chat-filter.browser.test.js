@@ -89,6 +89,19 @@ const script = String.raw`
         tabButton('All').click(); await delay(20);
         check(shown('m-pray'), 'All tab shows prayers');
 
+        // Room descriptions get a Flavor tab, hidden until the first one, and stay out of IC.
+        check(tabs().indexOf('Flavor') === -1, 'Flavor tab hidden before any flavor text');
+        add('m-room', "<span class='chattype-flavor'><span class='room_description'><b>The Brackish Lantern</b><br>The rafters smell of pine smoke.</span></span>");
+        await delay(20);
+        check(typeOf('m-room') === 'flavor', 'room description typed flavor');
+        check(tabs().indexOf('Flavor') !== -1, 'Flavor tab appears after a room description');
+        tabButton('IC').click(); await delay(20);
+        check(!shown('m-room') && shown('m-say'), 'IC tab leaves flavor text out');
+        tabButton('Flavor').click(); await delay(20);
+        check(shown('m-room') && !shown('m-say') && !shown('m-pray'), 'Flavor tab shows only flavor text');
+        tabButton('All').click(); await delay(20);
+        check(shown('m-room'), 'All tab shows flavor text');
+
         // Custom tab via settings, saved to storage.
         document.getElementById('chat-tab-settings').click(); await delay(20);
         check(document.getElementById('chat-settings').classList.contains('open'), 'settings panel opens');
@@ -117,7 +130,7 @@ const script = String.raw`
 
         // Malformed saved settings fall back to defaults on the next load.
         localStorage.setItem('civ13-chat-tabs-v1', '{not json');
-        check(typeof loadTabs === 'function' && loadTabs().map(t => t.name).join(',') === 'All,IC,Radio,OOC,Dead,Admin,Prayer', 'malformed settings fall back to defaults');
+        check(typeof loadTabs === 'function' && loadTabs().map(t => t.name).join(',') === 'All,IC,Radio,OOC,Dead,Admin,Prayer,Flavor', 'malformed settings fall back to defaults');
 
         // Tabs saved before prayers existed: All gains prayers and a Prayer tab is
         // added once; a Prayer tab the player later removes stays removed.
@@ -125,8 +138,9 @@ const script = String.raw`
         localStorage.removeItem('civ13-chat-tabs-added-v1');
         localStorage.setItem('civ13-chat-tabs-v1', JSON.stringify([{ name: 'All', types: oldAll }, { name: 'IC', types: ['ic'] }]));
         const migrated = loadTabs();
-        check(migrated.map(t => t.name).join(',') === 'All,IC,Prayer', 'old settings gain a Prayer tab [' + migrated.map(t => t.name).join(',') + ']');
+        check(migrated.map(t => t.name).join(',') === 'All,IC,Prayer,Flavor', 'old settings gain Prayer and Flavor tabs [' + migrated.map(t => t.name).join(',') + ']');
         check(migrated[0].types.indexOf('prayer') !== -1 && migrated[1].types.indexOf('prayer') === -1, 'only the all-types tab gains prayers');
+        check(migrated[0].types.indexOf('flavor') !== -1 && migrated[1].types.indexOf('flavor') === -1, 'only the all-types tab gains flavor text');
         localStorage.setItem('civ13-chat-tabs-v1', JSON.stringify([{ name: 'All', types: oldAll.concat(['prayer']) }, { name: 'IC', types: ['ic'] }]));
         check(loadTabs().map(t => t.name).join(',') === 'All,IC', 'removed Prayer tab is not added back');
         localStorage.removeItem('civ13-chat-tabs-v1');

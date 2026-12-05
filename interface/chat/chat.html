@@ -300,6 +300,23 @@
             font-style: italic;
         }
 
+        /* Room descriptions (Flavor tab): calm narration, set apart from speech. */
+        .room_description {
+            display: block;
+            margin: 2px 0;
+            padding-left: 8px;
+            border-left: 2px solid #8a6f4a;
+            color: #d9c7a3;
+        }
+
+        .room_description b {
+            color: #f1d9a5;
+        }
+
+        .room_description small {
+            color: #b3a184;
+        }
+
         /* Names on OOC, LOOC and examine lines: bold, never italic. */
         em {
             font-style: normal;
@@ -916,6 +933,7 @@
             ['pm', 'Admin PMs'],
             ['admin', 'Admin messages and logs'],
             ['prayer', 'Prayers and answers from the gods'],
+            ['flavor', 'Room descriptions and other flavor text'],
             ['warning', 'Warnings and combat'],
             ['other', 'Other game messages']
         ];
@@ -936,14 +954,15 @@
             { name: 'OOC', types: ['ooc', 'pm'] },
             { name: 'Dead', types: ['dead'] },
             { name: 'Admin', types: ['admin', 'pm'], auto: 'admin' },
-            { name: 'Prayer', types: ['prayer'], auto: 'prayer' }
+            { name: 'Prayer', types: ['prayer'], auto: 'prayer' },
+            { name: 'Flavor', types: ['flavor'], auto: 'flavor' }
         ];
         const TAB_STORAGE_KEY = 'civ13-chat-tabs-v1';
         // Types added after players had saved their own tabs. Each is offered
         // once to saved settings: the tab that already showed every older type
         // (normally All) gains it, and its default tab is appended, so the
         // new messages never vanish and a removed tab stays removed.
-        const ADDED_TYPES = ['prayer'];
+        const ADDED_TYPES = ['prayer', 'flavor'];
         const ADDED_TYPES_KEY = 'civ13-chat-tabs-added-v1';
         const MAX_MESSAGES_PER_TYPE = 250;
 

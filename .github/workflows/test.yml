@@ -967,6 +967,15 @@ jobs:
           /usr/bin/python3 -B -m unittest discover -s tests/train_platforms -v
           /usr/bin/python3 tests/train_platforms/run.py --byond-bin "$PWD/BYOND/byond/bin" --evidence-dir "$RUNNER_TEMP/train-platforms"
 
+      - name: Verify room descriptions survive a save and renovation
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/room_descriptions')
+        shell: bash
+        run: |
+          source "$PWD/BYOND/byond/bin/byondsetup"
+          command -v strace >/dev/null || sudo apt-get install -y --no-install-recommends strace
+          /usr/bin/python3 -B tests/room_descriptions/test_sources.py
+          /usr/bin/python3 -B tests/room_descriptions/run.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/room-descriptions"
+
       - name: Verify practice rooms level, steps and save removal
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/practice_rooms')
         shell: bash

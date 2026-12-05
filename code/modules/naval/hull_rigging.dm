@@ -202,6 +202,10 @@
 		return TRUE
 	return ..()
 
+/// Returns TRUE when S is cloth enough to mend a torn sail.
+/proc/sail_mend_cloth_ok(obj/item/stack/material/cloth/S)
+	return istype(S) && S.amount >= SAIL_MEND_CLOTH
+
 /// Mends a torn sail and updates the craft's sail trim.
 /obj/structure/vehicleparts/movement/sail/proc/mend_sail()
 	torn = FALSE
