@@ -624,19 +624,20 @@ var/global/list/train_edge_railhead_rims_cache = null
 // Where on this land's side a train from region from comes in at fraction f:
 // list(centres, laid, headings) or null. The line nearest the matching place first, then
 // any other clear line on that stretch, then fresh track on bare ground near it.
-/proc/train_edge_landing(side, from, f, count)
+/proc/train_edge_landing(side, from, f, count, list/electric_sections = null)
 	var/list/bounds = region_edge_bounds(side, from)
 	if (!bounds)
 		return null
 	var/list/dry = region_edge_dry(side, from)
 	var/at = dry ? dry[clamp(round(f * (dry.len - 1)) + 1, 1, dry.len)] : round((bounds[1] + bounds[2]) / 2)
-	return train_edge_landing_between(side, bounds[1], bounds[2], at, count)
+	return train_edge_landing_between(side, bounds[1], bounds[2], at, count, electric_sections)
 
-/proc/train_edge_landing_between(side, lo, hi, at, count)
+/proc/train_edge_landing_between(side, lo, hi, at, count, list/electric_sections = null)
 	var/list/heads = list()
 	for (var/a = max(2, lo) to min(hi, region_edge_length(side) - 1))
 		if (rail_at(region_edge_turf(side, a, 0)))
 			heads += a
+	var/list/unpowered_landing
 	while (heads.len)
 		var/best = 1
 		for (var/i = 2 to heads.len)
@@ -645,8 +646,23 @@ var/global/list/train_edge_railhead_rims_cache = null
 		var/a = heads[best]
 		heads.Cut(best, best + 1)
 		var/list/trace = train_edge_tracked_landing(side, a, count)
-		if (trace)
-			return list(trace[1], FALSE, trace[2])
+		if (!trace)
+			continue
+		var/list/centres = trace[1]
+		var/powered = TRUE
+		for (var/index in electric_sections)
+			var/obj/structure/train_catenary/mast = train_catenary_over(centres[index])
+			if (!mast?.line_live())
+				powered = FALSE
+				break
+		if (powered)
+			return list(centres, FALSE, trace[2])
+		if (!unpowered_landing)
+			unpowered_landing = list(centres, FALSE, trace[2])
+	// Keep an intact unpowered train rather than treating the missing wire
+	// as a wreck. It can be towed or fed from a local line.
+	if (unpowered_landing)
+		return unpowered_landing
 	for (var/off = 0 to TRAIN_EDGE_LAY_SEARCH)
 		for (var/sign in list(1, -1))
 			if (!off && sign < 0)
@@ -700,7 +716,12 @@ var/global/list/train_edge_railhead_rims_cache = null
 			centres = back
 	else
 		var/side = region_edge_opposite(E[1])
-		var/list/landing = train_edge_landing(side, P["from"], E[2], count)
+		var/list/electric_sections
+		for (var/i = 1 to count)
+			var/list/section = M["segments"][i]
+			if (ispath(train_transfer_path(section["type"]), /obj/structure/trains/locomotive/electric))
+				LAZYADD(electric_sections, i)
+		var/list/landing = train_edge_landing(side, P["from"], E[2], count, electric_sections)
 		if (landing)
 			centres = landing[1]
 			laid = landing[2]
@@ -728,6 +749,11 @@ var/global/list/train_edge_railhead_rims_cache = null
 		H.dir = head.dir
 		if (islist(P["train"]))
 			to_chat(H, SPAN_NOTICE(incoming ? "The train rolls in over the border and stands on the line, ready to drive on." : "The crossing was turned back. The train stands where it set out."))
+			if (incoming)
+				for (var/obj/structure/trains/locomotive/electric/E in train_consist_list(head))
+					if (E.start_problem())
+						to_chat(H, SPAN_WARNING("An electric unit landed without a live overhead line. Feed the local line or tow the unit before driving it."))
+						break
 			if (islist(P["rail_journey"]))
 				rail_journey_arrived(head, P["rail_journey"], H)
 	else if (islist(P["train"]))
