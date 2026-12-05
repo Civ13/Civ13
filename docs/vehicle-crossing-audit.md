@@ -85,6 +85,11 @@ and refuses when it is not. This models the storage boundary, not a trip
 between two running DreamDaemons. Aircraft also use the lock service, but
 the two-store aircraft arrival has not been tested in this fixture.
 
+Road departures check the original region's committed lock before putting
+the vehicle into the handoff. An ongoing locksmith job or an unavailable
+source lock record leaves the original vehicle, controls and cargo at the
+source. This is not a destination-side guarantee.
+
 ### Unfinished: transfer responsibility for the lock
 
 Do not treat a matching pair of vehicle and item manifests as authorization
@@ -96,3 +101,16 @@ must leave the original key and vehicle usable at the source. Test
 rekey, tamper rejection, repeated delivery, restart, and a return trip
 between independently running regions. A writable shared directory is
 not a substitute for a single writer or transaction ownership.
+
+Build the next step around the transfer coordinator, not around access to
+another world's files. The existing train lease is an example of a route
+reservation, not a vehicle lock record. Before accepting a keyed departure,
+reserve the vehicle ID and current lock generation for the exact source,
+destination and transfer. If the reservation fails or cannot be checked,
+keep the vehicle on its original turf. An accepted transfer and its
+destination lock must have one durable custody decision. Arrival may
+install only that committed generation and must be safe to replay;
+destination rekey advances authority instead of reviving an older source
+record on return. Include rollback checks on both sides of the source
+removal and destination import checkpoints before enabling keyed handoffs
+between independent stores.

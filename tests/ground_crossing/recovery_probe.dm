@@ -187,6 +187,27 @@ var/mob/living/human/ground_audit_rider
 		if (!ground_audit_check(ground_audit_front(A) == 2 && !A.moving && !A.ground_edge_asking, "[label]: an unlinked edge retains its ordinary stop"))
 			return
 
+	if (retry)
+		var/before_lock_preflight = ground_audit_build_checks
+		A.key_service_busy = TRUE
+		var/service_problem = A.ground_cross("beyond", list("south", 0.5, "beyond"), H)
+		A.key_service_busy = FALSE
+		var/datum/extraction_account_store/source_store = vehicle_key_service.store
+		var/datum/extraction_account_store/empty_store = new
+		empty_store.root = "data/ground_crossing_no_lock/"
+		var/lock_problem
+		vehicle_key_service.store = empty_store
+		try
+			lock_problem = A.ground_cross("beyond", list("south", 0.5, "beyond"), H)
+		catch (var/exception/lock_error)
+			vehicle_key_service.store = source_store
+			throw lock_error
+		vehicle_key_service.store = source_store
+		ground_audit_check(service_problem == "wait until the lock service is finished." && lock_problem == "this region cannot confirm the vehicle's lock. The vehicle has not moved.", "[label]: road crossing declines an active key service and a missing committed lock")
+		ground_audit_check(ground_audit_build_checks == before_lock_preflight && ground_audit_escrows == requests && A.key_access(H) && K.loc == H, "[label]: refused lock checks never contact another region or change the original key")
+		if (!ground_audit_retained(A, H, R, D, S, Wheel, E, boot, cargo, load, label))
+			return
+
 	var/obj/structure/closet/crate/rover_trailer/trailer
 	var/obj/item/extraction_salvage/trailer_load
 	var/obj/structure/vehicleparts/axis/carrier

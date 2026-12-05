@@ -83,6 +83,11 @@ var/global/list/ground_crossing_vehicles = null
 	for (var/obj/structure/closet/crate/rover_trailer/T in rover_trailers)
 		if (!QDELETED(T) && T.hitch == src)
 			return "unhitch the trailer first."
+	if (keyed_vehicle_id)
+		if (key_service_busy)
+			return "wait until the lock service is finished."
+		if (!vehicle_key_service.ready_vehicle(src))
+			return "this region cannot confirm the vehicle's lock. The vehicle has not moved."
 	return null
 
 /// Tries the crossing to region id over edge for H and tells the driver if it is refused.
