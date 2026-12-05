@@ -232,7 +232,12 @@
 			.[category] = weights[category]
 
 /// Returns TRUE when T offers anything for the given forage focus.
-/proc/foraging_offers(turf/T, focus)
+/proc/foraging_offers(turf/T, focus, seed_type = null)
+	if (!isnull(seed_type))
+		if (focus != FORAGE_SEEDS || !ispath(seed_type, /obj/item/stack/farming/seeds))
+			return FALSE
+		var/list/seeds = foraging_finds(T, FORAGE_SEEDS)
+		return seed_type in seeds
 	var/list/categories = foraging_categories(T)
 	if (focus == FORAGE_ANY)
 		return categories.len > 0
@@ -342,6 +347,28 @@
 	show_browse(src, foraging_panel_html(loc), "window=foraging;size=360x240")
 	return TRUE
 
+/// Returns only the seed types that can actually be found on this ground today.
+/mob/living/human/proc/foraging_seed_options(turf/T)
+	. = list()
+	if (!foraging_site(T) || !foraging_available(T))
+		return
+	var/list/seeds = foraging_finds(T, FORAGE_SEEDS)
+	for (var/obj/item/stack/farming/seeds/seed_type as anything in seeds)
+		. += list(picker_option(capitalize(initial(seed_type.name)), "Find one seed of this crop. Uses one forage from this patch.", null, null, null, seed_type))
+
+/// Opens the standard picker, then searches for the selected seed on the original tile.
+/mob/living/human/proc/forage_pick_seed()
+	if (!map || !map.foraging_active() || !isturf(loc) || !foraging_connected() || incapacitated(INCAPACITATION_DEFAULT))
+		return
+	var/turf/T = loc
+	var/list/options = foraging_seed_options(T)
+	if (!options.len)
+		to_chat(src, SPAN_NOTICE("No seeds are available on this patch now. Try a fresh patch of outdoor grass or dirt in a suitable climate outside winter."))
+		return
+	var/seed_type = pick_option(src, "Choose a seed to look for in this patch.", "Search for Wild Seeds", options)
+	if (seed_type && !QDELETED(src) && loc == T)
+		forage(FORAGE_SEEDS, seed_type)
+
 /mob/living/human/Topic(href, href_list)
 	if (href_list["forage_focus"])
 		if (usr != src)
@@ -350,7 +377,10 @@
 		if (!(focus in foraging_focuses()))
 			return
 		show_browse(src, null, "window=foraging")
-		forage(focus)
+		if (focus == FORAGE_SEEDS)
+			forage_pick_seed()
+		else
+			forage(focus)
 		return
 	return ..()
 
@@ -366,7 +396,7 @@
 
 // One search of the tile underfoot. Returns TRUE only when a unit was found.
 /// Searches the ground for the given focus and gives a find. Returns FALSE when it fails or is cancelled.
-/mob/living/human/proc/forage(focus = FORAGE_ANY)
+/mob/living/human/proc/forage(focus = FORAGE_ANY, seed_type = null)
 	if (!map || !map.foraging_active())
 		to_chat(src, SPAN_WARNING("Foraging is not available on this map."))
 		return FALSE
@@ -379,8 +409,10 @@
 	if (!foraging_available(T))
 		to_chat(src, SPAN_NOTICE("This patch has already been picked clean."))
 		return FALSE
-	if (!foraging_offers(T, focus))
-		to_chat(src, SPAN_NOTICE("You will not find [focus] on this ground [season == SEASON_WINTER ? "in winter" : "here"]."))
+	var/obj/item/stack/farming/seeds/requested = ispath(seed_type, /obj/item/stack/farming/seeds) ? seed_type : null
+	var/search_for = requested ? initial(requested.name) : focus
+	if (!foraging_offers(T, focus, seed_type))
+		to_chat(src, SPAN_NOTICE("You will not find [search_for] on this ground [season == SEASON_WINTER ? "in winter" : "here"]."))
 		return FALSE
 	if (!T.sifting_identity)
 		T.sifting_identity = new /datum
@@ -388,12 +420,12 @@
 	var/epoch = persistence_admission_identity
 	if (!foraging_persistence_ready(epoch))
 		return FALSE
-	to_chat(src, SPAN_NOTICE("You begin searching the ground[focus == FORAGE_ANY ? "" : " for [focus]"]. Moving or changing your held item cancels the search."))
+	to_chat(src, SPAN_NOTICE("You begin searching the ground[focus == FORAGE_ANY ? "" : " for [search_for]"]. Moving or changing your held item cancels the search."))
 	if (!foraging_wait(foraging_search_time(T), T))
 		return FALSE
 	if (QDELETED(src) || !foraging_connected() || !map || !map.foraging_active() || loc != T || T.sifting_identity != terrain_identity || incapacitated(INCAPACITATION_DEFAULT) || !foraging_site(T) || !foraging_persistence_ready(epoch))
 		return FALSE
-	var/obj/item/found = foraging_commit(T, epoch, focus)
+	var/obj/item/found = foraging_commit(T, epoch, focus, seed_type)
 	if (!found)
 		to_chat(src, SPAN_NOTICE("Nothing remains to collect here."))
 		return FALSE
@@ -406,10 +438,10 @@
 // costs one shared unit. Concurrent completions recheck the current stock here.
 // Returns the found type (stacks may merge into one already there), or null.
 /// Takes a find from the patch at T for the focus and returns it, or null when nothing can be taken.
-/proc/foraging_commit(turf/T, expected_identity, focus = FORAGE_ANY)
+/proc/foraging_commit(turf/T, expected_identity, focus = FORAGE_ANY, seed_type = null)
 	if (!map || !map.foraging_active() || !foraging_site(T) || !foraging_persistence_ready(expected_identity))
 		return null
-	if (!foraging_offers(T, focus))
+	if (!foraging_offers(T, focus, seed_type))
 		return null
 	var/turf/anchor = foraging_anchor(T)
 	var/record = foraging_record(anchor)
@@ -421,7 +453,7 @@
 		C.settle(now)
 		if (C.remaining <= 0)
 			return null
-	var/output = foraging_roll(T, focus)
+	var/output = !isnull(seed_type) ? seed_type : foraging_roll(T, focus)
 	if (!output)
 		return null
 	if (!C)

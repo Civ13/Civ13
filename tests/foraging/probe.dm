@@ -39,6 +39,8 @@
 			persistence_admission_identity = new /datum
 		if ("save_running")
 			persistence_save_in_progress = TRUE
+		if ("winter")
+			season = "WINTER"
 		if ("step_away")
 			loc = locate(T.x + 1, T.y, T.z)
 		if ("terrain")
@@ -205,6 +207,34 @@ var/foraging_runtime_error = FALSE
 		foraging_check(map.foraging_active() && U.forage(), "Persistence turns foraging on")
 		map.persistence = FALSE
 		foraging_check(foraging_count(locate(35, 35, 1)) == 1, "single unit per search")
+
+		// First-seed selection uses the real site, timer, and stock payment.
+		map.foraging_enabled = TRUE
+		season = "SPRING"
+		var/turf/seed_site = locate(11, 27, 1)
+		U.loc = seed_site
+		var/flax = /obj/item/stack/farming/seeds/flax
+		var/rice = /obj/item/stack/farming/seeds/rice
+		var/list/choices = U.foraging_seed_options(seed_site)
+		var/has_flax = FALSE
+		var/has_rice = FALSE
+		for (var/list/choice in choices)
+			if (choice["value"] == flax && choice["name"] == "Flax seeds")
+				has_flax = TRUE
+			if (choice["value"] == rice)
+				has_rice = TRUE
+		foraging_check(has_flax && !has_rice && foraging_available(seed_site) == 4 && !foraging_count(seed_site), "picker lists local flax, not rice, without spending stock")
+		before = U.waits
+		foraging_check(!U.forage("seeds", rice) && !U.forage("seeds", /obj/item/stack/material/stone) && !U.forage("anything", flax) && U.waits == before, "invalid targets refuse before the wait")
+		U.wait_mode = "cancel"
+		foraging_check(!U.forage("seeds", flax) && foraging_available(seed_site) == 4 && !foraging_count(seed_site), "cancelled targeted search spends nothing")
+		U.wait_mode = "winter"
+		foraging_check(!U.forage("seeds", flax) && foraging_available(seed_site) == 4 && !foraging_count(seed_site), "winter during wait invalidates the seed without spending stock")
+		foraging_check(!U.foraging_seed_options(seed_site).len, "winter picker has no targets")
+		season = "SPRING"
+		U.wait_mode = "complete"
+		foraging_check(U.forage("seeds", flax) && foraging_count(seed_site, flax) == 1 && foraging_count(seed_site) == 1 && foraging_available(seed_site) == 3, "targeted search guarantees one flax seed for one shared stock unit")
+		foraging_check(U.forage("seeds", flax) && U.forage("seeds", flax) && U.forage("seeds", flax) && foraging_count(seed_site, flax) == 4 && !U.foraging_seed_options(seed_site).len && !U.forage("seeds", flax), "targeted search stops when the existing patch is exhausted")
 
 		// Phases 3 and 4: what each focus finds, seasons, time and the panel.
 		map.foraging_enabled = TRUE

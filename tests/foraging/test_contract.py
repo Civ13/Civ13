@@ -11,7 +11,11 @@ class ForagingContract(unittest.TestCase):
         self.assertIn('return foraging_enabled || persistence', SOURCE)
         # Every gate goes through the one availability rule.
         self.assertNotIn('map.foraging_enabled', SOURCE)
-        self.assertEqual(SOURCE.count('map.foraging_active()'), 4)
+        for proc in ('foraging_show_panel()', 'forage_pick_seed()',
+                     'forage(focus = FORAGE_ANY, seed_type = null)',
+                     'foraging_commit(turf/T, expected_identity, focus = FORAGE_ANY, seed_type = null)'):
+            body = SOURCE.split(f'/proc/{proc}', 1)[1].split('\n/', 1)[0]
+            self.assertIn('!map.foraging_active()', body)
     def test_sparse_and_saved(self):
         self.assertIn('saved |= "remaining"', SOURCE)
         self.assertIn('for (var/obj/foraging_cell/C in anchor)', SOURCE)
@@ -23,7 +27,7 @@ class ForagingContract(unittest.TestCase):
             self.assertIn(name, SOURCE)
         self.assertIn('!foraging_persistence_ready(epoch)', SOURCE)
     def test_one_unit_and_no_reroll_preview(self):
-        commit = SOURCE.split('/proc/foraging_commit(turf/T, expected_identity, focus = FORAGE_ANY)')[1]
+        commit = SOURCE.split('/proc/foraging_commit(turf/T, expected_identity, focus = FORAGE_ANY, seed_type = null)')[1]
         # The roll happens before the debit but can never skip it: a null roll returns first.
         self.assertLess(commit.index('foraging_roll(T, focus)'), commit.index('C.remaining--'))
         self.assertLess(commit.index('C.remaining--'), commit.index('new output(T, 1)'))
