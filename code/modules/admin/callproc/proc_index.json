@@ -7488,6 +7488,7 @@
 "/obj/item/weapon/reagent_containers/food/snacks:dish_quality": ["", "Returns the dish's quality from its seasonings and garnish."],
 "/obj/item/weapon/reagent_containers/food/snacks:dish_seasoning_flags": ["", "Returns the flags of the seasonings applied to this dish."],
 "/obj/item/weapon/reagent_containers/food/snacks:fill_food_slice": ["obj/item/weapon/reagent_containers/food/snacks/slice, portion_volume", "Moves portion_volume of reagents from the food into slice."],
+"/obj/item/weapon/reagent_containers/food/snacks:flour_into_schnitzel": ["mob/user", "Turns this cutlet into a raw schnitzel for user. Returns TRUE when user held a container to flour it from."],
 "/obj/item/weapon/reagent_containers/food/snacks:is_predator_bait": ["", "Returns TRUE when this food can lure predators, such as meat."],
 "/obj/item/weapon/reagent_containers/food/snacks:is_sliceable": ["", "Returns TRUE when the food can be sliced."],
 "/obj/item/weapon/reagent_containers/food/snacks:lure_starving_predators": ["mob/living/human/thrower", "Lures nearby hungry predators toward this food thrown by thrower. Returns how many were lured."],

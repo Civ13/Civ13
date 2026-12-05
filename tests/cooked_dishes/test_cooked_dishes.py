@@ -111,6 +111,11 @@ class CookedDishSourceTests(unittest.TestCase):
         self.assertIn('#undef ELECTRIC_COOKER_POWER', cookers)
         self.assertIn('#include "code\\game\\objects\\structures\\kitchen\\electric_cookers.dm"', read(ROOT / 'civ13.dme'))
 
+    def test_raw_cutlet_makes_schnitzel(self):
+        snacks = read(ROOT / 'code/modules/reagents/reagent_containers/food/snacks.dm')
+        self.assertIn('/obj/item/weapon/reagent_containers/food/snacks/rawcutlet/attack_self(mob/user)\n\tif (flour_into_schnitzel(user))', snacks)
+        self.assertIn('new /datum/station_dish("griddle", /obj/item/weapon/reagent_containers/food/snacks/rawschnitzel,', self.source)
+
     def test_dishes_count_as_roasted(self):
         base = dish_blocks(self.source)['/obj/item/weapon/reagent_containers/food/snacks/cooked_dish']
         self.assertEqual(base.get('roasted'), 'TRUE')
