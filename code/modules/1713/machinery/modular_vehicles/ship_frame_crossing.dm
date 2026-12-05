@@ -106,7 +106,11 @@
 /proc/ship_frame_crossing_clear(list/record, turf/pivot)
 	if (!istype(pivot) || !islist(record) || !islist(record["nodes"]))
 		return FALSE
-	for (var/list/O in ship_frame_crossing_offsets(record))
+	return ship_frame_crossing_offsets_clear(ship_frame_crossing_offsets(record), pivot)
+
+/// Returns TRUE when a frame ship footprint fits on open water around pivot.
+/proc/ship_frame_crossing_offsets_clear(list/offsets, turf/pivot)
+	for (var/list/O in offsets)
 		var/turf/T = locate(pivot.x + O[1], pivot.y + O[2], pivot.z)
 		if (!T || !sea_crossing_water(T))
 			return FALSE
@@ -121,8 +125,13 @@
 /proc/ship_frame_crossing_anchorage(list/V, from)
 	if (!islist(V) || !islist(V["sea"]) || !istext(from))
 		return null
-	var/turf/P = sea_edge_anchorage(ship_frame_crossing_offsets(V["record"]), V["sea"], from)
-	return ship_frame_crossing_clear(V["record"], P) ? P : null
+	var/list/record = V["record"]
+	if (!islist(record) || !islist(record["nodes"]))
+		return null
+	var/list/offsets = ship_frame_crossing_offsets(record)
+	if (!offsets.len)
+		return null
+	return sea_edge_anchorage(offsets, V["sea"], from, frame_ship = TRUE)
 
 // The helmsman back at her wheel on arrival.
 /// Puts H at the wheel of frame ship A.

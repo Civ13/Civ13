@@ -551,6 +551,17 @@ The fixture is sand ashore (x 1-10) and deep sea beyond, with the boathouse at 1
 - **Taking out:** a rock or another boat in her tiles keeps a boat in; the Teal comes back on the same six tiles with her cargo where it lay and is a boat afloat again; the submarine comes back with her name, battery and all 15 hull frames; the outrigger comes back where it lay.
 - **Wrench:** an office with boats stored does not turn; an empty one turns its slip to the next corner clockwise.
 
+## Frame-built boats between regions (`frame_ship_crossing_probe.dm`)
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/naval_carrier/frame_ship_crossing_probe.dm
+```
+
+Exercises frame ships, landing craft and surfaced submarine records. The
+frame-ship case runs the arrival path with loose cargo on the preferred spot
+and checks that it rebuilds the boat at a different spot, keeps its gear and
+cargo, and leaves the blocking item where it was.
+
 ## Ships between worlds (`crossing_probe.dm`)
 
 ```powershell
