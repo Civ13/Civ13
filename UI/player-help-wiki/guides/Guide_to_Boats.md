@@ -324,6 +324,10 @@ A modular ship glides smoothly over the water with everyone and everything aboar
 - Explosions can break or destroy masts. A ship with a broken mast, or a mast without a sail, won't sail.
 - A ship that cannot sail can be **towed** by another modular ship: line her up behind the towing ship, facing the same way and within 2 tiles, and use a **rope** on her. See [Towing](Guide_to_Tanks.md#towing).
 
+### Sailing a modular ship to another land
+
+Where the sea runs on over the edge of the map into another land or ocean (see [Sailing between the continents](#sailing-between-the-continents)), a modular ship sails on over it. Stand at her wheel and sail her into the edge with the crew aboard. She comes out on open water off the facing edge, at the matching place along it, with you back at the wheel and the crew aboard. She keeps her name, her masts and sails as they were set, her engine and its fuel, her anchor, the crates and lockers on her deck with what they hold, and her loose deck cargo. A submarine also keeps her battery and air bank, but must **surface** first. Somebody must be at the wheel, or she stops at the edge. A modular ship cannot be put into vehicle storage; keep her in a boathouse.
+
 ## Submarines
 
 A submarine is a steel boat that can dive under the open ocean. On the surface it handles like any engine-driven [modular ship](#modular-ships). Submerged, it travels on the dark water under the sea, where ships on the surface can't see it.
