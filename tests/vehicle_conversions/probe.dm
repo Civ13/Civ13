@@ -2,7 +2,7 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 10
+	maxx = 14
 	maxy = 10
 	maxz = 1
 	turf = /turf
@@ -91,7 +91,7 @@ var/body_runtime_error = FALSE
 	RL.jacked = /obj/item/vehicle_jack
 	body_check(N.swap_candidate() == A, "the old car axis is offered to swap back")
 
-	// A jeep takes a gun mount on its rear row, centred across, with an open top.
+	// A jeep takes a rear gun mount on a pintle at the back, centred across, over the tailgate.
 	var/list/jf = list()
 	for (var/xy in list(list(1, 9), list(2, 9), list(1, 8), list(2, 8), list(1, 7), list(2, 7)))
 		jf += new /obj/structure/vehicleparts/frame(locate(xy[1], xy[2], 1))
@@ -101,21 +101,40 @@ var/body_runtime_error = FALSE
 	body_check(J.turret_refusal(null) == "set a gun mount beside it first", "a car with nothing beside it asks for a gun mount")
 	new /obj/structure/turret/built(locate(3, 9, 1))
 	body_check(J.turret_refusal(null) == "a car carries a gun mount, not a tank turret", "a car refuses a tank turret")
-	var/obj/structure/turret/built/gun_mount/GM = new(locate(3, 7, 1))
+	var/obj/structure/turret/built/gun_mount/rear/GM = new(locate(3, 7, 1))
 	var/obj/item/weapon/gun/projectile/automatic/stationary/MG = new /obj/item/weapon/gun/projectile/automatic/stationary/m2browning(locate(3, 8, 1))
 	new /obj/structure/bed/chair/gunner(locate(3, 8, 1))
 	body_check(!J.turret_refusal(null), "with a gun mount beside it the car can take it")
 	var/list/jrows = J.conversion_rows()
 	body_check(jrows.len == 2 && jrows[2]["label"] == "Gun mount" && jrows[2]["value"] == "None", "the window offers a gun mount on a car")
 	var/obj/structure/turret/built/F2 = J.fit_turret()
-	body_check(F2 == GM && GM.y == 7 && (GM.x == 1 || GM.x == 2), "the mount goes on the rear row")
+	body_check(F2 == GM && GM.y == 7 && (GM.x == 1 || GM.x == 2), "the rear mount goes on the rear row")
 	body_check((MG in GM.weapons) && GM.gunner_seat && !GM.lacking().len, "it takes the machine gun and the gunner's seat")
-	body_check(abs(GM.pixel_x) == 16 && GM.pixel_y == 0, "it is drawn centred across the jeep and kept on its row (offset [GM.pixel_x], [GM.pixel_y])")
+	body_check(abs(GM.pixel_x) == 16 && GM.pixel_y == -14, "it is drawn centred across the jeep and pushed back over the tailgate (offset [GM.pixel_x], [GM.pixel_y])")
 	var/obj/structure/vehicleparts/frame/rear = locate() in get_turf(GM)
-	body_check(rear && rear.noroof, "its frame is open-topped for the gunner")
-	body_check(GM.icon == MG.icon && GM.icon_state == MG.icon_state && GM.underlays.len == 1, "it is drawn as the gun on its pedestal")
+	body_check(rear && !rear.noroof && !rear.sunroof, "the rear row keeps its roof")
+	body_check(GM.icon == MG.icon && GM.icon_state == MG.icon_state && GM.underlays.len == 1, "it is drawn as the gun on its pintle clamp")
+	body_check(GM.layer > 11 && GM.layer < 11.5, "the gun draws over the roof and under roof riders (layer [GM.layer])")
 	jrows = J.conversion_rows()
 	body_check(jrows[2]["value"] == "Fitted", "the window shows the mount fitted")
+
+	// A second jeep takes a roof gun mount over a sunroof in the middle of its roof.
+	var/list/kf = list()
+	for (var/xy in list(list(12, 9), list(13, 9), list(12, 8), list(13, 8), list(12, 7), list(13, 7)))
+		kf += new /obj/structure/vehicleparts/frame(locate(xy[1], xy[2], 1))
+	var/obj/structure/vehicleparts/axis/car/K = new(locate(12, 9, 1))
+	why = K.assemble(NORTH)
+	body_check(!why, "a second jeep assembles[why ? ": [why]" : ""]")
+	var/obj/structure/turret/built/gun_mount/RM = new(locate(14, 9, 1))
+	var/obj/item/weapon/gun/projectile/automatic/stationary/MG2 = new /obj/item/weapon/gun/projectile/automatic/stationary/m2browning(locate(14, 8, 1))
+	var/obj/structure/bed/chair/gunner/GS = new(locate(14, 8, 1))
+	body_check(RM.placement == "roof" && !K.turret_refusal(null), "the car can take a roof gun mount")
+	body_check(K.fit_turret() == RM && RM.y == 8, "the roof mount goes on the middle row")
+	body_check(abs(RM.pixel_x) == 16 && RM.pixel_y == 0, "it is drawn over the middle of the roof (offset [RM.pixel_x], [RM.pixel_y])")
+	var/obj/structure/vehicleparts/frame/mid_f = locate() in get_turf(RM)
+	body_check(mid_f && !mid_f.noroof && mid_f.sunroof, "its frame keeps the roof with a sunroof cut in it")
+	body_check((MG2 in RM.weapons) && RM.gunner_seat == GS && RM.underlays.len == 1, "it carries the gun over its hatch ring")
+	body_check(vehicle_deck_hatch(mid_f), "the gunner can climb out through the sunroof")
 
 /proc/body_run()
 	try

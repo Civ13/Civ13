@@ -21,15 +21,23 @@
 //   and fitted (vehicle_turret.dm, fit_parts()). It is drawn centred on the
 //   hull (centre_turret()).
 // - Gun mount: a jeep, car or truck takes a gun mount instead, the way a
-//   technical carries its gun. The mount goes on the rear row, centred across
-//   the vehicle, with a loose emplaced machine gun and a gunner's seat beside
-//   it; that frame loses its roof so the gunner stands up through it. A heavy
-//   vehicle takes either.
+//   technical carries its gun, with a loose emplaced machine gun and a
+//   gunner's seat beside it. A roof gun mount is a ring over a sunroof cut in
+//   the middle of the roof: the gun and the gunner stand up through the
+//   hatch, and the roof stays on. A rear gun mount is a pintle clamped to the
+//   back of the vehicle, centred across it, with the gun over the tailgate.
+//   Either draws above the roof, and so does its gunner.
 // ============================================================
 
 #define VEHICLE_SWAP_TIME (20 SECONDS)
 #define VEHICLE_TURRET_TIME (10 SECONDS)
 #define VEHICLE_CONVERT_REACH 2
+// A fitted gun mount, and the gunner standing at it, draw over the roof (9.9 to 11) and under deck riders (11.5).
+#define GUN_MOUNT_LAYER 11.3
+#define GUN_MOUNT_GUNNER_LAYER 11.25
+#define GUN_MOUNT_HATCH_LAYER 11.05
+// How far a rear mount's pintle sits behind the middle of the back row, in pixels.
+#define GUN_MOUNT_REAR_PUSH 14
 
 /obj/item/vehicle_body_part/armour_plate
 	name = "armour plate"
@@ -142,14 +150,23 @@
 // ------------------------------------------------------------ gun mount
 
 /obj/structure/turret/built/gun_mount
-	name = "gun mount"
-	desc = "A steel pintle on a bolted base plate. Set it beside a jeep, car or truck with an emplaced machine gun and a gunner's seat, then fit it from the Inspect vehicle window: the gun goes on the back, centred, and the gunner stands up through an open top."
+	name = "roof gun mount"
+	desc = "A steel ring with a pintle, for a sunroof cut through the middle of a jeep's, car's or truck's roof. Set it beside the vehicle with an emplaced machine gun and a gunner's seat, then fit it from the Inspect vehicle window: the gunner stands up through the hatch and the roof stays on."
 	icon = 'icons/obj/vehicles/vehicle_maintenance.dmi'
 	icon_state = "gun_mount"
 	turret_icon = ""
+	// -8 keeps the gunner in one spot behind the gun at every heading (gunner seat update_icon() in wheels.dm).
 	gunner_x = 0
-	gunner_y = 4
+	gunner_y = -8
 	rotation_speed = 0.2
+	/// "roof": over a sunroof in the middle of the roof. "rear": on a pintle at the back.
+	var/placement = "roof"
+
+/obj/structure/turret/built/gun_mount/rear
+	name = "rear gun mount"
+	desc = "A steel pintle on a clamp that bolts to the back of a jeep, car or truck. Set it beside the vehicle with an emplaced machine gun and a gunner's seat, then fit it from the Inspect vehicle window: the gun sits over the tailgate, centred, and the gunner stands behind it."
+	icon_state = "gun_mount_rear"
+	placement = "rear"
 
 /obj/structure/turret/built/gun_mount/lacking()
 	. = list()
@@ -171,18 +188,42 @@
 /obj/structure/turret/built/gun_mount/update_icon()
 	..()
 	underlays.Cut()
+	var/fitted = !!(locate(/obj/structure/vehicleparts/frame) in loc)
+	layer = fitted ? GUN_MOUNT_LAYER : initial(layer)
 	var/obj/item/weapon/gun/projectile/automatic/stationary/G = turret_machine_gun()
 	if (!G)
-		icon = 'icons/obj/vehicles/vehicle_maintenance.dmi'
-		icon_state = "gun_mount"
+		icon = initial(icon)
+		icon_state = initial(icon_state)
 		return
-	// The gun on its pedestal.
+	// The gun on its mount: a hatch ring on the roof, or a pintle clamp on the back.
+	// The mount turns with the vehicle, not the gun, so each heading has its own one-way state.
 	icon = G.icon
 	icon_state = G.icon_state
-	underlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="gun_mount")
+	var/obj/structure/vehicleparts/frame/F = locate() in loc
+	var/heading = lowertext(dir2text(F ? F.dir : SOUTH))
+	if (placement == "roof")
+		underlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="sunroof_ring_[heading]", layer=fitted ? GUN_MOUNT_HATCH_LAYER : FLOAT_LAYER)
+	else
+		underlays += image(icon='icons/obj/vehicles/vehicle_maintenance.dmi', icon_state="gun_mount_rear_[heading]", layer=fitted ? GUN_MOUNT_HATCH_LAYER : FLOAT_LAYER)
 
-/// Returns the rear frame nearest the vehicle's centre line, where a gun mount goes.
-/obj/structure/vehicleparts/axis/proc/mount_frame()
+// The gunner stands at the mount, over the roof: raised while seated, put back when they leave.
+/mob/living/human/var/tmp/gun_mount_old_layer = null
+
+/obj/structure/turret/built/gun_mount/gunner_seat_changed(mob/living/seated, mob/living/left)
+	var/mob/living/human/H = left
+	if (istype(H) && !isnull(H.gun_mount_old_layer))
+		H.layer = H.gun_mount_old_layer
+		H.gun_mount_old_layer = null
+	H = seated
+	if (istype(H) && (locate(/obj/structure/vehicleparts/frame) in loc))
+		if (isnull(H.gun_mount_old_layer))
+			H.gun_mount_old_layer = H.layer
+		H.layer = GUN_MOUNT_GUNNER_LAYER
+
+/// Returns the frame a gun mount goes on: the middle frame for a roof mount, else the rear frame nearest the centre line.
+/obj/structure/vehicleparts/axis/proc/mount_frame(placement = "rear")
+	if (placement == "roof")
+		return middle_frame()
 	var/across = (dir == EAST || dir == WEST)
 	var/sum = 0
 	var/n = 0
@@ -291,7 +332,8 @@
 	var/obj/structure/turret/built/B = fitted_turret()
 	if (!B)
 		B = loose_turret()
-		var/obj/structure/vehicleparts/frame/M = istype(B, /obj/structure/turret/built/gun_mount) ? mount_frame() : middle_frame()
+		var/obj/structure/turret/built/gun_mount/GM = B
+		var/obj/structure/vehicleparts/frame/M = istype(GM) ? mount_frame(GM.placement) : middle_frame()
 		if (!B || !M)
 			return null
 		B.forceMove(get_turf(M))
@@ -308,18 +350,26 @@
 			break
 	fit_parts()
 	B.fit()
-	centre_turret(B, mount)
-	if (mount)
-		// The gunner stands up through an open top.
+	if (!mount)
+		centre_turret(B)
+		return B
+	var/obj/structure/turret/built/gun_mount/GM = B
+	if (GM.placement == "roof")
+		// A hatch through the roof: the gunner can climb out onto it too (vehicle_decks.dm).
+		centre_turret(B)
 		var/obj/structure/vehicleparts/frame/F = locate(/obj/structure/vehicleparts/frame) in T
-		if (F && !F.noroof)
-			F.noroof = TRUE
-			F.update_icon()
+		if (F)
+			F.sunroof = TRUE
+	else
+		centre_turret(B, TRUE, GUN_MOUNT_REAR_PUSH)
+	if (GM.gunner_seat && GM.gunner_seat.buckled_mob)
+		GM.gunner_seat_changed(GM.gunner_seat.buckled_mob)
 	return B
 
 /// Offsets turret B so it draws over the middle of the hull, not over the one frame it stands on.
-/// across_only keeps a gun mount on its own row, centred only across the vehicle.
-/obj/structure/vehicleparts/axis/proc/centre_turret(obj/structure/turret/B, across_only = FALSE)
+/// across_only keeps a gun mount on its own row, centred only across the vehicle;
+/// rear_push then moves it that many pixels further back, over the tailgate.
+/obj/structure/vehicleparts/axis/proc/centre_turret(obj/structure/turret/B, across_only = FALSE, rear_push = 0)
 	var/turf/T = get_turf(B)
 	var/sx = 0
 	var/sy = 0
@@ -338,6 +388,9 @@
 			wx = 0
 		else
 			wy = 0
+	if (rear_push)
+		wx -= ((dir & EAST) ? 1 : ((dir & WEST) ? -1 : 0)) * rear_push
+		wy -= ((dir & NORTH) ? 1 : ((dir & SOUTH) ? -1 : 0)) * rear_push
 	// turret_x and turret_y are kept as the vehicle faces south (turret.dm update_dir()).
 	switch (dir)
 		if (NORTH)
@@ -388,3 +441,7 @@
 #undef VEHICLE_SWAP_TIME
 #undef VEHICLE_TURRET_TIME
 #undef VEHICLE_CONVERT_REACH
+#undef GUN_MOUNT_LAYER
+#undef GUN_MOUNT_GUNNER_LAYER
+#undef GUN_MOUNT_HATCH_LAYER
+#undef GUN_MOUNT_REAR_PUSH

@@ -15,11 +15,16 @@ airframe_torn: torn skin with the ribs showing, holes and soot),
 canopy_cracked (a crack star for cockpit glass, centred on the tile) and
 the broken stopped propellers prop_broken, twin_prop_left_broken and
 twin_prop_right_broken, drawn INSTEAD of "prop", "twin_prop_left" and
-"twin_prop_right" of lightplane.dmi. The last state is gun_mount, a loose
-vehicle gun mount with no gun in it: a short steel pintle post on a round
-base plate with six bolts, and a swivel cradle (an empty U-shaped yoke with
-its two trunnion pin holes) on top, in the steel greys of armour_plate and
-the jacks.
+"twin_prop_right" of lightplane.dmi. Vehicle gun mounts come last, in the
+steel greys of armour_plate and the jacks: two loose items with no gun in
+them (gun_mount, the roof mount: a bolted hatch ring with a short pintle
+post and an empty swivel cradle; gun_mount_rear, the same post and cradle
+on a screw clamp) and the two fitted mounts drawn under the emplaced gun,
+seen from straight above, one state for each heading of the vehicle
+(sunroof_ring_north/south/east/west: a raised ring round a dark sunroof
+opening, lid open toward the vehicle's front; gun_mount_rear_north/south/
+east/west: a clamp bar on the rear roof edge with a half-round shelf hung
+off the back).
 
 Every pixel is placed by this script (Pillow only) from the palette of the
 car states of icons/obj/vehicles/vehicleparts.dmi: the body greys of c_wall /
@@ -842,40 +847,13 @@ def armour_plate():
     return f.outline(B_DK)
 
 
-def gun_mount():
-    """Loose vehicle gun mount, seen from above and a little from the front
-    like armour_plate: a round base plate with six bolts, a short pintle
-    post standing on a collar in its middle, and on the post a swivel
-    cradle - an empty U-shaped yoke with a trunnion pin hole in each arm."""
-    f = Frame()
-    cx, cy = 15.5, 21.5
-    for y in range(32):                       # base plate, a disc seen at a slant
-        for x in range(32):
-            d = ((x - cx) / 10.6) ** 2 + ((y - cy) / 6.2) ** 2
-            if d < 1.0:
-                c = B_IN if (x - cx) * 0.6 + (y - cy) < 1 else B_MD
-                if d > 0.80:                  # bevel: lit far-left rim, shaded near-right
-                    c = B_LI if (x - cx) * 0.6 + (y - cy) < -1 else B_OL
-                f.put(x, y, c)
-    for x in range(6, 26):                    # the plate's thickness, along its near edge
-        y = max(p[1] for p in f.px if p[0] == x)
-        if y > 23:
-            f.put(x, y + 1, B_FA if x < 17 else B_MD)
-    f.hline(11, 14, 16, B_GL)                 # glint on the far rim
-    for (x, y) in ((8, 21), (11, 18), (19, 18), (22, 21), (11, 25), (19, 25)):
-        f.put(x, y, B_GL)                     # bolts, heads catching the light
-        f.put(x + 1, y, B_DK)
-        f.put(x, y + 1, B_DK)
-        f.put(x + 1, y + 1, B_DK)
-    f.rect(12, 20, 19, 22, B_FA)              # collar round the foot of the post
-    f.hline(12, 19, 20, B_LI)
-    f.hline(12, 19, 23, B_OL)
-    f.pts(B_OL, (12, 22), (19, 22))
-    f.pts(B_OL, (20, 22), (20, 23), (21, 23), (22, 24), (21, 24), (20, 24))  # its shadow on the plate
-    f.rect(14, 11, 17, 21, B_FA)              # pintle post: lit left, shaded right
-    f.vline(14, 11, 21, B_GL)
-    f.vline(15, 11, 21, B_LI)
-    f.vline(17, 11, 21, B_MD)
+def pintle(f, foot):
+    """A short pintle post from row 11 down to row foot, and on it a swivel
+    cradle: an empty U-shaped yoke with a trunnion pin hole in each arm."""
+    f.rect(14, 11, 17, foot, B_FA)            # post: lit left, shaded right
+    f.vline(14, 11, foot, B_GL)
+    f.vline(15, 11, foot, B_LI)
+    f.vline(17, 11, foot, B_MD)
     f.hline(14, 17, 14, B_OL)                 # swivel joint
     f.hline(14, 17, 15, B_IN)
     f.pts(B_GL, (14, 15))
@@ -891,7 +869,195 @@ def gun_mount():
     f.hline(12, 19, 8, B_DK)                  # empty seat of the cradle
     f.pts(B_DK, (15, 10), (16, 10))           # head of the pivot bolt
     f.put(15, 9, B_GL)
+
+
+def gun_mount():
+    """Loose roof gun mount, seen from above and a little from the front
+    like armour_plate: the steel hatch ring that goes round a sunroof, lying
+    on the ground (the ground shows through it), bolted all round, with a
+    short pintle post and its empty swivel cradle standing on a lug at the
+    far side of the ring."""
+    f = Frame()
+    cx, cy = 15.5, 22.0
+    hole = set()
+    for y in range(32):                       # the ring, an annulus seen at a slant
+        for x in range(32):
+            d = ((x - cx) / 13.2) ** 2 + ((y - cy) / 7.4) ** 2
+            i = ((x - cx) / 8.6) ** 2 + ((y - cy) / 3.9) ** 2
+            if i < 1.0:
+                hole.add((x, y))
+            elif d < 1.0:
+                far = (x - cx) * 0.6 + (y - cy) < 0
+                c = B_FA if far else B_IN
+                if d > 0.84:                  # outer bevel: lit far-left rim, shaded near-right
+                    c = B_LI if (x - cx) * 0.6 + (y - cy) < -1 else B_OL
+                f.put(x, y, c)
+    for (x, y) in sorted(hole):               # the ring's inner wall: dark at the far side, lit near
+        if (x, y - 1) not in hole:
+            f.put(x, y, B_DK)
+        elif (x, y - 2) not in hole and 9 < x < 22:
+            f.put(x, y, B_OL)
+        elif (x, y + 1) not in hole:
+            f.put(x, y, B_GL if x < 16 else B_LI)
+    for x in range(3, 29):                    # the ring's thickness, along its near edge
+        y = max(p[1] for p in f.px if p[0] == x)
+        if y > 24:
+            f.put(x, y + 1, B_FA if x < 17 else B_MD)
+    f.hline(8, 12, 16, B_GL)                  # glint on the far rim
+    for (x, y) in ((4, 21), (8, 26), (22, 26), (26, 21), (22, 17), (8, 17)):
+        f.put(x, y, B_GL)                     # bolts, heads catching the light
+        f.put(x + 1, y, B_DK)
+        f.put(x, y + 1, B_DK)
+        f.put(x + 1, y + 1, B_DK)
+    f.rect(12, 15, 19, 17, B_FA)              # lug on the far rim, the foot of the post
+    f.hline(12, 19, 15, B_LI)
+    f.hline(12, 19, 18, B_OL)
+    f.pts(B_OL, (12, 17), (19, 17))
+    f.pts(B_OL, (20, 17), (20, 18), (21, 18))  # its shadow on the ring
+    pintle(f, 16)
     return f.outline(B_DK)
+
+
+def gun_mount_rear():
+    """Loose rear gun mount, seen from the side: the same pintle post and
+    empty cradle on a bolt-on screw clamp - a C-shaped jaw, open to the
+    right, with a clamp screw, its pad and a T handle."""
+    f = Frame()
+    f.rect(6, 18, 25, 21, B_FA)               # upper jaw, the shelf the post stands on
+    f.hline(6, 25, 18, B_GL)
+    f.hline(7, 25, 19, B_LI)
+    f.hline(10, 25, 21, B_MD)
+    f.rect(6, 19, 9, 28, B_FA)                # spine
+    f.vline(6, 19, 28, B_LI)
+    f.vline(9, 22, 25, B_MD)
+    f.rect(6, 26, 22, 28, B_IN)               # lower jaw
+    f.hline(10, 22, 26, B_FA)
+    f.hline(6, 22, 28, B_MD)
+    f.pts(B_DK, (7, 20), (7, 27))             # rivets at the corners of the C
+    f.pts(B_GL, (8, 20), (8, 27))
+    for (x, y) in ((21, 19), (24, 19)):       # bolt heads on the shelf
+        f.put(x, y, B_DK)
+        f.put(x, y + 1, B_GL)
+    f.rect(18, 23, 19, 30, B_IN)              # clamp screw, threaded
+    for y in (23, 25, 29):
+        f.hline(18, 19, y, B_OL)
+    f.vline(18, 24, 24, B_GL)
+    f.rect(16, 22, 21, 22, B_LI)              # its pad, under the upper jaw's grip
+    f.rect(15, 30, 22, 30, B_FA)              # T handle
+    f.pts(B_GL, (15, 30), (16, 30))
+    f.pts(B_MD, (22, 30))
+    f.rect(12, 16, 19, 17, B_FA)              # collar round the foot of the post
+    f.hline(12, 19, 16, B_LI)
+    f.pts(B_OL, (12, 17), (19, 17))
+    pintle(f, 16)
+    return f.outline(B_DK)
+
+
+def bevel(f, lit, shade):
+    """Light a flat shape seen from above from the upper left: its edge
+    pixels facing up or left take lit, those facing down or right shade."""
+    px = set(f.px)
+    for (x, y) in px:
+        if (x, y - 1) not in px or (x - 1, y) not in px:
+            f.put(x, y, lit)
+        elif (x, y + 1) not in px or (x + 1, y) not in px:
+            f.put(x, y, shade)
+    return f
+
+
+def turned_point(x, y, facing):
+    """One pixel of a north-facing frame, as turn() moves it."""
+    return {'S': (31 - x, 31 - y), 'E': (31 - y, x), 'W': (y, 31 - x)}.get(facing, (x, y))
+
+
+def sunroof_ring(facing):
+    """Fitted roof gun mount, seen from straight above on the vehicle's
+    roof and centred on the tile: a raised steel ring with rounded corners
+    round a square sunroof, the opening dark so a gunner reads as standing
+    up through it, and the hatch lid swung up and open toward the vehicle's
+    front, standing on two hinges at that edge of the ring. facing is the
+    vehicle's heading; the light stays upper left whichever way it faces."""
+    ring = Frame()
+    for y in range(5, 27):
+        for x in range(5, 27):
+            if (x in (5, 26)) and (y in (5, 26)):
+                continue                      # rounded corners
+            if not (8 <= x <= 23 and 8 <= y <= 23):
+                ring.put(x, y, B_FA)
+    bevel(ring, B_GL, B_MD)
+    for (x, y) in ((6, 6), (25, 6), (6, 25), (25, 25)):
+        ring.put(x, y, B_FA)
+    ring.outline(B_DK)                        # also rims the opening
+    f = Frame()
+    f.rect(8, 8, 23, 23, BLACK)               # the opening
+    f.hline(9, 23, 8, R[0])                   # deep shadow under the lit side of the ring
+    f.vline(8, 8, 23, R[0])
+    f.hline(10, 22, 23, B_DK)                 # the far wall of the cut catches a little light
+    f.vline(23, 10, 22, B_DK)
+    f.over(ring)
+    lid = Frame()                             # the lid on edge, drawn for a north heading
+    lid.rect(6, 1, 25, 3, B_FA)
+    for (x, y) in ((9, 4), (10, 4), (21, 4), (22, 4)):
+        lid.put(x, y, B_OL)                   # hinge knuckles on the ring
+    lid = turn(lid, facing)
+    bevel(lid, B_GL, B_MD)
+    for (x, y) in ((9, 4), (10, 4), (21, 4), (22, 4)):
+        lid.put(*turned_point(x, y, facing), B_OL)
+    for (x, y) in ((14, 2), (15, 2), (16, 2), (17, 2)):
+        lid.put(*turned_point(x, y, facing), B_DK)   # grab handle
+    lid.outline(B_DK)
+    for p, c in lid.px.items():               # the lid's outline does not cut into the ring's lit rim
+        if c[:3] != B_DK or p not in f.px:
+            f.px[p] = c
+    for (x, y) in ((9, 4), (10, 4), (21, 4), (22, 4)):
+        f.put(*turned_point(x, y, facing), B_OL)
+    return f
+
+
+def gun_mount_rear_fitted(facing):
+    """Fitted rear gun mount, seen from straight above. The gun's tile is
+    centred two pixels inside the vehicle's back edge (GUN_MOUNT_REAR_PUSH
+    in vehicle_conversions.dm), so for a north heading the edge runs under
+    rows 17/18: a clamp bar bolted across the last pixels of the roof, and
+    behind it, hung off the back, a half-round steel shelf with the pintle
+    socket in it, where the gun's own tripod stands. facing is the
+    vehicle's heading; the light stays upper left whichever way it faces."""
+    shelf = Frame()
+    for y in range(18, 32):                   # the shelf, behind the edge
+        for x in range(32):
+            if ((x - 15.5) / 12.6) ** 2 + ((y - 17.5) / 13.4) ** 2 < 1.0:
+                shelf.put(x, y, B_MD)
+    bar = Frame()
+    bar.rect(4, 12, 27, 17, B_FA)             # the clamp bar, on the roof
+    shelf, bar = turn(shelf, facing), turn(bar, facing)
+    bevel(shelf, B_IN, B_OL)
+    bevel(bar, B_GL, B_IN)
+    f = Frame()
+    f.over(shelf)
+    for (x, y) in [(x, y) for y in range(20, 30, 2) for x in range(5 + (y // 2) % 2 * 2, 27, 4)]:
+        p = turned_point(x, y, facing)        # tread plate
+        if p in shelf.px and shelf.px[p][:3] == B_MD:
+            f.put(p[0], p[1], B_IN)
+    for y in range(19, 24):                   # pintle socket: a collar with a dark bore
+        for x in range(13, 19):
+            if (x in (13, 18)) and (y in (19, 23)):
+                continue
+            p = turned_point(x, y, facing)
+            f.put(p[0], p[1], B_DK if (14 <= x <= 17 and 20 <= y <= 22) else B_LI)
+    f.outline(B_DK)
+    bar.outline(B_DK)
+    f.over(bar)
+    for x in (6, 11, 20, 25):                 # bolts through the bar into the roof edge
+        p = turned_point(x, 14, facing)
+        f.put(p[0], p[1], B_DK)
+        f.put(p[0] + 1, p[1] + 1, B_GL)
+        f.put(p[0] + 1, p[1], B_OL)
+        f.put(p[0], p[1] + 1, B_OL)
+    for x in (9, 22):                         # two gussets from the bar down onto the shelf
+        for y in (18, 19):
+            p = turned_point(x, y, facing)
+            f.put(p[0], p[1], B_LI)
+    return f
 
 
 # --------------------------------------------------- aircraft maintenance
@@ -1289,6 +1455,15 @@ def states():
         'twin_prop_left_broken': prop_state(TWIN_PROP),
         'twin_prop_right_broken': prop_state(TWIN_PROP, True),
         'gun_mount': ([gun_mount()], 1),
+        'gun_mount_rear': ([gun_mount_rear()], 1),
+        'sunroof_ring_north': ([sunroof_ring('N')], 1),
+        'sunroof_ring_south': ([sunroof_ring('S')], 1),
+        'sunroof_ring_east': ([sunroof_ring('E')], 1),
+        'sunroof_ring_west': ([sunroof_ring('W')], 1),
+        'gun_mount_rear_north': ([gun_mount_rear_fitted('N')], 1),
+        'gun_mount_rear_south': ([gun_mount_rear_fitted('S')], 1),
+        'gun_mount_rear_east': ([gun_mount_rear_fitted('E')], 1),
+        'gun_mount_rear_west': ([gun_mount_rear_fitted('W')], 1),
     }
 
 

@@ -2383,6 +2383,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/cannon/modern/tank" = "mechanized_war",
 		"/obj/structure/turret/built" = "mechanized_war",
 		"/obj/structure/turret/built/gun_mount" = "automobiles",
+		"/obj/structure/turret/built/gun_mount/rear" = "automobiles",
 		"/obj/item/vehicle_body_part/armour_plate" = "mechanized_war",
 		"/obj/item/aircraft_blades" = "powered_flight",
 		"/obj/item/aircraft_blades/rotor" = "rotorcraft",
