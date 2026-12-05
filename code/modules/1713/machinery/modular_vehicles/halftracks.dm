@@ -69,17 +69,21 @@
 		return 1
 	var/count = 0
 	var/soft = 0
+	var/total = 0
 	for (var/obj/structure/vehicleparts/movement/MV in wheels)
 		var/turf/T = get_turf(MV)
 		if (!T)
 			continue
 		count++
-		if (T.vehicle_soft_ground())
+		var/is_soft = T.vehicle_soft_ground()
+		if (is_soft)
 			soft++
+		// Snow chains and mud tyres change a wheel's share (vehicle_wheel_upgrades.dm).
+		total += MV.upgrade_ground_factor(T, is_soft ? WHEELS_SOFT_FACTOR : 1)
 	var/share = count ? soft / count : 0
 	if (gear == "halftrack")
 		return HALFTRACK_FIRM_FACTOR + (HALFTRACK_SOFT_FACTOR - HALFTRACK_FIRM_FACTOR) * share
-	return 1 + (WHEELS_SOFT_FACTOR - 1) * share
+	return count ? total / count : 1
 
 // Plain words for examine.
 /// Returns a description of how the vehicle's running gear handles terrain, or null.
