@@ -151,6 +151,7 @@ var/global/list/divine_invocation_names = list(
 	divine_slot_spent = FALSE
 	arcane_rested()
 	taboo_rested() // taboo_thresholds.dm
+	pantheon_rested() // pantheon.dm
 
 /mob/living/human/proc/divine_focus()
 	var/obj/item/I = get_active_hand()
