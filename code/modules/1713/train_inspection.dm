@@ -276,22 +276,6 @@
 				return why
 	return null
 
-/// Walks the worker onto tile T. Returns TRUE when they stand on it.
-/datum/vehicle_jobs/train/proc/reach_tile(turf/T)
-	if (!worker || !T)
-		return FALSE
-	if (get_turf(worker) == T)
-		return TRUE
-	if (!worker.click_route_to(T) || !worker.click_route)
-		return get_turf(worker) == T
-	var/datum/click_route/R = worker.click_route
-	var/until = world.time + 300
-	while (!stopped && R && !R.done && world.time < until && worker)
-		sleep(5)
-	if (R && !R.done)
-		worker.click_route_cancel()
-	return worker && get_turf(worker) == T
-
 /datum/vehicle_jobs/train/do_job(list/job)
 	var/lack = missing(job)
 	if (lack)

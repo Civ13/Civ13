@@ -2104,6 +2104,7 @@
 #include "code\modules\naval\hull_davits.dm"
 #include "code\modules\naval\hull_drives.dm"
 #include "code\modules\naval\hull_duties.dm"
+#include "code\modules\naval\hull_inspection.dm"
 #include "code\modules\naval\hull_ledger.dm"
 #include "code\modules\naval\hull_depth.dm"
 #include "code\modules\naval\hull_diving.dm"
