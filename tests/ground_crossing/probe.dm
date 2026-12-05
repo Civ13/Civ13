@@ -115,16 +115,28 @@ var/ground_runtime_error = FALSE
 		destination_store.root = "data/ground_crossing_destination_keys/"
 		var/obj/structure/engine/internal/arrived_engine = A.engine
 		ground_check(arrived_engine?.key_axis == A && A.key_access(H), "positive control: the rebuilt vehicle recognizes its key when the committed record is available")
+		var/list/source_profile = source_store.load_profile(id)
+		var/old_region = shard_group.region
+		shard_group.region = "beyond"
 		vehicle_key_service.store = destination_store
 		try
 			arrived_engine?.turn_on(H)
 			ground_check(arrival_key.matches(A) && !A.key_access(H) && !arrived_engine?.on, "the same key cannot start the arrived vehicle without the destination lock record")
+			var/transfer_id = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+			var/list/proof = list("transfer_id" = transfer_id, "source" = "here", "destination" = "elsewhere", "vehicle" = id, "generation" = A.key_generation, "issued_key" = source_profile["issued_key_id"])
+			ground_check(!vehicle_key_service.accept_crossing_lock(transfer_id, proof) && !A.key_access(H), "a destination receipt for another region leaves the original key inoperable here")
+			proof["destination"] = shard_group.region
+			ground_check(vehicle_key_service.accept_crossing_lock(transfer_id, proof), "the committed arrival installs the exact lock in the fresh destination store")
+			var/list/first_install = destination_store.load_profile(id)
+			ground_check(vehicle_key_service.accept_crossing_lock(transfer_id, proof) && destination_store.load_profile(id)["revision"] == first_install["revision"], "repeated proof is idempotent on disk")
+			arrived_engine?.turn_on(H)
+			ground_check(arrived_engine?.on && A.key_access(H), "the original key starts the arriving engine using only the independent destination lock store")
 		catch (var/exception/e)
 			vehicle_key_service.store = source_store
+			shard_group.region = old_region
 			throw e
 		vehicle_key_service.store = source_store
-		arrived_engine?.turn_on(H)
-		ground_check(arrived_engine?.on, "positive control: normal ignition works again with the unchanged source store")
+		shard_group.region = old_region
 		if (arrived_engine)
 			arrived_engine.on = FALSE
 	// Crew are put aboard (the driver's seat is buckled as a plane's pilot is).

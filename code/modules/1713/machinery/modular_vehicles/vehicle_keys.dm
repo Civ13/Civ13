@@ -25,14 +25,16 @@
 	var/keyed_vehicle_id
 	var/key_generation = 0
 	var/tmp/key_service_busy = FALSE
+	var/tmp/key_travel_pending = FALSE
 	get_saved_vars()
 		. = ..()
 		if (keyed_vehicle_id) . |= list("keyed_vehicle_id", "key_generation")
 	persistence_runtime_var(key)
-		return key == "key_service_busy" || ..(key)
+		return key == "key_service_busy" || key == "key_travel_pending" || ..(key)
 	after_load()
 		..()
 		key_service_busy = FALSE
+		key_travel_pending = FALSE
 		if (engine) engine.key_axis = src
 	proc/key_access(mob/living/human/H)
 		if (!keyed_vehicle_id) return TRUE
@@ -53,6 +55,32 @@ var/global/datum/vehicle_key_service/vehicle_key_service = new
 		if (!A || !vehicle_key_binding_valid(A.keyed_vehicle_id, A.key_generation)) return FALSE
 		var/list/P = store.load_profile(A.keyed_vehicle_id)
 		return islist(P) && P["vehicle_key_state"] == "committed" && P["key_generation"] == A.key_generation
+	// The bridge supplies only the local agent's committed, manifest-bound
+	// proof. Writing this profile does not create a vehicle or an item.
+	proc/accept_crossing_lock(transfer_id, list/proof)
+		if (!islist(proof) || proof["transfer_id"] != transfer_id || proof["destination"] != shard_group.region)
+			return FALSE
+		var/id = proof["vehicle"]
+		var/generation = proof["generation"]
+		var/issued_key = proof["issued_key"]
+		if (!vehicle_key_binding_valid(id, generation) || !istext(issued_key) || length(issued_key) != 32 || ckey(issued_key) != issued_key)
+			return FALSE
+		var/list/P = store.load_profile(id)
+		if (!islist(P) || (P["revision"] && P["vehicle_key_state"] != "committed") || P["key_generation"] > generation)
+			return FALSE
+		if (P["vehicle_key_state"] == "committed" && P["key_generation"] == generation && P["issued_key_id"] == issued_key)
+			return TRUE
+		P["vehicle_key_state"] = "committed"
+		P["operation"] = "crossing"
+		P["key_generation"] = generation
+		P["issued_key_id"] = issued_key
+		var/list/history = P["key_history"]
+		if (!islist(history))
+			history = list()
+			P["key_history"] = history
+		if (history.len < 128)
+			history += list(list("operation" = "crossing", "generation" = generation, "source" = proof["source"]))
+		return store.commit_profile(id, P)
 	proc/issue_constructed(obj/structure/vehicleparts/axis/A, turf/destination)
 		if (!A || A.keyed_vehicle_id || !destination) return null
 		var/id = new_extraction_item_id()
@@ -97,7 +125,8 @@ var/global/datum/vehicle_key_service/vehicle_key_service = new
 	var/key_copy_time = 300
 	var/key_rekey_time = 3000
 	proc/key_service_vehicle(obj/structure/vehicleparts/axis/A)
-		if (!A || !A.keyed_vehicle_id || A.moving || A.currentspeed || A.engine?.on || A.key_service_busy) return FALSE
+		if (!A || !A.keyed_vehicle_id || A.moving || A.currentspeed || A.engine?.on || A.key_service_busy || A.key_travel_pending) return FALSE
+		if (transfer_bridge?.pending_imported_key_effects?[A.keyed_vehicle_id]) return FALSE
 		var/datum/extraction_vehicle_transfer/T = new
 		if (!T.capture(A, TRUE)) return FALSE
 		for (var/obj/O in T.parts)

@@ -226,6 +226,9 @@ var/global/list/ground_crossing_vehicles = null
 		return list(vehicle_axis.wheel)
 	return null
 
+/obj/structure/region_gate/ground_crossing/departure_keyed_vehicle()
+	return !QDELETED(vehicle_axis) && vehicle_axis.keyed_vehicle_id ? vehicle_axis : null
+
 /obj/structure/region_gate/ground_crossing/departure_prepare_party(list/ready)
 	if (QDELETED(vehicle_axis))
 		return "The vehicle is gone."

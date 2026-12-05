@@ -90,7 +90,7 @@ the vehicle into the handoff. An ongoing locksmith job or an unavailable
 source lock record leaves the original vehicle, controls and cargo at the
 source. This is not a destination-side guarantee.
 
-### Unfinished: transfer responsibility for the lock
+### Transferring responsibility for the lock
 
 Do not treat a matching pair of vehicle and item manifests as authorization
 to create an ignition record. A follow-up needs to bind the source's
@@ -115,6 +115,47 @@ record on return. Include rollback checks on both sides of the source
 removal and destination import checkpoints before enabling keyed handoffs
 between independent stores.
 
+### Coordinator migration and relay
+
+Keyed departures first reserve the exact vehicle and generation, route,
+channel sequence, intended removal effect and serialized manifest. Each
+agent reads its own local vehicle-key service directory, not a peer's
+directory. The source reads the newest committed profile; the receiving
+agent verifies the incoming fence and that its local checkpoint can accept
+the generation. A refusal or an unanswered preflight keeps the original
+vehicle and crew at source. Abandoned pre-removal requests retire without
+consuming their sequence.
+
+After the source lists removal in a successful save, the normal transfer
+relay proceeds. The lock changes regions on the coordinator's durable
+COMMIT decision. At the receiving region DreamDaemon installs the committed
+generation in its local two-slot key journal before importing the vehicle.
+A destination journal failure leaves the trip pending without crediting it.
+Copies remain valid for that generation; a rekey advances the generation,
+and only the current region's independently checked committed profile can
+advance the coordinator's record on the next crossing.
+
+For a managed Persistence group, opt in only after all regions support the
+handoff and the host has reconciled the group. Stop the coordinator and all
+regions first, finish or explicitly recover pending trips and locksmith
+jobs, back up the coordinator database and original key stores, and copy
+each region's `data/vehicle_key_service` into `DIR/<region>` (including an
+empty directory for each enrolled region without locks). Use only verified
+latest checkpoints from that stopped group, not a mixture of backup
+generations. Run the coordinator once with the existing database and both:
+
+- `--import-frozen-vehicle-locks DIR`
+- `--vehicle-lock-checkpoint-epoch EPOCH` (the current coordinator epoch)
+
+The directory names must match the full enrolled roster. An uncommitted
+newest slot, conflicting vehicle identities, or an epoch mismatch blocks
+the entire import. A repeated import cannot roll back generations. Set
+`"vehicle_lock_handoffs": true` and regenerate managed region configs; when
+the agents restart, each agent then receives only its own local key-store
+path. Standalone Persistence agents use `--vehicle-lock-root`. Do not
+restart worlds or enable this feature on a live group until the cutover
+has been independently verified. Preserve the coordinator database together
+with the matching region stores during backup and recovery.
 
 ### Linked-edge ship anchorage and blocked arrivals
 

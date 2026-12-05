@@ -25,6 +25,10 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	var/list/applied = list()
 	// Volatile notices keyed by the source removal effect, published on save acknowledgement.
 	var/list/deferred_agent_departures
+	// Imported keys may run the engine immediately, but cannot be rekeyed or
+	// handed off again until the save that contains the vehicle is confirmed.
+	var/list/pending_imported_key_effects
+	var/list/unapplied_key_cancellations
 	// Exact claims retained across missed HTTP replies, never across world loads.
 	var/list/ship_placement_claims = list()
 	var/list/ship_placement_applied = list()
@@ -141,7 +145,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 // Each returns the agent's result list, or null when the effect must not be
 // applied. Callers change the world only after a non-null result, and must
 // not sleep between the call and the world change.
-/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE, list/return_scholars = null, datum/callback/guard)
+/datum/transfer_bridge/proc/begin_escrow(peer, list/payloads, fast = FALSE, list/return_scholars = null, datum/callback/guard, obj/structure/vehicleparts/axis/locked_vehicle)
 	// A land whose own agent is on hold refuses everything sent to it, so what
 	// leaves here would wait in this land's escrow with nobody to tell. Every
 	// way of leaving (trail, ship, aircraft, train, admin send, trade) passes
@@ -192,7 +196,46 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		return null
 	var/list/body = list("peer" = peer, "payloads" = payloads, "fast" = fast ? 1 : 0)
 	if(return_scholars) body["return_scholars"] = return_scholars
+	if(locked_vehicle?.keyed_vehicle_id)
+		return escrow_keyed_vehicle(peer, payloads, body, guard, locked_vehicle)
 	return begin_effect("/escrow", body)
+
+// Establish the exact receiving reservation before the world removes its
+// vehicle. A missing response never grants a departure.
+/datum/transfer_bridge/proc/escrow_keyed_vehicle(peer, list/payloads, list/body, datum/callback/guard, obj/structure/vehicleparts/axis/A)
+	if(!shard_group.poll_peer(peer) || !shard_group.peers[peer]?["vehicle_lock_handoffs"])
+		return null
+	if(length(unapplied_key_cancellations) >= 64) return null
+	if(QDELETED(A) || pending_imported_key_effects?[A.keyed_vehicle_id] || A.key_travel_pending || A.key_service_busy || !vehicle_key_service.ready_vehicle(A))
+		return null
+	var/vehicle = A.keyed_vehicle_id
+	var/generation = A.key_generation
+	var/trip = md5("vehicle-lock:[new_extraction_item_id()]:[peer]")
+	var/list/reservation = list("peer" = peer, "trip" = trip, "payloads" = payloads)
+	var/deadline = world.time + 150
+	var/list/result
+	A.key_travel_pending = TRUE
+	while(world.time < deadline && ready() && !persistence_save_active())
+		var/list/answer = request("/vehicle-lock/request", reservation)
+		if(!answer || !answer["ok"] || QDELETED(A) || A.keyed_vehicle_id != vehicle || A.key_generation != generation || A.key_service_busy)
+			break
+		if(answer["result"]?["state"] == "ready")
+			if(!shard_group.peer_transfers_held(peer) && (!guard || guard.Invoke()) && vehicle_key_service.ready_vehicle(A))
+				body["vehicle_lock_trip"] = trip
+				body["fast"] = 0
+				result = begin_effect("/escrow", body)
+			break
+		if(answer["result"]?["state"] != "pending")
+			break
+		sleep(5)
+	if(!result)
+		var/list/cancel = request("/vehicle-lock/cancel", list("trip" = trip))
+		if(!cancel?["ok"])
+			LAZYINITLIST(unapplied_key_cancellations)
+			unapplied_key_cancellations |= trip
+	if(!QDELETED(A))
+		A.key_travel_pending = FALSE
+	return result
 
 /datum/transfer_bridge/proc/begin_import(transfer_id, fast = FALSE)
 	return begin_effect("/import", list("transfer_id" = transfer_id, "fast" = fast ? 1 : 0))
@@ -268,6 +311,9 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	if(ship_placement_capture == capture) ship_placement_capture = null
 	ledger_base = max(ledger_base, result["ledger_seq"])
 	applied -= capture["effects"]
+	for(var/vehicle_id in pending_imported_key_effects?.Copy())
+		if(pending_imported_key_effects[vehicle_id] in capture["effects"])
+			pending_imported_key_effects -= vehicle_id
 	for(var/effect_id in capture["effects"])
 		var/list/arrival = ship_placement_applied[effect_id]
 		if(!arrival) continue
@@ -300,6 +346,8 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 
 /datum/transfer_bridge/proc/loaded(list/round_state)
 	deferred_agent_departures = null
+	pending_imported_key_effects = null
+	unapplied_key_cancellations = null
 	ship_placement_claims = list()
 	ship_placement_applied = list()
 	map_storage.ship_placement_fault = FALSE
@@ -436,6 +484,13 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 			poll_once()
 
 /datum/transfer_bridge/proc/poll_once()
+	// Retry only trips the world never applied. The agent refuses to void a
+	// removal once a save has confirmed it, even if the first reply was lost.
+	var/list/cancellations = unapplied_key_cancellations
+	if(length(cancellations))
+		var/trip = cancellations[1]
+		var/list/cancel = request("/vehicle-lock/cancel", list("trip" = trip))
+		if(cancel?["ok"]) cancellations -= trip
 	// Retry the exact latest completed save if its acknowledgement was lost.
 	if(ship_placement_capture && !persistence_active_operation && fexists("map_saves/save_complete.txt") && trim(file2text("map_saves/save_complete.txt")) == ship_placement_capture["generation"])
 		report_completed_save(ship_placement_capture, null)
@@ -451,6 +506,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	for(var/list/row in state["active"])
 		if(istext(row["transfer_id"])) directions[row["transfer_id"]] = row["direction"]
 	var/list/kinds = islist(state["pending_kinds"]) ? state["pending_kinds"] : list()
+	var/list/key_locks = state["pending_vehicle_locks"]
 	for(var/transfer_id in state["pending_transfers"])
 		if(!istext(transfer_id)) continue
 		var/list/transfer_kinds = kinds[transfer_id]
@@ -458,7 +514,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 			poll_ship_placement(transfer_id)
 			continue
 		if(islist(transfer_kinds) && ("character" in transfer_kinds))
-			poll_character(transfer_id, directions[transfer_id] == "in")
+			poll_character(transfer_id, directions[transfer_id] == "in", key_locks?[transfer_id])
 			continue
 		if(islist(transfer_kinds) && ("freight" in transfer_kinds))
 			poll_freight(transfer_id, directions[transfer_id] == "in")
@@ -476,15 +532,24 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 
 // Travellers (region_travel.dm) arrive at a gate or a late-join point rather
 // than a trade post. Nothing is imported while the world has neither.
-/datum/transfer_bridge/proc/poll_character(transfer_id, incoming)
+/datum/transfer_bridge/proc/poll_character(transfer_id, incoming, list/vehicle_lock)
 	if(("[transfer_id]:[incoming ? "credit" : "return"]") in applied) return
 	var/turf/T = region_travel_arrival_turf()
 	if(!T) return
+	// Install the committed lock before importing/building the axis. If disk
+	// provisioning fails, leave the entire transfer pending and uncredited.
+	if(incoming && vehicle_lock && (!ready() || persistence_save_active() || !vehicle_key_service.accept_crossing_lock(transfer_id, vehicle_lock)))
+		return
 	var/list/result = incoming ? begin_import(transfer_id, TRUE) : begin_return(transfer_id, TRUE)
 	if(!result) return
 	// The effect is recorded; build the character now, without sleeping. If the
 	// arrival point went away during the request, the build picks another.
+	if(incoming && vehicle_lock)
+		LAZYINITLIST(pending_imported_key_effects)
+		pending_imported_key_effects[vehicle_lock["vehicle"]] = result["effect_id"]
 	region_travel_arrive(result["payloads"], incoming, T, FALSE, result["return_scholars"])
+	if(incoming && vehicle_lock)
+		shard_group.request_save_soon()
 
 // Retry a committed ship as one batch. No successful placement is exposed
 // to players or acknowledged by the agent before a world save captures it.

@@ -541,6 +541,8 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         # original authority, even if it never decided a home (rev 0).
         legacy = self.db.execute("SELECT 1 FROM ledger WHERE key = 'recovery'").fetchone() is None and bool(self.regions())
         self.init_train_custody()
+        from tools.transfer_storage.vehicle_lock_relay import VehicleLockRelay
+        self.vehicle_lock_relay = VehicleLockRelay(self.db)
         self.db.execute("INSERT OR IGNORE INTO ledger VALUES ('recovery', 'unreconciled')")
         # Migrate established databases from their persisted directory, never
         # infer the old group from peers enrolled into a replacement database.
@@ -571,6 +573,48 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
             activity_db if activity_db is not None else os.path.join(root, 'player-activity.sqlite'))
         # Hidden karma (karma.py): per-ckey files in shared-records/karma/.
         self.karma = player_karma.KarmaFiles(self.db, self.records.root)
+
+    def import_verified_vehicle_locks(self, epoch, checkpoint_locks):
+        """One-time internal import of an already-reconciled checkpoint roster.
+
+        Not reachable through the agent or player API. The migration
+        caller must freeze transfers and locksmith service, check every
+        region's confirmed checkpoint, and reject uncommitted local records
+        before calling this method. Never pass raw region or travel payloads.
+        """
+        from tools.transfer_storage.vehicle_lock_custody import VehicleLockLedger
+
+        if type(checkpoint_locks) is not dict:
+            raise ValueError('invalid verified vehicle lock roster')
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            recovery = self.recovery_status()
+            roster = set(recovery['roster'])
+            if (recovery['state'] != 'ready' or epoch != self._ledger('epoch')
+                    or not roster or roster != set(self.regions()) or roster != checkpoint_locks.keys()):
+                raise ValueError('vehicle lock import needs the full reconciled epoch roster')
+            if self.db.execute("SELECT 1 FROM ledger WHERE key='vehicle_lock_imported'").fetchone():
+                raise ValueError('vehicle lock migration was already completed')
+            locks = VehicleLockLedger(self.db)
+            seen = set()
+            for region in sorted(roster):
+                rows = checkpoint_locks[region]
+                if type(rows) is not list:
+                    raise ValueError('invalid verified vehicle locks for region')
+                for row in rows:
+                    if type(row) is not tuple or len(row) != 2 or type(row[0]) is not str:
+                        raise ValueError('invalid verified vehicle lock row')
+                    vehicle, generation = row
+                    if vehicle in seen:
+                        raise ValueError('duplicate authority in vehicle checkpoint roster')
+                    seen.add(vehicle)
+                    locks.enroll_committed(vehicle, region, generation)
+            self.db.execute("INSERT INTO ledger VALUES ('vehicle_lock_imported', ?)", (epoch,))
+            self.db.execute('COMMIT')
+        except BaseException:
+            self.db.execute('ROLLBACK')
+            raise
+        return len(seen)
 
     def enroll(self, region, url, token):
         if not url.startswith('http://127.0.0.1:'):
@@ -1083,10 +1127,49 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         self.karma.write(now, self.records.hours)
         return stored
 
+    def vehicle_lock_reservations(self):
+        # Poll existing enrolled agents. Only host config supplies addresses.
+        if not self.db.execute("SELECT 1 FROM ledger WHERE key='vehicle_lock_imported' AND value=?",
+                               (self._ledger('epoch'),)).fetchone() or self._ledger('recovery') != 'ready':
+            return
+        regions = self.regions()
+        for source, address in regions.items():
+            try:
+                answer = call(*address, '/vehicle-lock/requests')
+                requests = (answer.get('result') or {}).get('requests', [])
+            except (OSError, ValueError):
+                continue
+            for item in requests:
+                try:
+                    record = item['record']
+                    if record.get('source') != source:
+                        continue
+                    if item['state'] == 'cancelled':
+                        if not self.vehicle_lock_relay.cancel_record(record):
+                            continue
+                        state = 'retired'
+                    else:
+                        destination = regions.get(record.get('destination'))
+                        if not destination:
+                            state = 'refused'
+                        else:
+                            staged = call(*destination, '/vehicle-lock/stage', record)
+                            state = 'ready' if staged.get('ok') and staged['result'].get('staged') else 'refused'
+                            if state == 'ready':
+                                try:
+                                    self.vehicle_lock_relay.prepare_record(record)
+                                except ValueError:
+                                    # Do not prepare a competing reservation before it is retired.
+                                    continue
+                    call(*address, '/vehicle-lock/reply', {'record': record, 'decision': state})
+                except (OSError, KeyError, TypeError, ValueError):
+                    continue  # A reply that did not arrive can safely be retried.
+
     def relay_once(self):
         """Deliver every outbox envelope once. Returns the number delivered.
         An agent that is down (restarting, say) only holds up its own envelopes
         and those sent to it: they wait in the durable outboxes for the next pass."""
+        self.vehicle_lock_reservations()
         regions = self.regions()
         delivered = 0
         for name, (url, token) in regions.items():
@@ -1103,9 +1186,14 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
                     continue
                 try:
                     is_train = self.train_envelope(name, envelope)
+                    lock_record = None
+                    if not is_train and self.vehicle_lock_relay.check_envelope(name, envelope):
+                        lock_record = self.vehicle_lock_relay.forwarded_record(envelope['transfer_id'])
                 except ValueError:
                     continue  # unresolved custody stays in the durable outbox
                 forwarded = dict(envelope)
+                if lock_record and envelope['step'] in ('ESCROW', 'COMMIT', 'ABORT'):
+                    forwarded['vehicle_lock'] = lock_record
                 if is_train:
                     forwarded['train_custody_epoch'] = self._ledger('epoch')
                 try:
@@ -1285,7 +1373,18 @@ def main(argv=None):
     parser.add_argument('--slots', default='', metavar='A,B,...',
                         help="the group's EXPEDITION regions, which ships' courses may open lands in")
     parser.add_argument('--expeditions', metavar='DIR', help='where the host keeps its expedition slots (<group root>/expeditions)')
+    parser.add_argument('--import-frozen-vehicle-locks', metavar='DIR',
+                        help='offline only: import frozen, verified lock checkpoints for every enrolled region and exit')
+    parser.add_argument('--vehicle-lock-checkpoint-epoch', metavar='EPOCH',
+                        help='explicit coordinator epoch for --import-frozen-vehicle-locks')
     args = parser.parse_args(argv)
+    if bool(args.import_frozen_vehicle_locks) != bool(args.vehicle_lock_checkpoint_epoch):
+        parser.error('vehicle lock migration requires both checkpoint directory and epoch')
+    if args.import_frozen_vehicle_locks and (args.region or args.bootstrap_new_group or args.once or args.lands
+            or args.set_land or args.chart is not None or args.chart_reveal or args.chart_reroll or args.chart_pin):
+        parser.error('offline vehicle lock migration cannot enroll, bootstrap, relay or change lands')
+    if args.import_frozen_vehicle_locks and not os.path.isfile(args.db):
+        parser.error('offline vehicle lock migration needs the existing coordinator database')
     enrollments = []
     for item in args.region:
         parts = item.split('=', 2)
@@ -1299,6 +1398,17 @@ def main(argv=None):
     coordinator = Coordinator(args.db, args.group, args.mainland, args.bootstrap_new_group,
                               [s for s in args.slots.split(',') if s], args.expeditions, args.start_region,
                               args.records_dir, args.activity_db)
+    if args.import_frozen_vehicle_locks:
+        from tools.transfer_storage.vehicle_lock_checkpoint import read_lock_roster
+        try:
+            roster = read_lock_roster(args.import_frozen_vehicle_locks, coordinator.regions())
+            count = coordinator.import_verified_vehicle_locks(args.vehicle_lock_checkpoint_epoch, roster)
+            print(f'Imported {count} vehicle lock records from frozen checkpoints.')
+            return
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+        finally:
+            coordinator.close()
     if args.chart is not None or args.chart_reveal or args.chart_reroll or args.chart_pin:
         try:
             chart_cli(parser, coordinator.chart, args)
