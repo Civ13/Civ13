@@ -120,6 +120,9 @@
 				if (G.volume > 0)
 					fuel[G.id] = G.volume
 		R["fuel"] = fuel
+	var/list/upkeep = V.upkeep_record()
+	if (length(upkeep))
+		R["upkeep"] = upkeep
 	return region_edge_motorbike_valid(R) ? R : null
 
 /proc/region_edge_motorbike_valid(list/R)
@@ -131,6 +134,8 @@
 	if (!isnull(R["color"]) && !istext(R["color"]))
 		return FALSE
 	if (!isnull(R["speed"]) && (!isnum(R["speed"]) || R["speed"] < 0 || R["speed"] > 3))
+		return FALSE
+	if (!isnull(R["upkeep"]) && !upkeep_record_ok(R["upkeep"]))
 		return FALSE
 	var/list/E = R["engine"]
 	if (!isnull(E))
@@ -159,6 +164,7 @@
 	V.health = R["health"]
 	V.name = R["name"]
 	V.dir = R["dir"]
+	V.upkeep_apply(R["upkeep"])
 	if (region_edge_bike_id_valid(id))
 		V.region_motorbike_id = id
 	var/list/E = R["engine"]

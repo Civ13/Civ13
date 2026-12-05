@@ -52,6 +52,7 @@
 
 /obj/structure/vehicle/bicycle/examine(mob/user, distance)
 	..(user, distance)
+	upkeep_examine(user)
 	if (frame_material != initial(frame_material))
 		var/material/M = get_material_by_name(frame_material)
 		if (M)

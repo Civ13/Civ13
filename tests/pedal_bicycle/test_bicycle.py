@@ -108,6 +108,10 @@ def move_fixture(source=SOURCE, blocked=False):
             b.loc = target
         return not blocked
     b.Move = move
+    # Upkeep hooks (craft/vehicle_upkeep.dm): a sound bicycle.
+    b.upkeep_pace_factor = lambda: 1
+    b.chain_slips = lambda: False
+    b.upkeep_step = lambda start: None
     b.rider_ready = lambda: True
     h.region_edge_step = lambda direction, from_bicycle: False
     env = dict(src=b, world=NS(time=100), cardinal=[1, 2, 4, 8], max=max,
@@ -119,7 +123,8 @@ def move_fixture(source=SOURCE, blocked=False):
                get_turf=lambda atom: atom.loc, get_step=lambda atom, direction: 'destination',
                typed_iter=lambda items, path: list(items))
     members = ('moving', 'pedal_next_move', 'rider_ready', 'do_vehicle_check', 'driver',
-               'vehicle_m_delay', 'claim_ride_glides', 'ground_ahead', 'slope_delay', 'pedal_fastest', 'pedal_slowest', 'Move', 'loc', 'update_icon', 'gcDestroyed')
+               'vehicle_m_delay', 'claim_ride_glides', 'ground_ahead', 'slope_delay', 'pedal_fastest', 'pedal_slowest', 'Move', 'loc', 'update_icon', 'gcDestroyed',
+               'upkeep_pace_factor', 'chain_slips', 'upkeep_step')
     move = compile_proc(BASE + '/do_move', 'm_dir=None, interval=None', env, members, source)
     return b, h, lease, moves, env, move
 

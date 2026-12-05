@@ -200,3 +200,34 @@ Art by Fable 5.2 in `vehicle_maintenance.dmi`: items `snow_chains`, `mud_tyre`, 
 - Crossing regions: the voyage record carries an optional `wear` list of
   `(dx, dy, deck condition, airscrew condition or null)`.
 - Probe: `tests/airship_maintenance/probe.dm`.
+
+## Part 7a: single-object vehicles (`craft/vehicle_upkeep.dm`)
+
+- "Inspect vehicle" on any `/obj/structure/vehicle` opens a Condition and
+  Parts window. Each kind answers `upkeep_rows()`, `upkeep_kinds()`,
+  `upkeep_needs()`, `upkeep_job(kind, Q)` and `upkeep_job_label(kind)`.
+  Jobs run through `/datum/vehicle_jobs/single`, which takes the tool or
+  spare from the hands, bags or the vehicle's tile and calls the vehicle's
+  own `attackby()`.
+- Hooks: base `attackby()` asks `upkeep_attackby()` first; base `do_move()`,
+  the bicycle's and the carriage's call `upkeep_step(start)` after a step;
+  the motorcycle's `do_vehicle_check()` and the carriage's `do_move()` ask
+  `upkeep_move_refusal()`; the bicycle and carriage multiply their step by
+  `upkeep_pace_factor()`.
+- Bicycle: `wheel_condition` 0.01 a tile (x3 off floors and roads, x2 on a
+  bent frame), `chain_condition` 0.008 a tile; worn wheels x1.15 pace,
+  failing x1.35; a chain under 25 slips one step in ten. Shots bend
+  `frame_condition`. Wrench trues the wheels (+50), oil (2 units of any
+  axle oil) restores the chain, hammer straightens the frame (+50). The
+  pedal airship also shows its gas bag (cloth patches it).
+- Motorcycle: `wheel_condition` as a bicycle's; at 0 it will not move.
+  Shots dent the frame (health) and may set `tank_leak` (0.5 units of fuel
+  a tile). Wrench, welder, hammer (+1/4 health).
+- Carriage: `wheel_condition` 0.008 (x3 rough), `axle_condition` 0.005 (x2
+  rough), `harness_condition` 0.006 a tile; worn wheels slow it; any at 0
+  stops it. Wood mends wheels, hammer the axle, leather or rope the harness.
+- Rafts, canoes and boats: shown (hull, lashings, soak, bilge, sail, fuel,
+  motor) with buttons that call their existing upkeep.
+- Region crossings carry `upkeep_record()` (bicycle record element 4,
+  motorbike `upkeep`, wagon extra `upkeep`).
+- Probe: `tests/vehicle_upkeep/probe.dm`.
