@@ -326,6 +326,10 @@
 		return jobs
 	if (jacked && mwheel)
 		jobs["Take off the [mwheel.ntype]"] = "wheel"
+	if (mwheel && mwheel.upgrade)
+		var/obj/item/wheel_upgrade/U = wheel_upgrade_type(mwheel.upgrade)
+		if (jacked || !initial(U.needs_jack))
+			jobs["Take off the [wheel_upgrade_name(mwheel.upgrade)]"] = "upgrade"
 	if (jacked)
 		jobs["Lower the jack"] = "jack"
 	if (headlight)
@@ -347,6 +351,8 @@
 			return /obj/item/headlight
 		if ("battery")
 			return /obj/item/car_battery
+		if ("upgrade")
+			return mwheel ? wheel_upgrade_type(mwheel.upgrade) : /obj/item/wheel_upgrade/snow_chains
 	return /obj/item/vehicle_body_part
 
 /// Returns what wrench job id does, for the picker.
@@ -360,6 +366,8 @@
 			return headlight > 0 ? "Unbolt the headlight whole." : "Clear the broken lamp away so a new headlight can go on."
 		if ("battery")
 			return "Take the battery out with its charge. Without one the engine has to be cranked by hand."
+		if ("upgrade")
+			return "Take the [mwheel ? wheel_upgrade_name(mwheel.upgrade) : "upgrade"] off the [mwheel ? mwheel.ntype : "wheel"] and keep it."
 	return "Choose a side and unbolt its door, window or panel."
 
 // parts_attackby() (vehicle_wear.dm) calls this before the body parts.
@@ -472,6 +480,8 @@
 			got = remove_headlight(T)
 		if ("battery")
 			got = remove_battery(T)
+		if ("upgrade")
+			got = remove_wheel_upgrade(T)
 	if (!got)
 		return FALSE
 	H.visible_message(SPAN_NOTICE("[H] takes \the [got] off \the [src]."))

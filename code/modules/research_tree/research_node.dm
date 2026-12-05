@@ -1200,6 +1200,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/headlight" = "automobiles",
 		"/obj/item/vehicle_jack" = "automobiles",
 		"/obj/item/vehicle_jack/hydraulic" = "assembly_line",
+		"/obj/item/wheel_upgrade/snow_chains" = "automobiles",
+		"/obj/item/wheel_upgrade/mud_tyre" = "automobiles",
+		"/obj/item/wheel_upgrade/runflat_tyre" = "synthetics",
+		"/obj/item/wheel_upgrade/grousers" = "automobiles",
 		// --- irrigation (10) ---
 		"/obj/structure/sluice_gate" = "irrigation",
 		"/obj/structure/retention_pond" = "irrigation",

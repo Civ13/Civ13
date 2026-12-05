@@ -74,3 +74,20 @@ The "Inspect vehicle" verb on any frame of a car or heavy vehicle opens a shared
 - **Engine, fuel and seat; Wheels and tracks; Battery and lights; Body: front, left side, right side, rear:** each part with its condition and buttons: Fit on an empty slot, Mend when worn, Replace, Remove, Patch, Repair, Lower jack.
 - A button queues a job on the character (`/datum/vehicle_jobs`). Each job checks what it needs, walks there by the click route (Ctrl+click routing), takes tools and spares from the hands, worn bags, then the vehicle's floor and crates, and calls the same proc a hand uses (`mend_wall_by()`, `fit_body_by()`, `unbolt_body_by()`, `jack_by()`, `fit_electric_by()`, `wrench_job_by()`, `weld_mend()`, `patch_hole()`, engine `attackby()`, `machine_install_part()`, the drag procs for wheels, engine and seat). Replace a wheel is jack, unbolt, fit the best loose spare within two tiles, lower. A job it cannot do says what is missing and the queue moves on. Stop, being knocked out or walking more than six tiles from the vehicle ends the queue.
 - "Everything I can" queues only the jobs the character has the things for now.
+
+## Part 4b: wheel upgrades
+
+`code/modules/1713/machinery/modular_vehicles/vehicle_wheel_upgrades.dm`; probe `tests/vehicle_wheel_upgrades/probe.dm`.
+
+Each wheel or track holds one upgrade (`movement.upgrade`):
+
+| Upgrade | Fits | Benefit | Cost | Recipe |
+| --- | --- | --- | --- | --- |
+| Snow chains | wheel, by hand, no jack | snow cover slows the wheel 1.1x instead of 1.6x | 1.08x speed and 2x wear on a made road | 2 steel, Automobiles |
+| Mud tyre | wheel, jacked corner, wrench | mud, sand and flooded ground 1.2x instead of 1.6x | 1.04x on a made road | 3 rubber, Automobiles |
+| Run-flat tyre | wheel, jacked corner, wrench | the first give-out (wear or blast) leaves it at condition 15 instead of broken; the insert is spent | none | 4 rubber, Synthetics |
+| Track grousers | track, wrench | half track wear on rough, muddy and snowy ground | none | 3 steel, Automobiles |
+
+A made road is firm ground that is neither rough nor soft (`vehicle_made_road()`). `terrain_speed_factor()` (halftracks.dm) now averages each wheel's `upgrade_ground_factor()`; with no upgrades it gives the same figure as before. `wear_tile()` multiplies by `upgrade_wear_factor()`, `give_out()` asks `upgrade_limp()` first, and `add_wear_overlay()` draws `chains_on`, `mud_on` or `grousers_on`. The wrench picker and the Inspect window's wheel rows (Upgrade / Remove upgrade) take them on and off; the window jacks and lowers the corner itself when the tyre needs it.
+
+Art by Fable 5.2 in `vehicle_maintenance.dmi`: items `snow_chains`, `mud_tyre`, `runflat_tyre`, `grousers`; overlays (4 dirs) `chains_on`, `mud_on`, `grousers_on`.

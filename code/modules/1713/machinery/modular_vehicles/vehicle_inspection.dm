@@ -314,11 +314,14 @@
 			var/c = F.mwheel.part_condition()
 			var/band = vehicle_part_band(c)
 			value = "[capitalize(F.mwheel.ntype)], [band] ([round(c)]%)"
+			if (F.mwheel.upgrade)
+				value += ", [wheel_upgrade_name(F.mwheel.upgrade)]"
 			tone = band == "good" ? "good" : "warn"
 			if (band != "good")
 				buttons += list(panel_button("Mend", "job", job_id("mend_wheel", F)))
 			if (c < 100)
 				buttons += list(panel_button("Replace", "job", job_id("replace_wheel", F)))
+			buttons += list(F.mwheel.upgrade ? panel_button("Remove upgrade", "job", job_id("remove_upgrade", F)) : panel_button("Upgrade", "job", job_id("fit_upgrade", F)))
 		if (F.jacked)
 			value += ", on a jack"
 			buttons += list(panel_button("Lower jack", "job", job_id("lower_jack", F)))
@@ -420,7 +423,8 @@
 	return list("fit_engine", "repair_engine", "engine_part", "fit_tank", "patch_tank", "fit_seat",
 		"fit_wheel", "mend_wheel", "replace_wheel", "lower_jack", "jack", "unbolt_wheel",
 		"fit_body", "mend_wall", "remove_body",
-		"fit_battery", "remove_battery", "fit_headlight", "replace_headlight", "remove_headlight")
+		"fit_battery", "remove_battery", "fit_headlight", "replace_headlight", "remove_headlight",
+		"fit_upgrade", "remove_upgrade")
 
 /// Returns every repair and fitting job H has the tools and parts for now.
 /obj/structure/vehicleparts/axis/proc/all_jobs(mob/living/human/H)
@@ -537,7 +541,8 @@
 		"lower_jack" = "lowering the jack", "jack" = "jacking up a corner", "unbolt_wheel" = "taking off a wheel",
 		"fit_body" = "fitting a body part", "mend_wall" = "mending a wall", "remove_body" = "unbolting a body part",
 		"fit_battery" = "fitting the battery", "remove_battery" = "taking out the battery", "fit_headlight" = "fitting a headlight",
-		"replace_headlight" = "replacing a headlight", "remove_headlight" = "unbolting a headlight")
+		"replace_headlight" = "replacing a headlight", "remove_headlight" = "unbolting a headlight",
+		"fit_upgrade" = "fitting a wheel upgrade", "remove_upgrade" = "taking off a wheel upgrade")
 	var/obj/structure/vehicleparts/frame/F = job[2]
 	var/text = verbs[job[1]] || replacetext(job[1], "_", " ")
 	if (F && axis)
@@ -670,6 +675,31 @@
 			if (!find_item(/obj/item/headlight))
 				return "a headlight"
 			return find_item(null, TOOL_WRENCH) ? null : "a wrench"
+		if ("fit_upgrade")
+			var/obj/item/wheel_upgrade/U = upgrade_for(F)
+			if (!U)
+				return F.mwheel && F.mwheel.is_track() ? "track grousers" : "snow chains or a new tyre"
+			if (U.needs_jack && !F.jacked && !find_item(/obj/item/vehicle_jack))
+				return "a jack"
+			if ((U.needs_wrench || U.needs_jack) && !find_item(null, TOOL_WRENCH))
+				return "a wrench"
+			return null
+		if ("remove_upgrade")
+			if (!F.mwheel || !F.mwheel.upgrade)
+				return "an upgrade to take off"
+			var/obj/item/wheel_upgrade/P = wheel_upgrade_type(F.mwheel.upgrade)
+			if (initial(P.needs_jack) && !F.jacked && !find_item(/obj/item/vehicle_jack))
+				return "a jack"
+			return find_item(null, TOOL_WRENCH) ? null : "a wrench"
+	return null
+
+/// Returns the wheel upgrade the worker can reach that suits frame F's wheel or track, or null.
+/datum/vehicle_jobs/proc/upgrade_for(obj/structure/vehicleparts/frame/F)
+	if (!F || !F.mwheel || F.mwheel.upgrade)
+		return null
+	for (var/obj/item/wheel_upgrade/U in sources())
+		if (U.for_tracks == F.mwheel.is_track())
+			return U
 	return null
 
 // ---- getting there and getting ready ----
@@ -870,6 +900,28 @@
 				to_chat(worker, SPAN_WARNING("\The [F] is locked. Its doors and panels unbolt only from inside."))
 				return FALSE
 			return !!F.unbolt_body_by(side, worker)
+		if ("fit_upgrade")
+			var/obj/item/wheel_upgrade/U = upgrade_for(F)
+			if (!U)
+				return FALSE
+			if (U.needs_jack && !F.jacked)
+				queue.Insert(1, list(list("jack", F, null), list("fit_upgrade", F, null), list("lower_jack", F, null)))
+				return TRUE
+			var/obj/item/W = U.needs_wrench ? find_item(null, TOOL_WRENCH, U) : null
+			if (!ready_hands(U, W))
+				return FALSE
+			return F.fit_wheel_upgrade_by(U, worker)
+		if ("remove_upgrade")
+			if (!F.mwheel || !F.mwheel.upgrade)
+				return FALSE
+			var/obj/item/wheel_upgrade/P = wheel_upgrade_type(F.mwheel.upgrade)
+			if (initial(P.needs_jack) && !F.jacked)
+				queue.Insert(1, list(list("jack", F, null), list("remove_upgrade", F, null), list("lower_jack", F, null)))
+				return TRUE
+			var/obj/item/W = find_item(null, TOOL_WRENCH)
+			if (!ready_hands(W))
+				return FALSE
+			return F.wrench_job_by("upgrade", worker)
 		if ("mend_wall")
 			var/list/wall = F.wall_list(side)
 			var/glass = vehicle_wall_glass(wall)

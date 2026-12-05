@@ -2337,6 +2337,10 @@ RECIPE: /material/steel/,car battery,/obj/item/car_battery,3,60,0,1,vehicle part
 RECIPE: /material/glass/,headlight,/obj/item/headlight,1,30,0,1,vehicle parts,126,0,0,8,null
 RECIPE: /material/steel/,screw jack,/obj/item/vehicle_jack,3,60,0,1,vehicle parts,126,0,0,8,null
 RECIPE: /material/steel/,hydraulic jack,/obj/item/vehicle_jack/hydraulic,5,80,0,1,vehicle parts,126,0,0,8,null
+RECIPE: /material/steel/,snow chains,/obj/item/wheel_upgrade/snow_chains,2,50,0,1,vehicle parts,126,0,0,8,null
+RECIPE: /material/rubber/,mud tyre,/obj/item/wheel_upgrade/mud_tyre,3,60,0,1,vehicle parts,126,0,0,8,null
+RECIPE: /material/rubber/,run-flat tyre,/obj/item/wheel_upgrade/runflat_tyre,4,80,0,1,vehicle parts,126,0,0,8,null
+RECIPE: /material/steel/,track grousers,/obj/item/wheel_upgrade/grousers,3,60,0,1,vehicle parts,135,0,0,8,null
 
 RECIPE: /material/steel/,light axis (800 weight),/obj/structure/vehicleparts/axis/car,10,80,0,1,vehicle parts,126,0,0,8,null
 RECIPE: /material/steel/,automobile workshop,/obj/structure/car_workshop,30,230,1,1,production,126,0,0,8,null

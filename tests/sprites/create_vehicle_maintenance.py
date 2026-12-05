@@ -2,7 +2,9 @@
 body parts (panel, door, glazed door, window, windshield), a car battery, a
 headlight, a screw jack and a hydraulic jack, plus four overlays (fuel leak,
 worn wheel, worn track, jacked corner) and three fitted-headlamp overlays
-(headlight_off, headlight_on, headlight_smashed).
+(headlight_off, headlight_on, headlight_smashed). Wheel upgrades follow:
+four loose items (snow_chains, mud_tyre, runflat_tyre, grousers) and three
+fitted overlays (chains_on and mud_on over a tyre, grousers_on over a track).
 
 Every pixel is placed by this script (Pillow only) from the palette of the
 car states of icons/obj/vehicles/vehicleparts.dmi: the body greys of c_wall /
@@ -13,9 +15,11 @@ outline like the car doors.
 
 "wheel_worn" and "track_worn" have four directions (S, N, E, W) because the
 sprites they lie over, "wheel_t_dark" and "tracks", do: S/N is the tread seen
-end on, E/W the side view. The fitted-headlamp overlays also have four
-directions (S, N, E, W): the direction is the vehicle's facing and the lamp
-sits on that edge of the frame tile (S bottom, N top, E right, W left).
+end on, E/W the side view; "chains_on", "mud_on" (over "wheel_t_dark") and
+"grousers_on" (over "tracks") have the same four for the same reason. The
+fitted-headlamp overlays also have four directions (S, N, E, W): the
+direction is the vehicle's facing and the lamp sits on that edge of the
+frame tile (S bottom, N top, E right, W left).
 Every other state has one direction.
 
     python3 create_vehicle_maintenance.py --out <dir> [--repo <Civ13 checkout>]
@@ -535,6 +539,253 @@ def track_worn_side():
     f.pts(RUST, (3, 30), (8, 30), (13, 30), (23, 30), (28, 30), a=230)
     return f
 
+
+# --------------------------------------------------------- wheel upgrades
+
+STEEL = (B_GL, LEAD[0], B_MD)  # chain link: glint, face, shade
+
+
+def chain_link(i):
+    return STEEL[i % 3]
+
+
+def snow_chains():
+    """A set of tyre chains coiled on the floor: the two side chains lie
+    as an outer and an inner loop with the cross chains between them like
+    the rungs of a ladder, and the tensioner hook trails off to the right."""
+    f = Frame()
+    cx, cy = 14.5, 16.0
+
+    def loop(rx, ry, phase):
+        n = 0
+        last = None
+        for step in range(720):
+            t = math.radians(step / 2.0)
+            p = (round(cx + rx * math.cos(t)), round(cy + ry * math.sin(t)))
+            if p != last:
+                f.put(p[0], p[1], chain_link(n + phase))
+                n += 1
+                last = p
+
+    loop(10.0, 7.0, 0)
+    loop(5.0, 2.6, 1)
+    for deg in range(15, 360, 45):  # cross chains
+        t = math.radians(deg)
+        for k, r in enumerate((0.62, 0.74, 0.86)):
+            f.put(round(cx + 10.0 * r * math.cos(t)), round(cy + 7.0 * r * math.sin(t)),
+                  (B_LI, B_MD, B_GL)[k])
+    # loose tail and tensioner hook
+    for k, (x, y) in enumerate(((24, 20), (25, 21), (26, 22), (27, 22), (28, 23), (29, 24))):
+        f.put(x, y, chain_link(k))
+    f.pts(B_IN, (29, 25), (29, 26), (28, 27), (27, 27))
+    f.put(26, 26, B_GL)
+    return f.outline(B_DK)
+
+
+def tyre_disc(f, cx, cy, outer, inner):
+    """Loose tyre seen from the side: sidewall lit from the upper left,
+    open bead hole in the middle."""
+    for y in range(32):
+        for x in range(32):
+            d = math.hypot(x - cx, y - cy)
+            if inner <= d < outer:
+                lit = (x - cx) + (y - cy)
+                c = R[3] if lit < -3 else (R[2] if lit < 6 else R[1])
+                f.put(x, y, c)
+    for (x, y) in list(f.px):
+        d = math.hypot(x - cx, y - cy)
+        if d < inner + 1.0:   # bead
+            f.put(x, y, R[4] if (x - cx) + (y - cy) > 0 else R[1])
+        elif d >= outer - 1.0 and (x - cx) + (y - cy) < -5:
+            f.put(x, y, R[4])  # lit tread shoulder
+    return f
+
+
+def mud_tyre():
+    """Chunky off-road tyre: square lugs stand out all round the tread and
+    run down the sidewall as shoulder bars."""
+    f = Frame()
+    cx, cy = 15.5, 15.5
+    tyre_disc(f, cx, cy, 10.6, 4.6)
+    for y in range(32):
+        for x in range(32):
+            dx, dy = x - cx, y - cy
+            d = math.hypot(dx, dy)
+            seg = (math.degrees(math.atan2(dy, dx)) + 7.5) % 30.0
+            lug = seg < 15.0
+            if 10.6 <= d < 12.7 and lug:      # lugs proud of the tread
+                f.put(x, y, R[4] if dx + dy < -4 else (R[3] if dx + dy < 8 else R[2]))
+            elif 7.6 <= d < 10.6:
+                if not lug:                   # deep grooves between them
+                    f.put(x, y, R[0])
+                elif dx + dy < -4:
+                    f.put(x, y, R[4])
+    return f.outline(R[0])
+
+
+def runflat_tyre():
+    """Run-flat tyre: plain road tread, and inside the bead the solid
+    support ring that carries the wheel when the air is gone."""
+    f = Frame()
+    cx, cy = 15.5, 15.5
+    tyre_disc(f, cx, cy, 11.6, 6.6)
+    for y in range(32):
+        for x in range(32):
+            dx, dy = x - cx, y - cy
+            d = math.hypot(dx, dy)
+            if 3.4 <= d < 6.6:                # the insert
+                c = RED if dx + dy < -2 else RED_D
+                if d >= 5.6:
+                    c = R[0]                  # gap between insert and bead
+                elif d < 4.4 and dx + dy > 1:
+                    c = (232, 120, 104)       # lit inner lip
+                f.put(x, y, c)
+            elif 9.2 <= d < 10.2 and (math.degrees(math.atan2(dy, dx)) % 20.0) < 9.0:
+                f.put(x, y, R[0])             # fine road tread sipes
+    f.pts(B_GL, (9, 8), (10, 7))              # sidewall lettering glint
+    f.pts(B_IN, (11, 6))
+    return f.outline(R[0])
+
+
+def grouser_bar(f, x0, y0, n=19):
+    """One bolt-on track cleat: flat shoe with the raised bar along it."""
+    f.rect(x0, y0, x0 + n, y0 + 4, B_FA)
+    f.hline(x0, x0 + n, y0, B_GL)             # raised bar, lit edge
+    f.hline(x0, x0 + n, y0 + 1, B_LI)
+    f.hline(x0, x0 + n, y0 + 2, B_MD)         # its shadow on the shoe
+    f.hline(x0, x0 + n, y0 + 4, B_IN)
+    f.vline(x0 + n, y0, y0 + 4, B_IN)
+    for x in (x0 + 2, x0 + n - 2):            # bolt holes
+        f.put(x, y0 + 3, B_DK)
+        f.put(x + 1, y0 + 3, B_GL)
+
+
+def grousers():
+    """Three steel grouser bars strapped into a bundle."""
+    f = Frame()
+    grouser_bar(f, 8, 9)
+    grouser_bar(f, 4, 14)
+    grouser_bar(f, 7, 19)
+    f.outline(B_DK)
+    for (x0, x1, y) in ((4, 28, 14), (7, 24, 19)):  # dark joint between bars
+        for x in range(x0, x1):
+            if (x, y - 1) in f.px and f.px[(x, y - 1)][:3] != B_DK:
+                f.put(x, y - 1, B_OL)
+    for x in (13, 14, 20, 21):                # two straps round the bundle
+        for y in range(8, 25):
+            if (x, y) in f.px:
+                f.put(x, y, CORD if x in (13, 20) else (112, 98, 72))
+    return f
+
+
+def chains_tread():
+    """Over wheel_t_dark S/N (tyre end on, x12..18, y9..25): cross chains
+    over the tread, hooked to the side chains at both edges."""
+    f = Frame()
+    for y in (11, 15, 19, 23):
+        for k, x in enumerate(range(13, 18)):
+            f.put(x, y - (k % 2), B_GL if k % 2 == 0 else LEAD[0])
+            f.put(x, y + 1 - (k % 2), R[0], 200)   # shadow under the links
+        f.put(12, y, B_MD)                    # side chain, either edge
+        f.put(18, y, B_MD)
+        f.put(11, y, B_OL, 235)
+        f.put(19, y, B_OL, 235)
+    for y in (13, 17, 21):                    # side chain between the hooks
+        f.put(12, y, B_OL, 220)
+        f.put(18, y, B_OL, 220)
+    return f
+
+
+def chains_side():
+    """Over wheel_t_dark E/W (side view, tyre x7..24, y0..17): the side
+    chain as a ring on the sidewall and the ends of the cross chains
+    running out over the tread edge."""
+    f = Frame()
+    cx, cy = 15.5, 8.5
+    for y in range(18):
+        for x in range(7, 25):
+            dx, dy = x - cx, y - cy
+            d = math.hypot(dx, dy)
+            deg = math.degrees(math.atan2(dy, dx)) % 360.0
+            if 5.0 <= d < 6.0:                # side chain ring
+                f.put(x, y, chain_link(int(deg // 15)))
+            elif 6.0 <= d < 9.0 and ((deg + 5.0) % 45.0) < 10.0:
+                f.put(x, y, B_GL if d < 7.4 else LEAD[0])  # cross chain ends
+    return f
+
+
+def mud_tread():
+    """Over wheel_t_dark S/N: staggered square lugs with deep grooves,
+    the shoulder lugs standing proud of the tyre edge."""
+    f = Frame()
+    for y in range(10, 25):
+        row = (y - 10) % 4
+        left = row in (0, 1)                  # lugs alternate left / right
+        for x in range(13, 18):
+            f.put(x, y, R[0])
+        if left:
+            f.rect(12, y, 14, y, R[3] if row else R[4])
+            f.put(16, y, R[2])
+            f.put(11, y, R[0])
+        else:
+            f.rect(16, y, 18, y, R[3] if row == 3 else R[4])
+            f.put(14, y, R[2])
+            f.put(19, y, R[0])
+    f.pts(R[0], (11, 9), (19, 12), (11, 13), (19, 16), (11, 17), (19, 20), (11, 21), (19, 24))
+    return f
+
+
+def mud_side():
+    """Over wheel_t_dark E/W: blocky lugs round the tread edge with black
+    grooves cut between them down into the sidewall."""
+    f = Frame()
+    cx, cy = 15.5, 8.5
+    for y in range(18):
+        for x in range(7, 25):
+            dx, dy = x - cx, y - cy
+            d = math.hypot(dx, dy)
+            lug = ((math.degrees(math.atan2(dy, dx)) + 11.25) % 45.0) < 22.5
+            if 6.2 <= d < 9.2:
+                if not lug:
+                    f.put(x, y, R[0])
+                elif d >= 7.3:
+                    f.put(x, y, R[4] if dx + dy < 2 else R[3])
+    return f
+
+
+def grousers_tread():
+    """Over tracks S/N (links seen from above, x4..25, a link every four
+    rows): a bright raised cleat bolted across every other link, a little
+    wider than the track."""
+    f = Frame()
+    for y in (4, 12, 20, 28):
+        f.hline(4, 25, y - 1, B_GL)
+        f.hline(4, 25, y, B_LI)
+        f.hline(4, 25, y + 1, BLACK, 215)     # shadow of the raised bar
+        f.pts(B_IN, (4, y), (25, y))
+        f.pts(B_DK, (3, y - 1), (3, y), (26, y - 1), (26, y))
+        f.pts(B_DK, (8, y), (21, y))          # bolts
+        f.pts(B_OL, (14, y), (15, y))
+    return f
+
+
+def grousers_side():
+    """Over tracks E/W (side view): tall steel cleats on the ground run in
+    place of the short pads, and their tops showing along the upper run."""
+    f = Frame()
+    for x in (3, 8, 13, 18, 23, 28):
+        f.vline(x - 1, 28, 30, B_GL)
+        f.vline(x, 28, 31, B_LI)
+        f.vline(x + 1, 28, 30, B_IN)
+        f.put(x - 1, 31, B_MD)
+        f.put(x + 1, 31, B_OL)
+        f.vline(x, 0, 1, B_GL)                # upper run
+        f.put(x - 1, 0, B_GL)
+        f.vline(x + 1, 0, 2, B_OL)
+        f.put(x, 2, B_MD)
+    return f
+
+
 WARM, WARM_HOT, WARM_EDGE, GLOW = (255, 246, 208), (255, 255, 244), (240, 214, 150), (255, 236, 160)
 SHARD = (190, 214, 214)
 LAMP_DIRS = ('S', 'N', 'E', 'W')
@@ -643,6 +894,13 @@ def states():
         'headlight_off': lamp_state('off'),
         'headlight_on': lamp_state('on'),
         'headlight_smashed': lamp_state('smashed'),
+        'snow_chains': ([snow_chains()], 1),
+        'mud_tyre': ([mud_tyre()], 1),
+        'runflat_tyre': ([runflat_tyre()], 1),
+        'grousers': ([grousers()], 1),
+        'chains_on': ([chains_tread(), chains_tread(), chains_side(), chains_side()], 4),
+        'mud_on': ([mud_tread(), mud_tread(), mud_side(), mud_side()], 4),
+        'grousers_on': ([grousers_tread(), grousers_tread(), grousers_side(), grousers_side()], 4),
     }
 
 
@@ -675,6 +933,7 @@ UNDER = {  # overlay -> (existing state it lies on, per direction)
     'fuel_leak': 'frame_steel', 'wheel_worn': 'wheel_t_dark', 'track_worn': 'tracks',
     'jacked': 'frame_steel',
     'headlight_off': 'frame_steel', 'headlight_on': 'frame_steel', 'headlight_smashed': 'frame_steel',
+    'chains_on': 'wheel_t_dark', 'mud_on': 'wheel_t_dark', 'grousers_on': 'tracks',
 }
 DIRNAMES = ('S', 'N', 'E', 'W')
 

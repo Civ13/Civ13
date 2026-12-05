@@ -72,6 +72,9 @@
 
 /// Breaks the wheel or track: condition 0 and the broken flag the movement loop checks.
 /obj/structure/vehicleparts/movement/proc/give_out()
+	// A run-flat insert keeps it turning once (vehicle_wheel_upgrades.dm).
+	if (upgrade_limp())
+		return
 	broken = TRUE
 	condition = 0
 	update_icon()
@@ -96,14 +99,14 @@
 	if (broken)
 		return FALSE
 	var/before = condition
-	condition = max(0, condition - VEHICLE_GEAR_WEAR_PER_TILE * vehicle_ground_wear(T))
+	condition = max(0, condition - VEHICLE_GEAR_WEAR_PER_TILE * vehicle_ground_wear(T) * upgrade_wear_factor(T))
 	if (condition > 0)
 		// Redraw as it turns worn, so it looks it.
 		if (before >= VEHICLE_PART_WORN && condition < VEHICLE_PART_WORN)
 			update_icon()
 		return FALSE
 	give_out()
-	return TRUE
+	return broken
 
 /// Wears the running gear and drains holed fuel tanks for one tile driven. Called from movementloop().
 /obj/structure/vehicleparts/axis/proc/wear_running_gear()
@@ -133,6 +136,8 @@
 
 /// Adds the worn look to the wheel's drawn image I when it is worn or failing.
 /obj/structure/vehicleparts/movement/proc/add_wear_overlay(image/I)
+	// Chains, mud tread or grousers (vehicle_wheel_upgrades.dm).
+	add_upgrade_overlay(I)
 	var/c = part_condition()
 	if (!I || c <= 0 || c >= VEHICLE_PART_WORN)
 		return
@@ -283,6 +288,10 @@
 /obj/structure/vehicleparts/frame/proc/parts_attackby(obj/item/I, mob/living/human/H)
 	if (!istype(H) || !I || !(Adjacent(H) || get_turf(H) == get_turf(src)))
 		return FALSE
+	// Snow chains, mud tyres, run-flats and grousers (vehicle_wheel_upgrades.dm).
+	if (istype(I, /obj/item/wheel_upgrade))
+		fit_wheel_upgrade_by(I, H)
+		return TRUE
 	// Battery, headlights, jacks and wheel swaps (vehicle_electrics.dm).
 	if (electrics_attackby(I, H))
 		return TRUE

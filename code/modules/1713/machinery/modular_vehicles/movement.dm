@@ -140,9 +140,10 @@
 					return
 			if (3.0)
 				if (!broken)
-					broken = TRUE
-					visible_message(SPAN_DANGER("\The [name] breaks down!"))
-					update_icon()
+					// give_out() lets a run-flat insert take the blast once (vehicle_wheel_upgrades.dm).
+					give_out()
+					if (broken)
+						visible_message(SPAN_DANGER("\The [name] breaks down!"))
 
 	Destroy()
 		if (axis)
