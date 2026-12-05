@@ -114,3 +114,21 @@ destination rekey advances authority instead of reviving an older source
 record on return. Include rollback checks on both sides of the source
 removal and destination import checkpoints before enabling keyed handoffs
 between independent stores.
+
+A draft coordinator ledger in
+[`vehicle_lock_custody.py`](../tools/transfer_storage/vehicle_lock_custody.py)
+tests those ownership transitions in SQLite, including rollback of the
+outer transaction. It is unused by the game. Before wiring it in:
+
+1. Reconcile existing committed local lock records to one authoritative
+   owner per vehicle. Connect source verification and receiving readiness to
+   enrolled region agents; neither a manifest nor a player can enroll a lock.
+2. Bind the prepared lock reservation to the exact tentative removal
+   effect, before the game removes anything. Resolve that reservation and
+   the actual transfer decision in the same coordinator transaction.
+3. Make the receiving key service apply the committed generation before
+   allowing control. Reconcile import, return and subsequent rekey failures
+   from the authoritative decision, not from old serialized copies.
+4. Exercise a real keyed car and key across separate DreamDaemon saves and
+   stores, covering refusal, successful drive-away, restart, and return
+   after rekey. Repeat on aircraft before enabling it for that family.
