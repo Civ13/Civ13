@@ -141,13 +141,23 @@ Art by Fable 5.2 in `vehicle_maintenance.dmi`: items `snow_chains`, `mud_tyre`, 
 
 ## Part 5b: gun mounts on jeeps and trucks (`modular_vehicles/vehicle_conversions.dm`)
 
-- `/obj/structure/turret/built/gun_mount` (6 steel, Automobiles): a pintle a
-  car axis takes in place of a tank turret, the way the premade technical
-  carries its gun. A heavy vehicle takes either.
-- Fitting (Inspect window "Gun mount: Fit", or the turret job): the mount
-  goes on the rear frame nearest the centre line with a loose emplaced
-  machine gun (not a tank cannon) and a gunner's seat from beside the car.
-  It is drawn centred across the vehicle on its own row, as the gun on the
-  `gun_mount` pedestal, and that frame loses its roof so the gunner stands
-  up through it.
+- Two mounts a car axis takes in place of a tank turret, the way the premade
+  technical carries its gun (6 steel each, Automobiles). A heavy vehicle
+  takes either.
+  - Roof gun mount (`/obj/structure/turret/built/gun_mount`): a hatch ring
+    over a sunroof cut in the middle frame. The roof stays on, the frame gets
+    `sunroof` (so the gunner can also climb out onto the roof), and the mount
+    is centred on the hull.
+  - Rear gun mount (`/gun_mount/rear`): a pintle clamped to the back. It goes
+    on the rear frame nearest the centre line, centred across the vehicle and
+    pushed 14 px back over the tailgate. The roof stays on.
+- Fitting (Inspect window "Gun mount: Fit", or the turret job) brings a loose
+  emplaced machine gun (not a tank cannon) and a gunner's seat from beside
+  the car.
+- Drawing: the gun at layer 11.3 over the roof, its ring or clamp
+  (`sunroof_ring_<heading>`, `gun_mount_rear_<heading>`, one state per
+  vehicle heading) at 11.05, and the seated gunner raised to 11.25 through
+  the turret hook `gunner_seat_changed()` (put back when they get up).
+  `gunner_y = -8` keeps the gunner in one spot behind the gun at every
+  heading.
 - Probe: `tests/vehicle_conversions/probe.dm` (the jeep section).

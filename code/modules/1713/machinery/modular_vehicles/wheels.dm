@@ -426,8 +426,10 @@
 		if (old_facing != buckled_mob.dir)
 			refresh_seated_vision()
 
-/obj/structure/bed/chair/gunner/post_buckle_mob()
+/obj/structure/bed/chair/gunner/post_buckle_mob(mob/living/M)
 	..()
+	if (turret)
+		turret.gunner_seat_changed(buckled_mob, buckled_mob ? null : M)
 	update_icon()
 	refresh_seated_vision()
 	if(buckled_mob)

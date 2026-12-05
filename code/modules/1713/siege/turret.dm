@@ -261,6 +261,10 @@
 	tank_hud_poke()
 
 /// Updates the icons of the turret's seats.
+/// Called by the gunner's seat when seated sits down in it or left gets up. Does nothing here; a gun mount raises its gunner over the roof.
+/obj/structure/turret/proc/gunner_seat_changed(mob/living/seated, mob/living/left)
+	return
+
 /obj/structure/turret/proc/update_seats()
 	if(gunner_seat)
 		gunner_seat.update_icon()
