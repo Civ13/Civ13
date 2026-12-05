@@ -16,3 +16,8 @@ start a destination world or drive a Dream Seeker client.
 
 The placement fixture tests the bounded parked codec, wire validation,
 anchorage and vehicle assembly on the receiving side in one native world.
+
+The placement fixture also rebuilds the original key and vehicle, then
+switches to a separate empty lock store. It verifies that ignition stays
+locked without a committed record and succeeds again with the original
+authority. It does not grant or transfer key authority to a destination.

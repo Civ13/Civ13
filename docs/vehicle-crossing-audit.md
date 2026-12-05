@@ -66,3 +66,33 @@ controls, propulsion, cargo, placement or ownership.
 See [rail edge travel](train-edge-crossing.md) and
 [`recovery_probe.dm`](../tests/train_edge/recovery_probe.dm) for the source
 departure checks. Dream Seeker and two-region play remain open.
+
+
+## Keyed road vehicle arrival
+
+The route and vehicle payload have two separate responsibilities. The road
+crossing codec carries the vehicle's lock identity and generation, and the
+character item codec carries the original key. Ignition also requires an
+authoritative committed lock record for that generation. Each region has
+its own lock store by default; rebuilding the vehicle does not transfer
+that record.
+
+The isolated ground placement probe exercises the original issued key and
+real ignition against two separate store directories. It verifies the
+lock identity on the rebuilt vehicle and on the transferred key, then
+checks that the same engine starts when its committed record is available
+and refuses when it is not. This models the storage boundary, not a trip
+between two running DreamDaemons. Aircraft also use the lock service, but
+the two-store aircraft arrival has not been tested in this fixture.
+
+### Unfinished: transfer responsibility for the lock
+
+Do not treat a matching pair of vehicle and item manifests as authorization
+to create an ignition record. A follow-up needs to bind the source's
+committed lock generation to the same vehicle and trip as the existing
+crossing custody, and confirm the destination can accept that authority
+before removing the source vehicle. A refused or interrupted crossing
+must leave the original key and vehicle usable at the source. Test
+rekey, tamper rejection, repeated delivery, restart, and a return trip
+between independently running regions. A writable shared directory is
+not a substitute for a single writer or transaction ownership.
