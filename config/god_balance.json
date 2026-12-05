@@ -7,5 +7,6 @@
     "holy_war": true
   },
   "sleep_days": 30,
-  "log_max": 1000
+  "log_max": 1000,
+  "voice_daily": 6
 }

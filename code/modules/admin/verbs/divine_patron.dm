@@ -10,11 +10,12 @@
 	var/claim = divine_claim_of(src)
 	var/list/actions = list()
 	if (claim)
-		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Renounce a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Faiths", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Stop speaking as a god")
+		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Renounce a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Faiths", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Speak to the faithful", "Stop speaking as a god")
 	else
 		actions += "Speak as a god"
 	actions += "Set my divine name"
 	actions += "Pantheon" // pantheon.dm, admin/verbs/pantheon.dm
+	actions += "Pantheon channel" // divine_voice.dm
 	actions += "Tend repositories"
 	actions += "List the stained"
 	actions += "Heteromorph forms"
@@ -31,6 +32,10 @@
 			divine_edit_identity()
 		if ("Pantheon")
 			pantheon_menu() // admin/verbs/pantheon.dm
+		if ("Pantheon channel")
+			divine_pantheon_say() // divine_voice.dm
+		if ("Speak to the faithful")
+			divine_speak_faithful(claim) // divine_voice.dm
 		if ("List the stained")
 			taboo_list_stained() // taboo_admin.dm
 		if ("Taboo stances")

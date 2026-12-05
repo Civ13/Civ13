@@ -22,6 +22,7 @@
 	var/msg = player_input(src, deity_label ? "What do you say to [deity_label]?" : "What do you say?", "Pray", null, "text", null, TRUE)
 	msg = sanitize(msg)
 	if (!msg)	return
+	divine_name_heard(msg, "prayed") // divine_voice.dm: name alerts for gods
 
 	if (usr.client)
 		if (usr.client.prefs.muted & MUTE_PRAY)

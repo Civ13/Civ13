@@ -283,3 +283,18 @@ public lines without players, and the capped log:
 python3 -B -m unittest tests/divine_approval/test_pantheon.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/pantheon_probe.dm 300
 ```
+
+## Divine voice
+
+`test_divine_voice.py` checks the divine voice (`code/modules/divine/divine_voice.dm`):
+Speak to the faithful (admin rights, the god's own claim, the `voice` kill
+switch, 6 a day counted in the shared pantheon file, logged), delivery to
+followers only, never to Discord (cross-region lines ride the admin chat ring
+as already posted and are taken out before admin chat handling in
+`region_asay.dm`), the pantheon channel and the name alert hooks in `say.dm`
+and `pray.dm`. `divine_voice_probe.dm` runs it natively (24 checks):
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_voice.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_voice_probe.dm 300
+```
