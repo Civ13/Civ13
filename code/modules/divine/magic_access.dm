@@ -28,6 +28,8 @@
 	return ckey
 
 /mob/living/human/proc/magic_allowed()
+	if (divine_avatar_god) // divine_avatar.dm: a god's avatar uses no repositories or magic
+		return FALSE
 	if (!magic_access_applies())
 		return TRUE
 	if (divine_is_own_god()) // repository_nations.dm: a god playing their own follower

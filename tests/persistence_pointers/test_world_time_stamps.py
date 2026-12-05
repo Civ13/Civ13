@@ -41,6 +41,7 @@ REVIEWED = {
     'ground_edge_refused_at': 'declared var/tmp on vehicle axes (ground_crossing.dm), so never saved',
     'bite_next': 'declared var/tmp on sharks (sea_surface_life.dm); surface sea life is never saved',
     'body_motion_until': 'declared var/tmp on humans (body_motion.dm), so never saved',
+    'divine_avatar_until': 'declared var/tmp on humans (divine_avatar.dm); avatars are dismissed before every save',
     'knocked_out_at': 'declared var/tmp on teeth stacks (dentistry.dm), so never saved',
     'body_motion_started': 'declared var/tmp on humans (body_motion.dm), so never saved',
     'body_motion_watch_checked': 'declared var/tmp on humans (body_motion.dm), so never saved',

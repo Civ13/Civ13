@@ -58,6 +58,8 @@
 	water_overlay = FALSE
 	update_fire(1)
 	if (stat == DEAD) return
+	if (divine_avatar_god && divine_avatar_slain()) // divine_avatar.dm: a god's avatar vanishes instead
+		return
 	if (taboo_refuse_end(gibbed)) // taboo_powers.dm: Refuse the end
 		return
 	taboo_on_death(src) // taboo_hooks.dm, before the death mark is settled

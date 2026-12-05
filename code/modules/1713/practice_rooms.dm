@@ -475,6 +475,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 // Lets the persistence admission ask for the level to go before a save.
 /// Closes all practice rooms before a world save. Returns TRUE when they are closed.
 /proc/practice_rooms_close_for_save()
+	divine_avatars_dismiss_for_save() // divine_avatar.dm: gods' avatars are never saved either
 	if (!practice_room_z && !practice_rooms.sessions.len)
 		return TRUE
 	return practice_rooms.close_all("The world is saving, so the practice room closed. You are back in the lobby.")
