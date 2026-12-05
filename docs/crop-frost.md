@@ -19,6 +19,8 @@ the warmth of its cover:
 Winter-hardy crops (turnips), trees and mushrooms are not hurt. Crops under a
 roof, including a greenhouse's glass, are not either. A blizzard still kills
 any crop that is not winter-hardy, as before.
+A ripe crop stays harvestable instead of aging out. It still needs water
+and remains exposed to weather and other existing crop hazards.
 
 ## Covers
 

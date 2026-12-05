@@ -107,6 +107,19 @@ var/cf_runtime_error = FALSE
 	cf_air(-6)
 	cf_check(W.frost_now() == "freeze" && W.frost_plant_step() && W.stage > W.readyStageMax, "a hard freeze kills a young crop ([W.name])")
 
+	// A well-watered crop stays harvestable beyond the old 24-step limit,
+	// but a real hard freeze still kills it through the normal field check.
+	var/obj/structure/farming/plant/wheat/ripe = new(field)
+	ripe.stage = ripe.readyStageMin
+	ripe.plant_nutrition = 100
+	cf_air(5)
+	for (var/i = 1 to 30)
+		ripe.advance_stage_if_allowed(TRUE)
+	cf_check(ripe.readyHarvest() && ripe.stage == ripe.readyStageMin, "good conditions keep a mature crop ripe past 24 steps")
+	cf_air(-6)
+	ripe.water_proc()
+	cf_check(!ripe.readyHarvest() && ripe.stage > ripe.readyStageMax && findtext(ripe.name, "frozen"), "a hard freeze still kills the same mature crop")
+
 	// Covers.
 	var/mob/living/human/H = new /mob/living/human(field)
 	var/obj/structure/farming/plant/wheat/C = new(plot)
