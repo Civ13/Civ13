@@ -417,6 +417,7 @@
 
 	pixel_x += turret.pixel_x
 	pixel_y += turret.pixel_y
+	turret.place_gunner_seat(src)
 
 	if(buckled_mob)
 		var/old_facing = buckled_mob.dir
