@@ -115,7 +115,7 @@ piece a real thing set in the bay as soon as it is paid.
 - Using a vehicle sheet on the automobile workshop or the aircraft hangar asks
   "Now, from the stock" (the one-go build in vehicle-sheets.md) or "Piece by
   piece". A submarine sheet on the submarine pen is always laid down piece by
-  piece, and the pen's menu offers "Lay down a Scout / Explorer piece by
+  piece, and the pen's menu offers "Lay down the Scout / Explorer piece by
   piece" from their example sheets (`sheet_project_examples()`).
 - `sheet_project_refusal()` asks what a one-go build asks (the right press,
   the sheet's checks, the research) and the bay square clear, open deep sea at

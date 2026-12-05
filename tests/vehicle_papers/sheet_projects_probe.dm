@@ -118,7 +118,7 @@ var/naval_runtime_error = FALSE
 	var/list/subs = pen.sheet_project_examples()
 	naval_check(("Scout" in subs) && ("Explorer" in subs), "the pen offers the Scout and the Explorer piece by piece")
 	var/list/options = pen.project_options()
-	naval_check(options["Lay down a Scout piece by piece"] == "sheet:[subs["Scout"]]", "its menu lists them ([json_encode(options)])")
+	naval_check(options["Lay down the Scout piece by piece"] == "sheet:[subs["Scout"]]", "its menu lists them ([json_encode(options)])")
 	var/sub_code = subs["Scout"]
 	naval_check(isnull(pen.sheet_project_refusal(null, sub_code)), "the pen takes the Scout's sheet over open sea ([pen.sheet_project_refusal(null, sub_code)])")
 	naval_check(pen.sheet_project_refusal(null, code), "and refuses a car sheet")
