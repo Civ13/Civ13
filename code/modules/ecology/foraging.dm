@@ -231,7 +231,7 @@
 		if (finds.len)
 			.[category] = weights[category]
 
-/// Returns TRUE when T offers anything for the given forage focus.
+/// Checks whether T offers a forage focus, or the specific seed when seed_type is provided.
 /proc/foraging_offers(turf/T, focus, seed_type = null)
 	if (!isnull(seed_type))
 		if (focus != FORAGE_SEEDS || !ispath(seed_type, /obj/item/stack/farming/seeds))
@@ -347,7 +347,7 @@
 	show_browse(src, foraging_panel_html(loc), "window=foraging;size=360x240")
 	return TRUE
 
-/// Returns only the seed types that can actually be found on this ground today.
+/// Returns picker rows for available local seeds, with each seed type in its row value.
 /mob/living/human/proc/foraging_seed_options(turf/T)
 	. = list()
 	if (!foraging_site(T) || !foraging_available(T))
