@@ -165,6 +165,7 @@
 	for (var/key in L)
 		if (key in keys)
 			vars[key] = key == "tank_leak" ? !!L[key] : L[key]
+	refresh_upkeep_overlays()
 
 // ------------------------------------------------------------ bicycles
 
@@ -173,6 +174,7 @@
 	var/bent = frame_condition < UPKEEP_WORN ? 2 : 1
 	wheel_condition = max(0, wheel_condition - BIKE_WHEEL_WEAR * rough * bent)
 	chain_condition = max(0, chain_condition - BIKE_CHAIN_WEAR)
+	refresh_upkeep_overlays()
 
 /obj/structure/vehicle/bicycle/upkeep_pace_factor()
 	return upkeep_wheel_pace(wheel_condition)
@@ -186,6 +188,7 @@
 	if (P && P.damage > 0)
 		frame_condition = max(0, frame_condition - P.damage / 2)
 		wheel_condition = max(0, wheel_condition - P.damage / 4)
+	refresh_upkeep_overlays()
 
 /// Returns the oil the worker can reach for a chain, or null.
 /proc/upkeep_oil_container(list/items)
@@ -282,6 +285,7 @@
 	wheel_condition = max(0, wheel_condition - MOTO_WHEEL_WEAR * (upkeep_rough(start) ? UPKEEP_ROUGH : 1))
 	if (tank_leak && fueltank && fueltank.reagents && fueltank.reagents.total_volume > 0)
 		fueltank.reagents.remove_any(MOTO_TANK_LEAK)
+	refresh_upkeep_overlays()
 
 /obj/structure/vehicle/motorcycle/upkeep_move_refusal()
 	return wheel_condition <= 0 ? "its wheels are worn out: true them with a wrench" : null
@@ -295,6 +299,7 @@
 	if (fueltank && !tank_leak && prob(MOTO_LEAK_CHANCE))
 		tank_leak = TRUE
 		visible_message(SPAN_WARNING("Fuel starts dripping from \the [src]'s holed tank!"))
+	refresh_upkeep_overlays()
 
 /obj/structure/vehicle/motorcycle/upkeep_attackby(obj/item/W, mob/living/user)
 	if (is_tool(W, TOOL_WELDER) && tank_leak)
@@ -372,6 +377,7 @@
 	harness_condition = max(0, harness_condition - CART_HARNESS_WEAR)
 	if (!wheel_condition || !axle_condition || !harness_condition)
 		visible_message(SPAN_DANGER("\The [src] lurches to a stop: its [!harness_condition ? "harness parts" : (!axle_condition ? "axle cracks" : "wheel breaks")]!"))
+	refresh_upkeep_overlays()
 
 /obj/structure/vehicle/carriage/upkeep_move_refusal()
 	if (harness_condition <= 0)
@@ -392,6 +398,7 @@
 	health = max(1, health - P.damage / 4)
 	if (prob(30))
 		wheel_condition = max(0, wheel_condition - P.damage / 2)
+	refresh_upkeep_overlays()
 
 /obj/structure/vehicle/carriage/upkeep_attackby(obj/item/W, mob/living/user)
 	if ((istype(W, /obj/item/stack/material/wood) || istype(W, /obj/item/stack/material/woodplank)) && wheel_condition < UPKEEP_FULL)
@@ -494,6 +501,7 @@
 			frame_condition = min(UPKEEP_FULL, frame_condition + UPKEEP_MEND)
 		if ("chain")
 			chain_condition = UPKEEP_FULL
+	refresh_upkeep_overlays()
 
 /obj/structure/vehicle/motorcycle/upkeep_restore(part)
 	switch (part)
@@ -503,6 +511,7 @@
 			tank_leak = FALSE
 		if ("frame")
 			health = min(initial(health), health + initial(health) / 4)
+	refresh_upkeep_overlays()
 
 /obj/structure/vehicle/carriage/upkeep_restore(part)
 	switch (part)
@@ -512,6 +521,7 @@
 			axle_condition = min(UPKEEP_FULL, axle_condition + UPKEEP_MEND)
 		if ("harness")
 			harness_condition = UPKEEP_FULL
+	refresh_upkeep_overlays()
 
 // ------------------------------------------------------------ rafts, canoes and boats: shown and called
 
@@ -792,6 +802,64 @@
 		return FALSE
 	vehicle.attackby(items[1], worker)
 	return TRUE
+
+// ------------------------------------------------------------ worn looks
+
+/obj/structure/vehicle/var/tmp/list/upkeep_worn_overlays
+/obj/structure/vehicle/var/tmp/upkeep_worn_key
+
+/// Returns the worn-part overlay states this vehicle should show now.
+/obj/structure/vehicle/proc/upkeep_worn_states()
+	return null
+
+/// Returns the icon holding this vehicle's worn-part overlays.
+/obj/structure/vehicle/proc/upkeep_worn_icon()
+	return 'icons/obj/vehicles/vehicle_upkeep.dmi'
+
+/obj/structure/vehicle/bicycle/upkeep_worn_states()
+	. = list()
+	if (wheel_condition < UPKEEP_WORN)
+		. += "bike_wheels_worn"
+	if (chain_condition < UPKEEP_WORN)
+		. += "bike_chain_worn"
+	if (frame_condition < UPKEEP_WORN)
+		. += "bike_frame_worn"
+
+/obj/structure/vehicle/motorcycle/upkeep_worn_states()
+	. = list()
+	if (wheel_condition < UPKEEP_WORN)
+		. += "moto_wheels_worn"
+	if (tank_leak)
+		. += "moto_tank_leak"
+
+/obj/structure/vehicle/carriage/upkeep_worn_icon()
+	return 'icons/obj/vehicles/vehicle_upkeep96.dmi'
+
+/obj/structure/vehicle/carriage/upkeep_worn_states()
+	. = list()
+	if (wheel_condition < UPKEEP_WORN || axle_condition < UPKEEP_WORN)
+		. += "carriage_wheels_worn"
+	if (harness_condition < UPKEEP_WORN)
+		. += "carriage_harness_worn"
+
+/// Shows worn tyres, chains, frames, leaks and harness on the vehicle itself.
+/// force redraws even when nothing changed (after something cut the overlays).
+/obj/structure/vehicle/proc/refresh_upkeep_overlays(force = FALSE)
+	var/list/states = upkeep_worn_states()
+	var/key = length(states) ? jointext(states, ",") : ""
+	if (!force && key == (upkeep_worn_key || ""))
+		return
+	upkeep_worn_key = key
+	if (upkeep_worn_overlays)
+		overlays -= upkeep_worn_overlays
+	upkeep_worn_overlays = null
+	if (!length(states))
+		return
+	upkeep_worn_overlays = list()
+	var/worn_icon = upkeep_worn_icon()
+	for (var/state in states)
+		upkeep_worn_overlays += image(worn_icon, state)
+	overlays += upkeep_worn_overlays
 
 #undef UPKEEP_FULL
 #undef UPKEEP_WORN
