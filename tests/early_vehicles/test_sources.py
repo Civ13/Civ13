@@ -38,7 +38,7 @@ class Wiring(unittest.TestCase):
                 self.assertIn('#undef %s' % name, source, '%s leaves %s defined' % (path, name))
 
     def test_terrain_hook(self):
-        self.assertIn('return loaded_step_delay(delay, factor * terrain_speed_factor())',
+        self.assertIn('return loaded_step_delay(delay, factor * terrain_speed_factor() * running_gear_delay_factor())',
                       read('code/modules/1713/machinery/vehicles.dm'))
         source = read(VEHICLES + 'halftracks.dm')
         self.assertIn('/turf/proc/vehicle_soft_ground()', source)

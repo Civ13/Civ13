@@ -1,5 +1,7 @@
 /obj/structure/vehicleparts/frame/update_icon()
 	..()
+	// What each wall held new, for mending (vehicle_wear.dm).
+	note_wall_full()
 	overlays.Cut()
 	var/ticon = normal_icon
 	if (!axis)

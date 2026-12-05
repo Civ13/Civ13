@@ -133,8 +133,7 @@
 /// Repairs all the landing gear wheels.
 /obj/structure/vehicleparts/axis/aircraft/proc/mend_landing_gear()
 	for (var/obj/structure/vehicleparts/movement/W in wheels)
-		W.broken = FALSE
-		W.update_icon()
+		W.mend()
 
 // Welding an airframe section on the ground mends the airframe, then the
 // landing gear a crash broke.

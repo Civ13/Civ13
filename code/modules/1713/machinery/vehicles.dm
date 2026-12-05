@@ -592,7 +592,8 @@ var/global/list/vehicle_axes = list()
 		if (!delay)
 			return 0
 		// Soft ground slows wheels and half-tracks (halftracks.dm).
-		return loaded_step_delay(delay, factor * terrain_speed_factor())
+		// Worn wheels and tracks are slower (vehicle_wear.dm).
+		return loaded_step_delay(delay, factor * terrain_speed_factor() * running_gear_delay_factor())
 
 /// Hook for checking the engine power for engine size esize. Does nothing by default.
 /obj/structure/vehicleparts/axis/proc/check_enginepower(var/esize = 0)

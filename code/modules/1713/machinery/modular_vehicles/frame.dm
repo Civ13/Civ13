@@ -97,6 +97,7 @@
 
 /obj/structure/vehicleparts/frame/examine(mob/user)
 	..()
+	condition_examine(user)
 	if (axis)
 		if (user in range(1,src))
 			to_chat(user, "<span class='notice'>Current Weight: <b>[axis.get_weight()]</b>.</span>")
@@ -279,6 +280,9 @@
 	// Smashing glass and welding breaches (vehicle_breaches.dm).
 	if (breach_attackby(I, H))
 		return
+	// Wheels, holed tanks, worn walls and glass (vehicle_wear.dm).
+	if (parts_attackby(I, H))
+		return
 	if (axis?.keyed_vehicle_id && (istype(I, /obj/item/vehicle_key) || istype(I, /obj/item/weapon/key)))
 		var/obj/item/vehicle_key/K = I
 		if (!istype(K) || K.loc != H || !K.matches(axis) || !axis.key_access(H) || !Adjacent(H))
@@ -286,19 +290,7 @@
 			return
 		key_turn_doors(H)
 		return
-	if (mwheel && mwheel.broken && istype(I, /obj/item/weapon/weldingtool))
-		var/cantdo = FALSE
-		for (var/obj/structure/vehicleparts/frame/FM in H.loc)
-			cantdo = TRUE
-		if (!cantdo)
-			visible_message("[H] starts repairing \the [mwheel.ntype]...")
-			if (do_after(H, trade_time(H, 200, "mechanic"), src))
-				visible_message("[H] successfully repairs \the [mwheel.ntype].")
-				mwheel.broken = FALSE
-				mwheel.update_icon()
-				update_icon()
-				return
-	else if (istype(I,/obj/item/weapon/wrench) && !axis)
+	if (istype(I,/obj/item/weapon/wrench) && !axis)
 		anchored = !anchored
 		if (anchored)
 			to_chat(H, "You fix the frame in place.")
@@ -459,6 +451,8 @@
 	return FALSE
 
 /obj/structure/vehicleparts/frame/bullet_act(var/obj/item/projectile/proj, var/penloc = "front")
+	// A shot may hole the fuel tank here (vehicle_wear.dm).
+	parts_hit(proj)
 	if (mwheel && prob(30))
 		if (mwheel.ntype == "wheel")
 			mwheel.broken = TRUE
