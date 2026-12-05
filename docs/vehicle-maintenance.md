@@ -63,3 +63,14 @@ Cars and heavy vehicles (not planes, and not rovers, whose electric drive runs o
 - **Wrench menu.** With several jobs on one frame, the wrench asks which: take off the wheel, lower the jack, unbolt or clear the headlight, take out the battery, or unbolt a door, window or panel (part 2). A locked vehicle is worked on only from inside.
 
 Hooks: `turn_on()` asks `vehicle_starter()` after the fuel checks; engine `update_icon()` calls `refresh_vehicle_lights()`; `do_vehicle_check()` stops on `jacked_frame()`; `wear_running_gear()` calls `charge_battery_tile()`; `parts_hit()`, `parts_attackby()` and `condition_examine()` call the `electrics_` procs; the frame's `update_icon()` calls `add_electrics_overlays()` (states `headlight_on`, `headlight_off`, `headlight_smashed`, 4 dirs, and `jacked`).
+
+## Part 4: the Inspect vehicle window
+
+`code/modules/1713/machinery/modular_vehicles/vehicle_inspection.dm`; probe `tests/vehicle_inspection/probe.dm`.
+
+The "Inspect vehicle" verb on any frame of a car or heavy vehicle opens a shared panel (`axis.inspect_sections()`), interactive within one tile of any frame:
+
+- **Condition:** ready to drive or not, and what it still needs (`drive_needs()`); a sheet line while a car workshop is still placing the vehicle's sheet pieces (`sheet_press()`, `car_workshop.sheet_pieces_left()`, read-only); "Fix and fit everything I can" and "Stop".
+- **Engine, fuel and seat; Wheels and tracks; Battery and lights; Body: front, left side, right side, rear:** each part with its condition and buttons: Fit on an empty slot, Mend when worn, Replace, Remove, Patch, Repair, Lower jack.
+- A button queues a job on the character (`/datum/vehicle_jobs`). Each job checks what it needs, walks there by the click route (Ctrl+click routing), takes tools and spares from the hands, worn bags, then the vehicle's floor and crates, and calls the same proc a hand uses (`mend_wall_by()`, `fit_body_by()`, `unbolt_body_by()`, `jack_by()`, `fit_electric_by()`, `wrench_job_by()`, `weld_mend()`, `patch_hole()`, engine `attackby()`, `machine_install_part()`, the drag procs for wheels, engine and seat). Replace a wheel is jack, unbolt, fit the best loose spare within two tiles, lower. A job it cannot do says what is missing and the queue moves on. Stop, being knocked out or walking more than six tiles from the vehicle ends the queue.
+- "Everything I can" queues only the jobs the character has the things for now.

@@ -305,13 +305,18 @@
 			to_chat(H, SPAN_WARNING("Hold a welding tool in your other hand to weld the steel on."))
 			return TRUE
 	var/side = pick_side(H, sides, "mend")
-	if (!side)
-		return TRUE
+	if (side)
+		mend_wall_by(side, S, H)
+	return TRUE
+
+// Shared by the hand and the Inspect vehicle window (vehicle_inspection.dm).
+/// H mends the wall on side with one sheet of S. Returns TRUE when it was mended.
+/obj/structure/vehicleparts/frame/proc/mend_wall_by(side, obj/item/stack/material/S, mob/living/human/H)
 	H.visible_message(SPAN_NOTICE("[H] starts mending the [side] of \the [src]."))
 	if (!do_after(H, trade_time(H, VEHICLE_WALL_MEND_TIME, "mechanic"), src) || QDELETED(S) || !(side in mendable_wall_sides(S)))
-		return TRUE
+		return FALSE
 	if (!S.use(1))
-		return TRUE
+		return FALSE
 	mend_wall(side)
 	H.visible_message(SPAN_NOTICE("[H] mends the [side] of \the [src]."))
 	return TRUE

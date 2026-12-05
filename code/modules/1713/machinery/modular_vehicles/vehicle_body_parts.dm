@@ -170,14 +170,8 @@
 			to_chat(H, SPAN_WARNING("\The [src] has no open outer side for \the [I]."))
 			return TRUE
 		var/side = pick_side(H, sides, "fit \the [I] to")
-		if (!side)
-			return TRUE
-		H.visible_message(SPAN_NOTICE("[H] starts bolting \the [I] onto \the [src]."))
-		if (!do_after(H, trade_time(H, VEHICLE_BODY_WORK_TIME, "mechanic"), src) || QDELETED(I) || I.loc != H || !(side in open_body_sides()))
-			return TRUE
-		if (fit_body_part(I, side))
-			H.visible_message(SPAN_NOTICE("[H] bolts \the [I] onto the [side] of \the [src]."))
-			qdel(I)
+		if (side)
+			fit_body_by(I, side, H)
 		return TRUE
 	if (!is_tool(I, TOOL_WRENCH) || !axis)
 		return FALSE
@@ -188,15 +182,31 @@
 		to_chat(H, SPAN_WARNING("\The [src] is locked. Its doors and panels unbolt only from inside."))
 		return TRUE
 	var/side = pick_side(H, sides, "unbolt")
-	if (!side)
-		return TRUE
+	if (side)
+		unbolt_body_by(side, H)
+	return TRUE
+
+// Shared by the hand and the Inspect vehicle window (vehicle_inspection.dm).
+/// H bolts body part I onto side. Returns TRUE when it went on.
+/obj/structure/vehicleparts/frame/proc/fit_body_by(obj/item/vehicle_body_part/I, side, mob/living/human/H)
+	H.visible_message(SPAN_NOTICE("[H] starts bolting \the [I] onto \the [src]."))
+	if (!do_after(H, trade_time(H, VEHICLE_BODY_WORK_TIME, "mechanic"), src) || QDELETED(I) || I.loc != H || !(side in open_body_sides()))
+		return FALSE
+	if (!fit_body_part(I, side))
+		return FALSE
+	H.visible_message(SPAN_NOTICE("[H] bolts \the [I] onto the [side] of \the [src]."))
+	qdel(I)
+	return TRUE
+
+/// H unbolts the part on side and takes it. Returns the part, or null.
+/obj/structure/vehicleparts/frame/proc/unbolt_body_by(side, mob/living/human/H)
 	H.visible_message(SPAN_NOTICE("[H] starts unbolting the [side] of \the [src]."))
 	if (!do_after(H, trade_time(H, VEHICLE_BODY_WORK_TIME, "mechanic"), src) || !(side in removable_body_sides()))
-		return TRUE
+		return null
 	var/obj/item/vehicle_body_part/P = remove_body_part(side, get_turf(H))
 	if (P)
 		H.visible_message(SPAN_NOTICE("[H] takes \the [P] off \the [src]."))
 		H.put_in_hands(P)
-	return TRUE
+	return P
 
 #undef VEHICLE_BODY_WORK_TIME

@@ -368,46 +368,12 @@
 	if (istype(I, /obj/item/vehicle_jack))
 		if (!electrics_vehicle())
 			return FALSE
-		if (jacked)
-			to_chat(H, SPAN_WARNING("\The [src] already stands on a jack."))
-			return TRUE
-		if (!mwheel)
-			to_chat(H, SPAN_WARNING("Put the jack under a frame that carries a wheel or track."))
-			return TRUE
-		var/obj/item/vehicle_jack/J = I
-		H.visible_message(SPAN_NOTICE("[H] starts jacking up \the [src]."))
-		if (!do_after(H, trade_time(H, J.lift_time, "mechanic"), src) || QDELETED(J) || J.loc != H)
-			return TRUE
-		if (raise_on_jack(J))
-			H.visible_message(SPAN_NOTICE("[H] jacks up \the [src]."))
-			qdel(J)
+		jack_by(I, H)
 		return TRUE
 	if (istype(I, /obj/item/car_battery) || istype(I, /obj/item/headlight))
 		if (!electrics_vehicle())
 			return FALSE
-		var/obj/item/W = H.get_inactive_hand()
-		if (!W || !is_tool(W, TOOL_WRENCH))
-			to_chat(H, SPAN_WARNING("Hold a wrench in your other hand to fit \the [I]."))
-			return TRUE
-		var/battery = istype(I, /obj/item/car_battery)
-		if (battery && !engine_frame())
-			to_chat(H, SPAN_WARNING("The battery goes on the frame that holds the engine."))
-			return TRUE
-		if (battery && axis.battery_charge != VEHICLE_BATTERY_NONE)
-			to_chat(H, SPAN_WARNING("\The [axis] already has a battery. Take the old one out with a wrench first."))
-			return TRUE
-		if (!battery && headlight)
-			to_chat(H, SPAN_WARNING("\The [src] already has a headlight."))
-			return TRUE
-		if (!battery && !front_frame())
-			to_chat(H, SPAN_WARNING("Headlights go on the front row of the vehicle."))
-			return TRUE
-		H.visible_message(SPAN_NOTICE("[H] starts fitting \the [I] to \the [src]."))
-		if (!do_after(H, trade_time(H, VEHICLE_ELECTRICS_WORK_TIME, "mechanic"), src) || QDELETED(I) || I.loc != H)
-			return TRUE
-		if (battery ? fit_battery(I) : fit_headlight())
-			H.visible_message(SPAN_NOTICE("[H] fits \the [I] to \the [src]."))
-			qdel(I)
+		fit_electric_by(I, H)
 		return TRUE
 	if (!is_tool(I, TOOL_WRENCH) || !axis)
 		return FALSE
@@ -428,10 +394,70 @@
 		return TRUE
 	if (job == "body")
 		return body_parts_attackby(I, H)
+	wrench_job_by(job, H)
+	return TRUE
+
+// The procs below are shared by the hand and the Inspect vehicle window
+// (vehicle_inspection.dm), which puts the tools in H's hands first.
+
+/// H puts jack J under this frame. Returns TRUE when the frame went up.
+/obj/structure/vehicleparts/frame/proc/jack_by(obj/item/vehicle_jack/J, mob/living/human/H)
+	if (jacked)
+		to_chat(H, SPAN_WARNING("\The [src] already stands on a jack."))
+		return FALSE
+	if (!mwheel)
+		to_chat(H, SPAN_WARNING("Put the jack under a frame that carries a wheel or track."))
+		return FALSE
+	H.visible_message(SPAN_NOTICE("[H] starts jacking up \the [src]."))
+	if (!do_after(H, trade_time(H, J.lift_time, "mechanic"), src) || QDELETED(J) || J.loc != H)
+		return FALSE
+	if (!raise_on_jack(J))
+		return FALSE
+	H.visible_message(SPAN_NOTICE("[H] jacks up \the [src]."))
+	qdel(J)
+	return TRUE
+
+/// H fits battery or headlight I to this frame, with a wrench in the other hand. Returns TRUE when it went on.
+/obj/structure/vehicleparts/frame/proc/fit_electric_by(obj/item/I, mob/living/human/H)
+	var/obj/item/W = H.get_inactive_hand()
+	if (!W || !is_tool(W, TOOL_WRENCH))
+		to_chat(H, SPAN_WARNING("Hold a wrench in your other hand to fit \the [I]."))
+		return FALSE
+	var/battery = istype(I, /obj/item/car_battery)
+	if (battery && !engine_frame())
+		to_chat(H, SPAN_WARNING("The battery goes on the frame that holds the engine."))
+		return FALSE
+	if (battery && axis.battery_charge != VEHICLE_BATTERY_NONE)
+		to_chat(H, SPAN_WARNING("\The [axis] already has a battery. Take the old one out with a wrench first."))
+		return FALSE
+	if (!battery && headlight)
+		to_chat(H, SPAN_WARNING("\The [src] already has a headlight."))
+		return FALSE
+	if (!battery && !front_frame())
+		to_chat(H, SPAN_WARNING("Headlights go on the front row of the vehicle."))
+		return FALSE
+	H.visible_message(SPAN_NOTICE("[H] starts fitting \the [I] to \the [src]."))
+	if (!do_after(H, trade_time(H, VEHICLE_ELECTRICS_WORK_TIME, "mechanic"), src) || QDELETED(I) || I.loc != H)
+		return FALSE
+	if (!(battery ? fit_battery(I) : fit_headlight()))
+		return FALSE
+	H.visible_message(SPAN_NOTICE("[H] fits \the [I] to \the [src]."))
+	qdel(I)
+	return TRUE
+
+/// H does wrench job id ("wheel", "jack", "headlight" or "battery") on this frame. Returns TRUE when it was done.
+/obj/structure/vehicleparts/frame/proc/wrench_job_by(job, mob/living/human/H)
+	var/list/jobs = wrench_jobs(H)
+	var/label = null
+	for (var/L in jobs)
+		if (jobs[L] == job)
+			label = L
+	if (!label || job == "body")
+		return FALSE
 	var/time = job == "wheel" ? VEHICLE_WHEEL_SWAP_TIME : VEHICLE_ELECTRICS_WORK_TIME
 	H.visible_message(SPAN_NOTICE("[H] starts to [lowertext(label)] of \the [src]."))
 	if (!do_after(H, trade_time(H, time, "mechanic"), src))
-		return TRUE
+		return FALSE
 	var/turf/T = get_turf(H)
 	var/obj/item/got
 	switch (job)
@@ -439,16 +465,17 @@
 			var/obj/structure/vehicleparts/movement/W = remove_wheel(T)
 			if (W)
 				H.visible_message(SPAN_NOTICE("[H] takes \the [W] off \the [src]."))
-			return TRUE
+			return !!W
 		if ("jack")
 			got = lower_jack(T)
 		if ("headlight")
 			got = remove_headlight(T)
 		if ("battery")
 			got = remove_battery(T)
-	if (got)
-		H.visible_message(SPAN_NOTICE("[H] takes \the [got] off \the [src]."))
-		H.put_in_hands(got)
+	if (!got)
+		return FALSE
+	H.visible_message(SPAN_NOTICE("[H] takes \the [got] off \the [src]."))
+	H.put_in_hands(got)
 	return TRUE
 
 #undef VEHICLE_BATTERY_FULL
