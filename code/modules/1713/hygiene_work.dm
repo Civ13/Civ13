@@ -6,7 +6,7 @@
 //
 // Dirty hands are a separate, saved mark set only by what really carries
 // germs: waste (relieving yourself, picking up dung) and butchering. Gloves
-// keep the hands clean. Any hand wash clears it: a sink, tap, bath, or a bare
+// keep the hands clean but can take the waste on their outer surface. Any hand wash clears it: a sink, tap, bath, or a bare
 // hand on fresh water with help intent. With dirty hands the first bite of
 // each piece of food rolls once for food poisoning, and hands that touched
 // waste roll for cholera or worms as well.
@@ -69,11 +69,31 @@
 	if (bowels < before)
 		soil(5, DIRTY_HANDS_WASTE)
 
-/obj/item/weapon/reagent_containers/food/snacks/poo/pickup(mob/user)
+/obj/item/clothing/gloves
+	var/waste_soiled = FALSE
+
+/obj/item/clothing/gloves/clean_blood()
+	. = ..()
+	waste_soiled = FALSE
+
+/obj/item/clothing/gloves/examine(mob/user)
+	. = ..()
+	if (waste_soiled)
+		to_chat(user, SPAN_WARNING("They are soiled with waste."))
+
+/obj/item/weapon/reagent_containers/food/snacks/poo/equipped(mob/user, slot)
 	. = ..()
 	var/mob/living/human/H = user
-	if (istype(H) && !istype(src, /obj/item/weapon/reagent_containers/food/snacks/poo/fertilizer))
+	if (!istype(H) || (slot != slot_l_hand && slot != slot_r_hand) || istype(src, /obj/item/weapon/reagent_containers/food/snacks/poo/fertilizer))
+		return
+	var/obj/item/clothing/gloves/G = H.gloves
+	if (istype(G))
+		if (!G.waste_soiled)
+			G.waste_soiled = TRUE
+			to_chat(H, SPAN_WARNING("Handling \the [src] soils your gloves."))
+	else if (H.dirty_hands < DIRTY_HANDS_WASTE)
 		H.soil(0, DIRTY_HANDS_WASTE)
+		to_chat(H, SPAN_WARNING("Handling \the [src] dirties your bare hands."))
 
 // ---- washing hands at open water --------------------------------------------
 

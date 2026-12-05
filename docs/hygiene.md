@@ -20,7 +20,9 @@ through `soil(amount, hands)`:
 
 ## Dirty hands
 
-`dirty_hands` (saved) is 0, grimy (1) or waste (2); gloves keep it at 0. Any
+`dirty_hands` (saved) is 0, grimy (1) or waste (2); gloves protect the skin.
+Handling raw waste in gloves soils them instead. Examine the gloves or check
+your hands in self-examine; washing the gloves on or off clears the waste. Any
 hand wash clears it: every wash that calls `clean_blood()` on the washer (sink,
 piped tap, public bath, showers) and a bare hand on fresh water with help
 intent (2 seconds). The first bite of each piece of food with dirty hands
