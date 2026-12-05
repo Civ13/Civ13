@@ -91,3 +91,12 @@ Each wheel or track holds one upgrade (`movement.upgrade`):
 A made road is firm ground that is neither rough nor soft (`vehicle_made_road()`). `terrain_speed_factor()` (halftracks.dm) now averages each wheel's `upgrade_ground_factor()`; with no upgrades it gives the same figure as before. `wear_tile()` multiplies by `upgrade_wear_factor()`, `give_out()` asks `upgrade_limp()` first, and `add_wear_overlay()` draws `chains_on`, `mud_on` or `grousers_on`. The wrench picker and the Inspect window's wheel rows (Upgrade / Remove upgrade) take them on and off; the window jacks and lowers the corner itself when the tyre needs it.
 
 Art by Fable 5.2 in `vehicle_maintenance.dmi`: items `snow_chains`, `mud_tyre`, `runflat_tyre`, `grousers`; overlays (4 dirs) `chains_on`, `mud_on`, `grousers_on`.
+
+## Part 4c: car to tank conversions
+
+`code/modules/1713/machinery/modular_vehicles/vehicle_conversions.dm`; probe `tests/vehicle_conversions/probe.dm`.
+
+- **Axis swap** (`swap_axis()`, Inspect window "Axis and turret", 20 s with a wrench): a hand-built car or heavy vehicle that is stopped, engine off, nobody seated (`take_apart_refusal()`) and with at least one corner on a jack changes onto a loose axis of the other kind within two tiles. It is taken apart and assembled round the new axis in the same facing (`assemble()`), keeping name, paint, battery charge, sheet tag and key; the old axis is left where the new one stood. If the new axis will not assemble, the vehicle goes back on its old one. Everything a heavy axis does (2500 weight, crushing, hatch exits, ramming) then follows from its type.
+- **Armour plates** (`/obj/item/vehicle_body_part/armour_plate`, 8 steel, Mechanized War): bolt onto open outer sides of a heavy vehicle like body panels, as the stock `c_armoredwall`. The frame records them in `plated`; only those come off again. Mended with steel and a welder like other walls. On a heavy vehicle the Inspect window fits plates first.
+- **Turret** (`fit_turret()`, 10 s): a loose built tank turret within two tiles goes on the middle frame, with any loose tank cannon, emplaced machine gun and gunner's, loader's and commander's seats within reach, then `fit_parts()` fits them.
+- Art by Fable 5.2: `armour_plate` item state; the fitted plate draws the existing armoured wall.

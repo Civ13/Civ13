@@ -5,6 +5,8 @@ worn wheel, worn track, jacked corner) and three fitted-headlamp overlays
 (headlight_off, headlight_on, headlight_smashed). Wheel upgrades follow:
 four loose items (snow_chains, mud_tyre, runflat_tyre, grousers) and three
 fitted overlays (chains_on and mud_on over a tyre, grousers_on over a track).
+Last comes armour_plate, a loose thick armour plate in the banded steel of
+c_armoredwall.
 
 Every pixel is placed by this script (Pillow only) from the palette of the
 car states of icons/obj/vehicles/vehicleparts.dmi: the body greys of c_wall /
@@ -786,6 +788,37 @@ def grousers_side():
     return f
 
 
+def armour_plate():
+    """Loose armour plate lying flat: a thick slab seen from above and a
+    little from the front. The top face is darker than car_panel, bevelled
+    all round and bolted along its edges; the front edge shows the banded
+    layers of c_armoredwall (outline grey between lit and face grey)."""
+    f = Frame()
+    for y in range(7, 20):                    # top face
+        for x in range(4, 28):
+            if (x in (4, 27)) and y == 7:
+                continue                      # clipped corners
+            f.put(x, y, B_IN if y < 14 else B_MD)
+    f.hline(5, 26, 7, B_GL)                   # bevel: lit top and left ...
+    f.hline(5, 26, 8, B_LI)
+    f.vline(4, 8, 18, B_LI)
+    f.vline(5, 9, 17, B_FA)
+    f.hline(5, 27, 19, B_OL)                  # ... shaded bottom and right
+    f.vline(27, 8, 19, B_OL)
+    f.vline(26, 9, 18, B_MD)
+    f.put(5, 8, B_GL)
+    f.hline(8, 23, 13, B_FA)                  # rolling sheen across the face
+    for (x, y) in ((7, 10), (12, 10), (17, 10), (22, 10), (7, 16), (12, 16), (17, 16), (22, 16),
+                   (7, 13), (22, 13)):        # bolt holes, far rim catching light
+        f.put(x, y, B_DK)
+        f.put(x + 1, y, B_OL)
+        f.put(x + 1, y + 1, B_GL)
+    for y, c in ((20, B_LI), (21, B_OL), (22, B_LI), (23, B_OL), (24, B_FA), (25, B_OL)):
+        f.hline(4 if y < 25 else 5, 27 if y < 25 else 26, y, c)  # banded front edge
+    f.vline(27, 20, 24, B_OL)
+    return f.outline(B_DK)
+
+
 WARM, WARM_HOT, WARM_EDGE, GLOW = (255, 246, 208), (255, 255, 244), (240, 214, 150), (255, 236, 160)
 SHARD = (190, 214, 214)
 LAMP_DIRS = ('S', 'N', 'E', 'W')
@@ -901,6 +934,7 @@ def states():
         'chains_on': ([chains_tread(), chains_tread(), chains_side(), chains_side()], 4),
         'mud_on': ([mud_tread(), mud_tread(), mud_side(), mud_side()], 4),
         'grousers_on': ([grousers_tread(), grousers_tread(), grousers_side(), grousers_side()], 4),
+        'armour_plate': ([armour_plate()], 1),
     }
 
 
