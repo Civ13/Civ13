@@ -95,6 +95,7 @@ class Fixture:
         self.load_dilation_resets = []
         self.env = dict(persistence_active_operation=None, persistence_save_in_progress=False, persistence_admission_identity=None,
                         persistence_load_recovery_required=False, world_z_budget=NS(active=False),
+                        transfer_bridge=NS(ship_placement_fault=False),
                         processes=NS(time_track=NS(ignore_load_dilation=lambda: self.load_dilation_resets.append(
                             self.env["persistence_active_operation"].kind))),
                         # Practice rooms own no saved state; their close hook is covered by tests/practice_rooms.
