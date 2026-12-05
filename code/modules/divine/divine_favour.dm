@@ -353,9 +353,6 @@ var/global/divine_reserve_next_flush = 0
 			return "a god may curse only its own followers, those it renounced, its apostates and those who carry its mark"
 	return null
 
-// Defiler marks (staff gods plan PR 6) fill this in.
-/mob/living/human/proc/divine_marked_by(god)
-	return FALSE
 
 // Lays the favour on H. Returns TRUE once paid and laid.
 /proc/divine_favour_lay(god, mob/living/human/H, tier, sign, actor)
