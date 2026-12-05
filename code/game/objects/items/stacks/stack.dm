@@ -928,33 +928,6 @@
 			secondary_refund(H)
 			return
 
-	else if (findtext(recipe.title, "gong") && !findtext(recipe.title, "gong mallet"))
-		if (!istype(H.l_hand, /obj/item/stack/material/bronze) && !istype(H.r_hand, /obj/item/stack/material/bronze))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 5 bronze ingots in one of your hands in order to make this.</span>")
-			secondary_refund(H)
-			return
-		else
-			if (istype(H.l_hand, /obj/item/stack/material/bronze))
-				var/obj/item/stack/material/bronze/NB = H.l_hand
-				if (NB.amount >= 5)
-					secondary_take(NB, 5, H)
-					if (NB.amount <= 0)
-						qdelHandReturn(H.l_hand, H)
-				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 5 bronze ingots in one of your hands in order to make this.</span>")
-					secondary_refund(H)
-					return
-			else if (istype(H.r_hand, /obj/item/stack/material/bronze))
-				var/obj/item/stack/material/bronze/NB = H.r_hand
-				if (NB.amount >= 5)
-					secondary_take(NB, 5, H)
-					if (NB.amount <= 0)
-						qdelHandReturn(H.r_hand, H)
-				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 5 bronze ingots in one of your hands in order to make this.</span>")
-					secondary_refund(H)
-					return
-
 	else if (findtext(recipe.title, "bell stand"))
 		if (!istype(H.l_hand, /obj/item/stack/material/copper) && !istype(H.r_hand, /obj/item/stack/material/copper))
 			to_chat(user, "<span class = 'warning'>You need a stack of at least 3 copper ingots in one of your hands in order to make this.</span>")
