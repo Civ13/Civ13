@@ -441,6 +441,13 @@
 
 	if (!mob)
 		return // Moved here to avoid nullrefs below
+	// A player still in a dead body leaves it as a spirit on the first key.
+	// This comes before the crawl, posture and smooth-movement checks below:
+	// a dead body lies down, so they refused every key and the player stayed
+	// stuck on the body's tile.
+	if (isliving(mob) && mob.stat == DEAD)
+		mob.ghostize()
+		return
 	// Inside a personal submersible the keys steer it (naval/personal_submersible.dm).
 	if (istype(mob.loc, /obj/structure/submersible))
 		var/obj/structure/submersible/sub = mob.loc
@@ -608,10 +615,6 @@
 		mob.last_movement = world.time
 		move_delay = world.time + mob.movement_delay()
 		Process_Incorpmove(direct)
-		return
-
-	if (mob_is_living && mob.stat == DEAD)
-		mob.ghostize()
 		return
 
 /*	// handle possible Eye movement
