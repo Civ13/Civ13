@@ -156,6 +156,9 @@
 		if (M.pulling != null)
 			M.pulling.persistence_set_loc(destination)
 		M.persistence_set_loc(destination)
+		if (ishuman(M))
+			var/mob/living/human/climber = M
+			climber.room_description_step() // room_descriptions.dm
 		for (var/obj/item/I in M)
 			I.update_light()
 		return
@@ -441,6 +444,9 @@
 		if (M.pulling != null)
 			M.pulling.persistence_set_loc(target.loc)
 		M.persistence_set_loc(target.loc)
+		if (ishuman(M))
+			var/mob/living/human/climber = M
+			climber.room_description_step() // room_descriptions.dm
 		M.visible_message(
 			"<span class='notice'>\A [M] climbs [istop ? "down" : "up"] \a [src].</span>",
 			"<span class='notice'>You climb [istop ? "down" : "up"] \the [src].</span>",
