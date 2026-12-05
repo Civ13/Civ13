@@ -986,7 +986,7 @@ TOXIN_SOURCE_SECTIONS = (
      'a5152b5cc1ea0b4b42b14eab536656b2030b2852c73f2af3420fbf7290cac22a'),
     ('code/modules/diet/calories.dm',
      '/mob/living/human/proc/handle_starvation()', '/mob/living/human/proc/calorie_status_lines()',
-     '13de9610a2c96fbedfdd131e9a63d0edb0349f7f8967f5c7e1ca27d5c0866b34'),
+     '68cb32c814e8c813aa7ea399da933c653f0e753608a981fe1f4116f4435e54fc'),
     ('code/game/mob/living/carbon/human/human_life.dm',
      '/mob/living/human/handle_chemicals_in_body()', '/mob/living/human/handle_regular_status_updates()',
      '6617bf5ecc8f8d3a5530534b2b3042724af964338892879bfcab05c174215291'),
