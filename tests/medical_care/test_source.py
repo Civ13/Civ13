@@ -487,7 +487,9 @@ class MedicalCare(unittest.TestCase):
         self.assertIn("perma_injury = 0", mend)
         # Recovering internal damage tapers to zero rather than a fixed pain spike.
         pain = block(PAIN, "/mob/living/human/proc/handle_pain()")
-        self.assertIn("if(I.damage > 0 && !(I.status & ORGAN_DEAD))\n\t\t\t\tdam += I.damage", pain)
+        internal = block(PAIN, "/obj/item/organ/external/proc/internal_ache_damage()")
+        self.assertIn("if (I.damage > 0 && !(I.status & ORGAN_DEAD))", internal)
+        self.assertIn("var/dam = surface_damage + internal_damage", pain)
         self.assertIn("if(I.damage > 0 && prob(2))", pain)
         self.assertNotIn("I.damage > 2", pain)
 

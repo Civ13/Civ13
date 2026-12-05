@@ -64,6 +64,13 @@
 			to_chat(src, "<b>[message]</b>")
 	next_pain_time = world.time + (100-power)
 
+/// Returns the remaining damage to living organs inside this body part.
+/obj/item/organ/external/proc/internal_ache_damage()
+	. = 0
+	for (var/obj/item/organ/I in internal_organs)
+		if (I.damage > 0 && !(I.status & ORGAN_DEAD))
+			. += I.damage
+
 /// Periodic pain check that gives pain messages for damaged organs.
 /mob/living/human/proc/handle_pain()
 	if(stat)
@@ -74,21 +81,21 @@
 		return
 
 	var/maxdam = 0
+	var/deep_ache = FALSE
 	var/obj/item/organ/external/damaged_organ = null
 	for(var/obj/item/organ/external/E in organs)
 		if(!E.can_feel_pain())
 			continue
-		var/dam = E.get_damage()
+		var/surface_damage = E.get_damage()
 		// Pain follows remaining living tissue damage, including recovering bruises.
-		for(var/obj/item/organ/I in E.internal_organs)
-			if(I.damage > 0 && !(I.status & ORGAN_DEAD))
-				dam += I.damage
+		var/internal_damage = E.internal_ache_damage()
+		var/dam = surface_damage + internal_damage
 		// make the choice of the organ depend on damage,
 		// but also sometimes use one of the less damaged ones
 		if(dam > maxdam && (maxdam == 0 || prob(70)))
 			damaged_organ = E
+			deep_ache = internal_damage > surface_damage
 			maxdam = dam
-
 	if(damaged_organ && chem_effects[CE_PAINKILLER] < maxdam)
 		if(maxdam > 10 && paralysis)
 			paralysis = max(0, paralysis - round(maxdam/10))
@@ -99,15 +106,18 @@
 		var/burning = damaged_organ.burn_dam > damaged_organ.brute_dam
 		var/msg
 		if (prob(10))
-			switch(maxdam)
-				if(1 to 40)
-					msg = "Your [damaged_organ.name] [burning ? "burns" : "hurts"]."
+			if (deep_ache)
+				msg = "You feel a deep ache in your [damaged_organ.name], as if the pain is coming from inside."
+			else
+				switch(maxdam)
+					if(1 to 40)
+						msg = "Your [damaged_organ.name] [burning ? "burns" : "hurts"]."
 
-				if(41 to 80)
-					msg = "<font size=2>Your [damaged_organ.name] [burning ? "burns" : "hurts"] badly!</font>"
+					if(41 to 80)
+						msg = "<font size=2>Your [damaged_organ.name] [burning ? "burns" : "hurts"] badly!</font>"
 
-				if(81 to INFINITY)
-					msg = "<font size=3>OH GOD! Your [damaged_organ.name] is [burning ? "on fire" : "hurting terribly"]!</font>"
+					if(81 to INFINITY)
+						msg = "<font size=3>OH GOD! Your [damaged_organ.name] is [burning ? "on fire" : "hurting terribly"]!</font>"
 		custom_pain(msg, maxdam, prob(10), damaged_organ, TRUE, flash_pain = maxdam)
 
 	// Damage to internal organs hurts a lot.
@@ -117,16 +127,18 @@
 			var/obj/item/organ/external/parent = get_organ(I.parent_organ)
 			if(parent)
 				// Existing damage can ache, but reporting it must not inflict fresh pain or roll a scream.
-				src.custom_pain("You feel an ache in your [parent.name].", min(50, I.damage), affecting = parent, nohalloss = TRUE)
+				src.custom_pain("You feel a deep ache inside your [parent.name].", min(50, I.damage), affecting = parent, nohalloss = TRUE)
 
 	if(prob(2))
-		switch(getToxLoss())
+		var/poison_damage = getToxLoss()
+		var/sickness = "You feel sick all over, not just where you might have a wound."
+		switch(poison_damage)
 			if(10 to 25)
-				custom_pain("Your body stings slightly.", getToxLoss())
+				custom_pain("Your body stings slightly. [sickness]", poison_damage)
 			if(25 to 45)
-				custom_pain("Your whole body hurts badly.", getToxLoss())
+				custom_pain("Your whole body hurts badly. [sickness]", poison_damage)
 			if(61 to INFINITY)
-				custom_pain("Your body aches all over, it's driving you mad.", getToxLoss())
+				custom_pain("Your body aches terribly all over. [sickness]", poison_damage)
 
 /// Checks the mob's state for pain effects, skipping the dead, painless and those on painkillers.
 /mob/living/human/proc/painchecks()
