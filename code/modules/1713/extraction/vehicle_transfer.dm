@@ -10,7 +10,7 @@
 // commit separately before invoking this helper; it never credits an account.
 // Footprint radius around the axis: 7x7 tiles fit cars, 13x13 fit the larger aircraft.
 /proc/extraction_vehicle_reach(obj/structure/vehicleparts/axis/A)
-	return istype(A, /obj/structure/vehicleparts/axis/aircraft) ? 6 : 3
+	return (istype(A, /obj/structure/vehicleparts/axis/aircraft) || istype(A, /obj/structure/vehicleparts/axis/ship)) ? 6 : 3
 
 // Extra engines aboard (an aircraft's wing engines), carried with their tanks.
 /proc/extraction_vehicle_extra_engines(obj/structure/vehicleparts/axis/A)
@@ -66,6 +66,8 @@
 		if (istype(O, /obj/structure/vehicleparts/movement) && O:axis != A) return FALSE
 		if (istype(O, /obj/structure/vehicleparts/license_plate) && O:axis != A) return FALSE
 		if (istype(O, /obj/effect/pseudovehicle) && O:link != A) return FALSE
+		if (istype(O, /obj/structure/vehicleparts/shipwheel) && O:ship != A) return fail("[O.name] steers another ship")
+		if ((istype(O, /obj/structure/vehicleparts/sub_station) || istype(O, /obj/structure/vehicleparts/sub_fitting)) && O:boat() != A) return fail("[O.name] belongs to another submarine")
 		var/list/extra = extraction_vehicle_extra_engines(A)
 		if ((istype(O, /obj/structure/engine/internal) || istype(O, /obj/structure/engine/external/steam)) && O != A.engine && !(O in extra)) return fail("Engine [O] belongs to another vehicle")
 		if (istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) && O != A.engine?.fueltank)
@@ -77,9 +79,13 @@
 		if (istype(O, /obj/structure/bed/chair) && O:buckled_mob && (!crew || !(O:buckled_mob in crew))) return FALSE
 		for (var/atom/movable/child in O.contents)
 			if (istype(child, /atom/movable/lighting_overlay)) continue
-			var/connected_wheel = istype(child, /obj/structure/vehicleparts/movement) && (child in A.wheels) && child:axis == A && child:connected == O
+			// A mast standing on deck keeps its sail rolled inside it.
+			if (istype(O, /obj/structure/vehicleparts/movement/sail) && child == O:sails && (O in A.masts)) continue
+			var/connected_wheel = istype(child, /obj/structure/vehicleparts/movement) && ((child in A.wheels) || (child in A.masts)) && child:axis == A && child:connected == O
 			if (child != A && child != A.wheel && !connected_wheel) return fail("Unexpected contained [child.type] in [O.type]")
 			for (var/atom/movable/nested in child.contents)
+				// A mast keeps its sail rolled inside it.
+				if (istype(child, /obj/structure/vehicleparts/movement/sail) && nested == child:sails) continue
 				if (!istype(nested, /atom/movable/lighting_overlay)) return fail("Unexpected nested [nested.type] in [child.type]")
 		return TRUE
 	// Ordinary capture validates existing identity. Initial codec acquisition opts
@@ -100,15 +106,24 @@
 		if (A?.key_service_busy) return fail("Vehicle key service is reserved")
 		if (!A) return fail("No vehicle")
 		var/air = istype(A, /obj/structure/vehicleparts/axis/aircraft)
+		var/ship = istype(A, /obj/structure/vehicleparts/axis/ship)
+		var/big = air || ship
 		var/reach = extraction_vehicle_reach(A)
-		if (!extraction_vehicle_axis_path(A.type)) return fail("only cars, trucks, buses, rovers, tanks and aircraft can be carried, not this [A.vehicle_type]: it cannot cross yet")
+		if (!extraction_vehicle_axis_path(A.type)) return fail("only cars, trucks, buses, rovers, tanks, aircraft and frame ships can be carried, not this [A.vehicle_type]: it cannot cross yet")
 		// Tanks and armoured cars travel only by crossing a border, never into storage.
 		if (istype(A, /obj/structure/vehicleparts/axis/heavy) && !ground_crew) return fail("tanks and armoured vehicles cannot be stored")
+		// Frame ships cross the sea; a boathouse keeps them (boathouse.dm).
+		if (ship && !ground_crew) return fail("ships cannot be stored here; use a boathouse")
+		if (istype(A, /obj/structure/vehicleparts/axis/ship/submarine))
+			var/obj/structure/vehicleparts/axis/ship/submarine/sub = A
+			if (sub.submerged) return fail("surface first")
+			if (sub.floodlights) return fail("put her floodlights out first")
 		if (A.transforming_vehicle) return fail("the vehicle is being rebuilt")
 		// A glider flies without an engine: aircraft may have none.
-		if (!A.engine && !(air && flight_crew)) return fail("the vehicle has no engine")
+		// A glider flies and a sailing ship sails without an engine.
+		if (!A.engine && !(air && flight_crew) && !ship) return fail("the vehicle has no engine")
 		if (!A.components.len) return fail("the vehicle has no frame")
-		if (A.components.len > (air ? 64 : 16)) return fail("the vehicle has too many parts ([A.components.len], at most [air ? 64 : 16])")
+		if (A.components.len > (big ? 64 : 16)) return fail("the vehicle has too many parts ([A.components.len], at most [big ? 64 : 16])")
 		if (flight_crew)
 			var/obj/structure/vehicleparts/axis/aircraft/plane = A
 			if (!istype(plane)) return fail("only aircraft can fly across")
@@ -118,8 +133,8 @@
 		else
 			if (A.moving || A.currentspeed || A.movement_processes) return fail("the vehicle is still moving")
 			if (ground_crew)
-				if (!A.ground_crossing_kind() || !A.ground_edge_asking || !(A.driver in ground_crew)) return fail("the driver left the wheel")
-			else if (A.driver || A.engine.on)
+				if (!(A.ground_crossing_kind() || ship) || !A.ground_edge_asking || !(A.crossing_driver() in ground_crew)) return fail("the driver left the wheel")
+			else if (A.driver || A.engine?.on)
 				return fail("stop the engine and leave the driving seat first")
 		origin = get_turf(A)
 		if (!origin) return fail("the vehicle is not on the map")
@@ -174,7 +189,7 @@
 					if (closets >= EXTRACTION_VEHICLE_STRUCTURES) return fail("at most [EXTRACTION_VEHICLE_STRUCTURES] crates and closets can travel aboard; unload \the [O] first")
 					if (structures.len >= EXTRACTION_VEHICLE_FITTINGS) return fail("too many racks, crates and fittings aboard; take \the [O] off first")
 					structures += O
-				if (parts.len >= (air ? 256 : 96)) return fail("too many things aboard ([parts.len]); unload some first")
+				if (parts.len >= (big ? 256 : 96)) return fail("too many things aboard ([parts.len]); unload some first")
 				if (!allowed(O) && !(O in cargo) && !(O in structures) && !(O in turrets) && !(O in turret_seats)) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel on the vehicle, unload it first")
 				if (istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) && O != A.engine?.fueltank && !extraction_vehicle_own_extra_tank(A, O)) return fail("Unrelated part [O.type]: the spare [O.name] cannot travel, pour it into jerrycans or unload it first")
 				if (!linked(O, A)) return fail(last_error ? last_error : "Unrelated part or occupied contents [O.type]")

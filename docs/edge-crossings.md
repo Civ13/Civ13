@@ -127,8 +127,8 @@ here. The driver is told why and another attempt can start after 30 seconds.
 While the destination wakes or records the trip, the vehicle, crew and cargo
 stay in place. A refusal leaves the original controls, engine and buckled
 passengers in place. The source removes the vehicle after the whole party is
-accepted. Reversing into an edge never crosses. Bikes, carriages, boats, ships
-and planes cross their own ways (motorcycles, forklifts and mops:
+accepted. Reversing into an edge never crosses. Bikes, carriages, small boats,
+built hulls, frame ships and planes cross their own ways (motorcycles, forklifts and mops:
 `region_edge_motorbike.dm`, probe `tests/bike_crossing/probe.dm`). A modular
 vehicle on a motorcycle axis is refused at the edge with a message.
 
@@ -140,6 +140,27 @@ as cargo with their nested contents, within the cargo budget and the
 equipment codec's supported items; anything else crosses as a generic
 record, as above. An engine that was
 running when the vehicle set out is started again for the driver on arrival.
+
+Frame ships (a rudder axis on ship frames: hand-built boats, landing craft,
+submarines on the surface) sail on over a linked sea edge
+(`ship_frame_crossing.dm`). They use the sea links and the host's
+`edge_travel_oceans` option that built hulls use (`ship_edge_crossing.dm`),
+and the ground crossing's gate and record, with an optional `sea` field
+(arrival side, fraction along it). The helmsman is whoever stands at her
+ship's wheel. Nobody at the wheel, or a submerged submarine, keeps her here
+with a reason. The codec packs her up to 13x13 tiles and 64 frames with her
+masts and their sails (canvas wear, set or furled), her wheel, her anchor,
+engine and tank, a submarine's ballast station and fittings, and her name,
+class, stripes, battery and air bank. Deck cargo, crates and lockers ride as
+for cars. She comes out on free deep water off the facing edge
+(`sea_edge_anchorage()`), with the helmsman back at the wheel. Frame ships
+are never put into vehicle storage; a boathouse keeps them. Probe:
+`tests/naval_carrier/frame_ship_crossing_probe.dm`.
+
+Planes also carry where their airframe damage lies (optional `sections`),
+and each section's blade wear and cracked canopy (optional scalars).
+A turret record may carry `turret_x` and `turret_y` (a converted car's
+centred turret).
 
 Checks: `ground_crossing` offline suite (`tests/ground_crossing/test_sources.py`)
 and the native probe

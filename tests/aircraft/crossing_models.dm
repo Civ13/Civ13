@@ -44,7 +44,11 @@
 			seat.buckle_mob(pilot)
 		A.add_transporting(FALSE)
 		A.airframe_damage = 7
+		A.section_damage = list("fuselage" = 2, "wings" = 5)
 		A.target_altitude = 3
+		var/obj/structure/vehicleparts/frame/car/aircraft/first = A.components[1]
+		first.blade_condition = 35
+		first.canopy_cracked = TRUE
 		var/wings = length(A.wing_engines())
 		var/list/rec = aircraft_models_pack(A, list(pilot))
 		aircraft_check(islist(rec), "[model] packs for a crossing ([islist(rec) ? "ok" : rec])")
@@ -56,6 +60,8 @@
 			aircraft_check(B && B.components.len == A.components.len && !!B.engine == !!A.engine, "[model] is rebuilt with all [A.components.len] frames")
 			aircraft_check(B && length(B.wing_engines()) == wings, "[model] keeps her [wings] wing engines")
 			aircraft_check(B && B.airframe_damage == 7 && B.target_altitude == 3, "[model] keeps airframe damage and set altitude")
+			var/obj/structure/vehicleparts/frame/car/aircraft/first_back = B ? B.components[1] : null
+			aircraft_check(B && B.section_damage?["wings"] == 5 && B.section_damage["fuselage"] == 2 && first_back?.blade_condition == 35 && first_back.canopy_cracked, "[model] keeps where its damage lies, blade wear and a cracked canopy")
 			// An old record without the optional aircraft fields still loads.
 			if (!wings)
 				var/list/legacy = rec.Copy()

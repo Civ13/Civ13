@@ -14,7 +14,8 @@
 // A vehicle the codec cannot pack (too big, something loose or alive aboard
 // it cannot carry), or a crew member who cannot travel, keeps it here and the
 // driver is told why. A vehicle nobody could take is built again where it
-// stood. Bikes, carriages, boats, ships and planes cross their own ways.
+// stood. Bikes, carriages, boats, built hulls and planes cross their own
+// ways; frame ships come through here from the sea (ship_frame_crossing.dm).
 // ============================================================
 
 // Tiles in from the border the vehicle's nearest part stands on arrival.
@@ -29,6 +30,9 @@
 	var/tmp/ground_edge_refused_at = -GROUND_CROSSING_RETRY
 	// The crossing a vehicle built on arrival came by, so its crew find it.
 	var/tmp/ground_crossing = null
+	// A frame ship's way over the sea edge (ship_frame_crossing.dm):
+	// list(arrival side, fraction along it).
+	var/tmp/list/ground_sea_route = null
 
 // Vehicles built from a crossing this round, by trip. Null until the first.
 var/global/list/ground_crossing_vehicles = null
@@ -38,10 +42,15 @@ var/global/list/ground_crossing_vehicles = null
 /obj/structure/vehicleparts/axis/proc/ground_crossing_kind()
 	return !istype(src, /obj/structure/vehicleparts/axis/aircraft) && !istype(src, /obj/structure/vehicleparts/axis/ship) && !istype(src, /obj/structure/vehicleparts/axis/boat) && !istype(src, /obj/structure/vehicleparts/axis/bike) && !istype(src, /obj/structure/vehicleparts/axis/carriage)
 
+/// Returns who takes the vehicle over a border: the driver, or a ship's helmsman.
+/obj/structure/vehicleparts/axis/proc/crossing_driver()
+	return driver
+
 /// Sends text to the driver, if there is one.
 /obj/structure/vehicleparts/axis/proc/ground_crossing_tell(text)
-	if (driver)
-		to_chat(driver, text)
+	var/mob/M = crossing_driver()
+	if (M)
+		to_chat(M, text)
 
 /// Returns the linked land beyond this border tile in the given direction.
 /obj/structure/vehicleparts/axis/proc/ground_edge_destination(turf/T, m_dir)
@@ -81,7 +90,7 @@ var/global/list/ground_crossing_vehicles = null
 
 /// Returns the reason H cannot take the vehicle across a region edge now, or null if allowed.
 /obj/structure/vehicleparts/axis/proc/ground_crossing_refusal(mob/living/human/H)
-	if (!H || H != driver)
+	if (!H || H != crossing_driver())
 		return "only the driver can take it over."
 	// The vehicle codec packs cars, trucks and tanks (extraction/vehicle_transfer.dm).
 	if (!extraction_vehicle_axis_path(type))
@@ -167,6 +176,7 @@ var/global/list/ground_crossing_vehicles = null
 	gate.vehicle_axis = src
 	gate.driver = H
 	gate.crossing_edge = edge
+	gate.sea_route = ground_sea_route
 	gate.trip = "[ckey(shard_group.region) || "world"]-[num2text(world.realtime, 20)]-[rand(1000, 9999)]"
 	gate.crew_tiles = list()
 	for (var/mob/living/human/M in crew)
@@ -201,6 +211,7 @@ var/global/list/ground_crossing_vehicles = null
 	var/tmp/obj/structure/vehicleparts/axis/vehicle_axis
 	var/tmp/mob/living/human/driver
 	var/tmp/list/crossing_edge
+	var/tmp/list/sea_route
 	var/tmp/trip
 	var/tmp/list/crew_tiles
 	var/tmp/list/vehicle_record
@@ -263,6 +274,9 @@ var/global/list/ground_crossing_vehicles = null
 	var/turf/pivot = capture.origin
 	vehicle_record = list("v" = 1, "record" = record, "name" = copytext(vehicle_axis.name, 1, 81),
 		"dir" = vehicle_axis.dir, "gear" = vehicle_axis.currentspeed, "engine_on" = vehicle_axis.engine?.on ? 1 : 0, "from" = list(pivot.x, pivot.y, pivot.z), "edge" = crossing_edge)
+	// A frame ship comes out on open water off the facing edge of the sea.
+	if (sea_route)
+		vehicle_record["sea"] = sea_route.Copy()
 	return null
 
 /obj/structure/region_gate/ground_crossing/departure_before_finish(mob/living/human/H, list/leave_behind, turf/origin)
@@ -318,6 +332,11 @@ var/global/list/ground_crossing_vehicles = null
 	var/list/E = V["edge"]
 	if (!islist(E) || E.len != 3 || !region_edge_dir(E[1]) || !isnum(E[2]) || E[2] < 0 || E[2] > 1 || !istext(E[3]) || length(E[3]) > 32)
 		return FALSE
+	// Optional: a frame ship's sea route (arrival side, fraction along it).
+	if (!isnull(V["sea"]))
+		var/list/S = V["sea"]
+		if (!islist(S) || S.len != 2 || !region_edge_dir(S[1]) || !isnum(S[2]) || S[2] < 0 || S[2] > 1)
+			return FALSE
 	var/datum/extraction_vehicle_codec/codec = new
 	return codec.validate(V["record"])
 
@@ -343,7 +362,7 @@ var/global/list/ground_crossing_vehicles = null
 // Builds a vehicle record with its axis on pivot. Returns the axis, or null.
 /// Rebuilds a stored vehicle at pivot for the given trip. Returns the vehicle, or null.
 /proc/ground_crossing_build(list/V, turf/pivot, trip)
-	if (!istype(pivot) || !ground_crossing_clear(V["record"], pivot))
+	if (!istype(pivot) || !(islist(V["sea"]) ? ship_frame_crossing_clear(V["record"], pivot) : ground_crossing_clear(V["record"], pivot)))
 		return null
 	var/datum/extraction_vehicle_codec/codec = new
 	codec.ignore_ground = TRUE
@@ -433,8 +452,10 @@ var/global/list/ground_crossing_vehicles = null
 		if (!incoming)
 			var/list/from = V["from"]
 			pivot = locate(from[1], from[2], from[3])
-			if (!ground_crossing_clear(V["record"], pivot))
+			if (!(islist(V["sea"]) ? ship_frame_crossing_clear(V["record"], pivot) : ground_crossing_clear(V["record"], pivot)))
 				pivot = null
+		else if (islist(V["sea"]))
+			pivot = ship_frame_crossing_anchorage(V, P["from"])
 		else
 			var/list/E = V["edge"]
 			var/turf/base = region_edge_arrival_turf(list("edge" = E, "from" = P["from"]), TRUE)
@@ -495,6 +516,8 @@ var/global/list/ground_crossing_vehicles = null
 	if (istype(driver) && !QDELETED(driver) && A.wheel && A.wheel.drivingchair)
 		driver.forceMove(get_turf(A.wheel.drivingchair))
 		A.wheel.drivingchair.buckle_mob(driver)
+	else if (istype(driver) && !QDELETED(driver))
+		ship_frame_crossing_take_helm(A, driver)
 	A.add_transporting(FALSE)
 
 #undef GROUND_CROSSING_INSET
