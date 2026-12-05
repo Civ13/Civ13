@@ -27,5 +27,5 @@ authority. It does not grant or transfer key authority to a destination.
 
 The car family fixture tests loose cargo on any deck tile with nested
 contents, refusals with a reason (crate, spare fuel tank, too many items,
-unsupported item, APC, mounted gun, supply crate), premades with the base
+unsupported item, an APC put into storage, a mounted gun on a parked car, supply crate), premades with the base
 driver seat, and the engine starting again on arrival.

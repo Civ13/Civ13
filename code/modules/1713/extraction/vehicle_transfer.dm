@@ -1,5 +1,10 @@
 // Most crates and closets that ride one crossing vehicle.
 #define EXTRACTION_VEHICLE_STRUCTURES 4
+// Most crates, closets, fittings (shell racks, radios, lamps) and loose things
+// the boot cargo cannot hold (ammunition belts) together.
+#define EXTRACTION_VEHICLE_FITTINGS 16
+// Most turrets on one crossing vehicle.
+#define EXTRACTION_VEHICLE_TURRETS 2
 
 // Physical relocation foundation. Account ownership/garage persistence must
 // commit separately before invoking this helper; it never credits an account.
@@ -28,6 +33,11 @@
 	// hold as generic travel records (region_travel_generic.dm).
 	var/list/structures = list()
 	var/list/structure_record
+	// Turrets aboard a crossing vehicle and the crew seats fitted to them,
+	// carried as one record each with the guns mounted in them (vehicle_turrets.dm).
+	var/list/turrets = list()
+	var/list/turret_seats = list()
+	var/list/turret_record
 	var/ignore_ground = FALSE
 	var/include_wiring = FALSE
 	// Occupants of a stopped ground vehicle held for a region crossing.
@@ -35,12 +45,13 @@
 	// Transient snapshot of an aircraft held in place for region travel.
 	var/tmp/list/flight_crew
 	persistence_runtime_var(key)
-		if (key in list("axis", "origin", "parts", "locations", "tiles", "consumed", "last_error", "cargo", "cargo_record", "with_cargo", "cargo_roster", "structures", "structure_record", "ignore_ground", "include_wiring", "ground_crew", "flight_crew")) return TRUE
+		if (key in list("axis", "origin", "parts", "locations", "tiles", "consumed", "last_error", "cargo", "cargo_record", "with_cargo", "cargo_roster", "structures", "structure_record", "turrets", "turret_seats", "turret_record", "ignore_ground", "include_wiring", "ground_crew", "flight_crew")) return TRUE
 		return ..()
 	proc/clear_cargo_snapshot()
 		cargo_record = null
 		cargo_roster = null
 		structure_record = null
+		turret_record = null
 	proc/fail(message)
 		last_error = message
 		return FALSE
@@ -48,7 +59,7 @@
 		if (include_wiring && vehicle_crossing_wire_kind(O.type)) return TRUE
 		return istype(O, /obj/structure/vehicleparts) || istype(O, /obj/structure/engine/internal) || istype(O, /obj/structure/engine/external/steam) || istype(O, /obj/structure/heatsource) || istype(O, /obj/structure/bed/chair) || istype(O, /obj/structure/table/carboot) || istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || istype(O, /obj/effect/pseudovehicle)
 	proc/linked(atom/movable/O, obj/structure/vehicleparts/axis/A)
-		if ((O in cargo) || (O in structures)) return TRUE
+		if ((O in cargo) || (O in structures) || (O in turrets) || (O in turret_seats)) return TRUE
 		if (include_wiring && vehicle_crossing_wire_kind(O.type))
 			return vehicle_crossing_wire_owned(O, A) || fail("[O.name] is not wired entirely aboard this vehicle")
 		if (istype(O, /obj/structure/vehicleparts/frame) && O:axis != A) return fail("Frame belongs to another controller")
@@ -82,13 +93,17 @@
 		consumed = FALSE
 		cargo.Cut()
 		structures.Cut()
+		turrets.Cut()
+		turret_seats.Cut()
 		clear_cargo_snapshot()
 		with_cargo = include_cargo
 		if (A?.key_service_busy) return fail("Vehicle key service is reserved")
 		if (!A) return fail("No vehicle")
 		var/air = istype(A, /obj/structure/vehicleparts/axis/aircraft)
 		var/reach = extraction_vehicle_reach(A)
-		if (A.vehicle_type != "car") return fail("only cars, trucks, buses, rovers and aircraft can be carried, not this [A.vehicle_type]: it cannot cross yet")
+		if (!extraction_vehicle_axis_path(A.type)) return fail("only cars, trucks, buses, rovers, tanks and aircraft can be carried, not this [A.vehicle_type]: it cannot cross yet")
+		// Tanks and armoured cars travel only by crossing a border, never into storage.
+		if (istype(A, /obj/structure/vehicleparts/axis/heavy) && !ground_crew) return fail("tanks and armoured vehicles cannot be stored")
 		if (A.transforming_vehicle) return fail("the vehicle is being rebuilt")
 		// A glider flies without an engine: aircraft may have none.
 		if (!A.engine && !(air && flight_crew)) return fail("the vehicle has no engine")
@@ -113,6 +128,8 @@
 			if (!T || component.loc != T || T.z != origin.z || abs(T.x-origin.x) > reach || abs(T.y-origin.y) > reach || (T in tiles)) return fail("the vehicle is too big or its frame is broken (at most [reach * 2 + 1]x[reach * 2 + 1] tiles)")
 			tiles += T
 		var/list/crew = flight_crew || ground_crew
+		// What the boot cargo already holds, so a crossing sends the rest whole.
+		var/list/cargo_members = list()
 		for (var/mob/living/human/H in crew)
 			if (!(H.loc in tiles) || (ground_crew && !H.travel_held()))
 				return fail(flight_crew ? "A member of the crew left the aircraft" : "A member of the crew left the vehicle")
@@ -123,20 +140,48 @@
 				if (include_wiring && istype(O, /obj/item/connector) && O.anchored)
 					return fail("Unsupported installed connector [O.type]")
 				// Loose items anywhere on the footprint ride as cargo, boot table or not.
-				if (!allowed(O) && with_cargo && istype(O, /obj/item)) cargo += O
+				if (!allowed(O) && with_cargo && istype(O, /obj/item))
+					// What the boot cargo cannot hold still crosses as a whole travel record.
+					if ((ground_crew || flight_crew) && !extraction_vehicle_cargo_carries(O, cargo_members))
+						if (structures.len >= EXTRACTION_VEHICLE_FITTINGS) return fail("too many racks, crates and fittings aboard; take \the [O] off first")
+						structures += O
+					else
+						cargo += O
+				if (istype(O, /obj/structure/turret))
+					var/obj/structure/turret/U = O
+					// A crossing takes a turret whole: its guns, their loads and its seats.
+					if (!with_cargo || !(ground_crew || flight_crew)) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel on the vehicle, unload it first")
+					if (!extraction_turret_on(U, A)) return fail("\the [O] is not fitted to this vehicle")
+					if (turrets.len >= EXTRACTION_VEHICLE_TURRETS) return fail("at most [EXTRACTION_VEHICLE_TURRETS] turrets can travel aboard")
+					turrets += U
+				else if (extraction_turret_of_seat(O))
+					var/obj/structure/turret/seat_turret = extraction_turret_of_seat(O)
+					if (!(get_turf(seat_turret) in tiles) || get_turf(O) != get_turf(seat_turret)) return fail("\the [O] has come away from its turret")
+					if (O:buckled_mob && (!crew || !(O:buckled_mob in crew))) return fail("[O:buckled_mob] is sitting in \the [O]")
+					turret_seats += O
+				else if (extraction_vehicle_fitting_path(O.type) && !(include_wiring && vehicle_crossing_wire_kind(O.type)))
+					// Shell racks, radios and lamps ride whole, with what they hold.
+					if (!with_cargo || !(ground_crew || flight_crew)) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel on the vehicle, unload it first")
+					if (structures.len >= EXTRACTION_VEHICLE_FITTINGS) return fail("too many racks, crates and fittings aboard; take \the [O] off first")
+					structures += O
 				if (istype(O, /obj/structure/closet))
 					var/obj/structure/closet/box = O
 					// A crossing takes standing crates and closets whole, shut, with what they hold.
 					if (!with_cargo || !(ground_crew || flight_crew) || box.wall_mounted) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel on the vehicle, unload it first")
 					if (box.opened) return fail("close \the [O] first")
-					if (structures.len >= EXTRACTION_VEHICLE_STRUCTURES) return fail("at most [EXTRACTION_VEHICLE_STRUCTURES] crates and closets can travel aboard; unload \the [O] first")
+					var/closets = 0
+					for (var/obj/structure/closet/aboard in structures) closets++
+					if (closets >= EXTRACTION_VEHICLE_STRUCTURES) return fail("at most [EXTRACTION_VEHICLE_STRUCTURES] crates and closets can travel aboard; unload \the [O] first")
+					if (structures.len >= EXTRACTION_VEHICLE_FITTINGS) return fail("too many racks, crates and fittings aboard; take \the [O] off first")
 					structures += O
 				if (parts.len >= (air ? 256 : 96)) return fail("too many things aboard ([parts.len]); unload some first")
-				if (!allowed(O) && !(O in cargo) && !(O in structures)) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel on the vehicle, unload it first")
+				if (!allowed(O) && !(O in cargo) && !(O in structures) && !(O in turrets) && !(O in turret_seats)) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel on the vehicle, unload it first")
 				if (istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) && O != A.engine?.fueltank && !extraction_vehicle_own_extra_tank(A, O)) return fail("Unrelated part [O.type]: the spare [O.name] cannot travel, pour it into jerrycans or unload it first")
 				if (!linked(O, A)) return fail(last_error ? last_error : "Unrelated part or occupied contents [O.type]")
 				parts += O
 				locations[O] = T
+		for (var/obj/S in turret_seats)
+			if (!(extraction_turret_of_seat(S) in turrets)) return fail("\the [S] has come away from its turret")
 		axis = A
 		var/datum/extraction_vehicle_cargo/C = new
 		cargo_roster = list()
@@ -146,13 +191,21 @@
 			return fail("Unsupported or over-capacity boot cargo[C.last_error ? ": [C.last_error]" : ""]")
 		if (structures.len)
 			structure_record = list()
-			for (var/obj/structure/closet/box in structures)
+			for (var/atom/movable/box in structures)
 				var/turf/at = locations[box]
 				var/entry = sea_crossing_cargo_entry(box)
 				if (!islist(entry))
 					clear_cargo_snapshot()
 					return fail("\the [box] cannot travel: [entry]; unload some of it or take it off")
 				structure_record += list(list("dx" = at.x - origin.x, "dy" = at.y - origin.y, "entry" = entry))
+		if (turrets.len)
+			turret_record = list()
+			for (var/obj/structure/turret/U in turrets)
+				var/entry = extraction_turret_entry(U, origin, crew)
+				if (!islist(entry))
+					clear_cargo_snapshot()
+					return fail("\the [U] cannot travel: [entry]")
+				turret_record += list(entry)
 		return TRUE
 	proc/current()
 		if (axis?.key_service_busy) return FALSE
@@ -202,3 +255,5 @@
 	return FALSE
 
 #undef EXTRACTION_VEHICLE_STRUCTURES
+#undef EXTRACTION_VEHICLE_FITTINGS
+#undef EXTRACTION_VEHICLE_TURRETS

@@ -95,16 +95,32 @@ records still load).
 Loose items anywhere on the vehicle's tiles (a boot table is not needed) ride
 as cargo with their nested contents, through the extraction equipment codec,
 and come back on the same tile: at most 8 loose items and 32 size units.
-Tanks, APCs and other armoured vehicles stay behind, and the driver is told so.
 Up to four shut, standing crates and closets ride along whole with what they
 hold, as generic travel records (`region_travel_generic.dm`, the same records
 a ship's deck cargo uses), in the optional record field `structures`
 (`dx`, `dy`, `entry`); each comes back on its own tile. An open crate, a
 wall-mounted closet, a fifth crate or one holding something the generic
 record cannot keep is refused by name. Crates on a parked vehicle that is not
-crossing are still refused. Mounted guns, spare fuel tanks, items the
-equipment codec cannot store and too many loose items keep the vehicle here
-too. The driver is told which thing to unload. Nothing is deleted.
+crossing are still refused. Loose things the equipment codec cannot store
+(ammunition belts, for instance) cross the same way as whole generic
+records, as do shell racks, radios and lamps standing on the vehicle; with
+the crates, at most 16 such things ride one vehicle. Spare fuel tanks and
+too many loose items keep the vehicle here. The driver is told which thing
+to unload. Nothing is deleted.
+
+Turrets cross whole (`extraction/vehicle_turrets.dm`, optional record field
+`turrets`, at most two): the turret's type, facing, aim and damage, the guns
+mounted in it as generic records (a loaded shell or a belt in the machine
+gun stays loaded), and its gunner's, loader's and commander's seats. The far
+land builds a new turret of the same type, removes what its maker fits in a
+new one, and mounts the carried guns and seats again. A turret seat taken by
+someone who is not crossing keeps the vehicle here. A gunner's controls stay
+with the seat; the arriving seat has its own.
+
+Parts also carry their wear (optional scalars, so older records still load):
+the axis's battery charge, a frame's headlight and any breached walls
+(`breached`, what each wall was before it was shot down), and each wheel's or
+track's condition and upgrade.
 
 A vehicle the codec cannot pack, or a crew member who cannot travel, keeps it
 here. The driver is told why and another attempt can start after 30 seconds.
@@ -116,12 +132,13 @@ and planes cross their own ways (motorcycles, forklifts and mops:
 `region_edge_motorbike.dm`, probe `tests/bike_crossing/probe.dm`). A modular
 vehicle on a motorcycle axis is refused at the edge with a message.
 
-Tanks and other armoured (`axis/heavy`) vehicles cannot cross yet: the
-driver is told so at the edge. A traction engine carries its steam engine
+Tanks and other armoured (`axis/heavy`) vehicles cross like cars, with
+their tracks, turrets and racks (probe `tests/heavy_crossing/probe.dm`:
+Panzer IV and BTR-80), but are never put into vehicle storage. A traction engine carries its steam engine
 and its furnace's fuel and flame. Loose items anywhere on the footprint ride
 as cargo with their nested contents, within the cargo budget and the
-equipment codec's supported items; anything else, and any crate or closet on
-board, refuses the crossing with a reason and stays. An engine that was
+equipment codec's supported items; anything else crosses as a generic
+record, as above. An engine that was
 running when the vehicle set out is started again for the driver on arrival.
 
 Checks: `ground_crossing` offline suite (`tests/ground_crossing/test_sources.py`)

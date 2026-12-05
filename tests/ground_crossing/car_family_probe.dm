@@ -135,10 +135,10 @@ var/cf_rt = FALSE
 	B.engine.on = FALSE
 	qdel(H)
 	cf_wipe(B)
-	// heavy vehicles are refused with a reason
+	// heavy vehicles cross borders (heavy_crossing) but are never stored
 	var/obj/structure/vehicleparts/axis/heavy/btr80/X = new(locate(30, 5, 1))
 	t = new
-	cf_check(!t.capture(X, TRUE) && findtext(t.last_error, "not this apc"), "an APC is refused with a reason ([t.last_error])")
+	cf_check(!t.capture(X, TRUE) && findtext(t.last_error, "cannot be stored"), "an APC is refused storage with a reason ([t.last_error])")
 	qdel(X)
 	// premades
 	var/list/expect = list(/obj/effects/premadevehicles/car/toyota = FALSE, /obj/effects/premadevehicles/car/mercedes = TRUE, /obj/effects/premadevehicles/car/mercedes/mg = FALSE, /obj/effects/premadevehicles/truck/daf = FALSE)
