@@ -13,7 +13,7 @@
 /obj/structure/trains/var/train_transfer_built = FALSE
 
 /proc/train_transfer_path(text)
-	var/static/list/paths = list(/obj/structure/trains, /obj/structure/trains/storage, /obj/structure/trains/storage/miningcart, /obj/structure/trains/storage/tender, /obj/structure/trains/storage/closed, /obj/structure/trains/transport, /obj/structure/trains/transport/flatbed, /obj/structure/trains/transport/cabin, /obj/structure/trains/locomotive, /obj/structure/trains/locomotive/coal, /obj/structure/trains/platform, /obj/structure/trains/locomotive/coal/heavy, /obj/structure/trains/locomotive/coal/mainline, /obj/structure/trains/locomotive/coal/armored/heavy, /obj/structure/trains/locomotive/heavy_diesel, /obj/structure/trains/locomotive/heavy_diesel/mainline)
+	var/static/list/paths = list(/obj/structure/trains, /obj/structure/trains/storage, /obj/structure/trains/storage/miningcart, /obj/structure/trains/storage/tender, /obj/structure/trains/storage/closed, /obj/structure/trains/transport, /obj/structure/trains/transport/flatbed, /obj/structure/trains/transport/cabin, /obj/structure/trains/locomotive, /obj/structure/trains/locomotive/coal, /obj/structure/trains/platform, /obj/structure/trains/locomotive/coal/heavy, /obj/structure/trains/locomotive/coal/mainline, /obj/structure/trains/locomotive/coal/armored/heavy, /obj/structure/trains/locomotive/heavy_diesel, /obj/structure/trains/locomotive/heavy_diesel/mainline, /obj/structure/trains/locomotive/electric, /obj/structure/trains/locomotive/electric/tram)
 	for(var/path in paths)
 		if(text == "[path]") return path
 	return null
@@ -164,11 +164,11 @@
 		if("filters")
 			return !length(A.filters)
 		if("overlays")
-			if(A.type != /obj/structure/bed) return !length(A.overlays)
-			// Only the base bed's production update_icon projection is audited.
-			// Chairs use distinct renderers and remain fail-closed if nonempty.
+			var/standard_tram_seat = A.type == /obj/structure/bed/chair/comfy/blue
+			if(A.type != /obj/structure/bed && !standard_tram_seat) return !length(A.overlays)
+			// Exact generated overlays only; arbitrary furniture profiles still refuse.
 			var/obj/structure/bed/B = A
-			if(!istype(B.material, /material)) return FALSE
+			if(!istype(B.material, /material) || B.modular_furniture_shape) return FALSE
 			var/list/expected = list()
 			var/image/base = image('icons/obj/bed_chair.dmi', B.base_icon)
 			if(B.applies_material_colour) base.color = B.material.icon_colour
@@ -176,8 +176,18 @@
 			if(B.padding_material)
 				if(!istype(B.padding_material, /material)) return FALSE
 				var/image/padding = image(B.icon, "[B.base_icon]_padding")
-				padding.color = B.padding_material.icon_colour
+				padding.color = standard_tram_seat ? B.padding_shade() : B.padding_material.icon_colour
 				expected += padding.appearance
+				if(standard_tram_seat)
+					var/image/over = image(B.icon, "[B.base_icon]_padding_over")
+					over.color = B.padding_material.icon_colour
+					over.layer = FLY_LAYER
+					expected += over.appearance
+					if(B.buckled_mob)
+						var/image/armrest = image(B.icon, "[B.base_icon]_armrest")
+						armrest.color = B.padding_shade()
+						armrest.layer = MOB_LAYER + 0.1
+						expected += armrest.appearance
 			if(B.overlays.len != expected.len) return FALSE
 			for(var/i = 1, i <= expected.len, i++)
 				if(B.overlays[i] != expected[i]) return FALSE

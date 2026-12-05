@@ -5,7 +5,7 @@
 	hub_password = ""
 	maxx = 20
 	maxy = 24
-	maxz = 1
+	maxz = 2
 	turf = /turf/floor/dirt
 	area = /area/caribbean
 /world/OpenPort(port)
@@ -270,8 +270,8 @@ var/global/train_codec_runtime_error = FALSE
 	var/obj/structure/bed/B = new(locate(7, 7, 1))
 	B.overlays += image(B.icon, "custom")
 	train_codec_check("custom_bed_overlay_refused", !train_transfer_structure_state(B))
-/proc/train_codec_kit(kind, x, y)
-	var/obj/structure/train_car_kit/K = new(locate(x, y, 1))
+/proc/train_codec_kit(kind, x, y, z = 1)
+	var/obj/structure/train_car_kit/K = new(locate(x, y, z))
 	K.set_kind(kind)
 	K.furnished = TRUE
 	return K.assemble(NORTH)
@@ -567,6 +567,75 @@ var/global/train_codec_runtime_error = FALSE
 	train_edge_replayed(H, payload)
 	train_codec_check("replayed departure removes only the wagon and sets down its uncaptured coal", QDELETED(wagon) && !QDELETED(coal) && coal.loc == earlier && coal.amount == 2)
 
+// Only the wires' energised state is supplied here; arrival uses the actual
+// catenary geometry, rail trace and production vehicle reconstruction.
+/obj/structure/train_catenary/train_codec_live/line_live()
+	return TRUE
+
+/obj/map_metadata/train_codec_arrival
+	edge_crossing_z = 2
+/obj/map_metadata/train_codec_arrival/New()
+	return
+
+/proc/train_codec_electric_probe()
+	var/x = 6
+	for (var/kind in list("loco_electric", "loco_tram"))
+		var/obj/structure/trains/locomotive/electric/source = train_codec_kit(kind, x, 23, 2)
+		var/list/cars = train_codec_chain(source)
+		train_codec_check("[kind]_complete_body", source && cars.len == 4)
+		if (!source || cars.len != 4)
+			continue
+		var/obj/structure/train_catenary/mast = new(source.loc)
+		mast.anchored = TRUE
+		source.on = TRUE
+		source.sand = 4
+		source.line_live = TRUE
+		var/list/capture = train_transfer_capture(source, "ckey:trainfixture", "alpha", "beta", "edge")
+		var/list/wire = train_transfer_decode(json_encode(capture["manifest"]))
+		train_codec_check("[kind]_fixed_mast_stays_source", wire && !train_platform_carries(mast) && mast.loc == source.loc)
+		if (!wire)
+			world.log << "Electric crossing capture: [capture["error"]]"
+			for (var/obj/structure/bed/chair/comfy/blue/seat in range(3, source))
+				if (!train_transfer_structure_state(seat))
+					train_codec_diagnose(seat)
+					break
+			continue
+		var/list/parts = wire["segments"]
+		var/list/first = parts[1]
+		train_codec_check("[kind]_wire_has_engine_and_body", first["type"] == "[source.type]" && first["car_kind"] == kind && parts.len == 4)
+		var/list/truncated = json_decode(json_encode(wire))
+		var/list/short_body = truncated["segments"]
+		short_body.Cut(4)
+		train_codec_check("[kind]_incomplete_body_refused", train_codec_refused(truncated))
+		var/list/destination = list(locate(x, 16, 2), locate(x, 17, 2), locate(x, 18, 2), locate(x, 19, 2))
+		var/obj/structure/trains/locomotive/electric/arrived = train_transfer_build(wire, destination, SOUTH, TRUE)
+		var/seat_count = 0
+		for (var/obj/structure/bed/chair/comfy/blue/seat in range(3, destination[1]))
+			if (seat.train_transfer_id == arrived?.train_transfer_id)
+				seat_count++
+		train_codec_check("[kind]_rebuilds_same_type_and_whole_body", arrived && arrived.type == source.type && arrived.loc == destination[1] && train_codec_chain(arrived).len == 4 && seat_count == (kind == "loco_tram" ? 4 : 0))
+		train_codec_check("[kind]_collector_and_power_not_carried", arrived && !arrived.on && !arrived.line_live && !arrived.line_net && arrived.sand == 4)
+		var/problem = arrived?.start_problem()
+		train_codec_check("[kind]_dead_destination_requires_a_wire", findtext(problem, "no overhead line"))
+		x += 9
+	map = new /obj/map_metadata/train_codec_arrival
+	for (var/tile_x = 14 to 20)
+		track_make_rail(locate(tile_x, 7, 2), EAST, FALSE)
+		track_make_rail(locate(tile_x, 13, 2), EAST, FALSE)
+	var/obj/structure/train_catenary/train_codec_live/live = new(locate(16, 15, 2))
+	live.anchored = TRUE
+	live.dir = SOUTH
+	train_catenary |= live
+	var/list/ordinary = train_edge_landing_between("east", 7, 13, 7, 4)
+	var/list/electric = train_edge_landing_between("east", 7, 13, 7, 4, list(1))
+	train_codec_check("diesel_uses_nearest_clear_line", ordinary && ordinary[1][1] == locate(16, 7, 2))
+	train_codec_check("electric_prefers_powered_receiving_track", electric && electric[1][1] == locate(16, 13, 2) && !electric[2])
+	if (!electric || electric[1][1] != locate(16, 13, 2))
+		world.log << "Electric landing fixture: powered trace=[!!train_edge_tracked_landing("east", 13, 4)] mast=[train_catenary_over(locate(16, 13, 2))] actual=[electric?[1]?[1]]"
+	train_catenary -= live
+	electric = train_edge_landing_between("east", 7, 13, 7, 4, list(1))
+	train_codec_check("electric_without_wire_stays_intact_on_existing_track", electric && electric[1][1] == locate(16, 7, 2) && !electric[2])
+
 /world/New()
 	OpenPort("none")
 	GLOB.all_observable_events = list()
@@ -584,6 +653,7 @@ var/global/train_codec_runtime_error = FALSE
 		train_codec_departure_probe()
 		train_codec_storage_wagon_probe()
 		train_codec_storage_replay_probe()
+		train_codec_electric_probe()
 	catch(var/exception/E)
 		train_codec_runtime_error = TRUE
 		world.log << "Fixture aborted: [E] at [E.file]:[E.line]"

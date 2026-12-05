@@ -470,6 +470,8 @@ var/global/train_step_plain = FALSE
 		return TRUE
 	if (istype(AM, /obj/structure/train_lever_frame) || istype(AM, /obj/structure/train_token_instrument) || istype(AM, /obj/structure/train_turntable) || istype(AM, /obj/structure/train_livestock_ramp))
 		return TRUE
+	if (AM.anchored && istype(AM, /obj/structure/train_catenary))
+		return TRUE
 	if (istype(AM, /obj/structure/rail_depot) || istype(AM, /obj/structure/rail_water))
 		return TRUE
 	return FALSE

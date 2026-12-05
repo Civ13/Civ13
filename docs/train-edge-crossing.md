@@ -42,6 +42,13 @@ working state, plain crates and their items, freight-codec items and the
 whitelisted fittings (benches, booths, tables, brake wheels, hopper levers,
 tank valves). Riders are not encoded in the manifest (`riders` capture mode):
 they travel as characters, so the manifest's `accounts` must be empty.
+Electric locomotives and trams cross with their complete cars. They arrive
+stopped with their collectors down; the destination supplies power, not the
+source line. The arrival prefers a clear line with live overhead wire above
+the electric units. If none is clear, the train can still arrive intact on
+ordinary track, but it needs a local power connection or a tow to move on.
+Installed overhead masts stay with the rails.
+
 Legacy storage wagons can cross with their original internal bins empty.
 The wagon constructor creates the empty bin at the destination. A loaded
 internal bin or any extra contained object refuses the whole crossing.
