@@ -269,3 +269,4 @@ var/effort_runtime = FALSE
 		effort_check(H.stats["stamina"][1] > 50 - cost, "[kind] allows recovery as soon as its timed action ends")
 	qdel(tree)
 	qdel(mining)
+	H.stats["stamina"][1] = 100 // Restore the starting pool for the separate combat checks.
