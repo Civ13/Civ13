@@ -297,8 +297,9 @@ var/naval_runtime_error = FALSE
 	new_engine?.turn_on(H)
 	new_lamp?.do_light()
 	naval_check(new_engine?.on && new_lamp?.light_range && new_head?.powerflow == new_engine.maxpower && new_head.currentflow == new_lamp.powerneeded, "starting the arriving engine powers the real upper lamp exactly once")
+	return record
 
-/proc/probe_ocean_landings()
+/proc/probe_ocean_landings(list/wired_record)
 	// A blocked surface must not send a surface ship into the sea below it.
 	for (var/x = 1, x <= world.maxx; x++)
 		for (var/y = 1, y <= world.maxy; y++)
@@ -309,6 +310,20 @@ var/naval_runtime_error = FALSE
 	var/list/hull = list(list(0, 0), list(1, 0), list(0, 1))
 	naval_check(sea_crossing_water(locate(world.maxx - 4, 5, 1)), "the lower sea layer would pass the deep-water check")
 	naval_check(!sea_crossing_anchorage(hull, list(EAST)), "fallback anchoring cannot build a surface ship on the lower sea layer")
+	// Only one surface footprint is open; all the upstairs tiles are
+	// blocked. Preflight must not commit to a lower or flattened hull.
+	for (var/x = 7, x <= 9, x++)
+		for (var/y = 7, y <= 9, y++)
+			locate(x, y, 2).ChangeTurf(/turf/floor/beach/water/deep/saltwater)
+			locate(x, y, 3).ChangeTurf(/turf/wall/rockwall)
+	var/turf/pivot = locate(8, 8, 2)
+	var/list/wired_passenger = region_travel_decode(probe_payload(wired_record, "wired-preview"))
+	if (wired_passenger)
+		wired_passenger["sea_edge"] = list("west", 7 / (world.maxy - 1))
+	naval_check(wired_passenger?["ship"] && !sea_crossing_arrival_anchorage(wired_record, wired_passenger, TRUE) && !sea_crossing_ship("wired-preview") && !hull_floor_in(pivot), "wired arrival preview refuses the only blocked upper footprint without placing cargo or a hull")
+	locate(7, 7, 3).ChangeTurf(/turf/sky/building)
+	var/turf/free = wired_passenger ? sea_crossing_arrival_anchorage(wired_record, wired_passenger, TRUE) : null
+	naval_check(free == pivot && !sea_crossing_ship("wired-preview") && !hull_floor_in(pivot), "the same wired manifest has an intact berth after clearing the obstruction, without building it early")
 
 	// A one-tile authored landing has no dry walk four tiles away.
 	var/turf/landing = locate(20, 20, 1)
@@ -326,8 +341,8 @@ var/naval_runtime_error = FALSE
 /proc/naval_run()
 	try
 		naval_checks()
-		naval_wired_crossing()
-		probe_ocean_landings()
+		var/list/wired = naval_wired_crossing()
+		probe_ocean_landings(wired)
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = naval_failures, "runtime_error" = naval_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

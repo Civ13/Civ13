@@ -17368,6 +17368,7 @@
 ":sea_crafts_in": ["n", "Returns the list of crafts whose origin lies in cell n."],
 ":sea_crossing_anchorage": ["list/offsets, list/sides, list/hold = null, list/upper = null", "Finds an anchorage on the given sides for a hull with the given offsets, or null."],
 ":sea_crossing_armour_ok": ["path", "Returns TRUE when path is a hull armour type."],
+":sea_crossing_arrival_anchorage": ["list/R, list/P, incoming", "Finds a suitable hull footprint without placing, flattening or salvaging anything. A caller must check again at placement time unless a durable reservation holds it."],
 ":sea_crossing_arrival_turf": ["list/P, incoming", "Returns the turf where the crossing described by P arrives, or null."],
 ":sea_crossing_arrived": ["mob/living/human/H, list/P, incoming", "Tells H how the crossing in P ended on arrival."],
 ":sea_crossing_bench_ok": ["path", "Returns TRUE when path is a rowing bench type."],
