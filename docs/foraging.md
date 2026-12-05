@@ -77,6 +77,17 @@ is added and nothing about other players' searches is shown beyond the shared
 patch stock. Find indicators were left out: they would need per-client images
 and give little over the panel.
 
+Choose **Wild seeds** to see the crops this patch can provide, then select
+one such as **Flax seeds**. Finish the ordinary timed search to get one seed of
+that crop. No knife, bush or visible wild crop is required. Stand on open
+outdoor grass or dirt outside winter. The picker only shows crops in that
+patch's forage catalog and climate, not everything you can plant. Seed
+availability for a search is separate from planting season and soil. If a
+patch is picked clean, move to another patch or let it recover. The seed uses
+the same patch stock as all other finds. **Anything** and the classic
+`forage-for seeds` command still roll random results. Bushes and wild plants
+remain additional sources.
+
 ## Phase 4: biome, season and skill
 
 Each focus is a small table in `foraging.dm`; every find is one item from an
