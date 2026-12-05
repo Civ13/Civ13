@@ -138,3 +138,16 @@ Art by Fable 5.2 in `vehicle_maintenance.dmi`: items `snow_chains`, `mud_tyre`, 
   outside; wheel upgrade and worn-track overlays are inset to the wheel or
   track sprite.
 - Probe: `tests/aircraft_maintenance/probe.dm`.
+
+## Part 5b: gun mounts on jeeps and trucks (`modular_vehicles/vehicle_conversions.dm`)
+
+- `/obj/structure/turret/built/gun_mount` (6 steel, Automobiles): a pintle a
+  car axis takes in place of a tank turret, the way the premade technical
+  carries its gun. A heavy vehicle takes either.
+- Fitting (Inspect window "Gun mount: Fit", or the turret job): the mount
+  goes on the rear frame nearest the centre line with a loose emplaced
+  machine gun (not a tank cannon) and a gunner's seat from beside the car.
+  It is drawn centred across the vehicle on its own row, as the gun on the
+  `gun_mount` pedestal, and that frame loses its roof so the gunner stands
+  up through it.
+- Probe: `tests/vehicle_conversions/probe.dm` (the jeep section).
