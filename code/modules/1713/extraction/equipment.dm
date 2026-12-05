@@ -27,6 +27,9 @@ var/global/extraction_identity_sequence = 0
 	var/list/items
 	var/list/index
 	var/list/nodes
+	// Encode only the root item, not what it holds (party_freight.dm nests
+	// contents the codec cannot rebuild as their own entries).
+	var/shallow = FALSE
 
 /// Returns TRUE when items of this path can be saved by the equipment codec.
 /datum/extraction_equipment_codec/proc/supported(path)
@@ -88,6 +91,8 @@ var/global/extraction_identity_sequence = 0
 	if (I.type == /obj/item/extraction_wheel_crate)
 		var/obj/item/extraction_wheel_crate/W = I
 		return !!W.snapshot_wheel()
+	if (shallow)
+		return TRUE
 	for (var/atom/movable/child in I.contents)
 		if (!istype(child, /obj/item) || !collect(child, id, depth + 1)) return FALSE
 	return TRUE

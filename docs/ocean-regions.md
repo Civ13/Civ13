@@ -179,16 +179,30 @@ crosses a land edge (`region_edge.dm`'s hidden gate, no prompt). The open sea
 there is deep salt water, so in practice that is an outrigger, a sailboat or a
 motorboat; a dugout or raft is turned back before she gets that far out.
 
-- She goes with only her helm aboard and nothing on her deck. Anyone else must
-  get off first; her outboard and fittings go inside her, as a ship's deck
-  cargo does (`sea_crossing_cargo_entry()`, payload key `boat`).
-- The far side builds her on open water of its own narrows, at the matching
-  place along it and a few tiles in, facing away from the edge, with them at
-  her helm. A crossing turned back puts her where she lay, them at the helm.
-- A departure replayed after a reload takes the boat that left again.
+- Any ordinary walk link of a side (`region_edge_links()`) carries a small boat
+  on its water too, not only the narrows. A 2x2 boat (outrigger raft, RHIB,
+  diesel outrigger, sailboat) meets the east and north edges with her far half
+  (`strait_boat_bow()`), and a plain raft asks at the edge as well.
+- She goes with only her helm aboard. Anyone else must get off first; her
+  outboard, engine, tank and fittings go inside her, as a ship's deck cargo does
+  (`sea_crossing_cargo_entry()`, payload key `boat`). Her deck cargo
+  (`ontop_o`: crates with their contents, barrels, items) goes as one generic
+  record each (optional key `boat_cargo`) and is set back aboard on arrival;
+  cargo the record cannot take refuses the crossing with its name.
+- A running engine or outboard is still running on arrival if she has fuel
+  (optional key `boat_state`). Premade engine boats rebuilt from a record keep
+  their own engine and fuel instead of fresh parts.
+- The far side builds her where her whole footprint is open water, at the
+  matching place along the link and a few tiles in, facing away from the edge,
+  with them at her helm. A crossing turned back puts her and her cargo where
+  she lay, them at the helm.
+- She carries a crossing id (optional key `boat_id`). A departure replayed
+  after a reload takes only the boat with that id; a legacy record without one
+  deletes nothing.
 
-The probe is `tests/edge_crossings/strait_boats_probe.dm`
-(`python3 tests/ecology_spawning/run_linux.py . tests/edge_crossings/strait_boats_probe.dm 300`).
+The probes are `tests/edge_crossings/strait_boats_probe.dm` and
+`tests/edge_crossings/smallcraft_crossing_probe.dm`
+(`python3 tests/ecology_spawning/run_linux.py . tests/edge_crossings/<probe>.dm 300`).
 
 The probe is `tests/naval_carrier/strait_boom_probe.dm`.
 

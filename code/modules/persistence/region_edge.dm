@@ -263,6 +263,10 @@ var/global/list/region_edge_spans = list()
 		bike_held = TRUE
 		.["bike"] = ridden
 		.["bike_id"] = bike.ensure_region_crossing_id()
+	// So is a motorcycle, forklift or mop (region_edge_motorbike.dm).
+	var/list/motor = pack_motorbike()
+	if (motor)
+		. += motor
 	// A carriage is packed whole as its driver leaves (region_edge_carriage.dm).
 	var/list/driven = pack_wagon(H)
 	if (driven)
@@ -271,6 +275,7 @@ var/global/list/region_edge_spans = list()
 	var/list/boat = pack_strait_boat(H)
 	if (boat)
 		.["boat"] = boat
+		strait_boat_extra(.)
 
 // A walker who stayed, or could not leave, gets the cart back where it stood.
 /obj/structure/region_gate/land_edge/proc/release_cart()
@@ -281,6 +286,7 @@ var/global/list/region_edge_spans = list()
 		bike.forceMove(bike_from || get_turf(src))
 	bike_held = FALSE
 	bike = null
+	release_motorbike()
 	release_wagon()
 	release_strait_boat()
 
@@ -371,7 +377,10 @@ var/global/list/region_edge_spans = list()
 			managed = C
 	if (pulledby || grabbed_by?.len || (!client && !managed && !agent_travel_account(src)))
 		return FALSE
-	if (from_bicycle)
+	if (from_bicycle && driver_vehicle && region_edge_ridden_ok(driver_vehicle.type))
+		if (buckled != driver_vehicle || driver_vehicle.driver != src || get_turf(driver_vehicle) != loc)
+			return FALSE
+	else if (from_bicycle)
 		var/obj/structure/vehicle/bicycle/B = driver_vehicle
 		if (!istype(B) || buckled != B || B.driver != src || get_turf(B) != loc || !region_edge_bike_ok(B.type))
 			return FALSE
@@ -420,6 +429,18 @@ var/global/list/region_edge_spans = list()
 		if (!buckled && !driver_vehicle)
 			gate.bike = ridden
 			to_chat(src, SPAN_NOTICE("You get off \the [ridden] to wheel it on."))
+	// A motorcycle, forklift or mop is ridden on, or refused here with a reason.
+	var/obj/structure/vehicle/motor = driver_vehicle
+	if (istype(motor) && region_edge_ridden_ok(motor.type))
+		var/motor_refusal = region_edge_ridden_refusal(motor, src)
+		if (motor_refusal)
+			to_chat(src, SPAN_WARNING(motor_refusal))
+			qdel(gate)
+			region_edge_asking = FALSE
+			return
+		motor.stopmovementloop()
+		region_edge_ridden_dismount(motor, src)
+		gate.motorbike = motor
 	gate.travel(src)
 	// travel() returns once they left or were refused.
 	if (took_mount && QDELETED(src) && !QDELETED(steed))
@@ -440,10 +461,21 @@ var/global/list/region_edge_spans = list()
 		qdel(gate.bike)
 		gate.bike = null
 		gate.bike_held = FALSE
+	if (QDELETED(src) && gate.motorbike_held && gate.motorbike && !QDELETED(gate.motorbike))
+		log_game("Region travel: the [gate.motorbike.name] ([gate.motorbike.type]) crossed the edge with its rider.")
+		qdel(gate.motorbike)
+		gate.motorbike = null
+		gate.motorbike_held = FALSE
 	if (!QDELETED(gate))
 		qdel(gate)
 	if (managed?.managed_edge == gate)
 		managed.managed_edge = null
+	// Turned back: they get on again where they stopped.
+	if (!QDELETED(src))
+		if (istype(ridden) && !QDELETED(ridden) && get_turf(ridden) == loc && !ridden.driver)
+			region_edge_ridden_mount(ridden, src)
+		if (istype(motor) && !QDELETED(motor) && get_turf(motor) == loc && !motor.driver)
+			region_edge_ridden_mount(motor, src)
 	if (!QDELETED(src))
 		region_edge_asking = FALSE
 		region_edge_asked_at = world.time
@@ -660,6 +692,8 @@ var/global/list/region_edge_spans = list()
 
 /proc/region_edge_payload_ok(list/P)
 	var/list/E = P["edge"]
+	if (isnull(E) && (!isnull(P["motorbike"]) || !isnull(P["motorbike_id"])))
+		return FALSE
 	if (isnull(E))
 		return isnull(P["mount"]) && isnull(P["led"]) && isnull(P["cart"]) && isnull(P["bike"]) && isnull(P["wagon"]) && isnull(P["bike_id"]) && isnull(P["boat"]) && isnull(P["cart_id"]) && isnull(P["cart_cargo_ids"])
 	if (!isnull(P["bike_id"]) && (isnull(P["bike"]) || !region_edge_bike_id_valid(P["bike_id"])))
@@ -672,9 +706,15 @@ var/global/list/region_edge_spans = list()
 		return FALSE
 	if (!isnull(P["bike"]) && !region_edge_bike_valid(P["bike"]))
 		return FALSE
+	if (!isnull(P["motorbike"]) && !region_edge_motorbike_valid(P["motorbike"]))
+		return FALSE
+	if (!isnull(P["motorbike_id"]) && (isnull(P["motorbike"]) || !region_edge_bike_id_valid(P["motorbike_id"])))
+		return FALSE
 	if (!isnull(P["wagon"]) && !region_edge_wagon_valid(P["wagon"]))
 		return FALSE
 	if (!isnull(P["boat"]) && !strait_boat_record_valid(P["boat"]))
+		return FALSE
+	if (!strait_boat_extras_valid(P))
 		return FALSE
 	if (!isnull(P["mount"]) && !region_edge_mount_valid(P["mount"]))
 		return FALSE
@@ -766,6 +806,11 @@ var/global/list/region_edge_spans = list()
 		var/obj/structure/vehicle/bicycle/B = region_edge_bike_build(P["bike"], get_turf(H), P["bike_id"])
 		if (B)
 			to_chat(H, SPAN_NOTICE("You wheeled \the [B] across."))
+			// Heading on, with the rider back in the saddle.
+			B.dir = H.dir
+			region_edge_ridden_mount(B, H)
+	// And the motorcycle, forklift or mop they rode (region_edge_motorbike.dm).
+	region_edge_motorbike_arrived(H, P)
 	// And the carriage they drove, with its team and crates.
 	region_edge_wagon_arrived(H, P, side)
 	// And the small boat they brought over a narrows, with them at her helm.
@@ -791,6 +836,7 @@ var/global/list/region_edge_spans = list()
 	region_edge_wagon_replayed(H, P)
 	strait_boat_replayed(H, P)
 	region_edge_bike_replayed(H, P["bike"], P["bike_id"])
+	region_edge_motorbike_replayed(H, P["motorbike"], P["motorbike_id"])
 	region_edge_cart_replayed(H, P["cart"], P["cart_id"], P["cart_cargo_ids"])
 
 // The checkpoint can place the traveller beside a different cart. Only the

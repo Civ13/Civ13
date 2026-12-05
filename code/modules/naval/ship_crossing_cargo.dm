@@ -68,6 +68,14 @@
 // which the record cannot keep (the two are parts of her, not of each other).
 /// Resets the engine and fuel tank links after the vehicle has been rebuilt from a crossing.
 /obj/structure/vehicle/proc/crossing_rebuilt()
+	// The engine and tank she carried came back inside her; find them again.
+	if ((!engine || engine.loc != src) && (locate(/obj/structure/engine/internal) in src))
+		engine = locate(/obj/structure/engine/internal) in src
+	if ((!fueltank || fueltank.loc != src) && (locate(/obj/item/weapon/reagent_containers/glass/barrel/fueltank) in src))
+		fueltank = locate(/obj/item/weapon/reagent_containers/glass/barrel/fueltank) in src
+	if (dwheel && dwheel.loc != src && (locate(dwheel.type) in src))
+		dwheel = locate(dwheel.type) in src
+		dwheel.origin = src
 	if (!engine || engine.loc != src)
 		return
 	engine.on = FALSE

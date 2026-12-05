@@ -1,4 +1,4 @@
-// Cargo stays on actual boot tiles, with its existing nested equipment graph.
+// Cargo stays on the vehicle tile it rode on, with its existing nested equipment graph.
 #define EXTRACTION_CAR_CARGO_ROOTS 8
 #define EXTRACTION_CAR_CARGO_UNITS 32
 
@@ -24,7 +24,11 @@
 		return TRUE
 	// Issuance is explicit at callers. Validation passes FALSE and never mints IDs.
 	proc/encode(obj/structure/vehicleparts/axis/A, list/roots, assign_new_ids = FALSE, list/roster, mutate_persistence = FALSE)
-		if (!A || !get_turf(A) || !islist(roots) || roots.len > EXTRACTION_CAR_CARGO_ROOTS) return null
+		last_error = null
+		if (islist(roots) && roots.len > EXTRACTION_CAR_CARGO_ROOTS)
+			last_error = "[roots.len] loose items aboard, at most [EXTRACTION_CAR_CARGO_ROOTS]; put them in a bag or box"
+			return null
+		if (!A || !get_turf(A) || !islist(roots)) return null
 		var/list/entries = list()
 		var/datum/extraction_equipment_codec/C = new
 		var/list/seen = list()
@@ -34,9 +38,11 @@
 			var/obj/item/I = roots[i]
 			if (!istype(I)) return null
 			var/turf/T = get_turf(I)
-			if (I.loc != T || !T || !(locate(/obj/structure/table/carboot) in T)) return null
+			if (I.loc != T || !T) return null
 			var/member_start = members.len + 1
-			if (!collect_members(I, members, seen, 1, C)) return null
+			if (!collect_members(I, members, seen, 1, C))
+				last_error = "\the [I] (or something inside it) cannot travel; unload it first"
+				return null
 			var/list/graph = C.encode(I, assign_new_ids, mutate_persistence)
 			if (!graph) return null
 			if (roster)
@@ -52,7 +58,10 @@
 						edges[key] = value ? value.Copy() : list()
 					roster += list(list("item" = member, "parent" = member.loc, "refs" = refs, "edges" = edges))
 			entries += list(list("id" = I.extraction_item_id, "equipment" = graph, "dx" = T.x - origin.x, "dy" = T.y - origin.y))
-		return valid(entries) ? entries : null
+		if (!valid(entries))
+			last_error = "the cargo is too much to carry (at most [EXTRACTION_CAR_CARGO_UNITS] units)"
+			return null
+		return entries
 	proc/same_roster(list/captured, list/current)
 		if (!islist(captured) || !islist(current) || captured.len != current.len || current.len > EXTRACTION_EQUIPMENT_NODES) return FALSE
 		for (var/i in 1 to captured.len)
@@ -85,13 +94,16 @@
 			for (var/list/N in part_nodes) ids[N["id"]] = TRUE
 		for (var/i in 1 to entries.len)
 			var/list/E = entries[i]
-			if (!islist(E) || !istext(E["id"]) || !isnum(E["dx"]) || !isnum(E["dy"]) || abs(E["dx"]) > 3 || abs(E["dy"]) > 3 || round(E["dx"]) != E["dx"] || round(E["dy"]) != E["dy"]) return FALSE
+			var/reach = length(part_nodes) && islist(part_nodes[1]) && istext(part_nodes[1]["type"]) && ispath(text2path(part_nodes[1]["type"]), /obj/structure/vehicleparts/axis/aircraft) ? 6 : 3
+			if (!islist(E) || !istext(E["id"]) || !isnum(E["dx"]) || !isnum(E["dy"]) || abs(E["dx"]) > reach || abs(E["dy"]) > reach || round(E["dx"]) != E["dx"] || round(E["dy"]) != E["dy"]) return FALSE
 			var/list/graph = E["equipment"]
 			if (!C.validate(graph) || graph["schema"] != 2 || graph["nodes"][1]["id"] != E["id"]) return FALSE
 			if (part_nodes)
+				// Cargo stands on some root part of the vehicle (a frame, boot or seat).
 				var/boot = FALSE
 				for (var/list/N in part_nodes)
-					if (ispath(text2path(N["type"]), /obj/structure/table/carboot) && !N["parent"] && N["dx"] == E["dx"] && N["dy"] == E["dy"]) boot = TRUE
+					// Any footprint tile of the vehicle can carry loose cargo.
+					if (!N["parent"] && N["dx"] == E["dx"] && N["dy"] == E["dy"]) boot = TRUE
 				if (!boot) return FALSE
 			for (var/list/N in graph["nodes"])
 				if (ids[N["id"]]) return FALSE

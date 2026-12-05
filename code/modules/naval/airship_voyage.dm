@@ -46,8 +46,9 @@
 		return "Lift off before setting out."
 	if (QDELETED(pilot) || pilot.stat != CONSCIOUS || pilot.restrained() || !B.contains(get_turf(pilot)) || !Adjacent(pilot) || pilot.z != z)
 		return "Stand aboard at the helm to set the course."
-	if (!craft.anchored || craft.changing_level || craft.turning_to)
-		return "Hold position and finish changing course or altitude first."
+	// She may set out under way: speed and anchor ride in the record.
+	if (craft.changing_level || craft.turning_to)
+		return "Finish changing course or altitude first."
 	if (!airship_voyage_near(air_edge_travel_on() ? B.dir : null))
 		return "Fly within [AIRSHIP_VOYAGE_EDGE] tiles of the [air_edge_travel_on() ? "edge ahead" : "edge of the land"] before setting out."
 	if (!shard_group.enabled || !transfer_bridge.ready())
@@ -258,6 +259,7 @@
 	var/list/electrical_parts = list()
 	var/list/objects = list()
 	var/list/tiles = list()
+	var/list/running = list()
 	var/packed_bytes = 0
 	for (var/turf/T in deck)
 		var/list/entries = list()
@@ -292,6 +294,11 @@
 						if (barrel != engine.fueltank && !QDELETED(barrel))
 							return "Move the other barrel away from the connected fuel tank before leaving."
 					connected_tanks[engine.fueltank] = TRUE
+				if (engine.on)
+					running += list(list(T.x - x, T.y - y))
+			var/mob/hidden = airship_voyage_hidden_mob(M)
+			if (hidden)
+				return "[hidden.name] is inside [M.name]. Let them out before leaving."
 			var/list/E = airship_voyage_pack_object(M, deck)
 			if (!E)
 				return "Unload or disconnect [M.name] before leaving; it cannot travel aboard."
@@ -321,9 +328,26 @@
 	if (length(wiring))
 		R["v"] = 2
 		R["wiring"] = wiring
+	// Optional v1 fields: her telegraph, anchor and running engines.
+	R["speed"] = craft.speed
+	R["under_way"] = craft.anchored ? 0 : 1
+	if (running.len)
+		R["running"] = running
 	if (!airship_voyage_record_ok(R))
 		return "The airship or her cargo is too large or cannot be packed safely."
 	return list("record" = R, "objects" = objects)
+
+/// Returns the first mob hidden anywhere inside M, or null.
+/proc/airship_voyage_hidden_mob(atom/movable/M)
+	for (var/atom/movable/C in M.contents)
+		if (QDELETED(C))
+			continue
+		if (ismob(C))
+			return C
+		var/mob/inner = airship_voyage_hidden_mob(C)
+		if (inner)
+			return inner
+	return null
 
 /// Returns the non-mob items nested inside M, recursively, that travel with it.
 /proc/airship_voyage_contained(atom/movable/M)
@@ -424,6 +448,20 @@
 		return FALSE
 	if (!isnull(R["along"]) && (!isnum(R["along"]) || R["along"] < 0 || R["along"] > 1))
 		return FALSE
+	if (!isnull(R["speed"]) && !airship_voyage_integer(R["speed"], VESSEL_SPEED_STOP, 100))
+		return FALSE
+	if (!isnull(R["under_way"]) && !(R["under_way"] in list(0, 1)))
+		return FALSE
+	if (!isnull(R["running"]))
+		var/list/running = R["running"]
+		if (!islist(running) || running.len > AIR_DRAUGHT_MAX_DECK)
+			return FALSE
+		for (var/list/P in running)
+			if (!airship_voyage_offset_ok(P))
+				return FALSE
+		for (var/P in running)
+			if (!islist(P))
+				return FALSE
 	var/list/origin = R["origin"]
 	if (!islist(origin) || origin.len != 3)
 		return FALSE
@@ -644,8 +682,20 @@
 	helm.craft = new /datum/craft/air(B)
 	helm.craft.name = B.hull_name
 	helm.craft.anchored = TRUE
+	// Engines that ran when she left start again if they still have fuel.
+	for (var/list/P in R["running"])
+		var/turf/at = locate(pivot.x + P[1], pivot.y + P[2], pivot.z)
+		for (var/obj/structure/engine/internal/engine in at)
+			if ((engine in made) && !engine.on && !engine.broken && !engine.fuel_start_refusal())
+				engine.on = TRUE
+				engine.update_icon()
+				engine.running()
 	helm.craft.fit_drives()
 	helm.craft.update_views()
+	if (isnum(R["speed"]))
+		helm.craft.set_speed(R["speed"])
+	if (R["under_way"])
+		helm.craft.set_anchor(FALSE)
 	return helm
 
 /// Returns the helm of the airship that arrived on the given flight, or null.

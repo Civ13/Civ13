@@ -220,7 +220,8 @@ var/global/train_codec_runtime_error = FALSE
 	var/list/mistyped = islist(state) ? state.Copy() : list()
 	mistyped["health"] = "healthy"
 	train_codec_check("invalid_scalar_refused", !train_transfer_structure_state_valid(C.type, mistyped))
-	train_codec_check("crate_subtype_refused", !train_transfer_structure_fields(/obj/structure/closet/crate/large))
+	train_codec_check("crate_subtype_supported", !!train_transfer_structure_fields(/obj/structure/closet/crate/large))
+	train_codec_check("non_closet_path_refused", !train_transfer_closet_path("/obj/structure/bed") && !train_transfer_closet_path("/obj/item/weapon/crowbar"))
 	var/obj/structure/bed/B = new(locate(2, 2, 1))
 	B.persistence_bed_owner_ckey = "trainfixture"
 	train_codec_diagnose(B)
@@ -519,8 +520,9 @@ var/global/train_codec_runtime_error = FALSE
 			rebuilt_wagon?.type == path && rebuilt_wagon.handbrake && rebuilt_bin && rebuilt_bin != original_bin && !length(rebuilt_bin.contents) && rebuilt_bin.storage_slots == original_bin.storage_slots && rebuilt_bin.can_hold.len == original_bin.can_hold.len)
 		var/obj/item/stack/ore/coal/coal = new(original_bin, 2)
 		var/list/loaded = train_transfer_capture(engine, "ckey:storagefixture", "alpha", "beta", "edge", null, list())
-		train_codec_check("[path] rejects loaded internal storage with the consist and coal intact",
-			istext(loaded["error"]) && engine.connected == wagon && wagon.loc == wagon_tile && coal.loc == original_bin && coal.amount == 2)
+		var/list/bin_extra = loaded["manifest"] ? loaded["manifest"]["segments"][2]["extra"] : null
+		train_codec_check("[path] carries loaded internal storage in its bin extra, the consist and coal intact",
+			!loaded["error"] && islist(bin_extra) && length(bin_extra["bin"]) == 1 && engine.connected == wagon && wagon.loc == wagon_tile && coal.loc == original_bin && coal.amount == 2)
 		qdel(coal)
 		var/obj/item/stack/ore/coal/extra = new(wagon, 1)
 		var/list/unsupported = train_transfer_capture(engine, "ckey:storagefixture", "alpha", "beta", "edge", null, list())

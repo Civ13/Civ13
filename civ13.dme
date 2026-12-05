@@ -2006,6 +2006,7 @@
 #include "code\modules\persistence\region_edge.dm"
 #include "code\modules\persistence\region_edge_carriage.dm"
 #include "code\modules\persistence\region_edge_deep.dm"
+#include "code\modules\persistence\region_edge_motorbike.dm"
 #include "code\modules\persistence\region_posts_retire.dm"
 #include "code\modules\persistence\region_gateway.dm"
 #include "code\modules\persistence\region_gateway_overview.dm"

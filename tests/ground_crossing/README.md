@@ -5,6 +5,7 @@ Run the two native fixtures on the pinned DreamDaemon.
 ```sh
 python3 -B tests/ecology_spawning/run_linux.py . tests/ground_crossing/recovery_probe.dm
 python3 -B tests/ecology_spawning/run_linux.py . tests/ground_crossing/probe.dm
+python3 -B tests/ecology_spawning/run_linux.py . tests/ground_crossing/car_family_probe.dm
 ```
 
 The recovery fixture drives a keyed wheeled car and a road chassis with
@@ -23,3 +24,8 @@ The placement fixture also rebuilds the original key and vehicle, then
 switches to a separate empty lock store. It verifies that ignition stays
 locked without a committed record and succeeds again with the original
 authority. It does not grant or transfer key authority to a destination.
+
+The car family fixture tests loose cargo on any deck tile with nested
+contents, refusals with a reason (crate, spare fuel tank, too many items,
+unsupported item, APC, mounted gun, supply crate), premades with the base
+driver seat, and the engine starting again on arrival.

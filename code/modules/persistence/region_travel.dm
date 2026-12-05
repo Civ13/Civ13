@@ -321,7 +321,7 @@ var/global/list/region_travel_carry_types = list(
 			P["faction_leader"] = 1
 	// A crewed flight (space/lander.dm) says which lander and where it lands.
 	for(var/key in extra)
-		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id", "cart_id", "cart_cargo_ids", "rail_trip", "rail_seat", "train", "rail_journey", "ground_trip", "ground_driver", "vehicle", "sea_berth"))
+		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id", "cart_id", "cart_cargo_ids", "rail_trip", "rail_seat", "train", "rail_journey", "ground_trip", "ground_driver", "vehicle", "sea_berth", "boat_cargo", "boat_id", "boat_state", "motorbike", "motorbike_id"))
 			P[key] = extra[key]
 		// The mine a trip goes down into or comes up from (mine_heads.dm).
 		else if(key == "mine")
@@ -688,6 +688,8 @@ var/global/list/region_travel_carry_types = list(
 			region_edge_bike_replayed(null, P["bike"], P["bike_id"])
 		if(!replayed_body && islist(P["cart"]))
 			region_edge_cart_replayed(null, P["cart"], P["cart_id"], P["cart_cargo_ids"])
+		if(!replayed_body && islist(P["motorbike"]))
+			region_edge_motorbike_replayed(null, P["motorbike"], P["motorbike_id"])
 
 /proc/region_travel_build(list/P, turf/T)
 	var/mob/living/human/H = new /mob/living/human(T)

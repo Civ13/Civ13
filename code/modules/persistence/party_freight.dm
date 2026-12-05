@@ -41,13 +41,29 @@
 	var/obj/item/stack/prototype = path
 	return isnum(amount) && amount >= 1 && amount == round(amount) && amount <= initial(prototype.max_amount)
 
+#define PARTY_FREIGHT_NEST_DEPTH 4 // storage inside storage, root included
+#define PARTY_FREIGHT_NEST_ITEMS 60 // items held directly by one nested container
+
 // One item and what is inside it as a record entry, or null.
-/proc/party_freight_encode_item(obj/item/I)
+// A storage item whose contents the equipment codec cannot rebuild whole (a
+// box of tools, a backpack with food) becomes a "nest" entry: the container
+// alone through the codec, and each thing inside as its own entry.
+/proc/party_freight_encode_item(obj/item/I, depth = 1)
 	if(!istype(I) || QDELETED(I)) return null
 	var/datum/extraction_equipment_codec/codec = new
 	var/list/record = codec.encode(I, TRUE, FALSE)
 	if(record)
 		return list("record" = record)
+	if(istype(I, /obj/item/weapon/storage) && length(I.contents) && depth < PARTY_FREIGHT_NEST_DEPTH && length(I.contents) <= PARTY_FREIGHT_NEST_ITEMS && codec.supported(I.type))
+		var/list/children = list()
+		for(var/atom/movable/inside in I)
+			var/list/child = istype(inside, /obj/item) ? party_freight_encode_item(inside, depth + 1) : null
+			if(!child) return null
+			children += list(child)
+		codec.shallow = TRUE
+		var/list/shell = codec.encode(I, TRUE, FALSE)
+		if(!shell) return null
+		return list("nest" = shell, "items" = children)
 	var/kind = region_travel_item_kind(I)
 	// An untouched item of a travelling family is rebuilt from its type.
 	if(kind == "type")
@@ -67,8 +83,21 @@
 	return null
 
 // Whether an entry read back from a saved field can be rebuilt.
-/proc/party_freight_entry_valid(list/entry)
+/proc/party_freight_entry_valid(list/entry, depth = 1)
 	if(!islist(entry)) return FALSE
+	if(!isnull(entry["nest"]))
+		var/list/shell = entry["nest"]
+		var/list/children = entry["items"]
+		if(depth >= PARTY_FREIGHT_NEST_DEPTH || !islist(shell) || !islist(children) || !children.len || children.len > PARTY_FREIGHT_NEST_ITEMS) return FALSE
+		var/list/graph = shell["nodes"]
+		if(!islist(graph) || graph.len != 1) return FALSE
+		var/list/node = graph[1]
+		if(!islist(node) || !istext(node["type"]) || !ispath(text2path(node["type"]), /obj/item/weapon/storage)) return FALSE
+		var/datum/extraction_equipment_codec/nest_codec = new
+		if(!nest_codec.validate(shell)) return FALSE
+		for(var/child in children)
+			if(!party_freight_entry_valid(child, depth + 1)) return FALSE
+		return TRUE
 	if(islist(entry["record"]))
 		var/datum/extraction_equipment_codec/codec = new
 		return codec.validate(entry["record"])
@@ -82,6 +111,16 @@
 // Rebuilds one entry inside destination and returns the item.
 /proc/party_freight_build_item(list/entry, atom/destination)
 	var/obj/item/I
+	if(islist(entry["nest"]))
+		var/datum/extraction_equipment_codec/nest_codec = new
+		I = nest_codec.decode(entry["nest"], destination)
+		if(!I) return null
+		I.should_save = initial(I.should_save)
+		for(var/list/child in entry["items"])
+			if(!party_freight_build_item(child, I))
+				qdel(I)
+				return null
+		return I
 	if(islist(entry["record"]))
 		var/datum/extraction_equipment_codec/codec = new
 		I = codec.decode(entry["record"], destination)
@@ -539,3 +578,5 @@ var/global/list/safehouse_depots = list()
 #undef PARTY_FREIGHT_TEXT
 #undef PARTY_FREIGHT_TRAIN
 #undef PARTY_FREIGHT_TIME
+#undef PARTY_FREIGHT_NEST_DEPTH
+#undef PARTY_FREIGHT_NEST_ITEMS

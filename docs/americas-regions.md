@@ -101,21 +101,37 @@ Nothing stands there: no trail post and no gate. Each map names its neighbour
   refusal names anything in it that cannot cross. A cart hitched to an animal
   or a carriage has to be unhitched and pulled by hand.
 - A driver or anyone dragging anything else is told to go on foot.
-- A pedal bicycle or running bike is wheeled over: its rider gets off at the
-  edge when asked, and it arrives beside them with its frame material and
-  condition. The pedal airship does not cross.
+- A pedal bicycle or running bike is wheeled over: it arrives with its frame
+  material and condition, facing on, with the rider back in the saddle and the
+  handlebars in hand (a free hand is needed). A refused rider gets back on
+  where they stopped. The pedal airship does not cross.
+- A running motorcycle (m125), a forklift or a flying mop is ridden over
+  (`code/modules/persistence/region_edge_motorbike.dm`): it is recorded with
+  its health, name, paint, heading, gear, engine tune and state and every
+  reagent in its tank (a mop with its health and whether it flies), and is
+  built under the rider on the far side with them at the handles and the engine
+  restarted for them. A passenger, a structure on the rack, a load on the forks
+  or anything stowed inside refuses the crossing with a reason; nothing is
+  dropped. A vehicle built on a motorcycle axis in a modular frame does not
+  cross and its driver is told so at the edge.
 - A carriage is driven over (`code/modules/persistence/region_edge_carriage.dm`):
   when its team reaches the border on the neck of land, the driver is asked.
   On a yes the driver gets down and the carriage crosses with them as a record
-  of its kind and condition, the horses or oxen in harness (kind, name,
-  health) and the shut crates on its seats with what they hold (up to 60
-  things each, by the same rules as what the traveller carries). It is built a
-  few tiles in on clear ground, facing inland, team harnessed and crates
-  loaded; the driver climbs back up. Passengers get down and walk across
-  themselves. Anything aboard that cannot be rebuilt exactly (an open crate,
-  other cargo, a wild or laden animal, a hitched cart) is named and keeps the
-  carriage on this side. Its crew register does not travel.
-  **Motor vehicles do not cross yet.**
+  of its kind, condition, name, crew register (papers), pace and crossing id,
+  the horses or oxen in harness (kind, name, health, hunger and breed traits)
+  and the shut crates on its seats with their names, locks and what they hold
+  (up to 60 things each, by the same rules as what the traveller carries). It
+  is built on clear ground within 24 tiles, facing inland, team harnessed and
+  crates loaded, with the driver on the reins at the pace the team had (as
+  far as it can pull); a driver with no free hand climbs back up. Passengers
+  get down and walk across themselves. Anything aboard that cannot be rebuilt
+  exactly (an open crate, other cargo, a wild or laden animal, a hitched cart)
+  is named and keeps the carriage on this side. A refused or abandoned
+  crossing gives back the same carriage, held aside meanwhile; a replayed
+  departure removes only the carriage with the recorded id (older records
+  without one remove nothing).
+  Cars, trucks, buses and rovers drive on over linked edges (see
+  docs/edge-crossings.md, "Vehicles"); tanks and APCs do not cross yet.
 
 Both regions must run in the same group under the ids above. A neighbour that
 is asleep is woken by the first walker; one that is stopped on the host is

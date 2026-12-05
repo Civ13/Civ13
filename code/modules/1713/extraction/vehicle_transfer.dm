@@ -1,5 +1,14 @@
 // Physical relocation foundation. Account ownership/garage persistence must
 // commit separately before invoking this helper; it never credits an account.
+// Footprint radius around the axis: 7x7 tiles fit cars, 13x13 fit the larger aircraft.
+/proc/extraction_vehicle_reach(obj/structure/vehicleparts/axis/A)
+	return istype(A, /obj/structure/vehicleparts/axis/aircraft) ? 6 : 3
+
+// Extra engines aboard (an aircraft's wing engines), carried with their tanks.
+/proc/extraction_vehicle_extra_engines(obj/structure/vehicleparts/axis/A)
+	var/obj/structure/vehicleparts/axis/aircraft/plane = A
+	return istype(plane) ? plane.wing_engines() : list()
+
 /datum/extraction_vehicle_transfer
 	var/obj/structure/vehicleparts/axis/axis
 	var/turf/origin
@@ -29,7 +38,7 @@
 		return FALSE
 	proc/allowed(atom/movable/O)
 		if (include_wiring && vehicle_crossing_wire_kind(O.type)) return TRUE
-		return istype(O, /obj/structure/vehicleparts) || istype(O, /obj/structure/engine/internal) || istype(O, /obj/structure/bed/chair) || istype(O, /obj/structure/table/carboot) || istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || istype(O, /obj/effect/pseudovehicle)
+		return istype(O, /obj/structure/vehicleparts) || istype(O, /obj/structure/engine/internal) || istype(O, /obj/structure/engine/external/steam) || istype(O, /obj/structure/heatsource) || istype(O, /obj/structure/bed/chair) || istype(O, /obj/structure/table/carboot) || istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || istype(O, /obj/effect/pseudovehicle)
 	proc/linked(atom/movable/O, obj/structure/vehicleparts/axis/A)
 		if (O in cargo) return TRUE
 		if (include_wiring && vehicle_crossing_wire_kind(O.type))
@@ -38,8 +47,13 @@
 		if (istype(O, /obj/structure/vehicleparts/movement) && O:axis != A) return FALSE
 		if (istype(O, /obj/structure/vehicleparts/license_plate) && O:axis != A) return FALSE
 		if (istype(O, /obj/effect/pseudovehicle) && O:link != A) return FALSE
-		if (istype(O, /obj/structure/engine/internal) && O != A.engine) return FALSE
-		if (istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) && O != A.engine.fueltank) return FALSE
+		var/list/extra = extraction_vehicle_extra_engines(A)
+		if ((istype(O, /obj/structure/engine/internal) || istype(O, /obj/structure/engine/external/steam)) && O != A.engine && !(O in extra)) return fail("Engine [O] belongs to another vehicle")
+		if (istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) && O != A.engine?.fueltank)
+			var/own = FALSE
+			for (var/obj/structure/engine/internal/E in extra)
+				if (E.fueltank == O) own = TRUE
+			if (!own) return fail("Fuel tank [O] is not fitted to this vehicle")
 		var/list/crew = flight_crew || ground_crew
 		if (istype(O, /obj/structure/bed/chair) && O:buckled_mob && (!crew || !(O:buckled_mob in crew))) return FALSE
 		for (var/atom/movable/child in O.contents)
@@ -62,21 +76,32 @@
 		clear_cargo_snapshot()
 		with_cargo = include_cargo
 		if (A?.key_service_busy) return fail("Vehicle key service is reserved")
-		if (!A || A.vehicle_type != "car" || A.transforming_vehicle || !A.engine || !A.components.len || A.components.len > 16) return FALSE
+		if (!A) return fail("No vehicle")
+		var/air = istype(A, /obj/structure/vehicleparts/axis/aircraft)
+		var/reach = extraction_vehicle_reach(A)
+		if (A.vehicle_type != "car") return fail("only cars, trucks, buses, rovers and aircraft can be carried, not this [A.vehicle_type]: it cannot cross yet")
+		if (A.transforming_vehicle) return fail("the vehicle is being rebuilt")
+		// A glider flies without an engine: aircraft may have none.
+		if (!A.engine && !(air && flight_crew)) return fail("the vehicle has no engine")
+		if (!A.components.len) return fail("the vehicle has no frame")
+		if (A.components.len > (air ? 64 : 16)) return fail("the vehicle has too many parts ([A.components.len], at most [air ? 64 : 16])")
 		if (flight_crew)
 			var/obj/structure/vehicleparts/axis/aircraft/plane = A
-			if (!istype(plane) || !plane.airborne() || !plane.air_crossing_asking || !(plane.driver in flight_crew)) return FALSE
+			if (!istype(plane)) return fail("only aircraft can fly across")
+			if (!plane.airborne()) return fail("she is not airborne")
+			if (!plane.air_crossing_asking) return fail("no crossing was asked for")
+			if (!(plane.driver in flight_crew)) return fail("the pilot is not aboard")
 		else
-			if (A.moving || A.currentspeed || A.movement_processes) return FALSE
+			if (A.moving || A.currentspeed || A.movement_processes) return fail("the vehicle is still moving")
 			if (ground_crew)
-				if (!A.ground_crossing_kind() || !A.ground_edge_asking || !(A.driver in ground_crew)) return FALSE
+				if (!A.ground_crossing_kind() || !A.ground_edge_asking || !(A.driver in ground_crew)) return fail("the driver left the wheel")
 			else if (A.driver || A.engine.on)
-				return FALSE
+				return fail("stop the engine and leave the driving seat first")
 		origin = get_turf(A)
-		if (!origin) return FALSE
+		if (!origin) return fail("the vehicle is not on the map")
 		for (var/atom/movable/component in A.components)
 			var/turf/T = get_turf(component)
-			if (!T || component.loc != T || T.z != origin.z || abs(T.x-origin.x) > 3 || abs(T.y-origin.y) > 3 || (T in tiles)) return FALSE
+			if (!T || component.loc != T || T.z != origin.z || abs(T.x-origin.x) > reach || abs(T.y-origin.y) > reach || (T in tiles)) return fail("the vehicle is too big or its frame is broken (at most [reach * 2 + 1]x[reach * 2 + 1] tiles)")
 			tiles += T
 		var/list/crew = flight_crew || ground_crew
 		for (var/mob/living/human/H in crew)
@@ -88,8 +113,12 @@
 				if (istype(O, /atom/movable/lighting_overlay) || (ignore_ground && vehicle_storage_ground(O))) continue
 				if (include_wiring && istype(O, /obj/item/connector) && O.anchored)
 					return fail("Unsupported installed connector [O.type]")
-				if (!allowed(O) && with_cargo && istype(O, /obj/item) && (locate(/obj/structure/table/carboot) in T)) cargo += O
-				if ((!allowed(O) && !(O in cargo)) || parts.len >= 96) return fail("Unsupported footprint atom [O.type] or part budget")
+				// Loose items anywhere on the footprint ride as cargo, boot table or not.
+				if (!allowed(O) && with_cargo && istype(O, /obj/item)) cargo += O
+				if (istype(O, /obj/structure/closet)) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel, crates and closets cannot cross yet, unload it first")
+				if (parts.len >= (air ? 256 : 96)) return fail("too many things aboard ([parts.len]); unload some first")
+				if (!allowed(O) && !(O in cargo)) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel on the vehicle, unload it first")
+				if (istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) && O != A.engine?.fueltank && !extraction_vehicle_own_extra_tank(A, O)) return fail("Unrelated part [O.type]: the spare [O.name] cannot travel, pour it into jerrycans or unload it first")
 				if (!linked(O, A)) return fail(last_error ? last_error : "Unrelated part or occupied contents [O.type]")
 				parts += O
 				locations[O] = T
@@ -99,7 +128,7 @@
 		cargo_record = C.encode(A, cargo, assign_new_ids, cargo_roster, mutate_persistence)
 		if (isnull(cargo_record))
 			clear_cargo_snapshot()
-			return fail("Unsupported or over-capacity boot cargo")
+			return fail("Unsupported or over-capacity boot cargo[C.last_error ? ": [C.last_error]" : ""]")
 		return TRUE
 	proc/current()
 		if (axis?.key_service_busy) return FALSE
@@ -141,3 +170,9 @@
 	Destroy()
 		clear_cargo_snapshot()
 		return ..()
+
+/// TRUE when fuel tank T is fitted to one of A's extra (wing) engines.
+/proc/extraction_vehicle_own_extra_tank(obj/structure/vehicleparts/axis/A, obj/T)
+	for (var/obj/structure/engine/internal/E in extraction_vehicle_extra_engines(A))
+		if (E.fueltank == T) return TRUE
+	return FALSE

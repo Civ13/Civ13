@@ -555,10 +555,12 @@
 					continue
 				held += list(entry)
 			if (held.len > SEA_CROSSING_CHEST_ITEMS_MAX)
-				refused |= "half of what is in \the [K.name]"
+				refused |= "\the [K.name] holds more than [SEA_CROSSING_CHEST_ITEMS_MAX] things; move some out"
 				blocking |= K
 			S["items"] = S["items"] + held.len
-			entries += list(list("k", "[K.type]", K.dir, held))
+			// Optional fifth field: lock, code, weld, name and wear (older records have four).
+			var/list/kstate = list("name" = K.name, "locked" = K.locked ? 1 : 0, "custom_code" = isnum(K.custom_code) ? K.custom_code : 0, "welded" = K.welded ? 1 : 0, "health" = K.health)
+			entries += list(list("k", "[K.type]", K.dir, held, kstate))
 			continue
 		if (istype(M, /obj/item))
 			var/list/entry = sea_crossing_item_entry(M)
@@ -782,7 +784,7 @@ var/global/list/sea_crossing_marked = list()
 					if (E.len != 2 || !sea_crossing_armour_ok(text2path(E[2])))
 						return null
 				if ("k")
-					if (E.len != 4 || !sea_crossing_closet_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)) || !islist(E[4]) || length(E[4]) > SEA_CROSSING_CHEST_ITEMS_MAX)
+					if ((E.len != 4 && E.len != 5) || (E.len == 5 && !islist(E[5])) || !sea_crossing_closet_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)) || !islist(E[4]) || length(E[4]) > SEA_CROSSING_CHEST_ITEMS_MAX)
 						return null
 					for (var/list/I in E[4])
 						if (!islist(I) || I.len != 2 || !istext(I[1]) || !isnum(I[2]) || !region_travel_worn_valid(I[1], I[2]))
@@ -1064,6 +1066,17 @@ var/global/list/sea_crossing_marked = list()
 				var/obj/item/made_item = region_travel_make_worn(I[1], I[2], T)
 				if (made_item)
 					made_item.forceMove(K)
+			if (E.len >= 5 && islist(E[5]))
+				var/list/kstate = E[5]
+				if (istext(kstate["name"]) && length(kstate["name"]) && length(kstate["name"]) <= MAX_NAME_LEN)
+					K.name = kstate["name"]
+				K.locked = kstate["locked"] ? 1 : 0
+				if (isnum(kstate["custom_code"]))
+					K.custom_code = kstate["custom_code"]
+				K.welded = kstate["welded"] ? TRUE : FALSE
+				if (isnum(kstate["health"]) && kstate["health"] > 0)
+					K.health = min(kstate["health"], initial(K.health))
+				K.update_icon()
 			return K
 		if ("i")
 			var/obj/item/loose = region_travel_make_worn(E[2], E[3], T)
