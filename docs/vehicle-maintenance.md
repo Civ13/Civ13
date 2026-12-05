@@ -231,3 +231,23 @@ Art by Fable 5.2 in `vehicle_maintenance.dmi`: items `snow_chains`, `mud_tyre`, 
 - Region crossings carry `upkeep_record()` (bicycle record element 4,
   motorbike `upkeep`, wagon extra `upkeep`).
 - Probe: `tests/vehicle_upkeep/probe.dm`.
+
+## Part 7b: trains (`1713/train_inspection.dm`)
+
+- "Inspect train" on any car opens one window for the whole train: a
+  Condition section and one section per car, front first. An engine stands
+  for its own body sections (`inspect_cars()`).
+- Nothing new wears. The rows and jobs come from `train_servicing.dm`:
+  `service_needs()` (job kinds) and `service_rows()` (label, value, tone,
+  job). Axle boxes and brake shoes on every car; mileage on an engine; fire
+  clinker and boiler scale on a steam engine.
+- Jobs (`/datum/vehicle_jobs/train`): oil (an open vessel of axle oil),
+  bearing (a wrench), shoes (brake shoes, handbrake off), overhaul (a wrench
+  and 10 iron or steel or 5 Inconel, in an engine shed bay), fire (a fire rake,
+  over an ash pit: the worker is walked onto the firebox door tile) and
+  washout (fire dropped, boiler cool, beside a water crane or tower). Each
+  calls the car's own `service_use()` or `wash_out_by()`, so the timings and
+  messages are the existing ones.
+- Shed, ash pit and water tower rules stay: they are a real reason (lifting
+  gear, a pit, a hose), not a workshop requirement.
+- Probe: `tests/train_inspection/probe.dm`.

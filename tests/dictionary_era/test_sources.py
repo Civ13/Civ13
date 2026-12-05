@@ -25,6 +25,11 @@ class DictionarySources(unittest.TestCase):
             with self.subTest(path=path):
                 source = prepare.read(path)
                 self.assertEqual(source.count(prepare.CALL), 1)
+                # Project out the god name alerts (divine/divine_voice.dm).
+                divine = '\tif (!animalistic)\n\t\tdivine_name_heard(message_without_html) // divine_voice.dm: name alerts for gods\n'
+                if path == prepare.SAY:
+                    self.assertEqual(source.count(divine), 1)
+                    source = source.replace(divine, '')
                 self.assertEqual(git_blob(source.replace(prepare.CALL, OLD_LOOP)), sha)
 
     def test_loader_builds_the_tables_once(self):
