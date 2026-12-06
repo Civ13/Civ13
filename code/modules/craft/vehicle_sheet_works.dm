@@ -171,6 +171,10 @@
 	var/size = vehicle_sheet_bay_size(D)
 	if (!bay_clear(size))
 		return "The [D.name] needs the [size]x[size] square northeast of the press clear: dry, open floor with nothing in it."
+	// Its engines take metal machine parts from the builder, as at the engine maker.
+	var/parts_refusal = machine_parts_refusal(H, engine_parts_total(D.engine_builds()), "The [D.name]'s engine")
+	if (parts_refusal)
+		return parts_refusal
 	var/list/costs = sheet_costs(D)
 	var/list/short = list()
 	for (var/key in costs)
@@ -221,6 +225,7 @@
 				to_chat(H, SPAN_WARNING("The press could not assemble the [D.name]: [result]."))
 			else
 				A = result
+				take_machine_parts(H, engine_parts_total(D.engine_builds()))
 				to_chat(H, SPAN_NOTICE("The [D.name] is assembled in the bay. Fill its tank[length(D.tank_cells()) == 1 ? "" : "s"] with [english_list(vehicle_draught_engines[D.engine]["fuels"], and_text = " or ")] before [D.plane() ? "you fly it. Taxi it like a car; take off at full throttle along a runway, or press Climb first on open ground" : "you drive it"]."))
 	finish_work()
 	qdel(D)

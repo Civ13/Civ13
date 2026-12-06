@@ -362,32 +362,43 @@
 		parts[/obj/item/machine_part/spring] = 2 * blocks
 	return parts
 
-/// Returns the engine maker's parts for engine type path at cc as readable text.
-/proc/enginemaker_parts_text(path, cc)
+// Engines built from a design sheet (vehicle press, airship yard, slipway,
+// piece-by-piece projects) take the same parts as at the engine maker, from
+// whoever builds them: list(list(engine path, cc), ...) -> summed parts.
+/// Returns list(machine part type = amount) for every list(path, cc) entry in engines.
+/proc/engine_parts_total(list/engines)
+	. = list()
+	for (var/list/E in engines)
+		var/list/parts = enginemaker_parts(E[1], E[2])
+		for (var/part_type in parts)
+			.[part_type] = (.[part_type] || 0) + parts[part_type]
+
+/// Returns machine parts list(type = amount) as readable text, each counted as metal.
+/proc/machine_parts_text(list/parts)
 	var/list/words = list()
-	var/list/parts = enginemaker_parts(path, cc)
 	for (var/part_type in parts)
 		var/obj/item/machine_part/P = part_type
 		words += "[parts[part_type]] metal [initial(P.part_noun)][parts[part_type] > 1 ? "s" : ""]"
 	return english_list(words)
 
-/// Returns TRUE when H has the metal parts for engine type path at cc within reach; warns and returns FALSE otherwise.
-/proc/enginemaker_has_parts(mob/living/human/H, path, cc)
-	if (QDELETED(H))
-		return FALSE
-	var/list/candidates = craft_need_candidates(H)
-	var/list/parts = enginemaker_parts(path, cc)
+/// Returns the engine maker's parts for engine type path at cc as readable text.
+/proc/enginemaker_parts_text(path, cc)
+	return machine_parts_text(enginemaker_parts(path, cc))
+
+/// Returns null when H has the metal parts within reach, else a refusal naming them.
+/proc/machine_parts_refusal(mob/living/human/H, list/parts, what = "This engine")
+	if (!length(parts))
+		return null
+	var/list/candidates = QDELETED(H) ? list() : craft_need_candidates(H)
 	for (var/part_type in parts)
 		if (!craft_need_items(part_type, parts[part_type], candidates, TRUE))
-			to_chat(H, "<span class = 'warning'>This engine also needs [enginemaker_parts_text(path, cc)] (held, worn or loose within reach).</span>")
-			return FALSE
-	return TRUE
+			return "[what] also needs [machine_parts_text(parts)] (held, worn or loose within reach)."
+	return null
 
-// Call right after enginemaker_has_parts() returned TRUE, with no wait in between.
-/// Uses up the metal parts for engine type path at cc from what H has within reach.
-/proc/enginemaker_pay_parts(mob/living/human/H, path, cc)
+// Call right after machine_parts_refusal() returned null, with no wait in between.
+/// Uses up the metal parts from what H has within reach.
+/proc/take_machine_parts(mob/living/human/H, list/parts)
 	var/list/candidates = craft_need_candidates(H)
-	var/list/parts = enginemaker_parts(path, cc)
 	for (var/part_type in parts)
 		var/list/found = craft_need_items(part_type, parts[part_type], candidates, TRUE)
 		for (var/obj/item/I in found)
@@ -395,6 +406,21 @@
 			if (I.loc == H)
 				H.drop_from_inventory(I)
 			qdel(I)
+
+/// Returns TRUE when H has the metal parts for engine type path at cc within reach; warns and returns FALSE otherwise.
+/proc/enginemaker_has_parts(mob/living/human/H, path, cc)
+	if (QDELETED(H))
+		return FALSE
+	var/refusal = machine_parts_refusal(H, enginemaker_parts(path, cc))
+	if (refusal)
+		to_chat(H, "<span class = 'warning'>[refusal]</span>")
+		return FALSE
+	return TRUE
+
+// Call right after enginemaker_has_parts() returned TRUE, with no wait in between.
+/// Uses up the metal parts for engine type path at cc from what H has within reach.
+/proc/enginemaker_pay_parts(mob/living/human/H, path, cc)
+	take_machine_parts(H, enginemaker_parts(path, cc))
 
 // The same limits the size prompt clamps to in attack_self(), and the fuels each type burns.
 /// Returns list(smallest cc, largest cc, fuel text) for the engine type path the engine maker builds.

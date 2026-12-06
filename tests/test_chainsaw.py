@@ -142,10 +142,12 @@ class EngineMakerParts(unittest.TestCase):
         self.assertIn('!ispath(path, /obj/structure/engine/internal/gasoline/twostroke)', parts)
 
     def test_parts_must_be_metal(self):
-        for name in ('/proc/enginemaker_has_parts(', '/proc/enginemaker_pay_parts('):
+        for name in ('/proc/machine_parts_refusal(', '/proc/take_machine_parts('):
             body = self.engines[self.engines.index(name):]
             body = body[:body.index('\n\n')]
             self.assertIn('craft_need_items(part_type, parts[part_type], candidates, TRUE)', body)
+        self.assertIn('machine_parts_refusal(H, enginemaker_parts(path, cc))', self.engines)
+        self.assertIn('take_machine_parts(H, enginemaker_parts(path, cc))', self.engines)
 
     def test_every_engine_checks_parts_before_and_after_the_wait_then_pays(self):
         chunks = self.maker.split('to_chat(H, "You start building the engine...")')[1:]
@@ -162,6 +164,35 @@ class EngineMakerParts(unittest.TestCase):
 
     def test_picker_lists_the_parts(self):
         self.assertIn('"Also needs, up to 10,000 cc: [enginemaker_parts_text(path, facts[1])]"', self.engines)
+
+
+class DesignSheetEngineParts(unittest.TestCase):
+    """Engines built from design sheets take the engine maker's parts from their builder."""
+
+    def test_vehicle_and_airship_sheets_check_then_take_parts(self):
+        for path, refusal_proc, built in (
+                ('code/modules/craft/vehicle_sheet_works.dm', '/obj/structure/car_workshop/proc/sheet_refusal(', 'A = result'),
+                ('code/modules/naval/airship_yard.dm', '/obj/structure/car_workshop/airship_yard/proc/air_refusal(', 'helm = result')):
+            text = source(path)
+            refusal = text[text.index(refusal_proc):]
+            refusal = refusal[:refusal.index('\n\n')]
+            self.assertIn('machine_parts_refusal(H, engine_parts_total(D.engine_builds())', refusal, path)
+            taken = text.index('take_machine_parts(H, engine_parts_total(D.engine_builds()))')
+            self.assertLess(text.index(built), taken, path)
+        for path in ('code/modules/craft/vehicle_draught.dm', 'code/modules/naval/air_draught.dm'):
+            self.assertIn('proc/engine_builds()', source(path))
+
+    def test_piece_by_piece_engines_take_parts_when_fitted(self):
+        for path, finder in (('code/modules/1713/machinery/modular_vehicles/vehicle_projects.dm', 'sheet_piece_engines(project_done + 1)'),
+                             ('code/modules/naval/slipway_draught.dm', 'draught_piece_engines(P, pieces_done + 1)')):
+            text = source(path)
+            check = text.index(finder)
+            first = text.index('machine_parts_refusal(H, engine_parts)', check)
+            second = text.index('machine_parts_refusal(H, engine_parts)', first + 1)
+            take = text.index('take_machine_parts(H, engine_parts)', second)
+            self.assertTrue(check < first < second < take, path)
+        projects = source('code/modules/craft/vehicle_sheet_projects.dm')
+        self.assertIn('/obj/structure/engine/internal/diesel/premade/submarine', projects[projects.index('proc/sheet_piece_engines('):])
 
 
 class TreeBumpChopping(unittest.TestCase):

@@ -303,17 +303,30 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 		to_chat(H, SPAN_WARNING("The next piece needs [piece_cost_text(needed)], not [I.name]."))
 		return TRUE
 	var/list/stage = P.stages[next[1]]
+	// An engine piece from a sheet takes metal machine parts from its fitter (engines.dm).
+	var/list/engine_parts = sheet_project ? engine_parts_total(sheet_piece_engines(project_done + 1)) : list()
+	var/parts_refusal = machine_parts_refusal(H, engine_parts)
+	if (parts_refusal)
+		to_chat(H, SPAN_WARNING(parts_refusal))
+		return TRUE
 	busy = TRUE
 	to_chat(H, SPAN_NOTICE("You start work on the [stage["verb"]]..."))
 	var/index = P.index_of(next)
 	if (!wait_for_piece(H, target) || QDELETED(src) || QDELETED(I) || get_project_plan() != P || project_done != index)
 		busy = FALSE
 		return TRUE
+	parts_refusal = machine_parts_refusal(H, engine_parts)
+	if (parts_refusal)
+		busy = FALSE
+		to_chat(H, SPAN_WARNING(parts_refusal))
+		return TRUE
 	var/before = project_done
 	var/took = istype(I, /obj/structure/vehicleparts/movement) ? project_pay_wheel(I) : project_pay(I)
 	busy = FALSE
 	if (!took)
 		return TRUE
+	if (project_done > before && length(engine_parts))
+		take_machine_parts(H, engine_parts)
 	if (project_done > before)
 		log_game("[key_name(H)] fitted [stage["verb"]] [next[2]]/[stage["pieces"]] of a [P.name] at [x],[y],[z].")
 		H.visible_message(SPAN_NOTICE("[H] fits the [stage["verb"]] on the [P.name]."), SPAN_NOTICE("You fit the [stage["verb"]]. [project_status()]"))
