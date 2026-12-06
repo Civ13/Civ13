@@ -735,5 +735,12 @@
       "/obj/item/machine_part/spring": 1
     },
     "metal_parts": true
+  },
+  "/obj/item/weapon/prospector_kit": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/stack/material/leather": 1
+    }
   }
 }

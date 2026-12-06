@@ -100,6 +100,17 @@ var/land_runtime_error = FALSE
 		land_oil_claim_spring(S)
 		land_check(!land_oil_richness_at(S), "a spent spring field is not claimed again")
 
+		// Prospecting reports the field and points at better oil.
+		var/turf/P = locate(1 + empty_x * 8 + 4, 1 + empty_y * 8 + 4, 1)
+		var/report = prospect_report(P)
+		land_check(findtext(report, "no oil worth drilling"), "the kit reports an empty cell ([report])")
+		var/turf/Q = locate(1 + moved.x + 2, moved.y + 2, 1)
+		var/report2 = prospect_report(Q)
+		land_check(findtext(report2, "oil field, about"), "the kit reports a live field ([report2])")
+		land_check(!land_oil_seep_at(Q), "no seeps off the continents")
+		var/obj/item/weapon/prospector_kit/K = new(P)
+		land_check(K.icon_state == "prospector_kit" && ("prospector_kit" in icon_states(K.icon)), "the kit has its sprite")
+
 		// Only changed fields are saved, so give every field a value first.
 		F.spent_at = 1
 		F.richness = 2

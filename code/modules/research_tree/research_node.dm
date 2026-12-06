@@ -1515,6 +1515,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/oil_deposits" = "combustion",
 		"/obj/structure/oilwell" = "combustion",
 		"/obj/item/weapon/offshore_survey_kit" = "modern_construction",
+		"/obj/item/weapon/prospector_kit" = "steam_power",
 		"/obj/item/weapon/bridge_span/offshore" = "modern_construction",
 		"/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore" = "modern_construction",
 		"/obj/structure/oilwell/offshore" = "modern_construction",

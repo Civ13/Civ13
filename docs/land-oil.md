@@ -44,7 +44,18 @@ Untouched cells cost nothing. A field belongs to its surface column, so a well o
 a dug level below draws on the same cell. Nothing is judged while a save or load
 is in progress.
 
+## Prospecting
+
+Code: `code/modules/1713/prospecting.dm`.
+
+- Seeps: examining natural ground within two tiles over a good or rich field
+  sometimes shows oily stains (about one tile in ten over a good field, one in
+  four over a rich one). Which tiles show them is fixed per field.
+- Prospector's kit (Steam Power; 2 iron, a shaft and a piece of leather): about
+  20 seconds of augering on open natural ground reports the field under the
+  tile and the direction of the best field within three cells (24 tiles).
+
 ## Still to build
 
-Prospector's kit, cable-tool derrick and wellhead, rotary rig and pump jack, and
-the seismic survey set, per the plan Val approved on 2026-12-06.
+Cable-tool derrick and wellhead, rotary rig and pump jack, and the seismic
+survey set, per the plan Val approved on 2026-12-06.
