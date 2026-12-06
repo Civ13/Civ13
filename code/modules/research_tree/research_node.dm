@@ -3056,6 +3056,12 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/steam_boiler" = "steam_power",
 		"/obj/structure/steam_boiler/water_tube" = "factories",
 		"/obj/structure/steam_condenser" = "steam_power",
+		"/obj/structure/civ_generator/steam_turbine" = "electricity",
+		"/obj/structure/workshop_machine/mover/steam_turbine" = "electricity",
+		"/obj/structure/steam_condenser/cooling_tower" = "electricity",
+		"/obj/structure/heatsource/boiler_firebox" = "factories",
+		"/obj/structure/geothermal_well" = "electricity",
+		"/obj/structure/steam_boiler/supercritical" = "automation",
 		// --- steel_blades (5) ---
 		"/obj/item/wrist_loop/sword_knot" = "steel_blades",
 		"/obj/item/clothing/accessory/storage/sheath/daisho" = "steel_blades",
