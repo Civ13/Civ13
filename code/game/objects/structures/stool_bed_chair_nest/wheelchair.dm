@@ -14,15 +14,18 @@
 	var/next_sound = -1
 
 /obj/structure/bed/chair/wheelchair/update_icon()
-	return
+	overlays.Cut()
+	var/image/frame = image(icon = icon, icon_state = "wheelchair_overlay", layer = MOB_LAYER + 1.0, dir = dir)
+	overlays += frame
 
 /obj/structure/bed/chair/wheelchair/set_dir()
 	..()
-	overlays = null
-	var/image/O = image(icon = 'icons/obj/bed_chair.dmi', icon_state = "w_overlay", layer = MOB_LAYER + 1.0, dir = dir)
-	overlays += O
-	if (buckled_mob)
-		buckled_mob.set_dir(dir)
+	update_icon()
+
+/obj/structure/bed/chair/wheelchair/after_load()
+	. = ..()
+	update_layer()
+	update_icon()
 
 /obj/structure/bed/chair/wheelchair/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (is_tool(W, TOOL_WRENCH) || istype(W,/obj/item/stack) || is_tool(W, TOOL_WIRECUTTER))
