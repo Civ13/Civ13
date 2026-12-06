@@ -104,7 +104,7 @@ removed from the list in the later epochs.
 
 While most items are made with just one material, some recipes require
 having a second material or a specific item in your non-active hand (for
-example, crafting a bone shovel needs bones and a wooden handle). In
+example, crafting an iron hoe needs iron and a wooden handle). In
 this case you will get a message if you are missing the required
 component.
 
@@ -156,7 +156,7 @@ Pioneers, only the Blacksmith can use the anvil.
 <tr>
 <td><img src="../images/bone_hatchet.png"> <img src="../images/hatchet.png"></td>
 <td><b>Hatchet</b></td>
-<td>Made with either 2 bone pieces, 2 stones or a <b><a href="Guide_to_Metallurgy.md#molds">cast axehead</a></b> (copper, bronze, iron or steel), plus a wooden handle. Mainly used to cut down trees for wood or to remove bushes and even rocks on the ground, but sometimes applied against hostile wildlife or malevolent people. Can be used to break fences or walls as well.</td>
+<td>Made by fitting a hatchet head to a wooden handle: a bone or stone hatchet head (2 bones or 2 stone, lashed on with sinew, rope or crude twine) or a <b><a href="Guide_to_Metallurgy.md#molds">cast axehead</a></b> (copper, bronze, iron or steel). Mainly used to cut down trees for wood or to remove bushes and even rocks on the ground, but sometimes applied against hostile wildlife or malevolent people. Can be used to break fences or walls as well.</td>
 </tr>
 <tr>
 <td><img src="../images/hammer.png"> <img src="../images/clawhammer.png"></td>
@@ -166,7 +166,7 @@ Pioneers, only the Blacksmith can use the anvil.
 <tr>
 <td><img src="../images/bone_shovel.png"> <img src="../images/shovel.png"></td>
 <td><b>Shovel</b></td>
-<td>Made with either 2 bone pieces or a <b><a href="Guide_to_Metallurgy.md#molds">cast shovel head</a></b>, plus a wooden handle. Used to dig up dirt, sand and snow, as well as for digging underground entrances (tunnels), irrigation channels, pit latrines and graves. For the last four, hold a shovel in the active hand and click it, or press Ctrl-Z or Z in the hotkeys mode, then choose a respective option. An underground entrance (more like exit, in this case) could also be dug upwards if done underground, unless there is some kind of obstacle on the surface, e.g. a floor cover.</td>
+<td>Made by fitting a shovel head to a wooden handle: a bone shovel head (2 bones, lashed on with sinew, rope or crude twine) or a <b><a href="Guide_to_Metallurgy.md#molds">cast shovel head</a></b>. Used to dig up dirt, sand and snow, as well as for digging underground entrances (tunnels), irrigation channels, pit latrines and graves. For the last four, hold a shovel in the active hand and click it, or press Ctrl-Z or Z in the hotkeys mode, then choose a respective option. An underground entrance (more like exit, in this case) could also be dug upwards if done underground, unless there is some kind of obstacle on the surface, e.g. a floor cover.</td>
 </tr>
 <tr>
 <td><img src="../images/chisel.png"> <img src="../images/modern_chisel.png"></td>
@@ -181,7 +181,7 @@ Pioneers, only the Blacksmith can use the anvil.
 <tr>
 <td><img src="../images/bone_pickaxe.png"> <img src="../images/pickaxe.png"></td>
 <td><b>Pickaxe</b></td>
-<td>Made with either 2 bone pieces, 2 stones or a <b><a href="Guide_to_Metallurgy.md#molds">cast pickaxe head</a></b>, plus a wooden handle. Used to mine underground rock walls. The iron pickaxe works quicker.</td>
+<td>Made by fitting a pickaxe head to a wooden handle: a bone or stone pickaxe head (2 bones or 2 stone, lashed on with sinew, rope or crude twine) or a <b><a href="Guide_to_Metallurgy.md#molds">cast pickaxe head</a></b>. Used to mine underground rock walls. The iron pickaxe works quicker.</td>
 </tr>
 <tr>
 <td><img src="../images/jackhammer.png"></td>
@@ -218,8 +218,9 @@ Pioneers, only the Blacksmith can use the anvil.
 - **Lockbox:** 4 iron, after Pottery & Cookware. It holds four small items. The first key you use on it becomes its key; use that key, or a keychain holding it, to lock and unlock it. A locked lockbox cannot be opened or filled, but four heavy blows on harm intent beat the lock off for good.
 - **Motion detector:** 3 electronics, in the tools category, after Digital Computing. Switch it on and hold it. Anything within seven tiles that has just moved shows to you as a blip, even through walls, while anything keeping still stays hidden.
 - **Labels:** with a pen in your hand, right-click a crate, closet, barrel or bag and choose **Write Label** to add up to 24 letters to its name. Leave the label empty to remove it.
-- **Crafted flint axes and stone hatchets** go straight into your empty active hand when possible.
-- **Wood handles:** hafted tools use up one wood handle held in your hands or worn: hatchets, pickaxes, shovels, spears (not the wood spear), the battle axe, the stone rammer, stone adze and stone-headed club, metal hammers and the clawhammer, metal hoes, the pitchfork and the fire hook. The Crafting window lists the handle with a tick once you have one, and keeps the recipe out of **Ready** until then. The handle's wood carries into the tool: see [Component work tools](#component-work-tools) below.
+- **Crafted flint axes** go straight into your empty active hand when possible.
+- **Wood handles:** hafted tools use up one wood handle held in your hands or worn: hatchets, pickaxes, shovels, spears (not the wood spear), the battle axe, the stone rammer and stone-headed club, metal hammers and the clawhammer, metal hoes, the pitchfork and the fire hook. The Crafting window lists the handle with a tick once you have one, and keeps the recipe out of **Ready** until then. The handle's wood carries into the tool: see [Component work tools](#component-work-tools) below.
+- **Stone and bone tools** are not crafted in one step. Craft the head from the stone or bones (bone pickaxe, shovel or hatchet head; stone or sandstone pickaxe or hatchet head; stone hoe blade, hammer head or adze blade), then hold a wood handle and use it on the head, or fit them at a tool assembly workbench. A stone or bone head must be lashed on: carry 1 sinew, rope or crude twine (or stand on it), and it is used up. Crude twine holds loosely, so the tool lasts only half as long. Metal heads need no binding.
 
 ## Resources
 
@@ -471,7 +472,7 @@ Examine an assembled tool to see its components. Existing tools keep their stats
 
 The tool assembly workbench is a staged alternative to hand assembly. Craft a **tool assembly workbench from 10 soft wood** through the ordinary global material catalog; construction takes **100 ticks**. Maps using replacement catalogs keep their own availability, and the bench does not unlock restricted heads or handles.
 
-Click the bench with an empty hand and choose **Select recipe**, then pick one of nine tools: **Pickaxe**, **Shovel**, **Hatchet**, **Hoe**, **Sickle**, **Scythe**, **Mattock**, **Pitchfork** or **Hammer**. Hold a usable matching head and click the bench to insert it, then insert a usable handle. **Status** shows missing parts. Choose **Assemble** and remain adjacent for the ordinary **100-tick (10-second)** action. Moving away, incapacitation, ingredient removal or cancellation prevents completion.
+Click the bench with an empty hand and choose **Select recipe**, then pick one of ten tools: **Pickaxe**, **Shovel**, **Hatchet**, **Hoe**, **Sickle**, **Scythe**, **Mattock**, **Pitchfork**, **Hammer** or **Adze**. Hold a usable matching head and click the bench to insert it, then insert a usable handle. **Status** shows missing parts. Choose **Assemble** and remain adjacent for the ordinary **100-tick (10-second)** action. Moving away, incapacitation, ingredient removal or cancellation prevents completion.
 
 Choose **Retrieve / cancel** to return stored inputs or the finished tool to the bench's tile. Cancellation preserves ingredients; the bench remains busy until the active action returns. It holds two ingredients or one finished tool. Choosing **Select recipe** while it holds items returns them to the bench's tile and switches recipe in one step; this works the same on every dedicated bench below and on the armor assembly workbench. Destruction releases its contents. Assembly preserves the same component materials, quality and condition as hand assembly; existing hand recipes and the gunsmithing bench remain available.
 
@@ -488,9 +489,9 @@ Native saves retain staged parts and finished tools. An active assembly loads as
 | Pitchfork head | 3 | 3 | - |
 | Hammer head | 2 | 2 | 2 |
 
-A filled axe mold on the anvil can also make the heads that have a bronze cost: choose **tool heads** when it asks. The hoe, hammer and pitchfork need a metal hard enough for the job, so the anvil does not offer them in soft metals such as gold, lead or tin. In the Stone Age you can knap a **stone hatchet head**, **stone pickaxe head**, **stone hoe blade** or **stone hammer head** from 2 stone, then fit a handle by hand or at the bench. Each head can also be fitted to a handle by hand, like a pickaxe head.
+A filled axe mold on the anvil can also make the heads that have a bronze cost: choose **tool heads** when it asks. The hoe, hammer and pitchfork need a metal hard enough for the job, so the anvil does not offer them in soft metals such as gold, lead or tin. In the Stone Age you can knap a **stone hatchet head**, **stone pickaxe head**, **stone hoe blade** or **stone hammer head** from 2 stone (or a **stone adze blade** from 3), or carve a **bone pickaxe head**, **bone shovel head** or **bone hatchet head** from 2 bones, then fit a handle by hand or at the bench while carrying sinew, rope or crude twine to lash it on. A stone or bone head makes the stone or bone tool you know, such as the stone pickaxe or bone shovel. Each head can also be fitted to a handle by hand, like a pickaxe head.
 
-**Rehafting.** A pickaxe, shovel, hatchet, sickle, scythe or mattock with a worn handle can get a new one. Select that tool's recipe, put the tool on the empty bench and choose **Take apart to rehaft**. The head comes off with its metal, quality and wear, and the old handle is discarded. Insert a new handle and **Assemble**. Hoes, hammers, pitchforks and special variants such as the stone pickaxe can't be taken apart.
+**Rehafting.** A pickaxe, shovel, hatchet, sickle, scythe or mattock with a worn handle can get a new one. Select that tool's recipe, put the tool on the empty bench and choose **Take apart to rehaft**. The head comes off with its metal, quality and wear, and the old handle is discarded. Insert a new handle and **Assemble**. Stone and bone pickaxes, shovels and hatchets can be rehafted too. Hoes, hammers, pitchforks and special variants such as the jackhammer can't be taken apart.
 
 #### Dedicated crafting stations
 

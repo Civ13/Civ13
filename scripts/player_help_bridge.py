@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '38e11a8957cab3041e05f8b1f1dbe9828e878985'
+WIKI_REVIEWED_REVISION = 'f11d5f04e1a4853c9913c49e297b3ad7d11a822f'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -183,7 +183,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
     'guides/Guide_to_Slang.md': ('a1fdc4fc0d8417d0b45f023f9005d27929a0684950e20bb8d4ded4c3a49cbf95', 'slang terms jargon abbreviation meaning mean word words'),
     'guides/Guide_to_Books_and_Scholars.md': ('f9091e73968ba126fdadb00239f30ee27663d6b7ba313534df33c0725ef01204', 'books scholars scholarship study chapter research bench apprentice tutor library writing slate abacus'),
-    'guides/Guide_to_Your_First_Day.md': ('24000e91fa7e7a876cb1d78c1aad56df24d6fb5313ed7d36c86fd4aa495f2de8', 'first day new character start starting survive survival research book study chapter food water shelter bag bags carry carrying basket travois storage chest jar pit window dump take all move moving container inventory search searching loot crate crates closet gather'),
+    'guides/Guide_to_Your_First_Day.md': ('74d642ec196205b6ee0509d44f13302aa89946aef61782c281ba2a7fc7d8d191', 'first day new character start starting survive survival research book study chapter food water shelter bag bags carry carrying basket travois storage chest jar pit window dump take all move moving container inventory search searching loot crate crates closet gather'),
     'guides/Guide_to_Paperwork.md': ('43e59726dac210069edc4358c74becfebe44698a902fc181bb384147bca8ed9b', 'paper paperwork writing write pen book sign signature stamp'),
     'Crafting_Skill_Level_Requirements.md': ('2fca6dcd694c88a8c7c06dc16738beb7e84ba71a38dfecbed62110e7c48b81ea', 'crafting skill level levels requirement requirements unlock'),
     'Food_Decay_Times.md': ('f5c43032ed26fac5c67b066093ee584f00a3bf0046a459c063bcf483cda44e22', 'food decay rot spoil spoils spoiled expire expires lasts preserve storage'),
@@ -203,7 +203,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Companies.md': ('8f07a28b2786dc0cb614899b9a0c71da64db9a12f2002e39920fabb64652884f', 'company companies stock market shares shareholder stall stalls profits dividend business'),
     'guides/Guide_to_Computers.md': ('c36f2b7a4a5917ae41f5abffdc6927e7ad2a34d89c9885c6bcbeaf92fee9c738', 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing'),
     'guides/Guide_to_Electroplating.md': ('cb4d98759963fa316d4de487a7061b7cbf0b1a99255cfb2c3c8a53bea46230e2', 'electroplating plating plated gilding silver gold nickel chrome bath anode'),
-    'guides/Guide_to_Flint.md': ('436076d6f3dfe6f22ab5106527a2d4c617118a62f92e5a2c8c32466683a48ee3', 'flint knapping knap nodule hand axe stone age tools hammerstone fire striker gunflint'),
+    'guides/Guide_to_Flint.md': ('7ed155ab6e1da94bdc9e54cb948e434d59341d73325ba8f7d0107d5930c513ad', 'flint knapping knap nodule hand axe stone age tools hammerstone fire striker gunflint'),
     'guides/Guide_to_Floods.md': ('0b5320df025b358f52295342533b5d145c02f3869570b362def04a02a0da9118', 'flood floods flooding floodwater river rivers rise sewer sewers drain aqueduct aqueducts levee dam downstream'),
     'guides/Guide_to_HUD.md': ('6ba889ed6b3539fb7acfa3dc9687da6fb4733388f26123f8a4beea593c5783ab', 'hud interface scale bigger smaller resize move tiles lock reset widescreen side panel window hover names customize customizing layout'),
     'guides/Guide_to_Industrial_Milling.md': ('db5b9a6e528406826983eebcf58de1f2e29268ebe03f87e27f75cf0e47c621c6', 'industrial milling ball mill stamp battery flotation concentrate tailings ore plant'),
@@ -229,9 +229,9 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Travel.md': ('59f802e8ad6afbf0a4c0f44f36433015a6b255772234607414370753aafe15f9', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
     'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
     'guides/Guide_to_the_Moon.md': ('6b8dfeb3478e6a081c8b2a0e37a2a59475518c2ac28629e2b824a65b2ee31e05', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
-    'guides/Guide_to_Crafting.md': ('a557cfdf5d4340935680afbd3114ae4b4fff3aa7171ec0df24bd002a7877c1dd', 'crafting craft recipes workbench materials items make build vehicle designer'),
+    'guides/Guide_to_Crafting.md': ('bbadb946d97ebbc087c2d5ef947137b6a72bf2a7d7c2fa53ac44fd496202fc63', 'crafting craft recipes workbench materials items make build vehicle designer'),
     'guides/Guide_to_Metallurgy.md': ('6506259891889f7993e53953c429a60a6613403d3552729352910d58bb6076fd', 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge'),
-    'Starter_Guide.md': ('32da5bd5c599170950666efd0d1a57fe1f4ff3f6a9879d99c495aa9a69a3324b', 'starter guide beginner basics first steps controls interface intents'),
+    'Starter_Guide.md': ('2fc0ba2153362a2b6248811c77327a4de492a2ebd741439fe49e27292bae361c', 'starter guide beginner basics first steps controls interface intents'),
     'Music.md': ('049a85fd6517277b3abffa464c88c43dbda8d3060307b13491cd595a7a541c1d', 'music instrument instruments song songs play sheet notes piano'),
     'Paper_Templates.md': ('27495905153f4d0ac91d18dc9daccfa4cc533144234766ee8e800c47adcc9408', 'paper templates template forms document documents'),
     'rules/Rules.md': ('e46807330e73a08470afcea54a2a966c302cfd9439f6beff9128f7583967ebfd', 'rules rule allowed banned ban griefing grief metagaming roleplay rp ooc ick ock behaviour conduct'),
