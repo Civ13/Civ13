@@ -115,9 +115,10 @@
 	flammable = FALSE
 	var/fuel = 0 // minutes of running left
 	var/tmp/last_burn = 0
+	var/tmp/last_steam_draw = 0
 
 /obj/structure/workshop_machine/mover/steam_engine/persistence_runtime_var(key)
-	return key == "last_burn" || ..()
+	return key == "last_burn" || key == "last_steam_draw" || ..()
 
 // Burns the fuel used since it was last asked.
 /// Burns fuel in the steam engine for the time since it last burned.
@@ -129,8 +130,9 @@
 
 /obj/structure/workshop_machine/mover/steam_engine/idle_reason()
 	burn()
-	if (fuel <= 0)
-		return "Its firebox is cold. Stoke it with coal, charcoal or wood."
+	// Once its own firebox is cold it runs on boiler steam (steam_power.dm).
+	if (fuel <= 0 && !boiler_feed())
+		return "Its firebox is cold. Stoke it with coal, charcoal or wood, or pipe it steam from a boiler."
 	return null
 
 /obj/structure/workshop_machine/mover/steam_engine/examine(mob/user, distance)

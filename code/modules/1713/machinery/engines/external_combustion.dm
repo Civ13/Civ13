@@ -20,6 +20,10 @@
 		hts=1
 		if (HS.on)
 			pwd=1
+	// A boiler beside it or down its steam line also starts it (steam_power.dm).
+	if (!pwd && external_heat_power(FALSE) > 0)
+		pwd=1
+		hts=1
 	if (pwd && hts)
 		if(!on)
 			visible_message("[user] turns \the [src] on.","You turn \the [src] on.")
@@ -47,11 +51,8 @@
 	if (waterlogged)
 		ship_waterlog()
 		return
-	var/pwd=0
-	for(var/obj/structure/heatsource/HSI in range(1,src))
-		if (HSI.on)
-			pwd=1
-	if (!pwd)
+	var/heat_power = external_heat_power()
+	if (heat_power <= 0)
 		visible_message("The engine stalls.")
 		playsound(loc, ending_snd, 100, FALSE, 3)
 		on = FALSE
@@ -61,12 +62,7 @@
 		update_icon()
 		return
 	else
-		maxpower = 0
-		for(var/obj/structure/heatsource/HS in range(1,src))
-			if (HS.on)
-				maxpower += 15
-		if (maxpower > defaultmaxpower)
-			maxpower = defaultmaxpower
+		maxpower = min(heat_power, defaultmaxpower)
 		currentpower = process_power_output()
 		var/generation = run_generation
 		spawn(10)

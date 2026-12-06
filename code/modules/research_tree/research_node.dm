@@ -3038,6 +3038,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/workshop_machine/trip_hammer/steam" = "steam_power",
 		"/obj/structure/workshop_machine/mover/steam_engine" = "steam_power",
 		"/obj/structure/engine/external/steam" = "steam_power",
+		"/obj/structure/steam_boiler" = "steam_power",
+		"/obj/structure/steam_boiler/water_tube" = "factories",
+		"/obj/structure/steam_condenser" = "steam_power",
 		// --- steel_blades (5) ---
 		"/obj/item/wrist_loop/sword_knot" = "steel_blades",
 		"/obj/item/clothing/accessory/storage/sheath/daisho" = "steel_blades",
