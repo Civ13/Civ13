@@ -1,0 +1,105 @@
+// Prospecting for land oil (Val, 2026-12-06; plan PR 2). Finds the hidden
+// fields of land_oil_fields.dm two ways, both in the field with no bench:
+//
+// - Seeps: examining natural ground over a good or rich field sometimes shows
+//   oily stains. Which tiles show them is fixed per field, so a seep marks real
+//   oil and repeats for everyone.
+// - The prospector's kit (Steam Power): about 20 seconds of augering reports the
+//   field under the user's tile and the way to the best field within three
+//   cells (24 tiles).
+//
+// Off the continents springs never run dry, so there is nothing to find.
+// Nothing here sleeps except the do_after.
+
+#define PROSPECT_TIME 200
+#define PROSPECT_RANGE 3
+
+// TRUE when turf T shows an oil seep: about one tile in four over a rich field
+// and one in ten over a good one, on natural ground.
+/// Returns TRUE when turf T shows an oil seep.
+/proc/land_oil_seep_at(turf/T)
+	if (!T || !land_oil_enabled() || land_oil_ground_class(T) <= 0)
+		return FALSE
+	var/richness = land_oil_richness_at(T)
+	if (richness < 2)
+		return FALSE
+	var/h = offshore_field_hash(land_oil_seed(), T.x, T.y, 99) // offshore_rig.dm
+	return !(h % (richness == 3 ? 4 : 10))
+
+// Called from the floor examine (ecology/pollution.dm).
+/// Tells user about an oil seep on turf T.
+/proc/land_oil_seep_examine(turf/T, mob/user)
+	if (user && get_dist(T, user) <= 2 && land_oil_seep_at(T))
+		to_chat(user, SPAN_NOTICE("Dark, oily stains seep up through the ground here. There is oil below."))
+
+/obj/item/weapon/prospector_kit
+	name = "prospector's kit"
+	desc = "A hand auger, sample jars and a field notebook. Use it on open ground to sample the oil beneath you and find which way better oil lies."
+	icon = 'icons/obj/prospector_kit.dmi'
+	icon_state = "prospector_kit"
+	w_class = ITEM_SIZE_SMALL
+	var/tmp/prospecting = FALSE
+
+/obj/item/weapon/prospector_kit/attack_self(mob/H)
+	prospect(get_turf(H), H)
+
+/obj/item/weapon/prospector_kit/resolve_attack_turf(atom/A, mob/H, icon_x, icon_y)
+	var/turf/T = A
+	if (!istype(T) || !H.Adjacent(T))
+		return ..()
+	prospect(T, H)
+	return TRUE
+
+/// Samples the ground at T for user H and reports the field and the way to better oil. Returns TRUE on success.
+/obj/item/weapon/prospector_kit/proc/prospect(turf/T, mob/H)
+	if (!T || !H || loc != H || prospecting)
+		return FALSE
+	if (!land_oil_enabled())
+		to_chat(H, SPAN_NOTICE("The springs of this land never run dry. There is nothing to prospect for."))
+		return FALSE
+	if (land_oil_ground_class(T) <= 0 || T.density)
+		to_chat(H, SPAN_WARNING("You need open natural ground to drive the auger into."))
+		return FALSE
+	H.visible_message(SPAN_NOTICE("[H] starts driving an auger into the ground and bottling samples."), SPAN_NOTICE("You start augering and taking samples."))
+	prospecting = TRUE
+	var/done = do_after(H, PROSPECT_TIME, T)
+	prospecting = FALSE
+	if (!done || loc != H)
+		return FALSE
+	to_chat(H, SPAN_NOTICE(prospect_report(T)))
+	return TRUE
+
+/// Returns the survey report for the ground at T.
+/proc/prospect_report(turf/T)
+	var/cx = land_oil_cell(T.x)
+	var/cy = land_oil_cell(T.y)
+	var/richness = land_oil_cell_richness(cx, cy)
+	var/text = "[T.x], [T.y]: "
+	if (richness)
+		text += "the samples show a [land_oil_richness_word(richness)] oil field, about [round(land_oil_remaining_at(T))] units."
+	else
+		text += "the samples show no oil worth drilling."
+	var/best = richness
+	var/bx = cx
+	var/by = cy
+	var/best_dist = 0
+	for (var/dx = -PROSPECT_RANGE, dx <= PROSPECT_RANGE, dx++)
+		for (var/dy = -PROSPECT_RANGE, dy <= PROSPECT_RANGE, dy++)
+			if (!dx && !dy)
+				continue
+			var/r = land_oil_cell_richness(cx + dx, cy + dy)
+			var/dist = max(abs(dx), abs(dy))
+			if (r > best || (r == best && r > richness && dist < best_dist))
+				best = r
+				bx = cx + dx
+				by = cy + dy
+				best_dist = dist
+	if (best > richness)
+		var/direction = (bx > cx ? EAST : (bx < cx ? WEST : 0)) | (by > cy ? NORTH : (by < cy ? SOUTH : 0))
+		text += " The rock layers suggest [land_oil_richness_word(best) == "rich" ? "rich" : "better"] oil [best_dist <= 1 ? "close by" : "some way off"] to the [direction ? dir2text(direction) : "north"]."
+	else
+		text += " Nothing better lies within about [PROSPECT_RANGE * 8] tiles."
+	return text
+
+#undef PROSPECT_TIME
+#undef PROSPECT_RANGE

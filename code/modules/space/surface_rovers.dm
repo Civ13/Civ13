@@ -59,7 +59,9 @@
 	icon_state = "diesel_static"
 	engineclass = "electric"
 	maxpower = 80
-	torque = 1.4
+	rated_rpm = 3000
+	peak_torque_rpm = 0
+	torque_rise = 1.8
 	fuelefficiency = 0.2
 	fuels = list("rover_charge")
 	enginesize = 8000

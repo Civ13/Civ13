@@ -207,6 +207,7 @@ for p,s in files.items():
                     where = 'held in your hands (one stack per material)' if need.get('hold_inputs') else 'held or at your feet'
                     tool_notes += f' Second materials {where}; paid when the build completes.'
                 if need.get('water'):tool_notes+=f" Takes {need['water']} units of water from an open container held or at your feet, or none beside running water."
+                if need.get('lacing'):tool_notes+=f" Laced with {need['lacing']} sinew, rope or crude twine from one pile held or at your feet."
             add(n,'Material / '+Path(p).stem.replace('material_recipes_',''),ingredients,[(b,1)],p,ln,f'Legacy research I/M/M: {ind}/{mil}/{med}; maximum era ordinal {age}; time {t} deciseconds; category {category}; one per turf {one}; floor {floor}; supplied material {mat}. Research-node and map gates also apply.'+tool_notes,row)
             if need and need.get('metal_parts'):
                 # Power tools take metal parts only, so a drive belt is a chain.
@@ -534,6 +535,8 @@ for route in data['sources'].get('mechanisms',[]) if isinstance(data['sources'],
         key=canon(key)
         acquisition.setdefault(key,[]).append(entry)
 data['acquisition']=acquisition
+# Lamellar takes any metal lames (armour_parts.dm): the parent type is paid by its three forged kinds.
+acquisition.setdefault('/obj/item/armor_part/lames/metal',[]).append({'name':'Forge bronze, iron or steel lames','file':'code/game/objects/structures/blacksmithing/armour_parts.dm','line':1,'guidance_only':True,'conditions':'Any set of bronze, iron or steel lames from the anvil (armour parts) pays. A laced piece takes the tier of the weakest lames in it.','audit_commit':''})
 for route in tanning_routes + rope_routes + woodworking_routes + dressmaking_routes:
     for resource in route['outputs']:
         acquisition.setdefault(canon(resource),[]).append(route)

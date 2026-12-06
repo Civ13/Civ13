@@ -121,6 +121,7 @@ var/list/seed_list_jungle
 	s_list = typesof(/obj/item/stack/farming/seeds)
 	s_list -= /obj/item/stack/farming/seeds
 	s_list -= /obj/item/stack/farming/seeds/herbs //Technically it's not a seed
+	s_list -= poison_seed_types() // poison_crops.dm: only wild poison patches give these
 	if (biome)
 		for (var/S in s_list)
 			seed_check = new S

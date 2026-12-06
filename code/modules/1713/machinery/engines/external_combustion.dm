@@ -11,6 +11,10 @@
 	starting_snd = 'sound/machines/steam_starting.ogg'
 	running_snd = 'sound/machines/steam_loop.ogg'
 	ending_snd = 'sound/machines/steam_ending.ogg'
+// A cold engine's figures are the ones it reaches with its fire lit.
+/obj/structure/engine/external/engine_rated_power()
+	return max(maxpower, defaultmaxpower)
+
 /obj/structure/engine/external/turn_on(var/mob/user = null)
 	if (!ship_engine_start_allowed(user))
 		return
@@ -86,7 +90,9 @@
 	engineclass = "steam"
 
 	maxpower = 45
-	torque = 1.4
+	rated_rpm = 150
+	peak_torque_rpm = 0
+	torque_rise = 2
 
 /obj/structure/engine/external/aeolipile
 	name = "aeolipile"
@@ -96,7 +102,9 @@
 	engineclass = "steam"
 
 	maxpower = 25
-	torque = 1.1
+	rated_rpm = 1500
+	peak_torque_rpm = 0
+	torque_rise = 1.2
 
 /obj/structure/engine/external/stirling
 	name = "Stirling engine"
@@ -106,4 +114,6 @@
 	engineclass = "stirling"
 
 	maxpower = 30
-	torque = 1.1
+	rated_rpm = 300
+	peak_torque_rpm = 0
+	torque_rise = 1.6
