@@ -934,6 +934,7 @@
 #include "code\game\objects\structures\climb_view.dm"
 #include "code\game\objects\structures\tree_climbing.dm"
 #include "code\game\objects\structures\use_hints.dm"
+#include "code\game\objects\structures\wall_mount.dm"
 #include "code\game\objects\structures\watercloset.dm"
 #include "code\game\objects\structures\wild.dm"
 #include "code\game\objects\structures\window.dm"
