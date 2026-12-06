@@ -18424,6 +18424,7 @@
 ":seat_turret": ["obj/structure/bed/chair/C", "Returns the turret a crew seat already belongs to, or null."],
 ":seed_piranhas": ["list/turfs, count", "Spawns count piranhas on random open-water turfs from turfs, falling back to any listed turf when none is open water."],
 ":segment_crosses_box": ["x0, y0, x1, y1, bx0, by0, bx1, by1", "Returns TRUE when the line segment from x0, y0 to x1, y1 crosses the box bx0, by0 to bx1, by1."],
+":seismic_survey_report": ["turf/T", "Returns the seismic survey report of every field within range of T, richest and nearest first."],
 ":send_asset": ["var/client/client, var/asset_name, var/verify = TRUE", "Sends the named cached asset to client, once, optionally verifying the transfer. Returns TRUE if it sent."],
 ":send_asset_list": ["var/client/client, var/list/asset_list, var/verify = TRUE", "Sends every asset named in asset_list to client, skipping ones already sent."],
 ":send_death_notices": ["mob/living/human/H", "Sends a death notice for H to every ghost that wants one. Returns the number sent."],

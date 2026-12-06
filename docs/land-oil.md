@@ -78,6 +78,11 @@ Code: `code/modules/1713/oil_drilling.dm`.
   all metal, wrench): a well for a wellhead or spring that pumps 30 units a
   batch (900 an hour) on cable power (2) and nothing without it.
 
-## Still to build
+## Seismic survey
 
-The seismic survey set, per the plan Val approved on 2026-12-06.
+Code: `code/modules/1713/prospecting.dm`.
+
+- Seismic survey set (Electricity; 3 steel, 2 copper and two springs, wrench).
+  Used in hand on open natural ground, it records for 30 seconds and lists up
+  to eight fields within three cells (about 24 tiles), richest and nearest
+  first, each with its direction and the tile near its centre.

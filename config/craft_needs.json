@@ -967,6 +967,15 @@
     },
     "metal_parts": true
   },
+  "/obj/item/weapon/seismic_survey_set": {
+    "tools": [
+      "wrench"
+    ],
+    "inputs": {
+      "/obj/item/stack/material/copper": 2,
+      "/obj/item/machine_part/spring": 2
+    }
+  },
   "/obj/item/clothing/suit/armor/ancient/chainmail": {
     "tools": [
       "hammer"

@@ -115,6 +115,10 @@ var/land_runtime_error = FALSE
 		land_check(!land_oil_seep_at(Q), "no seeps off the continents")
 		var/obj/item/weapon/prospector_kit/K = new(P)
 		land_check(K.icon_state == "prospector_kit" && ("prospector_kit" in icon_states(K.icon)), "the kit has its sprite")
+		var/survey = seismic_survey_report(Q)
+		land_check(findtext(survey, "field under you"), "the seismic survey lists the field underfoot ([survey])")
+		var/obj/item/weapon/seismic_survey_set/SS = new(P)
+		land_check(SS.icon_state == "seismic_survey_set" && ("seismic_survey_set" in icon_states(SS.icon)), "the seismic set has its sprite")
 
 		// Only changed fields are saved, so give every field a value first.
 		F.spent_at = 1
