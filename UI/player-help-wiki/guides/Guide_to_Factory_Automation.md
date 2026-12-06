@@ -27,6 +27,7 @@ A **factory belt** carries loose items toward its arrow and hands them to the ne
 - Belts only run near a running **belt drive**. One drive, cabled and switched on, runs every belt within seven tiles. Belts outside the range of a running drive stand still.
 - A **fast factory belt** moves items twice as fast as a plain belt.
 - Belts and their direction are kept across server restarts.
+- Before electricity, or beside a mill or engine house, a **shaft belt drive** runs belts off a line shaft instead of a cable, and **canvas belts**, the **bucket elevator** and the **geared feeder arm** come with it. See [Factory belts on shaft power](Guide_to_Mechanical_Power.md#factory-belts-on-shaft-power).
 
 ### Routing
 

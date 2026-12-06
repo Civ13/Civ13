@@ -140,7 +140,7 @@ class WikiGuideTests(unittest.TestCase):
                 self.assertIn(expected, self.prompt(corpus, status, question))
 
     def test_current_revision_changed_topics_reach_injected_transport(self):
-        self.assertEqual(bridge.WIKI_REVIEWED_REVISION, 'c2626b57f430dd5510e530f4c2f62aa3c054934e')
+        self.assertEqual(bridge.WIKI_REVIEWED_REVISION, '22529e1c9869b4cf3a7daaa6b86b05287f501de4')
         cases = {
             'Chemistry': ('f8a00925c951a832e8105858eff20ae5157eeaa987268ea7d25913732caab667',
                           'chemistry reaction bench',
