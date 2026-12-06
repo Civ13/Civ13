@@ -26,6 +26,8 @@
 	var/tmp/offering_last_damage = 0
 	var/tmp/offering_hurt_at = 0      // world.time of the last damage taken
 	var/tmp/offering_busy = FALSE
+	var/tmp/offering_rank_cached = null // the account's Offering rank, read from the shared records
+	var/tmp/offering_rank_read_at = 0
 
 var/global/list/offering_balance_cache = null // config/offering_balance.json
 var/global/offering_switch = null            // staff kill switch: null follows the config, FALSE stops it
@@ -97,6 +99,30 @@ var/global/offering_switch = null            // staff kill switch: null follows 
 		if (islist(body) && isnum(body["at"]) && (isnull(latest) || body["at"] > latest))
 			latest = body["at"]
 	return isnull(latest) ? null : (world.realtime - latest) / 10
+
+// ---- Offering rank (PR 2) ----------------------------------------------------------
+// Each offering an account made raises its rank by one, up to max_rank. Every
+// later character of the account learns a little faster: scholarship, skill
+// gains, studying chapters and researching. No knowledge comes back.
+
+/proc/offering_rank_of(ckey)
+	return min(offering_balance_num("max_rank", 5), length(offering_records(ckey)))
+
+// Read from disk at most every few minutes, never on every gain.
+/mob/living/human/proc/offering_rank()
+	if (!ckey)
+		return 0
+	if (isnull(offering_rank_cached) || world.time - offering_rank_read_at > 3000)
+		offering_rank_cached = offering_rank_of(ckey)
+		offering_rank_read_at = world.time
+	return offering_rank_cached
+
+// The learning multiplier (playstyle_traits.dm, scholarship.dm, scholar_tools.dm).
+/mob/living/human/proc/offering_learning_m()
+	if (!map || !map.persistence)
+		return 1
+	var/rank = offering_rank()
+	return rank > 0 ? 1 + rank * offering_balance_num("rank_bonus", 0.04) : 1
 
 // Why this character can't offer themselves now, or null.
 /mob/living/human/proc/offering_refusal()
@@ -218,6 +244,7 @@ var/global/offering_switch = null            // staff kill switch: null follows 
 	if (!shared_records.add(H.ckey, "offering", body))
 		to_chat(leader, SPAN_WARNING("The offering could not be recorded. Try again in a minute."))
 		return FALSE
+	accolade_meet(H.ckey, "devoted") // accolades.dm
 	H.offered_to_god = TRUE
 	H.offering_memorial = list("name" = "[H.real_name]", "faith" = H.religion, "faction" = H.civilization || "none", "at" = world.realtime, "account" = burial_hash(account)) // burial_hash: death_burial.dm
 	A.visible_message("<span class='notice'><b>[H.real_name]</b> gives themselves to [H.religion]. Their breath leaves them at the altar.</span>")

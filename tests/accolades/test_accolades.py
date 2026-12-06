@@ -35,7 +35,7 @@ class AccoladeSourceTest(unittest.TestCase):
             "code/modules/persistence/bed_return.dm", "code/game/objects/items/cartography_notes.dm",
             "code/game/objects/structures/blacksmithing/refining.dm", "code/modules/research_tree/field_work.dm",
             "code/modules/1713/domestication.dm", "code/modules/1713/machinery/modular_vehicles/aircraft/aircraft.dm",
-            "code/modules/nomad_raids/nomad_visit.dm")]
+            "code/modules/nomad_raids/nomad_visit.dm", "code/game/mob/groups/faith_offering.dm")]
         text = "\n".join(trigger_files)
         for accolade in self.catalog_ids():
             self.assertTrue(re.search(r'accolade_meet(_mob)?\(.*"%s"' % accolade, text), accolade)

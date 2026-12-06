@@ -1,10 +1,12 @@
 {
-	"enabled": false,
+	"enabled": true,
 	"min_days": 7,
 	"min_hours": 10,
 	"min_subjects": 15,
 	"min_scholarship": 50,
 	"cooldown_days": 14,
 	"hurt_minutes": 5,
-	"vigil_seconds": 60
+	"vigil_seconds": 60,
+	"max_rank": 5,
+	"rank_bonus": 0.04
 }

@@ -64,7 +64,7 @@ var/offering_runtime_error = FALSE
 	offering_balance_cache = list("enabled" = FALSE)
 	offering_check(!offering_enabled(), "the rite ships switched off")
 	offering_check(findtext(H.offering_refusal(), "not held"), "a switched-off rite refuses everyone")
-	offering_balance_cache = list("enabled" = TRUE, "min_days" = 7, "min_hours" = 10, "min_subjects" = 15, "min_scholarship" = 50, "cooldown_days" = 14, "hurt_minutes" = 5)
+	offering_balance_cache = list("enabled" = TRUE, "max_rank" = 5, "rank_bonus" = 0.04, "min_days" = 7, "min_hours" = 10, "min_subjects" = 15, "min_scholarship" = 50, "cooldown_days" = 14, "hurt_minutes" = 5)
 	offering_check(offering_enabled(), "the config switches it on")
 	offering_switch = FALSE
 	offering_check(!offering_enabled(), "the staff kill switch stops it")
@@ -129,3 +129,22 @@ var/offering_runtime_error = FALSE
 
 	// Leader rules.
 	offering_check(findtext(L.offering_leader_refusal(L), "clergy") || findtext(L.offering_leader_refusal(L), "own"), "a leader can't lead without rank or for themselves")
+
+	// Offering rank (PR 2): one rank per offering, capped, a learning bonus.
+	offering_check(offering_rank_of("offerprobe") == 1, "one offering gives rank 1")
+	offering_check(offering_since_last("nobodyprobe") == null && offering_rank_of("nobodyprobe") == 0, "no offerings, no rank")
+	for (var/i in 1 to 7)
+		shared_records.add("rankprobe", "offering", list("at" = world.realtime, "faith" = "Sunfaith"))
+	offering_check(offering_rank_of("rankprobe") == 5, "the rank stops at 5")
+	var/mob/living/human/R = new /mob/living/human(locate(8, 8, 1))
+	R.ckey = "rankprobe"
+	offering_check(abs(R.offering_learning_m() - 1.2) < 0.001, "rank 5 learns 20% faster")
+	var/mob/living/human/N = new /mob/living/human(locate(9, 9, 1))
+	N.ckey = "nobodyprobe"
+	offering_check(N.offering_learning_m() == 1, "no rank, no bonus")
+	offering_check(abs(R.trait_scholarship_gain_mult("letters") / N.trait_scholarship_gain_mult("letters") - 1.2) < 0.001, "the bonus reaches scholarship gains")
+	offering_check(abs(R.trait_skill_gain_mult("crafting") / N.trait_skill_gain_mult("crafting") - 1.2) < 0.001, "the bonus reaches skill gains")
+	map.persistence = FALSE
+	R.offering_rank_cached = null
+	offering_check(R.offering_learning_m() == 1, "no bonus on round maps")
+	map.persistence = TRUE

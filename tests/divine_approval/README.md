@@ -384,9 +384,10 @@ religion, docs/ritual-offering-plan.md PR 1): clergy of the faith on another
 account lead the rite at an altar, the offerer confirms twice around a vigil,
 the offering is written to the shared player records before the character
 dies, the death legacy keeps nothing (marked `offered`, no weakness), and
-revival (`body_unrevivable()`) is split from burial (`body_unburiable()`). It
-ships switched off in `config/offering_balance.json`. `offering_probe.dm`
-runs it natively (24 checks):
+revival (`body_unrevivable()`) is split from burial (`body_unburiable()`). Offering
+rank (PR 2) gives every later character of the account +4% learning per
+offering, up to rank 5, and the Devoted accolade. `offering_probe.dm` runs it
+natively (32 checks):
 
 ```sh
 python3 -B -m unittest tests/divine_approval/test_offering.py -v
