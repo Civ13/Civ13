@@ -52,8 +52,28 @@
   <main class="page">
     <p id="offline" class="banner busy" role="status" aria-live="polite" hidden></p>
     <div id="content"></div>
+    <section id="recent" aria-labelledby="h-recent" hidden>
+      <h2 id="h-recent">Recent actions</h2>
+      <ul id="receipts" class="receipts"></ul>
+    </section>
     <p id="device" class="foot"></p>
   </main>
+  <div id="toast" class="toast" hidden>
+    <span id="toast-icon" class="toast-icon"></span>
+    <p id="toast-text"></p>
+    <button id="toast-close" class="toast-close" type="button" aria-label="Dismiss message"></button>
+  </div>
 </div>
+
+<dialog id="confirm" class="sheet" aria-labelledby="confirm-title" aria-describedby="confirm-question">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-question" class="sheet-q"></p>
+  <p id="confirm-left" class="sheet-left"></p>
+  <p id="confirm-error" class="error" role="alert" hidden></p>
+  <div class="sheet-acts">
+    <button id="confirm-cancel" class="act" type="button">Cancel</button>
+    <button id="confirm-go" class="act go" type="button"></button>
+  </div>
+</dialog>
 </body>
 </html>

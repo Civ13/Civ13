@@ -30,7 +30,7 @@ public static class Program {
         output.WriteLine("  --manage [--once] [--root <absolute folder>]");
         output.WriteLine("      Run the self-healing server manager for host.json's region group without the window; --once runs one check.");
         output.WriteLine("  --web-panel [--pair | --devices | --revoke <id>] [--root <absolute folder>]");
-        output.WriteLine("      Run the read-only phone control panel on the home network (needs web-panel.json), or pair and manage phones.");
+        output.WriteLine("      Run the phone control panel on the home network without the window (needs web-panel.json), or pair and manage phones.");
         output.WriteLine("      Safe fixes run by themselves; anything that could lose player data waits for you in the launcher.");
         output.WriteLine("  --render-tabs <launcher data folder> <output folder>");
         output.WriteLine("      Draw the hosting tabs to PNG files for review, from that folder's host.json. Starts nothing.");

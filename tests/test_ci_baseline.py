@@ -173,7 +173,7 @@ class BaselinePolicyTests(unittest.TestCase):
         self.assertEqual(suite['files'], ('tests/gaia_host/test_gaia_host.py', 'tests/gaia_host/test_shard_group.py',
                                           'tests/gaia_host/test_fresh_world.py',
                                           'tests/gaia_host/test_doorman.py', 'tests/gaia_host/test_wait_group.py',
-                                          'tests/gaia_host/test_relay.py', 'tests/gaia_host/test_mobile_host.py',
+                                          'tests/gaia_host/test_relay.py',
                                           'tests/gaia_host/test_expedition_slots.py', 'tests/gaia_host/test_mine_slots.py',
                                           'tests/gaia_host/test_ruin_slots.py', 'tests/gaia_host/test_underground_migration.py'))
         for path in suite['files'] + suite['paths'] + suite['shared_paths'] + ('scripts/gaia-host/gaia_host.py',

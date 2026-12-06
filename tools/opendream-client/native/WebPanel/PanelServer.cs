@@ -10,6 +10,14 @@ using System.Text.Json.Nodes;
 
 namespace Civ13.Launcher.WebPanel;
 
+// What the panel serves beyond pairing: the board, confirmations, confirmed actions and their receipts.
+public interface IPanelBackend {
+    Task<JsonObject> Status();
+    Task<PanelResponse> Prepare(PanelDevice device, JsonObject body);
+    PanelResponse Act(PanelDevice device, JsonObject body);
+    JsonObject Receipts();
+}
+
 public sealed record PanelRequest(string Method, string Path, IReadOnlyDictionary<string, string> Headers, byte[] Body, IPAddress? Peer);
 public sealed record PanelResponse(int Status, string ContentType, byte[] Body, IReadOnlyList<(string Name, string Value)> Headers) {
     public static PanelResponse Json(int status, JsonNode body, params (string, string)[] headers) =>
@@ -22,7 +30,7 @@ public sealed record PanelResponse(int Status, string ContentType, byte[] Body, 
 // the home subnet are dropped before the TLS handshake. Every answer carries a strict Content-Security-Policy.
 // The plain-HTTP setup port serves only the panel's public authority certificate, and only while a pairing code is open.
 public sealed class PanelServer(PanelSettings settings, string stateDir, X509Certificate2 certificate, byte[] authorityDer,
-        Func<Task<JsonObject>> status, Func<DateTimeOffset>? clock = null, TextWriter? log = null) {
+        IPanelBackend backend, Func<DateTimeOffset>? clock = null, TextWriter? log = null) {
     public const string Cookie = "civ13_panel";
     public const int MaxHeaderBytes = 8192;
     public const int MaxBodyBytes = 1024;
@@ -31,6 +39,7 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
     private readonly SemaphoreSlim connections = new(16, 16);
     private readonly object pairGate = new();
     private readonly Queue<DateTimeOffset> pairTries = new();
+    private readonly Dictionary<string, Queue<DateTimeOffset>> deviceTries = [];
 
     public static readonly (string, string)[] Security = [
         ("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"),
@@ -168,7 +177,10 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
                 }
                 case "/api/status":
                     if (Device(request) == null) return PanelResponse.Error(401, "This phone is not paired.");
-                    return PanelResponse.Json(200, (await status()).DeepClone());
+                    return PanelResponse.Json(200, (await backend.Status()).DeepClone());
+                case "/api/receipts":
+                    if (Device(request) == null) return PanelResponse.Error(401, "This phone is not paired.");
+                    return PanelResponse.Json(200, backend.Receipts());
                 default: return PanelResponse.Error(404, "Not found.");
             }
         }
@@ -198,6 +210,21 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
                 case PanelDevices.PairResult.Full: return PanelResponse.Error(403, "Already " + PanelDevices.MaxDevices + " paired devices. Remove one in the launcher first.");
                 default: return PanelResponse.Error(403, "No pairing code is open. Make one in the launcher.");
             }
+        }
+        if (request.Method == "POST" && request.Path is "/api/prepare" or "/api/act") {
+            if (!request.Headers.TryGetValue("Origin", out var origin) || origin != settings.Origin) return PanelResponse.Error(403, "Cross-site request refused.");
+            if (!request.Headers.TryGetValue("Content-Type", out var type) || type.Split(';')[0].Trim() != "application/json")
+                return PanelResponse.Error(415, "Send JSON.");
+            if (Device(request) is not { } device) return PanelResponse.Error(401, "This phone is not paired.");
+            if (!AllowDeviceTry(device.Id)) return PanelResponse.Error(429, "Too many requests from this phone. Wait a minute.");
+            JsonObject body;
+            try {
+                if (JsonNode.Parse(request.Body) is not JsonObject parsed) return PanelResponse.Error(400, "Send a JSON object.");
+                body = parsed;
+            } catch (JsonException) {
+                return PanelResponse.Error(400, "Send a JSON object.");
+            }
+            return request.Path == "/api/prepare" ? await backend.Prepare(device, body) : backend.Act(device, body);
         }
         return PanelResponse.Error(request.Path.StartsWith("/api/", StringComparison.Ordinal) ? 405 : 404, "Not available.");
     }
@@ -235,6 +262,18 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
         }
     }
 
+    // At most 30 action requests (questions and confirmations) a minute from one phone.
+    private bool AllowDeviceTry(string device) {
+        lock (pairGate) {
+            var at = now();
+            if (!deviceTries.TryGetValue(device, out var tries)) deviceTries[device] = tries = new();
+            while (tries.Count > 0 && at - tries.Peek() >= TimeSpan.FromMinutes(1)) tries.Dequeue();
+            if (tries.Count >= 30) return false;
+            tries.Enqueue(at);
+            return true;
+        }
+    }
+
     private static PanelResponse Asset(string name, string type) {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("webpanel/" + name);
         if (stream == null) return PanelResponse.Error(500, "The panel page is missing from this launcher build.");
@@ -245,7 +284,7 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
 
     private static string Reason(int status) => status switch {
         200 => "OK", 204 => "No Content", 400 => "Bad Request", 401 => "Unauthorized", 403 => "Forbidden", 404 => "Not Found",
-        405 => "Method Not Allowed", 415 => "Unsupported Media Type", 421 => "Misdirected Request", 429 => "Too Many Requests",
+        405 => "Method Not Allowed", 409 => "Conflict", 410 => "Gone", 415 => "Unsupported Media Type", 421 => "Misdirected Request", 429 => "Too Many Requests",
         _ => "Internal Server Error",
     };
 }
