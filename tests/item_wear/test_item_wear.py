@@ -52,7 +52,8 @@ def project(name, args):
     source = re.sub(r'(?<![.\w])(health|maxhealth)\b(?!\()', r'src.\1', source)
     for call in ('plating_wear', 'finish_wear', 'crafted_wear', 'check_health'):
         source = re.sub(r'(?<![.\w/])' + call + r'\(', 'src.' + call + '(', source)
-    env = {'WEAR_BLOW': 'blow', 'WEAR_WORK': 'work', 'WEAR_HIT': 'hit', 'isnull': lambda v: v is None}
+    env = {'WEAR_BLOW': 'blow', 'WEAR_WORK': 'work', 'WEAR_HIT': 'hit', 'isnull': lambda v: v is None,
+           'machine_item_work_wear': lambda item, amount, cause: amount}
     return adapter.project(source, '/obj/item/proc/' + name, args, env)
 
 

@@ -224,7 +224,7 @@
 /obj/structure/mechanism/cam_drum/proc/cam_step()
 	var/list/entries = mechanism_link_offsets(links)
 	var/factor = (anchored && isturf(loc)) ? mechanical_drive_factor(src) : 1
-	if (factor >= 1 || !entries.len)
+	if (factor >= 1 || !entries.len || !machine_driven_tick(src, 0.02)) // machine_upkeep.dm
 		next_cam = world.time + CAM_DRUM_IDLE_RECHECK
 		if (turning)
 			turning = FALSE

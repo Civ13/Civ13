@@ -22,6 +22,7 @@
 
 /// Wear the item by amount. Returns TRUE when it broke and is being deleted.
 /obj/item/proc/apply_wear(amount, cause = WEAR_WORK, consumed = FALSE)
+	amount = machine_item_work_wear(src, amount, cause) // machine_upkeep.dm: power tools wear their parts
 	if (cause == WEAR_BLOW)
 		amount = plating_wear(amount)
 	amount = finish_wear(amount) // lacquer.dm
