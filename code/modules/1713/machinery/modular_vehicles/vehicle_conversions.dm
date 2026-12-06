@@ -295,6 +295,30 @@
 			return B
 	return null
 
+/// Returns any turret, built or factory fitted, standing on this vehicle's frames, or null.
+/obj/structure/vehicleparts/axis/proc/carried_turret()
+	. = fitted_turret()
+	if (.)
+		return
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		var/obj/structure/turret/T = locate() in get_turf(F)
+		if (T)
+			return T
+	return null
+
+/// Returns the turret a crew seat already belongs to, or null.
+/proc/seat_turret(obj/structure/bed/chair/C)
+	if (istype(C, /obj/structure/bed/chair/gunner))
+		var/obj/structure/bed/chair/gunner/G = C
+		return G.turret
+	if (istype(C, /obj/structure/bed/chair/loader))
+		var/obj/structure/bed/chair/loader/L = C
+		return L.turret
+	if (istype(C, /obj/structure/bed/chair/commander))
+		var/obj/structure/bed/chair/commander/K = C
+		return K.turret
+	return null
+
 /// Returns the frame nearest the middle of the vehicle, where a turret goes.
 /obj/structure/vehicleparts/axis/proc/middle_frame()
 	var/sx = 0
@@ -329,7 +353,7 @@
 				continue
 			if (istype(S, /obj/structure/bed/chair))
 				var/obj/structure/bed/chair/C = S
-				if (C.buckled_mob)
+				if (C.buckled_mob || seat_turret(C))
 					continue
 			return S
 	return null
@@ -340,6 +364,10 @@
 		return "only a hand-built vehicle takes new parts"
 	var/heavy = vehicle_axis_heavy(src)
 	var/obj/structure/turret/built/B = fitted_turret()
+	if (!B)
+		var/obj/structure/turret/T = carried_turret()
+		if (T)
+			return "it already carries \the [T]"
 	if (B)
 		var/list/lacks = B.lacking()
 		if (!lacks.len)
@@ -478,7 +506,16 @@
 /obj/structure/vehicleparts/axis/proc/conversion_rows()
 	. = list()
 	var/heavy = vehicle_axis_heavy(src)
+	if (!hand_built)
+		. += list(panel_row("Axis", heavy ? "Heavy axis (tank), factory built" : "Car axis, factory built", "good"))
+		var/obj/structure/turret/T = carried_turret()
+		. += list(panel_row(T ? capitalize(T.name) : (heavy ? "Turret" : "Gun mount"), T ? "Fitted" : "None (factory built: no new parts)", T ? "good" : "muted"))
+		return
 	. += list(panel_row("Axis", heavy ? "Heavy axis (tank)" : "Car axis", "good", list(panel_button(heavy ? "Swap for a car axis" : "Swap for a heavy axis", "job", job_id("swap_axis")))))
+	var/obj/structure/turret/T = carried_turret()
+	if (T && !istype(T, /obj/structure/turret/built))
+		. += list(panel_row(capitalize(T.name), "Fitted", "good"))
+		return
 	var/obj/structure/turret/built/B = fitted_turret()
 	var/label = B ? capitalize(B.name) : (heavy ? "Turret" : "Gun mount")
 	if (B)

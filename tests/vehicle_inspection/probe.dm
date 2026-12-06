@@ -65,6 +65,16 @@ var/body_runtime_error = FALSE
 	body_check(body.len == 8, "a 2x2 car has eight outer sides")
 	var/list/fronts = A.body_rows("front")
 	body_check(fronts.len == 2 && fronts[1]["label"] == "Left", "front rows are named along the side")
+	var/list/lefts = A.body_rows("left")
+	body_check(lefts.len == 2 && lefts[1]["label"] == "Front" && lefts[2]["label"] == "Rear", "flank rows read front to rear")
+	var/list/keep_left = FL.w_left
+	FL.w_left = list("none", TRUE, TRUE, 0, 0.1, FALSE, FALSE)
+	var/list/hull_row = null
+	for (var/list/R in A.body_rows("left"))
+		if (findtext(R["value"], "Hull"))
+			hull_row = R
+	body_check(hull_row && hull_row["value"] == "Hull, 100%", "a factory hull wall of 0.1 health reads Hull, 100% ([hull_row ? hull_row["value"] : "no row"])")
+	FL.w_left = keep_left
 	var/list/electric = A.electric_rows()
 	body_check(electric.len == 3, "the battery and two front headlight rows show")
 
@@ -76,6 +86,11 @@ var/body_runtime_error = FALSE
 	body_check(Q.missing(list("fit_body", FL, "left")) == "a wrench", "the part on the vehicle floor is found; the wrench is missing")
 	new /obj/item/weapon/wrench(locate(5, 4, 1))
 	body_check(!Q.missing(list("fit_body", FL, "left")), "with the part and a wrench nothing is missing")
+	var/was_hand_built = A.hand_built
+	A.hand_built = FALSE
+	var/refused = Q.missing(list("fit_turret", null, null))
+	body_check(refused && Q.refusal_text == "only a hand-built vehicle takes new parts", "a refusal is kept as its own sentence ([Q.refusal_text])")
+	A.hand_built = was_hand_built
 	new /obj/item/vehicle_body_part/glass/windshield(locate(4, 4, 1))
 	body_check(istype(Q.body_part_for("front"), /obj/item/vehicle_body_part/glass/windshield) && Q.body_part_for("left") == D, "the usual part is picked for each side")
 
