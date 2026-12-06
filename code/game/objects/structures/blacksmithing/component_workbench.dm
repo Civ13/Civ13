@@ -105,7 +105,19 @@
 		. += list(picker_option(recipe_name, null, product, details))
 
 // Keep the scripted/headless action contract and the old client fallback.
+// Every bench also offers "Load from storage" while a container is within
+// reach; it is handled here, so the benches' own menus never see it.
 /obj/structure/component_workbench/proc/bench_action(mob/living/human/H, message, list/options)
+	options = options.Copy()
+	if (!busy && length(craft_storage_holders(H, src)))
+		options += "Load from storage"
+	var/picked = bench_action_pick(H, message, options)
+	if (picked == "Load from storage")
+		load_from_storage(H)
+		return null
+	return picked
+
+/obj/structure/component_workbench/proc/bench_action_pick(mob/living/human/H, message, list/options)
 	if (!H.client || H.client.modern_ui_failed)
 		return player_input(H, message, name, null, "anything", options, TRUE)
 	var/list/rows = list()
@@ -118,8 +130,46 @@
 				description = "Choose what to make. Changing recipes returns stored items."
 			if ("Status")
 				description = "Read what is loaded and what this bench needs."
+			if ("Load from storage")
+				description = "Load what this bench takes from bags, chests and parts cabinets within reach of you or the bench."
 		rows += list(picker_option(option, description))
 	return pick_option(H, message, name, rows)
+
+// Load from storage (craft_storage.dm): each stored thing is taken into a free
+// hand and offered to the bench's own insert(), exactly as if the worker held
+// it out; whatever the bench refuses goes straight back where it came from.
+/// Loads this bench from containers within reach of H or the bench. Returns how many things were loaded.
+/obj/structure/component_workbench/proc/load_from_storage(mob/living/human/H)
+	if (busy || !can_use(H))
+		return 0
+	if (H.get_active_hand() && H.get_inactive_hand())
+		to_chat(H, SPAN_WARNING("Free a hand to load \the [src] from storage."))
+		return 0
+	if (!length(craft_storage_items(H, src)))
+		to_chat(H, SPAN_NOTICE("There is nothing you know of in the storage within reach."))
+		return 0
+	if (!do_after(H, 10, src) || busy || !can_use(H))
+		return 0
+	var/loaded = 0
+	var/tries = 0
+	for (var/obj/item/I in craft_storage_items(H, src))
+		if (++tries > 32 || busy || !can_use(H))
+			break
+		var/atom/holder = craft_storage_holder_of(H, I, src)
+		if (!holder)
+			continue
+		var/atom/shown = istype(holder.loc, /obj/structure) ? holder.loc : holder
+		if (!craft_storage_take_to_hand(H, I))
+			continue
+		if (insert(I, H))
+			loaded++
+			to_chat(H, SPAN_NOTICE("You load \the [I] onto \the [src] from \the [shown]."))
+			continue
+		if (!QDELETED(I) && I.loc == H && !craft_storage_put_back(H, I, holder))
+			H.drop_from_inventory(I)
+	if (!loaded)
+		to_chat(H, SPAN_NOTICE("Nothing in the storage within reach fits \the [src] for [selected_tool]."))
+	return loaded
 
 /obj/structure/component_workbench/proc/recipe_prompt(mob/living/human/H)
 	if (QDELETED(src) || QDELETED(H) || busy || !can_use(H))

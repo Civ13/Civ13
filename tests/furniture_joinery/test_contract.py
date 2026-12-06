@@ -154,7 +154,7 @@ class Contracts(unittest.TestCase):
     def test_explicit_route_data_matches_catalog_and_no_hidden_bulk(self):
         rows=[r.split('RECIPE: ',1)[1].split(',') for r in (ROOT/'config/crafting/material_recipes_global.txt').read_text().splitlines() if r.startswith('RECIPE: ') and (',joinery: ' in r or ',/obj/item/stack/wooden_dowels,' in r)]
         self.assertEqual(set(SPECS),{r[1] for r in rows})
-        self.assertEqual(len(rows),6)
+        self.assertEqual(len(rows),7)
         self.assertIn('whittled wooden dowel set', SPECS)
         self.assertIn('R.result_type == /obj/item/stack/wooden_dowels', TEXT)
         for filename, var in (('stack.dm', 'recipe'), ('stack_makeable.dm', 'R')):
@@ -250,7 +250,7 @@ class Contracts(unittest.TestCase):
         subprocess.run([sys.executable,str(ROOT/'scripts/build-crafting-atlas.py'),'--catalog-only','--check-game-catalog',str(ROOT/'UI/crafting-atlas.json')],cwd=ROOT,check=True,capture_output=True)
         data=json.loads((ROOT/'UI/crafting-atlas.json').read_text())
         selected=[r for r in data['recipes'] if r['name'] in SPECS]
-        self.assertEqual(len(selected),6)
+        self.assertEqual(len(selected),7)
         spec=importlib.util.spec_from_file_location('help_joinery',ROOT/'scripts/player_help_bridge.py')
         helper=importlib.util.module_from_spec(spec);spec.loader.exec_module(helper)
         contexts=helper.recipe_context(ROOT/'UI/crafting-atlas.json')

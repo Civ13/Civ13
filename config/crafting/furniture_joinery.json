@@ -60,5 +60,13 @@
       "chisel",
       "hammer"
     ]
+  },
+  "joinery: parts cabinet": {
+    "stock_type": "/obj/item/stack/material/woodplank",
+    "stock_cost": 8,
+    "result_type": "/obj/structure/storage_container/parts_cabinet",
+    "component_type": "/obj/item/stack/wooden_dowels",
+    "component_cost": 2,
+    "tools": ["chisel", "hammer"]
   }
 }

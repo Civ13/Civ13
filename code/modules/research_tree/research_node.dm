@@ -3594,6 +3594,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/pigeon_loft" = "basic_furniture",
 		"/obj/structure/storage_container/log_chest" = "basic_furniture",
 		"/obj/structure/storage_container/rack/tool_rack" = "basic_furniture",
+		"/obj/structure/storage_container/parts_cabinet" = "basic_furniture",
 		"/obj/structure/storage_container/rack/weapon_rack" = "basic_furniture",
 		"/obj/structure/storage_container/rack/coat_stand" = "fine_furniture",
 		"/obj/structure/storage_container/rack/clothes_rail" = "fine_furniture",
