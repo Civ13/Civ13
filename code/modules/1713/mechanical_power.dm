@@ -191,6 +191,10 @@
 		else
 			stalls++
 			asker_stalls = TRUE
+	// Engines on belt pulleys pay for the work their machines do.
+	if (update_source_icons && draw)
+		for (var/obj/structure/workshop_machine/mover/belt_pulley/B in movers)
+			B.bill_engine(draw, capacity)
 	.[DRIVE_LOAD_BEST] = best
 	.[DRIVE_LOAD_POWER] = capacity
 	.[DRIVE_LOAD_DRAW] = draw
