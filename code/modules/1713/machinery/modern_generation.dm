@@ -68,6 +68,7 @@ var/global/list/civ_generators = list()
 		CB.power_consumers -= src
 		powersource = null
 		CB.rebuild_supply()
+		CB.update_power_leads()
 
 /// Retires the generator permanently and removes it from the list.
 /obj/structure/civ_generator/proc/retire_generator()

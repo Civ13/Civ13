@@ -65,6 +65,7 @@
 	fridge.process()
 	var/load_demand = L.powerneeded + fridge.powerneeded
 	riser_check("dragging the outlet onto the parked inlet runs the original lamp and refrigerator", I.peer == O && O.peer == I && L.light_range && fridge.refrigeration_powered() && load.currentflow == load_demand, TRUE)
+	riser_check("plugged ports draw the tether halves toward each other", I.shore_tether_image?.icon_state == "0-[get_dir(I, O)]" && O.shore_tether_image?.icon_state == "0-[get_dir(O, I)]" && I.overlays.len == 1 && O.overlays.len == 1, TRUE)
 	riser_check("shore import spends a 30 PU generator budget on a separate grid", shore_lead.powerflow == 70 && inlet_lead.powerflow == 30 && !(shore_lead in inlet_lead.battery_network()), TRUE)
 	B.attack_hand(H)
 	B.settle_tick()
@@ -75,12 +76,14 @@
 	I.attack_hand(H)
 	L.do_light()
 	riser_check("normal unplug cuts both isolated ship loads", !I.peer && !O.peer && !L.light_range && !fridge.refrigeration_powered() && L.powersource == load && I.powersource == inlet_lead && shore_lead.powerflow == 70, TRUE)
+	riser_check("unplugging removes both tether halves", !I.shore_tether_image && !O.shore_tether_image && !I.overlays.len && !O.overlays.len, TRUE)
 	I.MouseDrop_T(O, H)
 	riser_check("same interval replug cannot mint another power budget", I.peer == O && !L.draw_cable_power() && shore_lead.powerflow == 70, TRUE)
 	sleep(11)
 	I.settle_generation()
 	riser_check("same terminals reconnect and carry fresh import", I.peer == O && L.draw_cable_power() && shore_lead.powerflow == 70, TRUE)
 	riser_check("save records the mounting and excludes the live plug", ("wiring_frame" in I.get_saved_vars()) && !("peer" in I.get_saved_vars()), TRUE)
+	riser_check("save excludes the tether drawing", I.persistence_runtime_var("overlays") && I.persistence_runtime_var("shore_tether_image"), TRUE)
 	I.after_load()
 	riser_check("load rebuilds the lead with the live plug dropped", !I.peer && !O.peer && !L.draw_cable_power() && I.powersource == inlet_lead && L.powersource == load, TRUE)
 
@@ -119,6 +122,7 @@
 	A.moving = TRUE
 	A.currentspeed = 1
 	riser_check("the stock ship step still drives away from the outlet", A.do_vehicle_check() && A.do_move() && get_turf(A) != before, TRUE)
+	riser_check("driving away removes the tether", !I.shore_tether_image && !O.shore_tether_image, TRUE)
 	riser_check("movement unplugs while preserving both original leads and stored charge", !I.peer && !O.peer && !A.shore_inlet && !L.draw_cable_power() && L.powersource == load && I.powersource == inlet_lead && O.loc == dock && O.powersource == shore_lead && B.stored_energy == charge_before, TRUE)
 	A.stopmovementloop()
 	E.on = FALSE
