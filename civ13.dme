@@ -2383,6 +2383,7 @@
 #include "code\modules\space\self_sufficiency.dm"
 #include "code\modules\space\methalox.dm"
 #include "code\modules\space\spacecraft.dm"
+#include "code\modules\space\spacecraft_upkeep.dm"
 #include "code\modules\space\spacecraft_designer.dm"
 #include "code\modules\space\spacecraft_figures.dm"
 #include "code\modules\space\spacecraft_plan.dm"
