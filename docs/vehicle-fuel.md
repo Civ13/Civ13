@@ -44,3 +44,19 @@ Every designer reckons with the same procs: `vehicle_figures.dm`
 (`tile_burn()`, `drive_seconds()`), `ship_figures.dm` and `air_figures.dm`
 (`engine_craft_fuel()` per hop), `sub_figures.dm` (`tile_burn()`,
 `drive_seconds()`) and `train_figures.dm` (`train_fuel_per_tile()`).
+
+## Instruments
+
+`code/modules/1713/machinery/modular_vehicles/vehicle_fuel_gauge.dm` reads
+the same procs to tell drivers and pilots about their fuel:
+
+- The **Check Fuel** verb on a driver's seat calls `axis/fuel_report()`. One-tile
+  motor vehicles have their own Check Fuel verb. The report gives the fuel left
+  against the tank's capacity, the economy (units every 100 km, and idling an
+  hour) and the range left in top gear (`drive_range_tiles()`).
+- A plane in the air reports its burn a minute at its height, its range and
+  flight time there, and its range at cruise (`flight_range_tiles()`).
+- Clicking the driver's fuel dial (`hud_tanks.dm`), the helicopter's fuel gauge
+  or the plane's fuel dial (`hud_aircraft.dm`, 15,12, which reuses the
+  helicopter fuel art) gives the same report.
+- At liftoff the pilot is told the flight time and range.
