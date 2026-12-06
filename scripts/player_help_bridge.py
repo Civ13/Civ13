@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'b42677c5b562168b48aca03291ae1e866ad9abd6'
+WIKI_REVIEWED_REVISION = 'e3c506d57e42f319f79954ad8a6d65a3d47f495c'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -159,8 +159,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Weather.md': ('4ec33eb6a2d7a47b3f6780909966bf31a6068db51ea9f4d17a0e95133995722b', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
     'guides/Guide_to_Castles.md': ('478f47a0fb7fc8060e7912b7eabc2d71a406058026b01278ae4fc4b69562e75f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
     'guides/Guide_to_Trenches.md': ('faae39ab3b9fa8eac7f8e5b797d714c995c27939cc09f9481e277be91f23733f', 'trench trenches fortification sandbag dig shovel'),
-    'guides/Guide_to_Gunsmithing.md': ('ab4f1b431a1c13ac6b537c84b99cbe04624b65b157828a51ec2e7f3f4b00b23a', 'gunsmithing gunsmith make gun making guns build gun assemble gun receiver gun parts blueprint rechamber flintlock musket arquebus matchlock'),
-    'guides/Guide_to_Weapons.md': ('db04643e8be66b2fedff5048503d73b8ca233e4a7bbc3539e9b66022abba6fe2', 'weapons gun reload ammunition'),
+    'guides/Guide_to_Gunsmithing.md': ('caad6581f22a0645bde2f67d354c392d5545c0a5ca0b6438e8953f43bc5094ca', 'gunsmithing gunsmith make gun making guns build gun assemble gun receiver gun parts blueprint rechamber flintlock musket arquebus matchlock'),
+    'guides/Guide_to_Weapons.md': ('5c2441130b4573697581c3c76800a79247b2ae536d296f49165b96d4d32fe9ad', 'weapons gun reload ammunition'),
     'New_Player_Guide.md': ('eeae46754324ccc8eb9cc8d872bb69482da0ff705b5f990086158c6820cf41ab', 'new player beginner start first round basics'),
     'Hotkeys.md': ('d7184103137b1ff83ffe7cd7ebc94878df8ed5a5c0a4b6a66447c9e25d4292fb', 'hotkeys hotkey keys keyboard controls key press'),
     'FAQ.md': ('10f20db0c178ee2f7be627838f900ead91b68d08ca73641f3d1bb00876971493', 'faq frequently asked questions common question quick answers'),

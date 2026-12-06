@@ -243,6 +243,7 @@ var/configuration_concurrent
 	configuration_check(loaded_svd.ergonomics == effect,"repeated migration does not accumulate effects")
 	var/obj/item/weapon/gun/projectile/semiautomatic/svd/acog/AV = new(T)
 	configuration_check(istype(AV.scope,/obj/item/weapon/attachment/scope/adjustable/sniper_scope/acog) && AV.scope.loc == AV,"native ACOG replacement constructor remains valid")
+	configuration_inspect_checks(T)
 	configuration_recipe_checks()
 	configuration_feedback_checks()
 
@@ -276,3 +277,43 @@ var/configuration_concurrent
 	configuration_check(R && R.req_amount == 2 && R.time == 120,"production steel rail cost and crafting time")
 	map.ensure_node_entry("configuration_ci","gunsmithing")[RNODE_ENTRY_STATUS] = RNODE_LOCKED
 	configuration_check(!configuration_rail_recipe(),"high legacy research cannot bypass Gunsmithing")
+
+// Inspect Weapon window rules: named refusals, carried parts, removal to a hand,
+// and a stat preview that matches the real recompute.
+/proc/configuration_inspect_checks(turf/T)
+	var/mob/living/human/configuration_ci/H = new(T)
+	var/obj/item/weapon/gun/projectile/configuration_ci/G = new(H)
+	var/obj/item/weapon/screwdriver/S = new(H)
+	var/obj/item/weapon/attachment/scope/adjustable/advanced/reddot/O = new(H)
+	var/obj/item/weapon/gun_mount/R = new(H)
+	var/obj/item/weapon/attachment/under/foregrip/U = new(H)
+	var/obj/item/weapon/attachment/silencer/pistol/P = new(H)
+	H.hand = FALSE
+	H.l_hand = G
+	H.r_hand = null
+	configuration_check(G.configuration_block_reason(O,H) == "needs a picatinny mount","optic on a dovetail gun names the missing mount")
+	configuration_check(G.configuration_block_reason(P,H),"wrong suppressor gives a reason ([G.configuration_block_reason(P,H)])")
+	configuration_check(G.configuration_block_reason(U,H) == "needs a firearm bench next to you","underbarrel names the missing bench")
+	S.loc = T
+	configuration_check(G.configuration_block_reason(R,H) == "needs a screwdriver","rail names the missing screwdriver")
+	S.loc = H
+	var/obj/item/weapon/storage/bag = new(H)
+	R.loc = bag
+	configuration_check(G.configuration_part_carried(R,H) && !G.configuration_block_reason(R,H),"a part in a carried bag can be fitted")
+	var/list/preview = G.weapon_inspect_fit_stats(R)
+	configuration_check(G.install_configuration(R,H) && R.loc == G && G.optic_rail == R,"fitting takes the part out of the bag")
+	configuration_check(abs(preview["ergonomics"] - G.ergonomics) < 0.0001 && abs(preview["weight"] - G.weight) < 0.0001,"fit preview matches the real stats")
+	configuration_check(G.configuration_block_reason(O,H) == null,"optic fits once the rail is on")
+	configuration_check(G.install_configuration(O,H) && O.loc == R,"optic from a worn slot fits on the rail")
+	configuration_check(G.weapon_inspect_remove_reason("rail",H) == "remove the optic first","rail removal names the optic")
+	var/list/removed = G.weapon_inspect_remove_stats(O)
+	configuration_check(G.weapon_inspect_act(H,"remove","optic") && H.r_hand == O && O.loc == H,"removed optic goes to the free hand")
+	configuration_check(abs(removed["ergonomics"] - G.ergonomics) < 0.0001,"removal preview matches the real stats")
+	configuration_check(!G.weapon_inspect_act(H,"remove","magic"),"unknown socket refused")
+	var/obj/item/weapon/gun_mount/stranger = new(T)
+	configuration_check(!G.weapon_inspect_act(H,"fit","\ref[stranger]"),"a part on the floor is refused")
+	configuration_check(G.weapon_inspect_act(H,"remove","rail") && R.loc == bag,"with both hands full the rail goes back into the bag")
+	G.ammo_magazine = new /obj/item/ammo_magazine(G)
+	configuration_check(G.configuration_block_reason(R,H) == "unload it first","a loaded gun names unloading")
+	qdel(G.ammo_magazine)
+	G.ammo_magazine = null

@@ -36,6 +36,8 @@ Current Defines (_defines/attachment.dm)
 		for (var/obj/item/weapon/attachment/A in attachments)
 			if (!(istype(A,/obj/item/weapon/attachment/scope/iron_sights)))
 				to_chat(user, "<span class='notice'>It has [A] attached.</span>")
+	if (attachment_slots || attachments.len || firearm_family)
+		to_chat(user, "<span class='notice'>Right-click it and choose Inspect Weapon to fit or remove parts.</span>")
 
 /obj/item/weapon/gun/dropped(mob/user)
 	..()

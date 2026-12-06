@@ -198,3 +198,24 @@ export type BodyStatusData = {
   bladder?: BodyUrge; bowels?: BodyUrge; kidney_busy?: Flag;
   meals?: { name?: string; kcal?: number; nutrients?: string; minutes_ago?: number }[];
 };
+// The Inspect Weapon window. Pictures are file names the server already sent ("" for none). x and y place a slot on the
+// weapon picture as fractions from its top left. block is why a part cannot be fitted or removed now; preview is what
+// fitting or removing it would change. sockets are attachment slots; internals are a modular weapon's own parts.
+export type WeaponInspectFact = { label?: string; value?: string; tone?: string };
+export type WeaponInspectSlot = {
+  id?: string; label?: string; tool?: string; x?: number; y?: number; parent?: string; required?: Flag;
+  part?: { name?: string; image?: string; condition?: number; block?: string | null; preview?: string | null } | null;
+};
+// socket (attachments) or slot (internal parts) is the id of the slot the part goes into. pending is the salvage
+// preview while the server waits for the salvage to be confirmed.
+export type WeaponInspectPart = {
+  ref?: string; name?: string; image?: string; socket?: string | null; slot?: string | null; condition?: number;
+  block?: string | null; preview?: string | null; salvage_block?: string | null; pending?: string | null;
+};
+export type WeaponInspectData = {
+  name?: string; image?: string; busy?: Flag; handling?: number; weight?: number; status?: WeaponInspectFact[]; needs?: WeaponInspectFact[];
+  sockets?: WeaponInspectSlot[]; iron_sights?: Flag; carried?: WeaponInspectPart[];
+  internals?: { slots?: WeaponInspectSlot[]; magazines?: string[]; carried?: WeaponInspectPart[] } | null;
+  // view: optional; the view a newly opened window starts on (attachments or internals). The game does not send it; previews do.
+  view?: string;
+};

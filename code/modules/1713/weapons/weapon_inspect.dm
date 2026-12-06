@@ -1,0 +1,367 @@
+// Inspect Weapon window: one place to see a weapon's attachments and internal
+// parts, what each part you carry would change, and to fit, remove or salvage
+// them. The window only asks; install_configuration, remove_configuration,
+// firearm_install, firearm_remove and firearm_salvage keep every rule.
+
+#define WEAPON_INSPECT_KEY "inspect"
+
+/obj/item/weapon/gun
+	/// Gun part waiting for its salvage to be confirmed in the Inspect Weapon window.
+	var/tmp/obj/item/weapon/gun_component/inspect_pending_salvage = null
+	/// Optional per-type socket positions on the weapon picture: id = list(x, y) as fractions from the top left.
+	var/list/inspect_anchors = null
+
+/obj/item/weapon/gun/persistence_runtime_var(key)
+	return key == "inspect_pending_salvage" || ..()
+
+/obj/item/weapon/gun/verb/inspect_weapon()
+	set name = "Inspect Weapon"
+	set desc = "See this weapon's attachments and parts, and fit or remove them."
+	set category = null
+	weapon_inspect(usr)
+
+/// Returns the attachment slot bits this weapon has, fitted or free.
+/obj/item/weapon/gun/proc/weapon_inspect_slots()
+	. = attachment_slots
+	for (var/obj/item/P in configuration_parts())
+		. |= configuration_slot(P)
+	if (optic_rail || scope)
+		. |= ATTACH_SCOPE
+
+/// Returns the socket ids the window shows for this weapon, in display order.
+/obj/item/weapon/gun/proc/weapon_inspect_sockets()
+	. = list()
+	var/slots = weapon_inspect_slots()
+	if (slots & ATTACH_SCOPE)
+		. += "optic"
+		var/obj/item/weapon/gun_mount/M = /obj/item/weapon/gun_mount
+		if (optic_rail || ((initial(M.input_mount) in scope_mounts) && !(initial(M.output_mount) in scope_mounts)))
+			. += "rail"
+	if (slots & ATTACH_BARREL)
+		. += "muzzle"
+	if (slots & ATTACH_UNDER)
+		. += "under"
+
+/// Returns the player-facing label of socket id.
+/proc/weapon_inspect_socket_label(id)
+	switch (id)
+		if ("optic") return "Optic"
+		if ("rail") return "Rail adapter"
+		if ("muzzle") return "Muzzle"
+		if ("under") return "Underbarrel"
+	return "Part"
+
+/// Returns the part fitted in socket id, or null.
+/obj/item/weapon/gun/proc/weapon_inspect_socket_part(id)
+	if (id == "rail")
+		return (optic_rail && optic_rail.loc == src) ? optic_rail : null
+	var/want = id == "optic" ? ATTACH_SCOPE : (id == "muzzle" ? ATTACH_BARREL : (id == "under" ? ATTACH_UNDER : 0))
+	if (!want)
+		return null
+	for (var/obj/item/P in configuration_parts())
+		if (configuration_slot(P) == want && !istype(P, /obj/item/weapon/attachment/scope/iron_sights))
+			return P
+	return null
+
+/// Returns the socket id part P goes into, or null.
+/proc/weapon_inspect_socket_for(obj/item/P)
+	if (istype(P, /obj/item/weapon/gun_mount))
+		return "rail"
+	if (istype(P, /obj/item/weapon/gun/launcher/grenade/underslung) || istype(P, /obj/item/weapon/attachment/under))
+		return "under"
+	if (istype(P, /obj/item/weapon/attachment))
+		var/obj/item/weapon/attachment/A = P
+		switch (A.attachment_type)
+			if (ATTACH_SCOPE) return "optic"
+			if (ATTACH_BARREL) return "muzzle"
+			if (ATTACH_UNDER) return "under"
+	return null
+
+/// Returns the tool socket id needs, as text.
+/proc/weapon_inspect_socket_tool(id)
+	switch (id)
+		if ("optic", "rail") return "screwdriver"
+		if ("under") return "firearm bench"
+	return "by hand"
+
+/// Returns the loose attachments H carries in hands, worn slots or carried bags.
+/obj/item/weapon/gun/proc/weapon_inspect_carried(mob/living/human/H)
+	. = list()
+	var/list/places = list(H)
+	for (var/obj/item/weapon/storage/S in H)
+		places += S
+	for (var/atom/A in places)
+		for (var/obj/item/P in A)
+			if (P == src || QDELETED(P))
+				continue
+			if (istype(P, /obj/item/weapon/attachment))
+				var/obj/item/weapon/attachment/T = P
+				if (T.A_attached || istype(T, /obj/item/weapon/attachment/scope/iron_sights))
+					continue
+				. += P
+			else if (istype(P, /obj/item/weapon/gun/launcher/grenade/underslung))
+				var/obj/item/weapon/gun/launcher/grenade/underslung/L = P
+				if (!L.A_attached)
+					. += P
+			else if (istype(P, /obj/item/weapon/gun_mount))
+				. += P
+
+/// Returns why H cannot remove the part in socket id now, or null when they can.
+/obj/item/weapon/gun/proc/weapon_inspect_remove_reason(id, mob/living/human/H)
+	var/obj/item/P = weapon_inspect_socket_part(id)
+	if (!P)
+		return "nothing is fitted"
+	if (gun_work_busy || configuration_part_busy(P))
+		return "someone is already working on it"
+	if (P == optic_rail && P.contents.len)
+		return "remove the optic first"
+	if (!configuration_actor(H))
+		return "hold the weapon to work on it"
+	if (!configuration_unloaded())
+		return "unload it first"
+	return configuration_tool_reason(P, H)
+
+/// Returns handling as a whole percentage.
+/proc/weapon_inspect_percent(value)
+	return "[round(value * 100)]%"
+
+/// Returns weight in kilograms as short text.
+/proc/weapon_inspect_kg(value)
+	return "[round(value, 0.01)] kg"
+
+/// Returns text describing how fitting or removing a part moves handling and weight from now to stats.
+/obj/item/weapon/gun/proc/weapon_inspect_delta(list/stats)
+	return "handling [weapon_inspect_percent(ergonomics)] to [weapon_inspect_percent(stats["ergonomics"])], weight [weapon_inspect_kg(weight)] to [weapon_inspect_kg(stats["weight"])]"
+
+/// Returns the stats this weapon would have with part P fitted. Pure.
+/obj/item/weapon/gun/proc/weapon_inspect_fit_stats(obj/item/P)
+	var/rail = (optic_rail && optic_rail.loc == src) ? optic_rail.weight : 0
+	var/list/parts = configuration_parts()
+	if (istype(P, /obj/item/weapon/gun_mount))
+		rail = P.weight
+	else
+		parts += P
+	return configuration_stats_for(parts, rail)
+
+/// Returns the stats this weapon would have with part P removed. Pure.
+/obj/item/weapon/gun/proc/weapon_inspect_remove_stats(obj/item/P)
+	var/rail = (optic_rail && optic_rail.loc == src && P != optic_rail) ? optic_rail.weight : 0
+	var/list/parts = configuration_parts()
+	parts -= P
+	return configuration_stats_for(parts, rail)
+
+/// Sends the picture of icon_file/state to H once per client and returns its file name, or "".
+/proc/weapon_inspect_picture(mob/living/human/H, icon_file, state)
+	var/client/C = H.client
+	if (!C || !icon_file || !istext(state))
+		return ""
+	if (!islist(C.storage_icon_cache))
+		C.storage_icon_cache = list()
+	// Same key and file name as the storage window, so the two share pictures.
+	var/key = "[icon_file]|[state]"
+	var/known = C.storage_icon_cache[key]
+	if (known)
+		return known == "-" ? "" : known
+	var/icon/pic = icon(icon_file, state, SOUTH, 1)
+	if (!pic)
+		C.storage_icon_cache[key] = "-"
+		return ""
+	var/file_name = "stor_[md5(key)].png"
+	C << browse_rsc(pic, file_name)
+	C.storage_icon_cache[key] = file_name
+	return file_name
+
+/// Sends this weapon's current look, fitted attachments included, to H and returns its file name, or "".
+/obj/item/weapon/gun/proc/weapon_inspect_diagram_picture(mob/living/human/H)
+	var/client/C = H.client
+	if (!C || !icon || !istext(icon_state))
+		return ""
+	var/list/key_parts = list("[icon]", icon_state)
+	for (var/obj/item/P in configuration_parts())
+		key_parts += "[P.type]"
+	if (optic_rail)
+		key_parts += "[optic_rail.type]"
+	var/key = "winsp|[jointext(key_parts, "|")]"
+	if (!islist(C.storage_icon_cache))
+		C.storage_icon_cache = list()
+	var/known = C.storage_icon_cache[key]
+	if (known)
+		return known
+	var/file_name = "winsp_[md5(key)].png"
+	C << browse_rsc(getFlatIcon(src, SOUTH), file_name)
+	C.storage_icon_cache[key] = file_name
+	return file_name
+
+/// Returns where socket id sits on the weapon picture, list(x, y) as fractions from the top left.
+/obj/item/weapon/gun/proc/weapon_inspect_anchor(id)
+	if (islist(inspect_anchors) && islist(inspect_anchors[id]))
+		return inspect_anchors[id]
+	// Most gun sprites lie diagonally: stock bottom left, muzzle top right.
+	switch (id)
+		if ("optic") return list(0.56, 0.3)
+		if ("rail") return list(0.46, 0.4)
+		if ("muzzle") return list(0.9, 0.1)
+		if ("under") return list(0.72, 0.44)
+		if ("action") return list(0.46, 0.5)
+		if ("barrel") return list(0.74, 0.26)
+		if ("feed") return list(0.42, 0.68)
+		if ("furniture") return list(0.16, 0.84)
+	return list(0.5, 0.5)
+
+/// Returns the reason a carried attachment P can't be fitted by H, with the rail hint, or null.
+/obj/item/weapon/gun/proc/weapon_inspect_fit_reason(obj/item/P, mob/living/human/H, list/sockets)
+	. = configuration_block_reason(P, H)
+	if (istype(P, /obj/item/weapon/attachment/scope) && !optic_rail && ("rail" in sockets))
+		var/obj/item/weapon/attachment/scope/O = P
+		var/obj/item/weapon/gun_mount/M = /obj/item/weapon/gun_mount
+		if (O.mount == initial(M.output_mount) && . == "needs a [O.mount] mount")
+			. = "fit a rail adapter first"
+
+/// Returns the Inspect Weapon window data for H. Pure apart from sending pictures.
+/obj/item/weapon/gun/proc/weapon_inspect_data(mob/living/human/H)
+	initialize_configuration()
+	var/unloaded = configuration_unloaded()
+	var/screwdriver = !!(locate(/obj/item/weapon/screwdriver) in H)
+	var/bench = configuration_bench(H)
+	var/list/data = list("name" = name, "image" = weapon_inspect_diagram_picture(H), "busy" = gun_work_busy ? 1 : 0,
+		"handling" = round(ergonomics * 100), "weight" = round(weight, 0.01))
+	var/list/status = list()
+	if (firearm_parts_ready())
+		var/block = firearm_fire_block()
+		status += list(list("label" = "Fires", "value" = block ? "No - [block]" : "Yes", "tone" = block ? "warn" : "good"))
+	if (istype(src, /obj/item/weapon/gun/projectile))
+		var/obj/item/weapon/gun/projectile/G = src
+		if (G.caliber)
+			status += list(list("label" = "Cartridge", "value" = firearm_caliber_text(G.caliber)))
+	status += list(list("label" = "Handling", "value" = weapon_inspect_percent(ergonomics)), list("label" = "Weight", "value" = weapon_inspect_kg(weight)))
+	data["status"] = status
+	data["needs"] = list(
+		list("label" = "Ammunition", "value" = unloaded ? "Unloaded" : "Loaded - unload it first", "tone" = unloaded ? "good" : "warn"),
+		list("label" = "Screwdriver", "value" = screwdriver ? "Carried" : "Not carried", "tone" = screwdriver ? "good" : "muted"),
+		list("label" = "Firearm bench", "value" = bench ? "Next to you" : "Not next to you", "tone" = bench ? "good" : "muted"))
+
+	var/list/socket_ids = weapon_inspect_sockets()
+	var/list/sockets = list()
+	for (var/id in socket_ids)
+		var/obj/item/P = weapon_inspect_socket_part(id)
+		var/list/anchor = weapon_inspect_anchor(id)
+		var/list/row = list("id" = id, "label" = weapon_inspect_socket_label(id), "tool" = weapon_inspect_socket_tool(id), "x" = anchor[1], "y" = anchor[2])
+		if (id == "rail")
+			row["parent"] = "optic"
+		if (P)
+			var/reason = weapon_inspect_remove_reason(id, H)
+			row["part"] = list("name" = P.name, "image" = weapon_inspect_picture(H, P.icon, P.icon_state), "block" = reason,
+				"preview" = reason ? null : "Without it: [weapon_inspect_delta(weapon_inspect_remove_stats(P))]")
+		sockets += list(row)
+	data["sockets"] = sockets
+	data["iron_sights"] = (attachment_slots & ATTACH_IRONSIGHTS) ? 1 : 0
+
+	var/list/carried = list()
+	if (socket_ids.len)
+		for (var/obj/item/P in weapon_inspect_carried(H))
+			var/id = weapon_inspect_socket_for(P)
+			var/reason = weapon_inspect_fit_reason(P, H, socket_ids)
+			carried += list(list("ref" = "\ref[P]", "name" = P.name, "image" = weapon_inspect_picture(H, P.icon, P.icon_state),
+				"socket" = (id in socket_ids) ? id : null, "block" = reason,
+				"preview" = reason ? null : "Fits the [lowertext(weapon_inspect_socket_label(id))]: [weapon_inspect_delta(weapon_inspect_fit_stats(P))]"))
+	data["carried"] = carried
+
+	if (firearm_parts_ready())
+		var/list/slots = list()
+		for (var/slot in firearm_slot_order)
+			var/datum/firearm_component/C = firearm_part(slot)
+			var/list/anchor = weapon_inspect_anchor(slot)
+			var/list/row = list("id" = slot, "label" = capitalize(slot), "tool" = firearm_slot_needs_bench(slot) ? "firearm bench" : "by hand",
+				"required" = (slot in firearm_required_slots) ? 1 : 0, "x" = anchor[1], "y" = anchor[2])
+			if (C)
+				var/can = firearm_work_access(H, slot) && !gun_work_busy
+				row["part"] = list("name" = C.name, "condition" = round(firearm_part_condition[slot] * 100),
+					"block" = can ? null : (firearm_slot_needs_bench(slot) ? "needs a firearm bench next to you and the weapon unloaded in hand" : "unload and hold the weapon"))
+			slots += list(row)
+		var/list/mags = list()
+		var/datum/firearm_component/feed = firearm_part(FIREARM_SLOT_FEED)
+		if (feed && feed.good_mags)
+			for (var/mag_type in feed.good_mags)
+				var/obj/item/M = mag_type
+				mags += initial(M.name)
+		if (inspect_pending_salvage && (QDELETED(inspect_pending_salvage) || inspect_pending_salvage.loc != H))
+			inspect_pending_salvage = null
+		var/list/parts = list()
+		for (var/obj/item/weapon/gun_component/P in firearm_carried_parts(H))
+			var/datum/firearm_component/C = firearm_component_def(P.component_id)
+			var/fit_block = firearm_install_block(P)
+			if (!fit_block && C && !firearm_work_access(H, C.slot))
+				fit_block = firearm_slot_needs_bench(C.slot) ? "needs a firearm bench next to you and the weapon unloaded in hand" : "unload and hold the weapon"
+			var/preview_text = null
+			if (C && C.family == firearm_family)
+				var/list/preview = firearm_fit_preview(P)
+				if (preview)
+					var/handling_now = round(firearm_assembly_handling(firearm_part_ids) * 100)
+					var/handling_then = round(preview["handling"] * 100)
+					preview_text = "With it fitted: handling [handling_now == handling_then ? "stays [handling_now]%" : "[handling_now]% to [handling_then]%"], [preview["fire_block"] ? "would not fire - [preview["fire_block"]]" : "fires [firearm_caliber_text(preview["caliber"])]"]"
+			var/salvage_block = bench ? (P.loc == H ? null : "take it out of your bag to salvage it") : "salvage at a firearm bench"
+			parts += list(list("ref" = "\ref[P]", "name" = P.name, "image" = weapon_inspect_picture(H, P.icon, P.icon_state),
+				"slot" = C ? C.slot : null, "condition" = round(P.condition * 100), "block" = fit_block, "preview" = preview_text,
+				"salvage_block" = salvage_block, "pending" = (P == inspect_pending_salvage) ? firearm_salvage_preview(P) : null))
+		data["internals"] = list("slots" = slots, "magazines" = mags, "carried" = parts)
+	return data
+
+/// Opens or refreshes the Inspect Weapon window for user.
+/obj/item/weapon/gun/proc/weapon_inspect(mob/living/human/user, datum/nanoui/ui = null, force_open = TRUE)
+	if (!istype(user) || (!user.client && !(islist(agent_characters) && agent_screen_viewer(user))))
+		return
+	open_tgui(user, WEAPON_INSPECT_KEY, "weapon_inspect.tmpl", "Inspect: [name]", 720, 760, weapon_inspect_data(user), ui, force_open)
+
+/obj/item/weapon/gun/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
+	if (ui_key == WEAPON_INSPECT_KEY)
+		return weapon_inspect(user, ui, force_open)
+	return ..()
+
+/obj/item/weapon/gun/ui_actions(ui_key)
+	if (ui_key == WEAPON_INSPECT_KEY)
+		return list("fit", "remove", "part_fit", "part_remove", "part_salvage", "part_salvage_confirm", "part_salvage_cancel")
+	return ..()
+
+/obj/item/weapon/gun/ui_act(action, list/params, mob/user, datum/nanoui/ui)
+	if (!ui || ui.ui_key != WEAPON_INSPECT_KEY)
+		return ..()
+	weapon_inspect_act(user, action, "[params["value"]]")
+	return TRUE
+
+/// Handles one Inspect Weapon window press by H. Returns TRUE when the work was done.
+/obj/item/weapon/gun/proc/weapon_inspect_act(mob/living/human/H, action, value)
+	if (!istype(H) || H.stat || loc != H)
+		return FALSE
+	switch (action)
+		if ("fit")
+			var/obj/item/P = locate(value)
+			if (!P || !(P in weapon_inspect_carried(H)))
+				return FALSE
+			var/reason = configuration_block_reason(P, H)
+			if (reason)
+				to_chat(H, SPAN_WARNING("You can't fit [P.name]: [reason]."))
+				return FALSE
+			return install_configuration(P, H)
+		if ("remove")
+			if (!(value in weapon_inspect_sockets()))
+				return FALSE
+			var/obj/item/P = weapon_inspect_socket_part(value)
+			var/reason = weapon_inspect_remove_reason(value, H)
+			if (reason)
+				to_chat(H, SPAN_WARNING("You can't remove that: [reason]."))
+				return FALSE
+			return remove_configuration(P, H)
+		if ("part_fit")
+			return firearm_panel_act(H, list("firearm_action" = "fit", "part" = value))
+		if ("part_remove")
+			return firearm_panel_act(H, list("firearm_action" = "remove", "slot" = value))
+		if ("part_salvage")
+			return firearm_panel_act(H, list("firearm_action" = "salvage", "part" = value))
+		if ("part_salvage_confirm")
+			return firearm_panel_act(H, list("firearm_action" = "salvage_confirm", "part" = value))
+		if ("part_salvage_cancel")
+			inspect_pending_salvage = null
+			return TRUE
+	return FALSE
+
+#undef WEAPON_INSPECT_KEY
