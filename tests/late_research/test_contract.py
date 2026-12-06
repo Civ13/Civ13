@@ -331,8 +331,9 @@ class Demonstrations(unittest.TestCase):
             self.assertIn(guard, kit)
     def test_recording_needs_a_pen_light_and_a_running_machine(self):
         record = proc(self.demo, "/mob/living/human/proc/record_demonstration")
-        for guard in ("held_writing_pen()", "do_reading(src, DEMO_STEP, src)", "demonstration_machine_running(node_id, machine)", "demonstration_mishap(machine, node_id)", "commit_demonstration(src, carrier, node_id)"):
+        for guard in ("held_writing_pen()", "do_reading(src, DEMO_STEP, src)", "demonstration_stop_reason(src, carrier, node_id, machine)", "demonstration_mishap(machine, node_id)", "commit_demonstration(src, carrier, node_id)"):
             self.assertIn(guard, record)
+        self.assertIn("demonstration_machine_running(node_id, machine)", proc(self.demo, "/proc/demonstration_stop_reason"))
         self.assertLess(record.index("demonstration_mishap"), record.index("commit_demonstration(src"))
 
 
