@@ -1498,6 +1498,17 @@ SUITES = {
         'shared_paths': ('code/modules/1713/weapons/guns/bow.dm', 'code/modules/research_tree/research_node.dm',
                          'config/crafting/material_recipes_global.txt', 'civ13.dme',
                          'icons/mob/items/lefthand_guns.dmi', 'icons/mob/items/righthand_guns.dmi')},
+    # Crafting from nearby containers, the parts cabinet and the autopilot's fetch step.
+    'craft_storage': {'files': ('tests/craft_storage/test_craft_storage.py',),
+        'paths': ('tests/craft_storage/', 'code/game/objects/items/stacks/craft_storage.dm',
+                  'code/modules/storage_window/parts_cabinet.dm', 'code/modules/agent_control/agent_storage_fetch.dm',
+                  'tools/agent-control/fetch.py', 'tests/sprites/create_parts_cabinet.py', 'icons/obj/parts_cabinet.dmi'),
+        'shared_paths': ('code/game/objects/items/stacks/craft_needs.dm', 'code/game/objects/items/stacks/crafting_window.dm',
+                         'code/game/objects/structures/blacksmithing/component_workbench.dm',
+                         'code/game/objects/structures/blacksmithing/tool_heads.dm', 'code/game/objects/items/stacks/stack.dm',
+                         'code/modules/agent_control/agent_characters.dm', 'tools/agent-control/autopilot.py',
+                         'config/crafting/furniture_joinery.json', 'config/crafting/material_recipes_global.txt',
+                         'code/modules/research_tree/research_node.dm', 'civ13.dme')},
     # Joiner's bench: pegged furniture from config/crafting/furniture_joinery.json.
     'joiner': {'files': ('tests/joiner/test_joiner.py',),
         'paths': ('tests/joiner/', 'code/game/objects/structures/blacksmithing/joiner.dm',
