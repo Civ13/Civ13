@@ -38,6 +38,7 @@ var/global/list/scholar_node_disciplines = scholar_node_disciplines_table()
 	"electricity" = "natural_science",
 	"combustion" = "natural_science",
 	"nuclear_power" = "natural_science",
+	"atomic_piles" = "natural_science",
 	"hydraulic_fracturing" = "natural_science",
 	"gunpowder" = "natural_science",
 	"rocketry" = "natural_science",
