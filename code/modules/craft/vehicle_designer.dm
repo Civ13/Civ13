@@ -509,10 +509,10 @@ function status(t){$('st').innerHTML=t;}
 function carStatus(t){status(esc(t));}
 // The summary's lines become figures; its findings are the Checks panel's.
 function carStats(t){t=(t+'').replace(/(<br>)?<span class=.(warning|notice).>.*?<\/span>/g,'');
-var m=/weighs (\d+) empty and (\d+) with a crew of (\d+); it can move (\d+) at most/.exec(t),k=/Building it takes (.*?)\. It is drawn for a (.*?)\./.exec(t),h=/^<b>.*?<\/b>: (an? .*? on an? [^,<]*)/.exec(t),o,top,cls;
+var m=/weighs (\d+) fuelled and (\d+) with a crew of (\d+); it can move (\d+) at most/.exec(t),k=/Building it takes (.*?)\. It is drawn for a (.*?)\./.exec(t),h=/^<b>.*?<\/b>: (an? .*? on an? [^,<]*)/.exec(t),o,top,cls;
 if(!m||!k){$('stats').innerHTML=t;$('figk').innerHTML='';return;}
 top=Math.max(+m[2],+m[4],1)*1.15;cls=+m[1]>+m[4]?'bad':(+m[2]>+m[4]?'warn':'');
-o='<div class="fg"><div><b>'+m[1]+'</b><span>weight empty</span></div><div><b>'+m[2]+'</b><span>with crew of '+m[3]+'</span></div><div><b>'+m[4]+'</b><span>can move</span></div></div>';
+o='<div class="fg"><div><b>'+m[1]+'</b><span>fuelled, no crew</span></div><div><b>'+m[2]+'</b><span>with crew of '+m[3]+'</span></div><div><b>'+m[4]+'</b><span>can move</span></div></div>';
 o+='<div class="bar" title="Its weight with a full crew against the most it can move"><i class="'+cls+'" style="width:'+Math.min(100,Math.round(+m[2]*100/top))+'%"></i><u style="left:'+Math.round(+m[4]*100/top)+'%"></u></div>';
 o+='<div><span class="hint">Cost</span> &nbsp;<b>'+k[1]+'</b></div><div><span class="hint">Engine</span> &nbsp;'+k[2]+'</div>';
 $('stats').innerHTML=o;$('figk').innerHTML=h?h[1].replace(/ tiles wide and /,' x ').replace(/ long on /,' on '):'';}
