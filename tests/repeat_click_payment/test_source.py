@@ -163,10 +163,10 @@ class RepeatClickPayment(unittest.TestCase):
     def test_plastic_pot_plants_fill_one_pot(self):
         path = 'code/game/objects/structures/plant_pots.dm'
         body = proc(path, '/obj/structure/plant_pot/proc/finish_plastic_plant')
-        guard = 'if (QDELETED(src) || QDELETED(P) || P.loc != user || !P.use(1))'
-        self.assert_order(body, 'WWinput(', 'S.filled_type = /obj/item/stack/material/plastic',
-                          guard, 'qdel(S)', 'return', 'qdel(src)')
-        self.assertNotIn('Cancel', body)
+        guard = 'if (!(choice in designs) || QDELETED(src) || filled_type || filled || QDELETED(S) || QDELETED(P) || P.loc != user || !Adjacent(user) || !P.use(1))'
+        self.assert_order(body, 'WWinput(', guard, 'qdel(S)', 'return',
+                          'S.filled_type = /obj/item/stack/material/plastic',
+                          'You finish moulding the plastic.', 'qdel(src)')
         for subtype in ('clay/light', 'medium_planter/clay/yellow'):
             with self.subTest(subtype=subtype):
                 handler = proc(path, f'/obj/structure/plant_pot/{subtype}/attackby')
