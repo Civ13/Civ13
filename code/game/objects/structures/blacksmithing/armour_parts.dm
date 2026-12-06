@@ -107,13 +107,13 @@
 			tier = part_tier
 	return tier
 
-/// A lamellar piece laced by hand takes its tier from its lames, a mail piece from its rings.
+/// A lamellar or riveted plate piece takes its tier from its lames, a mail piece from its rings.
 /proc/armour_parts_crafted(obj/item/clothing/C, list/parts)
 	if (!istype(C))
 		return FALSE
 	var/kind
 	switch (C.armor_family)
-		if (ARMOR_FAMILY_LAMELLAR)
+		if (ARMOR_FAMILY_LAMELLAR, ARMOR_FAMILY_PLATE)
 			kind = /obj/item/armor_part/lames
 		if (ARMOR_FAMILY_MAIL)
 			kind = /obj/item/armor_part/rings
@@ -124,3 +124,57 @@
 		return FALSE
 	C.armor_tier = tier
 	return TRUE
+
+// Assembled designs (armour variety PR 3). Each is made by hand from parts:
+// - Gambeson: quilted cloth over stuffing (wool, cotton or flax tow). Padded.
+// - Coat of plates: lames riveted inside a leather coat. Plate, takes the
+//   lames' tier (iron lames make iron, steel lames steel).
+// - Brigandine: many small lames riveted inside a cloth cover, lighter than
+//   plate for the cover it gives. Plate, takes the lames' tier.
+
+/obj/item/clothing/suit/armor/gambeson
+	name = "gambeson"
+	desc = "A thick quilted jacket stuffed with wool or tow. Good against blunt blows and arrows, poor against a point."
+	icon = 'icons/obj/clothing/crafted_armour.dmi'
+	icon_state = "gambeson"
+	item_state = "chainmail"
+	item_icons = list(slot_wear_suit_str = 'icons/mob/crafted_armour.dmi')
+	body_parts_covered = UPPER_TORSO|LOWER_TORSO|ARMS
+	armor = list(melee = 40, arrow = 35, gun = FALSE, energy = 10, bomb = 25, bio = 10, rad = FALSE)
+	armor_family = ARMOR_FAMILY_PADDED
+	armor_tier = ARMOR_TIER_LACED
+	value = 20
+	slowdown = 0.25
+	health = 35
+	flammable = TRUE
+	flags = FALSE
+
+/obj/item/clothing/suit/armor/coat_of_plates
+	name = "coat of plates"
+	desc = "Iron plates riveted inside a leather coat. Plate armour for the torso, cheaper than a breastplate."
+	icon = 'icons/obj/clothing/crafted_armour.dmi'
+	icon_state = "coat_of_plates"
+	item_state = "chainmail"
+	item_icons = list(slot_wear_suit_str = 'icons/mob/crafted_armour.dmi')
+	body_parts_covered = UPPER_TORSO|LOWER_TORSO
+	armor = list(melee = 65, arrow = 70, gun = 8, energy = 15, bomb = 45, bio = 20, rad = FALSE)
+	armor_family = ARMOR_FAMILY_PLATE
+	armor_tier = ARMOR_TIER_IRON
+	value = 40
+	slowdown = 0.9
+	health = 55
+
+/obj/item/clothing/suit/armor/brigandine
+	name = "brigandine"
+	desc = "Many small plates riveted inside a fabric cover. Plate armour for the torso that moves with you."
+	icon = 'icons/obj/clothing/crafted_armour.dmi'
+	icon_state = "brigandine"
+	item_state = "chainmail"
+	item_icons = list(slot_wear_suit_str = 'icons/mob/crafted_armour.dmi')
+	body_parts_covered = UPPER_TORSO|LOWER_TORSO
+	armor = list(melee = 75, arrow = 80, gun = 10, energy = 15, bomb = 50, bio = 20, rad = FALSE)
+	armor_family = ARMOR_FAMILY_PLATE
+	armor_tier = ARMOR_TIER_STEEL
+	value = 50
+	slowdown = 1.0
+	health = 60
