@@ -98,6 +98,10 @@
 	to_chat(user, SPAN_NOTICE("You bring the sun down to the horizon in the mirror..."))
 	if (!do_after(user, 40, src))
 		return
+	problem = navigation_sight_problem(user)
+	if (problem)
+		to_chat(user, SPAN_WARNING(problem))
+		return
 	var/text = "Your noon sight puts you at [navigation_degrees(map.sun_latitude, "north", "south")]"
 	var/hand = user.get_inactive_hand()
 	if (istype(hand, /obj/item/navigation_instrument/chronometer) && isnum(map.world_longitude))
