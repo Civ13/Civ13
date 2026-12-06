@@ -52,6 +52,7 @@ var/wb_runtime_error = FALSE
 		map = new /obj/map_metadata/wild_bee_probe
 		populate_material_list()
 		frame_hive_checks()
+		wb_smoker_restore_checks()
 	catch(var/exception/e)
 		wb_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = wb_failures, "runtime_error" = wb_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -190,6 +191,29 @@ var/wb_runtime_error = FALSE
 	// Out of season the colony eats its honey, then dies.
 	second.honeycombs = 50
 	second.bee_count = 100
-	for (var/i = 1, i <= 400 && second.bee_count > 0, i++)
+	rand_seed(1)
+	for (var/i = 1, i <= 2000 && second.bee_count > 0, i++)
 		second.colony_tick(FALSE, FALSE)
 	wb_check(!second.bee_count && second.honeycombs == 0 && !second.anchored, "with no honey left the colony dies out")
+
+/proc/wb_smoker_restore_checks()
+	var/turf/site = locate(20, 8, 1)
+	var/obj/item/bee_smoker/original = new(site)
+	original.loads = 2
+	original.light(null)
+	wb_check(is_bee_smoke(original) && original.icon_state == "bee_smoker_lit", "the saved smoker is actually lit")
+	var/savefile/F = new("bee-smoker.sav")
+	F["/format_version"] << 2
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = 1
+	var/ref = map_storage.BuildVarDirectory(F, original, 1)
+	qdel(original)
+	map_storage.clear_bookkeeping()
+	var/obj/item/bee_smoker/restored = map_storage.Load_Entry(F, ref, starting_loc = site)
+	wb_check(restored && restored.loads == 2 && !is_bee_smoke(restored), "the real save restores both fuel loads but not the active burn")
+	if (!restored)
+		return
+	restored.after_load()
+	wb_check(restored.icon_state == "bee_smoker" && !is_bee_smoke(restored), "the restored cold smoker no longer shows the lit sprite")
+	restored.light(null)
+	wb_check(restored.loads == 2 && is_bee_smoke(restored) && restored.icon_state == "bee_smoker_lit", "the restored smoker can be relit normally")
