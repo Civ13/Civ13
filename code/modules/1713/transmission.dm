@@ -10,6 +10,7 @@
 #define TRANSMISSION_ROPE_RANGE 7
 #define TRANSMISSION_WOOD_RUN 8
 #define TRANSMISSION_IRON_RUN 16
+#define TRANSMISSION_STEEL_RUN 24
 
 // How much of a drive a structure uses while it works: 0 for anything that is
 // not driven. Movers and transmission parts draw nothing.
@@ -143,6 +144,69 @@
 	flammable = FALSE
 	max_run = TRANSMISSION_IRON_RUN
 	max_torque = MECHANICAL_IRON_TORQUE
+
+/obj/structure/workshop_machine/transmission/line_shaft/steel
+	name = "steel line shaft"
+	desc = "A turned steel shaft in a cast-iron pedestal bearing with a brass oil cup. Strong enough to carry an engine's torque, up to forty thousand newton metres, and an all-steel run turns up to twenty-four lengths."
+	icon_state = "line_shaft_steel"
+	flammable = FALSE
+	max_run = TRANSMISSION_STEEL_RUN
+	max_torque = MECHANICAL_STEEL_TORQUE
+
+//////////////////////////////////////////////////////////////////////////////
+// Belt pulley: joins an engine to the drive.
+//
+// Fastened next to a running combustion, steam or Stirling engine (or a parked
+// traction engine), it is a mover: its torque is the engine's through the belt
+// (engine_shaft_torque()), its strength the engine's output less the belt's
+// losses. The machines it turns bill the engine for the power they take, so a
+// busy shaft burns more fuel (shaft_draw, read by process_power_output()).
+
+/obj/structure/workshop_machine/mover/belt_pulley
+	name = "belt pulley"
+	desc = "A cast-iron pulley on a pedestal bearing with a leather flat belt. Fasten it next to a combustion, steam or Stirling engine and set the engine running: the belt turns the line shafts and machines joined to the pulley, harder than any wheel, and the engine burns fuel for the work they do. An engine's torque is too much for wooden shafts."
+	icon = 'icons/obj/transmission.dmi'
+	icon_state = "belt_pulley"
+	base_state = "belt_pulley"
+	flammable = FALSE
+	drive_factor = 0.3
+	drive_capacity = 0
+
+// The running engine beside it that gives the most belt power, or null.
+/// Returns the engine this pulley's belt runs to.
+/obj/structure/workshop_machine/mover/belt_pulley/proc/belt_engine()
+	var/best = 0
+	for (var/obj/structure/engine/E in range(1, src))
+		var/power = E.belt_power_available()
+		if (power > best)
+			best = power
+			. = E
+
+/obj/structure/workshop_machine/mover/belt_pulley/idle_reason()
+	if (belt_engine())
+		return null
+	if (locate(/obj/structure/engine) in range(1, src))
+		return "The engine beside it is not running."
+	return "No engine stands beside it. Fasten it next to a combustion, steam or Stirling engine."
+
+/obj/structure/workshop_machine/mover/belt_pulley/current_capacity()
+	var/obj/structure/engine/E = turning() ? belt_engine() : null
+	return E ? round(E.belt_power_available() * BELT_EFFICIENCY / MECHANICAL_KW_PER_STRENGTH) : 0
+
+/obj/structure/workshop_machine/mover/belt_pulley/current_torque()
+	var/obj/structure/engine/E = turning() ? belt_engine() : null
+	return E ? E.engine_shaft_torque(E.belt_power_available()) : 0
+
+// A real step on the drive: the engine pays for this pulley's share of the
+// draw for the next minute.
+/// Bills the pulley's engine for its share of draw, out of strength in all.
+/obj/structure/workshop_machine/mover/belt_pulley/proc/bill_engine(draw, strength)
+	var/obj/structure/engine/E = belt_engine()
+	if (!E)
+		return
+	var/share = current_capacity() / max(1, strength)
+	E.shaft_draw = min(E.maxpower, draw * MECHANICAL_KW_PER_STRENGTH * share / BELT_EFFICIENCY)
+	E.shaft_draw_until = world.time + 600
 
 //////////////////////////////////////////////////////////////////////////////
 // Clutch: a length of shaft that can be thrown out of gear.
@@ -283,3 +347,4 @@
 #undef TRANSMISSION_ROPE_RANGE
 #undef TRANSMISSION_WOOD_RUN
 #undef TRANSMISSION_IRON_RUN
+#undef TRANSMISSION_STEEL_RUN

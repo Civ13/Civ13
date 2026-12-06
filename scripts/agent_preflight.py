@@ -95,6 +95,36 @@ def pins(args):
     return 0
 
 
+def help_context_check(atlas):
+    """Fail when a recognised Atlas recipe's conditions no longer fit Help's context.
+
+    Help (scripts/player_help_bridge.py) drops the gate clauses of a material
+    recipe whose formatted conditions pass its 500-character limit, which is what
+    tests/player_help/test_recipe_context.py guards. Checking it here means a
+    recipe or Atlas note change fails at the step every recipe PR already runs.
+    """
+    bridge = ROOT / 'scripts/player_help_bridge.py'
+    spec = importlib.util.spec_from_file_location('player_help_bridge_for_context', bridge)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    data = json.loads(atlas.read_text(encoding='utf-8'))
+    recipes = data.get('recipes', []) if isinstance(data, dict) else data
+    over = []
+    for recipe in recipes:
+        conditions = recipe.get('conditions') if isinstance(recipe, dict) else None
+        if not isinstance(conditions, str) or not module.MATERIAL_CONDITIONS.fullmatch(conditions):
+            continue
+        formatted = module.recipe_conditions(recipe)
+        if 'exceed the context limit' in formatted or len(formatted) > 500:
+            over.append(f"{recipe.get('name')} ({len(conditions)} characters)")
+    if over:
+        print('Help recipe context: TOO LONG for ' + ', '.join(sorted(set(over))[:20]) +
+              ' - shorten the Atlas notes for these recipes (tests/player_help/test_recipe_context.py)')
+        return 1
+    print('Help recipe context: every recognised recipe fits')
+    return 0
+
+
 def generated(args):
     status = 0
     atlas = ROOT / 'UI/crafting-atlas.json'
@@ -108,6 +138,7 @@ def generated(args):
     else:
         print('UI/crafting-atlas.json: STALE (rerun with --write)')
         status = 1
+    status = help_context_check(atlas) or status
     index = ROOT / 'docs/crafting-recipe-audit-index.json'
     with tempfile.TemporaryDirectory() as folder:
         scratch = Path(folder) / index.name

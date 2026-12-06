@@ -289,6 +289,20 @@
       "/obj/item/stack/material/rope": 2
     }
   },
+  "/obj/structure/workshop_machine/mover/belt_pulley": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 1,
+      "/obj/item/machine_part/belt": 1
+    }
+  },
+  "/obj/structure/workshop_machine/transmission/line_shaft/steel": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/bearing": 1
+    }
+  },
   "/obj/structure/workshop_machine/hopper/millstones": {
     "tools": [],
     "inputs": {
