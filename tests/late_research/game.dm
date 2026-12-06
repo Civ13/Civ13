@@ -489,7 +489,26 @@ var/late_wait_result = TRUE
 	plane.driver = flyer
 	late_check(demonstration_driven_by(plane, flyer) && flyer.carried_writing_pen() == pocket && !flyer.held_writing_pen(), "the pilot at the controls with a pen in a pocket can keep the trial's log")
 	plane.driver = null
-	late_check(!demonstration_driven_by(plane, flyer), "off the controls, the pen must be in hand again")
+	late_check(!demonstration_driven_by(plane, flyer) && !demonstration_log_keeper(flyer), "off the controls, the pen must be in hand again")
+	// After a reload the driver record can be empty while the pilot still sits at the controls.
+	var/obj/structure/bed/chair/drivers/aircraft/loose/cockpit = new(locate(6,2,1))
+	cockpit.axis = plane
+	cockpit.buckled_mob = flyer
+	flyer.buckled = cockpit
+	late_check(demonstration_driven_by(plane, flyer) && demonstration_log_keeper(flyer), "a pilot buckled into the plane's seat keeps the log without a driver record")
+	flyer.buckled = null
+	cockpit.buckled_mob = null
+	var/obj/structure/vehicleparts/frame/car/aircraft/section/stick_frame = new(locate(6,2,1))
+	stick_frame.axis = plane
+	cockpit.wheel.control = stick_frame
+	cockpit.wheel.loc = flyer
+	flyer.r_hand = cockpit.wheel
+	late_check(demonstration_driven_by(plane, flyer), "a pilot holding the plane's controls keeps the log too")
+	flyer.r_hand = null
+	cockpit.wheel.loc = cockpit
+	late_check(!demonstration_driven_by(plane, flyer), "out of the seat and off the controls, no log")
+	qdel(stick_frame)
+	qdel(cockpit)
 	qdel(pocket)
 	qdel(flyer)
 	// The experimental plane is one machine: parts hand their use left to the controls.
