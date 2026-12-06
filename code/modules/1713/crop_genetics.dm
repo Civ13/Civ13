@@ -483,7 +483,7 @@
 	var/hardiness = (gene_flags & GM_DROUGHT) ? CROP_GENE_MAX : gene_hardiness
 	if (lost <= 0 || hardiness <= 0)
 		return 0
-	return round(lost * hardiness * CROP_HARDINESS_WATER_SAVING)
+	return round(lost * hardiness * CROP_HARDINESS_WATER_SAVING, 0.01)
 
 /// Returns TRUE when the plant resists a pest or blight attack, by trait or by chance.
 /obj/structure/farming/plant/proc/crop_gene_resists_pests()

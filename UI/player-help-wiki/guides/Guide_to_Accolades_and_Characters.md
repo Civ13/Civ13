@@ -46,6 +46,7 @@ An accolade you have earned waits for you until you claim it, in any land. Once 
 | Defender | Help hold your faction's seat through a siege, or drive off a raid | 20 |
 | Teacher | 3 other players learn a subject from a chapter you wrote | 20 |
 | Magistrate | Judge 5 different players at your faction's court | 20 |
+| Devoted | Offer yourself at an altar of your faith (see the [Guide to Religion](Guide_to_Religion.md#offering-of-the-self)) | 20 |
 
 Play time only counts while you are connected and your character is awake. Hunter never counts tamed animals or kept livestock. Founder, Teacher and Magistrate only count other players who have played a few hours of their own, and never your own other characters.
 

@@ -211,20 +211,24 @@ class Trees(unittest.TestCase):
         spec.loader.exec_module(adapter)
         code = adapter.compile_proc(proc(FARM, '/obj/structure/farming/plant/proc/water_proc()'), water=True)
         plant = adapter.entity('/obj/structure/farming/plant/tree')
-        for weather, nearby, initial, expected, death in (
-                ('', False, 80, 65, None), ('', False, 1, -14, 'dry'),
-                ('', True, 1, 80, None), ('rain', True, 1, 80, None),
-                ('rain', False, 1, 16, None), ('rain', False, 75, 80, None),
-                ('snow_storm', True, 80, 80, 'frozen'),
-                ('sandstorm', True, 80, 80, 'destroyed')):
+        # Drain is stubbed at 15 a minute; a dry crop wilts instead of dying, and rain is a full watering.
+        for weather, nearby, initial, expected, death, thirsty in (
+                ('', False, 80, 65, None, 0), ('', False, 1, 0, None, 1),
+                ('', True, 1, 80, None, 0), ('rain', True, 1, 80, None, 0),
+                ('rain', False, 1, 80, None, 0), ('rain', False, 75, 80, None, 0),
+                ('snow_storm', True, 80, 80, 'frozen', 0),
+                ('sandstorm', True, 80, 80, 'destroyed', 0)):
+            thirst = []
             state = dict(src=plant, loc=plant, area=State(icon_state=weather, climate='temperate'),
                          water=initial, max_water=80, winter_hardy=False, stage=6, death=None,
                          frost_plant_step=lambda: False, flood_plant_step=lambda: False,
                          crop_blight_step=lambda: False, crop_gene_water_saved=lambda _: 0,
                          get_turf=lambda p: p, farming_has_freshwater=lambda _: nearby,
-                         weather_look_at=lambda _: weather, weather_heat_at=lambda _: False)
+                         weather_look_at=lambda _: weather, weather_heat_at=lambda _: False,
+                         crop_water_drain=lambda climate: 15, max=max,
+                         crop_thirst_step=lambda: thirst.append(True))
             result = adapter.execute(code, **state)
-            self.assertEqual((result[1], result[3]), (expected, death))
+            self.assertEqual((result[1], result[3], len(thirst)), (expected, death, thirsty))
 
     def test_shared_admission_production_predicates(self):
         body = proc(FARM, '/proc/tree_planting_error(')

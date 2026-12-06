@@ -126,3 +126,37 @@ var/divine_trials_runtime_error = FALSE
 	divine_trials_check(A.divine_champion_proclaim(sun) && !A.divine_champion_proclaim(sun), "the Champion echoes the god's words once")
 	divine_trials_check(divine_champion_set(sun, B, "sunplayer") && !A.divine_champion_god() && B.divine_champion_god() == sun && !(/mob/living/human/proc/divine_champion_echo in A.verbs), "one Champion per god")
 	divine_trials_check(divine_champion_set(sun, null, "sunplayer") && !B.divine_champion_god(), "the Champion can be set aside")
+	// Saints (divine_saints.dm, gods plan PR 7).
+	divine_trials_check(god_feature_enabled("saints") && god_balance_num("saints_max", 0) == 5 && !length(divine_saints_of(sun)), "saints on, 5 at most, none yet")
+	divine_trials_check(!length(divine_saint_candidates(sun)), "no dead, no candidates")
+	divine_champion_set(sun, B, "sunplayer")
+	B.death()
+	var/mob/living/human/O = new(locate(9, 9, 1))
+	O.real_name = "Old Mara"
+	O.offered_to_god = TRUE
+	O.offering_memorial = list("name" = "Old Mara", "faith" = "Sun Faith", "faction" = "none", "at" = world.realtime, "account" = "x")
+	O.death()
+	var/list/C = divine_saint_candidates(sun)
+	divine_trials_check(C.len == 2, "the fallen Champion and the martyr can be raised ([C.len])")
+	var/martyr_label = null
+	var/champ_label = null
+	for (var/label in C)
+		if (C[label]["kind"] == "martyr")
+			martyr_label = label
+		else
+			champ_label = label
+	divine_trials_check(martyr_label && divine_saint_raise(sun, C[martyr_label], "sunplayer") && O.offering_memorial["saint"], "a martyr is raised to a saint")
+	divine_trials_check(champ_label && divine_saint_raise(sun, C[champ_label], "sunplayer") && !divine_champion_of(sun), "the fallen Champion is raised, and the Champion's place is free")
+	divine_trials_check(!length(divine_saint_candidates(sun)), "nobody is raised twice")
+	pantheon_data = null
+	divine_trials_check(length(divine_saints_of(sun)) == 2, "saints are saved in the pantheon record")
+	var/list/gods = divine_god_choices()
+	var/found = 0
+	for (var/label in gods)
+		if (findtext(label, "Saint Old Mara, of ") == 1 && divine_book_key(gods[label]) == sun)
+			found = 1
+	divine_trials_check(found, "the faithful pray to a saint, and the prayer reaches its god")
+	divine_trials_check(findtext(jointext(pantheon_public_lines(), "\n"), "Saint Old Mara"), "altars name the saints")
+	divine_trials_check(divine_saint_remove(sun, "Old Mara", "sunplayer") && length(divine_saints_of(sun)) == 1, "a saint can be let go")
+	var/list/bogus = divine_saints_clean(list(list("name" = ""), list("name" = "Ann", "kind" = "god", "account" = "secret")))
+	divine_trials_check(bogus.len == 1 && bogus[1]["kind"] == "martyr" && !bogus[1]["account"], "the record keeps no account and only known kinds")

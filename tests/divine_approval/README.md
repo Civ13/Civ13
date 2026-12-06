@@ -346,8 +346,11 @@ only for verified members (offer, worship, pilgrimage, burial, house, judged;
 hooks in `divine_favour.dm`, `faith_worship.dm` and `death_burial.dm`), rewards
 (faith points past the daily cap, favour paid from the reserve, a rank step),
 direct promotion that never touches the head, and one Champion per god whose
-Echo your god verb only the Champion sees. `divine_trials_probe.dm` runs it
-natively (26 checks):
+Echo your god verb only the Champion sees. Saints (PR 7, `divine_saints.dm`):
+a god raises its fallen Champion or a martyr of its faiths' offerings (at most
+5); the faithful pray to "Saint <name>, of <god>" and the god answers; altars
+name them; the record keeps no account. `divine_trials_probe.dm` runs it
+natively (37 checks):
 
 ```sh
 python3 -B -m unittest tests/divine_approval/test_divine_trials.py -v

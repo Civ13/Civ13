@@ -83,5 +83,26 @@ class DivineTrialSources(unittest.TestCase):
             self.assertIn(f'"{action}"', patron)
 
 
+    def test_saints(self):
+        saints = read('code/modules/divine/divine_saints.dm')
+        self.assertTrue(BALANCE['enabled']['saints'])
+        self.assertEqual(BALANCE['saints_max'], 5)
+        clean = body(saints, '/proc/divine_saints_clean(')
+        self.assertNotIn('account', clean)  # a saint never names an account
+        candidates = body(saints, '/proc/divine_saint_candidates(')
+        self.assertIn('H.offered_to_god', candidates)
+        self.assertIn('divine_champion_of(god)', candidates)
+        self.assertIn('H.stat != DEAD', candidates)
+        refusal = body(saints, '/proc/divine_saint_refusal(')
+        for gate in ('magic_access_applies()', 'god_feature_enabled("saints")', 'pantheon_god_awake(god)', 'saints_max'):
+            self.assertIn(gate, refusal)
+        self.assertNotIn('input(', saints)
+        self.assertIn('divine_saint_choices(key, entry["name"], divine_identity_label(entry))', read('code/modules/divine/identity.dm'))
+        pantheon = read('code/modules/divine/pantheon.dm')
+        self.assertIn('divine_saints_clean(row["saints"])', pantheon)
+        self.assertIn('divine_saints_line(key)', pantheon)
+        self.assertIn('divine_saints_menu(claim)', read('code/modules/admin/verbs/divine_patron.dm'))
+
+
 if __name__ == '__main__':
     unittest.main()
