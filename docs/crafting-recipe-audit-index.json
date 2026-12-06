@@ -2,11 +2,11 @@
   "scope": "Active 13-field material catalogs only. Categories are author labels; counts include repeated map/faction rows. Bespoke handlers and constructors require separate review.",
   "catalogs": {
     "material_recipes_abashiri.txt": 276,
-    "material_recipes_battle_ships.txt": 1303,
+    "material_recipes_battle_ships.txt": 1304,
     "material_recipes_camp.txt": 236,
     "material_recipes_carib.txt": 1295,
     "material_recipes_crustacean.txt": 1350,
-    "material_recipes_global.txt": 2804,
+    "material_recipes_global.txt": 2817,
     "material_recipes_gorilla.txt": 1309,
     "material_recipes_kwai.txt": 213,
     "material_recipes_pygmy.txt": 1289,
@@ -16,7 +16,7 @@
   "categories": {
     "accessories": 175,
     "ammunition": 72,
-    "armor": 99,
+    "armor": 113,
     "banners & flags": 24,
     "barricades": 58,
     "bedsheets": 84,

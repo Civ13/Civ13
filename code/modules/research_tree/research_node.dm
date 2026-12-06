@@ -718,6 +718,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/suit/armor/ancient/chainmail" = "bronze_weapons",
 		"/obj/item/clothing/suit/armor/ancient/scale" = "bronze_weapons",
 		"/obj/item/clothing/suit/armor/ancient/scaled" = "bronze_weapons",
+		"/obj/item/armor_part/lames/metal/bronze" = "bronze_weapons",
 		"/obj/item/weapon/material/sword/gaelic" = "bronze_weapons",
 		"/obj/item/weapon/material/sword/gladius" = "bronze_weapons",
 		"/obj/item/weapon/material/sword/khopesh" = "bronze_weapons",
@@ -858,6 +859,11 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/suit/armor/samurai/warrior/black" = "mail_plate",
 		"/obj/item/clothing/suit/armor/samurai/warrior/blue" = "mail_plate",
 		"/obj/item/clothing/suit/armor/samurai/warrior/red" = "mail_plate",
+		// Lamellar laced by hand from lames (armour_parts.dm).
+		"/obj/item/armor_part/lames/metal/iron" = "mail_plate",
+		"/obj/item/armor_part/lames/metal/steel" = "mail_plate",
+		"/obj/item/clothing/gloves/gauntlets/kote" = "mail_plate",
+		"/obj/item/clothing/shoes/tsuranuki" = "mail_plate",
 		"/obj/item/weapon/shield/iron/nomads/semioval" = "steel_blades",
 		"/obj/item/weapon/shield/iron/nomads/semioval/templar" = "steel_blades",
 		"/obj/item/weapon/shield/steel" = "steel_blades",
@@ -2477,7 +2483,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/compass" = "optics_instruments",
 		"/obj/item/weapon/globe" = "optics_instruments",
 		"/obj/item/weapon/watch/pocket" = "optics_instruments",
-		// --- padded_armor (32) ---
+		// --- padded_armor (33) ---
 		"/obj/item/clothing/head/helmet/aged_eisenbruck" = "padded_armor",
 		"/obj/item/clothing/head/helmet/bone" = "padded_armor",
 		"/obj/item/clothing/head/helmet/brown_eisenbruck" = "padded_armor",
@@ -2502,6 +2508,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/suit/armor/samurai/black" = "padded_armor",
 		"/obj/item/clothing/suit/armor/samurai/blue" = "padded_armor",
 		"/obj/item/clothing/suit/armor/samurai/red" = "padded_armor",
+		"/obj/item/armor_part/lames/leather" = "padded_armor",
 		"/obj/item/clothing/suit/hairbonearmor" = "padded_armor",
 		"/obj/item/clothing/suit/storage/jacket/bonearmor" = "padded_armor",
 		"/obj/item/clothing/suit/woodarmor" = "padded_armor",

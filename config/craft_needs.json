@@ -735,5 +735,167 @@
       "/obj/item/machine_part/spring": 1
     },
     "metal_parts": true
+  },
+  "/obj/item/armor_part/lames/leather": {
+    "tools": [
+      "knife"
+    ],
+    "inputs": {},
+    "water": 10
+  },
+  "/obj/item/clothing/suit/armor/samurai": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/leather": 3
+    },
+    "lacing": 2
+  },
+  "/obj/item/clothing/head/helmet/samurai/guard": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/leather": 1
+    },
+    "lacing": 1
+  },
+  "/obj/item/clothing/suit/armor/samurai/warrior": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 4
+    },
+    "lacing": 2
+  },
+  "/obj/item/clothing/suit/armor/samurai/red": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/leather": 3
+    },
+    "lacing": 2
+  },
+  "/obj/item/clothing/head/helmet/samurai/guard/red": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/leather": 1
+    },
+    "lacing": 1
+  },
+  "/obj/item/clothing/suit/armor/samurai/warrior/red": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 4
+    },
+    "lacing": 2
+  },
+  "/obj/item/clothing/suit/armor/samurai/blue": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/leather": 3
+    },
+    "lacing": 2
+  },
+  "/obj/item/clothing/head/helmet/samurai/guard/blue": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/leather": 1
+    },
+    "lacing": 1
+  },
+  "/obj/item/clothing/suit/armor/samurai/warrior/blue": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 4
+    },
+    "lacing": 2
+  },
+  "/obj/item/clothing/suit/armor/samurai/black": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/leather": 3
+    },
+    "lacing": 2
+  },
+  "/obj/item/clothing/head/helmet/samurai/guard/black": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/leather": 1
+    },
+    "lacing": 1
+  },
+  "/obj/item/clothing/suit/armor/samurai/warrior/black": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 4
+    },
+    "lacing": 2
+  },
+  "/obj/item/clothing/suit/armor/ancient/bronze_lamellar": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 4
+    },
+    "lacing": 2
+  },
+  "/obj/item/clothing/suit/armor/ancient/bronze_lamellar/chinese": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 4
+    },
+    "lacing": 2
+  },
+  "/obj/item/clothing/suit/armor/ancient/scaled": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 4
+    },
+    "lacing": 2
+  },
+  "/obj/item/clothing/suit/armor/ancient/scale": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 4
+    },
+    "lacing": 2
+  },
+  "/obj/item/clothing/suit/armor/medieval/varangian": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 4
+    },
+    "lacing": 2
+  },
+  "/obj/item/clothing/suit/armor/medieval/imperial_chinese": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 4
+    },
+    "lacing": 2
+  },
+  "/obj/item/clothing/gloves/gauntlets/kote": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 2
+    },
+    "lacing": 1
+  },
+  "/obj/item/clothing/shoes/tsuranuki": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 2
+    },
+    "lacing": 1
+  },
+  "/obj/item/clothing/suit/storage/jacket/bonearmor": {
+    "tools": [],
+    "inputs": {},
+    "lacing": 2
+  },
+  "/obj/item/clothing/suit/woodarmor": {
+    "tools": [],
+    "inputs": {},
+    "lacing": 1
+  },
+  "/obj/item/clothing/suit/hairbonearmor": {
+    "tools": [],
+    "inputs": {},
+    "lacing": 1
   }
 }

@@ -12,6 +12,8 @@
 // - "water" (optional): units of water per product, from an open container
 //   held or at the builder's feet, or free beside running water
 //   (station_water.dm).
+// - "lacing" (optional): units of sinew, rope or crude twine per product,
+//   from one pile held or within reach (lamellar and scale armour).
 // Tools and inputs count when held, worn in a real equipment slot or loose within reach; containers are never searched. The same file feeds the
 // Crafting Atlas, and the guard below reports each line to the Crafting window.
 // A new product that needs a hammer or a second material adds a JSON entry
@@ -129,6 +131,15 @@ var/global/list/craft_need_input_names = list(
 				return S
 	return null
 
+// The pile of sinew, rope or crude twine (tool_heads.dm) that pays amount
+// lacing, or null.
+/// Returns a binding stack from candidates holding at least amount, or null.
+/proc/craft_need_lacing(amount, list/candidates)
+	for (var/obj/item/stack/S in candidates)
+		if (is_tool_binding(S) && S.can_use(amount))
+			return S
+	return null
+
 // The loose items that pay for an input which is not a stack, or null when
 // there are too few. With metal_parts, a machine part counts only when it is
 // metal.
@@ -187,6 +198,10 @@ var/global/list/craft_need_input_names = list(
 		var/water = spec["water"] * max(1, quantity)
 		var/source = craft_need_water(H, water, candidates)
 		lines[++lines.len] = list("kind" = "water", "label" = "[water] units of water (an open container within reach, or running water beside you)", "met" = source ? TRUE : FALSE, "item" = source, "amount" = water)
+	if (spec["lacing"])
+		var/lacing = spec["lacing"] * max(1, quantity)
+		var/obj/item/stack/cord = craft_need_lacing(lacing, candidates)
+		lines[++lines.len] = list("kind" = "lacing", "label" = "[lacing] lacing: sinew, rope or crude twine in one pile (held, worn or loose within reach)", "met" = cord ? TRUE : FALSE, "item" = cord, "amount" = lacing)
 	return lines
 
 // The message for the first thing missing, or null when everything is there.
@@ -208,6 +223,11 @@ var/global/list/craft_need_input_names = list(
 			if (istype(C))
 				C.reagents.remove_reagent("water", line["amount"])
 			continue
+		if (line["kind"] == "lacing")
+			var/obj/item/stack/cord = line["item"]
+			if (istype(cord))
+				cord.use(line["amount"])
+			continue
 		if (line["kind"] != "input")
 			continue
 		var/obj/item/stack/S = line["item"]
@@ -221,6 +241,8 @@ var/global/list/craft_need_input_names = list(
 					paid_materials["[I.type]"]++
 				if (islist(paid_parts) && istype(I, /obj/item/machine_part))
 					paid_parts[++paid_parts.len] = machine_part_record(I)
+				else if (islist(paid_parts) && istype(I, /obj/item/armor_part))
+					paid_parts[++paid_parts.len] = armor_part_record(I)
 				if (I.loc == H)
 					H.drop_from_inventory(I)
 				qdel(I)
