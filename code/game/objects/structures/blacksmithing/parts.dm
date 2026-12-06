@@ -101,14 +101,26 @@
 		return
 	if (loc != H && !isturf(loc))
 		return
-	var/obj/item/M = new result(get_turf(H), material.name)
+	var/obj/item/stack/binding = null
+	if (tool_head_needs_binding(material.name))
+		binding = find_tool_binding(H)
+		if (!binding)
+			to_chat(H, SPAN_WARNING("A [material.display_name] head must be lashed on: carry sinew, rope or crude twine, or stand on it."))
+			return
+	var/tool_type = assembled_tool_type()
+	var/obj/item/M = new tool_type(get_turf(H), material.name)
 	if (QDELETED(M))
 		return
 	if (!tool_took_head_material(M, material.name))
 		qdel(M)
 		to_chat(H, SPAN_WARNING("[material.display_name] is too poor a metal for a working [result_name]."))
 		return
+	var/weak_binding = istype(binding, /obj/item/stack/crude_twine)
+	if (binding && !binding.use(1))
+		qdel(M)
+		return
 	fit_tool_components(M, src, HANDLE)
+	apply_tool_binding(M, weak_binding)
 	H.drop_from_inventory(HANDLE)
 	if (loc == H)
 		H.drop_from_inventory(src)

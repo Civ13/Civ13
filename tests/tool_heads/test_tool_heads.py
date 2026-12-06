@@ -34,9 +34,42 @@ class ToolHeadTests(unittest.TestCase):
             self.assertRegex(ANVIL, r'"tool heads",0,8,[0-9,]+,%s\)' % re.escape(path))
             self.assertRegex(RESEARCH, r'"%s" = "[a-z_]+"' % re.escape(path))
 
-    def test_bench_offers_nine_tools(self):
+    def test_bench_offers_ten_tools(self):
         recipes = re.search(r'proc/tool_recipes\(\)\n\treturn list\((.*)\)\n', BENCH).group(1)
-        self.assertEqual(len(re.findall(r'"[A-Z][a-z]+" = /obj', recipes)), 9)
+        self.assertEqual(len(re.findall(r'"[A-Z][a-z]+" = /obj', recipes)), 10)
+        self.assertIn('"Adze" = /obj/item/weapon/material/hatchet/tribal/adze', recipes)
+
+    def test_stone_and_bone_tools_need_a_shaped_head(self):
+        # Val 2026-12-06: stone-age tools are made from a shaped head, not straight from the stack.
+        for path in ('/obj/item/weapon/material/pickaxe/stone', '/obj/item/weapon/material/pickaxe/bone',
+                     '/obj/item/weapon/material/shovel/bone', '/obj/item/weapon/material/hatchet/tribal,',
+                     '/obj/item/weapon/material/hatchet/tribal/bone', '/obj/item/weapon/material/hatchet/tribal/adze'):
+            self.assertNotRegex(RECIPES, r'RECIPE: /material/(stone|sandstone|bone)/,[^,]+,%s' % re.escape(path))
+        for material, title, part in (('bone', 'bone pickaxe head', 'part/pickaxe'), ('bone', 'bone shovel head', 'part/shovel'),
+                                      ('bone', 'bone hatchet head', 'part/axehead/hatchet'), ('sandstone', 'sandstone pickaxe head', 'part/pickaxe'),
+                                      ('sandstone', 'sandstone hatchet head', 'part/axehead/hatchet'), ('stone', 'stone adze blade', 'part/adze')):
+            self.assertRegex(RECIPES, r'RECIPE: /material/%s/,%s,/obj/item/weapon/material/%s,' % (material, title, re.escape(part)))
+        self.assertIn('/obj/item/weapon/material/hatchet/tribal/adze = /obj/item/weapon/material/part/adze', HEADS)
+        self.assertRegex(RESEARCH, r'"/obj/item/weapon/material/part/adze" = "basic_tools"')
+
+    def test_stone_age_heads_make_their_own_tool_and_need_a_binding(self):
+        mapping = HEADS.split('/proc/primitive_tool_type(', 1)[1].split('\n/proc/', 1)[0]
+        for tool in ('pickaxe/stone', 'hatchet/tribal\n', 'pickaxe/bone', 'shovel/bone', 'hatchet/tribal/bone'):
+            self.assertIn('return /obj/item/weapon/material/' + tool, mapping)
+        needs = HEADS.split('/proc/tool_head_needs_binding(', 1)[1].split('\n/', 1)[0]
+        for material in ('stone', 'sandstone', 'bone', 'flint'):
+            self.assertIn('"%s"' % material, needs)
+        for metal in ('copper', 'bronze', 'iron', 'steel'):
+            self.assertNotIn('"%s"' % metal, needs)
+        parts = (ROOT / 'code/game/objects/structures/blacksmithing/parts.dm').read_text(encoding='utf-8')
+        hand = parts.split('/proc/assemble_work_tool(', 1)[1].split('\n/', 1)[0]
+        bench = BENCH.split('/proc/finish_assembly(', 1)[1].split('/proc/assemble(', 1)[0]
+        for body in (hand, bench):
+            # The binding is found before the tool exists and spent before the parts are.
+            self.assertLess(body.index('find_tool_binding(H)'), body.index('new tool_type('))
+            self.assertLess(body.index('binding.use(1)'), body.index('fit_tool_components('))
+            self.assertIn('apply_tool_binding(M, weak_binding)', body)
+        self.assertIn('primitive_tool_family(I.type) != result', BENCH)
 
     def test_head_table_is_lazy(self):
         # The world's global initialiser is at its size limit.

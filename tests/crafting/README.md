@@ -79,7 +79,7 @@ connected gameplay. See `docs/rope-hammock-audit.md` for scope and history limit
 
 The normal run also checks a separate unresearched Stone Age faction against all
 real global recipe rows, without the catalog fixture's all-nodes-DONE state.
-It verifies the two-log wooden knife, two-stone hatchet and eight-plank research
+It verifies the two-log wooden knife, two-stone hatchet head and eight-plank research
 bench, then checks that 94 Basic Agriculture study ticks leave the plough locked
 and the 95th unlocks its four-plank recipe. Raw logs are rejected for that recipe.
 The starter bench can select Basic Agriculture; irrigation rejects missing

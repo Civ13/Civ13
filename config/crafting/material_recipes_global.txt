@@ -1562,14 +1562,14 @@ RECIPE: /material/bone/,skull mask,/obj/item/clothing/mask/skullmask,5,100,0,1,n
 RECIPE: /material/bone/,bone helmet,/obj/item/clothing/head/helmet/bone,10,100,0,1,none,0,0,0,8,null
 RECIPE: /material/bone/,bone armor,/obj/item/clothing/suit/storage/jacket/bonearmor,10,170,0,2,none,0,0,0,8,null
 RECIPE: /material/bone/,primitive bone hair-pipe armor,/obj/item/clothing/suit/hairbonearmor,5,100,0,1,none,0,0,0,8,null
-RECIPE: /material/bone/,bone hatchet,/obj/item/weapon/material/hatchet/tribal/bone,2,35,0,1,none,0,0,0,8,bone
+RECIPE: /material/bone/,bone hatchet head,/obj/item/weapon/material/part/axehead/hatchet,2,30,0,1,tools,0,0,0,8,bone
 RECIPE: /material/bone/,battle axe,/obj/item/weapon/material/hatchet/bone_battleaxe,10,70,0,1,none,0,0,0,4,bone
 RECIPE: /material/bone/,tribal bone knife,/obj/item/weapon/material/kitchen/utensil/knife/bone,4,90,0,1,none,0,0,0,4,bone
 RECIPE: /material/bone/,bone harpoon,/obj/item/weapon/material/harpoon/bone,4,90,0,1,none,0,0,0,1,bone
 RECIPE: /material/bone/,bone needle and awl,/obj/item/weapon/bone_needle,1,40,0,1,none,0,0,0,1,null
 RECIPE: /material/bone/,needle case,/obj/item/clothing/accessory/storage/needle_case,1,40,0,1,none,0,0,0,8,null
-RECIPE: /material/bone/,bone pickaxe,/obj/item/weapon/material/pickaxe/bone,2,50,0,1,none,0,0,0,8,null
-RECIPE: /material/bone/,bone shovel,/obj/item/weapon/material/shovel/bone,2,50,0,1,none,0,0,0,8,bone
+RECIPE: /material/bone/,bone pickaxe head,/obj/item/weapon/material/part/pickaxe,2,45,0,1,tools,0,0,0,8,bone
+RECIPE: /material/bone/,bone shovel head,/obj/item/weapon/material/part/shovel,2,45,0,1,tools,0,0,0,8,bone
 RECIPE: /material/bone/,blowing horn,/obj/item/weapon/horn,4,110,0,1,none,0,0,0,4,null
 RECIPE: /material/bone/,dice,/obj/item/weapon/dice,2,90,0,1,none,15,0,0,8,null
 RECIPE: /material/bone/,tomahawk,/obj/item/weapon/material/thrown/tomahawk,4,30,0,1,none,25,0,0,4,bone
@@ -1689,10 +1689,8 @@ RECIPE: /material/stone/,research kit,/obj/item/weapon/researchkit,10,190,0,1,no
 RECIPE: /material/stone/,scientific rock slate,/obj/item/weapon/book/research,4,110,0,1,none,0,0,0,0,null
 
 RECIPE: /material/stone/,chisel,/obj/item/weapon/chisel,8,140,1,1,tools,0,0,0,8,stone
-RECIPE: /material/stone/,stone pickaxe,/obj/item/weapon/material/pickaxe/stone,2,50,0,1,tools,0,0,0,8,null
 RECIPE: /material/stone/,stone rammer,/obj/item/weapon/stone_rammer,2,50,0,1,tools,0,0,0,8,null
-RECIPE: /material/stone/,stone hatchet,/obj/item/weapon/material/hatchet/tribal,2,35,0,1,tools,0,0,0,8,stone
-RECIPE: /material/stone/,stone adze,/obj/item/weapon/material/hatchet/tribal/adze,3,45,0,1,tools,0,0,0,1,stone
+RECIPE: /material/stone/,stone adze blade,/obj/item/weapon/material/part/adze,3,40,0,1,tools,0,0,0,1,stone
 RECIPE: /material/stone/,stone hatchet head,/obj/item/weapon/material/part/axehead/hatchet,2,30,0,1,tools,0,0,0,8,stone
 RECIPE: /material/stone/,stone pickaxe head,/obj/item/weapon/material/part/pickaxe,2,45,0,1,tools,0,0,0,8,stone
 RECIPE: /material/stone/,stone hoe blade,/obj/item/weapon/material/part/hoe,2,40,0,1,tools,0,0,0,8,stone
@@ -3582,9 +3580,9 @@ RECIPE: /material/sandstone/,verticle sandstone crenelated wall,/obj/structure/b
 RECIPE: /material/sandstone/,research kit,/obj/item/weapon/researchkit,10,190,0,1,tools,0,0,0,8,sandstone
 RECIPE: /material/sandstone/,scientific slate,/obj/item/weapon/book/research,4,110,0,1,tools,0,0,0,0,sandstone
 
-RECIPE: /material/sandstone/,sandstone hatchet,/obj/item/weapon/material/hatchet/tribal,2,35,0,1,tools,0,0,0,8,sandstone
+RECIPE: /material/sandstone/,sandstone hatchet head,/obj/item/weapon/material/part/axehead/hatchet,2,30,0,1,tools,0,0,0,8,sandstone
 RECIPE: /material/sandstone/,chisel,/obj/item/weapon/chisel,8,140,1,1,tools,0,0,0,8,sandstone
-RECIPE: /material/sandstone/,pickaxe,/obj/item/weapon/material/pickaxe/stone,2,50,0,1,tools,0,0,0,8,sandstone
+RECIPE: /material/sandstone/,sandstone pickaxe head,/obj/item/weapon/material/part/pickaxe,2,45,0,1,tools,0,0,0,8,sandstone
 
 //*********************| SANDSTONE PROJECTILES |**************************
 

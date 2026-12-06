@@ -229,7 +229,7 @@ var/global/list/craft_need_input_names = list(
 // guard below shows it in the Crafting window, and the Crafting Atlas reads
 // these three lists.
 var/global/list/crafting_handle_title_words = list("hatchet", "shovel", "pickaxe", "spear", "battle axe", "stone sledgehammer", "lead sledgehammer", "bronze sledgehammer", "iron sledgehammer", "steel sledgehammer", "uranium sledgehammer")
-var/global/list/crafting_handle_titles = list("stone rammer", "stone adze", "stone-headed club", "copper hammer", "bronze hammer", "steel hammer", "clawhammer", "copper hoe", "bronze hoe", "iron hoe", "steel hoe", "pitchfork", "fire hook")
+var/global/list/crafting_handle_titles = list("stone rammer", "stone-headed club", "copper hammer", "bronze hammer", "steel hammer", "clawhammer", "copper hoe", "bronze hoe", "iron hoe", "steel hoe", "pitchfork", "fire hook")
 var/global/list/crafting_handle_title_exclusions = list("wood spear", "mold", "steam shovel", " head")
 
 /// Returns TRUE when a recipe with this title needs a crafting handle.
