@@ -353,9 +353,10 @@ class TanningSourceContracts(unittest.TestCase):
         valid=predicate(text,'/obj/item/stack/material/wood/proc/log_cutting_valid')
         reach=predicate(leather,'/proc/hide_worker_can_reach')
         cut=block(text,'/obj/item/stack/material/wood/proc/cut_logs')
-        costs=tuple(map(int,re.search(r'var/cost = hatchet \? (\d+) : (\d+)',cut).groups()))
+        cost=int(re.search(r'var/cost = (\d+)\n',cut).group(1))
+        costs=(cost,cost)
         planks=tuple(map(int,re.search(r'var/planks = hatchet \? (\d+) : (\d+)',cut).groups()))
-        self.assertEqual((costs,planks),((2,1),(1,4)))
+        self.assertEqual((costs,planks),((1,1),(2,4)))
         for index,kind in enumerate(('/obj/item/weapon/material/hatchet','/obj/item/weapon/saw')):
             for case in ('valid','empty','moved','burning','unheld','disconnected','wrong_tool','woodwork_busy'):
                 site,user,item,tool=scenario()

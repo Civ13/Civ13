@@ -212,11 +212,12 @@ var/global/list/regrowing_stump_list = list()
 	var/tmp/plants_grown = 0
 	var/tmp/plants_withered = 0
 	var/tmp/trees_regrown = 0
+	var/tmp/undergrowth_grown = 0
 	var/tmp/last_report = "not started"
 	var/tmp/list/plant_fit = list() // path -> list(biomes, seasons), read from a real plant
 
 /datum/flora_regrowth/persistence_runtime_var(key)
-	if (key in list("enabled", "loop_generation", "started_at", "habitat_tiles", "habitat_at", "plant_target", "plants_grown", "plants_withered", "trees_regrown", "last_report", "plant_fit"))
+	if (key in list("enabled", "loop_generation", "started_at", "habitat_tiles", "habitat_at", "plant_target", "plants_grown", "plants_withered", "trees_regrown", "undergrowth_grown", "last_report", "plant_fit"))
 		return TRUE
 	return ..()
 
@@ -441,9 +442,11 @@ var/global/list/regrowing_stump_list = list()
 				grown++
 				break
 	plants_grown += grown
+	var/undergrowth = forest_floor_cycle(levels) // wild_forage.dm: forest floor + forage
+	undergrowth_grown += undergrowth
 	var/nests = wild_bee_cycle(src)
 	kept_hive_cycle()
-	last_report = "[wild_plant_list.len]/[plant_target] wild plants (+[grown], -[withered] withered), [regrowing_stump_list.len] stumps, +[regrown] trees regrown, [wild_bee_nests.len] bee nests (+[nests]), [kept_hives.len] kept hives; totals: [plants_grown] plants, [trees_regrown] trees"
+	last_report = "[wild_plant_list.len]/[plant_target] wild plants (+[grown], -[withered] withered), [regrowing_stump_list.len] stumps, +[regrown] trees regrown, [wild_bee_nests.len] bee nests (+[nests]), [kept_hives.len] kept hives, +[undergrowth] forest floor ([LAZYLEN(wild_forage_list)] forage patches); totals: [plants_grown] plants, [trees_regrown] trees, [undergrowth_grown] forest floor"
 	return grown + regrown
 
 // Started by the ticker once a round is playing, including after a world load.
