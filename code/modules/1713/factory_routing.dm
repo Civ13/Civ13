@@ -106,6 +106,12 @@ var/global/list/factory_powered_drives = list()
 		factory_powered_drives -= src
 	update_icon()
 
+// How many slots its belts advance an item per step, out of base at full
+// power. A shaft drive short of power gives fewer (factory_shaft.dm).
+/// Returns the slots a belt this drive runs advances per step.
+/obj/structure/factory_drive/proc/belt_slots(base)
+	return base
+
 /// Advances every active factory drive by one step.
 /proc/factory_drives_step()
 	for (var/obj/structure/factory_drive/D in factory_active_drives.Copy())

@@ -285,6 +285,12 @@ class LandOil(unittest.TestCase):
         self.assertIn('land_oil_seep_examine(src, user)', (ROOT / 'code/modules/ecology/pollution.dm').read_text(encoding='utf-8'))
         self.assertIn('"/obj/item/weapon/prospector_kit" = "steam_power"', (ROOT / 'code/modules/research_tree/research_node.dm').read_text(encoding='utf-8'))
 
+    def test_seismic_survey(self):
+        text = (ROOT / 'code/modules/1713/prospecting.dm').read_text(encoding='utf-8')
+        self.assertIn('/proc/seismic_survey_report(turf/T)', text)
+        self.assertIn('do_after(H, PROSPECT_TIME * 1.5, T)', text)
+        self.assertIn('"/obj/item/weapon/seismic_survey_set" = "electricity"', (ROOT / 'code/modules/research_tree/research_node.dm').read_text(encoding='utf-8'))
+
     def test_drilling(self):
         text = (ROOT / 'code/modules/1713/oil_drilling.dm').read_text(encoding='utf-8')
         self.assertIn('/obj/structure/oil_spring/wellhead', text)
@@ -292,6 +298,12 @@ class LandOil(unittest.TestCase):
         self.assertIn('bore += stroke_gain / max(0.2, mechanical_drive_factor(src))', text)
         self.assertIn('if (richness >= 3 && gusher_risk())', text)
         self.assertIn('if (claims_field && land_oil_enabled())', (ROOT / 'code/modules/1713/oil_fires.dm').read_text(encoding='utf-8'))
+
+    def test_rotary_and_pump_jack(self):
+        text = (ROOT / 'code/modules/1713/oil_drilling.dm').read_text(encoding='utf-8')
+        self.assertIn('/obj/structure/oil_derrick/rotary/gusher_risk()\n\treturn !cased', text)
+        self.assertIn('/obj/structure/oilwell/pump_jack/pump_batch()\n\tif (!draw_cable_power())\n\t\ticon_state = "pump_jack"\n\t\treturn', text)
+        self.assertIn('batch_amount = 30', text)
 
     def test_springs_and_wells_ask(self):
         spring = (ROOT / 'code/modules/1713/oil_fires.dm').read_text(encoding='utf-8')

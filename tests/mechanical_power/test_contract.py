@@ -422,6 +422,17 @@ class MechanicalPower(unittest.TestCase):
         self.assertIn('time = max(5, round(time * mechanical_drive_factor(S)))', slots)
         self.assertIn('/obj/structure/printingpress\n\tdrive_draw = 1\n\tdrive_torque_min = 200\n', (ROOT / 'code/modules/1713/production.dm').read_text(encoding='utf-8'))
 
+    def test_vehicle_pull_follows_torque(self):
+        engines = (ROOT / 'code/modules/1713/machinery/engines/engines.dm').read_text(encoding='utf-8')
+        self.assertIn('return round(maxpower * VEHICLE_PULL_FACTOR * torque_rise / VEHICLE_PULL_TORQUE_BASE)', engines)
+        axis = (ROOT / 'code/modules/1713/machinery/modular_vehicles/axis.dm').read_text(encoding='utf-8')
+        self.assertIn('engine_load_refusal(weight, engine_pull_power())', axis)
+        self.assertIn('return E ? E.vehicle_pull_power() : 0', axis)
+        twin = (ROOT / 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_twin.dm').read_text(encoding='utf-8')
+        self.assertIn('/obj/structure/vehicleparts/axis/aircraft/engine_pull_power(obj/structure/engine/E = engine)\n\treturn E ? E.maxpower * 2 : 0', twin)
+        self.assertIn('S.axis ? S.axis.engine_pull_power(S.engine) : S.engine.vehicle_pull_power()', (ROOT / 'code/modules/craft/vehicle_checks.dm').read_text(encoding='utf-8'))
+        self.assertIn('min(maxpower, engine_pull_power())', (ROOT / 'code/modules/craft/vehicle_assembly.dm').read_text(encoding='utf-8'))
+
 
 if __name__ == '__main__':
     unittest.main()

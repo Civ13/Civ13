@@ -118,6 +118,11 @@ var/global/list/machine_precision_types = list(
 			/obj/structure/oilwell = list(
 				"shaft" = list(/obj/item/machine_part/shaft, "wood"),
 				"bearing" = list(/obj/item/machine_part/bearing, "wood")),
+			// The pump jack is built from steel parts (craft_needs.json), so it keeps them.
+			/obj/structure/oilwell/pump_jack = list(
+				"gears" = list(/obj/item/machine_part/gear, "steel"),
+				"shaft" = list(/obj/item/machine_part/shaft, "steel"),
+				"bearing" = list(/obj/item/machine_part/bearing, "steel")),
 			// An offshore rig draws on its own field and power (offshore_rig.dm): no pump parts.
 			/obj/structure/oilwell/offshore = 0)
 	return late

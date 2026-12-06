@@ -297,6 +297,43 @@
       "/obj/item/machine_part/belt": 1
     }
   },
+  "/obj/structure/factory_drive/shaft": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 2
+    }
+  },
+  "/obj/item/factory_belt_assembly/canvas": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/bearing": 1,
+      "/obj/item/stack/material/rope": 2
+    }
+  },
+  "/obj/item/factory_belt_assembly/bucket_elevator": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/belt": 1,
+      "/obj/item/machine_part/bearing": 2
+    }
+  },
+  "/obj/structure/factory_arm/geared": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/spring": 1
+    }
+  },
+  "/obj/structure/workshop_machine/transmission/line_shaft/iron/gauge": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/bearing": 1,
+      "/obj/item/machine_part/spring": 1
+    }
+  },
   "/obj/structure/workshop_machine/transmission/line_shaft/steel": {
     "tools": [],
     "inputs": {
@@ -943,6 +980,82 @@
     "inputs": {
       "/obj/item/machine_part/belt": 1,
       "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/oil_derrick/rotary": {
+    "tools": [
+      "wrench"
+    ],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 2
+    },
+    "metal_parts": true
+  },
+  "/obj/structure/oilwell/pump_jack": {
+    "tools": [
+      "wrench"
+    ],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 1
+    },
+    "metal_parts": true
+  },
+  "/obj/item/weapon/seismic_survey_set": {
+    "tools": [
+      "wrench"
+    ],
+    "inputs": {
+      "/obj/item/stack/material/copper": 2,
+      "/obj/item/machine_part/spring": 2
+    }
+  },
+  "/obj/item/clothing/suit/armor/ancient/chainmail": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/armor_part/rings": 3,
+      "/obj/item/armor_part/rivets": 1
+    }
+  },
+  "/obj/item/clothing/suit/armor/medieval/chainmail": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/armor_part/rings": 3,
+      "/obj/item/armor_part/rivets": 1
+    }
+  },
+  "/obj/item/clothing/suit/armor/medieval/hauberk": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/armor_part/rings": 4,
+      "/obj/item/armor_part/rivets": 1
+    }
+  },
+  "/obj/item/clothing/suit/armor/medieval/emirate": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/armor_part/rings": 4,
+      "/obj/item/armor_part/rivets": 2
+    }
+  },
+  "/obj/item/clothing/head/helmet/medieval/coif": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/armor_part/rings": 3,
+      "/obj/item/armor_part/rivets": 1
     }
   }
 }

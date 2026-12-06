@@ -103,6 +103,26 @@
 			found_lames++
 	parts_check(found_lames == 3, "the anvil forges bronze, iron and steel lames ([found_lames])")
 
+	// Mail: riveted by hand from rings and rivets with a hammer; tier from the rings.
+	var/list/mail_need = craft_needs_for(/obj/item/clothing/suit/armor/medieval/chainmail)
+	parts_check(mail_need && ("hammer" in mail_need["tools"]) && mail_need["inputs"]["/obj/item/armor_part/rings"] == 3 && mail_need["inputs"]["/obj/item/armor_part/rivets"] == 1, "chainmail takes 3 bundles of rings, rivets and a hammer")
+	parts_check(craft_needs_for(/obj/item/clothing/head/helmet/medieval/coif)["inputs"]["/obj/item/armor_part/rings"] == 3, "a coif is riveted from rings")
+	var/obj/item/clothing/suit/armor/medieval/hauberk/steel_mail = new(T)
+	parts_check(armour_parts_crafted(steel_mail, list(list(/obj/item/armor_part/rings/steel, 1, 0), list(/obj/item/armor_part/rivets/iron, 1, 0))) && steel_mail.armor_tier == ARMOR_TIER_STEEL, "steel rings make steel mail")
+	var/obj/item/clothing/suit/armor/medieval/hauberk/mixed_mail = new(T)
+	armour_parts_crafted(mixed_mail, list(list(/obj/item/armor_part/rings/steel, 1, 0), list(/obj/item/armor_part/rings/iron, 1, 0)))
+	parts_check(mixed_mail.armor_tier == ARMOR_TIER_IRON, "mixed rings make the weakest tier")
+	var/found_rings = 0
+	var/found_rivets = 0
+	for (var/name in anvil_recipes)
+		var/list/row = anvil_recipes[name]
+		parts_check(row[9] != /obj/item/clothing/suit/armor/medieval/chainmail && row[9] != /obj/item/clothing/suit/armor/medieval/hauberk && row[9] != /obj/item/clothing/head/helmet/medieval/coif, "[name]: mail is riveted by hand, not forged whole")
+		if (ispath(row[9], /obj/item/armor_part/rings))
+			found_rings++
+		if (ispath(row[9], /obj/item/armor_part/rivets))
+			found_rivets++
+	parts_check(found_rings == 2 && found_rivets == 3, "the anvil forges iron and steel rings and three kinds of rivets ([found_rings], [found_rivets])")
+
 	// Stone-age armour joins the families.
 	var/obj/item/clothing/wood = new /obj/item/clothing/suit/woodarmor(T)
 	var/obj/item/clothing/bone = new /obj/item/clothing/suit/storage/jacket/bonearmor(T)
@@ -111,5 +131,5 @@
 	parts_check(bone.armor_value(HIT_CUT) == 48 && bone.armor_value("arrow") == 52, "bone armour is chitin-tier lamellar")
 	parts_check(pipe.armor_value(HIT_BLUNT) == 39 && pipe.armor_value(HIT_CUT) == 30, "hair-pipe armour is hide-tier padding")
 
-	text2file("PASS: lamellar is laced from lames", "armour_parts_result.txt")
+	text2file("PASS: lamellar is laced from lames, mail riveted from rings", "armour_parts_result.txt")
 	del(world)

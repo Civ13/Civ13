@@ -437,6 +437,11 @@ RECIPE: /material/leather/,blue metal samurai armor,/obj/item/clothing/suit/armo
 RECIPE: /material/leather/,black metal samurai armor,/obj/item/clothing/suit/armor/samurai/warrior/black,1,130,0,1,armor,0,16,21,8,null
 RECIPE: /material/leather/,kote bracer gauntlets,/obj/item/clothing/gloves/gauntlets/kote,1,130,0,1,armor,0,16,21,8,null
 RECIPE: /material/leather/,tsuranuki shinguard boots,/obj/item/clothing/shoes/tsuranuki,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,early chainmail,/obj/item/clothing/suit/armor/ancient/chainmail,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,chainmail,/obj/item/clothing/suit/armor/medieval/chainmail,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,hauberk,/obj/item/clothing/suit/armor/medieval/hauberk,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,emirate armor,/obj/item/clothing/suit/armor/medieval/emirate,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,mail coif,/obj/item/clothing/head/helmet/medieval/coif,1,150,0,1,armor,0,16,21,8,null
 
 RECIPE: /material/leather/,khepresh war crown,/obj/item/clothing/head/helmet/khepresh,2,90,0,1,armor,0,16,22,8,null
 
@@ -2445,7 +2450,10 @@ RECIPE: /material/steel/,petroleum refinery,/obj/structure/refinery,22,230,1,1,p
 RECIPE: /material/steel/,coal liquefaction plant,/obj/structure/coal_liquefaction,30,300,1,1,production,110,0,0,8,null
 RECIPE: /material/steel/,biofuel refinery,/obj/structure/refinery/biofuel,18,200,1,1,production,115,0,0,8,null
 RECIPE: /material/steel/,offshore survey kit,/obj/item/weapon/offshore_survey_kit,2,80,0,1,production,90,0,0,8,null
+RECIPE: /material/steel/,rotary drilling rig,/obj/structure/oil_derrick/rotary,20,300,1,1,production,90,0,0,8,null
+RECIPE: /material/steel/,pump jack,/obj/structure/oilwell/pump_jack,15,270,1,1,production,90,0,0,8,null
 RECIPE: /material/iron/,prospector's kit,/obj/item/weapon/prospector_kit,2,80,0,1,production,90,0,0,8,null
+RECIPE: /material/steel/,seismic survey set,/obj/item/weapon/seismic_survey_set,3,120,0,1,production,90,0,0,8,null
 RECIPE: /material/steel/,offshore platform kit,/obj/item/weapon/bridge_span/offshore,24,220,0,1,production,110,0,0,8,null
 RECIPE: /material/steel/,offshore oil tank,/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore,12,120,0,1,production,100,0,0,8,null
 RECIPE: /material/steel/,offshore drilling rig,/obj/structure/oilwell/offshore,45,400,1,1,production,120,0,0,8,null
@@ -2460,6 +2468,8 @@ RECIPE: /material/concrete/,cooling tower,/obj/structure/steam_condenser/cooling
 RECIPE: /material/iron/,boiler firebox,/obj/structure/heatsource/boiler_firebox,20,200,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,geothermal well head,/obj/structure/geothermal_well,15,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,supercritical boiler,/obj/structure/steam_boiler/supercritical,30,400,1,1,production,0,0,0,8,null
+RECIPE: /material/iron/,atmospheric engine,/obj/structure/cellar_pump/steam/atmospheric,25,400,1,1,production,0,0,0,8,null
+RECIPE: /material/iron/,beam engine,/obj/structure/workshop_machine/mover/steam_engine/beam,20,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,conveyor belt,/obj/item/conveyor_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,conveyor switch,/obj/item/conveyor_switch_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,factory belt,/obj/item/factory_belt_assembly,4,150,1,1,production,95,0,0,8,null
@@ -2728,9 +2738,14 @@ RECIPE: /material/wood/,fulling stocks,/obj/structure/workshop_machine/hopper/fu
 RECIPE: /material/wood/,bark stamps,/obj/structure/workshop_machine/hopper/bark_stamps,8,200,1,1,economy & production,90,0,0,8,null
 RECIPE: /material/iron/,power loom,/obj/structure/workshop_machine/hopper/power_loom,12,200,1,1,economy & production,90,0,0,8,null
 RECIPE: /material/wood/,counterweight drum,/obj/structure/workshop_machine/mover/counterweight,10,200,1,1,economy & production,90,0,0,8,null
+RECIPE: /material/wood/,shaft belt drive,/obj/structure/factory_drive/shaft,10,200,1,1,economy & production,90,0,0,8,null
+RECIPE: /material/wood/,canvas belt,/obj/item/factory_belt_assembly/canvas,3,120,1,1,economy & production,90,0,0,8,null
+RECIPE: /material/wood/,bucket elevator,/obj/item/factory_belt_assembly/bucket_elevator,10,200,1,1,economy & production,90,0,0,8,null
 RECIPE: /material/iron/,iron line shaft,/obj/structure/workshop_machine/transmission/line_shaft/iron,3,80,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,rope drive wheel,/obj/structure/workshop_machine/transmission/rope_drive,4,150,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,belt pulley,/obj/structure/workshop_machine/mover/belt_pulley,6,150,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,geared feeder arm,/obj/structure/factory_arm/geared,6,200,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,shaft gauge,/obj/structure/workshop_machine/transmission/line_shaft/iron/gauge,4,120,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/steel/,steel line shaft,/obj/structure/workshop_machine/transmission/line_shaft/steel,3,80,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,treadwheel crane,/obj/structure/workshop_machine/shear_legs/crane,16,200,1,1,economy & production,70,0,0,8,null
 RECIPE: /material/iron/,steam crane,/obj/structure/workshop_machine/shear_legs/crane/steam,20,250,1,1,economy & production,0,0,0,8,null

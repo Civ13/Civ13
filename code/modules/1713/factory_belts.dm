@@ -54,6 +54,8 @@ var/global/list/factory_belt_moved = list()
 	var/tmp/obj/structure/factory_drive/drive = null // the powered drive that last ran this belt
 	var/assembly_type = /obj/item/factory_belt_assembly
 	var/belt_passes = 1 // belt steps per process tick; fast belts take two
+	var/belt_slot_speed = FACTORY_BELT_SPEED // slots an item may advance per step at full drive
+	var/takes_any_side = FALSE // a belt fed from in front as well (the bucket elevator)
 
 /obj/structure/factory_belt/New()
 	..()
@@ -308,7 +310,7 @@ var/global/list/factory_belt_moved = list()
 // back toward that side never takes it.
 /// Hands item I to the next belt, entering from from_dir. Returns TRUE when accepted.
 /obj/structure/factory_belt/proc/hand_to_belt(obj/item/I, obj/structure/factory_belt/next, from_dir)
-	if (next.dir == from_dir)
+	if (next.dir == from_dir && !next.takes_any_side)
 		return FALSE
 	if (next.belt_receive(I, from_dir))
 		cargo[FACTORY_BELT_SLOTS] = null
@@ -330,7 +332,9 @@ var/global/list/factory_belt_moved = list()
 	var/moved = FALSE
 	var/exit_blocked = FALSE
 	var/list/shifted = null
-	for (var/pass in 1 to FACTORY_BELT_SPEED)
+	// A shaft drive short of power runs its belts slower (factory_shaft.dm).
+	var/speed = drive ? drive.belt_slots(belt_slot_speed) : belt_slot_speed
+	for (var/pass in 1 to speed)
 		var/changed = FALSE
 		// Whatever is in front does not change during this belt's step, so a
 		// refused hand-off is not retried until the next step.
@@ -427,6 +431,7 @@ var/global/list/factory_belt_moved = list()
 	icon_state = "conveyor0"
 	w_class = ITEM_SIZE_LARGE
 	var/belt_type = /obj/structure/factory_belt
+	var/lay_backwards = FALSE // laid facing the one laying it (the bucket elevator's hopper)
 
 /obj/item/factory_belt_assembly/afterattack(atom/A, mob/user, proximity)
 	if (!proximity || user.incapacitated())
@@ -442,7 +447,7 @@ var/global/list/factory_belt_moved = list()
 		to_chat(user, SPAN_WARNING("There is already a belt there."))
 		return
 	var/obj/structure/factory_belt/B = new belt_type(T)
-	B.set_dir(travel)
+	B.set_dir(lay_backwards ? turn(travel, 180) : travel)
 	B.add_fingerprint(user)
 	qdel(src)
 
