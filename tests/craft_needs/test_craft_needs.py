@@ -73,11 +73,14 @@ class CraftNeeds(unittest.TestCase):
         self.assertTrue(NEEDS)
         for product, need in NEEDS.items():
             self.assertIn(product, products, product)
-            self.assertTrue({'tools', 'inputs'} <= set(need) <= {'tools', 'inputs', 'water', 'hold_inputs'}, product)
+            self.assertTrue({'tools', 'inputs'} <= set(need) <= {'tools', 'inputs', 'water', 'hold_inputs', 'metal_parts'}, product)
             self.assertTrue(need['tools'] or need['inputs'] or need.get('water'), product)
             if 'hold_inputs' in need:
                 self.assertIs(type(need['hold_inputs']), bool, product)
                 self.assertTrue(need['inputs'], product)
+            if 'metal_parts' in need:
+                self.assertIs(need['metal_parts'], True, product)
+                self.assertTrue(any(t.startswith('/obj/item/machine_part/') for t in need['inputs']), product)
             if 'water' in need:
                 self.assertIsInstance(need['water'], int, product)
                 self.assertGreater(need['water'], 0, product)
@@ -99,7 +102,7 @@ class CraftNeeds(unittest.TestCase):
     def test_loose_inputs_pay_whole_items(self):
         lines = SOURCE[SOURCE.index('/proc/craft_need_lines('):SOURCE.index('/proc/craft_needs_refusal(')]
         self.assertIn('ispath(input_type, /obj/item/stack)', lines)
-        self.assertIn('craft_need_items(input_type, amount, input_candidates)', lines)
+        self.assertIn('craft_need_items(input_type, amount, input_candidates, metal_parts)', lines)
         items = SOURCE[SOURCE.index('/proc/craft_need_items('):SOURCE.index('// One list(')]
         self.assertIn('found.len >= amount', items)
         self.assertIn('return null', items)

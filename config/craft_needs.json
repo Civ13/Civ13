@@ -389,5 +389,18 @@
     "inputs": {
       "/obj/item/dentures/porcelain": 1
     }
+  },
+  "/obj/item/weapon/material/hatchet/chainsaw": {
+    "tools": [
+      "wrench"
+    ],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 2,
+      "/obj/item/machine_part/spring": 1,
+      "/obj/item/machine_part/belt": 1
+    },
+    "metal_parts": true
   }
 }
