@@ -11,10 +11,16 @@
 	not_movable = TRUE
 	not_disassemblable = TRUE
 
-// TRUE when this spring gives oil on this land (continent_resources.dm). A
-// spring that does not runs dry and stays dry.
-/// Returns TRUE when the oil spring sits on oil-bearing land and can flow.
+// TRUE when the oil field under this spring still holds oil
+// (continent_resources.dm, land_oil_fields.dm). A spring over a spent field
+// runs dry until a field forms in its cell again. Nothing is judged while a
+// save or load is under way.
+/// Returns TRUE when the oil spring sits over a live oil field and can flow.
 /obj/structure/oil_spring/proc/flows()
+	if (persistence_admission_blocked())
+		return TRUE
+	if (land_oil_enabled())
+		land_oil_claim_spring(get_turf(src))
 	if (continent_land_oil_at(get_turf(src)))
 		return TRUE
 	if (counter > 0)
@@ -29,16 +35,17 @@
 /obj/structure/oil_spring/examine(mob/user, distance = -1)
 	. = ..()
 	if (!flows())
-		to_chat(user, SPAN_NOTICE("It has run dry for good. [continent_land_oil_text()]"))
+		to_chat(user, SPAN_NOTICE("It has run dry: the oil field under it is spent. [continent_land_oil_text()]"))
 
 /obj/structure/oil_spring/attackby(obj/item/O as obj, mob/living/user as mob)
 	if (!flows())
-		to_chat(user, SPAN_WARNING("\The [src] has run dry for good. [continent_land_oil_text()]"))
+		to_chat(user, SPAN_WARNING("\The [src] has run dry: the oil field under it is spent. [continent_land_oil_text()]"))
 		return
 	if (counter <= 0)
 		to_chat(user, "<span class='warning'>\The [src] is dry!</span>")
 		if (counter < 0)
 			counter = 0
+		refill() // a field that formed again here starts it filling
 		return
 
 	if (istype(O, /obj/item/weapon/reagent_containers))
@@ -54,7 +61,13 @@
 				to_chat(user, "<span class='warning'>\The [RG] has no room.</span>")
 				return
 			if (counter > 0)
-				RG.reagents.add_reagent("petroleum", min(free, 10))
+				var/take = min(free, 10)
+				if (land_oil_enabled())
+					take = land_oil_draw(get_turf(src), take) // land_oil_fields.dm
+				if (take <= 0)
+					to_chat(user, SPAN_WARNING("\The [src] gives no more oil: the field under it is spent."))
+					return
+				RG.reagents.add_reagent("petroleum", take)
 				user.visible_message("<span class='notice'>[user] fills \the [RG] using \the [src].</span>", "<span class='notice'>You fill \the [RG] using \the [src].</span>")
 				playsound(loc, 'sound/effects/watersplash.ogg', 100, TRUE)
 				user.setClickCooldown(20)
