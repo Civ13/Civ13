@@ -72,12 +72,12 @@
 	if (user in range(1,src))
 		// Pulling power is the vehicle load limit (axis.dm compares weight with
 		// it). Machines on a cable grid only get maxpower, so show both.
-		var/pull_factor = 2
+		var/pull = (locate(/obj/structure/vehicleparts/frame/car/aircraft) in loc) ? maxpower * 2 : vehicle_pull_power()
 		if (istype(src, /obj/structure/engine/external))
 			for(var/obj/structure/vehicleparts/frame/ship/S in loc)
-				pull_factor = 20
+				pull = maxpower * 20
 				break
-		to_chat(user, "<span class='notice'>Pulling power (vehicles): <b>[maxpower*pull_factor]</b>.</span>")
+		to_chat(user, "<span class='notice'>Pulling power (vehicles): <b>[pull]</b>.</span>")
 		to_chat(user, "<span class='notice'>Cable power output: <b>[power_text(maxpower)]</b>.</span>")
 		engine_torque_examine(user)
 /// Hook for turning the engine on. Does nothing by default.
@@ -159,6 +159,14 @@
 	if (isnull(power))
 		power = engine_rated_power()
 	return round(engine_peak_torque(power) * max(1, rated_rpm / LINE_SHAFT_RPM) * BELT_EFFICIENCY)
+
+// Pulling power on a land vehicle: twice its output, scaled by how far its
+// torque rises against a four-stroke gasoline engine's, so a diesel or a steam
+// engine hauls more for its power and a two-stroke a little less. Aircraft
+// pull by their propeller's power alone (axis/aircraft/engine_pull_power()).
+/// Returns the weight this engine can pull on a land vehicle.
+/obj/structure/engine/proc/vehicle_pull_power()
+	return round(maxpower * VEHICLE_PULL_FACTOR * torque_rise / VEHICLE_PULL_TORQUE_BASE)
 
 /// Tells user the engine's torque figures.
 /obj/structure/engine/proc/engine_torque_examine(mob/user)

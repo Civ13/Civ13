@@ -322,6 +322,12 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		return "\The [engine] struggles and stalls: the vehicle weighs [round(own)], more than the [round(maxpower)] its frame can carry. Lighten the load."
 	return null
 
+// The weight engine E pulls on this vehicle: torque-scaled on land
+// (vehicle_pull_power(), engines.dm).
+/// Returns the pulling power of engine E, by default this vehicle's engine.
+/obj/structure/vehicleparts/axis/proc/engine_pull_power(obj/structure/engine/E = engine)
+	return E ? E.vehicle_pull_power() : 0
+
 /// Returns TRUE when the engine exists, has fuel and can pull the vehicle's weight.
 /obj/structure/vehicleparts/axis/proc/check_engine()
 	if (!engine)
@@ -330,7 +336,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		engine.on = FALSE
 		return FALSE
 	var/weight = get_weight()
-	var/overload = engine_load_refusal(weight, engine.maxpower*2)
+	var/overload = engine_load_refusal(weight, engine_pull_power())
 	if (overload)
 		visible_message(SPAN_WARNING(overload))
 		return FALSE

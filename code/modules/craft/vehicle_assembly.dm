@@ -491,7 +491,7 @@
 	if (!S.refusal)
 		lines += S.turret_lines()
 	var/weight = get_weight()
-	var/carry = (engine && !ship) ? min(maxpower, engine.maxpower * 2) : maxpower
+	var/carry = (engine && !ship) ? min(maxpower, engine_pull_power()) : maxpower
 	lines += "It weighs [weight]; [engine ? "this axis and engine move" : "this axis carries"] up to [carry]."
 	if (weight > carry)
 		lines += "It is too heavy to move."

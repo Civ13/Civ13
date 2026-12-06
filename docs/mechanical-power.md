@@ -107,6 +107,40 @@ of the draw for a minute (`shaft_draw`, added to `process_power_output()`), so
 a combustion engine burns fuel for the work. The steel line shaft (3 steel,
 bearing; Factories) carries 40,000 Nm and an all-steel run turns 24 lengths.
 
+## Vehicle pull
+
+A land vehicle's engine pulls `vehicle_pull_power()`: output x 2 x
+`torque_rise` / 1.15, so a four-stroke gasoline engine pulls what it always did,
+a diesel about 17% more, a steam engine on a car frame 74% more and a
+two-stroke or Wankel about 9% less. `axis/engine_pull_power()` is used by the
+stall check, the build sheet and the design check; aircraft override it with
+plain output x 2 (a propeller pulls by power), ships and traction engines keep
+their own factors (20 and `TRACTION_PULL_FACTOR`).
+
+## Shaft and cable
+
+`code/modules/1713/shaft_electric.dm`, sprites in `icons/obj/transmission.dmi`.
+
+- **Dynamo** (`/obj/structure/civ_generator/dynamo`; 12 iron, shaft, 2
+  bearings, belt, 4 copper; Electricity, crafting 105, from map age 5). A
+  civ_generator cabled and switched on like the others, and a driven machine
+  only while switched on: its `field` (alt-click: 1, 2, 4, 10, 20 or 50 units,
+  0.5 to 25 kW) is its `drive_draw`, and it needs 100 Nm a unit. When the grid
+  settles its output it asks the drive at most once a minute (a real step, so
+  it wears the drive and bills belt-pulley engines) and gives the cable 80% of
+  the power it got: field x 0.5 kW x min(1, strength / draw) x 0.8.
+- **Electric motor** (`/obj/structure/workshop_machine/mover/electric_motor`;
+  10 iron, shaft, 2 bearings, 4 copper; Electricity, crafting 105). A mover:
+  cable it, fasten it and switch it on. Each time the drive asks, it reserves
+  its rating (alt-click: 1, 2, 5, 10 or 20 kW) with `draw_cable_power()`; while
+  the grid can spare it, it gives strength at 90% of its rating and
+  9549 x kW x 2 x 0.9 / 120 Nm (a 5 kW motor 716 Nm).
+- **Windmill pump** (`flood_pumps.dm`): a driven machine (draw 1, 300 Nm); in
+  a calm or braked, a drive beside it lifts as a moderate wind would.
+- **Printing press** (`production.dm`, `book_printing.dm`): a driven machine
+  (draw 1, 200 Nm); `machine_work_time()` scales the work of any anchored
+  structure with a draw by its drive's share, so each print speeds up.
+
 ## Transmission
 
 `code/modules/1713/transmission.dm`, sprites `icons/obj/transmission.dmi`

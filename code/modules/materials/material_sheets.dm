@@ -663,8 +663,10 @@
 
 /obj/item/stack/material/wood/proc/cut_logs(obj/item/tool, mob/living/human/user)
 	var/hatchet = istype(tool, /obj/item/weapon/material/hatchet)
-	var/cost = hatchet ? 2 : 1
-	var/planks = hatchet ? 1 : 4
+	// One log at a time. An axe splits it into two rough-hewn planks; a saw
+	// cuts four thinner boards from it.
+	var/cost = 1
+	var/planks = hatchet ? 2 : 4
 	if (!plank_making_allowed_or_warn(user))
 		return FALSE
 	var/atom/source_loc = loc

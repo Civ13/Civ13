@@ -437,6 +437,11 @@ RECIPE: /material/leather/,blue metal samurai armor,/obj/item/clothing/suit/armo
 RECIPE: /material/leather/,black metal samurai armor,/obj/item/clothing/suit/armor/samurai/warrior/black,1,130,0,1,armor,0,16,21,8,null
 RECIPE: /material/leather/,kote bracer gauntlets,/obj/item/clothing/gloves/gauntlets/kote,1,130,0,1,armor,0,16,21,8,null
 RECIPE: /material/leather/,tsuranuki shinguard boots,/obj/item/clothing/shoes/tsuranuki,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,early chainmail,/obj/item/clothing/suit/armor/ancient/chainmail,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,chainmail,/obj/item/clothing/suit/armor/medieval/chainmail,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,hauberk,/obj/item/clothing/suit/armor/medieval/hauberk,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,emirate armor,/obj/item/clothing/suit/armor/medieval/emirate,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,mail coif,/obj/item/clothing/head/helmet/medieval/coif,1,150,0,1,armor,0,16,21,8,null
 
 RECIPE: /material/leather/,khepresh war crown,/obj/item/clothing/head/helmet/khepresh,2,90,0,1,armor,0,16,22,8,null
 
@@ -2445,7 +2450,10 @@ RECIPE: /material/steel/,petroleum refinery,/obj/structure/refinery,22,230,1,1,p
 RECIPE: /material/steel/,coal liquefaction plant,/obj/structure/coal_liquefaction,30,300,1,1,production,110,0,0,8,null
 RECIPE: /material/steel/,biofuel refinery,/obj/structure/refinery/biofuel,18,200,1,1,production,115,0,0,8,null
 RECIPE: /material/steel/,offshore survey kit,/obj/item/weapon/offshore_survey_kit,2,80,0,1,production,90,0,0,8,null
+RECIPE: /material/steel/,rotary drilling rig,/obj/structure/oil_derrick/rotary,20,300,1,1,production,90,0,0,8,null
+RECIPE: /material/steel/,pump jack,/obj/structure/oilwell/pump_jack,15,270,1,1,production,90,0,0,8,null
 RECIPE: /material/iron/,prospector's kit,/obj/item/weapon/prospector_kit,2,80,0,1,production,90,0,0,8,null
+RECIPE: /material/steel/,seismic survey set,/obj/item/weapon/seismic_survey_set,3,120,0,1,production,90,0,0,8,null
 RECIPE: /material/steel/,offshore platform kit,/obj/item/weapon/bridge_span/offshore,24,220,0,1,production,110,0,0,8,null
 RECIPE: /material/steel/,offshore oil tank,/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore,12,120,0,1,production,100,0,0,8,null
 RECIPE: /material/steel/,offshore drilling rig,/obj/structure/oilwell/offshore,45,400,1,1,production,120,0,0,8,null
@@ -3691,6 +3699,8 @@ RECIPE: /material/copper/,copper pipe,/obj/structure/fluid_pipe/plain,1,40,1,1,p
 RECIPE: /material/copper/,copper tank,/obj/structure/fluid_tank/plain,10,150,1,1,plumbing,0,0,0,8,copper
 RECIPE: /material/wood/,utility pole,/obj/structure/power_point/pole,6,100,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,waterwheel generator,/obj/structure/civ_generator/waterwheel,15,200,1,1,none,105,0,0,8,null
+RECIPE: /material/iron/,dynamo,/obj/structure/civ_generator/dynamo,12,200,1,1,none,105,0,0,8,null
+RECIPE: /material/iron/,electric motor,/obj/structure/workshop_machine/mover/electric_motor,10,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,shipping container,/obj/structure/closet/crate/shipping_container,25,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,forklift,/obj/structure/vehicle/motorcycle/forklift,30,400,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,container crane,/obj/structure/container_crane,40,500,1,1,construction,105,0,0,8,null

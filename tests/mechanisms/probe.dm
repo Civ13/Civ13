@@ -504,6 +504,34 @@ var/mechanisms_runtime = null
 	engine.last_burn = world.time - 1200
 	engine.burn()
 	mechanisms_assert(abs(engine.fuel - 3) < 0.01, "engine_burns_a_minute_a_minute")
+	// Shaft and cable (shaft_electric.dm): a switched-on dynamo beside the
+	// engine draws its field from the drive and makes four fifths of it; a
+	// driven printing press prints faster; an electric motor's figures.
+	var/obj/structure/civ_generator/dynamo/dyn = new(locate(12, 4, 2))
+	mechanisms_assert(dyn.drive_draw == 0 && dyn.rated_output() == 0, "dynamo_off_draws_nothing")
+	dyn.enabled = TRUE
+	dyn.sync_draw()
+	mechanisms_assert(dyn.drive_draw == 4 && dyn.drive_min_torque() == 400 && dyn.rated_output() == 1.6, "dynamo_turns_shaft_power_to_cable")
+	dyn.field = 50
+	dyn.sync_draw()
+	var/big_output = dyn.rated_output()
+	mechanisms_assert(big_output > 0 && big_output < 20, "big_field_shares_the_drive")
+	dyn.enabled = FALSE
+	dyn.sync_draw()
+	qdel(dyn)
+	var/obj/structure/printingpress/press = new(locate(14, 4, 2))
+	mechanisms_assert(machine_work_time(press, 100) < 100, "driven_press_prints_faster")
+	qdel(press)
+	var/obj/structure/workshop_machine/mover/electric_motor/motor = new(locate(16, 12, 2))
+	mechanisms_assert(findtext(motor.idle_reason(), "switched off") && motor.current_torque() == 0, "motor_off_turns_nothing")
+	motor.on = TRUE
+	mechanisms_assert(findtext(motor.idle_reason(), "No cable"), "motor_needs_a_cable")
+	qdel(motor)
+	var/obj/structure/workshop_machine/mover/electric_motor/probe_live/live_motor = new(locate(16, 12, 2))
+	mechanisms_assert(live_motor.current_torque() == round(9549 * 5 * 2 * 0.9 / LINE_SHAFT_RPM) && live_motor.current_capacity() == 9, "motor_figures")
+	qdel(live_motor)
+	for (var/state in list("dynamo", "dynamo_on", "electric_motor", "electric_motor_on"))
+		mechanisms_assert(state in icon_states('icons/obj/transmission.dmi'), "icon_[state]")
 	// Stoking with wood must not runtime on a machine with no ash account.
 	var/obj/structure/workshop_machine/trip_hammer/steam/hammer = new(locate(15, 3, 2))
 	var/obj/item/stack/material/wood/hammer_logs = new(locate(13, 4, 2), 2)
@@ -566,6 +594,10 @@ var/mechanisms_runtime = null
 	var/list/states = icon_states('icons/obj/mechanisms.dmi')
 	for (var/state in list("lever", "lever_pulled", "pull_cord", "pull_cord_pulled", "pressure_plate", "pressure_plate_pressed", "rock_drop", "rock_drop_empty", "pulley"))
 		mechanisms_assert(state in states, "icon_[state]")
+
+// A motor the probe treats as fed, to read its figures without a cable grid.
+/obj/structure/workshop_machine/mover/electric_motor/probe_live/idle_reason()
+	return null
 
 /world/New()
 	OpenPort("none")

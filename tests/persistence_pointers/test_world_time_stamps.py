@@ -34,6 +34,7 @@ REVIEWED = {
     'next_wail': 'declared var/tmp on air-raid sirens (civil_defence.dm), so never saved',
     'next_steam_whistle': 'declared var/tmp on locomotives (train_stations.dm), so never saved',
     'shaft_draw_until': 'declared var/tmp on engines (engines.dm), so never saved',
+    'shaft_next_check': 'declared var/tmp on dynamos (shaft_electric.dm), so never saved',
     'next_sprint_collision': 'declared var/tmp on humans (sprint.dm), so never saved',
     'next_door_chime': 'declared var/tmp on doors (door_features.dm), so never saved',
     'curare_weaken_until': 'declared var/tmp on humans (poisons.dm), so never saved',

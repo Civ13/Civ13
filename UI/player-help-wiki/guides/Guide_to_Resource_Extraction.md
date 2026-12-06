@@ -187,11 +187,29 @@ Use a **stone crusher** (Resource Processing) or **powered stamp mill** (Electri
 
 ## Petroleum wells
 
-Wooden oil wells must sit on an oil spring. Use a barrel on the well to load it; click a loaded well to remove the barrel, or an empty well to connect a nearby barrel. Extraction runs when the spring and contained barrel are valid. The well does not fill unrelated barrels on the ground. Unloading or destroying the well returns its barrel. Saving retains the barrel and petroleum; check the barrel connection after loading before collecting output. A well pumps 20 units of petroleum every two minutes, which is enough to keep one refinery working, so it fills a wood barrel in about 25 minutes.
+Wooden oil wells must sit on an oil spring or a drilled wellhead. Use a barrel on the well to load it; click a loaded well to remove the barrel, or an empty well to connect a nearby barrel. Extraction runs when the spring and contained barrel are valid. The well does not fill unrelated barrels on the ground. Unloading or destroying the well returns its barrel. Saving retains the barrel and petroleum; check the barrel connection after loading before collecting output. A well pumps 20 units of petroleum every two minutes, which is enough to keep one refinery working, so it fills a wood barrel in about 25 minutes.
 
 On the continents, springs and wells draw on **oil fields** hidden under the land. Each field covers a patch of ground about eight tiles square, and every spring and well on that patch shares it. Fields are most common and richest under **desert ground** (desert sand or dust), above all in **Africa**. Elsewhere they are fewer and thinner, and grassland, forest and snow seldom hold any. A field holds **10,000 units per level of richness** (thin, good or rich), so a good field keeps one wooden well pumping for about 33 hours.
 
-When a field is pumped dry, its springs stop and a well over it stops. Oil doesn't run out for good, though: a new field forms some distance away on the same kind of ground, and spent ground fills again after about four days. Examine a well to see how rich its field is and how much oil is left, or examine a spring to see whether it still flows. Lands across the sea keep their springs. Offshore rigs work on every continent.
+When a field is pumped dry, its springs stop and a well over it stops. Oil doesn't run out for good, though: a new field forms some distance away on the same kind of ground, and spent ground fills again after about four days. Find the new field and drill a well into it, as below. Examine a well to see how rich its field is and how much oil is left, or examine a spring to see whether it still flows. Lands across the sea keep their springs. Offshore rigs work on every continent.
+
+### Finding oil
+
+- **Seeps:** examine open ground. Over good and rich fields some tiles show dark, oily stains seeping up through the ground. A seep always marks a real field.
+- **Prospector's kit** (Steam Power; 2 iron, a shaft and leather): use it in hand on open natural ground. After about 20 seconds of augering it tells you how rich the field under you is, how much oil it has left, and which way the best field within about 24 tiles lies.
+- **Seismic survey set** (Electricity; 3 steel, 2 copper and two springs, wrench): use it in hand on open natural ground. After about 30 seconds of recording it lists up to eight fields within about 24 tiles, richest and nearest first, with the direction to each and a tile near its centre.
+
+### Drilling a new well
+
+1. Build a **cable-tool derrick** (Steam Power; 30 soft wood planks, a drive belt and a shaft, hammer) on open natural ground over a field.
+2. Work its spring pole by hand. Each stroke takes five seconds, and a full bore takes about 30 minutes of strokes. A prime mover driving the derrick bores faster. Progress is kept if you stop.
+3. When the bore is done over a field, it leaves a **wellhead**. Wells and buckets use a wellhead just like a spring. If there is no field below, you get a dry hole.
+4. Take the derrick down with a hammer and build a wooden oil well or pump jack on the wellhead.
+
+Striking a **rich** field with an uncased bore causes a **gusher**: oil sprays for about a minute, 1,000 units of the field are lost, oil covers the tiles around it, and a flame within two tiles sets it alight. Keep fire away from a drilling site.
+
+- **Rotary drilling rig** (Combustion; 20 steel, a gear set, a shaft and two bearings, all metal, wrench): bores three times as fast as the derrick. Use 5 steel sheets on it to run casing down the bore, so a rich strike does not gush.
+- **Pump jack** (Combustion; 15 steel, a gear set, a shaft and a bearing, all metal, wrench): a well for a wellhead or spring that pumps 30 units a batch (about 900 an hour). It needs 2 cable power and pumps nothing without it. Examine it to see whether it has power. Take it down with a hammer for steel.
 
 ## Offshore drilling rigs
 

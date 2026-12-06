@@ -118,6 +118,11 @@ var/global/list/machine_precision_types = list(
 			/obj/structure/oilwell = list(
 				"shaft" = list(/obj/item/machine_part/shaft, "wood"),
 				"bearing" = list(/obj/item/machine_part/bearing, "wood")),
+			// The pump jack is built from steel parts (craft_needs.json), so it keeps them.
+			/obj/structure/oilwell/pump_jack = list(
+				"gears" = list(/obj/item/machine_part/gear, "steel"),
+				"shaft" = list(/obj/item/machine_part/shaft, "steel"),
+				"bearing" = list(/obj/item/machine_part/bearing, "steel")),
 			// An offshore rig draws on its own field and power (offshore_rig.dm): no pump parts.
 			/obj/structure/oilwell/offshore = 0)
 	return late
@@ -336,6 +341,10 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 		. = min(., machine_slot_performance(M, slot))
 
 /proc/machine_work_time(obj/M, time)
+	var/obj/structure/S = M
+	// A driven machine (a printing press) also works at its drive's pace.
+	if (istype(S) && S.drive_draw > 0 && S.anchored && isturf(S.loc))
+		time = max(5, round(time * mechanical_drive_factor(S)))
 	return time / max(PART_PERFORMANCE_MIN, machine_performance(M))
 
 // The first worn-out slot, or null.
