@@ -30,3 +30,24 @@ scale armour is many small plates laced together, so it is built that way.
   hair-pipe armour hide-tier padding (0.2, torso only).
 
 Tests: `tests/armour_parts`.
+
+## Mail
+
+Mail is riveted by hand from forged parts, with a hammer:
+
+| Part | Anvil cost | Research |
+| --- | --- | --- |
+| Iron mail rings | 3 iron | bronze weapons (as early chainmail) |
+| Steel mail rings | 3 steel | mail and plate |
+| Bronze / iron rivets | 1 bronze / 1 iron | bronze weapons |
+| Steel rivets | 1 steel | mail and plate |
+
+| Piece | Rings | Rivets |
+| --- | --- | --- |
+| Early chainmail, chainmail, mail coif | 3 | 1 |
+| Hauberk | 4 | 1 |
+| Emirate armour | 4 | 2 |
+
+Each row also takes one leather for the edging. A mail piece takes the tier
+of the weakest rings in it (iron or steel), so steel rings make steel mail.
+Rivets are a shared part for later riveted armour.

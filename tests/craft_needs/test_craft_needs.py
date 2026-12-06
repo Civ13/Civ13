@@ -39,6 +39,8 @@ LOOSE_INPUTS = {
     '/obj/item/dentures/porcelain': 'code/modules/1713/dentistry.dm',
     '/obj/item/armor_part/lames/leather': 'code/game/objects/structures/blacksmithing/armour_parts.dm',
     '/obj/item/armor_part/lames/metal': 'code/game/objects/structures/blacksmithing/armour_parts.dm',
+    '/obj/item/armor_part/rings': 'code/game/objects/structures/blacksmithing/armour_parts.dm',
+    '/obj/item/armor_part/rivets': 'code/game/objects/structures/blacksmithing/armour_parts.dm',
     '/obj/item/weapon/reagent_containers/food/snacks/animalfat':
         'code/modules/reagents/reagent_containers/food/snacks/meat.dm',
     '/obj/item/machine_part/gear': 'code/modules/materials/machine_parts.dm',

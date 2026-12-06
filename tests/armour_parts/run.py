@@ -1,4 +1,4 @@
-"""Armour parts: lamellar laced by hand from lames, with lacing.
+"""Armour parts: lamellar laced by hand from lames, mail riveted from rings.
 
 Compiles the production game with normal startup disabled and checks, on a
 synthetic 6x4x1 world, the leather and metal lamellar craft needs, the lacing
@@ -22,6 +22,8 @@ CONTROLS = {
                       '\tC.armor_tier = tier\n', '', 'FAIL:'),
     'no-lacing-need': ('code/game/objects/items/stacks/craft_needs.dm',
                        '\tif (spec["lacing"])\n', '\tif (FALSE)\n', 'FAIL:'),
+    'mail-no-tier': ('code/game/objects/structures/blacksmithing/armour_parts.dm',
+                     '\t\tif (ARMOR_FAMILY_MAIL)\n\t\t\tkind = /obj/item/armor_part/rings\n', '', 'FAIL:'),
     'parts-ignored': ('code/game/objects/crafting_quality.dm',
                       '\t\t\tqualities += record[2]\n', '', 'FAIL:'),
 }
