@@ -393,6 +393,21 @@ if bowyer_rows:
         add('Bowyer '+name.lower(),'Bowyer',inputs,[(result,1)],bowyer_path,bowyer_line,f"Bowyer's bench; {stave} stave units of logs, hardwood, bamboo or sawn planks and one bowstring of sinew, catgut, flax or hemp yarn"+(f", plus {bone} bone and {sinew} sinew for the backing" if int(bone) else '')+f"; {100+15*int(stave)} ticks; output beside the bench. The stave, string and backing set the draw: a harder draw adds arrow damage and draws slower. Hand recipes remain available.", 'bowyer_recipes commit_bow')
 elif bowyer:
     issues.append(dict(file=bowyer_path,line=1,reason="Bowyer's bench recipe table changed; inspect atlas extraction",raw='bowyer_recipes'))
+joiner_path='code/game/objects/structures/blacksmithing/joiner.dm'
+joiner=uncomment(files.get(joiner_path,''))
+joiner_base=re.search(r'#define JOINER_BASE_TICKS (\d+)',joiner)
+joiner_per=re.search(r'#define JOINER_TICKS_PER_STOCK (\d+)',joiner)
+if joiner_base and joiner_per and 'proc/joiner_titles()' in joiner:
+    joiner_line=joiner[:joiner.find('proc/joiner_titles()')].count('\n')+1
+    for title,spec in joinery.items():
+        if not title.startswith('joinery: ') or not spec.get('component_type'):
+            continue
+        piece=title[len('joinery: '):]
+        stock_name='wood planks' if spec['stock_type']=='/obj/item/stack/material/woodplank' else 'wood logs'
+        ticks=int(joiner_base[1])+int(joiner_per[1])*int(spec['stock_cost'])
+        add("Joiner's bench "+piece.lower(),"Joiner's bench",[(spec['stock_type'],int(spec['stock_cost'])),(spec['component_type'],int(spec['component_cost']))],[(spec['result_type'],1)],joiner_path,joiner_line,f"Joiner's bench; {spec['stock_cost']} {stock_name} and {spec['component_cost']} wooden dowel set(s) loaded; chisel and hammer or mallet equipped or at your feet; {ticks} ticks; built on the joiner's tile. Hand joinery remains available.",'joiner_titles commit_piece')
+elif joiner:
+    issues.append(dict(file=joiner_path,line=1,reason="Joiner's bench changed; inspect atlas extraction",raw='joiner_titles'))
 foundry_line=dedicated.find('/obj/structure/component_workbench/toolsmith/foundry')
 foundry_age=re.search(r'#define FOUNDRY_MIN_AGE (\d+)',dedicated)
 if foundry_line>=0 and foundry_age and toolsmith_rows and metals and 'crafting_node_allowed(H, "machined_tools")' in dedicated:
