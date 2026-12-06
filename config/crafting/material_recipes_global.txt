@@ -437,6 +437,11 @@ RECIPE: /material/leather/,blue metal samurai armor,/obj/item/clothing/suit/armo
 RECIPE: /material/leather/,black metal samurai armor,/obj/item/clothing/suit/armor/samurai/warrior/black,1,130,0,1,armor,0,16,21,8,null
 RECIPE: /material/leather/,kote bracer gauntlets,/obj/item/clothing/gloves/gauntlets/kote,1,130,0,1,armor,0,16,21,8,null
 RECIPE: /material/leather/,tsuranuki shinguard boots,/obj/item/clothing/shoes/tsuranuki,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,early chainmail,/obj/item/clothing/suit/armor/ancient/chainmail,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,chainmail,/obj/item/clothing/suit/armor/medieval/chainmail,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,hauberk,/obj/item/clothing/suit/armor/medieval/hauberk,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,emirate armor,/obj/item/clothing/suit/armor/medieval/emirate,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,mail coif,/obj/item/clothing/head/helmet/medieval/coif,1,150,0,1,armor,0,16,21,8,null
 
 RECIPE: /material/leather/,khepresh war crown,/obj/item/clothing/head/helmet/khepresh,2,90,0,1,armor,0,16,22,8,null
 

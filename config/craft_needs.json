@@ -927,5 +927,50 @@
       "/obj/item/machine_part/belt": 1,
       "/obj/item/machine_part/shaft": 1
     }
+  },
+  "/obj/item/clothing/suit/armor/ancient/chainmail": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/armor_part/rings": 3,
+      "/obj/item/armor_part/rivets": 1
+    }
+  },
+  "/obj/item/clothing/suit/armor/medieval/chainmail": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/armor_part/rings": 3,
+      "/obj/item/armor_part/rivets": 1
+    }
+  },
+  "/obj/item/clothing/suit/armor/medieval/hauberk": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/armor_part/rings": 4,
+      "/obj/item/armor_part/rivets": 1
+    }
+  },
+  "/obj/item/clothing/suit/armor/medieval/emirate": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/armor_part/rings": 4,
+      "/obj/item/armor_part/rivets": 2
+    }
+  },
+  "/obj/item/clothing/head/helmet/medieval/coif": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/armor_part/rings": 3,
+      "/obj/item/armor_part/rivets": 1
+    }
   }
 }
