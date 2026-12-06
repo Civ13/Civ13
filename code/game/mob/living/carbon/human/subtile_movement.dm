@@ -773,6 +773,46 @@
 			return FALSE
 	return TRUE
 
+// Walking straight into a tree trunk slips sideways around it instead of
+// stopping dead, so trees never wall off a path. Only trunks the next pulse
+// would actually touch count (tree trunks block a small box, see
+// fit_trunk_bounds in wild.dm). The body steps toward the side of the trunk
+// its centre is already on; if that side is blocked it tries the other.
+// Native collision still decides each try. Only the tiles the next pulse
+// would cover are read, so this stays cheap on every pulse.
+/// Returns sideways slide offsets that carry this body around a tree trunk ahead in direction, or an empty list.
+/mob/living/human/proc/human_subtile_trunk_slides(direction)
+	. = list()
+	if (!direction || (direction & (direction - 1)) || !isturf(loc))
+		return .
+	var/vertical = direction & (NORTH | SOUTH)
+	var/list/ll = human_subtile_ll()
+	var/bx = ll[1] * 32 + ll[3]
+	var/by = ll[2] * 32 + ll[4]
+	var/nx = bx + ((direction & EAST) ? 2 : (direction & WEST) ? -2 : 0)
+	var/ny = by + ((direction & NORTH) ? 2 : (direction & SOUTH) ? -2 : 0)
+	var/ntx = round(nx / 32)
+	var/nty = round(ny / 32)
+	var/trunk_centre = null
+	for (var/turf/T in human_subtile_cover(ntx, nty, nx - ntx * 32, ny - nty * 32))
+		for (var/obj/structure/wild/W in T)
+			if (!W.trunk_fitted || !W.density)
+				continue
+			var/wx = W.x * 32 + W.bound_x
+			var/wy = W.y * 32 + W.bound_y
+			if (nx < wx + W.bound_width && nx + 32 > wx && ny < wy + W.bound_height && ny + 32 > wy)
+				trunk_centre = vertical ? wx + W.bound_width / 2 : wy + W.bound_height / 2
+				break
+		if (!isnull(trunk_centre))
+			break
+	if (isnull(trunk_centre))
+		return .
+	var/body_centre = (vertical ? bx : by) + 16
+	var/first = (body_centre < trunk_centre) ? -2 : 2
+	. += list(vertical ? list(first, 0) : list(0, first))
+	. += list(vertical ? list(-first, 0) : list(0, -first))
+	return .
+
 // Graal-style sliding for a blocked free or held slide. Diagonals slide along
 // a wall on either axis. A straight move that clips a corner shifts sideways
 // toward the open tile ahead (a doorway), or to the nearer alignment when
@@ -1322,6 +1362,8 @@
 			var/list/nudge = actor.human_subtile_pass_nudge(direction)
 			if (nudge)
 				attempts.Insert(1, list(list(main_dx + nudge[1], main_dy + nudge[2])))
+			// A tree trunk ahead: step around it before any corner slide.
+			attempts += actor.human_subtile_trunk_slides(direction)
 			attempts += actor.human_subtile_slide_attempts(direction)
 		var/moved_pulse = FALSE
 		var/stop = FALSE

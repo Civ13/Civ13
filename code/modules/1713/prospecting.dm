@@ -101,5 +101,58 @@
 		text += " Nothing better lies within about [PROSPECT_RANGE * 8] tiles."
 	return text
 
+// Seismic survey set (Electricity; plan PR 5): geophones and a recorder map
+// every field within three cells of the user in one go, with where each lies.
+/obj/item/weapon/seismic_survey_set
+	name = "seismic survey set"
+	desc = "Geophones, cable and a recording drum. Set it up on open ground to map the oil fields for about 24 tiles around."
+	icon = 'icons/obj/seismic_survey_set.dmi'
+	icon_state = "seismic_survey_set"
+	w_class = ITEM_SIZE_NORMAL
+	var/tmp/surveying = FALSE
+
+/obj/item/weapon/seismic_survey_set/attack_self(mob/H)
+	var/turf/T = get_turf(H)
+	if (!T || !H || loc != H || surveying)
+		return
+	if (!land_oil_enabled())
+		to_chat(H, SPAN_NOTICE("The springs of this land never run dry. There is nothing to survey for."))
+		return
+	if (land_oil_ground_class(T) <= 0)
+		to_chat(H, SPAN_WARNING("You need open natural ground to plant the geophones."))
+		return
+	H.visible_message(SPAN_NOTICE("[H] plants geophones and starts a seismic survey."), SPAN_NOTICE("You plant the geophones and start recording."))
+	surveying = TRUE
+	var/done = do_after(H, PROSPECT_TIME * 1.5, T)
+	surveying = FALSE
+	if (!done || loc != H)
+		return
+	to_chat(H, SPAN_NOTICE(seismic_survey_report(T)))
+
+/// Returns the seismic survey report of every field within range of T, richest and nearest first.
+/proc/seismic_survey_report(turf/T)
+	var/cx = land_oil_cell(T.x)
+	var/cy = land_oil_cell(T.y)
+	var/list/found = list()
+	for (var/dx = -PROSPECT_RANGE, dx <= PROSPECT_RANGE, dx++)
+		for (var/dy = -PROSPECT_RANGE, dy <= PROSPECT_RANGE, dy++)
+			var/r = land_oil_cell_richness(cx + dx, cy + dy)
+			if (r)
+				found += list(list(r, max(abs(dx), abs(dy)), cx + dx, cy + dy))
+	if (!found.len)
+		return "Survey at [T.x], [T.y]: no oil fields within about [PROSPECT_RANGE * 8] tiles."
+	var/list/lines = list()
+	while (found.len && lines.len < 8)
+		var/list/best = null
+		for (var/list/F in found)
+			if (!best || F[1] > best[1] || (F[1] == best[1] && F[2] < best[2]))
+				best = F
+		found -= list(best)
+		var/fx = 1 + best[3] * 8 + 3
+		var/fy = 1 + best[4] * 8 + 3
+		var/dir = (best[3] > cx ? EAST : (best[3] < cx ? WEST : 0)) | (best[4] > cy ? NORTH : (best[4] < cy ? SOUTH : 0))
+		lines += "a [land_oil_richness_word(best[1])] field [dir ? "about [best[2] * 8] tiles [dir2text(dir)], " : "under you, "]near [fx], [fy]"
+	return "Survey at [T.x], [T.y]: [english_list(lines, and_text = "; ", comma_text = "; ")]."
+
 #undef PROSPECT_TIME
 #undef PROSPECT_RANGE

@@ -47,21 +47,20 @@ reuse is confirmed by Civ13 source, not by the video.
 
 | Action | Paid input -> output | Base wait, divided by strength |
 |---|---|---|
-| Cut workable piece | 1 log -> 1 small piece + 1 bark | 120 ds |
+| Cut workable piece | 1 log -> 3 small pieces + 1 bark | 120 ds |
 | Whittle wedge | 1 small piece -> 1 wooden wedge | 120 ds |
 | Whittle mallet | 5 small pieces -> existing wooden mallet | 240 ds |
-| Hammer/wedge split | 2 logs -> 1 crude plank + 2 bark | 180 ds |
+| Hammer/wedge split | 1 log -> 2 crude planks + 1 bark | 180 ds |
 | Sharp non-wood tool flatten | 1 crude plank -> 1 finished plank | 60 ds |
 
-These are game abstractions, not measured historical production. One usable small
-piece per log is deliberately conservative; it avoids introducing fractional log
-units or producing multiple items that generic flammable-fuel fallbacks could
-value above the original log. No offcut item is created. The mallet costs the
-same five-log input equivalent as existing wooden-hammer crafting. Bark is paid
-once per original log, never again when whittling a piece or flattening a plank.
+These are game abstractions, not measured historical production. A log is big:
+it splits into three small workable pieces, so the mallet's five pieces take two
+logs (one piece left over). No offcut item is created. Bark is paid once per
+original log, never again when whittling a piece or flattening a plank.
 
-The split yield matches the existing ordinary axe conversion's two logs per
-finished plank. The split and flatten steps take 180 + 60 ds of work. The
+Since 2026-12-06 smaller components give more per log: the split yield matches
+the ordinary axe conversion, one log to two planks (it was two logs to one), and
+a hand saw still cuts four planks from a log. The split and flatten steps take 180 + 60 ds of work. The
 ordinary axe cut takes 80 ds. The integrated
 sawmill checkpoint `d3c33c561fdcb3e85a581482b43f8668d4789306` supplies one finished
 plank per log at the primitive station, with its 20-ds cut and station advantage.
@@ -83,11 +82,11 @@ The wedge and mallet can be made without an axe or finished planks: stocked rock
 -> flint -> sharpen against rock (20% success per strike), actual timber -> logs
 -> wood pieces -> whittle tools. The existing generic plant-damage path permits
 sharp flint to expose logs, although it is not timed native harvesting evidence.
-One wedge, one mallet and the first crude plank require eight logs in this
+One wedge, one mallet and the first two crude planks require three logs in this
 whittled-mallet route; the same sharpened flint can flatten it into a finished plank
 for the existing handle recipe. This removes the branch/axe requirement from this
 new route. Whittling itself never waits for finished planks. With the mug and fire,
-the conservative whittled-mallet route spends thirteen logs before its first
+the whittled-mallet route spends about eight logs before its first
 potential boiled drink; actual gathering, travel and dehydration timing are unknown.
 
 Actual flint-bearing rock, timber and a safe route remain map-dependent. The Gaia

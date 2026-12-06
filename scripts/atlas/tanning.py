@@ -130,7 +130,7 @@ def add_tanning(files, add, records, variants):
            'One bark and 10 water become 10 tannin in that vessel; a full vessel works because liquid volume is unchanged.',
            'Or hold the bark and click a nearby open container or unlocked barrel. Wood mugs and other open liquid containers work; sealed or inaccessible holders do not. This is an explicit paid interaction, not a splash.'),
           ['Accessible liquid container'], step_reference=('tree bark', BARK))
-    for tool, cost, planks in [('hatchet', 2, 1), ('saw', 1, 4)]:
+    for tool, cost, planks in [('hatchet', 1, 2), ('saw', 1, 4)]:
         route('Cut logs with a '+tool+' for bark', [(STACK+'wood', cost)],
               [(STACK+'woodplank', planks), (BARK, cost)], LOGS, '/obj/item/stack/material/wood/proc/cut_logs(',
               (f'Use a held {tool} on nearby logs and finish cutting; {cost} log units yield {planks} plank units and {cost} bark pieces.',
