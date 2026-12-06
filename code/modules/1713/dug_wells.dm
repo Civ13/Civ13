@@ -261,7 +261,7 @@
 /// Returns the reason the well cannot be dug deeper, or null when it can.
 /obj/structure/sink/proc/dug_deepen_problem()
 	if (!dug_depth)
-		return "\The [src] is fed by a spring: digging will not better it."
+		return "\The [src] is fed by a spring and can't be deepened. For a deeper well, dig a waterhole on bare ground and line it with timber or stone."
 	if (dug_depth >= dug_max_depth())
 		if (dug_max_depth() < WELL_DEPTH_STONE)
 			return "The sides will not stand any deeper. Line it with [dug_max_depth() < WELL_DEPTH_TIMBER ? "timber or stone" : "stone"] first."
@@ -463,7 +463,7 @@
 		if (dug_depth)
 			dug_dig(user, O)
 		else
-			to_chat(user, SPAN_WARNING("A shovel will not shift the lining. Break it up with a hammer."))
+			to_chat(user, SPAN_WARNING(dug_deepen_problem()))
 		return
 	var/obj/structure/well_fitting/F = well_fitting()
 	var/obj/item/stack/material/hairlesshide/H = O
