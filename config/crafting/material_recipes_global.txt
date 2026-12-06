@@ -2449,6 +2449,9 @@ RECIPE: /material/steel/,offshore oil tank,/obj/item/weapon/reagent_containers/g
 RECIPE: /material/steel/,offshore drilling rig,/obj/structure/oilwell/offshore,45,400,1,1,production,120,0,0,8,null
 
 RECIPE: /material/steel/,steam engine,/obj/structure/engine/external/steam,15,250,1,1,production,95,0,0,8,null
+RECIPE: /material/iron/,fire-tube boiler,/obj/structure/steam_boiler,20,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,water-tube boiler,/obj/structure/steam_boiler/water_tube,20,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,steam condenser,/obj/structure/steam_condenser,10,200,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,conveyor belt,/obj/item/conveyor_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,conveyor switch,/obj/item/conveyor_switch_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,factory belt,/obj/item/factory_belt_assembly,4,150,1,1,production,95,0,0,8,null
