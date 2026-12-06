@@ -107,6 +107,7 @@
 		H.status_flags |= GODMODE
 	else
 		H.status_flags &= ~GODMODE
+	barracks_safe_room_pacify(H, B) // barracks_safe_rooms.dm
 
 // -- the deployment gate, status board and leaderboards --------------------------
 
