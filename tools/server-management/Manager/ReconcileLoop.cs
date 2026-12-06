@@ -48,12 +48,19 @@ public sealed class ReconcileLoop(IHostRunner runner, IClock clock, string state
         var seen = findings.Select(f => (f.Region, f.Id)).ToHashSet();
         // A failed diagnose says nothing about the other findings: keep them untouched. A finding that is
         // really gone keeps its history for the cool-down window; one that failed, timed out or escalated
-        // keeps it until an operator acks, so a failing heal runs at most its bound, ever.
+        // after an automatic action keeps it until an operator acks, so a failing heal runs at most its bound,
+        // ever. An escalation the manager never acted on (T9, P17 and other no-fix rows) bounds nothing, so it
+        // clears by itself once the finding has stayed gone for the cool-down.
         foreach (var (key, h) in observed ? history.ToList() : []) {
             if (seen.Contains(key)) continue;
             h.GoneAt ??= now;
+            if (now - h.GoneAt.Value < CoolDown) continue;
+            if (NeverActed(h) && escalatedSince.Remove(key)) {
+                escalatedStep.Remove(key);
+                journal.Append(new JournalLine(now, key.Region, key.Id, "", "cleared", null, null, "gone for " + CoolDown.TotalMinutes + " min with no automatic action"));
+            }
             var sticky = h.Failures > 0 || h.TimedOut || escalatedSince.ContainsKey(key);
-            if (!sticky && now - h.GoneAt.Value >= CoolDown) history.Remove(key);
+            if (!sticky) history.Remove(key);
         }
         var regions = new Dictionary<string, List<StateFinding>>();
         var actedRegions = new HashSet<string>();
@@ -104,6 +111,8 @@ public sealed class ReconcileLoop(IHostRunner runner, IClock clock, string state
             regions.ToDictionary(p => p.Key, p => new StateRegion(p.Value)),
             escalatedSince.Select(p => new StateEscalation(p.Key.Region, p.Key.Id, escalatedStep.GetValueOrDefault(p.Key) ?? "", p.Value)).ToList()));
     }
+
+    static bool NeverActed(FindingHistory h) => h.Attempts == 0 && h.Heals == 0 && h.Failures == 0 && !h.TimedOut && h.LastAction == null;
 
     void Escalated((string, string) key, DateTimeOffset now, string step) {
         if (!escalatedSince.ContainsKey(key)) escalatedSince[key] = now;
