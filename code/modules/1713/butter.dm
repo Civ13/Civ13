@@ -43,6 +43,10 @@
 	w_class = ITEM_SIZE_LARGE
 	dropsound = 'sound/effects/drop_default.ogg'
 	value = 3
+	var/tmp/churning = FALSE
+
+/obj/item/weapon/reagent_containers/glass/butter_churn/persistence_runtime_var(key)
+	return key == "churning" || ..()
 
 /obj/item/weapon/reagent_containers/glass/butter_churn/after_load()
 	..()
@@ -91,6 +95,9 @@
 /obj/item/weapon/reagent_containers/glass/butter_churn/proc/churn(mob/user)
 	if (!user || user.incapacitated() || !Adjacent(user))
 		return FALSE
+	if (churning)
+		to_chat(user, SPAN_WARNING("Someone is already churning \the [src]."))
+		return FALSE
 	if (is_open_container())
 		to_chat(user, SPAN_WARNING("Put the lid on \the [src] first, or it will splash everywhere."))
 		return FALSE
@@ -100,13 +107,19 @@
 	if (persistence_admission_blocked())
 		to_chat(user, SPAN_WARNING("You cannot do that during persistence operations."))
 		return FALSE
+	churning = TRUE
 	user.visible_message(SPAN_NOTICE("[user] works the dasher of \the [src] up and down."), SPAN_NOTICE("You start churning."))
-	if (!churn_wait(user))
+	var/done = churn_wait(user)
+	if (QDELETED(src))
+		return FALSE
+	churning = FALSE
+	if (!done)
 		to_chat(user, SPAN_WARNING("You stop churning before the butter comes."))
 		return FALSE
-	if (QDELETED(src) || is_open_container())
+	if (is_open_container())
 		return FALSE
-	return churn_finish(user)
+	var/list/pats = churn_finish(user)
+	return pats.len > 0
 
 // Turns every full batch in the churn into butter. Returns the pats made.
 /// Finishes churning, using up milk and cream and returning the butter made.
