@@ -1,6 +1,6 @@
 # Guide to Poisons
 
-Poison plants grow wild among the healing herbs. Snakes and poison frogs carry venom, and lead ore gives up arsenic over a fire. Later laboratories make sugar of lead and rat poison. A poison can go into a drink, onto a meal, or onto a blade or arrow. Every poison has signs a doctor can read, and most have a remedy.
+Poison plants grow wild among the healing herbs and can be grown from their seeds. Snakes and poison frogs carry venom and can be kept for more, and lead ore gives up arsenic over a fire. Later laboratories make sugar of lead and rat poison. A poison can go into a drink, onto a meal, or onto a blade or arrow. Every poison has signs a doctor can read, and most have a remedy.
 
 ```admonish info
 Preparing a poison, coating a weapon and poisoning food or drink are only for Discord-verified accounts. Use the **Verify Discord** verb to link your account. Every preparation, coating and poisoning is logged for the admins.
@@ -25,11 +25,42 @@ Poison plants grow wild in the same places as medicinal herbs, but they are rare
 
 To make strychnine, soak strychnos bark in an open container that holds at least 10 units of spirits and no water. This needs Apothecary.
 
+### Growing poison plants
+
+Picking a wild poison plant sometimes also gives a couple of its seeds (death caps give spores). Anyone can sow and harvest them. Only preparing the poison needs a verified account.
+
+- **Hemlock, wolfsbane, nightshade, foxglove and strychnos** grow like other field crops: sow the seeds in ploughed soil, keep them watered, and harvest them when ripe. They grow in the same lands as the wild plants, and not in winter outside the jungle. Strychnos climbs a stake and grows only in the jungle.
+- **Death caps** grow from spores like other mushrooms: indoors or underground, with no watering.
+- A harvest gives the same part you would pick from the wild plant (stems, roots, berries, death caps or bark), plus seeds to sow again.
+
+Wild bushes never give poison seeds, so your first seeds always come from a wild poison plant.
+
 ### Animals and ore
 
 - **Snake venom.** Kill a venomous snake, then click it on help intent with an open container. It gives 5 units of venom once. Constrictors such as pythons and boas have no venom.
 - **Frog poison.** Click a living poison frog on help intent with an open container. It gives 2 units, and its skin takes about ten minutes to make more.
 - **White arsenic.** With Apothecary, hold an open vessel in one hand and click a lit fire, furnace or brazier with lead ore (galena). Each lump gives 1 unit of arsenic.
+
+### Keeping snakes and frogs
+
+Kept animals give venom and frog poison again and again.
+
+**Snakes.** Craft a **snake hook** (2 soft wood) and a **snake box** (8 soft wood). Both need Herbalism.
+
+1. Click a live venomous snake with the hook to lift it. It can slide off, so try again. Constrictors are too heavy and have no venom.
+2. Click the snake box with the hooked snake within two minutes, or the snake slips off. A box holds up to 4 snakes of one kind.
+3. Feed the box raw meat, or drag mice onto it. Fed snakes make venom every half hour.
+4. Click the box on help intent with an open container to milk 5 units of venom. The snake may bite you, which puts venom in your blood. Gloves make a bite much less likely.
+
+Two or more fed snakes sometimes breed, but not outdoors in winter. Snakes left hungry for three hours start to die. Click the box with an empty hook to lift a snake back out.
+
+**Poison frogs.** Craft a **terrarium** (4 glass, Glassworking).
+
+1. Drag a live poison frog onto the terrarium. It holds up to 6.
+2. Pour water in from a container. The frogs use it up slowly, so top it up.
+3. Watered frogs sweat poison. Click the terrarium on help intent with an open container to wipe it off, 2 units for each frog.
+
+Two or more watered frogs sometimes breed. Frogs left dry for half an hour start to die. Click the terrarium on help intent with an empty hand to let a frog out.
 
 ### Laboratory poisons
 
