@@ -41,20 +41,23 @@
 			to_chat(user, SPAN_NOTICE("You try to move your [temp.name], but cannot!"))
 			return
 	if (amount >= 1)
-		amount--
-		if (amount==0)
-			update_icon()
+		if (!user.has_empty_hand())
+			to_chat(user, SPAN_NOTICE("Free a hand before taking a sheet."))
+			return
 
-		var/obj/item/weapon/paper/P
-		if (papers.len > 0)	//If there's any custom paper on the stack, use that instead of creating a new paper.
-			P = papers[papers.len]
+		// Take returned documents first. Keep them in the bin until a hand accepts them.
+		var/stored_sheet = papers.len > 0
+		var/obj/item/weapon/paper/P = stored_sheet ? papers[papers.len] : new /obj/item/weapon/paper
+		if (!user.put_in_active_hand(P) && !user.put_in_inactive_hand(P))
+			if (!stored_sheet)
+				qdel(P)
+			to_chat(user, SPAN_NOTICE("You can't take a sheet right now."))
+			return
+
+		if (stored_sheet)
 			papers.Remove(P)
-		else
-			P = new /obj/item/weapon/paper
-
-
-		P.loc = user.loc
-		user.put_in_hands(P)
+		amount--
+		update_icon()
 		to_chat(user, SPAN_NOTICE("You take [P] out of the [src]."))
 	else
 		to_chat(user, SPAN_NOTICE("\The [src] is empty!"))
