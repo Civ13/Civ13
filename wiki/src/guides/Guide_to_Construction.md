@@ -1752,9 +1752,9 @@ open or unlocked. The same tool takes the fitting off again.
 | Fitting | Made from | What it does | Tool |
 | --- | --- | --- | --- |
 | Counterweight closer | 3 rope | Pulls the door shut 6 seconds after it was opened | Hammer |
-| Spring closer | 3 iron or bronze | Slams the door shut after 4 seconds | Screwdriver |
-| Hydraulic closer | 4 steel | Eases the door shut after 2 to 10 seconds; click it with a screwdriver to set the delay | Screwdriver |
-| Spring hinges | 2 iron or bronze | The door swings shut a second after nobody is in the doorway | Screwdriver |
+| Spring closer | 3 iron or bronze and a spring | Slams the door shut after 4 seconds | Screwdriver |
+| Hydraulic closer | 4 steel and a metal spring | Eases the door shut after 2 to 10 seconds; click it with a screwdriver to set the delay | Screwdriver |
+| Spring hinges | 2 iron or bronze and a spring | The door swings shut a second after nobody is in the doorway | Screwdriver |
 
 - A door never closes on someone standing in the doorway. It waits until the
   doorway is clear.
@@ -1778,9 +1778,9 @@ before you fit it.
 | Wooden pin lock | 3 wood | Its wooden key | Hammer |
 | Warded lock | 3 iron | Its iron key; a skeleton key often turns it | Screwdriver |
 | Tumbler lock | 3 steel and a metal spring | Its tumbler key only | Screwdriver |
-| Spring latch | 4 iron | Its iron key; it locks itself whenever the door shuts | Screwdriver |
+| Spring latch | 4 iron and a metal spring | Its iron key; it locks itself whenever the door shuts | Screwdriver |
 | Combination lock | 3 steel and a metal spring | The combination you set | Screwdriver |
-| Padlock | 2 iron | Its iron key | None |
+| Padlock | 2 iron and a metal spring | Its iron key | None |
 | Combination padlock | 2 steel and a metal spring | The combination you set | None |
 | Knot seal | 1 rope | Anyone can untie it, but whoever tied it last is remembered | None |
 | Clay seal | 1 clay | Stops nobody, but shows when it has been broken | None |

@@ -118,7 +118,7 @@ Wooden parts are the cheapest and the weakest: a wooden gear set does about two 
 Many builds take parts as well as their main material, held, worn or at your feet:
 
 - **Wheels:** carts (2), the wheelbarrow (1), the wheelchair (2), the shopping cart and the carriage (4), the gun limber, the reaping machine and both fire engines (2), the spinning wheel and spinning jenny (1).
-- **Gear sets and springs:** the tower clock (2 gear sets and a shaft); the wall clock, watches and the marine chronometer (a metal gear set and a metal spring); tumbler and combination locks (a metal spring); the mechanical trap and snap mousetrap (a spring).
+- **Gear sets and springs:** the tower clock (2 gear sets and a shaft); the wall clock, watches and the marine chronometer (a metal gear set and a metal spring); tumbler and combination locks, padlocks, the spring latch and the hydraulic closer (a metal spring); spring closers and spring hinges (a spring); the mechanical trap and snap mousetrap (a spring).
 - **Shafts, gear sets, bushings and belts:** the potter's wheel, grindstone, cotton gin, meat grinder, windlass, Archimedes screw, diving air pump and fire hose reel take a shaft; the cement mixer, windmill pump and gate and boom winches add a gear set; sewing and threshing machines add a drive belt; the steam lift engine and electric lift motor take a gear set, a shaft and 2 bushings. The spinning wheel and jenny take a drive belt too.
 - **Engines and power tools:** see [Engines](Guide_to_Crafting.md#construction), the chainsaw and the jackhammer.
 
