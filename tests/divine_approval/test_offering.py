@@ -1,0 +1,90 @@
+"""Source contracts: the offering of the self, rite core (docs/ritual-offering-plan.md, PR 1). Never launches BYOND.
+
+Native evidence: python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/offering_probe.dm 300
+"""
+from pathlib import Path
+import json
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+RITE = read('code/game/mob/groups/faith_offering.dm')
+BURIAL = read('code/modules/research_tree/death_burial.dm')
+LEGACY = read('code/modules/research_tree/death_legacy.dm')
+ADMIN = read('code/modules/admin/verbs/offering_admin.dm')
+
+
+def body(text, path):
+    return text.split(path, 1)[1].split('\n/', 1)[0]
+
+
+class OfferingSources(unittest.TestCase):
+    def test_built_and_off_by_default(self):
+        dme = read('civ13.dme')
+        self.assertIn('#include "code\\game\\mob\\groups\\faith_offering.dm"', dme)
+        self.assertIn('#include "code\\modules\\admin\\verbs\\offering_admin.dm"', dme)
+        balance = json.loads(read('config/offering_balance.json'))
+        self.assertIs(balance['enabled'], False)  # PR 2 (Offering rank) switches it on
+        self.assertEqual((balance['min_days'], balance['min_hours'], balance['min_subjects'], balance['min_scholarship'], balance['cooldown_days']), (7, 10, 15, 50, 14))
+        enabled = body(RITE, '/proc/offering_enabled()')
+        self.assertIn('offering_switch == FALSE', enabled)
+        self.assertIn('map.persistence', enabled)
+        self.assertIn('var/global/list/offering_balance_cache = null', RITE)
+
+    def test_gates(self):
+        refusal = body(RITE, '/mob/living/human/proc/offering_refusal()')
+        for gate in ('verified_discord_id(ckey)', 'divine_is_own_god()', 'justice_custody_court', 'justice_death_court',
+                     'offering_hurt_at', 'offering_seen_at', 'offering_played', 'min_subjects', 'cooldown_days', 'restrained()'):
+            self.assertIn(gate, refusal)
+        leader = body(RITE, '/mob/living/human/proc/offering_leader_refusal(')
+        self.assertIn('faith_sanct_blocks(TRUE)', leader)
+        self.assertIn('owner_key_account(', leader)
+        self.assertIn('computer_id', leader)
+
+    def test_two_confirmations_and_vigil(self):
+        rite = body(RITE, '/mob/living/human/proc/offering_rite(')
+        self.assertEqual(rite.count('player_alert(H, '), 2)
+        self.assertIn('offering_vigil_holds(', rite)
+        self.assertLess(rite.index('offering_vigil_holds('), rite.rindex('offering_complete('))
+
+    def test_record_before_death(self):
+        done = body(RITE, '/proc/offering_complete(')
+        self.assertLess(done.index('shared_records.add(H.ckey, "offering"'), done.index('H.death()'))
+        self.assertLess(done.index('H.offered_to_god = TRUE'), done.index('H.death()'))
+        self.assertIn('H.offered_to_god = FALSE', done)  # kept alive: nothing given
+
+    def test_revival_and_burial_split(self):
+        self.assertIn('return body_desecrated || offered_to_god', body(BURIAL, '/mob/living/human/proc/body_unrevivable()'))
+        self.assertIn('return body_desecrated', body(BURIAL, '/mob/living/human/proc/body_unburiable()'))
+        refuses = body(BURIAL, '/obj/structure/religious/grave/proc/burial_refuses()')
+        self.assertIn('body_unburiable()', refuses)
+        self.assertNotIn('body_unrevivable()', refuses)
+        self.assertIn('offering_tick()', body(BURIAL, '/mob/living/human/proc/burial_faction_tick()'))
+
+    def test_death_legacy_keeps_nothing(self):
+        note = body(LEGACY, '/proc/death_legacy_note(')
+        offered = note.split('if (H.offered_to_god)', 1)[1].split('return', 1)[0]
+        self.assertIn('record["offered"] = 1', offered)
+        self.assertIn('record["weak"] = 0', offered)
+        self.assertNotIn('record["kept"] = 1', offered)
+        self.assertLess(note.index('if (H.offered_to_god)'), note.index('record["kept"] = 1'))
+
+    def test_staff_menu(self):
+        self.assertIn('check_rights(R_ADMIN)', body(ADMIN, '/client/proc/offering_admin_menu()'))
+        self.assertIn('offering_admin_menu()', read('code/modules/admin/verbs/divine_patron.dm'))
+        self.assertIn('H.offering_lead(src)', read('code/game/mob/groups/religions.dm'))
+
+    def test_probe_registered(self):
+        select = read('scripts/select-ci.py')
+        self.assertIn("'tests/divine_approval/test_offering.py'", select)
+        self.assertIn("'tests/divine_approval/offering_probe.dm'", select)
+        self.assertIn("'tests/divine_approval/test_offering.py'", read('scripts/ci_baseline.py'))
+
+
+if __name__ == '__main__':
+    unittest.main()

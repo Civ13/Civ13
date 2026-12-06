@@ -165,6 +165,11 @@ var/global/death_legacy_test_hours = 0
 	if (islist(before) && isnum(before["used"]))
 		record["used"] = before["used"]
 	death_legacies[account] = record
+	if (H.offered_to_god) // faith_offering.dm: a chosen reset, kept apart from a plain suicide, without the weakness
+		record["offered"] = 1
+		record["weak"] = 0
+		to_chat(H, SPAN_NOTICE("You gave everything you knew. Nothing of it remains."))
+		return
 	if (gibbed || H.died_by_own_hand || H.justice_executed) // faction_death.dm: a court's death mark wipes the character
 		to_chat(H, SPAN_WARNING("Nothing of what you knew can be recovered from this death."))
 		return

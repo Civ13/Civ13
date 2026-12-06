@@ -13,7 +13,9 @@
 // account, computer or address with them, each death is marked once (a body
 // dug up and buried again does not count twice), and deaths by the
 // character's own hand keep nothing to mark. A desecrated body can never be
-// buried or revived (body_unrevivable()). Round maps are unaffected.
+// buried (body_unburiable()) or revived (body_unrevivable()); a body offered
+// at an altar (faith_offering.dm) can't be revived but is buried like any
+// other. Round maps are unaffected.
 // The record keeps its burial in one "rites" list (valid_death_legacy_record).
 
 #define BURIAL_FACTION_DAYS 3
@@ -35,6 +37,10 @@
 // One place every revival path asks (resuscitation.dm, human.dm revive(),
 // spirit_wait.dm). Staff can still revive.
 /mob/living/human/proc/body_unrevivable()
+	return body_desecrated || offered_to_god // faith_offering.dm
+
+// Only burial asks this one (burial_refuses()): an offered body still goes into a grave.
+/mob/living/human/proc/body_unburiable()
 	return body_desecrated
 
 // Called from handle_disease() each life tick beside handle_death_weakness(): a cheap text compare.
@@ -42,6 +48,7 @@
 	if (burial_faction_seen != civilization)
 		burial_faction_seen = civilization
 		burial_faction_since = world.realtime
+	offering_tick() // faith_offering.dm
 
 /proc/burial_hash(value)
 	return istext(value) && length(value) ? copytext(md5("burial:[value]"), 1, 17) : null
@@ -120,11 +127,11 @@
 // Before a grave is filled: the earth will not take a desecrated body.
 /obj/structure/religious/grave/proc/burial_refuses()
 	for (var/mob/living/human/H in loc)
-		if (H.body_unrevivable())
+		if (H.body_unburiable())
 			return TRUE
 	for (var/obj/structure/closet/coffin/C in loc)
 		for (var/mob/living/human/H in C)
-			if (H.body_unrevivable())
+			if (H.body_unburiable())
 				return TRUE
 	return FALSE
 

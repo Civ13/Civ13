@@ -1,0 +1,131 @@
+// Isolated native smoke test for the offering of the self (docs/ritual-offering-plan.md, PR 1).
+// Run: python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/offering_probe.dm 300
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 12
+	maxy = 12
+	maxz = 1
+	turf = /turf/floor/dirt
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/offering_probe/New()
+	return
+var/offering_failures = 0
+var/offering_runtime_error = FALSE
+/proc/offering_check(condition, label)
+	if (!condition)
+		offering_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	offering_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+/world/New()
+	OpenPort("none")
+	sleep(1)
+	try
+		config = new
+		config.webhook_can_fire = FALSE
+		makeDatumRefLists()
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		GLOB.stat_set_event = new
+		GLOB.name_set_event = new
+		movementMachine = new
+		map = new /obj/map_metadata/offering_probe
+		Master.start_timer_loop()
+		offering_checks()
+	catch(var/exception/e)
+		offering_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = offering_failures, "runtime_error" = offering_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/proc/offering_checks()
+	map.persistence = TRUE
+	map.recipe_books = TRUE
+	shared_records.journal = null
+	var/obj/structure/altar/A = new /obj/structure/altar(locate(5, 5, 1))
+	A.religion = "Sunfaith"
+	var/mob/living/human/H = new /mob/living/human(locate(5, 6, 1))
+	H.real_name = "Mira"
+	H.religion = "Sunfaith"
+	H.persistence_owner_ckey = "offerprobe"
+	var/mob/living/human/L = new /mob/living/human(locate(6, 6, 1))
+	L.real_name = "Priest"
+	L.religion = "Sunfaith"
+
+	// Switched off by default.
+	offering_balance_cache = list("enabled" = FALSE)
+	offering_check(!offering_enabled(), "the rite ships switched off")
+	offering_check(findtext(H.offering_refusal(), "not held"), "a switched-off rite refuses everyone")
+	offering_balance_cache = list("enabled" = TRUE, "min_days" = 7, "min_hours" = 10, "min_subjects" = 15, "min_scholarship" = 50, "cooldown_days" = 14, "hurt_minutes" = 5)
+	offering_check(offering_enabled(), "the config switches it on")
+	offering_switch = FALSE
+	offering_check(!offering_enabled(), "the staff kill switch stops it")
+	offering_switch = null
+	var/real_map = map
+	map.persistence = FALSE
+	offering_check(!offering_enabled(), "never on round maps")
+	map = real_map
+	map.persistence = TRUE
+	offering_check(findtext(H.offering_refusal(), "verified"), "a character with no verified player can't offer")
+
+	// Age, play time and knowledge are tracked and gated.
+	var/list/K = H.offering_knowledge()
+	offering_check(K[1] == 0 && K[2] == 0, "a fresh character knows nothing")
+	H.known_recipe_nodes = list()
+	for (var/i in 1 to 16)
+		H.known_recipe_nodes += "node[i]"
+	H.scholarship = list("letters" = 20, "nature" = 12.5)
+	K = H.offering_knowledge()
+	offering_check(K[1] == 16 && K[2] == 32.5, "subjects and scholarship are counted")
+
+	// Revival and burial are separate checks.
+	offering_check(!H.body_unrevivable() && !H.body_unburiable(), "an ordinary body can be revived and buried")
+	H.offered_to_god = TRUE
+	offering_check(H.body_unrevivable() && !H.body_unburiable(), "an offered body can't be revived but can be buried")
+	H.offered_to_god = FALSE
+	H.body_desecrated = TRUE
+	offering_check(H.body_unrevivable() && H.body_unburiable(), "a desecrated body can be neither")
+	H.body_desecrated = FALSE
+
+	// Death legacy: nothing kept, marked offered, no weakness.
+	H.offered_to_god = TRUE
+	death_legacy_note(H, FALSE)
+	var/list/record = death_legacies["offerprobe"]
+	offering_check(islist(record) && record["kept"] == 0 && record["offered"] == 1 && record["weak"] == 0, "an offering keeps nothing, is marked offered and leaves no weakness")
+	offering_check(!death_legacy_record("offerprobe"), "nothing is left to return to")
+	H.offered_to_god = FALSE
+	death_legacies -= "offerprobe"
+	var/mob/living/human/S = new /mob/living/human(locate(7, 7, 1))
+	S.persistence_owner_ckey = "plainprobe"
+	S.died_by_own_hand = TRUE
+	death_legacy_note(S, FALSE)
+	record = death_legacies["plainprobe"]
+	offering_check(islist(record) && record["kept"] == 0 && !record["offered"] && record["weak"] == 1, "a plain suicide keeps the weakness and is not marked offered")
+
+	// The rite's end records the offering and the character dies of it.
+	H.ckey = "offerprobe"
+	offering_check(isnull(offering_since_last("offerprobe")), "no offering on record yet")
+	offering_check(offering_complete(H, A, L), "the rite completes")
+	offering_check(H.stat == DEAD && H.offered_to_god, "the offerer dies, marked offered")
+	offering_check(islist(H.offering_memorial) && H.offering_memorial["name"] == "Mira" && H.offering_memorial["faith"] == "Sunfaith" && H.offering_memorial["account"] == burial_hash("offerprobe"), "the body carries its memorial")
+	var/list/recs = offering_records("offerprobe")
+	offering_check(recs.len == 1, "one offering is in the shared records")
+	var/list/one = recs.len ? recs[1] : null
+	var/list/rb = one ? one["body"] : null
+	offering_check(islist(rb) && rb["faith"] == "Sunfaith" && rb["subjects"] == 16 && rb["character"] == "Mira", "the record says what was given")
+	var/since = offering_since_last("offerprobe")
+	offering_check(isnum(since) && since >= 0 && since < 60, "the account's last offering is now")
+	record = death_legacies["offerprobe"]
+	offering_check(islist(record) && record["offered"] == 1 && !record["kept"], "the death legacy of the rite keeps nothing")
+	offering_check(H.body_unrevivable() && !H.body_unburiable(), "the offered body refuses revival and accepts burial")
+
+	// Leader rules.
+	offering_check(findtext(L.offering_leader_refusal(L), "clergy") || findtext(L.offering_leader_refusal(L), "own"), "a leader can't lead without rank or for themselves")

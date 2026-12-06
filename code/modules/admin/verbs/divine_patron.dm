@@ -22,6 +22,7 @@
 		actions += "Tend repositories"
 		actions += "List the stained"
 		actions += "Heteromorph forms"
+		actions += "Offerings of the self" // faith_offering.dm: list and kill switch
 	var/label = divine_identity_label(divine_identity_of(ckey))
 	var/action = input(usr, claim ? "You speak as [divine_label_for(claim)]." : "You are not speaking as any god.[label ? " Players see you as [label]." : (staff ? " Set your divine name first." : " Staff have not given you a god yet.")]", "Divine Patron") as null|anything in actions
 	if (!action || !divine_rights())
@@ -64,6 +65,8 @@
 			divine_tend_repositories() // repository_nations.dm
 		if ("Heteromorph forms")
 			divine_heteromorph_menu() // heteromorph.dm
+		if ("Offerings of the self")
+			offering_admin_menu() // faith_offering.dm
 		if ("Speak as a god")
 			var/list/entry = divine_identity_of(ckey)
 			if (!entry && !divine_staff_client(src))
