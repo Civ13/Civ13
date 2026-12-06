@@ -47,6 +47,8 @@
 	if (is_tool(tool, TOOL_HAMMER) && isturf(user.loc))
 		var/direction = WWinput(user, "Fasten it to which direction?", "Select a direction.", "North", WWinput_list_or_null(list("North", "East", "South", "West")))
 		if (direction)
+			if (QDELETED(src) || QDELETED(user) || QDELETED(tool) || user.incapacitated() || !isturf(user.loc) || !Adjacent(user) || tool.loc != user || user.get_active_hand() != tool)
+				return TRUE
 			var/obj/structure/sign/S
 			// Loose signposts already store the pole state, including in older saves.
 			if (sign_state == "signpost_pole" && signpost_all_directions)

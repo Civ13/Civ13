@@ -17,6 +17,14 @@
 /mob/living/human/sign_probe/New()
 	return
 
+/datum/agent_character/sign_probe
+	var/switch_hands_at_prompt = FALSE
+
+/datum/agent_character/sign_probe/note_prompt(message, title, list/choices, kind, taken)
+	. = ..()
+	if (switch_hands_at_prompt)
+		body.hand = 1
+
 var/sign_probe_checks = 0
 var/sign_probe_failures = 0
 var/sign_probe_runtime_error = FALSE
@@ -64,11 +72,27 @@ var/sign_probe_runtime_error = FALSE
 		var/obj/item/weapon/hammer/tool = new(builder)
 		builder.hand = 0
 		builder.r_hand = tool
-		var/datum/agent_character/prompt = new
+		var/datum/agent_character/sign_probe/prompt = new
 		prompt.body = builder
 		agent_characters[builder] = prompt
 		sign_refasten_check(/obj/structure/sign/signpost/everywhere, "A signpost pointing to the nearby towns.", 4, site, builder, tool, prompt)
 		sign_refasten_check(/obj/structure/sign/signpost, "<b>East:</b> Market", 1, locate(6, 6, 1), builder, tool, prompt)
+		var/turf/last_site = locate(3, 6, 1)
+		builder.forceMove(last_site)
+		var/obj/item/sign/loose = new(last_site)
+		loose.sign_state = "bank"
+		prompt.switch_hands_at_prompt = TRUE
+		tool.resolve_attackby(loose, builder)
+		sign_check(builder.get_active_hand() != tool, "the active hand changes while the direction prompt is open")
+		sign_check(!QDELETED(loose) && loose.loc == last_site && !(locate(/obj/structure/sign) in last_site), "switching hands leaves the loose sign unmounted")
+		if (!QDELETED(loose))
+			prompt.switch_hands_at_prompt = FALSE
+			prompt.pending_choice = "East"
+			prompt.pending_choice_until = world.time + 100
+			builder.hand = 0
+			tool.resolve_attackby(loose, builder)
+			var/obj/structure/sign/retried = locate() in last_site
+			sign_check(QDELETED(loose) && retried && retried.pixel_x == 32 && retried.icon_state == "bank", "choosing East with the hammer active mounts the same sign")
 		agent_characters -= builder
 	catch(var/exception/e)
 		sign_check(FALSE, "exception [e] [e.file]:[e.line]")
