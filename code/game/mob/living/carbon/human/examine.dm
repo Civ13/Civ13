@@ -56,52 +56,52 @@
 				if (!wear_suit)
 					tie_msg += ". Attached to it is [english_list(U.accessories)]"
 		if (w_uniform.blood_DNA)
-			msg += "<span class='warning'>[T.He] [T.is] wearing \icon[getFlatIcon(w_uniform)] [w_uniform.gender==PLURAL?"some":"a"] [(w_uniform.blood_color != "#030303") ? "blood" : "oil"]-stained [w_uniform.name][tie_msg]!</span>\n"
+			msg += "<span class='warning'>[T.He] [T.is] wearing \icon[getFlatIcon(w_uniform)] [w_uniform.gender==PLURAL?"some":"a"] [(w_uniform.blood_color != "#030303") ? "blood" : "oil"]-stained [examine_item_link(w_uniform, w_uniform.name)][tie_msg]!</span>\n"
 		else
-			msg += "[T.He] [T.is] wearing \icon[getFlatIcon(w_uniform)] \a [w_uniform][tie_msg].\n"
+			msg += "[T.He] [T.is] wearing \icon[getFlatIcon(w_uniform)] [examine_item_link(w_uniform, "\a [w_uniform]")][tie_msg].\n"
 
 	//head
 	if (head)
 		if (head.blood_DNA)
-			msg += "<span class='warning'>[T.He] [T.is] wearing \icon[getFlatIcon(head)] [head.gender==PLURAL?"some":"a"] [(head.blood_color != "#030303") ? "blood" : "oil"]-stained [head.name] on [T.his] head!</span>\n"
+			msg += "<span class='warning'>[T.He] [T.is] wearing \icon[getFlatIcon(head)] [head.gender==PLURAL?"some":"a"] [(head.blood_color != "#030303") ? "blood" : "oil"]-stained [examine_item_link(head, head.name)] on [T.his] head!</span>\n"
 		else
-			msg += "[T.He] [T.is] wearing \icon[getFlatIcon(head)] \a [head] on [T.his] head.\n"
+			msg += "[T.He] [T.is] wearing \icon[getFlatIcon(head)] [examine_item_link(head, "\a [head]")] on [T.his] head.\n"
 
 	//suit/armor
 	if (wear_suit)
 		if (wear_suit.blood_DNA)
-			msg += "<span class='warning'>[T.He] [T.is] wearing \icon[getFlatIcon(wear_suit)] [wear_suit.gender==PLURAL?"some":"a"] [(wear_suit.blood_color != "#030303") ? "blood" : "oil"]-stained [wear_suit.name]!</span>\n"
+			msg += "<span class='warning'>[T.He] [T.is] wearing \icon[getFlatIcon(wear_suit)] [wear_suit.gender==PLURAL?"some":"a"] [(wear_suit.blood_color != "#030303") ? "blood" : "oil"]-stained [examine_item_link(wear_suit, wear_suit.name)]!</span>\n"
 		else
-			msg += "[T.He] [T.is] wearing \icon[getFlatIcon(wear_suit)] \a [wear_suit].\n"
+			msg += "[T.He] [T.is] wearing \icon[getFlatIcon(wear_suit)] [examine_item_link(wear_suit, "\a [wear_suit]")].\n"
 
 	//back
 	if (back)
 		if (back.blood_DNA)
 			msg += "<span class='warning'>[T.He] [T.has] \icon[getFlatIcon(back)] [back.gender==PLURAL?"some":"a"] [(back.blood_color != "#030303") ? "blood" : "oil"]-stained [back] on [T.his] back.</span>\n"
 		else
-			msg += "[T.He] [T.has] \icon[getFlatIcon(back)] \a [back] on [T.his] back.\n"
+			msg += "[T.He] [T.has] \icon[getFlatIcon(back)] [examine_item_link(back, "\a [back]")] on [T.his] back.\n"
 
 	//shoulder
 	if (shoulder)
 		if (shoulder.blood_DNA)
 			msg += "<span class='warning'>[T.He] [T.has] \icon[getFlatIcon(shoulder)] [shoulder.gender==PLURAL?"some":"a"] [(shoulder.blood_color != "#030303") ? "blood" : "oil"]-stained [shoulder] on [T.his] shoulder.</span>\n"
 		else
-			msg += "[T.He] [T.has] \icon[getFlatIcon(shoulder)] \a [shoulder] on [T.his] shoulder.\n"
+			msg += "[T.He] [T.has] \icon[getFlatIcon(shoulder)] [examine_item_link(shoulder, "\a [shoulder]")] on [T.his] shoulder.\n"
 
 
 	//left hand
 	if (l_hand)
 		if (l_hand.blood_DNA)
-			msg += "<span class='warning'>[T.He] [T.is] holding \icon[getFlatIcon(l_hand)] [l_hand.gender==PLURAL?"some":"a"] [(l_hand.blood_color != "#030303") ? "blood" : "oil"]-stained [l_hand.name] in [T.his] left hand!</span>\n"
+			msg += "<span class='warning'>[T.He] [T.is] holding \icon[getFlatIcon(l_hand)] [l_hand.gender==PLURAL?"some":"a"] [(l_hand.blood_color != "#030303") ? "blood" : "oil"]-stained [examine_item_link(l_hand, l_hand.name)] in [T.his] left hand!</span>\n"
 		else
-			msg += "[T.He] [T.is] holding \icon[getFlatIcon(l_hand)] \a [l_hand] in [T.his] left hand.\n"
+			msg += "[T.He] [T.is] holding \icon[getFlatIcon(l_hand)] [examine_item_link(l_hand, "\a [l_hand]")] in [T.his] left hand.\n"
 
 	//right hand
 	if (r_hand)
 		if (r_hand.blood_DNA)
-			msg += "<span class='warning'>[T.He] [T.is] holding \icon[getFlatIcon(r_hand)] [r_hand.gender==PLURAL?"some":"a"] [(r_hand.blood_color != "#030303") ? "blood" : "oil"]-stained [r_hand.name] in [T.his] right hand!</span>\n"
+			msg += "<span class='warning'>[T.He] [T.is] holding \icon[getFlatIcon(r_hand)] [r_hand.gender==PLURAL?"some":"a"] [(r_hand.blood_color != "#030303") ? "blood" : "oil"]-stained [examine_item_link(r_hand, r_hand.name)] in [T.his] right hand!</span>\n"
 		else
-			msg += "[T.He] [T.is] holding \icon[getFlatIcon(r_hand)] \a [r_hand] in [T.his] right hand.\n"
+			msg += "[T.He] [T.is] holding \icon[getFlatIcon(r_hand)] [examine_item_link(r_hand, "\a [r_hand]")] in [T.his] right hand.\n"
 
 	for (var/obj/item/weapon/gun/held_gun in list(l_hand, r_hand))
 		if (held_gun.attachment_slots || held_gun.attachments.len || held_gun.firearm_family)
@@ -110,9 +110,9 @@
 	//gloves
 	if (gloves && !skipgloves)
 		if (gloves.blood_DNA)
-			msg += "<span class='warning'>[T.He] [T.has] \icon[getFlatIcon(gloves)] [gloves.gender==PLURAL?"some":"a"] [(gloves.blood_color != "#030303") ? "blood" : "oil"]-stained [gloves.name] on [T.his] hands!</span>\n"
+			msg += "<span class='warning'>[T.He] [T.has] \icon[getFlatIcon(gloves)] [gloves.gender==PLURAL?"some":"a"] [(gloves.blood_color != "#030303") ? "blood" : "oil"]-stained [examine_item_link(gloves, gloves.name)] on [T.his] hands!</span>\n"
 		else
-			msg += "[T.He] [T.has] \icon[getFlatIcon(gloves)] \a [gloves] on [T.his] hands.\n"
+			msg += "[T.He] [T.has] \icon[getFlatIcon(gloves)] [examine_item_link(gloves, "\a [gloves]")] on [T.his] hands.\n"
 	else if (blood_DNA)
 		msg += "<span class='warning'>[T.He] [T.has] [(hand_blood_color != "#030303") ? "blood" : "oil"]-stained hands!</span>\n"
 
@@ -131,16 +131,16 @@
 	//belt
 	if (belt)
 		if (belt.blood_DNA)
-			msg += "<span class='warning'>[T.He] [T.has] \icon[getFlatIcon(belt)] [belt.gender==PLURAL?"some":"a"] [(belt.blood_color != "#030303") ? "blood" : "oil"]-stained [belt.name] about [T.his] waist!</span>\n"
+			msg += "<span class='warning'>[T.He] [T.has] \icon[getFlatIcon(belt)] [belt.gender==PLURAL?"some":"a"] [(belt.blood_color != "#030303") ? "blood" : "oil"]-stained [examine_item_link(belt, belt.name)] about [T.his] waist!</span>\n"
 		else
-			msg += "[T.He] [T.has] \icon[getFlatIcon(belt)] \a [belt] about [T.his] waist.\n"
+			msg += "[T.He] [T.has] \icon[getFlatIcon(belt)] [examine_item_link(belt, "\a [belt]")] about [T.his] waist.\n"
 
 	//shoes
 	if (shoes && !skipshoes)
 		if (shoes.blood_DNA)
-			msg += "<span class='warning'>[T.He] [T.is] wearing \icon[getFlatIcon(shoes)] [shoes.gender==PLURAL?"some":"a"] [(shoes.blood_color != "#030303") ? "blood" : "oil"]-stained [shoes.name] on [T.his] feet!</span>\n"
+			msg += "<span class='warning'>[T.He] [T.is] wearing \icon[getFlatIcon(shoes)] [shoes.gender==PLURAL?"some":"a"] [(shoes.blood_color != "#030303") ? "blood" : "oil"]-stained [examine_item_link(shoes, shoes.name)] on [T.his] feet!</span>\n"
 		else
-			msg += "[T.He] [T.is] wearing \icon[getFlatIcon(shoes)] \a [shoes] on [T.his] feet.\n"
+			msg += "[T.He] [T.is] wearing \icon[getFlatIcon(shoes)] [examine_item_link(shoes, "\a [shoes]")] on [T.his] feet.\n"
 	else if (feet_blood_DNA)
 		msg += "<span class='warning'>[T.He] [T.has] [(feet_blood_color != "#030303") ? "blood" : "oil"]-stained feet!</span>\n"
 
@@ -150,21 +150,21 @@
 		if (istype(wear_mask, /obj/item/weapon/grenade))
 			descriptor = "in [T.his] mouth"
 		if (wear_mask.blood_DNA)
-			msg += "<span class='warning'>[T.He] [T.has] \icon[getFlatIcon(wear_mask)] [wear_mask.gender==PLURAL?"some":"a"] [(wear_mask.blood_color != "#030303") ? "blood" : "oil"]-stained [wear_mask.name] [descriptor]!</span>\n"
+			msg += "<span class='warning'>[T.He] [T.has] \icon[getFlatIcon(wear_mask)] [wear_mask.gender==PLURAL?"some":"a"] [(wear_mask.blood_color != "#030303") ? "blood" : "oil"]-stained [examine_item_link(wear_mask, wear_mask.name)] [descriptor]!</span>\n"
 		else
-			msg += "[T.He] [T.has] \icon[getFlatIcon(wear_mask)] \a [wear_mask] [descriptor].\n"
+			msg += "[T.He] [T.has] \icon[getFlatIcon(wear_mask)] [examine_item_link(wear_mask, "\a [wear_mask]")] [descriptor].\n"
 
 	//left ear
 	if (l_ear && !skipears)
-		msg += "[T.He] [T.has] \icon[getFlatIcon(l_ear)] \a [l_ear] on [T.his] left ear.\n"
+		msg += "[T.He] [T.has] \icon[getFlatIcon(l_ear)] [examine_item_link(l_ear, "\a [l_ear]")] on [T.his] left ear.\n"
 
 	//right ear
 	if (r_ear && !skipears)
-		msg += "[T.He] [T.has] \icon[getFlatIcon(r_ear)] \a [r_ear] on [T.his] right ear.\n"
+		msg += "[T.He] [T.has] \icon[getFlatIcon(r_ear)] [examine_item_link(r_ear, "\a [r_ear]")] on [T.his] right ear.\n"
 
 	//ID
 	if (wear_id)
-		msg += "[T.He] [T.is] wearing \icon[getFlatIcon(wear_id)] \a [wear_id].\n"
+		msg += "[T.He] [T.is] wearing \icon[getFlatIcon(wear_id)] [examine_item_link(wear_id, "\a [wear_id]")].\n"
 
 	//Jitters
 	if (is_jittery)
@@ -477,3 +477,31 @@
 			adjustBruteLoss(rand(10,15))
 		embedded -= embedded_obj
 		embedded_obj.loc = get_turf(src)
+
+	if (href_list["examine_item"])
+		var/mob/viewer = usr
+		var/obj/item/I = locate(href_list["examine_item"]) in examine_visible_items()
+		if (I && viewer && !viewer.stat && !is_blind(viewer) && (src in view(viewer)) && los_read_allowed(viewer, src, "examine"))
+			viewer.examine_details(I)
+
+/// Returns a link that examines item I, worn or held by this mob, showing text.
+/mob/living/human/proc/examine_item_link(obj/item/I, text)
+	return "<a href='?src=\ref[src];examine_item=\ref[I]'>[text]</a>"
+
+/// Returns the worn and held items an onlooker can see: covered slots (gloves under a suit's sleeves, a mask under a helmet) are left out.
+/mob/living/human/proc/examine_visible_items()
+	. = list()
+	var/hide_flags = 0
+	if (wear_suit)
+		hide_flags |= wear_suit.flags_inv & (HIDEGLOVES|HIDEJUMPSUIT|HIDESHOES)
+	if (head)
+		hide_flags |= head.flags_inv & (HIDEMASK|HIDEEARS)
+	for (var/obj/item/I in list(head, wear_suit, back, shoulder, l_hand, r_hand, belt, wear_id))
+		. += I
+	if (w_uniform && !(hide_flags & HIDEJUMPSUIT)) . += w_uniform
+	if (gloves && !(hide_flags & HIDEGLOVES)) . += gloves
+	if (shoes && !(hide_flags & HIDESHOES)) . += shoes
+	if (wear_mask && !(hide_flags & HIDEMASK)) . += wear_mask
+	if (!(hide_flags & HIDEEARS))
+		for (var/obj/item/I in list(l_ear, r_ear))
+			. += I
