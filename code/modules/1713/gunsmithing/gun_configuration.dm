@@ -28,10 +28,12 @@
 	return (key in list("configuration_busy", "ongun", "zoomed", "looking", "actions", "azoom")) || ..()
 
 /obj/item/weapon/gun/persistence_runtime_var(key)
-	return (key in list("gun_work_busy", "configuration_base_actions", "configuration_base_verbs", "actions", "scope_image", "barrel_image", "under_image", "launcher_image", "mag_image")) || ..()
+	return (key in list("gun_work_busy", "configuration_base_actions", "configuration_base_verbs", "actions", "scope_image", "barrel_image", "bayonet_image", "under_image", "launcher_image", "mag_image")) || ..()
 
 /// Returns the attachment slot that part P occupies, or zero when it is not an attachment.
 /obj/item/weapon/gun/proc/configuration_slot(obj/item/P)
+	if (istype(P, /obj/item/weapon/attachment/bayonet))
+		return ATTACH_BAYONET // a bayonet saved before the bayonet slot existed still carries the muzzle bit
 	if (istype(P, /obj/item/weapon/attachment))
 		var/obj/item/weapon/attachment/A = P
 		return A.attachment_type
@@ -86,7 +88,7 @@
 	var/supported_slots = attachment_slots
 	for (var/obj/item/P in attachments) supported_slots |= configuration_slot(P)
 	attachments = parts
-	attachment_slots = supported_slots
+	attachment_slots = configuration_capacity(supported_slots)
 	scope = null
 	under = null
 	silencer = null
@@ -198,6 +200,21 @@
 	if (P.loc != H.loc) P.loc = H.loc
 	return null
 
+/// Returns every attachment slot a gun with slot bits slots has: a long gun with a muzzle also has a bayonet lug, and the reverse, so old saves that held a bayonet in the muzzle get both.
+/obj/item/weapon/gun/proc/configuration_capacity(slots)
+	if ((slots & (ATTACH_BARREL|ATTACH_BAYONET)) && stat != "pistol")
+		slots |= ATTACH_BARREL|ATTACH_BAYONET
+	return slots
+
+/// Returns the slot bits that are free now: the capacity minus whatever is fitted.
+/obj/item/weapon/gun/proc/configuration_free_slots()
+	. = attachment_slots
+	for (var/obj/item/P in configuration_parts())
+		. |= configuration_slot(P)
+	. = configuration_capacity(.)
+	for (var/obj/item/P in configuration_parts())
+		. &= ~configuration_slot(P)
+
 /// Returns the player-facing name of attachment slot bit slot.
 /proc/configuration_slot_name(slot)
 	switch (slot)
@@ -205,6 +222,7 @@
 		if (ATTACH_BARREL) return "muzzle"
 		if (ATTACH_UNDER) return "underbarrel"
 		if (ATTACH_IRONSIGHTS) return "iron sights"
+		if (ATTACH_BAYONET) return "bayonet"
 	return "attachment"
 
 /// Returns TRUE when part P can be fitted to this gun.
@@ -227,7 +245,7 @@
 		return null
 	var/slot = configuration_slot(P)
 	if (!slot) return "not a weapon attachment"
-	if (!(attachment_slots & slot))
+	if (!(configuration_free_slots() & slot))
 		for (var/obj/item/F in configuration_parts())
 			if (configuration_slot(F) == slot) return "the [configuration_slot_name(slot)] slot holds [F.name]"
 		return "this weapon has no [configuration_slot_name(slot)] slot"
@@ -377,6 +395,22 @@
 
 /obj/structure/repair/gun
 	var/tmp/firearm_service_busy = FALSE
+
+/obj/structure/repair/gun/verb/inspect_weapon_here()
+	set name = "Inspect Weapon Here"
+	set desc = "Open the Inspect Weapon window for the gun in your hands, with this bench's sockets ready."
+	set category = null
+	set src in view(1)
+	var/mob/living/human/H = usr
+	if (!istype(H) || H.incapacitated() || !in_range(src, H))
+		return
+	var/obj/item/weapon/gun/G = H.get_active_hand()
+	if (!istype(G))
+		G = H.get_inactive_hand()
+	if (!istype(G))
+		to_chat(H, SPAN_WARNING("Hold the weapon you want to work on."))
+		return
+	G.weapon_inspect(H)
 /obj/structure/repair/gun/persistence_runtime_var(key)
 	return key == "firearm_service_busy" || ..()
 
