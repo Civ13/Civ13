@@ -1125,6 +1125,8 @@
 	var/obj/item/weapon/reagent_containers/RG = O
 	if (!istype(RG) || !RG.is_open_container() || !RG.reagents)
 		return FALSE
+	if (!machine_hand_work(src, user, 0.25)) // machine_upkeep.dm: a worn-out windlass shaft
+		return TRUE
 	W.dug_settle()
 	W.update_icon()
 	if (W.heat_dried() || W.volume <= 0)

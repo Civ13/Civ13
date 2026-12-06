@@ -25,6 +25,24 @@
 // A power tool grinding on a worn-out part takes this much more wear itself.
 #define MACHINE_POWER_TOOL_WORN_WEAR 4
 
+// ---- things that change form ----------------------------------------------
+
+/// The recipe a thing's parts come from: a structure set up from an item
+/// (a turnspit over a fire) wears the parts of the item it was made from.
+/proc/machine_recipe_alias(path)
+	if (ispath(path, /obj/structure/turnspit))
+		return /obj/item/weapon/turnspit
+	return path
+
+/// Hands the part state of from to dest, when one becomes the other.
+/proc/machine_copy_parts(obj/from, obj/dest)
+	if (!from || !dest)
+		return
+	dest.part_key = from.part_key
+	dest.part_wear = from.part_wear
+	dest.part_wear_high = from.part_wear_high
+	dest.part_greased = from.part_greased
+
 // ---- wheels ---------------------------------------------------------------
 
 /// How much harder M is to pull for its wheels: 1 when sound or wheelless.
@@ -114,11 +132,47 @@
 	qdel(P)
 	return TRUE
 
+// ---- hand-worked and driven structures ------------------------------------------
+
+/// TRUE when a worn-out part has stopped O, a thing built from machine parts by a recipe.
+/proc/machine_parts_stopped(obj/O)
+	return machine_has_recipe_slots(O) && machine_broken_slot(O)
+
+/// Someone set M to work by hand (a crank, treadle, pump handle or winch).
+/// FALSE (with a message) when a worn-out or jamming part refuses; otherwise
+/// wears its parts by jobs and returns TRUE. Things without recipe parts always work.
+/proc/machine_hand_work(obj/M, mob/user, jobs = 1)
+	if (!machine_has_recipe_slots(M))
+		return TRUE
+	if (machine_work_refusal(M, user))
+		return FALSE
+	machine_wear(M, jobs)
+	return TRUE
+
+/// One driven step of M (a drum, screw or lift drive): FALSE when a worn-out
+/// part has stopped it, otherwise wears its parts by jobs and returns TRUE.
+/proc/machine_driven_tick(obj/M, jobs)
+	if (!machine_has_recipe_slots(M))
+		return TRUE
+	if (machine_broken_slot(M))
+		return FALSE
+	machine_wear(M, jobs)
+	return TRUE
+
+/// Why fire pump P will not throw a jet for its parts, or null.
+/proc/machine_jet_refusal(obj/structure/fire_pump/P)
+	var/broken = machine_has_recipe_slots(P) ? machine_broken_slot(P) : null
+	if (!broken)
+		return null
+	var/list/slots = machine_slots(P)
+	var/obj/item/machine_part/part = slots[broken][1]
+	return "\The [P] will not pump: its [initial(part.part_noun)] is worn out. Fit a new one."
+
 // ---- timepieces --------------------------------------------------------------
 
 /// TRUE when O is a timepiece stopped by a worn-out part.
 /proc/machine_timepiece_stopped(obj/O)
-	return machine_has_recipe_slots(O) && machine_broken_slot(O)
+	return machine_parts_stopped(O)
 
 /// Someone read timepiece O: a little wear on its train.
 /proc/machine_timepiece_read(obj/O)

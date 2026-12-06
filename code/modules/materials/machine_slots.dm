@@ -143,7 +143,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 				best = length("[listed]")
 				cached = late[listed]
 		if (!best)
-			cached = machine_slots_from_recipe(M.type) || 0
+			cached = machine_slots_from_recipe(machine_recipe_alias(M.type)) || 0
 		machine_slot_cache[M.type] = cached
 	return cached || null
 
