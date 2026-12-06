@@ -543,11 +543,19 @@ var/global/list/persistence_freeze_notified = list()
 #define PERSISTENCE_HANDOVER_EXIT_MARKER "data/handover_exit.json"
 // The reboot follows within a second; an older marker is left from a reboot that never came.
 #define PERSISTENCE_HANDOVER_EXIT_WINDOW 1200
+// world.realtime is a 32-bit float (steps of 51 s in 2026), so a marker read back
+// a moment later can look up to one step older or younger than it is.
+#define PERSISTENCE_HANDOVER_EXIT_SKEW 600
 
 /proc/persistence_mark_handover_exit(generation)
 	if(!istext(generation)) return FALSE
 	if(fexists(PERSISTENCE_HANDOVER_EXIT_MARKER)) fdel(PERSISTENCE_HANDOVER_EXIT_MARKER)
-	text2file(json_encode(list("version" = 1, "port" = world.port, "realtime" = world.realtime, "generation" = generation)), PERSISTENCE_HANDOVER_EXIT_MARKER)
+	// The time goes in as text: json_encode writes numbers to six digits, so
+	// world.realtime (about 8.5e9) came back rounded to 1000 s and the rebooted
+	// world mostly took a fresh marker for a stale one. It then restored the save
+	// until the host killed it, leaving 2.sav.lk behind (Gaia, every handover
+	// through 2026-12-06).
+	text2file(json_encode(list("version" = 2, "port" = world.port, "realtime" = num2text(world.realtime, 12), "generation" = generation)), PERSISTENCE_HANDOVER_EXIT_MARKER)
 	return fexists(PERSISTENCE_HANDOVER_EXIT_MARKER)
 
 // TRUE once, for the world a handover's reboot brought back: same port, the
@@ -560,8 +568,9 @@ var/global/list/persistence_freeze_notified = list()
 		marker = json_decode(file2text(PERSISTENCE_HANDOVER_EXIT_MARKER))
 	catch
 		marker = null
-	var/age = islist(marker) && isnum(marker["realtime"]) ? world.realtime - marker["realtime"] : null
-	if(!isnum(age) || age < 0 || age > PERSISTENCE_HANDOVER_EXIT_WINDOW || marker["version"] != 1)
+	var/written = islist(marker) && istext(marker["realtime"]) ? text2num(marker["realtime"]) : null
+	var/age = isnum(written) ? world.realtime - written : null
+	if(!isnum(age) || age < -PERSISTENCE_HANDOVER_EXIT_SKEW || age > PERSISTENCE_HANDOVER_EXIT_WINDOW || marker["version"] != 2)
 		fdel(PERSISTENCE_HANDOVER_EXIT_MARKER)
 		return FALSE
 	if(marker["port"] != world.port) return FALSE
@@ -571,3 +580,4 @@ var/global/list/persistence_freeze_notified = list()
 
 #undef PERSISTENCE_HANDOVER_EXIT_MARKER
 #undef PERSISTENCE_HANDOVER_EXIT_WINDOW
+#undef PERSISTENCE_HANDOVER_EXIT_SKEW
