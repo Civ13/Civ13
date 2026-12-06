@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '7515c84e52efc47cc7105dec6690c28e90625da6'
+WIKI_REVIEWED_REVISION = '8ddaac9f424fde0a666d0e52dcd3e8a883d4d60f'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -187,7 +187,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Paperwork.md': ('43e59726dac210069edc4358c74becfebe44698a902fc181bb384147bca8ed9b', 'paper paperwork writing write pen book sign signature stamp'),
     'Crafting_Skill_Level_Requirements.md': ('2fca6dcd694c88a8c7c06dc16738beb7e84ba71a38dfecbed62110e7c48b81ea', 'crafting skill level levels requirement requirements unlock'),
     'Food_Decay_Times.md': ('f5c43032ed26fac5c67b066093ee584f00a3bf0046a459c063bcf483cda44e22', 'food decay rot spoil spoils spoiled expire expires lasts preserve storage'),
-    'Miscellaneous_Crafting.md': ('08922491507f68fb51cac95f2eef84e3cf5ded0edfb9a9fabdd70843a4f47176', 'miscellaneous crafting misc items dress dresses dressmaking tailoring tailor tailored sew sewing pattern patterns design clothes shirt gown cloak sleeves collar dye dyes wool linen fabric book hat hats headwear beret veil gloves boots shoes belt sash backpack satchel quiver bandolier restyle alteration alter candle candles'),
+    'Miscellaneous_Crafting.md': ('9a478b52723810ca37fb52a1388745eb67cf52c95c16a7940727924602228764', 'miscellaneous crafting misc items dress dresses dressmaking tailoring tailor tailored sew sewing pattern patterns design clothes shirt gown cloak sleeves collar dye dyes wool linen fabric book hat hats headwear beret veil gloves boots shoes belt sash backpack satchel quiver bandolier restyle alteration alter candle candles'),
     'maps/The_Americas.md': ('3ccbcaa5327bda54bb5bd24a8a6eb5d43b1056720f94c92d46f50d0fd2c55a76', 'americas america north south isthmus mainland persistent map world hills tamping grading rammer'),
     'regions/Regions.md': ('939b87be8e58f5e6d492c78b19e9a736b6268437bf72eabd5dd01bf2873d4b06', 'regions region lands land worlds world europe africa asia oceania greenland antarctica continents travel climate peoples'),
     'maps/Gaia.md': ('2a6589b6c6eb802941b7218d02eade8f2945c99afc0610590c1dabc7c70016b1', 'gaia map world underground'),
@@ -229,7 +229,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Travel.md': ('59f802e8ad6afbf0a4c0f44f36433015a6b255772234607414370753aafe15f9', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
     'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
     'guides/Guide_to_the_Moon.md': ('6b8dfeb3478e6a081c8b2a0e37a2a59475518c2ac28629e2b824a65b2ee31e05', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
-    'guides/Guide_to_Crafting.md': ('5126b5ec4946463b27ae265cb3edaaa40b58a2a36010aaf5e063106d1d10cd96', 'crafting craft recipes workbench materials items make build vehicle designer'),
+    'guides/Guide_to_Crafting.md': ('24a7d542f3e9180e8fde476d93132013014256915f11b83bc8b8aa505a84e68c', 'crafting craft recipes workbench materials items make build vehicle designer'),
     'guides/Guide_to_Metallurgy.md': ('6506259891889f7993e53953c429a60a6613403d3552729352910d58bb6076fd', 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge'),
     'Starter_Guide.md': ('2fc0ba2153362a2b6248811c77327a4de492a2ebd741439fe49e27292bae361c', 'starter guide beginner basics first steps controls interface intents'),
     'Music.md': ('049a85fd6517277b3abffa464c88c43dbda8d3060307b13491cd595a7a541c1d', 'music instrument instruments song songs play sheet notes piano'),
