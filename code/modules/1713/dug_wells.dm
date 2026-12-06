@@ -281,12 +281,16 @@
 /obj/structure/sink/proc/dug_fill_in()
 	qdel(src)
 
+// Isolate the UI answer from the earthwork so the same path can be tested without a client.
+/obj/structure/sink/proc/dug_dig_choice(mob/living/user)
+	return WWinput(user, "\The [src] is [dug_depth] spit\s deep.", "Well", "Cancel", list("Dig deeper", "Fill it in", "Cancel"))
+
 /// Lets user choose to dig deeper or fill in the well with shovel S. Returns TRUE when handled.
 /obj/structure/sink/proc/dug_dig(mob/living/user, obj/item/weapon/material/shovel/S)
 	if (!dug_depth || !istype(user))
 		return FALSE
-	var/choice = WWinput(user, "\The [src] is [dug_depth] spit\s deep.", "Well", "Dig deeper", list("Dig deeper", "Fill it in", "Cancel"))
-	if (choice == "Cancel" || QDELETED(src) || !user.Adjacent(src))
+	var/choice = dug_dig_choice(user)
+	if ((choice != "Dig deeper" && choice != "Fill it in") || QDELETED(src) || !user.Adjacent(src))
 		return TRUE
 	if (choice == "Fill it in")
 		if (dug_lined())

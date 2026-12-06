@@ -34,6 +34,7 @@ var/sewer_runtime_error = FALSE
 		map = new /obj/map_metadata/dug_wells_probe
 		sewer_checks()
 		well_ditch_runoff_check()
+		well_dig_choice_check()
 		well_relining_fittings_check()
 		civic_well_trial_check()
 	catch(var/exception/e)
@@ -494,3 +495,34 @@ var/sewer_runtime_error = FALSE
 	map.ordinal_age = old_age
 	qdel(B)
 	qdel(relined)
+
+
+/mob/living/dug_well_choice_probe/New()
+	return
+
+/obj/structure/sink/puddle/waterhole/choice_probe
+	var/probe_answer
+
+/obj/structure/sink/puddle/waterhole/choice_probe/dug_dig_choice(mob/living/user)
+	return probe_answer
+
+/obj/structure/sink/puddle/waterhole/choice_probe/dug_dig_time(mob/user, obj/item/weapon/material/shovel/S, depth)
+	return 0
+
+/proc/well_dig_choice_check()
+	var/turf/site = locate(7, 3, 1)
+	var/mob/living/dug_well_choice_probe/H = new(locate(7, 2, 1))
+	var/obj/structure/sink/puddle/waterhole/choice_probe/W = new(site)
+	var/obj/item/weapon/material/shovel/steel/S = new(H)
+	H.hand = TRUE
+	H.l_hand = S
+	W.probe_answer = "Cancel"
+	W.dug_dig(H, S)
+	sewer_check(W.dug_depth == 1, "pressing Cancel leaves the well alone")
+	W.probe_answer = null
+	W.dug_dig(H, S)
+	sewer_check(W.dug_depth == 1, "closing the prompt leaves the well alone")
+	var/before_dig = W.dug_depth
+	W.probe_answer = "Dig deeper"
+	W.dug_dig(H, S)
+	sewer_check(W.dug_depth == before_dig + 1, "explicitly choosing Dig deeper adds one spit")
