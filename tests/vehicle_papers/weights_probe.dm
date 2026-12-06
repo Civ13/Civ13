@@ -75,7 +75,7 @@ var/naval_runtime_error = FALSE
 		if (fill)
 			for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/K in VF.loc)
 				K.reagents.add_reagent("gasoline", K.volume)
-	var/power = A.engine ? A.engine.maxpower * 2 : 0
+	var/power = A.engine_pull_power()
 	if (istype(A, /obj/structure/vehicleparts/axis/aircraft))
 		var/obj/structure/vehicleparts/axis/aircraft/P = A
 		for (var/obj/structure/engine/internal/E in P.wing_engines())

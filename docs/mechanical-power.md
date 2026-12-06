@@ -107,6 +107,16 @@ of the draw for a minute (`shaft_draw`, added to `process_power_output()`), so
 a combustion engine burns fuel for the work. The steel line shaft (3 steel,
 bearing; Factories) carries 40,000 Nm and an all-steel run turns 24 lengths.
 
+## Vehicle pull
+
+A land vehicle's engine pulls `vehicle_pull_power()`: output x 2 x
+`torque_rise` / 1.15, so a four-stroke gasoline engine pulls what it always did,
+a diesel about 17% more, a steam engine on a car frame 74% more and a
+two-stroke or Wankel about 9% less. `axis/engine_pull_power()` is used by the
+stall check, the build sheet and the design check; aircraft override it with
+plain output x 2 (a propeller pulls by power), ships and traction engines keep
+their own factors (20 and `TRACTION_PULL_FACTOR`).
+
 ## Shaft and cable
 
 `code/modules/1713/shaft_electric.dm`, sprites in `icons/obj/transmission.dmi`.

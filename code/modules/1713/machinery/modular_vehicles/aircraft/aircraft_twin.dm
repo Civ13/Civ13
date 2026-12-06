@@ -122,6 +122,10 @@
 		if (want)
 			E.start_running()
 
+// A propeller pulls by its engine's power alone, whatever its torque.
+/obj/structure/vehicleparts/axis/aircraft/engine_pull_power(obj/structure/engine/E = engine)
+	return E ? E.maxpower * 2 : 0
+
 // With engines running on the wings they share the load.
 /obj/structure/vehicleparts/axis/aircraft/check_engine()
 	sync_wing_engines()
