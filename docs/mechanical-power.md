@@ -141,6 +141,45 @@ their own factors (20 and `TRACTION_PULL_FACTOR`).
   (draw 1, 200 Nm); `machine_work_time()` scales the work of any anchored
   structure with a draw by its drive's share, so each print speeds up.
 
+## Factory belts on shaft power
+
+`code/modules/1713/factory_shaft.dm`, sprites in `icons/obj/transmission.dmi`,
+probe `tests/factory_automation/shaft_probe.dm`. Belts, arms and routing
+belts are the factory automation ones (`factory_belts.dm`,
+`factory_routing.dm`, `factory_arms.dm`); these parts run them off a shaft
+instead of a cable. The hooks they use are `factory_drive.belt_slots()`,
+`factory_arm.arm_power()` and `arm_swing_time()`, the belt vars
+`belt_slot_speed` and `takes_any_side`, and the assembly var `lay_backwards`.
+
+- **Shaft belt drive** (`/obj/structure/factory_drive/shaft`; 10 wood, gear,
+  shaft, 2 bearings; Watermills). It is a driven machine beside a shaft or
+  mover, and it runs the belts within 5 tiles. It needs 200 Nm plus 40 Nm
+  for each item on its belts, counting up to 4 a belt and 50 in all. Its draw
+  is 1 unit plus 1 for every 8 items. It looks at the shaft every 5 seconds.
+  While its belts carry cargo it takes a real step at most once a minute,
+  which wears the drive and its own parts and bills belt-pulley engines.
+  Short of power (strength below draw) its belts move
+  `round(min(base, 4) x share)` slots a step, where 4 slots cross a tile. When
+  it stalls, its belts stop.
+- **Geared feeder arm** (`/obj/structure/factory_arm/geared`; 6 iron, gear,
+  shaft, spring; Machined Tools). A feeder arm that draws 1 unit and needs
+  300 Nm. It swings every 3 seconds at full power, and slower down to a
+  quarter speed as its share falls.
+- **Canvas belt** (`/obj/item/factory_belt_assembly/canvas`; 3 wood, bearing,
+  2 rope; Watermills). It moves 2 slots a step, a tile every two seconds.
+- **Bucket elevator** (`/obj/item/factory_belt_assembly/bucket_elevator`;
+  10 wood, belt, 2 bearings; Watermills). A dense belt that is fed from any
+  side, including head-on. It is laid with its hopper toward whoever lays it,
+  and moves 2 slots a step. It hands the item at its exit to the tile above
+  (`GetAbove`): onto a belt there, into a machine or crate that accepts it,
+  or onto the floor when nothing dense stands there. It never lifts into
+  open space.
+- **Shaft gauge** (`/obj/structure/workshop_machine/transmission/line_shaft/iron/gauge`;
+  4 iron, bearing, spring; Machined Tools). A length of iron line shaft. Tap
+  it or examine it to set the needle (`shaft_gauge_0` to `_4` by torque used
+  over torque given, or `shaft_gauge_stall` when any machine stalls) and read
+  the drive report.
+
 ## Transmission
 
 `code/modules/1713/transmission.dm`, sprites `icons/obj/transmission.dmi`

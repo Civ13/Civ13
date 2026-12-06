@@ -4,6 +4,7 @@
 ./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/factory_automation/probe.dm
 ./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/factory_automation/belts_probe.dm
 ./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/factory_automation/routing_probe.dm
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/factory_automation/shaft_probe.dm
 ./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/factory_automation/machines_probe.dm
 ./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/factory_automation/chemistry_probe.dm
 ./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/factory_automation/pipes_probe.dm
@@ -163,3 +164,12 @@ a pipes-only page, two local networks, distant and other-level exclusion,
 powered flow, repeated read-only observation, stopped flow and split/rebuild.
 The new Python test file selects the existing factory-automation native group
 on its introducing PR; later native runs retain the normal opt-in rules.
+
+`shaft_probe.dm` (belts on shaft power, `factory_shaft.dm`) uses a probe mover with settable torque and power, and checks:
+
+- Shaft belt drive: off it runs nothing and takes nothing from the shaft. Switched on beside a mover, it runs its belts within five tiles at full speed and shows on the shaft as a load. One item needs 240 Nm and sixteen need 840 Nm and 1.5 kW. Short of power its belts move fewer slots a step. Short of torque it stalls and its belts stand still until torque returns. It takes no cable, and switched off it lets go of the shaft.
+- Canvas belt: carries cargo a tile every two steps, and its assembly lays a canvas belt.
+- Bucket elevator: takes cargo from a belt feeding its hopper head-on. It lifts cargo onto a belt on the level above, or onto the floor there. Laid from the south, its hopper faces the one who laid it.
+- Geared feeder arm: swings across off a shaft at full speed and draws from it. It stalls short of torque, swings slower short of power, and lets go when switched off.
+- Shaft gauge: rests at nought with no draw, rises with the load, and goes to the red when a machine stalls.
+- Catalog: research nodes (water mills and machined tools) and the new sprite states.

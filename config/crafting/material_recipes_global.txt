@@ -2731,9 +2731,14 @@ RECIPE: /material/wood/,fulling stocks,/obj/structure/workshop_machine/hopper/fu
 RECIPE: /material/wood/,bark stamps,/obj/structure/workshop_machine/hopper/bark_stamps,8,200,1,1,economy & production,90,0,0,8,null
 RECIPE: /material/iron/,power loom,/obj/structure/workshop_machine/hopper/power_loom,12,200,1,1,economy & production,90,0,0,8,null
 RECIPE: /material/wood/,counterweight drum,/obj/structure/workshop_machine/mover/counterweight,10,200,1,1,economy & production,90,0,0,8,null
+RECIPE: /material/wood/,shaft belt drive,/obj/structure/factory_drive/shaft,10,200,1,1,economy & production,90,0,0,8,null
+RECIPE: /material/wood/,canvas belt,/obj/item/factory_belt_assembly/canvas,3,120,1,1,economy & production,90,0,0,8,null
+RECIPE: /material/wood/,bucket elevator,/obj/item/factory_belt_assembly/bucket_elevator,10,200,1,1,economy & production,90,0,0,8,null
 RECIPE: /material/iron/,iron line shaft,/obj/structure/workshop_machine/transmission/line_shaft/iron,3,80,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,rope drive wheel,/obj/structure/workshop_machine/transmission/rope_drive,4,150,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,belt pulley,/obj/structure/workshop_machine/mover/belt_pulley,6,150,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,geared feeder arm,/obj/structure/factory_arm/geared,6,200,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,shaft gauge,/obj/structure/workshop_machine/transmission/line_shaft/iron/gauge,4,120,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/steel/,steel line shaft,/obj/structure/workshop_machine/transmission/line_shaft/steel,3,80,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,treadwheel crane,/obj/structure/workshop_machine/shear_legs/crane,16,200,1,1,economy & production,70,0,0,8,null
 RECIPE: /material/iron/,steam crane,/obj/structure/workshop_machine/shear_legs/crane/steam,20,250,1,1,economy & production,0,0,0,8,null
