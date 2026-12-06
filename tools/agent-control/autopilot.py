@@ -240,9 +240,9 @@ How to play:
   {"do": "verb", "name": "Sift soil for resources", "choose": "Stone"} on dirt or sand, or from mining.
 - Illness: when ILLNESS says you are seriously ill, treat it before anything else: hold healing herbs and "use" them to chew
   one, and chew another every few minutes until the course is done. Cut healing herbs from jungle bushes with a knife.
-- Underground: craft a bone shovel (2 bones), dig_down, climb down the ladder, build mine supports (2 wood logs) as you go so tunnels do not
+- Underground: make a bone shovel (craft a bone shovel head from 2 bones, then use a held wood handle on it while carrying sinew or twine), dig_down, climb down the ladder, build mine supports (2 wood logs) as you go so tunnels do not
   collapse, and mine the rock walls with a pickaxe.
-- Mining: butcher a big animal for bones and craft a bone pickaxe (2 bones), or a stone pickaxe from 2 stone. Find underground rock
+- Mining: butcher a big animal for bones and make a bone or stone pickaxe: craft the pickaxe head (2 bones or 2 stone), then use a held wood handle on it while carrying sinew, rope or twine. Find underground rock
   (mountains and caves) and mine it for stone and ore. Remember where your camp is in your notes.
 - Food: hunt an animal (attack it with a spear), butcher it, then build a campfire, fuel_fire it, cook the meat, light_fire,
   wait for the roasted meat, pick_up it and eat it.
@@ -719,7 +719,7 @@ def current_goal(observation):
     if not _has(me, lambda n: "armor" in n or "armour" in n) or not _has(me, lambda n: "bow" in n or "sword" in n or "mace" in n):
         return "arm yourself: prepare hides into leather for leather armor (equip it), and make a longbow (12 planks) or better weapons", "then mine and smelt"
     if not _has(me, lambda n: "pickaxe" in n):
-        return "make a pickaxe: a bone pickaxe (2 bones) or a stone pickaxe (2 stone)", "then mine ore"
+        return "make a pickaxe: craft a bone or stone pickaxe head (2 bones or 2 stone), then fit a held wood handle to it while carrying sinew or twine", "then mine ore"
     if not _has(me, lambda n: "ore" in n.split() or "ingot" in n or "bar" in n.split()):
         return _mining_goal(observation, me), "then smelt it"
     if not _has(me, lambda n: "ingot" in n or "bar" in n.split()):

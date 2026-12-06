@@ -1325,6 +1325,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/material/hide_scraper/obsidian" = "basic_tools",
 		"/obj/item/weapon/bone_needle" = "basic_tools",
 		"/obj/item/weapon/material/hatchet/tribal/adze" = "basic_tools",
+		"/obj/item/weapon/material/part/adze" = "basic_tools",
 		"/obj/item/weapon/mop" = "basic_tools",
 		"/obj/item/weapon/researchkit" = "basic_tools",
 		"/obj/item/weapon/swatter" = "basic_tools",
