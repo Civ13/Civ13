@@ -35,7 +35,7 @@
 			return T.key == "plural" ? "look" : "looks"
 	return null
 
-/// Returns text with every known [placeholder] replaced. Unknown brackets are left as written.
+/// Returns text with every known placeholder in square brackets replaced. Unknown brackets are left as written.
 /mob/proc/fill_flavor_placeholders(text)
 	if (!istext(text) || !findtext(text, "\["))
 		return text
