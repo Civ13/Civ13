@@ -15,7 +15,7 @@
 
 /obj/item/weapon/trap_lifecycle/attack_self(mob/user as mob)
 	..()
-	if (!deployed && can_use(user))
+	if (!deployed && can_use(user) && machine_trap_settable(src, user))
 		user.visible_message(
 			"<span class='danger'>[user] starts to deploy \the [src].</span>",
 			"<span class='danger'>You begin deploying \the [src]!</span>",
@@ -75,6 +75,7 @@
 
 /// Finishes the trap going off, unanchoring it if no one is caught and marking it undeployed.
 /obj/item/weapon/trap_lifecycle/proc/finish_trigger()
+	machine_trap_snapped(src) // machine_upkeep.dm
 	if (!buckled_mob)
 		anchored = FALSE
 	deployed = FALSE

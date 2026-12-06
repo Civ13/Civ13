@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'a8da050a0ccf9ae052df7ed18388ae2a8f474285'
+WIKI_REVIEWED_REVISION = '23506b53a32f3b4b5ea51e925d8d9c81404d9bba'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -152,7 +152,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Religion.md': ('913d3c62c2de4178398631d2657b2cd11e4f9dbce30a69d01d8f284045e09510', 'religion worship clergy shrine'),
     'guides/Guide_to_Epochs.md': ('dcd9125ce34922e628ace0419420783c5a23155196c615439fcb6a6681be6a4e', 'epoch epochs age ages era eras capstone bill demonstration stone bronze classical medieval imperial industrial early modern ww1 ww2 cold war digital next age era loss'),
     'guides/Guide_to_Research.md': ('2b34686204de42aaa991444f05427639349d3d01b073e4f370487d85e394c2df', 'research unlock study technology research bench'),
-    'guides/Guide_to_Resource_Extraction.md': ('1f63a20a0216510a618ed010130379cd95a552f36dfe4de9c159eb3d68e7cabe', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
+    'guides/Guide_to_Resource_Extraction.md': ('cbe5fd8b992e0287e467ac6d55088dc3b79dc306e5c9ff34f324223ed954b62d', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('9f1e07cc1fbc8995c32d3b5256935a22ca5b2e34b2ace6c9c7e83ed0073387c9', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods'),
     'guides/Guide_to_Tanks.md': ('bc7177ddda72a0061fa0774d6bbaf43d7862a06fb0ac19581fb5ea550b9f0982', 'tank driving crew ammunition'),
     'guides/Guide_to_Trains.md': ('ed41eaf45cc083ad9c1de3b12373185b6ca9eb4d3f65e19415fd57d614d9b8db', 'train trains railway track locomotive station switcher rails wagon'),
@@ -190,7 +190,7 @@ WIKI_REVIEWED_GUIDES = {
     'Miscellaneous_Crafting.md': ('08922491507f68fb51cac95f2eef84e3cf5ded0edfb9a9fabdd70843a4f47176', 'miscellaneous crafting misc items dress dresses dressmaking tailoring tailor tailored sew sewing pattern patterns design clothes shirt gown cloak sleeves collar dye dyes wool linen fabric book hat hats headwear beret veil gloves boots shoes belt sash backpack satchel quiver bandolier restyle alteration alter candle candles'),
     'maps/The_Americas.md': ('3ccbcaa5327bda54bb5bd24a8a6eb5d43b1056720f94c92d46f50d0fd2c55a76', 'americas america north south isthmus mainland persistent map world hills tamping grading rammer'),
     'regions/Regions.md': ('939b87be8e58f5e6d492c78b19e9a736b6268437bf72eabd5dd01bf2873d4b06', 'regions region lands land worlds world europe africa asia oceania greenland antarctica continents travel climate peoples'),
-    'maps/Gaia.md': ('f5293215773e67369e1a49a6ae7ac9b4014bb227a09efc3e69f3643c34abd0fa', 'gaia map world underground'),
+    'maps/Gaia.md': ('2a6589b6c6eb802941b7218d02eade8f2945c99afc0610590c1dabc7c70016b1', 'gaia map world underground'),
     'maps/Nomads_Maps.md': ('679cef92412118192e9790a2020227e15e5c2dea317bcd13b5a6cfd06ed367e0', 'nomads maps map terrain biome biomes'),
     'gamemodes/Voyage.md': ('9922f438d0253c6b4d812bc852422a54c37f428b4c3221b2a732397ef245ddfe', 'voyage expedition ship mode'),
     'gamemodes/Events.md': ('de6e6133e735e5da8a03a290f45e599b82cee216d9b150d25c583e3c34606336', 'events event special rounds'),
@@ -229,7 +229,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Travel.md': ('59f802e8ad6afbf0a4c0f44f36433015a6b255772234607414370753aafe15f9', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
     'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
     'guides/Guide_to_the_Moon.md': ('6b8dfeb3478e6a081c8b2a0e37a2a59475518c2ac28629e2b824a65b2ee31e05', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
-    'guides/Guide_to_Crafting.md': ('5126b5ec4946463b27ae265cb3edaaa40b58a2a36010aaf5e063106d1d10cd96', 'crafting craft recipes workbench materials items make build vehicle designer'),
+    'guides/Guide_to_Crafting.md': ('e967d02de3749763e0ab0b339ecd633f7d88ab72f71dcd7870986cb16c7c67f9', 'crafting craft recipes workbench materials items make build vehicle designer'),
     'guides/Guide_to_Metallurgy.md': ('6506259891889f7993e53953c429a60a6613403d3552729352910d58bb6076fd', 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge'),
     'Starter_Guide.md': ('2fc0ba2153362a2b6248811c77327a4de492a2ebd741439fe49e27292bae361c', 'starter guide beginner basics first steps controls interface intents'),
     'Music.md': ('049a85fd6517277b3abffa464c88c43dbda8d3060307b13491cd595a7a541c1d', 'music instrument instruments song songs play sheet notes piano'),
@@ -240,7 +240,7 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/The_Art_of_the_Deal.md': ('bb737680691d936f1ce0aab3c4e19e8e7ccfe352319b8d7096a30482a5844957', 'art of the deal business corporation corporations disks money mode'),
     'gamemodes/subcom.md': ('3392591190a1714b9e2930194c127349382cf1f07ab0146dd08556e88c78aeee', 'subcom subcom13 submarine command mode'),
     'regions/Europe.md': ('3d537cead39927c5de7097c90369c46b98079495cb0fc5aa4554d713357c591b', 'europe european land region continent climate resources coal calamine'),
-    'regions/Africa.md': ('447e7a11e9ac1d6315224838531742970c4dc244566e6637cacf3d246759f94f', 'africa african land region continent climate resources desert savanna'),
+    'regions/Africa.md': ('69403e0a66370229e7621242d93c0f083c31c08e9060ad64f525eac0da29e689', 'africa african land region continent climate resources desert savanna'),
     'regions/Asia.md': ('0e4ecaaee3c6a2abf65a3ba6b974e7e3f3396f8006c714b0961603f8ce6cffde', 'asia asian land region continent climate resources steppe'),
     'regions/Oceania.md': ('3a19a7841eefc7adc1ca804b9dd1fc9688b9585c0edc9bdf8440260c56de768f', 'oceania australia islands pacific land region climate resources'),
     'regions/Greenland.md': ('8e06f1f914a4ecafd1b6de468f43bbd2888519b5bcf9e309013d1601adcb0286', 'greenland arctic ice land region climate resources'),

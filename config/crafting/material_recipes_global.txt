@@ -415,15 +415,28 @@ RECIPE: /material/leather/,leather helmet,/obj/item/clothing/head/helmet/leather
 
 RECIPE: /material/leather/,hatchigane headband,/obj/item/clothing/head/helmet/hatchigane,1,90,0,1,armor,0,16,21,8,null
 
-RECIPE: /material/leather/,leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard,3,90,0,1,armor,0,16,21,8,null
-RECIPE: /material/leather/,red leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard/red,3,90,0,1,armor,0,16,21,8,null
-RECIPE: /material/leather/,blue leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard/blue,3,90,0,1,armor,0,16,21,8,null
-RECIPE: /material/leather/,black leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard/black,3,90,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,leather lames,/obj/item/armor_part/lames/leather,3,80,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard,1,90,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,red leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard/red,1,90,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,blue leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard/blue,1,90,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,black leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard/black,1,90,0,1,armor,0,16,21,8,null
 
-RECIPE: /material/leather/,leather samurai armor,/obj/item/clothing/suit/armor/samurai,10,130,0,1,armor,0,16,21,8,null
-RECIPE: /material/leather/,red leather samurai armor,/obj/item/clothing/suit/armor/samurai/red,10,130,0,1,armor,0,16,21,8,null
-RECIPE: /material/leather/,blue leather samurai armor,/obj/item/clothing/suit/armor/samurai/blue,10,130,0,1,armor,0,16,21,8,null
-RECIPE: /material/leather/,black leather samurai armor,/obj/item/clothing/suit/armor/samurai/black,10,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,leather samurai armor,/obj/item/clothing/suit/armor/samurai,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,red leather samurai armor,/obj/item/clothing/suit/armor/samurai/red,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,blue leather samurai armor,/obj/item/clothing/suit/armor/samurai/blue,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,black leather samurai armor,/obj/item/clothing/suit/armor/samurai/black,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,bronze lamellar armor,/obj/item/clothing/suit/armor/ancient/bronze_lamellar,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,chinese lamellar armor,/obj/item/clothing/suit/armor/ancient/bronze_lamellar/chinese,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,scaled armor,/obj/item/clothing/suit/armor/ancient/scaled,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,segmented armor,/obj/item/clothing/suit/armor/ancient/scale,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,varangian lamellar armor,/obj/item/clothing/suit/armor/medieval/varangian,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,imperial chinese armor,/obj/item/clothing/suit/armor/medieval/imperial_chinese,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,metal samurai armor,/obj/item/clothing/suit/armor/samurai/warrior,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,red metal samurai armor,/obj/item/clothing/suit/armor/samurai/warrior/red,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,blue metal samurai armor,/obj/item/clothing/suit/armor/samurai/warrior/blue,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,black metal samurai armor,/obj/item/clothing/suit/armor/samurai/warrior/black,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,kote bracer gauntlets,/obj/item/clothing/gloves/gauntlets/kote,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,tsuranuki shinguard boots,/obj/item/clothing/shoes/tsuranuki,1,130,0,1,armor,0,16,21,8,null
 
 RECIPE: /material/leather/,khepresh war crown,/obj/item/clothing/head/helmet/khepresh,2,90,0,1,armor,0,16,22,8,null
 
@@ -2430,6 +2443,7 @@ RECIPE: /material/steel/,petroleum refinery,/obj/structure/refinery,22,230,1,1,p
 RECIPE: /material/steel/,coal liquefaction plant,/obj/structure/coal_liquefaction,30,300,1,1,production,110,0,0,8,null
 RECIPE: /material/steel/,biofuel refinery,/obj/structure/refinery/biofuel,18,200,1,1,production,115,0,0,8,null
 RECIPE: /material/steel/,offshore survey kit,/obj/item/weapon/offshore_survey_kit,2,80,0,1,production,90,0,0,8,null
+RECIPE: /material/iron/,prospector's kit,/obj/item/weapon/prospector_kit,2,80,0,1,production,90,0,0,8,null
 RECIPE: /material/steel/,offshore platform kit,/obj/item/weapon/bridge_span/offshore,24,220,0,1,production,110,0,0,8,null
 RECIPE: /material/steel/,offshore oil tank,/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore,12,120,0,1,production,100,0,0,8,null
 RECIPE: /material/steel/,offshore drilling rig,/obj/structure/oilwell/offshore,45,400,1,1,production,120,0,0,8,null
@@ -2671,6 +2685,7 @@ RECIPE: /material/wood/soft/,hand spindle,/obj/item/rope_spindle,1,30,0,1,econom
 RECIPE: /material/wood/soft/,hand ropewalk,/obj/structure/ropewalk,12,200,1,1,economy & production,19,0,0,8,null
 RECIPE: /material/wood/soft/,compost bin,/obj/structure/compost,10,150,1,1,economy & production,35,0,0,8,null
 RECIPE: /material/wood/soft/,oil well,/obj/structure/oilwell,40,270,1,1,economy & production,105,0,0,8,null
+RECIPE: /material/wood/soft/,cable-tool derrick,/obj/structure/oil_derrick,30,270,1,1,economy & production,105,0,0,8,null
 RECIPE: /material/wood/soft/,oil deposit,/obj/structure/oil_deposits,6,100,1,1,economy & production,105,0,0,8,null
 RECIPE: /material/wood/soft/,gunsmithing bench,/obj/structure/gunbench,13,180,1,1,economy & production,118,0,0,8,null
 RECIPE: /material/wood/soft/,ethanol distillery,/obj/structure/distillery,15,180,1,1,economy & production,45,0,0,8,null

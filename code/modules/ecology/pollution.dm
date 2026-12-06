@@ -341,6 +341,7 @@ var/global/pollution_cleaned_total = 0
 			if (H.getStatCoeff("farming") >= 2.2)
 				to_chat(user, "The ground's pollution is at <b>[round(pollution)]/[POLLUTION_MAX]</b>.")
 	flood_mark_examine(src, user)
+	land_oil_seep_examine(src, user) // prospecting.dm
 
 /// Admin verb that reports how many tiles are polluted and the worst level.
 /client/proc/pollution_status()

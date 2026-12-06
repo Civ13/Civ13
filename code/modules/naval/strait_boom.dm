@@ -276,6 +276,8 @@
 	var/mob/living/human/H = user
 	if (busy)
 		return
+	if (!machine_hand_work(src, H)) // machine_upkeep.dm
+		return
 	var/list/S = segments()
 	if (!S.len)
 		to_chat(H, SPAN_NOTICE("No boom is laid yet. Use iron on \the [src], one sheet for every tile of water to the far shore."))

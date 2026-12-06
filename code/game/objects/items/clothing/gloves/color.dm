@@ -21,7 +21,12 @@
 
 /obj/item/clothing/gloves/watch/examine(mob/user)
 	..()
+	// machine_upkeep.dm: a worn-out gear set or spring stops it.
+	if (machine_timepiece_stopped(src))
+		to_chat(user, SPAN_WARNING("It has stopped. Fit a new part to set it going again."))
+		return
 	to_chat(user, "<big>[watch_reading(src)]</big>")
+	machine_timepiece_read(src)
 /obj/item/clothing/gloves/watch/watch
 	name = "watch"
 	desc = "A watch you wear on your hand."

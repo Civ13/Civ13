@@ -240,7 +240,7 @@
 	var/mover = FALSE
 	for (var/turf/T in shaft_turfs())
 		for (var/obj/structure/lift_drive/D in range(1, T))
-			if (D.ready() && (!best || D.lift_drive_kind() > best.lift_drive_kind()))
+			if (D.ready() && !machine_parts_stopped(D) && (!best || D.lift_drive_kind() > best.lift_drive_kind()))
 				best = D
 		if (!mover && mechanical_drive_factor(T) < 1)
 			mover = TRUE
@@ -358,6 +358,8 @@
 	if (D && !D.spend(storeys))
 		to_chat(user, SPAN_WARNING("\The [D] can't wind that far."))
 		return FALSE
+	if (D)
+		machine_driven_tick(D, storeys * 0.25) // machine_upkeep.dm
 	var/turf/start = get_turf(src)
 	moving = TRUE
 	if (D)

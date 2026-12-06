@@ -97,6 +97,10 @@ var/global/list/armor_family_multipliers = armor_family_multipliers_table()
 /obj/item/clothing/suit/armor/ancient/aztec_harness
 	armor_family = ARMOR_FAMILY_PADDED
 	armor_tier = ARMOR_TIER_HIDE
+/// Bones packed tight and laced with fibre (stone-age, torso only).
+/obj/item/clothing/suit/hairbonearmor
+	armor_family = ARMOR_FAMILY_PADDED
+	armor_tier = ARMOR_TIER_HIDE
 
 // Leather
 /obj/item/clothing/suit/armor/medieval/leather
@@ -124,6 +128,14 @@ var/global/list/armor_family_multipliers = armor_family_multipliers_table()
 /obj/item/clothing/suit/armor/ancient/gator_scale_armor
 	armor_family = ARMOR_FAMILY_LAMELLAR
 	armor_tier = ARMOR_TIER_HIDE
+/// Small wooden slats laced together (stone-age, torso only).
+/obj/item/clothing/suit/woodarmor
+	armor_family = ARMOR_FAMILY_LAMELLAR
+	armor_tier = ARMOR_TIER_HIDE
+/// Bone plates laced together, as hard as chitin.
+/obj/item/clothing/suit/storage/jacket/bonearmor
+	armor_family = ARMOR_FAMILY_LAMELLAR
+	armor_tier = ARMOR_TIER_CHITIN
 /obj/item/clothing/suit/armor/chitin
 	armor_family = ARMOR_FAMILY_LAMELLAR
 	armor_tier = ARMOR_TIER_CHITIN

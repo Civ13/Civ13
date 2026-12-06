@@ -37,6 +37,8 @@ OTHER_STACKS = {
 }
 LOOSE_INPUTS = {
     '/obj/item/dentures/porcelain': 'code/modules/1713/dentistry.dm',
+    '/obj/item/armor_part/lames/leather': 'code/game/objects/structures/blacksmithing/armour_parts.dm',
+    '/obj/item/armor_part/lames/metal': 'code/game/objects/structures/blacksmithing/armour_parts.dm',
     '/obj/item/weapon/reagent_containers/food/snacks/animalfat':
         'code/modules/reagents/reagent_containers/food/snacks/meat.dm',
     '/obj/item/machine_part/gear': 'code/modules/materials/machine_parts.dm',
@@ -73,8 +75,8 @@ class CraftNeeds(unittest.TestCase):
         self.assertTrue(NEEDS)
         for product, need in NEEDS.items():
             self.assertIn(product, products, product)
-            self.assertTrue({'tools', 'inputs'} <= set(need) <= {'tools', 'inputs', 'water', 'hold_inputs', 'metal_parts'}, product)
-            self.assertTrue(need['tools'] or need['inputs'] or need.get('water'), product)
+            self.assertTrue({'tools', 'inputs'} <= set(need) <= {'tools', 'inputs', 'water', 'lacing', 'hold_inputs', 'metal_parts'}, product)
+            self.assertTrue(need['tools'] or need['inputs'] or need.get('water') or need.get('lacing'), product)
             if 'hold_inputs' in need:
                 self.assertIs(type(need['hold_inputs']), bool, product)
                 self.assertTrue(need['inputs'], product)

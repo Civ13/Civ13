@@ -77,22 +77,42 @@
 /// its overall quality (already set from the parts, as fit_tool_components
 /// does) is nudged the same way. Returns the assembler's factor.
 /proc/apply_assembly_quality(mob/living/human/H, obj/item/I, list/parts)
+	var/list/qualities = list()
+	var/any_master = FALSE
+	for (var/obj/item/P in parts)
+		qualities += P.maker_quality
+		if (P.masterwork)
+			any_master = TRUE
+	return apply_assembly_quality_values(H, I, qualities, any_master)
+
+/// apply_assembly_quality from the parts' maker qualities as numbers, for
+/// parts already used up (craft_needs_pay records them).
+/proc/apply_assembly_quality_values(mob/living/human/H, obj/item/I, list/qualities, any_master = FALSE)
 	if (!crafting_quality_applies(I) || !istype(H))
 		return 1
 	var/list/roll = crafting_skill_roll(H)
 	var/assembler = round(1 + (roll[1] - 1) * CRAFT_ASSEMBLY_SHARE, 0.01)
 	var/total = 0
-	var/counted = 0
-	var/master = roll[2]
-	for (var/obj/item/P in parts)
-		total += P.maker_quality
-		counted++
-		if (P.masterwork)
-			master = TRUE
-	var/base = counted ? total / counted : 1
+	for (var/q in qualities)
+		total += isnum(q) ? q : 1
+	var/base = length(qualities) ? total / length(qualities) : 1
 	I.maker_quality = 1
-	I.set_crafted_quality(round(base * assembler, 0.01), master, H.real_name, assembler)
+	I.set_crafted_quality(round(base * assembler, 0.01), roll[2] || any_master, H.real_name, assembler)
 	return assembler
+
+/// Hand crafting: an item built from armour parts (armor_part_record() in
+/// parts) is an assembly of them; anything else takes a maker's roll.
+/proc/apply_crafted_quality(mob/living/human/H, obj/item/I, list/parts)
+	var/list/qualities = list()
+	var/any_master = FALSE
+	for (var/list/record in parts)
+		if (record.len >= 3 && ispath(record[1], /obj/item/armor_part))
+			qualities += record[2]
+			if (record[3])
+				any_master = TRUE
+	if (qualities.len)
+		return apply_assembly_quality_values(H, I, qualities, any_master)
+	return apply_maker_quality(H, I)
 
 /// Records the maker on this item. factor becomes its maker quality; its
 /// overall quality is multiplied by quality_factor (factor when not given).
