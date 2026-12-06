@@ -446,22 +446,35 @@
 	if (usr != src)
 		to_chat(usr, "No.")
 		return
-	var/msg = sanitize(player_input(usr, "Set the flavor text in your 'examine' verb. Can also be used for OOC notes about your character.", "Flavor Text", html_decode(flavor_text), "message", null, TRUE), extra = FALSE)
+	var/current = flavor_text ? html_decode(flavor_text) : default_flavor_text()
+	var/msg = sanitize(player_input(usr, "Set the flavour text people see when they examine you. Placeholders fill in from your current look: \[hair], \[hair color], \[hair style], \[beard], \[eye color], \[skin], \[age], \[age years], and \[he], \[his], \[him], \[is], \[has] (capitalise the first letter for a capital). Leave it empty to show the default description.", "Flavour Text", current, "message", null, TRUE), extra = FALSE)
 
+	// Saving the unchanged default keeps following the default as it is improved.
+	if (msg == html_encode(default_flavor_text()))
+		msg = ""
 	if (msg != null)
 		flavor_text = msg
+		to_chat(usr, SPAN_NOTICE("Flavour text set. Others now see: [shown_flavor_text() || "nothing"]"))
+
+/// Verb that opens the flavour text editor for the player's own character.
+/mob/living/human/verb/set_flavour_text()
+	set name = "Set Flavour Text"
+	set category = "IC"
+	set desc = "Write how others see your character when they examine you."
+	update_flavor_text()
 
 /// Returns the flavor text for this mob, shortened for display, or an empty string when none is set.
 /mob/proc/print_flavor_text()
-	if (!flavor_text)
+	var/shown = shown_flavor_text()
+	if (!shown)
 		return ""
 	// Storage is HTML-encoded; measure the visible text, not entity bytes.
-	var/msg = trim(replacetext(html_decode(flavor_text), "\n", " "))
+	var/msg = trim(replacetext(html_decode(shown), "\n", " "))
 	if (!msg)
 		return ""
-	if (length_char(msg) <= 40)
+	if (length_char(msg) <= 200)
 		return "<span class = 'notice'>[html_encode(msg)]</span>"
-	var/preview = html_encode(copytext_char(msg, 1, 37))
+	var/preview = html_encode(copytext_char(msg, 1, 197))
 	return "<span class = 'notice'>[preview]... <a href='byond://?src=\ref[src];flavor_more=1'>More...</a></span>"
 
 /*
@@ -594,7 +607,7 @@
 	if (href_list["flavor_more"])
 		if (src in view(usr))
 			var/window_name = "flavor[ckey(name)]"
-			var/legacy_snapshot = text("<HTML><HEAD><TITLE>[]</TITLE></HEAD><BODY><TT>[]</TT></BODY></HTML>", name, replacetext(flavor_text, "\n", "<BR>"))
+			var/legacy_snapshot = text("<HTML><HEAD><TITLE>[]</TITLE></HEAD><BODY><TT>[]</TT></BODY></HTML>", name, replacetext(shown_flavor_text(), "\n", "<BR>"))
 			if (!hascall(src, "present_character_flavor_ui") || !call(src, "present_character_flavor_ui")(usr, legacy_snapshot))
 				show_browse(usr, legacy_snapshot, "window=[window_name];size=500x200")
 				onclose(usr, window_name)

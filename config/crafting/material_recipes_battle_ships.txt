@@ -310,15 +310,16 @@ RECIPE: /material/leather/,leather helmet,/obj/item/clothing/head/helmet/leather
 
 RECIPE: /material/leather/,hatchigane headband,/obj/item/clothing/head/helmet/hatchigane,3,90,0,1,armor,0,16,21,8,null
 
-RECIPE: /material/leather/,leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard,7,90,0,1,armor,0,16,21,8,null
-RECIPE: /material/leather/,red leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard/red,7,90,0,1,armor,0,16,21,8,null
-RECIPE: /material/leather/,blue leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard/blue,7,90,0,1,armor,0,16,21,8,null
-RECIPE: /material/leather/,black leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard/black,7,90,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,leather lames,/obj/item/armor_part/lames/leather,3,80,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard,1,90,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,red leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard/red,1,90,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,blue leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard/blue,1,90,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,black leather samurai helmet,/obj/item/clothing/head/helmet/samurai/guard/black,1,90,0,1,armor,0,16,21,8,null
 
-RECIPE: /material/leather/,leather samurai armor,/obj/item/clothing/suit/armor/samurai,10,130,0,1,armor,0,16,21,8,null
-RECIPE: /material/leather/,red leather samurai armor,/obj/item/clothing/suit/armor/samurai/red,10,130,0,1,armor,0,16,21,8,null
-RECIPE: /material/leather/,blue leather samurai armor,/obj/item/clothing/suit/armor/samurai/blue,10,130,0,1,armor,0,16,21,8,null
-RECIPE: /material/leather/,black leather samurai armor,/obj/item/clothing/suit/armor/samurai/black,10,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,leather samurai armor,/obj/item/clothing/suit/armor/samurai,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,red leather samurai armor,/obj/item/clothing/suit/armor/samurai/red,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,blue leather samurai armor,/obj/item/clothing/suit/armor/samurai/blue,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,black leather samurai armor,/obj/item/clothing/suit/armor/samurai/black,1,130,0,1,armor,0,16,21,8,null
 
 RECIPE: /material/leather/,khepresh war crown,/obj/item/clothing/head/helmet/khepresh,3,90,0,1,armor,0,16,22,8,null
 

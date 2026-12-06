@@ -15,35 +15,54 @@
 // not driven. Movers and transmission parts draw nothing.
 /obj/structure
 	var/drive_draw = 0
+	var/drive_torque_min = 0 // Nm it needs before it turns; 0 needs MECHANICAL_TORQUE_PER_DRAW a unit of draw
+
+// The torque a drive must spare this structure before it turns at all.
+/// Returns the minimum torque in Nm this driven structure needs.
+/obj/structure/proc/drive_min_torque()
+	return drive_torque_min || drive_draw * MECHANICAL_TORQUE_PER_DRAW
 
 /obj/structure/workshop_machine/potters_wheel
 	drive_draw = 1
+	drive_torque_min = 100
 /obj/structure/workshop_machine/masons_saw
 	drive_draw = 1
+	drive_torque_min = 200
 /obj/structure/workshop_machine/cement_mixer
 	drive_draw = 1
+	drive_torque_min = 500
 /obj/structure/workshop_machine/shear_legs
 	drive_draw = 1
+	drive_torque_min = 400
 /obj/structure/workshop_machine/wire_bench
 	drive_draw = 1
+	drive_torque_min = 200
 /obj/structure/workshop_machine/fitting/drill_press
 	drive_draw = 1
+	drive_torque_min = 300
 /obj/structure/workshop_machine/trip_hammer
 	drive_draw = 2
+	drive_torque_min = 900
 /obj/structure/workshop_machine/trip_hammer/steam
 	drive_draw = 0
 /obj/structure/workshop_machine/rolling_mill
 	drive_draw = 2
+	drive_torque_min = 1500
 /obj/structure/fluid_pump/hand
 	drive_draw = 1
+	drive_torque_min = 150
 /obj/structure/hydraulic_monitor
 	drive_draw = 1
+	drive_torque_min = 500
 /obj/structure/stone_crusher
 	drive_draw = 2
+	drive_torque_min = 1200
 /obj/structure/drill/stamp_mill/water
 	drive_draw = 2
+	drive_torque_min = 900
 /obj/structure/furnace/blast_furnace
 	drive_draw = 2
+	drive_torque_min = 600
 
 // TRUE when this set of joined parts holds more line shaft than it can turn:
 // a run with any wooden length turns at most 8 lengths, an all-iron run 16.
@@ -66,6 +85,7 @@
 	icon = 'icons/obj/transmission.dmi'
 	density = FALSE
 	flammable = TRUE
+	var/max_torque = MECHANICAL_WOOD_TORQUE // Nm it carries before the run slips
 
 // TRUE while this part passes drive on.
 /// Returns TRUE when this transmission part is anchored on a turf and so carries power.
@@ -84,11 +104,12 @@
 		return
 	if (!carries())
 		return
+	to_chat(user, SPAN_NOTICE("It carries up to [max_torque] Nm before it slips."))
 	var/list/load = mechanical_drive_load(src)
-	if (load[4])
+	if (load[DRIVE_LOAD_TOO_LONG])
 		to_chat(user, SPAN_WARNING("The run of line shaft is too long to turn: a run with any wooden length turns at most [TRANSMISSION_WOOD_RUN] lengths, an iron run [TRANSMISSION_IRON_RUN]."))
-	else if (load[1] < 1)
-		to_chat(user, SPAN_NOTICE("It is turning, with a strength of [load[2]] against a draw of [load[3]]. The machines on it work in [round(mechanical_load_factor(load) * 100)]% of the usual time."))
+	else if (load[DRIVE_LOAD_BEST] < 1)
+		mechanical_drive_report(load, user)
 	else
 		to_chat(user, SPAN_NOTICE("It is still: no turning treadwheel, horse gin, mill wheel or windmill is joined to it."))
 
@@ -121,6 +142,7 @@
 	icon_state = "line_shaft_iron"
 	flammable = FALSE
 	max_run = TRANSMISSION_IRON_RUN
+	max_torque = MECHANICAL_IRON_TORQUE
 
 //////////////////////////////////////////////////////////////////////////////
 // Clutch: a length of shaft that can be thrown out of gear.
@@ -191,6 +213,7 @@
 	icon_state = "rope_drive"
 	density = TRUE
 	flammable = FALSE
+	max_torque = MECHANICAL_ROPE_TORQUE
 	var/link = "" // "dx,dy" to the wheel its rope runs to
 
 /// Returns the rope drive wheel this one is tied to, or null.

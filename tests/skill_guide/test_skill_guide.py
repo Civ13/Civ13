@@ -72,7 +72,7 @@ class CraftsmanWork(unittest.TestCase):
     def test_only_valid_forged_work_heads_train_existing_variety_skill(self):
         forge = read('code/game/objects/structures/blacksmithing/blacksmithing.dm')
         hook = self.adapter.project(forge, '/obj/structure/anvil/proc/finish_forged_piece', 'made,user,H,material_name',
-                                    dict(note_craftsman_head_work=self.head))
+                                    dict(note_craftsman_head_work=self.head, apply_maker_quality=lambda *args: 1))
         for head in (None, self.make_head(valid=False), self.make_head('pickaxe'), self.make_head('shovel')):
             hook(head, self.actor, self.actor, 'iron')
         self.assertEqual(self.rewards, [

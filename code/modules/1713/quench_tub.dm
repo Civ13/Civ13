@@ -66,7 +66,8 @@
 	if (!istype(W))
 		return FALSE
 	// The steel's grade carries through: blister steel hardens less, fine steel more.
-	var/hardened = QUENCHED_QUALITY * W.forged_grade
+	// The smith's skill carries through too (crafting_quality.dm).
+	var/hardened = QUENCHED_QUALITY * W.forged_grade * W.maker_quality
 	if (W.crafting_quality >= hardened || !station_take_water(null))
 		return FALSE
 	W.crafting_quality = hardened

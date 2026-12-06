@@ -2,11 +2,11 @@
   "scope": "Active 13-field material catalogs only. Categories are author labels; counts include repeated map/faction rows. Bespoke handlers and constructors require separate review.",
   "catalogs": {
     "material_recipes_abashiri.txt": 276,
-    "material_recipes_battle_ships.txt": 1303,
+    "material_recipes_battle_ships.txt": 1304,
     "material_recipes_camp.txt": 236,
     "material_recipes_carib.txt": 1295,
     "material_recipes_crustacean.txt": 1350,
-    "material_recipes_global.txt": 2808,
+    "material_recipes_global.txt": 2820,
     "material_recipes_gorilla.txt": 1309,
     "material_recipes_kwai.txt": 213,
     "material_recipes_pygmy.txt": 1289,
@@ -16,7 +16,7 @@
   "categories": {
     "accessories": 175,
     "ammunition": 72,
-    "armor": 99,
+    "armor": 113,
     "banners & flags": 24,
     "barricades": 58,
     "bedsheets": 84,
@@ -40,7 +40,7 @@
     "foot wear": 150,
     "fortifications": 85,
     "fuel tanks": 49,
-    "furniture": 414,
+    "furniture": 413,
     "gas masks": 26,
     "gloves": 42,
     "glowsticks": 4,
@@ -127,6 +127,6 @@
   ],
   "reviewed_follow_on_families": 14,
   "reviewed_legacy_bedroll_rows": 11,
-  "current_furniture_candidates": 599,
+  "current_furniture_candidates": 597,
   "reviewed_legacy_canopy_rows": 12
 }

@@ -229,7 +229,7 @@ class RecipeSlots(unittest.TestCase):
         self.assertIn('/obj/structure/vehicle', excluded)
         self.assertIn('/obj/item/machine_part', excluded)
         # recipe slots only come in when no machine table names the type
-        self.assertIn('if (!best)\n\t\t\tcached = machine_slots_from_recipe(M.type) || 0', SOURCE)
+        self.assertIn('if (!best)\n\t\t\tcached = machine_slots_from_recipe(machine_recipe_alias(M.type)) || 0', SOURCE)
 
     def test_recipe_slots_slow_only_when_worn(self):
         performance = proc('/proc/machine_slot_performance(')
@@ -279,6 +279,60 @@ class Upkeep(unittest.TestCase):
         # grease roughly halves how often parts are replaced, never stops it
         per_window = number('MACHINE_GREASE_JOBS') * number('MACHINE_PART_WORN_OUT') / number('MACHINE_PART_BASE_LIFE')
         self.assertLess(number('MACHINE_GREASE_WEAR') * number('MACHINE_QUALITY_MAX'), per_window)
+
+
+class InUse(unittest.TestCase):
+    """Carts, locks, door closers, timepieces, traps and power tools wear
+    their parts in use (machine_upkeep.dm); a worn-out part stops or slows
+    the thing, never destroys it."""
+
+    def read(self, path):
+        return (ROOT / path).read_text(encoding='utf-8')
+
+    def test_upkeep_file_is_included_after_the_slots(self):
+        dme = self.read('civ13.dme')
+        self.assertLess(dme.index('machine_slots.dm'), dme.index('machine_upkeep.dm'))
+
+    def test_hooks_are_in_place(self):
+        hooks = {
+            'code/modules/1713/machinery/power_points.dm': 'machine_rolled(src)',
+            'code/game/objects/structures/hand_cart.dm': 'machine_wheel_drag(src)',
+            'code/game/objects/structures/key_doors/fitted_locks.dm': 'lock_spring_turn(',
+            'code/game/objects/structures/door_fittings.dm': 'door_closer_worn_out()',
+            'code/game/objects/items/weapons/traps.dm': 'machine_trap_settable(',
+            'code/modules/ecology/mouse_traps.dm': 'machine_trap_snapped(',
+            'code/modules/1713/timekeeping.dm': 'machine_tower_clock_hour(',
+            'code/_helpers/item_wear.dm': 'machine_item_work_wear(',
+            'code/modules/materials/pipe_materials.dm': 'machine_hand_work(src, H)',
+            'code/modules/1713/dug_wells.dm': 'machine_hand_work(src, user, 0.25)',
+            'code/modules/1713/contraptions.dm': 'machine_driven_tick(src, 0.02)',
+            'code/modules/1713/firefighting_pump.dm': 'machine_jet_refusal(pump)',
+            'code/modules/1713/spinning.dm': 'machine_hand_work(src, user)',
+            'code/game/objects/structures/repairing.dm': 'machine_hand_work(src, user)',
+            'code/modules/1713/complex_production.dm': 'machine_hand_work(src, user)',
+            'code/modules/1713/flood_defences.dm': 'machine_parts_stopped(src)',
+            'code/modules/1713/diving_bell.dm': 'machine_hand_work(src, user)',
+            'code/modules/1713/siege/siege_engines.dm': 'machine_hand_work(src, user)',
+            'code/modules/naval/strait_boom.dm': 'machine_hand_work(src, H)',
+            'code/modules/multiz/lifts.dm': 'machine_parts_stopped(D)',
+            'code/modules/1713/clockwork_kitchen.dm': 'machine_copy_parts(I, T)',
+        }
+        for path, hook in hooks.items():
+            with self.subTest(path=path):
+                self.assertIn(hook, self.read(path))
+
+    def test_fitted_springs_keep_their_wear(self):
+        locks = self.read('code/game/objects/structures/key_doors/fitted_locks.dm')
+        self.assertIn('L.spring_wear = machine_slot_wear(src, "spring")', locks)
+        self.assertIn('machine_set_slot_wear(F, "spring", L.spring_wear)', locks)
+        doors = self.read('code/game/objects/structures/door_fittings.dm')
+        self.assertIn('door_closer_wear = machine_slot_wear(F, "spring")', doors)
+        self.assertIn('"spring", door_closer_wear)', doors)
+
+    def test_a_worn_lock_still_unlocks(self):
+        upkeep = self.read('code/modules/materials/machine_upkeep.dm')
+        body = upkeep.split('/proc/lock_spring_turn(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('if (locking && L.spring_wear >= MACHINE_PART_WORN_OUT)', body)
 
 
 if __name__ == '__main__':

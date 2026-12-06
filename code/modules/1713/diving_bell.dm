@@ -227,6 +227,8 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 	if (busy)
 		to_chat(user, SPAN_WARNING("Someone is already working \the [src]."))
 		return
+	if (!machine_hand_work(src, user)) // machine_upkeep.dm
+		return
 	busy = TRUE
 	icon_state = "air_pump_on"
 	user.visible_message(SPAN_NOTICE("[user] starts working \the [src]."), SPAN_NOTICE("You crank \the [src]. Keep at it while your diver is down."))

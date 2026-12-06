@@ -81,6 +81,16 @@ var/sw_runtime_error = FALSE
 	A.set_wet(FALSE, FALSE, 0)
 	sw_check(near.station_cue_shown == FALSE && !near.overlays.len, "the aqueduct drying clears the cue")
 	A.set_wet(TRUE, FALSE, 0)
+	var/obj/structure/aqueduct/second = new(locate(2, 3, 1))
+	second.set_wet(TRUE, FALSE, 0)
+	aqueduct_wet_pieces = list(A, second)
+	qdel(A)
+	sw_check(near.station_cue_shown == TRUE && near.overlays.len == 1, "removing one wet channel keeps the cue if another still feeds the station")
+	qdel(second)
+	aqueduct_flow_all()
+	sw_check(near.station_cue_shown == FALSE && !near.overlays.len, "removing the last wet channel clears the cue before use or examine")
+	sw_check(!near.station_take_water(null) && near.water_store == 0, "after the last wet channel is removed, the empty station cannot take water")
+
 	var/obj/structure/station_water_probe/plain = new(locate(5, 3, 1))
 	plain.water_capacity = 0
 	sw_check(plain.station_take_water(null) && !plain.station_water_pour(B, null), "a station without a tank ignores water")

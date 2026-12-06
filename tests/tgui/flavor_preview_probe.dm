@@ -69,15 +69,20 @@ var/flavor_preview_runtime_error = FALSE
 		var/msg = flavor_preview_examine(H, P, short)
 		flavor_preview_check(findtext(msg, html_encode(short)) && !findtext(msg, "flavor_more=1"), "short ampersand description is complete in Examine")
 		var/unicode = ""
-		for (var/i in 1 to 40)
+		for (var/i in 1 to 200)
 			unicode += "é"
 		msg = flavor_preview_examine(H, P, unicode)
-		flavor_preview_check(findtext(msg, unicode) && !findtext(msg, "flavor_more=1"), "40 multibyte characters fit without a reader link")
+		flavor_preview_check(findtext(msg, unicode) && !findtext(msg, "flavor_more=1"), "200 multibyte characters fit without a reader link")
 		msg = flavor_preview_examine(H, P, "[unicode]&")
-		flavor_preview_check(findtext(msg, "[copytext_char(unicode, 1, 37)]...") && findtext(msg, "flavor_more=1"), "41 characters use a complete 36-character excerpt and More link")
+		flavor_preview_check(findtext(msg, "[copytext_char(unicode, 1, 197)]...") && findtext(msg, "flavor_more=1"), "201 characters use a complete 196-character excerpt and More link")
 		var/literal = "<b>Not markup</b> & &lt;"
 		msg = flavor_preview_examine(H, P, literal)
 		flavor_preview_check(findtext(msg, html_encode(literal)) && !findtext(msg, "<b>Not markup</b>"), "markup and entity-looking input remain escaped")
+		msg = flavor_preview_examine(H, P, "")
+		flavor_preview_check(findtext(msg, "He has a bald head") && findtext(msg, "eyes and"), "no flavour text shows the default appearance description")
+		H.r_hair = 79; H.g_hair = 59; H.b_hair = 46; H.r_eyes = 94; H.g_eyes = 164; H.b_eyes = 231
+		msg = flavor_preview_examine(H, P, "\[His] hair is \[hair colour]; \[his] eyes are \[Eye Color]. \[unknown] stays.")
+		flavor_preview_check(findtext(msg, "His hair is brown; his eyes are Blue. \[unknown] stays."), "placeholders fill from the current look")
 		H.head = new /obj/item/clothing/head/flavor_preview_fixture(H)
 		msg = flavor_preview_examine(H, P, short)
 		flavor_preview_check(!findtext(msg, html_encode(short)) && !findtext(msg, "flavor_more=1"), "Examine still hides flavor when the face is covered")
