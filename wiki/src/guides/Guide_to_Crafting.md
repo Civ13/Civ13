@@ -942,7 +942,10 @@ ingots).
     26. Diesels and efficient engines burn less. Tracks burn four times
     what wheels do, and a hull in the water about seven times. An
     idling engine only sips. A generator burns more the more power it
-    gives.
+    gives. A driver or pilot can right-click their seat and choose
+    **Check Fuel** to read the fuel left, what the engine burns and how
+    far the fuel takes them; motorcycles and motor boats have the same
+    Check Fuel on the vehicle.
 
 <table>
 <tbody>
