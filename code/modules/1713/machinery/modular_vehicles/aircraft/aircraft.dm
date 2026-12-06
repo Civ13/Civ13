@@ -72,9 +72,10 @@ var/global/list/airborne_aircraft = list()
 	var/tmp/low_fuel_warned = FALSE
 	// Until then a flight demonstration is being recorded aboard (demonstrations.dm).
 	var/tmp/demo_recording_until = 0
+	var/tmp/lone_move_logged = -1000 // world.time of the last lone part move logged (aircraft_integrity.dm)
 
 /obj/structure/vehicleparts/axis/aircraft/persistence_runtime_var(key)
-	return (key in list("runway_roll", "takeoff_armed", "field_hint_given", "stall_seconds", "flight_watching", "force_landing_until", "no_airspace_warned", "edge_blocked", "low_fuel_warned", "experimental_use_watching", "air_departure_hold", "demo_recording_until")) || ..(key)
+	return (key in list("runway_roll", "takeoff_armed", "field_hint_given", "stall_seconds", "flight_watching", "force_landing_until", "no_airspace_warned", "edge_blocked", "low_fuel_warned", "experimental_use_watching", "air_departure_hold", "demo_recording_until", "lone_move_logged")) || ..(key)
 
 /// Returns TRUE when the aircraft is off the ground.
 /obj/structure/vehicleparts/axis/aircraft/proc/airborne()
