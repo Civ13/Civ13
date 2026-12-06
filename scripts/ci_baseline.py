@@ -50,9 +50,10 @@ SUITES = {
     'voyage_navigation': {'files': ('tests/voyage_navigation/test_source.py',),
         'paths': ('tests/voyage_navigation/', 'code/game/objects/map_metadata/voyage.dm')},
     'voyage_storm': {'files': ('tests/voyage_storm/test_source.py',), 'paths': ('tests/voyage_storm/', 'code/modules/naval/voyage_provisions.dm')},
-    # Wider view for the helmsman at top speed on open water.
+    # Wider view for the helmsman at top speed on open water, and for crew aloft.
     'captain_view': {'files': ('tests/captain_view/test_captain_view.py',),
-        'paths': ('tests/captain_view/', 'code/modules/naval/captain_view.dm'),
+        'paths': ('tests/captain_view/', 'code/modules/naval/captain_view.dm',
+                  'code/modules/1713/machinery/modular_vehicles/aircraft/flight_view.dm'),
         'shared_paths': ('code/__defines/__game.dm', 'code/game/mob/mob_view.dm')},
     'voyage_waters': {'files': ('tests/voyage_waters/test_source.py',), 'paths': ('tests/voyage_waters/', 'code/modules/naval/voyage_waters.dm'),
         'shared_paths': ('code/modules/naval/voyage_provisions.dm', 'code/modules/naval/ship_voyage.dm', 'code/modules/naval/sea_routes.dm')},
