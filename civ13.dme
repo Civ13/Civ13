@@ -2311,6 +2311,7 @@
 #include "code\modules\reagents\poison_treatment.dm"
 #include "code\modules\reagents\poison_crops.dm"
 #include "code\modules\reagents\poisons.dm"
+#include "code\modules\reagents\venom_keeping.dm"
 #include "code\modules\reagents\reagent_pollution.dm"
 #include "code\modules\reagents\Chemistry-Recipes.dm"
 #include "code\modules\reagents\reagent_containers.dm"
