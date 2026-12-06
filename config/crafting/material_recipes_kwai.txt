@@ -230,3 +230,14 @@ RECIPE: /material/iron/,cautery,/obj/item/weapon/surgery/cautery,2,50,0,1,health
 RECIPE: /material/iron/,surgical drill,/obj/item/weapon/surgery/surgicaldrill,2,50,0,1,healthcare,35,0,110,8,null
 
 RECIPE: /material/wood/soft/,armor assembly workbench,/obj/structure/component_workbench/armor,10,100,1,1,tools,0,0,0,8,null
+
+// Machine parts (code/modules/materials/machine_parts.dm) for the recipes above that use them.
+RECIPE: /material/leather/,leather drive belt,/obj/item/machine_part/belt,1,60,0,1,machine parts,0,0,0,8,leather
+RECIPE: /material/cloth/,cloth drive belt,/obj/item/machine_part/belt,3,60,0,1,machine parts,0,0,0,8,cloth
+RECIPE: /material/bone/,bone gear set,/obj/item/machine_part/gear,4,150,0,1,machine parts,0,0,0,8,bone
+RECIPE: /material/rope/,rope drive belt,/obj/item/machine_part/belt,3,60,0,1,machine parts,0,0,0,8,rope
+RECIPE: /material/wood/,wooden gear set,/obj/item/machine_part/gear,4,150,0,1,machine parts,0,0,0,8,wood
+RECIPE: /material/wood/,wooden wheel,/obj/item/machine_part/wheel,3,120,0,1,machine parts,0,0,0,8,wood
+RECIPE: /material/wood/,wooden shaft,/obj/item/machine_part/shaft,2,80,0,1,machine parts,0,0,0,8,wood
+RECIPE: /material/wood/,greased wooden bearing block,/obj/item/machine_part/bearing,2,100,0,1,machine parts,0,0,0,8,wood
+RECIPE: /material/iron/,iron-shod wheel,/obj/item/machine_part/wheel/shod,2,100,0,1,machine parts,0,0,0,8,wood
