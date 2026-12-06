@@ -348,6 +348,12 @@
 // DYNAMO FLASHLIGHT   //
 /////////////////////////
 
+/obj/item/flashlight/japflashlight/examine(mob/user)
+	..()
+	if (max_fuel > 0)
+		var/percent = round(100 * clamp(fuel, 0, max_fuel) / max_fuel)
+		to_chat(user, "It has about [percent]% charge. Recharge it by winding its dynamo.")
+
 /obj/item/flashlight/japflashlight/refuel_hint()
 	return "a few turns of its dynamo"
 
