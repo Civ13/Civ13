@@ -334,6 +334,9 @@ class Demonstrations(unittest.TestCase):
         for guard in ("held_writing_pen()", "do_reading(src, DEMO_STEP, src)", "demonstration_stop_reason(src, carrier, node_id, machine)", "demonstration_mishap(machine, node_id)", "commit_demonstration(src, carrier, node_id)"):
             self.assertIn(guard, record)
         self.assertIn("demonstration_machine_running(node_id, machine)", proc(self.demo, "/proc/demonstration_stop_reason"))
+        # Riding along, swapping hands to fly must not end the notes; the log in hand is checked per step.
+        self.assertIn("do_after(H, DEMO_STEP, null, FALSE,", proc(self.demo, "/proc/demonstration_ride_wait"))
+        self.assertIn("carrier in list(H.l_hand, H.r_hand)", proc(self.demo, "/proc/demonstration_stop_reason"))
         self.assertLess(record.index("demonstration_mishap"), record.index("commit_demonstration(src"))
 
 

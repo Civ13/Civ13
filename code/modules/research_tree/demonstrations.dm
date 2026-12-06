@@ -267,11 +267,14 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		return P
 	return null
 
+// A pilot keeping the log flies with the other hand: taking the controls,
+// throttling or climbing swaps the active hand, which must not end the
+// notes. The log in hand is checked after each step (demonstration_stop_reason()).
 /// Waits one demonstration step for H. Returns FALSE when interrupted or too dark to read.
 /proc/demonstration_ride_wait(mob/living/human/H)
 	if (!istype(H) || H.too_dark_to_read())
 		return FALSE
-	return do_after(H, DEMO_STEP, null, TRUE, FALSE, INCAPACITATION_DEFAULT, TRUE)
+	return do_after(H, DEMO_STEP, null, FALSE, FALSE, INCAPACITATION_DEFAULT, TRUE)
 
 // Called each check while a demonstration is recorded: notes progress.
 /// Records one step of a demonstration trial, tracking distance moved by machine.
