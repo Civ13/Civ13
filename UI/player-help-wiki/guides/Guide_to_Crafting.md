@@ -600,7 +600,7 @@ plastics, so let's start drilling!
 <tr>
 <td><img src="../images/oil_well.png"></td>
 <td><b>Oil well</b></td>
-<td>Now we are talking! With this wonderful contraption, the scope of the oil industry could become truly fascinating. Made with 40 wood logs, the oil well will automatically fill any container you put inside it (click the oil well with the container in hand to put it in, click the oil well to remove it.) Needs to be built over an oil spring.</td>
+<td>Now we are talking! With this wonderful contraption, the scope of the oil industry could become truly fascinating. Made with 40 wood logs, the oil well will automatically fill any container you put inside it (click the oil well with the container in hand to put it in, click the oil well to remove it.) Needs to be built over an oil spring or a drilled wellhead.</td>
 </tr>
 </tbody>
 </table>
