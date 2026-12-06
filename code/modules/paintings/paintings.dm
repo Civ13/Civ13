@@ -455,8 +455,10 @@
 		if (held_canvas())
 			to_chat(user, SPAN_WARNING("\The [src] already holds a canvas."))
 			return
-		user.drop_from_inventory(I, src)
-		I.forceMove(src)
+		var/mob/living/holder = user
+		if (!istype(holder) || !holder.transfer_held_item_to(I, src))
+			to_chat(user, SPAN_WARNING("You can't set \the [I] down right now."))
+			return
 		update_icon()
 		user.visible_message(SPAN_NOTICE("[user] sets \the [I] on \the [src]."), SPAN_NOTICE("You set \the [I] on \the [src]."))
 		return
@@ -481,9 +483,14 @@
 		if ("Look at it")
 			painting_show_full(user, C)
 		if ("Take the canvas")
+			if (!user.has_empty_hand())
+				to_chat(user, SPAN_NOTICE("Free a hand before taking the canvas."))
+				return
+			if (!user.put_in_active_hand(C) && !user.put_in_inactive_hand(C))
+				to_chat(user, SPAN_WARNING("You can't take the canvas right now."))
+				return
 			if (C.editing)
 				painting_close_editor(C.editing)
-			user.put_in_hands(C)
 			update_icon()
 
 /obj/structure/easel/examine(mob/user)

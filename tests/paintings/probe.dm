@@ -140,9 +140,35 @@ var/paint_runtime_error = FALSE
 	qdel(F)
 	paint_check(C.loc == stand, "taking the frame down leaves the painting")
 	var/obj/structure/easel/E = new(stand)
-	var/obj/item/canvas/B = new(stand)
+	var/obj/item/canvas/B = new(H)
+	H.r_hand = B
+	B.nodrop = TRUE
 	E.attackby(B, H)
-	paint_check(B.loc == E && E.held_canvas() == B, "an easel holds a canvas")
+	paint_check(B.loc == H && H.r_hand == B && !E.held_canvas() && !E.overlays.len, "an easel cannot take a canvas that cannot be let go")
+	B.nodrop = FALSE
+	E.attackby(B, H)
+	paint_check(B.loc == E && E.held_canvas() == B && !H.r_hand && E.overlays.len == 1, "an easel takes the exact held canvas and shows it")
+	var/obj/item/pigment/left = new(H)
+	var/obj/item/pigment/right = new(H)
+	H.l_hand = left
+	H.r_hand = right
+	var/datum/agent_character/chooser = new
+	chooser.body = H
+	agent_characters[H] = chooser
+	chooser.pending_choice = "Take the canvas"
+	chooser.pending_choice_until = world.time + 50
+	E.attack_hand(H)
+	paint_check(B.loc == E && E.overlays.len == 1 && H.l_hand == left && H.r_hand == right, "full hands leave the canvas on the easel")
+	if (B.loc != E)
+		B.forceMove(E)
+	H.r_hand = null
+	chooser.pending_choice = "Take the canvas"
+	chooser.pending_choice_until = world.time + 50
+	E.attack_hand(H)
+	paint_check(H.r_hand == B && B.loc == H && !E.held_canvas() && !E.overlays.len, "a free hand takes the original canvas and clears the easel")
+	agent_characters -= H
+	qdel(chooser)
+	E.attackby(B, H)
 	qdel(E)
 	paint_check(B.loc == stand, "a broken easel drops its canvas")
 	paint_check(mortar_pigment_result(new /obj/item/stack/ore/charcoal(stand)) == /obj/item/pigment/charcoal && mortar_pigment_result(new /obj/item/stack/ore/iron(stand)) == /obj/item/pigment/ochre_red && mortar_pigment_result(new /obj/item/stack/material/clay(stand)) == /obj/item/pigment/ochre_yellow && mortar_pigment_result(new /obj/item/stack/material/bone(stand)) == /obj/item/pigment/bone_white, "the mortar grinds charcoal, iron ore, clay and bone into pigments")

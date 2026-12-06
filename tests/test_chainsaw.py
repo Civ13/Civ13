@@ -92,6 +92,26 @@ class ChainsawTests(unittest.TestCase):
         parts = source('code/modules/materials/machine_parts.dm')
         self.assertIn('(part_material in anvil_mold_costs)', parts)
 
+    def test_jackhammer_takes_metal_machine_parts(self):
+        import json
+        need = json.loads(source('config/craft_needs.json'))[JACKHAMMER]
+        self.assertEqual(need['tools'], ['wrench'])
+        self.assertIs(need['metal_parts'], True)
+        self.assertEqual(need['inputs'], {
+            '/obj/item/machine_part/gear': 1,
+            '/obj/item/machine_part/shaft': 1,
+            '/obj/item/machine_part/bearing': 2,
+            '/obj/item/machine_part/spring': 2,
+        })
+        recipe = 'RECIPE: /material/steel/,jackhammer,' + JACKHAMMER + ',12,160,0,1,tools,178,0,0,8,null'
+        files = sorted((ROOT / 'config' / 'crafting').glob('material_recipes_*.txt'))
+        jack_files = [p for p in files if JACKHAMMER in p.read_text(encoding='utf-8', errors='replace')]
+        self.assertTrue(jack_files)
+        for path in jack_files:
+            text = path.read_text(encoding='utf-8', errors='replace')
+            self.assertIn(recipe, text, path.name)
+            self.assertNotIn(',jackhammer,' + JACKHAMMER + ',24,', text, path.name)
+
     def test_research_gate_matches_jackhammer(self):
         nodes = source('code/modules/research_tree/research_node.dm')
         self.assertIn('"' + JACKHAMMER + '" = "power_tools"', nodes)

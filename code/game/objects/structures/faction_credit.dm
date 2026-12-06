@@ -147,6 +147,16 @@
 				continue
 			var/want = count - given
 			var/obj/item/out = I
+			if (units > want && istype(I, /obj/item/weapon/paper_bundle))
+				// Blank sheets come off a delivered bundle one at a time.
+				var/obj/item/weapon/paper_bundle/bundle = I
+				for (var/obj/item/weapon/paper/sheet in bundle_blank_sheets(bundle))
+					if (given >= count || !bundle_unclip_sheet(bundle, sheet))
+						break
+					sheet.forceMove(pickup)
+					H.put_in_hands(sheet)
+					given++
+				continue
 			if (units > want)
 				var/obj/item/stack/S = I
 				if (!istype(S))

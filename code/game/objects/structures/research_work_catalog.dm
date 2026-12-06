@@ -22,6 +22,17 @@
 		if ("sharp_flint")
 			var/obj/item/weapon/flint/F = I
 			return istype(F) && F.sharpened ? 1 : 0
+	// A paper bundle of blank sheets of the ordered kind counts sheet by sheet
+	// and travels whole, so nobody has to unclip it first.
+	if (kind == "blank" && istype(I, /obj/item/weapon/paper_bundle))
+		var/obj/item/weapon/paper_bundle/bundle = I
+		var/list/sheets = bundle_blank_sheets(bundle)
+		if (!sheets.len || sheets.len != bundle.pages.len || bundle.contents.len != sheets.len)
+			return 0
+		for (var/obj/item/weapon/paper/sheet in sheets)
+			if (sheet.type != item_type)
+				return 0
+		return sheets.len
 	if (I.type != item_type && !material_type && kind != "bill")
 		return 0
 	if ((kind == "bill" || material_type) && !istype(I, item_type))

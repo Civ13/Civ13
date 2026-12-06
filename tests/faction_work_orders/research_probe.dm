@@ -236,6 +236,22 @@
 	work_fixture_check(B.work_orders_deliver(member, 8, bag) == 3 && bag.reagents.get_reagent_amount("oxygen") == 3 && work_fixture_coins(member) == 3, "the original gas vessel transfers its measured charge and pays once")
 	work_fixture_clear_hands(member)
 
+	var/paper_key = "research-[md5("blank|/obj/item/weapon/paper|")]"
+	work_fixture_check(faction_research_order_good(paper_key) && B.work_orders_post(leader, paper_key, 3, "copper", 1, FALSE), "blank paper can be ordered for research")
+	var/obj/item/weapon/paper_bundle/stack = new(member)
+	for (var/i in 1 to 2)
+		var/obj/item/weapon/paper/sheet = new(stack)
+		stack.pages += sheet
+	var/obj/item/weapon/paper/written = new(stack)
+	written.info = "notes"
+	stack.pages += written
+	member.put_in_hands(stack)
+	work_fixture_check(!B.work_orders_deliver(member, 9, stack) && stack.loc == member && stack.pages.len == 3, "a paper bundle holding a written page is not blank stock")
+	stack.pages -= written
+	qdel(written)
+	work_fixture_check(B.work_orders_deliver(member, 9, stack) == 2 && B.work_order_find(9)?.remaining == 1 && work_fixture_coins(member) == 2, "a bundle of blank sheets delivers sheet by sheet without unclipping")
+	work_fixture_clear_hands(member)
+
 	var/datum/agent_character/inactive_slot/faction_work_fixture/J = new
 	J.body = member
 	var/obj/item/stack/material/copper/worker_stock = new(member, 2, FALSE)

@@ -2272,7 +2272,7 @@ RECIPE: /material/electronics/,mine detector,/obj/item/weapon/mine_detector,2,90
 RECIPE: /material/steel/,expensive cane,/obj/item/weapon/material/fancycane,7,90,0,1,tools,60,0,0,8,null
 RECIPE: /material/steel/,wirecutters,/obj/item/weapon/wirecutters,4,70,0,1,tools,90,0,0,8,null
 RECIPE: /material/steel/,welding tool,/obj/item/weapon/weldingtool,7,90,0,1,tools,99,0,0,8,null
-RECIPE: /material/steel/,jackhammer,/obj/item/weapon/material/pickaxe/jackhammer,24,160,0,1,tools,178,0,0,8,null
+RECIPE: /material/steel/,jackhammer,/obj/item/weapon/material/pickaxe/jackhammer,12,160,0,1,tools,178,0,0,8,null
 RECIPE: /material/steel/,navvy shovel,/obj/item/weapon/material/shovel/navvy,3,80,0,1,tools,0,0,0,8,null
 RECIPE: /material/copper/,copper mattock,/obj/item/weapon/material/shovel/mattock,3,70,0,1,tools,0,0,0,8,copper
 RECIPE: /material/bronze/,bronze mattock,/obj/item/weapon/material/shovel/mattock,3,70,0,1,tools,0,0,0,8,bronze
