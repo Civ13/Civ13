@@ -224,6 +224,16 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		if (C[3] == part)
 			. += key
 
+// One list(engine path, cc) per engine drawn, for engine_parts_total() (engines.dm).
+/// Returns the engines the sheet builds, each as list(path, cc).
+/datum/vehicle_draught/proc/engine_builds()
+	. = list()
+	var/path = part_path("E")
+	if (!ispath(path, /obj/structure/engine/internal))
+		return
+	for (var/i in 1 to count_parts("E"))
+		. += list(list(path, cc))
+
 /// Returns how many cells hold the given part.
 /datum/vehicle_draught/proc/count_parts(part)
 	var/list/L = part_cells(part)

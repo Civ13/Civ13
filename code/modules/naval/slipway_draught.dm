@@ -464,6 +464,22 @@
 				return "Her second deck above needs open air over the berth: [(locate(/obj/covers) in U) ? "a floor" : U.name] at [U.x],[U.y] is in the way."
 	return null
 
+// The engines piece index of plan P makes, each list(path, cc), for the
+// machine parts its fitter brings (engines.dm). Empty for any other piece.
+/// Returns the engines piece index of plan P makes.
+/proc/draught_piece_engines(datum/slipway_design/draught/P, index)
+	. = list()
+	if (!P || index < 1 || index > P.order.len)
+		return
+	var/list/entry = P.order[index]
+	var/list/F = null
+	if (entry[2] == "decked")
+		F = ship_draught_pieces()[entry[4]]
+	else if (!(entry[2] in list("hold", "deck", "top", "ladder", "gunwale", "floor")))
+		F = ship_draught_pieces()[entry[2]]
+	if (F && F["cc"] && ispath(F["path"], /obj/structure/engine/internal))
+		. += list(list(F["path"], F["cc"]))
+
 // A shipwright brings materials to the berth: they fit the next piece and
 // keep on while the stack in hand pays for the next. Others may work beside them.
 /// Adds a piece from stack S by H toward the drawn plan. Returns TRUE when handled.
@@ -489,14 +505,26 @@
 			to_chat(H, fitted ? SPAN_NOTICE(status_text()) : SPAN_WARNING("The next piece needs [piece_cost_text(needed)], not [S.name]."))
 			break
 		var/list/stage = P.stages[next[1]]
+		// An engine takes metal machine parts from its fitter (engines.dm).
+		var/list/engine_parts = engine_parts_total(draught_piece_engines(P, pieces_done + 1))
+		var/parts_refusal = machine_parts_refusal(H, engine_parts)
+		if (parts_refusal)
+			to_chat(H, SPAN_WARNING(parts_refusal))
+			break
 		if (!fitted)
 			to_chat(H, SPAN_NOTICE("You start work on the [stage["verb"]]..."))
 		if (!do_after(H, yard_time(src, stage["part"] == "fitting" ? SLIPWAY_FIT_TIME : SLIPWAY_FLOOR_TIME), target || src) || QDELETED(src) || QDELETED(S) || draught_code != code || S.loc != H)
+			break
+		parts_refusal = machine_parts_refusal(H, engine_parts)
+		if (parts_refusal)
+			to_chat(H, SPAN_WARNING(parts_refusal))
 			break
 		var/before = pieces_done
 		var/took = pay(S, H)
 		if (!took)
 			break
+		if (pieces_done > before && length(engine_parts))
+			take_machine_parts(H, engine_parts)
 		if (pieces_done == before)
 			to_chat(H, SPAN_NOTICE("You set out [took] [key] for the next piece; it still needs [piece_cost_text(still_needed())]."))
 			break
