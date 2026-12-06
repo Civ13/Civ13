@@ -2373,6 +2373,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/workshop_machine/fitting/drill_press" = "machined_tools",
 		"/obj/structure/workshop_machine/transmission/line_shaft/iron" = "machined_tools",
 		"/obj/structure/workshop_machine/transmission/rope_drive" = "machined_tools",
+		"/obj/structure/workshop_machine/mover/belt_pulley" = "machined_tools",
+		"/obj/structure/workshop_machine/transmission/line_shaft/steel" = "factories",
 		"/obj/item/weapon/enginemaker" = "machined_tools",
 		"/obj/item/weapon/fishing/modern" = "machined_tools",
 		"/obj/item/weapon/reagent_containers/glass/fire_extinguisher/empty" = "machined_tools",
@@ -2613,6 +2615,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/plant_pot/clay/light" = "pottery_storage",
 		"/obj/structure/plant_pot/medium_planter/clay/yellow" = "pottery_storage",
 		"/obj/structure/pot" = "pottery_storage",
+		"/obj/structure/reagent_dispensers/rendering_kettle" = "pottery_storage",
 		// --- power tools and resource extraction ---
 		"/obj/item/weapon/material/pickaxe/jackhammer" = "power_tools",
 		"/obj/item/weapon/material/shovel/navvy" = "machined_tools",
@@ -3050,6 +3053,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/workshop_machine/trip_hammer/steam" = "steam_power",
 		"/obj/structure/workshop_machine/mover/steam_engine" = "steam_power",
 		"/obj/structure/engine/external/steam" = "steam_power",
+		"/obj/structure/steam_boiler" = "steam_power",
+		"/obj/structure/steam_boiler/water_tube" = "factories",
+		"/obj/structure/steam_condenser" = "steam_power",
 		// --- steel_blades (5) ---
 		"/obj/item/wrist_loop/sword_knot" = "steel_blades",
 		"/obj/item/clothing/accessory/storage/sheath/daisho" = "steel_blades",

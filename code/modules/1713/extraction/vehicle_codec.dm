@@ -61,13 +61,13 @@
 		if (ispath(path, /obj/structure/vehicleparts/frame)) fields |= list("resistance", "doorcode", "noroof", "removesroof", "override_roof_icon", "override_frame_icon", "broken", "override_color", "hasoverlay", "headlight")
 		if (ispath(path, /obj/structure/vehicleparts/movement)) fields |= list("broken", "reversed", "ntype", "base_icon", "movement_icon", "type_name", "condition", "upgrade")
 		if (ispath(path, /obj/structure/vehicleparts/license_plate)) fields |= "reg_number"
-		if (ispath(path, /obj/structure/engine/internal)) fields |= list("engineclass", "broken", "weight", "maxpower", "torque", "fuelefficiency", "enginesize")
+		if (ispath(path, /obj/structure/engine/internal)) fields |= list("engineclass", "broken", "weight", "maxpower", "fuelefficiency", "enginesize")
 		switch (vehicle_crossing_wire_kind(path))
 			if ("cable") fields += list("d1", "d2", "tiledir", "cable_color", "tilepos")
 			if ("lamp") fields += list("lamp_inside", "lamp_broken")
 			if ("battery") fields += list("stored_energy", "assembled", "commissioned", "electrodes_ready")
 		// A traction engine's steam engine and its furnace (traction_engine.dm).
-		if (ispath(path, /obj/structure/engine/external/steam)) fields |= list("engineclass", "broken", "weight", "defaultmaxpower", "torque")
+		if (ispath(path, /obj/structure/engine/external/steam)) fields |= list("engineclass", "broken", "weight", "defaultmaxpower")
 		if (ispath(path, /obj/structure/heatsource)) fields |= list("fuel", "on")
 		// Frame ships: the anchor, the wheel, the masts and their canvas, and a submarine's systems.
 		if (extraction_vehicle_ship_path(path)) fields |= "anchor"

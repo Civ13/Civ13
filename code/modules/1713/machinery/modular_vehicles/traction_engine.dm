@@ -56,7 +56,9 @@
 	desc = "A compound steam engine geared to a road locomotive's wheels. It needs a lit furnace beside it. Parked with the engine running, it can drive a belted machine."
 	// 15 for each lit furnace beside it (external_combustion.dm), up to two.
 	maxpower = 30
-	torque = 2
+	rated_rpm = 150
+	peak_torque_rpm = 0
+	torque_rise = 2.2
 
 // TRUE when the axis runs on an external steam engine with no fuel tank.
 /// Returns TRUE when the vehicle runs on steam. FALSE by default.

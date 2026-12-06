@@ -433,6 +433,9 @@ var/mechanisms_runtime = null
 	blower.anchored = TRUE
 	mechanisms_assert(blower.driven() && bloomery.bellows_blowing(), "driven_bellows_blow")
 	qdel(stamps)
+	// The bellows (300 Nm) and the loom (500 Nm) together want more than the
+	// treadwheel's 600 Nm, so take the bellows away before weaving.
+	qdel(blower)
 	for (var/obj/item/old_item in saw_turf)
 		qdel(old_item)
 	var/obj/structure/workshop_machine/hopper/power_loom/power_loom = new(locate(3, 4, 2))
@@ -532,6 +535,32 @@ var/mechanisms_runtime = null
 	mechanisms_assert(!carried_port.circuit_pull(TRUE) && port_bell.next_ring == 0, "carried_port_pulls_nothing")
 	for (var/state in list("counterweight", "counterweight_on", "cam_drum", "cam_drum_on", "steam_engine", "steam_engine_on", "relay_closed", "relay_open"))
 		mechanisms_assert(state in icon_states('icons/obj/contraptions.dmi'), "icon_[state]")
+
+	// Engine torque and the belt pulley (engines.dm, transmission.dm): the
+	// curve's peak and full-power points, an engine driving a rolling mill
+	// through a pulley, the belt billing the engine, and shaft ratings.
+	var/obj/structure/engine/internal/diesel/belt_diesel = new(locate(2, 1, 2))
+	var/diesel_rated = 9549 * belt_diesel.maxpower / 2200
+	mechanisms_assert(belt_diesel.engine_peak_torque() == round(diesel_rated * 1.35) && belt_diesel.engine_torque(2200) == round(diesel_rated) && belt_diesel.engine_torque(2750) == 0, "diesel_torque_curve")
+	var/obj/structure/engine/external/steam/curve_steam = new(locate(16, 16, 2))
+	mechanisms_assert(curve_steam.engine_torque(0) == curve_steam.engine_peak_torque() && curve_steam.engine_peak_torque() == round(9549 * 45 / 150 * 2), "steam_peak_torque_from_standstill")
+	qdel(curve_steam)
+	var/obj/structure/workshop_machine/mover/belt_pulley/belt_wheel = new(locate(3, 1, 2))
+	var/obj/structure/workshop_machine/rolling_mill/belt_mill = new(locate(4, 1, 2))
+	mechanisms_assert(mechanical_drive_factor(belt_mill) == 1 && findtext(belt_wheel.idle_reason(), "not running"), "cold_engine_turns_no_pulley")
+	belt_diesel.on = TRUE
+	mechanisms_assert(belt_wheel.current_torque() == belt_diesel.engine_shaft_torque(belt_diesel.maxpower) && belt_wheel.current_torque() > 6000, "pulley_passes_engine_torque")
+	mechanisms_assert(abs(mechanical_drive_factor(belt_mill) - 0.3) < 0.001 && belt_diesel.shaft_draw > 0 && belt_diesel.shaft_draw_until > world.time, "engine_drives_mill_and_pays")
+	var/obj/structure/workshop_machine/transmission/line_shaft/steel/steel_shaft = new(locate(3, 2, 2))
+	var/list/steel_load = mechanical_drive_load(belt_mill, FALSE)
+	mechanisms_assert(steel_load[DRIVE_LOAD_SHAFT_LIMIT] == MECHANICAL_STEEL_TORQUE && steel_load[DRIVE_LOAD_TORQUE] == min(belt_wheel.current_torque(), MECHANICAL_STEEL_TORQUE), "steel_shaft_carries_engine_torque")
+	qdel(steel_shaft)
+	belt_diesel.on = FALSE
+	qdel(belt_mill)
+	qdel(belt_wheel)
+	qdel(belt_diesel)
+	for (var/state in list("line_shaft_steel", "belt_pulley", "belt_pulley_on"))
+		mechanisms_assert(state in icon_states('icons/obj/transmission.dmi'), "icon_[state]")
 
 	// The new art is in the icon file.
 	var/list/states = icon_states('icons/obj/mechanisms.dmi')
