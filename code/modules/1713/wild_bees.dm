@@ -514,7 +514,7 @@ var/global/list/wild_bee_nests = list()
 	return 3
 
 /obj/item/weapon/flame/candle/beeswax/create_candle_remains()
-	new /obj/item/trash/candle/beeswax(loc)
+	new /obj/item/trash/candle/beeswax(ismob(loc) ? get_turf(src) : loc)
 
 /obj/item/trash/candle/beeswax
 	name = "beeswax candle stub"
