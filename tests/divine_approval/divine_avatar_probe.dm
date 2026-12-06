@@ -145,3 +145,16 @@ var/divine_avatar_runtime_error = FALSE
 	K.divine_mark(sun, 1)
 	divine_avatar_check(divine_rite_sickness(sun, K, "sicken", "sunplayer") && K.disease && K.disease_type == "flu", "the marked may be sickened, with a flu")
 	divine_avatar_check(findtext(divine_rite_sickness_refusal(sun, K, "sicken", "sunplayer"), "already ill"), "never twice")
+	// The avatar's chosen look (divine_avatar_look.dm).
+	divine_avatar_check(!divine_look_of(sun), "no look until one is chosen")
+	var/hair = hair_styles_list.len >= 2 ? hair_styles_list[2] : null
+	divine_avatar_check(hair && divine_look_set(sun, "body", "female", "sunplayer") && divine_look_set(sun, "hair", hair, "sunplayer") && divine_look_set(sun, "eyes", "gold", "sunplayer") && divine_look_set(sun, "skin", "olive", "sunplayer"), "a god chooses body, hair, eyes and skin")
+	divine_avatar_check(!divine_look_set(sun, "hair", "No Such Hair", "sunplayer") && !divine_look_set(sun, "eyes", "plaid", "sunplayer"), "unknown styles and colours are refused")
+	pantheon_data = null
+	var/list/look = divine_look_of(sun)
+	divine_avatar_check(islist(look) && look["body"] == "female" && look["hair"] == hair && look["eyes"] == "gold", "the look is saved in the pantheon record")
+	divine_avatar_bar(sun, 0)
+	V = divine_avatar_make(sun, T, null, 600)
+	divine_avatar_check(V.gender == FEMALE && V.h_style == hair && V.s_tone == -40 && V.r_eyes == 225, "the avatar takes the chosen look")
+	V.divine_avatar_end("time")
+	divine_avatar_check(divine_look_set(sun, "eyes", null, "sunplayer") && !divine_look_of(sun)["eyes"], "a field can be cleared")

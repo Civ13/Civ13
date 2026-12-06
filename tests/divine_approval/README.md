@@ -328,8 +328,10 @@ The same probe covers the weather and sickness rites
 (`code/modules/divine/divine_rites.dm`, source checks in
 `test_divine_favour.py`): rain, tempest, heat wave or a clear sky over a
 temple or holy site of the god's faiths, lifting a sickness, or a flu on those
-the god may curse; paid from the reserve, 3 a day.
-`divine_avatar_probe.dm` runs it natively (42 checks):
+the god may curse; paid from the reserve, 3 a day. It also checks the avatar's
+chosen look (`divine_avatar_look.dm`): body, skin, hair, hair colour, beard and
+eyes kept in the pantheon record, from the game's own styles.
+`divine_avatar_probe.dm` runs it natively (48 checks):
 
 ```sh
 python3 -B -m unittest tests/divine_approval/test_divine_avatar.py -v

@@ -145,6 +145,9 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 		.["colour"] = row["colour"]
 	if (row["alerts"] in list("followers", "all"))
 		.["alerts"] = row["alerts"]
+	var/list/look = divine_look_clean(row["look"]) // divine_avatar_look.dm
+	if (look)
+		.["look"] = look
 	if (islist(row["daily"]))
 		var/list/daily = list()
 		for (var/kind in row["daily"])

@@ -70,5 +70,17 @@ class DivineAvatarSources(unittest.TestCase):
         self.assertIn('H.divine_marked_by(god)', read('code/modules/divine/divine_favour.dm'))
 
 
+    def test_chosen_look(self):
+        look = read('code/modules/divine/divine_avatar_look.dm')
+        self.assertIn('H.divine_apply_look(god)', body(AVATAR, '/proc/divine_avatar_make('))
+        self.assertIn('divine_look_clean(row["look"])', read('code/modules/divine/pantheon.dm'))
+        clean = body(look, '/proc/divine_look_clean(')
+        self.assertIn('hair_styles_list[look["hair"]]', clean)  # only the game's own styles, no new art
+        self.assertIn('facial_hair_styles_list[look["beard"]]', clean)
+        self.assertNotIn('icon(', look)
+        self.assertNotIn('input(', look)  # menus live under admin/verbs
+        self.assertIn('pantheon_look_menu(god)', read('code/modules/admin/verbs/pantheon.dm'))
+
+
 if __name__ == '__main__':
     unittest.main()
