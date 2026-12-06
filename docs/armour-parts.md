@@ -51,3 +51,16 @@ Mail is riveted by hand from forged parts, with a hammer:
 Each row also takes one leather for the edging. A mail piece takes the tier
 of the weakest rings in it (iron or steel), so steel rings make steel mail.
 Rivets are a shared part for later riveted armour.
+
+## Assembled designs
+
+| Piece | Family | Made from (by hand) | Slowdown |
+| --- | --- | --- | --- |
+| Gambeson | padded, laced tier (35) | 6 cloth + 4 stuffing (wool, cotton or flax) | 0.25 |
+| Coat of plates | plate, tier from its lames (iron by default) | 2 leather + 3 metal lame sets + 2 rivets, hammer | 0.9 |
+| Brigandine | plate, tier from its lames (steel by default) | 3 cloth + 5 metal lame sets + 3 rivets, hammer | 1.0 |
+
+Coat of plates and brigandine need mail and plate research, the gambeson
+padded armour. Both riveted coats cover the torso only, so they are lighter
+than full plate (slowdown 1.5) for less cover. Sprites by Fable 5.2
+(`tests/sprites/create_armour_parts.py`).

@@ -43,12 +43,14 @@ var/global/list/craft_need_alternates = list(
 	/obj/item/stack/material/wood = list(/obj/item/stack/material/woodplank),
 	/obj/item/stack/hay = list(/obj/item/stack/material/straw),
 	/obj/item/stack/material/cloth = list(/obj/item/stack/material/woolcloth, /obj/item/stack/material/leather),
+	/obj/item/stack/material/wool = list(/obj/item/stack/material/cotton, /obj/item/stack/material/flax),
 )
 var/global/list/craft_need_input_names = list(
 	/obj/item/stack/material/wood = "wood (a log or a plank)",
 	/obj/item/stack/hay = "hay or straw",
 	/obj/item/stack/material/bronze = "bronze ingots",
 	/obj/item/stack/material/cloth = "cloth, wool cloth or leather",
+	/obj/item/stack/material/wool = "stuffing: wool, cotton or flax",
 )
 
 /// Returns the configured extra crafting needs for result_type, loading the specs on first use.
