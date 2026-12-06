@@ -17571,6 +17571,7 @@
 ":poison_prep_log": ["mob/user, what, atom/where", "Logs a poison being prepared, for admins."],
 ":poison_residue_on": ["atom/A", "Names of the poisons left on A: a weapon's coating or the poisons in its contents."],
 ":poison_sedated": ["mob/living/human/M", "TRUE while a sedative in M's blood holds back strychnine convulsions."],
+":poison_seed_types": ["", "Seed types of the farmed poison plants, which wild bushes never drop."],
 ":poison_sign_lines": ["mob/user, mob/living/human/H", "Handbook lines for the poisons H carries: their signs, and with Pharmacology the poison they point to. Called from /obj/item/weapon/doctor_handbook/attack()."],
 ":poison_sign_text": ["id", "The signs poison id gives a patient, as one line, or null when it has none of its own."],
 ":poison_target_is_food": ["atom/A", "TRUE when A is something people eat or drink: food, or a container of drink, water or broth."],

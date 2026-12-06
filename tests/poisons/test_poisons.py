@@ -246,5 +246,49 @@ class PoisonEvidenceTests(unittest.TestCase):
             self.assertNotIn('food_toxin_origin', (ROOT / path).read_text(encoding='utf-8'), path)
 
 
+class PoisonCropTests(unittest.TestCase):
+    """code/modules/reagents/poison_crops.dm: farmed poison plants."""
+
+    def setUp(self):
+        self.source = (ROOT / 'code/modules/reagents/poison_crops.dm').read_text(encoding='utf-8')
+
+    def test_file_is_included(self):
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        self.assertIn('#include "code\\modules\\reagents\\poison_crops.dm"', dme)
+
+    def test_every_icon_state_exists(self):
+        states = dmi_states(ICON)
+        used = set(re.findall(r'icon_state = "([^"]*)"', self.source))
+        self.assertEqual(len(used), 12)
+        self.assertLessEqual(used, states)
+        for sprite in ('hemlock', 'aconite', 'nightshade', 'foxglove', 'death_cap', 'strychnos'):
+            for stage in [f'grow{n}' for n in range(1, 7)] + ['harvest', 'dead']:
+                self.assertIn(f'{sprite}-{stage}', states)
+
+    def test_harvest_is_the_picked_part(self):
+        for crop in ('hemlock', 'aconite', 'nightshade', 'foxglove', 'death_cap', 'strychnos'):
+            self.assertIn(f'stack = "medical/wild_herb/poison/{crop}"', self.source)
+
+    def test_every_patch_gives_seeds(self):
+        for seed in re.findall(r'\tseed_type = (\S+)', self.source):
+            self.assertIn(f'\t\t{seed}', self.source)  # listed in poison_seed_types()
+        self.assertEqual(len(re.findall(r'\tseed_type = /obj/item/stack/farming/seeds/', self.source)), 6)
+
+    def test_wild_bushes_never_drop_poison_seeds(self):
+        wild = (ROOT / 'code/game/objects/structures/wild.dm').read_text(encoding='utf-8')
+        self.assertIn('s_list -= poison_seed_types()', wild)
+
+    def test_death_cap_is_a_mushroom(self):
+        self.assertIn('/obj/structure/farming/plant/deathcap\n\tparent_type = /obj/structure/farming/plant/mushroom', self.source)
+
+    def test_preparing_stays_verified_only(self):
+        # Growing is open; nothing here may make a poison reagent directly.
+        self.assertNotIn('add_reagent(', self.source)
+
+    def test_defines_are_file_local(self):
+        for name in re.findall(r'^#define (\w+)', self.source, re.M):
+            self.assertIn(f'#undef {name}', self.source)
+
+
 if __name__ == '__main__':
     unittest.main()
