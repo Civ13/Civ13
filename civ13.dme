@@ -254,6 +254,7 @@
 #include "code\game\mob\login.dm"
 #include "code\game\mob\logout.dm"
 #include "code\game\mob\mob.dm"
+#include "code\game\mob\flavor_placeholders.dm"
 #include "code\game\mob\flavor_reader.dm"
 #include "code\game\mob\crafting_atlas.dm"
 #include "code\game\mob\crafting_atlas_admin.dm"
