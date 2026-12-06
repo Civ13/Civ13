@@ -191,8 +191,7 @@ not through a new character, a burial or a revival.
 
 **Leading the rite.** Clergy (or the head) of the faith use the altar's menu
 and choose **Lead an offering**. The leader must be another player on another
-account, and sanctified if the faith's rules ask for it. The offerer must
-stand beside the altar.
+account. The offerer must stand beside the altar.
 
 **Who can be offered.** The offerer must:
 
@@ -221,9 +220,8 @@ fast. No knowledge passes to the heir.
 
 **Memorial funerals.** The offered body can be buried like any member, with
 the same three levels as above. Nothing returns to the account, but the
-burial honours them: the burial rite feeds the faith's temple and gives each
-mourner of the faith a faith point, a full funeral feeds the temple again,
-and the grave names the one who gave themselves.
+burial honours them: the burial rite gives each mourner of the faith a faith
+point, and the grave names the one who gave themselves.
 
 ## Religious Items and Structures
 
