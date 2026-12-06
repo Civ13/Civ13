@@ -16,6 +16,8 @@
 		return
 	if (tree_melee_refused(M, src))
 		return
+	if (barracks_safe_room_refuses(M, src)) // barracks_safe_rooms.dm
+		return
 	var/mob/living/human/H = M
 	if (istype(H))
 		var/obj/item/organ/external/temp = H.organs_by_name["r_hand"]

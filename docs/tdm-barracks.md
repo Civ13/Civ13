@@ -103,7 +103,8 @@ Stairs in the arrival hall lead to level 2, the annex (design pass on
 - An airfield with a 41-tile runway, four hangar consoles that build light
   planes, a fire shed, a fuel farm and a control tower with the flight board.
 
-Level 3 is open sky over the circuit and airfield (black wall over the wing).
+Level 3 is open sky over the circuit and airfield (black wall over the wing),
+and south of it the safe room corridor (below).
 Planes take off from the runway into it and fly the seven air gates for a
 timed sky lap; the black wall is a soft edge for aircraft. Vehicles left empty
 and still on the circuit or airfield for ten minutes are cleared away.
@@ -118,3 +119,40 @@ Safe areas (`/area/caribbean/barracks`, `.../range`) make everyone in them
 unhurtable; the lanes, yards, pit and arenas (`.../range/lanes`,
 `.../combat`) do not. Respawn is immediate and the round never ends. The
 Barracks areas are always lit (`dynamic_lighting = FALSE`), so they cost no lighting overlays.
+
+## Safe rooms
+
+Val asked on 2026-12-06 for Extraction-style player safe rooms on the
+Barracks. Stairs at the west end of the annex hallway lead up to a corridor
+on level 3 with 26 empty rooms (13 each side), each 6 x 5 tiles with a rack
+and a table, a door and a panel beside it (`barracks_safe_rooms.dm`,
+`barracks_safe_room_trade.dm`).
+
+- **Claiming.** Click a free room's panel ("For rent") to claim it. A player
+  holds one room at a time. The room is filled from the player's safe room
+  record: what they left last time comes back where it lay, in whichever
+  room they claim.
+- **Loaded while the owner is here.** The room stays loaded while its owner
+  is connected to the Barracks, and is saved every two minutes. When the
+  owner leaves the server (including going to the battle world) it is saved
+  and emptied, and anyone inside steps out into the corridor. The owner can
+  unload it at any time with **Safe Room** (Barracks tab) or its panel;
+  admins can unload any room the same way.
+- **Party.** Only the owner, the players they invite into their party (up to
+  8, kept in the record) and admins can enter. Others are turned back at the
+  door.
+- **Storage.** Everything lying in the room is its storage. Only the owner
+  (and admins) can pick up, pull or take things out of it; guests keep what
+  they carry.
+- **Trades.** The owner can open a trade window with someone in the room.
+  The owner offers things from the room or their hands, the other side
+  things in their hands; any change takes back both acceptances. On
+  completion the owner's things go to the other player's hands or bag (or
+  the corridor) and theirs stay in the room.
+- **No fighting.** The corridor and rooms are safe areas: nobody can be hurt,
+  and fighting intents on other people (punches, grabs, shoves, weapon
+  swings) are refused.
+
+Records are per account JSON files, leased while loaded, in the format
+described in [Safe room records](safe-room-records.md), so the Persistence
+server can use the same records later. The Barracks reset skips loaded rooms.

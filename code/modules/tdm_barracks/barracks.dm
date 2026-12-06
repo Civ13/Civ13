@@ -384,7 +384,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 		return
 	tdm_barracks.show_board(src)
 
-var/global/list/tdm_barracks_verbs = list(/client/proc/tdm_battle_status, /client/proc/tdm_join_battle, /client/proc/tdm_auto_join, /client/proc/tdm_my_record, /client/proc/tdm_leaderboard, /client/proc/tdm_vote_battle_map)
+var/global/list/tdm_barracks_verbs = list(/client/proc/tdm_battle_status, /client/proc/tdm_join_battle, /client/proc/tdm_auto_join, /client/proc/tdm_my_record, /client/proc/tdm_leaderboard, /client/proc/tdm_vote_battle_map, /client/proc/barracks_safe_room)
 
 /mob/new_player/Login()
 	. = ..()

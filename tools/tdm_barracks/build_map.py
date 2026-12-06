@@ -10,7 +10,9 @@ tiles, each inside an indestructible outer ring two tiles thick.
    building; social rooms and the football pitch) joined by two corridors.
 2. The annex, up the stairs in the arrival hall: the Red and Blue faction
    conference rooms and a joint briefing room, a race circuit and an airfield.
-3. Open sky over the annex, where planes fly.
+3. Open sky over the annex, where planes fly, and south of it the safe room
+   corridor (stairs up from the west end of the annex hallway): 26 empty rooms
+   players claim one at a time (barracks_safe_rooms.dm).
 
 Coordinates are BYOND tiles (x east, y north, 1-based). Edit this file, not the .dmm.
 """
@@ -42,6 +44,8 @@ TRACK = '/area/caribbean/barracks/annex/track'
 AIRFIELD = '/area/caribbean/barracks/annex/airfield'
 SKY_AREA = '/area/caribbean/barracks/annex/sky'
 PITCH = '/area/caribbean/barracks/pitch'
+SAFE_ROOM = '/area/caribbean/barracks/safe_room'
+SAFE_CORRIDOR = '/area/caribbean/barracks/safe_room/corridor'
 
 CONCRETE = '/turf/floor/plating/concrete'
 TILED = '/turf/floor/plating/tiled'
@@ -602,6 +606,8 @@ def build_annex():
     g.room(3, 24, 98, 30, TILED, ANNEX)
     g.put(ANNEX_STAIRS[0], ANNEX_STAIRS[1], '/obj/structure/multiz/ladder/ww2/stairsdown{ladder_id = "%s"; area_id = "%s"}' % (STAIRS_AREA_ID, STAIRS_AREA_ID))
     g.put(ANNEX_STAIRS[0] + 1, ANNEX_STAIRS[1], sign('Stairs down', 'Back down to the arrival hall.'))
+    g.put(SAFE_STAIRS[0], SAFE_STAIRS[1], '/obj/structure/multiz/ladder/ww2/stairsup{ladder_id = "%s"; area_id = "%s"}' % (SAFE_STAIRS_ID, SAFE_STAIRS_ID))
+    g.put(SAFE_STAIRS[0], SAFE_STAIRS[1] + 1, sign('Safe rooms', 'Upstairs: the safe room corridor. Claim an empty room at the panel by its door.'))
     g.put(52, 30, sign('Annex', 'North: the race circuit (doors west) and the airfield (door east). South: the Red conference room, the briefing room and the Blue conference room. Pit lane and paddock: through the grandstand door at the west end and over the crossing.', PLAQUE))
     for x in (6, 9, 20, 23, 40, 43, 64, 67, 90, 93):
         g.put(x, 24, BLEACHER + '{dir = 1}')
@@ -797,11 +803,42 @@ AIR_GATES = (
 )
 
 
+SAFE_STAIRS = (5, 24)
+SAFE_STAIRS_ID = 'barracks_safe_rooms'
+SAFE_ROOM_W, SAFE_ROOM_H = 6, 5
+SAFE_ROOM_X = [9 + 7 * k for k in range(13)]  # west floor column of each room
+SAFE_ROOM_ROWS = ((17, 22, 23), (27, 26, 25))  # (floor south row, door wall row, panel row)
+
+
+def build_safe_rooms(g):
+    """The safe room corridor on level 3, south of the sky: an east-west
+    corridor (y 23-25) with 13 rooms on each side. Each room is 6 x 5 floor
+    tiles with a door in the corridor wall, a panel beside the door (where
+    people step out) and a marker on its south-west tile. Rooms hold only a
+    rack and a table: what is in them comes from the owner's record."""
+    g.wall(3, 16, 98, 32, SAFE_CORRIDOR)
+    g.room(3, 23, 98, 25, TILED, SAFE_CORRIDOR)
+    g.put(SAFE_STAIRS[0], SAFE_STAIRS[1], '/obj/structure/multiz/ladder/ww2/stairsdown{ladder_id = "%s"; area_id = "%s"}' % (SAFE_STAIRS_ID, SAFE_STAIRS_ID))
+    g.put(4, 25, sign('Safe rooms', 'Claim one empty room at the panel by its door. It stays yours while you are on the server; only you can take what is in it and only your party can come in. Nobody fights here. Safe Room in the Barracks tab invites, trades and unloads.', PLAQUE))
+    room_id = 0
+    for floor_y, door_y, panel_y in SAFE_ROOM_ROWS:
+        for x0 in SAFE_ROOM_X:
+            room_id += 1
+            g.room(x0, floor_y, x0 + SAFE_ROOM_W - 1, floor_y + SAFE_ROOM_H - 1, WOOD, SAFE_ROOM)
+            g.door(x0 + 2, door_y, x0 + 2, door_y, WOOD, SAFE_CORRIDOR, DOOR)
+            g.put(x0, floor_y, '/obj/effect/barracks_safe_room{room_id = %d; width = %d; height = %d}' % (room_id, SAFE_ROOM_W, SAFE_ROOM_H))
+            back_y = floor_y + SAFE_ROOM_H - 1 if floor_y > door_y else floor_y
+            g.put(x0 + SAFE_ROOM_W - 1, back_y, RACK)
+            g.put(x0 + SAFE_ROOM_W - 2, back_y, TABLE)
+            g.put(x0 + 3, panel_y, '/obj/structure/barracks/safe_room_panel{room_id = %d}' % room_id)
+
+
 def build_sky():
     g = Grid()
     g.wall(3, 3, 98, 32, SKY_AREA)
     for x, y in itertools.product(range(3, 99), range(3, 33)):
         g.turf[x, y] = RING
+    build_safe_rooms(g)
     g.fill(3, 33, 98, 78, SKY, SKY_AREA)
     for gate, tiles in AIR_GATES:
         for x, y in tiles:

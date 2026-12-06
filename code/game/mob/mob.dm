@@ -645,6 +645,8 @@
 	if (AM.anchored || istype(AM, /obj/item/football))
 		to_chat(src, "<span class='warning'>It won't budge!</span>")
 		return
+	if (!ismob(AM) && barracks_safe_room_take_refused(src, AM)) // barracks_safe_rooms.dm
+		return
 
 	var/mob/M = AM
 	if (ismob(AM))

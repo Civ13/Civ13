@@ -139,6 +139,8 @@
 				var/turf/T = locate(x1 + column - 1, y, z)
 				if (!T || (locate(/obj/structure/vehicleparts) in T))
 					continue // a vehicle stands here: the sweep deals with it
+				if (barracks_safe_room_loaded_at(T))
+					continue // somebody's safe room is still loaded: it saves and empties itself
 				removed += reset_tile(T)
 				var/model = models[copytext(row, (column - 1) * key_len + 1, column * key_len + 1)]
 				if (model)
