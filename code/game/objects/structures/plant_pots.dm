@@ -21,7 +21,13 @@
 
 /// Asks user which plastic plant to make and finishes pot S with the chosen look.
 /obj/structure/plant_pot/proc/finish_plastic_plant(obj/item/W, mob/user, obj/structure/plant_pot/S)
-	var/choice = WWinput(user, "What type of plastic plant?","Choose a plant type","Normal",list("Plastic Tree", "Plastic Pine Tree", "Plastic Palm Tree", "Plastic Leaf Plant"))
+	var/list/designs = list("Plastic Tree", "Plastic Pine Tree", "Plastic Palm Tree", "Plastic Leaf Plant")
+	var/choice = WWinput(user, "What type of plastic plant?", "Choose a plant type", null, designs + list("Cancel"))
+	// A second click can answer after somebody filled this pot while the menu was open.
+	var/obj/item/stack/material/plastic/P = W
+	if (!(choice in designs) || QDELETED(src) || filled_type || filled || QDELETED(S) || QDELETED(P) || P.loc != user || !Adjacent(user) || !P.use(1))
+		qdel(S)
+		return
 	if (choice == "Plastic Tree")
 		S.icon_state = "[planttype]plastic1"
 		S.desc = "A pot with a plastic, it won't fool anybody but it looks nice."
@@ -39,14 +45,8 @@
 		S.desc = "A pot with a plastic leaf plant, it won't fool anybody but it looks nice."
 
 	S.filled_type = /obj/item/stack/material/plastic
-	// The plant menu sleeps: a lagged repeat click can answer after the
-	// first one already filled this pot, so keep only one filled pot.
-	var/obj/item/stack/material/plastic/P = W
-	if (QDELETED(src) || QDELETED(P) || P.loc != user || !P.use(1))
-		qdel(S)
-		return
+	to_chat(user, "You finish moulding the plastic.")
 	qdel(src)
-	return
 
 /// Plants a cinchona W from user into the pot. Returns TRUE when handled.
 /obj/structure/plant_pot/proc/plant_cinchona(obj/item/W, mob/user)
@@ -264,7 +264,6 @@
 
 		to_chat(user, "You start to mould the plastic into a plant shape...")
 		if (do_after(user, 15, src))
-			to_chat(user, "You finish moulding the plastic.")
 			var/obj/structure/plant_pot/clay/light/filled/S = new /obj/structure/plant_pot/clay/light/filled(loc)
 			finish_plastic_plant(W, user, S)
 			return
@@ -393,7 +392,6 @@
 
 		to_chat(user, "You start to mould the plastic into a plant shape...")
 		if (do_after(user, 15, src))
-			to_chat(user, "You finish moulding the plastic.")
 			var/obj/structure/plant_pot/medium_planter/clay/yellow/filled/S = new /obj/structure/plant_pot/medium_planter/clay/yellow/filled(loc)
 			finish_plastic_plant(W, user, S)
 			return
