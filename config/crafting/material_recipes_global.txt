@@ -2456,6 +2456,12 @@ RECIPE: /material/steel/,steam engine,/obj/structure/engine/external/steam,15,25
 RECIPE: /material/iron/,fire-tube boiler,/obj/structure/steam_boiler,20,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,water-tube boiler,/obj/structure/steam_boiler/water_tube,20,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,steam condenser,/obj/structure/steam_condenser,10,200,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,turbo-alternator,/obj/structure/civ_generator/steam_turbine,25,300,1,1,production,105,0,0,8,null
+RECIPE: /material/steel/,steam turbine,/obj/structure/workshop_machine/mover/steam_turbine,20,300,1,1,production,0,0,0,8,null
+RECIPE: /material/concrete/,cooling tower,/obj/structure/steam_condenser/cooling_tower,30,400,1,1,none,0,0,0,8,null
+RECIPE: /material/iron/,boiler firebox,/obj/structure/heatsource/boiler_firebox,20,200,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,geothermal well head,/obj/structure/geothermal_well,15,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,supercritical boiler,/obj/structure/steam_boiler/supercritical,30,400,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,conveyor belt,/obj/item/conveyor_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,conveyor switch,/obj/item/conveyor_switch_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,factory belt,/obj/item/factory_belt_assembly,4,150,1,1,production,95,0,0,8,null
@@ -3685,6 +3691,8 @@ RECIPE: /material/copper/,copper pipe,/obj/structure/fluid_pipe/plain,1,40,1,1,p
 RECIPE: /material/copper/,copper tank,/obj/structure/fluid_tank/plain,10,150,1,1,plumbing,0,0,0,8,copper
 RECIPE: /material/wood/,utility pole,/obj/structure/power_point/pole,6,100,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,waterwheel generator,/obj/structure/civ_generator/waterwheel,15,200,1,1,none,105,0,0,8,null
+RECIPE: /material/iron/,dynamo,/obj/structure/civ_generator/dynamo,12,200,1,1,none,105,0,0,8,null
+RECIPE: /material/iron/,electric motor,/obj/structure/workshop_machine/mover/electric_motor,10,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,shipping container,/obj/structure/closet/crate/shipping_container,25,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,forklift,/obj/structure/vehicle/motorcycle/forklift,30,400,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,container crane,/obj/structure/container_crane,40,500,1,1,construction,105,0,0,8,null
