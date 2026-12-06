@@ -169,6 +169,17 @@ var/land_runtime_error = FALSE
 		var/obj/structure/oil_spring/wellhead/G = locate() in RT
 		land_check(G && G.gushing && G.icon_state == "wellhead_gusher" && land_oil_remaining_at(RT) == 29000, "a rich strike gushes and loses oil")
 		land_check(("cable_derrick_working" in icon_states(D3.icon)) && ("wellhead" in icon_states(G.icon)), "derrick and wellhead sprites exist")
+		// Rotary rig: faster, and a cased bore does not gush.
+		var/obj/structure/oil_derrick/rotary/RR = new(locate(1 + c[1] * 8 + 1, 1 + c[2] * 8 + 1, 1))
+		land_check(RR.stroke_gain == 3 * D.stroke_gain && RR.gusher_risk(), "the rotary rig bores three times as fast and an uncased bore can gush")
+		RR.cased = TRUE
+		land_check(!RR.gusher_risk(), "a cased bore does not gush")
+		var/obj/structure/oilwell/pump_jack/PJ = new(locate(1 + c[1] * 8 + 1, 1 + c[2] * 8 + 1, 1))
+		var/obj/item/weapon/reagent_containers/glass/barrel/PB = new(PJ)
+		PJ.work_barrel = PB
+		PJ.pump_batch()
+		land_check(!PB.reagents.total_volume && findtext(PJ.field_examine_text(), "no cable power"), "a pump jack without power pumps nothing and says why")
+		land_check(PJ.batch_amount == 30 && ("pump_jack_working" in icon_states(PJ.icon)) && ("rotary_rig" in icon_states(RR.icon)), "pump jack rate and sprites")
 	catch (var/exception/e)
 		land_failures++
 		world.log << "FAIL: exception [e] [e.file]:[e.line]"
