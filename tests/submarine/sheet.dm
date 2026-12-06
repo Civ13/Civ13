@@ -184,6 +184,7 @@
 	submarine_check(D.battery_units() == A.battery_capacity() && D.air_units() == A.air_capacity() && D.top_interval() == top, "her sheet gives her battery, her air bank and her top gear ([D.battery_units()], [D.air_units()], [D.top_interval()])")
 	var/obj/structure/engine/internal/diesel/her_diesel = A.engine
 	submarine_check(istype(her_diesel) && her_diesel.fueltank && D.fuel_capacity() == her_diesel.fueltank.volume && D.pen_diesel_cc() == her_diesel.enginesize && D.diesel_burn(her_diesel.enginesize) == engine_fuel_per_second(her_diesel.fuelefficiency, ENGINE_IDLE_POWER_SHARE), "and her stern tank and what her diesel burns running ([D.fuel_capacity()] units, [D.diesel_burn(25000)] a second)")
+	submarine_check(istype(her_diesel) && D.tile_burn(her_diesel.enginesize) == A.drive_fuel_per_tile(), "and what a tile under way costs her diesel ([D.tile_burn(25000)] against [A.drive_fuel_per_tile()])")
 	submarine_check(D.submerged_tiles(FALSE) == A.battery_capacity() / SUB_BATTERY_PER_TILE && D.submerged_tiles(TRUE) < D.submerged_tiles(FALSE) && D.submerged_tiles(TRUE) > 0, "a full battery drives her [D.submerged_tiles(FALSE)] tiles dark and [D.submerged_tiles(TRUE)] with floodlights")
 	// Her air: the sheet breathes a hull as the dived boat does.
 	A.air_bank = A.air_capacity()
@@ -206,7 +207,7 @@
 	submarine_check(airless.air_seconds(6) < full_crew, "without her air bank it lasts six less long ([airless.air_seconds(6)] s)")
 	qdel(airless)
 	var/list/told = D.figure_lines()
-	submarine_check(findtext(jointext(told, " "), "Submerged: [D.submerged_tiles(FALSE)] tiles") && findtext(D.summary_text(), "Fuel tank: 450 units") && findtext(D.summary_text(), "Range: [round(D.run_seconds(25000) * 10 / top, 10)] tiles on a full tank") && !findtext(D.summary_text(FALSE), "Fuel tank"), "her summary lists the figures and the window's does not ([jointext(told, " ")])")
+	submarine_check(findtext(jointext(told, " "), "Submerged: [D.submerged_tiles(FALSE)] tiles") && findtext(D.summary_text(), "Fuel tank: 450 units") && findtext(D.summary_text(), "Range: [round(D.drive_seconds(25000) * 10 / top, 10)] tiles on a full tank") && !findtext(D.summary_text(FALSE), "Fuel tank"), "her summary lists the figures and the window's does not ([jointext(told, " ")])")
 	var/datum/design_report/figure_report = D.check_design()
 	submarine_check(findtext(jointext(figure_report.texts(DESIGN_NOTE), " "), "A full battery drives her about [D.submerged_tiles(FALSE)] tiles submerged"), "and her checks note her endurance")
 	qdel(figure_report)

@@ -954,7 +954,7 @@ var/global/train_solo_move = FALSE
 #define BOILER_MIN_PRESSURE 15 // no power below this
 #define BOILER_INJECTOR_PRESSURE 20 // the injector needs steam to work
 #define BOILER_COOL_TIME 1200 // seconds for a full boiler to go cold
-#define BOILER_IDLE_FUEL 0.02 // fuel a standing fire burns each second
+#define BOILER_IDLE_FUEL 0.002 // fuel a standing fire burns each second: about a twentieth of a working one
 
 /obj/structure/trains/locomotive
 	name = "locomotive"
@@ -1619,7 +1619,9 @@ var/global/train_solo_move = FALSE
 		set_light(lamp_range)
 
 // Fuel used for one tile: idling costs little, a full throttle on a heavy
-// train costs most. About a hundred tiles a firebox at full load.
+// train costs most. Real-world economy (a tile is a metre and a unit a
+// litre of diesel or about a kilo of coal): a main-line engine burns about
+// 2.5 to 15 litres a kilometre, by throttle and load.
 /// Returns the fuel burnt per tile at the throttle notch and the weight hauled.
 /obj/structure/trains/locomotive/proc/fuel_per_tile(notch, weight)
 	return train_fuel_per_tile(notch, weight, haul)
@@ -1631,7 +1633,7 @@ var/global/train_solo_move = FALSE
 
 /// Returns the fuel an engine rated to haul burns a tile at the throttle notch on a train of weight.
 /proc/train_fuel_per_tile(notch, weight, haul)
-	return 0.25 + 0.75 * train_engine_work(notch, weight, haul)
+	return (0.25 + 0.75 * train_engine_work(notch, weight, haul)) * 0.01
 
 /// Returns the water a steam engine boils off a tile at the given work.
 /proc/train_water_per_tile(work)

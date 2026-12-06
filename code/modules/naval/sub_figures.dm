@@ -54,6 +54,17 @@
 	var/obj/structure/engine/internal/diesel/P = SUB_SHEET_DIESEL
 	return engine_fuel_per_second(initial(P.fuelefficiency) * cc / 1000, ENGINE_IDLE_POWER_SHARE)
 
+/// Returns the fuel a tile under way costs a diesel of cc, as the built boat's drive_fuel_per_tile() (vehicle_fuel.dm).
+/datum/sub_draught/proc/tile_burn(cc)
+	var/obj/structure/engine/internal/diesel/P = SUB_SHEET_DIESEL
+	return engine_tile_fuel(initial(P.fuelefficiency) * cc / 1000, ENGINE_HULL_FUEL_FACTOR)
+
+/// Returns the seconds a full stern tank keeps her under way at top speed on a diesel of cc.
+/datum/sub_draught/proc/drive_seconds(cc)
+	var/interval = top_interval()
+	var/burn = diesel_burn(cc) + (interval > 0 ? tile_burn(cc) * 10 / interval : 0)
+	return burn > 0 ? round(fuel_capacity() / burn) : 0
+
 /// Returns the cc of the diesel the submarine pen fits.
 /datum/sub_draught/proc/pen_diesel_cc()
 	var/obj/structure/engine/internal/diesel/P = SUB_SHEET_DIESEL
@@ -83,9 +94,9 @@
 	. += list(list("Air", "[sub_figure_air_time(air_seconds(SUB_SHEET_WATCH))] for [SUB_SHEET_WATCH] aboard, [sub_figure_air_time(air_seconds(SUB_SHEET_FULL_CREW))] for [SUB_SHEET_FULL_CREW]", "Submerged with a sound hull, until the air cannot be breathed. Each air bank adds to it; leaks and blowing the lock-out chamber cost air. Empty, the bank fills in [vehicle_figure_time(submarine_air_recharge_seconds(air_units()))] on the surface."))
 	var/cc = pen_diesel_cc()
 	. += list(list("Fuel tank", "[fuel_capacity()] units", "Of diesel, in her stern. Built tanks leave empty."))
-	. += list(list("Diesel runs", "[vehicle_figure_time(run_seconds(cc))] on a [cc]cc diesel", "It burns [round(diesel_burn(cc) * 60, 0.1)] units a minute while it runs, surfaced or submerged. The pen fits a slow-running marine diesel that sips its fuel."))
+	. += list(list("Diesel runs", "[vehicle_figure_time(drive_seconds(cc))] under way on a [cc]cc diesel", "At top speed, surfaced or submerged: [round(tile_burn(cc) * FUEL_TILES_PER_100KM, 0.1)] units a 100 km (a tile is a metre, a unit a litre). Idling it burns [round(diesel_burn(cc) * 3600, 0.01)] units an hour. The pen fits a slow-running marine diesel that sips its fuel."))
 	// Her diesel must run for her to make way, dived or not, so the tank and not the battery sets how far she goes.
-	. += list(list("Range", "[round(run_seconds(cc) * 10 / interval, 10)] tiles on a full tank", "At top speed with the pen's diesel running all the way. Her diesel must run for her to make way, surfaced or submerged."))
+	. += list(list("Range", "[round(drive_seconds(cc) * 10 / interval, 10)] tiles on a full tank", "At top speed with the pen's diesel running all the way. Her diesel must run for her to make way, surfaced or submerged."))
 	var/berths = fitting_count("B")
 	var/tubes = fitting_count("T")
 	. += list(list("Aboard", "[berths] berth\s, [fitting_count("L")] locker\s, [hatches()] hatch[hatches() == 1 ? "" : "es"]", "Berths and lockers for her crew, and the lock-out hatches they board and dive by."))

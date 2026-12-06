@@ -1510,6 +1510,7 @@
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_storage.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_body_parts.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_electrics.dm"
+#include "code\modules\1713\machinery\modular_vehicles\vehicle_fuel.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_inspection.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_conversions.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_breaches.dm"

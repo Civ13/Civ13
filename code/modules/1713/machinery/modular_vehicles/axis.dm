@@ -441,6 +441,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	deck_clearance(OPPOSITE_DIR(m_dir))
 	if (rover_trailers.len)
 		rover_trailers_follow(src)
+	// Each tile driven costs fuel (vehicle_fuel.dm).
+	burn_drive_fuel()
 	return TRUE
 
 // Move a modular vehicle within this world; flight/depth policy stays in callers.

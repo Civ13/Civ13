@@ -38,8 +38,9 @@
 	// A normal load flies exactly as before.
 	var/normal = A.aircraft_load(TRUE)
 	aircraft_check(abs(normal - 1) < 0.01 && A.takeoff_distance(TRUE) == A.takeoff_roll && A.takeoff_distance(FALSE) == A.rough_takeoff_roll && A.aircraft_climb_rate() == 2 && !A.load_description(), "an empty light plane keeps its 8 / 16 tile roll and climbs two levels a tile (load [normal])")
+	// Flight burns by the tile: compare what a tile flown costs.
 	A.flight_state = AIRCRAFT_LOW
-	var/normal_burn = A.burn_flight_fuel()
+	var/normal_burn = A.burn_flight_fuel() * A.aircraft_step_delay() / 10
 	A.flight_state = AIRCRAFT_GROUND
 
 	// Step pace: the ladder's car row on the ground, three quarters of it in
@@ -64,7 +65,7 @@
 	var/heavy = aircraft_weight_load(A, 1.3, cargo)
 	aircraft_check(heavy > 1.3 && A.takeoff_distance(TRUE) > A.takeoff_roll && A.takeoff_distance(FALSE) > A.rough_takeoff_roll && A.aircraft_climb_rate() == 1, "a heavily loaded plane needs a longer roll ([A.takeoff_distance(TRUE)] / [A.takeoff_distance(FALSE)]) and climbs one level a tile (load [heavy])")
 	A.flight_state = AIRCRAFT_LOW
-	var/heavy_burn = A.burn_flight_fuel()
+	var/heavy_burn = A.burn_flight_fuel() * A.aircraft_step_delay() / 10
 	A.currentspeed = A.speeds
 	A.vehicle_m_delay = A.get_speed()
 	A.flight_state = AIRCRAFT_CRUISE
