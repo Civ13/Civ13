@@ -55,3 +55,25 @@ one to walk there. You still stop at locked doors, walls and danger.
 Use **Look Around** (IC tab) at any time to open the room's window. Click a
 detail to read it, or an exit to walk to it. Outside a described room, Look
 Around tells you about the land you are in.
+
+## Naming a place
+
+Give a spot a name so others can find it, such as *the Old Sawmill* or *the
+Hanging Oak*. Stand on the spot and use **Name This Place** (IC tab), or the
+**Name this place** button in Look Around. Type a name (up to 40 letters) and,
+if you like, one line that passers-by notice (up to 200 letters). It works
+indoors and out. Use it again on the same spot to rename it or clear the name.
+
+The same people who can describe a room can name a place there: on a
+registered plot, the deed holder or the faction's registrar or works office;
+anywhere else, a character with a house, and after that only their house.
+Named places must be at least 5 paces apart, and a house can name at most 6
+places on unregistered land.
+
+Walking within two paces of a named place shows its name and line once in the
+**Flavor** tab. **Look Around** lists the named places within about 40 paces,
+nearest first, with how far away they are and in which direction. Click
+**Walk there** to walk to one that is close enough. A faction's notice board
+lists the named places around it under **Around town**, just after Start
+Here, so a note on the board can say "bring planks to the Old Sawmill" and a
+newcomer can find it.
