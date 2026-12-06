@@ -1522,6 +1522,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/oilwell" = "combustion",
 		"/obj/item/weapon/offshore_survey_kit" = "modern_construction",
 		"/obj/item/weapon/prospector_kit" = "steam_power",
+		"/obj/item/weapon/seismic_survey_set" = "electricity",
 		"/obj/structure/oil_derrick" = "steam_power",
 		"/obj/structure/oil_derrick/rotary" = "combustion",
 		"/obj/structure/oilwell/pump_jack" = "combustion",

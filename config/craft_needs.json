@@ -935,5 +935,14 @@
       "/obj/item/machine_part/bearing": 1
     },
     "metal_parts": true
+  },
+  "/obj/item/weapon/seismic_survey_set": {
+    "tools": [
+      "wrench"
+    ],
+    "inputs": {
+      "/obj/item/stack/material/copper": 2,
+      "/obj/item/machine_part/spring": 2
+    }
   }
 }

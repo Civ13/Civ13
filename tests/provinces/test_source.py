@@ -285,6 +285,12 @@ class LandOil(unittest.TestCase):
         self.assertIn('land_oil_seep_examine(src, user)', (ROOT / 'code/modules/ecology/pollution.dm').read_text(encoding='utf-8'))
         self.assertIn('"/obj/item/weapon/prospector_kit" = "steam_power"', (ROOT / 'code/modules/research_tree/research_node.dm').read_text(encoding='utf-8'))
 
+    def test_seismic_survey(self):
+        text = (ROOT / 'code/modules/1713/prospecting.dm').read_text(encoding='utf-8')
+        self.assertIn('/proc/seismic_survey_report(turf/T)', text)
+        self.assertIn('do_after(H, PROSPECT_TIME * 1.5, T)', text)
+        self.assertIn('"/obj/item/weapon/seismic_survey_set" = "electricity"', (ROOT / 'code/modules/research_tree/research_node.dm').read_text(encoding='utf-8'))
+
     def test_drilling(self):
         text = (ROOT / 'code/modules/1713/oil_drilling.dm').read_text(encoding='utf-8')
         self.assertIn('/obj/structure/oil_spring/wellhead', text)
