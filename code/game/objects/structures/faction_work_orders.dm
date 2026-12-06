@@ -208,6 +208,7 @@ var/global/list/faction_work_boards
 	O.remaining = quantity
 	O.unit_pay = pay
 	O.urgent = !!urgent
+	O.posted_tick = noticeboard_tick() // notice_board_sections.dm
 	work_order_busy = FALSE
 	map.treasury_log(work_order_faction, "[H.real_name] reserved [quantity * pay] [denomination] coins for work order #[O.order_id].")
 	return TRUE

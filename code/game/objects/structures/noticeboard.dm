@@ -156,6 +156,7 @@
 			return
 		if (!H.transfer_held_item_to(W, src) || QDELETED(W) || W.loc != src)
 			return
+		noticeboard_on_pin(W) // notice_board_sections.dm
 		W.add_fingerprint(H)
 		add_fingerprint(H)
 		noticeboard_refresh()
@@ -226,7 +227,7 @@
 		..()
 
 /obj/structure/noticeboard/ui_actions(ui_key)
-	return list("read", "remove", "cover", "work_designate", "work_post", "work_research_post", "work_deliver", "work_cancel", "work_collect")
+	return list("read", "remove", "cover", "mark_start", "mark_members", "work_designate", "work_post", "work_research_post", "work_deliver", "work_cancel", "work_collect")
 
 /obj/structure/noticeboard/ui_action_fields(ui_key, action)
 	if (action == "work_post" || action == "work_research_post")
@@ -237,6 +238,11 @@
 	var/mob/living/human/H = user
 	var/succeeded = FALSE
 	switch (action)
+		if ("mark_start", "mark_members")
+			var/obj/item/I = locate(params["value"]) in src
+			if (!noticeboard_mark(H, I, action == "mark_start" ? "start" : "members"))
+				to_chat(user, SPAN_WARNING("Only the faction's officers, at the board, can mark its notices."))
+			return TRUE
 		if ("work_designate")
 			succeeded = work_orders_designate(H)
 		if ("work_post", "work_research_post")
@@ -272,27 +278,10 @@
 /obj/structure/noticeboard/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
 	if (!noticeboard_can_read(user))
 		return
-	var/can_handle = noticeboard_can_handle(user)
-	var/closed = noticeboard_blocks_changes()
-	var/list/items = list()
-	for (var/obj/item/I in contents)
-		if (I.loc != src || !noticeboard_accepts(I))
-			continue
-		var/list/buttons = list(panel_button("Read", "read", "\ref[I]"))
-		if (can_handle && !closed)
-			buttons += list(panel_button("Remove", "remove", "\ref[I]"))
-		items += list(panel_item(I.name, null, buttons))
-	var/list/cover_buttons
-	if (can_handle && board_glass && !board_lock)
-		cover_buttons = list(panel_button(closed ? "Open Glass" : "Close Glass", "cover"))
-	var/cover_text = !board_glass ? "Open board: anyone nearby can pin or remove notices." : (closed ? "Glass closed: you can still read the notices." : "Glass open: notices can be pinned or removed.")
-	if (board_glass && board_lock)
-		cover_text += " Use its key to [closed ? "open" : "close"] the glass."
-	var/list/sections = list(panel_section("Noticeboard", notes = list(cover_text), items = items, buttons = cover_buttons, empty = "Nothing is pinned here."))
-	var/list/work = work_orders_panel(user)
-	if (work)
-		sections += list(work)
-	open_panel(user, "Notices", 420, 400, sections, ui = ui, force_open = force_open)
+	// Opening the board (not a refresh) is a visit; new marks compare with the one before.
+	if (!ui && force_open)
+		noticeboard_visit(user)
+	open_panel(user, work_order_faction ? "[work_order_faction] notice board" : "Notices", 460, 520, noticeboard_sections(user), ui = ui, force_open = force_open) // notice_board_sections_view.dm
 
 /obj/structure/noticeboard/Topic(href, href_list)
 	if (..())
@@ -311,8 +300,15 @@
 			return
 		var/obj/item/P = locate(href_list["remove"]) in src
 		var/turf/T = get_turf(src)
-		if (!noticeboard_accepts(P) || P.loc != src || !T || !P.forceMove(T) || QDELETED(P) || P.loc != T)
+		if (!noticeboard_accepts(P) || P.loc != src || !T)
 			return
+		var/refusal = noticeboard_remove_refusal(user, P)
+		if (refusal)
+			to_chat(user, SPAN_WARNING(refusal))
+			return
+		if (!P.forceMove(T) || QDELETED(P) || P.loc != T)
+			return
+		noticeboard_on_unpin(P)
 		P.add_fingerprint(user)
 		add_fingerprint(user)
 		noticeboard_refresh()
@@ -320,6 +316,9 @@
 	if (href_list["read"])
 		var/obj/item/I = locate(href_list["read"]) in src
 		if (noticeboard_accepts(I) && I.loc == src)
+			if (!noticeboard_may_read(user, I))
+				to_chat(user, SPAN_WARNING("That notice is sealed for members of [work_order_faction]."))
+				return
 			noticeboard_read_post(user, I)
 
 /// Shows user the contents of post I without changing it.
