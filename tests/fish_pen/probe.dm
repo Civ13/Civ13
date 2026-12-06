@@ -140,7 +140,15 @@ var/fp_runtime_error = FALSE
 	P.after_load()
 	fp_check(P.cycle_epoch == epoch + 1, "loading restarts the cycle")
 	var/obj/item/weapon/reagent_containers/food/snacks/rawfish/cod/salted/SC = new(U)
-	fp_check(!fish_pen_stock_ok(SC), "salted fish cannot stock a pen")
+	fp_check(!fish_pen_stock_ok(SC), "salted cod cannot stock a pen")
+	var/obj/item/weapon/reagent_containers/food/snacks/rawfish/salmon/salted_salmon = new(U)
+	fp_hold(U, salted_salmon)
+	salted_salmon.mark_salted_meat()
+	pond.ChangeTurf(/turf/floor/beach/water, FALSE, FALSE)
+	P.loc = locate(5, 5, 1)
+	var/prior_stock = P.stock
+	P.attackby(salted_salmon, U)
+	fp_check(P.stock == prior_stock && !QDELETED(salted_salmon) && salted_salmon.loc == U, "a salmon salted by the player stays in their hand and never enters breeding stock")
 	var/obj/item/weapon/reagent_containers/food/snacks/rawfish/specimen = new(U)
 	fp_check(fish_pen_stock_ok(specimen), "fresh fish can stock the pen")
 	specimen.rotten = TRUE

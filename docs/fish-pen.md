@@ -36,7 +36,7 @@ epoch is runtime-only, and `after_load()` restarts the cycle.
 ## Verification
 
 `python3 tests/ecology_spawning/run_linux.py . tests/fish_pen/probe.dm 300`
-runs 21 native checks: dry refusal, fresh/salt water, stocking, starvation,
+runs native checks for dry refusal, fresh/salt water, salted fish rejection, stocking, starvation,
 feeding values and cap, breeding to the cap, winter, catching, stale timers,
 saved vars and load restart.
 
