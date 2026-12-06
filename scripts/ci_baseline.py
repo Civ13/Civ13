@@ -2073,6 +2073,10 @@ SUITES = {
             'code/modules/ecology/foraging.dm', 'code/modules/ecology/flora_regrowth.dm',
             'code/game/objects/structures/wild.dm', 'code/modules/1713/green_revolution.dm',
             'code/modules/1713/gene_lab.dm', 'code/__defines/crop_genetics.dm', 'code/modules/1713/fish_pen.dm')},
+    # Seasonal crop watering (rain, dry lands, wells, wilting): source contracts (native probe tests/crop_watering/probe.dm).
+    'crop_watering': {'files': ('tests/crop_watering/test_source.py',),
+        'paths': ('tests/crop_watering/',), 'shared_paths': (
+            'code/modules/1713/crop_watering.dm', 'code/game/objects/farming.dm', 'civ13.dme')},
     # Livestock lines: source contracts (native probe tests/livestock_genetics/probe.dm).
     'livestock_genetics': {'files': ('tests/livestock_genetics/test_source.py',),
         'paths': ('tests/livestock_genetics/',), 'shared_paths': (

@@ -60,7 +60,8 @@ def callback(growth):
 
 
 FIELDS = ('vstatic', 'stage', 'readyStageMin', 'readyStageMax', 'biomes', 'seasons', 'plant_nutrition')
-METHODS = ('stageGrowth', 'advance_stage_if_allowed', 'set_dead', 'growth', 'prob', 'base_stage')
+METHODS = ('stageGrowth', 'advance_stage_if_allowed', 'set_dead', 'growth', 'prob', 'base_stage',
+           'crop_wilting_holds_growth')
 CROP_RULES = {
     'field_crops_check_climate': 'map_id',
     'field_crop_climate_waives_season': 'climate',
@@ -215,6 +216,8 @@ class Program:
             exec(code, env)
             return MethodType(env['projected'], p)
         p.prob = prob
+        # Watered crops: wilting (crop_watering.dm) is a separate native rule and never holds growth here.
+        p.crop_wilting_holds_growth = lambda: False
         actual_base = attach(self.base_stage)
         p.base_stage = lambda: (p.events.append('base_stage'), actual_base())[1]
         actual_virtual = attach(self.overrides[kind]) if kind in self.overrides else p.base_stage

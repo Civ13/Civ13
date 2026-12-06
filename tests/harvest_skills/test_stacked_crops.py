@@ -66,6 +66,7 @@ def run_harvest(base, soil, roll, bonus, existing_amount, limit=50,
                excluded_piles=piles.copy() if machine else None,
                stack_limit_value=limit, min=min, rand=lambda low, high: roll,
                harvest_skill_amount=lambda amount, fraction: amount * (1 + fraction),
+               crop_thirst_yield=lambda amount: amount,
                QDELETED=lambda item: item.retired, construct=construct,
                typed_iter=lambda location, path: location, istype=lambda item, path: item.type == path)
     helper_signature = '/obj/structure/farming/plant/proc/spawn_crop_stack'
