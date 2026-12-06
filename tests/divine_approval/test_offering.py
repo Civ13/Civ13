@@ -24,12 +24,13 @@ def body(text, path):
 
 
 class OfferingSources(unittest.TestCase):
-    def test_built_and_off_by_default(self):
+    def test_built_and_switched_on_with_rank(self):
         dme = read('civ13.dme')
         self.assertIn('#include "code\\game\\mob\\groups\\faith_offering.dm"', dme)
         self.assertIn('#include "code\\modules\\admin\\verbs\\offering_admin.dm"', dme)
         balance = json.loads(read('config/offering_balance.json'))
-        self.assertIs(balance['enabled'], False)  # PR 2 (Offering rank) switches it on
+        self.assertIs(balance['enabled'], True)  # switched on with Offering rank (PR 2)
+        self.assertEqual((balance['max_rank'], balance['rank_bonus']), (5, 0.04))
         self.assertEqual((balance['min_days'], balance['min_hours'], balance['min_subjects'], balance['min_scholarship'], balance['cooldown_days']), (7, 10, 15, 50, 14))
         enabled = body(RITE, '/proc/offering_enabled()')
         self.assertIn('offering_switch == FALSE', enabled)
@@ -73,6 +74,19 @@ class OfferingSources(unittest.TestCase):
         self.assertIn('record["weak"] = 0', offered)
         self.assertNotIn('record["kept"] = 1', offered)
         self.assertLess(note.index('if (H.offered_to_god)'), note.index('record["kept"] = 1'))
+
+    def test_offering_rank(self):
+        self.assertIn('length(offering_records(ckey))', body(RITE, '/proc/offering_rank_of('))
+        rank = body(RITE, '/mob/living/human/proc/offering_rank()')
+        self.assertIn('world.time - offering_rank_read_at > 3000', rank)  # never a disk read per gain
+        self.assertIn('map.persistence', body(RITE, '/mob/living/human/proc/offering_learning_m()'))
+        traits = read('code/game/mob/living/carbon/human/playstyle_traits.dm')
+        self.assertIn('offering_learning_m()', body(traits, '/mob/living/human/proc/trait_skill_gain_mult('))
+        self.assertIn('offering_learning_m()', body(traits, '/mob/living/human/proc/trait_scholarship_gain_mult('))
+        self.assertIn('offering_learning_m()', body(read('code/modules/research_tree/scholar_tools.dm'), '/mob/living/human/proc/scholar_study_time('))
+        self.assertIn('offering_learning_m()', body(read('code/modules/research_tree/scholarship.dm'), '/mob/living/human/proc/scholar_research_rate('))
+        self.assertIn('"devoted" = list("Devoted"', read('code/modules/accolades/accolades.dm'))
+        self.assertIn('accolade_meet(H.ckey, "devoted")', body(RITE, '/proc/offering_complete('))
 
     def test_staff_menu(self):
         self.assertIn('check_rights(R_ADMIN)', body(ADMIN, '/client/proc/offering_admin_menu()'))
