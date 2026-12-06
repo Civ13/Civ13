@@ -177,3 +177,26 @@ var/offering_runtime_error = FALSE
 	F["insight"] = "bogus"
 	offering_check(!("insight" in region_travel_faith_clean(F)), "a malformed blessing is dropped")
 	offering_check(isnull(offering_heir_since("nobodyprobe")), "no account was named heir yet")
+
+	// Unwilling offerings (PR 5, hidden): double a killing, always taboo, no rank.
+	var/list/sl = death_legacy_loss("sacrificed")
+	var/list/pl = death_legacy_loss("player")
+	offering_check(sl[2] == pl[2] * 2 && sl[4] == pl[4] * 2 && sl[1] == 0, "a sacrifice costs double a killing on return")
+	offering_check(findtext(death_legacy_cause_text("sacrificed"), "against their will"), "the cause has its own words")
+	offering_check(taboo_act_path("unwilling_offering") == "severed", "an unwilling offering is a Severed Thread act")
+	offering_check(taboo_stance_exempt("unwilling_offering"), "no god's stance excuses it")
+	var/mob/living/human/V = new /mob/living/human(locate(5, 4, 1))
+	V.real_name = "Captive"
+	V.ckey = "victimprobe"
+	V.persistence_owner_ckey = "victimprobe"
+	offering_check(!offering_helpless(V), "a free person standing is not helpless")
+	V.sleeping = 10
+	offering_check(offering_helpless(V), "a sleeping person is helpless")
+	offering_check(findtext(N.offering_unwilling_refusal(V), "clergy"), "only clergy may offer the unwilling")
+	offering_check(!offering_court_mark(V), "no death mark, no court sentence")
+	offering_check(offering_unwilling_complete(V, A, L), "the unwilling offering completes")
+	offering_check(V.stat == DEAD && V.offering_sacrificed && !V.offered_to_god, "the victim dies sacrificed, not offered")
+	offering_check(!V.body_unrevivable() && !V.body_unburiable(), "the victim can still be revived and buried")
+	offering_check(!length(offering_records("victimprobe")) && offering_rank_of("victimprobe") == 0, "an unwilling offering gives no rank")
+	record = death_legacies["victimprobe"]
+	offering_check(islist(record) && record["cause"] == "sacrificed" && record["kept"] == 1, "the death legacy keeps the rest, cause sacrificed")

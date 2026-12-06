@@ -1807,6 +1807,7 @@
 #include "code\modules\divine\divine_voice.dm"
 #include "code\modules\divine\faith_gods.dm"
 #include "code\modules\divine\offering_favour.dm"
+#include "code\modules\divine\offering_unwilling.dm"
 #include "code\modules\divine\desecrate_dead.dm"
 #include "code\modules\divine\faith_altars.dm"
 #include "code\modules\divine\faith_site_rules.dm"

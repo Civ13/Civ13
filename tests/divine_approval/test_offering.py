@@ -115,6 +115,23 @@ class OfferingSources(unittest.TestCase):
         self.assertIn('inheritors_insight_until = F["insight"]', travel)
         self.assertIn('var/inheritors_insight_until = 0', RITE)
 
+    def test_unwilling(self):
+        unwilling = read('code/modules/divine/offering_unwilling.dm')
+        complete = body(unwilling, '/proc/offering_unwilling_complete(')
+        self.assertIn('taboo_record_act(leader, "unwilling_offering", V)', complete)
+        self.assertIn('taboo_stance(god, "severed") == "sanctioned"', complete)
+        self.assertNotIn('god_might_martyr', unwilling)  # never martyr might
+        self.assertNotIn('shared_records.add', unwilling)  # never Offering rank
+        self.assertNotIn('offered_to_god = TRUE', unwilling)  # never a full wipe
+        self.assertIn('"unwilling_offering" = list("severed", "victim"', read('code/modules/divine/taboo_core.dm'))
+        taboo = json.loads(read('config/taboo_balance.json'))
+        self.assertIn('unwilling_offering', taboo['stance_exempt'])
+        self.assertIn('if ("sacrificed")', LEGACY)
+        self.assertIn('loss = list(0, 0.4, 0, 6)', LEGACY)
+        self.assertIn('if (H.offering_sacrificed)', LEGACY)
+        self.assertIn('if (V.offering_sacrificed)', read('code/modules/divine/taboo_hooks.dm'))
+        self.assertIn('offering_unwilling_rite(H, A)', body(RITE, '/mob/living/human/proc/offering_lead('))
+
     def test_staff_menu(self):
         self.assertIn('check_rights(R_ADMIN)', body(ADMIN, '/client/proc/offering_admin_menu()'))
         self.assertIn('offering_admin_menu()', read('code/modules/admin/verbs/divine_patron.dm'))
