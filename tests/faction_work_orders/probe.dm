@@ -159,6 +159,63 @@ var/list/work_fixture_failures = list()
 	work_fixture_worker(B, leader, first)
 	first.forceMove(locate(4, 6, 1))
 	work_fixture_plank_order(B, leader)
+	work_fixture_discord(B, vault, leader, first)
+
+// Runs one Discord bridge action and returns list(ok, result or error code, detail).
+/proc/work_fixture_bridge(action, list/req)
+	var/datum/agent_identity/A = new
+	A.name = "discordbot"
+	A.scopes = list("discord_bridge")
+	try
+		return list(TRUE, agent_control.dispatch(action, A, req), null)
+	catch (var/exception/e)
+		if (e.name != "agent_control_error")
+			throw e
+		return list(FALSE, copytext(e.desc, 1, findtext(e.desc, ":")), copytext(e.desc, findtext(e.desc, ":") + 1))
+
+// An absent, sleeping leader posts and cancels through the board's own procs.
+/proc/work_fixture_discord(obj/structure/noticeboard/B, obj/structure/closet/crate/faction_strongbox/vault, mob/living/human/leader, mob/living/human/first)
+	var/leader_owner = leader.persistence_owner_ckey
+	var/first_owner = first.persistence_owner_ckey
+	var/turf/leader_home = leader.loc
+	var/coins = work_fixture_coins(vault)
+	var/open = 0
+	for (var/obj/item/faction_work_order/O in B)
+		open++
+	leader.persistence_owner_ckey = "d:111111111111111111"
+	first.persistence_owner_ckey = "@2d:222222222222222222"
+	leader.forceMove(locate(12, 12, 1))
+	leader.sleeping = 66
+	leader.stat = UNCONSCIOUS
+	var/list/listed = work_fixture_bridge("orders_list", list("discord" = "111111111111111111"))
+	var/list/rows = listed[1] ? listed[2]["characters"] : null
+	var/list/row = rows?.len == 1 ? rows[1] : null
+	work_fixture_check(row?["slot"] == 1 && row["faction"] == "Eagles" && row["board"] && row["officer"] && row["treasury"] == "ready", "Discord lists the absent leader's board and officer standing")
+	var/list/member = work_fixture_bridge("orders_list", list("discord" = "222222222222222222"))
+	var/list/member_row = member[1] && length(member[2]["characters"]) == 1 ? member[2]["characters"][1] : null
+	work_fixture_check(member_row?["slot"] == 2 && member_row["board"] && !member_row["officer"] && !("treasury" in member_row), "a member's second slot sees orders but no treasury")
+	work_fixture_check(!B.work_orders_post(leader, "logs", 2, "copper", 1, FALSE), "the in-game post still needs a conscious officer at the board")
+	var/list/refused = work_fixture_bridge("orders_post", list("discord" = "222222222222222222", "slot" = 2, "commodity" = "logs", "quantity" = 2, "denomination" = "copper", "pay" = 1))
+	work_fixture_check(!refused[1] && refused[2] == "refused" && findtext(refused[3], "officer") && work_fixture_coins(vault) == coins, "a member's Discord post is refused with the reason")
+	var/list/broke = work_fixture_bridge("orders_post", list("discord" = "111111111111111111", "slot" = 1, "commodity" = "logs", "quantity" = 100, "denomination" = "copper", "pay" = 50))
+	work_fixture_check(!broke[1] && findtext(broke[3], "strongbox does not hold") && work_fixture_coins(vault) == coins, "an unaffordable Discord post names the missing coins")
+	work_fixture_check(open < 8 && coins >= 2, "the board has room and coins for a Discord order")
+	var/list/posted = work_fixture_bridge("orders_post", list("discord" = "111111111111111111", "slot" = 1, "commodity" = "logs", "quantity" = 2, "denomination" = "copper", "pay" = 1, "urgent" = TRUE))
+	var/order = posted[1] ? posted[2]["id"] : null
+	work_fixture_check(order && B.work_order_find(order)?.urgent && work_fixture_coins(vault) == coins - 2 && work_fixture_coins(B.work_order_find(order)) == 2, "the absent leader's Discord post moves exact coins into the board's escrow")
+	var/list/missing = work_fixture_bridge("orders_post", list("discord" = "333333333333333333", "slot" = 1, "commodity" = "logs", "quantity" = 1, "denomination" = "copper", "pay" = 1))
+	work_fixture_check(!missing[1] && missing[2] == "not_found", "an account with no character here is not found")
+	var/list/member_cancel = work_fixture_bridge("orders_cancel", list("discord" = "222222222222222222", "slot" = 2, "order" = order))
+	work_fixture_check(!member_cancel[1] && B.work_order_find(order), "a member cannot cancel from Discord")
+	var/list/cancelled = work_fixture_bridge("orders_cancel", list("discord" = "111111111111111111", "slot" = 1, "order" = order))
+	work_fixture_check(cancelled[1] && !B.work_order_find(order) && work_fixture_coins(vault) == coins, "the Discord cancel refunds the escrow to the strongbox")
+	var/list/again = work_fixture_bridge("orders_cancel", list("discord" = "111111111111111111", "slot" = 1, "order" = order))
+	work_fixture_check(!again[1] && again[2] == "not_found" && work_fixture_coins(vault) == coins, "replaying a Discord cancel does not refund twice")
+	leader.persistence_owner_ckey = leader_owner
+	first.persistence_owner_ckey = first_owner
+	leader.sleeping = 0
+	leader.stat = CONSCIOUS
+	leader.forceMove(leader_home)
 
 // Only the already-admitted slot and timer boundaries are simulated here.
 // The planner walks, reads, gathers and delivers through production procs.

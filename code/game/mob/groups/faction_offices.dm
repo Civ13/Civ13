@@ -201,24 +201,35 @@ var/global/list/faction_power_labels = list(
 /obj/map_metadata/proc/faction_power(mob/living/human/H, faction, power)
 	if (!istype(H) || H.stat != CONSCIOUS || !istext(faction) || !length(faction) || faction == "none")
 		return FALSE
-	if (H.civilization == faction && is_faction_leader(H, faction))
+	if (faction_power_standing(H, faction, power))
 		return TRUE
-	var/list/R = office_record(faction)
-	var/list/offices = R["offices"]
-	if (H.civilization == faction)
-		var/house = faction_house_key(H)
-		if (house)
-			for (var/office in offices)
-				if (!(power in offices[office]))
-					continue
-				var/list/row = office_holder_row(faction, office)
-				if (row && faction_house_same(row[1], house))
-					return TRUE
 	for (var/obj/item/weapon/stamp/faction_seal/S in list(H.get_active_hand(), H.get_inactive_hand()))
 		if (S.seal_faction != faction || !office_has_power(faction, S.seal_office, power))
 			continue
 		var/list/row = faction_seal_row(faction, S.seal_serial)
 		if (row && !row[3])
+			return TRUE
+	return FALSE
+
+// The standing part of faction_power: the leader, or a member whose house holds
+// an office with the power. It ignores consciousness and seals in hand, so a
+// letter from an absent officer (agent_discord_bridge.dm) can use it.
+/// Returns TRUE when H leads faction or holds an office of it with the given power.
+/obj/map_metadata/proc/faction_power_standing(mob/living/human/H, faction, power)
+	if (!istype(H) || !istext(faction) || !length(faction) || faction == "none" || H.civilization != faction)
+		return FALSE
+	if (is_faction_leader(H, faction))
+		return TRUE
+	var/house = faction_house_key(H)
+	if (!house)
+		return FALSE
+	var/list/R = office_record(faction)
+	var/list/offices = R["offices"]
+	for (var/office in offices)
+		if (!(power in offices[office]))
+			continue
+		var/list/row = office_holder_row(faction, office)
+		if (row && faction_house_same(row[1], house))
 			return TRUE
 	return FALSE
 

@@ -111,6 +111,15 @@ var/global/list/faction_work_boards
 /obj/structure/noticeboard/proc/work_orders_officer(mob/living/human/H)
 	return work_orders_member(H) && map.faction_power(H, work_order_faction, "treasury")
 
+// A letter from an absent member or officer (agent_discord_bridge.dm): the body
+// is in this land, alive and not travelling, but need not stand at the board or
+// be awake. Officers count by standing only; a seal must be held in game.
+/obj/structure/noticeboard/proc/work_orders_remote_member(mob/living/human/H)
+	return istype(H) && !QDELETED(H) && H.stat != DEAD && !H.travel_held() && isturf(loc) && anchored && length(work_order_faction) && H.civilization == work_order_faction && (work_order_faction in map?.custom_civs)
+
+/obj/structure/noticeboard/proc/work_orders_remote_officer(mob/living/human/H)
+	return work_orders_remote_member(H) && map.faction_power_standing(H, work_order_faction, "treasury")
+
 /obj/structure/noticeboard/proc/work_orders_can_designate(mob/living/human/H)
 	return !work_order_faction && work_orders_local(H) && map && (H.civilization in map.custom_civs) && map.faction_power(H, H.civilization, "treasury") && !faction_work_board(H.civilization)
 
@@ -132,8 +141,8 @@ var/global/list/faction_work_boards
 	return null
 
 /// Reads a copy of the locally visible orders without exposing escrow or a writable object.
-/obj/structure/noticeboard/proc/work_orders_read(mob/living/human/H)
-	if (!work_orders_member(H))
+/obj/structure/noticeboard/proc/work_orders_read(mob/living/human/H, remote = FALSE)
+	if (!(remote ? work_orders_remote_member(H) : work_orders_member(H)))
 		return null
 	var/list/rows = list()
 	for (var/obj/item/faction_work_order/O in contents)
@@ -176,20 +185,48 @@ var/global/list/faction_work_boards
 		moved += out
 	return moved
 
-/obj/structure/noticeboard/proc/work_orders_post(mob/living/human/H, commodity, quantity, denomination, pay, urgent)
-	if (work_order_busy || persistence_admission_blocked() || !work_orders_officer(H))
-		return FALSE
+/// Returns why an order cannot be posted now, or null when it can.
+/obj/structure/noticeboard/proc/work_orders_post_refusal(mob/living/human/H, commodity, quantity, denomination, pay, remote = FALSE)
+	if (work_order_busy)
+		return "The board is busy with another order. Try again in a moment."
+	if (persistence_admission_blocked())
+		return "This land is saving or closing. Try again later."
+	if (!(remote ? work_orders_remote_officer(H) : work_orders_officer(H)))
+		return "Only the faction leader or an officer with treasury power can post orders."
 	var/credit = faction_work_pays_credit(denomination) // faction_credit.dm
-	if ((!credit && !faction_work_coin_type(denomination)) || !isnum(quantity) || quantity != round(quantity) || quantity < 1 || quantity > WORK_ORDER_UNITS || !isnum(pay) || pay != round(pay) || pay < 1 || pay > WORK_ORDER_UNIT_COINS)
-		return FALSE
+	if (!credit && !faction_work_coin_type(denomination))
+		return "That payment is not accepted."
+	if (!isnum(quantity) || quantity != round(quantity) || quantity < 1 || quantity > WORK_ORDER_UNITS)
+		return "The quantity must be a whole number from 1 to [WORK_ORDER_UNITS]."
+	if (!isnum(pay) || pay != round(pay) || pay < 1 || pay > WORK_ORDER_UNIT_COINS)
+		return "The pay per unit must be a whole number from 1 to [WORK_ORDER_UNIT_COINS]."
 	if (!(commodity in faction_work_commodities()))
 		var/datum/research_work_good/good = faction_research_order_good(commodity)
-		if (!good || quantity < good.minimum_delivery())
-			return FALSE
+		if (!good)
+			return "The board does not take orders for that good."
+		if (quantity < good.minimum_delivery())
+			return "That good needs an order of at least [good.minimum_delivery()]."
 	var/orders = 0
 	for (var/obj/item/faction_work_order/O in contents)
 		if (++orders >= WORK_ORDER_LIMIT)
-			return FALSE
+			return "The board already holds [WORK_ORDER_LIMIT] orders."
+	if (credit)
+		return null
+	var/obj/structure/closet/crate/faction_strongbox/B = work_orders_treasury()
+	if (!B)
+		return "The faction strongbox must be closed and on the same level as the board."
+	if (!faction_work_coin_plan(B, denomination, quantity * pay))
+		return "The strongbox does not hold [quantity * pay] [denomination] coins."
+	return null
+
+/// Returns the bounds a remote caller needs to build an order form.
+/proc/faction_work_order_limits()
+	return list("orders" = WORK_ORDER_LIMIT, "units" = WORK_ORDER_UNITS, "unit_pay" = WORK_ORDER_UNIT_COINS)
+
+/obj/structure/noticeboard/proc/work_orders_post(mob/living/human/H, commodity, quantity, denomination, pay, urgent, remote = FALSE)
+	if (work_orders_post_refusal(H, commodity, quantity, denomination, pay, remote))
+		return FALSE
+	var/credit = faction_work_pays_credit(denomination) // faction_credit.dm
 	var/obj/structure/closet/crate/faction_strongbox/B = credit ? null : work_orders_treasury()
 	var/list/reserve = credit ? list() : (B ? faction_work_coin_plan(B, denomination, quantity * pay) : null)
 	if (!reserve)
@@ -214,8 +251,8 @@ var/global/list/faction_work_boards
 	map.treasury_log(work_order_faction, credit ? "[H.real_name] promised [quantity * pay] credits for work order #[O.order_id]." : "[H.real_name] reserved [quantity * pay] [denomination] coins for work order #[O.order_id].")
 	return TRUE
 
-/obj/structure/noticeboard/proc/work_orders_cancel(mob/living/human/H, id)
-	if (work_order_busy || persistence_admission_blocked() || !work_orders_officer(H))
+/obj/structure/noticeboard/proc/work_orders_cancel(mob/living/human/H, id, remote = FALSE)
+	if (work_order_busy || persistence_admission_blocked() || !(remote ? work_orders_remote_officer(H) : work_orders_officer(H)))
 		return FALSE
 	var/obj/item/faction_work_order/O = work_order_find(id)
 	if (O && faction_work_pays_credit(O.denomination))

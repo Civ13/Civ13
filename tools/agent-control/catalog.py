@@ -187,6 +187,9 @@ ACTIONS = {
         "price": {"type": "integer", "description": "price: half to double the good's base price"},
     }, ["order"])),
     "visit_start": ("visits", "Start a nomad visit (raiders or traders) at the busiest settlement, or near a target.", _schema({"kind": {"type": "string", "enum": ["raid", "trade"]}, "target": TARGET, "size": {"type": "integer", "minimum": 2, "maximum": 6}})),
+    "orders_list": ("discord_bridge", "For a Discord user ID: that account's living characters in this land, their faction's work board and open orders, and the order form limits.", _schema({"discord": {"type": "string"}}, ["discord"])),
+    "orders_post": ("discord_bridge", "Post a funded work order as the Discord user's officer character in this land. The game re-checks officer standing, the closed strongbox and free order slots.", _schema({"discord": {"type": "string"}, "slot": {"type": "integer", "minimum": 1, "maximum": 4}, "commodity": {"type": "string"}, "quantity": {"type": "integer", "minimum": 1, "maximum": 100}, "denomination": {"type": "string"}, "pay": {"type": "integer", "minimum": 1, "maximum": 50}, "urgent": {"type": "boolean"}}, ["discord", "slot", "commodity", "quantity", "denomination", "pay"])),
+    "orders_cancel": ("discord_bridge", "Cancel an open work order as the Discord user's officer character and return its unused coins to the strongbox.", _schema({"discord": {"type": "string"}, "slot": {"type": "integer", "minimum": 1, "maximum": 4}, "order": {"type": "integer", "minimum": 1}}, ["discord", "slot", "order"])),
 }
 
-SCOPES = ("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "managed_character", "visits", "ooc", "bug_report")
+SCOPES = ("*", "observe", "vars_read", "vars_write", "call_proc", "admin_verbs", "message", "moderation", "server", "spawn", "characters", "managed_character", "visits", "ooc", "bug_report", "discord_bridge")

@@ -44,6 +44,7 @@ cancellation and operator pause.
   | `visits` | `visit_status`, `visit_order`, `visit_start` |
   | `ooc` | the `ooc` character action (with `characters`) |
   | `bug_report` | the `bug_report` character action (with `characters`) |
+  | `discord_bridge` | `orders_list`, `orders_post`, `orders_cancel` (see Discord bridge) |
   | `*` | everything |
 
 - **Audit.** Every mutating action is written to the admin log as
@@ -682,6 +683,34 @@ The `visits` scope lets an agent coordinate a [nomad visit](nomad-raids.md):
 
 Orders and starts go to the admin log. `visitor_voice.py` (see Tools) is a
 ready-made coordinator.
+
+## Discord bridge
+
+The `discord_bridge` scope lets Civilizationbot act for a verified player on
+their faction's [work board](../code/game/objects/structures/faction_work_orders.dm).
+Give it to a dedicated agent line with no other scope. Every request names the
+player by Discord user ID (`discord`); the game acts only through that
+account's own living characters in this land (owner keys `d:<id>` for slots 1
+to 4) and only through the board's own procs, so the escrow coins and the
+delivered goods stay physical. Collecting deliveries stays in game. Nothing here
+moves, wakes, spawns or travels a body, and a land that is asleep does not
+answer.
+
+- `orders_list` returns `characters` (each with `slot`, `name`, `faction`,
+  `board`, `officer`, `orders` and, for officers, `treasury` as `ready` or
+  `unavailable`), plus `commodities`, `currencies` and `limits` for an order
+  form. It is a read and does not count as playing the land.
+- `orders_post` posts as the character in `slot`, with `commodity`,
+  `quantity`, `denomination`, `pay` and `urgent`. An absent officer counts by
+  standing only (the leader, or a house holding an office with treasury power);
+  a seal must be held in game. The game re-checks the closed strongbox on the
+  board's level, the coins and the free slots, and fails with `refused` and the
+  board's reason.
+- `orders_cancel` cancels order `order` and returns its unused coins to the
+  strongbox.
+
+Posts and cancels go to the admin log and the faction's treasury log under the
+character's name.
 
 ## Tools
 

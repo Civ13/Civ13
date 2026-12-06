@@ -197,7 +197,7 @@ class AgentBugReports(unittest.TestCase):
         chars, _ = self.action()
         listed = body(chars, '/proc/agent_character_actions()', '\n\n')
         self.assertIn('"bug_report"', listed)
-        self.assertIn('"ooc", "bug_report")', read('code/modules/agent_control/agent_control.dm'))
+        self.assertIn('"ooc", "bug_report", "discord_bridge")', read('code/modules/agent_control/agent_control.dm'))
 
     def test_scope_and_limits_come_before_the_queue(self):
         _, action = self.action()
