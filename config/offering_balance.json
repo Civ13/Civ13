@@ -1,0 +1,10 @@
+{
+	"enabled": false,
+	"min_days": 7,
+	"min_hours": 10,
+	"min_subjects": 15,
+	"min_scholarship": 50,
+	"cooldown_days": 14,
+	"hurt_minutes": 5,
+	"vigil_seconds": 60
+}

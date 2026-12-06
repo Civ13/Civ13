@@ -376,3 +376,19 @@ runs it natively (24 checks):
 python3 -B -m unittest tests/divine_approval/test_divine_god_role.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_god_role_probe.dm 300
 ```
+
+## Offering of the self (rite core)
+
+`test_offering.py` checks `code/game/mob/groups/faith_offering.dm` (public
+religion, docs/ritual-offering-plan.md PR 1): clergy of the faith on another
+account lead the rite at an altar, the offerer confirms twice around a vigil,
+the offering is written to the shared player records before the character
+dies, the death legacy keeps nothing (marked `offered`, no weakness), and
+revival (`body_unrevivable()`) is split from burial (`body_unburiable()`). It
+ships switched off in `config/offering_balance.json`. `offering_probe.dm`
+runs it natively (24 checks):
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_offering.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/offering_probe.dm 300
+```
