@@ -275,6 +275,7 @@
 	door_lock_opened()
 	update_fitting_overlays()
 	door_schedule_close()
+	door_chime_ring() // door_features.dm
 
 /// Hook run after the door closes: cancels the closer, drops any hold, relocks and redraws.
 /obj/structure/simple_door/proc/door_closed()

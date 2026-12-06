@@ -2721,6 +2721,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/door_feature/judas_hatch" = "iron_smithing",
 		"/obj/item/door_feature/mail_slot" = "bronze_working",
 		"/obj/item/door_feature/pet_door" = "primitive_construction",
+		"/obj/item/door_feature/door_chime" = "bronze_working",
 		// opening windows and shutters (window_fittings.dm)
 		"/obj/structure/simple_door/key_door/anyone/casement" = "glassworking",
 		"/obj/structure/simple_door/key_door/anyone/window_shutters" = "primitive_construction",
@@ -2948,6 +2949,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/stack/material/bone" = "ritual_worship",
 		"/obj/item/weapon/gongmallet" = "ritual_worship",
 		"/obj/item/weapon/handbell" = "ritual_worship",
+		"/obj/item/weapon/service_bell" = "bronze_working",
 		"/obj/item/weapon/horn" = "ritual_worship",
 		"/obj/structure/altar/iron" = "ritual_worship",
 		"/obj/structure/altar/marble" = "ritual_worship",

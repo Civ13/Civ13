@@ -1008,6 +1008,7 @@
 #include "code\modules\1713\_mags1939.dm"
 #include "code\modules\1713\_mags_energy.dm"
 #include "code\modules\1713\_magsmodern.dm"
+#include "code\modules\1713\ambient_presets.dm"
 #include "code\modules\1713\apparel.dm"
 #include "code\modules\1713\apparel_ancient.dm"
 #include "code\modules\1713\apparel_campaign.dm"
