@@ -1954,7 +1954,7 @@
 ////////////////////PRINTING/PRESS///////////////////////////
 /obj/structure/printingpress
 	name = "printing press"
-	desc = "Used to copy books, papers and maps."
+	desc = "Used to copy books, papers and maps. Driven by a mill wheel, windmill, engine or line shaft beside it, it prints faster."
 	icon = 'icons/obj/structures.dmi'
 	icon_state = "printingpress0"
 	anchored = TRUE
@@ -1965,6 +1965,13 @@
 	var/copying = FALSE
 	not_movable = FALSE
 	not_disassemblable = TRUE
+
+// Driven by a mill wheel, windmill, engine or line shaft next to it
+// (mechanical_power.dm), the press prints in the drive's share of the time
+// (machine_work_time()).
+/obj/structure/printingpress
+	drive_draw = 1
+	drive_torque_min = 200
 
 /obj/structure/printingpress/persistence_runtime_var(key)
 	return key == "copying" || ..()

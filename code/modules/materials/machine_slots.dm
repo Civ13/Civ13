@@ -336,6 +336,10 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 		. = min(., machine_slot_performance(M, slot))
 
 /proc/machine_work_time(obj/M, time)
+	var/obj/structure/S = M
+	// A driven machine (a printing press) also works at its drive's pace.
+	if (istype(S) && S.drive_draw > 0 && S.anchored && isturf(S.loc))
+		time = max(5, round(time * mechanical_drive_factor(S)))
 	return time / max(PART_PERFORMANCE_MIN, machine_performance(M))
 
 // The first worn-out slot, or null.
