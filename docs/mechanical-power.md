@@ -67,7 +67,45 @@ power, slipping and stalls (`mechanical_drive_report()`).
 | Rolling mill | 1,500 |
 
 Shaft ratings (`max_torque`): wooden line shaft, clutch and gear box 2,500;
-rope drive 4,000; iron line shaft 12,000.
+rope drive 4,000; iron line shaft 12,000; steel line shaft 40,000.
+
+## Engine torque and the belt pulley
+
+Every `/obj/structure/engine` has a torque curve (`engines.dm`):
+`rated_rpm` (crankshaft speed at full power), `peak_torque_rpm` (0 for
+engines strongest from a standstill) and `torque_rise`. `engine_torque(rpm)`
+gives 9549 x kW / `rated_rpm` at rated speed, that times `torque_rise` at the
+peak, eases to 70% of peak toward a standstill below the peak, and falls to
+nothing a quarter past rated speed. External engines use their warmed-up
+power (`engine_rated_power()`). Examining an engine shows its peak torque,
+full-power torque and what it gives a line shaft.
+
+| Engine | Rated rpm | Peak torque at | Rise |
+| --- | --- | --- | --- |
+| Steam (and traction, 2.2) | 150 | standstill | 2.0 |
+| Aeolipile | 1,500 | standstill | 1.2 |
+| Stirling | 300 | standstill | 1.6 |
+| Hot bulb | 500 | 300 | 1.3 |
+| Four-stroke gasoline | 5,000 | 3,000 | 1.15 |
+| Efficient gasoline | 5,500 | 3,500 | 1.25 |
+| Two-stroke | 6,500 | 5,000 | 1.05 |
+| Six-stroke | 5,000 | 3,000 | 1.2 |
+| Gasoline-ethanol | 5,000 | 3,000 | 1.1 |
+| Wankel | 7,000 | 4,500 | 1.05 |
+| Turbine | 6,000 | standstill | 1.5 |
+| Diesel (biodiesel 1.3) | 2,200 | 1,400 | 1.35 |
+| Hesselman | 2,400 | 1,600 | 1.25 |
+| Rover electric drive | 3,000 | standstill | 1.8 |
+
+The belt pulley (`transmission.dm`, a mover; 6 iron, shaft, bearing, belt;
+Machined Tools) fastened next to a running engine (any engine whose
+`belt_power_available()` is above 0, so a parked traction engine too) gives
+the drive `engine_shaft_torque()`: peak torque geared from rated speed down to
+`LINE_SHAFT_RPM` (120), times `BELT_EFFICIENCY` (0.9), and strength from the
+engine's output times 0.9. A real step bills the engine for the pulley's share
+of the draw for a minute (`shaft_draw`, added to `process_power_output()`), so
+a combustion engine burns fuel for the work. The steel line shaft (3 steel,
+bearing; Factories) carries 40,000 Nm and an all-steel run turns 24 lengths.
 
 ## Transmission
 

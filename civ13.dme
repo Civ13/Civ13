@@ -1469,6 +1469,7 @@
 #include "code\modules\1713\machinery\shore_power.dm"
 #include "code\modules\1713\machinery\nuclear_generation.dm"
 #include "code\modules\1713\machinery\hydro_power.dm"
+#include "code\modules\1713\machinery\steam_power.dm"
 #include "code\modules\1713\machinery\renewable_generation.dm"
 #include "code\modules\1713\machinery\cables_types.dm"
 #include "code\modules\1713\machinery\cable_risers.dm"

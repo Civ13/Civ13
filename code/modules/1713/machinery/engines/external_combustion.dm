@@ -11,6 +11,10 @@
 	starting_snd = 'sound/machines/steam_starting.ogg'
 	running_snd = 'sound/machines/steam_loop.ogg'
 	ending_snd = 'sound/machines/steam_ending.ogg'
+// A cold engine's figures are the ones it reaches with its fire lit.
+/obj/structure/engine/external/engine_rated_power()
+	return max(maxpower, defaultmaxpower)
+
 /obj/structure/engine/external/turn_on(var/mob/user = null)
 	if (!ship_engine_start_allowed(user))
 		return
@@ -20,6 +24,10 @@
 		hts=1
 		if (HS.on)
 			pwd=1
+	// A boiler beside it or down its steam line also starts it (steam_power.dm).
+	if (!pwd && external_heat_power(FALSE) > 0)
+		pwd=1
+		hts=1
 	if (pwd && hts)
 		if(!on)
 			visible_message("[user] turns \the [src] on.","You turn \the [src] on.")
@@ -47,11 +55,8 @@
 	if (waterlogged)
 		ship_waterlog()
 		return
-	var/pwd=0
-	for(var/obj/structure/heatsource/HSI in range(1,src))
-		if (HSI.on)
-			pwd=1
-	if (!pwd)
+	var/heat_power = external_heat_power()
+	if (heat_power <= 0)
 		visible_message("The engine stalls.")
 		playsound(loc, ending_snd, 100, FALSE, 3)
 		on = FALSE
@@ -61,12 +66,7 @@
 		update_icon()
 		return
 	else
-		maxpower = 0
-		for(var/obj/structure/heatsource/HS in range(1,src))
-			if (HS.on)
-				maxpower += 15
-		if (maxpower > defaultmaxpower)
-			maxpower = defaultmaxpower
+		maxpower = min(heat_power, defaultmaxpower)
 		currentpower = process_power_output()
 		var/generation = run_generation
 		spawn(10)
@@ -90,7 +90,9 @@
 	engineclass = "steam"
 
 	maxpower = 45
-	torque = 1.4
+	rated_rpm = 150
+	peak_torque_rpm = 0
+	torque_rise = 2
 
 /obj/structure/engine/external/aeolipile
 	name = "aeolipile"
@@ -100,7 +102,9 @@
 	engineclass = "steam"
 
 	maxpower = 25
-	torque = 1.1
+	rated_rpm = 1500
+	peak_torque_rpm = 0
+	torque_rise = 1.2
 
 /obj/structure/engine/external/stirling
 	name = "Stirling engine"
@@ -110,4 +114,6 @@
 	engineclass = "stirling"
 
 	maxpower = 30
-	torque = 1.1
+	rated_rpm = 300
+	peak_torque_rpm = 0
+	torque_rise = 1.6
