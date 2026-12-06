@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '5932ab2be6a55aebb8f286c121fadc1b24700bd6'
+WIKI_REVIEWED_REVISION = '91d27034e5be05417a5badf40f9d4770caa39216'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -154,8 +154,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Research.md': ('2b34686204de42aaa991444f05427639349d3d01b073e4f370487d85e394c2df', 'research unlock study technology research bench'),
     'guides/Guide_to_Resource_Extraction.md': ('1f63a20a0216510a618ed010130379cd95a552f36dfe4de9c159eb3d68e7cabe', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('1790184b829f91190803d99e57b0b150a4f486ef0ea37ab3d79b7c8a44c82e34', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods'),
-    'guides/Guide_to_Tanks.md': ('998e9a829ab49e4b7952ceb3cc4c1d3baf8ee8b83d07f532daa20e107cde3e10', 'tank driving crew ammunition'),
-    'guides/Guide_to_Trains.md': ('e05a393143995bae363c62a0fa312e0c7f15d8449abe18b06927c6c24c7d0522', 'train trains railway track locomotive station switcher rails wagon'),
+    'guides/Guide_to_Tanks.md': ('da9a139d184e4c3d6eeb0b0da72799f0d19a7897ed3cdb0eb64afd1d34cc433a', 'tank driving crew ammunition'),
+    'guides/Guide_to_Trains.md': ('ed41eaf45cc083ad9c1de3b12373185b6ca9eb4d3f65e19415fd57d614d9b8db', 'train trains railway track locomotive station switcher rails wagon'),
     'guides/Guide_to_Weather.md': ('4ec33eb6a2d7a47b3f6780909966bf31a6068db51ea9f4d17a0e95133995722b', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
     'guides/Guide_to_Castles.md': ('478f47a0fb7fc8060e7912b7eabc2d71a406058026b01278ae4fc4b69562e75f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
     'guides/Guide_to_Trenches.md': ('ac2a6dab9b5aac3051a30f35809e9ddf770387219996f75df90aa90d438847a6', 'trench trenches fortification sandbag dig shovel'),
@@ -177,8 +177,8 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('afb8d0e650a67b09c381399fda3725a4a0d23be7ce952b2be8a43fd403cad17f', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
-    'guides/Guide_to_Aircraft.md': ('25b63746bbd8f496b855ef7eb3089c4758299cf3e5aca079caeba8d7c993035f', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
+    'guides/Guide_to_Boats.md': ('cee77eab5c70839e92965f2c65efabd37ab43d353243d089a1dfe83591de479c', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
+    'guides/Guide_to_Aircraft.md': ('b46caa89ea749416ccbb9f264fdb75a9b2e6906659e70a71c71ca4ce0b2f7e43', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
     'guides/Guide_to_Slang.md': ('a1fdc4fc0d8417d0b45f023f9005d27929a0684950e20bb8d4ded4c3a49cbf95', 'slang terms jargon abbreviation meaning mean word words'),
@@ -194,7 +194,7 @@ WIKI_REVIEWED_GUIDES = {
     'maps/Nomads_Maps.md': ('679cef92412118192e9790a2020227e15e5c2dea317bcd13b5a6cfd06ed367e0', 'nomads maps map terrain biome biomes'),
     'gamemodes/Voyage.md': ('9922f438d0253c6b4d812bc852422a54c37f428b4c3221b2a732397ef245ddfe', 'voyage expedition ship mode'),
     'gamemodes/Events.md': ('de6e6133e735e5da8a03a290f45e599b82cee216d9b150d25c583e3c34606336', 'events event special rounds'),
-    'guides_overview.md': ('cf15fff18fd08f0f4a754fe5d8ec2cbe79df502b1108f560a0ffbd91fc3f87e1', 'guides overview list of guides index'),
+    'guides_overview.md': ('61f429ad6d1cb6c134f2efce253bb076bbef8b3edeb6712ba8b6cfbaf950a258', 'guides overview list of guides index'),
     'guides/Guide_to_Accolades_and_Characters.md': ('2cae04321313d4bd63d1966af63c18e07ed1ff287591195ae5e629ea130d392d', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
     'guides/Guide_to_Armor.md': ('f404e0d57e69f6e36123c7a2892c5a35ca332702c678f9501084fab86b7e1eca', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
@@ -220,14 +220,15 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Pottery_and_Lime.md': ('a2011da6650c69805f700235d90f1e9ca64e448fc85e2de2d6f1d16bdaba5df3', 'pottery potter wheel brick bricks mould bench lime kiln quicklime bellows glassblowing glass mason saw line shaft gear box clutch steam engine hopper'),
     'guides/Guide_to_Quicksilver_Crafts.md': ('a00df82d17e266c222ab1dfb3a28d8523a975ff41af7285ae0d0d9a395f5b6ba', 'quicksilver mercury barometer thermometer mirror silvering felt hat'),
     'guides/Guide_to_Resins_and_Fabrics.md': ('f58893457eddd89d4cdfedbebf97fe6a31f2f7a77e285609981cd42f7a3464d5', 'resin resins pitch tar turpentine rubber latex silk silkworm fabric fabrics waxed cloth oilcloth laminate'),
-    'guides/Guide_to_Space_Stations.md': ('f44dadcb5a28d118252a5c08200a4096a1f1aa543f8eae3336ec162c5bcae3c9', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
+    'guides/Guide_to_Space_Stations.md': ('4fc655751dbf5a773294dfc705897aa7da5a0165d3ac35da5bfcbf0bd2694143', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
     'guides/Guide_to_Underwater_Bases.md': ('099f7b05693e16008ab5ceaa750df12311b04dc568fa52f8106f78a91e1a79b6', 'underwater base bases seabed habitat moon pool bilge pump flooding flood marker buoy seabed works subsea cable gland landing station'),
-    'guides/Guide_to_Rockets.md': ('66f69544561dbb054c049c7b8a41fe2680c49762529f1dc2566fc8eae745cceb', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
+    'guides/Guide_to_Rockets.md': ('b43a7f08ad4a310143992cd07b571d3381e6839ed32540bce32eb0c5d87e17c4', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
+    'guides/Guide_to_Vehicle_Maintenance.md': ('4a74c030aab794245fc4e498dac07c2c132b969905c31e30426b2dd29b4f782f', 'vehicle maintenance repair repairs fix mend worn wear broken wheel wheels tyre tire tyres track tracks jack jacks battery crank headlight headlights car door window windshield panel fuel leak snow chains mud tyre run-flat grousers armour plate turret gun mount inspect vehicle inspect airship inspect train inspect ship inspect spacecraft inspect lander landing gear propeller rotor canopy airscrew bicycle motorcycle carriage thrusters lander legs engine bell'),
     'guides/Guide_to_Tool_Materials.md': ('f8376edaf9a5ef514db91d89b74e7a7bf1edfb3172803f2e9e4a207c091f1747', 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks'),
     'guides/Guide_to_Trapping.md': ('fc6cef498c71f3f42acbab1129fb66817fbb6e7c6c022f14244ed993d343839a', 'trapping trap traps snare snares deadfall fish weir pit trap rabbit fox catch'),
     'guides/Guide_to_Travel.md': ('59f802e8ad6afbf0a4c0f44f36433015a6b255772234607414370753aafe15f9', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
     'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
-    'guides/Guide_to_the_Moon.md': ('bd1ea93f0761c1b34a0e5ba2170311069cb5230c1348013db4e8bcd398169609', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
+    'guides/Guide_to_the_Moon.md': ('6b8dfeb3478e6a081c8b2a0e37a2a59475518c2ac28629e2b824a65b2ee31e05', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
     'guides/Guide_to_Crafting.md': ('03fa78dabe112081e8f5cd0ffe21bbab1df642a79ba378d1a3bc35101e2ac454', 'crafting craft recipes workbench materials items make build vehicle designer'),
     'guides/Guide_to_Metallurgy.md': ('6506259891889f7993e53953c429a60a6613403d3552729352910d58bb6076fd', 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge'),
     'Starter_Guide.md': ('32da5bd5c599170950666efd0d1a57fe1f4ff3f6a9879d99c495aa9a69a3324b', 'starter guide beginner basics first steps controls interface intents'),

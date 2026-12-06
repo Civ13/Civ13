@@ -256,6 +256,8 @@ An **ejection seat** (12 steel, **Aviation & Rocketry**) is fitted to the cockpi
 
 ## Damage and repair
 
+Planes and helicopters also wear their landing gear, propellers or rotors and canopy, and airships their deck planks and airscrews. **Inspect vehicle** (or **Inspect airship** on the helm) shows each part and queues the repairs. See [Vehicle Maintenance](Guide_to_Vehicle_Maintenance.md#planes-and-helicopters).
+
 People on the ground can shoot at a plane as it passes over them:
 
 - In **low flight** any gun that fires across the ground under the plane has a **40%** chance of hitting it.

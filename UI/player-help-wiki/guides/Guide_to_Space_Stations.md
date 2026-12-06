@@ -119,6 +119,8 @@ An **orbital helm** (electronics) turns habitat modules into a ship. Set it on t
 - **Decks.** A node module in her hull can grow a deck: use a **node module kit** on its open deck hatch while she lies off a station or the beacon. The new deck flies with her, and so does every module you dock to it. She can have up to four decks.
 - **Limits.** A ship has at most five modules on one deck and twelve in all. Any bigger and she is a station, and the helm says so.
 
+Thrusters wear as she burns propellant. **Inspect spacecraft** on the helm shows thrusters, breaches, hatches, scrubbers and solar wings, and queues the repairs. See [Vehicle Maintenance](Guide_to_Vehicle_Maintenance.md#spacecraft).
+
 ### Planning a spacecraft
 
 Hold a pen or pencil and a blank design sheet, and choose **Draw a spacecraft on the sheet**. Each deck is a 5 by 5 grid of module slots, with deck 1 the lowest, and a ship can have up to four decks. Side by side modules dock, and a node placed over a node joins two decks. The plan needs one **bridge**, the module where her orbital helm stands. The window checks the plan as you draw and lists the module kits she needs.
