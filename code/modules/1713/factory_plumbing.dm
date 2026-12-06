@@ -24,6 +24,8 @@
 	not_disassemblable = FALSE
 	flags = NOREACT
 	var/tmp/busy = FALSE
+	var/tmp/inlet_dirs = 0
+	var/tmp/list/inlet_images
 
 /obj/structure/water_tap/New()
 	..()
@@ -33,6 +35,38 @@
 /obj/structure/water_tap/Destroy()
 	fluid_mark_dirty()
 	return ..()
+
+// Inlets are rebuilt from the pipes beside the tap when networks rebuild after a load.
+/obj/structure/water_tap/persistence_runtime_var(key)
+	return key == "underlays" || ..()
+
+// The pipe draws its arm to the tap (fluid_pipe/joined_dirs); the tap draws
+// the matching inlet stub under its basin, from the pipes that join it.
+/// Redraws the pipe inlets under the tap from the open pipes that join it.
+/obj/structure/water_tap/fluid_inlet_refresh()
+	var/dirs = 0
+	if (!QDELETED(src) && anchored && isturf(loc))
+		for (var/d in cardinal)
+			for (var/obj/structure/fluid_pipe/P in get_step(src, d))
+				if (!QDELETED(P) && P.fluid_open())
+					dirs |= d
+					break
+	if (dirs == inlet_dirs)
+		return
+	inlet_dirs = dirs
+	if (inlet_images)
+		underlays -= inlet_images
+		inlet_images = null
+	for (var/d in cardinal)
+		if (!(dirs & d))
+			continue
+		var/image/I = image('icons/obj/machines/pipes.dmi', icon_state = "cap", dir = d)
+		I.mouse_opacity = 0
+		if (!inlet_images)
+			inlet_images = list()
+		inlet_images += I
+	if (inlet_images)
+		underlays += inlet_images
 
 /obj/structure/water_tap/fluid_demand_tier()
 	return anchored ? FLUID_TIER_SINK : 0

@@ -30,7 +30,10 @@
 		moldy_school_property_destroyed(src)
 	if (parts)
 		new parts(loc)
+	var/turf/aqueduct_site = aqueduct_joins() ? get_turf(src) : null
 	..()
+	if (aqueduct_site)
+		aqueduct_update_around(aqueduct_site)
 
 /obj/structure/attack_hand(mob/M, icon_x, icon_y)
 	if (climbers.len && !(M in climbers))

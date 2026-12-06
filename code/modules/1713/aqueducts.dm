@@ -91,7 +91,8 @@ var/global/aqueduct_last_flow = -600
 	var/turf/T = get_turf(src)
 	if (T)
 		for (var/d in cardinal)
-			if (aqueduct_piece_at(get_step(T, d)))
+			var/turf/N = get_step(T, d)
+			if (aqueduct_piece_at(N) || aqueduct_joining_fixture_at(N))
 				junction |= d
 	if (junction_icon)
 		icon_state = "[junction_prefix][junction]"
@@ -220,6 +221,47 @@ var/global/aqueduct_last_flow = -600
 		P = aqueduct_piece_at(get_step(T, d), except)
 		if (P)
 			P.aqueduct_update_icon()
+
+// An intake feeds the channel beside it and a wet channel feeds the fixtures
+// beside it (aqueduct_feed), so the channel draws its branch toward them. The
+// junction art has cardinal arms only; a fixture fed across a corner shows no arm.
+/// Returns TRUE when an intake or a fixture the aqueduct feeds stands on T.
+/proc/aqueduct_joining_fixture_at(turf/T)
+	if (!T)
+		return FALSE
+	for (var/obj/structure/S in T)
+		if (!QDELETED(S) && S.aqueduct_joins())
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when aqueduct channels beside this structure draw a branch to it.
+/obj/structure/proc/aqueduct_joins()
+	return FALSE
+
+/obj/structure/aqueduct_intake/aqueduct_joins()
+	return TRUE
+
+/obj/structure/sink/aqueduct_fountain/aqueduct_joins()
+	return TRUE
+
+/obj/structure/aqueduct_bath/aqueduct_joins()
+	return TRUE
+
+/obj/structure/reagent_dispensers/cistern/aqueduct_joins()
+	return TRUE
+
+/obj/structure/workshop_machine/mover/mill_wheel/aqueduct_joins()
+	return TRUE
+
+/obj/structure/sewer_piece/drain/aqueduct_joins()
+	return TRUE
+
+/// Refreshes the channel branches around this structure's old and new tiles.
+/obj/structure/proc/aqueduct_fixture_moved(atom/previous)
+	if (!aqueduct_joins())
+		return
+	aqueduct_update_around(get_turf(previous))
+	aqueduct_update_around(get_turf(src))
 
 // ---- intakes --------------------------------------------------------------
 

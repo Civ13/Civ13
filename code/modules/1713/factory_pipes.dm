@@ -456,11 +456,15 @@ var/global/fluid_step_serial = 0
 	fluid_mark_dirty()
 	for (var/obj/structure/fluid_pipe/P in orange(1, src))
 		P.update_icon()
+	fluid_refresh_inlets_around(get_turf(src))
 	return ..()
 
 /obj/structure/fluid_pipe/Move()
+	var/turf/previous = get_turf(src)
 	. = ..()
 	fluid_mark_dirty()
+	if (. && get_turf(src) != previous)
+		fluid_refresh_inlets_around(previous)
 
 // Networks are rebuilt after load; a saved reference would pin a stale datum.
 /obj/structure/fluid_pipe/persistence_runtime_var(key)
@@ -515,8 +519,21 @@ var/global/fluid_step_serial = 0
 				break
 	return dirs
 
+/// Hook: redraws a fixture's pipe inlets after the pipes beside it change. Does nothing by default.
+/obj/structure/proc/fluid_inlet_refresh()
+	return
+
+/// Refreshes the pipe inlets of the fixtures on the four tiles around T.
+/proc/fluid_refresh_inlets_around(turf/T)
+	if (!T)
+		return
+	for (var/d in cardinal)
+		for (var/obj/structure/S in get_step(T, d))
+			S.fluid_inlet_refresh()
+
 /obj/structure/fluid_pipe/update_icon()
 	overlays.Cut()
+	fluid_refresh_inlets_around(get_turf(src))
 	var/list/dirs = joined_dirs()
 	var/mask = 0
 	for (var/d in dirs)

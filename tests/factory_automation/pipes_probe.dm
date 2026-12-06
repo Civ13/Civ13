@@ -426,6 +426,8 @@ var/pipe_runtime_error = FALSE
 	for (var/i in 1 to 4)
 		factory_fluids_step()
 	pipe_check(tap.reagents.get_reagent_amount("water") == 45 && tap.reagents.get_reagent_amount("cholera") == 5, "a tap holds what the pipes bring it, sickness included")
+	pipe_check(tap.inlet_dirs == SOUTH && tap.underlays.len == 1, "a tap draws the inlet from the pipe that joins it ([tap.inlet_dirs])")
+	pipe_check(tap.persistence_runtime_var("underlays") && tap.persistence_runtime_var("inlet_images"), "save excludes the tap's inlet drawing")
 	T.reagents.add_reagent("water", 100)
 	fluid_mark_dirty() // wake the idle network
 	for (var/i in 1 to 6)
@@ -437,6 +439,19 @@ var/pipe_runtime_error = FALSE
 	var/before = tap.reagents.total_volume
 	tap.reagents.trans_to_obj(B, 10)
 	pipe_check(B.reagents.total_volume == 10 && tap.reagents.total_volume == before - 10, "filling a container at a tap empties the tap by as much")
+	var/obj/structure/fluid_pipe/tap_feed = pipes[2]
+	tap_feed.anchored = FALSE
+	tap_feed.anchor_changed()
+	factory_fluids_step()
+	pipe_check(!tap.inlet_dirs && !tap.underlays.len, "unfastening the pipe removes the tap's inlet")
+	tap_feed.Move(locate(4, 3, 1))
+	tap_feed.anchored = TRUE
+	tap_feed.anchor_changed()
+	factory_fluids_step()
+	pipe_check(!tap.inlet_dirs, "a pipe fastened away from the tap gives it no inlet")
+	tap_feed.Move(locate(4, 4, 1))
+	factory_fluids_step()
+	pipe_check(tap.inlet_dirs == SOUTH && tap.underlays.len == 1, "relaying the pipe restores the inlet")
 	var/mob/living/pipe_shower_probe/occupant = new(shower.loc)
 	shower.water_stored = 5
 	shower.attack_hand(occupant)
