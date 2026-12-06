@@ -52,6 +52,21 @@ States, all 32x32, 1 dir and 1 frame unless noted:
                              shimmering.
   conduit_house              A small stone conduit house: a slab-roofed hut
                              over a water tank, with a door and a spout.
+  <kind>_diag5, _diag6, _diag9, _diag10
+                             for channel, flume, arch, pipe_clay, pipe_lead:
+                             one arm only, from the middle of the tile to
+                             its NORTHEAST (5), SOUTHEAST (6), NORTHWEST (9)
+                             or SOUTHWEST (10) corner. An overlay for any
+                             junction piece of the same kind.
+  water_diag5 .. water_diag10
+                             4 frames, 2 ds each. The water in a trough's
+                             diagonal arm.
+  <kind>_diagjoint5, _diagjoint6
+                             The small pieces a tile corner cuts out of two
+                             arms meeting at it. 5 is for a NORTHEAST or
+                             SOUTHWEST corner, 6 for SOUTHEAST or NORTHWEST.
+  water_diagjoint5, water_diagjoint6
+                             4 frames, 2 ds each. The water for a joint.
 
 Junction convention. The number after channel / flume / arch / water /
 pipe_clay / pipe_lead is a bitmask of the cardinal neighbours the piece
@@ -69,12 +84,27 @@ The three troughs share one inner channel, 8px wide on columns/rows 12-19
 exactly on the bed of channelN, flumeN and archN. The intake's inland half
 is the same channel arm, so the water for that single arm fits it too.
 
+Diagonal arms. A piece that feeds a diagonal neighbour lays <kind>_diagD
+over its junction piece, and the neighbour's tile shows the opposite arm
+(<kind>_diag of 15 - D: 5 and 10, 6 and 9), so the two run corner to corner
+on the same lines. The arm is drawn only where no cardinal arm can lie, so
+it fits every junction number: it leaves the centre through a narrow throat
+in the corner of the box and is a spur five diagonal lines wide, narrower
+than a cardinal arm, with the same kerbs. water_diagD lies on the bed of
+channel_diagD, flume_diagD and arch_diagD alike. Two tiles that touch only
+at a corner cannot show the full width there: the other two tiles cut the
+band to a point. <kind>_diagjointA (and water_diagjointA) is exactly what
+they cut, drawn round the middle of the icon; show it 16px out from the
+tile toward the shared corner (pixel_x / pixel_y of +-16) to close the gap.
+
 Directions. Sheets with 4 dirs are in BYOND order SOUTH, NORTH, EAST, WEST.
 
 Run with Pillow to rewrite icons/obj/aqueducts.dmi (safe to rerun). `--out
 <dmi>` writes the sheet somewhere else, `--preview <png>` writes a 4x review
-sheet (a sample network laid out on a river bank, then every state), and
-`--check` only verifies that the committed sheet is what this script draws.
+sheet (a sample network laid out on a river bank, then every state),
+`--preview-diagonals <png>` a 4x sheet of the diagonal arms feeding fixtures,
+and `--check` only verifies that the committed sheet is what this script
+draws.
 Released under Civ13 AGPL-3.0.
 """
 import math
@@ -989,6 +1019,227 @@ def conduit_house():
     return c.image()
 
 
+# ------------------------------------------------------------ diagonal arms
+#
+# An arm to a diagonal neighbour is an overlay laid on any junction piece of
+# its kind, so it may only use what no cardinal arm uses: the corner of the
+# centre box and the quarter of the tile beyond it. It leaves the box through
+# a three-line throat cut in its corner and runs to the tile corner as a spur
+# five diagonal lines wide between walls of the same stone or board. Its
+# walls beside the throat lie on the lines of the cardinal kerbs, so with a
+# cardinal arm on either side they are that arm's kerb and without one they
+# close the spur. Everything is drawn from the two diagonal coordinates of a
+# pixel, so the arm of the next tile (the opposite direction) carries on the
+# same lines, and the corner joint is the same band seen from the corner.
+
+DIAGS = (5, 6, 9, 10)                       # NORTHEAST, SOUTHEAST, NORTHWEST, SOUTHWEST
+DIAG_AXES = (5, 6)                          # the two lines a corner joint lies on: / and \
+DIAG_BED = 2                                # the bed, diagonal lines either side of the middle one
+DIAG_THROAT = 1
+DIAG_WALL = {'channel': 5, 'flume': 5, 'arch': 6}
+DIAG_Q = (22, 9)                            # the free quarter of the tile, toward north-east
+DIAG_REACH = range(-12, SIZE + 12)          # far enough past the tile for the faces and shadows
+
+
+def diag_norm(d, x, y):
+    """The pixel as if the arm ran north-east."""
+    return (x if d & EAST else SIZE - 1 - x), (y if d & NORTH else SIZE - 1 - y)
+
+
+def diag_axes(d, x, y):
+    """(across, along) of a pixel for the arm's diagonal: across is negative
+    on the upper side, along counts diagonal steps and repeats every tile."""
+    if d in (5, 10):
+        return x + y - 31, (x - y) >> 1
+    return y - x, (x + y - 31) >> 1
+
+
+def diag_bed(d):
+    def inside(x, y):
+        xn, yn = diag_norm(d, x, y)
+        across = abs(xn + yn - 31)
+        if xn >= DIAG_Q[0] and yn <= DIAG_Q[1]:
+            return across <= DIAG_BED
+        return xn >= IN_HI and yn <= IN_LO and across <= DIAG_THROAT
+    return inside
+
+
+def diag_wall(d, kind):
+    bed = diag_bed(d)
+
+    def inside(x, y):
+        xn, yn = diag_norm(d, x, y)
+        return xn >= CH_HI - 1 and yn <= CH_LO + 1 and abs(xn + yn - 31) <= DIAG_WALL[kind] and not bed(x, y)
+    return inside
+
+
+def diag_quarter(d, lo=DIAG_Q[0], hi=DIAG_Q[1]):
+    def inside(x, y):
+        xn, yn = diag_norm(d, x, y)
+        return xn >= lo and yn <= hi
+    return inside
+
+
+def diag_trough(c, d, kind, spots, safe, drop):
+    """The walls and bed of a diagonal spur on the pixels `spots`; what
+    stands under its south side only where `safe`."""
+    bed, wall = diag_bed(d), diag_wall(d, kind)
+    slash = d in (5, 10)
+    built = lambda x, y: bed(x, y) or wall(x, y)                # noqa: E731
+    shaded = lambda x, y: wall(x, y - 1) or (slash and wall(x - 1, y))   # noqa: E731
+    seed = {'channel': 501, 'flume': 521, 'arch': 541}[kind]
+    top = (-DIAG_WALL[kind], DIAG_BED + 1)                      # the upper line of each board
+    for x, y in spots:
+        across, along = diag_axes(d, x, y)
+        step = along % 32
+        if bed(x, y):
+            if kind == 'flume':
+                tone = 2 if noise(step // 2, (across + 8) // 2, seed) < 0.7 else 3
+                c.flat(x, y, WOOD[3] if shaded(x, y) or step % 16 == 15 else WOOD[tone])
+            elif shaded(x, y):
+                c.flat(x, y, BED_SHADE)
+            else:
+                tone = 0 if noise(step, across, seed) < 0.5 else 1
+                c.put(x, y, BED, 2 if noise(step, across, seed + 1) < 0.06 else tone)
+        elif wall(x, y):
+            if kind == 'flume':
+                tone = 0 if across in top else 1
+                if noise(step // 4, across, seed + 2) < 0.25:
+                    tone += 1
+                c.flat(x, y, WOOD[tone])
+                if step % 16 == 7:
+                    c.flat(x, y, NAIL if across in top else WOOD[3])
+            else:
+                block = ('d', across < 0, step // 4)
+                tone = 1 if noise(block[2], 7 * block[1], seed + 2) < 0.6 else 2
+                c.put(x, y, STONE, tone + (kind == 'channel'), block)
+                if noise(step, across, seed + 3) < 0.03:
+                    c.flat(x, y, CHIP)
+    if kind == 'channel':
+        return
+    for x, y in spots:
+        if not (wall(x, y) and not built(x, y + 1)):
+            continue
+        for r in range(1, (2 if kind == 'flume' else drop) + 1):
+            if built(x, y + r) or not safe(x, y + r):
+                break
+            if kind == 'flume':
+                colour = WOOD[3] if r == 2 or diag_axes(d, x, y)[1] % 16 == 7 else WOOD[2]
+            elif r == 1:
+                colour = SLAB_SHADE                             # under the parapet
+            elif r == ARCH_DROP:
+                colour = STONE_FOOT
+            else:
+                course = (r - 1) // 3
+                if (r - 1) % 3 == 2 or (x + 3 * (course % 2)) % 6 == 0:
+                    colour = MORTAR
+                else:
+                    colour = SLAB[2] if noise((x + 3 * (course % 2)) // 6, course, 543) < 0.55 else SLAB[3]
+            c.under(x, y + r, colour)
+    dx, dy, alpha = (3, 6, 70) if kind == 'flume' else (4, 4, 80)
+    for x, y in spots:
+        if safe(x, y) and not c.has(x, y) and built(x - dx, y - dy):
+            c.flat(x, y, SHADOW + (alpha,))
+
+
+def diag_water(d, frame, spots):
+    bed, wall = diag_bed(d), diag_wall(d, 'channel')
+    slash = d in (5, 10)
+    px = {}
+    for x, y in spots:
+        if not bed(x, y):
+            continue
+        across, along = diag_axes(d, x, y)
+        lane = across + DIAG_BED
+        phase = (along - 2 * frame + LANE_PHASE[lane]) % 8
+        colour = CLEAR[0] if noise((along % 32) // 2, lane // 2, 561) < 0.6 else CLEAR[1]
+        if lane in (1, 3) and phase < 3:
+            colour = CLEAR_GLINT if lane == 3 and phase == 0 else CLEAR[2]
+        if wall(x, y - 1) or (slash and wall(x - 1, y)):
+            colour = CLEAR_SHADE
+        px[(x, y)] = colour + (WATER_ALPHA,)
+    return px
+
+
+def diag_pipe(c, d, lead, spots, safe, whole=False):
+    """A pipe from the middle of the tile to its corner; `whole` is the same
+    pipe with no end, for the corner joint."""
+    slash = d in (5, 10)
+    mid = 32 if lead else 31
+    half = 1 if lead else 2
+    pal = LEAD if lead else TERRA
+    tones = {-1: 0, 0: 1, 1: 3} if lead else {-2: 0, -1: 1, 0: 1, 1: 2, 2: 3}
+    joint_pal = SOLDER if lead else TERRA
+    sign = 1 if d & EAST else -1
+    for x, y in spots:
+        across, reach = (x + y - mid, x - y) if slash else (y - x, x + y - mid)
+        along = reach >> 1
+        if abs(across) > half + 1 or (not whole and sign * reach < 1):
+            continue
+        if along % 16 in (8, 9):
+            # a collar, or a wiped solder joint, half way along
+            c.put(x, y, joint_pal, 1, ('joint', d, along // 16))
+        elif abs(across) <= half:
+            tone = tones[across]
+            if not lead and across in (-1, 0) and noise((along % 32) // 2, across, 581) < 0.2:
+                tone += 1
+            c.flat(x, y, pal[tone])
+    for x, y in spots:
+        if safe(x, y + 1) and c.has(x, y) and not c.has(x, y + 1) and c.m[(x, y)][1] != SHADOW + (70,):
+            c.flat(x, y + 1, SHADOW + (70,))
+
+
+DIAG_SPOTS = [(x, y) for y in DIAG_REACH for x in DIAG_REACH]
+
+
+def diag_arm(kind, d):
+    c = Canvas()
+    if kind in DIAG_WALL:
+        safe = diag_quarter(d, 23, 8) if kind == 'arch' else diag_quarter(d)
+        diag_trough(c, d, kind, DIAG_SPOTS, safe, ARCH_DROP)
+    else:
+        diag_pipe(c, d, kind == 'pipe_lead', DIAG_SPOTS, diag_quarter(d, 19, 12))
+    return c.image()
+
+
+def diag_water_arm(d, frame):
+    return image(diag_water(d, frame, DIAG_SPOTS))
+
+
+def diag_joint(kind, axis, frame=0):
+    """What the tile corner cuts out of two arms that meet at it: the parts
+    of the band lying in the other two tiles. Drawn round the middle of the
+    icon, to be shown 16px out from the tile toward the corner."""
+    dx, dy = 16, (-16 if axis == 5 else 16)
+    spots = [(x + dx, y + dy) for x, y in DIAG_SPOTS]
+    if kind == 'water':
+        m = diag_water(axis, frame, spots)
+    else:
+        c = Canvas()
+        if kind in DIAG_WALL:
+            diag_trough(c, axis, kind, spots, lambda x, y: True, 3)
+        else:
+            diag_pipe(c, axis, kind == 'pipe_lead', spots, lambda x, y: True, True)
+        m = c.m
+    out = Canvas()
+    for (x, y), value in m.items():
+        i, j = x - dx, y - dy
+        if (i < 16) == (j < 16) if axis == 5 else (i < 16) != (j < 16):
+            out.m[(i, j)] = value if kind != 'water' else (None, value, None)
+    if kind == 'water':
+        return image({at: value[1] for at, value in out.m.items()})
+    # shade the cut pieces as part of the whole band, then cut
+    whole = Canvas()
+    whole.m = {(x - dx, y - dy): value for (x, y), value in m.items()}
+    full = whole.image()
+    keep = Image.new('RGBA', (SIZE, SIZE))
+    for (i, j) in out.m:
+        if 0 <= i < SIZE and 0 <= j < SIZE:
+            keep.putpixel((i, j), full.getpixel((i, j)))
+    return keep
+
+
+
 # -------------------------------------------------------------------- build
 
 def loop():
@@ -999,6 +1250,7 @@ ONE = {'dirs': '1', 'frames': '1'}
 FOUR = {'dirs': '4', 'frames': '1'}
 TROUGHS = ('channel', 'flume', 'arch')
 JUNCTIONS = TROUGHS + ('water', 'pipe_clay', 'pipe_lead')
+DIAG_KINDS = TROUGHS + ('pipe_clay', 'pipe_lead')
 
 
 def build():
@@ -1022,6 +1274,13 @@ def build():
     states.append(('bath', dict(ONE), [bath()]))
     states.append(('bath_full', loop(), [bath(f) for f in range(FRAMES)]))
     states.append(('conduit_house', dict(ONE), [conduit_house()]))
+    # the diagonal arms and corner joints, after everything older so no state moves
+    for name in DIAG_KINDS:
+        states += [('%s_diag%d' % (name, d), dict(ONE), [diag_arm(name, d)]) for d in DIAGS]
+    states += [('water_diag%d' % d, loop(), [diag_water_arm(d, f) for f in range(FRAMES)]) for d in DIAGS]
+    for name in DIAG_KINDS:
+        states += [('%s_diagjoint%d' % (name, a), dict(ONE), [diag_joint(name, a)]) for a in DIAG_AXES]
+    states += [('water_diagjoint%d' % a, loop(), [diag_joint('water', a, f) for f in range(FRAMES)]) for a in DIAG_AXES]
     return states
 
 
@@ -1117,6 +1376,67 @@ def check_drawing(states):
             if box[0] < 1 or box[2] > SIZE - 1 or box[3] > SIZE - 1:
                 problems.append('%s does not sit inside the tile' % name)
                 break
+    problems += check_diagonals(by, keys_of)
+    return problems
+
+
+def check_diagonals(by, keys_of):
+    problems = []
+    tile = [(x, y) for y in range(SIZE) for x in range(SIZE)]
+
+    def drawn(im):
+        px = im.load()
+        return {at for at in tile if px[at][3]}
+
+    for d in DIAGS:
+        bed = diag_bed(d)
+        want = {at for at in tile if bed(*at)}
+        corner = diag_norm(d, SIZE - 1, 0)
+        name = 'water_diag%d' % d
+        if keys_of[name] != loop() or len({tuple(pixels(im)) for im in by[name]}) != FRAMES:
+            problems.append('%s is not %d different frames of %d ds' % (name, FRAMES, DELAY))
+        if any(drawn(im) != want for im in by[name]):
+            problems.append('%s is not the bed of the diagonal arms' % name)
+        # the arm of the tile across the corner carries on the same lines
+        if want != {(SIZE - 1 - x, SIZE - 1 - y) for x, y in tile if diag_bed(15 - d)(x, y)}:
+            problems.append('the beds of diagonal arms %d and %d do not meet' % (d, 15 - d))
+        for kind in DIAG_KINDS:
+            name = '%s_diag%d' % (kind, d)
+            im = by[name][0]
+            px, have = im.load(), drawn(im)
+            if px[corner][3] != 255:
+                problems.append('%s does not reach its tile corner' % name)
+            trough = kind in TROUGHS
+            # an overlay for every junction: nothing where a cardinal arm may lie
+            for x, y in have:
+                xn, yn = diag_norm(d, x, y)
+                if trough and (x, y) in want:
+                    continue
+                if (xn < CH_HI - 1 or yn > CH_LO + 1) if trough else xn < yn:
+                    problems.append('%s is drawn outside its quarter at %d,%d' % (name, x, y))
+                    break
+            if trough:
+                if any(px[at][3] != 255 for at in want):
+                    problems.append('%s has no bed under some of water_diag%d' % (name, d))
+                open_ = [at for at in want if DIAG_Q[0] <= diag_norm(d, *at)[0] and diag_norm(d, *at)[1] <= DIAG_Q[1]]
+                if any(0 <= x + dx < SIZE and 0 <= y + dy < SIZE and px[x + dx, y + dy][3] != 255
+                       for x, y in open_ for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    problems.append('%s has a gap in the wall round its bed' % name)
+    for axis in DIAG_AXES:
+        for kind in DIAG_KINDS + ('water',):
+            name = '%s_diagjoint%d' % (kind, axis)
+            for im in by[name]:
+                # only what the corner cuts from the arms: the two quarters they do not use
+                if any(((x < 16) == (y < 16)) != (axis == 5) for x, y in drawn(im)):
+                    problems.append('%s overlaps the arms it joins' % name)
+                    break
+        name = 'water_diagjoint%d' % axis
+        if keys_of[name] != loop() or len({tuple(pixels(im)) for im in by[name]}) < 2:
+            problems.append('%s is not %d moving frames of %d ds' % (name, FRAMES, DELAY))   # a few pixels: frames may repeat
+        for kind in TROUGHS:
+            px = by['%s_diagjoint%d' % (kind, axis)][0].load()
+            if any(px[at][3] != 255 for at in drawn(by[name][0])):
+                problems.append('%s_diagjoint%d has no bed under some of %s' % (kind, axis, name))
     return problems
 
 
@@ -1309,6 +1629,96 @@ def write_preview(path, states, scale=4):
     del keys
 
 
+# the diagonal review: a run from the west ending at X, a second piece W
+# before it, and fixtures on the four diagonals of the two
+DIAG_SCENE = ('O..O',
+              'CWX.',
+              'B..T')
+DIAG_LINKS = (((1, 1), 9), ((1, 1), 10), ((2, 1), 5), ((2, 1), 6))
+DIAG_STEP = {5: (1, -1), 6: (1, 1), 9: (-1, -1), 10: (-1, 1)}
+DIAG_MASK = {'C': EAST | WEST, 'W': EAST | WEST, 'X': WEST}
+DIAG_FIXTURE = {'O': ('fountain', 'fountain_full'), 'B': ('bath', 'bath_full'), 'T': ('tap', 'tap_running')}
+
+
+def diag_scene(by, kind, joints, frame=1):
+    """One kind of piece feeding its diagonal neighbours, arms on both tiles."""
+    grass = ground_tiles()[0]
+    wide, high = len(DIAG_SCENE[0]), len(DIAG_SCENE)
+    im = Image.new('RGBA', (wide * SIZE, high * SIZE))
+    wet = kind in TROUGHS
+    arms = {}
+    for (tx, ty), d in DIAG_LINKS:
+        arms.setdefault((tx, ty), []).append(d)
+        arms.setdefault((tx + DIAG_STEP[d][0], ty + DIAG_STEP[d][1]), []).append(15 - d)
+    for ty in range(high):
+        for tx in range(wide):
+            im.paste(grass, (tx * SIZE, ty * SIZE))
+    for ty in range(high):
+        for tx in range(wide):
+            spot, here = (tx * SIZE, ty * SIZE), DIAG_SCENE[ty][tx]
+            layers = []
+            if here in DIAG_MASK:
+                layers.append(by['%s%d' % (kind, DIAG_MASK[here])][0])
+                if wet:
+                    layers.append(by['water%d' % DIAG_MASK[here]][frame])
+            for d in arms.get((tx, ty), ()):
+                layers.append(by['%s_diag%d' % (kind, d)][0])
+                if wet:
+                    layers.append(by['water_diag%d' % d][frame])
+            for layer in layers:
+                im.alpha_composite(layer, spot)
+    if joints:
+        for (tx, ty), d in DIAG_LINKS:
+            axis = 5 if d in (5, 10) else 6
+            at = (tx * SIZE + 16 * DIAG_STEP[d][0], ty * SIZE + 16 * DIAG_STEP[d][1])
+            im.alpha_composite(by['%s_diagjoint%d' % (kind, axis)][0], at)
+            if wet:
+                im.alpha_composite(by['water_diagjoint%d' % axis][frame], at)
+    for ty in range(high):
+        for tx in range(wide):
+            here = DIAG_SCENE[ty][tx]
+            if here in DIAG_FIXTURE:                    # the fixture stands on its arm and the joint
+                im.alpha_composite(by[DIAG_FIXTURE[here][1]][frame] if wet else by[DIAG_FIXTURE[here][0]][0],
+                                   (tx * SIZE, ty * SIZE))
+    return im
+
+
+def write_diag_preview(path, states, scale=4):
+    by = {name: images for name, _, images in states}
+    grass, dirt, _ = ground_tiles()
+    label_h, pad = 12, 6
+    cell = SIZE * scale
+    scene_w, scene_h = len(DIAG_SCENE[0]) * cell, len(DIAG_SCENE) * cell
+    cols = 14
+    wide = pad + max(3 * (scene_w + pad), cols * (cell + pad))
+    names = [name for name, _, _ in states if '_diag' in name]
+    rows = (len(names) + cols - 1) // cols
+    high = pad + 4 * (scene_h + label_h + pad) + rows * (cell + label_h + pad)
+    sheet = Image.new('RGB', (wide, high), DARK)
+    draw = ImageDraw.Draw(sheet)
+    y = pad
+    for kinds in (TROUGHS, ('pipe_clay', 'pipe_lead')):
+        for joints in (False, True):
+            for n, kind in enumerate(kinds):
+                x = pad + n * (scene_w + pad)
+                im = diag_scene(by, kind, joints)
+                draw.text((x, y), '%s: arms on both tiles%s' % (kind, ' + corner joints' if joints else ''),
+                          fill=(220, 220, 220))
+                sheet.paste(im.convert('RGB').resize((scene_w, scene_h), Image.NEAREST), (x, y + label_h))
+                if len(kinds) == 2:
+                    # the same at game size
+                    sheet.paste(im.convert('RGB'), (pad + 2 * (scene_w + pad) + n * (im.width + pad), y + label_h))
+            y += scene_h + label_h + pad
+    for n, name in enumerate(names):
+        x, at = pad + (n % cols) * (cell + pad), y + (n // cols) * (cell + label_h + pad)
+        im = (dirt if n % 2 else grass).copy()
+        im.alpha_composite(by[name][0])
+        sheet.paste(im.convert('RGB').resize((cell, cell), Image.NEAREST), (x, at + label_h))
+        draw.text((x, at), name.replace('pipe_', 'p_'), fill=(220, 220, 220))
+    sheet.save(path)
+
+
+
 def option(name):
     args = sys.argv[1:]
     return args[args.index(name) + 1] if name in args[:-1] else None
@@ -1329,6 +1739,8 @@ def main():
     write_dmi(option('--out') or SHEET, states)
     if option('--preview'):
         write_preview(option('--preview'), states)
+    if option('--preview-diagonals'):
+        write_diag_preview(option('--preview-diagonals'), states)
     return 0
 
 

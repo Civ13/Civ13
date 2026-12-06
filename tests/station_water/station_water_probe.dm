@@ -53,6 +53,7 @@ var/sw_runtime_error = FALSE
 	sw_check(near.station_water_feed() == "fresh water", "fresh water feeds a station beside it on an uncharted map")
 	sw_check(near.station_take_water(null) && near.water_store == 0, "a fed station takes nothing from its tank")
 	sw_check(!far.station_water_feed() && !far.station_take_water(null), "a dry unfed station refuses")
+	sw_check(near.station_cue_shown == TRUE && near.overlays.len == 1 && far.station_cue_shown == FALSE && !far.overlays.len, "a station fed by water beside it shows the running-water cue; an unfed one does not")
 
 	var/obj/item/weapon/reagent_containers/glass/bucket/B = new(locate(5, 1, 1))
 	B.reagents.add_reagent("water", 100)
@@ -67,10 +68,19 @@ var/sw_runtime_error = FALSE
 	// Ice does not feed; a sink or a wet aqueduct does.
 	new /turf/floor/beach/water/ice(locate(1, 2, 1))
 	sw_check(!near.station_water_feed(), "frozen water feeds nothing")
+	sw_check(near.station_cue_shown == FALSE && !near.overlays.len, "the cue clears when the feed stops")
 	var/obj/structure/aqueduct/A = new(locate(3, 3, 1))
 	sw_check(!near.station_water_feed(), "a dry aqueduct feeds nothing")
-	A.wet = TRUE
+	A.set_wet(TRUE, FALSE, 0)
+	sw_check(near.station_cue_shown == TRUE && near.overlays.len == 1, "an aqueduct wetting beside a station shows its cue without a use")
 	sw_check(near.station_water_feed() == "the aqueduct", "a wet aqueduct channel feeds it")
+	var/obj/structure/workshop_machine/potters_wheel/shown = new(locate(4, 3, 1))
+	sw_check(shown.station_cue_shown == TRUE, "a station placed beside a wet aqueduct shows the cue at once")
+	vc_render_block(1, 1, 6, 3, 1, "station-cue")
+	qdel(shown)
+	A.set_wet(FALSE, FALSE, 0)
+	sw_check(near.station_cue_shown == FALSE && !near.overlays.len, "the aqueduct drying clears the cue")
+	A.set_wet(TRUE, FALSE, 0)
 	var/obj/structure/station_water_probe/plain = new(locate(5, 3, 1))
 	plain.water_capacity = 0
 	sw_check(plain.station_take_water(null) && !plain.station_water_pour(B, null), "a station without a tank ignores water")
@@ -99,3 +109,5 @@ var/sw_runtime_error = FALSE
 	sw_check(quench_hardens("steel") && quench_hardens("iron") && !quench_hardens("bronze") && !quench_hardens("copper"), "only iron and steel harden")
 	tub.water_store = 5
 	sw_check(!anvil.quench_tub(), "a near-empty tub is passed over")
+
+#include "../visible_connections/render.dm"

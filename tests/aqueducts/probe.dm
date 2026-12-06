@@ -78,9 +78,9 @@ var/aq_runtime_error = FALSE
 	var/obj/structure/sewer_piece/drain/stone/D = new /obj/structure/sewer_piece/drain/stone(locate(5, 2, 1))
 	D.set_clogged(TRUE)
 	aq_check(A5.icon_state == "channel15" && A6.icon_state == "channel9" && A3.icon_state == "channel14", "channels branch to the fountain, drain, cistern and mill wheel they feed ([A3.icon_state], [A5.icon_state], [A6.icon_state])")
-	aq_check(A3.overlays.len == 2 && A5.overlays.len == 2 && A6.overlays.len == 1, "each branch draws its joining half on the fixture's tile ([A3.overlays.len], [A5.overlays.len], [A6.overlays.len])")
+	aq_check(A3.overlays.len == 2 && A5.overlays.len == 2 && A6.overlays.len == 1, "each branch draws its joining half on the fixture's tile; a fixture already joined side-on draws no corner arm ([A3.overlays.len], [A5.overlays.len], [A6.overlays.len])")
 	var/obj/structure/aqueduct_bath/diagonal_bath = new /obj/structure/aqueduct_bath(locate(7, 2, 1))
-	aq_check(A6.icon_state == "channel9", "a fixture fed across a corner draws no arm ([A6.icon_state])")
+	aq_check(A6.icon_state == "channel9" && A6.overlays.len == 4, "a fixture fed only across a corner gets corner arms and a joint ([A6.icon_state], [A6.overlays.len])")
 	vc_render_block(1, 1, 8, 5, 1, "aqueduct-dry-with-corner-bath")
 	qdel(diagonal_bath)
 
