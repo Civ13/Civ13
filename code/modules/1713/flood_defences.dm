@@ -245,6 +245,7 @@
 	use_state = "archimedes_screw_use"
 	lift = 1.5
 	drive_draw = 1
+	drive_torque_min = 300
 	var/tmp/next_lift = 0
 
 /obj/structure/water_lift/archimedes_screw/persistence_runtime_var(key)
