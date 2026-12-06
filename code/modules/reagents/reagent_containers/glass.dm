@@ -309,7 +309,19 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 		reagents.add_reagent("cornoil", 5)
 		qdel(W)
 		return
-	else if(istype(W, /obj/item/stack/material/rope)) //Lard candle making
+	else if(istype(W, /obj/item/stack/material/rope)) //Tallow and lard candle making
+		// Rendered fat oil (tallow) dips a cleaner, longer candle than raw lard; it is used first.
+		if (reagents.get_reagent_amount("fat_oil") >= 5)
+			var/obj/item/stack/material/rope/TR = W
+			user.visible_message("<span class='warning'>[user] starts to dip the <span class='notice'>[TR.name]</span> into the <span class='notice'>[src.name]</span>, shaping a tallow candle.</span>", "<span class='notice'>You start to dip the <span class='notice'>[TR.name]</span> into the rendered fat in <span class='notice'>[src.name]</span>, shaping a tallow candle.</span>", "<span class='notice'>You hear the sound of something shaping.</span>")
+			if(do_after(user, 40, user) && !QDELETED(TR) && reagents.get_reagent_amount("fat_oil") >= 5)
+				reagents.remove_reagent("fat_oil", 5)
+				new/obj/item/weapon/flame/candle/lard/tallow(user.loc)
+				if(TR.amount == 1)
+					qdel(TR)
+				else
+					TR.amount -= 1
+			return
 		if (reagents.get_reagent_amount("lard") >= 5)
 			var/obj/item/stack/material/rope/R = W
 			user.visible_message("<span class='warning'>[user] starts to dip the <span class='notice'>[R.name]</span> into the <span class='notice'>[src.name]</span>, shaping a candle.</span>", "<span class='notice'>You start to dip the <span class='notice'>[R.name]</span> into the <span class='notice'>[src.name]</span>, shaping a candle.</span>", "<span class='notice'>You hear the sound of something shaping.</span>")

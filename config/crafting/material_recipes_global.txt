@@ -1639,6 +1639,7 @@ RECIPE: /material/bronze/,water tap,/obj/structure/sink/aqueduct_fountain/tap,2,
 RECIPE: /material/stone/,sundial,/obj/structure/sundial,3,100,1,1,construction,0,0,0,8,null
 RECIPE: /material/clay/,water clock,/obj/structure/water_clock,4,120,1,1,construction,0,0,0,8,null
 RECIPE: /material/glass/,hourglass,/obj/item/hourglass,1,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/glass/,terrarium,/obj/structure/frog_terrarium,4,120,1,1,tools,0,0,0,8,null
 RECIPE: /material/iron/,strike-a-light pouch,/obj/item/clothing/accessory/storage/belt_pouch/fire_pouch/strike_a_light,1,40,0,1,none,0,0,0,8,null
 RECIPE: /material/iron/,chatelaine,/obj/item/clothing/accessory/storage/chatelaine,2,60,0,1,none,0,0,0,8,null
 RECIPE: /material/iron/,tower clock,/obj/structure/tower_clock,15,300,1,1,construction,0,0,0,8,null
@@ -2211,6 +2212,7 @@ RECIPE: /material/tin/,beer can,/obj/item/weapon/reagent_containers/food/drinks/
 RECIPE: /material/copper/,copper lamp,/obj/item/flashlight/lantern/copper,3,55,0,1,none,0,0,0,8,null
 RECIPE: /material/copper/,small copper pot,/obj/item/weapon/reagent_containers/glass/small_pot/copper_small,3,90,0,1,none,0,0,0,8,null
 RECIPE: /material/copper/,large copper pot,/obj/item/weapon/reagent_containers/glass/small_pot/copper_large,5,120,0,1,none,0,0,0,8,null
+RECIPE: /material/copper/,rendering kettle,/obj/structure/reagent_dispensers/rendering_kettle,10,200,1,1,production,0,0,0,8,null
 RECIPE: /material/copper/,trombone,/obj/item/trombone,6,155,0,1,none,83,0,0,8,null
 RECIPE: /material/copper/,handbell,/obj/item/weapon/handbell,2,50,0,1,none,40,0,0,8,null
 
@@ -2449,6 +2451,9 @@ RECIPE: /material/steel/,offshore oil tank,/obj/item/weapon/reagent_containers/g
 RECIPE: /material/steel/,offshore drilling rig,/obj/structure/oilwell/offshore,45,400,1,1,production,120,0,0,8,null
 
 RECIPE: /material/steel/,steam engine,/obj/structure/engine/external/steam,15,250,1,1,production,95,0,0,8,null
+RECIPE: /material/iron/,fire-tube boiler,/obj/structure/steam_boiler,20,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,water-tube boiler,/obj/structure/steam_boiler/water_tube,20,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,steam condenser,/obj/structure/steam_condenser,10,200,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,conveyor belt,/obj/item/conveyor_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,conveyor switch,/obj/item/conveyor_switch_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,factory belt,/obj/item/factory_belt_assembly,4,150,1,1,production,95,0,0,8,null
@@ -2924,6 +2929,8 @@ RECIPE: /material/wood/,produce basket,/obj/item/weapon/storage/produce_basket,5
 
 RECIPE: /material/wood/soft/,fishing cage,/obj/structure/fishing_cage,12,200,1,1,tools,12,0,12,8,null
 RECIPE: /material/wood/soft/,fish pen,/obj/structure/fish_pen,10,200,1,1,tools,12,0,12,8,null
+RECIPE: /material/wood/soft/,snake hook,/obj/item/weapon/snake_hook,2,60,0,1,tools,0,0,0,8,null
+RECIPE: /material/wood/soft/,snake box,/obj/structure/snake_box,8,200,1,1,tools,0,0,0,8,null
 RECIPE: /material/wood/soft/,log hive,/obj/structure/kept_hive,6,200,1,1,tools,0,0,0,8,null
 RECIPE: /material/wood/soft/,frame hive,/obj/structure/beehive,8,240,1,1,tools,0,0,0,8,null
 RECIPE: /material/wood/soft/,hive frame,/obj/item/honey_frame,1,30,0,1,tools,0,0,0,8,null
@@ -3368,6 +3375,7 @@ RECIPE: /material/iron/,handcuffs,/obj/item/weapon/handcuffs,1,50,0,1,tools,0,61
 //*********************| IRON FURNITURE, DECORATION & RELIGION |**************************
 
 RECIPE: /material/iron/,cooking pot,/obj/structure/pot,8,180,1,1,production,33,0,0,8,null
+RECIPE: /material/iron/,rendering kettle,/obj/structure/reagent_dispensers/rendering_kettle,10,200,1,1,production,33,0,0,8,null
 RECIPE: /material/iron/,oven,/obj/structure/oven,8,150,1,1,production,45,0,0,8,null
 RECIPE: /material/iron/,grill,/obj/structure/oven/grill,8,150,1,1,production,150,0,0,8,null
 RECIPE: /material/steel/,electric stove,/obj/structure/oven/stove,8,150,1,1,production,115,0,0,8,null

@@ -206,8 +206,8 @@ for p,s in files.items():
                 if need['inputs']:
                     where = 'held in your hands (one stack per material)' if need.get('hold_inputs') else 'held or at your feet'
                     tool_notes += f' Second materials {where}; paid when the build completes.'
-                if need.get('water'):tool_notes+=f" Takes {need['water']} units of water from an open container held or at your feet, or none beside running water."
-                if need.get('lacing'):tool_notes+=f" Laced with {need['lacing']} sinew, rope or crude twine from one pile held or at your feet."
+                if need.get('water'):tool_notes+=f" Takes {need['water']} water from an open container in reach, or none beside running water."
+                if need.get('lacing'):tool_notes+=f" Laced with {need['lacing']} sinew, rope or twine."
             add(n,'Material / '+Path(p).stem.replace('material_recipes_',''),ingredients,[(b,1)],p,ln,f'Legacy research I/M/M: {ind}/{mil}/{med}; maximum era ordinal {age}; time {t} deciseconds; category {category}; one per turf {one}; floor {floor}; supplied material {mat}. Research-node and map gates also apply.'+tool_notes,row)
             if need and need.get('metal_parts'):
                 # Power tools take metal parts only, so a drive belt is a chain.
