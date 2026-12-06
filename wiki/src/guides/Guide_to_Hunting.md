@@ -94,7 +94,7 @@ Wolves, bears, big cats and other predators can't be tamed.
 
 ## Whales and seals
 
-Whales and seals appear near players by the sea. Whales keep to open, deep salt water and show themselves when they blow a spout. Seals keep to the shore and the shallows. Both shy away from boats and flee when hurt.
+Whales and seals appear near players by the sea. Whales keep to open, deep salt water and show themselves when they blow a spout. Seals keep to the shore and the shallows, but they are a rare sight: only now and then do one or two haul out on land. Both shy away from boats and flee when hurt.
 
 - A dead whale or seal floats, so you can butcher it from a boat. The cuts land on the nearest deck, shore or shallows instead of sinking.
 - A whale gives **blubber**, meat and bone. Blubber is animal fat with much more lard in it: boil it down in a pot for fat oil to burn in lamps. Seals give meat, offal, fat, bone and hide like other mammals.
