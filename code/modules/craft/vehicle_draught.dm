@@ -76,8 +76,8 @@ var/global/list/vehicle_draught_parts = vehicle_draught_parts_table()
 	// air_defence.dm, green_revolution.dm). A "hung" store hangs under the
 	// wing section it is drawn on; a "fitted" one goes inside the airframe:
 	// the flare dispenser in its own section, the ejection seat under the
-	// pilot. Both ride inside a section, so they weigh nothing on it
-	// (total_weight() counts what stands on a frame's tile). "node" is the
+	// pilot. Both ride inside a section and weigh on it (stores_weight() in
+	// vehicle_weights.dm). "node" is the
 	// research of the hand recipe.
 	"R" = list("name" = "aircraft rocket pod", "path" = /obj/item/aircraft_rocket_pod/empty, "cost" = list("steel" = 8), "hung" = TRUE, "node" = "missiles"),
 	"P" = list("name" = "crop duster hopper", "path" = /obj/item/crop_duster_hopper, "cost" = list("steel" = 10), "hung" = TRUE, "node" = "crop_breeding"),
@@ -290,20 +290,29 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	var/list/E = vehicle_draught_engines[engine]
 	return E ? E["name"] : engine
 
-// How much a part weighs on its frame, the way total_weight() counts it.
+// How much a part weighs on its frame, the way total_weight() counts it
+// (vehicle_weights.dm): twice its size, or what its maker gives it.
 /// Returns the weight an object path adds to a vehicle, from its size.
 /proc/vehicle_draught_path_weight(path)
 	if (!ispath(path, /obj))
 		return 0
+	// A tank cannon's size is half its calibre, set when it is made (cannon_types.dm).
+	if (ispath(path, /obj/structure/cannon/modern/tank))
+		var/obj/structure/cannon/modern/tank/C = path
+		return initial(C.caliber)
 	var/obj/O = path
 	return initial(O.w_class) * 2
 
+// Fuel tanks are reckoned full, as the vehicle drives once filled. Stores hung
+// under a wing or fitted inside a section weigh on it too.
 /// Returns the weight of the given part, including any parts that come with it.
 /datum/vehicle_draught/proc/part_weight(part)
+	if (part == "E")
+		return engine_vehicle_weight(cc)
 	var/list/P = vehicle_draught_parts[part]
-	if (P && (P["hung"] || P["fitted"]))
-		return 0
 	. = vehicle_draught_path_weight(part_path(part))
+	if (P && P["tank"])
+		. += liquid_vehicle_weight(tank_units(part))
 	if (P && P["with"])
 		for (var/path in P["with"])
 			. += vehicle_draught_path_weight(path)
@@ -317,10 +326,10 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		if (P && P["crew"])
 			. += P["crew"]
 
-// What it weighs empty, as the axis weighs it once assembled: the axis, and
-// each frame with what stands on it. Fitted wheels lie inside their frames
-// and weigh nothing.
-/// Returns the weight of the draught without crew.
+// What it weighs with full tanks and no one aboard, as the axis weighs it
+// once assembled: the axis, and each frame with what stands on it. Fitted
+// wheels lie inside their frames and weigh nothing.
+/// Returns the weight of the draught with full tanks and without crew.
 /datum/vehicle_draught/proc/weight()
 	var/list/A = vehicle_draught_axes[axis]
 	. = 5 + vehicle_draught_path_weight(A["path"])
@@ -426,7 +435,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	var/list/lines = list()
 	lines += "<b>[name]</b>: a [kind_word()] [width] tiles wide and [length] long on a [A["name"]], front to the top of the sheet."
 	lines += "Building it takes [costs_text()]. It is drawn for a [cc]cc [engine_name()]."
-	lines += "It weighs [round(weight())] empty and [round(crewed_weight())] with a crew of [crew()]; it can move [round(move_limit())] at most."
+	lines += "It weighs [round(weight())] fuelled and [round(crewed_weight())] with a crew of [crew()]; it can move [round(move_limit())] at most."
 	// What it will do on a full tank (vehicle_figures.dm).
 	lines += figure_lines(pilot)
 	var/datum/design_report/R = check_design()
