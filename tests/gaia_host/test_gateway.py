@@ -147,8 +147,9 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual('start', commands[-1][0])
         self.assertIn(1721, self.machine.up)
 
-    def test_an_empty_gateway_never_stages_or_restarts_itself(self):
-        # Val (2026-11-21): the gateway must always stay on its port; it never updates itself.
+    def test_an_empty_gateway_stages_and_restarts_onto_updates_on_its_port(self):
+        # Val (2026-12-06): the gateway updates like the tutorial: built beside it, then a
+        # restart in place on its own port once it is empty. Never a standby handover.
         group = self.gateway_group()
         shard_group.setup(group, self.machine)
         host = self.host(group, 'door')
@@ -157,15 +158,12 @@ class GatewayTests(unittest.TestCase):
         self.machine.revision = NEWER
         self.machine.up = {1721}
         base.live_mainland(group, self.machine, NEWER)
-        self.assertFalse(host.stage_if_behind(), 'no background build for the gateway')
-        self.assertFalse(host.stage_lock.exists())
-        for urgent in (False, True):
-            with self.assertRaisesRegex(shard_group.Refused, 'never stages'):
-                host.request_stage(urgent=urgent)
-        self.assertIsNone(host.update_unsaved_while_empty())
-        self.assertIsNone(host.update_while_empty())
-        self.assertIsNone(host.idle_update_action())
-        self.assertNotEqual('restart', (host.read_state() or {}).get('action'))
+        self.assertTrue(host.stage_if_behind(), 'the gateway builds the update beside itself')
+        host.work('stage', (host.read_json(host.stage_file) or {})['operation'])
+        self.assertEqual(NEWER, host.staged_revision())
+        self.assertTrue(host.update_pending())
+        self.assertEqual(30, host.update_unsaved_while_empty())
+        self.assertEqual('restart', host.read_state().get('action'), 'a plain restart on its own port')
         self.assertIsNone(self.host(group, 'gaia').update_unsaved_while_empty(), 'saving lands still hand over')
 
     def test_an_empty_restart_installs_the_staged_build_without_compiling(self):
@@ -199,7 +197,7 @@ class GatewayTests(unittest.TestCase):
         self.assertFalse([argv for argv in commands if argv[0] == 'DreamMaker'], 'no compile with the port closed')
         self.assertEqual('start', commands[-1][0])
 
-    def test_group_wide_restart_and_update_leave_the_gateway_running(self):
+    def test_group_wide_restart_and_update_include_the_gateway(self):
         group = self.gateway_group()
         shard_group.setup(group, self.machine)
         requested = []
@@ -224,8 +222,8 @@ class GatewayTests(unittest.TestCase):
 
         for action in ('restart', 'handover', 'stage', 'update'):
             result = run(action)
-            self.assertIn('never stages', result['refused']['door'], action)
-            self.assertEqual([('gaia', action)], requested, action)
+            self.assertNotIn('door', result.get('refused') or {}, action)
+            self.assertEqual({('gaia', action), ('door', action)}, set(requested), action)
         run('restart', '--region', 'door')
         self.assertEqual([('door', 'restart')], requested, 'naming the gateway still restarts it')
 

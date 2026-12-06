@@ -279,8 +279,8 @@ def live_mainland(group, machine, revision):
     return host
 
 
-def stage_now(host, allow_gateway=False):
-    host.work('stage', host.request_stage(allow_gateway=allow_gateway)['operation'])
+def stage_now(host):
+    host.work('stage', host.request_stage()['operation'])
 
 
 class GroupLandsTests(unittest.TestCase):
@@ -3787,12 +3787,9 @@ class MainlandBuildCeilingTests(unittest.TestCase):
 
     def test_named_gateway_updates_are_capped_but_tdm_is_not(self):
         group = self.builds(kind='GATEWAY', relay_port=1740)
-        self.assertTrue(self.peer.holds_its_port())
-        with self.assertRaisesRegex(shard_group.Refused, 'never stages'):
-            self.peer.request_stage()
-        stage_now(self.peer, allow_gateway=True)
-        self.assertEqual(self.running, self.peer.staged_revision())
-        self.assertFalse(self.peer.install_staged_while_down(), 'the watchdog does not install a manually queued Gateway build')
+        self.assertTrue(self.peer.is_gateway())
+        stage_now(self.peer)
+        self.assertEqual(self.running, self.peer.staged_revision(), 'the gateway stages the mainland build, never past it')
         self.peer.do_update('named Gateway update')
         self.assertEqual(self.running, self.peer.built_revision())
         self.group['persistent'] = False
