@@ -80,6 +80,8 @@ var/global/death_legacy_test_hours = 0
 			loss = list(0, 0, 0.2, 0)
 		if ("player")
 			loss = list(0, 0.2, 0, 3)
+		if ("sacrificed") // offering_unwilling.dm: double a death at another's hands
+			loss = list(0, 0.4, 0, 6)
 		else
 			loss = list(0.1, 0, 0, 0)
 	var/times = 2 ** clamp(returns, 0, 6)
@@ -124,6 +126,8 @@ var/global/death_legacy_test_hours = 0
 			return "burned"
 		if ("player")
 			return "was killed by another person"
+		if ("sacrificed")
+			return "was offered at an altar against their will"
 	return "died of wounds"
 
 // One sentence naming what a return costs.
@@ -165,10 +169,17 @@ var/global/death_legacy_test_hours = 0
 	if (islist(before) && isnum(before["used"]))
 		record["used"] = before["used"]
 	death_legacies[account] = record
+	if (H.offered_to_god) // faith_offering.dm: a chosen reset, kept apart from a plain suicide, without the weakness
+		record["offered"] = 1
+		record["weak"] = 0
+		to_chat(H, SPAN_NOTICE("You gave everything you knew. Nothing of it remains."))
+		return
 	if (gibbed || H.died_by_own_hand || H.justice_executed) // faction_death.dm: a court's death mark wipes the character
 		to_chat(H, SPAN_WARNING("Nothing of what you knew can be recovered from this death."))
 		return
 	var/list/cause = player_activity_death_cause(H)
+	if (H.offering_sacrificed) // offering_unwilling.dm
+		cause = list("sacrificed", cause[2])
 	record["kept"] = 1
 	record["x"] = T.x
 	record["y"] = T.y

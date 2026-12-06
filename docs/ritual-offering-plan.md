@@ -1,6 +1,10 @@
 # Ritual offering: a knowledge reset for living characters
 
-Status: **plan, not built.** Written 2026-12-01 against master `4c118049`.
+Status: **all six PRs built 2026-12-06** (rite core, Offering rank, god favour, heir, unwilling offerings, memorial funerals);
+the rite is switched on in `config/offering_balance.json`. Written 2026-12-01 against master
+`4c118049`. A character's age and play time are counted from the first time
+the character is seen alive after PR 1 (`offering_seen_at`, `offering_played`),
+so older characters start their 7 days and 10 hours then.
 Val asked (2026-12-01) for ritual suicide or sacrifice, run through religion,
 as the way to remove what living characters know: a "prestige" reset. This
 document does not authorize merging, deployment, live-server work or feature

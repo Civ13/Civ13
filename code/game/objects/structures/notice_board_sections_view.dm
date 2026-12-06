@@ -1,6 +1,7 @@
 // Layout for notice_board_sections.dm: the notice board window (generic panel
-// sections). A faction's board reads top to bottom as Start Here, Notices,
-// its work orders, then Credit; a plain board is the Notices section alone.
+// sections). A faction's board reads top to bottom as Start Here, Around town
+// (the named landmarks near it), Notices, its work orders, then Credit; a plain
+// board is the Notices section alone.
 // Laid out by Fable 5.2.
 
 // One pinned post as a line of the board. A notice sealed for members shows an
@@ -106,6 +107,23 @@
 			panel_field("price", "Credits a unit (0 stops selling)", 1)), "Set price"))
 	return panel_section("Credit", notes = notes, items = items, forms = forms.len ? forms : null, empty = "Nothing is priced or held for credit.")
 
+// How many landmarks a board lists, nearest first.
+#define NOTICEBOARD_LANDMARKS_SHOWN 8
+
+// A newcomer's map in words: the named places near the board, nearest first,
+// each with how far and which way it lies from the board itself, so a notice
+// can say "meet at the Old Sawmill" and the reader finds it here.
+/// Returns the Around town section for user, or null when no landmark is near the board.
+/obj/structure/noticeboard/proc/noticeboard_landmark_section(mob/user)
+	var/list/places = list()
+	for (var/obj/structure/place_landmark/L in noticeboard_landmarks())
+		if (places.len >= NOTICEBOARD_LANDMARKS_SHOWN)
+			break
+		places += list(place_landmark_panel_item(L, src, "By this board", user, "landmark_walk")) // room_descriptions_view.dm
+	if (!places.len)
+		return null
+	return panel_section("Around town", notes = list("Named places near this board, counted from where it stands."), items = places)
+
 /// Returns the panel sections of the notice board window as user sees it.
 /obj/structure/noticeboard/proc/noticeboard_sections(mob/user)
 	var/can_handle = noticeboard_can_handle(user)
@@ -123,6 +141,9 @@
 		var/list/about = noticeboard_rulers()
 		about += noticeboard_joining(user)
 		sections += list(panel_section("Start Here", notes = about, items = welcome, empty = "The officers have not pinned a welcome yet."))
+		var/list/around = noticeboard_landmark_section(user)
+		if (around)
+			sections += list(around)
 
 	var/list/items = list()
 	for (var/obj/item/I in posts[2])
@@ -142,3 +163,5 @@
 	if (credit)
 		sections += list(credit)
 	return sections
+
+#undef NOTICEBOARD_LANDMARKS_SHOWN

@@ -103,6 +103,7 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 		"rob_repository" = list("fire", "deed", "robbed a repository"),
 		"burn_word" = list("fire", "deed", "burned the written word"),
 		"desecrate_dead" = list("grave", "victim", "desecrated the dead"),
+		"unwilling_offering" = list("severed", "victim", "offered someone against their will"), // offering_unwilling.dm
 	)
 	return acts
 

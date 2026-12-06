@@ -13,8 +13,11 @@
 // account, computer or address with them, each death is marked once (a body
 // dug up and buried again does not count twice), and deaths by the
 // character's own hand keep nothing to mark. A desecrated body can never be
-// buried or revived (body_unrevivable()). Round maps are unaffected.
+// buried (body_unburiable()) or revived (body_unrevivable()); a body offered
+// at an altar (faith_offering.dm) can't be revived but is buried like any
+// other. Round maps are unaffected.
 // The record keeps its burial in one "rites" list (valid_death_legacy_record).
+// An offered body's memorial is buried the same way (faith_memorial.dm).
 
 #define BURIAL_FACTION_DAYS 3
 #define BURIAL_DAY 864000
@@ -35,6 +38,10 @@
 // One place every revival path asks (resuscitation.dm, human.dm revive(),
 // spirit_wait.dm). Staff can still revive.
 /mob/living/human/proc/body_unrevivable()
+	return body_desecrated || offered_to_god // faith_offering.dm
+
+// Only burial asks this one (burial_refuses()): an offered body still goes into a grave.
+/mob/living/human/proc/body_unburiable()
 	return body_desecrated
 
 // Called from handle_disease() each life tick beside handle_death_weakness(): a cheap text compare.
@@ -42,6 +49,7 @@
 	if (burial_faction_seen != civilization)
 		burial_faction_seen = civilization
 		burial_faction_since = world.realtime
+	offering_tick() // faith_offering.dm
 
 /proc/burial_hash(value)
 	return istext(value) && length(value) ? copytext(md5("burial:[value]"), 1, 17) : null
@@ -120,11 +128,11 @@
 // Before a grave is filled: the earth will not take a desecrated body.
 /obj/structure/religious/grave/proc/burial_refuses()
 	for (var/mob/living/human/H in loc)
-		if (H.body_unrevivable())
+		if (H.body_unburiable())
 			return TRUE
 	for (var/obj/structure/closet/coffin/C in loc)
 		for (var/mob/living/human/H in C)
-			if (H.body_unrevivable())
+			if (H.body_unburiable())
 				return TRUE
 	return FALSE
 
@@ -167,6 +175,7 @@
 		to_chat(user, SPAN_NOTICE("You lay [H.real_name] to rest among their own."))
 		burial_tell(account, "[H.real_name] has been buried by their faction. What they knew is kept for three days.")
 		log_game("[key_name(user)] buried [H.real_name] ([account]) at ([x],[y],[z]).")
+	. += memorial_mark(user) // faith_memorial.dm: an offered body's memorial
 
 // The burial rite: clergy at a filled grave this burial marked.
 /obj/structure/religious/grave/proc/burial_rite_records(mob/living/human/user)
@@ -183,7 +192,7 @@
 			. += account
 
 /obj/structure/religious/grave/attack_hand(mob/living/human/user)
-	if (!istype(user) || !length(burial_rite_records(user)))
+	if (!istype(user) || (!length(burial_rite_records(user)) && !length(memorial_rite_bodies(user)))) // faith_memorial.dm
 		return ..()
 	if (WWinput(user, "Perform the burial rite of [user.religion] over this grave?", "Burial rite", "No", list("Yes", "No")) != "Yes")
 		return
@@ -206,6 +215,7 @@
 		.++
 		burial_tell(account, "Your last character was buried with the rites of [user.religion].")
 		log_game("[key_name(user)] performed the burial rite for [account] at ([x],[y],[z]) before [mourners] mourner\s.")
+	. += memorial_rite(user) // faith_memorial.dm
 	if (.)
 		visible_message(SPAN_NOTICE("[user] completes the burial rite over \the [src]."))
 		divine_trial_note(user, "burial", ., src) // divine_trials.dm
@@ -241,6 +251,7 @@
 		.++
 		burial_tell(account, "Your last character has been given a full funeral.")
 		log_game("A feast at ([here.x],[here.y],[here.z]) completed the funeral of [account].")
+	. += memorial_feast(here) // faith_memorial.dm
 
 #undef BURIAL_FACTION_DAYS
 #undef BURIAL_DAY

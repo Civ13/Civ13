@@ -44,6 +44,7 @@ REVIEWED = {
     'body_motion_until': 'declared var/tmp on humans (body_motion.dm), so never saved',
     'divine_challenge_until': 'declared var/tmp on humans (divine_holy_war.dm), so never saved',
     'divine_avatar_until': 'declared var/tmp on humans (divine_avatar.dm); avatars are dismissed before every save',
+    'offering_rank_read_at': 'declared var/tmp on humans (faith_offering.dm), so never saved',
     'knocked_out_at': 'declared var/tmp on teeth stacks (dentistry.dm), so never saved',
     'body_motion_started': 'declared var/tmp on humans (body_motion.dm), so never saved',
     'body_motion_watch_checked': 'declared var/tmp on humans (body_motion.dm), so never saved',

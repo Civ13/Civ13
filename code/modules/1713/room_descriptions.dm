@@ -581,6 +581,7 @@ var/global/list/region_look_around_cache = null
 // when its reader walks into a described room.
 /// Shows the description of a room this human just walked into, once per visit.
 /mob/living/human/proc/room_description_step()
+	place_landmark_step() // place_landmarks.dm
 	if (!room_description_index || !ckey || !client)
 		return
 	var/last = room_description_last_seen ? room_description_last_seen[ckey] : null
@@ -711,7 +712,7 @@ var/global/datum/topic_state/room_view/room_view_state = new
 	return room_description_for_writing(viewer)
 
 /datum/room_view/ui_actions(ui_key)
-	return list("detail", "exit", "rename_exit", "keep", "edit_mode", "set_name", "set_text", "add_detail", "edit_detail", "remove_detail", "clear")
+	return list("detail", "exit", "landmark", "name_place", "rename_exit", "keep", "edit_mode", "set_name", "set_text", "add_detail", "edit_detail", "remove_detail", "clear")
 
 /datum/room_view/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	if (user != viewer)
@@ -754,6 +755,14 @@ var/global/datum/topic_state/room_view/room_view_state = new
 			return TRUE
 		if ("exit")
 			room_description_walk_exit(viewer, value)
+			return TRUE
+		if ("landmark") // place_landmarks.dm
+			var/obj/structure/place_landmark/L = istext(value) ? locate(value) : null
+			if (istype(L) && (L in place_landmarks_near(viewer, PLACE_LANDMARK_NEARBY)))
+				place_landmark_walk(viewer, L)
+			return TRUE
+		if ("name_place")
+			place_landmark_name_here(viewer)
 			return TRUE
 	// Every change below is refused when the window showed an older layout,
 	// prompts, then rechecks the room and the right to change it, since the

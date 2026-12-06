@@ -7,6 +7,8 @@
 //   completes: units of a stack, or whole items of any other type. Nothing is
 //   taken if the build is cancelled.
 // - "hold_inputs" (optional): restricts second materials to the user's hands.
+// - "metal_parts" (optional): machine part inputs must be metal, so a drive
+//   belt has to be a drive chain (power tools such as the chainsaw).
 // - "water" (optional): units of water per product, from an open container
 //   held or at the builder's feet, or free beside running water
 //   (station_water.dm).
@@ -128,12 +130,17 @@ var/global/list/craft_need_input_names = list(
 	return null
 
 // The loose items that pay for an input which is not a stack, or null when
-// there are too few.
+// there are too few. With metal_parts, a machine part counts only when it is
+// metal.
 /// Returns amount items of item_type from candidates, or fewer if not enough exist.
-/proc/craft_need_items(item_type, amount, list/candidates)
+/proc/craft_need_items(item_type, amount, list/candidates, metal_parts = FALSE)
 	var/list/found = list()
 	for (var/obj/item/I in candidates)
 		if (istype(I, item_type))
+			if (metal_parts && istype(I, /obj/item/machine_part))
+				var/obj/item/machine_part/P = I
+				if (!P.part_is_metal())
+					continue
 			found += I
 			if (found.len >= amount)
 				return found
@@ -163,12 +170,15 @@ var/global/list/craft_need_input_names = list(
 		var/shown_name = craft_need_input_names[input_type]
 		if (!shown_name)
 			shown_name = input_type ? lowertext(initial(input_name.name)) : type_text
+		var/metal_parts = spec["metal_parts"] && ispath(input_type, /obj/item/machine_part)
+		if (metal_parts)
+			shown_name = ispath(input_type, /obj/item/machine_part/belt) ? "metal drive chain" : "metal [shown_name]"
 		// A stack pays from one pile; anything else pays whole items.
 		var/found = null
 		if (ispath(input_type, /obj/item/stack))
 			found = craft_need_stack(input_type, amount, input_candidates, paying)
 		else if (input_type)
-			found = craft_need_items(input_type, amount, input_candidates)
+			found = craft_need_items(input_type, amount, input_candidates, metal_parts)
 		var/label = "[amount] [shown_name] (held, worn or loose within reach)"
 		if (hold_inputs)
 			label = "[amount] [shown_name] ([ispath(input_type, /obj/item/stack) ? "in one stack in your hand" : "held in your hands"])"

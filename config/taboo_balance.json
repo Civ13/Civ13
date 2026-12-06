@@ -20,8 +20,8 @@
   "mutual_limit": 2,
   "stain_decay_per_day": 1,
   "deed_titles": [10, 25],
-  "act_stain": {"desecrate_dead": 20},
-  "stance_exempt": ["desecrate_dead"],
+  "act_stain": {"desecrate_dead": 20, "unwilling_offering": 20},
+  "stance_exempt": ["desecrate_dead", "unwilling_offering"],
   "hoard_max": 50,
   "titles": {}
 }

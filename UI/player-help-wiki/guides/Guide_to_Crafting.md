@@ -191,7 +191,7 @@ Pioneers, only the Blacksmith can use the anvil.
 <tr>
 <td><img src="../images/chainsaw.png"></td>
 <td><b>Chainsaw</b></td>
-<td>Made with 24 steel sheets once Power Tools is researched. Works like a hatchet, but fells trees far faster than any axe. Too bulky for a bag; carry it on your back.</td>
+<td>Made with 12 steel sheets once Power Tools is researched, plus metal <a href="Guide_to_Tool_Materials.md#machine-parts">machine parts</a>: a gear set, a shaft, 2 bushings, a spring and a drive chain, held or at your feet, with a wrench to hand. Wooden, bone, leather or cloth parts will not do. Works like a hatchet, but fells trees far faster than any axe. Too bulky for a bag; carry it on your back.</td>
 </tr>
 <tr>
 <td><img src="../images/ore_collector.png"></td>

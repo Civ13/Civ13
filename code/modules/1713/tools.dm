@@ -386,6 +386,8 @@
 	chopping_speed = 0.6
 	health = 350
 	maxhealth = 350
+	// Use the whole power tool's wear, not the hatchet head-and-handle model.
+	component_wear = FALSE
 
 /obj/item/weapon/wirecutters/boltcutters
 	name = "boltcutters"

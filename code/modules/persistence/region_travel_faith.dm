@@ -75,6 +75,8 @@
 		.["title"] = F["title"]
 	if (isnum(F["uplifted"]) && F["uplifted"] > 0)
 		.["uplifted"] = region_travel_faith_time(F["uplifted"]) // faith_worship.dm
+	if (isnum(F["insight"]) && F["insight"] > 0)
+		.["insight"] = region_travel_faith_time(F["insight"]) // faith_offering.dm: an heir's blessing
 	var/list/points = faith_points_clean(F["points"]) // faith_houses.dm
 	if (points)
 		.["points"] = points
@@ -95,6 +97,8 @@
 	F["rank"] = faith_rank_now() // faith_ranks.dm
 	if (faith_uplifted_at)
 		F["uplifted"] = faith_uplifted_at
+	if (inheritors_insight_until > world.realtime)
+		F["insight"] = inheritors_insight_until
 	if (islist(faith_points))
 		F["points"] = faith_points
 	var/list/row = faith_get(religion) // faith_registry.dm
@@ -115,6 +119,7 @@
 	religious_title = F["title"] ? F["title"] : ""
 	faith_rank = F["rank"]
 	faith_uplifted_at = F["uplifted"] ? F["uplifted"] : 0
+	inheritors_insight_until = F["insight"] ? F["insight"] : 0
 	faith_points = F["points"]
 	// A faith this land has never heard of (a lone server, or a registry not
 	// shared with the land they came from) is known from the traveller.

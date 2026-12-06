@@ -605,12 +605,16 @@ obj/structure/altar/attack_hand(mob/living/human/H as mob)
 		var/list/actions = list("Cancel", "Worshipping Session", "Conversion")
 		if (H.religious_leader && H.divine_patron && !H.faith_god_dormant() && !faith_god_of(religion)) // faith_gods.dm (hidden)
 			actions += "Seek our god"
+		if (offering_enabled()) // faith_offering.dm
+			actions += "Lead an offering"
 		var/choice = WWinput(H, "What action do you want to perform?", "[religion]'s Altar", "Cancel", actions)
 		switch(choice)
 			if ("Cancel")
 				return
 			if ("Seek our god")
 				H.faith_god_seek_here()
+			if ("Lead an offering")
+				H.offering_lead(src) // faith_offering.dm
 			if ("Worshipping Session")
 				H.faith_hold_worship(src) // faith_worship.dm
 
