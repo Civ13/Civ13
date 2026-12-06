@@ -2351,6 +2351,7 @@
 #include "code\modules\space\habitat_modules.dm"
 #include "code\modules\space\habitat_water.dm"
 #include "code\modules\space\lander.dm"
+#include "code\modules\space\lander_upkeep.dm"
 #include "code\modules\space\long_stays.dm"
 #include "code\modules\space\moon_world.dm"
 #include "code\modules\space\orbit_world.dm"

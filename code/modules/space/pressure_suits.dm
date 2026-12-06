@@ -159,6 +159,9 @@
 	return ..()
 
 /obj/structure/landed_lander/attackby(obj/item/W as obj, mob/user as mob)
+	// Legs and engine bell (lander_upkeep.dm).
+	if (lander_upkeep_attackby(W, user))
+		return
 	if (istype(W, /obj/item/pressure_tank))
 		var/obj/item/pressure_tank/A = W
 		if (A.refill_need() <= 0)

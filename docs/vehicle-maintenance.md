@@ -290,3 +290,22 @@ Art by Fable 5.2 in `vehicle_maintenance.dmi`: items `snow_chains`, `mud_tyre`, 
 - Scrubber sorbent and solar wing wear (orbit_wear.dm) are shown, with
   "Fit cartridge" and "Replace cells" jobs calling their own `attackby()`.
 - Probe: `tests/orbit_world/spacecraft_upkeep_probe.dm`.
+
+## Part 8b: landers and rockets (`space/lander_upkeep.dm`)
+
+- Landed landers gain `leg_condition` and `bell_condition` (saved). Each
+  landing wears legs 10 and bell 15; a rough landing (the flight's existing
+  `rough` flag) wears them 80 and 60. Below 25 either keeps the lander from
+  lifting off (`deorbit_refusal()` asks `upkeep_lift_refusal()`). Mend where
+  it stands: two steel sheets and a wrench brace the legs (+40), two steel
+  sheets and a welder reline the bell (+40), an engine overhaul kit makes the
+  bell like new. Nothing wears while it sits.
+- "Inspect lander" shows legs, bell, ascent propellant, power and oxygen and
+  queues the mends (`/datum/vehicle_jobs/lander`).
+- "Inspect rocket parts" on a launch stand lists the rocket sections within
+  two tiles with condition, flights and inspection, and queues the existing
+  repair (steel, overhaul kit, cloth via `rocket_chute_cloth_ok()`) and
+  inspection (a wrench) from `rocket_reuse.dm` (`/datum/vehicle_jobs/rocket`).
+  "Fix everything I can" repairs before it inspects.
+- Probe: `tests/lander_upkeep/probe.dm`. The orbit world probe's two cargo
+  rocket failures are pre-existing on master.
