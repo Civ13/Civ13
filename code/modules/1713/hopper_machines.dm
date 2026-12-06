@@ -19,6 +19,7 @@
 	name = "hopper machine"
 	icon = 'icons/obj/hopper_machines.dmi'
 	drive_draw = 2
+	drive_torque_min = 500
 	var/base_state = ""
 	var/capacity = 20 // feed the hopper holds
 	var/batch = 1 // feed worked each step

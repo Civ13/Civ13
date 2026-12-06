@@ -37,6 +37,8 @@ OTHER_STACKS = {
 }
 LOOSE_INPUTS = {
     '/obj/item/dentures/porcelain': 'code/modules/1713/dentistry.dm',
+    '/obj/item/armor_part/lames/leather': 'code/game/objects/structures/blacksmithing/armour_parts.dm',
+    '/obj/item/armor_part/lames/metal': 'code/game/objects/structures/blacksmithing/armour_parts.dm',
     '/obj/item/weapon/reagent_containers/food/snacks/animalfat':
         'code/modules/reagents/reagent_containers/food/snacks/meat.dm',
     '/obj/item/machine_part/gear': 'code/modules/materials/machine_parts.dm',
@@ -73,8 +75,8 @@ class CraftNeeds(unittest.TestCase):
         self.assertTrue(NEEDS)
         for product, need in NEEDS.items():
             self.assertIn(product, products, product)
-            self.assertTrue({'tools', 'inputs'} <= set(need) <= {'tools', 'inputs', 'water', 'hold_inputs', 'metal_parts'}, product)
-            self.assertTrue(need['tools'] or need['inputs'] or need.get('water'), product)
+            self.assertTrue({'tools', 'inputs'} <= set(need) <= {'tools', 'inputs', 'water', 'lacing', 'hold_inputs', 'metal_parts'}, product)
+            self.assertTrue(need['tools'] or need['inputs'] or need.get('water') or need.get('lacing'), product)
             if 'hold_inputs' in need:
                 self.assertIs(type(need['hold_inputs']), bool, product)
                 self.assertTrue(need['inputs'], product)
@@ -126,8 +128,10 @@ class CraftNeeds(unittest.TestCase):
         self.assertIn('found.len >= amount', items)
         self.assertIn('return null', items)
         pay = SOURCE[SOURCE.index('/proc/craft_needs_pay('):SOURCE.index('/datum/craft_guard/needs\n')]
-        self.assertIn('S.use(line["amount"])', pay)
-        self.assertIn('qdel(I)', pay)
+        self.assertIn('craft_storage_use_stack(S, line["amount"])', pay)
+        self.assertIn('craft_storage_spend(H, I)', pay)
+        storage = (ROOT / 'code/game/objects/items/stacks/craft_storage.dm').read_text()
+        self.assertIn('qdel(I)', storage[storage.index('/proc/craft_storage_spend('):])
         self.assertEqual(NEEDS['/obj/item/machine_part/bearing']['inputs'],
                          {'/obj/item/weapon/reagent_containers/food/snacks/animalfat': 1})
 
@@ -254,7 +258,7 @@ class CraftNeeds(unittest.TestCase):
         self.assertNotIn('istype(S, stack_type)', stack)
         lines = SOURCE[SOURCE.index('/proc/craft_need_lines('):SOURCE.index('/proc/craft_needs_refusal(')]
         self.assertIn('craft_need_input_names[input_type]', lines)
-        self.assertIn('[amount] [shown_name] (held, worn or loose within reach)', lines)
+        self.assertIn('[amount] [shown_name] (held, worn, or within reach or in storage beside you)', lines)
         for product, need in NEEDS.items():
             self.assertNotIn('/obj/item/stack/material/woodplank', need['inputs'], product)
 

@@ -319,6 +319,7 @@ var/global/list/brick_bench_batches = list(
 	desc = "Leather forge bellows on a timber stand. Pump them with an empty hand beside a bloomery, blast furnace or kiln: for a minute and a half, a firing started there takes a quarter less time and fuel. Set beside a treadwheel, horse gin, mill wheel or windmill, or on a line shaft, they blow on their own for as long as they are driven."
 	icon_state = "bellows"
 	drive_draw = 1
+	drive_torque_min = 300
 
 /obj/structure/furnace
 	var/tmp/bellows_until = 0 // world.time the air blast lasts to

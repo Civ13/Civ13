@@ -36,7 +36,7 @@ Africa is a land of the persistent worlds drawn after the real continent, from t
 ## Resources
 
 - **Sulphur and tin** turn up twice as often as usual.
-- **Oil:** petroleum springs on the desert ground of Africa keep flowing. Everywhere else on the continents, springs on land run dry (see [Petroleum wells](../guides/Guide_to_Resource_Extraction.md#petroleum-wells)).
+- **Oil:** the desert ground of Africa holds the most and richest oil fields of any land. A field pumped dry moves on to new ground nearby (see [Petroleum wells](../guides/Guide_to_Resource_Extraction.md#petroleum-wells)).
 - **Rubber:** every living jungle tree is a rubber tree (see [Rubber trees](../guides/Guide_to_Resource_Extraction.md#rubber-trees)).
 - **Iron** is found at the usual rate. Other ores are scarcer than usual (see [Each continent's ores](../guides/Guide_to_Resource_Extraction.md#each-continents-ores)).
 

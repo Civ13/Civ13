@@ -385,6 +385,7 @@ var/global/list/power_point_dirty_turfs
 	var/atom/previous = loc
 	. = ..()
 	if (. && loc != previous)
+		machine_rolled(src) // machine_upkeep.dm: wheels wear as they roll
 		power_point_structure_moved(previous)
 		aqueduct_fixture_moved(previous)
 		if (water_capacity)

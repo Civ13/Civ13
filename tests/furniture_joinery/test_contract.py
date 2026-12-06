@@ -67,7 +67,7 @@ class Fixture:
         self.actor=NS(deleted=False, woodwork_owner=None, civilization='f', site=self.site)
         self.actor.incapacitated=lambda:False
         self.actor.item_is_in_hands=lambda item:item is self.component
-        self.spec=DMList(SPECS['joinery: hewn chair (wooden pegs)'])
+        self.spec=DMList(SPECS['joinery: hewn table (wooden pegs)'])
         self.recipe=NS(result_type=self.spec['result_type'], req_amount=4, one_per_turf=True)
         self.stock_loc=self.actor
         self.stock=NS(deleted=False, type=self.spec['stock_type'], loc=self.actor, woodwork_owner=None, onfire=False, splitting_in_progress=False, amount=4)
@@ -209,6 +209,13 @@ class Contracts(unittest.TestCase):
         for label,change in changes.items():
             with self.subTest(label=label):
                 f=Fixture();change(f);self.assertFalse(f.valid())
+
+    def test_wooden_chairs_only_come_from_a_stool(self):
+        chair='/obj/structure/bed/chair/wood'
+        rows=[r for r in (ROOT/'config/crafting/material_recipes_global.txt').read_text().splitlines()
+              if r.startswith('RECIPE: ') and r.split(',')[2]==chair]
+        self.assertEqual([r.split(',')[1] for r in rows],['joinery: wooden chair from a stool'])
+        self.assertEqual([t for t,s in SPECS.items() if s['result_type']==chair],['joinery: wooden chair from a stool'])
 
     def test_upgrade_needs_its_base_piece_at_the_actors_feet(self):
         route=SPECS['joinery: wooden chair from a stool']

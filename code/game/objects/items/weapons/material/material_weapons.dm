@@ -20,7 +20,7 @@
 	var/drops_debris = TRUE
 	var/block_chance = 15
 
-	var/crafting_quality = 1
+	// crafting_quality is declared on /obj/item (crafting_quality.dm).
 	// Scalars persist through the native world serializer without retaining parts.
 	var/tool_head_material
 	var/tool_handle_material

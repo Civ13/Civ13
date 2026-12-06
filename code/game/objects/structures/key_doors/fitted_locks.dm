@@ -40,6 +40,7 @@
 	var/tied_by = null			// knots: who tied it last
 	var/list/known_by = null	// hidden catches: who has found it
 	var/item_type = null		// the item it comes off as
+	var/spring_wear = 0			// its spring's wear, for locks built with one (machine_upkeep.dm)
 	// Ways of defeating it that this lock refuses, for locks set up for an event
 	// or a map: any of LOCK_DEFEAT_METHODS, or "all".
 	var/list/refuses = null
@@ -442,11 +443,15 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		L.tied_by = user.real_name
 		return TRUE
 	if (L.is_combination() && !L.locked)
+		if (!lock_spring_turn(L, host, user, TRUE))
+			return FALSE
 		L.locked = TRUE
 		user.visible_message(SPAN_NOTICE("[user] spins the dial of \the [host]."), SPAN_NOTICE("You lock it and spin the dial."))
 		playsound(get_turf(host), 'sound/effects/door_lock_unlock.ogg', 50)
 		return TRUE
 	if (where != "key" && L.has_thumb_turn())
+		if (!lock_spring_turn(L, host, user, !L.locked))
+			return FALSE
 		L.locked = !L.locked
 		user.visible_message(SPAN_NOTICE("[user] turns the lock of \the [host]."), SPAN_NOTICE("You turn the lock: it is now [L.locked ? "locked" : "unlocked"]."))
 		playsound(get_turf(host), 'sound/effects/door_lock_unlock.ogg', 60)
@@ -494,6 +499,8 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 			return TRUE
 		if (!L.locked && !host_is_shut(host))
 			to_chat(user, SPAN_WARNING("Shut \the [host] first."))
+			return TRUE
+		if (!lock_spring_turn(L, host, user, !L.locked))
 			return TRUE
 		L.locked = !L.locked
 		user.visible_message(SPAN_NOTICE("[user] [L.locked ? "locks" : "unlocks"] \the [host]."), SPAN_NOTICE("You [L.locked ? "lock" : "unlock"] \the [host]."))
@@ -729,6 +736,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	F.code = L.code
 	F.combo = L.combo
 	F.key_taken = TRUE
+	machine_set_slot_wear(F, "spring", L.spring_wear)
 	if (L.refuses)
 		F.refuses = L.refuses.Copy()
 	return F
@@ -848,6 +856,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 			code = rand(100000, 999999)
 		L.code = code
 	L.combo = combo
+	L.spring_wear = machine_slot_wear(src, "spring")
 	L.locked = lock_kind == LOCK_SEAL
 	if (refuses)
 		L.refuses = refuses.Copy()

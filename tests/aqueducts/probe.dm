@@ -50,6 +50,12 @@ var/aq_runtime_error = FALSE
 	aqueduct_last_flow = -1000
 	aqueduct_flow_all()
 
+/proc/aq_has_overlay(atom/A, state)
+	for (var/O in A.overlays)
+		if (O:icon_state == state)
+			return TRUE
+	return FALSE
+
 /proc/aq_checks()
 	map.terrain_height_file = "probe"
 	map.terrain_heights_cache = new /datum/terrain_heights/aqueduct_probe
@@ -105,7 +111,12 @@ var/aq_runtime_error = FALSE
 	aq_flow()
 	aq_check(!A5.foul && !F.dirty, "the water runs clean again once the waste is gone")
 
-	aq_check(A5.overlays.len == 5, "a wet channel's water runs into the halves under its fixtures ([A5.overlays.len])")
+	aq_check(aq_has_overlay(A5, "water[NORTH]") && aq_has_overlay(A5, "water[SOUTH]"), "a wet channel's water runs into the halves under its side-on fixtures")
+	aq_check(aq_has_overlay(A5, "water_diag[NORTHEAST]"), "the wet diagonal feed is drawn when the side-on channel to the filled cistern is dry")
+	A6.set_wet(TRUE, FALSE, 3)
+	aq_check(!aq_has_overlay(A5, "water_diag[NORTHEAST]") && aq_has_overlay(A6, "water[SOUTH]"), "the wet side-on channel takes over the join without rebuilding either channel")
+	A6.set_wet(FALSE, FALSE, 0)
+	aq_check(aq_has_overlay(A5, "water_diag[NORTHEAST]"), "the diagonal water reappears immediately when the side-on channel dries")
 	qdel(C)
 	aq_check(A6.icon_state == "channel8" && !A6.overlays.len, "removing a fixture removes the channel's branch to it ([A6.icon_state])")
 

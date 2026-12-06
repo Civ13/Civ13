@@ -42,6 +42,15 @@ class CharacterSheets(unittest.TestCase):
         for needed in ("painting_unpack(packed, w * h)", "painting_max_index(plain)", "regex("):
             self.assertIn(needed, check)
 
+    def test_flavour_text_rides_on_the_sheet_filled_capped_and_encoded(self):
+        body = proc(SUMMARY, "/mob/living/human/proc/character_summary_body(")
+        self.assertIn("html_decode(shown_flavor_text())", body)  # placeholders filled, plain text
+        self.assertIn('body["flavor"] = copytext_char(flavor, 1, CHARACTER_SUMMARY_FLAVOR_MAX + 1)', body)
+        reader = proc(SUMMARY, "/proc/character_summary_for(")
+        self.assertIn('length_char(flavor) <= CHARACTER_SUMMARY_FLAVOR_MAX) ? html_encode(flavor) : null', reader)
+        self.assertIn("#undef CHARACTER_SUMMARY_FLAVOR_MAX", SUMMARY)
+        self.assertIn('istext(summary["flavor"])', GATE)
+
     def test_portrait_regexes_accept_only_codec_text(self):
         check = proc(SUMMARY, "/proc/character_summary_portrait_ok(")
         colours = re.search(r'colours = regex\(@"([^"]+)"\)', check)[1]

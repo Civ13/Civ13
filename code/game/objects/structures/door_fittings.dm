@@ -23,6 +23,7 @@
 
 /obj/structure/simple_door
 	var/door_closer = null		// one of the DOOR_CLOSER_* kinds
+	var/door_closer_wear = 0	// its spring's wear, for sprung closers (machine_upkeep.dm)
 	var/closer_delay = 50		// hydraulic closer delay in ds
 	var/door_wedge = null		// "wood" or "iron" while wedged open
 	var/inner_dir = 0			// inside face chosen at build; -1 neither, 0 work it out
@@ -216,7 +217,7 @@
 
 /// Arms the closer to shut the open door after delay (default door_close_delay). FALSE when there is no closer, or it is wedged or held open.
 /obj/structure/simple_door/proc/door_schedule_close(delay = null)
-	if (!door_closer || door_wedge || fire_link_holding || !state || QDELETED(src))
+	if (!door_closer || door_wedge || fire_link_holding || !state || QDELETED(src) || door_closer_worn_out())
 		return FALSE
 	if (isnull(delay))
 		delay = door_close_delay()
@@ -255,6 +256,8 @@
 	if (isSwitchingStates || door_doorway_blocked())
 		door_retry_close()
 		return FALSE
+	if (door_closer_has_spring())
+		door_closer_wear = machine_spring_turned(door_closer_wear)
 	Close(door_closer)
 	return TRUE
 
@@ -338,6 +341,8 @@
 		to_chat(user, SPAN_NOTICE("It has a hydraulic closer, set to shut it after [door_close_delay() / 10] seconds."))
 	else if (door_closer)
 		to_chat(user, SPAN_NOTICE("It has a [door_fitting_name(door_closer)] and shuts itself after [door_close_delay() / 10] seconds."))
+	if (door_closer_worn_out())
+		to_chat(user, SPAN_WARNING("Its closer's spring is worn out and no longer shuts it. Use a new spring on the door."))
 	if (door_wedge && state)
 		to_chat(user, SPAN_NOTICE("It is wedged open with a [door_wedge] wedge."))
 	var/obj/item/door_hold/hold = door_held()
@@ -607,6 +612,7 @@
 	if (QDELETED(src) || QDELETED(F) || door_closer || user.get_active_hand() != F || !door_workable())
 		return FALSE
 	door_closer = F.fitting_kind
+	door_closer_wear = machine_slot_wear(F, "spring")
 	user.drop_from_inventory(F)
 	qdel(F)
 	playsound(get_turf(src), 'sound/items/Screwdriver.ogg', 60, TRUE)
@@ -702,7 +708,9 @@
 	var/fitting_type = door_fitting_item_type(kind)
 	if (fitting_type)
 		var/obj/item/I = new fitting_type(get_turf(user))
+		machine_set_slot_wear(I, "spring", door_closer_wear)
 		user.put_in_hands(I)
+	door_closer_wear = 0
 	if (door_wedge)
 		pull_door_wedge(null)
 	playsound(get_turf(src), 'sound/items/Screwdriver.ogg', 60, TRUE)
@@ -745,8 +753,10 @@
 	if (door_closer)
 		var/fitting_type = door_fitting_item_type(door_closer)
 		if (fitting_type)
-			new fitting_type(T)
+			var/obj/item/I = new fitting_type(T)
+			machine_set_slot_wear(I, "spring", door_closer_wear)
 		door_closer = null
+		door_closer_wear = 0
 	if (door_wedge)
 		pull_door_wedge(null)
 	if (door_lock)

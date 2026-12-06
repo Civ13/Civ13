@@ -256,6 +256,9 @@
 	return wound > 0
 
 /obj/structure/tower_clock/attack_hand(mob/user)
+	if (machine_broken_slot(src))
+		to_chat(user, SPAN_WARNING("It will not run: a part of its train is worn out. Fit a new one first."))
+		return
 	user.visible_message(SPAN_NOTICE("[user] starts winding \the [src]."), SPAN_NOTICE("You wind the weight up on its rope."))
 	if (!do_after(user, 50, src))
 		return
@@ -297,6 +300,11 @@
 	var/hour = clock_hour()
 	if (hour != last_hour)
 		last_hour = hour
+		// machine_upkeep.dm: a worn-out part stops the train until it is replaced.
+		if (!machine_tower_clock_hour(src))
+			wound = 0
+			visible_message(SPAN_WARNING("\The [src] grinds to a stop: a part of its train is worn out."))
+			return
 		strike(hour)
 		mechanism_clock_alarm(src, alarm_hour, links, mechanism_hour24())
 

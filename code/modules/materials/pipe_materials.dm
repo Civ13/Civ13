@@ -162,6 +162,8 @@ var/global/list/pipe_pressure_cache = list()
 
 /// Returns TRUE when the pump is currently being worked by hand or a mechanical drive.
 /obj/structure/fluid_pump/hand/proc/driven()
+	if (machine_parts_stopped(src)) // machine_upkeep.dm
+		return FALSE
 	return world.time < pumped_until || mechanical_drive_factor(src) < 1
 
 /obj/structure/fluid_pump/hand/pump_step()
@@ -186,6 +188,8 @@ var/global/list/pipe_pressure_cache = list()
 		return
 	if (pumper && world.time < pumped_until)
 		to_chat(H, SPAN_WARNING("[pumper] is already working the handle."))
+		return
+	if (!machine_hand_work(src, H)) // machine_upkeep.dm
 		return
 	pumper = H
 	H.visible_message(SPAN_NOTICE("[H] starts working the handle of \the [src]."), SPAN_NOTICE("You start working the handle of \the [src]. Stay beside it to keep pumping."))
