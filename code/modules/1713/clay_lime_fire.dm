@@ -214,8 +214,7 @@ var/global/list/brick_bench_batches = list(
 
 /obj/structure/workshop_machine/brick_bench/dismantled()
 	if (lime > 0)
-		var/obj/item/stack/ore/quicklime/Q = new(get_turf(src))
-		Q.amount = lime
+		new /obj/item/stack/ore/quicklime(get_turf(src), lime)
 		lime = 0
 
 /proc/brick_bench_choices(mob/living/human/H)
@@ -477,8 +476,7 @@ var/global/list/brick_bench_batches = list(
 	stone_charge = 0
 	marble_charge = 0
 	shell_charge = 0
-	var/obj/item/stack/ore/quicklime/Q = new(get_turf(src))
-	Q.amount = burnt
+	new /obj/item/stack/ore/quicklime(get_turf(src), burnt)
 
 /obj/structure/furnace/lime_kiln/empty()
 	set category = null
