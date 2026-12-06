@@ -24,12 +24,8 @@
 // Cost: one pass over the few ILS stations per reading, a reading once per
 // tile flown and once a second while tuned.
 
-// How far out the localizer's beam reaches, in tiles along the course.
-#define ILS_LOC_RANGE 60
-// The beam's half width: this many tiles at the localizer, widening by one
-// tile for every ILS_LOC_SPREAD tiles out.
-#define ILS_LOC_HALF_WIDTH 3
-#define ILS_LOC_SPREAD 3
+// The beam's reach and width are ILS_APPROACH_* (code/__defines/aircraft.dm),
+// shared with runway approaches (aircraft_runways.dm).
 // How far out the glide path reaches from the touchdown point.
 #define ILS_GS_RANGE 40
 // A glide slope antenna this close to a localizer's centreline pairs with it.
@@ -41,10 +37,8 @@
 // Marker distances from touchdown.
 #define ILS_OUTER_MARKER 20
 #define ILS_MIDDLE_MARKER 6
-// The coupled approach hands back this many tiles before touchdown.
+// The coupled approach flares for the landing this many tiles before touchdown.
 #define ILS_MINIMUMS 3
-// The autopilot captures the localizer within this many tiles of the centreline.
-#define ILS_CAPTURE_WIDTH 6
 // Seconds between autopilot slips back toward the centreline.
 #define ILS_SLIP_INTERVAL (2 SECONDS)
 // How far a station's power reading is trusted before checking the cable again.
@@ -134,16 +128,7 @@ var/global/list/ils_stations
 // The runway number pilots know the approach by, from its landing heading.
 /// Returns the runway number text for the landing direction.
 /obj/structure/ils/localizer/proc/runway_number()
-	switch (landing_dir())
-		if (NORTH)
-			return "36"
-		if (EAST)
-			return "09"
-		if (SOUTH)
-			return "18"
-		if (WEST)
-			return "27"
-	return "00"
+	return aircraft_runway_number(landing_dir())
 
 /// Returns the approach name shown to pilots.
 /obj/structure/ils/localizer/proc/approach_name()
@@ -190,7 +175,7 @@ var/global/list/ils_stations
 
 /// Returns TRUE when the position along and across the approach is inside the localizer beam.
 /obj/structure/ils/localizer/proc/in_beam(along, cross)
-	return along >= 1 && along <= ILS_LOC_RANGE && abs(cross) <= ILS_LOC_HALF_WIDTH + along / ILS_LOC_SPREAD
+	return along >= 1 && along <= ILS_APPROACH_RANGE && abs(cross) <= ILS_APPROACH_HALF_WIDTH + along / ILS_APPROACH_SPREAD
 
 // The glide slope antenna on this localizer's course, checked every few
 // seconds: the nearest one to the centreline.
@@ -205,7 +190,7 @@ var/global/list/ils_stations
 		if (G.z != z || QDELETED(G))
 			continue
 		var/list/c = beam_coords(G.x, G.y)
-		if (c[1] < 1 || c[1] > ILS_LOC_RANGE || abs(c[2]) >= best)
+		if (c[1] < 1 || c[1] > ILS_APPROACH_RANGE || abs(c[2]) >= best)
 			continue
 		best = abs(c[2])
 		paired_gs = G
@@ -234,12 +219,16 @@ var/global/list/ils_stations
 // ---- The cockpit ----
 
 /obj/structure/vehicleparts/axis/aircraft
-	// The tuned localizer, held weakly so pulling it down never waits on planes.
-	var/tmp/datum/weakref/ils_tuned_ref = null
+	// The tuned approach (aircraft_runways.dm): a runway's own, or one wrapping
+	// a localizer station, which it holds weakly so pulling the station down
+	// never waits on planes.
+	var/tmp/datum/ils_approach/ils_tuned = null
 	// Approach mode: armed, and captured once she points down the approach.
 	var/tmp/ils_coupled = FALSE
 	var/tmp/ils_captured = FALSE
 	var/tmp/ils_gs_captured = FALSE
+	// Past minimums the autopilot flares and lands her (aircraft_autopilot.dm).
+	var/tmp/ils_flare = FALSE
 	// The height the autopilot last asked for: anything else means the pilot took over.
 	var/tmp/ils_set_target = null
 	var/tmp/ils_slip_at = 0
@@ -247,13 +236,28 @@ var/global/list/ils_stations
 	var/tmp/ils_marker = 0
 	var/tmp/ils_slow_warned = FALSE
 
-/// Returns the localizer the aircraft is tuned to, or null.
-/obj/structure/vehicleparts/axis/aircraft/proc/ils_station()
-	var/obj/structure/ils/localizer/L = ils_tuned_ref ? ils_tuned_ref.resolve() : null
-	if (!L || QDELETED(L))
-		ils_tuned_ref = null
+/// Returns the approach the aircraft is tuned to, or null once what stands behind it is gone.
+/obj/structure/vehicleparts/axis/aircraft/proc/ils_tuned_approach()
+	if (!ils_tuned)
 		return null
-	return L
+	if (!ils_tuned.exists())
+		ils_tuned = null
+		return null
+	ils_tuned.refresh()
+	return ils_tuned
+
+// Tunes an approach datum or a localizer station; null switches the receiver off.
+/// Tunes the ILS receiver to approach target, a datum or a localizer. Returns the approach tuned.
+/obj/structure/vehicleparts/axis/aircraft/proc/ils_tune(target)
+	var/datum/ils_approach/P = target
+	if (istype(target, /obj/structure/ils/localizer))
+		P = new /datum/ils_approach/localizer(target)
+	if (P && ils_tuned && P.same_as(ils_tuned))
+		return ils_tuned
+	ils_disconnect()
+	ils_tuned = istype(P) ? P : null
+	ils_marker = 0
+	return ils_tuned
 
 // The middle of the airframe, unrounded.
 /// Returns the x and y centre of the aircraft's frames, or null.
@@ -279,9 +283,15 @@ var/global/list/ils_stations
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_ground_z()
 	return airborne() ? ground_z() : flight_z()
 
-// Localizers she can tune here: powered or not, on her ground level, within
-// twice the beam's reach.
-/// Returns the localizers the aircraft can tune to.
+// The way she is flying.
+/// Returns the direction the aircraft moves in.
+/obj/structure/vehicleparts/axis/aircraft/proc/ils_heading()
+	return reverse ? OPPOSITE_DIR(dir) : dir
+
+// Approaches she can tune here: every runway in the land, and localizers on
+// her ground level within twice the beam's reach, powered or not. A runway
+// a localizer already serves is tuned by that localizer.
+/// Returns the approaches the aircraft can tune to.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_tunable()
 	. = list()
 	var/z = ils_ground_z()
@@ -289,105 +299,127 @@ var/global/list/ils_stations
 	if (!z || !c)
 		return
 	for (var/obj/structure/ils/localizer/L in ils_stations)
-		if (L.z == z && !QDELETED(L) && max(abs(L.x - c[1]), abs(L.y - c[2])) <= ILS_LOC_RANGE * 2)
-			. += L
+		if (L.z == z && !QDELETED(L) && max(abs(L.x - c[1]), abs(L.y - c[2])) <= ILS_APPROACH_RANGE * 2)
+			. += new /datum/ils_approach/localizer(L)
+	for (var/datum/ils_approach/runway/R in aircraft_runway_approaches())
+		if (R.z == z && !aircraft_runway_has_localizer(R))
+			. += R
 
 // What the cockpit instrument shows, or null when nothing is tuned.
 /// Returns a list reading of the tuned approach, with signal, deviation and distance, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_reading()
-	var/obj/structure/ils/localizer/L = ils_station()
-	if (!L)
+	var/datum/ils_approach/P = ils_tuned_approach()
+	if (!P)
 		return null
-	. = list("name" = L.approach_name(), "signal" = FALSE, "loc_dev" = 0, "gs" = FALSE, "gs_dev" = 0, "dist" = 0, "heading_ok" = FALSE, "coupled" = ils_coupled && airborne())
+	. = list("name" = P.approach_name(), "signal" = FALSE, "loc_dev" = 0, "gs" = FALSE, "gs_dev" = 0, "dist" = 0, "heading_ok" = FALSE, "coupled" = ils_coupled && airborne())
 	var/list/c = ils_centre()
-	if (!c || L.z != ils_ground_z() || !L.ils_powered())
+	if (!c || P.z != ils_ground_z() || !P.signal_ok())
 		return
-	var/list/b = L.beam_coords(c[1], c[2])
-	if (!L.in_beam(b[1], b[2]))
+	var/list/b = P.beam_coords(c[1], c[2])
+	.["along"] = b[1]
+	.["cross"] = b[2]
+	if (!P.in_beam(b[1], b[2]))
 		return
 	.["signal"] = TRUE
 	.["loc_dev"] = b[2]
 	.["dist"] = round(b[1])
-	.["heading_ok"] = (reverse ? OPPOSITE_DIR(dir) : dir) == L.landing_dir()
-	var/obj/structure/ils/glideslope/G = L.ils_glideslope()
-	if (!G || !G.ils_powered())
+	.["heading_ok"] = ils_heading() == P.landing_dir()
+	var/list/G = P.glide_point()
+	if (!G)
 		return
-	var/list/g = L.beam_coords(G.x, G.y)
+	var/list/g = P.beam_coords(G[1], G[2])
 	var/to_touchdown = b[1] - g[1]
+	.["to_touchdown"] = to_touchdown
 	if (to_touchdown < 0 || to_touchdown > ILS_GS_RANGE || abs(b[2]) > ILS_GS_HALF_WIDTH)
 		return
 	.["gs"] = TRUE
 	.["dist"] = round(to_touchdown)
-	.["gs_dev"] = altitude - ils_glide_path(G, to_touchdown)
-	.["gs_path"] = ils_glide_path(G, to_touchdown)
+	.["gs_path"] = ils_glide_path(G[3], to_touchdown)
+	.["gs_dev"] = altitude - .["gs_path"]
 
 // The glide path's height this many tiles from touchdown.
-/// Returns the glide path height at the given distance to touchdown for glideslope G.
-/obj/structure/vehicleparts/axis/aircraft/proc/ils_glide_path(obj/structure/ils/glideslope/G, to_touchdown)
-	return terrain_height_at(get_turf(G)) + max(1, round(to_touchdown / ILS_GLIDE_TILES_PER_LEVEL))
+/// Returns the glide path height at the given distance to the touchdown turf.
+/obj/structure/vehicleparts/axis/aircraft/proc/ils_glide_path(turf/touchdown, to_touchdown)
+	return terrain_height_at(touchdown) + max(1, round(to_touchdown / ILS_GLIDE_TILES_PER_LEVEL))
 
 // The tuning menu: control column verb and HUD instrument.
-/// Shows user the approach menu for tuning to a localizer.
+/// Shows user the approach menu for tuning an approach and setting the autopilot.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_menu(mob/user)
 	if (!user)
 		return
 	var/list/options = list()
 	var/list/by_name = list()
-	for (var/obj/structure/ils/localizer/L in ils_tunable())
-		var/list/c = ils_centre()
-		var/key = "[L.approach_name()] ([round(max(abs(L.x - c[1]), abs(L.y - c[2])))] tiles away)"
+	var/list/c = ils_centre()
+	var/datum/ils_approach/tuned = ils_tuned_approach()
+	for (var/datum/ils_approach/P in ils_tunable())
+		var/list/G = P.glide_point() || list(P.ox, P.oy)
+		var/key = "[P.approach_name()] ([round(max(abs(G[1] - c[1]), abs(G[2] - c[2])))] tiles away)"
 		if (by_name[key])
 			key = "[key] #[options.len + 1]"
-		by_name[key] = L
+		by_name[key] = P
 		options += key
-	var/obj/structure/ils/localizer/tuned = ils_station()
-	if (tuned && airborne() && !istype(src, /obj/structure/vehicleparts/axis/aircraft/helicopter))
-		options += (ils_coupled ? "Disconnect approach mode" : "Approach mode")
+	var/fixed_wing = !istype(src, /obj/structure/vehicleparts/axis/aircraft/helicopter)
+	if (tuned && fixed_wing)
+		options += (ils_coupled ? "Disconnect approach mode" : "Approach mode: fly to [tuned.approach_name()] and land")
 	if (tuned)
 		options += "Switch the ILS off"
+	// Runway to runway, here or lands away (aircraft_autopilot.dm).
+	if (fixed_wing)
+		options += (flight_plan ? "Cancel the flight plan" : "Flight plan")
 	// Wake the land she is bound for before setting out (edge_approach.dm).
 	if (air_edge_travel_on())
 		options += "Send word ahead"
-	if (!options.len)
-		to_chat(user, SPAN_WARNING("The ILS receiver hears no localizer in range."))
-		return
-	var/choice = WWinput(user, tuned ? "Tuned to [tuned.approach_name()]. Tune another approach, or set the autopilot to fly this one." : "Tune an ILS approach. The instrument then shows the runway's centreline and glide path.", "ILS", "Cancel", options + list("Cancel"))
+	var/choice = WWinput(user, tuned ? "Tuned to [tuned.approach_name()]. Tune another approach, set the autopilot to fly this one and land, or plan a flight." : "Tune an approach: every runway in the land, and any ILS localizer in range. The instrument then shows its centreline and glide path.", "ILS", "Cancel", options + list("Cancel"))
 	if (!choice || choice == "Cancel" || QDELETED(src) || driver != user)
 		return
+	if (findtext(choice, "Approach mode: ") == 1)
+		ils_couple(user)
+		return
 	switch (choice)
-		if ("Approach mode")
-			ils_couple(user)
 		if ("Disconnect approach mode")
+			flight_plan_clear()
 			ils_disconnect("You disconnect approach mode.")
+		if ("Flight plan")
+			flight_plan_menu(user)
+		if ("Cancel the flight plan")
+			flight_plan_clear("You cancel the flight plan.")
 		if ("Send word ahead")
 			edge_call_ahead(user, air_call_ahead_places(), "Send word ahead")
 		if ("Switch the ILS off")
-			ils_disconnect()
-			ils_tuned_ref = null
+			flight_plan_clear()
+			ils_tune(null)
 			to_chat(user, SPAN_NOTICE("You switch the ILS receiver off."))
 		else
-			var/obj/structure/ils/localizer/L = by_name[choice]
-			if (!L || QDELETED(L))
+			var/datum/ils_approach/P = by_name[choice]
+			if (!P || !P.exists())
 				return
-			if (L != tuned)
-				ils_disconnect()
-				ils_tuned_ref = WEAKREF(L)
-				ils_marker = 0
+			ils_tune(P)
 			var/list/R = ils_reading()
-			to_chat(user, SPAN_NOTICE("You tune [L.approach_name()]: land heading [ils_dir_name(L.landing_dir())]. [R && R["signal"] ? (R["gs"] ? "Localizer and glide slope received." : "Localizer received.") : "No signal here yet: fly into the beam over the approach."]"))
+			to_chat(user, SPAN_NOTICE("You tune [P.approach_name()]: land heading [ils_dir_name(P.landing_dir())]. [R && R["signal"] ? (R["gs"] ? "Course and glide path received." : "Course received.") : "No signal here yet: fly into the beam over the approach, or set approach mode to fly there."]"))
 
-/// Couples the aircraft to the approach for user if the signal is received. Returns TRUE on success.
+// Approach mode: the autopilot flies her to the approach from anywhere in the
+// land, captures it, follows the glide path and lands (aircraft_autopilot.dm).
+/// Couples the autopilot to the tuned approach for user. Returns TRUE on success.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_couple(mob/user)
-	var/list/R = ils_reading()
-	if (!R || !R["signal"])
-		to_chat(user, SPAN_WARNING("Approach mode needs the localizer's signal. Fly into the beam over the approach first."))
+	var/datum/ils_approach/P = ils_tuned_approach()
+	if (!P || P.z != ils_ground_z() || !P.signal_ok())
+		to_chat(user, SPAN_WARNING("Approach mode needs a signal: tune an approach in this land, and its localizer must be lit."))
+		return FALSE
+	if (!airborne())
+		to_chat(user, SPAN_WARNING("Approach mode flies her once she is in the air. Take off first."))
+		return FALSE
+	if (istype(src, /obj/structure/vehicleparts/axis/aircraft/helicopter))
 		return FALSE
 	ils_coupled = TRUE
 	ils_captured = FALSE
 	ils_gs_captured = FALSE
+	ils_flare = FALSE
 	ils_set_target = null
 	ils_slow_warned = FALSE
-	to_chat(user, SPAN_NOTICE("Approach mode armed for [R["name"]]. [R["heading_ok"] ? "" : "Turn to head [ils_dir_name(ils_station().landing_dir())] to capture the localizer. "]Keep the throttle at gear [landing_gear] or lower for the landing; Climb, Descend or a turn off the approach disconnects it."))
+	autopilot_engaged()
+	var/list/R = ils_reading()
+	var/in_beam = R && R["signal"] && R["heading_ok"]
+	to_chat(user, SPAN_NOTICE("Approach mode armed for [P.approach_name()]. [in_beam ? "The autopilot captures it, follows the glide path down and lands." : "The autopilot flies her round to the approach, then down the glide path to land."] Climb, Descend or a turn of your own takes the controls back."))
 	return TRUE
 
 /// Uncouples the approach, telling the pilot the given text.
@@ -397,54 +429,80 @@ var/global/list/ils_stations
 	ils_coupled = FALSE
 	ils_captured = FALSE
 	ils_gs_captured = FALSE
+	ils_flare = FALSE
 	ils_set_target = null
 	if (text)
 		pilot_message(SPAN_WARNING(text))
 
-// After each tile flown: the coupled approach follows the glide path. Runs
-// before her altitude moves toward its target for the tile.
-/// Updates the approach after each move, including markers and coupling.
+// After each tile flown: the coupled approach steers, holds the glide path
+// and lands. Runs before her altitude moves toward its target for the tile.
+/// Updates the approach after each move, including markers, the autopilot and coupling.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_after_move()
-	if (!ils_tuned_ref)
+	// A flight plan's legs over the land (aircraft_autopilot.dm).
+	if (flight_plan && !ils_coupled)
+		flight_plan_step()
+	if (!ils_tuned)
 		return
 	var/list/R = ils_reading()
 	ils_markers(R)
-	if (ils_coupled)
-		ils_fly_vertical(R)
+	if (!ils_coupled)
+		return
+	if (autopilot_overridden())
+		return
+	if (ils_flare)
+		ils_flare_step(R)
+		return
+	if (!ils_captured)
+		autopilot_position(R)
+		return
+	ils_fly_vertical(R)
 
 // Once a second in the air (flight_watch_tick): markers, and the coupled
-// approach's capture, course slips and hand-back.
+// approach's capture, course slips and the flare at minimums.
 /// Runs the approach watch each tick.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_watch_tick()
 	// What lies ahead over the edge of the land (aircraft_edge_approach.dm).
 	air_approach_tick()
+	// A flight plan held at an edge it cannot cross (aircraft_autopilot.dm).
+	flight_plan_tick()
 	// The cockpit reading can clear a removed station before this watch runs.
-	if (!ils_coupled)
+	if (!ils_coupled || autopilot_overridden())
+		return
+	var/datum/ils_approach/P = ils_tuned_approach()
+	if (!P || !P.signal_ok() || P.z != ils_ground_z())
+		flight_plan_clear()
+		ils_disconnect("Approach mode disconnects: the approach's signal is lost.")
+		return
+	if (ils_set_target != null && target_altitude != ils_set_target)
+		flight_plan_clear()
+		ils_disconnect("Approach mode disconnects: you took the controls.")
+		return
+	if (ils_flare)
 		return
 	var/list/R = ils_reading()
-	if (!R || !R["signal"])
-		ils_disconnect("Approach mode disconnects: the localizer's signal is lost.")
-		return
 	if (!ils_captured)
-		if (R["heading_ok"] && abs(R["loc_dev"]) <= ILS_CAPTURE_WIDTH)
+		if (R["signal"] && R["heading_ok"] && abs(R["loc_dev"]) <= ILS_CAPTURE_WIDTH && R["dist"] > ILS_MINIMUMS)
 			ils_captured = TRUE
 			pilot_message(SPAN_NOTICE("Localizer captured: the autopilot flies [R["name"]]."))
 		return
-	if (!R["heading_ok"])
-		ils_disconnect("Approach mode disconnects: you turned off the approach.")
+	if (!R["signal"] || !R["heading_ok"])
+		// Blown off the approach: the autopilot flies her round to it again.
+		ils_captured = FALSE
+		ils_gs_captured = FALSE
+		pilot_message(SPAN_WARNING("Off the approach: the autopilot brings her round to [R["name"]] again."))
 		return
-	if (ils_set_target != null && target_altitude != ils_set_target)
-		ils_disconnect("Approach mode disconnects: you took the controls.")
-		return
-	if (R["gs"] && R["dist"] <= ILS_MINIMUMS)
-		ils_disconnect("Minimums: approach mode hands back. [currentspeed <= landing_gear ? "Press Descend to land" : "Slow to gear [landing_gear] and press Descend to land"], or Climb to go around.")
+	// With a glide path she flares at minimums; on the course alone, once she is over the runway.
+	if (R["gs"] ? R["dist"] <= ILS_MINIMUMS : runway_share(ground_z()) >= 0.5)
+		ils_flare_begin()
 		return
 	if (!R["gs"] && R["dist"] <= ILS_MINIMUMS + 2)
-		ils_disconnect("Approach mode hands back near the runway: descend and land by sight, or Climb to go around.")
+		ils_disconnect("Approach mode hands back at the end of the course: land by sight, or Climb to go around.")
+		flight_plan_clear()
 		return
 	if (!ils_slow_warned && R["dist"] <= ILS_OUTER_MARKER && currentspeed > landing_gear)
 		ils_slow_warned = TRUE
-		pilot_message(SPAN_WARNING("Too fast for the landing: slow to gear [landing_gear] before the runway."))
+		autopilot_set_gear(landing_gear)
+		pilot_message(SPAN_NOTICE("The autopilot throttles back to gear [landing_gear] for the landing."))
 	if (abs(R["loc_dev"]) >= 1 && world.time >= ils_slip_at)
 		ils_slip_at = world.time + ILS_SLIP_INTERVAL
 		ils_slip(R["loc_dev"] > 0 ? -1 : 1)
@@ -453,10 +511,10 @@ var/global/list/ils_stations
 // to her right, -1 to her left (looking the way she lands).
 /// Slips the aircraft sideways toward side to follow the localizer. Returns TRUE when it moved.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_slip(side)
-	var/obj/structure/ils/localizer/L = ils_station()
-	if (!L)
+	var/datum/ils_approach/P = ils_tuned_approach()
+	if (!P)
 		return FALSE
-	var/d = L.landing_dir()
+	var/d = P.landing_dir()
 	var/dx = 0
 	var/dy = 0
 	switch (d)
@@ -490,7 +548,8 @@ var/global/list/ils_stations
 		return
 	if (ils_set_target != null && target_altitude != ils_set_target)
 		return
-	var/path = R["gs_path"]
+	// Never into what stands on the approach ahead.
+	var/path = max(R["gs_path"], highest_ground_ahead(ils_heading()) + 1)
 	if (!ils_gs_captured)
 		if (altitude > path + 1)
 			// Above the glide path: down to meet it.
@@ -533,9 +592,6 @@ var/global/list/ils_stations
 	if (A)
 		A.ils_menu(usr)
 
-#undef ILS_LOC_RANGE
-#undef ILS_LOC_HALF_WIDTH
-#undef ILS_LOC_SPREAD
 #undef ILS_GS_RANGE
 #undef ILS_GS_PAIR_OFFSET
 #undef ILS_GLIDE_TILES_PER_LEVEL
@@ -543,6 +599,5 @@ var/global/list/ils_stations
 #undef ILS_OUTER_MARKER
 #undef ILS_MIDDLE_MARKER
 #undef ILS_MINIMUMS
-#undef ILS_CAPTURE_WIDTH
 #undef ILS_SLIP_INTERVAL
 #undef ILS_POWER_CACHE
