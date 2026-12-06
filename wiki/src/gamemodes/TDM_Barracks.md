@@ -69,3 +69,28 @@ Cars and planes left empty and still for ten minutes are cleared away.
 The annex also has the Red and Blue conference rooms, a briefing room and a coordinators' office for faction events. The faction doors open only for members of that faction on the **faction roster**, for event coordinators and for admins. Coordinators and admins keep the roster on the board in the briefing room.
 
 Each faction reads its own **orders board**, and the **event programme** in the briefing room is open to everyone. Coordinators and admins write the boards.
+
+## Safe rooms
+
+Above the annex is a corridor of safe rooms where you can keep gear between visits. Take the **Safe rooms** stairs at the west end of the annex hallway.
+
+1. Pick an empty room. Its panel by the door shows a "For rent" sign. Click the panel and choose **Claim it**. You can have one room at a time.
+2. Drop anything you want to keep in the room, on the floor, the rack or the table. Whatever you left in your room last time comes back where you left it, whichever room you claim.
+3. Your room stays open while you are connected to the Barracks and is saved every couple of minutes. When you leave the server, including when you join a battle, it is saved and emptied, and anyone inside steps back into the corridor.
+4. To close it yourself, use **Safe Room** in the **Barracks** tab (or click its panel) and choose **Unload the room**.
+
+Not everything can be kept. Weapons, ammunition, magazines and attachments, clothing, bags (with what is in them), melee weapons and tools, and common materials are kept. Anything else is cleared away when the room unloads, and you are told how many things were lost. A room keeps up to 64 things, not counting what is inside bags.
+
+### Your party
+
+Only you and the players in your party can enter your room. Use **Safe Room** and choose **Invite to party** to ask a player; they join once they accept. A party holds up to 8 players and is kept with your room. **Remove from party** takes someone out and walks them out of the room. To leave someone else's party, use **Safe Room** while you have no room of your own.
+
+Only the owner can pick up or move what is in a room. Guests keep what they carry.
+
+### Trading
+
+Stand in your room with a guest, use **Safe Room** and choose **Trade with someone here**. Each side adds things to the trade window: you from your room or your hands, your guest from their hands. Both press **Accept** to finish. Any change takes back both acceptances. What you give goes to your guest's hands or bag (or the corridor if they have no room). What you get stays in your room.
+
+### No fighting
+
+Nobody can be hurt in the safe rooms or their corridor. Punching, grabbing, shoving and weapon swings at other players do nothing there.
