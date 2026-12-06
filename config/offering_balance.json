@@ -8,5 +8,9 @@
 	"hurt_minutes": 5,
 	"vigil_seconds": 60,
 	"max_rank": 5,
-	"rank_bonus": 0.04
+	"rank_bonus": 0.04,
+	"heir_days": 7,
+	"heir_mult": 1.5,
+	"heir_hours": 5,
+	"heir_cooldown_days": 14
 }
