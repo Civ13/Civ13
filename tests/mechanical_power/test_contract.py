@@ -275,6 +275,8 @@ class MechanicalPower(unittest.TestCase):
             T + 'gear_box': ('/material/wood/', 8, 'watermills', {GEAR: 2, SHAFT: 1}),
             T + 'line_shaft/iron': ('/material/iron/', 3, 'machined_tools', {BEARING: 1}),
             T + 'rope_drive': ('/material/iron/', 4, 'machined_tools', {BEARING: 1, '/obj/item/stack/material/rope': 2}),
+            T + 'line_shaft/steel': ('/material/steel/', 3, 'factories', {BEARING: 1}),
+            BASE + '/belt_pulley': ('/material/iron/', 6, 'machined_tools', {SHAFT: 1, BEARING: 1, BELT: 1}),
         }
         for path, (material, count, node, parts) in want.items():
             self.assertEqual(len(rows.get(path, [])), 1, path)
@@ -283,6 +285,7 @@ class MechanicalPower(unittest.TestCase):
             self.assertEqual(NEEDS[path], {'tools': [], 'inputs': parts}, path)
         self.assertIn('#define TRANSMISSION_WOOD_RUN 8', TRANSMISSION)
         self.assertIn('#define TRANSMISSION_IRON_RUN 16', TRANSMISSION)
+        self.assertIn('#define TRANSMISSION_STEEL_RUN 24', TRANSMISSION)
         self.assertIn('code\\modules\\1713\\transmission.dm', DME)
 
     def test_hopper_machines_recipes_parts_and_step(self):
@@ -374,6 +377,61 @@ class MechanicalPower(unittest.TestCase):
         self.assertIn('W.wind_speed() >= 4', proc_body(SOURCE, '/proc/mechanical_drive_load(atom/A, update_source_icons = TRUE)'))
         mechanisms = (ROOT / 'code/modules/1713/mechanisms.dm').read_text(encoding='utf-8')
         self.assertIn('return M.set_braked(isnull(state) ? !M.braked : state)', mechanisms)
+
+    def test_engine_torque_curve_and_belt_pulley(self):
+        engines = (ROOT / 'code/modules/1713/machinery/engines/engines.dm').read_text(encoding='utf-8')
+        curve = proc_body(engines, '/obj/structure/engine/proc/engine_torque(rpm, power = null)')
+        self.assertIn('var/rated = 9549 * power / rated_rpm', curve)
+        self.assertIn('var/peak = rated * torque_rise', curve)
+        self.assertIn('return round(engine_peak_torque(power) * max(1, rated_rpm / LINE_SHAFT_RPM) * BELT_EFFICIENCY)', engines)
+        self.assertIn('powerused += shaft_draw', engines)
+        self.assertNotIn('var/torque = 0', engines)
+        for path in ('code/modules/1713/machinery/engines/internal_combustion.dm', 'code/modules/1713/machinery/engines/external_combustion.dm',
+                     'code/modules/1713/machinery/modular_vehicles/traction_engine.dm', 'code/modules/space/surface_rovers.dm',
+                     'code/modules/1713/extraction/vehicle_codec.dm'):
+            text = (ROOT / path).read_text(encoding='utf-8')
+            self.assertNotRegex(text, r'\n\ttorque = |"torque"', path)
+        pulley = TRANSMISSION[TRANSMISSION.index('/obj/structure/workshop_machine/mover/belt_pulley\n'):]
+        self.assertIn('E.belt_power_available()', pulley)
+        self.assertIn('return E ? E.engine_shaft_torque(E.belt_power_available()) : 0', pulley)
+        self.assertIn('B.bill_engine(draw, capacity)', proc_body(SOURCE, '/proc/mechanical_drive_load(atom/A, update_source_icons = TRUE)'))
+
+    def test_dynamo_motor_pump_and_press(self):
+        rows = recipe_rows()
+        electric = (ROOT / 'code/modules/1713/shaft_electric.dm').read_text(encoding='utf-8')
+        for path, amount, inputs in (
+            ('/obj/structure/civ_generator/dynamo', 12, {SHAFT: 1, BEARING: 2, BELT: 1, '/obj/item/stack/material/copper': 4}),
+            (BASE + '/electric_motor', 10, {SHAFT: 1, BEARING: 2, '/obj/item/stack/material/copper': 4}),
+        ):
+            self.assertEqual(len(rows.get(path, [])), 1, path)
+            self.assertEqual((rows[path][0][0], float(rows[path][0][3]), rows[path][0][8]), ('/material/iron/', amount, '105'), path)
+            self.assertIn('"%s" = "electricity"' % path, NODES)
+            self.assertEqual(NEEDS[path], {'tools': [], 'inputs': inputs}, path)
+        # the dynamo is a driven machine only while switched on, and pays for what it makes
+        self.assertIn('drive_draw = enabled ? field : 0', electric)
+        self.assertIn('shaft_output = round(field * MECHANICAL_KW_PER_STRENGTH * share * DYNAMO_EFFICIENCY, 0.1)', electric)
+        self.assertIn('var/list/load = mechanical_drive_load(src) // a real step', electric)
+        self.assertIn('#define DYNAMO_REFRESH 600', electric)
+        # the motor reserves its rating from the cable when the drive asks
+        self.assertIn('if (!draw_cable_power())', electric)
+        self.assertIn('round(9549 * rating * ELECTRIC_MOTOR_TORQUE_RISE * ELECTRIC_MOTOR_EFFICIENCY / LINE_SHAFT_RPM)', electric)
+        self.assertIn('code\\modules\\1713\\shaft_electric.dm', DME)
+        pumps = (ROOT / 'code/modules/1713/flood_pumps.dm').read_text(encoding='utf-8')
+        self.assertIn('if (wind <= 0 && anchored && mechanical_drive_factor(src) < 1)', pumps)
+        slots = (ROOT / 'code/modules/materials/machine_slots.dm').read_text(encoding='utf-8')
+        self.assertIn('time = max(5, round(time * mechanical_drive_factor(S)))', slots)
+        self.assertIn('/obj/structure/printingpress\n\tdrive_draw = 1\n\tdrive_torque_min = 200\n', (ROOT / 'code/modules/1713/production.dm').read_text(encoding='utf-8'))
+
+    def test_vehicle_pull_follows_torque(self):
+        engines = (ROOT / 'code/modules/1713/machinery/engines/engines.dm').read_text(encoding='utf-8')
+        self.assertIn('return round(maxpower * VEHICLE_PULL_FACTOR * torque_rise / VEHICLE_PULL_TORQUE_BASE)', engines)
+        axis = (ROOT / 'code/modules/1713/machinery/modular_vehicles/axis.dm').read_text(encoding='utf-8')
+        self.assertIn('engine_load_refusal(weight, engine_pull_power())', axis)
+        self.assertIn('return E ? E.vehicle_pull_power() : 0', axis)
+        twin = (ROOT / 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_twin.dm').read_text(encoding='utf-8')
+        self.assertIn('/obj/structure/vehicleparts/axis/aircraft/engine_pull_power(obj/structure/engine/E = engine)\n\treturn E ? E.maxpower * 2 : 0', twin)
+        self.assertIn('S.axis ? S.axis.engine_pull_power(S.engine) : S.engine.vehicle_pull_power()', (ROOT / 'code/modules/craft/vehicle_checks.dm').read_text(encoding='utf-8'))
+        self.assertIn('min(maxpower, engine_pull_power())', (ROOT / 'code/modules/craft/vehicle_assembly.dm').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

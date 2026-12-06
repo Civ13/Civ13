@@ -615,7 +615,7 @@
 /datum/reagent/drink/fat_oil
 	name = "Fat Oil"
 	id = "fat_oil"
-	description = "A thick and smelling oil. Good for seasoning and lamps."
+	description = "Rendered animal fat (tallow), boiled clean of meat and water so it keeps without spoiling. Good for seasoning, lamps, candles, soap and grease."
 	taste_description = "greasy"
 	color = "#9B7653"
 

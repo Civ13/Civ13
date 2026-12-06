@@ -437,6 +437,11 @@ RECIPE: /material/leather/,blue metal samurai armor,/obj/item/clothing/suit/armo
 RECIPE: /material/leather/,black metal samurai armor,/obj/item/clothing/suit/armor/samurai/warrior/black,1,130,0,1,armor,0,16,21,8,null
 RECIPE: /material/leather/,kote bracer gauntlets,/obj/item/clothing/gloves/gauntlets/kote,1,130,0,1,armor,0,16,21,8,null
 RECIPE: /material/leather/,tsuranuki shinguard boots,/obj/item/clothing/shoes/tsuranuki,1,130,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,early chainmail,/obj/item/clothing/suit/armor/ancient/chainmail,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,chainmail,/obj/item/clothing/suit/armor/medieval/chainmail,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,hauberk,/obj/item/clothing/suit/armor/medieval/hauberk,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,emirate armor,/obj/item/clothing/suit/armor/medieval/emirate,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,mail coif,/obj/item/clothing/head/helmet/medieval/coif,1,150,0,1,armor,0,16,21,8,null
 
 RECIPE: /material/leather/,khepresh war crown,/obj/item/clothing/head/helmet/khepresh,2,90,0,1,armor,0,16,22,8,null
 
@@ -1639,6 +1644,7 @@ RECIPE: /material/bronze/,water tap,/obj/structure/sink/aqueduct_fountain/tap,2,
 RECIPE: /material/stone/,sundial,/obj/structure/sundial,3,100,1,1,construction,0,0,0,8,null
 RECIPE: /material/clay/,water clock,/obj/structure/water_clock,4,120,1,1,construction,0,0,0,8,null
 RECIPE: /material/glass/,hourglass,/obj/item/hourglass,1,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/glass/,terrarium,/obj/structure/frog_terrarium,4,120,1,1,tools,0,0,0,8,null
 RECIPE: /material/iron/,strike-a-light pouch,/obj/item/clothing/accessory/storage/belt_pouch/fire_pouch/strike_a_light,1,40,0,1,none,0,0,0,8,null
 RECIPE: /material/iron/,chatelaine,/obj/item/clothing/accessory/storage/chatelaine,2,60,0,1,none,0,0,0,8,null
 RECIPE: /material/iron/,tower clock,/obj/structure/tower_clock,15,300,1,1,construction,0,0,0,8,null
@@ -2211,6 +2217,7 @@ RECIPE: /material/tin/,beer can,/obj/item/weapon/reagent_containers/food/drinks/
 RECIPE: /material/copper/,copper lamp,/obj/item/flashlight/lantern/copper,3,55,0,1,none,0,0,0,8,null
 RECIPE: /material/copper/,small copper pot,/obj/item/weapon/reagent_containers/glass/small_pot/copper_small,3,90,0,1,none,0,0,0,8,null
 RECIPE: /material/copper/,large copper pot,/obj/item/weapon/reagent_containers/glass/small_pot/copper_large,5,120,0,1,none,0,0,0,8,null
+RECIPE: /material/copper/,rendering kettle,/obj/structure/reagent_dispensers/rendering_kettle,10,200,1,1,production,0,0,0,8,null
 RECIPE: /material/copper/,trombone,/obj/item/trombone,6,155,0,1,none,83,0,0,8,null
 RECIPE: /material/copper/,handbell,/obj/item/weapon/handbell,2,50,0,1,none,40,0,0,8,null
 
@@ -2443,11 +2450,24 @@ RECIPE: /material/steel/,petroleum refinery,/obj/structure/refinery,22,230,1,1,p
 RECIPE: /material/steel/,coal liquefaction plant,/obj/structure/coal_liquefaction,30,300,1,1,production,110,0,0,8,null
 RECIPE: /material/steel/,biofuel refinery,/obj/structure/refinery/biofuel,18,200,1,1,production,115,0,0,8,null
 RECIPE: /material/steel/,offshore survey kit,/obj/item/weapon/offshore_survey_kit,2,80,0,1,production,90,0,0,8,null
+RECIPE: /material/steel/,rotary drilling rig,/obj/structure/oil_derrick/rotary,20,300,1,1,production,90,0,0,8,null
+RECIPE: /material/steel/,pump jack,/obj/structure/oilwell/pump_jack,15,270,1,1,production,90,0,0,8,null
+RECIPE: /material/iron/,prospector's kit,/obj/item/weapon/prospector_kit,2,80,0,1,production,90,0,0,8,null
+RECIPE: /material/steel/,seismic survey set,/obj/item/weapon/seismic_survey_set,3,120,0,1,production,90,0,0,8,null
 RECIPE: /material/steel/,offshore platform kit,/obj/item/weapon/bridge_span/offshore,24,220,0,1,production,110,0,0,8,null
 RECIPE: /material/steel/,offshore oil tank,/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore,12,120,0,1,production,100,0,0,8,null
 RECIPE: /material/steel/,offshore drilling rig,/obj/structure/oilwell/offshore,45,400,1,1,production,120,0,0,8,null
 
 RECIPE: /material/steel/,steam engine,/obj/structure/engine/external/steam,15,250,1,1,production,95,0,0,8,null
+RECIPE: /material/iron/,fire-tube boiler,/obj/structure/steam_boiler,20,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,water-tube boiler,/obj/structure/steam_boiler/water_tube,20,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,steam condenser,/obj/structure/steam_condenser,10,200,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,turbo-alternator,/obj/structure/civ_generator/steam_turbine,25,300,1,1,production,105,0,0,8,null
+RECIPE: /material/steel/,steam turbine,/obj/structure/workshop_machine/mover/steam_turbine,20,300,1,1,production,0,0,0,8,null
+RECIPE: /material/concrete/,cooling tower,/obj/structure/steam_condenser/cooling_tower,30,400,1,1,none,0,0,0,8,null
+RECIPE: /material/iron/,boiler firebox,/obj/structure/heatsource/boiler_firebox,20,200,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,geothermal well head,/obj/structure/geothermal_well,15,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,supercritical boiler,/obj/structure/steam_boiler/supercritical,30,400,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,conveyor belt,/obj/item/conveyor_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,conveyor switch,/obj/item/conveyor_switch_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,factory belt,/obj/item/factory_belt_assembly,4,150,1,1,production,95,0,0,8,null
@@ -2684,6 +2704,7 @@ RECIPE: /material/wood/soft/,hand spindle,/obj/item/rope_spindle,1,30,0,1,econom
 RECIPE: /material/wood/soft/,hand ropewalk,/obj/structure/ropewalk,12,200,1,1,economy & production,19,0,0,8,null
 RECIPE: /material/wood/soft/,compost bin,/obj/structure/compost,10,150,1,1,economy & production,35,0,0,8,null
 RECIPE: /material/wood/soft/,oil well,/obj/structure/oilwell,40,270,1,1,economy & production,105,0,0,8,null
+RECIPE: /material/wood/soft/,cable-tool derrick,/obj/structure/oil_derrick,30,270,1,1,economy & production,105,0,0,8,null
 RECIPE: /material/wood/soft/,oil deposit,/obj/structure/oil_deposits,6,100,1,1,economy & production,105,0,0,8,null
 RECIPE: /material/wood/soft/,gunsmithing bench,/obj/structure/gunbench,13,180,1,1,economy & production,118,0,0,8,null
 RECIPE: /material/wood/soft/,ethanol distillery,/obj/structure/distillery,15,180,1,1,economy & production,45,0,0,8,null
@@ -2717,6 +2738,8 @@ RECIPE: /material/iron/,power loom,/obj/structure/workshop_machine/hopper/power_
 RECIPE: /material/wood/,counterweight drum,/obj/structure/workshop_machine/mover/counterweight,10,200,1,1,economy & production,90,0,0,8,null
 RECIPE: /material/iron/,iron line shaft,/obj/structure/workshop_machine/transmission/line_shaft/iron,3,80,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,rope drive wheel,/obj/structure/workshop_machine/transmission/rope_drive,4,150,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,belt pulley,/obj/structure/workshop_machine/mover/belt_pulley,6,150,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/steel/,steel line shaft,/obj/structure/workshop_machine/transmission/line_shaft/steel,3,80,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,treadwheel crane,/obj/structure/workshop_machine/shear_legs/crane,16,200,1,1,economy & production,70,0,0,8,null
 RECIPE: /material/iron/,steam crane,/obj/structure/workshop_machine/shear_legs/crane/steam,20,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/steel/,tower crane,/obj/structure/workshop_machine/shear_legs/crane/steam/tower,30,300,1,1,economy & production,0,0,0,8,null
@@ -2920,6 +2943,8 @@ RECIPE: /material/wood/,produce basket,/obj/item/weapon/storage/produce_basket,5
 
 RECIPE: /material/wood/soft/,fishing cage,/obj/structure/fishing_cage,12,200,1,1,tools,12,0,12,8,null
 RECIPE: /material/wood/soft/,fish pen,/obj/structure/fish_pen,10,200,1,1,tools,12,0,12,8,null
+RECIPE: /material/wood/soft/,snake hook,/obj/item/weapon/snake_hook,2,60,0,1,tools,0,0,0,8,null
+RECIPE: /material/wood/soft/,snake box,/obj/structure/snake_box,8,200,1,1,tools,0,0,0,8,null
 RECIPE: /material/wood/soft/,log hive,/obj/structure/kept_hive,6,200,1,1,tools,0,0,0,8,null
 RECIPE: /material/wood/soft/,frame hive,/obj/structure/beehive,8,240,1,1,tools,0,0,0,8,null
 RECIPE: /material/wood/soft/,hive frame,/obj/item/honey_frame,1,30,0,1,tools,0,0,0,8,null
@@ -3364,6 +3389,7 @@ RECIPE: /material/iron/,handcuffs,/obj/item/weapon/handcuffs,1,50,0,1,tools,0,61
 //*********************| IRON FURNITURE, DECORATION & RELIGION |**************************
 
 RECIPE: /material/iron/,cooking pot,/obj/structure/pot,8,180,1,1,production,33,0,0,8,null
+RECIPE: /material/iron/,rendering kettle,/obj/structure/reagent_dispensers/rendering_kettle,10,200,1,1,production,33,0,0,8,null
 RECIPE: /material/iron/,oven,/obj/structure/oven,8,150,1,1,production,45,0,0,8,null
 RECIPE: /material/iron/,grill,/obj/structure/oven/grill,8,150,1,1,production,150,0,0,8,null
 RECIPE: /material/steel/,electric stove,/obj/structure/oven/stove,8,150,1,1,production,115,0,0,8,null
@@ -3671,6 +3697,8 @@ RECIPE: /material/copper/,copper pipe,/obj/structure/fluid_pipe/plain,1,40,1,1,p
 RECIPE: /material/copper/,copper tank,/obj/structure/fluid_tank/plain,10,150,1,1,plumbing,0,0,0,8,copper
 RECIPE: /material/wood/,utility pole,/obj/structure/power_point/pole,6,100,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,waterwheel generator,/obj/structure/civ_generator/waterwheel,15,200,1,1,none,105,0,0,8,null
+RECIPE: /material/iron/,dynamo,/obj/structure/civ_generator/dynamo,12,200,1,1,none,105,0,0,8,null
+RECIPE: /material/iron/,electric motor,/obj/structure/workshop_machine/mover/electric_motor,10,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,shipping container,/obj/structure/closet/crate/shipping_container,25,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,forklift,/obj/structure/vehicle/motorcycle/forklift,30,400,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,container crane,/obj/structure/container_crane,40,500,1,1,construction,105,0,0,8,null

@@ -344,7 +344,7 @@
 
 /obj/item/weapon/reagent_containers/food/snacks/animalfat
 	name = "animal fat"
-	desc = "Fresh, raw animal fat."
+	desc = "Fresh, raw animal fat. It spoils quickly: grind it into a container for lard, then boil the lard in a pot on a fire to render fat oil that keeps."
 	icon_state = "animalfat"
 	health = 100
 	filling_color = "#FFF783"

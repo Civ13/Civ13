@@ -52,7 +52,7 @@
 	if (S.ship || !S.engine)
 		return
 	var/weight = S.weight()
-	var/limit = S.engine.maxpower * 2
+	var/limit = S.axis ? S.axis.engine_pull_power(S.engine) : S.engine.vehicle_pull_power()
 	if (weight > limit)
 		R.warning("It weighs [round(weight)] and \the [S.engine] can move [round(limit)] at most: it will stall. Fit a stronger engine or take weight off.", list(S.cell_key(S.engine)))
 	else if (S.axis && weight > S.axis.maxpower)

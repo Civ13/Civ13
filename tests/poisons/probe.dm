@@ -62,6 +62,8 @@ var/poison_runtime_error = FALSE
 		poison_route_checks()
 		poison_steep_checks()
 		poison_plant_checks()
+		poison_crop_checks()
+		poison_keeping_checks()
 		poison_coating_checks()
 		poison_food_checks()
 		poison_treatment_checks()
@@ -188,6 +190,112 @@ var/poison_runtime_error = FALSE
 	var/obj/structure/wild/flowers/wild_herb/poison/strychnos/V = new(locate(20, 20, 1))
 	poison_check(V.icon == 'icons/farming/poison_plants.dmi' && V.sprig_type == /obj/item/stack/medical/wild_herb/poison/strychnos, "the strychnos vine gives strychnos bark")
 	qdel(V)
+
+// Farmed poison plants (poison_crops.dm).
+/proc/poison_crop_checks()
+	var/mob/living/human/poison_probe/H = new(locate(22, 22, 1))
+	var/obj/structure/wild/flowers/wild_herb/poison/hemlock/P = new(locate(23, 22, 1))
+	var/seeded = FALSE
+	for (var/i = 1, i <= 60 && !seeded, i++)
+		P.sprigs = 3
+		P.finish_pick(H)
+		for (var/obj/item/stack/farming/seeds/hemlock/S in range(1, H))
+			seeded = TRUE
+		if (!seeded && (locate(/obj/item/stack/farming/seeds/hemlock) in H.contents))
+			seeded = TRUE
+	poison_check(seeded, "picking a wild hemlock patch sometimes gives hemlock seeds")
+	qdel(P)
+	var/list/pairs = list(
+		/obj/item/stack/farming/seeds/hemlock = /obj/item/stack/medical/wild_herb/poison/hemlock,
+		/obj/item/stack/farming/seeds/wolfsbane = /obj/item/stack/medical/wild_herb/poison/aconite,
+		/obj/item/stack/farming/seeds/nightshade = /obj/item/stack/medical/wild_herb/poison/nightshade,
+		/obj/item/stack/farming/seeds/foxglove = /obj/item/stack/medical/wild_herb/poison/foxglove,
+		/obj/item/stack/farming/seeds/deathcap = /obj/item/stack/medical/wild_herb/poison/death_cap,
+		/obj/item/stack/farming/seeds/strychnos = /obj/item/stack/medical/wild_herb/poison/strychnos)
+	var/x = 2
+	for (var/seed_path in pairs)
+		var/turf/T = locate(x, 26, 1)
+		x += 2
+		var/obj/item/stack/farming/seeds/S = new seed_path(T, 1)
+		var/obj/structure/farming/plant/C = S.spawn_plant(T)
+		poison_check(istype(C) && (C.icon_state in icon_states(C.icon)), "[S.name] grow into a drawn crop ([C ? C.icon_state : "none"])")
+		var/sprite = C.sprite_plant ? C.sprite_plant : C.plant
+		var/list/states = icon_states(C.icon)
+		poison_check(("[sprite]-harvest" in states) && ("[sprite]-dead" in states) && ("[sprite]-grow6" in states) && (S.icon_state in icon_states(S.icon)), "[C.plant] has every crop stage and a seed icon")
+		C.spawn_produce()
+		C.spawn_seeds()
+		poison_check(locate(pairs[seed_path]) in T, "a ripe [C.plant] crop gives [initial(pairs[seed_path]:name)]")
+		poison_check(locate(seed_path) in T, "a ripe [C.plant] crop gives back its seeds")
+		for (var/atom/movable/AM in T)
+			qdel(AM)
+	var/obj/structure/farming/plant/deathcap/D = new(locate(28, 28, 1))
+	poison_check(istype(D, /obj/structure/farming/plant/mushroom) && !D.max_water, "death caps grow like mushrooms, indoors and unwatered")
+	qdel(D)
+	var/obj/structure/wild/W = new /obj/structure/wild/smallbush(locate(28, 2, 1))
+	var/clean = TRUE
+	for (var/biome in list("temperate", "taiga", "tundra", "semiarid", "jungle"))
+		for (var/i = 1, i <= 200, i++)
+			if (W.pick_seed_by_biome(biome) in poison_seed_types())
+				clean = FALSE
+	poison_check(clean, "wild bushes never drop poison seeds")
+	qdel(W)
+	qdel(H)
+
+// Kept snakes and poison frogs (venom_keeping.dm).
+/proc/poison_keeping_checks()
+	var/mob/living/human/poison_probe/H = new(locate(15, 3, 1))
+	var/obj/item/weapon/snake_hook/K = new(locate(15, 3, 1))
+	var/obj/structure/snake_box/X = new(locate(16, 3, 1))
+	var/obj/item/weapon/reagent_containers/glass/beaker/B = new(locate(15, 3, 1))
+	K.held_type = /mob/living/simple_animal/hostile/poison/snake/cobra
+	K.update_icon()
+	poison_check(K.icon_state == "snake_hook_cobra" && (K.icon_state in icon_states(K.icon)), "a hooked cobra shows on the hook")
+	poison_check(X.box_snake(K, H) && X.snakes == 1 && !K.held_type && K.icon_state == "snake_hook" && X.icon_state == "snake_box_snakes", "a hooked snake is lowered into the box")
+	K.held_type = /mob/living/simple_animal/hostile/poison/snake
+	poison_check(!X.box_snake(K, H) && X.snakes == 1, "one kind of snake to a box")
+	K.held_type = /mob/living/simple_animal/hostile/poison/snake/cobra
+	X.box_snake(K, H)
+	var/obj/item/weapon/reagent_containers/food/snacks/meat/M = new(locate(15, 3, 1))
+	poison_check(snake_feed_ok(M), "raw meat feeds snakes")
+	X.feed = 4
+	X.snake_cycle(X.cycle_epoch)
+	poison_check(X.venom == 10 && X.feed == 3, "two fed snakes make 10 units of venom in a cycle ([X.venom], feed [X.feed])")
+	poison_check(!X.milk(B, H) && !B.reagents.total_volume, "an unverified account cannot milk kept snakes")
+	X.feed = 0
+	for (var/i = 1, i <= 6, i++)
+		X.snake_cycle(X.cycle_epoch)
+	poison_check(X.snakes == 1 && X.snake_type, "a snake dies after three hungry hours")
+	var/bred = FALSE
+	X.snakes = 2
+	for (var/i = 1, i <= 80 && !bred, i++)
+		X.feed = 12
+		X.snake_cycle(X.cycle_epoch)
+		bred = X.snakes > 2
+	poison_check(bred, "fed snakes breed")
+	var/obj/structure/frog_terrarium/T = new(locate(18, 3, 1))
+	poison_check(T.icon_state == "terrarium" && (T.icon_state in icon_states(T.icon)), "a new terrarium is dry")
+	var/obj/item/weapon/reagent_containers/glass/beaker/W = new(locate(15, 3, 1))
+	W.reagents.add_reagent("water", 30)
+	poison_check(T.pour_water(W, H) && T.water == 20 && W.reagents.get_reagent_amount("water") == 10 && T.icon_state == "terrarium_wet", "water poured into a terrarium")
+	T.frogs = 2
+	T.frog_cycle(T.cycle_epoch)
+	poison_check(T.poison == 4 && T.water == 18, "two watered frogs sweat 4 units of poison ([T.poison])")
+	poison_check(!T.wipe(B, H) && !B.reagents.total_volume, "an unverified account cannot wipe kept frogs")
+	T.water = 0
+	for (var/i = 1, i <= 3, i++)
+		T.frog_cycle(T.cycle_epoch)
+	poison_check(T.frogs == 1, "a frog dies after half an hour dry")
+	bred = FALSE
+	T.frogs = 2
+	for (var/i = 1, i <= 200 && !bred, i++)
+		T.water = 60
+		T.frog_cycle(T.cycle_epoch)
+		bred = T.frogs > 2
+	poison_check(bred, "watered frogs breed")
+	qdel(T)
+	qdel(X)
+	qdel(K)
+	qdel(H)
 
 // The probe body only measures damage; it never dies or draws a HUD.
 /mob/living/human/poison_probe/death(gibbed)

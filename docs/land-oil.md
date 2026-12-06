@@ -44,7 +44,45 @@ Untouched cells cost nothing. A field belongs to its surface column, so a well o
 a dug level below draws on the same cell. Nothing is judged while a save or load
 is in progress.
 
-## Still to build
+## Prospecting
 
-Prospector's kit, cable-tool derrick and wellhead, rotary rig and pump jack, and
-the seismic survey set, per the plan Val approved on 2026-12-06.
+Code: `code/modules/1713/prospecting.dm`.
+
+- Seeps: examining natural ground within two tiles over a good or rich field
+  sometimes shows oily stains (about one tile in ten over a good field, one in
+  four over a rich one). Which tiles show them is fixed per field.
+- Prospector's kit (Steam Power; 2 iron, a shaft and a piece of leather): about
+  20 seconds of augering on open natural ground reports the field under the
+  tile and the direction of the best field within three cells (24 tiles).
+
+## Drilling
+
+Code: `code/modules/1713/oil_drilling.dm`.
+
+- Cable-tool derrick (Steam Power; 30 soft wood, a drive belt and a shaft,
+  hammer). Built on open natural ground. Someone works its spring pole: each
+  5-second stroke bores 5 seconds of a 30-minute bore, more when a prime mover
+  drives it (`mechanical_drive_factor`). Progress is saved.
+- When the bore is done over a live field it leaves a wellhead
+  (`/obj/structure/oil_spring/wellhead`), which wells and buckets use like a
+  spring but which never claims a free field. Over no field it is a dry hole.
+- Striking a rich field gushes: a minute of spray, 1,000 units lost from the
+  field, oil on the tiles around, and fire if a flame is within two tiles.
+- Take the derrick down (hammer) and build a wooden oil well on the wellhead.
+
+- Rotary drilling rig (Combustion Engine; 20 steel, a gear set, a shaft and
+  two bearings, all metal, wrench): bores three times as fast. Using 5 steel
+  sheets on it runs a casing pipe down the bore, so a rich strike does not
+  gush.
+- Pump jack (Combustion Engine; 15 steel, a gear set, a shaft and a bearing,
+  all metal, wrench): a well for a wellhead or spring that pumps 30 units a
+  batch (900 an hour) on cable power (2) and nothing without it.
+
+## Seismic survey
+
+Code: `code/modules/1713/prospecting.dm`.
+
+- Seismic survey set (Electricity; 3 steel, 2 copper and two springs, wrench).
+  Used in hand on open natural ground, it records for 30 seconds and lists up
+  to eight fields within three cells (about 24 tiles), richest and nearest
+  first, each with its direction and the tile near its centre.

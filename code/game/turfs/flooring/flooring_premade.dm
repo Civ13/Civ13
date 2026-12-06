@@ -148,6 +148,8 @@
 	if (locate(/obj/item) in src)
 		return
 	var/area/A = get_area(src)
+	// Trees gather in groves: thick in grove cores, rare on open land (wild_forage.dm).
+	var/grove = (A.climate in list("temperate", "taiga", "tundra", "jungle")) ? forest_grove_tree_factor(src) : 1
 	if (prob(1))
 		new/obj/structure/wild/rock(src)
 	else if (prob(0.5))
@@ -155,17 +157,17 @@
 	else
 		switch(A.climate)
 			if ("tundra")
-				if (prob(3))
+				if (prob(3 * grove))
 					plant_tree(/obj/structure/wild/tree/live_tree/pine)
 				else if(prob(1.5))
 					new/obj/structure/wild/smallbush(src)
 			if ("taiga")
-				if (prob(9))
+				if (prob(9 * grove))
 					plant_tree(/obj/structure/wild/tree/live_tree/pine)
 				else if(prob(2))
 					new/obj/structure/wild/smallbush(src)
 			if ("temperate")
-				if (prob(9))
+				if (prob(9 * grove))
 					plant_tree(/obj/structure/wild/tree/live_tree)
 				else if(prob(2.5))
 					new/obj/structure/wild/smallbush(src)
@@ -173,6 +175,9 @@
 					new/obj/structure/wild/tallgrass(src)
 				else if(prob(0.5))
 					new/obj/structure/wild/junglebush(src)
+	// Grove cores get a forest floor too: ferns, bushes, tall grass and forage.
+	if (grove > 1)
+		forest_grove_undergrowth(src)
 
 /turf/floor/grass/plant()
 	if (locate(/obj/structure) in src)
@@ -182,6 +187,8 @@
 	if (locate(/obj/item) in src)
 		return
 	var/area/A = get_area(src)
+	// Trees gather in groves: thick in grove cores, rare on open land (wild_forage.dm).
+	var/grove = (A.climate in list("temperate", "taiga", "tundra", "jungle")) ? forest_grove_tree_factor(src) : 1
 
 	if (prob(1))
 		new/obj/structure/wild/rock(src)
@@ -190,17 +197,17 @@
 	else
 		switch(A.climate)
 			if ("tundra")
-				if (prob(3))
+				if (prob(3 * grove))
 					plant_tree(/obj/structure/wild/tree/live_tree/pine)
 				else if(prob(1.5))
 					new/obj/structure/wild/smallbush(src)
 			if ("taiga")
-				if (prob(9))
+				if (prob(9 * grove))
 					plant_tree(/obj/structure/wild/tree/live_tree/pine)
 				else if(prob(2))
 					new/obj/structure/wild/smallbush(src)
 			if ("temperate")
-				if (prob(7))
+				if (prob(7 * grove))
 					plant_tree(/obj/structure/wild/tree/live_tree)
 				else if(prob(5))
 					new/obj/structure/wild/smallbush(src)
@@ -220,7 +227,7 @@
 				else if(prob(2))
 					plant_tree(/obj/structure/wild/palm)
 			if ("jungle")
-				if (prob(9))
+				if (prob(9 * grove))
 					plant_tree(/obj/structure/wild/jungle)
 				else if(prob(2))
 					if (prob(50))
@@ -246,6 +253,9 @@
 					new/obj/structure/wild/tallgrass(src)
 				else if(prob(0.5))
 					new/obj/structure/wild/junglebush(src)
+	// Grove cores get a forest floor too: ferns, bushes, tall grass and forage.
+	if (grove > 1)
+		forest_grove_undergrowth(src)
 
 /turf/floor/dirt
 	name = "dirt"

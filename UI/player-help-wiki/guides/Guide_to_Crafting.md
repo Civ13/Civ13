@@ -108,6 +108,17 @@ example, crafting an iron hoe needs iron and a wooden handle). In
 this case you will get a message if you are missing the required
 component.
 
+### Crafting from storage
+
+Crafting also reaches into the containers around you. Second materials,
+tools, wood handles and bindings count when they are in a bag you carry or
+wear, or in a basket, chest, rack, open crate or [parts cabinet](#parts-cabinet)
+next to you. Locked containers don't count. In a container someone else
+filled, only the things you have already seen inside count, so search it
+first. The **Crafting** window (Shift-C) also lists stacks kept in those
+containers. When you make something from one, the stack is taken out
+into a free hand first.
+
 ### Skill
 
 Crafting anything increases your crafting skill which is displayed on
@@ -316,6 +327,7 @@ See [Harvesting dead animals](Guide_to_Ranching.md#harvesting-dead-animals) for 
 <td>How much fat an animal gives depends on the animal, through either intent: a wolf or fox gives 1 piece, a sheep, goat or deer 2, a cow, pig or elk 3, a bison, camel or bear 4, a polar bear 5 and a mammoth 8. Young animals give little or none, and a skilled hunter cuts more. Animal fat is used to produce <b>lard</b>, which, in turn, is used to produce <b>fat oil</b>.<br>
 To make <b>lard</b>, take animal fat and click any vessel like barrels, buckets or cooking pots with it. 1 animal fat = 10u of lard.<br>
 To make <b>fat oil</b>, put lard into a cooking pot (a copper one, for instance) and cook it on a campfire or an oven (like boiling water). Every 2u of lard will produce 1u of fat oil.<br>
+To render fat in bulk, build a <b>rendering kettle</b> from 10 iron or 10 copper (after the pottery and storage research). It holds 500u: click it with raw animal fat or pour lard into it, feed logs into its firebox, then light it by hand or with a flame. It renders lard into fat oil at the same 2:1 rate, and one log renders a full kettle, which fills a wood barrel with fat oil. Click it with an empty open vessel to draw the oil off; fat oil keeps in barrels and large barrels without spoiling.<br>
 Fat oil and lard are used in <b><a href="Guide_to_Cooking.md">cooking</a></b> and <b><a href="../Miscellaneous_Crafting.md">manufacturing</a></b>. Animal fat, lard and fat oil all burn in <b><a href="../Starter_Guide.md#night-time">torches and lamps</a></b>; 1u of fat oil gives as much light as 2u of lard. Fat oil is also fuel for the hot bulb engine. Raw fat spoils quickly, lard and fat oil keep.
 </td>
 </tr>
@@ -495,7 +507,7 @@ A filled axe mold on the anvil can also make the heads that have a bronze cost: 
 
 #### Dedicated crafting stations
 
-Each of these stations is set to one recipe at a time. Click it with an empty hand to see **Status**, **Select recipe** or **Retrieve / cancel**, and to start work. Changing the recipe returns whatever is loaded. Finished items from the fletcher's bench, toolsmith's bench and casting foundry are left on the station's tile, so you can reload and work again without retrieving.
+Each of these stations is set to one recipe at a time. Click it with an empty hand to see **Status**, **Select recipe** or **Retrieve / cancel**, and to start work. While a container is next to you or the bench, every bench, including the tool and armor assembly workbenches, also offers **Load from storage**. It takes the heads, handles, stock and parts the bench takes for the selected recipe out of those containers and loads them, as if you had held each one out. You need a free hand, and anything the bench refuses goes back where it was. Changing the recipe returns whatever is loaded. Finished items from the fletcher's bench, toolsmith's bench and casting foundry are left on the station's tile, so you can reload and work again without retrieving.
 
 | Station | Built from | What it makes | Inputs per item |
 | --- | --- | --- | --- |
@@ -503,7 +515,7 @@ Each of these stations is set to one recipe at a time. Click it with an empty ha
 | Fletcher's bench | 10 soft wood (arrow-shaft research) | Arrows or crossbow bolts | One bare shaft and one arrowhead or sharpened flint |
 | Bowyer's bench | 10 soft wood (archery research) | Primitive bow, shortbow, longbow or composite bow | A wood stave, a bowstring, and bone and sinew for a composite bow |
 | Armourer's bench | 10 soft wood (Mail & Plate research) | Fits armor to a wearer or rebuilds worn armor | 2 leather to fit; the piece's own metal, leather or cloth to rebuild |
-| Joiner's bench | 10 soft wood (Basic Furniture research) | Hewn table or bed, pegged stool, chair from a stool, or wooden document drawers | Logs (planks for the drawers), wooden dowel sets, and a chisel and hammer or mallet |
+| Joiner's bench | 10 soft wood (Basic Furniture research) | Hewn table or bed, pegged stool, chair from a stool, wooden document drawers or parts cabinet | Logs (planks for the drawers and the cabinet), wooden dowel sets, and a chisel and hammer or mallet |
 | Toolsmith's bench | 10 iron (iron-anvil research) | Hatchet, pickaxe, shovel, spear, throwing axe or battle axe | Smelted metal (2 for a shovel, 8 for a battle axe, 3 otherwise) and 1 soft wood |
 | Casting foundry | 20 steel (steel-anvil research) | Hatchet, pickaxe, shovel, spear or throwing axe | The same metal, as molten metal from a blacksmith pot or jug, and 1 soft wood |
 
@@ -517,7 +529,7 @@ What the bow is made of sets its **draw**. Hardwood pulls hardest, then bamboo, 
 
 **Armourer's bench.** Fits a piece of armor to one character, who is then slowed less by it, or rebuilds worn armor to full condition. See [the armor guide](Guide_to_Armor.md#the-armourers-bench).
 
-**Joiner's bench.** The furniture maker's bench for pegged furniture. Pick a piece, then load one stack of logs, one stack of planks and one stack of wooden dowel sets; the bench holds all three at once. Keep a chisel and a hammer or mallet in your hands, on your belt or at your feet. A hewn table or bed takes 4 logs, a pegged stool 2 logs and the document drawers 6 planks, with one dowel set each (two for the bed). **Make furniture** takes about 6 seconds plus a second per log or plank, quicker than joining it by hand, and the piece is built on the tile where you stand. Unlike the other stations, changing the recipe keeps the wood and dowels loaded, because every piece uses the same stock. You can still join the same furniture by hand.
+**Joiner's bench.** The furniture maker's bench for pegged furniture. Pick a piece, then load one stack of logs, one stack of planks and one stack of wooden dowel sets; the bench holds all three at once. Keep a chisel and a hammer or mallet in your hands, on your belt or at your feet. A hewn table or bed takes 4 logs, a pegged stool 2 logs, the document drawers 6 planks and a parts cabinet 8 planks, with one dowel set each (two for the bed and the cabinet). **Make furniture** takes about 6 seconds plus a second per log or plank, quicker than joining it by hand, and the piece is built on the tile where you stand. Unlike the other stations, changing the recipe keeps the wood and dowels loaded, because every piece uses the same stock. You can still join the same furniture by hand.
 
 **Upgrading a stool into a chair.** A pegged wooden stool can be built up into a wooden chair with 2 more logs and one wooden dowel set, using the same chisel and hammer or mallet. By hand, hold the logs and the dowels and leave the stool on the ground at your feet. At the joiner's bench, pick **Wooden chair from a stool** and load the stool along with the logs and dowels. The stool must be plain wood with no padding, and it becomes part of the chair. This is the only way to make a wooden chair: build the stool first, then upgrade it.
 
@@ -583,12 +595,12 @@ plastics, so let's start drilling!
 <tr>
 <td width="5%"><img src="../images/oil_spring.png"></td>
 <td><b>Oil spring</b></td>
-<td>A spot where an oil deposit reaches the surface of the earth, allowing the collection of crude oil with any containers that could hold liquids: buckets, barrels etc. Click the oil spring with a container, and you will fill it with 10 units of oil. The oil spring will refill presently. Before the advent of engines and machines, crude oil is mostly used as fuel for lamps and lanterns, or as a handy tool by scheming poisoners in royal courts. Yes, drinking oil is bad for health. Very bad.</td>
+<td>A spot where an oil deposit reaches the surface of the earth, allowing the collection of crude oil with any containers that could hold liquids: buckets, barrels etc. Click the oil spring with a container, and you will fill it with 10 units of oil. The spring refills in a minute while the oil field under it lasts; on the continents a field can be pumped dry (see <a href="Guide_to_Resource_Extraction.md#petroleum-wells">Petroleum wells</a>). Before the advent of engines and machines, crude oil is mostly used as fuel for lamps and lanterns, or as a handy tool by scheming poisoners in royal courts. Yes, drinking oil is bad for health. Very bad.</td>
 </tr>
 <tr>
 <td><img src="../images/oil_well.png"></td>
 <td><b>Oil well</b></td>
-<td>Now we are talking! With this wonderful contraption, the scope of the oil industry could become truly fascinating. Made with 40 wood logs, the oil well will automatically fill any container you put inside it (click the oil well with the container in hand to put it in, click the oil well to remove it.) Needs to be built over an oil spring.</td>
+<td>Now we are talking! With this wonderful contraption, the scope of the oil industry could become truly fascinating. Made with 40 wood logs, the oil well will automatically fill any container you put inside it (click the oil well with the container in hand to put it in, click the oil well to remove it.) Needs to be built over an oil spring or a drilled wellhead.</td>
 </tr>
 </tbody>
 </table>
@@ -697,6 +709,23 @@ Made with 8 steel sheets. A pinnacle of the fireplace technology (so far...)</td
 
 The appliances used for manufacturing. Some of them require a certain
 level of the crafting skill before you are able to use them.
+
+### Parts cabinet
+
+A wooden cabinet of small labelled drawers for crafting parts: gear sets,
+shafts, bushings, springs, drive belts and chains, wheels, tool and weapon
+heads, wood handles, wooden dowel sets, arrowheads, and sinew, rope or
+twine. It holds 24 things and takes nothing else. Make one by joinery
+(Basic Furniture research) from 8 planks and 2 wooden dowel sets, with a
+chisel and a hammer or mallet, by hand or at the [joiner's bench](#dedicated-crafting-stations).
+
+Put a part in by clicking the cabinet with it. Click it with an empty hand
+to pick one part from a list of its drawers, or choose **Open the drawers**
+to open its storage. A stack, such as dowel sets, comes out whole. The
+drawers are labelled, so everyone knows what it holds without searching
+it, and examining it reads the labels. Hand crafting and benches next to it
+use its parts like any other [storage](#crafting-from-storage). Fit a lock
+to keep it to yourself.
 
 ### Loom
 

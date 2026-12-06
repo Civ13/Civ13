@@ -57,8 +57,8 @@ batch before loading another.
 
 ### Bark and tannin
 
-Cut logs into planks with the usual tools. A **hatchet** consumes **2 log units**
-for **1 plank and 2 bark pieces**; a **saw** consumes **1 log unit** for **4 planks
+Cut logs into planks with the usual tools. A **hatchet** consumes **1 log unit**
+for **2 planks and 1 bark piece**; a **saw** consumes **1 log unit** for **4 planks
 and 1 bark piece**.
 
 Use an accessible reagent vessel containing at least **10 units of water** with
@@ -108,15 +108,15 @@ still while you work. Stronger characters work faster.
 
 1. **Cut a small wood piece:** use **sharpened flint**, or a knife harder than
    wood (a flint knife works, a wooden one does not), on a stack of **wood
-   logs**. After about 12 seconds one log becomes **1 small wood piece** and
+   logs**. After about 12 seconds one log becomes **3 small wood pieces** and
    **1 piece of bark**.
 2. **Whittle tools:** use sharpened flint or the knife on your small wood pieces
    and choose:
    - **Wooden wedge:** 1 piece, about 12 seconds.
    - **Wooden mallet:** 5 pieces, about 24 seconds.
-3. **Split a crude plank:** hold the **wooden wedge** in one hand and use the
-   **wooden mallet** from your other hand on a stack of at least **2 logs**.
-   After about 24 seconds you get **1 crude plank** and **2 bark**. The wedge
+3. **Split crude planks:** hold the **wooden wedge** in one hand and use the
+   **wooden mallet** from your other hand on a stack of logs.
+   After about 24 seconds one log becomes **2 crude planks** and **1 bark**. The wedge
    wears a little each time.
 4. **Flatten it:** use sharpened flint, or any sharp tool that is not made of
    wood, on the crude plank. After about 8 seconds it becomes **1 wooden
@@ -126,7 +126,7 @@ Knives lose a little durability with each cut; sharpened flint does not.
 
 A **bound flint axe** is faster once you have one: make a sharpened stick
 (sharpened flint on a stick), carry crude twine, sinew or rope, and use
-sharpened flint on the sharpened stick. An axe cuts **2 logs into 1 plank**
+sharpened flint on the sharpened stick. An axe cuts **1 log into 2 planks**
 and collects bark. Bark soaks into tannin for
 [leather tanning](#bark-and-tannin).
 
@@ -136,7 +136,7 @@ and collects bark. Bark soaks into tannin for
 <tr>
 <td width="5%"><img src="images/candle_lard.png"></td>
 <td><b>Lard candle</b></td>
-<td>Fill a vessel with at least 5u of lard (made from <b><a href="guides/Guide_to_Crafting.md#animals">animal fat</a></b>), then click the vessel with rope (1 rope per 1 candle; rope is made from <b><a href="guides/Guide_to_Farming.md">flax and cotton</a></b>. Light it from any open flame: use a lit match, lighter, torch, tiki torch, oil lamp or another lit candle on it, or hold the candle to a lit tiki torch, campfire, stove, brazier or wall torch. Electric flashlights and glowsticks will not light it. A lard candle lasts about 30-40 minutes.</td>
+<td>Fill a vessel with at least 5u of lard (made from <b><a href="guides/Guide_to_Crafting.md#animals">animal fat</a></b>), then click the vessel with rope (1 rope per 1 candle; rope is made from <b><a href="guides/Guide_to_Farming.md">flax and cotton</a></b>. Light it from any open flame: use a lit match, lighter, torch, tiki torch, oil lamp or another lit candle on it, or hold the candle to a lit tiki torch, campfire, stove, brazier or wall torch. Electric flashlights and glowsticks will not light it. A lard candle lasts about 30-40 minutes. A vessel holding at least 5u of <b>fat oil</b> (rendered lard) dips a <b>tallow candle</b> instead, which lasts about 45-55 minutes.</td>
 </tr>
 </tbody>
 </table>
@@ -147,7 +147,7 @@ and collects bark. Bark soaks into tannin for
 <tr>
 <td width="5%"><img src="images/soap_lard.png"></td>
 <td><b>Lard soap</b></td>
-<td>To make 1 soap bar, mix 20u of lard and 2u of lye (obtained from <b><a href="guides/Guide_to_Crafting.md#wood">wood ash</a></b>) in a vessel like a bucket, a barrel etc.</td>
+<td>To make 1 soap bar, mix 20u of lard and 2u of lye (obtained from <b><a href="guides/Guide_to_Crafting.md#wood">wood ash</a></b>) in a vessel like a bucket, a barrel etc. Rendered fat oil works too: 10u of fat oil and 2u of lye make 1 bar.</td>
 </tr>
 </tbody>
 </table>

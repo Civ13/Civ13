@@ -6,7 +6,7 @@ AGPL-3.0 licence. Run with Pillow from the repository root:
 
     python3 tests/sprites/create_poison_plants.py [--check] [--preview sheet.png]
 
-It owns icons/farming/poison_plants.dmi (12 states, one direction, one frame):
+It owns icons/farming/poison_plants.dmi (66 states, one direction, one frame):
 
 - hemlock, aconite, nightshade, foxglove, death_cap, strychnos: the wild patch,
   drawn loose and unoutlined in the muted greens of the wild herbs in
@@ -15,10 +15,18 @@ It owns icons/farming/poison_plants.dmi (12 states, one direction, one frame):
   death_cap_sprig, strychnos_sprig: the picked part a player holds, small and
   centred like the herb sprigs in icons/obj/food/food.dmi.
 
+- <plant>-grow1 .. <plant>-grow6, <plant>-harvest, <plant>-dead: the farmed
+  crop on a field tile, framed like the crops in icons/farming/plants.dmi (one
+  tile, ground row at y=23, transparent background), built from the same
+  stamps and palette as the wild patch.
+- <plant>seeds: the loose seeds of the seed stack, scattered like the seeds in
+  icons/farming/seeds.dmi (death_capseeds is a spore print).
+
 --check verifies the committed sheet against this script, --preview writes a
 4x review sheet of the actual sprite pixels (not a gameplay screenshot).
 To change the look, edit this script and rerun it; do not hand-edit the DMI.
 """
+import math
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, PngImagePlugin
@@ -55,6 +63,23 @@ PAL = {
 
 PATCHES = ['hemlock', 'aconite', 'nightshade', 'foxglove', 'death_cap', 'strychnos']
 STATES = PATCHES + [name + '_sprig' for name in PATCHES]
+CROP_STAGES = ['grow1', 'grow2', 'grow3', 'grow4', 'grow5', 'grow6', 'harvest', 'dead']
+CROP_STATES = [s for name in PATCHES
+               for s in ['%s-%s' % (name, st) for st in CROP_STAGES] + [name + 'seeds']]
+BASE = 23  # ground row used by the crops in icons/farming/plants.dmi
+
+# withered crops: every living colour becomes one of the palette's browns
+DEAD = {
+    '1': 'L', '2': 'M', '3': 'M', '4': '9', '5': '9', 'S': '8', 'W': '8',
+    '6': '8', '7': '9', '8': 'M',
+    'h': '9', 'H': '8', 'z': 'L',
+    'i': 'l', 'I': 'L', 'j': 'U', 'J': '9',
+    'n': 'L', 'N': 'M', 'm': '9', 'k': 'w', 'K': 'u', 'x': 'U', 'q': 'M',
+    'f': 'L', 'F': 'A', 'p': '9', 'P': '8', 'o': 'l',
+    'c': 'U', 'C': 'M', 'D': '9', 'E': '8', 'g': '8', 'G': '9', 'y': 'L',
+    'B': 'd', 't': 'L', 'T': 'M', 'v': '9', 'V': '8',
+    'r': 'e', 'R': 'a', 'Y': 'A',
+}
 
 
 def rgba(c):
@@ -63,11 +88,13 @@ def rgba(c):
 
 
 class Canvas:
-    def __init__(self):
+    def __init__(self, remap=None):
         self.im = Image.new('RGBA', (S, S))
         self.p = self.im.load()
+        self.remap = remap or {}
 
     def px(self, x, y, c):
+        c = self.remap.get(c, c)
         if 0 <= x < S and 0 <= y < S and c != '.':
             self.p[x, y] = rgba(c)
 
@@ -539,6 +566,462 @@ def strychnos_sprig():
     return c.im
 
 
+# ==================================================================== crops
+# The farmed plants. Each crop(stage) draws one field-tile state with its foot
+# on row BASE; stage is grow1..grow6, harvest or dead.
+def sprout(c, x=16):
+    c.pts('4', (x, BASE), (x, BASE - 1))
+    c.pts('5', (x - 1, BASE - 2), (x + 1, BASE - 2))
+
+
+UMBEL_BUD = ['.5.S.5.', '5S5S5S5', '.4.4.4.', '..444..']
+UMBEL_BARE = ['8.8.8.8.8', '.8.8.8.8.', '..88888..']  # the dry rays after seeding
+
+
+def hemlock_crop(stage):
+    c = Canvas(DEAD if stage == 'dead' else None)
+    if stage == 'grow1':
+        sprout(c)
+    elif stage == 'grow2':
+        frond(c, 16, 23, 13, 20, 1)
+        frond(c, 16, 23, 19, 20, 1)
+        c.pts('4', (16, 22), (16, 21))
+    elif stage == 'grow3':
+        frond(c, 16, 23, 11, 19, 2)
+        frond(c, 16, 23, 21, 19, 2)
+        frond(c, 16, 23, 16, 17, 2)
+    elif stage == 'grow4':
+        frond(c, 15, 23, 9, 19, 2)
+        frond(c, 17, 23, 23, 19, 2)
+        frond(c, 16, 20, 11, 16, 2)
+        frond(c, 16, 19, 21, 15, 2)
+        hemlock_stem(c, 16, 23, 16, 13)
+        c.pts('5', (16, 12), (15, 12), (17, 12))
+    elif stage == 'grow5':
+        frond(c, 13, 22, 7, 19, 2)
+        frond(c, 19, 22, 25, 19, 2)
+        frond(c, 13, 18, 8, 14, 2)
+        frond(c, 19, 18, 24, 15, 2)
+        hemlock_stem(c, 13, 23, 11, 14)
+        hemlock_stem(c, 19, 23, 21, 15)
+        hemlock_stem(c, 16, 23, 16, 11)
+        c.stamp(13, 8, UMBEL_BUD)
+        c.pts('5', (10, 13), (11, 13), (12, 13), (20, 14), (21, 14), (22, 14))
+    elif stage == 'grow6':
+        frond(c, 12, 22, 6, 19, 2)
+        frond(c, 20, 22, 26, 19, 2)
+        frond(c, 12, 17, 7, 14, 2)
+        frond(c, 21, 18, 26, 15, 2)
+        frond(c, 16, 20, 19, 16, 2)
+        hemlock_stem(c, 12, 23, 10, 12)
+        hemlock_stem(c, 20, 23, 22, 13)
+        hemlock_stem(c, 16, 23, 16, 9)
+        c.stamp(7, 9, UMBEL_BUD)
+        c.stamp(19, 10, UMBEL_BUD)
+        c.stamp(12, 5, UMBEL_SMALL)
+    elif stage == 'harvest':
+        frond(c, 12, 22, 5, 20, 2)
+        frond(c, 20, 22, 27, 20, 2)
+        frond(c, 11, 17, 6, 14, 2)
+        frond(c, 22, 18, 27, 15, 2)
+        frond(c, 16, 20, 19, 15, 2)
+        hemlock_stem(c, 12, 23, 9, 11)
+        hemlock_stem(c, 20, 23, 23, 12)
+        hemlock_stem(c, 16, 23, 16, 8)
+        c.stamp(4, 7, UMBEL)
+        c.stamp(18, 8, UMBEL)
+        c.stamp(9, 2, UMBEL_BIG)
+    else:
+        # brittle stems leaning apart, bare ray skeletons, a collapsed leaf
+        hemlock_stem(c, 15, 23, 11, 11)
+        hemlock_stem(c, 17, 23, 22, 14)
+        c.line('h', 11, 11, 8, 12)
+        c.stamp(4, 12, UMBEL_BARE[::-1])
+        c.stamp(18, 11, UMBEL_BARE)
+        frond(c, 14, 22, 8, 20, 1)
+        frond(c, 18, 22, 25, 21, 1)
+        c.pts('z', (13, 17), (19, 18))
+    return c.im
+
+
+def aconite_crop(stage):
+    c = Canvas(DEAD if stage == 'dead' else None)
+    if stage == 'grow1':
+        sprout(c)
+    elif stage == 'grow2':
+        c.stamp(14, 20, ['2.3.2', '.232.', '..2..', '..2..'])
+    elif stage == 'grow3':
+        c.stamp(13, 18, PALM_LIT)
+        c.pts('2', (16, 23))
+    elif stage == 'grow4':
+        c.stamp(9, 19, PALM)
+        c.stamp(17, 19, PALM)
+        c.stamp(13, 16, PALM_LIT)
+        c.line('2', 16, 23, 16, 21)
+    elif stage == 'grow5':
+        c.line('2', 16, 23, 16, 12)
+        c.pts('I', (16, 11), (15, 13))
+        c.pts('j', (16, 10), (17, 12))
+        c.pts('3', (15, 15), (17, 16))
+        c.stamp(8, 19, PALM)
+        c.stamp(18, 19, PALM)
+        c.stamp(10, 15, PALM)
+        c.stamp(16, 16, PALM_LIT)
+        c.stamp(13, 19, PALM_LIT)
+    elif stage == 'grow6':
+        aconite_spike(c, 10, 23, 9, 13, 1)
+        aconite_spike(c, 22, 23, 23, 14, 1)
+        c.stamp(5, 18, PALM)
+        c.stamp(20, 18, PALM)
+        c.stamp(9, 15, PALM)
+        c.stamp(17, 15, PALM)
+        aconite_spike(c, 16, 23, 16, 7, 3)
+        c.stamp(9, 19, PALM_LIT)
+        c.stamp(16, 19, PALM_LIT)
+    elif stage == 'harvest':
+        aconite_spike(c, 10, 23, 8, 8, 4)
+        aconite_spike(c, 22, 23, 24, 9, 4)
+        c.stamp(4, 18, PALM)
+        c.stamp(21, 18, PALM)
+        c.stamp(10, 15, PALM)
+        c.stamp(16, 16, PALM)
+        aconite_spike(c, 16, 23, 16, 3, 6)
+        c.stamp(8, 19, PALM_LIT)
+        c.stamp(17, 19, PALM_LIT)
+        c.stamp(12, 19, PALM)
+    else:
+        # spikes folded over, the hoods shrivelled to dark husks
+        c.line('2', 16, 23, 15, 12)
+        c.line('2', 15, 12, 11, 10)
+        c.line('2', 11, 10, 8, 13)
+        c.pts('I', (8, 14), (10, 11), (13, 10), (14, 13), (16, 15))
+        c.pts('i', (7, 14), (9, 12), (16, 14))
+        c.line('2', 19, 23, 22, 15)
+        c.line('2', 22, 15, 25, 17)
+        c.pts('I', (25, 18), (23, 16), (21, 18))
+        c.stamp(9, 20, ['2.3.2..', '.232..2', '..2.23.'])
+        c.stamp(18, 20, ['..2.3.2', '2..232.', '.32.2..'])
+    return c.im
+
+
+BERRY_GREEN = ['.4.', '5S5', '454']
+SHADE_LEAVES = [
+    (7, 20, OVAL_DARK, 0), (20, 20, OVAL_DARK, 1), (13, 20, OVAL_DARK, 0),
+    (5, 18, OVAL, 0), (22, 18, OVAL, 1), (10, 16, OVAL_BIG, 0), (16, 16, OVAL_BIG, 1),
+    (3, 14, OVAL, 0), (24, 14, OVAL, 1), (13, 13, OVAL, 0),
+    (7, 11, OVAL_BIG, 0), (19, 11, OVAL_BIG, 1), (14, 9, OVAL_BIG, 1),
+    (8, 7, OVAL, 0), (20, 7, OVAL, 1), (13, 5, OVAL, 0),
+]
+
+
+def nightshade_bush(c, top):
+    c.line('q', 16, 23, 16, 19)
+    for tx, ty in ((6, 16), (9, 9), (15, 6), (22, 9), (26, 16)):
+        if ty >= top:
+            c.line('q', 16, 20, tx, ty)
+        else:
+            c.line('q', 16, 20, (16 + tx) // 2, max(top + 2, (20 + ty) // 2))
+    for x, y, kind, flip in SHADE_LEAVES:
+        if y >= top:
+            c.stamp(x, y, kind, flip=bool(flip))
+
+
+def nightshade_crop(stage):
+    c = Canvas(DEAD if stage == 'dead' else None)
+    if stage == 'grow1':
+        sprout(c)
+    elif stage == 'grow2':
+        c.line('q', 16, 23, 16, 21)
+        c.stamp(11, 19, OVAL_DARK)
+        c.stamp(16, 19, OVAL_DARK, flip=True)
+    elif stage == 'grow3':
+        c.line('q', 16, 23, 16, 19)
+        c.stamp(10, 20, OVAL_DARK)
+        c.stamp(17, 20, OVAL_DARK, flip=True)
+        c.stamp(11, 17, OVAL)
+        c.stamp(16, 16, OVAL, flip=True)
+    elif stage == 'grow4':
+        nightshade_bush(c, 16)
+        c.stamp(13, 13, OVAL)
+    elif stage == 'grow5':
+        nightshade_bush(c, 11)
+        c.stamp(13, 9, OVAL)
+        c.stamp(8, 14, BELL)
+        c.stamp(21, 15, BELL, flip=True)
+    elif stage == 'grow6':
+        nightshade_bush(c, 5)
+        c.stamp(11, 9, BELL)
+        c.stamp(23, 11, BELL, flip=True)
+        c.stamp(5, 15, BELL)
+        c.stamp(17, 6, BELL, flip=True)
+        c.stamp(14, 13, BERRY_GREEN)
+        c.stamp(20, 16, BERRY_GREEN)
+        c.stamp(9, 18, BERRY_GREEN)
+    elif stage == 'harvest':
+        nightshade_bush(c, 5)
+        c.stamp(11, 8, BELL)
+        c.stamp(24, 11, BELL, flip=True)
+        c.stamp(4, 15, BELL)
+        c.stamp(14, 13, BERRY)
+        c.stamp(20, 15, BERRY, flip=True)
+        c.stamp(8, 18, BERRY)
+        c.stamp(17, 19, BERRY)
+        c.stamp(18, 6, BERRY, flip=True)
+        c.stamp(9, 12, BERRY)
+    else:
+        # bare twigs with a few curled leaves and dried berries
+        c.line('q', 16, 23, 16, 19)
+        for tx, ty in ((7, 16), (10, 10), (16, 9), (22, 11), (25, 17)):
+            c.line('q', 16, 20, tx, ty)
+        for x, y, flip in ((5, 16, 0), (20, 11, 1), (22, 17, 1), (9, 19, 0), (8, 10, 0), (14, 8, 1), (18, 19, 1)):
+            c.stamp(x, y, ['.34.', '2342', '.22.'], flip=bool(flip))
+        c.pts('k', (10, 9), (16, 8), (13, 15), (20, 16))
+        c.pts('K', (11, 9), (17, 8), (14, 15), (19, 16))
+        c.pts('3', (8, 23), (11, 22), (22, 23), (19, 22))  # dropped leaves
+    return c.im
+
+
+def foxglove_crop(stage):
+    c = Canvas(DEAD if stage == 'dead' else None)
+    small = ['.45S.', '3454.', '.34..']
+    if stage == 'grow1':
+        sprout(c)
+    elif stage == 'grow2':
+        c.stamp(11, 21, small)
+        c.stamp(16, 21, small, flip=True)
+    elif stage == 'grow3':
+        c.stamp(8, 20, ROSETTE_LEAF)
+        c.stamp(16, 20, ROSETTE_LEAF, flip=True)
+        c.stamp(14, 19, ROSETTE_LEAF_UP)
+    elif stage == 'grow4':
+        c.stamp(10, 17, ROSETTE_LEAF)
+        c.stamp(15, 17, ROSETTE_LEAF, flip=True)
+        c.stamp(6, 20, ROSETTE_LEAF)
+        c.stamp(18, 20, ROSETTE_LEAF, flip=True)
+        c.stamp(11, 19, ROSETTE_LEAF_UP)
+        c.stamp(17, 19, ROSETTE_LEAF_UP, flip=True)
+        c.stamp(14, 15, ROSETTE_LEAF_UP)
+        c.stamp(14, 20, ['.5S.', '4554', '3453', '.33.'])
+    elif stage in ('grow5', 'grow6', 'harvest'):
+        c.stamp(9, 17, ROSETTE_LEAF)
+        c.stamp(16, 17, ROSETTE_LEAF, flip=True)
+        if stage == 'grow5':
+            foxglove_spike(c, 16, 22, 16, 11, 3, side=1)
+        elif stage == 'grow6':
+            foxglove_spike(c, 16, 22, 16, 7, 6, side=1)
+        else:
+            foxglove_spike(c, 21, 22, 23, 9, 5, side=1)
+            foxglove_spike(c, 15, 22, 14, 3, 8, side=-1)
+        c.stamp(5, 20, ROSETTE_LEAF)
+        c.stamp(19, 20, ROSETTE_LEAF, flip=True)
+        c.stamp(11, 19, ROSETTE_LEAF_UP)
+        c.stamp(17, 19, ROSETTE_LEAF_UP, flip=True)
+        c.stamp(14, 20, ['.5S.', '4554', '3453', '.33.'])
+    else:
+        # the spike keeled over with its dry seed capsules, rosette gone limp
+        c.line('3', 15, 23, 14, 13)
+        c.line('3', 14, 13, 18, 9)
+        c.line('3', 18, 9, 23, 10)
+        c.pts('f', (13, 20), (15, 17), (13, 15), (16, 12), (17, 9), (20, 10), (22, 11), (24, 11))
+        c.pts('F', (13, 19), (15, 16), (16, 11), (20, 9), (24, 10))
+        c.stamp(6, 21, ['.344..', '34543.', '..3343'])
+        c.stamp(18, 21, ['..443.', '.34543', '3433..'])
+    return c.im
+
+
+CAP_PIN = ['.DE.', 'DCCc', '.gG.', '.gGy']
+CAP_SLUMP = [
+    '...CCCCC...',
+    '.CCDCCCCCc.',
+    'CCCCCCCCccc',
+    '.cGgGgGgGc.',
+    '....gGy....',
+    '...EgGy....',
+]
+CAP_FALLEN = ['..CCc.', '.CCCcc', 'gGCccc', '.gGcc.']
+
+
+def death_cap_crop(stage):
+    c = Canvas(DEAD if stage == 'dead' else None)
+    if stage == 'grow1':
+        c.stamp(14, 20, CAP_PIN)
+    elif stage == 'grow2':
+        c.stamp(11, 18, CAP_BUTTON)
+        c.stamp(18, 20, CAP_PIN)
+    elif stage == 'grow3':
+        c.stamp(8, 18, CAP_BUTTON)
+        c.stamp(15, 18, CAP_BUTTON, flip=True)
+        c.stamp(22, 20, CAP_PIN)
+    elif stage == 'grow4':
+        c.stamp(15, 14, CAP_MID)
+        c.stamp(8, 18, CAP_BUTTON)
+        c.stamp(4, 20, CAP_PIN)
+    elif stage == 'grow5':
+        c.stamp(17, 14, CAP_MID, flip=True)
+        c.stamp(6, 14, CAP_MID)
+        c.stamp(14, 18, CAP_BUTTON)
+        c.stamp(2, 20, CAP_PIN)
+    elif stage == 'grow6':
+        c.stamp(18, 14, CAP_MID, flip=True)
+        c.stamp(6, 11, CAP_BIG)
+        c.stamp(1, 18, CAP_BUTTON)
+        c.stamp(16, 18, CAP_BUTTON, flip=True)
+    elif stage == 'harvest':
+        c.stamp(20, 12, CAP_MID, flip=True)
+        c.pts('g', (24, 22), (24, 23))
+        c.pts('G', (25, 22), (25, 23))
+        c.stamp(0, 14, CAP_MID)
+        c.stamp(8, 9, CAP_BIG)
+        c.pts('g', (13, 22), (14, 23))
+        c.pts('G', (14, 22), (15, 23), (15, 22))
+        c.pts('E', (12, 22), (12, 23), (13, 23))
+        c.pts('y', (16, 22), (16, 23))
+        c.stamp(18, 18, CAP_BUTTON, flip=True)
+        c.stamp(6, 18, CAP_BUTTON)
+        c.stamp(27, 20, CAP_PIN)
+    else:
+        # slumped, darkened caps and one fallen on its side
+        c.stamp(6, 18, CAP_SLUMP)
+        c.stamp(19, 20, CAP_FALLEN)
+        c.stamp(1, 21, ['.CC.', 'CCcc', '.gG.'])
+        c.pts('y', (16, 23), (18, 22), (26, 23))
+    return c.im
+
+
+FRUIT_GREEN = ['.SW.', 'SWSS', '5SS5', '.55.']
+STAKE_TOP = 5
+VINE_PATH = [(13, 23), (18, 20), (14, 17), (19, 14), (14, 11), (18, 8), (15, 6), (13, 7)]
+VINE_LEAVES = [  # (x, y, stamp, flip), from the foot upward
+    (9, 20, VINE_LEAF_SMALL, 0), (19, 20, VINE_LEAF_SMALL, 1),
+    (9, 15, VINE_LEAF, 0), (19, 16, VINE_LEAF_SMALL, 1),
+    (20, 11, VINE_LEAF, 1), (9, 10, VINE_LEAF_SMALL, 0),
+    (19, 5, VINE_LEAF, 1), (8, 5, VINE_LEAF, 0),
+]
+
+
+def stake(c):
+    for y in range(STAKE_TOP, BASE + 1):
+        c.px(16, y, 'U')
+        c.px(17, y, 'u')
+    c.pts('8', (16, STAKE_TOP))
+    c.pts('9', (16, STAKE_TOP + 1), (16, 12), (16, 18))
+
+
+def strychnos_crop(stage):
+    c = Canvas(DEAD if stage == 'dead' else None)
+    if stage == 'grow1':
+        c.pts('B', (16, 23), (16, 22))
+        c.pts('v', (15, 21), (17, 21))
+        return c.im
+    if stage == 'grow2':
+        c.line('B', 15, 23, 16, 19)
+        c.stamp(11, 19, VINE_LEAF_SMALL)
+        c.stamp(17, 18, VINE_LEAF_SMALL, flip=True)
+        c.pts('v', (16, 18))
+        return c.im
+    stake(c)
+    if stage == 'dead':
+        # the stake still stands; the vine hangs off it, leafless but for scraps
+        vine(c, [(13, 23), (18, 20), (14, 17), (19, 14), (15, 12), (11, 14), (10, 18)], thick=False)
+        for x, y, flip in ((19, 18, 1), (9, 18, 0), (19, 12, 1)):
+            c.stamp(x, y, ['.vT.', 'TvT.', '.t..'], flip=bool(flip))
+        c.stamp(11, 20, ['.RR.', 'rRRr', '.rr.'])
+        c.pts('T', (21, 23), (8, 23), (23, 22))
+        return c.im
+    reach = {'grow3': 3, 'grow4': 4, 'grow5': 6, 'grow6': 8, 'harvest': 8}[stage]
+    leaves = {'grow3': 2, 'grow4': 4, 'grow5': 6, 'grow6': 8, 'harvest': 8}[stage]
+    path = vine(c, VINE_PATH[:reach], thick=False)
+    for x, y, kind, flip in VINE_LEAVES[:leaves]:
+        c.stamp(x, y, kind, flip=bool(flip))
+    # the stake shows through where the vine passes behind it
+    for k, (x, y) in enumerate(path):
+        if x in (16, 17) and (y // 3) % 2:
+            c.px(x, y, 'U' if x == 16 else 'u')
+    tx, ty = path[-1]
+    if reach < 8:
+        c.pts('v', (tx, ty - 1))
+        c.pts('V', (tx + (1 if tx < 16 else -1), ty - 2))
+    if stage in ('grow6', 'harvest'):
+        fruit = FRUIT if stage == 'harvest' else FRUIT_GREEN
+        c.stamp(11, 12, fruit)
+        c.stamp(19, 16, fruit)
+        c.stamp(13, 18, fruit)
+        if stage == 'harvest':
+            c.stamp(21, 8, fruit)
+    return c.im
+
+
+# -------------------------------------------------------------------- seeds
+# Loose seeds scattered over the tile like the seeds in icons/farming/seeds.dmi.
+SCATTER = [(5, 7), (12, 4), (20, 6), (26, 9), (8, 13), (15, 11), (23, 14), (4, 19),
+           (11, 18), (18, 20), (26, 21), (14, 25), (21, 26), (7, 25)]
+
+
+def scatter(stamps, spots=SCATTER, shift=(0, 0)):
+    c = Canvas()
+    for k, (x, y) in enumerate(spots):
+        c.stamp(x + shift[0], y + shift[1], stamps[k % len(stamps)], flip=k % 3 == 1)
+    return c.im
+
+
+def hemlockseeds():
+    # small grey-brown ridged fruits, split in halves
+    return scatter([['9M', 'ML'], ['M9M'], ['9', 'M', 'L'], ['.9', 'ML']])
+
+
+def aconiteseeds():
+    # angular, wrinkled, almost black
+    return scatter([['wU', 'ww'], ['uw', '.w'], ['Uw.', '.ww']], shift=(1, 0))
+
+
+def nightshadeseeds():
+    # pale flat kidney-shaped seeds
+    return scatter([['87', '9.'], ['78', '.9'], ['787'], ['8', '9']], shift=(0, 1))
+
+
+def foxgloveseeds():
+    # dust-fine red-brown seed, so many more grains
+    spots = SCATTER + [(9, 9), (17, 15), (22, 10), (6, 22), (16, 22), (24, 18), (11, 27),
+                       (19, 12), (13, 15), (2, 13), (28, 15), (17, 3), (24, 25), (9, 21)]
+    return scatter([['a'], ['A'], ['ae'], ['a', 'e'], ['A']], spots=spots)
+
+
+def death_capseeds():
+    # a white spore print: the radiating gill pattern a cap leaves overnight
+    c = Canvas()
+    for y in range(S):
+        for x in range(S):
+            dx, dy = x - 16, y - 16
+            r2 = dx * dx + dy * dy
+            if r2 < 3 or r2 > 90:
+                continue
+            # 24 gill sectors, every other one dusted with spores
+            sector = int((math.atan2(dy, dx) + math.pi) / (2 * math.pi) * 24 + 0.5) % 24
+            if sector % 2:
+                continue
+            c.px(x, y, 'g' if r2 < 50 else ('G' if r2 < 75 else 'y'))
+    c.pts('y', (16, 16), (15, 16), (17, 16), (16, 15), (16, 17))
+    return c.im
+
+
+def strychnosseeds():
+    # nux vomica "buttons": flat grey discs with a silky sheen and a centre dimple
+    disc = ['.GD.', 'GDyG', 'yGGy', '.yy.']
+    disc2 = ['.DG.', 'GyGG', 'yGGy', '.yy.']
+    spots = [(5, 5), (17, 4), (24, 11), (10, 13), (3, 20), (17, 19), (24, 23), (10, 25)]
+    return scatter([disc, disc2], spots=spots)
+
+
+CROPS = {
+    'hemlock': hemlock_crop, 'aconite': aconite_crop, 'nightshade': nightshade_crop,
+    'foxglove': foxglove_crop, 'death_cap': death_cap_crop, 'strychnos': strychnos_crop,
+}
+SEEDS = {
+    'hemlock': hemlockseeds, 'aconite': aconiteseeds, 'nightshade': nightshadeseeds,
+    'foxglove': foxgloveseeds, 'death_cap': death_capseeds, 'strychnos': strychnosseeds,
+}
+
+
 # ------------------------------------------------------------- DMI plumbing
 def build():
     fns = {
@@ -548,7 +1031,13 @@ def build():
         'nightshade_sprig': nightshade_sprig, 'foxglove_sprig': foxglove_sprig,
         'death_cap_sprig': death_cap_sprig, 'strychnos_sprig': strychnos_sprig,
     }
-    return [(name, fns[name]()) for name in STATES]
+    out = [(name, fns[name]()) for name in STATES]
+    for name in PATCHES:
+        for stage in CROP_STAGES:
+            out.append(('%s-%s' % (name, stage), CROPS[name](stage)))
+        out.append((name + 'seeds', SEEDS[name]()))
+    assert [n for n, _ in out] == STATES + CROP_STATES
+    return out
 
 
 def sheet_and_text(states, cols=6):
@@ -580,23 +1069,49 @@ def check(path, states):
 def preview(states, out):
     """Review sheet of the actual sprite pixels at 4x; not a gameplay screenshot."""
     z, cell_w, cell_h = 4, S * 4 + 12, S * 4 + 18
-    backs = [('on grass', (96, 128, 72, 255)), ('on a light background', (222, 220, 208, 255))]
-    width = 8 + cell_w * 6 + 4
+    frames = dict(states)
+    grass, light, soil = (96, 128, 72, 255), (222, 220, 208, 255), (104, 78, 52, 255)
+    backs = [('on grass', grass), ('on a light background', light)]
+    cols = len(CROP_STAGES) + 1
+    width = 8 + cell_w * cols + 4
     block = 22 + 2 * cell_h + 6
-    img = Image.new('RGBA', (width, 6 + block * len(backs)), (58, 62, 60, 255))
+    crop_block = 22 + len(PATCHES) * cell_h + 6
+    strip = 22 + len(PATCHES) * (S + 4) + 6
+    img = Image.new('RGBA', (width, 6 + block * len(backs) + crop_block + strip), (58, 62, 60, 255))
     d = ImageDraw.Draw(img)
     y = 6
     for title, fill in backs:
         d.text((8, y), 'icons/farming/poison_plants.dmi %s - wild patch above, picked part below' % title,
                fill='white')
         y += 22
-        for i, (name, frame) in enumerate(states):
+        for i, name in enumerate(STATES):
             x = 8 + (i % 6) * cell_w
             yy = y + (i // 6) * cell_h
             d.text((x, yy), name, fill=(235, 235, 220))
             d.rectangle((x, yy + 13, x + S * z - 1, yy + 13 + S * z - 1), fill=fill)
-            img.alpha_composite(frame.resize((S * z, S * z), Image.NEAREST), (x, yy + 13))
+            img.alpha_composite(frames[name].resize((S * z, S * z), Image.NEAREST), (x, yy + 13))
         y += 2 * cell_h + 6
+    d.text((8, y), 'farmed crops on field soil: grow1-6, harvest, dead; seeds on a light background',
+           fill='white')
+    y += 22
+    for r, plant in enumerate(PATCHES):
+        names = ['%s-%s' % (plant, st) for st in CROP_STAGES] + [plant + 'seeds']
+        for i, name in enumerate(names):
+            x, yy = 8 + i * cell_w, y + r * cell_h
+            d.text((x, yy), name, fill=(235, 235, 220))
+            d.rectangle((x, yy + 13, x + S * z - 1, yy + 13 + S * z - 1),
+                        fill=light if name.endswith('seeds') else soil)
+            img.alpha_composite(frames[name].resize((S * z, S * z), Image.NEAREST), (x, yy + 13))
+    y += len(PATCHES) * cell_h + 6
+    d.text((8, y), 'the same crop states at 1x on soil, and again on grass', fill='white')
+    y += 22
+    for r, plant in enumerate(PATCHES):
+        names = ['%s-%s' % (plant, st) for st in CROP_STAGES] + [plant + 'seeds']
+        for half, fill in enumerate((soil, grass)):
+            for i, name in enumerate(names):
+                x, yy = 8 + half * (len(names) * (S + 2) + 16) + i * (S + 2), y + r * (S + 4)
+                d.rectangle((x, yy, x + S - 1, yy + S - 1), fill=fill)
+                img.alpha_composite(frames[name], (x, yy))
     img.save(out)
 
 

@@ -433,6 +433,9 @@ var/mechanisms_runtime = null
 	blower.anchored = TRUE
 	mechanisms_assert(blower.driven() && bloomery.bellows_blowing(), "driven_bellows_blow")
 	qdel(stamps)
+	// The bellows (300 Nm) and the loom (500 Nm) together want more than the
+	// treadwheel's 600 Nm, so take the bellows away before weaving.
+	qdel(blower)
 	for (var/obj/item/old_item in saw_turf)
 		qdel(old_item)
 	var/obj/structure/workshop_machine/hopper/power_loom/power_loom = new(locate(3, 4, 2))
@@ -501,6 +504,34 @@ var/mechanisms_runtime = null
 	engine.last_burn = world.time - 1200
 	engine.burn()
 	mechanisms_assert(abs(engine.fuel - 3) < 0.01, "engine_burns_a_minute_a_minute")
+	// Shaft and cable (shaft_electric.dm): a switched-on dynamo beside the
+	// engine draws its field from the drive and makes four fifths of it; a
+	// driven printing press prints faster; an electric motor's figures.
+	var/obj/structure/civ_generator/dynamo/dyn = new(locate(12, 4, 2))
+	mechanisms_assert(dyn.drive_draw == 0 && dyn.rated_output() == 0, "dynamo_off_draws_nothing")
+	dyn.enabled = TRUE
+	dyn.sync_draw()
+	mechanisms_assert(dyn.drive_draw == 4 && dyn.drive_min_torque() == 400 && dyn.rated_output() == 1.6, "dynamo_turns_shaft_power_to_cable")
+	dyn.field = 50
+	dyn.sync_draw()
+	var/big_output = dyn.rated_output()
+	mechanisms_assert(big_output > 0 && big_output < 20, "big_field_shares_the_drive")
+	dyn.enabled = FALSE
+	dyn.sync_draw()
+	qdel(dyn)
+	var/obj/structure/printingpress/press = new(locate(14, 4, 2))
+	mechanisms_assert(machine_work_time(press, 100) < 100, "driven_press_prints_faster")
+	qdel(press)
+	var/obj/structure/workshop_machine/mover/electric_motor/motor = new(locate(16, 12, 2))
+	mechanisms_assert(findtext(motor.idle_reason(), "switched off") && motor.current_torque() == 0, "motor_off_turns_nothing")
+	motor.on = TRUE
+	mechanisms_assert(findtext(motor.idle_reason(), "No cable"), "motor_needs_a_cable")
+	qdel(motor)
+	var/obj/structure/workshop_machine/mover/electric_motor/probe_live/live_motor = new(locate(16, 12, 2))
+	mechanisms_assert(live_motor.current_torque() == round(9549 * 5 * 2 * 0.9 / LINE_SHAFT_RPM) && live_motor.current_capacity() == 9, "motor_figures")
+	qdel(live_motor)
+	for (var/state in list("dynamo", "dynamo_on", "electric_motor", "electric_motor_on"))
+		mechanisms_assert(state in icon_states('icons/obj/transmission.dmi'), "icon_[state]")
 	// Stoking with wood must not runtime on a machine with no ash account.
 	var/obj/structure/workshop_machine/trip_hammer/steam/hammer = new(locate(15, 3, 2))
 	var/obj/item/stack/material/wood/hammer_logs = new(locate(13, 4, 2), 2)
@@ -533,10 +564,40 @@ var/mechanisms_runtime = null
 	for (var/state in list("counterweight", "counterweight_on", "cam_drum", "cam_drum_on", "steam_engine", "steam_engine_on", "relay_closed", "relay_open"))
 		mechanisms_assert(state in icon_states('icons/obj/contraptions.dmi'), "icon_[state]")
 
+	// Engine torque and the belt pulley (engines.dm, transmission.dm): the
+	// curve's peak and full-power points, an engine driving a rolling mill
+	// through a pulley, the belt billing the engine, and shaft ratings.
+	var/obj/structure/engine/internal/diesel/belt_diesel = new(locate(2, 1, 2))
+	var/diesel_rated = 9549 * belt_diesel.maxpower / 2200
+	mechanisms_assert(belt_diesel.engine_peak_torque() == round(diesel_rated * 1.35) && belt_diesel.engine_torque(2200) == round(diesel_rated) && belt_diesel.engine_torque(2750) == 0, "diesel_torque_curve")
+	var/obj/structure/engine/external/steam/curve_steam = new(locate(16, 16, 2))
+	mechanisms_assert(curve_steam.engine_torque(0) == curve_steam.engine_peak_torque() && curve_steam.engine_peak_torque() == round(9549 * 45 / 150 * 2), "steam_peak_torque_from_standstill")
+	qdel(curve_steam)
+	var/obj/structure/workshop_machine/mover/belt_pulley/belt_wheel = new(locate(3, 1, 2))
+	var/obj/structure/workshop_machine/rolling_mill/belt_mill = new(locate(4, 1, 2))
+	mechanisms_assert(mechanical_drive_factor(belt_mill) == 1 && findtext(belt_wheel.idle_reason(), "not running"), "cold_engine_turns_no_pulley")
+	belt_diesel.on = TRUE
+	mechanisms_assert(belt_wheel.current_torque() == belt_diesel.engine_shaft_torque(belt_diesel.maxpower) && belt_wheel.current_torque() > 6000, "pulley_passes_engine_torque")
+	mechanisms_assert(abs(mechanical_drive_factor(belt_mill) - 0.3) < 0.001 && belt_diesel.shaft_draw > 0 && belt_diesel.shaft_draw_until > world.time, "engine_drives_mill_and_pays")
+	var/obj/structure/workshop_machine/transmission/line_shaft/steel/steel_shaft = new(locate(3, 2, 2))
+	var/list/steel_load = mechanical_drive_load(belt_mill, FALSE)
+	mechanisms_assert(steel_load[DRIVE_LOAD_SHAFT_LIMIT] == MECHANICAL_STEEL_TORQUE && steel_load[DRIVE_LOAD_TORQUE] == min(belt_wheel.current_torque(), MECHANICAL_STEEL_TORQUE), "steel_shaft_carries_engine_torque")
+	qdel(steel_shaft)
+	belt_diesel.on = FALSE
+	qdel(belt_mill)
+	qdel(belt_wheel)
+	qdel(belt_diesel)
+	for (var/state in list("line_shaft_steel", "belt_pulley", "belt_pulley_on"))
+		mechanisms_assert(state in icon_states('icons/obj/transmission.dmi'), "icon_[state]")
+
 	// The new art is in the icon file.
 	var/list/states = icon_states('icons/obj/mechanisms.dmi')
 	for (var/state in list("lever", "lever_pulled", "pull_cord", "pull_cord_pulled", "pressure_plate", "pressure_plate_pressed", "rock_drop", "rock_drop_empty", "pulley"))
 		mechanisms_assert(state in states, "icon_[state]")
+
+// A motor the probe treats as fed, to read its figures without a cable grid.
+/obj/structure/workshop_machine/mover/electric_motor/probe_live/idle_reason()
+	return null
 
 /world/New()
 	OpenPort("none")

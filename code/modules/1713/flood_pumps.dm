@@ -297,10 +297,12 @@ var/global/list/windmill_pumps = list()
 
 /obj/structure/water_lift/windmill
 	name = "windmill pump"
-	desc = "A small drainage mill whose sails turn a scoop wheel, set on the edge of low ground that floods. Whenever the wind blows it lifts the pooled water out over the rim, with nobody at it. Use it to set or release the brake."
+	desc = "A small drainage mill whose sails turn a scoop wheel, set on the edge of low ground that floods. Whenever the wind blows it lifts the pooled water out over the rim, with nobody at it. In a calm, a drive beside it (a mill wheel, horse gin, engine or line shaft) turns the scoop wheel instead. Use it to set or release the brake."
 	icon_state = "windmill_pump"
 	use_state = "windmill_pump_on"
 	lift = 0
+	drive_draw = 1
+	drive_torque_min = 300
 	var/braked = FALSE
 	var/tmp/turning = FALSE
 
@@ -319,10 +321,14 @@ var/global/list/windmill_pumps = list()
 	windmill_pumps -= src
 	return ..()
 
-// Once a minute with the hollows: lifts what the wind gives.
-/// Runs one minute of the windmill, lifting water according to the wind. Returns the amount lifted.
+// Once a minute with the hollows: lifts what the wind gives. With its sails
+// still (calm or braked), a mill wheel, horse gin, engine or line shaft next to
+// it turns the scoop wheel as a moderate wind would (mechanical_power.dm).
+/// Runs one minute of the windmill, lifting water according to the wind or a drive. Returns the amount lifted.
 /obj/structure/water_lift/windmill/proc/windmill_minute()
 	var/wind = braked ? 0 : weather_wind_at(src)
+	if (wind <= 0 && anchored && mechanical_drive_factor(src) < 1)
+		wind = 2
 	lift = wind * WINDMILL_LIFT_PER_WIND
 	var/taken = lift > 0 ? lift_once() : 0
 	turning = wind > 0

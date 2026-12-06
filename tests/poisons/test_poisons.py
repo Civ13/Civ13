@@ -246,5 +246,95 @@ class PoisonEvidenceTests(unittest.TestCase):
             self.assertNotIn('food_toxin_origin', (ROOT / path).read_text(encoding='utf-8'), path)
 
 
+class PoisonCropTests(unittest.TestCase):
+    """code/modules/reagents/poison_crops.dm: farmed poison plants."""
+
+    def setUp(self):
+        self.source = (ROOT / 'code/modules/reagents/poison_crops.dm').read_text(encoding='utf-8')
+
+    def test_file_is_included(self):
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        self.assertIn('#include "code\\modules\\reagents\\poison_crops.dm"', dme)
+
+    def test_every_icon_state_exists(self):
+        states = dmi_states(ICON)
+        used = set(re.findall(r'icon_state = "([^"]*)"', self.source))
+        self.assertEqual(len(used), 12)
+        self.assertLessEqual(used, states)
+        for sprite in ('hemlock', 'aconite', 'nightshade', 'foxglove', 'death_cap', 'strychnos'):
+            for stage in [f'grow{n}' for n in range(1, 7)] + ['harvest', 'dead']:
+                self.assertIn(f'{sprite}-{stage}', states)
+
+    def test_harvest_is_the_picked_part(self):
+        for crop in ('hemlock', 'aconite', 'nightshade', 'foxglove', 'death_cap', 'strychnos'):
+            self.assertIn(f'stack = "medical/wild_herb/poison/{crop}"', self.source)
+
+    def test_every_patch_gives_seeds(self):
+        for seed in re.findall(r'\tseed_type = (\S+)', self.source):
+            self.assertIn(f'\t\t{seed}', self.source)  # listed in poison_seed_types()
+        self.assertEqual(len(re.findall(r'\tseed_type = /obj/item/stack/farming/seeds/', self.source)), 6)
+
+    def test_wild_bushes_never_drop_poison_seeds(self):
+        wild = (ROOT / 'code/game/objects/structures/wild.dm').read_text(encoding='utf-8')
+        self.assertIn('s_list -= poison_seed_types()', wild)
+
+    def test_death_cap_is_a_mushroom(self):
+        self.assertIn('/obj/structure/farming/plant/deathcap\n\tparent_type = /obj/structure/farming/plant/mushroom', self.source)
+
+    def test_preparing_stays_verified_only(self):
+        # Growing is open; nothing here may make a poison reagent directly.
+        self.assertNotIn('add_reagent(', self.source)
+
+    def test_defines_are_file_local(self):
+        for name in re.findall(r'^#define (\w+)', self.source, re.M):
+            self.assertIn(f'#undef {name}', self.source)
+
+
+class VenomKeepingTests(unittest.TestCase):
+    """code/modules/reagents/venom_keeping.dm: kept snakes and poison frogs."""
+
+    def setUp(self):
+        self.source = (ROOT / 'code/modules/reagents/venom_keeping.dm').read_text(encoding='utf-8')
+
+    def test_file_is_included(self):
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        self.assertIn('#include "code\\modules\\reagents\\venom_keeping.dm"', dme)
+
+    def test_every_icon_state_exists(self):
+        states = dmi_states(ROOT / 'icons/obj/venom_keeping.dmi')
+        self.assertEqual(len(states), 8)
+        for state in states:
+            self.assertIn(f'"{state}"', self.source)
+
+    def test_sprites_match_generator(self):
+        result = subprocess.run([sys.executable, 'tests/sprites/create_venom_keeping.py', '--check'], cwd=ROOT,
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_milking_and_wiping_are_verified_only(self):
+        for proc in ('/proc/milk(', '/proc/wipe('):
+            start = self.source.index(proc)
+            body = self.source[start:self.source.find('\n/', start + 1)]
+            self.assertIn('poison_prep_allowed(', body, proc)
+            self.assertIn('poison_prep_log(', body, proc)
+
+    def test_snake_hook_is_called(self):
+        poisons = SOURCE.read_text(encoding='utf-8')
+        self.assertIn('if (snake_hook_click(O, user))', poisons)
+
+    def test_recipes(self):
+        recipes = (ROOT / 'config/crafting/material_recipes_global.txt').read_text(encoding='utf-8')
+        for path in ('/obj/item/weapon/snake_hook,', '/obj/structure/snake_box,', '/obj/structure/frog_terrarium,'):
+            self.assertIn(path, recipes)
+
+    def test_timers_not_spawn(self):
+        self.assertNotIn('spawn(', self.source)
+        self.assertIn('persistence_runtime_var(key)', self.source)
+
+    def test_defines_are_file_local(self):
+        for name in re.findall(r'^#define (\w+)', self.source, re.M):
+            self.assertIn(f'#undef {name}', self.source)
+
+
 if __name__ == '__main__':
     unittest.main()

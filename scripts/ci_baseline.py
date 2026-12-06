@@ -383,6 +383,7 @@ SUITES = {
     'air_defence': {'files': ('tests/air_defence/test_sources.py',), 'paths': ('tests/air_defence/', 'code/modules/1713/machinery/modular_vehicles/aircraft/air_defence.dm', 'tests/aircraft/air_defence.dm', 'tests/sprites/create_air_defence.py', 'icons/obj/air_defence.dmi'), 'shared_paths': ('code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_arming.dm', 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_damage.dm', 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_bailout.dm', 'config/crafting/material_recipes_global.txt', 'config/crafting/factory_recipes.txt')},
     'secure_comms': {'files': ('tests/secure_comms/test_sources.py',), 'paths': ('tests/secure_comms/', 'code/modules/1713/secure_comms.dm', 'tests/sprites/create_secure_comms.py', 'icons/obj/secure_comms.dmi'), 'shared_paths': ('code/modules/1713/radio.dm', 'code/game/mob/hear_say.dm', 'code/game/mob/living/say.dm', 'code/modules/1713/gem_science.dm', 'config/crafting/material_recipes_global.txt')},
     'hydro_power': {'files': ('tests/hydro_power/test_sources.py',), 'paths': ('tests/hydro_power/', 'code/modules/1713/machinery/hydro_power.dm', 'tests/river_flow/hydro_probe.dm', 'tests/sprites/create_hydro_power.py', 'icons/obj/hydro_power.dmi'), 'shared_paths': ('code/modules/1713/machinery/renewable_generation.dm', 'code/game/objects/items/stacks/stack.dm', 'code/game/objects/items/stacks/craft_guards.dm', 'code/game/turfs/floor_types.dm', 'config/crafting/material_recipes_global.txt')},
+    'steam_power': {'files': ('tests/steam_power/test_sources.py',), 'paths': ('tests/steam_power/', 'code/modules/1713/machinery/steam_power.dm', 'code/modules/1713/machinery/steam_stations.dm', 'tests/sprites/create_steam_power.py', 'icons/obj/steam_power.dmi'), 'shared_paths': ('code/modules/1713/machinery/engines/external_combustion.dm', 'code/modules/1713/machinery/engines/heatsource.dm', 'code/modules/1713/contraptions.dm', 'config/crafting/material_recipes_global.txt')},
     'civil_defence': {'files': ('tests/civil_defence/test_sources.py',), 'paths': ('tests/civil_defence/', 'code/modules/1713/civil_defence.dm', 'tests/sprites/create_civil_defence.py', 'icons/obj/civil_defence.dmi'), 'shared_paths': ('code/game/mob/living/carbon/human/human_helpers.dm', 'code/modules/1713/radiation.dm', 'code/modules/reagents/Chemistry-Holder.dm', 'code/modules/reagents/reagent_containers/food.dm', 'code/modules/research_tree/research_node.dm', 'config/crafting/material_recipes_global.txt')},
     'green_revolution': {'files': ('tests/green_revolution/test_sources.py',), 'paths': ('tests/green_revolution/', 'code/modules/1713/green_revolution.dm', 'tests/sprites/create_farm_machines.py', 'icons/obj/farm_machines.dmi'), 'shared_paths': ('code/modules/ecology/mouse_nests.dm', 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_arming.dm', 'code/game/objects/farming.dm', 'code/modules/research_tree/research_node.dm', 'config/crafting/material_recipes_global.txt')},
     'late_medicine': {'files': ('tests/late_medicine/test_sources.py',), 'paths': ('tests/late_medicine/', 'code/modules/medicine/late_machines.dm', 'tests/sprites/create_late_medicine.py', 'icons/obj/late_medicine.dmi'), 'shared_paths': ('code/modules/medicine/treatment_matrix.json', 'code/modules/research_tree/research_node.dm', 'tests/sprites/required-types.json', 'config/crafting/material_recipes_global.txt')},
@@ -2145,6 +2146,10 @@ SUITES = {
         'paths': ('tests/fat_lights/',), 'shared_paths': (
             'code/modules/1713/fat_lights.dm', 'code/modules/1713/light_fuel.dm', 'code/modules/1713/lantern.dm',
             'code/modules/1713/animal_harvest.dm', 'icons/obj/fat_lights.dmi', 'tests/sprites/create_fat_lights.py')},
+    # Rendering animal fat: the rendering kettle, tallow candles and tallow soap (native probe tests/fat_rendering/probe.dm).
+    'fat_rendering': {'files': ('tests/fat_rendering/test_source.py',),
+        'paths': ('tests/fat_rendering/',), 'shared_paths': (
+            'code/modules/1713/rendering_kettle.dm', 'code/game/objects/items/weapons/candle.dm')},
     # Clay tablets, board games and the ice house: source contracts (native probe tests/small_ancient/probe.dm).
     'small_ancient': {'files': ('tests/small_ancient/test_source.py',),
         'paths': ('tests/small_ancient/',), 'shared_paths': (
@@ -3148,6 +3153,9 @@ SUITES = {
         'tests/mercury_crafts/', 'code/modules/1713/mercury_crafts.dm', 'docs/mercury_crafts.md',
         'icons/obj/mercury_crafts.dmi', 'icons/mob/mercury_crafts.dmi',
         'tests/sprites/create_mercury_crafts.py')},
+    # Preflight's Help context check (scripts/agent_preflight.py generated).
+    'agent_preflight_help_context': {'files': ('tests/agent_preflight/test_help_context.py',),
+        'paths': ('tests/agent_preflight/',)},
     'late_mining': {'files': ('tests/late_mining/test_contract.py',), 'paths': (
         'tests/late_mining/', 'code/modules/1713/late_mining.dm', 'docs/late_mining.md',
         'icons/obj/late_mining.dmi', 'tests/sprites/create_late_mining.py')},

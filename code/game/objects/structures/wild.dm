@@ -41,8 +41,8 @@ var/list/seed_list_jungle
 // holds_climber is the tree_climbing.dm rule, kept apart from sight.
 /obj/structure/wild/var/holds_climber = FALSE
 /obj/structure/wild/var/trunk_base_y = 2
-/obj/structure/wild/var/trunk_width = 14
-/obj/structure/wild/var/trunk_height = 12
+/obj/structure/wild/var/trunk_width = 10
+/obj/structure/wild/var/trunk_height = 8
 /obj/structure/wild/var/tmp/trunk_fitted = FALSE
 
 /// Fits the object's collision bounds to its trunk. Returns FALSE when it has no trunk.
@@ -121,6 +121,7 @@ var/list/seed_list_jungle
 	s_list = typesof(/obj/item/stack/farming/seeds)
 	s_list -= /obj/item/stack/farming/seeds
 	s_list -= /obj/item/stack/farming/seeds/herbs //Technically it's not a seed
+	s_list -= poison_seed_types() // poison_crops.dm: only wild poison patches give these
 	if (biome)
 		for (var/S in s_list)
 			seed_check = new S
@@ -1180,7 +1181,7 @@ var/list/seed_list_jungle
 	density = TRUE
 	sways = FALSE
 	trunk_center_x = 32
-	trunk_width = 20
+	trunk_width = 14
 	trunk_base_y = 4
 	amount = 9
 	health = 200

@@ -128,13 +128,13 @@ var/global/aqueduct_last_flow = -600
 				overlays += W
 		// A fixture fed only across a corner (aqueduct_feed reaches the whole
 		// ring): an arm to the corner, the matching arm on the fixture's tile,
-		// and the joint filling the corner the two tiles share. A fixture that a
-		// piece already joins side-on shows that join alone. Intakes feed only
+		// and the joint filling the corner the two tiles share. A wet corner
+		// stays visible when the side-on channel is dry. Intakes feed only
 		// cardinal pieces (aqueduct_walk), so they never draw one.
 		for (var/d in list(NORTHEAST, SOUTHEAST, NORTHWEST, SOUTHWEST))
 			var/turf/F = get_step(T, d)
 			var/obj/structure/S = aqueduct_joining_fixture_at(F)
-			if (!S || istype(S, /obj/structure/aqueduct_intake) || aqueduct_side_joined(F))
+			if (!S || istype(S, /obj/structure/aqueduct_intake) || (wet ? aqueduct_wet_side_joined(F) : aqueduct_side_joined(F)))
 				continue
 			var/joint = (d == NORTHEAST || d == SOUTHWEST) ? 5 : 6
 			aqueduct_add_diagonal_part("[junction_prefix]_diag[d]", "water_diag[d]", layer, 0, 0)
@@ -165,10 +165,21 @@ var/global/aqueduct_last_flow = -600
 	wet_level = level
 	if (wet == state && foul == is_foul)
 		return
+	var/flow_changed = wet != state
 	wet = state
 	foul = is_foul
-	aqueduct_update_icon()
-	station_water_cue_refresh_around(get_turf(src))
+	var/turf/T = get_turf(src)
+	var/refresh_joins = FALSE
+	if (flow_changed && junction_icon && T)
+		for (var/d in cardinal)
+			if (aqueduct_joining_fixture_at(get_step(T, d)))
+				refresh_joins = TRUE
+				break
+	if (refresh_joins)
+		aqueduct_update_around(T)
+	else
+		aqueduct_update_icon()
+	station_water_cue_refresh_around(T)
 
 // The level of water this piece carries on, given water arriving at `level`,
 // or null if the water can't enter it.
@@ -273,6 +284,14 @@ var/global/aqueduct_last_flow = -600
 /proc/aqueduct_side_joined(turf/T, obj/structure/aqueduct/except)
 	for (var/d in cardinal)
 		if (aqueduct_piece_at(get_step(T, d), except))
+			return TRUE
+	return FALSE
+
+// Don't let an unlit or invisible side-on arm hide visible flowing water.
+/proc/aqueduct_wet_side_joined(turf/T)
+	for (var/d in cardinal)
+		var/obj/structure/aqueduct/P = aqueduct_piece_at(get_step(T, d))
+		if (P && P.wet && P.junction_icon)
 			return TRUE
 	return FALSE
 
