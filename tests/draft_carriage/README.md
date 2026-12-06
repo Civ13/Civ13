@@ -4,7 +4,7 @@
 `code/game/objects/structures/carriage.dm` and
 `code/modules/craft/carriage_papers.dm`: the team's pull and top pace, load
 and the pace it costs, the footprint and team lane for each facing, boarding
-(reins, seats, cargo, harness), steps and what stops them (walls in the lane,
+(reins in either free hand, seats, cargo, harness), steps and what stops them (walls in the lane,
 people, deep water, a bridge), turning and when it is refused, hunger and the
 harness, the papers and the lock on the reins for strangers, saving the
 papers and the name, getting off, a dead horse and a destroyed carriage.
