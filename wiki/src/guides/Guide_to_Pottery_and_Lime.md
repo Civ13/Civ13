@@ -4,7 +4,7 @@ Six workshop stations make clay, glass, stone and furnace work faster. Everythin
 
 | | Station | Made from | Research |
 | --- | --- | --- | --- |
-| <img src="../images/Potters_wheel.png"> | **Potter's wheel** | 6 wood | Pottery & Cookware |
+| <img src="../images/Potters_wheel.png"> | **Potter's wheel** | 6 wood and a shaft | Pottery & Cookware |
 | <img src="../images/Brick_mould_bench.png"> | **Brick mould bench** | 6 wood | Brickmaking |
 | <img src="../images/Bellows.png"> | **Bellows** | 2 leather | Bronze Working |
 | <img src="../images/Lime_kiln.png"> | **Lime kiln** | 20 stone | Stone Masonry |
