@@ -688,5 +688,38 @@
       "/obj/item/machine_part/shaft": 1,
       "/obj/item/machine_part/bearing": 2
     }
+  },
+  "/obj/item/door_fitting/spring_closer": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/spring": 1
+    }
+  },
+  "/obj/item/door_fitting/spring_hinge": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/spring": 1
+    }
+  },
+  "/obj/item/door_fitting/hydraulic": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/spring": 1
+    },
+    "metal_parts": true
+  },
+  "/obj/item/fitted_lock/latch": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/spring": 1
+    },
+    "metal_parts": true
+  },
+  "/obj/item/fitted_lock/padlock": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/spring": 1
+    },
+    "metal_parts": true
   }
 }
