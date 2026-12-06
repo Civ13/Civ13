@@ -28,12 +28,12 @@ class ResearchInterfaceContract(unittest.TestCase):
         for guard in ("source.loc != src", "dest.loc != src", "source.has_research_chapter(node_id)", "dest.has_research_chapter(node_id)",
                       "H.held_writing_pen()", "blank_writing_sheet(sheet)", "BOOK_WRITE_STAMINA(N.era_tier)", "dest.page_busy"):
             self.assertIn(guard, before)
-        for guard in ("source.loc != src", "dest.loc != src", "recipe_held(H, sheet)", "recipe_held(H, pen)", "copy_chapter_commit(H, source, dest, node_id, sheet)"):
+        for guard in ("source.loc != src", "dest.loc != src", "writing_sheet_held(H, sheet)", "recipe_held(H, pen)", "copy_chapter_commit(H, source, dest, node_id, sheet)"):
             self.assertIn(guard, after)
         self.assertLess(job.index("dest.page_busy = TRUE"), job.index("do_reading(H, time, src)"))
         self.assertLess(job.index("do_reading(H, time, src)"), job.index("dest.page_busy = FALSE"))
         commit = proc(self.research, "/obj/structure/research_bench/proc/copy_chapter_commit")
-        for cost in ('H.stats["stamina"][1] -= cost', "qdel(sheet)"):
+        for cost in ('H.stats["stamina"][1] -= cost', "spend_writing_sheet(H, sheet)"):
             self.assertIn(cost, commit)
         # The menu and the buttons share the one timed job.
         self.assertIn("return book_copy_job(H, job[1], job[2], job[3])", proc(self.research, "/obj/structure/research_bench/proc/book_copy_chapter"))
@@ -47,7 +47,7 @@ class ResearchInterfaceContract(unittest.TestCase):
         write = proc(self.pages, "/obj/item/weapon/book/proc/write_research_chapter")
         self.assertIn("!H.knows_recipe_node(node_id) || has_research_chapter(node_id) || page_busy", write)
         after = write.split("do_reading(H, time, anchor ? anchor : src)")[1]
-        for guard in ("has_research_chapter(node_id)", "!H.knows_recipe_node(node_id)", "!recipe_held(H, P)", "!recipe_held(H, sheet)", "!blank_writing_sheet(sheet)",
+        for guard in ("has_research_chapter(node_id)", "!H.knows_recipe_node(node_id)", "!recipe_held(H, P)", "!writing_sheet_held(H, sheet)", "!blank_writing_sheet(sheet)",
                       "loc != start_loc", "!H.Adjacent(anchor)", "commit_written_chapter(H, node_id, sheet)"):
             self.assertIn(guard, after)
         bench_write = proc(self.interface, "/obj/structure/research_bench/proc/book_write_node")
@@ -61,9 +61,18 @@ class ResearchInterfaceContract(unittest.TestCase):
         self.assertIn("in list(l_hand, r_hand)", held)
         self.assertIn("blank_writing_sheet(P)", held)
         self.assertNotIn("get_contents()", held)
-        self.assertIn("if (l_hand && r_hand)\n\t\treturn null", ready)
+        self.assertIn("if (l_hand && r_hand)\n\t\treturn held_bundle_sheet()", ready)
         self.assertIn("in get_contents()", ready)
         self.assertIn("recipe_held(src, P)", ready)
+    def test_a_held_paper_bundle_supplies_writing_sheets(self):
+        held = proc(self.interface, "/mob/living/human/proc/held_bundle_sheet")
+        self.assertIn("for (var/obj/item/weapon/paper_bundle/B in list(l_hand, r_hand))", held)
+        self.assertIn("bundle_blank_sheets(B)", held)
+        check = proc(self.interface, "/proc/writing_sheet_held")
+        self.assertIn("(sheet in B.pages) && recipe_held(H, B)", check)
+        spend = proc(self.interface, "/proc/spend_writing_sheet")
+        self.assertLess(spend.index("bundle_release_sheet(B, sheet)"), spend.index("qdel(sheet)"))
+        self.assertIn("spend_writing_sheet(H, sheet)", proc(self.pages, "/obj/item/weapon/book/proc/commit_written_chapter"))
     def test_queue_is_bounded_and_never_interrupts_unfinished_work(self):
         self.assertIn("#define BOOK_QUEUE_MAX 12", self.interface)
         advance = proc(self.interface, "/obj/structure/research_bench/proc/book_advance_queue")
@@ -145,7 +154,7 @@ class ResearchInterfaceContract(unittest.TestCase):
         hands = proc(self.interface, "/obj/item/weapon/book/proc/research_book_write_hands_problem")
         self.assertIn("if (!H.l_hand || !H.r_hand)\n\t\treturn null", hands)
         self.assertIn("if (loc == H)", hands)
-        self.assertIn("if (!H.held_blank_sheet())", hands)
+        self.assertIn("if (!H.held_blank_sheet() && !H.held_bundle_sheet())", hands)
         self.assertNotIn("ready_blank_sheet()", hands)
         snapshot = proc(self.interface, "/obj/item/weapon/book/proc/research_book_ui_data")
         self.assertIn('viewer["write_hands_problem"] = research_book_write_hands_problem(H)', snapshot)

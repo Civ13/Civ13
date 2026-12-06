@@ -34,6 +34,34 @@
 			return P
 	return null
 
+// With both hands full (pen and paper bundle), the writer works on the
+// bundle's top blank sheet without unclipping it first.
+/// Returns the first blank sheet clipped in a paper bundle held in a hand, or null.
+/mob/living/human/proc/held_bundle_sheet()
+	for (var/obj/item/weapon/paper_bundle/B in list(l_hand, r_hand))
+		var/list/sheets = bundle_blank_sheets(B)
+		if (sheets.len)
+			return sheets[1]
+	return null
+
+// TRUE when sheet is in H's hand, loose or clipped in a held paper bundle.
+/// Returns TRUE when H holds sheet, loose or in a held paper bundle.
+/proc/writing_sheet_held(mob/living/human/H, obj/item/weapon/paper/sheet)
+	if (recipe_held(H, sheet))
+		return TRUE
+	var/obj/item/weapon/paper_bundle/B = sheet?.loc
+	return istype(B) && !QDELETED(B) && (sheet in B.pages) && recipe_held(H, B)
+
+// Uses up sheet, unclipping it from its paper bundle first.
+/// Takes sheet out of H's hands or its paper bundle and deletes it.
+/proc/spend_writing_sheet(mob/living/human/H, obj/item/weapon/paper/sheet)
+	var/obj/item/weapon/paper_bundle/B = sheet.loc
+	if (istype(B))
+		bundle_release_sheet(B, sheet)
+	if (sheet.loc == H)
+		H.remove_from_mob(sheet)
+	qdel(sheet)
+
 // A blank sheet in hand for writing or copying. With none in hand and a hand
 // free, one is taken out of the writer's pockets or bags.
 /// Returns a blank sheet to write on, from hand or inventory, or null.
@@ -42,7 +70,7 @@
 	if (held)
 		return held
 	if (l_hand && r_hand)
-		return null
+		return held_bundle_sheet()
 	for (var/obj/item/weapon/paper/P in get_contents())
 		if (!blank_writing_sheet(P))
 			continue
@@ -534,8 +562,8 @@
 		return null
 	if (loc == H)
 		return "Put [src] down beside you first: writing needs the pen in one hand and a blank sheet in the other."
-	if (!H.held_blank_sheet())
-		return "Free the hand opposite your pen, or hold a blank sheet in it."
+	if (!H.held_blank_sheet() && !H.held_bundle_sheet())
+		return "Free the hand opposite your pen, or hold a blank sheet or a bundle of them in it."
 	return null
 
 /// Returns the interface data of the book for H, including cipher and language notes.
