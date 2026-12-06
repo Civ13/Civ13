@@ -58,7 +58,7 @@ Ores are valuable crafting materials mined from rock.
 - Make a **tool handle** from **wood** (see the "Tools" section).
 - Hold it in the **off-hand**.
 - Activate some **bone** in your **active hand**.
-- Make a **bone pickaxe**.
+- Make a **bone pickaxe head**, then use the handle on it while you carry **sinew**, **rope** or **crude twine** to lash the head on. That makes a **bone pickaxe**.
 - Find an **underground rock** tile (either on the surface or underground — see the **[Shelter](#shelter)** section about digging underground).
 - Use the **pickaxe** on it.
 
@@ -160,7 +160,7 @@ To boil water:
   - Craft a **wooden handle** and a **campfire**, and make a **bucket** from planks.
   - Get some animal **bone** (bones are obtained by butchering animals).
   - Hold bones in the **active hand** and the wooden handle in the **off-hand**.
-  - Click bones and make a **bone shovel**.
+  - Click bones and make a **bone shovel head**, then use the handle on it while carrying sinew, rope or crude twine to make a **bone shovel**.
   - Use the shovel on **dirt** tiles to dig **dirt piles** (any kind of dirt tile works). Click **grass** tiles to remove grass, and click **snowdirt** to shovel snow and expose the dirt underneath.
   - Find a water source and fill the **bucket** with water.
   - Hold the bucket and use it on a **dirt pile**. One pile and **10 units of water** give **2 clay** at your feet. See [Making your first clay pot](guides/Guide_to_Pottery_and_Lime.md#making-your-first-clay-pot).
