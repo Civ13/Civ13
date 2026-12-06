@@ -3513,6 +3513,11 @@ SUITES = {
     'paintings': {'files': ('tests/paintings/test_paintings.py',),
         'paths': ('tests/paintings/', 'code/modules/paintings/', 'icons/obj/paintings.dmi', 'icons/mob/paintings.dmi', 'icons/obj/paintings_gallery.dmi',
                   'tests/sprites/create_paintings.py')},
+    'clockwork_kitchen': {'files': ('tests/clockwork_kitchen/test_clockwork_kitchen.py',),
+        'paths': ('tests/clockwork_kitchen/', 'code/modules/1713/clockwork_kitchen.dm', 'icons/obj/coffee_mill.dmi',
+                  'icons/obj/turnspit.dmi'), 'shared_paths': (
+            'code/game/objects/structures/kitchen/oven.dm', 'code/modules/1713/herbalism.dm',
+            'code/modules/1713/processing_recipes.dm', 'config/craft_needs.json')},
     'gun_blueprints': {'files': ('tests/gun_blueprints/test_sources.py',),
         'paths': ('tests/gun_blueprints/', 'code/modules/1713/gunsmithing/gun_design_code.dm'), 'shared_paths': (
             'code/modules/1713/gunsmithing/gunsmith.dm', 'code/modules/1713/blueprint.dm',

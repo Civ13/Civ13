@@ -2162,6 +2162,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/prosthesis/hook_wood" = "herbalism",
 		"/obj/item/weapon/reagent_containers/food/snacks/leaf_salad" = "herbalism",
 		"/obj/item/weapon/reagent_containers/glass/mortar" = "herbalism",
+		"/obj/item/weapon/reagent_containers/glass/mortar/coffee_mill" = "basic_tools",
 		"/obj/item/weapon/reagent_containers/pill/hashish" = "herbalism",
 		"/obj/item/weapon/reagent_containers/pill/opium" = "herbalism",
 		"/obj/structure/drying_rack" = "herbalism",
@@ -2285,6 +2286,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/shoes/weather/hobnail_boots" = "iron_smithing",
 		// --- iron_tools (7) ---
 		"/obj/item/weapon/mousetrap" = "iron_tools",
+		"/obj/item/weapon/turnspit" = "iron_tools",
 		"/obj/structure/well_fitting/pump" = "iron_tools",
 		"/obj/item/weapon/fire_hook" = "iron_tools",
 		"/obj/item/weapon/flame/lighter/striker" = "iron_tools",

@@ -628,6 +628,20 @@
       "/obj/item/machine_part/shaft": 1
     }
   },
+  "/obj/item/weapon/reagent_containers/glass/mortar/coffee_mill": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/item/weapon/turnspit": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/spring": 1
+    }
+  },
   "/obj/structure/meat_grinder": {
     "tools": [],
     "inputs": {

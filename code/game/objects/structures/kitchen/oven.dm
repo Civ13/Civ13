@@ -89,7 +89,7 @@
 				qdel(src)
 				return
 
-	var/space = max_space
+	var/space = max_space + turnspit_space() // clockwork_kitchen.dm
 	for (var/obj/item/II in contents)
 		space -= II.w_class
 	if (space <= 0 || space - I.w_class < 0)
@@ -98,6 +98,7 @@
 	H.remove_from_mob(I)
 	I.loc = src
 	visible_message("<span class = 'notice'>[H] puts [I] in the [name].</span>")
+	update_turnspit_icon() // clockwork_kitchen.dm
 
 // todo: fix eggs not roasting & roasted meat sandwiches turning to burnt mess
 /obj/structure/oven/attack_hand(var/mob/living/human/H)
@@ -276,7 +277,9 @@
 					F.satisfaction = abs(F.satisfaction*2)
 				else
 					F.satisfaction *= 0.75
+				turnspit_roast(F) // clockwork_kitchen.dm: evenly turned on a wound spit
 
+	turnspit_turned() // clockwork_kitchen.dm
 	for (var/obj/item/I in contents)
 		I.loc = get_turf(src)
 
@@ -372,6 +375,7 @@
 		fire_epoch++ // Cancels pending cooking, boiling and both loops.
 		set_light(0)
 		update_icon()
+	update_turnspit_icon() // clockwork_kitchen.dm: the spit turns while the fire burns
 	H.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
 
 /obj/structure/oven/fireplace/attackby(var/obj/item/I, var/mob/living/human/H)
@@ -379,6 +383,9 @@
 		upgrade_to_stone_kiln(I, H)
 		return TRUE
 	if (stone_upgrade_busy)
+		return TRUE
+	if (istype(I, /obj/item/weapon/turnspit) && istype(H))
+		set_up_turnspit(I, H) // clockwork_kitchen.dm
 		return TRUE
 	if (on && signal_fire_material(I) && istype(H))
 		send_smoke_signal(I, H)
