@@ -275,6 +275,8 @@ class MechanicalPower(unittest.TestCase):
             T + 'gear_box': ('/material/wood/', 8, 'watermills', {GEAR: 2, SHAFT: 1}),
             T + 'line_shaft/iron': ('/material/iron/', 3, 'machined_tools', {BEARING: 1}),
             T + 'rope_drive': ('/material/iron/', 4, 'machined_tools', {BEARING: 1, '/obj/item/stack/material/rope': 2}),
+            T + 'line_shaft/steel': ('/material/steel/', 3, 'factories', {BEARING: 1}),
+            BASE + '/belt_pulley': ('/material/iron/', 6, 'machined_tools', {SHAFT: 1, BEARING: 1, BELT: 1}),
         }
         for path, (material, count, node, parts) in want.items():
             self.assertEqual(len(rows.get(path, [])), 1, path)
@@ -283,6 +285,7 @@ class MechanicalPower(unittest.TestCase):
             self.assertEqual(NEEDS[path], {'tools': [], 'inputs': parts}, path)
         self.assertIn('#define TRANSMISSION_WOOD_RUN 8', TRANSMISSION)
         self.assertIn('#define TRANSMISSION_IRON_RUN 16', TRANSMISSION)
+        self.assertIn('#define TRANSMISSION_STEEL_RUN 24', TRANSMISSION)
         self.assertIn('code\\modules\\1713\\transmission.dm', DME)
 
     def test_hopper_machines_recipes_parts_and_step(self):
@@ -374,6 +377,24 @@ class MechanicalPower(unittest.TestCase):
         self.assertIn('W.wind_speed() >= 4', proc_body(SOURCE, '/proc/mechanical_drive_load(atom/A, update_source_icons = TRUE)'))
         mechanisms = (ROOT / 'code/modules/1713/mechanisms.dm').read_text(encoding='utf-8')
         self.assertIn('return M.set_braked(isnull(state) ? !M.braked : state)', mechanisms)
+
+    def test_engine_torque_curve_and_belt_pulley(self):
+        engines = (ROOT / 'code/modules/1713/machinery/engines/engines.dm').read_text(encoding='utf-8')
+        curve = proc_body(engines, '/obj/structure/engine/proc/engine_torque(rpm, power = null)')
+        self.assertIn('var/rated = 9549 * power / rated_rpm', curve)
+        self.assertIn('var/peak = rated * torque_rise', curve)
+        self.assertIn('return round(engine_peak_torque(power) * max(1, rated_rpm / LINE_SHAFT_RPM) * BELT_EFFICIENCY)', engines)
+        self.assertIn('powerused += shaft_draw', engines)
+        self.assertNotIn('var/torque = 0', engines)
+        for path in ('code/modules/1713/machinery/engines/internal_combustion.dm', 'code/modules/1713/machinery/engines/external_combustion.dm',
+                     'code/modules/1713/machinery/modular_vehicles/traction_engine.dm', 'code/modules/space/surface_rovers.dm',
+                     'code/modules/1713/extraction/vehicle_codec.dm'):
+            text = (ROOT / path).read_text(encoding='utf-8')
+            self.assertNotRegex(text, r'\n\ttorque = |"torque"', path)
+        pulley = TRANSMISSION[TRANSMISSION.index('/obj/structure/workshop_machine/mover/belt_pulley\n'):]
+        self.assertIn('E.belt_power_available()', pulley)
+        self.assertIn('return E ? E.engine_shaft_torque(E.belt_power_available()) : 0', pulley)
+        self.assertIn('B.bill_engine(draw, capacity)', proc_body(SOURCE, '/proc/mechanical_drive_load(atom/A, update_source_icons = TRUE)'))
 
 
 if __name__ == '__main__':
