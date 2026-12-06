@@ -710,6 +710,20 @@ Made with 8 steel sheets. A pinnacle of the fireplace technology (so far...)</td
 The appliances used for manufacturing. Some of them require a certain
 level of the crafting skill before you are able to use them.
 
+### Fixing furniture to a wall
+
+Workbenches take up a whole tile, which can block a narrow workshop. The
+assembly workbenches and dedicated crafting stations (including the joiner's
+bench), bookcases, filing cabinets and chests of drawers, repair benches,
+research benches, writing desks and the parts cabinet can be fixed flat
+against a wall beside them. Hold a hammer, right-click the piece and choose
+**Fix to Wall**. It goes against the wall behind it as you face it, or the
+nearest wall if there is none there. Once fixed, people can walk through its
+tile, and you can still use it from that tile or any tile next to it. Each wall
+side of a tile takes one piece. A wrench cannot unfasten a fixed piece: choose
+**Fix to Wall** again with a hammer to take it down, and it stands on the floor
+as before.
+
 ### Parts cabinet
 
 A wooden cabinet of small labelled drawers for crafting parts: gear sets,
