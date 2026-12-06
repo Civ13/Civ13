@@ -343,7 +343,7 @@ class Run:
         gateways = []
         for region, host in this.hosts(group, platform=self.platform):
             name = region['id']
-            if host.holds_its_port():
+            if host.is_gateway():
                 if self.match_mainland:
                     self.note(name, result='left running: the gateway stays on its port')
                 else:
@@ -563,7 +563,7 @@ class Run:
         self.save(phase='updating the gateway on its port')
         if host.staged_revision() != revision:
             try:
-                host.request_stage(urgent=True, allow_gateway=True)
+                host.request_stage(urgent=True)
             except Refused as refusal:
                 if 'already being staged' not in str(refusal):
                     self.note(name, result='not updated: %s' % str(refusal)[:300])
