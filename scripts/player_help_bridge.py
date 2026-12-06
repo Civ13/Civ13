@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'b8e3ab85cf30f1c6f13cb7f9d979b013c1629700'
+WIKI_REVIEWED_REVISION = 'c3d3f709282c64829cbe8205ad04d0c9642b77e9'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -131,11 +131,11 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Construction.md': ('d9364cc7b9682cd5ba764ff8830d13feab6a3ad51028449e02eaf3ef8723c7ab', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('7eb556242d833ebbfeea4e39b8ddd1494dc3ff85401b36d3d46fa33b004ac3b7', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
-    'guides/Guide_to_Cooking.md': ('aaa1cf32d0813bf72df3f529a9a9d1daad98a1942a5e0a6a9ac30cb02690cdcf', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
+    'guides/Guide_to_Cooking.md': ('655a20e52c4ed1edaed6fe7bd733e68b76a761005f6cd7f92cc804b1ad2a61c5', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
     'guides/Guide_to_Exercise.md': ('20b6faea72a31ca885745b3245f751b6dc47424117879aa0d27ad569b5a8feb1', 'exercise training strength weights running fatigue'),
     'guides/Guide_to_Factory_Automation.md': ('a6cba0bae5b8693d0ffce2fddbcd7c1c8bc5a6a1ebbd702d64c75ce75c3fac6a', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
     'guides/Guide_to_Breeding_and_Genetics.md': ('ec7bc6981c2b7a39393fb50d5b276b2dae486f7a7f01820c028f85be3fec9208', 'breeding genetics strain strains seed hybrid gmo gene lab blight herd book insemination mutation'),
-    'guides/Guide_to_Farming.md': ('6665df289649d2539a09cb308c25629ae4c5703fae89b42517c6f012bb8a9c76', 'farming farm plant crops soil water frost mulch cloche'),
+    'guides/Guide_to_Farming.md': ('e53a07f96bf0b87dc8f27d709fcea228851dd0548e10a0a564160f542ed3123f', 'farming farm plant crops soil water frost mulch cloche'),
     'guides/Guide_to_Fishing.md': ('75d79fbe7a0de7b53386aa45352b01def397a55ae62e21efd250ffd00f2930ab', 'fishing fish rod bait'),
     'guides/Guide_to_Hygiene.md': ('a9cf1f550169b59865cf6ad9d1b36588aef52924453cb03b734017bf367d6f60', 'hygiene clean washing soap detergent laundry'),
     'guides/Guide_to_Leadership.md': ('45c6b116aff01a4dc02bfb84f7826c80570032b68275194b66818c54d8d4f9d5', 'leadership squad leader officer commander artillery coordinates'),
@@ -159,8 +159,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Weather.md': ('4ec33eb6a2d7a47b3f6780909966bf31a6068db51ea9f4d17a0e95133995722b', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
     'guides/Guide_to_Castles.md': ('478f47a0fb7fc8060e7912b7eabc2d71a406058026b01278ae4fc4b69562e75f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
     'guides/Guide_to_Trenches.md': ('faae39ab3b9fa8eac7f8e5b797d714c995c27939cc09f9481e277be91f23733f', 'trench trenches fortification sandbag dig shovel'),
-    'guides/Guide_to_Gunsmithing.md': ('caad6581f22a0645bde2f67d354c392d5545c0a5ca0b6438e8953f43bc5094ca', 'gunsmithing gunsmith make gun making guns build gun assemble gun receiver gun parts blueprint rechamber flintlock musket arquebus matchlock'),
-    'guides/Guide_to_Weapons.md': ('5c2441130b4573697581c3c76800a79247b2ae536d296f49165b96d4d32fe9ad', 'weapons gun reload ammunition'),
+    'guides/Guide_to_Gunsmithing.md': ('1c766787e8b4857255c39b503e0a13bd208c7effa26c46fff5a54188d428cf0c', 'gunsmithing gunsmith make gun making guns build gun assemble gun receiver gun parts blueprint rechamber flintlock musket arquebus matchlock'),
+    'guides/Guide_to_Weapons.md': ('80bd2cfd6c7291770d6fbcedfa650dce970bfc464cb99a85d8b00790e5a0b934', 'weapons gun reload ammunition'),
     'New_Player_Guide.md': ('eeae46754324ccc8eb9cc8d872bb69482da0ff705b5f990086158c6820cf41ab', 'new player beginner start first round basics'),
     'Hotkeys.md': ('d7184103137b1ff83ffe7cd7ebc94878df8ed5a5c0a4b6a66447c9e25d4292fb', 'hotkeys hotkey keys keyboard controls key press'),
     'FAQ.md': ('10f20db0c178ee2f7be627838f900ead91b68d08ca73641f3d1bb00876971493', 'faq frequently asked questions common question quick answers'),
@@ -224,12 +224,12 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Underwater_Bases.md': ('099f7b05693e16008ab5ceaa750df12311b04dc568fa52f8106f78a91e1a79b6', 'underwater base bases seabed habitat moon pool bilge pump flooding flood marker buoy seabed works subsea cable gland landing station'),
     'guides/Guide_to_Rockets.md': ('b43a7f08ad4a310143992cd07b571d3381e6839ed32540bce32eb0c5d87e17c4', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
     'guides/Guide_to_Vehicle_Maintenance.md': ('4a74c030aab794245fc4e498dac07c2c132b969905c31e30426b2dd29b4f782f', 'vehicle maintenance repair repairs fix mend worn wear broken wheel wheels tyre tire tyres track tracks jack jacks battery crank headlight headlights car door window windshield panel fuel leak snow chains mud tyre run-flat grousers armour plate turret gun mount inspect vehicle inspect airship inspect train inspect ship inspect spacecraft inspect lander landing gear propeller rotor canopy airscrew bicycle motorcycle carriage thrusters lander legs engine bell'),
-    'guides/Guide_to_Tool_Materials.md': ('5facd9e6a63f771d2b740a307ab8eb535ba58ee45a174a26a755b595e9c25292', 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks'),
+    'guides/Guide_to_Tool_Materials.md': ('c8f25149e8d82c737f13de7e27b1afaccfa9c2dbd195f22d0f9ad97443af1957', 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks'),
     'guides/Guide_to_Trapping.md': ('fc6cef498c71f3f42acbab1129fb66817fbb6e7c6c022f14244ed993d343839a', 'trapping trap traps snare snares deadfall fish weir pit trap rabbit fox catch'),
     'guides/Guide_to_Travel.md': ('59f802e8ad6afbf0a4c0f44f36433015a6b255772234607414370753aafe15f9', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
     'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
     'guides/Guide_to_the_Moon.md': ('6b8dfeb3478e6a081c8b2a0e37a2a59475518c2ac28629e2b824a65b2ee31e05', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
-    'guides/Guide_to_Crafting.md': ('e17f9ee31fbd60bce6fb92ab51295212e2fb2c60519dd22e0f7571046fe29236', 'crafting craft recipes workbench materials items make build vehicle designer'),
+    'guides/Guide_to_Crafting.md': ('91a7e6586ce4956f075ad218581b53cc2e0e3e27b4aee3c49f0efd42aeac29ef', 'crafting craft recipes workbench materials items make build vehicle designer'),
     'guides/Guide_to_Metallurgy.md': ('6506259891889f7993e53953c429a60a6613403d3552729352910d58bb6076fd', 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge'),
     'Starter_Guide.md': ('2fc0ba2153362a2b6248811c77327a4de492a2ebd741439fe49e27292bae361c', 'starter guide beginner basics first steps controls interface intents'),
     'Music.md': ('049a85fd6517277b3abffa464c88c43dbda8d3060307b13491cd595a7a541c1d', 'music instrument instruments song songs play sheet notes piano'),

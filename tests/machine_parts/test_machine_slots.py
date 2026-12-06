@@ -4,7 +4,7 @@ code/modules/materials/machine_slots.dm gives the mills, the saw mills, the
 loom, the printing press and the wind and water generators wearing slots for
 the standard parts.
 
-- No machine has more than four slots: the packed wear number holds four.
+- No machine has more than eight slots: two packed wear numbers hold four each.
 - Every slot names a real part type and a standard material that can do the
   job; a machine built the usual way stores nothing and runs at 100%.
 - The packed number round-trips every wear level in every slot.
@@ -90,17 +90,20 @@ class MachineSlots(unittest.TestCase):
                 self.assertIsNotNone(rated, (machine, slot))
                 self.assertGreater(rated[1], 0)
 
-    def test_packed_wear_holds_four_slots_exactly(self):
-        self.assertEqual(number('MACHINE_MAX_SLOTS'), 4)
+    def test_packed_wear_holds_four_slots_a_number(self):
+        self.assertEqual(number('MACHINE_MAX_SLOTS'), 8)
+        self.assertEqual(number('MACHINE_PACKED_SLOTS'), 4)
         worn_out = int(number('MACHINE_PART_WORN_OUT'))
         self.assertEqual(worn_out, 63)
         # BYOND numbers are single floats: whole numbers are exact below 2**24.
         self.assertLess(sum(worn_out * 64 ** i for i in range(4)), 2 ** 24)
         get = proc('/proc/machine_slot_wear(')
         self.assertIn('round(M.part_wear / (64 ** (index - 1))) % 64', get)
+        self.assertIn('round(M.part_wear_high / (64 ** (index - MACHINE_PACKED_SLOTS - 1))) % 64', get)
         put = proc('/proc/machine_set_slot_wear(')
         self.assertIn('max(0, min(MACHINE_PART_WORN_OUT, round(wear)))', put)
-        self.assertIn('M.part_wear += (wear - machine_slot_wear(M, slot)) * place', put)
+        self.assertIn('M.part_wear += change * (64 ** (index - 1))', put)
+        self.assertIn('M.part_wear_high += change * (64 ** (index - MACHINE_PACKED_SLOTS - 1))', put)
         packed = 0
         wanted = [63, 0, 41, 7]
         for index, wear in enumerate(wanted):
@@ -114,11 +117,11 @@ class MachineSlots(unittest.TestCase):
         self.assertGreaterEqual(number('MACHINE_PART_BASE_LIFE'), 100)
 
     def test_a_usual_build_stores_nothing_and_runs_at_full_speed(self):
-        base = re.search(r'^/obj/structure\n((?:\t[^\n]*\n)+)', SOURCE, re.M)[1]
-        self.assertEqual(base, '\tvar/part_key\n\tvar/part_wear = 0\n')
+        base = re.search(r'^/obj\n((?:\t[^\n]*\n)+)', SOURCE, re.M)[1]
+        self.assertEqual(base, '\tvar/part_key\n\tvar/part_wear = 0\n\tvar/part_wear_high = 0\n')
         self.assertNotIn('list/', base)
         fill = proc('/proc/machine_slot_fill(')
-        self.assertIn('return list(slots[slot][2], FALSE, FALSE)', fill)
+        self.assertIn('return list(slots[slot][2], FALSE, FALSE, 1, 1)', fill)
         performance = proc('/proc/machine_slot_performance(')
         # the cap is only for a rough part someone fitted, never the built-in one
         self.assertIn('if (fill[3] && !fill[2] && machine_needs_precision(M))', performance)
@@ -198,6 +201,55 @@ class MachineSlots(unittest.TestCase):
         # the wrappers must come after the generators they wrap
         for earlier in ('modules\\1713\\machinery\\modern_generation.dm', 'modules\\1713\\machinery\\renewable_generation.dm'):
             self.assertLess(DME.index(earlier), DME.index('modules\\materials\\machine_slots.dm'), earlier)
+
+
+class RecipeSlots(unittest.TestCase):
+    """Things built from machine parts by a recipe get one slot per kind of part."""
+
+    KINDS = ('gear', 'shaft', 'bearing', 'spring', 'belt', 'wheel')
+
+    def test_every_recipe_fits_the_packed_numbers(self):
+        import json
+        needs = json.loads((ROOT / 'config/craft_needs.json').read_text(encoding='utf-8'))
+        users = 0
+        for product, spec in needs.items():
+            if product.startswith('/obj/structure/vehicle') or product.startswith('/obj/item/machine_part'):
+                continue
+            kinds = {k for k in self.KINDS for path in spec.get('inputs', {}) if path.startswith('/obj/item/machine_part/' + k)}
+            if kinds:
+                users += 1
+                self.assertLessEqual(len(kinds), int(number('MACHINE_MAX_SLOTS')), product)
+        self.assertGreater(users, 60)
+
+    def test_slot_map_and_exclusions(self):
+        body = proc('/proc/machine_recipe_part_slots(')
+        for k in self.KINDS:
+            self.assertIn('/obj/item/machine_part/%s = list(' % k, body)
+        excluded = proc('/proc/machine_recipe_slot_excluded(')
+        self.assertIn('/obj/structure/vehicle', excluded)
+        self.assertIn('/obj/item/machine_part', excluded)
+        # recipe slots only come in when no machine table names the type
+        self.assertIn('if (!best)\n\t\t\tcached = machine_slots_from_recipe(M.type) || 0', SOURCE)
+
+    def test_recipe_slots_slow_only_when_worn(self):
+        performance = proc('/proc/machine_slot_performance(')
+        self.assertIn('if (machine_recipe_slot(slots[slot]))\n\t\treturn wear >= MACHINE_PART_WORN ? 0.75 : 1', performance)
+
+    def test_build_records_parts_and_skill(self):
+        stack = (ROOT / 'code/game/objects/items/stacks/stack.dm').read_text(encoding='utf-8', errors='ignore')
+        self.assertIn('craft_needs_pay(H, recipe, quantity, src, wall_materials, paid_parts)', stack)
+        self.assertIn('machine_record_built_parts(O, paid_parts, H)', stack)
+        self.assertIn('made_part.quality = machine_skill_quality(builder)', proc('/proc/machine_record_built_parts('))
+        wear = proc('/proc/machine_wear(')
+        self.assertIn('life *= fill[4] * fill[5]', wear)
+        self.assertIn('machine_skill_quality(H)', proc('/proc/machine_install_part('))
+
+    def test_any_part_fits_through_the_click(self):
+        attack = (ROOT / 'code/_onclick/item_attack.dm').read_text(encoding='utf-8', errors='ignore')
+        self.assertIn('if (machine_part_click_fit(src, A, user))\n\t\treturn TRUE', attack)
+        self.assertLess(attack.index('machine_part_click_fit(src, A, user)'), attack.index('resolved = A.attackby(src, user, icon_x, icon_y)'))
+        objs = (ROOT / 'code/game/objects/objs.dm').read_text(encoding='utf-8', errors='ignore')
+        self.assertIn('machine_examine_recipe_parts(src, user)', objs)
 
 
 if __name__ == '__main__':

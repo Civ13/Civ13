@@ -20,7 +20,7 @@
 
 /obj/structure/component_workbench/joiner
 	name = "joiner's bench"
-	desc = "A furniture maker's bench. Select a piece of pegged furniture, load its wood and wooden dowel sets, and keep a chisel and a hammer or mallet equipped or at your feet. The finished piece is built where you stand."
+	desc = "A furniture maker's bench. Select a piece of pegged furniture, load its wood and wooden dowel sets (and, to upgrade a piece such as a stool into a chair, the piece itself), and keep a chisel and a hammer or mallet equipped or at your feet. The finished piece is built where you stand."
 	icon_state = "joiner_bench"
 	selected_tool = null
 	assembly_time = JOINER_BASE_TICKS // plus JOINER_TICKS_PER_STOCK per unit of stock
@@ -96,7 +96,27 @@
 
 /obj/structure/component_workbench/joiner/recipe_picker_details(choice, product, list/recipe)
 	var/list/spec = recipe["spec"]
-	return list("[spec["stock_cost"]] [stock_name(spec)]", "[spec["component_cost"]] wooden dowel set\s", "Chisel and hammer or mallet")
+	. = list("[spec["stock_cost"]] [stock_name(spec)]", "[spec["component_cost"]] wooden dowel set\s", "Chisel and hammer or mallet")
+	if (spec["base_type"])
+		. += "1 [base_name(spec)] to build on"
+
+// The finished piece an upgrade builds on, such as the stool under a chair.
+/obj/structure/component_workbench/joiner/proc/base_name(list/spec)
+	var/obj/base_type = text2path(spec["base_type"])
+	return base_type ? "unpadded [initial(base_type.name)]" : "base piece"
+
+// TRUE when I is the base piece of any listed upgrade.
+/obj/structure/component_workbench/joiner/proc/is_base(obj/item/I)
+	for (var/label in joiner_titles())
+		var/list/spec = joiner_spec(label)
+		if (furniture_joinery_base_ok(I, spec, null))
+			return TRUE
+	return FALSE
+
+/obj/structure/component_workbench/joiner/proc/stored_base(list/spec)
+	for (var/obj/item/I in contents)
+		if (spec ? furniture_joinery_base_ok(I, spec, null) : is_base(I))
+			return I
 
 /obj/structure/component_workbench/joiner/recipe_manual_hint(mob/living/human/H, choice)
 	var/list/spec = joiner_spec(choice)
@@ -174,6 +194,7 @@
 	if (!spec) return FALSE
 	var/obj/item/stack/material/S = stored_stock(text2path(spec["stock_type"]))
 	var/obj/item/stack/wooden_dowels/D = stored_dowels()
+	if (spec["base_type"] && !stored_base(spec)) return FALSE
 	return S && D && S.amount >= spec["stock_cost"] && D.amount >= spec["component_cost"]
 
 // Where the piece goes: the joiner's own tile, refused when one already stands there.
@@ -189,6 +210,8 @@
 		if (stored_stock(stock_family(I))) return FALSE
 	else if (is_dowels(I))
 		if (stored_dowels()) return FALSE
+	else if (is_base(I))
+		if (stored_base(null)) return FALSE
 	else
 		return FALSE
 	// No floor staging: stack Crossed hooks could merge away a loaded stack.
@@ -196,7 +219,7 @@
 
 /obj/structure/component_workbench/joiner/attackby(obj/item/I, mob/living/human/H)
 	if (insert(I, H)) to_chat(H, "You load [I] onto [src].")
-	else to_chat(H, "Hold wood logs, wood planks or wooden dowel sets to load them. The bench takes one stack of logs, one of planks and one of dowels.")
+	else to_chat(H, "Hold wood logs, wood planks, wooden dowel sets or a piece to upgrade (an unpadded wooden stool) to load them. The bench takes one stack of logs, one of planks, one of dowels and one piece to upgrade.")
 
 // Pays for and builds one piece. No sleeps from validation to output.
 /obj/structure/component_workbench/joiner/proc/commit_piece(mob/living/human/H, choice, turf/site, turf/bench_site, datum/epoch, list/tools)
@@ -206,10 +229,14 @@
 	if (!tools_still_held(H, spec, tools) || build_site(H, spec) != site) return null
 	var/obj/item/stack/material/S = stored_stock(text2path(spec["stock_type"]))
 	var/obj/item/stack/wooden_dowels/D = stored_dowels()
+	var/obj/item/base = spec["base_type"] ? stored_base(spec) : null
 	var/material/M = S.get_material()
 	var/material_name = M ? M.name : "wood"
 	S.use(spec["stock_cost"])
 	D.use(spec["component_cost"])
+	// The base piece is built into the result.
+	if (base)
+		qdel(base)
 	var/result_type = text2path(spec["result_type"])
 	H.adaptStat("crafting", spec["stock_cost"], result_type)
 	// A failed early attempt (subject_prototypes.dm) spends the materials.
@@ -259,6 +286,9 @@
 	var/list/missing = H ? missing_tools(H, spec) : list()
 	var/needs = "[spec["stock_cost"]] [stock_name(spec)] and [spec["component_cost"]] wooden dowel set\s"
 	var/loaded = "[S ? "[S.amount] [stock_name(spec)]" : "no [stock_name(spec)]"], [D ? "[D.amount] dowel set\s" : "no dowels"]"
+	if (spec["base_type"])
+		needs += " on 1 [base_name(spec)]"
+		loaded += stored_base(spec) ? ", [base_name(spec)]" : ", no [base_name(spec)]"
 	var/tools = missing.len ? " Missing [english_list(missing)]." : ""
 	return "[selected_tool]: [needs]. Loaded: [loaded].[tools] [ready(selected_tool) ? "Ready" : "Not ready"]. [busy ? "Working" : "Idle"]. Retrieve returns stored items and cancels work."
 

@@ -619,20 +619,8 @@
 				FR.behaviour = "hostile"
 	if (istype(O, /obj/item/weapon/leash) && behaviour != "defends" && behaviour != "hunt")
 		var/obj/item/weapon/leash/L = O
-		if (L.onedefined == FALSE)
-			L.S1 = src
-			to_chat(user, "You tie \the [src] with the leash.")
-			L.onedefined = TRUE
-			return
-		else if (L.S1 == src)
-			to_chat(user, SPAN_NOTICE("The first end is already tied here. Choose another animal for the other end."))
-			return
-		else if (L.onedefined == TRUE && (src in range(3,L.S1)))
-			L.S2 = src
-			L.S2.npc_set_following(L.S1)
-			to_chat(user, "You tie \the [src] to \the [L.S1] with the leash. It will now follow \the [L.S1].")
-			qdel(L)
-			return
+		L.tie_to_animal(src, user)
+		return
 	else if (istype(O, /obj/item/stack/farming/seeds))
 		var/obj/item/S = O
 		feed(S, user)

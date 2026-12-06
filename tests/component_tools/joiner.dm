@@ -64,6 +64,18 @@
 	if (table) qdel(table)
 	var/obj/item/weapon/stool/wood/stool = W.assemble(H)
 	component_check(istype(stool) && logs.amount == 4 && dowels.amount == 2, "joiner stool exact costs")
+	// A stool on the bench upgrades into a chair, and the stool is built in.
+	if (stool)
+		component_check(W.select_recipe(H, "Wooden chair from a stool") && !W.ready("Wooden chair from a stool"), "joiner chair upgrade ready without a stool")
+		component_check(W.insert(joiner_hold(H, stool), H) && stool.loc == W, "joiner stool staging")
+		H.r_hand = null
+		component_check(W.ready("Wooden chair from a stool"), "joiner chair upgrade readiness")
+		var/obj/structure/bed/chair/wood/chair = W.assemble(H)
+		component_check(istype(chair) && QDELETED(stool) && logs.amount == 2 && dowels.amount == 1, "joiner chair upgrade exact costs")
+		if (chair) qdel(chair)
+		var/obj/item/weapon/stool/wood/padded = new(T, "wood", "cloth")
+		component_check(!W.is_base(padded), "joiner took a padded stool")
+		qdel(padded)
 	// Planks feed the drawers.
 	component_check(W.select_recipe(H, "Wooden document drawers"), "joiner drawers select")
 	var/obj/item/stack/material/woodplank/planks = new(H, 6, FALSE)
@@ -83,7 +95,7 @@
 		restored.selected_tool = "Pickaxe"
 		restored.after_load()
 		component_check(restored.selected_tool in restored.joiner_titles(), "joiner stale recipe not reset on load")
-	component_check(W.retrieve(H) && logs.loc == T && planks.loc == T && dowels.loc == T, "joiner retrieve")
+	component_check(W.retrieve(H) && logs.loc == T && planks.loc == T && (QDELETED(dowels) || dowels.loc == T), "joiner retrieve")
 	for (var/obj/O in list(stool, restored, W, logs, planks, dowels, chisel, hammer))
 		if (!QDELETED(O)) qdel(O)
 	map.civilizations = FALSE
