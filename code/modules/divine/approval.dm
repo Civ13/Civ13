@@ -28,7 +28,7 @@
 	return active && caster && !QDELETED(caster) && caster_client && caster.client == caster_client && caster_client.mob == caster
 
 /datum/divine_covenant_runtime/proc/operator_allowed(client/operator)
-	return current() && operator && operator.holder && (operator.holder.rights & R_ADMIN) && (operator.ckey in operator_ckeys)
+	return current() && divine_client_allowed(operator) && (operator.ckey in operator_ckeys) // divine_god_role.dm
 
 /datum/divine_covenant_runtime/proc/operator_key(client/operator)
 	return operator_allowed(operator) ? operator.ckey : null

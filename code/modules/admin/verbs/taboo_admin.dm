@@ -35,7 +35,7 @@
 // Divine Patron > Taboo stances: how this god regards each taboo path
 // (code/modules/divine/taboo_thresholds.dm). Forbidden is the default.
 /client/proc/taboo_edit_stances(claim)
-	if (!check_rights(R_ADMIN) || !claim)
+	if (!divine_rights() || !claim)
 		return
 	var/list/paths = taboo_paths()
 	var/list/current = list()
@@ -53,7 +53,7 @@
 		var/how = input(usr, "[paths[path]] is...", "Taboo stances") as null|anything in list("forbidden", "tolerated", "sanctioned")
 		if (how)
 			current[path] = how
-	if (!check_rights(R_ADMIN) || divine_claim_of(src) != claim)
+	if (!divine_rights() || divine_claim_of(src) != claim)
 		return
 	var/list/L = taboo_stances_load(TRUE)
 	var/list/row = list()
@@ -75,7 +75,7 @@
 // Stain are not god-given and keep working. They are told only that their god
 // has turned away.
 /client/proc/taboo_renounce_follower(claim)
-	if (!claim || !check_rights(R_ADMIN))
+	if (!claim || !divine_rights())
 		return
 	var/mob/living/human/H = divine_pick_human("Renounce which follower of [divine_label_for(claim)]?", claim)
 	if (!H || divine_claim_of(src) != claim || divine_book_key(H.divine_patron) != claim)

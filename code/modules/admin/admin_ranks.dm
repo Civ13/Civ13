@@ -119,6 +119,7 @@ var/admins_file_path = null
 		C.holder = null
 
 	admins.Cut()
+	divine_god_role_reset() // divine_god_role.dm: rebuilt from the file below
 
 	load_admin_ranks()
 
@@ -133,6 +134,9 @@ var/admins_file_path = null
 				var/ckey = lowertext(admincheck_two[1])
 				var/rank = admincheck_two[2]
 				if (rank == "Removed")	//This person was de-adminned. They are only in the admin list for archive purposes.
+					continue
+				if (rank == DIVINE_GOD_RANK)	//Plays a god, holds no staff rights (divine_god_role.dm).
+					divine_god_role_add(ckey)
 					continue
 				var/rights = admincheck_two[3]
 				if (istext(rights))
@@ -159,6 +163,7 @@ var/admins_file_path = null
 		for(var/list/nc in admincheck2)
 			text2file("[nc[1]];[nc[2]];[nc[3]]|||",F)
 	loaded_admins_text = admins_file_text()
+	divine_god_role_refresh_clients()
 
 	#ifdef TESTING
 	var/msg = "Admins Built:\n"

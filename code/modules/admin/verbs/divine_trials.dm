@@ -3,14 +3,14 @@
 // changelog lines and the wiki.
 
 /client/proc/divine_trials_menu(god)
-	if (!check_rights(R_ADMIN) || !god || divine_claim_of(src) != god)
+	if (!divine_rights() || !god || divine_claim_of(src) != god)
 		return
 	var/list/open = divine_trials_open(god)
 	var/list/actions = list("Post a trial")
 	if (open.len)
 		actions += list("List open trials", "Judge a trial fulfilled", "Close a trial")
 	var/action = input(src, "[open.len] trial\s open.", "Trials") as null|anything in actions
-	if (!action || !check_rights(R_ADMIN) || divine_claim_of(src) != god)
+	if (!action || !divine_rights() || divine_claim_of(src) != god)
 		return
 	switch (action)
 		if ("Post a trial")
@@ -24,7 +24,7 @@
 			if (!T)
 				return
 			var/mob/living/human/H = divine_pick_human("Who fulfilled it?")
-			if (H && check_rights(R_ADMIN) && divine_claim_of(src) == god)
+			if (H && divine_rights() && divine_claim_of(src) == god)
 				if (divine_trial_judge(god, T["id"], H, ckey))
 					to_chat(src, SPAN_NOTICE("[H.real_name] has fulfilled it."))
 				else
@@ -97,19 +97,19 @@
 		if ("rank step")
 			reward = list("kind" = "rank")
 	var/winners = input(src, "How many may fulfil it?", "Trials", 3) as null|num
-	if (isnull(winners) || !check_rights(R_ADMIN) || divine_claim_of(src) != god)
+	if (isnull(winners) || !divine_rights() || divine_claim_of(src) != god)
 		return
 	var/list/posted = divine_trial_post(god, faith, kind, need, sanitize(story), reward, winners, place, ckey)
 	to_chat(src, posted ? SPAN_NOTICE("Posted to [faith]: [divine_trial_kind_text(posted)].") : SPAN_WARNING("It could not be posted."))
 
 /client/proc/divine_promote_menu(god)
-	if (!check_rights(R_ADMIN) || !god || divine_claim_of(src) != god)
+	if (!divine_rights() || !god || divine_claim_of(src) != god)
 		return
 	var/list/faiths = faith_god_faiths(god)
 	var/list/choices = list()
 	for (var/mob/living/human/H in human_mob_list)
 		if (!QDELETED(H) && H.stat != DEAD && (H.religion in faiths))
-			choices["[H.real_name] ([H.ckey ? H.ckey : "no player"]): [H.faith_rank_now()] of [H.religion]"] = H
+			choices["[divine_who(H)]: [H.faith_rank_now()] of [H.religion]"] = H
 	if (!choices.len)
 		to_chat(src, SPAN_WARNING("No living members of your faiths are in this world."))
 		return
@@ -118,19 +118,19 @@
 	if (!H)
 		return
 	var/rank = input(src, "Set [H.real_name] to which rank? The head keeps the faith's own succession.", "Promote or demote") as null|anything in list("member", "novice", "clergy")
-	if (!rank || !check_rights(R_ADMIN) || divine_claim_of(src) != god)
+	if (!rank || !divine_rights() || divine_claim_of(src) != god)
 		return
 	to_chat(src, divine_promote(god, H, rank, ckey) ? SPAN_NOTICE("[H.real_name] is now [rank].") : SPAN_WARNING("No change (already that rank, the head, or not in your faiths)."))
 
 /client/proc/divine_champion_menu(god)
-	if (!check_rights(R_ADMIN) || !god || divine_claim_of(src) != god)
+	if (!divine_rights() || !god || divine_claim_of(src) != god)
 		return
 	var/list/C = divine_champion_of(god)
 	var/list/actions = list("Name a Champion")
 	if (C)
 		actions += "Set the Champion aside"
 	var/action = input(src, C ? "Your Champion is [C["name"]] ([C["account"]])." : "You have no Champion.", "Champion") as null|anything in actions
-	if (!action || !check_rights(R_ADMIN) || divine_claim_of(src) != god)
+	if (!action || !divine_rights() || divine_claim_of(src) != god)
 		return
 	if (action == "Set the Champion aside")
 		if (divine_champion_set(god, null, ckey))

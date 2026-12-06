@@ -44,7 +44,7 @@ class ArcaneEnchantSource(unittest.TestCase):
     def test_target_is_the_held_item(self):
         legal = body(COVENANT, '/proc/divine_target_legal(')
         self.assertLess(legal.index('spell == "imbue"'), legal.index('!istype(target)'))
-        self.assertIn('ismob(target)', body(COVENANT, '/proc/divine_alert_operators('))
+        self.assertIn('ismob(target)', body(COVENANT, '/proc/divine_alert_text('))
 
     def test_cap_of_five_asks_which_to_let_go(self):
         self.assertIn('#define ARCANE_ENCHANT_CAP 5', TEXT)

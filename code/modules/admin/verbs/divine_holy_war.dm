@@ -2,7 +2,7 @@
 // Hidden mechanic: keep it out of changelog lines and the wiki.
 
 /client/proc/divine_holy_war_menu(god)
-	if (!check_rights(R_ADMIN) || !god || divine_claim_of(src) != god)
+	if (!divine_rights() || !god || divine_claim_of(src) != god)
 		return
 	var/list/W = divine_war_of(god)
 	if (W)
@@ -11,7 +11,7 @@
 		var/theirs = W["a"] == god ? W["taken_b"] : W["taken_a"]
 		var/action = input(src, "At holy war with [divine_label_for(foe)]: sites taken [mine] to [theirs]; [round((W["until"] - world.realtime) / 36000, 0.1)] h left.", "Holy war") as null|anything in list("Yield the war")
 		if (action == "Yield the war" && alert(src, "Yield? [divine_label_for(foe)] wins: +1 might for 30 days and 10% of your reserve.", "Holy war", "Yield", "Cancel") == "Yield")
-			if (check_rights(R_ADMIN) && divine_claim_of(src) == god && divine_war_end(W["id"], god, "yielded", ckey))
+			if (divine_rights() && divine_claim_of(src) == god && divine_war_end(W["id"], god, "yielded", ckey))
 				to_chat(src, SPAN_NOTICE("You have yielded."))
 		return
 	var/list/L = pantheon_load()
@@ -31,6 +31,6 @@
 		to_chat(src, SPAN_WARNING("You can't: [why]."))
 		return
 	var/days = input(src, "For how many days (1 to [god_balance_num("war_days", 7)])?", "Holy war", god_balance_num("war_days", 7)) as null|num
-	if (isnull(days) || !check_rights(R_ADMIN) || divine_claim_of(src) != god)
+	if (isnull(days) || !divine_rights() || divine_claim_of(src) != god)
 		return
 	to_chat(src, divine_war_declare(god, foe, days, ckey) ? SPAN_NOTICE("You have declared a holy war on [pick].") : SPAN_WARNING("It could not be declared."))

@@ -76,7 +76,7 @@ class DivineTrialSources(unittest.TestCase):
     def test_menus_are_staff_and_claim_checked(self):
         for path in ('/client/proc/divine_trials_menu(', '/client/proc/divine_promote_menu(', '/client/proc/divine_champion_menu('):
             menu = body(MENUS, path)
-            self.assertIn('check_rights(R_ADMIN)', menu)
+            self.assertIn('divine_rights()', menu)
             self.assertIn('divine_claim_of(src) != god', menu)
         patron = read('code/modules/admin/verbs/divine_patron.dm')
         for action in ('Trials', 'Promote or demote', 'Champion'):

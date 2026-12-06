@@ -167,7 +167,7 @@ var/global/list/divine_avatars = null // the avatars in this world, null until t
 		N.real_name = N.name
 		N.key = key
 		var/list/entry = divine_identity_of(N.ckey)
-		if (entry && N.client && check_rights(R_ADMIN, FALSE, N))
+		if (entry && N.client && divine_rights(N, FALSE))
 			N.divine_sight_start(entry)
 	log_admin("The avatar of [god] ended ([why]) at [T ? "[T.x],[T.y],[T.z]" : "nowhere"].")
 	qdel(src)

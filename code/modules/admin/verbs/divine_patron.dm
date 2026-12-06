@@ -5,7 +5,7 @@
 	set category = "Admin"
 	set name = "Divine Patron"
 	set desc = "Speak as a god: initiate followers, teach invocations and answer their prayers."
-	if (!check_rights(R_ADMIN))
+	if (!divine_rights())
 		return
 	var/claim = divine_claim_of(src)
 	var/list/actions = list()
@@ -13,15 +13,18 @@
 		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Renounce a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Faiths", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Speak to the faithful", "Grant favour", "Send disfavour", "Lift a favour", "Divine reserve", "Trials", "Promote or demote", "Champion", "Holy war", "Stop speaking as a god")
 	else
 		actions += "Speak as a god"
-	actions += "Set my divine name"
+	var/staff = divine_staff_client(src) // divine_god_role.dm: God-role players get only their own god's tools
+	if (staff)
+		actions += "Set my divine name"
 	actions += "Pantheon" // pantheon.dm, admin/verbs/pantheon.dm
 	actions += "Pantheon channel" // divine_voice.dm
-	actions += "Tend repositories"
-	actions += "List the stained"
-	actions += "Heteromorph forms"
+	if (staff)
+		actions += "Tend repositories"
+		actions += "List the stained"
+		actions += "Heteromorph forms"
 	var/label = divine_identity_label(divine_identity_of(ckey))
-	var/action = input(usr, claim ? "You speak as [divine_label_for(claim)]." : "You are not speaking as any god.[label ? " Players see you as [label]." : " Set your divine name first."]", "Divine Patron") as null|anything in actions
-	if (!action || !check_rights(R_ADMIN))
+	var/action = input(usr, claim ? "You speak as [divine_label_for(claim)]." : "You are not speaking as any god.[label ? " Players see you as [label]." : (staff ? " Set your divine name first." : " Staff have not given you a god yet.")]", "Divine Patron") as null|anything in actions
+	if (!action || !divine_rights())
 		return
 	claim = divine_claim_of(src)
 	var/claim_label = divine_label_for(claim)
@@ -63,6 +66,9 @@
 			divine_heteromorph_menu() // heteromorph.dm
 		if ("Speak as a god")
 			var/list/entry = divine_identity_of(ckey)
+			if (!entry && !divine_staff_client(src))
+				to_chat(usr, SPAN_WARNING("Staff have not given you a god yet."))
+				return
 			if (!entry)
 				entry = divine_edit_identity()
 			var/deity = entry ? entry["name"] : null
@@ -179,7 +185,7 @@
 					var/list/known = list()
 					for (var/spell in H.divine_known)
 						known += "[divine_invocation_names[spell]][H.divine_ability_mode(spell) == "ask" ? " (asks)" : ""]"
-					lines += "[H.real_name] ([H.ckey ? H.ckey : "no player"])[H.stat == DEAD ? ", dead" : ""][H.magic_allowed() ? "" : ", SUSPENDED (Discord not verified)"]: [known.len ? english_list(known) : "nothing taught"][H.divine_slot_spent ? ", spent until rested" : ""][karma_mob_ckey(H) ? karma_staff_badge(karma_mob_ckey(H)) : ""]"
+					lines += "[divine_who(H)][H.stat == DEAD ? ", dead" : ""][H.magic_allowed() ? "" : ", SUSPENDED (Discord not verified)"]: [known.len ? english_list(known) : "nothing taught"][H.divine_slot_spent ? ", spent until rested" : ""][divine_karma_badge(karma_mob_ckey(H))]"
 			to_chat(usr, "<b>Followers of [claim_label] in this world:</b><br>[lines.len ? jointext(lines, "<br>") : "none"]")
 		if ("Set customs")
 			arcane_edit_customs(claim) // arcane_devotion.dm
@@ -208,7 +214,7 @@
 				var/list/lines = list()
 				for (var/line in found)
 					lines += line
-				to_chat(usr, "<b>Enchantments made by [H.real_name] ([H.ckey]):</b><br>[jointext(lines, "<br>")]")
+				to_chat(usr, "<b>Enchantments made by [divine_who(H)]:</b><br>[jointext(lines, "<br>")]")
 				return
 			var/picked = input(usr, "Strip which enchantment?", "Divine Patron") as null|anything in found
 			var/obj/item/I = found[picked]
@@ -312,7 +318,11 @@
 			continue
 		if (!follower_of && !H.client)
 			continue
-		choices["[H.real_name] ([H.ckey ? H.ckey : "no player"])[H.magic_allowed() ? "" : " - Discord not verified"]"] = H
+		var/label = "[divine_who(H)][H.magic_allowed() ? "" : " - Discord not verified"]"
+		var/n = 1
+		while (choices[n > 1 ? "[label] ([n])" : label])
+			n++
+		choices[n > 1 ? "[label] ([n])" : label] = H
 	if (!choices.len)
 		to_chat(usr, SPAN_WARNING(follower_of ? "No living followers are in this world." : "No one is playing a character here."))
 		return null
@@ -322,7 +332,7 @@
 // A god answers one of its own followers in words. Anyone else only gets a
 // subtle message (SM): an answer needs a character who follows this god.
 /client/proc/divine_answer_prayer(mob/M)
-	if (!check_rights(R_ADMIN))
+	if (!divine_rights())
 		return
 	var/list/entry = divine_identity_of(ckey)
 	if (!entry)
@@ -333,24 +343,25 @@
 	if (!istype(H) || QDELETED(H) || divine_book_key(H.divine_patron) != divine_book_key(entry["name"]))
 		to_chat(src, SPAN_WARNING("[M ? M.real_name : "They"] do not follow [label]. Use SM for a subtle message instead."))
 		return
-	if (karma_mob_ckey(H))
+	if (karma_mob_ckey(H) && divine_staff_client(src))
 		to_chat(src, SPAN_NOTICE("[H.real_name]'s hidden karma:[karma_staff_badge(karma_mob_ckey(H))]"))
 	var/words = sanitize(input(src, "What does [label] say to [H.real_name]? Only they hear it.", "Answer a prayer") as message|null)
-	if (!words || QDELETED(H) || !check_rights(R_ADMIN) || divine_book_key(H.divine_patron) != divine_book_key(entry["name"]))
+	if (!words || QDELETED(H) || !divine_rights() || divine_book_key(H.divine_patron) != divine_book_key(entry["name"]))
 		return
 	to_chat(H, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'><b>[label]</b> answers: <i>[words]</i></span>"))
 	var/note = "<span class='notice'><b><font color=purple>ANSWER from [label]</font> ([key]) to [key_name(H, TRUE)]:</b> [words]</span>"
 	var/list/hearers = prayer_hearers()
-	hearers |= src
 	for (var/client/C in hearers)
 		to_chat(C, CHAT_TYPED(CHAT_PRAYER, note))
+	if (!(src in hearers))
+		to_chat(src, CHAT_TYPED(CHAT_PRAYER, divine_staff_client(src) ? note : "<span class='notice'><b><font color=purple>ANSWER from [label]</font> to [H.real_name]:</b> [words]</span>"))
 	log_admin("[key_name(src)] as [entry["name"]] answered [key_name(H)]: [words]")
 
 // A god invites someone who prays without following any god (the Invite link
 // on their prayer). The player chooses to follow or decline; nothing changes
 // until they accept.
 /client/proc/divine_invite_follower(mob/M)
-	if (!check_rights(R_ADMIN))
+	if (!divine_rights())
 		return
 	var/list/entry = divine_identity_of(ckey)
 	if (!entry)
@@ -378,7 +389,7 @@
 	if (isnull(raw))
 		return
 	var/words = sanitize(raw)
-	if (QDELETED(H) || H.divine_patron || H.divine_invite_from || !check_rights(R_ADMIN))
+	if (QDELETED(H) || H.divine_patron || H.divine_invite_from || !divine_rights())
 		return
 	to_chat(src, SPAN_NOTICE("You invite [H.real_name] to follow [label]. They are asked to accept or decline."))
 	log_admin("[key_name(src)] as [deity] invited [key_name(H)] to follow them.")
@@ -417,7 +428,7 @@
 	if (inviter)
 		told |= inviter
 	for (var/client/C in told)
-		to_chat(C, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("[key_name(src, TRUE)] [outcome] the invitation to follow [label].[outcome == "accepted" ? " Teach them an invocation next." : ""]")))
+		to_chat(C, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("[divine_staff_client(C) ? key_name(src, TRUE) : real_name] [outcome] the invitation to follow [label].[outcome == "accepted" ? " Teach them an invocation next." : ""]")))
 	log_admin("[key_name(src)] [outcome] the invitation to follow [deity].")
 
 // Before staff initiate, invite or teach someone: magic needs a Discord-verified

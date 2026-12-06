@@ -361,3 +361,18 @@ legacy. `divine_war_probe.dm` runs it natively (27 checks):
 python3 -B -m unittest tests/divine_approval/test_divine_war.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_war_probe.dm 300
 ```
+
+## The God role
+
+`test_divine_god_role.py` checks `code/modules/divine/divine_god_role.dm`: the
+`God` rank in `SQL/admins.txt` and `config/admin_ranks.txt` gives no admin datum
+and no staff rights, only Divine Patron and Divine Sight for the god staff gave
+the player. Divine tools check `divine_rights()` (admin rights or the God role);
+staff-only tools keep `R_ADMIN`; a God-role player never sees keys, karma, the
+pantheon roster, bound spirits or the Admin Map. `divine_god_role_probe.dm`
+runs it natively (24 checks):
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_god_role.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_god_role_probe.dm 300
+```

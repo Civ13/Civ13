@@ -22,3 +22,5 @@ Admiral +EVERYTHING
 Host +EVERYTHING
 Debug Host +EVERYTHING
 HHost +EVERYTHING
+## God plays a god only: no staff rights at all, just Divine Patron and Divine Sight for their own god. Keep it without keywords.
+God

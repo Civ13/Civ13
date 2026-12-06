@@ -24,7 +24,8 @@ class PrayerTab(unittest.TestCase):
 
     def test_every_prayer_line_is_typed(self):
         pray = body(PRAY, '/mob/verb/pray()')
-        self.assertEqual(pray.count('to_chat(C, '), pray.count('to_chat(C, CHAT_TYPED(CHAT_PRAYER, text))'))
+        self.assertEqual(pray.count('to_chat(C, '), pray.count('to_chat(C, CHAT_TYPED(CHAT_PRAYER, '))
+        self.assertIn('to_chat(C, CHAT_TYPED(CHAT_PRAYER, text))', pray)
         self.assertIn('to_chat(usr, CHAT_TYPED(CHAT_PRAYER, "<span class=\'notice\'><i>You pray to', pray)
         self.assertIn('prayer_hearers()', pray)
         self.assertIn('divine_staff_for(deity)', pray)
@@ -38,7 +39,7 @@ class PrayerTab(unittest.TestCase):
     def test_answers_only_reach_followers(self):
         self.assertIn("divine_reply=\\ref[src]'>Answer</A>", PRAY)
         answer = body(VERB, '/client/proc/divine_answer_prayer(')
-        self.assertIn('check_rights(R_ADMIN)', answer)
+        self.assertIn('divine_rights()', answer)  # staff or a God-role player
         self.assertEqual(answer.count('divine_book_key(H.divine_patron) != divine_book_key(entry["name"])'), 2)
         self.assertIn('to_chat(H, CHAT_TYPED(CHAT_PRAYER,', answer)
         self.assertIn('log_admin(', answer)
@@ -47,7 +48,7 @@ class PrayerTab(unittest.TestCase):
         self.assertIn('divine_answer_prayer(M)', reply)
 
     def test_divine_messages_use_the_tab(self):
-        self.assertIn('to_chat(C, CHAT_TYPED(CHAT_PRAYER, "<span class=\'notice\'>[text]</span>"))',
+        self.assertIn('to_chat(C, CHAT_TYPED(CHAT_PRAYER, "<span class=\'notice\'>[divine_alert_text(R, C)]</span>"))',
                       body(COVENANT, '/proc/divine_alert_operators('))
         self.assertIn('CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("Your prayer goes unanswered."))', COVENANT)
         self.assertIn('to_chat(H, CHAT_TYPED(CHAT_PRAYER, "<span class=\'notice\'><i>[words]</i></span>"))', VERB)
@@ -60,7 +61,7 @@ class PrayerTab(unittest.TestCase):
         self.assertIn('check_rights(R_ADMIN)', topic)
         self.assertIn('divine_invite_follower(M)', topic)
         invite = body(VERB, '/client/proc/divine_invite_follower(')
-        for guard in ('check_rights(R_ADMIN)', 'if (H.divine_patron)', 'H.divine_invite_from',
+        for guard in ('divine_rights()', 'if (H.divine_patron)', 'H.divine_invite_from',
                       'arcane_apostate_may_join(claim)', 'magic_access_admit(H)', 'log_admin('):
             self.assertIn(guard, invite)
         self.assertNotIn('H.divine_patron =', invite)  # only the player's acceptance changes devotion

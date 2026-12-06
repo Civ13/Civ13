@@ -4,7 +4,7 @@
 
 // Divine Patron > Grant favour / Send disfavour.
 /client/proc/divine_favour_menu(god, sign)
-	if (!check_rights(R_ADMIN) || !god || divine_claim_of(src) != god)
+	if (!divine_rights() || !god || divine_claim_of(src) != god)
 		return
 	var/mob/living/human/H = divine_pick_human(sign > 0 ? "Favour whom?" : "Send disfavour to whom?")
 	if (!H)
@@ -22,7 +22,7 @@
 		var/cost = round(magic_era_cost(row["cost"]))
 		options["[divine_favour_name(i, sign)]: [row["hours"]] h, costs [cost][i >= 3 ? " ([max(0, high_left)] high left today)" : ""]"] = i
 	var/picked = input(src, "[H.real_name]: which [sign > 0 ? "favour" : "disfavour"]? Your reserve holds [reserve].", "Divine Patron") as null|anything in options
-	if (!picked || !check_rights(R_ADMIN) || divine_claim_of(src) != god)
+	if (!picked || !divine_rights() || divine_claim_of(src) != god)
 		return
 	if (divine_favour_lay(god, H, options[picked], sign, ckey))
 		to_chat(src, SPAN_NOTICE("[H.real_name] now carries your [lowertext(divine_favour_name(options[picked], sign))]."))
@@ -30,19 +30,19 @@
 		to_chat(src, SPAN_WARNING("It did not take: the reserve may be short, or today's high favours are spent."))
 
 /client/proc/divine_favour_lift_menu(god)
-	if (!check_rights(R_ADMIN) || !god || divine_claim_of(src) != god)
+	if (!divine_rights() || !god || divine_claim_of(src) != god)
 		return
 	var/list/options = list()
 	for (var/mob/living/human/H in human_mob_list)
 		var/list/F = !QDELETED(H) ? H.divine_favour_now() : null
 		if (F && F["god"] == god)
-			options["[H.real_name] ([H.ckey]): [divine_favour_name(F["tier"], F["sign"])]"] = H
+			options["[divine_who(H)]: [divine_favour_name(F["tier"], F["sign"])]"] = H
 	if (!options.len)
 		to_chat(src, SPAN_NOTICE("No one in this world carries your favour or disfavour."))
 		return
 	var/picked = input(src, "Lift which? Nothing is refunded.", "Divine Patron") as null|anything in options
 	var/mob/living/human/H = options[picked]
-	if (H && check_rights(R_ADMIN) && divine_claim_of(src) == god && H.divine_favour_lift(god, ckey))
+	if (H && divine_rights() && divine_claim_of(src) == god && H.divine_favour_lift(god, ckey))
 		to_chat(src, SPAN_NOTICE("Lifted from [H.real_name]."))
 
 /client/proc/divine_reserve_page(god)

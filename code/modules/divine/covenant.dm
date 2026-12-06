@@ -68,7 +68,7 @@ var/global/list/divine_invocation_names = list(
 	. = list()
 	for (var/ckey in divine_claimants(deity))
 		var/client/C = directory[ckey]
-		if (C && C.holder && (C.holder.rights & R_ADMIN))
+		if (divine_client_allowed(C)) // divine_god_role.dm
 			. += C
 
 /proc/divine_claim_of(client/C)
@@ -431,11 +431,20 @@ var/global/list/divine_invocation_names = list(
 
 /proc/divine_alert_operators(datum/divine_use_request/R)
 	var/mob/living/human/caster = R.covenant.caster
+	for (var/client/C in divine_online_operators(caster.divine_patron))
+		if (C.ckey in R.covenant.operator_ckeys)
+			to_chat(C, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'>[divine_alert_text(R, C)]</span>"))
+			C << 'sound/effects/adminhelp.ogg'
+
+// Staff see keys, karma and a Follow link; a God-role player (divine_god_role.dm) only names.
+/proc/divine_alert_text(datum/divine_use_request/R, client/C)
+	var/mob/living/human/caster = R.covenant.caster
 	var/mob/target = R.target
 	var/spell_name = divine_invocation_names[R.spell_id]
-	var/text = "<b>[caster.divine_patron]: [caster.real_name] ([caster.ckey]) beseeches you for [spell_name]</b>[karma_staff_badge(karma_mob_ckey(caster))]"
+	var/staff = divine_staff_client(C)
+	var/text = "<b>[caster.divine_patron]: [staff ? "[caster.real_name] ([caster.ckey])" : caster.real_name] beseeches you for [spell_name]</b>[staff ? karma_staff_badge(karma_mob_ckey(caster)) : ""]"
 	if (target != caster && ismob(target))
-		text += " on [target.real_name] ([target.ckey ? target.ckey : "no player"])[karma_mob_ckey(target) ? karma_staff_badge(karma_mob_ckey(target)) : ""]"
+		text += " on [staff ? "[target.real_name] ([target.ckey ? target.ckey : "no player"])" : target.real_name][staff && karma_mob_ckey(target) ? karma_staff_badge(karma_mob_ckey(target)) : ""]"
 	if (istype(R, /datum/divine_use_request/ritual))
 		var/datum/divine_use_request/ritual/V = R
 		var/list/names = list()
@@ -444,11 +453,10 @@ var/global/list/divine_invocation_names = list(
 				names += M.real_name
 		text += ", with [english_list(names)] keeping the vigil"
 	text += ". <i>[R.scope_key]</i>. Answer within a minute: "
-	text += "<a href='?src=\ref[R];divine_answer=approve'>Grant</a> | <a href='?src=\ref[R];divine_answer=deny'>Refuse</a> | <a href='?_src_=holder;adminplayerobservefollow=\ref[caster]'>Follow</a>"
-	for (var/client/C in divine_online_operators(caster.divine_patron))
-		if (C.ckey in R.covenant.operator_ckeys)
-			to_chat(C, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'>[text]</span>"))
-			C << 'sound/effects/adminhelp.ogg'
+	text += "<a href='?src=\ref[R];divine_answer=approve'>Grant</a> | <a href='?src=\ref[R];divine_answer=deny'>Refuse</a>"
+	if (staff)
+		text += " | <a href='?_src_=holder;adminplayerobservefollow=\ref[caster]'>Follow</a>"
+	return text
 
 /datum/divine_use_request/Topic(href, href_list)
 	if (!usr || !usr.client || !(src in divine_pending_requests))

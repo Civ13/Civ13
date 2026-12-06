@@ -66,7 +66,7 @@ class PantheonSources(unittest.TestCase):
         self.assertIn('pantheon_touch(entry["name"], ckey)', read('code/modules/divine/divine_sight.dm'))
 
     def test_staff_rights(self):
-        self.assertIn('check_rights(R_ADMIN)', body(MENU, '/client/proc/pantheon_menu()'))
+        self.assertIn('divine_rights()', body(MENU, '/client/proc/pantheon_menu()'))
         self.assertIn('check_rights(R_PERMISSIONS, FALSE)', MENU)
         self.assertIn('check_rights(R_PERMISSIONS) && pantheon_restore(', MENU)
 
