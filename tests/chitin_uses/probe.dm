@@ -108,6 +108,20 @@ var/cu_runtime_error = FALSE
 		lime += Q.amount
 	cu_check(lime == 5, "burnt shell and stone give one quicklime each ([lime])")
 	cu_check(K.charge() == 0, "the burnt charge is spent")
+	// With room in the existing pile, the second charge must merge in full.
+	K.shell_charge = 4
+	K.process()
+	var/total_lime = 0
+	for (var/obj/item/stack/ore/quicklime/Q in T)
+		total_lime += Q.amount
+	cu_check(total_lime == 9, "a second firing adds all four units onto existing quicklime ([total_lime])")
+	var/obj/structure/workshop_machine/brick_bench/B = new(T)
+	B.lime = 6
+	B.dismantled()
+	total_lime = 0
+	for (var/obj/item/stack/ore/quicklime/Q in T)
+		total_lime += Q.amount
+	cu_check(total_lime == 15 && !B.lime, "dismantling a loaded mould bench returns all six units ([total_lime])")
 
 /proc/cu_item_checks()
 	var/turf/T = locate(9, 9, 1)
