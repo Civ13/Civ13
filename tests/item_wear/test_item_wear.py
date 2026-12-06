@@ -39,6 +39,9 @@ class Item:
     def finish_wear(self, amount):
         return amount * self.finish
 
+    def crafted_wear(self, amount):
+        return amount  # crafting_quality.dm: covered by tests/crafting_quality
+
     def check_health(self, consumed):
         self.checked.append((self.health, consumed))
         return self.health <= 0
@@ -47,7 +50,7 @@ class Item:
 def project(name, args):
     source = HELPER.read_text(encoding='utf-8')
     source = re.sub(r'(?<![.\w])(health|maxhealth)\b(?!\()', r'src.\1', source)
-    for call in ('plating_wear', 'finish_wear', 'check_health'):
+    for call in ('plating_wear', 'finish_wear', 'crafted_wear', 'check_health'):
         source = re.sub(r'(?<![.\w/])' + call + r'\(', 'src.' + call + '(', source)
     env = {'WEAR_BLOW': 'blow', 'WEAR_WORK': 'work', 'WEAR_HIT': 'hit', 'isnull': lambda v: v is None,
            'machine_item_work_wear': lambda item, amount, cause: amount}

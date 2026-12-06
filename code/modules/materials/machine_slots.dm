@@ -766,6 +766,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 
 /obj/structure/oilwell/examine(mob/user, distance = -1)
 	. = ..()
+	oilwell_field_examine(src, user) // land_oil_fields.dm
 	machine_examine_parts(src, user)
 
 // One pumping stroke of an oil well: TRUE when the batch may be pumped. A

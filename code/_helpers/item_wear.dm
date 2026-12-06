@@ -26,6 +26,7 @@
 	if (cause == WEAR_BLOW)
 		amount = plating_wear(amount)
 	amount = finish_wear(amount) // lacquer.dm
+	amount = crafted_wear(amount) // crafting_quality.dm: good work wears more slowly
 	health -= amount
 	return check_health(consumed)
 

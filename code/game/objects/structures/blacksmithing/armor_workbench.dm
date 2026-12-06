@@ -170,6 +170,12 @@
 	var/obj/item/result = new result_type(src)
 	var/obj/item/stack/material/steel/stock = locate() in staged
 	if (stock) grade_forged_armor(result, stock)
+	// crafting_quality.dm: fitted parts carry their makers' quality; raw stock takes the assembler's.
+	var/list/parts = list()
+	for (var/obj/item/I in staged)
+		if (!istype(I, /obj/item/stack)) parts += I
+	if (parts.len) apply_assembly_quality(H, result, parts)
+	else apply_maker_quality(H, result)
 	for (var/obj/item/I in staged)
 		if (istype(I, /obj/item/stack))
 			var/obj/item/stack/S = I

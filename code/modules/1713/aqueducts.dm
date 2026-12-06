@@ -83,6 +83,8 @@ var/global/aqueduct_last_flow = -600
 	aqueduct_wet_pieces -= src
 	. = ..()
 	aqueduct_update_around(T, src)
+	if (wet)
+		station_water_cue_refresh_around(T)
 
 /// Updates the aqueduct's icon and overlays from its neighbours.
 /obj/structure/aqueduct/proc/aqueduct_update_icon()

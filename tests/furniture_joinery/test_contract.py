@@ -67,7 +67,7 @@ class Fixture:
         self.actor=NS(deleted=False, woodwork_owner=None, civilization='f', site=self.site)
         self.actor.incapacitated=lambda:False
         self.actor.item_is_in_hands=lambda item:item is self.component
-        self.spec=DMList(SPECS['joinery: hewn chair (wooden pegs)'])
+        self.spec=DMList(SPECS['joinery: hewn table (wooden pegs)'])
         self.recipe=NS(result_type=self.spec['result_type'], req_amount=4, one_per_turf=True)
         self.stock_loc=self.actor
         self.stock=NS(deleted=False, type=self.spec['stock_type'], loc=self.actor, woodwork_owner=None, onfire=False, splitting_in_progress=False, amount=4)
@@ -168,7 +168,7 @@ class Contracts(unittest.TestCase):
     def test_explicit_route_data_matches_catalog_and_no_hidden_bulk(self):
         rows=[r.split('RECIPE: ',1)[1].split(',') for r in (ROOT/'config/crafting/material_recipes_global.txt').read_text().splitlines() if r.startswith('RECIPE: ') and (',joinery: ' in r or ',/obj/item/stack/wooden_dowels,' in r)]
         self.assertEqual(set(SPECS),{r[1] for r in rows})
-        self.assertEqual(len(rows),7)
+        self.assertEqual(len(rows),6)
         self.assertIn('whittled wooden dowel set', SPECS)
         self.assertIn('R.result_type == /obj/item/stack/wooden_dowels', TEXT)
         for filename, var in (('stack.dm', 'recipe'), ('stack_makeable.dm', 'R')):
@@ -209,6 +209,13 @@ class Contracts(unittest.TestCase):
         for label,change in changes.items():
             with self.subTest(label=label):
                 f=Fixture();change(f);self.assertFalse(f.valid())
+
+    def test_wooden_chairs_only_come_from_a_stool(self):
+        chair='/obj/structure/bed/chair/wood'
+        rows=[r for r in (ROOT/'config/crafting/material_recipes_global.txt').read_text().splitlines()
+              if r.startswith('RECIPE: ') and r.split(',')[2]==chair]
+        self.assertEqual([r.split(',')[1] for r in rows],['joinery: wooden chair from a stool'])
+        self.assertEqual([t for t,s in SPECS.items() if s['result_type']==chair],['joinery: wooden chair from a stool'])
 
     def test_upgrade_needs_its_base_piece_at_the_actors_feet(self):
         route=SPECS['joinery: wooden chair from a stool']
@@ -275,7 +282,7 @@ class Contracts(unittest.TestCase):
         subprocess.run([sys.executable,str(ROOT/'scripts/build-crafting-atlas.py'),'--catalog-only','--check-game-catalog',str(ROOT/'UI/crafting-atlas.json')],cwd=ROOT,check=True,capture_output=True)
         data=json.loads((ROOT/'UI/crafting-atlas.json').read_text())
         selected=[r for r in data['recipes'] if r['name'] in SPECS]
-        self.assertEqual(len(selected),7)
+        self.assertEqual(len(selected),6)
         spec=importlib.util.spec_from_file_location('help_joinery',ROOT/'scripts/player_help_bridge.py')
         helper=importlib.util.module_from_spec(spec);spec.loader.exec_module(helper)
         contexts=helper.recipe_context(ROOT/'UI/crafting-atlas.json')

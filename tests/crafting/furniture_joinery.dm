@@ -27,7 +27,7 @@
 	var/component_cost
 	var/obj/item/base
 
-/datum/joinery_ci_case/New(title = "joinery: hewn chair (wooden pegs)", delay = 0)
+/datum/joinery_ci_case/New(title = "joinery: hewn table (wooden pegs)", delay = 0)
 	..()
 	actor = new(locate(2,1,1))
 	actor.civilization = "recipe_ci"
@@ -120,7 +120,7 @@
 		C.clean()
 	// Test every rejection through the production action, including post-wait changes.
 	for (var/change in list("missing pegs", "nested chisel", "broken hammer", "locked research", "research revoked", "cancelled", "tool moved", "peg spent", "source spent", "occupied tile", "save crossed"))
-		C = new("joinery: hewn chair (wooden pegs)", 4)
+		C = new("joinery: hewn table (wooden pegs)", 4)
 		var/datum/research_node/controlled_node = null
 		var/original_tier = null
 		if (change == "missing pegs") C.actor.l_hand = null
@@ -138,7 +138,7 @@
 					if ("tool moved") C.chisel.loc = C.hammer
 					if ("peg spent") C.dowels.amount = 0
 					if ("source spent") C.stock.amount = 0
-					if ("occupied tile") new /obj/structure/bed/chair/wood(locate(2,1,1))
+					if ("occupied tile") new /obj/structure/table/wood(locate(2,1,1))
 					if ("save crossed") persistence_admission_identity = new /datum
 					if ("research revoked")
 						var/list/entry = map.get_node_entry(C.actor.civilization, controlled_node.id)
@@ -150,7 +150,7 @@
 		joinery_ci_expect(C.actor.joinery_xp == 0, "no unpaid XP on rejection: [change]")
 		C.clean()
 	// Preset stack subtypes keep their ordinary material contract.
-	for (var/title in list("joinery: hewn chair (wooden pegs)", "whittled wooden dowel set"))
+	for (var/title in list("joinery: hewn table (wooden pegs)", "whittled wooden dowel set"))
 		C = new(title)
 		qdel(C.stock)
 		var/stock_path = C.component_cost ? /obj/item/stack/material/wood/twentyfive : /obj/item/stack/material/woodplank/twentyfive
@@ -167,7 +167,7 @@
 	joinery_ci_expect(C.stock.amount == 16 && QDELETED(C.dowels) && !C.actor.l_hand, "last dowel set consumed and hand cleared")
 	C.clean()
 	// Two waits sharing one last component can create only one result.
-	C = new("joinery: hewn chair (wooden pegs)", 4)
+	C = new("joinery: hewn table (wooden pegs)", 4)
 	C.dowels.amount = 1
 	spawn(0) C.craft()
 	spawn(0) C.craft()
