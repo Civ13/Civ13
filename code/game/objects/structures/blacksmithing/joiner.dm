@@ -28,8 +28,12 @@
 // Label -> recipe title for every joinery piece that is joined with dowels.
 /obj/structure/component_workbench/joiner/proc/joiner_titles()
 	. = list()
+	// A missing or empty config (isolated builds, the load sweep) lists nothing.
 	if (!furniture_joinery_specs)
-		furniture_joinery_specs = json_decode(file2text("config/crafting/furniture_joinery.json"))
+		var/config_text = fexists("config/crafting/furniture_joinery.json") ? file2text("config/crafting/furniture_joinery.json") : null
+		if (!length(config_text))
+			return
+		furniture_joinery_specs = json_decode(config_text)
 	if (!islist(furniture_joinery_specs))
 		return
 	for (var/title in furniture_joinery_specs)
@@ -47,6 +51,21 @@
 	for (var/label in titles)
 		var/list/spec = furniture_joinery_specs[titles[label]]
 		.[label] = list("result" = text2path(spec["result_type"]), "spec" = spec)
+
+// The base picker offers items only; most furniture is a structure.
+/obj/structure/component_workbench/joiner/recipe_picker_options(mob/living/human/H)
+	var/list/recipes = tool_recipes()
+	. = list()
+	for (var/recipe_name in recipes)
+		var/list/recipe = recipes[recipe_name]
+		var/atom/product = recipe["result"]
+		if (!ispath(product, /atom))
+			continue
+		var/list/details = recipe_picker_details(recipe_name, product, recipe)
+		var/hint = recipe_manual_hint(H, recipe_name)
+		if (hint)
+			details += hint
+		. += list(picker_option(recipe_name, null, product, details))
 
 /obj/structure/component_workbench/joiner/proc/default_recipe()
 	var/list/titles = joiner_titles()
@@ -87,12 +106,18 @@
 	var/list/spec = joiner_spec(choice)
 	return spec && crafting_recipe_allowed(H, spec["result_type"])
 
+// The stock family of I: logs or planks (preset stacks included), or null.
+/obj/structure/component_workbench/joiner/proc/stock_family(obj/item/I)
+	if (istype(I, /obj/item/stack/material/woodplank)) return /obj/item/stack/material/woodplank
+	if (istype(I, /obj/item/stack/material/wood)) return /obj/item/stack/material/wood
+	return null
+
 // Plain wood and sawn planks only, the woods the hand joinery accepts.
 /obj/structure/component_workbench/joiner/proc/is_stock(obj/item/I)
-	if (!I || QDELETED(I) || !(I.type in list(/obj/item/stack/material/wood, /obj/item/stack/material/woodplank))) return FALSE
+	if (!I || QDELETED(I) || !stock_family(I)) return FALSE
 	var/obj/item/stack/material/S = I
 	var/material/M = S.get_material()
-	var/expected = istype(S, /obj/item/stack/material/wood) ? /material/wood : /material/wood/soft
+	var/expected = stock_family(S) == /obj/item/stack/material/wood ? /material/wood : /material/wood/soft
 	if (!M || M.type != expected || S.amount != round(S.amount) || S.amount <= 0) return FALSE
 	if (istype(S, /obj/item/stack/material/wood) && (S:onfire || S:splitting_in_progress)) return FALSE
 	return TRUE
@@ -102,7 +127,7 @@
 
 /obj/structure/component_workbench/joiner/proc/stored_stock(stock_type)
 	for (var/obj/item/stack/material/S in contents)
-		if (is_stock(S) && (!stock_type || S.type == stock_type)) return S
+		if (is_stock(S) && (!stock_type || stock_family(S) == stock_type)) return S
 
 /obj/structure/component_workbench/joiner/proc/stored_dowels()
 	for (var/obj/item/stack/wooden_dowels/D in contents)
@@ -121,6 +146,22 @@
 		if (furniture_joinery_available(H, I) && furniture_joinery_tool(I, role, null))
 			return I
 	return null
+
+// Role -> tool H would use now, for every role the piece needs that H has.
+/obj/structure/component_workbench/joiner/proc/chosen_tools(mob/living/human/H, list/spec)
+	. = list()
+	for (var/role in spec["tools"])
+		var/obj/item/I = find_tool(H, role)
+		if (I)
+			.[role] = I
+
+// TRUE while every tool chosen before the wait is still H's and still fit for its role.
+/obj/structure/component_workbench/joiner/proc/tools_still_held(mob/living/human/H, list/spec, list/tools)
+	for (var/role in spec["tools"])
+		var/obj/item/I = tools[role]
+		if (!furniture_joinery_available(H, I) || !furniture_joinery_tool(I, role, null))
+			return FALSE
+	return TRUE
 
 /obj/structure/component_workbench/joiner/proc/missing_tools(mob/living/human/H, list/spec)
 	. = list()
@@ -145,7 +186,7 @@
 /obj/structure/component_workbench/joiner/insert(obj/item/I, mob/living/human/H)
 	if (busy || !can_use(H) || QDELETED(I) || I.loc != H || !H.item_is_in_hands(I)) return FALSE
 	if (is_stock(I))
-		if (stored_stock(I.type)) return FALSE
+		if (stored_stock(stock_family(I))) return FALSE
 	else if (is_dowels(I))
 		if (stored_dowels()) return FALSE
 	else
@@ -158,10 +199,11 @@
 	else to_chat(H, "Hold wood logs, wood planks or wooden dowel sets to load them. The bench takes one stack of logs, one of planks and one of dowels.")
 
 // Pays for and builds one piece. No sleeps from validation to output.
-/obj/structure/component_workbench/joiner/proc/commit_piece(mob/living/human/H, choice, turf/site, turf/bench_site, datum/epoch)
+/obj/structure/component_workbench/joiner/proc/commit_piece(mob/living/human/H, choice, turf/site, turf/bench_site, datum/epoch, list/tools)
 	if (!busy || cancelled || assembler != H || !can_use(H) || loc != bench_site || selected_tool != choice || epoch != persistence_admission_identity || !recipe_research_allowed(H, choice) || !ready(choice)) return null
 	var/list/spec = joiner_spec(choice)
-	if (missing_tools(H, spec).len || build_site(H, spec) != site) return null
+	// The same tools as before the wait; a swapped-in replacement does not count.
+	if (!tools_still_held(H, spec, tools) || build_site(H, spec) != site) return null
 	var/obj/item/stack/material/S = stored_stock(text2path(spec["stock_type"]))
 	var/obj/item/stack/wooden_dowels/D = stored_dowels()
 	var/material/M = S.get_material()
@@ -193,6 +235,7 @@
 	if (!site)
 		to_chat(H, SPAN_WARNING("There is no room to build that where you stand."))
 		return null
+	var/list/tools = chosen_tools(H, spec)
 	var/turf/bench_site = loc
 	var/datum/epoch = persistence_admission_identity
 	busy = TRUE
@@ -200,7 +243,7 @@
 	assembler = H
 	var/atom/O
 	if (do_after(H, reference_build_time(H, spec["result_type"], assembly_time + JOINER_TICKS_PER_STOCK * spec["stock_cost"]), src))
-		O = commit_piece(H, choice, site, bench_site, epoch)
+		O = commit_piece(H, choice, site, bench_site, epoch, tools)
 	busy = FALSE
 	assembler = null
 	cancelled = FALSE

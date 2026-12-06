@@ -20,6 +20,15 @@
 	component_check(W.selected_tool in titles, "joiner default recipe")
 	component_check(W.select_recipe(H, "Hewn table (wooden pegs)"), "joiner recipe select")
 	component_check(!W.select_recipe(H, "Pickaxe"), "joiner took a tool recipe")
+	// The picker offers every piece, structures as well as the stool.
+	var/list/picker_names = list()
+	for (var/list/option in W.recipe_picker_options(H))
+		picker_names += option["name"]
+	component_check(("Hewn table (wooden pegs)" in picker_names) && ("Hewn bed (wooden pegs)" in picker_names) && ("Pegged wooden stool" in picker_names), "joiner picker: [json_encode(picker_names)]")
+	// A preset stack is the same logs.
+	var/obj/item/stack/material/wood/twentyfive/preset = new(H)
+	component_check(W.is_stock(preset) && W.stock_family(preset) == /obj/item/stack/material/wood, "joiner refused a preset log stack")
+	qdel(preset)
 	var/obj/item/stack/material/wood/logs = new(H, 10, FALSE)
 	component_check(W.insert(joiner_hold(H, logs), H), "joiner log staging")
 	var/obj/item/stack/material/wood/more = new(H, 3, FALSE)
@@ -38,6 +47,15 @@
 	component_check(!W.assemble(H) && logs.amount == 10 && dowels.amount == 4, "joiner built without tools")
 	var/obj/item/weapon/chisel/chisel = new(T)
 	var/obj/item/weapon/hammer/hammer = new(T)
+	// Tools chosen before the wait must be the ones still there after it.
+	var/list/spec = W.joiner_spec("Hewn table (wooden pegs)")
+	var/list/chosen = W.chosen_tools(H, spec)
+	component_check(chosen["chisel"] == chisel && chosen["hammer"] == hammer && W.tools_still_held(H, spec, chosen), "joiner tool choice")
+	var/obj/item/weapon/chisel/spare = new(T)
+	chisel.loc = locate(3,1,1)
+	component_check(!W.tools_still_held(H, spec, chosen), "joiner accepted a swapped-in chisel")
+	chisel.loc = T
+	qdel(spare)
 	var/obj/structure/table/wood/table = W.assemble(H)
 	component_check(istype(table) && table.loc == T && logs.amount == 6 && dowels.amount == 3, "joiner table exact costs")
 	component_check(!W.assemble(H), "joiner built a second table on the same tile")
