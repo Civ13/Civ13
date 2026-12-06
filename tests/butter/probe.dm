@@ -51,7 +51,15 @@ var/butter_runtime_error = FALSE
 
 
 var/butter_wait_ok = TRUE
+var/mob/butter_second_worker
+var/butter_second_result
+var/butter_wait_calls = 0
 /obj/item/weapon/reagent_containers/glass/butter_churn/churn_wait(mob/user)
+	butter_wait_calls++
+	if (butter_second_worker)
+		var/mob/second = butter_second_worker
+		butter_second_worker = null
+		butter_second_result = churn(second)
 	return butter_wait_ok
 
 /proc/butter_count(turf/T, path)
@@ -77,7 +85,12 @@ var/butter_wait_ok = TRUE
 	butter_wait_ok = FALSE
 	butter_check(!C.churn(H) && C.reagents.get_reagent_amount("milk") == 60, "an interrupted churn makes nothing")
 	butter_wait_ok = TRUE
-	C.churn(H)
+	var/mob/living/human/butter_probe/second = new(locate(4, 4, 1))
+	butter_second_worker = second
+	var/waits_before = butter_wait_calls
+	butter_check(C.churn(H), "the first worker can finish the batch")
+	butter_check(!butter_second_result && butter_wait_calls == waits_before + 1, "a second worker cannot start while the first churns")
+	qdel(second)
 	butter_check(butter_count(CT, /obj/item/weapon/reagent_containers/food/snacks/butter) == 2, "60 milk churns two pats")
 	butter_check(!C.reagents.get_reagent_amount("milk") && C.reagents.get_reagent_amount("buttermilk") == 40, "40 buttermilk is left")
 	for (var/obj/item/weapon/reagent_containers/food/snacks/butter/B in CT)
@@ -86,7 +99,7 @@ var/butter_wait_ok = TRUE
 	C.reagents.clear_reagents()
 	C.reagents.add_reagent("cream", 30)
 	C.reagents.add_reagent("sodiumchloride", 1)
-	C.churn(H)
+	butter_check(C.churn(H), "the churn is available again after completion")
 	butter_check(butter_count(CT, /obj/item/weapon/reagent_containers/food/snacks/butter/salted) == 1 && butter_count(CT, /obj/item/weapon/reagent_containers/food/snacks/butter) == 1, "30 cream with 1 salt gives one salted and one fresh pat")
 	butter_check(!C.reagents.get_reagent_amount("sodiumchloride") && C.reagents.get_reagent_amount("buttermilk") == 10, "salt used, 10 buttermilk left")
 	var/obj/item/weapon/reagent_containers/food/snacks/butter/salted/S = locate() in CT
