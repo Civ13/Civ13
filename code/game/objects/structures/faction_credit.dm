@@ -47,7 +47,7 @@
 	..()
 	tally_update()
 
-/// Returns TRUE when a work order may pay in this currency.
+/// Returns TRUE when a work order pays in credit (tally sticks) rather than coin.
 /proc/faction_work_pays_credit(denomination)
 	return denomination == "credit"
 
@@ -72,7 +72,8 @@
 		return null
 	LAZYINITLIST(credit_foils)
 	var/obj/item/tally_stick/T = new(get_turf(H) || get_turf(src))
-	T.tally_id = "[work_order_faction]-[++credit_serial]-[rand(1000, 9999)]"
+	// The time keeps ids apart across a replaced board, whose serial starts again.
+	T.tally_id = "[work_order_faction]-[num2text(world.realtime, 20)]-[++credit_serial]-[rand(1000, 9999)]"
 	T.issuer = work_order_faction
 	T.credits = credits
 	T.tally_update()
@@ -86,11 +87,30 @@
 /obj/structure/noticeboard/proc/credit_refusal(obj/item/tally_stick/T)
 	if (!istype(T) || QDELETED(T))
 		return "Hold a tally stick."
+	// The foil decides, not the name cut on the stick: a faction that renames
+	// itself still owes on the sticks it cut before.
+	if (work_order_faction && credit_foils && credit_foils[T.tally_id] == T.credits)
+		return null
 	if (!work_order_faction || T.issuer != work_order_faction)
 		return "Only [T.issuer || "its issuer"]'s work board honours that stick."
-	if (!credit_foils || credit_foils[T.tally_id] != T.credits)
-		return "Its other half is not in this board's credit book. The stick is worth nothing here."
-	return null
+	return "Its other half is not in this board's credit book. The stick is worth nothing here."
+
+/// Returns the goods this board deals in for credit, id -> label: the work-order
+/// goods, plus research goods it has an open order for or a price on.
+/obj/structure/noticeboard/proc/credit_goods_list()
+	var/list/goods = faction_work_commodities()
+	var/list/ids = list()
+	for (var/obj/item/faction_work_order/O in contents)
+		ids |= O.commodity
+	for (var/id in credit_prices)
+		ids |= id
+	for (var/id in ids)
+		if (goods[id])
+			continue
+		var/datum/research_work_good/good = faction_research_order_good(id)
+		if (good)
+			goods[id] = good.label
+	return goods
 
 /// Returns the units of `commodity` the board holds in its deliveries.
 /obj/structure/noticeboard/proc/credit_goods_held(commodity)
@@ -102,7 +122,7 @@
 
 /// Officers set the credit price of one unit of a good; 0 stops selling it. Returns TRUE on success.
 /obj/structure/noticeboard/proc/credit_set_price(mob/living/human/H, commodity, price)
-	if (persistence_admission_blocked() || !work_orders_officer(H) || !(commodity in faction_work_commodities()))
+	if (persistence_admission_blocked() || !work_orders_officer(H) || !istext(commodity) || (!(commodity in faction_work_commodities()) && !faction_research_order_good(commodity)))
 		return FALSE
 	if (!isnum(price) || price != round(price) || price < 0 || price > CREDIT_PRICE_MAX)
 		return FALSE

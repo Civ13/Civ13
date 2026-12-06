@@ -74,7 +74,7 @@
 	var/list/notes = list(
 		"[work_order_faction] owes [owed] credit[owed == 1 ? "" : "s"] on its tally sticks.",
 		"One credit is worth one silver. Only this board honours [work_order_faction]'s sticks.")
-	var/list/labels = faction_work_commodities()
+	var/list/labels = credit_goods_list()
 	var/list/items = list()
 	var/list/priced = list()
 	var/list/goods = list()
