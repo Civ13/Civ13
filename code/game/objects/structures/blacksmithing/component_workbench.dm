@@ -162,6 +162,7 @@
 		return
 	fit_tool_components(M, P, B)
 	apply_tool_binding(M, weak_binding)
+	apply_assembly_quality(H, M, list(P, B)) // crafting_quality.dm
 	qdel(P)
 	qdel(B)
 	M.forceMove(src)
