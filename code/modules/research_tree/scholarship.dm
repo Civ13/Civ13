@@ -164,7 +164,7 @@ var/global/list/scholar_entry_tiers = null
 /// Returns the research speed multiplier for node_id from scholarship margin and traits.
 /mob/living/human/proc/scholar_research_rate(node_id)
 	var/margin = scholar_level(node_discipline(node_id)) - node_scholar_requirement(node_id)
-	return (1 + clamp(margin / 50, 0, 1)) * recluse_rate() * study_field_research_mult(node_discipline(node_id)) * adhd_bench_mult() * offering_learning_m() // faith_offering.dm: Offering rank
+	return (1 + clamp(margin / 50, 0, 1)) * recluse_rate() * study_field_research_mult(node_discipline(node_id)) * adhd_bench_mult() * offering_learning_m(TRUE) // faith_offering.dm: Offering rank and an heir's blessing
 
 // Adds skill for work on node_id. Work well below the character's level
 // teaches less, so the way up is the next tier, not old chapters.

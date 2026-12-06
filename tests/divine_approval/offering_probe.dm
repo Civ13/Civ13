@@ -158,3 +158,22 @@ var/offering_runtime_error = FALSE
 	offering_check(offering_god_favour(H, "Sunfaith", list(16, 32.5), "offerprobe") == 0, "nothing is fed without an accepting god")
 	offering_check(offering_temple_charge(16, 32.5) == round(19.25 * magic_era_mult(), 1), "the temple charge is subjects plus scholarship over 10, by era")
 	offering_check(offering_temple_charge(-5, -10) == 0, "never negative")
+
+	// The heir (PR 4): a study blessing that travels with the faith.
+	offering_balance_cache["heir_mult"] = 1.5
+	N.inheritors_insight_until = world.realtime + 600
+	N.offering_rank_cached = null
+	offering_check(abs(N.offering_learning_m(TRUE) - 1.5) < 0.001 && N.offering_learning_m() == 1, "an heir studies 1.5 times faster, skills unchanged")
+	N.inheritors_insight_until = world.realtime - 10
+	offering_check(N.offering_learning_m(TRUE) == 1, "the blessing ends")
+	offering_check(findtext(L.offering_heir_refusal(N), "member"), "an heir must share the faith")
+	N.religion = "Sunfaith"
+	N.inheritors_insight_until = world.realtime + 6000
+	var/list/F = N.region_travel_faith()
+	offering_check(islist(F) && F["insight"] == N.inheritors_insight_until, "the blessing rides the faith block")
+	var/mob/living/human/T = new /mob/living/human(locate(10, 10, 1))
+	T.region_travel_restore_faith(F)
+	offering_check(T.inheritors_insight_until == N.inheritors_insight_until, "and arrives with the traveller")
+	F["insight"] = "bogus"
+	offering_check(!("insight" in region_travel_faith_clean(F)), "a malformed blessing is dropped")
+	offering_check(isnull(offering_heir_since("nobodyprobe")), "no account was named heir yet")

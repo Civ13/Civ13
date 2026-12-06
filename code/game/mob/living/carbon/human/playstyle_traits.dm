@@ -85,7 +85,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 	if (find_trait("Tinkerer") && discipline == "engineering")
 		. *= PLAYSTYLE_FAST_SKILL
 	. *= divine_favour_learning_m() // divine_favour.dm
-	. *= offering_learning_m() // faith_offering.dm: Offering rank
+	. *= offering_learning_m(TRUE) // faith_offering.dm: Offering rank and an heir's blessing
 
 // ------------------------------------------------------------
 // Recluse Scholar

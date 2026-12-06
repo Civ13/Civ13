@@ -79,12 +79,14 @@ class OfferingSources(unittest.TestCase):
         self.assertIn('length(offering_records(ckey))', body(RITE, '/proc/offering_rank_of('))
         rank = body(RITE, '/mob/living/human/proc/offering_rank()')
         self.assertIn('world.time - offering_rank_read_at > 3000', rank)  # never a disk read per gain
-        self.assertIn('map.persistence', body(RITE, '/mob/living/human/proc/offering_learning_m()'))
+        learning = body(RITE, '/mob/living/human/proc/offering_learning_m(')
+        self.assertIn('map.persistence', learning)
+        self.assertIn('study && inheritors_insight_until > world.realtime', learning)  # the heir's blessing: study only
         traits = read('code/game/mob/living/carbon/human/playstyle_traits.dm')
         self.assertIn('offering_learning_m()', body(traits, '/mob/living/human/proc/trait_skill_gain_mult('))
-        self.assertIn('offering_learning_m()', body(traits, '/mob/living/human/proc/trait_scholarship_gain_mult('))
-        self.assertIn('offering_learning_m()', body(read('code/modules/research_tree/scholar_tools.dm'), '/mob/living/human/proc/scholar_study_time('))
-        self.assertIn('offering_learning_m()', body(read('code/modules/research_tree/scholarship.dm'), '/mob/living/human/proc/scholar_research_rate('))
+        self.assertIn('offering_learning_m(TRUE)', body(traits, '/mob/living/human/proc/trait_scholarship_gain_mult('))
+        self.assertIn('offering_learning_m(TRUE)', body(read('code/modules/research_tree/scholar_tools.dm'), '/mob/living/human/proc/scholar_study_time('))
+        self.assertIn('offering_learning_m(TRUE)', body(read('code/modules/research_tree/scholarship.dm'), '/mob/living/human/proc/scholar_research_rate('))
         self.assertIn('"devoted" = list("Devoted"', read('code/modules/accolades/accolades.dm'))
         self.assertIn('accolade_meet(H.ckey, "devoted")', body(RITE, '/proc/offering_complete('))
 
@@ -100,6 +102,18 @@ class OfferingSources(unittest.TestCase):
         self.assertIn('ward_refill(R, amount, "martyr")', gain)  # never scaled by might
         self.assertNotIn('key_name', gain.split('log_game', 1)[0])  # the god is never told who
         self.assertIn('offering_god_favour(H, H.religion, K, account)', body(RITE, '/proc/offering_complete('))
+
+    def test_heir(self):
+        refusal = body(RITE, '/mob/living/human/proc/offering_heir_refusal(')
+        for gate in ('verified_discord_id(M.ckey)', 'owner_key_account(', 'computer_id', 'playtime_hours(M.ckey)', 'heir_cooldown_days'):
+            self.assertIn(gate, refusal)
+        bless = body(RITE, '/proc/offering_bless_heir(')
+        self.assertIn('shared_records.add(heir.ckey, "offering_heir"', bless)
+        self.assertNotIn('known_recipe_nodes', bless)  # no knowledge passes
+        travel = read('code/modules/persistence/region_travel_faith.dm')
+        self.assertIn('.["insight"] = region_travel_faith_time(F["insight"])', travel)
+        self.assertIn('inheritors_insight_until = F["insight"]', travel)
+        self.assertIn('var/inheritors_insight_until = 0', RITE)
 
     def test_staff_menu(self):
         self.assertIn('check_rights(R_ADMIN)', body(ADMIN, '/client/proc/offering_admin_menu()'))

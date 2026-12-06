@@ -387,7 +387,9 @@ dies, the death legacy keeps nothing (marked `offered`, no weakness), and
 revival (`body_unrevivable()`) is split from burial (`body_unburiable()`). Offering
 rank (PR 2) gives every later character of the account +4% learning per
 offering, up to rank 5, and the Devoted accolade. `offering_probe.dm` runs it
-natively (38 checks). What a god gains (PR 3, hidden, `offering_favour.dm`):
+natively (47 checks). The heir (PR 4): the offerer may name a member of the
+faith present, who studies 1.5 times faster for 7 days; the blessing travels
+in the faith block. What a god gains (PR 3, hidden, `offering_favour.dm`):
 only a god that sets "I accept offerings of the self" gets temple charge (cap
 25% of the temple) and a martyr in its might.
 

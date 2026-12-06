@@ -26,6 +26,7 @@
 	var/tmp/offering_last_damage = 0
 	var/tmp/offering_hurt_at = 0      // world.time of the last damage taken
 	var/tmp/offering_busy = FALSE
+	var/inheritors_insight_until = 0  // saved: world.realtime the heir's blessing ends; travels in the faith block
 	var/tmp/offering_rank_cached = null // the account's Offering rank, read from the shared records
 	var/tmp/offering_rank_read_at = 0
 
@@ -118,11 +119,70 @@ var/global/offering_switch = null            // staff kill switch: null follows 
 	return offering_rank_cached
 
 // The learning multiplier (playstyle_traits.dm, scholarship.dm, scholar_tools.dm).
-/mob/living/human/proc/offering_learning_m()
+// study: scholarship and reading, where an heir's blessing also counts.
+/mob/living/human/proc/offering_learning_m(study = FALSE)
 	if (!map || !map.persistence)
 		return 1
 	var/rank = offering_rank()
-	return rank > 0 ? 1 + rank * offering_balance_num("rank_bonus", 0.04) : 1
+	. = rank > 0 ? 1 + rank * offering_balance_num("rank_bonus", 0.04) : 1
+	if (study && inheritors_insight_until > world.realtime)
+		. *= offering_balance_num("heir_mult", 1.5)
+
+// ---- The heir (PR 4) ---------------------------------------------------------------
+// During the vigil the offerer may name a living member of the same faith who
+// is present. The heir gets Inheritor's insight: 7 days of x1.5 scholarship
+// gains and reading. No knowledge passes. An account is named heir at most once
+// per 14 days.
+
+/proc/offering_heir_since(ckey)
+	var/latest = null
+	for (var/list/record in shared_records.records_for(ckey))
+		if (record["kind"] != "offering_heir" || record["revoked"])
+			continue
+		var/list/body = record["body"]
+		if (islist(body) && isnum(body["at"]) && (isnull(latest) || body["at"] > latest))
+			latest = body["at"]
+	return isnull(latest) ? null : (world.realtime - latest) / 10
+
+// Why M can't be named heir of H, or null.
+/mob/living/human/proc/offering_heir_refusal(mob/living/human/M)
+	if (!istype(M) || M == src || QDELETED(M) || M.stat == DEAD || M.religion != religion || !M.client || !M.ckey)
+		return "the heir must be a living member of the faith, here"
+	if (!verified_discord_id(M.ckey))
+		return "the heir's account must be verified on Discord"
+	if (client && owner_key_account(client.owner_key()) == owner_key_account(M.client.owner_key()))
+		return "the heir must be another account"
+	if (client && ((client.computer_id && client.computer_id == M.client.computer_id) || (client.address && client.address == M.client.address)))
+		return "the heir shares a computer or address"
+	if (shared_records.playtime_hours(M.ckey) < offering_balance_num("heir_hours", 5))
+		return "the heir has not played long enough"
+	var/since = offering_heir_since(M.ckey)
+	if (!isnull(since) && since < offering_balance_num("heir_cooldown_days", 14) * 86400)
+		return "that account was named heir too recently"
+	return null
+
+// Asked of the offerer before the vigil. Returns the heir, or null.
+/mob/living/human/proc/offering_pick_heir(obj/structure/altar/A)
+	var/list/choices = list()
+	for (var/mob/living/human/M in range(7, A))
+		if (!offering_heir_refusal(M))
+			choices[M.real_name] = M
+	if (!choices.len)
+		return null
+	var/list/options = list("No heir") + sortList(choices)
+	var/picked = player_input(src, "Name an heir? They study faster for [offering_balance_num("heir_days", 7)] days. Nothing you know passes to them.", "Offering of the self", "No heir", "anything", options, TRUE)
+	return choices[picked]
+
+// At the rite's end. TRUE when the blessing was given.
+/proc/offering_bless_heir(mob/living/human/H, mob/living/human/heir)
+	if (!istype(heir) || H.offering_heir_refusal(heir))
+		return FALSE
+	if (!shared_records.add(heir.ckey, "offering_heir", list("at" = world.realtime, "land" = accolade_land_here(), "faith" = H.religion)))
+		return FALSE
+	heir.inheritors_insight_until = world.realtime + offering_balance_num("heir_days", 7) * OFFERING_DAY
+	to_chat(heir, "<span class='notice'><b>[H.real_name] names you their heir.</b> For [offering_balance_num("heir_days", 7)] days you study and gain scholarship faster.</span>")
+	log_game("Offering: [key_name(H)] named [key_name(heir)] heir.")
+	return TRUE
 
 // Why this character can't offer themselves now, or null.
 /mob/living/human/proc/offering_refusal()
@@ -217,6 +277,7 @@ var/global/offering_switch = null            // staff kill switch: null follows 
 	if (offering_leader_refusal(H) || H.offering_refusal() || get_dist(H, A) > 1)
 		to_chat(src, SPAN_WARNING("The offering can't begin."))
 		return FALSE
+	var/mob/living/human/heir = H.offering_pick_heir(A)
 	var/turf/leader_at = get_turf(src)
 	var/turf/offerer_at = get_turf(H)
 	var/hurt_at = H.offering_hurt_at
@@ -234,10 +295,10 @@ var/global/offering_switch = null            // staff kill switch: null follows 
 	if (!offering_vigil_holds(src, H, A, leader_at, offerer_at, hurt_at) || offering_leader_refusal(H) || H.offering_refusal())
 		A.visible_message("<span class='notice'>The offering is broken off.</span>")
 		return FALSE
-	return offering_complete(H, A, src)
+	return offering_complete(H, A, src, heir)
 
 // The rite's end: record the offering, then the character dies of it.
-/proc/offering_complete(mob/living/human/H, obj/structure/altar/A, mob/living/human/leader)
+/proc/offering_complete(mob/living/human/H, obj/structure/altar/A, mob/living/human/leader, mob/living/human/heir = null)
 	var/list/K = H.offering_knowledge()
 	var/account = H.client ? H.client.owner_key() : H.ckey
 	var/list/body = list("at" = world.realtime, "land" = accolade_land_here(), "faith" = H.religion, "subjects" = K[1], "scholarship" = K[2], "character" = "[H.real_name]")
@@ -246,6 +307,8 @@ var/global/offering_switch = null            // staff kill switch: null follows 
 		return FALSE
 	accolade_meet(H.ckey, "devoted") // accolades.dm
 	offering_god_favour(H, H.religion, K, account) // hidden: what a god gains
+	if (heir)
+		offering_bless_heir(H, heir)
 	H.offered_to_god = TRUE
 	H.offering_memorial = list("name" = "[H.real_name]", "faith" = H.religion, "faction" = H.civilization || "none", "at" = world.realtime, "account" = burial_hash(account)) // burial_hash: death_burial.dm
 	A.visible_message("<span class='notice'><b>[H.real_name]</b> gives themselves to [H.religion]. Their breath leaves them at the altar.</span>")
