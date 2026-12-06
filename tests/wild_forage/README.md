@@ -15,7 +15,10 @@ regrowing patches, out-of-season withering; that raw food gives a little and
 roasting multiplies it, raw morels carry food poisoning; fire morels coming up
 once by a remembered grass fire after a delay and old burns being forgotten;
 forest-floor undergrowth growing only among trees and stopping when full; the
-grove noise used when seeding fresh maps; and the saved/runtime fields.
+grove noise used when seeding fresh maps; named grove sites growing in full
+on a fresh map and a tree at a time on a saved world (not in winter), each
+climate's grove tree and an expedition land's grove read from its land file;
+and the saved/runtime fields.
 
 Not established: client visibility, the live scheduler loop, art in a real
 client, or the fill pace on a real map.

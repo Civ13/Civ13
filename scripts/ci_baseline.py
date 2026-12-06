@@ -1566,6 +1566,10 @@ SUITES = {
             'code/game/objects/items/weapons/shields.dm', 'code/game/objects/items/clothing/clothing.dm')},
     'anchoring': {'files': ('tests/anchoring/test_anchoring.py',),
         'paths': ('tests/anchoring/',), 'shared_paths': ('code/_helpers/tools.dm',)},
+    # Benches and furniture fixed flat against a wall (Val 2026-12-06).
+    'wall_mount': {'files': ('tests/wall_mount/test_wall_mount.py',),
+        'paths': ('tests/wall_mount/', 'code/game/objects/structures/wall_mount.dm'),
+        'shared_paths': ('code/_helpers/tools.dm',)},
     # Solid fuel kinds and per-device rates keep the old hard-coded values.
     'solid_fuel': {'files': ('tests/solid_fuel/test_solid_fuel.py', 'tests/solid_fuel/test_campfire_night.py'),
         'paths': ('tests/solid_fuel/',), 'shared_paths': ()},

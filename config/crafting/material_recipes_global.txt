@@ -442,6 +442,8 @@ RECIPE: /material/leather/,chainmail,/obj/item/clothing/suit/armor/medieval/chai
 RECIPE: /material/leather/,hauberk,/obj/item/clothing/suit/armor/medieval/hauberk,1,150,0,1,armor,0,16,21,8,null
 RECIPE: /material/leather/,emirate armor,/obj/item/clothing/suit/armor/medieval/emirate,1,150,0,1,armor,0,16,21,8,null
 RECIPE: /material/leather/,mail coif,/obj/item/clothing/head/helmet/medieval/coif,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,coat of plates,/obj/item/clothing/suit/armor/coat_of_plates,2,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/cloth/,brigandine,/obj/item/clothing/suit/armor/brigandine,3,170,0,1,armor,0,16,21,8,null
 
 RECIPE: /material/leather/,khepresh war crown,/obj/item/clothing/head/helmet/khepresh,2,90,0,1,armor,0,16,22,8,null
 
@@ -986,6 +988,7 @@ RECIPE: /material/cloth/,pimp coat,/obj/item/clothing/suit/pimpsuit,6,109,0,1,ja
 
 RECIPE: /material/cloth/,linothorax armor,/obj/item/clothing/suit/armor/ancient/linen,8,100,0,1,armor,0,20,23,8,null
 RECIPE: /material/cloth/,padded jack,/obj/item/clothing/accessory/armor/padded_jack,5,80,0,1,armor,0,20,23,8,null
+RECIPE: /material/cloth/,gambeson,/obj/item/clothing/suit/armor/gambeson,6,120,0,1,armor,0,20,23,8,null
 
 RECIPE: /material/cloth/,purple arabic turban helmet,/obj/item/clothing/head/helmet/medieval/nomads/arab,5,75,0,1,armor,0,0,38,8,null
 RECIPE: /material/cloth/,red arabic turban helmet,/obj/item/clothing/head/helmet/medieval/nomads/arab2,5,75,0,1,armor,0,0,38,8,null
@@ -2743,9 +2746,14 @@ RECIPE: /material/wood/,fulling stocks,/obj/structure/workshop_machine/hopper/fu
 RECIPE: /material/wood/,bark stamps,/obj/structure/workshop_machine/hopper/bark_stamps,8,200,1,1,economy & production,90,0,0,8,null
 RECIPE: /material/iron/,power loom,/obj/structure/workshop_machine/hopper/power_loom,12,200,1,1,economy & production,90,0,0,8,null
 RECIPE: /material/wood/,counterweight drum,/obj/structure/workshop_machine/mover/counterweight,10,200,1,1,economy & production,90,0,0,8,null
+RECIPE: /material/wood/,shaft belt drive,/obj/structure/factory_drive/shaft,10,200,1,1,economy & production,90,0,0,8,null
+RECIPE: /material/wood/,canvas belt,/obj/item/factory_belt_assembly/canvas,3,120,1,1,economy & production,90,0,0,8,null
+RECIPE: /material/wood/,bucket elevator,/obj/item/factory_belt_assembly/bucket_elevator,10,200,1,1,economy & production,90,0,0,8,null
 RECIPE: /material/iron/,iron line shaft,/obj/structure/workshop_machine/transmission/line_shaft/iron,3,80,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,rope drive wheel,/obj/structure/workshop_machine/transmission/rope_drive,4,150,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,belt pulley,/obj/structure/workshop_machine/mover/belt_pulley,6,150,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,geared feeder arm,/obj/structure/factory_arm/geared,6,200,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,shaft gauge,/obj/structure/workshop_machine/transmission/line_shaft/iron/gauge,4,120,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/steel/,steel line shaft,/obj/structure/workshop_machine/transmission/line_shaft/steel,3,80,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,treadwheel crane,/obj/structure/workshop_machine/shear_legs/crane,16,200,1,1,economy & production,70,0,0,8,null
 RECIPE: /material/iron/,steam crane,/obj/structure/workshop_machine/shear_legs/crane/steam,20,250,1,1,economy & production,0,0,0,8,null

@@ -24,6 +24,9 @@
 	// Ships, walkers, trains and admin sends arrive on the surface, not the
 	// sea layer under it (ship_edge_crossing.dm, region_edge.dm).
 	edge_crossing_z = 2
+	// A grove at the north mouth of the pass between the northern forests and
+	// the southern jungle, between the lake and the stream (grove_sites.dm).
+	grove_sites = list(list(419, 245, 2, 6))
 
 /obj/map_metadata/nomads/gaia/weather_policy_choices(list/possibilities)
 	var/list/choices = ..()

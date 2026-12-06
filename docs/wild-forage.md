@@ -44,6 +44,29 @@ by a smooth 14-tile value noise: grove cores x2.2 (with undergrowth), edges x1,
 open land x0.2. The map-wide tree count stays about the same. Existing saved
 worlds keep their trees.
 
+## Grove sites
+
+A map can name grove sites (`grove_sites` on its map metadata, entries
+`list(x, y, z, radius)`; `code/modules/ecology/grove_sites.dm`). Seeding a
+fresh map grows each site in full: about 35% of the circle under trees,
+thicker in the middle with ragged edges. On a saved world the flora regrowth
+cycle grows a missing tree with a 25% chance per site per minute, only on
+open, unroofed, unsettled grass or dirt that nobody can see, never in winter,
+so a site added after a world was made fills in over a few hours without a new
+save. The forest floor cycle then adds undergrowth beneath it. The tree is
+the climate's: oak in temperate and savanna, pine in taiga and tundra, jungle
+trees in jungle, palms in desert and semiarid.
+
+- Gaia: one site, radius 6, at (419, 245, 2), the north mouth of the pass
+  between the northern forests and the southern jungle, between the lake and
+  the stream.
+- Expedition lands: the land generator (`choose_grove` in
+  `tools/procedural_maps/land.py`) names one site of radius 6 on 80% dry
+  ground, 3 to 12 tiles from water when it can, nearest the middle of the
+  land. It goes in `land.json` and the slot world's
+  `config/expedition_land.json` as `groves`. Ice sheets get none; lands made
+  before this keep none.
+
 ## Logs
 
 One log now splits into 3 small wood pieces, 2 crude planks (mallet and wedge)

@@ -297,6 +297,43 @@
       "/obj/item/machine_part/belt": 1
     }
   },
+  "/obj/structure/factory_drive/shaft": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 2
+    }
+  },
+  "/obj/item/factory_belt_assembly/canvas": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/bearing": 1,
+      "/obj/item/stack/material/rope": 2
+    }
+  },
+  "/obj/item/factory_belt_assembly/bucket_elevator": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/belt": 1,
+      "/obj/item/machine_part/bearing": 2
+    }
+  },
+  "/obj/structure/factory_arm/geared": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/spring": 1
+    }
+  },
+  "/obj/structure/workshop_machine/transmission/line_shaft/iron/gauge": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/bearing": 1,
+      "/obj/item/machine_part/spring": 1
+    }
+  },
   "/obj/structure/workshop_machine/transmission/line_shaft/steel": {
     "tools": [],
     "inputs": {
@@ -1019,6 +1056,30 @@
     "inputs": {
       "/obj/item/armor_part/rings": 3,
       "/obj/item/armor_part/rivets": 1
+    }
+  },
+  "/obj/item/clothing/suit/armor/gambeson": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/wool": 4
+    }
+  },
+  "/obj/item/clothing/suit/armor/coat_of_plates": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 3,
+      "/obj/item/armor_part/rivets": 2
+    }
+  },
+  "/obj/item/clothing/suit/armor/brigandine": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 5,
+      "/obj/item/armor_part/rivets": 3
     }
   }
 }
