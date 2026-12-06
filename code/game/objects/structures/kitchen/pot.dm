@@ -204,7 +204,9 @@
 	if (state != STATE_BOILING)
 		return
 	for (var/obj/item/I in contents)
-		H.put_in_any_hand_if_possible(I, prioritize_active_hand = TRUE)
+		if (!H.put_in_any_hand_if_possible(I, prioritize_active_hand = TRUE))
+			to_chat(H, SPAN_WARNING(H.hands_are_full() ? "Free a hand before taking anything out of the pot." : "You can't take that out of the pot right now."))
+			return
 		visible_message("<span class = 'notice'>[H] takes [I.name] from the pot of boiling water.</span>")
 		break
 
