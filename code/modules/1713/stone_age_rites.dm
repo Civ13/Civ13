@@ -49,6 +49,7 @@
 	. = ..()
 	if (!open && !mound_raised)
 		to_chat(user, "Heap [MOUND_DIRT] piles of dirt on it to raise a burial mound.")
+	memorial_examine(user) // faith_memorial.dm
 
 /// Heaps dirt item D onto the grave for user. Returns TRUE when it was used.
 /obj/structure/religious/grave/proc/add_mound_dirt(obj/item/weapon/barrier/D, mob/user, who)

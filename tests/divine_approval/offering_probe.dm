@@ -200,3 +200,29 @@ var/offering_runtime_error = FALSE
 	offering_check(!length(offering_records("victimprobe")) && offering_rank_of("victimprobe") == 0, "an unwilling offering gives no rank")
 	record = death_legacies["victimprobe"]
 	offering_check(islist(record) && record["cause"] == "sacrificed" && record["kept"] == 1, "the death legacy keeps the rest, cause sacrificed")
+
+	// Memorial funerals (PR 6): the offered body's memorial is buried, never its knowledge.
+	var/obj/structure/religious/grave/G = new /obj/structure/religious/grave(locate(12, 12, 1))
+	G.open = FALSE
+	H.offering_memorial["faction"] = "Riverfolk"
+	H.forceMove(G)
+	offering_check((H in G.memorial_bodies()), "the grave holds the offered body's memorial")
+	var/mob/living/human/B = new /mob/living/human(locate(12, 13, 1))
+	B.ckey = "burierprobe"
+	B.civilization = "Riverfolk"
+	var/mob/living/human/B2 = new /mob/living/human(locate(13, 13, 1))
+	B2.civilization = "Elsewhere"
+	B2.ckey = "strangerprobe"
+	offering_check(findtext(memorial_refusal(B2, H.offering_memorial), "faction"), "only the faction buries its own")
+	offering_check(isnull(memorial_refusal(B, H.offering_memorial)), "a faction member on another account may bury it")
+	offering_check(G.memorial_mark(B) == 1 && H.offering_memorial["level"] == 1 && H.offering_memorial["grave"] == "12,12,1", "filling the grave buries the memorial")
+	offering_check(G.memorial_mark(B) == 0, "each memorial is buried once")
+	offering_check(!length(G.memorial_rite_bodies(B)), "only clergy perform the rite")
+	H.offering_memorial["level"] = 2
+	H.offering_memorial["mourners"] = 3
+	H.offering_memorial["rite_at"] = world.realtime
+	offering_check(memorial_feast(get_turf(G)) == 0, "no feast completes a funeral on an unmarked grave")
+	G.mound_raised = TRUE
+	offering_check(memorial_feast(get_turf(G)) == 1 && H.offering_memorial["level"] == 3, "a feast completes the funeral")
+	offering_check(H.body_unrevivable() && !death_legacy_record("offerprobe"), "nothing returns: no revival, no knowledge")
+	G.memorial_examine(B)
