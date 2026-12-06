@@ -51,5 +51,10 @@
   "avatar_slain_bar_hours": 24,
   "defiler_mark_days": 14,
   "trials_open": 3,
-  "trial_days": 14
+  "trial_days": 14,
+  "war_days": 7,
+  "war_pause_days": 14,
+  "war_bonus_days": 30,
+  "war_spoils": 0.1,
+  "restore_offering": 10
 }
