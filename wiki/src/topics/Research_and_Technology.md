@@ -9,6 +9,7 @@ How a people moves from the Stone Age to the Digital Age, and the sciences and m
 - **[Chemistry](../guides/Guide_to_Chemistry.md)**: Reagents, reactions and laboratory equipment.
 - **[Power & Batteries](../guides/Guide_to_Power.md)**: Batteries, generators, cable and running electrical machinery.
 - **[Factory Automation](../guides/Guide_to_Factory_Automation.md)**: Belts, powered arms and fabricators that work unattended.
+- **[Mechanical Power](../guides/Guide_to_Mechanical_Power.md)**: Torque and power on shafts, engines and dynamos, and belts that run off a mill.
 - **[Computers](../guides/Guide_to_Computers.md)**: Getting a minicomputer, setting it up and working with files.
 - **[Integrated Circuits](../guides/Guide_to_Integrated_Circuits.md)**: Programmable boards and remotes wired in a node editor.
 - **[Smart Homes](../guides/Guide_to_Smart_Homes.md)**: Smart hubs, sensors, routines and the station steward.

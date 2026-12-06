@@ -79,6 +79,7 @@
     - [Chemistry](guides/Guide_to_Chemistry.md)
     - [Power & Batteries](guides/Guide_to_Power.md)
     - [Factory Automation](guides/Guide_to_Factory_Automation.md)
+    - [Mechanical Power](guides/Guide_to_Mechanical_Power.md)
     - [Computers](guides/Guide_to_Computers.md)
     - [Integrated Circuits](guides/Guide_to_Integrated_Circuits.md)
     - [Smart Homes](guides/Guide_to_Smart_Homes.md)
