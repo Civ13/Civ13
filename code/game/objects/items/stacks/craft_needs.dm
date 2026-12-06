@@ -8,7 +8,7 @@
 //   taken if the build is cancelled.
 // - "hold_inputs" (optional): restricts second materials to the user's hands.
 // - "metal_parts" (optional): machine part inputs must be metal, so a drive
-//   belt has to be a drive chain (power tools such as the chainsaw).
+//   belt has to be a drive chain (power tools: the chainsaw and jackhammer).
 // - "water" (optional): units of water per product, from an open container
 //   held or at the builder's feet, or free beside running water
 //   (station_water.dm).
