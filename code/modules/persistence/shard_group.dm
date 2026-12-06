@@ -290,6 +290,8 @@ var/global/datum/shard_group/shard_group = new
 	// Where this land's railway lines meet the map edge (train_edge_crossing.dm).
 	.["railheads"] = train_edge_railheads()
 	.["rail_journeys"] = rail_journey_advert()
+	// The runways a flight plan can end on here (aircraft_runways.dm).
+	.["air_strips"] = aircraft_runway_advert()
 	// Decoder capability, independent of whether this world records new births.
 	.["birth_chart_records"] = TRUE
 	.["immunization_records"] = TRUE
@@ -366,6 +368,7 @@ var/global/datum/shard_group/shard_group = new
 	peer["train_stations"] = train_route_clean_advertisements(reply["train_stations"])
 	peer["railheads"] = train_edge_clean_railheads(reply["railheads"])
 	peer["rail_journeys"] = rail_journey_clean_advert(reply["rail_journeys"], peer["railheads"])
+	peer["air_strips"] = aircraft_runway_clean_advert(reply["air_strips"])
 	peer["map"] = istext(reply["map"]) ? copytext(reply["map"], 1, 65) : null
 	peer["ordinal_age"] = isnum(reply["ordinal_age"]) ? reply["ordinal_age"] : null
 	if(id == mainland)

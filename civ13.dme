@@ -1495,6 +1495,8 @@
 #include "code\modules\1713\machinery\modular_vehicles\aircraft\aircraft_airliner.dm"
 #include "code\modules\1713\machinery\modular_vehicles\aircraft\aircraft_hangar.dm"
 #include "code\modules\1713\machinery\modular_vehicles\aircraft\aircraft_ils.dm"
+#include "code\modules\1713\machinery\modular_vehicles\aircraft\aircraft_runways.dm"
+#include "code\modules\1713\machinery\modular_vehicles\aircraft\aircraft_autopilot.dm"
 #include "code\modules\1713\machinery\modular_vehicles\aircraft\aircraft_edge_approach.dm"
 #include "code\modules\1713\machinery\modular_vehicles\aircraft\aircraft_load.dm"
 #include "code\modules\1713\machinery\modular_vehicles\aircraft\helicopter.dm"

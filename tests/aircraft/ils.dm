@@ -17,6 +17,19 @@
 	for (var/obj/structure/vehicleparts/frame/F in A.frames())
 		. = min(., F.x)
 
+// The runway approach of that name on the probe's strip (x 4), or null.
+/proc/ils_probe_runway(name)
+	for (var/datum/ils_approach/runway/R in aircraft_runway_approaches())
+		if (R.approach_name() == name && R.tx == 4 && R.z == 1)
+			return R
+	return null
+
+/proc/ils_probe_tunable(obj/structure/vehicleparts/axis/aircraft/A, name)
+	for (var/datum/ils_approach/P in A.ils_tunable())
+		if (P.approach_name() == name)
+			return P
+	return null
+
 /proc/aircraft_ils_checks()
 	for (var/x = 1, x <= 10, x++)
 		for (var/y = 1, y <= 60, y++)
@@ -32,6 +45,26 @@
 	aircraft_check((L in ils_stations) && (G in ils_stations), "built ILS stations are listed")
 	aircraft_check(L.landing_dir() == SOUTH && L.approach_name() == "ILS 18", "a localizer beaming north serves landings heading south as ILS 18")
 	aircraft_check(L.ils_glideslope() == G, "the glide slope antenna beside the runway pairs with the localizer on its course")
+
+	// Runways show up as approaches of their own (aircraft_runways.dm).
+	var/datum/ils_approach/runway/R36 = ils_probe_runway("RWY 36")
+	var/datum/ils_approach/runway/R18 = ils_probe_runway("RWY 18")
+	aircraft_check(R36 && R36.landing_dir() == NORTH && R36.ty == 3 && R36.length == 55 && R36.width == 3, "a 3 by 55 strip gives RWY 36, landing north with touchdown two tiles in from its south end")
+	aircraft_check(R18 && R18.landing_dir() == SOUTH && R18.ty == 53, "and RWY 18 the other way, touching down two tiles in from its north end")
+	aircraft_check(R18 && aircraft_runway_has_localizer(R18) && R36 && !aircraft_runway_has_localizer(R36), "the localizer serves RWY 18; nothing serves RWY 36")
+	aircraft_check(R36 && R36.signal_ok() && R36.glide_point(), "a runway approach needs no power and has a glide path")
+	var/list/advert = aircraft_runway_advert()
+	var/advertised = FALSE
+	for (var/list/W in advert["runways"])
+		if (W[1] == "RWY 36" && W[2] == NORTH && W[3] == 4 && W[4] == 3)
+			advertised = TRUE
+	aircraft_check(advertised && advert["size"][1] == world.maxx, "the land tells the others its runways and size")
+	var/list/cleaned = aircraft_runway_clean_advert(list("size" = list(300, 200), "runways" = list(list("RWY 09", EAST, 10, 20), list("RWY 09", 3, 10, 20), list("bad"), "junk")))
+	aircraft_check(length(cleaned["runways"]) == 1 && cleaned["size"][2] == 200, "a peer's runway advert keeps only well formed runways")
+	var/serial = aircraft_runway_serial
+	var/obj/covers/roads/modern/runway/extra = new(locate(8, 58, 1))
+	aircraft_check(aircraft_runway_serial == serial + 1 && !ils_probe_runway("RWY 36")?.same_as(null), "laying a runway tile tells the tracer to trace again")
+	qdel(extra)
 	aircraft_check(L.icon_state == "localizer_off" && !L.ils_powered(), "an unwired localizer is dark")
 	ils_probe_power(L)
 	ils_probe_power(G)
@@ -47,8 +80,10 @@
 	E.on = TRUE
 	A.driver = pilot
 	aircraft_check(isnull(A.ils_reading()), "with nothing tuned the instrument is blank")
-	aircraft_check((L in A.ils_tunable()) && A.ils_tunable().len == 1, "the receiver lists the localizer in range")
-	A.ils_tuned_ref = WEAKREF(L)
+	var/datum/ils_approach/tuned_loc = ils_probe_tunable(A, "ILS 18")
+	aircraft_check(istype(tuned_loc, /datum/ils_approach/localizer) && tuned_loc:station() == L, "the receiver lists the localizer in range")
+	aircraft_check(ils_probe_tunable(A, "RWY 36") && !ils_probe_tunable(A, "RWY 18"), "it lists RWY 36 too, but not RWY 18, which the localizer serves")
+	A.ils_tune(L)
 	var/list/R = A.ils_reading()
 	aircraft_check(R && R["signal"] && R["heading_ok"] && R["loc_dev"] == 0, "on the ground at the runway's head, facing down it, the plane is on the localizer")
 
@@ -83,17 +118,17 @@
 
 	// Fly it in, one tile at a time, as the movement loop does.
 	var/steps = 0
+	var/flared = FALSE
 	for (var/i = 1, i <= 30 && A.ils_coupled && A.airborne(), i++)
 		if (!aircraft_step(A))
 			break
 		steps++
+		flared = flared || A.ils_flare
 		A.ils_watch_tick()
-	R = A.ils_reading()
-	aircraft_check(steps >= 10 && !A.ils_coupled && A.airborne(), "the coupled approach flies in and hands back at minimums")
+		flared = flared || A.ils_flare
+	aircraft_check(steps >= 10 && flared, "the coupled approach flies in and flares at minimums")
 	aircraft_check(A.ils_marker == 2, "the middle marker sounded on the way in")
-	aircraft_check(R && R["loc_dev"] == 0 && R["dist"] <= 3, "it hands back on the centreline just short of touchdown")
-	aircraft_check(A.clearance() <= AIRCRAFT_LANDING_CLEARANCE, "the glide path brings it low enough to land")
-	aircraft_check(A.descend(pilot) && !A.airborne() && A.on_runway(), "Descend lands it on the runway")
+	aircraft_check(!A.airborne() && A.on_runway() && A.currentspeed == 0 && !A.moving, "the autopilot lands it on the runway and brakes to a stop")
 	aircraft_check(!A.ils_coupled, "on the ground approach mode is off")
 
 	// The pilot's own Climb disconnects a coupled approach.
@@ -131,9 +166,11 @@
 	A.ils_watch_tick()
 	aircraft_check(A.ils_coupled && A.ils_captured, "the localizer-only approach captures before the station is removed")
 	qdel(L)
-	aircraft_check(isnull(A.ils_reading()) && isnull(A.ils_tuned_ref) && !(L in (ils_stations || list())), "the cockpit read clears the tuning after its localizer is removed")
+	aircraft_check(isnull(A.ils_reading()) && isnull(A.ils_tuned) && !(L in (ils_stations || list())), "the cockpit read clears the tuning after its localizer is removed")
 	A.ils_watch_tick()
 	aircraft_check(!A.ils_coupled && !A.ils_captured, "the flight watch disconnects even when the cockpit already cleared the tuning")
+
+	aircraft_autopilot_checks(A, pilot, laid)
 
 	A.set_flight_state(AIRCRAFT_GROUND)
 	for (var/atom/movable/part in A.components.Copy())
@@ -143,3 +180,87 @@
 	qdel(pilot)
 	for (var/obj/O in laid)
 		qdel(O)
+
+// The autopilot flies a runway's own approach from off it (aircraft_autopilot.dm).
+// The strip is cut to y 40-55 so there is room south of it to join the course.
+/proc/aircraft_autopilot_checks(obj/structure/vehicleparts/axis/aircraft/A, mob/living/pilot, list/laid)
+	for (var/obj/covers/roads/modern/runway/W in laid.Copy())
+		if (W.y < 40)
+			laid -= W
+			qdel(W)
+	var/datum/ils_approach/runway/R36 = ils_probe_runway("RWY 36")
+	aircraft_check(R36 && R36.ty == 42 && R36.length == 16 && R36.threshold_along() == 14, "the shortened strip gives RWY 36 touching down at y 42, 14 tiles in from the beam's origin")
+	if (!R36)
+		return
+	aircraft_check(R36.in_beam(14 + 50, 0) && !R36.in_beam(14 + 70, 0), "a runway's beam reaches out past its threshold, not from its far end")
+
+	// Airborne over the runway, heading south (outbound): it keeps flying out.
+	A.set_flight_state(AIRCRAFT_GROUND)
+	var/list/c = A.ils_centre()
+	A.aircraft_shift(2, round(4 - c[1]), round(50 - c[2]))
+	A.set_flight_state(AIRCRAFT_LOW)
+	A.dir = SOUTH
+	A.altitude = 10
+	A.target_altitude = 10
+	A.moving = TRUE
+	A.currentspeed = A.landing_gear
+	A.vehicle_m_delay = A.get_speed()
+	A.ils_tune(R36)
+	aircraft_check(A.ils_couple(pilot) && A.ils_coupled && !A.ils_captured, "approach mode arms anywhere in the land, out of the beam's heading")
+	A.wheel.lastdirchange = -100
+	A.ils_after_move()
+	aircraft_check(A.dir == SOUTH && A.target_altitude == AIRCRAFT_SURFACE_CEILING + 2 && A.currentspeed == A.landing_gear + 1, "over the runway it flies out along the course at cruise height")
+
+	// Out past the intercept point, three tiles right of the course: across to it.
+	A.aircraft_shift(2, 3, -34)
+	A.wheel.lastdirchange = -100
+	A.ils_after_move()
+	aircraft_check(A.dir == WEST, "past the intercept point, right of the course, it turns across toward the centreline")
+	A.aircraft_shift(2, -3, 0)
+	A.wheel.lastdirchange = -100
+	A.ils_after_move()
+	aircraft_check(A.dir == NORTH, "on the centreline it turns down the approach")
+	A.ils_watch_tick()
+	aircraft_check(A.ils_captured && A.ils_coupled, "pointing down the approach, it captures the runway's course")
+
+	// Down the glide path and onto the runway.
+	var/flared = FALSE
+	for (var/i = 1, i <= 60 && A.ils_coupled && A.airborne(), i++)
+		if (!aircraft_step(A))
+			break
+		A.ils_watch_tick()
+		flared = flared || A.ils_flare
+	aircraft_check(flared && !A.airborne() && A.runway_share(A.flight_z()) >= 0.5 && A.currentspeed == 0, "it flies RWY 36 down to a landing on the runway by itself")
+
+	// A flight plan in this land ends on the same approach (flight plans across lands
+	// hand over at each edge: crossing.dm covers the edge flight itself).
+	var/list/plan = list("to" = flight_plan_here(), "place" = "this land", "runway" = "RWY 36", "land" = NORTH, "tx" = 4, "ty" = 42, "legs" = list())
+	aircraft_check(flight_plan_ok(plan), "a flight plan to a runway here is well formed")
+	aircraft_check(!flight_plan_ok(plan.Copy() + list("legs" = list(list("europe", "up", 0.5)))) && !flight_plan_ok(list("runway" = "RWY 36")), "malformed flight plans are refused")
+	A.ils_tune(null)
+	A.flight_plan = plan
+	A.autopilot_dir = null
+	A.aircraft_shift(2, 0, -20)
+	A.set_flight_state(AIRCRAFT_LOW)
+	A.altitude = 10
+	A.target_altitude = 10
+	A.moving = TRUE
+	A.currentspeed = A.landing_gear
+	A.ils_after_move()
+	var/datum/ils_approach/P = A.ils_tuned_approach()
+	aircraft_check(P && P.approach_name() == "RWY 36" && A.ils_coupled && A.flight_plan, "in the air the plan tunes its runway and couples approach mode")
+	A.dir = WEST
+	A.ils_watch_tick()
+	aircraft_check(!A.ils_coupled && !A.flight_plan, "a turn of the pilot's own drops the approach and the plan")
+	A.dir = NORTH
+
+	// Planning between lands (the world links table).
+	var/list/route = flight_plan_route("europe", "asia")
+	aircraft_check(length(route) == 1 && route[1][1] == "europe" && route[1][2] == "east" && route[1][4] == "west", "Europe to Asia is one leg, out over Europe's east edge")
+	aircraft_check(isnull(flight_plan_route("europe", "europe")) && isnull(flight_plan_route("atlantis", "asia")), "no route to the land she is in or from a land off the table")
+	var/list/fuel = A.flight_plan_fuel(100, list(1))
+	aircraft_check(fuel[1] > A.flight_plan_fuel_for_tiles(100) && fuel[1] > 0 && fuel[2] > 0, "a plan's fuel adds each crossing's charge to the flight over land, against the tank")
+	var/list/distance = A.flight_plan_distance(route, "asia", 10, 10)
+	aircraft_check(distance[1] > 0 && distance[2][1] == route[1][6], "a plan's distance counts the land flown and the sea legs of each crossing")
+	var/list/record = list("v" = 1)
+	aircraft_check(!air_crossing_plane_ok(record + list("plan" = list("runway" = 1))), "a crossing record with a malformed plan is refused")
