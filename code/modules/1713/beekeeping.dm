@@ -290,6 +290,11 @@ var/global/list/frame_hives = list()
 /obj/item/bee_smoker/persistence_runtime_var(key)
 	return key == "lit" || key == "burn_generation" || ..()
 
+/obj/item/bee_smoker/after_load()
+	..()
+	// The burn and its timer do not survive a save, but older saves retain the lit sprite.
+	icon_state = initial(icon_state)
+
 /obj/item/bee_smoker/examine(mob/user)
 	..()
 	to_chat(user, lit ? "It is smouldering." : (loads ? "It is loaded with leaves." : "It is empty. Load it with leaves."))
