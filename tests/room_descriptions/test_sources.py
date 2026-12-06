@@ -80,6 +80,18 @@ class RoomDescriptionSource(unittest.TestCase):
                 self.assertNotIn("Persistence", value)
                 self.assertNotIn("—", value)
 
+    def test_landmarks_are_one_lookup_per_step(self):
+        landmarks = read("code/modules/1713/place_landmarks.dm")
+        step = self.core.split("/mob/living/human/proc/room_description_step()", 1)[1].split("\n/", 1)[0]
+        self.assertIn("place_landmark_step() // place_landmarks.dm", step)
+        walk = landmarks.split("/mob/living/human/proc/place_landmark_step()", 1)[1].split("\n/", 1)[0]
+        self.assertIn("place_landmark_reach[loc]", walk)
+        self.assertNotIn("place_landmarks_near(", walk)
+        # Landmark indexes stay lazy (civ13-global-init-limit).
+        self.assertIn("var/global/list/place_landmarks = null", landmarks)
+        self.assertIn("var/global/list/place_landmark_reach = null", landmarks)
+        self.assertIn("#define PLACE_LANDMARK_NEARBY", read("code/__defines/place_landmarks.dm"))
+
 
 if __name__ == "__main__":
     unittest.main()

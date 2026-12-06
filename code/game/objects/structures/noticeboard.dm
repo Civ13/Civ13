@@ -227,7 +227,7 @@
 		..()
 
 /obj/structure/noticeboard/ui_actions(ui_key)
-	return list("read", "remove", "cover", "mark_start", "mark_members", "work_designate", "work_post", "work_research_post", "work_deliver", "work_cancel", "work_collect", "credit_price", "credit_redeem")
+	return list("read", "remove", "cover", "mark_start", "mark_members", "work_designate", "work_post", "work_research_post", "work_deliver", "work_cancel", "work_collect", "credit_price", "credit_redeem", "landmark_walk")
 
 /obj/structure/noticeboard/ui_action_fields(ui_key, action)
 	if (action == "work_post" || action == "work_research_post")
@@ -246,6 +246,11 @@
 			var/obj/item/I = locate(params["value"]) in src
 			if (!noticeboard_mark(H, I, action == "mark_start" ? "start" : "members"))
 				to_chat(user, SPAN_WARNING("Only the faction's officers, at the board, can mark its notices."))
+			return TRUE
+		if ("landmark_walk") // place_landmarks.dm
+			var/obj/structure/place_landmark/L = locate(params["value"])
+			if (istype(L) && (L in noticeboard_landmarks()))
+				place_landmark_walk(H, L)
 			return TRUE
 		if ("credit_price") // faction_credit.dm
 			succeeded = credit_set_price(H, params["commodity"], text2num("[params["price"]]"))
