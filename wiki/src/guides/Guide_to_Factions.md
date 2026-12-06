@@ -124,6 +124,18 @@ A faction's money is real coin in a **strongbox** (10 wood, needs Trade & Coinag
 
 The full rules are in [Faction treasury](Guide_to_Money.md#faction-treasury). Plots and deeds are in [Land and deeds](Guide_to_Money.md#land-and-deeds).
 
+## The work board
+
+A faction can make one notice board its **work board**. The leader or a treasurer stands beside a board and chooses **Designate as faction work board**. It is the town's front door, and anyone standing beside it can read it in three parts:
+
+- **Start Here** lists who leads the faction and holds its offices. It says where the nearest recruitment station is and how it takes people, and shows the notes officers pinned there, such as a welcome or the laws.
+- **Notices** holds everything else that is pinned. Officers can mark a notice **Members only**. Outsiders see a sealed notice that they can't read or take down.
+- **Work orders** are jobs paid from the strongbox. A treasurer posts an order for logs, sawmill planks, unworked flint or a research good, with a number of units and a coin price per unit. The coins are set aside when the order goes up. Anyone at the board can read the orders, but only members can deliver: hold the goods and press **Deliver held goods** to be paid at once. Officers collect what was delivered from the board.
+
+Officers here are members with the treasury, land register or hall and fixtures power, and the leader. Only they can pin a notice under Start Here, seal one for members, or take down a Start Here note.
+
+Posts and orders put up since your last look are marked **New**. The board remembers each player house's visit separately.
+
 ## Provinces: holding land on a continent
 
 Each continent is cut into **provinces** along coasts, rivers, lakes, mountain ranges and straits. **Province Holdings** on the **Faction tab** shows which province you stand in, every side's stake in every province, and whether you count as a resident (and if not, exactly why).
