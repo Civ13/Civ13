@@ -363,11 +363,14 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	return FALSE
 
 // Charge wear for work done. A part lasts as long as its material does against the standard one.
-/proc/machine_wear(obj/M, jobs = 1)
+/// only, when given, is the slot name or list of slot names that take the wear.
+/proc/machine_wear(obj/M, jobs = 1, only = null)
 	var/list/slots = machine_slots(M)
 	if (slots && M.part_greased > 0)
 		M.part_greased = max(0, M.part_greased - jobs)
 	for (var/slot in slots)
+		if (only && (islist(only) ? !(slot in only) : slot != only))
+			continue
 		var/list/fill = machine_slot_fill(M, slot)
 		var/obj/item/machine_part/part = slots[slot][1]
 		var/role = initial(part.part_role)
@@ -543,7 +546,8 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 /proc/machine_click_maintain(obj/item/I, atom/A, mob/user)
 	var/obj/item/machine_part/P = I
 	if (istype(P))
-		return P.fit_recipe_slot(A, user)
+		// A spring also fits a door closer or a lock (machine_upkeep.dm).
+		return P.fit_recipe_slot(A, user) || machine_fit_host_spring(A, P, user)
 	if (isobj(A) && ishuman(user) && machine_grease_source(I) && machine_greasable_slots(A))
 		var/mob/living/human/H = user
 		if (H.a_intent == I_HARM)

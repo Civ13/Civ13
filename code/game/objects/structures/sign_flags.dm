@@ -139,7 +139,11 @@
 	icon_state = "clock"
 /obj/structure/sign/clock/examine(mob/user)
 	..()
+	if (machine_timepiece_stopped(src)) // machine_upkeep.dm
+		to_chat(user, SPAN_WARNING("It has stopped. Fit a new part to set it going again."))
+		return
 	to_chat(user, "<big>It is now [clock_time()].</big>")
+	machine_timepiece_read(src)
 /obj/structure/sign/wide
 	icon = 'icons/obj/decals_wide.dmi'
 	bound_x = 32

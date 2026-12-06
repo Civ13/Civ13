@@ -211,11 +211,79 @@ var/spares_runtime_error = FALSE
 	machine_set_slot_wear(pot, "shaft", MACHINE_PART_WORN_OUT)
 	spares_check(!pot.can_start_material_work(fitter) && !QDELETED(pot), "a worn-out shaft stops it, and the wheel stays")
 
+/proc/spares_use_checks(mob/living/human/spares_probe/fitter)
+	// Carts: worn wheels drag, wheels wear as the cart rolls.
+	var/obj/structure/closet/crate/cart/wooden/cart = new(locate(3, 16, 1))
+	var/sound_drag = cart.drag_delay(fitter)
+	spares_check(machine_wheel_drag(cart) == 1, "a cart on sound wheels drags normally")
+	machine_set_slot_wear(cart, "wheels", MACHINE_PART_WORN_OUT)
+	spares_check(machine_wheel_drag(cart) > 1 && cart.drag_delay(fitter) > sound_drag, "worn-out wheels make a cart hard work, but it still rolls")
+	var/obj/structure/closet/crate/cart/wooden/cart2 = new(locate(4, 16, 1))
+	for (var/i = 1 to 3000)
+		machine_rolled(cart2)
+	spares_check(machine_slot_wear(cart2, "wheels") > 0, "rolling wears a cart's wheels")
+	var/obj/structure/table/T = new(locate(5, 16, 1))
+	spares_check(machine_wheel_drag(T) == 1, "something without wheels never drags for them")
+
+	// Locks: a worn-out spring will not lock, but still unlocks.
+	var/datum/lock/L = new
+	L.item_type = /obj/item/fitted_lock/padlock
+	spares_check(lock_item_has_spring(L.item_type), "a padlock has a spring")
+	spares_check(lock_spring_turn(L, null, null, TRUE), "a sound lock spring locks")
+	L.spring_wear = MACHINE_PART_WORN_OUT
+	spares_check(!lock_spring_turn(L, null, null, TRUE), "a worn-out lock spring will not lock")
+	spares_check(lock_spring_turn(L, null, null, FALSE), "but the lock still opens")
+	var/total = 0
+	for (var/i = 1 to 2000)
+		total = machine_spring_turned(total)
+	spares_check(total > 0 && total <= MACHINE_PART_WORN_OUT, "turning a key wears its spring ([total])")
+
+	// Door closers: a worn-out spring closer stops shutting the door; a new spring fixes it.
+	var/obj/structure/simple_door/D = new(locate(6, 16, 1))
+	D.door_closer = "spring"
+	spares_check(D.door_closer_has_spring() && !D.door_closer_worn_out(), "a spring closer has a sound spring")
+	D.door_closer_wear = MACHINE_PART_WORN_OUT
+	spares_check(D.door_closer_worn_out(), "a worn-out closer spring no longer shuts the door")
+	D.door_closer = "counterweight"
+	spares_check(!D.door_closer_has_spring() && !D.door_closer_worn_out(), "a counterweight closer has no spring to wear")
+	D.door_closer = "spring"
+	var/obj/item/machine_part/spring/S = new(fitter)
+	fitter.r_hand = S
+	spares_check(machine_fit_host_spring(D, S, fitter), "a spring used on the door is taken for its closer")
+	spares_check(D.door_closer_wear == 0 && QDELETED(S), "and replaces the worn-out one")
+
+	// Timepieces stop when a part is worn out.
+	var/obj/item/clothing/gloves/watch/watch/W = new(locate(7, 16, 1))
+	spares_check(!machine_timepiece_stopped(W), "a sound watch runs")
+	machine_set_slot_wear(W, "gears", MACHINE_PART_WORN_OUT)
+	spares_check(machine_timepiece_stopped(W), "a watch with worn-out gears stops")
+	var/obj/structure/tower_clock/C = new(locate(8, 16, 1))
+	spares_check(machine_tower_clock_hour(C), "a sound tower clock strikes")
+	machine_set_slot_wear(C, "gears", MACHINE_PART_WORN_OUT)
+	spares_check(!machine_tower_clock_hour(C), "a tower clock with worn-out gears stops striking")
+
+	// Traps with a worn-out spring will not set.
+	var/obj/item/weapon/beartrap/B = new(locate(9, 16, 1))
+	spares_check(machine_trap_settable(B, null), "a sound bear trap sets")
+	machine_set_slot_wear(B, "spring", MACHINE_PART_WORN_OUT)
+	spares_check(!machine_trap_settable(B, null), "a bear trap with a worn-out spring will not set")
+	var/obj/item/weapon/beartrap/B2 = new(locate(10, 16, 1))
+	for (var/i = 1 to 200)
+		machine_trap_snapped(B2)
+	spares_check(machine_slot_wear(B2, "spring") > 0, "springing a trap wears its spring")
+
+	// Power tools grinding on a worn-out part wear themselves faster.
+	var/obj/item/weapon/material/hatchet/chainsaw/saw = new(locate(11, 16, 1))
+	spares_check(machine_item_work_wear(saw, 1, WEAR_WORK) == 1, "a sound chainsaw wears normally")
+	machine_set_slot_wear(saw, "gears", MACHINE_PART_WORN_OUT)
+	spares_check(machine_item_work_wear(saw, 1, WEAR_WORK) > 1, "a chainsaw on worn-out gears shakes itself apart faster")
+
 /proc/spares_run()
 	try
 		spares_checks()
 		spares_recipe_checks(locate(/mob/living/human/spares_probe))
 		spares_upkeep_checks(locate(/mob/living/human/spares_probe))
+		spares_use_checks(locate(/mob/living/human/spares_probe))
 	catch(var/exception/e)
 		spares_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = spares_failures, "runtime_error" = spares_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

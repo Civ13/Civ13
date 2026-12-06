@@ -281,5 +281,46 @@ class Upkeep(unittest.TestCase):
         self.assertLess(number('MACHINE_GREASE_WEAR') * number('MACHINE_QUALITY_MAX'), per_window)
 
 
+class InUse(unittest.TestCase):
+    """Carts, locks, door closers, timepieces, traps and power tools wear
+    their parts in use (machine_upkeep.dm); a worn-out part stops or slows
+    the thing, never destroys it."""
+
+    def read(self, path):
+        return (ROOT / path).read_text(encoding='utf-8')
+
+    def test_upkeep_file_is_included_after_the_slots(self):
+        dme = self.read('civ13.dme')
+        self.assertLess(dme.index('machine_slots.dm'), dme.index('machine_upkeep.dm'))
+
+    def test_hooks_are_in_place(self):
+        hooks = {
+            'code/modules/1713/machinery/power_points.dm': 'machine_rolled(src)',
+            'code/game/objects/structures/hand_cart.dm': 'machine_wheel_drag(src)',
+            'code/game/objects/structures/key_doors/fitted_locks.dm': 'lock_spring_turn(',
+            'code/game/objects/structures/door_fittings.dm': 'door_closer_worn_out()',
+            'code/game/objects/items/weapons/traps.dm': 'machine_trap_settable(',
+            'code/modules/ecology/mouse_traps.dm': 'machine_trap_snapped(',
+            'code/modules/1713/timekeeping.dm': 'machine_tower_clock_hour(',
+            'code/_helpers/item_wear.dm': 'machine_item_work_wear(',
+        }
+        for path, hook in hooks.items():
+            with self.subTest(path=path):
+                self.assertIn(hook, self.read(path))
+
+    def test_fitted_springs_keep_their_wear(self):
+        locks = self.read('code/game/objects/structures/key_doors/fitted_locks.dm')
+        self.assertIn('L.spring_wear = machine_slot_wear(src, "spring")', locks)
+        self.assertIn('machine_set_slot_wear(F, "spring", L.spring_wear)', locks)
+        doors = self.read('code/game/objects/structures/door_fittings.dm')
+        self.assertIn('door_closer_wear = machine_slot_wear(F, "spring")', doors)
+        self.assertIn('"spring", door_closer_wear)', doors)
+
+    def test_a_worn_lock_still_unlocks(self):
+        upkeep = self.read('code/modules/materials/machine_upkeep.dm')
+        body = upkeep.split('/proc/lock_spring_turn(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('if (locking && L.spring_wear >= MACHINE_PART_WORN_OUT)', body)
+
+
 if __name__ == '__main__':
     unittest.main()
