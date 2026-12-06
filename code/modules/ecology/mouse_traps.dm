@@ -44,7 +44,7 @@
 	else if (armed)
 		armed = FALSE
 		to_chat(user, SPAN_NOTICE("You carefully ease the bar of \the [src] down."))
-	else
+	else if (machine_trap_settable(src, user)) // machine_upkeep.dm
 		armed = TRUE
 		to_chat(user, SPAN_NOTICE("You pull back the bar and set \the [src]. Put it down where mice run."))
 	update_icon()
@@ -56,6 +56,7 @@
 
 /// Springs the mousetrap with a catch. Returns TRUE.
 /obj/item/weapon/mousetrap/proc/rodent_catch()
+	machine_trap_snapped(src)
 	armed = FALSE
 	caught = TRUE
 	update_icon()

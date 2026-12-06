@@ -14,7 +14,7 @@
 // How much pulling this slows the puller, in move delay.
 /// Returns the drag delay multiplier when puller drags this structure.
 /obj/structure/proc/drag_delay(mob/puller)
-	return 0.75
+	return 0.75 * machine_wheel_drag(src) // machine_upkeep.dm: worn wheels drag
 
 /obj/structure/closet/crate/cart
 	dir = WEST
@@ -26,7 +26,7 @@
 		. += HAND_CART_PERSON_WEIGHT
 
 /obj/structure/closet/crate/cart/drag_delay(mob/puller)
-	return min(HAND_CART_MAX_DRAG, HAND_CART_EMPTY_DRAG + cart_load() / HAND_CART_LOAD_PER_DRAG)
+	return min(HAND_CART_MAX_DRAG, (HAND_CART_EMPTY_DRAG + cart_load() / HAND_CART_LOAD_PER_DRAG) * machine_wheel_drag(src))
 
 /obj/structure/closet/crate/cart/Move(newloc, direct)
 	var/turf/old = loc

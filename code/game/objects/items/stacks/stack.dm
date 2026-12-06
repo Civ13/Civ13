@@ -1971,8 +1971,8 @@
 			handle_quality = crafting_handle.crafting_quality
 			if (crafting_handle.maxhealth > 0)
 				handle_condition = crafting_handle.health / crafting_handle.maxhealth
-			// No wait between revalidation and commit. Clear the actual equipment slot.
-			H.remove_from_mob(crafting_handle)
+			// No wait between revalidation and commit. Clear the actual equipment slot (or storage).
+			crafting_handle_release(H, crafting_handle)
 			qdel(crafting_handle)
 		var/list/wall_materials = wall_build_material ? list("[wall_build_material]" = required) : null
 		var/list/paid_parts = list()

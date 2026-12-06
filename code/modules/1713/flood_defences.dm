@@ -189,6 +189,8 @@
 // Lift one load out: the water lifted, 0 when there is none to lift.
 /// Lifts one load of water out of the hollow. Returns the amount lifted.
 /obj/structure/water_lift/proc/lift_once()
+	if (machine_parts_stopped(src)) // machine_upkeep.dm
+		return 0
 	var/h = lift_hollow()
 	if (!h)
 		return 0
@@ -200,6 +202,7 @@
 	if (F.hollow_volume[h] < 0.01)
 		F.hollow_volume[h] = 0
 	F.hollow_level[h] = F.hollow_level_for(h, F.hollow_volume[h])
+	machine_driven_tick(src, 0.05)
 	return taken
 
 /obj/structure/water_lift/attack_hand(mob/living/user)
@@ -207,6 +210,8 @@
 		return ..()
 	if (busy)
 		to_chat(user, SPAN_WARNING("Someone is already working \the [src]."))
+		return
+	if (machine_work_refusal(src, user)) // machine_upkeep.dm
 		return
 	var/h = lift_hollow()
 	if (!h)
