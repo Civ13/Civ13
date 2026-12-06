@@ -34,7 +34,7 @@
 /// Returns TRUE when I is a fresh raw fish that can stock a pen.
 /proc/fish_pen_stock_ok(obj/item/I)
 	var/obj/item/weapon/reagent_containers/food/snacks/rawfish/F = I
-	return istype(F) && F.raw && !F.roasted && !F.rotten && !istype(F, /obj/item/weapon/reagent_containers/food/snacks/rawfish/cod/salted)
+	return istype(F) && F.raw && !F.roasted && !F.rotten && !F.salted_meat && !istype(F, /obj/item/weapon/reagent_containers/food/snacks/rawfish/cod/salted)
 
 /obj/structure/fish_pen
 	name = "fish pen"
