@@ -122,6 +122,17 @@
 /obj/item/weapon/flame/candle/lard/create_candle_remains()
 	new/obj/item/trash/candle/lard(loc)
 
+// Dipped from rendered fat oil: no meat or water left in it, so it burns
+// steadier and longer than a raw lard candle (about 45-55 minutes).
+/obj/item/weapon/flame/candle/lard/tallow
+	name = "tallow candle"
+	desc = "A dipped candle of rendered tallow. Cleaner and longer-burning than a lard candle, though it still smells of the kitchen."
+	wax = 1500
+
+/obj/item/weapon/flame/candle/lard/tallow/on_runtime_spawn()
+	..()
+	wax = rand(1350, 1650)
+
 /obj/item/weapon/flame/candle/lard/on
 	New()
 		..()

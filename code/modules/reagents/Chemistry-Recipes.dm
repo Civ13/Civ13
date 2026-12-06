@@ -1413,6 +1413,20 @@ datum/admins/proc/print_chemical_reactions()
 		new /obj/item/weapon/soap/lard(location)
 	return
 
+// Rendered fat oil (tallow) is twice as rich as raw lard: half as much makes the same bar.
+/datum/chemical_reaction/tallow_soap
+	name = "Tallow Soap"
+	id = "tallow_soap"
+	result = null
+	required_reagents = list("fat_oil" = 10, "lye" = 2)
+	result_amount = 1
+
+/datum/chemical_reaction/tallow_soap/on_reaction(var/datum/reagents/holder, var/created_volume)
+	var/location = get_turf(holder.my_atom)
+	for (var/i = TRUE, i <= created_volume, i++)
+		new /obj/item/weapon/soap/lard(location)
+	return
+
 /datum/chemical_reaction/plain_soap
 	name = "Soap"
 	id = "plain_soap"
