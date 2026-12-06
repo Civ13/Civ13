@@ -308,7 +308,12 @@
 	to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("What you took from \the [T] settles into \the [D].")))
 	var/list/D_day = faith_day()
 	D_day["draws"] = (D_day["draws"] || 0) + 1
-	if (repo_theft_taboo(god, victim))
+	var/at_war = divine_war_draw(god, victim, amount) // divine_holy_war.dm: excused, and feeds the reserve
+	if (!at_war && T.magic_repo_temple && istext(victim) && victim != god)
+		divine_mark(victim, god_balance_num("defiler_mark_days", 14)) // divine_avatar.dm: a temple robbed
+	if (at_war)
+		faith_points_add(REPO_DRAW_POINTS, "a draw in a holy war") // faith_houses.dm
+	else if (repo_theft_taboo(god, victim))
 		faith_break("stolen_power")
 		taboo_record_act(src, "rob_repository", null, "repo:[T.magic_repo_id]") // taboo_core.dm
 	else if (repo_theft_encouraged(god, victim))

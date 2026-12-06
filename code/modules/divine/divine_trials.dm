@@ -352,10 +352,12 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 
 // divine_refresh_verbs (covenant.dm): only the Champion sees Echo your god.
 /mob/living/human/proc/divine_champion_refresh_verbs()
-	if (magic_access_applies() && divine_champion_god())
+	var/champion = magic_access_applies() && divine_champion_god()
+	if (champion)
 		verbs |= /mob/living/human/proc/divine_champion_echo
 	else
 		verbs -= /mob/living/human/proc/divine_champion_echo
+	divine_challenge_refresh_verbs(champion) // divine_holy_war.dm
 
 /mob/living/human/proc/divine_champion_echo()
 	set name = "Echo your god"
