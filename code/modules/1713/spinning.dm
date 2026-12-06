@@ -249,6 +249,9 @@
 	if (!istype(user))
 		return ..()
 	if (is_tool(W, TOOL_WRENCH))
+		if (busy)
+			to_chat(user, SPAN_WARNING("Someone is already cranking \the [src]."))
+			return
 		wrench_action(user)
 		return
 	if (is_tool(W, TOOL_HAMMER))
