@@ -145,6 +145,7 @@ var/list/room_fixture_failures = list()
 	var/savefile/F = new("room.sav")
 	F["/format_version"] << 2
 	F["/fixture_room"] << map_storage.BuildVarDirectory(F, D, 1)
+	room_fixture_landmarks_create(owner, stranger, F)
 	F.Flush()
 	room_fixture_renovate(owner, stranger, D)
 
@@ -251,6 +252,77 @@ var/list/room_fixture_failures = list()
 	room_fixture_check(!D.has_text(), "an emptied description has nothing to read")
 	qdel(D)
 	room_fixture_check(!room_description_index || !room_description_index[locate(4, 4, 1)], "deleting the description clears its tiles")
+	room_fixture_landmarks_restore(owner, stranger, F)
+
+// Named landmarks (place_landmarks.dm) on the open grass north of the saloon.
+// Spots five paces apart along y = 10 and y = 15.
+/proc/room_fixture_landmark_spots()
+	return list(locate(1, 10, 1), locate(6, 10, 1), locate(11, 10, 1), locate(16, 10, 1), locate(1, 15, 1), locate(6, 15, 1), locate(11, 15, 1), locate(16, 15, 1))
+
+/proc/room_fixture_name_place(mob/living/human/H, turf/T, name, text)
+	H.forceMove(T)
+	if (place_landmark_refusal(H, T, place_landmark_at(T)))
+		return null
+	var/obj/structure/place_landmark/L = place_landmark_at(T) || place_landmark_create(H, T)
+	L.place_name = name
+	L.place_text = text
+	L.touch()
+	return L
+
+/proc/room_fixture_landmarks_create(mob/living/human/owner, mob/living/human/stranger, savefile/F)
+	var/turf/back = owner.loc
+	var/list/spots = room_fixture_landmark_spots()
+	var/obj/structure/place_landmark/oak = room_fixture_name_place(owner, spots[6], "The Hanging Oak", "A rope scar rings the lowest <branch> & bark.")
+	room_fixture_check(istype(oak) && oak.invisibility >= INVISIBILITY_MAXIMUM && !oak.mouse_opacity, "a character with a house names a spot, and the marker is hidden")
+	room_fixture_check(place_landmark_refusal(stranger, spots[6], oak), "another house cannot rename it")
+	var/close = place_landmark_refusal(stranger, locate(8, 13, 1), null)
+	room_fixture_check(findtext(close, "The Hanging Oak is only 2 paces away"), "a new landmark keeps its distance from the last ([close])")
+	room_fixture_check(!place_landmark_refusal(stranger, spots[1], null), "another house may name a spot far enough away")
+	for (var/i in list(1, 2, 3, 4, 5))
+		room_fixture_name_place(owner, spots[i], "Spot [i]", "")
+	room_fixture_check(place_landmark_house_count(faction_house_key(owner)) == 6, "the owner's house holds six named places")
+	var/cap = place_landmark_refusal(owner, spots[7], null)
+	room_fixture_check(findtext(cap, "already named 6 places"), "a seventh place on unregistered land is refused ([cap])")
+	room_fixture_check(!place_landmark_refusal(stranger, spots[7], null), "the cap counts per house")
+	room_fixture_check(place_landmark_reach && place_landmark_reach[locate(8, 13, 1)] == oak && !place_landmark_reach[locate(9, 13, 1)], "walking within two paces finds the landmark, three paces does not")
+	var/list/near = place_landmarks_near(locate(6, 13, 1), 40)
+	room_fixture_check(near.len == 6 && near[1] == oak, "nearby landmarks list nearest first")
+	room_fixture_check(place_landmark_bearing(locate(1, 15, 1), oak) == "5 paces east" && place_landmark_bearing(spots[6], oak) == "here", "bearings read in paces and compass words")
+	var/line = place_landmark_chat_line(oak)
+	room_fixture_check(findtext(line, "chattype-flavor") && findtext(line, "<b>The Hanging Oak</b>") && findtext(line, "&lt;branch&gt; &amp; bark") && !findtext(line, "<branch>"), "walking up shows the name and line as encoded Flavor chat")
+	owner.forceMove(locate(1, 15, 1))
+	var/datum/room_view/V = new(owner, FALSE)
+	var/list/sections = V.room_view_sections(null, list(), "outside")
+	var/list/landmark_section = sections[sections.len]
+	var/listed = FALSE
+	for (var/list/item in landmark_section["items"])
+		if (item["name"] == "The Hanging Oak")
+			listed = TRUE
+	room_fixture_check(landmark_section["title"] == "Named places nearby" && listed, "Look Around outdoors lists the named places nearby")
+	room_fixture_check(place_landmark_walkable(owner, oak) && V.ui_act("landmark", list("value" = "\ref[oak]"), owner, null), "a landmark in range can be walked to from Look Around")
+	var/obj/structure/noticeboard/board = new(locate(2, 14, 1))
+	var/list/around = board.noticeboard_landmarks()
+	room_fixture_check(around.len == 6 && around[1] == place_landmark_at(spots[5]), "a notice board finds the landmarks around it, nearest first")
+	qdel(board)
+	var/obj/structure/place_landmark/spot2 = place_landmark_at(spots[2])
+	qdel(spot2)
+	room_fixture_check(!place_landmark_at(spots[2]) && !place_landmark_reach[spots[2]] && place_landmark_house_count(faction_house_key(owner)) == 5, "clearing a landmark frees its reach and the house's count")
+	F["/fixture_landmark"] << map_storage.BuildVarDirectory(F, oak, 1)
+	owner.forceMove(back)
+
+/proc/room_fixture_landmarks_restore(mob/living/human/owner, mob/living/human/stranger, savefile/F)
+	var/landmark_id
+	F["/fixture_landmark"] >> landmark_id
+	map_storage.clear_bookkeeping()
+	var/obj/structure/place_landmark/oak = map_storage.Load_Entry(F, landmark_id, starting_loc = locate(6, 15, 1))
+	for (var/datum/entry in map_storage.all_loaded)
+		entry.after_load()
+		entry.persistence_restore_finished()
+	room_fixture_check(istype(oak) && oak.place_name == "The Hanging Oak" && findtext(oak.place_text, "rope scar"), "the landmark's name and line survive the restart")
+	if (!istype(oak))
+		return
+	room_fixture_check(place_landmark_reach && place_landmark_reach[locate(7, 14, 1)] == oak && (oak in place_landmarks), "the loaded landmark is indexed again")
+	room_fixture_check(!place_landmark_refusal(owner, oak.loc, oak) && place_landmark_refusal(stranger, oak.loc, oak), "the naming house survives the restart")
 
 /world/New()
 	try

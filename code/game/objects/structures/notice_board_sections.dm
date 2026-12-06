@@ -142,6 +142,10 @@
 			best_dist = d
 	return best
 
+/// Returns the named landmarks around this board, nearest first (place_landmarks.dm).
+/obj/structure/noticeboard/proc/noticeboard_landmarks()
+	return place_landmarks_near(src, PLACE_LANDMARK_NEARBY)
+
 /// Returns the text lines naming who runs the board's faction.
 /obj/structure/noticeboard/proc/noticeboard_rulers()
 	var/list/lines = list()

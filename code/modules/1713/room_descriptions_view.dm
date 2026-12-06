@@ -1,5 +1,7 @@
 // Layout for room_descriptions.dm: the Look Around / Describe This Room window
-// (generic panel sections) and the chat line shown on walking in. Laid out by Fable 5.2.
+// (generic panel sections) and the chat line shown on walking in. Also the
+// named landmarks of place_landmarks.dm, as Look Around lists them and as chat
+// reads one on walking up to it. Laid out by Fable 5.2.
 
 /// Returns the window title: the room's name, the region's where no described room is being read, or a plain default.
 /datum/room_view/proc/room_view_title(list/markers)
@@ -25,6 +27,42 @@
 		if (shown != default_name)
 			return shown
 	return default_name
+
+// How many landmarks Look Around lists, nearest first.
+#define ROOM_VIEW_LANDMARKS_SHOWN 6
+
+// One landmark as a line of a list: its name, then how far and which way it
+// lies from atom from, then its own line. A "Walk there" button sending
+// walk_action is added only when walker can be routed there.
+/// Returns the panel item for landmark L as read from atom from.
+/proc/place_landmark_panel_item(obj/structure/place_landmark/L, atom/from, here_text, mob/walker, walk_action)
+	var/where = place_landmark_bearing(from, L)
+	if (where == "here")
+		where = here_text
+	var/list/buttons
+	if (place_landmark_walkable(walker, L) && get_turf(walker) != get_turf(L))
+		buttons = list(panel_button("Walk there", walk_action, "\ref[L]"))
+	return panel_item(L.place_name, length(L.place_text) ? "[where] - [L.place_text]" : where, buttons)
+
+// Reading only: the named places near the viewer, nearest first, each with its
+// bearing and a walk button when it is close enough, then the way to name the
+// spot underfoot. Places can only be named on persistent worlds, so elsewhere
+// the section is left out rather than offering a button that always refuses.
+/// Returns the Look Around section listing landmarks near the viewer, or null for none.
+/datum/room_view/proc/room_view_landmark_section()
+	var/list/near = place_landmarks_near(viewer, PLACE_LANDMARK_NEARBY)
+	var/can_name = map && map.persistence
+	if (!near.len && !can_name)
+		return null
+	var/list/places = list()
+	for (var/obj/structure/place_landmark/L in near)
+		if (places.len >= ROOM_VIEW_LANDMARKS_SHOWN)
+			break
+		places += list(place_landmark_panel_item(L, viewer, "You are here", viewer, "landmark"))
+	var/list/naming
+	if (can_name)
+		naming = list(panel_button("Name this place", "name_place"))
+	return panel_section("Named places nearby", items = places, buttons = naming, empty = "No named places nearby.")
 
 // Renovation joined rooms that each had a description. Reading and editing
 // look alike here, since nothing can be edited until one is kept: a note
@@ -69,6 +107,10 @@
 
 	if (editing)
 		sections += list(panel_section(refusal ? "Describe this room" : null, buttons = list(panel_button("Just look around", "edit_mode")), empty = refusal))
+	else
+		var/list/landmarks = room_view_landmark_section()
+		if (landmarks)
+			sections += list(landmarks)
 	return sections
 
 // Reading: one section with the room's name, its text and a button per detail;
@@ -76,7 +118,8 @@
 // buttons never move. Editing: name and description, then the details, then
 // the way back. Someone who asked to edit but may not gets the reading view
 // and the reason. Outdoors, or in a room nobody has described, the region's
-// own Look Around text is the main content.
+// own Look Around text is the main content. A reader, indoors or out, gets
+// the named places nearby last, under the room's own content and exits.
 /// Returns the panel sections for the room the viewer stands in, for reading or editing.
 /datum/room_view/proc/room_view_sections(list/tiles, list/markers, refusal)
 	if (length(markers) > 1 && islist(tiles))
@@ -114,6 +157,7 @@
 		sections += list(panel_section(null, buttons = closing))
 		return sections
 
+	var/list/landmarks = editing ? null : room_view_landmark_section()
 	var/list/region
 	if (!islist(tiles) || !described)
 		region = region_look_around()
@@ -127,6 +171,8 @@
 			sections += list(panel_section(null, empty = (editing && refusal) ? refusal : "You are not inside a closed room. A room has walls, a roof and a door."))
 		else if (editing && refusal)
 			sections += list(panel_section("Describe this room", buttons = list(panel_button("Just look around", "edit_mode")), empty = refusal))
+		if (landmarks)
+			sections += list(landmarks)
 		return sections
 
 	// One button per way out, under whatever the room has to say.
@@ -161,6 +207,8 @@
 
 	if (editing && refusal)
 		sections += list(panel_section("Describe this room", buttons = list(panel_button("Just look around", "edit_mode")), empty = refusal))
+	if (landmarks)
+		sections += list(landmarks)
 	return sections
 
 /// Returns the chat link that reads detail (a key of D.room_details) to whoever clicks it, shown as the plain text shown.
@@ -251,3 +299,11 @@
 		parts += room_description_chat_body(D, number == markers.len, markers)
 	parts += "<span class='room_description'><small>This room holds [markers.len] descriptions since its walls changed. Look Around to read them.</small></span>"
 	return CHAT_TYPED(CHAT_FLAVOR, jointext(parts, "<br>"))
+
+// Walking up to a landmark reads like walking into a described room: its name
+// in bold and its line under it, in the same quiet block.
+/// Returns the Flavor chat line shown to someone walking up to landmark L.
+/proc/place_landmark_chat_line(obj/structure/place_landmark/L)
+	return CHAT_TYPED(CHAT_FLAVOR, "<span class='room_description'><b>[html_encode(L.place_name)]</b>[length(L.place_text) ? "<br>[html_encode(L.place_text)]" : ""]</span>")
+
+#undef ROOM_VIEW_LANDMARKS_SHOWN
