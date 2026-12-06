@@ -166,10 +166,56 @@ var/spares_runtime_error = FALSE
 	spares_check(machine_quality_clamp(5) == MACHINE_QUALITY_MAX && machine_quality_clamp(0.1) == MACHINE_QUALITY_MIN && machine_skill_quality(null) == 1, "quality stays inside its bounds")
 	spares_check(!machine_slots(new /obj/structure/vehicle/carriage(locate(15, 15, 1))), "a carriage keeps its own vehicle upkeep")
 
+// Upkeep: grease, drives and workshop machines (component wear PR 2).
+/proc/spares_upkeep_checks(mob/living/human/spares_probe/fitter)
+	var/obj/structure/tower_clock/C = new(locate(3, 12, 1))
+	machine_set_slot_wear(C, "gears", 20)
+	machine_set_slot_wear(C, "shaft", MACHINE_PART_WORN_OUT)
+	var/obj/item/weapon/reagent_containers/food/snacks/animalfat/fat = new(fitter)
+	fitter.r_hand = fat
+	spares_check(machine_grease_source(fat) && machine_greasable_slots(C), "animal fat greases a clock's gears and shaft")
+	spares_check(machine_click_maintain(fat, C, fitter) && QDELETED(fat), "greasing uses the fat up")
+	spares_check(machine_slot_wear(C, "gears") == 16 && machine_slot_wear(C, "shaft") == MACHINE_PART_WORN_OUT, "grease takes wear off a sound part but cannot save a worn-out one ([machine_slot_wear(C, "gears")])")
+	spares_check(C.part_greased == MACHINE_GREASE_JOBS, "and lasts a while")
+	var/obj/item/weapon/reagent_containers/food/snacks/animalfat/fat2 = new(fitter)
+	fitter.r_hand = fat2
+	machine_click_maintain(fat2, C, fitter)
+	spares_check(!QDELETED(fat2) && machine_slot_wear(C, "gears") == 16, "it cannot be greased again straight away")
+	machine_wear(C, MACHINE_GREASE_JOBS)
+	spares_check(!C.part_greased, "until it has done its work")
+	var/obj/item/clothing/gloves/watch/watch/W = new(locate(4, 12, 1))
+	fitter.r_hand = fat2
+	spares_check(!machine_click_maintain(fat2, new /obj/item/weapon/beartrap(locate(4, 13, 1)), fitter), "a trap's spring takes no grease")
+	spares_check(machine_greasable_slots(W) ~= list("gears"), "a watch greases only its gears")
+
+	var/obj/structure/workshop_machine/mover/treadwheel/wheel = new(locate(6, 12, 1))
+	wheel.anchored = TRUE
+	var/list/movers = list()
+	var/list/parts = list()
+	var/list/queue = list()
+	mechanical_drive_join(wheel, movers, parts, queue)
+	spares_check(movers.len == 1, "a sound treadwheel joins a drive")
+	machine_set_slot_wear(wheel, "shaft", MACHINE_PART_WORN_OUT)
+	movers = list()
+	mechanical_drive_join(wheel, movers, parts, queue)
+	spares_check(!movers.len && !wheel.turning(), "a worn-out treadwheel shaft stops it driving anything")
+	var/obj/structure/workshop_machine/mover/treadwheel/other = new(locate(8, 12, 1))
+	mechanical_drive_wear(list(other))
+	for (var/i = 1 to 400)
+		mechanical_drive_wear(list(other))
+	spares_check(machine_slot_wear(other, "bearing") > 0, "turning wears a mover's bearings")
+
+	var/obj/structure/workshop_machine/potters_wheel/pot = new(locate(10, 12, 1))
+	pot.anchored = TRUE
+	spares_check(pot.can_start_material_work(fitter), "a sound potter's wheel takes work")
+	machine_set_slot_wear(pot, "shaft", MACHINE_PART_WORN_OUT)
+	spares_check(!pot.can_start_material_work(fitter) && !QDELETED(pot), "a worn-out shaft stops it, and the wheel stays")
+
 /proc/spares_run()
 	try
 		spares_checks()
 		spares_recipe_checks(locate(/mob/living/human/spares_probe))
+		spares_upkeep_checks(locate(/mob/living/human/spares_probe))
 	catch(var/exception/e)
 		spares_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = spares_failures, "runtime_error" = spares_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

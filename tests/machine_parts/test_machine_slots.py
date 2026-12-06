@@ -118,7 +118,7 @@ class MachineSlots(unittest.TestCase):
 
     def test_a_usual_build_stores_nothing_and_runs_at_full_speed(self):
         base = re.search(r'^/obj\n((?:\t[^\n]*\n)+)', SOURCE, re.M)[1]
-        self.assertEqual(base, '\tvar/part_key\n\tvar/part_wear = 0\n\tvar/part_wear_high = 0\n')
+        self.assertEqual(base, '\tvar/part_key\n\tvar/part_wear = 0\n\tvar/part_wear_high = 0\n\tvar/part_greased = 0 // jobs until it can be greased again\n')
         self.assertNotIn('list/', base)
         fill = proc('/proc/machine_slot_fill(')
         self.assertIn('return list(slots[slot][2], FALSE, FALSE, 1, 1)', fill)
@@ -246,10 +246,39 @@ class RecipeSlots(unittest.TestCase):
 
     def test_any_part_fits_through_the_click(self):
         attack = (ROOT / 'code/_onclick/item_attack.dm').read_text(encoding='utf-8', errors='ignore')
-        self.assertIn('if (machine_part_click_fit(src, A, user))\n\t\treturn TRUE', attack)
-        self.assertLess(attack.index('machine_part_click_fit(src, A, user)'), attack.index('resolved = A.attackby(src, user, icon_x, icon_y)'))
+        self.assertIn('if (machine_click_maintain(src, A, user))\n\t\treturn TRUE', attack)
+        self.assertLess(attack.index('machine_click_maintain(src, A, user)'), attack.index('resolved = A.attackby(src, user, icon_x, icon_y)'))
         objs = (ROOT / 'code/game/objects/objs.dm').read_text(encoding='utf-8', errors='ignore')
         self.assertIn('machine_examine_recipe_parts(src, user)', objs)
+
+
+class Upkeep(unittest.TestCase):
+    """Drives, workshop machines and grease (component wear PR 2)."""
+
+    def test_drives_and_workshop_machines_are_hooked(self):
+        power = (ROOT / 'code/modules/1713/mechanical_power.dm').read_text(encoding='utf-8')
+        self.assertIn('return anchored && isturf(loc) && !idle_reason() && !machine_broken_slot(src)', power)
+        self.assertIn('\tif (machine_broken_slot(W))\n\t\treturn\n\tif (istype(W, /obj/structure/workshop_machine/mover))', power)
+        self.assertIn('if (update_source_icons && best < 1)\n\t\tmechanical_drive_wear(movers + parts)', power)
+        self.assertIn('machine_wear(src) // one job on its own parts', power)
+        self.assertIn('if (!W.forge_role || machine_broken_slot(W))', power)
+        self.assertIn('W.forge_used()\n\t\t\tmachine_wear(W)', power)
+        clay = (ROOT / 'code/modules/1713/clay_lime_fire.dm').read_text(encoding='utf-8')
+        self.assertIn('if (machine_work_refusal(src, H))\n\t\treturn FALSE\n\treturn TRUE', clay)
+        hopper = (ROOT / 'code/modules/1713/hopper_machines.dm').read_text(encoding='utf-8')
+        self.assertIn('(gate_shut || machine_broken_slot(src)) ? 1 : mechanical_drive_factor(src)', hopper)
+        self.assertIn('send_products(T, before)\n\tmachine_wear(src)', hopper)
+
+    def test_grease_never_saves_a_worn_out_part(self):
+        grease = proc('/proc/machine_grease(')
+        self.assertIn('if (wear > 0 && wear < MACHINE_PART_WORN_OUT)', grease)
+        self.assertIn('if (M.part_greased > 0)', grease)
+        self.assertIn('M.part_greased = MACHINE_GREASE_JOBS', grease)
+        self.assertLess(grease.index('do_after('), grease.index('machine_set_slot_wear('))
+        self.assertIn('machine_skill_quality(H)', grease)
+        # grease roughly halves how often parts are replaced, never stops it
+        per_window = number('MACHINE_GREASE_JOBS') * number('MACHINE_PART_WORN_OUT') / number('MACHINE_PART_BASE_LIFE')
+        self.assertLess(number('MACHINE_GREASE_WEAR') * number('MACHINE_QUALITY_MAX'), per_window)
 
 
 if __name__ == '__main__':

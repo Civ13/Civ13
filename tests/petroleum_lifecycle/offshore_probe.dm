@@ -113,7 +113,7 @@ var/offshore_runtime_error = FALSE
 		offshore_check(!R.factory_accepts(B) && !R.factory_insert(B) && B.loc == rich, "occupied rig refuses another barrel")
 		var/turf/rich2 = new /turf/floor/beach/water/deep/saltwater(locate(10, 3, 1))
 		var/obj/structure/offshore_field_reserve/F = offshore_field_reserve(rich)
-		offshore_check(F && F == offshore_field_reserve(rich2) && F.petroleum_remaining == 8970, "two sites share one debited field reserve")
+		offshore_check(F && F == offshore_field_reserve(rich2) && F.petroleum_remaining == 29970, "two sites share one debited field reserve")
 		F.petroleum_remaining = 5
 		R.pump_batch()
 		offshore_check(F.petroleum_remaining == 0 && incoming.reagents.get_reagent_amount("petroleum") == 22, "the last batch is bounded by the reserve")

@@ -87,6 +87,9 @@ var/global/list/brick_bench_batches = list(
 	if (!anchored)
 		to_chat(H, SPAN_WARNING("Fasten \the [src] down first."))
 		return FALSE
+	// A worn-out part stops it; a failing one may jam (machine_slots.dm).
+	if (machine_work_refusal(src, H))
+		return FALSE
 	return TRUE
 
 /// Hook called when the machine is dismantled. Does nothing by default.
