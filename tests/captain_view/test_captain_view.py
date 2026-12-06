@@ -11,6 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / 'code/modules/naval/captain_view.dm').read_text(encoding='utf-8')
+FLIGHT = (ROOT / 'code/modules/1713/machinery/modular_vehicles/aircraft/flight_view.dm').read_text(encoding='utf-8')
 GAME = (ROOT / 'code/__defines/__game.dm').read_text(encoding='utf-8')
 
 
@@ -109,6 +110,48 @@ class Wiring(unittest.TestCase):
 
     def test_never_puts_a_turf_in_vis_contents(self):
         self.assertNotIn('vis_contents', SOURCE)
+
+
+class FlightView(unittest.TestCase):
+    """Everyone aloft gets a wider view through the captain view's stages."""
+
+    def test_included_once(self):
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        self.assertEqual(dme.count('#include "code\\modules\\1713\\machinery\\modular_vehicles\\aircraft\\flight_view.dm"'), 1)
+
+    def test_defines_are_file_local(self):
+        for name in re.findall(r'#define (\w+)', FLIGHT):
+            self.assertIn(f'#undef {name}', FLIGHT)
+
+    def test_stages_fit_the_captain_view(self):
+        low = define('FLIGHT_VIEW_STAGES_LOW', FLIGHT)
+        high = define('FLIGHT_VIEW_STAGES_HIGH', FLIGHT)
+        self.assertLess(0, low)
+        self.assertLess(low, high)
+        self.assertLessEqual(high, define('CAPTAIN_VIEW_STAGES'))
+        self.assertIn('clamp(mob.flight_view_stages(), 0, CAPTAIN_VIEW_STAGES)', SOURCE)
+
+    def test_target_uses_the_helm_first_then_flight(self):
+        target = SOURCE[SOURCE.index('/client/proc/captain_view_target()'):SOURCE.index('/client/proc/captain_view_wanted()')]
+        self.assertLess(target.index('captain_view_wanted()'), target.index('flight_view_stages()'))
+        self.assertIn('is_preference_enabled(/datum/client_preference/flight_view)', target)
+        self.assertIn('eye != mob', target)
+        self.assertIn('target = captain_view_target()', SOURCE)
+        # Stepping down from the cruise view to the low one stops at the low one.
+        self.assertIn('max(target, captain_view_stage - CAPTAIN_VIEW_CLOSE_STEP)', SOURCE)
+
+    def test_who_counts_as_flying(self):
+        self.assertIn('/datum/client_preference/flight_view', FLIGHT)
+        self.assertIn('/mob/proc/flight_view_stages()', FLIGHT)
+        human = FLIGHT[FLIGHT.index('/mob/living/human/flight_view_stages()'):]
+        self.assertIn('A.airborne()', human)
+        self.assertIn('A.flight_state == AIRCRAFT_CRUISE', human)
+        self.assertIn('C.ground_z()', human)
+        self.assertIn('P.aloft && P.driver == src', human)
+        self.assertIn('heteromorph_flying && !stat', FLIGHT)
+
+    def test_never_puts_a_turf_in_vis_contents(self):
+        self.assertNotIn('vis_contents', FLIGHT)
 
 
 if __name__ == '__main__':
