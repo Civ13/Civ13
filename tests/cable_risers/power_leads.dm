@@ -13,15 +13,21 @@
 	riser_check("an unattached cable draws no lead", C.power_lead_dirs || C.overlays.len, 0)
 	east.civ_attach_cable(C, H)
 	var/image/lead = C.power_lead_images?.len ? C.power_lead_images[1] : null
-	riser_check("dragging a cable onto a machine beside it draws the lead toward it", C.power_lead_dirs == (1 << EAST) && C.power_lead_images.len == 1 && lead?.icon_state == "0-[EAST]" && C.overlays.len == 1, TRUE)
+	var/image/far = C.power_lead_images?.len > 1 ? C.power_lead_images[2] : null
+	riser_check("dragging a cable onto a machine beside it draws the lead toward it", C.power_lead_dirs == (1 << EAST) && C.power_lead_images.len == 2 && lead?.icon_state == "0-[EAST]" && C.overlays.len == 2, TRUE)
+	riser_check("the matching half is drawn on the machine's tile", far?.icon_state == "0-[WEST]" && far.pixel_x == 32 && !far.pixel_y, TRUE)
 	corner.civ_attach_cable(C, H)
-	riser_check("a machine across the corner gets a diagonal lead", C.power_lead_dirs == ((1 << EAST) | (1 << NORTHEAST)) && C.overlays.len == 2, TRUE)
+	riser_check("a machine across the corner gets a diagonal lead", C.power_lead_dirs == ((1 << EAST) | (1 << NORTHEAST)) && C.overlays.len == 4, TRUE)
 	same_tile.civ_attach_cable(C, H)
-	riser_check("a machine on the cable's own tile needs no lead", C.power_lead_dirs == ((1 << EAST) | (1 << NORTHEAST)) && C.overlays.len == 2, TRUE)
+	H.forceMove(locate(25, 23, 1))
+	vc_render_block(24, 19, 29, 22, 1, "cable-leads")
+	H.forceMove(locate(26, 21, 1))
+	riser_check("a machine on the cable's own tile needs no lead", C.power_lead_dirs == ((1 << EAST) | (1 << NORTHEAST)) && C.overlays.len == 4, TRUE)
 	H.forceMove(locate(27, 21, 1))
 	east.civ_attach_cable(C2, H)
-	riser_check("reconnecting to another cable moves the lead", C.power_lead_dirs == (1 << NORTHEAST) && C.overlays.len == 1 && C2.power_lead_dirs == (1 << WEST) && C2.overlays.len == 1, TRUE)
+	riser_check("reconnecting to another cable moves the lead", C.power_lead_dirs == (1 << NORTHEAST) && C.overlays.len == 2 && C2.power_lead_dirs == (1 << WEST) && C2.overlays.len == 2, TRUE)
 	qdel(corner)
+	vc_render_block(24, 19, 29, 22, 1, "cable-leads-after-removal")
 	riser_check("removing the machine removes its lead", !C.power_lead_dirs && !C.overlays.len, TRUE)
 	east.forceMove(locate(27, 22, 1))
 	riser_check("moving the machine away removes its lead", !C2.power_lead_dirs && !C2.overlays.len && east.powersource == C2, TRUE)
@@ -31,4 +37,4 @@
 	C2.power_lead_dirs = 0
 	C2.power_lead_images = null
 	C2.after_load()
-	riser_check("load redraws the lead from the restored attachment", C2.power_lead_dirs == (1 << WEST) && C2.overlays.len == 1, TRUE)
+	riser_check("load redraws the lead from the restored attachment", C2.power_lead_dirs == (1 << WEST) && C2.overlays.len == 2, TRUE)

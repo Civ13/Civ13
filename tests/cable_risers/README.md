@@ -15,7 +15,8 @@ that a simulated reload (links and grid totals dropped, then each riser's
 that a bus tie switch joins two runs on its tile only while closed, and that
 ladders pair through `multiz_level_above()` and `multiz_level_below()`.
 `power_leads.dm` checks the visible lead a cable draws to a machine dragged
-onto it from the next tile, diagonals included, and that the lead moves,
+onto it from the next tile, diagonals included, with its matching half on the
+machine's tile, and that the lead moves,
 disappears and is redrawn after a load with the attachment. `shore_power.dm`
 also checks the tether drawn between plugged shore ports.
 

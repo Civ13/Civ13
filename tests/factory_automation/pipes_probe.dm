@@ -427,6 +427,7 @@ var/pipe_runtime_error = FALSE
 		factory_fluids_step()
 	pipe_check(tap.reagents.get_reagent_amount("water") == 45 && tap.reagents.get_reagent_amount("cholera") == 5, "a tap holds what the pipes bring it, sickness included")
 	pipe_check(tap.inlet_dirs == SOUTH && tap.underlays.len == 1, "a tap draws the inlet from the pipe that joins it ([tap.inlet_dirs])")
+	vc_render_block(1, 2, 7, 6, 1, "tap-inlet")
 	pipe_check(tap.persistence_runtime_var("underlays") && tap.persistence_runtime_var("inlet_images"), "save excludes the tap's inlet drawing")
 	T.reagents.add_reagent("water", 100)
 	fluid_mark_dirty() // wake the idle network
@@ -444,6 +445,7 @@ var/pipe_runtime_error = FALSE
 	tap_feed.anchor_changed()
 	factory_fluids_step()
 	pipe_check(!tap.inlet_dirs && !tap.underlays.len, "unfastening the pipe removes the tap's inlet")
+	vc_render_block(1, 2, 7, 6, 1, "tap-inlet-unfastened")
 	tap_feed.Move(locate(4, 3, 1))
 	tap_feed.anchored = TRUE
 	tap_feed.anchor_changed()
@@ -622,3 +624,5 @@ var/pipe_runtime_error = FALSE
 			if (findtext(line, "RECIPE: ") == 1 && findtext(line, ",[path],"))
 				found |= path
 	pipe_check(found.len == 5, "all five parts have global recipes")
+
+#include "../visible_connections/render.dm"

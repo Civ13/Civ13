@@ -78,11 +78,14 @@ var/aq_runtime_error = FALSE
 	var/obj/structure/sewer_piece/drain/stone/D = new /obj/structure/sewer_piece/drain/stone(locate(5, 2, 1))
 	D.set_clogged(TRUE)
 	aq_check(A5.icon_state == "channel15" && A6.icon_state == "channel9" && A3.icon_state == "channel14", "channels branch to the fountain, drain, cistern and mill wheel they feed ([A3.icon_state], [A5.icon_state], [A6.icon_state])")
+	aq_check(A3.overlays.len == 2 && A5.overlays.len == 2 && A6.overlays.len == 1, "each branch draws its joining half on the fixture's tile ([A3.overlays.len], [A5.overlays.len], [A6.overlays.len])")
 	var/obj/structure/aqueduct_bath/diagonal_bath = new /obj/structure/aqueduct_bath(locate(7, 2, 1))
 	aq_check(A6.icon_state == "channel9", "a fixture fed across a corner draws no arm ([A6.icon_state])")
+	vc_render_block(1, 1, 8, 5, 1, "aqueduct-dry-with-corner-bath")
 	qdel(diagonal_bath)
 
 	aq_flow()
+	vc_render_block(1, 1, 8, 5, 1, "aqueduct-wet")
 	aq_check(A3.wet && A4.wet && A5.wet, "water runs downhill along the channel")
 	aq_check(!A6.wet, "water does not climb into a channel laid higher than it")
 	aq_check(A5.wet_level == 2, "water sits at the ground of the channel it runs in ([A5.wet_level])")
@@ -102,8 +105,9 @@ var/aq_runtime_error = FALSE
 	aq_flow()
 	aq_check(!A5.foul && !F.dirty, "the water runs clean again once the waste is gone")
 
+	aq_check(A5.overlays.len == 5, "a wet channel's water runs into the halves under its fixtures ([A5.overlays.len])")
 	qdel(C)
-	aq_check(A6.icon_state == "channel8", "removing a fixture removes the channel's branch to it ([A6.icon_state])")
+	aq_check(A6.icon_state == "channel8" && !A6.overlays.len, "removing a fixture removes the channel's branch to it ([A6.icon_state])")
 
 	// Breaking a piece cuts everything below it.
 	qdel(A4)
@@ -167,3 +171,5 @@ var/aq_runtime_error = FALSE
 	aq_flow()
 	BA.last_fed = world.time - 4000
 	aq_check(!BA.has_water() && BA.icon_state == "bath", "a bath cut off from the water drains")
+
+#include "../visible_connections/render.dm"

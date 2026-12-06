@@ -237,3 +237,5 @@ var/global/riser_failures = 0
 #include "wiring_restart.dm"
 
 #include "aircraft_transfer.dm"
+
+#include "../visible_connections/render.dm"
