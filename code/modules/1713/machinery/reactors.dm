@@ -233,7 +233,7 @@
 	var/mob/living/L = usr
 	if (!istype(L) || L.incapacitated() || melted)
 		return
-	var/value = input(L, "Rod insertion, 0 (all out) to 100 (all in):", "Control rods", rods) as num|null
+	var/value = player_input(L, "Rod insertion, 0 (all out) to 100 (all in):", "Control rods", rods, "num", null, TRUE)
 	if (isnull(value) || L.incapacitated() || get_dist(L, src) > 1 || melted)
 		return
 	if (core_temp >= REACTOR_SCRAM_TEMP && value < rods)
