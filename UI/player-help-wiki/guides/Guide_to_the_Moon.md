@@ -76,3 +76,5 @@ The crew arrive inside a landed lander: a 3 x 3 sealed cabin with air, heat and 
 ## Coming home
 
 A lander filled to 450 units keeps enough for one ascent. Otherwise build a launch pad and a new lander on the Moon and fill it there. A flight home from the Moon or Mars always lands at the mainland's arrival point.
+
+Each landing wears a lander's legs and engine bell, a rough landing much more. Below 25 either keeps it from lifting off, so check **Inspect lander** before you go home. See [Vehicle Maintenance](Guide_to_Vehicle_Maintenance.md#landers).

@@ -105,6 +105,8 @@ The probe lands anywhere flat. Its landing is recorded at the console as a **sur
 
 Each part wears on its own. The whole rocket never has a fixed number of flights.
 
+**Inspect rocket parts** on a launch stand lists the sections within two tiles and queues their repairs and inspections. See [Vehicle Maintenance](Guide_to_Vehicle_Maintenance.md#rockets).
+
 - Engines, tanks, decouplers, boosters, bays and probes are used up at launch.
 - A **crew capsule** with a heat shield and parachutes comes home with its crew. Where it lands decides how worn it is:
   - **Landing rockets** set it down softly on dry ground. This is the least wear.

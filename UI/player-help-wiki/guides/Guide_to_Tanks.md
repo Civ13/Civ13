@@ -160,6 +160,10 @@ For possibly better explanation with a moving visual aid, take a gander at this 
 
 <video controls preload="metadata" width="640" src="https://github.com/civ13/civ13-wiki/releases/download/assets/tank_maneuvering.mp4">Your browser cannot play this video. <a href="https://github.com/civ13/civ13-wiki/releases/download/assets/tank_maneuvering.mp4">Download tank_maneuvering.mp4</a>.</video>
 
+### Maintenance
+
+Wheels and tracks wear as you drive, and hits damage walls, glass, headlights and the fuel tank. **Inspect vehicle** on any frame shows every part and sets your character to mend, fit or replace it. The same window swaps a car onto a tank axis, bolts on armour plates and fits a turret or a jeep gun mount. See [Vehicle Maintenance](Guide_to_Vehicle_Maintenance.md).
+
 ### Doors
 
 Tanks, trucks and cars have doors you can work by hand. Examine a vehicle to see whether its door is open, shut or locked, and who is holding it.
