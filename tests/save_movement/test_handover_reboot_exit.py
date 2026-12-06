@@ -48,11 +48,29 @@ class HandoverRebootExit(unittest.TestCase):
 
     def test_marker_binds_port_generation_and_a_short_window(self):
         mark = proc_body(self.restart, '/proc/persistence_mark_handover_exit(generation)')
-        for field in ('"port" = world.port', '"realtime" = world.realtime', '"generation" = generation'):
+        for field in ('"port" = world.port', '"generation" = generation'):
             self.assertIn(field, mark)
         self.assertNotIn('map_saves/', mark)  # never a file the host's save checks see
         pending = proc_body(self.restart, '/proc/persistence_handover_exit_pending()')
         self.assertIn('age > PERSISTENCE_HANDOVER_EXIT_WINDOW', pending)
+        self.assertIn('age < -PERSISTENCE_HANDOVER_EXIT_SKEW', pending)
+        self.assertIn('#undef PERSISTENCE_HANDOVER_EXIT_SKEW', self.restart)
+
+    def test_marker_time_survives_json_at_full_precision(self):
+        # json_encode writes numbers to six digits: world.realtime (about 8.5e9 in
+        # 2026) came back rounded to 10000 deciseconds, far wider than the window, so
+        # the rebooted world mostly deleted a fresh marker as stale (Gaia, 2026-12-06).
+        mark = proc_body(self.restart, '/proc/persistence_mark_handover_exit(generation)')
+        self.assertIn('"realtime" = num2text(world.realtime, 12)', mark)
+        self.assertNotIn('"realtime" = world.realtime', mark)
+        pending = proc_body(self.restart, '/proc/persistence_handover_exit_pending()')
+        self.assertIn('text2num(marker["realtime"])', pending)
+        # The version moved with the format, so a marker an older build wrote is dropped.
+        self.assertIn('"version" = 2', mark)
+        self.assertIn('marker["version"] != 2', pending)
+        written = 8495681234.0
+        self.assertGreater(abs(float('%.6g' % written) - written), 1200)
+        self.assertLess(abs(float('%.12g' % written) - written), 1)
         self.assertIn('if(marker["port"] != world.port) return FALSE', pending)
         self.assertIn('marker["generation"] == saved', pending)
         # Used once: removed before the answer, so a later start on the port is never ended.
