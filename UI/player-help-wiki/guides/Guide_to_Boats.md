@@ -911,7 +911,7 @@ A bucket only goes so far. The pumps that keep a cellar dry also pump a hull's b
 
 ### Load and ballast
 
-Everything on the deck of a boat or ship weighs on her: crew, crates and what is in them, guns, engines, masts, cabins built aboard and loose goods. Small craft of 12 tiles or fewer are not weighed.
+Everything on the deck of a boat or ship weighs on her: crew, crates and what is in them, guns, engines, masts, cabins built aboard and loose goods. A bigger engine weighs more (a tile of hull for every 2000 cc), and so does a full fuel tank or barrel. The ship designer counts her engines at their size and her tanks full. Small craft of 12 tiles or fewer are not weighed.
 
 - **Burden:** she carries half a tile's worth of weight for every tile of hull without noticing. A 30-tile boat has a burden of 15. As a guide, a person is a fifth, a crate a half or more, a gun one and a half, and a full stack of fifty of anything is one.
 - **Deep laden:** past her burden every extra tile of weight is one more tile of hull for her sails, oars and engines to push, so she may drop from half ahead to slow ahead.

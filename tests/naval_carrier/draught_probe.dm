@@ -75,7 +75,12 @@ var/naval_runtime_error = FALSE
 		var/list/P = ship_draught_pieces()[key]
 		var/path = P["path"]
 		var/atom/movable/M = new path(yard)
-		naval_check(M.hull_load() == P["load"], "a [P["name"]] weighs [P["load"]] on a deck, as hull_load() says ([M.hull_load()])")
+		// Built as the slipway builds it: an engine at its size, a tank filled.
+		if (P["cc"] && istype(M, /obj/structure/engine/internal))
+			M:enginesize = P["cc"]
+		if (P["tank"] && M.reagents)
+			M.reagents.add_reagent("gasoline", M.reagents.maximum_volume)
+		naval_check(M.hull_load() == ship_draught_piece_load(P), "the [P["name"]] weighs [ship_draught_piece_load(P)] on a deck, as hull_load() says ([M.hull_load()])")
 		qdel(M)
 
 	// ---- A sound draught ----

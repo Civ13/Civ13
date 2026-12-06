@@ -756,6 +756,9 @@ var/list/vehicle_offset_probe_receipt = list()
 	P.currentspeed = 1
 	P.vehicle_m_delay = P.get_speed()
 	vehicle_offset_probe_assert(P.vehicle_offset_drives() && P.vehicle_offset_tile_time() == P.aircraft_step_delay(), "air_taxi_drives_at_her_pace ([P.vehicle_offset_drives()] [isturf(P.loc)] [P.transforming_vehicle] [P.tow_out] [P.tow_in] [P.vehicle_offset_tile_time()] [P.aircraft_step_delay()])")
+	var/standing_weight = P.get_weight()
+	var/mid_steps = 0
+	var/mid_weight = 0
 	var/taxi_from = vehicle_offset_probe_px(nose)[2]
 	var/taxi_expected = 0
 	for (var/i = 1 to 30)
@@ -768,6 +771,11 @@ var/list/vehicle_offset_probe_receipt = list()
 				same = FALSE
 		vehicle_offset_probe_assert(same && P.movement_processes == 1 && flyer.step_y == nose.step_y && (flyer in P.offset_mover.carried), "air_taxi_[i]_together")
 		vehicle_offset_probe_assert(vehicle_offset_probe_centred(nose), "air_taxi_[i]_filed")
+		if (nose.step_y)
+			mid_steps++
+			mid_weight = max(mid_weight, P.get_weight())
+	// Mid-step her frames overlap the next tiles; each part still counts once.
+	vehicle_offset_probe_assert(mid_steps && mid_weight == standing_weight, "air_weighs_the_same_mid_step ([mid_weight] against [standing_weight], [mid_steps] mid-step ticks)")
 	var/taxied = taxi_from - vehicle_offset_probe_px(nose)[2]
 	vehicle_offset_probe_assert(taxied > 32 && abs(taxied - taxi_expected) <= 1.5 && !P.airborne(), "air_taxis_by_pixels ([taxied] of [taxi_expected])")
 	vehicle_offset_probe_assert(P.offset_mover.crossings >= 1 && !P.runway_roll, "air_slow_taxi_builds_no_roll ([P.offset_mover.crossings], [P.runway_roll])")

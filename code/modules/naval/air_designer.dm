@@ -490,7 +490,7 @@ function airStats(t){t=(t+'').replace(/(<br>)?<span class=.(warning|notice).>.*?
 var m=/weighs ([\d.]+) and ([\d.]+) with a crew of (\d+); her gas cells hold up ([\d.]+)/.exec(t),k=/Building her takes (.*?)\. Her engines are drawn as (.*?)s\./.exec(t),d=/an airship of (\d+) tiles? of deck/.exec(t),o,top,cls,n=count(),p,sp;
 if(!m||!k){$('stats').innerHTML=t;$('figk').innerHTML='';return;}
 top=Math.max(+m[2],+m[4],1)*1.15;cls=+m[1]>+m[4]?'bad':(+m[2]>+m[4]?'warn':'');sp=num(+m[4]-+m[2]);
-o='<div class="fg"><div><b>'+m[1]+'</b><span>deck weighs</span></div><div><b>'+m[2]+'</b><span>with crew of '+m[3]+'</span></div><div><b>'+m[4]+'</b><span>cells hold up</span></div><div><b'+(sp<0?' class="bad"':'')+'>'+sp+'</b><span>lift to spare</span></div></div>';
+o='<div class="fg"><div><b>'+m[1]+'</b><span>fuelled, no crew</span></div><div><b>'+m[2]+'</b><span>with crew of '+m[3]+'</span></div><div><b>'+m[4]+'</b><span>cells hold up</span></div><div><b'+(sp<0?' class="bad"':'')+'>'+sp+'</b><span>lift to spare</span></div></div>';
 o+='<div class="bar" title="Her weight with her crew against what her gas cells hold up full of hydrogen"><i class="'+cls+'" style="width:'+Math.min(100,Math.round(+m[2]*100/top))+'%"></i><u style="left:'+Math.round(+m[4]*100/top)+'%"></u></div>';
 o+='<div><span class="hint">Cost</span> &nbsp;<b>'+(k[1]||'nothing')+'</b></div>';
 p=Math.round(engine()[5]*CC/1000)*n.engines;

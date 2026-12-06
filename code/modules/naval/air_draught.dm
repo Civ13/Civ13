@@ -227,9 +227,10 @@
 	var/list/E = vehicle_draught_engines[engine]
 	return E ? E["name"] : engine
 
-// What her deck weighs against her lift, as the helm weighs it: each tile's
-// air_weight. People aboard weigh one each.
-/// Returns the total weight of all deck cells.
+// What she weighs against her lift, as the helm weighs her: each tile's
+// air_weight, and her engines, full tanks and empty bomb hatches as air_load()
+// weighs them (air_hull.dm). People aboard weigh one each.
+/// Returns the total weight of her deck and parts, tanks full.
 /datum/air_draught/proc/weight()
 	. = 0
 	for (var/key in cells)
@@ -238,6 +239,22 @@
 		if (K)
 			var/obj/covers/airship_deck/P = K["path"]
 			. += initial(P.air_weight)
+		if (C[3])
+			. += part_air_load(C[3])
+
+/// Returns what the part drawn as key weighs against her lift.
+/datum/air_draught/proc/part_air_load(part)
+	if (part == "E")
+		return vehicle_weight_air_load(engine_vehicle_weight(cc))
+	var/list/P = air_draught_parts()[part]
+	if (!P || part == "W")
+		return 0
+	var/obj/O = P["path"]
+	var/w = initial(O.w_class) * 2
+	if (P["tank"])
+		var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/K = O
+		w += liquid_vehicle_weight(initial(K.volume))
+	return vehicle_weight_air_load(w)
 
 /// Returns the deck weight plus the crew count.
 /datum/air_draught/proc/crewed_weight()
@@ -319,7 +336,7 @@
 	var/list/deck = deck_cells()
 	lines += "<b>[name]</b>: an airship of [deck.len] tile\s of deck in a [width] by [length] rectangle, bow to the top of the sheet."
 	lines += "Building her takes [costs_text()]. Her engines are drawn as [cc]cc [engine_name()]s."
-	lines += "Her deck weighs [weight()] and [weight() + crew] with a crew of [crew]; her gas cells hold up [lift()] full of hydrogen."
+	lines += "With full tanks she weighs [round(weight(), 0.1)] and [round(crewed_weight(), 0.1)] with a crew of [crew]; her gas cells hold up [lift()] full of hydrogen."
 	// What she will do on full tanks (air_figures.dm).
 	lines += figure_lines()
 	var/datum/design_report/R = check_design()

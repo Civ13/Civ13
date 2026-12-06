@@ -25,13 +25,13 @@ GATHER_HINTS = (
     ("pelt", "hunt an animal and butcher it"),
     ("snacks/meat", "hunt an animal and butcher it"),
     ("/material/stone", "mine underground rock with a pickaxe", "pickaxe",
-     "mining needs a pickaxe, so make a bone pickaxe (2 bones from a butchered animal) first, then mine underground rock"),
+     "mining needs a pickaxe, so make a bone pickaxe head (2 bones from a butchered animal) and lash it to a wood handle with sinew or twine first, then mine underground rock"),
     (re.compile(r"^/obj/item/stack/ore/(?!charcoal$|glass$)[a-z]+$"), "mine underground rock with a pickaxe, or sift dirt and sand", "pickaxe",
-     "sift dirt or sand for it, or make a bone pickaxe (2 bones) and mine underground rock"),  # charcoal and glass are made
+     "sift dirt or sand for it, or make a bone pickaxe (bone pickaxe head, wood handle, sinew or twine) and mine underground rock"),  # charcoal and glass are made
     (re.compile(r"^/material/(copper|tin|gold|silver|lead)$"), "mine or sift the ore, then smelt it in a kiln or furnace"),
     ("/material/clay", "dig clay with a shovel at a riverbank or clay ground"),
     ("/material/sandstone", "mine sandstone with a pickaxe", "pickaxe",
-     "mining needs a pickaxe, so make a bone pickaxe (2 bones) first, then mine sandstone underground in desert"),
+     "mining needs a pickaxe, so make a bone pickaxe (bone pickaxe head, wood handle, sinew or twine) first, then mine sandstone underground in desert"),
     ("/obj/item/stack/grass_cuttings", "cut_grass on grass"),
     ("grown/", "harvest a crop or a wild plant"),
     ("/obj/item/stack/farming/seeds", "gather seeds from wild plants"),

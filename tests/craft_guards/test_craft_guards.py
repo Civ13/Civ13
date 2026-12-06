@@ -204,7 +204,7 @@ class CraftGuardTest(unittest.TestCase):
         finish = source.split('/proc/finish_assembly(', 1)[1].split('/proc/assemble(', 1)[0]
         for guard in ('!busy || cancelled || assembler != H || !can_use(H)',
                       'P.loc != src || B.loc != src', '!crafting_recipe_allowed(H, "[P.result]")'):
-            self.assertLess(finish.index(guard), finish.index('new P.result(get_turf(src)'))
+            self.assertLess(finish.index(guard), finish.index('new tool_type(get_turf(src)'))
         self.assertLess(finish.index('qdel(B)'), finish.index('M.forceMove(src)'))
 
     def test_fixture_keeps_the_original_deck_relative_position(self):

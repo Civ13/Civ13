@@ -68,7 +68,7 @@ var/aq_runtime_error = FALSE
 	var/obj/structure/aqueduct/A4 = row[2]
 	var/obj/structure/aqueduct/A5 = row[3]
 	var/obj/structure/aqueduct/A6 = row[4]
-	aq_check(A4.icon_state == "channel12" && A3.icon_state == "channel4", "a straight run joins east and west ([A3.icon_state], [A4.icon_state])")
+	aq_check(A4.icon_state == "channel12" && A3.icon_state == "channel12", "a straight run joins east and west, and branches to the intake ([A3.icon_state], [A4.icon_state])")
 	var/obj/structure/sink/aqueduct_fountain/F = new /obj/structure/sink/aqueduct_fountain(locate(5, 4, 1))
 	aq_check(F.volume == 0, "a new fountain starts dry")
 	var/obj/structure/reagent_dispensers/cistern/C = new /obj/structure/reagent_dispensers/cistern(locate(6, 4, 1))
@@ -77,6 +77,10 @@ var/aq_runtime_error = FALSE
 	aq_check(M.idle_reason(), "a mill wheel with no river or race is idle")
 	var/obj/structure/sewer_piece/drain/stone/D = new /obj/structure/sewer_piece/drain/stone(locate(5, 2, 1))
 	D.set_clogged(TRUE)
+	aq_check(A5.icon_state == "channel15" && A6.icon_state == "channel9" && A3.icon_state == "channel14", "channels branch to the fountain, drain, cistern and mill wheel they feed ([A3.icon_state], [A5.icon_state], [A6.icon_state])")
+	var/obj/structure/aqueduct_bath/diagonal_bath = new /obj/structure/aqueduct_bath(locate(7, 2, 1))
+	aq_check(A6.icon_state == "channel9", "a fixture fed across a corner draws no arm ([A6.icon_state])")
+	qdel(diagonal_bath)
 
 	aq_flow()
 	aq_check(A3.wet && A4.wet && A5.wet, "water runs downhill along the channel")
@@ -97,6 +101,9 @@ var/aq_runtime_error = FALSE
 	qdel(P)
 	aq_flow()
 	aq_check(!A5.foul && !F.dirty, "the water runs clean again once the waste is gone")
+
+	qdel(C)
+	aq_check(A6.icon_state == "channel8", "removing a fixture removes the channel's branch to it ([A6.icon_state])")
 
 	// Breaking a piece cuts everything below it.
 	qdel(A4)

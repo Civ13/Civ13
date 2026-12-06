@@ -1505,6 +1505,7 @@
 #include "code\modules\1713\machinery\modular_vehicles\car_workshop.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_keys.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_load.dm"
+#include "code\modules\1713\machinery\modular_vehicles\vehicle_weights.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_hulls.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_storage.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_body_parts.dm"

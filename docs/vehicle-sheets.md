@@ -25,10 +25,17 @@ instead of a ship or a submarine: kind `CAR` in `draught_kinds`
   duster hopper, "hung" stores drawn on a wing section, and `F` flare
   dispenser and `J` ejection seat, "fitted" inside the airframe).
 - Weight is reckoned the way `frame/total_weight()` weighs an assembled
-  vehicle: 5, plus the axis, plus 10 and each object's `w_class * 2` on each
-  frame, plus 40 for each seated crewman. Fitted wheels lie inside their
-  frames and weigh nothing, and so do a plane's stores and fittings, which ride
-  inside its sections.
+  vehicle (`modular_vehicles/vehicle_weights.dm`): 5, plus the axis, plus 10
+  and each object's `vehicle_carried_weight()` on each frame, plus 40 for each
+  seated crewman. Most objects weigh `w_class * 2`; an engine weighs 10 per
+  1000 cc (`engine_vehicle_weight()`), a fuel tank adds 0.1 per unit of fuel in
+  it (`liquid_vehicle_weight()`), a cargo hold or crate adds what is packed in
+  it, a turret adds its fitted guns and a plane's section the stores hung under
+  or fitted inside it. The sheet reckons its tanks full ("fuelled"). Fitted
+  wheels lie inside their frames and weigh nothing. Only what is filed on a
+  frame's tile counts, so a vehicle moving by pixels is not weighed twice
+  mid-step. `tests/vehicle_papers/weights_probe.dm` checks every part, every
+  ready-made sheet and every workshop, hangar and premade model.
 
 Design code: `C13CAR/1/<name>/<axis>/<engine>/<cc>/<width>/<length>/<col,row,frame,mover,part>;...`
 with `-` for none (`DESIGN_CODE_CAR_MAX`).

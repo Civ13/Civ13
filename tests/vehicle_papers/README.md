@@ -107,3 +107,17 @@ subsystem, so the batched redraw is called directly.
     python3 tests/ecology_spawning/run_linux.py . tests/vehicle_papers/tank_crew_probe.dm 300
 
 It expects `"failures": 0` (43 checks).
+
+## Vehicle weights (`weights_probe.dm`)
+
+A native probe for `code/modules/1713/machinery/modular_vehicles/vehicle_weights.dm`
+and the sheet's weights (`code/modules/craft/vehicle_draught.dm`): an engine
+weighs by its size and a tank by its fuel; every part a sheet draws weighs on a
+frame (or inside a plane's section) what the sheet says; each ready-made sheet,
+built and filled, weighs what its sheet says and moves with every seat filled;
+and every model the automobile workshop and the hangar build, and every premade
+vehicle, still moves fuelled with every seat taken.
+
+    python3 tests/ecology_spawning/run_linux.py . tests/vehicle_papers/weights_probe.dm 600
+
+It expects `"failures": 0`.
