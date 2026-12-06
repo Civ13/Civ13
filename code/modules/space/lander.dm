@@ -983,6 +983,10 @@ var/global/list/landed_landers = list()
 /obj/structure/landed_lander/proc/deorbit_refusal(mob/living/human/H)
 	if (!can_lift_off())
 		return "\The [src] has no propellant left for the flight home."
+	// Buckled legs or a cracked bell keep it down (lander_upkeep.dm).
+	var/worn = upkeep_lift_refusal()
+	if (worn)
+		return worn
 	if (!istext(shard_group.mainland) || !space_flight_return_ok(shard_group.mainland))
 		return "There is no way home from here."
 	if (persistence_save_active())
@@ -1146,6 +1150,8 @@ var/global/list/landed_landers = list()
 		L.lander_id = P["lander"]
 		L.ascent_ready = P["sortie"] == 1 ? 1 : 0
 		L.deploy()
+		// The landing wears its legs and engine bell, a rough one badly (lander_upkeep.dm).
+		L.landing_wear(P["rough"] == 1)
 		log_game("Crewed flight: lander [L.lander_id] set down at [T.x],[T.y],[T.z] (survey cell [cell[1]],[cell[2]]).")
 	return get_turf(L)
 

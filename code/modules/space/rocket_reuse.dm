@@ -95,6 +95,10 @@
 		return TRUE
 	return ..()
 
+/// Returns TRUE when stack S is cloth enough to repack a capsule's parachutes.
+/proc/rocket_chute_cloth_ok(obj/item/stack/S)
+	return istype(S) && is_cloth_sheet(S) && S.amount >= ROCKET_CHUTE_CLOTH
+
 /// Has H spend time inspecting the section and report its condition. Returns TRUE when inspected.
 /obj/structure/rocket_section/proc/inspect(mob/living/human/H)
 	if (H && !do_after(H, ROCKET_INSPECT_TIME, src))
