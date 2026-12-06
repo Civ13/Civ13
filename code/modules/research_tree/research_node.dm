@@ -1267,6 +1267,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/table" = "basic_furniture",
 		"/obj/structure/table/rack" = "basic_furniture",
 		"/obj/structure/table/wood" = "basic_furniture",
+		"/obj/structure/component_workbench/joiner" = "basic_furniture",
 		"/obj/structure/recruitment_station" = "basic_furniture",
 		"/obj/structure/colony_charter" = "basic_furniture",
 		"/obj/structure/faction_hall" = "basic_furniture",

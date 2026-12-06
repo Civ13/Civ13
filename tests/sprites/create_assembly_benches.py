@@ -2,7 +2,7 @@
 The tool, armor and weapon assembly workbenches, the fletcher's bench and the
 toolsmith's bench all borrowed the plain `workbench` of icons/obj/structures.dmi
 (three of them only tinted); here each gets a side-on bench that shows its trade,
-and the bowyer's bench joins them in the same style:
+and the bowyer's, armourer's and joiner's benches join them in the same style:
 
   tool_bench        a leg vise, a hatchet being hafted and a mallet
   armor_bench       a leather cuirass on a stand, a bolt of cloth and shears
@@ -13,6 +13,8 @@ and the bowyer's bench joins them in the same style:
                     strung bow leaning on the bench
   armourer_bench    a stake anvil and planishing hammer, a steel breastplate, a
                     helm, a mail shirt and buckled straps hung over the front
+  joiner_bench      a face vise on the front, a pegged chair frame being joined,
+                    a mallet and chisel, a heap of dowel pegs and shavings
 
 Every pixel is placed by this script from a fixed palette (Pillow only); no
 external or generated artwork. The timber, leather, iron and steel colours are
@@ -20,7 +22,8 @@ those of icons/obj/workshop_machines.dmi and icons/obj/wire_bench.dmi.
 
 Run with Pillow to reproduce the sheet. `--check` verifies the committed sheet
 matches and `--preview <png>` writes a before and after review sheet (the
-bowyer's bench is new, so its "before" is the plain workbench).
+bowyer's, armourer's and joiner's benches are new, so their "before" is the
+plain workbench).
 `--compare <png> <state>...` writes the named states side by side at 4x.
 Released under Civ13 AGPL-3.0.
 """
@@ -377,6 +380,65 @@ def armourer_bench():
     return f
 
 
+def joiner_bench():
+    f = Frame()
+    bench(f)
+    # joiner's mallet lying at the left, its square head on end, and a chisel
+    f.rect(2, 13, 5, 18, TIMBER[2])
+    f.hline(2, 5, 13, TIMBER[0])
+    f.vline(2, 14, 18, TIMBER[1])
+    f.vline(5, 14, 18, TIMBER[3])
+    f.hline(2, 5, 18, TIMBER[4])
+    f.pts(TIMBER[4], (3, 15), (4, 16))                      # end grain
+    f.hline(6, 10, 15, ASH[0])
+    f.put(10, 15, ASH[2])
+    f.hline(7, 8, 18, ASH[0])                               # chisel handle
+    f.put(9, 18, BRASS[0])                                  # ferrule
+    f.hline(10, 12, 18, STEEL[0])
+    f.put(12, 18, STEEL[1])
+    # a chair frame in new wood stood on the bench: raked back post with its
+    # crest rail, seat rail, front leg and stretcher, pegged at the joints
+    f.vline(13, 2, 9, ASH[0])
+    f.vline(14, 2, 9, ASH[2])
+    f.vline(14, 10, 18, ASH[0])
+    f.vline(15, 10, 18, ASH[2])
+    f.pts(ASH[0], (12, 2), (12, 3))                         # crest rail
+    f.pts(ASH[1], (15, 4), (15, 7))                         # back slats, end on
+    f.hline(14, 21, 10, ASH[0])                             # seat rail
+    f.hline(14, 21, 11, ASH[1])
+    f.vline(20, 12, 18, ASH[0])
+    f.vline(21, 12, 18, ASH[2])
+    f.hline(16, 19, 15, ASH[1])                             # stretcher
+    f.pts(TIMBER[3], (14, 10), (21, 10), (15, 15), (20, 15))   # peg ends
+    # a heap of dowel pegs at the right
+    for y, x0, x1 in ((18, 23, 29), (17, 24, 28), (16, 25, 27)):
+        for x in range(x0, x1 + 1):
+            f.put(x, y, ASH[(x + y) % 2])
+    f.pts(ASH[2], (23, 18), (26, 18), (29, 18), (25, 17), (28, 17), (27, 16))   # peg ends
+    f.pts(ASH[0], (26, 15), (24, 14))                       # two pegs astray
+    # face vise on the front: a wide wooden chop, its iron screw and tommy bar
+    f.rect(8, 21, 16, 25, TIMBER[1])
+    f.hline(8, 16, 21, TIMBER[0])
+    f.hline(8, 16, 25, TIMBER[3])
+    f.vline(7, 20, 25, TIMBER[4])
+    f.vline(17, 20, 25, TIMBER[4])
+    f.hline(7, 17, 26, TIMBER[4])
+    f.rect(11, 22, 13, 24, IRON[1])
+    f.hline(11, 13, 22, IRON[0])
+    f.put(13, 24, IRON[2])
+    f.vline(12, 20, 28, ASH[1])
+    f.pts(ASH[0], (12, 20), (12, 28))
+    f.put(12, 23, IRON[2])
+    # curled shavings on the bench
+    f.pts(ASH[0], (17, 18), (18, 17))
+    f.put(18, 18, ASH[1])
+    f.outline()
+    # and swept under it, too fine to carry an outline
+    f.pts(ASH[0], (9, 29), (10, 28), (19, 29), (22, 28))
+    f.pts(ASH[1], (10, 29), (21, 29), (22, 29))
+    return f
+
+
 def states():
     """[(state, frame)] in sheet order."""
     return [
@@ -387,6 +449,7 @@ def states():
         ('toolsmith_bench', toolsmith_bench()),
         ('bowyer_bench', bowyer_bench()),
         ('armourer_bench', armourer_bench()),
+        ('joiner_bench', joiner_bench()),
     ]
 
 
@@ -447,8 +510,9 @@ def preview(path, scale=6):
     """Each bench before and after on grass, a wooden floor and stone, then at
     the 1x and 2x sizes the Crafting window and the world show them."""
     names = ['tool assembly workbench', 'armor assembly workbench', 'weapon assembly workbench',
-             "fletcher's bench", "toolsmith's bench", "bowyer's bench"]
-    tints = [None, None, (200, 162, 122), (167, 184, 138), (154, 163, 173), None]
+             "fletcher's bench", "toolsmith's bench", "bowyer's bench", "armourer's bench",
+             "joiner's bench"]
+    tints = [None, None, (200, 162, 122), (167, 184, 138), (154, 163, 173), None, None, None]
     grounds = ((98, 122, 78, 255), (132, 100, 66, 255), (120, 118, 112, 255))
     pad, label = 8, 16
     big = 32 * scale
