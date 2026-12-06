@@ -67,6 +67,7 @@
 #include "code\__defines\material_roles.dm"
 #include "code\__defines\vehicle_armour.dm"
 #include "code\__defines\math_physics.dm"
+#include "code\__defines\mechanical_power.dm"
 #include "code\__defines\MC.dm"
 #include "code\__defines\misc.dm"
 #include "code\__defines\mobs.dm"
