@@ -120,11 +120,15 @@ var/global/civ_telecom_cursor = 1
 	if (!istype(O, /obj/structure/cable) || !H || H.stat != CONSCIOUS || !H.can_use_hands() || H.z != z || O.z != z || get_dist(H, src) > 1 || get_dist(H, O) > 1 || get_dist(src, O) > 1 || !anchored || !isturf(loc))
 		return
 	power_point_forget_owner()
+	var/obj/structure/cable/previous = powersource
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
 		powersource.connections -= src
 	powersource = O
 	powersource.connections |= src
+	if (previous && previous != powersource)
+		previous.update_power_leads()
+	powersource.update_power_leads()
 
 /// Switches the equipment on or off and releases its power draw when off.
 /obj/structure/telecom/proc/toggle_equipment_power()

@@ -195,13 +195,17 @@
 
 	// Install
 	if (is_tool(W, TOOL_WRENCH))
-		user.visible_message(anchored ? "<span class='notice'>\The [user] begins to unfasten \the [src].</span>" : "<span class='notice'>\The [user] begins to fasten \the [src].</span>" )
+		var/was_anchored = anchored
+		user.visible_message(was_anchored ? "<span class='notice'>\The [user] begins to unfasten \the [src].</span>" : "<span class='notice'>\The [user] begins to fasten \the [src].</span>" )
 		playsound(loc, 'sound/items/Screwdriver.ogg', 75, TRUE)
-		if (do_after(user, 10, src))
-			to_chat(user, (anchored ? "<span class='notice'>You have unfastened \the [src] from the floor.</span>" : "<span class='notice'>You have fastened \the [src] to the floor.</span>"))
-			anchored = !anchored
+		if (do_after(user, 10, src) && !QDELETED(src))
+			if (anchored != was_anchored)
+				to_chat(user, SPAN_NOTICE(was_anchored ? "\The [src] is already unfastened." : "\The [src] is already fastened."))
+				return
+			anchored = !was_anchored
+			to_chat(user, (anchored ? "<span class='notice'>You have fastened \the [src] to the floor.</span>" : "<span class='notice'>You have unfastened \the [src] from the floor.</span>"))
 			update_icon()
-			return
+		return
 
 	// Handle harm intent grabbing/tabling.
 	if (istype(W, /obj/item/weapon/grab) && get_dist(src,user)<2)

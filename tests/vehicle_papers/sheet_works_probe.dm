@@ -148,7 +148,7 @@ var/naval_runtime_error = FALSE
 	var/datum/vehicle_draught/bare_plane = vehicle_draught_from_rows("bare plane", "plane", "gasoline", 3000, list("aWE a.. aWT", "a.. a.D a..", "a.. a.. a..", "aW. a.. aW."))
 	var/list/armed_nodes = vehicle_sheet_nodes(armed)
 	naval_check(!length(armed.problems()) && armed.store_cells().len == 4 && armed.wing_cell(1, 2) && armed.wing_cell(3, 2) && !armed.wing_cell(2, 2) && !armed.wing_cell(1, 3), "a plane sheet takes a rocket pod and a hopper under its wings, a flare dispenser and an ejection seat ([jointext(armed.problems(), " ")])")
-	naval_check(armed.weight() == bare_plane.weight() && armed.costs()["steel"] == bare_plane.costs()["steel"] + 8 + 10 + 4 + 12, "they cost their hand recipes and weigh nothing on a section ([armed.weight()], [armed.costs()["steel"]])")
+	naval_check(armed.weight() == bare_plane.weight() + armed.part_weight("R") + armed.part_weight("P") + armed.part_weight("F") + armed.part_weight("J") && armed.part_weight("R") > 0 && armed.costs()["steel"] == bare_plane.costs()["steel"] + 8 + 10 + 4 + 12, "they cost their hand recipes and weigh on their sections ([armed.weight()] against [bare_plane.weight()], [armed.costs()["steel"]])")
 	naval_check(("missiles" in armed_nodes) && ("crop_breeding" in armed_nodes) && ("aviation_rocketry" in armed_nodes) && !vehicle_sheet_nodes(bare_plane).len, "each waits for the research of its hand recipe ([jointext(armed_nodes, " ")])")
 	var/datum/vehicle_draught/misfit = vehicle_draught_from_rows("misfit plane", "plane", "gasoline", 3000, list("aWE a.. aWT", "a.. a.D a..", "a.R a.. a..", "aW. a.. aW."))
 	naval_check(length(misfit.problems()) && findtext(jointext(misfit.problems(), " "), "not under a wing"), "a store off the wings is refused ([jointext(misfit.problems(), " ")])")
@@ -169,6 +169,9 @@ var/naval_runtime_error = FALSE
 				under_pilot = locate() in F
 		naval_check(pods == 1 && hoppers == 1 && AA.crop_hoppers().len == 1, "with an empty rocket pod under one wing and a hopper under the other ([pods], [hoppers])")
 		naval_check(AA.flare_dispenser() && under_pilot, "a flare dispenser inside her and the ejection seat under the pilot")
+		if (AA.engine && AA.engine.fueltank)
+			AA.engine.fueltank.reagents.add_reagent("gasoline", AA.engine.fueltank.volume)
+		naval_check(AA.get_weight() == armed.weight(), "filled, she weighs what her sheet says, stores and all ([AA.get_weight()] against [armed.weight()])")
 		var/datum/vehicle_draught/armed_back = vehicle_draught_survey(AA)
 		naval_check(istype(armed_back) && armed_back.count_parts("R") == 1 && armed_back.count_parts("P") == 1 && armed_back.count_parts("F") == 1, "and her lines draw back with her stores ([istext(armed_back) ? armed_back : "drawn"])")
 	works_clear_bay(G, 7)

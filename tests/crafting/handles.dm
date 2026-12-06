@@ -64,7 +64,7 @@ var/handle_ci_retired = 0
 	var/before_output
 	var/before_retired
 
-/datum/handle_ci_case/New(title = "bone pickaxe", equipment_slot = slot_back, delay = 0)
+/datum/handle_ci_case/New(title = "stone rammer", equipment_slot = slot_back, delay = 0)
 	var/list/catalog_row
 	for (var/list/row in craftlist_lists["global"])
 		if (row[2] == title)
@@ -127,7 +127,7 @@ var/handle_ci_retired = 0
 		text2file(json_encode(handle_ci_cases), "handle-checks.json")
 		return
 	for (var/slot in list(slot_l_hand, slot_r_hand, slot_shoulder, slot_belt))
-		C = new("bone pickaxe", slot)
+		C = new("stone rammer", slot)
 		C.craft()
 		handle_ci_expect(C.succeeded(), "hand/shoulder/belt slot cleanup [slot]")
 	C = new
@@ -135,7 +135,7 @@ var/handle_ci_retired = 0
 	C.actor.l_hand = other
 	C.craft()
 	handle_ci_expect(C.succeeded() && C.actor.l_hand == other && C.actor.r_hand == C.stock, "full hands preserve existing items and produce one tool on floor")
-	C = new("bone pickaxe", slot_l_hand)
+	C = new("stone rammer", slot_l_hand)
 	var/obj/item/weapon/material/handle/spare = new(C.actor)
 	C.actor.back = spare
 	C.craft()
@@ -165,18 +165,18 @@ var/handle_ci_retired = 0
 		C.craft()
 		handle_ci_expect(C.stock.amount == C.before_stock && handle_ci_outputs(C.recipe.result_type) == C.before_output && handle_ci_retired == C.before_retired, "reject inaccessible ingredient: [restriction]")
 	// Actual waits exercise cancellation and late ingredient revalidation.
-	C = new("bone pickaxe", slot_back, 4)
+	C = new("stone rammer", slot_back, 4)
 	spawn(1)
 		C.actor.stat = UNCONSCIOUS
 	C.craft()
 	handle_ci_expect(C.unchanged(), "cancelled action preserves original handle and quality")
-	C = new("bone pickaxe", slot_back, 4)
+	C = new("stone rammer", slot_back, 4)
 	spawn(1)
 		C.stock.amount = 1
 	C.craft()
 	handle_ci_expect(C.stock.amount == 1 && handle_ci_outputs(C.recipe.result_type) == C.before_output && handle_ci_retired == C.before_retired && C.actor.back == C.handle, "failed material debit does not consume handle")
 	for (var/change in list("handle moved", "handle deleted", "stock moved", "stock deleted"))
-		C = new("bone pickaxe", slot_back, 4)
+		C = new("stone rammer", slot_back, 4)
 		spawn(1)
 			// Introduce the alternative after the exact original was selected.
 			// A datum field survives spawn's copy of the local variable frame.
@@ -189,7 +189,7 @@ var/handle_ci_retired = 0
 		C.craft()
 		var/list/details = list("output_delta"=handle_ci_outputs(C.recipe.result_type)-C.before_output,"stock_amount"=QDELETED(C.stock) ? null : C.stock.amount,"selected_deleted"=QDELETED(C.handle),"spare_available"=!QDELETED(C.spare),"spare_equipped"=(C.actor.shoulder == C.spare))
 		handle_ci_expect(details["output_delta"] == 0 && details["spare_available"] && details["spare_equipped"] && (change == "stock deleted" || C.stock.amount == C.before_stock) && (change == "handle deleted" || !QDELETED(C.handle)), "late change cancels without substituting spare: [change]", details)
-	C = new("bone pickaxe", slot_back, 4)
+	C = new("stone rammer", slot_back, 4)
 	var/obj/item/stack/material/bone/second_stock = new(T, 30, FALSE)
 	spawn(0)
 		C.craft()
@@ -202,7 +202,7 @@ var/handle_ci_retired = 0
 	C.craft()
 	handle_ci_expect(C.succeeded(), "nearby ground source stack remains eligible for direct callers")
 	// Every active global row in the unchanged shared title predicate.
-	for (var/title in list("bone hatchet", "battle axe", "bone shovel", "stone pickaxe", "stone hatchet", "bamboo spear", "trench shovel", "sandstone hatchet", "pickaxe", "stone rammer", "stone adze", "stone-headed club", "copper hammer", "bronze hammer", "steel hammer", "clawhammer", "copper hoe", "bronze hoe", "iron hoe", "steel hoe", "pitchfork", "fire hook"))
+	for (var/title in list("battle axe", "bamboo spear", "trench shovel", "stone rammer", "stone-headed club", "copper hammer", "bronze hammer", "steel hammer", "clawhammer", "copper hoe", "bronze hoe", "iron hoe", "steel hoe", "pitchfork", "fire hook"))
 		C = new(title, slot_shoulder)
 		// Later-era tools (hoes, clawhammer, fire hook) need research a
 		// factionless actor lacks; recipe_ci has every node done.
@@ -212,7 +212,7 @@ var/handle_ci_retired = 0
 		handle_ci_expect(C.succeeded(), "catalog handle family: [title]", list("stock_delta"=C.before_stock-C.stock.amount,"output_delta"=handle_ci_outputs(C.recipe.result_type)-C.before_output,"handle_deleted"=QDELETED(C.handle),"refusal"=craft_guard_refusal(C.actor, C.recipe, CRAFT_GUARD_START),"allowed"=crafting_recipe_allowed(C.actor, "[C.recipe.result_type]"),"node"=get_recipe_node_req("[C.recipe.result_type]")))
 	// The Crafting window lists the handle and keeps the recipe out of Ready
 	// until one is held or worn; a plain recipe is untouched.
-	C = new("stone pickaxe", slot_back)
+	C = new("stone rammer", slot_back)
 	var/datum/craft_guard/handle/handle_guard = locate() in craft_guard_list()
 	var/list/handle_lines = handle_guard.describe_lines(C.actor, C.recipe)
 	handle_ci_expect(handle_lines && handle_lines.len == 1 && handle_lines[1]["met"] && isnull(craft_guard_refusal(C.actor, C.recipe, CRAFT_GUARD_MENU)), "window shows a worn handle as met")
@@ -235,28 +235,37 @@ var/handle_ci_retired = 0
 	handle_ci_expect(plastic_effects[1] > plank_effects[1] && plastic_effects[1] < iron_effects[1] && plastic_effects[2] > plank_effects[2] && plastic_effects[2] > iron_effects[2], "plastic handle ranks between plank and iron in durability and is fastest")
 	var/list/handle_tools = list()
 	for (var/handle_wood in list("wood", "woodplank", "plastic"))
-		C = new("stone pickaxe", slot_back)
+		// Stone and bone tools are fitted from a head (tool_heads.dm), so an
+		// iron recipe tool carries the handle comparison.
+		C = new("trench shovel", slot_back)
+		C.actor.civilization = "recipe_ci"
 		C.handle.set_material(handle_wood)
 		C.craft()
-		var/obj/item/weapon/material/pickaxe/made_pick = null
-		for (var/obj/item/weapon/material/pickaxe/candidate in locate(1,1,1))
+		var/obj/item/weapon/material/shovel/made_pick = null
+		for (var/obj/item/weapon/material/shovel/candidate in locate(1,1,1))
 			if (candidate.type == C.recipe.result_type && candidate.tool_handle_material == handle_wood)
 				made_pick = candidate
-		handle_ci_expect(C.succeeded() && made_pick && made_pick.tool_head_material == "stone", "recipe tool records its handle: [handle_wood]", made_pick ? list("handle"=made_pick.tool_handle_material,"head"=made_pick.tool_head_material) : null)
+		handle_ci_expect(C.succeeded() && made_pick && made_pick.tool_head_material, "recipe tool records its handle: [handle_wood]", made_pick ? list("handle"=made_pick.tool_handle_material,"head"=made_pick.tool_head_material) : null)
 		handle_tools[handle_wood] = made_pick
 		if (made_pick)
 			made_pick.loc = null
-	var/obj/item/weapon/material/pickaxe/wood_pick = handle_tools["wood"]
-	var/obj/item/weapon/material/pickaxe/plank_pick = handle_tools["woodplank"]
+	var/obj/item/weapon/material/shovel/wood_pick = handle_tools["wood"]
+	var/obj/item/weapon/material/shovel/plank_pick = handle_tools["woodplank"]
 	if (wood_pick && plank_pick)
-		handle_ci_expect(plank_pick.maxhealth == round(wood_pick.maxhealth * 1.35) && plank_pick.usespeed > wood_pick.usespeed && plank_pick.health == plank_pick.maxhealth, "plank handle makes a sturdier, faster stone pickaxe", list("wood_max"=wood_pick.maxhealth,"plank_max"=plank_pick.maxhealth,"wood_speed"=wood_pick.usespeed,"plank_speed"=plank_pick.usespeed))
-	var/obj/item/weapon/material/pickaxe/plastic_pick = handle_tools["plastic"]
+		handle_ci_expect(plank_pick.maxhealth == round(wood_pick.maxhealth * 1.35) && plank_pick.usespeed > wood_pick.usespeed && plank_pick.health == plank_pick.maxhealth, "plank handle makes a sturdier, faster shovel", list("wood_max"=wood_pick.maxhealth,"plank_max"=plank_pick.maxhealth,"wood_speed"=wood_pick.usespeed,"plank_speed"=plank_pick.usespeed))
+	var/obj/item/weapon/material/shovel/plastic_pick = handle_tools["plastic"]
 	if (wood_pick && plastic_pick)
-		handle_ci_expect(plastic_pick.maxhealth == round(wood_pick.maxhealth * 1.4) && plastic_pick.usespeed > wood_pick.usespeed && plastic_pick.health == plastic_pick.maxhealth, "plastic handle makes a sturdier, faster stone pickaxe", list("wood_max"=wood_pick.maxhealth,"plastic_max"=plastic_pick.maxhealth,"wood_speed"=wood_pick.usespeed,"plastic_speed"=plastic_pick.usespeed))
+		handle_ci_expect(plastic_pick.maxhealth == round(wood_pick.maxhealth * 1.4) && plastic_pick.usespeed > wood_pick.usespeed && plastic_pick.health == plastic_pick.maxhealth, "plastic handle makes a sturdier, faster shovel", list("wood_max"=wood_pick.maxhealth,"plastic_max"=plastic_pick.maxhealth,"wood_speed"=wood_pick.usespeed,"plastic_speed"=plastic_pick.usespeed))
 	// The completed stone hatchet goes to the current active hand only when
-	// the last input stack has actually vacated that hand.
-	C = new("stone hatchet", slot_back)
+	// the last input stack has actually vacated that hand. No catalog row
+	// makes it any more (stone heads are fitted, tool_heads.dm), so a direct
+	// recipe keeps produce_recipe's placement branch covered.
+	C = new("stone-headed club", slot_back)
+	C.actor.civilization = "recipe_ci"
+	C.recipe = new("stone hatchet", /obj/item/weapon/material/hatchet/tribal, 2, 1, 1, 0, FALSE, TRUE, "stone")
+	C.before_output = handle_ci_outputs(C.recipe.result_type)
 	C.stock.amount = C.recipe.req_amount
+	C.before_stock = C.stock.amount
 	C.craft()
 	var/obj/item/weapon/material/hatchet/tribal/held_hatchet = C.actor.get_active_hand()
 	var/held_hatchet_count = 0

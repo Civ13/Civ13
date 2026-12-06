@@ -14,6 +14,7 @@
 	density = FALSE
 	var/obj/structure/vehicleparts/frame/wiring_frame
 	var/tmp/obj/structure/civ_generator/shore_port/peer
+	var/tmp/image/shore_tether_image
 
 /obj/structure/civ_generator/shore_port/inlet
 	name = "vehicle power inlet"
@@ -64,6 +65,8 @@
 		return
 	peer = null
 	P.peer = null
+	update_shore_tether()
+	P.update_shore_tether()
 	var/obj/structure/civ_generator/shore_port/inlet/I = istype(src, /obj/structure/civ_generator/shore_port/inlet) ? src : P
 	if (I.docked_axis?.shore_inlet == I)
 		I.docked_axis.shore_inlet = null
@@ -72,6 +75,21 @@
 	I.output_power = 0
 	I.output_until = 0
 	I.powersource?.rebuild_supply()
+
+// Each plugged port draws its half of the lead, using the cable's half-span
+// art, so the two halves meet at the shared tile edge.
+/// Shows the lead to the partner port while plugged in and removes it otherwise.
+/obj/structure/civ_generator/shore_port/proc/update_shore_tether()
+	if (shore_tether_image)
+		overlays -= shore_tether_image
+		shore_tether_image = null
+	if (!peer || QDELETED(peer) || !isturf(loc) || !isturf(peer.loc) || peer.z != z || get_dist(src, peer) != 1)
+		return
+	shore_tether_image = image('icons/obj/machines/cables.dmi', "0-[get_dir(src, peer)]")
+	shore_tether_image.color = "#303030"
+	shore_tether_image.appearance_flags = RESET_COLOR
+	shore_tether_image.mouse_opacity = 0
+	overlays += shore_tether_image
 
 /obj/structure/civ_generator/shore_port/stop_generation()
 	unplug_shore()
@@ -85,6 +103,10 @@
 	if (destination != loc)
 		unplug_shore()
 	return ..()
+
+// A plug never survives a reload (peer is runtime state), so neither does its lead.
+/obj/structure/civ_generator/shore_port/persistence_runtime_var(key)
+	return key == "overlays" || ..()
 
 /obj/structure/civ_generator/shore_port/after_load()
 	..()
@@ -156,6 +178,8 @@
 	docked_axis = shore_axis()
 	docked_axis.shore_inlet = src
 	enabled = TRUE
+	update_shore_tether()
+	O.update_shore_tether()
 	settle_generation()
 	to_chat(H, "You plug in [src].[available_output() ? "" : " The outlet is waiting for available generation."]")
 

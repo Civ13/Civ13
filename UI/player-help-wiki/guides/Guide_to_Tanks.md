@@ -190,7 +190,7 @@ A vehicle that will not move by itself, with no fuel, a dead engine or a broken 
 2. Use a **rope** on the vehicle to be towed. After five seconds the line is fast and one rope is used.
 3. Drive off. The towed vehicle rolls when you roll and **turns where you turned**, the same distance behind you all the way.
 
-- The towing vehicle pulls the **weight of both**. An engine too small for the pair stalls, so tow with something at least as strong as what it pulls.
+- The towing vehicle's engine pulls the **weight of both**. An engine too small for the pair stalls, so tow with something at least as strong as what it pulls. Its axis only has to bear its own weight.
 - If the towed vehicle is blocked, or cannot make a turn, the line pays out. More than **3 tiles** behind and it **snaps**; the rope is lost.
 - You cannot **reverse** with a tow line out. Cast it off first.
 - To let go, stop, right-click either vehicle and choose **Cast Off Tow Line**. The rope drops beside the towed vehicle.

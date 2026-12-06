@@ -99,6 +99,25 @@ class CraftNeeds(unittest.TestCase):
                 self.assertIsInstance(amount, int)
                 self.assertGreater(amount, 0)
 
+    def test_machine_parts_are_reachable_wherever_their_users_are(self):
+        # A recipe list that replaces the global one (race and battle maps)
+        # carries the hand-made part rows whenever it has a product that
+        # takes machine parts, and every part shares the first research gate,
+        # so a later product never waits on an unrelated node for its parts.
+        part_rows = [line for line in (ROOT / 'config/crafting/material_recipes_global.txt').read_text(encoding='utf-8').splitlines()
+                     if line.startswith('RECIPE:') and ',/obj/item/machine_part/' in line and ',machine parts,' in line]
+        self.assertGreaterEqual(len(part_rows), 9)
+        users = {product for product, need in NEEDS.items() if any(t.startswith('/obj/item/machine_part/') for t in need['inputs'])}
+        for path in sorted((ROOT / 'config/crafting').glob('material_recipes_*.txt')):
+            text = path.read_text(encoding='utf-8')
+            products = set(re.findall(r'^RECIPE: [^,]*,[^,]*,([^,]+),', text, re.M))
+            if products & users:
+                for row in part_rows:
+                    self.assertIn(row, text, path.name)
+        research = (ROOT / 'code/modules/research_tree/research_node.dm').read_text(encoding='utf-8', errors='ignore')
+        for part in ('gear', 'shaft', 'bearing', 'spring', 'belt', 'wheel'):
+            self.assertIn('"/obj/item/machine_part/%s" = "basic_tools",' % part, research)
+
     def test_loose_inputs_pay_whole_items(self):
         lines = SOURCE[SOURCE.index('/proc/craft_need_lines('):SOURCE.index('/proc/craft_needs_refusal(')]
         self.assertIn('ispath(input_type, /obj/item/stack)', lines)

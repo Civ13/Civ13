@@ -86,14 +86,43 @@
 	var/obj/item/weapon/material/shovel/mattock/mattock = MH.assemble_work_tool(component_handle(H, "wood"), H)
 	component_check(mattock && abs(mattock.usespeed - 2.5) < 0.001, "mattock handle used shovel speeds")
 	qdel(mattock)
-	// Stone heads for the Stone Age.
+	// Stone heads for the Stone Age: lashed on with a binding (Val 2026-12-06).
 	for (var/stone_head in list(/obj/item/weapon/material/part/axehead/hatchet, /obj/item/weapon/material/part/pickaxe, /obj/item/weapon/material/part/hoe, /obj/item/weapon/material/part/hammer))
 		component_check(!tool_head_refusal(stone_head, "stone"), "stone [stone_head] refused")
 		var/obj/item/weapon/material/part/S = new stone_head(T, "stone")
+		var/obj/item/weapon/material/handle/unbound = component_handle(H)
+		component_check(!S.assemble_work_tool(unbound, H) && S.loc && unbound.loc == H, "stone [stone_head] fitted without a binding")
+		qdel(unbound)
+		var/obj/item/stack/material/rope/cord = new(H, 2, FALSE)
 		var/obj/item/stone_tool = S.assemble_work_tool(component_handle(H), H)
-		component_check(stone_tool && tool_material_name(stone_tool) == "stone", "stone [stone_head] made no stone tool")
+		component_check(stone_tool && tool_material_name(stone_tool) == "stone" && cord.amount == 1, "stone [stone_head] made no stone tool or kept its binding")
+		component_check(stone_tool && stone_tool.type == primitive_tool_type(S.result, "stone"), "stone [stone_head] made [stone_tool ? stone_tool.type : "nothing"]")
 		qdel(stone_tool)
-	component_check(recipe_needs_crafting_handle("stone hatchet") && !recipe_needs_crafting_handle("stone hatchet head") && !recipe_needs_crafting_handle("stone pickaxe head"), "stone heads must not need a handle")
+		qdel(cord)
+	component_check(primitive_tool_type(/obj/item/weapon/material/pickaxe, "stone") == /obj/item/weapon/material/pickaxe/stone && primitive_tool_type(/obj/item/weapon/material/hatchet, "sandstone") == /obj/item/weapon/material/hatchet/tribal, "stone heads make the stone-age tools")
+	// Bone heads make the bone tools; sinew lashes them as well as rope.
+	for (var/bone_head in list(/obj/item/weapon/material/part/pickaxe, /obj/item/weapon/material/part/shovel, /obj/item/weapon/material/part/axehead/hatchet))
+		var/obj/item/weapon/material/part/BH = new bone_head(T, "bone")
+		var/obj/item/stack/sinew/tendon = new(H, 1, FALSE)
+		var/obj/item/bone_tool = BH.assemble_work_tool(component_handle(H), H)
+		component_check(bone_tool && bone_tool.type == primitive_tool_type(BH.result, "bone") && bone_tool.type != BH.result && QDELETED(tendon), "bone [bone_head] made [bone_tool ? bone_tool.type : "nothing"]")
+		qdel(bone_tool)
+	// Crude grass twine holds a head loosely: half the durability.
+	var/obj/item/weapon/material/part/pickaxe/strong_head = new(T, "stone")
+	var/obj/item/stack/material/rope/strong_cord = new(H, 1, FALSE)
+	var/obj/item/weapon/material/pickaxe/strong = strong_head.assemble_work_tool(component_handle(H), H)
+	var/obj/item/weapon/material/part/pickaxe/weak_head = new(T, "stone")
+	var/obj/item/stack/crude_twine/twine = new(H, 1, FALSE)
+	var/obj/item/weapon/material/pickaxe/weak = weak_head.assemble_work_tool(component_handle(H), H)
+	component_check(strong && weak && QDELETED(strong_cord) && QDELETED(twine) && weak.maxhealth == max(1, round(strong.maxhealth * 0.5)), "twine binding did not halve durability", strong && weak ? list("rope"=strong.maxhealth,"twine"=weak.maxhealth) : null)
+	qdel(strong)
+	qdel(weak)
+	// A metal head needs no binding.
+	var/obj/item/weapon/material/part/pickaxe/metal_head = new(T, "iron")
+	var/obj/item/metal_tool = metal_head.assemble_work_tool(component_handle(H), H)
+	component_check(metal_tool && metal_tool.type == /obj/item/weapon/material/pickaxe, "iron head needed a binding")
+	qdel(metal_tool)
+	component_check(recipe_needs_crafting_handle("stone hatchet") && !recipe_needs_crafting_handle("stone hatchet head") && !recipe_needs_crafting_handle("stone pickaxe head") && !recipe_needs_crafting_handle("bone shovel head") && !recipe_needs_crafting_handle("stone adze blade"), "stone heads must not need a handle")
 	// A plain tool refuses a metal that cannot do its job; the head is kept.
 	for (var/metal in list("gold", "lead", "tin"))
 		if (!tool_head_refusal(/obj/item/weapon/material/part/hoe, metal))
@@ -104,19 +133,25 @@
 		qdel(soft)
 		qdel(keep)
 	component_check(!tool_head_refusal(/obj/item/weapon/material/part/mattock, "gold"), "material tool head refused a metal")
-	// The tool assembly workbench makes all nine tools.
+	// The tool assembly workbench makes all ten tools. The adze blade is
+	// stone and is lashed on with the assembler's binding.
 	var/obj/structure/component_workbench/W = new(T)
 	W.assembly_time = 1
-	component_check(W.tool_recipes().len == 9, "tool bench recipes: [W.tool_recipes().len]")
+	component_check(W.tool_recipes().len == 10, "tool bench recipes: [W.tool_recipes().len]")
 	for (var/choice in W.tool_recipes())
 		component_check(W.select_recipe(H, choice), "bench refused recipe [choice]")
 		var/head_type = work_tool_head_parts()[W.tool_recipes()[choice]]
-		var/obj/item/weapon/material/part/P = new head_type(H, "iron")
+		var/head_material = choice == "Adze" ? "stone" : "iron"
+		var/obj/item/weapon/material/part/P = new head_type(H, head_material)
 		H.r_hand = P
 		var/obj/item/weapon/material/handle/B = component_handle(H)
 		component_check(W.insert(P, H) && W.insert(B, H), "bench staging [choice]")
+		var/obj/item/stack/material/rope/bench_cord = null
+		if (choice == "Adze")
+			component_check(!W.assemble(H) && P.loc == W && B.loc == W, "bench lashed an adze without a binding")
+			bench_cord = new(H, 1, FALSE)
 		var/obj/item/M = W.assemble(H)
-		component_check(M && M.type == W.tool_recipes()[choice] && M.loc == W, "bench assembly [choice]")
+		component_check(M && M.type == W.tool_recipes()[choice] && M.loc == W && (!bench_cord || QDELETED(bench_cord)), "bench assembly [choice]")
 		W.retrieve(H)
 		qdel(M)
 	// Rehafting: a worn, high-quality steel pickaxe gets a reinforced handle.
@@ -156,9 +191,17 @@
 	H.r_hand = hoe
 	component_check(!W.rehaftable(hoe) && !W.insert(hoe, H), "hoe accepted for rehafting")
 	W.select_recipe(H, "Pickaxe")
-	var/obj/item/weapon/material/pickaxe/stone/variant = new(H)
+	var/obj/item/weapon/material/pickaxe/jackhammer/variant = new(H)
 	H.r_hand = variant
-	component_check(!W.rehaftable(variant), "stone pickaxe variant accepted for rehafting")
+	component_check(!W.rehaftable(variant), "jackhammer variant accepted for rehafting")
 	qdel(hoe)
 	qdel(variant)
+	// A stone-age variant is rehafted into its own head.
+	var/obj/item/weapon/material/pickaxe/stone/stone_pick = new(H)
+	H.r_hand = stone_pick
+	component_check(W.rehaftable(stone_pick) && W.insert(stone_pick, H), "stone pickaxe refused for rehafting")
+	var/obj/item/weapon/material/part/pickaxe/stone_pick_head = W.take_apart(H)
+	component_check(stone_pick_head && stone_pick_head.material.name == "stone" && QDELETED(stone_pick), "stone pickaxe rehaft lost its head")
+	W.retrieve(H)
+	qdel(stone_pick_head)
 	qdel(W)

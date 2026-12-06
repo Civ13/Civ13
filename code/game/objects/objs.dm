@@ -75,9 +75,11 @@
 	if (faith_credit_by)
 		faith_credit_take_back() // faith_houses.dm
 	if (powersource)
+		var/obj/structure/cable/C = powersource
 		powersource.update_power(-powerneeded, 1, src)
 		powersource.connections -= src
 		powersource = null
+		C.update_power_leads()
 	processing_objects -= src
 	return ..()
 

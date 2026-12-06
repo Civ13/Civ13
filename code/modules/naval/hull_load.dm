@@ -60,6 +60,14 @@
 /obj/structure/engine/hull_load()
 	return 1
 
+// An internal engine by its size: the slipway's 2000 cc engine weighs a tile.
+/obj/structure/engine/internal/hull_load()
+	return engine_hull_load(enginesize)
+
+// A barrel or fuel tank and the liquid in it.
+/obj/item/weapon/reagent_containers/glass/barrel/hull_load()
+	return ..() + (reagents ? liquid_hull_load(reagents.total_volume) : 0)
+
 /obj/structure/vehicleparts/movement/sail/hull_load()
 	return 0.5
 
