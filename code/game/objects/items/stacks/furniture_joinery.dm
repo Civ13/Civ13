@@ -47,6 +47,27 @@ var/global/list/furniture_joinery_specs
 			return wood
 	return stock
 
+// Upgrades build on a finished piece (a stool becomes a chair): spec
+// "base_type" names it. Only the plain piece, unpadded and not mid-work.
+/// Returns TRUE when B is a usable base piece for spec, lying on site (or anywhere when site is null).
+/proc/furniture_joinery_base_ok(obj/item/B, list/spec, turf/site)
+	if (!spec || !spec["base_type"] || QDELETED(B) || B.woodwork_owner || B.type != text2path(spec["base_type"]))
+		return FALSE
+	if (site && B.loc != site)
+		return FALSE
+	if (istype(B, /obj/item/weapon/stool))
+		var/obj/item/weapon/stool/S = B
+		if (S.padding_material)
+			return FALSE
+	return isnull(B.health) || B.health > 0
+
+/// Returns the crafting-window note for spec's base piece, or "" when it has none.
+/proc/furniture_joinery_base_note(list/spec)
+	if (!spec || !spec["base_type"])
+		return ""
+	var/obj/base_type = text2path(spec["base_type"])
+	return base_type ? " + 1 [initial(base_type.name)] (unpadded) at your feet" : ""
+
 /// Returns TRUE when I is a working tool that fits the joinery role for stock.
 /proc/furniture_joinery_tool(obj/item/I, role, material/stock)
 	if (QDELETED(I) || I.woodwork_owner || (!isnull(I.health) && I.health <= 0))
@@ -64,6 +85,7 @@ var/global/list/furniture_joinery_specs
 	var/mob/living/human/actor
 	var/obj/item/stack/stock
 	var/obj/item/stack/component
+	var/obj/item/base
 	var/datum/stack_recipe/recipe
 	var/atom/stock_loc
 	var/turf/site
@@ -82,6 +104,15 @@ var/global/list/furniture_joinery_specs
 		return
 	if (spec["component_type"])
 		component = H.l_hand == S ? H.r_hand : H.l_hand
+	if (spec["base_type"])
+		// At most 32 movable atoms at the actor's feet, as for tools.
+		var/scanned = 0
+		for (var/obj/item/B in site)
+			if (++scanned > 32)
+				break
+			if (furniture_joinery_base_ok(B, spec, site))
+				base = B
+				break
 	for (var/role in spec["tools"])
 		for (var/slot in (list(slot_l_hand, slot_r_hand) + slot_equipment_priority))
 			var/obj/item/I = H.get_equipped_item(slot)
@@ -124,6 +155,8 @@ var/global/list/furniture_joinery_specs
 		var/obj/item/I = tools[role]
 		if (!furniture_joinery_available(actor, I) || !furniture_joinery_tool(I, role, stock.get_material()))
 			return FALSE
+	if (spec["base_type"] && !furniture_joinery_base_ok(base, spec, site))
+		return FALSE
 	if (spec["component_type"])
 		if (!furniture_joinery_equipped(actor, component) || !actor.item_is_in_hands(component) || component.type != text2path(spec["component_type"]) || component.woodwork_owner || !component.can_use(spec["component_cost"]))
 			return FALSE
@@ -136,6 +169,10 @@ var/global/list/furniture_joinery_specs
 		if (component.amount == spec["component_cost"])
 			actor.remove_from_mob(component)
 		component.use(spec["component_cost"])
+	// The base piece is built into the result.
+	if (base)
+		qdel(base)
+		base = null
 	var/obj/item/weapon/material/blade = tools["shaping"]
 	if (istype(blade))
 		blade.apply_wear(0.25, WEAR_WORK)
