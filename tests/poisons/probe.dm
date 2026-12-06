@@ -63,6 +63,7 @@ var/poison_runtime_error = FALSE
 		poison_steep_checks()
 		poison_plant_checks()
 		poison_crop_checks()
+		poison_keeping_checks()
 		poison_coating_checks()
 		poison_food_checks()
 		poison_treatment_checks()
@@ -238,6 +239,62 @@ var/poison_runtime_error = FALSE
 				clean = FALSE
 	poison_check(clean, "wild bushes never drop poison seeds")
 	qdel(W)
+	qdel(H)
+
+// Kept snakes and poison frogs (venom_keeping.dm).
+/proc/poison_keeping_checks()
+	var/mob/living/human/poison_probe/H = new(locate(15, 3, 1))
+	var/obj/item/weapon/snake_hook/K = new(locate(15, 3, 1))
+	var/obj/structure/snake_box/X = new(locate(16, 3, 1))
+	var/obj/item/weapon/reagent_containers/glass/beaker/B = new(locate(15, 3, 1))
+	K.held_type = /mob/living/simple_animal/hostile/poison/snake/cobra
+	K.update_icon()
+	poison_check(K.icon_state == "snake_hook_cobra" && (K.icon_state in icon_states(K.icon)), "a hooked cobra shows on the hook")
+	poison_check(X.box_snake(K, H) && X.snakes == 1 && !K.held_type && K.icon_state == "snake_hook" && X.icon_state == "snake_box_snakes", "a hooked snake is lowered into the box")
+	K.held_type = /mob/living/simple_animal/hostile/poison/snake
+	poison_check(!X.box_snake(K, H) && X.snakes == 1, "one kind of snake to a box")
+	K.held_type = /mob/living/simple_animal/hostile/poison/snake/cobra
+	X.box_snake(K, H)
+	var/obj/item/weapon/reagent_containers/food/snacks/meat/M = new(locate(15, 3, 1))
+	poison_check(snake_feed_ok(M), "raw meat feeds snakes")
+	X.feed = 4
+	X.snake_cycle(X.cycle_epoch)
+	poison_check(X.venom == 10 && X.feed == 3, "two fed snakes make 10 units of venom in a cycle ([X.venom], feed [X.feed])")
+	poison_check(!X.milk(B, H) && !B.reagents.total_volume, "an unverified account cannot milk kept snakes")
+	X.feed = 0
+	for (var/i = 1, i <= 6, i++)
+		X.snake_cycle(X.cycle_epoch)
+	poison_check(X.snakes == 1 && X.snake_type, "a snake dies after three hungry hours")
+	var/bred = FALSE
+	X.snakes = 2
+	for (var/i = 1, i <= 80 && !bred, i++)
+		X.feed = 12
+		X.snake_cycle(X.cycle_epoch)
+		bred = X.snakes > 2
+	poison_check(bred, "fed snakes breed")
+	var/obj/structure/frog_terrarium/T = new(locate(18, 3, 1))
+	poison_check(T.icon_state == "terrarium" && (T.icon_state in icon_states(T.icon)), "a new terrarium is dry")
+	var/obj/item/weapon/reagent_containers/glass/beaker/W = new(locate(15, 3, 1))
+	W.reagents.add_reagent("water", 30)
+	poison_check(T.pour_water(W, H) && T.water == 20 && W.reagents.get_reagent_amount("water") == 10 && T.icon_state == "terrarium_wet", "water poured into a terrarium")
+	T.frogs = 2
+	T.frog_cycle(T.cycle_epoch)
+	poison_check(T.poison == 4 && T.water == 18, "two watered frogs sweat 4 units of poison ([T.poison])")
+	poison_check(!T.wipe(B, H) && !B.reagents.total_volume, "an unverified account cannot wipe kept frogs")
+	T.water = 0
+	for (var/i = 1, i <= 3, i++)
+		T.frog_cycle(T.cycle_epoch)
+	poison_check(T.frogs == 1, "a frog dies after half an hour dry")
+	bred = FALSE
+	T.frogs = 2
+	for (var/i = 1, i <= 200 && !bred, i++)
+		T.water = 60
+		T.frog_cycle(T.cycle_epoch)
+		bred = T.frogs > 2
+	poison_check(bred, "watered frogs breed")
+	qdel(T)
+	qdel(X)
+	qdel(K)
 	qdel(H)
 
 // The probe body only measures damage; it never dies or draws a HUD.

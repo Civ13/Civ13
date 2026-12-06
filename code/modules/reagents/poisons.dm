@@ -410,6 +410,8 @@
 /mob/living/simple_animal/hostile/poison/snake/var/venom_milked = FALSE
 
 /mob/living/simple_animal/hostile/poison/snake/attackby(obj/item/O, mob/user)
+	if (snake_hook_click(O, user)) // venom_keeping.dm: a snake hook lifts a live snake
+		return TRUE
 	if (istype(O, /obj/item/weapon/reagent_containers) && O.is_open_container() && user.a_intent == I_HELP && venomous())
 		milk_venom(O, user)
 		return TRUE

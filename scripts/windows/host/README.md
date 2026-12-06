@@ -153,5 +153,5 @@ The pin is released after the run; future automatic updates continue to use
 the mainland's running build as their ceiling. To advance to the latest
 configured commit, include the mainland in **Save, update and restart**,
 or use **Run daily maintenance now**. If it is unavailable, other regions
-keep their installed builds. Gateway is still skipped by bulk actions;
+keep their installed builds. Bulk updates and handovers include the Gateway, which restarts in place on its own port;
 an explicitly requested Gateway update cannot go past the mainland either.

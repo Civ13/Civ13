@@ -58,7 +58,7 @@ class FakeHost:
         self.counting = False
         self.cancel_countdown = False
 
-    def holds_its_port(self):
+    def is_gateway(self):
         return self.gateway
 
     def built_revision(self):
@@ -67,9 +67,7 @@ class FakeHost:
     def staged_revision(self):
         return self.staged
 
-    def request_stage(self, urgent=False, allow_gateway=False):
-        if self.gateway and not allow_gateway:
-            raise shard_group.Refused(shard_group.GATEWAY_PINNED)
+    def request_stage(self, urgent=False):
         self.stage_requests += 1
         if not self.stage_fails:
             self.staged = NEW

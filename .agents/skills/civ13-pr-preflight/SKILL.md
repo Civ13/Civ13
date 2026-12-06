@@ -86,6 +86,14 @@ The same command keeps the CI digest's trigger list
 On a merge conflict in either file, never hand-merge JSON. Take either side,
 then rerun the command above on the merged tree and commit the result.
 
+It also fails when a recipe's Atlas conditions no longer fit the in-game
+Help's 500-character recipe context ("Help recipe context: TOO LONG"). Help
+then drops the recipe's research and era gates, which is what
+`tests/player_help/test_recipe_context.py` (run in the `sawmill` suite)
+guards. Shorten the Atlas note text in `scripts/build-crafting-atlas.py`;
+never raise the limit. Rerun this command after every master merge, even
+when you skip the full preflight for a quick merge.
+
 ## 3b. Keep the lint ratchets flat
 
 ```bash

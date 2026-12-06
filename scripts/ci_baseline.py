@@ -2146,6 +2146,10 @@ SUITES = {
         'paths': ('tests/fat_lights/',), 'shared_paths': (
             'code/modules/1713/fat_lights.dm', 'code/modules/1713/light_fuel.dm', 'code/modules/1713/lantern.dm',
             'code/modules/1713/animal_harvest.dm', 'icons/obj/fat_lights.dmi', 'tests/sprites/create_fat_lights.py')},
+    # Rendering animal fat: the rendering kettle, tallow candles and tallow soap (native probe tests/fat_rendering/probe.dm).
+    'fat_rendering': {'files': ('tests/fat_rendering/test_source.py',),
+        'paths': ('tests/fat_rendering/',), 'shared_paths': (
+            'code/modules/1713/rendering_kettle.dm', 'code/game/objects/items/weapons/candle.dm')},
     # Clay tablets, board games and the ice house: source contracts (native probe tests/small_ancient/probe.dm).
     'small_ancient': {'files': ('tests/small_ancient/test_source.py',),
         'paths': ('tests/small_ancient/',), 'shared_paths': (
@@ -3149,6 +3153,9 @@ SUITES = {
         'tests/mercury_crafts/', 'code/modules/1713/mercury_crafts.dm', 'docs/mercury_crafts.md',
         'icons/obj/mercury_crafts.dmi', 'icons/mob/mercury_crafts.dmi',
         'tests/sprites/create_mercury_crafts.py')},
+    # Preflight's Help context check (scripts/agent_preflight.py generated).
+    'agent_preflight_help_context': {'files': ('tests/agent_preflight/test_help_context.py',),
+        'paths': ('tests/agent_preflight/',)},
     'late_mining': {'files': ('tests/late_mining/test_contract.py',), 'paths': (
         'tests/late_mining/', 'code/modules/1713/late_mining.dm', 'docs/late_mining.md',
         'icons/obj/late_mining.dmi', 'tests/sprites/create_late_mining.py')},
