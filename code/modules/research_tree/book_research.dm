@@ -815,7 +815,7 @@
 		return FALSE
 	var/obj/item/weapon/paper/sheet = H.ready_blank_sheet()
 	if (!blank_writing_sheet(sheet))
-		to_chat(H, SPAN_WARNING("Hold a blank sheet of paper or parchment to copy onto."))
+		to_chat(H, SPAN_WARNING("Hold a blank sheet of paper or parchment, loose or in a bundle, to copy onto."))
 		return FALSE
 	if (H.stats["stamina"][1] < BOOK_WRITE_STAMINA(N.era_tier))
 		to_chat(H, SPAN_WARNING("You are too tired to copy a chapter now."))
@@ -830,7 +830,7 @@
 	dest.page_busy = TRUE
 	var/done = do_reading(H, time, src)
 	dest.page_busy = FALSE
-	if (!done || QDELETED(src) || source.loc != src || dest.loc != src || !recipe_held(H, sheet) || !recipe_held(H, pen))
+	if (!done || QDELETED(src) || source.loc != src || dest.loc != src || !writing_sheet_held(H, sheet) || !recipe_held(H, pen))
 		return FALSE
 	if (!copy_chapter_commit(H, source, dest, node_id, sheet))
 		to_chat(H, SPAN_WARNING("You couldn't finish the copy."))
@@ -849,9 +849,7 @@
 	if (H.stats["stamina"][1] < cost)
 		return FALSE
 	H.stats["stamina"][1] -= cost
-	if (sheet.loc == H)
-		H.remove_from_mob(sheet)
-	qdel(sheet)
+	spend_writing_sheet(H, sheet)
 	return dest.add_research_chapter(node_id, FALSE, H)
 
 // Study any chapter from the books on the bench without picking them up.

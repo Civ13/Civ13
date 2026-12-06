@@ -374,6 +374,19 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		var/obj/item/weapon/paper/taken = H.ready_blank_sheet()
 		interface_check(blank_writing_sheet(taken) && recipe_held(H, taken) && held.pages.len == 2, "a writer with a free hand takes a sheet off a held bundle")
 		H.empty_hands()
+		// Pen in one hand, bundle in the other: the chapter goes on the top sheet.
+		var/obj/item/weapon/paper_bundle/writing_stack = new(H)
+		for(var/i = 1, i <= 3, i++)
+			var/obj/item/weapon/paper/S = new(writing_stack)
+			writing_stack.pages += S
+		H.hold(pencil)
+		H.hold(writing_stack)
+		var/obj/item/weapon/paper/clipped = H.ready_blank_sheet()
+		interface_check(clipped?.loc == writing_stack && writing_sheet_held(H, clipped) && !blank.research_book_write_hands_problem(H), "a pen and a held paper bundle are ready to write")
+		H.stats["stamina"][1] = 100
+		H.learn_recipe_node(extra[2])
+		interface_check(blank.write_research_chapter(H, pencil, extra[2]) && blank.has_research_chapter(extra[2]) && writing_stack.pages.len == 2 && QDELETED(clipped), "a chapter is written on a sheet straight off a held bundle")
+		H.empty_hands()
 		map.ordinal_age = fixture_age
 
 		// Screen data for cloud previews of the two windows.
