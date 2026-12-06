@@ -24,7 +24,50 @@ a mill race), windmill 1/2/3 in light/moderate/strong wind. Draw
 potter's wheel, mason's saw, cement mixer, shear legs and cranes, wire bench,
 drill press, hand pump and hydraulic monitor; 2 for the trip hammer, rolling
 mill, stone crusher, water stamp mill and blast furnace. A caller that draws
-nothing itself (a lift turf) counts as 1.
+nothing itself (a lift turf) counts as 1. Players see strength and draw as
+power, half a kilowatt a unit (`MECHANICAL_KW_PER_STRENGTH`).
+
+## Torque
+
+Figures shared across files live in `code/__defines/mechanical_power.dm`.
+Every turning mover also gives the drive torque (`current_torque()`, Nm;
+`drive_torque`, or 800 Nm a unit of strength when unset), and every driven
+structure needs a minimum torque before it turns at all
+(`drive_min_torque()`: `drive_torque_min`, or 400 Nm a unit of draw when
+unset). `mechanical_drive_load()` sums the turning movers' torque, caps it at
+the weakest transmission part's `max_torque` (the run slips past that), then
+walks the drive outwards from the movers (`mechanical_drive_order()`): each
+driven structure in reach takes its minimum torque while enough is left, and
+one that cannot get it stalls, draws no power and gets a factor of 1. The
+result is a list indexed by the `DRIVE_LOAD_*` defines. Movers, shaft parts
+and every driven structure (through `/obj/examine`) show the drive's torque,
+power, slipping and stalls (`mechanical_drive_report()`).
+
+| Mover | Torque |
+| --- | --- |
+| Treadwheel | 600 |
+| Counterweight drum | 500 |
+| Horse gin | 1,600 |
+| Mill wheel | 2,000 x `water_head()` (0.75 low water to 1.5 flood), +800 on a mill race; strength scales the same way |
+| Windmill | 500 / 1,000 / 1,800 in light, moderate, strong or gale; a brake by hand or a lever's cord; sails wear twice as fast turning in a gale |
+| Stationary steam engine | 6,000 |
+
+| Driven structure | Minimum torque |
+| --- | --- |
+| Potter's wheel, cam drum | 100 |
+| Hand pump | 150 |
+| Mason's saw, wire bench | 200 |
+| Drill press, bellows, Archimedes screw | 300 |
+| Shear legs and cranes, lift turfs | 400 |
+| Cement mixer, hydraulic monitor, hopper machines | 500 |
+| Blast furnace | 600 |
+| Trip hammer, water stamp mill | 900 |
+| Threshing machine | 1,000 |
+| Stone crusher | 1,200 |
+| Rolling mill | 1,500 |
+
+Shaft ratings (`max_torque`): wooden line shaft, clutch and gear box 2,500;
+rope drive 4,000; iron line shaft 12,000.
 
 ## Transmission
 

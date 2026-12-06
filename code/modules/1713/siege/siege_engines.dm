@@ -480,6 +480,8 @@
 		return
 	if (busy)
 		return
+	if (!machine_hand_work(src, user)) // machine_upkeep.dm
+		return
 	var/raise = FALSE
 	var/obj/structure/castle_gate/first = G[1]
 	if (istype(first))

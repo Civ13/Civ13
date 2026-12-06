@@ -121,6 +121,7 @@
 	capacity = 40
 	batch = 5
 	drive_draw = 3
+	drive_torque_min = 1000
 
 /obj/structure/workshop_machine/hopper/threshing_machine/feed_words()
 	return "sheaves"
