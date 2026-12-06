@@ -68,7 +68,9 @@ Every crew seat puts up a small instrument panel in the top right corner
 of the screen, next to the driving buttons. It goes away when you get up
 or are knocked out.
 
-  - **Driver** (also in cars, trucks and APCs): a fuel gauge, the hull
+  - **Driver** (also in cars, trucks and APCs): a fuel gauge (click it
+    to read the fuel left, what the engine burns and how far the fuel
+    takes you), the hull
     seen from above with each side's armour (green, amber, red, or
     black and cracked when breached) and any broken track, and the
     engine lamp with your gear. Warnings underneath tell you about a
