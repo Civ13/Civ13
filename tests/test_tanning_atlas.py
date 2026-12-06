@@ -43,7 +43,7 @@ class TanningAtlasTests(unittest.TestCase):
             'Tan a dry hide into leather': ([('/material/dryhide', '1'), ('tannin', '5')], [('/material/leather', '1')]),
             'Cut a dry hide into parchment': ([('/material/dryhide', '1')], [(tanning.PARCHMENT, '4')]),
             'Extract bark tannin': ([('/obj/item/stack/bark', '1'), ('water', '10')], [('tannin', '10')]),
-            'Cut logs with a hatchet for bark': ([('/material/wood', '2')], [('/material/wood/soft', '1'), ('/obj/item/stack/bark', '2')]),
+            'Cut logs with a hatchet for bark': ([('/material/wood', '1')], [('/material/wood/soft', '2'), ('/obj/item/stack/bark', '1')]),
             'Cut logs with a saw for bark': ([('/material/wood', '1')], [('/material/wood/soft', '4'), ('/obj/item/stack/bark', '1')]),
         }
         for name, pair in expected.items():
@@ -170,7 +170,7 @@ class TanningAtlasTests(unittest.TestCase):
         files = {p: (ROOT/p).read_text(encoding='utf-8') for p in paths}
         controls = [(tanning.LEATHER, '"water", 10', '"water", 100'),
                     (tanning.RACK, 'input1 = null', 'input1 = /obj/item/stack/material/lead'),
-                    (tanning.LOGS, 'hatchet ? 2 : 1', 'hatchet ? 20 : 1'),
+                    (tanning.LOGS, 'hatchet ? 2 : 4', 'hatchet ? 20 : 4'),
                     (tanning.HARVEST, 'return 1', 'return 3'),
                     (tanning.PAGES, 'i <= 4', 'i <= 8')]
         for path, old, new in controls:
