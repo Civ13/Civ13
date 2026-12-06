@@ -1498,6 +1498,12 @@ SUITES = {
         'shared_paths': ('code/modules/1713/weapons/guns/bow.dm', 'code/modules/research_tree/research_node.dm',
                          'config/crafting/material_recipes_global.txt', 'civ13.dme',
                          'icons/mob/items/lefthand_guns.dmi', 'icons/mob/items/righthand_guns.dmi')},
+    # Joiner's bench: pegged furniture from config/crafting/furniture_joinery.json.
+    'joiner': {'files': ('tests/joiner/test_joiner.py',),
+        'paths': ('tests/joiner/', 'code/game/objects/structures/blacksmithing/joiner.dm',
+                  'tests/sprites/create_assembly_benches.py', 'icons/obj/assembly_benches.dmi'),
+        'shared_paths': ('config/crafting/furniture_joinery.json', 'code/modules/research_tree/research_node.dm',
+                         'config/crafting/material_recipes_global.txt', 'scripts/build-crafting-atlas.py', 'civ13.dme')},
     # Armourer's bench: fit armour to its wearer and rebuild worn armour.
     'armourer': {'files': ('tests/armourer/test_armourer.py',),
         'paths': ('tests/armourer/', 'code/game/objects/structures/blacksmithing/armourer.dm',

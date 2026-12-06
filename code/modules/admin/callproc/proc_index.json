@@ -16297,6 +16297,7 @@
 ":jewellery_metals": ["", "Returns the list of metals jewellery can be made from."],
 ":job2mobtype": ["rank", "Returns the mob type created for the job titled rank, or null when no such job exists."],
 ":join_neighbours": ["atom/A, adjusts, base_state, update_self, update_others", "Joins an adjusting object to matching neighbours: with update_self its icon_state becomes base_state plus the joined directions, and with update_others each matching neighbour rejoins too. Shared by covers, the Japanese barricade and the Abashiri and medieval windows."],
+":joiner_bench_label": ["title", "Returns the bench name of a furniture joinery recipe title."],
 ":justice_binding_tick": ["", "Periodic update of court sentences such as exile and outlawry."],
 ":justice_binds": ["court, turf/T", "Returns TRUE when court has jurisdiction over T."],
 ":justice_books": ["", "Returns the two law books, criminal and civil."],
