@@ -81,7 +81,9 @@
 	var/weight = faith_worship_weight(attendees)
 	attendees += src
 	for (var/mob/living/human/M in attendees)
-		M.faith_uplift()
+		if (M.faith_uplift())
+			divine_trial_note(M, "worship", 1, A) // divine_trials.dm
+			divine_trial_note(M, "pilgrimage", 1, A)
 		M.faith_sanct_note_worship() // faith_sanctity.dm
 		M.faith_penance_worship(attendees.len)
 	log_game("[key_name(src)] held a worship session of [religion] at [A.x],[A.y],[A.z] with [attendees.len - 1] attendee\s (weight [weight]).")

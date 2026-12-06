@@ -16,6 +16,7 @@ A row of tabs sits along the top of the chat window:
 | **OOC** | OOC, LOOC, lobby chat and admin PMs. |
 | **Dead** | Dead chat, for ghosts and the dead. |
 | **Admin** | Admin messages and logs. Only shows up for staff, once there is something to show. |
+| **Flavor** | Room descriptions you see when you walk into a described room (see [Describing Rooms](Guide_to_Room_Descriptions.md)). Shows up once there is something to show. |
 
 Click a tab to switch to it. A tab you are not looking at shows a small
 number for the new lines it has, and the number clears when you open the

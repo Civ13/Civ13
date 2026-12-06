@@ -49,5 +49,7 @@
   "avatar_cost": 300,
   "avatar_hours": 1,
   "avatar_slain_bar_hours": 24,
-  "defiler_mark_days": 14
+  "defiler_mark_days": 14,
+  "trials_open": 3,
+  "trial_days": 14
 }

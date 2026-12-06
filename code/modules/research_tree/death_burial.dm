@@ -208,6 +208,7 @@
 		log_game("[key_name(user)] performed the burial rite for [account] at ([x],[y],[z]) before [mourners] mourner\s.")
 	if (.)
 		visible_message(SPAN_NOTICE("[user] completes the burial rite over \the [src]."))
+		divine_trial_note(user, "burial", ., src) // divine_trials.dm
 
 /obj/structure/religious/grave/proc/burial_marked_over()
 	if (mound_raised)
