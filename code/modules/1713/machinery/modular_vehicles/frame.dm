@@ -77,15 +77,19 @@
 
 /// Returns the weight of this frame including the objects on its turf.
 // Each object weighs what vehicle_carried_weight() says (vehicle_weights.dm):
-// an engine by its size, a tank with its fuel, a turret with its guns.
+// an engine by its size, a tank with its fuel, a turret with its guns. A
+// vehicle moving by pixels (vehicle_offset.dm) overlaps the next tile, and a
+// turf lists whatever overlaps it: only what is filed on this tile counts, so
+// nothing is weighed twice mid-step.
 /obj/structure/vehicleparts/frame/proc/total_weight()
 	var/tmpsum = 10 + stores_weight()
 	for (var/obj/O in loc)
-		if (istype(O, /obj/structure/rails))
+		if (O.loc != loc || istype(O, /obj/structure/rails))
 			continue
 		tmpsum += O.vehicle_carried_weight()
 	for(var/mob/living/L in loc)
-		tmpsum += L.mob_size*2
+		if (L.loc == loc)
+			tmpsum += L.mob_size*2
 	return tmpsum
 
 /obj/structure/vehicleparts/frame/examine(mob/user)
