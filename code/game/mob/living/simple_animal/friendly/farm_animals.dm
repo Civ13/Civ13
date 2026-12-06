@@ -950,10 +950,11 @@
 
 // Picks the body sprites, then lets the base proc show icon_dead on a corpse.
 /mob/living/simple_animal/sheep/update_icons()
-	if (sheared)
-		icon_living = "[adult_sheep_state()]_sheared"
-	else if (lamb)
+	// There is no separate shorn lamb sprite. Keep showing its age until it grows up.
+	if (lamb)
 		icon_living = "sheep_lamb"
+	else if (sheared)
+		icon_living = "[adult_sheep_state()]_sheared"
 	else
 		icon_living = adult_sheep_state()
 	icon_dead = "[icon_living]_dead"
@@ -998,10 +999,8 @@
 				if (stat == DEAD) // a corpse keeps its sprite
 					return
 				lamb = FALSE
-				icon_state = "sheep_ram"
-				icon_living = "sheep_ram"
-				icon_dead = "sheep_ram_dead"
 				mob_size = MOB_MEDIUM
+				update_icons()
 /mob/living/simple_animal/sheep/female/New()
 	udder = new(50)
 	udder.my_atom = src
@@ -1018,13 +1017,14 @@
 				if (stat == DEAD) // a corpse keeps its sprite
 					return
 				lamb = FALSE
-				icon_state = "sheep_ewe"
-				icon_living = "sheep_ewe"
-				icon_dead = "sheep_ewe_dead"
 				mob_size = MOB_MEDIUM
+				update_icons()
 
 /mob/living/simple_animal/sheep/after_load()
 	. = ..()
+	// Refresh stale sprites from saved age and fleece without changing corpses.
+	if (stat != DEAD)
+		update_icons()
 	// Saved sheep keep their fleece state; timers are rebuilt after restoration.
 	regrowth()
 
