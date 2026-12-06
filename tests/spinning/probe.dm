@@ -53,6 +53,7 @@ var/spin_p_runtime_error = FALSE
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		spin_p_checks()
 		spin_p_anchor_check()
+		spin_p_gin_anchor_check()
 	catch(var/exception/e)
 		spin_p_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = spin_p_checks_run, "failures" = spin_p_failures, "runtime_error" = spin_p_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -157,4 +158,47 @@ var/spin_p_runtime_error = FALSE
 	var/was_anchored = wheel.anchored
 	wrench.resolve_attackby(wheel, helper)
 	spin_p_check(was_anchored && !wheel.anchored, "the completed wheel stays fastened until the next wrench click")
+	agent_characters -= helper
+
+/proc/spin_p_gin_anchor_check()
+	var/obj/structure/cotton_gin/gin = new(locate(22, 22, 1))
+	var/mob/living/human/operator = new(locate(22, 21, 1))
+	var/mob/living/human/helper = new(locate(21, 22, 1))
+	operator.hand = 0
+	helper.hand = 0
+	var/obj/item/stack/material/cotton/cotton = new(null, 5, FALSE)
+	var/obj/item/weapon/wrench/wrench = new
+	spin_p_check(operator.put_in_r_hand(cotton) && helper.put_in_r_hand(wrench), "gin operator and helper hold their input and tool")
+	var/datum/agent_character/capture = new
+	capture.body = helper
+	agent_characters[helper] = capture
+
+	spawn(0)
+		cotton.resolve_attackby(gin, operator)
+	sleep(2)
+	spin_p_check(gin.busy && gin.anchored, "the cotton click starts a batch on the fastened gin")
+	wrench.resolve_attackby(gin, helper)
+	spin_p_check(gin.busy && gin.anchored, "a second player's wrench cannot unfasten the running gin")
+	var/refused = FALSE
+	for (var/list/message in capture.messages)
+		if (findtext(message["text"], "already cranking"))
+			refused = TRUE
+	spin_p_check(refused, "the wrench user is told the gin is already in use")
+
+	var/deadline = world.time + 150
+	while (gin.busy && world.time < deadline)
+		sleep(1)
+	var/lint_amount = 0
+	var/seed_amount = 0
+	var/turf/feet = get_turf(operator)
+	for (var/obj/item/stack/ginned_cotton/lint in operator.contents + feet.contents)
+		if (!QDELETED(lint))
+			lint_amount += lint.amount
+	for (var/obj/item/stack/farming/seeds/cotton/seed in feet)
+		if (!QDELETED(seed))
+			seed_amount += seed.amount
+	spin_p_check(!gin.busy && QDELETED(cotton) && lint_amount == 5 && seed_amount == 1, "the original gin batch finishes with five lint and one seed")
+	var/was_anchored = gin.anchored
+	wrench.resolve_attackby(gin, helper)
+	spin_p_check(was_anchored && !gin.anchored, "once the batch stops, a wrench can unfasten the gin")
 	agent_characters -= helper

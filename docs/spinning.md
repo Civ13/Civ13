@@ -24,3 +24,4 @@ From the 1713-1899 gap audit: fibre went straight from the field to the loom, wi
   second a pile, and gives back one cotton seed for every five piles. Ginned cotton spins in half
   the time.
 - The machines wrench in place and break down for wood with a hammer, like the loom.
+  Wait for a spinning or ginning batch to finish before using the wrench.
