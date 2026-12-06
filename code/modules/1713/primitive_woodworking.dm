@@ -1,5 +1,5 @@
 // Manual woodworking uses existing flint/knife and wooden mallet art; the wedge has its own.
-// One workable piece per log is a conservative abstraction, not quarter-log units.
+// A log splits into several small workable pieces (a mallet takes most of two logs).
 // Reuse the water/save owner's admitted-operation identity. No second constructor.
 
 /atom/movable
@@ -107,13 +107,13 @@
 /proc/woodwork_spec(mode)
 	switch(mode)
 		if ("pieces")
-			return list("cost" = 1, "count" = 1, "delay" = 120, "output" = /obj/item/stack/material/wood_piece, "bark" = 1)
+			return list("cost" = 1, "count" = 3, "delay" = 120, "output" = /obj/item/stack/material/wood_piece, "bark" = 1)
 		if ("wedge")
 			return list("cost" = 1, "count" = 1, "delay" = 120, "output" = /obj/item/weapon/material/wooden_wedge, "bark" = 0)
 		if ("mallet")
 			return list("cost" = 5, "count" = 1, "delay" = 240, "output" = /obj/item/weapon/hammer/tribalhammer, "bark" = 0)
 		if ("plank")
-			return list("cost" = 2, "count" = 1, "delay" = 180, "output" = /obj/item/stack/material/crude_plank, "bark" = 2)
+			return list("cost" = 1, "count" = 2, "delay" = 180, "output" = /obj/item/stack/material/crude_plank, "bark" = 1)
 		if ("flatten")
 			return list("cost" = 1, "count" = 1, "delay" = 60, "output" = /obj/item/stack/material/woodplank, "bark" = 0)
 	return null
