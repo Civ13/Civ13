@@ -24,6 +24,11 @@
 	return
 /mob/living/human/spread_tester/adaptStat(stat, amount)
 	return
+// Clients cannot connect to the probe, so a tester counts as played unless
+// it is marked logged off.
+/mob/living/human/spread_tester/var/probe_logged_off = FALSE
+/mob/living/human/spread_tester/research_presence()
+	return probe_logged_off ? null : src
 var/spread_failures = 0
 var/spread_runtime_error = FALSE
 /proc/spread_check(condition, label)
@@ -119,13 +124,40 @@ var/spread_runtime_error = FALSE
 	old.known_recipe_nodes = list(stone, medieval)
 	old.note_study_progress(classical, 0.5)
 	human_mob_list += old
+	// A sleeper in bed and a logged-off character share nothing in the advance.
+	var/mob/living/human/spread_tester/sleeper = spread_tester()
+	sleeper.known_recipe_nodes = list(stone)
+	sleeper.inducedSSD = TRUE
+	human_mob_list += sleeper
+	var/mob/living/human/spread_tester/away = spread_tester()
+	away.known_recipe_nodes = list(stone)
+	away.probe_logged_off = TRUE
+	human_mob_list += away
 	map.ordinal_age = 5
 	var/reached = knowledge_era_advanced()
-	spread_check(reached >= 1 && old.knows_recipe_node(classical) && old.knows_recipe_node(medieval), "when the era advances the living gain what became common and keep the rest")
+	spread_check(reached >= 1 && old.knows_recipe_node(classical) && old.knows_recipe_node(medieval), "when the era advances the awake gain what became common and keep the rest")
 	spread_check(!old.study_fraction(classical), "a half-read chapter that became common is finished")
+	spread_check(!sleeper.knows_recipe_node(classical) && !away.knows_recipe_node(classical), "characters asleep in bed or logged off gain nothing when the era advances")
 	// The era falls: nothing is taken back, and a new character gets the lower floor.
 	map.ordinal_age = 4
 	spread_check(old.knows_recipe_node(classical), "what was gained is kept when the era falls")
+	// The book was burned while they slept: waking up or logging in after the fall brings nothing.
+	sleeper.inducedSSD = FALSE
+	sleeper.grant_common_knowledge(FALSE)
+	away.probe_logged_off = FALSE
+	away.grant_common_knowledge(FALSE)
+	spread_check(!sleeper.knows_recipe_node(classical) && !away.knows_recipe_node(classical), "an era reached and lost while they slept never touches them")
+	// An era that still holds when they wake is shared then.
+	sleeper.inducedSSD = TRUE
+	map.ordinal_age = 5
+	knowledge_era_advanced()
+	spread_check(!sleeper.knows_recipe_node(classical), "a sleeper still gains nothing while asleep")
+	sleeper.inducedSSD = FALSE
+	sleeper.grant_common_knowledge(FALSE)
+	spread_check(sleeper.knows_recipe_node(classical), "a sleeper who wakes while the era holds catches up")
+	map.ordinal_age = 4
+	human_mob_list -= sleeper
+	human_mob_list -= away
 	var/mob/living/human/later = spread_tester()
 	later.grant_common_knowledge()
 	spread_check(later.knows_recipe_node(stone) && !later.knows_recipe_node(classical), "a character made after the fall gets the lower floor")

@@ -40,12 +40,27 @@ class KnowledgeSpreadTests(unittest.TestCase):
         module = read('code/modules/research_tree/knowledge_spread.dm')
         login = module[module.index('/mob/living/human/Login()'):]
         self.assertLess(login.index('..()'), login.index('grant_common_knowledge()'))
+        self.assertLess(login.index('if (awake_for_era_benefits())'), login.index('grant_common_knowledge()'))
         grant = module[module.index('/mob/living/human/proc/grant_common_knowledge'):module.index('/mob/living/human/Login()')]
         self.assertIn('stat == DEAD', grant)
         self.assertIn('recipe_knowledge_exempt()', grant)
         book = read('code/modules/research_tree/book_research.dm')
         finished = book[book.index('/obj/map_metadata/proc/book_research_node_finished'):]
         self.assertLess(finished.index('ordinal_age = N.era_tier'), finished.index('knowledge_era_advanced()'))
+
+    def test_only_awake_characters_share_an_era_advance(self):
+        module = read('code/modules/research_tree/knowledge_spread.dm')
+        awake = module.split('/mob/living/human/proc/awake_for_era_benefits()', 1)[1].split('\n\n', 1)[0]
+        for part in ('stat != DEAD', '!inducedSSD', 'research_presence()'):
+            self.assertIn(part, awake)
+        advanced = module.split('/proc/knowledge_era_advanced()', 1)[1].split('\n\n', 1)[0]
+        self.assertIn('H.awake_for_era_benefits() && H.grant_common_knowledge()', advanced)
+        # Sleepers catch up from what is common when they wake.
+        helpers = read('code/game/mob/living/carbon/human/human_helpers.dm')
+        for proc in ('/mob/living/human/verb/mob_wakeup()', '/mob/living/human/proc/finish_wake_up()'):
+            body = helpers.split(proc, 1)[1].split('\n/', 1)[0]
+            self.assertLess(body.index('inducedSSD = FALSE'), body.index('grant_common_knowledge()'))
+        self.assertIn('!H.inducedSSD', read('code/modules/accolades/accolades.dm').split('/proc/accolade_era_research(faction)', 1)[1].split('\n\n', 1)[0])
 
     def test_losing_an_era_takes_nothing_back(self):
         lose = read('code/modules/research_tree/era_loss.dm').split('/obj/map_metadata/proc/lose_era()', 1)[1]
