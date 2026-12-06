@@ -327,7 +327,9 @@
 	// A failed early attempt (subject_prototypes.dm) spends the materials and ends the batch.
 	if (trial_craft_ruined(H, "[result_type]")) return null
 	note_craft_practice(H, "[result_type]")
-	return new result_type(get_turf(src), metal_kind)
+	var/obj/item/made = new result_type(get_turf(src), metal_kind)
+	apply_maker_quality(H, made) // crafting_quality.dm
+	return made
 
 /obj/structure/component_workbench/toolsmith/assemble(mob/living/human/H)
 	if (busy || !can_use(H) || !recipe_available(selected_tool) || !recipe_research_allowed(H, selected_tool)) return 0

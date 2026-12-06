@@ -27,6 +27,7 @@
 	base_state = "counterweight"
 	drive_factor = 0.6
 	drive_capacity = 1
+	drive_torque = 500
 	var/stored = 0 // deciseconds of fall left, counted from released_at while released
 	var/released = TRUE // FALSE while the brake holds the weight
 	var/tmp/released_at = 0
@@ -112,6 +113,7 @@
 	base_state = "steam_engine"
 	drive_factor = 0.35
 	drive_capacity = 6
+	drive_torque = 6000
 	flammable = FALSE
 	var/fuel = 0 // minutes of running left
 	var/tmp/last_burn = 0
@@ -167,6 +169,7 @@
 	icon_state = "cam_drum"
 	base_state = "cam_drum"
 	drive_draw = 1
+	drive_torque_min = 100
 	var/running = FALSE
 	var/cam_index = 0
 	var/tmp/next_cam = 0

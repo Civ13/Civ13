@@ -270,6 +270,7 @@
 	B.bow_backed = R["bone"] ? 1 : 0
 	B.bow_draw = bowyer_draw(stave_name, string_kind, B.bow_backed)
 	B.apply_bowyer_stats()
+	apply_maker_quality(H, B) // crafting_quality.dm
 	return B
 
 /obj/structure/component_workbench/bowyer/assemble(mob/living/human/H)

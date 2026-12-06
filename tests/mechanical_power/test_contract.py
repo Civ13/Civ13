@@ -136,7 +136,7 @@ class MechanicalPower(unittest.TestCase):
         }
         for path, call in uses.items():
             self.assertIn(call, (ROOT / path).read_text(encoding='utf-8'), path)
-        self.assertLess(DME.index('clay_lime_fire.dm'), DME.index('mechanical_power.dm'))
+        self.assertLess(DME.index('clay_lime_fire.dm'), DME.index('modules\\1713\\mechanical_power.dm'))
 
     def test_trip_hammer_recipe_parts_and_node(self):
         rows = recipe_rows()[HAMMER]
@@ -343,7 +343,37 @@ class MechanicalPower(unittest.TestCase):
         for name, cap in (('treadwheel', 1), ('horse_gin', 2), ('mill_wheel', 3)):
             self.assertIn('drive_capacity = %d\n' % cap, type_block(BASE + '/' + name))
         self.assertIn('return min(3, wind_speed())', proc_body(SOURCE, BASE + '/windmill/current_capacity()'))
-        self.assertIn('drive_capacity + 1', proc_body(SOURCE, BASE + '/mill_wheel/current_capacity()'))
+        mill = proc_body(SOURCE, BASE + '/mill_wheel/current_capacity()')
+        self.assertIn('max(1, round(drive_capacity * water_head()))', mill)
+        self.assertIn('strength + 1', mill)
+
+    def test_movers_give_torque_and_machines_need_it(self):
+        defines = (ROOT / 'code/__defines/mechanical_power.dm').read_text(encoding='utf-8')
+        for line in ('#define MECHANICAL_KW_PER_STRENGTH 0.5', '#define MECHANICAL_TORQUE_PER_STRENGTH 800',
+                     '#define MECHANICAL_TORQUE_PER_DRAW 400', '#define MECHANICAL_WOOD_TORQUE 2500',
+                     '#define MECHANICAL_ROPE_TORQUE 4000', '#define MECHANICAL_IRON_TORQUE 12000'):
+            self.assertIn(line, defines)
+        for name, torque in (('treadwheel', 600), ('horse_gin', 1600), ('mill_wheel', 2000)):
+            self.assertIn('drive_torque = %d' % torque, type_block(BASE + '/' + name))
+        contraptions = (ROOT / 'code/modules/1713/contraptions.dm').read_text(encoding='utf-8')
+        self.assertIn('drive_capacity = 1\n\tdrive_torque = 500\n', contraptions)
+        self.assertIn('drive_capacity = 6\n\tdrive_torque = 6000\n', contraptions)
+        self.assertIn('return drive_torque || drive_capacity * MECHANICAL_TORQUE_PER_STRENGTH', proc_body(SOURCE, BASE + '/proc/current_torque()'))
+        self.assertIn('return drive_torque_min || drive_draw * MECHANICAL_TORQUE_PER_DRAW', proc_body(TRANSMISSION, '/obj/structure/proc/drive_min_torque()'))
+        body = proc_body(SOURCE, '/proc/mechanical_drive_load(atom/A, update_source_icons = TRUE)')
+        # torque goes out from the movers, and a machine it cannot turn stalls
+        self.assertIn('mechanical_drive_order(movers, parts)', body)
+        self.assertIn('if (used + need <= torque)', body)
+        self.assertIn('limit = limit ? min(limit, P.max_torque) : P.max_torque', body)
+        self.assertIn('if (best >= 1 || load[DRIVE_LOAD_STALLED])\n\t\treturn 1', proc_body(SOURCE, '/proc/mechanical_load_factor(list/load)'))
+        self.assertIn('max_torque = MECHANICAL_IRON_TORQUE', TRANSMISSION)
+        self.assertIn('max_torque = MECHANICAL_ROPE_TORQUE', TRANSMISSION)
+
+    def test_windmill_brake_and_gale(self):
+        self.assertIn('if (braked)', proc_body(SOURCE, BASE + '/windmill/idle_reason()'))
+        self.assertIn('W.wind_speed() >= 4', proc_body(SOURCE, '/proc/mechanical_drive_load(atom/A, update_source_icons = TRUE)'))
+        mechanisms = (ROOT / 'code/modules/1713/mechanisms.dm').read_text(encoding='utf-8')
+        self.assertIn('return M.set_braked(isnull(state) ? !M.braked : state)', mechanisms)
 
 
 if __name__ == '__main__':
