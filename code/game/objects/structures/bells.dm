@@ -9,6 +9,12 @@ obj/structure/bell_stand
 	not_disassemblable = FALSE
 	var/cooldown_bell_stand = FALSE
 
+/obj/structure/bell_stand/after_load()
+	..()
+	// The timer and sound belong to the previous process, not this bell.
+	if (icon_state == "bell_stand_ringing")
+		icon_state = initial(icon_state)
+
 /obj/structure/bell_stand/attack_hand(var/mob/living/human/H)
 	if (cooldown_bell_stand == FALSE)
 		icon_state = "bell_stand_ringing"
@@ -68,7 +74,7 @@ obj/structure/bell_stand
 	w_class = ITEM_SIZE_SMALL
 
 	attack_verb = list("attacked", "whacked")
-	var/cooldown_handbell = FALSE
+	var/tmp/cooldown_handbell = FALSE
 
 /obj/item/weapon/handbell/attack_self(mob/user as mob)
 	if (cooldown_handbell == FALSE)
