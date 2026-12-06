@@ -146,6 +146,9 @@
 	var/obj/item/stack/material/cloth/C = fabric_cloth_sheet(W)
 	if (!C || !ishuman(user) || istype(src, /obj/structure/curtain/leather))
 		return ..()
+	if (istype(src, /obj/structure/curtain/medical))
+		to_chat(user, SPAN_NOTICE("This plastic curtain cannot be dyed with cloth."))
+		return TRUE
 	var/colour = furniture_choose_dye(user, "\the [src]", color)
 	if (!fabric_dye_can_apply(src, user, C, colour))
 		return TRUE

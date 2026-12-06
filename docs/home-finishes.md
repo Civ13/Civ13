@@ -23,12 +23,14 @@ worn patches from existing effect states when faded. No new sprites.
 
 ## Dyed furniture fabric
 
-Code: `code/modules/1713/furniture_fabric_dye.dm`.
+Code: `code/modules/1713/furniture_fabric_dye.dm`. Native curtain regression:
+`python3 tests/ecology_spawning/run_linux.py . tests/furniture_joinery/curtain_dye_probe.dm`.
 
 - Padding a bed, chair, sofa or stool with cloth asks for a dye; leather padding
   keeps its own colour. Using another cloth sheet on cloth padding re-covers it
   in a new dye for that sheet.
-- Using a cloth sheet on a cloth curtain re-dyes it for that sheet.
+- Using a cloth sheet on a cloth curtain re-dyes it for that sheet. Plastic
+  medical curtains do not take cloth dye.
 - The dyes are the tailoring dyes the person knows (`tailoring_known_dyes()`):
   natural dyes with weaving, more with classical dress and fine garments, any
   colour with textile mills.
