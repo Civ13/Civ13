@@ -86,7 +86,7 @@ You can get your first tools before you have studied anything:
 4. **A binding.** Use the sharpened flint or knife on grass or tall grass to cut **grass cuttings**, then use two cuttings in hand to twist **crude twine**. Butchered animals also give **sinew**, which is stronger.
 5. **Flint axe.** With the twine or sinew in your inventory or on the ground under you, use the sharpened flint on the sharpened stick. A twine binding wears out quickly; sinew or rope lasts much longer.
 
-With the axe you can chop trees for **wood logs**. A flint spearhead used on a stick makes a **flint spear** for hunting. Use the axe on a stack of logs to cut **2 logs into 1 plank**; this needs no chapter. A **campfire** (4 logs) needs no chapter either. Without an axe, [Woodworking without an axe](../Miscellaneous_Crafting.md#woodworking-without-an-axe) shows the hand route with flint, wedge and mallet.
+With the axe you can chop trees for **wood logs**. A flint spearhead used on a stick makes a **flint spear** for hunting. Use the axe on a stack of logs to cut **1 log into 2 planks**; this needs no chapter. A **campfire** (4 logs) needs no chapter either. Without an axe, [Woodworking without an axe](../Miscellaneous_Crafting.md#woodworking-without-an-axe) shows the hand route with flint, wedge and mallet.
 
 ## Water
 
