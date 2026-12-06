@@ -303,6 +303,23 @@
       "/obj/item/machine_part/bearing": 1
     }
   },
+  "/obj/structure/civ_generator/dynamo": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 2,
+      "/obj/item/machine_part/belt": 1,
+      "/obj/item/stack/material/copper": 4
+    }
+  },
+  "/obj/structure/workshop_machine/mover/electric_motor": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 2,
+      "/obj/item/stack/material/copper": 4
+    }
+  },
   "/obj/structure/workshop_machine/hopper/millstones": {
     "tools": [],
     "inputs": {

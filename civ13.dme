@@ -1182,6 +1182,7 @@
 #include "code\modules\1713\jewellery.dm"
 #include "code\modules\1713\mosaics.dm"
 #include "code\modules\1713\sheet_music.dm"
+#include "code\modules\1713\shaft_electric.dm"
 #include "code\modules\1713\stained_glass.dm"
 #include "code\modules\1713\statue_design.dm"
 #include "code\modules\1713\steel_grades.dm"
