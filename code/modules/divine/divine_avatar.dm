@@ -117,6 +117,7 @@ var/global/list/divine_avatars = null // the avatars in this world, null until t
 	H.name = label
 	H.divine_avatar_god = divine_book_key(god)
 	H.divine_avatar_until = world.time + duration
+	H.divine_apply_look(god) // divine_avatar_look.dm
 	H.overlays += image('icons/mob/divine_presence.dmi', "radiance")
 	H.verbs += /mob/living/human/proc/divine_leave_avatar
 	LAZYADD(divine_avatars, H)
