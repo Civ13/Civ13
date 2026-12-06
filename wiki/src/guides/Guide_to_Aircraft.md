@@ -166,6 +166,10 @@ The HUD shows the plane's height while you are in the pilot's seat, such as **LO
 - **Speed:** on the ground a plane taxis at a car's pace. In low flight it is a little faster than a car, and at cruise it flies **twice as fast as a car** at full throttle.
 - **Fuel:** flying burns fuel faster than driving, low flight burns the most, and a heavier load burns more. A full tank lasts about four minutes of low flight. A hand-built plane burns no more in the air than a hangar-built one, whatever engine you fit, so a full small tank lasts about a minute and a half of low flight. The vehicle designer shows the flight time of a plane you draw before you build it. As you lift off you are told how many seconds of flight the tank holds, and with about 20 seconds left you are warned to land. An engine that runs dry in the air is a stall.
 
+### Seeing further in the air
+
+Everyone aboard a plane or helicopter in the air sees much further than on the ground, not only the pilot. The view opens out over a few seconds after takeoff: widest while cruising, a little narrower in low flight. It closes again on landing. The crew of a crewed airship off the ground and the rider of a pedal airship aloft get the same wider view as low flight. Using a scope or looking into the distance takes over as usual, and the wider view comes back afterwards. You can turn it off in Preferences with **Wider view when flying**.
+
 ## Flying to another continent
 
 Every land can be reached by air: Gaia, North and South America, Europe, Africa, Asia, Oceania, Greenland and Antarctica (see [Regions of the World](../regions/Regions.md)).
