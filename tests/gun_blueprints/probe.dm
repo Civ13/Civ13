@@ -51,10 +51,11 @@ var/global/gun_probe_checks = 0
 	H.stats = list("crafting" = list(skill, skill))
 	return H
 
-/proc/gun_probe_bench(steel = 100, wood = 100)
+/proc/gun_probe_bench(steel = 100, wood = 100, springs = 20)
 	var/obj/structure/gunbench/B = new(locate(3, 2, 1))
 	B.steel_amt = steel
 	B.wood_amt = wood
+	B.spring_amt = springs
 	return B
 
 /proc/gun_probe_blueprints()
@@ -89,6 +90,7 @@ var/global/gun_probe_checks = 0
 	var/obj/item/blueprint/gun/made = B.import_design_code(H, design)
 	gun_assert(made && made.receiver_type == "Bolt-Action" && made.caliber == "a792x57" && made.custom_name == "Probe Rifle", "a known design imports as a blueprint")
 	gun_assert(B.steel_amt == 100 - 17 && B.wood_amt == 100 - 7, "the bench spends what designing by hand spends ([B.steel_amt] steel, [B.wood_amt] wood)")
+	gun_assert(B.spring_amt == 20 - 2, "a bolt-action rifle with an internal magazine takes 2 springs ([B.spring_amt] left)")
 	gun_assert(!B.current_gun, "the bench is clear afterwards")
 	gun_assert(gun_blueprint_code(made) == design, "the imported blueprint exports the same code")
 	var/obj/item/weapon/gun/projectile/custom/first = locate() in get_turf(B)
@@ -128,6 +130,27 @@ var/global/gun_probe_checks = 0
 	H = gun_probe_smith()
 	B = gun_probe_bench(2, 100)
 	gun_assert(!B.import_design_code(H, design), "a bench without the steel refuses")
+	gun_probe_clear()
+	H = gun_probe_smith()
+	B = gun_probe_bench(springs = 1)
+	var/before = gun_probe_blueprints()
+	gun_assert(!B.import_design_code(H, design), "a bench without the springs refuses")
+	gun_assert(B.spring_amt == 1 && B.steel_amt == 100 && gun_probe_blueprints() == before, "a refused finish spends no springs, steel or blueprint")
+	if (B.current_gun)
+		B.bench_action(H, list("action" = "cancel"))
+	var/obj/item/machine_part/spring/wooden = new(H)
+	wooden.part_material = "wood"
+	H.r_hand = wooden
+	B.attackby(wooden, H)
+	gun_assert(B.spring_amt == 1 && !QDELETED(wooden), "a wooden spring is not laid on the bench")
+	var/obj/item/machine_part/spring/steel = new(H)
+	steel.part_material = "steel"
+	H.r_hand = steel
+	B.attackby(steel, H)
+	gun_assert(B.spring_amt == 2 && QDELETED(steel), "a steel spring is laid on the bench")
+	H.r_hand = null
+	gun_assert(B.import_design_code(H, design), "with 2 springs the bench finishes it")
+	gun_assert(B.spring_amt == 0, "the springs are spent")
 	H = gun_probe_smith(skill = 100)
 	B = gun_probe_bench()
 	gun_assert(!B.can_design(H), "an unskilled maker cannot design")

@@ -7,6 +7,7 @@
 	anchored = TRUE
 	var/wood_amt = 0
 	var/steel_amt = 0
+	var/spring_amt = 0 // metal springs laid on the bench for gun actions (gun_spring_count())
 	var/using_wood = 0
 	var/using_steel = 0
 	not_movable = FALSE
@@ -18,7 +19,7 @@
 
 /obj/structure/gunbench/examine(mob/user)
 	..()
-	desc = "A large wooden workbench. The gunsmith's main work tool. It has [steel_amt] steel and [wood_amt] wood on it."
+	desc = "A large wooden workbench. The gunsmith's main work tool. It has [steel_amt] steel, [wood_amt] wood and [spring_amt] spring\s on it."
 
 /obj/structure/gunbench/attackby(obj/item/P as obj, mob/living/human/user as mob)
 	if (istype(P, /obj/item/stack/material/wood))
@@ -39,6 +40,17 @@
 			qdel(P)
 		return
 
+	else if (istype(P, /obj/item/machine_part/spring))
+		var/obj/item/machine_part/spring/SP = P
+		if (!SP.part_is_metal())
+			to_chat(user, "<span class='warning'>A gun's action needs a metal spring.</span>")
+			return
+		user.drop_from_inventory(SP)
+		qdel(SP)
+		spring_amt++
+		to_chat(user, "<span class='notice'>You lay the spring on the bench. It now has [spring_amt] spring\s.</span>")
+		return
+
 	else if (istype(P, /obj/item/weapon/gun/projectile))
 		if (!istype(P, /obj/item/weapon/gun/projectile/ancient) && !istype(P, /obj/item/weapon/gun/projectile/bow) && !istype(P, /obj/item/weapon/gun/projectile/capnball) && !istype(P, /obj/item/weapon/gun/projectile/flintlock))
 			rechambering_gun = P
@@ -56,7 +68,7 @@
 
 
 /obj/structure/gunbench/attack_hand(var/mob/user as mob)
-	desc = "A large wooden workbench. The gunsmith's main work tool. It has [steel_amt] steel and [wood_amt] wood on it."
+	desc = "A large wooden workbench. The gunsmith's main work tool. It has [steel_amt] steel, [wood_amt] wood and [spring_amt] spring\s on it."
 	show_gunsmith_ui(user)
 
 // Effective gunsmithing tech band: 5 = cartridge basics (bolt-action,
@@ -79,6 +91,17 @@
 	return 4
 
 /// Opens the gunsmith design interface for user if they are allowed to design.
+/// Returns how many metal springs a gun with this receiver and feeding system takes: its mainspring, a recoil spring on self-loading actions, a trigger group spring on selective fire, and a follower spring in an internal or tubular magazine.
+/proc/gun_spring_count(receiver_type, feeding_type)
+	. = 1
+	switch (receiver_type)
+		if ("Semi-Auto (small)", "Semi-Auto (large)", "Open-Bolt (small)", "Open-Bolt (large)")
+			. = 2
+		if ("Dual Selective Fire", "Triple Selective Fire")
+			. = 3
+	if (feeding_type in list("Internal Magazine", "Internal Magazine (Removable)", "Tubular"))
+		.++
+
 /obj/structure/gunbench/proc/show_gunsmith_ui(mob/user)
 	var/mob/living/human/H = user
 	if (!istype(H) || importing)
@@ -281,9 +304,9 @@
 			panel_section(null, buttons = list(panel_button("Cancel", "cancel_rechamber")))), ui_key = ui_key, ui = ui, force_open = force_open)
 		return
 
-	var/list/sections = list(panel_section("Resources", rows = list(panel_row("Steel", steel_amt), panel_row("Wood", wood_amt))))
+	var/list/sections = list(panel_section("Resources", rows = list(panel_row("Steel", steel_amt), panel_row("Wood", wood_amt), panel_row("Springs", spring_amt))))
 	if (!current_gun)
-		sections += list(panel_section("New gun", notes = list("Have a blueprint's design code? Paste it and the bench works it through the same steps. It needs the same parts, steel and wood as designing by hand."),
+		sections += list(panel_section("New gun", notes = list("Have a blueprint's design code? Paste it and the bench works it through the same steps. It needs the same parts, steel, wood and springs as designing by hand. Lay metal springs on the bench by using them on it."),
 			buttons = list(panel_button("Start New Gun", "start"), panel_button("Import a design code", "import_code"))))
 	else
 		var/list/parts = list()
@@ -296,7 +319,7 @@
 		var/stage = design_stage()
 		var/list/titles = list("Step 1: Choose Stock", "Step 2: Choose Receiver", "Step 3: Choose Feeding System", "Step 4: Choose Barrel")
 		if (stage == "name")
-			sections += list(panel_section("Name Your Gun", forms = list(
+			sections += list(panel_section("Name Your Gun", notes = list("Its action takes [gun_spring_count(current_gun.receiver_type, current_gun.feeding_type)] metal spring\s from the bench."), forms = list(
 				panel_form("Name", "name", 1, list(panel_field("value", "Max 15 chars", "", "text")), "Finish"))))
 		else
 			var/list/options = design_options(stage, gunsmith_tech_band(user))
@@ -644,6 +667,10 @@
 		if (design_stage() != "name")
 			return
 		var/named = href_list["name"]
+		var/springs = gun_spring_count(current_gun.receiver_type, current_gun.feeding_type)
+		if (springs > spring_amt)
+			to_chat(H, "<span class='warning'>This gun's action needs more metal springs on the bench: [springs] in all, and it has [spring_amt]. Lay more springs on it and finish again.</span>")
+			return
 		if (named && named != "")
 			named = sanitize(named, 15)
 			current_gun.name = named
@@ -707,6 +734,7 @@
 			current_gun.finish()
 			wood_amt -= using_wood
 			steel_amt -= using_steel
+			spring_amt -= springs
 			using_wood = 0
 			using_steel = 0
 			var/obj/item/weapon/gun/projectile/custom/NEWGUN = current_gun
@@ -732,6 +760,11 @@
 		if (user)
 			to_chat(user, "Not enough steel!")
 		return
+	var/springs = gun_spring_count(bpsource.receiver_type, bpsource.feeding_type)
+	if (spring_amt < springs)
+		if (user)
+			to_chat(user, "Not enough springs! This gun needs [springs] metal spring\s on the bench.")
+		return
 
 	using_wood = bpsource.cost_wood
 	using_steel = bpsource.cost_steel
@@ -748,8 +781,13 @@
 			if (user)
 				to_chat(user, "Not enough steel!")
 			return
+		if (spring_amt < springs)
+			if (user)
+				to_chat(user, "Not enough springs!")
+			return
 		wood_amt -= using_wood
 		steel_amt -= using_steel
+		spring_amt -= springs
 		using_wood = 0
 		using_steel = 0
 		var/obj/item/weapon/gun/projectile/custom/NEWGUN = new/obj/item/weapon/gun/projectile/custom(src.loc)

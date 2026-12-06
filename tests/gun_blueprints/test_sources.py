@@ -53,7 +53,7 @@ class GunBlueprintFeeTest(unittest.TestCase):
         self.adapter = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.adapter)
         self.adapter.FIELDS += ("ui_interact", "can_design", "importing", "current_gun",
-                                "design_stage", "using_wood", "using_steel")
+                                "design_stage", "using_wood", "using_steel", "spring_amt")
 
     @staticmethod
     def actor(skill=2.5, coin=None):
@@ -63,7 +63,8 @@ class GunBlueprintFeeTest(unittest.TestCase):
     def environment():
         return dict(istype=lambda value, kind=None: hasattr(value, "getStatCoeff") if kind is None
                     else bool(getattr(value, "coin", False)), to_chat=lambda *_: None,
-                    map=SimpleNamespace(civilizations=True))
+                    map=SimpleNamespace(civilizations=True),
+                    gun_spring_count=lambda receiver, feeding: 2)
 
     def project_show(self, source, human):
         opened = []
@@ -75,11 +76,12 @@ class GunBlueprintFeeTest(unittest.TestCase):
         run(bench, human)
         return opened
 
-    def project_to_blueprint(self, source, human, stage="name"):
+    def project_to_blueprint(self, source, human, stage="name", springs=5):
         action = source.split(self.ACTION, 1)[1].split(self.ALLOCATE, 1)[0]
         branch = action[action.index(self.NAME):].replace("/obj/item/stack/money)", '"coin")')
         reached = []
-        bench = SimpleNamespace(design_stage=lambda: stage, current_gun=SimpleNamespace(name="unnamed"))
+        bench = SimpleNamespace(design_stage=lambda: stage, spring_amt=springs, current_gun=SimpleNamespace(
+            name="unnamed", receiver_type="Semi-Auto (small)", feeding_type="External Magazine"))
         # Observe arrival at allocation; the native fixture covers actual output.
         run = self.adapter.project("/proc/try_finish(src, H, href_list)\n" + branch
                                    + "\t\treached.append(current_gun.name)\n", "/proc/try_finish",
@@ -106,6 +108,9 @@ class GunBlueprintFeeTest(unittest.TestCase):
         self.assertEqual(self.project_to_blueprint(self.source, self.actor(coin=coins)), ["Example"])
         self.assertEqual(coins.amount, 8)
         self.assertEqual(self.project_to_blueprint(self.source, self.actor(), stage="appearance"), [])
+        # A gun's action takes its metal springs from the bench, so too few stops the finish.
+        self.assertEqual(self.project_to_blueprint(self.source, self.actor(), springs=1), [])
+        self.assertEqual(self.project_to_blueprint(self.source, self.actor(), springs=2), ["Example"])
         paywall = self.source.replace(
             self.ALLOCATE, "\t\tif (!istype(H.l_hand, /obj/item/stack/money))\n\t\t\treturn\n"
             + self.ALLOCATE, 1)
@@ -121,13 +126,27 @@ class GunBlueprintFeeTest(unittest.TestCase):
         tokens = ("var/obj/item/blueprint/gun/newgunbp = new/obj/item/blueprint/gun(loc)",
                   "newgunbp.cost_wood = using_wood", "newgunbp.cost_steel = using_steel",
                   "current_gun.finish()", "wood_amt -= using_wood", "steel_amt -= using_steel",
-                  "NEWGUN.loc = get_turf(src)")
+                  "spring_amt -= springs", "NEWGUN.loc = get_turf(src)")
         positions = [finish.index(token) for token in tokens]
         self.assertEqual(positions, sorted(positions))
         assembly = self.source.split("proc/assemble_from_blueprint", 1)[1].split("\n/obj", 1)[0]
         for material in ("wood", "steel"):
             self.assertEqual(assembly.count(f"{material}_amt < bpsource.cost_{material}"), 2)
             self.assertIn(f"{material}_amt -= using_{material}", assembly)
+        self.assertEqual(assembly.count("spring_amt < springs"), 2)
+        self.assertIn("spring_amt -= springs", assembly)
+        self.assertLess(finish.index("if (springs > spring_amt)"), finish.index("var/obj/item/blueprint/gun/newgunbp"))
+
+    def test_spring_counts_follow_the_action(self):
+        source = self.source.split("/proc/gun_spring_count(", 1)[1].split("\n/", 1)[0]
+        for receiver in ("Bolt-Action", "Pump-Action", "Revolver"):
+            self.assertNotIn(f'"{receiver}"', source)
+        self.assertIn('if ("Semi-Auto (small)", "Semi-Auto (large)", "Open-Bolt (small)", "Open-Bolt (large)")\n\t\t\t. = 2', source)
+        self.assertIn('if ("Dual Selective Fire", "Triple Selective Fire")\n\t\t\t. = 3', source)
+        self.assertIn('if (feeding_type in list("Internal Magazine", "Internal Magazine (Removable)", "Tubular"))\n\t\t.++', source)
+        loading = self.source.split("istype(P, /obj/item/machine_part/spring)", 1)[1].split("else if", 1)[0]
+        self.assertIn("if (!SP.part_is_metal())", loading)
+        self.assertIn("spring_amt++", loading)
 
 
 if __name__ == '__main__':
