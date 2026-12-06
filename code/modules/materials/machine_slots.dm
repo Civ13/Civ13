@@ -30,6 +30,15 @@
 // Skill life multipliers are kept inside these bounds.
 #define MACHINE_QUALITY_MIN 0.75
 #define MACHINE_QUALITY_MAX 1.5
+// Grease (Val 2026-12-06): animal fat or an oil takes this much wear off each
+// sound gear set, shaft, bushing and wheel, scaled by the greaser's skill, and
+// lasts this many jobs before it can be done again. It cannot save a part that
+// is already worn out, so parts still need replacing, about half as often.
+#define MACHINE_GREASE_WEAR 4
+#define MACHINE_GREASE_JOBS 50
+#define MACHINE_GREASE_UNITS 5
+// A step a mover or a shaft turns for a machine is a quarter of a job on its parts.
+#define MACHINE_DRIVE_STEP_JOBS 0.25
 // Jobs a standard part lasts in its own design.
 #define MACHINE_PART_BASE_LIFE 400
 #define MACHINE_PART_WORN 21     // a quarter slower from here
@@ -47,6 +56,7 @@
 	var/part_key
 	var/part_wear = 0
 	var/part_wear_high = 0
+	var/part_greased = 0 // jobs until it can be greased again
 
 // machine type -> list(slot = list(part type, standard material)). The nearest listed ancestor applies.
 var/global/list/machine_slot_tables = machine_slot_tables_table()
@@ -355,6 +365,8 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 // Charge wear for work done. A part lasts as long as its material does against the standard one.
 /proc/machine_wear(obj/M, jobs = 1)
 	var/list/slots = machine_slots(M)
+	if (slots && M.part_greased > 0)
+		M.part_greased = max(0, M.part_greased - jobs)
 	for (var/slot in slots)
 		var/list/fill = machine_slot_fill(M, slot)
 		var/obj/item/machine_part/part = slots[slot][1]
@@ -404,9 +416,9 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	if (machine_has_recipe_slots(M))
 		var/broken = machine_broken_slot(M)
 		var/state = broken ? " It will not work until a new one is fitted." : (machine_performance(M) < 1 ? " It works slowly." : "")
-		to_chat(user, "Its parts: [english_list(lines)].[state] Use a matching part on it to replace a worn one.")
+		to_chat(user, "Its parts: [english_list(lines)].[state] Use a matching part on it to replace a worn one[machine_greasable_slots(M) ? ", or animal fat or oil to grease it" : ""].[M.part_greased > 0 ? " It is well greased." : ""]")
 		return
-	to_chat(user, "Its parts: [english_list(lines)]. It works at [round(machine_performance(M) * 100)]% of its usual rate. Use a matching part on it to fit a replacement.")
+	to_chat(user, "Its parts: [english_list(lines)]. It works at [round(machine_performance(M) * 100)]% of its usual rate. Use a matching part on it to fit a replacement[machine_greasable_slots(M) ? ", or animal fat or oil to grease it" : ""].[M.part_greased > 0 ? " It is well greased." : ""]")
 
 // Fit a part item into the slot it belongs to. TRUE when the item was handled.
 /proc/machine_install_part(obj/M, obj/item/machine_part/P, mob/living/human/H)
@@ -526,10 +538,87 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	if (machine_has_recipe_slots(M))
 		machine_examine_parts(M, user)
 
-/// Click hook from /obj/item/proc/resolve_attackby: TRUE when I is a machine part that fitted A.
-/proc/machine_part_click_fit(obj/item/I, atom/A, mob/user)
+/// Click hook from /obj/item/proc/resolve_attackby: TRUE when I was a machine
+/// part fitted to A or grease worked into it.
+/proc/machine_click_maintain(obj/item/I, atom/A, mob/user)
 	var/obj/item/machine_part/P = I
-	return istype(P) && P.fit_recipe_slot(A, user)
+	if (istype(P))
+		return P.fit_recipe_slot(A, user)
+	if (isobj(A) && ishuman(user) && machine_grease_source(I) && machine_greasable_slots(A))
+		var/mob/living/human/H = user
+		if (H.a_intent == I_HARM)
+			return FALSE
+		machine_grease(A, I, H)
+		return TRUE
+	return FALSE
+
+// Every part a mover or shaft has wears a little for each step it turns.
+/proc/mechanical_drive_wear(list/machines)
+	for (var/obj/O in machines)
+		machine_wear(O, MACHINE_DRIVE_STEP_JOBS)
+
+// TRUE when I can grease a machine: animal fat, or a container holding enough oil.
+/proc/machine_grease_source(obj/item/I)
+	if (istype(I, /obj/item/weapon/reagent_containers/food/snacks/animalfat))
+		return TRUE
+	var/obj/item/weapon/reagent_containers/C = I
+	if (!istype(C) || !C.reagents)
+		return FALSE
+	for (var/id in list("fat_oil", "olive_oil", "cornoil"))
+		if (C.reagents.get_reagent_amount(id) >= MACHINE_GREASE_UNITS)
+			return TRUE
+	return FALSE
+
+// The slots on M that grease helps: gear sets, shafts, bushings and wheels.
+/proc/machine_greasable_slots(obj/M)
+	var/list/slots = machine_slots(M)
+	if (!slots)
+		return null
+	var/list/found = list()
+	for (var/slot in slots)
+		var/part_type = slots[slot][1]
+		if (ispath(part_type, /obj/item/machine_part/gear) || ispath(part_type, /obj/item/machine_part/shaft) || ispath(part_type, /obj/item/machine_part/bearing) || ispath(part_type, /obj/item/machine_part/wheel))
+			found += slot
+	return found.len ? found : null
+
+/// H works grease from source I into M. TRUE when it took any wear off.
+/proc/machine_grease(obj/M, obj/item/I, mob/living/human/H)
+	var/list/greasable = machine_greasable_slots(M)
+	if (!greasable)
+		return FALSE
+	if (M.part_greased > 0)
+		to_chat(H, SPAN_NOTICE("\The [M] is still well greased."))
+		return FALSE
+	var/list/needs = list()
+	for (var/slot in greasable)
+		var/wear = machine_slot_wear(M, slot)
+		if (wear > 0 && wear < MACHINE_PART_WORN_OUT)
+			needs += slot
+	if (!needs.len)
+		to_chat(H, SPAN_NOTICE("\The [M] runs smoothly; it needs no grease[machine_broken_slot(M) ? ", only a new part" : ""]."))
+		return FALSE
+	H.visible_message(SPAN_NOTICE("[H] starts working grease into \the [M]."))
+	if (!do_after(H, 30, M) || QDELETED(M) || QDELETED(I) || !machine_grease_source(I) || M.part_greased > 0)
+		return FALSE
+	var/amount = max(1, round(MACHINE_GREASE_WEAR * machine_skill_quality(H)))
+	for (var/slot in needs)
+		var/wear = machine_slot_wear(M, slot)
+		if (wear < MACHINE_PART_WORN_OUT)
+			machine_set_slot_wear(M, slot, wear - amount)
+	M.part_greased = MACHINE_GREASE_JOBS
+	if (istype(I, /obj/item/weapon/reagent_containers/food/snacks/animalfat))
+		H.drop_from_inventory(I)
+		qdel(I)
+	else
+		var/obj/item/weapon/reagent_containers/C = I
+		var/left = MACHINE_GREASE_UNITS
+		for (var/id in list("fat_oil", "olive_oil", "cornoil"))
+			var/take = min(left, C.reagents.get_reagent_amount(id))
+			if (take > 0)
+				C.reagents.remove_reagent(id, take)
+				left -= take
+	to_chat(H, SPAN_NOTICE("You grease \the [M]: its moving parts run easier."))
+	return TRUE
 
 // A part used on something whose recipe took that kind of part fits it. A
 // cart or a box still takes a spare part as cargo while the slot is sound.

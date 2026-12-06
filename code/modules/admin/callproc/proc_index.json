@@ -16651,6 +16651,8 @@
 ":longline_refusal": ["mob/living/human/H, turf/T", "Returns the reason H cannot set a longline at T, or null when allowed."],
 ":longline_set": ["obj/item/weapon/longline/W, mob/living/human/H, turf/T", "Has H set longline W at turf T after a delay. Returns TRUE when set."],
 ":loose_pile_spawn": ["path, atom/where, count = 1", "Spawns count items of path at where, merging into loose piles where the type allows it. Returns the last item."],
+":machine_click_maintain": ["obj/item/I, atom/A, mob/user", "Click hook from /obj/item/proc/resolve_attackby: TRUE when I was a machine part fitted to A or grease worked into it."],
+":machine_grease": ["obj/M, obj/item/I, mob/living/human/H", "H works grease from source I into M. TRUE when it took any wear off."],
 ":machine_has_recipe_slots": ["obj/M", "TRUE when M's part slots all came from its recipe."],
 ":machine_part_record": ["obj/item/machine_part/P", "list(type, material, precise, wear, quality) for a part a recipe used up."],
 ":machine_part_refusal": ["part_type, material_name, cast = FALSE", "Returns the reason a part of part_type cannot be made from material_name, or null if it can."],
