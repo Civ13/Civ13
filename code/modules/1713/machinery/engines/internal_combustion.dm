@@ -297,7 +297,9 @@
 	engineclass = "hotbulb"
 
 	maxpower = 66
-	torque = 1.1
+	rated_rpm = 500
+	peak_torque_rpm = 300
+	torque_rise = 1.3
 	fuelefficiency = 0.5
 	fuels = ANY_ENGINE_FUELS
 
@@ -309,7 +311,9 @@
 	engineclass = "gasoline"
 
 	maxpower = 100
-	torque = 0.9
+	rated_rpm = 5000
+	peak_torque_rpm = 3000
+	torque_rise = 1.15
 	fuelefficiency = 0.3
 	fuels = list("gasoline")
 
@@ -328,7 +332,9 @@
 	// Was 500 power on 0.001 fuel: five times a plain engine on 1/300th of
 	// its fuel, which left fuel nothing to trade for.
 	maxpower = 120
-	torque = 5
+	rated_rpm = 5500
+	peak_torque_rpm = 3500
+	torque_rise = 1.25
 	fuelefficiency = 0.2
 	fuels = list("gasoline")
 
@@ -344,7 +350,9 @@
 	engineclass = "gasoline"
 
 	maxpower = 90
-	torque = 0.83
+	rated_rpm = 6500
+	peak_torque_rpm = 5000
+	torque_rise = 1.05
 	fuelefficiency = 0.38
 	fuels = list("gasoline")
 
@@ -357,7 +365,9 @@
 	engineclass = "gasoline6"
 
 	maxpower = 90
-	torque = 0.92
+	rated_rpm = 5000
+	peak_torque_rpm = 3000
+	torque_rise = 1.2
 	fuelefficiency = 0.25
 	fuels = list("gasoline")
 
@@ -369,7 +379,9 @@
 	engineclass = "gasoline"
 
 	maxpower = 86
-	torque = 0.77
+	rated_rpm = 5000
+	peak_torque_rpm = 3000
+	torque_rise = 1.1
 	fuelefficiency = 0.35
 	fuels = list("gasoline","pethanol")
 
@@ -382,7 +394,9 @@
 	engineclass = "wankel"
 
 	maxpower = 150
-	torque = 0.83
+	rated_rpm = 7000
+	peak_torque_rpm = 4500
+	torque_rise = 1.05
 	fuelefficiency = 0.37
 	fuels = list("gasoline")
 
@@ -399,7 +413,9 @@
 	engineclass = "turbine"
 
 	maxpower = 136
-	torque = 0.88
+	rated_rpm = 6000
+	peak_torque_rpm = 0
+	torque_rise = 1.5
 	fuelefficiency = 0.4
 	fuels = ANY_ENGINE_FUELS
 
@@ -418,7 +434,9 @@
 	engineclass = "diesel"
 
 	maxpower = 80
-	torque = 1.25
+	rated_rpm = 2200
+	peak_torque_rpm = 1400
+	torque_rise = 1.35
 	fuelefficiency = 0.22
 	fuels = list("diesel")
 
@@ -430,7 +448,9 @@
 	engineclass = "diesel"
 
 	maxpower = 72
-	torque = 1.12
+	rated_rpm = 2200
+	peak_torque_rpm = 1400
+	torque_rise = 1.3
 	fuelefficiency = 0.245
 	fuels = list("diesel","biodiesel")
 
@@ -443,7 +463,9 @@
 	engineclass = "diesel"
 
 	maxpower = 86
-	torque = 1.08
+	rated_rpm = 2400
+	peak_torque_rpm = 1600
+	torque_rise = 1.25
 	fuelefficiency = 0.37
 	fuels = list("diesel","biodiesel","gasoline")
 

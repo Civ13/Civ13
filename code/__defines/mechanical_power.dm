@@ -7,6 +7,9 @@
 #define MECHANICAL_WOOD_TORQUE 2500 // most a wooden shaft, clutch or gear box carries before it slips
 #define MECHANICAL_ROPE_TORQUE 4000 // most a rope drive carries before the rope slips
 #define MECHANICAL_IRON_TORQUE 12000 // most an iron line shaft carries
+#define MECHANICAL_STEEL_TORQUE 40000 // most a steel line shaft carries
+#define LINE_SHAFT_RPM 120 // the speed a belt pulley gears an engine down to
+#define BELT_EFFICIENCY 0.9 // share of an engine's torque and power a belt pulley passes on
 
 // Indexes into the list mechanical_drive_load() returns.
 #define DRIVE_LOAD_BEST 1 // best share of hand time among the turning movers

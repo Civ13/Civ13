@@ -29,7 +29,14 @@
 	var/weight = 20 //how much the engine weights (duh). For ICEs, this value is per liter (1000 cc)
 
 	var/maxpower = 0 //how powerful (in kw/hp) the engine is. Both for vehicles and static engines. For internal combustion engines, this value is per liter (1000 cc)
-	var/torque = 0 //a modifier for power and max weight. Engines like diesel have a positive modifier, meaning they can carry heavier loads with less power
+	// Torque curve (engine_torque()): the crankshaft speed at full power, the
+	// speed of greatest torque (0 for engines strongest from a standstill, like
+	// steam) and how far peak torque rises above the torque at full power.
+	var/rated_rpm = 3000
+	var/peak_torque_rpm = 2000
+	var/torque_rise = 1.1
+	var/tmp/shaft_draw = 0 // kW a line shaft takes through a belt pulley (transmission.dm)
+	var/tmp/shaft_draw_until = 0
 
 	var/currentweight = 0 //weight being dragged. Only used for vehicles. For ICEs, this value is per liter (1000 cc)
 	var/currentpower = 0 //power being used
@@ -72,6 +79,7 @@
 				break
 		to_chat(user, "<span class='notice'>Pulling power (vehicles): <b>[maxpower*pull_factor]</b>.</span>")
 		to_chat(user, "<span class='notice'>Cable power output: <b>[power_text(maxpower)]</b>.</span>")
+		engine_torque_examine(user)
 /// Hook for turning the engine on. Does nothing by default.
 /obj/structure/engine/proc/turn_on()
 	return
@@ -85,6 +93,8 @@
 	for (var/obj/structure/cable/CB in connections)
 		CB.rebuild_supply()
 	var/powerused = battery_charge_epoch == round(world.time / 10) ? battery_charge_power : 0
+	if (world.time < shaft_draw_until)
+		powerused += shaft_draw // machines on a belt pulley (transmission.dm)
 	currentspeed = 0
 	if (!isemptylist(connections))
 		for (var/obj/C in connections)
@@ -108,27 +118,55 @@
 	//TODO: differentiating between "movement" connections and "static" connections, so speed and weight can be calculated.
 
 
-/// Works out the total weight the engine currently drives.
-/obj/structure/engine/proc/process_current_weight()
-	currentweight = 0
-	if (!isemptylist(connections))
-		for (var/obj/C in connections)
-			if (weight)
-				currentweight += weight
-			else
-				currentweight += w_class
-	return currentweight
+// Torque in Nm at the crankshaft at rpm, from the power the engine puts out.
+// Torque at full power is 9549 x kW / rated rpm; peak torque is that times
+// torque_rise, at peak_torque_rpm. Below the peak torque eases off toward a
+// standstill (to 70%), above it falls to the full-power figure at rated speed,
+// and past rated speed the governor cuts it to nothing a quarter higher up.
+/// Returns the engine's torque in Nm at rpm when it puts out power kW.
+/obj/structure/engine/proc/engine_torque(rpm, power = null)
+	if (isnull(power))
+		power = engine_rated_power()
+	if (power <= 0 || rated_rpm <= 0)
+		return 0
+	var/rated = 9549 * power / rated_rpm
+	var/peak = rated * torque_rise
+	if (rpm <= peak_torque_rpm)
+		if (peak_torque_rpm <= 0)
+			return round(peak)
+		var/below = (peak_torque_rpm - rpm) / peak_torque_rpm
+		return round(peak * (1 - 0.3 * below * below))
+	if (rpm <= rated_rpm)
+		var/above = (rpm - peak_torque_rpm) / max(1, rated_rpm - peak_torque_rpm)
+		return round(peak - (peak - rated) * above * above)
+	return round(max(0, rated * (1 - (rpm - rated_rpm) / (rated_rpm * 0.25))))
 
-//processes the engine load taking into account power, weight and torque
+// The power it is built for: what it puts out now, or when warmed up.
+/// Returns the engine's full output in kW.
+/obj/structure/engine/proc/engine_rated_power()
+	return maxpower
 
+/// Returns the engine's greatest torque in Nm at power kW.
+/obj/structure/engine/proc/engine_peak_torque(power = null)
+	if (isnull(power))
+		power = engine_rated_power()
+	return engine_torque(peak_torque_rpm, power)
 
-/// Adds the engine's load to the vehicle axis source speed and returns the pull weight.
-/obj/structure/engine/proc/process_load(var/obj/structure/vehicleparts/axis/source = null)
-	var/pullweight = process_current_weight()
-	pullweight /= torque
-	currentspeed += source.get_speed()*(pullweight/maxpower) //movement delay, in deciseconds per tile (higher = slower)
-	return pullweight
+// Torque a belt pulley passes to a line shaft: the engine at its peak,
+// geared down from rated speed to LINE_SHAFT_RPM, less the belt's losses.
+/// Returns the torque in Nm a line shaft gets from this engine through a belt pulley at power kW.
+/obj/structure/engine/proc/engine_shaft_torque(power = null)
+	if (isnull(power))
+		power = engine_rated_power()
+	return round(engine_peak_torque(power) * max(1, rated_rpm / LINE_SHAFT_RPM) * BELT_EFFICIENCY)
 
+/// Tells user the engine's torque figures.
+/obj/structure/engine/proc/engine_torque_examine(mob/user)
+	var/power = engine_rated_power()
+	if (power <= 0)
+		return
+	var/peak_at = peak_torque_rpm > 0 ? "[peak_torque_rpm] rpm" : "a standstill"
+	to_chat(user, "<span class='notice'>Torque: <b>[engine_peak_torque(power)] Nm</b> at its peak from [peak_at], [engine_torque(rated_rpm, power)] Nm at full power ([rated_rpm] rpm). On a belt pulley it gives a line shaft up to [engine_shaft_torque(power)] Nm.</span>")
 
 /// Plays the running sound and repeats it while the engine runs in the same generation.
 /obj/structure/engine/proc/running_sound(generation = null)
