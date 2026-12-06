@@ -3373,13 +3373,13 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 		return FALSE
 	var/block = firearm_install_block(P)
 	var/datum/firearm_component/C = firearm_component_def(P.component_id)
-	if (block || !firearm_work_access(H, C.slot) || P.loc != H || H.get_active_hand() != P)
-		if (H) to_chat(H, SPAN_WARNING(block ? "You can't fit [P.name]: [block]." : "Unload and hold [name] with the part in your active hand[firearm_slot_needs_bench(C.slot) ? " next to a firearm bench" : ""]."))
+	if (block || !firearm_work_access(H, C.slot) || !configuration_part_carried(P, H))
+		if (H) to_chat(H, SPAN_WARNING(block ? "You can't fit [P.name]: [block]." : "Unload and hold [name] and carry the part[firearm_slot_needs_bench(C.slot) ? ", next to a firearm bench" : ""]."))
 		return FALSE
 	gun_work_busy = TRUE
 	P.component_busy = TRUE
 	var/complete = wait_for_configuration(H, 20)
-	if (!complete || QDELETED(P) || firearm_install_block(P) || !firearm_work_access(H, C.slot) || P.loc != H || H.get_active_hand() != P || !H.unEquip(P))
+	if (!complete || QDELETED(P) || firearm_install_block(P) || !firearm_work_access(H, C.slot) || !configuration_part_carried(P, H) || !configuration_take_part(P, H))
 		gun_work_busy = FALSE
 		if (!QDELETED(P)) P.component_busy = FALSE
 		return FALSE
@@ -3408,8 +3408,8 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	firearm_part_condition -= slot
 	gun_work_busy = FALSE
 	firearm_apply_parts()
-	H.put_in_hands(P)
-	to_chat(H, SPAN_NOTICE("You remove [P.name] from [name]."))
+	var/destination = configuration_return_part(P, H)
+	to_chat(H, SPAN_NOTICE("You remove [P.name] from [name][destination ? " into [destination]" : " and set it down"]."))
 	return P
 
 // One shot of barrel wear. Rebuilds nothing; firing checks the value.
@@ -3467,13 +3467,13 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	if (firearm_family)
 		verbs += /obj/item/weapon/gun/proc/remove_rifle_part
 
-/// Verb that opens the gun parts panel for the user.
+/// Verb that opens the Inspect Weapon window on its internal parts.
 /obj/item/weapon/gun/proc/remove_rifle_part()
 	set name = "Gun Parts"
-	set desc = "Inspect, remove, fit and salvage parts. Unload first; magazine and stock come off by hand, the action and barrel need a firearm bench."
+	set desc = "Open the Inspect Weapon window to inspect, remove, fit and salvage parts."
 	set category = null
 	set src in usr
-	firearm_panel(usr)
+	weapon_inspect(usr)
 
 // Parts panel (phase 6): what is installed, what blocks firing, what the parts
 // you carry would change, and remove, fit and salvage actions.
@@ -3513,69 +3513,18 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	for (var/obj/item/weapon/gun_component/P in H)
 		if (!QDELETED(P) && !P.component_busy)
 			parts += P
+	for (var/obj/item/weapon/storage/S in H)
+		for (var/obj/item/weapon/gun_component/P in S)
+			if (!QDELETED(P) && !P.component_busy)
+				parts += P
 	return parts
 
-/// Returns the HTML of the gun parts panel for H, or null when the gun has no modular parts.
-/obj/item/weapon/gun/proc/firearm_panel_html(mob/living/human/H, obj/item/weapon/gun_component/pending_salvage = null)
-	if (!firearm_parts_ready())
-		return null
-	var/list/out = list("<html><head><title>[name] parts</title></head><body>")
-	out += "<b>[name]</b><br>"
-	var/block = firearm_fire_block()
-	out += block ? "<font color='red'>Cannot fire: [block].</font><br>" : "<font color='green'>Ready to fire.</font><br>"
-	out += "Cartridge: [firearm_caliber_text(firearm_assembly_caliber(firearm_part_ids))]. Handling: [round(firearm_assembly_handling(firearm_part_ids) * 100)]%.<br>"
-	var/datum/firearm_component/feed = firearm_part(FIREARM_SLOT_FEED)
-	if (feed && feed.good_mags && feed.good_mags.len)
-		var/list/mags = list()
-		for (var/mag_type in feed.good_mags)
-			var/obj/item/M = mag_type
-			mags += initial(M.name)
-		out += "Takes: [jointext(mags, ", ")].<br>"
-	if (!configuration_unloaded())
-		out += "<i>Unload it before working on the parts.</i><br>"
-	out += "<hr><b>Installed</b><br>"
-	for (var/slot in firearm_slot_order)
-		var/datum/firearm_component/C = firearm_part(slot)
-		var/where = firearm_slot_needs_bench(slot) ? "firearm bench" : "by hand"
-		if (C)
-			out += "[capitalize(slot)]: [C.name] ([round(firearm_part_condition[slot] * 100)]%), [where] <a href='?src=\ref[src];firearm_action=remove;slot=[slot]'>Remove</a><br>"
-		else
-			out += "[capitalize(slot)]: <b>missing</b>[slot in firearm_required_slots ? "" : " (optional)"], [where]<br>"
-	out += "<hr><b>Parts you carry</b><br>"
-	var/list/parts = firearm_carried_parts(H)
-	if (!parts.len)
-		out += "None.<br>"
-	var/bench = configuration_bench(H)
-	for (var/obj/item/weapon/gun_component/P in parts)
-		out += "[P.name] ([round(P.condition * 100)]%): "
-		var/fit_block = firearm_install_block(P)
-		var/datum/firearm_component/C = firearm_component_def(P.component_id)
-		if (C && C.family == firearm_family)
-			var/list/preview = firearm_fit_preview(P)
-			out += "with it, handling [round(firearm_assembly_handling(firearm_part_ids) * 100)]% to [round(preview["handling"] * 100)]%, cartridge [firearm_caliber_text(preview["caliber"])], [preview["fire_block"] ? "cannot fire: [preview["fire_block"]]" : "fires"]. "
-		if (fit_block)
-			out += "<i>Can't fit: [fit_block].</i> "
-		else if (H.get_active_hand() == P)
-			out += "<a href='?src=\ref[src];firearm_action=fit;part=\ref[P]'>Fit</a> "
-		else
-			out += "<i>Hold it in your active hand to fit it.</i> "
-		if (bench)
-			out += "<a href='?src=\ref[src];firearm_action=salvage;part=\ref[P]'>Salvage</a>"
-		else
-			out += "<i>Salvage at a firearm bench.</i>"
-		out += "<br>"
-		if (P == pending_salvage)
-			out += "<font color='red'>[firearm_salvage_preview(P)]</font> <a href='?src=\ref[src];firearm_action=salvage_confirm;part=\ref[P]'>Confirm salvage</a> <a href='?src=\ref[src];firearm_action=refresh'>Cancel</a><br>"
-	out += "</body></html>"
-	return jointext(out, "")
-
-/// Shows the gun parts panel to H.
+/// Shows the Inspect Weapon window to H, with pending_salvage awaiting confirmation.
 /obj/item/weapon/gun/proc/firearm_panel(mob/living/human/H, obj/item/weapon/gun_component/pending_salvage = null)
 	if (!istype(H))
 		return
-	var/html = firearm_panel_html(H, pending_salvage)
-	if (html)
-		show_browse(H, html, "window=firearm_parts;size=560x480")
+	inspect_pending_salvage = pending_salvage
+	weapon_inspect(H)
 
 // Panel links. Every action re-checks access itself; the link is only a request.
 /// Handles an action link from the gun parts panel for H. Returns TRUE when it was handled.
@@ -3586,7 +3535,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	var/obj/item/weapon/gun_component/P = null
 	if (href_list["part"])
 		P = locate(href_list["part"])
-		if (!istype(P) || P.loc != H || QDELETED(P))
+		if (!istype(P) || !configuration_part_carried(P, H) || QDELETED(P))
 			return FALSE
 	switch (action)
 		if ("remove")
@@ -3611,12 +3560,6 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 		else
 			return FALSE
 	firearm_panel(H)
-	return TRUE
-
-/obj/item/weapon/gun/Topic(href, href_list)
-	if (!href_list["firearm_action"])
-		return ..()
-	firearm_panel_act(usr, href_list)
 	return TRUE
 
 // Salvage: about half the factory materials back, scaled by the part's

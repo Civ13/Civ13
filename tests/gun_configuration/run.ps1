@@ -31,7 +31,7 @@ try {
     if ($NegativeControl -or $FeedbackNegativeControl) {
         $assembly = Get-Content -Raw -LiteralPath (Join-Path $repo 'code/modules/1713/gunsmithing/gun_configuration.dm')
         if ($NegativeControl) {
-        $marker = ' || P.loc != H || H.get_active_hand() != P || !configuration_tools(P,H) || !configuration_compatible(P))'
+        $marker = ' || !configuration_part_carried(P,H) || !configuration_tools(P,H) || !configuration_compatible(P))'
         if (!$assembly.Contains($marker)) { throw 'Negative-control marker changed' }
         $assembly = $assembly.Replace($marker,')')
         } else {

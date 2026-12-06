@@ -37,13 +37,13 @@ var/list/configuration_messages = list()
 	configuration_check(!configuration_messages.len,"cancelled removal emits no success")
 	G.test_action = "complete"
 	configuration_check(O.removed(H,G),"public attachment removal succeeds")
-	configuration_expect_message(H,SPAN_NOTICE("You remove [O.name] from [G.name]."),"optic removal")
+	configuration_expect_message(H,SPAN_NOTICE("You remove [O.name] from [G.name] and set it down."),"optic removal")
 	configuration_check(G.remove_configuration(R,H),"rail removal succeeds")
-	configuration_expect_message(H,SPAN_NOTICE("You remove [R.name] from [G.name]."),"rail removal")
+	configuration_expect_message(H,SPAN_NOTICE("You remove [R.name] from [G.name] and set it down."),"rail removal")
 	// A rejected public action emits its existing warning once, never a success.
 	configuration_hold(H,O,G)
 	configuration_check(!G.try_attach(O,H),"public incompatible optic refuses installation")
-	configuration_expect_message(H,SPAN_WARNING("Unload and hold the gun, hold a compatible part in your active hand, and have the required screwdriver or firearm bench available."),"incompatible optic")
+	configuration_expect_message(H,SPAN_WARNING("You can't fit [O.name]: needs a picatinny mount."),"incompatible optic")
 	configuration_hold(H,R,G)
 	G.test_action = "drop part"
 	configuration_check(!G.install_configuration(R,H),"ownership loss refuses installation")

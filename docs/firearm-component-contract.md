@@ -147,7 +147,8 @@ when it has a family, so fixed designs never show it.
 
 ### Parts panel and salvage (phase 6)
 
-The "Gun Parts" verb opens a panel (`firearm_panel_html`) listing whether the
+The "Gun Parts" verb opens the Inspect Weapon window (see
+[gun-maintenance.md](gun-maintenance.md)); its internal parts sections list whether the
 gun fires or why not, its cartridge, handling and accepted magazines or clips,
 each slot's part and condition with where it can be worked (by hand or at a
 firearm bench) and a Remove link, and every loose part the user carries. A
@@ -155,7 +156,7 @@ carried part of the same family shows a preview of the gun with that part in
 its slot: handling before and after, cartridge, and whether it would fire.
 The preview runs the pure `firearm_assembly_block`, `firearm_assembly_handling`
 and `firearm_assembly_caliber` procs on copies of the part lists, so it never
-changes the gun. Fit is offered for the part in the active hand. Each link is
+changes the gun. Fit is offered for any part the user carries. Each button is
 only a request: `firearm_panel_act` checks the user holds the gun, the part is
 carried by the user and the slot is real, and remove and fit then run their
 usual checks.
