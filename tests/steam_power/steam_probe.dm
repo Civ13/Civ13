@@ -1,5 +1,5 @@
 // Native probe for boilers, steam lines and steam stations
-// (code/modules/1713/machinery/steam_power.dm, steam_stations.dm).
+// (code/modules/1713/machinery/steam_power.dm, steam_stations.dm, early_steam.dm).
 // Run: python3 tests/ecology_spawning/run_linux.py . tests/steam_power/steam_probe.dm 300
 /world
 	hub = ""
@@ -36,6 +36,7 @@ var/sp_runtime_error = FALSE
 		map = new /obj/map_metadata/sp_probe
 		sp_checks()
 		sp_station_checks()
+		sp_early_checks()
 	catch(var/exception/e)
 		sp_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = sp_failures, "runtime_error" = sp_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -159,3 +160,30 @@ var/sp_runtime_error = FALSE
 	var/obj/structure/steam_boiler/supercritical/S = new(locate(15, 25, 1))
 	sp_furnace(14, 25)
 	sp_check(S.heat_input() == 0, "an uncabled supercritical boiler takes no heat")
+
+/proc/sp_early_checks()
+	// Beam engine: hungry alone, frugal with a condenser.
+	var/obj/structure/workshop_machine/mover/steam_engine/beam/E = new(locate(3, 27, 1))
+	E.anchored = TRUE
+	E.fuel = 30
+	E.last_burn = world.time - 600
+	E.burn()
+	sp_check(abs(E.fuel - 28.5) < 0.01, "a beam engine burns 1.5 minutes of fuel a minute alone ([E.fuel])")
+	new /turf/floor/beach/water(locate(3, 29, 1))
+	var/obj/structure/steam_condenser/C = new(locate(3, 28, 1))
+	sp_check(C.working(), "a condenser beside open water works")
+	E.last_burn = world.time - 600
+	E.burn()
+	sp_check(abs(E.fuel - 28) < 0.01, "with a condenser it burns half a minute a minute ([E.fuel])")
+	sp_check(E.current_torque() == 5000, "it gives 5000 Nm ([E.current_torque()])")
+
+	// Atmospheric engine: three minutes of fuel a minute, never a bilge pump.
+	var/obj/structure/cellar_pump/steam/atmospheric/A = new(locate(10, 27, 1))
+	A.fuel = 10
+	A.on = TRUE
+	A.cellar_minute()
+	sp_check(A.fuel == 7, "an atmospheric engine burns three minutes of fuel a minute ([A.fuel])")
+	sp_check(A.bilge_step(null, 60) == 0, "an atmospheric engine never pumps a ship's bilge")
+	A.fuel = 0
+	A.cellar_minute()
+	sp_check(!A.on, "with no fuel and no boiler it stops")

@@ -3073,6 +3073,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/heatsource/boiler_firebox" = "factories",
 		"/obj/structure/geothermal_well" = "electricity",
 		"/obj/structure/steam_boiler/supercritical" = "automation",
+		"/obj/structure/cellar_pump/steam/atmospheric" = "blast_furnaces",
+		"/obj/structure/workshop_machine/mover/steam_engine/beam" = "blast_furnaces",
 		// --- steel_blades (5) ---
 		"/obj/item/wrist_loop/sword_knot" = "steel_blades",
 		"/obj/item/clothing/accessory/storage/sheath/daisho" = "steel_blades",
