@@ -1,4 +1,5 @@
-// Native probe for boilers and steam lines (code/modules/1713/machinery/steam_power.dm).
+// Native probe for boilers, steam lines and steam stations
+// (code/modules/1713/machinery/steam_power.dm, steam_stations.dm).
 // Run: python3 tests/ecology_spawning/run_linux.py . tests/steam_power/steam_probe.dm 300
 /world
 	hub = ""
@@ -34,6 +35,7 @@ var/sp_runtime_error = FALSE
 		movementMachine = new
 		map = new /obj/map_metadata/sp_probe
 		sp_checks()
+		sp_station_checks()
 	catch(var/exception/e)
 		sp_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = sp_failures, "runtime_error" = sp_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -111,3 +113,49 @@ var/sp_runtime_error = FALSE
 	sp_check(M.idle_reason() == null, "a stationary steam engine runs on boiler steam with a cold firebox")
 	L.steam = 0
 	sp_check(M.idle_reason() != null, "with no steam and a cold firebox it stands idle")
+
+/proc/sp_station_checks()
+	// Turbo-alternator: boiler steam to grid power, better with a condenser.
+	var/obj/structure/steam_boiler/water_tube/B = new(locate(5, 10, 1))
+	B.steam = 400
+	var/obj/structure/civ_generator/steam_turbine/T = new(locate(6, 10, 1))
+	sp_check(T.conversion() == 0.6, "a turbine with no condenser gets 60% of the steam's work")
+	sp_check(T.rated_output() == 200, "a turbine with plenty of steam is capped at 200 kW ([T.rated_output()])")
+	B.steam = 100
+	sp_check(T.rated_output() == 60, "output follows the steam available ([T.rated_output()])")
+	var/obj/structure/steam_condenser/cooling_tower/C = new(locate(6, 11, 1))
+	sp_check(!C.working(), "a dry cooling tower cools nothing")
+	sp_check(C.fluid_receive("water", 200) == 200, "a cooling tower takes piped make-up water")
+	sp_check(T.conversion() == 1, "a working cooling tower gives the turbine the full steam work")
+	B.water = 200
+	sp_furnace(4, 10)
+	B.settle(5)
+	sp_check(C.water < 200, "condensing through a cooling tower uses make-up water ([C.water])")
+
+	// Shaft turbine runs on steam and stops without it.
+	var/obj/structure/workshop_machine/mover/steam_turbine/M = new(locate(5, 11, 1))
+	M.anchored = TRUE
+	B.steam = 50
+	sp_check(M.idle_reason() == null, "a shaft turbine beside a boiler with steam turns")
+	sp_check(M.current_torque() == 900, "it gives its torque ([M.current_torque()])")
+	B.steam = 0
+	sp_check(M.idle_reason() != null, "with no steam it stands idle")
+
+	// Boiler firebox: four times the heat and the burn.
+	var/obj/structure/steam_boiler/water_tube/W = new(locate(20, 20, 1))
+	var/obj/structure/heatsource/boiler_firebox/FB = new(locate(19, 20, 1))
+	FB.fuel = 100
+	FB.on = TRUE
+	sp_check(W.heat_input() == 60, "a firebox gives 60 kW ([W.heat_input()])")
+	sp_check(FB.burn_rate == 4, "a firebox burns fuel four times as fast")
+
+	// Geothermal: free heat only on hot ground.
+	var/obj/structure/geothermal_well/G = new(locate(25, 5, 1))
+	sp_check(G.boiler_heat_output() == 0, "a well head on cold ground gives no heat")
+	new /turf/floor/lava(locate(27, 5, 1))
+	sp_check(G.boiler_heat_output() == 40, "a well head near lava gives 40 kW")
+
+	// Supercritical boiler shuts its fires out without control power.
+	var/obj/structure/steam_boiler/supercritical/S = new(locate(15, 25, 1))
+	sp_furnace(14, 25)
+	sp_check(S.heat_input() == 0, "an uncabled supercritical boiler takes no heat")
