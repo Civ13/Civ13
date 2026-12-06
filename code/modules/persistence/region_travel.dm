@@ -17,6 +17,7 @@
 // they complete in seconds; a world that reloads an older save replays them.
 
 #define REGION_TRAVEL_PAYLOAD_MAX 131072
+#define REGION_TRAVEL_FLAVOR_MAX 8192
 // A crossing ship's record rides with one crew member (naval/ship_crossing.dm).
 #define REGION_TRAVEL_SHIP_PAYLOAD_MAX 393216
 // One party's payloads together, as sent: under the transfer agent's 1 MiB
@@ -254,6 +255,9 @@ var/global/list/region_travel_carry_types = list(
 	region_travel_pack_deadline(P, "trade_lock", trade_lock)
 	if(study_interest in scholar_disciplines)
 		P["study_interest"] = study_interest
+	// Flavour text belongs to the character, so it moves with them (stored encoded, placeholders unfilled).
+	if(istext(flavor_text) && length(flavor_text) && length(flavor_text) <= REGION_TRAVEL_FLAVOR_MAX)
+		P["flavor_text"] = flavor_text
 	// Former names and the wait for the next change travel too (name_change.dm).
 	if(name_history_valid(former_names) && former_names.len)
 		P["former_names"] = former_names.Copy()
@@ -399,6 +403,7 @@ var/global/list/region_travel_carry_types = list(
 	for(var/field in list("study_field_lock", "trade_lock", "name_change_lock"))
 		if(!region_travel_unpack_deadline(P, field)) return null
 	if(("study_interest" in P) && !(P["study_interest"] in scholar_disciplines)) return null
+	if(("flavor_text" in P) && (!istext(P["flavor_text"]) || length(P["flavor_text"]) > REGION_TRAVEL_FLAVOR_MAX)) return null
 	for(var/field in list("former_names", "name_history"))
 		if((field in P) && !name_history_valid(P[field])) return null
 	var/owner = P["owner"]
@@ -733,6 +738,8 @@ var/global/list/region_travel_carry_types = list(
 		H.trade_lock = P["trade_lock"]
 	if(P["study_interest"] in scholar_disciplines)
 		H.study_interest = P["study_interest"]
+	if(istext(P["flavor_text"]))
+		H.flavor_text = P["flavor_text"]
 	if(islist(P["former_names"]))
 		H.former_names = P["former_names"].Copy()
 	if(islist(P["name_history"]))
