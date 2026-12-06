@@ -44,6 +44,8 @@ Use a cable coil on the turbine to connect it to the grid. Examine a turbine to 
 
 Machines that use the cable grid include [hydroponics trays](Guide_to_Farming.md#hydroponics) and the belts, arms and fabricators in [Factory Automation](Guide_to_Factory_Automation.md).
 
+A **dynamo** turns the drive of a mill wheel, windmill or engine shaft into power for the grid, and an **electric motor** turns grid power back into a shaft drive. See [Electricity from a shaft](Guide_to_Mechanical_Power.md#electricity-from-a-shaft-and-a-shaft-from-electricity).
+
 ## Connect and operate
 
 1. Assemble and commission the battery. Use a wrench to secure it.
