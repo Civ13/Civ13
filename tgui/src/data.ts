@@ -204,6 +204,8 @@ export type BodyStatusData = {
 export type WeaponInspectFact = { label?: string; value?: string; tone?: string };
 export type WeaponInspectSlot = {
   id?: string; label?: string; tool?: string; x?: number; y?: number; parent?: string; required?: Flag;
+  // ready: the tool this slot needs is at hand (by hand, a carried screwdriver, or a firearm bench next to the player).
+  ready?: Flag;
   part?: { name?: string; image?: string; condition?: number; block?: string | null; preview?: string | null } | null;
 };
 // socket (attachments) or slot (internal parts) is the id of the slot the part goes into. pending is the salvage
@@ -215,6 +217,9 @@ export type WeaponInspectPart = {
 export type WeaponInspectData = {
   name?: string; image?: string; busy?: Flag; handling?: number; weight?: number; status?: WeaponInspectFact[]; needs?: WeaponInspectFact[];
   sockets?: WeaponInspectSlot[]; iron_sights?: Flag; carried?: WeaponInspectPart[];
+  // readonly: the player is not holding the weapon, so nothing can be changed; where says why. Then needs is absent,
+  // fitted parts carry no block or preview and no carried parts are listed. bench: the firearm bench next to the player, or null.
+  readonly?: Flag; where?: string; bench?: string | null;
   internals?: { slots?: WeaponInspectSlot[]; magazines?: string[]; carried?: WeaponInspectPart[] } | null;
   // view: optional; the view a newly opened window starts on (attachments or internals). The game does not send it; previews do.
   view?: string;

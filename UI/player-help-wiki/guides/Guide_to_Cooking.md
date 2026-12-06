@@ -163,6 +163,16 @@ You can roast plenty of things: vegetables, meat, fish etc.
 
 A more detailed section on campfires and ovens could be found **[here](Guide_to_Crafting.md#campfire-iron-oven-and-wood-stove)**.
 
+### Turnspit
+
+A **turnspit** turns a spit over a campfire or fire pit with a little clockwork jack. Make it from 4 iron in the **kitchen** crafting menu (Iron Tools), with a gear set and a spring held or at your feet ([machine parts](Guide_to_Tool_Materials.md#machine-parts)).
+
+  - Use it on a campfire or fire pit to set it up over the fire. A wrench takes it down again.
+  - Click it with an empty hand to wind it. One winding turns the spit for **6 roasts**.
+  - While it is wound, the food the fire roasts comes off **spit-roasted**: it is half again as satisfying to eat as plain roasted food.
+  - The spit holds more: the fire takes 4 more small things while a turnspit stands over it.
+  - You can put food and fuel in by clicking the turnspit or the fire. Examine the turnspit to see how many roasts it has left.
+
 ### Grill, griddle, fryer and oven dishes
 
 A grill, griddle, fryer or oven (including wood stoves and stoves) cooks some raw foods into their own dish instead of plain roasted food. A campfire or fireplace only roasts them. Put the food in, add fuel and light it as usual. Ovens and grills are built from iron.

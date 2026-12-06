@@ -317,3 +317,34 @@ var/configuration_concurrent
 	configuration_check(G.configuration_block_reason(R,H) == "unload it first","a loaded gun names unloading")
 	qdel(G.ammo_magazine)
 	G.ammo_magazine = null
+	// Phase 3: the bayonet has its own lug beside the muzzle, pistols have none, and old saves migrate.
+	H.r_hand = null
+	var/obj/item/weapon/attachment/silencer/rifle/M = new(H)
+	M.caliber = G.caliber
+	var/obj/item/weapon/attachment/bayonet/B = new(H)
+	configuration_check(("muzzle" in G.weapon_inspect_sockets()) && ("bayonet" in G.weapon_inspect_sockets()),"a rifle shows separate muzzle and bayonet sockets")
+	configuration_check(G.install_configuration(B,H) && G.bayonet == B,"bayonet fits on its lug")
+	configuration_check(!G.configuration_block_reason(M,H) && G.install_configuration(M,H) && G.silencer == M && G.bayonet == B,"a suppressor fits beside the bayonet")
+	var/obj/item/weapon/attachment/bayonet/B2 = new(H)
+	configuration_check(G.configuration_block_reason(B2,H) == "the bayonet slot holds [B.name]","a second bayonet names the taken lug")
+	var/obj/item/weapon/gun/projectile/configuration_ci/old = new(T)
+	old.attachment_slots = ATTACH_IRONSIGHTS|ATTACH_SCOPE|ATTACH_UNDER
+	B2.attachment_type = ATTACH_BARREL
+	B2.loc = old
+	B2.A_attached = TRUE
+	old.attachments = list(B2)
+	old.recompute_configuration()
+	configuration_check(old.bayonet == B2 && (old.attachment_slots & ATTACH_BARREL) && !(old.attachment_slots & ATTACH_BAYONET),"an old save with a bayonet in the muzzle frees the muzzle")
+	var/obj/item/weapon/gun/projectile/configuration_ci/pistol = new(T)
+	pistol.stat = "pistol"
+	pistol.attachment_slots = initial(pistol.attachment_slots)
+	pistol.recompute_configuration()
+	configuration_check(!("bayonet" in pistol.weapon_inspect_sockets()),"a pistol has no bayonet socket")
+	var/list/look = G.weapon_inspect_data(H)
+	configuration_check(!look["readonly"],"the holder gets an editable window")
+	var/mob/living/human/configuration_ci/other = new(T)
+	look = G.weapon_inspect_data(other)
+	configuration_check(look["readonly"] && findtext(look["where"],"Held by") && !length(look["carried"]),"someone else gets a read-only view")
+	configuration_check(!G.weapon_inspect_act(other,"remove","bayonet") && G.bayonet == B,"a read-only viewer cannot remove parts")
+	configuration_check(G.weapon_inspect_act(H,"remove","bayonet") && G.bayonet != B && G.silencer == M,"removing the bayonet leaves the suppressor")
+	configuration_check(G.weapon_inspect_act(H,"remove","muzzle") && !G.silencer,"the suppressor comes off its own socket")
