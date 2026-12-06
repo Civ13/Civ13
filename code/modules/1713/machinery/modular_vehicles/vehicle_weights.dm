@@ -20,6 +20,8 @@
 #define VEHICLE_ENGINE_WEIGHT_PER_LITRE 10
 #define VEHICLE_ENGINE_MIN_WEIGHT 5
 #define VEHICLE_LIQUID_WEIGHT 0.1
+#define VEHICLE_HULL_TILE_WEIGHT 200
+#define VEHICLE_AIR_LOAD_WEIGHT 40
 
 /// Returns what an internal combustion engine of cc cubic centimetres weighs on a vehicle.
 /proc/engine_vehicle_weight(cc)
@@ -28,6 +30,24 @@
 /// Returns what that many units of liquid (fuel, water) weigh on a vehicle.
 /proc/liquid_vehicle_weight(units)
 	return max(0, units) * VEHICLE_LIQUID_WEIGHT
+
+// Boats, ships and airships weigh their load in tiles (hull_load.dm,
+// air_hull.dm), each against the people aboard: a person is a fifth of a tile
+// on a hull, so a tile of hull weighs what 200 does on a frame; on an airship
+// a person weighs 1, so 1 there is 40 on a frame. An internal engine weighs a
+// tile of hull for each 2000 cc, the slipway's own engine being one tile.
+
+/// Returns what an internal engine of cc cubic centimetres weighs on a hull, in tiles.
+/proc/engine_hull_load(cc)
+	return max(0.5, round(cc / 2000, 0.1))
+
+/// Returns what that many units of liquid weigh on a hull, in tiles.
+/proc/liquid_hull_load(units)
+	return round(liquid_vehicle_weight(units) / VEHICLE_HULL_TILE_WEIGHT, 0.01)
+
+/// Returns what a frame weight of w weighs on an airship's lift.
+/proc/vehicle_weight_air_load(w)
+	return round(w / VEHICLE_AIR_LOAD_WEIGHT, 0.01)
 
 /// Returns what this object adds to the weight of the vehicle frame it stands on.
 /obj/proc/vehicle_carried_weight()
@@ -75,3 +95,5 @@
 #undef VEHICLE_ENGINE_WEIGHT_PER_LITRE
 #undef VEHICLE_ENGINE_MIN_WEIGHT
 #undef VEHICLE_LIQUID_WEIGHT
+#undef VEHICLE_HULL_TILE_WEIGHT
+#undef VEHICLE_AIR_LOAD_WEIGHT

@@ -556,15 +556,26 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	for (var/key in cells)
 		var/list/C = cells[key]
 		if (C[2])
-			var/list/P = ship_draught_pieces()[C[2]]
-			. += P["load"]
+			. += ship_draught_piece_load(ship_draught_pieces()[C[2]])
 	for (var/level in decks)
 		var/list/L = decks[level]
 		for (var/key in L)
 			var/list/D = L[key]
 			if (D[1])
-				var/list/P = ship_draught_pieces()[D[1]]
-				. += P["load"]
+				. += ship_draught_piece_load(ship_draught_pieces()[D[1]])
+
+// What a piece weighs aboard, as hull_load() weighs it built: an internal
+// engine by the size the slipway builds it, a fuel tank full.
+/// Returns the load of piece P (a row of ship_draught_pieces()) in tiles of hull.
+/proc/ship_draught_piece_load(list/P)
+	if (!P)
+		return 0
+	if (P["drive"] == "engine" && P["cc"])
+		return engine_hull_load(P["cc"])
+	. = P["load"]
+	if (P["tank"])
+		var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/K = P["path"]
+		. += liquid_hull_load(initial(K.volume))
 
 /// Returns the size class of the draught: small craft, boat or ship.
 /datum/ship_draught/proc/size_class()
