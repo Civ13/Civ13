@@ -566,6 +566,10 @@ def check_group(group, path):
     group.setdefault('operator_agent', True)
     if type(group['operator_agent']) is not bool:
         raise ValueError('operator_agent must be true or false')
+    # And a discord_bridge-only agent for the Civilizationbot unless this is false.
+    group.setdefault('discord_agent', True)
+    if type(group['discord_agent']) is not bool:
+        raise ValueError('discord_agent must be true or false')
     group.setdefault('public', False)
     if type(group['public']) is not bool:
         raise ValueError('public must be true or false')
@@ -4152,26 +4156,35 @@ def group_token(group, name):
 
 AGENT_CONTROL = 'config/agent-control.txt'
 OPERATOR_AGENT = 'operator'
+DISCORD_AGENT = 'discordbot'
 
 
 def write_operator_agent(group, path):
-    """Give the region a loopback-only host operator agent (docs/agent-control.md).
+    """Give the region its loopback-only host agents (docs/agent-control.md).
 
-    One token for the group (root/operator-token.txt, never in an overlay or the
-    repository), every scope and Host rights, so the host's own tools and LLM
-    sessions on this machine can observe a region and run any admin verb there
-    (tools/agent-control/civ13_agent.py with CIV13_GROUP and CIV13_REGION). The
-    world re-reads the file when it changes, so no restart is needed. Other agent
-    lines (from an overlay or the host) are kept. Returns True when it wrote."""
-    if not group.get('operator_agent', True):
-        return False
+    The host operator: one token for the group (root/operator-token.txt, never in
+    an overlay or the repository), every scope and Host rights, so the host's own
+    tools and LLM sessions on this machine can observe a region and run any admin
+    verb there (tools/agent-control/civ13_agent.py with CIV13_GROUP and
+    CIV13_REGION). The Discord bridge (group key discord_agent): its own token
+    (root/discordbot-token.txt) and only the discord_bridge scope, for the
+    Civilizationbot on this machine. The world re-reads the file when it changes,
+    so no restart is needed. Other agent lines (from an overlay or the host) are
+    kept. Returns True when it wrote."""
+    managed = {}
+    if group.get('operator_agent', True):
+        managed[OPERATOR_AGENT] = 'agent %s %s * Host' % (OPERATOR_AGENT, group_token(group, 'operator-token.txt'))
+    if group.get('discord_agent', True):
+        managed[DISCORD_AGENT] = 'agent %s %s discord_bridge' % (DISCORD_AGENT, group_token(group, 'discordbot-token.txt'))
     target = Path(path) / AGENT_CONTROL
     old = target.read_text(encoding='utf-8-sig') if target.exists() else ''
-    lines = [line for line in old.splitlines() if line.split()[:2] != ['agent', OPERATOR_AGENT]]
+    lines = [line for line in old.splitlines() if line.split()[:1] != ['agent'] or line.split()[1:2] not in ([OPERATOR_AGENT], [DISCORD_AGENT])]
     while lines and not lines[-1].strip():
         lines.pop()
-    lines.append('agent %s %s * Host' % (OPERATOR_AGENT, group_token(group, 'operator-token.txt')))
-    text = '\n'.join(lines) + '\n'
+    if not managed and not old:
+        return False
+    lines.extend(managed.values())
+    text = '\n'.join(lines) + '\n' if lines else ''
     if text == old:
         return False
     target.parent.mkdir(parents=True, exist_ok=True)

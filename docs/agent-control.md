@@ -688,7 +688,7 @@ ready-made coordinator.
 
 The `discord_bridge` scope lets Civilizationbot act for a verified player on
 their faction's [work board](../code/game/objects/structures/faction_work_orders.dm).
-Give it to a dedicated agent line with no other scope. Every request names the
+On a shard group, `scripts/shard-group/shard_group.py` writes this line into every region as `agent discordbot <token> discord_bridge`, with the token in `<root>/discordbot-token.txt` (group key `discord_agent`, default true). Every request names the
 player by Discord user ID (`discord`); the game acts only through that
 account's own living characters in this land (owner keys `d:<id>` for slots 1
 to 4) and only through the board's own procs, so the escrow coins and the
