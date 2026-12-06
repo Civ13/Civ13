@@ -127,7 +127,41 @@ class CraftNeeds(unittest.TestCase):
 
     def test_rope_products_keep_their_cost(self):
         self.assertEqual(NEEDS['/obj/structure/vehicle/raft']['inputs'], {'/obj/item/stack/material/rope': 2})
-        self.assertEqual(NEEDS['/obj/structure/vehicle/carriage']['inputs'], {'/obj/item/stack/material/rope': 20})
+        self.assertEqual(NEEDS['/obj/structure/vehicle/carriage']['inputs'], {'/obj/item/stack/material/rope': 20,
+                                                                             '/obj/item/machine_part/wheel': 4})
+
+    def test_mechanical_crafts_reuse_machine_parts(self):
+        # Wheeled things take wheels, clockwork takes gears and springs, and
+        # cranked or geared machines take shafts, so one set of anvil, lathe
+        # and carving parts feeds every mechanical craft.
+        part = '/obj/item/machine_part/'
+        expected = {
+            '/obj/structure/closet/crate/cart/wooden': {part + 'wheel': 2},
+            '/obj/structure/wheelbarrow': {part + 'wheel': 1},
+            '/obj/structure/closet/crate/cart/limber': {part + 'wheel': 2, part + 'shaft': 1},
+            '/obj/structure/fire_pump': {part + 'wheel': 2, part + 'shaft': 1},
+            '/obj/structure/tower_clock': {part + 'gear': 2, part + 'shaft': 1},
+            '/obj/item/navigation_instrument/chronometer': {part + 'gear': 1, part + 'spring': 1},
+            '/obj/item/fitted_lock/tumbler': {part + 'spring': 1},
+            '/obj/item/weapon/beartrap': {part + 'spring': 1},
+            '/obj/structure/spinning': {part + 'wheel': 1, part + 'belt': 1},
+            '/obj/structure/workshop_machine/sewing_machine': {part + 'gear': 1, part + 'shaft': 1, part + 'belt': 1},
+            '/obj/structure/well_fitting/windlass': {'/obj/item/stack/material/rope': 2, part + 'shaft': 1},
+            '/obj/structure/lift_drive/steam': {part + 'gear': 1, part + 'shaft': 1, part + 'bearing': 2},
+        }
+        for product, inputs in expected.items():
+            self.assertEqual(NEEDS[product]['inputs'], inputs, product)
+        # Watches, clocks, chronometers and locks are fine metal work.
+        for product in ('/obj/item/clothing/gloves/watch/watch', '/obj/structure/sign/clock',
+                        '/obj/item/navigation_instrument/chronometer', '/obj/item/fitted_lock/combination'):
+            self.assertIs(NEEDS[product].get('metal_parts'), True, product)
+        # Machines with fitted part slots are built with their standard parts
+        # (machine_slots.dm), so they must not also charge loose parts.
+        slots = (ROOT / 'code/modules/materials/machine_slots.dm').read_text(encoding='utf-8', errors='ignore')
+        table = slots[slots.index('/proc/machine_slot_tables_table()'):]
+        table = table[:table.index('\n\n')]
+        for slotted in re.findall(r'^\t(/obj/[\w/]+) = list\(', table, re.M):
+            self.assertFalse(any(t.startswith(part) for t in NEEDS.get(slotted, {}).get('inputs', {})), slotted)
 
     def test_produce_recipe_checks_then_pays_after_the_wait(self):
         body = STACK[STACK.index('/obj/item/stack/proc/produce_recipe('):STACK.index('/obj/item/stack/proc/crafting_stack_accessible(')]
