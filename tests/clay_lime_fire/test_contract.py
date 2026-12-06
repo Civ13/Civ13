@@ -124,7 +124,8 @@ class ClayLimeFire(unittest.TestCase):
             warnings.append((target, message))
 
         can_start = project(SOURCE, '/obj/structure/workshop_machine/proc/can_start_material_work',
-                            'H, busy, anchored', {'to_chat': to_chat, 'SPAN_WARNING': lambda text: text})
+                            'H, busy, anchored', {'to_chat': to_chat, 'SPAN_WARNING': lambda text: text,
+                             'machine_work_refusal': lambda *_args: False, 'src': None})  # part wear: machine_slots.dm, spares_probe.dm
         for busy, anchored, warning in (
                 (False, True, None),
                 (False, False, r'Fasten \the [src] down first.'),

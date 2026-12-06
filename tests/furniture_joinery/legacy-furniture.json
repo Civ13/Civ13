@@ -1105,10 +1105,6 @@
   },
   {
     "file": "config/crafting/material_recipes_global.txt",
-    "row": "RECIPE: /material/wood/soft/,chair,/obj/structure/bed/chair/wood,4,50,1,1,furniture,14,0,0,8,null"
-  },
-  {
-    "file": "config/crafting/material_recipes_global.txt",
     "row": "RECIPE: /material/wood/soft/,wood chest,/obj/structure/closet/crate/chest,7,75,1,1,furniture,14,0,0,8,null"
   },
   {

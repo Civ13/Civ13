@@ -42,8 +42,9 @@ avoid code duplication. This includes items that may sometimes act as a standard
 	if (A.struck_by_tool(src, user))
 		return TRUE
 	silver_poison_test(src, A, user) // poison_food.dm: shows only, never takes the click
-	// A machine part fits whatever was built with that kind of part (machine_slots.dm).
-	if (machine_part_click_fit(src, A, user))
+	// A machine part fits whatever was built with that kind of part, and fat or
+	// oil greases its moving parts (machine_slots.dm).
+	if (machine_click_maintain(src, A, user))
 		return TRUE
 	resolved = A.attackby(src, user, icon_x, icon_y)
 	if (resolved)

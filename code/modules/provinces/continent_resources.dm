@@ -166,11 +166,12 @@
 		return prob(factor * 100) ? amount : 0
 	return round(amount * factor)
 
-// Land oil (Val, 2026-11-18): petroleum springs on land flow only on the desert
-// ground of the oil lands. Elsewhere on the continents they run dry once the
-// lowered rates have phased in; offshore wells work everywhere and fracking in
-// the Americas (province_fracking.dm).
-/// Returns the list of lands where petroleum flows on land.
+// Land oil (Val, 2026-11-18, reworked 2026-12-06): oil lies in hidden fields
+// under the land (land_oil_fields.dm). Desert ground holds the most and
+// richest, the oil lands most of all. A field pumped dry moves on: a new one
+// forms elsewhere and spent ground fills again with time. Offshore wells work
+// everywhere and fracking in the Americas (province_fracking.dm).
+/// Returns the list of lands where desert oil fields are richest.
 /proc/continent_oil_lands()
 	var/static/list/lands = list(MAP_NOMADS_DESERT, MAP_NOMADS_EARTH_AFRICA)
 	return lands
@@ -184,15 +185,13 @@
 /proc/continent_land_oil_at(turf/T)
 	if (!continent_home())
 		return TRUE
-	if ((map.ID in continent_oil_lands()) && continent_desert_ground(T))
-		return TRUE
-	return continent_phased(0) > 0
+	return land_oil_richness_at(T) > 0 // land_oil_fields.dm
 
-/// Returns the text that says where land oil flows on this continent.
+/// Returns the text that says where land oil is found on this continent.
 /proc/continent_land_oil_text()
 	if (map.ID in continent_oil_lands())
-		return "Petroleum springs flow on its desert ground and nowhere else."
-	return "Petroleum springs on land are dry here: land oil flows only on the desert ground of [english_list(continent_oil_land_names())]. Offshore wells still work[(map.ID in fracking_lands()) ? ", and so does fracking" : ""]."
+		return "Oil fields lie under the land here, the richest of them under its desert ground. A field pumped dry moves on: a new one forms elsewhere, and spent ground fills again after a few days."
+	return "Oil fields lie under the land, mostly under desert ground; the richest are in the deserts of [english_list(continent_oil_land_names())]. A field pumped dry moves on: a new one forms elsewhere, and spent ground fills again after a few days. Offshore wells work too[(map.ID in fracking_lands()) ? ", and so does fracking" : ""]."
 
 /// Returns the list of display names of the lands where land oil flows.
 /proc/continent_oil_land_names()

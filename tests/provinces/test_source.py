@@ -254,24 +254,38 @@ class ContinentResources(unittest.TestCase):
 
 
 class LandOil(unittest.TestCase):
-    """Val (2026-11-18): land oil wells work only on desert ground, which means Africa's deserts."""
+    """Val (2026-12-06): land oil is a loop. Hidden fields under the land, richest
+    on desert ground of the oil lands, run dry and move on; spent ground refills."""
 
-    def test_springs_flow_only_on_oil_land_desert(self):
+    def test_springs_draw_on_land_fields(self):
         text = RESOURCES.read_text(encoding='utf-8')
         self.assertIn('lands = list(MAP_NOMADS_DESERT, MAP_NOMADS_EARTH_AFRICA)', text)
         self.assertIn('istype(T, /turf/floor/beach/sand/desert) || istype(T, /turf/floor/dirt/dust)', text)
-        # Off the continents springs flow as before; elsewhere they dry up with the phase-in.
+        # Off the continents springs flow as before; on them they follow the field.
         self.assertIn('if (!continent_home())\n\t\treturn TRUE', text)
-        self.assertIn('return continent_phased(0) > 0', text)
+        self.assertIn('return land_oil_richness_at(T) > 0', text)
+        self.assertNotIn('continent_phased(0)', text)
         self.assertIn('text += " [continent_land_oil_text()]"', text)
+
+    def test_fields_are_a_loop(self):
+        fields = (ROOT / 'code/modules/1713/land_oil_fields.dm').read_text(encoding='utf-8')
+        self.assertIn('#define LAND_OIL_RESERVE_PER_RICHNESS 10000', fields)
+        self.assertIn('#define LAND_OIL_RECOVERY 3456000', fields)
+        spend = fields[fields.index('/proc/land_oil_spend('):fields.index('/proc/land_oil_migrate(')]
+        self.assertIn('F.generation++', spend)
+        self.assertIn('land_oil_migrate(cx, cy, richness, F.generation)', spend)
+        self.assertNotIn('var/global', fields)
+        self.assertNotIn('sleep(', fields)
 
     def test_springs_and_wells_ask(self):
         spring = (ROOT / 'code/modules/1713/oil_fires.dm').read_text(encoding='utf-8')
         self.assertIn('if (continent_land_oil_at(get_turf(src)))', spring)
+        self.assertIn('take = land_oil_draw(get_turf(src), take)', spring)
         self.assertIn("if (refill_pending || !isturf(loc) || !flows())", spring)
         self.assertLess(spring.index('if (!flows())\n\t\tto_chat(user, SPAN_WARNING('), spring.index('if (counter <= 0)'))
         well = (ROOT / 'code/modules/1713/production.dm').read_text(encoding='utf-8')
         self.assertIn('return base && base.loc == loc && base.flows()', well)
+        self.assertIn('amount = land_oil_draw(get_turf(src), amount)', well)
         # Offshore rigs keep their own source.
         self.assertNotIn('flows()', (ROOT / 'code/modules/1713/offshore_rig.dm').read_text(encoding='utf-8'))
 

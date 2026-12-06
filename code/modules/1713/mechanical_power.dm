@@ -28,7 +28,7 @@
 
 /// Returns TRUE when the mover is anchored and has nothing stopping it turning.
 /obj/structure/workshop_machine/mover/proc/turning()
-	return anchored && isturf(loc) && !idle_reason()
+	return anchored && isturf(loc) && !idle_reason() && !machine_broken_slot(src)
 
 // The share of hand time a step takes right now; 1 when standing still.
 /// Returns the speed factor the mover gives, or 1 when it is not turning.
@@ -54,7 +54,7 @@
 		if (load[4])
 			to_chat(user, SPAN_WARNING("The line shaft joined to it is too long to turn."))
 	else
-		to_chat(user, SPAN_WARNING(idle_reason()))
+		to_chat(user, SPAN_WARNING(idle_reason() || "A worn-out part stops it turning."))
 
 /obj/structure/workshop_machine/mover/attack_hand(mob/living/human/H)
 	if (istype(H))
@@ -73,6 +73,9 @@
 /// Adds the workshop machine W to the drive network lists of movers and parts, queuing movers for scanning.
 /proc/mechanical_drive_join(obj/structure/workshop_machine/W, list/movers, list/parts, list/queue)
 	if (QDELETED(W) || !W.anchored || !isturf(W.loc))
+		return
+	// A worn-out part stops a mover or a shaft passing drive (machine_slots.dm).
+	if (machine_broken_slot(W))
 		return
 	if (istype(W, /obj/structure/workshop_machine/mover))
 		if (!(W in movers))
@@ -130,6 +133,9 @@
 		if (factor < 1)
 			best = min(best, factor)
 			capacity += M.current_capacity()
+	// A real step (not a preview) wears the movers and shafts turning it.
+	if (update_source_icons && best < 1)
+		mechanical_drive_wear(movers + parts)
 	var/draw = 0
 	var/list/counted = list()
 	for (var/obj/structure/workshop_machine/N in movers + parts)
@@ -166,6 +172,7 @@
 // How long a step of base_time takes at this machine right now.
 /// Returns base_time scaled by the machine's mechanical drive, never below the minimum.
 /obj/structure/workshop_machine/proc/driven_time(base_time)
+	machine_wear(src) // one job on its own parts (machine_slots.dm)
 	return max(MECHANICAL_MIN_TIME, round(base_time * mechanical_drive_factor(src)))
 
 //////////////////////////////////////////////////////////////////////////////
@@ -348,7 +355,7 @@ var/global/list/horse_gin_animals = list(
 		var/list/chosen = list()
 		var/list/factors = list()
 		for (var/obj/structure/workshop_machine/W in range(1, src))
-			if (!W.forge_role)
+			if (!W.forge_role || machine_broken_slot(W))
 				continue
 			var/left = W.forge_factor(category, !use_assists)
 			if (left < 1 && (!chosen[W.forge_role] || left < factors[W.forge_role]))
@@ -367,6 +374,7 @@ var/global/list/horse_gin_animals = list(
 		// forge_used() can spend steam-hammer fuel, not just play an animation.
 		if (use_assists)
 			W.forge_used()
+			machine_wear(W) // machine_slots.dm
 		time *= share[role]
 	return max(FORGE_MIN_TIME, round(time))
 
