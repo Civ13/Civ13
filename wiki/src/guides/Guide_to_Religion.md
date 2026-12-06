@@ -182,6 +182,47 @@ The dead must have belonged to the faction for 3 days, the burier must be
 a different player, and each death can be marked only once. Deaths by the
 character's own hand cannot be marked.
 
+## Offering of the Self
+
+On persistent worlds, a character who has lived and learned long enough may
+give up everything they know at an altar of their own faith. It is a chosen
+ending: the character dies of the rite, and nothing they knew comes back,
+not through a new character, a burial or a revival.
+
+**Leading the rite.** Clergy (or the head) of the faith use the altar's menu
+and choose **Lead an offering**. The leader must be another player on another
+account. The offerer must stand beside the altar.
+
+**Who can be offered.** The offerer must:
+
+- belong to the faith and have a Discord-verified account;
+- have lived at least 7 days and been played at least 10 hours with this
+  character (counted from when the rite arrived);
+- know at least 15 research subjects or have 50 scholarship;
+- be free, awake and unhurt for the last 5 minutes, and not held, sentenced
+  or branded by a court;
+- not have made an offering on this account in the last 14 days.
+
+**The rite.** The offerer is asked twice: once before a 60-second vigil
+beside the altar, and once after it. Both must stay where they are through
+the vigil. Moving, being hurt or refusing breaks it off, and nothing is lost.
+
+**Offering rank.** Each offering raises the account's Offering rank by one,
+up to 5. Every later character of the account learns 4% faster per rank
+(scholarship, skill gains, studying chapters and research), up to 20%.
+Offering yourself also earns the Devoted accolade.
+
+**The heir.** Before the vigil, the offerer may name a member of the faith
+who stands beside the altar as heir. The heir must be another verified
+player who has played at least 5 hours, and an account can be named heir
+once every 14 days. For 7 days the heir studies and reads half again as
+fast. No knowledge passes to the heir.
+
+**Memorial funerals.** The offered body can be buried like any member, with
+the same three levels as above. Nothing returns to the account, but the
+burial honours them: the burial rite gives each mourner of the faith a faith
+point, and the grave names the one who gave themselves.
+
 ## Religious Items and Structures
 
 ### Holy Book
