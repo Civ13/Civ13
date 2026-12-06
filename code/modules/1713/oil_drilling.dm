@@ -213,3 +213,10 @@
 	. = ..()
 	if (!(powersource && !smart_power_cut() && (src in powersource.connections) && cable_reach(powersource) && powersource.powerflow > 0))
 		. = "[. ? "[.] " : ""]It has no cable power."
+
+// Taken down for steel, not the wooden well's planks.
+/obj/structure/oilwell/pump_jack/attackby(obj/item/weapon/W, mob/user)
+	if (is_tool(W, TOOL_HAMMER))
+		hammer_action(user, W, 270, list("/obj/item/stack/material/steel"), list(10))
+		return
+	return ..()
