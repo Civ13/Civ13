@@ -5,6 +5,7 @@ Putting up buildings, making them worth living in, and making them hard to take.
 <!-- nav-list:Building & Homes -->
 - **[Construction](../guides/Guide_to_Construction.md)**: Walls, roofs, floors, doors, windows, fences and lighting.
 - **[Making a Home](../guides/Guide_to_Homes.md)**: What makes a room comfortable, upkeep and decorating.
+- **[Describing Rooms](../guides/Guide_to_Room_Descriptions.md)**: Name a room, add details to look at, and read rooms with Look Around
 - **[Decorative Crafts](../guides/Guide_to_Decorative_Crafts.md)**: Statues, figurines, mosaics, stained glass, jewellery, gardens and sheet music.
 - **[Levers & Mechanisms](../guides/Guide_to_Levers_and_Mechanisms.md)**: Levers, pressure plates and tripwires that work doors, gates, bells and traps.
 - **[Trenches & Fortifications](../guides/Guide_to_Trenches.md)**: Digging trenches and building field and castle defences.
