@@ -78,6 +78,12 @@ var/cw_runtime_error = FALSE
 	cw_check(crop.stage <= crop.readyStageMax && crop.thirsty_minutes == 10, "a long dry spell still never kills it, and the loss caps ([crop.thirsty_minutes])")
 	var/list/lines = crop.crop_thirst_lines()
 	cw_check(lines.len == 1 && findtext(lines[1], "wilting"), "examine tells anyone it is wilting")
+	// Compare the skilled Examine text with the actual growth state.
+	var/list/diagnostics = crop.farming_diagnostics(1.6)
+	cw_check(!crop.water && crop.crop_wilted() && findtext(diagnostics[1], "wilted"), "zero water is described as wilted")
+	crop.water = crop.max_water / 5
+	diagnostics = crop.farming_diagnostics(1.6)
+	cw_check(!crop.crop_wilted() && findtext(diagnostics[1], "dry") && !findtext(diagnostics[1], "wilted"), "a crop with some water is described as dry, not wilted")
 
 	// Rain is a full watering.
 	zone.icon_state = "rain"
