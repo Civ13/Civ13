@@ -23,13 +23,16 @@ describe('Inspect Weapon window', () => {
     expect(screen.getByRole('group', { name: 'Status' }).textContent).toContain('Fires Yes');
     expect(screen.getByRole('group', { name: 'To work on it' }).textContent).toContain('Screwdriver Not carried');
     expect(slot('Muzzle').textContent).toContain('by hand');
-    expect(slot('Muzzle').textContent).toContain('bayonet');
-    expect(slot('Muzzle').textContent).toContain('Without it: handling 87% to 100%, weight 3.52 kg to 3.07 kg.');
+    expect(slot('Muzzle').textContent).toContain('You carry: rifle suppressor');
+    expect(slot('Bayonet').textContent).toContain('by hand');
+    expect(slot('Bayonet').textContent).toContain('Without it: handling 87% to 100%, weight 3.52 kg to 3.07 kg.');
+    expect(within(slot('Bayonet')).getByTitle('bayonet')).toBeTruthy();
     expect(slot('Optic').textContent).toContain('needs a screwdriver');
     expect(slot('Optic').textContent).toContain('Empty');
     expect(slot('Optic').textContent).toContain('Iron sights in use');
     expect(slot('Optic').textContent).toContain('You carry: red dot sight, long scope');
-    expect(slot('Underbarrel').textContent).toContain('needs a firearm bench');
+    expect(slot('Underbarrel').textContent).toContain('firearm bench ready');
+    expect(screen.getByText('At the firearm maintenance bench')).toBeTruthy();
     const tray = screen.getByRole('region', { name: 'Attachments you carry' });
     expect(within(tray).getAllByRole('listitem')).toHaveLength(5);
     expect(within(tray).getByText("Can't fit: fit a rail adapter first.")).toBeTruthy();
@@ -93,25 +96,25 @@ describe('Inspect Weapon window', () => {
   });
   it('removes with the Remove button or by dragging the fitted part to the tray', () => {
     const props = ui(); render(<WeaponInspect {...props} />);
-    fireEvent.click(within(slot('Muzzle')).getByText('Remove'));
-    expect(props.act).toHaveBeenLastCalledWith('remove', { value: 'muzzle' });
+    fireEvent.click(within(slot('Bayonet')).getByText('Remove'));
+    expect(props.act).toHaveBeenLastCalledWith('remove', { value: 'bayonet' });
     const tray = screen.getByRole('region', { name: 'Attachments you carry' });
     const dataTransfer = transfer();
-    fireEvent.dragStart(within(slot('Muzzle')).getByTitle('bayonet'), { dataTransfer });
+    fireEvent.dragStart(within(slot('Bayonet')).getByTitle('bayonet'), { dataTransfer });
     expect(tray.textContent).toContain('Drop here to remove it.');
     expect(fireEvent.dragOver(tray, { dataTransfer })).toBe(false);
     expect(screen.getByRole('status').textContent).toBe('Without it: handling 87% to 100%, weight 3.52 kg to 3.07 kg.');
     fireEvent.drop(tray, { dataTransfer });
     expect(props.act).toHaveBeenCalledTimes(2);
-    expect(props.act).toHaveBeenLastCalledWith('remove', { value: 'muzzle' });
+    expect(props.act).toHaveBeenLastCalledWith('remove', { value: 'bayonet' });
   });
   it('shows why a fitted part cannot be removed and disables Remove', () => {
     const data = fixture('weapon-inspect');
     const props = ui({ ...data, sockets: data.sockets.map((socket: any) => socket.part ? { ...socket, part: { ...socket.part, block: 'unload it first', preview: null } } : socket) });
     render(<WeaponInspect {...props} />);
-    expect(slot('Muzzle').textContent).toContain("Can't remove: unload it first.");
-    expect((within(slot('Muzzle')).getByText('Remove') as HTMLButtonElement).disabled).toBe(true);
-    expect(within(slot('Muzzle')).getByTitle('bayonet').getAttribute('draggable')).toBe('false');
+    expect(slot('Bayonet').textContent).toContain("Can't remove: unload it first.");
+    expect((within(slot('Bayonet')).getByText('Remove') as HTMLButtonElement).disabled).toBe(true);
+    expect(within(slot('Bayonet')).getByTitle('bayonet').getAttribute('draggable')).toBe('false');
   });
   it('shows the internal parts on their own view with the magazines, and sends the part actions', () => {
     const props = ui(); render(<WeaponInspect {...props} />);
@@ -148,7 +151,7 @@ describe('Inspect Weapon window', () => {
     fireEvent.click(within(ask).getByText('Keep'));
     expect(props.act).toHaveBeenLastCalledWith('part_salvage_cancel');
   });
-  it.each([['busy', fixture('weapon-inspect-busy'), true], ['read-only', fixture('weapon-inspect'), false]])('disables every action while %s', (kind, data, interactive) => {
+  it.each([['busy', fixture('weapon-inspect-busy'), true], ['not interactive', fixture('weapon-inspect'), false]])('disables every action while %s', (kind, data, interactive) => {
     const props = ui(data, interactive); render(<WeaponInspect {...props} />);
     if (kind === 'busy') {
       expect(screen.getByText('Work in progress')).toBeTruthy();
@@ -159,9 +162,84 @@ describe('Inspect Weapon window', () => {
     expect(tile('foregrip').getAttribute('aria-pressed')).toBe('false');
     expect(tile('foregrip').getAttribute('draggable')).toBe('false');
     const dataTransfer = transfer();
-    fireEvent.dragStart(within(slot('Muzzle')).getByTitle('bayonet'), { dataTransfer });
+    fireEvent.dragStart(within(slot('Bayonet')).getByTitle('bayonet'), { dataTransfer });
     fireEvent.drop(screen.getByRole('region', { name: 'Attachments you carry' }), { dataTransfer });
     expect(props.act).not.toHaveBeenCalled();
+  });
+  it('shows a weapon someone else holds to look at only: banner, slots and fitted parts, no tray and no controls', () => {
+    const props = ui(fixture('weapon-inspect-readonly')); const view = render(<WeaponInspect {...props} />);
+    expect(screen.getByRole('note').textContent).toBe('Look only Held by Ada. You can look but not change it.');
+    expect(screen.getByRole('group', { name: 'Status' }).textContent).toContain('Fires Yes');
+    expect(screen.queryByRole('group', { name: 'To work on it' })).toBeNull();
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText(/^(Fit|Fit here|Remove|Salvage)$/)).toBeNull();
+    expect(screen.queryByText(/firearm bench (here|ready)|^At the/)).toBeNull();
+    expect(view.container.querySelector('.winsp-picture')).toBeTruthy();
+    expect(view.container.querySelectorAll('.winsp-leader')).toHaveLength(5);
+    expect(view.container.querySelector('.winsp-slot-ready, .winsp-slot-wait, .winsp-grab, [draggable="true"]')).toBeNull();
+    expect(slot('Optic').textContent).toContain('needs a screwdriver');
+    const fitted = within(slot('Bayonet')).getByTitle('bayonet');
+    expect(fitted.getAttribute('draggable')).toBe('false');
+    const dataTransfer = transfer();
+    fireEvent.dragStart(fitted, { dataTransfer });
+    expect(fireEvent.dragOver(slot('Muzzle'), { dataTransfer })).toBe(true);
+    fireEvent.drop(slot('Muzzle'), { dataTransfer });
+    fireEvent.click(slot('Muzzle'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Internals' }));
+    expect(slot('Barrel').textContent).toContain('Harrow barrel (7.62x39mm)82% condition');
+    expect(screen.queryByText(/^(Fit|Remove|Salvage)$/)).toBeNull();
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(props.act).not.toHaveBeenCalled();
+    cleanup();
+    render(<WeaponInspect {...ui({ ...fixture('weapon-inspect'), readonly: 1, where: 'Pick it up to change it.' })} />);
+    expect(screen.getByRole('note').textContent).toContain('Pick it up to change it.');
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByText('Remove')).toBeNull();
+  });
+  it('marks the slots whose tool is at hand, and says whether a firearm bench is next to you', () => {
+    render(<WeaponInspect {...ui()} />);
+    expect(slot('Underbarrel').className).toContain('winsp-slot-ready');
+    expect(slot('Bayonet').className).toContain('winsp-slot-ready');
+    expect(slot('Optic').className).toContain('winsp-slot-wait');
+    expect(slot('Optic').textContent).toContain('needs a screwdriver');
+    fireEvent.click(screen.getByRole('tab', { name: 'Internals' }));
+    expect(slot('Barrel').className).toContain('winsp-slot-ready');
+    expect(slot('Barrel').textContent).toContain('firearm bench ready');
+    cleanup();
+    render(<WeaponInspect {...ui(fixture('weapon-inspect-field'))} />);
+    expect(screen.getByText('No firearm bench here')).toBeTruthy();
+    expect(slot('Underbarrel').className).toContain('winsp-slot-wait');
+    expect(slot('Underbarrel').textContent).toContain('needs a firearm bench');
+    expect(slot('Muzzle').className).toContain('winsp-slot-ready');
+    fireEvent.click(screen.getByRole('tab', { name: 'Internals' }));
+    expect(slot('Barrel').className).toContain('winsp-slot-wait');
+    expect(slot('Feed').className).toContain('winsp-slot-ready');
+    cleanup();
+    const view = render(<WeaponInspect {...ui({ name: 'Old musket', sockets: [{ id: 'muzzle', label: 'Muzzle', tool: 'by hand', x: 0.9, y: 0.1 }] })} />);
+    expect(view.container.querySelector('.winsp-slot-ready, .winsp-slot-wait')).toBeNull();
+    expect(screen.queryByText(/firearm bench/)).toBeNull();
+  });
+  it('keeps the bayonet and muzzle slots apart: a bayonet drops only on the bayonet slot, a suppressor only on the muzzle', () => {
+    const props = ui(fixture('weapon-inspect-field')); render(<WeaponInspect {...props} />);
+    expect(slot('Muzzle').textContent).toContain('You carry: rifle suppressor');
+    expect(slot('Bayonet').textContent).toContain('You carry: bayonet');
+    const dataTransfer = transfer();
+    fireEvent.dragStart(tile('bayonet'), { dataTransfer });
+    expect(slot('Bayonet').className).toContain('winsp-slot-lit');
+    expect(slot('Muzzle').className).not.toContain('winsp-slot-lit');
+    expect(fireEvent.dragOver(slot('Muzzle'), { dataTransfer })).toBe(true);
+    fireEvent.drop(slot('Muzzle'), { dataTransfer });
+    expect(props.act).not.toHaveBeenCalled();
+    fireEvent.dragStart(tile('bayonet'), { dataTransfer });
+    expect(fireEvent.dragOver(slot('Bayonet'), { dataTransfer })).toBe(false);
+    fireEvent.drop(slot('Bayonet'), { dataTransfer });
+    expect(props.act).toHaveBeenCalledExactlyOnceWith('fit', { value: '[0x20000b6]' });
+    fireEvent.dragStart(tile('rifle suppressor'), { dataTransfer });
+    expect(fireEvent.dragOver(slot('Bayonet'), { dataTransfer })).toBe(true);
+    expect(fireEvent.dragOver(slot('Muzzle'), { dataTransfer })).toBe(false);
+    fireEvent.drop(slot('Muzzle'), { dataTransfer });
+    expect(props.act).toHaveBeenLastCalledWith('fit', { value: '[0x20000b3]' });
   });
   it('draws a weapon with no internals, no parts and no pictures', () => {
     render(<WeaponInspect {...ui({ name: 'Old musket', sockets: [{ id: 'muzzle', label: 'Muzzle', tool: 'by hand', x: 0.9, y: 0.1 }] })} />);
@@ -184,6 +262,9 @@ describe('Inspect Weapon window', () => {
     expect(sides.left.map(s => s.id)).toEqual(['optic', 'rail']);
     expect(sides.right.map(s => s.id)).toEqual(['muzzle', 'under']);
     expect(arrange([at('muzzle', 0.9, 0.1)]).right).toHaveLength(1);
+    const five = arrange([at('optic', 0.56, 0.3), at('rail', 0.46, 0.4), at('muzzle', 0.9, 0.1), at('bayonet', 0.82, 0.24), at('under', 0.72, 0.44)]);
+    expect(five.left.map(s => s.id)).toEqual(['optic', 'rail']);
+    expect(five.right.map(s => s.id)).toEqual(['muzzle', 'bayonet', 'under']);
     expect(sentence('needs a screwdriver')).toBe('Needs a screwdriver.');
     expect(sentence('Done.')).toBe('Done.');
     expect(sentence(null)).toBe('');

@@ -900,6 +900,10 @@ div.computer-prompt { margin: 6px 0; } div.computer-prompt .computer-field { mar
 .winsp .Button { margin: 0; font-size: 12px; }
 .winsp .winsp-primary:not(.Button--disabled) { background: #d9a441; color: var(--civ-bg); font-weight: bold; box-shadow: inset 0 0 0 1px var(--civ-highlight); }
 .winsp-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.winsp-top-one { grid-template-columns: minmax(0, 1fr); }
+.winsp-where { display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 10px; font-size: 13px; line-height: 1.35; color: #cfe8fb; background: var(--civ-info-bg); border: 1px solid var(--civ-info-line); border-left-width: 3px; }
+.winsp-where .kit-pill { flex: none; }
+.winsp-bar-end { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 0 8px; }
 .winsp-facts { padding: 6px 10px 7px; background: var(--civ-panel); border: 1px solid var(--civ-line); }
 .winsp-facts ul { display: flex; flex-wrap: wrap; gap: 3px 14px; list-style: none; margin: 4px 0 0; padding: 0; font-size: 12.5px; }
 .winsp-facts li { white-space: nowrap; } .winsp-facts li > span { color: var(--civ-dim); margin-right: 3px; } .winsp-facts li b { font-weight: 600; }
@@ -924,6 +928,11 @@ div.computer-prompt { margin: 6px 0; } div.computer-prompt .computer-field { mar
 .winsp-slot { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; overflow: hidden; background: var(--civ-inset); border: 1px dashed var(--civ-line); border-radius: 4px; }
 .winsp-slot-full { background: #2a231b; border-style: solid; }
 .winsp-slot-left { border-right: 3px solid var(--civ-accent-line); } .winsp-slot-right { border-left: 3px solid var(--civ-accent-line); }
+.winsp-slot-ready.winsp-slot-left { border-right-color: var(--civ-good-line); } .winsp-slot-ready.winsp-slot-right { border-left-color: var(--civ-good-line); }
+.winsp-slot-ready .winsp-slot-head small { color: var(--civ-good); }
+.winsp-slot-wait.winsp-slot-left { border-right-color: var(--civ-line-soft); } .winsp-slot-wait.winsp-slot-right { border-left-color: var(--civ-line-soft); }
+.winsp-slot-wait .winsp-slot-head strong { color: var(--civ-dim); }
+.winsp-leader-wait:not(.winsp-leader-lit) polyline { stroke-dasharray: 3 3; opacity: .5; }
 .winsp-slot-lit { border-color: var(--civ-highlight); background: #3a3020; }
 .winsp-slot-no { border-color: var(--civ-warn-line); }
 .winsp-slot-drop { border-style: solid; box-shadow: 0 0 0 2px var(--civ-highlight); background: #4a3b22; }
@@ -969,6 +978,6 @@ div.computer-prompt { margin: 6px 0; } div.computer-prompt .computer-field { mar
 .winsp-confirm { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0 3px 4px; padding: 5px 8px; font-size: 12px; background: var(--civ-inset); border-left: 3px solid var(--civ-warn-line); }
 .winsp-confirm span { flex: 1 1 100%; }
 .winsp-none { margin: 0; padding: 4px 2px; font-size: 12.5px; color: var(--civ-faint); }
-.winsp-busy .winsp-fitted, .winsp-busy .winsp-part-main { cursor: default; }
+.winsp-busy .winsp-fitted, .winsp-busy .winsp-part-main, .winsp-readonly .winsp-fitted { cursor: default; }
 .winsp-tab:focus-visible, .winsp-part-main:focus-visible { outline: 2px solid var(--civ-highlight); outline-offset: 1px; }
 

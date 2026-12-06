@@ -39,6 +39,7 @@
 	var/ammo_mag = "default" // magazines + gun itself. if set to default, then not used
 	var/image/mag_image = null
 	var/image/barrel_image = null
+	var/image/bayonet_image = null
 	var/image/scope_image = null
 	var/image/under_image = null
 	var/image/launcher_image = null
@@ -107,6 +108,7 @@
 	overlays -= mag_image
 	overlays -= scope_image
 	overlays -= barrel_image
+	overlays -= bayonet_image
 	overlays -= under_image
 	overlays -= launcher_image
 
@@ -125,8 +127,8 @@
 
 	if (bayonet)
 		part_icon_state = bayonet.icon_state
-		barrel_image = image(icon = part_icon, loc = src, icon_state = part_icon_state, pixel_x = barrel_x_offset, pixel_y = barrel_y_offset)
-		overlays += barrel_image
+		bayonet_image = image(icon = part_icon, loc = src, icon_state = part_icon_state, pixel_x = barrel_x_offset, pixel_y = barrel_y_offset)
+		overlays += bayonet_image
 
 	if (under)
 		part_icon_state = under.icon_state

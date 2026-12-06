@@ -938,9 +938,13 @@ Before working, **unload the chamber and internal ammunition, remove the inserte
 | --- | --- |
 | Optic or optic rail | Screwdriver in your inventory |
 | Underbarrel grip, bipod, weapon light or launcher | Adjacent, anchored firearm maintenance bench |
-| Compatible bayonet or suppressor | Hand installation |
+| Compatible bayonet or suppressor | Hand installation (long guns have separate muzzle and bayonet slots, so both fit at once; pistols take no bayonet) |
 
-Right-click the gun and choose **Inspect Weapon** (or **Field Strip**) to open its window. It shows whether the gun is loaded, whether you have the screwdriver or bench a part needs, each attachment slot (optic, rail adapter, muzzle, underbarrel) with what is fitted and a **Remove** button, and every attachment you carry with a **Fit** button. A part that fits shows how handling and weight would change; one that doesn't says exactly why, such as "needs a picatinny mount" or "unload it first". The same tool rules apply. Integrated iron sights remain installed. Removed parts go to a free hand, then into a bag you carry, and only drop at your feet when neither has room. **Remove an optic before removing its adapter.**
+Right-click the gun and choose **Inspect Weapon** (or **Field Strip**) to open its window. It shows whether the gun is loaded, whether you have the screwdriver or bench a part needs, each attachment slot (optic, rail adapter, muzzle, bayonet, underbarrel) with what is fitted and a **Remove** button, and every attachment you carry with a **Fit** button. A part that fits shows how handling and weight would change; one that doesn't says exactly why, such as "needs a picatinny mount" or "unload it first". The same tool rules apply. Integrated iron sights remain installed. Removed parts go to a free hand, then into a bag you carry, and only drop at your feet when neither has room. **Remove an optic before removing its adapter.**
+
+Slots you can work on right now, with the tool or bench they need at hand, are highlighted. Standing next to a firearm maintenance bench, right-click the bench and choose **Inspect Weapon Here** to open the window for the gun you are holding.
+
+You can also look at a weapon you are not holding: examine a gun lying next to you, or a person standing next to you who holds one, and click **Inspect**. This view shows the gun's parts and slots but cannot change anything; pick the gun up to work on it.
 
 ### Dovetail-to-Picatinny rail
 
