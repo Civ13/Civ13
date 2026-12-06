@@ -90,7 +90,9 @@
 	var/slot = client.character_slot
 	if(!account || !isnum(slot))
 		return FALSE
-	return !!shared_records.add(account, "character_summary", character_summary_body(slot), account)
+	. = !!shared_records.add(account, "character_summary", character_summary_body(slot), account)
+	// Four-facing portraits for the Discord bot (character_portraits.dm).
+	character_portraits_note(account, slot)
 
 // The newest sheet for one slot, checked and made safe to show, or null.
 // Text fields come back html-encoded; the portrait is valid painting data.
