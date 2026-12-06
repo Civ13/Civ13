@@ -218,6 +218,35 @@ var/list/work_fixture_failures = list()
 			break
 	work_fixture_check(F && !F.sharpened && !B.work_order_find(5) && stock.available() == before - 1, "worker gathers real flint and turns it in at the board")
 
+	// Two paid credit deliveries in a row: each tally stick is stowed so the
+	// gathering hand is free again, and each delivery is paid exactly once.
+	for (var/obj/item/held in list(worker.get_active_hand(), worker.get_inactive_hand()))
+		worker.drop_from_inventory(held)
+	var/obj/item/weapon/storage/backpack/credit_pack = new(worker)
+	worker.equip_to_slot_if_possible(credit_pack, slot_back, FALSE, TRUE)
+	var/foils_before = B.credit_foils ? B.credit_foils.len : 0
+	var/flint_before = stock.available()
+	work_fixture_check(flint_before >= 2 && B.work_orders_post(leader, "flint", 2, "credit", 1, TRUE), "post a two-flint order paid in credit")
+	var/credit_order = 0
+	for (var/obj/item/faction_work_order/O in B)
+		if (O.denomination == "credit" && O.commodity == "flint" && O.remaining > 0)
+			credit_order = O.order_id
+	for (var/i in 1 to 6)
+		if (!B.work_order_find(credit_order))
+			break
+		J.work_order_cycle(J.queue_generation)
+		sleep(60)
+	var/list/sticks = list()
+	for (var/obj/item/tally_stick/T in credit_pack)
+		sticks += T
+	var/foils_after = B.credit_foils ? B.credit_foils.len : 0
+	work_fixture_check(!B.work_order_find(credit_order) && sticks.len == 2 && foils_after - foils_before == 2 && stock.available() == flint_before - 2, "an inactive gatherer completes two credit deliveries in a row ([J.detail])")
+	var/paid_once = sticks.len == 2
+	for (var/obj/item/tally_stick/T in sticks)
+		if (T.credits != 1 || B.credit_refusal(T))
+			paid_once = FALSE
+	work_fixture_check(paid_once && worker.has_empty_hand() && !istype(worker.get_active_hand(), /obj/item/tally_stick), "each delivery pays one good one-credit stick and both are stowed")
+
 	worker.water = 0
 	var/turf/origin = worker.loc
 	J.work_order_cycle(J.queue_generation)

@@ -19,7 +19,9 @@ class FactionCreditSources(unittest.TestCase):
         self.assertLess(body.index("credit_foils -= T.tally_id"), body.index("credit_give_goods("))
 
     def test_a_stick_needs_its_matching_foil(self):
-        self.assertIn("credit_foils[T.tally_id] != T.credits", self.credit)
+        self.assertIn("credit_foils[T.tally_id] == T.credits", self.credit)
+        # The foil decides, so a renamed faction still honours its sticks.
+        self.assertNotIn("T.issuer != work_order_faction ||", self.credit)
 
     def test_credit_orders_reserve_nothing(self):
         self.assertIn('"credit" = "Credit (tally sticks)"', self.orders)

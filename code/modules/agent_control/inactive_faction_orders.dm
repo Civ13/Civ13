@@ -112,9 +112,10 @@
 	if (!istype(pack) || pack.loc != H)
 		return
 	usr = H // Use the normal storage insertion context for the worker's own pack.
-	for (var/obj/item/stack/money/coins in payment)
-		if (coins.loc == H && H.item_is_in_hands(coins) && pack.can_be_inserted(coins, TRUE))
-			pack.handle_item_insertion(coins, TRUE)
+	// Coins, or a tally stick from a credit order (faction_credit.dm).
+	for (var/obj/item/I in payment)
+		if ((istype(I, /obj/item/stack/money) || istype(I, /obj/item/tally_stick)) && I.loc == H && H.item_is_in_hands(I) && pack.can_be_inserted(I, TRUE))
+			pack.handle_item_insertion(I, TRUE)
 
 /datum/agent_character/inactive_slot/proc/work_order_cycle(generation)
 	set waitfor = FALSE

@@ -155,6 +155,10 @@ var/list/credit_fixture_failures = list()
 		return
 	credit_fixture_check(B.credit_outstanding() == 3 && B.credit_prices?["flint"] == 1 && B.credit_goods_held("flint") == 1, "the book, the price and the held flint survive")
 	credit_fixture_check(rest.credits == 1 && findtext(rest.name, "1 credit") && !B.credit_refusal(rest), "the change stick survives and is still good")
+	var/cut_name = rest.issuer
+	rest.issuer = "Old Eagles"
+	credit_fixture_check(!B.credit_refusal(rest), "a stick cut under the faction's old name is still honoured")
+	rest.issuer = cut_name
 	credit_fixture_empty_hands(outsider)
 	rest.forceMove(outsider)
 	outsider.put_in_hands(rest)

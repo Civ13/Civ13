@@ -309,7 +309,9 @@ var/global/list/faction_work_boards
 	if (!O.remaining)
 		qdel(O)
 	if (credit)
-		credit_cut(H, count * pay, "work order #[id], [count] delivered by [H.real_name]")
+		var/obj/item/tally_stick/stick = credit_cut(H, count * pay, "work order #[id], [count] delivered by [H.real_name]")
+		if (stick && held_payment)
+			held_payment += stick
 	for (var/obj/item/stack/money/C in moved)
 		if (!H.put_in_hands(C))
 			C.forceMove(pickup)
