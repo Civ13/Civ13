@@ -66,6 +66,19 @@
 		configuration_base_ergonomics = ergonomics / factor
 	if (isnull(configuration_base_weight)) configuration_base_weight = weight
 
+/// Returns list("weight", "ergonomics") the gun would have with parts fitted and rail_weight of rail adapter. Pure.
+/obj/item/weapon/gun/proc/configuration_stats_for(list/parts, rail_weight = 0)
+	initialize_configuration()
+	var/factor = 1
+	var/added_weight = rail_weight
+	for (var/obj/item/P in parts)
+		added_weight += max(0, P.weight)
+		if (istype(P, /obj/item/weapon/attachment))
+			var/obj/item/weapon/attachment/A = P
+			factor *= max(0.01, A.ergonomics)
+	// Added mass costs handling; existing ergonomics still drive native firing spread.
+	return list("weight" = configuration_base_weight + added_weight, "ergonomics" = configuration_base_ergonomics * factor / (1 + added_weight / max(1, configuration_base_weight)))
+
 /// Recomputes the gun's attachments and the stats they change. user is who changed them.
 /obj/item/weapon/gun/proc/recompute_configuration(mob/user)
 	initialize_configuration()
@@ -82,16 +95,11 @@
 	actions = configuration_base_actions.Copy()
 	verbs.Cut()
 	verbs |= configuration_base_verbs
-	var/factor = 1
-	var/added_weight = 0
-	if (optic_rail && optic_rail.loc == src) added_weight += optic_rail.weight
 	for (var/obj/item/P in parts)
 		attachment_slots &= ~configuration_slot(P)
-		added_weight += max(0, P.weight)
 		if (istype(P, /obj/item/weapon/attachment))
 			var/obj/item/weapon/attachment/A = P
 			A.A_attached = TRUE
-			factor *= max(0.01, A.ergonomics)
 			actions |= A.actions
 			verbs |= A.verbs
 			if (istype(A, /obj/item/weapon/attachment/scope) && !istype(A, /obj/item/weapon/attachment/scope/iron_sights)) scope = A
@@ -102,9 +110,9 @@
 			var/obj/item/weapon/gun/launcher/grenade/underslung/L = P
 			L.A_attached = TRUE
 			launcher = L
-	weight = configuration_base_weight + added_weight
-	// Added mass costs handling; existing ergonomics still drive native firing spread.
-	ergonomics = configuration_base_ergonomics * factor / (1 + added_weight / max(1, configuration_base_weight))
+	var/list/stats = configuration_stats_for(parts, (optic_rail && optic_rail.loc == src) ? optic_rail.weight : 0)
+	weight = stats["weight"]
+	ergonomics = stats["ergonomics"]
 	if (user) update_attachment_actions(user)
 	update_icon()
 
@@ -148,32 +156,106 @@
 		return FALSE
 	return TRUE
 
+/// Returns TRUE when H carries P: in a hand or worn, or inside storage H holds or wears.
+/obj/item/weapon/gun/proc/configuration_part_carried(obj/item/P, mob/living/human/H)
+	if (!P || !H || QDELETED(P)) return FALSE
+	if (P.loc == H) return TRUE
+	var/obj/item/weapon/storage/S = P.loc
+	return istype(S) && S.loc == H
+
+/// Returns what tool H still needs to work on part P, or null when they have it.
+/obj/item/weapon/gun/proc/configuration_tool_reason(obj/item/P, mob/living/human/H)
+	if (configuration_tools(P, H)) return null
+	if (istype(P, /obj/item/weapon/attachment/under) || istype(P, /obj/item/weapon/gun/launcher/grenade/underslung))
+		return "needs a firearm bench next to you"
+	return "needs a screwdriver"
+
+/// Returns why H cannot fit part P right now, or null when they can.
+/obj/item/weapon/gun/proc/configuration_block_reason(obj/item/P, mob/living/human/H)
+	if (gun_work_busy || configuration_part_busy(P)) return "someone is already working on it"
+	var/reason = configuration_incompatible_reason(P)
+	if (reason) return reason
+	if (!configuration_actor(H)) return "hold the weapon to work on it"
+	if (!configuration_unloaded()) return "unload it first"
+	if (!configuration_part_carried(P, H)) return "you aren't carrying it"
+	return configuration_tool_reason(P, H)
+
+/// Takes P out of H's hands or storage so it can go into the gun. Returns TRUE on success.
+/obj/item/weapon/gun/proc/configuration_take_part(obj/item/P, mob/living/human/H)
+	var/obj/item/weapon/storage/S = P.loc
+	if (istype(S) && S.loc == H)
+		return S.remove_from_storage(P, src)
+	return H.unEquip(P)
+
+/// Gives a removed part P to H: a free hand, then a worn or held bag it fits, then the floor.
+/obj/item/weapon/gun/proc/configuration_return_part(obj/item/P, mob/living/human/H)
+	P.loc = H.loc
+	if ((!H.l_hand || !H.r_hand) && H.put_in_hands(P))
+		return "your hand"
+	for (var/obj/item/weapon/storage/S in H.contents)
+		if (S.loc == H && S != src && S.can_be_inserted(P, TRUE) && S.handle_item_insertion(P, TRUE))
+			return "[S.name]"
+	if (P.loc != H.loc) P.loc = H.loc
+	return null
+
+/// Returns the player-facing name of attachment slot bit slot.
+/proc/configuration_slot_name(slot)
+	switch (slot)
+		if (ATTACH_SCOPE) return "optic"
+		if (ATTACH_BARREL) return "muzzle"
+		if (ATTACH_UNDER) return "underbarrel"
+		if (ATTACH_IRONSIGHTS) return "iron sights"
+	return "attachment"
+
 /// Returns TRUE when part P can be fitted to this gun.
 /obj/item/weapon/gun/proc/configuration_compatible(obj/item/P)
-	if (QDELETED(P)) return FALSE
+	return !configuration_incompatible_reason(P)
+
+/// Returns why part P cannot be fitted to this gun, whoever holds it, or null when it fits.
+/obj/item/weapon/gun/proc/configuration_incompatible_reason(obj/item/P)
+	if (QDELETED(P)) return "that part is gone"
 	if (istype(P, /obj/item/weapon/gun_mount))
 		var/obj/item/weapon/gun_mount/M = P
-		return P.type == /obj/item/weapon/gun_mount && !optic_rail && !scope && (attachment_slots & ATTACH_SCOPE) && (M.input_mount in scope_mounts) && !(M.output_mount in scope_mounts) && !P.contents.len
+		if (P.type != /obj/item/weapon/gun_mount) return "this weapon takes no such adapter"
+		if (!((attachment_slots & ATTACH_SCOPE) || scope || optic_rail)) return "this weapon has no optic mount"
+		if (optic_rail) return "a rail adapter is already fitted"
+		if (scope) return "remove the optic first"
+		if (!(attachment_slots & ATTACH_SCOPE)) return "the optic slot is taken"
+		if (!(M.input_mount in scope_mounts)) return "needs a [M.input_mount] mount"
+		if (M.output_mount in scope_mounts) return "this weapon already has a [M.output_mount] mount"
+		if (P.contents.len) return "take the optic off the adapter first"
+		return null
 	var/slot = configuration_slot(P)
-	if (!slot || !(attachment_slots & slot)) return FALSE
+	if (!slot) return "not a weapon attachment"
+	if (!(attachment_slots & slot))
+		for (var/obj/item/F in configuration_parts())
+			if (configuration_slot(F) == slot) return "the [configuration_slot_name(slot)] slot holds [F.name]"
+		return "this weapon has no [configuration_slot_name(slot)] slot"
 	if (istype(P, /obj/item/weapon/attachment))
 		var/obj/item/weapon/attachment/A = P
-		if (!A.attachable || A.A_attached || A.ergonomics <= 0 || (A.fits && !(stat in A.fits))) return FALSE
+		if (!A.attachable || A.ergonomics <= 0) return "this part can't be fitted to anything"
+		if (A.A_attached) return "it is already fitted to something"
+		if (A.fits && !(stat in A.fits)) return "doesn't fit \a [stat]"
 		if (istype(A, /obj/item/weapon/attachment/scope) && !istype(A, /obj/item/weapon/attachment/scope/iron_sights))
 			var/obj/item/weapon/attachment/scope/S = A
-			return (S.mount in scope_mounts) || (optic_rail && optic_rail.loc == src && S.mount == optic_rail.output_mount && !optic_rail.contents.len)
+			if (S.mount in scope_mounts) return null
+			if (optic_rail && optic_rail.loc == src && S.mount == optic_rail.output_mount && !optic_rail.contents.len) return null
+			return "needs a [S.mount] mount"
 		if (istype(A, /obj/item/weapon/attachment/silencer))
 			var/obj/item/weapon/attachment/silencer/S = A
-			if (!istype(src, /obj/item/weapon/gun/projectile)) return FALSE
+			if (!istype(src, /obj/item/weapon/gun/projectile)) return "only fits firearms"
 			var/obj/item/weapon/gun/projectile/G = src
-			return S.caliber == "multicaliber" || S.caliber == G.caliber
+			if (S.caliber == "multicaliber" || S.caliber == G.caliber) return null
+			return "made for [S.caliber], not [G.caliber]"
 		if (istype(A, /obj/item/weapon/attachment/under))
 			var/obj/item/weapon/attachment/under/U = A
-			return U.mount in under_mounts
-		if (istype(A, /obj/item/weapon/attachment/bayonet) && stat == "pistol") return FALSE
-		return TRUE
+			return (U.mount in under_mounts) ? null : "needs a [U.mount] mount"
+		if (istype(A, /obj/item/weapon/attachment/bayonet) && stat == "pistol") return "bayonets don't fit pistols"
+		return null
 	var/obj/item/weapon/gun/launcher/grenade/underslung/L = P
-	return !L.A_attached && !L.grenades.len && (L.mount in under_mounts)
+	if (L.A_attached) return "it is already fitted to something"
+	if (L.grenades.len) return "unload the launcher first"
+	return (L.mount in under_mounts) ? null : "needs a [L.mount] mount"
 
 /// Gets, or sets when value is given, whether part P is busy being fitted or removed.
 /obj/item/weapon/gun/proc/configuration_part_busy(obj/item/P, value = null)
@@ -198,16 +280,16 @@
 /obj/item/weapon/gun/proc/install_configuration(obj/item/P, mob/living/human/H, spawn_part = FALSE)
 	initialize_configuration()
 	if (!P || gun_work_busy || !configuration_compatible(P) || configuration_part_busy(P)) return FALSE
-	if (!spawn_part && (!configuration_actor(H) || !configuration_unloaded() || P.loc != H || H.get_active_hand() != P || !configuration_tools(P,H))) return FALSE
+	if (!spawn_part && (!configuration_actor(H) || !configuration_unloaded() || !configuration_part_carried(P,H) || !configuration_tools(P,H))) return FALSE
 	if (!spawn_part)
 		gun_work_busy = TRUE
 		configuration_part_busy(P, TRUE)
 		var/complete = wait_for_configuration(H, 15)
-		if (!complete || QDELETED(P) || !configuration_actor(H) || !configuration_unloaded() || P.loc != H || H.get_active_hand() != P || !configuration_tools(P,H) || !configuration_compatible(P))
+		if (!complete || QDELETED(P) || !configuration_actor(H) || !configuration_unloaded() || !configuration_part_carried(P,H) || !configuration_tools(P,H) || !configuration_compatible(P))
 			gun_work_busy = FALSE
 			configuration_part_busy(P, FALSE)
 			return FALSE
-		if (!H.unEquip(P))
+		if (!configuration_take_part(P,H))
 			gun_work_busy = FALSE
 			configuration_part_busy(P, FALSE)
 			return FALSE
@@ -252,13 +334,13 @@
 	if (istype(P, /obj/item/weapon/attachment)) P:A_attached = FALSE
 	else if (istype(P, /obj/item/weapon/gun/launcher/grenade/underslung)) P:A_attached = FALSE
 	if (P == optic_rail) optic_rail = null
-	P.loc = H.loc
 	configuration_part_busy(P, FALSE)
 	gun_work_busy = FALSE
+	var/destination = configuration_return_part(P, H)
 	recompute_configuration(H)
 	if (removed_lit_weapon_light)
 		update_weapon_light()
-	to_chat(H, SPAN_NOTICE("You remove [P.name] from [name]."))
+	to_chat(H, SPAN_NOTICE("You remove [P.name] from [name][destination ? " into [destination]" : " and set it down"]."))
 	return TRUE
 
 /// Attaches this attachment to gun G for user. Returns TRUE on success.
@@ -278,8 +360,9 @@
 	return install_configuration(A, null, TRUE)
 /// Tries to fit part P for user, warning them what is needed on failure. Returns TRUE on success.
 /obj/item/weapon/gun/proc/try_attach(obj/item/P, mob/user)
+	var/reason = configuration_block_reason(P, user)
 	if (!install_configuration(P,user))
-		to_chat(user, SPAN_WARNING("Unload and hold the gun, hold a compatible part in your active hand, and have the required screwdriver or firearm bench available."))
+		if (reason) to_chat(user, SPAN_WARNING("You can't fit [P.name]: [reason]."))
 		return FALSE
 	return TRUE
 /// Attaches part P for user. Returns TRUE on success.
@@ -288,16 +371,9 @@
 
 /obj/item/weapon/gun/verb/field_strip()
 	set name = "Field Strip"
-	set desc = "Select a removable part. Unload first; optics need a screwdriver and underbarrel parts need a firearm bench."
+	set desc = "Open the Inspect Weapon window to fit or remove parts."
 	set category = null
-	var/mob/living/human/H = usr
-	var/list/choices = list("Cancel")
-	for (var/obj/item/P in configuration_parts())
-		if (!istype(P,/obj/item/weapon/attachment/scope/iron_sights)) choices += P
-	if (optic_rail) choices += optic_rail
-	var/choice = WWinput(H,"Remove which part?","Field Strip","Cancel",choices)
-	if (choice != "Cancel" && (choice in choices) && !remove_configuration(choice,H))
-		to_chat(H,SPAN_WARNING("Cannot remove this part now. Unload, keep holding the gun, and supply the required tools. Remove the optic before its rail."))
+	weapon_inspect(usr)
 
 /obj/structure/repair/gun
 	var/tmp/firearm_service_busy = FALSE

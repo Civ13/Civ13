@@ -130,15 +130,15 @@
 	parts_hold(H, stock)
 	parts_check(G.firearm_install(stock, H) && abs(G.ergonomics - base_ergo) < 0.001, "stock restores handling")
 
-	// Parts panel: state, block reasons, swap preview and its actions.
-	var/html = G.firearm_panel_html(H)
-	parts_check(findtext(html, "Ready to fire") && findtext(html, "Cartridge: 7.62x39mm") && findtext(html, "firearm_action=remove;slot=feed"), "the panel shows a ready 7.62 rifle with remove links")
+	// Inspect Weapon window: state, block reasons, swap preview and its actions.
+	var/html = json_encode(G.weapon_inspect_sections(H))
+	parts_check(findtext(html, "{\"label\":\"Fires\",\"value\":\"Yes\"") && findtext(html, "{\"label\":\"Cartridge\",\"value\":\"7.62x39mm\"}") && findtext(html, "\"action\":\"part_remove\",\"id\":\"feed\""), "the window shows a ready 7.62 rifle with remove buttons")
 	parts_check(G.firearm_panel_act(H, list("firearm_action" = "remove", "slot" = "feed")) && !G.firearm_part_ids["feed"], "the panel removes the magazine well")
 	var/obj/item/weapon/gun_component/panel_feed = locate(/obj/item/weapon/gun_component) in H
 	parts_check(istype(panel_feed) && panel_feed.component_id == "ak/feed/762x39", "the removed well is carried")
 	var/obj/item/weapon/gun_component/spare545 = new /obj/item/weapon/gun_component/ak_feed_545(H)
-	html = G.firearm_panel_html(H)
-	parts_check(findtext(html, "Cannot fire: it has no feed") && findtext(html, "AK magazine well (5.45x39mm)"), "the panel shows the block and the carried parts")
+	html = json_encode(G.weapon_inspect_sections(H))
+	parts_check(findtext(html, "No - it has no feed") && findtext(html, "AK magazine well (5.45x39mm)"), "the window shows the block and the carried parts")
 	var/list/bad_preview = G.firearm_fit_preview(spare545)
 	var/list/good_preview = G.firearm_fit_preview(panel_feed)
 	parts_check(bad_preview["fire_block"] == "its barrel and magazine well are for different cartridges" && isnull(bad_preview["caliber"]), "previewing a 5.45 well on a 7.62 barrel shows it would not fire")
@@ -152,7 +152,7 @@
 	qdel(floor_part)
 	parts_check(!G.firearm_panel_act(H, list("firearm_action" = "remove", "slot" = "magic")), "the panel refuses an unknown slot")
 	parts_hold(H, panel_feed)
-	parts_check(findtext(G.firearm_panel_html(H), "firearm_action=fit;part=\ref[panel_feed]"), "the panel offers Fit for the part in the active hand")
+	parts_check(findtext(json_encode(G.weapon_inspect_sections(H)), "{\"label\":\"Fit\",\"action\":\"part_fit\",\"id\":\"\ref[panel_feed]\"}"), "the window offers Fit for a carried part")
 	parts_check(G.firearm_panel_act(H, list("firearm_action" = "fit", "part" = "\ref[panel_feed]")) && G.firearm_part_ids["feed"] == "ak/feed/762x39" && !G.firearm_fire_block(), "the panel fits the well back")
 
 	// Salvage at the bench: about half the materials, scaled by condition.
