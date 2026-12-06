@@ -803,6 +803,21 @@
       ]
     },
     {
+      "path": "code/modules/reagents/poison_crops.dm",
+      "declarations": [
+        {
+          "owner": "/obj/item/stack/farming/seeds/deathcap",
+          "declaration": "parent_type = /obj/item/stack/farming/seeds/mushroom",
+          "sha256_body": "f91679578607df9b1d252c5768501b2c3619d3693bbc7f8c242f16484a84e5ca"
+        },
+        {
+          "owner": "/obj/structure/farming/plant/deathcap",
+          "declaration": "parent_type = /obj/structure/farming/plant/mushroom",
+          "sha256_body": "37d4d1d73c56f79852e805fc10009405f4addf28e01475f043e9308c90d5c4c6"
+        }
+      ]
+    },
+    {
       "path": "code/modules/space/orbit_docking.dm",
       "declarations": [
         {
