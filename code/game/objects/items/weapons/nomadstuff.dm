@@ -300,8 +300,36 @@
 	var/onedefined = FALSE
 	flammable = TRUE
 
+// A partly tied leash is reusable if its first animal dies or is removed.
+/obj/item/weapon/leash/proc/has_live_first_end()
+	if (onedefined && !QDELETED(S1) && S1.stat != DEAD)
+		return TRUE
+	S1 = null
+	S2 = null
+	onedefined = FALSE
+	return FALSE
+
+/obj/item/weapon/leash/proc/tie_to_animal(mob/living/simple_animal/animal, mob/user)
+	var/has_first = has_live_first_end()
+	if (QDELETED(animal) || animal.stat == DEAD)
+		to_chat(user, SPAN_WARNING("You can only tie a leash to a living animal."))
+		return
+	if (!has_first)
+		S1 = animal
+		onedefined = TRUE
+		to_chat(user, "You tie \the [animal] with the leash.")
+	else if (S1 == animal)
+		to_chat(user, SPAN_NOTICE("The first end is already tied here. Choose another animal for the other end."))
+	else if (animal in range(3, S1))
+		S2 = animal
+		animal.npc_set_following(S1)
+		to_chat(user, "You tie \the [animal] to \the [S1] with the leash. It will now follow \the [S1].")
+		qdel(src)
+	else
+		to_chat(user, SPAN_WARNING("\The [S1] is too far away from \the [animal]. Bring them within three tiles."))
+
 /obj/item/weapon/leash/proc/tie_to_anchor(obj/structure/anchor, mob/user)
-	if (!onedefined || QDELETED(S1))
+	if (!has_live_first_end())
 		to_chat(user, SPAN_WARNING("Tie one end of the leash to an animal first."))
 		return FALSE
 	if (!(anchor in range(3, S1)))
