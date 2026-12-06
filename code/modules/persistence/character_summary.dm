@@ -7,6 +7,7 @@
 
 #define CHARACTER_SUMMARY_PORTRAIT 32 // portrait edge in pixels
 #define CHARACTER_SUMMARY_BACKDROP "#30271e" // palette index 0: where the portrait is empty
+#define CHARACTER_SUMMARY_FLAVOR_MAX 1200 // flavour text characters kept on the sheet
 
 // The body's front view as painting data: list(w, h, palette, packed), with
 // at most 16 colours (painting_codec.dm), or null.
@@ -72,6 +73,10 @@
 		"faction" = (istext(civilization) && civilization != "none") ? civilization : null,
 		"sign" = birth_chart_name(birth_chart), "sign_text" = birth_chart_summary(birth_chart),
 		"skills" = skills)
+	// Flavour text as others would read it: placeholders filled, plain text (flavor_placeholders.dm).
+	var/flavor = trim(html_decode(shown_flavor_text()))
+	if(length(flavor))
+		body["flavor"] = copytext_char(flavor, 1, CHARACTER_SUMMARY_FLAVOR_MAX + 1)
 	// Keep the stable id alongside the display name; old sheets only have the name.
 	if(shard_group.enabled)
 		body["region"] = shard_group.region
@@ -116,6 +121,8 @@
 	for(var/field in list("name", "land", "faction", "sign", "sign_text"))
 		var/value = body[field]
 		out[field] = (istext(value) && length(value) <= 400) ? html_encode(value) : null
+	var/flavor = body["flavor"]
+	out["flavor"] = (istext(flavor) && length_char(flavor) <= CHARACTER_SUMMARY_FLAVOR_MAX) ? html_encode(flavor) : null
 	var/region_id = body["region"]
 	if(istext(region_id) && length(region_id) <= 50)
 		out["region"] = region_id
@@ -163,3 +170,4 @@
 
 #undef CHARACTER_SUMMARY_PORTRAIT
 #undef CHARACTER_SUMMARY_BACKDROP
+#undef CHARACTER_SUMMARY_FLAVOR_MAX
