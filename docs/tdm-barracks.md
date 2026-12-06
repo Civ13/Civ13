@@ -132,12 +132,17 @@ and a table, a door and a panel beside it (`barracks_safe_rooms.dm`,
   holds one room at a time. The room is filled from the player's safe room
   record: what they left last time comes back where it lay, in whichever
   room they claim.
+- **Doors.** A room's door stays locked until the room is claimed and has
+  finished loading, and locks again when it unloads (Val, 2026-12-06). A
+  loaded room's door opens for the owner, their party and admins, and for
+  anyone inside on the way out.
 - **Loaded while the owner is here.** The room stays loaded while its owner
   is connected to the Barracks, and is saved every two minutes. When the
   owner leaves the server (including going to the battle world) it is saved
-  and emptied, and anyone inside steps out into the corridor. The owner can
-  unload it at any time with **Safe Room** (Barracks tab) or its panel;
-  admins can unload any room the same way.
+  and emptied. The owner can unload it with **Safe Room** (Barracks tab) or
+  its panel; admins can unload any room the same way. A room never unloads
+  with a connected player inside (Val, 2026-12-06): the unload is refused,
+  and a room whose owner left waits until everyone has stepped out.
 - **Party.** Only the owner, the players they invite into their party (up to
   8, kept in the record) and admins can enter. Others are turned back at the
   door.

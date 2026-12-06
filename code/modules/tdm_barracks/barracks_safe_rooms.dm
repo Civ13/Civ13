@@ -208,7 +208,9 @@ var/global/datum/barracks_safe_rooms/barracks_safe_rooms = null
 	var/width = 6
 	var/height = 6
 	var/obj/structure/barracks/safe_room_panel/panel = null
+	var/obj/structure/simple_door/key_door/faction_door/barracks/safe_room/door = null
 	var/owner = null // ckey
+	var/ready = FALSE // loaded and open: the doors stay locked until then
 	var/owner_key = null
 	var/list/record = null
 	var/last_save = 0
@@ -234,9 +236,33 @@ var/global/datum/barracks_safe_rooms/barracks_safe_rooms = null
 
 /// Returns TRUE when mob M may be in the room.
 /datum/barracks_safe_room/proc/admits(mob/M)
-	if (!owner || !M || !M.ckey)
+	if (!owner || !ready || !M || !M.ckey)
 		return FALSE
 	return M.ckey == owner || (M.ckey in party())
+
+/// Returns TRUE when M is a player whose presence keeps the room loaded: connected and not a ghost.
+/datum/barracks_safe_room/proc/counts_as_player(mob/M)
+	return M.client && !isobserver(M)
+
+/// Returns the connected players standing in the room.
+/datum/barracks_safe_room/proc/players_inside()
+	. = list()
+	for (var/turf/T in turfs())
+		for (var/mob/M in T)
+			if (counts_as_player(M))
+				. += M
+
+/// Locks or unlocks the door, shutting it first when it locks.
+/datum/barracks_safe_room/proc/set_ready(value)
+	ready = value
+	if (!ready && door && door.state)
+		var/turf/exit = exit_turf()
+		for (var/mob/M in get_turf(door))
+			if (exit)
+				M.forceMove(exit)
+		if (!door.isSwitchingStates)
+			door.Close()
+	door?.update_icon()
 
 /// Returns the things lying loose in the room, the room's storage.
 /datum/barracks_safe_room/proc/stored_items()
@@ -251,6 +277,7 @@ var/global/datum/barracks_safe_rooms/barracks_safe_rooms = null
 	var/list/by_owner = list() // ckey -> room
 	var/datum/safe_room_store/store = null
 	var/watching = FALSE
+	var/last_refusal = null // why the last unload did not happen
 
 /datum/barracks_safe_rooms/New()
 	..()
@@ -277,6 +304,11 @@ var/global/datum/barracks_safe_rooms/barracks_safe_rooms = null
 /datum/barracks_safe_rooms/proc/add_panel(obj/structure/barracks/safe_room_panel/P)
 	var/datum/barracks_safe_room/R = room_by_id(P.room_id)
 	R.panel = P
+
+/// Registers a room door.
+/datum/barracks_safe_rooms/proc/add_door(obj/structure/simple_door/key_door/faction_door/barracks/safe_room/D)
+	var/datum/barracks_safe_room/R = room_by_id(D.room_id)
+	R.door = D
 
 /// Returns the room containing tile T, or null.
 /datum/barracks_safe_rooms/proc/room_at(turf/T)
@@ -321,6 +353,7 @@ var/global/datum/barracks_safe_rooms/barracks_safe_rooms = null
 			R.last_save = world.time
 			by_owner[H.ckey] = R
 			var/restored = restore(R, record["items"])
+			R.set_ready(TRUE) // the door unlocks only once everything is back
 			R.panel?.update_icon()
 			to_chat(H, SPAN_NOTICE("Safe room [R.id] is yours[restored ? "; [restored] thing\s from your last visit are back in it" : ""]. It stays loaded while you are on this server. Only you can take what is in it, and only your party can come in. Use <b>Safe Room</b> in the Barracks tab to invite people, trade or unload it."))
 			log_game("TDM barracks: [H.key] claimed safe room [R.id] (revision [record["revision"]]).")
@@ -371,12 +404,20 @@ var/global/datum/barracks_safe_rooms/barracks_safe_rooms = null
 
 /// Saves and empties room R. Returns TRUE when it was unloaded.
 /datum/barracks_safe_rooms/proc/unload(datum/barracks_safe_room/R, reason = "unloaded")
+	last_refusal = null
 	if (!R || !R.owner || R.busy)
 		return FALSE
+	var/list/inside = R.players_inside()
+	if (inside.len)
+		last_refusal = "[english_list(inside)] [inside.len == 1 ? "is" : "are"] still inside"
+		return FALSE // never with anyone in it: the watch loop tries again
 	R.busy = TRUE
+	R.set_ready(FALSE) // lock the door before anything moves
 	var/list/snap = snapshot(R)
 	var/list/lost = snap[2]
 	if (!save(R, FALSE))
+		last_refusal = "it could not be saved ([store.last_error])"
+		R.set_ready(TRUE)
 		R.busy = FALSE
 		return FALSE // keep it loaded: nothing is lost, the next look tries again
 	var/turf/exit = R.exit_turf()
@@ -384,8 +425,6 @@ var/global/datum/barracks_safe_rooms/barracks_safe_rooms = null
 		for (var/mob/M in T)
 			if (exit)
 				M.forceMove(exit)
-			if (M.client)
-				to_chat(M, SPAN_NOTICE("Safe room [R.id] was [reason]; you step out into the corridor."))
 	for (var/obj/item/I in R.stored_items())
 		qdel(I)
 	var/old_owner = R.owner
@@ -511,6 +550,57 @@ var/global/datum/barracks_safe_rooms/barracks_safe_rooms = null
 		return
 	to_chat(user, SPAN_NOTICE("Safe room [room_id] belongs to [R.owner_key]. [R.admits(user) ? "You are in their party." : "Ask them to invite you into their party."]"))
 
+// -- the door -------------------------------------------------------------------------
+// Locked until its room is claimed and loaded, and again once it unloads. A
+// loaded room's door opens for the owner, their party and admins, and for
+// anyone inside on the way out.
+
+/obj/structure/simple_door/key_door/faction_door/barracks/safe_room
+	name = "safe room door"
+	faction = null
+	var/room_id = 0
+
+/obj/structure/simple_door/key_door/faction_door/barracks/safe_room/New()
+	..()
+	if (room_id)
+		barracks_safe_room_registry().add_door(src)
+	name = "safe room [room_id] door"
+
+/// Returns TRUE when the door opens for user.
+/obj/structure/simple_door/key_door/faction_door/barracks/safe_room/proc/safe_room_admits(mob/user)
+	if (!user || !ismob(user))
+		return FALSE
+	if (user.client && user.client.holder)
+		return TRUE
+	var/datum/barracks_safe_room/R = barracks_safe_rooms ? barracks_safe_rooms.room_by_id(room_id) : null
+	if (!R || !R.owner || !R.ready)
+		return FALSE
+	return R.contains(get_turf(user)) || R.admits(user)
+
+/obj/structure/simple_door/key_door/faction_door/barracks/safe_room/door_hand_locked(mob/user)
+	return !safe_room_admits(user)
+
+/obj/structure/simple_door/key_door/faction_door/barracks/safe_room/door_locked_against(mob/M)
+	return !safe_room_admits(M)
+
+/obj/structure/simple_door/key_door/faction_door/barracks/safe_room/examine(mob/user)
+	to_chat(user, "\icon[src] That's \a [src].")
+	var/datum/barracks_safe_room/R = barracks_safe_rooms ? barracks_safe_rooms.room_by_id(room_id) : null
+	to_chat(user, SPAN_NOTICE(R && R.owner && R.ready ? "It opens for [R.owner_key] and their party." : "It is locked until someone claims the room at the panel and it finishes loading."))
+
+/obj/structure/simple_door/key_door/faction_door/barracks/safe_room/Bumped(atom/user)
+	if (!ismob(user))
+		return
+	if (safe_room_admits(user))
+		if (!state && !isSwitchingStates)
+			Open()
+		return
+	var/mob/M = user
+	if (!door_noise_ready())
+		return
+	M.visible_message(SPAN_NOTICE("[M] knocks at the door."), SPAN_NOTICE("You knock at the door. It opens only for the room's owner and their party."))
+	playsound(get_turf(src), "doorknock", 75, TRUE)
+
 // -- the owner's menu ---------------------------------------------------------------
 
 /// Verb: the player's safe room, or an admin's list of loaded rooms.
@@ -577,13 +667,13 @@ var/global/datum/barracks_safe_rooms/barracks_safe_rooms = null
 		if ("Trade with someone here")
 			barracks_safe_room_start_trade(C, R)
 		if ("Unload the room")
-			if (WWinput(C, "Unload safe room [R.id]? Everything in it is saved and comes back the next time [mine ? "you claim" : "its owner claims"] a room. Anyone inside steps out.", "Unload safe room", "Keep it", list("Unload", "Keep it")) != "Unload")
+			if (WWinput(C, "Unload safe room [R.id]? Everything in it is saved and comes back the next time [mine ? "you claim" : "its owner claims"] a room. Everyone must be out of it first.", "Unload safe room", "Keep it", list("Unload", "Keep it")) != "Unload")
 				return
 			if (!mine && C.holder)
 				log_admin("[key_name(C)] unloaded [R.owner_key]'s safe room [R.id].")
 				message_admins("[key_name_admin(C)] unloaded [R.owner_key]'s safe room [R.id].")
 			if (!barracks_safe_rooms.unload(R, mine ? "unloaded" : "unloaded by an admin"))
-				to_chat(C, SPAN_WARNING("The room could not be saved, so it stays loaded: [barracks_safe_rooms.store.last_error]."))
+				to_chat(C, SPAN_WARNING("The room stays loaded: [barracks_safe_rooms.last_refusal]. A room only unloads with nobody inside."))
 			else if (!mine)
 				to_chat(C, SPAN_NOTICE("Safe room [R.id] unloaded and saved."))
 

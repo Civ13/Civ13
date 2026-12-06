@@ -51,6 +51,11 @@ var/srp_runtime_errors = 0
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = srp_failures, "runtime_error" = srp_runtime_errors > 0, "runtime_errors" = srp_runtime_errors, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
 
+// Probe bodies have no client: a body flagged here counts as a player inside.
+/mob/var/tmp/srp_present = FALSE
+/datum/barracks_safe_room/counts_as_player(mob/M)
+	return M.srp_present || ..()
+
 /proc/srp_human(turf/T, name)
 	var/mob/living/human/H = new /mob/living/human(T)
 	H.ckey = name
@@ -119,8 +124,14 @@ var/srp_runtime_errors = 0
 	sleep(2)
 	srp_check(A.ckey == "ownerone", "probe bodies carry a ckey ([A.ckey])")
 
+	// Doors stay locked until a claim has loaded.
+	srp_check(R1.door && R1.door.room_id == 1, "each room has its door")
+	srp_check(R1.door && R1.door.door_hand_locked(A), "an unclaimed room's door is locked")
+
 	// Claim, fill, unload.
 	srp_check(S.claim(A, R1) && R1.owner == "ownerone" && S.room_of("ownerone") == R1, "a player claims a free room")
+	srp_check(R1.ready && !R1.door.door_hand_locked(A), "the door opens for the owner once the room has loaded")
+	srp_check(R1.door.door_hand_locked(C), "the door stays locked to a stranger")
 	srp_check(!S.claim(B, R1), "a taken room cannot be claimed")
 	srp_check(!S.claim(A, R6) && !R6.owner, "a player holds one room at a time")
 	var/list/lease = srp_record("ownerone")?["lease"]
@@ -131,7 +142,12 @@ var/srp_runtime_errors = 0
 	new /obj/item/weapon/pen(R1.corner)
 	srp_check(R1.stored_items().len == 3, "things dropped in the room are its storage")
 	srp_check(barracks_safe_room_loaded_at(spot), "the Barracks reset leaves a loaded room alone")
-	srp_check(S.unload(R1, "unloaded"), "the owner unloads the room")
+	A.forceMove(R1.corner)
+	A.srp_present = TRUE
+	srp_check(!S.unload(R1, "unloaded") && R1.owner && R1.ready && findtext(S.last_refusal, "inside"), "a room with a player inside does not unload")
+	A.forceMove(R1.exit_turf())
+	srp_check(S.unload(R1, "unloaded"), "the owner unloads the room once it is empty")
+	srp_check(!R1.ready && R1.door.door_hand_locked(A), "the door locks again after unloading")
 	var/list/saved = srp_record("ownerone")
 	srp_check(saved && length(saved["items"]) == 2 && isnull(saved["lease"]), "the record keeps the gun and boots and drops the lease ([saved ? length(saved["items"]) : "no record"])")
 	srp_check(!R1.owner && !R1.stored_items().len && !S.room_of("ownerone"), "an unloaded room is empty and free")
@@ -208,6 +224,12 @@ var/srp_runtime_errors = 0
 
 	// Owners who left the server are unloaded and saved by the watch loop.
 	srp_check(!directory["ownerone"], "probe owners have no client")
+	B.srp_present = TRUE
+	B.forceMove(R5.corner)
+	A.forceMove(R5.exit_turf())
+	sleep(150)
+	srp_check(R5.owner, "a room whose owner left stays loaded while a player is inside")
+	B.forceMove(R5.exit_turf())
 	sleep(150)
 	srp_check(!R5.owner && !R6.owner, "rooms of owners who left were unloaded")
 	var/list/after = srp_record("ownerone")
