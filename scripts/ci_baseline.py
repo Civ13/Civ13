@@ -3153,6 +3153,9 @@ SUITES = {
         'tests/mercury_crafts/', 'code/modules/1713/mercury_crafts.dm', 'docs/mercury_crafts.md',
         'icons/obj/mercury_crafts.dmi', 'icons/mob/mercury_crafts.dmi',
         'tests/sprites/create_mercury_crafts.py')},
+    # Preflight's Help context check (scripts/agent_preflight.py generated).
+    'agent_preflight_help_context': {'files': ('tests/agent_preflight/test_help_context.py',),
+        'paths': ('tests/agent_preflight/',)},
     'late_mining': {'files': ('tests/late_mining/test_contract.py',), 'paths': (
         'tests/late_mining/', 'code/modules/1713/late_mining.dm', 'docs/late_mining.md',
         'icons/obj/late_mining.dmi', 'tests/sprites/create_late_mining.py')},
