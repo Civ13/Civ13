@@ -111,7 +111,8 @@ Dry grassland and scrub.
 | Wild goat | Peaceful | 40 | |
 | Lizard | Peaceful | 5 | |
 | Cobra | Defends itself | 30 | Venomous. |
-| Crab | Peaceful | 10 to 20 | On beaches. |
+| Crab and blue crab | Peaceful | 10 | On beaches. |
+| Sea turtle | Peaceful | 60 | Rare, hauled out on the sand. |
 
 ### Savanna
 
@@ -151,7 +152,11 @@ Hot, wet and the most dangerous wildlife anywhere. Watch the rivers as well as t
 
 | Animal | Temper | Health | Notes |
 | --- | --- | --- | --- |
-| Crab | Peaceful | 10 to 20 | On beaches in every warm or temperate land. Gives crab meat and chitin. |
+| Crab | Peaceful | 10 | On beaches in every warm or temperate land. Gives crab meat and chitin. |
+| Blue crab | Peaceful | 10 | On warm beaches (desert, savanna, jungle and dry lands). Gives crab meat and chitin. |
+| Shore crab | Peaceful | 25 | A big crab on cooler beaches, as far north as the tundra. Gives more crab meat and two chitin plates. |
+| Sea turtle | Peaceful | 60 | Rare. Comes ashore on warm, sandy beaches. Slow on land. Gives meat. |
+| Seal | Shy | 60 | Rare on land: only now and then does one or two haul out by the sea. See [Whales and seals](Guide_to_Hunting.md#whales-and-seals). |
 | Seagull | Peaceful | 12 | |
 | Pelican | Defends itself | 12 | |
 
