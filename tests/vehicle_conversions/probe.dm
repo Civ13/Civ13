@@ -110,6 +110,11 @@ var/body_runtime_error = FALSE
 	var/obj/structure/turret/built/F2 = J.fit_turret()
 	body_check(F2 == GM && GM.y == 7 && (GM.x == 1 || GM.x == 2), "the rear mount goes on the rear row")
 	body_check((MG in GM.weapons) && GM.gunner_seat && !GM.lacking().len, "it takes the machine gun and the gunner's seat")
+	body_check(seat_turret(GM.gunner_seat) == GM && !J.loose_beside(/obj/structure/bed/chair/gunner), "a seat fitted to a gun is not loose for another mount")
+	J.hand_built = FALSE
+	var/list/factory_rows = J.conversion_rows()
+	body_check(factory_rows.len == 2 && findtext(factory_rows[1]["value"], "factory built") && !factory_rows[1]["buttons"] && !factory_rows[2]["buttons"], "a factory vehicle's window offers no swap or fit")
+	J.hand_built = TRUE
 	body_check(abs(GM.pixel_x) == 16 && GM.pixel_y == -14, "it is drawn centred across the jeep and pushed back over the tailgate (offset [GM.pixel_x], [GM.pixel_y])")
 	var/obj/structure/vehicleparts/frame/rear = locate() in get_turf(GM)
 	var/open_bed = TRUE
