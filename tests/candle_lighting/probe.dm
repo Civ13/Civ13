@@ -13,6 +13,8 @@
 	if (port == "none")
 		return ..()
 	return FALSE
+/mob/living/human/candle_probe/New()
+	return
 /obj/map_metadata/candle_probe/New()
 	return
 var/eco_failures = 0
@@ -35,6 +37,7 @@ var/eco_runtime_error = FALSE
 		map = new /obj/map_metadata/candle_probe
 		candle_flame_source_checks()
 		candle_lighting_checks()
+		candle_stub_drop_checks()
 	catch(var/exception/e)
 		eco_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = eco_failures, "runtime_error" = eco_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -134,3 +137,36 @@ var/eco_runtime_error = FALSE
 	eco_check(!C4.lit, "an unlit tiki torch does not light a candle")
 	C4.resolve_attackby(C4, null)
 	eco_check(!C4.lit, "a candle cannot light itself")
+
+/proc/candle_stub_drop_checks()
+	var/mob/living/human/H = new /mob/living/human/candle_probe(locate(11, 11, 1))
+	var/list/variants = list(
+		/obj/item/weapon/flame/candle = /obj/item/trash/candle,
+		/obj/item/weapon/flame/candle/lard = /obj/item/trash/candle/lard,
+		/obj/item/weapon/flame/candle/beeswax = /obj/item/trash/candle/beeswax)
+	var/x = 11
+	for (var/path in variants)
+		var/stub_type = variants[path]
+		var/turf/T = locate(x++, 11, 1)
+		H.forceMove(T)
+		var/obj/item/weapon/flame/candle/C = new path(H)
+		H.r_hand = C
+		C.light()
+		C.wax = 1
+		C.process_interval(2)
+		eco_check(QDELETED(C) && !H.r_hand, "spent [path] frees the hand")
+		var/floor_count = 0
+		for (var/obj/item/trash/candle/S in T)
+			if (S.type == stub_type)
+				floor_count++
+		eco_check(floor_count == 1 && !(locate(stub_type) in H), "spent held [path] leaves one matching, reachable stub")
+		var/initial_floor_count = floor_count
+		var/obj/item/weapon/flame/candle/placed = new path(T)
+		placed.light()
+		placed.wax = 1
+		placed.process_interval(2)
+		floor_count = 0
+		for (var/obj/item/trash/candle/S in T)
+			if (S.type == stub_type)
+				floor_count++
+		eco_check(QDELETED(placed) && floor_count == initial_floor_count + 1, "spent placed [path] still leaves its own matching stub")

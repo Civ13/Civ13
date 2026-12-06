@@ -1,3 +1,4 @@
+#define get_turf(A) get_step(A,0)
 #define SECOND * 10
 #define FALSE 0
 #define TRUE 1
