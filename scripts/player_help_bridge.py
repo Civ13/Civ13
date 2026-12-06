@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '3d4d35396de27ca81dd35ba2f56360a733597fed'
+WIKI_REVIEWED_REVISION = '1856627209a1f001ce22cbd74999b77ec7db4bb6'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -236,7 +236,7 @@ WIKI_REVIEWED_GUIDES = {
     'Paper_Templates.md': ('27495905153f4d0ac91d18dc9daccfa4cc533144234766ee8e800c47adcc9408', 'paper templates template forms document documents'),
     'rules/Rules.md': ('e46807330e73a08470afcea54a2a966c302cfd9439f6beff9128f7583967ebfd', 'rules rule allowed banned ban griefing grief metagaming roleplay rp ooc ick ock behaviour conduct'),
     'gamemodes/Football.md': ('6afc0bc0641191bb92ffbcbe0e7e5acb4c656bcad7240e4ce1a6bdc576f9e63f', 'football soccer match goal ball team'),
-    'gamemodes/TDM_Barracks.md': ('b32e0b2fcfe170291962d6f93bfa25969fd9b2962b3d76d005f0cd425a1a58a1', 'tdm barracks loadout class classes kit unlock team deathmatch'),
+    'gamemodes/TDM_Barracks.md': ('08489cbf7492237715a48c87eb7411d405e97a54e733559948043c4695e439d0', 'tdm barracks loadout class classes kit unlock team deathmatch'),
     'gamemodes/The_Art_of_the_Deal.md': ('bb737680691d936f1ce0aab3c4e19e8e7ccfe352319b8d7096a30482a5844957', 'art of the deal business corporation corporations disks money mode'),
     'gamemodes/subcom.md': ('3392591190a1714b9e2930194c127349382cf1f07ab0146dd08556e88c78aeee', 'subcom subcom13 submarine command mode'),
     'regions/Europe.md': ('3d537cead39927c5de7097c90369c46b98079495cb0fc5aa4554d713357c591b', 'europe european land region continent climate resources coal calamine'),
