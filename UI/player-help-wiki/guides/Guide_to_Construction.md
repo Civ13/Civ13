@@ -114,7 +114,7 @@ Concrete floors, roofs, pillars and bridge spans are built from **concrete block
 
 | | Station | Cost | You need to know |
 | --- | --- | --- | --- |
-| <img src="../images/Cement_mixer.png"> | **Cement mixer** | 8 iron | Reinforced Concrete |
+| <img src="../images/Cement_mixer.png"> | **Cement mixer** | 8 iron, a gear set and a shaft | Reinforced Concrete |
 
 1. Use **quicklime**, **sand** and **stone blocks** on the mixer to load its drum. It holds 20 of each. Quicklime comes from a [lime kiln](Guide_to_Pottery_and_Lime.md#lime-kiln).
 2. Crank the mixer with an **empty hand**. Every 4 seconds it uses 1 quicklime, 2 sand and 2 stone and tips out <img src="../images/Concrete_blocks.png"> **4 concrete blocks** beside it. It keeps turning until the drum runs short or you step away.
@@ -1141,8 +1141,8 @@ A lift carries you, and whatever stands on the platform with you, up and down a 
 | <img src="../images/Wooden_lift.png"> | **Wooden lift** | 12 wood | Imperial Architecture |
 | <img src="../images/Lift_bell.png"> | **Lift bell** | 2 wood | Imperial Architecture |
 | <img src="../images/Lift_car.png"> | **Lift car** | 12 iron | Steam Power |
-| <img src="../images/Steam_lift_engine.png"> | **Steam lift engine** | 15 iron | Steam Power |
-| <img src="../images/Electric_lift_motor.png"> | **Electric lift motor** | 10 steel | Electricity |
+| <img src="../images/Steam_lift_engine.png"> | **Steam lift engine** | 15 iron, a gear set, a shaft and 2 bushings | Steam Power |
+| <img src="../images/Electric_lift_motor.png"> | **Electric lift motor** | 10 steel, a gear set, a shaft and 2 bushings | Electricity |
 | <img src="../images/Lift_call_button.png"> | **Lift call button** | 2 copper | Electricity |
 
 - **The shaft:** build the platform on the bottom storey and leave the same tile open on every storey above it. The platform stops at each storey the open column reaches. Laying a floor across the shaft cuts it off there. While the platform is at a stop, it counts as floor and you can walk over it.
@@ -1777,11 +1777,11 @@ before you fit it.
 | --- | --- | --- | --- |
 | Wooden pin lock | 3 wood | Its wooden key | Hammer |
 | Warded lock | 3 iron | Its iron key; a skeleton key often turns it | Screwdriver |
-| Tumbler lock | 3 steel | Its tumbler key only | Screwdriver |
+| Tumbler lock | 3 steel and a metal spring | Its tumbler key only | Screwdriver |
 | Spring latch | 4 iron | Its iron key; it locks itself whenever the door shuts | Screwdriver |
-| Combination lock | 3 steel | The combination you set | Screwdriver |
+| Combination lock | 3 steel and a metal spring | The combination you set | Screwdriver |
 | Padlock | 2 iron | Its iron key | None |
-| Combination padlock | 2 steel | The combination you set | None |
+| Combination padlock | 2 steel and a metal spring | The combination you set | None |
 | Knot seal | 1 rope | Anyone can untie it, but whoever tied it last is remembered | None |
 | Clay seal | 1 clay | Stops nobody, but shows when it has been broken | None |
 | Hidden catch | 2 wood | Its maker, and anyone who has found it; others must search | Hammer |

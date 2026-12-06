@@ -112,11 +112,11 @@ A **hand cart** is a small wheeled box you pull yourself. Build one from the log
 
 | Cart | Material | Holds | Research |
 | --- | --- | --- | --- |
-| Wooden cart | 40 softwood | 20 | Carts |
-| Stone cart | 50 stone | 30 | Carts |
-| Copper cart | 30 copper | 40 | Carts |
-| Bronze cart | 30 bronze | 50 | Wagons & Ships |
-| Steel cart | 30 steel | 60 | Automobiles |
+| Wooden cart | 40 softwood and 2 wheels | 20 | Carts |
+| Stone cart | 50 stone and 2 wheels | 30 | Carts |
+| Copper cart | 30 copper and 2 wheels | 40 | Carts |
+| Bronze cart | 30 bronze and 2 wheels | 50 | Wagons & Ships |
+| Steel cart | 30 steel and 2 wheels | 60 | Automobiles |
 
 - Click it to open or close it and put things inside, like a crate.
 - **Ctrl-click** it to pull it along. Its handles turn toward you as you go.

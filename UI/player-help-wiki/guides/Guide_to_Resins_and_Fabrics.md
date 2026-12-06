@@ -18,7 +18,7 @@ Wrench the machines in place before use, and break them down for planks with a h
 
 ## Sewing machine
 
-A treadle **sewing machine** (6 iron, **Ready-Made Clothing**) speeds up tailoring. Stand next to a free, fastened machine and cutting, sewing, small alterations and restyling bags take a third of the usual time. It needs no power, because you work the treadle yourself.
+A treadle **sewing machine** (6 iron, a gear set, a shaft and a drive belt, **Ready-Made Clothing**) speeds up tailoring. Stand next to a free, fastened machine and cutting, sewing, small alterations and restyling bags take a third of the usual time. It needs no power, because you work the treadle yourself.
 
 To patch worn clothes, use the garment on the machine while you hold a sheet of cloth, wool cloth or leather in your other hand. One sheet restores the garment fully.
 

@@ -101,7 +101,7 @@ To change the ground itself, grade it one level at a time:
 
 For bigger jobs:
 
-- **Wheelbarrow** (8 wood, **Iron Tools**). The dirt you cut with a shovel goes straight into a wheelbarrow beside you, up to six loads, so you can wheel it to the low spots. See [Tool Materials](../guides/Guide_to_Tool_Materials.md#picks-shovels-and-hatchets).
+- **Wheelbarrow** (8 wood and a wheel, **Iron Tools**). The dirt you cut with a shovel goes straight into a wheelbarrow beside you, up to six loads, so you can wheel it to the low spots. See [Tool Materials](../guides/Guide_to_Tool_Materials.md#picks-shovels-and-hatchets).
 - **Slip scraper** (6 iron, **Wagons & Ships**). A steel scoop that a horse or an ox draws, made from iron in the **Logistics** menu. Hitch it to the animal like a cart, then right-click it and choose **Raise or Lower Scraper Blade** (or Alt-click it) to lower the blade. Each step the team takes cuts the tile under the scraper and the tiles either side of it one level, so three steps grade a 3x3 patch. The scoop holds nine loads of earth. To build ground up, raise the blade and click the scraper with an empty hand: it tips one load onto its own tile and each tile beside it, raising them one level as tamped earth. If none of them can be raised, the earth is tipped out in piles.
 - **Steam shovel** (**Steam Power**). Besides digging out loose dirt, it can cut the ground within reach down one level, up to 12 tiles in a job, and heap the earth at its foot. See [Earthworks](../guides/Guide_to_Construction.md#earthworks-steam-roller-and-steam-shovel).
 
