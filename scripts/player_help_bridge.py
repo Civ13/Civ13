@@ -116,14 +116,14 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '8ddaac9f424fde0a666d0e52dcd3e8a883d4d60f'
+WIKI_REVIEWED_REVISION = '34bd59fb2e0cc93f073e88b5e79dc22fc296fee8'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
     'guides/Guide_to_Peoples_and_Languages.md': ('d800e789318b792ff78913f86bc111cc16a02c4039b82d5511b7e3323fee277f', 'peoples people origin ethnicity language languages learn teach lesson mother tongue translate accent'),
     'guides/Guide_to_Chemistry.md': ('f8a00925c951a832e8105858eff20ae5157eeaa987268ea7d25913732caab667', 'chemistry chemicals reactions reagents'),
     'guides/Guide_to_Drugs.md': ('e9808a197e9c418291d5bce335ab6c065cdfd5e8889984f78aeff8f648589b71', 'drugs opium tobacco cocaine addiction overdose'),
-    'guides/Guide_to_Poisons.md': ('ba93fe663f3cdf5334a428d214cb93af05b1629448caa51a22a059cf9dec2eec', 'poison poisons poisoned venom antivenom hemlock wolfsbane aconite nightshade foxglove death cap curare strychnine arsenic cyanide rat coating coated blade arrow dart antidote swab residue'),
+    'guides/Guide_to_Poisons.md': ('f16e0d0c5bf1a4c6187fa26c7ce1e57df76d2fdd61c033ad5ef1350067689d91', 'poison poisons poisoned venom antivenom hemlock wolfsbane aconite nightshade foxglove death cap curare strychnine arsenic cyanide rat coating coated blade arrow dart antidote swab residue spores snake hook snake box milk milking terrarium frog frogs'),
     'guides/Guide_to_Combat.md': ('b68311304f182b3dc1de747dc9cf4a67bd3b508035ef2d252271c07df043f9f8', 'combat fight fighting intent aim shoot melee grenade cover stance arrest stamina effort'),
     'guides/Guide_to_Laws_and_Courts.md': ('21af1b0b33241a30812f44dceaa828168947f039d8676b417dc0d896a6662063', 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness'),
     'guides/Guide_to_Criminal_Investigation.md': ('d1389bcb9fddd077be2172c1b3de5872a085c9e0bab107ec6cc88def0ea63b10', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
