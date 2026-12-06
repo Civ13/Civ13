@@ -21,3 +21,7 @@ The brine cell and the gasbag pour on the pinned engine, without a client:
   bench, never in an ordinary beaker. Iodine and bromine need Pharmacology.
 - Silicon from sand (Electricity, coal or charcoal in the other hand) and the
   bone ash kit hook are covered from source.
+
+- Chemical dispensers draw directly from gasbags and cylinders without
+  replacing or filling the dispensing beaker. Diving bottles and drinks
+  dispensers are unchanged.

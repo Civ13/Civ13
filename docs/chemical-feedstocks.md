@@ -69,7 +69,10 @@ reaction investigation only list a recipe to someone who knows it.
 With every element now made in the world, a newly crafted laboratory feedstock
 dispenser starts empty (Val's decision, 2026-11-29). Pour chemicals into it from
 reagent containers and fill beakers from it; it is storage, not a supply.
-Mapped and saved dispensers are unchanged.
+Use a filled gasbag or gas cylinder directly on a chemical dispenser to
+transfer its gas to stock, even without a dispensing beaker installed. The
+breathing-air reserve in a diving bottle is not a chemical feedstock.
+Mapped and saved dispenser stock is unchanged.
 
 Magnesium, arsenic, radium and thorium have no route because no recipe needs
 them.

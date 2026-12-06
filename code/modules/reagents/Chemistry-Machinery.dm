@@ -182,22 +182,36 @@
 	add_fingerprint(user)
 	return TRUE // update UIs attached to this object
 
+// Adds stock without mixing it with the dispensing beaker's contents.
+/obj/structure/chemical_dispenser/proc/refill_stock(id, volume)
+	for (var/list/stock in dispensable_reagents)
+		if (stock[1] == id)
+			stock[2] += volume
+			return
+	dispensable_reagents += list(list(id, volume))
+
 /obj/structure/chemical_dispenser/attackby(var/obj/item/weapon/reagent_containers/B as obj, var/mob/user as mob)
+	// Gasbags and cylinders have a valve, not a removable lid.
+	if (is_medical && istype(B, /obj/item/weapon/reagent_containers/gas_vessel))
+		var/id = gas_held(B.reagents)
+		if (!id)
+			to_chat(user, SPAN_WARNING("\The [B] has no gas to transfer."))
+			return
+		var/volume = B.reagents.get_reagent_amount(id)
+		B.reagents.remove_reagent(id, volume)
+		refill_stock(id, volume)
+		sanitize_reagents()
+		GLOB.nanomanager.update_uis(src)
+		to_chat(user, SPAN_NOTICE("You transfer [volume] units of [gas_name(id)] into the dispenser's stock."))
+		return
 	if (beaker)
 		if (B && B.reagents && B.reagents.reagent_list.len)
 			if (!B.is_open_container())
 				to_chat(user, "<span class='warning'>Take the lid off \the [B] first.</span>")
 				return
 			to_chat(user, "You transfer the reagents to the dispenser.")
-			for(var/datum/reagent/R in B.reagents.reagent_list)
-				var/done = FALSE
-				for (var/list/r in dispensable_reagents)
-					if (R.id == r[1])
-						r[2] += R.volume
-						done = TRUE
-						break
-				if (!done)
-					dispensable_reagents += list(list(R.id, R.volume))
+			for (var/datum/reagent/R in B.reagents.reagent_list)
+				refill_stock(R.id, R.volume)
 			B.reagents.clear_reagents()
 			sanitize_reagents()
 			GLOB.nanomanager.update_uis(src) // show the new stock in open windows
