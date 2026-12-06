@@ -2473,6 +2473,11 @@ RECIPE: /material/steel/,geothermal well head,/obj/structure/geothermal_well,15,
 RECIPE: /material/steel/,supercritical boiler,/obj/structure/steam_boiler/supercritical,30,400,1,1,production,0,0,0,8,null
 RECIPE: /material/iron/,atmospheric engine,/obj/structure/cellar_pump/steam/atmospheric,25,400,1,1,production,0,0,0,8,null
 RECIPE: /material/iron/,beam engine,/obj/structure/workshop_machine/mover/steam_engine/beam,20,300,1,1,production,0,0,0,8,null
+RECIPE: /material/concrete/,graphite pile,/obj/structure/reactor_core/graphite_pile,40,600,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,uranium mill,/obj/structure/uranium_mill,20,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,fuel fabrication bench,/obj/structure/fuel_fabrication_bench,10,200,1,1,production,0,0,0,8,null
+RECIPE: /material/concrete/,spent fuel pool,/obj/structure/spent_fuel_pool,20,300,1,1,production,0,0,0,8,null
+RECIPE: /material/concrete/,dry cask,/obj/structure/closet/crate/lead/dry_cask,15,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,conveyor belt,/obj/item/conveyor_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,conveyor switch,/obj/item/conveyor_switch_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,factory belt,/obj/item/factory_belt_assembly,4,150,1,1,production,95,0,0,8,null

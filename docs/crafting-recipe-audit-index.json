@@ -6,7 +6,7 @@
     "material_recipes_camp.txt": 236,
     "material_recipes_carib.txt": 1295,
     "material_recipes_crustacean.txt": 1350,
-    "material_recipes_global.txt": 2856,
+    "material_recipes_global.txt": 2861,
     "material_recipes_gorilla.txt": 1309,
     "material_recipes_kwai.txt": 213,
     "material_recipes_pygmy.txt": 1289,
@@ -68,7 +68,7 @@
     "plant pots & decoration": 11,
     "plastic pipes": 21,
     "plumbing": 13,
-    "production": 298,
+    "production": 303,
     "projectiles": 90,
     "punishments": 16,
     "railings": 20,
@@ -127,6 +127,6 @@
   ],
   "reviewed_follow_on_families": 14,
   "reviewed_legacy_bedroll_rows": 11,
-  "current_furniture_candidates": 597,
+  "current_furniture_candidates": 598,
   "reviewed_legacy_canopy_rows": 12
 }

@@ -413,6 +413,8 @@ var/global/list/node_grid_col_cache = null
 	// Prototype: a geiger counter (gated on factories, era4, well before this
 	// node's era7).
 	register_research_node(new /datum/research_node("nuclear_power", "Nuclear Power", "Industrial", 458, 6, RESEARCH_MODE_PROTOTYPE, list("electricity","alloys"), 7, /obj/item/weapon/geiger_counter))
+	// The first graphite piles (1943): natural uranium, graphite and concrete.
+	register_research_node(new /datum/research_node("atomic_piles", "Atomic Piles", "Industrial", 400, 5, RESEARCH_MODE_ANALYSIS, list("electricity","alloys"), 6))
 	// --- Industrial: Vehicles ---
 	register_research_node(new /datum/research_node("carts", "Carts", "Industrial", 95, 0, RESEARCH_MODE_ANALYSIS, null, 1))
 	register_research_node(new /datum/research_node("wagons_ships", "Wagons & Ships", "Industrial", 165, 2, RESEARCH_MODE_ANALYSIS, list("carts"), 3))
@@ -3079,6 +3081,12 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/geothermal_well" = "electricity",
 		"/obj/structure/steam_boiler/supercritical" = "automation",
 		"/obj/structure/cellar_pump/steam/atmospheric" = "blast_furnaces",
+		"/obj/structure/reactor_core/graphite_pile" = "atomic_piles",
+		"/obj/structure/uranium_mill" = "atomic_piles",
+		"/obj/structure/fuel_fabrication_bench" = "atomic_piles",
+		"/obj/structure/spent_fuel_pool" = "atomic_piles",
+		"/obj/structure/closet/crate/lead/dry_cask" = "atomic_piles",
+		"/obj/item/reactor_fuel_element/natural_slug" = "atomic_piles",
 		"/obj/structure/workshop_machine/mover/steam_engine/beam" = "blast_furnaces",
 		// --- steel_blades (5) ---
 		"/obj/item/wrist_loop/sword_knot" = "steel_blades",

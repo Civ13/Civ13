@@ -1,0 +1,55 @@
+"""Offline wiring checks for fission reactors and their fuel cycle
+(code/modules/1713/machinery/reactors.dm and reactor_fuel.dm).
+
+The native cases live in tests/reactors/reactor_probe.dm:
+    python3 tests/ecology_spawning/run_linux.py . tests/reactors/reactor_probe.dm 300
+"""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8-sig')
+
+
+class Wiring(unittest.TestCase):
+    def test_included(self):
+        dme = read('civ13.dme')
+        self.assertIn('#include "code\\modules\\1713\\machinery\\reactors.dm"', dme)
+        self.assertIn('#include "code\\modules\\1713\\machinery\\reactor_fuel.dm"', dme)
+
+    def test_gated_and_craftable(self):
+        nodes = read('code/modules/research_tree/research_node.dm')
+        recipes = read('config/crafting/material_recipes_global.txt')
+        self.assertIn('new /datum/research_node("atomic_piles"', nodes)
+        for path in ('/obj/structure/reactor_core/graphite_pile', '/obj/structure/uranium_mill',
+                     '/obj/structure/fuel_fabrication_bench', '/obj/structure/spent_fuel_pool',
+                     '/obj/structure/closet/crate/lead/dry_cask'):
+            self.assertIn('"%s" = "atomic_piles"' % path, nodes)
+            self.assertIn(',%s,' % path, recipes)
+        self.assertIn('"atomic_piles" = "natural_science"', read('code/modules/research_tree/scholarship.dm'))
+
+    def test_no_reprocessing(self):
+        text = (read('code/modules/1713/machinery/reactors.dm') + read('code/modules/1713/machinery/reactor_fuel.dm')).lower()
+        self.assertNotIn('plutonium', text.replace('there is no reprocessing', ''))
+        self.assertIn('no reprocessing', text)
+
+    def test_fuel_burns_only_while_running(self):
+        core = read('code/modules/1713/machinery/reactors.dm')
+        self.assertIn('min(REACTOR_MAX_STEP, (world.time - last_settle) / 10)', core)
+        self.assertIn('"last_settle"', core)
+
+    def test_art_present(self):
+        dmi = (ROOT / 'icons/obj/reactors.dmi').read_bytes()
+        self.assertTrue(dmi.startswith(b'\x89PNG'))
+        script = read('tests/sprites/create_reactors.py')
+        for state in ('graphite_pile', 'graphite_pile_on', 'graphite_pile_melted', 'graphite_pile_entombed',
+                      'uranium_mill', 'fuel_bench', 'fuel_pool', 'fuel_pool_full', 'dry_cask', 'dry_cask_open',
+                      'debris', 'fuel_slug', 'fuel_slug_spent', 'yellowcake', 'waste'):
+            self.assertIn(state, script)
+
+
+if __name__ == '__main__':
+    unittest.main()
