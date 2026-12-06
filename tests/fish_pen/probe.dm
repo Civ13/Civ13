@@ -29,6 +29,9 @@ var/fp_runtime_error = FALSE
 /world/New()
 	OpenPort("none")
 	try
+		config = new
+		config.webhook_can_fire = FALSE
+		makeDatumRefLists()
 		GLOB.all_observable_events = list()
 		GLOB.moved_event = new
 		GLOB.dir_set_event = new
@@ -49,6 +52,12 @@ var/fp_runtime_error = FALSE
 /proc/fp_cycles(obj/structure/fish_pen/P, n)
 	for (var/i in 1 to n)
 		P.fish_cycle(P.cycle_epoch)
+
+// Enter the same timed rod interaction the player uses, then let the
+// caller change the water while it is waiting.
+/proc/fp_start_fishing(obj/structure/fish_pen/P, obj/item/weapon/fishing/rod, mob/living/fish_pen_tester/U)
+	set waitfor = FALSE
+	P.attackby(rod, U)
 
 /proc/fish_pen_checks()
 	var/area/A = get_area(locate(1, 1, 1))
@@ -157,3 +166,31 @@ var/fp_runtime_error = FALSE
 	specimen.raw = FALSE
 	specimen.roasted = TRUE
 	fp_check(!fish_pen_stock_ok(specimen), "roasted fish cannot stock the pen")
+
+	// A rod needs fresh water when it starts fishing and when it lands the catch.
+	var/turf/floor/dirt/channel = locate(6, 5, 1)
+	channel = channel.ChangeTurf(/turf/floor/dirt, FALSE, FALSE)
+	channel.irrigation = TRUE
+	channel.flooded = FALSE
+	P.loc = channel
+	U.forceMove(locate(6, 6, 1))
+	var/obj/item/weapon/fishing/rod = new(U)
+	fp_hold(U, rod)
+	P.stock = 3
+	fp_start_fishing(P, rod, U)
+	var/dry_started = !U.may_do_after
+	if (dry_started)
+		sleep(55)
+	fp_check(!dry_started && P.stock == 3, "a dry pen retains its remaining stock and does not start a rod action")
+	P.stock = 3
+	channel.flooded = TRUE
+	fp_start_fishing(P, rod, U)
+	fp_check(!U.may_do_after, "fishing in a flooded channel starts the normal timed action")
+	sleep(5)
+	channel.flooded = FALSE
+	sleep(50)
+	fp_check(P.stock == 3, "a channel draining during the wait does not spend a fish")
+	P.stock = 3
+	channel.flooded = TRUE
+	P.attackby(rod, U)
+	fp_check(P.stock == 2, "fishing succeeds once the channel has fresh water again")

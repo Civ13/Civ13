@@ -173,11 +173,17 @@
 		to_chat(user, SPAN_NOTICE("You scatter the feed into the pen."))
 		return
 	if (istype(W, /obj/item/weapon/fishing))
+		if (!in_water())
+			to_chat(user, SPAN_WARNING("Put the pen in fresh water before fishing in it."))
+			return
 		if (!stock)
 			to_chat(user, SPAN_WARNING("There are no fish in the pen."))
 			return
 		user.visible_message("[user] starts fishing in \the [src].")
 		if (!do_after(user, 50, src) || !stock)
+			return
+		if (!in_water())
+			to_chat(user, SPAN_WARNING("The pen is no longer in fresh water. You stop fishing."))
 			return
 		catch_fish(user)
 		return
