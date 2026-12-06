@@ -254,6 +254,19 @@ var/list/stone_casting_ci_sprites = list()
 	var/icon/insert_before_last = getFlatIcon(parent)
 	stone_casting_ci_expect(insert_before_last.GetPixel(3, 4) == "#0000ff", "flat icon compares the last overlay slot before appending")
 
+	// A worn backpack is raised to layer + 0.02 over float-layer body overlays
+	// (hair among them); a flattened portrait must keep it on top, as in game.
+	parent.overlays.Cut()
+	parent.layer = 4
+	var/image/float_before = new(red, icon_state = "")
+	var/image/raised = new(blue, icon_state = "", layer = 4.02)
+	var/image/float_after = new(red, icon_state = "")
+	float_before.layer = FLOAT_LAYER
+	float_after.layer = FLOAT_LAYER
+	parent.overlays += list(float_before, raised, float_after)
+	var/icon/raised_over_float = getFlatIcon(parent)
+	stone_casting_ci_expect(raised_over_float.GetPixel(3, 2) == "#0000ff" && raised_over_float.GetPixel(2, 2) == "#ff0000", "flat icon keeps a raised overlay over float-layer overlays added after it")
+
 /proc/stone_casting_ci_flat_base_properties()
 	var/icon/marker = getFlatIcon(null)
 	var/icon/source_icon = new
