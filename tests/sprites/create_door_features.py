@@ -1,20 +1,23 @@
 """Hand-placed 32px door feature sprites for icons/obj/doors/door_features.dmi:
-the peep-hole, the sliding judas hatch (privacy shutter), the mail slot and
-the pet door, all laid over a shut door, and the matching inventory items.
+the peep-hole, the sliding judas hatch (privacy shutter), the mail slot, the
+pet door and the door chime, all laid over a shut door, and the matching
+inventory items.
 
 The shut doors in icons/obj/doors/material_doors.dmi are double-leaf and meet
 on x = 15/16; each leaf has an upper panel (about y = 3-14), a middle rail
-(y = 15-20) and a lower panel (y = 21-28). A door may carry all four features
+(y = 15-20) and a lower panel (y = 21-28). A door may carry every feature
 at once, so each has its own place and no two share a pixel, outline included:
 
   peephole     x = 5-9,   y = 8-12   left leaf, eye height, under the closers
   judas_hatch  x = 20-31, y = 4-12   right leaf, upper panel
   mail_slot    x = 22-31, y = 15-18  right leaf, middle rail
   pet_door     x = 20-31, y = 21-31  right leaf, lower panel, on the threshold
+  door_chime   x = 18-31, y = 0-3    top right corner of the frame, over the hatch
 
 The lock overlays of create_locks.py sit round the meeting line (x = 8-22,
 y = 12-21), the closers and hinge of create_door_fittings.py along the top
-and the left edge, and none of them is covered. The bars of
+and the left edge (reaching x = 17 on the top rows), and none of them is
+covered. The bars of
 create_door_bars.py run the full width across y = 20-26, so they do cross the
 top of the pet door; nothing 8px tall on the threshold can avoid them.
 
@@ -22,7 +25,9 @@ Doors are tinted with their material colour and these overlays are not, so
 each one carries its own dark outline and reads on wood, metal and stone. The
 open hatch keeps the frame of the shut one: its plate is slid to the right
 and a barred opening shows on the left. The locked pet door is the same flap
-with an iron bar dropped across it.
+with an iron bar dropped across it. The chime has only the four rows between
+the top of the tile and the hatch, so it is drawn side on: a plate screwed to
+the corner of the frame, one coil of spring and a small brass bell at its end.
 
 Every pixel is placed by this script from a fixed palette (Pillow only); no
 external or generated artwork. Run it to reproduce the sheet; `--check`
@@ -113,6 +118,7 @@ PEEPHOLE_AT = (6, 9)    # left, top of the 3x3 ring
 HATCH_AT = (21, 5)      # left, top of the 10x7 hatch frame
 SLOT_AT = (23, 16)      # left, top of the 8x2 flap
 PET_AT = (21, 22)       # left, top of the 10x10 pet door frame
+CHIME_AT = (19, 0)      # left, top of the 12x3 chime, hard under the lintel
 
 
 # ---------------------------------------------------------------- doors
@@ -202,6 +208,17 @@ def pet_door_locked():
     return f
 
 
+def door_chime():
+    """A shop-door chime under the lintel: an iron plate on the corner of the
+    frame, one coil of flat spring and a brass bell on the end of its arm."""
+    left, top = CHIME_AT
+    return Frame().rows(top, left, [
+        '.aArIIHIi.HI',
+        '.aAr..I.d.Ad',
+        'aAars.iddiid',
+    ]).outline()
+
+
 # ---------------------------------------------------------------- items
 
 def item_peephole():
@@ -286,7 +303,36 @@ def item_pet_door():
     ], dict(KEY, D=IRON[3])).outline()
 
 
-OVERLAYS = ('peephole', 'judas_hatch', 'judas_hatch_open', 'mail_slot', 'pet_door', 'pet_door_locked')
+CHIME_ITEM = [
+    '.......HHIIIIi........',
+    '.....HIid....dIi......',
+    '...HIid........dI.....',
+    'HIiIid..........Ii....',
+    'IAdd.........HIi.Id...',
+    'Iid..........I.d.Id...',
+    'Iid..........dIiId....',
+    'Iid............aA.....',
+    'Iid...........aAAr....',
+    'Iid..........aAAaar...',
+    'Iid..........aAAaar...',
+    'Iid..........aAaaar...',
+    'IAd.........aAAaaars..',
+    'idd........aAAaaaarrs.',
+    '...........rrrrssssss.',
+    '...............Hi.....',
+    '...............dk.....',
+]
+
+
+def item_door_chime():
+    """A brass bell hung from a sprung bracket: a screwed iron plate, a flat
+    spring wound into one coil and curled over to carry the bell, its iron
+    clapper showing under the lip."""
+    return Frame().rows(7, 5, CHIME_ITEM).outline()
+
+
+OVERLAYS = ('peephole', 'judas_hatch', 'judas_hatch_open', 'mail_slot', 'pet_door', 'pet_door_locked',
+            'door_chime')
 
 
 def states():
@@ -301,6 +347,9 @@ def states():
         'item_judas_hatch': [item_judas_hatch()],
         'item_mail_slot': [item_mail_slot()],
         'item_pet_door': [item_pet_door()],
+        # the chime came later and sits at the end, so the older states keep their places
+        'door_chime': [door_chime()],
+        'item_door_chime': [item_door_chime()],
     }
 
 
@@ -315,9 +364,9 @@ def bounds(st):
 
 
 def assert_apart(st):
-    """The four features, in either of their states, never share a pixel."""
+    """The features, in any of their states, never share a pixel."""
     kinds = [('peephole',), ('judas_hatch', 'judas_hatch_open'), ('mail_slot',),
-             ('pet_door', 'pet_door_locked')]
+             ('pet_door', 'pet_door_locked'), ('door_chime',)]
     used = [set().union(*(st[n][0].px.keys() for n in kind)) for kind in kinds]
     for i in range(len(used)):
         for j in range(i + 1, len(used)):
@@ -388,12 +437,13 @@ def preview(path, st, scale=4):
     grounds = [(94, 132, 62), (120, 96, 66), (172, 168, 160), (60, 60, 64)]
     items = [n for n in st if n.startswith('item_')]
     img = lambda *names: [st[n][0].image() for n in names]
-    # each overlay alone, all four together, then under a lock and a bar
+    # each overlay alone, all of them together, then under a lock and a bar
     columns = [(n, img(n)) for n in OVERLAYS]
-    columns.append(('all four', img('peephole', 'judas_hatch', 'mail_slot', 'pet_door')))
-    columns.append(('all, open + locked', img('peephole', 'judas_hatch_open', 'mail_slot', 'pet_door_locked')))
+    columns.append(('all five', img('peephole', 'judas_hatch', 'mail_slot', 'pet_door', 'door_chime')))
+    columns.append(('all, open + locked', img('peephole', 'judas_hatch_open', 'mail_slot', 'pet_door_locked',
+                                              'door_chime')))
     if LOCKS.exists() and BARS.exists():
-        columns.append(('all + padlock + bar', img('peephole', 'judas_hatch', 'mail_slot', 'pet_door')
+        columns.append(('all + padlock + bar', img('peephole', 'judas_hatch', 'mail_slot', 'pet_door', 'door_chime')
                         + [dmi_frame(BARS, 'bar_wood'), dmi_frame(LOCKS, 'door_padlock')]))
     cell, pad, label, left = 32 * scale, 8, 14, 96
     step = cell + pad

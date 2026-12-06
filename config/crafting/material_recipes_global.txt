@@ -2365,6 +2365,7 @@ RECIPE: /material/wood/soft/,shoring kit,/obj/item/weapon/shoring_kit,6,120,0,1,
 RECIPE: /material/cloth/,diving dress,/obj/item/clothing/suit/pressure_suit/diving,12,200,0,1,clothing,126,0,0,8,null
 RECIPE: /material/brass/,fusible link,/obj/item/fusible_link,1,40,0,1,construction,62,0,0,8,null
 RECIPE: /material/brass/,peep-hole,/obj/item/door_feature/peephole,1,40,0,1,construction,0,0,0,8,null
+RECIPE: /material/brass/,door chime,/obj/item/door_feature/door_chime,1,40,0,1,construction,0,0,0,8,null
 RECIPE: /material/brass/,brass ring,/obj/item/clothing/accessory/jewellery,1,40,0,1,religious & decoration,0,0,0,8,brass
 RECIPE: /material/brass/,brass brooch,/obj/item/clothing/accessory/jewellery/brooch,1,50,0,1,religious & decoration,0,0,0,8,brass
 RECIPE: /material/brass/,brass pendant,/obj/item/clothing/accessory/jewellery/pendant,1,50,0,1,religious & decoration,0,0,0,8,brass
@@ -2572,6 +2573,7 @@ RECIPE: /material/bronze/,bronze tank,/obj/structure/fluid_tank/plain,10,150,1,1
 
 RECIPE: /material/brass/,brass razor blade,/obj/item/weapon/material/kitchen/utensil/knife/razorblade,2,40,0,1,hygiene,0,0,0,8,brass
 RECIPE: /material/brass/,handbell,/obj/item/weapon/handbell,2,50,0,1,none,40,0,0,8,null
+RECIPE: /material/brass/,service bell,/obj/item/weapon/service_bell,1,40,0,1,none,40,0,0,8,null
 RECIPE: /material/brass/,trombone,/obj/item/trombone,6,155,0,1,none,83,0,0,8,null
 RECIPE: /material/brass/,globe,/obj/item/weapon/globe,8,90,0,1,religious & decoration,85,80,0,8,null
 RECIPE: /material/brass/,brass statue,/obj/structure/religious/statue,10,250,1,1,religious & decoration,10,0,0,8,brass

@@ -12,6 +12,9 @@
 //   pet door    - small animals (cats, dogs, poultry and the like) pass
 //                 through the shut door; people never do. It locks from its
 //                 side.
+//   door chime  - a small bell hung over the door that jingles whenever it
+//                 opens, so whoever keeps a shop or hall hears callers come
+//                 and go from a back room.
 // A screwdriver from the features' side takes one off again. Windows and
 // shutters don't take them.
 
@@ -19,12 +22,16 @@
 #define DOOR_FEATURE_HATCH 2
 #define DOOR_FEATURE_MAIL 4
 #define DOOR_FEATURE_PET 8
+#define DOOR_FEATURE_CHIME 16
+#define DOOR_CHIME_COOLDOWN 30 // ds between jingles
+#define DOOR_CHIME_RANGE 9 // tiles its jingle carries
 
 /obj/structure/simple_door
 	var/door_features = 0			// DOOR_FEATURE_* bits
 	var/door_feature_side = 0		// the side they serve
 	var/judas_open = FALSE
 	var/pet_door_locked = FALSE
+	var/tmp/next_door_chime = 0
 
 /obj/item/door_feature
 	icon = 'icons/obj/doors/door_features.dmi'
@@ -55,6 +62,12 @@
 	icon_state = "item_pet_door"
 	feature = DOOR_FEATURE_PET
 
+/obj/item/door_feature/door_chime
+	name = "door chime"
+	desc = "A little brass bell on a sprung bracket. Fitted over a door with a screwdriver, it jingles whenever the door opens, so you hear callers from the back room."
+	icon_state = "item_door_chime"
+	feature = DOOR_FEATURE_CHIME
+
 /// Returns the item type that installs the given door feature.
 /proc/door_feature_item_type(feature)
 	switch (feature)
@@ -66,6 +79,8 @@
 			return /obj/item/door_feature/mail_slot
 		if (DOOR_FEATURE_PET)
 			return /obj/item/door_feature/pet_door
+		if (DOOR_FEATURE_CHIME)
+			return /obj/item/door_feature/door_chime
 	return null
 
 /// Returns the player-facing name of the given door feature.
@@ -79,6 +94,8 @@
 			return "mail slot"
 		if (DOOR_FEATURE_PET)
 			return "pet door"
+		if (DOOR_FEATURE_CHIME)
+			return "door chime"
 	return "fitting"
 
 /// Whether the door has feature, a DOOR_FEATURE_ flag.
@@ -134,6 +151,8 @@
 			return "Post goes through from the far side to yours."
 		if (DOOR_FEATURE_PET)
 			return "Use Lock Pet Door to keep animals in or out."
+		if (DOOR_FEATURE_CHIME)
+			return "It jingles whenever the door opens."
 	return ""
 
 /// user unscrews feature with W from its side, getting the item back.
@@ -167,7 +186,7 @@
 	if (!door_features || !door_on_feature_side(user))
 		return FALSE
 	var/list/choices = list()
-	for (var/feature in list(DOOR_FEATURE_PEEPHOLE, DOOR_FEATURE_HATCH, DOOR_FEATURE_MAIL, DOOR_FEATURE_PET))
+	for (var/feature in list(DOOR_FEATURE_PEEPHOLE, DOOR_FEATURE_HATCH, DOOR_FEATURE_MAIL, DOOR_FEATURE_PET, DOOR_FEATURE_CHIME))
 		if (door_has_feature(feature))
 			choices[door_feature_name(feature)] = feature
 	choices["Something else"] = 0
@@ -404,13 +423,15 @@
 		. += "mail_slot"
 	if (door_has_feature(DOOR_FEATURE_PET))
 		. += pet_door_locked ? "pet_door_locked" : "pet_door"
+	if (door_has_feature(DOOR_FEATURE_CHIME))
+		. += "door_chime"
 
 /// Examine lines for the door's features.
 /obj/structure/simple_door/proc/door_feature_examine(mob/user)
 	if (!door_features)
 		return
 	var/list/names = list()
-	for (var/feature in list(DOOR_FEATURE_PEEPHOLE, DOOR_FEATURE_HATCH, DOOR_FEATURE_MAIL, DOOR_FEATURE_PET))
+	for (var/feature in list(DOOR_FEATURE_PEEPHOLE, DOOR_FEATURE_HATCH, DOOR_FEATURE_MAIL, DOOR_FEATURE_PET, DOOR_FEATURE_CHIME))
 		if (door_has_feature(feature))
 			names += door_feature_name(feature)
 	to_chat(user, SPAN_NOTICE("It has [english_list(names)], serving [door_side_words(door_feature_side, user)]."))
@@ -423,13 +444,33 @@
 /obj/structure/simple_door/proc/door_feature_parts_returned(turf/T)
 	if (!T || !door_features)
 		return
-	for (var/feature in list(DOOR_FEATURE_PEEPHOLE, DOOR_FEATURE_HATCH, DOOR_FEATURE_MAIL, DOOR_FEATURE_PET))
+	for (var/feature in list(DOOR_FEATURE_PEEPHOLE, DOOR_FEATURE_HATCH, DOOR_FEATURE_MAIL, DOOR_FEATURE_PET, DOOR_FEATURE_CHIME))
 		if (door_has_feature(feature))
 			var/item_type = door_feature_item_type(feature)
 			new item_type(T)
 	door_features = 0
 	door_feature_side = 0
 
+// ---- door chime ------------------------------------------------------------------------
+
+// Called from door_opened() each time the door finishes opening. The jingle
+// carries a few tiles through walls, so a shopkeeper in the back room hears it;
+// the line goes to the Flavor chat tab like other ambient text.
+/// Jingles the door chime, if fitted, for everyone in earshot who can hear. Returns TRUE when it rang.
+/obj/structure/simple_door/proc/door_chime_ring()
+	if (!door_has_feature(DOOR_FEATURE_CHIME) || world.time < next_door_chime || !isturf(loc))
+		return FALSE
+	next_door_chime = world.time + DOOR_CHIME_COOLDOWN
+	playsound(loc, 'sound/effects/handbell.ogg', 35, TRUE, DOOR_CHIME_RANGE - world.view)
+	var/line = CHAT_TYPED(CHAT_FLAVOR, SPAN_NOTICE("The chime over \the [src] jingles."))
+	for (var/mob/living/M in range(DOOR_CHIME_RANGE, loc))
+		if (M.client && M.stat == CONSCIOUS && !ambient_cannot_hear(M))
+			to_chat(M, line)
+	return TRUE
+
+#undef DOOR_CHIME_COOLDOWN
+#undef DOOR_CHIME_RANGE
+#undef DOOR_FEATURE_CHIME
 #undef DOOR_FEATURE_PEEPHOLE
 #undef DOOR_FEATURE_HATCH
 #undef DOOR_FEATURE_MAIL
