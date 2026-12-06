@@ -1092,6 +1092,7 @@
 		if (plant_nutrition >= 80)
 			total *= rand(1, 3)
 		total = harvest_skill_amount(total, bonus)
+		total = crop_thirst_yield(total) // harvest lost while wilted (crop_watering.dm)
 		var/stack_limit = initial(fruitpath:max_amount)
 		while (total > 0)
 			var/batch = stack_limit ? min(total, stack_limit) : total
@@ -1106,6 +1107,7 @@
 		if (plant_nutrition >= 80) // If the soil is fed, randomly increase production from 1 to 3
 			count += rand(0, 2) // If 0, no extra crops. Up to 2 extras, 3 counting with the main produce
 		count = harvest_skill_amount(count, bonus)
+		count = crop_thirst_yield(count) // harvest lost while wilted (crop_watering.dm)
 		for (var/l = 1, l <= count, l++)
 			I = new fruitpath(loc)
 			I.radiation = radiation/2
@@ -1216,6 +1218,9 @@
 	// Ripeness does not expire. The normal field tick still checks weather and water.
 	if (stage >= readyStageMin)
 		return
+	// A wilted crop grows at a third of its pace (crop_watering.dm).
+	if (crop_wilting_holds_growth())
+		return
 	var/grows = FALSE
 	if(plant_nutrition > 80) // Good soil, keep growing
 		grows = TRUE
@@ -1273,10 +1278,12 @@
     desc = "A " + type + " [plant] plant."
     name = type + " [plant] plant"
 
-/// Liquid fresh water, including filled irrigation, keeps crops watered within two tiles.
+/// Liquid fresh water, including filled irrigation, keeps crops watered within two tiles; a well within three.
 /proc/farming_has_freshwater(turf/plot)
 	if (!plot)
 		return FALSE
+	if (crop_well_waters(plot))
+		return TRUE
 	for (var/turf/floor/source in range(2, plot))
 		if (source.salty || istype(source, /turf/floor/beach/water/coastwater))
 			continue
@@ -1317,24 +1324,19 @@
 		water = max_water
 		return
 
+	// Rain counts as a full watering.
 	if (findtext(falling, "rain") || falling == "monsoon")
-		water = min(water + 15, max_water)
+		water = max_water
 		return
 
-	// Decrease water level based on climate and heat wave
+	// A full watering lasts a season; dry lands, dry seasons and heat waves need more (crop_watering.dm).
 	var/water_before = water
-	var/climate = A.climate
-	if (!(climate in list("desert", "savanna", "semiarid")))
-		water -= 15
-	else
-		water -= 25
-	if (weather_heat_at(src))
-		water -= 10
+	water = max(0, water - crop_water_drain(A.climate))
 	water += crop_gene_water_saved(water_before - water) // bred hardiness (crop_genetics.dm)
 
-	// Set plant to dead if water level is too low
+	// A thirsty plant wilts: it grows slowly and loses harvest, but does not die.
 	if (water <= 0)
-		set_dead("dry")
+		crop_thirst_step()
 
 /obj/structure/farming/plant/proc/farming_diagnostics(farming_skill)
 	var/list/messages = list()
@@ -1362,7 +1364,7 @@
 			messages += "The soil has some nutrients; growth may be slow."
 	else if (farming_skill >= 2.2)
 		if (max_water)
-			messages += "[src]'s water level is at <b>[water]/[max_water]</b>."
+			messages += "[src]'s water level is at <b>[round(water)]/[max_water]</b>."
 		else
 			messages += "This crop does not need watering."
 		messages += "[src]'s nutrition level is at <b>[plant_nutrition]/[max_plant_nutrition]</b>."
@@ -1379,5 +1381,7 @@
 		var/mob/living/human/H = user
 		if (!vstatic && !wild && max_water && stage <= readyStageMax && farming_has_freshwater(get_turf(src)))
 			to_chat(H, SPAN_NOTICE("Nearby fresh water keeps this plant watered."))
+		for (var/message in crop_thirst_lines())
+			to_chat(H, message)
 		for (var/message in farming_diagnostics(H.getStatCoeff("farming")))
 			to_chat(user, message)
