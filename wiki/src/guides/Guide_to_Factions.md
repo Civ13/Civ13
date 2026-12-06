@@ -128,13 +128,23 @@ The full rules are in [Faction treasury](Guide_to_Money.md#faction-treasury). Pl
 
 A faction can make one notice board its **work board**. The leader or a treasurer stands beside a board and chooses **Designate as faction work board**. It is the town's front door, and anyone standing beside it can read it in three parts:
 
-- **Start Here** lists who leads the faction and holds its offices. It says where the nearest recruitment station is and how it takes people, and shows the notes officers pinned there, such as a welcome or the laws.
+- **Start Here** lists who leads the faction and holds its offices. A leader who has gone to another land shows as away while the seat is held for their house. It says where the nearest recruitment station is and how it takes people, and shows the notes officers pinned there, such as a welcome or the laws.
 - **Notices** holds everything else that is pinned. Officers can mark a notice **Members only**. Outsiders see a sealed notice that they can't read or take down.
 - **Work orders** are jobs paid from the strongbox. A treasurer posts an order for logs, sawmill planks, unworked flint or a research good, with a number of units and a coin price per unit. The coins are set aside when the order goes up. Anyone at the board can read the orders, but only members can deliver: hold the goods and press **Deliver held goods** to be paid at once. Officers collect what was delivered from the board.
 
 Officers here are members with the treasury, land register or hall and fixtures power, and the leader. Only they can pin a notice under Start Here, seal one for members, or take down a Start Here note.
 
 Posts and orders put up since your last look are marked **New**. The board remembers each player house's visit separately.
+
+### Credit before coin
+
+A town with no coin can still pay for work. When a treasurer posts a work order, they can choose **Credit (tally sticks)** as the payment. A credit order sets nothing aside and needs no strongbox. Each delivery earns a notched **tally stick** for the pay, and the board keeps the other half in its credit book.
+
+- One credit is a promise of one silver's worth.
+- A tally stick can be traded, given or stolen like any item. Only the board of the faction that cut it honours it.
+- A treasurer sets a credit price for each good the board holds, such as flint. Anyone standing at the board with a stick in hand can hand it in for goods at those prices. Any credit left over comes back as a new stick.
+- A stick pays once. A copy, a spent stick or another town's stick pays nothing.
+- The board's **Credit** section shows how many credits the faction owes, its prices and the goods it holds. Nothing limits how much a faction promises, so check what it owes before you trust its sticks.
 
 ## Provinces: holding land on a continent
 
