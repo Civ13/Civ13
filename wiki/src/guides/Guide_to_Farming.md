@@ -112,20 +112,33 @@ A plough on **Disarm** intent packs a dirt road. If you change your mind, stand 
 
 ### Watering
 
-Plants need water, some more, others less. Weather conditions and
-climate also affect the crops in this regard. Each crop has a maximum
-water level when planted.
+Crops only need watering **once or twice a season**. A full watering
+lasts a whole season in mild lands. Some places and weather dry the soil
+faster, and each adds one more watering a season:
 
-Normally, the water level decreases at the rate of 15 per minute, and
-when it reaches zero, the plants wither away. However, in the hot
-climates of the Desert and Semi-Arid biomes, water consumption is 25 per
-minute. On top of that, in the event of a heatwave, plants will require
-more water than usual - additional 10 per minute.
+  - the Desert, Savanna and Semi-Arid biomes,
+  - a dry season,
+  - a heatwave.
+
+So a desert field in a heatwave needs three waterings a season, while a
+temperate field needs one. Crops differ in how much water they hold, but a
+full watering lasts the same time for every crop.
+
+A crop that runs out of water **wilts** instead of dying. A wilted crop
+grows at about a third of its usual pace, and every minute it stays wilted
+costs part of its harvest, up to half of it (you always get at least one
+crop). Watering it again brings back its normal pace, but not the harvest it
+already lost. Examine a crop to see whether it is wilting or went thirsty
+earlier. Bred drought hardiness makes a crop lose water more slowly.
 
 There are a few ways to provide the crops with water:
 
   - Plough land within two tiles of fresh water, which is any water,
-    except for saltwater. Accepted freshwater within two tiles refills crops; empty channels do not water them. Mushrooms do not require watering.
+    except for saltwater. Accepted freshwater within two tiles keeps crops watered; empty channels do not water them. Mushrooms do not require watering.
+
+  - Dig or build a **well** next to the field. A well that holds water
+    keeps every crop within three tiles of it watered. A dry or empty well
+    does not.
     
   - Dig a flooded trench from the nearest fresh water to irrigate remote
     fields. Use a suitable shovel and complete **Field Defenses** for the
@@ -140,7 +153,7 @@ There are a few ways to provide the crops with water:
   - Water the plants manually. Bring the fresh water in buckets and
     barrels and splash it on the ploughed field (the ground, not the plant).
     
-  - Rain adds **15 water per crop water check**, capped at the crop's capacity.
+  - Rain counts as a **full watering** for crops under the open sky.
 
 Cardinally connected channels propagate flooding and salinity. Only flooded fresh channels or trenches irrigate; salty ones do not. Adding a fresh source does not clear existing salt, and removing a source does not drain water already present. Filled-in channels and ordinary floor do not supply phantom irrigation. Natural water is not consumed as a finite volume by this system.
 
@@ -199,11 +212,11 @@ When the soil health is above 80 points, out of a maximum of 150, you can harves
 ### Severe weather
 
 Be aware that blizzards will freeze the plants and kill them. A
-heatwave, as noted in the Watering section, will cause the crops to
-consume more water than usual. Sandstorms will also destroy the plants.
+heatwave, as noted in the Watering section, means one more watering
+that season. Sandstorms will also destroy the plants.
 Any roof shelters crops from blizzards and sandstorms, but no rain falls
-under a roof, so roofed crops must be watered by hand or from fresh water
-within two tiles.
+under a roof, so roofed crops must be watered by hand, from fresh water
+within two tiles or from a well within three.
 
 ### Frost
 
