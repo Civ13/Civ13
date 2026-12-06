@@ -58,6 +58,7 @@ var/GRACE_PERIOD_LENGTH = 7
 			jungleturfs += F
 		else if (istype(F, /turf/floor/beach/water/jungle) || istype(F, /turf/floor/beach/water/deep/jungle))
 			jungleriverturfs += F
+	grove_sites_seed() // grove_sites.dm: the groves the map names
 	//gets the total number of tiles in the world, to dynamically distribute fauna and flora
 	spawn(400)
 		seed_piranhas(jungleriverturfs, round(jungleriverturfs.len / PIRANHA_RIVER_TILES))

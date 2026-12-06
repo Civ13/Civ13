@@ -26,6 +26,7 @@ var/global/list/expedition_land_info = null
 	var/list/info = expedition_land()
 	if(info)
 		title = "A New Land ([expedition_land_text(info)])"
+		grove_sites = expedition_land_groves(info)
 	// A free slot and a land made without them stay flat.
 	if(fexists(EXPEDITION_HEIGHT_FILE))
 		terrain_height_file = EXPEDITION_HEIGHT_FILE
@@ -47,6 +48,19 @@ var/global/list/expedition_land_info = null
 		return null
 	expedition_land_info = info
 	return info
+
+// The grove sites the land's generator chose, as list(x, y, z, radius) entries,
+// or null. A land is the slot map's first level.
+/proc/expedition_land_groves(list/info)
+	var/list/groves = islist(info) ? info["groves"] : null
+	if(!islist(groves))
+		return null
+	. = list()
+	for(var/list/G in groves)
+		if(G.len >= 3 && isnum(G[1]) && isnum(G[2]) && isnum(G[3]) && G[3] >= 1)
+			. += list(list(G[1], G[2], 1, G[3]))
+	if(!length(.))
+		return null
 
 // "small temperate forest coastal plain"
 /proc/expedition_land_text(list/info)

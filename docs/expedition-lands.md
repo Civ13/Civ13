@@ -62,6 +62,12 @@ ranges and arrival spots, not the same few stretched.
   test of 288 lands (every biome with every land type, four sizes) 287 built
   on the first attempt and one on the second.
 
+## Grove
+
+Every land but an ice sheet names one grove site: radius 6, on dry ground near
+fresh water, as close to the middle of the land as it can be. The slot world
+grows it when it seeds the map ([wild forage](wild-forage.md#grove-sites)).
+
 ## Hills, currents and floods
 
 A hand-made map gets its [hill levels](terrain-height.md), river currents and
