@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / 'scripts/gameplay_bridge'))
 from prepare_native import isolated_startup  # noqa: E402
 
 PREFIX = '.region_gateway_ci'
-EXPECTED_CHECKS = 134
+EXPECTED_CHECKS = 139
 EXPECTED_FIRST_JOIN_CHECKS = 15
 EXPECTED_COLD_JOIN_CHECKS = 8
 EXPECTED_DEATH_CHECKS = 8

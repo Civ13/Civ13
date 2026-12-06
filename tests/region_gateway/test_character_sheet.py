@@ -8,6 +8,7 @@ PERSISTENCE = ROOT / "code/modules/persistence"
 SUMMARY = (PERSISTENCE / "character_summary.dm").read_text()
 REST = (PERSISTENCE / "character_rest.dm").read_text()
 GATE = (PERSISTENCE / "region_gateway.dm").read_text()
+PORTRAITS = (PERSISTENCE / "character_portraits.dm").read_text()
 DME = (ROOT / "civ13.dme").read_text()
 
 
@@ -49,6 +50,28 @@ class CharacterSheets(unittest.TestCase):
         self.assertFalse(re.match(colours, "#30271e,');alert(1)//"))
         self.assertTrue(re.match(digits, "0~12.1a2b"))
         self.assertFalse(re.match(digits, "0~12.1'<"))
+
+    def test_four_facing_portraits_ride_along_with_the_sheet(self):
+        self.assertIn("code\\modules\\persistence\\character_portraits.dm", DME)
+        written = proc(SUMMARY, "/mob/living/human/proc/character_summary_note()")
+        self.assertLess(written.index('"character_summary"'), written.index("character_portraits_note(account, slot)"))
+        body = proc(PORTRAITS, "/mob/living/human/proc/character_portraits_body(")
+        for facing in ('"south" = SOUTH', '"north" = NORTH', '"east" = EAST', '"west" = WEST'):
+            self.assertIn(facing, body)
+        note = proc(PORTRAITS, "/mob/living/human/proc/character_portraits_note(")
+        # Only a changed picture is written, so bed sleeps do not grow the record file.
+        self.assertLess(note.index('latest["hash"] == body["hash"]'), note.index('shared_records.add(account, "character_portraits"'))
+
+    def test_portrait_alphabet_and_cap(self):
+        alphabet = re.search(r'#define PORTRAIT_ALPHABET "([^"]+)"', PORTRAITS)[1]
+        colours = int(re.search(r"#define PORTRAIT_COLOURS (\d+)", PORTRAITS)[1])
+        self.assertEqual(len(alphabet), colours + 1)  # "0" is empty, then one per palette entry
+        self.assertEqual(len(set(alphabet)), len(alphabet))
+        self.assertNotIn("~", alphabet)
+        self.assertNotIn(".", alphabet)
+        # Worst case: every colour in the palette and no runs, four facings.
+        worst = 4 * (colours * 8 + 32 * 32) + 400
+        self.assertLess(worst, 16 * 1024)
 
 
 if __name__ == "__main__":
