@@ -337,6 +337,12 @@ class Demonstrations(unittest.TestCase):
         # Riding along, swapping hands to fly must not end the notes; the log in hand is checked per step.
         self.assertIn("do_after(H, DEMO_STEP, null, FALSE,", proc(self.demo, "/proc/demonstration_ride_wait"))
         self.assertIn("carrier in list(H.l_hand, H.r_hand)", proc(self.demo, "/proc/demonstration_stop_reason"))
+        # Swapping hands no longer ends the wait, so the pen and the controls are checked after each step.
+        pen_stop = proc(self.demo, "/proc/demonstration_pen_stop")
+        self.assertIn("H.carried_writing_pen()", pen_stop)
+        self.assertIn("demonstration_driven_by(machine, H)", pen_stop)
+        self.assertIn("H.held_writing_pen()", pen_stop)
+        self.assertEqual(self.demo.count("|| demonstration_pen_stop(src, machine, log_keeper)"), 2)
         self.assertLess(record.index("demonstration_mishap"), record.index("commit_demonstration(src"))
 
 

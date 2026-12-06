@@ -363,6 +363,21 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 			return "\The [machine] no longer carries a loaded crate."
 	return "The demonstration stopped before you could finish your notes."
 
+// The pen and the controls are checked after every step too, since the
+// wait lets the active hand change: a log keeper keeps a pen on them and stays
+// at the controls, anyone else keeps the pen in hand.
+/// Returns why H can no longer take notes on machine for want of a pen or the controls, or null.
+/proc/demonstration_pen_stop(mob/living/human/H, atom/machine, log_keeper)
+	if (log_keeper)
+		if (!H.carried_writing_pen())
+			return "You no longer have a pen or pencil on you. The notes are no use unfinished."
+		if (!demonstration_driven_by(machine, H))
+			return "You are no longer at the controls of \the [machine]. The notes are no use unfinished."
+		return null
+	if (!H.held_writing_pen())
+		return "You no longer hold a pen or pencil. The notes are no use unfinished."
+	return null
+
 // A flight trial needs fuel for its minute aloft and the landing after it.
 /// Returns why plane cannot finish a flight trial of seconds on the fuel aboard, or null when it can.
 /proc/demonstration_flight_fuel_refusal(obj/structure/vehicleparts/axis/aircraft/plane, seconds)
@@ -749,7 +764,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		if (!(demonstration_rides_along(node_id) ? demonstration_ride_wait(src) : do_reading(src, DEMO_STEP, src)))
 			to_chat(src, SPAN_WARNING("You stop recording. The notes are no use unfinished."))
 			return FALSE
-		var/stop = demonstration_stop_reason(src, carrier, node_id, machine)
+		var/stop = demonstration_stop_reason(src, carrier, node_id, machine) || demonstration_pen_stop(src, machine, log_keeper)
 		if (stop)
 			to_chat(src, SPAN_WARNING(stop))
 			return FALSE
@@ -774,7 +789,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		if (!(demonstration_rides_along(node_id) ? demonstration_ride_wait(src) : do_reading(src, DEMO_STEP, src)))
 			to_chat(src, SPAN_WARNING("You stop recording. The notes are no use unfinished."))
 			return FALSE
-		var/stop_late = demonstration_stop_reason(src, carrier, node_id, machine, TRUE)
+		var/stop_late = demonstration_stop_reason(src, carrier, node_id, machine, TRUE) || demonstration_pen_stop(src, machine, log_keeper)
 		if (stop_late)
 			to_chat(src, SPAN_WARNING(stop_late))
 			return FALSE

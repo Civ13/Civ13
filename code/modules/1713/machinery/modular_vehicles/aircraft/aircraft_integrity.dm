@@ -15,8 +15,15 @@
 	if (istype(A))
 		A.lone_move_check(src, was)
 
+// The controls of a hangar-built plane sit inside a frame: compare turfs.
+// Hand-built controls stay unanchored on their tile, so Move() counts too.
 /obj/structure/vehicleparts/axis/aircraft/forceMove(atom/destination, special_event, list/throw_hop_token = null)
-	var/atom/was = loc
+	var/turf/was = get_turf(src)
+	. = ..()
+	lone_move_check(src, was)
+
+/obj/structure/vehicleparts/axis/aircraft/Move()
+	var/turf/was = get_turf(src)
 	. = ..()
 	lone_move_check(src, was)
 
@@ -24,16 +31,17 @@
 /obj/structure/vehicleparts/axis/aircraft/proc/lone_move_check(atom/movable/M, atom/was)
 	if (QDELETED(src) || transforming_vehicle || !components.len || !(moving || airborne()))
 		return
-	if (!isturf(was) || !isturf(M.loc) || M.loc == was)
+	var/turf/now = get_turf(M)
+	if (!isturf(was) || !now || now == was)
 		return
 	if (world.time < lone_move_logged + AIRCRAFT_LONE_MOVE_LOG_GAP)
 		return
 	lone_move_logged = world.time
 	var/turf/from = was
 	var/turf/here = get_turf(src)
-	log_game("Aircraft: [name] (controls at [here ? "[here.x],[here.y],[here.z]" : "nowhere"], [flight_state]) - [M] moved on its own from [from.x],[from.y],[from.z] to [M.x],[M.y],[M.z]: [aircraft_proc_chain()]")
+	log_game("Aircraft: [name] (controls at [here ? "[here.x],[here.y],[here.z]" : "nowhere"], [flight_state]) - [M] moved on its own from [from.x],[from.y],[from.z] to [now.x],[now.y],[now.z]: [aircraft_proc_chain()]")
 
-/// Returns the chain of procs that called the caller, nearest first.
+/// Returns the chain of procs from the immediate caller of this proc outwards, nearest first.
 /proc/aircraft_proc_chain()
 	var/list/names = list()
 	var/callee/C = caller

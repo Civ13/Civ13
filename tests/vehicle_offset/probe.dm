@@ -928,10 +928,12 @@ var/list/vehicle_offset_probe_receipt = list()
 		hand_broken = vehicle_offset_probe_plane_whole(HP, hand_pilot)
 		vehicle_offset_probe_assert(!hand_broken && HP.airborne(), "hand_plane_leg_[leg]_whole ([hand_broken]) dir [HP.dir] at [HP.x],[HP.y]")
 		if (leg < 4)
+			var/hand_heading = TURN_LEFT(HP.dir)
+			// The fixture's clock stands at 0: let the column turn now.
+			HP.wheel.lastdirchange = world.time - 1
 			var/hand_turned = HP.wheel.turndir(null, "left")
 			hand_broken = vehicle_offset_probe_plane_whole(HP, hand_pilot)
-			vehicle_offset_probe_assert(!hand_broken, "hand_plane_turn_[leg]_whole ([hand_turned] [hand_broken]) dir [HP.dir]")
-			HP.wheel.lastdirchange = 0
+			vehicle_offset_probe_assert(hand_turned && HP.dir == hand_heading && !hand_broken, "hand_plane_turn_[leg]_whole ([hand_turned] [hand_broken]) dir [HP.dir]")
 	// Her own moves never count as a part moving on its own; a section shoved
 	// off her alone in flight is logged (aircraft_integrity.dm).
 	vehicle_offset_probe_assert(HP.lone_move_logged == logged_before, "hand_plane_flight_logs_no_lone_move ([HP.lone_move_logged] [logged_before])")
