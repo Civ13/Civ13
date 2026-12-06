@@ -178,6 +178,10 @@
 /obj/structure/vehicleparts/axis/aircraft/proc/air_edge_fly_on(m_dir)
 	if (!air_edge_travel_on() || !driver || air_crossing_asking || air_crossing_hold > world.time)
 		return FALSE
+	// Flying on to another land would carry off a flight trial mid-record.
+	if (demo_recording_until > world.time)
+		pilot_message(SPAN_WARNING("You are at the edge of the land. Flying on would end the trial being recorded aboard: turn back or you will stall."))
+		return FALSE
 	var/side = air_edge_side(m_dir)
 	var/turf/P = get_turf(src)
 	if (!side || !P)

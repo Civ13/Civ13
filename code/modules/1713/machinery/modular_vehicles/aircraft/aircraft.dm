@@ -70,9 +70,11 @@ var/global/list/airborne_aircraft = list()
 	var/tmp/edge_blocked = FALSE
 	// The low fuel warning was given this flight.
 	var/tmp/low_fuel_warned = FALSE
+	// Until then a flight demonstration is being recorded aboard (demonstrations.dm).
+	var/tmp/demo_recording_until = 0
 
 /obj/structure/vehicleparts/axis/aircraft/persistence_runtime_var(key)
-	return (key in list("runway_roll", "takeoff_armed", "field_hint_given", "stall_seconds", "flight_watching", "force_landing_until", "no_airspace_warned", "edge_blocked", "low_fuel_warned", "experimental_use_watching", "air_departure_hold")) || ..(key)
+	return (key in list("runway_roll", "takeoff_armed", "field_hint_given", "stall_seconds", "flight_watching", "force_landing_until", "no_airspace_warned", "edge_blocked", "low_fuel_warned", "experimental_use_watching", "air_departure_hold", "demo_recording_until")) || ..(key)
 
 /// Returns TRUE when the aircraft is off the ground.
 /obj/structure/vehicleparts/axis/aircraft/proc/airborne()
