@@ -193,7 +193,7 @@ class CraftNeeds(unittest.TestCase):
         wait = body.index('CRAFT_GUARD_FINISH')
         second = body.index('craft_needs_refusal(H, recipe, quantity, src)', first + 1)
         use = body.index('if (use(required, (joinery || carving) ? null : H))')
-        pay = body.index('craft_needs_pay(H, recipe, quantity, src, wall_materials)')
+        pay = body.index('craft_needs_pay(H, recipe, quantity, src, wall_materials, paid_parts)')
         self.assertLess(first, wait)
         self.assertLess(wait, second)
         self.assertLess(second, use)
