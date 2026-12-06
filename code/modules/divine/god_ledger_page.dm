@@ -1,4 +1,4 @@
-// The god's ledger page (god_ledger.dm): one window, six tabs, inline SVG charts.
+// The god's ledger page (god_ledger.dm): one window, seven tabs, inline SVG charts.
 // The server splices the first data snapshot in place of the DATA token and calls
 // ledgerData(json) after every action. Inside the raw string a double quote must
 // never be followed by a closing brace, so the page uses single quotes throughout.
@@ -314,6 +314,29 @@ R.redemption=function(d){
 	var tb=fs.length?'<table><tr><th>Faith</th><th class=\'n\'>Clergy</th><th class=\'n\'>Sanctified</th><th class=\'n\'>Asks waiting</th></tr>'+fs.map(function(f){return '<tr><td>'+esc(f.name)+'</td><td class=\'n\'>'+fmt(f.clergy,0)+'</td><td class=\'n\'>'+fmt(f.sanctified,0)+'</td><td class=\'n\'>'+fmt(f.asks,0)+'</td></tr>';}).join('')+'</table>':none('No faith follows you yet.');
 	tb+='<div class=\'btns\'><button data-a=\'asks\'>Open the asks</button><span class=\'hint\'>Change the settings under Requirements, Settings.</span></div>';
 	return s+'<div class=\'cols\'><div>'+sec('Living followers by Stain band',pl(tot,'follower'),ch)+'</div><div style=\'flex:0 0 440px\'>'+sec('Clergy and asks by faith','',tb)+'</div></div>';
+};
+
+R.trials=function(d){
+	var fs=arr(d.faiths),cl2=arr(d.closed),mem=0,mx=+d.max||0;
+	function left(h){if(!isn(h))return '-';var dd=Math.floor(h/24),hh=Math.round(h-dd*24);if(hh==24){dd++;hh=0;}return dd>0?dd+' d '+hh+' h':(h<1?'under 1 h':Math.round(h)+' h');}
+	function cap(t){t=String(t==null?'':t);return t.charAt(0).toUpperCase()+t.slice(1);}
+	fs.forEach(function(f){arr(f.open).forEach(function(t){mem+=+t.members||0;});});
+	var s='<div class=\'fg\'>'+tile(fmt(d.open,0),'Open trials','big')+tile(fmt(fs.length,0),'Faiths')+tile(fmt(d.wanted,0),'Winners still wanted')+tile(fmt(mem,0),'Members with progress')+tile(fmt(mx,0),'Most open per faith')+tile(fmt(d.days,0)+' d','A trial stays open')+'</div>';
+	if(d.enabled===false||d.enabled===0)s+='<div class=\'vd bad\' style=\'margin:0 0 8px 0\'>Trials are switched off: none can be posted now.</div>';
+	if(!fs.length)s+=sec('Trials','',none('No faith follows you yet, so there are no trials. Use Take up a faith above.'));
+	else s+=fs.map(function(f){
+		var op=arr(f.open),b;
+		if(!op.length)b=none('No open trials. Post one under Divine Patron, Trials.');
+		else b=op.map(function(t){
+			var w=+t.winners||0,rows=[{n:'Winners found',f:w>0?(+t.done||0)/w:0,t:fmt(t.done,0)+' of '+fmt(w,0),c:GOOD}];
+			if(!t.judged)rows.push({n:'Best progress',f:+t.share||0,t:t.best_text+' of '+t.need_text,c:GOLD});
+			var soon=isn(t.hours_left)&&t.hours_left<24;
+			return '<div class=\'hs\' style=\'align-items:flex-start\'><div class=\'hm\' style=\'flex:1 1 0;min-width:0\'><b>'+esc(cap(t.objective))+'</b> <span class=\'tag'+(t.wanted>0?' good':'')+'\'>'+pl(+t.wanted||0,'winner')+' wanted</span><div class=\'kv\'><i>Story</i><span>'+(t.story?esc(t.story):'<span class=\'hint\'>None told.</span>')+'</span></div><div class=\'kv\'><i>Reward</i><span>'+esc(cap(t.reward))+'</span></div><div class=\'kv\'><i>Closes in</i><span'+(soon?' style=\'color:#f3c79a\'':'')+'>'+left(t.hours_left)+'</span></div></div><div class=\'hb\' style=\'flex:0 0 430px\'>'+hbars(rows,430,104)+'<div class=\'sm\'>'+(t.judged?'You judge this one yourself - ':'')+pl(+t.members||0,'member')+' with progress</div></div><div style=\'flex:none\'><button data-a=\'close_trial\' data-id=\''+esc(t.id)+'\' title=\'End this trial now\'>Close trial</button></div></div>';
+		}).join('');
+		return sec(esc(f.name),fmt(op.length,0)+' of '+fmt(mx,0)+' open',b);
+	}).join('');
+	if(cl2.length)s+=sec('Recently closed',String(cl2.length),'<table><tr><th>Faith</th><th>Trial</th><th>Reward</th><th>Posted</th><th>Ended</th><th class=\'n\'>Winners</th><th class=\'n\'>With progress</th></tr>'+cl2.map(function(t){return '<tr><td>'+esc(t.faith)+'</td><td>'+esc(cap(t.objective))+'</td><td>'+esc(cap(t.reward))+'</td><td>'+esc(t.posted||'-')+'</td><td><span class=\'tag'+(t.ended=='winners found'?' good':t.ended=='ran out of time'?' bad':'')+'\'>'+esc(t.ended||'closed')+'</span></td><td class=\'n\'>'+fmt(t.done,0)+' of '+fmt(t.winners,0)+'</td><td class=\'n\'>'+fmt(t.members,0)+'</td></tr>';}).join('')+'</table>');
+	return s;
 };
 
 function render(){
