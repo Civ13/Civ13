@@ -29,6 +29,7 @@
 "ac" = (/obj/structure/sign/custom/plaque{name = "Duelling ring"; desc = "Fighters step into the sand; the rest watch from the stands. Ring the bell to start."},/turf/floor/wood,/area/caribbean/barracks)
 "ad" = (/turf/wall/indestructable,/area/caribbean/barracks)
 "ae" = (/turf/floor/plating/concrete,/area/caribbean/barracks)
+"af" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 14},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "ag" = (/obj/structure/closet/crate/ww2/ppsh,/turf/floor/plating/concrete,/area/caribbean/barracks)
 "ah" = (/obj/structure/closet/crate/muskets,/turf/floor/plating/concrete,/area/caribbean/barracks)
 "ai" = (/obj/structure/simple_door/key_door/anyone/wood,/turf/floor/gravel,/area/caribbean/barracks/range)
@@ -66,6 +67,7 @@
 "bO" = (/obj/structure/simple_door/key_door/anyone/wood,/turf/floor/plating/tiled/dark,/area/caribbean/barracks)
 "bP" = (/obj/structure/lamp/lamp_big/alwayson,/turf/floor/plating/tiled,/area/caribbean/barracks)
 "bQ" = (/turf/floor/plating/tiled,/area/caribbean/barracks)
+"bR" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 1},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "bS" = (/obj/map_metadata/tdm_barracks,/turf/floor/plating/tiled,/area/caribbean/barracks)
 "bT" = (/obj/structure/flag/pole/custom,/turf/floor/plating/tiled,/area/caribbean/barracks)
 "bU" = (/obj/structure/bed/chair/wood/bleacher{dir = 1},/turf/floor/plating/tiled,/area/caribbean/barracks)
@@ -119,6 +121,7 @@
 "cQ" = (/turf/floor/plating/concrete,/area/caribbean/barracks/range)
 "cR" = (/turf/floor/plating/concrete,/area/caribbean/barracks/range/lanes)
 "cS" = (/obj/structure/sign/custom/plaque{name = "Pistol range"; desc = "Shoot north. Targets at 5 and 9 tiles."},/turf/floor/plating/concrete,/area/caribbean/barracks/range)
+"cT" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 2},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "cU" = (/obj/structure/goalpost{dir = 10},/turf/floor/grass{name = "pitch"},/area/caribbean/barracks/pitch)
 "cV" = (/obj/structure/goalpost{dir = 8},/turf/floor/grass{name = "pitch"},/area/caribbean/barracks/pitch)
 "cW" = (/obj/structure/goalpost{dir = 9},/turf/floor/grass{name = "pitch"},/area/caribbean/barracks/pitch)
@@ -136,6 +139,7 @@
 "ci" = (/obj/structure/torch_stand/full,/turf/floor/dirt,/area/caribbean/barracks/combat)
 "cj" = (/obj/structure/noticeboard,/turf/floor/wood,/area/caribbean/barracks)
 "ck" = (/obj/structure/sign/bar,/turf/floor/wood,/area/caribbean/barracks)
+"cl" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 15},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "cm" = (/obj/structure/table/rack,/obj/item/weapon/material/sword/armingsword,/obj/item/weapon/material/sword/gladius,/turf/floor/dirt,/area/caribbean/barracks/combat)
 "cn" = (/obj/structure/bed/chair/wood{dir = 4},/turf/floor/wood,/area/caribbean/barracks)
 "co" = (/obj/structure/table/wood,/turf/floor/wood,/area/caribbean/barracks)
@@ -153,6 +157,7 @@
 "dA" = (/obj/structure/flag/objective/one,/turf/floor/dirt,/area/caribbean/barracks/combat)
 "dB" = (/obj/structure/table/modern,/obj/item/weapon/gun/projectile/submachinegun/ak47,/obj/item/ammo_magazine/ak47,/turf/floor/plating/concrete,/area/caribbean/barracks/range)
 "dC" = (/obj/structure/lamp/lamp_big/alwayson,/turf/floor/plating/white,/area/caribbean/barracks)
+"dD" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 19},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "dE" = (/obj/structure/simple_door/key_door/anyone/high_sec,/turf/floor/plating/white,/area/caribbean/admin)
 "dF" = (/turf/floor/plating/white,/area/caribbean/admin)
 "dG" = (/obj/structure/table/modern,/turf/floor/plating/white,/area/caribbean/admin)
@@ -162,12 +167,14 @@
 "dK" = (/obj/structure/sign/custom/plaque{name = "Blue ready room"; desc = "Gear up, then fight for the flag in the middle. Deaths send you to the arrival hall."},/turf/floor/plating/concrete,/area/caribbean/barracks/combat/team2)
 "dL" = (/obj/structure/banner/faction/team/team2,/turf/floor/plating/concrete,/area/caribbean/barracks/combat/team2)
 "dM" = (/obj/effect/step_trigger/goal/barracks/red,/obj/structure/goalpost/inner,/turf/floor/grass{name = "pitch"},/area/caribbean/barracks/pitch)
+"dN" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 6},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "dO" = (/obj/structure/simple_door/key_door/anyone/blast,/turf/floor/plating/concrete,/area/caribbean/barracks/combat/team2)
 "dP" = (/obj/structure/goalpost{dir = 6},/turf/floor/grass{name = "pitch"},/area/caribbean/barracks/pitch)
 "dQ" = (/obj/structure/goalpost{dir = 4},/turf/floor/grass{name = "pitch"},/area/caribbean/barracks/pitch)
 "dR" = (/obj/structure/goalpost{dir = 5},/turf/floor/grass{name = "pitch"},/area/caribbean/barracks/pitch)
 "dS" = (/obj/structure/closet/crate/ww2/vietnam/us_ammo,/turf/floor/plating/concrete,/area/caribbean/barracks/combat/team2)
 "dT" = (/obj/structure/closet/crate/pepelsibirsk/ak74,/turf/floor/plating/concrete,/area/caribbean/barracks/combat/team2)
+"dU" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 20},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "dV" = (/obj/structure/lamp/lamp_big/alwayson,/turf/floor/carpet/redcarpet,/area/caribbean/barracks/annex/faction_room/red)
 "dW" = (/obj/structure/closet/cabinet,/turf/floor/carpet/redcarpet,/area/caribbean/barracks/annex/faction_room/red)
 "dX" = (/turf/floor/carpet/redcarpet,/area/caribbean/barracks/annex/faction_room/red)
@@ -175,17 +182,22 @@
 "dZ" = (/turf/wall/indestructable,/area/caribbean/barracks/annex)
 "da" = (/obj/effect/step_trigger/goal/barracks/blue,/obj/structure/goalpost/inner,/turf/floor/grass{name = "pitch"},/area/caribbean/barracks/pitch)
 "db" = (/obj/structure/goalpost{dir = 1},/turf/floor/grass{name = "pitch"},/area/caribbean/barracks/pitch)
+"dc" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 16},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "dd" = (/obj/item/weapon/gun/projectile/pistol/m9beretta,/obj/item/ammo_magazine/m9beretta,/obj/item/ammo_magazine/m9beretta,/turf/floor/plating/concrete,/area/caribbean/barracks/range)
+"de" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 3},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "df" = (/turf/floor/grass{name = "pitch"},/area/caribbean/barracks/pitch)
+"dg" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 17},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "dh" = (/obj/structure/simple_door/key_door/anyone/blast,/turf/floor/plating/concrete,/area/caribbean/barracks/combat/team1)
 "di" = (/turf/floor/plating/concrete,/area/caribbean/barracks/combat/team1)
 "dj" = (/obj/structure/closet/crate/ww2/vietnam/us_ammo,/turf/floor/plating/concrete,/area/caribbean/barracks/combat/team1)
 "dk" = (/obj/structure/closet/crate/pepelsibirsk/ak74,/turf/floor/plating/concrete,/area/caribbean/barracks/combat/team1)
 "dl" = (/obj/structure/banner/faction/team/team1,/turf/floor/plating/concrete,/area/caribbean/barracks/combat/team1)
+"dm" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 4},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "dn" = (/turf/floor/plating/white,/area/caribbean/barracks)
 "do" = (/obj/structure/sign/custom/plaque{name = "Red ready room"; desc = "Gear up, then fight for the flag in the middle. Deaths send you to the arrival hall."},/turf/floor/plating/concrete,/area/caribbean/barracks/combat/team1)
 "dp" = (/obj/structure/grille/chainlinkfence,/turf/floor/plating/concrete,/area/caribbean/barracks/range/lanes)
 "dq" = (/obj/structure/sign/custom/plaque{name = "Medical training"; desc = "Bring a hurt partner from the yards. Bandage bleeding first, then splint broken limbs; aim at the hurt part with the body doll."},/turf/floor/plating/white,/area/caribbean/barracks)
+"dr" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 18},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "ds" = (/obj/structure/bed/roller,/turf/floor/plating/white,/area/caribbean/barracks)
 "dt" = (/obj/structure/table/modern,/obj/item/weapon/gun/projectile/revolver/peacemaker,/obj/item/ammo_magazine/c45,/turf/floor/plating/concrete,/area/caribbean/barracks/range)
 "du" = (/obj/structure/simple_door/key_door/anyone/wood,/turf/floor/plating/white,/area/caribbean/barracks)
@@ -193,6 +205,7 @@
 "dw" = (/obj/structure/table/modern,/obj/item/stack/medical/bruise_pack,/obj/item/stack/medical/bruise_pack,/obj/item/stack/medical/splint,/turf/floor/plating/white,/area/caribbean/barracks)
 "dx" = (/obj/structure/table/modern,/obj/item/stack/medical/advanced/ointment,/obj/item/stack/medical/bruise_pack,/turf/floor/plating/white,/area/caribbean/barracks)
 "dy" = (/obj/effect/landmark/barracks_ball_spot,/obj/item/football,/turf/floor/grass{name = "pitch"},/area/caribbean/barracks/pitch)
+"dz" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 5},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "eA" = (/obj/structure/sign/traffic/zebracrossing,/turf/floor/plating/road,/area/caribbean/barracks/annex/track)
 "eB" = (/obj/structure/sign/traffic/side,/turf/floor/plating/road,/area/caribbean/barracks/annex/track)
 "eC" = (/obj/structure/sign/traffic/side,/turf/floor/plating/concrete,/area/caribbean/barracks/annex/track)
@@ -231,6 +244,7 @@
 "ej" = (/obj/structure/table/modern,/obj/item/weapon/paper,/obj/item/weapon/paper,/obj/item/weapon/paper,/obj/item/weapon/paper,/obj/item/weapon/pen,/obj/item/weapon/pen,/turf/floor/carpet/redcarpet,/area/caribbean/barracks/annex/faction_room/red)
 "ek" = (/obj/structure/poster/faction/red/mil1,/turf/floor/carpet/redcarpet,/area/caribbean/barracks/annex/faction_room/red)
 "el" = (/obj/structure/bed/chair/wood/bleacher{dir = 1},/turf/floor/plating/tiled,/area/caribbean/barracks/annex)
+"em" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 7},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "en" = (/obj/structure/sign/custom/plaque{name = "Race circuit"; desc = "Laps run anticlockwise: east along the main straight, north up the far side, west through the chicane, south down this side. Cross to the paddock on the zebra by the west aisle. Cars come from the pit garages; a lap starts and ends on the white line."},/turf/floor/gravel,/area/caribbean/barracks/annex/track)
 "eo" = (/obj/structure/window/barrier/railing{dir = 4},/turf/floor/gravel,/area/caribbean/barracks/annex/track)
 "ep" = (/obj/structure/lamp/streetlight/alwayson,/turf/floor/gravel,/area/caribbean/barracks/annex/track)
@@ -385,6 +399,7 @@
 "hi" = (/obj/structure/table/modern,/turf/floor/carpet/bluecarpet,/area/caribbean/barracks/annex/faction_room/blue)
 "hj" = (/obj/structure/simple_door/key_door/faction_door/barracks/blue,/turf/floor/carpet/bluecarpet,/area/caribbean/barracks/annex)
 "hk" = (/turf/floor/carpet/bluecarpet,/area/caribbean/barracks/annex)
+"hl" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 21},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "hm" = (/obj/structure/sign/map,/turf/floor/carpet/bluecarpet,/area/caribbean/barracks/annex/faction_room/blue)
 "hn" = (/obj/structure/sign/traffic/central,/obj/structure/lamp/lamp_small/alwayson/white,/turf/floor/plating/concrete,/area/caribbean/barracks/annex/airfield)
 "ho" = (/obj/structure/sign/traffic/central,/turf/floor/plating/concrete,/area/caribbean/barracks/annex/airfield)
@@ -445,12 +460,17 @@
 "ir" = (/turf/floor/wood,/area/caribbean/barracks/safe_room)
 "is" = (/obj/effect/barracks_safe_room{room_id = 14; width = 6; height = 5},/turf/floor/wood,/area/caribbean/barracks/safe_room)
 "it" = (/obj/effect/barracks_safe_room{room_id = 1; width = 6; height = 5},/turf/floor/wood,/area/caribbean/barracks/safe_room)
-"iu" = (/obj/structure/simple_door/key_door/anyone/wood,/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "iv" = (/obj/structure/barracks/safe_room_panel{room_id = 14},/turf/floor/plating/tiled,/area/caribbean/barracks/safe_room/corridor)
 "iw" = (/obj/structure/barracks/safe_room_panel{room_id = 1},/turf/floor/plating/tiled,/area/caribbean/barracks/safe_room/corridor)
 "ix" = (/obj/structure/table/modern,/turf/floor/wood,/area/caribbean/barracks/safe_room)
 "iy" = (/obj/structure/table/rack,/turf/floor/wood,/area/caribbean/barracks/safe_room)
 "iz" = (/obj/effect/barracks_safe_room{room_id = 15; width = 6; height = 5},/turf/floor/wood,/area/caribbean/barracks/safe_room)
+"jA" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 24},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
+"jB" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 11},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
+"jC" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 25},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
+"jD" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 12},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
+"jE" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 26},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
+"jF" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 13},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 "ja" = (/obj/structure/barracks/safe_room_panel{room_id = 8},/turf/floor/plating/tiled,/area/caribbean/barracks/safe_room/corridor)
 "jb" = (/obj/effect/barracks_safe_room{room_id = 22; width = 6; height = 5},/turf/floor/wood,/area/caribbean/barracks/safe_room)
 "jc" = (/obj/effect/barracks_safe_room{room_id = 9; width = 6; height = 5},/turf/floor/wood,/area/caribbean/barracks/safe_room)
@@ -472,6 +492,11 @@
 "js" = (/obj/effect/barracks_safe_room{room_id = 13; width = 6; height = 5},/turf/floor/wood,/area/caribbean/barracks/safe_room)
 "jt" = (/obj/structure/barracks/safe_room_panel{room_id = 26},/turf/floor/plating/tiled,/area/caribbean/barracks/safe_room/corridor)
 "ju" = (/obj/structure/barracks/safe_room_panel{room_id = 13},/turf/floor/plating/tiled,/area/caribbean/barracks/safe_room/corridor)
+"jv" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 8},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
+"jw" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 22},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
+"jx" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 9},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
+"jy" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 23},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
+"jz" = (/obj/structure/simple_door/key_door/faction_door/barracks/safe_room{room_id = 10},/turf/floor/wood,/area/caribbean/barracks/safe_room/corridor)
 
 (1,1,1) = {"
 aa
@@ -17748,11 +17773,11 @@ ir
 ir
 ir
 ir
-iu
+af
 io
 io
 io
-iu
+bR
 ir
 ir
 ir
@@ -18322,11 +18347,11 @@ ir
 ir
 ir
 ir
-iu
+cl
 io
 io
 io
-iu
+cT
 ir
 ir
 ir
@@ -18896,11 +18921,11 @@ ir
 ir
 ir
 ir
-iu
+dc
 io
 io
 io
-iu
+de
 ir
 ir
 ir
@@ -19470,11 +19495,11 @@ ir
 ir
 ir
 ir
-iu
+dg
 io
 io
 io
-iu
+dm
 ir
 ir
 ir
@@ -20044,11 +20069,11 @@ ir
 ir
 ir
 ir
-iu
+dr
 io
 io
 io
-iu
+dz
 ir
 ir
 ir
@@ -20618,11 +20643,11 @@ ir
 ir
 ir
 ir
-iu
+dD
 io
 io
 io
-iu
+dN
 ir
 ir
 ir
@@ -21192,11 +21217,11 @@ ir
 ir
 ir
 ir
-iu
+dU
 io
 io
 io
-iu
+em
 ir
 ir
 ir
@@ -21766,11 +21791,11 @@ ir
 ir
 ir
 ir
-iu
+hl
 io
 io
 io
-iu
+jv
 ir
 ir
 ir
@@ -22340,11 +22365,11 @@ ir
 ir
 ir
 ir
-iu
+jw
 io
 io
 io
-iu
+jx
 ir
 ir
 ir
@@ -22914,11 +22939,11 @@ ir
 ir
 ir
 ir
-iu
+jy
 io
 io
 io
-iu
+jz
 ir
 ir
 ir
@@ -23488,11 +23513,11 @@ ir
 ir
 ir
 ir
-iu
+jA
 io
 io
 io
-iu
+jB
 ir
 ir
 ir
@@ -24062,11 +24087,11 @@ ir
 ir
 ir
 ir
-iu
+jC
 io
 io
 io
-iu
+jD
 ir
 ir
 ir
@@ -24636,11 +24661,11 @@ ir
 ir
 ir
 ir
-iu
+jE
 io
 io
 io
-iu
+jF
 ir
 ir
 ir

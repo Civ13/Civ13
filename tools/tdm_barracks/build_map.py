@@ -806,6 +806,7 @@ AIR_GATES = (
 SAFE_STAIRS = (5, 24)
 SAFE_STAIRS_ID = 'barracks_safe_rooms'
 SAFE_ROOM_W, SAFE_ROOM_H = 6, 5
+SAFE_DOOR = '/obj/structure/simple_door/key_door/faction_door/barracks/safe_room'
 SAFE_ROOM_X = [9 + 7 * k for k in range(13)]  # west floor column of each room
 SAFE_ROOM_ROWS = ((17, 22, 23), (27, 26, 25))  # (floor south row, door wall row, panel row)
 
@@ -813,7 +814,8 @@ SAFE_ROOM_ROWS = ((17, 22, 23), (27, 26, 25))  # (floor south row, door wall row
 def build_safe_rooms(g):
     """The safe room corridor on level 3, south of the sky: an east-west
     corridor (y 23-25) with 13 rooms on each side. Each room is 6 x 5 floor
-    tiles with a door in the corridor wall, a panel beside the door (where
+    tiles with a door in the corridor wall (locked until the room is claimed
+    and loaded), a panel beside the door (where
     people step out) and a marker on its south-west tile. Rooms hold only a
     rack and a table: what is in them comes from the owner's record."""
     g.wall(3, 16, 98, 32, SAFE_CORRIDOR)
@@ -825,7 +827,7 @@ def build_safe_rooms(g):
         for x0 in SAFE_ROOM_X:
             room_id += 1
             g.room(x0, floor_y, x0 + SAFE_ROOM_W - 1, floor_y + SAFE_ROOM_H - 1, WOOD, SAFE_ROOM)
-            g.door(x0 + 2, door_y, x0 + 2, door_y, WOOD, SAFE_CORRIDOR, DOOR)
+            g.door(x0 + 2, door_y, x0 + 2, door_y, WOOD, SAFE_CORRIDOR, SAFE_DOOR + '{room_id = %d}' % room_id)
             g.put(x0, floor_y, '/obj/effect/barracks_safe_room{room_id = %d; width = %d; height = %d}' % (room_id, SAFE_ROOM_W, SAFE_ROOM_H))
             back_y = floor_y + SAFE_ROOM_H - 1 if floor_y > door_y else floor_y
             g.put(x0 + SAFE_ROOM_W - 1, back_y, RACK)
