@@ -353,6 +353,8 @@ var/global/list/power_point_dirty_turfs
 	..()
 	if (isturf(loc) && aqueduct_joins())
 		aqueduct_update_around(loc)
+	if (water_capacity)
+		station_water_feed()
 	if (cable_autolink_holds || !isturf(loc))
 		return
 	if (power_point_barrier(src))
@@ -385,6 +387,8 @@ var/global/list/power_point_dirty_turfs
 	if (. && loc != previous)
 		power_point_structure_moved(previous)
 		aqueduct_fixture_moved(previous)
+		if (water_capacity)
+			station_water_feed()
 
 /obj/structure/forceMove(atom/destination, special_event, list/throw_hop_token = null)
 	var/atom/previous = loc
@@ -392,6 +396,8 @@ var/global/list/power_point_dirty_turfs
 	if (. && loc != previous)
 		power_point_structure_moved(previous)
 		aqueduct_fixture_moved(previous)
+		if (water_capacity)
+			station_water_feed()
 
 /// Updates power points after this structure moves, including anything it blocks.
 /obj/structure/proc/power_point_structure_moved(atom/previous)

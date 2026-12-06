@@ -4,6 +4,16 @@
 quality is in [water-quality.md](water-quality.md) and pollution downstream in
 [river-foul.md](river-foul.md).
 
+## Running-water cue
+
+A station fed by running water beside it shows a small drop in its lower-right
+corner (`icons/obj/station_water.dmi`, `running_water`, drawn by
+`tests/sprites/create_station_water.py`). It marks a nearby source, not a pipe:
+a plumbed station shows its pipe instead. Every `station_water_feed()` check
+keeps the cue in step (use, pour, examine), and placing or moving a station and
+an aqueduct piece wetting or drying refresh the stations around it. A river
+stage change or a sink, tap or bath emptying shows on the next check.
+
 ## Station tanks
 
 Any `/obj/structure` can carry a tank by setting `water_capacity` (units it
