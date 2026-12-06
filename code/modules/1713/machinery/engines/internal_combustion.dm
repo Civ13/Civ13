@@ -9,8 +9,6 @@
 //rotary (Wankel)
 //Turbine
 
-#define FUEL_CONSUMPTION_MODIFIER 2
-
 /obj/structure/engine/internal
 	name = "internal combustion engine"
 	desc = "A basic engine."
@@ -176,13 +174,14 @@
 	return engine_tile_fuel(efficiency, ENGINE_HULL_FUEL_FACTOR) * tiles
 
 // An engine with nothing to drive but itself idles and only sips; one
-// working a load (a generator's cables) burns its share of full load.
+// working a load (a generator's cables) burns its share of a real engine's
+// full-load burn by the hour (ENGINE_FULL_LOAD_LITRES_HOUR).
 /// Returns the fuel an engine of that full-load burn uses a second at that share of its full power.
 /proc/engine_fuel_per_second(efficiency, share = 1)
 	share = clamp(share, 0, 1)
 	if (share <= ENGINE_IDLE_POWER_SHARE)
 		return efficiency * ENGINE_IDLE_FUEL_SHARE
-	return efficiency * share * FUEL_CONSUMPTION_MODIFIER
+	return efficiency / ENGINE_REFERENCE_BURN * ENGINE_FULL_LOAD_LITRES_HOUR / 3600 * share
 
 /// Returns the accepted fuel in the tank with enough for a start, or null.
 /obj/structure/engine/internal/proc/start_fuel()
@@ -448,7 +447,6 @@
 	fuelefficiency = 0.37
 	fuels = list("diesel","biodiesel","gasoline")
 
-#undef FUEL_CONSUMPTION_MODIFIER
 
 // TRUE when engine type path may be built on this map's era.
 /// Returns TRUE when the current map age allows building the engine type path.
