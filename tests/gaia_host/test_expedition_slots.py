@@ -31,7 +31,7 @@ def fake_build(template, out):
     (out / 'land.dmm').write_text('"a" = (/turf,/area)\n')
     return {'template': template, 'width': template['width'], 'height': template['height'],
             'area': '/area/caribbean/nomads/desert', 'slot_world': {'ores': ['iron'], 'rare': [], 'game': ['camel']},
-            'seconds': {'total': 1.0}}
+            'groves': [[40, 50, 6]], 'seconds': {'total': 1.0}}
 
 
 class ExpeditionSlotTests(unittest.TestCase):
@@ -87,6 +87,7 @@ class ExpeditionSlotTests(unittest.TestCase):
         world = json.loads((self.slot / slots.WORLD_FILE).read_text())
         self.assertEqual(('DESERT', 'COASTAL_PLAIN', 'TINY', '3,4'), (world['biome'], world['land_type'], world['size'], world['key']))
         self.assertEqual(['camel'], world['slot_world']['game'])
+        self.assertEqual([[40, 50, 6]], world['groves'], 'the slot world is told where its grove grows')
         for name, place in slots.TERRAIN_FILES:
             self.assertFalse((self.slot / place).exists(), 'a land made without terrain files stays flat')
         state = slots.status(self.group)['far1']

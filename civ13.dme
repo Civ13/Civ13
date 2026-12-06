@@ -1340,6 +1340,7 @@
 #include "code\modules\ecology\ecology_spawning.dm"
 #include "code\modules\ecology\flora_regrowth.dm"
 #include "code\modules\ecology\foraging.dm"
+#include "code\modules\ecology\grove_sites.dm"
 #include "code\modules\ecology\mouse_nests.dm"
 #include "code\modules\ecology\mouse_poison_fleas.dm"
 #include "code\modules\ecology\mouse_traps.dm"

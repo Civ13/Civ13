@@ -423,7 +423,7 @@ var/global/list/regrowing_stump_list = list()
 		return 0
 	if (habitat_at < 0 || world.time - habitat_at > FLORA_HABITAT_REFRESH)
 		size_plant_target()
-	var/regrown = regrow_stumps()
+	var/regrown = regrow_stumps() + grove_sites_cycle() // grove_sites.dm
 	var/withered = wither_plants()
 	var/grown = 0
 	var/missing = plant_target - wild_plant_list.len

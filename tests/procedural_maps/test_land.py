@@ -113,6 +113,44 @@ class BuildLandTests(unittest.TestCase):
         self.assertEqual(self.report["dmm_sha256"], saved["dmm_sha256"])
         self.assertTrue((Path(self.tmp.name) / "one" / "bundle").is_dir())
 
+    def test_the_land_names_one_grove_on_dry_ground_near_water(self):
+        self.assertEqual(1, len(self.report["groves"]))
+        x, y, r = self.report["groves"][0]
+        self.assertEqual(land.GROVE_SITE_RADIUS, r)
+        text = (Path(self.tmp.name) / "one" / "land.dmm").read_text(encoding="utf-8")
+        _, layout, _ = parse_classic(text, (land.LAND_Z,))
+        site = [layout.get((i, j, land.LAND_Z)) for i in range(x - r, x + r + 1) for j in range(y - r, y + r + 1)]
+        dry = sum(1 for recipe in site if recipe and land._ground(recipe) == "land")
+        self.assertGreaterEqual(dry, land.GROVE_LAND_SHARE * len(site))
+        near = [land._ground(layout[(i, j, land.LAND_Z)]) for i in range(x - 12, x + 13) for j in range(y - 12, y + 13)
+                if (i, j, land.LAND_Z) in layout]
+        self.assertIn("water", near, "the grove has water within reach")
+        self.assertEqual(self.report["groves"], self.again["groves"], "the same land names the same grove")
+
+
+class GroveSiteTests(unittest.TestCase):
+    def layout(self, size=30, ground="/turf/floor/grass"):
+        cells = {(x, y, 1): "%s,/area/caribbean/nomads" % ground for x in range(1, size + 1) for y in range(1, size + 1)}
+        for y in range(1, size + 1):
+            cells[(1, y, 1)] = "/turf/floor/beach/water,/area/caribbean/nomads"
+        return cells
+
+    def test_ice_sheets_grow_no_grove(self):
+        self.assertIsNone(land.choose_grove(self.layout(), template("ICE_SHEET"), 30, 30, 1))
+
+    def test_the_grove_keeps_back_from_the_water_and_to_the_middle(self):
+        x, y, r = land.choose_grove(self.layout(), template(), 30, 30, 1)
+        self.assertGreaterEqual(x - 1, land.GROVE_WATER[0])
+        self.assertLessEqual(x - 1, land.GROVE_WATER[1])
+        self.assertTrue(abs(y - 15.5) <= 1.5, "as near the middle as the water allows")
+
+    def test_a_land_too_small_for_a_grove_names_none(self):
+        self.assertIsNone(land.choose_grove(self.layout(size=8), template(), 8, 8, 1))
+
+    def test_a_land_with_no_water_still_gets_its_grove(self):
+        cells = {(x, y, 1): "/turf/floor/dirt,/area/caribbean/nomads" for x in range(1, 21) for y in range(1, 21)}
+        self.assertEqual(land.GROVE_SITE_RADIUS, land.choose_grove(cells, template(), 20, 20, 1)[2])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -298,6 +298,93 @@ def thin_trees(seed, spots, skin):
     return kept
 
 
+# Grove sites: every land that grows trees gets one grove the slot world
+# grows in full when it seeds the map (code/modules/ecology/grove_sites.dm).
+# The site is open ground near fresh water, as close to the middle of the
+# land as it can be, so it is worth holding. Ice sheets grow none.
+GROVE_SITE_RADIUS = 6
+GROVE_LAND_SHARE = 0.8           # share of the site that must be dry ground
+GROVE_WATER = (3, 12)            # water no closer than the first, within the second
+GROVE_SKIP_BIOMES = ("ICE_SHEET",)
+
+
+def _ground(recipe):
+    """'land', 'water' or None (rock, void, anything a tree cannot stand on)."""
+    turf = next((a.split("{")[0] for a in recipe.split(",") if a.startswith("/turf/")), "")
+    if "water" in turf:
+        return "water"
+    if turf.startswith(("/turf/floor/grass", "/turf/floor/dirt", "/turf/floor/winter", "/turf/floor/beach/sand/desert")):
+        return "land"
+    return None
+
+
+def choose_grove(layout, t, width, height, z):
+    """The grove site [x, y, radius] for the land's map layout, or None."""
+    if t["biome"] in GROVE_SKIP_BIOMES:
+        return None
+    r = GROVE_SITE_RADIUS
+    land = [[0] * (width + 2) for _ in range(height + 2)]
+    water = []
+    for (x, y, level), recipe in layout.items():
+        if level != z:
+            continue
+        kind = _ground(recipe)
+        if kind == "land":
+            land[y][x] = 1
+        elif kind == "water":
+            water.append((x, y))
+    cells = [(x, y) for y in range(1, height + 1) for x in range(1, width + 1) if land[y][x]]
+    if not cells:
+        return None
+    # Summed land counts, for the share of each square site that is dry ground.
+    sums = [[0] * (width + 2) for _ in range(height + 2)]
+    for y in range(1, height + 1):
+        run = 0
+        for x in range(1, width + 1):
+            run += land[y][x]
+            sums[y][x] = run + sums[y - 1][x]
+
+    def land_in(x0, y0, x1, y1):
+        x0, y0, x1, y1 = max(1, x0), max(1, y0), min(width, x1), min(height, y1)
+        if x0 > x1 or y0 > y1:
+            return 0
+        return sums[y1][x1] - sums[y0 - 1][x1] - sums[y1][x0 - 1] + sums[y0 - 1][x0 - 1]
+
+    # Steps to the nearest water, out to the far limit.
+    far = GROVE_WATER[1]
+    dist = {}
+    frontier = list(water)
+    for p in frontier:
+        dist[p] = 0
+    step = 0
+    while frontier and step < far:
+        step += 1
+        nxt = []
+        for x, y in frontier:
+            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if 1 <= nx <= width and 1 <= ny <= height and (nx, ny) not in dist:
+                    dist[(nx, ny)] = step
+                    nxt.append((nx, ny))
+        frontier = nxt
+    cx = sum(x for x, _ in cells) / len(cells)
+    cy = sum(y for _, y in cells) / len(cells)
+    need = GROVE_LAND_SHARE * (2 * r + 1) ** 2
+    best = None
+    for watered in (True, False):
+        for x, y in cells:
+            if land_in(x - r, y - r, x + r, y + r) < need:
+                continue
+            d = dist.get((x, y))
+            if watered and (d is None or d < GROVE_WATER[0]):
+                continue
+            key = ((x - cx) ** 2 + (y - cy) ** 2, _share(t["seed"], x, y, "grove"))
+            if best is None or key < best[0]:
+                best = (key, x, y)
+        if best:
+            return [best[1], best[2], r]
+    return None
+
+
 def reskin(doc, layout, t):
     """Gives the surface layer the biome's area, ground and trees. Returns
     counts of what changed."""
@@ -390,6 +477,7 @@ def build_land(t, out, catalog_root=None, lapse=DEFAULT_LAPSE, full_bundle=False
         profile = elevation_profile(doc, lapse, {"SURFACE": LAND_Z})
         apply_elevation(layout, profile, EXPEDITION_METADATA)
         layout = surface_level(doc, layout)
+        grove = choose_grove(layout, t, doc["width"], doc["height"], LAND_Z)
         text = write_text(doc, layout, (LAND_Z,))
         _, parsed, dims = parse_classic(text, (LAND_Z,))
         if parsed != layout or dims != [[doc["width"], doc["height"], LAND_Z]]:
@@ -410,6 +498,8 @@ def build_land(t, out, catalog_root=None, lapse=DEFAULT_LAPSE, full_bundle=False
         "starts": len(doc["starts"]),
         "supplies": dict(sorted(counts.items())),
         "skin": skin_counts,
+        # Grown by the slot world when it seeds the map: [[x, y, radius]].
+        "groves": [grove] if grove else [],
         # Hill levels, river currents and flood reaches beside the map (terrain_files.py).
         "terrain": terrain,
         # Applied by the slot world, not placed in the map (docs/expedition-lands.md).

@@ -389,7 +389,8 @@ def world_summary(report):
     t = report['template']
     return {'schema': SLOT_SCHEMA, 'key': report.get('key'), 'biome': t['biome'], 'land_type': t['land_type'],
             'size': t['size'], 'width': report['width'], 'height': report['height'], 'area': report['area'],
-            'coast': t['coast'], 'seed': t['seed'], 'slot_world': report['slot_world']}
+            'coast': t['coast'], 'seed': t['seed'], 'slot_world': report['slot_world'],
+            'groves': report.get('groves', [])}
 
 
 def default_build(template, out):
