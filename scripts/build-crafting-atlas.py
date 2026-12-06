@@ -246,7 +246,12 @@ for p,raw in files.items():
             # These are alternative feedstock costs, not a cumulative bill of materials.
             for material,cost in zip(['steel','iron','bronze','kevlar'],args[4:8]):
                 if cost!='0':
-                    add(m[1]+' ['+material+']','Anvil', [('/material/'+material,cost)],[(args[-1],1)],p,s[:m.start()].count('\n')+1,f'Era ordinals {args[2]} through {args[3]}; category {args[1]}; alternative {material} route, not all feedstocks together; anvil material/category/job gates apply. Mold alloy substitutions have separate runtime multipliers.',m[0])
+                    # blackpowder_part_machine_parts(): the lock's mainspring, from what the smith has within reach.
+                    spring=args[-1]=='/obj/item/blackpowder_part/mechanism'
+                    add(m[1]+' ['+material+']','Anvil', [('/material/'+material,cost)]+([('/obj/item/machine_part/spring',1)] if spring else []),[(args[-1],1)],p,s[:m.start()].count('\n')+1,f'Era ordinals {args[2]} through {args[3]}; category {args[1]}; alternative {material} route, not all feedstocks together; anvil material/category/job gates apply. Mold alloy substitutions have separate runtime multipliers.'+(' Also uses up one metal spring held, worn or at your feet.' if spring else ''),m[0])
+                    if spring:
+                        for i in records[-1]['inputs']:
+                            if i['id'].startswith('/obj/item/machine_part/'):i['name']='metal '+i['name']
     declarations=list(re.finditer(r'^(/datum/chemical_reaction[^\s(]*)\s*$',s,re.M))
     for ix,m in enumerate(declarations):
         end=declarations[ix+1].start() if ix+1<len(declarations) else len(s)
