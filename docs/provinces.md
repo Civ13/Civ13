@@ -294,12 +294,12 @@ every age:
   then at least three quarters, then final after 14 days
   (`faction_recruitment["continent_resources_from"]`). Raised rates apply at
   once. Stockpiles are untouched.
-- Land oil (Val, 2026-11-18): petroleum springs on land (`oil_fires.dm`) flow
-  only on desert ground (desert sand or dust) of the oil lands, the Desert and
-  Earth Africa. On other continents they run dry for good once the lowered rates
-  have phased in, and a wooden oil well over one stops (`has_source()`).
-  Offshore rigs and fracking work everywhere. Lands that are not continents
-  keep their springs.
+- Land oil (Val, 2026-11-18, reworked 2026-12-06): land oil is a loop, not a
+  fixed stock. Springs and wells on the continents draw on hidden land oil
+  fields (`land_oil_fields.dm`, [land oil](land-oil.md)), richest on the desert
+  ground of the oil lands, the Desert and Earth Africa. A field pumped dry moves
+  on and spent ground fills again. Offshore rigs and fracking work as before.
+  Lands that are not continents keep their endless springs.
 - Gaia's crop bonus (Val, 2026-11-18): a crop on Gaia that grows a stage has a
   25% chance to grow another, up to the first harvest stage, so crops there
   ripen about a quarter sooner and the harvest window stays whole. It wraps

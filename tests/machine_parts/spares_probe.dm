@@ -62,13 +62,14 @@ var/spares_runtime_error = FALSE
 	// ---- Engines ----
 	var/obj/structure/engine/internal/gasoline/E = new(locate(6, 5, 1))
 	var/list/slots = machine_slots(E)
-	spares_check(slots && slots.len == 2 && slots["bearing"] && slots["spring"], "a combustion engine has a bearing and valve springs")
+	spares_check(slots && slots.len == 4 && slots["bearing"] && slots["spring"] && slots["gears"] && slots["shaft"], "a combustion engine has a bearing, valve springs, a gear set and a crankshaft")
 	spares_check(machine_needs_precision(E), "and needs precise replacements")
 	spares_check(machine_performance(E) == 1 && !machine_broken_slot(E), "a new engine runs at its full rate")
 	for (var/i = 1 to 20000)
 		machine_engine_running_wear(E)
 	var/worn = machine_slot_wear(E, "bearing") + machine_slot_wear(E, "spring")
 	spares_check(worn > 0 && worn < MACHINE_PART_WORN_OUT, "running wears the set slowly ([worn] after 20000 seconds, about 5.5 hours)")
+	spares_check(machine_slot_wear(E, "shaft") < machine_slot_wear(E, "bearing"), "the crankshaft wears slower than the bearing")
 	spares_wear_out(E, "spring")
 	spares_check(machine_engine_worn_out(E), "a worn-out spring stops the engine")
 	E.turn_on(fitter)
@@ -79,10 +80,10 @@ var/spares_runtime_error = FALSE
 	fitter.r_hand = S
 	fitter.hand = 0
 	spares_check(machine_install_part(E, S, fitter) && QDELETED(S) && !machine_broken_slot(E) && findtext(E.part_key, "spring=steel+"), "a precise steel spring fitted mends it")
-	var/obj/item/machine_part/gear/G = new(fitter, "steel")
-	fitter.r_hand = G
-	machine_install_part(E, G, fitter)
-	spares_check(!QDELETED(G), "an engine has no place for a gear")
+	var/obj/item/machine_part/wheel/WH = new(fitter, "steel")
+	fitter.r_hand = WH
+	machine_install_part(E, WH, fitter)
+	spares_check(!QDELETED(WH), "an engine has no place for a wheel")
 	var/obj/item/machine_part/bearing/rough = new(fitter, "iron")
 	fitter.r_hand = rough
 	spares_check(machine_install_part(E, rough, fitter) && QDELETED(rough) && machine_slot_performance(E, "bearing") <= 0.6, "a rough iron bearing runs it, but slowly")
@@ -103,9 +104,118 @@ var/spares_runtime_error = FALSE
 	var/obj/structure/oilwell/offshore/rig = new(locate(14, 14, 1))
 	spares_check(!machine_slots(rig), "an offshore rig keeps no pump parts")
 
+// Things built from machine parts by a recipe (config/craft_needs.json).
+/proc/spares_recipe_checks(mob/living/human/spares_probe/fitter)
+	var/obj/structure/tower_clock/C = new(locate(12, 5, 1))
+	var/list/slots = machine_slots(C)
+	spares_check(slots && slots.len == 2 && slots["gears"] && slots["shaft"] && machine_has_recipe_slots(C), "a tower clock has the gear set and shaft its recipe took")
+	spares_check(machine_performance(C) == 1 && !C.part_key, "a new clock stores nothing and runs true")
+	machine_record_built_parts(C, list(list(/obj/item/machine_part/gear, "bronze", FALSE, 5), list(/obj/item/machine_part/gear, "iron", FALSE, 9), list(/obj/item/machine_part/shaft, "iron", TRUE, 0)))
+	spares_check(C.part_key == "gears=~bronze;shaft=~iron+" && machine_slot_wear(C, "gears") == 9, "the parts it was built with are recorded with the most worn wear ([C.part_key])")
+	var/list/fill = machine_slot_fill(C, "gears")
+	spares_check(fill[1] == "bronze" && !fill[3], "a built-in part counts as built, not fitted")
+	machine_set_slot_wear(C, "gears", MACHINE_PART_WORN)
+	spares_check(machine_performance(C) == 0.75, "a worn recipe part slows it by a quarter")
+	machine_set_slot_wear(C, "gears", MACHINE_PART_WORN_OUT)
+	spares_check(machine_broken_slot(C) == "gears" && machine_work_refusal(C, fitter), "a worn-out gear set stops it, and nothing else breaks")
+	spares_check(!QDELETED(C), "the clock itself is still there")
+	var/obj/item/machine_part/gear/G = new(fitter, "steel")
+	fitter.r_hand = G
+	spares_check(G.fit_recipe_slot(C, fitter) && QDELETED(G) && !machine_broken_slot(C), "a steel gear set used on it mends it")
+	spares_check(C.part_key == "gears=steel;shaft=~iron+", "the fitted gear replaces the built one, the shaft stays built-in ([C.part_key])")
+	var/turf/T = get_turf(C)
+	spares_check(!(locate(/obj/item/machine_part/gear) in T), "the worn built-in gear set is scrap")
+	machine_wear(C, 50)
+	spares_check(machine_slot_wear(C, "gears") < machine_slot_wear(C, "shaft") || machine_slot_wear(C, "shaft") == 0, "steel gears outlast the standard wooden ones")
+
+	var/obj/item/clothing/gloves/watch/watch/W = new(locate(5, 6, 1))
+	spares_check(machine_slots(W) && machine_slots(W)["gears"] && machine_slots(W)["spring"], "a pocket watch has a gear set and spring")
+	machine_set_slot_wear(W, "spring", MACHINE_PART_WORN_OUT)
+	var/obj/item/machine_part/spring/SP = new(fitter, "iron")
+	fitter.r_hand = SP
+	spares_check(SP.fit_recipe_slot(W, fitter) && machine_slot_wear(W, "spring") == 0, "a new spring fits a watch")
+
+	var/obj/item/weapon/material/hatchet/chainsaw/saw = new(locate(6, 6, 1))
+	var/list/saw_slots = machine_slots(saw)
+	spares_check(saw_slots && saw_slots.len == 5, "a chainsaw has five part slots")
+	machine_set_slot_wear(saw, "belt", 40)
+	machine_set_slot_wear(saw, "gears", 3)
+	spares_check(machine_slot_wear(saw, "belt") == 40 && machine_slot_wear(saw, "gears") == 3 && saw.part_wear_high > 0, "the fifth slot keeps its own wear")
+	var/obj/item/machine_part/belt/strap = new(fitter, "leather")
+	fitter.r_hand = strap
+	spares_check(strap.fit_recipe_slot(saw, fitter) && !QDELETED(strap), "a chainsaw refuses a leather belt: it needs a metal chain")
+
+	var/obj/structure/closet/crate/cart/wooden/cart = new(locate(8, 8, 1))
+	spares_check(machine_slots(cart) && machine_slots(cart)["wheels"], "a cart has wheels")
+	var/obj/item/machine_part/wheel/spare = new(fitter, "wood")
+	fitter.r_hand = spare
+	spares_check(!spare.fit_recipe_slot(cart, fitter) && !QDELETED(spare), "a sound cart takes a spare wheel as cargo, not as a fitting")
+	machine_set_slot_wear(cart, "wheels", MACHINE_PART_WORN)
+	spares_check(spare.fit_recipe_slot(cart, fitter) && QDELETED(spare) && !machine_slot_wear(cart, "wheels"), "a worn cart wheel is replaced")
+	// Skill: a well-made part fitted by a skilled hand lasts longer.
+	var/obj/structure/tower_clock/fine = new(locate(13, 7, 1))
+	var/obj/structure/tower_clock/plain = new(locate(14, 7, 1))
+	machine_record_built_parts(fine, list(list(/obj/item/machine_part/gear, "wood", FALSE, 0, 1.5), list(/obj/item/machine_part/shaft, "wood", FALSE, 0, 1)))
+	spares_check(findtext(fine.part_key, "gears=~wood@1.5:1"), "a masterful gear set is recorded with its quality ([fine.part_key])")
+	var/list/fine_fill = machine_slot_fill(fine, "gears")
+	spares_check(fine_fill[4] == 1.5 && fine_fill[5] == 1, "and read back")
+	for (var/i = 1 to 20)
+		machine_wear(fine, 10)
+		machine_wear(plain, 10)
+	spares_check(machine_slot_wear(fine, "gears") < machine_slot_wear(plain, "gears"), "it wears slower than a plain one ([machine_slot_wear(fine, "gears")] vs [machine_slot_wear(plain, "gears")])")
+	spares_check(machine_quality_clamp(5) == MACHINE_QUALITY_MAX && machine_quality_clamp(0.1) == MACHINE_QUALITY_MIN && machine_skill_quality(null) == 1, "quality stays inside its bounds")
+	spares_check(!machine_slots(new /obj/structure/vehicle/carriage(locate(15, 15, 1))), "a carriage keeps its own vehicle upkeep")
+
+// Upkeep: grease, drives and workshop machines (component wear PR 2).
+/proc/spares_upkeep_checks(mob/living/human/spares_probe/fitter)
+	var/obj/structure/tower_clock/C = new(locate(3, 12, 1))
+	machine_set_slot_wear(C, "gears", 20)
+	machine_set_slot_wear(C, "shaft", MACHINE_PART_WORN_OUT)
+	var/obj/item/weapon/reagent_containers/food/snacks/animalfat/fat = new(fitter)
+	fitter.r_hand = fat
+	spares_check(machine_grease_source(fat) && machine_greasable_slots(C), "animal fat greases a clock's gears and shaft")
+	spares_check(machine_click_maintain(fat, C, fitter) && QDELETED(fat), "greasing uses the fat up")
+	spares_check(machine_slot_wear(C, "gears") == 16 && machine_slot_wear(C, "shaft") == MACHINE_PART_WORN_OUT, "grease takes wear off a sound part but cannot save a worn-out one ([machine_slot_wear(C, "gears")])")
+	spares_check(C.part_greased == MACHINE_GREASE_JOBS, "and lasts a while")
+	var/obj/item/weapon/reagent_containers/food/snacks/animalfat/fat2 = new(fitter)
+	fitter.r_hand = fat2
+	machine_click_maintain(fat2, C, fitter)
+	spares_check(!QDELETED(fat2) && machine_slot_wear(C, "gears") == 16, "it cannot be greased again straight away")
+	machine_wear(C, MACHINE_GREASE_JOBS)
+	spares_check(!C.part_greased, "until it has done its work")
+	var/obj/item/clothing/gloves/watch/watch/W = new(locate(4, 12, 1))
+	fitter.r_hand = fat2
+	spares_check(!machine_click_maintain(fat2, new /obj/item/weapon/beartrap(locate(4, 13, 1)), fitter), "a trap's spring takes no grease")
+	spares_check(machine_greasable_slots(W) ~= list("gears"), "a watch greases only its gears")
+
+	var/obj/structure/workshop_machine/mover/treadwheel/wheel = new(locate(6, 12, 1))
+	wheel.anchored = TRUE
+	var/list/movers = list()
+	var/list/parts = list()
+	var/list/queue = list()
+	mechanical_drive_join(wheel, movers, parts, queue)
+	spares_check(movers.len == 1, "a sound treadwheel joins a drive")
+	machine_set_slot_wear(wheel, "shaft", MACHINE_PART_WORN_OUT)
+	movers = list()
+	mechanical_drive_join(wheel, movers, parts, queue)
+	spares_check(!movers.len && !wheel.turning(), "a worn-out treadwheel shaft stops it driving anything")
+	var/obj/structure/workshop_machine/mover/treadwheel/other = new(locate(8, 12, 1))
+	mechanical_drive_wear(list(other))
+	for (var/i = 1 to 400)
+		mechanical_drive_wear(list(other))
+	spares_check(machine_slot_wear(other, "bearing") > 0, "turning wears a mover's bearings")
+
+	var/obj/structure/workshop_machine/potters_wheel/pot = new(locate(10, 12, 1))
+	pot.anchored = TRUE
+	spares_check(pot.can_start_material_work(fitter), "a sound potter's wheel takes work")
+	machine_set_slot_wear(pot, "shaft", MACHINE_PART_WORN_OUT)
+	spares_check(!pot.can_start_material_work(fitter) && !QDELETED(pot), "a worn-out shaft stops it, and the wheel stays")
+
 /proc/spares_run()
 	try
 		spares_checks()
+		spares_recipe_checks(locate(/mob/living/human/spares_probe))
+		spares_upkeep_checks(locate(/mob/living/human/spares_probe))
 	catch(var/exception/e)
 		spares_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = spares_failures, "runtime_error" = spares_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

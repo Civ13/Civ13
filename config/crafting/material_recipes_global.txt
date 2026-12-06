@@ -2923,8 +2923,8 @@ RECIPE: /material/wood/soft/,wearable sign,/obj/item/clothing/accessory/wearable
 RECIPE: /material/wood/,joinery: pegged wooden stool,/obj/item/weapon/stool/wood,2,100,0,1,joinery,0,0,0,8,wood
 RECIPE: /material/wood/soft/,whittled wooden dowel set,/obj/item/stack/wooden_dowels,1,120,0,1,joinery,0,0,0,8,null
 RECIPE: /material/wood/,joinery: hewn table (wooden pegs),/obj/structure/table/wood,4,120,1,1,joinery,0,0,0,8,null
-RECIPE: /material/wood/,joinery: hewn chair (wooden pegs),/obj/structure/bed/chair/wood,4,120,1,1,joinery,0,0,0,8,null
 RECIPE: /material/wood/,joinery: hewn bed (wooden pegs),/obj/structure/bed/wood,4,180,1,1,joinery,0,0,0,8,null
+RECIPE: /material/wood/,joinery: wooden chair from a stool,/obj/structure/bed/chair/wood,2,100,1,1,joinery,0,0,0,8,null
 RECIPE: /material/wood/soft/,ballot box,/obj/structure/voting,8,50,1,1,furniture,25,0,0,8,null
 RECIPE: /material/wood/,table,/obj/structure/table/wood,4,50,1,1,furniture,0,0,0,8,null
 RECIPE: /material/wood/soft/,wood pole,/obj/structure/barricade/wood_pole,2,50,1,1,furniture,0,0,0,8,null
@@ -2933,7 +2933,6 @@ RECIPE: /material/wood/soft/,furniture project,/obj/item/furniture_project,4,60,
 RECIPE: /material/wood/soft/,wood crate,/obj/structure/closet/crate/empty,5,50,1,1,furniture,0,0,0,8,null
 RECIPE: /material/wood/soft/,bookcase,/obj/structure/bookcase,6,80,1,1,furniture,14,0,0,8,null
 RECIPE: /material/wood/soft/,writing desk,/obj/structure/writing_desk,6,120,1,1,furniture,0,0,0,8,null
-RECIPE: /material/wood/soft/,chair,/obj/structure/bed/chair/wood,4,50,1,1,furniture,14,0,0,8,null
 RECIPE: /material/wood/soft/,wood chest,/obj/structure/closet/crate/chest,7,75,1,1,furniture,14,0,0,8,null
 RECIPE: /material/wood/soft/,bounty board,/obj/structure/sea_bounty_board,4,60,1,1,furniture,14,0,0,8,null
 RECIPE: /material/iron/,ship's strongbox,/obj/structure/closet/crate/sea_strongbox,8,150,1,1,furniture,14,0,0,8,null

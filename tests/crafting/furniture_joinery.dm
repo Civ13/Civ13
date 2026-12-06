@@ -25,8 +25,9 @@
 	var/datum/stack_recipe/recipe
 	var/before_output
 	var/component_cost
+	var/obj/item/base
 
-/datum/joinery_ci_case/New(title = "joinery: hewn chair (wooden pegs)", delay = 0)
+/datum/joinery_ci_case/New(title = "joinery: hewn table (wooden pegs)", delay = 0)
 	..()
 	actor = new(locate(2,1,1))
 	actor.civilization = "recipe_ci"
@@ -53,6 +54,10 @@
 		F.sharp = TRUE
 		F.sharpened = TRUE
 		actor.l_hand = F
+	// Upgrades build on a finished piece lying at the joiner's feet.
+	if (spec["base_type"])
+		var/base_path = text2path(spec["base_type"])
+		base = new base_path(locate(2,1,1), "wood")
 	before_output = joinery_ci_outputs(recipe.result_type)
 
 /datum/joinery_ci_case/proc/craft()
@@ -100,10 +105,22 @@
 		joinery_ci_expect(C.stock.amount == 20 - C.recipe.req_amount && (!C.dowels || C.dowels.amount == 10 - C.component_cost) && joinery_ci_outputs(C.recipe.result_type) == C.before_output + 1, "paid construction: [title]")
 		joinery_ci_expect(C.actor.joinery_xp == C.recipe.req_amount, "paid construction XP: [title]")
 		joinery_ci_expect(!C.chisel || (!QDELETED(C.chisel) && !QDELETED(C.hammer)), "assembly tools reused: [title]")
+		joinery_ci_expect(!C.base || QDELETED(C.base), "upgrade built its base piece in: [title]")
+		C.clean()
+	// An upgrade with no base piece at the joiner's feet is refused and spends nothing.
+	for (var/title in furniture_joinery_specs)
+		var/list/upgrade = furniture_joinery_specs[title]
+		if (!upgrade["base_type"])
+			continue
+		C = new(title, 4)
+		qdel(C.base)
+		C.base = null
+		C.craft()
+		joinery_ci_expect(C.unchanged() && C.actor.joinery_xp == 0, "upgrade without its base piece: [title]")
 		C.clean()
 	// Test every rejection through the production action, including post-wait changes.
 	for (var/change in list("missing pegs", "nested chisel", "broken hammer", "locked research", "research revoked", "cancelled", "tool moved", "peg spent", "source spent", "occupied tile", "save crossed"))
-		C = new("joinery: hewn chair (wooden pegs)", 4)
+		C = new("joinery: hewn table (wooden pegs)", 4)
 		var/datum/research_node/controlled_node = null
 		var/original_tier = null
 		if (change == "missing pegs") C.actor.l_hand = null
@@ -121,7 +138,7 @@
 					if ("tool moved") C.chisel.loc = C.hammer
 					if ("peg spent") C.dowels.amount = 0
 					if ("source spent") C.stock.amount = 0
-					if ("occupied tile") new /obj/structure/bed/chair/wood(locate(2,1,1))
+					if ("occupied tile") new /obj/structure/table/wood(locate(2,1,1))
 					if ("save crossed") persistence_admission_identity = new /datum
 					if ("research revoked")
 						var/list/entry = map.get_node_entry(C.actor.civilization, controlled_node.id)
@@ -133,7 +150,7 @@
 		joinery_ci_expect(C.actor.joinery_xp == 0, "no unpaid XP on rejection: [change]")
 		C.clean()
 	// Preset stack subtypes keep their ordinary material contract.
-	for (var/title in list("joinery: hewn chair (wooden pegs)", "whittled wooden dowel set"))
+	for (var/title in list("joinery: hewn table (wooden pegs)", "whittled wooden dowel set"))
 		C = new(title)
 		qdel(C.stock)
 		var/stock_path = C.component_cost ? /obj/item/stack/material/wood/twentyfive : /obj/item/stack/material/woodplank/twentyfive
@@ -150,7 +167,7 @@
 	joinery_ci_expect(C.stock.amount == 16 && QDELETED(C.dowels) && !C.actor.l_hand, "last dowel set consumed and hand cleared")
 	C.clean()
 	// Two waits sharing one last component can create only one result.
-	C = new("joinery: hewn chair (wooden pegs)", 4)
+	C = new("joinery: hewn table (wooden pegs)", 4)
 	C.dowels.amount = 1
 	spawn(0) C.craft()
 	spawn(0) C.craft()

@@ -28,3 +28,9 @@
 // An idling engine burns this share of its full-load burn a second: a
 // 2000cc car idles on about 0.8 litres an hour.
 #define ENGINE_IDLE_FUEL_SHARE 0.00037
+// An engine working a load (a generator's cables) burns this many litres an
+// hour at full load for each litre of a plain engine's displacement: a real
+// petrol engine uses about 0.3 litres a kilowatt-hour, and a litre of engine
+// gives about 50 kW flat out. A 1000cc efficient engine (0.2) burns about
+// 10 litres an hour at full load; idling it sips about a quarter litre.
+#define ENGINE_FULL_LOAD_LITRES_HOUR 15

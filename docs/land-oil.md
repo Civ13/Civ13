@@ -1,0 +1,50 @@
+# Land oil fields
+
+Val (2026-12-06): land oil is a gameplay loop. Players prospect, drill, pump a
+site until it runs dry, then prospect again. Oil is not a fixed stock found at
+a few map spots. Code: `code/modules/1713/land_oil_fields.dm`.
+
+## Fields
+
+- On the continents each 8x8 tile cell may hold a hidden field, laid out from
+  the map seed with the offshore hash (`offshore_rig.dm`). Lands that are not
+  continents keep endless springs.
+- A cell's ground is its most common natural ground over five sample tiles on
+  the surface level: desert (3), dry dirt or sand (2), other natural ground (1),
+  water or rock (0). Built floors are ignored.
+- Odds of a field, in percent:
+
+  | Ground | Africa, the Desert | Gaia, Asia, the Americas | Other lands |
+  | --- | --- | --- | --- |
+  | Desert | 45 | 25 | 8 |
+  | Dry dirt or sand | 12 | 6 | 2 |
+  | Other natural | 4 | 2 | 1 |
+
+- Richness 1 to 3. Desert fields on the oil lands are richest. Rich fields are
+  desert-only.
+- Each field holds 10,000 units per richness level, shared by every spring and
+  well in its cell. A wooden well pumps 600 units an hour, so a good field lasts
+  about 33 hours of one well.
+
+## The loop
+
+- When a field is pumped out its cell is spent. A new field of the same
+  richness forms 4 to 12 cells away on the same kind of ground, inside the same
+  province where the map has provinces (relaxed after half the tries).
+- After four real days a spent cell is laid out again from its next
+  generation, so it may hold oil again.
+- A spring over a cell that never had a field gets a thin one the first time
+  it is checked, so springs players already used keep oil.
+
+## State
+
+One saved `/obj/structure/land_oil_field` per touched cell at the cell anchor on
+the surface level: generation, richness, petroleum left and when it was spent.
+Untouched cells cost nothing. A field belongs to its surface column, so a well on
+a dug level below draws on the same cell. Nothing is judged while a save or load
+is in progress.
+
+## Still to build
+
+Prospector's kit, cable-tool derrick and wellhead, rotary rig and pump jack, and
+the seismic survey set, per the plan Val approved on 2026-12-06.

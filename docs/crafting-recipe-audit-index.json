@@ -6,7 +6,7 @@
     "material_recipes_camp.txt": 236,
     "material_recipes_carib.txt": 1295,
     "material_recipes_crustacean.txt": 1350,
-    "material_recipes_global.txt": 2806,
+    "material_recipes_global.txt": 2805,
     "material_recipes_gorilla.txt": 1309,
     "material_recipes_kwai.txt": 213,
     "material_recipes_pygmy.txt": 1289,
@@ -40,7 +40,7 @@
     "foot wear": 150,
     "fortifications": 85,
     "fuel tanks": 49,
-    "furniture": 414,
+    "furniture": 413,
     "gas masks": 26,
     "gloves": 42,
     "glowsticks": 4,
@@ -127,6 +127,6 @@
   ],
   "reviewed_follow_on_families": 14,
   "reviewed_legacy_bedroll_rows": 11,
-  "current_furniture_candidates": 598,
+  "current_furniture_candidates": 597,
   "reviewed_legacy_canopy_rows": 12
 }

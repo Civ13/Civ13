@@ -13,8 +13,11 @@ The constants are in `code/__defines/liquid_fuels.dm`. The procs are in
 - **Idling.** `engine_fuel_per_second(efficiency, share)`: an engine at
   `ENGINE_IDLE_POWER_SHARE` or below burns `ENGINE_IDLE_FUEL_SHARE` of its
   full-load burn each second. A 2000 cc car idles on about 0.8 litres an hour.
-  An engine working a load, such as a generator's cables, burns its share of
-  full load as before.
+- **Load.** An engine working a load, such as a generator's cables, burns its
+  share of a real engine's full-load burn: `ENGINE_FULL_LOAD_LITRES_HOUR` (15)
+  litres an hour for each litre of a plain gasoline engine, in proportion to
+  its full-load burn. A 1000 cc efficient engine (0.2) burns about 10 litres
+  an hour flat out, a 4000 cc plain one about 60.
 - **Road.** `engine_tile_fuel(efficiency, factor)` is the litres one tile
   costs. A plain gasoline engine (`ENGINE_REFERENCE_BURN` 0.3 a litre) burns
   `ENGINE_ROAD_LITRES` (4) litres a 100 km for each litre of displacement. A

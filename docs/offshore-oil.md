@@ -10,7 +10,7 @@
 3. Connect cable power and install a clean barrel or **offshore oil tank**.
    A rig on a fixed platform holds 4 power on its grid while it is pumping.
    An examine shows the field reserve, the tank level and why production has
-   stopped. Each field has a finite shared reserve of 3,000 units per richness
+   stopped. Each field has a finite shared reserve of 10,000 units per richness
    level. More rigs can draw down the same field faster, not create more oil.
    Most rigs produce 10 to 30 units per two-minute cycle; a full tank, depleted
    field, unavailable power or severe weather stops production. A storm does
