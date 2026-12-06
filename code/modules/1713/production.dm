@@ -1782,7 +1782,11 @@
 	if (!machine_pump_batch_allowed(src))
 		return
 	if (base.counter > 0)
-		work_barrel.reagents.add_reagent("petroleum", min(work_barrel.reagents.get_free_space(), batch_amount))
+		var/amount = min(work_barrel.reagents.get_free_space(), batch_amount)
+		if (land_oil_enabled())
+			amount = land_oil_draw(get_turf(src), amount) // land_oil_fields.dm: the field runs down and moves on
+		if (amount > 0)
+			work_barrel.reagents.add_reagent("petroleum", amount)
 		base.counter--
 		base.update_icon()
 	if (base.counter < 1 && base.timeout < world.time)
