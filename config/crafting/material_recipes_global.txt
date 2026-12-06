@@ -2211,6 +2211,7 @@ RECIPE: /material/tin/,beer can,/obj/item/weapon/reagent_containers/food/drinks/
 RECIPE: /material/copper/,copper lamp,/obj/item/flashlight/lantern/copper,3,55,0,1,none,0,0,0,8,null
 RECIPE: /material/copper/,small copper pot,/obj/item/weapon/reagent_containers/glass/small_pot/copper_small,3,90,0,1,none,0,0,0,8,null
 RECIPE: /material/copper/,large copper pot,/obj/item/weapon/reagent_containers/glass/small_pot/copper_large,5,120,0,1,none,0,0,0,8,null
+RECIPE: /material/copper/,rendering kettle,/obj/structure/reagent_dispensers/rendering_kettle,10,200,1,1,production,0,0,0,8,null
 RECIPE: /material/copper/,trombone,/obj/item/trombone,6,155,0,1,none,83,0,0,8,null
 RECIPE: /material/copper/,handbell,/obj/item/weapon/handbell,2,50,0,1,none,40,0,0,8,null
 
@@ -3371,6 +3372,7 @@ RECIPE: /material/iron/,handcuffs,/obj/item/weapon/handcuffs,1,50,0,1,tools,0,61
 //*********************| IRON FURNITURE, DECORATION & RELIGION |**************************
 
 RECIPE: /material/iron/,cooking pot,/obj/structure/pot,8,180,1,1,production,33,0,0,8,null
+RECIPE: /material/iron/,rendering kettle,/obj/structure/reagent_dispensers/rendering_kettle,10,200,1,1,production,33,0,0,8,null
 RECIPE: /material/iron/,oven,/obj/structure/oven,8,150,1,1,production,45,0,0,8,null
 RECIPE: /material/iron/,grill,/obj/structure/oven/grill,8,150,1,1,production,150,0,0,8,null
 RECIPE: /material/steel/,electric stove,/obj/structure/oven/stove,8,150,1,1,production,115,0,0,8,null

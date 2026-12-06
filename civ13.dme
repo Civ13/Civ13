@@ -1161,6 +1161,7 @@
 #include "code\modules\1713\oil_drilling.dm"
 #include "code\modules\1713\ores.dm"
 #include "code\modules\1713\resource_sifting.dm"
+#include "code\modules\1713\rendering_kettle.dm"
 #include "code\modules\1713\room_descriptions.dm"
 #include "code\modules\1713\room_descriptions_view.dm"
 #include "code\modules\1713\hydraulic_fracturing.dm"

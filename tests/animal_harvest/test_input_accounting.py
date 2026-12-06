@@ -291,7 +291,8 @@ class AnimalFatNaming(unittest.TestCase):
         for actual, expected in ((label, 'animal fat'), (prefixed, 'goat ram animal fat')):
             with self.subTest(expected=expected):
                 self.assertEqual(actual, expected)
-        self.assertEqual(description, 'Fresh, raw animal fat.')
+        self.assertTrue(description.startswith('Fresh, raw animal fat.'))
+        self.assertIn('render fat oil that keeps', description)
 
 
 if __name__ == '__main__':
