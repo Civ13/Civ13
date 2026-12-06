@@ -77,7 +77,7 @@ Filing cabinets and document drawers list their papers in alphabetical order. Us
 
 ### Notice boards
 
-Craft a wooden notice board under paper & printing. Anyone standing beside a board can pin up to five papers, photographs or maps, read them, or take one down. Taking a notice down drops the original on the floor, so take it down if you want to edit it.
+Craft a wooden notice board under paper & printing. Anyone standing beside a board can pin up to five papers, photographs or maps, read them, or take one down. Taking a notice down drops the original on the floor, so take it down if you want to edit it. A faction's work board adds Start Here, sealed notices and work orders: see [The work board](Guide_to_Factions.md#the-work-board).
 
 To hang a board that sits on a floor tile, face a solid wall right beside it and use a hammer without harm intent. A wrench takes a hung board back down.
 
