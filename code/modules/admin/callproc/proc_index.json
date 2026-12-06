@@ -17573,6 +17573,8 @@
 ":player_changelog_html": ["", "Returns the HTML page listing the changelog entries."],
 ":player_changelog_month": ["date", "Returns a short month and day label for a date text."],
 ":player_changelog_read": ["", "Reads the changelog file and returns its entries as a list."],
+":player_help_surround_add": ["list/rows, name, kind, dist, amount = 1", "Adds one seen thing to rows, merging by name. Returns TRUE when a new name was dropped for space."],
+":player_help_surroundings": ["mob/living/human/H", "Returns a bounded list describing what H can see around them, for Help's game context."],
 ":player_house_account": ["mob/living/human/H", "Returns the account of H when they may act for a house, else null."],
 ":player_house_feature": ["", "Returns TRUE when player houses are available on the current map."],
 ":player_input": ["target, message, title, default, kind = \"text\", list/choices = null, can_cancel = FALSE", "Asks target for input of the given kind, answering from the agent character's pending choice when target has no client."],

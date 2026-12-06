@@ -105,3 +105,16 @@ Research)") is internal. `public_game_context` gives the model
 `public_mode()` wording instead, and `public_wording` rewords the label in any
 answer. `wiki_eval` entries may carry `gamemode` (asked under that label) and
 `forbid` (wrong claims that fail the answer, such as "cannot claim").
+
+<!-- 2026-12-06: visible surroundings -->
+The server snapshot carries `player.surroundings` from
+`code/game/mob/player_help_surroundings.dm`: what the asker can see right now
+within 7 tiles (in view, lit, or adjacent), or only the closed room and its
+walls, doors and windows when `room_description_tiles()` finds one, plus that
+room's own name, text and detail names. Other people are counted as "person",
+never named; nothing is sent when the asker is asleep, blind or travelling.
+At most 30 names, nearest first. `public_surroundings()` in the bridge is the
+closed schema, and a prompt clause lets players ask about "this room", such as
+drafting a room description within its length limits. Native checks live in
+the tests/room_descriptions probe (it builds a real room); the Help fixture
+stubs the proc.

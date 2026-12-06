@@ -113,6 +113,9 @@ var/datum/probe_activity/player_activity = new
         return ..()
 /proc/get_area(mob/M)
     return M.loc
+// player_help_surroundings.dm needs a real map; tests/room_descriptions runs it.
+/proc/player_help_surroundings(mob/living/human/H)
+    return list("can_see" = TRUE, "place" = "closed room", "things" = list(list("name" = "oak table", "count" = 1, "kind" = "structure", "nearest" = 1)))
 // Production helpers the service calls (weather_systems.dm, agent_windows.dm,
 // player_tutorial.dm, player_activity.dm). Weather here is the fixture area's.
 // show_browse keeps the last window a stand-in client was shown, so the probes
@@ -355,6 +358,7 @@ var/failures = 0
     var/list/condition = snapshot["player"]
     check(condition["health_percent"] == 45 && condition["wetness_percent"] == 50, "asking player condition")
     check(condition["mood_category"] == "Neutral" && !("mood" in condition), "visible mood category without raw mood")
+    check(condition["surroundings"]["can_see"] && condition["surroundings"]["things"][1]["name"] == "oak table", "visible surroundings ride along with the condition")
     check(!("role" in condition), "no role without an assigned job")
     player.original_job = new /datum/job
     player.original_job_title = "Colony Medic"
