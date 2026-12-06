@@ -148,3 +148,13 @@ var/offering_runtime_error = FALSE
 	R.offering_rank_cached = null
 	offering_check(R.offering_learning_m() == 1, "no bonus on round maps")
 	map.persistence = TRUE
+
+	// God favour (PR 3, hidden): only a god that accepts offerings gains.
+	offering_check(faith_god_catalogue()["accepts_offerings"], "accepting offerings is a god requirement setting")
+	faith_god_rules_cache = list()
+	faith_god_rules_cache["sungod"] = faith_god_clean(list("rules" = list("accepts_offerings" = list())))
+	offering_check(("accepts_offerings" in faith_god_rules_of("sungod")), "the setting survives the requirements cleaner")
+	offering_check(!offering_god_accepting("Sunfaith"), "a faith with no god has no god to gain")
+	offering_check(offering_god_favour(H, "Sunfaith", list(16, 32.5), "offerprobe") == 0, "nothing is fed without an accepting god")
+	offering_check(offering_temple_charge(16, 32.5) == round(19.25 * magic_era_mult(), 1), "the temple charge is subjects plus scholarship over 10, by era")
+	offering_check(offering_temple_charge(-5, -10) == 0, "never negative")

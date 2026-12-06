@@ -245,6 +245,7 @@ var/global/offering_switch = null            // staff kill switch: null follows 
 		to_chat(leader, SPAN_WARNING("The offering could not be recorded. Try again in a minute."))
 		return FALSE
 	accolade_meet(H.ckey, "devoted") // accolades.dm
+	offering_god_favour(H, H.religion, K, account) // hidden: what a god gains
 	H.offered_to_god = TRUE
 	H.offering_memorial = list("name" = "[H.real_name]", "faith" = H.religion, "faction" = H.civilization || "none", "at" = world.realtime, "account" = burial_hash(account)) // burial_hash: death_burial.dm
 	A.visible_message("<span class='notice'><b>[H.real_name]</b> gives themselves to [H.religion]. Their breath leaves them at the altar.</span>")

@@ -53,6 +53,9 @@ var/global/list/faith_god_rules_cache = null
 		.[id] = theft[id]
 	for (var/id in sites)
 		.[id] = sites[id]
+	var/list/offering = offering_god_catalogue() // offering_favour.dm: accepts offerings of the self
+	for (var/id in offering)
+		.[id] = offering[id]
 
 /proc/faith_god_rule_text(id, list/values)
 	var/list/rule = faith_god_catalogue()[id]

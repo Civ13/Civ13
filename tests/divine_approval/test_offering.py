@@ -88,6 +88,19 @@ class OfferingSources(unittest.TestCase):
         self.assertIn('"devoted" = list("Devoted"', read('code/modules/accolades/accolades.dm'))
         self.assertIn('accolade_meet(H.ckey, "devoted")', body(RITE, '/proc/offering_complete('))
 
+    def test_god_favour_hidden(self):
+        favour = read('code/modules/divine/offering_favour.dm')
+        self.assertIn('Hidden mechanic: keep it out', favour)
+        self.assertNotIn('Hidden mechanic', RITE.split('\n', 3)[0])  # the rite itself is public
+        self.assertIn('offering_god_catalogue()', read('code/modules/divine/faith_gods.dm'))
+        gain = body(favour, '/proc/offering_god_favour(')
+        self.assertIn('offering_god_accepting(faith)', gain)
+        self.assertIn('R.magic_repo_capacity * OFFERING_TEMPLE_SHARE', gain)
+        self.assertIn('god_might_martyr(god, ', gain)
+        self.assertIn('ward_refill(R, amount, "martyr")', gain)  # never scaled by might
+        self.assertNotIn('key_name', gain.split('log_game', 1)[0])  # the god is never told who
+        self.assertIn('offering_god_favour(H, H.religion, K, account)', body(RITE, '/proc/offering_complete('))
+
     def test_staff_menu(self):
         self.assertIn('check_rights(R_ADMIN)', body(ADMIN, '/client/proc/offering_admin_menu()'))
         self.assertIn('offering_admin_menu()', read('code/modules/admin/verbs/divine_patron.dm'))
