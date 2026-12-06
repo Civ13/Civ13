@@ -1838,7 +1838,7 @@ locks.
 - **Removing them:** a hammer takes brackets or a bolt off again, from their
   own side, while they are not in use.
 
-### Peep-holes, hatches, mail slots and pet doors
+### Peep-holes, hatches, mail slots, pet doors and chimes
 
 | Feature | Made from | Research |
 | --- | --- | --- |
@@ -1846,6 +1846,7 @@ locks.
 | Judas hatch | 2 iron | Iron Smithing |
 | Mail slot | 1 brass | Bronze Working |
 | Pet door | 2 wood | Primitive Construction |
+| Door chime | 1 brass | Bronze Working |
 
 Hold a screwdriver in your other hand and use the feature on the door from
 the side it should serve, normally the inside. Every feature on one door
@@ -1863,6 +1864,19 @@ Windows and shutters don't take them.
 - **Pet door:** cats, small dogs, poultry and other small animals can walk
   through the shut door; people can't. Right-click the door and pick Lock Pet
   Door to keep them in or out.
+- **Door chime:** a little bell over the door that jingles every time the door
+  opens, so you hear callers come and go from a back room. The jingle shows in
+  the **Flavor** chat tab for everyone close enough to hear it.
+
+#### Service bell
+
+A **service bell** (1 brass, Bronze Working) is a desk bell for a shop
+counter or a hall. Set it down and anyone can ring it by clicking it with an
+empty hand; pick it up on grab intent, or ring it while holding it. People who
+can see it see who rang; people nearby who can only hear it, such as someone in
+the back room, get a line in the **Flavor** chat tab naming the room it stands
+in, if the room has been described (see
+[Describing Rooms](Guide_to_Room_Descriptions.md)).
 
 ### Fire doors
 
