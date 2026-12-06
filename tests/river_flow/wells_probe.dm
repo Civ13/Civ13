@@ -35,6 +35,7 @@ var/sewer_runtime_error = FALSE
 		sewer_checks()
 		well_ditch_runoff_check()
 		well_dig_choice_check()
+		well_spring_shovel_check()
 		well_relining_fittings_check()
 		civic_well_trial_check()
 	catch(var/exception/e)
@@ -526,3 +527,25 @@ var/sewer_runtime_error = FALSE
 	W.probe_answer = "Dig deeper"
 	W.dug_dig(H, S)
 	sewer_check(W.dug_depth == before_dig + 1, "explicitly choosing Dig deeper adds one spit")
+
+/proc/well_spring_shovel_check()
+	var/turf/site = locate(8, 6, 1)
+	new /obj/structure/sink/puddle(site)
+	var/obj/structure/sink/well/timber/W = new(site)
+	var/mob/living/dug_well_choice_probe/user = new(locate(8, 5, 1))
+	var/obj/item/weapon/material/shovel/S = new(user)
+	user.l_hand = S
+	user.hand = TRUE
+	var/datum/agent_character/capture = new
+	capture.body = user
+	agent_characters[user] = capture
+	var/available = W.volume
+	W.attackby(S, user)
+	var/instructions = FALSE
+	for (var/list/line in capture.messages)
+		var/message = line["text"]
+		if (findtext(message, "spring") && findtext(message, "dig a waterhole") && findtext(message, "line it"))
+			instructions = TRUE
+	sewer_check(instructions, "using a shovel on a spring well explains its limit and how to make a deeper well")
+	sewer_check(!QDELETED(W) && !W.dug_depth && W.volume == available && !capture.prompts.len, "the spring remains intact and does not open a dig menu")
+	agent_characters -= user
