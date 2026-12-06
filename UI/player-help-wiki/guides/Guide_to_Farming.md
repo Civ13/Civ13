@@ -7,13 +7,33 @@ power.
 
 ### Starting a farm
 
-In the default global catalog, **2 raw wood** makes a wooden knife. A Stone Age hatchet costs **2 stone** through baseline Basic Tools; use it to split **2 raw wood into 1 plank**. A starter research bench costs **8 planks**. At a tier-zero bench, **Basic Agriculture** has no prerequisite and costs **95 study ticks**, unlocking the **4-plank wooden plough**. Faction permissions, bench upgrades, map catalogs and skills still apply. Established factions do not gain this research merely because another faction advances the era.
+In the default global catalog, **2 raw wood** makes a wooden knife. A Stone Age hatchet costs **2 stone** through baseline Basic Tools; use it to split **1 raw wood into 2 planks**. A starter research bench costs **8 planks**. At a tier-zero bench, **Basic Agriculture** has no prerequisite and costs **95 study ticks**, unlocking the **4-plank wooden plough**. Faction permissions, bench upgrades, map catalogs and skills still apply. Established factions do not gain this research merely because another faction advances the era.
 
 Use a knife on a small bush with **Help intent** for random seeds; the bush regrows its seed supply after **10 minutes**. Continental, Pangea, New World, Mediterranean, Gaia, Europe, Asia, North America and South America use biome seed catalogs when this forage route is present. Pangea also has placed seed stacks; check actual resources on your map. Healing herbs use jungle-bush forage or planting a herb stack, consuming one herb, rather than random herb seeds. Seeds still need suitable soil, biome and season.
 
 ### Wild plants
 
 On Nomads maps a few ripe wild crops grow on their own in open countryside, away from players and settlements. Depending on the biome and season you may find wild herbs, mushrooms, wheat, oat, barley, rice, potatoes, carrots, cabbage, turnips, parsnips, beans, tomatoes, corn, pumpkins, zucchini, red peppers, celery, parsley, chamomile, dandelions, mint, sunflowers, roses, grapes, watermelons, agave, juniper, flax, cotton, tea, sugarcane, bamboo, liquorice, or fruit trees such as apples, cherries, olives, oranges and coconuts. Every seed you can plant can be found again in the wild, from a wild plant or by foraging, and flax and tea turn up more often in the right land. They are sparse, so explore away from built-up areas to find them. Harvest one with a knife, scythe, hatchet or bayonet to get its produce and two seeds (herbs give healing herbs, flax and cotton give fibre), which is a quick way to start a farm. Wild plants do not grow or need water; out of season (for example in winter) they wither away.
+
+### Wild forage
+
+Forests and riverbanks hold wild food you can pick by hand. Click a patch with **Help intent** to gather a handful. A patch has three handfuls and grows one back every 20 minutes while it is in season; out of season it dies back. Raw, this food fills you only a little, and some of it is bitter or stings. Roast it on a campfire or in an oven and it is worth about five times as much.
+
+| Plant | Where it grows | Season | Raw |
+|---|---|---|---|
+| **Wild garlic** | Temperate woods, among trees | Spring, summer | Mild |
+| **Stinging nettles** | Temperate and cold lands, near water or trees | Spring to autumn | Stings |
+| **Chanterelles** | Deep among trees, including jungle | Summer, autumn, wet season | Mild |
+| **Fallen acorns** | Under a tree in temperate land | Autumn | Bitter, but filling |
+| **Cattails** | Beside fresh water | Any season but winter | Chewy, but filling |
+| **Fiddlehead ferns** | Among trees, including jungle | Spring, wet season | Bitter |
+| **Fire morels** | Beside ground a grass fire burned, in temperate and cold lands | Spring to autumn | Upsets your stomach |
+
+Fire morels come up only after a grass fire, some time after the ground has burned, and they do not grow back once picked. Always roast them before eating.
+
+### Forests
+
+Trees grow close together in forests and stand far apart in open country. Over time ferns, tall grass, bushes and wild forage fill the open ground between trees in a forest, out of sight of players and away from settlements. A tree only blocks you at its trunk, and walking straight into a trunk slides you around it.
 
 ### Trees grow back
 
