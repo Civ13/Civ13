@@ -13,6 +13,22 @@ frame, copper windings and commutator, brass brushes and terminal posts) and
 the electric motor (blue-grey ribbed barrel on feet with a conduit box). The
 last three each have a still state and a four-frame `_on` state.
 
+The mill-era factory parts come last. `shaft_belt_drive` is a timber-framed
+gear box strapped with wrought iron: a cog wheel on the shaft side meshes with
+a peg wheel on a wide wooden drum wrapped in canvas, which drives the belts
+(`shaft_belt_drive_on` turns it in four frames). `canvas_belt` is the
+conveyor: sailcloth stretched over wooden rollers between two timber rails.
+It has four directions and four frames at once, the stitched seams always
+travelling toward the facing direction, and it lies flat so people and items
+read on top of it. `bucket_elevator` is an upright timber leg with iron
+buckets on a canvas belt showing through an opening; its intake hopper is on
+the facing side. `shaft_gauge_0` to `shaft_gauge_4` are the iron line shaft
+carrying a brass dial whose needle sweeps from rest (left) to full load
+(right, in the red); `shaft_gauge_stall` pins the needle past the red and
+raises a red flag. `geared_arm` is the feeder arm: an iron post on a toothed
+turntable with a wooden boom and iron claw pointing where it puts items;
+`geared_arm_on` swings it in two frames, back tile then front tile.
+
 Palette, outline and light (from the upper left) follow the prime movers in
 create_mechanical_power.py: the same seasoned timber, wrought iron, field
 stone and hemp rope. Shafts are kept low and thin so a person standing on the
@@ -62,6 +78,12 @@ GREEN = [(78, 124, 96, 255), (42, 82, 64, 255), (24, 50, 42, 255)]
 ENAMEL = [(164, 184, 210, 255), (122, 144, 176, 255), (84, 106, 142, 255), (56, 74, 106, 255), (36, 48, 74, 255)]
 # brush sparks: warm and cold
 SPARK = [(255, 244, 170, 255), (176, 222, 255, 255)]
+# sailcloth: highlight, mid, shade, seam
+CANVAS = [(234, 224, 198, 255), (208, 196, 166, 255), (170, 156, 126, 255), (124, 110, 86, 255)]
+# enamelled dial face: light, shade
+FACE = [(240, 236, 220, 255), (204, 198, 178, 255)]
+# the red zone of a dial and the stall flag: bright, shade
+RED = [(216, 60, 46, 255), (150, 34, 32, 255)]
 
 # BYOND direction order inside a 4-dir state; True = the shaft runs down the tile
 DIRS4 = (True, True, False, False)       # south, north, east, west
@@ -229,8 +251,9 @@ def line_shaft(vert):
     return f
 
 
-def line_shaft_iron(vert):
-    """The iron shaft in a plummer block bolted to a stone footing."""
+def line_shaft_iron(vert, extra=None):
+    """The iron shaft in a plummer block bolted to a stone footing. `extra`
+    draws more onto the frame before the outline goes round it."""
     f = Frame()
     if vert:
         # footing: top face and front face
@@ -253,6 +276,8 @@ def line_shaft_iron(vert):
         f.vline(19, 13, 17, IRON[2])
         f.pts(GREASE, (14, 13), (15, 13), (12, 15), (20, 15))
         f.pts(IRON[2], (16, 15), (17, 15))       # the oil hole
+        if extra:
+            extra(f)
         f.outline()
         f.shadow(19, 0, 20, 31)
         f.shadow(10, 23, 23, 23)
@@ -280,6 +305,8 @@ def line_shaft_iron(vert):
         f.rect(14, 19, 17, 21, IRON[2])
         f.pts(GREASE, (14, 19), (15, 19))
         f.pts(IRON[0], (16, 19), (14, 20))
+        if extra:
+            extra(f)
         f.outline()
         f.shadow(0, 26, 31, 27)
         f.shadow(10, 30, 22, 30)
@@ -788,14 +815,389 @@ def electric_motor(step=0):
     return f
 
 
+# ------------------------------------------------------- shaft belt drive
+
+def shaft_belt_drive(step=0):
+    """A low timber frame strapped with wrought iron. On the left the cog
+    wheel on the line-shaft side, seen face-on; it meshes with a peg wheel on
+    the end of a wide stave-built drum lying across the frame, iron-hooped and
+    wrapped with the canvas it drives."""
+    f = Frame()
+    f.rect(5, 11, 26, 27, PIT)
+    cog_wheel(f, 9, 19, 6, 12, spokes=4, phase=45 + step * 22.5)
+    # the drum: staves turning toward the viewer, lit on top
+    for y in range(12, 27):
+        seam = (y - step) % 4 == 0
+        tone = 1 if y < 16 else 2 if y < 22 else 3
+        f.hline(18, 26, y, TIMBER[4] if seam else TIMBER[tone])
+        cv = 0 if y < 15 else 1 if y < 22 else 2
+        f.hline(20, 24, y, CANVAS[3] if seam else CANVAS[cv])
+        f.put(20, y, CANVAS[3] if seam else CANVAS[min(2, cv + 1)])
+        hoop = IRON[0] if y < 16 else IRON[1] if y < 22 else IRON[2]
+        f.put(18, y, hoop)
+        f.put(26, y, hoop)
+    f.hline(18, 26, 12, TIMBER[0])
+    f.hline(20, 24, 12, CANVAS[0])
+    f.pts(GREASE, (18, 12), (26, 12))
+    # the peg wheel on the drum end, edge-on, its pegs in the cog's teeth
+    for y in range(13, 26):
+        f.put(17, y, TIMBER[1] if y < 17 else TIMBER[2] if y < 22 else TIMBER[3])
+        if (y - step) % 2 == 0:
+            f.put(16, y, TIMBER[0] if y < 19 else TIMBER[1])
+    # frame: sill, posts, head beam
+    f.rect(1, 28, 30, 30, TIMBER[3])
+    f.hline(1, 30, 28, TIMBER[1])
+    f.hline(1, 30, 30, TIMBER[4])
+    for x0 in (2, 27):
+        f.rect(x0, 11, x0 + 2, 27, TIMBER[2])
+        f.vline(x0, 11, 27, TIMBER[1])
+        f.vline(x0 + 2, 11, 27, TIMBER[3])
+    f.rect(1, 7, 30, 10, TIMBER[2])
+    f.hline(1, 30, 7, TIMBER[0])
+    f.hline(1, 30, 10, TIMBER[4])
+    for x in range(2, 30):
+        if grain(x // 3, 8, 4) == 0:
+            f.put(x, 8, TIMBER[3])
+    # wrought-iron straps over the joints, and the drum's journal boxes
+    for x0 in (1, 28):
+        f.rect(x0, 7, x0 + 2, 10, IRON[1])
+        f.hline(x0, x0 + 2, 7, IRON[0])
+        f.hline(x0, x0 + 2, 10, IRON[2])
+        f.put(x0 + 1, 8, GREASE)
+        f.rect(x0, 28, x0 + 2, 30, IRON[1])
+        f.hline(x0, x0 + 2, 28, IRON[0])
+        f.hline(x0, x0 + 2, 30, IRON[2])
+    f.rect(27, 18, 29, 20, IRON[1])
+    f.hline(27, 29, 18, IRON[0])
+    f.put(28, 19, GREASE)
+    f.outline()
+    f.shadow(2, 31, 30, 31)
+    return f
+
+
+# ------------------------------------------------------------ canvas belt
+
+# facing order inside a 4-dir state, as (runs down the tile, travel sign)
+FACING = ((True, 1), (True, -1), (False, 1), (False, -1))    # south, north, east, west
+
+
+def canvas_belt(d, step=0):
+    """Sailcloth over wooden rollers between two timber rails, lying flat and
+    reaching both tile edges along its run. The rollers show as lit ridges
+    with their iron journals on the rails; the stitched seams, bowed toward
+    the way the cloth travels, move 2px a frame."""
+    vert, sgn = FACING[d]
+    f = Frame()
+    put = axis(f, vert)
+    for a in range(32):
+        roller = a % 8 == 3
+        # rails
+        put(a, 4, TIMBER[1] if grain(a // 3, 1, 11) < 3 else TIMBER[0])
+        put(a, 5, TIMBER[2])
+        put(a, 6, TIMBER[3])
+        put(a, 25, TIMBER[1] if grain(a // 3, 2, 13) else TIMBER[0])
+        put(a, 26, TIMBER[2])
+        put(a, 27, TIMBER[3] if vert else TIMBER[4])
+        if roller:
+            put(a, 5, IRON[0])
+            put(a, 26, IRON[0])
+        elif a % 8 == 4:
+            put(a, 5, IRON[2])
+            put(a, 26, IRON[2])
+        # cloth
+        for t in range(7, 25):
+            c = CANVAS[1]
+            if roller and 8 <= t <= 23:
+                c = CANVAS[0]
+            if t == 7 or t == 24:
+                c = CANVAS[2]
+            bow = 1 if 12 <= t <= 19 else 0
+            if (a - sgn * (2 * step + bow)) % 8 == 0 and 8 <= t <= 23:
+                c = CANVAS[3] if t % 2 else CANVAS[2]
+            put(a, t, c)
+    return f.outline()
+
+
+# -------------------------------------------------------- bucket elevator
+
+def bucket_elevator(d):
+    """An upright boarded timber leg, iron-banded, running off the top of the
+    tile to the floor above. An opening shows the canvas belt and its iron
+    buckets of grain. The intake hopper is on the facing side: in front
+    (south), behind (north), or out to the right or left."""
+    f = Frame()
+    x0 = (9, 9, 6, 12)[d]
+    x1 = x0 + 13
+    if d == 1:
+        # the hopper behind, its flared mouth showing either side of the leg
+        f.hline(x0 - 5, x1 + 5, 14, TIMBER[0])
+        f.hline(x0 - 4, x1 + 4, 15, PIT)
+        f.pts(ROPE[0], (x0 - 3, 15), (x1 + 2, 15))
+        f.pts(TIMBER[1], (x0 - 5, 15), (x1 + 5, 15))
+        for y in range(16, 24):
+            e = 5 - (y - 16) * 5 // 8
+            f.hline(x0 - e, x1 + e, y, TIMBER[2])
+            f.put(x0 - e, y, TIMBER[1])
+            f.put(x1 + e, y, TIMBER[3])
+    # the leg: upright boards
+    for x in range(x0, x1 + 1):
+        for y in range(2, 29):
+            c = TIMBER[2]
+            if (x - x0) % 5 == 4 or grain(x, y // 4, 17) == 0:
+                c = TIMBER[3]
+            if x == x0:
+                c = TIMBER[1]
+            elif x == x1:
+                c = TIMBER[4]
+            f.put(x, y, c)
+    for y in (6, 23):
+        f.hline(x0, x1, y, IRON[1])
+        f.put(x0, y, IRON[0])
+        f.put(x0 + 1, y, GREASE)
+        f.put(x1, y, IRON[2])
+    # the head: a boarded cap, cut by the tile edge
+    f.rect(x0 - 1, 0, x1 + 1, 2, TIMBER[1])
+    f.hline(x0 - 1, x1 + 1, 0, TIMBER[0])
+    f.hline(x0 - 1, x1 + 1, 2, TIMBER[3])
+    f.hline(x0, x1, 3, TIMBER[4])
+    # the opening, with belt and buckets
+    f.rect(x0 + 3, 8, x1 - 3, 20, PIT)
+    f.hline(x0 + 2, x1 - 2, 21, TIMBER[1])
+    for y in range(8, 21):
+        f.put(x0 + 5, y, CANVAS[1])
+        f.hline(x0 + 6, x0 + 7, y, CANVAS[1] if y % 4 else CANVAS[2])
+        f.put(x0 + 8, y, CANVAS[2])
+    for y in (9, 13, 17):
+        f.hline(x0 + 4, x0 + 9, y, IRON[2])
+        f.pts(IRON[0], (x0 + 4, y), (x0 + 9, y))
+        f.pts(ROPE[0], (x0 + 6, y), (x0 + 7, y))
+        f.put(x0 + 5, y, ROPE[1])
+        f.hline(x0 + 4, x0 + 9, y + 1, IRON[1])
+        f.put(x0 + 4, y + 1, IRON[0])
+        f.put(x0 + 5, y + 1, GREASE)
+        f.hline(x0 + 5, x0 + 8, y + 2, IRON[1])
+        f.put(x0 + 8, y + 2, IRON[2])
+    # sill
+    f.rect(x0 - 1, 28, x1 + 1, 29, TIMBER[3])
+    f.hline(x0 - 1, x1 + 1, 28, TIMBER[1])
+    f.hline(x0 - 1, x1 + 1, 29, TIMBER[4])
+    if d == 0:
+        # hopper in front: open mouth, then the boarded front tapering down
+        f.hline(x0 - 3, x1 + 3, 21, TIMBER[0])
+        f.hline(x0 - 2, x1 + 2, 22, PIT)
+        f.hline(x0 - 2, x1 + 2, 23, PIT)
+        for x in range(x0, x1 + 1):
+            if grain(x, 3, 21) < 6:
+                f.put(x, 23, ROPE[1] if grain(x, 5, 23) < 5 else ROPE[0])
+        f.pts(TIMBER[1], (x0 - 3, 22), (x0 - 3, 23))
+        f.pts(TIMBER[3], (x1 + 3, 22), (x1 + 3, 23))
+        for y in range(24, 30):
+            e = 3 - (y - 24) * 2 // 3
+            f.hline(x0 - e, x1 + e, y, TIMBER[2] if y < 28 else TIMBER[3])
+            for x in range(x0 - e, x1 + e + 1):
+                if (x - x0) % 4 == 2:
+                    f.put(x, y, TIMBER[3])
+            f.put(x0 - e, y, TIMBER[1])
+            f.put(x1 + e, y, TIMBER[4])
+        f.hline(x0 - 3, x1 + 3, 24, TIMBER[1])
+    elif d >= 2:
+        # hopper to the side: an open box whose floor slopes into the leg
+        for i in range(9):
+            x = x1 + 1 + i if d == 2 else x0 - 1 - i
+            bottom = 28 - i * 5 // 8
+            f.vline(x, 20, bottom, TIMBER[2] if i % 3 else TIMBER[3])
+            f.put(x, 18, TIMBER[0])
+            f.put(x, 19, PIT if 0 < i < 8 else TIMBER[1])
+            if 0 < i < 8 and grain(i, d, 29) < 6:
+                f.put(x, 19, ROPE[0])
+            f.put(x, 20, TIMBER[1])
+            f.put(x, bottom, TIMBER[4])
+        xe = x1 + 9 if d == 2 else x0 - 9
+        f.vline(xe, 19, 23, TIMBER[3] if d == 2 else TIMBER[1])
+    f.outline()
+    f.shadow(x0 - 2, 31, x1 + 3, 31)
+    return f
+
+
+# ------------------------------------------------------------ shaft gauge
+
+# needle tips from rest to full load, relative to the dial centre
+NEEDLE = ((-3, 0), (-2, -2), (0, -3), (2, -2), (3, 0))
+
+
+def dial(f, cx, cy, level, stall=False):
+    """A brass-cased dial, 9px across: enamel face, a red zone at the right
+    of the scale, a dark needle on its pivot. A stalled shaft pins the needle
+    past the red and throws up a red flag."""
+    for dy in range(-4, 5):
+        for dx in range(-4, 5):
+            d2 = dx * dx + dy * dy
+            if d2 > 17:
+                continue
+            if d2 >= 10:
+                c = BRASS[0] if dx + dy < -1 else BRASS[2] if dx + dy > 2 else BRASS[1]
+            else:
+                c = FACE[0] if dy <= 0 else FACE[1]
+            f.put(cx + dx, cy + dy, c)
+    f.pts(RED[0], (cx + 1, cy - 2), (cx + 2, cy - 2), (cx + 2, cy - 1))
+    f.pts(RED[1], (cx + 2, cy), (cx + 3, cy))
+    f.pts(CAST[1], (cx - 2, cy - 1), (cx - 1, cy - 2))        # scale ticks
+    if stall:
+        f.pts(RED[0], (cx + 1, cy - 1), (cx + 2, cy), (cx + 3, cy), (cx + 1, cy + 1))
+        f.pts(CAST[3], (cx + 1, cy), (cx + 2, cy + 1))
+        f.vline(cx + 2, cy - 8, cy - 5, IRON[1])
+        f.rect(cx + 3, cy - 8, cx + 5, cy - 6, RED[0])
+        f.hline(cx + 3, cx + 5, cy - 6, RED[1])
+    else:
+        tx, ty = NEEDLE[level]
+        f.line(cx, cy, cx + tx, cy + ty, CAST[3])
+    f.put(cx, cy, CAST[3])
+
+
+def shaft_gauge(vert, level, stall=False):
+    """The iron line shaft with a dial gauge: beside the bearing on an iron
+    post when the shaft runs down the tile, standing on the bearing cap when
+    it runs across."""
+    def extra(f):
+        if vert:
+            f.rect(23, 21, 27, 22, IRON[1])                  # foot
+            f.hline(23, 27, 21, IRON[0])
+            f.hline(24, 27, 22, IRON[2])
+            f.vline(25, 14, 20, IRON[1])                     # post
+            f.vline(24, 14, 20, IRON[0])
+            f.hline(22, 23, 15, IRON[1])                     # take-off from the bearing
+            f.put(22, 15, GREASE)
+            dial(f, 25, 9, level, stall)
+        else:
+            f.rect(15, 14, 16, 15, IRON[1])
+            f.vline(15, 14, 15, IRON[0])
+            dial(f, 16, 9, level, stall)
+    return line_shaft_iron(vert, extra)
+
+
+# ------------------------------------------------------------- geared arm
+
+def geared_arm(d, back=False, phase=0, low=False):
+    """A feeder arm: timber sole, a toothed iron turntable with its driving
+    pinion, an iron post, and a wooden boom with an iron claw at the tip and
+    a counterweight at the heel. The boom points toward facing `d`, or the
+    other way with `back`; `low` drops the claw onto the load."""
+    f = Frame()
+    e = (d ^ 1) if back else d                   # where the boom points
+    # sole
+    f.rect(7, 25, 24, 28, TIMBER[3])
+    f.hline(7, 24, 25, TIMBER[1])
+    f.hline(7, 24, 28, TIMBER[4])
+    f.pts(TIMBER[4], (9, 26), (22, 26))
+    # turntable: an iron disc seen from above, teeth round its edge
+    for x in range(8, 25):
+        col = [y for y in range(18, 27)
+               if ((x - 16) / 8.5) ** 2 + ((y - 22) / 3.6) ** 2 <= 1]
+        for y in col:
+            c = CAST[1]
+            if y == col[0]:
+                c = CAST[0]
+            elif y == col[-1] - 1:
+                c = CAST[2]
+            elif (x + y) < 34 and y < 22:
+                c = CAST[0] if (x + 2 * y) % 5 == 0 else CAST[1]
+            f.put(x, y, c)
+        f.put(x, col[-1], CAST[3] if (x + phase) % 3 == 0 else IRON[0])
+    # the pinion that turns it
+    f.rect(25, 20, 27, 22, IRON[1])
+    f.hline(25, 27, 20, IRON[0])
+    f.hline(25, 27, 22, IRON[2])
+    f.put(26, 21, GREASE)
+    f.pts(IRON[2] if phase else IRON[0], (25, 23), (27, 23))
+    f.put(26, 23, IRON[0] if phase else IRON[2])
+    # post and its collar
+    f.vline(15, 11, 21, IRON[0])
+    f.vline(16, 11, 21, IRON[1])
+    f.vline(17, 11, 21, IRON[2])
+    f.hline(14, 18, 21, IRON[1])
+    f.put(14, 21, IRON[0])
+    f.put(18, 21, IRON[2])
+    drop = 2 if low else 0
+    if e >= 2:
+        m = (lambda x: x) if e == 2 else (lambda x: 32 - x)
+        for x in range(17, 30):
+            y = 9 - (x - 17) // 6
+            f.put(m(x), y, TIMBER[0] if grain(x // 2, 3, 31) < 4 else TIMBER[1])
+            f.put(m(x), y + 1, TIMBER[3])
+        f.rect(min(m(29), m(30)), 7, max(m(29), m(30)), 8, IRON[1])     # tip band
+        f.put(m(29), 7, IRON[0])
+        f.put(m(30), 7, IRON[0])
+        # chain and claw
+        f.vline(m(29), 9, 10 + drop, IRON[2])
+        cy = 11 + drop
+        f.hline(m(29) - 1, m(29) + 1, cy, IRON[1])
+        f.put(m(29) - 1, cy, IRON[0])
+        f.pts(IRON[0], (m(29) - 1, cy + 1))
+        f.pts(IRON[2], (m(29) + 1, cy + 1))
+        # heel and counterweight
+        for x in range(11, 15):
+            f.put(m(x), 10, TIMBER[1])
+            f.put(m(x), 11, TIMBER[3])
+        f.rect(min(m(8), m(10)), 9, max(m(8), m(10)), 12, IRON[1])
+        f.hline(min(m(8), m(10)), max(m(8), m(10)), 9, IRON[0])
+        f.hline(min(m(8), m(10)), max(m(8), m(10)), 12, IRON[2])
+    elif e == 0:
+        # boom toward the viewer, over the post and the turntable
+        f.rect(14, 2, 18, 4, IRON[1])
+        f.hline(14, 18, 2, IRON[0])
+        f.hline(14, 18, 4, IRON[2])
+        for y in range(5, 28):
+            f.put(15, y, TIMBER[0] if grain(y // 2, 4, 33) < 4 else TIMBER[1])
+            f.put(16, y, TIMBER[2])
+            f.put(17, y, TIMBER[3])
+        f.rect(15, 27, 17, 28, IRON[1])
+        f.hline(15, 17, 27, IRON[0])
+        cy = 29 + drop // 2
+        f.hline(14, 18, cy, IRON[1])
+        f.pts(IRON[0], (14, cy), (14, cy + 1))
+        f.pts(IRON[2], (18, cy + 1))
+    else:
+        # boom away from the viewer; heel and counterweight in front of the post
+        f.rect(15, 0, 17, 1, IRON[1])
+        f.hline(15, 17, 0, IRON[0])
+        f.pts(IRON[0], (13, 0 + drop // 2), (13, 1 + drop // 2))
+        f.pts(IRON[2], (19, 0 + drop // 2), (19, 1 + drop // 2))
+        f.put(14, drop // 2, IRON[1])
+        f.put(18, drop // 2, IRON[1])
+        for y in range(2, 15):
+            f.put(15, y, TIMBER[0] if grain(y // 2, 5, 35) < 4 else TIMBER[1])
+            f.put(16, y, TIMBER[2])
+            f.put(17, y, TIMBER[3])
+        f.rect(14, 15, 18, 17, IRON[1])
+        f.hline(14, 18, 15, IRON[0])
+        f.hline(14, 18, 17, IRON[2])
+    # the pivot head the boom swings on
+    f.rect(14, 8, 18, 11, IRON[1])
+    f.hline(14, 18, 8, IRON[0])
+    f.vline(14, 8, 11, IRON[0])
+    f.hline(15, 18, 11, IRON[2])
+    f.vline(18, 9, 11, IRON[2])
+    f.put(16, 9, GREASE)
+    f.put(16, 10, IRON[2])
+    f.outline()
+    f.shadow(8, 30, 26, 30)
+    return f
+
+
 # states that play as an animation: ticks per frame
-DELAY = {'belt_pulley_on': 2, 'dynamo_on': 1, 'electric_motor_on': 1}
+DELAY = {'belt_pulley_on': 2, 'dynamo_on': 1, 'electric_motor_on': 1,
+         'shaft_belt_drive_on': 2, 'canvas_belt': 2, 'geared_arm_on': 6}
+# animated states with more than one direction. Their frame list is in DMI
+# order: every direction (south, north, east, west) of the first frame, then
+# every direction of the second, and so on.
+ANIM_DIRS = {'canvas_belt': 4, 'geared_arm_on': 4}
 
 
 def states():
-    """{state: frames}. A state named in DELAY is one direction and its list
-    is the animation; any other list is the directions of a still state."""
-    return {
+    """{state: frames}. A state named in DELAY is an animation, of one
+    direction unless ANIM_DIRS says otherwise; any other list is the
+    directions of a still state."""
+    st = {
         'line_shaft': [line_shaft(v) for v in DIRS4],
         'line_shaft_iron': [line_shaft_iron(v) for v in DIRS4],
         'gear_box': [gear_box()],
@@ -810,6 +1212,17 @@ def states():
         'electric_motor': [electric_motor()],
         'electric_motor_on': [electric_motor(i) for i in range(4)],
     }
+    st['shaft_belt_drive'] = [shaft_belt_drive()]
+    st['shaft_belt_drive_on'] = [shaft_belt_drive(i) for i in range(4)]
+    st['canvas_belt'] = [canvas_belt(d, i) for i in range(4) for d in range(4)]
+    st['bucket_elevator'] = [bucket_elevator(d) for d in range(4)]
+    for level in range(5):
+        st['shaft_gauge_%d' % level] = [shaft_gauge(v, level) for v in DIRS4]
+    st['shaft_gauge_stall'] = [shaft_gauge(v, 4, True) for v in DIRS4]
+    st['geared_arm'] = [geared_arm(d) for d in range(4)]
+    st['geared_arm_on'] = ([geared_arm(d, True, 0, True) for d in range(4)]
+                           + [geared_arm(d, False, 1, True) for d in range(4)])
+    return st
 
 
 def build_sheet(st):
@@ -820,8 +1233,11 @@ def build_sheet(st):
     text = '# BEGIN DMI\nversion = 4.0\n\twidth = 32\n\theight = 32\n'
     for name, group in st.items():
         if name in DELAY:
-            text += 'state = "%s"\n\tdirs = 1\n\tframes = %d\n' % (name, len(group))
-            text += '\tdelay = %s\n' % ','.join([str(DELAY[name])] * len(group))
+            dirs = ANIM_DIRS.get(name, 1)
+            count = len(group) // dirs
+            assert count * dirs == len(group), name
+            text += 'state = "%s"\n\tdirs = %d\n\tframes = %d\n' % (name, dirs, count)
+            text += '\tdelay = %s\n' % ','.join([str(DELAY[name])] * count)
         else:
             text += 'state = "%s"\n\tdirs = %d\n\tframes = 1\n' % (name, len(group))
     text += '# END DMI\n'
@@ -845,25 +1261,25 @@ def check(path, st):
     print('%s matches the generator' % path)
 
 
-def preview(path, st, scale=4):
+def preview(path, st, scale=4, wrap=16):
     """Every state at 4x on grass, a row per direction (south, north, east,
-    west) or per animation frame, a true-size row beneath, then two shafts
-    side by side each way to show the tile joins."""
+    west) or per animation frame; a state that is both gets a column per
+    frame with its directions down it. A true-size tile sits beneath each
+    column. The columns wrap into bands, then come the tile joins: shafts
+    side by side each way, the gauge in a shaft run, and belts in a run."""
     grass = (94, 132, 62, 255)
     pad = 6
     cell = 32 * scale
-    rows = max(len(group) for group in st.values())
-    join_y = pad + rows * (cell + pad) + 32 + pad
-    sheet = Image.new('RGBA', (pad + len(st) * (cell + pad), join_y + cell * 2 + pad), grass)
-    for i, group in enumerate(st.values()):
-        x = pad + i * (cell + pad)
-        for j, fr in enumerate(group):
-            tile = Image.new('RGBA', (32, 32), grass)
-            tile.alpha_composite(fr.image())
-            sheet.paste(tile.resize((cell, cell), Image.NEAREST), (x, pad + j * (cell + pad)))
-        tile = Image.new('RGBA', (32, 32), grass)
-        tile.alpha_composite(group[-1].image())
-        sheet.paste(tile, (x + (cell - 32) // 2, pad + rows * (cell + pad)))
+    cols = []                                   # each column: a list of frames
+    for name, group in st.items():
+        dirs = ANIM_DIRS.get(name, 1) if name in DELAY else 1
+        if dirs > 1:
+            cols += [group[i:i + dirs] for i in range(0, len(group), dirs)]
+        else:
+            cols.append(group)
+    bands = [cols[i:i + wrap] for i in range(0, len(cols), wrap)]
+    heights = [max(len(c) for c in band) * (cell + pad) + 32 + pad for band in bands]
+    join_y = pad + sum(heights)
     # joins: line shaft into clutch across, iron shaft into iron shaft down
     pairs = (
         (st['line_shaft'][2], st['clutch'][2], (1, 0)),
@@ -872,7 +1288,27 @@ def preview(path, st, scale=4):
         (st['line_shaft_iron'][0], st['line_shaft_iron'][1], (0, 1)),
         (st['line_shaft_iron'][2], st['line_shaft_steel'][3], (1, 0)),
         (st['line_shaft_steel'][0], st['line_shaft_steel'][1], (0, 1)),
+        (st['line_shaft_iron'][2], st['shaft_gauge_2'][2], (1, 0)),
+        (st['shaft_gauge_stall'][0], st['line_shaft_iron'][0], (0, 1)),
+        (st['canvas_belt'][2], st['canvas_belt'][2], (1, 0)),
+        (st['canvas_belt'][0], st['canvas_belt'][0], (0, 1)),
+        (st['geared_arm'][2], st['canvas_belt'][2], (1, 0)),
+        (st['canvas_belt'][0], st['bucket_elevator'][1], (0, 1)),
     )
+    join_w = pad + sum(cell * (1 + dx) + pad for _, _, (dx, _) in pairs)
+    sheet = Image.new('RGBA', (max(pad + wrap * (cell + pad), join_w), join_y + cell * 2 + pad), grass)
+    y0 = pad
+    for band, height in zip(bands, heights):
+        for i, col in enumerate(band):
+            x = pad + i * (cell + pad)
+            for j, fr in enumerate(col):
+                tile = Image.new('RGBA', (32, 32), grass)
+                tile.alpha_composite(fr.image())
+                sheet.paste(tile.resize((cell, cell), Image.NEAREST), (x, y0 + j * (cell + pad)))
+            tile = Image.new('RGBA', (32, 32), grass)
+            tile.alpha_composite(col[0 if len(col) == 4 else -1].image())
+            sheet.paste(tile, (x + (cell - 32) // 2, y0 + height - 32 - pad))
+        y0 += height
     x = pad
     for a, b, (dx, dy) in pairs:
         strip = Image.new('RGBA', (32 * (1 + dx), 32 * (1 + dy)), grass)

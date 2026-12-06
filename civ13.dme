@@ -1076,6 +1076,7 @@
 #include "code\modules\1713\composite_armour.dm"
 #include "code\modules\1713\factory_ports.dm"
 #include "code\modules\1713\factory_routing.dm"
+#include "code\modules\1713\factory_shaft.dm"
 #include "code\modules\1713\barbwire.dm"
 #include "code\modules\1713\balloon_alerts.dm"
 #include "code\modules\1713\battlereport_variables.dm"
