@@ -967,6 +967,15 @@ jobs:
           /usr/bin/python3 -B -m unittest discover -s tests/train_platforms -v
           /usr/bin/python3 tests/train_platforms/run.py --byond-bin "$PWD/BYOND/byond/bin" --evidence-dir "$RUNNER_TEMP/train-platforms"
 
+      - name: Verify tally-stick credit pays, honours once and survives a save
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/faction_credit')
+        shell: bash
+        run: |
+          source "$PWD/BYOND/byond/bin/byondsetup"
+          command -v strace >/dev/null || sudo apt-get install -y --no-install-recommends strace
+          /usr/bin/python3 -B tests/faction_credit/test_sources.py
+          /usr/bin/python3 -B tests/faction_credit/run.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/faction-credit"
+
       - name: Verify a newcomer can join and work from a town notice board
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/notice_boards')
         shell: bash

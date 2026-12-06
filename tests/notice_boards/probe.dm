@@ -181,6 +181,16 @@ var/list/town_fixture_failures = list()
 	town_fixture_check(findtext(town_fixture_text(town_fixture_section(sections, "Notices")), "New - Flint"), "the leader sees the newcomer's note as new")
 	town_fixture_check(findtext(town_fixture_text(sections), "Pin to Start Here"), "the leader gets the officer buttons")
 
+	// The leader travels to another land: the seat is held for their house.
+	map.custom_civs["Eagles"][4] = null
+	var/list/office = map.office_record("Eagles")
+	office["away_leader"] = list(faction_house_key(leader), recruitment_now())
+	var/list/rulers = B.noticeboard_rulers()
+	town_fixture_check(rulers.len && rulers[1] == "Leader away; seat held for their house", "an away leader's held seat does not read as vacant")
+	office -= "away_leader"
+	town_fixture_check(B.noticeboard_rulers()[1] == "Leader: vacant", "an empty seat with no hold reads as vacant")
+	map.custom_civs["Eagles"][4] = leader
+
 	map_storage.clear_bookkeeping()
 	map_storage.saving_z = 1
 	var/savefile/F = new("town.sav")

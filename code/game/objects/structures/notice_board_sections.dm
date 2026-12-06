@@ -146,7 +146,12 @@
 /obj/structure/noticeboard/proc/noticeboard_rulers()
 	var/list/lines = list()
 	var/mob/living/human/L = office_leader_mob(work_order_faction)
-	lines += "Leader: [L ? L.real_name : "vacant"]"
+	if (L)
+		lines += "Leader: [L.real_name]"
+	else if (map.faction_seat_blocks_claim(work_order_faction, null)) // faction_seat_hold.dm
+		lines += "Leader away; seat held for their house"
+	else
+		lines += "Leader: vacant"
 	var/list/R = map.office_record(work_order_faction)
 	for (var/office in R["offices"])
 		var/list/row = map.office_holder_row(work_order_faction, office)

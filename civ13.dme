@@ -895,6 +895,7 @@
 #include "code\game\objects\structures\notice_board_sections.dm"
 #include "code\game\objects\structures\notice_board_sections_view.dm"
 #include "code\game\objects\structures\faction_work_orders.dm"
+#include "code\game\objects\structures\faction_credit.dm"
 #include "code\game\objects\structures\research_work_catalog.dm"
 #include "code\game\objects\structures\optable.dm"
 #include "code\game\objects\structures\pedal_airship.dm"

@@ -227,11 +227,15 @@
 		..()
 
 /obj/structure/noticeboard/ui_actions(ui_key)
-	return list("read", "remove", "cover", "mark_start", "mark_members", "work_designate", "work_post", "work_research_post", "work_deliver", "work_cancel", "work_collect")
+	return list("read", "remove", "cover", "mark_start", "mark_members", "work_designate", "work_post", "work_research_post", "work_deliver", "work_cancel", "work_collect", "credit_price", "credit_redeem")
 
 /obj/structure/noticeboard/ui_action_fields(ui_key, action)
 	if (action == "work_post" || action == "work_research_post")
 		return list("commodity", "quantity", "denomination", "pay", "priority")
+	if (action == "credit_price")
+		return list("commodity", "price")
+	if (action == "credit_redeem")
+		return list("commodity", "quantity")
 	return ..()
 
 /obj/structure/noticeboard/ui_act(action, list/params, mob/user, datum/nanoui/ui)
@@ -242,6 +246,20 @@
 			var/obj/item/I = locate(params["value"]) in src
 			if (!noticeboard_mark(H, I, action == "mark_start" ? "start" : "members"))
 				to_chat(user, SPAN_WARNING("Only the faction's officers, at the board, can mark its notices."))
+			return TRUE
+		if ("credit_price") // faction_credit.dm
+			succeeded = credit_set_price(H, params["commodity"], text2num("[params["price"]]"))
+		if ("credit_redeem")
+			var/obj/item/tally_stick/T = istype(H?.get_active_hand(), /obj/item/tally_stick) ? H.get_active_hand() : H?.get_inactive_hand()
+			var/refusal = credit_refusal(T)
+			if (refusal)
+				to_chat(user, SPAN_WARNING(refusal))
+				return TRUE
+			var/count = credit_redeem(H, T, params["commodity"], text2num("[params["quantity"]]"))
+			if (count)
+				to_chat(H, SPAN_NOTICE("You hand in the tally stick for [count] unit(s)."))
+				return TRUE
+			to_chat(user, SPAN_WARNING("The board can't honour that: check the price, the credits on your stick and the goods it holds."))
 			return TRUE
 		if ("work_designate")
 			succeeded = work_orders_designate(H)
@@ -263,7 +281,7 @@
 					I = H.get_inactive_hand()
 				var/count = work_orders_deliver(H, id, I)
 				if (count)
-					to_chat(H, SPAN_NOTICE("You delivered [count] unit(s) and received your coins."))
+					to_chat(H, SPAN_NOTICE("You delivered [count] unit(s) and were paid."))
 					succeeded = TRUE
 		if ("work_cancel")
 			succeeded = work_orders_cancel(H, text2num("[params["value"]]"))
