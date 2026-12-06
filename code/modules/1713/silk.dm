@@ -132,6 +132,9 @@
 	H.visible_message(SPAN_NOTICE("[H] softens cocoons in hot water and unwinds them."), SPAN_NOTICE("You soften the cocoons in the hot water and find the end of each thread."))
 	if (!silk_reel_wait(H) || persistence_save_in_progress || QDELETED(src) || QDELETED(RG) || !RG.reagents || !RG.reagents.has_reagent("water", SILK_REEL_WATER))
 		return FALSE
+	if (!RG.is_hot())
+		to_chat(H, SPAN_WARNING("The water cooled before you finished. Reheat \the [RG] and try again."))
+		return FALSE
 	var/reeled = min(amount, SILK_REEL_BATCH)
 	if (reeled <= 0)
 		return FALSE
