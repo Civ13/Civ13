@@ -77,3 +77,51 @@
 	E.currentpower = 0
 	E.update_icon()
 	return FALSE
+
+// ---- Range left (shared by instruments and the autopilot) ----
+
+/// Returns the units of the best accepted fuel in the engine's tank, or 0.
+/obj/structure/vehicleparts/axis/proc/fuel_left()
+	var/obj/structure/engine/internal/E = engine
+	if (!istype(E) || !E.fueltank || !E.fueltank.reagents)
+		return 0
+	. = 0
+	for (var/F in E.fuels)
+		. = max(., E.fueltank.reagents.get_reagent_amount(F))
+
+// What a tile costs on the ground in top gear: the road burn plus the idling
+// the engine does while it drives that tile.
+/// Returns the fuel a tile driven in top gear costs, idling included.
+/obj/structure/vehicleparts/axis/proc/drive_fuel_per_tile_total()
+	var/obj/structure/engine/internal/E = engine
+	if (!istype(E))
+		return 0
+	var/interval = gear_interval(speeds)
+	return drive_fuel_per_tile() + engine_fuel_per_second(E.fuelefficiency, ENGINE_IDLE_POWER_SHARE) * max(0, interval) / 10
+
+/// Returns about how many tiles the fuel left takes the vehicle on the ground in top gear.
+/obj/structure/vehicleparts/axis/proc/drive_range_tiles()
+	var/per_tile = drive_fuel_per_tile_total()
+	return per_tile > 0 ? round(fuel_left() / per_tile) : 0
+
+// A plane in the air: a tile of flight at the given height (cruise TRUE, low
+// FALSE, or null for the height she flies at now) and her current load and
+// pilot, at full throttle, with her engine's running for the time it takes.
+/// Returns the fuel a tile of flight costs at full throttle, in low flight or at cruise.
+/obj/structure/vehicleparts/axis/aircraft/proc/flight_fuel_per_tile(cruise = null)
+	var/obj/structure/engine/internal/E = engine
+	if (!istype(E))
+		return 0
+	if (isnull(cruise))
+		cruise = flight_state == AIRCRAFT_CRUISE
+	var/interval = aircraft_flight_interval(gear_interval(speeds), cruise, load_scale())
+	return aircraft_flight_tile_fuel(flight_fuel_efficiency(E), cruise, flight_fuel_node_scale(driver), load_scale()) + engine_fuel_per_second(E.fuelefficiency, ENGINE_IDLE_POWER_SHARE) * interval / 10
+
+/// Returns about how many tiles of flight the fuel left takes her, in low flight or at cruise (null: her height now).
+/obj/structure/vehicleparts/axis/aircraft/proc/flight_range_tiles(cruise = null)
+	var/per_tile = flight_fuel_per_tile(cruise)
+	return per_tile > 0 ? round(fuel_left() / per_tile) : 0
+
+/// Returns the fuel a flight of that many tiles needs, in low flight or at cruise (null: her height now).
+/obj/structure/vehicleparts/axis/aircraft/proc/flight_fuel_for_tiles(tiles, cruise = TRUE)
+	return max(0, tiles) * flight_fuel_per_tile(cruise)
