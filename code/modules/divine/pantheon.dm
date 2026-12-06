@@ -145,6 +145,9 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 		.["colour"] = row["colour"]
 	if (row["alerts"] in list("followers", "all"))
 		.["alerts"] = row["alerts"]
+	var/list/saints = divine_saints_clean(row["saints"]) // divine_saints.dm
+	if (saints)
+		.["saints"] = saints
 	var/list/look = divine_look_clean(row["look"]) // divine_avatar_look.dm
 	if (look)
 		.["look"] = look
@@ -610,7 +613,7 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 		bits += row["ethos"]
 		if (pantheon_god_asleep(key))
 			bits += "silent of late"
-		. += "<b>[divine_label_for(key)]</b>: [jointext(bits, ", ")]"
+		. += "<b>[divine_label_for(key)]</b>: [jointext(bits, ", ")][divine_saints_line(key)]" // divine_saints.dm
 	. = sortList(.)
 
 /obj/structure/altar/verb/learn_of_the_gods()

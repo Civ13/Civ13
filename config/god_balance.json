@@ -5,7 +5,8 @@
     "avatar": true,
     "trials": true,
     "holy_war": true,
-    "rites": true
+    "rites": true,
+    "saints": true
   },
   "sleep_days": 30,
   "log_max": 1000,
@@ -66,5 +67,6 @@
     "clear": 75,
     "cure": 60,
     "sicken": 150
-  }
+  },
+  "saints_max": 5
 }
