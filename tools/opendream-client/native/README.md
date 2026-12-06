@@ -555,9 +555,9 @@ Legacy OpenDream
 shortcuts retain their historical packaged endpoints; they are not native BYOND
 shortcuts. Local DreamDaemon verification still uses its genuine host receipt.
 
-## Mobile host access
+## Phone panel
 
-The optional [mobile LAN companion](../../../scripts/gaia-host/MOBILE.md) uses
-the Host tab's existing control backend. A configured `mobile_url` in `host.json`
-displays its HTTPS LAN address in the Host tab. This does not start a listener;
-certificate pairing, trusted HTTPS and explicit operator setup are required.
+The [phone panel](WebPanel/README.md) serves the Host tab's board and everyday
+actions to paired phones on the home network. It is off until `web-panel.json`
+exists; the launcher window then runs it and the Host tab's **Phone panel**
+button pairs and removes phones.

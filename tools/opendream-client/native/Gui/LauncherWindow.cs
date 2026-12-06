@@ -60,6 +60,8 @@ internal sealed partial class LauncherWindow : Form {
     // Opens the Host server tab when host.json configures it, else the read-only registered-instances view.
     private readonly LinkLabel manageLink = new() { Text = "Registered instances (read-only)", AutoSize = true, Enabled = false };
     private TabPage? hostPage;
+    // The phone control panel (WebPanel): started with the window when web-panel.json exists, managed in PhonePanelDialog.
+    private WebPanel.PanelHost? phonePanel;
     private RegionBoardView? hostBoard;
     // The plain-text status, as the launcher log records it when an action settles.
     private string hostStateText = "";
@@ -187,7 +189,7 @@ internal sealed partial class LauncherWindow : Form {
         if (renderTo == null) Shown += async (_, _) => await Startup();
         else Shown += async (_, _) => await RenderTabsTo(renderTo);
         FormClosing += async (_, e) => await StopBotBeforeClosing(e);
-        FormClosed += (_, _) => { manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
+        FormClosed += (_, _) => { phonePanel?.Dispose(); manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
         waitTimer.Tick += (_, _) => UpdatePendingWait();
     }
 
@@ -420,6 +422,12 @@ internal sealed partial class LauncherWindow : Form {
         var refresh = new Button { Text = "Check status", AutoSize = true, Margin = new Padding(0, 3, 6, 3) };
         refresh.Click += async (_, _) => await RefreshHostState();
         server.Controls.Add(refresh);
+        if (profile.Control != null) {
+            // The phone panel only reads the board, so its window is never held back by a running action.
+            var phone = new Button { Text = "Phone panel…", AutoSize = true, Margin = new Padding(0, 3, 6, 3), AccessibleName = "Phone panel" };
+            phone.Click += (_, _) => ShowPhonePanel(profile);
+            server.Controls.Add(phone);
+        }
         var details = new LinkLabel { Text = "Setup details", AutoSize = true, Margin = new Padding(8, 8, 0, 3) };
         details.LinkClicked += (_, _) => MessageBox.Show(this, SetupDetails(profile), "Host server setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
         server.Controls.Add(details);
@@ -433,6 +441,20 @@ internal sealed partial class LauncherWindow : Form {
         return page;
     }
 
+    // Pairing, paired phones and the firewall line for the phone panel. Opening it never starts the panel.
+    private void ShowPhonePanel(HostProfile profile) {
+        phonePanel ??= new WebPanel.PanelHost(root, profile, Console.Out);
+        using var dialog = new PhonePanelDialog(root, phonePanel, HostLine);
+        LauncherSkin.Show(dialog, this);
+    }
+
+    // Starts the phone panel with the window when it is set up (web-panel.json and server control). Never in a visual review.
+    private void StartPhonePanel(HostProfile profile) {
+        if (profile.Control == null || !WebPanel.PanelHost.Configured(root)) return;
+        phonePanel = new WebPanel.PanelHost(root, profile, Console.Out);
+        HostLine(phonePanel.Start() ? $"Phone panel on {phonePanel.Settings?.Origin}." : "Phone panel: " + (phonePanel.Problem ?? "not started."));
+    }
+
     // What host.json set up, kept out of the way of the status board.
     private static string SetupDetails(HostProfile profile) {
         var lines = new List<string> {
@@ -444,7 +466,6 @@ internal sealed partial class LauncherWindow : Form {
             "If the world above is one of its regions, it is shown and run as that region.");
         else lines.Add("Update before start: " + (profile.Update is { } update ? $"fast-forward to origin/{update.Branch} and rebuild" : "off"));
         lines.Add("Civilizationbot: " + (profile.Bot != null ? "started with the server if it is not running; see the Civilizationbot tab" : "not configured"));
-        if (profile.MobileUrl is { } mobile) lines.Add("Mobile LAN: " + mobile + " (paired certificate required; companion must be started separately)");
         return string.Join(Environment.NewLine + Environment.NewLine, lines);
     }
 
@@ -565,6 +586,7 @@ internal sealed partial class LauncherWindow : Form {
         catch (Exception e) when (e is InvalidDataException or JsonException or IOException) { Console.WriteLine("Local hosting disabled: " + e.Message); }
         if (host != null) {
             AddHostTabs(host);
+            StartPhonePanel(host);
             if (host.Control != null || host.Bot != null) _ = CheckAllUpdates();
         }
         presenceSettings = PresenceSettings.Load(root);

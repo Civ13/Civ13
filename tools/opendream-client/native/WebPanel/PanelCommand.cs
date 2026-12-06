@@ -4,7 +4,8 @@ namespace Civ13.Launcher.WebPanel;
 // Civ13.exe --web-panel --pair [--root <folder>]     open a 5 minute pairing code for a new phone
 // Civ13.exe --web-panel --devices [--root <folder>]  list paired phones
 // Civ13.exe --web-panel --revoke <id> [--root ...]   remove a paired phone at once
-// The panel only reads the server board (phase 1). Stopping it never touches a server.
+// Everyday actions only (PanelCatalog); destructive ones stay in the launcher window. Stopping the panel never
+// stops a server, though an update or bot restart the panel itself is running may be cut short.
 public static class PanelCommand {
     public const string Option = "--web-panel";
 
@@ -67,9 +68,9 @@ public static class PanelCommand {
         }
         var (certificate, authorityDer, made) = PanelCertificates.Ensure(stateDir, settings.Bind, DateTimeOffset.UtcNow);
         using (certificate) {
-            var board = new PanelBoard(host);
-            var server = new PanelServer(settings, stateDir, certificate, authorityDer, board.Read, log: output);
-            output.WriteLine("Web panel (read-only) on " + settings.Origin + " for " + settings.Network + "/" + settings.PrefixLength + ". Ctrl+C stops it; servers keep running.");
+            var backend = new PanelBackend(host, stateDir, log: output);
+            var server = new PanelServer(settings, stateDir, certificate, authorityDer, backend, log: output);
+            output.WriteLine("Web panel on " + settings.Origin + " for " + settings.Network + "/" + settings.PrefixLength + ". Ctrl+C stops it; servers keep running.");
             if (made) output.WriteLine("A new panel certificate was made. Phones must install the new one (run --web-panel --pair for the steps).");
             output.WriteLine("Windows Firewall, once, from an administrator prompt:");
             output.WriteLine($"  netsh advfirewall firewall add rule name=\"Civ13 launcher panel\" dir=in action=allow protocol=TCP localport={settings.Port}-{settings.SetupPort} remoteip={settings.Network}/{settings.PrefixLength} profile=private");

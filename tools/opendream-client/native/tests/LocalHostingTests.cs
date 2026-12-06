@@ -39,7 +39,6 @@ static class LocalHostingTests {
             "Last successful save: Unavailable", "Last successful save: Unavailable"
         }), "the region board shows each successful save in UTC and handles older or invalid reports");
         Require(saveCards[0].Describe().Contains(saveCards[0].LastSuccessfulSaveText), "the save is included in the accessible region description");
-        Require(LocalHosting.MobileAddress("https://192.168.1.8:8443") == "https://192.168.1.8:8443", "mobile LAN address changed");
         Require(LocalHosting.BattlePhase("rotating") == "building the next map" && LocalHosting.BattlePhase("pregame") == "forming"
             && LocalHosting.BattlePhase("odd<phase>") == "oddphase", "TDM battle phase words");
         using (var details = JsonDocument.Parse("{\"port\":1715,\"region_view\":{\"players\":4,\"battle_phase\":\"playing\"}}"))
@@ -95,9 +94,6 @@ static class LocalHostingTests {
             Require(LocalHosting.RegionDetails(down.RootElement).Contains("watchdog could not restart it"), "refusal on a stopped region");
         using (var up = JsonDocument.Parse("{\"port\":1714,\"listening\":true,\"watchdog\":{\"last_refusal\":\"the save still has BYOND lock files\"}}"))
             Require(LocalHosting.RegionDetails(up.RootElement) == ", port 1714", "stale refusal on a running region: " + LocalHosting.RegionDetails(up.RootElement));
-        foreach (var invalid in new[] { "http://192.168.1.8:8443", "https://8.8.8.8:8443", "https://localhost:8443",
-                "https://192.168.1.8:8443/path", "https://user@192.168.1.8:8443", "https://192.168.1.8:8443/?token=secret" })
-            Reject(() => LocalHosting.MobileAddress(invalid), "unsafe mobile address");
         using (var plain = new StringWriter()) {
             Civ13.Launcher.Program.WriteMainMenu(plain);
             Require(!plain.ToString().Contains(LocalHosting.Menu), "player menu showed the hosting option");

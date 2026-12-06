@@ -1,4 +1,5 @@
-// Civ13 launcher web panel, phase 1: pair this device, then show the read-only region board.
+// Civ13 launcher web panel: pair this device, show the region board, and send actions to the launcher.
+// Every action is asked for first (/api/prepare), confirmed in the sheet, then sent once (/api/act).
 // Strict CSP: no inline script or style, and server text only ever goes in through textContent.
 (function () {
   'use strict';
@@ -6,6 +7,8 @@
   var REFRESH_MS = 30000;
   var TIMEOUT_MS = 15000;
   var STALE_MS = 90000;
+  var RECEIPT_MS = 3000;
+  var UNPAIRED = 'This device is not paired any more. Pair it again.';
   var SVG = 'http://www.w3.org/2000/svg';
 
   // The launcher's glyphs (StatusPaint.Glyph) on a 12 x 12 grid: [filled?, path].
@@ -19,6 +22,8 @@
     down: [0, 'M6 1v9.4M1.9 6.3 6 10.5l4.1-4.2'],
     box: [1, 'M2 2h8v8H2z'],
     dash: [0, 'M2 6h8'],
+    slash: [0, 'M6 2a4 4 0 1 0 0 8A4 4 0 0 0 6 2zM3.2 3.2l5.6 5.6'],
+    cross: [0, 'M2.5 2.5l7 7M9.5 2.5l-7 7'],
     refresh: [0, 'M10 6a4 4 0 1 1-1.2-2.85M10.2 1.2v2.3H7.9']
   };
   // Same tone and glyph per state as StatusPaint.For(RegionRun) and For(RegionBuild).
@@ -34,6 +39,14 @@
     behind: ['busy', 'down', 'Behind'],
     built: ['info', 'box', 'Built'],
     building: ['busy', 'arc', 'Building'],
+    failed: ['bad', 'alert', 'Failed'],
+    unknown: ['idle', 'dash', 'Unknown']
+  };
+
+  var RESULT = {
+    running: ['busy', 'arc', 'Running'],
+    done: ['good', 'check', 'Done'],
+    refused: ['bad', 'slash', 'Refused'],
     failed: ['bad', 'alert', 'Failed'],
     unknown: ['idle', 'dash', 'Unknown']
   };
@@ -69,6 +82,7 @@
 
   function str(value) { return typeof value === 'string' ? value.trim() : ''; }
   function list(value) { return Array.isArray(value) ? value : []; }
+  function things(value) { return list(value).filter(function (item) { return item && typeof item === 'object'; }); }
 
   function parseDate(value) {
     if (typeof value !== 'string' || !value) return null;
@@ -140,7 +154,12 @@
   var pairForm = $('pair-form'), pairCode = $('pair-code'), pairName = $('pair-name'), pairError = $('pair-error'), pairGo = $('pair-go');
   var refreshButton = $('refresh'), checked = $('checked'), live = $('live'), offline = $('offline'), content = $('content'), deviceLine = $('device');
 
-  var paired = false, busy = false, timer = null;
+  var recent = $('recent'), receiptList = $('receipts');
+  var toast = $('toast'), toastIcon = $('toast-icon'), toastText = $('toast-text'), toastClose = $('toast-close');
+  var sheet = $('confirm'), sheetTitle = $('confirm-title'), sheetQuestion = $('confirm-question'), sheetLeft = $('confirm-left');
+  var sheetError = $('confirm-error'), sheetCancel = $('confirm-cancel'), sheetGo = $('confirm-go');
+
+  var paired = false, busy = false, again = false, timer = null;
   var shownText = null, shownAt = null, lastTry = 0;
 
   function guessName() {
@@ -157,6 +176,11 @@
     clearTimeout(timer);
     shownText = null; shownAt = null;
     content.textContent = '';
+    dropAsk();
+    hideToast();
+    clearTimeout(pollTimer);
+    receipts = []; kept = {}; names = {}; offered = [];
+    renderReceipts();
     loading.hidden = true; boardView.hidden = true; pairView.hidden = false;
     if (!pairName.value) pairName.value = guessName();
     pairCode.value = '';
@@ -174,7 +198,7 @@
     paired = true;
     loading.hidden = true; pairView.hidden = true; boardView.hidden = false;
     var name = str(device);
-    deviceLine.textContent = name ? 'Paired as ' + name + '. Read-only view.' : 'Read-only view.';
+    deviceLine.textContent = name ? 'Paired as ' + name + '.' : '';
     if (focus) $('board-title').focus();
     refresh(false);
   }
@@ -230,7 +254,8 @@
   }
 
   function refresh(manual) {
-    if (!paired || busy) return;
+    if (!paired) return;
+    if (busy) { again = true; return; }
     busy = true;
     lastTry = Date.now();
     clearTimeout(timer);
@@ -238,7 +263,7 @@
     refreshButton.setAttribute('aria-busy', 'true');
     if (manual) live.textContent = 'Refreshing...';
     api('/api/status').then(function (result) {
-      if (result.status === 401) { showPair('This device is not paired any more. Pair it again.'); return; }
+      if (result.status === 401) { showPair(UNPAIRED); return; }
       if (!result.ok || !result.data || typeof result.data !== 'object') {
         failed(errorText(result, 'The launcher answered with error ' + result.status + '.'), manual);
         return;
@@ -246,17 +271,20 @@
       setOffline('');
       shownAt = new Date();
       if (result.text !== shownText) { shownText = result.text; render(result.data); }
+      setReceipts(result.data.receipts, true);
       showChecked(result.data);
       if (manual) live.textContent = 'Board updated. ' + checked.textContent + '.';
     }).catch(function () {
-      failed(navigator.onLine === false ? 'This device is offline.' : 'Can\'t reach the launcher.', manual);
+      failed(unreachable(), manual);
     }).finally(function () {
       busy = false;
       refreshButton.classList.remove('spin');
       refreshButton.removeAttribute('aria-busy');
-      schedule();
+      if (again && paired) { again = false; refresh(false); } else { again = false; schedule(); }
     });
   }
+
+  function unreachable() { return navigator.onLine === false ? 'This device is offline.' : 'Can\'t reach the launcher.'; }
 
   function failed(reason, manual) {
     var kept = shownAt ? ' Showing the last board, from ' + clockTime(shownAt) + '.' : '';
@@ -281,7 +309,7 @@
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { clearTimeout(timer); return; }
     if (!paired) return;
-    if (Date.now() - lastTry > 5000) refresh(false); else schedule();
+    if (Date.now() - lastTry > 5000) refresh(false); else { schedule(); pollReceipts(); }
   });
   window.addEventListener('online', function () { refresh(false); });
 
@@ -325,6 +353,10 @@
     var problems = list(region.problems);
     var needs = problems.some(function (problem) { return problem && problem.severity === 'needs-you'; });
     var name = str(region.name) || str(region.id) || 'Region';
+    // Acknowledging answers the problem block, so those buttons sit right under it.
+    var actions = things(region.actions);
+    var acks = problems.length ? actions.filter(function (action) { return action.id === 'ack'; }) : [];
+    var others = actions.filter(function (action) { return acks.indexOf(action) < 0; });
 
     var node = el('li', 'card ' + (needs ? 'bad' : run[0]));
     node.id = 'region-' + index;
@@ -343,6 +375,8 @@
       blocks.setAttribute('aria-label', 'Problems in ' + name);
       problems.forEach(function (problem) { if (problem) blocks.appendChild(problemBlock(problem)); });
       node.appendChild(blocks);
+      var ackRow = actionRow(acks, name);
+      if (ackRow) node.appendChild(ackRow);
     }
 
     var facts = el('dl', 'facts');
@@ -362,6 +396,24 @@
     node.appendChild(facts);
 
     if (str(region.notes)) node.appendChild(el('p', 'notes', str(region.notes)));
+    var row = actionRow(others, name);
+    if (row) node.appendChild(row);
+    return node;
+  }
+
+  var SERVICES = { group: 'Host service', bot: 'Civilizationbot', translator: 'Chat translator' };
+
+  function service(extra) {
+    var name = str(extra.name) || SERVICES[extra.id] || str(extra.id) || 'Service';
+    var node = el('li', 'service');
+    var head = el('div', 'card-head');
+    head.appendChild(el('h3', null, name));
+    if (extra.running === true) head.appendChild(pill('good', 'dot', 'Running'));
+    else if (extra.running === false) head.appendChild(pill('idle', 'ring', 'Stopped'));
+    node.appendChild(head);
+    if (str(extra.text)) node.appendChild(el('p', 'run-text', str(extra.text)));
+    var row = actionRow(things(extra.actions), name);
+    if (row) node.appendChild(row);
     return node;
   }
 
@@ -385,7 +437,13 @@
   }
 
   function render(data) {
-    var regions = list(data.regions).filter(function (region) { return region && typeof region === 'object'; });
+    var regions = things(data.regions);
+    var extras = things(data.extras);
+    var held = content.contains(document.activeElement) ? document.activeElement : null;
+    offered = [];
+    names = {};
+    extras.forEach(function (extra) { if (str(extra.id)) names[str(extra.id)] = str(extra.name) || SERVICES[extra.id] || ''; });
+    regions.forEach(function (region) { if (str(region.id)) names[str(region.id)] = str(region.name); });
     // Mainland first; otherwise the launcher's own order.
     regions = regions.map(function (region, at) { return [region, at]; }).sort(function (a, b) {
       return (b[0].mainland ? 1 : 0) - (a[0].mainland ? 1 : 0) || a[1] - b[1];
@@ -441,6 +499,14 @@
     }
     root.appendChild(board);
 
+    if (extras.length) {
+      var services = section('Services', 'h-services');
+      var each = el('ul', 'services');
+      extras.forEach(function (extra) { each.appendChild(service(extra)); });
+      services.appendChild(each);
+      root.appendChild(services);
+    }
+
     var lines = list(data.manager).map(str).filter(Boolean);
     if (lines.length) {
       var manager = section('Manager', 'h-manager');
@@ -452,11 +518,316 @@
 
     content.textContent = '';
     content.appendChild(root);
+    // Keep the keyboard on the same button across a redraw; if it is gone, park on the page title.
+    if (held) focusAction(held.dataset.key);
+  }
+
+  // ---- Actions: ask, confirm, send once ----
+
+  var offered = [];      // the actions on the board right now; a button points at one by index
+  var names = {};        // region and service names by id, for the receipts
+  var asking = false;    // a /api/prepare is on its way
+  var ask = null;        // the confirmation the sheet is showing
+
+  function actionRow(actions, where) {
+    var row = el('div', 'acts');
+    actions.forEach(function (action) {
+      var id = str(action.id), target = str(action.target);
+      if (!id || !target) return;
+      var item = { action: id, target: target, arg: typeof action.arg === 'string' ? action.arg : null, label: str(action.label) || id, where: where };
+      var button = el('button', 'act' + (action.caution ? ' caution' : ''), item.label);
+      button.type = 'button';
+      button.dataset.act = String(offered.push(item) - 1);
+      button.dataset.key = JSON.stringify([item.action, item.target, item.arg]);
+      button.setAttribute('aria-label', item.label + ', ' + where);
+      row.appendChild(button);
+    });
+    return row.firstChild ? row : null;
+  }
+
+  function focusAction(key) {
+    var found = null;
+    if (key) Array.prototype.forEach.call(content.querySelectorAll('button[data-key]'), function (button) {
+      if (!found && button.dataset.key === key) found = button;
+    });
+    (found || $('board-title')).focus({ preventScroll: true });
+  }
+
+  var toastTimer = null;
+
+  // The visible result line; the same words go to the live region for screen readers.
+  function notice(tone, mark, text, fade) {
+    clearTimeout(toastTimer);
+    toast.className = 'toast ' + tone;
+    toastIcon.textContent = '';
+    toastIcon.appendChild(glyph(mark));
+    toastText.textContent = text;
+    toast.hidden = false;
+    boardView.classList.add('has-toast');
+    live.textContent = text;
+    if (fade) toastTimer = setTimeout(hideToast, 8000);
+  }
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    var inside = toast.contains(document.activeElement);
+    toast.hidden = true;
+    boardView.classList.remove('has-toast');
+    if (inside && paired) $('board-title').focus({ preventScroll: true });
+  }
+
+  function trouble(text) { notice('bad', 'alert', text, false); }
+
+  function prepare(item, button) {
+    if (asking || ask) return;
+    asking = true;
+    button.setAttribute('aria-busy', 'true');
+    api('/api/prepare', { action: item.action, target: item.target, arg: item.arg }).then(function (result) {
+      if (result.status === 401) { showPair(UNPAIRED); return; }
+      var data = result.data;
+      if (result.ok && data && /^[0-9a-f]{64}$/.test(str(data.confirmation))) { openAsk(item, data, button.dataset.key); return; }
+      var fallback = result.status === 409 ? 'That action is not available right now.'
+        : result.status === 429 ? 'Too many requests. Wait a moment, then try again.'
+        : result.ok ? 'The launcher sent an answer this page does not understand.'
+        : 'The launcher answered with error ' + result.status + '.';
+      trouble(errorText(result, fallback) + ' Nothing was sent.');
+      if (result.status === 409) refresh(false);
+    }).catch(function () {
+      trouble(unreachable() + ' Nothing was sent.');
+    }).finally(function () {
+      asking = false;
+      button.removeAttribute('aria-busy');
+    });
+  }
+
+  function setSheetError(message) {
+    sheetError.textContent = message;
+    sheetError.hidden = !message;
+  }
+
+  function openAsk(item, data, key) {
+    var seconds = typeof data.expiresIn === 'number' && data.expiresIn > 0 ? data.expiresIn : 60;
+    var label = str(data.label) || item.label;
+    var question = str(data.question) || label + ', ' + item.where + '?';
+    ask = { token: str(data.confirmation), label: label, where: item.where, key: key, until: Date.now() + seconds * 1000, sending: false, tried: false, plain: false, timer: null };
+    hideToast();
+    if (typeof sheet.showModal !== 'function') { // a browser without <dialog>: its own confirm box asks instead
+      ask.plain = true;
+      if (window.confirm(question)) send(); else ask = null;
+      return;
+    }
+    sheetTitle.textContent = label;
+    sheetQuestion.textContent = question;
+    sheetGo.textContent = label;
+    sheetGo.className = 'act go' + (data.caution ? ' caution' : '');
+    sheetGo.disabled = false;
+    sheetGo.removeAttribute('aria-busy');
+    sheetCancel.disabled = false;
+    setSheetError('');
+    ask.timer = setInterval(tick, 250);
+    tick();
+    sheet.showModal();
+  }
+
+  function tick() {
+    if (!ask) return;
+    var left = Math.ceil((ask.until - Date.now()) / 1000);
+    if (left > 0) { sheetLeft.textContent = 'Confirm within ' + left + ' s'; return; }
+    sheetLeft.textContent = 'Time is up.';
+    if (ask.sending) return; // the answer on its way decides
+    var tried = ask.tried, label = ask.label;
+    closeAsk();
+    trouble(tried ? 'Could not find out whether "' + label + '" was sent before the confirmation ran out. Check Recent actions.'
+      : 'The confirmation ran out, so "' + label + '" was not sent. Tap the action again.');
+  }
+
+  // Forget the open confirmation without touching the page (the sheet is already closing or gone).
+  function dropAsk() {
+    var was = ask;
+    ask = null;
+    if (!was) return null;
+    clearInterval(was.timer);
+    if (sheet.open) sheet.close();
+    return was;
+  }
+
+  function closeAsk() {
+    var was = dropAsk();
+    if (!was) return;
+    if (!content.contains(document.activeElement)) focusAction(was.key);
+    if (was.tried) refresh(false); // it may have gone through: show what the launcher knows
+  }
+
+  function send() {
+    var mine = ask;
+    if (!mine || mine.sending) return;
+    mine.sending = true;
+    mine.tried = true;
+    if (!mine.plain) {
+      sheetGo.disabled = true;
+      sheetCancel.disabled = true;
+      sheetGo.textContent = 'Sending...';
+      sheetGo.setAttribute('aria-busy', 'true');
+      setSheetError('');
+    }
+    api('/api/act', { confirmation: mine.token }).then(function (result) {
+      mine.sending = false;
+      var data = result.data;
+      if (result.ok && data && typeof data === 'object' && str(data.id)) {
+        mine.tried = false;
+        if (ask === mine) closeAsk();
+        gotReceipt(data);
+        return;
+      }
+      if (result.status === 401) { showPair(UNPAIRED); return; }
+      if (result.ok || result.status === 429 || result.status >= 500) {
+        stumble(mine, errorText(result, result.status === 429 ? 'Too many requests. Wait a moment.' : 'The launcher did not answer properly.'));
+        return;
+      }
+      // 410 expired, 409 busy, 403: this confirmation is used up, so the sheet closes.
+      mine.tried = false;
+      if (ask === mine) closeAsk();
+      trouble(errorText(result, result.status === 410 ? 'That confirmation has expired. Tap the action again.'
+        : 'The launcher answered with error ' + result.status + '.'));
+      refresh(false);
+    }).catch(function () {
+      mine.sending = false;
+      stumble(mine, unreachable());
+    });
+  }
+
+  // The answer never arrived. Sending the same confirmation again is safe: the launcher acts on it once.
+  function stumble(mine, reason) {
+    var open = ask === mine && !mine.plain && Date.now() < mine.until;
+    if (!open) {
+      if (ask === mine) closeAsk(); else refresh(false);
+      trouble(reason + ' It is not known whether "' + mine.label + '" was sent. Check Recent actions.');
+      return;
+    }
+    sheetGo.disabled = false;
+    sheetCancel.disabled = false;
+    sheetGo.removeAttribute('aria-busy');
+    sheetGo.textContent = 'Try again';
+    setSheetError(reason + ' Try again - it cannot be sent twice.');
+    sheetGo.focus();
+  }
+
+  sheetGo.addEventListener('click', send);
+  sheetCancel.addEventListener('click', function () { if (ask && !ask.sending) closeAsk(); });
+  sheet.addEventListener('cancel', function (event) { if (ask && ask.sending) event.preventDefault(); });
+  sheet.addEventListener('close', function () { if (ask) closeAsk(); }); // Escape or the back gesture
+  toastClose.addEventListener('click', hideToast);
+  content.addEventListener('click', function (event) {
+    var button = event.target && event.target.closest ? event.target.closest('button[data-act]') : null;
+    var item = button && offered[Number(button.dataset.act)];
+    if (item) prepare(item, button);
+  });
+
+  // ---- Receipts ----
+
+  var receipts = [];     // newest first
+  var kept = {};         // receipts this page was just handed, until the launcher's list includes them
+  var receiptsShown = '';
+  var pollTimer = null, polling = false;
+
+  function isRunning(receipt) { return receipt.result === 'running'; }
+  function anyRunning() { return receipts.some(isRunning); }
+
+  function what(receipt) {
+    var label = str(receipt.label) || 'Action';
+    var name = names[str(receipt.target)] || str(receipt.target);
+    return name && label.toLowerCase().indexOf(name.toLowerCase()) < 0 ? [label, name] : [label, ''];
+  }
+
+  function tell(receipt) {
+    var result = RESULT[receipt.result] || RESULT.unknown;
+    var parts = what(receipt), message = str(receipt.message);
+    var text = parts[0] + (parts[1] ? ', ' + parts[1] : '') + ': '
+      + (isRunning(receipt) ? (message || 'Sent.') + ' Waiting for the result.' : result[2] + '.' + (message ? ' ' + message : ''));
+    notice(result[0], result[1], text, receipt.result === 'done');
+  }
+
+  function gotReceipt(receipt) {
+    var id = str(receipt.id);
+    setReceipts([receipt].concat(receipts.filter(function (item) { return str(item.id) !== id; })), true);
+    kept[id] = { receipt: receipt, at: Date.now() };
+    tell(receipt);
+    refresh(false);
+  }
+
+  function setReceipts(value, fresh) {
+    var next = things(value).filter(function (receipt) { return str(receipt.id); });
+    // A board answer that left before the action was sent does not know its receipt yet: keep ours a little.
+    Object.keys(kept).forEach(function (id) {
+      var known = next.some(function (receipt) { return str(receipt.id) === id; });
+      if (known || Date.now() - kept[id].at > 15000) delete kept[id];
+      else next.unshift(kept[id].receipt);
+    });
+    var before = {};
+    receipts.forEach(function (receipt) { before[str(receipt.id)] = receipt; });
+    var ended = next.filter(function (receipt) {
+      var old = before[str(receipt.id)];
+      return old && isRunning(old) && !isRunning(receipt);
+    });
+    var wasRunning = anyRunning();
+    receipts = next;
+    renderReceipts();
+    if (ended.length) tell(ended[0]);
+    if (wasRunning && !anyRunning() && !fresh) refresh(false); // the board once more, now that it finished
+    pollReceipts();
+  }
+
+  function pollReceipts() {
+    clearTimeout(pollTimer);
+    if (!paired || document.hidden || polling || !anyRunning()) return;
+    pollTimer = setTimeout(function () {
+      if (!paired || document.hidden || polling) return;
+      polling = true;
+      api('/api/receipts').then(function (result) {
+        polling = false;
+        if (result.status === 401) { showPair(UNPAIRED); return; }
+        if (result.ok && result.data && typeof result.data === 'object') setReceipts(result.data.receipts, false);
+        else pollReceipts();
+      }).catch(function () {
+        polling = false;
+        pollReceipts();
+      });
+    }, RECEIPT_MS);
+  }
+
+  function renderReceipts() {
+    var shown = receipts.slice(0, 10);
+    var mark = JSON.stringify([shown, names]);
+    if (mark === receiptsShown) return;
+    receiptsShown = mark;
+    receiptList.textContent = '';
+    shown.forEach(function (receipt) {
+      var result = RESULT[receipt.result] || RESULT.unknown;
+      var parts = what(receipt);
+      var row = el('li', 'receipt');
+      var head = el('div', 'receipt-head');
+      var title = el('p', 'receipt-what', parts[0]);
+      if (parts[1]) title.appendChild(el('span', null, ' - ' + parts[1]));
+      head.appendChild(title);
+      var state = pill(result[0], result[1], result[2]);
+      if (isRunning(receipt)) state.classList.add('turn');
+      head.appendChild(state);
+      row.appendChild(head);
+      if (str(receipt.message)) row.appendChild(el('p', 'receipt-msg', str(receipt.message)));
+      var meta = el('p', 'receipt-meta');
+      var at = parseDate(receipt.at);
+      if (at) meta.appendChild(timeNode(at, dayTime(at)));
+      if (str(receipt.device)) meta.appendChild(document.createTextNode((at ? ' - ' : '') + str(receipt.device)));
+      if (meta.firstChild) row.appendChild(meta);
+      receiptList.appendChild(row);
+    });
+    recent.hidden = !shown.length;
   }
 
   // ---- Start ----
 
   $('refresh-icon').appendChild(glyph('refresh'));
+  toastClose.appendChild(glyph('cross'));
   api('/api/session').then(function (result) {
     if (result.ok && result.data && result.data.paired) showBoard(result.data.device, false);
     else if (result.ok || result.status === 401) showPair('');

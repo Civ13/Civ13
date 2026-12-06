@@ -1,14 +1,36 @@
-# Phone control panel (phase 1: read-only)
+# Phone control panel
 
-`Civ13.exe --web-panel` serves a small HTTPS page on the home network so a phone can
-see the Host tab's region board: run state, players, build, last save, problems and
-the manager's "needs you" items. Phase 1 only reads. It runs only the host scripts'
-`status` and `check-update` (at most every 15 seconds and every 15 minutes), never
-an action. Stopping the panel never touches a server.
+The launcher serves a small HTTPS page on the home network so a paired phone can
+see the Host tab's region board (run state, players, build, last save, problems,
+the manager's "needs you" items) and do the everyday actions. The launcher window
+runs it whenever `web-panel.json` exists; `Civ13.exe --web-panel` runs it without
+the window. Stopping the panel never stops a server.
 
 Home Wi-Fi only: the panel listens on one private IPv4 address of this PC and drops
 any peer outside that address's home subnet before TLS. There is no router port
 forward, tunnel or public address, so it does not work on mobile data.
+
+## What the phone can do
+
+- Regions: start, save and stop, save and restart, save-update-restart with the
+  players' countdown, sleep, wake, update while down, build the update now, clear
+  a travel hold, acknowledge a manager alert. A card offers only what fits its state.
+- The Gateway can be started or woken any time, but stopped, restarted, updated or
+  put to sleep only in the 3 AM (New York) maintenance hour.
+- Services: restart the host service (worlds keep running), start, stop or restart
+  Civilizationbot, start or stop the chat translator.
+- Desktop only, never accepted from a phone: kill, force restart, update without
+  saving, fresh world, whole-group fresh world, epoch, config apply, unlock and force
+  unlock, region setup, skipping the players' countdown. If an update finds a region
+  that did not save, the phone never force-stops it: the update is cancelled and
+  the region started again, and you decide on the PC.
+
+Every action is a question first (60 seconds, one per phone, bound to the phone and
+the exact action), then a confirm tap. A receipt is written before the action is
+sent, so tapping confirm twice, or retrying after a dropped connection, never sends
+it again. Recent actions show on the page with their result; one still "running"
+when the panel stopped is marked "unknown, check the PC". At most 30 action
+requests a minute per phone.
 
 ## Set up (once)
 
@@ -25,9 +47,10 @@ forward, tunnel or public address, so it does not work on mobile data.
    netsh advfirewall firewall add rule name="Civ13 launcher panel" dir=in action=allow protocol=TCP localport=8443-8444 remoteip=192.168.1.0/24 profile=private
    ```
    The home network must be set to **Private** in Windows network settings.
-4. Start the panel: `Civ13.exe --web-panel`. Keep that window open.
-5. In a second window: `Civ13.exe --web-panel --pair`. It prints an 8-digit code,
-   good for 5 minutes and 5 tries, and the steps below.
+4. Open the launcher. The Host tab logs "Phone panel on https://...". (Without
+   the window: `Civ13.exe --web-panel` in a console.)
+5. Host tab > **Phone panel...** > **Pair a phone...** (or `Civ13.exe --web-panel --pair`).
+   It shows an 8-digit code, good for 5 minutes and 5 tries, and the steps below.
 6. On the phone, on the home Wi-Fi, open `http://192.168.1.8:8444/ca.cer` and install
    the certificate as a trusted certificate authority. Check that its SHA-256
    fingerprint matches the one `--pair` printed.
@@ -58,21 +81,20 @@ forward, tunnel or public address, so it does not work on mobile data.
 
 ## Manage phones
 
-- `Civ13.exe --web-panel --devices` lists paired phones.
-- `Civ13.exe --web-panel --revoke <id>` signs one out at once (no restart needed).
+Host tab > **Phone panel...** lists paired phones with **Remove**. From a console:
+`Civ13.exe --web-panel --devices` and `Civ13.exe --web-panel --revoke <id>`.
+Removing signs a phone out at once.
 
 ## Files
 
 `%LOCALAPPDATA%\Civ13\web-panel\`: `ca.cer` (public), `server.pfx` (the panel's
 certificate and key; keep the folder private), `devices.json`, `pairing.json`
-while a code is open.
+while a code is open, `receipts\` (the last 200 phone actions).
 
-## Next phases
-
-2. Everyday actions with a confirm tap and replay-safe receipts.
-3. Bot, translator and manager acknowledgements.
-4. Retire the older `scripts/gaia-host/mobile_host.py` draft; launcher window
-   controls for pairing and the panel.
+The older `scripts/gaia-host/mobile_host.py` draft (LAN client certificates,
+one server, never activated) was removed in favour of this panel, and so was
+host.json's `mobile_url`.
 
 Tests: `dotnet run --project tests/Launcher.Tests.csproj -- --hosting-only`
-(WebPanelTests, including a loopback HTTPS round trip).
+(WebPanelTests: settings, certificates, pairing, parsing, routing, actions with
+fake host scripts, and a loopback HTTPS round trip).

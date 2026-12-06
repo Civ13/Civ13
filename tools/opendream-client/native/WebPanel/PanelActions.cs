@@ -1,0 +1,360 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Civ13.Launcher.WebPanel;
+
+// One thing the phone may ask for. Target is a region id, "server" (host.json's single server), "group",
+// "bot" or "translator". Arg is only used by "ack" (the manager finding and escalation time, "<id>@<since>").
+public sealed record PanelAction(string Id, string Label, string Target, string? Arg = null, bool Caution = false) {
+    public JsonObject ToJson() => new() { ["id"] = Id, ["label"] = Label, ["target"] = Target, ["arg"] = Arg, ["caution"] = Caution };
+}
+
+// What the phone can do (Val 2026-12-06: everyday actions from the phone; destructive ones stay on the desktop).
+// Phone: start, save and stop, save and restart, save-update-restart with the players' countdown, sleep, wake,
+// update while down, build the update now, clear a travel hold, acknowledge a manager escalation, restart the host
+// service (worlds keep running), the bot's start/stop/restart and the chat translator's start/stop.
+// Desktop only, never offered or accepted here: kill, force restart, update without saving, fresh world, whole-group
+// fresh world, epoch, config apply, unlock and force unlock, region setup, skipping the players' countdown, and
+// force-stopping regions that did not save during an update.
+// The Gateway (Val's rule: it stays on 1714 and is only taken down in the 3 AM ET maintenance hour) can be started
+// or woken any time, but stopped, restarted, updated or put to sleep from the phone only from 03:00 to 03:59 ET.
+public static class PanelCatalog {
+    public static readonly string[] RegionActions = ["start", "stop", "restart", "deploy", "freeze", "thaw", "update", "stage", "clear-travel-hold"];
+    public static readonly string[] GatewayQuiet = ["start", "thaw", "clear-travel-hold"];
+    public static readonly string[] ServerActions = ["start", "stop", "restart", "update"];
+
+    public static string Label(string id) => id switch {
+        "start" => "Start", "stop" => "Save and stop", "restart" => "Save and restart", "deploy" => "Save, update and restart",
+        "freeze" => "Sleep", "thaw" => "Wake", "update" => "Update while down", "stage" => "Build update now",
+        "clear-travel-hold" => "Clear travel hold", "ack" => "Acknowledge", "restart-host" => "Restart host service",
+        "bot-start" => "Start bot", "bot-stop" => "Stop bot", "bot-restart" => "Restart bot",
+        "translator-start" => "Start translator", "translator-stop" => "Stop translator", _ => id,
+    };
+
+    public static bool Caution(string id) => id is "stop" or "restart" or "deploy" or "bot-stop" or "bot-restart" or "restart-host";
+
+    public static string Question(PanelAction action, string targetName) => action.Id switch {
+        "start" => $"Start {targetName}?",
+        "stop" => $"Save {targetName}, then stop it? Players there are kicked until it starts again.",
+        "restart" => $"Save {targetName}, then restart it on the build it has? Players there are kicked until it is back.",
+        "deploy" => $"Update {targetName} to the latest master? Players there get the usual countdown, then it saves and restarts on the new build. If it cannot save, nothing is force-stopped: it is started again and you can decide on the PC.",
+        "freeze" => $"Put {targetName} to sleep? Only an empty, saved world sleeps; a join or travel wakes it.",
+        "thaw" => $"Wake {targetName}?",
+        "update" => $"Build the latest update for {targetName} while it is stopped or asleep? It is not started or woken.",
+        "stage" => $"Build the latest update beside {targetName} while it keeps running? Nobody is kicked.",
+        "clear-travel-hold" => $"Clear the travel hold on {targetName}? The host still refuses while travel is in flight.",
+        "ack" => $"Acknowledge the manager's alert on {targetName}? It stops showing until it happens again.",
+        "restart-host" => "Restart the host service? The worlds keep running.",
+        "bot-start" => "Start Civilizationbot?",
+        "bot-stop" => "Stop Civilizationbot? It saves and closes; Discord commands stop until it starts again.",
+        "bot-restart" => "Restart Civilizationbot? Discord commands pause for a moment.",
+        "translator-start" => "Start the chat translator?",
+        "translator-stop" => "Stop the chat translator? Chat stays untranslated until it starts again.",
+        _ => action.Label + "?",
+    };
+
+    // True from 03:00 to 03:59 in New York, the daily maintenance hour.
+    public static bool MaintenanceHour(DateTimeOffset now) {
+        TimeZoneInfo zone;
+        try { zone = TimeZoneInfo.FindSystemTimeZoneById("America/New_York"); }
+        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException) {
+            try { zone = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time"); }
+            catch (Exception f) when (f is TimeZoneNotFoundException or InvalidTimeZoneException) { return false; }
+        }
+        return TimeZoneInfo.ConvertTime(now, zone).Hour == 3;
+    }
+
+    // The actions one region card offers now: by its state, plus its problems' own fixes that are phone actions.
+    public static IReadOnlyList<PanelAction> ForRegion(RegionCard card, bool gateway, DateTimeOffset now) {
+        if (card.Id == "server") return ForServer(card);
+        var ids = card.Run switch {
+            RegionRun.Running => new List<string> { "deploy", "restart", "stop", "freeze" },
+            RegionRun.Asleep => ["thaw", "update", "stop"],
+            RegionRun.Stopped => ["start", "update"],
+            _ => [],
+        };
+        var acks = new List<PanelAction>();
+        foreach (var problem in card.Problems)
+            foreach (var fix in problem.Fixes) {
+                if (ManagerAdvice.ParseAck(fix.Action) is { } ack) {
+                    var arg = ack.Finding + "@" + ack.Since.ToString("O");
+                    if (!acks.Any(item => item.Arg == arg)) acks.Add(new PanelAction("ack", Label("ack"), card.Id, arg));
+                } else if (!fix.Group && RegionActions.Contains(fix.Action) && !ids.Contains(fix.Action)) ids.Insert(0, fix.Action);
+            }
+        if (gateway && !MaintenanceHour(now)) ids.RemoveAll(id => !GatewayQuiet.Contains(id));
+        return [.. ids.Select(id => new PanelAction(id, Label(id), card.Id, null, Caution(id))), .. acks];
+    }
+
+    private static IReadOnlyList<PanelAction> ForServer(RegionCard card) {
+        var ids = card.Run switch {
+            RegionRun.Running => new[] { "restart", "stop" },
+            RegionRun.Stopped => ["start", "update"],
+            _ => [],
+        };
+        return [.. ids.Select(id => new PanelAction(id, Label(id), "server", null, Caution(id)))];
+    }
+}
+
+public sealed record PanelReceipt(string Id, string Device, string Label, string Target, string Result, string Message, DateTimeOffset At, DateTimeOffset? Finished) {
+    public JsonObject ToJson() => new() {
+        ["id"] = Id, ["device"] = Device, ["label"] = Label, ["target"] = Target, ["result"] = Result, ["message"] = Message,
+        ["at"] = At.UtcDateTime.ToString("O"), ["finished"] = Finished?.UtcDateTime.ToString("O"),
+    };
+}
+
+// Receipts of phone actions, one file each in the panel's state folder. A receipt is written ("running") before the
+// action is sent, so a repeated tap of the same confirmation returns it instead of sending the action again.
+// Results: running, done (the host accepted or finished it), refused (the host or the panel said no), failed
+// (it went wrong), unknown (the panel stopped while it ran: check the PC). Receipts are a history, never authority.
+public sealed class PanelReceipts(string stateDir) {
+    public const int Keep = 200;
+    private readonly string dir = Path.Combine(stateDir, "receipts");
+    private readonly object gate = new();
+
+    public static string IdOf(string confirmation) => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(confirmation))).ToLowerInvariant()[..32];
+
+    public PanelReceipt? Find(string id) {
+        lock (gate) {
+            var path = Path.Combine(dir, id + ".json");
+            return File.Exists(path) ? Parse(File.ReadAllText(path)) : null;
+        }
+    }
+
+    public void Save(PanelReceipt receipt) {
+        lock (gate) {
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, receipt.Id + ".json");
+            File.WriteAllText(path + ".tmp", receipt.ToJson().ToJsonString());
+            File.Move(path + ".tmp", path, true);
+            var files = new DirectoryInfo(dir).GetFiles("*.json").OrderByDescending(file => file.LastWriteTimeUtc).ToList();
+            foreach (var old in files.Skip(Keep)) old.Delete();
+        }
+    }
+
+    public IReadOnlyList<PanelReceipt> Recent(int count = 20) {
+        lock (gate) {
+            if (!Directory.Exists(dir)) return [];
+            return [.. new DirectoryInfo(dir).GetFiles("*.json").Select(file => {
+                try { return Parse(File.ReadAllText(file.FullName)); } catch (Exception e) when (e is IOException or JsonException) { return null; }
+            }).OfType<PanelReceipt>().OrderByDescending(receipt => receipt.At).Take(count)];
+        }
+    }
+
+    // At start: receipts still "running" belong to a panel that stopped while they ran.
+    public int MarkInterrupted(DateTimeOffset now) {
+        var marked = 0;
+        foreach (var receipt in Recent(Keep).Where(receipt => receipt.Result == "running")) {
+            Save(receipt with { Result = "unknown", Message = "The panel stopped while this ran. Check the result on the PC.", Finished = now });
+            marked++;
+        }
+        return marked;
+    }
+
+    private static PanelReceipt? Parse(string text) {
+        if (JsonNode.Parse(text) is not JsonObject json) return null;
+        string S(string name) => json[name]?.GetValue<string>() ?? "";
+        return new PanelReceipt(S("id"), S("device"), S("label"), S("target"), S("result"), S("message"),
+            DateTimeOffset.Parse(S("at"), System.Globalization.CultureInfo.InvariantCulture),
+            json["finished"] is JsonValue finished ? DateTimeOffset.Parse(finished.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture) : null);
+    }
+}
+
+// How the panel reaches the host: the same steps the launcher window runs. Tests replace these.
+public sealed record PanelRunners(Func<ProcessStartInfo, (int Exit, string Output)> Captured, Func<ProcessStartInfo, Action<string>, int> Streamed,
+        BotCommand.Hooks Bot, Func<string, string, string?, string?, DateTimeOffset?, string> Manager) {
+    public static PanelRunners System { get; } = new(LocalHosting.RunCaptured, (step, line) => LocalHosting.RunStreamed(step, line),
+        BotCommand.System, (dir, cmd, region, finding, since) => ManagerCommands.Write(dir, cmd, region, finding, null, since));
+}
+
+// The panel's backend: the board with each card's actions, confirmations (60 seconds, one per phone, bound to the
+// phone and the exact action) and the dispatch of a confirmed action through the host scripts in the background.
+public sealed class PanelBackend : IPanelBackend {
+    public static readonly TimeSpan ConfirmFor = TimeSpan.FromSeconds(60);
+    private readonly HostProfile host;
+    private readonly PanelBoard board;
+    private readonly PanelReceipts receipts;
+    private readonly PanelRunners runners;
+    private readonly Func<DateTimeOffset> now;
+    private readonly TextWriter? log;
+    private readonly object gate = new();
+    private readonly Dictionary<string, (string Token, PanelAction Action, DateTimeOffset Expires)> pending = [];
+    private readonly HashSet<string> busy = [];
+    private readonly List<Task> running = [];
+
+    public PanelBackend(HostProfile host, string stateDir, PanelRunners? runners = null, Func<DateTimeOffset>? clock = null, TextWriter? log = null) {
+        this.host = host;
+        this.runners = runners ?? PanelRunners.System;
+        now = clock ?? (() => DateTimeOffset.UtcNow);
+        this.log = log;
+        receipts = new PanelReceipts(stateDir);
+        board = new PanelBoard(host, this.runners, now);
+        receipts.MarkInterrupted(now());
+    }
+
+    public PanelBoard Board => board;
+
+    // Waits for every dispatched action (tests).
+    public Task Idle() { lock (gate) return Task.WhenAll(running.ToArray()); }
+
+    public async Task<JsonObject> Status() {
+        var snapshot = await board.Read();
+        var json = (JsonObject)snapshot.Json.DeepClone();
+        var at = now();
+        foreach (var region in json["regions"]!.AsArray().OfType<JsonObject>()) {
+            var card = snapshot.Cards.First(card => card.Id == region["id"]!.GetValue<string>());
+            region["actions"] = new JsonArray([.. PanelCatalog.ForRegion(card, snapshot.Gateways.Contains(card.Id), at).Select(action => (JsonNode)action.ToJson())]);
+        }
+        json["extras"] = new JsonArray([.. Extras(snapshot).Select(extra => (JsonNode)extra)]);
+        json["receipts"] = new JsonArray([.. receipts.Recent().Select(receipt => (JsonNode)receipt.ToJson())]);
+        return json;
+    }
+
+    // The rows beside the regions: the host service, the bot and the chat translator.
+    private IEnumerable<JsonObject> Extras(PanelSnapshot snapshot) {
+        if (host.Control?.Group != null)
+            yield return Extra("group", "Host service", "The service that runs the regions' scripts.", null, [new("restart-host", PanelCatalog.Label("restart-host"), "group", null, true)]);
+        if (snapshot.Bot is { } bot)
+            yield return Extra("bot", "Civilizationbot", bot.Text, bot.Running, bot.Running is true ? [Act("bot-restart", "bot"), Act("bot-stop", "bot")]
+                : bot.Running is false ? [Act("bot-start", "bot")] : []);
+        if (snapshot.Translator is { } translator)
+            yield return Extra("translator", "Chat translator", translator.Text, translator.Running, translator.Running is true ? [Act("translator-stop", "translator")]
+                : translator.Running is false ? [Act("translator-start", "translator")] : []);
+    }
+
+    private static PanelAction Act(string id, string target) => new(id, PanelCatalog.Label(id), target, null, PanelCatalog.Caution(id));
+
+    private static JsonObject Extra(string id, string name, string text, bool? running, IReadOnlyList<PanelAction> actions) => new() {
+        ["id"] = id, ["name"] = name, ["text"] = text, ["running"] = running,
+        ["actions"] = new JsonArray([.. actions.Select(action => (JsonNode)action.ToJson())]),
+    };
+
+    public async Task<PanelResponse> Prepare(PanelDevice device, JsonObject body) {
+        if (Text(body, "action") is not { } id || Text(body, "target") is not { } target) return PanelResponse.Error(400, "Send an action and a target.");
+        var arg = Text(body, "arg");
+        var snapshot = await board.Read();
+        var offered = Offered(snapshot).FirstOrDefault(action => action.Id == id && action.Target == target && action.Arg == arg);
+        if (offered == null) return PanelResponse.Error(409, "That action is not available for it right now. Refresh and try again.");
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+        lock (gate) pending[device.Id] = (token, offered, now() + ConfirmFor); // a new question replaces the phone's last one
+        return PanelResponse.Json(200, new JsonObject {
+            ["confirmation"] = token, ["label"] = offered.Label, ["question"] = PanelCatalog.Question(offered, NameOf(snapshot, target)),
+            ["caution"] = offered.Caution, ["expiresIn"] = (int)ConfirmFor.TotalSeconds,
+        });
+    }
+
+    public PanelResponse Act(PanelDevice device, JsonObject body) {
+        if (Text(body, "confirmation") is not { Length: 64 } token || !token.All(char.IsAsciiHexDigitLower)) return PanelResponse.Error(400, "Send the confirmation.");
+        var id = PanelReceipts.IdOf(token);
+        lock (gate) {
+            if (receipts.Find(id) is { } done) {
+                if (done.Device != device.Name) return PanelResponse.Error(403, "That confirmation belongs to another phone.");
+                return PanelResponse.Json(200, done.ToJson()); // a repeated tap never sends the action again
+            }
+            if (!pending.TryGetValue(device.Id, out var mine) || mine.Token != token || now() >= mine.Expires)
+                return PanelResponse.Error(410, "That confirmation has expired. Tap the action again.");
+            var action = mine.Action;
+            // One phone action at a time per target, and one deploy or host-service restart at a time for the group.
+            // A busy answer keeps the confirmation, so the same tap can be sent again once the other action ends.
+            string[] lanes = action.Id is "deploy" or "restart-host" ? [action.Target, "group-script"] : [action.Target];
+            if (lanes.Any(busy.Contains))
+                return PanelResponse.Error(409, "Something sent from the phone is still running for it. Wait for it to finish.");
+            pending.Remove(device.Id);
+            foreach (var item in lanes) busy.Add(item);
+            var receipt = new PanelReceipt(id, device.Name, action.Label, action.Target, "running", "Sent.", now(), null);
+            receipts.Save(receipt); // reserved before anything is sent
+            log?.WriteLine($"Panel: {device.Name} asked for {action.Label} ({action.Target}).");
+            var task = Task.Run(() => Dispatch(action, receipt, lanes));
+            running.Add(task);
+            running.RemoveAll(item => item.IsCompleted);
+            return PanelResponse.Json(200, receipt.ToJson());
+        }
+    }
+
+    public JsonObject Receipts() => new() { ["receipts"] = new JsonArray([.. receipts.Recent().Select(receipt => (JsonNode)receipt.ToJson())]) };
+
+    private void Dispatch(PanelAction action, PanelReceipt receipt, string[] lanes) {
+        string result, message;
+        try {
+            (result, message) = Run(action, text => receipts.Save(receipt with { Message = text }));
+        } catch (Exception e) when (e is IOException or InvalidOperationException or ArgumentException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) {
+            (result, message) = ("failed", e.Message);
+        } finally {
+            board.Invalidate();
+        }
+        receipts.Save(receipt with { Result = result, Message = message, Finished = now() });
+        log?.WriteLine($"Panel: {action.Label} ({action.Target}): {result}. {message}");
+        lock (gate) foreach (var item in lanes) busy.Remove(item);
+    }
+
+    private (string Result, string Message) Run(PanelAction action, Action<string> progress) {
+        var control = host.Control;
+        static (string, string) From(ControlAnswer answer) => (answer.Ok ? "done" : "refused", answer.Message);
+        switch (action.Id) {
+            case "bot-start" or "bot-stop" or "bot-restart": {
+                var output = new StringWriter();
+                var exit = BotCommand.Run(action.Id[4..], host.Bot ?? throw new InvalidOperationException("No bot is configured."), output, runners.Bot).GetAwaiter().GetResult();
+                return (exit == 0 ? "done" : "refused", output.ToString().Trim().Replace(Environment.NewLine, " "));
+            }
+            case "translator-start" or "translator-stop": {
+                var (exit, output) = runners.Captured(LocalHosting.GroupStep(control!, action.Id));
+                var text = LocalTranslator.DescribeAction(action.Id, exit, output);
+                return (exit == 0 && LastOk(output) ? "done" : "refused", text);
+            }
+            case "ack": {
+                var at = action.Arg!.IndexOf('@');
+                var since = DateTimeOffset.Parse(action.Arg[(at + 1)..], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind);
+                runners.Manager(ManagerPaths.StateDir(control!), "ack", action.Target, action.Arg[..at], since);
+                return ("done", "Acknowledged. The manager reads it on its next check.");
+            }
+            case "restart-host": {
+                var exit = runners.Streamed(LocalHosting.GroupScriptStep(control!, "restart-host"), progress);
+                return (exit == 0 ? "done" : "failed", exit == 0 ? "Host service restarted; the worlds kept running." : $"Restart host service stopped with exit code {exit}. Check the PC.");
+            }
+            case "deploy": return Deploy(control!, action.Target, progress);
+        }
+        if (action.Target == "server") return From(LocalHosting.RunControl(control!, action.Id, runners.Captured));
+        return From(LocalHosting.RunGroup(control!, action.Id, runners.Captured, action.Target));
+    }
+
+    // Save, update and restart for one region, with the players' countdown. A region that did not save is never
+    // force-stopped from the phone: the update is cancelled and the region started again, as the window's "No" does.
+    private (string, string) Deploy(HostControl control, string region, Action<string> progress) {
+        var output = new StringBuilder();
+        var exit = runners.Streamed(LocalHosting.GroupScriptStep(control, "deploy", false, [region]), line => {
+            output.AppendLine(line);
+            if (line.Trim().Length > 0 && !line.TrimStart().StartsWith('{')) progress(line.Trim().Length > 200 ? line.Trim()[..200] : line.Trim());
+        });
+        if (exit == 0) return ("done", "Update finished.");
+        if (exit == LocalHosting.DeployUnsaved) {
+            var start = LocalHosting.RunGroup(control, "start", runners.Captured, region);
+            return ("refused", "It did not save, so nothing was force-stopped and the update was cancelled. " + (start.Ok ? "It is starting again." : "Starting it again failed: " + start.Message) + " Decide on the PC.");
+        }
+        return ("failed", $"The update stopped with exit code {exit}. Check the Host tab on the PC.");
+    }
+
+    private static bool LastOk(string output) {
+        var line = output.Split('\n').Select(text => text.Trim()).LastOrDefault(text => text.StartsWith('{'));
+        try { return line != null && JsonNode.Parse(line) is JsonObject json && json["ok"] is JsonValue ok && ok.TryGetValue<bool>(out var value) && value; }
+        catch (JsonException) { return false; }
+    }
+
+    private IEnumerable<PanelAction> Offered(PanelSnapshot snapshot) {
+        var at = now();
+        foreach (var card in snapshot.Cards)
+            foreach (var action in PanelCatalog.ForRegion(card, snapshot.Gateways.Contains(card.Id), at)) yield return action;
+        foreach (var extra in Extras(snapshot))
+            foreach (var node in extra["actions"]!.AsArray().OfType<JsonObject>())
+                yield return new PanelAction(node["id"]!.GetValue<string>(), node["label"]!.GetValue<string>(), node["target"]!.GetValue<string>(), null, node["caution"]!.GetValue<bool>());
+    }
+
+    private static string NameOf(PanelSnapshot snapshot, string target) => target switch {
+        "group" => "the host service", "bot" => "Civilizationbot", "translator" => "the chat translator",
+        _ => snapshot.Cards.FirstOrDefault(card => card.Id == target)?.Name ?? target,
+    };
+
+    private static string? Text(JsonObject body, string name) =>
+        body[name] is JsonValue value && value.TryGetValue<string>(out var text) && text.Length is > 0 and <= 120 ? text : null;
+}

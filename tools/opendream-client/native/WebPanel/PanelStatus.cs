@@ -34,49 +34,72 @@ public static class PanelStatus {
     }
 }
 
+public sealed record ExtraState(bool? Running, string Text);
+
+// One read of the board: the projected JSON, the cards it came from (for the actions), the Gateway regions
+// (status kind GATEWAY), and the bot's and translator's state when they are configured.
+public sealed record PanelSnapshot(JsonObject Json, IReadOnlyList<RegionCard> Cards, IReadOnlySet<string> Gateways, ExtraState? Bot, ExtraState? Translator);
+
 // Reads the board for the panel, at most once per StatusEvery however many phones ask, and the slower update check
 // (a git fetch) at most once per CheckEvery, in the background. The host's own status snapshot is used when fresh.
-public sealed class PanelBoard(HostProfile host, Func<ProcessStartInfo, (int Exit, string Output)>? run = null, Func<DateTimeOffset>? clock = null) {
+// A read that takes longer than WaitFor answers with the last board and finishes in the background, so a slow
+// status never runs past a phone's connection budget.
+public sealed class PanelBoard(HostProfile host, PanelRunners runners, Func<DateTimeOffset>? clock = null) {
     public static readonly TimeSpan StatusEvery = TimeSpan.FromSeconds(15);
     public static readonly TimeSpan CheckEvery = TimeSpan.FromMinutes(15);
-    private readonly SemaphoreSlim gate = new(1, 1);
-    private readonly Func<ProcessStartInfo, (int Exit, string Output)> runStep = run ?? LocalHosting.RunCaptured;
+    public static readonly TimeSpan WaitFor = TimeSpan.FromSeconds(7);
     private readonly Func<DateTimeOffset> now = clock ?? (() => DateTimeOffset.UtcNow);
-    private JsonObject? last;
+    private readonly object gate = new();
+    private PanelSnapshot? last;
     private DateTimeOffset lastAt;
+    private Task<PanelSnapshot>? reading;
     private IReadOnlyDictionary<string, int>? behind;
     private DateTimeOffset checkAt = DateTimeOffset.MinValue;
     private int checking;
 
-    public async Task<JsonObject> Read() {
-        await gate.WaitAsync();
-        try {
+    public PanelBoard(HostProfile host, Func<ProcessStartInfo, (int Exit, string Output)>? run = null, Func<DateTimeOffset>? clock = null)
+        : this(host, PanelRunners.System with { Captured = run ?? LocalHosting.RunCaptured }, clock) { }
+
+    // After an action: the next read goes to the host again.
+    public void Invalidate() { lock (gate) lastAt = DateTimeOffset.MinValue; }
+
+    public async Task<PanelSnapshot> Read() {
+        Task<PanelSnapshot> task;
+        lock (gate) {
             if (last != null && now() - lastAt < StatusEvery) return last;
-            last = await Task.Run(Build);
-            lastAt = now();
-            return last;
-        } finally { gate.Release(); }
+            reading ??= Task.Run(() => {
+                var snapshot = Build();
+                lock (gate) { last = snapshot; lastAt = now(); reading = null; }
+                return snapshot;
+            });
+            task = reading;
+        }
+        if (await Task.WhenAny(task, Task.Delay(WaitFor)) == task) return await task;
+        lock (gate) return last ?? new PanelSnapshot(PanelStatus.Project([], [], null, "Checking the servers. Refresh in a moment."), [], new HashSet<string>(), null, null);
     }
 
-    private JsonObject Build() {
-        if (host.Control is not { } control) return PanelStatus.Project([], [], null, "This launcher has no server control configured (host.json control).");
+    private PanelSnapshot Build() {
+        if (host.Control is not { } control)
+            return new PanelSnapshot(PanelStatus.Project([], [], null, "This launcher has no server control configured (host.json control)."), [], new HashSet<string>(), null, null);
         StartCheck(control);
         var cards = new List<RegionCard>();
+        var gateways = new HashSet<string>();
         string? problem = null;
         DateTimeOffset? checkedAt = null;
         try {
             if (control.Group is { } group) {
-                var (exit, output, sampled) = LocalHosting.GroupStatus(control, false, runStep, now());
+                var (exit, output, sampled) = LocalHosting.GroupStatus(control, false, runners.Captured, now());
                 var answer = LocalHosting.ParseGroup("status", exit, output);
                 if (answer.Ok) {
                     string? mainland = null;
                     try { mainland = LocalHosting.GroupRegions(group).FirstOrDefault(region => region.Mainland)?.Id; }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { }
                     cards.AddRange(HostBoard.Regions(output, behind, mainland));
+                    gateways = Gateways(output);
                     checkedAt = sampled ?? now();
                 } else problem = answer.Message;
             } else {
-                var (exit, output) = runStep(LocalHosting.ControlStep(control, "status"));
+                var (exit, output) = runners.Captured(LocalHosting.ControlStep(control, "status"));
                 if (HostBoard.Server(host.World, output, behind?.GetValueOrDefault("server")) is { } own) { cards.Add(own); checkedAt = now(); }
                 else problem = exit == 0 ? "The server's status did not answer." : "Server status unavailable.";
             }
@@ -91,7 +114,44 @@ public sealed class PanelBoard(HostProfile host, Func<ProcessStartInfo, (int Exi
                 other = lines;
             } catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { }
         }
-        return PanelStatus.Project(cards, other, checkedAt, problem);
+        return new PanelSnapshot(PanelStatus.Project(cards, other, checkedAt, problem), cards, gateways, BotState(), TranslatorState(control));
+    }
+
+    private ExtraState? BotState() {
+        if (host.Bot is not { } bot) return null;
+        try {
+            var (exit, output) = runners.Captured(LocalBot.Control(bot, "status"));
+            var status = LocalBot.ParseStatus(exit, output);
+            return !status.Ok ? new ExtraState(null, "Status unavailable: " + status.Error)
+                : status.StopPending ? new ExtraState(null, "Stopping") : new ExtraState(status.Running, status.Running ? "Running" : "Stopped");
+        } catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) {
+            return new ExtraState(null, "Status unavailable: " + e.Message);
+        }
+    }
+
+    private ExtraState? TranslatorState(HostControl control) {
+        if (control.Group == null) return null;
+        try {
+            var (exit, output) = runners.Captured(LocalHosting.GroupStep(control, "translator-status"));
+            var status = LocalTranslator.ParseStatus(exit, output);
+            if (status.Ok && !status.Configured) return null;
+            return !status.Ok ? new ExtraState(null, "Status unavailable: " + status.Error)
+                : new ExtraState(status.Running, status.Running ? (status.Answering ? "Running" : "Starting") : "Stopped");
+        } catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) {
+            return new ExtraState(null, "Status unavailable: " + e.Message);
+        }
+    }
+
+    // Regions whose status names kind GATEWAY.
+    private static HashSet<string> Gateways(string output) {
+        var found = new HashSet<string>();
+        var line = output.Split('\n').Select(text => text.Trim()).LastOrDefault(text => text.StartsWith('{'));
+        try {
+            if (line != null && JsonNode.Parse(line) is JsonObject json && json["regions"] is JsonObject regions)
+                foreach (var (id, entry) in regions)
+                    if (entry is JsonObject row && row["kind"] is JsonValue kind && kind.TryGetValue<string>(out var text) && text == "GATEWAY") found.Add(id);
+        } catch (JsonException) { }
+        return found;
     }
 
     private void StartCheck(HostControl control) {
@@ -100,7 +160,7 @@ public sealed class PanelBoard(HostProfile host, Func<ProcessStartInfo, (int Exi
         _ = Task.Run(() => {
             try {
                 var step = control.Group != null ? LocalHosting.GroupStep(control, "check-update") : LocalHosting.ControlStep(control, "check-update");
-                var (exit, output) = runStep(step);
+                var (exit, output) = runners.Captured(step);
                 if (control.Group != null) {
                     // RegionsBehind reads only a complete ok answer; an incomplete row stays unknown, as on the Host tab.
                     if (HostBoard.RegionsBehind(output) is { Count: > 0 } counts) behind = counts;

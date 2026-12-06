@@ -27,8 +27,9 @@ static class WebPanelTests {
         await Routing(root);
         Projection();
         await Board(root);
+        await Actions(root);
         await Https(root);
-        Console.WriteLine($"PASS web panel: {assertions} assertions; home-subnet settings, single-address CA with discarded key, pairing codes/tries/revoke, strict request parsing, origin/host/cookie checks, certificate download only while pairing, status allowlist, cached board, loopback HTTPS.");
+        Console.WriteLine($"PASS web panel: {assertions} assertions; home-subnet settings, single-address CA with discarded key, pairing codes/tries/revoke, strict request parsing, origin/host/cookie checks, certificate download only while pairing, status allowlist, cached board, phone actions (offer rules, Gateway hour, confirm, replay, expiry, busy, desktop-only refusals, unsaved deploy, bot, ack, interrupted receipts), loopback HTTPS.");
         return assertions;
     }
 
@@ -144,15 +145,15 @@ static class WebPanelTests {
         var dir = Path.Combine(root, "panel-routing");
         var now = DateTimeOffset.UtcNow;
         var ca = PanelCertificates.Create(IPAddress.Parse("192.168.1.8"), now).AuthorityDer;
-        var reads = 0;
-        var server = new PanelServer(Home, dir, null!, ca, () => { reads++; return Task.FromResult(new JsonObject { ["regions"] = new JsonArray() }); }, () => now);
+        var backend = new FakeBackend();
+        var server = new PanelServer(Home, dir, null!, ca, backend, () => now);
         Require((await server.Respond(Request("GET", "/", IPAddress.Parse("8.8.8.8")), true)).Status == 403, "outside peer refused");
         Require((await server.Respond(Request("GET", "/", host: "evil.example:8443"), true)).Status == 421, "foreign Host refused (DNS rebinding)");
         Require((await server.Respond(Request("GET", "/", host: null), true)).Status == 421, "missing Host refused");
         var page = await server.Respond(Request("GET", "/"), true);
         Require(page.Status == 200 && page.ContentType.StartsWith("text/html") && Encoding.UTF8.GetString(page.Body).Contains("panel.js"), "page served from the launcher");
         Require((await server.Respond(Request("GET", "/panel.js"), true)).Status == 200 && (await server.Respond(Request("GET", "/../host.json"), true)).Status == 404, "only the page's own files");
-        Require((await server.Respond(Request("GET", "/api/status"), true)).Status == 401 && reads == 0, "status needs a paired phone");
+        Require((await server.Respond(Request("GET", "/api/status"), true)).Status == 401 && backend.Reads == 0, "status needs a paired phone");
         var session = await server.Respond(Request("GET", "/api/session"), true);
         Require(Encoding.UTF8.GetString(session.Body) == """{"paired":false,"device":null}""", "unpaired session");
 
@@ -167,9 +168,17 @@ static class WebPanelTests {
         Require(paired.Status == 200 && cookie.Contains("Secure") && cookie.Contains("HttpOnly") && cookie.Contains("SameSite=Strict"), "paired with a locked-down cookie");
         var pair = cookie.Split(';')[0];
         var status = await server.Respond(Request("GET", "/api/status", cookie: "other=1; " + pair), true);
-        Require(status.Status == 200 && reads == 1, "paired phone reads status");
+        Require(status.Status == 200 && backend.Reads == 1, "paired phone reads status");
         Require((await server.Respond(Request("GET", "/api/status", cookie: pair + "; " + pair), true)).Status == 401, "two panel cookies refused");
-        Require((await server.Respond(Request("POST", "/api/status", origin: Home.Origin, cookie: pair, body: "{}"), true)).Status == 405, "no actions in phase 1");
+        Require((await server.Respond(Request("POST", "/api/status", origin: Home.Origin, cookie: pair, body: "{}"), true)).Status == 405, "status is GET only");
+        Require((await server.Respond(Request("POST", "/api/act", origin: "https://evil.example", cookie: pair, body: "{}"), true)).Status == 403 && backend.Acts == 0, "cross-site action refused");
+        Require((await server.Respond(Request("POST", "/api/act", origin: Home.Origin, body: "{}"), true)).Status == 401 && backend.Acts == 0, "unpaired action refused");
+        Require((await server.Respond(Request("POST", "/api/act", origin: Home.Origin, cookie: pair, body: "{}", type: "text/plain"), true)).Status == 415, "non-JSON action refused");
+        Require((await server.Respond(Request("POST", "/api/prepare", origin: Home.Origin, cookie: pair, body: "{\"action\":\"stop\"}"), true)).Status == 200 && backend.Prepares == 1, "paired question reaches the backend");
+        Require((await server.Respond(Request("POST", "/api/act", origin: Home.Origin, cookie: pair, body: "[]"), true)).Status == 400, "non-object action refused");
+        Require((await server.Respond(Request("GET", "/api/receipts", cookie: pair), true)).Status == 200, "receipts for a paired phone");
+        for (var i = 0; i < 40; i++) await server.Respond(Request("POST", "/api/act", origin: Home.Origin, cookie: pair, body: "{}"), true);
+        Require((await server.Respond(Request("POST", "/api/act", origin: Home.Origin, cookie: pair, body: "{}"), true)).Status == 429, "actions limited per phone per minute");
 
         // The certificate download: plain HTTP, only while a code is open, only at the setup address.
         Require((await server.Respond(Request("GET", "/ca.cer", host: "192.168.1.8:8444"), false)).Status == 404, "no download without an open code");
@@ -211,15 +220,15 @@ static class WebPanelTests {
                 ? (0, """{"ok":true,"regions":{"gaia":{"behind":2,"can_update":true}}}""")
                 : (0, """{"ok":true,"regions":{"gaia":{"state":"awake","world":{"clients":3}},"deep":{"state":"asleep"}}}""");
         }, () => now);
-        var status = await board.Read();
+        var status = (await board.Read()).Json;
         Require(status["regions"]!.AsArray().Count == 2 && status["regions"]![0]!["players"]!.GetValue<int>() == 3 && status["problem"] == null, "board from group status");
         await board.Read();
         lock (steps) Require(steps.Count(step => step.EndsWith(" status")) == 1, "status cached for phones");
         for (var wait = 0; wait < 50 && !steps.Any(step => step.Contains("check-update")); wait++) await Task.Delay(20);
-        lock (steps) Require(steps.All(step => step.EndsWith(" status") || step.EndsWith(" check-update")), "the panel runs only status and check-update");
+        lock (steps) Require(steps.All(step => step.EndsWith(" status") || step.EndsWith(" check-update") || step.EndsWith(" translator-status")), "reading the board runs only status reads and check-update");
         now += PanelBoard.StatusEvery;
         await Task.Delay(100);
-        status = await board.Read();
+        status = (await board.Read()).Json;
         Require(status["regions"]!.AsArray().Any(region => region!["build"]!.GetValue<string>() == "behind"), "update check shown on the board");
         lock (steps) Require(steps.Count(step => step.EndsWith(" check-update")) == 1, "update check not repeated within its interval");
     }
@@ -234,7 +243,7 @@ static class WebPanelTests {
         var setupPort = Free();
         var loopback = new PanelSettings(IPAddress.Loopback, IPAddress.Parse("127.0.0.0"), 8, port);
         using var stop = new CancellationTokenSource();
-        var server = new PanelServer(loopback, dir, certificate, authority, () => Task.FromResult(new JsonObject()));
+        var server = new PanelServer(loopback, dir, certificate, authority, new FakeBackend());
         var running = server.Run(stop.Token, port, setupPort);
         try {
             using var client = new TcpClient();
@@ -248,5 +257,133 @@ static class WebPanelTests {
             stop.Cancel();
             await running;
         }
+    }
+
+    private sealed class FakeBackend : IPanelBackend {
+        public int Reads, Prepares, Acts;
+        public Task<JsonObject> Status() { Reads++; return Task.FromResult(new JsonObject { ["regions"] = new JsonArray() }); }
+        public Task<PanelResponse> Prepare(PanelDevice device, JsonObject body) { Prepares++; return Task.FromResult(PanelResponse.Json(200, new JsonObject())); }
+        public PanelResponse Act(PanelDevice device, JsonObject body) { Acts++; return PanelResponse.Error(410, "x"); }
+        public JsonObject Receipts() => new() { ["receipts"] = new JsonArray() };
+    }
+
+    private static async Task Actions(string root) {
+        var dir = Path.Combine(root, "panel-actions");
+        Directory.CreateDirectory(dir);
+        var botRoot = Path.Combine(dir, "bot");
+        var control = new HostControl("/usr/bin/python3", Path.Combine(dir, "gaia_host.py"), Path.Combine(dir, "gaia.json"),
+            new HostGroup(Path.Combine(dir, "missing-group.json"), Path.Combine(dir, "shard_group.py"), Path.Combine(dir, "deploy.bat"), Path.Combine(dir, "restart-host.bat")));
+        var host = new HostProfile(dir, "civ13.dmb", 1714, new HostBot("/usr/bin/php", botRoot, Path.Combine(dir, "bot.json"), 8010), null, control);
+        // 06:00 UTC is 1 AM in New York: outside the Gateway's maintenance hour.
+        var now = DateTimeOffset.Parse("2026-12-06T06:00:00Z");
+        var steps = new List<string>();
+        var botRunning = true;
+        var deployExit = 0;
+        var manager = new List<string>();
+        var status = """{"ok":true,"regions":{"gaia":{"state":"awake","world":{"clients":3}},"gateway":{"state":"awake","kind":"GATEWAY"},"deep":{"state":"stopped"},"asia":{"state":"asleep"}}}""";
+        (int, string) Captured(ProcessStartInfo step) {
+            var line = string.Join(' ', step.ArgumentList);
+            lock (steps) steps.Add(line);
+            if (line.Contains("control.php status")) return (0, $$"""{"ok":true,"running":{{(botRunning ? "true" : "false")}}}""");
+            if (line.Contains("control.php stop")) { botRunning = false; return (0, "{\"ok\":true}"); }
+            if (line.EndsWith("translator-status")) return (0, """{"ok":true,"configured":true,"running":false}""");
+            if (line.EndsWith(" status")) return (0, status);
+            if (line.EndsWith("check-update")) return (0, "{\"ok\":true,\"regions\":{}}");
+            var action = step.ArgumentList[5];
+            return (0, "{\"ok\":true,\"accepted\":{\"" + step.ArgumentList[7] + "\":{\"action\":\"" + action + "\"}}}");
+        }
+        int Streamed(ProcessStartInfo step, Action<string> line) {
+            lock (steps) steps.Add(string.Join(' ', step.ArgumentList));
+            line("Saving gaia...");
+            return deployExit;
+        }
+        var runners = new PanelRunners(Captured, Streamed, new BotCommand.Hooks(Captured, _ => Task.CompletedTask),
+            (stateDir, cmd, region, finding, since) => { lock (manager) manager.Add($"{cmd} {region} {finding} {since:O}"); return "sent"; });
+        var phone = new PanelDevice("aaaa0001", "Phone", now);
+        var other = new PanelDevice("aaaa0002", "Tablet", now);
+        var backend = new PanelBackend(host, dir, runners, () => now);
+
+        var board = await backend.Status();
+        JsonObject Region(JsonObject json, string id) => json["regions"]!.AsArray().OfType<JsonObject>().Single(region => region["id"]!.GetValue<string>() == id);
+        string[] Ids(JsonObject region) => [.. region["actions"]!.AsArray().Select(action => action!["id"]!.GetValue<string>())];
+        Require(Ids(Region(board, "gaia")).SequenceEqual(new[] { "deploy", "restart", "stop", "freeze" }), "running region actions");
+        Require(Ids(Region(board, "deep")).SequenceEqual(new[] { "start", "update" }) && Ids(Region(board, "asia")).SequenceEqual(new[] { "thaw", "update", "stop" }), "stopped and asleep region actions");
+        Require(Ids(Region(board, "gateway")).Length == 0, "Gateway cannot be taken down outside the maintenance hour");
+        var quiet = new RegionCard("gateway", "Gateway", false, RegionRun.Stopped, "Stopped", null, RegionBuild.Current, "", null, "", null);
+        Require(PanelCatalog.ForRegion(quiet, true, now).Select(action => action.Id).SequenceEqual(new[] { "start" }), "a stopped Gateway can always be started");
+        var maintenance = DateTimeOffset.Parse("2026-12-06T08:30:00Z"); // 3:30 AM in New York
+        Require(PanelCatalog.MaintenanceHour(maintenance) && !PanelCatalog.MaintenanceHour(now), "maintenance hour in New York time");
+        Require(PanelCatalog.ForRegion(quiet with { Run = RegionRun.Running }, true, maintenance).Any(action => action.Id == "restart"), "Gateway restart offered in the maintenance hour");
+        var extras = board["extras"]!.AsArray().OfType<JsonObject>().ToList();
+        Require(extras.Select(extra => extra["id"]!.GetValue<string>()).SequenceEqual(new[] { "group", "bot", "translator" })
+            && extras[1]["actions"]!.AsArray().Select(action => action!["id"]!.GetValue<string>()).SequenceEqual(new[] { "bot-restart", "bot-stop" })
+            && extras[2]["actions"]![0]!["id"]!.GetValue<string>() == "translator-start", "services and their actions");
+
+        async Task<JsonObject> Prepare(PanelDevice device, string action, string target, string? arg = null, int expect = 200) {
+            var answer = await backend.Prepare(device, new JsonObject { ["action"] = action, ["target"] = target, ["arg"] = arg });
+            Require(answer.Status == expect, $"prepare {action} {target}: {answer.Status}");
+            return JsonNode.Parse(answer.Body)!.AsObject();
+        }
+        JsonObject Act(PanelDevice device, string token, int expect = 200) {
+            var answer = backend.Act(device, new JsonObject { ["confirmation"] = token });
+            Require(answer.Status == expect, $"act: {answer.Status} {Encoding.UTF8.GetString(answer.Body)}");
+            return JsonNode.Parse(answer.Body)!.AsObject();
+        }
+        foreach (var desktop in new[] { "kill", "force-restart", "update-unsaved", "fresh-world", "group-fresh-world", "epoch", "config-apply", "force-unlock", "unlock", "setup" })
+            await Prepare(phone, desktop, "gaia", expect: 409);
+        await Prepare(phone, "restart", "gateway", expect: 409);
+        await Prepare(phone, "start", "gaia", expect: 409); // already running: not offered
+
+        var question = await Prepare(phone, "stop", "gaia");
+        Require(question["question"]!.GetValue<string>().Contains("gaia") && question["caution"]!.GetValue<bool>(), "question names the region");
+        var token = question["confirmation"]!.GetValue<string>();
+        Act(other, token, 410);
+        var receipt = Act(phone, token);
+        Require(receipt["result"]!.GetValue<string>() == "running", "receipt reserved before the action");
+        await backend.Idle();
+        var again = Act(phone, token);
+        Require(again["result"]!.GetValue<string>() == "done" && again["id"]!.GetValue<string>() == receipt["id"]!.GetValue<string>(), "a repeated tap returns the same receipt");
+        lock (steps) Require(steps.Count(step => step.Contains("stop --region gaia")) == 1, "the action was sent once");
+        Act(other, token, 403);
+
+        var expiring = (await Prepare(phone, "freeze", "gaia"))["confirmation"]!.GetValue<string>();
+        now += PanelBackend.ConfirmFor;
+        Act(phone, expiring, 410);
+        now -= PanelBackend.ConfirmFor;
+        var first = (await Prepare(phone, "freeze", "gaia"))["confirmation"]!.GetValue<string>();
+        var second = (await Prepare(phone, "restart", "gaia"))["confirmation"]!.GetValue<string>();
+        Act(phone, first, 410); // a newer question replaced it
+
+        // An update that cannot save is cancelled and the region started again; nothing is force-stopped.
+        deployExit = LocalHosting.DeployUnsaved;
+        var deploy = (await Prepare(phone, "deploy", "gaia"))["confirmation"]!.GetValue<string>();
+        Act(phone, deploy);
+        var busy = (await Prepare(other, "stop", "gaia"))["confirmation"]!.GetValue<string>();
+        await backend.Idle();
+        var deployed = backend.Receipts()["receipts"]!.AsArray().OfType<JsonObject>().Single(item => item["label"]!.GetValue<string>() == "Save, update and restart");
+        Require(deployed["result"]!.GetValue<string>() == "refused" && deployed["message"]!.GetValue<string>().Contains("nothing was force-stopped"), "unsaved update refused");
+        lock (steps) Require(steps.Any(step => step.Contains("deploy.bat gaia")) && steps.Any(step => step.Contains("start --region gaia")) && !steps.Any(step => step.Contains(" kill")), "unsaved update starts the region again, never kills");
+        Act(other, busy);
+        await backend.Idle();
+
+        var bot = (await Prepare(phone, "bot-stop", "bot"))["confirmation"]!.GetValue<string>();
+        Act(phone, bot);
+        await backend.Idle();
+        Require(!botRunning && backend.Receipts()["receipts"]!.AsArray().OfType<JsonObject>().Single(item => item["label"]!.GetValue<string>() == "Stop bot")["result"]!.GetValue<string>() == "done", "bot stopped through its control script");
+
+        var escalation = DateTimeOffset.Parse("2026-12-06T05:00:00Z");
+        var alerted = new RegionCard("deep", "Deep", false, RegionRun.Stopped, "Stopped", null, RegionBuild.Current, "", null, "", null) {
+            Problems = [new RegionProblem("manager:T9", "The manager needs you.", "Look.", [new RegionFix("Acknowledge", ManagerAdvice.AckPrefix + "T9@" + escalation.ToString("O"))])],
+        };
+        var ack = PanelCatalog.ForRegion(alerted, false, now).Single(action => action.Id == "ack");
+        Require(ack.Arg == "T9@" + escalation.ToString("O"), "manager acknowledgement offered");
+        Require(PanelCatalog.ForRegion(alerted with { Problems = [new RegionProblem("x", "Hold", "Clear it", [new RegionFix("Clear hold", "clear-travel-hold")])] }, false, now)
+            .First().Id == "clear-travel-hold", "a problem's own phone fix is offered first");
+
+        // A panel that stopped mid-action leaves "running"; the next one marks it unknown.
+        new PanelReceipts(dir).Save(new PanelReceipt("0123456789abcdef0123456789abcdef", "Phone", "Save and stop", "gaia", "running", "Sent.", now, null));
+        var restarted = new PanelBackend(host, dir, runners, () => now);
+        Require(restarted.Receipts()["receipts"]!.AsArray().Any(item => item!["id"]!.GetValue<string>() == "0123456789abcdef0123456789abcdef" && item["result"]!.GetValue<string>() == "unknown"), "interrupted action marked unknown");
+        _ = second;
     }
 }
