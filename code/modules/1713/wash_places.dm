@@ -72,20 +72,17 @@
 		update_icon()
 	else
 		to_chat(H, SPAN_NOTICE("You start washing your hands in \the [src]."))
-		if (do_after(H, 20, src))
+		if (do_after(H, 20, src) && !QDELETED(src) && station_take_water(H))
 			H.clean_blood()
 			H.update_inv_gloves()
 			H.visible_message(SPAN_NOTICE("[H] washes their hands in \the [src]."), SPAN_NOTICE("You wash your hands."))
 			playsound(loc, 'sound/effects/slosh.ogg', 25, TRUE)
 			washed = TRUE
-	busy = FALSE
+		update_icon()
 	if (washed)
-		station_take_water(H)
-		update_icon()
-		busy = TRUE
 		H.wash_on_after_hands(src)
-		busy = FALSE
 		update_icon()
+	busy = FALSE
 
 /obj/structure/washbasin/wash_ready()
 	return station_has_water()
