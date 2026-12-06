@@ -75,7 +75,7 @@ After **Rotorcraft** the hangar also builds a **UH-1 helicopter**. It is 3 tiles
 
 **The instrument panel.** While you sit in the pilot's seat, the vehicle buttons on the right of the screen become the helicopter's panel:
 - **Collective row:** buttons to lower and raise the collective, with the lever between them showing its notch: idle, spooling, hover, or how many notches up or down.
-- **Gauge row:** the rotor tachometer, the vertical speed indicator with your height, and the fuel gauge.
+- **Gauge row:** the rotor tachometer, the vertical speed indicator with your height, and the fuel gauge. Click the fuel gauge to read the fuel left, the burn and the range.
 - **Bottom row:** buttons to slip a tile left or right while you hover or fly slowly, and the caution lamps between them.
 - **Caution lamps:** engine out and low rotor speed (red), and low fuel and terrain ahead (amber).
 - **Text under the panel:** your heading and speed, your height above the ground, and the map edge ahead when there is one.
@@ -164,7 +164,7 @@ The HUD shows the plane's height while you are in the pilot's seat, such as **LO
 - **Stalling:** a plane that flies slower than **second gear** for 3 seconds, or whose engine stops, stalls and crash-lands on the nearest clear ground below. You get one warning to throttle up first.
 - **Map edge:** where another land or an ocean lies beyond, the plane flies on over the edge (see [Flying to another continent](#flying-to-another-continent)). Where nothing lies that way, it stops at the edge and warns you. Turn back at once, because a plane that stays there stalls.
 - **Speed:** on the ground a plane taxis at a car's pace. In low flight it is a little faster than a car, and at cruise it flies **twice as fast as a car** at full throttle.
-- **Fuel:** planes burn fuel by the distance flown, at real-world economy: a tile is a metre and a unit of fuel a litre. A light plane burns about 16 units every 100 km at cruise and twice that in low flight, and a heavier load burns more, so a full small tank keeps a kit plane up for many hours. A hand-built plane burns no more in the air than a hangar-built one, whatever engine you fit. The vehicle designer shows the flight time of a plane you draw before you build it. As you lift off you are told how long the tank keeps you up, and with about 20 seconds left you are warned to land. An engine that runs dry in the air is a stall.
+- **Fuel:** planes burn fuel by the distance flown, at real-world economy: a tile is a metre and a unit of fuel a litre. A light plane burns about 16 units every 100 km at cruise and twice that in low flight, and a heavier load burns more, so a full small tank keeps a kit plane up for many hours. A hand-built plane burns no more in the air than a hangar-built one, whatever engine you fit. The vehicle designer shows the flight time of a plane you draw before you build it. A plane's flight panel has a **fuel gauge** under Climb: it shows how full the tank is, turns amber when it runs low, and when clicked tells you the fuel left, what you burn a minute and every 100 km, and how far and how long the fuel takes you at this height and at cruise. As you lift off you are told how long and how far the tank takes you, and with about 20 seconds left you are warned to land. An engine that runs dry in the air is a stall.
 
 ### Seeing further in the air
 
