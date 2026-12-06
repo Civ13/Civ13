@@ -10,9 +10,14 @@
 // into it, so iron lames make iron lamellar and steel lames steel. Each set
 // of lames keeps its maker's quality (crafting_quality.dm), and the suit
 // laced from them is an assembly of those parts.
+//
+// Mail is the same idea with rings: bundles of iron or steel mail rings and a
+// set of rivets, forged at the anvil, are riveted shut by hand with a hammer.
+// A mail piece takes its tier from the weakest rings in it. Rivets are a
+// shared part, so later riveted armour (coat of plates, brigandine) uses them.
 
 /obj/item/armor_part
-	icon = 'icons/obj/materials.dmi'
+	icon = 'icons/obj/armour_parts.dmi'
 	w_class = ITEM_SIZE_NORMAL
 	/// The armour tier (code/__defines/damage.dm) a piece laced from this part reaches.
 	var/part_tier = 0
@@ -24,7 +29,7 @@
 /obj/item/armor_part/lames/leather
 	name = "set of leather lames"
 	desc = "Small plates of leather soaked, shaped and dried hard, punched for lacing. Lace them into leather lamellar."
-	icon_state = "sheet-leather_2"
+	icon_state = "lames_leather"
 	part_tier = ARMOR_TIER_LACED
 	flammable = TRUE
 
@@ -36,42 +41,85 @@
 /obj/item/armor_part/lames/metal/bronze
 	name = "set of bronze lames"
 	desc = "Small bronze plates, punched for lacing. Lace them onto a leather backing as lamellar or scale."
-	icon_state = "sheet-bronze_2"
+	icon_state = "lames_bronze"
 	part_tier = ARMOR_TIER_BRONZE
 
 /obj/item/armor_part/lames/metal/iron
 	name = "set of iron lames"
 	desc = "Small iron plates, punched for lacing. Lace them onto a leather backing as lamellar or scale."
-	icon_state = "sheet-iron_2"
+	icon_state = "lames_iron"
 	part_tier = ARMOR_TIER_IRON
 
 /obj/item/armor_part/lames/metal/steel
 	name = "set of steel lames"
 	desc = "Small steel plates, punched for lacing. Lace them onto a leather backing as lamellar or scale."
-	icon_state = "sheet-plasteel_2"
+	icon_state = "lames_steel"
 	part_tier = ARMOR_TIER_STEEL
+
+/// Mail rings: drawn wire cut into rings, ready to be linked and riveted.
+/obj/item/armor_part/rings
+	name = "bundle of mail rings"
+	desc = "Open wire rings, flattened at the ends for rivets. Rivet them into mail with a hammer."
+	icon_state = "rings_iron"
+
+/obj/item/armor_part/rings/iron
+	name = "bundle of iron mail rings"
+	icon_state = "rings_iron"
+	part_tier = ARMOR_TIER_IRON
+
+/obj/item/armor_part/rings/steel
+	name = "bundle of steel mail rings"
+	icon_state = "rings_steel"
+	part_tier = ARMOR_TIER_STEEL
+
+/// Rivets close mail rings and fix plates to a backing. Any metal does.
+/obj/item/armor_part/rivets
+	name = "set of rivets"
+	desc = "A handful of small soft rivets for mail rings and armour plates."
+	icon_state = "rivets_iron"
+	w_class = ITEM_SIZE_SMALL
+
+/obj/item/armor_part/rivets/bronze
+	name = "set of bronze rivets"
+	icon_state = "rivets_bronze"
+
+/obj/item/armor_part/rivets/iron
+	name = "set of iron rivets"
+	icon_state = "rivets_iron"
+
+/obj/item/armor_part/rivets/steel
+	name = "set of steel rivets"
+	icon_state = "rivets_steel"
 
 /// What craft_needs_pay records of a part it uses up: list(type, maker quality, masterwork).
 /proc/armor_part_record(obj/item/armor_part/P)
 	return list(P.type, P.maker_quality, P.masterwork ? 1 : 0)
 
-/// The tier of the weakest lames among parts (armor_part_record() lists), or 0.
-/proc/armour_parts_tier(list/parts)
+/// The tier of the weakest part of kind (lames or rings) among parts (armor_part_record() lists), or 0.
+/proc/armour_parts_tier(list/parts, kind = /obj/item/armor_part/lames)
 	var/tier = 0
 	for (var/list/record in parts)
-		if (record.len < 1 || !ispath(record[1], /obj/item/armor_part/lames))
+		if (record.len < 1 || !ispath(record[1], kind))
 			continue
-		var/obj/item/armor_part/lames/L = record[1]
+		var/obj/item/armor_part/L = record[1]
 		var/part_tier = initial(L.part_tier)
 		if (part_tier > 0 && (!tier || part_tier < tier))
 			tier = part_tier
 	return tier
 
-/// A lamellar piece laced by hand takes its tier from its lames.
+/// A lamellar piece laced by hand takes its tier from its lames, a mail piece from its rings.
 /proc/armour_parts_crafted(obj/item/clothing/C, list/parts)
-	if (!istype(C) || C.armor_family != ARMOR_FAMILY_LAMELLAR)
+	if (!istype(C))
 		return FALSE
-	var/tier = armour_parts_tier(parts)
+	var/kind
+	switch (C.armor_family)
+		if (ARMOR_FAMILY_LAMELLAR)
+			kind = /obj/item/armor_part/lames
+		if (ARMOR_FAMILY_MAIL)
+			kind = /obj/item/armor_part/rings
+		else
+			return FALSE
+	var/tier = armour_parts_tier(parts, kind)
 	if (!tier)
 		return FALSE
 	C.armor_tier = tier

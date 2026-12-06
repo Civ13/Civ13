@@ -188,7 +188,6 @@ var/global/list/anvil_recipes = anvil_recipes_table() // built in a proc: all gl
 			/*Medieval to Imperial*/
 				/*Standard (/) European Helmets*/
 	"Kettle Helmet" = list("Kettle Helmet","helmets",2,8,0,8,0,0,/obj/item/clothing/head/helmet/medieval/helmet2),
-	"Coif" = list("Coif","helmets",2,8,0,10,0,0,/obj/item/clothing/head/helmet/medieval/coif),
 	"Coif & Helmet" = list("Coif & Helmet","helmets",2,8,0,15,0,0,/obj/item/clothing/head/helmet/medieval/coif_helmet),
 	"Crusader Helmet" = list("Crusader Helmet","helmets",2,8,0,15,0,0,/obj/item/clothing/head/helmet/medieval/crusader),
 	"Knight Helmet" = list("Knight Helmet","helmets",2,8,0,15,0,0,/obj/item/clothing/head/helmet/medieval),
@@ -324,18 +323,20 @@ var/global/list/anvil_recipes = anvil_recipes_table() // built in a proc: all gl
 	"Bronze Lames" = list("Bronze Lames","armour parts",0,8,0,0,2,0,/obj/item/armor_part/lames/metal/bronze),
 	"Iron Lames" = list("Iron Lames","armour parts",1,8,0,3,0,0,/obj/item/armor_part/lames/metal/iron),
 	"Steel Lames" = list("Steel Lames","armour parts",2,8,3,0,0,0,/obj/item/armor_part/lames/metal/steel),
+	// Mail is riveted by hand from rings and rivets with a hammer.
+	"Iron Mail Rings" = list("Iron Mail Rings","armour parts",1,8,0,3,0,0,/obj/item/armor_part/rings/iron),
+	"Steel Mail Rings" = list("Steel Mail Rings","armour parts",2,8,3,0,0,0,/obj/item/armor_part/rings/steel),
+	"Bronze Rivets" = list("Bronze Rivets","armour parts",0,8,0,0,1,0,/obj/item/armor_part/rivets/bronze),
+	"Iron Rivets" = list("Iron Rivets","armour parts",1,8,0,1,0,0,/obj/item/armor_part/rivets/iron),
+	"Steel Rivets" = list("Steel Rivets","armour parts",2,8,1,0,0,0,/obj/item/armor_part/rivets/steel),
 	///*Bronze Armor*///
 			/*Classical*/
 
 	///*Iron Armor*///
 			/*Classical*/
-	"Early Chainmail" = list("Early Chainmail","armor",1,8,0,10,0,0,/obj/item/clothing/suit/armor/ancient/chainmail),
 
 			/*Medieval*/
-	"Chainmail" = list("Chainmail","armor",2,8,0,10,0,0,/obj/item/clothing/suit/armor/medieval/chainmail),
 	"Iron Chestplate" = list("Iron Chestplate","armor",2,8,0,12,0,0,/obj/item/clothing/suit/armor/medieval/iron_chestplate),
-	"Hauberk" = list("Hauberk","armor",2,8,0,12,0,0,/obj/item/clothing/suit/armor/medieval/hauberk),
-	"Emirate Armor" = list("Emirate Armor","armor",2,8,0,14,0,0,/obj/item/clothing/suit/armor/medieval/emirate),
 	"Plated Armor" = list("Plated Armor","armor",2,8,16,16,0,0,/obj/item/clothing/suit/armor/medieval),
 
 				/*Armor Accessories*/

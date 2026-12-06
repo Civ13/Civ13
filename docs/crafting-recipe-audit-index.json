@@ -6,7 +6,7 @@
     "material_recipes_camp.txt": 236,
     "material_recipes_carib.txt": 1295,
     "material_recipes_crustacean.txt": 1350,
-    "material_recipes_global.txt": 2841,
+    "material_recipes_global.txt": 2846,
     "material_recipes_gorilla.txt": 1309,
     "material_recipes_kwai.txt": 213,
     "material_recipes_pygmy.txt": 1289,
@@ -16,7 +16,7 @@
   "categories": {
     "accessories": 175,
     "ammunition": 72,
-    "armor": 113,
+    "armor": 118,
     "banners & flags": 24,
     "barricades": 58,
     "bedsheets": 84,

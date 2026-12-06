@@ -719,6 +719,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/suit/armor/ancient/scale" = "bronze_weapons",
 		"/obj/item/clothing/suit/armor/ancient/scaled" = "bronze_weapons",
 		"/obj/item/armor_part/lames/metal/bronze" = "bronze_weapons",
+		// Mail riveted by hand: early chainmail's rings and rivets share its node.
+		"/obj/item/armor_part/rings/iron" = "bronze_weapons",
+		"/obj/item/armor_part/rivets/bronze" = "bronze_weapons",
+		"/obj/item/armor_part/rivets/iron" = "bronze_weapons",
 		"/obj/item/weapon/material/sword/gaelic" = "bronze_weapons",
 		"/obj/item/weapon/material/sword/gladius" = "bronze_weapons",
 		"/obj/item/weapon/material/sword/khopesh" = "bronze_weapons",
@@ -862,6 +866,8 @@ var/global/list/node_grid_col_cache = null
 		// Lamellar laced by hand from lames (armour_parts.dm).
 		"/obj/item/armor_part/lames/metal/iron" = "mail_plate",
 		"/obj/item/armor_part/lames/metal/steel" = "mail_plate",
+		"/obj/item/armor_part/rings/steel" = "mail_plate",
+		"/obj/item/armor_part/rivets/steel" = "mail_plate",
 		"/obj/item/clothing/gloves/gauntlets/kote" = "mail_plate",
 		"/obj/item/clothing/shoes/tsuranuki" = "mail_plate",
 		"/obj/item/weapon/shield/iron/nomads/semioval" = "steel_blades",
