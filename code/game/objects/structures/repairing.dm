@@ -55,6 +55,8 @@
 			return
 		if (!repair_ready(M, user))
 			return
+		if (!machine_hand_work(src, user)) // machine_upkeep.dm: a worn-out grindstone shaft
+			return
 		visible_message("<span class='notice'>[user] starts to [actiontext] the [M.name]...</span>")
 		icon_state = activesprite
 		playsound(src,noise,40,1)

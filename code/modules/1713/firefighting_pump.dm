@@ -266,7 +266,7 @@
 		pump.stow_nozzle()
 		to_chat(user, SPAN_WARNING("The hose pulls taut and the nozzle is dragged out of your hands."))
 		return FALSE
-	var/why = pump.jet_refusal()
+	var/why = pump.jet_refusal() || machine_jet_refusal(pump) // machine_upkeep.dm
 	if (why)
 		to_chat(user, SPAN_WARNING(why))
 		return FALSE
@@ -279,6 +279,7 @@
 	next_spray = world.time + FIRE_PUMP_COOLDOWN
 	user.setClickCooldown(FIRE_PUMP_COOLDOWN)
 	pump.draw_water(FIRE_PUMP_SHOT_WATER)
+	machine_driven_tick(pump, 0.05) // machine_upkeep.dm
 	playsound(get_turf(user), 'sound/effects/extinguish.ogg', 70, TRUE)
 	new /obj/effect/fire_jet(landing)
 	var/out = fire_jet_hit(landing)

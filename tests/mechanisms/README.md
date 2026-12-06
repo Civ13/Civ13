@@ -20,14 +20,17 @@ hook in `cmss13_gear.dm`:
   drive, machines on it share its strength, a ninth wooden length binds the
   run, a clutch thrown out stops what lies past it and a cord throws it in, a
   gear box carries drive down a level, a rope drive carries it once roped,
-  and a still treadwheel drives nothing;
+  a rolling mill stalls on a treadwheel's torque while lighter machines keep
+  turning, and a still treadwheel drives nothing;
 - hopper machines (`hopper_machines.dm`): millstones take grain and refuse
   planks, wait for a drive, grind two a step at the drive's pace, stop when
   empty or at 20 products and give feed back when taken apart; a sash saw
   turns a log into two planks and bark;
 - contraptions (`contraptions.dm`): a counterweight drum drives only while
   its weight falls and a cord brakes and releases it; a cam drum pulls its
-  cords in turn at the drive's pace; a stationary steam engine drives once
+  cords in turn at the drive's pace; a stationary steam engine turns a
+  rolling mill and slips on a wooden shaft; a mill race adds torque; a
+  windmill's brake holds and a cord releases it; a stationary steam engine drives once
   stoked and burns a minute of fuel a minute;
 - fulling stocks felt wool and bark stamps crush bark into tanbark; a cord
   shuts and opens a hopper gate; a belt fills the hopper, an arm finds its

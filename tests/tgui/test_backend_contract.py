@@ -400,7 +400,10 @@ class BackendContract(unittest.TestCase):
     def test_crafting_window_reach_mode_only_uses_materials_the_server_sees(self):
         source = (ROOT / 'code/game/objects/items/stacks/crafting_window.dm').read_text()
         valid = source.split('/datum/crafting_window/proc/still_valid', 1)[1].split('/mob/living/human/proc/crafting_stacks_within_reach', 1)[0]
-        self.assertLess(valid.index('if (reach)'), valid.index('source.crafting_stack_accessible(H)'))
+        self.assertLess(valid.index('if (reach)'), valid.index('source.crafting_window_reachable(H)'))
+        # In storage beside the player counts for the window, but a craft takes the stack out first.
+        reachable = source.split('/obj/item/stack/proc/crafting_window_reachable', 1)[1].split('\n/', 1)[0]
+        self.assertIn('crafting_stack_accessible(H) || (craft_storage_holder_of(H, src) ? TRUE : FALSE)', reachable)
         topic = source.split('/datum/crafting_window/Topic', 1)[1]
         switch = topic.split('if (href_list["source"])', 1)[1].split('if (href_list["pin"])', 1)[0]
         # A switch is refused mid-craft and outside reach mode, and the named
@@ -408,7 +411,7 @@ class BackendContract(unittest.TestCase):
         self.assertLess(switch.index('!reach || working'), switch.index('locate(href_list["source"])'))
         self.assertIn('picked in H.crafting_stacks_within_reach()', switch)
         shown = source.split('/obj/item/stack/proc/crafting_window_shown', 1)[1].split('/datum/crafting_window/ui_interact', 1)[0]
-        self.assertIn('reach ? !crafting_stack_accessible(H) : (loc != H || H.get_active_hand() != src)', shown)
+        self.assertIn('reach ? !crafting_window_reachable(H) : (loc != H || H.get_active_hand() != src)', shown)
 
     def test_atlas_hand_off_opens_the_window_and_makes_nothing(self):
         source = (ROOT / 'code/game/objects/items/stacks/crafting_window.dm').read_text()

@@ -36,7 +36,7 @@
 	if (istype(A, /obj/structure/simple_door))
 		// Doors with keypads, key slots or faction locks keep their own rules.
 		return !istype(A, /obj/structure/simple_door/key_door) || istype(A, /obj/structure/simple_door/key_door/anyone)
-	return istype(A, /obj/structure/castle_trapdoor) || istype(A, /obj/structure/castle_winch) || istype(A, /obj/structure/bell) || istype(A, /obj/structure/rock_drop) || istype(A, /obj/structure/workshop_machine/transmission/line_shaft/clutch) || istype(A, /obj/structure/workshop_machine/mover/counterweight) || istype(A, /obj/structure/mechanism_relay) || istype(A, /obj/item/circuit_shell/mechanism_port) || istype(A, /obj/structure/workshop_machine/hopper) || istype(A, /obj/structure/sluice_gate)
+	return istype(A, /obj/structure/castle_trapdoor) || istype(A, /obj/structure/castle_winch) || istype(A, /obj/structure/bell) || istype(A, /obj/structure/rock_drop) || istype(A, /obj/structure/workshop_machine/transmission/line_shaft/clutch) || istype(A, /obj/structure/workshop_machine/mover/counterweight) || istype(A, /obj/structure/workshop_machine/mover/windmill) || istype(A, /obj/structure/mechanism_relay) || istype(A, /obj/item/circuit_shell/mechanism_port) || istype(A, /obj/structure/workshop_machine/hopper) || istype(A, /obj/structure/sluice_gate)
 
 // The first thing on T a cord can work, or null.
 /// Returns the first actuatable object on turf T, or null.
@@ -195,6 +195,12 @@
 		// Thrown over, a lever lets the weight fall; thrown back, it brakes.
 		var/obj/structure/workshop_machine/mover/counterweight/W = A
 		return W.set_released(isnull(state) ? !W.released : state)
+	if (istype(A, /obj/structure/workshop_machine/mover/windmill))
+		// Thrown over, a lever sets the windmill's brake; thrown back, it releases it.
+		var/obj/structure/workshop_machine/mover/windmill/M = A
+		if (!M.anchored)
+			return FALSE
+		return M.set_braked(isnull(state) ? !M.braked : state)
 	if (istype(A, /obj/structure/mechanism_relay))
 		// Thrown over, a lever closes the relay; thrown back, it opens it.
 		var/obj/structure/mechanism_relay/R = A

@@ -50,6 +50,9 @@
 	if (arcane_ward_charges)
 		arcane_ward_examine(user) // arcane_ward.dm
 	machine_examine_recipe_parts(src, user) // machine_slots.dm: parts of things built from machine parts
+	var/obj/structure/driven = src
+	if (istype(driven) && driven.drive_draw > 0)
+		mechanical_drive_examine(driven, user) // mechanical_power.dm: torque, power and stalls of its drive
 	return distance == -1 || (get_dist(src, user) <= distance)
 
 /// Shared touch admission for structures and stationary guns. Keep caller-specific

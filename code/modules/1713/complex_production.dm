@@ -817,6 +817,8 @@
 		if (cranking)
 			to_chat(user, "<span class='warning'>Someone is already cranking \the [src].</span>")
 			return
+		if (!machine_hand_work(src, user)) // machine_upkeep.dm
+			return
 		cranking = TRUE
 		to_chat(user, "You start to crank the lever.")
 		icon_state = active_state

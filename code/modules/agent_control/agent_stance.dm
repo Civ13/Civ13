@@ -119,6 +119,8 @@
 // stands next to, as a player clicks it in the opened storage window.
 /// Returns TRUE when M can reach the storage container holding target, carried or adjacent.
 /proc/agent_click_reaches_container(mob/living/M, atom/target)
+	if (ishuman(M) && istype(target, /obj/item) && craft_storage_holder_of(M, target))
+		return TRUE // a chest, rack, open crate or parts cabinet beside the character
 	var/obj/item/weapon/storage/S = istype(target, /obj/item) ? target.loc : null
 	if (!istype(S))
 		return FALSE

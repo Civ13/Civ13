@@ -40,7 +40,7 @@
 /proc/is_tool_binding(obj/item/stack/S)
 	return istype(S) && !QDELETED(S) && S.amount >= 1 && (istype(S, /obj/item/stack/sinew) || istype(S, /obj/item/stack/material/rope) || istype(S, /obj/item/stack/crude_twine))
 
-/// A binding user carries (hands, pockets, worn) or stands on, or null.
+/// A binding user carries (hands, pockets, worn), stands on or keeps in storage within reach, or null.
 /proc/find_tool_binding(mob/user)
 	var/turf/site = get_turf(user)
 	if (!user || !site)
@@ -48,6 +48,10 @@
 	for (var/obj/item/stack/S in user.contents + site.contents)
 		if (is_tool_binding(S))
 			return S
+	if (ishuman(user))
+		for (var/obj/item/stack/S in craft_storage_items(user))
+			if (is_tool_binding(S))
+				return S
 	return null
 
 // Crude grass twine holds a head loosely, as on the flint axe: the tool keeps

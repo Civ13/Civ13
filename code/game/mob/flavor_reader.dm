@@ -3,13 +3,14 @@
 	if (!viewer || !viewer.client || !(src in view(viewer)))
 		return FALSE
 	var/encoded_name = html_encode("[name]")
+	var/shown = shown_flavor_text()
 	// Editor output is already encoded. Imported markup or noncanonical text
 	// keeps the complete existing browser snapshot, never a repaired subset.
-	var/modern = istext(flavor_text) && length(flavor_text) + length(encoded_name) <= 65536
+	var/modern = istext(shown) && length(shown) + length(encoded_name) <= 65536
 	if (modern)
-		modern = strip_improper(flavor_text) == flavor_text && html_encode(html_decode(flavor_text)) == flavor_text
+		modern = strip_improper(shown) == shown && html_encode(html_decode(shown)) == shown
 	if (modern)
-		var/list/lines = splittext(flavor_text, "\n")
+		var/list/lines = splittext(shown, "\n")
 		if (lines.len > 2048)
 			modern = FALSE
 	if (findtext("[name]", "<") || findtext("[name]", "&") || strip_improper("[name]") != "[name]")
@@ -25,7 +26,7 @@
 		ui.plain_page = TRUE
 		ui.set_initial_data(list())
 	else
-		ui.set_initial_data(list("name" = encoded_name, "text" = flavor_text))
+		ui.set_initial_data(list("name" = encoded_name, "text" = shown))
 	ui.open()
 	return TRUE
 
