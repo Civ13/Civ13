@@ -101,6 +101,9 @@ var/global/list/divine_identities = null
 			continue
 		seen += key
 		.["[divine_identity_label(entry)][pantheon_label_suffix(key)]"] = entry["name"]
+		var/list/saints = divine_saint_choices(key, entry["name"], divine_identity_label(entry)) // divine_saints.dm
+		for (var/label in saints)
+			.[label] = saints[label]
 	// sortList keeps only the keys of merged entries, so rebuild the names.
 	var/list/sorted = list()
 	for (var/label in sortList(.))
