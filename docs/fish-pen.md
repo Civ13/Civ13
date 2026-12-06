@@ -17,8 +17,9 @@ Low-tech aquaculture for #3051. Code: `code/modules/1713/fish_pen.dm`.
   When they are fed and there are at least two, one more fish is born, up to 8.
   Outdoors in winter they eat but do not breed. Three unfed cycles in a row
   cost one fish. A pen that is not in fresh water loses a fish every cycle.
-- **Catch**: use any fishing tool on the pen; after 5 seconds you get one fish
-  of the stocked species. Leave two to keep it breeding.
+- **Catch**: use a fishing pole or net on the pen while it sits in fresh water.
+  After 5 seconds you get one fish of the stocked species if the pen is still
+  in fresh water. Leave two to keep it breeding.
 
 ## Balance
 
@@ -37,7 +38,7 @@ epoch is runtime-only, and `after_load()` restarts the cycle.
 
 `python3 tests/ecology_spawning/run_linux.py . tests/fish_pen/probe.dm 300`
 runs native checks for dry refusal, fresh/salt water, salted fish rejection, stocking, starvation,
-feeding values and cap, breeding to the cap, winter, catching, stale timers,
-saved vars and load restart.
+feeding values and cap, breeding to the cap, winter, and timed fishing before
+and after a channel drains, plus stale timers, saved vars and load restart.
 
 Not verified: connected-client use and a pen running for hours on a live map.
