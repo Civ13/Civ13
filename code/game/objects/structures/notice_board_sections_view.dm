@@ -1,6 +1,6 @@
 // Layout for notice_board_sections.dm: the notice board window (generic panel
 // sections). A faction's board reads top to bottom as Start Here, Notices,
-// then its work orders; a plain board is the Notices section alone.
+// its work orders, then Credit; a plain board is the Notices section alone.
 // Laid out by Fable 5.2.
 
 // One pinned post as a line of the board. A notice sealed for members shows an
@@ -49,9 +49,62 @@
 	var/list/items = list()
 	for (var/list/row in orders)
 		var/fresh = noticeboard_is_new(row["posted_tick"], since) ? "New - " : ""
-		items += list(panel_item("[fresh][noticeboard_order_label(row)]", "[row["remaining"]] wanted, [row["pay"]] [row["coin"]] coin(s) per unit"))
+		items += list(panel_item("[fresh][noticeboard_order_label(row)]", "[row["remaining"]] wanted, [faction_work_pay_text(row)]"))
 	var/list/notes = list("Only members of [work_order_faction] deliver these and are paid. See Start Here to join.")
 	return panel_section("[work_order_faction] work orders", notes = notes, items = items, empty = "There are no open work orders.")
+
+// Credit (faction_credit.dm) reads as a ledger: what the faction owes, then
+// what a stick buys here, then the reader's own stick, then the officers' price
+// form. It stays off the board until the faction uses credit, except for the
+// officers who start it and anyone who walks up holding a stick.
+/// Returns the Credit section for user, or null when the board shows them none.
+/obj/structure/noticeboard/proc/noticeboard_credit_section(mob/user)
+	if (!work_order_faction)
+		return null
+	var/obj/item/tally_stick/stick = user.get_active_hand()
+	if (!istype(stick))
+		stick = user.get_inactive_hand()
+	if (!istype(stick))
+		stick = null
+	var/officer = work_orders_officer(user)
+	var/owed = credit_outstanding()
+	if (!owed && !length(credit_prices) && !officer && !stick)
+		return null
+
+	var/list/notes = list(
+		"[work_order_faction] owes [owed] credit[owed == 1 ? "" : "s"] on its tally sticks.",
+		"One credit is worth one silver. Only this board honours [work_order_faction]'s sticks.")
+	var/list/labels = faction_work_commodities()
+	var/list/items = list()
+	var/list/priced = list()
+	var/list/goods = list()
+	for (var/id in labels)
+		goods += list(panel_option(id, labels[id]))
+		var/price = credit_prices ? credit_prices[id] : 0
+		var/held = credit_goods_held(id)
+		if (price)
+			priced += list(panel_option(id, labels[id]))
+		else if (held < 1)
+			continue
+		items += list(panel_item(labels[id], "[price ? "[price] credit[price == 1 ? "" : "s"] a unit" : "not for sale"], [held] held"))
+
+	var/list/forms = list()
+	if (stick)
+		var/refusal = credit_refusal(stick)
+		if (refusal)
+			notes += "In hand: [stick.name]. [refusal]"
+		else if (!priced.len)
+			notes += "In hand: [stick.name]. Nothing is priced for credit yet."
+		else
+			notes += "In hand: [stick.name]. This board honours it. Any credit left over comes back as a new stick."
+			forms += list(panel_form("Hand in a tally stick", "credit_redeem", 1, list(
+				panel_field("commodity", "Item", priced[1]["id"], "choice", priced),
+				panel_field("quantity", "Quantity", 1)), "Hand in"))
+	if (officer)
+		forms += list(panel_form("Set a credit price", "credit_price", 1, list(
+			panel_field("commodity", "Item", goods[1]["id"], "choice", goods),
+			panel_field("price", "Credits a unit (0 stops selling)", 1)), "Set price"))
+	return panel_section("Credit", notes = notes, items = items, forms = forms.len ? forms : null, empty = "Nothing is priced or held for credit.")
 
 /// Returns the panel sections of the notice board window as user sees it.
 /obj/structure/noticeboard/proc/noticeboard_sections(mob/user)
@@ -85,4 +138,7 @@
 	var/list/work = noticeboard_work_section(user, since)
 	if (work)
 		sections += list(work)
+	var/list/credit = noticeboard_credit_section(user)
+	if (credit)
+		sections += list(credit)
 	return sections

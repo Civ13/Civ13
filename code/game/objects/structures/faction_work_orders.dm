@@ -36,7 +36,7 @@ var/global/list/faction_work_boards
 	return list("logs" = "Logs", "planks" = "Sawmill planks", "flint" = "Unworked flint")
 
 /proc/faction_work_currencies()
-	return list("copper" = "Copper coins", "silver" = "Silver coins", "gold" = "Gold coins")
+	return list("copper" = "Copper coins", "silver" = "Silver coins", "gold" = "Gold coins", "credit" = "Credit (tally sticks)")
 
 /proc/faction_work_coin_type(denomination)
 	switch (denomination)
@@ -179,7 +179,8 @@ var/global/list/faction_work_boards
 /obj/structure/noticeboard/proc/work_orders_post(mob/living/human/H, commodity, quantity, denomination, pay, urgent)
 	if (work_order_busy || persistence_admission_blocked() || !work_orders_officer(H))
 		return FALSE
-	if (!faction_work_coin_type(denomination) || !isnum(quantity) || quantity != round(quantity) || quantity < 1 || quantity > WORK_ORDER_UNITS || !isnum(pay) || pay != round(pay) || pay < 1 || pay > WORK_ORDER_UNIT_COINS)
+	var/credit = faction_work_pays_credit(denomination) // faction_credit.dm
+	if ((!credit && !faction_work_coin_type(denomination)) || !isnum(quantity) || quantity != round(quantity) || quantity < 1 || quantity > WORK_ORDER_UNITS || !isnum(pay) || pay != round(pay) || pay < 1 || pay > WORK_ORDER_UNIT_COINS)
 		return FALSE
 	if (!(commodity in faction_work_commodities()))
 		var/datum/research_work_good/good = faction_research_order_good(commodity)
@@ -189,8 +190,8 @@ var/global/list/faction_work_boards
 	for (var/obj/item/faction_work_order/O in contents)
 		if (++orders >= WORK_ORDER_LIMIT)
 			return FALSE
-	var/obj/structure/closet/crate/faction_strongbox/B = work_orders_treasury()
-	var/list/reserve = B ? faction_work_coin_plan(B, denomination, quantity * pay) : null
+	var/obj/structure/closet/crate/faction_strongbox/B = credit ? null : work_orders_treasury()
+	var/list/reserve = credit ? list() : (B ? faction_work_coin_plan(B, denomination, quantity * pay) : null)
 	if (!reserve)
 		return FALSE
 	work_order_busy = TRUE
@@ -210,13 +211,17 @@ var/global/list/faction_work_boards
 	O.urgent = !!urgent
 	O.posted_tick = noticeboard_tick() // notice_board_sections.dm
 	work_order_busy = FALSE
-	map.treasury_log(work_order_faction, "[H.real_name] reserved [quantity * pay] [denomination] coins for work order #[O.order_id].")
+	map.treasury_log(work_order_faction, credit ? "[H.real_name] promised [quantity * pay] credits for work order #[O.order_id]." : "[H.real_name] reserved [quantity * pay] [denomination] coins for work order #[O.order_id].")
 	return TRUE
 
 /obj/structure/noticeboard/proc/work_orders_cancel(mob/living/human/H, id)
 	if (work_order_busy || persistence_admission_blocked() || !work_orders_officer(H))
 		return FALSE
 	var/obj/item/faction_work_order/O = work_order_find(id)
+	if (O && faction_work_pays_credit(O.denomination))
+		qdel(O) // nothing was reserved, so nothing goes back
+		map.treasury_log(work_order_faction, "[H.real_name] cancelled credit work order #[id].")
+		return TRUE
 	var/obj/structure/closet/crate/faction_strongbox/B = work_orders_treasury()
 	if (!O || !B)
 		return FALSE
@@ -280,7 +285,11 @@ var/global/list/faction_work_boards
 		var/datum/research_work_good/good = faction_research_order_good(O.commodity)
 		if (good && O.remaining - count < good.minimum_delivery())
 			return 0 // Leave a quantity that an eligible sample can still fill.
-	var/list/reserve = faction_work_coin_plan(O, O.denomination, count * O.unit_pay)
+	var/credit = faction_work_pays_credit(O.denomination)
+	var/pay = O.unit_pay
+	if (credit && credit_book_full())
+		return 0
+	var/list/reserve = credit ? list() : faction_work_coin_plan(O, O.denomination, count * O.unit_pay)
 	if (!reserve)
 		return 0
 	var/turf/pickup = get_turf(H)
@@ -299,6 +308,8 @@ var/global/list/faction_work_boards
 	O.remaining -= count
 	if (!O.remaining)
 		qdel(O)
+	if (credit)
+		credit_cut(H, count * pay, "work order #[id], [count] delivered by [H.real_name]")
 	for (var/obj/item/stack/money/C in moved)
 		if (!H.put_in_hands(C))
 			C.forceMove(pickup)
@@ -323,6 +334,12 @@ var/global/list/faction_work_boards
 		return FALSE
 	return FALSE
 
+/// Returns the shown pay of an order row: coin by its metal, credit in tally sticks.
+/proc/faction_work_pay_text(list/row)
+	if (faction_work_pays_credit(row["coin"]))
+		return "[row["pay"]] credit(s) per unit, paid in tally sticks"
+	return "[row["pay"]] [row["coin"]] coin(s) per unit"
+
 /obj/structure/noticeboard/proc/work_orders_panel(mob/living/human/H)
 	if (work_orders_can_designate(H))
 		return panel_section("Faction work orders", buttons = list(panel_button("Designate as faction work board", "work_designate")))
@@ -342,7 +359,7 @@ var/global/list/faction_work_boards
 			var/datum/research_work_good/good = faction_research_order_good(row["item"])
 			label = good?.label || "Unavailable research good"
 		var/title = "#[id] [label][row["urgent"] ? " (Urgent)" : ""]"
-		items += list(panel_item(title, "[row["remaining"]] wanted, [row["pay"]] [row["coin"]] coin(s) per unit", buttons))
+		items += list(panel_item(title, "[row["remaining"]] wanted, [faction_work_pay_text(row)]", buttons))
 	var/list/forms
 	var/list/controls
 	if (manager)
@@ -355,8 +372,8 @@ var/global/list/faction_work_boards
 			coins += list(panel_option(id, currencies[id]))
 		var/list/terms = list(
 			panel_field("quantity", "Quantity (1-100)", 1),
-			panel_field("denomination", "Payment coin", "copper", "choice", coins),
-			panel_field("pay", "Coins per unit (1-50)", 1),
+			panel_field("denomination", "Payment", "copper", "choice", coins),
+			panel_field("pay", "Pay per unit (1-50)", 1),
 			panel_field("priority", "Priority", "normal", "choice", list(panel_option("normal", "Normal"), panel_option("urgent", "Urgent"))))
 		forms = list(
 			panel_form("Post a funded order", "work_post", 1, list(panel_field("commodity", "Item", "logs", "choice", goods)) + terms, "Reserve coins and post"),
