@@ -1503,7 +1503,8 @@ SUITES = {
         'paths': ('tests/joiner/', 'code/game/objects/structures/blacksmithing/joiner.dm',
                   'tests/sprites/create_assembly_benches.py', 'icons/obj/assembly_benches.dmi'),
         'shared_paths': ('config/crafting/furniture_joinery.json', 'code/modules/research_tree/research_node.dm',
-                         'config/crafting/material_recipes_global.txt', 'scripts/build-crafting-atlas.py', 'civ13.dme')},
+                         'config/crafting/material_recipes_global.txt', 'scripts/build-crafting-atlas.py', 'civ13.dme',
+                         'tests/sprites/create_clay_lime_fire.py', 'tests/sprites/create_machine_shop.py')},
     # Armourer's bench: fit armour to its wearer and rebuild worn armour.
     'armourer': {'files': ('tests/armourer/test_armourer.py',),
         'paths': ('tests/armourer/', 'code/game/objects/structures/blacksmithing/armourer.dm',

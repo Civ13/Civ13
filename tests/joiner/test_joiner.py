@@ -37,7 +37,11 @@ class JoinerTests(unittest.TestCase):
 
     def test_state_is_plain_text(self):
         # Region travel drops lists (#8256): only the recipe label is kept.
-        self.assertNotRegex(JOINER, r'^\s*var/list/', 'the bench must not store a list')
+        # Type-level vars: the indented lines of the bare type block, and
+        # any "/obj/structure/component_workbench/joiner/var/..." line.
+        block = JOINER.split('\n/obj/structure/component_workbench/joiner\n', 1)[1].split('\n\n', 1)[0]
+        self.assertNotRegex(block, r'(?m)^\s*var/list', 'the bench must not store a list')
+        self.assertNotRegex(JOINER, r'(?m)^/obj/structure/component_workbench/joiner/var/list', 'the bench must not store a list')
         self.assertIn("selected_tool = default_recipe()", JOINER)
 
     def test_atlas_reads_the_bench(self):
