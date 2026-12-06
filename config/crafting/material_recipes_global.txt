@@ -442,6 +442,8 @@ RECIPE: /material/leather/,chainmail,/obj/item/clothing/suit/armor/medieval/chai
 RECIPE: /material/leather/,hauberk,/obj/item/clothing/suit/armor/medieval/hauberk,1,150,0,1,armor,0,16,21,8,null
 RECIPE: /material/leather/,emirate armor,/obj/item/clothing/suit/armor/medieval/emirate,1,150,0,1,armor,0,16,21,8,null
 RECIPE: /material/leather/,mail coif,/obj/item/clothing/head/helmet/medieval/coif,1,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/leather/,coat of plates,/obj/item/clothing/suit/armor/coat_of_plates,2,150,0,1,armor,0,16,21,8,null
+RECIPE: /material/cloth/,brigandine,/obj/item/clothing/suit/armor/brigandine,3,170,0,1,armor,0,16,21,8,null
 
 RECIPE: /material/leather/,khepresh war crown,/obj/item/clothing/head/helmet/khepresh,2,90,0,1,armor,0,16,22,8,null
 
@@ -986,6 +988,7 @@ RECIPE: /material/cloth/,pimp coat,/obj/item/clothing/suit/pimpsuit,6,109,0,1,ja
 
 RECIPE: /material/cloth/,linothorax armor,/obj/item/clothing/suit/armor/ancient/linen,8,100,0,1,armor,0,20,23,8,null
 RECIPE: /material/cloth/,padded jack,/obj/item/clothing/accessory/armor/padded_jack,5,80,0,1,armor,0,20,23,8,null
+RECIPE: /material/cloth/,gambeson,/obj/item/clothing/suit/armor/gambeson,6,120,0,1,armor,0,20,23,8,null
 
 RECIPE: /material/cloth/,purple arabic turban helmet,/obj/item/clothing/head/helmet/medieval/nomads/arab,5,75,0,1,armor,0,0,38,8,null
 RECIPE: /material/cloth/,red arabic turban helmet,/obj/item/clothing/head/helmet/medieval/nomads/arab2,5,75,0,1,armor,0,0,38,8,null

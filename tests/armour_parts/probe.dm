@@ -123,6 +123,19 @@
 			found_rivets++
 	parts_check(found_rings == 2 && found_rivets == 3, "the anvil forges iron and steel rings and three kinds of rivets ([found_rings], [found_rivets])")
 
+	// Assembled designs: gambeson (padding + stuffing), coat of plates and brigandine (lames riveted in).
+	var/list/gambeson_need = craft_needs_for(/obj/item/clothing/suit/armor/gambeson)
+	parts_check(gambeson_need && gambeson_need["inputs"]["/obj/item/stack/material/wool"] == 4, "a gambeson is stuffed with 4 wool")
+	parts_check(/obj/item/stack/material/cotton in craft_need_alternates[/obj/item/stack/material/wool], "cotton stuffs a gambeson too")
+	var/list/brig_need = craft_needs_for(/obj/item/clothing/suit/armor/brigandine)
+	parts_check(brig_need && ("hammer" in brig_need["tools"]) && brig_need["inputs"]["/obj/item/armor_part/lames/metal"] == 5 && brig_need["inputs"]["/obj/item/armor_part/rivets"] == 3, "a brigandine takes 5 lame sets, 3 rivets and a hammer")
+	var/obj/item/clothing/suit/armor/coat_of_plates/coat = new(T)
+	parts_check(armour_parts_crafted(coat, list(list(/obj/item/armor_part/lames/metal/steel, 1, 0), list(/obj/item/armor_part/rivets/iron, 1, 0))) && coat.armor_tier == ARMOR_TIER_STEEL, "steel lames make a steel coat of plates")
+	var/obj/item/clothing/suit/armor/gambeson/quilt = new(T)
+	parts_check(quilt.armor_value(HIT_BLUNT) > quilt.armor_value(HIT_PIERCE), "a gambeson stops blows better than points")
+	var/obj/item/clothing/suit/armor/brigandine/brig = new(T)
+	parts_check(brig.slowdown < 1.5 && brig.armor_value(HIT_PIERCE) == 85, "a brigandine is steel plate, lighter than full plate (pierce [brig.armor_value(HIT_PIERCE)])")
+
 	// Stone-age armour joins the families.
 	var/obj/item/clothing/wood = new /obj/item/clothing/suit/woodarmor(T)
 	var/obj/item/clothing/bone = new /obj/item/clothing/suit/storage/jacket/bonearmor(T)
@@ -131,5 +144,5 @@
 	parts_check(bone.armor_value(HIT_CUT) == 48 && bone.armor_value("arrow") == 52, "bone armour is chitin-tier lamellar")
 	parts_check(pipe.armor_value(HIT_BLUNT) == 39 && pipe.armor_value(HIT_CUT) == 30, "hair-pipe armour is hide-tier padding")
 
-	text2file("PASS: lamellar is laced from lames, mail riveted from rings", "armour_parts_result.txt")
+	text2file("PASS: lamellar laced from lames, mail riveted from rings, assembled designs", "armour_parts_result.txt")
 	del(world)

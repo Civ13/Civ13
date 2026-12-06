@@ -1020,5 +1020,29 @@
       "/obj/item/armor_part/rings": 3,
       "/obj/item/armor_part/rivets": 1
     }
+  },
+  "/obj/item/clothing/suit/armor/gambeson": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/wool": 4
+    }
+  },
+  "/obj/item/clothing/suit/armor/coat_of_plates": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 3,
+      "/obj/item/armor_part/rivets": 2
+    }
+  },
+  "/obj/item/clothing/suit/armor/brigandine": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/armor_part/lames/metal": 5,
+      "/obj/item/armor_part/rivets": 3
+    }
   }
 }
