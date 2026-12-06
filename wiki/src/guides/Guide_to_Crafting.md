@@ -186,7 +186,7 @@ Pioneers, only the Blacksmith can use the anvil.
 <tr>
 <td><img src="../images/jackhammer.png"></td>
 <td><b>Jackhammer</b></td>
-<td>Made with 24 steel sheets. Used for the same purpose as pickaxes. The fastest mining tool.</td>
+<td>Made with 12 steel sheets once Power Tools is researched, plus metal <a href="Guide_to_Tool_Materials.md#machine-parts">machine parts</a>: a gear set, a shaft, 2 bushings and 2 springs, held or at your feet, with a wrench to hand. Wooden, bone, leather or cloth parts will not do. Used for the same purpose as pickaxes. The fastest mining tool. Needs both hands.</td>
 </tr>
 <tr>
 <td><img src="../images/chainsaw.png"></td>
