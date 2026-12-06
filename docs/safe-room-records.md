@@ -50,3 +50,32 @@ record with no lease. A world refuses to load a record leased by another
 origin until the lease runs out, so a room is never open on two worlds at
 once, even when one stopped without unloading. The same world may always
 take back its own lease after a restart.
+
+## Syncing between hosts
+
+`tools/safe_rooms/sync.py` brings two record folders into agreement, so a
+room follows its owner between servers on different hosts:
+
+```bash
+python3 tools/safe_rooms/sync.py --local data/safe_rooms --remote civ13@host:/path/to/world/data/safe_rooms
+python3 tools/safe_rooms/sync.py --local data/safe_rooms --remote /mnt/other/safe_rooms --dry-run
+```
+
+A remote written as `user@host:path` goes over `ssh`/`scp` in batch mode
+(key sign-in, no prompts); anything else is a folder, such as a mounted
+share. Run it from one host on a schedule, every minute or two. Per account:
+
+- a record only one side has is copied across;
+- otherwise the higher revision wins (then the later `updated`); equal
+  revisions with different contents are a conflict and both stay as they are;
+- a record whose room is loaded on the side that would be overwritten (a live
+  lease there) is held until it unloads; the winner's lease travels with it,
+  so the other world refuses to open a room that is loaded elsewhere;
+- a file that is not a valid record is never used or overwritten.
+
+It writes through `<name>.new` and a rename, like the game, and never
+deletes. Exit status 1 means a conflict or an invalid file needs a look
+(`--json` for a machine-readable report), 2 means a host could not be
+reached. Between two runs both worlds could open the same room; the lease
+closes that window once the next run carries it across, so keep the
+interval short. Tests: `tests/safe_room_sync/`.

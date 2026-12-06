@@ -2787,6 +2787,10 @@ SUITES = {
         'shared_paths': ('code/game/sound.dm', 'code/game/area/areas.dm',
             'code/game/objects/map_metadata/_map_metadata.dm',
             'code/modules/tdm_barracks/barracks_world.dm', 'maps/special/tdm_barracks.dmm')},
+    # Safe room record sync between hosts: folder merges in temp dirs, ssh calls stubbed.
+    'safe_room_sync': {'files': ('tests/safe_room_sync/test_sync.py',),
+        'paths': ('tests/safe_room_sync/', 'tools/safe_rooms/'),
+        'shared_paths': ('code/modules/tdm_barracks/barracks_safe_rooms.dm', 'docs/safe-room-records.md')},
     'device_hearing': {'files': ('tests/device_hearing/test_contract.py',),
         'paths': ('tests/device_hearing/',),
         'shared_paths': ('code/game/mob/hear_say.dm',)},
