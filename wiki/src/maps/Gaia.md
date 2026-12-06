@@ -19,7 +19,7 @@ Gaia lies in the Atlantic, across the sea to the east of the Americas and west o
 | Peoples | Gaia has peoples of its own, by climate (see [Peoples and Languages](../guides/Guide_to_Peoples_and_Languages.md)) |
 | Sieges | Only a Town or City can be besieged here (see [Sieges and defence windows](../gamemodes/Civilizations_and_Nomads.md#sieges-and-defence-windows)) |
 
-Gaia is the best place to settle in and stay alive, but not to reach the last ages alone: oil springs on land run dry here as on most lands, and the late ores lie in other lands.
+Gaia is the best place to settle in and stay alive, but not to reach the last ages alone: its oil fields are thinner than Africa's, and the late ores lie in other lands.
 
 ## Map layout
 

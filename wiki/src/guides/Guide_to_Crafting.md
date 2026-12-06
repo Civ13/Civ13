@@ -583,7 +583,7 @@ plastics, so let's start drilling!
 <tr>
 <td width="5%"><img src="../images/oil_spring.png"></td>
 <td><b>Oil spring</b></td>
-<td>A spot where an oil deposit reaches the surface of the earth, allowing the collection of crude oil with any containers that could hold liquids: buckets, barrels etc. Click the oil spring with a container, and you will fill it with 10 units of oil. The oil spring will refill presently. Before the advent of engines and machines, crude oil is mostly used as fuel for lamps and lanterns, or as a handy tool by scheming poisoners in royal courts. Yes, drinking oil is bad for health. Very bad.</td>
+<td>A spot where an oil deposit reaches the surface of the earth, allowing the collection of crude oil with any containers that could hold liquids: buckets, barrels etc. Click the oil spring with a container, and you will fill it with 10 units of oil. The spring refills in a minute while the oil field under it lasts; on the continents a field can be pumped dry (see <a href="Guide_to_Resource_Extraction.md#petroleum-wells">Petroleum wells</a>). Before the advent of engines and machines, crude oil is mostly used as fuel for lamps and lanterns, or as a handy tool by scheming poisoners in royal courts. Yes, drinking oil is bad for health. Very bad.</td>
 </tr>
 <tr>
 <td><img src="../images/oil_well.png"></td>
