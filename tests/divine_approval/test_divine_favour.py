@@ -89,5 +89,25 @@ class DivineFavourSources(unittest.TestCase):
         self.assertIn('do_after(', offer)
 
 
+    def test_rites(self):
+        rites = read('code/modules/divine/divine_rites.dm')
+        balance = json.loads(read('config/god_balance.json'))
+        self.assertTrue(balance['enabled']['rites'])
+        self.assertEqual(balance['rite_daily'], 3)
+        self.assertEqual(set(balance['rite_costs']), {'rain', 'tempest', 'heat', 'clear', 'cure', 'sicken'})
+        refusal = body(rites, '/proc/divine_rite_refusal(')
+        for gate in ('magic_access_applies()', 'god_feature_enabled("rites")', 'pantheon_god_awake(god)', 'rite_daily'):
+            self.assertIn(gate, refusal)
+        self.assertIn('divine_reserve_spend(god, divine_rite_cost(kind)', body(rites, '/proc/divine_rite_pay('))
+        sickness = body(rites, '/proc/divine_rite_sickness_refusal(')
+        self.assertIn('divine_favour_refusal(god, H, -1, player_ckey)', sickness)  # who may be cursed
+        self.assertIn('H.disease_type = "flu"', rites)  # never a deadly plague
+        self.assertNotIn('"plague"', rites)
+        self.assertIn('weather_system_spawn(WEATHER_SYSTEM_STORM', rites)
+        self.assertIn('weather_disperse(A)', rites)
+        self.assertNotIn('input(', rites)  # menus live under admin/verbs
+        self.assertIn('divine_rites_menu(claim)', read('code/modules/admin/verbs/divine_patron.dm'))
+
+
 if __name__ == '__main__':
     unittest.main()

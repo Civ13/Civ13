@@ -10,7 +10,7 @@
 	var/claim = divine_claim_of(src)
 	var/list/actions = list()
 	if (claim)
-		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Renounce a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Faiths", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Speak to the faithful", "Grant favour", "Send disfavour", "Lift a favour", "Divine reserve", "Trials", "Promote or demote", "Champion", "Holy war", "Stop speaking as a god")
+		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Renounce a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Faiths", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Speak to the faithful", "Grant favour", "Send disfavour", "Lift a favour", "Divine reserve", "Rites", "Trials", "Promote or demote", "Champion", "Holy war", "Stop speaking as a god")
 	else
 		actions += "Speak as a god"
 	var/staff = divine_staff_client(src) // divine_god_role.dm: God-role players get only their own god's tools
@@ -48,6 +48,8 @@
 			divine_favour_lift_menu(claim)
 		if ("Divine reserve")
 			divine_reserve_page(claim)
+		if ("Rites")
+			divine_rites_menu(claim) // divine_rites.dm
 		if ("Trials")
 			divine_trials_menu(claim) // divine_trials.dm
 		if ("Promote or demote")

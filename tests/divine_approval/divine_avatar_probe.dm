@@ -120,3 +120,28 @@ var/divine_avatar_runtime_error = FALSE
 	divine_avatar_check(QDELETED(V) && !divine_avatar_of(sun), "a save sends every avatar home")
 	pantheon_daily_use(sun, "avatar", 1)
 	divine_avatar_check(divine_avatar_refusal(sun, T) == "you have walked in a body once today already", "once a day")
+	// Weather and sickness rites (divine_rites.dm).
+	divine_avatar_check(god_feature_enabled("rites") && divine_rite_cost("rain") == round(magic_era_cost(100)) && god_balance_num("rite_daily", 0) == 3, "balance file: rites on, rain 100, 3 a day")
+	divine_avatar_check(!length(divine_rite_altars(sun)), "an altar that is no temple or holy site is no place for rites")
+	LAZYADD(faith_site_markers, A) // stands in for a holy site of the faith
+	var/list/altars = divine_rite_altars(sun)
+	divine_avatar_check(altars.len == 1 && altars[altars[1]] == A, "the god's rite places are its faiths' holy sites")
+	divine_avatar_check(!length(divine_rite_altars(divine_book_key("Moon Above"))), "another god has none here")
+	weather_systems_clear()
+	var/reserve = divine_reserve_of(sun)
+	divine_avatar_check(divine_rite_sky(sun, "rain", A, "sunplayer") && weather_systems.len == 1, "rain is called over the holy site")
+	divine_avatar_check(reserve - divine_reserve_of(sun) == divine_rite_cost("rain"), "and paid from the reserve")
+	var/datum/weather_system/S = weather_systems[1]
+	divine_avatar_check(S.kind == WEATHER_SYSTEM_STORM && !S.severe, "a plain storm")
+	divine_avatar_check(!divine_rite_sky(sun, "clear", locate(1, 1, 1), "sunplayer"), "no rite over a place that is not the god's")
+	divine_avatar_check(divine_rite_sky(sun, "clear", A, "sunplayer"), "the sky is cleared")
+	K.disease = TRUE
+	K.disease_type = "flu"
+	divine_avatar_check(isnull(divine_rite_sickness_refusal(sun, K, "cure", "sunplayer")), "a sick person may be healed")
+	divine_avatar_check(divine_rite_sickness(sun, K, "cure", "sunplayer") && !K.disease && K.disease_type == "none", "the sickness is lifted")
+	divine_avatar_check(findtext(divine_rite_refusal(sun, "rain"), "3 rites"), "three rites a day")
+	pantheon_load(TRUE)["gods"][sun]["daily"] = list()
+	divine_avatar_check(findtext(divine_rite_sickness_refusal(sun, K, "sicken", "sunplayer"), "curse"), "a god may sicken only those it may curse")
+	K.divine_mark(sun, 1)
+	divine_avatar_check(divine_rite_sickness(sun, K, "sicken", "sunplayer") && K.disease && K.disease_type == "flu", "the marked may be sickened, with a flu")
+	divine_avatar_check(findtext(divine_rite_sickness_refusal(sun, K, "sicken", "sunplayer"), "already ill"), "never twice")

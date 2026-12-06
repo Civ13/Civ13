@@ -4,7 +4,8 @@
     "favour": true,
     "avatar": true,
     "trials": true,
-    "holy_war": true
+    "holy_war": true,
+    "rites": true
   },
   "sleep_days": 30,
   "log_max": 1000,
@@ -56,5 +57,14 @@
   "war_pause_days": 14,
   "war_bonus_days": 30,
   "war_spoils": 0.1,
-  "restore_offering": 10
+  "restore_offering": 10,
+  "rite_daily": 3,
+  "rite_costs": {
+    "rain": 100,
+    "tempest": 300,
+    "heat": 150,
+    "clear": 75,
+    "cure": 60,
+    "sicken": 150
+  }
 }
