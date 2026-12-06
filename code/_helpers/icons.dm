@@ -560,6 +560,7 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 	var/list/source_underlays = A:underlays
 	if (length(source_underlays))
 		var/list/underlays_list = list()
+		var/list/underlay_layers = list()
 		for (var/I in source_underlays)
 			if (!I) continue
 			var/currentLayer = I:layer
@@ -567,15 +568,19 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 				if (currentLayer <= -1000) return flat
 				currentLayer = (A:layer || 4)+currentLayer/1000
 
+			// Compare against the sorted entries' worked-out layers, not their
+			// raw ones: a FLOAT_LAYER entry is -1 raw, so everything used to
+			// sort after it and a raised overlay could land under a float one.
 			var/inserted = FALSE
 			for (var/j in 1 to underlays_list.len)
-				var/compare = underlays_list[j]
-				if (currentLayer < compare:layer)
+				if (currentLayer < underlay_layers[j])
 					underlays_list.Insert(j, I)
+					underlay_layers.Insert(j, currentLayer)
 					inserted = TRUE
 					break
 			if (!inserted)
 				underlays_list += I
+				underlay_layers += currentLayer
 
 		// Render Underlays
 		for (var/I in underlays_list)
@@ -594,22 +599,28 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 	var/list/source_overlays = A:overlays
 	if (length(source_overlays))
 		var/list/overlays_list = list()
+		var/list/overlay_layers = list()
 		for (var/I in source_overlays)
 			if (!I) continue
 			var/currentLayer = I:layer
 			if (currentLayer < 0) // Special case for FLY_LAYER
 				if (currentLayer <= -1000) return flat
-				currentLayer = (A:layer || 4)+(1000+currentLayer)/1000
+				// FLOAT_LAYER (-1) draws at the owner's own layer, so it must
+				// stay under an overlay raised above that layer.
+				currentLayer = (A:layer || 4)+(1+currentLayer)/1000
 
+			// Worked-out layers, as for underlays above: a worn backpack
+			// (layer + 0.02) must stay over the float-layer hair, as in game.
 			var/inserted = FALSE
 			for (var/j in 1 to overlays_list.len)
-				var/compare = overlays_list[j]
-				if (currentLayer < compare:layer)
+				if (currentLayer < overlay_layers[j])
 					overlays_list.Insert(j, I)
+					overlay_layers.Insert(j, currentLayer)
 					inserted = TRUE
 					break
 			if (!inserted)
 				overlays_list += I
+				overlay_layers += currentLayer
 
 		// Render Overlays
 		for (var/I in overlays_list)
