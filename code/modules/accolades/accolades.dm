@@ -398,7 +398,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 	if(!istext(faction) || faction == "none")
 		return
 	for(var/mob/living/human/H in human_mob_list)
-		if(H.client && H.stat != DEAD && H.civilization == faction)
+		if(H.client && H.stat != DEAD && !H.inducedSSD && H.civilization == faction)
 			accolade_meet_mob(H, "pioneer")
 			if(map && map.is_faction_leader(H, faction))
 				accolade_meet_mob(H, "elder")

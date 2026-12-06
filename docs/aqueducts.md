@@ -41,6 +41,14 @@ piece is fed:
 - a **mill wheel** turns on the mill race for 90 seconds;
 - a clogged **sewer drain** is flushed clear.
 
+A channel draws its branch toward an intake beside it and toward each of the
+fixtures above that it feeds from directly north, south, east or west
+(`aqueduct_joining_fixture_at`), and the matching half on the fixture's own
+tile, just under the fixture, so the join runs from centre to centre. The wet
+water overlay follows the same branches, so a dry branch still shows the dug
+join. Removing the fixture or the channel clears both halves. The junction art has only
+cardinal arms: a fixture fed across a corner is still fed but shows no arm.
+
 A dead body or loose waste lying in a channel fouls the water from that piece
 on. Fountains below give foul water (5% cholera, like a dirty well) until the
 channel is cleared. Breaking a piece cuts off every piece below it.

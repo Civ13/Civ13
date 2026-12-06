@@ -112,9 +112,11 @@ Old knowledge does not stay locked up. Every subject is in one of three states, 
 | --- | --- | --- |
 | **Guarded** | The world's age and the one before it | Nothing special. You research it, read it or learn it from someone, as described in this guide. |
 | **Spreading** | Two and three ages behind | Its chapter takes **half the time** to read or to hear read aloud. [Watching and guided work](#teaching-and-apprentices) can teach you the **whole** subject, even a late one. Researching it at a bench goes **three times as fast**. You still need a book, a teacher or a bench. |
-| **Common knowledge** | Four or more ages behind | **Everyone knows it.** A new character starts with it, and everyone else gains it when the world reaches the new age. |
+| **Common knowledge** | Four or more ages behind | **Everyone knows it.** A new character starts with it, and everyone awake gains it when the world reaches the new age. |
 
 For example, when the world reaches the Industrial Age, every Stone Age subject becomes common knowledge and the Classical and Medieval subjects are spreading. In the Digital Age everything up to WW1 is common, WW2 and the Cold War are spreading, and only the Modern and Digital subjects are guarded.
+
+Only characters who are awake share in a new age. If you are asleep in bed or logged off when the world advances, you catch up when you wake up or log in, but only with what is still common then: if the age was lost again while you slept, you gain nothing from it.
 
 Common knowledge gives you the subjects only. It does not raise your scholarship or your crafting skills, and you still need the materials, tools and machines. You can write a common subject into a book from memory like anything else you know.
 

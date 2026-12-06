@@ -166,6 +166,7 @@
 	if (inducedSSD)
 		inducedSSD = FALSE
 		clear_rested_learning_sleep()
+		grant_common_knowledge() // knowledge_spread.dm: catch up on what is common now
 	var/turf/sleep_turf = get_turf(src)
 	var/found = FALSE
 	for (var/obj/structure/bed/B in sleep_turf)
@@ -293,6 +294,7 @@
 			finish_rested_learning_sleep()
 			divine_rested()
 			character_rest_note(FALSE) // character_rest.dm
+			grant_common_knowledge() // knowledge_spread.dm: catch up on what is common now
 
 // The end of Wake Up after its 30 seconds, for agent characters, which have no
 // client to use the verb (agent_characters.dm "wake"). Mirrors mob_wakeup above.
@@ -315,6 +317,7 @@
 	finish_rested_learning_sleep()
 	divine_rested()
 	character_rest_note(FALSE) // character_rest.dm
+	grant_common_knowledge() // knowledge_spread.dm: catch up on what is common now
 	return TRUE
 
 // The picker button is already explicit confirmation. Keep the regular

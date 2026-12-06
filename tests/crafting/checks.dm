@@ -276,8 +276,8 @@ var/recipe_ci_files = 0
 	map.faction_baseline_era[faction] = 0
 	var/datum/stack_recipe/R = recipe_ci_food_recipe(/material/wood, /obj/item/weapon/material/kitchen/utensil/knife/wood, faction)
 	recipe_ci_food_expect(R && R.req_amount == 2, "raw logs offer the two-log wooden knife")
-	R = recipe_ci_food_recipe(/material/stone, /obj/item/weapon/material/hatchet/tribal, faction)
-	recipe_ci_food_expect(R && R.req_amount == 2, "Stone Age offers the two-stone hatchet")
+	R = recipe_ci_food_recipe(/material/stone, /obj/item/weapon/material/part/axehead/hatchet, faction)
+	recipe_ci_food_expect(R && R.req_amount == 2, "Stone Age offers the two-stone hatchet head")
 	R = recipe_ci_food_recipe(/material/wood/soft, /obj/structure/research_bench, faction)
 	recipe_ci_food_expect(R && R.req_amount == 8, "eight planks offer the starter research bench")
 	recipe_ci_food_expect(!recipe_ci_food_recipe(/material/wood/soft, /obj/item/weapon/plough, faction), "plough stays locked before Basic Agriculture")

@@ -198,7 +198,7 @@ class HatchetWearTest(unittest.TestCase):
     def test_spent_head_must_be_sharpened_and_parts_travel_whole(self):
         parts = (ROOT / 'code/game/objects/structures/blacksmithing/parts.dm').read_text()
         assembly = adapter.extract(parts, '/obj/item/weapon/material/part/proc/assemble_work_tool')
-        self.assertLess(assembly.index('&& health <= 0'), assembly.index('new result'))
+        self.assertLess(assembly.index('&& health <= 0'), assembly.index('new tool_type('))
         repair = adapter.extract(parts, '/obj/item/weapon/material/part/axehead/hatchet/repair_wear')
         self.assertIn('strain = min(strain, maxhealth - 1)', repair)
         travel = (ROOT / 'code/modules/persistence/region_travel_gear.dm').read_text()

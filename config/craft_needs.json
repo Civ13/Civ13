@@ -15,7 +15,8 @@
   "/obj/structure/vehicle/carriage": {
     "tools": [],
     "inputs": {
-      "/obj/item/stack/material/rope": 20
+      "/obj/item/stack/material/rope": 20,
+      "/obj/item/machine_part/wheel": 4
     }
   },
   "/obj/item/machine_part/gear": {
@@ -230,7 +231,8 @@
   "/obj/structure/well_fitting/windlass": {
     "tools": [],
     "inputs": {
-      "/obj/item/stack/material/rope": 2
+      "/obj/item/stack/material/rope": 2,
+      "/obj/item/machine_part/shaft": 1
     }
   },
   "/obj/item/weapon/clay/advclaybricks": {
@@ -414,5 +416,277 @@
       "/obj/item/machine_part/spring": 2
     },
     "metal_parts": true
+  },
+  "/obj/structure/closet/crate/cart/wooden": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/wheel": 2
+    }
+  },
+  "/obj/structure/closet/crate/cart/stone": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/wheel": 2
+    }
+  },
+  "/obj/structure/closet/crate/cart/copper": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/wheel": 2
+    }
+  },
+  "/obj/structure/closet/crate/cart/bronze": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/wheel": 2
+    }
+  },
+  "/obj/structure/closet/crate/cart/steel": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/wheel": 2
+    }
+  },
+  "/obj/structure/closet/crate/cart/limber": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/wheel": 2,
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/closet/crate/cart/reaper": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/wheel": 2,
+      "/obj/item/machine_part/gear": 1
+    }
+  },
+  "/obj/structure/wheelbarrow": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/wheel": 1
+    }
+  },
+  "/obj/structure/bed/chair/wheelchair": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/wheel": 2
+    }
+  },
+  "/obj/structure/shopping_cart": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/wheel": 4
+    }
+  },
+  "/obj/structure/fire_pump": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/wheel": 2,
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/fire_pump/steam": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/wheel": 2,
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/tower_clock": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 2,
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/sign/clock": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/spring": 1
+    },
+    "metal_parts": true
+  },
+  "/obj/item/clothing/gloves/watch/watch": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/spring": 1
+    },
+    "metal_parts": true
+  },
+  "/obj/item/clothing/gloves/watch/goldwatch": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/spring": 1
+    },
+    "metal_parts": true
+  },
+  "/obj/item/clothing/gloves/watch/specialwatch": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/spring": 1
+    },
+    "metal_parts": true
+  },
+  "/obj/item/navigation_instrument/chronometer": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/spring": 1
+    },
+    "metal_parts": true
+  },
+  "/obj/item/fitted_lock/tumbler": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/spring": 1
+    },
+    "metal_parts": true
+  },
+  "/obj/item/fitted_lock/combination": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/spring": 1
+    },
+    "metal_parts": true
+  },
+  "/obj/item/fitted_lock/padlock/combination": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/spring": 1
+    },
+    "metal_parts": true
+  },
+  "/obj/item/weapon/beartrap": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/spring": 1
+    }
+  },
+  "/obj/item/weapon/mousetrap": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/spring": 1
+    }
+  },
+  "/obj/structure/spinning": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/wheel": 1,
+      "/obj/item/machine_part/belt": 1
+    }
+  },
+  "/obj/structure/spinning/jenny": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/wheel": 1,
+      "/obj/item/machine_part/belt": 1
+    }
+  },
+  "/obj/structure/cotton_gin": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/workshop_machine/sewing_machine": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/belt": 1
+    }
+  },
+  "/obj/structure/workshop_machine/hopper/threshing_machine": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/belt": 1
+    }
+  },
+  "/obj/structure/workshop_machine/potters_wheel": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/repair/grindstone": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/workshop_machine/cement_mixer": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/meat_grinder": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/water_lift/archimedes_screw": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/water_lift/windmill": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/diving_air_pump": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/fire_pump/reel": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/castle_winch": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/strait_winch": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1
+    }
+  },
+  "/obj/structure/lift_drive/steam": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 2
+    }
+  },
+  "/obj/structure/lift_drive/electric": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 2
+    }
   }
 }

@@ -615,3 +615,11 @@ var/mob/dview/dview_mob = new
 /proc/CallAsync(datum/source, proctype, list/arguments)
 	set waitfor = FALSE
 	return call(source, proctype)(arglist(arguments))
+
+/// Returns the pixel x offset of the tile one step in direction d (32, -32 or 0).
+/proc/step_offset_x(d)
+	return (d & EAST) ? world.icon_size : ((d & WEST) ? -world.icon_size : 0)
+
+/// Returns the pixel y offset of the tile one step in direction d (32, -32 or 0).
+/proc/step_offset_y(d)
+	return (d & NORTH) ? world.icon_size : ((d & SOUTH) ? -world.icon_size : 0)

@@ -125,6 +125,45 @@ class ChainsawTests(unittest.TestCase):
             self.assertIn('"' + state + '"', self.block)
 
 
+class EngineMakerParts(unittest.TestCase):
+    """Engines take the same metal machine parts as the chainsaw and jackhammer."""
+
+    def setUp(self):
+        self.engines = source('code/modules/1713/machinery/engines/engines.dm')
+        start = self.engines.index('/obj/item/weapon/enginemaker/attack_self(')
+        self.maker = self.engines[start:self.engines.index('/obj/structure/engine/proc/disconnect_cables()')]
+
+    def test_parts_scale_with_size_and_valves(self):
+        parts = self.engines[self.engines.index('/proc/enginemaker_parts(path, cc)'):self.engines.index('/proc/enginemaker_parts_text(')]
+        self.assertIn('var/blocks = max(1, -round(-max(cc, 1) / 10000))', parts)
+        for line in ('/obj/item/machine_part/shaft = 1', '/obj/item/machine_part/gear = 1',
+                     '/obj/item/machine_part/bearing = 2 * blocks', 'parts[/obj/item/machine_part/spring] = 2 * blocks'):
+            self.assertIn(line, parts)
+        self.assertIn('!ispath(path, /obj/structure/engine/internal/gasoline/twostroke)', parts)
+
+    def test_parts_must_be_metal(self):
+        for name in ('/proc/enginemaker_has_parts(', '/proc/enginemaker_pay_parts('):
+            body = self.engines[self.engines.index(name):]
+            body = body[:body.index('\n\n')]
+            self.assertIn('craft_need_items(part_type, parts[part_type], candidates, TRUE)', body)
+
+    def test_every_engine_checks_parts_before_and_after_the_wait_then_pays(self):
+        chunks = self.maker.split('to_chat(H, "You start building the engine...")')[1:]
+        self.assertEqual(len(chunks), 9)
+        self.assertEqual(self.maker.count('else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/'), 9)
+        for chunk in chunks:
+            path = re.search(r'= new(/obj/structure/engine/internal[\w/]*)\(', chunk)[1]
+            check = chunk.index('if (!enginemaker_has_parts(H, %s, enginesize))' % path)
+            steel = chunk.index('if (!enginemaker_pay_steel(H,')
+            pay = chunk.index('enginemaker_pay_parts(H, %s, enginesize)' % path)
+            built = chunk.index('= new' + path)
+            self.assertLess(chunk.index('if (do_after(H,'), check)
+            self.assertTrue(check < steel < pay < built, path)
+
+    def test_picker_lists_the_parts(self):
+        self.assertIn('"Also needs, up to 10,000 cc: [enginemaker_parts_text(path, facts[1])]"', self.engines)
+
+
 class TreeBumpChopping(unittest.TestCase):
     """Walking into a tree with a chopping tool held reuses the click chop."""
 
