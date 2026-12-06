@@ -14,6 +14,12 @@ def owners():
     for path in sorted((ROOT / 'code').rglob('*.dm')):
         source = path.read_text(encoding='utf-8', errors='replace')
         if 'open_panel(' in source and path.name != 'tgui_panel.dm':
+            # An owner whose layout lives in a view file names it in a comment
+            # ("// x_view.dm"); its buttons must use the owner's declared actions.
+            for view in sorted(set(re.findall(r'// (\w+_view\.dm)', source))):
+                companion = path.parent / view
+                if companion.is_file():
+                    source += '\n' + companion.read_text(encoding='utf-8', errors='replace')
             yield path, source
 
 

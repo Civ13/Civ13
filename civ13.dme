@@ -892,6 +892,8 @@
 #include "code\game\objects\structures\mirror.dm"
 #include "code\game\objects\structures\morgue.dm"
 #include "code\game\objects\structures\noticeboard.dm"
+#include "code\game\objects\structures\notice_board_sections.dm"
+#include "code\game\objects\structures\notice_board_sections_view.dm"
 #include "code\game\objects\structures\faction_work_orders.dm"
 #include "code\game\objects\structures\research_work_catalog.dm"
 #include "code\game\objects\structures\optable.dm"
