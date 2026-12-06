@@ -4424,6 +4424,8 @@
 "/mob/living/human:escape_handcuffs": ["", "Lets this mob try to slip out of or break its handcuffs."],
 "/mob/living/human:escape_legcuffs": ["", "Lets this mob try to slip out of or break its legcuffs."],
 "/mob/living/human:exam_self": ["", "Shows this human a report of their own injuries and condition."],
+"/mob/living/human:examine_item_link": ["obj/item/I, text", "Returns a link that examines item I, worn or held by this mob, showing text."],
+"/mob/living/human:examine_visible_items": ["", "Returns the worn and held items an onlooker can see: covered slots (gloves under a suit's sleeves, a mask under a helmet) are left out."],
 "/mob/living/human:excrement_stage_of": ["kind", "Returns 0 to 3 for the bladder or bowels: no urge, need to go, really need to go, urgent."],
 "/mob/living/human:excrement_stage_tick": ["kind, level, need, really, urgent", "One life tick of the bowels or bladder: stage messages, reminders and accidents."],
 "/mob/living/human:exercise_carry_step": ["", "Applies the exercise from carrying a lifting weight for one step."],
