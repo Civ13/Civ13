@@ -33,9 +33,9 @@ class UnplayedHandoverSource(unittest.TestCase):
         self.assertNotIn('persistence_host_key', client)  # the host could build while on
         agent = read('code/modules/agent_control/agent_control.dm')
         scope = agent.index('if (!A.has_scope(spec["scope"]))')
-        write = agent.index('if (!(action in list("character_session", "character_join", "orders_list")) && !(spec["scope"] in list("observe", "vars_read")))')
+        write = agent.index('if (!(action in list("character_session", "character_join", "orders_list", "ai_slots", "ai_request", "ai_result")) && !(spec["scope"] in list("observe", "vars_read")))')
         self.assertGreater(write, scope)
-        self.assertIn('persistence_note_played("agent [A.name] used [action]")', agent[write:write + 200])
+        self.assertIn('persistence_note_played("agent [A.name] used [action]")', agent[write:write + 260])
         travel = read('code/modules/agent_control/agent_travel.dm')
         session = travel.split('/proc/act_character_session(', 1)[1].split('/proc/expire_managed_session(', 1)[0]
         claim = session.index('agent_characters[H] = C')

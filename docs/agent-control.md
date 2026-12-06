@@ -44,7 +44,7 @@ cancellation and operator pause.
   | `visits` | `visit_status`, `visit_order`, `visit_start` |
   | `ooc` | the `ooc` character action (with `characters`) |
   | `bug_report` | the `bug_report` character action (with `characters`) |
-  | `discord_bridge` | `orders_list`, `orders_post`, `orders_cancel` (see Discord bridge) |
+  | `discord_bridge` | `orders_list`, `orders_post`, `orders_cancel`, `ai_slots`, `ai_request`, `ai_result` (see Discord bridge) |
   | `*` | everything |
 
 - **Audit.** Every mutating action is written to the admin log as
@@ -690,8 +690,8 @@ The `discord_bridge` scope lets Civilizationbot act for a verified player on
 their faction's [work board](../code/game/objects/structures/faction_work_orders.dm).
 On a shard group, `scripts/shard-group/shard_group.py` writes this line into every region as `agent discordbot <token> discord_bridge`, with the token in `<root>/discordbot-token.txt` (group key `discord_agent`, default true). Every request names the
 player by Discord user ID (`discord`); the game acts only through that
-account's own living characters in this land (owner keys `d:<id>` for slots 1
-to 4) and only through the board's own procs, so the escrow coins and the
+account's own living characters in this land (owner keys for slots 1 to 4 of
+the account key `d:<id>` and of every ckey the verifier links to that ID) and only through the board's own procs, so the escrow coins and the
 delivered goods stay physical. Collecting deliveries stays in game. Nothing here
 moves, wakes, spawns or travels a body, and a land that is asleep does not
 answer.
@@ -711,6 +711,23 @@ answer.
 
 Posts and cancels go to the admin log and the faction's treasury log under the
 character's name.
+
+AI jobs for inactive characters use the same scope and the same private
+transfer dispatch as the Characters window
+([inactive-slot tasks](agent-inactive-slot-tasks.md)). They need exactly one
+ckey verified to the Discord ID. The bot may ask any awake land that has the
+transfer agent; the character's home land does every check. The owner does not
+need to be online, and a home that is asleep answers `OFFLINE` without waking.
+
+- `ai_slots` returns the unlocked `slots` (each with `slot`, `name`, `active`
+  and `return_wait` seconds), `jobs` (this land can check and reclaim) and
+  `starts` (this land can also start jobs). It is a read.
+- `ai_request` takes `slot`, `job` and, for `wood`, `planks` and `bricks`,
+  `quantity`. Jobs are `status`, `reclaim`, `study`, `faction_work`, `wood`,
+  `resume`, `planks` and `bricks`. The played slot is refused. It returns a job.
+- `ai_result` returns that job: `done`, and when done `result` with the
+  dispatch `state` and a player `message`. The dispatch waits up to about 14
+  seconds for the home.
 
 ## Tools
 

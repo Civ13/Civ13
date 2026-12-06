@@ -216,6 +216,17 @@ var/list/work_fixture_failures = list()
 	work_fixture_check(cancelled[1] && !B.work_order_find(order) && work_fixture_coins(vault) == coins, "the Discord cancel refunds the escrow to the strongbox")
 	var/list/again = work_fixture_bridge("orders_cancel", list("discord" = "111111111111111111", "slot" = 1, "order" = order))
 	work_fixture_check(!again[1] && again[2] == "not_found" && work_fixture_coins(vault) == coins, "replaying a Discord cancel does not refund twice")
+	var/list/slots = work_fixture_bridge("ai_slots", list("discord" = "222222222222222222"))
+	var/list/slot_rows = slots[1] ? slots[2]["slots"] : null
+	work_fixture_check(slot_rows?.len >= 1 && slot_rows[1]["slot"] == 1 && slot_rows[1]["active"] && !isnull(slots[2]["jobs"]), "Discord lists the verified ckey's character slots")
+	var/list/bad_job = work_fixture_bridge("ai_request", list("discord" = "222222222222222222", "slot" = 2, "job" = "gather_flint"))
+	work_fixture_check(!bad_job[1] && bad_job[2] == "invalid_args", "the flint test job is never offered to Discord")
+	var/list/played = work_fixture_bridge("ai_request", list("discord" = "222222222222222222", "slot" = 1, "job" = "status"))
+	work_fixture_check(!played[1] && played[2] == "refused" && findtext(played[3], "play now"), "the played character is refused")
+	var/list/unlinked = work_fixture_bridge("ai_slots", list("discord" = "111111111111111111"))
+	work_fixture_check(!unlinked[1] && unlinked[2] == "not_found", "AI jobs need a verified ckey")
+	var/list/stranger = work_fixture_bridge("ai_result", list("job" = "1"))
+	work_fixture_check(!stranger[1] && stranger[2] == "not_found", "the bridge cannot read other agents' jobs")
 	leader.persistence_owner_ckey = leader_owner
 	first.persistence_owner_ckey = first_owner
 	fdel("SQL/approved.txt")
