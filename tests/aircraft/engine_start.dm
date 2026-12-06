@@ -114,6 +114,8 @@
 	var/timed = endurance * 10 / A.aircraft_step_delay()
 	aircraft_check(range > 0 && abs(range - timed) <= max(2, timed * 0.01), "her range left in low flight is her endurance at her pace ([range] against [timed] tiles)")
 	aircraft_check(abs(A.flight_fuel_for_tiles(range, FALSE) - K.reagents.get_reagent_amount("gasoline")) <= A.flight_fuel_per_tile(FALSE), "and that range needs the fuel she has")
+	var/gauge = jointext(A.fuel_report_lines(), " ")
+	aircraft_check(findtext(gauge, "Fuel: 120 of 120 units (100%)") && findtext(gauge, "Range left: about"), "her fuel gauge reads the tank and the range left ([gauge])")
 	aircraft_check(endurance >= 90, "a full small tank keeps it in low flight for the demonstration's minute and a landing ([endurance] s)")
 	// The same plane drawn on a vehicle sheet promises what the pilot is told
 	// (craft/vehicle_figures.dm): the designer and the liftoff message agree.

@@ -175,6 +175,12 @@ var/naval_runtime_error = FALSE
 	naval_check(car.tile_burn() == A.drive_fuel_per_tile(), "and what a tile driven costs ([car.tile_burn()] against [A.drive_fuel_per_tile()])")
 	naval_check(car.drive_seconds() == round(T.volume / (burning + A.drive_fuel_per_tile() * 10 / A.gear_interval(A.speeds))), "and how long a full tank drives it in top gear ([car.drive_seconds()] s)")
 	naval_check(car.top_interval() == A.gear_interval(A.speeds), "the sheet has the light axis's top gear ([car.top_interval()] against [A.gear_interval(A.speeds)])")
+	var/had_fuel = T.reagents.total_volume
+	T.reagents.add_reagent("gasoline", T.volume, safety = TRUE)
+	var/gauge = jointext(A.fuel_report_lines(), " ")
+	naval_check(findtext(gauge, "Fuel: [T.volume] of [T.volume] units (100%)") && findtext(gauge, "Range left: about [fuel_gauge_distance(A.drive_range_tiles())] in top gear") && abs(A.drive_range_tiles() - car.drive_seconds() * 10 / car.top_interval()) <= max(2, A.drive_range_tiles() * 0.01), "the driver's fuel gauge reads the tank and the range the sheet promises ([gauge])")
+	if (!had_fuel)
+		T.reagents.clear_reagents()
 	var/datum/vehicle_draught/tank = examples[3]
 	naval_check(tank.top_interval() == H.gear_interval(H.speeds), "and the heavy axis's ([tank.top_interval()] against [H.gear_interval(H.speeds)])")
 	var/told = jointext(car.figure_lines(), " ")

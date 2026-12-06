@@ -1,7 +1,10 @@
 // Aircraft HUD: three buttons under the gear controls that only show while the driver's
-// seat belongs to an aircraft: the height state, Climb and Descend. Under them sits the
-// ILS cross-pointer indicator. A helicopter shows its own instrument panel there instead
-// (hud_helicopter.dm).
+// seat belongs to an aircraft: the height state, Climb and Descend. Under them sit the
+// ILS cross-pointer indicator and, to its right, the fuel gauge. A helicopter shows its
+// own instrument panel there instead (hud_helicopter.dm).
+//
+//   row 13: descend | height state | climb
+//   row 12:         | ILS          | fuel
 
 /obj/screen/vehicle/flight
 	icon_state = "speed_off"
@@ -83,6 +86,58 @@
 	var/obj/structure/vehicleparts/axis/aircraft/A = flown_aircraft()
 	if (A && parentmob && A.key_access(parentmob))
 		A.descend(parentmob)
+
+// Fuel gauge: the helicopter panel's dial (icons/mob/screen/helicopter.dmi, drawn by
+// tests/sprites/create_helicopter_hud.py) to the right of the ILS, with the share of the
+// tank left as a figure under the needle. The figure turns amber when the tank is low
+// or, in the air, when under a minute of flight is left. Clicking it reads the gauge out
+// (vehicle_fuel_gauge.dm).
+#define PLANE_HUD_FUEL_NEEDLES 10 // fuel_0 to fuel_10
+#define PLANE_HUD_LOW_FUEL 0.2 // share of the tank
+#define PLANE_HUD_LOW_ENDURANCE 60 // seconds of flight
+
+/obj/screen/vehicle/flight/fuel
+	name = "fuel"
+	icon = 'icons/mob/screen/helicopter.dmi'
+	icon_state = "fuel"
+	screen_loc = "15,12"
+	// The dial leaves its lowest eleven pixels clear for the figure.
+	maptext_y = 3
+	var/shown_needle = ""
+
+/// Sets the small outlined figure under the needle in the given colour when it changed.
+/obj/screen/vehicle/flight/fuel/proc/figure(text, colour = "#ffffff")
+	text = "<span style='font-size:6pt;color:[colour];text-align:center;-dm-text-outline:1px #000000'>[text]</span>"
+	if (maptext != text)
+		maptext = text
+
+/// Lays the needle state over the dial, rebuilding only when it changes.
+/obj/screen/vehicle/flight/fuel/proc/needle(state)
+	if (state == shown_needle)
+		return
+	shown_needle = state
+	overlays.Cut()
+	overlays += state
+
+/obj/screen/vehicle/flight/fuel/refresh_label(obj/structure/vehicleparts/axis/aircraft/A)
+	var/capacity = A.fuel_capacity_units()
+	if (capacity <= 0)
+		needle("fuel_0")
+		figure("NO TANK", "#ff6060")
+		return
+	var/share = clamp(A.fuel_left() / capacity, 0, 1)
+	needle("fuel_[round(share * PLANE_HUD_FUEL_NEEDLES, 1)]")
+	var/low = share < PLANE_HUD_LOW_FUEL || (A.airborne() && A.flight_endurance() < PLANE_HUD_LOW_ENDURANCE)
+	figure("[round(share * 100)]%", low ? "#ffc040" : "#ffffff")
+
+/obj/screen/vehicle/flight/fuel/Click()
+	var/obj/structure/vehicleparts/axis/aircraft/A = flown_aircraft()
+	if (A && parentmob)
+		A.fuel_report(parentmob)
+
+#undef PLANE_HUD_FUEL_NEEDLES
+#undef PLANE_HUD_LOW_FUEL
+#undef PLANE_HUD_LOW_ENDURANCE
 
 // ILS indicator: a cross-pointer dial under the height button with two or three lines of
 // text below it. The pilot flies toward the needles: the vertical one is the runway
