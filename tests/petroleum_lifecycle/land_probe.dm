@@ -16,6 +16,11 @@
 		return ..()
 	return FALSE
 
+/obj/map_metadata/land_probe
+	ID = MAP_NOMADS_GAIA
+/obj/map_metadata/land_probe/New()
+	return
+
 var/land_failures = 0
 var/land_runtime_error = FALSE
 /proc/land_check(condition, label)
@@ -100,12 +105,70 @@ var/land_runtime_error = FALSE
 		land_oil_claim_spring(S)
 		land_check(!land_oil_richness_at(S), "a spent spring field is not claimed again")
 
+		// Prospecting reports the field and points at better oil.
+		var/turf/P = locate(1 + empty_x * 8 + 4, 1 + empty_y * 8 + 4, 1)
+		var/report = prospect_report(P)
+		land_check(findtext(report, "no oil worth drilling"), "the kit reports an empty cell ([report])")
+		var/turf/Q = locate(1 + moved.x + 2, moved.y + 2, 1)
+		var/report2 = prospect_report(Q)
+		land_check(findtext(report2, "oil field, about"), "the kit reports a live field ([report2])")
+		land_check(!land_oil_seep_at(Q), "no seeps off the continents")
+		var/obj/item/weapon/prospector_kit/K = new(P)
+		land_check(K.icon_state == "prospector_kit" && ("prospector_kit" in icon_states(K.icon)), "the kit has its sprite")
+
 		// Only changed fields are saved, so give every field a value first.
 		F.spent_at = 1
 		F.richness = 2
 		F.petroleum_remaining = 5
 		var/list/saved = F.get_saved_vars()
 		land_check(("petroleum_remaining" in saved) && ("spent_at" in saved) && ("generation" in saved) && ("richness" in saved), "the record saves its state")
+
+		// Drilling on a continent (Gaia, tier two).
+		map = new /obj/map_metadata/land_probe
+		land_check(land_oil_enabled() && land_oil_land_tier() == 2, "Gaia uses land fields")
+		var/list/live = list()
+		var/list/rich_cells = list()
+		var/list/dry_cells = list()
+		for (var/cx in 0 to 19)
+			for (var/cy in 0 to 19)
+				if (land_oil_record(cx, cy))
+					continue
+				var/r = land_oil_cell_richness(cx, cy)
+				if (r == 3)
+					rich_cells += list(list(cx, cy))
+				else if (r)
+					live += list(list(cx, cy))
+				else
+					dry_cells += list(list(cx, cy))
+		land_check(live.len && rich_cells.len && dry_cells.len, "found live, rich and dry cells ([live.len], [rich_cells.len], [dry_cells.len])")
+		var/list/c = dry_cells[1]
+		var/turf/DT = locate(1 + c[1] * 8 + 4, 1 + c[2] * 8 + 4, 1)
+		var/obj/structure/oil_derrick/D = new(DT)
+		land_check(!D.bore_refusal(), "a derrick can bore open desert")
+		D.finish_bore()
+		land_check(!(locate(/obj/structure/oil_spring) in DT) && D.bore_refusal(), "a dry hole leaves no wellhead and the bore is done")
+		c = live[1]
+		var/turf/LT = locate(1 + c[1] * 8 + 4, 1 + c[2] * 8 + 4, 1)
+		var/obj/structure/oil_derrick/D2 = new(LT)
+		D2.finish_bore()
+		var/obj/structure/oil_spring/wellhead/W = locate() in LT
+		land_check(W && W.flows() && !W.gushing, "striking a field leaves a flowing wellhead")
+		qdel(D2)
+		var/obj/structure/oilwell/well = new(LT)
+		land_check(well.base == W && well.has_source(), "a wooden well builds on the wellhead")
+		var/before = land_oil_remaining_at(LT)
+		well.base.counter = 1
+		var/obj/item/weapon/reagent_containers/glass/barrel/WB = new(well)
+		well.work_barrel = WB
+		well.pump_batch()
+		land_check(WB.reagents.get_reagent_amount("petroleum") == 20 && land_oil_remaining_at(LT) == before - 20, "the well pumps from the wellhead's field")
+		c = rich_cells[1]
+		var/turf/RT = locate(1 + c[1] * 8 + 4, 1 + c[2] * 8 + 4, 1)
+		var/obj/structure/oil_derrick/D3 = new(RT)
+		D3.finish_bore()
+		var/obj/structure/oil_spring/wellhead/G = locate() in RT
+		land_check(G && G.gushing && G.icon_state == "wellhead_gusher" && land_oil_remaining_at(RT) == 29000, "a rich strike gushes and loses oil")
+		land_check(("cable_derrick_working" in icon_states(D3.icon)) && ("wellhead" in icon_states(G.icon)), "derrick and wellhead sprites exist")
 	catch (var/exception/e)
 		land_failures++
 		world.log << "FAIL: exception [e] [e.file]:[e.line]"

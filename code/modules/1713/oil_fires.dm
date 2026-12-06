@@ -7,6 +7,7 @@
 	var/counter = 1
 	var/timeout = 0
 	var/tmp/refill_pending = FALSE
+	var/claims_field = TRUE // a spring players already used keeps a thin field (land_oil_fields.dm)
 	flammable = TRUE
 	not_movable = TRUE
 	not_disassemblable = TRUE
@@ -19,7 +20,7 @@
 /obj/structure/oil_spring/proc/flows()
 	if (persistence_admission_blocked())
 		return TRUE
-	if (land_oil_enabled())
+	if (claims_field && land_oil_enabled())
 		land_oil_claim_spring(get_turf(src))
 	if (continent_land_oil_at(get_turf(src)))
 		return TRUE
