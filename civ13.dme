@@ -1087,6 +1087,7 @@
 #include "code\modules\1713\gene_lab.dm"
 #include "code\modules\1713\livestock_genetics.dm"
 #include "code\modules\1713\closets.dm"
+#include "code\modules\1713\clockwork_kitchen.dm"
 #include "code\modules\1713\coffee.dm"
 #include "code\modules\1713\pine_tea.dm"
 #include "code\modules\1713\cmss13_afterlife.dm"

@@ -55,6 +55,7 @@ class LocalWslTests(unittest.TestCase):
                          # Hand-interaction mechanisms read by scripts/atlas/interactions.py.
                          'code/modules/ecology/wild_herbs.dm',
                          'code/modules/1713/herbalism.dm',
+                         'code/modules/1713/clockwork_kitchen.dm',
                          'code/modules/1713/flint_mining.dm',
                          'code/modules/1713/stone_age_arms.dm',
                          'code/modules/1713/processing_recipes.dm',

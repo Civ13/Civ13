@@ -23,6 +23,7 @@ DRYER = 'code/modules/1713/production.dm'
 STEEP = 'code/modules/ecology/wild_herbs.dm'
 GROWN_STEEP = 'code/modules/1713/herb_garden.dm'
 MORTAR = 'code/modules/1713/herbalism.dm'
+MILL = 'code/modules/1713/clockwork_kitchen.dm'
 KNAP = 'code/modules/1713/flint_mining.dm'
 REGISTRY = 'code/modules/1713/processing_recipes.dm'
 OBSIDIAN = 'code/modules/1713/obsidian.dm'
@@ -232,6 +233,18 @@ def add_interactions(files, add, records, covered):
               ('Hold the ingredient and use it on a mortar and pestle. Pour the result out like any other container.',),
               'The mortar holds 30 units; empty it when full. One ingredient is used up per grind.',
               ('/obj/item/weapon/reagent_containers/glass/mortar',))
+
+    # Coffee mill: a mortar subtype that reads its own rows (clockwork_kitchen.dm).
+    mill = files[MILL]
+    require(mill, MILL, 'processing_recipe_for_input("coffee mill", W)', '#define COFFEE_MILL_GRIND_TIME 15')
+    for row in registry_rows(registry, 'coffee mill'):
+        ingredient = row['input']
+        route(f'Grind {own_name(types, ingredient) or ingredient.rsplit("/", 1)[1]} in a coffee mill',
+              'Mortar grinding', [(ingredient, 1)], [('reagent:' + row['output'], row['amount'])], REGISTRY,
+              line_of(registry, row['line'] + '"' + row['output'] + '"'),
+              ('Hold the beans and use them on a coffee mill. Pour the grounds out like any other container.',),
+              'Half the time of a mortar and pestle. The mill holds 20 units; empty it when full. One handful is used up per grind.',
+              ('/obj/item/weapon/reagent_containers/glass/mortar/coffee_mill',))
 
     # Knapping: flint plus a hammerstone; each registry row names a menu choice and its product.
     knap = files[KNAP]

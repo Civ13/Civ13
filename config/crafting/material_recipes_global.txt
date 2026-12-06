@@ -1668,6 +1668,7 @@ RECIPE: /material/stone/,well,/obj/structure/sink/well,7,250,1,1,none,21,0,0,8,n
 RECIPE: /material/stone/,stone crusher,/obj/structure/stone_crusher,10,150,1,1,none,19,0,0,8,null
 RECIPE: /material/stone/,ashtray,/obj/item/weapon/material/ashtray/stone,3,30,0,1,none,14,0,0,8,null
 RECIPE: /material/stone/,mortar and pestle,/obj/item/weapon/reagent_containers/glass/mortar,2,40,0,1,kitchen,0,0,0,8,null
+RECIPE: /material/wood/,coffee mill,/obj/item/weapon/reagent_containers/glass/mortar/coffee_mill,2,60,0,1,kitchen,0,0,0,8,null
 
 //*****************| STONE SUPPORTS & ROOFING |***************************
 
@@ -3369,6 +3370,7 @@ RECIPE: /material/iron/,locker,/obj/structure/closet,4,80,1,1,furniture,105,0,0,
 
 RECIPE: /material/iron/,mechanical trap,/obj/item/weapon/beartrap,5,140,0,1,weapons,0,32,0,8,null
 RECIPE: /material/iron/,snap mousetrap,/obj/item/weapon/mousetrap,1,40,0,1,tools,0,0,0,8,null
+RECIPE: /material/iron/,turnspit,/obj/item/weapon/turnspit,4,100,0,1,kitchen,0,0,0,8,null
 RECIPE: /material/iron/,shuriken,/obj/item/weapon/material/thrown/star,2,15,0,1,weapons,0,39,0,8,iron
 RECIPE: /material/iron/,kunai,/obj/item/weapon/material/thrown/kunai_normal,3,20,0,1,weapons,0,39,0,8,iron
 RECIPE: /material/iron/,chakram,/obj/item/weapon/material/thrown/chakram,3,25,0,1,weapons,0,39,0,8,iron

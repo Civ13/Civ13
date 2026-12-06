@@ -49,11 +49,16 @@
 	if (mortar_pigment_result(W))
 		grind_pigment(W, user)
 		return TRUE
-	var/list/result = mortar_grind_result(W)
+	var/list/result = grind_result(W)
 	if (!result)
 		return ..()
 	start_grinding(W, user)
 	return TRUE
+
+// The coffee mill (clockwork_kitchen.dm) grinds its own rows.
+/// Returns list(reagent id = amount) that W grinds into in this grinder, or null.
+/obj/item/weapon/reagent_containers/glass/mortar/proc/grind_result(obj/item/W)
+	return mortar_grind_result(W)
 
 /// Begins grinding W in the mortar for user. Returns TRUE if the grinding finished.
 /obj/item/weapon/reagent_containers/glass/mortar/proc/start_grinding(obj/item/W, mob/user)
@@ -96,7 +101,7 @@
 /obj/item/weapon/reagent_containers/glass/mortar/proc/can_grind(obj/item/W, mob/user)
 	if (!grind_access(user))
 		return FALSE
-	var/list/result = mortar_grind_result(W)
+	var/list/result = grind_result(W)
 	if (!result)
 		return FALSE
 	var/total = 0
@@ -115,7 +120,7 @@
 	if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
 		to_chat(user, SPAN_WARNING("You cannot grind during persistence operations."))
 		return FALSE
-	var/list/result = mortar_grind_result(W)
+	var/list/result = grind_result(W)
 	if (istype(W, /obj/item/stack))
 		var/obj/item/stack/S = W
 		if (!S.use(1))

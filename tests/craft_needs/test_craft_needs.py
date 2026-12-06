@@ -170,6 +170,8 @@ class CraftNeeds(unittest.TestCase):
             '/obj/structure/workshop_machine/sewing_machine': {part + 'gear': 1, part + 'shaft': 1, part + 'belt': 1},
             '/obj/structure/well_fitting/windlass': {'/obj/item/stack/material/rope': 2, part + 'shaft': 1},
             '/obj/structure/lift_drive/steam': {part + 'gear': 1, part + 'shaft': 1, part + 'bearing': 2},
+            '/obj/item/weapon/reagent_containers/glass/mortar/coffee_mill': {part + 'gear': 1, part + 'shaft': 1},
+            '/obj/item/weapon/turnspit': {part + 'gear': 1, part + 'spring': 1},
         }
         for product, inputs in expected.items():
             self.assertEqual(NEEDS[product]['inputs'], inputs, product)
