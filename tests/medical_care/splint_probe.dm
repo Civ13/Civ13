@@ -43,6 +43,7 @@ var/splint_probe_runtime_error = FALSE
 		movementMachine = new
 		map = new /obj/map_metadata/splint_probe
 		splint_probe_cases()
+		splint_probe_tourniquet_completion()
 	catch (var/exception/e)
 		splint_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = splint_probe_failures, "runtime_error" = splint_probe_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -133,3 +134,21 @@ var/splint_probe_runtime_error = FALSE
 	arm.splint_type = /obj/item/stack/medical/splint/wooden
 	arm.rejuvenate()
 	splint_probe_check(!(arm.status & ORGAN_SPLINTED) && !arm.splint_type && splint_probe_refunds(bed_side, null), "rejuvenation clears attachment without producing a refund")
+
+/proc/splint_probe_tourniquet_completion()
+	var/mob/living/human/patient = new(locate(8, 8, 1))
+	var/mob/living/human/healer = new(locate(8, 9, 1))
+	var/obj/item/organ/external/arm = patient.get_organ("l_arm")
+	var/obj/item/stack/medical/bruise_pack/binding = new(healer, 3)
+	healer.hand = FALSE
+	healer.r_hand = binding
+	arm.status |= ORGAN_ARTERY_CUT
+	spawn (5)
+		arm.status &= ~ORGAN_ARTERY_CUT
+	stack_tourniquet(patient, arm, healer, binding, 10)
+	splint_probe_check(!arm.tourniquet && binding.amount == 3, "if the artery stops bleeding during the wait, no roll or tourniquet is used")
+	arm.remove_tourniquet()
+	arm.status |= ORGAN_ARTERY_CUT
+	var/units = binding.amount
+	stack_tourniquet(patient, arm, healer, binding, 10)
+	splint_probe_check(arm.tourniquet && binding.amount == units - 1, "a still-cut artery takes a tourniquet and exactly one unit")
