@@ -199,6 +199,7 @@
 
 /obj/structure/oilwell/pump_jack/pump_batch()
 	if (!draw_cable_power())
+		icon_state = "pump_jack"
 		return
 	icon_state = "pump_jack_working"
 	..()
@@ -211,7 +212,8 @@
 
 /obj/structure/oilwell/pump_jack/field_examine_text()
 	. = ..()
-	if (!(powersource && !smart_power_cut() && (src in powersource.connections) && cable_reach(powersource) && powersource.powerflow > 0))
+	// Read-only: the grid must have room for this jack's share, counting what it already holds.
+	if (!(powersource && !smart_power_cut() && (src in powersource.connections) && cable_reach(powersource) && powersource.powerflow - powersource.currentflow + (powersource.power_consumers[src] || 0) >= powerneeded))
 		. = "[. ? "[.] " : ""]It has no cable power."
 
 // Taken down for steel, not the wooden well's planks.
