@@ -159,6 +159,10 @@ var/eco_runtime_error = FALSE
 	eco_check(S && S.name == "gorilla", "ordinary gorillas are gorillas")
 	S = ecology_species_for_type(/mob/living/simple_animal/crab/small)
 	eco_check(S && S.name == "crab", "ordinary crabs are crabs")
+	S = ecology_species_for_type(/mob/living/simple_animal/crab/small/blue)
+	var/datum/ecology_species/shore = ecology_species_for_type(/mob/living/simple_animal/crab/shore)
+	var/datum/ecology_species/turtle = ecology_species_for_type(/mob/living/simple_animal/sea_turtle)
+	eco_check(S && S.name == "blue crab" && shore && shore.name == "shore crab" && turtle && turtle.name == "sea turtle" && (turtle.grounds & ECO_BEACH), "beach crabs and sea turtles are their own beach species")
 	var/ok_special = TRUE
 	for (var/special in list(/mob/living/simple_animal/hostile/gorilla/gigantopithecus, /mob/living/simple_animal/hostile/gorilla/gigantopithecus/bigfoot, /mob/living/simple_animal/hostile/gorilla/gigantopithecus/yeti, /mob/living/simple_animal/crab/small/trilobite))
 		ok_special = ok_special && isnull(ecology_species_for_type(special))

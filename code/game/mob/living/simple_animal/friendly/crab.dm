@@ -73,3 +73,18 @@
 	New()
 		..()
 		death()
+
+// ---- Beach crabs (ecology_spawning.dm) ----
+
+/mob/living/simple_animal/crab/small/blue
+	name = "blue crab"
+	desc = "A small blue-shelled crab that scuttles sideways along warm beaches."
+	icon_state = "blue_crab"
+	icon_living = "blue_crab"
+	icon_dead = "blue_crab_dead"
+
+/mob/living/simple_animal/crab/shore
+	name = "shore crab"
+	desc = "A broad, heavy crab that picks over the tideline on cooler shores. Mind the claws."
+	maxHealth = 25
+	health = 25
