@@ -10,7 +10,7 @@
 	var/claim = divine_claim_of(src)
 	var/list/actions = list()
 	if (claim)
-		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Renounce a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Faiths", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Speak to the faithful", "Grant favour", "Send disfavour", "Lift a favour", "Divine reserve", "Stop speaking as a god")
+		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Renounce a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Faiths", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Speak to the faithful", "Grant favour", "Send disfavour", "Lift a favour", "Divine reserve", "Trials", "Promote or demote", "Champion", "Holy war", "Stop speaking as a god")
 	else
 		actions += "Speak as a god"
 	actions += "Set my divine name"
@@ -44,6 +44,14 @@
 			divine_favour_lift_menu(claim)
 		if ("Divine reserve")
 			divine_reserve_page(claim)
+		if ("Trials")
+			divine_trials_menu(claim) // divine_trials.dm
+		if ("Promote or demote")
+			divine_promote_menu(claim)
+		if ("Champion")
+			divine_champion_menu(claim)
+		if ("Holy war")
+			divine_holy_war_menu(claim) // divine_holy_war.dm
 		if ("List the stained")
 			taboo_list_stained() // taboo_admin.dm
 		if ("Taboo stances")

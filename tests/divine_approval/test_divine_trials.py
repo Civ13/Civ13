@@ -1,0 +1,87 @@
+"""Source contracts: trials, promotion and Champions (staff gods plan PR 5). Never launches BYOND.
+
+Native evidence: python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_trials_probe.dm 300
+"""
+from pathlib import Path
+import json
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+TRIALS = read('code/modules/divine/divine_trials.dm')
+MENUS = read('code/modules/admin/verbs/divine_trials.dm')
+BALANCE = json.loads(read('config/god_balance.json'))
+
+
+def body(text, path):
+    return text.split(path, 1)[1].split('\n/', 1)[0]
+
+
+class DivineTrialSources(unittest.TestCase):
+    def test_built_hidden_and_lazy(self):
+        dme = read('civ13.dme')
+        self.assertIn('#include "code\\modules\\divine\\divine_trials.dm"', dme)
+        self.assertIn('#include "code\\modules\\admin\\verbs\\divine_trials.dm"', dme)
+        self.assertIn('Hidden mechanic: keep it', TRIALS)
+        self.assertIn('var/global/list/divine_voice_last = null', TRIALS)
+        self.assertNotIn('input(', TRIALS.replace('player_input(', ''))
+        self.assertNotIn('/mob/living/human/verb/', TRIALS)
+
+    def test_balance(self):
+        self.assertEqual(BALANCE['trials_open'], 3)
+        self.assertEqual(BALANCE['trial_days'], 14)
+        self.assertTrue(BALANCE['enabled']['trials'])
+
+    def test_posting_is_capped_and_logged(self):
+        post = body(TRIALS, '/proc/divine_trial_post(')
+        self.assertIn('god_feature_enabled("trials")', post)
+        self.assertIn('faith_god_faiths(god)', post)
+        self.assertIn('god_balance_num("trials_open", 3)', post)
+        self.assertIn('pantheon_load(TRUE)', post)
+        self.assertIn('divine_log_add(', post)
+
+    def test_progress_needs_verified_members(self):
+        note = body(TRIALS, '/proc/divine_trial_note(')
+        self.assertIn('H.magic_allowed()', note)
+        self.assertIn('magic_access_applies()', note)
+        self.assertIn('faith_god_of(H.religion)', note)
+
+    def test_hooks(self):
+        worship = read('code/game/mob/groups/faith_worship.dm')
+        self.assertIn('if (M.faith_uplift())\n\t\t\tdivine_trial_note(M, "worship", 1, A)', worship)
+        self.assertIn('divine_trial_note(M, "pilgrimage", 1, A)', worship)
+        self.assertIn('divine_trial_note(src, "offer", value, A)', read('code/modules/divine/divine_favour.dm'))
+        self.assertIn('divine_trial_note(user, "burial", ., src)', read('code/modules/research_tree/death_burial.dm'))
+        self.assertIn('divine_voice_remember(key, msg)', read('code/modules/divine/divine_voice.dm'))
+        self.assertIn('divine_champion_refresh_verbs()', body(read('code/modules/divine/covenant.dm'), '/mob/living/human/proc/divine_refresh_verbs()'))
+        self.assertIn('past_cap = FALSE', read('code/game/mob/groups/faith_houses.dm'))
+
+    def test_promotion_never_touches_the_head(self):
+        promote = body(TRIALS, '/proc/divine_promote(')
+        self.assertIn('list("member", "novice", "clergy")', promote)
+        self.assertIn('H.faith_rank_now() == "head"', promote)
+        self.assertIn('faith_log_change', promote)
+        self.assertIn('divine_log_add(', promote)
+
+    def test_champion_rules(self):
+        refusal = body(TRIALS, '/proc/divine_champion_refusal(')
+        for needle in ('magic_key_allowed(key)', 'divine_identity_is_staff(key)', 'H.divine_avatar_god', 'faith_god_faiths(god)'):
+            self.assertIn(needle, refusal)
+
+    def test_menus_are_staff_and_claim_checked(self):
+        for path in ('/client/proc/divine_trials_menu(', '/client/proc/divine_promote_menu(', '/client/proc/divine_champion_menu('):
+            menu = body(MENUS, path)
+            self.assertIn('check_rights(R_ADMIN)', menu)
+            self.assertIn('divine_claim_of(src) != god', menu)
+        patron = read('code/modules/admin/verbs/divine_patron.dm')
+        for action in ('Trials', 'Promote or demote', 'Champion'):
+            self.assertIn(f'"{action}"', patron)
+
+
+if __name__ == '__main__':
+    unittest.main()

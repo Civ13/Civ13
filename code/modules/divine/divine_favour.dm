@@ -232,6 +232,7 @@ var/global/divine_reserve_next_flush = 0
 		return FALSE
 	divine_offered_today += value
 	divine_reserve_feed(god, value)
+	divine_trial_note(src, "offer", value, A) // divine_trials.dm
 	log_game("[key_name(src)] offered [gift] ([gift.type]) worth [value] to [god] at [A] ([A.x],[A.y],[A.z]).")
 	if (ismob(gift))
 		stop_pulling()
@@ -303,12 +304,13 @@ var/global/divine_reserve_next_flush = 0
 
 // Close examine (taboo_examine(), taboo_powers.dm): seen only by those with magic 20+.
 /mob/living/human/proc/divine_favour_examine(mob/living/human/viewer)
+	. = divine_champion_examine(viewer) + divine_marks_examine(viewer) // divine_trials.dm, divine_holy_war.dm
 	if (!istype(viewer) || viewer == src || !islist(divine_favour) || viewer.getStatCoeff("magic") <= 0)
-		return ""
+		return
 	var/list/F = divine_favour_now()
 	if (!F || viewer.stats["magic"][1] < 20)
-		return ""
-	return F["sign"] > 0 ? "<br><i>A faint light seems to rest on [src].</i>" : "<br><i>A faint shadow seems to cling to [src].</i>"
+		return
+	return . + (F["sign"] > 0 ? "<br><i>A faint light seems to rest on [src].</i>" : "<br><i>A faint shadow seems to cling to [src].</i>")
 
 // Region travel (region_travel_faith.dm): a clean copy of a carried favour, or null.
 /proc/divine_favour_clean(list/F)

@@ -789,6 +789,22 @@
 		worker.click_route_cancel()
 	return worker && (worker.Adjacent(target) || get_turf(worker) == get_turf(target))
 
+/// Walks the worker onto tile T. Returns TRUE when they stand on it.
+/datum/vehicle_jobs/proc/reach_tile(turf/T)
+	if (!worker || !T)
+		return FALSE
+	if (get_turf(worker) == T)
+		return TRUE
+	if (!worker.click_route_to(T) || !worker.click_route)
+		return get_turf(worker) == T
+	var/datum/click_route/R = worker.click_route
+	var/until = world.time + VEHICLE_JOB_WALK_TIMEOUT
+	while (!stopped && R && !R.done && world.time < until && worker)
+		sleep(5)
+	if (R && !R.done)
+		worker.click_route_cancel()
+	return worker && get_turf(worker) == T
+
 /// Puts main in the worker's active hand and other (if any) in the other. Returns TRUE when both are held.
 /datum/vehicle_jobs/proc/ready_hands(obj/item/main, obj/item/other = null)
 	if (!worker || !main)

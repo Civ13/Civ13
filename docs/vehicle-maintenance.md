@@ -251,3 +251,42 @@ Art by Fable 5.2 in `vehicle_maintenance.dmi`: items `snow_chains`, `mud_tyre`, 
 - Shed, ash pit and water tower rules stay: they are a real reason (lifting
   gear, a pit, a hose), not a workshop requirement.
 - Probe: `tests/train_inspection/probe.dm`.
+
+## Part 7c: ships (`naval/hull_inspection.dm`)
+
+- "Inspect ship" on the tiller of a commissioned hull opens a Condition,
+  Hull and Sails window. Rows come from the hull ledger: each open hole,
+  the bilge, seams, deck, bottom fouling and every mast worked from her deck
+  (`duty_masts()`). "Shipshape" is Yes when `duties()` is empty.
+- Nothing new wears. `hull_duties.dm` gains `caulk_due()`, `swab_due()`,
+  `scrape_due()`, `splice_due()` and `hull_swab_ready()`; `hull_rigging.dm`
+  gains `sail_mend_cloth_ok()`, so the thresholds stay with the ledger.
+- Jobs (`/datum/vehicle_jobs/ship`) call the existing procs: patch
+  (`hull_patch()`, wood and a hammer, from a deck tile beside the hole),
+  bail (`hull_bail()`, an empty bucket, from a wet plank), caulk
+  (`hull_caulk()`, tarred oakum and a chisel or hammer, lying still), swab
+  (`hull_swab()`, a mop or bucket with water), mend sail and splice (the
+  mast's own `attackby()` with cloth or rope). Scraping her bottom and
+  trimming sails taken aback are shown, not queued: they need her laid in
+  the shallows or a hand on the mast.
+- `reach_tile()` moved to the base `/datum/vehicle_jobs` for jobs that need
+  the worker on a given tile (firebox door, deck plank).
+- Probe: `tests/naval_carrier/inspect_ship_probe.dm`.
+
+## Part 8a: spacecraft (`space/spacecraft_upkeep.dm`)
+
+- "Inspect spacecraft" on the orbital helm opens Condition, Propulsion, one
+  section per module and Solar wings.
+- Thrusters (new, `thruster_condition` on the helm, saved): wear 0.2 per
+  unit of propellant burnt, on the chart (`craft_drive/spacecraft/burn()`)
+  and on her thrusters (`thrust_one()`), about a quarter for a full tank.
+  Below 50% a push costs more, up to 1.5x at 0. Wear never strands her.
+  A welder with 2 steel sheets in the other hand, used on the helm, refits
+  them by 50 points, only while she lies off a station or site.
+- Breaches already exist (debris and meteors) and are sealed from inside
+  with a habitat sealant; the job walks the worker to a floor tile beside
+  the hole. Hatches take damage from hits (door health); a welder with a
+  steel sheet in the other hand welds 300 health back.
+- Scrubber sorbent and solar wing wear (orbit_wear.dm) are shown, with
+  "Fit cartridge" and "Replace cells" jobs calling their own `attackby()`.
+- Probe: `tests/orbit_world/spacecraft_upkeep_probe.dm`.

@@ -65,7 +65,8 @@
 	taboo_on_death(src) // taboo_hooks.dm, before the death mark is settled
 	justice_on_death(src) // faction_death.dm: a court's death mark, the estate
 	note_revival_window() // before the dead forget what they knew
-	death_legacy_note(src, gibbed)
+	if (!divine_in_challenge()) // divine_holy_war.dm: a Champion challenge costs no legacy
+		death_legacy_note(src, gibbed)
 	faith_note_death(src) // faith_ranks.dm: a head's death starts the 7 days to a new head
 	forget_recipe_knowledge()
 	scholar_life_id = null

@@ -300,13 +300,16 @@ var/global/list/spacecraft_helms = list()
 /datum/craft_drive/spacecraft/burn(share = 1)
 	if (!ready())
 		return 0
-	var/need = spacecraft_step_burn(share)
+	// Worn thrusters burn more for the same push (spacecraft_upkeep.dm).
+	var/need = spacecraft_step_burn(share) * helm.thruster_burn_factor()
 	if (need <= 0)
 		return 1
 	if (helm.propellant >= need)
 		helm.propellant -= need
+		helm.thruster_wear(need)
 		return 1
 	. = helm.propellant / need
+	helm.thruster_wear(helm.propellant)
 	helm.propellant = 0
 
 // ---------------------------------------------------------------- the token
@@ -728,7 +731,8 @@ var/global/list/spacecraft_helms = list()
 	var/datum/craft/S = helm_craft()
 	var/datum/craft_body/turfs/spacecraft/B = S ? S.body : null
 	var/turf/O = B ? B.origin() : null
-	if (!O || propellant < SPACECRAFT_BURN_PER_TILE)
+	var/tile_burn = SPACECRAFT_BURN_PER_TILE * thruster_burn_factor() // spacecraft_upkeep.dm
+	if (!O || propellant < tile_burn)
 		thrust_left = 0
 		return FALSE
 	var/dx = (thrust_dir == EAST) - (thrust_dir == WEST)
@@ -742,9 +746,10 @@ var/global/list/spacecraft_helms = list()
 		thrust_left = 0
 		S.crew_message(SPAN_WARNING("Her thrusters cut out: [B.last_refusal]."))
 		return FALSE
-	propellant = max(0, propellant - SPACECRAFT_BURN_PER_TILE)
+	propellant = max(0, propellant - tile_burn)
+	thruster_wear(tile_burn)
 	thrust_left = max(0, thrust_left - 1)
-	if (propellant < SPACECRAFT_BURN_PER_TILE && thrust_left > 0)
+	if (propellant < tile_burn && thrust_left > 0)
 		thrust_left = 0
 		S.crew_message(SPAN_WARNING("Her thrusters sputter out: the tank is dry."))
 	if (thrust_left <= 0)
@@ -767,6 +772,7 @@ var/global/list/spacecraft_helms = list()
 	var/datum/chart_token/place = lies_at()
 	. += "<br>[place ? "She lies off [place.name]." : "She is in open space, in the lanes."]"
 	. += "<br>Propellant: [round(propellant, 0.1)]/[SPACECRAFT_TANK]."
+	. += "<br>[thruster_text()]"
 	var/datum/craft_body/turfs/spacecraft/B = ship ? ship.body : null
 	if (B && B.deck_count() > 1)
 		. += "<br>Decks: [B.deck_count()]."
@@ -827,6 +833,9 @@ var/global/list/spacecraft_helms = list()
 /obj/structure/chart_helm/orbit/attackby(obj/item/W, mob/user)
 	// A spacecraft plan or blank paper (spacecraft_plan.dm).
 	if (ishuman(user) && plan_sheet_used(W, user))
+		return
+	// A welder with steel in the other hand refits her thrusters (spacecraft_upkeep.dm).
+	if (thruster_refit_attackby(W, user))
 		return
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents)
 		var/amount = min(SPACECRAFT_TANK - propellant, W.reagents.get_reagent_amount("rocket_propellant"))

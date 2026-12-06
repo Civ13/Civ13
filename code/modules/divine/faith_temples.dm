@@ -210,7 +210,8 @@
 	var/turf/there = R ? get_turf(R) : null
 	if (R && here && there && here.z == there.z && get_dist(here, there) <= FAITH_TEMPLE_RANGE)
 		ward_drain(R, R.magic_repo_capacity * FAITH_TEMPLE_DESECRATE, user)
-	if (istype(user) && user.religion != religion)
+	var/excused = divine_altar_broken(user) // divine_holy_war.dm: ruin, war count or defiler mark
+	if (!excused && istype(user) && user.religion != religion)
 		taboo_record_act(user, "desecrate_altar", null, "altar:[arcane_spot_key()]") // taboo_core.dm
 	log_game("[key_name(user)] broke an altar of [religion] at [arcane_spot_key()].")
 
