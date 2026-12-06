@@ -190,7 +190,7 @@
 
 /obj/structure/fuel_fabrication_bench
 	name = "fuel fabrication bench"
-	desc = "A glovebox, a small press and a canning jig. Press two bags of yellowcake into a natural uranium slug and seal it in a can made from a sheet of aluminium or steel."
+	desc = "A glovebox, a small press and a canning jig. Press yellowcake into natural uranium fuel and seal it in its can: a slug for a graphite pile, a finned element for a gas-cooled reactor, or a bundle for a heavy water reactor."
 	icon = 'icons/obj/reactors.dmi'
 	icon_state = "fuel_bench"
 	anchored = TRUE
@@ -199,14 +199,55 @@
 	not_movable = FALSE
 	not_disassemblable = FALSE
 	var/cake = 0
+	var/product = /obj/item/reactor_fuel_element/natural_slug
 	var/tmp/working = FALSE
 
 /obj/structure/fuel_fabrication_bench/persistence_runtime_var(key)
 	return key == "working" || ..()
 
+/// Returns what the bench makes: fuel path -> list(bags of yellowcake, sheets it cans in, label).
+/obj/structure/fuel_fabrication_bench/proc/products()
+	return list(
+		/obj/item/reactor_fuel_element/natural_slug = list(FAB_CAKE_PER_SLUG, list(/obj/item/stack/material/aluminium, /obj/item/stack/material/steel), "aluminium or steel", "natural uranium slug"),
+		/obj/item/reactor_fuel_element/magnox = list(3, list(/obj/item/stack/material/aluminium), "aluminium", "magnox fuel element"),
+		/obj/item/reactor_fuel_element/candu = list(4, list(/obj/item/stack/material/steel), "steel", "heavy water reactor fuel bundle"))
+
+/// Sets what the bench makes. Returns TRUE when it can make it.
+/obj/structure/fuel_fabrication_bench/proc/set_product(path)
+	var/list/all = products()
+	if (!(path in all))
+		return FALSE
+	product = path
+	return TRUE
+
+/// Returns the bags of yellowcake the current product takes.
+/obj/structure/fuel_fabrication_bench/proc/cake_needed()
+	var/list/entry = products()[product]
+	return entry ? entry[1] : FAB_CAKE_PER_SLUG
+
 /obj/structure/fuel_fabrication_bench/examine(mob/user, distance)
 	..(user, distance)
-	to_chat(user, SPAN_NOTICE("It holds [cake] bag\s of yellowcake; a slug takes [FAB_CAKE_PER_SLUG] and a sheet of aluminium or steel for its can."))
+	var/list/entry = products()[product]
+	if (!entry)
+		return
+	to_chat(user, SPAN_NOTICE("It holds [cake] bag\s of yellowcake. It is set to make a [entry[4]]: [entry[1]] bags and a sheet of [entry[3]] for its can."))
+
+/obj/structure/fuel_fabrication_bench/verb/choose_fuel()
+	set name = "Choose Fuel"
+	set category = null
+	set src in oview(1)
+	var/mob/living/L = usr
+	if (!istype(L) || L.incapacitated())
+		return
+	var/list/all = products()
+	var/list/names = list()
+	for (var/path in all)
+		names[all[path][4]] = path
+	var/choice = player_input(L, "Which fuel should the bench make?", "Fuel fabrication", null, "anything", names, TRUE)
+	if (!choice || L.incapacitated() || get_dist(L, src) > 1)
+		return
+	set_product(names[choice])
+	to_chat(L, SPAN_NOTICE("You set up the jigs for a [choice]."))
 
 /obj/structure/fuel_fabrication_bench/attackby(obj/item/W, mob/user)
 	if (is_tool(W, TOOL_WRENCH))
@@ -214,25 +255,37 @@
 		return
 	if (istype(W, /obj/item/stack/yellowcake))
 		var/obj/item/stack/yellowcake/Y = W
-		var/take = min(Y.amount, 10 - cake)
+		var/take = min(Y.amount, 12 - cake)
 		if (take <= 0 || !Y.use(take))
 			to_chat(user, SPAN_WARNING("\The [src] holds no more yellowcake."))
 			return
 		cake += take
 		to_chat(user, SPAN_NOTICE("You load [take] bag\s of yellowcake into the glovebox."))
 		return
-	if (istype(W, /obj/item/stack/material/steel) || istype(W, /obj/item/stack/material/aluminium))
+	if (istype(W, /obj/item/stack/material))
+		var/list/entry = products()[product]
+		var/fits = FALSE
+		for (var/sheet in entry[2])
+			if (istype(W, sheet))
+				fits = TRUE
+		if (!fits)
+			if (istype(W, /obj/item/stack/material/steel) || istype(W, /obj/item/stack/material/aluminium))
+				to_chat(user, SPAN_WARNING("A [entry[4]] is canned in [entry[3]]."))
+				return
+			return ..()
 		var/obj/item/stack/material/M = W
 		if (working)
 			return
-		if (cake < FAB_CAKE_PER_SLUG)
-			to_chat(user, SPAN_WARNING("Load [FAB_CAKE_PER_SLUG] bags of yellowcake first."))
+		var/need = entry[1]
+		if (cake < need)
+			to_chat(user, SPAN_WARNING("Load [need] bags of yellowcake first."))
 			return
 		working = TRUE
-		if (do_after(user, 80, src) && cake >= FAB_CAKE_PER_SLUG && M.use(1))
-			cake -= FAB_CAKE_PER_SLUG
-			new /obj/item/reactor_fuel_element/natural_slug(get_turf(src))
-			to_chat(user, SPAN_NOTICE("You press and can a natural uranium slug."))
+		var/made = product
+		if (do_after(user, 80, src) && product == made && cake >= need && M.use(1))
+			cake -= need
+			new made(get_turf(src))
+			to_chat(user, SPAN_NOTICE("You press and can a [entry[4]]."))
 		working = FALSE
 		return
 	return ..()

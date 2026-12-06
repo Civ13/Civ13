@@ -1478,6 +1478,7 @@
 #include "code\modules\1713\machinery\steam_stations.dm"
 #include "code\modules\1713\machinery\early_steam.dm"
 #include "code\modules\1713\machinery\reactor_fuel.dm"
+#include "code\modules\1713\machinery\reactor_types.dm"
 #include "code\modules\1713\machinery\reactors.dm"
 #include "code\modules\1713\machinery\renewable_generation.dm"
 #include "code\modules\1713\machinery\cables_types.dm"
