@@ -134,6 +134,22 @@ var/naval_runtime_error = FALSE
 		naval_check(F.total_weight() - bare == D.part_weight(part), "the [spec["name"]] weighs [D.part_weight(part)] on a frame as on the sheet ([F.total_weight() - bare])")
 	weights_clear(T)
 
+	// ---- Airship parts and the ready-made airships (naval/air_draught.dm) ----
+	var/datum/air_draught/AD = new
+	for (var/part in air_draught_parts())
+		weights_clear(T)
+		var/list/AP = air_draught_parts()[part]
+		var/apath = AP["path"]
+		var/obj/AO = new apath(T)
+		if (istype(AO, /obj/structure/engine/internal))
+			AO:enginesize = AD.cc
+		if (AP["tank"])
+			AO.reagents.add_reagent("gasoline", AO.reagents.maximum_volume)
+		naval_check(AO.air_load() == AD.part_air_load(part), "the airship's [AP["name"]] weighs [AD.part_air_load(part)] against her lift as on the sheet ([AO.air_load()])")
+	weights_clear(T)
+	for (var/datum/air_draught/AE in air_draught_examples())
+		naval_check(AE.crewed_weight() <= AE.lift(), "the [AE.name] still lifts her crew of [AE.crew] with full tanks ([AE.crewed_weight()] of [AE.lift()])")
+
 	// ---- The ready-made sheets, built and filled ----
 	var/obj/structure/car_workshop/W = new(locate(5, 30, 1))
 	var/obj/structure/car_workshop/hangar/G = new(locate(30, 30, 1))
