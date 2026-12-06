@@ -47,6 +47,8 @@
 	var/tmp/list/flight_plan = null
 	// The heading the autopilot last left her on: any other means the pilot turned.
 	var/tmp/autopilot_dir = null
+	// The height a flight plan's leg last left her at: any other means the pilot climbed or descended.
+	var/tmp/autopilot_height = null
 	var/tmp/autopilot_go_arounds = 0
 
 // ---------------------------------------------------------------- controls
@@ -99,6 +101,7 @@
 /// Sets the target altitude for the autopilot.
 /obj/structure/vehicleparts/axis/aircraft/proc/autopilot_set_height(height)
 	target_altitude = clamp(height, ground_level() + 1, aircraft_ceiling())
+	autopilot_height = target_altitude
 	if (ils_coupled)
 		ils_set_target = target_altitude
 
@@ -188,6 +191,7 @@
 
 /// Clears the flight plan, telling the pilot the given text.
 /obj/structure/vehicleparts/axis/aircraft/proc/flight_plan_clear(text)
+	autopilot_height = null
 	if (!flight_plan)
 		return
 	flight_plan = null
@@ -223,7 +227,11 @@
 	// Taken over on her first tile in the air, so taxiing never counts as a turn of the pilot's.
 	if (isnull(autopilot_dir))
 		autopilot_engaged()
+		autopilot_height = target_altitude
 	if (autopilot_overridden())
+		return
+	if (!isnull(autopilot_height) && target_altitude != autopilot_height)
+		flight_plan_clear("The autopilot disconnects: you took the controls. The flight plan is cancelled.")
 		return
 	var/here = flight_plan_here()
 	for (var/list/L in flight_plan["legs"])
@@ -382,33 +390,14 @@
 	tiles += abs(tx - at[1]) + abs(ty - at[2]) + FLIGHT_PLAN_APPROACH_TILES
 	return list(round(tiles), seas)
 
-// Fuel a plan needs over land at cruise, plus each crossing's charge.
-// (The vehicle fuel rework swaps the per-tile sum for flight_fuel_for_tiles().)
-/// Returns the fuel needed to fly the given tiles at cruise height and full throttle.
-/obj/structure/vehicleparts/axis/aircraft/proc/flight_plan_fuel_for_tiles(tiles)
-	var/obj/structure/engine/internal/E = engine
-	if (!istype(E))
-		return 0
-	var/seconds_per_tile = aircraft_flight_interval(gear_delay(top_gear()) + 1, TRUE, load_scale()) / 10
-	var/per_second = aircraft_flight_burn(flight_fuel_efficiency(E), TRUE, flight_fuel_node_scale(driver), load_scale()) + aircraft_running_burn(E.fuelefficiency, 1)
-	return round(per_second * seconds_per_tile * tiles, 0.1)
-
-/// Returns the best amount of one accepted fuel in the tank.
-/obj/structure/vehicleparts/axis/aircraft/proc/flight_plan_fuel_held()
-	var/obj/structure/engine/internal/E = engine
-	. = 0
-	if (!istype(E) || !E.fueltank || !E.fueltank.reagents)
-		return
-	for (var/F in E.fuels)
-		. = max(., E.fueltank.reagents.get_reagent_amount(F))
-
 // list(fuel needed, fuel held) for a plan of these tiles and ocean legs.
 /// Returns the fuel a plan needs and the fuel in the tank.
 /obj/structure/vehicleparts/axis/aircraft/proc/flight_plan_fuel(tiles, list/seas)
-	var/need = flight_plan_fuel_for_tiles(tiles)
+	// Over land at cruise and full throttle (vehicle_fuel.dm), plus each crossing's charge.
+	var/need = engine ? flight_fuel_for_tiles(tiles, TRUE) : 0
 	for (var/legs in seas)
-		need += air_crossing_fuel_need(legs, driver)
-	return list(round(need, 0.1), round(flight_plan_fuel_held(), 0.1))
+		need += engine ? air_crossing_fuel_need(legs, driver) : 0
+	return list(round(need, 0.1), round(fuel_left(), 0.1))
 
 // The plan menu: a runway here, or in a land the edges lead to.
 /// Shows user the runways a flight plan can end on, checks fuel and sets the plan.
@@ -459,6 +448,7 @@
 	flight_plan = list("to" = D[1], "place" = D[2] == "here" ? "this land" : D[2], "runway" = D[3], "land" = D[4], "tx" = D[5], "ty" = D[6], "legs" = legs)
 	ils_disconnect()
 	autopilot_dir = null
+	autopilot_height = null
 	to_chat(user, SPAN_NOTICE("Flight plan set: [summary] [airborne() ? "The autopilot has her." : "Take off: the autopilot takes over once she is in the air."]"))
 	if (airborne())
 		flight_plan_step()

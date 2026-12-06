@@ -166,12 +166,10 @@
 	// ---- Flight plans over the edges (aircraft_autopilot.dm) ----
 	var/list/FR = flight_plan_route("europe", "africa")
 	aircraft_check(length(FR) == 2 && FR[1][1] == "europe" && FR[1][2] == "east" && FR[2][1] == "asia" && FR[2][2] == "west", "Europe to Africa plans two legs, east into Asia and out over Asia's west edge ([json_encode(FR)])")
-	shard_group.peers["asia"]["state"] = "STOPPED"
-	var/list/peer_asia = shard_group.peers["asia"]
-	shard_group.peers -= "asia"
+	var/list/known_peers = shard_group.peers
+	shard_group.peers = list()
 	aircraft_check(length(flight_plan_route("europe", "asia")) == 1 && isnull(flight_plan_route("europe", "africa")), "a plan never crosses a land this world does not know, but may end in one")
-	shard_group.peers["asia"] = peer_asia
-	peer_asia["state"] = "UP"
+	shard_group.peers = known_peers
 	shard_group.peers["asia"]["air_strips"] = aircraft_runway_clean_advert(list("size" = list(400, 300), "runways" = list(list("RWY 09", EAST, 20, 150))))
 	aircraft_check(flight_plan_land_size("asia")[1] == 400 && flight_plan_land_size("nowhere")[1] > 0, "a plan reckons a land's size from its advert, else a guess")
 	var/obj/structure/vehicleparts/axis/aircraft/FP = build_light_plane(locate(8, 30, 2))
@@ -191,6 +189,10 @@
 	FP.wheel.lastdirchange = -100
 	FP.flight_plan_step()
 	aircraft_check(FP.dir == EAST && FP.flight_plan, "in line with its stretch it flies straight on for the edge")
+	FP.target_altitude -= 3
+	FP.flight_plan_step()
+	aircraft_check(isnull(FP.flight_plan), "Descend of the pilot's own takes the controls back and ends the plan")
+	FP.flight_plan = list("to" = "asia", "place" = "Asia", "runway" = "RWY 09", "land" = EAST, "tx" = 20, "ty" = 150, "legs" = list(list("europe", "east", 0.5)))
 	FP.flight_plan["legs"] = list(list("africa", "east", 0.5))
 	FP.flight_plan_step()
 	aircraft_check(isnull(FP.flight_plan), "in a land the plan does not cross, the autopilot hands back")

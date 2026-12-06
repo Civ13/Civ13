@@ -447,6 +447,7 @@ var/global/list/air_crossing_planes = list()
 	if (islist(plane["plan"]))
 		A.flight_plan = plane["plan"]
 		A.autopilot_dir = null
+		A.autopilot_height = null
 	A.set_flight_state(plane["state"])
 	// An experimental plane keeps counting its use here (demonstrations.dm).
 	if (A.experimental_node)

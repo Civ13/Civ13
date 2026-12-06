@@ -63,7 +63,7 @@
 	aircraft_check(length(cleaned["runways"]) == 1 && cleaned["size"][2] == 200, "a peer's runway advert keeps only well formed runways")
 	var/serial = aircraft_runway_serial
 	var/obj/covers/roads/modern/runway/extra = new(locate(8, 58, 1))
-	aircraft_check(aircraft_runway_serial == serial + 1 && !ils_probe_runway("RWY 36")?.same_as(null), "laying a runway tile tells the tracer to trace again")
+	aircraft_check(aircraft_runway_serial == serial + 1 && ils_probe_runway("RWY 36"), "laying a runway tile tells the tracer to trace again")
 	qdel(extra)
 	aircraft_check(L.icon_state == "localizer_off" && !L.ils_powered(), "an unwired localizer is dark")
 	ils_probe_power(L)
@@ -80,8 +80,8 @@
 	E.on = TRUE
 	A.driver = pilot
 	aircraft_check(isnull(A.ils_reading()), "with nothing tuned the instrument is blank")
-	var/datum/ils_approach/tuned_loc = ils_probe_tunable(A, "ILS 18")
-	aircraft_check(istype(tuned_loc, /datum/ils_approach/localizer) && tuned_loc:station() == L, "the receiver lists the localizer in range")
+	var/datum/ils_approach/localizer/tuned_loc = ils_probe_tunable(A, "ILS 18")
+	aircraft_check(istype(tuned_loc) && tuned_loc.station() == L, "the receiver lists the localizer in range")
 	aircraft_check(ils_probe_tunable(A, "RWY 36") && !ils_probe_tunable(A, "RWY 18"), "it lists RWY 36 too, but not RWY 18, which the localizer serves")
 	A.ils_tune(L)
 	var/list/R = A.ils_reading()
@@ -259,7 +259,7 @@
 	aircraft_check(length(route) == 1 && route[1][1] == "europe" && route[1][2] == "east" && route[1][4] == "west", "Europe to Asia is one leg, out over Europe's east edge")
 	aircraft_check(isnull(flight_plan_route("europe", "europe")) && isnull(flight_plan_route("atlantis", "asia")), "no route to the land she is in or from a land off the table")
 	var/list/fuel = A.flight_plan_fuel(100, list(1))
-	aircraft_check(fuel[1] > A.flight_plan_fuel_for_tiles(100) && fuel[1] > 0 && fuel[2] > 0, "a plan's fuel adds each crossing's charge to the flight over land, against the tank")
+	aircraft_check(fuel[1] > A.flight_fuel_for_tiles(100, TRUE) && fuel[1] > 0 && fuel[2] > 0, "a plan's fuel adds each crossing's charge to the flight over land, against the tank")
 	var/list/distance = A.flight_plan_distance(route, "asia", 10, 10)
 	aircraft_check(distance[1] > 0 && distance[2][1] == route[1][6], "a plan's distance counts the land flown and the sea legs of each crossing")
 	var/list/record = list("v" = 1)
