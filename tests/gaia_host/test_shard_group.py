@@ -416,21 +416,29 @@ class ShardGroupTests(unittest.TestCase):
         group = self.write_group()
         shard_group.setup(group, self.machine)
         token = (self.base / 'regions' / 'operator-token.txt').read_text().strip()
+        bot = (self.base / 'regions' / 'discordbot-token.txt').read_text().strip()
         self.assertRegex(token, '^[0-9a-f]{48}$')
+        self.assertRegex(bot, '^[0-9a-f]{48}$')
+        self.assertNotEqual(token, bot)
         deep = self.base / 'regions' / 'deep' / 'config' / 'agent-control.txt'
-        self.assertEqual('agent operator %s * Host\n' % token, deep.read_text())
-        # Lines from an overlay (or the host) stay; the operator line is replaced, never doubled.
-        deep.write_text('agent ada %s observe,characters\nagent operator stale * Host\n' % ('a' * 40))
+        managed = ['agent operator %s * Host' % token, 'agent discordbot %s discord_bridge' % bot]
+        self.assertEqual(managed, deep.read_text().splitlines())
+        # Lines from an overlay (or the host) stay; managed lines are replaced, never doubled.
+        deep.write_text('agent ada %s observe,characters\nagent operator stale * Host\nagent discordbot stale *\n' % ('a' * 40))
         self.assertTrue(shard_group.write_operator_agent(group, deep.parent.parent))
-        self.assertEqual(['agent ada %s observe,characters' % ('a' * 40), 'agent operator %s * Host' % token],
-                         deep.read_text().splitlines())
+        self.assertEqual(['agent ada %s observe,characters' % ('a' * 40)] + managed, deep.read_text().splitlines())
         self.assertFalse(shard_group.write_operator_agent(group, deep.parent.parent), 'an unchanged file is not rewritten')
+        self.group['discord_agent'] = False
+        no_bot = self.write_group()
+        self.assertTrue(shard_group.write_operator_agent(no_bot, deep.parent.parent))
+        self.assertEqual(['agent ada %s observe,characters' % ('a' * 40), managed[0]], deep.read_text().splitlines())
         self.group['operator_agent'] = False
         off = self.write_group()
         deep.unlink()
         self.assertFalse(shard_group.write_operator_agent(off, deep.parent.parent))
         self.assertFalse(deep.exists())
         self.refuse_config('operator_agent must be', operator_agent='yes')
+        self.refuse_config('discord_agent must be', discord_agent='yes')
 
     def test_setup_creates_worktrees_and_region_config_once(self):
         group = self.write_group()

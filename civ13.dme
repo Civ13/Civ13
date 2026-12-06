@@ -1711,6 +1711,7 @@
 #include "code\modules\agent_control\agent_actions.dm"
 #include "code\modules\agent_control\agent_autospawn.dm"
 #include "code\modules\agent_control\agent_characters.dm"
+#include "code\modules\agent_control\agent_discord_bridge.dm"
 #include "code\modules\agent_control\disconnect_protection.dm"
 #include "code\modules\agent_control\inactive_slot_jobs.dm"
 #include "code\modules\agent_control\inactive_faction_orders.dm"
