@@ -28,6 +28,7 @@ var/silk_failures = 0
 var/silk_runtime_error = FALSE
 var/silk_wait_ok = TRUE
 var/silk_eggs_roll = FALSE
+var/obj/item/weapon/reagent_containers/silk_probe_cooling_vessel
 /proc/silk_check(condition, label)
 	if (!condition)
 		silk_failures++
@@ -40,6 +41,8 @@ var/silk_eggs_roll = FALSE
 /obj/structure/wild/tree/live_tree/silk_egg_roll()
 	return silk_eggs_roll
 /obj/item/stack/silk_cocoons/silk_reel_wait(mob/living/human/H)
+	if (silk_probe_cooling_vessel)
+		silk_probe_cooling_vessel.heated_until = world.time
 	return silk_wait_ok
 
 /proc/silk_count(turf/T, path)
@@ -107,6 +110,14 @@ var/silk_eggs_roll = FALSE
 	C.attackby(B, H)
 	persistence_save_in_progress = FALSE
 	silk_check(C.amount == 6, "no reeling finishes during a world save")
+	silk_probe_cooling_vessel = B
+	C.attackby(B, H)
+	silk_probe_cooling_vessel = null
+	if (C.amount != 6)
+		silk_check(FALSE, "cooling during the wait must not consume cocoons")
+		return
+	silk_check(silk_count(here, /obj/item/stack/silk_thread) == 0, "cooling during the wait keeps the cocoons and produces no thread")
+	B.heated_until = world.time + 600
 	C.attackby(B, H)
 	silk_check(C.amount == 1 && silk_count(here, /obj/item/stack/silk_thread) == 5, "hot water reels five cocoons into five silk thread")
 	// Material.
