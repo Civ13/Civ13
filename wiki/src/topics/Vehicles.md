@@ -12,6 +12,7 @@ Everything that carries you over water, along rails, across a battlefield, throu
 - **[Space Stations](../guides/Guide_to_Space_Stations.md)**: Reaching orbit, building a station and living aboard.
 - **[Underwater Bases](../guides/Guide_to_Underwater_Bases.md)**: Planning, founding and keeping a sealed base dry on the seabed.
 - **[Rockets](../guides/Guide_to_Rockets.md)**: Designing, building and flying rockets for crew, cargo and lunar probe missions, and keeping their parts flying.
+- **[Vehicle Maintenance](../guides/Guide_to_Vehicle_Maintenance.md)**: Wear, repairs and the Inspect window for every vehicle, from bicycles to landers.
 <!-- /nav -->
 
 Related: [Travel & Regions](Travel_and_Regions.md), [Animals, Dogs & Mounts](../guides/Guide_to_Animals.md) for horses and carriages, and [The Moon & Mars](../guides/Guide_to_the_Moon.md).

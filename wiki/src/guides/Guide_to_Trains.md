@@ -616,6 +616,8 @@ Speed puts a train on the ground without hitting anything.
 
 A train wears as it runs. None of it is urgent on a short trip, but a train that is never looked after gets slower and at last stops.
 
+**Inspect train** on any car lists what every car needs and can set your character to do each job below. See [Vehicle Maintenance](Guide_to_Vehicle_Maintenance.md#trains).
+
 ![Three ash pits between the rails, one empty, one with ash and one full, a fire rake on the ground and a steam engine standing over a pit](../images/civ13-train-servicing.png)
 
 ### Oiling

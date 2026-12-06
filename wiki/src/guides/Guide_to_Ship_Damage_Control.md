@@ -2,6 +2,8 @@
 
 If the crew is told the hull is holed, **close the watertight doors, patch the leak, then pump the flooded compartment**. With more than one person aboard, have someone bail while the other person makes the repair.
 
+**Inspect ship** on the tiller lists every open hole, the bilge, seams and masts, and can queue the patching, bailing and caulking for you. See [Vehicle Maintenance](Guide_to_Vehicle_Maintenance.md#ships).
+
 ## Find and stop the leak
 
 1. **Check the tiller.** It reports bilge depth, the number of holes, and the water in each watertight compartment if the ship has them. Close the doors between bays so the flooded one doesn't share water with the rest of the ship.
