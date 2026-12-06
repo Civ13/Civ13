@@ -153,3 +153,63 @@
 #undef DERRICK_BORE
 #undef GUSHER_TIME
 #undef GUSHER_LOSS
+
+// Rotary rig (Combustion Engine; plan PR 4): a steel mast that turns the
+// drill pipe, boring three times as fast as a cable-tool derrick. A casing
+// pipe run down the bore (5 steel sheets) stops a rich strike gushing.
+/obj/structure/oil_derrick/rotary
+	name = "rotary drilling rig"
+	desc = "A steel mast and rotary table that turn a string of drill pipe into the ground. Work its controls, or drive it with a prime mover, until it strikes oil. Fit a casing pipe with steel sheets to keep a rich strike from gushing."
+	icon_state = "rotary_rig"
+	working_state = "rotary_rig_working"
+	flammable = FALSE
+	stroke_gain = 15
+	var/cased = FALSE
+
+/obj/structure/oil_derrick/rotary/gusher_risk()
+	return !cased
+
+/obj/structure/oil_derrick/rotary/examine(mob/user, distance = -1)
+	. = ..()
+	to_chat(user, SPAN_NOTICE(cased ? "A casing pipe lines the bore." : "The bore has no casing pipe. Use 5 steel sheets on it to fit one."))
+
+/obj/structure/oil_derrick/rotary/attackby(obj/item/I, mob/user)
+	if (istype(I, /obj/item/stack/material/steel) && !cased)
+		var/obj/item/stack/material/steel/S = I
+		if (S.amount < 5)
+			to_chat(user, SPAN_WARNING("You need 5 steel sheets to case the bore."))
+			return
+		if (!do_after(user, 50, src) || cased || QDELETED(S) || !S.use(5))
+			return
+		cased = TRUE
+		user.visible_message(SPAN_NOTICE("[user] runs a casing pipe down \the [src]'s bore."), SPAN_NOTICE("You case the bore. A rich strike will not gush now."))
+		return
+	return ..()
+
+// Pump jack (Combustion Engine): a steel pump for a spring or wellhead that
+// pumps half as much again as a wooden well, but only on cable power.
+/obj/structure/oilwell/pump_jack
+	name = "pump jack"
+	desc = "A steel nodding pump for a wellhead or spring. It pumps faster than a wooden well, but needs cable power."
+	icon = 'icons/obj/oil_drilling.dmi'
+	icon_state = "pump_jack"
+	flammable = FALSE
+	batch_amount = 30
+	powerneeded = 2
+
+/obj/structure/oilwell/pump_jack/pump_batch()
+	if (!draw_cable_power())
+		return
+	icon_state = "pump_jack_working"
+	..()
+
+/obj/structure/oilwell/pump_jack/stop_extraction()
+	..()
+	icon_state = "pump_jack"
+	if (powersource)
+		powersource.update_power(-powerneeded, 1, src)
+
+/obj/structure/oilwell/pump_jack/field_examine_text()
+	. = ..()
+	if (!(powersource && !smart_power_cut() && (src in powersource.connections) && cable_reach(powersource) && powersource.powerflow > 0))
+		. = "[. ? "[.] " : ""]It has no cable power."

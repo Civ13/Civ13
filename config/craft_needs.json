@@ -751,5 +751,27 @@
       "/obj/item/machine_part/belt": 1,
       "/obj/item/machine_part/shaft": 1
     }
+  },
+  "/obj/structure/oil_derrick/rotary": {
+    "tools": [
+      "wrench"
+    ],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 2
+    },
+    "metal_parts": true
+  },
+  "/obj/structure/oilwell/pump_jack": {
+    "tools": [
+      "wrench"
+    ],
+    "inputs": {
+      "/obj/item/machine_part/gear": 1,
+      "/obj/item/machine_part/shaft": 1,
+      "/obj/item/machine_part/bearing": 1
+    },
+    "metal_parts": true
   }
 }
