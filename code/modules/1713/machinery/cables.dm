@@ -144,8 +144,10 @@ By design, d1 is the smallest direction and d2 is the highest
 	icon_state = tiledir == "corner" ? "[d1]-[d2]" : tiledir
 
 // A machine attached from the next tile gets a visible lead: the cable's own
-// half-span art pointing at it. Machines on the cable's tile, and machines a
-// power point serves, need none. Only recorded attachments draw one.
+// half-span art pointing at it, and the matching half drawn on the machine's
+// tile (an offset overlay, so the cable owns both and clears both). Machines on
+// the cable's tile, and machines a power point serves, need none. Only
+// recorded attachments draw one.
 /// Redraws the leads from this cable to machines attached from neighbouring tiles.
 /obj/structure/cable/proc/update_power_leads()
 	var/dirs = 0
@@ -164,9 +166,14 @@ By design, d1 is the smallest direction and d2 is the highest
 			continue
 		var/image/I = image(icon, "0-[d]")
 		I.mouse_opacity = 0
+		var/image/far = image(icon, "0-[turn(d, 180)]")
+		far.mouse_opacity = 0
+		far.pixel_x = step_offset_x(d)
+		far.pixel_y = step_offset_y(d)
 		if (!power_lead_images)
 			power_lead_images = list()
 		power_lead_images += I
+		power_lead_images += far
 	if (power_lead_images)
 		overlays += power_lead_images
 

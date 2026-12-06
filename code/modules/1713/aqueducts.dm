@@ -101,6 +101,29 @@ var/global/aqueduct_last_flow = -600
 		if (foul)
 			I.color = AQUEDUCT_FOUL_COLOR
 		overlays += I
+	// The joining half on each fixture's own tile, drawn just under the fixture
+	// even when the fixture lies lower than the channel (a sewer drain).
+	if (junction_icon && T)
+		for (var/d in cardinal)
+			var/obj/structure/S = (junction & d) ? aqueduct_joining_fixture_at(get_step(T, d)) : null
+			if (!S)
+				continue
+			var/back = turn(d, 180)
+			var/image/half = image(icon, "[junction_prefix][back]")
+			half.layer = min(layer, S.layer - 0.0005)
+			half.pixel_x = step_offset_x(d)
+			half.pixel_y = step_offset_y(d)
+			half.mouse_opacity = 0
+			overlays += half
+			if (wet)
+				var/image/W = image(icon, "water[back]")
+				W.layer = half.layer
+				W.pixel_x = half.pixel_x
+				W.pixel_y = half.pixel_y
+				W.mouse_opacity = 0
+				if (foul)
+					W.color = AQUEDUCT_FOUL_COLOR
+				overlays += W
 
 /// Sets whether the aqueduct is wet and foul, with water at level.
 /obj/structure/aqueduct/proc/set_wet(state, is_foul, level)
@@ -225,14 +248,14 @@ var/global/aqueduct_last_flow = -600
 // An intake feeds the channel beside it and a wet channel feeds the fixtures
 // beside it (aqueduct_feed), so the channel draws its branch toward them. The
 // junction art has cardinal arms only; a fixture fed across a corner shows no arm.
-/// Returns TRUE when an intake or a fixture the aqueduct feeds stands on T.
+/// Returns the intake or fixture the aqueduct feeds on T, or null.
 /proc/aqueduct_joining_fixture_at(turf/T)
 	if (!T)
-		return FALSE
+		return null
 	for (var/obj/structure/S in T)
 		if (!QDELETED(S) && S.aqueduct_joins())
-			return TRUE
-	return FALSE
+			return S
+	return null
 
 /// Returns TRUE when aqueduct channels beside this structure draw a branch to it.
 /obj/structure/proc/aqueduct_joins()
