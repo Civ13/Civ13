@@ -280,7 +280,26 @@ var/global/list/region_look_around_cache = null
 	if (href_list["room_exit"])
 		room_description_walk_exit(usr, href_list["room_exit"])
 		return
+	if (href_list["room_detail"])
+		room_description_show_detail(usr, src, href_list["room_detail"])
+		return
 	return ..()
+
+// A detail link in the walk-in text reads that detail into chat. Only someone
+// who can look and stands in the room it describes reads it, so an old chat
+// line is no window into a room left behind.
+/// Shows H the text of detail `name` of description D in Flavor chat. Returns TRUE when shown.
+/proc/room_description_show_detail(mob/living/human/H, obj/structure/room_description/D, name)
+	if (!istype(H) || QDELETED(D) || !istext(name) || !room_description_can_look(H))
+		return FALSE
+	var/list/markers = room_description_index ? room_description_index[get_turf(H)] : null
+	if (!markers || !(D in markers))
+		to_chat(H, SPAN_NOTICE("You need to be in that room to look closer."))
+		return FALSE
+	if (!D.room_details || !(name in D.room_details))
+		return FALSE
+	to_chat(H, room_description_detail_line(D, name)) // room_descriptions_view.dm
+	return TRUE
 
 // --- Finding the room ------------------------------------------------------------
 

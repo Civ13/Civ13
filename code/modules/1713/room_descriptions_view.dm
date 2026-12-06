@@ -163,19 +163,64 @@
 		sections += list(panel_section("Describe this room", buttons = list(panel_button("Just look around", "edit_mode")), empty = refusal))
 	return sections
 
-// The name in bold, the description under it, one quiet line naming the
-// details, then the exits as bracketed links that walk the reader there.
-// The fields hold plain text, so they are encoded here.
+/// Returns the chat link that reads detail (a key of D.room_details) to whoever clicks it, shown as the plain text shown.
+/proc/room_description_detail_link(obj/structure/room_description/D, detail, shown)
+	return "<a href='byond://?src=\ref[D];room_detail=[url_encode(detail)]'>[html_encode(shown)]</a>"
+
+// A detail named in \[brackets\] in the description is a link, brackets left
+// outside it as the exits have them. The name keeps the casing the builder
+// typed; brackets around anything else stay as written.
+/// Returns plain text `text` encoded for chat, with each bracketed name of a detail in names linking to that detail of D.
+/proc/room_description_linked_text(obj/structure/room_description/D, text, list/names)
+	if (!length(names))
+		return html_encode(text)
+	var/list/by_lower = list()
+	for (var/detail in names)
+		by_lower[lowertext(detail)] = detail
+	var/list/out = list()
+	var/at = 1
+	while (TRUE)
+		var/open = findtext(text, "\[", at)
+		var/close = open ? findtext(text, "]", open + 1) : 0
+		if (!close)
+			break
+		var/inner = copytext(text, open + 1, close)
+		var/detail = by_lower[lowertext(inner)]
+		if (detail)
+			out += html_encode(copytext(text, at, open))
+			out += "\[[room_description_detail_link(D, detail, inner)]\]"
+			at = close + 1
+		else
+			// Not a detail: keep this bracket and look again from the next one.
+			out += html_encode(copytext(text, at, open + 1))
+			at = open + 1
+	out += html_encode(copytext(text, at))
+	return jointext(out, "")
+
+// Read by clicking a detail in the walk-in text: its name in bold and its
+// text under it, as the room itself reads.
+/// Returns the Flavor chat line for detail `name` of description D.
+/proc/room_description_detail_line(obj/structure/room_description/D, name)
+	var/text = D.room_details ? D.room_details[name] : null
+	return CHAT_TYPED(CHAT_FLAVOR, "<span class='room_description'><b>[html_encode(name)]</b>[length(text) ? "<br>[html_encode(text)]" : ""]</span>")
+
+// The name in bold, the description under it with its bracketed details as
+// links, one quiet line linking every detail, then the exits as bracketed
+// links that walk the reader there. The fields hold plain text, so they are
+// encoded here.
 /// Returns the untyped chat HTML for description D; with_exits adds the exits line, named from name_from (default D alone).
 /proc/room_description_chat_body(obj/structure/room_description/D, with_exits = TRUE, list/name_from)
 	var/list/lines = list()
 	if (length(D.room_name))
 		lines += "<b>[html_encode(D.room_name)]</b>"
-	if (length(D.room_text))
-		lines += html_encode(D.room_text)
 	var/list/names = D.detail_names()
+	if (length(D.room_text))
+		lines += room_description_linked_text(D, D.room_text, names)
 	if (names.len)
-		lines += "<small>Look Around to look closer at: [html_encode(jointext(names, ", "))].</small>"
+		var/list/looks = list()
+		for (var/detail in names)
+			looks += room_description_detail_link(D, detail, detail)
+		lines += "<small>Look closer at: [jointext(looks, ", ")].</small>"
 	var/list/exits = with_exits ? room_description_exits(D.room_tiles) : null
 	if (length(exits))
 		if (!name_from)
