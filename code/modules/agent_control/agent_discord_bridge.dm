@@ -5,17 +5,28 @@
 // board, its escrow and the delivered goods stay physical. Collecting goods
 // stays in game. Nothing here moves, wakes, spawns or travels a body.
 
+/// Returns the accounts of Discord user id: its account key and every ckey verified to it.
+/proc/agent_discord_accounts(id)
+	var/list/accounts = list()
+	if (!is_discord_id(id))
+		return accounts
+	accounts += "d:[id]"
+	if (!agent_player_links_current())
+		return accounts
+	for (var/key in approved_discord_ids)
+		if (approved_discord_ids[key] == id && agent_player_discord_link(key) == id)
+			accounts |= key
+	return accounts
+
 /// Returns slot -> human for the living characters of Discord user id in this land.
 /proc/agent_discord_characters(id)
 	var/list/found = list()
-	if (!is_discord_id(id))
-		return found
-	var/account = "d:[id]"
 	var/list/owners = list()
-	for (var/slot in 1 to character_slots_max)
-		var/owner = owner_key_for(account, slot)
-		if (owner)
-			owners[owner] = slot
+	for (var/account in agent_discord_accounts(id))
+		for (var/slot in 1 to character_slots_max)
+			var/owner = owner_key_for(account, slot)
+			if (owner)
+				owners[owner] = slot
 	for (var/mob/living/human/H in human_mob_list)
 		if (QDELETED(H) || H.stat == DEAD || !isturf(H.loc) || !istext(H.persistence_owner_ckey))
 			continue

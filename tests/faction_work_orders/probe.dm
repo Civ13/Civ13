@@ -183,7 +183,12 @@ var/list/work_fixture_failures = list()
 	for (var/obj/item/faction_work_order/O in B)
 		open++
 	leader.persistence_owner_ckey = "d:111111111111111111"
-	first.persistence_owner_ckey = "@2d:222222222222222222"
+	// The member plays a ckey verified to their Discord ID, the usual case.
+	var/approved = file2text("SQL/approved.txt")
+	fdel("SQL/approved.txt")
+	text2file("workfixturemember=222222222222222222", "SQL/approved.txt")
+	agent_player_links_current(TRUE)
+	first.persistence_owner_ckey = "@2workfixturemember"
 	leader.forceMove(locate(12, 12, 1))
 	leader.sleeping = 66
 	leader.stat = UNCONSCIOUS
@@ -213,6 +218,10 @@ var/list/work_fixture_failures = list()
 	work_fixture_check(!again[1] && again[2] == "not_found" && work_fixture_coins(vault) == coins, "replaying a Discord cancel does not refund twice")
 	leader.persistence_owner_ckey = leader_owner
 	first.persistence_owner_ckey = first_owner
+	fdel("SQL/approved.txt")
+	if (approved)
+		text2file(approved, "SQL/approved.txt")
+	agent_player_links_current(TRUE)
 	leader.sleeping = 0
 	leader.stat = CONSCIOUS
 	leader.forceMove(leader_home)

@@ -13908,6 +13908,7 @@
 ":agent_dir": ["text", "Returns the direction named by text. Fails if it is not a direction."],
 ":agent_dir_letter": ["d", "Returns a one-letter name for direction d, or a question mark."],
 ":agent_disconnect_eligible": ["mob/living/human/H, owner", "Checks the live body's durable ownership and ordinary gameplay eligibility."],
+":agent_discord_accounts": ["id", "Returns the accounts of Discord user id: its account key and every ckey verified to it."],
 ":agent_discord_characters": ["id", "Returns slot -> human for the living characters of Discord user id in this land."],
 ":agent_discord_order_board": ["mob/living/human/H", "Returns the work board of H's faction in this land, or fails."],
 ":agent_discord_order_character": ["id, slot", "Returns the character in slot of Discord user id with a work board here, or fails."],
