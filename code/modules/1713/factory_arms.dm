@@ -269,9 +269,10 @@ var/global/list/factory_active_arms = list()
 		return
 	if (world.time < next_swing)
 		return
-	next_swing = world.time + swing_time
 	var/was_powered = powered
-	if (!draw_cable_power())
+	var/power_ok = arm_power()
+	next_swing = world.time + arm_swing_time()
+	if (!power_ok)
 		powered = FALSE
 		arm_status = "no power"
 		if (was_powered)
@@ -301,6 +302,16 @@ var/global/list/factory_active_arms = list()
 		arm_status = "running"
 	else
 		arm_status = held_item() ? "blocked" : "waiting"
+
+// Hooks for arms driven another way (factory_shaft.dm): whether it has power
+// for a swing, and how long the swing takes.
+/// Draws power for one swing. Returns TRUE when the arm may swing.
+/obj/structure/factory_arm/proc/arm_power()
+	return draw_cable_power()
+
+/// Returns the deciseconds until the arm's next swing.
+/obj/structure/factory_arm/proc/arm_swing_time()
+	return swing_time
 
 /// Advances every active factory arm by one step.
 /proc/factory_arms_step()

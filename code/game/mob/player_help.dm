@@ -472,6 +472,8 @@ var/global/datum/player_help_service/player_help_service = new
 		condition["inventory"] = inventory_context(H)
 		condition["recent_injuries"] = injury_context(H.client, H)
 		condition["body_damage"] = body_damage_context(H)
+		// What the character can see around them (player_help_surroundings.dm).
+		condition["surroundings"] = player_help_surroundings(H)
 		context["player"] = condition
 	return context
 

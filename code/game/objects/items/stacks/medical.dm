@@ -205,8 +205,13 @@
 	var/action = replacing ? "replacing the makeshift tourniquet on" : "tying \a [strip] tight above the wound on"
 	user.visible_message(SPAN_NOTICE("\The [user] starts [action] [H]'s [affecting.name]."), \
 						SPAN_NOTICE("You start [action] [whose] [affecting.name]."))
-	// The patient must still be in reach when the knot is tied (#6214).
-	if (!do_mob(user, H, tie_time) || !tourniquet_patient_in_reach(H, user) || affecting.tourniquet_grade() == TOURNIQUET_FULL || !binding.use(1))
+	// The patient must still be in reach and the same limb must still need this treatment.
+	if (!do_mob(user, H, tie_time) || !tourniquet_patient_in_reach(H, user) || QDELETED(affecting) || QDELETED(binding) || H.get_organ(affecting.limb_name) != affecting)
+		return TRUE
+	if (!(affecting.status & ORGAN_ARTERY_CUT) && !(lasts > 0 && (affecting.status & ORGAN_BLEEDING)))
+		to_chat(user, SPAN_NOTICE("The [affecting.name] no longer needs a tourniquet."))
+		return TRUE
+	if (affecting.tourniquet_grade() == TOURNIQUET_FULL || !binding.use(1))
 		return TRUE
 	affecting.apply_tourniquet(lasts)
 	if (lasts)

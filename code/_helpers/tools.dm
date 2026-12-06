@@ -14,6 +14,8 @@
 /obj/proc/toggle_anchor(mob/user)
 	if (magic_repo_id && magic_repo_unfasten_refused(user)) // repository_wards.dm
 		return FALSE
+	if (wall_mount_holds(user)) // wall_mount.dm
+		return FALSE
 	playsound(loc, 'sound/items/Ratchet.ogg', 100, TRUE)
 	to_chat(user, anchored ? SPAN_NOTICE("You unfasten \the [src] from the floor.") : SPAN_NOTICE("You secure \the [src] to the floor."))
 	anchored = !anchored
@@ -26,6 +28,8 @@
 /// Anchors or unanchors this object after a timed action by user, scaled by tool quality. Returns FALSE when interrupted or refused.
 /obj/proc/timed_toggle_anchor(mob/user, delay = 50, label = null)
 	if (magic_repo_id && magic_repo_unfasten_refused(user)) // repository_wards.dm
+		return FALSE
+	if (wall_mount_holds(user)) // wall_mount.dm
 		return FALSE
 	if (!label)
 		label = "\the [src]"

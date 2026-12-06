@@ -126,6 +126,7 @@ var/list/room_fixture_failures = list()
 		if (S["title"] == "notches")
 			found = TRUE
 	room_fixture_check(found, "looking at a detail shows its text")
+	room_fixture_help_surroundings(owner)
 
 	shard_group.region = "gaia"
 	var/list/region = region_look_around()
@@ -148,6 +149,32 @@ var/list/room_fixture_failures = list()
 	room_fixture_landmarks_create(owner, stranger, F)
 	F.Flush()
 	room_fixture_renovate(owner, stranger, D)
+
+// Ask for Help's view of the room (player_help_surroundings.dm): only what
+// the asker can see in the saloon, the stranger counted and never named.
+/proc/room_fixture_help_surroundings(mob/living/human/owner)
+	var/obj/structure/table/modern/table/T = new(locate(4, 4, 1))
+	T.name = "bar counter"
+	var/obj/structure/bed/porch = new(locate(12, 4, 1))
+	porch.name = "porch hammock"
+	var/list/S = player_help_surroundings(owner)
+	var/list/names = list()
+	for (var/list/row in S["things"])
+		names[row["name"]] = row
+	room_fixture_check(S["can_see"] && S["place"] == "closed room", "Help sees the asker is in a closed room")
+	room_fixture_check(S["room"] && S["room"]["name"] == "The Brackish Lantern" && findtext(S["room"]["description"], "pine smoke") && S["room"]["floor_tiles"] == 15, "Help reads the room's own name and description")
+	var/list/counter = names["bar counter"]
+	room_fixture_check(counter && counter["kind"] == "structure" && counter["nearest"] == 1, "Help lists the counter beside the asker")
+	var/list/walls = names["soft wood wall"]
+	room_fixture_check(walls && walls["kind"] == "wall" && walls["count"] >= 10, "Help lists the walls around the room")
+	room_fixture_check(names["person"] && names["person"]["count"] == 1 && !names["Dee Finch"], "the other person in the room is counted, not named")
+	room_fixture_check(!names["porch hammock"] && !names["Ada Reeve"], "nothing outside the room and not the asker")
+	owner.sdisabilities |= BLIND
+	S = player_help_surroundings(owner)
+	room_fixture_check(!S["can_see"] && !S["things"], "a blind asker gets no surroundings")
+	owner.sdisabilities &= ~BLIND
+	qdel(T)
+	qdel(porch)
 
 // The storeroom north of the saloon shares its wall at y = 7.
 /proc/room_fixture_build_storeroom()

@@ -50,6 +50,7 @@ var/forage_runtime_error = FALSE
 		forage_morel_checks()
 		forage_floor_checks()
 		forage_grove_checks()
+		forage_grove_site_checks()
 		forage_save_checks()
 	catch(var/exception/e)
 		forage_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -203,6 +204,53 @@ var/forage_runtime_error = FALSE
 		total += forest_grove_tree_factor(T)
 	var/mean = total / 3600
 	forage_check(mean > 0.4 && mean < 1.6, "trees overall stay near the old count ([mean])")
+
+/proc/forage_grove_site_trees(turf/C, r)
+	. = 0
+	for (var/obj/structure/wild/W in range(r, C))
+		if (tree_clearance_type(W.type))
+			.++
+
+/proc/forage_grove_site_checks()
+	forage_probe_clear(1, 1, 60, 60)
+	var/turf/C = locate(30, 40, 1)
+	var/target = grove_site_target(6)
+	map.grove_sites = list(list(30, 40, 1, 6))
+	var/grown = grove_sites_seed()
+	var/inside = forage_grove_site_trees(C, 6)
+	forage_check(grown > 0 && inside >= target * 0.9 && inside <= target, "a fresh map grows the named grove ([inside] of [target])")
+	var/outside = 0
+	for (var/obj/structure/wild/W in world)
+		if (W.loc && get_dist(W, C) > 6)
+			outside++
+	forage_check(outside == 0, "the grove stays inside its site")
+	grove_sites_seed()
+	forage_check(forage_grove_site_trees(C, 6) <= target, "a grown grove takes no more")
+	// A saved world: the grove grows in a tree at a time.
+	forage_probe_clear(1, 1, 60, 60)
+	var/most = 0
+	var/total = 0
+	for (var/i in 1 to 600)
+		var/n = grove_sites_cycle()
+		most = max(most, n)
+		total += n
+	inside = forage_grove_site_trees(C, 6)
+	forage_check(most == 1 && inside >= target * 0.9, "a saved world grows the grove in one tree at a time ([inside])")
+	season = SEASON_WINTER
+	forage_probe_clear(1, 1, 60, 60)
+	var/winter = 0
+	for (var/i in 1 to 50)
+		winter += grove_sites_cycle()
+	forage_check(winter == 0, "no grove trees grow in winter")
+	season = SEASON_SUMMER
+	map.grove_sites = list(list("x", 1, 1, 6), list(1, 1, 1), null)
+	forage_check(grove_sites_cycle() == 0 && grove_sites_seed() == 0, "malformed sites are skipped")
+	map.grove_sites = null
+	forage_check(grove_site_tree_type("taiga") == /obj/structure/wild/tree/live_tree/pine && grove_site_tree_type("desert") == /obj/structure/wild/palm && isnull(grove_site_tree_type("sea")), "each climate grows its own grove tree")
+	var/list/groves = expedition_land_groves(list("groves" = list(list(10, 12, 5), list("bad"), list(1, 2, 0))))
+	forage_check(groves && groves.len == 1 && groves[1][1] == 10 && groves[1][2] == 12 && groves[1][3] == 1 && groves[1][4] == 5, "an expedition land's grove is read from its land file")
+	forage_check(isnull(expedition_land_groves(list("biome" = "DESERT"))), "a land made without groves has none")
+	forage_probe_clear(1, 1, 60, 60)
 
 /proc/forage_save_checks()
 	var/obj/structure/wild/forage/nettle/N = new(locate(50, 10, 1))

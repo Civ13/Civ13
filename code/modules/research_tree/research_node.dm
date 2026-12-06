@@ -2382,11 +2382,13 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/pillory" = "law_order",
 		"/obj/structure/simple_door/key_door/custom/jail/steeljail" = "law_order",
 		"/obj/structure/simple_door/key_door/custom/jail/woodjail" = "law_order",
-		// --- machined_tools (8) ---
+		// --- machined_tools (10) ---
 		"/obj/structure/workshop_machine/fitting/drill_press" = "machined_tools",
 		"/obj/structure/workshop_machine/transmission/line_shaft/iron" = "machined_tools",
 		"/obj/structure/workshop_machine/transmission/rope_drive" = "machined_tools",
 		"/obj/structure/workshop_machine/mover/belt_pulley" = "machined_tools",
+		"/obj/structure/factory_arm/geared" = "machined_tools",
+		"/obj/structure/workshop_machine/transmission/line_shaft/iron/gauge" = "machined_tools",
 		"/obj/structure/workshop_machine/transmission/line_shaft/steel" = "factories",
 		"/obj/item/weapon/enginemaker" = "machined_tools",
 		"/obj/item/weapon/fishing/modern" = "machined_tools",
@@ -3076,6 +3078,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/heatsource/boiler_firebox" = "factories",
 		"/obj/structure/geothermal_well" = "electricity",
 		"/obj/structure/steam_boiler/supercritical" = "automation",
+		"/obj/structure/cellar_pump/steam/atmospheric" = "blast_furnaces",
+		"/obj/structure/workshop_machine/mover/steam_engine/beam" = "blast_furnaces",
 		// --- steel_blades (5) ---
 		"/obj/item/wrist_loop/sword_knot" = "steel_blades",
 		"/obj/item/clothing/accessory/storage/sheath/daisho" = "steel_blades",
@@ -3421,7 +3425,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/window/barrier/ship/blue/bport3/south" = "wagons_ships",
 		"/obj/structure/window/barrier/ship/wood/port0/north" = "wagons_ships",
 		"/obj/structure/window/barrier/ship/wood/port2/north" = "wagons_ships",
-		// --- watermills (13) ---
+		// --- watermills (16) ---
 		"/obj/structure/workshop_machine/mover/counterweight" = "watermills",
 		"/obj/structure/mechanism/cam_drum" = "watermills",
 		"/obj/structure/workshop_machine/hopper/millstones" = "watermills",
@@ -3435,6 +3439,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/workshop_machine/transmission/gear_box" = "watermills",
 		"/obj/structure/workshop_machine/trip_hammer" = "watermills",
 		"/obj/structure/workshop_machine/mover/mill_wheel" = "watermills",
+		"/obj/structure/factory_drive/shaft" = "watermills",
+		"/obj/item/factory_belt_assembly/canvas" = "watermills",
+		"/obj/item/factory_belt_assembly/bucket_elevator" = "watermills",
 		"/obj/structure/workshop_machine/mover/windmill" = "watermills",
 		"/obj/structure/sawmill/large" = "watermills",
 		"/obj/structure/sawmill/powered" = "watermills",
