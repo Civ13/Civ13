@@ -161,7 +161,7 @@ From the Cold War on, the same anvil menu also forges a makeshift **RPG-7** from
 
 ## Working on your guns
 
-- **Swapping parts.** Hold a modular gun, right-click it and choose **Gun Parts** to see its parts, their condition and what any part you carry would change. Unload the gun first. Stocks and magazines come off by hand; barrels and bolts need a firearm maintenance bench next to you. See [Modular gun parts](Guide_to_Weapons.md#modular-gun-parts).
+- **Swapping parts.** Hold a modular gun, right-click it and choose **Inspect Weapon** to see its parts, their condition and what any part you carry would change. Unload the gun first. Stocks and magazines come off by hand; barrels and bolts need a firearm maintenance bench next to you. See [Modular gun parts](Guide_to_Weapons.md#modular-gun-parts).
 - **Salvage.** A spare part used on a firearm maintenance bench is scrapped for about half its materials, less if it is worn.
 - **Wear.** Every shot wears the barrel. A worn-out barrel stops the gun firing until you replace it.
 - **Repairs.** A firearm cleaning kit (5 iron) restores lightly damaged guns, and the firearm maintenance bench repairs worse damage. See [Cleaning and repairs](Guide_to_Weapons.md#cleaning-and-repairs).
