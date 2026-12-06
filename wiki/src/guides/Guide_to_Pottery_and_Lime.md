@@ -91,8 +91,8 @@ Each mover is built from wood plus [machine parts](Guide_to_Tool_Materials.md) o
 - Click a mover with an empty hand, or examine it, to see whether it is turning and why not.
 - The treadwheel needs a second person: one treads inside the wheel while the other works the machine.
 - Still water and ice do not turn a mill wheel, and a windmill stands idle in a calm.
-- Each mover has a **strength**: treadwheel 1, horse gin 2, mill wheel 3 (4 when fed by a mill race), windmill 1, 2 or 3 as the wind rises. Most machines draw 1; a trip hammer, rolling mill, stone crusher, water stamp mill or blast furnace draws 2. When the machines on a drive draw more than its movers' strength, they all slow down in proportion. Examine a mover to see its strength, its draw and the speed it gives.
-- Movers standing next to one another, or joined by shafts, add their strength together, and the fastest one sets the pace.
+- Each mover gives its drive **torque** and **power**, and each machine needs a minimum torque and draws some power. A machine the torque cannot turn stalls, and machines that draw more power than the movers give all slow down. See [Mechanical Power](Guide_to_Mechanical_Power.md) for the figures. Examine a mover to read its drive.
+- Movers standing next to one another, or joined by shafts, add their torque and power together, and the fastest one sets the pace.
 
 Hit a mover with a hammer on **Harm intent** to take it apart. Movers are too heavy to pull up a ladder.
 
@@ -125,7 +125,7 @@ Two more movers drive machines the same way as the four above.
 
 ### Hopper machines
 
-These machines work on their own while they are driven. Fill the hopper, and nobody has to stand at the machine. They are built under Watermills unless the table says otherwise, and each draws 2 from its drive.
+These machines work on their own while they are driven. Fill the hopper, and nobody has to stand at the machine. They are built under Watermills unless the table says otherwise. Each needs 500 Nm and draws 1 kW from its drive.
 
 | | Machine | Made from | Feed | Each step |
 | --- | --- | --- | --- | --- |
