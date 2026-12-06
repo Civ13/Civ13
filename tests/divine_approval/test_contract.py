@@ -21,7 +21,7 @@ class Contract(unittest.TestCase):
         self.assertNotIn('savefile', TEXT)
     def test_operator_gate(self):
         gate = body('/datum/divine_covenant_runtime/proc/operator_allowed')
-        for check in ('current()', 'operator.holder', 'R_ADMIN', 'operator.ckey in operator_ckeys'):
+        for check in ('current()', 'divine_client_allowed(operator)', 'operator.ckey in operator_ckeys'):
             self.assertIn(check, gate)
     def test_knowledge_is_not_approval(self):
         ctor = body('/datum/divine_use_request/New')

@@ -33,11 +33,14 @@
 
 	var/image/cross = image('icons/obj/storage.dmi',"bible")
 	var/answer_link = ""
+	var/answer_kind = null
 	var/mob/living/human/follower = src
 	if (istype(follower) && follower.divine_patron)
+		answer_kind = "reply"
 		answer_link = " (<A HREF='?_src_=holder;divine_reply=\ref[src]'>Answer</A>)"
 	else if (istype(follower))
 		// Not devoted to any god yet: the god hearing this may invite them to follow.
+		answer_kind = "invite"
 		answer_link = " (<A HREF='?_src_=holder;divine_invite=\ref[src]'>Invite</A>)"
 	var/text = "<span class = 'notice'>\icon[getFlatIcon(cross)] <b><font color=purple>PRAY[deity_label ? " to [deity_label]" : ""]: </font>[key_name(src, TRUE)] (<A HREF='?_src_=holder;adminmoreinfo=\ref[src]'>?</A>) (<A HREF='?_src_=holder;adminplayeropts=\ref[src]'>PP</A>) (<A HREF='?_src_=vars;Vars=\ref[src]'>VV</A>) (<A HREF='?_src_=holder;subtlemessage=\ref[src]'>SM</A>) ([admin_jump_link(src, src)]) (<A HREF='?_src_=holder;secretsadmin=check_antagonist'>CA</A>) (<A HREF='?_src_=holder;adminspawncookie=\ref[src]'>SC</a>)[answer_link]:</b> [msg]</span>"
 	// Staff see the praying player's hidden karma beside the links.
@@ -48,11 +51,12 @@
 	for (var/client/C in hearers)
 		to_chat(C, CHAT_TYPED(CHAT_PRAYER, text))
 
-	// The god's own staff hear it even with prayers hidden, with a sound.
+	// The god's own staff hear it even with prayers hidden, with a sound. A
+	// God-role player (divine_god_role.dm) gets it without keys, karma or staff links.
 	if (deity)
 		for (var/client/C in divine_staff_for(deity))
 			if (!(C in hearers))
-				to_chat(C, CHAT_TYPED(CHAT_PRAYER, text))
+				to_chat(C, CHAT_TYPED(CHAT_PRAYER, divine_staff_client(C) ? text : divine_god_prayer_text(src, deity_label, answer_kind, msg)))
 			C << 'sound/effects/adminhelp.ogg'
 
 	// The player's own copy, in their Prayer tab.

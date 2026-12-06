@@ -46,6 +46,16 @@
 
 		if (task == "remove")
 			if (WWinput(usr, "Are you sure you want to remove [adm_ckey]?", "Remove Admin", "Yes", list("Yes","No")) == "Yes")
+				if (!D && divine_god_role_has(adm_ckey)) // divine_god_role.dm: plays a god, holds no staff rights
+					divine_god_role_remove(adm_ckey)
+					var/client/G = directory[adm_ckey]
+					if (G)
+						G.divine_god_role_verbs()
+					message_admins("[key_name_admin(usr)] removed [adm_ckey] from the God role.", key_name_admin(usr))
+					log_admin("[key_name(usr)] removed [adm_ckey] from the God role.")
+					log_admin_rank_modification(adm_ckey, "Removed")
+					edit_admin_permissions()
+					return
 				if (!D)	return
 				admin_datums -= adm_ckey
 				D.disassociate()
@@ -82,15 +92,27 @@
 			else
 				*/
 
-			if (directory.Find(adm_ckey)) // they don't need to be online
-				var/client/C = directory[adm_ckey]						//find the client with the specified ckey (if they are logged in)
-				if (C.holder)
-					C.holder.disassociate()
+			if (new_rank == DIVINE_GOD_RANK) // divine_god_role.dm: a god player holds no staff rights
+				admin_datums -= adm_ckey
+				divine_god_role_add(adm_ckey)
+				var/client/G = directory[adm_ckey]
+				if (G)
+					if (G.holder)
+						G.holder.disassociate()
+					G.deadmin_holder = null
+					G.divine_god_role_verbs()
+					to_chat(G, "<b>[key_name_admin(usr)] made you a god player. Divine Patron and Divine Sight are in your Admin tab once staff give you a god.</b>")
+			else
+				divine_god_role_remove(adm_ckey)
+				if (directory.Find(adm_ckey)) // they don't need to be online
+					var/client/C = directory[adm_ckey]						//find the client with the specified ckey (if they are logged in)
+					if (C.holder)
+						C.holder.disassociate()
 
-				D = new /datum/admins(new_rank, FALSE, adm_ckey) // initial rights must be FALSE or their rights do not change!
-				D.associate(C)											//link up with the client and add verbs
+					D = new /datum/admins(new_rank, FALSE, adm_ckey) // initial rights must be FALSE or their rights do not change!
+					D.associate(C)											//link up with the client and add verbs
 
-				to_chat(C, "<b>[key_name_admin(usr)] has set your admin rank to: [new_rank].</b>")
+					to_chat(C, "<b>[key_name_admin(usr)] has set your admin rank to: [new_rank].</b>")
 
 			message_admins("[key_name_admin(usr)] edited the admin rank of [adm_ckey] to [new_rank].", key_name_admin(usr))
 			log_admin("[key_name(usr)] edited the admin rank of [adm_ckey] to [new_rank].")

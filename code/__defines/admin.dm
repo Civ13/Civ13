@@ -19,3 +19,5 @@
 #define BANTYPE_JOB_PERMA   3
 #define BANTYPE_JOB_TEMP	4
 #define BANTYPE_ANY_FULLBAN 5 /// Used to locate stuff to unban.
+/// Rank name in SQL/admins.txt and config/admin_ranks.txt for players who play a god but hold no staff rights (code/modules/divine/divine_god_role.dm).
+#define DIVINE_GOD_RANK "God"

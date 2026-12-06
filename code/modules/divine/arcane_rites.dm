@@ -223,7 +223,7 @@ var/global/list/arcane_rites = null
 		var/what = raw ? lowertext(trim(sanitize(raw, 40))) : null
 		if (what)
 			current += list(list("kind" = kind, "what" = what))
-	if (!check_rights(R_ADMIN) || divine_claim_of(src) != claim)
+	if (!divine_rights() || divine_claim_of(src) != claim)
 		return
 	var/list/L = arcane_rites_load(TRUE)
 	if (current.len)

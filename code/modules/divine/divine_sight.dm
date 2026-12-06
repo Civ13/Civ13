@@ -35,7 +35,7 @@ var/global/list/divine_sight_verbs = list(
 	set category = "Admin"
 	set name = "Divine Sight"
 	set desc = "Watch the world as your god: prayers, followers and bound spirits in one panel."
-	if (!check_rights(R_ADMIN))
+	if (!divine_rights())
 		return
 	if (isghost(mob))
 		var/mob/observer/ghost/G = mob
@@ -46,12 +46,18 @@ var/global/list/divine_sight_verbs = list(
 		to_chat(src, SPAN_WARNING("Join or Observe first."))
 		return
 	var/list/entry = divine_identity_of(ckey)
+	if (!entry && !divine_staff_client(src))
+		to_chat(src, SPAN_WARNING("Staff have not given you a god yet."))
+		return
 	if (!entry)
 		entry = divine_edit_identity()
 	if (!entry)
 		return
 	if (!isghost(mob))
-		admin_ghost()
+		if (divine_staff_client(src))
+			admin_ghost()
+		else
+			divine_god_role_ghost() // divine_god_role.dm: no admin ghost for a god player
 	var/mob/observer/ghost/G = mob
 	if (!istype(G))
 		return
@@ -66,8 +72,11 @@ var/global/list/divine_sight_verbs = list(
 	name = divine_identity_label(entry)
 	real_name = name
 	verbs |= divine_sight_verbs
+	if (!divine_staff_client(client))
+		verbs -= /mob/observer/ghost/proc/divine_lift_sleep_protection // staff only (divine_god_role.dm)
 	if (!seedarkness)
 		updateghostsight()
+	spirit_update_sight() // spirit_observe.dm: a god is no limited spirit
 	to_chat(src, "<span class='notice'><b>You look upon the world as [name].</b> The Divine tab holds your panel, Manifest and Whisper.</span>")
 	log_admin("[key_name(src)] took up Divine Sight as [name].")
 	divine_sight_panel()
@@ -84,6 +93,7 @@ var/global/list/divine_sight_verbs = list(
 	divine_saved_name = null
 	if (client)
 		show_browse(client, null, "window=[DIVINE_SIGHT_WINDOW]")
+		spirit_update_sight()
 	log_admin("[key_name(src)] left Divine Sight.")
 
 /mob/observer/ghost/proc/divine_sight_leave()
@@ -93,7 +103,7 @@ var/global/list/divine_sight_verbs = list(
 	to_chat(src, SPAN_NOTICE("You set Divine Sight aside. Re-enter Corpse returns you to your body."))
 
 /mob/observer/ghost/proc/divine_allowed()
-	if (!divine_sight || !client || !check_rights(R_ADMIN, FALSE, src))
+	if (!divine_sight || !client || !divine_rights(src, FALSE))
 		divine_sight_stop()
 		return FALSE
 	return TRUE
@@ -112,6 +122,7 @@ var/global/list/divine_sight_verbs = list(
 
 /mob/observer/ghost/proc/divine_panel_data()
 	var/claim = divine_claim_of(client)
+	var/staff = divine_staff_client(client) // divine_god_role.dm: God-role players see only their own god's business
 	. = list()
 	.["label"] = name
 	.["claim"] = claim ? divine_label_for(claim) : null
@@ -124,7 +135,7 @@ var/global/list/divine_sight_verbs = list(
 			continue
 		var/mob/target = R.target
 		requests += list(list(
-			"who" = "[caster.real_name] ([caster.ckey ? caster.ckey : "no player"])",
+			"who" = staff ? "[caster.real_name] ([caster.ckey ? caster.ckey : "no player"])" : caster.real_name,
 			"what" = divine_invocation_names[R.spell_id],
 			"detail" = (ismob(target) && target != caster) ? "on [target.real_name]" : "",
 			"state" = R.state,
@@ -134,7 +145,7 @@ var/global/list/divine_sight_verbs = list(
 	.["requests"] = requests
 	var/list/revivals = list()
 	for (var/datum/spirit_revival_prayer/P in spirit_revival_prayers)
-		if (!P.current())
+		if (!staff || !P.current())
 			continue
 		revivals += list(list(
 			"who" = P.prayer ? P.prayer.real_name : "someone",
@@ -157,7 +168,7 @@ var/global/list/divine_sight_verbs = list(
 	.["followers"] = followers
 	var/list/spirits = list()
 	for (var/who in spirit_bindings)
-		var/list/B = spirit_binding(who)
+		var/list/B = staff ? spirit_binding(who) : null
 		if (!B)
 			continue
 		var/mob/body = B["body"]
@@ -172,9 +183,10 @@ var/global/list/divine_sight_verbs = list(
 	.["actions"] = list(
 		list("label" = "Manifest", "href" = "?src=\ref[src];divine_act=manifest"),
 		list("label" = "Whisper", "href" = "?src=\ref[src];divine_act=whisper"),
-		list("label" = "Divine Patron", "href" = "?src=\ref[src];divine_act=patron"),
-		list("label" = "Admin Map", "href" = "?src=\ref[src];divine_act=map"),
-		list("label" = "Refresh", "href" = "?src=\ref[src];divine_act=refresh"))
+		list("label" = "Divine Patron", "href" = "?src=\ref[src];divine_act=patron"))
+	if (staff)
+		.["actions"] += list(list("label" = "Admin Map", "href" = "?src=\ref[src];divine_act=map"))
+	.["actions"] += list(list("label" = "Refresh", "href" = "?src=\ref[src];divine_act=refresh"))
 
 /mob/observer/ghost/proc/divine_sight_panel()
 	set category = "Divine"
@@ -200,6 +212,8 @@ var/global/list/divine_sight_verbs = list(
 			forceMove(get_turf(A))
 		return TRUE
 	if (href_list["divine_release"])
+		if (!divine_staff_client(client))
+			return TRUE
 		var/who = href_list["divine_release"]
 		if (!spirit_binding(who))
 			to_chat(src, SPAN_WARNING("That spirit is already free."))
@@ -219,7 +233,8 @@ var/global/list/divine_sight_verbs = list(
 		if ("patron")
 			divine_patron_menu()
 		if ("map")
-			client.admin_map()
+			if (divine_staff_client(client))
+				client.admin_map()
 		else
 			divine_sight_panel()
 	return TRUE
@@ -273,7 +288,11 @@ var/global/list/divine_sight_verbs = list(
 		if (QDELETED(H) || H.stat == DEAD || !H.client)
 			continue
 		if ((claim && divine_book_key(H.divine_patron) == claim) || (H in view(world.view, src)))
-			choices["[H.real_name] ([H.ckey])"] = H
+			var/label = client.divine_who(H)
+			var/n = 1
+			while (choices[n > 1 ? "[label] ([n])" : label])
+				n++
+			choices[n > 1 ? "[label] ([n])" : label] = H
 	if (!choices.len)
 		to_chat(src, SPAN_WARNING("No follower is awake and nobody living is near you."))
 		return

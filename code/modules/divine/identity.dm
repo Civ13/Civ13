@@ -84,7 +84,7 @@ var/global/list/divine_identities = null
 
 /proc/divine_identity_is_staff(who)
 	var/datum/admins/D = admin_datums[who]
-	return D && (D.rights & R_ADMIN)
+	return (D && (D.rights & R_ADMIN)) || divine_god_role_has(who) // divine_god_role.dm: God-role players play gods too
 
 // label -> deity name, one row per god, for players to pick from. Two admins
 // sharing a name share one row (the first title found is shown).
@@ -101,7 +101,11 @@ var/global/list/divine_identities = null
 			continue
 		seen += key
 		.["[divine_identity_label(entry)][pantheon_label_suffix(key)]"] = entry["name"]
-	. = sortList(.)
+	// sortList keeps only the keys of merged entries, so rebuild the names.
+	var/list/sorted = list()
+	for (var/label in sortList(.))
+		sorted[label] = .[label]
+	. = sorted
 
 // The full "Name, Title" shown for a deity name, or the name itself.
 /proc/divine_label_for(deity)
@@ -127,7 +131,7 @@ var/global/list/divine_identities = null
 		if (divine_book_key(entry["name"]) != key)
 			continue
 		var/client/C = directory[who]
-		if (C && C.holder && (C.holder.rights & R_ADMIN))
+		if (divine_client_allowed(C)) // divine_god_role.dm
 			. += C
 
 // Asks an admin for their stand-in name and title. Returns the saved entry.

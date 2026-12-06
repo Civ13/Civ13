@@ -535,7 +535,7 @@
 	var/list/row = islist(L[claim]) ? L[claim] : list("rules" = list(), "commandments" = list())
 	var/list/since = god_rules_since(row, draft) // god_might.dm
 	var/list/clean = faith_god_clean(list("rules" = draft, "commandments" = commandments, "published" = world.realtime, "since" = since))
-	if (!check_rights(R_ADMIN) || divine_claim_of(viewer) != claim)
+	if (!divine_rights() || divine_claim_of(viewer) != claim)
 		return FALSE
 	L = faith_god_rules_load(TRUE)
 	if (clean["rules"].len || clean["commandments"].len)

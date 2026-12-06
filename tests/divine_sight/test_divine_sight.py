@@ -24,11 +24,11 @@ class DivineSightSource(unittest.TestCase):
             self.assertIn('#include "code\\modules\\divine\\' + name + '"', dme)
         self.assertIn('/client/proc/divine_sight,', read('code/modules/admin/admin_verbs.dm'))
         verb = body(TEXT, '/client/proc/divine_sight()')
-        self.assertIn('check_rights(R_ADMIN)', verb)
+        self.assertIn('divine_rights()', verb)  # staff or a God-role player (divine_god_role.dm)
         self.assertIn('divine_identity_of(ckey)', verb)
         self.assertIn('admin_ghost()', verb)
         allowed = body(TEXT, '/mob/observer/ghost/proc/divine_allowed()')
-        self.assertIn('check_rights(R_ADMIN, FALSE, src)', allowed)
+        self.assertIn('divine_rights(src, FALSE)', allowed)
 
     def test_every_action_rechecks_and_logs(self):
         for proc in ('divine_sight_panel()', 'divine_manifest()', 'divine_whisper()', 'divine_patron_menu()'):

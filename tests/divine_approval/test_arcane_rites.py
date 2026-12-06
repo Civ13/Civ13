@@ -52,7 +52,7 @@ class ArcaneRitesSource(unittest.TestCase):
 
     def test_god_sets_rites(self):
         edit = body(TEXT, '/client/proc/arcane_edit_rites(')
-        self.assertIn('check_rights(R_ADMIN)', edit)
+        self.assertIn('divine_rights()', edit)
         self.assertIn('arcane_rites_save()', edit)
         self.assertIn('sanitize(raw, 40)', edit)
         self.assertNotIn('input(', edit.replace('player_input(', ''))

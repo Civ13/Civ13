@@ -266,6 +266,7 @@
 	if (holder)
 		add_admin_verbs()
 		admin_memo_show()
+	divine_god_role_verbs() // divine_god_role.dm
 	watchlist_login(src)
 	agent_control.update_handover_verbs(src)
 

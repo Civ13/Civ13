@@ -33,7 +33,7 @@ var/global/list/divine_alert_next = null      // "god|ckey" -> world.time the ne
 
 // Returns how many followers here heard it, or null when it was refused.
 /client/proc/divine_speak_faithful(god)
-	if (!check_rights(R_ADMIN) || !god || divine_claim_of(src) != god)
+	if (!divine_rights() || !god || divine_claim_of(src) != god)
 		return null
 	if (!god_feature_enabled("voice"))
 		to_chat(src, SPAN_WARNING("The divine voice is switched off in config/god_balance.json."))
@@ -47,7 +47,7 @@ var/global/list/divine_alert_next = null      // "god|ckey" -> world.time the ne
 		return null
 	var/msg = player_input(src, "What do you say to every follower of [divine_label_for(god)], in every region? They hear it as a voice in their head. [left] left today.", "Speak to the faithful", null, "message", null, TRUE)
 	msg = trim(sanitize(msg, DIVINE_VOICE_MAX))
-	if (!length(msg) || !check_rights(R_ADMIN) || divine_claim_of(src) != god)
+	if (!length(msg) || !divine_rights() || divine_claim_of(src) != god)
 		return null
 	if (!pantheon_daily_use(god, "voice", cap))
 		return null
@@ -98,14 +98,14 @@ var/global/list/divine_alert_next = null      // "god|ckey" -> world.time the ne
 /proc/divine_pantheon_members()
 	. = list()
 	for (var/client/C in clients)
-		if (!C.holder || !(C.holder.rights & R_ADMIN))
+		if (!divine_client_allowed(C)) // divine_god_role.dm
 			continue
 		var/list/entry = divine_identity_of(C.ckey)
 		if (entry && !pantheon_god_fallen(entry["name"]))
 			. += C
 
 /client/proc/divine_pantheon_say()
-	if (!check_rights(R_ADMIN))
+	if (!divine_rights())
 		return
 	var/list/entry = divine_identity_of(ckey)
 	if (!entry || pantheon_god_fallen(entry["name"]))
@@ -113,7 +113,7 @@ var/global/list/divine_alert_next = null      // "god|ckey" -> world.time the ne
 		return
 	var/msg = player_input(src, "Say to the other gods (staff who play a god, in every region):", "Pantheon channel", null, "text", null, TRUE)
 	msg = trim(sanitize(msg))
-	if (!length(msg) || !check_rights(R_ADMIN))
+	if (!length(msg) || !divine_rights())
 		return
 	var/label = divine_identity_label(entry)
 	divine_pantheon_show(label, msg, "")
@@ -213,7 +213,7 @@ var/global/list/divine_alert_next = null      // "god|ckey" -> world.time the ne
 		divine_alert_next[slot] = world.time + DIVINE_ALERT_GAP
 		var/turf/T = get_turf(src)
 		for (var/client/C in divine_staff_for(key))
-			to_chat(C, "<span class='notice'><i>[divine_label_for(key)] hears its name:</i> [real_name ? real_name : name] ([ckey]) [how] \"[text]\"[T ? " ([T.x], [T.y], [T.z])" : ""].</span>")
+			to_chat(C, "<span class='notice'><i>[divine_label_for(key)] hears its name:</i> [real_name ? real_name : name][divine_staff_client(C) ? " ([ckey])" : ""] [how] \"[text]\"[T ? " ([T.x], [T.y], [T.z])" : ""].</span>")
 			.++
 
 #undef DIVINE_VOICE_MAX

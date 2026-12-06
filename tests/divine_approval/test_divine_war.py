@@ -75,7 +75,7 @@ class DivineWarSources(unittest.TestCase):
 
     def test_menu_is_staff_and_claim_checked(self):
         menu = body(MENU, '/client/proc/divine_holy_war_menu(')
-        self.assertIn('check_rights(R_ADMIN)', menu)
+        self.assertIn('divine_rights()', menu)
         self.assertIn('divine_claim_of(src) != god', menu)
         self.assertIn('"Holy war"', read('code/modules/admin/verbs/divine_patron.dm'))
 

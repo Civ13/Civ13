@@ -198,7 +198,7 @@ var/global/list/arcane_customs = null
 			current[custom] = lowertext(how)
 		else
 			to_chat(src, SPAN_WARNING("A god can ask for at most [ARCANE_CUSTOMS_MAX] customs."))
-	if (!check_rights(R_ADMIN) || divine_claim_of(src) != claim)
+	if (!divine_rights() || divine_claim_of(src) != claim)
 		return
 	var/list/L = arcane_customs_load(TRUE)
 	if (current.len)

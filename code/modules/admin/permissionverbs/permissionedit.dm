@@ -38,6 +38,15 @@
 		output += "<td><a class='small' href='?src=\ref[src];editrights=permissions;ckey=[adm_ckey]'>[rights]</a></td>"
 		output += "</tr>"
 
+	for (var/god_ckey in divine_god_role) // divine_god_role.dm: god players hold no staff rights
+		if (god_ckey in admin_datums)
+			continue
+		output += "<tr>"
+		output += "<td style='text-align:right;'>[god_ckey] <a class='small' href='?src=\ref[src];editrights=remove;ckey=[god_ckey]'>\[-\]</a></td>"
+		output += "<td><a href='?src=\ref[src];editrights=rank;ckey=[god_ckey]'>[DIVINE_GOD_RANK]</a></td>"
+		output += "<td>*none*</td>"
+		output += "</tr>"
+
 	output += {"
 </table></div>
 <div id='top'><b>Search:</b> <input type='text' id='filter' value='' style='width:70%;' onkeyup='updateSearch();'></div>

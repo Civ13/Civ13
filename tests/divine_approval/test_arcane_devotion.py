@@ -47,7 +47,7 @@ class ArcaneDevotionSource(unittest.TestCase):
     def test_god_sets_up_to_three_customs(self):
         self.assertIn('#define ARCANE_CUSTOMS_MAX 3', TEXT)
         edit = body(TEXT, '/client/proc/arcane_edit_customs(')
-        self.assertIn('check_rights(R_ADMIN)', edit)
+        self.assertIn('divine_rights()', edit)
         self.assertIn('arcane_customs_save()', edit)
         self.assertIn('arcane_edit_customs(claim)', read('code/modules/admin/verbs/divine_patron.dm'))
 

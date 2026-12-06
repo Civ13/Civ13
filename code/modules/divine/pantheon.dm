@@ -573,9 +573,13 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 		if (length(.) >= count)
 			break
 
-/proc/divine_log_line(list/row)
+// staff FALSE (a God-role player, divine_god_role.dm): no keys - targets and
+// actors are often ckeys - and no detail, which can name one.
+/proc/divine_log_line(list/row, staff = TRUE)
 	var/when = time2text(row["at"], "YYYY-MM-DD hh:mm")
 	var/god = divine_label_for(row["god"])
+	if (!staff)
+		return "[when] [row["region"]] - [god]: [row["act"]][row["cost"] ? ", cost [row["cost"]]" : ""]"
 	return "[when] [row["region"]] - [god]: [row["act"]][row["target"] ? " ([row["target"]])" : ""][row["cost"] ? ", cost [row["cost"]]" : ""][row["detail"] ? " - [row["detail"]]" : ""][row["by"] ? " \[[row["by"]]\]" : ""]"
 
 // ---- What players see ------------------------------------------------------------------

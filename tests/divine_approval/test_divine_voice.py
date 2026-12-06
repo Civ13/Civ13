@@ -29,7 +29,7 @@ class DivineVoiceSources(unittest.TestCase):
 
     def test_speaking_is_checked_capped_and_logged(self):
         speak = body(VOICE, '/client/proc/divine_speak_faithful(god)')
-        self.assertIn('check_rights(R_ADMIN)', speak)
+        self.assertIn('divine_rights()', speak)
         self.assertIn('divine_claim_of(src) != god', speak)
         self.assertIn('god_feature_enabled("voice")', speak)
         self.assertIn('pantheon_daily_use(god, "voice", cap)', speak)
