@@ -346,6 +346,56 @@
 			return S.use(cost)
 	return FALSE
 
+// Engines are built from the same metal machine parts as the chainsaw and
+// jackhammer (config/craft_needs.json): a crankshaft or rotor shaft, a gear set
+// for timing or reduction, two bushings per started 10,000 cc, and on engines
+// with valves (four-stroke, diesel, Hesselman) two valve springs per started
+// 10,000 cc. Two-stroke, hot bulb and turbine engines have no valves.
+/// Returns list(machine part type = amount) the engine maker uses for engine type path at cc.
+/proc/enginemaker_parts(path, cc)
+	var/blocks = max(1, -round(-max(cc, 1) / 10000))
+	var/list/parts = list(
+		/obj/item/machine_part/shaft = 1,
+		/obj/item/machine_part/gear = 1,
+		/obj/item/machine_part/bearing = 2 * blocks)
+	if (!ispath(path, /obj/structure/engine/internal/gasoline/twostroke) && (ispath(path, /obj/structure/engine/internal/gasoline) || ispath(path, /obj/structure/engine/internal/diesel) || ispath(path, /obj/structure/engine/internal/hesselman)))
+		parts[/obj/item/machine_part/spring] = 2 * blocks
+	return parts
+
+/// Returns the engine maker's parts for engine type path at cc as readable text.
+/proc/enginemaker_parts_text(path, cc)
+	var/list/words = list()
+	var/list/parts = enginemaker_parts(path, cc)
+	for (var/part_type in parts)
+		var/obj/item/machine_part/P = part_type
+		words += "[parts[part_type]] metal [initial(P.part_noun)][parts[part_type] > 1 ? "s" : ""]"
+	return english_list(words)
+
+/// Returns TRUE when H has the metal parts for engine type path at cc within reach; warns and returns FALSE otherwise.
+/proc/enginemaker_has_parts(mob/living/human/H, path, cc)
+	if (QDELETED(H))
+		return FALSE
+	var/list/candidates = craft_need_candidates(H)
+	var/list/parts = enginemaker_parts(path, cc)
+	for (var/part_type in parts)
+		if (!craft_need_items(part_type, parts[part_type], candidates, TRUE))
+			to_chat(H, "<span class = 'warning'>This engine also needs [enginemaker_parts_text(path, cc)] (held, worn or loose within reach).</span>")
+			return FALSE
+	return TRUE
+
+// Call right after enginemaker_has_parts() returned TRUE, with no wait in between.
+/// Uses up the metal parts for engine type path at cc from what H has within reach.
+/proc/enginemaker_pay_parts(mob/living/human/H, path, cc)
+	var/list/candidates = craft_need_candidates(H)
+	var/list/parts = enginemaker_parts(path, cc)
+	for (var/part_type in parts)
+		var/list/found = craft_need_items(part_type, parts[part_type], candidates, TRUE)
+		for (var/obj/item/I in found)
+			candidates -= I
+			if (I.loc == H)
+				H.drop_from_inventory(I)
+			qdel(I)
+
 // The same limits the size prompt clamps to in attack_self(), and the fuels each type burns.
 /// Returns list(smallest cc, largest cc, fuel text) for the engine type path the engine maker builds.
 /proc/enginemaker_facts(path)
@@ -377,7 +427,7 @@
 	var/per_litre = text2num(copytext(label, bracket + 2))
 	var/list/facts = enginemaker_facts(path)
 	var/smallest_cost = -round(-(facts[1] / 1000 * per_litre))
-	var/list/details = list("Runs on: [facts[3]]", "[per_litre] steel per 1000 cc", "[facts[1]] to [facts[2]] cc")
+	var/list/details = list("Runs on: [facts[3]]", "[per_litre] steel per 1000 cc", "[facts[1]] to [facts[2]] cc", "Also needs, up to 10,000 cc: [enginemaker_parts_text(path, facts[1])]")
 	var/refusal = null
 	if (steel < smallest_cost)
 		refusal = "The smallest needs [smallest_cost] steel; you hold [steel]."
@@ -423,14 +473,19 @@
 			if ((enginesize/1000)*33 > steelamt)
 				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*66] and you have [steelamt]. Try building a smaller engine.")
 				return
+			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/hotbulb, enginesize))
+				return
 			else
 				to_chat(H, "You start building the engine...")
 				done = TRUE
 				if (do_after(H,trade_time(H, 220, "mechanic"),src))
 					if (done)
+						if (!enginemaker_has_parts(H, /obj/structure/engine/internal/hotbulb, enginesize))
+							return
 						if (!enginemaker_pay_steel(H, (enginesize/1000)*33))
 							to_chat(H, "<span class = 'warning'>You no longer have enough steel in hand for this engine.</span>")
 							return
+						enginemaker_pay_parts(H, /obj/structure/engine/internal/hotbulb, enginesize)
 						var/obj/structure/engine/internal/hotbulb/NEN = new/obj/structure/engine/internal/hotbulb(get_turf(H))
 						NEN.enginesize = enginesize
 						NEN.weight = 20*(NEN.enginesize/1000)
@@ -449,14 +504,19 @@
 			if ((enginesize/1000)*73 > steelamt)
 				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*136] and you have [steelamt]. Try building a smaller engine.")
 				return
+			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/turbine, enginesize))
+				return
 			else
 				to_chat(H, "You start building the engine...")
 				done = TRUE
 				if (do_after(H,trade_time(H, 220, "mechanic"),src))
 					if (done)
+						if (!enginemaker_has_parts(H, /obj/structure/engine/internal/turbine, enginesize))
+							return
 						if (!enginemaker_pay_steel(H, (enginesize/1000)*73))
 							to_chat(H, "<span class = 'warning'>You no longer have enough steel in hand for this engine.</span>")
 							return
+						enginemaker_pay_parts(H, /obj/structure/engine/internal/turbine, enginesize)
 						var/obj/structure/engine/internal/turbine/NEN = new/obj/structure/engine/internal/turbine(get_turf(H))
 						NEN.enginesize = enginesize
 						NEN.weight = 20*(NEN.enginesize/1000)
@@ -475,14 +535,19 @@
 			if ((enginesize/1000)*40 > steelamt)
 				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*90] and you have [steelamt]. Try building a smaller engine.")
 				return
+			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/gasoline/twostroke, enginesize))
+				return
 			else
 				to_chat(H, "You start building the engine...")
 				done = TRUE
 				if (do_after(H,trade_time(H, 200, "mechanic"),src))
 					if (done)
+						if (!enginemaker_has_parts(H, /obj/structure/engine/internal/gasoline/twostroke, enginesize))
+							return
 						if (!enginemaker_pay_steel(H, (enginesize/1000)*40))
 							to_chat(H, "<span class = 'warning'>You no longer have enough steel in hand for this engine.</span>")
 							return
+						enginemaker_pay_parts(H, /obj/structure/engine/internal/gasoline/twostroke, enginesize)
 						var/obj/structure/engine/internal/gasoline/twostroke/NEN = new/obj/structure/engine/internal/gasoline/twostroke(get_turf(H))
 						NEN.enginesize = enginesize
 						NEN.weight = 20*(NEN.enginesize/1000)
@@ -501,14 +566,19 @@
 			if ((enginesize/1000)*50 > steelamt)
 				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*100] and you have [steelamt]. Try building a smaller engine.")
 				return
+			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/gasoline, enginesize))
+				return
 			else
 				to_chat(H, "You start building the engine...")
 				done = TRUE
 				if (do_after(H,trade_time(H, 200, "mechanic"),src))
 					if (done)
+						if (!enginemaker_has_parts(H, /obj/structure/engine/internal/gasoline, enginesize))
+							return
 						if (!enginemaker_pay_steel(H, (enginesize/1000)*50))
 							to_chat(H, "<span class = 'warning'>You no longer have enough steel in hand for this engine.</span>")
 							return
+						enginemaker_pay_parts(H, /obj/structure/engine/internal/gasoline, enginesize)
 						var/obj/structure/engine/internal/gasoline/NEN = new/obj/structure/engine/internal/gasoline(get_turf(H))
 						NEN.enginesize = enginesize
 						NEN.weight = 20*(NEN.enginesize/1000)
@@ -527,14 +597,19 @@
 			if ((enginesize/1000)*100 > steelamt)
 				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*100] and you have [steelamt]. Try building a smaller engine.")
 				return
+			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/gasoline/efficient, enginesize))
+				return
 			else
 				to_chat(H, "You start building the engine...")
 				done = TRUE
 				if (do_after(H,trade_time(H, 200, "mechanic"),src))
 					if (done)
+						if (!enginemaker_has_parts(H, /obj/structure/engine/internal/gasoline/efficient, enginesize))
+							return
 						if (!enginemaker_pay_steel(H, (enginesize/1000)*100))
 							to_chat(H, "<span class = 'warning'>You no longer have enough steel in hand for this engine.</span>")
 							return
+						enginemaker_pay_parts(H, /obj/structure/engine/internal/gasoline/efficient, enginesize)
 						var/obj/structure/engine/internal/gasoline/efficient/NEN = new/obj/structure/engine/internal/gasoline/efficient(get_turf(H))
 						NEN.enginesize = enginesize
 						NEN.weight = 40*(NEN.enginesize/1000)
@@ -553,14 +628,19 @@
 			if ((enginesize/1000)*60 > steelamt)
 				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*120] and you have [steelamt]. Try building a smaller engine.")
 				return
+			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/gasoline/ethanol, enginesize))
+				return
 			else
 				to_chat(H, "You start building the engine...")
 				done = TRUE
 				if (do_after(H,trade_time(H, 200, "mechanic"),src))
 					if (done)
+						if (!enginemaker_has_parts(H, /obj/structure/engine/internal/gasoline/ethanol, enginesize))
+							return
 						if (!enginemaker_pay_steel(H, (enginesize/1000)*60))
 							to_chat(H, "<span class = 'warning'>You no longer have enough steel in hand for this engine.</span>")
 							return
+						enginemaker_pay_parts(H, /obj/structure/engine/internal/gasoline/ethanol, enginesize)
 						var/obj/structure/engine/internal/gasoline/ethanol/NEN = new/obj/structure/engine/internal/gasoline/ethanol(get_turf(H))
 						NEN.enginesize = enginesize
 						NEN.weight = 20*(NEN.enginesize/1000)
@@ -579,14 +659,19 @@
 			if ((enginesize/1000)*40 > steelamt)
 				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*80] and you have [steelamt]. Try building a smaller engine.")
 				return
+			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/diesel, enginesize))
+				return
 			else
 				to_chat(H, "You start building the engine...")
 				done = TRUE
 				if (do_after(H,trade_time(H, 270, "mechanic"),src))
 					if (done)
+						if (!enginemaker_has_parts(H, /obj/structure/engine/internal/diesel, enginesize))
+							return
 						if (!enginemaker_pay_steel(H, (enginesize/1000)*40))
 							to_chat(H, "<span class = 'warning'>You no longer have enough steel in hand for this engine.</span>")
 							return
+						enginemaker_pay_parts(H, /obj/structure/engine/internal/diesel, enginesize)
 						var/obj/structure/engine/internal/diesel/NEN = new/obj/structure/engine/internal/diesel(get_turf(H))
 						NEN.enginesize = enginesize
 						NEN.weight = 20*(NEN.enginesize/1000)
@@ -605,14 +690,19 @@
 			if ((enginesize/1000)*45 > steelamt)
 				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*90] and you have [steelamt]. Try building a smaller engine.")
 				return
+			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/diesel/biodiesel, enginesize))
+				return
 			else
 				to_chat(H, "You start building the engine...")
 				done = TRUE
 				if (do_after(H,trade_time(H, 270, "mechanic"),src))
 					if (done)
+						if (!enginemaker_has_parts(H, /obj/structure/engine/internal/diesel/biodiesel, enginesize))
+							return
 						if (!enginemaker_pay_steel(H, (enginesize/1000)*45))
 							to_chat(H, "<span class = 'warning'>You no longer have enough steel in hand for this engine.</span>")
 							return
+						enginemaker_pay_parts(H, /obj/structure/engine/internal/diesel/biodiesel, enginesize)
 						var/obj/structure/engine/internal/diesel/biodiesel/NEN = new/obj/structure/engine/internal/diesel/biodiesel(get_turf(H))
 						NEN.enginesize = enginesize
 						NEN.weight = 20*(NEN.enginesize/1000)
@@ -631,14 +721,19 @@
 			if ((enginesize/1000)*43 > steelamt)
 				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*86] and you have [steelamt]. Try building a smaller engine.")
 				return
+			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/hesselman, enginesize))
+				return
 			else
 				to_chat(H, "You start building the engine...")
 				done = TRUE
 				if (do_after(H,trade_time(H, 240, "mechanic"),src))
 					if (done)
+						if (!enginemaker_has_parts(H, /obj/structure/engine/internal/hesselman, enginesize))
+							return
 						if (!enginemaker_pay_steel(H, (enginesize/1000)*43))
 							to_chat(H, "<span class = 'warning'>You no longer have enough steel in hand for this engine.</span>")
 							return
+						enginemaker_pay_parts(H, /obj/structure/engine/internal/hesselman, enginesize)
 						var/obj/structure/engine/internal/hesselman/NEN = new/obj/structure/engine/internal/hesselman(get_turf(H))
 						NEN.enginesize = enginesize
 						NEN.weight = 20*(NEN.enginesize/1000)
