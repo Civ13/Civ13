@@ -17,6 +17,7 @@
 // at an altar (faith_offering.dm) can't be revived but is buried like any
 // other. Round maps are unaffected.
 // The record keeps its burial in one "rites" list (valid_death_legacy_record).
+// An offered body's memorial is buried the same way (faith_memorial.dm).
 
 #define BURIAL_FACTION_DAYS 3
 #define BURIAL_DAY 864000
@@ -174,6 +175,7 @@
 		to_chat(user, SPAN_NOTICE("You lay [H.real_name] to rest among their own."))
 		burial_tell(account, "[H.real_name] has been buried by their faction. What they knew is kept for three days.")
 		log_game("[key_name(user)] buried [H.real_name] ([account]) at ([x],[y],[z]).")
+	. += memorial_mark(user) // faith_memorial.dm: an offered body's memorial
 
 // The burial rite: clergy at a filled grave this burial marked.
 /obj/structure/religious/grave/proc/burial_rite_records(mob/living/human/user)
@@ -190,7 +192,7 @@
 			. += account
 
 /obj/structure/religious/grave/attack_hand(mob/living/human/user)
-	if (!istype(user) || !length(burial_rite_records(user)))
+	if (!istype(user) || (!length(burial_rite_records(user)) && !length(memorial_rite_bodies(user)))) // faith_memorial.dm
 		return ..()
 	if (WWinput(user, "Perform the burial rite of [user.religion] over this grave?", "Burial rite", "No", list("Yes", "No")) != "Yes")
 		return
@@ -213,6 +215,7 @@
 		.++
 		burial_tell(account, "Your last character was buried with the rites of [user.religion].")
 		log_game("[key_name(user)] performed the burial rite for [account] at ([x],[y],[z]) before [mourners] mourner\s.")
+	. += memorial_rite(user) // faith_memorial.dm
 	if (.)
 		visible_message(SPAN_NOTICE("[user] completes the burial rite over \the [src]."))
 		divine_trial_note(user, "burial", ., src) // divine_trials.dm
@@ -248,6 +251,7 @@
 		.++
 		burial_tell(account, "Your last character has been given a full funeral.")
 		log_game("A feast at ([here.x],[here.y],[here.z]) completed the funeral of [account].")
+	. += memorial_feast(here) // faith_memorial.dm
 
 #undef BURIAL_FACTION_DAYS
 #undef BURIAL_DAY

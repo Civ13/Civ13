@@ -54,4 +54,15 @@
 		to_chat(C, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'><i>[divine_label_for(god)] receives an offering of the self at [faith].</i></span>"))
 	log_game("Offering: [god] gained [.] temple charge[martyr ? " and a martyr" : ""] from an offering at [faith].")
 
+// faith_memorial.dm: an offered character's memorial was buried with rites (2)
+// or given a full funeral (3). The god is told "a martyr was honoured".
+/proc/offering_memorial_honoured(faith, level)
+	var/god = offering_god_accepting(faith)
+	if (!god)
+		return FALSE
+	divine_log_add(god, null, "a martyr was honoured", faith, 0, level >= 3 ? "a full funeral" : "a burial with rites")
+	for (var/client/C in divine_staff_for(god))
+		to_chat(C, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'><i>A martyr of [faith] was honoured.</i></span>"))
+	return TRUE
+
 #undef OFFERING_TEMPLE_SHARE

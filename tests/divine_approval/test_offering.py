@@ -4,6 +4,7 @@ Native evidence: python3 tests/ecology_spawning/run_linux.py . tests/divine_appr
 """
 from pathlib import Path
 import json
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -131,6 +132,20 @@ class OfferingSources(unittest.TestCase):
         self.assertIn('if (H.offering_sacrificed)', LEGACY)
         self.assertIn('if (V.offering_sacrificed)', read('code/modules/divine/taboo_hooks.dm'))
         self.assertIn('offering_unwilling_rite(H, A)', body(RITE, '/mob/living/human/proc/offering_lead('))
+
+    def test_memorial(self):
+        memorial = read('code/game/mob/groups/faith_memorial.dm')
+        self.assertIn('. += memorial_mark(user)', BURIAL)
+        self.assertIn('. += memorial_rite(user)', BURIAL)
+        self.assertIn('. += memorial_feast(here)', BURIAL)
+        self.assertIn('memorial_examine(user)', read('code/modules/1713/stone_age_rites.dm'))
+        refusal = body(memorial, '/proc/memorial_refusal(')
+        self.assertIn('already buried', refusal)
+        self.assertIn('burial_hash(mine) == M["account"]', refusal)
+        for forbidden in ('death_legacy_record', 'known_recipe_nodes', 'offered_to_god = FALSE', 'revive('):
+            self.assertNotIn(forbidden, memorial)  # nothing returns
+        self.assertIsNone(re.search(r'\bgods?\b', memorial, re.I))  # gods stay hidden
+        self.assertIn('/proc/offering_memorial_honoured(', read('code/modules/divine/offering_favour.dm'))
 
     def test_staff_menu(self):
         self.assertIn('check_rights(R_ADMIN)', body(ADMIN, '/client/proc/offering_admin_menu()'))
