@@ -70,7 +70,19 @@ Code: `code/modules/1713/oil_drilling.dm`.
   field, oil on the tiles around, and fire if a flame is within two tiles.
 - Take the derrick down (hammer) and build a wooden oil well on the wellhead.
 
-## Still to build
+- Rotary drilling rig (Combustion Engine; 20 steel, a gear set, a shaft and
+  two bearings, all metal, wrench): bores three times as fast. Using 5 steel
+  sheets on it runs a casing pipe down the bore, so a rich strike does not
+  gush.
+- Pump jack (Combustion Engine; 15 steel, a gear set, a shaft and a bearing,
+  all metal, wrench): a well for a wellhead or spring that pumps 30 units a
+  batch (900 an hour) on cable power (2) and nothing without it.
 
-Rotary rig, pump jack and casing pipe, and the seismic survey set, per the
-plan Val approved on 2026-12-06.
+## Seismic survey
+
+Code: `code/modules/1713/prospecting.dm`.
+
+- Seismic survey set (Electricity; 3 steel, 2 copper and two springs, wrench).
+  Used in hand on open natural ground, it records for 30 seconds and lists up
+  to eight fields within three cells (about 24 tiles), richest and nearest
+  first, each with its direction and the tile near its centre.

@@ -396,6 +396,32 @@ class MechanicalPower(unittest.TestCase):
         self.assertIn('return E ? E.engine_shaft_torque(E.belt_power_available()) : 0', pulley)
         self.assertIn('B.bill_engine(draw, capacity)', proc_body(SOURCE, '/proc/mechanical_drive_load(atom/A, update_source_icons = TRUE)'))
 
+    def test_dynamo_motor_pump_and_press(self):
+        rows = recipe_rows()
+        electric = (ROOT / 'code/modules/1713/shaft_electric.dm').read_text(encoding='utf-8')
+        for path, amount, inputs in (
+            ('/obj/structure/civ_generator/dynamo', 12, {SHAFT: 1, BEARING: 2, BELT: 1, '/obj/item/stack/material/copper': 4}),
+            (BASE + '/electric_motor', 10, {SHAFT: 1, BEARING: 2, '/obj/item/stack/material/copper': 4}),
+        ):
+            self.assertEqual(len(rows.get(path, [])), 1, path)
+            self.assertEqual((rows[path][0][0], float(rows[path][0][3]), rows[path][0][8]), ('/material/iron/', amount, '105'), path)
+            self.assertIn('"%s" = "electricity"' % path, NODES)
+            self.assertEqual(NEEDS[path], {'tools': [], 'inputs': inputs}, path)
+        # the dynamo is a driven machine only while switched on, and pays for what it makes
+        self.assertIn('drive_draw = enabled ? field : 0', electric)
+        self.assertIn('shaft_output = round(field * MECHANICAL_KW_PER_STRENGTH * share * DYNAMO_EFFICIENCY, 0.1)', electric)
+        self.assertIn('var/list/load = mechanical_drive_load(src) // a real step', electric)
+        self.assertIn('#define DYNAMO_REFRESH 600', electric)
+        # the motor reserves its rating from the cable when the drive asks
+        self.assertIn('if (!draw_cable_power())', electric)
+        self.assertIn('round(9549 * rating * ELECTRIC_MOTOR_TORQUE_RISE * ELECTRIC_MOTOR_EFFICIENCY / LINE_SHAFT_RPM)', electric)
+        self.assertIn('code\\modules\\1713\\shaft_electric.dm', DME)
+        pumps = (ROOT / 'code/modules/1713/flood_pumps.dm').read_text(encoding='utf-8')
+        self.assertIn('if (wind <= 0 && anchored && mechanical_drive_factor(src) < 1)', pumps)
+        slots = (ROOT / 'code/modules/materials/machine_slots.dm').read_text(encoding='utf-8')
+        self.assertIn('time = max(5, round(time * mechanical_drive_factor(S)))', slots)
+        self.assertIn('/obj/structure/printingpress\n\tdrive_draw = 1\n\tdrive_torque_min = 200\n', (ROOT / 'code/modules/1713/production.dm').read_text(encoding='utf-8'))
+
 
 if __name__ == '__main__':
     unittest.main()

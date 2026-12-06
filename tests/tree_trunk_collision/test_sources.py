@@ -63,11 +63,22 @@ class TreeTrunkSources(unittest.TestCase):
         # Same arguments as turf/Enter, so height checks still block.
         self.assertIn('CanPass(mover, mover.loc, TRUE, FALSE)', cross)
 
+    def test_held_walk_slides_around_trunks(self):
+        sub = (ROOT / 'code/game/mob/living/carbon/human/subtile_movement.dm').read_text(encoding='utf-8')
+        slides = proc(sub, '/mob/living/human/proc/human_subtile_trunk_slides(')
+        self.assertIn('W.trunk_fitted', slides)
+        self.assertIn('human_subtile_cover(', slides)
+        self.assertNotIn('range(', slides)
+        self.assertIn('attempts += actor.human_subtile_trunk_slides(direction)', sub)
+        self.assertLess(sub.index('attempts += actor.human_subtile_trunk_slides(direction)'),
+                        sub.index('attempts += actor.human_subtile_slide_attempts(direction)'))
+
     def test_probe_covers_behaviour(self):
         for label in ('west_walk_stops_at_trunk', 'north_past_trunk', 'south_past_trunk',
                       'north_stops_at_trunk_base', 'south_stops_at_trunk_top', 'trunk_bumps_tree',
                       'tile_mover_blocked_by_tree', 'clamped_box_inside_tile', 'after_load_refits',
-                      'palm_whole_tile', 'random_trunk_inside_tile_'):
+                      'palm_whole_tile', 'random_trunk_inside_tile_', 'held_walk_slips_around_trunk',
+                      'trunk_slide_prefers_near_side', 'trunk_slide_other_side_when_blocked'):
             self.assertIn('"' + label, PROBE)
 
 

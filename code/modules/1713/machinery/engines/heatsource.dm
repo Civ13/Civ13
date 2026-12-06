@@ -32,6 +32,8 @@
 	opacity = FALSE
 	var/fuel = 0
 	var/on = FALSE
+	var/burn_rate = 1 // fuel units burned each second while lit
+	var/heat_output = 15 // kW of heat it gives a boiler beside it (steam_power.dm)
 	not_movable = FALSE
 	not_disassemblable = TRUE
 	var/list/fuels
@@ -89,7 +91,7 @@
 /// Burns one unit of fuel while on, giving off pollution, and turns off when empty.
 /obj/structure/heatsource/proc/do_light()
 	if (on)
-		fuel--
+		fuel -= burn_rate
 		pollution_emit(src, 0.05, 3)
 		if (fuel <= 0)
 			on = FALSE

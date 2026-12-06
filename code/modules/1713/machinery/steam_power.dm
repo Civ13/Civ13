@@ -30,7 +30,7 @@
 	return 0
 
 /obj/structure/heatsource/boiler_heat_output()
-	return on ? BOILER_FURNACE_HEAT : 0
+	return on ? heat_output : 0
 
 /// Returns the boilers that can feed steam to A: those next to it and those on its pipe network.
 /proc/steam_boilers_for(atom/A)
@@ -147,15 +147,7 @@
 
 /// Returns TRUE when a working condenser is next to the boiler or on its pipe network.
 /obj/structure/steam_boiler/proc/has_condenser()
-	for (var/obj/structure/steam_condenser/C in range(1, src))
-		if (C.working())
-			return TRUE
-	var/datum/fluid_network/N = fluid_network_of(src)
-	if (N)
-		for (var/obj/structure/steam_condenser/C in N.members)
-			if (C.working())
-				return TRUE
-	return FALSE
+	return steam_condenser_for(src) ? TRUE : FALSE
 
 /// Returns the pressure as a whole percentage of the boiler's capacity.
 /obj/structure/steam_boiler/proc/pressure_percent()
@@ -175,7 +167,8 @@
 		return
 	var/heat = cracked ? 0 : heat_input()
 	last_heat = heat
-	condensing = heat > 0 && has_condenser()
+	var/obj/structure/steam_condenser/condenser = heat > 0 ? steam_condenser_for(src) : null
+	condensing = condenser ? TRUE : FALSE
 	venting = FALSE
 	if (heat <= 0)
 		steam = max(0, steam - steam_max * BOILER_COOLING * seconds)
@@ -190,9 +183,10 @@
 	var/boiled = min(water, heat * BOILER_WATER_PER_HEAT * seconds)
 	var/used_heat = boiled / BOILER_WATER_PER_HEAT
 	var/yield = efficiency * (1 - BOILER_SCALE_PENALTY * scale / BOILER_SCALE_MAX)
-	if (condensing)
+	if (condenser)
 		yield *= BOILER_CONDENSER_BONUS
 		water -= boiled * (1 - BOILER_CONDENSER_RETURN)
+		condenser.condense(boiled)
 	else
 		water -= boiled
 	water = max(0, water)
@@ -369,6 +363,25 @@
 	fluid_mark_dirty()
 	return ..()
 
+/// Returns a working condenser next to A or on its pipe network, or null.
+/proc/steam_condenser_for(atom/A)
+	if (!A || !isturf(A.loc))
+		return null
+	for (var/obj/structure/steam_condenser/C in range(1, A))
+		if (C.working())
+			return C
+	if (isobj(A))
+		var/datum/fluid_network/N = fluid_network_of(A)
+		if (N)
+			for (var/obj/structure/steam_condenser/C in N.members)
+				if (C.working())
+					return C
+	return null
+
+/// Hook called when a boiler condenses amount units of boiled water through this condenser.
+/obj/structure/steam_condenser/proc/condense(amount)
+	return
+
 /// Returns TRUE when the condenser is fixed in place beside open water for cooling.
 /obj/structure/steam_condenser/proc/working()
 	if (!anchored || !isturf(loc) || QDELETED(src))
@@ -389,7 +402,11 @@
 
 /obj/structure/steam_condenser/examine(mob/user, distance)
 	..(user, distance)
-	to_chat(user, working() ? SPAN_NOTICE("Cold water runs around its tubes.") : SPAN_WARNING("It needs open water beside it to cool."))
+	to_chat(user, condenser_status())
+
+/// Returns the examine line saying whether the condenser is cooling.
+/obj/structure/steam_condenser/proc/condenser_status()
+	return working() ? SPAN_NOTICE("Cold water runs around its tubes.") : SPAN_WARNING("It needs open water beside it to cool.")
 
 /obj/structure/steam_condenser/attackby(obj/item/W, mob/user)
 	if (is_tool(W, TOOL_WRENCH))

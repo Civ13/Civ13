@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
   "source": "code/modules/1713/primitive_woodworking.dm",
-  "audit_commit": "2ae7931d88508b659ade7469429b5f3c4817eba4",
-  "source_sha256": "fb1568a69ea0f4fc82788fac5bf7f30105d5b8014a4f7972906932495cfa6c30"
+  "audit_commit": "20e336c4a0898bdda5536a86e4825d1e1087b886",
+  "source_sha256": "ad520c815e7cd2efe55d079d167184374a6155b558bc440fb5714a7d1a99d30d"
 }

@@ -258,20 +258,20 @@ class WoodworkingContracts(unittest.TestCase):
 
     def test_partial_stack_repetition_and_constructor_reentry_cannot_duplicate(self):
         f=Fixture('plank')
-        f.source.amount=4
-        f.action.source_count=4
+        f.source.amount=2
+        f.action.source_count=2
         reentry=[]
         f.construct_hook=lambda:reentry.append(f.action.commit())
         self.assertTrue(f.action.perform())
-        self.assertEqual(f.source.amount,2)
+        self.assertEqual(f.source.amount,1)
         self.assertTrue(all(value is False for value in reentry))
-        self.assertEqual(f.use_calls,[2])
+        self.assertEqual(f.use_calls,[1])
         self.assertIsNone(f.source.woodwork_owner)
         self.assertTrue(f.next_action().perform())
         self.assertEqual(f.source.amount,0)
-        self.assertEqual(f.use_calls,[2,2])
+        self.assertEqual(f.use_calls,[1,1])
         self.assertFalse(f.next_action().perform())
-        self.assertEqual(f.use_calls,[2,2])
+        self.assertEqual(f.use_calls,[1,1])
 
     def test_mutation_controls_expose_missing_save_and_knife_type_guards(self):
         weakened=TEXT.replace(' || save_epoch != persistence_admission_identity','')
@@ -324,8 +324,9 @@ class WoodworkingContracts(unittest.TestCase):
         self.assertIn('should_save = FALSE',block(TEXT,PREFIX+'\n'))
 
     def test_balances_atlas_and_hosted_wiring_are_source_bound(self):
-        self.assertEqual((SPECS['plank']['cost'],SPECS['plank']['count'],SPECS['plank']['delay']),(2,1,180))
-        self.assertEqual(SPECS['pieces']['cost'],SPECS['pieces']['count'])
+        self.assertEqual((SPECS['plank']['cost'],SPECS['plank']['count'],SPECS['plank']['delay']),(1,2,180))
+        # A log gives more small pieces than whole logs it costs.
+        self.assertEqual((SPECS['pieces']['cost'],SPECS['pieces']['count']),(1,3))
         self.assertEqual(SPECS['mallet']['cost'],5)
         self.assertEqual(SPECS['mallet']['output'],'/obj/item/weapon/hammer/tribalhammer')
         records=[]
