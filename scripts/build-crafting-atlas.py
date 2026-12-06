@@ -188,6 +188,8 @@ for p,s in files.items():
                     raise ValueError('Joinery recipe contract drift: '+n)
                 if joint['component_type']:
                     ingredients.append((joint['component_type'],joint['component_cost']))
+                if joint.get('base_type'):
+                    ingredients.append((joint['base_type'],1))
                 roles={'chisel':'chisel','hammer':'hammer/mallet','shaping':'sharpened flint or sharp knife harder than plank; knife wear 0.25'}
                 tool_notes=' Tools equipped or at your feet: '+' and '.join(roles[role] for role in joint['tools'])+'.'
                 if joint['component_type']:tool_notes+=' Hold dowels in the other hand.'
@@ -417,7 +419,8 @@ if joiner_base and joiner_per and 'proc/joiner_titles()' in joiner:
         piece=title[len('joinery: '):]
         stock_name='wood planks' if spec['stock_type']=='/obj/item/stack/material/woodplank' else 'wood logs'
         ticks=int(joiner_base[1])+int(joiner_per[1])*int(spec['stock_cost'])
-        add("Joiner's bench "+piece.lower(),"Joiner's bench",[(spec['stock_type'],int(spec['stock_cost'])),(spec['component_type'],int(spec['component_cost']))],[(spec['result_type'],1)],joiner_path,joiner_line,f"Joiner's bench; {spec['stock_cost']} {stock_name} and {spec['component_cost']} wooden dowel set(s) loaded; chisel and hammer or mallet equipped or at your feet; {ticks} ticks; built on the joiner's tile. Hand joinery remains available.",'joiner_titles commit_piece')
+        bench_inputs=[(spec['stock_type'],int(spec['stock_cost'])),(spec['component_type'],int(spec['component_cost']))]+([(spec['base_type'],1)] if spec.get('base_type') else [])
+        add("Joiner's bench "+piece.lower(),"Joiner's bench",bench_inputs,[(spec['result_type'],1)],joiner_path,joiner_line,f"Joiner's bench; {spec['stock_cost']} {stock_name} and {spec['component_cost']} wooden dowel set(s) loaded"+("; the unpadded base piece loaded and built in" if spec.get('base_type') else '')+f"; chisel and hammer or mallet equipped or at your feet; {ticks} ticks; built on the joiner's tile. Hand joinery remains available.",'joiner_titles commit_piece')
 elif joiner:
     issues.append(dict(file=joiner_path,line=1,reason="Joiner's bench changed; inspect atlas extraction",raw='joiner_titles'))
 foundry_line=dedicated.find('/obj/structure/component_workbench/toolsmith/foundry')

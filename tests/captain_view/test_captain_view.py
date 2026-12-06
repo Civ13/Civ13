@@ -12,6 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / 'code/modules/naval/captain_view.dm').read_text(encoding='utf-8')
 FLIGHT = (ROOT / 'code/modules/1713/machinery/modular_vehicles/aircraft/flight_view.dm').read_text(encoding='utf-8')
+CLIMB = (ROOT / 'code/game/objects/structures/climb_view.dm').read_text(encoding='utf-8')
 GAME = (ROOT / 'code/__defines/__game.dm').read_text(encoding='utf-8')
 
 
@@ -129,7 +130,8 @@ class FlightView(unittest.TestCase):
         self.assertLess(0, low)
         self.assertLess(low, high)
         self.assertLessEqual(high, define('CAPTAIN_VIEW_STAGES'))
-        self.assertIn('clamp(mob.flight_view_stages(), 0, CAPTAIN_VIEW_STAGES)', SOURCE)
+        self.assertIn('. = mob.flight_view_stages()', SOURCE)
+        self.assertIn('return clamp(., 0, CAPTAIN_VIEW_STAGES)', SOURCE)
 
     def test_target_uses_the_helm_first_then_flight(self):
         target = SOURCE[SOURCE.index('/client/proc/captain_view_target()'):SOURCE.index('/client/proc/captain_view_wanted()')]
@@ -152,6 +154,46 @@ class FlightView(unittest.TestCase):
 
     def test_never_puts_a_turf_in_vis_contents(self):
         self.assertNotIn('vis_contents', FLIGHT)
+
+
+class ClimbView(unittest.TestCase):
+    """Climbers up a tree, a mast or in a crow's nest see further."""
+
+    def test_included_once(self):
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        self.assertEqual(dme.count('#include "code\\game\\objects\\structures\\climb_view.dm"'), 1)
+
+    def test_defines_are_file_local(self):
+        for name in re.findall(r'#define (\w+)', CLIMB):
+            self.assertIn(f'#undef {name}', CLIMB)
+
+    def test_stages_grow_with_height_and_fit_the_captain_view(self):
+        tree = define('CLIMB_VIEW_STAGES_TREE', CLIMB)
+        mast = define('CLIMB_VIEW_STAGES_MAST', CLIMB)
+        nest = define('CLIMB_VIEW_STAGES_NEST', CLIMB)
+        self.assertLess(0, tree)
+        self.assertLess(tree, mast)
+        self.assertLess(mast, nest)
+        self.assertLessEqual(nest, define('CAPTAIN_VIEW_STAGES'))
+
+    def test_target_asks_climbing_with_its_own_preference(self):
+        target = SOURCE[SOURCE.index('/client/proc/captain_view_target()'):SOURCE.index('/client/proc/captain_view_wanted()')]
+        self.assertIn('is_preference_enabled(/datum/client_preference/climb_view)', target)
+        self.assertIn('max(., mob.climb_view_stages())', target)
+        self.assertLess(target.index('captain_view_wanted()'), target.index('climb_view_stages()'))
+        self.assertIn('/datum/client_preference/climb_view', CLIMB)
+
+    def test_who_counts_as_up_high(self):
+        self.assertIn('/mob/proc/climb_view_stages()', CLIMB)
+        human = CLIMB[CLIMB.index('/mob/living/human/climb_view_stages()'):]
+        self.assertIn('climbed_tree.loc != loc', human)
+        self.assertIn('/obj/structure/vehicleparts/movement/sail/M = climbed_tree', human)
+        self.assertIn('M.crows_nest ? CLIMB_VIEW_STAGES_NEST : CLIMB_VIEW_STAGES_MAST', human)
+        self.assertIn('return CLIMB_VIEW_STAGES_TREE', human)
+        self.assertIn('locate(/obj/covers/repairedfloor/crows_nest) in T', human)
+
+    def test_never_puts_a_turf_in_vis_contents(self):
+        self.assertNotIn('vis_contents', CLIMB)
 
 
 if __name__ == '__main__':

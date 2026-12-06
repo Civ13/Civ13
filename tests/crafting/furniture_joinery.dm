@@ -25,6 +25,7 @@
 	var/datum/stack_recipe/recipe
 	var/before_output
 	var/component_cost
+	var/obj/item/base
 
 /datum/joinery_ci_case/New(title = "joinery: hewn chair (wooden pegs)", delay = 0)
 	..()
@@ -53,6 +54,10 @@
 		F.sharp = TRUE
 		F.sharpened = TRUE
 		actor.l_hand = F
+	// Upgrades build on a finished piece lying at the joiner's feet.
+	if (spec["base_type"])
+		var/base_path = text2path(spec["base_type"])
+		base = new base_path(locate(2,1,1), "wood")
 	before_output = joinery_ci_outputs(recipe.result_type)
 
 /datum/joinery_ci_case/proc/craft()
@@ -100,6 +105,18 @@
 		joinery_ci_expect(C.stock.amount == 20 - C.recipe.req_amount && (!C.dowels || C.dowels.amount == 10 - C.component_cost) && joinery_ci_outputs(C.recipe.result_type) == C.before_output + 1, "paid construction: [title]")
 		joinery_ci_expect(C.actor.joinery_xp == C.recipe.req_amount, "paid construction XP: [title]")
 		joinery_ci_expect(!C.chisel || (!QDELETED(C.chisel) && !QDELETED(C.hammer)), "assembly tools reused: [title]")
+		joinery_ci_expect(!C.base || QDELETED(C.base), "upgrade built its base piece in: [title]")
+		C.clean()
+	// An upgrade with no base piece at the joiner's feet is refused and spends nothing.
+	for (var/title in furniture_joinery_specs)
+		var/list/upgrade = furniture_joinery_specs[title]
+		if (!upgrade["base_type"])
+			continue
+		C = new(title, 4)
+		qdel(C.base)
+		C.base = null
+		C.craft()
+		joinery_ci_expect(C.unchanged() && C.actor.joinery_xp == 0, "upgrade without its base piece: [title]")
 		C.clean()
 	// Test every rejection through the production action, including post-wait changes.
 	for (var/change in list("missing pegs", "nested chisel", "broken hammer", "locked research", "research revoked", "cancelled", "tool moved", "peg spent", "source spent", "occupied tile", "save crossed"))

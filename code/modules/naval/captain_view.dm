@@ -12,7 +12,9 @@
 //
 // Flying works the same way (code/modules/1713/machinery/modular_vehicles/
 // aircraft/flight_view.dm): crew aloft get their stages from
-// flight_view_stages() when they are not at a helm on the sea.
+// flight_view_stages() when they are not at a helm on the sea, and climbers
+// up a tree, a mast or in a crow's nest from climb_view_stages()
+// (code/game/objects/structures/climb_view.dm).
 //
 // The view is only ever widened from the player's own default view. Anything
 // else that changes the view (scopes, looking into the distance, an admin)
@@ -87,13 +89,19 @@
 		if (H.hud_used)
 			H.apply_hud_layout()
 
-/// Returns how many stages this client's view should be widened: the full captain view at a helm on open sea, else the flight view while aloft.
+/// Returns how many stages this client's view should be widened: the full captain view at a helm on open sea, else the flight or climbing view while aloft.
 /client/proc/captain_view_target()
 	if (captain_view_wanted())
 		return CAPTAIN_VIEW_STAGES
-	if (!mob || eye != mob || !is_preference_enabled(/datum/client_preference/flight_view))
+	if (!mob || eye != mob)
 		return 0
-	return clamp(mob.flight_view_stages(), 0, CAPTAIN_VIEW_STAGES)
+	. = 0
+	if (is_preference_enabled(/datum/client_preference/flight_view))
+		. = mob.flight_view_stages()
+	// Up a tree, a mast or in a crow's nest (climb_view.dm).
+	if (is_preference_enabled(/datum/client_preference/climb_view))
+		. = max(., mob.climb_view_stages())
+	return clamp(., 0, CAPTAIN_VIEW_STAGES)
 
 // TRUE when this client's mob steers a craft at her top speed on open water.
 /// Returns TRUE when this client has the captain view enabled and its mob is at a helm over open water.

@@ -586,7 +586,7 @@ var/global/list/crafting_purpose_cache = list()
 		tools = "Chisel and hammer/mallet equipped or at your feet."
 	if (joint_spec)
 		if (joint_spec["component_cost"])
-			cost += " + [joint_spec["component_cost"]] wooden dowel set(s)"
+			cost += " + [joint_spec["component_cost"]] wooden dowel set(s)[furniture_joinery_base_note(joint_spec)]"
 			tools = "Chisel and hammer/mallet equipped or at your feet."
 		else
 			tools = "Sharpened flint or a sharp knife harder than the plank equipped or at your feet."
