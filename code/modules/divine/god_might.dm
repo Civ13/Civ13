@@ -408,7 +408,7 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 	var/houses = 0 // faith_houses.dm: each grade above Shrine adds 1
 	for (var/name in faith_god_faiths(god))
 		houses += max(0, faith_house_grade(name))
-	var/score = followers.len + 3 * min(5, faiths) + min(6, 2 * martyrs) + houses
+	var/score = followers.len + 3 * min(5, faiths) + min(6, 2 * martyrs) + houses + divine_war_might_bonus(god) // divine_holy_war.dm
 	var/might = min(GOD_MIGHT_CAP, 1 + 0.25 * log(2, 1 + score / 4))
 	var/strictness = god_strictness(god, followers)
 	var/strict_mult = followers.len ? min(GOD_MIGHT_STRICT_CAP, 1 + 0.04 * strictness) : 1

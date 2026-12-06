@@ -346,3 +346,18 @@ natively (26 checks):
 python3 -B -m unittest tests/divine_approval/test_divine_trials.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_trials_probe.dm 300
 ```
+
+## Holy wars, defiler marks and the restore rite
+
+`test_divine_war.py` checks `code/modules/divine/divine_holy_war.dm`: holy wars
+between rival gods (at most 7 days, one at a time, 14 days' pause), enemy altars
+broken and repositories drawn excused from taboo during war and counted as
+sites taken, the outcome (+1 might score for 30 days, 10% of the loser's
+reserve, 30 days' feud), defiler marks outside war (altars and temples), ruins
+and the 60-second restore rite, and Champion challenges that cost no death
+legacy. `divine_war_probe.dm` runs it natively (27 checks):
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_divine_war.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_war_probe.dm 300
+```

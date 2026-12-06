@@ -304,7 +304,7 @@ var/global/divine_reserve_next_flush = 0
 
 // Close examine (taboo_examine(), taboo_powers.dm): seen only by those with magic 20+.
 /mob/living/human/proc/divine_favour_examine(mob/living/human/viewer)
-	. = divine_champion_examine(viewer) // divine_trials.dm
+	. = divine_champion_examine(viewer) + divine_marks_examine(viewer) // divine_trials.dm, divine_holy_war.dm
 	if (!istype(viewer) || viewer == src || !islist(divine_favour) || viewer.getStatCoeff("magic") <= 0)
 		return
 	var/list/F = divine_favour_now()
