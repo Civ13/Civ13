@@ -52,9 +52,11 @@ class ChemDispenserRefillTest(unittest.TestCase):
 
     def test_mixed_alcohol_refill_credits_each_entry_in_both_stock_paths(self):
         source = attackby_body(SOURCE.read_text(encoding='utf-8'))
-        credit = source[source.index('for(var/datum/reagent/R'):source.index('B.reagents.clear_reagents()')]
-        self.assertIn('r[2] += R.volume', credit)
-        self.assertIn('list(list(R.id, R.volume))', credit)
+        credit = source[source.index('for (var/datum/reagent/R'):source.index('B.reagents.clear_reagents()')]
+        self.assertIn('refill_stock(R.id, R.volume)', credit)
+        helper = SOURCE.read_text(encoding='utf-8').split('/proc/refill_stock(id, volume)', 1)[1].split(DECL, 1)[0]
+        self.assertIn('stock[2] += volume', helper)
+        self.assertIn('list(list(id, volume))', helper)
         self.assertNotIn('get_reagent_amount', credit)
 
     def test_negative_control_old_proc_fails_all_three(self):
