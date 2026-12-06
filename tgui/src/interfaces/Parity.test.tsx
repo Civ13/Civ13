@@ -139,6 +139,7 @@ describe('standard screen parity', () => {
       'vending_machine_gulag.tmpl',
       'vending_machine_taotd.tmpl',
       'warehouse_book.tmpl',
+      'weapon_inspect.tmpl',
       'wiremod_circuit.tmpl',
     ]);
   });

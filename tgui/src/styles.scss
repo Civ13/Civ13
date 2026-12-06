@@ -894,3 +894,81 @@ div.computer-prompt { margin: 6px 0; } div.computer-prompt .computer-field { mar
 .body-pips { display: flex; gap: 4px; margin-bottom: 6px; } .body-pips i { flex: 1 1 0; height: 8px; background: #17130f; border: 1px solid var(--civ-line); border-radius: 2px; } .body-pips .body-pip-on { background: var(--civ-good-line); border-color: var(--civ-good-line); }
 .body-kidneys { color: var(--civ-warn); }
 .body-status .kit-table td, .body-status .kit-table th { padding: 4px 8px; }
+/* Inspect Weapon: the weapon drawn large, a slot box either side joined to its place by a leader, the carried parts below. */
+.winsp { display: flex; flex-direction: column; gap: 8px; }
+.winsp h2 { margin: 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--civ-dim); }
+.winsp .Button { margin: 0; font-size: 12px; }
+.winsp .winsp-primary:not(.Button--disabled) { background: #d9a441; color: var(--civ-bg); font-weight: bold; box-shadow: inset 0 0 0 1px var(--civ-highlight); }
+.winsp-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.winsp-facts { padding: 6px 10px 7px; background: var(--civ-panel); border: 1px solid var(--civ-line); }
+.winsp-facts ul { display: flex; flex-wrap: wrap; gap: 3px 14px; list-style: none; margin: 4px 0 0; padding: 0; font-size: 12.5px; }
+.winsp-facts li { white-space: nowrap; } .winsp-facts li > span { color: var(--civ-dim); margin-right: 3px; } .winsp-facts li b { font-weight: 600; }
+.winsp-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--civ-line); }
+.winsp-bar-note { padding-bottom: 5px; font-size: 12px; color: var(--civ-faint); } .winsp-bar .kit-pill { margin-bottom: 5px; }
+.winsp-title { padding: 6px 2px; }
+.winsp-tabs { display: flex; gap: 2px; }
+.winsp-tab { font: inherit; font-size: 13px; color: var(--civ-dim); background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 4px 4px 0 0; padding: 5px 14px; margin-bottom: -1px; cursor: pointer; }
+.winsp-tab:hover { color: var(--civ-text); }
+.winsp-tab-on { color: #f5d99b; font-weight: bold; background: var(--civ-panel); border-color: var(--civ-line); }
+.winsp-stage { display: flex; align-items: stretch; justify-content: center; }
+.winsp-side { position: relative; flex: 1 1 0; min-width: 150px; max-width: 240px; }
+.winsp-gun { position: relative; flex: none; }
+.winsp-gun::before { content: ''; position: absolute; left: 22px; top: calc(50% - 112px); width: 224px; height: 224px; background: radial-gradient(circle at 50% 50%, #3a3020 0, var(--civ-inset) 70%); border: 1px solid var(--civ-line-soft); border-radius: 4px; }
+.winsp-picture { position: absolute; left: 22px; top: calc(50% - 112px); image-rendering: pixelated; }
+.winsp-gun svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+.winsp-leader polyline { fill: none; stroke: var(--civ-accent-line); stroke-width: 1.5; opacity: .75; }
+.winsp-leader circle { fill: var(--civ-bg); stroke: var(--civ-accent); stroke-width: 2; }
+.winsp-leader-full circle { fill: var(--civ-accent); }
+.winsp-leader-lit polyline { stroke: var(--civ-highlight); stroke-width: 2.5; opacity: 1; }
+.winsp-leader-lit circle { fill: var(--civ-highlight); stroke: var(--civ-bg); }
+.winsp-slot { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; overflow: hidden; background: var(--civ-inset); border: 1px dashed var(--civ-line); border-radius: 4px; }
+.winsp-slot-full { background: #2a231b; border-style: solid; }
+.winsp-slot-left { border-right: 3px solid var(--civ-accent-line); } .winsp-slot-right { border-left: 3px solid var(--civ-accent-line); }
+.winsp-slot-lit { border-color: var(--civ-highlight); background: #3a3020; }
+.winsp-slot-no { border-color: var(--civ-warn-line); }
+.winsp-slot-drop { border-style: solid; box-shadow: 0 0 0 2px var(--civ-highlight); background: #4a3b22; }
+.winsp-slot-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; line-height: 1.3; }
+.winsp-slot-head strong { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #f1d9a5; }
+.winsp-slot-head small { font-size: 11px; color: var(--civ-faint); white-space: nowrap; }
+.winsp-sprite { flex: none; image-rendering: pixelated; } .winsp-sprite-none { display: inline-block; }
+.winsp-fitted { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 2px 6px 2px 1px; background: var(--civ-bg); border: 1px solid var(--civ-line-soft); border-radius: 3px; }
+.winsp-fitted:not(:has(.winsp-sprite)) { padding-left: 7px; }
+.winsp-grab { cursor: grab; } .winsp-grab:hover { border-color: var(--civ-accent); }
+.winsp-fitted-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.winsp-fitted-text b { font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.winsp-fitted-text small { font-size: 11px; color: var(--civ-dim); }
+.winsp-vacant { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 36px; } .winsp-vacant small { font-size: 11px; color: var(--civ-faint); }
+.winsp-why { margin: 0; font-size: 11px; line-height: 1.3; color: var(--civ-warn); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.winsp-note { margin: 0; font-size: 11px; line-height: 1.3; color: var(--civ-dim); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.winsp-parts.winsp-parts-wide { grid-template-columns: minmax(0, 1fr); } .winsp-parts-wide .winsp-part-actions { flex-direction: row; }
+.winsp-slot-foot { display: flex; gap: 4px; margin-top: auto; }
+.winsp-hint { margin: 0; min-height: 30px; padding: 6px 10px; font-size: 12.5px; line-height: 1.35; color: var(--civ-dim); background: var(--civ-inset); border-left: 3px solid var(--civ-line); }
+.winsp-hint-go { color: var(--civ-highlight); border-left-color: var(--civ-highlight); }
+.winsp-hint-no { color: var(--civ-warn); border-left-color: var(--civ-warn-line); }
+.winsp-hint-busy { color: #f8d2a4; border-left-color: #d98f3d; }
+.winsp-takes { margin: 0; padding: 0 2px; font-size: 12.5px; color: var(--civ-dim); } .winsp-takes b { color: var(--civ-text); font-weight: 600; }
+.winsp-tray { padding: 6px 8px 8px; background: var(--civ-panel); border: 1px solid var(--civ-line); }
+.winsp-tray > h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 6px; }
+.winsp-tray > h2 small { font-size: 11.5px; font-weight: normal; letter-spacing: 0; text-transform: none; color: var(--civ-faint); }
+.winsp-tray-open { border-style: dashed; border-color: var(--civ-accent); } .winsp-tray-open > h2 small { color: var(--civ-highlight); }
+.winsp-tray-drop { border-style: solid; border-color: var(--civ-highlight); box-shadow: 0 0 0 1px var(--civ-highlight); background: #3a3020; }
+.winsp-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 6px; list-style: none; margin: 0; padding: 0; }
+.winsp-part { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; padding: 2px 6px 2px 2px; background: var(--civ-bg); border: 1px solid var(--civ-line-soft); border-radius: 3px; }
+.winsp-part:hover { border-color: var(--civ-accent); }
+.winsp-part-main { flex: 1 1 0; display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0; font: inherit; text-align: left; color: inherit; background: none; border: 0; cursor: grab; }
+.winsp-part-text { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.3; }
+.winsp-part-text strong { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.winsp-part-text small { font-size: 11px; color: var(--civ-good); }
+.winsp-part-actions { flex: none; display: flex; flex-direction: column; gap: 2px; } .winsp-part-actions .Button { text-align: center; }
+.winsp-part-off { background: var(--civ-inset); border-style: dashed; }
+.winsp-part-off .winsp-part-main { cursor: default; } .winsp-part-off .winsp-sprite { opacity: .45; }
+.winsp-part-off strong { color: var(--civ-faint); } .winsp-part-off .winsp-part-text small { color: var(--civ-warn); }
+.winsp-part-text small + small { color: var(--civ-faint) !important; }
+.winsp-part-lit { border-color: var(--civ-highlight); border-style: solid; box-shadow: inset 3px 0 0 var(--civ-highlight); }
+.winsp-part-picked { background: #4a3b22; border-color: var(--civ-highlight); box-shadow: inset 3px 0 0 var(--civ-highlight); } .winsp-part-picked strong { color: var(--civ-highlight); }
+.winsp-confirm { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0 3px 4px; padding: 5px 8px; font-size: 12px; background: var(--civ-inset); border-left: 3px solid var(--civ-warn-line); }
+.winsp-confirm span { flex: 1 1 100%; }
+.winsp-none { margin: 0; padding: 4px 2px; font-size: 12.5px; color: var(--civ-faint); }
+.winsp-busy .winsp-fitted, .winsp-busy .winsp-part-main { cursor: default; }
+.winsp-tab:focus-visible, .winsp-part-main:focus-visible { outline: 2px solid var(--civ-highlight); outline-offset: 1px; }
+
