@@ -60,6 +60,26 @@
       supercritical_boiler_cracked  a cladding panel blown out over burst
                                 tubes, the header and a riser split, soot,
                                 lamps and gauge dead.
+      atmospheric_engine        an early-1700s Newcomen engine: a tall narrow
+                                brick engine house under a slate roof, its near
+                                wall cut away to show the open-topped iron
+                                cylinder standing on a low domed haystack
+                                boiler in its brick setting; the great oak
+                                beam with arch heads rocks on the bob wall and
+                                hangs chain and pump rods down a stone-curbed
+                                shaft mouth outside. Still.
+      atmospheric_engine_on     4 frames, delay 3: the beam rocks (outer end
+                                up, level, down, level), the pump rods and
+                                their coupling moving with it, a faint puff at
+                                the cylinder, a dim firebox glow.
+      beam_engine               a 1770s-80s Watt rotative beam engine on a
+                                stone bed: a fish-bellied iron beam on a
+                                column, the cylinder and valve chest under one
+                                end, a connecting rod from the other down to
+                                the crank of a large five-armed flywheel. Still.
+      beam_engine_on            4 frames, delay 2: the beam rocking, the crank
+                                and flywheel arms turning, a faint wisp at the
+                                cylinder.
 
 Every pixel is placed by this script from the fixed palettes below (Pillow
 only); no external or generated artwork. The iron greys are those of the iron
@@ -67,7 +87,9 @@ furnace in icons/obj/engines32.dmi and the pipes in icons/obj/machines/pipes.dmi
 the brick is the dark red of the steam engine's flywheel there, so the boilers
 stand beside the existing furnace, engine and pipework; the alternator's green
 is that steam engine's frame and the tower's concrete greys are the concrete
-halfwall's in icons/obj/structures.dmi. Light comes from the
+halfwall's in icons/obj/structures.dmi. The early engines add one oak ramp for
+their timber; the beam engine's beam is that machine green and its flywheel rim
+the firebrick red, as on the steam engine. Light comes from the
 upper left; each machine gets the same near-black outline as its neighbours.
 
 Run with Pillow to reproduce the sheet:
@@ -126,6 +148,7 @@ CAST = [(138, 138, 136), (116, 116, 116), (98, 98, 98), (83, 83, 83), (70, 70, 7
         (32, 32, 32)]
 RED = [(196, 56, 42), (146, 36, 28), (94, 24, 20)]            # valve handwheels
 BELT = [(120, 86, 48), (83, 54, 8), (59, 38, 4)]              # leather belting (the turbine's browns)
+WOOD = [(176, 128, 74), (144, 100, 54), (114, 77, 40), (86, 57, 29), (60, 40, 21)]    # oak beam and rods
 LAMP_ON = {'g': (96, 236, 104), 'r': (244, 74, 54), 'a': (252, 196, 64)}
 LAMP_OFF = {'g': (28, 60, 34), 'r': (76, 26, 22), 'a': (82, 62, 24)}
 
@@ -1217,6 +1240,233 @@ def supercritical(mode='cold', frame=0):
     return t.im
 
 
+# ------------------------------------------------------ early steam engines --
+
+EARLY_FRAMES = 4
+ROCK_K = (-2, 0, 2, 0)                               # the beam's outer end: up, level, down, level
+
+
+def lean(x, pivot_x, arm, k):
+    """How far a rocking beam's centre line sits below its pivot at column x."""
+    return int(math.floor(k * (x - pivot_x) / float(arm) + 0.5))
+
+
+def faint_wisp(t, x, y, frame, strength=0.55):
+    """A thin puff for the low-pressure engines; nothing on the fourth frame."""
+    if frame < len(WISPS):
+        for dx, dy, a in WISPS[frame]:
+            t.veil(x + dx, y + dy, (244, 246, 246), int(a * strength))
+
+
+def ashlar(t, x0, y0, x1, y1, seed=0):
+    """Dressed stone blocks: courses two pixels high under a lit top edge."""
+    for y in range(y0, y1 + 1):
+        course = (y - y0 + 1) // 2
+        for x in range(x0, x1 + 1):
+            joint = (x - x0 + course * 4) % 7 == 0
+            if y == y0:
+                col = ROCK[0]
+            elif joint:
+                col = ROCK[4]
+            else:
+                tone = 1 + (noise((x - x0 + course * 4) // 7, course, 40 + seed) % 3 == 0)
+                col = step(ROCK, tone + ((y - y0) % 2 == 0))
+            t.put(x, y, col)
+
+
+AE_PIVOT = (17, 8)
+AE_ARM = 10
+AE_IN_X, AE_OUT_X = 8, 27                            # where the two chains hang
+AE_DOOR = (7, 27, 9, 29)
+AE_DARK = (36, 23, 19)                               # the far wall, seen through the cut-away side
+
+
+def atmospheric_engine(mode='cold', frame=0):
+    on = mode == 'on'
+    k = ROCK_K[frame] if on else 0
+    px, py = AE_PIVOT
+    t = Tile()
+    # the house, its near wall cut away: far wall, end wall, bob wall, boiler setting
+    for y in range(4, 31):
+        for x in range(4, 19):
+            t.put(x, y, AE_DARK if (y // 2 + x // 4) % 5 else (44, 28, 23))
+    bricks(t, 1, 4, 3, 30, seed=5)
+    bricks(t, 14, 11, 18, 30, seed=6)
+    bricks(t, 4, 25, 13, 30, seed=7)
+    for x in range(4, 14):
+        t.tint(x, 25, BRICK[0], 0.35)
+    for y in range(11, 31):
+        t.tint(14, y, BRICK[0], 0.3)
+        t.tint(18, y, BRICK[4], 0.45)
+    # slate roof
+    for y in range(1, 4):
+        for x in range(1 if y == 1 else 0, 19 if y == 1 else 20):
+            t.put(x, y, step(IRON, (3, 4, 6)[y - 1] + (x % 4 == 0 and y < 3)))
+    # the haystack boiler, domed, in its setting, and the firedoor under it
+    for y, x0, x1 in ((21, 7, 9), (22, 6, 10), (23, 5, 11), (24, 5, 11)):
+        for x in range(x0, x1 + 1):
+            f = (x - x0) / float(max(1, x1 - x0))
+            t.put(x, y, step(PLATE, (0 if y < 23 else 1) + (0 if f < 0.3 else 1 if f < 0.65 else 3)))
+    x0, y0, x1, y1 = AE_DOOR
+    for y in range(y0 - 1, y1 + 1):
+        for x in range(x0 - 1, x1 + 2):
+            t.put(x, y, step(IRON, 3 if x == x0 - 1 or y == y0 - 1 else 6))
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            if on:
+                n = noise(x + frame * 3, y + frame * 5, 71) % 3
+                t.put(x, y, mix(step(FIRE, 1 + n - (y == y1)), HOLE, 0.18))
+            else:
+                t.put(x, y, HOLE)
+    # the open-topped iron cylinder standing on the boiler
+    column(t, 6, 10, 15, 20, IRON, bands=(18,))
+    for x in range(5, 12):
+        t.put(x, 14, step(IRON, 0 if x < 8 else 1 if x < 10 else 3))
+    t.put(11, 19, BRASS[0])                          # the injection cock
+    t.put(12, 19, BRASS[1])
+    # plummer block on the bob wall
+    for x in range(16, 19):
+        t.put(x, 10, step(IRON, 1 if x < 18 else 4))
+    # chains and rods
+    iy = py + lean(AE_IN_X, px, AE_ARM, k)
+    oy = py + lean(AE_OUT_X, px, AE_ARM, k)
+    for y in range(iy + 3, 14):
+        t.put(AE_IN_X, y, IRON[0] if y >= 12 or (y - iy) % 2 else IRON[3])
+    for y in range(oy + 3, 25):
+        if y < oy + 6:
+            t.put(AE_OUT_X, y, IRON[0] if (y - oy) % 2 else IRON[3])
+        else:
+            t.put(AE_OUT_X, y, WOOD[1] if (y - oy) % 5 else WOOD[3])
+    for x in range(AE_OUT_X - 1, AE_OUT_X + 2):      # the rod coupling, moving with the beam
+        t.put(x, oy + 9, step(IRON, 0 if x < AE_OUT_X + 1 else 3))
+        t.put(x, oy + 10, step(IRON, 3 if x < AE_OUT_X + 1 else 5))
+    # the great beam with its arch heads
+    for x in range(AE_IN_X + 1, AE_OUT_X):
+        y = py + lean(x, px, AE_ARM, k)
+        strap = x in (11, 23)
+        t.put(x, y - 1, IRON[1] if strap else WOOD[0])
+        t.put(x, y, IRON[3] if strap else WOOD[1] if noise(x, 0, 73) % 4 else WOOD[2])
+        t.put(x, y + 1, IRON[5] if strap else WOOD[3])
+    for xe, face, back, cy in ((AE_IN_X, 0, 1, iy), (AE_OUT_X, 0, -1, oy)):
+        for dy in range(-3, 4):
+            t.put(xe + back, cy + dy, step(WOOD, 1 if dy < 0 else 2 if dy < 2 else 3))
+            if abs(dy) < 3:
+                t.put(xe + face, cy + dy, step(WOOD, 0 if back > 0 else 2) if abs(dy) < 2 or back > 0 else WOOD[3])
+    t.put(px, py, IRON[0])
+    t.put(px, py + 1, IRON[4])
+    # the shaft: a stone curb round a black mouth
+    ashlar(t, 23, 27, 31, 30, seed=3)
+    for x in range(24, 31):
+        t.put(x, 24, ROCK[1])
+        t.put(x, 25, HOLE)
+        t.put(x, 26, HOLE)
+    for y in (25, 26):
+        t.put(23, y, ROCK[0])
+        t.put(31, y, ROCK[2])
+        t.put(AE_OUT_X, y, WOOD[3])
+    t.outline()
+    if on:
+        door = set((x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1))
+        glow(t, 8.5, 28.5, 4.2 - (frame % 2) * 0.4, 0.34, skip=door)
+        faint_wisp(t, 10, 14, frame)
+    return t.im
+
+
+BE_PIVOT = (15, 6)
+BE_ARM = 10
+BE_IN_X, BE_OUT_X = 5, 25
+BE_HUB = (24.0, 19.0)
+BE_R = 6.9
+BE_THROW = 2.0
+
+
+def flywheel(t, cx, cy, r, angle, crank):
+    """A five-armed flywheel face on, with the crank on its shaft."""
+    for y in range(int(cy - r) - 1, int(cy + r) + 2):
+        for x in range(int(cx - r) - 1, int(cx + r) + 2):
+            fx, fy = x + 0.5 - cx, y + 0.5 - cy
+            d = math.hypot(fx, fy)
+            if d > r:
+                continue
+            lit = (fx + fy) / max(d, 0.01)
+            if d > r - 1.7:
+                col = step(BRICK, 0 if lit < -0.6 else 1 if lit < 0.2 else 2 if lit < 0.9 else 3)
+            elif d < 1.3:
+                col = step(IRON, 1 if lit < 0 else 4)
+            else:
+                best = 9.0
+                for n in range(5):
+                    a = angle + n * 2 * math.pi / 5
+                    along = fx * math.cos(a) + fy * math.sin(a)
+                    if along > 0:
+                        best = min(best, abs(fx * math.sin(a) - fy * math.cos(a)))
+                if best >= 0.6:
+                    continue
+                col = step(IRON, 0 if lit < 0 else 2)
+            t.put(x, y, col)
+    pin = (int(math.floor(cx + math.cos(crank) * BE_THROW)), int(math.floor(cy + math.sin(crank) * BE_THROW)))
+    return pin
+
+
+def line(t, x0, y0, x1, y1, col):
+    n = max(abs(x1 - x0), abs(y1 - y0), 1)
+    for i in range(n + 1):
+        t.put(int(math.floor(x0 + (x1 - x0) * i / float(n) + 0.5)),
+              int(math.floor(y0 + (y1 - y0) * i / float(n) + 0.5)), col)
+
+
+def beam_engine(mode='cold', frame=0):
+    on = mode == 'on'
+    phase = frame if on else 1                       # at rest: beam level, crank forward
+    k = ROCK_K[phase]
+    px, py = BE_PIVOT
+    t = Tile()
+    ashlar(t, 1, 26, 30, 30, seed=1)
+    # the column and its capital
+    column(t, 14, 16, 10, 25, IRON, bands=(12, 23))
+    for x in range(13, 18):
+        t.put(x, 9, step(IRON, 0 if x < 16 else 3))
+        t.put(x, 25, step(IRON, 2 if x < 16 else 5))
+    # the cylinder, lagged in iron, with its valve chest
+    column(t, 3, 7, 14, 24, CAST, bands=(19,))
+    for x in range(2, 9):
+        t.put(x, 13, step(CAST, 0 if x < 5 else 2 if x < 7 else 4))
+        t.put(x, 25, step(CAST, 3 if x < 7 else 6))
+    for y in range(16, 23):
+        t.put(9, y, PLATE[0] if y < 22 else PLATE[2])
+        t.put(10, y, PLATE[2] if y < 22 else PLATE[4])
+    t.put(9, 15, BRASS[0])
+    t.put(10, 15, BRASS[1])
+    t.put(9, 19, BRASS[1])
+    for y in range(23, 26):
+        t.put(9, y, IRON[4])
+    cx, cy = BE_HUB
+    crank = math.radians(-90 + 90 * phase)
+    pin = flywheel(t, cx, cy, BE_R, crank + math.radians(36), crank)
+    iy = py + lean(BE_IN_X, px, BE_ARM, k)
+    oy = py + lean(BE_OUT_X, px, BE_ARM, k)
+    # crank, connecting rod, piston rod
+    line(t, int(cx), int(cy), pin[0], pin[1], IRON[0])
+    line(t, BE_OUT_X, oy + 2, pin[0], pin[1], CAST[0])
+    t.put(pin[0], pin[1], BRASS[0])
+    for y in range(iy + 2, 13):
+        t.put(BE_IN_X, y, CAST[0])
+    t.put(BE_IN_X, 12, BRASS[0])
+    # the fish-bellied iron beam
+    for x in range(BE_IN_X - 1, BE_OUT_X + 2):
+        y = py + lean(x, px, BE_ARM, k)
+        h = 2 if abs(x - px) <= 5 else 1
+        for dy in range(-h, h + 1):
+            col = GREEN[0] if dy == -h else GREEN[5] if dy == h else GREEN[2 if dy < 0 else 3]
+            t.put(x, y + dy, col)
+    for xe, ye in ((BE_IN_X, iy), (BE_OUT_X, oy), (px, py)):
+        t.put(xe, ye, BRASS[0] if xe == px else IRON[0])
+    t.outline()
+    if on:
+        faint_wisp(t, 7, 13, frame)
+    return t.im
+
+
 # ------------------------------------------------------------------- sheet --
 
 def all_states():
@@ -1241,6 +1491,10 @@ def all_states():
         ('supercritical_boiler', [supercritical()], 0),
         ('supercritical_boiler_on', [supercritical('on', f) for f in range(FRAMES)], DELAY),
         ('supercritical_boiler_cracked', [supercritical('cracked')], 0),
+        ('atmospheric_engine', [atmospheric_engine()], 0),
+        ('atmospheric_engine_on', [atmospheric_engine('on', f) for f in range(EARLY_FRAMES)], 3),
+        ('beam_engine', [beam_engine()], 0),
+        ('beam_engine_on', [beam_engine('on', f) for f in range(EARLY_FRAMES)], 2),
     ]
 
 
@@ -1288,11 +1542,12 @@ def preview(path, states, scale=4):
     floor = (104, 100, 92, 255)                      # a plain worn-floor backdrop
     pad, label_w, head = 8, 200, 18
     cell = SIZE * scale + pad
-    width = label_w + FRAMES * cell + pad + SIZE + pad * 2
+    most = max(len(frames) for _, frames, _ in states)
+    width = label_w + most * cell + pad + SIZE + pad * 2
     out = Image.new('RGBA', (width, head + len(states) * cell + pad), (38, 40, 46, 255))
     draw = ImageDraw.Draw(out)
     draw.text((label_w + 4, 4), '4x, one cell per frame', fill=(220, 220, 220))
-    draw.text((label_w + FRAMES * cell + 2, 4), '1x', fill=(220, 220, 220))
+    draw.text((label_w + most * cell + 2, 4), '1x', fill=(220, 220, 220))
     y = head
     for name, frames, delay in states:
         label = name if len(frames) == 1 else '%s\n%d frames, delay %g' % (name, len(frames), delay)
@@ -1303,7 +1558,7 @@ def preview(path, states, scale=4):
             out.paste(tile.resize((SIZE * scale,) * 2, Image.NEAREST), (label_w + i * cell, y))
         tile = Image.new('RGBA', (SIZE, SIZE), floor)
         tile.alpha_composite(frames[0])
-        out.paste(tile, (label_w + FRAMES * cell + pad, y + (cell - SIZE) // 2))
+        out.paste(tile, (label_w + most * cell + pad, y + (cell - SIZE) // 2))
         y += cell
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     out.convert('RGB').save(path)

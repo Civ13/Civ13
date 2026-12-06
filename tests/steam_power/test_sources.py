@@ -56,6 +56,17 @@ class Wiring(unittest.TestCase):
                       'geothermal_well', 'supercritical_boiler'):
             self.assertIn(state, script)
 
+    def test_early_steam_wired(self):
+        self.assertIn('#include "code\\modules\\1713\\machinery\\early_steam.dm"', read('civ13.dme'))
+        nodes = read('code/modules/research_tree/research_node.dm')
+        recipes = read('config/crafting/material_recipes_global.txt')
+        for path in ('/obj/structure/cellar_pump/steam/atmospheric', '/obj/structure/workshop_machine/mover/steam_engine/beam'):
+            self.assertIn('"%s" = "blast_furnaces"' % path, nodes)
+            self.assertIn(',%s,' % path, recipes)
+        script = read('tests/sprites/create_steam_power.py')
+        for state in ('atmospheric_engine', 'beam_engine'):
+            self.assertIn(state, script)
+
     def test_engine_hooks(self):
         external = read('code/modules/1713/machinery/engines/external_combustion.dm')
         self.assertIn('external_heat_power(FALSE) > 0', external)
