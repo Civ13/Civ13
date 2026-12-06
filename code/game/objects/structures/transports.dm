@@ -71,6 +71,8 @@
 		update_icon()
 		if (loc != upkeep_start)
 			upkeep_step(upkeep_start)
+			// Each tile ridden costs fuel (vehicle_fuel.dm).
+			burn_drive_fuel()
 	catch (var/exception/E)
 		lease.release()
 		throw E

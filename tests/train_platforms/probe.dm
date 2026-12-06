@@ -1157,11 +1157,11 @@ var/global/platform_probe_runtime_error = FALSE
 	L.fuel = 100
 	L.boiler_time = world.time - 600
 	L.boiler_tick()
-	platform_check("boiler/raises_steam_by_the_clock", boiler_near(L.pressure, 50) && boiler_near(L.fuel, 98.8) && L.on)
+	platform_check("boiler/raises_steam_by_the_clock", boiler_near(L.pressure, 50) && boiler_near(L.fuel, 99.88) && L.on)
 	L.on = FALSE
 	L.boiler_time = world.time - 1200
 	L.boiler_tick()
-	platform_check("boiler/cools_with_the_fire_out", boiler_near(L.pressure, 40) && boiler_near(L.fuel, 98.8))
+	platform_check("boiler/cools_with_the_fire_out", boiler_near(L.pressure, 40) && boiler_near(L.fuel, 99.88))
 
 	var/mob/living/human/platform_rider/fireman = new(platform_turf(141, 4))
 	platform_check("boiler/injector_control", ("Injector off" in L.extra_controls()) && L.handle_control("Injector off", fireman) && !L.injector && ("Injector on" in L.extra_controls()) && !L.handle_control("Whistle", fireman) && findtext(L.state_text(), "injector off"))
@@ -1839,7 +1839,7 @@ var/global/platform_probe_runtime_error = FALSE
 	E.fuel = 100
 	var/clean = E.clinker == 0 && E.clinker_factor() == 1 && E.fire_factor() == 1
 	E.steam_use(3, E.haul, 20)
-	var/dirty = abs(E.clinker - 5) < 0.01 && E.clinker_factor() == 1
+	var/dirty = abs(E.clinker - 0.05) < 0.001 && E.clinker_factor() == 1
 	E.clinker = 70
 	var/half = abs(E.clinker_factor() - 0.75) < 0.01 && abs(E.fire_factor() - 0.75) < 0.01 && findtext(E.state_text(), "dirty with clinker")
 	E.clinker = 100

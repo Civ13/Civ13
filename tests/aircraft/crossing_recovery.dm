@@ -131,7 +131,9 @@ var/aircraft_save_ack = FALSE
 	E.fueltank.reagents.add_reagent(fuel_type, cruise_charge, safety = TRUE)
 	var/list/other_fuels = E.fuels - fuel_type
 	var/reserve_type = other_fuels[1]
-	E.fueltank.reagents.add_reagent(reserve_type, 5, safety = TRUE)
+	// Enough for the reserve, too little for the cruise charge as well.
+	var/reserve = max(0.1, A.flight_burn_per_second() + engine_fuel_per_second(E.fuelefficiency, ENGINE_IDLE_POWER_SHARE))
+	E.fueltank.reagents.add_reagent(reserve_type, reserve + cruise_charge / 2, safety = TRUE)
 	aircraft_check(A.air_crossing_fuel(cruise_charge) == fuel_type, "a separate accepted fuel can supply the reserve ([E.fueltank.reagents.get_reagent_amount(fuel_type)] [fuel_type], [E.fueltank.reagents.get_reagent_amount(reserve_type)] [reserve_type])")
 	E.fueltank.reagents.clear_reagents()
 	E.fueltank.reagents.add_reagent(fuel_type, 450, safety = TRUE)

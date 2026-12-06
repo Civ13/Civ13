@@ -50,19 +50,21 @@ the allowance.
 - Fuel tank: the units the engine's tank holds (`fuel_capacity()`). An engine
   draws from one tank, so several are reckoned on the smallest.
 - Starting: `engine_start_fuel()`, the units the tank must hold for a start.
-- Land vehicles: what the running engine burns a minute
-  (`engine_fuel_per_second()` at `ENGINE_IDLE_POWER_SHARE`: nothing is wired to
-  a vehicle's engine, so it burns the same in every gear), how long a full
-  tank lasts, top speed from the axis's top gear (the speed ladder, or
-  `"gears"` in `vehicle_draught_axes` for the heavy axis) and the range that
-  gives.
+- Land vehicles: fuel economy in units a 100 km (`tile_burn()`, the built
+  vehicle's `drive_fuel_per_tile()`; see [vehicle fuel](vehicle-fuel.md)),
+  what the idling engine sips an hour (`engine_fuel_per_second()` at
+  `ENGINE_IDLE_POWER_SHARE`), how long a full tank lasts driving in top gear
+  (`drive_seconds()`) and idling, top speed from the axis's top gear (the
+  speed ladder, or `"gears"` in `vehicle_draught_axes` for the heavy axis)
+  and the range that gives.
 - Planes: burn a minute in low flight and at cruise (`aircraft_flight_burn()`
-  on `aircraft_airframe_thrift()` plus `aircraft_running_burn()`), flight
-  time on a full tank (`aircraft_endurance_seconds()`, the same proc behind
-  the pilot's "The tank holds about N seconds of flight" at liftoff), takeoff
-  roll on a runway and on open ground (`aircraft_airframe_extra_roll()`),
-  speed (`aircraft_flight_interval()`) and range at cruise. A pilot with
-  Aviation & Rocketry sees the lower burn their training gives.
+  on `aircraft_airframe_thrift()` at the flight pace, plus
+  `aircraft_running_burn()`), flight time on a full tank
+  (`aircraft_endurance_seconds()`, the same proc behind the pilot's endurance
+  message at liftoff), takeoff roll on a runway and on open ground
+  (`aircraft_airframe_extra_roll()`), speed (`aircraft_flight_interval()`)
+  and range at cruise. A pilot with Aviation & Rocketry sees the lower burn
+  their training gives.
 - Cargo: 20 items for each hold.
 
 Every figure calls the proc the built vehicle uses; the probes build the

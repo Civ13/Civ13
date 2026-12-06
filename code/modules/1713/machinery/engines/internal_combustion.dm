@@ -10,11 +10,6 @@
 //Turbine
 
 #define FUEL_CONSUMPTION_MODIFIER 2
-// The share of its full-load burn an engine pays to drive a hull at full
-// ahead, on top of its idle share. It was 0.9: a 2000 cc ship engine emptied
-// a 450-unit tank in under eight minutes. At 0.15 the tank lasts half an hour
-// at full ahead and longer at the slower steps.
-#define ENGINE_CRAFT_LOAD_SHARE 0.15
 
 /obj/structure/engine/internal
 	name = "internal combustion engine"
@@ -165,15 +160,29 @@
 /proc/engine_start_fuel(efficiency)
 	return efficiency * 5
 
+// Real-world fuel economy (code/__defines/liquid_fuels.dm). Vehicles burn
+// by the distance they go, not by the second: a tile is a metre and a unit
+// a litre.
+/// Returns the litres an engine of that full-load burn uses to drive one tile on a road, times factor (tracks, hulls).
+/proc/engine_tile_fuel(efficiency, factor = 1)
+	return max(0, efficiency) / ENGINE_REFERENCE_BURN * ENGINE_ROAD_LITRES / FUEL_TILES_PER_100KM * factor
+
 // Driving a hull, on top of its own running (naval/air_figures.dm reckons a
-// drawn airship's engines with it).
+// drawn airship's engines with it). A hop at share of full ahead covers that
+// share of the full-ahead tiles, and each tile costs a hull's road burn.
 /// Returns the fuel an engine of that full-load burn pays to drive a hull for seconds at share of full power.
 /proc/engine_craft_fuel(efficiency, share = 1, seconds = 1)
-	return efficiency * clamp(share, 0, 1) * seconds * FUEL_CONSUMPTION_MODIFIER * ENGINE_CRAFT_LOAD_SHARE
+	var/tiles = clamp(share, 0, 1) * VESSEL_SPEED_FULL * VESSEL_TILES_PER_STEP * seconds * 10 / VESSEL_HOP_INTERVAL
+	return engine_tile_fuel(efficiency, ENGINE_HULL_FUEL_FACTOR) * tiles
 
+// An engine with nothing to drive but itself idles and only sips; one
+// working a load (a generator's cables) burns its share of full load.
 /// Returns the fuel an engine of that full-load burn uses a second at that share of its full power.
 /proc/engine_fuel_per_second(efficiency, share = 1)
-	return efficiency * clamp(share, 0, 1) * FUEL_CONSUMPTION_MODIFIER
+	share = clamp(share, 0, 1)
+	if (share <= ENGINE_IDLE_POWER_SHARE)
+		return efficiency * ENGINE_IDLE_FUEL_SHARE
+	return efficiency * share * FUEL_CONSUMPTION_MODIFIER
 
 /// Returns the accepted fuel in the tank with enough for a start, or null.
 /obj/structure/engine/internal/proc/start_fuel()

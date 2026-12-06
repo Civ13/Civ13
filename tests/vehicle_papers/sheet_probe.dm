@@ -172,13 +172,15 @@ var/naval_runtime_error = FALSE
 	naval_check(A.engine == E && E.fueltank == T && car.fuel_capacity() == T.volume, "the sheet has the built car's tank ([car.fuel_capacity()] against [T.volume])")
 	naval_check(car.engine_burn() == E.fuelefficiency && car.start_fuel() == E.start_fuel_needed() && car.running_burn() == burning, "its engine's burn, starting fuel and what it burns running ([car.running_burn()] against [burning])")
 	naval_check(car.run_seconds() == round(T.volume / burning), "and how long a full tank runs it ([car.run_seconds()] s)")
+	naval_check(car.tile_burn() == A.drive_fuel_per_tile(), "and what a tile driven costs ([car.tile_burn()] against [A.drive_fuel_per_tile()])")
+	naval_check(car.drive_seconds() == round(T.volume / (burning + A.drive_fuel_per_tile() * 10 / A.gear_interval(A.speeds))), "and how long a full tank drives it in top gear ([car.drive_seconds()] s)")
 	naval_check(car.top_interval() == A.gear_interval(A.speeds), "the sheet has the light axis's top gear ([car.top_interval()] against [A.gear_interval(A.speeds)])")
 	var/datum/vehicle_draught/tank = examples[3]
 	naval_check(tank.top_interval() == H.gear_interval(H.speeds), "and the heavy axis's ([tank.top_interval()] against [H.gear_interval(H.speeds)])")
 	var/told = jointext(car.figure_lines(), " ")
 	naval_check(findtext(told, "Fuel tank: 250 units") && findtext(told, "Full tank lasts:") && findtext(told, "Top speed:") && findtext(told, "Range:"), "the summary tells them ([told])")
 	naval_check(findtext(car.summary_text(), "Full tank lasts:"), "inside the sheet's summary")
-	naval_check(sheet_report_has(car, DESIGN_NOTE, "runs its engine for about"), "and the checks note the running time")
+	naval_check(sheet_report_has(car, DESIGN_NOTE, "drives it for about"), "and the checks note the driving time")
 	var/datum/vehicle_draught/truck = examples[2]
 	naval_check(findtext(jointext(truck.figure_lines(), " "), "Cargo: 80 items"), "a truck's summary counts its holds")
 	// A drawing with a gap says what is missing instead of a figure.

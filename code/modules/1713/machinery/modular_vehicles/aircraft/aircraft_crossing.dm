@@ -175,12 +175,13 @@ var/global/list/air_crossing_planes = list()
 	var/obj/structure/engine/internal/E = engine
 	if (!istype(E))
 		return 0
-	return flight_fuel_efficiency(E) * 2 * flight_fuel_node_scale(pilot) * load_scale()
+	var/interval = aircraft_flight_interval(gear_interval(speeds), TRUE, load_scale())
+	return aircraft_flight_burn(flight_fuel_efficiency(E), TRUE, flight_fuel_node_scale(pilot), load_scale(), interval)
 
 // The fuel a crossing of this many tiles of the layout burns.
 /// Returns the fuel needed to cross the given number of tiles for pilot.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_crossing_fuel_need(tiles, mob/pilot)
-	return round(cruise_fuel_per_second(pilot) * AIR_CROSSING_SECONDS_PER_TILE * tiles, 0.1)
+	return round(cruise_fuel_per_second(pilot) * AIR_CROSSING_SECONDS_PER_TILE * tiles, 0.01)
 
 // The fuel id in her tank that holds amount, or null.
 /// Finds tank fuel with at least amount, optionally excluding the cruise fuel.
@@ -198,7 +199,7 @@ var/global/list/air_crossing_planes = list()
 	var/obj/structure/engine/internal/E = engine
 	if (!istype(E) || !E.fueltank?.reagents)
 		return null
-	var/reserve = max(0.1, flight_burn_per_second() + engine_fuel_per_second(E.fuelefficiency))
+	var/reserve = max(0.1, flight_burn_per_second() + engine_fuel_per_second(E.fuelefficiency, ENGINE_IDLE_POWER_SHARE))
 	var/fuel = fuel_holding(amount + reserve)
 	if (fuel)
 		return fuel
