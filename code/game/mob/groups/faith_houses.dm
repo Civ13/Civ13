@@ -355,7 +355,7 @@
 	return TRUE
 
 // Adds earned points within the daily cap. tile is a "land:x,y,z" key credited once per 30 days.
-/mob/living/human/proc/faith_points_add(amount, why, tile = null)
+/mob/living/human/proc/faith_points_add(amount, why, tile = null, past_cap = FALSE)
 	if (!isnum(amount) || amount <= 0 || !istext(religion) || religion == "none" || !faith_may_worship() || !ckey)
 		return 0
 	if (!islist(faith_points) || faith_points["faith"] != religion)
@@ -372,7 +372,8 @@
 		while (tiles.len > 200)
 			tiles.Cut(1, 2)
 		faith_points["tiles"] = tiles
-	amount = min(amount, FAITH_POINTS_DAILY - faith_points["today"])
+	if (!past_cap) // divine_trials.dm: a trial reward is not daily work
+		amount = min(amount, FAITH_POINTS_DAILY - faith_points["today"])
 	if (amount <= 0)
 		return 0
 	var/before = faith_points["points"]
