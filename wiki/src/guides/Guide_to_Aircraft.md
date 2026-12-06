@@ -213,16 +213,26 @@ An instrument landing system guides a plane down to a runway by radio, so you ca
 - **ILS localizer:** stand it on the runway's centreline just beyond the far end, facing back down the runway toward where planes come in (**Rotate** turns it). It beams the centreline up to 60 tiles out, in a cone that widens with distance. Pilots know it by the runway number of its landing direction: a localizer that faces north serves planes landing heading south, **ILS 18** (north is 36, east 09, west 27). **Name approach** adds up to three letters, such as L and R for two parallel runways.
 - **ILS glide slope antenna:** stand it beside the runway where planes should touch down, within 5 tiles of the centreline. It adds a glide path that rises one height level for every 2 tiles out from the touchdown point, up to 40 tiles. Without it the localizer gives the course only.
 
-**In the cockpit**, use **Tune ILS** on the control column or click the ILS dial on the HUD, under the height button, and pick an approach in range. The dial works like a real cross-pointer: fly toward the needles. The upright needle is the centreline and the flat one is the glide path. The text under it reads, for example, **ILS 18 - DIST 14** and **LEFT 3 - DOWN 2**: steer 3 tiles left and come down 2 levels. Striped flags show a part of the signal you are not receiving, and **TURN TO RUNWAY** means you are not pointing in the landing direction. A chime and a message mark the **outer marker** 20 tiles from touchdown and the **middle marker** at 6.
+**Runways need no stations.** Every runway in the land shows up in the ILS by itself, with an approach from each end named by the heading you land on: a north-south strip gives **RWY 36** (landing north) and **RWY 18** (landing south). Its centreline and glide path come from the strip itself, so it needs no power, and the glide path touches down two tiles in from the end you come in over. A runway whose approach already has a localizer is listed under the localizer's name instead. A carrier's flight deck counts as a runway too.
 
-**Approach mode** lets the autopilot fly the approach. Choose it from the same menu while in the beam:
+**In the cockpit**, use **Tune ILS** on the control column or click the ILS dial on the HUD, under the height button, and pick an approach: every runway in the land, and any localizer in range. The dial works like a real cross-pointer: fly toward the needles. The upright needle is the centreline and the flat one is the glide path. The text under it reads, for example, **ILS 18 - DIST 14** and **LEFT 3 - DOWN 2**: steer 3 tiles left and come down 2 levels. Striped flags show a part of the signal you are not receiving, and **TURN TO RUNWAY** means you are not pointing in the landing direction. A chime and a message mark the **outer marker** 20 tiles from touchdown and the **middle marker** at 6.
 
-1. Turn to point in the landing direction. The autopilot captures the localizer and lamps **AUTO APPROACH**.
-2. It eases the plane sideways back onto the centreline and, once the glide path comes down to you, follows it down. Above the glide path it descends to meet it; below it, it holds height until the path reaches you.
-3. Slow to **second gear** on the way in. The autopilot warns you if you are still too fast.
-4. Three tiles from touchdown it hands the plane back just above the runway. Press **Descend** to land, or **Climb** to go around.
+**Approach mode** puts the autopilot in charge of the whole approach and the landing. Choose it from the same menu once you are in the air, anywhere in the land:
 
-Climb, Descend, turning away from the runway or losing the signal disconnects approach mode. Helicopters can read the dial but have no approach mode.
+1. Away from the approach, the autopilot climbs above the rooftops and flies round to a point on the centreline about 24 tiles out from the runway, then turns down it.
+2. Pointing down the approach, it captures the course and lamps **AUTO APPROACH**. It eases the plane sideways onto the centreline, slows to **second gear** and follows the glide path down, keeping clear of anything tall on the way in.
+3. Three tiles from touchdown it flares, sets the plane down on the runway and brakes to a stop, then hands you the controls.
+4. If the plane is not down by the end of the runway it goes around and flies the approach again. After two go-arounds it climbs away and gives the controls back.
+
+On an approach with a localizer but no glide slope antenna, the autopilot holds the course and comes down once it is over the runway. Climb, Descend, a turn of your own or losing the signal disconnects approach mode. Helicopters can read the dial but have no approach mode.
+
+### Flight plans
+
+A flight plan sends the autopilot runway to runway, in this land or another one. Choose **Flight plan** from the ILS menu, on the ground or in the air, and pick a runway: **Here:** for one in this land, or a land the map edges lead to, with the number of crossings it takes. Lands far away list the runways they have told this one about.
+
+Before the plan is set you are shown roughly how far it is and how much fuel it needs against what is in the tank. That covers the flying over land at cruise height and each crossing's fuel (see [Flying to another continent](#flying-to-another-continent)). If the tank falls short you are warned and can refuel, or set the plan anyway and land on the way.
+
+Once the plane is in the air the autopilot flies the plan. In each land it climbs to cruise height, opens the throttle and heads for the stretch of edge that leads on, then flies off the edge. After each crossing it carries on in the new land. In the last land it flies approach mode down to the runway and lands. If the plane is held at an edge it cannot cross, the autopilot turns it away and gives you the controls rather than stall there. A turn, Climb or Descend of your own, or **Cancel the flight plan**, ends it.
 
 ## Arming the plane
 
