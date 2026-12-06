@@ -206,6 +206,11 @@ for p,s in files.items():
                     tool_notes += f' Second materials {where}; paid when the build completes.'
                 if need.get('water'):tool_notes+=f" Takes {need['water']} units of water from an open container held or at your feet, or none beside running water."
             add(n,'Material / '+Path(p).stem.replace('material_recipes_',''),ingredients,[(b,1)],p,ln,f'Legacy research I/M/M: {ind}/{mil}/{med}; maximum era ordinal {age}; time {t} deciseconds; category {category}; one per turf {one}; floor {floor}; supplied material {mat}. Research-node and map gates also apply.'+tool_notes,row)
+            if need and need.get('metal_parts'):
+                # Power tools take metal parts only, so a drive belt is a chain.
+                for i in records[-1]['inputs']:
+                    if i['id'].startswith('/obj/item/machine_part/'):
+                        i['name']='metal drive chain' if i['id'].startswith('/obj/item/machine_part/belt') else 'metal '+i['name']
 
 def splitargs(s):
     out=[];start=0;depth=0;quoted=False

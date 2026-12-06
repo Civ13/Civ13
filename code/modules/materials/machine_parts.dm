@@ -68,6 +68,12 @@
 /obj/item/machine_part/proc/rating()
 	return part_rating(part_role, part_material)
 
+// Metal means a metal the anvil works (the same list its moulds pour) or
+// aluminium. Power tools refuse wooden, bone, leather and printed parts.
+/// Returns TRUE when the part is made of metal.
+/obj/item/machine_part/proc/part_is_metal()
+	return part_material == "aluminium" || (part_material in anvil_mold_costs)
+
 /obj/item/machine_part/examine(mob/user, distance = -1)
 	..(user, distance)
 	var/datum/part_role/R = get_part_role(part_role)
