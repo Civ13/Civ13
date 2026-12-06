@@ -16052,6 +16052,7 @@
 ":immunization_record_copy": ["list/record", "Returns a copy of a valid immunization record, or null if invalid."],
 ":immunization_record_valid": ["list/record", "Returns TRUE when record is a well formed immunization record."],
 ":in_range": ["source, user", "Returns TRUE when source and user are within one tile of each other."],
+":inactive_flint_test_allowed": ["client/C", "\"Gather one flint\" is a test job for staff checking the inactive-slot pipeline; players never see or start it."],
 ":inactive_slot_toolmaking_book": ["mob/living/human/H", "Only use an ordinary chapter in the character's active hand."],
 ":init_sticker_registry": ["", "Builds the sticker registry from all sticker subtypes, once."],
 ":init_subtypes": ["prototype, list/L", "creates every subtype of prototype (excluding prototype) and adds it to list L. if no list/L is provided, one is created."],

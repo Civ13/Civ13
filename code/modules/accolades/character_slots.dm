@@ -24,6 +24,11 @@
 #define CHARACTER_SLOT_IDLE_MINUTES 30 // a body left in the lobby this long may be switched from
 
 // The points each slot costs, in the order they are bought.
+/// "Gather one flint" is a test job for staff checking the inactive-slot
+/// pipeline; players never see or start it.
+/proc/inactive_flint_test_allowed(client/C)
+	return C?.holder && (C.holder.rights & R_DEBUG)
+
 /// Returns the point cost of unlocking character slot, or 0.
 /proc/character_slot_cost(slot)
 	switch(slot)
@@ -599,7 +604,8 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 			buttons += list(panel_button("Check AI job", "check_job", slot))
 			buttons += list(panel_button("Reclaim AI control", "reclaim_job", slot))
 			if (linked && !assignment_live && !character_slot_return_wait(state, slot))
-				buttons += list(panel_button("Gather one flint", "start_flint_job", slot))
+				if (inactive_flint_test_allowed(owner))
+					buttons += list(panel_button("Gather one flint", "start_flint_job", slot))
 				buttons += list(panel_button("Study Basic Toolmaking", "start_study_job", slot))
 				buttons += list(panel_button("Complete Work Orders", "start_faction_work", slot))
 				if (inactive_slot_world_key())
@@ -611,7 +617,8 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 		else if (show_jobs && linked && !assignment_live)
 			var/mob/living/human/candidate = agent_control.inactive_slot_candidate(ckey, current, slot, state)
 			if (candidate)
-				buttons += list(panel_button("Gather one flint", "start_flint_job", slot))
+				if (inactive_flint_test_allowed(owner))
+					buttons += list(panel_button("Gather one flint", "start_flint_job", slot))
 				if (map && (candidate.civilization in map.custom_civs))
 					buttons += list(panel_button("Complete Work Orders", "start_faction_work", slot))
 				if (inactive_work_chest_ready(candidate, candidate.inactive_work_chest))
@@ -751,6 +758,8 @@ var/global/list/character_slot_cache = list() // ckey -> list(world.time, state)
 			var/account = accolade_client_ckey(C)
 			var/slot = text2num(params["value"])
 			if(!account || directory[account] != C || !isnum(slot) || slot != round(slot) || slot < 1 || slot > character_slots_max)
+				return TRUE
+			if(action == "start_flint_job" && !inactive_flint_test_allowed(C))
 				return TRUE
 			var/job_action = action == "start_study_job" ? "study_toolmaking" : "gather_flint"
 			if (action == "start_faction_work")

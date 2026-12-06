@@ -4,7 +4,7 @@ A verified player can assign work to one of their own inactive characters while 
 
 ## Gathering and study preview
 
-An opted-in persistent world can offer **Gather one flint** in **Characters** for an owned, awake, inactive body after its ordinary return cooldown. The job searches a reachable rock without moving or picking up other items. The slot card reports waiting, active, completed or stopped work and offers **Reclaim AI control**. Normal Play and Continue still follow their usual rules. The job expires after two minutes or three unsuccessful searches.
+An opted-in persistent world can offer **Gather one flint** in **Characters** for an owned, awake, inactive body after its ordinary return cooldown. It is a staff test of the inactive-slot pipeline: only clients with debug rights see the button, and the window refuses the action from anyone else. The job searches a reachable rock without moving or picking up other items. The slot card reports waiting, active, completed or stopped work and offers **Reclaim AI control**. Normal Play and Continue still follow their usual rules. The job expires after two minutes or three unsuccessful searches.
 
 An enrolled shard needs updated region transfer agents and coordinator. The coordinator checks that the exact slot has an explicit home in the requesting region and that every enrolled agent reports clear custody at the same ledger revision. The game checks at assignment and before an award. A missing home, stale ledger, travel, arrival waiting for its owner, or unavailable service blocks work. The custody request cannot claim a home, move a character, or create a body. After ordinary arrival and the owner's return, the eligible inactive slot can take a fresh assignment on its new home shard.
 
