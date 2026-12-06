@@ -342,7 +342,7 @@
 		return
 	if (loc != user && !weapon_inspect_can_look(user))
 		return
-	open_tgui(user, WEAPON_INSPECT_KEY, "weapon_inspect.tmpl", "Inspect: [name]", 720, 760, weapon_inspect_data(user), ui, force_open)
+	open_tgui(user, WEAPON_INSPECT_KEY, "weapon_inspect.tmpl", "Inspect: [name]", 720, 880, weapon_inspect_data(user), ui, force_open)
 
 /// Returns TRUE when user stands close enough to look over this weapon without holding it.
 /obj/item/weapon/gun/proc/weapon_inspect_can_look(mob/living/human/user)
