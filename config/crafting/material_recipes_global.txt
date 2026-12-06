@@ -2448,6 +2448,7 @@ RECIPE: /material/steel/,offshore survey kit,/obj/item/weapon/offshore_survey_ki
 RECIPE: /material/steel/,rotary drilling rig,/obj/structure/oil_derrick/rotary,20,300,1,1,production,90,0,0,8,null
 RECIPE: /material/steel/,pump jack,/obj/structure/oilwell/pump_jack,15,270,1,1,production,90,0,0,8,null
 RECIPE: /material/iron/,prospector's kit,/obj/item/weapon/prospector_kit,2,80,0,1,production,90,0,0,8,null
+RECIPE: /material/steel/,seismic survey set,/obj/item/weapon/seismic_survey_set,3,120,0,1,production,90,0,0,8,null
 RECIPE: /material/steel/,offshore platform kit,/obj/item/weapon/bridge_span/offshore,24,220,0,1,production,110,0,0,8,null
 RECIPE: /material/steel/,offshore oil tank,/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore,12,120,0,1,production,100,0,0,8,null
 RECIPE: /material/steel/,offshore drilling rig,/obj/structure/oilwell/offshore,45,400,1,1,production,120,0,0,8,null
