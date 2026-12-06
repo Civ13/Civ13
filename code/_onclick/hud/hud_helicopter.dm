@@ -171,6 +171,12 @@
 	lay(list("fuel_[round(share * HELO_HUD_FUEL_NEEDLES, 1)]"))
 	figure("[round(share * 100)]%", R["lamp_fuel"] ? "#ffc040" : "#ffffff")
 
+// Clicking the gauge reads it out (vehicle_fuel_gauge.dm).
+/obj/screen/vehicle/flight/helo/fuel/Click()
+	var/obj/structure/vehicleparts/axis/aircraft/A = flown_aircraft()
+	if (A)
+		A.fuel_report(parentmob)
+
 // ---- Row 11: the cyclic's side-slips and the caution lamps ----
 
 /obj/screen/vehicle/flight/helo/slide_left

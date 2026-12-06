@@ -345,7 +345,7 @@ var/global/list/airborne_aircraft = list()
 	set_flight_state(AIRCRAFT_LOW)
 	visible_message(SPAN_NOTICE("\The [src] lifts off the ground and climbs into the air."))
 	if (engine && engine.on)
-		pilot_message(SPAN_NOTICE("The tank holds about [flight_endurance()] seconds of flight."))
+		pilot_message(SPAN_NOTICE("The tank holds about [vehicle_figure_time(flight_endurance())] of flight, some [fuel_gauge_distance(flight_range_tiles())] at this height. Use Check Fuel at your seat for the gauge."))
 	if (tow_out)
 		lift_towed_glider()
 	return TRUE
