@@ -10,6 +10,8 @@
 #define MECHANICAL_STEEL_TORQUE 40000 // most a steel line shaft carries
 #define LINE_SHAFT_RPM 120 // the speed a belt pulley gears an engine down to
 #define BELT_EFFICIENCY 0.9 // share of an engine's torque and power a belt pulley passes on
+#define VEHICLE_PULL_FACTOR 2 // a land vehicle's engine pulls this many times its output...
+#define VEHICLE_PULL_TORQUE_BASE 1.15 // ...times its torque rise over this (a four-stroke gasoline engine's)
 
 // Indexes into the list mechanical_drive_load() returns.
 #define DRIVE_LOAD_BEST 1 // best share of hand time among the turning movers
