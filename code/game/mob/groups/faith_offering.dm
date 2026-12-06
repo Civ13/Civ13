@@ -245,7 +245,11 @@ var/global/offering_switch = null            // staff kill switch: null follows 
 		return FALSE
 	var/list/choices = list()
 	for (var/mob/living/human/M in range(1, A))
-		if (M != src && M.religion == religion && M.client)
+		if (M == src || !M.ckey || M.stat == DEAD)
+			continue
+		if (offering_helpless(M)) // offering_unwilling.dm
+			choices["[M.real_name] (helpless)"] = M
+		else if (M.religion == religion && M.client)
 			choices[M.real_name] = M
 	if (!choices.len)
 		to_chat(src, SPAN_WARNING("No member of your faith kneels beside the altar."))
@@ -254,6 +258,16 @@ var/global/offering_switch = null            // staff kill switch: null follows 
 	var/mob/living/human/H = choices[picked]
 	if (!H)
 		return FALSE
+	if (offering_helpless(H))
+		if (H.offering_busy)
+			return FALSE
+		offering_busy = TRUE
+		H.offering_busy = TRUE
+		. = offering_unwilling_rite(H, A)
+		offering_busy = FALSE
+		if (!QDELETED(H))
+			H.offering_busy = FALSE
+		return
 	var/why = offering_leader_refusal(H) || H.offering_refusal()
 	if (why)
 		to_chat(src, SPAN_WARNING("[H.real_name] can't be offered: [why]."))

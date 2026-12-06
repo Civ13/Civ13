@@ -50,6 +50,8 @@
 		return
 	if (V.justice_death_until > recruitment_now())
 		return // a court's sentence carried out is no taboo
+	if (V.offering_sacrificed)
+		return // offering_unwilling.dm already counted it as an unwilling offering
 	if (V.restrained() || (V.sleeping > 0 && V.health > 0))
 		taboo_record_act(K, "kill_helpless", V)
 	var/kin = K.civilization && K.civilization != "none" && K.civilization == V.civilization
