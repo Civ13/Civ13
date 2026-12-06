@@ -103,7 +103,8 @@ var/naval_runtime_error = FALSE
 	naval_check(findtext(jointext(D.figure_lines(), " "), "Best speed: slow ahead, 4 tiles a minute") && !findtext(jointext(D.figure_lines(), " "), "Fuel tank"), "with no engine the figures give her drifting pace and no fuel")
 	D = air_draught_from_code(good)
 	D.set_engine("gasoline", 20000)
-	naval_check(air_report_has(D, DESIGN_WARNING, "barely off her mooring"), "a thirsty engine on a small tank is warned as short ranged ([D.step_seconds(D.best_step())] s)")
+	// At real-world economy even a thirsty engine runs for hours on a small tank.
+	naval_check(!air_report_has(D, DESIGN_WARNING, "barely off her mooring") && air_report_has(D, DESIGN_NOTE, "keeps an engine running about"), "a thirsty engine on a small tank still runs for hours ([D.step_seconds(D.best_step())] s)")
 	for (var/datum/air_draught/ready in examples)
 		var/datum/design_report/RR = ready.check_design()
 		naval_check(!length(RR.texts(DESIGN_WARNING)) && findtext(jointext(RR.texts(DESIGN_NOTE), " "), "keeps an engine running about"), "the [ready.name] draws no warning and her checks tell how long a tank lasts ([jointext(RR.texts(DESIGN_WARNING), " ")])")

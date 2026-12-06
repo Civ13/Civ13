@@ -75,10 +75,20 @@
 // ------------------------------------------------------------
 // Common knowledge: everyone knows it
 // ------------------------------------------------------------
-// A living character gains every common subject it lacks: when a player
-// takes the body (so a new character starts with them) and when the era
-// advances. What was gained is kept if the era later falls. It brings no
-// scholarship and no skill: only the subjects themselves.
+// An awake character gains every common subject it lacks: when a player
+// takes the body (so a new character starts with them), when the era advances
+// and when a sleeper wakes. Characters asleep in bed or logged off at the time
+// gain nothing from the advance (Val, 2026-12-06): they catch up when they
+// wake or log in, from whatever is common then, so an era that was reached and
+// lost again (its book burned) while they slept never touches them. What was
+// gained is kept if the era later falls. It brings no scholarship and no
+// skill: only the subjects themselves.
+
+// Whether src is awake in the world to share in an era's advance: alive, not
+// sleeping in bed, and played by someone (a connected player or an agent).
+/// Returns TRUE when this mob is awake and present to benefit from an era advancing.
+/mob/living/human/proc/awake_for_era_benefits()
+	return stat != DEAD && !inducedSSD && !!research_presence()
 
 // The latest era that is common knowledge now, or -1 when none is.
 /// Returns the newest era whose knowledge is common, or -1 when book research is off.
@@ -116,20 +126,22 @@
 
 /mob/living/human/Login()
 	..()
-	grant_common_knowledge()
+	if (awake_for_era_benefits())
+		grant_common_knowledge()
 	offer_pending_language_naming()
 	settle_people_record()
 	offer_pending_people_naming()
 	offer_people_welcome()
 
-// The era moved up: every living character gains what became common.
-/// Grants common knowledge to every human when an era advances. Returns how many were reached.
+// The era moved up: every awake character gains what became common. Sleepers
+// and logged-off characters are skipped (awake_for_era_benefits above).
+/// Grants common knowledge to every awake human when an era advances. Returns how many were reached.
 /proc/knowledge_era_advanced()
 	if (!map || !map.book_research_enabled() || knowledge_common_era() < 0)
 		return 0
 	var/reached = 0
 	for (var/mob/living/human/H in human_mob_list)
-		if (H.grant_common_knowledge())
+		if (H.awake_for_era_benefits() && H.grant_common_knowledge())
 			reached++
 	return reached
 

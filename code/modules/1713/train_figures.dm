@@ -128,7 +128,7 @@
 		var/own = fuel_tiles(lead, FALSE)
 		var/tended = fuel_tiles(lead, TRUE)
 		var/steam = train_draught_is_steam(cars[lead])
-		. += list(list("Fuel", "[fuel] units: [own] tiles[tended > own ? ", [tended] with its tender" : ""]", "The [lead_name]'s [steam ? "firebox" : "fuel tank"] at full throttle on the empty train: it burns [round(engine_fuel_per_tile(lead), 0.01)] a tile. A heavier train burns more, an easier throttle less.[steam ? " A tender holds [train_tender_fuel_max()] more, shovelled across by the fireman." : ""]"))
+		. += list(list("Fuel", "[fuel] units: [own] tiles[tended > own ? ", [tended] with its tender" : ""]", "The [lead_name]'s [steam ? "firebox" : "fuel tank"] at full throttle on the empty train: it burns [round(engine_fuel_per_tile(lead) * 1000, 0.1)] a kilometre (1,000 tiles). A heavier train burns more, an easier throttle less.[steam ? " A tender holds [train_tender_fuel_max()] more, shovelled across by the fireman." : ""]"))
 	var/water = engine_water(lead)
 	if (water)
 		var/own_water = water_tiles(lead, FALSE)

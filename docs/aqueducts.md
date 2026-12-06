@@ -41,6 +41,16 @@ piece is fed:
 - a **mill wheel** turns on the mill race for 90 seconds;
 - a clogged **sewer drain** is flushed clear.
 
+A channel draws its branch toward an intake beside it and toward each of the
+fixtures above that it feeds from directly north, south, east or west
+(`aqueduct_joining_fixture_at`), and the matching half on the fixture's own
+tile, just under the fixture, so the join runs from centre to centre. The wet
+water overlay follows the same branches, so a dry branch still shows the dug
+join. Removing the fixture or the channel clears both halves. A fixture fed
+across a corner gets a corner arm on each tile (`<piece>_diag<dir>`) and a
+joint in the shared corner (`<piece>_diagjoint5` or `6`); intakes feed only
+cardinal pieces and never draw one.
+
 A dead body or loose waste lying in a channel fouls the water from that piece
 on. Fountains below give foul water (5% cholera, like a dirty well) until the
 channel is cleared. Breaking a piece cuts off every piece below it.

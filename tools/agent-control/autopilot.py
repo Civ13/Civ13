@@ -32,6 +32,7 @@ import blueprints  # noqa: E402
 import leatherwork  # noqa: E402
 import boats  # noqa: E402
 import water  # noqa: E402
+import fetch  # noqa: E402
 import senses  # noqa: E402
 import needs  # noqa: E402
 import routines  # noqa: E402
@@ -83,7 +84,7 @@ MAX_APPROACH = 14
 WATER_WORDS = ("water", "river", "lake", "pond", "puddle", "sea", "ocean", "stream", "well")
 ACTIONS = ("go", "flee", "explore", "move", "face", "say", "emote", "click", "use", "craft", "build", "roof", "equip", "take", "examine", "drop", "swap_hand", "intent", "wait",
            "blueprint", "build_next", "leather_next", "travel", "board", "disembark", "verb", "throw", "boil_water",
-           "topic", "close_window", "stance", "drive", "screen")
+           "topic", "close_window", "stance", "drive", "screen", "fetch")
 DRIVE_CONTROLS = ("forward", "reverse", "turn_left", "turn_right", "gear_up", "gear_down", "climb", "descend")
 # Plan-only keys the autopilot uses itself; the game's action queue never sees them.
 PLAN_KEYS = ("soft", "blueprint", "at", "reach", "leather", "water")
@@ -225,6 +226,10 @@ How to play:
 - Timed work (searching, chopping, sharpening, drinking) runs for several seconds; the game waits for it to finish before your next step.
 - Keep water and nutrition up; when NEEDS says you are thirsty or hungry, that comes first. Drink from a river, lake or well: empty active hand, grab intent, click the water tile next to you. Eat food by holding it and clicking yourself (target 0).
 - Craft: {"do": "craft", "recipe": "<name>", "material": "<item you carry>"} holds that stack and crafts from it.
+  Second materials, tools and handles also count from chests, baskets, racks and parts cabinets within reach.
+- Storage: containers list what you know they hold. {"do": "fetch", "item": "<name>", "to": number} walks to the
+  container, takes it out and carries it to that bench (leave out "to" to keep it in hand). Benches can also
+  "Load from storage" themselves from containers within reach.
   Recipes for the held stack are listed under "You can craft". Structures (walls, campfire) are built on the tile you stand on, so stand where you want it.
   Useful early recipes from wood logs: campfire (4), torch and wooden knife (2), roof support and mine support (2), table (4),
   log wall (6), thatch floor; from leaves: thatch roofing; from stone: stone pickaxe (2), stone wall (8); from bones: bone pickaxe and bone shovel (2).
@@ -240,9 +245,9 @@ How to play:
   {"do": "verb", "name": "Sift soil for resources", "choose": "Stone"} on dirt or sand, or from mining.
 - Illness: when ILLNESS says you are seriously ill, treat it before anything else: hold healing herbs and "use" them to chew
   one, and chew another every few minutes until the course is done. Cut healing herbs from jungle bushes with a knife.
-- Underground: craft a bone shovel (2 bones), dig_down, climb down the ladder, build mine supports (2 wood logs) as you go so tunnels do not
+- Underground: make a bone shovel (craft a bone shovel head from 2 bones, then use a held wood handle on it while carrying sinew or twine), dig_down, climb down the ladder, build mine supports (2 wood logs) as you go so tunnels do not
   collapse, and mine the rock walls with a pickaxe.
-- Mining: butcher a big animal for bones and craft a bone pickaxe (2 bones), or a stone pickaxe from 2 stone. Find underground rock
+- Mining: butcher a big animal for bones and make a bone or stone pickaxe: craft the pickaxe head (2 bones or 2 stone), then use a held wood handle on it while carrying sinew, rope or twine. Find underground rock
   (mountains and caves) and mine it for stone and ore. Remember where your camp is in your notes.
 - Food: hunt an animal (attack it with a spear), butcher it, then build a campfire, fuel_fire it, cook the meat, light_fire,
   wait for the roasted meat, pick_up it and eat it.
@@ -406,7 +411,9 @@ def summarize(observation, note="", ignored=(), muted=()):
         lines.append(f"  {len(refs) - 1}. {row.get('name')} dx={row.get('dx')} dy={row.get('dy')}{kind}{_hurt_mark(row)}{_branch_mark(row)}{_door_mark(row)}{' (unclean)' if row.get('sickness') else ''}{_fire_mark(row)}{_verb_mark(row)}")
         for inside in [item for item in row.get("contents") or [] if isinstance(item, dict)][:MAX_CONTENTS]:
             refs.append(inside.get("ref"))
-            lines.append(f"     {len(refs) - 1}. {inside.get('name')} (inside {row.get('name')}; click it with an empty hand to take it)")
+            count = f" x{inside['amount']}" if inside.get("amount") else ""
+            how = "click it with an empty hand to take it" if adjacent(row) else "fetch it to take it out"
+            lines.append(f"     {len(refs) - 1}. {inside.get('name')}{count} (inside {row.get('name')}; {how})")
     if not nearby:
         lines.append("  nothing")
     if skipped:
@@ -719,7 +726,7 @@ def current_goal(observation):
     if not _has(me, lambda n: "armor" in n or "armour" in n) or not _has(me, lambda n: "bow" in n or "sword" in n or "mace" in n):
         return "arm yourself: prepare hides into leather for leather armor (equip it), and make a longbow (12 planks) or better weapons", "then mine and smelt"
     if not _has(me, lambda n: "pickaxe" in n):
-        return "make a pickaxe: a bone pickaxe (2 bones) or a stone pickaxe (2 stone)", "then mine ore"
+        return "make a pickaxe: craft a bone or stone pickaxe head (2 bones or 2 stone), then fit a held wood handle to it while carrying sinew or twine", "then mine ore"
     if not _has(me, lambda n: "ore" in n.split() or "ingot" in n or "bar" in n.split()):
         return _mining_goal(observation, me), "then smelt it"
     if not _has(me, lambda n: "ingot" in n or "bar" in n.split()):
@@ -1083,6 +1090,20 @@ def parse_decision(text, refs):
         return {"do": "blueprint", "name": name}
     if action == "build_next":
         return args
+    if action == "fetch":
+        item = str(data.get("item", "")).strip()
+        if not item:
+            return None
+        args["item"] = item[:64]
+        if data.get("to") is not None:
+            try:
+                index = _decision_int(data.get("to"))
+            except (TypeError, ValueError):
+                return None
+            if not 1 <= index < len(refs) or not refs[index]:
+                return None
+            args["to"] = refs[index]
+        return args
     if action == "boil_water":
         return args
     if action == "leather_next":
@@ -1398,7 +1419,7 @@ def parse_plan(text, refs):
         if step is None:
             break  # keep the valid prefix; later steps may depend on the bad one
         plan.append(step)
-        if "skill" in step or step.get("material") or step.get("do") in ("roof", "blueprint", "build_next", "leather_next", "travel", "boil_water"):
+        if "skill" in step or step.get("material") or step.get("do") in ("roof", "blueprint", "build_next", "leather_next", "travel", "boil_water", "fetch"):
             break  # the hands change; plan the next step after seeing the result
     return plan
 
@@ -1830,7 +1851,16 @@ def expand_plan(plan, self_state, rows=None):
             if error:
                 return steps, error
             steps.extend(expanded)
-        elif step.get("do") in ("craft", "equip", "drop") and step.get("material"):
+        elif step.get("do") == "fetch":
+            expanded, error = fetch.plan(step, self_state, rows, _free_active)
+            if error:
+                return steps, error
+            steps.extend(expanded)
+        elif step.get("do") == "craft" and step.get("material"):
+            # Material kept in a chest or parts cabinet: walk over and take it out first (fetch.py).
+            steps.extend(fetch.before_craft(step, self_state, rows, _free_active))
+            steps.extend(_expand_craft(step, self_state))
+        elif step.get("do") in ("equip", "drop") and step.get("material"):
             steps.extend(_expand_craft(step, self_state))
         elif step.get("do") in WATER_STEPS:
             expanded, error = _expand_water(step, self_state, rows)

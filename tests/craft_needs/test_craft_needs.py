@@ -37,6 +37,8 @@ OTHER_STACKS = {
 }
 LOOSE_INPUTS = {
     '/obj/item/dentures/porcelain': 'code/modules/1713/dentistry.dm',
+    '/obj/item/armor_part/lames/leather': 'code/game/objects/structures/blacksmithing/armour_parts.dm',
+    '/obj/item/armor_part/lames/metal': 'code/game/objects/structures/blacksmithing/armour_parts.dm',
     '/obj/item/weapon/reagent_containers/food/snacks/animalfat':
         'code/modules/reagents/reagent_containers/food/snacks/meat.dm',
     '/obj/item/machine_part/gear': 'code/modules/materials/machine_parts.dm',
@@ -73,11 +75,14 @@ class CraftNeeds(unittest.TestCase):
         self.assertTrue(NEEDS)
         for product, need in NEEDS.items():
             self.assertIn(product, products, product)
-            self.assertTrue({'tools', 'inputs'} <= set(need) <= {'tools', 'inputs', 'water', 'hold_inputs'}, product)
-            self.assertTrue(need['tools'] or need['inputs'] or need.get('water'), product)
+            self.assertTrue({'tools', 'inputs'} <= set(need) <= {'tools', 'inputs', 'water', 'lacing', 'hold_inputs', 'metal_parts'}, product)
+            self.assertTrue(need['tools'] or need['inputs'] or need.get('water') or need.get('lacing'), product)
             if 'hold_inputs' in need:
                 self.assertIs(type(need['hold_inputs']), bool, product)
                 self.assertTrue(need['inputs'], product)
+            if 'metal_parts' in need:
+                self.assertIs(need['metal_parts'], True, product)
+                self.assertTrue(any(t.startswith('/obj/item/machine_part/') for t in need['inputs']), product)
             if 'water' in need:
                 self.assertIsInstance(need['water'], int, product)
                 self.assertGreater(need['water'], 0, product)
@@ -96,16 +101,37 @@ class CraftNeeds(unittest.TestCase):
                 self.assertIsInstance(amount, int)
                 self.assertGreater(amount, 0)
 
+    def test_machine_parts_are_reachable_wherever_their_users_are(self):
+        # A recipe list that replaces the global one (race and battle maps)
+        # carries the hand-made part rows whenever it has a product that
+        # takes machine parts, and every part shares the first research gate,
+        # so a later product never waits on an unrelated node for its parts.
+        part_rows = [line for line in (ROOT / 'config/crafting/material_recipes_global.txt').read_text(encoding='utf-8').splitlines()
+                     if line.startswith('RECIPE:') and ',/obj/item/machine_part/' in line and ',machine parts,' in line]
+        self.assertGreaterEqual(len(part_rows), 9)
+        users = {product for product, need in NEEDS.items() if any(t.startswith('/obj/item/machine_part/') for t in need['inputs'])}
+        for path in sorted((ROOT / 'config/crafting').glob('material_recipes_*.txt')):
+            text = path.read_text(encoding='utf-8')
+            products = set(re.findall(r'^RECIPE: [^,]*,[^,]*,([^,]+),', text, re.M))
+            if products & users:
+                for row in part_rows:
+                    self.assertIn(row, text, path.name)
+        research = (ROOT / 'code/modules/research_tree/research_node.dm').read_text(encoding='utf-8', errors='ignore')
+        for part in ('gear', 'shaft', 'bearing', 'spring', 'belt', 'wheel'):
+            self.assertIn('"/obj/item/machine_part/%s" = "basic_tools",' % part, research)
+
     def test_loose_inputs_pay_whole_items(self):
         lines = SOURCE[SOURCE.index('/proc/craft_need_lines('):SOURCE.index('/proc/craft_needs_refusal(')]
         self.assertIn('ispath(input_type, /obj/item/stack)', lines)
-        self.assertIn('craft_need_items(input_type, amount, input_candidates)', lines)
+        self.assertIn('craft_need_items(input_type, amount, input_candidates, metal_parts)', lines)
         items = SOURCE[SOURCE.index('/proc/craft_need_items('):SOURCE.index('// One list(')]
         self.assertIn('found.len >= amount', items)
         self.assertIn('return null', items)
         pay = SOURCE[SOURCE.index('/proc/craft_needs_pay('):SOURCE.index('/datum/craft_guard/needs\n')]
-        self.assertIn('S.use(line["amount"])', pay)
-        self.assertIn('qdel(I)', pay)
+        self.assertIn('craft_storage_use_stack(S, line["amount"])', pay)
+        self.assertIn('craft_storage_spend(H, I)', pay)
+        storage = (ROOT / 'code/game/objects/items/stacks/craft_storage.dm').read_text()
+        self.assertIn('qdel(I)', storage[storage.index('/proc/craft_storage_spend('):])
         self.assertEqual(NEEDS['/obj/item/machine_part/bearing']['inputs'],
                          {'/obj/item/weapon/reagent_containers/food/snacks/animalfat': 1})
 
@@ -124,7 +150,46 @@ class CraftNeeds(unittest.TestCase):
 
     def test_rope_products_keep_their_cost(self):
         self.assertEqual(NEEDS['/obj/structure/vehicle/raft']['inputs'], {'/obj/item/stack/material/rope': 2})
-        self.assertEqual(NEEDS['/obj/structure/vehicle/carriage']['inputs'], {'/obj/item/stack/material/rope': 20})
+        self.assertEqual(NEEDS['/obj/structure/vehicle/carriage']['inputs'], {'/obj/item/stack/material/rope': 20,
+                                                                             '/obj/item/machine_part/wheel': 4})
+
+    def test_mechanical_crafts_reuse_machine_parts(self):
+        # Wheeled things take wheels, clockwork takes gears and springs, and
+        # cranked or geared machines take shafts, so one set of anvil, lathe
+        # and carving parts feeds every mechanical craft.
+        part = '/obj/item/machine_part/'
+        expected = {
+            '/obj/structure/closet/crate/cart/wooden': {part + 'wheel': 2},
+            '/obj/structure/wheelbarrow': {part + 'wheel': 1},
+            '/obj/structure/closet/crate/cart/limber': {part + 'wheel': 2, part + 'shaft': 1},
+            '/obj/structure/fire_pump': {part + 'wheel': 2, part + 'shaft': 1},
+            '/obj/structure/tower_clock': {part + 'gear': 2, part + 'shaft': 1},
+            '/obj/item/navigation_instrument/chronometer': {part + 'gear': 1, part + 'spring': 1},
+            '/obj/item/fitted_lock/tumbler': {part + 'spring': 1},
+            '/obj/item/weapon/beartrap': {part + 'spring': 1},
+            '/obj/item/door_fitting/spring_closer': {part + 'spring': 1},
+            '/obj/item/door_fitting/spring_hinge': {part + 'spring': 1},
+            '/obj/item/fitted_lock/latch': {part + 'spring': 1},
+            '/obj/structure/spinning': {part + 'wheel': 1, part + 'belt': 1},
+            '/obj/structure/workshop_machine/sewing_machine': {part + 'gear': 1, part + 'shaft': 1, part + 'belt': 1},
+            '/obj/structure/well_fitting/windlass': {'/obj/item/stack/material/rope': 2, part + 'shaft': 1},
+            '/obj/structure/lift_drive/steam': {part + 'gear': 1, part + 'shaft': 1, part + 'bearing': 2},
+            '/obj/item/weapon/reagent_containers/glass/mortar/coffee_mill': {part + 'gear': 1, part + 'shaft': 1},
+            '/obj/item/weapon/turnspit': {part + 'gear': 1, part + 'spring': 1},
+        }
+        for product, inputs in expected.items():
+            self.assertEqual(NEEDS[product]['inputs'], inputs, product)
+        # Watches, clocks, chronometers and locks are fine metal work.
+        for product in ('/obj/item/clothing/gloves/watch/watch', '/obj/structure/sign/clock',
+                        '/obj/item/navigation_instrument/chronometer', '/obj/item/fitted_lock/combination'):
+            self.assertIs(NEEDS[product].get('metal_parts'), True, product)
+        # Machines with fitted part slots are built with their standard parts
+        # (machine_slots.dm), so they must not also charge loose parts.
+        slots = (ROOT / 'code/modules/materials/machine_slots.dm').read_text(encoding='utf-8', errors='ignore')
+        table = slots[slots.index('/proc/machine_slot_tables_table()'):]
+        table = table[:table.index('\n\n')]
+        for slotted in re.findall(r'^\t(/obj/[\w/]+) = list\(', table, re.M):
+            self.assertFalse(any(t.startswith(part) for t in NEEDS.get(slotted, {}).get('inputs', {})), slotted)
 
     def test_produce_recipe_checks_then_pays_after_the_wait(self):
         body = STACK[STACK.index('/obj/item/stack/proc/produce_recipe('):STACK.index('/obj/item/stack/proc/crafting_stack_accessible(')]
@@ -132,7 +197,7 @@ class CraftNeeds(unittest.TestCase):
         wait = body.index('CRAFT_GUARD_FINISH')
         second = body.index('craft_needs_refusal(H, recipe, quantity, src)', first + 1)
         use = body.index('if (use(required, (joinery || carving) ? null : H))')
-        pay = body.index('craft_needs_pay(H, recipe, quantity, src, wall_materials)')
+        pay = body.index('craft_needs_pay(H, recipe, quantity, src, wall_materials, paid_parts)')
         self.assertLess(first, wait)
         self.assertLess(wait, second)
         self.assertLess(second, use)
@@ -193,7 +258,7 @@ class CraftNeeds(unittest.TestCase):
         self.assertNotIn('istype(S, stack_type)', stack)
         lines = SOURCE[SOURCE.index('/proc/craft_need_lines('):SOURCE.index('/proc/craft_needs_refusal(')]
         self.assertIn('craft_need_input_names[input_type]', lines)
-        self.assertIn('[amount] [shown_name] (held, worn or loose within reach)', lines)
+        self.assertIn('[amount] [shown_name] (held, worn, or within reach or in storage beside you)', lines)
         for product, need in NEEDS.items():
             self.assertNotIn('/obj/item/stack/material/woodplank', need['inputs'], product)
 

@@ -275,6 +275,8 @@
 		if(istext(summary["sign"]) && findtext(sign_text, lead) == 1)
 			sign_text = capitalize(copytext(sign_text, length(lead) + 1))
 		sheet += "<div class='gw-sign-text'>[sign_text]</div>"
+	if(istext(summary["flavor"]))
+		sheet += "<div class='gw-sign-text'>[replacetext(summary["flavor"], "\n", "<br>")]</div>"
 	var/list/skills = summary["skills"]
 	if(islist(skills) && skills.len)
 		// Bars share one scale: the highest a skill can reach.

@@ -475,7 +475,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 
 /// Gives H the reins and makes them the driver. Returns FALSE if H has no free hand.
 /obj/structure/vehicle/carriage/proc/take_reins(mob/living/human/H)
-	if (!H.put_in_active_hand(dwheel))
+	if (!H.put_in_active_hand(dwheel) && !H.put_in_inactive_hand(dwheel))
 		to_chat(H, SPAN_WARNING("You need a free hand for the reins."))
 		return FALSE
 	H.stop_pulling()

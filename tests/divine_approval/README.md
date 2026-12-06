@@ -308,7 +308,7 @@ most 1000 a day; the four favour and disfavour tiers (25/75/200/500, at most 3
 high a day per god) and their refusals (persistent worlds, verified players,
 no staff, alts, custody, disfavour only on the god's own); the effect hooks
 (mood, learning, hunger, damage, stats, examine) and region travel.
-`divine_favour_probe.dm` runs it natively (47 checks):
+`divine_favour_probe.dm` runs it natively (67 checks):
 
 ```sh
 python3 -B -m unittest tests/divine_approval/test_divine_favour.py -v
@@ -324,7 +324,14 @@ save sends every avatar home through `practice_rooms_close_for_save`; no magic o
 before any death handling in `death.dm`: the god pays 300 again, takes no
 avatar for a day and the slayer carries its defiler mark for 14 days), dropping
 everything it held when it ends, and marks travelling between regions.
-`divine_avatar_probe.dm` runs it natively (25 checks):
+The same probe covers the weather and sickness rites
+(`code/modules/divine/divine_rites.dm`, source checks in
+`test_divine_favour.py`): rain, tempest, heat wave or a clear sky over a
+temple or holy site of the god's faiths, lifting a sickness, or a flu on those
+the god may curse; paid from the reserve, 3 a day. It also checks the avatar's
+chosen look (`divine_avatar_look.dm`): body, skin, hair, hair colour, beard and
+eyes kept in the pantheon record, from the game's own styles.
+`divine_avatar_probe.dm` runs it natively (48 checks):
 
 ```sh
 python3 -B -m unittest tests/divine_approval/test_divine_avatar.py -v
@@ -339,8 +346,11 @@ only for verified members (offer, worship, pilgrimage, burial, house, judged;
 hooks in `divine_favour.dm`, `faith_worship.dm` and `death_burial.dm`), rewards
 (faith points past the daily cap, favour paid from the reserve, a rank step),
 direct promotion that never touches the head, and one Champion per god whose
-Echo your god verb only the Champion sees. `divine_trials_probe.dm` runs it
-natively (26 checks):
+Echo your god verb only the Champion sees. Saints (PR 7, `divine_saints.dm`):
+a god raises its fallen Champion or a martyr of its faiths' offerings (at most
+5); the faithful pray to "Saint <name>, of <god>" and the god answers; altars
+name them; the record keeps no account. `divine_trials_probe.dm` runs it
+natively (37 checks):
 
 ```sh
 python3 -B -m unittest tests/divine_approval/test_divine_trials.py -v
@@ -375,4 +385,34 @@ runs it natively (24 checks):
 ```sh
 python3 -B -m unittest tests/divine_approval/test_divine_god_role.py -v
 python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/divine_god_role_probe.dm 300
+```
+
+## Offering of the self (rite core)
+
+`test_offering.py` checks `code/game/mob/groups/faith_offering.dm` (public
+religion, docs/ritual-offering-plan.md PR 1): clergy of the faith on another
+account lead the rite at an altar, the offerer confirms twice around a vigil,
+the offering is written to the shared player records before the character
+dies, the death legacy keeps nothing (marked `offered`, no weakness), and
+revival (`body_unrevivable()`) is split from burial (`body_unburiable()`). Offering
+rank (PR 2) gives every later character of the account +4% learning per
+offering, up to rank 5, and the Devoted accolade. `offering_probe.dm` runs it
+natively (67 checks). The heir (PR 4): the offerer may name a member of the
+faith present, who studies 1.5 times faster for 7 days; the blessing travels
+in the faith block. What a god gains (PR 3, hidden, `offering_favour.dm`):
+only a god that sets "I accept offerings of the self" gets temple charge (cap
+25% of the temple) and a martyr in its might. Unwilling offerings (PR 5,
+hidden, `offering_unwilling.dm`): clergy may offer a helpless person; cause
+`sacrificed` costs double a killing on return, the taboo act
+`unwilling_offering` no stance excuses, a sanctioning god gains half the
+temple charge, and a court's death sentence carried out this way feeds an
+accepting god in full with no taboo. Memorial funerals (PR 6, public,
+`faith_memorial.dm`): the offered body's memorial is buried with the usual
+levels; the rite feeds the temple and gives mourners of the faith a point, a
+feast completes the funeral, the grave names the offered character, and
+nothing returns to the account.
+
+```sh
+python3 -B -m unittest tests/divine_approval/test_offering.py -v
+python3 tests/ecology_spawning/run_linux.py . tests/divine_approval/offering_probe.dm 300
 ```

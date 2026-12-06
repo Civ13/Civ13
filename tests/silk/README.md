@@ -16,5 +16,5 @@ It checks the following:
 
 - **Mulberries:** in Asia a broadleaf tree is a mulberry. Grab intent picks 2 mulberry leaves; help intent and an interrupted pick give nothing; sometimes the leaves carry silkworm eggs; a stripped tree gives no more. A pine is no mulberry, Gaia has none, and a land that is not a continent keeps its mulberries.
 - **Rearing:** a silkworm tray refuses ordinary leaves, takes six mulberry leaves, and starts a batch once it has eggs. The batch gives six cocoons and keeps the eggs, which can be taken out again.
-- **Reeling:** cold water reels nothing, no reeling finishes during a world save, and hot water reels five cocoons into five silk thread.
+- **Reeling:** cold water reels nothing, and no reeling finishes during a world save. Water that cools while reeling leaves the cocoons intact; reheating it lets the player reel five cocoons into five silk thread.
 - **Material:** silk cloth is the `silk` material.

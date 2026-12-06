@@ -26,12 +26,14 @@
 #define AIRCRAFT_LANDING_RUNWAY_SHARE 0.5
 // How far (in tiles) a crashing or restored aircraft looks for clear ground.
 #define AIRCRAFT_CRASH_SEARCH 6
-// Extra fuel burnt per second of flight, as a multiple of the engine's full-
-// load burn per tick; cruise is leaner than low flight.
-#define AIRCRAFT_FLIGHT_BURN_LOW 1.5
+// Fuel burnt for each tile flown, at real-world economy (a tile is a metre
+// and a unit a litre, code/__defines/liquid_fuels.dm): litres a tile for
+// each unit of the engine's thrift as flight reckons it. A kit plane
+// (thrift 0.35) burns about 16 litres a hundred kilometres at cruise, like
+// a real light plane, and twice that a tile in low flight.
+#define AIRCRAFT_TILE_FUEL 0.00046
+#define AIRCRAFT_FLIGHT_BURN_LOW 2
 #define AIRCRAFT_FLIGHT_BURN_CRUISE 1
-// The engine module's FUEL_CONSUMPTION_MODIFIER, which is file-local there.
-#define AIRCRAFT_FUEL_MODIFIER 2
 // Seconds of fuel left when the pilot is told to land.
 #define AIRCRAFT_LOW_FUEL_SECONDS 20
 
@@ -70,9 +72,12 @@ var/global/list/airborne_aircraft = list()
 	var/tmp/edge_blocked = FALSE
 	// The low fuel warning was given this flight.
 	var/tmp/low_fuel_warned = FALSE
+	// Until then a flight demonstration is being recorded aboard (demonstrations.dm).
+	var/tmp/demo_recording_until = 0
+	var/tmp/lone_move_logged = -1000 // world.time of the last lone part move logged (aircraft_integrity.dm)
 
 /obj/structure/vehicleparts/axis/aircraft/persistence_runtime_var(key)
-	return (key in list("runway_roll", "takeoff_armed", "field_hint_given", "stall_seconds", "flight_watching", "force_landing_until", "no_airspace_warned", "edge_blocked", "low_fuel_warned", "experimental_use_watching", "air_departure_hold")) || ..(key)
+	return (key in list("runway_roll", "takeoff_armed", "field_hint_given", "stall_seconds", "flight_watching", "force_landing_until", "no_airspace_warned", "edge_blocked", "low_fuel_warned", "experimental_use_watching", "air_departure_hold", "demo_recording_until", "lone_move_logged")) || ..(key)
 
 /// Returns TRUE when the aircraft is off the ground.
 /obj/structure/vehicleparts/axis/aircraft/proc/airborne()
@@ -340,7 +345,7 @@ var/global/list/airborne_aircraft = list()
 	set_flight_state(AIRCRAFT_LOW)
 	visible_message(SPAN_NOTICE("\The [src] lifts off the ground and climbs into the air."))
 	if (engine && engine.on)
-		pilot_message(SPAN_NOTICE("The tank holds about [flight_endurance()] seconds of flight."))
+		pilot_message(SPAN_NOTICE("The tank holds about [vehicle_figure_time(flight_endurance())] of flight, some [fuel_gauge_distance(flight_range_tiles())] at this height. Use Check Fuel at your seat for the gauge."))
 	if (tow_out)
 		lift_towed_glider()
 	return TRUE
@@ -581,19 +586,27 @@ var/global/list/airborne_aircraft = list()
 	var/obj/structure/engine/internal/E = engine
 	if (!istype(E))
 		return 0
-	// A heavier load burns more to stay up (aircraft_load.dm).
-	return aircraft_flight_burn(flight_fuel_efficiency(E), flight_state == AIRCRAFT_CRUISE, flight_fuel_node_scale(driver), load_scale())
+	// A heavier load burns more to stay up (aircraft_load.dm), and a faster
+	// plane covers more tiles a second.
+	return aircraft_flight_burn(flight_fuel_efficiency(E), flight_state == AIRCRAFT_CRUISE, flight_fuel_node_scale(driver), load_scale(), aircraft_step_delay())
 
 // The sums of flight fuel on plain figures, so a plane that is only drawn
 // (craft/vehicle_figures.dm) is reckoned exactly as one in the air.
 // efficiency is the engine's full-load burn as flight reckons it.
-/// Returns the extra fuel a second of flight burns for an engine of that thrift, in low flight or at cruise.
-/proc/aircraft_flight_burn(efficiency, cruise = FALSE, node_scale = 1, load = 1)
-	return efficiency * AIRCRAFT_FUEL_MODIFIER * (cruise ? AIRCRAFT_FLIGHT_BURN_CRUISE : AIRCRAFT_FLIGHT_BURN_LOW) * node_scale * load
+/// Returns the fuel a tile of flight burns for an engine of that thrift, in low flight or at cruise.
+/proc/aircraft_flight_tile_fuel(efficiency, cruise = FALSE, node_scale = 1, load = 1)
+	return max(0, efficiency) * AIRCRAFT_TILE_FUEL * (cruise ? AIRCRAFT_FLIGHT_BURN_CRUISE : AIRCRAFT_FLIGHT_BURN_LOW) * node_scale * load
+
+// Flight burns by the tile, so a second of it costs the tiles a second that
+// the pace interval (tenths of a second a tile) makes.
+/// Returns the extra fuel a second of flight burns for an engine of that thrift at that pace, in low flight or at cruise.
+/proc/aircraft_flight_burn(efficiency, cruise = FALSE, node_scale = 1, load = 1, interval = 10)
+	// 0.4 is one server tick (AIRCRAFT_TICK in aircraft_load.dm, compiled after).
+	return aircraft_flight_tile_fuel(efficiency, cruise, node_scale, load) * 10 / max(0.4, interval)
 
 /// Returns the fuel a second of the engine's own running burns at that share of its full power.
 /proc/aircraft_running_burn(efficiency, share = ENGINE_IDLE_POWER_SHARE)
-	return efficiency * clamp(share, ENGINE_IDLE_POWER_SHARE, 1) * AIRCRAFT_FUEL_MODIFIER
+	return engine_fuel_per_second(efficiency, share)
 
 /// Returns the whole seconds of flight that much fuel lasts at that burn a second.
 /proc/aircraft_endurance_seconds(fuel, per_second)
@@ -765,7 +778,6 @@ var/global/list/airborne_aircraft = list()
 	return FALSE
 
 #undef AIRCRAFT_LOW_FUEL_SECONDS
-#undef AIRCRAFT_FUEL_MODIFIER
 #undef AIRCRAFT_FLIGHT_BURN_CRUISE
 #undef AIRCRAFT_FLIGHT_BURN_LOW
 #undef AIRCRAFT_CRASH_SEARCH

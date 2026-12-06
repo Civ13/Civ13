@@ -24,7 +24,7 @@ SPECS = json.loads((ROOT/'config/crafting/furniture_joinery.json').read_text())
 
 def project_guard():
     body = block(TEXT, '/datum/furniture_joinery_action/proc/valid()')
-    fields = ('spec', 'actor', 'stock', 'stock_loc', 'site', 'save_epoch', 'recipe', 'tools', 'component')
+    fields = ('spec', 'actor', 'stock', 'stock_loc', 'site', 'save_epoch', 'recipe', 'tools', 'component', 'base')
     lines = ['def valid(self):']
     for raw in body.splitlines()[1:]:
         line = raw.split('//')[0].rstrip()
@@ -49,13 +49,25 @@ def project_guard():
     return '\n'.join(lines)
 
 
+class DMList(dict):
+    """A DM associative list: a missing key reads as null."""
+    def __missing__(self, key):
+        return None
+
+
 class Fixture:
+    def __setattr__(self, name, value):
+        # The guard reads spec as a DM list; other suites assign plain JSON specs.
+        if name == 'spec' and isinstance(value, dict) and not isinstance(value, DMList):
+            value = DMList(value)
+        super().__setattr__(name, value)
+
     def __init__(self):
         self.site=[]
         self.actor=NS(deleted=False, woodwork_owner=None, civilization='f', site=self.site)
         self.actor.incapacitated=lambda:False
         self.actor.item_is_in_hands=lambda item:item is self.component
-        self.spec=SPECS['joinery: hewn chair (wooden pegs)']
+        self.spec=DMList(SPECS['joinery: hewn table (wooden pegs)'])
         self.recipe=NS(result_type=self.spec['result_type'], req_amount=4, one_per_turf=True)
         self.stock_loc=self.actor
         self.stock=NS(deleted=False, type=self.spec['stock_type'], loc=self.actor, woodwork_owner=None, onfire=False, splitting_in_progress=False, amount=4)
@@ -66,6 +78,7 @@ class Fixture:
         self.component=NS(deleted=False, type='/obj/item/stack/wooden_dowels', loc=self.actor, woodwork_owner=None, amount=1, equipped=True)
         self.component.can_use=lambda n:self.component.amount>=n
         self.tools={role:NS(deleted=False,equipped=True,loc=self.actor,health=None) for role in self.spec['tools']}
+        self.base=None
         self.save_epoch=object()
         self.researched=True
         env=dict(QDELETED=lambda x:x is None or x.deleted,
@@ -77,7 +90,8 @@ class Fixture:
                  crafting_node_allowed=lambda actor,node: bool(actor and node and self.researched),
                  furniture_joinery_equipped=lambda a,i:i is not None and not i.deleted and i.loc is a and i.equipped and (i.health is None or i.health>0) if hasattr(i,'health') else i is not None and not i.deleted and i.loc is a and i.equipped,
                  furniture_joinery_available=lambda a,i:i is not None and not i.deleted and ((i.loc is a and i.equipped and (i.health is None or i.health>0)) or i.loc is self.site),
-                 furniture_joinery_tool=lambda i,r,m:i is not None and not i.deleted)
+                 furniture_joinery_tool=lambda i,r,m:i is not None and not i.deleted,
+                 furniture_joinery_base_ok=lambda b,spec,site:b is not None and not b.deleted and b.type==spec['base_type'] and b.loc is site)
         install_persistence_admission(env)
         exec(compile(project_guard(), '<production joinery guard>', 'exec'),env)
         self.valid=lambda:env['valid'](self)
@@ -154,7 +168,7 @@ class Contracts(unittest.TestCase):
     def test_explicit_route_data_matches_catalog_and_no_hidden_bulk(self):
         rows=[r.split('RECIPE: ',1)[1].split(',') for r in (ROOT/'config/crafting/material_recipes_global.txt').read_text().splitlines() if r.startswith('RECIPE: ') and (',joinery: ' in r or ',/obj/item/stack/wooden_dowels,' in r)]
         self.assertEqual(set(SPECS),{r[1] for r in rows})
-        self.assertEqual(len(rows),6)
+        self.assertEqual(len(rows),7)
         self.assertIn('whittled wooden dowel set', SPECS)
         self.assertIn('R.result_type == /obj/item/stack/wooden_dowels', TEXT)
         for filename, var in (('stack.dm', 'recipe'), ('stack_makeable.dm', 'R')):
@@ -195,6 +209,24 @@ class Contracts(unittest.TestCase):
         for label,change in changes.items():
             with self.subTest(label=label):
                 f=Fixture();change(f);self.assertFalse(f.valid())
+
+    def test_wooden_chairs_only_come_from_a_stool(self):
+        chair='/obj/structure/bed/chair/wood'
+        rows=[r for r in (ROOT/'config/crafting/material_recipes_global.txt').read_text().splitlines()
+              if r.startswith('RECIPE: ') and r.split(',')[2]==chair]
+        self.assertEqual([r.split(',')[1] for r in rows],['joinery: wooden chair from a stool'])
+        self.assertEqual([t for t,s in SPECS.items() if s['result_type']==chair],['joinery: wooden chair from a stool'])
+
+    def test_upgrade_needs_its_base_piece_at_the_actors_feet(self):
+        route=SPECS['joinery: wooden chair from a stool']
+        self.assertEqual((route['base_type'],route['result_type'],route['stock_cost'],route['component_cost']),
+                         ('/obj/item/weapon/stool/wood','/obj/structure/bed/chair/wood',2,1))
+        f=Fixture();f.spec=DMList(route);f.recipe.req_amount=2;f.recipe.result_type=route['result_type']
+        self.assertFalse(f.valid())
+        f.base=NS(deleted=False,type=route['base_type'],loc=f.site);self.assertTrue(f.valid())
+        f.base.loc=f.actor;self.assertFalse(f.valid())
+        self.assertIn('if (spec["base_type"] && !furniture_joinery_base_ok(base, spec, site))',TEXT)
+        self.assertIn('qdel(base)',block(TEXT,'/datum/furniture_joinery_action/proc/consume_component()'))
 
     def test_ordinary_preset_stock_subtypes_keep_actual_material_guards(self):
         f=Fixture();f.stock.type += '/twentyfive';self.assertTrue(f.valid())
@@ -250,7 +282,7 @@ class Contracts(unittest.TestCase):
         subprocess.run([sys.executable,str(ROOT/'scripts/build-crafting-atlas.py'),'--catalog-only','--check-game-catalog',str(ROOT/'UI/crafting-atlas.json')],cwd=ROOT,check=True,capture_output=True)
         data=json.loads((ROOT/'UI/crafting-atlas.json').read_text())
         selected=[r for r in data['recipes'] if r['name'] in SPECS]
-        self.assertEqual(len(selected),6)
+        self.assertEqual(len(selected),7)
         spec=importlib.util.spec_from_file_location('help_joinery',ROOT/'scripts/player_help_bridge.py')
         helper=importlib.util.module_from_spec(spec);spec.loader.exec_module(helper)
         contexts=helper.recipe_context(ROOT/'UI/crafting-atlas.json')

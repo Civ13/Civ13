@@ -122,11 +122,11 @@
 	var/engine = round(D.engine_limit())
 	var/list/at = D.part_cells("E")
 	if (empty > axis)
-		R.error("It weighs [empty] empty and its [vehicle_draught_axes[D.axis]["name"]] bears [axis] at most: it will not move. Take weight off[D.axis == "car" ? " or draw it on a heavy axis" : ""].", null, D.axis)
+		R.error("With full tanks it weighs [empty] and its [vehicle_draught_axes[D.axis]["name"]] bears [axis] at most: it will not move. Take weight off[D.axis == "car" ? " or draw it on a heavy axis" : ""].", null, D.axis)
 	else if (empty > engine)
-		R.error("It weighs [empty] empty and a [D.cc]cc [D.engine_name()] moves [engine] at most: it will stall. Draw a bigger or stronger engine.", at, "E")
+		R.error("With full tanks it weighs [empty] and a [D.cc]cc [D.engine_name()] moves [engine] at most: it will stall. Draw a bigger or stronger engine.", at, "E")
 	else if (crewed > min(axis, engine))
-		R.warning("Empty it moves, but with all [D.crew()] seats filled it weighs [crewed] and will stall above [min(axis, engine)]. Draw a bigger engine or fewer seats.", at, "E")
+		R.warning("Fuelled it moves, but with all [D.crew()] seats filled it weighs [crewed] and will stall above [min(axis, engine)]. Draw a bigger engine or fewer seats.", at, "E")
 
 /datum/design_check/vehicle_sheet/turret
 	order = 70

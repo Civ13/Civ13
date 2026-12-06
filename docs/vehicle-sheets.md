@@ -25,10 +25,17 @@ instead of a ship or a submarine: kind `CAR` in `draught_kinds`
   duster hopper, "hung" stores drawn on a wing section, and `F` flare
   dispenser and `J` ejection seat, "fitted" inside the airframe).
 - Weight is reckoned the way `frame/total_weight()` weighs an assembled
-  vehicle: 5, plus the axis, plus 10 and each object's `w_class * 2` on each
-  frame, plus 40 for each seated crewman. Fitted wheels lie inside their
-  frames and weigh nothing, and so do a plane's stores and fittings, which ride
-  inside its sections.
+  vehicle (`modular_vehicles/vehicle_weights.dm`): 5, plus the axis, plus 10
+  and each object's `vehicle_carried_weight()` on each frame, plus 40 for each
+  seated crewman. Most objects weigh `w_class * 2`; an engine weighs 10 per
+  1000 cc (`engine_vehicle_weight()`), a fuel tank adds 0.1 per unit of fuel in
+  it (`liquid_vehicle_weight()`), a cargo hold or crate adds what is packed in
+  it, a turret adds its fitted guns and a plane's section the stores hung under
+  or fitted inside it. The sheet reckons its tanks full ("fuelled"). Fitted
+  wheels lie inside their frames and weigh nothing. Only what is filed on a
+  frame's tile counts, so a vehicle moving by pixels is not weighed twice
+  mid-step. `tests/vehicle_papers/weights_probe.dm` checks every part, every
+  ready-made sheet and every workshop, hangar and premade model.
 
 Design code: `C13CAR/1/<name>/<axis>/<engine>/<cc>/<width>/<length>/<col,row,frame,mover,part>;...`
 with `-` for none (`DESIGN_CODE_CAR_MAX`).
@@ -43,19 +50,21 @@ the allowance.
 - Fuel tank: the units the engine's tank holds (`fuel_capacity()`). An engine
   draws from one tank, so several are reckoned on the smallest.
 - Starting: `engine_start_fuel()`, the units the tank must hold for a start.
-- Land vehicles: what the running engine burns a minute
-  (`engine_fuel_per_second()` at `ENGINE_IDLE_POWER_SHARE`: nothing is wired to
-  a vehicle's engine, so it burns the same in every gear), how long a full
-  tank lasts, top speed from the axis's top gear (the speed ladder, or
-  `"gears"` in `vehicle_draught_axes` for the heavy axis) and the range that
-  gives.
+- Land vehicles: fuel economy in units a 100 km (`tile_burn()`, the built
+  vehicle's `drive_fuel_per_tile()`; see [vehicle fuel](vehicle-fuel.md)),
+  what the idling engine sips an hour (`engine_fuel_per_second()` at
+  `ENGINE_IDLE_POWER_SHARE`), how long a full tank lasts driving in top gear
+  (`drive_seconds()`) and idling, top speed from the axis's top gear (the
+  speed ladder, or `"gears"` in `vehicle_draught_axes` for the heavy axis)
+  and the range that gives.
 - Planes: burn a minute in low flight and at cruise (`aircraft_flight_burn()`
-  on `aircraft_airframe_thrift()` plus `aircraft_running_burn()`), flight
-  time on a full tank (`aircraft_endurance_seconds()`, the same proc behind
-  the pilot's "The tank holds about N seconds of flight" at liftoff), takeoff
-  roll on a runway and on open ground (`aircraft_airframe_extra_roll()`),
-  speed (`aircraft_flight_interval()`) and range at cruise. A pilot with
-  Aviation & Rocketry sees the lower burn their training gives.
+  on `aircraft_airframe_thrift()` at the flight pace, plus
+  `aircraft_running_burn()`), flight time on a full tank
+  (`aircraft_endurance_seconds()`, the same proc behind the pilot's endurance
+  message at liftoff), takeoff roll on a runway and on open ground
+  (`aircraft_airframe_extra_roll()`), speed (`aircraft_flight_interval()`)
+  and range at cruise. A pilot with Aviation & Rocketry sees the lower burn
+  their training gives.
 - Cargo: 20 items for each hold.
 
 Every figure calls the proc the built vehicle uses; the probes build the

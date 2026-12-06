@@ -87,6 +87,9 @@ var/global/list/brick_bench_batches = list(
 	if (!anchored)
 		to_chat(H, SPAN_WARNING("Fasten \the [src] down first."))
 		return FALSE
+	// A worn-out part stops it; a failing one may jam (machine_slots.dm).
+	if (machine_work_refusal(src, H))
+		return FALSE
 	return TRUE
 
 /// Hook called when the machine is dismantled. Does nothing by default.
@@ -214,8 +217,7 @@ var/global/list/brick_bench_batches = list(
 
 /obj/structure/workshop_machine/brick_bench/dismantled()
 	if (lime > 0)
-		var/obj/item/stack/ore/quicklime/Q = new(get_turf(src))
-		Q.amount = lime
+		new /obj/item/stack/ore/quicklime(get_turf(src), lime)
 		lime = 0
 
 /proc/brick_bench_choices(mob/living/human/H)
@@ -317,6 +319,7 @@ var/global/list/brick_bench_batches = list(
 	desc = "Leather forge bellows on a timber stand. Pump them with an empty hand beside a bloomery, blast furnace or kiln: for a minute and a half, a firing started there takes a quarter less time and fuel. Set beside a treadwheel, horse gin, mill wheel or windmill, or on a line shaft, they blow on their own for as long as they are driven."
 	icon_state = "bellows"
 	drive_draw = 1
+	drive_torque_min = 300
 
 /obj/structure/furnace
 	var/tmp/bellows_until = 0 // world.time the air blast lasts to
@@ -477,8 +480,7 @@ var/global/list/brick_bench_batches = list(
 	stone_charge = 0
 	marble_charge = 0
 	shell_charge = 0
-	var/obj/item/stack/ore/quicklime/Q = new(get_turf(src))
-	Q.amount = burnt
+	new /obj/item/stack/ore/quicklime(get_turf(src), burnt)
 
 /obj/structure/furnace/lime_kiln/empty()
 	set category = null

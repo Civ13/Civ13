@@ -108,6 +108,9 @@ var/global/list/air_crossing_planes = list()
 		"state" = airframe.flight_state, "from" = list(capture.origin.x, capture.origin.y, capture.origin.z))
 	if (isnum(airframe.air_edge_along))
 		plane_record["along"] = airframe.air_edge_along
+	// The autopilot's flight plan flies on in the next land (aircraft_autopilot.dm).
+	if (islist(airframe.flight_plan))
+		plane_record["plan"] = airframe.flight_plan.Copy()
 	return null
 
 /obj/structure/region_gate/air_crossing/departure_before_finish(mob/living/human/H, list/leave_behind, turf/origin)
@@ -175,12 +178,13 @@ var/global/list/air_crossing_planes = list()
 	var/obj/structure/engine/internal/E = engine
 	if (!istype(E))
 		return 0
-	return flight_fuel_efficiency(E) * 2 * flight_fuel_node_scale(pilot) * load_scale()
+	var/interval = aircraft_flight_interval(gear_interval(speeds), TRUE, load_scale())
+	return aircraft_flight_burn(flight_fuel_efficiency(E), TRUE, flight_fuel_node_scale(pilot), load_scale(), interval)
 
 // The fuel a crossing of this many tiles of the layout burns.
 /// Returns the fuel needed to cross the given number of tiles for pilot.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_crossing_fuel_need(tiles, mob/pilot)
-	return round(cruise_fuel_per_second(pilot) * AIR_CROSSING_SECONDS_PER_TILE * tiles, 0.1)
+	return round(cruise_fuel_per_second(pilot) * AIR_CROSSING_SECONDS_PER_TILE * tiles, 0.01)
 
 // The fuel id in her tank that holds amount, or null.
 /// Finds tank fuel with at least amount, optionally excluding the cruise fuel.
@@ -198,7 +202,7 @@ var/global/list/air_crossing_planes = list()
 	var/obj/structure/engine/internal/E = engine
 	if (!istype(E) || !E.fueltank?.reagents)
 		return null
-	var/reserve = max(0.1, flight_burn_per_second() + engine_fuel_per_second(E.fuelefficiency))
+	var/reserve = max(0.1, flight_burn_per_second() + engine_fuel_per_second(E.fuelefficiency, ENGINE_IDLE_POWER_SHARE))
 	var/fuel = fuel_holding(amount + reserve)
 	if (fuel)
 		return fuel
@@ -389,6 +393,8 @@ var/global/list/air_crossing_planes = list()
 		return FALSE
 	if (!isnull(plane["along"]) && (!isnum(plane["along"]) || plane["along"] < 0 || plane["along"] > 1))
 		return FALSE
+	if (!isnull(plane["plan"]) && !flight_plan_ok(plane["plan"]))
+		return FALSE
 	var/list/from = plane["from"]
 	if (!islist(from) || from.len != 3)
 		return FALSE
@@ -438,6 +444,10 @@ var/global/list/air_crossing_planes = list()
 	A.add_transporting(FALSE)
 	A.air_crossing = flight
 	A.air_crossing_hold = world.time + AIR_CROSSING_HOLD
+	if (islist(plane["plan"]))
+		A.flight_plan = plane["plan"]
+		A.autopilot_dir = null
+		A.autopilot_height = null
 	A.set_flight_state(plane["state"])
 	// An experimental plane keeps counting its use here (demonstrations.dm).
 	if (A.experimental_node)
@@ -535,7 +545,11 @@ var/global/list/air_crossing_planes = list()
 		var/list/plane = P["plane"]
 		A.air_crossing_hold = 0
 		A.air_crossing_resume(islist(plane) ? plane["gear"] : A.stall_gear, H)
-		to_chat(H, SPAN_NOTICE(incoming ? "Land comes into sight below. You have the controls." : "The flight was turned back. You are over the place you set out from, and you have the controls."))
+		if (incoming && A.flight_plan)
+			to_chat(H, SPAN_NOTICE("Land comes into sight below. The autopilot flies on with the flight plan to [A.flight_plan["runway"]] at [A.flight_plan["place"]]."))
+		else
+			A.flight_plan = null
+			to_chat(H, SPAN_NOTICE(incoming ? "Land comes into sight below. You have the controls." : "The flight was turned back. You are over the place you set out from, and you have the controls."))
 	else
 		air_crossing_seat_passenger(A, H)
 		to_chat(H, SPAN_NOTICE(incoming ? "Land comes into sight below." : "The flight was turned back."))

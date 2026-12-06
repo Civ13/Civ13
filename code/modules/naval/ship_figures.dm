@@ -102,12 +102,12 @@
 		var/step = engine_step()
 		var/fuels = english_list(engine_fuels(), and_text = " or ")
 		var/list/burns = list()
-		burns += "[round(step_burn(VESSEL_SPEED_SLOW) * 60, 0.1)] slow"
+		burns += "[round(step_burn(VESSEL_SPEED_SLOW) * 3600, 0.01)] slow"
 		if (step >= VESSEL_SPEED_HALF)
-			burns += "[round(step_burn(VESSEL_SPEED_HALF) * 60, 0.1)] half"
+			burns += "[round(step_burn(VESSEL_SPEED_HALF) * 3600, 0.01)] half"
 		if (step >= VESSEL_SPEED_FULL)
-			burns += "[round(step_burn(VESSEL_SPEED_FULL) * 60, 0.1)] full"
-		. += list(list("Engines burn", "[jointext(burns, ", ")] a minute", "Units of [fuels], all [engines.len] engine\s together. Each burns from the fuel tank or barrel coupled to it; an engine is built with the tank drawn beside it, or none. An engine needs [round(start_fuel(), 0.1)] units in its tank to start."))
+			burns += "[round(step_burn(VESSEL_SPEED_FULL) * 3600, 0.01)] full"
+		. += list(list("Engines burn", "[jointext(burns, ", ")] an hour", "Units of [fuels] (a litre each), all [engines.len] engine\s together. Each burns from the fuel tank or barrel coupled to it; an engine is built with the tank drawn beside it, or none. An engine needs [round(start_fuel(), 0.1)] units in its tank to start."))
 		var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small = SHIP_SHEET_SMALL_TANK
 		var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/big = SHIP_SHEET_BIG_TANK
 		// The tanks drawn beside her engines, or the biggest tank there is.

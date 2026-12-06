@@ -29,6 +29,8 @@
 	var/wear = 0
 	// The name without its material.
 	var/part_noun = "machine part"
+	// How much longer it lasts for its maker's skill (machine_skill_quality), 1 for a middling hand.
+	var/quality = 1
 	// Poured metal can take this shape in a parts mould.
 	var/castable = TRUE
 
@@ -68,6 +70,12 @@
 /obj/item/machine_part/proc/rating()
 	return part_rating(part_role, part_material)
 
+// Metal means a metal the anvil works (the same list its moulds pour) or
+// aluminium. Power tools refuse wooden, bone, leather and printed parts.
+/// Returns TRUE when the part is made of metal.
+/obj/item/machine_part/proc/part_is_metal()
+	return part_material == "aluminium" || (part_material in anvil_mold_costs)
+
 /obj/item/machine_part/examine(mob/user, distance = -1)
 	..(user, distance)
 	var/datum/part_role/R = get_part_role(part_role)
@@ -79,6 +87,8 @@
 		return
 	to_chat(user, "As a [R.name] it does [round(rated[1] * 100)]% of the work of a [R.standard == "woodplank" ? "plank" : R.standard] one and lasts [round(rated[2] * 100)]% as long.")
 	to_chat(user, precise ? "It was cut true on a lathe." : "It is a rough part: good enough for hand-built machines.")
+	if (quality != 1)
+		to_chat(user, quality > 1 ? "It is [machine_quality_word(quality)]and will last [round((quality - 1) * 100)]% longer for it." : "It is shoddy work and will wear out [round((1 - quality) * 100)]% sooner.")
 	if (wear >= MACHINE_PART_WORN_OUT)
 		to_chat(user, "<span class='warning'>It is worn out.</span>")
 	else if (wear >= MACHINE_PART_WORN_OUT * 0.5)

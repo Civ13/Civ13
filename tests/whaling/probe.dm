@@ -136,9 +136,11 @@ var/wh_runtime_error = FALSE
 	wh_check(good, "every whale is in open deep water and every seal on the shore ([seals] seals)")
 	wh_check(whales + seals <= P.local_share, "no more than the local share ([whales + seals])")
 	var/mob/living/whaling_probe/beach = new(locate(8, 20, 1))
-	for (var/i = 1, i <= 20, i++)
+	// Seals are rare (a 15% try each cycle), so give them plenty of cycles.
+	for (var/i = 1, i <= 80, i++)
 		P.cycle(list(get_turf(beach)))
-	wh_check(wh_count(/mob/living/simple_animal/sea_mammal/seal) >= 1, "seals come around a visitor on the beach")
+	var/beach_seals = wh_count(/mob/living/simple_animal/sea_mammal/seal)
+	wh_check(beach_seals >= 1 && beach_seals <= 4, "seals come around a visitor on the beach, but only a few ([beach_seals])")
 	P.cycle(list())
 	wh_check(!wh_count(/mob/living/simple_animal/sea_mammal), "with no visitor left they are all gone")
 

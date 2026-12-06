@@ -567,7 +567,7 @@ var/global/list/kanna_channel_stock = list()
 		if (C && knows)
 			to_chat(H, SPAN_WARNING("Only steel takes a hamon: \the [W] is [W.get_material_name()], so it gets no clay hardening."))
 		return FALSE
-	if (W.crafting_quality >= CLAY_HARDENED_QUALITY)
+	if (W.crafting_quality >= CLAY_HARDENED_QUALITY * W.maker_quality)
 		return FALSE
 	if (!knows)
 		if (C)
@@ -587,7 +587,7 @@ var/global/list/kanna_channel_stock = list()
 		S.use(1)
 	else
 		qdel(C)
-	W.crafting_quality = CLAY_HARDENED_QUALITY
+	W.crafting_quality = CLAY_HARDENED_QUALITY * W.maker_quality // crafting_quality.dm: the smith's skill carries through
 	W.hamon = TRUE
 	W.update_force()
 	Q.update_icon()

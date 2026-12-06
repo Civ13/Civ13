@@ -8,7 +8,7 @@
 #define OFFSHORE_FIELD_ODDS 3
 #define OFFSHORE_FIELD_HASH_MOD 65521
 #define OFFSHORE_RIG_YIELD_PER_RICHNESS 10
-#define OFFSHORE_RESERVE_PER_RICHNESS 3000
+#define OFFSHORE_RESERVE_PER_RICHNESS 10000
 #define OFFSHORE_LOADING_BATCH 100
 #define OFFSHORE_STORM_WIND 25
 #define OFFSHORE_COAST_SEARCH 6
@@ -311,6 +311,10 @@
 			F.petroleum_remaining = max(0, F.petroleum_remaining - accepted["amount"])
 	if (!draw)
 		offshore_release_power()
+
+// Offshore rigs report their own seabed field.
+/obj/structure/oilwell/offshore/field_examine_text()
+	return null
 
 /obj/structure/oilwell/offshore/fluid_supply_holder()
 	return offshore_supported() ? ..() : null

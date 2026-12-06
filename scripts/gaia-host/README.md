@@ -4,9 +4,8 @@
 that runs from a Windows scheduled task, the way live Gaia is hosted. The
 Discord bot and the launcher both call it, so there is one control path.
 
-An optional [mobile LAN companion](MOBILE.md) exposes a bounded phone interface
-to the same detached workers. It is off by default and requires separately
-provisioned HTTPS and paired client certificates; it never uses the public doorman.
+Phones reach the same control path through the launcher's phone panel
+(`tools/opendream-client/native/WebPanel/README.md`), never through the public doorman.
 
 ```powershell
 py -3 scripts/gaia-host/gaia_host.py --config D:/private/gaia-host.json status

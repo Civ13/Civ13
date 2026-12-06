@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>Civ13</AssemblyName>
-    <Version>1.5.61</Version>
+    <Version>1.5.64</Version>
     <Company>Civ13</Company>
     <Product>Civ13 Launcher</Product>
     <Description>Portable Civ13 launcher with verified client and launcher updates</Description>
@@ -57,6 +57,7 @@
     <Compile Include="DiscordSignIn.cs" />
     <Compile Include="Social/*.cs" />
     <Compile Include="Management/*.cs" />
+    <Compile Include="WebPanel/*.cs" />
     <Compile Include="Gui/*.cs" Condition="'$(Civ13Gui)' == 'true'" />
     <!-- Compiled in directly: a self-contained -r win-x64 restore would otherwise need runtime packs for the offline server-management feed. -->
     <Compile Include="../../server-management/Core/*.cs" />
@@ -67,5 +68,9 @@
     <InternalsVisibleTo Include="Civ13.Launcher.SocialContracts" />
     <InternalsVisibleTo Include="Launcher.Tests" />
     <EmbeddedResource Include="../../byond/version.json" LogicalName="byond.json" />
+    <!-- The phone panel's page (designed by Fable 5.2); served only by the web-panel command. -->
+    <EmbeddedResource Include="WebPanel/www/index.html" LogicalName="webpanel/index.html" />
+    <EmbeddedResource Include="WebPanel/www/panel.css" LogicalName="webpanel/panel.css" />
+    <EmbeddedResource Include="WebPanel/www/panel.js" LogicalName="webpanel/panel.js" />
   </ItemGroup>
 </Project>

@@ -66,7 +66,7 @@ For a first day, start by researching and studying these Stone Age chapters:
 
 | Chapter | What it gives you on day one |
 | --- | --- |
-| **Basic Toolmaking** | The **stone hatchet** (2 stone and a wood handle), **wood handle**, **wooden spade** and bone shovel, **wooden ladder**, knives, the **tanning rack** and leather, the **dehydrator** for drying meat, fishing rods and nets, rope |
+| **Basic Toolmaking** | The **stone hatchet** (a stone hatchet head from 2 stone, a wood handle and sinew, rope or crude twine to lash it), **wood handle**, **wooden spade** and bone shovel, **wooden ladder**, knives, the **tanning rack** and leather, the **dehydrator** for drying meat, fishing rods and nets, rope |
 | **Basic Furniture** | **Bed** (4 planks), **brazier** (stone), tables, chairs and the writing desk |
 | **Pottery & Cookware** | **Wooden mug** (1 log), **bucket** (2 planks), clay pots and cups, the clay **cooking pot**, waterskin, wooden bowl |
 | **Primitive Construction** | **Log walls** (4 logs, built in steps), **roof supports** (2 logs), the **wood roof builder** (1 plank), doors, fences, wooden floors and stairs, **mine supports**, **torches**, the **travois** |
@@ -105,7 +105,7 @@ You do not need to find a puddle to have a well. Stand where you want it, use a 
 - **Stone well.** Build a stone, sandstone or marble **well** on a waterhole or a timber well. It can be dug to **8 spits**.
 - **Deeper is safer.** A well holds more and refills faster the more water stands in it. A river in flood lifts the water in the wells near it and a low river drops it. A **dry season** or a **heat wave** draws the water down a spit, so a well that only just reaches water goes dry then; one dug a spit or two past the water keeps going. Examine a well to see how deep it is and how much water stands in it.
 - **Deep water.** When the water is more than 2 spits down you cannot drink from your hands: lower a mug or a bucket, which takes longer the deeper the water is.
-- **Windlass and pail.** Stand on a lined well and build a **windlass and pail** (4 wood and 2 rope, Cooperage & Containers). One winding fills your whole bucket whatever the depth, and you can drink at the well again.
+- **Windlass and pail.** Stand on a lined well and build a **windlass and pail** (4 wood, 2 rope and a shaft, Cooperage & Containers). One winding fills your whole bucket whatever the depth, and you can drink at the well again.
 - **Hand pump.** A **cast iron hand pump** (6 iron, Iron Tools) built on a lined well does the same in half the time. It takes the place of a windlass.
 - Use the shovel on a dug well to dig it deeper.
 - **Removing a well.** Use a **hammer** on any well to take down its windlass or pump, then again to break up the lining; you get about half the materials back. A dug well is left as a bare waterhole, which a shovel fills in. A well built over a spring leaves its puddle behind.
@@ -146,7 +146,7 @@ Any roofed area is shelter from rain, snow, cold and the desert sun. Watch the t
 
 - **Caves.** Roofed areas are darker inside. A cave is the fastest shelter, but check that nothing lives in it.
 - **Build a hut.** With Primitive Construction, put up **log walls** or **roof supports**, then hold a **wood roof builder** and use it in hand while facing each tile you want to roof. See [Construction](Guide_to_Construction.md).
-- **Dig down.** With Basic Toolmaking, make a **wooden spade** (3 logs), or a bone shovel from a wood handle and bone. Use it in hand and choose **Tunnel** to dig a hole to the level below. Use a **wooden ladder** (4 logs) on the hole so people can climb in and out instead of falling in. Underground, put up **mine supports** as you dig or the tunnel can cave in.
+- **Dig down.** With Basic Toolmaking, make a **wooden spade** (3 logs), or a bone shovel: carve a bone shovel head from 2 bones, then use a wood handle on it while carrying sinew, rope or crude twine. Use it in hand and choose **Tunnel** to dig a hole to the level below. Use a **wooden ladder** (4 logs) on the hole so people can climb in and out instead of falling in. Underground, put up **mine supports** as you dig or the tunnel can cave in.
 - **Fire.** A **campfire** warms you within one tile, a **brazier** (Basic Furniture, stone) within three. Feed them wood, coal or charcoal.
 - **Clothes.** Skin animals for pelts, then study Weaving to make a fur coat, boots and hat. A fur coat helps in winter but won't save you in a blizzard: get under a roof.
 

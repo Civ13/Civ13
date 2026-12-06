@@ -14,6 +14,11 @@ that a simulated reload (links and grid totals dropped, then each riser's
 `after_load` run in three different level orders) rebuilds the same grid,
 that a bus tie switch joins two runs on its tile only while closed, and that
 ladders pair through `multiz_level_above()` and `multiz_level_below()`.
+`power_leads.dm` checks the visible lead a cable draws to a machine dragged
+onto it from the next tile, diagonals included, with its matching half on the
+machine's tile, and that the lead moves,
+disappears and is redrawn after a load with the attachment. `shore_power.dm`
+also checks the tether drawn between plugged shore ports.
 
 The modular cases install cables and risers with a human's held tools. They
 light a real lamp across two levels, wrench one riser loose and secure it

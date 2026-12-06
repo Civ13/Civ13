@@ -140,6 +140,13 @@
 	aircraft_check(air_crossing_plane_ok(edge_plane), "an edge flight's place along the arrival edge travels with her")
 	edge_plane["along"] = 2
 	aircraft_check(!air_crossing_plane_ok(edge_plane), "a place along that is off the edge is refused")
+	// The autopilot's flight plan rides in her record (aircraft_autopilot.dm).
+	edge_plane["along"] = 0.25
+	edge_plane["plan"] = list("to" = "asia", "place" = "Asia", "runway" = "RWY 09", "land" = EAST, "tx" = 20, "ty" = 30, "legs" = list(list("europe", "east", 0.5)))
+	aircraft_check(air_crossing_plane_ok(edge_plane), "a flight plan travels with her over the edge")
+	edge_plane["plan"] = list("to" = "asia", "legs" = "everywhere")
+	aircraft_check(!air_crossing_plane_ok(edge_plane), "a malformed flight plan is refused")
+	edge_plane -= "plan"
 	shard_group.edge_travel_oceans = TRUE
 	shard_group.region = "far1"
 	var/obj/structure/vehicleparts/axis/aircraft/EP = build_light_plane(locate(6, 1, 2))
@@ -155,6 +162,50 @@
 	// ---- Word sent ahead (aircraft_edge_approach.dm, edge_approach.dm) ----
 	shard_group.region = "europe"
 	shard_group.peers["asia"] = list("name" = "Asia", "kind" = "SURFACE", "state" = "UP")
+
+	// ---- Flight plans over the edges (aircraft_autopilot.dm) ----
+	var/list/FR = flight_plan_route("europe", "africa")
+	aircraft_check(length(FR) == 2 && FR[1][1] == "europe" && FR[1][2] == "east" && FR[2][1] == "asia" && FR[2][2] == "west", "Europe to Africa plans two legs, east into Asia and out over Asia's west edge ([json_encode(FR)])")
+	var/list/known_peers = shard_group.peers
+	shard_group.peers = list()
+	aircraft_check(length(flight_plan_route("europe", "asia")) == 1 && isnull(flight_plan_route("europe", "africa")), "a plan never crosses a land this world does not know, but may end in one")
+	shard_group.peers = known_peers
+	shard_group.peers["asia"]["air_strips"] = aircraft_runway_clean_advert(list("size" = list(400, 300), "runways" = list(list("RWY 09", EAST, 20, 150))))
+	aircraft_check(flight_plan_land_size("asia")[1] == 400 && flight_plan_land_size("nowhere")[1] > 0, "a plan reckons a land's size from its advert, else a guess")
+	var/obj/structure/vehicleparts/axis/aircraft/FP = build_light_plane(locate(8, 30, 2))
+	var/mob/living/aircraft_probe/fp_pilot = new(locate(8, 30, 2))
+	FP.driver = fp_pilot
+	FP.set_flight_state(AIRCRAFT_CRUISE)
+	FP.dir = EAST
+	FP.moving = TRUE
+	FP.currentspeed = FP.stall_gear
+	FP.flight_plan = list("to" = "asia", "place" = "Asia", "runway" = "RWY 09", "land" = EAST, "tx" = 20, "ty" = 150, "legs" = list(list("europe", "east", 0.1)))
+	FP.wheel.lastdirchange = -100
+	FP.flight_plan_step()
+	aircraft_check(FP.dir == SOUTH && FP.currentspeed == FP.top_gear() && FP.target_altitude >= AIRCRAFT_SURFACE_CEILING, "on a leg the autopilot climbs to cruise, opens the throttle and turns along the edge toward its stretch")
+	FP.dir = EAST
+	FP.autopilot_dir = EAST
+	FP.flight_plan["legs"] = list(list("europe", "east", (FP.ils_centre()[2] - 1) / (world.maxy - 1)))
+	FP.wheel.lastdirchange = -100
+	FP.flight_plan_step()
+	aircraft_check(FP.dir == EAST && FP.flight_plan, "in line with its stretch it flies straight on for the edge")
+	FP.target_altitude -= 3
+	FP.flight_plan_step()
+	aircraft_check(isnull(FP.flight_plan), "Descend of the pilot's own takes the controls back and ends the plan")
+	FP.flight_plan = list("to" = "asia", "place" = "Asia", "runway" = "RWY 09", "land" = EAST, "tx" = 20, "ty" = 150, "legs" = list(list("europe", "east", 0.5)))
+	FP.flight_plan["legs"] = list(list("africa", "east", 0.5))
+	FP.flight_plan_step()
+	aircraft_check(isnull(FP.flight_plan), "in a land the plan does not cross, the autopilot hands back")
+	FP.flight_plan = list("to" = "asia", "place" = "Asia", "runway" = "RWY 09", "land" = EAST, "tx" = 20, "ty" = 150, "legs" = list(list("europe", "east", 0.5)))
+	FP.edge_blocked = TRUE
+	FP.flight_plan_tick()
+	aircraft_check(isnull(FP.flight_plan), "a plan held at an edge it cannot cross hands back rather than stall there")
+	FP.edge_blocked = FALSE
+	for (var/atom/movable/part in FP.components.Copy())
+		if (part != FP)
+			qdel(part)
+	qdel(FP)
+	qdel(fp_pilot)
 	var/obj/structure/vehicleparts/axis/aircraft/WA = build_light_plane(locate(8, 30, 2))
 	var/obj/structure/engine/internal/WAE = WA.engine
 	WAE.fueltank.reagents.add_reagent(WAE.fuels[1], 100, safety = TRUE)

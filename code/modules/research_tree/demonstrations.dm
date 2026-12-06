@@ -42,6 +42,8 @@
 #define DEMO_TRIAL_EXTRA_STEPS 60
 // Tiles a supply convoy must cover for Mechanized Warfare.
 #define DEMO_CONVOY_TILES 100
+// Seconds of flight a plane must have fuel for beyond the watching time, to come in and land.
+#define DEMO_FLIGHT_LANDING_SECONDS 15
 // What a trial's end check says.
 #define DEMO_TRIAL_WAIT 0
 #define DEMO_TRIAL_DONE 1
@@ -228,13 +230,29 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 
 // A solo pilot or driver records their own trial as a log (Val, 2026-12-02):
 // the paper or book in their free hand, the pen anywhere on them.
+// The vehicle's driver record can lag behind its pilot (a world reload or a
+// crossing restores the seat and the controls without it), so the seat they
+// are buckled into and the controls in their hand count too.
 /// Returns TRUE when H is at the controls of vehicle machine.
 /proc/demonstration_driven_by(atom/machine, mob/living/human/H)
 	var/obj/structure/vehicleparts/axis/V = machine
-	return istype(V) && !QDELETED(V) && istype(H) && V.driver == H
+	if (!istype(V) || QDELETED(V) || !istype(H))
+		return FALSE
+	if (V.driver == H)
+		return TRUE
+	var/obj/structure/bed/chair/drivers/D = H.buckled
+	if (istype(D) && D.buckled_mob == H && D.seat_axis() == V)
+		return TRUE
+	for (var/obj/item/vehicleparts/wheel/modular/W in list(H.l_hand, H.r_hand))
+		if (W.control && W.control.axis == V)
+			return TRUE
+	return FALSE
 
 /// Returns TRUE when H is at the controls of a vehicle within demonstration range.
 /proc/demonstration_log_keeper(mob/living/human/H)
+	var/obj/structure/bed/chair/drivers/D = istype(H) ? H.buckled : null
+	if (istype(D) && demonstration_driven_by(D.seat_axis(), H))
+		return TRUE
 	for (var/obj/structure/vehicleparts/axis/V in demonstration_nearby_vehicles(H))
 		if (demonstration_driven_by(V, H))
 			return TRUE
@@ -249,15 +267,22 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		return P
 	return null
 
+// A pilot keeping the log flies with the other hand: taking the controls,
+// throttling or climbing swaps the active hand, which must not end the
+// notes. The log in hand is checked after each step (demonstration_stop_reason()).
 /// Waits one demonstration step for H. Returns FALSE when interrupted or too dark to read.
 /proc/demonstration_ride_wait(mob/living/human/H)
 	if (!istype(H) || H.too_dark_to_read())
 		return FALSE
-	return do_after(H, DEMO_STEP, null, TRUE, FALSE, INCAPACITATION_DEFAULT, TRUE)
+	return do_after(H, DEMO_STEP, null, FALSE, FALSE, INCAPACITATION_DEFAULT, TRUE)
 
 // Called each check while a demonstration is recorded: notes progress.
 /// Records one step of a demonstration trial, tracking distance moved by machine.
 /proc/demonstration_trial_step(node_id, atom/machine, list/trial)
+	// A plane being recorded holds back from flying on over the edge (aircraft_edge.dm).
+	var/obj/structure/vehicleparts/axis/aircraft/plane = machine
+	if (node_id == "powered_flight" && istype(plane))
+		plane.demo_recording_until = world.time + DEMO_STEP * 2
 	if (node_id != "mechanized_war" || !islist(trial))
 		return
 	var/turf/T = get_turf(machine)
@@ -295,6 +320,74 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		var/obj/structure/vehicleparts/axis/aircraft/plane = machine
 		return istype(plane) && (!plane.airborne() || demonstration_engine_fueled(plane))
 	return demonstration_machine_running(node_id, machine)
+
+// Vehicle trials: the controls (the axis) can sit anywhere in the airframe or
+// hull, so how far the recorder is counts to the nearest part of the vehicle.
+/// Returns the distance in tiles from H to machine, or to the nearest frame of a vehicle.
+/proc/demonstration_distance(mob/living/human/H, atom/machine)
+	var/turf/here = get_turf(H)
+	var/turf/there = get_turf(machine)
+	if (!here || !there)
+		return INFINITY
+	. = get_dist(here, there)
+	var/obj/structure/vehicleparts/axis/V = machine
+	if (istype(V))
+		for (var/obj/structure/vehicleparts/frame/F in V.components)
+			var/turf/T = get_turf(F)
+			if (T && T.z == here.z)
+				. = min(., get_dist(here, T))
+
+// Why the recording of node_id has to stop now, or null while it can go on.
+// running_check is the trial's own test: running for the watching time, still
+// going while it runs on to its end.
+/// Returns the warning that ends H's recording of node_id on machine with carrier, or null when it may go on.
+/proc/demonstration_stop_reason(mob/living/human/H, obj/item/carrier, node_id, atom/machine, past_watching = FALSE)
+	if (!(carrier in list(H.l_hand, H.r_hand)))
+		return "You no longer hold \the [carrier]. The notes are no use unfinished."
+	if (!machine || QDELETED(machine))
+		return node_id == "powered_flight" ? "The plane is gone, and the trial with it." : "The demonstration stopped before you could finish your notes."
+	if (demonstration_distance(H, machine) > DEMO_RANGE)
+		return "You are too far from \the [machine] to keep taking notes."
+	if (past_watching ? demonstration_trial_going(node_id, machine) : demonstration_machine_running(node_id, machine))
+		return null
+	if (node_id == "powered_flight" || node_id == "mechanized_war")
+		var/obj/structure/vehicleparts/axis/V = machine
+		var/obj/structure/engine/internal/E = istype(V) ? V.engine : null
+		if (istype(E) && (!E.fueltank || !E.fueltank.reagents || E.fueltank.reagents.total_volume <= 0))
+			return "\The [machine]'s tank has run dry, and the trial with it."
+		if (!istype(E) || !E.on)
+			return "\The [machine]'s engine has stopped, and the trial with it."
+		if (node_id == "powered_flight")
+			return "\The [machine] came down before a full minute in the air."
+		if (!demonstration_loaded_crate(V))
+			return "\The [machine] no longer carries a loaded crate."
+	return "The demonstration stopped before you could finish your notes."
+
+// The pen and the controls are checked after every step too, since the
+// wait lets the active hand change: a log keeper keeps a pen on them and stays
+// at the controls, anyone else keeps the pen in hand.
+/// Returns why H can no longer take notes on machine for want of a pen or the controls, or null.
+/proc/demonstration_pen_stop(mob/living/human/H, atom/machine, log_keeper)
+	if (log_keeper)
+		if (!H.carried_writing_pen())
+			return "You no longer have a pen or pencil on you. The notes are no use unfinished."
+		if (!demonstration_driven_by(machine, H))
+			return "You are no longer at the controls of \the [machine]. The notes are no use unfinished."
+		return null
+	if (!H.held_writing_pen())
+		return "You no longer hold a pen or pencil. The notes are no use unfinished."
+	return null
+
+// A flight trial needs fuel for its minute aloft and the landing after it.
+/// Returns why plane cannot finish a flight trial of seconds on the fuel aboard, or null when it can.
+/proc/demonstration_flight_fuel_refusal(obj/structure/vehicleparts/axis/aircraft/plane, seconds)
+	if (!istype(plane) || !plane.airborne())
+		return null
+	var/left = plane.flight_endurance()
+	var/need = seconds + DEMO_FLIGHT_LANDING_SECONDS
+	if (left >= need)
+		return null
+	return "\The [plane] has fuel for about [left] second\s of flight at this throttle, and the trial needs a minute in the air and a landing (about [need] seconds). Land, then refuel or fit a bigger fuel tank before you try again."
 
 // A machine near H that is demonstrating node_id right now, or null.
 /// Returns the machine near H that can serve as the demonstration of node_id, or null.
@@ -658,6 +751,11 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		to_chat(src, SPAN_WARNING("You need a pen or pencil in your other hand to take notes."))
 		return FALSE
 	var/list/D = capstone_demonstrations[node_id]
+	if (node_id == "powered_flight")
+		var/fuel_refusal = demonstration_flight_fuel_refusal(machine, D[DEMO_SECONDS])
+		if (fuel_refusal)
+			to_chat(src, SPAN_WARNING(fuel_refusal))
+			return FALSE
 	var/steps = max(1, round(D[DEMO_SECONDS] * 10 / DEMO_STEP))
 	visible_message(SPAN_NOTICE("[src] starts watching \the [machine] and taking notes."), SPAN_NOTICE("You start recording the demonstration of <b>[N.name]</b>. Stay within [DEMO_RANGE] tiles and keep it running for [D[DEMO_SECONDS]] seconds."))
 	var/list/trial = list()
@@ -666,9 +764,9 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		if (!(demonstration_rides_along(node_id) ? demonstration_ride_wait(src) : do_reading(src, DEMO_STEP, src)))
 			to_chat(src, SPAN_WARNING("You stop recording. The notes are no use unfinished."))
 			return FALSE
-		// Vehicle parts sit inside their frames: measure between turfs.
-		if (get_dist(get_turf(src), get_turf(machine)) > DEMO_RANGE || !demonstration_machine_running(node_id, machine) || !(carrier in list(l_hand, r_hand)))
-			to_chat(src, SPAN_WARNING("The demonstration stopped before you could finish your notes."))
+		var/stop = demonstration_stop_reason(src, carrier, node_id, machine) || demonstration_pen_stop(src, machine, log_keeper)
+		if (stop)
+			to_chat(src, SPAN_WARNING(stop))
 			return FALSE
 		demonstration_trial_step(node_id, machine, trial)
 		if (demonstration_mishap(machine, node_id))
@@ -691,8 +789,9 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		if (!(demonstration_rides_along(node_id) ? demonstration_ride_wait(src) : do_reading(src, DEMO_STEP, src)))
 			to_chat(src, SPAN_WARNING("You stop recording. The notes are no use unfinished."))
 			return FALSE
-		if (get_dist(get_turf(src), get_turf(machine)) > DEMO_RANGE || !demonstration_trial_going(node_id, machine) || !(carrier in list(l_hand, r_hand)))
-			to_chat(src, SPAN_WARNING("The demonstration stopped before you could finish your notes."))
+		var/stop_late = demonstration_stop_reason(src, carrier, node_id, machine, TRUE) || demonstration_pen_stop(src, machine, log_keeper)
+		if (stop_late)
+			to_chat(src, SPAN_WARNING(stop_late))
 			return FALSE
 		demonstration_trial_step(node_id, machine, trial)
 		if (demonstration_mishap(machine, node_id))
@@ -762,6 +861,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 #undef EXPERIMENTAL_MISHAP_CHANCE
 #undef DEMO_TRIAL_EXTRA_STEPS
 #undef DEMO_CONVOY_TILES
+#undef DEMO_FLIGHT_LANDING_SECONDS
 #undef DEMO_TRIAL_WAIT
 #undef DEMO_TRIAL_DONE
 #undef DEMO_TRIAL_FAILED

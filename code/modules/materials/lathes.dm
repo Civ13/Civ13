@@ -118,6 +118,7 @@ var/global/list/engine_lathe_materials = list("copper", "bronze", "brass", "iron
 		if (!trial_craft_ruined(H, "[part_type]"))
 			made = new part_type(get_turf(src), material_name)
 			made.precise = TRUE
+			made.quality = machine_skill_quality(H) // machine_slots.dm: a skilled turner's part lasts longer
 			made.apply_part_material()
 			note_craft_practice(H, "[part_type]")
 			to_chat(H, SPAN_NOTICE("You turn \a [made]."))

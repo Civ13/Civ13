@@ -23,6 +23,7 @@
 #define VEHICLE_INSPECT_VIEW 6
 #define VEHICLE_JOB_WALK_TIMEOUT (30 SECONDS)
 #define VEHICLE_SPARE_REACH 2
+#define VEHICLE_ARMOUR_WALL 10
 
 /mob/living/human
 	var/tmp/datum/vehicle_jobs/vehicle_jobs = null
@@ -156,7 +157,10 @@
 	if (path)
 		var/obj/item/vehicle_body_part/P = path
 		return initial(P.name)
-	return vehicle_wall_glass(wall) ? "glass" : "armour"
+	if (vehicle_wall_glass(wall))
+		return "glass"
+	// The frame's own drawn body ("none" and model walls) is hull; armour is what stops shots.
+	return (wall[1] != "none" && isnum(wall[4]) && wall[4] >= VEHICLE_ARMOUR_WALL) ? "armour" : "hull"
 
 // ------------------------------------------------------------ the sheet press
 
@@ -345,10 +349,26 @@
 			buttons += list(panel_button("Lower jack", "job", job_id("lower_jack", F)))
 		. += list(panel_row(names[i], value, tone, buttons))
 
+/// Returns the frames in reading order for side: front to rear along a flank, left to right across the front or rear.
+/obj/structure/vehicleparts/axis/proc/body_side_frames(side)
+	var/list/frames = list()
+	var/list/keys = list()
+	var/list/dirv = inspect_dir_vector()
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		var/key = (side == "front" || side == "back") ? (F.x * dirv[2] - F.y * dirv[1]) : -(F.x * dirv[1] + F.y * dirv[2])
+		var/at = keys.len + 1
+		for (var/i in 1 to keys.len)
+			if (key < keys[i])
+				at = i
+				break
+		keys.Insert(at, key)
+		frames.Insert(at, F)
+	return frames
+
 /// Returns the window rows for the outer walls on side of every frame; walled_only leaves out open sides.
 /obj/structure/vehicleparts/axis/proc/body_rows(side, walled_only = FALSE)
 	. = list()
-	for (var/obj/structure/vehicleparts/frame/F in components)
+	for (var/obj/structure/vehicleparts/frame/F in body_side_frames(side))
 		if (!F.outer_side(side))
 			continue
 		var/list/wall = F.wall_list(side)
@@ -362,7 +382,8 @@
 			tone = "muted"
 			buttons += list(panel_button("Fit", "job", job_id("fit_body", F, side)))
 		else
-			var/share = round(100 * wall[5] / max(1, F.wall_full_health(side)))
+			var/full = F.wall_full_health(side)
+			var/share = full > 0 ? round(100 * wall[5] / full) : 100
 			value = "[capitalize(vehicle_wall_name(wall))], [share]%"
 			if (wall[5] <= 0)
 				value = "[capitalize(vehicle_wall_name(wall))], wrecked"
@@ -509,6 +530,8 @@
 	var/stopped = FALSE
 	var/current_label = ""
 	var/turf/start_turf
+	/// A full refusal sentence from the last missing() check, shown as is.
+	var/refusal_text
 
 /datum/vehicle_jobs/New(mob/living/human/H, obj/structure/vehicleparts/axis/A)
 	..()
@@ -727,12 +750,14 @@
 		if ("swap_axis")
 			var/why = axis.swap_refusal(axis.swap_candidate(), worker)
 			if (why)
-				return "to [why]"
+				refusal_text = why
+				return why
 			return find_item(null, TOOL_WRENCH) ? null : "a wrench"
 		if ("fit_turret")
 			var/why = axis.turret_refusal(worker)
 			if (why)
-				return "to [why]"
+				refusal_text = why
+				return why
 			return find_item(null, TOOL_WRENCH) ? null : "a wrench"
 		if ("remove_upgrade")
 			if (!F.mwheel || !F.mwheel.upgrade)
@@ -846,9 +871,10 @@
 	var/side = job[3]
 	if (F && (QDELETED(F) || F.axis != axis))
 		return FALSE
+	refusal_text = null
 	var/lack = missing(job)
 	if (lack)
-		to_chat(worker, SPAN_WARNING("Skipped [job_label(job)]: you need [lack]."))
+		to_chat(worker, SPAN_WARNING(refusal_text ? "Skipped [job_label(job)]: [refusal_text]." : "Skipped [job_label(job)]: you need [lack]."))
 		return FALSE
 	var/obj/structure/vehicleparts/frame/where = F ? F : axis.inspect_engine_frame()
 	var/atom/target = where
@@ -1018,3 +1044,4 @@
 #undef VEHICLE_INSPECT_VIEW
 #undef VEHICLE_JOB_WALK_TIMEOUT
 #undef VEHICLE_SPARE_REACH
+#undef VEHICLE_ARMOUR_WALL

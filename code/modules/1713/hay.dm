@@ -168,7 +168,7 @@
 /obj/structure/hay_drying/proc/dry_step(epoch)
 	if (QDELETED(src) || epoch != drying_epoch || !isturf(loc) || portions < 1)
 		return FALSE
-	if (!rained_on())
+	if (!(is_liquid_water(loc) && !tile_floor_cover(loc)) && !rained_on())
 		dry_steps++
 	if (dry_steps >= HAY_DRY_STEPS)
 		return finish_drying()

@@ -10,6 +10,7 @@ helmets
 sallet helmets
 other helmets
 armor
+armour parts
 japanese armor
 other armor
 
@@ -319,16 +320,16 @@ var/global/list/anvil_recipes = anvil_recipes_table() // built in a proc: all gl
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //|| Armor ||///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+	///*Armour parts*/// Lamellar and scale suits are laced by hand from these (armour_parts.dm).
+	"Bronze Lames" = list("Bronze Lames","armour parts",0,8,0,0,2,0,/obj/item/armor_part/lames/metal/bronze),
+	"Iron Lames" = list("Iron Lames","armour parts",1,8,0,3,0,0,/obj/item/armor_part/lames/metal/iron),
+	"Steel Lames" = list("Steel Lames","armour parts",2,8,3,0,0,0,/obj/item/armor_part/lames/metal/steel),
 	///*Bronze Armor*///
 			/*Classical*/
-	"Egyptian Lamellar Armor" = list("Egyptian Lamellar Armor","armor",1,8,0,0,8,0,/obj/item/clothing/suit/armor/ancient/bronze_lamellar),
-	"Chinese Lamellar Armor" = list("Chinese Lamellar Armor","armor",1,8,0,0,8,0,/obj/item/clothing/suit/armor/ancient/bronze_lamellar/chinese),
-	"Scaled Armor" = list("Scaled Armor","armor",1,8,0,0,8,0,/obj/item/clothing/suit/armor/ancient/scaled),
 
 	///*Iron Armor*///
 			/*Classical*/
 	"Early Chainmail" = list("Early Chainmail","armor",1,8,0,10,0,0,/obj/item/clothing/suit/armor/ancient/chainmail),
-	"Segmented Armor" = list("Segmented Armor","armor",1,8,0,14,0,0,/obj/item/clothing/suit/armor/ancient/scale),
 
 			/*Medieval*/
 	"Chainmail" = list("Chainmail","armor",2,8,0,10,0,0,/obj/item/clothing/suit/armor/medieval/chainmail),
@@ -349,15 +350,9 @@ var/global/list/anvil_recipes = anvil_recipes_table() // built in a proc: all gl
 	"Orkish Sabatons" = list("Orkish Sabatons","orkish armor",2,2,0,10,0,0,/obj/item/clothing/shoes/orc),
 
 				/*Other Cultural Armor*/
-	"Varangian Lamellar Armor" = list("Varangian Lamellar Armor","other armor",2,8,0,12,0,0,/obj/item/clothing/suit/armor/medieval/varangian),
-	"Imperial Chinese Armor" = list("Imperial Chinese Armor","other armor",2,8,0,13,0,0,/obj/item/clothing/suit/armor/medieval/imperial_chinese),
 
 				/*Japanese Armor & Accessories*/
 
-	"Metal Samurai Armor" = list("Metal Samurai Armor","japanese armor",2,8,11,14,0,0,/obj/item/clothing/suit/armor/samurai/warrior),
-	"Red Metal Samurai Armor" = list("Red Metal Samurai Armor","japanese armor",2,8,11,14,0,0,/obj/item/clothing/suit/armor/samurai/warrior/red),
-	"Blue Metal Samurai Armor" = list("Blue Metal Samurai Armor","japanese armor",2,8,11,14,0,0,/obj/item/clothing/suit/armor/samurai/warrior/blue),
-	"Black Metal Samurai Armor" = list("Black Metal Samurai Armor","japanese armor",2,8,11,14,0,0,/obj/item/clothing/suit/armor/samurai/warrior/black),
 
 	"(Iron) Metal Samurai Lord Armor" = list("(Iron) Metal Samurai Lord Armor","japanese armor",2,8,0,17,0,0,/obj/item/clothing/suit/armor/samurai/lord),                    //* Iron Medieval Samurai Lord armor
 	"(Iron) Red Metal Samurai Lord Armor" = list("(Iron) Red Metal Samurai Lord Armor","japanese armor",2,8,0,17,0,0,/obj/item/clothing/suit/armor/samurai/lord/red),
@@ -369,8 +364,6 @@ var/global/list/anvil_recipes = anvil_recipes_table() // built in a proc: all gl
 	"(Steel) Blue Metal Samurai Lord Armor" = list("(Steel) Blue Metal Samurai Lord Armor","japanese armor",3,8,23,0,0,0,/obj/item/clothing/suit/armor/samurai/lord/blue),
 	"(Steel) Black Metal Samurai Lord Armor" = list("(Steel) Black Metal Samurai Lord Armor","japanese armor",3,8,23,0,0,0,/obj/item/clothing/suit/armor/samurai/lord/black),
 
-	"Kote Bracer Gauntlets" = list("Kote Bracer Gauntlets","japanese armor",2,8,0,10,0,0,/obj/item/clothing/gloves/gauntlets/kote),
-	"Tsuranuki Shinguard Boots" = list("Tsuranuki Shinguard Boots","japanese armor",2,8,0,10,0,0,/obj/item/clothing/shoes/tsuranuki),
 
 			/*Imperial*/
 	"Imperial Chestplate" = list("Imperial Chestplate","armor",3,8,0,14,0,0,/obj/item/clothing/suit/armor/imperial/imperial_chestplate),

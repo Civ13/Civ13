@@ -762,6 +762,14 @@
 					row["verbs"] = near_verbs
 			if (istype(AM, /obj/item/weapon/storage) && get_dist(M, AM) <= 1)
 				row["contents"] = agent_container_contents(AM) // what opening it shows; click an item ref to take it
+			else if (ishuman(M) && istype(AM, /obj/structure))
+				// Chests, racks, open crates and parts cabinets: what this character knows is inside (agent_storage_fetch.dm).
+				var/atom/kept_in = agent_storage_holder(AM)
+				if (kept_in)
+					row["container"] = TRUE
+					var/list/known = agent_known_contents(M, kept_in)
+					if (known.len)
+						row["contents"] = known
 			if (istype(AM, /obj/structure/simple_door))
 				// Open or shut, which side is inside, locks, bars, bolt and who holds it.
 				row["door"] = agent_door_row(AM, M)
@@ -1052,14 +1060,19 @@
 				M.combat_stance_doll_clicked() // an aimed zone takes manual control, as on the doll
 			C.next_action = world.time + 2
 			detail = "[target] ([agent_ref(target)]) [params]"
+			// Out of a chest, rack, open crate or parts cabinet next to the character (agent_storage_fetch.dm).
+			var/datum/callback/take = (!params && agent_structure_storage_click(M, target)) ? CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(agent_take_from_structure_storage), M, target) : null
 			if (from_queue)
-				M.ClickOn(target, params)
+				if (take)
+					take.Invoke()
+				else
+					M.ClickOn(target, params)
 			else
 				spawn(0)
 					if (!C.handover_current(generation))
 						return
 					usr = M
-					C.dispatch_handover(CALLBACK(M, TYPE_PROC_REF(/mob, ClickOn), target, params))
+					C.dispatch_handover(take || CALLBACK(M, TYPE_PROC_REF(/mob, ClickOn), target, params))
 		if ("use")
 			var/obj/item/I = M.get_active_hand()
 			if (!I)
@@ -1437,7 +1450,7 @@
 			else
 				agent_fail("bad_args", "until takes message, holding or amount")
 		out["until"] = kept_until
-	for (var/key in list("x", "y", "dir", "text", "target", "onto", "modifier", "intent", "recipe", "amount", "item", "choose", "zone", "name", "expect_name", "window", "link", "label", "move", "defense", "tactic", "secondary", "face_lock", "aim", "slot"))
+	for (var/key in list("x", "y", "dir", "text", "target", "onto", "modifier", "intent", "recipe", "amount", "item", "choose", "zone", "name", "expect_name", "window", "link", "label", "move", "defense", "tactic", "secondary", "face_lock", "aim", "slot", "control"))
 		if (!isnull(step[key]))
 			out[key] = step[key]
 	return out

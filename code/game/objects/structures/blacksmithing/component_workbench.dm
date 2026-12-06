@@ -24,7 +24,7 @@
 	if (!(selected_tool in tool_recipes())) selected_tool = "Pickaxe"
 
 /obj/structure/component_workbench/proc/tool_recipes()
-	return list("Pickaxe" = /obj/item/weapon/material/pickaxe, "Shovel" = /obj/item/weapon/material/shovel, "Hatchet" = /obj/item/weapon/material/hatchet, "Hoe" = /obj/item/weapon/plough/hoe, "Sickle" = /obj/item/weapon/material/kitchen/utensil/knife/sickle, "Scythe" = /obj/item/weapon/material/scythe/old, "Mattock" = /obj/item/weapon/material/shovel/mattock, "Pitchfork" = /obj/item/weapon/material/pitchfork, "Hammer" = /obj/item/weapon/hammer)
+	return list("Pickaxe" = /obj/item/weapon/material/pickaxe, "Shovel" = /obj/item/weapon/material/shovel, "Hatchet" = /obj/item/weapon/material/hatchet, "Hoe" = /obj/item/weapon/plough/hoe, "Sickle" = /obj/item/weapon/material/kitchen/utensil/knife/sickle, "Scythe" = /obj/item/weapon/material/scythe/old, "Mattock" = /obj/item/weapon/material/shovel/mattock, "Pitchfork" = /obj/item/weapon/material/pitchfork, "Hammer" = /obj/item/weapon/hammer, "Adze" = /obj/item/weapon/material/hatchet/tribal/adze)
 
 // Heads this bench takes. Subtypes (weapon assembly) widen the family.
 /obj/structure/component_workbench/proc/accepts_head(obj/item/weapon/material/part/P)
@@ -87,7 +87,7 @@
 /obj/structure/component_workbench/proc/recipe_picker_details(choice, product, list/recipe)
 	var/obj/item/weapon/material/part/head_part = work_tool_head_parts()[product]
 	var/head_name = head_part ? initial(head_part.name) : "matching head"
-	return list("1 [head_name]", "1 usable handle")
+	return list("1 [head_name]", "1 usable handle", "Stone or bone heads: 1 sinew, rope or crude twine, carried")
 
 /obj/structure/component_workbench/proc/recipe_picker_options(mob/living/human/H)
 	var/list/recipes = tool_recipes()
@@ -105,7 +105,19 @@
 		. += list(picker_option(recipe_name, null, product, details))
 
 // Keep the scripted/headless action contract and the old client fallback.
+// Every bench also offers "Load from storage" while a container is within
+// reach; it is handled here, so the benches' own menus never see it.
 /obj/structure/component_workbench/proc/bench_action(mob/living/human/H, message, list/options)
+	options = options.Copy()
+	if (!busy && length(craft_storage_holders(H, src)))
+		options += "Load from storage"
+	var/picked = bench_action_pick(H, message, options)
+	if (picked == "Load from storage")
+		load_from_storage(H)
+		return null
+	return picked
+
+/obj/structure/component_workbench/proc/bench_action_pick(mob/living/human/H, message, list/options)
 	if (!H.client || H.client.modern_ui_failed)
 		return player_input(H, message, name, null, "anything", options, TRUE)
 	var/list/rows = list()
@@ -118,8 +130,46 @@
 				description = "Choose what to make. Changing recipes returns stored items."
 			if ("Status")
 				description = "Read what is loaded and what this bench needs."
+			if ("Load from storage")
+				description = "Load what this bench takes from bags, chests and parts cabinets within reach of you or the bench."
 		rows += list(picker_option(option, description))
 	return pick_option(H, message, name, rows)
+
+// Load from storage (craft_storage.dm): each stored thing is taken into a free
+// hand and offered to the bench's own insert(), exactly as if the worker held
+// it out; whatever the bench refuses goes straight back where it came from.
+/// Loads this bench from containers within reach of H or the bench. Returns how many things were loaded.
+/obj/structure/component_workbench/proc/load_from_storage(mob/living/human/H)
+	if (busy || !can_use(H))
+		return 0
+	if (H.get_active_hand() && H.get_inactive_hand())
+		to_chat(H, SPAN_WARNING("Free a hand to load \the [src] from storage."))
+		return 0
+	if (!length(craft_storage_items(H, src)))
+		to_chat(H, SPAN_NOTICE("There is nothing you know of in the storage within reach."))
+		return 0
+	if (!do_after(H, 10, src) || busy || !can_use(H))
+		return 0
+	var/loaded = 0
+	var/tries = 0
+	for (var/obj/item/I in craft_storage_items(H, src))
+		if (++tries > 32 || busy || !can_use(H))
+			break
+		var/atom/holder = craft_storage_holder_of(H, I, src)
+		if (!holder)
+			continue
+		var/atom/shown = istype(holder.loc, /obj/structure) ? holder.loc : holder
+		if (!craft_storage_take_to_hand(H, I))
+			continue
+		if (insert(I, H))
+			loaded++
+			to_chat(H, SPAN_NOTICE("You load \the [I] onto \the [src] from \the [shown]."))
+			continue
+		if (!QDELETED(I) && I.loc == H && !craft_storage_put_back(H, I, holder))
+			H.drop_from_inventory(I)
+	if (!loaded)
+		to_chat(H, SPAN_NOTICE("Nothing in the storage within reach fits \the [src] for [selected_tool]."))
+	return loaded
 
 /obj/structure/component_workbench/proc/recipe_prompt(mob/living/human/H)
 	if (QDELETED(src) || QDELETED(H) || busy || !can_use(H))
@@ -144,12 +194,25 @@
 /obj/structure/component_workbench/proc/finish_assembly(mob/living/human/H, obj/item/weapon/material/part/P, obj/item/weapon/material/handle/B, choice)
 	if (!busy || cancelled || assembler != H || !can_use(H) || selected_tool != choice || !valid_component(P) || !valid_component(B) || P.loc != src || B.loc != src || P.result != tool_recipes()[choice] || !accepts_head(P)) return
 	if (!crafting_recipe_allowed(H, "[P.result]")) return
-	var/obj/item/M = new P.result(get_turf(src), P.material.name)
+	var/obj/item/stack/binding = null
+	if (tool_head_needs_binding(P.material.name))
+		binding = find_tool_binding(H)
+		if (!binding)
+			to_chat(H, SPAN_WARNING("A [P.material.display_name] head must be lashed on: carry sinew, rope or crude twine."))
+			return
+	var/tool_type = P.assembled_tool_type()
+	var/obj/item/M = new tool_type(get_turf(src), P.material.name)
 	if (QDELETED(M)) return
 	if (!tool_took_head_material(M, P.material.name))
 		qdel(M)
 		return
+	var/weak_binding = istype(binding, /obj/item/stack/crude_twine)
+	if (binding && !binding.use(1))
+		qdel(M)
+		return
 	fit_tool_components(M, P, B)
+	apply_tool_binding(M, weak_binding)
+	apply_assembly_quality(H, M, list(P, B)) // crafting_quality.dm
 	qdel(P)
 	qdel(B)
 	M.forceMove(src)
@@ -160,6 +223,9 @@
 	var/obj/item/weapon/material/part/P = find_head()
 	var/obj/item/weapon/material/handle/B = find_handle()
 	if (!P || !B || contents.len != 2 || !crafting_recipe_allowed(H, "[P.result]")) return
+	if (tool_head_needs_binding(P.material.name) && !find_tool_binding(H))
+		to_chat(H, SPAN_WARNING("A [P.material.display_name] head must be lashed on: carry sinew, rope or crude twine."))
+		return
 	var/choice = selected_tool
 	busy = TRUE
 	cancelled = FALSE
@@ -191,7 +257,9 @@
 		if ("Take apart to rehaft") take_apart(H)
 		if ("Select recipe") recipe_prompt(H)
 		if ("Status")
-			to_chat(H, "[selected_tool] requires one matching head and one handle. Head: [find_head() ? "ready" : "missing"]. Handle: [find_handle() ? "ready" : "missing"]. [contents.len] item(s) stored; retrieve to collect or cancel.")
+			var/obj/item/weapon/material/part/head = find_head()
+			var/binding_note = head && tool_head_needs_binding(head.material.name) ? " A [head.material.display_name] head also needs sinew, rope or crude twine that you carry: [find_tool_binding(H) ? "ready" : "missing"]." : ""
+			to_chat(H, "[selected_tool] requires one matching head and one handle.[binding_note] Head: [head ? "ready" : "missing"]. Handle: [find_handle() ? "ready" : "missing"]. [contents.len] item(s) stored; retrieve to collect or cancel.")
 
 /obj/structure/component_workbench/Destroy()
 	cancelled = TRUE
@@ -206,11 +274,12 @@
 // Rehafting (tool_heads.dm): a finished tool of the selected recipe, placed on
 // the bench alone, is taken apart into its head, keeping the head's metal,
 // quality and wear; the old handle is spent. Fit a new handle and assemble.
-// Only the plain family tool, not a variant (stone pickaxe, jackhammer) or a
-// plain tool such as a hoe or hammer, which records no separate head.
+// Only the plain family tool or its stone-age variant (stone pickaxe, bone
+// shovel), not another variant (jackhammer) or a plain tool such as a hoe or
+// hammer, which records no separate head.
 /obj/structure/component_workbench/proc/rehaftable(obj/item/I)
 	var/result = tool_recipes()[selected_tool]
-	if (!istype(I, /obj/item/weapon/material) || !result || I.type != result || !(result in work_tool_head_parts())) return FALSE
+	if (!istype(I, /obj/item/weapon/material) || !result || primitive_tool_family(I.type) != result || !(result in work_tool_head_parts())) return FALSE
 	var/obj/item/weapon/material/M = I
 	return M.material && M.health > 0 && M.maxhealth > 0
 
@@ -223,7 +292,7 @@
 	if (busy || !can_use(H)) return null
 	var/obj/item/weapon/material/M = find_rehaft_tool()
 	if (!M) return null
-	var/obj/item/weapon/material/part/P = M.recover_tool_head(src, work_tool_head_parts()[M.type])
+	var/obj/item/weapon/material/part/P = M.recover_tool_head(src, work_tool_head_parts()[primitive_tool_family(M.type)])
 	if (!P)
 		to_chat(H, SPAN_WARNING("[M]'s head is too worn to fit a new handle."))
 		return null

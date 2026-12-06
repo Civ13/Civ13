@@ -143,6 +143,48 @@ By design, d1 is the smallest direction and d2 is the highest
 /obj/structure/cable/update_icon()
 	icon_state = tiledir == "corner" ? "[d1]-[d2]" : tiledir
 
+// A machine attached from the next tile gets a visible lead: the cable's own
+// half-span art pointing at it, and the matching half drawn on the machine's
+// tile (an offset overlay, so the cable owns both and clears both). Machines on
+// the cable's tile, and machines a power point serves, need none. Only
+// recorded attachments draw one.
+/// Redraws the leads from this cable to machines attached from neighbouring tiles.
+/obj/structure/cable/proc/update_power_leads()
+	var/dirs = 0
+	if (!QDELETED(src) && isturf(loc))
+		for (var/obj/O in connections)
+			if (power_lead_to(O))
+				dirs |= 1 << get_dir(src, O)
+	if (dirs == power_lead_dirs)
+		return
+	power_lead_dirs = dirs
+	if (power_lead_images)
+		overlays -= power_lead_images
+		power_lead_images = null
+	for (var/d in alldirs)
+		if (!(dirs & (1 << d)))
+			continue
+		var/image/I = image(icon, "0-[d]")
+		I.mouse_opacity = 0
+		var/image/far = image(icon, "0-[turn(d, 180)]")
+		far.mouse_opacity = 0
+		far.pixel_x = step_offset_x(d)
+		far.pixel_y = step_offset_y(d)
+		if (!power_lead_images)
+			power_lead_images = list()
+		power_lead_images += I
+		power_lead_images += far
+	if (power_lead_images)
+		overlays += power_lead_images
+
+/// Returns TRUE when O is attached to this cable from a neighbouring tile.
+/obj/structure/cable/proc/power_lead_to(obj/O)
+	return !QDELETED(O) && !istype(O, /obj/structure/cable) && O.powersource == src && !O.power_point && isturf(O.loc) && O.loc != loc && O.z == z && get_dist(src, O) == 1
+
+/obj/structure/cable/after_load()
+	..()
+	update_power_leads()
+
 // Items usable on a cable :
 //   - knife : cut it duh !
 //   - Cable coil : merge cables
@@ -293,6 +335,8 @@ var/global/cable_identity_sequence = 0
 // Cables on the level above or below joined through a pair of cable risers
 // (cable_risers.dm). Runtime only: risers rebuild it from their positions.
 /obj/structure/cable/var/tmp/list/riser_links = null
+/obj/structure/cable/var/tmp/list/power_lead_images = null
+/obj/structure/cable/var/tmp/power_lead_dirs = 0
 
 /// Returns this cable's grid identity number, assigning one if needed.
 /obj/structure/cable/proc/grid_identity()
@@ -301,7 +345,8 @@ var/global/cable_identity_sequence = 0
 	return grid_serial
 
 /obj/structure/cable/persistence_runtime_var(key)
-	if (key in list("grid_serial", "component_id", "component_size", "rebuild_visits", "rebuild_time", "rebuild_engines", "riser_links", "grid_wire_loss", "grid_denials", "component_denials"))
+	// Leads are redrawn from the restored attachments (update_power_leads).
+	if (key in list("overlays", "grid_serial", "component_id", "component_size", "rebuild_visits", "rebuild_time", "rebuild_engines", "riser_links", "grid_wire_loss", "grid_denials", "component_denials"))
 		return TRUE
 	return ..()
 

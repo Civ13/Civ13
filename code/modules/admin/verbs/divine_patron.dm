@@ -10,7 +10,7 @@
 	var/claim = divine_claim_of(src)
 	var/list/actions = list()
 	if (claim)
-		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Renounce a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Faiths", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Speak to the faithful", "Grant favour", "Send disfavour", "Lift a favour", "Divine reserve", "Trials", "Promote or demote", "Champion", "Holy war", "Stop speaking as a god")
+		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Renounce a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Faiths", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Speak to the faithful", "Grant favour", "Send disfavour", "Lift a favour", "Divine reserve", "Rites", "Trials", "Promote or demote", "Champion", "Saints", "Holy war", "Stop speaking as a god")
 	else
 		actions += "Speak as a god"
 	var/staff = divine_staff_client(src) // divine_god_role.dm: God-role players get only their own god's tools
@@ -22,6 +22,7 @@
 		actions += "Tend repositories"
 		actions += "List the stained"
 		actions += "Heteromorph forms"
+		actions += "Offerings of the self" // faith_offering.dm: list and kill switch
 	var/label = divine_identity_label(divine_identity_of(ckey))
 	var/action = input(usr, claim ? "You speak as [divine_label_for(claim)]." : "You are not speaking as any god.[label ? " Players see you as [label]." : (staff ? " Set your divine name first." : " Staff have not given you a god yet.")]", "Divine Patron") as null|anything in actions
 	if (!action || !divine_rights())
@@ -47,12 +48,16 @@
 			divine_favour_lift_menu(claim)
 		if ("Divine reserve")
 			divine_reserve_page(claim)
+		if ("Rites")
+			divine_rites_menu(claim) // divine_rites.dm
 		if ("Trials")
 			divine_trials_menu(claim) // divine_trials.dm
 		if ("Promote or demote")
 			divine_promote_menu(claim)
 		if ("Champion")
 			divine_champion_menu(claim)
+		if ("Saints")
+			divine_saints_menu(claim) // divine_saints.dm
 		if ("Holy war")
 			divine_holy_war_menu(claim) // divine_holy_war.dm
 		if ("List the stained")
@@ -64,6 +69,8 @@
 			divine_tend_repositories() // repository_nations.dm
 		if ("Heteromorph forms")
 			divine_heteromorph_menu() // heteromorph.dm
+		if ("Offerings of the self")
+			offering_admin_menu() // faith_offering.dm
 		if ("Speak as a god")
 			var/list/entry = divine_identity_of(ckey)
 			if (!entry && !divine_staff_client(src))

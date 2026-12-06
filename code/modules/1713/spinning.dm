@@ -187,6 +187,8 @@
 	if (busy)
 		to_chat(user, SPAN_WARNING("Someone is already spinning on \the [src]."))
 		return
+	if (!machine_hand_work(src, user)) // machine_upkeep.dm
+		return
 	var/amount = F.amount
 	var/time = spin_time(F)
 	busy = TRUE
@@ -249,6 +251,9 @@
 	if (!istype(user))
 		return ..()
 	if (is_tool(W, TOOL_WRENCH))
+		if (busy)
+			to_chat(user, SPAN_WARNING("Someone is already cranking \the [src]."))
+			return
 		wrench_action(user)
 		return
 	if (is_tool(W, TOOL_HAMMER))
@@ -262,6 +267,8 @@
 		return
 	if (busy)
 		to_chat(user, SPAN_WARNING("Someone is already cranking \the [src]."))
+		return
+	if (!machine_hand_work(src, user)) // machine_upkeep.dm
 		return
 	var/amount = C.amount
 	busy = TRUE

@@ -26,6 +26,15 @@ class WhalingTest(unittest.TestCase):
             self.assertIn('/datum/on_demand_population/sea_mammals/' + proc, SRC)
         self.assertNotIn('var/global/list', SRC)
 
+    def test_seals_are_rare_on_land(self):
+        kinds = body('/datum/on_demand_population/sea_mammals/kinds()')
+        seal = kinds.split('S.name = "seal"', 1)[1]
+        self.assertIn('S.herd_max = 2', seal)
+        self.assertIn('S.max_target = 4', seal)
+        self.assertIn('S.chance = 15', seal)
+        near = body('/datum/on_demand_population/sea_mammals/kinds_near(')
+        self.assertIn('K.chance >= 100 || prob(K.chance)', near)
+
     def test_hull_hook_and_floating_carcass(self):
         self.assertIn('/mob/living/simple_animal/sea_mammal/proc/hull_near(turf/H)', SRC)
         self.assertIn('hull_near(hull)', body('/mob/living/simple_animal/sea_mammal/handle_ai('))

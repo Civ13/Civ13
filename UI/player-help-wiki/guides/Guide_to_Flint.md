@@ -17,7 +17,7 @@ You do not need metal to mine. These all work in the first age:
 | --- | --- | --- |
 | Antler pick | Butcher a stag, an elk stag or a reindeer (either sex). Each gives 2 picks. | Mines a little more slowly than a bone pickaxe. Does, fawns and dik-diks have no antlers. It wears out quickly. |
 | Wooden spade | 3 wood, **Tools** tab, after **Basic Toolmaking** | Digs, but more slowly than a bone shovel. |
-| Bone shovel, bone and stone pickaxes | Crafted as before | Still available at the start. |
+| Bone shovel, bone and stone pickaxes | Craft the head from 2 bones or 2 stone, then use a wood handle on it while carrying sinew, rope or crude twine | Still available at the start. |
 
 ## Knapping
 

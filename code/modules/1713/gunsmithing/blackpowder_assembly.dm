@@ -176,6 +176,12 @@
 	show_stack_forge_progress(H, duration)
 	return do_after(H, duration, src)
 
+/// Returns the metal machine parts the flintlock part key also takes from what the smith has within reach: the lock's mainspring.
+/proc/blackpowder_part_machine_parts(key)
+	if (key == "Flintlock Mechanism")
+		return list(/obj/item/machine_part/spring = 1)
+	return list()
+
 /obj/structure/anvil/proc/produce_blackpowder_part(key, obj/item/stack/material/P, mob/living/human/H)
 	if (in_use || !blackpowder_forge_access(P, H))
 		return FALSE
@@ -187,16 +193,22 @@
 	var/cost = R[cost_index]
 	if (P.amount < cost)
 		return FALSE
+	var/list/parts = blackpowder_part_machine_parts(key)
+	var/refusal = machine_parts_refusal(H, parts, "The [lowertext(key)]")
+	if (refusal)
+		to_chat(H, SPAN_WARNING(refusal))
+		return FALSE
 	in_use = TRUE
 	update_icon()
 	var/completed = wait_for_blackpowder_forging(H, 10 * cost)
 	options = blackpowder_part_options(P, H)
-	if (!completed || !blackpowder_forge_access(P, H) || P.amount < cost || !("[key] - [cost] [P.default_type]" in options))
+	if (!completed || !blackpowder_forge_access(P, H) || P.amount < cost || !("[key] - [cost] [P.default_type]" in options) || machine_parts_refusal(H, parts))
 		in_use = FALSE
 		update_icon()
 		return FALSE
 	var/output_type = R[9]
 	P.use(cost)
+	take_machine_parts(H, parts)
 	var/obj/item/blackpowder_part/output = new output_type(get_turf(src))
 	in_use = FALSE
 	update_icon()

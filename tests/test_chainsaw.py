@@ -68,9 +68,49 @@ class ChainsawTests(unittest.TestCase):
         for path in files:
             text = path.read_text(encoding='utf-8', errors='replace')
             self.assertEqual(JACKHAMMER in text, CHAINSAW in text, path.name)
-        recipe = 'RECIPE: /material/steel/,chainsaw,' + CHAINSAW + ',24,160,0,1,tools,178,0,0,8,null'
+        recipe = 'RECIPE: /material/steel/,chainsaw,' + CHAINSAW + ',12,160,0,1,tools,178,0,0,8,null'
         for path in jack_files:
             self.assertIn(recipe, path.read_text(encoding='utf-8', errors='replace'), path.name)
+
+    def test_recipe_takes_metal_machine_parts(self):
+        import json
+        need = json.loads(source('config/craft_needs.json'))[CHAINSAW]
+        self.assertEqual(need['tools'], ['wrench'])
+        self.assertIs(need['metal_parts'], True)
+        self.assertEqual(need['inputs'], {
+            '/obj/item/machine_part/gear': 1,
+            '/obj/item/machine_part/shaft': 1,
+            '/obj/item/machine_part/bearing': 2,
+            '/obj/item/machine_part/spring': 1,
+            '/obj/item/machine_part/belt': 1,
+        })
+        needs = source('code/game/objects/items/stacks/craft_needs.dm')
+        items = needs[needs.index('/proc/craft_need_items('):needs.index('// One list(')]
+        self.assertIn('P.part_is_metal()', items)
+        self.assertIn('craft_need_items(input_type, amount, input_candidates, metal_parts)', needs)
+        self.assertIn('"metal drive chain"', needs)
+        parts = source('code/modules/materials/machine_parts.dm')
+        self.assertIn('(part_material in anvil_mold_costs)', parts)
+
+    def test_jackhammer_takes_metal_machine_parts(self):
+        import json
+        need = json.loads(source('config/craft_needs.json'))[JACKHAMMER]
+        self.assertEqual(need['tools'], ['wrench'])
+        self.assertIs(need['metal_parts'], True)
+        self.assertEqual(need['inputs'], {
+            '/obj/item/machine_part/gear': 1,
+            '/obj/item/machine_part/shaft': 1,
+            '/obj/item/machine_part/bearing': 2,
+            '/obj/item/machine_part/spring': 2,
+        })
+        recipe = 'RECIPE: /material/steel/,jackhammer,' + JACKHAMMER + ',12,160,0,1,tools,178,0,0,8,null'
+        files = sorted((ROOT / 'config' / 'crafting').glob('material_recipes_*.txt'))
+        jack_files = [p for p in files if JACKHAMMER in p.read_text(encoding='utf-8', errors='replace')]
+        self.assertTrue(jack_files)
+        for path in jack_files:
+            text = path.read_text(encoding='utf-8', errors='replace')
+            self.assertIn(recipe, text, path.name)
+            self.assertNotIn(',jackhammer,' + JACKHAMMER + ',24,', text, path.name)
 
     def test_research_gate_matches_jackhammer(self):
         nodes = source('code/modules/research_tree/research_node.dm')
@@ -83,6 +123,76 @@ class ChainsawTests(unittest.TestCase):
         for state in ('chainsaw_l', 'chainsaw_r', 'chainsaw_back'):
             self.assertEqual(states.get(state), 4, state)
             self.assertIn('"' + state + '"', self.block)
+
+
+class EngineMakerParts(unittest.TestCase):
+    """Engines take the same metal machine parts as the chainsaw and jackhammer."""
+
+    def setUp(self):
+        self.engines = source('code/modules/1713/machinery/engines/engines.dm')
+        start = self.engines.index('/obj/item/weapon/enginemaker/attack_self(')
+        self.maker = self.engines[start:self.engines.index('/obj/structure/engine/proc/disconnect_cables()')]
+
+    def test_parts_scale_with_size_and_valves(self):
+        parts = self.engines[self.engines.index('/proc/enginemaker_parts(path, cc)'):self.engines.index('/proc/enginemaker_parts_text(')]
+        self.assertIn('var/blocks = max(1, -round(-max(cc, 1) / 10000))', parts)
+        for line in ('/obj/item/machine_part/shaft = 1', '/obj/item/machine_part/gear = 1',
+                     '/obj/item/machine_part/bearing = 2 * blocks', 'parts[/obj/item/machine_part/spring] = 2 * blocks'):
+            self.assertIn(line, parts)
+        self.assertIn('!ispath(path, /obj/structure/engine/internal/gasoline/twostroke)', parts)
+
+    def test_parts_must_be_metal(self):
+        for name in ('/proc/machine_parts_refusal(', '/proc/take_machine_parts('):
+            body = self.engines[self.engines.index(name):]
+            body = body[:body.index('\n\n')]
+            self.assertIn('craft_need_items(part_type, parts[part_type], candidates, TRUE)', body)
+        self.assertIn('machine_parts_refusal(H, enginemaker_parts(path, cc))', self.engines)
+        self.assertIn('take_machine_parts(H, enginemaker_parts(path, cc))', self.engines)
+
+    def test_every_engine_checks_parts_before_and_after_the_wait_then_pays(self):
+        chunks = self.maker.split('to_chat(H, "You start building the engine...")')[1:]
+        self.assertEqual(len(chunks), 9)
+        self.assertEqual(self.maker.count('else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/'), 9)
+        for chunk in chunks:
+            path = re.search(r'= new(/obj/structure/engine/internal[\w/]*)\(', chunk)[1]
+            check = chunk.index('if (!enginemaker_has_parts(H, %s, enginesize))' % path)
+            steel = chunk.index('if (!enginemaker_pay_steel(H,')
+            pay = chunk.index('enginemaker_pay_parts(H, %s, enginesize)' % path)
+            built = chunk.index('= new' + path)
+            self.assertLess(chunk.index('if (do_after(H,'), check)
+            self.assertTrue(check < steel < pay < built, path)
+
+    def test_picker_lists_the_parts(self):
+        self.assertIn('"Also needs, up to 10,000 cc: [enginemaker_parts_text(path, facts[1])]"', self.engines)
+
+
+class DesignSheetEngineParts(unittest.TestCase):
+    """Engines built from design sheets take the engine maker's parts from their builder."""
+
+    def test_vehicle_and_airship_sheets_check_then_take_parts(self):
+        for path, refusal_proc, built in (
+                ('code/modules/craft/vehicle_sheet_works.dm', '/obj/structure/car_workshop/proc/sheet_refusal(', 'A = result'),
+                ('code/modules/naval/airship_yard.dm', '/obj/structure/car_workshop/airship_yard/proc/air_refusal(', 'helm = result')):
+            text = source(path)
+            refusal = text[text.index(refusal_proc):]
+            refusal = refusal[:refusal.index('\n\n')]
+            self.assertIn('machine_parts_refusal(H, engine_parts_total(D.engine_builds())', refusal, path)
+            taken = text.index('take_machine_parts(H, engine_parts_total(D.engine_builds()))')
+            self.assertLess(text.index(built), taken, path)
+        for path in ('code/modules/craft/vehicle_draught.dm', 'code/modules/naval/air_draught.dm'):
+            self.assertIn('proc/engine_builds()', source(path))
+
+    def test_piece_by_piece_engines_take_parts_when_fitted(self):
+        for path, finder in (('code/modules/1713/machinery/modular_vehicles/vehicle_projects.dm', 'sheet_piece_engines(project_done + 1)'),
+                             ('code/modules/naval/slipway_draught.dm', 'draught_piece_engines(P, pieces_done + 1)')):
+            text = source(path)
+            check = text.index(finder)
+            first = text.index('machine_parts_refusal(H, engine_parts)', check)
+            second = text.index('machine_parts_refusal(H, engine_parts)', first + 1)
+            take = text.index('take_machine_parts(H, engine_parts)', second)
+            self.assertTrue(check < first < second < take, path)
+        projects = source('code/modules/craft/vehicle_sheet_projects.dm')
+        self.assertIn('/obj/structure/engine/internal/diesel/premade/submarine', projects[projects.index('proc/sheet_piece_engines('):])
 
 
 class TreeBumpChopping(unittest.TestCase):

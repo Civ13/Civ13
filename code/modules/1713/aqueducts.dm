@@ -83,6 +83,8 @@ var/global/aqueduct_last_flow = -600
 	aqueduct_wet_pieces -= src
 	. = ..()
 	aqueduct_update_around(T, src)
+	if (wet)
+		station_water_cue_refresh_around(T)
 
 /// Updates the aqueduct's icon and overlays from its neighbours.
 /obj/structure/aqueduct/proc/aqueduct_update_icon()
@@ -91,7 +93,8 @@ var/global/aqueduct_last_flow = -600
 	var/turf/T = get_turf(src)
 	if (T)
 		for (var/d in cardinal)
-			if (aqueduct_piece_at(get_step(T, d)))
+			var/turf/N = get_step(T, d)
+			if (aqueduct_piece_at(N) || aqueduct_joining_fixture_at(N))
 				junction |= d
 	if (junction_icon)
 		icon_state = "[junction_prefix][junction]"
@@ -100,15 +103,83 @@ var/global/aqueduct_last_flow = -600
 		if (foul)
 			I.color = AQUEDUCT_FOUL_COLOR
 		overlays += I
+	// The joining half on each fixture's own tile, drawn just under the fixture
+	// even when the fixture lies lower than the channel (a sewer drain).
+	if (junction_icon && T)
+		for (var/d in cardinal)
+			var/obj/structure/S = (junction & d) ? aqueduct_joining_fixture_at(get_step(T, d)) : null
+			if (!S)
+				continue
+			var/back = turn(d, 180)
+			var/image/half = image(icon, "[junction_prefix][back]")
+			half.layer = min(layer, S.layer - 0.0005)
+			half.pixel_x = step_offset_x(d)
+			half.pixel_y = step_offset_y(d)
+			half.mouse_opacity = 0
+			overlays += half
+			if (wet)
+				var/image/W = image(icon, "water[back]")
+				W.layer = half.layer
+				W.pixel_x = half.pixel_x
+				W.pixel_y = half.pixel_y
+				W.mouse_opacity = 0
+				if (foul)
+					W.color = AQUEDUCT_FOUL_COLOR
+				overlays += W
+		// A fixture fed only across a corner (aqueduct_feed reaches the whole
+		// ring): an arm to the corner, the matching arm on the fixture's tile,
+		// and the joint filling the corner the two tiles share. A wet corner
+		// stays visible when the side-on channel is dry. Intakes feed only
+		// cardinal pieces (aqueduct_walk), so they never draw one.
+		for (var/d in list(NORTHEAST, SOUTHEAST, NORTHWEST, SOUTHWEST))
+			var/turf/F = get_step(T, d)
+			var/obj/structure/S = aqueduct_joining_fixture_at(F)
+			if (!S || istype(S, /obj/structure/aqueduct_intake) || (wet ? aqueduct_wet_side_joined(F) : aqueduct_side_joined(F)))
+				continue
+			var/joint = (d == NORTHEAST || d == SOUTHWEST) ? 5 : 6
+			aqueduct_add_diagonal_part("[junction_prefix]_diag[d]", "water_diag[d]", layer, 0, 0)
+			aqueduct_add_diagonal_part("[junction_prefix]_diag[15 - d]", "water_diag[15 - d]", min(layer, S.layer - 0.0005), step_offset_x(d), step_offset_y(d))
+			aqueduct_add_diagonal_part("[junction_prefix]_diagjoint[joint]", "water_diagjoint[joint]", layer, step_offset_x(d) / 2, step_offset_y(d) / 2)
+
+/// Adds one diagonal piece (and its water when wet) as an overlay at the given layer and pixel offset.
+/obj/structure/aqueduct/proc/aqueduct_add_diagonal_part(piece_state, water_state, piece_layer, px, py)
+	var/image/P = image(icon, piece_state)
+	P.layer = piece_layer
+	P.pixel_x = px
+	P.pixel_y = py
+	P.mouse_opacity = 0
+	overlays += P
+	if (!wet)
+		return
+	var/image/W = image(icon, water_state)
+	W.layer = piece_layer
+	W.pixel_x = px
+	W.pixel_y = py
+	W.mouse_opacity = 0
+	if (foul)
+		W.color = AQUEDUCT_FOUL_COLOR
+	overlays += W
 
 /// Sets whether the aqueduct is wet and foul, with water at level.
 /obj/structure/aqueduct/proc/set_wet(state, is_foul, level)
 	wet_level = level
 	if (wet == state && foul == is_foul)
 		return
+	var/flow_changed = wet != state
 	wet = state
 	foul = is_foul
-	aqueduct_update_icon()
+	var/turf/T = get_turf(src)
+	var/refresh_joins = FALSE
+	if (flow_changed && junction_icon && T)
+		for (var/d in cardinal)
+			if (aqueduct_joining_fixture_at(get_step(T, d)))
+				refresh_joins = TRUE
+				break
+	if (refresh_joins)
+		aqueduct_update_around(T)
+	else
+		aqueduct_update_icon()
+	station_water_cue_refresh_around(T)
 
 // The level of water this piece carries on, given water arriving at `level`,
 // or null if the water can't enter it.
@@ -209,17 +280,80 @@ var/global/aqueduct_last_flow = -600
 			return P
 	return null
 
-/// Refreshes the icons of the aqueduct pieces on T and its four neighbours.
+/// Returns TRUE when an aqueduct piece other than except lies directly north, south, east or west of T.
+/proc/aqueduct_side_joined(turf/T, obj/structure/aqueduct/except)
+	for (var/d in cardinal)
+		if (aqueduct_piece_at(get_step(T, d), except))
+			return TRUE
+	return FALSE
+
+// Don't let an unlit or invisible side-on arm hide visible flowing water.
+/proc/aqueduct_wet_side_joined(turf/T)
+	for (var/d in cardinal)
+		var/obj/structure/aqueduct/P = aqueduct_piece_at(get_step(T, d))
+		if (P && P.wet && P.junction_icon)
+			return TRUE
+	return FALSE
+
+/// Refreshes the aqueduct pieces around T: its eight neighbours, and the ring of any fixture beside T, whose corner arms depend on side-on joins.
 /proc/aqueduct_update_around(turf/T, obj/structure/aqueduct/except)
 	if (!T)
 		return
-	var/obj/structure/aqueduct/P = aqueduct_piece_at(T, except)
-	if (P)
-		P.aqueduct_update_icon()
-	for (var/d in cardinal)
-		P = aqueduct_piece_at(get_step(T, d), except)
-		if (P)
+	var/list/done = list()
+	for (var/turf/N in range(1, T))
+		var/obj/structure/aqueduct/P = aqueduct_piece_at(N, except)
+		if (P && !(P in done))
+			done += P
 			P.aqueduct_update_icon()
+		if (N == T || !aqueduct_joining_fixture_at(N))
+			continue
+		for (var/turf/R in range(1, N))
+			P = aqueduct_piece_at(R, except)
+			if (P && !(P in done))
+				done += P
+				P.aqueduct_update_icon()
+
+// An intake feeds the channel beside it and a wet channel feeds the fixtures
+// beside it (aqueduct_feed), so the channel draws its branch toward them:
+// a junction arm for a cardinal neighbour, a corner arm and joint for a
+// diagonal one (aqueduct_update_icon).
+/// Returns the intake or fixture the aqueduct feeds on T, or null.
+/proc/aqueduct_joining_fixture_at(turf/T)
+	if (!T)
+		return null
+	for (var/obj/structure/S in T)
+		if (!QDELETED(S) && S.aqueduct_joins())
+			return S
+	return null
+
+/// Returns TRUE when aqueduct channels beside this structure draw a branch to it.
+/obj/structure/proc/aqueduct_joins()
+	return FALSE
+
+/obj/structure/aqueduct_intake/aqueduct_joins()
+	return TRUE
+
+/obj/structure/sink/aqueduct_fountain/aqueduct_joins()
+	return TRUE
+
+/obj/structure/aqueduct_bath/aqueduct_joins()
+	return TRUE
+
+/obj/structure/reagent_dispensers/cistern/aqueduct_joins()
+	return TRUE
+
+/obj/structure/workshop_machine/mover/mill_wheel/aqueduct_joins()
+	return TRUE
+
+/obj/structure/sewer_piece/drain/aqueduct_joins()
+	return TRUE
+
+/// Refreshes the channel branches around this structure's old and new tiles.
+/obj/structure/proc/aqueduct_fixture_moved(atom/previous)
+	if (!aqueduct_joins())
+		return
+	aqueduct_update_around(get_turf(previous))
+	aqueduct_update_around(get_turf(src))
 
 // ---- intakes --------------------------------------------------------------
 

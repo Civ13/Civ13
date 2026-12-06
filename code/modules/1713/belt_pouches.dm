@@ -30,15 +30,15 @@
 	icon_state = "cloth_pouch"
 	value = 3
 
-// A second pouch on the same garment or belt hangs on the left hip, so the
-// two never draw on top of each other.
+// Use the free hip on this garment without moving any pouch already there.
 /obj/item/clothing/accessory/storage/belt_pouch/on_attached(obj/item/clothing/S, mob/user)
-	var/others = 0
+	var/right_occupied = FALSE
 	if (istype(S))
 		for (var/obj/item/clothing/accessory/storage/belt_pouch/P in S.accessories)
-			if (P != src)
-				others++
-	overlay_state = others ? "[icon_state]_left" : null
+			if (P != src && P.overlay_state != "[P.icon_state]_left")
+				right_occupied = TRUE
+				break
+	overlay_state = right_occupied ? "[icon_state]_left" : null
 	mob_overlay = null
 	inv_overlay = null
 	..()

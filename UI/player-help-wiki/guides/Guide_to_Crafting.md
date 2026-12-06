@@ -104,7 +104,7 @@ removed from the list in the later epochs.
 
 While most items are made with just one material, some recipes require
 having a second material or a specific item in your non-active hand (for
-example, crafting a bone shovel needs bones and a wooden handle). In
+example, crafting an iron hoe needs iron and a wooden handle). In
 this case you will get a message if you are missing the required
 component.
 
@@ -156,7 +156,7 @@ Pioneers, only the Blacksmith can use the anvil.
 <tr>
 <td><img src="../images/bone_hatchet.png"> <img src="../images/hatchet.png"></td>
 <td><b>Hatchet</b></td>
-<td>Made with either 2 bone pieces, 2 stones or a <b><a href="Guide_to_Metallurgy.md#molds">cast axehead</a></b> (copper, bronze, iron or steel), plus a wooden handle. Mainly used to cut down trees for wood or to remove bushes and even rocks on the ground, but sometimes applied against hostile wildlife or malevolent people. Can be used to break fences or walls as well.</td>
+<td>Made by fitting a hatchet head to a wooden handle: a bone or stone hatchet head (2 bones or 2 stone, lashed on with sinew, rope or crude twine) or a <b><a href="Guide_to_Metallurgy.md#molds">cast axehead</a></b> (copper, bronze, iron or steel). Mainly used to cut down trees for wood or to remove bushes and even rocks on the ground, but sometimes applied against hostile wildlife or malevolent people. Can be used to break fences or walls as well.</td>
 </tr>
 <tr>
 <td><img src="../images/hammer.png"> <img src="../images/clawhammer.png"></td>
@@ -166,7 +166,7 @@ Pioneers, only the Blacksmith can use the anvil.
 <tr>
 <td><img src="../images/bone_shovel.png"> <img src="../images/shovel.png"></td>
 <td><b>Shovel</b></td>
-<td>Made with either 2 bone pieces or a <b><a href="Guide_to_Metallurgy.md#molds">cast shovel head</a></b>, plus a wooden handle. Used to dig up dirt, sand and snow, as well as for digging underground entrances (tunnels), irrigation channels, pit latrines and graves. For the last four, hold a shovel in the active hand and click it, or press Ctrl-Z or Z in the hotkeys mode, then choose a respective option. An underground entrance (more like exit, in this case) could also be dug upwards if done underground, unless there is some kind of obstacle on the surface, e.g. a floor cover.</td>
+<td>Made by fitting a shovel head to a wooden handle: a bone shovel head (2 bones, lashed on with sinew, rope or crude twine) or a <b><a href="Guide_to_Metallurgy.md#molds">cast shovel head</a></b>. Used to dig up dirt, sand and snow, as well as for digging underground entrances (tunnels), irrigation channels, pit latrines and graves. For the last four, hold a shovel in the active hand and click it, or press Ctrl-Z or Z in the hotkeys mode, then choose a respective option. An underground entrance (more like exit, in this case) could also be dug upwards if done underground, unless there is some kind of obstacle on the surface, e.g. a floor cover.</td>
 </tr>
 <tr>
 <td><img src="../images/chisel.png"> <img src="../images/modern_chisel.png"></td>
@@ -181,17 +181,17 @@ Pioneers, only the Blacksmith can use the anvil.
 <tr>
 <td><img src="../images/bone_pickaxe.png"> <img src="../images/pickaxe.png"></td>
 <td><b>Pickaxe</b></td>
-<td>Made with either 2 bone pieces, 2 stones or a <b><a href="Guide_to_Metallurgy.md#molds">cast pickaxe head</a></b>, plus a wooden handle. Used to mine underground rock walls. The iron pickaxe works quicker.</td>
+<td>Made by fitting a pickaxe head to a wooden handle: a bone or stone pickaxe head (2 bones or 2 stone, lashed on with sinew, rope or crude twine) or a <b><a href="Guide_to_Metallurgy.md#molds">cast pickaxe head</a></b>. Used to mine underground rock walls. The iron pickaxe works quicker.</td>
 </tr>
 <tr>
 <td><img src="../images/jackhammer.png"></td>
 <td><b>Jackhammer</b></td>
-<td>Made with 24 steel sheets. Used for the same purpose as pickaxes. The fastest mining tool.</td>
+<td>Made with 12 steel sheets once Power Tools is researched, plus metal <a href="Guide_to_Tool_Materials.md#machine-parts">machine parts</a>: a gear set, a shaft, 2 bushings and 2 springs, held or at your feet, with a wrench to hand. Wooden, bone, leather or cloth parts will not do. Used for the same purpose as pickaxes. The fastest mining tool. Needs both hands.</td>
 </tr>
 <tr>
 <td><img src="../images/chainsaw.png"></td>
 <td><b>Chainsaw</b></td>
-<td>Made with 24 steel sheets once Power Tools is researched. Works like a hatchet, but fells trees far faster than any axe. Too bulky for a bag; carry it on your back.</td>
+<td>Made with 12 steel sheets once Power Tools is researched, plus metal <a href="Guide_to_Tool_Materials.md#machine-parts">machine parts</a>: a gear set, a shaft, 2 bushings, a spring and a drive chain, held or at your feet, with a wrench to hand. Wooden, bone, leather or cloth parts will not do. Works like a hatchet, but fells trees far faster than any axe. Too bulky for a bag; carry it on your back.</td>
 </tr>
 <tr>
 <td><img src="../images/ore_collector.png"></td>
@@ -201,7 +201,7 @@ Pioneers, only the Blacksmith can use the anvil.
 <tr>
 <td><img src="../images/engine_maker.png"></td>
 <td><b>Engine maker</b></td>
-<td>Made with 5 iron ingots. Used to construct engines, except for the steam engine. Have the engine maker in your active hand and a stack of steel sheets in the other hand, then click the engine maker, or press Ctrl-Z or Z in the hotkeys mode. Choose the engine to construct.</td>
+<td>Made with 5 iron ingots. Used to construct engines, except for the steam engine. Have the engine maker in your active hand and a stack of steel sheets in the other hand, then click the engine maker, or press Ctrl-Z or Z in the hotkeys mode. Choose the engine to construct. Every engine also needs metal <a href="Guide_to_Tool_Materials.md#machine-parts">machine parts</a> held, worn or at your feet; see <a href="#construction">Construction</a>.</td>
 </tr>
 </tbody>
 </table>
@@ -218,8 +218,9 @@ Pioneers, only the Blacksmith can use the anvil.
 - **Lockbox:** 4 iron, after Pottery & Cookware. It holds four small items. The first key you use on it becomes its key; use that key, or a keychain holding it, to lock and unlock it. A locked lockbox cannot be opened or filled, but four heavy blows on harm intent beat the lock off for good.
 - **Motion detector:** 3 electronics, in the tools category, after Digital Computing. Switch it on and hold it. Anything within seven tiles that has just moved shows to you as a blip, even through walls, while anything keeping still stays hidden.
 - **Labels:** with a pen in your hand, right-click a crate, closet, barrel or bag and choose **Write Label** to add up to 24 letters to its name. Leave the label empty to remove it.
-- **Crafted flint axes and stone hatchets** go straight into your empty active hand when possible.
-- **Wood handles:** hafted tools use up one wood handle held in your hands or worn: hatchets, pickaxes, shovels, spears (not the wood spear), the battle axe, the stone rammer, stone adze and stone-headed club, metal hammers and the clawhammer, metal hoes, the pitchfork and the fire hook. The Crafting window lists the handle with a tick once you have one, and keeps the recipe out of **Ready** until then. The handle's wood carries into the tool: see [Component work tools](#component-work-tools) below.
+- **Crafted flint axes** go straight into your empty active hand when possible.
+- **Wood handles:** hafted tools use up one wood handle held in your hands or worn: hatchets, pickaxes, shovels, spears (not the wood spear), the battle axe, the stone rammer and stone-headed club, metal hammers and the clawhammer, metal hoes, the pitchfork and the fire hook. The Crafting window lists the handle with a tick once you have one, and keeps the recipe out of **Ready** until then. The handle's wood carries into the tool: see [Component work tools](#component-work-tools) below.
+- **Stone and bone tools** are not crafted in one step. Craft the head from the stone or bones (bone pickaxe, shovel or hatchet head; stone or sandstone pickaxe or hatchet head; stone hoe blade, hammer head or adze blade), then hold a wood handle and use it on the head, or fit them at a tool assembly workbench. A stone or bone head must be lashed on: carry 1 sinew, rope or crude twine (or stand on it), and it is used up. Crude twine holds loosely, so the tool lasts only half as long. Metal heads need no binding.
 
 ## Resources
 
@@ -471,7 +472,7 @@ Examine an assembled tool to see its components. Existing tools keep their stats
 
 The tool assembly workbench is a staged alternative to hand assembly. Craft a **tool assembly workbench from 10 soft wood** through the ordinary global material catalog; construction takes **100 ticks**. Maps using replacement catalogs keep their own availability, and the bench does not unlock restricted heads or handles.
 
-Click the bench with an empty hand and choose **Select recipe**, then pick one of nine tools: **Pickaxe**, **Shovel**, **Hatchet**, **Hoe**, **Sickle**, **Scythe**, **Mattock**, **Pitchfork** or **Hammer**. Hold a usable matching head and click the bench to insert it, then insert a usable handle. **Status** shows missing parts. Choose **Assemble** and remain adjacent for the ordinary **100-tick (10-second)** action. Moving away, incapacitation, ingredient removal or cancellation prevents completion.
+Click the bench with an empty hand and choose **Select recipe**, then pick one of ten tools: **Pickaxe**, **Shovel**, **Hatchet**, **Hoe**, **Sickle**, **Scythe**, **Mattock**, **Pitchfork**, **Hammer** or **Adze**. Hold a usable matching head and click the bench to insert it, then insert a usable handle. **Status** shows missing parts. Choose **Assemble** and remain adjacent for the ordinary **100-tick (10-second)** action. Moving away, incapacitation, ingredient removal or cancellation prevents completion.
 
 Choose **Retrieve / cancel** to return stored inputs or the finished tool to the bench's tile. Cancellation preserves ingredients; the bench remains busy until the active action returns. It holds two ingredients or one finished tool. Choosing **Select recipe** while it holds items returns them to the bench's tile and switches recipe in one step; this works the same on every dedicated bench below and on the armor assembly workbench. Destruction releases its contents. Assembly preserves the same component materials, quality and condition as hand assembly; existing hand recipes and the gunsmithing bench remain available.
 
@@ -488,9 +489,9 @@ Native saves retain staged parts and finished tools. An active assembly loads as
 | Pitchfork head | 3 | 3 | - |
 | Hammer head | 2 | 2 | 2 |
 
-A filled axe mold on the anvil can also make the heads that have a bronze cost: choose **tool heads** when it asks. The hoe, hammer and pitchfork need a metal hard enough for the job, so the anvil does not offer them in soft metals such as gold, lead or tin. In the Stone Age you can knap a **stone hatchet head**, **stone pickaxe head**, **stone hoe blade** or **stone hammer head** from 2 stone, then fit a handle by hand or at the bench. Each head can also be fitted to a handle by hand, like a pickaxe head.
+A filled axe mold on the anvil can also make the heads that have a bronze cost: choose **tool heads** when it asks. The hoe, hammer and pitchfork need a metal hard enough for the job, so the anvil does not offer them in soft metals such as gold, lead or tin. In the Stone Age you can knap a **stone hatchet head**, **stone pickaxe head**, **stone hoe blade** or **stone hammer head** from 2 stone (or a **stone adze blade** from 3), or carve a **bone pickaxe head**, **bone shovel head** or **bone hatchet head** from 2 bones, then fit a handle by hand or at the bench while carrying sinew, rope or crude twine to lash it on. A stone or bone head makes the stone or bone tool you know, such as the stone pickaxe or bone shovel. Each head can also be fitted to a handle by hand, like a pickaxe head.
 
-**Rehafting.** A pickaxe, shovel, hatchet, sickle, scythe or mattock with a worn handle can get a new one. Select that tool's recipe, put the tool on the empty bench and choose **Take apart to rehaft**. The head comes off with its metal, quality and wear, and the old handle is discarded. Insert a new handle and **Assemble**. Hoes, hammers, pitchforks and special variants such as the stone pickaxe can't be taken apart.
+**Rehafting.** A pickaxe, shovel, hatchet, sickle, scythe or mattock with a worn handle can get a new one. Select that tool's recipe, put the tool on the empty bench and choose **Take apart to rehaft**. The head comes off with its metal, quality and wear, and the old handle is discarded. Insert a new handle and **Assemble**. Stone and bone pickaxes, shovels and hatchets can be rehafted too. Hoes, hammers, pitchforks and special variants such as the jackhammer can't be taken apart.
 
 #### Dedicated crafting stations
 
@@ -502,6 +503,7 @@ Each of these stations is set to one recipe at a time. Click it with an empty ha
 | Fletcher's bench | 10 soft wood (arrow-shaft research) | Arrows or crossbow bolts | One bare shaft and one arrowhead or sharpened flint |
 | Bowyer's bench | 10 soft wood (archery research) | Primitive bow, shortbow, longbow or composite bow | A wood stave, a bowstring, and bone and sinew for a composite bow |
 | Armourer's bench | 10 soft wood (Mail & Plate research) | Fits armor to a wearer or rebuilds worn armor | 2 leather to fit; the piece's own metal, leather or cloth to rebuild |
+| Joiner's bench | 10 soft wood (Basic Furniture research) | Hewn table or bed, pegged stool, chair from a stool, or wooden document drawers | Logs (planks for the drawers), wooden dowel sets, and a chisel and hammer or mallet |
 | Toolsmith's bench | 10 iron (iron-anvil research) | Hatchet, pickaxe, shovel, spear, throwing axe or battle axe | Smelted metal (2 for a shovel, 8 for a battle axe, 3 otherwise) and 1 soft wood |
 | Casting foundry | 20 steel (steel-anvil research) | Hatchet, pickaxe, shovel, spear or throwing axe | The same metal, as molten metal from a blacksmith pot or jug, and 1 soft wood |
 
@@ -514,6 +516,10 @@ Each of these stations is set to one recipe at a time. Click it with an empty ha
 What the bow is made of sets its **draw**. Hardwood pulls hardest, then bamboo, then plain logs, and planks are weakest because they are sawn across the grain. Sinew and catgut strings pull harder than flax, and hemp is weakest. A bone-and-sinew backing adds a lot more. A heavier draw adds arrow damage but takes longer to draw, and a light draw is quicker but hits softer. Examine a bench-made bow to see its stave, string and draw. Bows made by hand work as before.
 
 **Armourer's bench.** Fits a piece of armor to one character, who is then slowed less by it, or rebuilds worn armor to full condition. See [the armor guide](Guide_to_Armor.md#the-armourers-bench).
+
+**Joiner's bench.** The furniture maker's bench for pegged furniture. Pick a piece, then load one stack of logs, one stack of planks and one stack of wooden dowel sets; the bench holds all three at once. Keep a chisel and a hammer or mallet in your hands, on your belt or at your feet. A hewn table or bed takes 4 logs, a pegged stool 2 logs and the document drawers 6 planks, with one dowel set each (two for the bed). **Make furniture** takes about 6 seconds plus a second per log or plank, quicker than joining it by hand, and the piece is built on the tile where you stand. Unlike the other stations, changing the recipe keeps the wood and dowels loaded, because every piece uses the same stock. You can still join the same furniture by hand.
+
+**Upgrading a stool into a chair.** A pegged wooden stool can be built up into a wooden chair with 2 more logs and one wooden dowel set, using the same chisel and hammer or mallet. By hand, hold the logs and the dowels and leave the stool on the ground at your feet. At the joiner's bench, pick **Wooden chair from a stool** and load the stool along with the logs and dowels. The stool must be plain wood with no padding, and it becomes part of the chair. This is the only way to make a wooden chair: build the stool first, then upgrade it.
 
 **Toolsmith's bench.** A shortcut past the separate head and handle steps. Ore is not accepted, so smelt it first. Place the bench next to an anchored anvil: the anvil decides which metals you can work, so a stone anvil can't take iron and steel needs a steel-faced or steel anvil. You need the same Crafting skill (1.20x) and, on faction maps, the same blacksmith job as the anvil. Load one stack of copper, bronze, iron or steel and one stack of soft wood, then **Make tools**. Each tool takes 10 seconds plus 1.5 seconds per metal sheet, and one action makes up to five. Cancelling keeps the tools already made and the unused stock. Battle axes follow the anvil head's era limit.
 
@@ -747,7 +753,7 @@ level of the crafting skill before you are able to use them.
 <tr>
 <td width="5%"><img src="../images/gunbench.png"></td>
 <td width="10%"><b>Gunsmithing bench</b></td>
-<td>Made with 13 softwood after <b>Gunsmithing</b>. From WW1 on, design your own gun from a stock, receiver, feeding system and barrel, paid for with wood and steel loaded onto the bench. Designing needs a Crafting skill of 2.5x and gives you a <b>blueprint</b>; anyone with 1.5x can then build copies from the blueprint. Click the bench with a gun to rechamber it to another caliber. The parts on offer grow with Cartridge Firearms, Self-Loading Firearms and Automatic Weapons research; see <a href="Guide_to_Gunsmithing.html#the-gunsmithing-bench">the gunsmithing bench</a> for every part and its cost.</td>
+<td>Made with 13 softwood after <b>Gunsmithing</b>. From WW1 on, design your own gun from a stock, receiver, feeding system and barrel, paid for with wood, steel and metal springs loaded onto the bench. Designing needs a Crafting skill of 2.5x and gives you a <b>blueprint</b>; anyone with 1.5x can then build copies from the blueprint. Click the bench with a gun to rechamber it to another caliber. The parts on offer grow with Cartridge Firearms, Self-Loading Firearms and Automatic Weapons research; see <a href="Guide_to_Gunsmithing.html#the-gunsmithing-bench">the gunsmithing bench</a> for every part and its cost.</td>
 </tr>
 </tbody>
 </table>
@@ -919,9 +925,31 @@ ingots).
 
   - Enter the size of the engine to build.
 
+  - Keep metal [machine parts](Guide_to_Tool_Materials.md#machine-parts)
+    held, worn or at your feet: a shaft and a gear set for every engine,
+    plus 2 bushings for each started 10,000 cc. Four-stroke gasoline,
+    ethanol-gasoline, diesel, biodiesel and Hesselman engines also need
+    2 valve springs for each started 10,000 cc; two-stroke, hot bulb and
+    turbine engines need none. The engine list shows the parts. Wooden,
+    bone and printed parts do not count. An engine built from a design
+    sheet, at a workshop, hangar, airship yard, slipway or submarine
+    pen, takes the same parts from the person who builds or fits it.
+
   - Build a fuel tank with steel sheets, take it in hand and connect it
     to the engine by clicking. To remove a fuel tank, right-click the
     engine and choose the "Remove fuel tank" command.
+
+  - **Fuel use.** A vehicle burns fuel by the distance it drives, at
+    real-world economy: a tile is a metre and a unit of fuel a litre.
+    A plain gasoline engine burns about 4 units every 100 km for each
+    1000 cc, so a 2000 cc car burns about 8 and a 6500 cc truck about
+    26. Diesels and efficient engines burn less. Tracks burn four times
+    what wheels do, and a hull in the water about seven times. An
+    idling engine only sips. A generator burns more the more power it
+    gives. A driver or pilot can right-click their seat and choose
+    **Check Fuel** to read the fuel left, what the engine burns and how
+    far the fuel takes them; motorcycles and motor boats have the same
+    Check Fuel on the vehicle.
 
 <table>
 <tbody>
@@ -1402,9 +1430,10 @@ wrench to avoid pushing them on accident, but it is not necessary.</b>
       - It is important to make an engine of an appropriate size that
         produces enough power to carry a tank and its load. A weak
         engine will not be able to move the weight of a tank. You can
-        check engine's maximum power by examining the engine. For
-        instance, the weight of the tank built here is approximately 650
-        without any crew or shells. You can check the current weight by
+        check engine's maximum power by examining the engine. A bigger
+        engine also weighs more (10 for every 1000 cc), and fuel adds
+        weight to the tank it fills, as do the cannon, cargo and crew.
+        You can check the current weight by
         examining the steel frame inside the tank ("floor") once its
         construction has been finished.
 
@@ -1461,13 +1490,13 @@ Hold a blank **design sheet** (1 soft wood, paper & printing) and a pen or penci
 - Above the plan, pick the **axis** (light axis, heavy axis or airframe controls), the size (2 to 5 tiles each way; a plane is 3 wide and 3 to 6 long, or a twin 5 wide and 4 to 6 long), and the **engine**: its kind and its size in cc, as the engine maker makes it.
 - Pick a frame, a wheel or track, or a part from the palette and click tiles to draw it. Each tile holds one frame, a wheel or track under it, and one part: the engine, a fuel tank, a driver's (or pilot's), gunner's, loader's or commander's seat, a turret with a tank cannon and gunner's seat, or a cargo hold. Right-click takes a part off.
 - Selecting or pointing at anything shows what it is, what it is for and how to make it.
-- The figures show its weight empty and with every seat filled, how much it can move, and what it costs. Below them, for a full tank and a seated crew: how much the **fuel tank** holds, how much fuel must be in it for the engine to **start**, what the running engine **burns** a minute, how long a **full tank lasts**, its **top speed** and the **range** that gives, and how many items its cargo holds take. A plane lists its burn and **flight time** in low flight and at cruise, its **takeoff roll** on a runway and on open ground, its flying speeds and its range at cruise. Point at a row to see what it counts. An engine draws from one tank, so with several tanks the figures are for the smallest. The **Checks** list says what would stop it being assembled or moving (a gap in the frames, a bare corner, no engine, tank or seat, too much weight) as **Fix**, what will be left out or stall with a full crew as **Warning** (also a plane that a full tank keeps under a minute and a half in low flight, and a big engine that needs more than half its tank just to start), and advice as **Note**. Point at a finding to light its tiles.
+- The figures show its weight with full fuel tanks, with and without every seat filled, how much it can move, and what it costs. Below them, for a full tank and a seated crew: how much the **fuel tank** holds, how much fuel must be in it for the engine to **start**, what the engine **burns** every 100 km and what it sips idling, how long a **full tank lasts** in top gear, its **top speed** and the **range** that gives, and how many items its cargo holds take. A plane lists its burn and **flight time** in low flight and at cruise, its **takeoff roll** on a runway and on open ground, its flying speeds and its range at cruise. Point at a row to see what it counts. An engine draws from one tank, so with several tanks the figures are for the smallest. The **Checks** list says what would stop it being assembled or moving (a gap in the frames, a bare corner, no engine, tank or seat, too much weight) as **Fix**, what will be left out or stall with a full crew as **Warning** (also a big engine that needs more than half its tank just to start), and advice as **Note**. Point at a finding to light its tiles.
 - **Save to the sheet** keeps it. Ready-made sheets (a field car, a cargo truck, a light tank, a light plane and a twin transport) are offered under **Start from**. A vehicle sheet can be exported and imported as a design code (C13CAR/...) from the sheet menu or with **Export code** and **Import code** in the window; see [Sharing plans as design codes](Guide_to_Boats.md#sharing-plans-as-design-codes).
 
 To build from it, lay the frames and parts by hand, set the axis down on one of the frames and **use the sheet on the axis** to clip it on. Clicking the axis then compares what is laid out with the sheet tile by tile and lists what is still missing or different. **Assemble it** offers the facing that matches the sheet first. **Unclip the sheet** takes it off again.
 
-To have a press build it instead, **use the sheet on an automobile workshop** (cars, trucks and tanks drawn on a light or heavy axis) or on an **aircraft hangar** (planes). The press reads the sheet's checks and will not build a design that has any **Fix** left. It tells you the cost: the steel and wood of every part on the sheet, the corner wheels taken from the wheels dragged onto the press, and 10 cable for the wiring. Wheels or tracks drawn off the corners are left out and cost nothing. A tank's turret or tracks need **Mechanized Warfare**, and a twin-engine plane needs **Aviation & Rocketry**. Clear the square northeast of the press as wide as the sheet's longest side (3x3 for a 2 by 3 car, 5x5 for a 5 long vehicle, 6x6 for a 6 long plane), connect 20 power and confirm **Build it**. The vehicle is built facing north with empty tanks and a key, and its builders can take it apart like any hand-built vehicle. A workshop holds up to 1000 steel for big designs.
+To have a press build it instead, **use the sheet on an automobile workshop** (cars, trucks and tanks drawn on a light or heavy axis) or on an **aircraft hangar** (planes). The press reads the sheet's checks and will not build a design that has any **Fix** left. It tells you the cost: the steel and wood of every part on the sheet, the corner wheels taken from the wheels dragged onto the press, and 10 cable for the wiring. You must also have each engine's metal [machine parts](Guide_to_Tool_Materials.md#machine-parts) held, worn or at your feet, the same as for the [engine maker](#construction); they are used up when the vehicle is built. Wheels or tracks drawn off the corners are left out and cost nothing. A tank's turret or tracks need **Mechanized Warfare**, and a twin-engine plane needs **Aviation & Rocketry**. Clear the square northeast of the press as wide as the sheet's longest side (3x3 for a 2 by 3 car, 5x5 for a 5 long vehicle, 6x6 for a 6 long plane), connect 20 power and confirm **Build it**. The vehicle is built facing north with empty tanks and a key, and its builders can take it apart like any hand-built vehicle. A workshop holds up to 1000 steel for big designs.
 
-When you use the sheet on the press, it asks whether to build **Now, from the stock** (as above) or **Piece by piece**, the way a slipway builds a ship. Piece by piece needs only the clear square to start. A jig marks every tile of the vehicle, and anyone can then hit the press or the jig with the stack the next piece needs, or drag a wheel onto either. Each piece is made and set in its place as soon as it is paid: the frames from the back row to the front, then the axis with the sheet clipped to it, the corner wheels or tracks, the engine and its 10 cable of wiring, the seats, tanks and other parts, and a plane's stores last. It costs the same as building it in one go. Examine the press to see what the next piece needs. When the last piece is in, choose **Roll out**: it draws **20 power** and assembles what stands in the bay, with a key. If a piece has gone missing from the bay, it says what is wrong, and you can fit it by hand and try again. **Abandon** gives back only what was paid towards the next piece; the pieces already built stay in the bay, where they can still be assembled by hand.
+When you use the sheet on the press, it asks whether to build **Now, from the stock** (as above) or **Piece by piece**, the way a slipway builds a ship. Piece by piece needs only the clear square to start. A jig marks every tile of the vehicle, and anyone can then hit the press or the jig with the stack the next piece needs, or drag a wheel onto either. Each piece is made and set in its place as soon as it is paid: the frames from the back row to the front, then the axis with the sheet clipped to it, the corner wheels or tracks, the engine and its 10 cable of wiring (whoever fits the engine also needs its metal [machine parts](Guide_to_Tool_Materials.md#machine-parts) at hand), the seats, tanks and other parts, and a plane's stores last. It costs the same as building it in one go. Examine the press to see what the next piece needs. When the last piece is in, choose **Roll out**: it draws **20 power** and assembles what stands in the bay, with a key. If a piece has gone missing from the bay, it says what is wrong, and you can fit it by hand and try again. **Abandon** gives back only what was paid towards the next piece; the pieces already built stay in the bay, where they can still be assembled by hand.
 
 To copy a vehicle you already have, hold a blank sheet of paper, click its axis and choose **Draw its lines**.

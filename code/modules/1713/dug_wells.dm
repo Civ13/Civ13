@@ -261,7 +261,7 @@
 /// Returns the reason the well cannot be dug deeper, or null when it can.
 /obj/structure/sink/proc/dug_deepen_problem()
 	if (!dug_depth)
-		return "\The [src] is fed by a spring: digging will not better it."
+		return "\The [src] is fed by a spring and can't be deepened. For a deeper well, dig a waterhole on bare ground and line it with timber or stone."
 	if (dug_depth >= dug_max_depth())
 		if (dug_max_depth() < WELL_DEPTH_STONE)
 			return "The sides will not stand any deeper. Line it with [dug_max_depth() < WELL_DEPTH_TIMBER ? "timber or stone" : "stone"] first."
@@ -281,12 +281,16 @@
 /obj/structure/sink/proc/dug_fill_in()
 	qdel(src)
 
+// Isolate the UI answer from the earthwork so the same path can be tested without a client.
+/obj/structure/sink/proc/dug_dig_choice(mob/living/user)
+	return WWinput(user, "\The [src] is [dug_depth] spit\s deep.", "Well", "Cancel", list("Dig deeper", "Fill it in", "Cancel"))
+
 /// Lets user choose to dig deeper or fill in the well with shovel S. Returns TRUE when handled.
 /obj/structure/sink/proc/dug_dig(mob/living/user, obj/item/weapon/material/shovel/S)
 	if (!dug_depth || !istype(user))
 		return FALSE
-	var/choice = WWinput(user, "\The [src] is [dug_depth] spit\s deep.", "Well", "Dig deeper", list("Dig deeper", "Fill it in", "Cancel"))
-	if (choice == "Cancel" || QDELETED(src) || !user.Adjacent(src))
+	var/choice = dug_dig_choice(user)
+	if ((choice != "Dig deeper" && choice != "Fill it in") || QDELETED(src) || !user.Adjacent(src))
 		return TRUE
 	if (choice == "Fill it in")
 		if (dug_lined())
@@ -459,7 +463,7 @@
 		if (dug_depth)
 			dug_dig(user, O)
 		else
-			to_chat(user, SPAN_WARNING("A shovel will not shift the lining. Break it up with a hammer."))
+			to_chat(user, SPAN_WARNING(dug_deepen_problem()))
 		return
 	var/obj/structure/well_fitting/F = well_fitting()
 	var/obj/item/stack/material/hairlesshide/H = O
@@ -1121,6 +1125,8 @@
 	var/obj/item/weapon/reagent_containers/RG = O
 	if (!istype(RG) || !RG.is_open_container() || !RG.reagents)
 		return FALSE
+	if (!machine_hand_work(src, user, 0.25)) // machine_upkeep.dm: a worn-out windlass shaft
+		return TRUE
 	W.dug_settle()
 	W.update_icon()
 	if (W.heat_dried() || W.volume <= 0)

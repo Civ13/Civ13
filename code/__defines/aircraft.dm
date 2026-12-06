@@ -33,3 +33,13 @@
 #define HELICOPTER_ROTOR_MIN_LAND 70
 /// Collective notches either side of a hover.
 #define HELICOPTER_COLLECTIVE_MAX 2
+
+// ILS approaches (aircraft_ils.dm, aircraft_runways.dm, aircraft_autopilot.dm).
+/// How far out an approach's beam reaches, in tiles along the course.
+#define ILS_APPROACH_RANGE 60
+/// The beam's half width: this many tiles at its origin, widening by one tile
+/// for every ILS_APPROACH_SPREAD tiles out.
+#define ILS_APPROACH_HALF_WIDTH 3
+#define ILS_APPROACH_SPREAD 3
+/// The autopilot captures an approach's course within this many tiles of its centreline.
+#define ILS_CAPTURE_WIDTH 6

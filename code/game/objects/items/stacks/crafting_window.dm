@@ -139,12 +139,13 @@ var/global/list/crafting_purpose_cache = list()
 	if (QDELETED(source) || source.amount <= 0 || !source.recipes)
 		return FALSE
 	if (reach)
-		return source.crafting_stack_accessible(H)
+		return source.crafting_window_reachable(H)
 	return source.loc == H && H.get_active_hand() == source
 
 // Every material this character could craft from without picking anything up:
-// both hands first, then loose stacks on their own tile and the tiles around it.
-/// Returns the craftable stacks in this human's hands and on nearby tiles.
+// both hands first, then loose stacks on their own tile and the tiles around
+// it, then stacks in containers within reach (craft_storage.dm).
+/// Returns the craftable stacks in this human's hands, on nearby tiles and in storage within reach.
 /mob/living/human/proc/crafting_stacks_within_reach()
 	var/list/found = list()
 	for (var/obj/item/stack/held in list(get_active_hand(), get_inactive_hand()))
@@ -159,7 +160,33 @@ var/global/list/crafting_purpose_cache = list()
 				return found
 			if (loose.amount > 0 && loose.recipes && loose.recipes.len && loose.crafting_stack_accessible(src))
 				found += loose
+	for (var/obj/item/stack/stored in craft_storage_items(src))
+		if (found.len >= CRAFTING_WINDOW_REACH_LIMIT)
+			return found
+		if (stored.amount > 0 && stored.recipes && stored.recipes.len)
+			found |= stored
 	return found
+
+// The window may show a stack in a container beside the player; making
+// something takes it out into a free hand first (crafting_window_take_out),
+// because recipes build where the material is.
+/// Returns TRUE when H can reach this stack for the Crafting window: held, loose nearby or in storage within reach.
+/obj/item/stack/proc/crafting_window_reachable(mob/living/human/H)
+	return crafting_stack_accessible(H) || (craft_storage_holder_of(H, src) ? TRUE : FALSE)
+
+/// Takes a stored source stack into one of H's hands before a craft. Returns TRUE when it is ready to craft from.
+/obj/item/stack/proc/crafting_window_take_out(mob/living/human/H)
+	if (crafting_stack_accessible(H))
+		return TRUE
+	if (!craft_storage_holder_of(H, src))
+		return FALSE
+	if (H.get_active_hand() && H.get_inactive_hand())
+		to_chat(H, SPAN_WARNING("Free a hand to take \the [src] out of storage."))
+		return FALSE
+	if (!craft_storage_take_to_hand(H, src))
+		return FALSE
+	to_chat(H, SPAN_NOTICE("You take \the [src] out of storage to work it."))
+	return TRUE
 
 // The craft key and the IC tab entry. Nothing is picked up or spent here.
 /// Hidden verb that opens the crafting window for materials within reach.
@@ -237,7 +264,7 @@ var/global/list/crafting_purpose_cache = list()
 	var/mob/living/human/H = user
 	if (!istype(H) || !H.client || H.client.crafting_window_classic || H.client.modern_ui_failed)
 		return FALSE
-	if (reach ? !crafting_stack_accessible(H) : (loc != H || H.get_active_hand() != src))
+	if (reach ? !crafting_window_reachable(H) : (loc != H || H.get_active_hand() != src))
 		return FALSE
 	var/datum/crafting_window/W = H.crafting_window
 	if (W && W.working)
@@ -434,6 +461,9 @@ var/global/list/crafting_purpose_cache = list()
 /datum/crafting_window/proc/where(obj/item/stack/S)
 	if (S.loc == viewer)
 		return "in your hand"
+	if (!isturf(S.loc))
+		var/atom/holder = istype(S.loc?.loc, /obj/structure) ? S.loc.loc : S.loc
+		return "in \the [holder]"
 	return get_turf(S) == get_turf(viewer) ? "at your feet" : "next to you"
 
 /// Returns the row id string used to refer to recipe R at index in sublist.
@@ -586,7 +616,7 @@ var/global/list/crafting_purpose_cache = list()
 		tools = "Chisel and hammer/mallet equipped or at your feet."
 	if (joint_spec)
 		if (joint_spec["component_cost"])
-			cost += " + [joint_spec["component_cost"]] wooden dowel set(s)"
+			cost += " + [joint_spec["component_cost"]] wooden dowel set(s)[furniture_joinery_base_note(joint_spec)]"
 			tools = "Chisel and hammer/mallet equipped or at your feet."
 		else
 			tools = "Sharpened flint or a sharp knife harder than the plank equipped or at your feet."
@@ -765,6 +795,9 @@ var/global/list/crafting_purpose_cache = list()
 			refresh()
 			return FALSE
 		var/obj/item/stack/S = source
+		if (reach && !S.crafting_window_take_out(H))
+			refresh()
+			return FALSE
 		var/list/options = given_options(R, href_list["options"])
 		working = list("id" = href_list["make"], "name" = html_encode("[R.title]"), "time" = expected_time(R))
 		GLOB.nanomanager.update_uis(src)

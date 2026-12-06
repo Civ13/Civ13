@@ -72,7 +72,8 @@
 		"elder" = list("Elder", 30, "Community", "Lead a faction when its research moves your land into a new era."),
 		"defender" = list("Defender", 20, "Community", "Help hold your faction's seat through a siege, or drive off a raid."),
 		"teacher" = list("Teacher", 20, "Community", "3 other players learn a subject from a chapter you wrote."),
-		"magistrate" = list("Magistrate", 20, "Community", "Judge 5 different players at your faction's court."))
+		"magistrate" = list("Magistrate", 20, "Community", "Judge 5 different players at your faction's court."),
+		"devoted" = list("Devoted", 20, "Community", "Offer yourself at an altar of your faith."))
 	return catalog
 
 /// Returns the display name of accolade id, or null.
@@ -397,7 +398,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 	if(!istext(faction) || faction == "none")
 		return
 	for(var/mob/living/human/H in human_mob_list)
-		if(H.client && H.stat != DEAD && H.civilization == faction)
+		if(H.client && H.stat != DEAD && !H.inducedSSD && H.civilization == faction)
 			accolade_meet_mob(H, "pioneer")
 			if(map && map.is_faction_leader(H, faction))
 				accolade_meet_mob(H, "elder")

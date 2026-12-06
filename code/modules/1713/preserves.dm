@@ -152,12 +152,12 @@
 		to_chat(user, SPAN_WARNING("Take the lid off \the [src] first."))
 		return FALSE
 	var/list/food = crock_food()
-	if (!food.len)
-		to_chat(user, SPAN_WARNING("There is nothing packed in \the [src]."))
+	var/obj/item/I = food.len ? food[food.len] : null
+	// Move straight into a hand. The generic put_in_hands() drops food on the
+	// floor if neither hand can take it.
+	if (!I || !user.has_empty_hand() || (!user.put_in_active_hand(I) && !user.put_in_inactive_hand(I)))
+		to_chat(user, SPAN_WARNING(I ? "Free a usable hand before taking food from \the [src]." : "There is nothing packed in \the [src]."))
 		return FALSE
-	var/obj/item/I = food[food.len]
-	I.forceMove(get_turf(src))
-	user.put_in_hands(I)
 	if (!crock_food().len)
 		pickle_progress = 0
 		pot_progress = 0

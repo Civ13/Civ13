@@ -28,4 +28,8 @@ an open flame, then lights candles and lard candles from a held or placed tiki
 torch, a campfire (which must not take the candle) and another candle, and
 checks that electric flashlights, unlit torches and the candle itself do not.
 
+The probe also burns ordinary, lard and beeswax candles down to their stubs.
+It verifies that a held candle frees the hand and leaves one matching stub on
+the ground, and that a placed candle still leaves its own stub.
+
 Not established: the click path in a real client.

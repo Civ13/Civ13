@@ -25,7 +25,7 @@ The **navvy shovel** is the fastest hand shovel, a broad steel blade on a long h
 
 The **mattock** is a pick-mattock, a broad adze blade and a pick on a long haft. Make it from 3 copper, bronze, iron or steel under **Tools** once your people know **Bronze Working**. It does every job a shovel does and breaks ground faster than a shovel of the same metal, with an iron mattock about a third faster than an iron shovel. It is clumsy with loose earth, though: shovelling up piles, filling tunnels back in and filling roads go at half speed. Carry a shovel as well for that work.
 
-The **wheelbarrow** (8 wood, **Iron Tools**) carries six loads of dirt or sand. Dirt and sand you dig with a shovel go straight into a wheelbarrow you are pulling or standing beside, instead of piling up on the ground. You can also put a dirt pile or some sand in it by hand. Click it with an empty hand to tip one load out onto its tile.
+The **wheelbarrow** (8 wood and a wheel, **Iron Tools**) carries six loads of dirt or sand. Dirt and sand you dig with a shovel go straight into a wheelbarrow you are pulling or standing beside, instead of piling up on the ground. You can also put a dirt pile or some sand in it by hand. Click it with an empty hand to tip one load out onto its tile.
 
 ## Who holds the tool
 
@@ -94,7 +94,7 @@ A work hatchet wears its head and its handle separately. Examine it to see the c
 
 ## Recipes that need a second material
 
-Some builds need a second material as well as the one you are holding. A raft needs 2 rope and a carriage needs 20. The second material can be in your other hand, worn on you or lying at your feet. It is only taken when the build finishes, so a cancelled build costs you nothing. The Crafting window lists what a recipe still needs.
+Some builds need a second material as well as the one you are holding. A raft needs 2 rope and a carriage needs 20 rope and 4 wheels. The second material can be in your other hand, worn on you or lying at your feet. It is only taken when the build finishes, so a cancelled build costs you nothing. The Crafting window lists what a recipe still needs.
 
 ## Machine parts
 
@@ -113,7 +113,14 @@ Gear sets, shafts, bearings, springs, drive belts and wheels are items you make 
 - **At an anvil:** use bronze, iron or steel on the anvil and pick **Parts**.
 - **Cast:** shape an **unfired parts mold** from 3 clay (in **Molds**, with Bronze Working), fire it like any other mold, fill it from a blacksmith pot and use it on an anvil. You pick the shape there. Brass now pours into every mold at the same cost as bronze.
 
-Wooden parts are the cheapest and the weakest: a wooden gear set does about two fifths of the work of a steel one and wears out five times as fast. Bronze and brass come close to iron. Metals that are too soft, such as lead, tin and gold, cannot be made into gears, shafts or bearings at all. Carving parts by hand needs Basic Toolmaking; springs need Bronze Working.
+Wooden parts are the cheapest and the weakest: a wooden gear set does about two fifths of the work of a steel one and wears out five times as fast. Bronze and brass come close to iron. Metals that are too soft, such as lead, tin and gold, cannot be made into gears, shafts or bearings at all. Carving parts by hand and forging them, springs included, needs Basic Toolmaking.
+
+Many builds take parts as well as their main material, held, worn or at your feet:
+
+- **Wheels:** carts (2), the wheelbarrow (1), the wheelchair (2), the shopping cart and the carriage (4), the gun limber, the reaping machine and both fire engines (2), the spinning wheel and spinning jenny (1).
+- **Gear sets and springs:** the tower clock (2 gear sets and a shaft); the wall clock, watches and the marine chronometer (a metal gear set and a metal spring); tumbler and combination locks, padlocks, the spring latch and the hydraulic closer (a metal spring); spring closers and spring hinges (a spring); the mechanical trap and snap mousetrap (a spring); the [turnspit](Guide_to_Cooking.md#turnspit) (a gear set and a spring); the flintlock mechanism (a metal spring); guns from the [gunsmithing bench](Guide_to_Gunsmithing.md#the-gunsmithing-bench) (1 to 4 metal springs laid on the bench).
+- **Shafts, gear sets, bushings and belts:** the [coffee mill](Guide_to_Farming.md#coffee) (and a gear set), the potter's wheel, grindstone, cotton gin, meat grinder, windlass, Archimedes screw, diving air pump and fire hose reel take a shaft; the cement mixer, windmill pump and gate and boom winches add a gear set; sewing and threshing machines add a drive belt; the steam lift engine and electric lift motor take a gear set, a shaft and 2 bushings. The spinning wheel and jenny take a drive belt too.
+- **Engines and power tools:** see [Engines](Guide_to_Crafting.md#construction), the chainsaw and the jackhammer.
 
 An **iron-shod wheel** is a wooden wheel with an iron tyre: hold 2 iron with a wheel and a hammer to hand, and pick it in **Machine parts**. It lasts twice as long as the bare wooden wheel.
 

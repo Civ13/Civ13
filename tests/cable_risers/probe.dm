@@ -223,6 +223,7 @@ var/global/riser_failures = 0
 		riser_check_bulb_removal()
 		riser_check_modular_power()
 		riser_shore_power()
+		riser_power_leads()
 	catch (var/exception/E)
 		world.log << "RISER EXCEPTION: [E.name] [E.file]:[E.line]"
 		riser_failures++
@@ -232,6 +233,9 @@ var/global/riser_failures = 0
 #include "modular_power.dm"
 
 #include "shore_power.dm"
+#include "power_leads.dm"
 #include "wiring_restart.dm"
 
 #include "aircraft_transfer.dm"
+
+#include "../visible_connections/render.dm"

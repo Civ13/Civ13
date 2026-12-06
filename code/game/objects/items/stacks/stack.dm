@@ -312,7 +312,7 @@
 			details += "Chisel and hammer/mallet equipped or at your feet. "
 		if (joint_spec)
 			if (joint_spec["component_cost"])
-				cost += " + [joint_spec["component_cost"]] wooden dowel set(s)"
+				cost += " + [joint_spec["component_cost"]] wooden dowel set(s)[furniture_joinery_base_note(joint_spec)]"
 				details += "Chisel and hammer/mallet equipped or at your feet. "
 			else
 				details += "Sharpened flint or a sharp knife harder than the plank equipped or at your feet. "
@@ -1971,11 +1971,12 @@
 			handle_quality = crafting_handle.crafting_quality
 			if (crafting_handle.maxhealth > 0)
 				handle_condition = crafting_handle.health / crafting_handle.maxhealth
-			// No wait between revalidation and commit. Clear the actual equipment slot.
-			H.remove_from_mob(crafting_handle)
+			// No wait between revalidation and commit. Clear the actual equipment slot (or storage).
+			crafting_handle_release(H, crafting_handle)
 			qdel(crafting_handle)
 		var/list/wall_materials = wall_build_material ? list("[wall_build_material]" = required) : null
-		craft_needs_pay(H, recipe, quantity, src, wall_materials)
+		var/list/paid_parts = list()
+		craft_needs_pay(H, recipe, quantity, src, wall_materials, paid_parts)
 		// Trial and error: an early attempt at an unknown subject can fail (subject_prototypes.dm).
 		if (trial_craft_ruined(user, "[recipe.result_type]"))
 			return
@@ -2019,6 +2020,9 @@
 			K.sandstone_build_type = kiln_sandstone_type
 			K.sandstone_build_units = kiln_sandstone_before - (QDELETED(src) ? 0 : amount)
 
+		// The machine parts it took wear as their own material, and a part made
+		// by a skilled hand lasts longer in whatever it goes into (machine_slots.dm).
+		machine_record_built_parts(O, paid_parts, H)
 		// The handle's wood sets the tool's durability and speed (material_weapons.dm).
 		if (handle_material_name)
 			apply_tool_handle(O, handle_material_name, handle_quality, handle_condition)
@@ -2036,6 +2040,11 @@
 		coated_cloth_crafted(src, O)
 		// Alloys: a smith who knows it forges longer-lasting metal (node_effects.dm).
 		apply_crafting_node_effects(user, O)
+		// Skill: who made it sets its quality and how long it lasts; armour
+		// parts carry their makers' quality in (crafting_quality.dm).
+		apply_crafted_quality(H, O, paid_parts)
+		// Lamellar takes its tier from the lames laced into it (armour_parts.dm).
+		armour_parts_crafted(O, paid_parts)
 		// Practice: making it counts as field work for the next node (practice_work.dm).
 		note_craft_practice(user, "[recipe.result_type]")
 		player_activity.crafted(H, recipe.result_type)

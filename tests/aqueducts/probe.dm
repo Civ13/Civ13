@@ -50,6 +50,12 @@ var/aq_runtime_error = FALSE
 	aqueduct_last_flow = -1000
 	aqueduct_flow_all()
 
+/proc/aq_has_overlay(atom/A, state)
+	for (var/O in A.overlays)
+		if (O:icon_state == state)
+			return TRUE
+	return FALSE
+
 /proc/aq_checks()
 	map.terrain_height_file = "probe"
 	map.terrain_heights_cache = new /datum/terrain_heights/aqueduct_probe
@@ -68,7 +74,7 @@ var/aq_runtime_error = FALSE
 	var/obj/structure/aqueduct/A4 = row[2]
 	var/obj/structure/aqueduct/A5 = row[3]
 	var/obj/structure/aqueduct/A6 = row[4]
-	aq_check(A4.icon_state == "channel12" && A3.icon_state == "channel4", "a straight run joins east and west ([A3.icon_state], [A4.icon_state])")
+	aq_check(A4.icon_state == "channel12" && A3.icon_state == "channel12", "a straight run joins east and west, and branches to the intake ([A3.icon_state], [A4.icon_state])")
 	var/obj/structure/sink/aqueduct_fountain/F = new /obj/structure/sink/aqueduct_fountain(locate(5, 4, 1))
 	aq_check(F.volume == 0, "a new fountain starts dry")
 	var/obj/structure/reagent_dispensers/cistern/C = new /obj/structure/reagent_dispensers/cistern(locate(6, 4, 1))
@@ -77,8 +83,15 @@ var/aq_runtime_error = FALSE
 	aq_check(M.idle_reason(), "a mill wheel with no river or race is idle")
 	var/obj/structure/sewer_piece/drain/stone/D = new /obj/structure/sewer_piece/drain/stone(locate(5, 2, 1))
 	D.set_clogged(TRUE)
+	aq_check(A5.icon_state == "channel15" && A6.icon_state == "channel9" && A3.icon_state == "channel14", "channels branch to the fountain, drain, cistern and mill wheel they feed ([A3.icon_state], [A5.icon_state], [A6.icon_state])")
+	aq_check(A3.overlays.len == 2 && A5.overlays.len == 2 && A6.overlays.len == 1, "each branch draws its joining half on the fixture's tile; a fixture already joined side-on draws no corner arm ([A3.overlays.len], [A5.overlays.len], [A6.overlays.len])")
+	var/obj/structure/aqueduct_bath/diagonal_bath = new /obj/structure/aqueduct_bath(locate(7, 2, 1))
+	aq_check(A6.icon_state == "channel9" && A6.overlays.len == 4, "a fixture fed only across a corner gets corner arms and a joint ([A6.icon_state], [A6.overlays.len])")
+	vc_render_block(1, 1, 8, 5, 1, "aqueduct-dry-with-corner-bath")
+	qdel(diagonal_bath)
 
 	aq_flow()
+	vc_render_block(1, 1, 8, 5, 1, "aqueduct-wet")
 	aq_check(A3.wet && A4.wet && A5.wet, "water runs downhill along the channel")
 	aq_check(!A6.wet, "water does not climb into a channel laid higher than it")
 	aq_check(A5.wet_level == 2, "water sits at the ground of the channel it runs in ([A5.wet_level])")
@@ -97,6 +110,15 @@ var/aq_runtime_error = FALSE
 	qdel(P)
 	aq_flow()
 	aq_check(!A5.foul && !F.dirty, "the water runs clean again once the waste is gone")
+
+	aq_check(aq_has_overlay(A5, "water[NORTH]") && aq_has_overlay(A5, "water[SOUTH]"), "a wet channel's water runs into the halves under its side-on fixtures")
+	aq_check(aq_has_overlay(A5, "water_diag[NORTHEAST]"), "the wet diagonal feed is drawn when the side-on channel to the filled cistern is dry")
+	A6.set_wet(TRUE, FALSE, 3)
+	aq_check(!aq_has_overlay(A5, "water_diag[NORTHEAST]") && aq_has_overlay(A6, "water[SOUTH]"), "the wet side-on channel takes over the join without rebuilding either channel")
+	A6.set_wet(FALSE, FALSE, 0)
+	aq_check(aq_has_overlay(A5, "water_diag[NORTHEAST]"), "the diagonal water reappears immediately when the side-on channel dries")
+	qdel(C)
+	aq_check(A6.icon_state == "channel8" && !A6.overlays.len, "removing a fixture removes the channel's branch to it ([A6.icon_state])")
 
 	// Breaking a piece cuts everything below it.
 	qdel(A4)
@@ -160,3 +182,5 @@ var/aq_runtime_error = FALSE
 	aq_flow()
 	BA.last_fed = world.time - 4000
 	aq_check(!BA.has_water() && BA.icon_state == "bath", "a bath cut off from the water drains")
+
+#include "../visible_connections/render.dm"

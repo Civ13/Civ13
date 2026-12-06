@@ -101,6 +101,8 @@
 	aircraft_check(isnull(A.engine_load_refusal(A.get_weight(), E.maxpower * 2)), "the 3000 cc engine pulls the plane with two aboard (weight [round(A.get_weight())] against [E.maxpower * 2])")
 	// Low flight at full throttle, the thirstiest it flies.
 	A.flight_state = AIRCRAFT_LOW
+	A.currentspeed = A.speeds
+	A.vehicle_m_delay = A.get_speed()
 	E.on = TRUE
 	// Nothing is wired to a vehicle's engine: it runs at its idle tenth.
 	E.currentpower = E.process_power_output()
@@ -108,6 +110,12 @@
 	var/car_figure = E.fuelefficiency * 2 * 1.5 * A.load_scale()
 	aircraft_check(A.flight_burn_per_second() < car_figure, "the hand-built airframe burns less in the air than the car engine's own figure ([A.flight_burn_per_second()] < [car_figure])")
 	var/endurance = A.flight_endurance()
+	var/range = A.flight_range_tiles(FALSE)
+	var/timed = endurance * 10 / A.aircraft_step_delay()
+	aircraft_check(range > 0 && abs(range - timed) <= max(2, timed * 0.01), "her range left in low flight is her endurance at her pace ([range] against [timed] tiles)")
+	aircraft_check(abs(A.flight_fuel_for_tiles(range, FALSE) - K.reagents.get_reagent_amount("gasoline")) <= A.flight_fuel_per_tile(FALSE), "and that range needs the fuel she has")
+	var/gauge = jointext(A.fuel_report_lines(), " ")
+	aircraft_check(findtext(gauge, "Fuel: 120 of 120 units (100%)") && findtext(gauge, "Range left: about"), "her fuel gauge reads the tank and the range left ([gauge])")
 	aircraft_check(endurance >= 90, "a full small tank keeps it in low flight for the demonstration's minute and a landing ([endurance] s)")
 	// The same plane drawn on a vehicle sheet promises what the pilot is told
 	// (craft/vehicle_figures.dm): the designer and the liftoff message agree.
@@ -120,20 +128,22 @@
 	var/list/rolls = kit.takeoff_rolls()
 	aircraft_check(rolls[1] == A.takeoff_distance(TRUE) && rolls[2] == A.takeoff_distance(FALSE), "her sheet gives her takeoff roll on a runway and on open ground ([rolls[1]] and [rolls[2]] against [A.takeoff_distance(TRUE)] and [A.takeoff_distance(FALSE)])")
 	var/list/told = kit.figure_lines()
-	aircraft_check(findtext(jointext(told, " "), "Flight time: [endurance] s low"), "and says so in her summary ([jointext(told, " ")])")
+	aircraft_check(findtext(jointext(told, " "), "Flight time: [vehicle_figure_time(endurance)] low"), "and says so in her summary ([jointext(told, " ")])")
 	var/datum/design_report/kit_report = kit.check_design()
-	aircraft_check(findtext(jointext(kit_report.texts(DESIGN_NOTE), " "), "about 102 s in low flight"), "and her checks note the flight time")
+	aircraft_check(findtext(jointext(kit_report.texts(DESIGN_NOTE), " "), "about [vehicle_figure_time(endurance)] in low flight"), "and her checks note the flight time")
 	qdel(kit_report)
 	kit.set_engine("gasoline", 6000)
-	aircraft_check(sheet_flight_warning(kit), "a thirsty 6000 cc engine on the small tank is warned as too short a flight ([kit.flight_seconds(FALSE)] s)")
+	// At real-world economy even a thirsty engine stays up for hours.
+	aircraft_check(!sheet_flight_warning(kit) && kit.flight_seconds(FALSE) > 3600, "a thirsty 6000 cc engine on the small tank still flies for hours ([kit.flight_seconds(FALSE)] s)")
 	qdel(kit)
 	// The warning comes once, with time left to land.
 	A.low_fuel_warned = FALSE
 	A.low_fuel_watch()
 	aircraft_check(!A.low_fuel_warned, "no low fuel warning on a full tank")
-	K.reagents.remove_reagent("gasoline", 100)
+	var/keep = (A.flight_burn_per_second() + aircraft_running_burn(E.fuelefficiency)) * 15
+	K.reagents.remove_reagent("gasoline", K.reagents.get_reagent_amount("gasoline") - keep)
 	A.low_fuel_watch()
-	aircraft_check(A.low_fuel_warned && A.flight_endurance() > 0 && A.flight_endurance() <= 20, "with 20 units left the pilot is warned ([A.flight_endurance()] s left)")
+	aircraft_check(A.low_fuel_warned && A.flight_endurance() > 0 && A.flight_endurance() <= 20, "with fifteen seconds of fuel left the pilot is warned ([A.flight_endurance()] s left)")
 	// A hangar plane's aero engine is no thriftier than before.
 	var/obj/structure/vehicleparts/axis/aircraft/plain = new(locate(1, 1, 1))
 	var/obj/structure/engine/internal/gasoline/efficient/E2 = new(locate(1, 1, 1))

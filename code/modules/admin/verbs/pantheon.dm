@@ -14,7 +14,7 @@
 	var/staff = divine_staff_client(src)
 	var/list/actions = staff ? list("List the pantheon", "Divine log") : list("Divine log")
 	if (god && !pantheon_god_fallen(god))
-		actions += list("Set my domains", "Set my ethos", "Set my sigil", "Set my colour", "Name alerts", "Set a relation")
+		actions += list("Set my domains", "Set my ethos", "Set my sigil", "Set my colour", "Set my avatar look", "Name alerts", "Set a relation")
 		if (staff)
 			actions += list("Hand over my god", "Retire my god")
 	if (check_rights(R_PERMISSIONS, FALSE))
@@ -67,6 +67,8 @@
 			var/picked = input(src, field == "ethos" ? "Players see your ethos at altars. Malign gods may still be worshipped." : "Shown to staff and in the god's own windows.", "Pantheon") as null|anything in options
 			if (picked && divine_rights() && pantheon_set(god, field, picked, ckey))
 				to_chat(src, SPAN_NOTICE("Your [field] is now [picked]."))
+		if ("Set my avatar look")
+			pantheon_look_menu(god) // divine_avatar_look.dm
 		if ("Name alerts")
 			var/list/row = pantheon_god(god)
 			var/list/modes = list("Off" = "off", "Only when followers say it" = "followers", "When anyone says it" = "all")
@@ -211,3 +213,37 @@
 	var/client/C = directory[who]
 	if (C)
 		to_chat(C, SPAN_NOTICE("Staff gave you the god [divine_label_for(name)]. Divine Patron > Speak as a god to take it up."))
+
+// Pantheon > Set my avatar look (code/modules/divine/divine_avatar_look.dm).
+/client/proc/pantheon_look_menu(god)
+	var/list/names = list("body" = "Body", "skin" = "Skin", "hair" = "Hair", "hair_colour" = "Hair colour", "beard" = "Beard", "eyes" = "Eyes")
+	while (divine_rights() && god)
+		var/list/look = divine_look_of(god) || list()
+		var/list/options = list()
+		for (var/field in divine_look_fields())
+			options["[names[field]]: [look[field] ? look[field] : "default"]"] = field
+		options["Done"] = "done"
+		var/picked = input(src, "Your avatar takes this look when it next walks.", "Avatar look") as null|anything in options
+		var/field = options[picked]
+		if (!field || field == "done" || !divine_rights())
+			return
+		var/list/values
+		switch (field)
+			if ("body")
+				values = list("male", "female")
+			if ("skin")
+				values = divine_look_skins()
+			if ("hair")
+				values = hair_styles_list
+			if ("beard")
+				values = facial_hair_styles_list
+			else
+				values = divine_look_colours()
+		var/list/choices = list("Default")
+		for (var/v in values)
+			choices += v
+		var/value = input(src, "[names[field]]:", "Avatar look") as null|anything in choices
+		if (!value || !divine_rights())
+			continue
+		if (!divine_look_set(god, field, value == "Default" ? null : value, ckey))
+			to_chat(src, SPAN_WARNING("That can't be used."))

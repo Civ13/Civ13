@@ -170,8 +170,16 @@ var/blackpowder_concurrent_result
 		var/obj/item/blackpowder_part/barrel/musket/MB = A.produce_blackpowder_part("Musket Barrel", I,H)
 		blackpowder_check(MB && I.amount == 1 && !A.in_use, "production musket forging pays 30 iron once")
 		blackpowder_hold(H,Steel)
+		blackpowder_check(!A.produce_blackpowder_part("Flintlock Mechanism",Steel,H) && Steel.amount == 3 && !A.in_use, "a mechanism without a metal spring at hand is refused and pays nothing")
+		var/obj/item/machine_part/spring/wooden_spring = new(T)
+		wooden_spring.part_material = "wood"
+		blackpowder_check(!A.produce_blackpowder_part("Flintlock Mechanism",Steel,H) && Steel.amount == 3 && !QDELETED(wooden_spring), "a wooden spring does not do for a lock")
+		qdel(wooden_spring)
+		var/obj/item/machine_part/spring/lock_spring = new(T)
 		var/obj/item/blackpowder_part/mechanism/FM = A.produce_blackpowder_part("Flintlock Mechanism",Steel,H)
 		blackpowder_check(FM && Steel.amount == 1, "production mechanism forging pays 2 steel")
+		blackpowder_check(QDELETED(lock_spring), "the mechanism uses up the metal spring")
+		new /obj/item/machine_part/spring(T)
 		blackpowder_check(!A.produce_blackpowder_part("Flintlock Mechanism",Steel,H) && Steel.amount == 1, "insufficient forging consumes nothing")
 		for (var/action in list("cancel","drop","insufficient","era","concurrent forge"))
 			blackpowder_restore(H)
@@ -182,6 +190,8 @@ var/blackpowder_concurrent_result
 #endif
 			Steel.amount = 3
 			blackpowder_hold(H,Steel)
+			if (!(locate(/obj/item/machine_part/spring) in H.loc))
+				new /obj/item/machine_part/spring(H.loc)
 			blackpowder_check(!QDELETED(Steel) && Steel.loc == H && Steel.amount == 3, "fresh forge material is live")
 			blackpowder_action = action
 			var/obj/item/O = A.produce_blackpowder_part("Flintlock Mechanism",Steel,H)

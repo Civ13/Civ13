@@ -57,6 +57,31 @@ var/stew_serving_runtime_error = FALSE
 	stew_serving_check(pot.state == STATE_EMPTY && !pot.fullness && !pot.reagents.total_volume && pot.icon_state == "[STATE_EMPTY][pot.base_state]", "[vessel_name]: final serving empties the liquid and updates the icon")
 	stew_serving_check(pot.name == vessel_name, "[vessel_name]: final serving restores the empty vessel's name")
 
+// Record the actual announcements without a connected Dream Seeker.
+/obj/structure/pot/boiling_pickup_probe
+	var/take_announcements = 0
+
+/obj/structure/pot/boiling_pickup_probe/visible_message(message, blind_message)
+	if (findtext(message, "from the pot of boiling water"))
+		take_announcements++
+
+/proc/check_boiling_pickup(mob/living/human/cook)
+	var/obj/structure/pot/boiling_pickup_probe/pot = new(locate(2, 2, 1))
+	pot.state = STATE_BOILING
+	var/obj/item/weapon/reagent_containers/food/snacks/boiledrice/rice = new(pot)
+	var/obj/item/kitchen/snack_bowl/left = new
+	var/obj/item/kitchen/snack_bowl/right = new
+	stew_serving_check(cook.put_in_l_hand(left) && cook.put_in_r_hand(right), "cook starts with both hands occupied")
+	pot.attack_hand(cook)
+	stew_serving_check(rice.loc == pot && cook.l_hand == left && cook.r_hand == right, "without a free hand the item remains inside the pot")
+	stew_serving_check(pot.take_announcements == 0, "blocked pickup does not announce a successful transfer")
+	cook.drop_from_inventory(right)
+	pot.attack_hand(cook)
+	stew_serving_check(cook.r_hand == rice && rice.loc == cook && cook.l_hand == left, "freeing a hand lets the cook take the same item")
+	stew_serving_check(pot.take_announcements == 1, "successful pickup announces exactly one transfer")
+	pot.attack_hand(cook)
+	stew_serving_check(pot.take_announcements == 1, "an empty pot announces nothing")
+
 /world/New()
 	OpenPort("none")
 	try
@@ -80,6 +105,7 @@ var/stew_serving_runtime_error = FALSE
 		cook.a_intent = I_HELP
 		check_stew_serving(new /obj/structure/pot(locate(3, 3, 1)), cook)
 		check_stew_serving(new /obj/structure/pot/field_kitchen(locate(4, 2, 1)), cook)
+		check_boiling_pickup(cook)
 	catch(var/exception/e)
 		stew_serving_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = stew_serving_checks, "failures" = stew_serving_failures, "runtime_error" = stew_serving_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

@@ -141,6 +141,7 @@ var/global/list/power_point_dirty_turfs
 		C.connections -= src
 	powersource = null
 	powered = FALSE
+	C?.update_power_leads()
 
 /// Connects O to this power point's cable. Returns FALSE if it cannot be served.
 /obj/structure/power_point/proc/attach(obj/O)
@@ -153,6 +154,8 @@ var/global/list/power_point_dirty_turfs
 	powersource.connections |= O
 	O.power_point = src
 	served |= O
+	// A served machine draws no cable lead, even when it stands beside the cable.
+	powersource.update_power_leads()
 	return TRUE
 
 /// Stops serving O and disconnects it from the cable if it used this point's.
@@ -348,6 +351,10 @@ var/global/list/power_point_dirty_turfs
 
 /obj/structure/on_runtime_spawn()
 	..()
+	if (isturf(loc) && aqueduct_joins())
+		aqueduct_update_around(loc)
+	if (water_capacity)
+		station_water_feed()
 	if (cable_autolink_holds || !isturf(loc))
 		return
 	if (power_point_barrier(src))
@@ -378,16 +385,24 @@ var/global/list/power_point_dirty_turfs
 	var/atom/previous = loc
 	. = ..()
 	if (. && loc != previous)
+		machine_rolled(src) // machine_upkeep.dm: wheels wear as they roll
 		power_point_structure_moved(previous)
+		aqueduct_fixture_moved(previous)
+		if (water_capacity)
+			station_water_feed()
 
 /obj/structure/forceMove(atom/destination, special_event, list/throw_hop_token = null)
 	var/atom/previous = loc
 	. = ..()
 	if (. && loc != previous)
 		power_point_structure_moved(previous)
+		aqueduct_fixture_moved(previous)
+		if (water_capacity)
+			station_water_feed()
 
 /// Updates power points after this structure moves, including anything it blocks.
 /obj/structure/proc/power_point_structure_moved(atom/previous)
+	powersource?.update_power_leads()
 	if (power_point_barrier(src))
 		power_point_barrier_changed(get_turf(previous))
 		power_point_barrier_changed(get_turf(src))

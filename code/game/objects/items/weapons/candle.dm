@@ -99,7 +99,7 @@
 
 /// Creates the trash left when the candle burns down.
 /obj/item/weapon/flame/candle/proc/create_candle_remains()
-	new/obj/item/trash/candle(loc)
+	new/obj/item/trash/candle(ismob(loc) ? get_turf(src) : loc)
 
 /obj/item/weapon/flame/candle/attack_self(mob/user as mob)
 	if (lit)
@@ -120,7 +120,7 @@
 	icon_state = "candle[i][lit ? "_lit" : ""]_lard"
 
 /obj/item/weapon/flame/candle/lard/create_candle_remains()
-	new/obj/item/trash/candle/lard(loc)
+	new/obj/item/trash/candle/lard(ismob(loc) ? get_turf(src) : loc)
 
 // Dipped from rendered fat oil: no meat or water left in it, so it burns
 // steadier and longer than a raw lard candle (about 45-55 minutes).

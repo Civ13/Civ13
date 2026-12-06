@@ -320,6 +320,26 @@
 	else if (choice == "Piece by piece")
 		start_sheet_project(H, S.draught_code)
 
+// The engines piece number index of the sheet makes, each list(path, cc),
+// for the machine parts its builder brings (engines.dm). Empty for any
+// other piece.
+/// Returns the engines piece index of the sheet being built makes.
+/obj/structure/car_workshop/proc/sheet_piece_engines(index)
+	. = list()
+	var/datum/piece_plan/sheet/P = sheet_project_plan()
+	if (!P || index < 1 || index > P.order.len)
+		return
+	var/list/entry = P.order[index]
+	if (entry[1] == "diesel")
+		var/obj/structure/engine/internal/E = /obj/structure/engine/internal/diesel/premade/submarine
+		. += list(list(E, initial(E.enginesize)))
+	else if ((entry[1] == "part" || entry[1] == "store") && entry[4] == "E")
+		var/datum/vehicle_draught/D = P.draught
+		if (istype(D))
+			var/path = D.part_path("E")
+			if (ispath(path, /obj/structure/engine/internal))
+				. += list(list(path, D.cc))
+
 // Sets piece number index of the sheet in its place in the bay.
 /// Makes piece index of the sheet being built and sets it in the bay.
 /obj/structure/car_workshop/proc/place_sheet_piece(index)

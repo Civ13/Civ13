@@ -1792,8 +1792,8 @@ RECIPE: /material/steel/,whistle,/obj/item/weapon/whistle,4,70,0,1,tools,80,0,0,
 RECIPE: /material/steel/,expensive cane,/obj/item/weapon/material/fancycane,7,90,0,1,tools,60,0,0,8,null
 RECIPE: /material/steel/,wirecutters,/obj/item/weapon/wirecutters,4,70,0,1,tools,90,0,0,8,null
 RECIPE: /material/steel/,welding tool,/obj/item/weapon/weldingtool,7,90,0,1,tools,99,0,0,8,null
-RECIPE: /material/steel/,jackhammer,/obj/item/weapon/material/pickaxe/jackhammer,24,160,0,1,tools,178,0,0,8,null
-RECIPE: /material/steel/,chainsaw,/obj/item/weapon/material/hatchet/chainsaw,24,160,0,1,tools,178,0,0,8,null
+RECIPE: /material/steel/,jackhammer,/obj/item/weapon/material/pickaxe/jackhammer,12,160,0,1,tools,178,0,0,8,null
+RECIPE: /material/steel/,chainsaw,/obj/item/weapon/material/hatchet/chainsaw,12,160,0,1,tools,178,0,0,8,null
 RECIPE: /material/steel/,fire extinguisher,/obj/item/weapon/reagent_containers/glass/fire_extinguisher/empty,7,90,0,1,tools,99,0,0,8,null
 
 //*********************| STEEL SIEGE WEAPONS |**************************
@@ -2538,3 +2538,14 @@ RECIPE: /material/obsidian/,obsidian altar,/obj/structure/altar/stone/material/o
 RECIPE: /material/obsidian/,obsidian hand mirror,/obj/item/mirror/obsidian,2,150,0,1,religious & decoration,0,0,0,8,null
 
 RECIPE: /material/wood/soft/,armor assembly workbench,/obj/structure/component_workbench/armor,10,100,1,1,tools,0,0,0,8,null
+
+// Machine parts (code/modules/materials/machine_parts.dm) for the recipes above that use them.
+RECIPE: /material/leather/,leather drive belt,/obj/item/machine_part/belt,1,60,0,1,machine parts,0,0,0,8,leather
+RECIPE: /material/cloth/,cloth drive belt,/obj/item/machine_part/belt,3,60,0,1,machine parts,0,0,0,8,cloth
+RECIPE: /material/bone/,bone gear set,/obj/item/machine_part/gear,4,150,0,1,machine parts,0,0,0,8,bone
+RECIPE: /material/rope/,rope drive belt,/obj/item/machine_part/belt,3,60,0,1,machine parts,0,0,0,8,rope
+RECIPE: /material/wood/,wooden gear set,/obj/item/machine_part/gear,4,150,0,1,machine parts,0,0,0,8,wood
+RECIPE: /material/wood/,wooden wheel,/obj/item/machine_part/wheel,3,120,0,1,machine parts,0,0,0,8,wood
+RECIPE: /material/wood/,wooden shaft,/obj/item/machine_part/shaft,2,80,0,1,machine parts,0,0,0,8,wood
+RECIPE: /material/wood/,greased wooden bearing block,/obj/item/machine_part/bearing,2,100,0,1,machine parts,0,0,0,8,wood
+RECIPE: /material/iron/,iron-shod wheel,/obj/item/machine_part/wheel/shod,2,100,0,1,machine parts,0,0,0,8,wood

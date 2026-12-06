@@ -316,8 +316,10 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 /obj/structure/vehicleparts/axis/proc/engine_load_refusal(weight, power)
 	if (weight > power)
 		return "\The [engine] struggles and stalls: the vehicle weighs [round(weight)], more than the [round(power)] its engine can pull. Fit a bigger engine or lighten the load."
-	if (weight > maxpower)
-		return "\The [engine] struggles and stalls: the vehicle weighs [round(weight)], more than the [round(maxpower)] its frame can carry. Lighten the load."
+	// What it tows rolls on its own wheels: the frame bears only its own weight.
+	var/own = weight - towed_weight()
+	if (own > maxpower)
+		return "\The [engine] struggles and stalls: the vehicle weighs [round(own)], more than the [round(maxpower)] its frame can carry. Lighten the load."
 	return null
 
 /// Returns TRUE when the engine exists, has fuel and can pull the vehicle's weight.
@@ -439,6 +441,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	deck_clearance(OPPOSITE_DIR(m_dir))
 	if (rover_trailers.len)
 		rover_trailers_follow(src)
+	// Each tile driven costs fuel (vehicle_fuel.dm).
+	burn_drive_fuel()
 	return TRUE
 
 // Move a modular vehicle within this world; flight/depth policy stays in callers.

@@ -3,7 +3,7 @@
 // Hidden mechanic: keep it out of changelog lines, the wiki and the public
 // Crafting Atlas.
 // ------------------------------------------------------------
-// Divine Patron > Faiths > Ledger: one browser window with six tabs that shows
+// Divine Patron > Faiths > Ledger: one browser window with seven tabs that shows
 // a god everything about its faiths, and hosts the requirements editor. The
 // server sends one data snapshot when the window opens and after each action;
 // nothing refreshes on a timer. The page itself (god_ledger_page.dm) was laid
@@ -16,18 +16,21 @@
 //   Houses        each house's measures and the dedicated sites here
 //   Stolen power  the stance, draws, might seized and lost per rival god
 //   Redemption    settings, sanctified clergy, followers by Stain band
+//   Trials        each faith's open trials, their progress, and Close trial
 //
 // History: once a day, each region adds a small snapshot per god to the
 // shared might file (god_might.dm), L[god]["history"][day] = list(might, own,
 // followers, seized, lost, kept = rule -> share, faiths = name -> active,
 // rivals = god -> seized minus lost), kept for 14 days. No follower names
-// appear anywhere in the ledger: every figure is a count or a share.
+// appear anywhere in the ledger: every figure is a count or a share. The Trials
+// tab keeps to that: it counts the accounts in a trial's record, never lists them.
 // ============================================================
 
 #define GOD_LEDGER_WINDOW "godledger"
 #define GOD_LEDGER_DAYS 14
 #define GOD_LEDGER_DAY 864000
 #define GOD_LEDGER_GRACE_DAYS 3          // as FAITH_GOD_GRACE_DAYS (faith_gods.dm)
+#define GOD_LEDGER_TRIALS_CLOSED 8       // closed trials listed on the Trials tab
 
 /client/var/tmp/datum/god_ledger/god_ledger = null
 
@@ -95,6 +98,7 @@
 		list("id" = "houses", "name" = "Houses and sites"),
 		list("id" = "stolen", "name" = "Stolen power"),
 		list("id" = "redemption", "name" = "Redemption"),
+		list("id" = "trials", "name" = "Trials"),
 	)
 
 /datum/god_ledger/proc/data()
@@ -110,6 +114,8 @@
 			.["stolen"] = god_ledger_stolen(claim)
 		if ("redemption")
 			.["redemption"] = god_ledger_redemption(claim)
+		if ("trials")
+			.["trials"] = god_ledger_trials(claim)
 		else
 			.["overview"] = god_ledger_overview(claim)
 
@@ -466,6 +472,60 @@
 		"redemption" = islist(rules["redemption"]) ? rules["redemption"] : list(), "faiths" = faiths, "bands" = bands, \
 		"band_names" = list("Clean", "Band 1", "Band 2", "Band 3", "Band 4"), "penances" = penances, "petitions" = petitions, "consecrations" = consecrations)
 
+// One trial for the page (divine_trials.dm). The record keys progress and
+// winners by player account: only their counts leave this proc.
+/proc/god_ledger_trial(list/T)
+	var/list/progress = islist(T["progress"]) ? T["progress"] : list()
+	var/list/done = islist(T["done"]) ? T["done"] : list()
+	var/need = isnum(T["need"]) ? T["need"] : 1
+	var/winners = isnum(T["winners"]) ? T["winners"] : 1
+	var/house = T["kind"] == "house"
+	var/members = 0
+	var/best = 0
+	for (var/account in progress)
+		var/n = progress[account]
+		if (!isnum(n))
+			continue
+		if (n > 0 || house)
+			members++
+		best = max(best, n)
+	best = min(best, need)
+	var/share = need > 0 ? best / need : (members ? 1 : 0)
+	var/open = divine_trial_is_open(T)
+	var/ended = null
+	if (!open)
+		ended = T["closed"] ? "closed by you" : (done.len >= winners ? "winners found" : "ran out of time")
+	return list("id" = T["id"], "faith" = T["faith"], "kind" = T["kind"], "objective" = divine_trial_kind_text(T), "story" = T["story"] || "", \
+		"reward" = divine_trial_reward_text(T), "winners" = winners, "done" = done.len, "wanted" = max(0, winners - done.len), \
+		"hours_left" = open ? max(0, round((T["until"] - world.realtime) / 36000, 0.1)) : null, "judged" = T["kind"] == "judged", \
+		"members" = members, "best" = best, "need" = need, "share" = round(clamp(share, 0, 1), 0.01), \
+		"best_text" = house ? (members ? faith_house_grade_name(best) : "none") : "[best]", "need_text" = house ? faith_house_grade_name(need) : "[need]", \
+		"posted" = isnum(T["posted"]) ? time2text(T["posted"], "YYYY-MM-DD") : null, "ended" = ended)
+
+/proc/god_ledger_trials(god)
+	var/list/faiths = list()
+	var/open_count = 0
+	var/wanted = 0
+	for (var/name in faith_god_faiths(god))
+		var/list/open = list()
+		for (var/list/T in divine_trials_open(god, name))
+			var/list/entry = god_ledger_trial(T)
+			open += list(entry)
+			wanted += entry["wanted"]
+		open_count += open.len
+		faiths += list(list("name" = name, "open" = open))
+	// Closed trials stay in the record until a later post prunes them, newest last.
+	var/list/closed = list()
+	var/list/row = pantheon_god(god, FALSE)
+	if (row && islist(row["trials"]))
+		var/list/all = row["trials"]
+		for (var/i = all.len, i >= 1 && closed.len < GOD_LEDGER_TRIALS_CLOSED, i--)
+			var/list/T = all[i]
+			if (islist(T) && !divine_trial_is_open(T))
+				closed += list(god_ledger_trial(T))
+	return list("enabled" = !!god_feature_enabled("trials"), "max" = god_balance_num("trials_open", 3), "days" = god_balance_num("trial_days", 14), \
+		"open" = open_count, "wanted" = wanted, "faiths" = faiths, "closed" = closed)
+
 // ---- The links --------------------------------------------------------------------------
 
 /datum/god_ledger/Topic(href, list/href_list)
@@ -478,7 +538,7 @@
 			qdel(src)
 			return
 		if ("tab")
-			if (href_list["tab"] in list("overview", "requirements", "faiths", "houses", "stolen", "redemption"))
+			if (href_list["tab"] in list("overview", "requirements", "faiths", "houses", "stolen", "redemption", "trials"))
 				tab = href_list["tab"]
 		if ("toggle")
 			var/id = href_list["id"]
@@ -527,6 +587,8 @@
 			viewer.faith_god_edit_rank_policy(claim)
 		if ("asks")
 			viewer.faith_god_asks(claim)
+		if ("close_trial")
+			close_trial(href_list["id"])
 	if (!QDELETED(src))
 		push()
 
@@ -551,6 +613,27 @@
 			short += name
 	draft_reset()
 	to_chat(viewer, SPAN_NOTICE("Requirements published.[short.len ? " Out of compliance, with [GOD_LEDGER_GRACE_DAYS] days of grace: [english_list(short)]." : ""]"))
+	return TRUE
+
+// Trials tab: closes one open trial of this god, after a confirmation.
+/datum/god_ledger/proc/close_trial(id)
+	if (!istext(id) || !viewer || !divine_rights() || divine_claim_of(viewer) != claim)
+		return FALSE
+	var/list/found = null
+	for (var/list/T in divine_trials_open(claim))
+		if (T["id"] == id)
+			found = T
+			break
+	if (!found)
+		return FALSE
+	if (player_alert(viewer, "Close this trial of [found["faith"]] ([divine_trial_kind_text(found)])? Nobody else can fulfil it, and it can't be reopened.", "Trials", list("Close trial", "Cancel")) != "Close trial")
+		return FALSE
+	if (QDELETED(src) || !viewer || !divine_rights() || divine_claim_of(viewer) != claim)
+		return FALSE
+	if (!divine_trial_close(claim, id, usr.ckey))
+		return FALSE
+	log_admin("[key_name(viewer)] as [claim] closed a trial of [found["faith"]] from the ledger.")
+	to_chat(viewer, SPAN_NOTICE("Trial closed."))
 	return TRUE
 
 // ---- History ------------------------------------------------------------------------------
@@ -600,3 +683,4 @@
 #undef GOD_LEDGER_DAYS
 #undef GOD_LEDGER_DAY
 #undef GOD_LEDGER_GRACE_DAYS
+#undef GOD_LEDGER_TRIALS_CLOSED

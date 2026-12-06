@@ -2,12 +2,12 @@
 // script and the unit tests read these, so a window's sample data lives in one
 // place. Names and text are invented for previews. Node runs this file as it is,
 // so it uses only type syntax that can be erased.
-import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, KnownLanguagesData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData } from './data.ts';
+import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, KnownLanguagesData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData, WeaponInspectData } from './data.ts';
 import type { Data } from './types.ts';
 // Windows with a declared snapshot type; their fixtures are checked against it.
 type Typed = {
   'appearance_changer.tmpl': AppearanceData; 'body_status.tmpl': BodyStatusData; 'character_setup.tmpl': CharacterSetupData; 'chem_disp.tmpl': ChemistryData; 'computer.tmpl': ComputerData; 'haircut.tmpl': HaircutData; 'crew_log.tmpl': CrewLogData; 'known_languages.tmpl': KnownLanguagesData;
-  'farmers_almanac.tmpl': FarmersAlmanacData; 'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData;
+  'farmers_almanac.tmpl': FarmersAlmanacData; 'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData; 'weapon_inspect.tmpl': WeaponInspectData;
   'vending_machine.tmpl': VendingData; 'vending_machine2.tmpl': VendingData; 'vending_machine_gulag.tmpl': VendingData; 'vending_machine_taotd.tmpl': VendingData;
 };
 // status: the window's usual server status when it is not 2 (interactive).
@@ -21,7 +21,7 @@ const sizes = {
   'paper_editor.tmpl': [625, 650], 'panel.tmpl': [380, 420], 'people_remembered.tmpl': [620, 640], 'photo_viewer.tmpl': [360, 400], 'picker.tmpl': [470, 550], 'prompt.tmpl': [420, 240], 'recruitment_station.tmpl': [520, 640],
   'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'storage_window.tmpl': [760, 600], 'tech_tree.tmpl': [900, 680],
   'vending_machine.tmpl': [540, 600], 'vending_machine2.tmpl': [540, 600], 'vending_machine_gulag.tmpl': [540, 600], 'vending_machine_taotd.tmpl': [540, 600],
-  'warehouse_book.tmpl': [400, 500], 'wiremod_circuit.tmpl': [760, 700],
+  'warehouse_book.tmpl': [400, 500], 'weapon_inspect.tmpl': [720, 760], 'wiremod_circuit.tmpl': [760, 700],
 } satisfies Record<string, [number, number]>;
 function add<T extends keyof typeof sizes>(name: string, template: T, data: T extends keyof Typed ? Typed[T] : Data, title?: string, size?: [number, number], status?: number) {
   const [width, height] = size ?? sizes[template];
@@ -488,3 +488,66 @@ add('body-status-hungry', 'body_status.tmpl', {
   bladder: { value: 470, stage: 3, urgent: 400, certain: 550 }, bowels: { value: 420, stage: 2, urgent: 450, certain: 550 }, kidney_busy: 1,
   meals: [{ name: 'salt pork', kcal: 980, nutrients: 'Nutrients: mostly protein, some fat.', minutes_ago: 0 }, { name: 'ship biscuit', kcal: 260, nutrients: 'Nutrients: mostly carbohydrate.', minutes_ago: 190 }],
 }, 'Body Status');
+// Inspect Weapon: a rifle held at a firearm bench with a bayonet fitted and loose attachments carried, its internal parts, a fitting
+// under way, the same rifle away from a bench with a bayonet and a suppressor to fit, and one in someone else's hands (look only).
+const inspect: WeaponInspectData = {
+  name: 'Harrow carbine', image: '', busy: 0, handling: 87, weight: 3.52, readonly: 0, bench: 'firearm maintenance bench',
+  status: [{ label: 'Fires', value: 'Yes', tone: 'good' }, { label: 'Cartridge', value: '7.62x39mm' }, { label: 'Handling', value: '87%' }, { label: 'Weight', value: '3.52 kg' }],
+  needs: [{ label: 'Ammunition', value: 'Unloaded', tone: 'good' }, { label: 'Screwdriver', value: 'Not carried', tone: 'muted' }, { label: 'Firearm bench', value: 'Next to you', tone: 'good' }],
+  sockets: [
+    { id: 'optic', label: 'Optic', tool: 'screwdriver', ready: 0, x: 0.56, y: 0.3 },
+    { id: 'rail', label: 'Rail adapter', tool: 'screwdriver', ready: 0, x: 0.46, y: 0.4, parent: 'optic' },
+    { id: 'muzzle', label: 'Muzzle', tool: 'by hand', ready: 1, x: 0.9, y: 0.1 },
+    { id: 'bayonet', label: 'Bayonet', tool: 'by hand', ready: 1, x: 0.82, y: 0.24, part: { name: 'bayonet', image: '', block: null, preview: 'Without it: handling 87% to 100%, weight 3.52 kg to 3.07 kg' } },
+    { id: 'under', label: 'Underbarrel', tool: 'firearm bench', ready: 1, x: 0.72, y: 0.44 },
+  ],
+  iron_sights: 1,
+  carried: [
+    { ref: '[0x20000b1]', name: 'red dot sight', image: '', socket: 'optic', block: 'fit a rail adapter first', preview: null },
+    { ref: '[0x20000b2]', name: 'foregrip', image: '', socket: 'under', block: null, preview: 'Fits the underbarrel: handling 87% to 92%, weight 3.52 kg to 3.67 kg' },
+    { ref: '[0x20000b3]', name: 'rifle suppressor', image: '', socket: 'muzzle', block: null, preview: 'Fits the muzzle: handling 87% to 81%, weight 3.52 kg to 3.92 kg' },
+    { ref: '[0x20000b4]', name: 'long scope', image: '', socket: 'optic', block: 'needs a screwdriver', preview: null },
+    { ref: '[0x20000b5]', name: 'dovetail rail adapter', image: '', socket: 'rail', block: 'needs a screwdriver', preview: null },
+  ],
+  internals: {
+    slots: [
+      { id: 'action', label: 'Action', tool: 'firearm bench', required: 1, ready: 1, x: 0.46, y: 0.5, part: { name: 'Harrow bolt carrier group', condition: 100, block: null } },
+      { id: 'barrel', label: 'Barrel', tool: 'firearm bench', required: 1, ready: 1, x: 0.74, y: 0.26, part: { name: 'Harrow barrel (7.62x39mm)', condition: 82, block: null } },
+      { id: 'feed', label: 'Feed', tool: 'by hand', required: 1, ready: 1, x: 0.42, y: 0.68, part: { name: 'Harrow magazine well (7.62x39mm)', condition: 100, block: null } },
+      { id: 'furniture', label: 'Furniture', tool: 'by hand', required: 0, ready: 1, x: 0.16, y: 0.84 },
+    ],
+    magazines: ['Harrow magazine (7.62x39mm)', 'Harrow drum (7.62x39mm)'],
+    carried: [
+      { ref: '[0x20000a1]', name: 'Harrow magazine well (5.45x39mm)', image: '', slot: 'feed', condition: 100, block: 'the feed slot is already filled',
+        preview: 'With it fitted: handling stays 100%, would not fire - its barrel and magazine well are for different cartridges', salvage_block: null, pending: null },
+      { ref: '[0x20000a2]', name: 'Harrow folding stock', image: '', slot: 'furniture', condition: 64, block: null,
+        preview: 'With it fitted: handling 87% to 94%, fires 7.62x39mm', salvage_block: 'take it out of your bag to salvage it', pending: null },
+    ],
+  },
+};
+add('weapon-inspect', 'weapon_inspect.tmpl', inspect, 'Inspect: Harrow carbine');
+add('weapon-inspect-internals', 'weapon_inspect.tmpl', { ...inspect, view: 'internals', internals: { ...inspect.internals, carried: inspect.internals!.carried!.map((part, i) => i ? part
+  : { ...part, pending: 'Salvaging destroys Harrow magazine well (5.45x39mm) (100%) and returns 2 steel, 1 iron.' }) } }, 'Inspect: Harrow carbine');
+add('weapon-inspect-busy', 'weapon_inspect.tmpl', { ...inspect, busy: 1 }, 'Inspect: Harrow carbine');
+// Away from a bench with no screwdriver: only the by-hand slots are ready, and a bayonet and a suppressor each go to their own slot.
+const benchBlock = 'needs a firearm bench next to you and the weapon unloaded in hand';
+add('weapon-inspect-field', 'weapon_inspect.tmpl', { ...inspect, bench: null, handling: 100, weight: 3.07,
+  status: [{ label: 'Fires', value: 'Yes', tone: 'good' }, { label: 'Cartridge', value: '7.62x39mm' }, { label: 'Handling', value: '100%' }, { label: 'Weight', value: '3.07 kg' }],
+  needs: [{ label: 'Ammunition', value: 'Unloaded', tone: 'good' }, { label: 'Screwdriver', value: 'Not carried', tone: 'muted' }, { label: 'Firearm bench', value: 'Not next to you', tone: 'muted' }],
+  sockets: inspect.sockets!.map(({ part, ...socket }) => ({ ...socket, ready: socket.tool === 'by hand' ? 1 : 0 })),
+  carried: [
+    { ref: '[0x20000b6]', name: 'bayonet', image: '', socket: 'bayonet', block: null, preview: 'Fits the bayonet: handling 100% to 87%, weight 3.07 kg to 3.52 kg' },
+    { ref: '[0x20000b3]', name: 'rifle suppressor', image: '', socket: 'muzzle', block: null, preview: 'Fits the muzzle: handling 100% to 94%, weight 3.07 kg to 3.47 kg' },
+    { ref: '[0x20000b2]', name: 'foregrip', image: '', socket: 'under', block: 'needs a firearm bench', preview: null },
+  ],
+  internals: { ...inspect.internals, slots: inspect.internals!.slots!.map(slot => ({ ...slot, ready: slot.tool === 'by hand' ? 1 : 0,
+    part: slot.part && slot.tool !== 'by hand' ? { ...slot.part, block: benchBlock } : slot.part })),
+    carried: inspect.internals!.carried!.map(part => ({ ...part, salvage_block: 'salvage at a firearm bench' })) },
+}, 'Inspect: Harrow carbine');
+// Someone else holds it: the server sends no needs, no carried parts, and fitted parts without block or preview.
+add('weapon-inspect-readonly', 'weapon_inspect.tmpl', { ...inspect, readonly: 1, where: 'Held by Ada. You can look but not change it.', bench: null, needs: undefined,
+  sockets: inspect.sockets!.map(socket => ({ ...socket, ready: 0, part: socket.part ? { name: socket.part.name, image: socket.part.image } : undefined })),
+  carried: [],
+  internals: { ...inspect.internals, carried: [], slots: inspect.internals!.slots!.map(slot => ({ ...slot, ready: 0,
+    part: slot.part ? { name: slot.part.name, condition: slot.part.condition } : undefined })) },
+}, 'Inspect: Harrow carbine');

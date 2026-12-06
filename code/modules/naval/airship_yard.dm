@@ -130,6 +130,10 @@
 		return "[english_list(research)] research [research.len == 1 ? "is" : "are"] required to build the [D.name]."
 	if (!air_bay_clear(D))
 		return "The [D.name] needs the ground she covers northeast of the yard clear: dry, level, open ground with nothing on it, [D.width] tiles east and [D.length] north."
+	// Its engines take metal machine parts from the builder, as at the engine maker.
+	var/parts_refusal = machine_parts_refusal(H, engine_parts_total(D.engine_builds()), "The [D.name]'s engine")
+	if (parts_refusal)
+		return parts_refusal
 	var/list/costs = D.costs()
 	var/list/short = list()
 	for (var/key in costs)
@@ -174,6 +178,7 @@
 				to_chat(H, SPAN_WARNING("The yard could not build the [D.name]: [result]."))
 			else
 				helm = result
+				take_machine_parts(H, engine_parts_total(D.engine_builds()))
 				log_game("[key_name(H)] built the airship [D.name] ([deck.len] tiles) at the airship yard at [x],[y],[z].")
 				to_chat(H, SPAN_NOTICE("The [D.name] is laid and commissioned, holding her position. Fill her gas cells with hydrogen or helium[D.count_parts("E") ? " and her tanks with fuel" : ""], then cast off and lift off at her helm."))
 	finish_work()

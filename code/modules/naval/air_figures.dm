@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // An airship sheet (air_draught.dm) says how the airship built from it
 // performs: the best telegraph step her engines make and the way that gives,
-// what each engine's tank holds, what an engine burns a minute at each step,
+// what each engine's tank holds, what an engine burns an hour at each step,
 // how long and how far a full tank takes her, and the lifting gas her cells
 // need. The window's Figures panel lists the rows of figures(); the sheet's
 // summary prints them.
@@ -112,10 +112,10 @@
 		var/list/ranges = list()
 		for (var/step = VESSEL_SPEED_SLOW, step <= best, step++)
 			var/word = step == VESSEL_SPEED_FULL ? "full" : (step == VESSEL_SPEED_HALF ? "half" : "slow")
-			burns += "[round(step_burn(step) * 60, 0.1)] [word]"
+			burns += "[round(step_burn(step) * 3600, 0.01)] [word]"
 			lasts += "[vehicle_figure_time(step_seconds(step))] [word]"
 			ranges += "[step_range(step)] [word]"
-		. += list(list("Engine burns", "[jointext(burns, ", ")] a minute", "Units of fuel each engine burns under way. Holding position it burns [round(step_burn(0) * 60, 0.1)]."))
+		. += list(list("Engine burns", "[jointext(burns, ", ")] an hour", "Units of fuel (a litre each) each engine burns under way. Holding position it burns [round(step_burn(0) * 3600, 0.01)]."))
 		. += list(list("Full tank lasts", jointext(lasts, ", "), "Under way at each speed. An engine that runs dry stops pushing."))
 		. += list(list("Range", "[jointext(ranges, ", ")] tiles", "On a full tank at each speed."))
 	if (gas)

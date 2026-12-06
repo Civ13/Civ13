@@ -4,6 +4,16 @@
 quality is in [water-quality.md](water-quality.md) and pollution downstream in
 [river-foul.md](river-foul.md).
 
+## Running-water cue
+
+A station fed by running water beside it shows a small drop in its lower-right
+corner (`icons/obj/station_water.dmi`, `running_water`, drawn by
+`tests/sprites/create_station_water.py`). It marks a nearby source, not a pipe:
+a plumbed station shows its pipe instead. Every `station_water_feed()` check
+keeps the cue in step (use, pour, examine), and placing or moving a station and
+an aqueduct piece wetting or drying refresh the stations around it. A river
+stage change or a sink, tap or bath emptying shows on the next check.
+
 ## Station tanks
 
 Any `/obj/structure` can carry a tank by setting `water_capacity` (units it
@@ -60,7 +70,8 @@ take 10.
 ## Tests
 
 `tests/station_water/station_water_probe.dm` (native) and
-`tests/station_water/test_station_water.py` (source checks);
+`tests/station_water/washbasin_probe.dm` (native timed hand wash),
+and `tests/station_water/test_station_water.py` (source checks);
 `tests/craft_needs/test_craft_needs.py` covers the JSON key.
 
 ## Quench tub
@@ -79,4 +90,6 @@ A fired clay wash basin (3 clay at the wheel or by hand, set down from the
 hand) or a wooden washstand (6 soft wood, Hygiene) holds water like any
 station. On help intent, clicking it with a hand targeted washes the hands;
 any other target washes that part (`body_washing.dm`). Each wash takes 5.
+A hand wash only cleans if the tank or running feed still supplies water
+when the wash finishes.
 With water in it, it is "a place to wash" for home comfort.

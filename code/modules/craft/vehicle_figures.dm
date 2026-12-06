@@ -55,17 +55,41 @@
 /datum/vehicle_draught/proc/start_fuel()
 	return engine_start_fuel(engine_burn())
 
-// A vehicle's engine works at its idle share whatever gear it is in.
-/// Returns the fuel a second the running engine burns on the ground.
+// A vehicle's engine works at its idle share whatever gear it is in, and
+// only sips standing still; each tile driven costs its road burn
+// (vehicle_fuel.dm), four times as much on tracks.
+/// Returns the fuel a second the running engine burns on the ground, standing or driving, before the tiles driven.
 /datum/vehicle_draught/proc/running_burn()
 	return engine_fuel_per_second(engine_burn(), ENGINE_IDLE_POWER_SHARE)
+
+/// Returns TRUE when a track is drawn under any frame.
+/datum/vehicle_draught/proc/tracked()
+	for (var/key in cells)
+		var/list/C = cells[key]
+		if (C[2] == "K")
+			return TRUE
+	return FALSE
+
+/// Returns the fuel a tile driven on the ground costs, as the built vehicle's drive_fuel_per_tile().
+/datum/vehicle_draught/proc/tile_burn()
+	return engine_tile_fuel(engine_burn(), tracked() ? ENGINE_TRACKED_FUEL_FACTOR : 1)
+
+/// Returns the fuel a second it burns driving in top gear: idling plus the tiles a second.
+/datum/vehicle_draught/proc/drive_burn()
+	var/ground = top_interval()
+	return running_burn() + (ground > 0 ? tile_burn() * 10 / ground : 0)
+
+/// Returns the seconds a full tank keeps it driving in top gear.
+/datum/vehicle_draught/proc/drive_seconds()
+	var/burn = drive_burn()
+	return burn > 0 ? round(fuel_capacity() / burn) : 0
 
 /// Returns the fuel a second the plane burns in low flight or at cruise with pilot at the controls.
 /datum/vehicle_draught/proc/flight_burn(cruise = FALSE, mob/pilot = null)
 	if (!plane())
 		return 0
 	var/burn = engine_burn()
-	return aircraft_flight_burn(aircraft_airframe_thrift(burn), cruise, flight_fuel_node_scale(pilot), aircraft_load_scale(1)) + aircraft_running_burn(burn)
+	return aircraft_flight_burn(aircraft_airframe_thrift(burn), cruise, flight_fuel_node_scale(pilot), aircraft_load_scale(1), flight_interval(cruise)) + aircraft_running_burn(burn)
 
 /// Returns the seconds a full tank keeps the engine running on the ground.
 /datum/vehicle_draught/proc/run_seconds()
@@ -133,16 +157,16 @@
 	. += list(list("Starting", "[round(start_fuel(), 0.1)] units", "Of one fuel in the tank before the engine will start."))
 	var/ground = top_interval()
 	if (!plane())
-		. += list(list("Engine burns", "[round(running_burn() * 60, 0.1)] units a minute", "While it runs, in any gear."))
+		. += list(list("Engine burns", "[round(tile_burn() * FUEL_TILES_PER_100KM, 0.1)] units a 100 km", "A tile is a metre and a unit a litre, so 100 km is 100,000 tiles.[tracked() ? " Tracks burn four times what wheels do." : ""] Idling it sips [round(running_burn() * 3600, 0.01)] units an hour."))
 		if (capacity)
-			. += list(list("Full tank lasts", vehicle_figure_time(run_seconds()), "Of running."))
+			. += list(list("Full tank lasts", vehicle_figure_time(drive_seconds()), "Of driving in top gear, or [vehicle_figure_time(run_seconds())] idling."))
 		if (ground)
 			. += list(list("Top speed", "[vehicle_figure_speed(ground)] tiles a second", "In top gear with a normal load. A heavy load slows it."))
 			if (capacity)
-				. += list(list("Range", "[round(run_seconds() * 10 / ground, 10)] tiles", "At top speed on a full tank."))
+				. += list(list("Range", "[round(drive_seconds() * 10 / ground, 10)] tiles", "At top speed on a full tank."))
 	else
 		var/thrift = flight_fuel_node_scale(pilot) < 1 ? " Reckoned for your Aviation & Rocketry training." : ""
-		. += list(list("Burns in flight", "[round(flight_burn(FALSE, pilot) * 60)] low, [round(flight_burn(TRUE, pilot) * 60)] cruise a minute", "Units of fuel. Taxiing burns [round(running_burn() * 60, 0.1)]. A heavy load burns more.[thrift]"))
+		. += list(list("Burns in flight", "[round(flight_burn(FALSE, pilot) * 60, 0.01)] low, [round(flight_burn(TRUE, pilot) * 60, 0.01)] cruise a minute", "Units of fuel, a litre each. Taxiing burns [round(tile_burn() * FUEL_TILES_PER_100KM, 0.1)] units a 100 km. A heavy load burns more.[thrift]"))
 		if (capacity)
 			. += list(list("Flight time", "[vehicle_figure_time(flight_seconds(FALSE, pilot))] low, [vehicle_figure_time(flight_seconds(TRUE, pilot))] cruise", "On a full tank. The pilot is told the same at liftoff."))
 		var/list/rolls = takeoff_rolls()
@@ -180,7 +204,7 @@
 	if (start * 2 > capacity)
 		R.warning("Its [D.cc]cc [D.engine_name()] will not start on less than [round(start, 0.1)] units in the tank, over half of the [capacity] it holds. Draw a bigger tank.", at, "E")
 	if (!D.plane())
-		R.note("A full tank of [capacity] units runs its engine for about [vehicle_figure_time(D.run_seconds())].", at, "E")
+		R.note("A full tank of [capacity] units drives it for about [vehicle_figure_time(D.drive_seconds())] in top gear.", at, "E")
 		return
 	var/low = D.flight_seconds(FALSE)
 	if (low < VEHICLE_SHEET_SHORT_FLIGHT)

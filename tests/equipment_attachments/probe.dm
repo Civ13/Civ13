@@ -235,3 +235,29 @@ var/ea_runtime_error = FALSE
 	second.loc = baldric.hold
 	ea_check(!baldric.hold.can_be_inserted(third, TRUE), "the shoulder belt has two places")
 	ea_check(!baldric.hold.can_be_inserted(hammer_two, TRUE), "the shoulder belt does not carry tools")
+
+	// Removing the right pouch leaves the left one in place. Its replacement
+	// must use the vacant right side, not draw on top of the survivor.
+	var/mob/living/human/ea_probe/wearer = new(T)
+	var/obj/item/clothing/pouch_belt/paired_belt = new(wearer)
+	wearer.belt = paired_belt
+	wearer.hand = TRUE
+	var/obj/item/clothing/accessory/storage/belt_pouch/right_pouch = new(wearer)
+	var/obj/item/clothing/accessory/storage/belt_pouch/left_pouch = new(wearer)
+	wearer.l_hand = right_pouch
+	paired_belt.attackby(right_pouch, wearer)
+	wearer.l_hand = left_pouch
+	paired_belt.attackby(left_pouch, wearer)
+	var/image/right_before = right_pouch.get_mob_overlay()
+	var/image/left_before = left_pouch.get_mob_overlay()
+	ea_check(right_pouch.has_suit == paired_belt && left_pouch.has_suit == paired_belt && right_before.icon_state != left_before.icon_state, "the original pair draws on different hips")
+	paired_belt.remove_accessory(wearer, right_pouch)
+	ea_check(!right_pouch.has_suit && left_pouch.get_mob_overlay().icon_state == left_before.icon_state, "removing the right pouch leaves the left one unchanged")
+	var/obj/item/clothing/accessory/storage/belt_pouch/replacement = new(wearer)
+	if (wearer.get_active_hand() == right_pouch)
+		wearer.drop_item()
+	wearer.l_hand = replacement
+	paired_belt.attackby(replacement, wearer)
+	var/image/mob_appearance = replacement.get_mob_overlay()
+	var/image/item_appearance = replacement.get_inv_overlay()
+	ea_check(replacement.has_suit == paired_belt && mob_appearance.icon_state == right_before.icon_state && item_appearance.icon_state == replacement.icon_state, "a replacement uses the empty right side of the worn and inventory sprites")

@@ -1,6 +1,7 @@
-// Full-source probe: peep-holes, judas hatches, mail slots and pet doors
-// (door_features.dm). Each fits with a screwdriver from the side it serves,
-// and all of a door's features serve one side; the peep-hole looks out one
+// Full-source probe: peep-holes, judas hatches, mail slots, pet doors and door
+// chimes (door_features.dm), and the service bell (ambient_presets.dm). Each
+// fits with a screwdriver from the side it serves, and all of a door's
+// features serve one side; the peep-hole looks out one
 // way; an open hatch lets both sides see through the shut door; post goes
 // through to the slot's side; small animals pass a shut door with a pet door
 // unless it is locked, people never; a screwdriver takes them off again.
@@ -216,6 +217,36 @@ var/door_features_runtime = null
 	door_features_assert(D.remove_door_feature(1, driver, inside) && !D.door_has_feature(1), "peephole_removed")
 	door_features_assert(locate(/obj/item/door_feature/peephole) in list(inside.l_hand, inside.r_hand), "peephole_returned")
 
+	// A door chime jingles each time the door opens, at most once a cooldown.
+	var/obj/item/door_feature/door_chime/chime = new
+	door_features_hands(inside, chime, driver)
+	D.attackby(chime, inside)
+	door_features_assert(D.door_has_feature(16) && QDELETED(chime), "chime_fitted")
+	door_features_assert("door_chime" in D.door_feature_overlay_states(), "chime_overlay")
+	door_features_open(D)
+	door_features_assert(D.state && D.next_door_chime > world.time, "chime_rings_on_open")
+	door_features_assert(!D.door_chime_ring(), "chime_cooldown")
+	D.Close()
+	sleep(12)
+
+	// A service bell on the floor rings for an empty hand and comes up on grab intent.
+	var/obj/item/weapon/service_bell/bell = new(locate(6, 6, 1))
+	door_features_hands(inside, null, null)
+	bell.attack_hand(inside)
+	door_features_assert(isturf(bell.loc) && bell.next_ring > world.time, "service_bell_rings")
+	var/rang_until = bell.next_ring
+	bell.attack_hand(inside)
+	door_features_assert(isturf(bell.loc) && bell.next_ring == rang_until, "service_bell_cooldown")
+	inside.a_intent = I_GRAB
+	bell.attack_hand(inside)
+	inside.a_intent = I_HELP
+	door_features_assert(bell.loc == inside, "service_bell_picked_up")
+	sleep(21)
+	door_features_assert(bell.ring(inside) && !ambient_room_name(get_turf(inside)), "service_bell_rings_in_hand")
+	var/mob/living/human/far = door_features_actor(1, 1, "Far")
+	door_features_assert(!bell.ring(far), "service_bell_needs_reach")
+	qdel(far)
+
 	// Windows refuse them.
 	var/obj/structure/window_frame/frame = new(locate(9, 9, 1))
 	new /turf/wall(locate(9, 10, 1))
@@ -230,7 +261,7 @@ var/door_features_runtime = null
 
 	// Taking the door down returns its features.
 	D.door_feature_parts_returned(get_turf(D))
-	door_features_assert(!D.door_features && (locate(/obj/item/door_feature/mail_slot) in get_turf(D)) && (locate(/obj/item/door_feature/pet_door) in get_turf(D)), "parts_returned")
+	door_features_assert(!D.door_features && (locate(/obj/item/door_feature/mail_slot) in get_turf(D)) && (locate(/obj/item/door_feature/pet_door) in get_turf(D)) && (locate(/obj/item/door_feature/door_chime) in get_turf(D)), "parts_returned")
 
 /world/New()
 	OpenPort("none")

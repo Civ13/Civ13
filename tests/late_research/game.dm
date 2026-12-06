@@ -489,7 +489,57 @@ var/late_wait_result = TRUE
 	plane.driver = flyer
 	late_check(demonstration_driven_by(plane, flyer) && flyer.carried_writing_pen() == pocket && !flyer.held_writing_pen(), "the pilot at the controls with a pen in a pocket can keep the trial's log")
 	plane.driver = null
-	late_check(!demonstration_driven_by(plane, flyer), "off the controls, the pen must be in hand again")
+	late_check(!demonstration_driven_by(plane, flyer) && !demonstration_log_keeper(flyer), "off the controls, the pen must be in hand again")
+	// After a reload the driver record can be empty while the pilot still sits at the controls.
+	var/obj/structure/bed/chair/drivers/aircraft/loose/cockpit = new(locate(6,2,1))
+	cockpit.axis = plane
+	cockpit.buckled_mob = flyer
+	flyer.buckled = cockpit
+	late_check(demonstration_driven_by(plane, flyer) && demonstration_log_keeper(flyer), "a pilot buckled into the plane's seat keeps the log without a driver record")
+	flyer.buckled = null
+	cockpit.buckled_mob = null
+	var/obj/structure/vehicleparts/frame/car/aircraft/section/stick_frame = new(locate(6,2,1))
+	stick_frame.axis = plane
+	cockpit.wheel.control = stick_frame
+	cockpit.wheel.loc = flyer
+	flyer.r_hand = cockpit.wheel
+	late_check(demonstration_driven_by(plane, flyer), "a pilot holding the plane's controls keeps the log too")
+	flyer.r_hand = null
+	cockpit.wheel.loc = cockpit
+	late_check(!demonstration_driven_by(plane, flyer), "out of the seat and off the controls, no log")
+	qdel(stick_frame)
+	qdel(cockpit)
+	// Why a flight recording stops, in so many words.
+	var/obj/item/weapon/paper/log_sheet = new(flyer)
+	flyer.l_hand = log_sheet
+	W.broken = FALSE
+	plane.flight_state = AIRCRAFT_LOW
+	late_check(isnull(demonstration_stop_reason(flyer, log_sheet, "powered_flight", plane)), "a fueled plane in the air with the log in hand keeps the notes going")
+	flyer.loc = locate(1,8,1)
+	var/obj/structure/vehicleparts/frame/car/aircraft/section/tail = new(locate(3,6,1))
+	plane.components += tail
+	late_check(demonstration_distance(flyer, plane) == 2 && isnull(demonstration_stop_reason(flyer, log_sheet, "powered_flight", plane)), "distance counts to the nearest part of the plane, not its controls")
+	plane.components -= tail
+	qdel(tail)
+	late_check(findtext(demonstration_stop_reason(flyer, log_sheet, "powered_flight", plane), "too far"), "far from every part of the plane, the notes stop")
+	flyer.loc = locate(6,2,1)
+	motor.on = FALSE
+	late_check(findtext(demonstration_stop_reason(flyer, log_sheet, "powered_flight", plane), "engine has stopped"), "a stopped engine is named as the reason")
+	motor.on = TRUE
+	tank.reagents.clear_reagents()
+	late_check(findtext(demonstration_stop_reason(flyer, log_sheet, "powered_flight", plane), "run dry"), "a dry tank is named as the reason")
+	late_check(demonstration_flight_fuel_refusal(plane, 60), "a plane with no fuel for the minute and the landing is refused before recording")
+	tank.reagents.add_reagent("gasoline", 120)
+	motor.currentpower = 0
+	late_check(isnull(demonstration_flight_fuel_refusal(plane, 60)), "with fuel for the minute and the landing the recording may start")
+	flyer.l_hand = null
+	late_check(findtext(demonstration_stop_reason(flyer, log_sheet, "powered_flight", plane), "no longer hold"), "letting go of the log stops the notes")
+	plane.demo_recording_until = 0
+	demonstration_trial_step("powered_flight", plane, list())
+	late_check(plane.demo_recording_until > world.time, "a plane being recorded holds back from flying on over the edge of the land")
+	plane.demo_recording_until = 0
+	plane.flight_state = AIRCRAFT_GROUND
+	qdel(log_sheet)
 	qdel(pocket)
 	qdel(flyer)
 	// The experimental plane is one machine: parts hand their use left to the controls.

@@ -497,7 +497,7 @@ var/global/list/air_hull_crafts = list()
 		for (var/obj/structure/airship_gas_cell/G in T)
 			. += G.lift()
 
-/// Returns the airship's load: deck weight plus the living mobs aboard.
+/// Returns the airship's load: deck weight, the living mobs aboard and what she carries.
 /datum/craft_body/built/air/proc/load()
 	. = 0
 	for (var/turf/T in cells())
@@ -507,6 +507,31 @@ var/global/list/air_hull_crafts = list()
 		for (var/mob/living/L in T)
 			if (L.loc == T)
 				.++
+		for (var/obj/O in T)
+			if (O.loc == T)
+				. += O.air_load()
+
+// What a thing aboard weighs against her lift, a person being 1: engines by
+// their size, tanks with their fuel, crates with what is in them, bombs in
+// their hatch and anything left lying on her deck (vehicle_weights.dm). Her
+// own decks, gas cells and helm are counted as her deck.
+/// Returns what this object weighs against an airship's lift.
+/obj/proc/air_load()
+	return 0
+
+/obj/item/air_load()
+	return vehicle_weight_air_load(vehicle_carried_weight())
+
+/obj/structure/engine/internal/air_load()
+	return vehicle_weight_air_load(vehicle_carried_weight())
+
+/obj/structure/closet/air_load()
+	return vehicle_weight_air_load(vehicle_carried_weight())
+
+/obj/structure/airship_bomb_hatch/air_load()
+	. = vehicle_weight_air_load(vehicle_carried_weight())
+	for (var/obj/item/I in src)
+		. += I.air_load()
 
 /// Returns a refusal message if the gas cells cannot lift the load, otherwise null.
 /datum/craft_body/built/air/proc/lift_refusal()

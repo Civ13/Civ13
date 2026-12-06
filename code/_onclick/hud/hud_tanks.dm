@@ -166,6 +166,13 @@
 	lay(list("needle_[round(clamp(share, 0, 1) * TANK_HUD_NEEDLES, 1)]"))
 	figure("[round(share * 100)]%")
 
+// Clicking the dial reads the gauge out (vehicle_fuel_gauge.dm).
+/obj/screen/tank/fuel/Click()
+	var/list/S = tank_crew_station(parentmob)
+	var/obj/structure/vehicleparts/axis/A = S ? S[2] : null
+	if (A && !QDELETED(A))
+		A.fuel_report(parentmob)
+
 /obj/screen/tank/hull
 	name = "hull and tracks"
 	icon_state = "hull"

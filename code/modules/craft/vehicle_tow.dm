@@ -196,6 +196,13 @@
 		current_weight += tow_out.towed.get_weight()
 		. = current_weight
 
+// What the vehicle on its tow line weighed at the last weighing (get_weight()).
+/// Returns the weight of the vehicle this one tows, or 0.
+/obj/structure/vehicleparts/axis/proc/towed_weight()
+	if (tow_out && tow_out.towed && !QDELETED(tow_out.towed))
+		return tow_out.towed.current_weight
+	return 0
+
 /obj/structure/vehicleparts/axis/Destroy()
 	if (tow_out)
 		tow_out.part("The tow line falls slack.")

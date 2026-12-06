@@ -204,10 +204,14 @@
 	ui_interact(user)
 
 /obj/item/weapon/gun/projectile/dartgun/ui_actions(ui_key)
+	if (ui_key != "main")
+		return ..()
 	return list("mix", "stop_mix", "eject", "eject_cart")
 
 // Mixing control: each inserted container with its contents, and the dart cartridge.
 /obj/item/weapon/gun/projectile/dartgun/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
+	if (ui_key != "main")
+		return ..()
 	var/list/items = list()
 	var/i = 1
 	for (var/obj/item/weapon/reagent_containers/B in beakers)

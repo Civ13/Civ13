@@ -198,6 +198,28 @@ var paths = new HostPaths("C:/g.json", "C:/store");
     Check(loop2.History.ContainsKey(("group", "P17")), "ok:false diagnose is P17");
 }
 
+{   // a no-fix escalation (T9) clears by itself once gone for the cool-down; one after a failed fix stays until ack
+    var dir = NewDir(); var clock = new FakeClock(t0); var runner = new FakeRunner();
+    var diag = Diag(Fd("T9", "escalate", "europe"), Fd("L2", region: "asia"));
+    runner.On = (s, a) => a.Contains("diagnose") ? new HostReply(0, J(diag), "", false) : new HostReply(1, J("{\"ok\":false,\"healed\":false,\"refused\":\"holder alive\"}"), "", false);
+    var loop = new ReconcileLoop(runner, clock, dir, paths);
+    for (var i = 0; i < 40; i++) { await loop.Tick(default); clock.Now += TimeSpan.FromSeconds(30); }
+    var esc = StateFile.Read(dir)!.Escalations;
+    Check(esc.Any(e => e.Id == "T9") && esc.Any(e => e.Id == "L2"), "T9 and failed L2 escalate");
+    diag = Diag();
+    await loop.Tick(default);
+    clock.Now += TimeSpan.FromMinutes(5); await loop.Tick(default);
+    Check(StateFile.Read(dir)!.Escalations.Any(e => e.Id == "T9"), "T9 kept inside the cool-down");
+    clock.Now += TimeSpan.FromMinutes(6); await loop.Tick(default);
+    esc = StateFile.Read(dir)!.Escalations;
+    Check(!esc.Any(e => e.Id == "T9") && !loop.History.ContainsKey(("europe", "T9")), "T9 cleared after the cool-down with no action");
+    Check(esc.Any(e => e.Id == "L2"), "L2 after failed heals still waits for an ack");
+    Check(File.ReadAllText(ManagerFiles.Journal(dir)).Contains("\"decision\":\"cleared\""), "auto-clear journaled");
+    diag = Diag(Fd("T9", "escalate", "europe"));
+    clock.Now += TimeSpan.FromMinutes(1); await loop.Tick(default);
+    Check(StateFile.Read(dir)!.Escalations.Any(e => e.Id == "T9" && e.Since == clock.Now), "T9 coming back is a new escalation");
+}
+
 {   // flapping through the loop: healed 3 times, comes back within 10 min => escalate
     var dir = NewDir(); var runner = new FakeRunner(); var clock = new FakeClock(t0);
     var present = true;

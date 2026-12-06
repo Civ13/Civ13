@@ -76,6 +76,38 @@ var/list/vehicle_offset_probe_receipt = list()
 	if (!ok)
 		throw EXCEPTION(label)
 
+// A plane in one piece: her frames fill their rectangle once each, her
+// controls stand on her front left section and her engine, its tank and her
+// pilot are on her frames. Returns null, or what is out of place.
+/proc/vehicle_offset_probe_plane_whole(obj/structure/vehicleparts/axis/aircraft/P, mob/pilot)
+	var/list/frames = P.frames()
+	var/minx = 1000
+	var/miny = 1000
+	var/maxx = 0
+	var/maxy = 0
+	var/list/tiles = list()
+	for (var/obj/structure/vehicleparts/frame/F in frames)
+		var/turf/T = get_turf(F)
+		if (!T || tiles[T])
+			return "frame [F] doubled up or off the map"
+		tiles[T] = TRUE
+		minx = min(minx, T.x)
+		miny = min(miny, T.y)
+		maxx = max(maxx, T.x)
+		maxy = max(maxy, T.y)
+		if (T.z != P.flight_z())
+			return "frame [F] on level [T.z], controls on [P.flight_z()]"
+	if ((maxx - minx + 1) * (maxy - miny + 1) != frames.len)
+		return "frames spread over [maxx - minx + 1]x[maxy - miny + 1] for [frames.len]"
+	if (!P.check_corners() || get_turf(P) != get_turf(P.corners[2]))
+		var/obj/structure/vehicleparts/frame/FL = P.corners[2]
+		return "controls off her front left section: controls [P.x],[P.y] step [P.step_x],[P.step_y] loc [P.loc.type]; front left [FL ? "[FL.x],[FL.y] step [FL.step_x],[FL.step_y]" : "none"]; carried [P.offset_mover ? (P in P.offset_mover.carried) : -1] in transporting [(P in P.transporting)]"
+	if (!tiles[get_turf(P.engine)] || !P.engine.fueltank || !tiles[get_turf(P.engine.fueltank)])
+		return "engine or tank off her frames"
+	if (pilot && !tiles[get_turf(pilot)])
+		return "pilot off her frames"
+	return null
+
 // Absolute pixel position of A's lower-left corner.
 /proc/vehicle_offset_probe_px(atom/movable/A)
 	return list(A.x * 32 + A.step_x, A.y * 32 + A.step_y)
@@ -696,8 +728,17 @@ var/list/vehicle_offset_probe_receipt = list()
 	for (var/x = 44 to 47)
 		for (var/y = 1 to 39)
 			new /obj/covers/roads/modern/runway(locate(x, y, 1))
+	// The open air drops what nothing holds: the checks below mean something.
+	var/obj/item/stack/rods/sky_drop = new(locate(60, 40, 2))
+	sky_drop.forceMove(locate(59, 40, 2))
+	vehicle_offset_probe_assert(sky_drop.z == 1, "air_open_air_drops_loose_things ([multiz_level_below(2)], [sky_drop.z])")
+	qdel(sky_drop)
 	var/obj/structure/vehicleparts/axis/aircraft/P = build_light_plane(locate(44, 34, 1))
 	vehicle_offset_probe_assert(istype(P) && P.dir == SOUTH && P.offset_drive, "air_plane_built ([P ? P.dir : 0])")
+	// A hand-built plane's controls stand on her front left section's tile
+	// (vehicle_assembly.dm), not inside it as a hangar-built one's do.
+	P.forceMove(get_turf(P))
+	vehicle_offset_probe_assert(isturf(P.loc), "air_plane_controls_on_the_tile_as_hand_built")
 	var/obj/structure/engine/internal/PE = P.engine
 	PE.fueltank.reagents.add_reagent(PE.fuels[1], 100, safety = TRUE)
 	PE.on = TRUE
@@ -715,6 +756,9 @@ var/list/vehicle_offset_probe_receipt = list()
 	P.currentspeed = 1
 	P.vehicle_m_delay = P.get_speed()
 	vehicle_offset_probe_assert(P.vehicle_offset_drives() && P.vehicle_offset_tile_time() == P.aircraft_step_delay(), "air_taxi_drives_at_her_pace ([P.vehicle_offset_drives()] [isturf(P.loc)] [P.transforming_vehicle] [P.tow_out] [P.tow_in] [P.vehicle_offset_tile_time()] [P.aircraft_step_delay()])")
+	var/standing_weight = P.get_weight()
+	var/mid_steps = 0
+	var/mid_weight = 0
 	var/taxi_from = vehicle_offset_probe_px(nose)[2]
 	var/taxi_expected = 0
 	for (var/i = 1 to 30)
@@ -727,6 +771,11 @@ var/list/vehicle_offset_probe_receipt = list()
 				same = FALSE
 		vehicle_offset_probe_assert(same && P.movement_processes == 1 && flyer.step_y == nose.step_y && (flyer in P.offset_mover.carried), "air_taxi_[i]_together")
 		vehicle_offset_probe_assert(vehicle_offset_probe_centred(nose), "air_taxi_[i]_filed")
+		if (nose.step_y)
+			mid_steps++
+			mid_weight = max(mid_weight, P.get_weight())
+	// Mid-step her frames overlap the next tiles; each part still counts once.
+	vehicle_offset_probe_assert(mid_steps && mid_weight == standing_weight, "air_weighs_the_same_mid_step ([mid_weight] against [standing_weight], [mid_steps] mid-step ticks)")
 	var/taxied = taxi_from - vehicle_offset_probe_px(nose)[2]
 	vehicle_offset_probe_assert(taxied > 32 && abs(taxied - taxi_expected) <= 1.5 && !P.airborne(), "air_taxis_by_pixels ([taxied] of [taxi_expected])")
 	vehicle_offset_probe_assert(P.offset_mover.crossings >= 1 && !P.runway_roll, "air_slow_taxi_builds_no_roll ([P.offset_mover.crossings], [P.runway_roll])")
@@ -751,6 +800,12 @@ var/list/vehicle_offset_probe_receipt = list()
 	vehicle_offset_probe_assert(P.airborne() && max_roll >= P.takeoff_roll - 1, "air_takes_off_after_her_roll ([rolled_ticks] ticks, roll [max_roll] of [P.takeoff_roll])")
 	vehicle_offset_probe_assert(up_square && flyer.z == 2 && !flyer.step_y && !P.offset_mover.carried.len, "air_lift_off_squares_her ([nose.step_y], [flyer.z])")
 	// In the air she flies by pixels at her flight pace, crew aboard.
+	// A hand-built plane lists her engine and tank before some of her frames:
+	// carry her parts in that order so a part steps out ahead of its frame.
+	P.components -= plane_frames
+	P.components += plane_frames
+	var/obj/structure/vehicleparts/frame/nose_engine_frame = locate(/obj/structure/vehicleparts/frame) in get_turf(PE)
+	vehicle_offset_probe_assert(nose_engine_frame && get_turf(PE.fueltank) == get_turf(PE), "air_engine_and_tank_on_the_nose")
 	var/fly_from = vehicle_offset_probe_px(nose)[2]
 	var/fly_expected = 0
 	for (var/i = 1 to 20)
@@ -762,9 +817,35 @@ var/list/vehicle_offset_probe_receipt = list()
 			if (F.step_y != nose.step_y || F.step_x)
 				same = FALSE
 		vehicle_offset_probe_assert(same && P.airborne() && flyer.step_y == nose.step_y && (flyer in P.offset_mover.carried), "air_flight_[i]_together")
+		// Her engine and its tank keep their places on her nose, tick by tick.
+		var/obj/tank = PE.fueltank
+		vehicle_offset_probe_assert(PE.loc == nose_engine_frame.loc && tank.loc == nose_engine_frame.loc && PE.step_y == nose.step_y && tank.step_y == nose.step_y, "air_flight_[i]_engine_and_tank_in_place ([PE.x - nose_engine_frame.x],[PE.y - nose_engine_frame.y] [tank.x - nose_engine_frame.x],[tank.y - nose_engine_frame.y] [PE.step_y]/[tank.step_y]/[nose.step_y])")
 	var/flown = fly_from - vehicle_offset_probe_px(nose)[2]
 	vehicle_offset_probe_assert(flown > 32 && abs(flown - fly_expected) <= 2 && flyer.z == 2, "air_flies_by_pixels ([flown] of [fly_expected])")
 	vehicle_offset_probe_receipt["plane_flight_px_in_20_ticks"] = flown
+	// She banks round on whole tiles mid-flight and flies on in one piece.
+	for (var/turn_way in list("left", "right"))
+		var/newdir = turn_way == "left" ? TURN_LEFT(P.dir) : TURN_RIGHT(P.dir)
+		var/turned = P.do_matrix(P.dir, newdir, turn_way)
+		var/broken = vehicle_offset_probe_plane_whole(P, flyer)
+		vehicle_offset_probe_assert(turned && P.dir == newdir && !broken && P.airborne(), "air_banks_[turn_way]_in_one_piece ([turned] [broken])")
+		for (var/i = 1 to 12)
+			P.movement_processes = 0
+			P.movementloop()
+		P.vehicle_offset_square()
+		broken = vehicle_offset_probe_plane_whole(P, flyer)
+		vehicle_offset_probe_assert(!broken && P.airborne(), "air_flies_on_after_banking_[turn_way] ([broken])")
+	// Every part keeps to the open-air level through each tile step: none is
+	// dropped by the sky it steps onto before the frame under it arrives.
+	var/aloft_whole = P.flight_z() == 2 && PE.z == 2 && PE.fueltank.z == 2 && flyer.z == 2
+	for (var/obj/structure/vehicleparts/frame/F in plane_frames)
+		if (F.z != 2 || !(F in P.components))
+			aloft_whole = FALSE
+	var/left_marked = 0
+	for (var/turf/T in block(locate(41, 1, 2), locate(60, 40, 2)))
+		if (T.vehicle_transforming)
+			left_marked++
+	vehicle_offset_probe_assert(aloft_whole && !left_marked, "air_flight_keeps_every_part_aloft ([P.flight_z()],[PE.z],[PE.fueltank.z],[flyer.z],[left_marked])")
 	// At the edge of the world the step is refused: she holds course, square, still flying.
 	var/held_delay = 0
 	for (var/i = 1 to 600)
@@ -776,8 +857,100 @@ var/list/vehicle_offset_probe_receipt = list()
 		P.movement_processes = 0
 		held_delay = P.vehicle_offset_tick()
 	vehicle_offset_probe_assert(P.edge_blocked && P.moving && P.airborne() && nose.y == 1 && !nose.step_y && held_delay == P.aircraft_step_delay(), "air_edge_holds_course_square ([nose.y],[nose.step_y],[held_delay])")
+	// Held at the edge she stays in one piece, then turns back and flies off it.
+	for (var/i = 1 to 30)
+		P.movement_processes = 0
+		P.movementloop()
+	var/edge_broken = vehicle_offset_probe_plane_whole(P, flyer)
+	vehicle_offset_probe_assert(!edge_broken && P.airborne(), "air_held_at_the_edge_in_one_piece ([edge_broken])")
+	for (var/turn_back = 1 to 2)
+		var/back_turned = P.do_matrix(P.dir, TURN_LEFT(P.dir), "left")
+		edge_broken = vehicle_offset_probe_plane_whole(P, flyer)
+		vehicle_offset_probe_assert(back_turned && !edge_broken, "air_turns_back_at_the_edge_[turn_back] ([back_turned] [edge_broken])")
+		for (var/i = 1 to 12)
+			P.movement_processes = 0
+			P.movementloop()
+		P.vehicle_offset_square()
+		edge_broken = vehicle_offset_probe_plane_whole(P, flyer)
+		vehicle_offset_probe_assert(!edge_broken && P.airborne(), "air_flies_off_the_edge_[turn_back] ([edge_broken]) dir [P.dir] at [P.corners[2] ? "[P.corners[2].x],[P.corners[2].y]" : "?"]")
+	// The black ring wall round a bounded flight level is an edge too: flying
+	// into it she holds square and whole, as at the end of the map.
+	for (var/x = 41 to 60)
+		new /turf/wall/indestructable/black(locate(x, 40, 2))
+	if (P.dir != NORTH)
+		P.do_matrix(P.dir, TURN_LEFT(P.dir), "left")
+	P.edge_blocked = FALSE
+	for (var/i = 1 to 900)
+		if (P.edge_blocked)
+			break
+		P.movement_processes = 0
+		P.movementloop()
+	for (var/i = 1 to 30)
+		P.movement_processes = 0
+		P.movementloop()
+	var/wall_broken = vehicle_offset_probe_plane_whole(P, flyer)
+	var/wall_offset = 0
+	for (var/obj/structure/vehicleparts/frame/F in P.frames())
+		wall_offset = max(wall_offset, abs(F.step_x) + abs(F.step_y))
+	vehicle_offset_probe_assert(P.dir == NORTH && P.edge_blocked && !wall_broken && !wall_offset && P.airborne(), "air_held_at_the_black_wall_in_one_piece ([P.dir] [P.edge_blocked] [wall_broken] [wall_offset])")
 	P.movement_processes = 0
 	P.moving = FALSE
+
+	// A hand-built 3x3 plane (aircraft_assembly.dm), as players build them for
+	// Powered Flight: her controls stand on her front left section's tile with
+	// the fuel tank, she takes off, banks round three times and flies along the
+	// black wall, in one piece the whole way.
+	for (var/x = 44 to 46)
+		for (var/y = 30 to 32)
+			new /obj/structure/vehicleparts/frame/car/aircraft/section(locate(x, y, 1))
+	new /obj/structure/engine/internal/gasoline/premade/v6/aircraft(locate(45, 30, 1))
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small/HT = new(locate(46, 30, 1))
+	for (var/list/HC in list(list(44, 30), list(46, 30), list(44, 32), list(46, 32)))
+		new /obj/structure/vehicleparts/movement(locate(HC[1], HC[2], 1))
+	new /obj/structure/bed/chair/drivers/aircraft/loose(locate(45, 31, 1))
+	var/obj/structure/vehicleparts/axis/aircraft/airframe/HP = new(locate(46, 32, 1))
+	var/assembled = HP.assemble(SOUTH)
+	vehicle_offset_probe_assert(isnull(assembled) && HP.hand_built && HP.frames().len == 9 && isturf(HP.loc), "hand_plane_assembled ([assembled])")
+	var/obj/structure/engine/internal/HE = HP.engine
+	HT.reagents.add_reagent(HE.fuels[1], 100, safety = TRUE)
+	HP.engine.on = TRUE
+	var/mob/living/human/vehicle_offset_probe_rider/hand_pilot = new(locate(45, 31, 1))
+	var/hand_broken = vehicle_offset_probe_plane_whole(HP, hand_pilot)
+	vehicle_offset_probe_assert(!hand_broken && HP.engine.fueltank == HT, "hand_plane_whole_on_the_runway ([hand_broken])")
+	HP.moving = TRUE
+	HP.currentspeed = HP.speeds
+	HP.vehicle_m_delay = HP.get_speed()
+	for (var/i = 1 to 900)
+		HP.movement_processes = 0
+		HP.movementloop()
+		if (HP.airborne())
+			break
+	hand_broken = vehicle_offset_probe_plane_whole(HP, hand_pilot)
+	vehicle_offset_probe_assert(HP.airborne() && !hand_broken, "hand_plane_takes_off_whole ([HP.airborne()] [hand_broken])")
+	var/logged_before = HP.lone_move_logged
+	for (var/leg = 1 to 4)
+		for (var/i = 1 to 40)
+			HP.movement_processes = 0
+			HP.movementloop()
+		HP.vehicle_offset_square()
+		hand_broken = vehicle_offset_probe_plane_whole(HP, hand_pilot)
+		vehicle_offset_probe_assert(!hand_broken && HP.airborne(), "hand_plane_leg_[leg]_whole ([hand_broken]) dir [HP.dir] at [HP.x],[HP.y]")
+		if (leg < 4)
+			var/hand_heading = TURN_LEFT(HP.dir)
+			// The fixture's clock stands at 0: let the column turn now.
+			HP.wheel.lastdirchange = world.time - 1
+			var/hand_turned = HP.wheel.turndir(null, "left")
+			hand_broken = vehicle_offset_probe_plane_whole(HP, hand_pilot)
+			vehicle_offset_probe_assert(hand_turned && HP.dir == hand_heading && !hand_broken, "hand_plane_turn_[leg]_whole ([hand_turned] [hand_broken]) dir [HP.dir]")
+	// Her own moves never count as a part moving on its own; a section shoved
+	// off her alone in flight is logged (aircraft_integrity.dm).
+	vehicle_offset_probe_assert(HP.lone_move_logged == logged_before, "hand_plane_flight_logs_no_lone_move ([HP.lone_move_logged] [logged_before])")
+	var/obj/structure/vehicleparts/frame/stray = HP.corners[4]
+	var/turf/stray_from = get_turf(stray)
+	stray.forceMove(get_step(stray_from, EAST))
+	vehicle_offset_probe_assert(HP.lone_move_logged == world.time, "hand_plane_lone_section_move_is_logged ([HP.lone_move_logged])")
+	stray.forceMove(stray_from)
+	HP.moving = FALSE
 
 	// A pedal airship aloft pedals along by pixels; sinking to the ground squares it first.
 	var/obj/structure/vehicle/bicycle/airship/blimp = new(locate(52, 10, 2))

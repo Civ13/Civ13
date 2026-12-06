@@ -103,6 +103,7 @@ try {
         LocalTranslatorTests.Run(root);
         StartMenuShortcutTests.Run(root);
         await ManagerWiringTests.Run(root);
+        await WebPanelTests.Run(root);
         return 0;
     }
     if (args.SequenceEqual(new[] { "--presence-only" })) {
@@ -141,6 +142,7 @@ try {
     assertions += LocalHelpTests.Run(root);
     assertions += LocalTranslatorTests.Run(root);
     assertions += StartMenuShortcutTests.Run(root);
+    assertions += await WebPanelTests.Run(root);
     assertions += await ManagerWiringTests.Run(root);
     assertions += DiscordPresenceTests.Run(root);
     assertions += await DiscordSignInTests.Run(root);

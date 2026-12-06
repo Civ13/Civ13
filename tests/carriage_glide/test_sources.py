@@ -138,6 +138,10 @@ class Sources(unittest.TestCase):
         # (the earlier frozen projection with the carriage block cut off).
         self.assertNotIn('/obj/structure/vehicle/carriage',self.s.split('// Appearance-only leases.')[0])
         s=self.s.split('// Appearance-only leases.')[0].removesuffix('\n\n')
+        # Project out the tile fuel hook (modular_vehicles/vehicle_fuel.dm).
+        fuel_hook = '\t\t\t// Each tile ridden costs fuel (vehicle_fuel.dm).\n\t\t\tburn_drive_fuel()\n'
+        self.assertEqual(s.count(fuel_hook), 1)
+        s = s.replace(fuel_hook, '')
         # Project out the vehicle upkeep hooks (craft/vehicle_upkeep.dm).
         upkeep_hooks = (
             '\t// Wheels, chains, frames, tanks and harness (craft/vehicle_upkeep.dm).\n\tif (upkeep_attackby(W, user))\n\t\treturn TRUE\n',

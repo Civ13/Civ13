@@ -80,6 +80,7 @@
 /// Records smithing work by H on the finished piece made.
 /obj/structure/anvil/proc/finish_forged_piece(obj/item/made, mob/user, mob/living/human/H, material_name)
 	note_craftsman_head_work(H, made, "forge-head", 1)
+	apply_maker_quality(H, made) // crafting_quality.dm: before quenching, which keeps the smith's factor
 
 // Poured mold metal pays anvil_mold_cost(); the menu, wait and payment mirror forge_stack_recipe.
 /// Forges a mold recipe in category using the mold ML for H.
@@ -457,6 +458,7 @@
 	if (!H.orc && (istype(P, /obj/item/stack/material/iron) || istype(P, /obj/item/stack/material/steel) || istype(P, /obj/item/stack/material/bronze)))
 		optlist += "parts"
 		optlist += "tool heads"
+		optlist += "armour parts"
 	// Only iron and steel have flintlock parts; the options proc says so for the rest.
 	if (blackpowder_part_options(P, H).len > 1)
 		optlist += "flintlock parts"

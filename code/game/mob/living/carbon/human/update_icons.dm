@@ -1661,7 +1661,8 @@ var/global/list/human_face_icon_cache = list()
 /mob/living/human/proc/grooming_body_sheet()
 	var/list/dirs = grooming_sheet_dirs()
 	var/icon/sheet = grooming_blank_sheet(32 * dirs.len, 64)
-	var/list/over_layers = list(EARS_LAYER, BANDAGES_LAYER, SHOULDER_LAYER)
+	// A worn pack is drawn over the hair in game (update_inv_back raises it).
+	var/list/over_layers = list(BACK_LAYER, EARS_LAYER, BANDAGES_LAYER, SHOULDER_LAYER)
 	for (var/d = 1 to dirs.len)
 		var/x = (d - 1) * 32 + 1
 		if (stand_icon)
@@ -1670,10 +1671,10 @@ var/global/list/human_face_icon_cache = list()
 			var/image/I = overlays_standing[layer]
 			if (!istype(I))
 				continue
-			if (layer < HAIR_LAYER)
-				sheet.Blend(getFlatIcon(I, dirs[d], always_use_defdir = TRUE), ICON_OVERLAY, x, 33)
-			else if (layer in over_layers)
+			if (layer in over_layers)
 				sheet.Blend(getFlatIcon(I, dirs[d], always_use_defdir = TRUE), ICON_OVERLAY, x, 1)
+			else if (layer < HAIR_LAYER)
+				sheet.Blend(getFlatIcon(I, dirs[d], always_use_defdir = TRUE), ICON_OVERLAY, x, 33)
 	return sheet
 
 

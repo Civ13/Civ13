@@ -114,7 +114,7 @@ Concrete floors, roofs, pillars and bridge spans are built from **concrete block
 
 | | Station | Cost | You need to know |
 | --- | --- | --- | --- |
-| <img src="../images/Cement_mixer.png"> | **Cement mixer** | 8 iron | Reinforced Concrete |
+| <img src="../images/Cement_mixer.png"> | **Cement mixer** | 8 iron, a gear set and a shaft | Reinforced Concrete |
 
 1. Use **quicklime**, **sand** and **stone blocks** on the mixer to load its drum. It holds 20 of each. Quicklime comes from a [lime kiln](Guide_to_Pottery_and_Lime.md#lime-kiln).
 2. Crank the mixer with an **empty hand**. Every 4 seconds it uses 1 quicklime, 2 sand and 2 stone and tips out <img src="../images/Concrete_blocks.png"> **4 concrete blocks** beside it. It keeps turning until the drum runs short or you step away.
@@ -1141,8 +1141,8 @@ A lift carries you, and whatever stands on the platform with you, up and down a 
 | <img src="../images/Wooden_lift.png"> | **Wooden lift** | 12 wood | Imperial Architecture |
 | <img src="../images/Lift_bell.png"> | **Lift bell** | 2 wood | Imperial Architecture |
 | <img src="../images/Lift_car.png"> | **Lift car** | 12 iron | Steam Power |
-| <img src="../images/Steam_lift_engine.png"> | **Steam lift engine** | 15 iron | Steam Power |
-| <img src="../images/Electric_lift_motor.png"> | **Electric lift motor** | 10 steel | Electricity |
+| <img src="../images/Steam_lift_engine.png"> | **Steam lift engine** | 15 iron, a gear set, a shaft and 2 bushings | Steam Power |
+| <img src="../images/Electric_lift_motor.png"> | **Electric lift motor** | 10 steel, a gear set, a shaft and 2 bushings | Electricity |
 | <img src="../images/Lift_call_button.png"> | **Lift call button** | 2 copper | Electricity |
 
 - **The shaft:** build the platform on the bottom storey and leave the same tile open on every storey above it. The platform stops at each storey the open column reaches. Laying a floor across the shaft cuts it off there. While the platform is at a stop, it counts as floor and you can walk over it.
@@ -1752,9 +1752,9 @@ open or unlocked. The same tool takes the fitting off again.
 | Fitting | Made from | What it does | Tool |
 | --- | --- | --- | --- |
 | Counterweight closer | 3 rope | Pulls the door shut 6 seconds after it was opened | Hammer |
-| Spring closer | 3 iron or bronze | Slams the door shut after 4 seconds | Screwdriver |
-| Hydraulic closer | 4 steel | Eases the door shut after 2 to 10 seconds; click it with a screwdriver to set the delay | Screwdriver |
-| Spring hinges | 2 iron or bronze | The door swings shut a second after nobody is in the doorway | Screwdriver |
+| Spring closer | 3 iron or bronze and a spring | Slams the door shut after 4 seconds | Screwdriver |
+| Hydraulic closer | 4 steel and a metal spring | Eases the door shut after 2 to 10 seconds; click it with a screwdriver to set the delay | Screwdriver |
+| Spring hinges | 2 iron or bronze and a spring | The door swings shut a second after nobody is in the doorway | Screwdriver |
 
 - A door never closes on someone standing in the doorway. It waits until the
   doorway is clear.
@@ -1777,11 +1777,11 @@ before you fit it.
 | --- | --- | --- | --- |
 | Wooden pin lock | 3 wood | Its wooden key | Hammer |
 | Warded lock | 3 iron | Its iron key; a skeleton key often turns it | Screwdriver |
-| Tumbler lock | 3 steel | Its tumbler key only | Screwdriver |
-| Spring latch | 4 iron | Its iron key; it locks itself whenever the door shuts | Screwdriver |
-| Combination lock | 3 steel | The combination you set | Screwdriver |
-| Padlock | 2 iron | Its iron key | None |
-| Combination padlock | 2 steel | The combination you set | None |
+| Tumbler lock | 3 steel and a metal spring | Its tumbler key only | Screwdriver |
+| Spring latch | 4 iron and a metal spring | Its iron key; it locks itself whenever the door shuts | Screwdriver |
+| Combination lock | 3 steel and a metal spring | The combination you set | Screwdriver |
+| Padlock | 2 iron and a metal spring | Its iron key | None |
+| Combination padlock | 2 steel and a metal spring | The combination you set | None |
 | Knot seal | 1 rope | Anyone can untie it, but whoever tied it last is remembered | None |
 | Clay seal | 1 clay | Stops nobody, but shows when it has been broken | None |
 | Hidden catch | 2 wood | Its maker, and anyone who has found it; others must search | Hammer |
@@ -1838,7 +1838,7 @@ locks.
 - **Removing them:** a hammer takes brackets or a bolt off again, from their
   own side, while they are not in use.
 
-### Peep-holes, hatches, mail slots and pet doors
+### Peep-holes, hatches, mail slots, pet doors and chimes
 
 | Feature | Made from | Research |
 | --- | --- | --- |
@@ -1846,6 +1846,7 @@ locks.
 | Judas hatch | 2 iron | Iron Smithing |
 | Mail slot | 1 brass | Bronze Working |
 | Pet door | 2 wood | Primitive Construction |
+| Door chime | 1 brass | Bronze Working |
 
 Hold a screwdriver in your other hand and use the feature on the door from
 the side it should serve, normally the inside. Every feature on one door
@@ -1863,6 +1864,19 @@ Windows and shutters don't take them.
 - **Pet door:** cats, small dogs, poultry and other small animals can walk
   through the shut door; people can't. Right-click the door and pick Lock Pet
   Door to keep them in or out.
+- **Door chime:** a little bell over the door that jingles every time the door
+  opens, so you hear callers come and go from a back room. The jingle shows in
+  the **Flavor** chat tab for everyone close enough to hear it.
+
+#### Service bell
+
+A **service bell** (1 brass, Bronze Working) is a desk bell for a shop
+counter or a hall. Set it down and anyone can ring it by clicking it with an
+empty hand; pick it up on grab intent, or ring it while holding it. People who
+can see it see who rang; people nearby who can only hear it, such as someone in
+the back room, get a line in the **Flavor** chat tab naming the room it stands
+in, if the room has been described (see
+[Describing Rooms](Guide_to_Room_Descriptions.md)).
 
 ### Fire doors
 

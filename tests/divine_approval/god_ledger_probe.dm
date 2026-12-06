@@ -77,9 +77,20 @@ var/god_ledger_runtime_error = FALSE
 	god_might_data[other] = theirs
 	god_might_read_at = world.realtime
 	god_might_cache = list()
+	// One open trial with progress from two accounts (divine_trials_probe.dm posts the same way).
+	divine_identities = list("ledgerstaff" = list("name" = "Sun Below", "title" = "The Deep"))
+	divine_identities_save()
+	pantheon_data = null
+	pantheon_god(god)
+	var/list/trial = divine_trial_post(god, "Ledger Faith", "offer", 10, "Bring gold.", list("kind" = "points", "amount" = 30), 2, null, "ledgerstaff")
+	god_ledger_check(islist(trial) && divine_trials_open(god, "Ledger Faith").len == 1, "a trial is posted to the faith")
+	if (islist(trial))
+		trial["progress"]["trialacct1"] = 6
+		trial["progress"]["trialacct2"] = 10
+		trial["done"] += "trialacct2"
 	var/datum/god_ledger/L = new(null, god)
 	var/list/all = list()
-	for (var/tab in list("overview", "requirements", "faiths", "houses", "stolen", "redemption"))
+	for (var/tab in list("overview", "requirements", "faiths", "houses", "stolen", "redemption", "trials"))
 		L.tab = tab
 		if (tab == "requirements")
 			L.whatif = "cover_head"
@@ -99,7 +110,19 @@ var/god_ledger_runtime_error = FALSE
 	god_ledger_check(all["faiths"]["faiths"]["faiths"].len == 1 && all["faiths"]["faiths"]["history"]["series"]["Ledger Faith"], "faiths: each faith and its members over time")
 	god_ledger_check(all["stolen"]["stolen"]["stance"] == "Encouraged" && all["stolen"]["stolen"]["draws_made"] == 3 && all["stolen"]["stolen"]["rivals"].len == 1, "stolen power: stance, draws and rivals")
 	god_ledger_check(all["redemption"]["redemption"]["bands"][3] == 1, "redemption: followers by Stain band")
-	god_ledger_check(!findtext(json_encode(all), "acct1") && !findtext(json_encode(all), "ledgerhead"), "no follower account appears in the ledger")
+	var/list/TR = all["trials"]["trials"]
+	var/list/TF = TR["faiths"].len == 1 ? TR["faiths"][1] : null
+	var/list/TO = TF && TF["open"].len == 1 ? TF["open"][1] : null
+	god_ledger_check(TR["open"] == 1 && TR["max"] == 3 && TF && TF["name"] == "Ledger Faith" && TO, "trials: the faith and its one open trial")
+	god_ledger_check(TO && TO["id"] == trial["id"] && TO["story"] == "Bring gold." && TO["reward"] == "30 faith points" && findtext(TO["objective"], "offer gifts worth 10"), "trials: objective, story and reward")
+	god_ledger_check(TO && TO["winners"] == 2 && TO["done"] == 1 && TO["wanted"] == 1 && TO["hours_left"] > 24 * 13, "trials: winners still wanted and the time left")
+	god_ledger_check(TO && TO["members"] == 2 && TO["best"] == 10 && TO["need"] == 10 && TO["share"] == 1, "trials: members with progress and the best against need")
+	god_ledger_check(!TR["closed"].len, "trials: nothing closed yet")
+	god_ledger_check(!findtext(json_encode(all), "acct1") && !findtext(json_encode(all), "ledgerhead") && !findtext(json_encode(all), "trialacct") && !findtext(json_encode(all), "ledgerstaff"), "no follower account appears in the ledger")
+	god_ledger_check(!L.close_trial(trial["id"]) && divine_trials_open(god).len == 1, "trials: the ledger closes nothing without a viewer with rights")
+	god_ledger_check(divine_trial_close(god, trial["id"], "ledgerstaff"), "trials: the trial closes")
+	var/list/TC = god_ledger_trials(god)
+	god_ledger_check(TC["open"] == 0 && !TC["faiths"][1]["open"].len && TC["closed"].len == 1 && TC["closed"][1]["ended"] == "closed by you" && !findtext(json_encode(TC), "trialacct"), "trials: a closed trial moves to recently closed")
 	god_might_data[god]["history"] = null
 	god_ledger_snapshot_all(god_might_data)
 	god_ledger_check(islist(god_might_data[god]["history"]["[today]"]) && god_might_data[god]["history"]["[today]"]["faiths"]["Ledger Faith"] == 12, "a day's snapshot is taken")

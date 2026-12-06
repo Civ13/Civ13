@@ -172,7 +172,7 @@ var/global/list/book_research_writing_supplies = list(
 	var/atom/start_loc = loc
 	var/obj/item/weapon/paper/sheet = H.ready_blank_sheet()
 	if (!blank_writing_sheet(sheet))
-		to_chat(H, SPAN_WARNING("Hold a blank sheet of paper or parchment to write on."))
+		to_chat(H, SPAN_WARNING("Hold a blank sheet of paper or parchment, loose or in a bundle, to write on."))
 		return FALSE
 	var/cost = BOOK_WRITE_STAMINA(N.era_tier)
 	if (H.stats["stamina"][1] < cost)
@@ -185,7 +185,7 @@ var/global/list/book_research_writing_supplies = list(
 	page_busy = TRUE
 	var/done = do_reading(H, time, anchor ? anchor : src)
 	page_busy = FALSE
-	if (!done || QDELETED(src) || has_research_chapter(node_id) || !H.knows_recipe_node(node_id) || !recipe_held(H, P) || !recipe_held(H, sheet) || !blank_writing_sheet(sheet))
+	if (!done || QDELETED(src) || has_research_chapter(node_id) || !H.knows_recipe_node(node_id) || !recipe_held(H, P) || !writing_sheet_held(H, sheet) || !blank_writing_sheet(sheet))
 		return FALSE
 	if (anchor && (QDELETED(anchor) || loc != start_loc || !H.Adjacent(anchor)))
 		return FALSE
@@ -205,9 +205,7 @@ var/global/list/book_research_writing_supplies = list(
 	if (H.stats["stamina"][1] < cost)
 		return FALSE
 	H.stats["stamina"][1] -= cost
-	if (sheet.loc == H)
-		H.remove_from_mob(sheet)
-	qdel(sheet)
+	spend_writing_sheet(H, sheet)
 	add_research_chapter(node_id, FALSE, H)
 	H.gain_scholarship(node_id, BOOK_WRITE_SKILL_GAIN)
 	H.philosophy_from_writing(node_id)

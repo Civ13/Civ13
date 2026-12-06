@@ -19,6 +19,7 @@
 	name = "hopper machine"
 	icon = 'icons/obj/hopper_machines.dmi'
 	drive_draw = 2
+	drive_torque_min = 500
 	var/base_state = ""
 	var/capacity = 20 // feed the hopper holds
 	var/batch = 1 // feed worked each step
@@ -256,7 +257,8 @@
 		next_step = world.time + HOPPER_IDLE_RECHECK
 		return TRUE
 	var/turf/T = loc
-	var/factor = gate_shut ? 1 : mechanical_drive_factor(src)
+	// A worn-out part stops the hopper machine as a shut gate does (machine_slots.dm).
+	var/factor = (gate_shut || machine_broken_slot(src)) ? 1 : mechanical_drive_factor(src)
 	if (factor >= 1 || output_count(T) >= HOPPER_OUTPUT_CAP)
 		next_step = world.time + HOPPER_IDLE_RECHECK
 		if (working)
@@ -277,6 +279,7 @@
 			hopper -= kind
 		make_product(kind, T)
 	send_products(T, before)
+	machine_wear(src)
 	working = TRUE
 	update_icon()
 	next_step = world.time + round(HOPPER_STEP_TIME * factor * 2)

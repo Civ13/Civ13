@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#1a1f26" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Civ13 servers</title>
+<link rel="stylesheet" href="panel.css">
+<script src="panel.js" defer></script>
+</head>
+<body>
+<noscript><p class="plain">This page needs JavaScript to show the server board.</p></noscript>
+
+<p id="loading" class="plain">Checking...</p>
+
+<main id="pair" class="pair" hidden>
+  <h1>Civ13 servers</h1>
+  <p class="lead">Pair this device with the launcher on the PC.</p>
+  <ol class="steps">
+    <li>On the PC, run <code>Civ13.exe --web-panel --pair</code></li>
+    <li>Type the 8-digit code the launcher shows.</li>
+  </ol>
+  <form id="pair-form" novalidate>
+    <label for="pair-code">Pairing code</label>
+    <input id="pair-code" name="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+      pattern="[0-9]{8}" placeholder="00000000" spellcheck="false" autocapitalize="off" autocorrect="off"
+      enterkeyhint="go" aria-describedby="pair-error" required>
+    <label for="pair-name">Device name</label>
+    <input id="pair-name" name="name" type="text" maxlength="40" autocomplete="off" enterkeyhint="go"
+      aria-describedby="pair-name-hint" required>
+    <p id="pair-name-hint" class="hint">Shown in the launcher, so you can tell your devices apart.</p>
+    <p id="pair-error" class="error" role="alert" hidden></p>
+    <button id="pair-go" class="primary" type="submit">Pair</button>
+  </form>
+</main>
+
+<div id="board" hidden>
+  <header class="top">
+    <div class="top-in">
+      <div class="top-text">
+        <h1 id="board-title" tabindex="-1">Civ13 servers</h1>
+        <p id="checked" class="checked">Checking...</p>
+      </div>
+      <button id="refresh" class="refresh" type="button"><span id="refresh-icon" class="refresh-icon"></span><span>Refresh</span></button>
+    </div>
+  </header>
+  <p id="live" class="sr" role="status" aria-live="polite"></p>
+  <main class="page">
+    <p id="offline" class="banner busy" role="status" aria-live="polite" hidden></p>
+    <div id="content"></div>
+    <section id="recent" aria-labelledby="h-recent" hidden>
+      <h2 id="h-recent">Recent actions</h2>
+      <ul id="receipts" class="receipts"></ul>
+    </section>
+    <p id="device" class="foot"></p>
+  </main>
+  <div id="toast" class="toast" hidden>
+    <span id="toast-icon" class="toast-icon"></span>
+    <p id="toast-text"></p>
+    <button id="toast-close" class="toast-close" type="button" aria-label="Dismiss message"></button>
+  </div>
+</div>
+
+<dialog id="confirm" class="sheet" aria-labelledby="confirm-title" aria-describedby="confirm-question">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-question" class="sheet-q"></p>
+  <p id="confirm-left" class="sheet-left"></p>
+  <p id="confirm-error" class="error" role="alert" hidden></p>
+  <div class="sheet-acts">
+    <button id="confirm-cancel" class="act" type="button">Cancel</button>
+    <button id="confirm-go" class="act go" type="button"></button>
+  </div>
+</dialog>
+</body>
+</html>

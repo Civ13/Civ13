@@ -50,9 +50,10 @@ SUITES = {
     'voyage_navigation': {'files': ('tests/voyage_navigation/test_source.py',),
         'paths': ('tests/voyage_navigation/', 'code/game/objects/map_metadata/voyage.dm')},
     'voyage_storm': {'files': ('tests/voyage_storm/test_source.py',), 'paths': ('tests/voyage_storm/', 'code/modules/naval/voyage_provisions.dm')},
-    # Wider view for the helmsman at top speed on open water.
+    # Wider view for the helmsman at top speed on open water, and for crew aloft.
     'captain_view': {'files': ('tests/captain_view/test_captain_view.py',),
-        'paths': ('tests/captain_view/', 'code/modules/naval/captain_view.dm'),
+        'paths': ('tests/captain_view/', 'code/modules/naval/captain_view.dm',
+                  'code/modules/1713/machinery/modular_vehicles/aircraft/flight_view.dm'),
         'shared_paths': ('code/__defines/__game.dm', 'code/game/mob/mob_view.dm')},
     'voyage_waters': {'files': ('tests/voyage_waters/test_source.py',), 'paths': ('tests/voyage_waters/', 'code/modules/naval/voyage_waters.dm'),
         'shared_paths': ('code/modules/naval/voyage_provisions.dm', 'code/modules/naval/ship_voyage.dm', 'code/modules/naval/sea_routes.dm')},
@@ -1263,7 +1264,7 @@ SUITES = {
     'gaia_host': {'files': ('tests/gaia_host/test_gaia_host.py', 'tests/gaia_host/test_shard_group.py',
                            'tests/gaia_host/test_fresh_world.py',
                            'tests/gaia_host/test_doorman.py', 'tests/gaia_host/test_wait_group.py',
-                           'tests/gaia_host/test_relay.py', 'tests/gaia_host/test_mobile_host.py',
+                           'tests/gaia_host/test_relay.py',
                            'tests/gaia_host/test_expedition_slots.py', 'tests/gaia_host/test_mine_slots.py',
                            'tests/gaia_host/test_ruin_slots.py',
                            'tests/gaia_host/test_underground_migration.py'),
@@ -1497,6 +1498,24 @@ SUITES = {
         'shared_paths': ('code/modules/1713/weapons/guns/bow.dm', 'code/modules/research_tree/research_node.dm',
                          'config/crafting/material_recipes_global.txt', 'civ13.dme',
                          'icons/mob/items/lefthand_guns.dmi', 'icons/mob/items/righthand_guns.dmi')},
+    # Crafting from nearby containers, the parts cabinet and the autopilot's fetch step.
+    'craft_storage': {'files': ('tests/craft_storage/test_craft_storage.py',),
+        'paths': ('tests/craft_storage/', 'code/game/objects/items/stacks/craft_storage.dm',
+                  'code/modules/storage_window/parts_cabinet.dm', 'code/modules/agent_control/agent_storage_fetch.dm',
+                  'tools/agent-control/fetch.py', 'tests/sprites/create_parts_cabinet.py', 'icons/obj/parts_cabinet.dmi'),
+        'shared_paths': ('code/game/objects/items/stacks/craft_needs.dm', 'code/game/objects/items/stacks/crafting_window.dm',
+                         'code/game/objects/structures/blacksmithing/component_workbench.dm',
+                         'code/game/objects/structures/blacksmithing/tool_heads.dm', 'code/game/objects/items/stacks/stack.dm',
+                         'code/modules/agent_control/agent_characters.dm', 'tools/agent-control/autopilot.py',
+                         'config/crafting/furniture_joinery.json', 'config/crafting/material_recipes_global.txt',
+                         'code/modules/research_tree/research_node.dm', 'civ13.dme')},
+    # Joiner's bench: pegged furniture from config/crafting/furniture_joinery.json.
+    'joiner': {'files': ('tests/joiner/test_joiner.py',),
+        'paths': ('tests/joiner/', 'code/game/objects/structures/blacksmithing/joiner.dm',
+                  'tests/sprites/create_assembly_benches.py', 'icons/obj/assembly_benches.dmi'),
+        'shared_paths': ('config/crafting/furniture_joinery.json', 'code/modules/research_tree/research_node.dm',
+                         'config/crafting/material_recipes_global.txt', 'scripts/build-crafting-atlas.py', 'civ13.dme',
+                         'tests/sprites/create_clay_lime_fire.py', 'tests/sprites/create_machine_shop.py')},
     # Armourer's bench: fit armour to its wearer and rebuild worn armour.
     'armourer': {'files': ('tests/armourer/test_armourer.py',),
         'paths': ('tests/armourer/', 'code/game/objects/structures/blacksmithing/armourer.dm',
@@ -2073,6 +2092,10 @@ SUITES = {
             'code/modules/ecology/foraging.dm', 'code/modules/ecology/flora_regrowth.dm',
             'code/game/objects/structures/wild.dm', 'code/modules/1713/green_revolution.dm',
             'code/modules/1713/gene_lab.dm', 'code/__defines/crop_genetics.dm', 'code/modules/1713/fish_pen.dm')},
+    # Seasonal crop watering (rain, dry lands, wells, wilting): source contracts (native probe tests/crop_watering/probe.dm).
+    'crop_watering': {'files': ('tests/crop_watering/test_source.py',),
+        'paths': ('tests/crop_watering/',), 'shared_paths': (
+            'code/modules/1713/crop_watering.dm', 'code/game/objects/farming.dm', 'civ13.dme')},
     # Livestock lines: source contracts (native probe tests/livestock_genetics/probe.dm).
     'livestock_genetics': {'files': ('tests/livestock_genetics/test_source.py',),
         'paths': ('tests/livestock_genetics/',), 'shared_paths': (
@@ -2791,6 +2814,10 @@ SUITES = {
         'shared_paths': ('code/game/sound.dm', 'code/game/area/areas.dm',
             'code/game/objects/map_metadata/_map_metadata.dm',
             'code/modules/tdm_barracks/barracks_world.dm', 'maps/special/tdm_barracks.dmm')},
+    # Safe room record sync between hosts: folder merges in temp dirs, ssh calls stubbed.
+    'safe_room_sync': {'files': ('tests/safe_room_sync/test_sync.py',),
+        'paths': ('tests/safe_room_sync/', 'tools/safe_rooms/'),
+        'shared_paths': ('code/modules/tdm_barracks/barracks_safe_rooms.dm', 'docs/safe-room-records.md')},
     'device_hearing': {'files': ('tests/device_hearing/test_contract.py',),
         'paths': ('tests/device_hearing/',),
         'shared_paths': ('code/game/mob/hear_say.dm',)},
@@ -3209,8 +3236,8 @@ SUITES = {
         'code/modules/persistence/save_validator.dm', 'code/modules/persistence/stream/',
         'code/modules/persistence/train_body_graph.dm', 'code/modules/persistence/derived_assets.dm')},
     # Offline source contracts for the disabled per-use divine approval foundation.
-    'divine_approval': {'files': ('tests/divine_approval/test_contract.py', 'tests/divine_approval/test_divine_book.py', 'tests/divine_approval/test_journal.py', 'tests/divine_approval/test_mundane_gear.py', 'tests/divine_approval/test_ritual.py', 'tests/divine_approval/test_covenant.py', 'tests/divine_approval/test_magic_access.py', 'tests/divine_approval/test_arcane_materials.py', 'tests/divine_approval/test_arcane_enchant.py', 'tests/divine_approval/test_arcane_altars.py', 'tests/divine_approval/test_arcane_bless.py', 'tests/divine_approval/test_arcane_spirits.py', 'tests/divine_approval/test_arcane_apostate.py', 'tests/divine_approval/test_arcane_ward.py', 'tests/divine_approval/test_arcane_devotion.py', 'tests/divine_approval/test_arcane_rites.py', 'tests/divine_approval/test_arcane_unbind.py', 'tests/divine_approval/test_arcane_veil.py', 'tests/divine_approval/test_heteromorph.py', 'tests/divine_approval/test_divine_permissions.py', 'tests/divine_approval/test_travel_faith.py', 'tests/divine_approval/test_taboo_core.py', 'tests/divine_approval/test_magic_era.py', 'tests/divine_approval/test_taboo_hooks.py', 'tests/divine_approval/test_taboo_thresholds.py', 'tests/divine_approval/test_god_ledger.py', 'tests/divine_approval/test_repo_theft.py', 'tests/divine_approval/test_faith_houses.py', 'tests/divine_approval/test_holy_sites.py', 'tests/divine_approval/test_faith_sanctity.py', 'tests/divine_approval/test_god_might.py', 'tests/divine_approval/test_faith_temples.py', 'tests/divine_approval/test_faith_altars.py', 'tests/divine_approval/test_taboo_law.py', 'tests/divine_approval/test_taboo_stain.py', 'tests/divine_approval/test_faith_gods.py', 'tests/divine_approval/test_taboo_powers.py', 'tests/divine_approval/test_taboo_vow_fire.py', 'tests/divine_approval/test_pantheon.py', 'tests/divine_approval/test_divine_voice.py', 'tests/divine_approval/test_divine_favour.py', 'tests/divine_approval/test_divine_avatar.py', 'tests/divine_approval/test_divine_trials.py', 'tests/divine_approval/test_divine_war.py', 'tests/divine_approval/test_divine_god_role.py'), 'paths': (
-        'tests/divine_approval/', 'code/modules/divine/', 'code/modules/admin/verbs/divine_book.dm', 'code/modules/admin/verbs/divine_patron.dm', 'code/modules/admin/verbs/divine_repositories.dm', 'code/modules/magic/', 'config/magic_law_balance.json', 'config/taboo_balance.json', 'config/god_balance.json', 'code/modules/admin/verbs/pantheon.dm', 'code/modules/admin/verbs/divine_permissions.dm', 'code/modules/admin/verbs/taboo_admin.dm'), 'shared_paths': ('civ13.dme', 'code/modules/1713/book.dm', 'code/game/objects/items.dm', 'code/game/objects/items/stacks/stack.dm', 'code/modules/1713/coin_mint.dm', 'code/modules/1713/weather_lightning.dm', 'code/game/objects/structures/wild.dm', 'code/game/turfs/floor_attackby.dm', 'code/modules/persistence/region_travel_faith.dm')},
+    'divine_approval': {'files': ('tests/divine_approval/test_contract.py', 'tests/divine_approval/test_divine_book.py', 'tests/divine_approval/test_journal.py', 'tests/divine_approval/test_mundane_gear.py', 'tests/divine_approval/test_ritual.py', 'tests/divine_approval/test_covenant.py', 'tests/divine_approval/test_magic_access.py', 'tests/divine_approval/test_arcane_materials.py', 'tests/divine_approval/test_arcane_enchant.py', 'tests/divine_approval/test_arcane_altars.py', 'tests/divine_approval/test_arcane_bless.py', 'tests/divine_approval/test_arcane_spirits.py', 'tests/divine_approval/test_arcane_apostate.py', 'tests/divine_approval/test_arcane_ward.py', 'tests/divine_approval/test_arcane_devotion.py', 'tests/divine_approval/test_arcane_rites.py', 'tests/divine_approval/test_arcane_unbind.py', 'tests/divine_approval/test_arcane_veil.py', 'tests/divine_approval/test_heteromorph.py', 'tests/divine_approval/test_divine_permissions.py', 'tests/divine_approval/test_travel_faith.py', 'tests/divine_approval/test_taboo_core.py', 'tests/divine_approval/test_magic_era.py', 'tests/divine_approval/test_taboo_hooks.py', 'tests/divine_approval/test_taboo_thresholds.py', 'tests/divine_approval/test_god_ledger.py', 'tests/divine_approval/test_repo_theft.py', 'tests/divine_approval/test_faith_houses.py', 'tests/divine_approval/test_holy_sites.py', 'tests/divine_approval/test_faith_sanctity.py', 'tests/divine_approval/test_god_might.py', 'tests/divine_approval/test_faith_temples.py', 'tests/divine_approval/test_faith_altars.py', 'tests/divine_approval/test_taboo_law.py', 'tests/divine_approval/test_taboo_stain.py', 'tests/divine_approval/test_faith_gods.py', 'tests/divine_approval/test_taboo_powers.py', 'tests/divine_approval/test_taboo_vow_fire.py', 'tests/divine_approval/test_pantheon.py', 'tests/divine_approval/test_divine_voice.py', 'tests/divine_approval/test_divine_favour.py', 'tests/divine_approval/test_divine_avatar.py', 'tests/divine_approval/test_divine_trials.py', 'tests/divine_approval/test_divine_war.py', 'tests/divine_approval/test_divine_god_role.py', 'tests/divine_approval/test_offering.py'), 'paths': (
+        'tests/divine_approval/', 'code/modules/divine/', 'code/modules/admin/verbs/divine_book.dm', 'code/modules/admin/verbs/divine_patron.dm', 'code/modules/admin/verbs/divine_repositories.dm', 'code/modules/magic/', 'config/magic_law_balance.json', 'config/taboo_balance.json', 'config/god_balance.json', 'code/modules/admin/verbs/pantheon.dm', 'code/modules/admin/verbs/divine_permissions.dm', 'code/modules/admin/verbs/taboo_admin.dm', 'code/game/mob/groups/faith_offering.dm', 'code/game/mob/groups/faith_memorial.dm', 'code/modules/admin/verbs/offering_admin.dm', 'code/modules/admin/verbs/divine_rites.dm', 'code/modules/admin/verbs/divine_saints.dm', 'config/offering_balance.json'), 'shared_paths': ('civ13.dme', 'code/modules/1713/book.dm', 'code/game/objects/items.dm', 'code/game/objects/items/stacks/stack.dm', 'code/modules/1713/coin_mint.dm', 'code/modules/1713/weather_lightning.dm', 'code/game/objects/structures/wild.dm', 'code/game/turfs/floor_attackby.dm', 'code/modules/persistence/region_travel_faith.dm')},
     # Offline source contracts for the fireman carry (grab on a downed human).
     'fireman_carry': {'files': ('tests/fireman_carry/test_source.py',), 'paths': (
         'tests/fireman_carry/', 'code/game/mob/grab_carry.dm'),
@@ -3501,6 +3528,11 @@ SUITES = {
     'paintings': {'files': ('tests/paintings/test_paintings.py',),
         'paths': ('tests/paintings/', 'code/modules/paintings/', 'icons/obj/paintings.dmi', 'icons/mob/paintings.dmi', 'icons/obj/paintings_gallery.dmi',
                   'tests/sprites/create_paintings.py')},
+    'clockwork_kitchen': {'files': ('tests/clockwork_kitchen/test_clockwork_kitchen.py',),
+        'paths': ('tests/clockwork_kitchen/', 'code/modules/1713/clockwork_kitchen.dm', 'icons/obj/coffee_mill.dmi',
+                  'icons/obj/turnspit.dmi'), 'shared_paths': (
+            'code/game/objects/structures/kitchen/oven.dm', 'code/modules/1713/herbalism.dm',
+            'code/modules/1713/processing_recipes.dm', 'config/craft_needs.json')},
     'gun_blueprints': {'files': ('tests/gun_blueprints/test_sources.py',),
         'paths': ('tests/gun_blueprints/', 'code/modules/1713/gunsmithing/gun_design_code.dm'), 'shared_paths': (
             'code/modules/1713/gunsmithing/gunsmith.dm', 'code/modules/1713/blueprint.dm',

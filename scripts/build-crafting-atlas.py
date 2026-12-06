@@ -188,6 +188,8 @@ for p,s in files.items():
                     raise ValueError('Joinery recipe contract drift: '+n)
                 if joint['component_type']:
                     ingredients.append((joint['component_type'],joint['component_cost']))
+                if joint.get('base_type'):
+                    ingredients.append((joint['base_type'],1))
                 roles={'chisel':'chisel','hammer':'hammer/mallet','shaping':'sharpened flint or sharp knife harder than plank; knife wear 0.25'}
                 tool_notes=' Tools equipped or at your feet: '+' and '.join(roles[role] for role in joint['tools'])+'.'
                 if joint['component_type']:tool_notes+=' Hold dowels in the other hand.'
@@ -205,7 +207,13 @@ for p,s in files.items():
                     where = 'held in your hands (one stack per material)' if need.get('hold_inputs') else 'held or at your feet'
                     tool_notes += f' Second materials {where}; paid when the build completes.'
                 if need.get('water'):tool_notes+=f" Takes {need['water']} units of water from an open container held or at your feet, or none beside running water."
+                if need.get('lacing'):tool_notes+=f" Laced with {need['lacing']} sinew, rope or crude twine from one pile held or at your feet."
             add(n,'Material / '+Path(p).stem.replace('material_recipes_',''),ingredients,[(b,1)],p,ln,f'Legacy research I/M/M: {ind}/{mil}/{med}; maximum era ordinal {age}; time {t} deciseconds; category {category}; one per turf {one}; floor {floor}; supplied material {mat}. Research-node and map gates also apply.'+tool_notes,row)
+            if need and need.get('metal_parts'):
+                # Power tools take metal parts only, so a drive belt is a chain.
+                for i in records[-1]['inputs']:
+                    if i['id'].startswith('/obj/item/machine_part/'):
+                        i['name']='metal drive chain' if i['id'].startswith('/obj/item/machine_part/belt') else 'metal '+i['name']
 
 def splitargs(s):
     out=[];start=0;depth=0;quoted=False
@@ -241,7 +249,12 @@ for p,raw in files.items():
             # These are alternative feedstock costs, not a cumulative bill of materials.
             for material,cost in zip(['steel','iron','bronze','kevlar'],args[4:8]):
                 if cost!='0':
-                    add(m[1]+' ['+material+']','Anvil', [('/material/'+material,cost)],[(args[-1],1)],p,s[:m.start()].count('\n')+1,f'Era ordinals {args[2]} through {args[3]}; category {args[1]}; alternative {material} route, not all feedstocks together; anvil material/category/job gates apply. Mold alloy substitutions have separate runtime multipliers.',m[0])
+                    # blackpowder_part_machine_parts(): the lock's mainspring, from what the smith has within reach.
+                    spring=args[-1]=='/obj/item/blackpowder_part/mechanism'
+                    add(m[1]+' ['+material+']','Anvil', [('/material/'+material,cost)]+([('/obj/item/machine_part/spring',1)] if spring else []),[(args[-1],1)],p,s[:m.start()].count('\n')+1,f'Era ordinals {args[2]} through {args[3]}; category {args[1]}; alternative {material} route, not all feedstocks together; anvil material/category/job gates apply. Mold alloy substitutions have separate runtime multipliers.'+(' Also uses up one metal spring held, worn or at your feet.' if spring else ''),m[0])
+                    if spring:
+                        for i in records[-1]['inputs']:
+                            if i['id'].startswith('/obj/item/machine_part/'):i['name']='metal '+i['name']
     declarations=list(re.finditer(r'^(/datum/chemical_reaction[^\s(]*)\s*$',s,re.M))
     for ix,m in enumerate(declarations):
         end=declarations[ix+1].start() if ix+1<len(declarations) else len(s)
@@ -346,7 +359,14 @@ if bench:
         if result not in head_parts:
             issues.append(dict(file=bench_path,line=1,reason='Tool bench recipe has no head part in tool_heads.dm; inspect atlas extraction',raw=name))
             continue
-        add('Workbench '+name,'Tool assembly',[(head_parts[result],1),('/obj/item/weapon/material/handle',1)],[(result,1)],bench_path,1,'Tool assembly workbench; usable matching head and handle acquired through native gates; 100 ticks; nearby conscious actor; cancellation retains inputs. Preserves component material, quality and wear. A finished tool of the selected kind can be taken apart on the bench to fit a new handle; the head keeps its metal, quality and wear and the old handle is spent. Legacy hand assembly remains available.', 'tool_recipes staged guarded finish_assembly')
+        add('Workbench '+name,'Tool assembly',[(head_parts[result],1),('/obj/item/weapon/material/handle',1)],[(result,1)],bench_path,1,'Tool assembly workbench; usable matching head and handle acquired through native gates; 100 ticks; nearby conscious actor; cancellation retains inputs. Preserves component material, quality and wear. A finished tool of the selected kind can be taken apart on the bench to fit a new handle; the head keeps its metal, quality and wear and the old handle is spent. Hand assembly also works. Stone or bone heads use 1 carried sinew, rope or crude twine.', 'tool_recipes staged guarded finish_assembly')
+    # Stone-age heads make their own tool (tool_heads.dm primitive_tool_type) and are lashed on.
+    heads_source=uncomment(files.get('code/game/objects/structures/blacksmithing/tool_heads.dm',''))
+    for tool_name,head_name,part,tool in (('stone pickaxe','stone or sandstone pickaxe head','/obj/item/weapon/material/part/pickaxe','/obj/item/weapon/material/pickaxe/stone'),('stone hatchet','stone or sandstone hatchet head','/obj/item/weapon/material/part/axehead/hatchet','/obj/item/weapon/material/hatchet/tribal'),('bone pickaxe','bone pickaxe head','/obj/item/weapon/material/part/pickaxe','/obj/item/weapon/material/pickaxe/bone'),('bone shovel','bone shovel head','/obj/item/weapon/material/part/shovel','/obj/item/weapon/material/shovel/bone'),('bone hatchet','bone hatchet head','/obj/item/weapon/material/part/axehead/hatchet','/obj/item/weapon/material/hatchet/tribal/bone')):
+        if 'return '+tool+'\n' not in heads_source:
+            issues.append(dict(file='code/game/objects/structures/blacksmithing/tool_heads.dm',line=1,reason='Stone-age tool head mapping changed; inspect atlas extraction',raw=tool))
+            continue
+        add('Lash '+tool_name,'Tool assembly',[(part,1),('/obj/item/weapon/material/handle',1),('/obj/item/stack/material/rope',1)],[(tool,1)],'code/game/objects/structures/blacksmithing/tool_heads.dm',1,'Fit a '+head_name+' to a held handle by hand or at a tool assembly workbench, carrying 1 sinew, rope or crude twine (or standing on it). Crude twine halves the tool\'s durability.','primitive_tool_type lashed head')
 dedicated_path='code/game/objects/structures/blacksmithing/dedicated_workbenches.dm'
 dedicated=uncomment(files.get(dedicated_path,''))
 weapon_recipes=re.search(r'^/obj/structure/component_workbench/weapon/tool_recipes\(\)\n\treturn list\((.*)\)$',dedicated,re.M)
@@ -388,6 +408,22 @@ if bowyer_rows:
         add('Bowyer '+name.lower(),'Bowyer',inputs,[(result,1)],bowyer_path,bowyer_line,f"Bowyer's bench; {stave} stave units of logs, hardwood, bamboo or sawn planks and one bowstring of sinew, catgut, flax or hemp yarn"+(f", plus {bone} bone and {sinew} sinew for the backing" if int(bone) else '')+f"; {100+15*int(stave)} ticks; output beside the bench. The stave, string and backing set the draw: a harder draw adds arrow damage and draws slower. Hand recipes remain available.", 'bowyer_recipes commit_bow')
 elif bowyer:
     issues.append(dict(file=bowyer_path,line=1,reason="Bowyer's bench recipe table changed; inspect atlas extraction",raw='bowyer_recipes'))
+joiner_path='code/game/objects/structures/blacksmithing/joiner.dm'
+joiner=uncomment(files.get(joiner_path,''))
+joiner_base=re.search(r'#define JOINER_BASE_TICKS (\d+)',joiner)
+joiner_per=re.search(r'#define JOINER_TICKS_PER_STOCK (\d+)',joiner)
+if joiner_base and joiner_per and 'proc/joiner_titles()' in joiner:
+    joiner_line=joiner[:joiner.find('proc/joiner_titles()')].count('\n')+1
+    for title,spec in joinery.items():
+        if not title.startswith('joinery: ') or not spec.get('component_type'):
+            continue
+        piece=title[len('joinery: '):]
+        stock_name='wood planks' if spec['stock_type']=='/obj/item/stack/material/woodplank' else 'wood logs'
+        ticks=int(joiner_base[1])+int(joiner_per[1])*int(spec['stock_cost'])
+        bench_inputs=[(spec['stock_type'],int(spec['stock_cost'])),(spec['component_type'],int(spec['component_cost']))]+([(spec['base_type'],1)] if spec.get('base_type') else [])
+        add("Joiner's bench "+piece.lower(),"Joiner's bench",bench_inputs,[(spec['result_type'],1)],joiner_path,joiner_line,f"Joiner's bench; {spec['stock_cost']} {stock_name} and {spec['component_cost']} wooden dowel set(s) loaded"+("; the unpadded base piece loaded and built in" if spec.get('base_type') else '')+f"; chisel and hammer or mallet equipped or at your feet; {ticks} ticks; built on the joiner's tile. Hand joinery remains available.",'joiner_titles commit_piece')
+elif joiner:
+    issues.append(dict(file=joiner_path,line=1,reason="Joiner's bench changed; inspect atlas extraction",raw='joiner_titles'))
 foundry_line=dedicated.find('/obj/structure/component_workbench/toolsmith/foundry')
 foundry_age=re.search(r'#define FOUNDRY_MIN_AGE (\d+)',dedicated)
 if foundry_line>=0 and foundry_age and toolsmith_rows and metals and 'crafting_node_allowed(H, "machined_tools")' in dedicated:
@@ -499,6 +535,8 @@ for route in data['sources'].get('mechanisms',[]) if isinstance(data['sources'],
         key=canon(key)
         acquisition.setdefault(key,[]).append(entry)
 data['acquisition']=acquisition
+# Lamellar takes any metal lames (armour_parts.dm): the parent type is paid by its three forged kinds.
+acquisition.setdefault('/obj/item/armor_part/lames/metal',[]).append({'name':'Forge bronze, iron or steel lames','file':'code/game/objects/structures/blacksmithing/armour_parts.dm','line':1,'guidance_only':True,'conditions':'Any set of bronze, iron or steel lames from the anvil (armour parts) pays. A laced piece takes the tier of the weakest lames in it.','audit_commit':''})
 for route in tanning_routes + rope_routes + woodworking_routes + dressmaking_routes:
     for resource in route['outputs']:
         acquisition.setdefault(canon(resource),[]).append(route)

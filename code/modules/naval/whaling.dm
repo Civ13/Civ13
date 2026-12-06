@@ -318,7 +318,11 @@
 /////////////////////////////////////////////////////////////////////////////
 // On-demand population
 
+// chance: percent chance per visitor and cycle that a missing herd of this
+// kind is even tried. Seals hauled out on land are a rare sight (Val,
+// 2026-12-06), so their chance is low; whales keep every chance.
 /datum/on_demand_kind/sea_mammal
+	var/chance = 100
 
 /datum/on_demand_population/sea_mammals
 	name = "whales and seals"
@@ -344,14 +348,22 @@
 		var/datum/on_demand_kind/sea_mammal/S = new
 		S.name = "seal"
 		S.path = /mob/living/simple_animal/sea_mammal/seal
-		S.herd_min = 2
-		S.herd_max = 4
-		S.max_target = 12
+		S.herd_min = 1
+		S.herd_max = 2
+		S.max_target = 4
+		S.chance = 15
 		kind_list += S
 	return kind_list
 
 /datum/on_demand_population/sea_mammals/cap()
-	return 16
+	return 10
+
+// Rare kinds only get a try now and then, so a coast is not always lined with seals.
+/datum/on_demand_population/sea_mammals/kinds_near(turf/V)
+	. = list()
+	for (var/datum/on_demand_kind/sea_mammal/K in kinds())
+		if (K.chance >= 100 || prob(K.chance))
+			. += K
 
 // A living player within SEA_MAMMAL_VISIT_RANGE of open salt water at the surface.
 /datum/on_demand_population/sea_mammals/visitor_at(mob/living/M)

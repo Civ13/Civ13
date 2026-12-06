@@ -72,7 +72,35 @@
 
 /// Returns the running water source feeding this structure, or null if it has none or holds no water.
 /obj/structure/proc/station_water_feed()
-	return water_capacity ? running_water_feed(src) : null
+	if (!water_capacity)
+		return null
+	. = running_water_feed(src)
+	station_water_cue(!!.)
+
+// A small drop in the corner says the station is fed from running water
+// beside it, not through a pipe. Every feed check keeps it in step; placing or
+// moving a station and an aqueduct piece wetting or drying refresh it too.
+/obj/structure/var/tmp/station_cue_shown = null
+
+/// Shows or hides the running-water cue. Removal goes by appearance, so a copy restored from a save is cleared too.
+/obj/structure/proc/station_water_cue(show)
+	if (station_cue_shown == show)
+		return
+	station_cue_shown = show
+	var/image/cue = image('icons/obj/station_water.dmi', "running_water")
+	cue.mouse_opacity = 0
+	overlays -= cue
+	if (show)
+		overlays += cue
+
+/// Refreshes the running-water cue of the water-using stations within one tile of T.
+/proc/station_water_cue_refresh_around(turf/T)
+	if (!T)
+		return
+	for (var/turf/N in range(1, T))
+		for (var/obj/structure/S in N)
+			if (S.water_capacity && !QDELETED(S))
+				S.station_water_feed()
 
 // Checks availability without drawing from the tank. A user can receive the shortage warning.
 /// Returns TRUE when the structure has running water or enough stored water for amount, warning user if not.

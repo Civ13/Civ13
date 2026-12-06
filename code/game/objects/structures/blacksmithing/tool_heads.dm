@@ -24,8 +24,99 @@
 			/obj/item/weapon/material/scythe/old = /obj/item/weapon/material/part/scythe,
 			/obj/item/weapon/material/shovel/mattock = /obj/item/weapon/material/part/mattock,
 			/obj/item/weapon/material/pitchfork = /obj/item/weapon/material/part/pitchfork,
-			/obj/item/weapon/hammer = /obj/item/weapon/material/part/hammer)
+			/obj/item/weapon/hammer = /obj/item/weapon/material/part/hammer,
+			/obj/item/weapon/material/hatchet/tribal/adze = /obj/item/weapon/material/part/adze)
 	return parts
+
+// Stone-age heads (Val 2026-12-06). A stone or bone tool is made from a shaped
+// head, a handle and a binding: the stack recipes make only the head. Metal
+// heads are socketed or wedged and need no binding.
+
+/// TRUE when a head of this material has to be lashed to its handle.
+/proc/tool_head_needs_binding(material_name)
+	return material_name in list("stone", "sandstone", "bone", "flint", "obsidian", "marble", "granite", "basalt", "chitin", "antler")
+
+/// TRUE when S can lash a tool head: sinew, rope or crude twine.
+/proc/is_tool_binding(obj/item/stack/S)
+	return istype(S) && !QDELETED(S) && S.amount >= 1 && (istype(S, /obj/item/stack/sinew) || istype(S, /obj/item/stack/material/rope) || istype(S, /obj/item/stack/crude_twine))
+
+/// A binding user carries (hands, pockets, worn), stands on or keeps in storage within reach, or null.
+/proc/find_tool_binding(mob/user)
+	var/turf/site = get_turf(user)
+	if (!user || !site)
+		return null
+	for (var/obj/item/stack/S in user.contents + site.contents)
+		if (is_tool_binding(S))
+			return S
+	if (ishuman(user))
+		for (var/obj/item/stack/S in craft_storage_items(user))
+			if (is_tool_binding(S))
+				return S
+	return null
+
+// Crude grass twine holds a head loosely, as on the flint axe: the tool keeps
+// half its durability (a hatchet: half its handle).
+/// Applies the binding's effect to a freshly fitted tool.
+/proc/apply_tool_binding(obj/item/tool, weak_binding)
+	if (!weak_binding || !istype(tool, /obj/item/weapon/material))
+		return
+	if (istype(tool, /obj/item/weapon/material/hatchet))
+		var/obj/item/weapon/material/hatchet/axe = tool
+		if (axe.component_wear && axe.material)
+			axe.init_hatchet_wear()
+			axe.hatchet_handle_max = max(1, axe.hatchet_handle_max * 0.5)
+			axe.hatchet_handle_hp = min(axe.hatchet_handle_hp, axe.hatchet_handle_max)
+			axe.sync_hatchet_wear()
+			tool.desc += " Its crude grass binding wears out quickly."
+			return
+	var/obj/item/weapon/material/M = tool
+	M.maxhealth = max(1, round(M.maxhealth * 0.5))
+	M.health = min(M.health, M.maxhealth)
+	tool.desc += " Its crude grass binding wears out quickly."
+
+/// The tool a head of material_name makes when fitted: stone and bone heads
+/// make the stone-age tool with its own look and stats.
+/proc/primitive_tool_type(result, material_name)
+	if (material_name == "stone" || material_name == "sandstone")
+		if (result == /obj/item/weapon/material/pickaxe)
+			return /obj/item/weapon/material/pickaxe/stone
+		if (result == /obj/item/weapon/material/hatchet)
+			return /obj/item/weapon/material/hatchet/tribal
+	else if (material_name == "bone")
+		if (result == /obj/item/weapon/material/pickaxe)
+			return /obj/item/weapon/material/pickaxe/bone
+		if (result == /obj/item/weapon/material/shovel)
+			return /obj/item/weapon/material/shovel/bone
+		if (result == /obj/item/weapon/material/hatchet)
+			return /obj/item/weapon/material/hatchet/tribal/bone
+	return result
+
+/// The family tool a stone-age variant belongs to, for rehafting; else tool_type.
+/proc/primitive_tool_family(tool_type)
+	if (tool_type == /obj/item/weapon/material/pickaxe/stone || tool_type == /obj/item/weapon/material/pickaxe/bone)
+		return /obj/item/weapon/material/pickaxe
+	if (tool_type == /obj/item/weapon/material/shovel/bone)
+		return /obj/item/weapon/material/shovel
+	if (tool_type == /obj/item/weapon/material/hatchet/tribal || tool_type == /obj/item/weapon/material/hatchet/tribal/bone)
+		return /obj/item/weapon/material/hatchet
+	return tool_type
+
+/// The tool this head makes when fitted.
+/obj/item/weapon/material/part/proc/assembled_tool_type()
+	return material ? primitive_tool_type(result, material.name) : result
+
+/obj/item/weapon/material/part/examine(mob/user)
+	..()
+	if (material && is_work_tool_head() && tool_head_needs_binding(material.name))
+		to_chat(user, SPAN_NOTICE("A [material.display_name] head must be lashed to its handle: carry sinew, rope or crude twine when you fit it."))
+
+/obj/item/weapon/material/part/adze
+	name = "adze blade"
+	icon_state = "crude_axehead"
+	desc = "A ground stone adze blade. Lash it crosswise to a handle with sinew, rope or crude twine."
+	result = /obj/item/weapon/material/hatchet/tribal/adze
+	result_name = "adze"
+	material = null
 
 /obj/item/weapon/material/part/hoe
 	name = "hoe blade"

@@ -288,7 +288,7 @@ class ManualCanonicalProfileTests(unittest.TestCase):
                          'tests/component_tools/checks.dm', 'tests/component_tools/workbench.dm',
                          'tests/component_tools/armor.dm', 'tests/component_tools/dedicated.dm',
                          'tests/component_tools/tool_heads.dm',
-                         'tests/component_tools/bowyer.dm', 'tests/component_tools/armourer.dm',
+                         'tests/component_tools/bowyer.dm', 'tests/component_tools/armourer.dm', 'tests/component_tools/joiner.dm',
                          'code/game/objects/structures/blacksmithing/dedicated_workbenches.dm',
                          'code/game/objects/structures/blacksmithing/armor_workbench.dm',
                          'tests/world_save/current_runtime.py', 'scripts/byond_runtime.py',

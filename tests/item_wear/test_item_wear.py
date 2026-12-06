@@ -39,6 +39,9 @@ class Item:
     def finish_wear(self, amount):
         return amount * self.finish
 
+    def crafted_wear(self, amount):
+        return amount  # crafting_quality.dm: covered by tests/crafting_quality
+
     def check_health(self, consumed):
         self.checked.append((self.health, consumed))
         return self.health <= 0
@@ -47,9 +50,10 @@ class Item:
 def project(name, args):
     source = HELPER.read_text(encoding='utf-8')
     source = re.sub(r'(?<![.\w])(health|maxhealth)\b(?!\()', r'src.\1', source)
-    for call in ('plating_wear', 'finish_wear', 'check_health'):
+    for call in ('plating_wear', 'finish_wear', 'crafted_wear', 'check_health'):
         source = re.sub(r'(?<![.\w/])' + call + r'\(', 'src.' + call + '(', source)
-    env = {'WEAR_BLOW': 'blow', 'WEAR_WORK': 'work', 'WEAR_HIT': 'hit', 'isnull': lambda v: v is None}
+    env = {'WEAR_BLOW': 'blow', 'WEAR_WORK': 'work', 'WEAR_HIT': 'hit', 'isnull': lambda v: v is None,
+           'machine_item_work_wear': lambda item, amount, cause: amount}
     return adapter.project(source, '/obj/item/proc/' + name, args, env)
 
 
@@ -198,7 +202,7 @@ class HatchetWearTest(unittest.TestCase):
     def test_spent_head_must_be_sharpened_and_parts_travel_whole(self):
         parts = (ROOT / 'code/game/objects/structures/blacksmithing/parts.dm').read_text()
         assembly = adapter.extract(parts, '/obj/item/weapon/material/part/proc/assemble_work_tool')
-        self.assertLess(assembly.index('&& health <= 0'), assembly.index('new result'))
+        self.assertLess(assembly.index('&& health <= 0'), assembly.index('new tool_type('))
         repair = adapter.extract(parts, '/obj/item/weapon/material/part/axehead/hatchet/repair_wear')
         self.assertIn('strain = min(strain, maxhealth - 1)', repair)
         travel = (ROOT / 'code/modules/persistence/region_travel_gear.dm').read_text()

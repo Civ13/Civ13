@@ -164,3 +164,33 @@ var/fs_runtime_error = FALSE
 	pour.reagents.add_reagent("boron", 20)
 	D.attackby(pour, null)
 	fs_check(D.dispense_into_beaker("boron", 5) == 5, "a dispenser gives back what was poured in")
+
+	var/obj/structure/chemical_dispenser/full/laboratory/gas_stock = new(T)
+	var/obj/item/weapon/reagent_containers/gas_vessel/hydrogen_bag = new(T)
+	hydrogen_bag.reagents.add_reagent("hydrogen", 15)
+	gas_stock.attackby(hydrogen_bag, null)
+	fs_check(!gas_stock.beaker && hydrogen_bag.reagents.total_volume == 0 && hydrogen_bag.loc == T, "a closed gasbag fills stock without a dispensing beaker or losing the bag")
+	gas_stock.attackby(hydrogen_bag, null)
+	hydrogen_bag.reagents.add_reagent("hydrogen", 8)
+	gas_stock.attackby(hydrogen_bag, null)
+	var/obj/item/weapon/reagent_containers/gas_vessel/cylinder/oxygen_cylinder = new(T)
+	oxygen_cylinder.reagents.add_reagent("oxygen", 11)
+	gas_stock.beaker = new /obj/item/weapon/reagent_containers/glass/beaker(gas_stock)
+	var/obj/item/weapon/reagent_containers/glass/beaker/output_beaker = gas_stock.beaker
+	gas_stock.attackby(oxygen_cylinder, null)
+	fs_check(gas_stock.beaker == output_beaker && output_beaker.reagents.total_volume == 0 && oxygen_cylinder.reagents.total_volume == 0, "a cylinder fills stock without adding anything to the installed beaker")
+	fs_check(gas_stock.dispense_into_beaker("hydrogen", 50) == 23 && gas_stock.dispense_into_beaker("hydrogen", 1) == 0, "hydrogen refills add exactly once, while an empty bag adds nothing")
+	// Use a fresh beaker so different reagents never mix during the test.
+	output_beaker.loc = T
+	gas_stock.beaker = new /obj/item/weapon/reagent_containers/glass/beaker(gas_stock)
+	fs_check(gas_stock.dispense_into_beaker("oxygen", 50) == 11 && gas_stock.dispense_into_beaker("oxygen", 1) == 0, "the cylinder's exact oxygen charge can be dispensed once")
+	var/obj/item/pressure_tank/diving/air_bottle = new(T)
+	var/air_before = air_bottle.air_seconds
+	gas_stock.attackby(air_bottle, null)
+	fs_check(air_bottle.air_seconds == air_before && air_bottle.loc == T && !gas_stock.dispensable_reagents.len, "a diving bottle is not a source of chemical reagent stock")
+	var/obj/structure/chemical_dispenser/soda/soda = new(T)
+	soda.beaker = new /obj/item/weapon/reagent_containers/glass/beaker(soda)
+	var/obj/item/weapon/reagent_containers/gas_vessel/drinks_bag = new(T)
+	drinks_bag.reagents.add_reagent("hydrogen", 3)
+	soda.attackby(drinks_bag, null)
+	fs_check(drinks_bag.reagents.get_reagent_amount("hydrogen") == 3, "a drinks dispenser still refuses sealed gasbags")

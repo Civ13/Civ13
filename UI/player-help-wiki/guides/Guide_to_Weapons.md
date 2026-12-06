@@ -932,15 +932,19 @@ After **Mechanized Warfare** you can craft three World War II anti-tank launcher
 
 ## Firearm maintenance and configuration
 
-Before working, **unload the chamber and internal ammunition, remove the inserted magazine even if empty, and unload any attached grenade launcher**. Hold the gun and keep the part in your active hand. Installation or removal takes **15 ticks** and cancels if access, compatibility, tools or ammunition change. A gun under work cannot fire or reload.
+Before working, **unload the chamber and internal ammunition, remove the inserted magazine even if empty, and unload any attached grenade launcher**. Hold the gun and carry the part in a hand, a pocket or a bag you hold or wear. Installation or removal takes **15 ticks** and cancels if access, compatibility, tools or ammunition change. A gun under work cannot fire or reload.
 
 | Part | Required tool or station |
 | --- | --- |
 | Optic or optic rail | Screwdriver in your inventory |
 | Underbarrel grip, bipod, weapon light or launcher | Adjacent, anchored firearm maintenance bench |
-| Compatible bayonet or suppressor | Hand installation |
+| Compatible bayonet or suppressor | Hand installation (long guns have separate muzzle and bayonet slots, so both fit at once; pistols take no bayonet) |
 
-Use **Field Strip** to select a part to remove; the same tool rules apply. Integrated iron sights remain installed, and removed parts drop at your feet. **Remove an optic before removing its adapter.**
+Right-click the gun and choose **Inspect Weapon** (or **Field Strip**) to open its window. It shows whether the gun is loaded, whether you have the screwdriver or bench a part needs, each attachment slot (optic, rail adapter, muzzle, bayonet, underbarrel) with what is fitted and a **Remove** button, and every attachment you carry with a **Fit** button. A part that fits shows how handling and weight would change; one that doesn't says exactly why, such as "needs a picatinny mount" or "unload it first". The same tool rules apply. Integrated iron sights remain installed. Removed parts go to a free hand, then into a bag you carry, and only drop at your feet when neither has room. **Remove an optic before removing its adapter.**
+
+Slots you can work on right now, with the tool or bench they need at hand, are highlighted. Standing next to a firearm maintenance bench, right-click the bench and choose **Inspect Weapon Here** to open the window for the gun you are holding.
+
+You can also look at a weapon you are not holding: examine a gun lying next to you, or a person standing next to you who holds one, and click **Inspect**. This view shows the gun's parts and slots but cannot change anything; pick the gun up to work on it.
 
 ### Dovetail-to-Picatinny rail
 
@@ -997,7 +1001,7 @@ These gun families are built from four parts:
 
 The makeshift bolt rifle, the training Arisaka, the makeshift revolver, the Panther revolver and the makeshift AK cannot be taken apart. Emplaced and vehicle-mounted guns, such as the Maxim, Vickers, DShK and autocannons, are serviced in place and have no removable parts.
 
-Hold the gun, then right-click it and choose **Gun Parts** to open its parts panel. The panel shows whether the gun can fire and what is stopping it, its cartridge, handling and the magazines or clips it takes, and each installed part with its condition and a **Remove** button. Unload the gun before working on it. Every gun part you carry is listed too, with a preview of what fitting it would change: handling before and after, the cartridge, and whether the gun would still fire. Hold a part in your active hand to get a **Fit** button, or use it on the gun. Examining the gun up close also lists its parts. Each family's parts only fit guns of that family.
+Hold the gun, then right-click it and choose **Inspect Weapon** (or **Gun Parts**). On a modular gun the window also shows whether the gun can fire and what is stopping it, its cartridge, handling and the magazines or clips it takes, and each installed part with its condition and a **Remove** button. Unload the gun before working on it. Every gun part you carry is listed too, with a preview of what fitting it would change: handling before and after, the cartridge, and whether the gun would still fire. Press **Fit** on any part you carry, or use it on the gun. Examining the gun up close also lists its parts. Each family's parts only fit guns of that family.
 
 **Salvaging parts:** next to a firearm maintenance bench, a part you carry can be scrapped from the parts panel's **Salvage** button, or by using the part on the bench. You are first shown what is destroyed and what comes back, and nothing happens until you confirm. Salvage returns about half the part's factory materials, less for worn parts: a new AK barrel (3 steel) gives back 2 steel, while a worn-out barrel gives back nothing.
 
@@ -1165,7 +1169,7 @@ At **ages 3 and 4**, with **Gunsmithing** unlocked, you can assemble a flintlock
 | Musket stock | Plank Tools menu | 3 softwood, 240 ticks |
 | Pistol barrel | Iron on an anvil, choose flintlock parts | 20 iron |
 | Musket barrel | Iron on an anvil, choose flintlock parts | 30 iron |
-| Flintlock mechanism | Steel on a steel-faced or steel anvil | 2 steel |
+| Flintlock mechanism | Steel on a steel-faced or steel anvil | 2 steel and a metal spring held, worn or at your feet |
 
 Existing blacksmith skill and job restrictions apply. Gather flint from rocks with **Grab intent**, then strike a rock with it until sharpened.
 
@@ -1277,7 +1281,7 @@ A broken drone stops responding until it is repaired with a welding tool or tape
 
 ## Moving guns with horses
 
-A **gun limber** (20 wood, Cannon) is a two-wheeled cart a field gun hooks onto. Hitch it behind a horse, an ox or a carriage the same way as any cart (Hitch Cart, or drag it onto the animal).
+A **gun limber** (20 wood, 2 wheels and a shaft, Cannon) is a two-wheeled cart a field gun hooks onto. Hitch it behind a horse, an ox or a carriage the same way as any cart (Hitch Cart, or drag it onto the animal).
 
 - **Limber up:** drag a field gun onto the limber, or use **Limber Up Gun** next to both. The gun rides on the limber and the team draws it wherever it goes.
 - **Unlimber:** click the limber with an empty hand, or use **Unlimber Gun**. The gun is set down behind the limber with its muzzle pointing away from the team, ready to aim. There must be room behind the limber.

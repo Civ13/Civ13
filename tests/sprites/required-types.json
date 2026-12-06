@@ -182,5 +182,8 @@
   "/obj/structure/altar/holy_site/marker/ribbons",
   "/obj/structure/altar/holy_site/marker/handprints",
   "/obj/structure/religious/torii",
-  "/obj/structure/faith_offering_box"
+  "/obj/structure/faith_offering_box",
+  "/obj/item/weapon/service_bell",
+  "/obj/item/door_feature/door_chime",
+  "/obj/structure/storage_container/parts_cabinet"
 ]

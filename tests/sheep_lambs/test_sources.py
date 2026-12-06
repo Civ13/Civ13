@@ -20,6 +20,14 @@ class SheepLambs(unittest.TestCase):
         self.assertLess(gate, ram)
         self.assertLess(ram, body.index('pregnant = TRUE'))
 
+    def test_growing_shorn_lamb_rebuilds_its_adult_sprite_from_fleece_state(self):
+        for sheep in ('sheep', 'sheep/female'):
+            with self.subTest(sheep=sheep):
+                birth = SOURCE.split(f'/mob/living/simple_animal/{sheep}/New()', 1)[1].split('\n/', 1)[0]
+                mature = birth.split('lamb = FALSE', 1)[1]
+                self.assertIn('update_icons()', mature)
+                self.assertNotIn('icon_state =', mature)
+
     def test_sheared_restore_rearms_one_regrowth_without_changing_corpses(self):
         restore = SOURCE.split('/mob/living/simple_animal/sheep/after_load()', 1)[1].split('\n/', 1)[0]
         schedule = SOURCE.split('/mob/living/simple_animal/sheep/proc/regrowth()', 1)[1].split('\n/', 1)[0]
