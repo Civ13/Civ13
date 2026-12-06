@@ -228,13 +228,29 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 
 // A solo pilot or driver records their own trial as a log (Val, 2026-12-02):
 // the paper or book in their free hand, the pen anywhere on them.
+// The vehicle's driver record can lag behind its pilot (a world reload or a
+// crossing restores the seat and the controls without it), so the seat they
+// are buckled into and the controls in their hand count too.
 /// Returns TRUE when H is at the controls of vehicle machine.
 /proc/demonstration_driven_by(atom/machine, mob/living/human/H)
 	var/obj/structure/vehicleparts/axis/V = machine
-	return istype(V) && !QDELETED(V) && istype(H) && V.driver == H
+	if (!istype(V) || QDELETED(V) || !istype(H))
+		return FALSE
+	if (V.driver == H)
+		return TRUE
+	var/obj/structure/bed/chair/drivers/D = H.buckled
+	if (istype(D) && D.buckled_mob == H && D.seat_axis() == V)
+		return TRUE
+	for (var/obj/item/vehicleparts/wheel/modular/W in list(H.l_hand, H.r_hand))
+		if (W.control && W.control.axis == V)
+			return TRUE
+	return FALSE
 
 /// Returns TRUE when H is at the controls of a vehicle within demonstration range.
 /proc/demonstration_log_keeper(mob/living/human/H)
+	var/obj/structure/bed/chair/drivers/D = istype(H) ? H.buckled : null
+	if (istype(D) && demonstration_driven_by(D.seat_axis(), H))
+		return TRUE
 	for (var/obj/structure/vehicleparts/axis/V in demonstration_nearby_vehicles(H))
 		if (demonstration_driven_by(V, H))
 			return TRUE
