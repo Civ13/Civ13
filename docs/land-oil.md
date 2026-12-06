@@ -55,7 +55,22 @@ Code: `code/modules/1713/prospecting.dm`.
   20 seconds of augering on open natural ground reports the field under the
   tile and the direction of the best field within three cells (24 tiles).
 
+## Drilling
+
+Code: `code/modules/1713/oil_drilling.dm`.
+
+- Cable-tool derrick (Steam Power; 30 soft wood, a drive belt and a shaft,
+  hammer). Built on open natural ground. Someone works its spring pole: each
+  5-second stroke bores 5 seconds of a 30-minute bore, more when a prime mover
+  drives it (`mechanical_drive_factor`). Progress is saved.
+- When the bore is done over a live field it leaves a wellhead
+  (`/obj/structure/oil_spring/wellhead`), which wells and buckets use like a
+  spring but which never claims a free field. Over no field it is a dry hole.
+- Striking a rich field gushes: a minute of spray, 1,000 units lost from the
+  field, oil on the tiles around, and fire if a flame is within two tiles.
+- Take the derrick down (hammer) and build a wooden oil well on the wellhead.
+
 ## Still to build
 
-Cable-tool derrick and wellhead, rotary rig and pump jack, and the seismic
-survey set, per the plan Val approved on 2026-12-06.
+Rotary rig, pump jack and casing pipe, and the seismic survey set, per the
+plan Val approved on 2026-12-06.

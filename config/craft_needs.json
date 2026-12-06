@@ -742,5 +742,14 @@
       "/obj/item/machine_part/shaft": 1,
       "/obj/item/stack/material/leather": 1
     }
+  },
+  "/obj/structure/oil_derrick": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/machine_part/belt": 1,
+      "/obj/item/machine_part/shaft": 1
+    }
   }
 }
