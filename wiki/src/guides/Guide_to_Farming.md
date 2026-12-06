@@ -377,7 +377,7 @@ Sunflower and linseed oil fuel lanterns, oil lamps and torches like the other pl
 Coffee grows wild in **jungle** and **savanna**, and you can forage its seeds there. Plant them in jungle, savanna or semi-arid soil. A harvest gives **green coffee**, a handful of coffee cherries. They are not a drink yet:
 
 1. **Roast** the green coffee in a lit campfire, stove or oven. It comes out as **roasted coffee beans**, which never spoil. You can chew them for a small pick-me-up, but roasting them a second time burns them.
-2. **Grind** the roasted beans in a mortar and pestle. Each handful gives 3 units of **coffee grounds**.
+2. **Grind** the roasted beans in a mortar and pestle. Each handful gives 3 units of **coffee grounds**. A **coffee mill** is quicker and gets 4 units from each handful in half the time: make it from 2 wood in the **kitchen** crafting menu (Basic Toolmaking), with a gear set and a shaft of any material held or at your feet ([machine parts](Guide_to_Tool_Materials.md#machine-parts)). Hold the beans and use them on the mill, then pour the grounds out like any container. It grinds nothing but roasted coffee.
 3. **Brew** the grounds with water. Use a small pot on a lit campfire or stove; the coffee is ready when the pot finishes boiling. You can also use a wooden mug with a hot stone (the mug's hot-stone action). Each unit of grounds turns 4 units of water into 5 units of coffee, so one handful of beans makes 15 units. If there isn't enough water, the leftover grounds wait for more.
 
 Coffee keeps you awake and alert, warms you, gives you back a little energy and lifts your mood slightly. Drinking too much at once gives you the jitters. Mix it with milk for a café latte or with ice for iced coffee.
