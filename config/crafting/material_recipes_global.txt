@@ -2444,6 +2444,7 @@ RECIPE: /material/steel/,petroleum refinery,/obj/structure/refinery,22,230,1,1,p
 RECIPE: /material/steel/,coal liquefaction plant,/obj/structure/coal_liquefaction,30,300,1,1,production,110,0,0,8,null
 RECIPE: /material/steel/,biofuel refinery,/obj/structure/refinery/biofuel,18,200,1,1,production,115,0,0,8,null
 RECIPE: /material/steel/,offshore survey kit,/obj/item/weapon/offshore_survey_kit,2,80,0,1,production,90,0,0,8,null
+RECIPE: /material/iron/,prospector's kit,/obj/item/weapon/prospector_kit,2,80,0,1,production,90,0,0,8,null
 RECIPE: /material/steel/,offshore platform kit,/obj/item/weapon/bridge_span/offshore,24,220,0,1,production,110,0,0,8,null
 RECIPE: /material/steel/,offshore oil tank,/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore,12,120,0,1,production,100,0,0,8,null
 RECIPE: /material/steel/,offshore drilling rig,/obj/structure/oilwell/offshore,45,400,1,1,production,120,0,0,8,null
@@ -2685,6 +2686,7 @@ RECIPE: /material/wood/soft/,hand spindle,/obj/item/rope_spindle,1,30,0,1,econom
 RECIPE: /material/wood/soft/,hand ropewalk,/obj/structure/ropewalk,12,200,1,1,economy & production,19,0,0,8,null
 RECIPE: /material/wood/soft/,compost bin,/obj/structure/compost,10,150,1,1,economy & production,35,0,0,8,null
 RECIPE: /material/wood/soft/,oil well,/obj/structure/oilwell,40,270,1,1,economy & production,105,0,0,8,null
+RECIPE: /material/wood/soft/,cable-tool derrick,/obj/structure/oil_derrick,30,270,1,1,economy & production,105,0,0,8,null
 RECIPE: /material/wood/soft/,oil deposit,/obj/structure/oil_deposits,6,100,1,1,economy & production,105,0,0,8,null
 RECIPE: /material/wood/soft/,gunsmithing bench,/obj/structure/gunbench,13,180,1,1,economy & production,118,0,0,8,null
 RECIPE: /material/wood/soft/,ethanol distillery,/obj/structure/distillery,15,180,1,1,economy & production,45,0,0,8,null
