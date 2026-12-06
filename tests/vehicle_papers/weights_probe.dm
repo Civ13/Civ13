@@ -62,6 +62,28 @@ var/naval_runtime_error = FALSE
 		if (M.simulated)
 			qdel(M)
 
+// Fills its tanks (unless fill is FALSE: premades come fuelled) and checks
+// it still moves with every seat taken.
+/proc/weights_check_full(obj/structure/vehicleparts/axis/A, label, fill = TRUE)
+	// Gliders and steam traction engines have no fuel engine to stall.
+	if (!istype(A.engine, /obj/structure/engine/internal))
+		return
+	var/seats = 0
+	for (var/obj/structure/vehicleparts/frame/VF in A.components)
+		for (var/obj/structure/bed/chair/C in VF.loc)
+			seats++
+		if (fill)
+			for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/K in VF.loc)
+				K.reagents.add_reagent("gasoline", K.volume)
+	var/power = A.engine ? A.engine.maxpower * 2 : 0
+	if (istype(A, /obj/structure/vehicleparts/axis/aircraft))
+		var/obj/structure/vehicleparts/axis/aircraft/P = A
+		for (var/obj/structure/engine/internal/E in P.wing_engines())
+			power += E.maxpower * 2
+	var/crewed = A.get_weight() + seats * VEHICLE_WEIGHTS_PROBE_RIDER
+	var/limit = min(A.maxpower, power)
+	naval_check(crewed <= limit, "the [label] moves with its [seats] seats filled ([crewed] of [limit])")
+
 /proc/naval_checks()
 	works_fixture()
 	if (!research_nodes.len)
@@ -134,6 +156,29 @@ var/naval_runtime_error = FALSE
 	qdel(G)
 	works_fixture()
 
+	// ---- Every model a workshop or hangar builds, tanks filled, seats filled ----
+	var/spot = 0
+	for (var/wtype in list(/obj/structure/car_workshop, /obj/structure/car_workshop/hangar))
+		var/obj/structure/car_workshop/probe_shop = new wtype(null)
+		var/list/model_names = probe_shop.models()
+		qdel(probe_shop)
+		for (var/model in model_names)
+			var/obj/structure/car_workshop/WS = new wtype(locate(2 + (spot % 10) * 15, 2 + round(spot / 10) * 15, 1))
+			spot++
+			var/list/need = WS.costs(model)
+			WS.stock = list()
+			for (var/key in need)
+				WS.stock[key] = need[key] * 2
+			var/obj/structure/vehicleparts/axis/A = WS.complete_assembly(model)
+			if (!istype(A))
+				naval_check(FALSE, "the [model] is built ([A])")
+				continue
+			weights_check_full(A, model)
+	for (var/x = 1, x <= world.maxx, x++)
+		for (var/y = 1, y <= world.maxy, y++)
+			weights_clear(locate(x, y, 1))
+	sleep(10)
+
 	// ---- Every premade vehicle, fuelled as it comes, with its seats filled ----
 	var/i = 0
 	for (var/type in subtypesof(/obj/effects/premadevehicles))
@@ -148,13 +193,7 @@ var/naval_runtime_error = FALSE
 		if (!A.components.len || !istype(A.engine, /obj/structure/engine/internal))
 			continue
 		built++
-		var/seats = 0
-		for (var/obj/structure/vehicleparts/frame/VF in A.components)
-			for (var/obj/structure/bed/chair/C in VF.loc)
-				seats++
-		var/crewed = A.get_weight() + seats * VEHICLE_WEIGHTS_PROBE_RIDER
-		var/limit = min(A.maxpower, A.engine.maxpower * 2)
-		naval_check(crewed <= limit, "the premade [A.name] moves with its [seats] seats filled ([crewed] of [limit])")
+		weights_check_full(A, "premade [A.name]", FALSE)
 	naval_check(built >= 60, "the premade vehicles were built ([built])")
 
 #undef VEHICLE_WEIGHTS_PROBE_RIDER
