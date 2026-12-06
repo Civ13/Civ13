@@ -15820,6 +15820,8 @@
 ":furniture_design_picture": ["shape, finish, part_a, part_b", "Returns the picker picture of a furniture design."],
 ":furniture_finish_color": ["finish", "Returns the colour code for a furniture finish name, or null."],
 ":furniture_joinery_available": ["mob/living/human/H, obj/item/I", "Returns TRUE when I is equipped by H or lies on H's tile and is usable for joinery."],
+":furniture_joinery_base_note": ["list/spec", "Returns the crafting-window note for spec's base piece, or \"\" when it has none."],
+":furniture_joinery_base_ok": ["obj/item/B, list/spec, turf/site", "Returns TRUE when B is a usable base piece for spec, lying on site (or anywhere when site is null)."],
 ":furniture_joinery_carving_material": ["material/stock", "Returns the material used to pick carving tools for stock, treating softwood as plain wood."],
 ":furniture_joinery_equipped": ["mob/living/human/H, obj/item/I", "Returns TRUE when I is equipped by H and still in working order."],
 ":furniture_joinery_spec": ["datum/stack_recipe/R", "Returns the configured joinery specification for recipe R, or null."],
