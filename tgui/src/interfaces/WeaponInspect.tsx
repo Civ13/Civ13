@@ -9,6 +9,7 @@ import { Pill, type Tone } from './kit';
 // labelled slot box beside each place a part goes, and under it the parts you
 // carry. Drag a part onto its slot, or select it and press Fit here; drag a
 // fitted part down to the tray, or press Remove. The server checks every ask.
+// A weapon someone else holds, or one lying nearby, is shown to look at only.
 
 // The picture is 32 game pixels a side, drawn seven times larger.
 const GUN = 224, GUTTER = 22, BOX = 136, GAP = 10;
@@ -30,10 +31,11 @@ export function sentence(text: unknown): string {
   const plain = clause(text);
   return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
-function toolText(tool: unknown): string {
+// ready: the tool is at hand ("firearm bench ready"); otherwise the slot says what it needs.
+function toolText(tool: unknown, ready = false): string {
   const plain = str(tool).trim();
   if (!plain || plain === 'by hand') return 'by hand';
-  return `needs a ${plain}`;
+  return ready ? `${plain} ready` : `needs a ${plain}`;
 }
 function fraction(value: unknown): number {
   const n = Number(value);
@@ -77,7 +79,8 @@ export function WeaponInspect(ui: ScreenProps<WeaponInspectData>) {
   const parts: WeaponInspectPart[] = inner ? list(internals?.carried) : list(data.carried);
   const targetOf = (part: WeaponInspectPart) => str(inner ? part.slot : part.socket);
   const busy = !!data.busy;
-  const can = interactive && !busy;
+  const readonly = !!data.readonly;
+  const can = interactive && !busy && !readonly;
 
   const [picked, setPicked] = useState('');
   const [hotPart, setHotPart] = useState('');
@@ -137,18 +140,22 @@ export function WeaponInspect(ui: ScreenProps<WeaponInspectData>) {
     if (part) cls += ' winsp-slot-full';
     if (lit) cls += activePart?.block && litSlot === id ? ' winsp-slot-no' : ' winsp-slot-lit';
     if (dragFits && over === id) cls += ' winsp-slot-drop';
+    // Slots whose tool is at hand stand out from the ones that need a tool or bench the player lacks.
+    const ready = !readonly && slot.ready !== undefined && slot.ready !== null ? !!slot.ready : null;
+    if (ready !== null) cls += ready ? ' winsp-slot-ready' : ' winsp-slot-wait';
     // An empty slot names the carried parts that go in it.
     const waiting = part ? [] : parts.filter(other => targetOf(other) === id).map(other => str(other.name));
     const condition = part && part.condition !== undefined && part.condition !== null ? Math.round(Number(part.condition) || 0) : null;
     return <div key={id} className={cls} role="group" aria-label={`${label} slot`} style={{ top: boxTop(count, i), height: BOX }}
       onMouseEnter={() => setHotSlot(id)} onMouseLeave={() => setHotSlot(old => old === id ? '' : old)}
       onClick={fitsHere ? () => fit(picked) : undefined}
-      onDragOver={(event: DragEvent) => { if (drag?.kind !== 'fit') return; if (dragFits && can) event.preventDefault(); setOver(id); }}
-      onDragLeave={() => setOver(old => old === id ? '' : old)}
-      onDrop={(event: DragEvent) => { event.preventDefault(); if (dragFits && drag?.kind === 'fit') fit(drag.ref); endDrag(); }}>
-      <div className="winsp-slot-head"><strong>{label}</strong><small>{toolText(slot.tool)}</small></div>
+      onDragOver={readonly ? undefined : (event: DragEvent) => { if (drag?.kind !== 'fit') return; if (dragFits && can) event.preventDefault(); setOver(id); }}
+      onDragLeave={readonly ? undefined : () => setOver(old => old === id ? '' : old)}
+      onDrop={readonly ? undefined : (event: DragEvent) => { event.preventDefault(); if (dragFits && drag?.kind === 'fit') fit(drag.ref); endDrag(); }}>
+      <div className="winsp-slot-head"><strong>{label}</strong><small>{toolText(slot.tool, !!ready)}</small></div>
       {part ? <div className={`winsp-fitted${can && !part.block ? ' winsp-grab' : ''}`} title={str(part.name)} draggable={can && !part.block}
         onDragStart={(event: DragEvent) => {
+          if (!can || part.block) { event.preventDefault(); return; }
           event.dataTransfer?.setData('text/plain', str(part.name));
           if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
           setDrag({ kind: 'remove', slot: id }); setHotSlot(''); setHotPart('');
@@ -159,11 +166,11 @@ export function WeaponInspect(ui: ScreenProps<WeaponInspectData>) {
         {slot.required ? <Pill tone="warn">Missing</Pill> : <Pill tone="muted">Empty</Pill>}
         {!inner && id === 'optic' && !!data.iron_sights && <small>Iron sights in use</small>}
       </div>}
-      {part ? part.block ? <p className="winsp-why" title={sentence(part.block)}>Can&apos;t remove: {clause(part.block)}</p>
+      {readonly ? null : part ? part.block ? <p className="winsp-why" title={sentence(part.block)}>Can&apos;t remove: {clause(part.block)}</p>
         : part.preview ? <p className="winsp-note">{sentence(part.preview)}</p> : null
         : waiting.length && !fitsHere ? <p className="winsp-note">You carry: {waiting.join(', ')}</p> : null}
       <div className="winsp-slot-foot">
-        {part ? <Button disabled={!can || !!part.block} onClick={() => remove(id)}>Remove</Button>
+        {readonly ? null : part ? <Button disabled={!can || !!part.block} onClick={() => remove(id)}>Remove</Button>
           : fitsHere ? <Button className="winsp-primary" disabled={!can} onClick={(event: any) => { event?.stopPropagation?.(); fit(picked); }}>Fit here</Button> : null}
       </div>
     </div>;
@@ -176,7 +183,8 @@ export function WeaponInspect(ui: ScreenProps<WeaponInspectData>) {
     const cy = boxTop(count, i) + BOX / 2;
     const edge = side === 'left' ? 0 : width, knee = side === 'left' ? 10 : width - 10;
     const lit = litSlot === id || hotSlot === id;
-    return <g key={id} className={`winsp-leader${lit ? ' winsp-leader-lit' : ''}${slot.part ? ' winsp-leader-full' : ''}`}>
+    const wait = !readonly && slot.ready !== undefined && slot.ready !== null && !slot.ready;
+    return <g key={id} className={`winsp-leader${lit ? ' winsp-leader-lit' : ''}${slot.part ? ' winsp-leader-full' : ''}${wait ? ' winsp-leader-wait' : ''}`}>
       <polyline points={`${edge},${cy} ${knee},${cy} ${mx},${my}`} />
       <circle cx={mx} cy={my} r={lit ? 6 : 4.5} />
     </g>;
@@ -223,17 +231,25 @@ export function WeaponInspect(ui: ScreenProps<WeaponInspectData>) {
 
   const magazines = list(internals?.magazines).map(str).filter(Boolean);
   const trayTitle = inner ? 'Internal parts you carry' : 'Attachments you carry';
-  return <div className={`winsp${busy ? ' winsp-busy' : ''}`} onDragEnd={endDrag}>
-    <div className="winsp-top">
+  const needs = readonly ? [] : list(data.needs);
+  const where = str(data.where).trim();
+  // bench is the name of the firearm bench next to the player, null when there is none, and absent from older data.
+  const bench = str(data.bench).trim();
+  return <div className={`winsp${busy ? ' winsp-busy' : ''}${readonly ? ' winsp-readonly' : ''}`} onDragEnd={endDrag}>
+    {readonly ? <p className="winsp-where" role="note"><Pill tone="info">Look only</Pill> <span>{where || 'You can look but not change it.'}</span></p> : null}
+    <div className={needs.length ? 'winsp-top' : 'winsp-top winsp-top-one'}>
       <Facts title="Status" rows={list(data.status)} />
-      <Facts title="To work on it" rows={list(data.needs)} />
+      <Facts title="To work on it" rows={needs} />
     </div>
     <div className="winsp-bar">
       {views.length > 1 ? <div className="winsp-tabs" role="tablist" aria-label="Parts shown">
         {views.map(name => <button key={name} type="button" role="tab" aria-selected={view === name} className={view === name ? 'winsp-tab winsp-tab-on' : 'winsp-tab'}
           onClick={() => setView(name)}>{name === 'internals' ? 'Internals' : 'Attachments'}</button>)}
       </div> : <h2 className="winsp-title">{inner ? 'Internals' : 'Attachments'}</h2>}
-      {busy ? <Pill tone="progress">Work in progress</Pill> : <span className="winsp-bar-note">Hold the weapon unloaded to change it.</span>}
+      <span className="winsp-bar-end">
+        {readonly || data.bench === undefined ? null : bench ? <Pill tone="good">At the {bench}</Pill> : <Pill tone="muted">No firearm bench here</Pill>}
+        {readonly ? null : busy ? <Pill tone="progress">Work in progress</Pill> : <span className="winsp-bar-note">Hold the weapon unloaded to change it.</span>}
+      </span>
     </div>
     {slots.length ? <div className="winsp-stage" role="group" aria-label={inner ? 'Internal parts' : 'Attachment slots'} style={{ height }}>
       <div className="winsp-side">{left.map((slot, i) => renderSlot(slot, 'left', i, left.length))}</div>
@@ -246,15 +262,15 @@ export function WeaponInspect(ui: ScreenProps<WeaponInspectData>) {
       </div>
       <div className="winsp-side">{right.map((slot, i) => renderSlot(slot, 'right', i, right.length))}</div>
     </div> : <p className="winsp-none">This weapon takes no attachments.</p>}
-    <p className={`winsp-hint${hintTone ? ` winsp-hint-${hintTone}` : ''}`} role="status">{hint}</p>
+    {readonly ? null : <p className={`winsp-hint${hintTone ? ` winsp-hint-${hintTone}` : ''}`} role="status">{hint}</p>}
     {inner && magazines.length > 0 && <p className="winsp-takes"><b>Takes:</b> {magazines.join(', ')}.</p>}
-    <section className={`winsp-tray${trayDrop ? ' winsp-tray-open' : ''}${trayDrop && over === 'tray' ? ' winsp-tray-drop' : ''}`} aria-label={trayTitle}
+    {readonly ? null : <section className={`winsp-tray${trayDrop ? ' winsp-tray-open' : ''}${trayDrop && over === 'tray' ? ' winsp-tray-drop' : ''}`} aria-label={trayTitle}
       onDragOver={(event: DragEvent) => { if (!trayDrop) return; if (can) event.preventDefault(); setOver('tray'); }}
       onDragLeave={() => setOver(old => old === 'tray' ? '' : old)}
       onDrop={(event: DragEvent) => { event.preventDefault(); if (drag?.kind === 'remove') remove(drag.slot); endDrag(); }}>
       <h2>{trayTitle} <small>{trayDrop ? 'Drop here to remove it.' : 'From your hands, pockets or bags. Removed parts go to a free hand or a bag.'}</small></h2>
       {parts.length ? <ul className={inner ? 'winsp-parts winsp-parts-wide' : 'winsp-parts'}>{parts.map(renderPart)}</ul>
         : <p className="winsp-none">{inner ? 'You carry no parts for this weapon.' : 'You carry no attachments.'}</p>}
-    </section>
+    </section>}
   </div>;
 }

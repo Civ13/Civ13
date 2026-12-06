@@ -65,7 +65,7 @@ Flintlocks need **Gunsmithing**. There are two ways to make one.
 **Assembled from parts.** In the Imperial and Industrial Ages (and later on persistent worlds such as Gaia), a smith can forge the barrel and lock while a woodworker makes the stock:
 
 1. Make a **pistol butt** (1 softwood) or **musket stock** (3 softwood) from the softwood **Tools** menu.
-2. On an anvil, choose **flintlock parts** and forge a **pistol barrel** (20 iron) or **musket barrel** (30 iron), and a **flintlock mechanism** (2 steel, on a steel-faced or steel anvil).
+2. On an anvil, choose **flintlock parts** and forge a **pistol barrel** (20 iron) or **musket barrel** (30 iron), and a **flintlock mechanism** (2 steel, on a steel-faced or steel anvil, plus a metal spring held, worn or at your feet for its mainspring).
 3. Use sharpened flint on the mechanism, the barrel on the stock, then the mechanism on the barreled stock.
 
 The full rules are in [Flintlock parts assembly](Guide_to_Weapons.md#flintlock-parts-assembly). A flintlock's flint wears out after a few dozen shots; see [Gunflint in flintlocks](Guide_to_Flint.md#gunflint-in-flintlocks).
@@ -92,7 +92,17 @@ Solid steel anvils can be cast from the Industrial Age; until then, weld a steel
 
 From WW1 on, the gunsmithing bench lets you design your own gun from a stock, a receiver, a feeding system and a barrel, and then build copies of it.
 
-**Stocking the bench.** Click the bench with wood and steel sheets to load them; the bench shows how much of each it holds. Every part is paid for out of that stock.
+**Stocking the bench.** Click the bench with wood and steel sheets to load them, and with metal springs (see [machine parts](Guide_to_Tool_Materials.md#machine-parts)); the bench shows how much of each it holds. Wooden or bone springs are refused. Every part is paid for out of that stock.
+
+**Springs.** A gun's action takes its springs from the bench when you finish it or build it from a blueprint:
+
+| Receiver | Springs |
+| --- | --- |
+| Bolt-action, pump-action, revolver | 1 |
+| Semi-auto (small or large), open-bolt (small or large) | 2 |
+| Dual or triple selective fire | 3 |
+
+An internal magazine, a removable internal magazine or a tubular magazine adds one more spring for its follower. If the bench is short of springs when you press **Finish**, the design waits on the bench: lay more springs on it and finish again.
 
 **Designing a gun.** You need a Crafting skill of **2.5x**. Click the bench with an empty hand, press **Start New Gun**, then:
 
@@ -106,7 +116,7 @@ From WW1 on, the gunsmithing bench lets you design your own gun from a stock, a 
 
 You get the gun and a **blueprint** of it. If the bench runs short of materials at any step, the design is cancelled.
 
-**Building from a blueprint.** Anyone with a Crafting skill of **1.5x** can click a stocked bench with a blueprint to build another copy of that gun. It takes the same wood and steel.
+**Building from a blueprint.** Anyone with a Crafting skill of **1.5x** can click a stocked bench with a blueprint to build another copy of that gun. It takes the same wood, steel and springs.
 
 **Blueprint design codes.** Use a gun blueprint in your hand to see its design code (it starts with `C13GUN`). You can copy it and keep it outside the game or give it to someone else. To turn a code back into a gun, open a gunsmithing bench and choose **Import a design code** next to **Start New Gun**. The bench works through the code step by step as if you had picked each part yourself, so it asks for everything designing by hand does: the designing skill, parts and a look your people can already make, a caliber the receiver takes, and the steel and wood on the bench. If any part can't be made here, the bench says which one and cancels. If it all works, you get the gun and its blueprint.
 

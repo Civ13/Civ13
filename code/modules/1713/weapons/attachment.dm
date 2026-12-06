@@ -14,7 +14,7 @@ Current Defines (_defines/attachment.dm)
 #define ATTACH_STOCK 4
 #define ATTACH_BARREL 8
 #define ATTACH_UNDER 16
-#define ATTACH_ADV_SCOPE 32
+#define ATTACH_BAYONET 32
 #define ATTACH_SILENCER 64
 */
 
@@ -37,7 +37,10 @@ Current Defines (_defines/attachment.dm)
 			if (!(istype(A,/obj/item/weapon/attachment/scope/iron_sights)))
 				to_chat(user, "<span class='notice'>It has [A] attached.</span>")
 	if (attachment_slots || attachments.len || firearm_family)
-		to_chat(user, "<span class='notice'>Right-click it and choose Inspect Weapon to fit or remove parts.</span>")
+		if (loc == user)
+			to_chat(user, "<span class='notice'>[weapon_inspect_link("Inspect Weapon")] to fit or remove parts.</span>")
+		else
+			to_chat(user, "<span class='notice'>[weapon_inspect_link("Inspect it")] to see how it is set up.</span>")
 
 /obj/item/weapon/gun/dropped(mob/user)
 	..()
@@ -74,7 +77,7 @@ Current Defines (_defines/attachment.dm)
 	sharp = TRUE
 	edge = TRUE
 	attack_verb = list("slashed", "stabbed", "sliced", "torn", "ripped", "diced", "cut")
-	attachment_type = ATTACH_BARREL
+	attachment_type = ATTACH_BAYONET
 	force = 35
 	weight = 0.450
 	value = 12
@@ -109,7 +112,7 @@ Current Defines (_defines/attachment.dm)
 	sharp = FALSE
 	edge = FALSE
 	attack_verb = list("bashed")
-	attachment_type = ATTACH_BARREL
+	attachment_type = ATTACH_BAYONET
 	force = 1
 
 /obj/item/weapon/attachment/bayonet/flag/attack_self(mob/user)

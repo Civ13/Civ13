@@ -103,6 +103,10 @@
 		else
 			msg += "[T.He] [T.is] holding \icon[getFlatIcon(r_hand)] \a [r_hand] in [T.his] right hand.\n"
 
+	for (var/obj/item/weapon/gun/held_gun in list(l_hand, r_hand))
+		if (held_gun.attachment_slots || held_gun.attachments.len || held_gun.firearm_family)
+			msg += "[held_gun.weapon_inspect_link("Inspect [T.his] [held_gun.name]")]\n"
+
 	//gloves
 	if (gloves && !skipgloves)
 		if (gloves.blood_DNA)
