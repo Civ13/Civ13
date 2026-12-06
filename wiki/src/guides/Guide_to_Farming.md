@@ -308,13 +308,13 @@ Larger fields can be worked faster with machines. Each one works the ground on e
 | --- | --- | --- | --- | --- |
 | **Scythe** | 3 iron or 3 steel | **Iron Tools** | Held in hand | Reaping a ripe crop also reaps the ripe crops either side of it. |
 | **Seed drill** | 20 wood | **Advanced Agriculture** | A horse or an ox | Sows the seed packed in its box into every empty ploughed tile of a three-tile swath. |
-| **Reaping machine** | 10 iron | **Advanced Agriculture** | A horse or an ox | Reaps the ripe crops (produce and seed) of a three-tile swath into its box. It leaves unripe crops and trees alone. |
+| **Reaping machine** | 10 iron, 2 wheels and a gear set | **Advanced Agriculture** | A horse or an ox | Reaps the ripe crops (produce and seed) of a three-tile swath into its box. It leaves unripe crops and trees alone. |
 | **Gang plough** | 12 steel | **Automobiles** | A car or tractor | Ploughs a three-tile swath. |
 | **Combine harvester** | 30 steel | **Power Tools** | A car or tractor | Reaps a five-tile swath into its grain tank, which holds 80 loads. |
 
 Hitch a seed drill or reaping machine to a horse, cow or bull the same way as a [hand cart](Guide_to_Animals.md#hitching-a-cart), and tow a gang plough or combine behind a car or tractor like a cargo trailer. Open the box or tank to take out what the machine has gathered.
 
-The **threshing machine** (15 wood, **Advanced Agriculture**) separates grain. It runs from a turning prime mover such as a stoked stationary steam engine, placed beside it or joined to it by a line shaft. Load up to 40 sheaves of wheat, oats, barley or rice. Each sheaf gives **2 seed grain** and **1 straw**, piled on the machine's tile. Factory belts and arms can feed and empty it like any other hopper machine. With nothing driving it, it does nothing.
+The **threshing machine** (15 wood, a gear set, a shaft and a drive belt, **Advanced Agriculture**) separates grain. It runs from a turning prime mover such as a stoked stationary steam engine, placed beside it or joined to it by a line shaft. Load up to 40 sheaves of wheat, oats, barley or rice. Each sheaf gives **2 seed grain** and **1 straw**, piled on the machine's tile. Factory belts and arms can feed and empty it like any other hopper machine. With nothing driving it, it does nothing.
 
 ### Superphosphate
 

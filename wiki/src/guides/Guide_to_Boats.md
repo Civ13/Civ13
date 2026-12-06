@@ -93,7 +93,7 @@ Before diving bottles, divers had two ways to stay down longer than one breath.
 
 **Diving bell** (20 bronze, Wagons & Ships). Click it while it floats on the open sea, over a seabed with nothing on it, to lower it; anyone swimming on its tile rides it down. The seabed must not be too deep for its line. On the bottom it holds about ten minutes of air: stand in it to breathe instead of holding your breath, and anyone within 3 tiles of a bell with air can work as deep as the bell lies, whatever their swimming skill. Haul it back up from beside it to refill it at the surface.
 
-**Air pump and hose** (Naval Mines). The diving dress and helmet need Naval Mines. Wear an **air hose** (6 leather) on your back instead of an air bottle and use it on a **diving air pump** (10 wood) to couple it. The hose holds only two minutes of air, so someone on deck or the shore must keep cranking the pump (click it to work it). Each stroke feeds every hose coupled to it within 10 tiles across, on its level or the one below, and tops up a diving bell in that reach. Go further and the hose pulls taut. Hoses come uncoupled after a restart.
+**Air pump and hose** (Naval Mines). The diving dress and helmet need Naval Mines. Wear an **air hose** (6 leather) on your back instead of an air bottle and use it on a **diving air pump** (10 wood and a shaft) to couple it. The hose holds only two minutes of air, so someone on deck or the shore must keep cranking the pump (click it to work it). Each stroke feeds every hose coupled to it within 10 tiles across, on its level or the one below, and tops up a diving bell in that reach. Go further and the hose pulls taut. Hoses come uncoupled after a restart.
 
 ## Shipping containers, forklifts and cranes
 
@@ -1092,7 +1092,7 @@ Instruments carried aboard shorten a voyage. They count anywhere on the ship: ca
 | --- | --- | --- | --- |
 | **Mariner's astrolabe** | 4 bronze | **Workshops** | 5% shorter |
 | **Sextant** | 4 brass | **Optics & Instruments** | 10% shorter |
-| **Marine chronometer** | 6 brass | **Optics & Instruments** | 20% shorter, with a sextant aboard too |
+| **Marine chronometer** | 6 brass, a metal gear set and a metal spring | **Optics & Instruments** | 20% shorter, with a sextant aboard too |
 
 Only the best set aboard counts. Use a sextant in the open by day to take a noon sight and learn your latitude. Hold a chronometer in your other hand when you take the sight and you get the longitude as well.
 

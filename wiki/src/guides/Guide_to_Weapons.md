@@ -1277,7 +1277,7 @@ A broken drone stops responding until it is repaired with a welding tool or tape
 
 ## Moving guns with horses
 
-A **gun limber** (20 wood, Cannon) is a two-wheeled cart a field gun hooks onto. Hitch it behind a horse, an ox or a carriage the same way as any cart (Hitch Cart, or drag it onto the animal).
+A **gun limber** (20 wood, 2 wheels and a shaft, Cannon) is a two-wheeled cart a field gun hooks onto. Hitch it behind a horse, an ox or a carriage the same way as any cart (Hitch Cart, or drag it onto the animal).
 
 - **Limber up:** drag a field gun onto the limber, or use **Limber Up Gun** next to both. The gun rides on the limber and the team draws it wherever it goes.
 - **Unlimber:** click the limber with an empty hand, or use **Unlimber Gun**. The gun is set down behind the limber with its muzzle pointing away from the team, ready to aim. There must be room behind the limber.

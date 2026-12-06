@@ -201,7 +201,7 @@ Pioneers, only the Blacksmith can use the anvil.
 <tr>
 <td><img src="../images/engine_maker.png"></td>
 <td><b>Engine maker</b></td>
-<td>Made with 5 iron ingots. Used to construct engines, except for the steam engine. Have the engine maker in your active hand and a stack of steel sheets in the other hand, then click the engine maker, or press Ctrl-Z or Z in the hotkeys mode. Choose the engine to construct.</td>
+<td>Made with 5 iron ingots. Used to construct engines, except for the steam engine. Have the engine maker in your active hand and a stack of steel sheets in the other hand, then click the engine maker, or press Ctrl-Z or Z in the hotkeys mode. Choose the engine to construct. Every engine also needs metal <a href="Guide_to_Tool_Materials.md#machine-parts">machine parts</a> held, worn or at your feet; see <a href="#construction">Construction</a>.</td>
 </tr>
 </tbody>
 </table>
@@ -918,6 +918,14 @@ ingots).
     sheets flag an engine your era cannot build yet.
 
   - Enter the size of the engine to build.
+
+  - Keep metal [machine parts](Guide_to_Tool_Materials.md#machine-parts)
+    held, worn or at your feet: a shaft and a gear set for every engine,
+    plus 2 bushings for each started 10,000 cc. Four-stroke gasoline,
+    ethanol-gasoline, diesel, biodiesel and Hesselman engines also need
+    2 valve springs for each started 10,000 cc; two-stroke, hot bulb and
+    turbine engines need none. The engine list shows the parts. Wooden,
+    bone and printed parts do not count.
 
   - Build a fuel tank with steel sheets, take it in hand and connect it
     to the engine by clicking. To remove a fuel tank, right-click the
