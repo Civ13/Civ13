@@ -16,8 +16,13 @@ Remove an optic before removing its adapter.
 ### Inspect Weapon window
 
 **Inspect Weapon** (also opened by **Field Strip** and **Gun Parts**) is the
-shared panel window built in `code/modules/1713/weapons/weapon_inspect.dm`. It
-shows the gun's status, what working on it needs, each attachment socket
+`weapon_inspect.tmpl` screen (`tgui/src/interfaces/WeaponInspect.tsx`, designed
+by Fable) fed by `weapon_inspect_data()` in
+`code/modules/1713/weapons/weapon_inspect.dm`. It draws the gun's current
+picture with a marker per socket (positions from `weapon_inspect_anchor()`,
+overridable per type with `inspect_anchors`); players drag a carried part onto
+its socket to fit it, or drag a fitted part to the tray to remove it, with
+click and keyboard paths too. It shows the gun's status, what working on it needs, each attachment socket
 (optic, rail adapter, muzzle, underbarrel) with a Remove button, every carried
 attachment with Fit and either a stat preview or the reason it can't fit, and,
 on modular guns, the internal parts. Reasons come from
