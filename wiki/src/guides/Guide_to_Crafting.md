@@ -924,6 +924,15 @@ ingots).
     to the engine by clicking. To remove a fuel tank, right-click the
     engine and choose the "Remove fuel tank" command.
 
+  - **Fuel use.** A vehicle burns fuel by the distance it drives, at
+    real-world economy: a tile is a metre and a unit of fuel a litre.
+    A plain gasoline engine burns about 4 units every 100 km for each
+    1000 cc, so a 2000 cc car burns about 8 and a 6500 cc truck about
+    26. Diesels and efficient engines burn less. Tracks burn four times
+    what wheels do, and a hull in the water about seven times. An
+    idling engine only sips. A generator burns more the more power it
+    gives.
+
 <table>
 <tbody>
 <tr>
@@ -1463,7 +1472,7 @@ Hold a blank **design sheet** (1 soft wood, paper & printing) and a pen or penci
 - Above the plan, pick the **axis** (light axis, heavy axis or airframe controls), the size (2 to 5 tiles each way; a plane is 3 wide and 3 to 6 long, or a twin 5 wide and 4 to 6 long), and the **engine**: its kind and its size in cc, as the engine maker makes it.
 - Pick a frame, a wheel or track, or a part from the palette and click tiles to draw it. Each tile holds one frame, a wheel or track under it, and one part: the engine, a fuel tank, a driver's (or pilot's), gunner's, loader's or commander's seat, a turret with a tank cannon and gunner's seat, or a cargo hold. Right-click takes a part off.
 - Selecting or pointing at anything shows what it is, what it is for and how to make it.
-- The figures show its weight with full fuel tanks, with and without every seat filled, how much it can move, and what it costs. Below them, for a full tank and a seated crew: how much the **fuel tank** holds, how much fuel must be in it for the engine to **start**, what the running engine **burns** a minute, how long a **full tank lasts**, its **top speed** and the **range** that gives, and how many items its cargo holds take. A plane lists its burn and **flight time** in low flight and at cruise, its **takeoff roll** on a runway and on open ground, its flying speeds and its range at cruise. Point at a row to see what it counts. An engine draws from one tank, so with several tanks the figures are for the smallest. The **Checks** list says what would stop it being assembled or moving (a gap in the frames, a bare corner, no engine, tank or seat, too much weight) as **Fix**, what will be left out or stall with a full crew as **Warning** (also a plane that a full tank keeps under a minute and a half in low flight, and a big engine that needs more than half its tank just to start), and advice as **Note**. Point at a finding to light its tiles.
+- The figures show its weight with full fuel tanks, with and without every seat filled, how much it can move, and what it costs. Below them, for a full tank and a seated crew: how much the **fuel tank** holds, how much fuel must be in it for the engine to **start**, what the engine **burns** every 100 km and what it sips idling, how long a **full tank lasts** in top gear, its **top speed** and the **range** that gives, and how many items its cargo holds take. A plane lists its burn and **flight time** in low flight and at cruise, its **takeoff roll** on a runway and on open ground, its flying speeds and its range at cruise. Point at a row to see what it counts. An engine draws from one tank, so with several tanks the figures are for the smallest. The **Checks** list says what would stop it being assembled or moving (a gap in the frames, a bare corner, no engine, tank or seat, too much weight) as **Fix**, what will be left out or stall with a full crew as **Warning** (also a big engine that needs more than half its tank just to start), and advice as **Note**. Point at a finding to light its tiles.
 - **Save to the sheet** keeps it. Ready-made sheets (a field car, a cargo truck, a light tank, a light plane and a twin transport) are offered under **Start from**. A vehicle sheet can be exported and imported as a design code (C13CAR/...) from the sheet menu or with **Export code** and **Import code** in the window; see [Sharing plans as design codes](Guide_to_Boats.md#sharing-plans-as-design-codes).
 
 To build from it, lay the frames and parts by hand, set the axis down on one of the frames and **use the sheet on the axis** to clip it on. Clicking the axis then compares what is laid out with the sheet tile by tile and lists what is still missing or different. **Assemble it** offers the facing that matches the sheet first. **Unclip the sheet** takes it off again.
