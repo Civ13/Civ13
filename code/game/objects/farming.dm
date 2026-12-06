@@ -1349,7 +1349,7 @@
 	if (farming_skill >= 1.6 && farming_skill < 2.2)
 		if (max_water)
 			var/water_desc = "healthy"
-			if (water/max_water < 0.33)
+			if (crop_wilted())
 				water_desc = "wilted"
 			else if (water/max_water < 0.66)
 				water_desc = "dry"

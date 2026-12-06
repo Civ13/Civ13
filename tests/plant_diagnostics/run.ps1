@@ -12,7 +12,17 @@ $procs = foreach ($name in $names) {
     if (!$match.Success) { throw "Missing production proc $name" }
     $match.Value.TrimEnd()
 }
-$production = $procs -join "`n`n"
+if ($Revision) {
+    $watering = (git -C $repo show ($Revision + ':code/modules/1713/crop_watering.dm')) -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot read crop watering revision' }
+} else { $watering = Get-Content -LiteralPath (Join-Path $repo 'code/modules/1713/crop_watering.dm') -Raw }
+$watering = $watering.Replace("`r`n", "`n")
+$wilt = [regex]::Match($watering, '(?m)^/obj/structure/farming/plant/proc/crop_wilted\(\)\n[^\n]+')
+if (!$wilt.Success) { throw 'Missing production crop_wilted proc' }
+$production = (@($procs) + $wilt.Value) -join "`n`n"
+$pin = (Get-Content -LiteralPath (Join-Path $repo 'tools/byond/version.json') -Raw | ConvertFrom-Json).version
+$compilerVersion = '(?m)^DM compiler version ' + [regex]::Escape($pin) + '\r?$'
+
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('civ13-plant-diagnostics-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $temp | Out-Null
 $process = $null
@@ -25,7 +35,7 @@ try {
     $daemonName = if ($IsWindows) { 'dd.exe' } else { 'DreamDaemon' }
     $compile = & (Join-Path $ByondBin $compilerName) (Join-Path $temp 'probe.dme') 2>&1
     $compile | Write-Output
-    if ($LASTEXITCODE -ne 0 -or ($compile -join "`n") -notmatch '(?m)^DM compiler version 516\.1681\r?$' -or ($compile -join "`n") -notmatch '0 errors, 0 warnings') { throw 'Fixture compilation failed' }
+    if ($LASTEXITCODE -ne 0 -or ($compile -join "`n") -notmatch $compilerVersion -or ($compile -join "`n") -notmatch '0 errors, 0 warnings') { throw 'Fixture compilation failed' }
     $processOptions = @{}; if ($IsWindows) { $processOptions.WindowStyle = 'Hidden' }
     $process = Start-Process -FilePath (Join-Path $ByondBin $daemonName) -ArgumentList @((Join-Path $temp 'probe.dmb'), '-invisible', '-trusted', '-log', 'runtime.log') -WorkingDirectory $temp -PassThru @processOptions
     if (!$process.WaitForExit(15000)) { throw 'Plant fixture exceeded 15 seconds' }

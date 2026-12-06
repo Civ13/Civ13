@@ -3,10 +3,14 @@
     var/stage = 1
     var/readyStageMax = 10
     var/vstatic = FALSE
+    var/wild = FALSE
+    var/pest_proof = FALSE
     var/water = 60
     var/max_water = 60
     var/plant_nutrition = 100
     var/max_plant_nutrition = 150
+/proc/crop_strain_lines(obj/structure/farming/plant/P, skill)
+    return list()
 /proc/check(condition, message)
     if (!condition)
         world.log << "FAIL [message]"
@@ -26,7 +30,9 @@
     P.water = 33
     check(contains(P.farming_diagnostics(1.6), "dry"), "one-third water boundary")
     P.water = 32
-    check(contains(P.farming_diagnostics(1.6), "wilted"), "below one-third water")
+    check(contains(P.farming_diagnostics(1.6), "dry"), "low but nonzero water does not wilt the crop")
+    P.water = 0
+    check(contains(P.farming_diagnostics(1.6), "wilted"), "zero water wilts the crop")
     P.water = 66
     check(contains(P.farming_diagnostics(1.6), "healthy"), "two-thirds water boundary")
     P.water = 65
