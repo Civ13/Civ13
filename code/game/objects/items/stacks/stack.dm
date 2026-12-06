@@ -1975,7 +1975,8 @@
 			H.remove_from_mob(crafting_handle)
 			qdel(crafting_handle)
 		var/list/wall_materials = wall_build_material ? list("[wall_build_material]" = required) : null
-		craft_needs_pay(H, recipe, quantity, src, wall_materials)
+		var/list/paid_parts = list()
+		craft_needs_pay(H, recipe, quantity, src, wall_materials, paid_parts)
 		// Trial and error: an early attempt at an unknown subject can fail (subject_prototypes.dm).
 		if (trial_craft_ruined(user, "[recipe.result_type]"))
 			return
@@ -2019,6 +2020,9 @@
 			K.sandstone_build_type = kiln_sandstone_type
 			K.sandstone_build_units = kiln_sandstone_before - (QDELETED(src) ? 0 : amount)
 
+		// The machine parts it took wear as their own material, and a part made
+		// by a skilled hand lasts longer in whatever it goes into (machine_slots.dm).
+		machine_record_built_parts(O, paid_parts, H)
 		// The handle's wood sets the tool's durability and speed (material_weapons.dm).
 		if (handle_material_name)
 			apply_tool_handle(O, handle_material_name, handle_quality, handle_condition)

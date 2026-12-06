@@ -49,6 +49,7 @@
 		arcane_altar_examine(user) // arcane_altars.dm; only its god's magic users learn anything
 	if (arcane_ward_charges)
 		arcane_ward_examine(user) // arcane_ward.dm
+	machine_examine_recipe_parts(src, user) // machine_slots.dm: parts of things built from machine parts
 	return distance == -1 || (get_dist(src, user) <= distance)
 
 /// Shared touch admission for structures and stationary guns. Keep caller-specific

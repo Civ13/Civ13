@@ -76,6 +76,8 @@
 	var/obj/item/weapon/material/hatchet/H = G
 	if((istype(H) && H.component_wear) || istype(G, /obj/item/weapon/material/part/axehead/hatchet)) return null
 	if(G.health <= 0 || G.maxhealth <= 0) return null
+	// Machine part wear (machine_slots.dm) travels with the whole-item record.
+	if(G.part_key || G.part_wear || G.part_wear_high) return null
 	var/list/record = list("t" = "[G.type]", "m" = G.material.name, "q" = round(G.crafting_quality, 0.01),
 		"mh" = round(G.maxhealth, 0.01), "h" = round(min(G.health, G.maxhealth), 0.01))
 	if(G.tool_head_material && G.tool_handle_material)
