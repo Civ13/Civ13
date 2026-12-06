@@ -42,6 +42,8 @@
 	return FALSE
 
 /obj/item/weapon/reagent_containers/glass/mortar/coffee_mill/wait_for_grinding(obj/item/W, mob/user, start_message)
+	if (!machine_hand_work(src, user)) // machine_upkeep.dm
+		return FALSE
 	grinding = TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts cranking \the [src]."), SPAN_NOTICE("You start cranking \the [W] through \the [src]."))
 	var/completed = do_after(user, COFFEE_MILL_GRIND_TIME, src)
@@ -110,6 +112,8 @@
 	if (turns_left >= TURNSPIT_TURNS)
 		to_chat(H, SPAN_NOTICE("\The [src] is fully wound."))
 		return
+	if (!machine_hand_work(src, H)) // machine_upkeep.dm
+		return
 	winding = TRUE
 	H.visible_message(SPAN_NOTICE("[H] winds \the [src]."), SPAN_NOTICE("You wind the jack of \the [src]."))
 	var/done = do_after(H, TURNSPIT_WIND_TIME, src)
@@ -126,6 +130,7 @@
 		playsound(src, 'sound/items/Ratchet.ogg', 75, TRUE)
 		var/obj/item/weapon/turnspit/T = new(get_turf(src))
 		T.turns_left = turns_left
+		machine_copy_parts(src, T)
 		qdel(src)
 		H.put_in_hands(T)
 		return TRUE
@@ -183,6 +188,7 @@
 	H.visible_message(SPAN_NOTICE("[H] sets \the [I] up over \the [src]."), SPAN_NOTICE("You set \the [I] up over \the [src]."))
 	var/obj/structure/turnspit/T = new(loc)
 	T.turns_left = I.turns_left
+	machine_copy_parts(I, T)
 	H.drop_from_inventory(I)
 	qdel(I)
 	T.update_icon()

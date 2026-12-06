@@ -94,7 +94,7 @@
 	radiation += amount
 	if(radiation >= 8)
 		stage = 15
-		icon_state = "[plant]-dead"
+		icon_state = "[sprite_plant ? sprite_plant : plant]-dead"
 		desc = "A dead irradiated [plant] plant."
 		name = "radiation-burned dead [plant]"
 	update_icon()

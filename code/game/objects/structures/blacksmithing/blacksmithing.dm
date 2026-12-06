@@ -458,6 +458,7 @@
 	if (!H.orc && (istype(P, /obj/item/stack/material/iron) || istype(P, /obj/item/stack/material/steel) || istype(P, /obj/item/stack/material/bronze)))
 		optlist += "parts"
 		optlist += "tool heads"
+		optlist += "armour parts"
 	// Only iron and steel have flintlock parts; the options proc says so for the rest.
 	if (blackpowder_part_options(P, H).len > 1)
 		optlist += "flintlock parts"

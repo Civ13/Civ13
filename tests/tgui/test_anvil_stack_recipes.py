@@ -204,21 +204,21 @@ class AnvilWindowRoutes(unittest.TestCase):
             self.assertIn(source_contract, resolver)
         craft = json.loads((ROOT / 'UI/crafting-atlas.json').read_text())
         rows = [v for group in craft['recipes'] if group['kind'] == 'Anvil' for v in group.get('variants', [group])]
-        product = '/obj/item/clothing/suit/armor/samurai/warrior'
+        product = '/obj/item/clothing/suit/armor/scrap'
 
         def matching(material, cost, item=product):
             return [r['id'] for r in rows if r['kind'] == 'Anvil'
-                    and r['name'] == f'Metal Samurai Armor [{material}]'
+                    and r['name'] == f'Scrap Armor [{material}]'
                     and len(r['inputs']) == len(r['outputs']) == 1
                     and r['inputs'][0]['id'] == f'/material/{material}'
                     and float(r['inputs'][0]['quantity']) == cost
                     and r['outputs'][0]['id'] == item]
 
-        steel, iron = matching('steel', 11), matching('iron', 14)
+        steel, iron = matching('steel', 13), matching('iron', 16)
         self.assertEqual((len(steel), len(iron)), (1, 1))
         self.assertNotEqual(steel, iron)
-        self.assertEqual(matching('steel', 14), [])
-        self.assertEqual(matching('steel', 11, product + '/red'), [])
+        self.assertEqual(matching('steel', 16), [])
+        self.assertEqual(matching('steel', 13, product + '/red'), [])
 
 if __name__ == '__main__':
     unittest.main()

@@ -63,7 +63,7 @@
 				astrolabe = TRUE
 			else if (istype(M, /obj/item/navigation_instrument/sextant))
 				sextant = TRUE
-			else if (istype(M, /obj/item/navigation_instrument/chronometer))
+			else if (istype(M, /obj/item/navigation_instrument/chronometer) && !machine_timepiece_stopped(M))
 				chronometer = TRUE
 			else if (length(M.contents))
 				next += M.contents
@@ -104,11 +104,15 @@
 		return
 	var/text = "Your noon sight puts you at [navigation_degrees(map.sun_latitude, "north", "south")]"
 	var/hand = user.get_inactive_hand()
-	if (istype(hand, /obj/item/navigation_instrument/chronometer) && isnum(map.world_longitude))
+	if (istype(hand, /obj/item/navigation_instrument/chronometer) && isnum(map.world_longitude) && !machine_timepiece_stopped(hand))
 		text += ", [navigation_degrees(map.world_longitude, "east", "west")] by the chronometer"
 	to_chat(user, SPAN_NOTICE("[text]."))
 
 /obj/item/navigation_instrument/chronometer/attack_self(mob/user)
+	if (machine_timepiece_stopped(src)) // machine_upkeep.dm
+		to_chat(user, SPAN_WARNING("It has stopped. Fit a new part to set it going again."))
+		return
+	machine_timepiece_read(src)
 	if (map && isnum(map.world_longitude))
 		to_chat(user, SPAN_NOTICE("It keeps home time: here the sun runs [round(abs(map.world_longitude) / 15, 0.1)] hours [map.world_longitude < 0 ? "behind" : "ahead of"] it. Take a sight with a sextant in your other hand to fix the longitude."))
 	else

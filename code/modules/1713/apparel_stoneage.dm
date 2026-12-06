@@ -190,6 +190,7 @@
 	icon_state = "bonearmor"
 	item_state = "bonearmor"
 	armor = list(melee = 50, arrow = 15, gun = 0, energy = 0, bomb = 10, bio = 0, rad = FALSE)
+	slowdown = 0.5 // lamellar weight (armor_families.dm)
 
 /obj/item/clothing/head/helmet/bone
 	name = "bone helmet"
@@ -205,6 +206,7 @@
 	item_state = "wooden_chestarmor"
 	body_parts_covered = UPPER_TORSO|LOWER_TORSO
 	armor = list(melee = 15, arrow = 18, gun = FALSE, energy = 10, bomb = 4, bio = 20, rad = 15)
+	slowdown = 0.3 // wooden slats, torso only
 
 /obj/item/clothing/suit/hairbonearmor
 	name = "primitive bone hair-pipe armor"
@@ -213,6 +215,7 @@
 	item_state = "native_bonearmor"
 	body_parts_covered = UPPER_TORSO|LOWER_TORSO
 	armor = list(melee = 21, arrow = 13, gun = FALSE, energy = 8, bomb = 6, bio = 10, rad = 18)
+	slowdown = 0.2 // padded weight (armor_families.dm)
 
 /obj/item/clothing/accessory/armband/talisman
 	name = "bone talisman"

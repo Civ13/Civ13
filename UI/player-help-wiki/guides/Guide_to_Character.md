@@ -188,6 +188,30 @@ By default your sign is drawn at random when you are born. Players who have veri
 
 Birth charts apply to characters in Nomads and Civilizations games. Characters made before birth charts were added have been given a sign without any change to their skills.
 
+## Flavour text
+
+Flavour text is how other people see your character when they examine them. Use **Set Flavour Text** (IC tab) to write your own. The box starts with your current text, or with the default description if you have not written one.
+
+You can use placeholders in square brackets. They fill in from how your character looks each time someone examines you, so the text stays right after a haircut, new hair dye or a birthday:
+
+| Placeholder | Fills in |
+| --- | --- |
+| `[hair]` | Your hair, such as "short brown hair", "brown hair in a ponytail" or "a bald head" |
+| `[hair color]`, `[hair style]` | Just the colour or just the style |
+| `[beard]` | Your facial hair, such as "a black full beard", or "no beard" |
+| `[beard color]`, `[beard style]` | Just the colour or just the style |
+| `[eye color]` | Your eye colour |
+| `[skin]` | Your skin tone, such as "fair", "olive" or "dark brown" |
+| `[age]` | How old you look, such as "a young adult" or "middle-aged" |
+| `[age years]` | Your age as a number |
+| `[he]`, `[his]`, `[him]`, `[is]`, `[has]`, `[does]`, `[looks]` | Words that match your character's gender |
+
+Start a placeholder with a capital letter for a capitalised word: `[He]` gives "She" or "He". `colour` works as well as `color`. Brackets that are not placeholders are left as written.
+
+If you have not written any flavour text, people see a default description built from the same placeholders, for example "She has long brown hair, blue eyes and fair skin. She is a young adult." To go back to the default, clear the box and save.
+
+Examine shows up to 200 characters, then a **More...** link that opens the full text. Flavour text is hidden while something covers your face, and it stays with your character when you travel to another land.
+
 ## Languages
 
 Your character belongs to a people, and your people's language is your mother tongue. You know every language to a score from 0 to 100: you can speak one from 25 (Broken), read and write paper in it from 60 (Conversational), and you are fluent from 90.
