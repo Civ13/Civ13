@@ -74,16 +74,16 @@ Each faction reads its own **orders board**, and the **event programme** in the 
 
 Above the annex is a corridor of safe rooms where you can keep gear between visits. Take the **Safe rooms** stairs at the west end of the annex hallway.
 
-1. Pick an empty room. Its panel by the door shows a "For rent" sign. Click the panel and choose **Claim it**. You can have one room at a time.
+1. Pick an empty room. Its panel by the door shows a "For rent" sign. Click the panel and choose **Claim it**. You can have one room at a time. The door stays locked until your room has finished loading.
 2. Drop anything you want to keep in the room, on the floor, the rack or the table. Whatever you left in your room last time comes back where you left it, whichever room you claim.
-3. Your room stays open while you are connected to the Barracks and is saved every couple of minutes. When you leave the server, including when you join a battle, it is saved and emptied, and anyone inside steps back into the corridor.
-4. To close it yourself, use **Safe Room** in the **Barracks** tab (or click its panel) and choose **Unload the room**.
+3. Your room stays open while you are connected to the Barracks and is saved every couple of minutes. When you leave the server, including when you join a battle, it is saved and emptied once nobody is left inside, and its door locks again.
+4. To close it yourself, step out with everyone else, then use **Safe Room** in the **Barracks** tab (or click its panel) and choose **Unload the room**. A room never unloads while a player is inside.
 
 Not everything can be kept. Weapons, ammunition, magazines and attachments, clothing, bags (with what is in them), melee weapons and tools, and common materials are kept. Anything else is cleared away when the room unloads, and you are told how many things were lost. A room keeps up to 64 things, not counting what is inside bags.
 
 ### Your party
 
-Only you and the players in your party can enter your room. Use **Safe Room** and choose **Invite to party** to ask a player; they join once they accept. A party holds up to 8 players and is kept with your room. **Remove from party** takes someone out and walks them out of the room. To leave someone else's party, use **Safe Room** while you have no room of your own.
+Only you and the players in your party can open your room's door; others can only knock. Anyone inside can open it to leave. Use **Safe Room** and choose **Invite to party** to ask a player; they join once they accept. A party holds up to 8 players and is kept with your room. **Remove from party** takes someone out and walks them out of the room. To leave someone else's party, use **Safe Room** while you have no room of your own.
 
 Only the owner can pick up or move what is in a room. Guests keep what they carry.
 
