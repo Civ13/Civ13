@@ -45,6 +45,7 @@ var/railing_save_runtime = FALSE
 		craftlist_lists = list("global" = list(
 			list("/material/wood/soft/", "wooden railing", "/obj/structure/railing/built", "2", "40", "0", "1", "railings", "10", "0", "0", "8", "null")))
 		railing_hammer_save_scenario()
+		railing_wrench_overlap_scenario()
 	catch (var/exception/e)
 		persistence_save_in_progress = FALSE
 		railing_save_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -70,3 +71,22 @@ var/railing_save_runtime = FALSE
 	R.attackby(W, builder)
 	var/obj/item/stack/material/woodplank/refund = locate() in site
 	railing_save_check(QDELETED(R) && refund?.amount == 2, "retry after saving dismantles the railing and returns the two paid planks")
+
+/proc/railing_wrench_overlap_scenario()
+	var/turf/site = locate(3, 3, 1)
+	var/obj/structure/railing/R = new(site)
+	var/mob/living/human/first = new(locate(3, 2, 1))
+	var/mob/living/human/second = new(locate(2, 3, 1))
+	first.hand = 0
+	second.hand = 0
+	var/obj/item/weapon/wrench/A = new(first.loc)
+	var/obj/item/weapon/wrench/B = new(second.loc)
+	railing_save_check(first.put_in_r_hand(A) && second.put_in_r_hand(B), "both builders hold their wrenches")
+	spawn(3)
+		railing_save_check(!first.may_do_after && R.anchored, "both builders start trying to unfasten the same railing")
+		R.attackby(B, second)
+	R.attackby(A, first)
+	sleep(10)
+	railing_save_check(!R.anchored, "two unfastening actions do not fasten the railing again")
+	R.attackby(A, first)
+	railing_save_check(R.anchored, "a fresh wrench action fastens the railing again")
