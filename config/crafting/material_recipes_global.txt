@@ -2452,6 +2452,12 @@ RECIPE: /material/steel/,steam engine,/obj/structure/engine/external/steam,15,25
 RECIPE: /material/iron/,fire-tube boiler,/obj/structure/steam_boiler,20,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,water-tube boiler,/obj/structure/steam_boiler/water_tube,20,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,steam condenser,/obj/structure/steam_condenser,10,200,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,turbo-alternator,/obj/structure/civ_generator/steam_turbine,25,300,1,1,production,105,0,0,8,null
+RECIPE: /material/steel/,steam turbine,/obj/structure/workshop_machine/mover/steam_turbine,20,300,1,1,production,0,0,0,8,null
+RECIPE: /material/concrete/,cooling tower,/obj/structure/steam_condenser/cooling_tower,30,400,1,1,none,0,0,0,8,null
+RECIPE: /material/iron/,boiler firebox,/obj/structure/heatsource/boiler_firebox,20,200,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,geothermal well head,/obj/structure/geothermal_well,15,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,supercritical boiler,/obj/structure/steam_boiler/supercritical,30,400,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,conveyor belt,/obj/item/conveyor_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,conveyor switch,/obj/item/conveyor_switch_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,factory belt,/obj/item/factory_belt_assembly,4,150,1,1,production,95,0,0,8,null

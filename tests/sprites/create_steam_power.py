@@ -1,4 +1,4 @@
-"""Hand-placed sprites for steam power plant machines:
+"""Hand-placed sprites for steam power plant machines and power stations:
 
   icons/obj/steam_power.dmi (32x32, one direction per state).
 
@@ -23,18 +23,57 @@
                                 tube plate shows on top) with a flanged inlet
                                 and outlet and a small water tap, steel grey
                                 with a bluish wet sheen.
+      turbo_alternator          a ribbed, tapering steam turbine casing coupled
+                                to a finned green alternator on a steel
+                                bedplate: steam inlet and stop valve on top, a
+                                terminal box with an indicator lamp, a small
+                                exciter on the shaft end. Idle.
+      turbo_alternator_on       3 frames, delay 2: the lamp lit green, the
+                                coupling a blur, a wisp at the gland.
+      steam_turbine             a smaller turbine casing and gearbox driving a
+                                big spoked belt pulley (for line shafts), on a
+                                brick bed. Idle.
+      steam_turbine_on          3 frames, delay 2: the pulley spokes turning
+                                and a wisp at the gland.
+      cooling_tower             a hyperboloid concrete tower - flared base,
+                                narrow waist, open lipped top - on its ring of
+                                legs over a dark water basin.
+      furnace_open_off          the boiler firebox (state names as the furnace
+                                code sets them): a brick setting between iron
+                                buckstays with a cast firing mouth, the heavy
+                                door swung wide, an ash pit, a flue collar and
+                                a forced-draught scroll fan ducted under the
+                                grate. Cold.
+      furnace_open_on           3 frames, delay 2: fire in the mouth, its glow
+                                on the brickwork, the fan runner a blur.
+      geothermal_well           a cased bore on a rough concrete pad among
+                                rock: master valve, flow cross, a wing valve on
+                                the flow line to the right, red handwheels, a
+                                pressure gauge and a vent cock on the cap. Idle.
+      geothermal_well_on        3 frames, delay 2: steam hissing from the vent.
+      supercritical_boiler      a boiler house block of steel cladding panels
+                                with lagged risers, a lagged main header across
+                                the top, a control panel (lamps, gauge,
+                                switches), an inspection port and a vent. Idle.
+      supercritical_boiler_on   3 frames, delay 2: lamps lit, heat glowing in
+                                the inspection port, a wisp at the vent.
+      supercritical_boiler_cracked  a cladding panel blown out over burst
+                                tubes, the header and a riser split, soot,
+                                lamps and gauge dead.
 
 Every pixel is placed by this script from the fixed palettes below (Pillow
 only); no external or generated artwork. The iron greys are those of the iron
 furnace in icons/obj/engines32.dmi and the pipes in icons/obj/machines/pipes.dmi,
 the brick is the dark red of the steam engine's flywheel there, so the boilers
-stand beside the existing furnace, engine and pipework. Light comes from the
+stand beside the existing furnace, engine and pipework; the alternator's green
+is that steam engine's frame and the tower's concrete greys are the concrete
+halfwall's in icons/obj/structures.dmi. Light comes from the
 upper left; each machine gets the same near-black outline as its neighbours.
 
 Run with Pillow to reproduce the sheet:
 
     python3 tests/sprites/create_steam_power.py [--out icons/obj/steam_power.dmi]
-        [--check] [--preview <png>]
+        [--check] [--preview <png> [--preview-states <prefix,prefix,...>]]
 
 `--check` verifies the sheet at --out matches. Released under Civ13 AGPL-3.0.
 """
@@ -73,6 +112,22 @@ WETSTEEL = [(150, 166, 182), (118, 132, 148), (94, 106, 122), (74, 84, 98), (58,
             (31, 35, 43)]
 SHEEN = (176, 206, 226)
 WATER = [(140, 196, 228), (78, 140, 190)]
+# the steam engine's dark machine green (engines32.dmi), one lighter face added
+GREEN = [(66, 98, 74), (51, 77, 58), (43, 66, 49), (37, 56, 44), (32, 47, 35), (24, 35, 27), (17, 25, 19)]
+# poured concrete: the greys of the concrete halfwall in icons/obj/structures.dmi
+CONC = [(172, 171, 169), (160, 160, 160), (142, 139, 138), (126, 124, 122), (109, 108, 107), (86, 84, 79),
+        (64, 62, 59)]
+ROCK = [(128, 120, 108), (100, 94, 84), (76, 72, 66), (56, 53, 50), (42, 40, 38)]
+# aluminium-clad pipe lagging
+LAG = [(214, 214, 206), (186, 186, 178), (156, 156, 150), (126, 126, 122), (98, 98, 96), (74, 74, 74),
+       (54, 54, 56)]
+# machined turbine casings: the furnace iron, a step brighter
+CAST = [(138, 138, 136), (116, 116, 116), (98, 98, 98), (83, 83, 83), (70, 70, 70), (57, 57, 57), (45, 45, 45),
+        (32, 32, 32)]
+RED = [(196, 56, 42), (146, 36, 28), (94, 24, 20)]            # valve handwheels
+BELT = [(120, 86, 48), (83, 54, 8), (59, 38, 4)]              # leather belting (the turbine's browns)
+LAMP_ON = {'g': (96, 236, 104), 'r': (244, 74, 54), 'a': (252, 196, 64)}
+LAMP_OFF = {'g': (28, 60, 34), 'r': (76, 26, 22), 'a': (82, 62, 24)}
 
 
 def noise(x, y, seed=0):
@@ -561,6 +616,607 @@ def condenser():
     return t.im
 
 
+# ------------------------------------------------- station shared parts --
+
+def roll(f):
+    """Shade index down a horizontal round body, 0 at its top edge to 1 underneath."""
+    for limit, s in ((0.10, 4), (0.20, 2), (0.36, 0), (0.50, 1), (0.64, 2), (0.76, 3), (0.88, 5)):
+        if f < limit:
+            return s
+    return 6
+
+
+def barrel(t, x0, x1, cy, half, ramp, ribs=(), fins=False):
+    """A body of revolution on a horizontal axis at height cy; half(x) is its radius."""
+    for x in range(x0, x1 + 1):
+        h = half(x)
+        for y in range(int(math.floor(cy - h + 0.5)), int(math.floor(cy + h + 0.5))):
+            s = roll((y + 0.5 - (cy - h)) / (2.0 * h))
+            if x in ribs:
+                s = max(0, s - 1)                    # a raised rib or flange
+            elif (x - 1) in ribs:
+                s += 1                               # its shadow
+            if fins and y % 2 == 0:
+                s += 2                               # the gap between two cooling fins
+            t.put(x, y, step(ramp, s))
+
+
+def column(t, x0, x1, y0, y1, ramp, bands=()):
+    """An upright pipe, lit from the left."""
+    w = x1 - x0 + 1
+    table = {1: (1,), 2: (0, 3), 3: (1, 0, 4), 4: (1, 0, 2, 5), 5: (2, 0, 1, 3, 5), 6: (2, 0, 1, 2, 4, 5)}[w]
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            s = table[x - x0]
+            if y in bands:
+                s += 2
+            elif (y + 1) in bands:
+                s = max(0, s - 1)
+            t.put(x, y, step(ramp, s))
+
+
+def lamp(t, x, y, kind, lit, pulse=0):
+    if lit:
+        col = LAMP_ON[kind]
+        t.put(x, y, mix(col, (255, 255, 255), 0.25 if pulse else 0.0))
+    else:
+        t.put(x, y, LAMP_OFF[kind])
+
+
+def lamp_halo(t, x, y, kind, strength=0.32):
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        if t.get(x + dx, y + dy) not in (None, OUTLINE):
+            t.tint(x + dx, y + dy, LAMP_ON[kind], strength)
+
+
+def handwheel_edge(t, x, y0, y1):
+    """A red valve handwheel seen edge on."""
+    for y in range(y0, y1 + 1):
+        t.put(x, y, step(RED, 0 if y < y0 + 2 else 1 if y < y1 else 2))
+
+
+def plume(t, x, y, frame, height=7, seed=61):
+    """A hissing jet of steam from a vent at (x, y), spreading as it rises."""
+    for dy in range(1, height + 1):
+        spread = (dy + 1) // 3
+        sway = (0, 1, -1)[(frame + dy // 3) % 3] if dy > 2 else 0
+        for dx in range(-spread, spread + 1):
+            n = noise(x + dx + frame * 5, dy + frame * 3, seed) / 255.0
+            a = 235 - dy * 24 - abs(dx) * 38 + int(n * 50) - 25
+            if dy > 3 and n < 0.22:
+                continue
+            if a > 30:
+                t.veil(x + dx + sway, y - dy, (244, 246, 246), min(230, a))
+
+
+# -------------------------------------------------------- turbo-alternator --
+
+TA_CY = 18.0
+TA_LAMP = (22, 9)
+
+
+def turbo_alternator(mode='cold', frame=0):
+    t = Tile()
+    # bedplate and the pedestals standing on it
+    t.rect(1, 27, 30, 27, IRON[2])
+    t.rect(1, 28, 30, 28, IRON[5])
+    t.rect(1, 29, 30, 29, IRON[6])
+    for x in range(3, 30, 5):
+        t.put(x, 27, IRON[0])                        # holding-down bolts
+    for x0, x1, y0 in ((1, 3, 21), (6, 7, 24), (12, 14, 25), (19, 20, 25), (25, 26, 25), (28, 29, 22)):
+        for y in range(y0, 27):
+            for x in range(x0, x1 + 1):
+                t.put(x, y, step(IRON, 3 if x == x0 else 5))
+    # the turbine casing: small at the high-pressure end, swelling to the exhaust
+    barrel(t, 4, 15, TA_CY, lambda x: 3.5 + (x - 4) * 3.5 / 11.0, CAST, ribs=(4, 7, 10, 13, 15))
+    for x in range(4, 16):                           # the bolted joint along the centre line
+        t.put(x, 17, CAST[0] if x % 2 else CAST[2])
+        t.put(x, 18, CAST[6])
+    # gland and bearing at the high-pressure end
+    barrel(t, 1, 3, TA_CY, lambda x: 2.0, PLATE)
+    t.put(3, 15, BRASS[1])                           # the gland
+    # steam inlet from above, with its stop valve
+    column(t, 6, 8, 5, 13, IRON)
+    for x in range(5, 10):
+        t.put(x, 5, step(IRON, 0 if x < 8 else 2))   # top flange
+        t.put(x, 12, step(IRON, 1 if x < 8 else 3))  # chest flange
+    t.put(6, 9, BRASS[0])
+    t.put(7, 9, BRASS[1])
+    t.put(8, 9, BRASS[2])
+    t.put(9, 9, IRON[2])                             # valve spindle
+    handwheel_edge(t, 10, 7, 11)
+    # the coupling
+    barrel(t, 16, 17, TA_CY, lambda x: 3.0, IRON)
+    if mode == 'on':                                 # spinning: the bolt heads smear into bands
+        for y in range(15, 21):
+            k = (y + frame) % 3
+            t.put(16, y, step(IRON, (0, 2, 4)[k]))
+            t.put(17, y, step(IRON, (1, 3, 5)[k]))
+    else:
+        for y, c in ((15, 0), (16, 5), (18, 0), (19, 5)):
+            t.put(16, y, IRON[c])
+        t.put(17, 17, IRON[0])
+        t.put(17, 20, IRON[6])
+    # the alternator: finned green frame between two end bells
+    barrel(t, 19, 26, TA_CY, lambda x: 6.5, GREEN, fins=True)
+    barrel(t, 18, 18, TA_CY, lambda x: 5.5, IRON)
+    barrel(t, 27, 27, TA_CY, lambda x: 5.5, IRON)
+    # terminal box with the indicator lamp
+    t.rect(20, 8, 25, 11, PLATE[2])
+    for x in range(20, 26):
+        t.put(x, 8, PLATE[0])
+        t.put(x, 11, PLATE[4])
+    lamp(t, TA_LAMP[0], TA_LAMP[1], 'g', mode == 'on', frame == 1)
+    t.put(24, 9, BRASS[0])                           # terminals
+    t.put(24, 10, BRASS[2])
+    # the exciter on the shaft end
+    barrel(t, 28, 30, TA_CY, lambda x: 3.0 if x < 30 else 2.0, PLATE, ribs=(28,))
+    t.put(29, 17, BRASS[1])
+    t.outline()
+    if mode == 'on':
+        lamp_halo(t, TA_LAMP[0], TA_LAMP[1], 'g')
+        wisp(t, 2, 15, frame)
+    return t.im
+
+
+# ----------------------------------------------------------- steam turbine --
+
+ST_HUB = (23.0, 16.0)
+ST_R = 7.6
+
+
+def pulley(t, cx, cy, r, angle):
+    """A spoked belt pulley, face on."""
+    for y in range(int(cy - r) - 1, int(cy + r) + 2):
+        for x in range(int(cx - r) - 1, int(cx + r) + 2):
+            fx, fy = x + 0.5 - cx, y + 0.5 - cy
+            d = math.hypot(fx, fy)
+            if d > r:
+                continue
+            lit = (fx + fy) / max(d, 0.01)           # -1.4 upper left .. 1.4 lower right
+            if d > r - 1.1:
+                col = step(BELT, 0 if lit < -0.5 else 1 if lit < 0.6 else 2)      # the belt on the rim
+            elif d > r - 2.0:
+                col = step(IRON, 0 if lit < -0.6 else 2 if lit < 0.5 else 5)
+            elif d < 1.5:
+                col = step(BRASS, 0 if lit < -0.3 else 1 if lit < 0.8 else 2)
+            else:
+                off = min(abs(fx * math.sin(angle + k * math.pi / 2) - fy * math.cos(angle + k * math.pi / 2))
+                          for k in range(2))         # distance from the nearest of four spokes
+                if off >= 0.62:
+                    continue
+                col = step(IRON, 1 if lit < 0 else 3)
+            t.put(x, y, col)
+
+
+def steam_turbine(mode='cold', frame=0):
+    t = Tile()
+    bricks(t, 2, 25, 29, 30, seed=2)
+    for x in range(2, 30):
+        t.tint(x, 25, BRICK[0], 0.35)
+    # pedestals
+    for x0, x1, y0 in ((2, 3, 20), (6, 7, 22), (11, 12, 22)):
+        for y in range(y0, 25):
+            for x in range(x0, x1 + 1):
+                t.put(x, y, step(IRON, 3 if x == x0 else 5))
+    # the pulley's bearing stand, behind the wheel
+    for y in range(23, 25):
+        for x in range(21, 25):
+            t.put(x, y, step(IRON, 5 if x < 24 else 7))
+    # the casing
+    barrel(t, 4, 12, 17.0, lambda x: 3.5 + (x - 4) * 2.0 / 8.0, CAST, ribs=(4, 7, 10, 12))
+    for x in range(4, 13):
+        t.put(x, 16, CAST[0] if x % 2 else CAST[2])
+        t.put(x, 17, CAST[6])
+    barrel(t, 2, 3, 17.0, lambda x: 2.0, PLATE)
+    t.put(3, 15, BRASS[1])
+    # inlet and governor valve
+    column(t, 6, 7, 7, 13, IRON)
+    for x in range(5, 9):
+        t.put(x, 7, step(IRON, 0 if x < 7 else 2))
+    t.put(6, 10, BRASS[0])
+    t.put(7, 10, BRASS[1])
+    t.put(8, 10, IRON[2])
+    handwheel_edge(t, 9, 8, 12)
+    # gearbox and shaft to the wheel
+    t.rect(13, 13, 15, 21, PLATE[2])
+    for y in range(13, 22):
+        t.put(13, y, PLATE[0])
+        t.put(15, y, PLATE[4])
+    for x in range(13, 16):
+        t.put(x, 13, PLATE[0])
+        t.put(x, 21, PLATE[4])
+    t.put(14, 15, IRON[0])
+    t.put(14, 19, IRON[0])
+    for y in range(22, 25):
+        t.put(13, y, IRON[3])
+        t.put(14, y, IRON[5])
+        t.put(15, y, IRON[5])
+    pulley(t, ST_HUB[0], ST_HUB[1], ST_R, math.radians(15 + (frame * 30 if mode == 'on' else 0)))
+    t.outline()
+    if mode == 'on':
+        wisp(t, 3, 14, frame)
+    return t.im
+
+
+# ------------------------------------------------------------ cooling tower --
+
+CT_CX, CT_WAIST_Y, CT_WAIST, CT_K = 16.0, 9.0, 8.4, 13.6
+
+
+def ct_half(y):
+    return CT_WAIST * math.sqrt(1.0 + ((y + 0.5 - CT_WAIST_Y) / CT_K) ** 2)
+
+
+def cooling_tower():
+    t = Tile()
+    # the basin: a low concrete wall round dark water
+    for x in range(1, 31):
+        t.put(x, 28, (24, 38, 54) if noise(x, 0, 71) > 60 else (58, 92, 122))
+        t.put(x, 29, step(CONC, 1 if x < 12 else 2 if x < 22 else 4))
+        t.put(x, 30, step(CONC, 4 if x < 22 else 5))
+    # the shell
+    for y in range(2, 26):
+        h = ct_half(y)
+        for x in range(int(math.floor(CT_CX - h + 0.5)), int(math.floor(CT_CX + h + 0.5))):
+            nx = (x + 0.5 - CT_CX) / h
+            if nx < -0.84:
+                s = 3
+            elif nx < -0.60:
+                s = 1
+            elif nx < -0.28:
+                s = 0
+            elif nx < 0.02:
+                s = 1
+            elif nx < 0.34:
+                s = 2
+            elif nx < 0.62:
+                s = 3
+            elif nx < 0.84:
+                s = 4
+            else:
+                s = 5
+            col = step(CONC, s)
+            n = noise(x, y, 72)
+            if n < 40:
+                col = mix(col, CONC[6], 0.14)        # weathered concrete
+            elif n > 225:
+                col = mix(col, CONC[0], 0.25)
+            if y % 5 == 1:
+                col = mix(col, CONC[6], 0.16)        # the lift lines of the pour
+            if y < 6:
+                col = mix(col, CONC[6], 0.10 * (6 - y) / 4.0)
+            t.put(x, y, col)
+    for x, y0, y1 in ((11, 5, 12), (19, 4, 9), (22, 6, 15), (14, 4, 7)):      # rain streaks from the lip
+        for y in range(y0, y1):
+            t.tint(x, y, CONC[6], 0.22)
+    # the open top: a dark throat inside a lit rim
+    rx = ct_half(2)
+    for y in range(0, 8):
+        for x in range(SIZE):
+            fx, fy = (x + 0.5 - CT_CX) / rx, (y + 0.5 - 3.5) / 2.5
+            r = math.hypot(fx, fy)
+            if r > 1.0:
+                continue
+            if r > 0.80 or (fy > 0 and r > 0.62):
+                col = step(CONC, 0 if fy > 0 and fx < 0.5 else 1 if fy > 0 else 3)
+            elif fy < -0.25:
+                col = step(CONC, 5 if fx < 0.3 else 4)   # the far wall of the throat, in shade
+            else:
+                col = mix((38, 38, 42), CONC[6], max(0.0, -fy) * 2.0)
+            t.put(x, y, col)
+    # the legs it stands on, air between them
+    for y in range(26, 28):
+        h = ct_half(y)
+        for x in range(int(math.floor(CT_CX - h + 0.5)), int(math.floor(CT_CX + h + 0.5))):
+            k = (x + (y - 26)) % 3 if x < CT_CX else (x - (y - 26)) % 3
+            t.put(x, y, step(CONC, 2 if x < 12 else 3 if x < 22 else 5) if k == 0 else (26, 28, 32))
+    h = ct_half(25)
+    for x in range(int(math.floor(CT_CX - h + 0.5)), int(math.floor(CT_CX + h + 0.5))):
+        t.tint(x, 25, CONC[6], 0.3)                  # the ring beam's underside
+    t.outline()
+    return t.im
+
+
+# ------------------------------------------------------------ boiler firebox --
+
+FB_MOUTH = (8, 14, 16, 21)
+FB_FAN = (26.5, 21.5)
+
+
+def firebox(mode='off', frame=0):
+    t = Tile()
+    # brick setting between iron buckstays, on an iron plinth
+    bricks(t, 3, 9, 21, 28, seed=3)
+    for y in range(9, 29):
+        for x in range(17, 22):
+            t.tint(x, y, BRICK[4], 0.25)
+        t.put(3, y, IRON[1])
+        t.put(4, y, IRON[4])
+        t.put(20, y, IRON[3])
+        t.put(21, y, IRON[6])
+    for x in range(3, 22):                           # tie bars
+        t.put(x, 11, IRON[2] if x % 3 else IRON[0])
+        t.put(x, 24, IRON[3] if x % 3 else IRON[1])
+    t.rect(2, 29, 22, 29, IRON[3])
+    t.rect(2, 30, 22, 30, IRON[6])
+    # cast top plate and the flue collar
+    for x in range(2, 23):
+        t.put(x, 7, step(PLATE, 0 if x < 16 else 1))
+        t.put(x, 8, PLATE[3])
+    column(t, 9, 14, 2, 6, IRON, bands=(4,))
+    for x in range(8, 16):
+        t.put(x, 6, step(IRON, 0 if x < 12 else 3))
+    for x in range(9, 15):
+        t.put(x, 2, IRON[6] if 9 < x < 14 else IRON[2])   # looking into the flue
+    # the firing mouth in its cast frame
+    x0, y0, x1, y1 = FB_MOUTH
+    t.rect(x0 - 2, y0 - 2, x1 + 2, y1 + 2, PLATE[3])
+    for x in range(x0 - 2, x1 + 3):
+        t.put(x, y0 - 2, PLATE[0])
+        t.put(x, y1 + 2, PLATE[4])
+    for y in range(y0 - 1, y1 + 2):
+        t.put(x0 - 2, y, PLATE[1])
+    for x, y in ((x0 - 1, y0 - 1), (x1 + 1, y0 - 1), (x0 - 1, y1 + 1), (x1 + 1, y1 + 1)):
+        t.put(x, y, IRON[0])                         # frame bolts
+    t.rect(x0, y0, x1, y1, HOLE)
+    for y in range(y0, y1 + 1):                      # the firebrick lining, seen through the mouth
+        t.put(x0, y, step(BRICK, 3 if (y - y0) % 2 else 4))
+        t.put(x1, y, BRICK[4])
+    for x in range(x0, x1 + 1):
+        t.put(x, y0, BRICK[4] if x % 3 else MORTAR)
+    if mode == 'on':
+        flames(t, x0 + 1, y0 + 1, x1 - 1, y1 - 1, frame, 35)
+        for x in range(x0 + 1, x1):
+            t.put(x, y1, step(FIRE, 2 if x % 2 else 3))  # the bars glowing under the bed
+        for y in range(y0, y1 + 1):
+            t.tint(x0, y, GLOW, 0.45)
+            t.tint(x1, y, GLOW, 0.3)
+    else:
+        for x in range(x0 + 1, x1):
+            t.put(x, y1, IRON[5] if x % 2 else IRON[7])  # cold fire bars
+            if noise(x, 1, 36) > 110:
+                t.put(x, y1 - 1, (30, 28, 28))           # dead clinker
+    # the heavy door, swung wide and seen edge on
+    for y in range(y0 - 2, y1 + 3):
+        t.put(4, y, step(IRON, 0 if y < y0 + 1 else 1))
+        t.put(5, y, IRON[5])
+    t.put(4, y0 + 3, BRASS[1])                       # latch
+    t.put(5, y0 - 1, IRON[7])
+    t.put(5, y1 + 1, IRON[7])                        # hinges
+    # ash pit
+    t.rect(9, 26, 15, 27, HOLE)
+    for x in range(8, 17):
+        t.put(x, 25, PLATE[1])
+    t.put(8, 26, PLATE[3])
+    t.put(8, 27, PLATE[3])
+    t.put(16, 26, PLATE[4])
+    t.put(16, 27, PLATE[4])
+    # forced-draught fan: a scroll casing blowing under the grate
+    t.rect(21, 24, 27, 27, IRON[3])                  # the duct into the ash pit
+    for x in range(21, 28):
+        t.put(x, 24, IRON[1])
+        t.put(x, 27, IRON[6])
+    t.put(23, 25, IRON[0])
+    t.put(23, 26, IRON[5])                           # duct flange
+    for x in (25, 29):
+        for y in range(27, 31):
+            t.put(x, y, IRON[5])
+    cx, cy = FB_FAN
+    for y in range(15, 28):
+        for x in range(20, 32):
+            fx, fy = x + 0.5 - cx, y + 0.5 - cy
+            d = math.hypot(fx, fy)
+            if d > 5.0:
+                continue
+            lit = (fx + fy) / max(d, 0.01)
+            if d > 3.9:
+                col = step(IRON, 0 if lit < -0.6 else 2 if lit < 0.5 else 5)
+            elif d > 2.8:
+                col = step(PLATE, 1 if lit < 0 else 3)
+            elif d > 1.2:
+                if mode == 'on':                     # the runner a blur
+                    col = step(IRON, 5 + ((x + y + frame) % 2))
+                else:
+                    a = math.atan2(fy, fx)
+                    col = IRON[4] if abs(math.sin(a * 2.0)) < 0.45 else IRON[7]
+            else:
+                col = step(BRASS, 0 if lit < 0 else 2)
+            t.put(x, y, col)
+    t.outline()
+    if mode == 'on':
+        mouth = set((x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1))
+        glow(t, (x0 + x1 + 1) / 2.0, (y0 + y1 + 1) / 2.0, 9.0 - (frame == 1), 0.6 if frame != 1 else 0.48,
+             skip=mouth)
+    return t.im
+
+
+# ----------------------------------------------------------- geothermal well --
+
+GW_VENT = (15, 9)
+
+
+def geothermal_well(mode='cold', frame=0):
+    t = Tile()
+    # a rough concrete pad among broken rock
+    for x in range(3, 29):
+        t.put(x, 27, step(CONC, 1 if noise(x, 0, 81) > 70 else 2))
+        t.put(x, 28, step(CONC, 3 if noise(x, 1, 81) > 60 else 4))
+        t.put(x, 29, step(CONC, 4 if noise(x, 2, 81) > 90 else 5))
+        t.put(x, 30, CONC[6])
+    for x, y in ((9, 28), (10, 29), (20, 28), (21, 28), (22, 29)):
+        t.put(x, y, CONC[6])                         # cracks
+    for bx, by, w, h, seed in ((1, 27, 5, 4, 1), (26, 26, 5, 5, 2), (6, 29, 3, 2, 3), (22, 29, 4, 2, 4)):
+        for y in range(by, by + h):
+            for x in range(bx, bx + w):
+                if (x in (bx, bx + w - 1)) and y == by:
+                    continue
+                k = (y - by) + (x - bx) // 2 + (noise(x, y, 82 + seed) > 170)
+                t.put(x, min(y, 30), step(ROCK, k - 1))
+    # casing and casing head
+    column(t, 14, 17, 24, 26, IRON)
+    for x in range(11, 21):
+        t.put(x, 25, step(IRON, 0 if x < 14 else 2 if x < 18 else 4))
+        t.put(x, 26, step(IRON, 3 if x < 18 else 6))
+    for x in (12, 15, 18):
+        t.put(x, 25, IRON[6])                        # studs
+    # master valve
+    t.rect(13, 19, 18, 23, PLATE[2])
+    for x in range(13, 19):
+        t.put(x, 19, PLATE[0])
+        t.put(x, 23, PLATE[4])
+    for y in range(20, 23):
+        t.put(13, y, PLATE[0])
+        t.put(18, y, PLATE[4])
+    t.put(15, 21, IRON[0])
+    t.put(16, 21, IRON[5])
+    t.rect(10, 21, 12, 21, IRON[1])                  # stem
+    handwheel_edge(t, 9, 18, 24)
+    # spool, then the flow cross
+    column(t, 14, 17, 17, 18, IRON)
+    t.rect(13, 13, 18, 16, PLATE[1])
+    for x in range(13, 19):
+        t.put(x, 13, PLATE[0])
+        t.put(x, 16, PLATE[4])
+    t.put(18, 14, PLATE[3])
+    t.put(18, 15, PLATE[4])
+    for x, y in ((13, 13), (18, 13), (13, 16), (18, 16)):
+        t.put(x, y, IRON[6])
+    # flow line to the right through a wing valve
+    pipe_stub(t, 19, 13, 29, 15, 30)
+    t.rect(21, 12, 25, 16, PLATE[2])
+    for x in range(21, 26):
+        t.put(x, 12, PLATE[0])
+        t.put(x, 16, PLATE[4])
+    t.put(25, 13, PLATE[4])
+    t.put(25, 14, PLATE[4])
+    t.put(25, 15, PLATE[4])
+    t.put(23, 11, IRON[1])
+    t.put(23, 10, IRON[2])                           # stem
+    for x in range(21, 26):
+        t.put(x, 9, step(RED, 0 if x < 23 else 1 if x < 25 else 2))   # its handwheel, from the side
+    # pressure gauge on the left of the cross
+    t.put(12, 14, BRASS[1])
+    t.put(11, 14, BRASS[2])
+    gauge(t, 8, 13)
+    # upper spool, cap and the vent valve
+    column(t, 14, 17, 11, 12, IRON)
+    for x in range(13, 19):
+        t.put(x, 10, step(IRON, 0 if x < 16 else 3))
+    t.put(GW_VENT[0], GW_VENT[1], BRASS[0])
+    t.put(GW_VENT[0] + 1, GW_VENT[1], BRASS[2])
+    t.put(GW_VENT[0] + 2, GW_VENT[1], RED[0])        # vent cock
+    t.outline()
+    if mode == 'on':
+        plume(t, GW_VENT[0], GW_VENT[1], frame, height=8)
+        t.veil(GW_VENT[0] + 1, GW_VENT[1] - 1, (244, 246, 246), 150)
+    return t.im
+
+
+# ------------------------------------------------------ supercritical boiler --
+
+SC_LAMPS = ((6, 20, 'r'), (8, 20, 'a'), (10, 20, 'g'))
+SC_PORT = (15, 22)
+SC_VENT = (5, 6)
+
+
+def supercritical(mode='cold', frame=0):
+    t = Tile()
+    # the boiler house: steel cladding panels on a dark plinth
+    for y in range(9, 29):
+        for x in range(3, 29):
+            s = 1 if x < 12 else 2 if x < 20 else 3
+            if x in (3,):
+                s = 0
+            if x in (9, 15, 21):
+                s += 2                               # panel joints
+            elif x in (10, 16, 22):
+                s -= 1
+            if y in (15, 22):
+                s += 2
+            elif y in (16, 23):
+                s = max(0, s - 1)
+            if y == 9:
+                s = 0
+            t.put(x, y, step(WETSTEEL, s))
+    t.rect(2, 29, 29, 29, IRON[4])
+    t.rect(2, 30, 29, 30, IRON[6])
+    for x in range(5, 9):                            # louvres
+        for y in (11, 13):
+            t.put(x, y, WETSTEEL[6])
+    # insulated risers down the right-hand side
+    for x0 in (20, 25):
+        column(t, x0, x0 + 2, 8, 28, LAG, bands=(12, 18, 24))
+        for y in range(9, 29):
+            t.put(x0 + 3, y, WETSTEEL[5])            # their shadow on the cladding
+    # the main header across the top, lagged, with bolted ends
+    shell(t, 9, 2, 28, 8, LAG, bands=(14, 19, 24), cap=True)
+    end_face(t, 9.0, 5.5, 2.0, 3.5, IRON)
+    pipe_stub(t, 29, 4, 29, 6, 30)
+    # the vent
+    column(t, 4, 5, SC_VENT[1], 8, IRON)
+    t.put(3, SC_VENT[1], IRON[1])
+    t.put(6, SC_VENT[1], IRON[4])
+    # control panel: three lamps, a gauge and switches
+    t.rect(5, 18, 11, 26, IRON[6])
+    t.rect(6, 19, 10, 25, IRON[5])
+    for x in range(5, 12):
+        t.put(x, 18, IRON[2])
+    lit = mode == 'on'
+    for i, (x, y, kind) in enumerate(SC_LAMPS):
+        lamp(t, x, y, kind, lit and not (kind == 'a' and frame == 2), lit and (frame + i) % 3 == 0)
+    if mode == 'cracked':
+        for x, y, kind in SC_LAMPS:
+            t.put(x, y, IRON[7])
+    gauge(t, 6, 22, dead=(mode == 'cracked'))
+    t.put(10, 22, DIAL[1])
+    t.put(10, 24, DIAL[1])                           # switches
+    t.put(10, 23, IRON[7])
+    # inspection port
+    px, py = SC_PORT
+    for dx in range(-1, 3):
+        for dy in range(-1, 3):
+            if (dx in (-1, 2)) and (dy in (-1, 2)):
+                continue
+            t.put(px + dx, py + dy, step(BRASS, 0 if dx + dy < 1 else 1 if dx + dy < 3 else 2))
+    for dx in range(2):
+        for dy in range(2):
+            if mode == 'on':
+                t.put(px + dx, py + dy, step(FIRE, (dx + dy + frame) % 3 - (dx + dy == 0)))
+            else:
+                t.put(px + dx, py + dy, (28, 34, 42) if dx + dy else GLASS[1])
+    if mode == 'cracked':
+        soot(t, 15.0, 15.0, 9.5, 91, 0.42)
+        soot(t, 18.0, 5.0, 5.0, 92, 0.4)
+        # a cladding panel blown out, the burst tubes behind it
+        for y in range(11, 20):
+            for x in range(11, 19):
+                edge = min(x - 11, 18 - x) + min(y - 11, 19 - y)
+                if edge == 0 or (edge == 1 and noise(x, y, 93) > 120):
+                    continue
+                t.put(x, y, HOLE)
+        for x, top, bot in ((12, 12, 14), (14, 11, 13), (16, 12, 15), (13, 17, 19), (15, 16, 19), (17, 17, 18)):
+            for y in range(top, bot + 1):
+                t.put(x, y, step(IRON, 1 if y == top or y == bot else 3))
+        for x, y in ((13, 14), (15, 13), (17, 15), (14, 16), (16, 17)):
+            t.put(x, y, TORN)                        # splayed tube ends
+        t.put(px, py, HOLE)
+        t.put(px + 1, py, IRON[6])                   # the port glass gone
+        tear(t, ((21, 10), (20, 12), (22, 14), (21, 16)), TORN)
+        tear(t, ((17, 2), (18, 4), (17, 6), (19, 8)), TORN)
+        for x, y in ((10, 10), (19, 20), (11, 20), (18, 10)):
+            t.tint(x, y, SOOT, 0.7)
+    t.outline()
+    if mode == 'on':
+        for x, y, kind in SC_LAMPS:
+            if not (kind == 'a' and frame == 2):
+                lamp_halo(t, x, y, kind, 0.22)
+        port = set((px + dx, py + dy) for dx in range(2) for dy in range(2))
+        glow(t, px + 1.0, py + 1.0, 4.5 - (frame == 1) * 0.5, 0.6 if frame != 1 else 0.48, skip=port)
+        wisp(t, SC_VENT[0], SC_VENT[1], frame)
+    return t.im
+
+
 # ------------------------------------------------------------------- sheet --
 
 def all_states():
@@ -573,6 +1229,18 @@ def all_states():
         ('watertube_boiler_on', [watertube('on', f) for f in range(FRAMES)], DELAY),
         ('watertube_boiler_cracked', [watertube('cracked')], 0),
         ('condenser', [condenser()], 0),
+        ('turbo_alternator', [turbo_alternator()], 0),
+        ('turbo_alternator_on', [turbo_alternator('on', f) for f in range(FRAMES)], DELAY),
+        ('steam_turbine', [steam_turbine()], 0),
+        ('steam_turbine_on', [steam_turbine('on', f) for f in range(FRAMES)], DELAY),
+        ('cooling_tower', [cooling_tower()], 0),
+        ('furnace_open_off', [firebox('off')], 0),
+        ('furnace_open_on', [firebox('on', f) for f in range(FRAMES)], DELAY),
+        ('geothermal_well', [geothermal_well()], 0),
+        ('geothermal_well_on', [geothermal_well('on', f) for f in range(FRAMES)], DELAY),
+        ('supercritical_boiler', [supercritical()], 0),
+        ('supercritical_boiler_on', [supercritical('on', f) for f in range(FRAMES)], DELAY),
+        ('supercritical_boiler_cracked', [supercritical('cracked')], 0),
     ]
 
 
@@ -659,6 +1327,9 @@ def main(argv):
         write_dmi(out, sheet, text)
         print('wrote %s (%dx%d)' % (out, sheet.width, sheet.height))
     if '--preview' in argv:
+        only = arg(argv, '--preview-states', None)   # a comma-separated list of name prefixes
+        if only:
+            states = [st for st in states if st[0].startswith(tuple(only.split(',')))]
         preview(arg(argv, '--preview', None), states)
         print('wrote preview %s' % arg(argv, '--preview', None))
 

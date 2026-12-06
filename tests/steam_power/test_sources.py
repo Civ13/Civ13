@@ -35,6 +35,27 @@ class Wiring(unittest.TestCase):
             self.assertIn(state, read('tests/sprites/create_steam_power.py'))
         self.assertTrue(dmi.startswith(b'\x89PNG'))
 
+    def test_stations_wired(self):
+        self.assertIn('#include "code\\modules\\1713\\machinery\\steam_stations.dm"', read('civ13.dme'))
+        nodes = read('code/modules/research_tree/research_node.dm')
+        recipes = read('config/crafting/material_recipes_global.txt')
+        for path, node in (('/obj/structure/civ_generator/steam_turbine', 'electricity'),
+                           ('/obj/structure/workshop_machine/mover/steam_turbine', 'electricity'),
+                           ('/obj/structure/steam_condenser/cooling_tower', 'electricity'),
+                           ('/obj/structure/heatsource/boiler_firebox', 'factories'),
+                           ('/obj/structure/geothermal_well', 'electricity'),
+                           ('/obj/structure/steam_boiler/supercritical', 'automation')):
+            self.assertIn('"%s" = "%s"' % (path, node), nodes)
+            self.assertIn(',%s,' % path, recipes)
+        heat = read('code/modules/1713/machinery/engines/heatsource.dm')
+        self.assertIn('fuel -= burn_rate', heat)
+        stations = read('code/modules/1713/machinery/steam_stations.dm')
+        self.assertIn('min_age = 5', stations)
+        script = read('tests/sprites/create_steam_power.py')
+        for state in ('turbo_alternator', 'steam_turbine', 'cooling_tower', 'furnace_open_on',
+                      'geothermal_well', 'supercritical_boiler'):
+            self.assertIn(state, script)
+
     def test_engine_hooks(self):
         external = read('code/modules/1713/machinery/engines/external_combustion.dm')
         self.assertIn('external_heat_power(FALSE) > 0', external)
