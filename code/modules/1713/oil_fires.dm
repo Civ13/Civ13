@@ -354,6 +354,7 @@ var/global/list/nomads_fire_callbacks = list()
 	if (istype(get_turf(src), /turf/floor/grass))
 		var/turf/T = get_turf(src)
 		T.ChangeTurf(/turf/floor/dirt/burned)
+		forage_note_burn(get_turf(src)) // wild_forage.dm: fire morels come up here later
 	else if (istype(get_turf(src), /turf/floor/wood))
 		var/turf/T = get_turf(src)
 		T.ChangeTurf(/turf/floor/wood_broken)
