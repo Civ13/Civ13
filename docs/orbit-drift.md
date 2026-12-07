@@ -174,8 +174,11 @@ player reads a craft's turn from the sky behind it.
   no turn shows an edge. The limb's sprite ends 162 px under the limb's top,
   which a wide view turned to its diagonal passes (35x25 by a few pixels),
   so the world's body goes on under it: the `body` state is the same ground
-  drawn on for another 480 px and is an underlay of the limb one sprite
-  down, scaled, placed and turned with it as one. `orbit_sky_covers()` says
+  drawn on for another 480 px, a screen object of its own whose transform
+  is the limb's after a step of one sprite down (`orbit_sky_body_matrix()`).
+  It is not an underlay: an underlay's `pixel_y` is not scaled or turned
+  with its owner's transform, so it showed as a square of the world out in
+  the stars once the sky turned. `orbit_sky_covers()` says
   whether a point of the view is covered, and the probe holds the edges of
   the 21x15, 15x15, 25x25, 29x29 and 35x25 views to it at every heading.
 - **No border**: the client adds a border to the map for a large icon that

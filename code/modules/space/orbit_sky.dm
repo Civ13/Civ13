@@ -32,11 +32,12 @@
 // the black that was there before for a client whose sky is off. They are
 // client images: nothing is put on the map and nothing is saved.
 //
-// The world below is one sprite with its body carried on under it: the limb
-// sprite ends 162 px under the limb's top, which a wide view turned to its
+// The world below is the limb's sprite with its body carried on under it: the
+// limb sprite ends 162 px under the limb's top, which a wide view turned to its
 // diagonal passes (35x25 by a few pixels). The "body" state is the same
-// ground drawn on for another 480 px, an underlay of the limb, so both take
-// one transform and no turn can part them.
+// ground drawn on for another 480 px, a screen object of its own whose
+// transform is the limb's after a step of one sprite down, turned at the same
+// moment and for the same time, so no turn parts them.
 //
 // Cost: nothing is sent per frame. Once a second each client's reference is
 // read; only a changed heading, view or day sends a new transform, which the
@@ -92,13 +93,13 @@
 	icon_state = "limb"
 	layer = 3
 
-// The world's body goes on under the limb's sprite: an underlay, so it is scaled, placed and turned with the limb as one.
-/obj/screen/orbit_sky/limb/New()
-	..()
-	var/image/body = image(icon, "body")
-	body.pixel_y = -ORBIT_SKY_ICON
-	body.appearance_flags = PIXEL_SCALE
-	underlays += body
+// The world's body goes on under the limb's sprite. It is a screen object of its own, given the limb's
+// transform with a step of one sprite down before it (orbit_sky_body_matrix()): an underlay's pixel_y is
+// not scaled or turned with its owner's transform, so an underlay body stayed one unscaled sprite under
+// the middle and showed as a square of the world out in the stars once the sky turned (Dream Seeker, 2026-12-07).
+/obj/screen/orbit_sky/body
+	icon_state = "body"
+	layer = 2.9
 
 // Keeps the vacuum turfs as the sky's mask. They stay drawn underneath (the
 // target's name has no "*"), and this master keeps its mouse opacity: a plane
@@ -296,6 +297,16 @@ var/global/list/orbit_sky_edges = null
 		M.Turn(-heading)
 	return M
 
+/// Returns the transform of the world's body: the limb's, after a step of one sprite down, so it is scaled, placed and turned as the part of the limb's sprite below its end.
+/proc/orbit_sky_body_matrix(heading, scale, view_h)
+	var/matrix/M = matrix()
+	M.Translate(0, -ORBIT_SKY_ICON)
+	M.Scale(scale)
+	M.Translate(0, round(ORBIT_SKY_LIMB_PEAK * scale - (0.5 - ORBIT_SKY_LIMB_SHARE) * view_h, 1))
+	if (heading)
+		M.Turn(-heading)
+	return M
+
 /// Returns the sun's transform: its place in a square sky, carried round the middle of the view against heading.
 /proc/orbit_sky_sun_matrix(heading, view_w, view_h)
 	var/matrix/M = matrix()
@@ -320,6 +331,7 @@ var/global/list/orbit_sky_edges = null
 	var/obj/screen/orbit_sky/stars/stars
 	var/obj/screen/orbit_sky/sun/sun
 	var/obj/screen/orbit_sky/limb/limb
+	var/obj/screen/orbit_sky/body/body
 	var/obj/screen/orbit_compass/compass
 	var/obj/screen/orbit_compass/drift/drift
 	var/obj/screen/orbit_compass/needle/needle
@@ -342,6 +354,7 @@ var/global/list/orbit_sky_edges = null
 	stars = new()
 	sun = new()
 	limb = new()
+	body = new()
 	compass = new()
 	drift = new()
 	needle = new()
@@ -356,6 +369,7 @@ var/global/list/orbit_sky_edges = null
 	stars = null
 	sun = null
 	limb = null
+	body = null
 	compass = null
 	drift = null
 	needle = null
@@ -363,7 +377,7 @@ var/global/list/orbit_sky_edges = null
 
 /// Returns the screen objects of the backdrop.
 /datum/orbit_sky/proc/sky_parts()
-	return list(space_mask, master, stars, sun, limb)
+	return list(space_mask, master, stars, sun, body, limb)
 
 /// Returns the screen objects of the compass.
 /datum/orbit_sky/proc/compass_parts()
@@ -411,6 +425,7 @@ var/global/list/orbit_sky_edges = null
 		turn_part(needle, orbit_sky_hand_matrix(new_heading), isnull(mid_heading) ? null : orbit_sky_hand_matrix(mid_heading), time)
 		// The world below turns with the stars: it is part of the same sky.
 		turn_part(limb, orbit_sky_limb_matrix(new_heading, scale, view_h), isnull(mid_heading) ? null : orbit_sky_limb_matrix(mid_heading, scale, view_h), time)
+		turn_part(body, orbit_sky_body_matrix(new_heading, scale, view_h), isnull(mid_heading) ? null : orbit_sky_body_matrix(mid_heading, scale, view_h), time)
 	if (first || new_drift != drift_heading)
 		// The arrow fades in already pointing the right way, and keeps its way as it fades out.
 		if (isnull(new_drift))

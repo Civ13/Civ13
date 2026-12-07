@@ -1169,9 +1169,11 @@ var/global/orbit_failures = 0
 	orbit_check("and every view at every heading, which the limb's sprite alone did not for a wide one", "[bare_any]|[bare_limb_only > 0 ? 1 : 0]", "0|1")
 	orbit_check("a point beside the world below or past the stars is not covered", "[orbit_sky_covers("21x15", 0, 0, 0) ? 1 : 0]|[orbit_sky_covers("21x15", 0, 500, 0) ? 1 : 0]|[orbit_sky_covers("21x15", 0, 0, -450) ? 1 : 0]|[orbit_sky_covers("21x15", 0, 0, -450, FALSE) ? 1 : 0]", "1|0|1|0")
 	var/obj/screen/orbit_sky/limb/world_below = new()
-	var/image/world_body = world_below.underlays.len ? world_below.underlays[1] : null
-	orbit_check("the world's body is an underlay of the limb, one sprite under it, and adds no border", "[world_below.underlays.len]|[world_body ? world_body.icon_state : "none"]|[world_body ? world_body.pixel_y : 0]|[("body" in icon_states(world_below.icon)) ? 1 : 0]|[world_below.screen_loc]", "1|body|-480|1|CENTER-7,CENTER-7")
+	var/obj/screen/orbit_sky/body/world_body = new()
+	orbit_check("the world's body is its own sprite (an underlay's offset is not turned with it), under the limb, and adds no border", "[world_below.underlays.len]|[world_body.icon_state]|[world_body.layer < world_below.layer ? 1 : 0]|[("body" in icon_states(world_body.icon)) ? 1 : 0]|[world_body.screen_loc]", "0|body|1|1|CENTER-7,CENTER-7")
 	qdel(world_below)
+	qdel(world_body)
+	orbit_check("the body is placed one sprite under the limb, scaled and turned with it", "[orbit_sky_matrix_text(orbit_sky_body_matrix(0, 2, 480))]|[orbit_sky_matrix_text(orbit_sky_body_matrix(90, 2, 480))]", "2,0,0,0,2,-924|0,-2,924,2,0,0")
 	// Past the edge of a plane there are no turfs to mask the sky to: images on the edge turfs carry the vacuum on.
 	var/list/edge_counts = list()
 	for (var/turf/edge_turf in list(locate(1, 1, 1), locate(world.maxx, world.maxy, 1), locate(5, 1, 1), locate(world.maxx, 6, 1), locate(5, 6, 1)))
@@ -1188,6 +1190,7 @@ var/global/orbit_failures = 0
 	orbit_check("the stars are drawn turned against the pod", orbit_sky_matrix_text(sky.stars.transform), orbit_sky_matrix_text(orbit_sky_stars_matrix(30, 2)))
 	orbit_check("the needle and the drift arrow point their ways", "[orbit_sky_matrix_text(sky.needle.transform)]|[orbit_sky_matrix_text(sky.drift.transform)]", "[orbit_sky_matrix_text(orbit_sky_hand_matrix(30))]|[orbit_sky_matrix_text(orbit_sky_hand_matrix(90))]")
 	orbit_check("the limb is drawn turned against the pod", orbit_sky_matrix_text(sky.limb.transform), orbit_sky_matrix_text(orbit_sky_limb_matrix(30, 2, 480)))
+	orbit_check("and the world's body with it", orbit_sky_matrix_text(sky.body.transform), orbit_sky_matrix_text(orbit_sky_body_matrix(30, 2, 480)))
 	orbit_check("nothing is sent while nothing changes", sky.aim(orbit_sky_reference(H), "21x15", TRUE) ? 1 : 0, 0)
 	P.set_orbit_heading(200)
 	orbit_check("a long turn ends on the new heading", "[orbit_sky_step(sky, null, H, "21x15", TRUE) == sky ? 1 : 0]|[sky.heading]|[orbit_sky_matrix_text(sky.stars.transform)]", "1|200|[orbit_sky_matrix_text(orbit_sky_stars_matrix(200, 2))]")
