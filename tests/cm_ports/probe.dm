@@ -1164,8 +1164,9 @@ var/floor_probe_waits = 0
 	for (var/state in list("frame", "frame_static"))
 		probe_check(state in icon_states('icons/mob/screen/squad_camera.dmi'), "the inset has its [state] sprite")
 	probe_check(("backdrop" in icon_states('icons/mob/screen/squad_camera_backdrop.dmi')) && ("shade" in icon_states('icons/mob/screen/squad_camera_tile.dmi')), "the picture tube and shade sprites exist")
-	for (var/state in list("prev", "next", "close"))
+	for (var/state in list("prev", "next", "close", "popout", "popin"))
 		probe_check(state in icon_states('icons/mob/screen/squad_camera_buttons.dmi'), "the inset has its [state] button")
+	probe_check("pane" in icon_states('icons/mob/screen/squad_camera_tile.dmi'), "the pop-out window has its pane sprite")
 
 	var/mob/living/human/squad_camera_probe/viewer = new(locate(12, 18, 1))
 	viewer.real_name = "Camera Viewer"
@@ -1178,7 +1179,7 @@ var/floor_probe_waits = 0
 	viewer.equip_to_slot_or_del(new /obj/item/clothing/head/helmet(viewer), slot_head)
 	viewer.fit_helmet_camera()
 	var/obj/item/clothing/head/VH = viewer.head
-	probe_check((/obj/item/clothing/head/proc/squad_camera_verb in VH.verbs) && (/obj/item/clothing/head/proc/squad_camera_next_verb in VH.verbs), "a fitted camera gives its helmet the squad camera verbs")
+	probe_check((/obj/item/clothing/head/proc/squad_camera_verb in VH.verbs) && (/obj/item/clothing/head/proc/squad_camera_next_verb in VH.verbs) && (/obj/item/clothing/head/proc/squad_camera_window_verb in VH.verbs), "a fitted camera gives its helmet the squad camera verbs")
 	var/mob/living/human/plain = probe_human(13, 18, "Clientless Wearer")
 	plain.faction_text = "Red"
 	plain.equip_to_slot_or_del(new /obj/item/clothing/head/helmet(plain), slot_head)
@@ -1248,7 +1249,27 @@ var/floor_probe_waits = 0
 	zed.stat = CONSCIOUS
 	cam.tick()
 	probe_check(cam.target == zed, "the picture comes back with a camera")
-	probe_check(viewer.persistence_runtime_var("squad_camera"), "the inset is never saved")
+	probe_check(viewer.persistence_runtime_var("squad_camera") && viewer.persistence_runtime_var("squad_camera_popout"), "the inset is never saved")
+
+	// Popping the picture out into its own window and back
+	var/matrix/half = matrix(0.5, 0, 0, 0, 0.5, 0)
+	var/matrix/whole = matrix()
+	probe_check(!cam.popout && cam.feed.screen_loc == "EAST-6:4,NORTH-5:20" && !cam.pane.screen_loc && cam.feed.transform ~= half && cam.window_button.icon_state == "popout", "the picture starts as the half-scale corner inset")
+	cam.set_popout(TRUE)
+	probe_check(cam.popout && viewer.squad_camera_popout && cam.feed.screen_loc == "squad_camera_map:1,2" && cam.pane.screen_loc == "squad_camera_map:1,1 to 9,8", "popped out, the picture and its pane sit on the window's map: [cam.feed.screen_loc]")
+	probe_check(cam.feed.transform ~= whole && !cam.frame.icon && cam.frame.screen_loc == "squad_camera_map:1,1" && cam.window_button.icon_state == "popin", "the window draws the picture at full scale without the inset's bezel")
+	var/list/button_places = list()
+	for (var/obj/screen/squad_camera/button/B in cam.parts)
+		button_places += B.screen_loc
+	probe_check(jointext(button_places, " ") == "squad_camera_map:7:28,1:8 squad_camera_map:8:12,1:8 squad_camera_map:8:28,1:8 squad_camera_map:9:12,1:8", "the window's buttons line up on its label bar: [jointext(button_places, " ")]")
+	probe_check(length(cam.feed.overlays) && findtext(cam.frame.maptext, "ZED SQUADMATE") && cam.step_feed(1) == zed, "the window shows and steps the same picture")
+	cam.set_popout(FALSE)
+	probe_check(!cam.popout && !viewer.squad_camera_popout && cam.feed.screen_loc == "EAST-6:4,NORTH-5:20" && !cam.pane.screen_loc && cam.feed.transform ~= half && cam.frame.icon && cam.frame.screen_loc == "EAST-4:12,NORTH-4:28", "put back, every part returns to the corner inset")
+	cam.set_popout(TRUE)
+	cam.close()
+	probe_check(viewer.toggle_squad_camera() && viewer.squad_camera.popout && viewer.squad_camera.feed.screen_loc == "squad_camera_map:1,2", "a camera switched on again opens the way it was left")
+	viewer.squad_camera.set_popout(FALSE)
+	cam = viewer.squad_camera
 	viewer.stat = UNCONSCIOUS
 	cam.tick()
 	probe_check(!viewer.squad_camera, "the inset goes dark when its viewer passes out")
