@@ -142,11 +142,17 @@ var/below_deck_probe_checks = 0
 	below_deck_light_around(ann)
 	var/obj/structure/loft/below_deck/aft = locate() in locate(12, 15, 1)
 	below_deck_probe_assert(foot.dark.alpha > 0 && aft.dark.alpha > 0, "dark_below_without_a_lamp")
+	ann.dir = SOUTH
+	bob.dir = SOUTH
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-the-deck")
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-below-dark", null, loft_see_invisible())
 	below_deck_probe_assert(ann.loft_step(SOUTH) && ann.loc == foot.loc, "back_to_the_ladder_foot")
 	var/obj/item/lamp = new /obj/item/weapon/reagent_containers/glass/bucket(ann)
 	lamp.light_range = 3
 	below_deck_light_around(ann)
 	below_deck_probe_assert(foot.dark.alpha == 0 && aft.dark.alpha > 0, "a_lamp_lights_two_tiles_round")
+	ann.dir = SOUTH
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-below-with-a-lamp", null, loft_see_invisible())
 	lamp.light_range = 0
 	qdel(lamp)
 	below_deck_probe_assert(ann.loft_step(NORTH) && ann.loc == locate(11, 13, 1), "and_on_again")
@@ -154,10 +160,6 @@ var/below_deck_probe_checks = 0
 	var/obj/item/weapon/reagent_containers/glass/bucket/pail = new(ann.loc)
 	pail.loft_item_settle(ann)
 	below_deck_probe_assert(pail.loft_item && is_on_loft(pail) && loft_reach_blocked(bob, pail), "stowed_below")
-	ann.dir = SOUTH
-	bob.dir = SOUTH
-	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-the-deck")
-	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-below", null, loft_see_invisible())
 
 	// ---- Sailing and turning ----
 	var/turf/O = B.origin()
