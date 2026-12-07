@@ -139,7 +139,9 @@
 	// wood floors take a stain (thin, darker, all grain); everything else a wash
 	var/stain = (wood && !wall) ? TRUE : FALSE
 
-	var/static/list/matrix_cache = list()
+	var/static/list/matrix_cache
+	if(!matrix_cache)
+		matrix_cache = list()
 	var/key = "[finish_color]-[faded ? 1 : 0]-[stain]"
 	var/list/M = matrix_cache[key]
 	if (!M)
@@ -194,7 +196,9 @@
 		// 2. two soft worn-through patches, placed by one of four layouts picked
 		//    from the position so neighbouring tiles do not repeat. All layouts
 		//    stay inside the 32x32 tile.
-		var/static/list/worn_color = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0.42, 0.11,0.095,0.08,0)
+		var/static/list/worn_color
+		if(!worn_color)
+			worn_color = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0.42, 0.11,0.095,0.08,0)
 		// per layout: big patch (turn, x, y) then small patch (turn, x, y)
 		var/static/list/layouts = home_finishes_layouts_table()
 		var/list/P = layouts[((x + y * 2) % 4) + 1]

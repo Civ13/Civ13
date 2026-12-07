@@ -23,7 +23,7 @@ def strings(text):
 
 def catalog(source):
     source = source.split('/proc/action_keybinding_yielding()')[0]
-    rows = re.findall(r'^\t\t"(\w+)" = list\("([^"]+)", "([^"]+)", list\(([^)]*)\), list\(([^)]*)\)\)', source, re.M)
+    rows = re.findall(r'^\t\t\t"(\w+)" = list\("([^"]+)", "([^"]+)", list\(([^)]*)\), list\(([^)]*)\)\)', source, re.M)
     if len(rows) != 22:
         raise AssertionError('Catalog grammar or action count changed; review skin capacity')
     return {key: (label, command, strings(normal), strings(hotkey)) for key, label, command, normal, hotkey in rows}
@@ -45,7 +45,7 @@ def skin(source):
 
 def held_catalog(source):
     body = source.split('/proc/held_keybinding_catalog()')[1].split('/proc/')[0]
-    rows = re.findall(r'^\t\t"(\w+)" = list\("([^"]+)", "([^"]+)", list\(([^)]*)\), list\(([^)]*)\)\)', body, re.M)
+    rows = re.findall(r'^\t\t\t"(\w+)" = list\("([^"]+)", "([^"]+)", list\(([^)]*)\), list\(([^)]*)\)\)', body, re.M)
     return {key: (label, command, strings(normal), strings(hotkey)) for key, label, command, normal, hotkey in rows}
 
 

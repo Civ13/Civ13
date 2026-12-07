@@ -36,7 +36,9 @@ var/global/list/province_rank_checks = list()
 
 /// Returns the list of province rank names, from Camp to City.
 /proc/province_rank_names()
-	var/static/list/names = list("Camp", "Village", "Town", "City")
+	var/static/list/names
+	if(!names)
+		names = list("Camp", "Village", "Town", "City")
 	return names
 
 /// Returns the name of a province rank number, or no rank when out of range.

@@ -6,7 +6,9 @@
 		value = wiremod_safe_number(value)
 		return isnull(value) ? null : !!value
 	if(istext(value))
-		var/static/list/words = list("true" = TRUE, "yes" = TRUE, "on" = TRUE, "1" = TRUE, "false" = FALSE, "no" = FALSE, "off" = FALSE, "0" = FALSE)
+		var/static/list/words
+		if(!words)
+			words = list("true" = TRUE, "yes" = TRUE, "on" = TRUE, "1" = TRUE, "false" = FALSE, "no" = FALSE, "off" = FALSE, "0" = FALSE)
 		return words[lowertext(value)]
 	return null
 

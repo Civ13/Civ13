@@ -15,13 +15,17 @@
 /obj/structure/trains/var/train_transfer_built = FALSE
 
 /proc/train_transfer_path(text)
-	var/static/list/paths = list(/obj/structure/trains, /obj/structure/trains/storage, /obj/structure/trains/storage/miningcart, /obj/structure/trains/storage/tender, /obj/structure/trains/storage/closed, /obj/structure/trains/transport, /obj/structure/trains/transport/flatbed, /obj/structure/trains/transport/cabin, /obj/structure/trains/locomotive, /obj/structure/trains/locomotive/coal, /obj/structure/trains/platform, /obj/structure/trains/locomotive/coal/heavy, /obj/structure/trains/locomotive/coal/mainline, /obj/structure/trains/locomotive/coal/armored/heavy, /obj/structure/trains/locomotive/heavy_diesel, /obj/structure/trains/locomotive/heavy_diesel/mainline, /obj/structure/trains/locomotive/electric, /obj/structure/trains/locomotive/electric/tram, /obj/structure/trains/locomotive/coal/armored, /obj/structure/trains/transport/handcar, /obj/structure/trains/storage/chaldron)
+	var/static/list/paths
+	if(!paths)
+		paths = list(/obj/structure/trains, /obj/structure/trains/storage, /obj/structure/trains/storage/miningcart, /obj/structure/trains/storage/tender, /obj/structure/trains/storage/closed, /obj/structure/trains/transport, /obj/structure/trains/transport/flatbed, /obj/structure/trains/transport/cabin, /obj/structure/trains/locomotive, /obj/structure/trains/locomotive/coal, /obj/structure/trains/platform, /obj/structure/trains/locomotive/coal/heavy, /obj/structure/trains/locomotive/coal/mainline, /obj/structure/trains/locomotive/coal/armored/heavy, /obj/structure/trains/locomotive/heavy_diesel, /obj/structure/trains/locomotive/heavy_diesel/mainline, /obj/structure/trains/locomotive/electric, /obj/structure/trains/locomotive/electric/tram, /obj/structure/trains/locomotive/coal/armored, /obj/structure/trains/transport/handcar, /obj/structure/trains/storage/chaldron)
 	for(var/path in paths)
 		if(text == "[path]") return path
 	return null
 
 /proc/train_transfer_fitting_path(text)
-	var/static/list/paths = list(/obj/structure/bed, /obj/structure/bed/chair/comfy/blue, /obj/structure/bed/chair/comfy/diner_booth, /obj/structure/table/modern/table, /obj/structure/train_brake_wheel, /obj/structure/train_hopper_lever, /obj/structure/train_tank_valve)
+	var/static/list/paths
+	if(!paths)
+		paths = list(/obj/structure/bed, /obj/structure/bed/chair/comfy/blue, /obj/structure/bed/chair/comfy/diner_booth, /obj/structure/table/modern/table, /obj/structure/train_brake_wheel, /obj/structure/train_hopper_lever, /obj/structure/train_tank_valve)
 	for(var/path in paths)
 		if(text == "[path]") return path
 	return null

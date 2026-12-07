@@ -46,34 +46,36 @@
 // id -> list(name, points, group, condition). Order is the window's order.
 /// Returns the static catalog of accolades with their names, point values, groups and descriptions.
 /proc/accolade_catalog()
-	var/static/list/catalog = list(
-		"first_steps" = list("First Steps", 5, "Start", "Finish the tutorial."),
-		"settled" = list("Settled", 5, "Start", "Sleep in a bed that is assigned to you."),
-		"survivor" = list("Survivor", 15, "Survival", "Keep one character alive for 10 hours of play."),
-		"old_hand" = list("Old Hand", 40, "Survival", "Keep one character alive for 50 hours of play."),
-		"four_seasons" = list("Four Seasons", 20, "Survival", "Live through every season of the year with one character."),
-		"apprentice" = list("Apprentice", 10, "Knowledge", "Know 10 research subjects with one character."),
-		"scholar" = list("Scholar", 30, "Knowledge", "Know 50 research subjects with one character."),
-		"pioneer" = list("Pioneer", 30, "Knowledge", "Be in the faction whose research moves your land into a new era."),
-		"sailor" = list("Sailor", 10, "Travel", "Set out on a voyage from a boat's tiller."),
-		"wanderer" = list("Wanderer", 15, "Travel", "Live in 3 different lands."),
-		"world_traveller" = list("World Traveller", 40, "Travel", "Live in every land of the world."),
-		"long_winter" = list("Long Winter", 15, "Survival", "Spend 2 hours of play outdoors in a tundra or taiga winter with one character."),
-		"copyist" = list("Copyist", 10, "Knowledge", "Copy a book, a chapter or a map by hand."),
-		"maker" = list("Maker", 10, "Making", "Craft [ACCOLADE_MAKER_RECIPES] different things with one character."),
-		"artisan" = list("Artisan", 30, "Making", "Craft [ACCOLADE_ARTISAN_RECIPES] different things with one character."),
-		"smelter" = list("Smelter", 10, "Making", "Light a furnace or a tatara to smelt metal."),
-		"farmer" = list("Farmer", 5, "Food", "Harvest a ripe crop."),
-		"herder" = list("Herder", 10, "Food", "Tame an animal."),
-		"hunter" = list("Hunter", 10, "Food", "Kill 10 wild animals with one character."),
-		"aviator" = list("Aviator", 30, "Travel", "Fly an aircraft and land it safely."),
-		"citizen" = list("Citizen", 10, "Community", "Spend 10 hours of play in one faction."),
-		"founder" = list("Founder", 25, "Community", "Found a faction that grows to 5 members from other accounts."),
-		"elder" = list("Elder", 30, "Community", "Lead a faction when its research moves your land into a new era."),
-		"defender" = list("Defender", 20, "Community", "Help hold your faction's seat through a siege, or drive off a raid."),
-		"teacher" = list("Teacher", 20, "Community", "3 other players learn a subject from a chapter you wrote."),
-		"magistrate" = list("Magistrate", 20, "Community", "Judge 5 different players at your faction's court."),
-		"devoted" = list("Devoted", 20, "Community", "Offer yourself at an altar of your faith."))
+	var/static/list/catalog
+	if(!catalog)
+		catalog = list(
+			"first_steps" = list("First Steps", 5, "Start", "Finish the tutorial."),
+			"settled" = list("Settled", 5, "Start", "Sleep in a bed that is assigned to you."),
+			"survivor" = list("Survivor", 15, "Survival", "Keep one character alive for 10 hours of play."),
+			"old_hand" = list("Old Hand", 40, "Survival", "Keep one character alive for 50 hours of play."),
+			"four_seasons" = list("Four Seasons", 20, "Survival", "Live through every season of the year with one character."),
+			"apprentice" = list("Apprentice", 10, "Knowledge", "Know 10 research subjects with one character."),
+			"scholar" = list("Scholar", 30, "Knowledge", "Know 50 research subjects with one character."),
+			"pioneer" = list("Pioneer", 30, "Knowledge", "Be in the faction whose research moves your land into a new era."),
+			"sailor" = list("Sailor", 10, "Travel", "Set out on a voyage from a boat's tiller."),
+			"wanderer" = list("Wanderer", 15, "Travel", "Live in 3 different lands."),
+			"world_traveller" = list("World Traveller", 40, "Travel", "Live in every land of the world."),
+			"long_winter" = list("Long Winter", 15, "Survival", "Spend 2 hours of play outdoors in a tundra or taiga winter with one character."),
+			"copyist" = list("Copyist", 10, "Knowledge", "Copy a book, a chapter or a map by hand."),
+			"maker" = list("Maker", 10, "Making", "Craft [ACCOLADE_MAKER_RECIPES] different things with one character."),
+			"artisan" = list("Artisan", 30, "Making", "Craft [ACCOLADE_ARTISAN_RECIPES] different things with one character."),
+			"smelter" = list("Smelter", 10, "Making", "Light a furnace or a tatara to smelt metal."),
+			"farmer" = list("Farmer", 5, "Food", "Harvest a ripe crop."),
+			"herder" = list("Herder", 10, "Food", "Tame an animal."),
+			"hunter" = list("Hunter", 10, "Food", "Kill 10 wild animals with one character."),
+			"aviator" = list("Aviator", 30, "Travel", "Fly an aircraft and land it safely."),
+			"citizen" = list("Citizen", 10, "Community", "Spend 10 hours of play in one faction."),
+			"founder" = list("Founder", 25, "Community", "Found a faction that grows to 5 members from other accounts."),
+			"elder" = list("Elder", 30, "Community", "Lead a faction when its research moves your land into a new era."),
+			"defender" = list("Defender", 20, "Community", "Help hold your faction's seat through a siege, or drive off a raid."),
+			"teacher" = list("Teacher", 20, "Community", "3 other players learn a subject from a chapter you wrote."),
+			"magistrate" = list("Magistrate", 20, "Community", "Judge 5 different players at your faction's court."),
+			"devoted" = list("Devoted", 20, "Community", "Offer yourself at an altar of your faith."))
 	return catalog
 
 /// Returns the display name of accolade id, or null.

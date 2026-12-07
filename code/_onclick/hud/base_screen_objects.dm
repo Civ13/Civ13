@@ -1071,7 +1071,9 @@
 
 // Whether a HUD icon file has an icon state, checked once per file.
 /proc/mov_intent_has_state(icon_file, state)
-	var/static/list/states_by_icon = list()
+	var/static/list/states_by_icon
+	if(!states_by_icon)
+		states_by_icon = list()
 	var/key = "[icon_file]"
 	var/list/states = states_by_icon[key]
 	if (!states)

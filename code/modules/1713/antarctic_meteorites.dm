@@ -114,13 +114,15 @@ var/global/list/meteorites_lying = null // every meteorite item that exists
 // Kind -> weight of each type surfacing.
 /// Returns the list of meteorite types with their relative spawn weights.
 /proc/meteorite_kind_weights()
-	var/static/list/weights = list(
-		/obj/item/meteorite/stony = 66,
-		/obj/item/meteorite/iron = 22,
-		/obj/item/meteorite/pallasite = 7,
-		/obj/item/meteorite/lunar = 3,
-		/obj/item/meteorite/martian = 2,
-	)
+	var/static/list/weights
+	if(!weights)
+		weights = list(
+			/obj/item/meteorite/stony = 66,
+			/obj/item/meteorite/iron = 22,
+			/obj/item/meteorite/pallasite = 7,
+			/obj/item/meteorite/lunar = 3,
+			/obj/item/meteorite/martian = 2,
+		)
 	return weights
 
 // The blue ice still on the map. Turfs changed to something else drop out.

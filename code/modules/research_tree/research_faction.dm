@@ -251,7 +251,9 @@
 // Human-readable name of an ordinal age (0-9), for era-change announcements.
 /// Returns the display name of the age at index age, such as Stone Age.
 /proc/ordinal_age_name(age)
-	var/static/list/age_names = list("Stone Age", "Classical Age", "Medieval Age", "Imperial Age", "Industrial Age", "WW1", "WW2", "Cold War", "Modern Age", "Digital Age")
+	var/static/list/age_names
+	if(!age_names)
+		age_names = list("Stone Age", "Classical Age", "Medieval Age", "Imperial Age", "Industrial Age", "WW1", "WW2", "Cold War", "Modern Age", "Digital Age")
 	var/i = age + 1
 	if (i >= 1 && i <= age_names.len)
 		return age_names[i]
@@ -260,7 +262,9 @@
 // The map.age year string for an ordinal age (0-9), matching set_ordinal_age().
 /// Returns the year text for the age at index age, or null when out of range.
 /proc/ordinal_age_year(age)
-	var/static/list/age_years = list("5000 B.C.", "313 B.C.", "1013", "1713", "1873", "1903", "1943", "1969", "2013", "2026")
+	var/static/list/age_years
+	if(!age_years)
+		age_years = list("5000 B.C.", "313 B.C.", "1013", "1713", "1873", "1903", "1943", "1969", "2013", "2026")
 	var/i = age + 1
 	if (i >= 1 && i <= age_years.len)
 		return age_years[i]

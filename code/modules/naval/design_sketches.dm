@@ -32,7 +32,9 @@
 
 /// Every player's notes this round: ckey = /datum/design_sketchbook.
 /proc/design_sketchbooks()
-	var/static/list/books = list()
+	var/static/list/books
+	if(!books)
+		books = list()
 	return books
 
 /// Returns the sketchbook of the player with the given ckey, creating it if needed.

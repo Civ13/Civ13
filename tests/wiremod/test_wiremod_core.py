@@ -51,7 +51,7 @@ class WiremodSource(unittest.TestCase):
     def action_table(self):
         """{action: (handler, [fields])} as written in ui_action_table()."""
         body = proc_body(self.ui, '/obj/item/integrated_circuit/proc/ui_action_table(')
-        rows = [line.strip() for line in body.splitlines() if line.startswith('\t\t"')]
+        rows = [line.strip() for line in body.splitlines() if line.startswith('\t\t\t"')]
         table = {}
         for row in rows:
             match = re.fullmatch(r'"(\w+)" = list\(PROC_REF\((\w+)\)((?:, "\w+")*)\),', row)

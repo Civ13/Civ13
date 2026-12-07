@@ -208,7 +208,9 @@ var/global/list/province_rich_busy = list()
 
 /// Returns the cached map marker image for a rich seam of resource.
 /proc/province_rich_marker(resource)
-	var/static/list/markers = list()
+	var/static/list/markers
+	if(!markers)
+		markers = list()
 	var/image/I = markers[resource]
 	if (!I)
 		var/obj/item/stack/ore/O = province_rich_ores()[resource][1]

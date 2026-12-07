@@ -29,7 +29,9 @@
 #define SILK_REEL_TIME 30
 
 /proc/silk_lands()
-	var/static/list/lands = list(MAP_NOMADS_EARTH_ASIA)
+	var/static/list/lands
+	if(!lands)
+		lands = list(MAP_NOMADS_EARTH_ASIA)
 	return lands
 
 // TRUE when broadleaf trees here are mulberries.

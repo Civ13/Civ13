@@ -396,7 +396,9 @@
 /obj/item/weapon/doctor_handbook/diagnose_poisons(mob/living/human/H)
 	. = ..()
 	if (H.mercury_stage >= 1)
-		var/static/list/words = list("mild", "moderate", "heavy", "deadly")
+		var/static/list/words
+		if(!words)
+			words = list("mild", "moderate", "heavy", "deadly")
 		. += "Signs of [words[H.mercury_stage]] mercury poisoning: trembling hands and a metal taste. Keep away from quicksilver and its fumes; it drains slowly over hours."
 
 // Admin Check Illnesses lists mercury poisoning when nothing else is wrong.
@@ -404,7 +406,9 @@
 	. = ..()
 	if (. || mercury_stage < 1)
 		return
-	var/static/list/words = list("mild", "moderate", "heavy", "deadly")
+	var/static/list/words
+	if(!words)
+		words = list("mild", "moderate", "heavy", "deadly")
 	return list(
 		"type" = "mercury",
 		"severe" = mercury_stage >= 3 ? TRUE : FALSE,

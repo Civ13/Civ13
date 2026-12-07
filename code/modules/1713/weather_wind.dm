@@ -286,7 +286,9 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 	while (bearing < 0)
 		bearing += 360
 	var/compass = round(bearing / 45, 1) % 8
-	var/static/list/dirs = list(NORTH, NORTHEAST, EAST, SOUTHEAST, SOUTH, SOUTHWEST, WEST, NORTHWEST)
+	var/static/list/dirs
+	if(!dirs)
+		dirs = list(NORTH, NORTHEAST, EAST, SOUTHEAST, SOUTH, SOUTHWEST, WEST, NORTHWEST)
 	return dirs[compass + 1]
 
 // "north-east" and so on, for players.

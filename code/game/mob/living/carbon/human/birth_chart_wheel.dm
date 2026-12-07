@@ -84,12 +84,16 @@
 		return null
 	var/distance = abs(angle_a - angle_b)
 	distance = min(distance, 360 - distance)
-	var/static/list/aspects = list(
-		list("Conjunction", 0, "#c4a7e7"), list("Sextile", 60, "#72d6ad"),
-		list("Square", 90, "#ff8989"), list("Trine", 120, "#83c5f4"),
-		list("Opposition", 180, "#ffbb82"))
+	var/static/list/aspects
+	if(!aspects)
+		aspects = list(
+			list("Conjunction", 0, "#c4a7e7"), list("Sextile", 60, "#72d6ad"),
+			list("Square", 90, "#ff8989"), list("Trine", 120, "#83c5f4"),
+			list("Opposition", 180, "#ffbb82"))
 	// Each aspect also has its own line pattern, so colour is never the only cue.
-	var/static/list/dashes = list("Sextile" = "7 5", "Square" = "2 4", "Trine" = "12 4 2 4", "Opposition" = "16 6")
+	var/static/list/dashes
+	if(!dashes)
+		dashes = list("Sextile" = "7 5", "Square" = "2 4", "Trine" = "12 4 2 4", "Opposition" = "16 6")
 	for (var/list/aspect in aspects)
 		var/orb = abs(distance - aspect[2])
 		if (orb <= 5)

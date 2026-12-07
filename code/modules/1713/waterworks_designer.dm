@@ -4,7 +4,9 @@
 
 /// Returns the shared list of players currently using the waterworks designer.
 /proc/waterworks_editors()
-	var/static/list/editors = list()
+	var/static/list/editors
+	if(!editors)
+		editors = list()
 	return editors
 
 /datum/waterworks_designer

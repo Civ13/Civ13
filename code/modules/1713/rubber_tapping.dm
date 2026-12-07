@@ -52,7 +52,9 @@
 	return !isnull(latex_tapped_at) && world.time < latex_tapped_at + RUBBER_TAP_WAIT
 
 /proc/rubber_lands()
-	var/static/list/lands = list(MAP_NOMADS_JUNGLE, MAP_NOMADS_EARTH_AFRICA, MAP_NOMADS_EARTH_ASIA)
+	var/static/list/lands
+	if(!lands)
+		lands = list(MAP_NOMADS_JUNGLE, MAP_NOMADS_EARTH_AFRICA, MAP_NOMADS_EARTH_ASIA)
 	return lands
 
 /proc/rubber_land_names()

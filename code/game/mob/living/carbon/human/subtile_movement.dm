@@ -370,7 +370,9 @@
 
 /// Returns TRUE when this mob is in a state where it may take a sub-tile step in direction.
 /mob/living/human/proc/human_subtile_ready(direction)
-	var/static/list/valid_directions = list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)
+	var/static/list/valid_directions
+	if(!valid_directions)
+		valid_directions = list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)
 	if (persistence_save_in_progress && pulling && subtile_pull_ownership.owners[pulling])
 		return FALSE
 	return !subtile_pull_ownership.owners[src] && human_subtile_shape() && (direction in valid_directions) && !stat && canmove && !transforming && !lying && !prone && !crouching && !restrained() && (!pinned || !pinned.len) && human_subtile_ride_unlinked() && (!human_subtile_trench_crossing(direction) || human_subtile_climb_ready())
@@ -660,7 +662,9 @@
 // an owned offset without making unconscious/restrained/linked bodies eligible.
 /// Returns TRUE when this mob can continue a posture move in direction while offset from a tile.
 /mob/living/human/proc/human_subtile_posture_ready(direction)
-	var/static/list/valid_directions = list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)
+	var/static/list/valid_directions
+	if(!valid_directions)
+		valid_directions = list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)
 	return !subtile_pull_ownership.owners[src] && human_subtile_offset_owned && (step_x || step_y) && human_subtile_shape() && (direction in valid_directions) && (prone || lying) && !stat && !transforming && !paralysis && !stunned && !sleeping && !(status_flags & FAKEDEATH) && !restrained() && weakened <= 10 && has_limbs && (!pinned || !pinned.len) && human_subtile_unlinked()
 
 /// Returns TRUE when owner may drive this mob's posture move.
@@ -687,7 +691,9 @@
 
 /// Returns TRUE when this mob is in a state to crawl in direction.
 /mob/living/human/proc/human_subtile_crawl_ready(direction)
-	var/static/list/valid_directions = list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)
+	var/static/list/valid_directions
+	if(!valid_directions)
+		valid_directions = list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)
 	return human_subtile_shape() && (direction in valid_directions) && (prone || lying) && !stat && !transforming && !crouching && !paralysis && !stunned && !sleeping && !(status_flags & FAKEDEATH) && !restrained() && weakened <= 10 && has_limbs && (!pinned || !pinned.len) && human_subtile_unlinked() && !pulling && ((!step_x && !step_y) || human_subtile_offset_owned) && !human_subtile_trench_crossing(direction)
 
 /// Crawls this mob toward turf n over duration while in posture. Returns TRUE if it moved.
