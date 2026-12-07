@@ -415,6 +415,9 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("nuclear_power", "Nuclear Power", "Industrial", 458, 6, RESEARCH_MODE_PROTOTYPE, list("electricity","alloys"), 7, /obj/item/weapon/geiger_counter))
 	// The first graphite piles (1943): natural uranium, graphite and concrete.
 	register_research_node(new /datum/research_node("atomic_piles", "Atomic Piles", "Industrial", 400, 5, RESEARCH_MODE_ANALYSIS, list("electricity","alloys"), 6))
+	// Power-station reactors on natural uranium (1956, 1962).
+	register_research_node(new /datum/research_node("gas_cooled_reactors", "Gas-Cooled Reactors", "Industrial", 450, 5, RESEARCH_MODE_ANALYSIS, list("atomic_piles"), 6))
+	register_research_node(new /datum/research_node("heavy_water_reactors", "Heavy Water Reactors", "Industrial", 480, 5, RESEARCH_MODE_ANALYSIS, list("atomic_piles"), 6))
 	// --- Industrial: Vehicles ---
 	register_research_node(new /datum/research_node("carts", "Carts", "Industrial", 95, 0, RESEARCH_MODE_ANALYSIS, null, 1))
 	register_research_node(new /datum/research_node("wagons_ships", "Wagons & Ships", "Industrial", 165, 2, RESEARCH_MODE_ANALYSIS, list("carts"), 3))
@@ -3087,6 +3090,11 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/spent_fuel_pool" = "atomic_piles",
 		"/obj/structure/closet/crate/lead/dry_cask" = "atomic_piles",
 		"/obj/item/reactor_fuel_element/natural_slug" = "atomic_piles",
+		"/obj/structure/reactor_core/gas_cooled" = "gas_cooled_reactors",
+		"/obj/item/reactor_fuel_element/magnox" = "gas_cooled_reactors",
+		"/obj/structure/reactor_core/heavy_water" = "heavy_water_reactors",
+		"/obj/structure/heavy_water_plant" = "heavy_water_reactors",
+		"/obj/item/reactor_fuel_element/candu" = "heavy_water_reactors",
 		"/obj/structure/workshop_machine/mover/steam_engine/beam" = "blast_furnaces",
 		// --- steel_blades (5) ---
 		"/obj/item/wrist_loop/sword_knot" = "steel_blades",

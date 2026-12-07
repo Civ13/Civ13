@@ -89,6 +89,9 @@
 		var/protection = bullet_protection_text(armor["gun"])
 		if (protection)
 			to_chat(user, "<span class='notice'>[protection]</span>")
+		var/ballistic = ballistic_note()
+		if (ballistic)
+			to_chat(user, "<span class='notice'>[ballistic]</span>")
 	examine_laundry(user)
 ///////////////////////////////////////////////////////////////////////
 

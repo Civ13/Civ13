@@ -2478,6 +2478,9 @@ RECIPE: /material/steel/,uranium mill,/obj/structure/uranium_mill,20,300,1,1,pro
 RECIPE: /material/steel/,fuel fabrication bench,/obj/structure/fuel_fabrication_bench,10,200,1,1,production,0,0,0,8,null
 RECIPE: /material/concrete/,spent fuel pool,/obj/structure/spent_fuel_pool,20,300,1,1,production,0,0,0,8,null
 RECIPE: /material/concrete/,dry cask,/obj/structure/closet/crate/lead/dry_cask,15,300,1,1,production,0,0,0,8,null
+RECIPE: /material/concrete/,gas-cooled reactor,/obj/structure/reactor_core/gas_cooled,80,900,1,1,production,0,0,0,8,null
+RECIPE: /material/concrete/,heavy water reactor,/obj/structure/reactor_core/heavy_water,100,900,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,heavy water plant,/obj/structure/heavy_water_plant,30,600,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,conveyor belt,/obj/item/conveyor_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,conveyor switch,/obj/item/conveyor_switch_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,factory belt,/obj/item/factory_belt_assembly,4,150,1,1,production,95,0,0,8,null

@@ -31,8 +31,22 @@ class Wiring(unittest.TestCase):
             self.assertIn(',%s,' % path, recipes)
         self.assertIn('"atomic_piles" = "natural_science"', read('code/modules/research_tree/scholarship.dm'))
 
+    def test_power_station_reactors(self):
+        self.assertIn('#include "code\\modules\\1713\\machinery\\reactor_types.dm"', read('civ13.dme'))
+        nodes = read('code/modules/research_tree/research_node.dm')
+        recipes = read('config/crafting/material_recipes_global.txt')
+        for path, node in (('/obj/structure/reactor_core/gas_cooled', 'gas_cooled_reactors'),
+                           ('/obj/structure/reactor_core/heavy_water', 'heavy_water_reactors'),
+                           ('/obj/structure/heavy_water_plant', 'heavy_water_reactors')):
+            self.assertIn('"%s" = "%s"' % (path, node), nodes)
+            self.assertIn(',%s,' % path, recipes)
+        script = read('tests/sprites/create_reactors.py')
+        for state in ('magnox_reactor_on', 'candu_reactor_entombed', 'heavy_water_plant_on',
+                      'magnox_element_spent', 'candu_bundle_spent', 'heavy_water'):
+            self.assertIn(state, script)
+
     def test_no_reprocessing(self):
-        text = (read('code/modules/1713/machinery/reactors.dm') + read('code/modules/1713/machinery/reactor_fuel.dm')).lower()
+        text = (read('code/modules/1713/machinery/reactors.dm') + read('code/modules/1713/machinery/reactor_fuel.dm') + read('code/modules/1713/machinery/reactor_types.dm')).lower()
         self.assertNotIn('plutonium', text.replace('there is no reprocessing', ''))
         self.assertIn('no reprocessing', text)
 

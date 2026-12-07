@@ -1,5 +1,6 @@
-"""Hand-placed sprites for the nuclear fuel cycle: the graphite pile reactor, the
-uranium mill, the fuel bench, the spent fuel pool, the dry cask and their items:
+"""Hand-placed sprites for the nuclear fuel cycle: the graphite pile, Magnox and
+CANDU reactors, the uranium mill, the fuel bench, the spent fuel pool, the dry
+cask, the heavy water plant and their items:
 
   icons/obj/reactors.dmi (32x32, one direction per state).
 
@@ -36,6 +37,35 @@ uranium mill, the fuel bench, the spent fuel pool, the dry cask and their items:
                               dark steel liner showing.
       debris                  floor level: scattered scorched rubble with a few
                               glowing specks; most of the tile is clear.
+      magnox_reactor          a 1950s gas-cooled graphite reactor: a squat steel
+                              pressure vessel standing in a square concrete
+                              biological shield, the charge face on top a grid
+                              of standpipe caps, two fat CO2 ducts running out
+                              to the tile edges, a refuelling gantry stub. Idle.
+      magnox_reactor_on       3 frames, delay 3: standpipe lamps lit amber, the
+                              status lamp green, warm air over the ducts.
+      magnox_reactor_melted   the vessel split and the shield cracked, slag
+                              running down from the charge face and pooling,
+                              a duct burst, the gantry torn away, smoke.
+      magnox_reactor_entombed a tall concrete block on a slab, the duct stubs
+                              plugged as buttresses, a trefoil sign.
+      candu_reactor           a 1960s heavy water reactor: a steel calandria
+                              drum lying in a concrete vault, its round end
+                              face a grid of fuel channel end-fittings, a
+                              yellow fuelling machine on a rail across the
+                              mouth, a blue-grey heavy-water header. Idle.
+      candu_reactor_on        3 frames, delay 3: a faint Cherenkov blue at a few
+                              channel ends, the lamps lit.
+      candu_reactor_melted    the drum split, slag oozing from the channels and
+                              pooling on the vault floor, the header torn out,
+                              the vault cracked, soot and smoke.
+      candu_reactor_entombed  the vault poured full: a concrete barrel on a
+                              slab with a trefoil sign.
+      heavy_water_plant       two slim steel exchange towers with ladders, pipe
+                              bridges and a catwalk between them, a feed tank
+                              and a brick pump house, on a concrete plinth.
+      heavy_water_plant_on    3 frames, delay 4: a wisp of steam at the short
+                              tower's vent, the beacon and door lamp lit.
 
   Items
       fuel_slug               a short uranium slug in its aluminium can.
@@ -44,6 +74,13 @@ uranium mill, the fuel bench, the spent fuel pool, the dry cask and their items:
       yellowcake              a small open drum heaped with yellow powder.
       waste                   a lumpy grey sack with a trefoil, a faint orange
                               glow at its tied mouth.
+      magnox_element          a long thin magnesium-alloy can with spiral fins.
+      magnox_element_spent    the same, darkened and heat-stained, with a faint
+                              blue-white glow round it.
+      candu_bundle            a short fat bundle of thin zirconium rods between
+                              two end plates, the near plate showing.
+      candu_bundle_spent      the same, darkened, with the faint glow.
+      heavy_water             a blue steel drum with a white band and a mark.
 
 Every pixel is placed by this script from the fixed palettes below (Pillow
 only); no external or generated artwork. The iron, plate, brick and concrete
@@ -72,6 +109,7 @@ DEFAULT_OUT = ROOT / 'icons/obj/reactors.dmi'
 SIZE = 32
 FRAMES = 3
 DELAY = 3
+PLANT_DELAY = 4                                      # the heavy water plant turns over more slowly
 
 # furnace / pipe iron, light to dark
 IRON = [(112, 112, 112), (95, 95, 95), (81, 81, 81), (69, 69, 69), (60, 60, 60), (49, 49, 49), (40, 40, 40),
@@ -1063,6 +1101,715 @@ def waste():
     return t.im
 
 
+# ---------------------------------------------------------- later reactors --
+
+# heavy-water pipework: a blue-grey painted steel
+HW = [(156, 176, 200), (122, 144, 174), (94, 116, 148), (72, 90, 122), (52, 68, 96), (38, 48, 72)]
+# zirconium alloy: a pale, slightly warm silver
+ZIRC = [(240, 238, 230), (216, 214, 206), (188, 186, 180), (156, 154, 152), (122, 122, 122), (90, 90, 94),
+        (62, 62, 68)]
+# the heavy water drum's blue paint
+BLUE = [(104, 158, 220), (70, 126, 196), (50, 100, 168), (38, 78, 140), (28, 60, 110), (20, 44, 84),
+        (13, 30, 60)]
+WHITE = [(238, 240, 240), (206, 210, 214), (166, 172, 180)]
+AMBER = (255, 196, 64)
+AMBER_OFF = (92, 66, 30)
+BEACON_ON = (255, 70, 52)
+BEACON_OFF = (96, 30, 26)
+STEAM = (236, 240, 244)
+
+
+def conc_px(t, x, y, s, seed):
+    """One weathered concrete pixel, as concrete() lays them."""
+    col = step(CONC, s)
+    n = noise(x, y, seed)
+    if n < 40:
+        col = mix(col, CONC[6], 0.16)
+    elif n > 222:
+        col = mix(col, CONC[0], 0.22)
+    t.put(x, y, col)
+
+
+def lamp_box(t, x, y, lit, bright=False):
+    """The pile's lamp box: three wide, four high, the lamp over a brass switch."""
+    t.rect(x, y, x + 2, y + 3, PLATE[2])
+    for dx in range(3):
+        t.put(x + dx, y, PLATE[0])
+        t.put(x + dx, y + 3, PLATE[4])
+    col = LAMP_ON if lit else LAMP_OFF
+    if lit and bright:
+        col = mix(LAMP_ON, (255, 255, 255), 0.3)
+    t.put(x + 1, y + 1, col)
+    t.put(x + 1, y + 2, BRASS[1])
+
+
+def lamp_shine(t, x, y, col=LAMP_ON):
+    for dx, dy in ((1, 0), (-1, 0), (0, -1)):
+        t.tint(x + dx, y + dy, col, 0.3)
+
+
+def shimmer(t, xs, ys, frame, seed):
+    """Warm air wavering over hot metal, as over the pile's top."""
+    ys = list(ys)
+    for x in xs:
+        for i, y in enumerate(ys):
+            n = noise(x + frame * 3, y * 5 + frame, seed)
+            wave = math.sin((x + frame * 2.1) * 0.9 + y * 1.3)
+            if wave > 0.25 and n > 60 and t.get(x, y) is None:
+                t.veil(x, y, (255, 214, 160), int((30 + 16 * i) * (0.6 + 0.4 * wave)))
+
+
+def ooze(t, x, y, run, stop=30):
+    """Slag running down from (x, y): bright at its head, cooling as it goes."""
+    for d in range(run):
+        yy = y + d
+        if yy > stop:
+            break
+        t.put(x + (d % 5 == 4), yy, step(FIRE, 1 + (d * 3) // max(1, run)))
+        if d < run // 2 and d % 3 != 2:
+            t.put(x + 1, yy, step(FIRE, 2 + (d > 1)))
+
+
+def slag_pool(t, x0, x1, base, seed, deep=()):
+    """Slag pooled along the foot of a machine."""
+    for x in range(x0, x1 + 1):
+        h = 1 + (noise(x, 3, seed) > 90) + (x in deep)
+        for y in range(base - h, base + 1):
+            k = (base - y) + (noise(x, y, seed + 1) > 150)
+            t.put(x, y, step(FIRE, 3 - min(3, k)) if y > base - h else FIRE[3])
+
+
+# ----------------------------------------------------------- magnox reactor --
+
+MX_CX, MX_RX, MX_CY, MX_RY, MX_BOT = 16.0, 8.0, 7.5, 3.5, 15.0     # the pressure vessel and its charge face
+MX_X0, MX_X1, MX_TOP, MX_FRONT, MX_FOOT = 3, 28, 14, 19, 29        # the biological shield
+MX_DUCT = (9, 13)                                                  # rows of the gas ducts
+MX_LAMP = (5, 21)
+MX_LIT = (1, 4, 8, 11, 13)                           # standpipe caps whose lamps show
+MX_SLAG = ((2, 0), (6, 0), (8, 0), (10, 6), (11, 17), (13, 9))            # (cap, run of the ooze)
+
+
+def mx_caps():
+    """Standpipe caps on the charge face, back row first."""
+    caps = []
+    for y in (5, 7, 9):
+        for x in range(10, 22, 2):
+            if math.hypot((x + 0.5 - MX_CX) / MX_RX, (y + 0.5 - MX_CY) / MX_RY) < 0.8:
+                caps.append((x, y))
+    return caps
+
+
+def magnox_reactor(mode='idle', frame=0):
+    t = Tile()
+    melted = mode == 'melted'
+    lo, hi = MX_DUCT
+    # the shield: the top face the vessel stands in, and the front face
+    concrete(t, MX_X0, MX_TOP, MX_X1, MX_FRONT - 1, 1, 101)
+    for x in range(MX_X0, MX_X1 + 1):
+        t.tint(x, MX_TOP, CONC[0], 0.6)
+        t.tint(x, MX_FRONT - 1, CONC[3], 0.25)
+    concrete(t, MX_X0, MX_FRONT, MX_X1, MX_FOOT, 3, 102, lifts=6)
+    for x in range(MX_X0, MX_X1 + 1):
+        t.put(x, MX_FRONT, CONC[0] if x < 22 else CONC[1])
+    for y in range(MX_TOP, MX_FOOT + 1):
+        t.tint(MX_X1, y, CONC[6], 0.35)
+        t.tint(MX_X1 - 1, y, CONC[6], 0.15)
+    for x in range(18, 27):                          # the vessel's shadow on the shield top
+        t.tint(x, 17 if x < 24 else 16, CONC[6], 0.3)
+    # the two gas ducts, out to the tile edges
+    for x in list(range(0, 9)) + list(range(24, 32)):
+        if melted and x in (27, 28):
+            continue                                 # the right duct has burst
+        for y in range(lo, hi + 1):
+            s = (1, 0, 1, 3, 5)[y - lo]
+            if x in (5, 7, 24, 26):
+                s += 1                               # the bellows by the vessel
+            t.put(x, y, step(TANK, s))
+        t.tint(x, MX_TOP, CONC[6], 0.4)              # and their shade on the shield
+    for x in (2, 29):                                # bolted flanges
+        if melted and x == 29:
+            continue
+        for y in range(lo - 1, hi + 2):
+            t.put(x, y, step(STEEL, (1, 0, 1, 2, 3, 4, 5)[y - lo + 1]))
+    # the refuelling gantry behind the vessel
+    for x in (9, 22):
+        if melted and x == 22:
+            continue
+        for y in range(0, 7):
+            t.put(x, y, STEEL[2] if x == 9 else STEEL[3])
+    for x in range(8, 13 if melted else 24):
+        t.put(x, 0, STEEL[1] if x < 18 else STEEL[2])
+        t.put(x, 1, IRON[5])
+    if melted:
+        t.put(13, 1, STEEL[3])                       # the beam's torn end hanging
+        t.put(14, 2, STEEL[4])
+
+    # the steel pressure vessel
+    def wall(nx, w, x):
+        s = round_shade(nx) + 1
+        if 1 <= w < 2:
+            s = max(0, s - 1)                        # the top flange
+        elif 2 <= w < 3:
+            s += 1
+        elif 5 <= w < 6:
+            s += 1                                   # a weld seam
+        return step(STEEL, s)
+
+    drum(t, MX_CX, MX_RX, MX_CY, MX_BOT, MX_RY, wall)
+    for x in (10, 13, 16, 19, 22):                   # flange bolts
+        e = MX_RY * math.sqrt(max(0.0, 1 - ((x + 0.5 - MX_CX) / MX_RX) ** 2))
+        t.put(x, int(MX_CY + 1 + e), STEEL[5])
+    # the charge face: a plate floor with the standpipe caps standing on it
+    disc(t, MX_CX, MX_CY, MX_RX, MX_RY, lambda fx, fy, r: step(STEEL, 0 if fy < -0.1 else 1 if fx < 0.3 else 3))
+    disc(t, MX_CX, MX_CY, MX_RX - 1.3, MX_RY - 0.9, lambda fx, fy, r: (
+        step(PLATE, 2 if fx + fy < -0.2 else 3 if fx + fy < 0.7 else 4)))
+    caps = mx_caps()
+    for x, y in caps:
+        t.put(x, y, STEEL[0] if x < 17 else STEEL[1])
+    if not melted:                                   # the refuelling machine on the gantry
+        t.rect(14, 0, 18, 3, PLATE[2])
+        for x in range(14, 19):
+            t.put(x, 0, PLATE[0])
+            t.put(x, 3, PLATE[4])
+        t.put(18, 1, PLATE[3])
+        t.put(18, 2, PLATE[3])
+        t.put(15, 1, BRASS[0])
+        t.put(17, 2, RED[0])
+        t.put(16, 4, STEEL[0])                       # its grab over a standpipe
+    # the shield front: lamp box, a steel plug door, an instrument panel
+    lamp_box(t, MX_LAMP[0], MX_LAMP[1], mode == 'on', frame == 1)
+    t.rect(13, 22, 18, MX_FOOT, IRON[2])
+    for x in range(13, 19):
+        t.put(x, 22, IRON[0])
+    for y in range(23, MX_FOOT + 1):
+        t.put(13, y, IRON[1])
+        t.put(18, y, IRON[5])
+    t.rect(14, 23, 17, MX_FOOT, STEEL[4])
+    for y in range(23, MX_FOOT + 1):
+        t.put(14, y, STEEL[3])
+        t.put(17, y, STEEL[5])
+    t.put(15, 25, BRASS[0])                          # its hand wheel
+    t.put(16, 25, BRASS[1])
+    t.put(15, 26, BRASS[1])
+    t.put(16, 26, BRASS[2])
+    t.rect(21, 21, 25, 24, PLATE[2])
+    for x in range(21, 26):
+        t.put(x, 21, PLATE[0])
+        t.put(x, 24, PLATE[4])
+    t.put(22, 22, STEEL[0])                          # two dials and a stop button
+    t.put(24, 22, STEEL[0])
+    t.put(23, 23, RED[0])
+    for y in range(28, MX_FOOT + 1):                 # the foot in shade
+        for x in range(MX_X0, MX_X1 + 1):
+            t.tint(x, y, CONC[6], 0.3)
+    if mode == 'on':
+        for i, c in enumerate(MX_LIT):
+            x, y = caps[c]
+            k = (i + frame) % 3
+            t.put(x, y, AMBER if k == 0 else mix(AMBER, FIRE[1], 0.6) if k == 1 else mix(FIRE[2], PLATE[3], 0.35))
+    if melted:
+        soot(t, 16.0, 8.0, 8.5, 111, 0.3)
+        soot(t, 16.0, 22.0, 9.0, 112, 0.22)
+        for c, run in MX_SLAG:
+            x, y = caps[c]
+            t.put(x, y, FIRE[0])
+            t.put(x, y + 1, FIRE[1])
+            if y == 9:
+                ooze(t, x, y + 2, run)
+            elif y == 7:
+                t.put(x + 1, y + 1, FIRE[2])
+        for x, y in ((11, 8), (12, 9), (19, 8), (17, 6), (13, 6)):
+            t.put(x, y, FIRE[2] if (x + y) % 2 else FIRE[3])       # slag welling between the standpipes
+        crack(t, ((21, 9), (20, 11), (21, 13), (20, 16)))          # the vessel split
+        t.put(21, 12, FIRE[1])
+        t.put(20, 14, FIRE[2])
+        t.put(26, 10, FIRE[2])                       # the burst duct's glowing lip
+        t.put(26, 11, FIRE[3])
+        t.put(26, 9, IRON[6])
+        t.put(29, 12, TANK[4])
+        slag_pool(t, 8, 23, 30, 113, deep=range(12, 20))
+        crack(t, ((6, 14), (7, 17), (5, 20), (7, 23), (6, 26), (8, 29)), wide=True)
+        crack(t, ((24, 19), (22, 21), (23, 25), (21, 28)), wide=True)
+        crack(t, ((10, 19), (11, 21), (10, 23)))
+        for x, y in ((28, 29), (28, 28), (27, 29), (28, 27), (26, 29), (28, 26), (27, 28), (28, 25)):
+            t.clear(x, y)                            # a corner of the shield has fallen away
+        t.put(27, 27, CONC[5])
+        t.put(26, 28, CONC[5])
+        t.put(MX_LAMP[0] + 1, MX_LAMP[1] + 1, HOLE)
+    t.outline()
+    if mode == 'on':
+        lamp_shine(t, MX_LAMP[0] + 1, MX_LAMP[1] + 1)
+        for i, c in enumerate(MX_LIT):
+            if (i + frame) % 3 == 0:
+                x, y = caps[c]
+                for dx, dy in ((1, 0), (-1, 0), (0, -1)):
+                    t.tint(x + dx, y + dy, AMBER, 0.28)
+        shimmer(t, range(0, 8), range(4, 8), frame, 114)       # warm air over the ducts
+        shimmer(t, range(24, 32), range(4, 8), frame, 115)
+    if melted:
+        glow(t, 16.0, 29.5, 7.0, 0.4)
+        glow(t, 16.0, 8.5, 5.0, 0.25)
+        smoke(t, 15, 4, 5, 116)
+        smoke(t, 20, 6, 7, 117)
+    return t.im
+
+
+def magnox_entombed():
+    """A tall concrete block over the vessel, its duct stubs plugged, on a wide slab."""
+    t = Tile()
+    for x0, x1, top, front, bot, seed in ((3, 6, 9, 11, 19, 124), (25, 28, 9, 11, 19, 125)):
+        concrete(t, x0, top, x1, front - 1, 1, seed)             # the plugged ducts: two buttresses
+        concrete(t, x0, front, x1, bot, 3, seed + 3, lifts=4)
+        for x in range(x0, x1 + 1):
+            t.tint(x, top, CONC[0], 0.55)
+            t.put(x, front, CONC[0])
+        for y in range(top, bot + 1):
+            t.tint(x1, y, CONC[6], 0.35)
+    for x0, x1, top, front, bot, seed in ((7, 24, 1, 4, 19, 121), (1, 30, 20, 23, 30, 122)):
+        concrete(t, x0, top, x1, front - 1, 1, seed)
+        for x in range(x0, x1 + 1):
+            t.tint(x, top, CONC[0], 0.55)
+        concrete(t, x0, front, x1, bot, 3, seed + 3, lifts=5)
+        for x in range(x0, x1 + 1):
+            t.put(x, front, CONC[0] if x < x0 + (x1 - x0) * 3 // 4 else CONC[1])
+        for y in range(top, bot + 1):
+            t.tint(x1, y, CONC[6], 0.35)
+            t.tint(x1 - 1, y, CONC[6], 0.15)
+        for x in range(x0 + 5, x1, 6):               # shutter joints between the pours
+            for y in range(front + 1, bot + 1):
+                t.tint(x, y, CONC[6], 0.22)
+    for x in range(3, 29):                           # the block shades the slab behind it
+        t.tint(x, 20, CONC[6], 0.3)
+    for y in range(11, 20):                          # and the buttress beside it
+        t.tint(25, y, CONC[6], 0.25)
+    for x, y0, y1 in ((9, 5, 10), (22, 5, 13), (4, 12, 16), (27, 12, 17), (5, 24, 29), (17, 24, 27), (26, 24, 30)):
+        for y in range(y0, y1):                      # rain streaks
+            t.tint(x, y, CONC[6], 0.2)
+    trefoil(t, 12, 8)
+    for x in range(12, 20):
+        t.tint(x, 15, CONC[6], 0.3)
+    t.outline()
+    return t.im
+
+
+# ------------------------------------------------------------ candu reactor --
+
+CD_CX, CD_CY, CD_R, CD_DEEP = 16.5, 17.5, 8.5, 5     # the calandria's end face, and how far the drum runs back
+CD_LAMP = (2, 12)
+CD_LIT = ((2, 1), (5, 2), (1, 4), (3, 3), (4, 0))    # (col, row) of the channels seen glowing
+CD_SLAG = ((1, 2, 7), (3, 1, 12), (4, 3, 9), (2, 4, 6), (5, 2, 5), (3, 5, 4), (0, 3, 3))   # (col, row, run)
+CD_FM = (19, 21, 26, 26)                             # the fuelling machine's body
+
+
+def cd_channel(c, r):
+    return 10 + 2 * c, 11 + 2 * r
+
+
+def cd_has(c, r):
+    x, y = cd_channel(c, r)
+    return math.hypot(x + 0.5 - CD_CX, y + 0.5 - CD_CY) < CD_R * 0.86
+
+
+def candu_reactor(mode='idle', frame=0):
+    t = Tile()
+    melted = mode == 'melted'
+    # the vault: a back wall and floor in shade between two side walls
+    for y in range(5, 26):
+        for x in range(7, 26):
+            conc_px(t, x, y, 5 if y < 7 else 6, 131)
+            if y >= 7:
+                t.tint(x, y, SOOT, 0.3)
+    for y in range(26, 30):
+        for x in range(7, 26):
+            conc_px(t, x, y, 5 if y == 26 else 4 if y < 29 else 5, 132)
+    for x0, x1, seed in ((1, 6, 133), (26, 30, 134)):
+        concrete(t, x0, 5, x1, 8, 1, seed)
+        for x in range(x0, x1 + 1):
+            t.tint(x, 5, CONC[0], 0.6)
+        concrete(t, x0, 9, x1, 29, 3, seed + 3, lifts=7)
+        for x in range(x0, x1 + 1):
+            t.put(x, 9, CONC[0] if x0 < 10 else CONC[1])
+        for y in range(5, 30):
+            t.tint(x1, y, CONC[6], 0.35)
+    for y in range(28, 30):
+        for x in (1, 2, 3, 4, 5, 6, 26, 27, 28, 29, 30):
+            t.tint(x, y, CONC[6], 0.25)
+    # the heavy-water header over the vault and its drops
+    for x in range(2, 30):
+        if melted and 13 <= x <= 19:
+            continue                                 # torn out
+        for i, s in enumerate((0, 2, 4)):
+            t.put(x, 1 + i, STEEL[s] if x in (9, 23) else HW[s])
+    for x in (3, 4, 27, 28):
+        t.put(x, 4, HW[1] if x in (3, 27) else HW[4])
+    for x in (11, 12, 21, 22):                       # feeders down to the drum
+        for y in (4, 5):
+            t.put(x, y, HW[1] if x in (11, 21) else HW[4])
+    if melted:
+        for x, y in ((13, 3), (13, 4), (14, 5), (19, 2)):
+            t.put(x, y, HW[3])                       # a bent end hanging down
+    # the calandria: the top of the drum running back, then its end face
+    for x in range(8, 25):
+        nx = (x + 0.5 - CD_CX) / CD_R
+        e = CD_R * math.sqrt(max(0.0, 1 - nx * nx))
+        for y in range(SIZE):
+            w = y + 0.5 - (CD_CY - e - CD_DEEP)
+            if 0 <= w < CD_DEEP + e:
+                s = round_shade(nx) + 1
+                if 2 <= w < 3:
+                    s = max(0, s - 1)                # a stiffening ring
+                elif 3 <= w < 4:
+                    s += 1
+                t.put(x, y, step(STEEL, s))
+    disc(t, CD_CX, CD_CY, CD_R, CD_R, lambda fx, fy, r: (
+        step(STEEL, 0 if fx + fy < -0.5 else 4 if fx + fy > 0.7 else 1) if r > 0.86
+        else step(STEEL, 4 if fx + fy < 0.5 else 5)))
+    for r in range(7):                               # the fuel channel end-fittings
+        for c in range(7):
+            if not cd_has(c, r):
+                continue
+            x, y = cd_channel(c, r)
+            t.put(x, y, STEEL[0] if c + r < 7 else STEEL[1])
+    for x in range(9, 24):                           # the drum's shadow on the floor
+        t.tint(x, 26, SOOT, 0.35)
+    # the fuelling machine on its rail across the vault mouth
+    for x in range(1, 31):
+        t.put(x, 28, STEEL[1] if x % 3 else STEEL[3])
+    x0, y0, x1, y1 = CD_FM
+    t.rect(x0, y0, x1, y1, YELLOW[2])
+    for x in range(x0, x1 + 1):
+        t.put(x, y0, YELLOW[0])
+        t.put(x, y1, YELLOW[4])
+    for y in range(y0 + 1, y1 + 1):
+        t.put(x0, y, YELLOW[1])
+        t.put(x1, y, YELLOW[4])
+    for x, y in ((21, 25), (23, 25), (22, 24), (24, 24)):
+        t.put(x, y, SIGN_K)                          # hazard chevrons
+    t.put(24, 22, GLASS[1])                          # the sight glass
+    t.put(25, 22, GLASS[3])
+    t.put(20, 22, AMBER_OFF)
+    for x in (20, 21):                               # its snout latched on a channel
+        t.put(x, 19, STEEL[0] if x == 20 else STEEL[2])
+        t.put(x, 20, STEEL[1] if x == 20 else STEEL[4])
+    for x in (20, 25):                               # wheels
+        t.put(x, 27, IRON[6])
+    lamp_box(t, CD_LAMP[0], CD_LAMP[1], mode == 'on', frame == 1)
+    if mode == 'on':
+        t.put(20, 22, AMBER if frame != 2 else mix(AMBER, AMBER_OFF, 0.6))
+        for i, (c, r) in enumerate(CD_LIT):
+            if i == 4 and frame == 1:
+                continue                             # the faintest drops out for a frame
+            x, y = cd_channel(c, r)
+            k = (i + frame) % 3
+            t.put(x, y, step(CHERENKOV, k))
+    if melted:
+        soot(t, 16.0, 16.0, 10.0, 141, 0.34)
+        soot(t, 16.0, 6.0, 6.0, 142, 0.3)
+        soot(t, 23.0, 23.0, 5.0, 143, 0.3)
+        for c, r, run in CD_SLAG:
+            x, y = cd_channel(c, r)
+            t.put(x, y, FIRE[0])
+            t.put(x + 1, y, FIRE[1])
+            t.put(x, y + 1, FIRE[1])
+            t.put(x + 1, y + 1, FIRE[2])
+            ooze(t, x, y + 2, run, stop=29)
+        slag_pool(t, 8, 22, 30, 144, deep=range(11, 18))
+        crack(t, ((12, 5), (13, 8), (11, 11), (13, 14)), wide=True)        # the drum split
+        t.put(12, 9, FIRE[2])
+        crack(t, ((3, 5), (4, 8), (2, 12), (4, 16), (3, 21), (5, 25)), wide=True)
+        crack(t, ((29, 12), (27, 15), (28, 19), (27, 23), (28, 28)), wide=True)
+        for x, y in ((30, 5), (29, 5), (30, 6), (30, 7), (28, 5), (29, 6), (30, 8), (27, 5)):
+            t.clear(x, y)                            # a corner of the vault has fallen away
+        t.put(29, 7, CONC[5])
+        t.put(28, 6, CONC[5])
+        t.put(CD_LAMP[0] + 1, CD_LAMP[1] + 1, HOLE)
+        t.put(24, 22, HOLE)
+    t.outline()
+    if mode == 'on':
+        lamp_shine(t, CD_LAMP[0] + 1, CD_LAMP[1] + 1)
+        for i, (c, r) in enumerate(CD_LIT):
+            if i == 4 and frame == 1:
+                continue
+            x, y = cd_channel(c, r)
+            glow(t, x + 0.5, y + 0.5, 2.2, 0.6 - 0.12 * ((i + frame) % 3), CHERENKOV[2], skip=((x, y),))
+    if melted:
+        glow(t, 15.5, 29.0, 7.0, 0.4)
+        smoke(t, 14, 3, 4, 145)
+        smoke(t, 20, 6, 7, 146)
+    return t.im
+
+
+def candu_entombed():
+    """The vault poured full: a concrete barrel over the drum on a slab, a trefoil on its end."""
+    t = Tile()
+    cx, rx, ry, spring, deep = 16.0, 13.0, 13.0, 23.0, 4
+    for x in range(3, 29):
+        nx = (x + 0.5 - cx) / rx
+        e = ry * math.sqrt(max(0.0, 1 - nx * nx))
+        front = int(round(spring - e))
+        for y in range(front - deep, front):         # the barrel's top running back
+            conc_px(t, x, y, 0 if y == front - deep and nx < 0.3 else 1 if nx < 0.5 else 2, 151)
+        for y in range(front, 24):                   # its end wall
+            s = 3 + (nx > 0.75) - (nx < -0.8)
+            conc_px(t, x, y, s, 152)
+            if (y - 6) % 5 == 4:
+                t.tint(x, y, CONC[6], 0.18)
+        t.put(x, front, CONC[0] if nx < 0.45 else CONC[1])
+    concrete(t, 1, 22, 30, 24, 1, 153)               # the slab
+    for x in range(1, 31):
+        t.tint(x, 22, CONC[0], 0.55)
+    for x in range(3, 29):
+        t.tint(x, 23, CONC[6], 0.22)                 # the barrel's shade on it
+        conc_px(t, x, 22, 3, 152)
+    concrete(t, 1, 25, 30, 30, 3, 154, lifts=4)
+    for x in range(1, 31):
+        t.put(x, 25, CONC[0] if x < 23 else CONC[1])
+    for y in range(22, 31):
+        t.tint(30, y, CONC[6], 0.35)
+        t.tint(29, y, CONC[6], 0.15)
+    for x in range(6, 30, 6):
+        for y in range(26, 31):
+            t.tint(x, y, CONC[6], 0.22)
+    for x, y0, y1 in ((8, 12, 19), (23, 11, 21), (5, 26, 30), (19, 26, 29), (27, 26, 30), (13, 7, 11)):
+        for y in range(y0, y1):                      # rain streaks
+            t.tint(x, y, CONC[6], 0.2)
+    trefoil(t, 13, 13)
+    for x in range(13, 21):
+        t.tint(x, 20, CONC[6], 0.3)
+    t.outline()
+    return t.im
+
+
+# -------------------------------------------------------- heavy water plant --
+
+HP_A, HP_B = (6, 4), (17, 10)                        # (left edge, top row) of the two towers
+HP_BEACON = (8, 1)
+HP_VENT = (19, 6)
+HP_LAMP = (26, 20)
+
+
+def hp_tower(t, x0, top, bot=26):
+    for y in range(top, bot + 1):
+        w = (y - top) % 6
+        for i, s in enumerate((2, 0, 1, 3, 5)):
+            if w == 4:
+                s = max(0, s - 1)                    # a flange between the sections
+            elif w == 5:
+                s += 2
+            t.put(x0 + i, y, step(STEEL, s))
+    for i, s in enumerate((1, 0, 1, 2, 4)):          # the domed head
+        t.put(x0 + i, top - 1, step(STEEL, s))
+    for i, s in enumerate((0, 1, 3)):
+        t.put(x0 + 1 + i, top - 2, step(STEEL, s))
+
+
+def hp_ladder(t, rail, rung, y0, y1):
+    for y in range(y0, y1 + 1):
+        t.put(rail, y, IRON[3])
+        t.put(rung, y, STEEL[1] if y % 2 else IRON[7])
+
+
+def hp_pipe(t, x0, x1, y):
+    for x in range(x0, x1 + 1):
+        t.put(x, y, HW[0] if x < x1 else HW[1])
+        t.put(x, y + 1, HW[3] if x < x1 else HW[4])
+
+
+def steam(t, x, y, frame):
+    """A wisp of steam rising from (x, y) and leaning right."""
+    for dy in range(6):
+        lean = (dy + frame) // 3 + (dy * dy) // 12
+        wide = 1 if 1 <= dy <= 4 else 0
+        for dx in range(-wide, wide + 1):
+            n = noise(dx + 4, dy + frame * 7, 165)
+            if dx and n < 110:
+                continue
+            a = 215 - dy * 30 - abs(dx) * 55 + n // 6 - (30 if (dy + frame) % 3 == 0 else 0)
+            t.veil(x + lean + dx, y - dy, STEAM, max(36, min(225, a)))
+
+
+def heavy_water_plant(on=False, frame=0):
+    t = Tile()
+    for x in range(1, 31):                           # concrete plinth
+        t.put(x, 27, step(CONC, 1 if x < 20 else 2))
+        t.put(x, 28, step(CONC, 3 if noise(x, 0, 161) > 60 else 4))
+        t.put(x, 29, CONC[5])
+    (ax, atop), (bx, btop) = HP_A, HP_B
+    # pipe bridges and a catwalk between the towers, drawn first so the towers stand in front
+    hp_pipe(t, ax + 5, bx - 1, 12)
+    hp_pipe(t, ax + 5, bx - 1, 22)
+    for x in range(ax + 5, bx):
+        t.put(x, 16, STEEL[1] if x % 2 else STEEL[2])            # the catwalk's grating
+        t.put(x, 17, IRON[6])
+    for x in (ax + 6, bx - 2):
+        t.put(x, 14, STEEL[0])                       # handrail posts
+        t.put(x, 15, STEEL[3])
+    for x in range(ax + 5, bx - 1):                  # the overhead line from the tall tower's head
+        t.put(x, 6, HW[0])
+        t.put(x, 7, HW[3])
+    t.put(bx - 2, 8, HW[1])
+    t.put(bx - 1, 8, HW[3])
+    t.put(bx - 1, 9, HW[2])
+    t.put(14, 12, RED[0])                            # a valve wheel on the upper bridge
+    t.put(14, 11, RED[1])
+    hp_tower(t, ax, atop)
+    hp_tower(t, bx, btop)
+    hp_ladder(t, ax - 2, ax - 1, atop + 1, 26)
+    hp_ladder(t, bx + 6, bx + 5, btop + 1, 26)
+    t.put(HP_BEACON[0], HP_BEACON[1], BEACON_ON if on and frame != 2 else BEACON_OFF)
+    t.put(HP_VENT[0], HP_VENT[1] + 1, IRON[2])       # the vent pipe on the short tower
+    t.put(HP_VENT[0], HP_VENT[1], IRON[0])
+    # a feed tank and its valve at the foot of the tall tower
+    t.rect(1, 22, 3, 26, TANK[2])
+    for y in range(22, 27):
+        t.put(1, y, TANK[0])
+        t.put(3, y, TANK[4])
+    t.put(1, 21, TANK[1])
+    t.put(2, 21, TANK[0])
+    t.put(3, 21, TANK[3])
+    t.put(2, 24, BRASS[0])
+    # the pump house: brick under an iron roof, a door, a lamp, the delivery pipe
+    bricks(t, 25, 19, 29, 26, seed=6)
+    for y in range(19, 27):
+        t.tint(29, y, BRICK[4], 0.4)
+    for x in range(24, 31):
+        t.put(x, 18, PLATE[1] if x < 29 else PLATE[3])
+        if 25 <= x <= 29:
+            t.put(x, 17, PLATE[0] if x < 28 else PLATE[1])
+    t.rect(27, 22, 28, 26, PLATE[4])
+    t.put(27, 22, PLATE[2])
+    t.put(28, 24, BRASS[1])
+    t.put(HP_LAMP[0], HP_LAMP[1], LAMP_ON if on else LAMP_OFF)
+    if on and frame == 1:
+        t.put(HP_LAMP[0], HP_LAMP[1], mix(LAMP_ON, (255, 255, 255), 0.3))
+    for x in (22, 23, 24):
+        t.put(x, 24, HW[0])
+        t.put(x, 25, HW[3])
+    t.outline()
+    if on:
+        lamp_shine(t, HP_LAMP[0], HP_LAMP[1])
+        if frame != 2:
+            for dx, dy in ((1, 1), (-1, 1), (0, 1)):
+                t.tint(HP_BEACON[0] + dx, HP_BEACON[1] + dy, BEACON_ON, 0.3)
+        steam(t, HP_VENT[0], HP_VENT[1] - 1, frame)
+    return t.im
+
+
+# -------------------------------------------------------------- later items --
+
+def decay_halo(t, edge):
+    """The faint blue-white glow that hugs a spent element, as round the spent slug."""
+    halo = set()
+    for x, y in edge:
+        t.put(x, y, mix(OUTLINE, CHERENKOV[3], 0.3))
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+            if t.get(x + dx, y + dy) is None:
+                halo.add((x + dx, y + dy, abs(dx) + abs(dy)))
+    for x, y, k in sorted(halo, key=lambda h_: -h_[2]):
+        t.put(x, y, CHERENKOV[0] if k == 1 else CHERENKOV[1], 150 if k == 1 else 80)
+
+
+def stain(col, x, y, seed):
+    """Heat stain and oxide bloom on a spent can."""
+    n = noise(x, y, seed)
+    if n > 185:
+        return mix(col, (112, 78, 52), 0.5)
+    if n < 56:
+        return mix(col, (52, 62, 96), 0.5)
+    return col
+
+
+def magnox_element(spent=False):
+    t = Tile()
+    ramp = SPENT if spent else ALU
+    x0, x1, y0, y1 = 5, 26, 14, 18
+    for y in range(y0, y1 + 1):
+        s = (2, 0, 1, 3, 5)[y - y0]
+        for x in range(x0, x1 + 1):
+            k = s
+            turn = (x + (y - y0)) % 4                # the spiral fins, wound along the can
+            if turn == 0:
+                k += 3
+            elif turn == 1:
+                k = max(0, k - 1)
+            if x in (15, 16):
+                k = s + 1                            # the plain band at mid length
+            col = step(ramp, k)
+            t.put(x, y, stain(col, x, y, 171) if spent else col)
+    for x, col in ((x0 - 1, 2), (x0 - 2, 3), (x1 + 1, 2), (x1 + 2, 3)):       # the plain end fittings
+        for y in range(y0 + 1, y1):
+            t.put(x, y, step(ramp, col + (y - y0 - 1) * 1 - (y == y0 + 1)))
+    t.put(x0 - 3, y0 + 2, step(ramp, 4))             # the end cone and the lifting button
+    t.put(x1 + 3, y0 + 2, step(ramp, 1))
+    t.put(x1 + 4, y0 + 2, step(ramp, 4))
+    edge = t.outline()
+    if spent:
+        decay_halo(t, edge)
+    return t.im
+
+
+def candu_bundle(spent=False):
+    t = Tile()
+    ramp = SPENT if spent else ZIRC
+    x0, x1, y0, y1 = 8, 19, 11, 20
+    h = y1 - y0 + 1
+    for y in range(y0, y1 + 1):
+        s = roll((y - y0 + 0.5) / h)
+        between = (y - y0) % 2 == 1                  # the dark line between two rods
+        for x in range(x0, x1 + 1):
+            if x == x0 and y in (y0, y1):
+                continue
+            k = s + (3 if between else 0)
+            if x == x0:
+                k = s + 2                            # the far end plate
+            elif x in (13, 14) and not between:
+                k = max(0, s - 1) if x == 13 else s + 1          # bearing pads at mid length
+            col = step(ramp, min(k, 6))
+            t.put(x, y, stain(col, x, y, 181) if spent else col)
+
+    def end(fx, fy, r):                              # the near end plate, the rod ends showing through its web
+        return step(ramp, 1 if fx + fy < -0.3 else 3 if fx + fy > 0.6 else 2)
+
+    disc(t, 20.5, (y0 + y1 + 1) / 2.0, 3.5, h / 2.0, end)
+    for x, y in ((19, 13), (21, 13), (18, 15), (20, 15), (22, 15), (19, 17), (21, 17), (20, 19), (20, 12),
+                 (22, 17), (18, 17), (19, 19)):
+        t.put(x, y, step(ramp, 5 if (x, y) != (20, 15) else 6))
+        if t.get(x, y - 1) is not None and (x, y - 1) not in ((20, 12),):
+            t.put(x, y - 1, step(ramp, 0))
+    edge = t.outline()
+    if spent:
+        decay_halo(t, edge)
+    return t.im
+
+
+def heavy_water():
+    t = Tile()
+    cx, rx, top, ry = 16.0, 5.5, 10.5, 2.0
+
+    def wall(nx, w, x):
+        s = round_shade(nx) + 1
+        if 5 <= w < 9:                               # the white band and its stencilled mark
+            if 6 <= w < 8 and x in (13, 15, 16, 18):
+                return BLUE[4]
+            if 6 <= w < 7 and x == 14:
+                return BLUE[4]
+            return step(WHITE, 0 if s < 3 else 1 if s < 5 else 2)
+        if 2 <= w < 3 or 11 <= w < 12:
+            s = max(0, s - 2)                        # rolled ribs
+        elif 3 <= w < 4 or 12 <= w < 13:
+            s += 1
+        return step(BLUE, s)
+
+    drum(t, cx, rx, top, 24.5, ry, wall)
+    disc(t, cx, top, rx, ry, lambda fx, fy, r: (
+        step(BLUE, 0 if fy < 0 else 2) if r > 0.8 else step(BLUE, 1 if fx + fy < 0.2 else 2)))
+    t.put(13, 10, STEEL[0])                          # the bung and the vent plug
+    t.put(14, 10, STEEL[4])
+    t.put(18, 11, BLUE[5])
+    t.outline()
+    return t.im
+
+
 # ------------------------------------------------------------------- sheet --
 
 def all_states():
@@ -1083,6 +1830,21 @@ def all_states():
         ('fuel_slug_spent', [fuel_slug(True)], 0),
         ('yellowcake', [yellowcake()], 0),
         ('waste', [waste()], 0),
+        ('magnox_reactor', [magnox_reactor()], 0),
+        ('magnox_reactor_on', [magnox_reactor('on', f) for f in range(FRAMES)], DELAY),
+        ('magnox_reactor_melted', [magnox_reactor('melted')], 0),
+        ('magnox_reactor_entombed', [magnox_entombed()], 0),
+        ('candu_reactor', [candu_reactor()], 0),
+        ('candu_reactor_on', [candu_reactor('on', f) for f in range(FRAMES)], DELAY),
+        ('candu_reactor_melted', [candu_reactor('melted')], 0),
+        ('candu_reactor_entombed', [candu_entombed()], 0),
+        ('heavy_water_plant', [heavy_water_plant()], 0),
+        ('heavy_water_plant_on', [heavy_water_plant(True, f) for f in range(FRAMES)], PLANT_DELAY),
+        ('magnox_element', [magnox_element()], 0),
+        ('magnox_element_spent', [magnox_element(True)], 0),
+        ('candu_bundle', [candu_bundle()], 0),
+        ('candu_bundle_spent', [candu_bundle(True)], 0),
+        ('heavy_water', [heavy_water()], 0),
     ]
 
 
