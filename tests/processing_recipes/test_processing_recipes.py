@@ -25,6 +25,7 @@ FROZEN = {
         (None, GROWN + 'sunflower_seeds', 'sunflower_oil', 5, 0, 0, False),
         (None, '/obj/item/stack/farming/seeds/flax', 'linseed_oil', 2, 0, 0, False),
         (None, GROWN + 'olives', 'olive_oil', 6, 0, 0, False),
+        (None, '/obj/item/stack/medical/wild_herb/poison/castor', 'castor_oil', 3, 0, 0, False),
         (None, '/obj/item/weapon/reagent_containers/food/snacks/roasted_coffee', 'coffee_grounds', 3, 0, 0, False),
         (None, '/obj/item/stack/material/poppy', 'poppy_straw', 3, 0, 0, False),
         (None, '/obj/item/stack/material/coca', 'coca_leaf', 3, 0, 0, False),

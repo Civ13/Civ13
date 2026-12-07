@@ -165,6 +165,7 @@
 /obj/structure/telex/attack_hand(mob/living/human/H)
 	if (!telex_operator_ready(H))
 		return
+	print_held()
 	var/choice = player_input(H, "Telex station [telex_station_label()]. Drag an adjacent laid cable onto the machine to power it.", name, null, "anything", list("Send", "Directory", "Name Station", "Cancel"), FALSE)
 	if (!telex_operator_ready(H))
 		return
@@ -369,6 +370,8 @@
 /obj/structure/telex/proc/receive_telex(from_name, to_name, message)
 	if (!telex_powered() || !length(message))
 		return FALSE
+	// A restored line prints its waiting messages before a fresh delivery.
+	print_held()
 	var/text = "[telex_header(from_name, to_name)][message]"
 	if (paper_sheets > 0)
 		print_telex(from_name, text)
@@ -403,10 +406,12 @@
 
 /// Prints the held messages while paper is available.
 /obj/structure/telex/proc/print_held()
+	if (!length(held_messages) || paper_sheets <= 0 || !telex_powered())
+		return
 	while (length(held_messages) && paper_sheets > 0)
-		var/text = held_messages[1]
+		if (!print_telex(null, held_messages[1]))
+			break
 		held_messages.Cut(1, 2)
-		print_telex(null, text)
 	if (!length(held_messages))
 		held_messages = null
 

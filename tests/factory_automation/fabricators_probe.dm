@@ -228,7 +228,7 @@ var/machine_runtime_error = FALSE
 	A.set_dir(EAST)
 	var/list/power = machine_power(A, 2, 14)
 	A.on = TRUE
-	machine_check(A.powerneeded == 5 && A.batch == 10, "a stack arm draws five power units and lifts ten items")
+	machine_check(A.powerneeded == 10 && A.batch == 10, "a stack arm draws ten power units and lifts ten items")
 	machine_arm_swing(A)
 	machine_check(belt_count(dest, /obj/item/stack/material/steel) == 10 && belt_count(source, /obj/item/stack/material/steel) == 2 && belt_count(source, /obj/item/stack/material/copper) == 2 && !A.contents.len, "with no filter a stack arm moves ten items of the first kind in one swing")
 	machine_arm_swing(A)

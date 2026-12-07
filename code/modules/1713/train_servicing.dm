@@ -59,7 +59,7 @@
 	var/scale = 0 // percent
 
 // Oils that will do for an axle box.
-var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard", "petroleum", "lube")
+var/global/list/train_axle_oils = list("castor_oil", "fat_oil", "olive_oil", "cornoil", "lard", "petroleum", "lube")
 
 // The sections that are serviced as one: the whole of a car or engine.
 /// Returns the list of sections that are serviced together, by default only this one.

@@ -414,7 +414,7 @@
 /obj/item/stack/medical/wild_herb/poison/castor
 	name = "castor beans"
 	singular_name = "castor bean"
-	desc = "Glossy, mottled beans from the castor oil plant. Deadly poisonous; prepared like the other poison plants, with Apothecary, they give ricin."
+	desc = "Glossy, mottled beans from the castor oil plant. Deadly poisonous to eat; prepared like the other poison plants, with Apothecary, they give ricin. Ground in a dry mortar they give castor oil, a lubricant for machines and engines."
 	icon_state = "castor_sprig"
 	steep_reagent = "ricin"
 

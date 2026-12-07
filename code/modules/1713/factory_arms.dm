@@ -33,7 +33,7 @@ var/global/list/factory_active_arms = list()
 	name = "sorting arm"
 	desc = "A powered swing arm that only moves one kind of item. Hit it with an item to set its filter; use the Clear Filter verb to reset it. Cable it, then switch it on. While it is off, use the Rotate verbs to turn it, or a wrench to fasten or unfasten it."
 	icon_state = "unloader0"
-	powerneeded = 3
+	powerneeded = 6
 	can_filter = TRUE
 
 // Lifts up to ten items of one kind each swing: every item of the kind it took
@@ -43,7 +43,7 @@ var/global/list/factory_active_arms = list()
 	desc = "A heavy powered swing arm that moves up to ten items of one kind each swing. Hit it with an item to make it move only that kind; use the Clear Filter verb to let it move anything. Cable it, then switch it on. While it is off, use the Rotate verbs to turn it, or a wrench to fasten or unfasten it."
 	icon_state = "unloader0"
 	color = "#9fc7ff"
-	powerneeded = 5
+	powerneeded = 10
 	can_filter = TRUE
 	filter_optional = TRUE
 	batch = 10
