@@ -47,6 +47,10 @@ most effective is potassium iodide. Alcohol will also somewhat help if
 nothing else is available. Be sure to patch up radiation burns from
 acute exposure.
 
+### Reactors and nuclear waste
+
+A running reactor irradiates the people standing right beside it, more the harder it runs. Fuel inside a reactor, a spent fuel pool, a lead safe or a dry cask is shielded. Spent fuel left in the open is not: it is dangerous while it is still hot, and stays radioactive after it has cooled. A meltdown leaves radioactive debris that irradiates everyone nearby until it is shovelled up and sealed away. See [Steam & Nuclear Power](Guide_to_Steam_and_Nuclear_Power.md#meltdowns).
+
 ### Human effects
 
 | Absorbed Grays (Gy) | Effects                                                          |
