@@ -371,15 +371,19 @@
 		to_chat(user, SPAN_WARNING(why))
 		return FALSE
 	busy = TRUE
-	crew_message(SPAN_NOTICE("The ballast floods and \the [src] slips under."))
+	crew_message(SPAN_NOTICE("The ballast starts to flood."))
 	sleep(SUBMERSIBLE_DIVE_TIME)
 	busy = FALSE
 	why = dive_refusal()
 	if (why)
 		to_chat(user, SPAN_WARNING(why))
 		return FALSE
-	forceMove(free_dive_target(loc))
+	var/turf/down = free_dive_target(loc)
+	if (!down || !forceMove(down) || loc != down)
+		to_chat(user, SPAN_WARNING("The dive was interrupted. Try again."))
+		return FALSE
 	update_icon()
+	crew_message(SPAN_NOTICE("\The [src] slips under."))
 	return TRUE
 
 // The open sea straight above, or null.
@@ -405,15 +409,18 @@
 		to_chat(user, SPAN_WARNING("Something is overhead, or the sea above is not open."))
 		return FALSE
 	busy = TRUE
-	crew_message(SPAN_NOTICE("Air hisses into the ballast and \the [src] rises."))
+	crew_message(SPAN_NOTICE("Air hisses into the ballast."))
 	sleep(SUBMERSIBLE_DIVE_TIME)
 	busy = FALSE
 	var/turf/up = surface_turf()
 	if (!up)
 		to_chat(user, SPAN_WARNING("Something moved overhead."))
 		return FALSE
-	forceMove(up)
+	if (!forceMove(up) || loc != up)
+		to_chat(user, SPAN_WARNING("The ascent was interrupted. Try again."))
+		return FALSE
 	update_icon()
+	crew_message(SPAN_NOTICE("\The [src] reaches the surface."))
 	return TRUE
 
 // ---- Docking bays ----
