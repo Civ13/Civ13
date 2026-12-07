@@ -381,6 +381,33 @@ On the big steam engines only the person at the driver's stand gets the buttons.
 - **TRACK ENDS** with the tiles left when the rails stop ahead.
 - Where the line runs on over a border into another land, the name of that land, the tiles left, and **READY**, **WAKE** with the seconds left, or **CLOSED**.
 
+### Cab displays
+
+The panel has a small **display** button to the left of its gauges. Click it to open a cab display window, and click it again to open a second one. Each is a window of its own, so you can drag it beside the game or onto another monitor, and show a different page in each. Pick a page with the keys along the bottom of the window or the number keys **1** to **4**.
+
+![The DRIVE page of a cab display: speed dial, regulator, boiler gauges, train figures, warnings and the driver's controls](../images/civ13-train-cab-display-drive.png)
+
+- **DRIVE** shows the panel's gauges large: speed, the regulator notch, reverser and brake, the gauges for your kind of engine, sand left, handbrakes on, the train's weight against what its engines pull, and how far the train would run if you braked now. It lists every warning, not just the first three, and has a button for each control you can reach where you stand.
+- **LINE** maps the track ahead the way the reverser is set, 20, 40 or 80 tiles out: the bends, every switch and which way it is set, signals and whether they are at danger, station boards, another train standing on the line, the end of the track and a border into another land. A mark along the line shows where you would stop if you braked now. It turns red when that is past a signal at danger, a standing train or the end of the track.
+- **STOP** helps with the last few tiles, up to standing cars, a station board or the end of the line. Pick what you are stopping at from the list. It shows the tiles left, how fast you are closing, the time to go and where your brake would stop you, with **BRAKE NOW** when it is time. The lamps light when the stop is right: **SLOW** and **HOLDS** for cars and the end of the track, or **HOLDS**, **AT BOARD** and **STOPPED** for a station. When a lamp is dark, the reason for the first one is written underneath. For standing cars, slow enough means under 1 tile a second to buffer up gently, or under 1.5 tiles a second when automatic couplers meet and lock. It also says whether the couplers will lock or need doing by hand, and how many handbrakes hold the cars you are coming up to.
+- **TRAIN** is the guard's journal as a page: a picture of the train and a row for every vehicle, with problems such as a hot axle box or a handbrake left on while you drive listed at the top. Nothing can be worked from it.
+
+![The LINE page: the track ahead with a switch set left, a clear signal, a station board, a signal at danger and the braking mark](../images/civ13-train-cab-display-line.png)
+
+The buttons on DRIVE and STOP are the same controls as the engine's menu, so they only work at a station that has them. Everyone else in the cab can watch the pages. While a display window has the focus, these keys work too:
+
+| Key | Control |
+|---|---|
+| W or up arrow, S or down arrow | Open or close the throttle a notch |
+| Space | Brake |
+| R | Reverser |
+| H | Whistle or horn |
+| L | Headlamp |
+| B | Bell |
+| X | Sand the rails |
+
+A display closes by itself when you leave the cab.
+
 **Sending word down the line.** Before you set out, the driver in the cab can right-click the engine and choose **Send Word Down the Line**. If the line runs on over a border the way the train is set to run, that land is woken while you prepare, and you are told whether it is ready or how long it needs. Only players who have verified their Discord account can send word, once every two minutes.
 
 ### Speed, load and stopping
@@ -454,7 +481,7 @@ A long train needs somebody in charge behind the engine. The conductor, or guard
 
 | Item | Cost | What it does |
 | --- | --- | --- |
-| Guard's journal | 1 leather | Use it in your hand aboard or beside a train. It lists the whole train from the front: how many vehicles, how long, its weight against what its engines can pull at full speed, and for each vehicle whether its engine is running, its handbrake is on, an axle box is dry, hot or seized, it is wrecked, or it has locked doors. |
+| Guard's journal | 1 leather | Use it in your hand aboard or beside a train. It opens the train's **TRAIN** page (see [Cab displays](#cab-displays)), which lists the whole train from the front: how many vehicles, how long, its weight against what its engines can pull at full speed, the tail lamp, and for each vehicle whether its engine is running, its handbrake is on, an axle box is dry, hot or seized, it is wrecked, it has locked doors, its load and its destination card. The page stays open while you are aboard or beside the train. |
 | Carriage key | 1 iron | Use it on a closed car door to lock or unlock it. One key fits every car. |
 | Ticket book | 1 leather | Use it in your hand to write out a ticket: where to, and the fare you were paid. A book holds 40 tickets. |
 | Ticket punch | 1 iron | Use it on a ticket to punch it, so it can't be used twice. Examine a ticket to see where it is to, the fare, who wrote it and who punched it. |
