@@ -4,8 +4,8 @@ Anything that floats is built from the crafting menu's **vehicle parts** section
 
 | Boat | Best for | Crew | Propulsion |
 | --- | --- | --- | --- |
-| [Dugout canoe](#dugout-canoe) | Rivers, lakes and the shallows from the first age | 2 + 1 cargo | Paddling (direction keys) |
-| [Raft](#raft) | Crossing a river or lake early on | 1 | Paddling (direction keys) |
+| [Dugout canoe](#dugout-canoe) | Rivers, lakes and the shallows from the first age | 2 + 1 cargo | Paddling (W, turn with A and D) |
+| [Raft](#raft) | Crossing a river or lake early on | 1 | Paddling (W, turn with A and D) |
 | [Outrigger canoe](#outrigger-canoe) | Coasts and open sea crossings | 2 + 1 cargo | Paddling, then a sail or an engine if you add one |
 | [Rigid hull inflatable boat (RHIB)](#rigid-hull-inflatable-boat) | Sturdier motorboat with a bigger engine | 2 + 1 cargo | Engine |
 | [Modular ship](#modular-ships) | Carrying a crew, cargo and guns | As many as fit | Masts and sails, or an engine |
@@ -113,7 +113,7 @@ Cold War ports move freight in steel containers.
 4. Repeat char and hollow three times. After the third time the log is a canoe.
 5. Drag it into the water and climb in. It carries two people and one crate.
 
-<img src="../images/Paddle.png"> Craft a **paddle** from 2 wood. If the person steering holds a paddle, the canoe moves much faster. Steer the canoe like a [raft](#raft): hold a direction key to paddle, and the canoe turns towards it, a little quicker than a raft; let go to drift to a stop.
+<img src="../images/Paddle.png"> Craft a **paddle** from 2 wood. If the person steering holds a paddle, the canoe moves much faster. Steer the canoe like a [raft](#raft): hold **W** to paddle and **A** or **D** to turn, a little quicker than a raft; let go to drift to a stop.
 
 A canoe is for rivers, lakes and the shallows along a coast. It won't go out onto the open sea, and on salt water it stays ashore in a strong wind until the wind drops. For the sea, lash an outrigger to it: see [Outrigger canoe](#outrigger-canoe).
 
@@ -121,7 +121,7 @@ A canoe is for rivers, lakes and the shallows along a coast. It won't go out ont
 
 1. Craft a **raft** from 10 wood logs, at the water's edge or anywhere you can [drag it](#hauling-a-boat-over-land) from.
 2. Drag yourself onto the raft to climb aboard. A raft carries only you.
-3. Hold a **direction key** to paddle that way; the raft turns towards it (two keys for a diagonal) and glides along the way it points while you hold it, then drifts to a stop within about half a tile when you let go. It only goes onto water. **Ctrl and a direction key** turns it to face straight that way, square with the tiles.
+3. Hold **W** (or the up arrow) to paddle; the raft glides along the way it points while you hold it, then drifts to a stop within about half a tile when you let go. Hold **A** or **D** (or the left and right arrows) to turn it left or right, paddling or not. It only goes onto water. **Ctrl and a direction key** turns it to face straight that way, square with the tiles.
 4. Click the raft to get off.
 
 On some maps the open sea is closed to rafts, and you will be told you can't go further. To recover the wood, hit the raft with a hammer: you get 5 planks and a rope back.
@@ -137,7 +137,7 @@ Build her on a finished [dugout canoe](#dugout-canoe). The canoe has to be empty
 
 A hammer knocks unlashed booms off again and gives the wood back.
 
-She carries two people and one crate and is paddled like a dugout: hold a direction key, and hold a [paddle](#dugout-canoe) to go faster. Steady or not, she is still a small boat and can be [damaged and swamped](#damaged-small-boats).
+She carries two people and one crate and is paddled like a dugout: hold **W** and turn with **A** and **D**, and hold a [paddle](#dugout-canoe) to go faster. Steady or not, she is still a small boat and can be [damaged and swamped](#damaged-small-boats).
 
 To take a dugout or an outrigger canoe apart, empty her and hit her with a hammer. You get about half the wood back, and all the rope, the sail and the engine.
 
@@ -146,7 +146,7 @@ To take a dugout or an outrigger canoe apart, empty her and hit her with a hamme
 Use a **small sail** on an empty outrigger canoe to step a mast. She can't carry a sail and an engine at once.
 
 - From the steering seat, right-click the canoe and choose **Set or Furl Sail**.
-- With the sail set, steer with the direction keys as usual. The wind drives her whenever that is faster than paddling, so a sail never slows you down. See [Sailing and the wind](#sailing-and-the-wind).
+- With the sail set, steer with **W**, **A** and **D** as usual. The wind drives her whenever that is faster than paddling, so a sail never slows you down. See [Sailing and the wind](#sailing-and-the-wind).
 - In a calm you are back to the paddle.
 - **Strike Mast** on the right-click menu takes the mast down and gives the sail back.
 
@@ -156,7 +156,7 @@ Use a **small sail** on an empty outrigger canoe to step a mast. She can't carry
 2. Drag the engine onto an empty outrigger canoe that has no mast.
 3. Use a **fuel tank of up to 150 units** on her. The 120u small fuel tank and the bike tanks fit.
 4. Fill the tank by using a barrel or other container of the fuel your engine burns on her. Examine her to see how much fuel is left.
-5. From the steering seat, right-click the canoe and choose **Start or Stop Engine**, then hold a direction key to drive. A bigger engine is faster and burns more fuel for every tile. If the tank runs dry the engine stops and you paddle home.
+5. From the steering seat, right-click the canoe and choose **Start or Stop Engine**, then hold **W** to drive and turn with **A** and **D**. A bigger engine is faster and burns more fuel for every tile. If the tank runs dry the engine stops and you paddle home.
 
 A **wrench** takes the engine and tank off again.
 
