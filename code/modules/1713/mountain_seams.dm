@@ -228,19 +228,15 @@ var/global/mountain_seam_marked = FALSE
 		amount = continent_seam_amount(ore_type, rand(row[3], row[4]), T)
 		if (amount < 1)
 			ore_type = null
-	var/obj/item/stack/material/stone/S = new /obj/item/stack/material/stone(T)
+	// Size the load before merging so an existing pile cannot swallow its yield.
+	spawn_stack(/obj/item/stack/material/stone, T, ore_type ? rand(4, 6) : rand(6, 10))
 	if (ore_type)
-		S.amount = rand(4, 6)
-		var/obj/item/stack/ore/O = new ore_type(T)
-		O.amount = min(amount, O.max_amount)
-		O.update_icon()
+		var/obj/item/stack/ore/O = ore_type
+		spawn_stack(ore_type, T, min(amount, initial(O.max_amount)))
 		if (H)
 			to_chat(H, SPAN_GREEN_BOLD("You work some [initial(O.name)] loose from the seam."))
-	else
-		S.amount = rand(6, 10)
-		if (H)
-			to_chat(H, SPAN_NOTICE("You quarry some stone from the bedrock."))
-	S.update_icon()
+	else if (H)
+		to_chat(H, SPAN_NOTICE("You quarry some stone from the bedrock."))
 	return ore_type
 
 /// Has H work the mountain floor at T with pickaxe P. Returns TRUE when the work completed.
