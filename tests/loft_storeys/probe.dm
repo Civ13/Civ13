@@ -167,6 +167,24 @@ var/loft_storeys_probe_checks = 0
 	loft_storeys_probe_assert(ann.loft_step(NORTH) && ann.loc == locate(11, 13, 1), "walk_north_again")
 	loft_storeys_probe_assert(!ann.loft_step(NORTH) && ann.loc == locate(11, 13, 1) && ann.loft_floor, "edge_stops")
 
+	// Line of sight: Bob is under the loft and never sees anyone up on it.
+	// Cy, out in the open room south of the gallery, sees Ann only at the edge.
+	var/mob/living/human/loft_storeys_probe/eve = loft_storeys_probe_actor(10, 8, "Eve")
+	loft_storeys_probe_assert(!tread.seen_by(bob), "under_the_loft_sees_nobody_up_there")
+	loft_storeys_probe_assert(tread.at_edge && tread.seen_by(eve), "back_edge_seen_from_the_room")
+	ann.loft_step(SOUTH)
+	ann.loft_step(WEST)
+	loft_storeys_probe_assert(ann.loc == locate(10, 12, 1) && !tread.at_edge && !tread.seen_by(eve), "deep_on_the_loft_out_of_sight")
+	ann.loft_step(SOUTH)
+	loft_storeys_probe_assert(ann.loc == locate(10, 11, 1) && tread.at_edge && tread.seen_by(eve) && !tread.seen_by(bob), "at_the_rail_seen_from_the_room")
+	loft_storeys_probe_assert(loft_treads && (tread in loft_treads), "figure_listed_for_sight_checks")
+	loft_storeys_probe_assert(!loft_near_open_edge(locate(10, 12, 1)) && loft_near_open_edge(locate(8, 12, 1)), "open_edge_found")
+	qdel(eve)
+	ann.loft_step(EAST)
+	ann.loft_step(NORTH)
+	ann.loft_step(NORTH)
+	loft_storeys_probe_assert(ann.loc == locate(11, 13, 1), "back_where_she_was")
+
 	// Two on the loft meet; then one stands in the way.
 	var/mob/living/human/loft_storeys_probe/cy = loft_storeys_probe_actor(10, 10, "Cy")
 	loft_storeys_probe_assert(cy.loft_climb(S), "second_climber")

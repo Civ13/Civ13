@@ -33,6 +33,10 @@
 //     figure overhead (/obj/effect/loft_tread): a dimmed copy of how they look,
 //     clothes and all, that follows them. It cannot be clicked or reached and
 //     is named "someone overhead". Their steps on the boards are heard.
+//     Line of sight: nobody standing under the loft sees anyone up on it (the
+//     boards are in the way), and from the open room only someone at the
+//     loft's open edge can be seen; further back they are out of sight. The
+//     figure is hidden per viewer with a blank override image (client.images).
 //   - The person up there has a label at the top of the screen for as long as
 //     they are on the loft (/obj/screen/loft_label).
 //
@@ -62,6 +66,8 @@
 // boards it stands on. Under the loft floor too, so nobody up there sees it.
 #define LOFT_GHOST_LAYER 8.7
 #define LOFT_GHOST_ALPHA 60
+// How far from the loft's open edge, in tiles, someone up there can be seen from the room.
+#define LOFT_SIGHT_EDGE 1
 // Deciseconds for the glide up or down the stairs.
 #define LOFT_STAIRS_GLIDE 4
 // Deciseconds before the stairs take the same person again.
@@ -215,6 +221,12 @@
 	var/tmp/base_x = 0
 	var/tmp/base_y = 0
 	var/tmp/fade_until = 0
+	// Blank override image hiding this figure from viewers who cannot see up to it.
+	var/tmp/image/sight_block = null
+	// Clients this figure is hidden from now.
+	var/tmp/list/hidden_from = null
+	// Whether the walker stands near enough the open edge to be seen at all.
+	var/tmp/at_edge = FALSE
 
 /obj/effect/loft_tread/Destroy()
 	if (walker)
@@ -223,6 +235,9 @@
 			walker.loft_tread = null
 		walker = null
 	seen_look = null
+	sight_unhide_all()
+	sight_block = null
+	LAZYREMOVE(loft_treads, src)
 	return ..()
 
 /// Removes this figure when its walker is deleted.
@@ -237,6 +252,8 @@
 	alpha = 0
 	fade_until = world.time + LOFT_STAIRS_GLIDE
 	animate(src, alpha = figure_alpha(), time = LOFT_STAIRS_GLIDE)
+	LAZYADD(loft_treads, src)
+	sight_update()
 
 /// Returns how solid this figure is drawn, out of 255.
 /obj/effect/loft_tread/proc/figure_alpha()
@@ -281,6 +298,7 @@
 		return
 	refresh()
 	loc = dest
+	sight_update()
 	var/target = figure_alpha()
 	if (!time || (!dx && !dy))
 		pixel_x = base_x
@@ -294,6 +312,84 @@
 	if (world.time < fade_until)
 		alpha = 0
 	animate(src, pixel_x = base_x, pixel_y = base_y, alpha = target, time = time)
+
+/// Returns TRUE if viewer V, standing in the room, could see the walker this figure stands for.
+/obj/effect/loft_tread/proc/seen_by(mob/V)
+	var/turf/from = get_turf(V)
+	if (!from || !isturf(loc) || from.z != z)
+		return FALSE
+	// Someone up on a loft sees the person themselves, not this figure.
+	if (V.loft_floor)
+		return TRUE
+	// Under the boards: the loft is in the way.
+	if (loft_at(from))
+		return FALSE
+	return at_edge
+
+/// Returns TRUE if turf T is within LOFT_SIGHT_EDGE tiles of the loft's open edge.
+/proc/loft_near_open_edge(turf/T)
+	if (!T)
+		return FALSE
+	for (var/turf/near in range(LOFT_SIGHT_EDGE, T))
+		if (!near.density && !loft_at(near))
+			return TRUE
+	return FALSE
+
+/// Hides or shows this figure for the clients around it, by line of sight.
+/obj/effect/loft_tread/proc/sight_update()
+	if (!isturf(loc))
+		sight_unhide_all()
+		return
+	at_edge = loft_near_open_edge(loc)
+	for (var/mob/living/V in range(world.view + 1, loc))
+		if (V.client)
+			sight_for(V)
+	// Clients that went away or out of range get the figure back.
+	for (var/client/C in hidden_from)
+		if (!C.mob || get_dist(C.mob, src) > world.view + 1)
+			sight_unhide(C)
+
+/// Hides or shows this figure for viewer V.
+/obj/effect/loft_tread/proc/sight_for(mob/V)
+	var/client/C = V.client
+	if (!C)
+		return
+	if (seen_by(V))
+		sight_unhide(C)
+		return
+	if (C in hidden_from)
+		return
+	if (!sight_block)
+		sight_block = image(null, src)
+		sight_block.override = TRUE
+	C.images += sight_block
+	LAZYADD(hidden_from, C)
+
+/// Shows this figure to client C again.
+/obj/effect/loft_tread/proc/sight_unhide(client/C)
+	if (!(C in hidden_from))
+		return
+	if (sight_block)
+		C.images -= sight_block
+	LAZYREMOVE(hidden_from, C)
+
+/// Shows this figure to everyone it was hidden from.
+/obj/effect/loft_tread/proc/sight_unhide_all()
+	for (var/client/C in hidden_from)
+		if (sight_block)
+			C.images -= sight_block
+	hidden_from = null
+
+// Figures of people up on lofts, so the room's walkers can be checked as they move.
+var/global/list/loft_treads = null
+
+/// Re-checks which loft figures viewer V can see after V moved to T.
+/proc/loft_sight_moved(mob/living/V, turf/T)
+	if (!loft_treads || !V.client || !T)
+		return
+	for (var/obj/effect/loft_tread/tread in loft_treads)
+		if (tread.z == T.z && get_dist(tread, T) <= world.view + 1)
+			tread.sight_for(V)
 
 // Shown to the person on the loft for as long as they are up there.
 /obj/screen/loft_label
@@ -638,6 +734,7 @@
 		loft_tread.follow(loc)
 	else
 		loft_tread.refresh()
+		loft_tread.sight_update()
 
 // Walking onto loft stairs the way they climb takes you up, just after the
 // step that brought you there finishes. Called from turf/Entered.
@@ -648,6 +745,7 @@
 // then. A whole-tile step is on the tile at once.
 /// Climbs H up loft stairs on T when they walk onto them from OL the way they climb.
 /proc/loft_stairs_step_on(mob/living/human/H, turf/T, atom/OL)
+	loft_sight_moved(H, T)
 	if (H.loft_floor || H.loft_stairs_watch == T || !H.client || H.stat || H.lying || H.buckled || !isturf(OL) || OL.z != T.z)
 		return
 	var/obj/structure/loft_stairs/S = locate() in T
@@ -761,6 +859,7 @@
 	to_chat(src, SPAN_NOTICE("Laid a demo loft: walk north onto the stairs to go up."))
 
 #undef LOFT_INVISIBILITY
+#undef LOFT_SIGHT_EDGE
 #undef LOFT_FLOOR_LAYER
 #undef LOFT_WALL_LAYER
 #undef LOFT_ITEM_LAYER

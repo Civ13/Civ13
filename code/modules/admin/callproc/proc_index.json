@@ -4888,6 +4888,7 @@
 "/mob/living/human:loft_draw_apart": ["", "Puts this human's drawing back as it was before the loft."],
 "/mob/living/human:loft_draw_together": ["", "Draws this human and their clothes as one picture while up on the loft."],
 "/mob/living/human:loft_glide_to": ["turf/dest, time", "Moves this human to dest with a smooth glide of sprite and camera."],
+"/mob/living/human:loft_hide_from_below": ["", "Hides this human from the room below once they are up on the loft."],
 "/mob/living/human:loft_leave": ["turf/dest, how = \"stairs\"", "Takes this human off the loft, to dest if given."],
 "/mob/living/human:loft_refresh_sight": ["", "Refreshes sight and line of sight after this human changes storey."],
 "/mob/living/human:loft_step": ["direct", "Moves this human one step in direct across the loft. Returns TRUE if they moved."],
