@@ -110,8 +110,8 @@
 	fine.crafting_quality = 1.2
 	poor.crafting_quality = 0.8
 	great.crafting_quality = 2
-	quality_check(fine.armor_value(HIT_CUT) == 46 && poor.armor_value(HIT_CUT) == 38, "quality 1.2 / 0.8 samurai cut 46 / 38 ([fine.armor_value(HIT_CUT)] / [poor.armor_value(HIT_CUT)])")
-	quality_check(great.armor_value(HIT_CUT) == 46, "the swing is capped at 10% ([great.armor_value(HIT_CUT)])")
+	quality_check(fine.armor_value(HIT_CUT) == 44 && poor.armor_value(HIT_CUT) == 36, "quality 1.2 / 0.8 samurai cut 44 / 36 ([fine.armor_value(HIT_CUT)] / [poor.armor_value(HIT_CUT)])")
+	quality_check(great.armor_value(HIT_CUT) == 44, "the swing is capped at 10% ([great.armor_value(HIT_CUT)])")
 
 	// Quenching keeps the smith's factor.
 	var/obj/structure/quench_tub/tub = new(locate(5,3,1))

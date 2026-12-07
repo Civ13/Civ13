@@ -46,7 +46,8 @@ var/global/list/armor_family_multipliers = armor_family_multipliers_table()
 	if (armor_underlayer && (type == HIT_CUT || type == HIT_PIERCE))
 		return 0
 	var/share = (armor_underlayer && type == "arrow") ? 0.5 : 1
-	var/value = min(ARMOR_FAMILY_CAP, round(armor_tier * multipliers[type] * share + 0.001, 1))
+	// armor_traits.dm: a design's small strength and matching weakness.
+	var/value = min(ARMOR_FAMILY_CAP, round(armor_tier * multipliers[type] * share * armor_trait_factor(type) + 0.001, 1))
 	var/grade = type == "arrow" ? armor_arrow_grade : armor_blow_grade
 	if (grade > 1)
 		value = max(value, min(ARMOR_GRADE_CAP, round(value * grade, 1)))
@@ -406,6 +407,9 @@ var/global/list/armor_family_multipliers = armor_family_multipliers_table()
 	var/strengths = armor_family_strengths()
 	if (strengths)
 		to_chat(user, SPAN_NOTICE(strengths))
+	var/trait = armor_trait_text() // armor_traits.dm
+	if (trait)
+		to_chat(user, SPAN_NOTICE(trait))
 	var/fit = armourer_fit_note() // armourer.dm
 	if (fit)
 		to_chat(user, SPAN_NOTICE(fit))

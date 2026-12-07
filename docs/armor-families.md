@@ -89,3 +89,20 @@ for iron, steel and bronze in every later age. Plated armor can also be forged
 from steel.
 
 Tested by `tests/armor_families`.
+
+## Design traits
+
+`code/game/objects/armor_traits.dm` lets a design add one small strength with a
+matching weakness (at most +-10%), applied to the family value before the cap.
+Every look with the same family, tier and trait still protects the same.
+
+| Design | Trait |
+| --- | --- |
+| Scale (scaled, segmented) | arrows x1.1, pierce x0.9 |
+| Laced lamellar (samurai, varangian, bronze and Chinese lamellar) | blunt x1.1, cut x0.95 |
+| Heavy riveted mail (hauberk, emirate) | pierce x1.1 |
+| Gambeson | blunt x1.1, arrows x1.1 |
+| Brigandine | blunt x0.9 |
+
+The samurai lord's armour is plate and has no lacing trait. Examine names the
+trait in words.
