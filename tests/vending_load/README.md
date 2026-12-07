@@ -20,3 +20,9 @@ A market stall in the same world lists a single item and a stack through
 listings, prices and stocked item across the save/load.
 `--negative-control pending-payment` stops the stall remembering the waiting
 purchase and must fail.
+
+A furniture stall also checks that normal restocking groups only identical
+furniture designs. Cut and uncut projects, and stools dyed different shades,
+get separate listings. The chosen design, its quantity and price, and older
+stock without a design label survive a save/load; buying the bed delivers the
+actual bed project without touching the chair stock.

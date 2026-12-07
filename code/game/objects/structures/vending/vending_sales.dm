@@ -72,8 +72,9 @@
 
 	else
 		if (owner != "Global" && company_may_operate(user,owner))
+			var/stock_name = sales_listing_name(W)
 			for (var/datum/data/vending_product/R in product_records)
-				if (istype(W, R.product_path) && W.name == R.product_name)
+				if (istype(W, R.product_path) && stock_name == R.product_name)
 					if (istype(W, /obj/item/stack))
 						R.amount += W.amount
 						qdel(W)
@@ -125,7 +126,7 @@
 	if (istype(W, /obj/item/stack))
 		var/obj/item/stack/S = W
 		stack_amount = S.amount
-	var/datum/data/vending_product/product = new/datum/data/vending_product(src, W.type, W.name, _icon = W.icon, _icon_state = W.icon_state, M = W)
+	var/datum/data/vending_product/product = new/datum/data/vending_product(src, W.type, sales_listing_name(W), _icon = W.icon, _icon_state = W.icon_state, M = W)
 	product.price = price
 	if (stack_amount)
 		product.amount = stack_amount
@@ -171,8 +172,8 @@
 	var/list/prices = list()
 	for (var/i = 1 to product_records.len)
 		var/datum/data/vending_product/VP = product_records[i]
-		stock += list(panel_item(VP.product_name, "Price: [VP.price]", list(panel_button("Remove", "removeproduct", i))))
-		prices += list(panel_form(VP.product_name, "changeprice", i, list(panel_field("price", "New price", VP.price)), "Set Price"))
+		stock += list(panel_item(sales_display_name(VP), "Price: [VP.price]", list(panel_button("Remove", "removeproduct", i))))
+		prices += list(panel_form(sales_display_name(VP), "changeprice", i, list(panel_field("price", "New price", VP.price)), "Set Price"))
 	open_panel(user, "Vendor Management - [name]", 500, 550, list(
 		panel_section("Name", forms = list(panel_form("Name", "rename", 1, list(panel_field("value", "New name", name, "text")), "Change Name"))),
 		panel_section("Products", items = stock, empty = "No products in this vendor."),
@@ -279,7 +280,7 @@
 	if (currently_vending)
 		data["mode"] = TRUE
 		data["company"] = owner
-		data["product"] = currently_vending.product_name
+		data["product"] = sales_display_name(currently_vending)
 		data["currency_name"] = cur_name
 		data["currency_short"] = cur_short
 		if (map.ID == MAP_THE_ART_OF_THE_DEAL)
@@ -309,14 +310,14 @@
 			if (map.ID == MAP_THE_ART_OF_THE_DEAL)
 				listed_products.Add(list(list(
 					"key" = key,
-					"name" = I.product_name,
+					"name" = sales_display_name(I),
 					"price" = I.price/4,
 					"color" = I.display_color,
 					"amount" = I.amount)))
 			else
 				listed_products.Add(list(list(
 					"key" = key,
-					"name" = I.product_name,
+					"name" = sales_display_name(I),
 					"price" = I.price,
 					"color" = I.display_color,
 					"amount" = I.amount)))
@@ -848,3 +849,33 @@
 		return
 
 	return
+
+// Returns a stock name that distinguishes portable furniture designs without renaming the objects themselves.
+/obj/structure/vending/sales/proc/sales_listing_name(obj/item/W)
+	if (istype(W, /obj/item/furniture_project))
+		var/obj/item/furniture_project/P = W
+		var/list/slots = furniture_upholstery_slots(P.design_shape)
+		var/parts = "[slots[1]]: [sales_upholstery_name(P.design_part_a)]"
+		if (slots.len > 1)
+			parts += ", [slots[2]]: [sales_upholstery_name(P.design_part_b)]"
+		return "[W.name] ([P.design_shape], [P.design_finish], [P.cut ? "cut" : "uncut"]; [parts])"
+	if (istype(W, /obj/item/weapon/stool/wood/modular))
+		var/obj/item/weapon/stool/wood/modular/S = W
+		return "[W.name] ([S.furniture_finish]; Seat: [sales_upholstery_name(S.furniture_upholstery_a)])"
+	return W.name
+
+// Describes the upholstery, including the shade code if it does not have a dye name.
+/obj/structure/vending/sales/proc/sales_upholstery_name(record)
+	var/description = furniture_upholstery_description(record)
+	var/dye = furniture_upholstery_dye(record)
+	if (fabric_dye_label(dye) == "dyed")
+		description += " [dye]"
+	return description
+
+// Labels old pooled furniture stock honestly without moving goods, changing prices, or exceeding stall capacity.
+/obj/structure/vending/sales/proc/sales_display_name(datum/data/vending_product/R)
+	if (R.product_item.len && (ispath(R.product_path, /obj/item/furniture_project) || ispath(R.product_path, /obj/item/weapon/stool/wood/modular)))
+		var/obj/item/item = R.product_item[1]
+		if (R.product_name == item?.name)
+			return "[R.product_name] (older stock; design not listed)"
+	return R.product_name

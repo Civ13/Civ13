@@ -1,5 +1,10 @@
 // Production vending machines across a whole-world save/load on a synthetic
 // 6x4x1 world. Saved product records are constructed without arguments.
+/mob/living/human/furniture_vendor_fixture/New()
+	return
+/mob/living/human/furniture_vendor_fixture/update_icons()
+	return
+
 /obj/map_metadata/vending_fixture/New()
 	return
 /obj/structure/vending/vending_fixture
@@ -23,6 +28,10 @@
 	maxz = 1
 	fps = 20
 	turf = /turf
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
 /world/Topic(T, addr, master, key)
 	return "Vending fixture has no remote operations."
 /world/Error(exception/e, datum/e_src)
@@ -31,6 +40,7 @@
 	del(world)
 	sleep(1)
 /world/New()
+	OpenPort("none")
 	generate_gameid()
 	if(config)
 		config.webhook_can_fire = FALSE
@@ -97,6 +107,58 @@
 		qdel(W)
 	sleep(1)
 	vending_check(rack.product_records.len == 2 && vendor.product_records.len == 1, "fixture inventories are built ([rack.product_records.len], [vendor.product_records.len])")
+	var/obj/structure/vending/sales/market_stall/furniture_stall = new(locate(5,2,1))
+	var/mob/living/human/furniture_vendor_fixture/seller = new(locate(5,1,1))
+	furniture_stall.owner = "Fixture Furniture"
+	map.custom_company_nr += furniture_stall.owner
+	map.custom_company[furniture_stall.owner] = list(list(seller, 100, 0))
+	map.custom_company_value[furniture_stall.owner] = 0
+	var/datum/agent_character/answers = new
+	agent_characters[seller] = answers
+	var/obj/item/furniture_project/chair = new(seller)
+	chair.design_finish = "Honey"
+	chair.design_part_a = furniture_upholstery_record("cloth", "#335599")
+	chair.cut = TRUE
+	vending_stock_design(furniture_stall, seller, answers, chair, 4)
+	var/obj/item/furniture_project/bed = new(seller)
+	bed.design_shape = "Bed"
+	bed.design_finish = "Dark"
+	bed.design_part_a = furniture_upholstery_record("leather")
+	bed.cut = TRUE
+	vending_stock_design(furniture_stall, seller, answers, bed, 7)
+	vending_check(furniture_stall.product_records.len == 2, "normal restocking lists a custom chair and bed separately")
+	var/obj/item/furniture_project/matching_chair = new(seller)
+	matching_chair.design_finish = chair.design_finish
+	matching_chair.design_part_a = chair.design_part_a
+	matching_chair.cut = TRUE
+	vending_stock_design(furniture_stall, seller, answers, matching_chair, 100)
+	var/datum/data/vending_product/chair_row = furniture_stall.product_records[1]
+	var/datum/data/vending_product/bed_row = furniture_stall.product_records[2]
+	vending_check(chair_row.amount == 2 && chair_row.price == 4 && bed_row.amount == 1 && bed_row.price == 7, "a matching design restocks at the existing price")
+	vending_check(findtext(chair_row.product_name, "Honey") && findtext(chair_row.product_name, "Seat: cloth") && findtext(bed_row.product_name, "Dark") && findtext(bed_row.product_name, "Mattress: leather"), "buyers can distinguish the shape, finish and upholstery")
+	var/obj/item/furniture_project/uncut = new(seller)
+	uncut.design_finish = chair.design_finish
+	uncut.design_part_a = chair.design_part_a
+	vending_stock_design(furniture_stall, seller, answers, uncut, 2)
+	vending_check(furniture_stall.product_records.len == 3 && chair_row.amount == 2, "uncut and ready-to-assemble projects cannot be substituted")
+	var/obj/item/weapon/stool/wood/modular/stool_a = new(seller)
+	stool_a.furniture_finish = "Dark"
+	stool_a.furniture_upholstery_a = furniture_upholstery_record("cloth", "#335599")
+	vending_stock_design(furniture_stall, seller, answers, stool_a, 8)
+	var/obj/item/weapon/stool/wood/modular/stool_b = new(seller)
+	stool_b.furniture_finish = "Dark"
+	stool_b.furniture_upholstery_a = furniture_upholstery_record("cloth", "#553399")
+	vending_stock_design(furniture_stall, seller, answers, stool_b, 9)
+	vending_check(furniture_stall.product_records.len == 5, "two custom shades of the same finished stool have separate listings")
+	var/obj/structure/vending/sales/market_stall/old_stall = new(locate(6,2,1))
+	var/obj/item/furniture_project/old_project = new(old_stall)
+	var/datum/data/vending_product/old_row = new(old_stall, old_project.type, old_project.name, _price = 3, M = old_project)
+	old_stall.product_records.Add(old_row)
+	vending_check(findtext(old_stall.sales_display_name(old_row), "design not listed") && old_row.amount == 1 && old_row.price == 3 && old_row.product_item[1] == old_project, "older stock is labeled without changing the item or price")
+	agent_characters -= seller
+	qdel(answers)
+	map.custom_company[furniture_stall.owner] = list()
+	qdel(seller)
 	qdel(customer)
 	vending_check(map_storage.Save_World(), "production whole-world export succeeds")
 	vending_check(map_storage.validate_world_save(), "production preflight accepts the save: [map_storage.last_error]")
@@ -142,5 +204,27 @@
 	var/datum/data/vending_product/item_row = stall.product_records[1]
 	vending_check(stack_row.amount == 3 && stack_row.price == 2 && item_row.price == 4 && item_row.product_item.len == 1 && item_row.vending_machine == stall, "market stall listings keep stock, prices and the stocked item")
 	vending_check(stall.invisibility == 0, "loaded market stall is visible")
+	furniture_stall = locate(/obj/structure/vending/sales/market_stall) in locate(5,2,1)
+	vending_check(furniture_stall && furniture_stall.product_records.len == 5, "custom furniture stock keeps its design rows after save/load")
+	old_stall = locate(/obj/structure/vending/sales/market_stall) in locate(6,2,1)
+	old_row = old_stall.product_records[1]
+	vending_check(findtext(old_stall.sales_display_name(old_row), "design not listed") && old_row.price == 3 && old_row.amount == 1, "the older listing and price survive save/load")
+	bed_row = furniture_stall.product_records[2]
+	var/obj/item/furniture_project/restored_bed = bed_row.product_item[1]
+	vending_check(restored_bed && restored_bed.design_shape == "Bed" && restored_bed.design_finish == "Dark" && restored_bed.cut, "the bed fixture is unchanged after load")
+	customer.forceMove(locate(5,1,1))
+	furniture_stall.moneyin = 7
+	furniture_stall.ui_act("vend", list("value" = 2), customer, null)
+	sleep(10)
+	chair_row = furniture_stall.product_records[1]
+	vending_check(restored_bed.loc == get_turf(furniture_stall) && bed_row.amount == 0 && chair_row.amount == 2 && furniture_stall.moneyin == 0, "a normal purchase delivers the listed bed and leaves both chairs for sale")
 	text2file("PASS: vending product records survive save/load without duplicates", "vending_result.txt")
 	del(world)
+
+
+/proc/vending_stock_design(obj/structure/vending/sales/market_stall/stall, mob/living/human/seller, datum/agent_character/answers, obj/item/project, price)
+	seller.l_hand = project
+	answers.pending_choice = "[price]"
+	answers.pending_choice_until = world.time + 100
+	stall.attackby(project, seller)
+	vending_check(project.loc == stall && !seller.l_hand, "the furniture project moves from the seller's hand into the stall")
