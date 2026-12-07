@@ -18735,6 +18735,7 @@
 ":server_build_current": ["", "Returns the cached server build info, refreshing it when it is stale."],
 ":server_build_elapsed": ["minute, now_realtime = world.realtime", "Returns the realtime elapsed since the given minute stamp."],
 ":server_build_git_head": ["root = \"\"", "Returns the git commit id of the checkout at root, or null when it cannot be read."],
+":server_build_git_head_read": ["root = \"\"", "Reads the git commit id of the checkout at root; may raise a safety violation under -safe."],
 ":server_build_hex": ["text", "Returns TRUE when text is a 40 character lowercase hexadecimal commit id."],
 ":server_build_html": ["list/info = server_build_current(), now_realtime = world.realtime", "Returns the HTML describing the commit this server runs, with its commit, compile and deploy times."],
 ":server_build_read": ["", "Reads the server build record and returns a list with its source, revision and times."],
