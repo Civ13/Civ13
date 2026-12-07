@@ -89,6 +89,30 @@ or are knocked out.
     breech and the engine, with the gun's bearing and range and any
     warnings underneath.
 
+### Crew displays
+Every crew seat also has a **display** key on its panel (or use **Crew
+displays** on the seat). It opens a bigger instrument window that you
+can drag onto a second monitor. Click the key again for a second window
+on another page; the keys along the bottom turn its pages.
+
+  - **DRIVE** (driver and commander): a speedometer against your top
+    gear, the gear, forward or reverse, the engine, fuel in litres and
+    how far it takes you, and every warning. The driver gets keys to
+    start the engine, change gear, stop, turn and shift between forward
+    and reverse.
+  - **HULL** (driver, gunner and commander): the vehicle from above with
+    each side's armour, every wheel or track where it runs and how worn
+    it is, the engine and a leaking fuel tank.
+  - **GUN** (gunner, loader and commander): where the gun points against
+    the hull and the compass, the weapon, what is in the breech, rounds
+    within reach and the range. The gunner gets keys to traverse, set
+    the range, switch weapon, work the breech and fire; the loader gets
+    the breech.
+  - **CREW** (commander): a lamp for each seat, the gun on the hull, the
+    engine, fuel and range, and every warning.
+
+Cars, trucks and APCs have DRIVE and HULL for the driver.
+
 **Tips:**
 * The tank can only go forward or backwards and rotate to left and
 right. This is different from WASD(W to go forward, S to go back, you
