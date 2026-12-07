@@ -1202,6 +1202,36 @@ train runs.
   forces one, so needles follow the train between life ticks; with nobody in a
   cab it costs one list check a step. Nothing of it is saved.
 
+## Cab displays
+
+The cab panel has a display button, left of its gauges, that opens a cab
+display window ([Vehicle displays](vehicle-mfd.md)): a second click opens a
+second window, so two pages can be watched at once, on another monitor if the
+player likes. Anyone the panel is shown to may open one; the keys only work
+the controls their own station has. `code/modules/1713/train_mfd.dm` gives the
+pages. Units worked in multiple read the engine that sets the pace.
+
+- **DRIVE.** The panel's reading laid out large (`mfd_drive()`): speed on a
+  dial, the regulator notch, reverser, brake, the gauges for the kind of
+  engine, sand, handbrakes on, the train's weight and pull, where the train
+  would stop braking now, every warning (`mfd_warnings()`, not only the three
+  the panel has room for), what the cab reads ahead, and a key for every
+  control at the viewer's station. Keys go through `cab_control_named()` and
+  `work_control()`, so the menu's station rules and refusals hold. With the
+  window focused: W or up and S or down work the regulator, space the brake,
+  R the reverser, H the whistle or horn, L the headlamp, B the bell and X the
+  sand; 1 and 2 turn the pages.
+- **LINE.** The track ahead the way the reverser is set, traced over the
+  rails themselves for 20, 40 or 80 tiles (`mfd_line()`), turned so the train
+  runs up the screen: bends, every switch on the way (facing ones with how
+  they lie and a few tiles of the leg not taken), signals and station boards
+  beside the line (`mfd_line_posts()`), the first car of another train on the
+  line (`mfd_line_block()`), the end of the track or the map's edge and a
+  linked border. A mark shows where the train would stop with the brake put on
+  now (`mfd_stop_tiles()`: the drive loop's own `stopping_decel()` with the
+  brake counted, on level track), red when that is past a signal at danger,
+  another train or the end of the line.
+
 ## Driving into the next land
 
 A train driven forward to the end of a line at a border that leads on into
