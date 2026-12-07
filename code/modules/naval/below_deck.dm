@@ -36,12 +36,19 @@
 //     changed (a loft's is not either).
 //   - Nobody on deck sees the people below, not even a figure, and the deck
 //     shows no picture of the cabin.
+//   - Sight: the space below is enclosed by her hull, so the people below see
+//     only the cabin and up through its companionways. Every other tile in
+//     their view is blanked for them alone, by images of solid black carried
+//     on their own body (client.images), so the blanks sail with her and
+//     with them; they are laid again at each step and each Life tick.
 // ============================================================
 
 #define BELOW_DECK_DARK_ALPHA 150
 #define BELOW_DECK_DARK_LAYER 9.7
 #define BELOW_DECK_LAMP_RANGE 2
 #define BELOW_DECK_SIGHT 7
+// Over everything on the map, under the HUD: the blanks outside the cabin.
+#define BELOW_DECK_BLIND_LAYER 25
 // Share of her bilge (or of the compartment) at which the space below is full.
 #define BELOW_DECK_FULL 0.5
 // Share at which the crew below are told the water is rising.
@@ -105,6 +112,13 @@
 	if (below_deck_flood_tick(H))
 		return
 	below_deck_light_around(H)
+	below_deck_sight(H)
+
+/obj/structure/loft/below_deck/storey_stepped(mob/living/human/H)
+	below_deck_sight(H)
+
+/obj/structure/loft/below_deck/storey_left(mob/living/human/H)
+	below_deck_sight_clear(H)
 
 /obj/structure/loft/below_deck/attackby(obj/item/W, mob/living/human/user)
 	if (ishuman(user) && (is_tool(W, TOOL_HAMMER) || is_tool(W, TOOL_CROWBAR)))
@@ -275,6 +289,69 @@
 	return lamps.len
 
 /mob/living/human/var/tmp/below_deck_warned_at = null
+// The blanks outside the cabin this person sees, by "dx,dy" offset from them.
+/mob/living/human/var/tmp/list/below_deck_blinds = null
+// Who the blanks were shown to, so a lost or changed client loses them.
+/mob/living/human/var/tmp/client/below_deck_blind_client = null
+
+/// Returns TRUE when T is part of the space below deck: planking or a companionway.
+/proc/below_deck_open_to(turf/T)
+	return !!(below_deck_at(T) || below_deck_companionway_at(T))
+
+// The tiles within rx, ry of here that are not part of the space below, as
+// "dx,dy" = list(dx, dy) offsets from here.
+/// Returns the offsets from here of every tile in range that someone below deck at here cannot see.
+/proc/below_deck_blind_offsets(turf/here, rx, ry)
+	. = list()
+	for (var/turf/T in block(locate(max(1, here.x - rx), max(1, here.y - ry), here.z), locate(min(world.maxx, here.x + rx), min(world.maxy, here.y + ry), here.z)))
+		if (!below_deck_open_to(T))
+			.["[T.x - here.x],[T.y - here.y]"] = list(T.x - here.x, T.y - here.y)
+
+// Blanks every tile in H's view that is not part of the space below, as an
+// image on H offset to that tile, and drops blanks that are no longer needed.
+/// Shows H only the space below deck. Returns the number of tiles blanked.
+/proc/below_deck_sight(mob/living/human/H)
+	var/client/C = H.client
+	if (H.below_deck_blind_client && H.below_deck_blind_client != C)
+		below_deck_sight_clear(H)
+	if (!C || !H.loft_floor || !isturf(H.loc))
+		return 0
+	var/turf/here = H.loc
+	var/list/size = getviewsize(C.view)
+	var/rx = round(size[1] / 2) + 1
+	var/ry = round(size[2] / 2) + 1
+	var/list/want = below_deck_blind_offsets(here, rx, ry)
+	var/list/have = H.below_deck_blinds
+	if (!have)
+		have = list()
+		H.below_deck_blinds = have
+	for (var/key in have.Copy())
+		if (!want[key])
+			C.images -= have[key]
+			have -= key
+	for (var/key in want)
+		if (have[key])
+			continue
+		var/list/off = want[key]
+		var/image/I = image('icons/effects/effects.dmi', H, "white", BELOW_DECK_BLIND_LAYER, SOUTH)
+		I.color = "#000000"
+		I.pixel_x = off[1] * world.icon_size
+		I.pixel_y = off[2] * world.icon_size
+		I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_APART
+		I.mouse_opacity = 0
+		have[key] = I
+		C.images += I
+	H.below_deck_blind_client = C
+	return have.len
+
+/// Takes away every blank below_deck_sight showed H.
+/proc/below_deck_sight_clear(mob/living/human/H)
+	var/client/C = H.below_deck_blind_client
+	if (C)
+		for (var/key in H.below_deck_blinds)
+			C.images -= H.below_deck_blinds[key]
+	H.below_deck_blinds = null
+	H.below_deck_blind_client = null
 
 // Water below deck for H. Returns TRUE when it drove them up onto the deck.
 /// Warns H of rising water below deck, or drives them up when the space is full.
@@ -329,6 +406,7 @@
 #undef BELOW_DECK_DARK_LAYER
 #undef BELOW_DECK_LAMP_RANGE
 #undef BELOW_DECK_SIGHT
+#undef BELOW_DECK_BLIND_LAYER
 #undef BELOW_DECK_FULL
 #undef BELOW_DECK_WET
 #undef BELOW_DECK_WARN_DELAY

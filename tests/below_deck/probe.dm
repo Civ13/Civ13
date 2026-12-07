@@ -74,6 +74,19 @@ var/below_deck_probe_checks = 0
 		if (istype(A, path))
 			.++
 
+// The blanks a client below deck would be shown, as below_deck_sight makes them.
+/proc/below_deck_probe_blinds(mob/living/human/H)
+	. = list()
+	var/list/offsets = below_deck_blind_offsets(H.loc, 8, 8)
+	for (var/key in offsets)
+		var/list/off = offsets[key]
+		var/turf/T = locate(H.x + off[1], H.y + off[2], H.z)
+		if (!T)
+			continue
+		var/image/I = image('icons/effects/effects.dmi', T, "white", 25, SOUTH)
+		I.color = "#000000"
+		. += I
+
 /proc/below_deck_probe_run()
 	config = new
 	config.webhook_can_fire = FALSE
@@ -145,14 +158,18 @@ var/below_deck_probe_checks = 0
 	ann.dir = SOUTH
 	bob.dir = SOUTH
 	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-the-deck")
-	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-below-dark", null, loft_see_invisible())
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-below-dark", below_deck_probe_blinds(ann), loft_see_invisible())
 	below_deck_probe_assert(ann.loft_step(SOUTH) && ann.loc == foot.loc, "back_to_the_ladder_foot")
 	var/obj/item/lamp = new /obj/item/weapon/reagent_containers/glass/bucket(ann)
 	lamp.light_range = 3
 	below_deck_light_around(ann)
 	below_deck_probe_assert(foot.dark.alpha == 0 && aft.dark.alpha > 0, "a_lamp_lights_two_tiles_round")
+	// Sight: only the cabin and up through the companionway.
+	var/list/blind = below_deck_blind_offsets(ann.loc, 3, 5)
+	below_deck_probe_assert(!blind["0,0"] && !blind["0,-1"] && !blind["1,3"] && blind["-1,0"] && blind["2,0"] && blind["0,4"] && blind["0,-2"], "below_deck_sees_only_the_cabin_and_the_hatch")
+	below_deck_probe_assert(blind.len == 7 * 11 - 8 - 1, "every_other_tile_blanked ([blind.len])")
 	ann.dir = SOUTH
-	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-below-with-a-lamp", null, loft_see_invisible())
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-below-with-a-lamp", below_deck_probe_blinds(ann), loft_see_invisible())
 	lamp.light_range = 0
 	qdel(lamp)
 	below_deck_probe_assert(ann.loft_step(NORTH) && ann.loc == locate(11, 13, 1), "and_on_again")

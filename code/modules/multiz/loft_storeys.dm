@@ -142,6 +142,16 @@
 /obj/structure/loft/proc/storey_tick(mob/living/human/H)
 	return
 
+// After each step H takes across this storey.
+/// Hook for a storey that redraws what H sees as they walk. Default: nothing.
+/obj/structure/loft/proc/storey_stepped(mob/living/human/H)
+	return
+
+// When H leaves this storey, by the stairs or any other way.
+/// Hook for a storey that clears what it drew for H. Default: nothing.
+/obj/structure/loft/proc/storey_left(mob/living/human/H)
+	return
+
 // Call again after changing how the piece looks (icon, facing, overlays).
 /// Makes or redraws the see-through picture of this piece for the room below.
 /obj/structure/loft/proc/loft_ghost_show()
@@ -716,6 +726,7 @@ var/global/list/loft_treads = null
 	addtimer(CALLBACK(src, PROC_REF(loft_hide_from_below)), LOFT_STAIRS_GLIDE)
 	loft_glide_to(get_turf(L), max(LOFT_STAIRS_GLIDE, movement_delay()))
 	loft_refresh_sight()
+	L.storey_stepped(src)
 	to_chat(src, SPAN_NOTICE(L.climb_text))
 	return TRUE
 
@@ -738,6 +749,7 @@ var/global/list/loft_treads = null
 	loft_draw_apart()
 	invisibility = initial(invisibility)
 	loft_cues_clear()
+	was_on.storey_left(src)
 	if (dest && dest != loc)
 		loft_glide_to(dest, max(LOFT_STAIRS_GLIDE, movement_delay()))
 	loft_refresh_sight()
@@ -798,6 +810,7 @@ var/global/list/loft_treads = null
 		loft_glide_to(dest, max(1, loft_step_delay()))
 		// Heard in the room below as well as up here.
 		playsound(dest, "woodfootsteps", L.step_volume, TRUE)
+		L.storey_stepped(src)
 		return TRUE
 	if (world.time >= loft_warned_at + 20)
 		loft_warned_at = world.time
