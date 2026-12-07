@@ -141,6 +141,8 @@ var/below_deck_probe_checks = 0
 	below_deck_probe_dress(ann)
 	below_deck_probe_dress(bob)
 	below_deck_probe_assert(ann.loft_climb(S) && ann.loft_floor == foot && ann.loc == foot.loc, "down_the_companionway")
+	below_deck_probe_assert(findtext(storey_build_refusal(ann, /obj/structure/table), "below deck") && isnull(storey_build_refusal(bob, /obj/structure/table)), "no_building_from_below_deck")
+	below_deck_probe_assert(S.view && S.view.loc == S.loc && S.view.dir == S.dir && S.view.invisibility == loft_see_invisible(), "the_hatch_seen_from_below")
 	below_deck_probe_assert(!ann.loft_tread && ann.loft_label && findtext(ann.loft_label.maptext, "Below deck"), "no_figure_on_deck_and_a_below_deck_label")
 	ann.loft_hide_from_below()
 	below_deck_probe_assert(ann.invisibility == loft_see_invisible(), "hidden_from_the_deck")
@@ -190,6 +192,7 @@ var/below_deck_probe_checks = 0
 	ann.loft_check()
 	below_deck_probe_assert(ann.loft_floor && get_turf(ann.loft_floor) == ann.loc && pail.loc == ann.loc && foot.dark.loc == foot.loc, "turned_with_her")
 	below_deck_probe_assert(S.top_turf() == foot.loc, "ladder_still_leads_below ([S.dir])")
+	below_deck_probe_assert(S.view.loc == S.loc && S.view.dir == S.dir, "hatch_view_turned_with_her")
 	var/plank_count = 0
 	for (var/obj/structure/loft/below_deck/F in world)
 		plank_count++

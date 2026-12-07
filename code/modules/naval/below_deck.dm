@@ -161,6 +161,73 @@
 	not_disassemblable = FALSE
 	no_floor_text = "It leads down to nothing: no planking has been laid at its foot."
 
+/obj/structure/loft_stairs/below_deck
+	// What the people below see of the hatch: the ladder foot and daylight.
+	var/tmp/obj/effect/below_deck_hatch_view/view = null
+
+/obj/structure/loft_stairs/below_deck/persistence_runtime_var(key)
+	return key == "view" || ..()
+
+/obj/structure/loft_stairs/below_deck/on_runtime_spawn()
+	..()
+	hatch_view_show()
+
+/obj/structure/loft_stairs/below_deck/after_load()
+	..()
+	hatch_view_show()
+
+/obj/structure/loft_stairs/below_deck/set_dir(new_dir)
+	. = ..()
+	hatch_view_show()
+
+/obj/structure/loft_stairs/below_deck/craft_turned(datum/craft/C, angle)
+	. = ..()
+	hatch_view_show()
+
+/obj/structure/loft_stairs/below_deck/Destroy()
+	if (view)
+		var/obj/effect/below_deck_hatch_view/old = view
+		view = null
+		old.hatch = null
+		if (!QDELETED(old))
+			qdel(old)
+	return ..()
+
+/// Makes or redraws the picture of this hatch that the people below see.
+/obj/structure/loft_stairs/below_deck/proc/hatch_view_show()
+	if (QDELETED(src) || !isturf(loc))
+		return
+	if (!view || QDELETED(view))
+		view = new(loc)
+		view.hatch = src
+	else if (view.loc != loc)
+		view.loc = loc
+	view.dir = dir
+
+// Seen only from below, over the hatch, under the people below.
+/obj/effect/below_deck_hatch_view
+	name = "companionway"
+	desc = "The ladder up to the deck, with daylight at the top."
+	icon = 'icons/obj/vessel_openings.dmi'
+	icon_state = "companionway_below"
+	layer = 9.05
+	mouse_opacity = 0
+	anchored = TRUE
+	simulated = FALSE
+	should_save = FALSE
+	var/tmp/obj/structure/loft_stairs/below_deck/hatch = null
+
+/obj/effect/below_deck_hatch_view/New()
+	..()
+	invisibility = loft_see_invisible()
+
+/obj/effect/below_deck_hatch_view/Destroy()
+	if (hatch)
+		if (hatch.view == src)
+			hatch.view = null
+		hatch = null
+	return ..()
+
 /obj/structure/loft_stairs/below_deck/climb_refusal(mob/living/human/H)
 	if (below_deck_flood_share(get_turf(src)) >= BELOW_DECK_FULL)
 		return "The space below is full of water. Bail her out first."
@@ -247,6 +314,17 @@
 		if (S && S.top_turf() == T)
 			return null
 	return "Lay below-deck planking where a companionway leads, or next to planking already laid."
+
+// Someone on a loft or below deck stands on the tile of the floor under the
+// storey, so anything they built from a stack would land there, on the deck or
+// in the room below, out of their reach. Building waits until they come down.
+/// Returns why user cannot build path where they stand on a storey, or null.
+/proc/storey_build_refusal(mob/user, path)
+	if (!ismob(user) || !user.loft_floor)
+		return null
+	if (istype(user.loft_floor, /obj/structure/loft/below_deck))
+		return "There is no room to build that below deck. Build it on deck."
+	return "You can't build that up here. Build it downstairs."
 
 // A lamp below deck: something lit that a person below carries, or a lit
 // thing put down below.

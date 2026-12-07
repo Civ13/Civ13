@@ -21,6 +21,7 @@ TILES = read('code/game/objects/tile_occupancy.dm')
 CROSSING = read('code/modules/naval/ship_crossing.dm')
 RECIPES = read('config/crafting/material_recipes_global.txt')
 DME = read('civ13.dme')
+STACK = read('code/game/objects/items/stacks/stack.dm')
 
 
 class BelowDeckSources(unittest.TestCase):
@@ -43,6 +44,9 @@ class BelowDeckSources(unittest.TestCase):
         self.assertIn('below_deck_build_refusal(T, new_type)', TILES)
         self.assertIn(',companionway,/obj/structure/loft_stairs/below_deck,', RECIPES)
         self.assertIn(',below-deck planking,/obj/structure/loft/below_deck,', RECIPES)
+
+    def test_no_building_from_a_storey(self):
+        self.assertIn('storey_build_refusal(user, recipe.result_type)', STACK)
 
     def test_crossing_entries(self):
         self.assertIn('entries += list(list("d", "[M.type]", M.dir))', CROSSING)
