@@ -95,6 +95,31 @@ that way. Hard docking needs the pod at rest, square to a cardinal heading
 - Saved: kind, id, home, party, heading, propellant, hold. Sprites in
   `icons/obj/orbit_satellites.dmi` (64 px, `pixel_x/y = -16`).
 
+## Station attitude
+
+- Each station has an attitude in the orbit registry (`attitude_error`,
+  degrees off its proper facing; `attitude_rate`, degrees per minute; both
+  plain numbers per party, next to `altitudes`), stepped with the hazard
+  clock in `orbit_upkeep_step()` (`orbit_attitude.dm`).
+- Knocks (`orbit_attitude_knock()`): a capsule docking at a berth (6), each
+  reboost burn (8), a pod released or hard docked on the station's plane
+  (4), debris through the hull (12), each in degrees per minute either way.
+- Hold (on by default; switched only with the steward's "Attitude hold"
+  button): powered control moment gyroscopes (2013) take off 6 deg/min of
+  spin and 0.5 degrees of error per second each, for free; RCS jet clusters
+  (1969) take off 30 deg/min and 2 degrees per second, at one unit of rocket
+  propellant per 10 of either (100 unit tank).
+- Penalties: fixed solar wings give `cos(error)` of their output, tracking
+  arrays lose output only past 45 degrees (`orbit_sun_share()` hook in
+  `modern_generation.dm`); a reboost climbs `cos(error)` of its 20 km (at
+  least a quarter); past 15 degrees off, or turning faster than 10 deg/min,
+  the station is badly off: its berths are not advertised, a capsule bound
+  for one flies to open orbit, pods cannot hard dock, and the crew and the
+  steward are warned. The steward reads it by voice ("steward, attitude").
+- Sprites `rcs_jets`, `rcs_jets_firing`, `gyroscope`, `gyroscope_on` in
+  `icons/obj/orbit_drift.dmi`. Probe: `orbit_attitude_checks()` in
+  `tests/orbit_world/probe.dm`.
+
 ## Plan
 
 1. This core.

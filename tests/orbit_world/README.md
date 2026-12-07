@@ -336,6 +336,16 @@ turns back on gyroscopes with no propellant but keeps drifting, peer
 advertisements are cleaned, and a ground station stops serving a satellite
 the orbit world reports off pointing.
 
+`orbit_attitude_checks()` in the main probe checks station attitude
+(`orbit_attitude.dm`): with the hold off a station keeps turning, past 15
+degrees or 10 deg/min it is badly off and docking is refused, fixed wings
+lose sun with the error while tracking arrays keep it to 45 degrees, a
+reboost climbs less, empty jets do nothing while fuelled jets kill the spin
+and turn back for propellant, an unpowered gyroscope does nothing while a
+spun-up one damps and turns back for free, the gear idles with the hold off,
+knocks change the spin, and the steward reports it by voice, refuses to
+switch the hold by voice and warns when it is badly off.
+
 The main orbit probe (`probe.dm`) checks pods on the drift: a push starts a
 drift and costs a unit per 16 px/s, docking waits for the pod to stop and to
 be square, a brake stops it and costs too, a turn costs a unit per 45 degrees

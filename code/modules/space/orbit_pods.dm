@@ -402,6 +402,9 @@ var/global/list/orbit_pods = list()
 		return "The world is saving. Try again in a moment."
 	if (!dock_core())
 		return "\The [src] is not lined up with a module. Steer it so its centre sits four tiles straight out from a module's core."
+	. = orbit_attitude_docking_refusal(orbit_station_party(z)) // orbit_attitude.dm
+	if (.)
+		return
 	return habitat_module_refusal(get_turf(src), user)
 
 // Unfolds into a module docked to the core it lines up with. Returns the core.
@@ -423,6 +426,7 @@ var/global/list/orbit_pods = list()
 		C.air_temperature = air_temperature
 	orbit_pod_unpack(src, C)
 	log_game("Orbit pod: [user ? key_name(user) : "nobody"] docked a [kind] pod at [C.x],[C.y],[C.z].")
+	orbit_attitude_knock_plane(C.z, ORBIT_KNOCK_POD, "a pod hard docking")
 	qdel(src)
 	return C
 
@@ -578,6 +582,7 @@ var/global/list/orbit_pods = list()
 	P.set_kind(K.kind, K.core_type)
 	P.party = party_train_party_of(user)
 	log_game("Orbit pod: [key_name(user)] released a [K.kind] pod at [T.x],[T.y],[T.z].")
+	orbit_attitude_knock_plane(T.z, ORBIT_KNOCK_POD, "a pod release")
 	user.visible_message(SPAN_NOTICE("[user] releases \a [P] into open space."))
 	qdel(K)
 	return P

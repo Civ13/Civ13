@@ -78,6 +78,12 @@
 #define ROCKET_SECTION_MIN_CONDITION 25
 #define ROCKET_FLYBACK_RESERVE 0.1
 
+// Station attitude knocks, degrees per minute of turn (space/orbit_attitude.dm).
+#define ORBIT_KNOCK_DOCK 6
+#define ORBIT_KNOCK_REBOOST 8
+#define ORBIT_KNOCK_POD 4
+#define ORBIT_KNOCK_DEBRIS 12
+
 // The orbit world's arrival plane (orbit_world.dm, orbit_satellites.dm).
 #define ORBIT_ARRIVAL_PLANE 1
 

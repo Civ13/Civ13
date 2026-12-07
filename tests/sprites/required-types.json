@@ -187,5 +187,7 @@
   "/obj/item/door_feature/door_chime",
   "/obj/structure/storage_container/parts_cabinet",
   "/obj/structure/orbit_pod",
-  "/obj/structure/orbit_satellite"
+  "/obj/structure/orbit_satellite",
+  "/obj/structure/orbit_rcs_jets",
+  "/obj/structure/orbit_gyroscope"
 ]

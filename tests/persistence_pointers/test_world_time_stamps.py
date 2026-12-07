@@ -23,7 +23,7 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 # Reviewed: not a world.time stamp on that type, or deliberately left alone.
 REVIEWED = {
     'civilization': 'regex hit on a comparison, not an assignment',
-    'firing_until': 'declared var/tmp on module pods (orbit_pods.dm), so never saved',
+    'firing_until': 'declared var/tmp on module pods (orbit_pods.dm) and RCS jets (orbit_attitude.dm), so never saved',
     'last_key': 'declared var/tmp on module pods (orbit_pods.dm), so never saved',
     'next_shove': 'declared var/tmp on orbit satellites (orbit_satellites.dm), so never saved',
     'next_burst': 'declared var/tmp on the Huey (huey_assault.dm), which has should_save FALSE',

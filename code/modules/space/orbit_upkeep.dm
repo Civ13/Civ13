@@ -112,6 +112,8 @@
 		if (band != orbit_altitude_band(before))
 			orbit_station_announce(party, orbit_band_warning(band))
 		orbit_drag_station(party, band, seconds, roll)
+		// The station turns and its attitude hold answers (orbit_attitude.dm).
+		orbit_attitude_step(party, seconds)
 	return TRUE
 
 /// Returns the warning message for entering altitude band.
@@ -196,7 +198,9 @@
 		return 0
 	var/before = orbit_station_altitude(party)
 	propellant -= ORBIT_REBOOST_COST
-	orbit_set_station_altitude(party, before + ORBIT_REBOOST_KM)
+	// A station turned off its facing burns partly across the orbit (orbit_attitude.dm).
+	orbit_set_station_altitude(party, before + ORBIT_REBOOST_KM * orbit_attitude_boost_share(party))
+	orbit_attitude_knock(party, ORBIT_KNOCK_REBOOST, "a reboost burn")
 	var/after = orbit_station_altitude(party)
 	if (orbit_altitude_band(after) != orbit_altitude_band(before))
 		orbit_station_announce(party, orbit_band_warning(orbit_altitude_band(after)))

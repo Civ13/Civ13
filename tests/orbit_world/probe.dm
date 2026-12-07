@@ -196,6 +196,7 @@ var/global/orbit_failures = 0
 		orbit_pod_checks()
 		orbit_deck_checks()
 		orbit_upkeep_checks()
+		orbit_attitude_checks()
 		orbit_modern_checks()
 		orbit_wear_checks()
 		orbit_sector_checks()
@@ -958,6 +959,7 @@ var/global/orbit_failures = 0
 	T.propellant = 40
 	orbit_check("outsiders cannot reboost", findtext("[T.reboost_refusal(O)]", "Alpha") ? 1 : 0, 1)
 	orbit_check("members can reboost", isnull(T.reboost_refusal(H)) ? 1 : 0, 1)
+	orbit_set_attitude(party, 0, 0) // pods knocked it earlier (orbit_attitude.dm)
 	orbit_check("reboost climbs", T.reboost(), 320)
 	orbit_check("reboost burns propellant", T.propellant, 20)
 	orbit_set_station_altitude(party, 415)
@@ -970,6 +972,79 @@ var/global/orbit_failures = 0
 	orbit_check("thruster gated", get_recipe_node_req("/obj/structure/orbit_thruster"), "orbital_flight")
 	qdel(H)
 	qdel(O)
+
+// A gyroscope that counts as spun up, so the probe needs no cable grid.
+/obj/structure/orbit_gyroscope/probe_spun/spinning()
+	return TRUE
+
+// Attitude hold (orbit_attitude.dm): turning with the hold off, the badly-off
+// line, sun and reboost shares, RCS jets and gyroscopes, knocks, the steward.
+/proc/orbit_attitude_checks()
+	var/party = "civ:gaia:Alpha"
+	var/obj/structure/orbit_registry/R = orbit_get_registry()
+	R.sunlit = 1
+	orbit_set_attitude(party, 0, 0)
+	orbit_set_attitude_hold(party, FALSE)
+	orbit_check("a steady station keeps nothing in the registry", "[orbit_attitude_error(party)]|[orbit_attitude_rate(party)]|[orbit_attitude_bad(party) ? 1 : 0]|[isnull(R.attitude_error[party]) ? 1 : 0]", "0|0|0|1")
+	orbit_set_attitude(party, 0, 6)
+	orbit_upkeep_step(60, FALSE)
+	orbit_check("with the hold off it keeps turning", "[orbit_attitude_error(party)]|[orbit_attitude_rate(party)]|[orbit_attitude_bad(party) ? 1 : 0]", "6|6|0")
+	orbit_upkeep_step(120, FALSE)
+	orbit_check("past 15 degrees it is badly off and docking is refused", "[orbit_attitude_bad(party) ? 1 : 0]|[findtext("[orbit_attitude_docking_refusal(party)]", "18 degrees off its facing and turning") ? 1 : 0]", "1|1")
+	orbit_check("a fast spin alone is badly off too", "[orbit_set_attitude(party, 2, 12) && orbit_attitude_bad(party) ? 1 : 0]", "1")
+	orbit_set_attitude(party, 18, 0)
+	var/obj/structure/civ_generator/solar/wing/W = new(locate(7, 7, 4))
+	var/obj/structure/civ_generator/solar/wing/tracking/TW = new(locate(7, 8, 4))
+	orbit_check("a fixed wing loses the sun with the error, a tracking array keeps it", "[round(W.rated_output(), 0.01)]|[TW.rated_output()]", "19.02|35")
+	orbit_set_attitude(party, 60, 0)
+	orbit_check("a tracking array loses it past 45 degrees", "[round(TW.rated_output(), 0.01)]", "33.81")
+	orbit_set_attitude(party, 18, 0)
+	orbit_check("a reboost climbs less off its facing", "[round(orbit_attitude_boost_share(party) * 20, 0.01)]", "19.02")
+	qdel(W)
+	qdel(TW)
+
+	var/obj/structure/orbit_rcs_jets/J = new(locate(19, 20, 4))
+	orbit_set_attitude_hold(party, TRUE)
+	orbit_set_attitude(party, 18, 6)
+	orbit_upkeep_step(1, FALSE)
+	orbit_check("empty jets hold nothing", "[orbit_attitude_error(party)]|[orbit_attitude_rate(party)]", "18.1|6")
+	J.propellant = 10
+	orbit_upkeep_step(1, FALSE)
+	orbit_check("jets kill the spin and turn back, burning propellant", "[orbit_attitude_error(party)]|[orbit_attitude_rate(party)]|[round(J.propellant, 0.01)]|[J.icon_state]", "16.2|0|9.2|rcs_jets_firing")
+	orbit_upkeep_step(10, FALSE)
+	orbit_check("and bring it back to its facing", "[orbit_attitude_error(party)]|[orbit_attitude_rate(party)]|[orbit_attitude_bad(party) ? 1 : 0]|[round(J.propellant, 0.01)]", "0|0|0|7.58")
+	J.propellant = 0
+
+	var/obj/structure/orbit_gyroscope/G = new(locate(19, 19, 4))
+	orbit_set_attitude(party, 10, 12)
+	orbit_upkeep_step(1, FALSE)
+	orbit_check("an unpowered gyroscope does nothing", "[orbit_attitude_error(party)]|[orbit_attitude_rate(party)]", "10.2|12")
+	qdel(G)
+	var/obj/structure/orbit_gyroscope/probe_spun/GS = new(locate(19, 19, 4))
+	orbit_set_attitude(party, 10, 12)
+	orbit_upkeep_step(1, FALSE)
+	orbit_check("a spun-up gyroscope damps and turns back slowly for free", "[orbit_attitude_error(party)]|[orbit_attitude_rate(party)]", "9.7|6")
+	orbit_set_attitude_hold(party, FALSE)
+	orbit_upkeep_step(1, FALSE)
+	orbit_check("with the hold off the gear stands idle", "[orbit_attitude_error(party)]|[orbit_attitude_rate(party)]", "9.8|6")
+	orbit_check("a knock sets it turning faster or slower by its size", abs(orbit_attitude_knock(party, 8, "the probe") - 6), 8)
+
+	var/mob/living/human/eva_tester/H = new(locate(20, 21, 4))
+	H.m_intent = "stealth"
+	H.party_train_party = party
+	var/obj/structure/smart_hub/steward/S = new(locate(8, 12, 4))
+	orbit_set_attitude(party, 20, 0)
+	orbit_check("the steward reports the attitude by voice", findtext("[S.station_command(H, SMART_RESIDENT, list("attitude"), "attitude", FALSE)]", "20 degrees off its facing") ? 1 : 0, 1)
+	orbit_check("but never switches the hold by voice", findtext("[S.station_command(H, SMART_RESIDENT, list("attitude", "hold", "on"), "attitude hold on", FALSE)]", "steward console") ? 1 : 0, 1)
+	orbit_check("and warns when it is badly off", findtext("[S.station_issues()["attitude"]]", "20 degrees off its facing with the attitude hold off") ? 1 : 0, 1)
+	orbit_check("RCS jets gated", get_recipe_node_req("/obj/structure/orbit_rcs_jets"), "orbital_flight")
+	orbit_check("gyroscope gated", get_recipe_node_req("/obj/structure/orbit_gyroscope"), "orbital_flight")
+	orbit_set_attitude(party, 0, 0)
+	orbit_set_attitude_hold(party, TRUE)
+	qdel(S)
+	qdel(H)
+	qdel(J)
+	qdel(GS)
 
 // The 2013 layout and hardware: tracking arrays, the radioisotope generator,
 // the extra node and greenhouse, six reboost burns and a node kit.

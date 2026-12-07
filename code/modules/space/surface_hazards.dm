@@ -148,4 +148,6 @@ var/global/barren_hazard_last_pulse = -1
 	for (var/mob/living/M in range(1, hit))
 		M.apply_damage(BARREN_METEOR_BRUTE, BRUTE)
 	hit.visible_message(SPAN_DANGER(in_orbit ? "Debris punches through the hull!" : "A meteorite punches through the hull!"))
+	if (in_orbit)
+		orbit_attitude_knock_plane(hit.z, ORBIT_KNOCK_DEBRIS, "debris") // orbit_attitude.dm
 	return hit

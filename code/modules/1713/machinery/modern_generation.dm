@@ -195,13 +195,18 @@ var/global/list/civ_generators = list()
 	icon_state = "solar_screen"
 	var/peak_output = 30
 
+// Share of the sun an orbit generator still catches; station wings lose it as the station turns (orbit_attitude.dm).
+/// Returns the share (0 to 1) of its peak output this solar generator gets in orbit sunlight.
+/obj/structure/civ_generator/solar/proc/orbit_sun_share()
+	return 1
+
 /obj/structure/civ_generator/solar/rated_output()
 	var/area/A = get_area(src)
 	if (!A || A.location != AREA_OUTSIDE)
 		return 0
 	// In orbit the sun follows the orbital day, with no weather (orbit_station.dm).
 	if (orbit_world())
-		return orbit_sunlit() ? peak_output : 0
+		return orbit_sunlit() ? peak_output * orbit_sun_share() : 0
 	var/fraction = 0
 	switch (time_of_day)
 		if ("Early Morning") fraction = 0.25
