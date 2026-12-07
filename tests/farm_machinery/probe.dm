@@ -16,8 +16,10 @@
 	return FALSE
 
 var/farm_failures = 0
+var/farm_checks = 0
 var/farm_runtime_error = FALSE
 /proc/farm_check(condition, label)
+	farm_checks++
 	if (!condition)
 		farm_failures++
 	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
@@ -28,6 +30,9 @@ var/farm_runtime_error = FALSE
 	OpenPort("none")
 	farm_check(!port && !OpenPort(0), "probe refuses to open a port")
 	try
+		config = new
+		config.webhook_can_fire = FALSE
+		makeDatumRefLists()
 		GLOB.all_observable_events = list()
 		GLOB.global_listen_count = list()
 		GLOB.event_sources_count = list()
@@ -35,12 +40,13 @@ var/farm_runtime_error = FALSE
 		GLOB.moved_event = new
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
+		GLOB.name_set_event = new
 		movementMachine = new
 		farm_probe_run()
 		farm_reaper_ground_piles()
 	catch(var/exception/e)
 		farm_check(FALSE, "exception [e] [e.file]:[e.line]")
-	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = farm_failures, "runtime_error" = farm_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = farm_checks, "failures" = farm_failures, "runtime_error" = farm_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
 
 /proc/farm_field(x1, y1, x2, y2)
@@ -77,7 +83,18 @@ var/farm_runtime_error = FALSE
 	farm_check(D.drill(EAST) == 0, "an unhitched drill sows nothing")
 	var/mob/living/simple_animal/horse/H = new(locate(4, 3, 1))
 	D.hitched_to = H
-	D.reagents.add_reagent("superphosphate", 10)
+	var/mob/living/human/farmer = new(locate(2, 3, 1))
+	var/obj/item/weapon/reagent_containers/glass/bucket/fertilizer = new(get_turf(farmer))
+	farmer.put_in_active_hand(fertilizer)
+	fertilizer.reagents.add_reagent("superphosphate", 70)
+	fertilizer.attack_self(farmer)
+	D.attackby(fertilizer, farmer)
+	farm_check(!D.opened && !fertilizer.is_open_container() && fertilizer.reagents.get_reagent_amount("superphosphate") == 70 && !D.reagents.total_volume, "a sealed fertilizer bucket cannot fill the drill")
+	fertilizer.attack_self(farmer)
+	D.attackby(fertilizer, farmer)
+	farm_check(!D.opened && fertilizer.is_open_container() && fertilizer.reagents.get_reagent_amount("superphosphate") == 10 && D.reagents.get_reagent_amount("superphosphate") == 60, "an open bucket fills only the hopper space without opening the seed box")
+	D.attackby(fertilizer, farmer)
+	farm_check(fertilizer.reagents.get_reagent_amount("superphosphate") == 10 && D.reagents.get_reagent_amount("superphosphate") == 60, "a full hopper leaves the remaining fertilizer in the bucket")
 	var/turf/floor/dirt/ploughed/F = locate(3, 2, 1)
 	F.soil_nutrition = 50
 	farm_check(D.drill(EAST) == 3, "a hitched drill sows the three tiles of its swath")
