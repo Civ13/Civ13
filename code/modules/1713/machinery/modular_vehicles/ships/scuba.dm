@@ -137,8 +137,7 @@
 		return FALSE
 	if (!free_diving)
 		return FALSE
-	nitrogen_load = 0
-	return free_dive_surface()
+	return swim_to_surface(FALSE, TRUE)
 
 /// Verb that swims up from the seabed with a safety stop so you do not get the bends.
 /mob/living/human/verb/ascend_slowly_verb()

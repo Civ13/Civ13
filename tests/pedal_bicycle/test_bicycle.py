@@ -84,6 +84,7 @@ def move_fixture(source=SOURCE, blocked=False):
     b.pedal_fastest = 1.8
     b.pedal_slowest = 6
     h.dir = 4
+    h.density = True
     h.stamina = 10
     h.weight = 0
     h.stats = {'stamina': {1: 10}}
@@ -103,6 +104,8 @@ def move_fixture(source=SOURCE, blocked=False):
     b.claim_ride_glides = lambda direction, interval: lease
     moves = []
     def move(target, direction):
+        # The rider must not block their own bicycle's step.
+        assert not h.density
         moves.append((target, direction))
         if not blocked:
             b.loc = target
@@ -121,7 +124,7 @@ def move_fixture(source=SOURCE, blocked=False):
                bicycle_step_cost=cost, bicycle_carried_weight=lambda actor: actor.weight,
                to_chat=lambda *args: None, SPAN_WARNING=lambda text: text,
                get_turf=lambda atom: atom.loc, get_step=lambda atom, direction: 'destination',
-               typed_iter=lambda items, path: list(items))
+               typed_iter=lambda items, path: list(items), QDELETED=lambda atom: False)
     members = ('moving', 'pedal_next_move', 'rider_ready', 'do_vehicle_check', 'driver',
                'vehicle_m_delay', 'claim_ride_glides', 'ground_ahead', 'slope_delay', 'pedal_fastest', 'pedal_slowest', 'Move', 'loc', 'update_icon', 'gcDestroyed',
                'upkeep_pace_factor', 'chain_slips', 'upkeep_step')
@@ -214,6 +217,7 @@ class BicycleMove(unittest.TestCase):
         b, h, lease, moves, env, move = move_fixture()
         h.weight = 59
         self.assertTrue(move(4))
+        self.assertTrue(h.density)
         self.assertEqual(h.loc, b.loc)
         self.assertEqual(h.stats['stamina'][1], 9)
         self.assertAlmostEqual(b.vehicle_m_delay, 3.6)
