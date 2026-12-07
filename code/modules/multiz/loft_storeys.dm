@@ -26,8 +26,16 @@
 // Reach: only things on the same storey are in reach (click.dm adjacency and
 // tree_melee_blocked). A gun still fires.
 //
+// Telling that someone is up there:
+//   - The room below sees a soft shadow on the boards overhead under each
+//     person on the loft (/obj/effect/loft_tread). It follows them, darkens for
+//     a moment at each step, cannot be clicked and says nothing of who it is.
+//     Their steps on the boards are heard.
+//   - The person up there has a label at the top of the screen for as long as
+//     they are on the loft (/obj/screen/loft_label).
+//
 // What this prototype leaves out (see the findings write-up): atmospherics,
-// fire, explosions, sounds, light from lamps on the loft, projectiles crossing
+// fire, explosions, other sounds, light from lamps on the loft, projectiles crossing
 // storeys, throwing, pulling, animals and NPCs on lofts, saving a person's
 // place on a loft (they wake downstairs), lofts open to the sky, and more than
 // one loft over the same tile.
@@ -40,6 +48,12 @@
 // Over everything downstairs, under the loft floor: darkens the room below
 // where the loft is open, seen only from up there.
 #define LOFT_SHADE_LAYER 8.9
+// The shadow of someone overhead, as the room below sees it: over everything
+// downstairs, under the shade and the loft floor, so nobody on the loft sees it
+// through the boards, and under a roof (10.1), so nobody outside does either.
+#define LOFT_TREAD_LAYER 8.8
+#define LOFT_TREAD_ALPHA 105
+#define LOFT_TREAD_STEP_ALPHA 165
 // Deciseconds for the glide up or down the stairs.
 #define LOFT_STAIRS_GLIDE 4
 // Deciseconds before the stairs take the same person again.
@@ -83,6 +97,79 @@
 	anchored = TRUE
 	simulated = FALSE
 
+// The sign, for the room below, that someone walks on the loft: a soft dark
+// patch on the boards overhead, under their feet. It is a plain object the
+// living see, on the walker's tile, moved with them (loft_glide_to). It shows
+// a shape only, never the person, and the mouse passes through it.
+// Art: the plain white tile of effects.dmi, blackened, shrunk and blurred.
+/obj/effect/loft_tread
+	name = "movement overhead"
+	desc = "Someone is walking on the floor above."
+	icon = 'icons/effects/effects.dmi'
+	icon_state = "white"
+	color = "#000000"
+	alpha = 0
+	layer = LOFT_TREAD_LAYER
+	mouse_opacity = 0
+	anchored = TRUE
+	simulated = FALSE
+	should_save = FALSE
+	var/tmp/mob/living/human/walker = null
+
+/obj/effect/loft_tread/New()
+	..()
+	var/matrix/M = matrix()
+	M.Scale(0.62, 0.44)
+	transform = M
+	pixel_y = -7
+	filters = filter(type = "blur", size = 3)
+	animate(src, alpha = LOFT_TREAD_ALPHA, time = LOFT_STAIRS_GLIDE)
+
+/obj/effect/loft_tread/Destroy()
+	if (walker)
+		GLOB.destroyed_event && GLOB.destroyed_event.unregister(walker, src, /obj/effect/loft_tread/proc/walker_gone)
+		if (walker.loft_tread == src)
+			walker.loft_tread = null
+		walker = null
+	return ..()
+
+/// Removes this shadow when its walker is deleted.
+/obj/effect/loft_tread/proc/walker_gone()
+	if (!QDELETED(src))
+		qdel(src)
+
+// dx, dy: the pixel offset the walker starts the glide from (loft_glide_to).
+/// Moves this shadow to dest with the walker, gliding over time deciseconds.
+/obj/effect/loft_tread/proc/follow(turf/dest, dx = 0, dy = 0, time = 0)
+	if (!dest)
+		return
+	var/base_x = initial(pixel_x)
+	var/base_y = -7
+	loc = dest
+	if (!time || (!dx && !dy))
+		pixel_x = base_x
+		pixel_y = base_y
+		return
+	pixel_x = base_x + dx
+	pixel_y = base_y + dy
+	animate(src, pixel_x = base_x, pixel_y = base_y, time = time)
+	// The boards take the weight: darker for a moment at each step.
+	animate(src, alpha = LOFT_TREAD_STEP_ALPHA, time = 1, flags = ANIMATION_PARALLEL)
+	animate(alpha = LOFT_TREAD_ALPHA, time = max(2, time))
+
+// Shown to the person on the loft for as long as they are up there.
+/obj/screen/loft_label
+	name = "on the loft"
+	icon = null
+	screen_loc = "CENTER-5,NORTH-2"
+	plane = HUD_PLANE
+	layer = 1001
+	mouse_opacity = 0
+	maptext_width = 352
+	maptext_height = 16
+	should_save = FALSE
+	maptext = "<span style='font-family:Verdana;font-size:8pt;text-align:center;color:#f2e6c8;-dm-text-outline:1px #1b140c'>On the loft: the room below can't see you. Take the stairs to go down</span>"
+
 /obj/structure/loft_stairs
 	name = "loft stairs"
 	desc = "A flight of stairs up to the loft. Walk onto them the way they climb."
@@ -120,12 +207,14 @@
 /mob/living/human/var/tmp/loft_old_layer = null
 /mob/living/human/var/tmp/loft_moved_at = 0
 /mob/living/human/var/tmp/loft_warned_at = 0
+/mob/living/human/var/tmp/obj/effect/loft_tread/loft_tread = null
+/mob/living/human/var/tmp/obj/screen/loft_label/loft_label = null
 // Saved so a loft item stays up there over a save.
 /obj/item/var/loft_item = FALSE
 
 // A place on a loft is never saved: a restored person stands downstairs.
 /mob/living/human/persistence_runtime_var(key)
-	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_moved_at" || key == "loft_warned_at" || ..()
+	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_tread" || key == "loft_label" || ..()
 
 /// Returns the loft floor or wall on T, or null.
 /proc/loft_at(turf/T)
@@ -208,6 +297,8 @@
 	forceMove(dest)
 	step_x = 0
 	step_y = 0
+	if (loft_tread)
+		loft_tread.follow(dest, dx, dy, time)
 	if (!time || (!dx && !dy))
 		return
 	pixel_x = base_x + dx
@@ -217,6 +308,31 @@
 		client.pixel_x = dx
 		client.pixel_y = dy
 		animate(client, pixel_x = 0, pixel_y = 0, time = time)
+
+// For the room below, a shadow overhead; for this person, a label on screen.
+/// Shows the signs that this human is up on a loft, making them if needed.
+/mob/living/human/proc/loft_cues_show()
+	if (!loft_tread || QDELETED(loft_tread))
+		loft_tread = new(get_turf(src))
+		loft_tread.walker = src
+		GLOB.destroyed_event && GLOB.destroyed_event.register(src, loft_tread, /obj/effect/loft_tread/proc/walker_gone)
+	if (!loft_label)
+		loft_label = new
+	if (client)
+		client.screen |= loft_label
+
+/// Takes away the signs that this human is up on a loft.
+/mob/living/human/proc/loft_cues_clear()
+	if (loft_tread)
+		var/obj/effect/loft_tread/tread = loft_tread
+		loft_tread = null
+		if (!QDELETED(tread))
+			qdel(tread)
+	if (loft_label)
+		if (client)
+			client.screen -= loft_label
+		qdel(loft_label)
+		loft_label = null
 
 /// Refreshes sight and line of sight after this human changes storey.
 /mob/living/human/proc/loft_refresh_sight()
@@ -256,6 +372,8 @@
 	if (isnull(loft_old_layer))
 		loft_old_layer = layer
 	layer = LOFT_WALKER_LAYER
+	stop_looking_up(TRUE)
+	loft_cues_show()
 	// The room below watches them go up the stairs before they pass out of sight.
 	spawn (LOFT_STAIRS_GLIDE)
 		if (loft_floor)
@@ -276,6 +394,7 @@
 	layer = isnull(loft_old_layer) ? initial(layer) : loft_old_layer
 	loft_old_layer = null
 	invisibility = initial(invisibility)
+	loft_cues_clear()
 	if (dest && dest != loc)
 		loft_glide_to(dest, max(LOFT_STAIRS_GLIDE, movement_delay()))
 	loft_refresh_sight()
@@ -302,6 +421,8 @@
 	if (L)
 		loft_floor = L
 		loft_glide_to(dest, max(1, movement_delay()))
+		// Heard in the room below as well as up here.
+		playsound(dest, "woodfootsteps", 30, TRUE)
 		return TRUE
 	if (world.time >= loft_warned_at + 20)
 		loft_warned_at = world.time
@@ -312,6 +433,8 @@
 /// Keeps this human's loft state right, dropping them to the room below if the loft went.
 /mob/living/human/proc/loft_check()
 	if (!loft_floor)
+		if (loft_tread || loft_label)
+			loft_cues_clear()
 		if (invisibility == LOFT_INVISIBILITY)
 			invisibility = initial(invisibility)
 			layer = isnull(loft_old_layer) ? initial(layer) : loft_old_layer
@@ -327,6 +450,11 @@
 		layer = LOFT_WALKER_LAYER
 	if (see_invisible < LOFT_INVISIBILITY)
 		update_sight()
+	// A lost shadow or a client that came back gets its signs again.
+	if (!loft_tread || QDELETED(loft_tread) || !loft_label || (client && !(loft_label in client.screen)))
+		loft_cues_show()
+	if (loft_tread.loc != loc)
+		loft_tread.follow(loc)
 
 // Walking onto loft stairs the way they climb takes you up, just after the
 // step that brought you there finishes. Called from turf/Entered.
@@ -396,7 +524,7 @@
 		return
 	var/removed = 0
 	for (var/atom/movable/A in range(8, origin))
-		if (istype(A, /obj/structure/loft) || istype(A, /obj/structure/loft_stairs) || istype(A, /obj/effect/loft_shade))
+		if (istype(A, /obj/structure/loft) || istype(A, /obj/structure/loft_stairs) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_tread))
 			qdel(A)
 			removed++
 	if (removed)
@@ -431,5 +559,8 @@
 #undef LOFT_ITEM_LAYER
 #undef LOFT_WALKER_LAYER
 #undef LOFT_SHADE_LAYER
+#undef LOFT_TREAD_LAYER
+#undef LOFT_TREAD_ALPHA
+#undef LOFT_TREAD_STEP_ALPHA
 #undef LOFT_STAIRS_GLIDE
 #undef LOFT_REPEAT_DELAY

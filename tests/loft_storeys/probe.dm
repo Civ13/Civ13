@@ -93,6 +93,16 @@ var/loft_storeys_probe_checks = 0
 	ann.update_sight()
 	loft_storeys_probe_assert(ann.see_invisible >= L.invisibility, "sight_survives_update")
 
+	// The room below gets a sign that someone is overhead; Ann gets a label.
+	var/obj/effect/loft_tread/tread = ann.loft_tread
+	loft_storeys_probe_assert(istype(tread) && tread.loc == ann.loc && tread.walker == ann, "shadow_overhead_made")
+	loft_storeys_probe_assert(tread.invisibility <= bob.see_invisible, "shadow_seen_from_the_room_below")
+	loft_storeys_probe_assert(!tread.mouse_opacity && !tread.should_save && !tread.density, "shadow_unclickable_unsaved")
+	loft_storeys_probe_assert(!findtext(tread.name, "Ann") && !findtext(tread.desc, "Ann") && !tread.overlays.len && !tread.vis_contents.len, "shadow_names_nobody")
+	loft_storeys_probe_assert(tread.layer > bob.layer && tread.layer < L.layer && tread.layer < 10.1, "shadow_over_the_room_under_the_boards_and_roof")
+	loft_storeys_probe_assert(istype(ann.loft_label) && !ann.loft_label.mouse_opacity && !ann.loft_label.should_save && findtext(ann.loft_label.maptext, "On the loft"), "loft_label_made")
+	loft_storeys_probe_assert(ann.persistence_runtime_var("loft_tread") && ann.persistence_runtime_var("loft_label"), "cues_not_saved_with_the_person")
+
 	// Reach and melee between storeys: Bob stands under the loft.
 	loft_storeys_probe_assert(loft_reach_blocked(ann, bob) && loft_reach_blocked(bob, ann), "no_reach_between_storeys")
 	loft_storeys_probe_assert(tree_melee_blocked(ann, bob) && tree_melee_blocked(bob, ann), "no_melee_between_storeys")
@@ -102,7 +112,9 @@ var/loft_storeys_probe_checks = 0
 
 	// Walking the loft: across, into the wall, off the edge.
 	loft_storeys_probe_assert(ann.loft_step(EAST) && ann.loc == locate(11, 11, 1) && ann.loft_floor == loft_at(ann.loc), "walk_across")
+	loft_storeys_probe_assert(ann.loft_tread == tread && tread.loc == ann.loc, "shadow_follows_the_walker")
 	loft_storeys_probe_assert(ann.loft_step(NORTH) && ann.loc == locate(11, 12, 1), "walk_north")
+	loft_storeys_probe_assert(tread.loc == locate(11, 12, 1), "shadow_follows_again")
 	loft_storeys_probe_assert(!ann.loft_step(EAST) && ann.loc == locate(11, 12, 1), "wall_blocks")
 	loft_storeys_probe_assert(ann.loft_step(NORTH) && ann.loc == locate(11, 13, 1), "walk_north_again")
 	loft_storeys_probe_assert(!ann.loft_step(NORTH) && ann.loc == locate(11, 13, 1) && ann.loft_floor, "edge_stops")
@@ -113,6 +125,12 @@ var/loft_storeys_probe_checks = 0
 	loft_storeys_probe_assert(!loft_reach_blocked(ann, cy) && !tree_melee_blocked(ann, cy), "same_storey_reach")
 	loft_storeys_probe_assert(ann.loft_step(WEST) && ann.loft_step(SOUTH) && ann.loc == locate(10, 12, 1), "back_to_the_middle")
 	loft_storeys_probe_assert(!cy.loft_step(NORTH) && cy.loc == locate(10, 11, 1), "people_block_on_the_loft")
+	var/obj/effect/loft_tread/cy_tread = cy.loft_tread
+	loft_storeys_probe_assert(cy_tread && cy_tread != tread && cy_tread.loc == cy.loc && tread.loc == ann.loc, "one_shadow_each")
+	// A shadow lost or left behind is put right on the next tick.
+	tread.loc = locate(20, 20, 1)
+	ann.loft_check()
+	loft_storeys_probe_assert(tread.loc == ann.loc, "stray_shadow_brought_back")
 	loft_storeys_probe_assert(bob.loc == locate(10, 12, 1) && !bob.loft_floor, "room_below_unaffected")
 
 	// Put something down up there.
@@ -128,6 +146,7 @@ var/loft_storeys_probe_checks = 0
 	// Down the stairs from the top step.
 	loft_storeys_probe_assert(cy.loft_step(SOUTH) && cy.loc == locate(10, 10, 1) && !cy.loft_floor, "down_the_stairs")
 	loft_storeys_probe_assert(cy.invisibility == initial(cy.invisibility) && cy.layer < L.layer, "back_on_the_ground")
+	loft_storeys_probe_assert(!cy.loft_tread && !cy.loft_label && QDELETED(cy_tread), "cues_gone_down_the_stairs")
 	cy.update_sight()
 	loft_storeys_probe_assert(cy.see_invisible < L.invisibility, "loft_hidden_again")
 
@@ -135,6 +154,12 @@ var/loft_storeys_probe_checks = 0
 	qdel(loft_at(locate(10, 12, 1)))
 	ann.loft_check()
 	loft_storeys_probe_assert(!ann.loft_floor && ann.loc == locate(10, 12, 1) && !ann.invisibility, "falls_when_the_floor_goes")
+	loft_storeys_probe_assert(!ann.loft_tread && !ann.loft_label && QDELETED(tread), "cues_gone_when_the_floor_goes")
+	var/shadows_left = 0
+	for (var/obj/effect/loft_tread/stray in world)
+		if (!QDELETED(stray))
+			shadows_left++
+	loft_storeys_probe_assert(!shadows_left, "no_shadow_left_behind")
 
 	// A person moved off the loft some other way stops being up there.
 	var/mob/living/human/loft_storeys_probe/di = loft_storeys_probe_actor(10, 10, "Di")
@@ -142,6 +167,16 @@ var/loft_storeys_probe_checks = 0
 	di.forceMove(locate(20, 20, 1))
 	di.loft_check()
 	loft_storeys_probe_assert(!di.loft_floor && !di.invisibility, "moved_off_quietly")
+	loft_storeys_probe_assert(!di.loft_tread && !di.loft_label, "cues_gone_when_moved_off")
+
+	// A person deleted while up there takes their shadow with them.
+	di.forceMove(locate(10, 10, 1))
+	di.loft_moved_at = 0
+	loft_storeys_probe_assert(di.loft_climb(S), "climbs_again")
+	var/obj/effect/loft_tread/di_tread = di.loft_tread
+	loft_storeys_probe_assert(di_tread && !QDELETED(di_tread), "shadow_before_delete")
+	qdel(di)
+	loft_storeys_probe_assert(QDELETED(di_tread), "shadow_gone_with_a_deleted_person")
 
 	// Stairs with no loft at the top.
 	var/obj/structure/loft_stairs/nowhere = new(locate(20, 5, 1))
