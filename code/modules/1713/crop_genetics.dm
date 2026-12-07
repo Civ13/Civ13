@@ -596,8 +596,7 @@
 	if (crop_pollen_same(pollen, P) && (pollen.len < 9 || pollen[9] == P.gene_flags))
 		to_chat(user, SPAN_WARNING("That is the same strain. Brush a crop of another strain to make a cross."))
 		return FALSE
-	// Cleaning and reloading can replace the pollen without moving the brush.
-	var/list/batch = pollen
+	var/list/batch = pollen // A refill replaces the batch even if the brush stays in hand.
 	if (!do_after(user, 20, P) || QDELETED(src) || QDELETED(P) || pollen != batch || !P.crop_flowering())
 		return FALSE
 	P.pollen = batch
@@ -627,9 +626,8 @@
 		to_chat(user, SPAN_NOTICE(line))
 	return TRUE
 
-// ---- hardiness 4+: one more season -----------------------------------------------
+// ---- hardiness 4+: one more temperate season next to the crop's own ---------------
 
-// Adds the first season next to the crop's own that it lacks. Temperate seasons only.
 /// Applies the hardiness trait so the plant survives winter. Returns FALSE if the trait is too weak.
 /obj/structure/farming/plant/proc/crop_hardy_seasons()
 	if (gene_hardiness < CROP_HARDY_SEASON || !islist(seasons))
