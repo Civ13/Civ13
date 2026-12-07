@@ -326,13 +326,19 @@ var/global/list/smart_hubs = list()
 	if (!speech_captions)
 		speech_captions = list()
 	speech_captions += shown
-	spawn(50)
-		for (var/image/I in shown)
-			if (I.target)
-				animate(I, alpha = 0, time = 10)
-		sleep(10)
-		for (var/image/I in shown)
-			clear_caption(I)
+	addtimer(CALLBACK(src, PROC_REF(fade_captions), shown), 50)
+
+/// Fades the reply captions in shown, then takes them away.
+/obj/structure/smart_hub/proc/fade_captions(list/shown)
+	for (var/image/I in shown)
+		if (I.target)
+			animate(I, alpha = 0, time = 10)
+	addtimer(CALLBACK(src, PROC_REF(clear_captions), shown), 10)
+
+/// Takes every caption in shown off its client's screen.
+/obj/structure/smart_hub/proc/clear_captions(list/shown)
+	for (var/image/I in shown)
+		clear_caption(I)
 
 /// Takes a reply caption image off its client's screen and forgets it.
 /obj/structure/smart_hub/proc/clear_caption(image/I)
