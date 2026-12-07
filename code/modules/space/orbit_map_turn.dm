@@ -1178,53 +1178,86 @@
 	var/choice = player_input(src, "[orbit_map_turn ? orbit_map_turn.report() : "The map turn is off."]", "Orbit map turn (prototype)", null, "anything", choices, TRUE)
 	if (!choice)
 		return
-	if (choice == "Off")
+	var/command = orbit_map_turn_choice_command(choice)
+	if (choice == "Test heading")
+		var/heading = player_input(src, "Pretend to ride a pod at this heading (degrees clockwise from north). The map is drawn turned the other way.", "Orbit map turn (prototype)", 30, "num", null, TRUE)
+		if (isnull(heading))
+			return
+		command = "heading [heading]"
+	orbit_map_turn_run(command)
+
+/// Returns the typed command (orbit_map_turn_run()) that a choice of the debug verb's list stands for.
+/proc/orbit_map_turn_choice_command(choice)
+	var/static/list/commands = null
+	if (!commands)
+		commands = list("Follow the pod I am clamped to" = "follow", "Test heading" = "heading 30", "Clicks: auto" = "clicks auto", "Clicks: client" = "clicks client", "Clicks: server" = "clicks server", "Turn about: the pod (camera on its tile)" = "about tile", "Turn about: the pod (camera follows offsets)" = "about eye", "Turn about: the pod (camera scrolls turned planes)" = "about scroll", "Turn about: the middle of the view" = "about middle", "Grow the view while turned: on/off" = "grow", "Upright pod: image" = "pod image", "Upright pod: image with its own offsets" = "pod offset", "Upright pod: off" = "pod off", "Upright rider: on/off" = "rider", "Say what each click did: on/off" = "tell", "Report click counts" = "report", "Report the map pane" = "pane", "Off" = "off")
+	return commands[choice]
+
+// The same switch with no dialogs, for the command line (".orbit-map-turn heading 30"), an observer, a
+// macro, or the operator API (call_proc orbit_map_turn_run on the client).
+/client/proc/orbit_map_turn_command(command as text)
+	set category = "Debug"
+	set name = "orbit-map-turn"
+	set desc = "Map turn prototype without dialogs: on, off, follow, heading N, clicks auto|client|server, about tile|eye|scroll|middle, grow, pod image|offset|off, rider, tell, report, pane."
+	if (!check_rights(R_DEBUG))
+		return
+	orbit_map_turn_run(command)
+
+/// Carries out a map turn command (see orbit_map_turn_command()) for this client, tells them the outcome, and returns it.
+/client/proc/orbit_map_turn_run(command)
+	if (!orbit_world())
+		to_chat(src, "<span class='warning'>The map only turns on an orbit world.</span>")
+		return "not an orbit world"
+	var/list/words = splittext(lowertext(trim("[command]")), " ")
+	var/word = words.len ? words[1] : ""
+	var/arg = words.len > 1 ? words[2] : ""
+	if (word == "" || word == "help")
+		. = "Commands: on, off, follow, heading N, clicks auto|client|server, about tile|eye|scroll|middle, grow, pod image|offset|off, rider, tell, report, pane. [orbit_map_turn ? orbit_map_turn.report() : "The map turn is off."]"
+		to_chat(src, "<span class='notice'>[.]</span>")
+		return
+	if (word == "off")
+		. = orbit_map_turn ? orbit_map_turn.report() : "The map turn was already off."
 		if (orbit_map_turn)
-			to_chat(src, "<span class='notice'>[orbit_map_turn.report()]</span>")
 			qdel(orbit_map_turn)
 			orbit_map_turn = null
+		to_chat(src, "<span class='notice'>[.]</span>")
 		orbit_sky_update(orbit_sunlit(), 0)
 		// Once the zoom is let go and the pane refitted: how the pane stands, for the report.
 		orbit_map_turn_tell_pane(15)
 		return
+	var/list/known = list("on", "follow", "heading", "clicks", "about", "grow", "pod", "rider", "tell", "report", "pane")
+	if (!(word in known))
+		. = "Unknown map turn command \"[command]\". Type orbit-map-turn help."
+		to_chat(src, "<span class='warning'>[.]</span>")
+		return
 	if (!orbit_map_turn)
 		orbit_map_turn = new /datum/orbit_map_turn(src)
-	switch (choice)
-		if ("Follow the pod I am clamped to")
+	switch (word)
+		if ("follow")
 			orbit_map_turn.test_heading = null
-		if ("Test heading")
-			var/heading = player_input(src, "Pretend to ride a pod at this heading (degrees clockwise from north). The map is drawn turned the other way.", "Orbit map turn (prototype)", 30, "num", null, TRUE)
-			if (!isnull(heading))
+		if ("heading")
+			var/heading = text2num(arg)
+			if (isnum(heading))
 				orbit_map_turn.test_heading = orbit_heading_normal(heading)
-		if ("Clicks: auto")
-			orbit_map_turn.clicks = "auto"
-		if ("Clicks: client")
-			orbit_map_turn.clicks = "client"
-		if ("Clicks: server")
-			orbit_map_turn.clicks = "server"
-		if ("Turn about: the pod (camera on its tile)")
-			orbit_map_turn.centre = "tile"
-		if ("Turn about: the pod (camera follows offsets)")
-			orbit_map_turn.centre = "eye"
-		if ("Turn about: the pod (camera scrolls turned planes)")
-			orbit_map_turn.centre = "scroll"
-		if ("Turn about: the middle of the view")
-			orbit_map_turn.centre = "middle"
-		if ("Grow the view while turned: on/off")
+		if ("clicks")
+			if (arg in list("auto", "client", "server"))
+				orbit_map_turn.clicks = arg
+		if ("about")
+			if (arg in list("tile", "eye", "scroll", "middle"))
+				orbit_map_turn.centre = arg
+		if ("grow")
 			orbit_map_turn.grow = !orbit_map_turn.grow
-		if ("Upright pod: image")
-			orbit_map_turn.pod_mode = "image"
-		if ("Upright pod: image with its own offsets")
-			orbit_map_turn.pod_mode = "offset"
-		if ("Upright pod: off")
-			orbit_map_turn.pod_mode = "off"
-		if ("Upright rider: on/off")
+		if ("pod")
+			if (arg in list("image", "offset", "off"))
+				orbit_map_turn.pod_mode = arg
+		if ("rider")
 			orbit_map_turn.rider_mode = !orbit_map_turn.rider_mode
-		if ("Say what each click did: on/off")
+		if ("tell")
 			orbit_map_turn.tell = !orbit_map_turn.tell
-		if ("Report the map pane")
+		if ("pane")
 			orbit_map_turn.tell_pane()
-	to_chat(src, "<span class='notice'>Map turn on[isnull(orbit_map_turn.test_heading) ? ", following the pod you are clamped to" : ", test heading [orbit_map_turn.test_heading]"]. [orbit_map_turn.report()]</span>")
+	. = "Map turn on[isnull(orbit_map_turn.test_heading) ? ", following the pod you are clamped to" : ", test heading [orbit_map_turn.test_heading]"]. [orbit_map_turn.report()]"
+	to_chat(src, "<span class='notice'>[.]</span>")
 	orbit_sky_update(orbit_sunlit(), 0)
 
 #undef ORBIT_MAP_TURN_TILE

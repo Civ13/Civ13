@@ -2800,6 +2800,7 @@ var/global/orbit_failures = 0
 /proc/orbit_map_turn_checks()
 	orbit_check("the map turns against a pod's heading, the short way", "[orbit_map_turn_angle(list("mode" = "pod", "heading" = 30))]|[orbit_map_turn_angle(list("mode" = "pod", "heading" = 200))]|[orbit_map_turn_angle(list("mode" = "pod", "heading" = 180))]|[orbit_map_turn_angle(list("mode" = "pod", "heading" = -30))]|[orbit_map_turn_angle(list("mode" = "pod", "heading" = 0))]", "-30|160|180|30|0")
 	orbit_check("aboard a station and in open space the map stays square", "[orbit_map_turn_angle(list("mode" = "station", "heading" = 18))]|[orbit_map_turn_angle(list("mode" = "eva", "heading" = 0))]|[orbit_map_turn_angle(null)]", "0|0|0")
+	orbit_check("every choice of the debug verb has a typed command", "[orbit_map_turn_choice_command("Off")]|[orbit_map_turn_choice_command("Turn about: the pod (camera follows offsets)")]|[orbit_map_turn_choice_command("Upright pod: image with its own offsets")]|[orbit_map_turn_choice_command("Report the map pane")]|[isnull(orbit_map_turn_choice_command("Nonsense")) ? 1 : 0]", "off|about eye|pod offset|pane|1")
 	orbit_check("the map's plane turns the same way as the stars", orbit_sky_matrix_text(orbit_map_turn_matrix(orbit_map_turn_angle(list("mode" = "pod", "heading" = 90)))), orbit_sky_matrix_text(orbit_sky_stars_matrix(90, 1)))
 
 	// A 21x15 view is 672 by 480 px; the eye's tile is the 11th across and the 8th up.
