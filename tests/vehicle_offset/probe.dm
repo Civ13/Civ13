@@ -394,6 +394,30 @@ var/list/vehicle_offset_probe_receipt = list()
 	vehicle_offset_probe_receipt["bike_px_in_20_ticks"] = pedalled
 	cycle.stopmovementloop()
 	vehicle_offset_probe_assert(!cycle.moving && cycle.offset_mover, "bike_brakes")
+	// Steering freely at an angle, it pedals across rows and columns alike.
+	var/obj/structure/vehicle/bicycle/slant = new(locate(30, 14, 1))
+	var/mob/living/human/vehicle_offset_probe_rider/slanter = new(locate(30, 14, 1))
+	vehicle_offset_probe_seat(slant, slanter)
+	slant.steer_any_driver = TRUE
+	slant.steer_heading = 45
+	slant.steer_draw()
+	slant.moving = TRUE
+	slant.movement_processes = 1
+	var/slant_x = slant.x
+	var/slant_y = slant.y
+	var/slant_ticks = 0
+	for (var/i = 1 to 60)
+		if (!slant.moving)
+			break
+		slant_ticks++
+		slant.movementloop()
+		if (slant.pedal_timer)
+			deltimer(slant.pedal_timer)
+			slant.pedal_timer = null
+	vehicle_offset_probe_assert(slant.moving && slant.x >= slant_x + 2 && slant.y >= slant_y + 2, "bike_pedals_at_an_angle ([slant.x - slant_x],[slant.y - slant_y],[slant.moving],[slant_ticks],[slant.loc.type],[slant.steer_angle()],[slant.dir])")
+	slant.stopmovementloop()
+	qdel(slant)
+	qdel(slanter)
 
 	// A raft paddles by pixels while the key is held, then drifts to a stop.
 	for (var/rx = 2 to 20)
