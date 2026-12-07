@@ -347,7 +347,6 @@
       "code/modules/magic/magic_wands_parts.dm": 2,
       "code/modules/materials/material_sheets.dm": 5,
       "code/modules/multiz/area_teleporter.dm": 5,
-      "code/modules/multiz/loft_storeys.dm": 1,
       "code/modules/multiz/open_space.dm": 5,
       "code/modules/multiz/structures.dm": 2,
       "code/modules/nano/_nanoui.dm": 1,

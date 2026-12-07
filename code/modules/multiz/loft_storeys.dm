@@ -548,13 +548,16 @@
 	stop_looking_up(TRUE)
 	loft_cues_show()
 	// The room below watches them go up the stairs before they pass out of sight.
-	spawn (LOFT_STAIRS_GLIDE)
-		if (loft_floor)
-			invisibility = LOFT_INVISIBILITY
+	addtimer(CALLBACK(src, PROC_REF(loft_hide_from_below)), LOFT_STAIRS_GLIDE)
 	loft_glide_to(get_turf(L), max(LOFT_STAIRS_GLIDE, movement_delay()))
 	loft_refresh_sight()
 	to_chat(src, SPAN_NOTICE("You go up to the loft."))
 	return TRUE
+
+/// Hides this human from the room below once they are up on the loft.
+/mob/living/human/proc/loft_hide_from_below()
+	if (loft_floor)
+		invisibility = LOFT_INVISIBILITY
 
 // Down off the loft to dest (the stairs), or onto this tile when dest is null.
 // how: "stairs", "fall" or "moved" (said nothing: moved off by other means).
