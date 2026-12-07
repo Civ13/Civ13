@@ -75,9 +75,11 @@
 	var/tmp/last_process = 0
 	var/tmp/busy = FALSE
 	var/tmp/warned_low = FALSE
+	// The last sonar ping: echo tiles by direction (0 for open water).
+	var/tmp/list/last_sonar = null
 
 /obj/structure/submersible/persistence_runtime_var(key)
-	return (key in list("pilot", "cabin_air", "next_move", "last_process", "busy", "warned_low")) || ..(key)
+	return (key in list("pilot", "cabin_air", "next_move", "last_process", "busy", "warned_low", "last_sonar")) || ..(key)
 
 /obj/structure/submersible/New()
 	..()
@@ -371,15 +373,19 @@
 		to_chat(user, SPAN_WARNING(why))
 		return FALSE
 	busy = TRUE
-	crew_message(SPAN_NOTICE("The ballast floods and \the [src] slips under."))
+	crew_message(SPAN_NOTICE("The ballast starts to flood."))
 	sleep(SUBMERSIBLE_DIVE_TIME)
 	busy = FALSE
 	why = dive_refusal()
 	if (why)
 		to_chat(user, SPAN_WARNING(why))
 		return FALSE
-	forceMove(free_dive_target(loc))
+	var/turf/down = free_dive_target(loc)
+	if (!down || !forceMove(down) || loc != down)
+		to_chat(user, SPAN_WARNING("The dive was interrupted. Try again."))
+		return FALSE
 	update_icon()
+	crew_message(SPAN_NOTICE("\The [src] slips under."))
 	return TRUE
 
 // The open sea straight above, or null.
@@ -405,15 +411,18 @@
 		to_chat(user, SPAN_WARNING("Something is overhead, or the sea above is not open."))
 		return FALSE
 	busy = TRUE
-	crew_message(SPAN_NOTICE("Air hisses into the ballast and \the [src] rises."))
+	crew_message(SPAN_NOTICE("Air hisses into the ballast."))
 	sleep(SUBMERSIBLE_DIVE_TIME)
 	busy = FALSE
 	var/turf/up = surface_turf()
 	if (!up)
 		to_chat(user, SPAN_WARNING("Something moved overhead."))
 		return FALSE
-	forceMove(up)
+	if (!forceMove(up) || loc != up)
+		to_chat(user, SPAN_WARNING("The ascent was interrupted. Try again."))
+		return FALSE
 	update_icon()
+	crew_message(SPAN_NOTICE("\The [src] reaches the surface."))
 	return TRUE
 
 // ---- Docking bays ----
@@ -468,9 +477,10 @@
 /obj/structure/submersible/proc/undock(turf/out = null)
 	if (!docked)
 		return FALSE
+	var/obj/structure/habitat_core/moon_pool/pool = docked
 	if (!out)
-		out = docked.submersible_launch_site()
-	if (!out)
+		out = istype(pool) ? pool.find_dive_exit(depth_rating()) : docked.submersible_launch_site()
+	if (!out || (istype(pool) && sea_zone_of(out) > depth_rating()))
 		return FALSE
 	var/obj/bay = docked
 	docked = null
@@ -511,8 +521,10 @@
 		return FALSE
 	sea_noise(loc, SUBMERSIBLE_SONAR_RANGE)
 	crew_message(SPAN_NOTICE("<b>PING.</b> [sea_zone_name(sea_zone_of(loc))]."))
+	last_sonar = list()
 	for (var/d in cardinal)
 		var/run = sonar_clear_run(loc, d, SUBMERSIBLE_SONAR_RANGE)
+		last_sonar[dir2text(d)] = run >= SUBMERSIBLE_SONAR_RANGE ? 0 : run + 1
 		crew_message(SPAN_NOTICE("[dir2text(d)]: [run >= SUBMERSIBLE_SONAR_RANGE ? "open water" : "rock at [run + 1] tiles"]."))
 	return TRUE
 
@@ -591,8 +603,9 @@
 	if (!crew_verb_ok(usr) || usr != pilot)
 		return
 	if (docked)
+		var/in_moon_pool = istype(docked, /obj/structure/habitat_core/moon_pool)
 		if (!undock())
-			to_chat(usr, SPAN_WARNING("There is no clear water outside the bay to launch into."))
+			to_chat(usr, SPAN_WARNING(in_moon_pool ? "There is no clear water outside the moon pool within this hull's depth rating." : "There is no clear water outside the bay to launch into."))
 		return
 	var/obj/bay = bay_near()
 	if (!bay)
@@ -615,6 +628,39 @@
 		return
 	var/datum/habitat_ledger/L = cabin()
 	to_chat(usr, SPAN_NOTICE("Battery [round(battery * 100 / SUBMERSIBLE_BATTERY_MAX)]%. Hull [round(health * 100 / hull_max)]%, rated for [sea_zone_name(depth_rating())]. Oxygen flask [round(oxygen_flask * 100 / SUBMERSIBLE_FLASK)]%. Cabin air [L.breathable() ? "good" : "foul"].[submerged() ? " Depth: [sea_zone_name(sea_zone_of(loc))]." : ""]"))
+
+// ---- Gauges for the DIVE display (submersible_mfd.dm) ----
+
+/// Returns the submersible's DIVE display reading as a list.
+/obj/structure/submersible/proc/dive_gauges()
+	var/datum/habitat_ledger/L = cabin()
+	var/zone = submerged() ? sea_zone_of(loc) : 0
+	var/obj/bay = submerged() ? bay_near() : null
+	var/list/crew_names = list()
+	for (var/mob/living/M in crew())
+		crew_names += list(list("name" = "[M.name]", "pilot" = M == pilot, "awake" = !M.stat))
+	return list(
+		"state" = docked ? "docked" : (submerged() ? "submerged" : "surface"),
+		"busy" = busy,
+		"docked_in" = docked ? "[docked.name]" : null,
+		"bay_near" = bay ? "[bay.name]" : null,
+		"zone" = zone ? sea_zone_name(zone) : null,
+		"rating" = sea_zone_name(depth_rating()),
+		"too_deep" = zone > depth_rating(),
+		"hull" = round(health / hull_max, 0.01),
+		"battery" = round(battery / SUBMERSIBLE_BATTERY_MAX, 0.01),
+		"lamps" = lamps_lit(),
+		"flask" = round(oxygen_flask / SUBMERSIBLE_FLASK, 0.01),
+		"oxygen" = round(L.oxygen, 0.1),
+		"oxygen_fresh" = SUBMERSIBLE_CABIN_O2,
+		"co2" = round(L.co2, 0.1),
+		"cabin_temp" = round(L.temperature, 0.1),
+		"breathable" = L.breathable(),
+		"crew" = crew_names,
+		"seats" = SUBMERSIBLE_SEATS,
+		"sonar" = last_sonar,
+		"sonar_range" = SUBMERSIBLE_SONAR_RANGE,
+		"dive_refusal" = submerged() ? null : dive_refusal())
 
 // ---- The charger ----
 

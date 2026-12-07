@@ -86,6 +86,17 @@ var/tk_runtime_error = FALSE
 	var/obj/item/weapon/reagent_containers/glass/bucket/B = new(locate(5, 3, 1))
 	B.reagents.add_reagent("water", 50)
 	var/mob/living/human/tk_fixture/U = new(locate(5, 4, 1))
+	var/obj/item/weapon/reagent_containers/glass/small_pot/pot = new(U)
+	pot.reagents.add_reagent("water", 15)
+	U.r_hand = pot
+	pot.attack_self(U)
+	WC.attackby(pot, U)
+	tk_check(!pot.is_open_container() && pot.reagents.get_reagent_amount("water") == 15 && WC.water == 0 && WC.icon_state == "water_clock_empty" && !(WC in processing_objects), "a closed water pot neither spends water nor starts the clock")
+	if (!WC.water)
+		pot.attack_self(U)
+		WC.attackby(pot, U)
+		tk_check(pot.is_open_container() && !pot.reagents.get_reagent_amount("water") && WC.water == 15, "opening the same pot lets it fill the clock")
+	WC.water = 0
 	WC.attackby(B, U)
 	tk_check(WC.water == 50 && WC.icon_state == "water_clock" && (WC in processing_objects), "filling sets it running")
 	tk_check(findtext(WC.reading(), "half past"), "a running water clock reads the half hour")
@@ -103,6 +114,22 @@ var/tk_runtime_error = FALSE
 	tk_check(HG.icon_state == "hourglass_running", "an old turn's timer doesn't stop a new one")
 	HG.run_out(1)
 	tk_check(HG.icon_state == "hourglass", "the sand runs out")
+	HG.icon_state = "hourglass_running"
+	HG.running_until = world.time + 600
+	HG.turns = 1
+	var/savefile/hourglass_state = new("hourglass.sav")
+	hourglass_state["/format_version"] << 2
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = 1
+	var/hourglass_ref = map_storage.BuildVarDirectory(hourglass_state, HG, 1)
+	hourglass_state.Flush()
+	hourglass_state = null
+	hourglass_state = new("hourglass.sav")
+	qdel(HG)
+	map_storage.clear_bookkeeping()
+	var/obj/item/hourglass/loaded_glass = map_storage.Load_Entry(hourglass_state, hourglass_ref, starting_loc = locate(6, 2, 1))
+	loaded_glass?.after_load()
+	tk_check(loaded_glass && !loaded_glass.running_until && !loaded_glass.turns && loaded_glass.icon_state == "hourglass", "a saved hourglass restores stopped and looks stopped")
 
 	// Tower clock tolls the hour on the bell, heard far off.
 	var/obj/structure/tower_clock/TC = new(locate(10, 6, 1))

@@ -74,6 +74,8 @@ var/fl_runtime_error = FALSE
 	var/turf/T = locate(3, 3, 1)
 	var/mob/living/human/fl_fixture/U = new(locate(3, 4, 1))
 
+	fl_lidded_fuel_checks(T, U)
+
 	// A torch: ten minutes from a whole piece, twenty at most, and only what it needs.
 	var/obj/item/flashlight/torch/torch = new(T)
 	fl_check(torch.fuel == 600 && torch.max_fuel == 1200, "a new torch burns ten minutes and holds twenty")
@@ -187,3 +189,52 @@ var/fl_runtime_error = FALSE
 	hen.has_fat = FALSE
 	fl_check(hen.harvest_fat_pieces(3) == 0, "an animal without fat gives none")
 	hen.loc = null
+
+/proc/fl_lidded_fuel_checks(turf/T, mob/living/human/U)
+	var/obj/item/weapon/reagent_containers/glass/grease_horn/horn = new(T)
+	var/obj/item/flashlight/torch/torch = new(T)
+	torch.fuel = 0
+	horn.reagents.add_reagent("fat_oil", 5)
+	horn.attack_self(U)
+	fl_check(!horn.is_open_container(), "using the grease horn in hand replaces its stopper")
+	torch.attackby(horn, U)
+	fl_check(torch.fuel == 0 && horn.reagents.get_reagent_amount("fat_oil") == 5, "a stoppered horn cannot refill a torch or lose its oil")
+	horn.reagents.clear_reagents()
+	horn.reagents.add_reagent("fat_oil", 5)
+	torch.fuel = 0
+	horn.attack_self(U)
+	torch.attackby(horn, U)
+	fl_check(horn.is_open_container() && torch.fuel == 600 && !horn.reagents.get_reagent_amount("fat_oil"), "taking off the stopper lets the same oil refill the torch")
+
+	basic_crafting_recipes |= "/obj/item/flashlight/torch"
+	var/turf/work = locate(2, 2, 1)
+	var/obj/item/weapon/material/handle/handle = new(work)
+	horn.reagents.add_reagent("fat_oil", 5)
+	horn.attack_self(U)
+	handle.attackby(horn, U)
+	fl_check(!QDELETED(handle) && !(locate(/obj/item/flashlight/torch) in work) && horn.reagents.get_reagent_amount("fat_oil") == 5, "a sealed horn cannot soak a new handle")
+	if (QDELETED(handle))
+		var/obj/item/flashlight/torch/premature = locate() in work
+		qdel(premature)
+		handle = new(work)
+	horn.reagents.clear_reagents()
+	horn.reagents.add_reagent("fat_oil", 5)
+	horn.attack_self(U)
+	handle.attackby(horn, U)
+	var/obj/item/flashlight/torch/made = locate() in work
+	fl_check(QDELETED(handle) && made && made.fuel == 600 && !horn.reagents.get_reagent_amount("fat_oil"), "an open horn still soaks a new torch normally")
+	qdel(made)
+	qdel(torch)
+
+	var/obj/item/weapon/reagent_containers/glass/barrel/jerrycan/gasoline/can = new(T)
+	var/obj/item/weapon/flame/lighter/lighter = new(T)
+	lighter.fuel = 0
+	var/original = can.reagents.get_reagent_amount("gasoline")
+	lighter.attackby(can, U)
+	fl_check(!can.is_open_container() && lighter.fuel == 0 && can.reagents.get_reagent_amount("gasoline") == original, "a capped fuel can cannot refill a lighter")
+	can.reagents.clear_reagents()
+	can.reagents.add_reagent("gasoline", original)
+	lighter.fuel = 0
+	can.attack_self(U)
+	lighter.attackby(can, U)
+	fl_check(can.is_open_container() && lighter.fuel == lighter.max_fuel && can.reagents.get_reagent_amount("gasoline") == original - lighter.max_fuel / 60, "uncapping restores the lighter's ordinary fuel transfer")

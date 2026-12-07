@@ -203,7 +203,9 @@
 /obj/structure/converter/retting_trough/attackby(obj/item/M, mob/user)
 	if (station_water_pour(M, user))
 		return
-	if (!filled && (istype(M, input) || istype(M, input1)) && M.amount >= inputamount && crafting_recipe_allowed(user, "[output]") && !station_take_water(user))
+	if (!filled && (istype(M, input) || istype(M, input1)) && M.amount >= inputamount && crafting_recipe_allowed(user, "[output]"))
+		if (!persistence_admission_blocked() && station_take_water(user))
+			load_retting_batch(M, user)
 		return
 	return ..()
 

@@ -9,7 +9,7 @@
 
 /proc/vc_render_icon(X, inherited_color)
 	var/f = X:icon
-	var/s = X:icon_state
+	var/s = X:icon_state ? X:icon_state : "" // a generated icon has one "" state
 	if (!f || !(s in icon_states(f)))
 		return null
 	var/icon/I = null

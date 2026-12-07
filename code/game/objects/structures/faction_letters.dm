@@ -19,6 +19,10 @@
 	var/list/board_letters = null // letters waiting or on the way: one list per letter
 	var/board_letter_serial = 0
 
+// Saved deadlines need wall-clock time, not time since DreamDaemon started.
+/obj/structure/noticeboard/proc/letters_clock()
+	return world.realtime
+
 /// Deciseconds a letter takes to arrive in the current era.
 /proc/faction_letter_delay()
 	var/era = current_era()
@@ -54,7 +58,7 @@
 /obj/structure/noticeboard/proc/letters_current()
 	if (!islist(board_letters))
 		return list()
-	var/now = world.realtime
+	var/now = letters_clock()
 	for (var/list/L in board_letters.Copy())
 		if (!islist(L) || !isnum(L["due"]) || (L["due"] <= now && now - L["due"] > FACTION_LETTER_KEEP))
 			board_letters -= list(L)
@@ -85,7 +89,7 @@
 		return "The board holds as many letters as it can. Some must be collected first."
 	var/waiting = 0
 	var/sent = 0
-	var/now = world.realtime
+	var/now = letters_clock()
 	for (var/list/L in letters)
 		if (L["to"] == matches[1])
 			waiting++
@@ -116,13 +120,24 @@
 		"from" = sender.persistence_owner_ckey,
 		"from_name" = copytext(sender.real_name, 1, 81),
 		"text" = faction_letter_clean(text),
-		"sent" = world.realtime,
-		"due" = world.realtime + delay,
+		"sent" = letters_clock(),
+		"due" = letters_clock() + delay,
+		"notice" = "pending",
 	)
 	LAZYINITLIST(board_letters)
 	board_letters += list(letter)
-	addtimer(CALLBACK(src, PROC_REF(letters_arrived), board_letter_serial), delay)
+	addtimer(CALLBACK(src, PROC_REF(letters_arrived), board_letter_serial), delay, TIMER_UNIQUE | TIMER_NO_HASH_WAIT)
 	return letter
+
+// Restore pending timers from their original deadlines. Legacy letters that
+// were already due may have notified before the save; do not replay them.
+/obj/structure/noticeboard/proc/letters_rearm()
+	var/now = letters_clock()
+	for (var/list/L in letters_current())
+		if (!isnum(L["id"]) || L["notice"] == "handled" || (L["notice"] != "pending" && L["due"] <= now))
+			continue
+		L["notice"] = "pending"
+		addtimer(CALLBACK(src, PROC_REF(letters_arrived), L["id"]), max(1, L["due"] - now), TIMER_UNIQUE | TIMER_NO_HASH_WAIT)
 
 /// Timer: tells the addressee that letter id has arrived.
 /obj/structure/noticeboard/proc/letters_arrived(id)
@@ -131,6 +146,12 @@
 	for (var/list/L in letters_current())
 		if (L["id"] != id)
 			continue
+		if (L["notice"] == "handled")
+			return
+		if (L["due"] > letters_clock() || persistence_admission_blocked())
+			addtimer(CALLBACK(src, PROC_REF(letters_arrived), id), max(10, L["due"] - letters_clock()), TIMER_UNIQUE | TIMER_NO_HASH_WAIT)
+			return
+		L["notice"] = "handled"
 		var/text = "A letter from [L["from_name"]] waits for [L["to_name"]] at the [work_order_faction] board."
 		for (var/mob/living/human/H in human_mob_list)
 			if (H.persistence_owner_ckey == L["to"] && H.client)
@@ -142,7 +163,7 @@
 /// Returns the letters that have arrived for owner key, oldest first.
 /obj/structure/noticeboard/proc/letters_for(owner)
 	var/list/found = list()
-	var/now = world.realtime
+	var/now = letters_clock()
 	for (var/list/L in letters_current())
 		if (L["to"] == owner && L["due"] <= now)
 			found += list(L)
@@ -151,7 +172,7 @@
 /// Returns how many letters from owner key are still on the way.
 /obj/structure/noticeboard/proc/letters_on_the_way(owner)
 	var/count = 0
-	var/now = world.realtime
+	var/now = letters_clock()
 	for (var/list/L in letters_current())
 		if (L["from"] == owner && L["due"] > now)
 			count++

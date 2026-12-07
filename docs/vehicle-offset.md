@@ -77,10 +77,13 @@ running bikes, rafts, dugouts and outrigger canoes turn to any heading, using
 the heading helpers of the orbit pods (`orbit_heading_normal`,
 `orbit_heading_delta`, `orbit_heading_side` in `space/orbit_drift.dm`).
 
-- The held movement keys name the way to go (two keys give a diagonal). The
-  vehicle swings towards it at `free_steer_rate` degrees per second and rolls
-  along its heading, so turning at speed carves an arc. A raft paddles while
-  any key is held.
+- Tank-style keys, from the driver's seat: left and right (A/D) turn it
+  anticlockwise and clockwise at `free_steer_rate` degrees per second while
+  held (`steer_turn_way()`), and it rolls along its heading, so turning at
+  speed carves an arc. Forward and back (W/S) never turn it; they are the
+  throttle and brake (`free_steer_throttle()`): a motorcycle or forklift works
+  its handlebars (use, then secondary action), a bicycle starts or brakes the
+  pedalling, and a raft or canoe paddles while forward is held.
 - `steer_heading` (saved, whole degrees clockwise from north; null means square
   on `dir`). The vehicle and its driver face the nearest side, and the sprite
   is turned by the rest (at most 45 degrees either way); two-wheelers, drawn

@@ -317,7 +317,14 @@ var/global/list/region_edge_bikes
 	var/datum/carriage_glide_lease/lease = claim_ride_glides(m_dir, interval)
 	// Native Move honors borders, doors, covers, mobs and turf collision.
 	// Do not use legacy forceMove to drive through them or inflict engine damage.
-	if (!Move(target, m_dir) || loc != target)
+	// The rider rides along at the bicycle's pixel offset: steering at an angle
+	// it can reach over the next row or column, and must not block its own bicycle.
+	var/rider_dense = H.density
+	H.density = FALSE
+	var/moved = Move(target, m_dir)
+	if (!QDELETED(H))
+		H.density = rider_dense
+	if (!moved || loc != target)
 		lease.release()
 		to_chat(H, SPAN_WARNING("Something is in the way. You stop pedaling."))
 		return FALSE

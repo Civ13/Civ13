@@ -151,6 +151,10 @@
 /datum/hull_ledger/proc/bay_capacity(b)
 	return capacity() * bay_size[b] / max(1, tiles)
 
+/// Returns TRUE when compartment b is flooded.
+/datum/hull_ledger/proc/bay_flooded(b)
+	return bay_water[b] >= bay_capacity(b) * HULL_BAY_FLOODED
+
 // The water where T is: its compartment's, or the whole bilge's.
 /// Returns the amount of water in the compartment at T, or the total if the hull is undivided.
 /datum/hull_ledger/proc/water_at(turf/T)
