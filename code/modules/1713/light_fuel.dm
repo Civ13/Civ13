@@ -49,7 +49,7 @@
 // or null when C holds nothing the light can burn.
 /// Takes accepted fuel from container C up to room and returns what was taken, or null.
 /proc/light_fuel_from_container(obj/item/weapon/reagent_containers/C, list/accepted, room)
-	if (!istype(C) || !C.reagents || !accepted || room <= 0)
+	if (!istype(C) || !C.reagents || !accepted || room <= 0 || light_fuel_lid_on(C))
 		return null
 	for (var/datum/reagent/R in C.reagents.reagent_list)
 		var/per_unit = accepted[R.id]
@@ -149,7 +149,7 @@
 		return 0
 	var/list/result = light_fuel_from_container(C, refuel_reagents, max_fuel - max(0, fuel))
 	if (!result)
-		to_chat(user, "<span class='warning'>\The [src] burns [refuel_hint()]; \the [C] has none.</span>")
+		to_chat(user, SPAN_WARNING(light_fuel_lid_on(C) ? "Take the lid off \the [C] first." : "\The [src] burns [refuel_hint()]; \the [C] has none."))
 		return 0
 	fuel = min(max_fuel, max(0, fuel) + result[1])
 	if (istype(C, /obj/item/weapon/reagent_containers/food/snacks/animalfat))
@@ -238,6 +238,9 @@
 			lamp.update_icon()
 		return TRUE
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents && !istype(W, /obj/item/weapon/reagent_containers/food/snacks))
+		if (light_fuel_lid_on(W))
+			to_chat(user, SPAN_WARNING("Take the lid off \the [W] first."))
+			return TRUE
 		var/reagent_id
 		var/units_needed = 0
 		for (var/id in accepted)
@@ -399,7 +402,7 @@
 			return TRUE
 		var/list/result = light_fuel_from_container(W, refuel_reagents, max_fuel - max(0, fuel))
 		if (!result)
-			to_chat(user, "<span class='warning'>\The [src] takes [light_fuel_names(refuel_reagents)]; \the [W] has none.</span>")
+			to_chat(user, SPAN_WARNING(light_fuel_lid_on(W) ? "Take the lid off \the [W] first." : "\The [src] takes [light_fuel_names(refuel_reagents)]; \the [W] has none."))
 			return TRUE
 		fuel = min(max_fuel, max(0, fuel) + result[1])
 		to_chat(user, "<span class='notice'>You refill \the [src] with [lowertext(result[2])].</span>")
@@ -446,6 +449,11 @@
 		set_light(0)
 		visible_message("\The [src]'s flashlight flickers off as its battery dies.")
 		return PROCESS_KILL
+
+// Glass vessels have a lid that players can open or close. Solid fat and
+// other non-glass sources still follow their existing fuel rules.
+/proc/light_fuel_lid_on(obj/item/weapon/reagent_containers/C)
+	return istype(C, /obj/item/weapon/reagent_containers/glass) && !C.is_open_container()
 
 #undef TORCH_NEW_FUEL
 #undef FAT_LAMP_BURN_RATIO
