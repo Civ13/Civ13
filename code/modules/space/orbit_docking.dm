@@ -64,6 +64,8 @@ var/global/list/orbit_docking_ports = list()
 	// a docked crew (nobody from the station comes into their capsule).
 	var/barred_inside = FALSE
 	var/barred_outside = FALSE
+	// A spacecraft is latched hatch to hatch on it (spacecraft_docking.dm).
+	var/latched = FALSE
 
 /obj/structure/docking_port/New()
 	..()
@@ -160,6 +162,8 @@ var/global/list/orbit_docking_ports = list()
 			options += "Leave a parcel"
 		if (length(parcels(party)))
 			options += "Collect parcels"
+	if (is_owner && hard_docked())
+		options += "Release the docked ship"
 	if (is_owner)
 		options += list("Who may dock", "Add a guest party", "Remove a guest party")
 	options += "Cancel"
@@ -173,6 +177,12 @@ var/global/list/orbit_docking_ports = list()
 			set_bar(user, findtext(choice, "inside") ? "inside" : "outside", findtext(choice, "Unbar") != 1)
 		if ("Ferry to another station")
 			ferry_prompt(user)
+		if ("Release the docked ship")
+			if (party_train_party_of(user) != owner())
+				return
+			var/why = release(user) // spacecraft_docking.dm
+			if (why)
+				to_chat(user, SPAN_WARNING("[capitalize(why)]."))
 		if ("Force a docking")
 			ferry_prompt(user, TRUE)
 		if ("Leave a parcel")
@@ -278,7 +288,9 @@ var/global/list/orbit_docking_ports = list()
 /// Returns a list of text lines describing the port's berth and bars.
 /obj/structure/docking_port/proc/berth_text()
 	. = list()
-	if (!outward())
+	if (hard_docked()) // spacecraft_docking.dm
+		. += "A ship is hard docked at it."
+	else if (!outward())
 		. += "It has no berth: fit it on an airlock's outer hatch for rockets to dock."
 	else if (docked_capsule())
 		. += "A capsule is docked at its berth."
@@ -299,7 +311,8 @@ var/global/list/orbit_docking_ports = list()
 // else null (on the hatch itself, or not beside it).
 /// Returns which side of the port user stands on (inside or outside), or null.
 /obj/structure/docking_port/proc/bar_side(mob/user)
-	var/d = outward()
+	// With a ship's hull against the hatch the way out is still known (docking_view.dm).
+	var/d = outward() || docking_view_port_way(src)
 	var/turf/T = get_turf(user)
 	if (!d || !T || T == loc || get_dist(T, loc) != 1 || T.z != z)
 		return null
@@ -323,7 +336,7 @@ var/global/list/orbit_docking_ports = list()
 /obj/structure/docking_port/CanPass(atom/movable/mover, turf/target, height = 0, air_group = 0)
 	if (air_group || !ismob(mover) || (!barred_inside && !barred_outside))
 		return ..()
-	var/d = outward()
+	var/d = outward() || docking_view_port_way(src)
 	if (!d || !isturf(target))
 		return ..()
 	if (barred_inside && target == get_step(loc, d))
