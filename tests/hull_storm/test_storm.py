@@ -137,7 +137,7 @@ class Storm(unittest.TestCase):
 
     def test_only_accepted_recent_helm_commands_assign_a_pilot(self):
         tiller = (ROOT / 'code/modules/naval/built_hull.dm').read_text()
-        helm = body('/obj/structure/hull_tiller/attack_hand(', tiller)
+        helm = body('/obj/structure/hull_tiller/proc/helm_choice(', tiller)
         self.assertEqual(helm.count('note_storm_pilot(H)'), 2)
         self.assertLess(helm.index('if (!craft.order_turn(heading))'), helm.index('note_storm_pilot(H)'))
         self.assertIn('if (choice in list("Full ahead", "Half ahead", "Slow ahead", "Weigh anchor"))'
