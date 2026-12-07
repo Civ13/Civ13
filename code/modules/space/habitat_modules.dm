@@ -218,7 +218,7 @@ var/global/list/habitat_cores = list()
 			continue
 		var/obj/structure/simple_door/habitat_hatch/H = locate() in T
 		if (H && !QDELETED(H))
-			if (!H.is_open() || neighbour_through(T) || habitat_hatch_on_capsule(T, src) || habitat_hatch_docked_hull(T, src))
+			if (!H.is_open() || neighbour_through(T) || habitat_hatch_on_capsule(T, src) || habitat_hatch_docked_hull(T, src) || spacecraft_collar_core(T, src))
 				continue
 		.++
 
@@ -242,6 +242,9 @@ var/global/list/habitat_cores = list()
 		if (!H || QDELETED(H) || !H.is_open())
 			continue
 		var/obj/structure/habitat_core/N = neighbour_through(T)
+		// A ship latched to a port here, with her own hatch open too (spacecraft_docking.dm).
+		if (!N && spacecraft_collar_open(T, src))
+			N = spacecraft_collar_core(T, src)
 		if (N)
 			found += N
 	return found

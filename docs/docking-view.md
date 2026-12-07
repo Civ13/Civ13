@@ -73,6 +73,28 @@ thing still wrong, the drift and any warning. Sprites:
 `tests/sprites/create_orbit_panel_hud.py`; the dial, turn buttons and range
 window are the tank panel's.
 
+## Hard docking a ship
+
+`code/modules/space/spacecraft_docking.dm`. A spacecraft lying with an outer
+hatch on the tile outside a docking port's hatch, facing it (every lamp of her
+docking view lit), can latch on:
+
+- **Hard dock** from her helm's orders or the HARD DOCK button in her docking
+  view. She must be at rest, the port must welcome her party, and the station
+  must be steady enough to take ships.
+- While latched the two hatches are a sealed collar: neither is a breach when
+  open, and with both open the two modules share their air. Crews walk across
+  without suits or the ferry. The port's bars still stop anyone crossing.
+- A latched ship cannot fire her thrusters or leave for the lanes.
+- **Undock** from the same order or button, or the station's owners pick
+  "Release the docked ship" at the port. Both hatches of the collar must be
+  shut first.
+
+The latch is saved on the port (`latched`). If the hatch against it is gone,
+the latch is open again.
+
 ## Tests
+
+`tests/orbit_world/spacecraft_docking_probe.dm` covers hard docking.
 
 `tests/orbit_world/docking_view_probe.dm` (see `tests/orbit_world/README.md`). `tests/orbit_world/orbit_panel_probe.dm` covers the panel.
