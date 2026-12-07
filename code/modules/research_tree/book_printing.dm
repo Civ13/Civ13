@@ -1,7 +1,7 @@
 // ============================================================
 // Research Tree - printing whole books (Persistence redesign, Val 2026-11-10)
 // ------------------------------------------------------------
-// A printing press copies an ordinary book whole: its written pages, its
+// A printing press copies an ordinary book whole: its pages and drawings,
 // title and author, and every finished research chapter. The copy is
 // printed into a blank book loaded as the press's copy, and each chapter
 // uses one sheet of printing paper (paper or parchment) loaded into the
@@ -104,7 +104,7 @@
 		return "Both documents must be ordinary books."
 	if (!stock.monk_copy_blank())
 		return "The copy must be a blank book. Use Unload Printing Press to recover the books."
-	if (!original.dat && !length(original.page_list()) && !length(original.research_chapter_list()))
+	if (!original.dat && !length(original.page_list()) && !length(original.drawings) && !length(original.research_chapter_list()))
 		return "There is nothing written in [original] to print. Use Unload Printing Press to recover the books."
 	var/needed = length(original.research_chapter_list())
 	if (printing_sheets < needed)
@@ -168,6 +168,7 @@
 	var/list/pages = original.page_list()
 	printed.written_pages = pages.Copy()
 	printed.rebuild_dat()
+	drawing_set_list(printed, drawings_copy(original.drawings))
 	for (var/node_id in chapters)
 		printed.add_research_chapter(node_id)
 	printed.copy_cipher_from(original)
