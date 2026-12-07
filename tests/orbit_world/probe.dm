@@ -2734,7 +2734,7 @@ var/global/orbit_failures = 0
 	orbit_check("a shifted camera shifts the tile", orbit_map_turn_tile_text(336, 240, "21x15", 0, 32, -32), "1,-1,16,16")
 
 	// The grown view: a square that covers the view's diagonal at any turn, the same number of tiles added on both sides.
-	orbit_check("the view grows to a square of its diagonal", "[orbit_map_turn_view("21x15")]|[orbit_map_turn_view("15x15")]|[orbit_map_turn_view(7)]|[orbit_map_turn_view("20x15")]", "27x27|23x23|23x23|26x27")
+	orbit_check("the view grows to a square of its diagonal", "[orbit_map_turn_view("21x15")]|[orbit_map_turn_view("15x15")]|[orbit_map_turn_view(7)]|[orbit_map_turn_view("20x15")]", "29x29|25x25|25x25|28x29")
 	orbit_check("a view that is already wide is not grown", "[isnull(orbit_map_turn_view("31x25")) ? 1 : 0]|[isnull(orbit_map_turn_view("25x19")) ? 1 : 0]", "1|0")
 	orbit_check("a view is known again however it is written", "[orbit_map_turn_same_view(7, "15x15") ? 1 : 0]|[orbit_map_turn_same_view("27x27", 13) ? 1 : 0]|[orbit_map_turn_same_view("21x15", "27x27") ? 1 : 0]|[orbit_map_turn_same_view("21x15", null) ? 1 : 0]", "1|1|0|0")
 	var/list/pad = orbit_map_turn_pad("21x15", "27x27")
@@ -2751,6 +2751,20 @@ var/global/orbit_failures = 0
 			if (!orbit_map_turn_sent(there[1], there[2], "27x27"))
 				uncovered++
 	orbit_check("grown: every edge of what the player sees is covered at every turn", uncovered, 0)
+	// The same about a pod left where it is drawn, which carries the map twice as far off the middle: what the spare tiles are for.
+	var/list/left_pad = orbit_map_turn_pad("21x15", orbit_map_turn_view("21x15"))
+	var/uncovered_left = 0
+	var/uncovered_tight = 0
+	for (var/turn in 0 to 359 step 3)
+		for (var/list/off in list(list(15, 15), list(-16, 15), list(15, -16), list(-16, -16)))
+			for (var/list/point in list(list(1, 1), list(672, 1), list(1, 480), list(672, 480), list(336, 1), list(1, 240)))
+				var/list/there = orbit_map_turn_tile(left_pad[1] + point[1], left_pad[2] + point[2], "29x29", turn, 0, 0, off[1], off[2], off[1], off[2])
+				if (!orbit_map_turn_sent(there[1], there[2], "29x29"))
+					uncovered_left++
+				there = orbit_map_turn_tile(96 + point[1], 192 + point[2], "27x27", turn, 0, 0, off[1], off[2], off[1], off[2])
+				if (!orbit_map_turn_sent(there[1], there[2], "27x27"))
+					uncovered_tight++
+	orbit_check("grown: about a pod left where it is drawn every edge is covered, which a tile to spare did not do", "[left_pad[1]]|[left_pad[2]]|[uncovered_left]|[uncovered_tight > 0 ? 1 : 0]", "128|224|0|1")
 	orbit_check("grown: every tile is found again from where it is drawn", "[orbit_map_turn_round_trip(0, "27x27")]|[orbit_map_turn_round_trip(45, "27x27")]|[orbit_map_turn_round_trip(200, "27x27")]|[orbit_map_turn_round_trip(-30, "23x23")]", "0|0|0|0")
 	orbit_check("the map control's zoom is read from the size the map is drawn at", "[orbit_map_turn_zoom("21x15", "1400x960", "1344x960")]|[orbit_map_turn_zoom("21x15", "1000x960", null)]|[orbit_map_turn_zoom("21x15", "1344x960", "1500x960")]|[orbit_map_turn_zoom("21x15", null, null)]", "2|[1000 / 672]|2|0")
 
@@ -2766,6 +2780,14 @@ var/global/orbit_failures = 0
 	orbit_check("the turn brings the pod's drawn place to the middle", "[orbit_map_turn_drawn_text(orbit_map_turn_matrix(-90, 10, -6), 10, -6)]|[orbit_map_turn_drawn_text(orbit_map_turn_matrix(-90, 10, -6), 10, 26)]|[orbit_map_turn_drawn_text(orbit_map_turn_matrix(40, 10, -6, 3, 4), 10, -6)]", "0,0|-32,0|3,4")
 	orbit_check("a square map is not shifted, a turned one wholly", "[orbit_map_turn_blend(0)]|[orbit_map_turn_blend(-6)]|[orbit_map_turn_blend(15)]|[orbit_map_turn_blend(170)]", "0|0.4|1|1")
 	orbit_check("the middle of the screen is the pod", "[orbit_map_turn_tile_text(336, 240, "21x15", 90, 0, 0, 10, -6)]|[orbit_map_turn_tile_text(336, 240, "21x15", 0, 0, 0, 32, 0)]", "0,0,26,11|1,0,16,16")
+	// Left where it is drawn: the pod's own place is under the same screen point at every turn, and nothing fades in.
+	var/list/kept = list()
+	for (var/turn in list(0, 90, 200, -45))
+		var/list/there = orbit_map_turn_tile(336 + 40, 240 - 6, "21x15", turn, 0, 0, 40, -6, 40, -6)
+		kept += "[there[1]],[there[2]]"
+	orbit_check("a pod left where it is drawn stays under the same screen point", jointext(kept, "|"), "1,0|1,0|1,0|1,0")
+	orbit_check("a turn that leaves the pod in place is not faded in, one that moves it is", "[orbit_map_turn_share(-6, 10, -5, 10, -5)]|[orbit_map_turn_share(0, 10, -5, 10, -5)]|[orbit_map_turn_share(-6, 10, -5, 0, 0)]", "1|1|0.4")
+	orbit_check("the rider sees the pod upright once the map carries its whole turn", "[orbit_map_turn_shows_upright(-40, -40, 40) ? 1 : 0]|[orbit_map_turn_shows_upright(0, 0, 0) ? 1 : 0]|[orbit_map_turn_shows_upright(-40, -20, 40) ? 1 : 0]|[orbit_map_turn_shows_upright(0, 0, 40) ? 1 : 0]|[orbit_map_turn_shows_upright(180, 180, 180) ? 1 : 0]", "1|1|0|0|1")
 	orbit_check("about a pod off its tile every tile is still found again", "[orbit_map_turn_round_trip(60, "21x15", 15, -16)]|[orbit_map_turn_round_trip(200, "27x27", -16, 9)]", "0|0")
 
 	// Which picture a click was resolved on, and where it is sent.
@@ -2845,6 +2867,38 @@ var/global/orbit_failures = 0
 	ridden.orbit_drift_drawn()
 	orbit_map_turn_follow(H, TRUE)
 	orbit_check("a pod with no rider, and a rider with no client, turn nobody's map", "[ridden.orbit_heading]|[isnull(H.client) ? 1 : 0]", "40|1")
+	// The pod as its rider sees it: an image in place of the sprite, on a plane nothing turns, that ignores the pod's own turn.
+	T.show_pod(ridden)
+	var/image/upright = T.pod_image
+	orbit_check("the rider's pod is an image over the pod in place of its sprite", "[upright.loc == ridden ? 1 : 0]|[upright.override]|[upright.icon_state]|[upright.layer]|[upright.pixel_x],[upright.pixel_y]", "1|1|module_pod|[ridden.layer]|0,0")
+	orbit_check("it takes no turn: not the pod's, and its plane has no master", "[(upright.appearance_flags & RESET_TRANSFORM) ? 1 : 0]|[orbit_sky_matrix_text(upright.transform)]|[orbit_sky_matrix_text(ridden.transform) == orbit_sky_matrix_text(matrix()) ? 1 : 0]|[upright.plane]|[(upright.plane in orbit_map_turn_planes()) ? 1 : 0]|[upright.plane < HUD_PLANE && upright.plane > PARALLAX_PLANE && upright.plane < FLOOR_PLANE ? 1 : 0]", "1|1,0,0,0,1,0|0|[ORBIT_POD_UPRIGHT_PLANE]|0|1")
+	ridden.firing_until = world.time + 6
+	ridden.update_icon()
+	T.show_pod(ridden)
+	orbit_check("it shows the thrusters firing, and is the same image", "[upright.icon_state]|[T.pod_image == upright ? 1 : 0]", "module_pod_firing|1")
+	T.pod_mode = "offset"
+	T.show_pod(ridden)
+	orbit_check("asked to, the image carries the pod's pixel offsets itself", "[upright.pixel_x],[upright.pixel_y]|[T.pod_image == upright ? 1 : 0]", "[ridden.pixel_x],[ridden.pixel_y]|1")
+	T.pod_mode = "image"
+	T.show_pod(ridden)
+	orbit_check("and by default leaves them to the pod", "[upright.pixel_x],[upright.pixel_y]", "0,0")
+	T.show_pod(null)
+	orbit_check("let go, the image is gone and the pod is its own sprite again", "[isnull(T.pod_image) ? 1 : 0]|[isnull(upright.loc) ? 1 : 0]", "1|1")
+	// The view is kept for a whole ride, square to the map or not.
+	var/datum/orbit_map_turn/still = new(null)
+	var/list/keeps = list(still.wants_view())
+	still.hold = TRUE
+	keeps += still.wants_view()
+	still.grow = FALSE
+	keeps += still.wants_view()
+	still.grow = TRUE
+	still.hold = FALSE
+	still.angle = 90
+	keeps += still.wants_view()
+	still.angle = 0
+	orbit_check("the view stays grown for a whole ride, even square, and while the map is turned", jointext(keeps, "|"), "0|1|0|1")
+	orbit_check("with no client no turn waits for a view", "[still.view_pending() ? 1 : 0]", "0")
+	qdel(still)
 	qdel(ridden)
 	orbit_check("with no client nothing asks for a test heading", "[isnull(orbit_map_turn_test_heading(H)) ? 1 : 0]|[isnull(H.client) ? 1 : 0]", "1|1")
 	qdel(T)

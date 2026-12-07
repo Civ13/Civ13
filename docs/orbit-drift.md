@@ -223,24 +223,70 @@ nothing is saved and there is no preference.
   same tick. Only clamping on, letting go and the test heading turn over
   time, as the sky does. Every other client's sky still follows once a
   second.
-- **About the pod**: the matrix is `orbit_map_turn_matrix(angle, pivot)`: the
-  pod's drawn place is brought to the middle of the view and the map turned
-  about it. Where the client draws the pod is the open question (see below),
-  so the verb has four readings, "Turn about": `tile` (default: the camera
-  stands on the middle of the rider's tile, so the pod is its drift offset
-  `step_x`/`step_y` from the middle), `eye` (the camera follows the rider's
+- **The pod, upright**: in a real client that was not enough. The pod was
+  seen tilted for the length of every turn and square again after it, in
+  every "Turn about" reading. The server sets the pod's transform and the
+  masters' in the same tick with no animation on either, but they go to the
+  client by different routes (an appearance on the map, an `animate()` on a
+  screen object), and nothing makes it draw both in one frame. A pod that
+  turns does so by a step every tick, so one of the two running a frame
+  behind the other shows as a steady tilt of one step for as long as the
+  turn lasts and none once it stops, which is what was seen; that is the
+  likely cause, not a proven one. So the rider is no longer shown the turned
+  sprite: while their map carries the pod's whole turn and no turn over time
+  is in hand (`orbit_map_turn_shows_upright()`), `show_pod()` gives their
+  client an image over the pod that replaces its sprite (`override`),
+  ignores the pod's own transform (`RESET_TRANSFORM`) and is drawn on
+  `ORBIT_POD_UPRIGHT_PLANE`, which has no master and so never turns. The pod
+  is then upright in every frame whatever arrives when, and only the world
+  turns. A turn over time (clamping on) is still drawn with the pod's own
+  sprite, which is on the turning plane and turns with it; letting go takes
+  the image away while the map still stands at the pod's heading, so the
+  sprite takes over where the image stood. Everybody else sees the pod as
+  before. A click on the image is a click on the pod and is never remapped.
+  The plane is under floors and the game plane: the rider stands on the pod
+  as before, but a loose thing floating under the pod is drawn over it.
+  The rider's own sprite is on the game plane and still turns with the
+  world, as it did before. The verb's "Upright pod" choices are `image`
+  (default), `image with its own offsets` (the image carries the pod's
+  `pixel_x`/`pixel_y` itself, for a client that does not add the pod's) and
+  `off` (the pod's own turned sprite, to compare).
+- **About the pod**: the matrix is `orbit_map_turn_matrix(angle, pivot,
+  back)`: the map is turned about the pod's drawn place, which is left
+  `back` from the middle. Where the client draws the pod is the open
+  question (see below), so the verb has four readings, "Turn about": `tile`
+  (default: the camera stands on the middle of the rider's tile, so the pod
+  is its drift offset `step_x`/`step_y` from the middle, and it is left
+  there, because that is where the upright image is drawn), `eye` (the camera follows the rider's
   offset inside each plane, as the BYOND reference says of `client.eye`, so
   the pod is in the middle already), `scroll` (the camera follows the
   offset, but scrolls the planes after their masters have turned them) and
-  `middle` (no pod: the middle of the view). The shift fades in over the
-  first 15 degrees (`orbit_map_turn_blend()`), so a square map is never
-  shifted off its tiles.
+  `middle` (no pod: the middle of the view). A turn that moves the pod
+  fades the shift in over the first 15 degrees (`orbit_map_turn_blend()`),
+  so a square map is never shifted off its tiles; one that leaves the pod in
+  place shifts nothing when square and is not faded
+  (`orbit_map_turn_share()`). With rider and pod on the same offset, as
+  they always are, `tile` and `scroll` now give the same matrix and differ
+  only in where a click is taken to land, and `eye` gives the same matrix
+  as `middle`.
 - **The corners**: a turned picture needs tiles past the view's rectangle.
-  While the map is turned `client.view` is grown to a square of the view's
-  diagonal plus a tile, each side as odd or even as the view's
-  (`orbit_map_turn_view()`: 21x15 becomes 27x27, 15x15 becomes 23x23), and
-  dropped back once the map is square. A view wider than 35 tiles is not
-  grown. Three things keep the picture and the HUD where they were:
+  For a whole ride (clamped to a pod, or with a test heading), at a square
+  heading or not, `client.view` is grown to a square of the view's diagonal
+  plus three tiles, each side as odd or even as the view's
+  (`orbit_map_turn_view()`: 21x15 becomes 29x29, 15x15 becomes 25x25), and
+  dropped back when the rider lets go and the map is square again
+  (`wants_view()`). It used to drop at every square angle, and each drop and
+  regrow moved the picture and the HUD. The three tiles: a pod is drawn up
+  to half a tile off the middle each way, and a map turned about it there is
+  carried up to twice that (46 px) off the middle; one spare tile left 19 px
+  a side. A view wider than 35 tiles is not grown.
+  View and zoom cannot be set in one step in BYOND: the view goes with the
+  map, the zoom is a skin setting sent by `winset()`. They go in an order
+  in which every frame between is the right size: the zoom is fixed and the
+  client has answered a `winget()` sent after it (same picture), then the
+  view is grown while the map is still square (same picture, more tiles),
+  and a tick later the first turn is drawn (`view_pending()`, `waited()`).
+  Three things keep the picture and the HUD where they were:
   - the map control's zoom is fixed, once, at the zoom it had stretched to
     (`winget` of `view-size`, `winset` of `zoom`): a map larger than the
     control is then cut off at the control's edges with its middle in the
@@ -294,6 +340,22 @@ nothing is saved and there is no preference.
   seen: while the view was grown the same border made the map 28x28, a tile
   more than the view on the east and north, so the cut-off picture stood
   half a tile off the middle.
+- **Seen in a recording of the same build, before the border fix**: the pod
+  tilted during every turn (see "The pod, upright"); in `tile` the picture
+  jumped at square headings (the view dropped and regrew; in the source only
+  heading 0 does that, 90, 180 and 270 keep a turned map, so if those jumped
+  too the cause is not found); `middle` showed one frame of a small picture
+  when first applied (taken to be the grown view drawn before the fixed zoom
+  was in place, hence the order above); `eye` and `scroll` left black areas.
+  The border (fixed since, in the sky) accounts for black along the top and
+  right in every reading, not for those two alone, and nothing in `eye` can
+  add to it: for a rider `eye` sends the very matrix `middle` does, so black
+  seen in one and not the other came from the state of the view at the time
+  and not from the reading. `scroll` turns the map about a point off the
+  middle and could by itself bare up to 26 px in a corner at some angles
+  with one spare tile, more with the picture half a tile off the middle as
+  the border left it; the three spare tiles now cover that. Neither
+  reading's matrix was changed.
 - **Not checked in a real client** (no Dream Seeker where this was written;
   the probe has no client):
   - that a map larger than its control at a fixed zoom is cut off evenly
@@ -302,7 +364,14 @@ nothing is saved and there is no preference.
     picture changes size or slides when the map starts to turn;
   - that the view, the moved HUD and the zoom reach the client together. A
     frame of HUD in the wrong place may show when the view grows or drops;
-  - which "Turn about" reading holds the pod in the middle;
+  - that the upright pod stands exactly where the pod's own sprite did. It
+    rests on an image attached to an atom being placed as an overlay is,
+    from the atom's own `pixel_x`/`pixel_y` (the image's are 0). If it is
+    drawn 64 px up and right of the rider, images do not take the atom's
+    offsets: choose "Upright pod: image with its own offsets";
+  - that the override hides the turned sprite and that the image is upright
+    through a whole turn;
+  - which "Turn about" reading keeps the map from sliding under the pod;
   - that the pointer's `screen-loc` counts from the corner of the grown view
     when part of it is cut off;
   - why the first recording showed the compass inside the turned picture.
@@ -321,7 +390,7 @@ nothing is saved and there is no preference.
   menu stretch setting flashes the picture small before the zoom is fixed
   again; a client that disconnects while the prototype is on keeps the fixed
   zoom in its saved skin (Icons > Stretch to fit puts it back). The view
-  takes 2.3 times the tiles (729 for 315) while turned.
+  takes 2.7 times the tiles (841 for 315) for the whole ride.
 - Probe: `orbit_map_turn_checks()` in `tests/orbit_world/probe.dm`.
 
 ## Plan

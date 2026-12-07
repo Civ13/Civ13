@@ -12,6 +12,25 @@
 // (orbit_sky.dm). The verb can also set a test heading, which stands in for a
 // pod's heading anywhere on the orbit world.
 //
+// The pod itself: its sprite is turned to its heading for everybody, and the
+// map turned back by the same angle should leave it upright. In Dream Seeker
+// it did not: the pod was seen tilted for the length of every turn and square
+// again after it. The server sets both in the same tick with no animation on
+// either, but they reach the client by different routes (an appearance on
+// the map, an animate() on a screen object) and nothing makes the client
+// draw them in the same frame. A turning pod turns by a step every tick, so
+// one of the two a frame behind shows as a steady tilt for as long as the
+// turn lasts and none after it. That is the likely cause, and it cannot be
+// settled without a client. So the rider is not shown the turned sprite at
+// all. While their map carries the
+// pod's turn they get an image over the pod, for their client only, that
+// stands in for its sprite (override), ignores the pod's own turn
+// (RESET_TRANSFORM) and is drawn on ORBIT_POD_UPRIGHT_PLANE, which no master
+// turns. Nothing has to arrive in step any more: the pod is upright in every
+// frame, and only the world turns. So that the world's pod and the upright
+// one are the same place, the map turns about the pod where it is drawn and
+// leaves it there.
+//
 // How it is drawn: every plane of the world scene is turned by the same
 // matrix on its plane master - the HUD's own masters where it has them, the
 // sky's vacuum mask for SPACE_PLANE, and masters made here for the planes
@@ -28,12 +47,20 @@
 // in the same tick. Only clamping on, letting go and the test heading turn
 // over time.
 //
-// The corners: a turned picture needs tiles past the view's rectangle. While
-// the map is turned client.view is grown to a square that covers the view's
-// diagonal (orbit_map_turn_view()), and dropped back when it is square again.
+// The corners: a turned picture needs tiles past the view's rectangle. For
+// as long as the owner rides a pod (or has a test heading), square to the map
+// or not, client.view is grown to a square that covers the view's diagonal
+// (orbit_map_turn_view()); it is dropped back when they let go and the map
+// is square again. It is not dropped at a square heading in between: each
+// change of view moved the picture and the HUD.
 // So that the picture stays the size it was, the map control's zoom is first
 // fixed at the zoom it stretched to (a larger map is then cut off at the
-// control's edges, the middle staying put), and every screen object anchored
+// control's edges, the middle staying put). BYOND cannot set the view and the
+// zoom in one step: the view goes with the map, the zoom is a skin setting
+// sent by winset(). So they go in an order in which every frame between is
+// the right size: the zoom is fixed and the client has answered that it is
+// (the picture does not change), then the view is grown (still square, so
+// still the same picture), and only then is the map turned. Every screen object anchored
 // to an edge of the view is moved in by the tiles added on that side
 // (orbit_map_turn_loc_shift()). client.view_shown holds the view the player
 // still sees, for code that lays the HUD out. All of this rests on the map
@@ -60,6 +87,11 @@
 #define ORBIT_MAP_TURN_BLEND 15    // Degrees of turn over which the pod is brought to the middle of the view.
 #define ORBIT_MAP_TURN_VIEW_MAX 35 // Tiles a side past which the view is not grown (a scope's view is already wide).
 #define ORBIT_MAP_TURN_SWEEP 2     // Deciseconds between looks for new screen objects while the view is grown.
+// Tiles the grown view has to spare past the view's diagonal. A pod is drawn up to half a tile off the middle each
+// way (23 px along the diagonal), and a map turned about it there is carried up to twice that off the middle: 46 px
+// a side, three tiles in all.
+#define ORBIT_MAP_TURN_SPARE 3
+#define ORBIT_MAP_TURN_SETTLE 1    // Deciseconds a grown view is given to reach the client before the map is first turned in it.
 
 /client/var/tmp/datum/orbit_map_turn/orbit_map_turn = null
 
@@ -100,6 +132,16 @@
 /proc/orbit_map_turn_blend(angle)
 	return min(1, abs(orbit_map_turn_fold(angle)) / ORBIT_MAP_TURN_BLEND)
 
+/// Returns the share of its pivot a map turned to angle is shifted by. A turn that leaves its pivot where it was shifts nothing at a square angle, so it is never blended; one that moves the pivot is, by orbit_map_turn_blend().
+/proc/orbit_map_turn_share(angle, at_x, at_y, to_x, to_y)
+	if (at_x == to_x && at_y == to_y)
+		return 1
+	return orbit_map_turn_blend(angle)
+
+/// Returns TRUE when a rider of a pod at heading, whose map is turned to angle and from degrees on the way there, is shown the pod upright: the map carries the pod's whole turn and no turn over time is in hand. A turn over time (clamping on) is drawn with the pod's own turned sprite, which is still on the turning plane and so turns with it.
+/proc/orbit_map_turn_shows_upright(angle, from, heading)
+	return angle == from && angle == orbit_map_turn_fold(-heading)
+
 /// Returns where pod P is drawn from the middle of the view of an eye on turf eye, as list(pixels east, pixels north). eye_x and eye_y are the eye's own offset from its tile where the camera follows it.
 /proc/orbit_map_turn_pod_offset(turf/eye, obj/structure/orbit_pod/P, eye_x = 0, eye_y = 0)
 	var/turf/T = istype(P) ? get_turf(P) : null
@@ -107,10 +149,10 @@
 		return list(0, 0)
 	return list((T.x - eye.x) * ORBIT_MAP_TURN_TILE + P.step_x - eye_x, (T.y - eye.y) * ORBIT_MAP_TURN_TILE + P.step_y - eye_y)
 
-/// Returns the view that covers view turned to any angle, as "WxH": a square of the view's diagonal and a tile to spare, each side as odd or even as the view's so the middle stays the middle. Null when that is past ORBIT_MAP_TURN_VIEW_MAX.
+/// Returns the view that covers view turned to any angle about a pod drawn anywhere on the middle tile, as "WxH": a square of the view's diagonal and ORBIT_MAP_TURN_SPARE tiles to spare, each side as odd or even as the view's so the middle stays the middle. Null when that is past ORBIT_MAP_TURN_VIEW_MAX.
 /proc/orbit_map_turn_view(view)
 	var/list/V = getviewsize(view)
-	var/need = sqrt(V[1] * V[1] + V[2] * V[2]) + 1
+	var/need = sqrt(V[1] * V[1] + V[2] * V[2]) + ORBIT_MAP_TURN_SPARE
 	var/list/out = list()
 	for (var/i in 1 to 2)
 		var/n = -round(-need)
@@ -216,14 +258,14 @@
 /proc/orbit_map_turn_planes()
 	return list(SPACE_PLANE, OPENSPACE_PLANE, OVER_OPENSPACE_PLANE, UNDERFLOOR_PLANE, FLOOR_PLANE, GAME_PLANE, ROOF_PLANE, LIGHTING_PLANE, LIGHTING_MASK_PLANE, CHAT_PLANE)
 
-/// Returns what lies under screen pixel (sx, sy) of a view whose map is drawn turned angle degrees clockwise about the point pivot pixels from its middle (orbit_map_turn_matrix()), as list(tiles east of the eye, tiles north of it, icon-x, icon-y). Pixels count from 1 at the lower left of view, which is the whole view the client is sent; cam is how far the camera stands from the eye's tile (the client's pixel_x and pixel_y, and the eye's own offset where the camera follows it).
-/proc/orbit_map_turn_tile(sx, sy, view, angle = 0, cam_x = 0, cam_y = 0, pivot_x = 0, pivot_y = 0)
+/// Returns what lies under screen pixel (sx, sy) of a view whose map is drawn turned angle degrees clockwise about the point pivot pixels from its middle, which is left back pixels from the middle (orbit_map_turn_matrix()), as list(tiles east of the eye, tiles north of it, icon-x, icon-y). Pixels count from 1 at the lower left of view, which is the whole view the client is sent; cam is how far the camera stands from the eye's tile (the client's pixel_x and pixel_y, and the eye's own offset where the camera follows it).
+/proc/orbit_map_turn_tile(sx, sy, view, angle = 0, cam_x = 0, cam_y = 0, pivot_x = 0, pivot_y = 0, back_x = 0, back_y = 0)
 	var/list/V = getviewsize(view)
 	var/w = V[1] * ORBIT_MAP_TURN_TILE
 	var/h = V[2] * ORBIT_MAP_TURN_TILE
-	// The middle of the pointed pixel, from the middle of the view.
-	var/px = sx - 0.5 - w / 2
-	var/py = sy - 0.5 - h / 2
+	// The middle of the pointed pixel, from where the turn left its pivot.
+	var/px = sx - 0.5 - w / 2 - back_x
+	var/py = sy - 0.5 - h / 2 - back_y
 	// The picture is the map turned clockwise, so the map point is the screen point turned back.
 	var/c = cos(angle)
 	var/s = sin(angle)
@@ -244,10 +286,10 @@
 	return dx >= -left && dx <= V[1] - left - 1 && dy >= -down && dy <= V[2] - down - 1
 
 /// Returns the turf under screen pixel (sx, sy) for an eye on turf eye, or null when that is no tile the client is sent.
-/proc/orbit_map_turn_turf(turf/eye, sx, sy, view, angle = 0, cam_x = 0, cam_y = 0, pivot_x = 0, pivot_y = 0)
+/proc/orbit_map_turn_turf(turf/eye, sx, sy, view, angle = 0, cam_x = 0, cam_y = 0, pivot_x = 0, pivot_y = 0, back_x = 0, back_y = 0)
 	if (!istype(eye))
 		return null
-	var/list/at = orbit_map_turn_tile(sx, sy, view, angle, cam_x, cam_y, pivot_x, pivot_y)
+	var/list/at = orbit_map_turn_tile(sx, sy, view, angle, cam_x, cam_y, pivot_x, pivot_y, back_x, back_y)
 	if (!orbit_map_turn_sent(at[1], at[2], view))
 		return null
 	return locate(eye.x + at[1], eye.y + at[2], eye.z)
@@ -295,9 +337,9 @@
 	return best
 
 /// Works one pointer event out for a viewer whose eye is on turf eye. Returns list("verdict", "seen", "flat", "target", "moved", "icon_x", "icon_y"): target is what to act on (null: nothing is drawn there) and moved says it is not the object the client reported.
-/proc/orbit_map_turn_resolve(mob/viewer, turf/eye, view, angle, clicks, cam_x, cam_y, atom/object, sx, sy, pivot_x = 0, pivot_y = 0)
-	var/list/at = orbit_map_turn_tile(sx, sy, view, angle, cam_x, cam_y, pivot_x, pivot_y)
-	var/turf/seen = orbit_map_turn_turf(eye, sx, sy, view, angle, cam_x, cam_y, pivot_x, pivot_y)
+/proc/orbit_map_turn_resolve(mob/viewer, turf/eye, view, angle, clicks, cam_x, cam_y, atom/object, sx, sy, pivot_x = 0, pivot_y = 0, back_x = 0, back_y = 0)
+	var/list/at = orbit_map_turn_tile(sx, sy, view, angle, cam_x, cam_y, pivot_x, pivot_y, back_x, back_y)
+	var/turf/seen = orbit_map_turn_turf(eye, sx, sy, view, angle, cam_x, cam_y, pivot_x, pivot_y, back_x, back_y)
 	var/turf/flat = orbit_map_turn_turf(eye, sx, sy, view, 0, cam_x, cam_y)
 	var/verdict = orbit_map_turn_verdict(object, seen, flat)
 	var/atom/target = object
@@ -312,7 +354,7 @@
 	var/clicks = "auto"      // "auto", "client" (never touch a click) or "server" (always remap).
 	// How the client is taken to draw the pod its rider is clamped to, which is the point the map turns about.
 	// The rider and the pod carry the same drift offset (step_x, step_y):
-	// "tile": the camera stands on the middle of the rider's tile, so the pod is drawn its offset from the middle;
+	// "tile": the camera stands on the middle of the rider's tile, so the pod is drawn its offset from the middle, and is left there;
 	// "eye": the camera follows the rider's offset inside each plane, so the pod is drawn in the middle already;
 	// "scroll": the camera follows the rider's offset, but scrolls the planes after their masters have turned them;
 	// "middle": the map turns about the middle of the view whatever the pod does.
@@ -342,6 +384,16 @@
 	var/list/hud_shifts = list() // A moved screen_loc -> the one it stands for.
 	var/list/hud_moved = list()  // The screen objects that were moved.
 	var/sweep_timer = null
+	var/hold = FALSE         // The owner rides a pod (or has a test heading): the view stays grown at every heading.
+	var/grown_at = 0         // When the view was last grown.
+	var/wait_time = null     // The time the first turn was asked to take while it waits for the grown view, or null.
+	var/wait_timer = null
+	var/swing_timer = null   // Runs out when the turn over time in hand ends, to show the pod upright from then.
+	// The pod drawn upright for the owner, and how: "image" (placed as an overlay of the pod is, from the pod's own
+	// pixel offsets), "offset" (the image carries the pod's pixel offsets itself, should the client not add them)
+	// or "off" (the pod's own turned sprite, as before).
+	var/image/pod_image = null
+	var/pod_mode = "image"
 
 /datum/orbit_map_turn/New(client/C)
 	..()
@@ -352,8 +404,16 @@
 		if (!QDELETED(P))
 			animate(P, transform = matrix(), time = 0)
 	turned.Cut()
+	show_pod(null)
+	if (wait_timer)
+		deltimer(wait_timer)
+		wait_timer = null
+	if (swing_timer)
+		deltimer(swing_timer)
+		swing_timer = null
 	shrink_view()
-	if (owner && zoom == "held")
+	// Held, or fixed a moment ago and still waiting for the client's answer.
+	if (owner && owner.view_zoom_held)
 		// After the smaller view has reached the client: a grown view stretched to fit would flash small.
 		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(orbit_map_turn_zoom_back), owner), 2)
 	for (var/key in own)
@@ -410,7 +470,7 @@
 
 /// Returns the transform of the map turned to at degrees with the pod drawn (at_x, at_y) from the middle and left (to_x, to_y) from it.
 /datum/orbit_map_turn/proc/matrix_at(at, at_x, at_y, to_x, to_y)
-	var/share = orbit_map_turn_blend(at)
+	var/share = orbit_map_turn_share(at, at_x, at_y, to_x, to_y)
 	return orbit_map_turn_matrix(at, at_x * share, at_y * share, to_x * share, to_y * share)
 
 /// Turns the map to want degrees clockwise about the point (at_x, at_y) pixels from the middle of the view, leaving that point (to_x, to_y) from the middle, over time deciseconds, for M's screen. Returns TRUE when anything changed.
@@ -483,7 +543,14 @@
 	var/list/at = orbit_map_turn_pod_offset(get_turf(owner.eye), M.buckled, centre == "eye" ? E[1] : 0, centre == "eye" ? E[2] : 0)
 	if (centre == "scroll" && istype(M.buckled, /obj/structure/orbit_pod))
 		return list(at[1], at[2], E[1], E[2])
+	// The pod is left where the client draws it: its upright image (show_pod()) stands there, on a plane that is not turned.
+	if (centre == "tile")
+		return list(at[1], at[2], at[1], at[2])
 	return list(at[1], at[2], 0, 0)
+
+/// Returns where the turn leaves its pivot on the screen, as list(pixels east, pixels north) from the middle. For "scroll" that is the middle: the client is taken to scroll the pivot back there.
+/datum/orbit_map_turn/proc/left_at()
+	return centre == "tile" ? list(back_x, back_y) : list(0, 0)
 
 /// Brings the turned map up to date for the owner, turning over time deciseconds.
 /datum/orbit_map_turn/proc/update(time = 0)
@@ -491,21 +558,102 @@
 		return
 	var/mob/M = owner.mob
 	var/want = 0
+	var/list/ref = null
 	// The root tree compositor needs the game plane square and holds it by lease; the HUD editor reads the pointer in the view as it stands.
 	var/datum/root_tree_presenter/trees = owner.root_tree_presenter
 	if (M && !(trees && trees.scene_active) && !owner.hud_edit_mode)
-		want = orbit_map_turn_angle(orbit_sky_reference(M))
+		ref = orbit_sky_reference(M)
+		want = orbit_map_turn_angle(ref)
+	// Riding: the view is grown now, square or not, and stays grown until they let go.
+	hold = (islist(ref) && ref["mode"] == "pod")
+	fit_view()
+	if (want && !angle && !angle_now() && view_pending())
+		// The first turn waits for the grown view, so no frame shows a turned map with empty corners or at another size.
+		if (isnull(wait_time))
+			wait_time = time
+		if (!wait_timer && (zoom == "held" || zoom == "fixed"))
+			wait_timer = addtimer(CALLBACK(src, PROC_REF(waited)), ORBIT_MAP_TURN_SETTLE, TIMER_STOPPABLE)
+		want = 0
+	else
+		wait_time = null
 	var/list/at = pod_at(M)
 	draw(M, want, time, at[1], at[2], at[3], at[4])
 	fit_view()
+	var/obj/structure/orbit_pod/P = M ? M.buckled : null
+	if (!istype(P) || QDELETED(P) || !hold || isnum(test_heading) || pod_mode == "off")
+		P = null
+	else if (!orbit_map_turn_shows_upright(angle, angle_now(), P.orbit_heading))
+		// A turn over time (clamping on) is in hand: the upright pod takes over as it ends, before the pod next turns.
+		if (!swing_timer && turn_time > 0 && world.time < turn_start + turn_time)
+			swing_timer = addtimer(CALLBACK(src, PROC_REF(swung)), turn_start + turn_time - world.time + 1, TIMER_STOPPABLE)
+		P = null
+	show_pod(P)
+
+/// The turn over time in hand has ended.
+/datum/orbit_map_turn/proc/swung()
+	swing_timer = null
+	update(0)
+
+/// Returns TRUE while a first turn must wait for the view to be grown: the zoom is still being asked, or the view was grown too short a while ago to have reached the client.
+/datum/orbit_map_turn/proc/view_pending()
+	if (!owner || !grow)
+		return FALSE
+	if (isnull(zoom) || zoom == "asking")
+		return TRUE
+	if (zoom != "held" && zoom != "fixed")
+		return FALSE
+	// Null: too wide to grow (a scope), and the corners stay empty.
+	return grown_view ? (world.time < grown_at + ORBIT_MAP_TURN_SETTLE) : FALSE
+
+/// Draws the turn that waited for the grown view.
+/datum/orbit_map_turn/proc/waited()
+	if (wait_timer)
+		deltimer(wait_timer)
+		wait_timer = null
+	var/time = wait_time
+	wait_time = null
+	update(isnum(time) ? time : 0)
+
+// ---------------------------------------------------------------- the pod, upright
+
+/// Shows the owner pod P upright whatever its heading, or with a null P stops doing so. The image stands in for the pod's own sprite for this client only (override), ignores the pod's turn (RESET_TRANSFORM) and is on a plane no master turns, so neither the pod's turn nor the map's reaches it. It follows the pod as an overlay does, pixel offsets and all, and a click on it is a click on the pod.
+/datum/orbit_map_turn/proc/show_pod(obj/structure/orbit_pod/P)
+	if (pod_image && pod_image.loc != P)
+		if (owner)
+			owner.images -= pod_image
+		pod_image.loc = null
+		pod_image = null
+	if (!P)
+		return
+	if (!pod_image)
+		pod_image = image(P.icon, P, P.icon_state, P.layer)
+		pod_image.name = P.name
+		pod_image.override = TRUE
+		pod_image.plane = ORBIT_POD_UPRIGHT_PLANE
+		pod_image.appearance_flags = RESET_TRANSFORM
+		pod_image.mouse_opacity = P.mouse_opacity
+		if (owner)
+			owner.images += pod_image
+	else if (pod_image.icon_state != P.icon_state)
+		// The thrusters firing, or the frame wrecked.
+		pod_image.icon_state = P.icon_state
+	var/own_x = pod_mode == "offset" ? P.pixel_x : 0
+	var/own_y = pod_mode == "offset" ? P.pixel_y : 0
+	if (pod_image.pixel_x != own_x || pod_image.pixel_y != own_y)
+		pod_image.pixel_x = own_x
+		pod_image.pixel_y = own_y
 
 // ---------------------------------------------------------------- the grown view
 
-/// Grows the owner's view while the map is turned and drops it back once it is square.
+/// Returns TRUE while the owner's view should be grown: for a whole ride, and for as long as the map is turned at all.
+/datum/orbit_map_turn/proc/wants_view()
+	return grow && (hold || angle || angle_now()) ? TRUE : FALSE
+
+/// Grows the owner's view for a ride or a turned map and drops it back once that is over and the map is square.
 /datum/orbit_map_turn/proc/fit_view()
 	if (!owner)
 		return
-	if (!grow || !(angle || angle_now()))
+	if (!wants_view())
 		shrink_view()
 		return
 	if (isnull(zoom))
@@ -513,7 +661,7 @@
 	else if (zoom == "held" || zoom == "fixed")
 		grow_view()
 
-/// Asks the client how large it draws a tile and fixes the map control's zoom there, so a larger view is cut off at the control's edges and not shrunk to fit. Grows the view when the answer is in.
+/// Asks the client how large it draws a tile and fixes the map control's zoom there, so a larger view is cut off at the control's edges and not shrunk to fit. Grows the view only when the client has answered that the zoom is in place: a view grown in the same tick could be drawn once at the old, stretched zoom, the whole picture small.
 /datum/orbit_map_turn/proc/ask_zoom()
 	set waitfor = FALSE
 	if (!owner || !isnull(zoom))
@@ -531,11 +679,16 @@
 		if (!factor)
 			zoom = "failed"
 			to_chat(C, "<span class='warning'>Map turn: the map pane did not say how large it is, so the view is not grown and the corners stay empty.</span>")
+			waited()
 			return
 		winset(C, "mapwindow.map", "zoom=[factor]")
 		C.view_zoom_held = TRUE
+		// The answer comes after the client has taken the winset() in.
+		winget(C, "mapwindow.map", "zoom")
+		if (QDELETED(src) || !C || owner != C || zoom != "asking")
+			return
 		zoom = "held"
-	fit_view()
+	waited()
 
 /// Fixes the zoom again for a map pane that changed size.
 /datum/orbit_map_turn/proc/refit()
@@ -587,6 +740,7 @@
 	grown_view = target
 	owner.view_shown = base_view
 	owner.view = grown_view
+	grown_at = world.time
 	lay_hud()
 	sweep()
 	if (!sweep_timer)
@@ -681,6 +835,9 @@
 	// Screen objects (loc null) are not turned.
 	if (!isturf(object) && !isturf(object.loc))
 		return null
+	// Nor is the pod drawn upright: the client hit it where it is drawn.
+	if (pod_image && object == pod_image.loc)
+		return null
 	var/now = angle_now()
 	if (!now)
 		return null
@@ -688,8 +845,9 @@
 	if (!eye)
 		return null
 	var/list/cam = camera()
-	var/share = orbit_map_turn_blend(now)
-	return orbit_map_turn_resolve(owner.mob, eye, owner.view, now, clicks, cam[1], cam[2], object, sx, sy, pivot_x * share, pivot_y * share)
+	var/share = orbit_map_turn_share(now, pivot_x, pivot_y, back_x, back_y)
+	var/list/left = left_at()
+	return orbit_map_turn_resolve(owner.mob, eye, owner.view, now, clicks, cam[1], cam[2], object, sx, sy, pivot_x * share, pivot_y * share, left[1] * share, left[2] * share)
 
 /// Checks one click or press. Returns null to leave it alone, or list(object, params) to act on instead; a null object means nothing is drawn under the pointer.
 /datum/orbit_map_turn/proc/click(atom/object, params, count = TRUE)
@@ -743,13 +901,13 @@
 
 /// Returns the click counts so far as one line.
 /datum/orbit_map_turn/proc/report()
-	return "Clicks checked while turned: [counts["client"]] followed the turned picture, [counts["flat"]] read a square one, [counts["same"]] could be either, [counts["neither"]] matched neither; [counts["moved"]] were sent somewhere else. Mode: [clicks]. Turning about: [centre_name()]. View: [view_name()]."
+	return "Clicks checked while turned: [counts["client"]] followed the turned picture, [counts["flat"]] read a square one, [counts["same"]] could be either, [counts["neither"]] matched neither; [counts["moved"]] were sent somewhere else. Mode: [clicks]. Turning about: [centre_name()]. View: [view_name()]. Pod: [pod_image ? "shown upright on its own plane" : "its own sprite"] (upright pod: [pod_mode])."
 
 /// Returns the point the map turns about in words.
 /datum/orbit_map_turn/proc/centre_name()
 	switch (centre)
 		if ("tile")
-			return "the pod, taking the camera to stand on its rider's tile"
+			return "the pod where it is drawn, taking the camera to stand on its rider's tile"
 		if ("eye")
 			return "the pod, taking the camera to follow its rider's offset"
 		if ("scroll")
@@ -761,7 +919,7 @@
 	if (!grow)
 		return "never grown"
 	if (grown_view)
-		return "[base_view] grown to [grown_view], zoom [zoom]"
+		return "[base_view] grown to [grown_view][hold ? " for the ride" : ""], zoom [zoom]"
 	return "not grown now[zoom ? ", zoom [zoom]" : ""]"
 
 /// Returns the screen objects in things that make the client add a border east or north of view (orbit_sky_spill()), as a list of lines.
@@ -829,7 +987,7 @@
 	if (!orbit_world())
 		to_chat(src, "<span class='warning'>The map only turns on an orbit world.</span>")
 		return
-	var/list/choices = list("Follow the pod I am clamped to", "Test heading", "Clicks: auto", "Clicks: client", "Clicks: server", "Turn about: the pod (camera on its tile)", "Turn about: the pod (camera follows offsets)", "Turn about: the pod (camera scrolls turned planes)", "Turn about: the middle of the view", "Grow the view while turned: on/off", "Say what each click did: on/off", "Report click counts", "Report the map pane", "Off")
+	var/list/choices = list("Follow the pod I am clamped to", "Test heading", "Clicks: auto", "Clicks: client", "Clicks: server", "Turn about: the pod (camera on its tile)", "Turn about: the pod (camera follows offsets)", "Turn about: the pod (camera scrolls turned planes)", "Turn about: the middle of the view", "Grow the view while turned: on/off", "Upright pod: image", "Upright pod: image with its own offsets", "Upright pod: off", "Say what each click did: on/off", "Report click counts", "Report the map pane", "Off")
 	var/choice = player_input(src, "[orbit_map_turn ? orbit_map_turn.report() : "The map turn is off."]", "Orbit map turn (prototype)", null, "anything", choices, TRUE)
 	if (!choice)
 		return
@@ -865,6 +1023,12 @@
 			orbit_map_turn.centre = "middle"
 		if ("Grow the view while turned: on/off")
 			orbit_map_turn.grow = !orbit_map_turn.grow
+		if ("Upright pod: image")
+			orbit_map_turn.pod_mode = "image"
+		if ("Upright pod: image with its own offsets")
+			orbit_map_turn.pod_mode = "offset"
+		if ("Upright pod: off")
+			orbit_map_turn.pod_mode = "off"
 		if ("Say what each click did: on/off")
 			orbit_map_turn.tell = !orbit_map_turn.tell
 		if ("Report the map pane")
@@ -878,3 +1042,5 @@
 #undef ORBIT_MAP_TURN_BLEND
 #undef ORBIT_MAP_TURN_VIEW_MAX
 #undef ORBIT_MAP_TURN_SWEEP
+#undef ORBIT_MAP_TURN_SPARE
+#undef ORBIT_MAP_TURN_SETTLE

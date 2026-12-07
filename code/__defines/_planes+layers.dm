@@ -77,3 +77,8 @@ What is the naming convention for planes or layers?
 #define FLOOR_PLANE 0
 
 #define UNDERFLOOR_PLANE -1
+
+/// PROTOTYPE (orbit_map_turn.dm): the module pod as its rider sees it while their map turns - an image for that
+/// client only, over the vacuum and under floors and everything on the game plane. It has no plane master, so it
+/// never turns; nothing else is drawn here.
+#define ORBIT_POD_UPRIGHT_PLANE -2

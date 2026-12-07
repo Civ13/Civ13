@@ -395,7 +395,11 @@ drawn at, that screen objects naming an edge of the view move in by the
 added tiles once (an item taking its slot's place is not moved twice) while
 the middle and pointer tile numbers stay, and that they are put back. For
 the pod it checks that the turn brings the pod's drawn place to the middle,
-fading in over the first degrees, that clicks are worked out about it, that
+fading in over the first degrees, or leaves it where it is drawn with no
+fade, the grown view then covering every edge (which a single spare tile did
+not), that the rider's upright pod is an override image on a plane no master
+turns that ignores the pod's own turn and follows its icon state, that the
+view is kept for a whole ride, that clicks are worked out about it, that
 a drift alone redraws at once whatever time a turn would take, and that a
 turn in hand keeps its aim. It needs no client, so the view, the zoom, the
 HUD on a real screen and what Dream Seeker itself does with a click on a

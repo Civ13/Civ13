@@ -96,6 +96,9 @@ var/global/list/orbit_pods = list()
 		icon_state = "module_pod_wrecked"
 	else
 		icon_state = world.time < firing_until ? "module_pod_firing" : "module_pod"
+	// PROTOTYPE, off unless a debug verb made it (orbit_map_turn.dm): a rider shown the pod upright sees the new state.
+	if (buckled_mob)
+		orbit_map_turn_follow(buckled_mob)
 
 // The rider faces the nearest side to the pod's heading.
 /obj/structure/orbit_pod/orbit_heading_drawn()
