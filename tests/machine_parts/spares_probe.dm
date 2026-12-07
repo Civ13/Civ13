@@ -188,6 +188,24 @@ var/spares_runtime_error = FALSE
 	spares_check(!machine_click_maintain(fat2, new /obj/item/weapon/beartrap(locate(4, 13, 1)), fitter), "a trap's spring takes no grease")
 	spares_check(machine_greasable_slots(W) ~= list("gears"), "a watch greases only its gears")
 
+	// Castor oil (castor_oil.dm) greases twice as long and marks the machine.
+	var/obj/structure/tower_clock/CC = new(locate(3, 14, 1))
+	machine_set_slot_wear(CC, "gears", 20)
+	var/obj/item/weapon/reagent_containers/glass/beaker/castor = new(fitter)
+	castor.reagents.add_reagent("castor_oil", 10)
+	fitter.r_hand = castor
+	spares_check(machine_grease_source(castor), "castor oil greases a machine")
+	spares_check(machine_click_maintain(castor, CC, fitter) && castor.reagents.get_reagent_amount("castor_oil") == 10 - MACHINE_GREASE_UNITS, "greasing uses a dose of castor oil")
+	spares_check(CC.grease_castor && CC.part_greased == MACHINE_GREASE_JOBS * MACHINE_CASTOR_GREASE_FACTOR, "castor oil stays on twice as long ([CC.part_greased])")
+	spares_check(!C.grease_castor, "fat leaves no castor mark")
+	var/obj/item/stack/medical/wild_herb/poison/castor/beans = new(fitter)
+	spares_check(mortar_grind_result(beans) ~= list("castor_oil" = 3), "castor beans grind to castor oil")
+	spares_check(!castor_spray_face_covered(fitter) || fitter.wear_mask, "a bare face is open to the engine's spray")
+	if (!fitter.ingested)
+		fitter.ingested = new /datum/reagents/metabolism(1000, fitter, CHEM_INGEST)
+	var/before = fitter.ingested.get_reagent_amount("castor_oil")
+	spares_check(castor_spray_reach(fitter) && fitter.ingested.get_reagent_amount("castor_oil") > before, "an uncovered pilot swallows the spray")
+
 	var/obj/structure/workshop_machine/mover/treadwheel/wheel = new(locate(6, 12, 1))
 	wheel.anchored = TRUE
 	var/list/movers = list()

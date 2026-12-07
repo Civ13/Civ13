@@ -37,6 +37,9 @@
 #define MACHINE_GREASE_WEAR 4
 #define MACHINE_GREASE_JOBS 50
 #define MACHINE_GREASE_UNITS 5
+// Castor oil stays thick when it runs hot, so a full dose of it keeps a
+// machine greased this many times longer than fat or a cooking oil.
+#define MACHINE_CASTOR_GREASE_FACTOR 2
 // A step a mover or a shaft turns for a machine is a quarter of a job on its parts.
 #define MACHINE_DRIVE_STEP_JOBS 0.25
 // Jobs a standard part lasts in its own design.
@@ -428,9 +431,9 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	if (machine_has_recipe_slots(M))
 		var/broken = machine_broken_slot(M)
 		var/state = broken ? " It will not work until a new one is fitted." : (machine_performance(M) < 1 ? " It works slowly." : "")
-		to_chat(user, "Its parts: [english_list(lines)].[state] Use a matching part on it to replace a worn one[machine_greasable_slots(M) ? ", or animal fat or oil to grease it" : ""].[M.part_greased > 0 ? " It is well greased." : ""]")
+		to_chat(user, "Its parts: [english_list(lines)].[state] Use a matching part on it to replace a worn one[machine_greasable_slots(M) ? ", or animal fat or oil (castor oil lasts longest) to grease it" : ""].[M.part_greased > 0 ? (M.grease_castor ? " It is well oiled with castor oil." : " It is well greased.") : ""]")
 		return
-	to_chat(user, "Its parts: [english_list(lines)]. It works at [round(machine_performance(M) * 100)]% of its usual rate. Use a matching part on it to fit a replacement[machine_greasable_slots(M) ? ", or animal fat or oil to grease it" : ""].[M.part_greased > 0 ? " It is well greased." : ""]")
+	to_chat(user, "Its parts: [english_list(lines)]. It works at [round(machine_performance(M) * 100)]% of its usual rate. Use a matching part on it to fit a replacement[machine_greasable_slots(M) ? ", or animal fat or oil (castor oil lasts longest) to grease it" : ""].[M.part_greased > 0 ? (M.grease_castor ? " It is well oiled with castor oil." : " It is well greased.") : ""]")
 
 // Fit a part item into the slot it belongs to. TRUE when the item was handled.
 /proc/machine_install_part(obj/M, obj/item/machine_part/P, mob/living/human/H)
@@ -570,6 +573,10 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	for (var/obj/O in machines)
 		machine_wear(O, MACHINE_DRIVE_STEP_JOBS)
 
+/// The oils that grease a machine, in the order they are used up: castor oil first.
+/proc/machine_grease_oils()
+	return list("castor_oil", "fat_oil", "olive_oil", "cornoil")
+
 // TRUE when I can grease a machine: animal fat, or a container holding enough oil.
 /proc/machine_grease_source(obj/item/I)
 	if (istype(I, /obj/item/weapon/reagent_containers/food/snacks/animalfat))
@@ -577,7 +584,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	var/obj/item/weapon/reagent_containers/C = I
 	if (!istype(C) || !C.reagents)
 		return FALSE
-	for (var/id in list("fat_oil", "olive_oil", "cornoil"))
+	for (var/id in machine_grease_oils())
 		if (C.reagents.get_reagent_amount(id) >= MACHINE_GREASE_UNITS)
 			return TRUE
 	return FALSE
@@ -619,17 +626,24 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 		if (wear < MACHINE_PART_WORN_OUT)
 			machine_set_slot_wear(M, slot, wear - amount)
 	M.part_greased = MACHINE_GREASE_JOBS
+	M.grease_castor = FALSE
 	if (istype(I, /obj/item/weapon/reagent_containers/food/snacks/animalfat))
 		H.drop_from_inventory(I)
 		qdel(I)
 	else
 		var/obj/item/weapon/reagent_containers/C = I
 		var/left = MACHINE_GREASE_UNITS
-		for (var/id in list("fat_oil", "olive_oil", "cornoil"))
+		for (var/id in machine_grease_oils())
 			var/take = min(left, C.reagents.get_reagent_amount(id))
 			if (take > 0)
 				C.reagents.remove_reagent(id, take)
 				left -= take
+				if (id == "castor_oil" && take >= MACHINE_GREASE_UNITS)
+					M.grease_castor = TRUE
+	if (M.grease_castor)
+		M.part_greased = MACHINE_GREASE_JOBS * MACHINE_CASTOR_GREASE_FACTOR
+		to_chat(H, SPAN_NOTICE("You oil \the [M] with castor oil: it clings to the hot moving parts and will stay on a long while."))
+		return TRUE
 	to_chat(H, SPAN_NOTICE("You grease \the [M]: its moving parts run easier."))
 	return TRUE
 

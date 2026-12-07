@@ -64,3 +64,14 @@ Coat of plates and brigandine need mail and plate research, the gambeson
 padded armour. Both riveted coats cover the torso only, so they are lighter
 than full plate (slowdown 1.5) for less cover. Sprites by Fable 5.2
 (`tests/sprites/create_armour_parts.py`).
+
+## Re-lacing
+
+Click a worn lamellar-family suit (samurai, scale, bronze lamellar, wood slat,
+bone, chitin, varangian, imperial Chinese) with sinew, rope or twine to
+re-lace it by hand (5 seconds, 1 binding). Each lacing gives back 30% of the
+suit's condition, scaled by the lacer's crafting skill, up to 75% of its
+condition. Past that the plates themselves are worn, and only the armourer's
+bench rebuilds the rest. `try_relace` is called from the base
+`/obj/item/clothing/attackby`; `commit_relace` pays and restores without
+sleeping. The armour_parts probe covers it (control `relace-no-cap`).
