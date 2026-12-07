@@ -51,6 +51,11 @@
 	var/mouse_screen_pixel_y = 0
 	var/datum/hover_test_prefs/prefs
 // The client's text measurement is a network round trip; answer at once.
+// No larger view is held here (mob_view.dm): the player sees all of the view.
+/datum/hover_client/proc/shown_view()
+	return view
+/datum/hover_client/proc/shown_view_pad()
+	return list(0, 0)
 /datum/hover_client/proc/MeasureText(text, style, width)
 	return "40x13"
 /datum/hover_test_prefs

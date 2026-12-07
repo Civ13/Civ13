@@ -548,7 +548,8 @@
 	if (length(map_size) < 2 || !length(split_size))
 		return
 	var/split_width = text2num(split_size[1])
-	var/desired_width = fit_viewport_width(getviewsize(view), text2num(map_size[2]), text2num(winget(src, "mapwindow.map", "icon-size")), split_width)
+	// A zoom held for a larger view than the player sees (mob_view.dm) stands for stretch-to-fit, and the pane fits the part that is seen.
+	var/desired_width = fit_viewport_width(getviewsize(shown_view()), text2num(map_size[2]), view_zoom_held ? 0 : text2num(winget(src, "mapwindow.map", "icon-size")), split_width)
 	if (!desired_width || text2num(map_size[1]) == desired_width)
 		// Nothing to do
 		return
@@ -570,6 +571,7 @@
 
 		if (got_width == desired_width)
 			// success
+			map_pane_resized()
 			return
 		else if (isnull(delta))
 			// calculate a probable delta value based on the difference
@@ -621,6 +623,7 @@
 	// A resize may not emit a mouse exit; wait for a fresh pointer event.
 	clear_hover_name()
 	fit_viewport_soon()
+	map_pane_resized()
 
 // Icons menu: change the map icon size, then refit so no bars are left.
 /client/verb/set_map_icon_size(size as num)
@@ -630,5 +633,6 @@
 		size = 0
 	clear_hover_name()
 	winset(src, "mapwindow.map", "icon-size=[size]")
+	map_icon_size_chosen(size)
 	if (is_preference_enabled(/datum/client_preference/fit_viewport))
 		fit_viewport()

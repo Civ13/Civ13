@@ -96,12 +96,23 @@ var/global/list/orbit_pods = list()
 		icon_state = "module_pod_wrecked"
 	else
 		icon_state = world.time < firing_until ? "module_pod_firing" : "module_pod"
+	// PROTOTYPE, off unless a debug verb made it (orbit_map_turn.dm): a rider shown the pod upright sees the new state.
+	if (buckled_mob)
+		orbit_map_turn_follow(buckled_mob)
 
 // The rider faces the nearest side to the pod's heading.
 /obj/structure/orbit_pod/orbit_heading_drawn()
 	..()
 	if (buckled_mob)
 		buckled_mob.set_dir(orbit_heading_side(orbit_heading))
+		// PROTOTYPE, off unless a debug verb made it (orbit_map_turn.dm): the
+		// rider's map turns in the same tick as the pod's sprite.
+		orbit_map_turn_follow(buckled_mob, TRUE)
+
+// PROTOTYPE, as above: the rider's map keeps the pod in the middle as it drifts.
+/obj/structure/orbit_pod/orbit_drift_drawn()
+	if (buckled_mob)
+		orbit_map_turn_follow(buckled_mob)
 
 /// Shows the thrusters firing for a moment.
 /obj/structure/orbit_pod/proc/puff()
@@ -355,7 +366,7 @@ var/global/list/orbit_pods = list()
 	H.forceMove(loc)
 	if (!buckle_mob(H))
 		return FALSE
-	H.visible_message(SPAN_NOTICE("[H]'s magboots clamp onto \the [src]'s hull."), SPAN_NOTICE("Your magboots clamp onto \the [src]. Forward pushes, back brakes, left and right turn. Resist to let go."))
+	H.visible_message(SPAN_NOTICE("[H]'s magboots clamp onto \the [src]'s hull."), SPAN_NOTICE("Your magboots clamp onto \the [src]. Forward pushes, back brakes, left and right turn, Ctrl with the left or right arrow strafes. Resist to let go."))
 	return TRUE
 
 /obj/structure/orbit_pod/post_buckle_mob(mob/living/M)
@@ -394,6 +405,25 @@ var/global/list/orbit_pods = list()
 			reason = rcs_turn(ORBIT_POD_KEY_TURN, user)
 		if (WEST)
 			reason = rcs_turn(-ORBIT_POD_KEY_TURN, user)
+	if (reason)
+		orbit_eva_notice(user, SPAN_WARNING(reason))
+	return TRUE
+
+// Strafing while clamped on: a facing key (Ctrl with the left or right arrow) pushes the
+// pod sideways off its heading instead of turning it. Up and down keep their
+// ordinary meaning for the rider's facing.
+/obj/structure/orbit_pod/rider_face(mob/living/human/user, ndir)
+	if (user != buckled_mob || !istype(user) || (ndir != EAST && ndir != WEST))
+		return FALSE
+	if (user.stat || user.restrained())
+		return TRUE
+	if (world.time < last_key + ORBIT_POD_KEY_DELAY)
+		return TRUE
+	last_key = world.time
+	if (!orbit_magboots_on(user))
+		return FALSE
+	var/side = orbit_heading_normal(orbit_heading + (ndir == EAST ? 90 : -90))
+	var/reason = push(ORBIT_POD_KEY_PUSH, side, user)
 	if (reason)
 		orbit_eva_notice(user, SPAN_WARNING(reason))
 	return TRUE
