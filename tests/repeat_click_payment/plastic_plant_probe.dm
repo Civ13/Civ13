@@ -1,4 +1,4 @@
-// Exercise plastic moulding with an unanswered or confirmed design prompt.
+// Exercise plastic and coconut planter design prompts.
 /world
 	hub = ""
 	hub_password = ""
@@ -55,6 +55,9 @@ var/plastic_pot_probe_runtime_error = FALSE
 		plastic_pot_probe_mould(/obj/structure/plant_pot/medium_planter/clay/yellow, /obj/structure/plant_pot/medium_planter/clay/yellow/filled, 5, "Plastic Tree")
 		plastic_pot_probe_mould(/obj/structure/plant_pot/clay/light, /obj/structure/plant_pot/clay/light/filled, 3, "Cancel")
 		plastic_pot_probe_mould(/obj/structure/plant_pot/medium_planter/clay/yellow, /obj/structure/plant_pot/medium_planter/clay/yellow/filled, 5, "Cancel")
+		plastic_pot_probe_coconut(2, null)
+		plastic_pot_probe_coconut(4, "Wavy Coconut Tree")
+		plastic_pot_probe_coconut(6, "Cancel")
 	catch(var/exception/e)
 		plastic_pot_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = plastic_pot_probe_checks, "failures" = plastic_pot_probe_failures, "runtime_error" = plastic_pot_probe_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -85,3 +88,28 @@ var/plastic_pot_probe_runtime_error = FALSE
 	else
 		plastic_pot_probe_check(P.amount == 2 && P.loc == builder, "no design leaves the original plastic stack alone")
 		plastic_pot_probe_check(!QDELETED(pot) && pot.loc == site && !pot.filled_type && !result, "no design leaves only the original empty pot")
+
+// Exercise the medium planter's other design prompt without a Dream Seeker client.
+/proc/plastic_pot_probe_coconut(y, design)
+	var/turf/site = locate(7, y, 1)
+	var/obj/structure/plant_pot/medium_planter/clay/yellow/pot = new(site)
+	var/mob/living/human/builder = new(get_step(site, SOUTH))
+	builder.canmove = TRUE
+	builder.stat = CONSCIOUS
+	builder.hand = 0
+	var/datum/agent_character/actor = new
+	agent_characters[builder] = actor
+	actor.pending_choice = design
+	actor.pending_choice_until = world.time + 100
+	var/obj/item/stack/farming/seeds/coconut/seeds = new
+	seeds.amount = 2
+	plastic_pot_probe_check(builder.put_in_r_hand(seeds), "coconut seeds start in the planter's hand")
+	var/prefix = pot.planttype
+	pot.attackby(seeds, builder)
+	var/obj/structure/plant_pot/medium_planter/clay/yellow/filled/result = locate() in site
+	if (design && design != "Cancel")
+		plastic_pot_probe_check(seeds.amount == 1 && seeds.loc == builder, "chosen coconut style uses one seed")
+		plastic_pot_probe_check(QDELETED(pot) && result && result.icon_state == "[prefix]coconut2", "chosen coconut style replaces the empty planter")
+	else
+		plastic_pot_probe_check(seeds.amount == 2 && seeds.loc == builder, "cancelling the coconut picker does not spend a seed")
+		plastic_pot_probe_check(!QDELETED(pot) && pot.loc == site && !pot.filled_type && !result, "cancelling the coconut picker keeps the original empty planter")
