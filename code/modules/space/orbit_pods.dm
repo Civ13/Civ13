@@ -51,7 +51,7 @@ var/global/list/orbit_pods = list()
 
 /obj/structure/orbit_pod
 	name = "module pod"
-	desc = "A habitat module packed tight, with RCS thrusters at its corners. Steer it until it lines up four tiles from a module, then hard dock it with a wrench."
+	desc = "A habitat module packed tight, with RCS thrusters at its corners. Steer it by its docking view until it lines up four tiles from a module, then hard dock it with a wrench."
 	icon = 'icons/obj/orbit_pod.dmi'
 	icon_state = "module_pod"
 	pixel_x = -64
@@ -424,6 +424,37 @@ var/global/list/orbit_pods = list()
 		return
 	return habitat_module_refusal(get_turf(src), user)
 
+// What a hard dock asks of the pod, a lamp each, for the docking view
+// (docking_view.dm): list(label, lit, what is wrong when it is not).
+/// Returns the docking lamps of the pod for user as a list of list(label, lit, fault).
+/obj/structure/orbit_pod/proc/docking_lamps(mob/user)
+	var/list/lamps = list()
+	lamps += list(list("REST", under_way() ? 0 : 1, "Brake until it neither drifts nor turns."))
+	lamps += list(list("SQUARE", orbit_heading_cardinal(orbit_heading) ? 1 : 0, "Turn it to face north, east, south or west."))
+	lamps += list(list("ON TILE", (orbit_body_drift && orbit_body_drift.off_square() > ORBIT_POD_DOCK_SLACK) ? 0 : 1, "It sits between tiles: nudge it square."))
+	lamps += list(list("LINED UP", dock_core() ? 1 : 0, "Its centre must sit four metres straight out from a module's core."))
+	var/turned = orbit_attitude_docking_refusal(orbit_station_party(z)) // orbit_attitude.dm
+	lamps += list(list("STEADY", turned ? 0 : 1, turned || ""))
+	var/blocked = dock_core() ? habitat_module_refusal(get_turf(src), user) : null
+	lamps += list(list("CLEAR", blocked ? 0 : 1, blocked || ""))
+	return lamps
+
+/// Returns the units of propellant a pod's tank holds.
+/proc/orbit_pod_tank()
+	return ORBIT_POD_TANK
+
+/// Returns the bump speed, in pixels a second, that buckles a pod's frame.
+/proc/orbit_pod_ram_speed()
+	return ORBIT_POD_RAM_SPEED
+
+/// Returns the degrees one press of a thruster key turns a pod.
+/proc/orbit_pod_key_turn()
+	return ORBIT_POD_KEY_TURN
+
+/// Returns the pixels a second one press of a thruster key pushes a pod.
+/proc/orbit_pod_key_push()
+	return ORBIT_POD_KEY_PUSH
+
 // Unfolds into a module docked to the core it lines up with. Returns the core.
 /// Unfolds the pod into a habitat module at its position. Returns the module, or null on failure.
 /obj/structure/orbit_pod/proc/hard_dock(mob/user)
@@ -529,53 +560,16 @@ var/global/list/orbit_pods = list()
 	if (dock_core())
 		to_chat(user, SPAN_NOTICE("It is lined up with a docking port. Hard dock it with a wrench."))
 
-// The RCS menu, at the pod, a console or the steward.
-/// Asks user how to turn, push or brake pod P, then fires its thrusters.
-/proc/orbit_pod_steer(obj/structure/orbit_pod/P, mob/living/human/user)
+// The pod's thrusters, at the pod, a console or the steward: the docking view
+// (docking_view.dm), with the readings and the thruster buttons in one
+// window. anchor is the console or steward it is flown from.
+/// Opens the docking view of pod P for user, or says why its thrusters cannot fire.
+/proc/orbit_pod_steer(obj/structure/orbit_pod/P, mob/living/human/user, atom/anchor = null)
 	var/reason = P.burn_refusal(user)
 	if (reason)
 		to_chat(user, SPAN_WARNING(reason))
 		return
-	var/datum/vehicle_offset/drift/D = P.drift_body()
-	var/status = "Facing [P.orbit_heading] degrees ([orbit_heading_name(P.orbit_heading)])"
-	status += D.speed() >= ORBIT_DRIFT_REST ? ", drifting [round(D.speed())] px/s." : ", at rest."
-	var/list/choices = list("Turn to face", "Turn 45 left", "Turn 45 right", "Push ahead", "Push toward", "Brake to a stop", "Cancel")
-	var/choice = WWinput(user, "[status] [round(P.propellant)] units of propellant: a push or brake takes one per [ORBIT_POD_DV_PER_UNIT] px/s, a turn one per [ORBIT_POD_TURN_PER_UNIT] degrees.", "RCS", "Cancel", choices)
-	if (!choice || choice == "Cancel" || QDELETED(P))
-		return
-	switch (choice)
-		if ("Turn to face", "Push toward")
-			var/list/headings = list("north" = 0, "north-east" = 45, "east" = 90, "south-east" = 135, "south" = 180, "south-west" = 225, "west" = 270, "north-west" = 315, "a number of degrees" = -1)
-			var/pick = WWinput(user, "Which way?", "RCS", "north", headings)
-			if (!(pick in headings) || QDELETED(P))
-				return
-			var/heading = headings[pick]
-			if (heading < 0)
-				heading = player_input(user, "Degrees clockwise from north (0 to 359)?", "RCS", P.orbit_heading, "num", null, TRUE)
-				if (!isnum(heading) || QDELETED(P))
-					return
-			if (choice == "Turn to face")
-				reason = P.face(heading, user)
-			else
-				var/px = player_input(user, "How hard, in px/s (1 to [ORBIT_DRIFT_MAX_SPEED])?", "RCS", 16, "num", null, TRUE)
-				if (!isnum(px) || QDELETED(P))
-					return
-				reason = P.push(clamp(px, 1, ORBIT_DRIFT_MAX_SPEED), heading, user)
-		if ("Turn 45 left")
-			reason = P.rcs_turn(-45, user)
-		if ("Turn 45 right")
-			reason = P.rcs_turn(45, user)
-		if ("Push ahead")
-			var/px = player_input(user, "How hard, in px/s (1 to [ORBIT_DRIFT_MAX_SPEED])?", "RCS", 16, "num", null, TRUE)
-			if (!isnum(px) || QDELETED(P))
-				return
-			reason = P.push(clamp(px, 1, ORBIT_DRIFT_MAX_SPEED), null, user)
-		if ("Brake to a stop")
-			reason = P.brake(null, user)
-	if (reason)
-		to_chat(user, SPAN_WARNING(reason))
-		return
-	to_chat(user, SPAN_NOTICE("\The [P]'s thrusters fire."))
+	docking_view_open(user, P, anchor)
 
 // ---------------------------------------------------------------- release
 

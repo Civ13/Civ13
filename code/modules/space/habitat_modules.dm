@@ -83,6 +83,10 @@ var/global/list/habitat_cores = list()
 		return barren_ambient_c()
 	return C.flooded() ? C.outside_c() : C.air().temperature
 
+/// Returns the tiles between the cores of two docked modules.
+/proc/habitat_module_pitch()
+	return HABITAT_MODULE_SPACING
+
 // ---------------------------------------------------------------- hatch
 
 /obj/structure/simple_door/habitat_hatch

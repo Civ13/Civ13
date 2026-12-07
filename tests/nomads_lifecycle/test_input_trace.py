@@ -153,6 +153,14 @@ class InputTrace(unittest.TestCase):
                                 '\t\t\treturn\n')
         self.assertEqual(prior.count(approved_tree_middle), 1, 'approved tree middle-click block')
         prior = prior.replace(approved_tree_middle, '')
+        # #9096 lets the orbit map-turn prototype (orbit_map_turn.dm, off unless
+        # a debug verb made it) see what a drag starts on.
+        approved_map_turn = ('\t// PROTOTYPE, off unless a debug verb made it (orbit_map_turn.dm): what a\n'
+                             '\t// drag starts on is what is drawn under the pointer on a turned map.\n'
+                             '\tif (orbit_map_turn)\n'
+                             '\t\torbit_map_turn.press(object, params)\n')
+        self.assertEqual(prior.count(approved_map_turn), 1, 'approved orbit map turn block')
+        prior = prior.replace(approved_map_turn, '')
         # Click-to-move (click_route.dm): Ctrl+click away from an adjacent
         # thing walks a route instead of the no-op CtrlClick.
         approved_click_route = ('\t// Ctrl+click on something next to you pulls it; anywhere else walks\n'
