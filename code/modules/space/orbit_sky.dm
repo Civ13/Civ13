@@ -124,6 +124,10 @@
 	var/turf/T = get_turf(M)
 	if (!T)
 		return null
+	// PROTOTYPE (orbit_map_turn.dm): a debug test heading stands in for a pod's.
+	var/test = orbit_map_turn_test_heading(M)
+	if (isnum(test))
+		return list("mode" = "pod", "heading" = orbit_heading_normal(test), "drift" = null)
 	var/obj/structure/orbit_pod/P = M.buckled
 	if (istype(P))
 		return list("mode" = "pod", "heading" = orbit_heading_normal(P.orbit_heading), "drift" = orbit_sky_drift_heading(P.orbit_body_drift))
@@ -316,6 +320,8 @@
 /// Brings this client's orbit sky up to date, turning over time deciseconds.
 /client/proc/orbit_sky_update(sunlit, time = ORBIT_SKY_INTERVAL)
 	orbit_sky = orbit_sky_step(orbit_sky, src, mob, view, sunlit, is_preference_enabled(/datum/client_preference/orbit_sky), time)
+	// PROTOTYPE, off unless a debug verb made it: the map turns with the sky (orbit_map_turn.dm).
+	orbit_map_turn_update(time)
 
 /// Updates M's sky at once (clamping onto a pod or letting go), without waiting for the next check.
 /proc/orbit_sky_refresh(mob/M)

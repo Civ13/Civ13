@@ -99,6 +99,17 @@ var/global/list/persistence_freeze_notified = list()
 	// Held still while they leave for another land (travel_hold.dm).
 	if (travel_hold_input(mob))
 		return
+	// PROTOTYPE, off unless a debug verb made it (orbit_map_turn.dm): a click on
+	// a turned map goes to what is drawn under the pointer.
+	if (orbit_map_turn)
+		var/list/seen = orbit_map_turn.click(object, params)
+		if (seen)
+			object = seen[1]
+			if (!object)
+				return
+			location = isturf(object) ? object : object.loc
+			params = seen[2]
+	// A bare ..() passes the arguments as they now stand.
 	return ..()
 
 /datum/persistence_restart_transaction

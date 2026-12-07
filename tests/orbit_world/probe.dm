@@ -198,6 +198,7 @@ var/global/orbit_failures = 0
 		orbit_upkeep_checks()
 		orbit_attitude_checks()
 		orbit_sky_checks()
+		orbit_map_turn_checks()
 		orbit_modern_checks()
 		orbit_wear_checks()
 		orbit_sector_checks()
@@ -2654,3 +2655,97 @@ var/global/orbit_failures = 0
 	var/datum/station_plan/drawn = istext(survey) ? null : survey
 	orbit_check("her plan drawn at the console matches", drawn ? jointext(orbit_plan_relative(drawn), " ") : survey, jointext(orbit_plan_relative(big), " "))
 	orbit_check("later members board at her hatch", party_train_arrival_turf(list("party" = party, "from" = "gaia", "station_plan" = big.to_code())) == at ? 1 : 0, 1)
+
+/proc/orbit_map_turn_tile_text(sx, sy, view, heading, cam_x = 0, cam_y = 0)
+	var/list/at = orbit_map_turn_tile(sx, sy, view, orbit_map_turn_angle(list("mode" = "pod", "heading" = heading)), cam_x, cam_y)
+	return "[at[1]],[at[2]],[at[3]],[at[4]]"
+
+/proc/orbit_map_turn_found_text(list/found)
+	var/turf/seen = found["seen"]
+	var/turf/flat = found["flat"]
+	var/atom/target = found["target"]
+	return "[found["verdict"]]|[seen ? "[seen.x],[seen.y]" : "none"]|[flat ? "[flat.x],[flat.y]" : "none"]|[target ? "[target.type]@[target.x],[target.y]" : "none"]|[found["moved"] ? 1 : 0]"
+
+// Tiles whose middle, drawn turned for heading in a 21x15 view, is not found again from the screen pixel it lands on.
+/proc/orbit_map_turn_round_trip(heading)
+	var/angle = orbit_map_turn_angle(list("mode" = "pod", "heading" = heading))
+	var/missed = 0
+	for (var/dx in -7 to 7)
+		for (var/dy in -7 to 7)
+			// A map point is drawn turned clockwise by angle about the middle of the view.
+			var/x = dx * 32
+			var/y = dy * 32
+			var/sx = round(x * cos(angle) + y * sin(angle) + 336.5, 1)
+			var/sy = round(-x * sin(angle) + y * cos(angle) + 240.5, 1)
+			var/list/at = orbit_map_turn_tile(sx, sy, "21x15", angle)
+			if (at[1] != dx || at[2] != dy)
+				missed++
+	return missed
+
+// PROTOTYPE, the map turned around the crew (orbit_map_turn.dm): how far it
+// turns, which tile a screen point shows at several headings and at the edges
+// of the view, which picture a reported click was resolved on, where a click
+// is sent, and the plane masters that carry the turn.
+/proc/orbit_map_turn_checks()
+	orbit_check("the map turns against a pod's heading, the short way", "[orbit_map_turn_angle(list("mode" = "pod", "heading" = 30))]|[orbit_map_turn_angle(list("mode" = "pod", "heading" = 200))]|[orbit_map_turn_angle(list("mode" = "pod", "heading" = 180))]|[orbit_map_turn_angle(list("mode" = "pod", "heading" = -30))]|[orbit_map_turn_angle(list("mode" = "pod", "heading" = 0))]", "-30|160|180|30|0")
+	orbit_check("aboard a station and in open space the map stays square", "[orbit_map_turn_angle(list("mode" = "station", "heading" = 18))]|[orbit_map_turn_angle(list("mode" = "eva", "heading" = 0))]|[orbit_map_turn_angle(null)]", "0|0|0")
+	orbit_check("the map's plane turns the same way as the stars", orbit_sky_matrix_text(orbit_map_turn_matrix(orbit_map_turn_angle(list("mode" = "pod", "heading" = 90)))), orbit_sky_matrix_text(orbit_sky_stars_matrix(90, 1)))
+
+	// A 21x15 view is 672 by 480 px; the eye's tile is the 11th across and the 8th up.
+	orbit_check("square: the middle, the first pixel and the last", "[orbit_map_turn_tile_text(336, 240, "21x15", 0)]|[orbit_map_turn_tile_text(1, 1, "21x15", 0)]|[orbit_map_turn_tile_text(672, 480, "21x15", 0)]", "0,0,16,16|-10,-7,1,1|10,7,32,32")
+	orbit_check("square: the eye's own tile corner to corner", "[orbit_map_turn_tile_text(321, 225, "21x15", 0)]|[orbit_map_turn_tile_text(352, 256, "21x15", 0)]|[orbit_map_turn_tile_text(353, 257, "21x15", 0)]", "0,0,1,1|0,0,32,32|1,1,1,1")
+	// Two tiles above the middle of the screen.
+	orbit_check("heading 45: up the screen is north-east on the map", orbit_map_turn_tile_text(336, 304, "21x15", 45), "1,1,29,30")
+	orbit_check("heading 90: up the screen is east on the map", orbit_map_turn_tile_text(336, 304, "21x15", 90), "2,0,16,17")
+	orbit_check("heading 180: up the screen is south on the map", orbit_map_turn_tile_text(336, 304, "21x15", 180), "0,-2,17,17")
+	orbit_check("heading 270: up the screen is west on the map", orbit_map_turn_tile_text(336, 304, "21x15", 270), "-2,0,17,16")
+	orbit_check("a negative heading is the same turn as its positive twin", "[orbit_map_turn_tile_text(336, 304, "21x15", -90)]|[orbit_map_turn_tile_text(500, 100, "21x15", -30)]", "[orbit_map_turn_tile_text(336, 304, "21x15", 270)]|[orbit_map_turn_tile_text(500, 100, "21x15", 330)]")
+	orbit_check("every tile is found again from where it is drawn", "[orbit_map_turn_round_trip(0)]|[orbit_map_turn_round_trip(45)]|[orbit_map_turn_round_trip(90)]|[orbit_map_turn_round_trip(180)]|[orbit_map_turn_round_trip(270)]|[orbit_map_turn_round_trip(-30)]|[orbit_map_turn_round_trip(17)]", "0|0|0|0|0|0|0")
+	// The edges: at 90 the picture is 15 wide and 21 tall, so the top and bottom of it are off the screen and the sides are empty.
+	orbit_check("heading 90: the top edge of the screen is a tile seven east", orbit_map_turn_tile_text(336, 480, "21x15", 90), "7,0,32,17")
+	var/list/side = orbit_map_turn_tile(672, 240, "21x15", -90)
+	var/list/corner = orbit_map_turn_tile(672, 480, "21x15", -45)
+	orbit_check("heading 90: the right edge is past the sent tiles", "[side[1]],[side[2]]|[orbit_map_turn_sent(side[1], side[2], "21x15") ? 1 : 0]", "0,-10|0")
+	orbit_check("heading 45: a screen corner is past the sent tiles", "[corner[1]],[corner[2]]|[orbit_map_turn_sent(corner[1], corner[2], "21x15") ? 1 : 0]", "13,-2|0")
+	orbit_check("the sent tiles end at the view's edge", "[orbit_map_turn_sent(10, 7, "21x15") ? 1 : 0]|[orbit_map_turn_sent(-10, -7, "21x15") ? 1 : 0]|[orbit_map_turn_sent(11, 0, "21x15") ? 1 : 0]|[orbit_map_turn_sent(0, -8, "21x15") ? 1 : 0]|[orbit_map_turn_sent(3, 3, 3) ? 1 : 0]|[orbit_map_turn_sent(4, 0, 3) ? 1 : 0]", "1|1|0|0|1|0")
+	orbit_check("a shifted camera shifts the tile", orbit_map_turn_tile_text(336, 240, "21x15", 0, 32, -32), "1,-1,16,16")
+
+	// Which picture a click was resolved on, and where it is sent.
+	var/mob/living/human/eva_tester/H = new(locate(14, 14, 1))
+	var/turf/eye = get_turf(H)
+	var/turf/seen = locate(16, 14, 1)
+	var/turf/flat = locate(14, 16, 1)
+	orbit_check("a click the client read on a square picture is sent to the tile drawn there", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "auto", 0, 0, flat, 336, 304)), "flat|16,14|14,16|[seen.type]@16,14|1")
+	orbit_check("a click the client read on the turned picture is left alone", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "auto", 0, 0, seen, 336, 304)), "client|16,14|14,16|[seen.type]@16,14|0")
+	orbit_check("the client mode never moves a click", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "client", 0, 0, flat, 336, 304)), "flat|16,14|14,16|[flat.type]@14,16|0")
+	orbit_check("at the middle both readings agree and nothing moves", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "auto", 0, 0, eye, 336, 240)), "same|14,14|14,14|[eye.type]@14,14|0")
+	orbit_check("a click matching neither reading is left alone", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "auto", 0, 0, locate(5, 5, 1), 336, 304)), "neither|16,14|14,16|[eye.type]@5,5|0")
+	var/obj/item/clothing/shoes/magboots/boots = new(seen)
+	orbit_check("a moved click goes to the top thing on the tile", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "auto", 0, 0, flat, 336, 304)), "flat|16,14|14,16|[boots.type]@16,14|1")
+	orbit_check("the server mode remaps even a click the client got right", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "server", 0, 0, seen, 336, 304)), "client|16,14|14,16|[boots.type]@16,14|1")
+	orbit_check("a thing reported on the seen tile counts as the turned picture", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "auto", 0, 0, boots, 336, 304)), "client|16,14|14,16|[boots.type]@16,14|0")
+	boots.mouse_opacity = 0
+	orbit_check("a thing the mouse passes through is not picked", "[orbit_map_turn_pick(H, seen) == seen ? 1 : 0]", "1")
+	qdel(boots)
+	var/obj/structure/orbit_pod/P = new(locate(18, 13, 1))
+	orbit_check("a pod's hull over the tile is picked", "[orbit_map_turn_pick(H, seen) == P ? 1 : 0]", "1")
+	orbit_check("a pod reported from its far side still counts as the turned picture", orbit_map_turn_verdict(P, seen, flat), "client")
+	qdel(P)
+	var/turf/far = locate(24, 21, 1)
+	orbit_check("a click in an empty corner goes to nothing", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -45, "auto", 0, 0, far, 672, 480)), "flat|none|24,21|none|1")
+
+	// The plane masters. With no HUD every world plane gets one of its own.
+	var/datum/orbit_map_turn/T = new(null)
+	orbit_check("the turn is drawn on every world plane", "[T.draw(H, -30, 0) ? 1 : 0]|[T.angle]|[T.own.len]|[T.turned.len]", "1|-30|[length(orbit_map_turn_planes())]|[length(orbit_map_turn_planes())]")
+	var/obj/screen/game = T.own["[GAME_PLANE]"]
+	var/obj/screen/space = T.own["[SPACE_PLANE]"]
+	orbit_check("each master carries the same turn and keeps the mouse", "[orbit_sky_matrix_text(game.transform)]|[orbit_sky_matrix_text(space.transform)]|[game.mouse_opacity]|[game.plane]|[(game.appearance_flags & PLANE_MASTER) ? 1 : 0]", "[orbit_sky_matrix_text(orbit_map_turn_matrix(-30))]|[orbit_sky_matrix_text(orbit_map_turn_matrix(-30))]|1|[GAME_PLANE]|1")
+	orbit_check("the sky's own plane, the HUD and the backdrop are not turned", "[(PARALLAX_PLANE in orbit_map_turn_planes()) ? 1 : 0]|[(HUD_PLANE in orbit_map_turn_planes()) ? 1 : 0]|[(VOID_BACKDROP_PLANE in orbit_map_turn_planes()) ? 1 : 0]|[(WEATHER_ROOF_PLANE in orbit_map_turn_planes()) ? 1 : 0]", "0|0|0|0")
+	orbit_check("nothing is sent while nothing changes", "[T.draw(H, -30, 10) ? 1 : 0]|[T.draw(H, 330, 10) ? 1 : 0]", "0|0")
+	orbit_check("a long turn ends on the new angle", "[T.draw(H, 150, 10) ? 1 : 0]|[T.angle]|[T.angle_now()]|[orbit_sky_matrix_text(game.transform)]", "1|150|-30|[orbit_sky_matrix_text(orbit_map_turn_matrix(150))]")
+	orbit_check("a turn with no time is there at once", "[T.draw(H, 0, 0) ? 1 : 0]|[T.angle_now()]|[orbit_sky_matrix_text(game.transform)]", "1|0|1,0,0,0,1,0")
+	orbit_check("with no client nothing asks for a test heading", "[isnull(orbit_map_turn_test_heading(H)) ? 1 : 0]|[isnull(H.client) ? 1 : 0]", "1|1")
+	qdel(T)
+	orbit_check("switched off it leaves no master behind", "[T.own.len]|[T.turned.len]", "0|0")
+	qdel(H)
+
