@@ -474,6 +474,9 @@ macro "hotkeymode"
 	elem 
 		name = "A+UP"
 		command = ".stopmovingleft"
+	elem 
+		name = "CTRL+A"
+		command = "westface"
 	elem "secondaryactivation"
 		name = "C"
 		command = "secondary_activation"
@@ -483,6 +486,9 @@ macro "hotkeymode"
 	elem 
 		name = "D+UP"
 		command = ".stopmovingright"
+	elem 
+		name = "CTRL+D"
+		command = "eastface"
 	elem 
 		name = "CTRL+F"
 		command = "a-intent left"
@@ -517,6 +523,9 @@ macro "hotkeymode"
 		name = "S+UP"
 		command = ".stopmovingdown"
 	elem 
+		name = "CTRL+S"
+		command = "southface"
+	elem 
 		name = "T"
 		command = ".say"
 	elem 
@@ -528,6 +537,9 @@ macro "hotkeymode"
 	elem 
 		name = "W+UP"
 		command = ".stopmovingup"
+	elem 
+		name = "CTRL+W"
+		command = "northface"
 	elem 
 		name = "X"
 		command = ".northeast"

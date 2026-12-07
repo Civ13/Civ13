@@ -89,6 +89,9 @@
 	. = ..()
 	if (loc == old)
 		return
+	// Pulled, it faces the way it went, square (craft/vehicle_free_steer.dm).
+	if (puller && (isnum(steer_heading) || steer_tilt))
+		steer_square()
 	var/is_afloat = afloat()
 	if (is_tow && . && was_afloat && is_afloat)
 		// Pulling moves the hull through Move(), not the powered movement path.

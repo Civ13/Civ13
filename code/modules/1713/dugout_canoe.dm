@@ -175,6 +175,10 @@
 		return TRUE
 	return ..()
 
+// Turned by free steering, the seats follow the hull.
+/obj/structure/vehicle/raft/dugout/steer_tilted()
+	seat_paddlers()
+
 // A turn on the spot swings the hull at once, so the seats swing with it:
 // the next tile step (update_icon) may be most of a tile away.
 /obj/structure/vehicle/raft/dugout/updatepassdir()
@@ -198,4 +202,10 @@
 			else
 				M.pixel_y = seat_lift
 				M.pixel_x = (dir == EAST ? offset : -offset)
+		// Steered to an angle, the seats turn with the hull (craft/vehicle_free_steer.dm).
+		if (steer_tilt && offset)
+			var/sx = M.pixel_x
+			var/sy = M.pixel_y
+			M.pixel_x = round(sx * cos(steer_tilt) + sy * sin(steer_tilt), 1)
+			M.pixel_y = round(-sx * sin(steer_tilt) + sy * cos(steer_tilt), 1)
 		offset = -offset

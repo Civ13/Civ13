@@ -33,7 +33,7 @@
 	offset_mover_type = /datum/vehicle_offset/single/small_boat
 
 /obj/structure/vehicle/persistence_runtime_var(key)
-	return key == "offset_mover" || key == "offset_coast" || key == "offset_last_tick" || ..()
+	return key == "offset_mover" || key == "offset_coast" || key == "offset_last_tick" || key == "steer_float" || key == "steer_last" || key == "steer_timer" || key == "steer_facing" || key == "steer_tilt" || key == "steer_align" || key == "steer_any_driver" || ..()
 
 /obj/structure/vehicle/Destroy()
 	if (offset_mover)
@@ -162,6 +162,14 @@
 		O.speed_x = 0
 		O.speed_y = 0
 		return FALSE
+	if (steer_on())
+		// Any heading: turn towards the keys, then roll along it (craft/vehicle_free_steer.dm).
+		steer_update()
+		var/list/split = steer_split(speed)
+		O.speed_x = split[1]
+		O.speed_y = split[2]
+		O.pulse()
+		return O.blocked_dir ? TRUE : FALSE
 	var/d = vehicle_offset_heading()
 	O.speed_x = (d & EAST) ? speed : ((d & WEST) ? -speed : 0)
 	O.speed_y = (d & NORTH) ? speed : ((d & SOUTH) ? -speed : 0)
@@ -290,6 +298,9 @@
 		held |= driver.movement_northsouth
 	if (driver.movement_eastwest)
 		held |= driver.movement_eastwest
+	// Steering freely, any key paddles: she turns towards it as she goes.
+	if (held && steer_on())
+		return TRUE
 	return (held & driver.dir) ? TRUE : FALSE
 
 /obj/structure/vehicle/raft/processmove(m_dir = null)

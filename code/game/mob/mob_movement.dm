@@ -1355,9 +1355,11 @@
 				if(H.using_drone)
 					RC.start_move_drone(NORTH)
 			if (H.driver && H.driver_vehicle)
-				H.dir = NORTH
-				H.driver_vehicle.dir = NORTH
-				H.driver_vehicle.updatepassdir()
+				// One-tile vehicles steer towards the keys (craft/vehicle_free_steer.dm).
+				if (!H.driver_vehicle.free_steer_key(H, NORTH))
+					H.dir = NORTH
+					H.driver_vehicle.dir = NORTH
+					H.driver_vehicle.updatepassdir()
 				if (!H.driver_vehicle.wheeled)
 					H.driver_vehicle.processmove(NORTH)
 			else if (mob.prone)
@@ -1393,9 +1395,11 @@
 				if(H.using_drone)
 					RC.start_move_drone(SOUTH)
 			if (H.driver && H.driver_vehicle)
-				H.dir = SOUTH
-				H.driver_vehicle.dir = SOUTH
-				H.driver_vehicle.updatepassdir()
+				// One-tile vehicles steer towards the keys (craft/vehicle_free_steer.dm).
+				if (!H.driver_vehicle.free_steer_key(H, SOUTH))
+					H.dir = SOUTH
+					H.driver_vehicle.dir = SOUTH
+					H.driver_vehicle.updatepassdir()
 				if (!H.driver_vehicle.wheeled)
 					H.driver_vehicle.processmove(SOUTH)
 			else if (mob.prone)
@@ -1431,9 +1435,11 @@
 				if(H.using_drone)
 					RC.start_move_drone(EAST)
 			if (H.driver && H.driver_vehicle)
-				H.dir = EAST
-				H.driver_vehicle.dir = EAST
-				H.driver_vehicle.updatepassdir()
+				// One-tile vehicles steer towards the keys (craft/vehicle_free_steer.dm).
+				if (!H.driver_vehicle.free_steer_key(H, EAST))
+					H.dir = EAST
+					H.driver_vehicle.dir = EAST
+					H.driver_vehicle.updatepassdir()
 				if (!H.driver_vehicle.wheeled)
 					H.driver_vehicle.processmove(EAST)
 			else if (mob.prone)
@@ -1468,9 +1474,11 @@
 				if(H.using_drone)
 					RC.start_move_drone(WEST)
 			if (H.driver && H.driver_vehicle)
-				H.dir = WEST
-				H.driver_vehicle.dir = WEST
-				H.driver_vehicle.updatepassdir()
+				// One-tile vehicles steer towards the keys (craft/vehicle_free_steer.dm).
+				if (!H.driver_vehicle.free_steer_key(H, WEST))
+					H.dir = WEST
+					H.driver_vehicle.dir = WEST
+					H.driver_vehicle.updatepassdir()
 				if (!H.driver_vehicle.wheeled)
 					H.driver_vehicle.processmove(WEST)
 			else if (mob.prone)
