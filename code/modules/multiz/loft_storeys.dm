@@ -492,7 +492,13 @@ var/global/list/loft_treads = null
 		return TRUE
 	if (istype(A, /obj/item))
 		var/obj/item/I = A
-		return I.loft_item && isturf(I.loc)
+		if (isturf(I.loc))
+			return I.loft_item
+		// Inside a bag or held: on the storey of whatever holds it.
+		var/atom/holder = I.loc
+		while (holder && !isturf(holder.loc) && !ismob(holder))
+			holder = holder.loc
+		return holder ? is_on_loft(holder) : FALSE
 	return FALSE
 
 /// What the living see while on a loft; used by update_sight.
@@ -678,6 +684,18 @@ var/global/list/loft_treads = null
 	else if (how == "stairs")
 		to_chat(src, SPAN_NOTICE("You go down the stairs."))
 
+// Loft boards are plain flooring: no snow, hills or terrain from the room below.
+/// Returns the time one loft step takes, paced by walk, run or stealth as on the ground.
+/mob/living/human/proc/loft_step_delay()
+	. = movement_delay()
+	switch (m_intent)
+		if ("run")
+			. += get_run_delay()
+		if ("walk")
+			. += get_walk_delay()
+		if ("stealth")
+			. += get_stealth_delay()
+
 // A movement key while on a loft: walk across it, or down the stairs.
 /// Moves this human one step in direct across the loft. Returns TRUE if they moved.
 /mob/living/human/proc/loft_step(direct)
@@ -693,7 +711,7 @@ var/global/list/loft_treads = null
 	var/obj/structure/loft/L = loft_walkable(dest, src)
 	if (L)
 		loft_floor = L
-		loft_glide_to(dest, max(1, movement_delay()))
+		loft_glide_to(dest, max(1, loft_step_delay()))
 		// Heard in the room below as well as up here.
 		playsound(dest, "woodfootsteps", 30, TRUE)
 		return TRUE
@@ -710,8 +728,9 @@ var/global/list/loft_treads = null
 			loft_cues_clear()
 		if (invisibility == LOFT_INVISIBILITY)
 			invisibility = initial(invisibility)
+		if (layer == LOFT_WALKER_LAYER)
 			layer = isnull(loft_old_layer) ? initial(layer) : loft_old_layer
-			loft_old_layer = null
+		loft_old_layer = null
 		if (loft_kept_together)
 			loft_draw_apart()
 		return
@@ -778,6 +797,14 @@ var/global/list/loft_treads = null
 	else if (loft_item)
 		loft_item_lift()
 
+/// Gives rest, split off this item's heap, the same storey as this item.
+/obj/item/proc/loft_item_copy_to(obj/item/rest)
+	if (!loft_item || !rest)
+		return
+	rest.loft_item = TRUE
+	rest.invisibility = LOFT_INVISIBILITY
+	rest.layer = LOFT_ITEM_LAYER
+
 /// Clears the loft state of this item when it is picked up.
 /obj/item/proc/loft_item_lift()
 	if (!loft_item)
@@ -824,7 +851,7 @@ var/global/list/loft_treads = null
 /client/proc/loft_prototype_demo()
 	set category = "Debug"
 	set name = "Loft Prototype Demo"
-	set desc = "Lays or removes a demo loft (a storey with no z-level) north of you."
+	set desc = "Lays a demo loft (a storey with no z-level) north of you. If any loft piece is within 8 tiles, removes every such piece instead."
 	if (!check_rights(R_DEBUG))
 		return
 	var/turf/origin = get_turf(mob)

@@ -103,6 +103,9 @@
 
 	if (ismob(mover))
 		var/mob/moving_mob = mover
+		// On different storeys of a loft (loft_storeys.dm): no collision.
+		if (!moving_mob.loft_floor != !loft_floor)
+			return TRUE
 		if ((other_mobs && moving_mob.other_mobs))
 			return TRUE
 		return (!mover.density || !density || lying || prone)
@@ -520,8 +523,10 @@
 
 	// Up on a loft storey: walk across it or down its stairs (loft_storeys.dm).
 	if (mob.loft_floor && ishuman(mob))
+		if (!mob.canmove)
+			return
 		var/mob/living/human/loft_walker = mob
-		move_delay = world.time + mob.movement_delay()
+		move_delay = world.time + loft_walker.loft_step_delay()
 		loft_walker.loft_step(direct)
 		return
 

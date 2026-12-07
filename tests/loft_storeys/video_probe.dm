@@ -449,6 +449,17 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 		failure = "[e.name] ([e.file]:[e.line])"
 		failed_phase = phase
 	mark("finished")
+	// A run passes only if the scripted path was walked, not merely if nothing crashed.
+	if (!failure)
+		if (!metrics["on_loft_after_stairs"])
+			failure = "did not reach the loft by the stairs"
+		else if (!metrics["real_stairs_climbed"])
+			failure = "did not climb the real stairs"
+		else
+			for (var/key in metrics)
+				if (findtext(key, "missed_") == 1)
+					failure = "missed [copytext(key, 8)] at [metrics[key]]"
+					break
 	var/list/result = list("passed" = isnull(failure), "failure" = failure, "failed_phase" = failed_phase, "metrics" = metrics, "track" = track, "wall_ds" = world.timeofday - started_tod)
 	fdel("result.json")
 	text2file(json_encode(result), "result.json")

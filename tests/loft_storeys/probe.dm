@@ -185,6 +185,23 @@ var/loft_storeys_probe_checks = 0
 	ann.loft_step(NORTH)
 	loft_storeys_probe_assert(ann.loc == locate(11, 13, 1), "back_where_she_was")
 
+	// Storeys do not collide; things she holds are on her storey; loft steps keep the walking pace.
+	loft_storeys_probe_assert(ann.CanPass(bob, ann.loc, 1, 0) && bob.CanPass(ann, bob.loc, 1, 0), "storeys_do_not_collide")
+	var/obj/item/held_thing = new /obj/item(ann)
+	loft_storeys_probe_assert(is_on_loft(held_thing) && !loft_reach_blocked(ann, held_thing) && loft_reach_blocked(bob, held_thing), "held_things_on_the_holders_storey")
+	qdel(held_thing)
+	var/old_intent = ann.m_intent
+	ann.m_intent = "walk"
+	loft_storeys_probe_assert(ann.loft_step_delay() == ann.movement_delay() + ann.get_walk_delay(), "loft_step_paced_like_the_ground")
+	ann.m_intent = old_intent
+	// A body restored at ground level with the loft walker's layer gets its own back.
+	var/mob/living/human/loft_storeys_probe/dee = loft_storeys_probe_actor(14, 8, "Dee")
+	var/dee_layer = dee.layer
+	dee.layer = 9.5
+	dee.loft_check()
+	loft_storeys_probe_assert(dee.layer == dee_layer, "stray_loft_layer_cleared")
+	qdel(dee)
+
 	// Two on the loft meet; then one stands in the way.
 	var/mob/living/human/loft_storeys_probe/cy = loft_storeys_probe_actor(10, 10, "Cy")
 	loft_storeys_probe_assert(cy.loft_climb(S), "second_climber")

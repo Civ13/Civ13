@@ -104,10 +104,14 @@ def start_recording(ffmpeg, rect, target, fps, inset):
 
 
 def stop_recording(recorder):
+    """Stops ffmpeg; returns True only if it finished the file cleanly."""
     try:
         recorder.communicate(b'q', timeout=30)
     except subprocess.TimeoutExpired:
         recorder.kill()
+        recorder.wait(timeout=15)
+        return False
+    return recorder.returncode == 0
 
 
 def main():
@@ -154,6 +158,8 @@ def main():
         print(f'Daemon PID {daemon.pid} on 127.0.0.1:{port}; output in {output}', flush=True)
         started = time.monotonic()
         last_phase = None
+        bad_recordings = []
+        last_recorded = None
         rect = None
         while not (output / 'result.json').exists():
             if time.monotonic() - started > args.deadline:
@@ -165,7 +171,8 @@ def main():
                 print(f'[{round(time.monotonic() - started)} s] {phase}', flush=True)
                 last_phase = phase
                 if recorder:
-                    stop_recording(recorder)
+                    if not stop_recording(recorder):
+                        bad_recordings.append(last_recorded)
                     recorder = None
                 if phase == 'waiting_for_client' and client is None:
                     client = subprocess.Popen([str(args.byond_bin / 'dreamseeker.exe'), f'byond://127.0.0.1:{port}'])
@@ -176,6 +183,7 @@ def main():
                     rect = place_window(client.pid, *[int(n) for n in args.window.split(',')])
                     print(f'Hidden client windows: {hide_other_windows(client.pid)}', flush=True)
                     recorder = start_recording(args.ffmpeg, rect, output / (phase[5:] + '.mp4'), args.fps, args.inset)
+                    last_recorded = phase[5:] + '.mp4'
             time.sleep(0.05)
         time.sleep(2)
         result = read_json(output / 'result.json')
@@ -184,6 +192,8 @@ def main():
         print(json.dumps({key: result.get(key) for key in ('passed', 'failure', 'failed_phase', 'metrics')}, indent=2))
         if not result.get('passed'):
             raise SystemExit(1)
+        if bad_recordings:
+            raise SystemExit(f'Recording failed for: {", ".join(bad_recordings)}')
     finally:
         if recorder:
             stop_recording(recorder)
