@@ -363,19 +363,21 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 // in 4x4 (aircraft_model_size()).
 /// Returns the list of aircraft model names and their types.
 /proc/aircraft_models()
-	var/static/list/models = list(
-		"Light plane" = /obj/structure/vehicleparts/axis/aircraft/light_plane,
-		"Cabin plane" = /obj/structure/vehicleparts/axis/aircraft/cabin_plane,
-		"Trainer" = /obj/structure/vehicleparts/axis/aircraft/trainer,
-		"Cargo plane" = /obj/structure/vehicleparts/axis/aircraft/cargo_plane,
-		"Twin-engine plane" = /obj/structure/vehicleparts/axis/aircraft/twin_plane,
-		"Airliner" = /obj/structure/vehicleparts/axis/aircraft/airliner,
-		"Jet fighter" = /obj/structure/vehicleparts/axis/aircraft/jet_fighter,
-		"Helicopter" = /obj/structure/vehicleparts/axis/aircraft/helicopter/huey,
-		"Early helicopter" = /obj/structure/vehicleparts/axis/aircraft/helicopter/r4,
-		"Glider" = /obj/structure/vehicleparts/axis/aircraft/glider,
-		"Troop glider" = /obj/structure/vehicleparts/axis/aircraft/glider/troop,
-		)
+	var/static/list/models
+	if(!models)
+		models = list(
+			"Light plane" = /obj/structure/vehicleparts/axis/aircraft/light_plane,
+			"Cabin plane" = /obj/structure/vehicleparts/axis/aircraft/cabin_plane,
+			"Trainer" = /obj/structure/vehicleparts/axis/aircraft/trainer,
+			"Cargo plane" = /obj/structure/vehicleparts/axis/aircraft/cargo_plane,
+			"Twin-engine plane" = /obj/structure/vehicleparts/axis/aircraft/twin_plane,
+			"Airliner" = /obj/structure/vehicleparts/axis/aircraft/airliner,
+			"Jet fighter" = /obj/structure/vehicleparts/axis/aircraft/jet_fighter,
+			"Helicopter" = /obj/structure/vehicleparts/axis/aircraft/helicopter/huey,
+			"Early helicopter" = /obj/structure/vehicleparts/axis/aircraft/helicopter/r4,
+			"Glider" = /obj/structure/vehicleparts/axis/aircraft/glider,
+			"Troop glider" = /obj/structure/vehicleparts/axis/aircraft/glider/troop,
+			)
 	return models
 
 /// Returns the part layout for the named aircraft model.

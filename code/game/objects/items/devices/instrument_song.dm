@@ -116,7 +116,9 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 	var/semitone = number - 12
 	if (semitone < 0 || semitone >= INSTRUMENT_SEMITONES)
 		return null
-	var/static/list/names = list("Cn", "C#", "Dn", "D#", "En", "Fn", "F#", "Gn", "G#", "An", "A#", "Bn")
+	var/static/list/names
+	if(!names)
+		names = list("Cn", "C#", "Dn", "D#", "En", "Fn", "F#", "Gn", "G#", "An", "A#", "Bn")
 	return names[semitone % 12 + 1] + "[round(semitone / 12)]"
 
 // One note played live, for example from a MIDI keyboard. The single entry

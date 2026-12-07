@@ -17,7 +17,9 @@
 
 // Strength by era, Stone Age first; the floor keeps magic working, weakly.
 /proc/magic_era_table()
-	var/static/list/fallback = list(1.5, 1.4, 1.25, 1.0, 0.85, 0.7, 0.6, 0.5, 0.4, 0.35)
+	var/static/list/fallback
+	if(!fallback)
+		fallback = list(1.5, 1.4, 1.25, 1.0, 0.85, 0.7, 0.6, 0.5, 0.4, 0.35)
 	var/list/L = magic_balance("era_strength") // repository_tiers.dm
 	if (!islist(L) || L.len != fallback.len)
 		return fallback

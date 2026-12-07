@@ -181,7 +181,9 @@
 	var/datum/terrain_heights/H = map.terrain_heights()
 	if (!H || !H.rows_by_z["[T.z]"])
 		return
-	var/static/list/dir_names = list("[NORTH]" = "north", "[SOUTH]" = "south", "[EAST]" = "east", "[WEST]" = "west")
+	var/static/list/dir_names
+	if(!dir_names)
+		dir_names = list("[NORTH]" = "north", "[SOUTH]" = "south", "[EAST]" = "east", "[WEST]" = "west")
 	for (var/d in cardinal)
 		var/turf/N = get_step(T, d)
 		if (!N || N.density)

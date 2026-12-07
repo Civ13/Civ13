@@ -326,7 +326,9 @@ This function restores all organs.
 /// Returns the external organ for zone, treating eyes and mouth as the head and defaulting to the chest.
 /mob/living/human/proc/get_organ(var/zone)
 	if (!zone)	zone = "chest"
-	var/static/list/face_zones = list( "eyes", "mouth" )
+	var/static/list/face_zones
+	if(!face_zones)
+		face_zones = list( "eyes", "mouth" )
 	if (zone in face_zones)
 		zone = "head"
 	return organs_by_name[zone]

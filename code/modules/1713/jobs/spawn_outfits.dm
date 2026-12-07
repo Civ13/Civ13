@@ -18,24 +18,26 @@
 // People (origin id) -> dress style.
 /// Returns the table mapping each origin to its dress style.
 /proc/origin_dress_styles()
-	var/static/list/styles = list(
-		"northmen" = "northern", "fjordfolk" = "northern",
-		"hearthlanders" = "mediterranean", "isleborn" = "mediterranean",
-		"dunefolk" = "desert", "grasslanders" = "east_african", "mistwood" = "japanese",
-		"gaels" = "celtic",
-		"latins" = "mediterranean", "hellenes" = "mediterranean",
-		"egyptians" = "desert", "arabs" = "desert", "persians" = "desert",
-		"swahili" = "east_african",
-		"zulu" = "southern_african",
-		"han" = "chinese", "koreans" = "chinese",
-		"yamato" = "japanese",
-		"viet" = "vietnamese",
-		"mongols" = "steppe",
-		"inuit" = "arctic",
-		"cherokee" = "north_american", "sioux" = "north_american", "navajo" = "north_american",
-		"aztecs" = "mesoamerican", "maya" = "mesoamerican",
-		"inca" = "andean",
-		"tupi" = "rainforest", "caribs" = "rainforest")
+	var/static/list/styles
+	if(!styles)
+		styles = list(
+			"northmen" = "northern", "fjordfolk" = "northern",
+			"hearthlanders" = "mediterranean", "isleborn" = "mediterranean",
+			"dunefolk" = "desert", "grasslanders" = "east_african", "mistwood" = "japanese",
+			"gaels" = "celtic",
+			"latins" = "mediterranean", "hellenes" = "mediterranean",
+			"egyptians" = "desert", "arabs" = "desert", "persians" = "desert",
+			"swahili" = "east_african",
+			"zulu" = "southern_african",
+			"han" = "chinese", "koreans" = "chinese",
+			"yamato" = "japanese",
+			"viet" = "vietnamese",
+			"mongols" = "steppe",
+			"inuit" = "arctic",
+			"cherokee" = "north_american", "sioux" = "north_american", "navajo" = "north_american",
+			"aztecs" = "mesoamerican", "maya" = "mesoamerican",
+			"inca" = "andean",
+			"tupi" = "rainforest", "caribs" = "rainforest")
 	return styles
 
 // Dress style -> era -> outfit.

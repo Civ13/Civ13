@@ -6,8 +6,12 @@
 // retain their original order. Each entry has equal probability.
 /// Equips H with a random colonial uniform, using female styles when female_styles is set.
 /datum/job/civilian/proc/equip_random_colonial_uniform(var/mob/living/human/H, var/female_styles)
-	var/static/list/male_uniforms = list(/obj/item/clothing/under/civ1, /obj/item/clothing/under/civ2, /obj/item/clothing/under/civ3, /obj/item/clothing/under/civ5, /obj/item/clothing/under/civ6)
-	var/static/list/female_uniforms = list(/obj/item/clothing/under/civf1, /obj/item/clothing/under/civf2, /obj/item/clothing/under/civf3)
+	var/static/list/male_uniforms
+	if(!male_uniforms)
+		male_uniforms = list(/obj/item/clothing/under/civ1, /obj/item/clothing/under/civ2, /obj/item/clothing/under/civ3, /obj/item/clothing/under/civ5, /obj/item/clothing/under/civ6)
+	var/static/list/female_uniforms
+	if(!female_uniforms)
+		female_uniforms = list(/obj/item/clothing/under/civf1, /obj/item/clothing/under/civf2, /obj/item/clothing/under/civf3)
 	var/list/uniforms = female_styles ? female_uniforms : male_uniforms
 	var/uniform_type = uniforms[rand(1, uniforms.len)]
 	H.equip_to_slot_or_del(new uniform_type(H), slot_w_uniform)

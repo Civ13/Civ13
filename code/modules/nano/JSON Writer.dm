@@ -38,7 +38,9 @@ json_writer
 			. += "]"
 
 		write_string(txt)
-			var/static/list/json_escape = list("\\" = "\\\\", "\"" = "\\\"", "\n" = "\\n")
+			var/static/list/json_escape
+			if(!json_escape)
+				json_escape = list("\\" = "\\\\", "\"" = "\\\"", "\n" = "\\n")
 			for (var/targ in json_escape)
 				var/start = 1
 				while (start <= length(txt))

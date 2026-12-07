@@ -67,7 +67,9 @@
 // Gaia, the start continent, differs from the away rates here.
 /// Returns the table of resource rates for the Gaia continent.
 /proc/continent_gaia_rates()
-	var/static/list/rates = list("tin" = 1, "bauxite" = 0, "uranium" = 0)
+	var/static/list/rates
+	if(!rates)
+		rates = list("tin" = 1, "bauxite" = 0, "uranium" = 0)
 	return rates
 
 // Source-unknown legacy stone takes Gaia's settled, province-neutral rates.
@@ -173,7 +175,9 @@
 // everywhere and fracking in the Americas (province_fracking.dm).
 /// Returns the list of lands where desert oil fields are richest.
 /proc/continent_oil_lands()
-	var/static/list/lands = list(MAP_NOMADS_DESERT, MAP_NOMADS_EARTH_AFRICA)
+	var/static/list/lands
+	if(!lands)
+		lands = list(MAP_NOMADS_DESERT, MAP_NOMADS_EARTH_AFRICA)
 	return lands
 
 /// Returns TRUE when turf T is desert sand or dust.

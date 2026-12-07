@@ -236,22 +236,24 @@ var/global/list/controlled_reactions_by_id = null
 
 // Display labels, output types and exact paid inputs are shared with the picker.
 /obj/structure/reaction_bench/proc/laboratory_product_recipes()
-	var/static/list/recipes = list(
-		"cloth_rayon" = list("Make cloth from rayon fibre", /obj/item/stack/material/cloth, list("rayon_fiber" = 4)),
-		"cloth_lyocell" = list("Make cloth from lyocell fibre", /obj/item/stack/material/cloth, list("lyocell_fiber" = 4)),
-		"polymer_bottle" = list("Make stoppered plastic bottle", /obj/item/weapon/reagent_containers/food/drinks/bottle/plastic/stoppered, list("polyethylene" = 4, "butylrubber" = 1)),
-		"polymer_bag" = list("Make plastic storage bag", /obj/item/weapon/evidencebag, list("polypropylene" = 4)),
-		"polyethylene_sheet" = list("Make polyethylene sheet", /obj/item/stack/material/plastic, list("polyethylene" = 4)),
-		"polypropylene_sheet" = list("Make polypropylene sheet", /obj/item/stack/material/plastic, list("polypropylene" = 4)),
-		"polyethylene_pellets" = list("Granulate polyethylene into thermoplastic pellets", /obj/item/stack/polymer_pellets, list("polyethylene" = 4)),
-		"polypropylene_pellets" = list("Granulate polypropylene into thermoplastic pellets", /obj/item/stack/polymer_pellets, list("polypropylene" = 4)),
-		"polypropylene_cloth" = list("Make polypropylene cloth", /obj/item/stack/material/cloth, list("polypropylene" = 4)),
-		"polypropylene_comb" = list("Make plastic comb", /obj/item/weapon/haircomb, list("polypropylene" = 4)),
-		"polyethylene_ball" = list("Make plastic play ball", /obj/item/weapon/basketball/plastic, list("polyethylene" = 4)),
-		"butyl_tape" = list("Make butyl adhesive tape", /obj/item/taperoll/butyl, list("butylrubber" = 2, "polypropylene" = 2)),
-		"butyl_stopper" = list("Make butyl stopper", /obj/item/butyl_stopper, list("butylrubber" = 1)),
-		"butyl_gasket" = list("Make butyl gasket", /obj/item/butyl_stopper/gasket, list("butylrubber" = 1))
-	)
+	var/static/list/recipes
+	if(!recipes)
+		recipes = list(
+			"cloth_rayon" = list("Make cloth from rayon fibre", /obj/item/stack/material/cloth, list("rayon_fiber" = 4)),
+			"cloth_lyocell" = list("Make cloth from lyocell fibre", /obj/item/stack/material/cloth, list("lyocell_fiber" = 4)),
+			"polymer_bottle" = list("Make stoppered plastic bottle", /obj/item/weapon/reagent_containers/food/drinks/bottle/plastic/stoppered, list("polyethylene" = 4, "butylrubber" = 1)),
+			"polymer_bag" = list("Make plastic storage bag", /obj/item/weapon/evidencebag, list("polypropylene" = 4)),
+			"polyethylene_sheet" = list("Make polyethylene sheet", /obj/item/stack/material/plastic, list("polyethylene" = 4)),
+			"polypropylene_sheet" = list("Make polypropylene sheet", /obj/item/stack/material/plastic, list("polypropylene" = 4)),
+			"polyethylene_pellets" = list("Granulate polyethylene into thermoplastic pellets", /obj/item/stack/polymer_pellets, list("polyethylene" = 4)),
+			"polypropylene_pellets" = list("Granulate polypropylene into thermoplastic pellets", /obj/item/stack/polymer_pellets, list("polypropylene" = 4)),
+			"polypropylene_cloth" = list("Make polypropylene cloth", /obj/item/stack/material/cloth, list("polypropylene" = 4)),
+			"polypropylene_comb" = list("Make plastic comb", /obj/item/weapon/haircomb, list("polypropylene" = 4)),
+			"polyethylene_ball" = list("Make plastic play ball", /obj/item/weapon/basketball/plastic, list("polyethylene" = 4)),
+			"butyl_tape" = list("Make butyl adhesive tape", /obj/item/taperoll/butyl, list("butylrubber" = 2, "polypropylene" = 2)),
+			"butyl_stopper" = list("Make butyl stopper", /obj/item/butyl_stopper, list("butylrubber" = 1)),
+			"butyl_gasket" = list("Make butyl gasket", /obj/item/butyl_stopper/gasket, list("butylrubber" = 1))
+		)
 	return recipes
 
 /obj/structure/reaction_bench/proc/can_granulate(mob/user)

@@ -102,10 +102,12 @@
 // list(resist percent, rain ticks it lasts).
 /// Returns the table of reagents that can waterproof clothing, with their strength and duration.
 /proc/waterproofing_reagents()
-	var/static/list/sources = list(
-		"lard" = list(60, 1800),
-		"olive_oil" = list(45, 1200),
-		"cornoil" = list(45, 1200))
+	var/static/list/sources
+	if(!sources)
+		sources = list(
+			"lard" = list(60, 1800),
+			"olive_oil" = list(45, 1200),
+			"cornoil" = list(45, 1200))
 	return sources
 
 // Rub grease from a held container into this garment. TRUE when handled.

@@ -33,21 +33,23 @@ var/global/mountain_seam_marked = FALSE
 // Ore -> weight out of 100, its age gate, and its per-load amount range.
 /// Returns the table of ores that mountain seams can hold, with their weights and era limits.
 /proc/mountain_seam_ores()
-	var/static/list/ores = list(
-		/obj/item/stack/ore/copper = list(22, 0, 4, 8),
-		/obj/item/stack/ore/tin = list(16, 0, 4, 8),
-		/obj/item/stack/ore/iron = list(22, 1, 4, 8),
-		/obj/item/stack/ore/zinc = list(6, 1, 4, 8),
-		/obj/item/stack/ore/coal = list(10, 2, 8, 12),
-		/obj/item/stack/ore/saltpeter = list(4, 2, 3, 4),
-		/obj/item/stack/ore/sulphur = list(4, 2, 3, 4),
-		/obj/item/stack/ore/lead = list(4, 2, 3, 4),
-		/obj/item/stack/ore/silver = list(3, 0, 1, 2),
-		/obj/item/stack/ore/gold = list(1, 0, 1, 2),
-		/obj/item/stack/ore/mercury = list(2, 1, 1, 2), // cinnabar (mercury.dm)
-		/obj/item/stack/ore/gold_quartz = list(3, 1, 2, 4), // lode ore (lode.dm)
-		/obj/item/stack/ore/silver_lode = list(3, 1, 2, 4),
-	)
+	var/static/list/ores
+	if(!ores)
+		ores = list(
+			/obj/item/stack/ore/copper = list(22, 0, 4, 8),
+			/obj/item/stack/ore/tin = list(16, 0, 4, 8),
+			/obj/item/stack/ore/iron = list(22, 1, 4, 8),
+			/obj/item/stack/ore/zinc = list(6, 1, 4, 8),
+			/obj/item/stack/ore/coal = list(10, 2, 8, 12),
+			/obj/item/stack/ore/saltpeter = list(4, 2, 3, 4),
+			/obj/item/stack/ore/sulphur = list(4, 2, 3, 4),
+			/obj/item/stack/ore/lead = list(4, 2, 3, 4),
+			/obj/item/stack/ore/silver = list(3, 0, 1, 2),
+			/obj/item/stack/ore/gold = list(1, 0, 1, 2),
+			/obj/item/stack/ore/mercury = list(2, 1, 1, 2), // cinnabar (mercury.dm)
+			/obj/item/stack/ore/gold_quartz = list(3, 1, 2, 4), // lode ore (lode.dm)
+			/obj/item/stack/ore/silver_lode = list(3, 1, 2, 4),
+		)
 	return ores
 
 // 16 bits from md5, exact in BYOND numbers.
@@ -118,7 +120,9 @@ var/global/mountain_seam_marked = FALSE
 // The seam's own ore sprite, faded and small, on the floor tile. Runtime only.
 /// Returns the shared marker image used to show an ore type on a seam tile.
 /proc/mountain_seam_marker(ore_type)
-	var/static/list/markers = list()
+	var/static/list/markers
+	if(!markers)
+		markers = list()
 	var/image/I = markers[ore_type]
 	if (!I)
 		var/obj/item/stack/ore/O = ore_type
