@@ -106,6 +106,10 @@
 #define ORBIT_MAP_TURN_RIDER_DIR NORTH // The way the upright rider faces: the pod's forward, which is up the screen.
 
 /client/var/tmp/datum/orbit_map_turn/orbit_map_turn = null
+// The turn that was last made for this client, until it is deleted. Whoever nulls orbit_map_turn without deleting
+// the datum (an operator setting the var) leaves a turn that still holds the view grown and the zoom fixed; the
+// next sky update finds it here and deletes it (orbit_map_turn_tidy()).
+/client/var/tmp/datum/orbit_map_turn/orbit_map_turn_made = null
 
 // A plane master for a world plane that has none. Under /obj/screen/orbit_sky
 // so the scope and distance views keep it with the rest of the renderer.
@@ -266,6 +270,34 @@
 		ends[i] = jointext(words, ",")
 	return jointext(ends, " to ")
 
+/// Returns screen_loc loc with its tile numbers moved by (dx, dy) tiles and kept inside view (null: not kept), or loc as it is when it is not written in tile numbers alone ("23:5,14" is; an edge word, the middle or another map is not). Tile numbers count from the lower left of the whole view, so what is written in them - the hover label and the crosshair at the pointer, a storage window - moves by the tiles a grown view adds below and left of it, and back when the view drops: left as it was, such an object lies past the east or north edge of the smaller view, the client adds a border for it and a map stretched to fit is drawn smaller in a corner of the pane.
+/proc/orbit_map_turn_loc_tiles(loc, dx, dy, view = null)
+	if (!istext(loc) || (!dx && !dy && isnull(view)))
+		return loc
+	var/list/V = isnull(view) ? null : getviewsize(view)
+	var/list/by = list(dx, dy)
+	var/list/ends = splittext(loc, " to ")
+	for (var/i in 1 to ends.len)
+		var/list/words = splittext(ends[i], ",")
+		if (words.len != 2)
+			return loc
+		for (var/n in 1 to 2)
+			var/word = trim(words[n])
+			var/rest = ""
+			var/colon = findtext(word, ":")
+			if (colon)
+				rest = copytext(word, colon)
+				word = copytext(word, 1, colon)
+			var/tile = text2num(word)
+			if (!isnum(tile) || "[tile]" != word)
+				return loc
+			tile += by[n]
+			if (V)
+				tile = clamp(tile, 1, V[n])
+			words[n] = "[tile][rest]"
+		ends[i] = jointext(words, ",")
+	return jointext(ends, " to ")
+
 /// Returns the planes of the world scene, which all turn together.
 /proc/orbit_map_turn_planes()
 	return list(SPACE_PLANE, OPENSPACE_PLANE, OVER_OPENSPACE_PLANE, UNDERFLOOR_PLANE, FLOOR_PLANE, GAME_PLANE, ROOF_PLANE, LIGHTING_PLANE, LIGHTING_MASK_PLANE, CHAT_PLANE)
@@ -415,6 +447,11 @@
 /datum/orbit_map_turn/New(client/C)
 	..()
 	owner = C
+	if (C)
+		// One turn a client: an older one still holds the view and the zoom.
+		if (C.orbit_map_turn_made && C.orbit_map_turn_made != src && !QDELETED(C.orbit_map_turn_made))
+			qdel(C.orbit_map_turn_made)
+		C.orbit_map_turn_made = src
 
 /datum/orbit_map_turn/Destroy()
 	for (var/obj/screen/P in turned)
@@ -442,6 +479,12 @@
 	own.Cut()
 	pressed = null
 	pressed_as = null
+	if (owner)
+		// Deleted directly (not by the verb's "Off"): the client is not left holding a deleted turn.
+		if (owner.orbit_map_turn == src)
+			owner.orbit_map_turn = null
+		if (owner.orbit_map_turn_made == src)
+			owner.orbit_map_turn_made = null
 	owner = null
 	return ..()
 
@@ -758,6 +801,8 @@
 		var/factor = orbit_map_turn_zoom(C.shown_view(), got["size"], grown_view ? null : got["view-size"])
 		if (!factor)
 			zoom = "failed"
+			// A zoom an earlier turn left fixed is not kept.
+			orbit_map_turn_zoom_back(C)
 			to_chat(C, "<span class='warning'>Map turn: the map pane did not say how large it is, so the view is not grown and the corners stay empty.</span>")
 			waited()
 			return
@@ -818,9 +863,17 @@
 	pad_y = pad[2]
 	base_view = owner.view
 	grown_view = target
+	// The hover label goes back to its own place: it is next written where the pointer is in the grown view.
+	owner.hover_name_view_changed()
 	owner.view_shown = base_view
 	owner.view = grown_view
 	grown_at = world.time
+	// What is written in tile numbers stays where it is on the screen (orbit_map_turn_loc_tiles()).
+	for (var/atom/movable/A in owner.screen)
+		var/moved = orbit_map_turn_loc_tiles(A.screen_loc, pad_x / ORBIT_MAP_TURN_TILE, pad_y / ORBIT_MAP_TURN_TILE, grown_view)
+		if (moved != A.screen_loc)
+			A.screen_loc = moved
+			hud_moved |= A
 	lay_hud()
 	sweep()
 	if (!sweep_timer)
@@ -833,6 +886,8 @@
 		sweep_timer = null
 	if (!grown_view)
 		return
+	if (owner)
+		owner.hover_name_view_changed()
 	restore_hud()
 	if (owner)
 		if (orbit_map_turn_same_view(owner.view, grown_view))
@@ -843,6 +898,11 @@
 	pad_x = 0
 	pad_y = 0
 	lay_hud()
+	// The map must be exactly the view again, or stretching it to fit draws it smaller.
+	if (owner)
+		var/list/borders = orbit_map_turn_borders(owner.screen, owner.view)
+		if (borders.len)
+			to_chat(owner, "<span class='warning'>Map turn: with the view back at [owner.view] these screen objects lie past it, and the map is drawn smaller for them: [jointext(borders, "; ")].</span>")
 
 /// Lays the owner's HUD out again for the view as it stands.
 /datum/orbit_map_turn/proc/lay_hud()
@@ -882,7 +942,7 @@
 		hud_moved |= A
 		.++
 
-/// Puts every moved screen object, and any of also that took a moved one's place, back where the smaller view has it.
+/// Puts every moved screen object, and any of also that took a moved one's place, back where the smaller view has it. What is written in tile numbers (it follows the pointer, which counts in the grown view) moves back by the tiles the grown view added, and is kept inside the smaller view.
 /datum/orbit_map_turn/proc/restore_hud(list/also = null)
 	var/list/all = hud_moved.Copy()
 	if (also)
@@ -895,16 +955,49 @@
 		var/was = istext(A.screen_loc) ? hud_shifts[A.screen_loc] : null
 		if (was)
 			A.screen_loc = was
+		else if (pad_x || pad_y)
+			was = orbit_map_turn_loc_tiles(A.screen_loc, -pad_x / ORBIT_MAP_TURN_TILE, -pad_y / ORBIT_MAP_TURN_TILE, base_view)
+			if (was != A.screen_loc)
+				A.screen_loc = was
 	hud_shifts = list()
 	hud_moved = list()
 
 /// Lets go of a zoom the map turn fixed for client C, back to stretching to fit.
 /proc/orbit_map_turn_zoom_back(client/C)
-	if (!C || (C.orbit_map_turn && C.orbit_map_turn.zoom == "held"))
+	if (!C || !C.view_zoom_held)
+		return
+	var/datum/orbit_map_turn/T = C.orbit_map_turn_made
+	// Another turn holds the zoom now, or is about to.
+	if (T && !QDELETED(T) && (T.zoom == "held" || T.zoom == "asking"))
 		return
 	C.view_zoom_held = FALSE
 	winset(C, "mapwindow.map", "zoom=0")
 	C.fit_viewport_soon()
+
+/// Puts right what a map turn that is gone, or no longer this client's, left behind: called with every sky update, so the normal view stretched to fit is what a client without a turn always comes back to.
+/client/proc/orbit_map_turn_tidy()
+	var/datum/orbit_map_turn/T = orbit_map_turn_made
+	if (T && (QDELETED(T) || T.owner != src))
+		orbit_map_turn_made = null
+		T = null
+	if (orbit_map_turn && QDELETED(orbit_map_turn))
+		orbit_map_turn = null
+	if (T && T != orbit_map_turn)
+		// Its var was nulled without deleting it: deleting it drops the view and lets go of the zoom.
+		qdel(T)
+		T = null
+	if (T || !view_shown)
+		return
+	// No turn at all, and the view still grown (a turn deleted without Destroy()).
+	if (orbit_map_turn_same_view(view, orbit_map_turn_view(view_shown)))
+		view = view_shown
+	view_shown = null
+	hover_name_view_changed()
+	var/mob/living/human/H = mob
+	if (istype(H) && H.hud_used && prefs)
+		H.apply_hud_layout()
+	if (view_zoom_held)
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(orbit_map_turn_zoom_back), src), 2)
 
 // ---------------------------------------------------------------- clicks
 
@@ -1005,26 +1098,37 @@
 		return "[base_view] grown to [grown_view][hold ? " for the ride" : ""], zoom [zoom]"
 	return "not grown now[zoom ? ", zoom [zoom]" : ""]"
 
-/// Returns the screen objects in things that make the client add a border east or north of view (orbit_sky_spill()), as a list of lines.
+/// Returns the screen objects in things that make the client add a border east or north of view (orbit_sky_spill()), as a list of lines. An object bound to its tile (TILE_BOUND, which nearly every screen object is) counts as one tile whatever its icon, but its own tile past the view is a border all the same; a strip is read at its far end.
 /proc/orbit_map_turn_borders(list/things, view)
 	var/list/out = list()
 	for (var/obj/screen/S in things)
-		if (!istext(S.screen_loc) || findtext(S.screen_loc, " to ") || (S.appearance_flags & TILE_BOUND))
+		if (!istext(S.screen_loc))
 			continue
 		var/list/px = S.hud_icon_px()
-		var/list/spill = orbit_sky_spill(S.screen_loc, px[1], px[2], view)
+		var/loc = S.screen_loc
+		var/strip = findtext(loc, " to ")
+		if (strip)
+			loc = copytext(loc, strip + 4)
+		if (strip || (S.appearance_flags & TILE_BOUND))
+			px = list(ORBIT_MAP_TURN_TILE, ORBIT_MAP_TURN_TILE)
+		var/list/spill = orbit_sky_spill(loc, px[1], px[2], view)
 		if (spill[1] || spill[2])
 			out += "[S.name ? S.name : S.type] at [S.screen_loc] ([px[1]]x[px[2]] px): [spill[1]] east, [spill[2]] north"
 	return out
 
 /// Tells the owner how the map pane stands: its size, the size the map is drawn at, the zoom, and whatever makes the map larger than the view.
 /datum/orbit_map_turn/proc/tell_pane()
+	if (owner)
+		owner.orbit_map_turn_tell_pane()
+
+/// Tells this client how its map pane stands, with a map turn or without one, after wait deciseconds.
+/client/proc/orbit_map_turn_tell_pane(wait = 0)
 	set waitfor = FALSE
-	if (!owner)
-		return
-	var/client/C = owner
+	if (wait > 0)
+		sleep(wait)
+	var/client/C = src
 	var/list/got = params2list(winget(C, "mapwindow.map", "size;view-size;zoom;icon-size;letterbox"))
-	if (QDELETED(src) || !C || owner != C)
+	if (!C)
 		return
 	var/list/V = getviewsize(C.view)
 	var/list/D = istext(got["view-size"]) ? splittext(got["view-size"], "x") : list()
@@ -1034,7 +1138,7 @@
 		var/wide = text2num(D[2]) * V[1] / V[2]
 		shape = abs(wide - text2num(D[1])) <= V[1] ? "the view's own shape" : "not the view's shape (the view alone would be [round(wide)] wide): something adds a border"
 	var/list/borders = orbit_map_turn_borders(C.screen, C.view)
-	to_chat(C, "<span class='notice'>Map pane [got["size"]], map drawn at [got["view-size"]] ([shape]), zoom [got["zoom"]], icon size [got["icon-size"]], letterbox [got["letterbox"]]. View [V[1]]x[V[2]][C.view_shown ? ", shown [C.view_shown]" : ""]; [view_name()]. Screen objects past the view: [borders.len ? jointext(borders, "; ") : "none found"].</span>")
+	to_chat(C, "<span class='notice'>Map pane [got["size"]], map drawn at [got["view-size"]] ([shape]), zoom [got["zoom"]], icon size [got["icon-size"]], letterbox [got["letterbox"]]. View [V[1]]x[V[2]][C.view_shown ? ", shown [C.view_shown]" : ""]; [C.orbit_map_turn ? C.orbit_map_turn.view_name() : "no map turn"][C.view_zoom_held ? ", zoom held" : ""]. Screen objects past the view: [borders.len ? jointext(borders, "; ") : "none found"].</span>")
 
 // ---------------------------------------------------------------- hooks
 
@@ -1080,6 +1184,8 @@
 			qdel(orbit_map_turn)
 			orbit_map_turn = null
 		orbit_sky_update(orbit_sunlit(), 0)
+		// Once the zoom is let go and the pane refitted: how the pane stands, for the report.
+		orbit_map_turn_tell_pane(15)
 		return
 	if (!orbit_map_turn)
 		orbit_map_turn = new /datum/orbit_map_turn(src)

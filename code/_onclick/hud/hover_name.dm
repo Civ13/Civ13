@@ -205,21 +205,24 @@
 	if (!parentmob || !parentmob.client)
 		return
 	var/client/C = parentmob.client
-	var/list/size = getviewsize(C.view)
+	// The part of the view the player sees (mob_view.dm); the pointer counts from the edge of the whole view.
+	var/list/size = getviewsize(C.shown_view())
+	var/list/pad = C.shown_view_pad()
 	var/view_w = size[1] * 32
 	var/view_h = size[2] * 32
 	// Oversized art (tree canopies, vehicles) can report a pointer position
 	// outside the view. Clamp it, and keep the whole panel inside the view: a
 	// screen object past the view edge makes the client grow the map, which
 	// drags the viewport around while the pointer moves.
-	var/mx = max(0, min(view_w - 1, (C.mouse_screen_x - 1) * 32 + C.mouse_screen_pixel_x))
-	var/my = max(0, min(view_h - 1, (C.mouse_screen_y - 1) * 32 + C.mouse_screen_pixel_y))
+	var/mx = max(0, min(view_w - 1, (C.mouse_screen_x - 1) * 32 + C.mouse_screen_pixel_x - pad[1]))
+	var/my = max(0, min(view_h - 1, (C.mouse_screen_y - 1) * 32 + C.mouse_screen_pixel_y - pad[2]))
 	var/x = max(1, min(mx + 10, view_w - hover_text_width + 1))
 	// The panel hangs below the pointer; near the bottom edge it flips above.
 	var/top = min(view_h, my - 20)
 	if (top < hover_text_height)
 		top = min(view_h, my + 8 + hover_text_height)
-	var/y = max(1, top - hover_text_height + 1)
+	var/y = max(1, top - hover_text_height + 1) + pad[2]
+	x += pad[1]
 	var/tx = round(x / 32)
 	var/ty = round(y / 32)
 	var/pointer_loc = "[tx + 1]:[x - tx * 32],[ty + 1]:[y - ty * 32]"
@@ -406,6 +409,13 @@
 	if (prefs && !prefs.hover_text_enabled)
 		return
 	label?.set_target(target)
+
+/// Clears the hover name label and puts it back at its own place: after the view changed size, where the pointer last was may lie past the view, and a screen object there makes the client add a border to the map.
+/client/proc/hover_name_view_changed()
+	clear_hover_name()
+	var/obj/screen/hover_name/label = hover_name_widget()
+	if (label)
+		label.screen_loc = initial(label.screen_loc)
 
 /// Clears the hover name label.
 /client/proc/clear_hover_name()

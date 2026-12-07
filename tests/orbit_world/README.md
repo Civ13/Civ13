@@ -373,8 +373,23 @@ while nothing changes, a long turn ends on the new heading, the sun goes in
 the world's shadow, a wider view lays the sky out again, letting go squares
 the sky and drops the compass, a station brings the compass back without a
 drift, and a player who turned it off or is off the orbit world has no sky.
+For coverage it checks that the stars, the limb and the body under it reach
+every edge of the 21x15 and 15x15 views at 0, 45 and 90 degrees and of five
+views at every heading (which the limb's sprite alone does not for 35x25),
+that the body is an underlay of the limb one sprite down, and that the edge
+images which carry vacuum past a plane's edge are one a side of every edge
+turf (three at a corner), black on the vacuum's plane with no mouse, made
+once, and cover every tile within 17 of the plane from the nearest edge turf.
 It needs no client, so the screen itself (the vacuum mask and the plane
 masters) is not exercised.
+
+For switching the map turn off it checks that a label left at the pointer
+in the grown view lies two tiles past the 21x15 view, that tile numbers move
+by the added tiles and back and are kept inside the view while edge words,
+the middle and other maps are not touched, that after the HUD is put back
+nothing on a stand-in screen (swept HUD tiles, the sky, a label, a crosshair
+and a storage strip written at the far corner) lies past the 21x15 or the
+15x15 view, and that a turn deleted directly leaves nothing in hand.
 
 `orbit_map_turn_checks()` checks the map turn prototype
 (`orbit_map_turn.dm`, off unless a debug verb switches it on): the map turns

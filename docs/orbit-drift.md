@@ -158,9 +158,26 @@ player reads a craft's turn from the sky behind it.
   lighting treat it as they treated the space tile. A client without a sky
   sees the plain space tile as before. Anything drawn on a vacuum turf itself
   (a turf overlay) is hidden under the sky.
+- **Past the edge of a plane**: there are no turfs there, so no vacuum and
+  no mask, and the sky stopped at the plane's edge: near one the planet's
+  face was cut off under a thin rim, and with the map turned a black wedge
+  stood past the limb (seen in Dream Seeker, 2026-12-07). A client with a sky
+  therefore also holds one image a side on every edge turf of the plane its
+  eye is on (`orbit_sky_edge_images()`, made once a plane): black on
+  `SPACE_PLANE`, a tile wide and 40 tiles outward (a 40-tile square at a
+  corner), with no mouse. It is part of the mask, moves with its turf in the
+  same frame and turns with the map where the map turns. They are client
+  images: nothing is on the map, nothing is saved, and a client whose sky is
+  off sees the black that was there before.
 - **Size**: the 480 px sprites are enlarged in whole steps to cover the
   view's diagonal (`orbit_sky_scale()`: 2 for the 21x15 and 15x15 views), so
-  no turn shows an edge.
+  no turn shows an edge. The limb's sprite ends 162 px under the limb's top,
+  which a wide view turned to its diagonal passes (35x25 by a few pixels),
+  so the world's body goes on under it: the `body` state is the same ground
+  drawn on for another 480 px and is an underlay of the limb one sprite
+  down, scaled, placed and turned with it as one. `orbit_sky_covers()` says
+  whether a point of the view is covered, and the probe holds the edges of
+  the 21x15, 15x15, 25x25, 29x29 and 35x25 views to it at every heading.
 - **No border**: the client adds a border to the map for a large icon that
   reaches past the view, and it counts whole tiles and the icon's own size
   only - pixel offsets and transforms are left out (DM reference, "HUD /
@@ -171,7 +188,9 @@ player reads a craft's turn from the sky behind it.
   25x22 map; stretched to fit, the picture then filled only the lower left
   of the pane (seen in Dream Seeker, 2026-12-07). `orbit_sky_spill()` works
   out the border a screen_loc makes, and the probe holds every part of the
-  sky and compass to none.
+  sky and compass to none. Nearly every screen object is `TILE_BOUND` (the
+  default for atoms here) and counts as one tile whatever its icon, but its
+  own tile past the view is a border all the same.
 - **Cost**: `orbit_sky_tick()` runs once a second from a startup timer and
   returns at once off the orbit world. It reads each client's reference and
   sends new transforms only when the heading, drift, view or day changed; the
@@ -180,7 +199,7 @@ player reads a craft's turn from the sky behind it.
   once (`orbit_sky_refresh()` from the pod's `post_buckle_mob()`).
 - The "Turning sky and compass in orbit" preference turns it off for one
   player. Nothing is saved.
-- Sprites: `icons/mob/screen/orbit_sky.dmi` (`stars`, `limb`) and
+- Sprites: `icons/mob/screen/orbit_sky.dmi` (`stars`, `limb`, `body`) and
   `orbit_sky_small.dmi` (`sun`, `compass`, `compass_needle`,
   `compass_drift`). `tests/sprites/preview_orbit_sky.py <png>` lays them out
   as the HUD does, for review without a client. Probe: `orbit_sky_checks()`
@@ -321,15 +340,35 @@ nothing is saved and there is no preference.
     (`WEST`, `EAST`, `SOUTH`, `NORTH`) is moved in by the tiles added on that
     side (`orbit_map_turn_loc_shift()`), by a sweep
     that runs when the HUD is laid out and every 0.2 s while the view is
-    grown, and is put back when it drops. `CENTER` stays the middle, and
-    plain tile numbers are left alone: they come from the pointer, which
-    already counts in the grown view. A moved word keeps whole tiles as
+    grown, and is put back when it drops. `CENTER` stays the middle. Plain
+    tile numbers count from the lower left of the whole view, so the sweep
+    leaves them alone (they come from the pointer, which already counts in
+    the grown view), but they move with the view: by the added tiles when it
+    grows and back, kept inside the smaller view, when it drops
+    (`orbit_map_turn_loc_tiles()`). Left where it was, the hover label last
+    written at the pointer lay past the east edge of the smaller view; the
+    client added a border for it and the map, stretched to fit again, was
+    drawn smaller with black down the right until the label next moved (seen
+    in Dream Seeker, 2026-12-07, after every switch-off). The label is also
+    cleared and put back at its own place at each change of view, and while
+    the view is grown it is kept inside the part the player sees. A moved word keeps whole tiles as
     tiles (`NORTH-1:-6` becomes `NORTH-9:58`, a tile short with 32 to 63
     pixels to make it up, a form nothing else writes): written as pixels
     from the edge, an icon larger than a tile would count as reaching past
     the view and make a border, which slides the cut-off picture.
   The verb's "Report the map pane" prints the pane's size, the size the map
-  is drawn at, the zoom and every screen object that makes a border.
+  is drawn at, the zoom and every screen object that makes a border; "Off"
+  prints the same 1.5 s later, once the zoom is let go and the pane refitted,
+  and dropping the view warns at once if anything on the screen lies past it.
+- **Switching off**: `Destroy()` squares the masters, drops the view and puts
+  the HUD back in the same tick (the zoom still fixed, so the picture does
+  not change), lets go of the zoom 0.2 s later and refits the pane. It also
+  clears the client's own reference, so a turn deleted directly leaves none
+  behind. A turn whose reference was nulled without deleting it (an operator
+  setting the var) still holds the view and the zoom; the client remembers
+  the turn made for it (`orbit_map_turn_made`) and every sky update deletes
+  one that is no longer its own (`orbit_map_turn_tidy()`), or, with no turn
+  at all and the view still grown, drops the view back itself.
 - **Clicks**: the server cannot see the picture, and whether Dream Seeker
   allows for a plane master's transform when it picks what is under the
   pointer is not known here. Every click on the map is therefore checked from

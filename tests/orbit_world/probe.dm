@@ -1066,6 +1066,32 @@ var/global/orbit_failures = 0
 	var/list/ref = orbit_sky_reference(M)
 	return ref ? "[ref["mode"]]|[ref["heading"]]|[isnull(ref["drift"]) ? "none" : ref["drift"]]" : "none"
 
+/// Returns how many tiles within reach tiles past the edges of the plane none of images covers from the edge turf nearest that tile (which is in any view that shows the tile).
+/proc/orbit_sky_edge_uncovered(list/images, reach)
+	. = 0
+	var/list/by_turf = list()
+	for (var/image/I in images)
+		var/turf/T = I.loc
+		var/key = "[T.x],[T.y]"
+		if (!by_turf[key])
+			by_turf[key] = list()
+		by_turf[key] += I
+	for (var/x in (1 - reach) to (world.maxx + reach))
+		for (var/y in (1 - reach) to (world.maxy + reach))
+			if (x >= 1 && x <= world.maxx && y >= 1 && y <= world.maxy)
+				continue
+			var/tx = clamp(x, 1, world.maxx)
+			var/ty = clamp(y, 1, world.maxy)
+			var/found = FALSE
+			for (var/image/I in by_turf["[tx],[ty]"])
+				var/matrix/M = I.transform
+				// The middle of the black, in tiles from the turf, and half its size.
+				if (abs(x - tx - M.c / 32) <= M.a / 2 && abs(y - ty - M.f / 32) <= M.e / 2)
+					found = TRUE
+					break
+			if (!found)
+				.++
+
 // The turning sky (orbit_sky.dm): what a player's sky turns by in open space,
 // on a station and clamped to a pod, the compass hands, the size of the sky,
 // and the sky going away off the orbit world.
@@ -1128,7 +1154,36 @@ var/global/orbit_failures = 0
 	orbit_check("the world below turns with the stars", orbit_sky_matrix_text(orbit_sky_limb_matrix(90, 2, 480)), "0,-2,-36,2,0,0")
 	orbit_check("a compass hand points at its heading", orbit_sky_matrix_text(orbit_sky_hand_matrix(90)), "0,1,0,-1,0,0")
 
+	// Coverage (seen in Dream Seeker, 2026-12-07: parts of the pane black): the stars, the limb and the body under it reach every edge of the view at any turn.
+	var/list/bare = list()
+	for (var/cover_view in list("21x15", "15x15"))
+		for (var/cover_heading in list(0, 45, 90))
+			bare += orbit_sky_bare(cover_view, cover_heading)
+	orbit_check("the sky covers the 21x15 and 15x15 views at 0, 45 and 90 degrees", jointext(bare, "|"), "0|0|0|0|0|0")
+	var/bare_any = 0
+	var/bare_limb_only = 0
+	for (var/cover_heading in 0 to 359)
+		for (var/cover_view in list("21x15", "15x15", "35x25", "29x29", "25x25"))
+			bare_any += orbit_sky_bare(cover_view, cover_heading)
+		bare_limb_only += orbit_sky_bare("35x25", cover_heading, FALSE)
+	orbit_check("and every view at every heading, which the limb's sprite alone did not for a wide one", "[bare_any]|[bare_limb_only > 0 ? 1 : 0]", "0|1")
+	orbit_check("a point beside the world below or past the stars is not covered", "[orbit_sky_covers("21x15", 0, 0, 0) ? 1 : 0]|[orbit_sky_covers("21x15", 0, 500, 0) ? 1 : 0]|[orbit_sky_covers("21x15", 0, 0, -450) ? 1 : 0]|[orbit_sky_covers("21x15", 0, 0, -450, FALSE) ? 1 : 0]", "1|0|1|0")
+	var/obj/screen/orbit_sky/limb/world_below = new()
+	var/image/world_body = world_below.underlays.len ? world_below.underlays[1] : null
+	orbit_check("the world's body is an underlay of the limb, one sprite under it, and adds no border", "[world_below.underlays.len]|[world_body ? world_body.icon_state : "none"]|[world_body ? world_body.pixel_y : 0]|[("body" in icon_states(world_below.icon)) ? 1 : 0]|[world_below.screen_loc]", "1|body|-480|1|CENTER-7,CENTER-7")
+	qdel(world_below)
+	// Past the edge of a plane there are no turfs to mask the sky to: images on the edge turfs carry the vacuum on.
+	var/list/edge_counts = list()
+	for (var/turf/edge_turf in list(locate(1, 1, 1), locate(world.maxx, world.maxy, 1), locate(5, 1, 1), locate(world.maxx, 6, 1), locate(5, 6, 1)))
+		edge_counts += length(orbit_sky_edge_sides(edge_turf))
+	orbit_check("a corner turf carries vacuum three ways, an edge turf one, an inner turf none", jointext(edge_counts, "|"), "3|3|1|1|0")
+	orbit_check("east of an edge turf: a tile wide, forty out; a corner: forty each way", "[orbit_sky_matrix_text(orbit_sky_edge_matrix(1, 0))]|[orbit_sky_matrix_text(orbit_sky_edge_matrix(-1, -1))]", "40,0,656,0,1,0|40,0,-656,0,40,-656")
+	var/list/edge_images = orbit_sky_edge_images(1)
+	var/image/edge_first = edge_images[1]
+	orbit_check("a plane's edge images: one a side of every edge turf, black on the vacuum's plane, no mouse, made once", "[edge_images.len]|[edge_first.plane == SPACE_PLANE ? 1 : 0]|[edge_first.mouse_opacity]|[edge_first.color]|[isturf(edge_first.loc) ? 1 : 0]|[orbit_sky_edge_images(1) == edge_images ? 1 : 0]|[isnull(orbit_sky_edge_images(0)) ? 1 : 0]", "[2 * (world.maxx + world.maxy) + 4]|1|0|#000000|1|1|1")
+	orbit_check("every tile past the plane within a grown view of an eye by the edge is covered from an edge turf nearer the eye", "[orbit_sky_edge_uncovered(edge_images, 17)]", "0")
 	var/datum/orbit_sky/sky = orbit_sky_step(null, null, H, "21x15", TRUE)
+	orbit_check("with no client nobody is given edge images", "[isnull(sky.edges) ? 1 : 0]", "1")
 	orbit_check("a rider gets a sky with a compass", sky ? "[sky.mode]|[sky.heading]|[sky.drift_heading]|[sky.compass_on ? 1 : 0]|[sky.sun.alpha]|[sky.drift.alpha]" : "none", "pod|30|90|1|255|255")
 	orbit_check("the stars are drawn turned against the pod", orbit_sky_matrix_text(sky.stars.transform), orbit_sky_matrix_text(orbit_sky_stars_matrix(30, 2)))
 	orbit_check("the needle and the drift arrow point their ways", "[orbit_sky_matrix_text(sky.needle.transform)]|[orbit_sky_matrix_text(sky.drift.transform)]", "[orbit_sky_matrix_text(orbit_sky_hand_matrix(30))]|[orbit_sky_matrix_text(orbit_sky_hand_matrix(90))]")
@@ -2862,6 +2917,52 @@ var/global/orbit_failures = 0
 	orbit_check("dropping the view back puts the HUD back", "[slot.screen_loc]|[worn.screen_loc]|[dial.screen_loc]|[T.hud_shifts.len]|[T.hud_moved.len]", "WEST:104,SOUTH:5|WEST:104,SOUTH:5|CENTER:-16,NORTH-1:-6|0|0")
 	T.pad_x = 0
 	T.pad_y = 0
+	// Switching off (seen in Dream Seeker, 2026-12-07: the map drawn smaller, black down the right). What follows the pointer is
+	// written in tile numbers of the grown view; left there when the view drops, it lies past the smaller view and the client adds a border.
+	orbit_check("a label left at the pointer in the grown view is two tiles past the 21x15 view", jointext(orbit_sky_spill("23:5,14:3", 32, 32, "21x15"), ","), "2,0")
+	orbit_check("tile numbers move by the tiles a grown view adds, and back", "[orbit_map_turn_loc_tiles("19:5,7:3", 4, 7, "29x29")]|[orbit_map_turn_loc_tiles("23:5,14:3", -4, -7, "21x15")]|[orbit_map_turn_loc_tiles("20,9 to 26,9", -4, -7, "21x15")]|[orbit_map_turn_loc_tiles("29:31,2", -4, -7, "21x15")]|[orbit_map_turn_loc_tiles("3,29", -4, -7, "21x15")]", "23:5,14:3|19:5,7:3|16,2 to 21,2|21:31,1|1,15")
+	orbit_check("edge words, the middle and other maps are not tile numbers", "[orbit_map_turn_loc_tiles("WEST+3:40,SOUTH+5:32", -4, -7, "21x15")]|[orbit_map_turn_loc_tiles("CENTER-7,CENTER-7", -4, -7, "21x15")]|[orbit_map_turn_loc_tiles("map2:1,1", -4, -7, "21x15")]|[orbit_map_turn_loc_tiles("7:5,2:4", 0, 0)]", "WEST+3:40,SOUTH+5:32|CENTER-7,CENTER-7|map2:1,1|7:5,2:4")
+	var/list/off_results = list()
+	for (var/off_view in list("21x15", "15x15"))
+		var/off_grown = orbit_map_turn_view(off_view)
+		var/list/off_pad = orbit_map_turn_pad(off_view, off_grown)
+		var/list/off_grown_size = getviewsize(off_grown)
+		var/datum/orbit_map_turn/off_turn = new(null)
+		off_turn.pad_x = off_pad[1]
+		off_turn.pad_y = off_pad[2]
+		off_turn.base_view = off_view
+		off_turn.grown_view = off_grown
+		var/list/off_screen = list()
+		// The HUD as a sweep left it, the sky, and three things written at the pointer by the far corner of what the player sees.
+		for (var/off_loc in list("EAST-1:28,SOUTH:5", "WEST:4,NORTH-1", initial(dial.screen_loc), "WEST:2,NORTH:-2"))
+			var/obj/screen/off_tile = new()
+			off_tile.screen_loc = off_loc
+			off_screen += off_tile
+		off_turn.shift_hud(off_screen)
+		off_screen += new /obj/screen/orbit_sky/stars()
+		off_screen += new /obj/screen/orbit_sky/limb()
+		var/off_x = off_grown_size[1] - off_pad[1] / 32
+		var/off_y = off_grown_size[2] - off_pad[2] / 32
+		for (var/off_loc in list("[off_x - 2]:5,[off_y - 1]:3", "[off_x]:0,[off_y]:0", "[off_x - 3],[off_y] to [off_x],[off_y]"))
+			var/obj/screen/off_tile = new()
+			off_tile.screen_loc = off_loc
+			off_screen += off_tile
+		var/off_before = length(orbit_map_turn_borders(off_screen, off_view))
+		var/off_in_grown = length(orbit_map_turn_borders(off_screen, off_grown))
+		off_turn.restore_hud(off_screen)
+		var/obj/screen/off_first = off_screen[1]
+		var/obj/screen/off_label = off_screen[off_screen.len - 2]
+		var/list/off_base = getviewsize(off_view)
+		off_results += "[off_in_grown]|[off_before]|[length(orbit_map_turn_borders(off_screen, off_view))]|[off_first.screen_loc]|[off_label.screen_loc == "[off_base[1] - 2]:5,[off_base[2] - 1]:3" ? 1 : 0]|[off_turn.hud_shifts.len]"
+		for (var/obj/screen/off_tile in off_screen)
+			qdel(off_tile)
+		qdel(off_turn)
+	orbit_check("switched off, nothing on the screen lies past the 21x15 or the 15x15 view: no border, so the map stretches to fit again", jointext(off_results, " / "), "0|3|0|EAST-1:28,SOUTH:5|1|0 / 0|3|0|EAST-1:28,SOUTH:5|1|0")
+	var/datum/orbit_map_turn/direct = new(null)
+	direct.hold = TRUE
+	direct.angle = 30
+	qdel(direct)
+	orbit_check("deleted directly with nobody to tell, a turn leaves nothing in hand", "[isnull(direct.owner) ? 1 : 0]|[isnull(direct.grown_view) ? 1 : 0]|[isnull(direct.sweep_timer) ? 1 : 0]|[direct.own.len]", "1|1|1|0")
 	qdel(slot)
 	qdel(worn)
 	qdel(cross)

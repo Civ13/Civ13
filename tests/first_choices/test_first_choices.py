@@ -64,7 +64,7 @@ class FirstChoices(unittest.TestCase):
         follow = HOVER[HOVER.index('/obj/screen/hover_name/follow_pointer()'):]
         self.assertIn('!C.prefs.hover_text_bottom', follow)
         self.assertIn('return ..()', follow)
-        self.assertIn('hover_name_bottom_loc(size[1] * 32, hover_text_width)', follow)
+        self.assertIn('hover_name_bottom_loc(size[1] * 32, hover_text_width, pad[1], pad[2])', follow)
         self.assertIn('set name = "Hover Text Position"', LAYOUT)
         setup = read('code/modules/client/preferencesSQLite/character_setup_ui.dm')
         self.assertIn('settings["hover_text"] = hover_text_enabled ? (hover_text_bottom ? 2 : 1) : 0', setup)
