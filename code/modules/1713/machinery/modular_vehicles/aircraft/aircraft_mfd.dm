@@ -29,6 +29,9 @@
 #define AIRCRAFT_MFD_DEST_AGE (15 SECONDS) // how long the AUTO page keeps its list of runways before reckoning it again
 #define AIRCRAFT_MFD_APPROACHES 12          // approaches the ILS page lists, nearest first
 
+/obj/structure/vehicleparts/axis/aircraft/mfd_kind()
+	return "aircraft"
+
 /obj/structure/vehicleparts/axis/aircraft/mfd_pages(mob/user)
 	if (istype(src, /obj/structure/vehicleparts/axis/aircraft/helicopter))
 		return list("FLIGHT", "ILS")

@@ -9,7 +9,7 @@ Nothing here is saved.
 
 ## Offering displays
 
-Any obj offers displays by answering four procs:
+Any obj offers displays by answering these procs:
 
 | Proc | Answers |
 | --- | --- |
@@ -17,6 +17,13 @@ Any obj offers displays by answering four procs:
 | `mfd_usable(user)` | TRUE while user may keep a display open (checked before every reading and order) |
 | `mfd_reading(page, user, view)` | an associative list the window draws for page |
 | `mfd_order(page, order, value, user, view)` | carries out an order pressed on page; returns a refusal text or null |
+
+| `mfd_kind()` | the family of page layouts that draws its pages (`"train"`, `"hull"`, `"aircraft"`); empty by default |
+
+The window finds a page's layout by kind and page (`train/DRIVE`,
+`hull/HELM`), so two kinds of vehicle may each have a page of the same name,
+and a page's keys and orders work only under its own kind. A kind or page
+with no layout is drawn as the table described below.
 
 `mfd_title(user)` names the display (the obj's name by default). `view` is
 the `/datum/vehicle_mfd`; `view.setting(key, default)` and
@@ -46,6 +53,13 @@ display of M shows. It returns null when the window opened, or a refusal.
 ## Vehicles that offer displays
 
 - Locomotives: DRIVE, LINE and STOP, see [Trains](trains.md#cab-displays).
+- Ships and boats: HELM, HULL, WATCH and CHART, opened from "Helm displays"
+  in the tiller menu of a commissioned hull
+  (`code/modules/naval/hull_mfd.dm`). HELM and CHART give the tiller menu's
+  own orders, so its refusals stand; HULL and WATCH only read. On HELM, W/S
+  or up/down move the telegraph a step, Q/E or left/right bring her round to
+  port or starboard and A drops or weighs the anchor; on CHART, B makes for
+  a berth.
 - Aircraft: FLIGHT, ILS and AUTO (helicopters FLIGHT and ILS), see below.
 
 ## Aircraft
@@ -83,4 +97,5 @@ procs.
 `tests/train_platforms/test_cab_mfd.py` (sources and the page) and the
 `cab_mfd/*` checks in `tests/train_platforms/cab_hud.dm`. Aircraft:
 `tests/train_platforms/test_aircraft_mfd.py` (sources and the page) and the
-display checks at the end of `tests/aircraft/ils.dm` (aircraft probe).
+display checks at the end of `tests/aircraft/ils.dm` (aircraft probe). Ships
+and boats: `tests/naval_carrier/hull_mfd_probe.dm`.

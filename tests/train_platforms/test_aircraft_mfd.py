@@ -24,8 +24,11 @@ class AircraftMfdSources(unittest.TestCase):
         html = page_html()
         for page in ('FLIGHT', 'ILS', 'AUTO'):
             self.assertIn('"%s"' % page, AIR)
-            self.assertIn("id='p_%s'" % page, html)
-            self.assertRegex(html, r'\b%s\s*:' % page)
+            self.assertIn("id='p_aircraft_%s'" % page, html)
+            self.assertIn("'aircraft/%s':" % page, html)
+
+    def test_aircraft_pages_are_drawn_as_an_aircraft(self):
+        self.assertIn('/obj/structure/vehicleparts/axis/aircraft/mfd_kind()\n\treturn "aircraft"', AIR)
 
     def test_page_sends_the_orders_the_aircraft_takes(self):
         html = page_html()

@@ -43,6 +43,12 @@
 /obj/proc/mfd_pages(mob/user)
 	return null
 
+// Which family of page layouts draws its pages ("train", "hull"): two
+// vehicles may both have a page called DRIVE that look nothing alike.
+/// Returns the layout family the display window draws this object's pages with.
+/obj/proc/mfd_kind()
+	return ""
+
 /// Returns the name shown at the top of this object's displays.
 /obj/proc/mfd_title(mob/user)
 	return "[name]"
@@ -124,6 +130,7 @@
 		page = P.len ? P[1] : null
 	var/list/R = list(
 		"title" = source.mfd_title(viewer),
+		"kind" = source.mfd_kind(),
 		"slot" = slot,
 		"slots" = MFD_SLOTS,
 		"page" = page,
