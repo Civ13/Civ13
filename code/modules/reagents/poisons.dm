@@ -5,6 +5,8 @@
 //   strychnos vine) grow among the wild herb patches. Steeping a picked plant
 //   in water, like a tea herb, draws out its poison. Strychnos bark gives
 //   curare in water and strychnine in spirits.
+// - Castor beans, from a dry-country shrub, give ricin. Preparing it needs
+//   Apothecary as well as Herbalism.
 // - Snake venom from a dead venomous snake, frog poison wiped from a living
 //   or dead poison frog, both into an open vessel.
 // - White arsenic from roasting galena (lead ore) over a fire.
@@ -25,6 +27,7 @@
 #define GALENA_ARSENIC_UNITS 1
 #define CURARE_MAX_WEAKEN 60 // life ticks of collapse from one dose, at most
 #define CURARE_RESIST (2 MINUTES) // after a collapse ends, curare cannot fell the same person again
+#define RICIN_ONSET 150 // life ticks (about two and a half minutes) before ricin starts to harm
 
 /// TRUE when user may prepare a poison; warns them otherwise.
 /proc/poison_prep_allowed(mob/user)
@@ -246,6 +249,32 @@
 		M.adjustBruteLoss(1)
 		to_chat(M, SPAN_WARNING(pick("A dark bruise has come up where nothing struck you.", "Your gums are bleeding.")))
 
+// Ricin: nothing at first, then fever, vomiting and failing organs. There is no
+// antidote; charcoal soon after swallowing it and supportive care are all.
+/datum/reagent/toxin/ricin
+	name = "Ricin"
+	id = "ricin"
+	description = "A slow, deadly poison from castor beans. Nothing is felt for a while, then fever, vomiting and failing organs."
+	taste_description = "nothing much"
+	taste_mult = 0.2
+	reagent_state = SOLID
+	color = "#EEE8DC"
+	strength = 0
+	metabolism = REM * 0.1
+	var/tmp/onset_ticks = 0
+
+/datum/reagent/toxin/ricin/affect_blood(mob/living/human/M, alien, removed)
+	onset_ticks++
+	if (onset_ticks < RICIN_ONSET)
+		return
+	M.adjustToxLoss(24 * removed * M.poison_tolerance(id, removed, name))
+	if (M.bodytemperature < 312)
+		M.bodytemperature = min(312, M.bodytemperature + 0.4)
+	if (prob(3))
+		M.vomit()
+	else if (prob(4))
+		to_chat(M, SPAN_WARNING(pick("You are burning with fever.", "Your whole body aches and you feel terribly weak.", "Your stomach heaves.")))
+
 /////////////////////////////// Reactions ///////////////////////////////
 
 /datum/chemical_reaction/lead_acetate
@@ -318,6 +347,13 @@
 	sprig_type = /obj/item/stack/medical/wild_herb/poison/strychnos
 	use_hint = "Strychnos bark is poisonous."
 
+/obj/structure/wild/flowers/wild_herb/poison/castor
+	name = "castor oil plant"
+	desc = "A tall shrub with large, glossy, star-shaped leaves on reddish stems, and clusters of spiny red seed pods."
+	icon_state = "castor"
+	sprig_type = /obj/item/stack/medical/wild_herb/poison/castor
+	use_hint = "Castor beans are deadly poisonous."
+
 /obj/item/stack/medical/wild_herb/poison
 	icon = 'icons/farming/poison_plants.dmi'
 	steep_amount = POISON_STEEP_UNITS
@@ -374,6 +410,18 @@
 	desc = "Reddish vine bark. Boiled down in water it gives curare; soaked in spirits it gives strychnine."
 	icon_state = "strychnos_sprig"
 	steep_reagent = "curare"
+
+/obj/item/stack/medical/wild_herb/poison/castor
+	name = "castor beans"
+	singular_name = "castor bean"
+	desc = "Glossy, mottled beans from the castor oil plant. Deadly poisonous; prepared like the other poison plants, with Apothecary, they give ricin."
+	icon_state = "castor_sprig"
+	steep_reagent = "ricin"
+
+/obj/item/stack/medical/wild_herb/poison/castor/steep(obj/vessel, mob/user)
+	if (!ishuman(user) || !crafting_node_allowed_or_warn(user, "apothecary"))
+		return FALSE
+	return ..()
 
 // Strychnos bark soaked in spirits (ethanol) gives strychnine instead of curare.
 /obj/item/stack/medical/wild_herb/poison/strychnos/resolve_attackby(atom/A, mob/user, icon_x, icon_y)
@@ -512,3 +560,4 @@
 #undef GALENA_ARSENIC_UNITS
 #undef CURARE_MAX_WEAKEN
 #undef CURARE_RESIST
+#undef RICIN_ONSET

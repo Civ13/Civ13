@@ -105,13 +105,15 @@ var/poison_runtime_error = FALSE
 
 /proc/poison_dose_checks()
 	// Life ticks are about a second; a lethal dose must take two minutes or more.
-	for (var/id in list("cyanide", "batrachotoxin", "arsenic", "hemlock", "aconite", "strychnine", "snake_venom"))
+	for (var/id in list("cyanide", "batrachotoxin", "arsenic", "hemlock", "aconite", "strychnine", "snake_venom", "ricin"))
 		var/ticks = poison_ticks_to_kill(id, 15)
 		poison_check(ticks == 0 || ticks >= 120, "15 units of [id] never kill in under two minutes ([ticks] ticks)")
 	poison_check(poison_ticks_to_kill("cyanide", 15) > 0, "15 units of cyanide is still lethal")
 	poison_check(poison_ticks_to_kill("batrachotoxin", 15) > 0, "a full vial of frog poison is still lethal")
 	poison_check(!poison_ticks_to_kill("cyanide", 3), "a 3 unit coating dose of cyanide is not lethal alone")
 	poison_check(!poison_ticks_to_kill("curare", 15), "curare alone does not kill")
+	var/ricin_ticks = poison_ticks_to_kill("ricin", 15)
+	poison_check(ricin_ticks >= 150, "15 units of ricin kill, but only after a quiet spell ([ricin_ticks] ticks)")
 
 /proc/poison_curare_checks()
 	var/mob/living/human/poison_probe/H = new(locate(3, 3, 1))
@@ -180,7 +182,7 @@ var/poison_runtime_error = FALSE
 	qdel(H)
 
 /proc/poison_plant_checks()
-	poison_check(wild_herb_types_for("temperate").len == 10 && wild_herb_types_for("semiarid").len == 4 && wild_herb_types_for("jungle").len == 1, "poison plants join the herbs of their climates")
+	poison_check(wild_herb_types_for("temperate").len == 10 && wild_herb_types_for("semiarid").len == 5 && wild_herb_types_for("jungle").len == 2, "poison plants join the herbs of their climates")
 	var/temperate_poison = 0
 	for (var/i = 1, i <= 400, i++)
 		var/path = wild_herb_pick(wild_herb_types_for("temperate"))
@@ -211,7 +213,8 @@ var/poison_runtime_error = FALSE
 		/obj/item/stack/farming/seeds/nightshade = /obj/item/stack/medical/wild_herb/poison/nightshade,
 		/obj/item/stack/farming/seeds/foxglove = /obj/item/stack/medical/wild_herb/poison/foxglove,
 		/obj/item/stack/farming/seeds/deathcap = /obj/item/stack/medical/wild_herb/poison/death_cap,
-		/obj/item/stack/farming/seeds/strychnos = /obj/item/stack/medical/wild_herb/poison/strychnos)
+		/obj/item/stack/farming/seeds/strychnos = /obj/item/stack/medical/wild_herb/poison/strychnos,
+		/obj/item/stack/farming/seeds/castor = /obj/item/stack/medical/wild_herb/poison/castor)
 	var/x = 2
 	for (var/seed_path in pairs)
 		var/turf/T = locate(x, 26, 1)
@@ -262,6 +265,7 @@ var/poison_runtime_error = FALSE
 	poison_check(X.venom == 10 && X.feed == 3, "two fed snakes make 10 units of venom in a cycle ([X.venom], feed [X.feed])")
 	poison_check(!X.milk(B, H) && !B.reagents.total_volume, "an unverified account cannot milk kept snakes")
 	X.feed = 0
+	X.snakes = 2 // the fed cycle above may have bred one
 	for (var/i = 1, i <= 6, i++)
 		X.snake_cycle(X.cycle_epoch)
 	poison_check(X.snakes == 1 && X.snake_type, "a snake dies after three hungry hours")
@@ -282,6 +286,7 @@ var/poison_runtime_error = FALSE
 	poison_check(T.poison == 4 && T.water == 18, "two watered frogs sweat 4 units of poison ([T.poison])")
 	poison_check(!T.wipe(B, H) && !B.reagents.total_volume, "an unverified account cannot wipe kept frogs")
 	T.water = 0
+	T.frogs = 2 // the watered cycle above may have bred one
 	for (var/i = 1, i <= 3, i++)
 		T.frog_cycle(T.cycle_epoch)
 	poison_check(T.frogs == 1, "a frog dies after half an hour dry")

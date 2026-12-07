@@ -16,6 +16,9 @@
 
 /// Returns the hit kind of this object, using its explicit hit_kind or deriving it from sharp and edge.
 /obj/proc/get_hit_kind()
+	var/style_kind = attack_style_hit_kind() // attack_styles.dm
+	if (style_kind)
+		return style_kind
 	if (hit_kind)
 		return hit_kind
 	return hit_kind_for(sharp, edge)

@@ -2481,6 +2481,10 @@ RECIPE: /material/concrete/,dry cask,/obj/structure/closet/crate/lead/dry_cask,1
 RECIPE: /material/concrete/,gas-cooled reactor,/obj/structure/reactor_core/gas_cooled,80,900,1,1,production,0,0,0,8,null
 RECIPE: /material/concrete/,heavy water reactor,/obj/structure/reactor_core/heavy_water,100,900,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,heavy water plant,/obj/structure/heavy_water_plant,30,600,1,1,production,0,0,0,8,null
+RECIPE: /material/concrete/,light water reactor,/obj/structure/reactor_core/light_water,150,1200,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,steam generator,/obj/structure/steam_boiler/steam_generator,40,600,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,conversion plant,/obj/structure/conversion_plant,25,400,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,centrifuge cascade,/obj/structure/centrifuge_cascade,50,800,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,conveyor belt,/obj/item/conveyor_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,conveyor switch,/obj/item/conveyor_switch_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,factory belt,/obj/item/factory_belt_assembly,4,150,1,1,production,95,0,0,8,null
@@ -3722,8 +3726,6 @@ RECIPE: /material/steel/,forklift,/obj/structure/vehicle/motorcycle/forklift,30,
 RECIPE: /material/steel/,container crane,/obj/structure/container_crane,40,500,1,1,construction,105,0,0,8,null
 RECIPE: /material/steel/,hydroelectric turbine,/obj/structure/civ_generator/hydro_turbine,20,300,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,wind turbine,/obj/structure/civ_generator/wind/turbine,30,300,1,1,none,105,0,0,8,null
-RECIPE: /material/electronics/,controlled reactor generator,/obj/structure/civ_generator/nuclear,40,300,1,1,none,105,0,0,8,null
-RECIPE: /material/steel/,reactor fuel processor,/obj/structure/reactor_fuel_processor,20,200,1,1,none,105,0,0,8,null
 
 RECIPE: /material/leather/,leather saddle,/obj/item/animal_tack/saddle,6,80,0,1,none,0,0,0,8,null
 RECIPE: /material/leather/,leather animal harness,/obj/item/animal_tack/harness,4,60,0,1,none,0,0,0,8,null

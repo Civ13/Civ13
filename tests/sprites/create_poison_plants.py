@@ -6,7 +6,7 @@ AGPL-3.0 licence. Run with Pillow from the repository root:
 
     python3 tests/sprites/create_poison_plants.py [--check] [--preview sheet.png]
 
-It owns icons/farming/poison_plants.dmi (66 states, one direction, one frame):
+It owns icons/farming/poison_plants.dmi (77 states, one direction, one frame):
 
 - hemlock, aconite, nightshade, foxglove, death_cap, strychnos: the wild patch,
   drawn loose and unoutlined in the muted greens of the wild herbs in
@@ -21,6 +21,10 @@ It owns icons/farming/poison_plants.dmi (66 states, one direction, one frame):
   stamps and palette as the wild patch.
 - <plant>seeds: the loose seeds of the seed stack, scattered like the seeds in
   icons/farming/seeds.dmi (death_capseeds is a spore print).
+- castor, castor_sprig, castor-grow1 .. castor-dead, castorseeds: the castor
+  oil plant, added later and so appended after the six plants above (the
+  sheet positions of the older states never move). castor_sprig is a handful
+  of the mottled beans.
 
 --check verifies the committed sheet against this script, --preview writes a
 4x review sheet of the actual sprite pixels (not a gameplay screenshot).
@@ -59,6 +63,9 @@ PAL = {
     't': '#25402a', 'T': '#386036', 'v': '#557f48', 'V': '#88a86c',
     'r': '#a45716', 'R': '#d78226', 'Y': '#f1b04f',
     'e': '#572818', 'a': '#84422a', 'A': '#a65e3b', 'O': '#c98b60',
+    # castor: red-purple stems, bronze young leaves, red spiny capsules
+    'Q': '#5c1f33', 'X': '#8f3247', '0': '#5a3a2c',
+    's': '#a3282e', 'Z': '#d9574a',
 }
 
 PATCHES = ['hemlock', 'aconite', 'nightshade', 'foxglove', 'death_cap', 'strychnos']
@@ -66,6 +73,13 @@ STATES = PATCHES + [name + '_sprig' for name in PATCHES]
 CROP_STAGES = ['grow1', 'grow2', 'grow3', 'grow4', 'grow5', 'grow6', 'harvest', 'dead']
 CROP_STATES = [s for name in PATCHES
                for s in ['%s-%s' % (name, st) for st in CROP_STAGES] + [name + 'seeds']]
+# plants added after the first six: their states are appended, plant by plant,
+# so the older states keep their sheet positions
+LATER = ['castor']
+LATER_STATES = [s for name in LATER
+                for s in [name, name + '_sprig'] + ['%s-%s' % (name, st) for st in CROP_STAGES]
+                + [name + 'seeds']]
+PLANTS = PATCHES + LATER
 BASE = 23  # ground row used by the crops in icons/farming/plants.dmi
 
 # withered crops: every living colour becomes one of the palette's browns
@@ -79,6 +93,7 @@ DEAD = {
     'c': 'U', 'C': 'M', 'D': '9', 'E': '8', 'g': '8', 'G': '9', 'y': 'L',
     'B': 'd', 't': 'L', 'T': 'M', 'v': '9', 'V': '8',
     'r': 'e', 'R': 'a', 'Y': 'A',
+    'Q': 'L', 'X': 'M', '0': 'L', 's': 'a', 'Z': 'A',
 }
 
 
@@ -1011,14 +1026,215 @@ def strychnosseeds():
     spots = [(5, 5), (17, 4), (24, 11), (10, 13), (3, 20), (17, 19), (24, 23), (10, 25)]
     return scatter([disc, disc2], spots=spots)
 
+# ------------------------------------------------------------------- castor
+# Ricinus communis, the castor oil plant: a tall shrub on red-purple stems
+# with big glossy star-shaped leaves, bronze-red when young, and upright
+# clusters of spiny capsules that ripen from green to red. The beans are
+# glossy ovals marbled brown, cream and red-brown.
+STAR_BIG = [
+    '.....V.....',
+    '.v..vVv..v.',
+    '.vv.vVv.vv.',
+    'T.vvvVvvv.T',
+    'TTvvVVVvvTT',
+    '.TTTvVvTTT.',
+    't.TTTvTTT.t',
+    'tT.tTtTt.Tt',
+    '.t..t.t..t.',
+]
+STAR = [
+    '.v.V.v.',
+    '.vvVvv.',
+    'TvvVvvT',
+    'TTvVvTT',
+    '.tTvTt.',
+    't.t.t.t',
+]
+STAR_SMALL = ['v.V.v', 'vvVvv', 'TTvTT', 't.T.t']
+BRONZE = str.maketrans('tTvV', '0aaA')   # the young red-bronze leaves
+SHADED = str.maketrans('TvV', 'tTv')     # leaves in the shade of the crown
+CAPSULES = [          # an upright cluster of spiny capsules, ripe at the top
+    '..s..',
+    '.sZs.',
+    'sZsss',
+    '.sssZ',
+    'sZs.s',
+    'Zss5.',
+    '.s5S5',
+    '..X..',
+]
+CAPSULES_SMALL = ['.s.', 'sZs', 'Zss', '.s5', '.X.']
+CAPSULES_GREEN = ['5.S', '.S5', '555', '.45']
+CAPSULES_DRY = ['e.a', '.ae', 'aAa', '.e.']
+BEAN = [              # one marbled bean, its pale end (caruncle) at the top
+    '..77..',
+    '.eAab.',
+    'eAOaeb',
+    'ea6Aab',
+    'eAaeAb',
+    'eaA7ab',
+    'eAeaAb',
+    '.eaab.',
+    '..bb..',
+]
+BEAN_SIDE = [         # the same bean lying on its side
+    '..eeeee..',
+    '.eAaAeAa.',
+    '7aO6aAeab',
+    '7AaeA7aAb',
+    '.eaAaeab.',
+    '..bbbbb..',
+]
+BEAN_SEED = ['.77.', 'eAab', 'eO6b', 'eaAb', '.bb.']
+BEAN_SEED_SIDE = ['.eee.', '7AOab', '7a6Ab', '.bbb.']
+
+
+def tint(rows, table):
+    return [row.translate(table) for row in rows]
+
+
+def castor_stem(c, x0, y0, x1, y1):
+    path = c.line('X', x0, y0, x1, y1)
+    for k, (x, y) in enumerate(path):
+        if k % 3 == 0:
+            c.px(x, y, 'Q')
+    return path
+
+
+def castor():
+    c = Canvas()
+    undergrowth(c,
+                [(7, 30), (11, 29), (20, 30), (24, 29), (5, 29), (27, 30), (14, 30)],
+                [(9, 29), (13, 28), (18, 29), (22, 30), (26, 28), (6, 28)],
+                [(8, 31), (12, 31), (20, 31), (24, 31), (5, 31), (27, 31)])
+    # the branching red-purple stems
+    castor_stem(c, 16, 31, 16, 12)
+    castor_stem(c, 15, 31, 15, 24)
+    castor_stem(c, 16, 27, 7, 22)
+    castor_stem(c, 16, 26, 25, 21)
+    castor_stem(c, 16, 21, 6, 13)
+    castor_stem(c, 16, 20, 26, 12)
+    castor_stem(c, 16, 13, 12, 6)
+    castor_stem(c, 16, 13, 21, 6)
+    # shaded lower leaves, then the glossy crown, then the bronze young leaves
+    c.stamp(1, 21, tint(STAR, SHADED))
+    c.stamp(24, 20, tint(STAR, SHADED))
+    c.stamp(9, 22, tint(STAR_BIG, SHADED))
+    c.stamp(0, 10, STAR_BIG)
+    c.stamp(21, 9, STAR_BIG)
+    c.stamp(10, 13, STAR_BIG)
+    c.stamp(6, 3, tint(STAR, BRONZE))
+    c.stamp(21, 24, tint(STAR_SMALL, BRONZE))
+    # the spiny capsule clusters standing above the leaves
+    c.stamp(14, 2, CAPSULES)
+    c.stamp(21, 3, CAPSULES_SMALL)
+    c.stamp(4, 18, CAPSULES_SMALL)
+    return c.im
+
+
+def castor_sprig():
+    c = Canvas()
+    c.stamp(7, 9, BEAN)
+    c.stamp(19, 8, BEAN, flip=True)
+    c.stamp(11, 12, BEAN_SIDE)
+    c.stamp(14, 18, BEAN)
+    c.stamp(6, 18, BEAN_SIDE, flip=True)
+    c.stamp(20, 17, BEAN, flip=True)
+    return c.im
+
+
+def castor_crop(stage):
+    c = Canvas(DEAD if stage == 'dead' else None)
+    if stage == 'grow1':
+        c.pts('X', (16, BASE), (16, BASE - 1))
+        c.pts('5', (15, BASE - 2), (17, BASE - 2), (14, BASE - 2), (18, BASE - 2))
+    elif stage == 'grow2':
+        castor_stem(c, 16, 23, 16, 20)
+        c.stamp(14, 17, tint(STAR_SMALL, BRONZE))
+        c.pts('5', (14, 21), (18, 21), (13, 21), (19, 21))
+    elif stage == 'grow3':
+        castor_stem(c, 16, 23, 16, 17)
+        c.stamp(9, 18, STAR_SMALL)
+        c.stamp(18, 18, STAR_SMALL)
+        c.stamp(13, 13, tint(STAR, BRONZE))
+    elif stage == 'grow4':
+        castor_stem(c, 16, 23, 16, 13)
+        castor_stem(c, 16, 21, 10, 18)
+        castor_stem(c, 16, 21, 22, 18)
+        c.stamp(6, 16, STAR)
+        c.stamp(19, 16, STAR)
+        c.stamp(11, 12, STAR_BIG)
+        c.stamp(14, 8, tint(STAR_SMALL, BRONZE))
+    elif stage == 'grow5':
+        castor_stem(c, 16, 23, 16, 10)
+        castor_stem(c, 16, 21, 9, 17)
+        castor_stem(c, 16, 21, 23, 17)
+        castor_stem(c, 16, 16, 10, 11)
+        castor_stem(c, 16, 16, 22, 11)
+        c.stamp(4, 16, tint(STAR, SHADED))
+        c.stamp(21, 16, tint(STAR, SHADED))
+        c.stamp(4, 8, STAR_BIG)
+        c.stamp(17, 8, STAR_BIG)
+        c.stamp(11, 13, STAR_BIG)
+        c.stamp(13, 5, tint(STAR, BRONZE))
+    elif stage in ('grow6', 'harvest'):
+        castor_stem(c, 16, 23, 16, 6)
+        castor_stem(c, 16, 21, 8, 17)
+        castor_stem(c, 16, 21, 24, 17)
+        castor_stem(c, 16, 16, 9, 9)
+        castor_stem(c, 16, 16, 23, 9)
+        castor_stem(c, 16, 10, 20, 4)
+        c.stamp(3, 16, tint(STAR, SHADED))
+        c.stamp(22, 16, tint(STAR, SHADED))
+        c.stamp(12, 17, tint(STAR, SHADED))
+        c.stamp(2, 8, STAR_BIG)
+        c.stamp(19, 9, STAR_BIG)
+        c.stamp(10, 11, STAR_BIG)
+        c.stamp(4, 3, STAR)
+        c.stamp(22, 3, tint(STAR, BRONZE))
+        c.stamp(11, 6, tint(STAR_SMALL, BRONZE))
+        if stage == 'grow6':
+            c.stamp(15, 3, CAPSULES_GREEN)
+            c.stamp(19, 1, CAPSULES_GREEN)
+            c.stamp(7, 13, CAPSULES_GREEN)
+        else:
+            c.stamp(14, 0, CAPSULES)
+            c.stamp(20, 1, CAPSULES_SMALL)
+            c.stamp(6, 12, CAPSULES_SMALL)
+            c.stamp(25, 13, CAPSULES_SMALL)
+    else:
+        # bare leaning stems, a few leaves hanging limp, split dry capsules
+        castor_stem(c, 16, 23, 15, 9)
+        castor_stem(c, 16, 20, 9, 14)
+        castor_stem(c, 15, 17, 22, 11)
+        castor_stem(c, 15, 9, 11, 6)
+        droop = ['.TvT.', 'T.v.T', 't.T.t', '..t..']
+        c.stamp(6, 15, droop)
+        c.stamp(20, 12, droop)
+        c.stamp(13, 19, droop)
+        c.stamp(8, 8, droop)
+        c.stamp(18, 17, droop)
+        c.stamp(9, 3, CAPSULES_DRY)
+        c.stamp(14, 6, CAPSULES_DRY)
+        c.stamp(22, 8, CAPSULES_DRY)
+        c.pts('T', (8, 23), (11, 22), (22, 23), (24, 22))  # dropped leaves
+    return c.im
+
+
+def castorseeds():
+    spots = [(5, 4), (17, 3), (24, 10), (10, 11), (3, 18), (17, 17), (24, 22), (10, 24)]
+    return scatter([BEAN_SEED, BEAN_SEED_SIDE], spots=spots)
+
 
 CROPS = {
     'hemlock': hemlock_crop, 'aconite': aconite_crop, 'nightshade': nightshade_crop,
     'foxglove': foxglove_crop, 'death_cap': death_cap_crop, 'strychnos': strychnos_crop,
+    'castor': castor_crop,
 }
 SEEDS = {
     'hemlock': hemlockseeds, 'aconite': aconiteseeds, 'nightshade': nightshadeseeds,
     'foxglove': foxgloveseeds, 'death_cap': death_capseeds, 'strychnos': strychnosseeds,
+    'castor': castorseeds,
 }
 
 
@@ -1030,13 +1246,20 @@ def build():
         'hemlock_sprig': hemlock_sprig, 'aconite_sprig': aconite_sprig,
         'nightshade_sprig': nightshade_sprig, 'foxglove_sprig': foxglove_sprig,
         'death_cap_sprig': death_cap_sprig, 'strychnos_sprig': strychnos_sprig,
+        'castor': castor, 'castor_sprig': castor_sprig,
     }
     out = [(name, fns[name]()) for name in STATES]
     for name in PATCHES:
         for stage in CROP_STAGES:
             out.append(('%s-%s' % (name, stage), CROPS[name](stage)))
         out.append((name + 'seeds', SEEDS[name]()))
-    assert [n for n, _ in out] == STATES + CROP_STATES
+    for name in LATER:
+        out.append((name, fns[name]()))
+        out.append((name + '_sprig', fns[name + '_sprig']()))
+        for stage in CROP_STAGES:
+            out.append(('%s-%s' % (name, stage), CROPS[name](stage)))
+        out.append((name + 'seeds', SEEDS[name]()))
+    assert [n for n, _ in out] == STATES + CROP_STATES + LATER_STATES
     return out
 
 
@@ -1075,8 +1298,10 @@ def preview(states, out):
     cols = len(CROP_STAGES) + 1
     width = 8 + cell_w * cols + 4
     block = 22 + 2 * cell_h + 6
-    crop_block = 22 + len(PATCHES) * cell_h + 6
-    strip = 22 + len(PATCHES) * (S + 4) + 6
+    crop_block = 22 + len(PLANTS) * cell_h + 6
+    strip = 22 + len(PLANTS) * (S + 4) + 6
+    n = len(PLANTS)
+    top_states = PLANTS + [name + '_sprig' for name in PLANTS]
     img = Image.new('RGBA', (width, 6 + block * len(backs) + crop_block + strip), (58, 62, 60, 255))
     d = ImageDraw.Draw(img)
     y = 6
@@ -1084,9 +1309,9 @@ def preview(states, out):
         d.text((8, y), 'icons/farming/poison_plants.dmi %s - wild patch above, picked part below' % title,
                fill='white')
         y += 22
-        for i, name in enumerate(STATES):
-            x = 8 + (i % 6) * cell_w
-            yy = y + (i // 6) * cell_h
+        for i, name in enumerate(top_states):
+            x = 8 + (i % n) * cell_w
+            yy = y + (i // n) * cell_h
             d.text((x, yy), name, fill=(235, 235, 220))
             d.rectangle((x, yy + 13, x + S * z - 1, yy + 13 + S * z - 1), fill=fill)
             img.alpha_composite(frames[name].resize((S * z, S * z), Image.NEAREST), (x, yy + 13))
@@ -1094,7 +1319,7 @@ def preview(states, out):
     d.text((8, y), 'farmed crops on field soil: grow1-6, harvest, dead; seeds on a light background',
            fill='white')
     y += 22
-    for r, plant in enumerate(PATCHES):
+    for r, plant in enumerate(PLANTS):
         names = ['%s-%s' % (plant, st) for st in CROP_STAGES] + [plant + 'seeds']
         for i, name in enumerate(names):
             x, yy = 8 + i * cell_w, y + r * cell_h
@@ -1102,10 +1327,10 @@ def preview(states, out):
             d.rectangle((x, yy + 13, x + S * z - 1, yy + 13 + S * z - 1),
                         fill=light if name.endswith('seeds') else soil)
             img.alpha_composite(frames[name].resize((S * z, S * z), Image.NEAREST), (x, yy + 13))
-    y += len(PATCHES) * cell_h + 6
+    y += len(PLANTS) * cell_h + 6
     d.text((8, y), 'the same crop states at 1x on soil, and again on grass', fill='white')
     y += 22
-    for r, plant in enumerate(PATCHES):
+    for r, plant in enumerate(PLANTS):
         names = ['%s-%s' % (plant, st) for st in CROP_STAGES] + [plant + 'seeds']
         for half, fill in enumerate((soil, grass)):
             for i, name in enumerate(names):
