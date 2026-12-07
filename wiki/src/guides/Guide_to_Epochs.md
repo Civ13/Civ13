@@ -71,7 +71,7 @@ Each age below has three parts: **what changes** when the world enters it, what 
 
 - **What changes:** **Aviation & Rocketry** or **Mechanized Warfare** opens this age. Aluminium [aircraft](Guide_to_Aircraft.md), armour and heavier industry have their own downstream chapters; the two capstones do not grant each other's knowledge.
 - **Focus:** Secure steel, rubber, fuel and spare parts before relying on aircraft or industrial machinery. Research **Alloys**, which much of the later tree builds on, and keep experienced crews and working infrastructure supplied.
-- **Prepare for 1969:** **Nuclear Power** needs **Electricity** and **Alloys**. Its bill is 30 uranium ore, 120 lead ingots, 150 steel sheets and 100 concrete, and the demonstration is a reactor kept producing power, below overheating, for three minutes. Practise running a reactor safely before you record it.
+- **Prepare for 1969:** **Nuclear Power** needs **Electricity**, **Alloys** and **Atomic Piles**. Its bill is 30 uranium ore, 120 lead ingots, 150 steel sheets and 100 concrete, and the demonstration is a reactor core kept making heat, below its scram temperature, for three minutes. A [graphite pile](Guide_to_Steam_and_Nuclear_Power.md#nuclear-reactors) from Atomic Piles will do; practise running it safely before you record it.
 
 ## Cold War (1969)
 
