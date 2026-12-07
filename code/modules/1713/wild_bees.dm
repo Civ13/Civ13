@@ -417,13 +417,17 @@ var/global/list/wild_bee_nests = list()
 		if (G.reagents.get_free_space() < honey)
 			to_chat(user, SPAN_NOTICE("There is not enough room in \the [G]."))
 			return TRUE
-		user.visible_message(SPAN_NOTICE("[user] squeezes \the [src] over \the [G]."), SPAN_NOTICE("You squeeze \the [src] and honey runs into \the [G]."))
-		if (!do_after(user, 30, G) || QDELETED(src) || QDELETED(G))
+		user.visible_message(SPAN_NOTICE("[user] starts squeezing \the [src] over \the [G]."), SPAN_NOTICE("You start squeezing \the [src] over \the [G]."))
+		if (!do_after(user, 30, G) || QDELETED(src) || QDELETED(G) || loc != user || !user.Adjacent(G))
+			return TRUE
+		if (!G.is_open_container())
+			to_chat(user, SPAN_NOTICE("\The [G] is closed. You keep the honeycomb."))
 			return TRUE
 		honey = reagents.get_reagent_amount("honey")
 		if (honey <= 0 || G.reagents.get_free_space() < honey)
 			return TRUE
 		reagents.trans_id_to(G, "honey", honey)
+		to_chat(user, SPAN_NOTICE("Honey runs into \the [G]."))
 		var/obj/item/weapon/crushed_comb/W = new(get_turf(user))
 		user.drop_from_inventory(src)
 		qdel(src)
