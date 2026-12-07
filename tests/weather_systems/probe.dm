@@ -32,6 +32,7 @@ var/ws_runtime_error = FALSE
 	try
 		map = new /obj/map_metadata/ws_probe
 		ws_checks()
+		ws_forecast_next_storm_checks()
 	catch(var/exception/e)
 		ws_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = ws_failures, "runtime_error" = ws_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -334,6 +335,42 @@ var/ws_runtime_error = FALSE
 	ws_check(!weather_vanes.len, "removed vanes are forgotten")
 	weather_systems_clear()
 	ws_check(length(weather_system_report()) == 0, "report is empty with a clear sky")
+
+// Fixed strength windows isolate forecast selection from the real movement
+// geometry already exercised by the single-storm tests above.
+/datum/weather_system/ws_forecast_fixture
+	var/begins = 600
+	var/ends = 1200
+	var/strength = 0.2
+
+/datum/weather_system/ws_forecast_fixture/strength_in(x, y, ahead)
+	return ahead >= begins && ahead < ends ? strength : 0
+
+/proc/ws_forecast_next_storm_checks()
+	var/turf/field = locate(60, 60, 1)
+	var/datum/weather_system/ws_forecast_fixture/early = new
+	var/datum/weather_system/ws_forecast_fixture/late = new
+	early.origin_x = 50
+	early.origin_y = 60
+	late.origin_x = 60
+	late.origin_y = 75
+	late.begins = 1800
+	late.ends = 3600
+	late.strength = 0.9
+	late.severe = TRUE
+
+	weather_systems = list(late, early)
+	var/list/forecast = weather_forecast(field)
+	ws_check(forecast["eta"] == 600 && forecast["bearing"] == "west" && !forecast["severe"] && forecast["peak"] < WEATHER_BAND_HEAVY, "the next shower keeps its own strength, not that of a later storm")
+	ws_check(findtext(barometer_reading(field), "Wet weather") && !findtext(barometer_reading(field), "severe storm"), "the barometer describes the next arrival as a shower")
+	weather_systems = list(late)
+	forecast = weather_forecast(field)
+	ws_check(forecast["eta"] == 1800 && forecast["bearing"] == "north" && forecast["severe"] && forecast["peak"] >= WEATHER_BAND_HEAVY, "the severe storm is still forecast when it is the next arrival")
+	late.begins = early.begins
+	weather_systems = list(early, late)
+	forecast = weather_forecast(field)
+	ws_check(forecast["eta"] == 600 && forecast["bearing"] == "north" && forecast["severe"], "when both arrive at one sample, the stronger storm supplies the severity and bearing")
+	weather_systems_clear()
 
 // Pure ingress geometry: no diagonal wind is selected by gameplay yet.
 /proc/ws_ingress_checks()
