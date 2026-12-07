@@ -785,6 +785,21 @@ var/global/list/hud_icon_px_cache = list()
 
 /client/MouseDrop(src_object, over_object, src_location, over_location, src_control, over_control, params)
 	agent_human_input()
+	// PROTOTYPE, off unless a debug verb made it (orbit_map_turn.dm): both ends
+	// of a drag are what is drawn under the pointer on a turned map.
+	if (orbit_map_turn)
+		var/list/seen = orbit_map_turn.click(over_object, params, FALSE)
+		var/atom/from = orbit_map_turn.take_pressed(src_object)
+		if (seen || from != src_object)
+			if (from != src_object)
+				src_object = from
+				src_location = isturf(from) ? from : from.loc
+			if (seen)
+				var/atom/onto = seen[1]
+				if (!onto)
+					return
+				over_object = onto
+				over_location = isturf(onto) ? onto : onto.loc
 	// Held still while they leave for another land (travel_hold.dm).
 	if (travel_hold_input(mob))
 		return

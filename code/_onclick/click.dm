@@ -617,6 +617,10 @@
 // shooter can no longer fire. Each client owns one /datum/autofire.
 /client/MouseDown(object, location, control, params)
 	agent_human_input()
+	// PROTOTYPE, off unless a debug verb made it (orbit_map_turn.dm): what a
+	// drag starts on is what is drawn under the pointer on a turned map.
+	if (orbit_map_turn)
+		orbit_map_turn.press(object, params)
 	if (object == mob)
 		return ..(object, location, control, params)
 	var/delay = mob.CanMobAutoclick(object, location, params)

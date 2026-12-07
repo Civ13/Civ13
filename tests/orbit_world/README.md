@@ -376,6 +376,20 @@ drift, and a player who turned it off or is off the orbit world has no sky.
 It needs no client, so the screen itself (the vacuum mask and the plane
 masters) is not exercised.
 
+`orbit_map_turn_checks()` checks the map turn prototype
+(`orbit_map_turn.dm`, off unless a debug verb switches it on): the map turns
+against a pod's heading the short way and stays square aboard a station, its
+planes turn the same way as the stars, a screen point gives the right tile at
+headings 0, 45, 90, 180, 270 and a negative one, every tile is found again
+from where it is drawn, the edges and corners of the view fall on or past the
+sent tiles, a shifted camera shifts the tile, a click is told apart as read
+on the turned picture, a square one, either or neither, the three click modes
+move or leave it accordingly, a moved click goes to the top thing on the tile
+or a pod's hull and to nothing in an empty corner, and every world plane gets
+a master with the turn while the sky's plane, the HUD and the backdrop do
+not. It needs no client, so what Dream Seeker itself does with a click on a
+turned plane is not exercised.
+
 The main orbit probe (`probe.dm`) checks pods on the drift: a push starts a
 drift and costs a unit per 16 px/s, docking waits for the pod to stop and to
 be square, a brake stops it and costs too, a turn costs a unit per 45 degrees

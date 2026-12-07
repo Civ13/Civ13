@@ -174,6 +174,60 @@ player reads a craft's turn from the sky behind it.
   as the HUD does, for review without a client. Probe: `orbit_sky_checks()`
   in `tests/orbit_world/probe.dm`.
 
+## Map turn (prototype, off)
+
+`code/modules/space/orbit_map_turn.dm`. Plan step 6, built to be judged, not
+shipped: it is kept only if a click still hits what the player sees under the
+pointer. No player has it. The debug verb "Orbit Map Turn (prototype)"
+(`R_DEBUG`, orbit world only) switches it on for the client that used it;
+nothing is saved and there is no preference.
+
+- **What turns**: clamped to a pod, the pod is drawn upright and the rest of
+  the map turned against its heading about the middle of the view
+  (`orbit_map_turn_angle()`). Aboard a station the map already is the
+  station, so only the sky turns. The verb's test heading stands in for a
+  pod's heading anywhere on the orbit world (`orbit_sky_reference()` reads
+  it), so clicks can be tried without a pod.
+- **With the sky**: the stars already turn against the same heading in screen
+  space, so map and stars turn as one world around an upright craft. The
+  sky's own plane (`PARALLAX_PLANE`) is therefore not turned - turning it too
+  would turn the stars twice - and the limb stays at the bottom of the view.
+  The vacuum mask on `SPACE_PLANE` is turned, so the sky is cut to the vacuum
+  as it is drawn.
+- **How it is drawn**: one matrix on the plane master of every world plane
+  (`orbit_map_turn_planes()`): the HUD's own masters where it has them, the
+  sky's `space_mask`, and `/obj/screen/orbit_sky/map_plane` masters made for
+  planes that have none. Not turned: the HUD, the black backdrop, the sky's
+  plane and hidden mask masters (`*` targets). It updates with the sky, once
+  a second, and animates the same way. While the root tree compositor holds
+  the game plane (trees in view) the map stays square.
+- **Clicks**: the server cannot see the picture, and whether Dream Seeker
+  allows for a plane master's transform when it picks what is under the
+  pointer is not known here. Every click on the map is therefore checked from
+  its `screen-loc` against both readings: the tile there in the turned
+  picture (`seen`, the point turned back about the middle of the view) and
+  the tile there in a square one (`flat`). The verdict is `client` (the
+  client followed the turned picture), `flat` (it read a square one), `same`
+  or `neither`. Modes: `auto` sends a `flat` click to the top thing on the
+  seen tile and leaves the rest alone; `client` never touches a click;
+  `server` always remaps. A click in a corner the turned picture leaves empty
+  goes to nothing. `icon-x`/`icon-y` of a moved click are the spot inside the
+  seen tile. The same check runs for a mouse press and both ends of a drag.
+  The verb says in chat what each click did and keeps counts. The hover label
+  is left as the client reports it, so it names what the client itself takes
+  to be under the pointer.
+- **Limit of a server remap**: it knows the tile, not the pixel. It picks the
+  top mouse-opaque thing on the seen tile (or a pod whose hull covers it), so
+  a click beside a small item on the same tile hits the item, tall sprites
+  that overlap a neighbouring tile are missed there, and things seen through
+  open space on a lower deck are not reached. If the client reads a square
+  picture, tiles can be made right but objects only roughly.
+- **Known to break while turned**: the corners of the view are empty (only
+  the view's rectangle is sent); movement keys still move by map directions;
+  chat bubbles and other map text turn with the map; code that reads the
+  pointer's raw screen position itself (football aim) is not remapped; a click made part way through a camera glide can be a tile out.
+- Probe: `orbit_map_turn_checks()` in `tests/orbit_world/probe.dm`.
+
 ## Plan
 
 1. This core.
@@ -183,4 +237,5 @@ player reads a craft's turn from the sky behind it.
 4. Station attitude hold: knocks, drift penalties, RCS jets and gyroscopes.
 5. The sky turns around the crew aboard a turned craft, with a heading
    compass (the map itself stays square).
-6. Prototype: turning nearby objects around the crew as well.
+6. Prototype: turning nearby objects around the crew as well ("Map turn"
+   above: built, off, waiting for a look in a real client).
