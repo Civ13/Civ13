@@ -36,6 +36,26 @@ var/tape_failures = 0
 	P.stat = CONSCIOUS
 	P.languages = list()
 	return P
+/obj/item/tape_recorder/restart_fixture
+	var/list/heard_at = list()
+
+/obj/item/tape_recorder/restart_fixture/play_line(voice, verb, text, language_name)
+	heard_at += world.time
+
+/proc/tape_check_fast_restart()
+	var/obj/item/tape_recorder/restart_fixture/R = new(locate(8, 5, 1))
+	var/obj/item/cassette/T = new(R)
+	T.add_line(20, "Ann", "says", "One line.", null)
+	tape_check(R.start_playback(), "the first playback starts")
+	sleep(5)
+	tape_check(R.stop() && !R.heard_at.len, "stop interrupts before the first line")
+	var/restarted_at = world.time
+	tape_check(R.start_playback(), "the same cassette can be restarted immediately")
+	sleep(45)
+	tape_check(R.heard_at.len == 1 && R.heard_at[1] >= restarted_at + 20, "a fast restart plays only its own scheduled line")
+	tape_check(!R.playing && R.icon_state == "recorder", "the restarted playback finishes and switches the lamp off")
+	qdel(R)
+
 /world/New()
 	OpenPort("none")
 	generate_gameid()
@@ -104,6 +124,7 @@ var/tape_failures = 0
 			sleep(10)
 			waited += 10
 		tape_check(!R.playing && R.icon_state == "recorder", "playback finishes on its own")
+		tape_check_fast_restart()
 		// Labels
 		var/obj/item/weapon/pen/pen = new(locate(4, 5, 1))
 		T.label = sanitize("Mill <b>plan</b>", 32)
