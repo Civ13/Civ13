@@ -76,6 +76,21 @@ var/submersible_runtime_error = FALSE
 	submersible_check(S.board_refusal(R) == "Both seats are taken.", "it seats two")
 	qdel(R)
 	submersible_check(S.pilot == P && S.sealed_cabin() && P.sheltering_cabin() == S.cabin(), "the first aboard pilots it, and the crew sit in its cabin")
+	// ---- The DIVE display (submersible_mfd.dm) ----
+	var/list/pages = S.mfd_pages(P)
+	submersible_check(S.mfd_kind() == "submersible" && pages && pages.len == 1 && pages[1] == "DIVE", "it offers one display page, DIVE")
+	submersible_check(S.mfd_usable(P) && S.mfd_usable(Q) && !S.mfd_usable(null), "everyone inside may watch it")
+	var/list/D = S.mfd_reading("DIVE", P, null)
+	submersible_check(D["state"] == "surface" && isnull(D["zone"]) && D["rating"] == "open water" && D["hull"] == 1 && D["battery"] == 1 && D["breathable"] && length(D["crew"]) == 2, "DIVE reads it on the surface, full, with both aboard ([json_encode(D)])")
+	var/list/keys = D["controls"]
+	submersible_check(("Dive" in keys) && ("Lamps on" in keys) && !("Surface" in keys) && !("Sonar ping" in keys), "the pilot's keys on the surface: dive and the lamps ([json_encode(keys)])")
+	keys = S.mfd_dive_controls(Q)
+	submersible_check(!("Dive" in keys) && ("Lamps on" in keys), "the passenger works only the lamps")
+	var/datum/vehicle_mfd/view = new
+	submersible_check(S.mfd_order("DIVE", "control", "Dive", Q, view) == "That control is not to hand where you sit." && !S.submerged(), "the passenger cannot dive it")
+	submersible_check(isnull(S.mfd_order("DIVE", "control", "Lamps on", Q, view)) && S.lamps, "the lamps key lights the lamps")
+	submersible_check(isnull(S.mfd_order("DIVE", "control", "Lamps off", Q, view)) && !S.lamps, "and puts them out")
+	submersible_check(S.mfd_order("DIVE", "throttle", "1", P, view) == "The display makes nothing of that.", "an order the page does not have is refused")
 	var/charge = S.battery
 	submersible_check(S.relaymove(P, EAST) && S.x == 9 && S.battery < charge, "the pilot's keys drive it, drawing on the battery")
 	S.next_move = 0
@@ -93,6 +108,12 @@ var/submersible_runtime_error = FALSE
 	submersible_check(S.loc == dive_origin && P.loc == S && Q.loc == S && S.pilot == P && !S.busy && S.battery == charge_before_dive, "the refused dive leaves the hull and its crew together and ready to retry")
 	persistence_active_operation = null
 	submersible_check(S.dive(P) && S.submerged() && S.z == 1, "it dives to the seabed below open sea")
+	D = S.mfd_reading("DIVE", P, null)
+	submersible_check(D["state"] == "submerged" && D["zone"] == "open water" && !D["too_deep"] && ("Surface" in D["controls"]) && ("Sonar ping" in D["controls"]) && !("Dive" in D["controls"]), "DIVE reads it down in open water, with keys to surface and ping ([json_encode(D)])")
+	submersible_check(isnull(S.mfd_order("DIVE", "control", "Sonar ping", Q, view)) && length(S.last_sonar) == 4, "anyone aboard can ping the sonar")
+	D = S.mfd_reading("DIVE", P, null)
+	var/list/echo = D["sonar"]
+	submersible_check(echo && echo.len == 4 && isnum(echo["north"]) && findtext(json_encode(echo), "{"), "DIVE shows the last ping, a reading for each way, keyed by direction ([json_encode(echo)])")
 	submersible_check(S.board_refusal(Q) == "Its hatch cannot open under water." && !S.eject(Q) && Q.loc == S, "under water nobody gets in or out")
 	submersible_check(!sea_diver(P), "crew inside are not divers in the water")
 	P.handle_drowning()
@@ -170,6 +191,8 @@ var/submersible_runtime_error = FALSE
 	submersible_check(istype(M) && M.submerged() && submersible_bay_site(M) == get_turf(M), "a submerged moon pool is a docking bay")
 	submersible_check(S.bay_near() == M && S.dock_into(M) && S.docked == M && get_turf(S) == get_turf(M) && S.icon_state == "submersible_docked", "it docks up into the moon pool")
 	submersible_check(submersible_in_bay(M) == S, "the bay holds it")
+	D = S.mfd_reading("DIVE", P, null)
+	submersible_check(D["state"] == "docked" && D["docked_in"] && ("Launch" in D["controls"]) && !("Surface" in D["controls"]), "DIVE reads it docked, with a key to launch ([json_encode(D["controls"])])")
 	var/obj/structure/submersible/S2 = new(locate(20, 17, 1))
 	submersible_check(S2.dock_refusal(M) == "The bay already holds a submersible.", "a bay holds one submersible")
 	qdel(S2)

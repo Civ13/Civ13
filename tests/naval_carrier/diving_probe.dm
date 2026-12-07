@@ -246,8 +246,36 @@ var/diving_runtime_error = FALSE
 	L.water = 0
 	diving_probe_check(isnull(L.dive_refusal()), "a sealed, trimmed hull over open water may dive")
 
+	// ---- The DIVE display (hull_mfd.dm, dive_reading()) ----
+	var/list/tp = H.mfd_pages(null)
+	diving_probe_check(tp && ("DIVE" in tp), "her tiller's displays gain a DIVE page once she has a diving station ([json_encode(tp)])")
+	var/list/sp = station.mfd_pages(null)
+	diving_probe_check(station.mfd_kind() == "hull" && sp && sp.len == 1 && sp[1] == "DIVE" && station.mfd_title(null) == "Diving test", "the diving station offers DIVE, drawn as a hull's")
+	var/mob/living/human/diving_probe/diver = new(locate(4, 5, 3))
+	diving_probe_check(station.mfd_usable(diver) && !station.mfd_usable(null), "who stands at the station may watch")
+	var/list/DR = station.mfd_reading("DIVE", diver, null)
+	diving_probe_check(!DR["dived"] && DR["station"] && DR["ballast"] == 40 && DR["tiles"] == 25 && DR["zone"] == "open water" && DR["rating"] == "open water" && isnull(DR["refusal"]) && isnull(DR["unsealed"]) && DR["air_bank"] == L.air_bank, "DIVE reads her trimmed, sealed and ready over open water ([json_encode(DR)])")
+	var/list/dk = DR["controls"]
+	diving_probe_check(dk && dk.len == 1 && dk[1] == "Dive", "the station's key is Dive")
+	var/list/TR = H.mfd_reading("DIVE", diver, null)
+	diving_probe_check(TR["ballast"] == 40 && !length(TR["controls"]), "the tiller reads DIVE but has no diving keys")
+	var/datum/vehicle_mfd/view = new
+	diving_probe_check(station.mfd_order("DIVE", "control", "Surface", diver, view) == "That valve is not to hand just now." && !L.dived, "a valve that is not to hand does nothing")
+	L.dive_rating = SEA_ZONE_SHELF
+	DR = station.mfd_reading("DIVE", diver, null)
+	diving_probe_check(DR["too_deep"] && findtext(DR["refusal"], "deeper"), "DIVE says when the water is deeper than her rating")
+	diving_probe_check(findtext(station.mfd_order("DIVE", "control", "Dive", diver, view), "deeper") && !L.dived, "and the Dive key gives the board's own refusal")
+	L.dive_rating = SEA_ZONE_OPEN
+
 	var/surfaced_speed = C.max_speed()
-	diving_probe_check(isnull(L.dive()), "she dives")
+	// The frame checks who may work it before an order reaches the station;
+	// the probe's hand steps off her deck so the dive carries nobody extra.
+	diver.loc = null
+	var/dove = station.mfd_order("DIVE", "control", "Dive", diver, view)
+	diving_probe_check(isnull(dove) && L.dived, "she dives from the display ([dove])")
+	DR = station.mfd_reading("DIVE", diver, null)
+	diving_probe_check(DR["dived"] && length(DR["rooms"]) && DR["controls"][1] == "Surface" && DR["zone"] == "open water", "dived, DIVE reads her compartments' air and offers Surface ([json_encode(DR)])")
+	qdel(diver)
 	diving_probe_check(B.z == 2 && H.z == 2 && station.z == 2 && L.dived && L.depth_disabled, "diving takes her decks down onto the sea layer")
 	diving_probe_check(length(L.pressure_air) && L.air_bank == HULL_AIR_BANK_MAX, "her compartment holds air and her bank is full")
 	var/turf/inside = locate(5, 4, 2)

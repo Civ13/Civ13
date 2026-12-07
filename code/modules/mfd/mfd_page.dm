@@ -11,7 +11,7 @@
 // when it has none: its reading as a table of names and values, lists
 // flattened, so a vehicle's new page shows before it gets art. Renderers are
 // kept by the vehicle's kind and the page (PAGES in the script: 'train/DRIVE',
-// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM'), from the reading's kind (/obj/proc/mfd_kind()), so two kinds
+// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE'), from the reading's kind (/obj/proc/mfd_kind()), so two kinds
 // of vehicle may each have a page of the same name. A page's keys and orders
 // work only under its own kind.
 //
@@ -80,6 +80,17 @@
 //   they would take her and red when not, anything beyond the plot pinned to
 //   its edge. Beside it her position, the contacts and harbours by distance
 //   and the key that makes for a berth (B).
+// - DIVE (a diving hull, hull_diving.dm; on the tiller it only reads, at the
+//   diving station it has the key): SURFACED, DIVED or LOST TRIM, large; the
+//   sea in section from the surface to the abyss with the seabed where she
+//   lies, the mark of her rating, red across what her hull is not built for
+//   and her on the surface, in her zone or on the bottom; the air bank as a
+//   bar with the mark of what blowing her tanks takes (red when it will not
+//   bring her up); her ballast against her tiles; the bilge with the most
+//   she may carry down and the mark where she loses her trim; the air in
+//   each sealed compartment, lowest first; the deep plating; the station and
+//   its power; what stops her in a box of its own; and the Dive or Surface
+//   key. No keyboard.
 //
 // A car, truck, APC or tank (kind "vehicle",
 // code/modules/1713/machinery/modular_vehicles/vehicle_mfd.dm):
@@ -115,6 +126,18 @@
 //   burns; a red frame and marks for holes, a red cross for a burnt cell.
 //   Beside it the cells listed worst first, a band for the worst of her
 //   state, lift against load with what is to spare, and the warnings.
+//
+// The personal submersible (kind "submersible", code/modules/naval/submersible_mfd.dm):
+//
+// - DIVE: SURFACE, SUBMERGED or DOCKED, large; the same section of the sea
+//   with its rating; the seats with the pilot's marked; a sonar rose, north
+//   up, with a beam each way out to the rock the last ping met (amber, red
+//   within three tiles) or to the rim over open water, and the four echoes in
+//   figures; the cabin air (oxygen against a fresh cabin, CO2, temperature,
+//   a lamp for breathable) and a lamp for the lamps; battery, hull and
+//   oxygen flask; what stops a dive, a docking bay that is close and the
+//   other notices; and the keys of the seat (the pilot dives, surfaces, docks
+//   and launches; anyone aboard works the lamps and the sonar). No keyboard.
 //
 // One block of data where the server puts the first reading: REF, this
 // display's ref for the links, and FIRST (mfd.dm reading()). The server calls
@@ -450,6 +473,40 @@ button.dis u,button.dis:hover u{color:#35626c}
 .vw .asgt{flex:0 0 16px;width:16px;margin:0 6px 0 0}
 .vw.asd .t{color:#4f8f9a;text-decoration:line-through}
 .ass .vw .t{letter-spacing:0;font-size:11px}
+#keys.tight .sk{min-width:0;padding:0 7px;margin-right:5px}
+#keys.tight #brand{display:none}
+.dvref{padding:5px 7px;margin-bottom:4px;border:1px solid #ffb53d;border-left-width:4px;color:#ffc869;background:#1f1a0a;line-height:15px;font-size:12px;overflow:hidden}
+.dvref b{display:block;font-size:10px;line-height:14px;letter-spacing:2px;font-weight:normal}
+.dvref.red{border-color:#ff5d4a;color:#ff7a66;background:#1d0b09}
+.dvb{margin-top:2px}
+.dvb b{background:#e6fdff}
+.dvb.ok i{background:#7be495}
+.dvb.amb i{background:#ffb53d}
+.dvb.low{border-color:#ff5d4a}
+.dvb.low i{background:#ff5d4a}
+.dvrm{display:flex;flex-wrap:wrap;margin-right:-4px}
+.dvrm div{flex:0 0 auto;width:calc(25% - 4px);height:22px;line-height:20px;box-sizing:border-box;margin:0 4px 4px 0;border:1px solid #2a7f8f;position:relative;text-align:center;color:#e6fdff;background:#04090c;overflow:hidden;white-space:nowrap}
+.dvrm div i{position:absolute;left:0;top:0;bottom:0;background:#1c4a55}
+.dvrm div span{position:relative}
+.dvrm div.amb{border-color:#ffb53d}
+.dvrm div.amb i{background:#5a4010}
+.dvrm div.bad{border-color:#ff5d4a}
+.dvrm div.bad i{background:#6b2018}
+.dvrm div.more{border-style:dashed;border-color:#1c4a55;color:#4f8f9a}
+.pad button.dvkey{font-size:13px;letter-spacing:2px;line-height:17px}
+.pad button.dvkey small{letter-spacing:0}
+.ft b.sbo{font-size:13px}
+.cw.sbc .cm{flex:1 1 0;max-width:none}
+.cw.sbc .cs{flex:0 0 auto}
+.dvs .band b{font-size:17px;letter-spacing:1px}
+.dvs .an b{font-size:17px;letter-spacing:1px}
+.dvs .ft{padding:4px 3px 3px 5px}
+.dvs .ft.r{margin-left:4px}
+.dvs .ft b{font-size:17px}
+.dvs .ft b.sbo{font-size:11px}
+.dvs .lamp{padding:4px 5px}
+.dvs .cw{padding:0 6px}
+.dvs .cw .vd{margin-right:6px}
 </style></head><body><div id='bezel'>
 <div id='top'><span id='slot'></span><span id='title'></span><span id='pname'></span></div>
 <div id='screen'><div id='view'>
@@ -646,6 +703,35 @@ button.dis u,button.dis:hover u{color:#35626c}
 <div class='sec'><h2>LIFT AND LOAD <span id='asg_lw'></span></h2><div class='in' style='padding-bottom:1px' id='asg_lift'></div></div>
 <div class='sec fill' id='asg_wsec'><h2>WARNINGS <span id='asg_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='asg_warns'></div></div></div>
 </div></div></div>
+<div class='pg' id='p_hull_DIVE'><div style='display:flex;height:100%'>
+<div class='col vc first'><div class='sec fill secf'><h2>DEPTH <span id='dv_rt'></span></h2><div class='cvbox' id='dv_colbox'><canvas id='dv_col' width='10' height='10'></canvas></div></div></div>
+<div class='col vc wide'>
+<div class='band' id='dv_state'></div>
+<div class='sec'><h2>AIR BANK <span id='dv_an'></span></h2><div class='in' style='padding-bottom:1px' id='dv_air'></div></div>
+<div class='sec'><h2>BALLAST TRIM <span id='dv_bn'></span></h2><div class='in' style='padding-bottom:1px' id='dv_trim'></div></div>
+<div class='sec fill'><h2>BILGE <span id='dv_fn'></span></h2><div class='in' style='padding-bottom:1px' id='dv_bilge'></div></div>
+</div>
+<div class='col vc'>
+<div class='sec'><h2>DIVING BOARD <span id='dv_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='dv_ref'></div><div id='dv_warns'></div></div></div>
+<div class='sec'><h2>COMPARTMENTS <span id='dv_rn'></span></h2><div class='in' style='padding-bottom:2px' id='dv_rooms'></div></div>
+<div class='sec' id='dv_psec'><h2>HULL PLATING <span id='dv_pn'></span></h2><div class='in' style='padding-bottom:1px' id='dv_plate'></div></div>
+<div class='sec fill' id='dv_osec'><h2>STATION <span id='dv_sn'></span></h2><div class='in' style='padding-bottom:1px'><div class='lamps' id='dv_lamps'></div><div class='pad' id='dv_ctl'></div><div id='dv_note'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_submersible_DIVE'><div style='display:flex;height:100%'>
+<div class='col vc first'>
+<div class='anrow'><div class='an' id='sbm_state'></div></div>
+<div class='sec secf' style='flex:1 1 0;min-height:0'><h2>DEPTH <span id='sbm_rt'></span></h2><div class='cvbox' id='sbm_colbox'><canvas id='sbm_col' width='10' height='10'></canvas></div></div>
+<div class='sec' style='margin-bottom:0'><h2>SEATS <span id='sbm_cn'></span></h2><div class='in' style='padding-bottom:1px' id='sbm_crew'></div></div>
+</div>
+<div class='col vc wide'>
+<div class='sec secf' style='flex:1 1 0;min-height:0'><h2>SONAR <span id='sbm_sn'></span></h2><div class='cvbox' id='sbm_rosebox'><canvas id='sbm_rose' width='10' height='10'></canvas></div><div class='in' style='flex:0 0 auto'><div class='fts' id='sbm_echo' style='margin-top:0'></div></div></div>
+<div class='sec' style='margin-bottom:0'><h2>CABIN AIR <span id='sbm_an'></span></h2><div class='in' style='padding-bottom:0'><div id='sbm_air'></div><div class='lamps' id='sbm_lamps'></div></div></div>
+</div>
+<div class='col vc'>
+<div class='sec'><h2>GAUGES <span id='sbm_gn'></span></h2><div class='in' style='padding-bottom:0' id='sbm_gauges'></div></div>
+<div class='sec'><h2>NOTICES <span id='sbm_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='sbm_ref'></div><div id='sbm_warns'></div></div></div>
+<div class='sec fill' id='sbm_osec'><h2>CONTROLS <span id='sbm_who'></span></h2><div class='in' style='padding-bottom:1px'><div class='pad' id='sbm_ctl'></div><div id='sbm_note'></div></div></div>
+</div></div></div>
 <div class='pg' id='p_GEN'><div id='gen'></div></div>
 <div class='pg' id='p_NONE'><div id='none'>NO PAGE TO SHOW</div></div>
 </div><div id='status'></div></div>
@@ -667,7 +753,7 @@ function colour(c,or){return /^#[0-9a-fA-F]{3,8}$/.test(String(c))?c:or;}
 
 // ---- the frame
 function frame(){
-var ps=R.pages||[],i,h='',other=R.slot==1?2:1,sig=ps.join('|')+'#'+R.page+'#'+R.other+'#'+R.slot;
+var ps=R.pages||[],i,h='',other=R.slot==1?2:1,kb=$('keys'),sig=ps.join('|')+'#'+R.page+'#'+R.other+'#'+R.slot+'#'+kb.clientWidth;
 $('slot').innerHTML='MFD '+(R.slot||1)+'/'+(R.slots||2);
 $('title').innerHTML=esc(R.title||'').toUpperCase();
 $('pname').innerHTML=esc(R.page||'');
@@ -675,7 +761,8 @@ if(sig==keysSig)return;keysSig=sig;
 for(i=0;i<ps.length;i++)h+='<div class="sk'+(ps[i]==R.page?' cur':'')+'" onclick="turn('+i+')"><small>'+(i+1)+'</small>'+esc(ps[i])+'</div>';
 h+='<div id="kfill"></div><div id="brand">MULTI-FUNCTION DISPLAY</div>';
 if((R.slots||2)>1)h+=R.other?'<div class="sk off" style="margin-right:0">MFD '+other+' IS OPEN</div>':'<div class="sk" style="margin-right:0" onclick="go(\'other\')" title="Open a second display window">OPEN MFD '+other+'</div>';
-$('keys').innerHTML=h;
+// when they would run off the bar, as five pages do in a narrow window, the keys close up
+kb.className='';kb.innerHTML=h;if(kb.scrollWidth>kb.clientWidth)kb.className='tight';
 }
 function turn(i){var ps=R.pages||[];if(i>=0&&i<ps.length&&ps[i]!=R.page)go('page',ps[i]);}
 function status(){
@@ -699,6 +786,8 @@ else if(key=='vehicle/GUN')t=!d.turret?'This seat has no turret to report on.':'
 else if(key=='vehicle/CREW')t='A lamp for each station, the vehicle from above, nose up, with the gun where it bears, and what is left to run on.';
 else if(key=='airship/HELM')t=d.summary||'';
 else if(key=='airship/GAS')t='Her gas cells from above, the bow up, each where it hangs from the helm, its gas standing in it from the foot. She sinks with her lift under her load and falls with it under half.';
+else if(key=='hull/DIVE')t='She dives with her tanks trimming every tile of her hull, sealed, patched and pumped dry. Blowing her tanks to surface takes a breath of air for every tile of hull.';
+else if(key=='submersible/DIVE')t='The rose is the last sonar ping, north up: each beam runs out to the rock it met, or to the rim over open water. A hull under half its strength is rated a zone shallower.';
 e.innerHTML=esc(t);
 }
 function render(){
@@ -1709,6 +1798,230 @@ if(here){var hv=dirv(d.heading);if(hv)dart(g,here[0],here[1],hv,8,C.hot);else{g.
 label(d.airborne?'HER':'HER, ON THE GROUND',here[0]+14,here[1]+16,C.hot);}
 else{g.fillStyle=C.dim;g.textAlign='center';g.font='11px '+FONT;g.fillText('HER PLACE IS NOT KNOWN',(x0+x1)/2,(yt+y0)/2);}
 }
+// ---- diving: the board of a diving hull (hull/DIVE) and the personal submersible (submersible/DIVE)
+var DVZ=['the shelf','open water','the deep','the abyss'];
+function dvZone(name){var i;for(i=0;i<DVZ.length;i++)if(DVZ[i]==name)return i;return -1;}
+function dvIn(z){return z=='the shelf'?'ON THE SHELF':'IN '+up(z);}
+function dvN(n){n=Number(n)||0;return num(n,n%1?1:0);}
+function dvOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='hull'&&R.page=='DIVE'&&i>=0&&i<cs.length)go('control',cs[i]);}
+// a narrow window sets tighter words (the dvs rules in the style sheet)
+function dvSlim(id){var e=$(id),slim=e.clientWidth<720;e.className='pg'+(slim?' dvs':'');return slim;}
+// what stops her, in a box of its own, over the other notices; as much of both as leaves the section sec inside its
+// column, after the note under the keys (its id in note) has gone to make room
+function dvBoard(pre,rb,ws,sec,note){
+var rf=$(pre+'ref'),id=pre+'warns',cnt=pre+'wn',n=ws.length,total=rb?1:0,i,over=function(){return sec.scrollHeight>sec.clientHeight+1;};
+function put(k,tight){if(k>0)asWarns(id,cnt,ws,k,tight);else $(id).innerHTML=rb?'':'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>';$(cnt).innerHTML=total?String(total):'';}
+for(i=0;i<ws.length;i++)if(ws[i][1]!=C.green)total++;
+rf.innerHTML=rb;put(n,0);
+if(note&&over())$(note).innerHTML='';
+if(n&&over())put(n,1);
+while(n>1&&over()){n--;put(n,1);}
+if(rb&&over())put(0,1);
+// still too much: the box keeps as many whole lines as fit, and its title the rest
+if(rb&&over()&&rf.firstChild){var bx=rf.firstChild,keep=bx.clientHeight-10-(sec.scrollHeight-sec.clientHeight);bx.style.paddingBottom='0';bx.style.maxHeight=(14+Math.max(1,Math.floor((keep-14)/15))*15)+'px';}
+}
+// the sea in section from the surface to the abyss: o.zone the water she lies in or over (-1 not known), o.rating the
+// deepest zone her hull is built for, o.at surface, dived, bottom or docked, o.bad too deep, o.boat sub or pod
+function dvColumn(box,cv,o){
+var g=canvasIn(box,cv);if(!g)return;
+var W=cv.width,H=cv.height,pt=36,pb=5,bh=(H-pt-pb)/4,i,x,y,zi=o.zone,ri=o.rating,gx=Math.round(W*0.7),names=['THE SHELF','OPEN WATER','THE DEEP','THE ABYSS'],shade=['#0d2a36','#0a202a','#07161e','#050e14'];
+function Y(n){return Math.round(pt+n*bh);}
+function tag(text,xr,yb,col){g.font='10px '+FONT;g.textAlign='right';var w=g.measureText(text).width;g.fillStyle=C.bg;g.fillRect(xr-w-3,yb-10,w+6,13);g.fillStyle=col;g.fillText(text,xr,yb);}
+// the zones: water down to the seabed here, the ground under it, and red across what her hull is not built for
+for(i=0;i<4;i++){var wet=zi<0||i<=zi,y0=Y(i),y1=Y(i+1);
+g.fillStyle=wet?shade[i]:'#06090b';g.fillRect(0,y0,W,y1-y0);
+g.save();g.beginPath();g.rect(0,y0,W,y1-y0);g.clip();
+if(!wet){g.strokeStyle=C.grid;g.lineWidth=1;for(x=-(y1-y0);x<W;x+=9){g.beginPath();g.moveTo(x,y1);g.lineTo(x+(y1-y0),y0);g.stroke();}}
+if(i>ri){g.strokeStyle='rgba(255,93,74,0.2)';g.lineWidth=2;for(x=-(y1-y0);x<W;x+=14){g.beginPath();g.moveTo(x,y0);g.lineTo(x+(y1-y0),y1);g.stroke();}}
+g.restore();
+if(i>0){g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.moveTo(0,y0+0.5);g.lineTo(W,y0+0.5);g.stroke();}
+g.font=(i==zi?'bold ':'')+'11px '+FONT;g.textAlign='left';g.fillStyle=i>ri?'#c9685b':i==zi?C.hot:wet?C.dim:C.mid;g.fillText(names[i],9,y0+16);
+if(i>ri&&bh>=44){g.font='10px '+FONT;g.fillText(o.beyond,9,y0+29);}}
+// the surface
+y=Y(0);g.strokeStyle=o.at=='surface'?C.hot:C.fg;g.lineWidth=1.5;g.beginPath();for(x=0;x<=W;x+=2){if(x==0)g.moveTo(x,y+Math.sin(x/5)*2);else g.lineTo(x,y+Math.sin(x/5)*2);}g.stroke();
+g.font='11px '+FONT;g.textAlign='left';g.fillStyle=o.at=='surface'?C.hot:C.dim;g.fillText('SURFACE',9,y-10);
+// the seabed here, and the mark of her rating over it
+if(zi>=0){y=Y(zi+1);g.strokeStyle=C.stub;g.lineWidth=2;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();
+if(zi<3){g.font='10px '+FONT;g.textAlign='right';g.fillStyle=C.stub;g.fillText('SEABED',W-7,y+13);}}
+if(ri>=0&&ri<3){y=Y(ri+1);g.strokeStyle=C.green;g.lineWidth=2;if(g.setLineDash)g.setLineDash([8,5]);g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();if(g.setLineDash)g.setLineDash([]);
+g.font='10px '+FONT;g.textAlign='left';var rw=g.measureText('RATED').width;g.fillStyle=C.bg;g.fillRect(6,y-15,rw+6,13);g.fillStyle=C.green;g.fillText('RATED',9,y-5);}
+// her: on the surface with a line down to what lies under her, in the zone she is dived in, or on the bottom
+var band=zi<0?0:zi,cy=o.at=='surface'?Y(0)-4:o.at=='bottom'?Y(band+1)-11:Y(band)+Math.round(bh*0.56),col=o.bad||o.at=='bottom'?C.red:C.hot,s=W<220?0.8:1;
+if(o.at=='surface'&&zi>=0){y=Y(zi+1)-3;g.strokeStyle=col;g.lineWidth=1;if(g.setLineDash)g.setLineDash([3,4]);g.beginPath();g.moveTo(gx+0.5,cy+12);g.lineTo(gx+0.5,y-7);g.stroke();if(g.setLineDash)g.setLineDash([]);
+g.fillStyle=col;g.beginPath();g.moveTo(gx+0.5,y);g.lineTo(gx-4,y-8);g.lineTo(gx+5,y-8);g.closePath();g.fill();tag(o.bad?'TOO DEEP':o.under,gx-9,y-3,col);}
+if(o.at=='surface'&&zi<0&&o.none){g.font='10px '+FONT;var nt=g.measureText(o.none[0]).width<W-16?o.none[0]:o.none[1],nw=g.measureText(nt).width;y=Y(1)+Math.round(bh*0.6)+4;
+g.fillStyle=C.bg;g.fillRect(Math.round(W/2-nw/2)-5,y-11,nw+10,15);g.textAlign='center';g.fillStyle=C.dim;g.fillText(nt,W/2,y);}
+if(o.at=='docked'){g.strokeStyle=C.amber;g.lineWidth=2;g.beginPath();g.moveTo(gx-27*s,cy+13*s);g.lineTo(gx-27*s,cy-15*s);g.lineTo(gx+27*s,cy-15*s);g.lineTo(gx+27*s,cy+13*s);g.stroke();
+g.font='10px '+FONT;g.textAlign='center';g.fillStyle=C.amber;g.fillText('BAY',gx,cy-19*s);}
+g.save();g.translate(gx,cy);if(o.at=='bottom')g.rotate(0.16);g.scale(s,s);g.fillStyle=col;g.strokeStyle=C.bg;g.lineWidth=3;
+if(o.boat=='pod'){g.beginPath();g.moveTo(-15,0);g.bezierCurveTo(-15,-12,13,-12,18,0);g.bezierCurveTo(13,12,-15,12,-15,0);g.closePath();g.stroke();g.fill();
+g.fillRect(-22,-7,5,14);g.fillStyle=C.bg;g.beginPath();g.arc(9,-1,4.5,0,Math.PI*2);g.fill();}
+else{g.beginPath();g.moveTo(-30,0);g.quadraticCurveTo(-24,-8,-8,-8);g.lineTo(14,-8);g.quadraticCurveTo(28,-7,32,0);g.quadraticCurveTo(28,7,14,8);g.lineTo(-8,8);g.quadraticCurveTo(-24,8,-30,0);g.closePath();g.stroke();g.fill();
+g.fillRect(-3,-15,12,8);g.fillRect(4,-21,2,7);g.beginPath();g.moveTo(-26,0);g.lineTo(-36,-7);g.lineTo(-36,7);g.closePath();g.fill();}
+g.restore();
+}
+// ---- DIVE (hull)
+function dvHull(d){
+var h='',i,slim=dvSlim('p_hull_DIVE'),cs=d.controls||[],dived=!!d.dived,lost=!!d.lost_trim,why=d.refusal?String(d.refusal):'',zi=dvZone(d.zone),ri=dvZone(d.rating);
+// her state, large
+var a=$('dv_state'),ac,al,ar;
+if(lost){ac='red';al='LOST TRIM';ar='ON THE BOTTOM';}
+else if(dived){al='DIVED';ac=why?'red':'lit';ar=why?'CANNOT SURFACE':d.zone?dvIn(d.zone):'';}
+else{al='SURFACED';ac=why?'amber':'green';ar=why?'CANNOT DIVE':'READY TO DIVE';}
+a.className='band '+ac;a.innerHTML='<b>'+al+'</b><span>'+ar+'</span>';
+// the air bank against what it takes to blow her tanks: red when it will not bring her up
+var bank=Number(d.air_bank)||0,amax=Math.max(1,Number(d.air_max)||0),cost=Number(d.blow_cost)||0,lowAir=bank<cost&&(dived||amax<cost),blows=cost>0?Math.floor(bank/cost):0;
+var ap=Math.max(0,Math.min(100,bank/amax*100)),mp=Math.max(0,Math.min(100,cost/amax*100));
+h='<div class="bar dvb '+(lowAir?'low':'ok')+'"><i style="width:'+ap+'%"></i><b style="left:'+mp+'%"></b></div>';
+h+='<div class="sx"><span class="'+(lowAir?'bad':'dim')+'" style="'+(mp>50?'right:'+(100-mp)+'%':'left:'+mp+'%')+'">'+(slim?'TO BLOW':'TO BLOW HER TANKS')+'</span></div>';
+var left=cell(lowAir?'SHORT BY':slim?'IN HAND':'SURFACINGS IN HAND',lowAir?dvN(cost-bank)+(slim?'':' <small>air</small>'):String(blows),lowAir?'bad':blows<2?'amb':'ok',slim?'even':'wide');
+h+='<div class="g">'+cell('BANK',dvN(bank)+' <small>/ '+dvN(amax)+'</small>',lowAir?'bad':'',slim?'wide':'odd')+cell(slim?'TO BLOW':'TO SURFACE',dvN(cost),'',slim?'odd':'even')+left+'</div>';
+$('dv_air').innerHTML=h;
+$('dv_an').innerHTML=lowAir?'TOO LOW TO SURFACE':bank>=amax?'FULL':dived?(d.powered?'REFILLING':'NOT REFILLING'):'FILLS AS SHE DIVES';
+// her ballast tanks against her tiles of hull
+var bal=Number(d.ballast)||0,tiles=Number(d.tiles)||0,trimmed=tiles>0&&bal>=tiles,unit=slim?'':' <small>tiles</small>';
+h='<div class="bar dvb '+(trimmed?'ok':'low')+'"><i style="width:'+(tiles>0?Math.min(100,bal/tiles*100):0)+'%"></i></div>';
+h+='<div class="g" style="margin-top:-5px">'+cell('TANKS',dvN(bal)+unit,trimmed?'':'bad','odd')+cell('HULL',dvN(tiles)+unit,'','even');
+h+=cell(trimmed?'TRIM':'SHORT BY',trimmed?'TRIMMED':dvN(tiles-bal)+' <small>tiles</small>',trimmed?'ok':'bad','wide')+'</div>';
+$('dv_trim').innerHTML=h;$('dv_bn').innerHTML=trimmed?'':'NOT TRIMMED';
+// the bilge, with the most she may carry down and the mark where she loses her trim
+var fill=Math.max(0,Math.min(1,Number(d.fill)||0)),df=Number(d.dive_fill)||0,ff=Number(d.founder_fill)||0,holes=Number(d.holes)||0,wet=df>0&&fill>=df,heavy=ff>0&&fill>=ff;
+h='<div class="bar dvb'+(heavy?' low':wet?' amb':'')+'"><i style="width:'+pct(fill)+'%"></i>'+(df>0?'<b class="g2" style="left:'+df*100+'%"></b>':'')+(ff>0?'<b style="left:'+ff*100+'%;background:#ff5d4a"></b>':'')+'</div>';
+h+='<div class="sx">'+(df>0?'<span class="ok" style="left:'+df*100+'%;margin-left:3px">'+(slim?'DIVE':'TO DIVE')+'</span>':'')+(ff>0?'<span class="bad" style="right:'+(100-ff*100)+'%;margin-right:3px">LOSES TRIM</span>':'')+'</div>';
+h+='<div class="g">'+cell('WATER',pct(fill)+' <small>%</small>',heavy?'bad':wet?'amb':'','odd')+cell('HOLES',String(holes),holes?'bad':'ok','even');
+h+=lost?cell('TO RAISE HER','PATCH, PUMP','bad','wide'):dived?cell('HER TRIM',heavy?'LOSING IT':'HOLDING',heavy?'bad':'ok','wide'):cell('TO DIVE',holes?'PATCH HER':wet?'PUMP HER OUT':'DRY ENOUGH',holes||wet?'bad':'ok','wide');
+$('dv_bilge').innerHTML=h+'</div>';$('dv_fn').innerHTML=pct(fill)+' %';
+// the air in her sealed compartments, the lowest first; on the surface whether she is sealed
+var rs=(d.rooms||[]).slice(0),rmax=Math.max(1,Number(d.room_max)||0);h='';
+if(dived){rs.sort(function(p,q){return (Number(p)||0)-(Number(q)||0);});
+var most=slim?8:12,show=rs.length>most?most-1:rs.length,low=0;
+for(i=0;i<rs.length;i++)if((Number(rs[i])||0)<rmax/3)low++;
+for(i=0;i<show;i++){var v=Number(rs[i])||0;h+='<div class="'+(v<rmax/3?'bad':v<rmax*2/3?'amb':'')+'" title="'+dvN(v)+' of '+dvN(rmax)+' breaths"><i style="width:'+Math.max(0,Math.min(100,v/rmax*100))+'%"></i><span>'+num(v)+'</span></div>';}
+if(show<rs.length)h+='<div class="more"><span>+'+(rs.length-show)+'</span></div>';
+h=rs.length?'<div class="dvrm">'+h+'</div><div class="gr" style="margin-bottom:2px"><span class="k">'+(slim?'BREATHS':'BREATHS, LOWEST FIRST')+'</span><span class="k">FULL AT '+dvN(rmax)+'</span></div>':'<div class="txt bad" style="padding:0 2px 3px 2px">No sealed compartment holds air.</div>';
+$('dv_rn').innerHTML=rs.length?(low?low+' LOW':rs.length+' SEALED'):'NONE';}
+else{h='<div class="g">'+cell(slim?'HULL':'HER HULL',d.unsealed?'OPEN AT '+esc(d.unsealed):'SEALED',d.unsealed?'bad':'ok','wide')+'</div>'+(slim?'':'<div class="k" style="padding:0 2px 3px 2px">THEIR AIR IS READ WHEN SHE IS DIVED</div>');
+$('dv_rn').innerHTML=d.unsealed?'NOT SEALED':'';}
+// the deep plating that rates her for the deep: a section of its own, or a line under the compartments in a narrow window
+var pl=Number(d.plates)||0,pn=Math.max(1,Number(d.plates_needed)||0);
+if(slim)h+='<div class="g">'+cell('DEEP PLATING',d.deep_rated?'FITTED':pl+' <small>/ '+pn+'</small>',d.deep_rated?'ok':'','wide')+'</div>';
+$('dv_rooms').innerHTML=h;$('dv_psec').style.display=slim?'none':'';
+if(d.deep_rated)h='<div class="g">'+cell('RATED FOR',up(d.rating),'ok','wide')+'</div>';
+else h='<div class="gr"><span class="k">'+(slim?'PLATING':'DEEP PLATING')+'</span><span class="v">'+pl+' <small>/ '+pn+(pn==1?' sheet':' sheets')+'</small></span></div><div class="bar dvb"><i style="width:'+Math.min(100,pl/pn*100)+'%"></i></div><div class="g" style="margin-top:-5px">'+cell('RATED FOR',up(d.rating),'','wide')+'</div>';
+$('dv_plate').innerHTML=h;$('dv_pn').innerHTML=d.deep_rated?'DEEP RATED':(pn-pl)+' TO THE DEEP';
+// the station, and the key that dives or surfaces her
+$('dv_lamps').innerHTML=lampH('STATION',d.station?'lit':'red')+lampH(d.powered?'POWERED':'NO POWER',d.powered?'green':d.station?'amber':'')+(slim?'':lampH('AIR REFILL',dived&&d.powered?'green':''));
+h='';
+for(i=0;i<cs.length;i++){var c=String(cs[i]),sub=c=='Dive'?'flood her ballast tanks':c=='Surface'?'blow her tanks: '+dvN(cost)+' air':'';
+h+='<button id="dvk'+i+'" class="wide tall dvkey'+(why?' stop':'')+'" onclick="dvOrd('+i+')" title="'+esc(c)+'">'+up(c)+(sub?'<small>'+sub+'</small>':'')+'</button>';}
+$('dv_ctl').innerHTML=h;$('dv_sn').innerHTML=cs.length?'AT THE BOARD':'READ ONLY';
+$('dv_note').innerHTML=cs.length?'':'<div class="watch">READ ONLY - '+(d.station?'dive and surface her at the diving station.':'she has no diving station to dive her from.')+'</div>';
+// what stops her, then whatever else the board has to say
+var rb='',ws=[];
+if(lost)rb='<div class="dvref red"><b>LOST TRIM</b>'+esc(why||'She is too heavy with water to hold her trim. Patch and pump her out to raise her.')+'</div>';
+else if(why)rb='<div class="dvref'+(dived?' red':'')+'" title="'+esc(why)+'"><b>'+(dived?'CANNOT SURFACE':'CANNOT DIVE')+'</b>'+esc(why)+'</div>';
+if(d.too_deep&&!/deeper than her hull/.test(why))ws.push(['The water '+(dived||lost?'here':'under her')+' is deeper than her hull is built for.',C.red,0,'TOO DEEP FOR HER']);
+if(holes&&!lost&&!/hole/.test(why))ws.push([holes+(holes==1?' hole':' holes')+' in her hull.',C.red,0,holes+(holes==1?' HOLE':' HOLES')]);
+if(d.unsealed&&!/not sealed/.test(why))ws.push(['Her hull is not sealed at '+d.unsealed+'.',C.amber,0,'OPEN AT '+d.unsealed]);
+if(!d.station&&!/no diving station/.test(why))ws.push(['She has no diving station.',C.amber,0,'NO DIVING STATION']);
+if(dived&&d.station&&!d.powered&&bank<amax)ws.push(['The diving station has no power: her air bank does not refill under water.',C.amber,0,'BANK NOT REFILLING']);
+if(!rb&&!ws.length)ws.push([dived?'She can surface: her bank holds the air to blow her tanks.':'She is ready to dive.',C.green,0,dived?'READY TO SURFACE':'READY TO DIVE']);
+dvBoard('dv_',rb,ws,$('dv_osec'));
+// the column last, once its box has its height
+$('dv_rt').innerHTML=d.rating?'RATED: '+up(d.rating):'';
+dvColumn($('dv_colbox'),$('dv_col'),{zone:zi,rating:ri,at:lost?'bottom':dived?'dived':'surface',bad:!!d.too_deep,boat:'sub',under:'UNDER HER',beyond:'BEYOND HER HULL',none:['NO OPEN WATER UNDER HER','NO SEA BELOW']});
+}
+// ---- DIVE (submersible)
+function sbOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='submersible'&&R.page=='DIVE'&&i>=0&&i<cs.length)go('control',cs[i]);}
+// the last ping as tiles to the echo north, east, south and west, 0 for open water, or null when it never pinged.
+// A ping that met open water all round may come as a plain list of the four words.
+function sbSonar(s){
+var out=[],i,v;if(!s||typeof s!='object')return null;
+if(s instanceof Array){if(!s.length)return null;return [0,0,0,0];}
+for(i=0;i<4;i++){v=s[CARD[i]];out.push(known(v)&&Number(v)>0?Number(v):0);}
+return out;
+}
+// the sonar rose, north up: a beam each way out to the rock it met, or to the rim over open water
+function sbRose(d,sn){
+var cv=$('sbm_rose'),g=canvasIn($('sbm_rosebox'),cv);if(!g)return;
+var W=cv.width,H=cv.height,cx=Math.round(W/2),cy=Math.round(H/2),r=Math.max(24,Math.min(W/2-20,H/2-18)),range=Math.max(1,Number(d.sonar_range)||0),S=r/range,i,p,q,ls=['N','E','S','W'],rad=Math.PI/180;
+function pt(deg,far){var t=deg*rad;return [cx+Math.sin(t)*far,cy-Math.cos(t)*far];}
+function seg(m,n){g.beginPath();g.moveTo(m[0],m[1]);g.lineTo(n[0],n[1]);g.stroke();}
+function wedge(deg,r0,r1,half){g.beginPath();g.arc(cx,cy,r1,(deg-half-90)*rad,(deg+half-90)*rad);g.arc(cx,cy,r0,(deg+half-90)*rad,(deg-half-90)*rad,true);g.closePath();}
+// beside a beam, clear of it: text for the beam at deg, far out along it and off pixels to its side
+function beside(text,deg,far,off,col,font){p=pt(deg,far);g.font=font;g.fillStyle=col;if(deg%180==0){g.textAlign='left';g.fillText(text,p[0]+off,p[1]+4);}else{g.textAlign='center';g.fillText(text,p[0],p[1]-off);}}
+g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();g.arc(cx,cy,r/2,0,Math.PI*2);g.stroke();
+g.strokeStyle=C.ring;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke();
+for(i=0;i<360;i+=15){var major=i%90==0;g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;seg(pt(i,r),pt(i,r-(major?8:i%45==0?6:3)));}
+g.font='bold 12px '+FONT;g.textAlign='center';g.textBaseline='middle';
+for(i=0;i<4;i++){p=pt(i*90,r+10);g.fillStyle=i==0?C.hot:C.dim;g.fillText(ls[i],p[0],p[1]+1);}
+g.textBaseline='alphabetic';g.font='10px '+FONT;g.fillStyle=C.dim;g.textAlign='left';
+p=pt(45,r/2);g.fillText(dvN(range/2),p[0]+4,p[1]-3);p=pt(45,r);g.fillText(dvN(range),p[0]+4,p[1]-3);
+if(sn)for(i=0;i<4;i++){var e=sn[i],deg=i*90,re=e>0?Math.min(r,e*S):r,near=e>0&&e<=3,col=e>0?(near?C.red:C.amber):C.fg;
+g.globalAlpha=0.16;g.fillStyle=C.fg;wedge(deg,0,re,9);g.fill();g.globalAlpha=1;
+g.strokeStyle=C.mid;g.lineWidth=1;seg(pt(deg,0),pt(deg,re));
+if(e>0){var half=Math.max(16,Math.min(60,Math.asin(Math.min(1,7/re))/rad)),wide=Math.sin(half*rad)*re;
+if(re<r-2){g.fillStyle=near?'#1d0b09':'#1f1a0a';wedge(deg,re,r-1,half);g.fill();}
+g.strokeStyle=col;g.lineWidth=4;g.beginPath();g.arc(cx,cy,re,(deg-half-90)*rad,(deg+half-90)*rad);g.stroke();
+beside(String(e),deg,re,wide+7,col,'bold 12px '+FONT);}
+else{p=pt(deg,r-3);q=pt(deg,r-13);var sx=Math.cos(deg*rad)*5,sy=Math.sin(deg*rad)*5;g.fillStyle=C.fg;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0]+sx,q[1]+sy);g.lineTo(q[0]-sx,q[1]-sy);g.closePath();g.fill();
+if(r>=70)beside('OPEN',deg,r-13,10,C.dim,'10px '+FONT);}}
+// her, in the middle
+g.fillStyle=C.bg;g.strokeStyle=sn?C.hot:C.dim;g.lineWidth=2;g.beginPath();g.arc(cx,cy,5,0,Math.PI*2);g.fill();g.stroke();
+g.fillStyle=sn?C.hot:C.dim;g.beginPath();g.arc(cx,cy,2,0,Math.PI*2);g.fill();
+if(!sn){g.font='11px '+FONT;g.textAlign='center';g.fillStyle=C.dim;g.fillText('NO PING YET',cx,cy+r/2+16);}
+}
+function sbDive(d){
+var h='',i,slim=dvSlim('p_submersible_DIVE'),cs=d.controls||[],st=String(d.state||'surface'),under=st=='submerged',dock=st=='docked',why=d.dive_refusal?String(d.dive_refusal):'';
+var bat=Number(d.battery)||0,hl=Number(d.hull)||0,fl=Number(d.flask)||0,foul=!d.breathable,sn=sbSonar(d.sonar),range=Number(d.sonar_range)||0,cr=d.crew||[];
+// where she is, large
+var e=$('sbm_state');e.className='an '+(d.busy||dock?'amber':under?(d.too_deep?'red':'cyan'):'green');
+e.innerHTML=(d.busy?'CHANGING DEPTH':dock?'IN '+up(d.docked_in||'a bay'):under?(d.zone?dvIn(d.zone):'UNDER WATER'):'AFLOAT')+'<b>'+(dock?'DOCKED':under?'SUBMERGED':'SURFACE')+'</b>';
+// the seats, the pilot's marked
+var seats=Math.max(Number(d.seats)||0,cr.length),pilot=false;
+for(i=0;i<seats;i++){var m=cr[i];
+if(!m){h+='<div class="cw vno"><span class="vd"></span><span class="cm dim">EMPTY SEAT</span></div>';continue;}
+if(m.pilot)pilot=true;
+h+='<div class="cw sbc'+(m.awake?(m.pilot?' key':''):' vdn')+'"><span class="vd '+(m.awake?'g':'r')+'"></span><span class="cm" title="'+esc(m.name)+'">'+up(m.name)+'</span><span class="cs '+(m.awake?(m.pilot?'':'dim'):'bad')+'">'+(m.awake?(m.pilot?'PILOT':'ABOARD'):(m.pilot?'PILOT, OUT':'OUT COLD'))+'</span></div>';}
+$('sbm_crew').innerHTML=h;$('sbm_cn').innerHTML=cr.length+' OF '+seats;
+// the last ping, in figures under the rose
+h='';
+for(i=0;i<4;i++){var t=sn?sn[i]:0;h+='<div class="ft'+(i?' r':'')+'"><span class="k">'+(slim?CARD[i].charAt(0).toUpperCase():CARD[i].toUpperCase())+'</span>'+(!sn?'<b class="dim sbo">- -</b>':t>0?'<b class="'+(t<=3?'bad':'amb')+'">'+dvN(t)+'</b>':'<b class="ok sbo">OPEN</b>')+'</div>';}
+$('sbm_echo').innerHTML=h;
+$('sbm_sn').innerHTML=!sn?'NO PING YET':(under?'':'LAST PING &middot; ')+'RANGE '+dvN(range)+(slim&&!under?'':' TILES');
+// the cabin air and the lamps
+var o2=Number(d.oxygen)||0,fresh=Math.max(1,Number(d.oxygen_fresh)||0);
+h=bar('OXYGEN',o2/fresh,num(o2,1)+' <small>/ '+dvN(fresh)+' kPa</small>');
+h+='<div class="g" style="margin-top:-5px">'+cell('CO2',num(d.co2,1)+' <small>kPa</small>','','odd')+cell(slim?'TEMP':'CABIN',num(d.cabin_temp,1)+' <small>&deg;C</small>','','even')+'</div>';
+$('sbm_air').innerHTML=h;$('sbm_an').innerHTML=foul?'FOUL':'BREATHABLE';
+$('sbm_lamps').innerHTML=lampH(foul?'AIR FOUL':'AIR GOOD',foul?'red':'green')+lampH(d.lamps?'LAMPS LIT':'LAMPS OUT',d.lamps?'lit':'');
+// battery, hull and flask: the battery warns under a fifth, the hull is rated a zone shallower under half
+$('sbm_gauges').innerHTML=bar('BATTERY',bat,pct(bat)+' <small>%</small>',[[0.2,0]],0.2)+bar('HULL',hl,pct(hl)+' <small>%</small>',[[0.5,0]],0.5)+bar('OXYGEN FLASK',fl,pct(fl)+' <small>%</small>',null,0.1);
+$('sbm_gn').innerHTML=bat<=0?'BATTERY FLAT':'';
+// the keys this seat has
+var mine=false;h='';
+for(i=0;i<cs.length;i++){var c=String(cs[i]),big=/^(Dive|Surface|Dock|Launch)$/.test(c);if(big)mine=true;
+h+='<button id="sbmk'+i+'" class="'+(big?'stop':c=='Lamps off'?'on':'')+(cs.length%2&&i==cs.length-1?' wide':'')+'" onclick="sbOrd('+i+')" title="'+esc(c)+'">'+esc(c)+'</button>';}
+$('sbm_ctl').innerHTML=h;$('sbm_who').innerHTML=!cs.length?(d.busy?'BUSY':'WATCHING'):mine?'PILOT':'CREW';
+$('sbm_note').innerHTML=cs.length?(mine?'':'<div class="watch">The pilot dives, surfaces, docks and launches her.</div>'):'<div class="watch">'+(d.busy?'She is changing depth: the keys come back when she is there.':'No key is to hand just now.')+'</div>';
+// what stops a dive, then the notices
+var rb='',ws=[];
+if(why&&!dock)rb='<div class="dvref" title="'+esc(why)+'"><b>CANNOT DIVE</b>'+esc(why)+'</div>';
+if(foul)ws.push(['The cabin air is foul.',C.red,1,'AIR FOUL']);
+if(d.too_deep)ws.push(['The water here is deeper than the hull is rated for.',C.red,0,'TOO DEEP']);
+if(bat<=0){if(!/battery is flat/.test(why)||dock)ws.push(['The battery is flat. Find a charger.',C.red,0,'BATTERY FLAT']);}
+else if(bat<0.2)ws.push(['The battery is low.',C.amber,0,'BATTERY LOW']);
+if(hl<0.5)ws.push(['The hull is battered: it is rated for '+String(d.rating||'less')+' until it is mended.',C.amber,0,'HULL BATTERED']);
+if(fl<=0)ws.push(['The oxygen flask is empty.',C.amber,0,'FLASK EMPTY']);
+if(cr.length&&!pilot)ws.push(['Nobody has the pilot\'s seat.',C.amber,0,'NO PILOT']);
+if(d.bay_near)ws.push(['A docking bay is close: '+d.bay_near+'.',C.green,0,'BAY CLOSE']);
+if(d.busy)ws.push(['She is changing depth.',C.fg,0,'CHANGING DEPTH']);
+dvBoard('sbm_',rb,ws,$('sbm_osec'),'sbm_note');
+// the canvases last, once their boxes have their size
+$('sbm_rt').innerHTML=d.rating?'RATED: '+up(d.rating):'';
+dvColumn($('sbm_colbox'),$('sbm_col'),{zone:dvZone(d.zone),rating:dvZone(d.rating),at:dock?'docked':under?'dived':'surface',bad:!!d.too_deep,boat:'pod',under:'UNDER HER',beyond:'BEYOND THE HULL',none:['HER DEPTH READS WHEN SHE IS DOWN','READS WHEN DOWN']});
+sbRose(d,sn);
+}
 // ---- an airship (kind airship): HELM and GAS
 function asOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='airship'&&R.page=='HELM'&&i>=0&&i<cs.length)go('control',cs[i]);}
 function asTel(n){asOrd(hasCtl(TEL[n]));}
@@ -2187,7 +2500,7 @@ $('vc_fuel').innerHTML=h;
 vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive};
 
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;
 if(e.ctrlKey||e.altKey||e.metaKey)return;

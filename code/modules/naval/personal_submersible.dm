@@ -75,9 +75,11 @@
 	var/tmp/last_process = 0
 	var/tmp/busy = FALSE
 	var/tmp/warned_low = FALSE
+	// The last sonar ping: echo tiles by direction (0 for open water).
+	var/tmp/list/last_sonar = null
 
 /obj/structure/submersible/persistence_runtime_var(key)
-	return (key in list("pilot", "cabin_air", "next_move", "last_process", "busy", "warned_low")) || ..(key)
+	return (key in list("pilot", "cabin_air", "next_move", "last_process", "busy", "warned_low", "last_sonar")) || ..(key)
 
 /obj/structure/submersible/New()
 	..()
@@ -519,8 +521,10 @@
 		return FALSE
 	sea_noise(loc, SUBMERSIBLE_SONAR_RANGE)
 	crew_message(SPAN_NOTICE("<b>PING.</b> [sea_zone_name(sea_zone_of(loc))]."))
+	last_sonar = list()
 	for (var/d in cardinal)
 		var/run = sonar_clear_run(loc, d, SUBMERSIBLE_SONAR_RANGE)
+		last_sonar[dir2text(d)] = run >= SUBMERSIBLE_SONAR_RANGE ? 0 : run + 1
 		crew_message(SPAN_NOTICE("[dir2text(d)]: [run >= SUBMERSIBLE_SONAR_RANGE ? "open water" : "rock at [run + 1] tiles"]."))
 	return TRUE
 
@@ -624,6 +628,39 @@
 		return
 	var/datum/habitat_ledger/L = cabin()
 	to_chat(usr, SPAN_NOTICE("Battery [round(battery * 100 / SUBMERSIBLE_BATTERY_MAX)]%. Hull [round(health * 100 / hull_max)]%, rated for [sea_zone_name(depth_rating())]. Oxygen flask [round(oxygen_flask * 100 / SUBMERSIBLE_FLASK)]%. Cabin air [L.breathable() ? "good" : "foul"].[submerged() ? " Depth: [sea_zone_name(sea_zone_of(loc))]." : ""]"))
+
+// ---- Gauges for the DIVE display (submersible_mfd.dm) ----
+
+/// Returns the submersible's DIVE display reading as a list.
+/obj/structure/submersible/proc/dive_gauges()
+	var/datum/habitat_ledger/L = cabin()
+	var/zone = submerged() ? sea_zone_of(loc) : 0
+	var/obj/bay = submerged() ? bay_near() : null
+	var/list/crew_names = list()
+	for (var/mob/living/M in crew())
+		crew_names += list(list("name" = "[M.name]", "pilot" = M == pilot, "awake" = !M.stat))
+	return list(
+		"state" = docked ? "docked" : (submerged() ? "submerged" : "surface"),
+		"busy" = busy,
+		"docked_in" = docked ? "[docked.name]" : null,
+		"bay_near" = bay ? "[bay.name]" : null,
+		"zone" = zone ? sea_zone_name(zone) : null,
+		"rating" = sea_zone_name(depth_rating()),
+		"too_deep" = zone > depth_rating(),
+		"hull" = round(health / hull_max, 0.01),
+		"battery" = round(battery / SUBMERSIBLE_BATTERY_MAX, 0.01),
+		"lamps" = lamps_lit(),
+		"flask" = round(oxygen_flask / SUBMERSIBLE_FLASK, 0.01),
+		"oxygen" = round(L.oxygen, 0.1),
+		"oxygen_fresh" = SUBMERSIBLE_CABIN_O2,
+		"co2" = round(L.co2, 0.1),
+		"cabin_temp" = round(L.temperature, 0.1),
+		"breathable" = L.breathable(),
+		"crew" = crew_names,
+		"seats" = SUBMERSIBLE_SEATS,
+		"sonar" = last_sonar,
+		"sonar_range" = SUBMERSIBLE_SONAR_RANGE,
+		"dive_refusal" = submerged() ? null : dive_refusal())
 
 // ---- The charger ----
 
