@@ -21,7 +21,7 @@
 // recipe was balanced without part speed.
 //
 // Skill (Val 2026-12-06): a part made by a skilled hand lasts longer
-// (machine_part.quality), and so does a part a skilled builder or fitter puts
+// (its maker_quality), and so does a part a skilled builder or fitter puts
 // in. An entry may end "@part:fit", the two life multipliers, left out at 1:
 // "gears=~bronze@1.2:1.1". A part taken back out keeps only its own quality.
 
@@ -276,13 +276,11 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 		return 1
 	return max(MACHINE_QUALITY_MIN, min(MACHINE_QUALITY_MAX, round(value, 0.01)))
 
-// How much longer a part made or fitted by H lasts: a middling hand (crafting
-// coefficient 1) gives 1, a master up to MACHINE_QUALITY_MAX.
+// How much longer a part made or fitted by H lasts. The shared crafting
+// quality (crafting_quality.dm) answers this for everything else a person
+// makes, so machine parts use the same factor, clamped to this file's bounds.
 /proc/machine_skill_quality(mob/living/human/H)
-	if (!istype(H) || !H.stats)
-		return 1
-	var/coeff = H.getStatCoeff("crafting")
-	return machine_quality_clamp(coeff > 0 ? sqrt(coeff) : 1)
+	return machine_quality_clamp(crafting_skill_factor(H))
 
 // One part_key entry for a slot fill: "slot=~material+@part:fit".
 /proc/machine_key_entry(slot, material_name, precise, built, part_quality = 1, fit_quality = 1)
@@ -463,7 +461,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	var/list/entries = list()
 	for (var/slot in slots)
 		if (slot == target)
-			entries += machine_key_entry(slot, P.part_material, P.precise, FALSE, P.quality, machine_skill_quality(H))
+			entries += machine_key_entry(slot, P.part_material, P.precise, FALSE, P.maker_quality, machine_skill_quality(H))
 		else if (fills && fills[slot])
 			entries += machine_key_entry(slot, fills[slot][1], fills[slot][2], fills[slot][3], fills[slot][4], fills[slot][5])
 	M.part_key = jointext(entries, ";")
@@ -474,7 +472,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 		var/obj/item/machine_part/out = new part_type(get_turf(M), old[1])
 		out.precise = old[2]
 		out.wear = old_wear
-		out.quality = old[4]
+		out.maker_quality = old[4]
 		out.apply_part_material()
 	to_chat(H, "<span class='notice'>You fit \the [P] to \the [M].</span>")
 	H.drop_from_inventory(P)
@@ -497,7 +495,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 		var/obj/item/machine_part/out = new part_type(T, fill[1])
 		out.precise = fill[2]
 		out.wear = wear
-		out.quality = fill[4]
+		out.maker_quality = fill[4]
 		out.apply_part_material()
 	M.part_key = null
 	M.part_wear = 0
@@ -515,7 +513,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 
 /// list(type, material, precise, wear, quality) for a part a recipe used up.
 /proc/machine_part_record(obj/item/machine_part/P)
-	return list(P.type, P.part_material, P.precise, P.wear, P.quality)
+	return list(P.type, P.part_material, P.precise, P.wear, P.maker_quality)
 
 // Records the machine parts a recipe used on what it built (craft_needs_pay
 // fills parts with list(type, material, precise, wear, quality) per part). A
@@ -524,7 +522,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 /proc/machine_record_built_parts(obj/O, list/parts, mob/living/human/builder = null)
 	if (istype(O, /obj/item/machine_part))
 		var/obj/item/machine_part/made_part = O
-		made_part.quality = machine_skill_quality(builder)
+		made_part.maker_quality = machine_skill_quality(builder)
 		return
 	if (!istype(O) || !length(parts) || !machine_has_recipe_slots(O))
 		return

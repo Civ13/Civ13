@@ -211,7 +211,9 @@ class MachineParts(unittest.TestCase):
         self.assertNotIn('list/', base)
         self.assertNotIn('var/material/', base)
         self.assertEqual(set(re.findall(r'^\tvar/(\w+)', base, re.M)),
-                         {'part_role', 'part_material', 'precise', 'wear', 'part_noun', 'quality', 'castable'})
+                         {'part_role', 'part_material', 'precise', 'wear', 'part_noun', 'castable'})
+        # A part's maker rides on the shared /obj/item/var/maker_quality.
+        self.assertNotIn('var/quality', SOURCE)
 
 
 if __name__ == '__main__':

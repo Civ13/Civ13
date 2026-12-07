@@ -55,6 +55,7 @@ New to the game? Go to [Start Here](topics/Start_Here.md).
 - [Crafting Skill Requirements](Crafting_Skill_Level_Requirements.md)
 - [Miscellaneous Crafting](Miscellaneous_Crafting.md)
 - [Tool Materials](guides/Guide_to_Tool_Materials.md)
+- [Repairs & Wear](guides/Guide_to_Repairs_and_Wear.md)
 - [Pottery, Bricks & Lime](guides/Guide_to_Pottery_and_Lime.md)
 - [Resins, Silk & Fabrics](guides/Guide_to_Resins_and_Fabrics.md)
 - [Pouches, Belts & Gemstones](guides/Guide_to_Pouches_and_Gemstones.md)

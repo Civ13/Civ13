@@ -242,7 +242,7 @@ class RecipeSlots(unittest.TestCase):
         stack = (ROOT / 'code/game/objects/items/stacks/stack.dm').read_text(encoding='utf-8', errors='ignore')
         self.assertIn('craft_needs_pay(H, recipe, quantity, src, wall_materials, paid_parts)', stack)
         self.assertIn('machine_record_built_parts(O, paid_parts, H)', stack)
-        self.assertIn('made_part.quality = machine_skill_quality(builder)', proc('/proc/machine_record_built_parts('))
+        self.assertIn('made_part.maker_quality = machine_skill_quality(builder)', proc('/proc/machine_record_built_parts('))
         wear = proc('/proc/machine_wear(')
         self.assertIn('life *= fill[4] * fill[5]', wear)
         self.assertIn('machine_skill_quality(H)', proc('/proc/machine_install_part('))
