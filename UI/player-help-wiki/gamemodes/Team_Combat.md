@@ -69,6 +69,8 @@ Anyone wearing headgear with a helmet camera fitted can also watch their teammat
 
 The picture cycles through living people on your side who wear a helmet camera: your own fire team first, then the rest of your squad, then everyone else on your side. It shows only what that person can see, so nothing behind walls, and dark places stay dark. If nobody else on your side has a camera, the picture shows static until someone fits one. It closes by itself when you take the headgear off or lose its camera.
 
+To keep the picture on another monitor, press the window button beside the arrows or choose **Squad Camera Window**: the picture moves out of the corner into a window of its own, which you can drag anywhere and resize, and the picture grows with it. The window has the same arrows, and the window button puts the picture back in the corner. Closing the window switches the camera off. The game remembers which way you last had it.
+
 ## Assistant gunners
 
 A mounted machine gun works best with two people. While someone is on the gun, a friendly soldier standing right next to it feeds the belt: the barrel heats half as fast, and guns with a slow reload load twice as quickly. The helper has to be on their feet, and enemies beside the gun don't count. Examine the gun to see who is feeding it.
