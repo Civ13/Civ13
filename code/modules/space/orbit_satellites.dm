@@ -74,6 +74,9 @@
 	..()
 	set_kind(kind)
 	orbit_heading_drawn()
+	// Saved mid-turn it loads at rest, still off pointing: its hold takes over again.
+	if (!pointing())
+		hold_soon()
 
 /// Sets the satellite's kind, name and sprite.
 /obj/structure/orbit_satellite/proc/set_kind(new_kind)

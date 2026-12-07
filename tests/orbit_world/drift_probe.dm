@@ -192,10 +192,28 @@ var/naval_runtime_error = FALSE
 	qdel(S)
 	naval_check(!length(orbit_satellites), "deleted satellites leave the list")
 
+// A pod drifting at an angle: the tile ahead was clear when it began to lean
+// over it, but by the tile step it has moved sideways and a corner of its 5x5
+// footprint would land on a hull. The step is refused, not taken.
+/proc/drift_probe_pod_corner()
+	var/obj/structure/orbit_pod/P = new(locate(15, 20, 1))
+	new /obj/structure/drift_probe_wall(locate(18, 23, 1))
+	var/datum/vehicle_offset/drift/D = P.drift_body()
+	D.vel_x = 20
+	D.vel_y = 20
+	var/overlapped = FALSE
+	for (var/i in 1 to 6)
+		D.drift_step(0.5)
+		if (orbit_pod_blocker(get_turf(P), P))
+			overlapped = TRUE
+	naval_check(!overlapped && P.x >= 16 && P.y == 20 && !D.vel_y && P.integrity == 75, "a pod drifting at an angle never steps its corner into a hull")
+	qdel(P)
+
 /proc/naval_run()
 	try
 		naval_checks()
 		drift_probe_satellites()
+		drift_probe_pod_corner()
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = naval_failures, "runtime_error" = naval_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

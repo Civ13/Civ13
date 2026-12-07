@@ -14,9 +14,9 @@
 // and for a pod the way it drifts.
 //
 // How it is drawn: vacuum turfs are on SPACE_PLANE. A client with a sky holds
-// a plane master that takes that plane off the screen and keeps it as a mask
-// ("*orbit_space"), and a second one on PARALLAX_PLANE that cuts the sky to
-// that mask. So the sky shows exactly where the client is sent vacuum, hulls
+// a plane master that keeps that plane as a mask ("orbit_space", still drawn
+// and clickable underneath), and a second one on PARALLAX_PLANE that cuts the
+// sky to that mask. So the sky covers exactly the vacuum the client is sent, hulls
 // and floors cover it, and a client without a sky (the preference off, or a
 // screen that was cleared) sees the plain space tile as before.
 //
@@ -69,12 +69,17 @@
 	icon_state = "limb"
 	layer = 3
 
-// Takes the vacuum turfs off the screen and keeps them as the sky's mask.
+// Keeps the vacuum turfs as the sky's mask. They stay drawn underneath (the
+// target's name has no "*"), and this master keeps its mouse opacity: a plane
+// master at 0 takes the mouse off everything on its plane, and a hidden target
+// is not on the screen to be clicked, so either would leave open space
+// unclickable (building, throwing and shooting out there).
 /obj/screen/orbit_sky/space_mask
 	icon = null
 	screen_loc = "CENTER"
 	plane = SPACE_PLANE
-	render_target = "*orbit_space"
+	render_target = "orbit_space"
+	mouse_opacity = 1
 	appearance_flags = PLANE_MASTER | NO_CLIENT_COLOR
 
 // Cuts the sky to where vacuum is drawn.
@@ -85,7 +90,7 @@
 
 /obj/screen/orbit_sky/master/New()
 	..()
-	filters += filter(type = "alpha", render_source = "*orbit_space")
+	filters += filter(type = "alpha", render_source = "orbit_space")
 
 /obj/screen/orbit_compass
 	name = "heading"

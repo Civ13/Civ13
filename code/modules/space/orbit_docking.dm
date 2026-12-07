@@ -284,11 +284,11 @@ var/global/list/orbit_docking_ports = list()
 		. += "A capsule is docked at its berth."
 	else if (berth_free())
 		. += "Its berth is free for a rocket."
+	else
+		. += "Something blocks its berth."
 	var/turned = orbit_attitude_docking_refusal(owner()) // orbit_attitude.dm
 	if (turned)
 		. += turned
-	else
-		. += "Something blocks its berth."
 	if (barred_inside)
 		. += "It is barred from inside."
 	if (barred_outside)
