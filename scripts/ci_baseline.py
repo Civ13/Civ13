@@ -3781,6 +3781,12 @@ SUITES = {
                   'code/modules/space/space_body_links.dm'),
         'shared_paths': ('code/modules/persistence/region_edge.dm', 'code/modules/space/barren_world.dm',
                          'maps/space/moon.dmm', 'tools/procedural_maps/', 'civ13.dme')},
+    # Spacecraft and pod instrument panel sheet and wiring (native probe tests/orbit_world/orbit_panel_probe.dm).
+    'orbit_panel': {'files': ('tests/orbit_world/test_orbit_panel_hud.py',),
+        'paths': ('tests/orbit_world/test_orbit_panel_hud.py', 'code/_onclick/hud/hud_orbit.dm',
+                  'icons/mob/screen/orbit_panel.dmi', 'tests/sprites/create_orbit_panel_hud.py'),
+        'shared_paths': ('code/game/mob/living/carbon/human/human_life.dm', 'icons/mob/screen/tank.dmi',
+                         'civ13.dme')},
     # Calories, the stomach, malnourishment, waste and toilet grace (native probe tests/calories/probe.dm).
     'calories': {'files': ('tests/calories/test_source.py',),
         'paths': ('tests/calories/', 'code/modules/diet/calories.dm', 'code/__defines/calories.dm'),
