@@ -325,3 +325,12 @@ wall, an RCS turn stops by itself on the asked heading (both ways round past
 north), a free spin keeps turning within the top spin, a save squares the
 body on its tile and keeps the drift, a timed drift keeps stepping while it
 moves and stops at rest, and deleting the body drops its drift.
+
+The main orbit probe (`probe.dm`) checks pods on the drift: a push starts a
+drift and costs a unit per 16 px/s, docking waits for the pod to stop and to
+be square, a brake stops it and costs too, a turn costs a unit per 45 degrees
+and ends on the asked heading; magboots are needed to clamp onto a pod's hull,
+forward pushes, back brakes and right turns it, the rider drifts with the pod
+and letting go frees them, the pod's hull is a handhold, and magboots refuse
+a step off every handhold but walk along the hull, while without the
+mag-pulse such a step is allowed (and pushes off).
