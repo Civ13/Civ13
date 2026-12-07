@@ -523,8 +523,6 @@
 
 	// Up on a loft storey: walk across it or down its stairs (loft_storeys.dm).
 	if (mob.loft_floor && ishuman(mob))
-		if (!mob.canmove)
-			return
 		var/mob/living/human/loft_walker = mob
 		move_delay = world.time + loft_walker.loft_step_delay()
 		loft_walker.loft_step(direct)

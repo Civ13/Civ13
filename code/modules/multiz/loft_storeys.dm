@@ -699,6 +699,9 @@ var/global/list/loft_treads = null
 // A movement key while on a loft: walk across it, or down the stairs.
 /// Moves this human one step in direct across the loft. Returns TRUE if they moved.
 /mob/living/human/proc/loft_step(direct)
+	// Stunned or held down: no steps, here as on the ground.
+	if (!canmove)
+		return FALSE
 	var/turf/here = get_turf(src)
 	var/turf/dest = get_step(here, direct)
 	dir = direct
