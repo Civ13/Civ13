@@ -371,15 +371,19 @@
 		to_chat(user, SPAN_WARNING(why))
 		return FALSE
 	busy = TRUE
-	crew_message(SPAN_NOTICE("The ballast floods and \the [src] slips under."))
+	crew_message(SPAN_NOTICE("The ballast starts to flood."))
 	sleep(SUBMERSIBLE_DIVE_TIME)
 	busy = FALSE
 	why = dive_refusal()
 	if (why)
 		to_chat(user, SPAN_WARNING(why))
 		return FALSE
-	forceMove(free_dive_target(loc))
+	var/turf/down = free_dive_target(loc)
+	if (!down || !forceMove(down) || loc != down)
+		to_chat(user, SPAN_WARNING("The dive was interrupted. Try again."))
+		return FALSE
 	update_icon()
+	crew_message(SPAN_NOTICE("\The [src] slips under."))
 	return TRUE
 
 // The open sea straight above, or null.
@@ -405,15 +409,18 @@
 		to_chat(user, SPAN_WARNING("Something is overhead, or the sea above is not open."))
 		return FALSE
 	busy = TRUE
-	crew_message(SPAN_NOTICE("Air hisses into the ballast and \the [src] rises."))
+	crew_message(SPAN_NOTICE("Air hisses into the ballast."))
 	sleep(SUBMERSIBLE_DIVE_TIME)
 	busy = FALSE
 	var/turf/up = surface_turf()
 	if (!up)
 		to_chat(user, SPAN_WARNING("Something moved overhead."))
 		return FALSE
-	forceMove(up)
+	if (!forceMove(up) || loc != up)
+		to_chat(user, SPAN_WARNING("The ascent was interrupted. Try again."))
+		return FALSE
 	update_icon()
+	crew_message(SPAN_NOTICE("\The [src] reaches the surface."))
 	return TRUE
 
 // ---- Docking bays ----
@@ -468,9 +475,10 @@
 /obj/structure/submersible/proc/undock(turf/out = null)
 	if (!docked)
 		return FALSE
+	var/obj/structure/habitat_core/moon_pool/pool = docked
 	if (!out)
-		out = docked.submersible_launch_site()
-	if (!out)
+		out = istype(pool) ? pool.find_dive_exit(depth_rating()) : docked.submersible_launch_site()
+	if (!out || (istype(pool) && sea_zone_of(out) > depth_rating()))
 		return FALSE
 	var/obj/bay = docked
 	docked = null
@@ -591,8 +599,9 @@
 	if (!crew_verb_ok(usr) || usr != pilot)
 		return
 	if (docked)
+		var/in_moon_pool = istype(docked, /obj/structure/habitat_core/moon_pool)
 		if (!undock())
-			to_chat(usr, SPAN_WARNING("There is no clear water outside the bay to launch into."))
+			to_chat(usr, SPAN_WARNING(in_moon_pool ? "There is no clear water outside the moon pool within this hull's depth rating." : "There is no clear water outside the bay to launch into."))
 		return
 	var/obj/bay = bay_near()
 	if (!bay)

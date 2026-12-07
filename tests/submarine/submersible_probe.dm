@@ -83,6 +83,15 @@ var/submersible_runtime_error = FALSE
 
 	// ---- Diving ----
 	S.forceMove(locate(15, 15, 2))
+	var/datum/persistence_world_operation/operation = new
+	operation.kind = "save"
+	var/turf/dive_origin = get_turf(S)
+	var/charge_before_dive = S.battery
+	persistence_active_operation = operation
+	submersible_check(!persistence_movement_allowed(S, locate(15, 15, 1)), "the active save denies the submersible's cross-level move")
+	submersible_check(!S.dive(P), "a save-blocked dive reports failure")
+	submersible_check(S.loc == dive_origin && P.loc == S && Q.loc == S && S.pilot == P && !S.busy && S.battery == charge_before_dive, "the refused dive leaves the hull and its crew together and ready to retry")
+	persistence_active_operation = null
 	submersible_check(S.dive(P) && S.submerged() && S.z == 1, "it dives to the seabed below open sea")
 	submersible_check(S.board_refusal(Q) == "Its hatch cannot open under water." && !S.eject(Q) && Q.loc == S, "under water nobody gets in or out")
 	submersible_check(!sea_diver(P), "crew inside are not divers in the water")
@@ -139,6 +148,12 @@ var/submersible_runtime_error = FALSE
 	submersible_check(!S.surface(P) && S.submerged(), "it cannot surface under something")
 	rock.loc = null
 	qdel(rock)
+	var/turf/surface_origin = get_turf(S)
+	persistence_active_operation = operation
+	submersible_check(!S.surface(P), "a save-blocked ascent reports failure")
+	submersible_check(S.loc == surface_origin && S.submerged() && P.loc == S && Q.loc == S && S.pilot == P && !S.busy, "refused surfacing leaves controls and crew with the submerged hull")
+	persistence_active_operation = null
+	qdel(operation)
 	submersible_check(S.surface(P) && !S.submerged() && S.z == 2, "it surfaces under open sky")
 	submersible_check(S.eject(Q) && Q.loc != S && isturf(Q.loc), "on the surface the hatch opens")
 	qdel(Q)
@@ -169,6 +184,28 @@ var/submersible_runtime_error = FALSE
 	qdel(H)
 	submersible_check(S.undock() && !S.docked && S.submerged() && get_dist(S, M) <= 3, "it launches back out into the sea")
 	S.set_lamps(FALSE)
+
+	// Keep a plain swimmer's first clear exit in open water, with only a
+	// later exit on the shelf. The docked craft's damaged hull is shelf-only.
+	submersible_check(S.dock_into(M), "the craft returns to the moon pool before comparing launch exits")
+	var/turf/open_exit = M.dive_exit()
+	var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/shelf_exit = locate(M.x + 3, M.y + 3, M.z)
+	submersible_check(open_exit && open_exit != shelf_exit && istype(shelf_exit) && sea_zone_of(open_exit) == SEA_ZONE_OPEN, "the swimmer's first clear exit is open water")
+	if (open_exit && open_exit != shelf_exit && istype(shelf_exit))
+		S.health = 25
+		shelf_exit.depth_zone = SEA_ZONE_SHELF
+		submersible_check(S.undock() && get_turf(S) == shelf_exit && S.pilot == P && P.loc == S, "a damaged craft skips open water for a clear shelf exit")
+		if (!S.docked)
+			S.dock_into(M)
+		submersible_check(M.dive_exit() == open_exit, "a swimmer still uses the first clear exit while the craft is in the bay")
+		shelf_exit.depth_zone = SEA_ZONE_OPEN
+		var/turf/bay_turf = get_turf(M)
+		submersible_check(!S.undock(), "a damaged craft refuses to launch when every exit is open water")
+		submersible_check(S.docked == M && S.anchored && get_turf(S) == bay_turf && S.pilot == P && P.loc == S, "refusal leaves the anchored hull and its crew in the same bay")
+		S.health = S.hull_max
+		if (!S.docked)
+			S.dock_into(M)
+		submersible_check(S.undock() && get_turf(S) == open_exit, "the repaired craft can use the original open-water exit")
 
 	// ---- Research and art ----
 	build_research_tree()

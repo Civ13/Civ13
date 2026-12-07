@@ -40,6 +40,9 @@ tiles; `code/__defines/tank_crew.dm` the shared defines. Art:
   breached sides, engine off, and for the commander a crewman down and the
   gun's bearing and range.
 
+Every station also has a display button (12,15; 13,15 for the loader) that
+opens the station's pop-out crew displays, see [Vehicle displays](vehicle-mfd.md).
+
 The gunner's buttons work the same controls as the keys and the weapons panel:
 traverse moves the gun 15 degrees, range one tile, fire shoots once (one burst
 for a gun). They answer only the seated, conscious gunner and follow the

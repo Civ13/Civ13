@@ -130,14 +130,17 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 		return FALSE
 	var/turf/T = get_turf(src)
 	var/turf/B = free_dive_target(T)
+	// A save can refuse a cross-level move after the lowering action starts.
+	if (!B || !forceMove(B) || loc != B)
+		return FALSE
 	for (var/mob/living/human/H in T)
 		if (H.stat || H.buckled || H.seabed_diving_rating())
 			continue
+		if (!H.forceMove(B) || H.loc != B)
+			continue
 		H.free_diving = TRUE
 		H.swim_breath = H.swim_breath_max()
-		H.forceMove(B)
 		to_chat(H, SPAN_NOTICE("You ride the bell down to the seabed. Breathe in it; work near it."))
-	forceMove(B)
 	return TRUE
 
 /// Returns the reason the bell cannot be raised, or null when it can.
@@ -156,7 +159,9 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 	if (raise_refusal())
 		return FALSE
 	var/turf/T = get_turf(src)
-	forceMove(locate(T.x, T.y, multiz_level_above(T.z)))
+	var/turf/destination = locate(T.x, T.y, multiz_level_above(T.z))
+	if (!destination || !forceMove(destination) || loc != destination)
+		return FALSE
 	air = BELL_AIR_MAX
 	return TRUE
 
@@ -176,6 +181,8 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 		return
 	if (going_down ? lower() : raise())
 		visible_message(SPAN_NOTICE("\The [src] [going_down ? "sinks out of sight on its line" : "comes up streaming water"]."))
+	else
+		to_chat(user, SPAN_WARNING(persistence_save_active() ? "The bell cannot move while the region is saving. Try again shortly." : "The bell did not move."))
 
 // ---- The air pump ----
 

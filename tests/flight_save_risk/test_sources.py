@@ -56,8 +56,10 @@ class FlightRiskSources(unittest.TestCase):
         self.assertIn("last_helm_operator_until = world.time + FLIGHT_HELM_ACTIVITY", RISK)
 
     def test_airship_records_only_completed_commands(self):
-        body = proc(HULL, "/obj/structure/airship_helm/attack_hand(mob/living/human/H)")
+        menu = proc(HULL, "/obj/structure/airship_helm/attack_hand(mob/living/human/H)")
+        self.assertIn('if (!choice || choice == "Cancel" || !craft', menu)
+        self.assertIn("helm_choice(H, choice)", menu)
+        body = proc(HULL, "/obj/structure/airship_helm/proc/helm_choice(mob/living/human/H, choice)")
         self.assertEqual(body.count("craft.note_flight_helm(H)"), 2)
-        self.assertIn('if (!choice || choice == "Cancel" || !craft', body)
         self.assertIn("\t\t\t\treturn\n\t\t\tcraft.note_flight_helm(H)\n\t\t\treturn", body)
         self.assertIn("\tif (craft)\n\t\tcraft.note_flight_helm(H)\n\t\tcraft.crew_message", body)

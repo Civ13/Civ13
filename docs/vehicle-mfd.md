@@ -9,7 +9,7 @@ Nothing here is saved.
 
 ## Offering displays
 
-Any obj offers displays by answering four procs:
+Any obj offers displays by answering these procs:
 
 | Proc | Answers |
 | --- | --- |
@@ -17,6 +17,13 @@ Any obj offers displays by answering four procs:
 | `mfd_usable(user)` | TRUE while user may keep a display open (checked before every reading and order) |
 | `mfd_reading(page, user, view)` | an associative list the window draws for page |
 | `mfd_order(page, order, value, user, view)` | carries out an order pressed on page; returns a refusal text or null |
+
+| `mfd_kind()` | the family of page layouts that draws its pages (`"train"`, `"hull"`, `"aircraft"`, `"vehicle"`, `"airship"`); empty by default |
+
+The window finds a page's layout by kind and page (`train/DRIVE`,
+`hull/HELM`), so two kinds of vehicle may each have a page of the same name,
+and a page's keys and orders work only under its own kind. A kind or page
+with no layout is drawn as the table described below.
 
 `mfd_title(user)` names the display (the obj's name by default). `view` is
 the `/datum/vehicle_mfd`; `view.setting(key, default)` and
@@ -45,9 +52,72 @@ display of M shows. It returns null when the window opened, or a refusal.
 
 ## Vehicles that offer displays
 
-- Locomotives: DRIVE and LINE, see [Trains](trains.md#cab-displays).
+- Locomotives: DRIVE, LINE and STOP, see [Trains](trains.md#cab-displays).
+- Ships and boats: HELM, HULL, WATCH and CHART, opened from "Helm displays"
+  in the tiller menu of a commissioned hull
+  (`code/modules/naval/hull_mfd.dm`). HELM and CHART give the tiller menu's
+  own orders, so its refusals stand; HULL and WATCH only read. On HELM, W/S
+  or up/down move the telegraph a step, Q/E or left/right bring her round to
+  port or starboard and A drops or weighs the anchor; on CHART, B makes for
+  a berth.
+- Aircraft: FLIGHT, ILS and AUTO (helicopters FLIGHT and ILS), see below.
+- Airships (kind `airship`, `code/modules/naval/air_hull_mfd.dm`): HELM and
+  GAS, opened from "Helm displays" in the helm menu of a commissioned
+  airship. HELM gives the helm menu's own orders (telegraph, headings, cast
+  off or hold position, lift off or land), so its refusals stand: the
+  telegraph and the height block (ALOFT, LANDED, HOLDING) are keys as well as
+  lamps, lift is a bar against the mark of her load (red under it, flashing
+  when she falls), and W/S or up/down move the telegraph a step and Q/E or
+  left/right bring her round. GAS only reads: the gas cells from above, bow
+  up, around the helm, with holes, burnt cells and hydrogen marked, the cells
+  listed worst first, and lift against load.
+- Cars, trucks, APCs and tanks (kind `vehicle`, source the axis,
+  `code/modules/1713/machinery/modular_vehicles/vehicle_mfd.dm`): pages by
+  crew station (`tank_crew_station()`): driver DRIVE and HULL, gunner GUN and
+  HULL, loader GUN, commander CREW, GUN, DRIVE and HULL. Opened from the
+  display button on the crew panel or the "Crew displays" verb on a crew
+  seat. DRIVE gives the driver the wheel's and direction lever's controls
+  (start, gear up/down, stop, turn, forward/reverse); GUN gives the gunner
+  traverse, range, weapon, breech and fire and the loader the breech, under
+  `vehicle_fitting_refusal`. HULL and CREW only read. No keyboard.
+
+## Aircraft
+
+`code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_mfd.dm`. The
+pilot opens a display from the HUD key at 12,15 (the train cab's display
+key); anyone aboard can open one with the airframe's "Cockpit display" verb
+to watch. Only the pilot at the controls, with the key, works them.
+
+- FLIGHT: an altitude tape (height, target, ground, highest ground ahead,
+  ceiling), heading, throttle gear against the stall and landing gears,
+  ground speed, fuel and endurance, every warning, and keys for throttle,
+  turns, Climb and Descend (W/S, A/D, Q/E). Keys call the control column's
+  own procs (`attack_self`, `secondary_attack_self`, `turndir`, `climb`,
+  `descend`).
+- ILS: the cross-pointer for the tuned approach, distance to touchdown, the
+  markers and approach mode's lamps (armed, localizer, glide slope, flare,
+  go-arounds). Click an approach in the list to tune it; APPR arms or
+  disconnects approach mode (`ils_couple`, `ils_disconnect`), ILS OFF
+  switches the receiver off, SEND WORD calls ahead to a land over an edge
+  (`edge_call_ahead_send`, same verified-only cooldown).
+- AUTO (fixed wing): a plot of the land with her, its runways and the edge
+  the plan flies for; the plan's legs; the runways a plan can end on
+  (`flight_plan_destinations()`, reckoned again every 15 seconds or on
+  REFRESH). Picking one reckons the trip and fuel (`flight_plan_reckon()`);
+  SET PLAN sets it (`flight_plan_apply()`), and a plan the tank will not
+  cover needs SET ANYWAY, as the menu asks twice. CANCEL drops the plan and
+  approach mode.
+
+The ILS menu and the flight plan menu still work as before and share these
+procs.
 
 ## Tests
 
 `tests/train_platforms/test_cab_mfd.py` (sources and the page) and the
-`cab_mfd/*` checks in `tests/train_platforms/cab_hud.dm`.
+`cab_mfd/*` checks in `tests/train_platforms/cab_hud.dm`. Aircraft:
+`tests/train_platforms/test_aircraft_mfd.py` (sources and the page) and the
+display checks at the end of `tests/aircraft/ils.dm` (aircraft probe). Ships
+and boats: `tests/naval_carrier/hull_mfd_probe.dm`. Cars and tanks:
+`tests/vehicle_papers/vehicle_mfd_probe.dm`. Airships:
+the airship class in `tests/train_platforms/test_cab_mfd.py` and
+`tests/airship_hull/air_mfd_probe.dm`.

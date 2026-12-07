@@ -210,3 +210,45 @@ var/dive_runtime_error = FALSE
 	H.stats["swimming"] = list(250, 250)
 	dive_check(H.water_step_delay(locate(8, 10, 2)) == 8, "fins never beat the 8 ds floor")
 	H.stats["swimming"] = list(100, 100)
+
+	// The real save guard can refuse the cross-level move at the end of a wait.
+	fins = null
+	H.wear_mask = null
+	H.back = null
+	H.free_diving = FALSE
+	H.loc = shelf_top
+	H.swim_breath = 9
+	var/datum/persistence_world_operation/operation = new
+	operation.kind = "save"
+	persistence_active_operation = operation
+	dive_check(!persistence_movement_allowed(H, shelf), "the owned save bars the cross-level dive")
+	dive_check(!H.free_dive(), "a dive blocked by a save reports failure")
+	dive_check(H.loc == shelf_top && !H.free_diving && H.swim_breath == 9, "a blocked dive does not spend breath or set underwater state")
+	persistence_active_operation = null
+	H.free_diving = FALSE
+	H.swim_breath = 9
+	dive_check(H.free_dive() && H.loc == shelf && H.free_diving && H.swim_breath == 7, "a retry dives and spends breath normally")
+
+	H.nitrogen_load = 90
+	H.bends = 0
+	var/oxygen_before = H.getOxyLoss()
+	persistence_active_operation = operation
+	dive_check(!H.free_dive_surface(), "a normal ascent blocked by a save reports failure")
+	dive_check(H.loc == shelf && H.free_diving && H.nitrogen_load == 90 && H.bends == 0 && H.getOxyLoss() == oxygen_before, "refused normal ascent preserves underwater and decompression state")
+	// Restore baseline state after the expected failure to exercise other paths.
+	H.free_diving = TRUE
+	H.nitrogen_load = 90
+	H.bends = 0
+	dive_check(!H.free_dive_surface(TRUE), "a forced ascent blocked by a save reports failure")
+	dive_check(H.loc == shelf && H.free_diving && H.nitrogen_load == 90 && H.bends == 0 && H.getOxyLoss() == oxygen_before, "a refused forced ascent does not apply surfaced damage")
+	H.free_diving = TRUE
+	H.nitrogen_load = 65
+	H.bends = 0
+	H.stats["swimming"] = list(250, 250)
+	dive_check(!H.scuba_slow_ascent() && H.loc == shelf && H.free_diving && H.nitrogen_load == 65 && H.bends == 0, "a refused safety-stop ascent does not clear nitrogen without reaching the surface")
+	persistence_active_operation = null
+	H.free_diving = TRUE
+	H.nitrogen_load = 65
+	H.bends = 0
+	dive_check(H.scuba_slow_ascent() && H.loc == shelf_top && !H.free_diving && !H.nitrogen_load && !H.bends, "the safety-stop route can be retried and safely clears nitrogen on surfacing")
+	qdel(operation)

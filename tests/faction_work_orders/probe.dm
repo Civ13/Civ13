@@ -18,6 +18,12 @@
 /world/IsBanned(key, address, computer_id)
 	return TRUE
 
+// Both processes share a controllable wall clock for the short test deadline.
+var/work_fixture_mail_clock = 10000
+
+/obj/structure/noticeboard/faction_letter_clock/letters_clock()
+	return work_fixture_mail_clock
+
 /obj/map_metadata/faction_work_fixture/New()
 	map = src
 
@@ -61,7 +67,7 @@ var/list/work_fixture_failures = list()
 	return total
 
 /proc/work_fixture_create(mob/living/human/leader, mob/living/human/first, mob/living/human/second, mob/living/human/outsider)
-	var/obj/structure/noticeboard/B = new(locate(6, 6, 1))
+	var/obj/structure/noticeboard/B = new /obj/structure/noticeboard/faction_letter_clock(locate(6, 6, 1))
 	var/obj/structure/closet/crate/faction_strongbox/vault = new(locate(5, 4, 1))
 	work_fixture_check(vault.designate(leader, "Eagles"), "leader designates the real treasury")
 	var/obj/item/stack/money/coppercoin/money = new(vault)
@@ -175,11 +181,38 @@ var/list/work_fixture_failures = list()
 		B.letters_send(leader, "Bo Tanner", "Letter [i]")
 	work_fixture_check(findtext(B.letters_send_refusal(leader, "Bo Tanner", "One more"), "today"), "a character sends at most five letters a day")
 	for (var/list/L in B.board_letters)
-		L["due"] = world.realtime - 10
+		// Simulate older saved letters without a delivery receipt alongside one still in flight.
+		L["due"] = B.letters_clock() - 10
+		L -= "notice"
+	letter["due"] = B.letters_clock() + 180
 
 /proc/work_fixture_letters_restore(obj/structure/noticeboard/B, mob/living/human/leader, mob/living/human/first)
-	work_fixture_check(B.letters_for(first.persistence_owner_ckey).len == 5 && !B.letters_for(leader.persistence_owner_ckey).len, "arrived letters survive a restart and wait only for their addressee")
+	var/list/in_flight = B.board_letters[1]
+	var/original_due = in_flight["due"]
+	work_fixture_check(original_due > B.letters_clock() && B.letters_for(first.persistence_owner_ckey).len == 4 && B.letters_on_the_way(leader.persistence_owner_ckey) == 1, "the saved letter is still in flight at its original deadline")
 	work_fixture_check(!B.letters_collect(leader), "nobody else collects another member's letters")
+	// Use the real webhook queue as a local recorder: no network send runs.
+	webhook_dispatcher.running = TRUE
+	config.webhook_address = "http://127.0.0.1:1/fixture"
+	config.webhook_key = "fixture"
+	config.webhook_can_fire = TRUE
+	B.after_load()
+	var/list/arrival_timers = work_fixture_letter_timers(B)
+	var/datum/timedevent/arrival_timer = arrival_timers.len ? arrival_timers[1] : null
+	work_fixture_check(!webhook_dispatcher.queue.len && !(in_flight in B.letters_for(first.persistence_owner_ckey)), "reload neither repeats old notices nor releases the letter early")
+	work_fixture_check(arrival_timers.len == 1 && arrival_timer?.wait == original_due - B.letters_clock(), "restore schedules exactly one callback at the original arrival time")
+	work_fixture_mail_clock = original_due
+	if (arrival_timer)
+		arrival_timer.callBack.Invoke()
+		qdel(arrival_timer)
+	work_fixture_check(webhook_dispatcher.queue.len == 1 && findtext(webhook_dispatcher.queue[1], "method=player_notice") && findtext(url_decode(webhook_dispatcher.queue[1]), "Bo Tanner"), "the restored letter queues exactly one notice for its reader")
+	B.after_load()
+	arrival_timers = work_fixture_letter_timers(B)
+	work_fixture_check(!arrival_timers.len && webhook_dispatcher.queue.len == 1 && in_flight["due"] == original_due, "another load refresh neither repeats the notice nor changes the deadline")
+	config.webhook_can_fire = FALSE
+	webhook_dispatcher.queue.Cut()
+	webhook_dispatcher.running = FALSE
+	work_fixture_check(B.letters_for(first.persistence_owner_ckey).len == 5 && !B.letters_for(leader.persistence_owner_ckey).len, "arrived letters survive a restart and wait only for their addressee")
 	var/count = B.letters_collect(first)
 	var/obj/item/weapon/storage/envelope/E = locate() in first
 	if (!E)
@@ -191,6 +224,13 @@ var/list/work_fixture_failures = list()
 		qdel(old)
 	for (var/obj/item/weapon/storage/envelope/old in get_turf(first))
 		qdel(old)
+
+/proc/work_fixture_letter_timers(obj/structure/noticeboard/B)
+	var/list/found = list()
+	for (var/datum/timedevent/T in B.active_timers)
+		if (T.callBack?.delegate == TYPE_PROC_REF(/obj/structure/noticeboard, letters_arrived))
+			found += T
+	return found
 
 // Runs one Discord bridge action and returns list(ok, result or error code, detail).
 /proc/work_fixture_bridge(action, list/req)
