@@ -308,6 +308,21 @@ capsule, bars from inside and outside block only their side, and a spent
 capsule frees the berth. Station plans need a docking airlock with a clear
 berth.
 
+## Showcase render
+
+```
+CIV13_PROBE_RENDER_DIR=/tmp/frames python3 tests/ecology_spawning/run_linux.py . tests/orbit_world/showcase_probe.dm 300
+python3 tests/sprites/build_orbit_showcase.py /tmp/frames /tmp/showcase /tmp/orbit-showcase.mp4
+```
+
+`showcase_probe.dm` is evidence, not a test: it builds a scene on a vacuum
+plane, steps the real drift and attitude code and writes one PNG a frame,
+drawing each atom from its own appearance with its pixel offset between tiles
+and its heading. `build_orbit_showcase.py` lays the frames out with captions
+and an attitude dial, adds the sky and sprite sheets as stills, and writes an
+MP4 with ffmpeg. The sky and compass are per-client screen objects, so they
+are not in the rendered frames.
+
 ## Free heading and drift
 
 ```
