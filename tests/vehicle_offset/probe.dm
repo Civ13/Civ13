@@ -467,6 +467,13 @@ var/list/vehicle_offset_probe_receipt = list()
 	vehicle_offset_probe_assert((steerer.dir == NORTH || steerer.dir == EAST) && steer_rider.dir == steerer.dir, "steer_faces_the_nearest_side ([steerer.dir])")
 	// A motorcycle is drawn from the side: it leans by a third of the rest (free_steer_tilt).
 	vehicle_offset_probe_assert(abs(steerer.steer_tilt) == 15, "steer_turns_the_sprite_by_the_rest ([steerer.steer_tilt])")
+	// A rider seated off the middle (a saddle lift) turns about it with the sprite.
+	steer_rider.pixel_y = 6
+	steerer.steer_seat_riders()
+	var/list/seat = steerer.offset_mover.carried[steer_rider]
+	vehicle_offset_probe_assert(abs(seat[1]) == 2 && seat[2] == 0 && steer_rider.step_x == steerer.step_x + seat[1], "steer_seat_turns_with_the_sprite ([seat[1]],[seat[2]])")
+	steer_rider.pixel_y = 0
+	steerer.steer_seat_riders()
 	// Each tile crossed ran its own step: driver and vehicle face the heading again.
 	vehicle_offset_probe_assert(!steerer.steer_facing && steerer.dir == steer_rider.dir, "steer_faces_back_after_each_step")
 	// Ctrl and a direction: swing round to that side and square with the grid.
