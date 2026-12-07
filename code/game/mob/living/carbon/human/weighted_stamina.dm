@@ -149,7 +149,7 @@
 			buttons += list(panel_button(weight, "effort_[lowertext(activity)]", weight, FALSE, weight == stamina_weight(activity)))
 		rows += list(panel_item(activity, activities[activity], buttons))
 	var/list/pools = list(panel_row("Stamina", "[round(stats["stamina"][1], 0.1)] / [diet_stamina_cap()]"))
-	return list(panel_section("Available effort", rows = pools, notes = list("All four activities spend from this same stamina bar.")), panel_section("Effort by activity", items = rows, notes = list("Conserve: trade speed or force for lower stamina cost. Recovery briefly slows after conserved effort. Balanced: work at a steady pace. Push: pay double stamina for a stronger burst. Unfunded Push falls back to ordinary effort when possible. Mining and chopping spend Power stamina, and recovery pauses while you work.")))
+	return list(panel_section("Available effort", rows = pools, notes = list("All four activities spend from this same stamina bar.")), panel_section("Effort by activity", items = rows, notes = list("Conserve: trade speed or force for lower stamina cost. Recovery briefly slows after conserved effort. Balanced: work at a steady pace. Push: pay double stamina for a stronger burst. Unfunded Push falls back to ordinary effort when possible. Mining and chopping spend Power stamina, and recovery pauses while you work.", "Sitting in a chair or on a bench recovers stamina faster; a padded seat recovers it faster still.")))
 
 /mob/living/human/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE, datum/nanoui/master_ui = null, datum/topic_state/state = default_state)
 	if (ui_key != "stamina")

@@ -364,6 +364,7 @@
 		diet_recover_stamina()
 		wanderer_recover_stamina()
 		home_recover_stamina()
+		seat_recover_stamina()
 		settle_stamina_recovery(stamina_before, TRUE)
 	else if (stamina_conserve_ticks)
 		settle_stamina_recovery(stamina_before, FALSE)
