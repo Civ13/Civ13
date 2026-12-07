@@ -475,9 +475,10 @@
 /obj/structure/submersible/proc/undock(turf/out = null)
 	if (!docked)
 		return FALSE
+	var/obj/structure/habitat_core/moon_pool/pool = docked
 	if (!out)
-		out = docked.submersible_launch_site()
-	if (!out)
+		out = istype(pool) ? pool.find_dive_exit(depth_rating()) : docked.submersible_launch_site()
+	if (!out || (istype(pool) && sea_zone_of(out) > depth_rating()))
 		return FALSE
 	var/obj/bay = docked
 	docked = null
@@ -598,8 +599,9 @@
 	if (!crew_verb_ok(usr) || usr != pilot)
 		return
 	if (docked)
+		var/in_moon_pool = istype(docked, /obj/structure/habitat_core/moon_pool)
 		if (!undock())
-			to_chat(usr, SPAN_WARNING("There is no clear water outside the bay to launch into."))
+			to_chat(usr, SPAN_WARNING(in_moon_pool ? "There is no clear water outside the moon pool within this hull's depth rating." : "There is no clear water outside the bay to launch into."))
 		return
 	var/obj/bay = bay_near()
 	if (!bay)

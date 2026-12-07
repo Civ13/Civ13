@@ -185,6 +185,28 @@ var/submersible_runtime_error = FALSE
 	submersible_check(S.undock() && !S.docked && S.submerged() && get_dist(S, M) <= 3, "it launches back out into the sea")
 	S.set_lamps(FALSE)
 
+	// Keep a plain swimmer's first clear exit in open water, with only a
+	// later exit on the shelf. The docked craft's damaged hull is shelf-only.
+	submersible_check(S.dock_into(M), "the craft returns to the moon pool before comparing launch exits")
+	var/turf/open_exit = M.dive_exit()
+	var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/shelf_exit = locate(M.x + 3, M.y + 3, M.z)
+	submersible_check(open_exit && open_exit != shelf_exit && istype(shelf_exit) && sea_zone_of(open_exit) == SEA_ZONE_OPEN, "the swimmer's first clear exit is open water")
+	if (open_exit && open_exit != shelf_exit && istype(shelf_exit))
+		S.health = 25
+		shelf_exit.depth_zone = SEA_ZONE_SHELF
+		submersible_check(S.undock() && get_turf(S) == shelf_exit && S.pilot == P && P.loc == S, "a damaged craft skips open water for a clear shelf exit")
+		if (!S.docked)
+			S.dock_into(M)
+		submersible_check(M.dive_exit() == open_exit, "a swimmer still uses the first clear exit while the craft is in the bay")
+		shelf_exit.depth_zone = SEA_ZONE_OPEN
+		var/turf/bay_turf = get_turf(M)
+		submersible_check(!S.undock(), "a damaged craft refuses to launch when every exit is open water")
+		submersible_check(S.docked == M && S.anchored && get_turf(S) == bay_turf && S.pilot == P && P.loc == S, "refusal leaves the anchored hull and its crew in the same bay")
+		S.health = S.hull_max
+		if (!S.docked)
+			S.dock_into(M)
+		submersible_check(S.undock() && get_turf(S) == open_exit, "the repaired craft can use the original open-water exit")
+
 	// ---- Research and art ----
 	build_research_tree()
 	submersible_check(get_recipe_node_req("/obj/structure/submersible") == "naval_aviation" && get_recipe_node_req("/obj/structure/life_support/submersible_charger") == "naval_aviation", "the submersible and its charger are gated on Naval Aviation")
