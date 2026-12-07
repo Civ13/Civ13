@@ -46,6 +46,7 @@ var/preserve_runtime_error = FALSE
 		preserve_vinegar_checks()
 		preserve_pickle_checks()
 		preserve_jam_checks()
+		preserve_jam_bread_freshness_checks()
 		preserve_sandwich_checks()
 		preserve_sandwich_filling_checks()
 		preserve_reseal_checks()
@@ -147,6 +148,29 @@ var/preserve_runtime_error = FALSE
 	for (var/obj/item/I in stand)
 		qdel(I)
 	qdel(H)
+
+// Spreading jam forms a new item, but it does not cook or preserve the bread.
+/proc/preserve_jam_bread_freshness_checks()
+	var/turf/stand = locate(22, 20, 1)
+	var/mob/living/human/preserve_probe/H = new(stand)
+	var/obj/item/weapon/reagent_containers/glass/preserve_jar/J = new(locate(23, 20, 1))
+	J.reagents.add_reagent("jam", 15)
+	var/obj/item/weapon/reagent_containers/food/snacks/breadslice/old_slice = new(stand)
+	old_slice.decaytimer = old_slice.decay - 1 MINUTE
+	var/obj/item/weapon/reagent_containers/food/snacks/jelliedtoast/old_toast = J.spread_jam(old_slice, H)
+	preserve_check(old_toast && old_toast.decay - old_toast.decaytimer == 1 MINUTE && J.reagents.get_reagent_amount("jam") == 10, "jam does not give bread more time before it spoils")
+
+	var/obj/item/weapon/reagent_containers/food/snacks/breadslice/fresh_slice = new(stand)
+	var/obj/item/weapon/reagent_containers/food/snacks/jelliedtoast/fresh_toast = J.spread_jam(fresh_slice, H)
+	preserve_check(fresh_toast && !fresh_toast.decaytimer && J.reagents.get_reagent_amount("jam") == 5, "fresh bread still makes toast with its usual shelf life")
+
+	var/obj/item/weapon/reagent_containers/food/snacks/breadslice/spoiled_slice = new(stand)
+	spoiled_slice.decaytimer = spoiled_slice.decay
+	preserve_check(!J.spread_jam(spoiled_slice, H) && !QDELETED(spoiled_slice) && J.reagents.get_reagent_amount("jam") == 5, "a slice past its expiration cannot take another serving of jam")
+	qdel(J)
+	qdel(H)
+	for (var/obj/item/I in stand)
+		qdel(I)
 
 // A slice used as the base of a sandwich keeps its share of the loaf.
 /proc/preserve_sandwich_checks()
