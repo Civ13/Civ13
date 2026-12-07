@@ -220,6 +220,18 @@ class InputTrace(unittest.TestCase):
                                    '\t\t\treturn\n')
         self.assertEqual(prior.count(approved_upstairs_throw), 1, 'upstairs Throw click guard')
         prior = prior.replace(approved_upstairs_throw, '', 1)
+        # #9149 keeps reach on one same-level storey (loft_storeys.dm).
+        approved_loft_reach = (
+            '\t\t\t// Up on a loft or under one: only the same storey is in reach\n'
+            '\t\t\t// (loft_storeys.dm). A gun still fires.\n'
+            '\t\t\tif (loft_reach_blocked(src, A))\n'
+            '\t\t\t\tif (istype(W, /obj/item/weapon/gun))\n'
+            '\t\t\t\t\tW.afterattack(A, src, FALSE, params)\n'
+            '\t\t\t\telse\n'
+            '\t\t\t\t\tloft_reach_refused(src, A)\n'
+            '\t\t\t\treturn\n')
+        self.assertEqual(prior.count(approved_loft_reach), 1, 'loft reach guard')
+        prior = prior.replace(approved_loft_reach, '', 1)
         # Mouse input takes back player control at the client boundary.
         # A scheduled repeat from an already-held button is game work.
         for callback in (
