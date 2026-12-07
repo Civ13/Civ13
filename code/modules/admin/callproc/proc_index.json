@@ -17669,6 +17669,7 @@
 ":orbit_set_station_altitude": ["party, km", "Sets party's station altitude to km within limits. Returns TRUE when set."],
 ":orbit_site": ["id", "Returns the orbit site with the given id, or null."],
 ":orbit_sky_bare": ["view, heading, body = TRUE", "Returns how many points along the edges of view the sky leaves bare at heading: its corners and eight points along each side."],
+":orbit_sky_body_matrix": ["heading, scale, view_h", "Returns the transform of the world's body: the limb's, after a step of one sprite down, so it is scaled, placed and turned as the part of the limb's sprite below its end."],
 ":orbit_sky_covers": ["view, heading, px, py, body = TRUE", "Returns TRUE when the sky laid out for view and turned against heading covers the point (px, py) pixels from the middle of the view: the stars reach it, and it is not beside the world below or under the end of its body (with body unset, the end of the limb's own sprite)."],
 ":orbit_sky_drift_heading": ["datum/vehicle_offset/drift/D", "Returns the heading a drift moves along (degrees clockwise from north), or null when it is at rest."],
 ":orbit_sky_edge_images": ["z", "Returns the images that carry vacuum past the edges of plane z, for a client's images: black on SPACE_PLANE over each edge turf, where the mouse passes through to nothing."],
