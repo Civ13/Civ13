@@ -46,6 +46,10 @@ Machines that use the cable grid include [hydroponics trays](Guide_to_Farming.md
 
 A **dynamo** turns the drive of a mill wheel, windmill or engine shaft into power for the grid, and an **electric motor** turns grid power back into a shaft drive. See [Electricity from a shaft](Guide_to_Mechanical_Power.md#electricity-from-a-shaft-and-a-shaft-from-electricity).
 
+### Steam and nuclear generators
+
+A **turbo-alternator** turns boiler steam into up to 200 kW of cable power, and boilers can be fired by furnaces, geothermal wells or nuclear reactors. See [Steam & Nuclear Power](Guide_to_Steam_and_Nuclear_Power.md).
+
 ## Connect and operate
 
 1. Assemble and commission the battery. Use a wrench to secure it.
