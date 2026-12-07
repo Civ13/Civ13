@@ -847,8 +847,9 @@
 		var/dose = min(requested, volume)
 		var/contaminant = 0
 		var/list/accepted = list()
-		if (requested > volume)
-			if (puddle && prob(10))
+		// The last of a puddle has its own risk; wells use their normal water quality even on partial draws.
+		if (puddle && requested > volume)
+			if (prob(10))
 				RG.reagents.add_reagent("food_poisoning", min(1, dose), accepted_amount = accepted)
 				contaminant = accepted["amount"]
 				RG.note_food_toxin("puddle water (1 in 10 fill roll)")

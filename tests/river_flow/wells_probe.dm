@@ -32,6 +32,7 @@ var/sewer_runtime_error = FALSE
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
 		map = new /obj/map_metadata/dug_wells_probe
+		well_partial_draw_quality_check()
 		sewer_checks()
 		well_ditch_runoff_check()
 		well_dig_choice_check()
@@ -54,6 +55,30 @@ var/sewer_runtime_error = FALSE
 	lines += list("hollows 1", "h 1 3 1 4 4 6 30 6,0,0,0", "hollow_rows 2")
 	lines += list("3 00000101010000000000", "4 00000101010000000000")
 	return jointext(lines, "\n")
+
+/proc/well_partial_draw_quality_check()
+	var/turf/site = locate(9, 2, 1)
+	var/obj/structure/sink/well/W = new(site)
+	var/mob/living/drawer = new(get_step(site, NORTH))
+	var/obj/item/weapon/reagent_containers/glass/bucket/B = new(drawer)
+	var/requested = B.amount_per_transfer_from_this
+	W.volume = requested + 5
+	W.dirty = TRUE
+	W.attackby(B, drawer)
+	sewer_check(sewer_near(B.reagents.get_reagent_amount("cholera"), requested * 0.05) && sewer_near(W.volume, 5), "a normal draw from a dirty well is contaminated and debits the volume")
+	B.reagents.clear_reagents()
+	W.volume = 15
+	W.attackby(B, drawer)
+	sewer_check(sewer_near(B.reagents.get_reagent_amount("cholera"), 0.75), "taking the last partial bucket does not turn dirty well water clean")
+	sewer_check(sewer_near(B.reagents.total_volume, 15) && !W.volume, "the last dirty draw transfers only the remaining volume")
+	B.reagents.clear_reagents()
+	W.dirty = FALSE
+	W.volume = 15
+	W.attackby(B, drawer)
+	sewer_check(sewer_near(B.reagents.get_reagent_amount("water"), 15) && !W.volume, "a clean well's last partial bucket stays clean")
+	qdel(B)
+	qdel(drawer)
+	qdel(W)
 
 /proc/well_ditch_runoff_check()
 	var/turf/site = locate(6, 5, 1)
