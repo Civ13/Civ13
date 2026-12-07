@@ -265,6 +265,7 @@ Anyone aboard a plane in the air can right-click the floor they stand on and cho
 - With a **parachute pack** on your back you float down and land on your feet. Sew one from 12 cloth once your society knows **Powered Flight**.
 - Without one, a jump just off the ground is a hard landing. From any higher you break both legs, and from cruise height you are badly hurt as well.
 - A jettisoned canopy stays off. On the ground, use **2 sheets of glass** on the cockpit to fit a new one, which takes eight seconds. Examining the plane shows when the canopy is missing.
+- Flying with the canopy off is an open cockpit. If the engine was last greased with castor oil, it throws a fine mist of it back over the cockpit every half minute or so. Anyone there without a mask, a helmet that covers the face or a scarf swallows some and soon feels sick.
 
 An **ejection seat** (12 steel, **Aviation & Rocketry**) is fitted to the cockpit. Bailing out from it is instant and you come down under the seat's own parachute, with or without a pack of your own. The seat is spent after one use.
 

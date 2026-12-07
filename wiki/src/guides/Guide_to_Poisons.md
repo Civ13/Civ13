@@ -22,7 +22,7 @@ Poison plants grow wild in the same places as medicinal herbs, but they are rare
 | Foxglove: a tall spike of spotted pink bells | foxglove spike | Foxglove | temperate |
 | Death cap: pale greenish mushrooms with a cup at the base | death cap | Death cap poison, which strikes late | temperate, taiga |
 | Strychnos vine: a woody jungle vine with hard orange fruits | strychnos bark | Curare in water. Strychnine in spirits | jungle |
-| Castor oil plant: a tall shrub with big star-shaped leaves on reddish stems and spiny red seed pods | castor beans | Ricin. Preparing it also needs Apothecary | semi-arid, jungle |
+| Castor oil plant: a tall shrub with big star-shaped leaves on reddish stems and spiny red seed pods | castor beans | Ricin. Preparing it also needs Apothecary. Ground in an empty mortar instead, the beans give castor oil, a machine and engine lubricant that is not a poison | semi-arid, jungle |
 
 To make strychnine, soak strychnos bark in an open container that holds at least 10 units of spirits and no water. This needs Apothecary.
 
