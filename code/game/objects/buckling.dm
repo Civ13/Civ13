@@ -89,9 +89,13 @@
 		if (sleeper.offline_sleep_refuses(user))
 			return
 	add_fingerprint(user)
+	// Pegged furniture with loose joints gives way instead (furniture_joints.dm).
+	if (furniture_joint_buckle_refusal(src, user))
+		return
 	unbuckle_mob()
 
 	if (buckle_mob(M))
+		furniture_sat_on(src) // furniture_joints.dm
 		if (M == user)
 			M.visible_message(\
 				"<span class='notice'>[M.name] buckles themselves to [src].</span>",\
