@@ -232,7 +232,7 @@ class PracticeRoomSourceTests(unittest.TestCase):
 
     def test_owned_cords_are_checked_before_consuming_stock(self):
         code = read('code/modules/1713/mechanisms.dm')
-        at_wait = code.split('do_after(user, MECHANISM_TIE_TIME, trigger)', 1)[1].split('\n', 1)[0]
+        at_wait = code.split('do_after(user, MECHANISM_TIE_TIME, trigger)', 1)[1].split('offsets += entry', 1)[0]
         self.assertLess(at_wait.index('tutorial_workshop_pair'), at_wait.index('R.use(1)'))
 
     def test_marker_plans_check_private_footprint_before_commit(self):
