@@ -178,3 +178,54 @@
 	value = 50
 	slowdown = 1.0
 	health = 60
+
+// Re-lacing: a worn lamellar or scale suit is re-laced by hand with one
+// binding (sinew, rope or twine), winning back part of its condition. Lacing
+// cannot mend broken plates, so it stops at three quarters of the suit's
+// condition; the armourer's bench rebuilds the rest with metal or leather.
+#define RELACE_CAP 0.75
+#define RELACE_SHARE 0.3
+#define RELACE_TIME 50
+
+/obj/item/clothing/proc/relace_limit()
+	return maxhealth * RELACE_CAP
+
+/// How much condition one lacing gives back, scaled by the lacer's skill.
+/obj/item/clothing/proc/relace_gain(mob/living/human/H)
+	if (maxhealth <= 0)
+		return 0
+	return max(0, min(relace_limit(), health + maxhealth * RELACE_SHARE * crafting_skill_factor(H)) - health)
+
+/// TRUE when this suit is laced armour and binding I can re-lace it now.
+/obj/item/clothing/proc/can_relace(obj/item/I)
+	return armor_family == ARMOR_FAMILY_LAMELLAR && is_tool_binding(I) && maxhealth > 0 && health < relace_limit()
+
+/// Pays one binding and restores condition; no sleeps.
+/obj/item/clothing/proc/commit_relace(obj/item/stack/S, mob/living/human/H)
+	if (!can_relace(S))
+		return 0
+	var/gain = relace_gain(H)
+	if (gain <= 0 || !S.use(1))
+		return 0
+	health = min(health + gain, maxhealth)
+	return gain
+
+/// Called from /obj/item/clothing/attackby. TRUE when the click was a re-lacing attempt.
+/obj/item/clothing/proc/try_relace(obj/item/I, mob/user)
+	if (armor_family != ARMOR_FAMILY_LAMELLAR || !is_tool_binding(I))
+		return FALSE
+	if (maxhealth <= 0 || health >= relace_limit())
+		to_chat(user, SPAN_NOTICE("The lacing of [src] is sound. Worn plates need an armourer's bench."))
+		return TRUE
+	to_chat(user, SPAN_NOTICE("You start re-lacing [src] with [I]."))
+	if (!do_after(user, RELACE_TIME, src))
+		return TRUE
+	if (QDELETED(src) || QDELETED(I) || get_dist(user, src) > 1)
+		return TRUE
+	if (commit_relace(I, user))
+		to_chat(user, SPAN_NOTICE("You re-lace [src]. Condition [round(health)]/[round(maxhealth)]."))
+	return TRUE
+
+#undef RELACE_CAP
+#undef RELACE_SHARE
+#undef RELACE_TIME
