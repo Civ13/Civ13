@@ -142,12 +142,14 @@ var/below_deck_probe_checks = 0
 	below_deck_light_around(ann)
 	var/obj/structure/loft/below_deck/aft = locate() in locate(12, 15, 1)
 	below_deck_probe_assert(foot.dark.alpha > 0 && aft.dark.alpha > 0, "dark_below_without_a_lamp")
+	below_deck_probe_assert(ann.loft_step(SOUTH) && ann.loc == foot.loc, "back_to_the_ladder_foot")
 	var/obj/item/lamp = new /obj/item/weapon/reagent_containers/glass/bucket(ann)
 	lamp.light_range = 3
 	below_deck_light_around(ann)
 	below_deck_probe_assert(foot.dark.alpha == 0 && aft.dark.alpha > 0, "a_lamp_lights_two_tiles_round")
 	lamp.light_range = 0
 	qdel(lamp)
+	below_deck_probe_assert(ann.loft_step(NORTH) && ann.loc == locate(11, 13, 1), "and_on_again")
 	// Something put down below stays below.
 	var/obj/item/weapon/reagent_containers/glass/bucket/pail = new(ann.loc)
 	pail.loft_item_settle(ann)
