@@ -116,9 +116,10 @@ $('barin').style.width=Math.max(0,Math.min(100,R.propellant/R.tank*100))+'%';$('
 var ls=R.lamps||[],fault='',all=ls.length>0;h='';for(i=0;i<ls.length;i++){h+="<div class='lamp"+(ls[i][1]?' lit':'')+"'>"+ls[i][0]+"</div>";if(!ls[i][1]){all=false;if(!fault)fault=ls[i][2];}}
 $('lamps').innerHTML=h||"<div class='none'>Nothing to dock with.</div>";
 var w=(R.warn||[]).join('. ');
-$('fault').innerHTML=all?"<span style='color:#8fe9ad'>"+(pod?'Ready. Let go of the hull and hard dock it with a wrench.':'Hatch to hatch.')+"</span>":esc(fault)+(w?"<br><span class='bad'>"+esc(w)+".</span>":'');
+$('fault').innerHTML=all?"<span style='color:#8fe9ad'>"+(pod?'Ready. Let go of the hull and hard dock it with a wrench.':(R.docked?'Hard docked. Open both hatches to walk across.':'Hatch to hatch. Hard dock her.'))+"</span>":esc(fault)+(w?"<br><span class='bad'>"+esc(w)+".</span>":'');
 if(all&&w)$('fault').innerHTML+="<br><span class='bad'>"+esc(w)+".</span>";
 $('cost').innerHTML=pod?(FINE?'fine':'full')+' push':(R.burn+' a tile');
+if($('b_dk')){$('b_dk').innerHTML=R.docked?'UNDOCK':'HARD DOCK';$('b_dk').className=R.docked?'on':'';}
 if(R.dead)$('say').innerHTML=esc(R.dead);else if(new Date().getTime()-lastSay>4000)$('say').innerHTML='';
 }
 function b(id,label,call,cls){return "<button id='"+id+"' class='"+(cls||'')+"' onclick='"+call+"'>"+label+"</button>";}
@@ -131,7 +132,7 @@ var pod=R.kind=='pod';
 $('pad').innerHTML=(pod?b('b_q','&#8634; 15&deg;','go(\"turn\",-15)'):sp())+b('b_n','&#9650; N','push(\"n\")')+(pod?b('b_e2','15&deg; &#8635;','go(\"turn\",15)'):sp())
 +b('b_w','&#9664; W','push(\"w\")')+(pod?b('b_b','BRAKE','go(\"brake\")','stop'):sp())+b('b_e','E &#9654;','push(\"e\")')
 +(pod?b('b_q1','&#8634; 1&deg;','go(\"turn\",-1)'):sp())+b('b_s','&#9660; S','push(\"s\")')+(pod?b('b_e1','1&deg; &#8635;','go(\"turn\",1)'):sp());
-$('extra').innerHTML=pod?b('b_a','AHEAD','push(\"f\")')+b('b_sq','SQUARE','go(\"square\")')+b('b_f','FINE','fine()')+"<i>turn to</i><input id='deg' maxlength='3' placeholder='0-359'>"+b('b_fc','FACE','face()'):'';
+$('extra').innerHTML=pod?b('b_a','AHEAD','push(\"f\")')+b('b_sq','SQUARE','go(\"square\")')+b('b_f','FINE','fine()')+"<i>turn to</i><input id='deg' maxlength='3' placeholder='0-359'>"+b('b_fc','FACE','face()'):b('b_dk',R.docked?'UNDOCK':'HARD DOCK','go(\"dock\")',R.docked?'on':'');
 $('keys').innerHTML=pod?'arrows or WASD push &middot; Q E turn &middot; space brakes &middot; F fine':'arrows or WASD: one tile on her thrusters';
 }
 function flash(id){var e=$(id);if(!e)return;e.className+=' hit';setTimeout(function(){e.className=e.className.replace(' hit','');},120);}
