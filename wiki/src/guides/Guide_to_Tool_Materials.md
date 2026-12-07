@@ -83,14 +83,20 @@ A tool softer than what it cuts still works, but badly. You wait about four seco
 - Examine a tool to see whether it shows some wear, is worn or is nearly worn out. A worn-out tool breaks.
 - Nothing here applies when you strike on harm intent.
 
-## Hatchet heads and handles
+## Heads, handles and lashings
 
-A work hatchet wears its head and its handle separately. Examine it to see the condition of each.
+Hafted work tools wear their head, their handle and, where a head is lashed on, the lashing apart from each other. This covers the pickaxe, shovel, mattock, sickle, scythe, pitchfork, hoe, hammer, adze and work hatchet. Examine the tool to see the condition of each part.
 
-- When the **handle** gives out, the head drops off with the wear it had left. Fit it to a new handle as you made the hatchet, or bind a flint head to a new branch.
-- When a **metal head** is worn out, it drops as a hatchet head that needs sharpening on a grindstone before you can fit a new handle. A flint or other brittle head shatters instead.
-- Sharpening a head restores it, but each sharpening wears a little off what it can hold.
-- Battle axes, hand axes and adzes still wear as one piece.
+- The **head** does the cutting and lasts about half again as long as the rest.
+- When the **handle** gives out, the head drops off with the wear it had left. Fit it to a new handle as you made the tool, or bind a stone or flint head to a new branch.
+- The **lashing** on a stone, bone or flint head is the weakest part, at about three quarters of a handle's life. When it gives way, the head and the handle both drop.
+- **Re-lash** a loosening head by using sinew, rope or crude twine on the tool. It takes a few seconds and one length.
+- When a **metal head** is worn out, it drops as a tool head that needs sharpening on a grindstone before you can fit a new handle. A flint or other brittle head shatters instead.
+- Sharpening restores the head only, and each sharpening wears a little off what it can hold.
+- Battle axes, hand axes and tools with no haft still wear as one piece.
+- A tool made before any of this applied takes its head and handle condition from how worn it already was.
+
+See [Repairs & Wear](Guide_to_Repairs_and_Wear.md) for the same rules on machines, guns, armor and furniture.
 
 ## Recipes that need a second material
 
@@ -170,6 +176,8 @@ The hand mill, the large mill, the large and powered saw mills, the loom, the pr
 - An oil well wears its pump shaft and bearing with every stroke: a standard set lasts about 13 hours of pumping. A failing part sometimes loses a batch, and a worn out one stops the pump. Offshore rigs have no pump parts.
 - **Greasing.** Use animal fat, or a container holding at least 5 units of fat oil, olive oil, corn oil or castor oil, on a machine to grease its gear sets, shafts, bearings and wheels. It takes some wear off each part that is not yet worn out, more for a skilled hand, and the machine cannot be greased again until it has done a good deal more work. Grease cannot save a worn out part. **Castor oil** stays on twice as long as the others because it stays thick when hot; grind castor beans in an empty mortar to get it (3 units a bean).
 - Taking a machine apart with a hammer gives back the parts you fitted, with their wear. The original parts and worn out parts are lost. Engines and oil wells keep their fitted parts only while they stand.
+
+Carts, locks, door closers, clocks, watches, traps, power tools and hand-worked pumps, winches and mills wear their parts the same way. See [Repairs & Wear](Guide_to_Repairs_and_Wear.md#things-built-from-machine-parts) for what each one does when a part gives out, and [Engine retrofits](Guide_to_Repairs_and_Wear.md#engine-retrofits) for converting an engine to a sister type.
 
 ## Pipes
 

@@ -123,6 +123,8 @@ A higher Crafting skill makes both jobs quicker. **Status** shows what the piece
 
 ## Re-lacing
 
+A worn piece built from parts can also be renewed with fresh parts: lames and lacing for lamellar and scale, rings, rivets and a hammer for mail, and lames, rivets and a hammer for riveted plate made from lames. A refit takes about 6 seconds, gives back up to half the piece's condition, more for a skilled crafter, and can bring a piece all the way back. The parts must match the armor's metal and tier. See [Repairs & Wear](Guide_to_Repairs_and_Wear.md#armor).
+
 A worn lamellar or scale piece can be re-laced by hand anywhere. Click it with sinew, rope or crude twine. It takes about 5 seconds and uses 1 lacing, and gives back about a third of the piece's condition, a little more for a skilled crafter. Re-lacing brings a piece up to three quarters of its condition at most; past that the plates themselves are worn, and only the armourer's bench rebuilds them.
 
 ## Armor never goes out of date

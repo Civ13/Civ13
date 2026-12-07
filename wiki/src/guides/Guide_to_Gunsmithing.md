@@ -173,7 +173,7 @@ From the Cold War on, the same anvil menu also forges a makeshift **RPG-7** from
 
 - **Swapping parts.** Hold a modular gun, right-click it and choose **Inspect Weapon** to see its parts, their condition and what any part you carry would change. Unload the gun first. Stocks and magazines come off by hand; barrels and bolts need a firearm maintenance bench next to you. See [Modular gun parts](Guide_to_Weapons.md#modular-gun-parts).
 - **Salvage.** A spare part used on a firearm maintenance bench is scrapped for about half its materials, less if it is worn.
-- **Wear.** Every shot wears the barrel. A worn-out barrel stops the gun firing until you replace it.
+- **Wear.** Every shot wears the barrel, and more slowly the action (about 4,000 shots) and the feed (about 2,500). A worn-out barrel stops the gun firing until you replace it. A badly worn action sometimes fails to cycle and a badly worn feed sometimes fails to feed, without losing the round: work the action and fire again. A worn-out action or feed cannot be used to build or assemble a gun. Parts made and fitted by a skilled hand last up to half again as long. See [Repairs & Wear](Guide_to_Repairs_and_Wear.md#guns).
 - **Repairs.** A firearm cleaning kit (5 iron) restores lightly damaged guns, and the firearm maintenance bench repairs worse damage. See [Cleaning and repairs](Guide_to_Weapons.md#cleaning-and-repairs).
 - **Attachments.** Rails, bipods, lights and slings are covered in [Firearm maintenance and configuration](Guide_to_Weapons.md#firearm-maintenance-and-configuration).
 
