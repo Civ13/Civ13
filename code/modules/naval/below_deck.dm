@@ -180,10 +180,6 @@
 	. = ..()
 	hatch_view_show()
 
-/obj/structure/loft_stairs/below_deck/craft_turned(datum/craft/C, angle)
-	. = ..()
-	hatch_view_show()
-
 /obj/structure/loft_stairs/below_deck/Destroy()
 	if (view)
 		var/obj/effect/below_deck_hatch_view/old = view
@@ -220,6 +216,10 @@
 /obj/effect/below_deck_hatch_view/New()
 	..()
 	invisibility = loft_see_invisible()
+
+// It faces as its hatch faces (set_dir there), never by itself.
+/obj/effect/below_deck_hatch_view/craft_turned(datum/craft/C, angle)
+	return
 
 /obj/effect/below_deck_hatch_view/Destroy()
 	if (hatch)
