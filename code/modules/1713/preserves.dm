@@ -1,16 +1,10 @@
-// Preserves: vinegar, pickles and jam.
-//
-// Crock: shaped from 3 clay and fired in a kiln. Put the lid on and it works
-// every couple of minutes while it stays closed:
-// - wine, cider, beer or mead sours into vinegar, 6 units at a time
-// - up to 4 fruits or vegetables packed inside, with 5 vinegar and 2 salt for
-//   each, become pickles after 3 working spells. Pickles never spoil.
-// - cooked meat or fish packed inside, sealed with 5 butter or lard for each,
-//   is potted after 3 working spells (butter.dm).
-// Alt-click an open crock (or use its verb) to take food back out.
-//
-// Jam: 10 fruit juice with 5 sugar, 5 honey or 5 maple syrup sets into 10 jam. A preserve
-// jar holds 20; spread 5 on a slice of bread to make jellied toast.
+// Preserves: a fired clay crock works every two minutes while sealed.
+// It sours wine, cider, beer or mead six units at a time.
+// Up to four produce items pickle after three passes with five vinegar and two salt each.
+// Cooked meat or fish pots after three passes with five butter or lard each (butter.dm).
+// Alt-click an open crock, or use Take Food Out, to unpack it.
+// Jam: ten juice and five sugar, honey or maple syrup make ten jam.
+// A jar holds twenty; spread five on bread to make jellied toast.
 
 #define CROCK_WORK_TIME 1200
 #define CROCK_SOUR_STEP 6
@@ -292,6 +286,9 @@
 	if (!is_open_container())
 		to_chat(user, SPAN_WARNING("Take the cover off \the [src] first."))
 		return FALSE
+	if (B.rotten || (B.decay > 0 && B.decaytimer >= B.decay))
+		to_chat(user, SPAN_WARNING("The bread has already spoiled."))
+		return FALSE
 	if (reagents.get_reagent_amount("jam") < JAM_PER_TOAST)
 		to_chat(user, SPAN_WARNING("There is not enough jam in \the [src]."))
 		return FALSE
@@ -302,6 +299,9 @@
 	var/held = (B.loc == user)
 	reagents.remove_reagent("jam", JAM_PER_TOAST)
 	var/obj/item/weapon/reagent_containers/food/snacks/jelliedtoast/J = new(T)
+	// A topping cannot extend the bread's remaining shelf life.
+	if (B.decay > 0)
+		J.decaytimer = max(0, J.decay - (B.decay - B.decaytimer))
 	// The toast keeps whatever was in the slice (bread left after bites, anything
 	// added with a dropper) on top of its own jam layer (#6283).
 	B.transfer_reagents_to_spread(J.reagents, J.reagents.total_volume)
