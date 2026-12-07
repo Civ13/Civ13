@@ -192,8 +192,6 @@
 ////////////////////////////////////////////////////////////////////////
 //  Loom  //////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////
-// TO DO TODO: Reconsider the weaving process in a more realistic way (different technological levels
-//  	of weaving, a more detailed process: material -> threads -> fabric) e t.c.
 /obj/structure/loom
 	name = "loom"
 	desc = "A loom, used to transform cotton into cloth."
@@ -262,12 +260,14 @@
 	work_time_amount = round(1000/(W.amount*3+47)) //The efficiency increases with the amount of material. For 1 material we get 20 deciseconds, for 50 material - 254 deciseconds.
 	work_time_amount = work_time_amount*(0.67/H.getStatCoeff("crafting") + 0.33/H.getStatCoeff("dexterity"))
 	work_time_amount = machine_work_time(src, work_time_amount)
-	if (do_after(H, work_time_amount, src.loc))
+	var/obj/item/stack/job = current_work
+	var/completed = do_after(H, work_time_amount, src.loc)
+	if (!current_work || current_work != job)
+		return
+	if (completed)
 		finish_work()
 	else
 		icon_state = "loom"
-		//20% - with no penalty, 30% - little mood decreasing, 25% - mood decreasing,
-		//15% - to lose some material and mood decreasing, 10% to lose all material and great mood decreasing
 		switch (rand(1,100)) //here are another algorithm because we don't know how much work was really done
 			if (1 to 20) //20% with no penalty... almost
 				H.visible_message(

@@ -160,6 +160,8 @@ class MachineSlots(unittest.TestCase):
             self.assertRegex(SOURCE, re.escape(machine) + r'/produce\([^\n]*\n\tif \(machine_work_refusal\(src, H\)\)\n\t\treturn\n\t\.\.\(W, H, P\)')
             if machine != '/obj/structure/loom':
                 self.assertIn('%s/finish_work()\n\tif (current_work)\n\t\tmachine_wear(src)\n\t..()' % machine, SOURCE)
+        loom_finish = proc('/obj/structure/loom/finish_work(')
+        self.assertRegex(loom_finish, r'machine_wear\(src\)\n\t\.\.\(\)')
         self.assertEqual(PRODUCTION.count('work_time_amount = machine_work_time(src, work_time_amount)'), 2)
         self.assertEqual(PRODUCTION.count(') * machine_performance(src)'), 1)
         self.assertLess(DME.index('modules\\1713\\production.dm'), DME.index('modules\\materials\\machine_slots.dm'))
