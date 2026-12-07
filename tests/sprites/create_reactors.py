@@ -1,8 +1,8 @@
 """Hand-placed sprites for the nuclear fuel cycle: the graphite pile, Magnox,
 CANDU and light water reactors, the uranium mill, the fuel bench, the spent
 fuel pool, the dry cask, the heavy water plant, the steam generator, the
-conversion plant, the centrifuge cascade, the pool-type research reactor and
-their items:
+conversion plant, the centrifuge cascade, the pool-type research reactor, the
+compact sealed reactor module, the naval propulsion plant and their items:
 
   icons/obj/reactors.dmi (32x32, one direction per state).
 
@@ -120,6 +120,33 @@ their items:
       research_reactor_entombed  the pool poured full under a low round cap of
                               two shallow steps with a steel plug, standing
                               on the old square surround, a trefoil sign.
+      compact_reactor         a compact sealed reactor module for remote bases:
+                              a squat, heavily shielded steel cylinder lying in
+                              a skid striped yellow and black, a lifting eye in
+                              the plate at each end of the skid, a thick bolted
+                              hatch plate on top over the sealed core, the hot
+                              (red band) and cold (blue band) leg stubs out of
+                              the right head, a control box with a lamp. Idle.
+      compact_reactor_on      3 frames, delay 3: the status lamp green and
+                              blinking, a faint heat shimmer over the hatch.
+      compact_reactor_melted  the hatch plate thrown aside and the core glowing
+                              in the opening, the barrel cracked and sooty,
+                              slag running down it and pooling on the skid,
+                              the hot leg burst, smoke.
+      compact_reactor_entombed  the module cast solid in its own skid: a long
+                              low concrete block with raked ends and two
+                              cast-in lifting hoops, the striped skid still
+                              showing under it, a trefoil sign.
+      naval_reactor           a ship's propulsion plant in its engine room: a
+                              naval grey bulkhead box (the reactor compartment)
+                              with a round shielded hatch and a trefoil sign,
+                              a lagged steam main to a dark green geared
+                              turbine set - the turbine casing, the reduction
+                              gear box, a propeller shaft stub running off the
+                              right edge of the tile. Idle.
+      naval_reactor_on        3 frames, delay 2: highlight bands sliding along
+                              the turning shaft, the turbine casing lamp lit,
+                              a faint shimmer over the machinery.
 
   Items
       fuel_slug               a short uranium slug in its aluminium can.
@@ -156,6 +183,12 @@ their items:
       isotope_heat_source     a small squat heat source in a ribbed lead-grey
                               shielded casing, a faint warm orange glow at the
                               seams between its ribs, a trefoil dot.
+      sealed_core             a sealed reactor core cartridge: a fat stubby
+                              steel canister standing on end, heavy bolted end
+                              caps, a lifting bail on top, a yellow trefoil
+                              band round the middle.
+      sealed_core_spent       the same, darkened and heat-stained, with the
+                              faint blue-white glow round it.
 
 Every pixel is placed by this script from the fixed palettes below (Pillow
 only); no external or generated artwork. The iron, plate, brick and concrete
@@ -2829,6 +2862,378 @@ def isotope_heat_source():
     return t.im
 
 
+# ---------------------------------------------------------- compact reactor --
+
+# naval grey paint, light to dark
+NAVY = [(178, 184, 188), (154, 160, 165), (132, 138, 144), (110, 116, 122), (89, 94, 100), (66, 70, 76),
+        (47, 50, 55)]
+CR_X0, CR_X1 = 7, 25                                 # the shield cylinder, lying along the skid
+CR_Y0, CR_Y1 = 10, 23
+CR_LAMP = (3, 15)
+CR_HATCH = (16.0, 8.0, 5.5, 2.3)                     # the hatch plate: cx, cy, rx, ry
+CR_LEGS = ((11, RED), (18, BLUE))                    # top row of the hot and the cold leg, and their bands
+
+
+def hazard(x, y):
+    """Yellow-black warning stripes leaning right."""
+    return YELLOW[1] if (x + y) % 6 < 3 else SIGN_K
+
+
+def cr_skid(t):
+    """The skid: a striped steel beam on two runners, a lifting eye in the plate at each end."""
+    for x in range(1, 31):
+        t.put(x, 25, STEEL[1] if x < 22 else STEEL[2])
+        for y in range(26, 29):
+            t.put(x, y, hazard(x, y))
+        t.put(x, 29, IRON[6])
+    for x0 in (1, 27):                               # end plates with the lifting eyes
+        for y in range(23, 29):
+            for x in range(x0, x0 + 4):
+                s = 1 + (x == x0 + 3) + (y == 28) * 2 - (y == 23)
+                t.put(x, y, step(STEEL, s))
+        t.put(x0, 23, STEEL[2])
+        t.put(x0 + 3, 23, STEEL[3])
+        t.put(x0 + 1, 25, HOLE)
+        t.put(x0 + 2, 25, HOLE)
+        t.put(x0 + 1, 26, HOLE)
+        t.put(x0 + 2, 26, (44, 46, 52))
+    for x0 in (4, 24):                               # the runners' feet
+        for x in range(x0, x0 + 4):
+            t.put(x, 30, IRON[7] if x > x0 else IRON[5])
+
+
+def compact_reactor(mode='idle', frame=0):
+    t = Tile()
+    melted = mode == 'melted'
+    cr_skid(t)
+    for x in range(9, 13):                           # two cradles carry the cylinder
+        t.put(x, 24, IRON[3] if x < 11 else IRON[6])
+        t.put(x + 11, 24, IRON[3] if x < 11 else IRON[6])
+    h = CR_Y1 - CR_Y0 + 1
+    for y in range(CR_Y0 - 1, CR_Y1 + 2):
+        s = roll((y - CR_Y0 + 0.5) / h)
+        for x in range(CR_X0 - 1, CR_X1 + 2):
+            cap = x in (CR_X0, CR_X0 + 1, CR_X1 - 1, CR_X1)
+            head = x in (CR_X0 - 1, CR_X1 + 1)
+            if head and not (CR_Y0 + 3 <= y <= CR_Y1 - 3):
+                continue                             # the dished heads
+            if not cap and not (CR_Y0 <= y <= CR_Y1):
+                continue                             # only the heavy end caps stand proud
+            k = s
+            if head:
+                k = s + 2
+            elif x in (CR_X0, CR_X1 - 1):
+                k = max(0, s - 1)
+            elif x in (CR_X0 + 1, CR_X1):
+                k = s + 1
+            elif x in (CR_X0 + 5, CR_X1 - 6):
+                k = max(0, s - 1)                    # shield rings shrunk on round the barrel
+            elif x in (CR_X0 + 6, CR_X1 - 5):
+                k = s + 2
+            else:
+                k = s + 1                            # the barrel itself: dull, heavy plate
+            t.put(x, y, step(LEAD if not (cap or head) else STEEL, min(6, k)))
+    for x in (CR_X0, CR_X1 - 1):                     # bolts round the end caps
+        for y in (CR_Y0 + 2, CR_Y0 + 6, CR_Y0 + 10):
+            t.put(x, y, STEEL[5])
+    trefoil(t, 13, 14)
+    # the hot and the cold leg: two flanged pipe stubs out of the right head
+    for i, (y0, band) in enumerate(CR_LEGS):
+        burst = melted and i == 0
+        for x in range(CR_X1 + 2, 30 if not burst else 28):
+            for j, s in enumerate((1, 0, 2, 4)):
+                t.put(x, y0 + j, step(TANK, s))
+        for j, s in enumerate((0, 0, 1, 2)):
+            t.put(CR_X1 + 2, y0 + j, step(band, s))  # a painted band says which is which
+        if burst:
+            t.put(28, y0 + 1, FIRE[1])
+            t.put(28, y0 + 2, FIRE[2])
+            t.put(28, y0 + 3, HOLE)
+            continue
+        for j, s in enumerate((1, 0, 1, 2, 3, 5)):
+            t.put(30, y0 - 1 + j, step(STEEL, s))
+        for j, s in enumerate((0, 0, 1, 3)):
+            t.put(29, y0 + j, step(STEEL, s + 1))
+    # the control box on its post at the left end
+    for y in range(22, 25):
+        t.put(3, y, IRON[2] if y < 24 else IRON[5])
+    for y in range(13, 22):
+        for x in range(1, 6):
+            s = 2 - (y == 13) * 2 + (y == 21) * 2 + (x == 5) - (x == 1 and 13 < y < 21)
+            t.put(x, y, step(PLATE, s))
+    lamp = LAMP_OFF
+    if mode == 'on':
+        lamp = (LAMP_ON, mix(LAMP_ON, (255, 255, 255), 0.35), mix(LAMP_ON, LAMP_OFF, 0.65))[frame]
+    t.put(CR_LAMP[0], CR_LAMP[1], lamp)
+    t.put(2, 17, WHITE[0])                           # a dial
+    t.put(3, 17, WHITE[1])
+    t.put(2, 18, WHITE[1])
+    t.put(3, 18, SIGN_K)
+    t.put(4, 19, BRASS[1])                           # the key switch
+    t.put(2, 20, RED[1])
+    t.put(6, 17, RUBBER[1])                          # its cable into the head
+    # the hatch plate bolted down over the sealed core
+    cx, cy, rx, ry = CR_HATCH
+    if melted:
+        disc(t, cx, cy + 1.0, rx - 0.5, ry - 0.3, lambda fx, fy, r: (
+            step(STEEL, 5) if r > 0.8 else FIRE[0] if r < 0.35 else FIRE[1] if r < 0.62 else FIRE[2]))
+        lid_disc(t, cx + 6.0, cy - 2.5, rx - 0.5, ry - 0.3, 2, bolts=False)   # the plate thrown aside
+        for x in range(19, 27):
+            t.tint(x, 5, SOOT, 0.35)
+    else:
+        lid_disc(t, cx, cy, rx, ry, 3)
+        t.put(15, 7, STEEL[0])                       # the lifting stud in the middle
+        t.put(16, 7, STEEL[3])
+        t.put(15, 8, STEEL[2])
+        t.put(16, 8, STEEL[5])
+    if melted:
+        soot(t, 16.0, 13.0, 11.0, 281, 0.42)
+        soot(t, 3.0, 17.0, 5.0, 282, 0.3)
+        crack(t, ((10, 10), (11, 13), (9, 16), (11, 19), (10, 23)), wide=True)
+        crack(t, ((22, 11), (21, 14), (23, 17), (22, 21)))
+        crack(t, ((13, 21), (15, 22), (17, 24)))
+        for x, y, run in ((13, 10, 8), (17, 11, 13), (19, 10, 5), (10, 17, 6), (22, 15, 9)):
+            ooze(t, x, y, run, stop=29)
+        slag_pool(t, 8, 23, 30, 283, deep=range(14, 20))
+        glow(t, 16.0, 9.0, 8.0, 0.4)
+        glow(t, 16.0, 29.0, 6.0, 0.3)
+    t.outline()
+    if mode == 'on':
+        if frame < 2:
+            lamp_shine(t, CR_LAMP[0], CR_LAMP[1])
+        shimmer(t, range(10, 23), (1, 2, 3, 4), frame, 284)
+    if melted:
+        smoke(t, 15, 6, 7, 285)
+        smoke(t, 18, 7, 5, 286)
+    return t.im
+
+
+def compact_entombed():
+    """The module cast solid in its own skid: a long low block with raked ends and lifting hoops."""
+    t = Tile()
+    cr_skid(t)
+    x0, x1, top, front, bot = 4, 27, 9, 13, 24
+    for x in range(x0, x1 + 1):
+        rake = max(0, 4 - (x - x0), 4 - (x1 - x))    # the ends rake back to the top
+        for y in range(top + rake, front):
+            s = 1
+            if rake and x - x0 < 5:
+                s = 0
+            elif rake:
+                s = 3
+            conc_px(t, x, y, s, 291)
+        if not rake:
+            t.tint(x, top, CONC[0], 0.55)
+        for y in range(max(front, top + rake), bot + 1):
+            s = 3 - (x == x0) + (x >= x1 - 1)
+            conc_px(t, x, y, s, 292)
+            if (y - front) % 4 == 3:
+                t.tint(x, y, CONC[6], 0.18)          # lift lines of the pour
+        t.put(x, front, CONC[0] if x < 21 else CONC[1])
+    for x in (10, 16, 22):                           # shutter joints
+        for y in range(front + 1, bot + 1):
+            t.tint(x, y, CONC[6], 0.22)
+    for x, y0, y1 in ((7, 14, 20), (12, 14, 17), (25, 14, 22), (19, 20, 24)):
+        for y in range(y0, y1):                      # rain streaks
+            t.tint(x, y, CONC[6], 0.2)
+    for x in range(x0, x1 + 1):                      # the block's shade on the skid
+        t.tint(x, 25, IRON[7], 0.35)
+    for hx in (8, 20):                               # cast-in lifting hoops on the top
+        for dx, s in ((0, 1), (1, 0), (2, 1), (3, 4)):
+            t.put(hx + dx, 6, step(STEEL, s))
+        t.put(hx, 7, STEEL[1])
+        t.put(hx + 3, 7, STEEL[4])
+        t.put(hx, 8, STEEL[2])
+        t.put(hx + 3, 8, STEEL[5])
+    trefoil(t, 12, 15)
+    for x in range(12, 20):
+        t.tint(x, 22, CONC[6], 0.3)
+    t.outline()
+    return t.im
+
+
+# ------------------------------------------------------------ naval reactor --
+
+NV_LAMP = (16, 23)                                   # the lamp on the turbine casing
+NV_SHAFT = (26, 31, 16, 20)                          # the shaft stub runs off the right edge
+
+
+def navy_px(t, x, y, s, seed):
+    col = step(NAVY, s)
+    n = noise(x, y, seed)
+    if n < 26:
+        col = mix(col, NAVY[6], 0.12)
+    elif n > 236:
+        col = mix(col, NAVY[0], 0.2)
+    t.put(x, y, col)
+
+
+def naval_reactor(on=False, frame=0):
+    t = Tile()
+    # the bedplate under the machinery
+    for x in range(12, 31):
+        t.put(x, 26, NAVY[3] if x < 24 else NAVY[4])
+        t.put(x, 27, NAVY[5])
+        t.put(x, 28, NAVY[5] if (x % 4) else IRON[7])    # holding-down bolts
+        t.put(x, 29, NAVY[6])
+    # the reactor compartment: a steel bulkhead box
+    for y in range(3, 7):
+        for x in range(1, 12):
+            navy_px(t, x, y, 0 if y == 3 else 1, 301)
+    for x in (4, 8):                                 # welded seams across the top
+        for y in range(4, 7):
+            t.tint(x, y, NAVY[4], 0.4)
+    for y in range(7, 30):
+        for x in range(1, 12):
+            s = 3 - (x == 1) + (x >= 11) + (y >= 28)
+            if y == 7:
+                s = 0                                # the top arris
+            navy_px(t, x, y, s, 302)
+    for y in range(9, 28, 3):                        # rivets down both edges
+        t.put(2, y, NAVY[5])
+        t.put(10, y, NAVY[5])
+    for x in range(1, 12):
+        t.tint(x, 28, GREEN[4], 0.6)                 # the green band round the foot
+        t.tint(x, 29, GREEN[5], 0.7)
+    trefoil(t, 3, 9)
+    # the round shielded hatch: a dished door in a dark seat, a brass handwheel, a hinge and a dog
+    disc(t, 6.5, 21.5, 4.5, 4.5, lambda fx, fy, r: (
+        (NAVY[5] if fx + fy < 0 else NAVY[6]) if r > 0.8
+        else step(NAVY, 0 if fx + fy < -0.5 else 1 if fx + fy < 0.25 else 3)))
+    for x, y, col in ((6, 21, BRASS[0]), (7, 21, BRASS[1]), (6, 22, BRASS[1]), (7, 22, BRASS[2]),
+                      (5, 20, NAVY[4]), (8, 23, NAVY[5]), (8, 20, NAVY[3]), (5, 23, NAVY[4])):
+        t.put(x, y, col)
+    for y in (21, 22):
+        t.put(1, y, IRON[5])                         # the hinge
+        t.put(11, y, IRON[6])                        # the dog
+    # the steam main: a lagged pipe from the compartment to the turbine's steam chest
+    for x in range(12, 16):
+        t.put(x, 10, WHITE[0])
+        t.put(x, 11, WHITE[2])
+    t.put(13, 10, NAVY[3])
+    t.put(13, 11, NAVY[5])                           # a lagging band
+    for x in range(14, 19):                          # the steam chest on the casing
+        t.put(x, 11, GREEN[0] if x < 17 else GREEN[2])
+        t.put(x, 12, GREEN[1] if x < 17 else GREEN[3])
+    for x in range(15, 18):
+        t.put(x, 10, GREEN[0] if x < 17 else GREEN[2])
+    t.put(16, 9, BRASS[0])                           # the throttle valve wheel
+    t.put(17, 9, BRASS[1])
+    t.put(15, 9, BRASS[1])
+    t.put(16, 8, BRASS[1])
+    # the turbine casing: a horizontal green drum, flanged at the joint and both ends
+    y0, y1 = 13, 25
+    for y in range(y0, y1 + 1):
+        s = roll((y - y0 + 0.5) / (y1 - y0 + 1.0))
+        for x in range(12, 21):
+            if x in (12, 20):
+                if not (y0 + 2 <= y <= y1 - 1):
+                    continue
+                col = step(NAVY, min(6, s + 1 + (x == 20)))      # end flanges, in grey
+            else:
+                if x in (13, 19) and y == y0:
+                    continue
+                k = min(5, s)
+                if y == 19:
+                    k = 0                            # the horizontal joint flange
+                elif y == 20:
+                    k = 5
+                col = step(GREEN, k)
+            t.put(x, y, col)
+    for x in (14, 16, 18):
+        t.put(x, 19, GREEN[4])                       # the joint's bolts
+    for y in range(22, 25):                          # the lamp plate on the casing
+        for x in range(15, 18):
+            t.put(x, y, step(PLATE, 1 + (y == 24) * 2 + (x == 17)))
+    lamp = LAMP_OFF
+    if on:
+        lamp = mix(LAMP_ON, (255, 255, 255), 0.3) if frame == 1 else LAMP_ON
+    t.put(NV_LAMP[0], NV_LAMP[1], lamp)
+    # the reduction gear box
+    for y in range(11, 26):
+        for x in range(21, 26):
+            if y < 13:
+                s = 0 if y == 11 else 1
+            else:
+                s = 3 - (x == 21) + (x == 25) * 2 + (y == 25)
+                if y == 13:
+                    s = 0
+            navy_px(t, x, y, s, 303)
+    for y in range(15, 21):                          # its green inspection cover
+        for x in range(22, 25):
+            t.put(x, y, step(GREEN, 1 + (y > 15) + (x == 24) + (y == 20)))
+    t.put(22, 15, GREEN[0])
+    t.put(23, 17, BRASS[1])                          # the oil sight
+    t.put(22, 23, NAVY[5])
+    t.put(24, 23, NAVY[5])
+    # the propeller shaft stub, its coupling flange and the plummer block under it
+    x0, x1, sy0, sy1 = NV_SHAFT
+    for y in range(sy1 + 1, 26):
+        for x in range(28, 31):
+            t.put(x, y, step(GREEN, 0 + (x == 30) * 2 + (y == 25) + (y > sy1 + 1)))
+    for y in range(sy0, sy1 + 1):
+        s = roll((y - sy0 + 0.5) / (sy1 - sy0 + 1.0))
+        for x in range(x0, x1 + 1):
+            k = s
+            if on and x > x0:
+                band = (x + (y - sy0) + frame) % 3   # bands sliding along as it turns
+                k = max(0, s - 2) if band == 0 else s + 2 if band == 1 else s
+            t.put(x, y, step(STEEL, min(6, k)))
+    for y in range(sy0 - 1, sy1 + 2):                # the coupling flange
+        t.put(x0, y, step(STEEL, min(6, roll((y - sy0 + 1.5) / (sy1 - sy0 + 3.0)) + 2)))
+    if not on:
+        for x in range(x0 + 2, x1 + 1):
+            t.put(x, sy0 + 2, STEEL[4])              # the keyway
+    t.outline()
+    if on:
+        lamp_shine(t, NV_LAMP[0], NV_LAMP[1])
+        shimmer(t, range(13, 26), (4, 5, 6, 7), frame, 304)
+    return t.im
+
+
+# -------------------------------------------------------------- sealed core --
+
+def sealed_core(spent=False):
+    t = Tile()
+    steel = SPENT if spent else STEEL
+    cx = 16.0
+
+    def cap(nx, w, x):
+        col = step(steel, min(6, round_shade(nx) + (w >= 2)))
+        return stain(col, x, int(w) + 40, 311) if spent else col
+
+    def wall(nx, w, x):
+        s = round_shade(nx) + 1
+        if 3 <= w < 7:                               # the trefoil band
+            col = step(YELLOW, min(4, (s * 2 + 1) // 3 + (1 if spent else 0)))
+            if spent:
+                col = mix(col, SPENT[4], 0.45)
+            return col
+        if 2 <= w < 3 or 7 <= w < 8:
+            s += 2
+        col = step(steel, min(6, s))
+        return stain(col, x, int(w), 312) if spent else col
+
+    drum(t, cx, 6.5, 21.0, 24.0, 2.2, cap)           # the heavy bottom cap
+    drum(t, cx, 5.5, 12.0, 21.6, 2.0, wall)
+    drum(t, cx, 6.5, 10.0, 13.0, 2.2, cap)           # and the top one
+    disc(t, cx, 10.0, 6.5, 2.2, lambda fx, fy, r: (
+        step(steel, 0 if fx + fy < -0.3 else 3 if fx + fy > 0.6 else 1) if r > 0.7
+        else step(steel, 2 if fx + fy < 0.1 else 3)))
+    for x, y in ((11, 10), (20, 10), (13, 11), (18, 11), (13, 8), (18, 8)):
+        t.put(x, y, steel[5])                        # cap bolts
+    for x, y in ((14, 17), (16, 17), (15, 18), (14, 19), (15, 19), (16, 19)):
+        t.put(x, y + 0, SIGN_K)                      # the trefoil stencilled on the band
+    t.put(15, 17, t.get(15, 16) or SIGN_Y)
+    for x, y, s in ((14, 5, 1), (15, 5, 0), (16, 5, 0), (17, 5, 2), (14, 6, 1), (17, 6, 4), (14, 7, 1), (17, 7, 4),
+                    (14, 8, 2), (17, 8, 5), (14, 9, 2), (17, 9, 5)):
+        t.put(x, y, step(steel, s))                  # the lifting lug: a bail welded to the cap
+    edge = t.outline()
+    if spent:
+        decay_halo(t, edge)
+    return t.im
+
+
 # ------------------------------------------------------------------- sheet --
 
 def all_states():
@@ -2886,6 +3291,14 @@ def all_states():
         ('triga_element_spent', [triga_element(True)], 0),
         ('irradiation_capsule', [irradiation_capsule()], 0),
         ('isotope_heat_source', [isotope_heat_source()], 0),
+        ('compact_reactor', [compact_reactor()], 0),
+        ('compact_reactor_on', [compact_reactor('on', f) for f in range(FRAMES)], DELAY),
+        ('compact_reactor_melted', [compact_reactor('melted')], 0),
+        ('compact_reactor_entombed', [compact_entombed()], 0),
+        ('naval_reactor', [naval_reactor()], 0),
+        ('naval_reactor_on', [naval_reactor(True, f) for f in range(FRAMES)], SPIN_DELAY),
+        ('sealed_core', [sealed_core()], 0),
+        ('sealed_core_spent', [sealed_core(True)], 0),
     ]
 
 

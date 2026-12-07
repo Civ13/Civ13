@@ -2487,6 +2487,8 @@ RECIPE: /material/steel/,conversion plant,/obj/structure/conversion_plant,25,400
 RECIPE: /material/steel/,centrifuge cascade,/obj/structure/centrifuge_cascade,50,800,1,1,production,0,0,0,8,null
 RECIPE: /material/concrete/,research reactor,/obj/structure/reactor_core/research,60,900,1,1,production,0,0,0,8,null
 RECIPE: /material/aluminium/,irradiation capsule,/obj/item/irradiation_capsule,2,100,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,compact reactor,/obj/structure/reactor_core/compact,60,900,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,naval reactor plant,/obj/structure/engine/external/steam/nuclear,80,900,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,conveyor belt,/obj/item/conveyor_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,conveyor switch,/obj/item/conveyor_switch_construct,5,250,1,1,production,95,0,0,8,null
 RECIPE: /material/steel/,factory belt,/obj/item/factory_belt_assembly,4,150,1,1,production,95,0,0,8,null

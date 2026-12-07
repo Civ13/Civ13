@@ -128,6 +128,8 @@
 	"EH" = list("name" = "Hesselman engine", "path" = /obj/structure/engine/internal/hesselman, "cost" = list("steel" = 86), "load" = 1, "drive" = "engine", "engine" = "hesselman", "cc" = 2000, "node" = "machined_tools"),
 	"EO" = list("name" = "hot bulb engine", "path" = /obj/structure/engine/internal/hotbulb, "cost" = list("steel" = 66), "load" = 1, "drive" = "engine", "engine" = "hotbulb", "cc" = 2000, "node" = "machined_tools"),
 	"EU" = list("name" = "turbine engine", "path" = /obj/structure/engine/internal/turbine, "cost" = list("steel" = 146), "load" = 1, "drive" = "engine", "engine" = "turbine", "cc" = 2000, "node" = "machined_tools"),
+	// A sealed-core nuclear plant and geared turbine (reactor_compact.dm): no fuel aboard, runs submerged.
+	"EN" = list("name" = "naval reactor plant", "path" = /obj/structure/engine/external/steam/nuclear, "cost" = list("steel" = 80), "load" = 1, "drive" = "engine", "node" = "compact_reactors"),
 	// Fuel tanks for those engines (glass.dm): a tank drawn beside an engine
 	// is coupled to it when she is launched (ship_fittings.dm). "tank" marks
 	// them; a tank is an item, so crew step round or over it.
