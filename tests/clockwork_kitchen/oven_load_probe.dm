@@ -1,4 +1,4 @@
-// Ordinary oven loading must complete a held-item transfer.
+// Oven loading and refueling must complete a held-item transfer.
 /world
 	hub = ""
 	hub_password = ""
@@ -80,7 +80,35 @@ var/oven_load_probe_runtime_error = FALSE
 	oven_load_probe_check(F.loc == O && !H.r_hand, "ordinary food still goes into the oven and clears the correct hand")
 	oven_load_probe_check(P.loc == site && P.on_stove && !H.l_hand, "an ordinary pot still goes on top and clears its hand")
 
+	oven_load_fuel_cases(H, O)
 	turnspit_roast_probe_cases(H)
+
+/proc/oven_load_fuel_cases(mob/living/human/H, obj/structure/oven/O)
+	var/obj/item/stack/material/wood/logs = new(get_turf(H))
+	logs.amount = 3
+	oven_load_probe_check(H.put_in_r_hand(logs), "the cook holds a stack of logs")
+	var/datum/wood_fuel_residue/account = O.wood_residue_account()
+	logs.nodrop = TRUE
+	O.attackby(logs, H)
+	oven_load_probe_check(!QDELETED(logs) && logs.loc == H && H.r_hand == logs && logs.amount == 3, "logs that cannot be released stay in hand and keep their amount")
+	oven_load_probe_check(O.fuel == 0 && account.wood_remaining == 0, "refused logs give neither fuel nor wood ash credit")
+
+	var/obj/item/stack/ore/coal/coal = new(get_turf(H))
+	coal.amount = 2
+	oven_load_probe_check(H.put_in_l_hand(coal), "the cook holds coal in the other hand")
+	var/fuel_before = O.fuel
+	var/wood_before = account.wood_remaining
+	O.attackby(coal, H)
+	oven_load_probe_check(QDELETED(coal) && !H.l_hand, "ordinary coal is consumed and clears its hand")
+	oven_load_probe_check(O.fuel == fuel_before + 6 && account.wood_remaining == wood_before, "coal keeps its existing fuel value without producing wood ash")
+
+	if (!QDELETED(logs))
+		logs.nodrop = FALSE
+		fuel_before = O.fuel
+		wood_before = account.wood_remaining
+		O.attackby(logs, H)
+		oven_load_probe_check(QDELETED(logs) && !H.r_hand, "ordinary logs are consumed and clear the correct hand")
+		oven_load_probe_check(O.fuel == fuel_before + 3 && account.wood_remaining == wood_before + 3, "ordinary logs give fuel and wood ash credit exactly once")
 
 /proc/turnspit_roast_probe_cases(mob/living/human/H)
 	var/turf/site = locate(6, 4, 1)
