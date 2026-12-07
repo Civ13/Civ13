@@ -196,6 +196,7 @@ var/global/list/frame_hives = list()
 		if (honeycombs >= 100)
 			new /obj/item/honey_frame/filled(loc)
 			honeycombs -= 100
+			drawn = max(0, drawn - 1) // A full frame already accounts for its drawn comb.
 		else if (drawn > 0)
 			new /obj/item/honey_frame/drawn(loc)
 			drawn--

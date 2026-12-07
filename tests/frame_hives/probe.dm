@@ -56,6 +56,7 @@ var/wb_runtime_error = FALSE
 		populate_material_list()
 		frame_hive_checks()
 		wb_frame_transfer_checks()
+		wb_dismantle_frame_checks()
 		wb_smoker_restore_checks()
 	catch(var/exception/e)
 		wb_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -242,3 +243,31 @@ var/wb_runtime_error = FALSE
 	wb_check(restored.icon_state == "bee_smoker" && !is_bee_smoke(restored), "the restored cold smoker no longer shows the lit sprite")
 	restored.light(null)
 	wb_check(restored.loads == 2 && is_bee_smoke(restored) && restored.icon_state == "bee_smoker_lit", "the restored smoker can be relit normally")
+
+/proc/wb_dismantle_frame_checks()
+	// Harvest first or dismantle directly: the same stock must come back.
+	for (var/i = 1 to 3)
+		var/turf/site = locate(16 + i, 10, 1)
+		var/mob/living/human/wild_bee_probe/keeper = new(locate(16 + i, 9, 1))
+		var/obj/structure/beehive/hive = new(site)
+		hive.closed = FALSE
+		var/obj/item/honey_frame/drawn/comb = new(keeper)
+		keeper.l_hand = comb
+		hive.attackby(comb, keeper)
+		var/obj/item/honey_frame/second
+		if (i == 3)
+			second = new /obj/item/honey_frame/drawn(keeper)
+		else
+			second = new /obj/item/honey_frame(keeper)
+		keeper.l_hand = second
+		hive.attackby(second, keeper)
+		wb_check(hive.frames == 2 && hive.drawn_frames == (i == 3 ? 2 : 1), "two frames are installed before recovery [i]")
+		hive.honeycombs = 100
+		if (i == 1)
+			hive.attack_hand(keeper)
+			wb_check(hive.frames == 1 && hive.drawn_frames == 0, "harvesting the full frame accounts for its drawn comb")
+		var/obj/item/weapon/hammer/hammer = new(keeper)
+		keeper.l_hand = hammer
+		hive.attackby(hammer, keeper)
+		wb_check(QDELETED(hive) && wb_count(site, /obj/item/honey_frame) == 2 && wb_count(site, /obj/item/honey_frame/filled) == 1, "recover both frames and all capped honey [i]")
+		wb_check(wb_count(site, /obj/item/honey_frame/drawn) == (i == 3 ? 1 : 0), "only the remaining drawn comb is recovered [i]")
