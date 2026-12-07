@@ -394,7 +394,8 @@
 			S.update_icon()
 		else
 			var/stack_type = T[2]
-			var/obj/item/stack/N = new stack_type(get_turf(user))
+			// Keep the refund separate until it can be handed back to the builder.
+			var/obj/item/stack/N = new stack_type(get_turf(user), T[3], FALSE)
 			N.amount = T[3]
 			N.update_icon()
 			user.put_in_hands(N)
