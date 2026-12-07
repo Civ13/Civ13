@@ -84,6 +84,9 @@ var/loft_storeys_probe_checks = 0
 	loft_storeys_probe_assert(ann.loft_climb(S), "climbed")
 	loft_storeys_probe_assert(ann.loc == locate(10, 11, 1) && ann.z == 1 && ann.loft_floor, "on_the_loft_same_level")
 	loft_storeys_probe_assert(ann.see_invisible >= L.invisibility, "sees_the_loft")
+	loft_storeys_probe_assert(ann.invisibility <= bob.see_invisible, "seen_going_up_the_stairs")
+	ann.loft_moved_at -= 10
+	ann.loft_check()
 	loft_storeys_probe_assert(ann.invisibility > bob.see_invisible, "hidden_from_the_room_below")
 	loft_storeys_probe_assert(ann.layer > L.layer && L.layer > bob.layer, "drawn_over_the_room_below")
 	loft_storeys_probe_assert(findtext(ann.loft_climb_refusal(S), "already"), "one_storey_at_a_time")

@@ -37,6 +37,9 @@
 #define LOFT_WALL_LAYER 9.1
 #define LOFT_ITEM_LAYER 9.2
 #define LOFT_WALKER_LAYER 9.5
+// Over everything downstairs, under the loft floor: darkens the room below
+// where the loft is open, seen only from up there.
+#define LOFT_SHADE_LAYER 8.9
 // Deciseconds for the glide up or down the stairs.
 #define LOFT_STAIRS_GLIDE 4
 // Deciseconds before the stairs take the same person again.
@@ -64,6 +67,21 @@
 	icon_state = "b_wood_wall"
 	layer = LOFT_WALL_LAYER
 	blocks = TRUE
+
+// Laid over the open part of a room with a loft (the stairwell, under an open
+// gallery edge). Seen only from the loft, it makes the room below read as below:
+// the colour and alpha match the open-air view's one-level shade.
+/obj/effect/loft_shade
+	name = "the room below"
+	icon = 'icons/effects/effects.dmi'
+	icon_state = "white"
+	color = "#0a1020"
+	alpha = 102
+	invisibility = LOFT_INVISIBILITY
+	layer = LOFT_SHADE_LAYER
+	mouse_opacity = 0
+	anchored = TRUE
+	simulated = FALSE
 
 /obj/structure/loft_stairs
 	name = "loft stairs"
@@ -238,8 +256,11 @@
 	if (isnull(loft_old_layer))
 		loft_old_layer = layer
 	layer = LOFT_WALKER_LAYER
-	invisibility = LOFT_INVISIBILITY
-	loft_glide_to(get_turf(L), LOFT_STAIRS_GLIDE)
+	// The room below watches them go up the stairs before they pass out of sight.
+	spawn (LOFT_STAIRS_GLIDE)
+		if (loft_floor)
+			invisibility = LOFT_INVISIBILITY
+	loft_glide_to(get_turf(L), max(LOFT_STAIRS_GLIDE, movement_delay()))
 	loft_refresh_sight()
 	to_chat(src, SPAN_NOTICE("You go up to the loft."))
 	return TRUE
@@ -256,7 +277,7 @@
 	loft_old_layer = null
 	invisibility = initial(invisibility)
 	if (dest && dest != loc)
-		loft_glide_to(dest, LOFT_STAIRS_GLIDE)
+		loft_glide_to(dest, max(LOFT_STAIRS_GLIDE, movement_delay()))
 	loft_refresh_sight()
 	if (how == "fall")
 		visible_message(SPAN_DANGER("[src] falls through from the loft above!"), SPAN_DANGER("The floor gives way and you fall to the room below!"))
@@ -300,7 +321,7 @@
 		// The floor went (fall), or they were moved off it some other way.
 		loft_leave(null, QDELETED(loft_floor) ? "fall" : "moved")
 		return
-	if (invisibility != LOFT_INVISIBILITY)
+	if (invisibility != LOFT_INVISIBILITY && world.time >= loft_moved_at + LOFT_STAIRS_GLIDE)
 		invisibility = LOFT_INVISIBILITY
 	if (layer != LOFT_WALKER_LAYER)
 		layer = LOFT_WALKER_LAYER
@@ -343,18 +364,21 @@
 	loft_item = FALSE
 	if (invisibility == LOFT_INVISIBILITY)
 		invisibility = initial(invisibility)
+	layer = initial(layer)
 
 //////// The middle path: real levels, softer changes ////////
 
 // Real stairs between levels (edge_climbing.dm) still change z, but the camera
 // eases in from the way the person came instead of cutting: it starts half a
-// tile back, below when going up and above when going down, and settles.
+// tile back along the way they face, and settles.
 /// Eases this human's camera after a level change by stairs; up is TRUE going up.
 /mob/living/human/proc/level_change_ease(up)
 	if (!client || looking || client.pixel_x || client.pixel_y)
 		return
-	client.pixel_y = up ? -world.icon_size / 2 : world.icon_size / 2
-	animate(client, pixel_y = 0, time = LOFT_STAIRS_GLIDE, easing = SINE_EASING | EASE_OUT)
+	var/h = world.icon_size / 2
+	client.pixel_x = (dir & EAST) ? -h : ((dir & WEST) ? h : 0)
+	client.pixel_y = (dir & NORTH) ? -h : ((dir & SOUTH) ? h : 0)
+	animate(client, pixel_x = 0, pixel_y = 0, time = LOFT_STAIRS_GLIDE, easing = SINE_EASING | EASE_OUT)
 
 //////// Admin demo ////////
 
@@ -372,7 +396,7 @@
 		return
 	var/removed = 0
 	for (var/atom/movable/A in range(8, origin))
-		if (istype(A, /obj/structure/loft) || istype(A, /obj/structure/loft_stairs))
+		if (istype(A, /obj/structure/loft) || istype(A, /obj/structure/loft_stairs) || istype(A, /obj/effect/loft_shade))
 			qdel(A)
 			removed++
 	if (removed)
@@ -388,7 +412,16 @@
 			if (dy == 5 || abs(dx) == 3)
 				new /obj/structure/loft/wall(T)
 			else
-				new /obj/structure/loft(T)
+				var/obj/structure/loft/F = new(T)
+				// A rail along the open gallery edge, open at the stair head.
+				if (dy == 2 && dx)
+					F.overlays += image('icons/obj/railing.dmi', "railing0", dir = SOUTH, layer = LOFT_WALKER_LAYER + 0.1)
+	// The open room in front of the gallery, darkened as seen from the loft.
+	for (var/dx = -3 to 3)
+		for (var/dy = -2 to 1)
+			var/turf/T = locate(origin.x + dx, origin.y + dy, origin.z)
+			if (T)
+				new /obj/effect/loft_shade(T)
 	log_admin("[key_name(src)] laid a demo loft at [origin.x],[origin.y],[origin.z].")
 	to_chat(src, SPAN_NOTICE("Laid a demo loft: walk north onto the stairs to go up."))
 
@@ -397,5 +430,6 @@
 #undef LOFT_WALL_LAYER
 #undef LOFT_ITEM_LAYER
 #undef LOFT_WALKER_LAYER
+#undef LOFT_SHADE_LAYER
 #undef LOFT_STAIRS_GLIDE
 #undef LOFT_REPEAT_DELAY
