@@ -300,6 +300,8 @@
 		if (firearm_block)
 			to_chat(user, SPAN_WARNING("[src] can't fire: [firearm_block]."))
 			return
+		if (world.time >= next_fire_time && firearm_stoppage(user)) // firearm_components.dm: a worn action or feed
+			return
 
 		if (world.time < next_fire_time)
 			if (world.time % 3) //to prevent spam
