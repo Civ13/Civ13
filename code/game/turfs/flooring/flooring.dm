@@ -114,6 +114,10 @@ var/list/flooring_types
 	icon_base = "space"
 	has_base_range = 0
 	damage_temperature = T0C+3000
+	// No edge art: floors.dmi has no "space_edges" state, and BYOND draws a
+	// missing state as the file's unnamed "FIX ME" tile. Dirt's TURF_HAS_EDGES
+	// put that overlay on every space turf at the map border.
+	flags = 0
 	tier = 4
 
 /decl/flooring/dust

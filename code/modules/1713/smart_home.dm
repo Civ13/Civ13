@@ -12,6 +12,10 @@
 #define SMART_HUB_TIMER_MAX 36000
 #define SMART_HUB_RESIDENT_LIMIT 16
 #define SMART_HUB_PHONE_RANGE 80
+// Reply captions over the hub: tile size in pixels, and the longest text shown
+// (the whole reply is in chat).
+#define SMART_HUB_CAPTION_TILE 32
+#define SMART_HUB_CAPTION_CHARS 170
 
 var/global/list/smart_hubs = list()
 
@@ -101,6 +105,8 @@ var/global/list/smart_hubs = list()
 	var/enabled = TRUE
 	var/hub_id = null
 	var/hub_name = "hub"
+	// Reply captions now on listeners' screens (speak_caption); never saved.
+	var/tmp/list/speech_captions = null
 	var/owner_ckey = null
 	var/owner_name = null
 	var/list/residents = list()
@@ -147,10 +153,12 @@ var/global/list/smart_hubs = list()
 /obj/structure/smart_hub/Destroy()
 	smart_hubs -= src
 	processing_objects -= src
+	for (var/image/I in speech_captions)
+		clear_caption(I)
 	return ..()
 
 /obj/structure/smart_hub/persistence_runtime_var(var_name)
-	return (var_name in list("last_reply", "next_alarm", "next_heating_switch", "assistant_deadline")) || ..()
+	return (var_name in list("last_reply", "next_alarm", "next_heating_switch", "assistant_deadline", "speech_captions")) || ..()
 
 /obj/structure/smart_hub/MouseDrop_T(atom/movable/O, mob/living/human/H)
 	if (istype(O, /obj/structure/cable))
@@ -265,9 +273,84 @@ var/global/list/smart_hubs = list()
 	if (!T || !message)
 		return
 	var/text = "<span class='game say'><span class='name'>[capitalize(hub_name)]</span> says, \"[message]\"</span>"
+	var/list/listeners = list()
 	for (var/mob/M in hearers(SMART_HUB_HEAR_RANGE + 2, T))
 		if (M.client)
 			to_chat(M, text)
+			listeners += M
+	speak_caption(message, at, listeners)
+
+// The reply over the hub (or the point it spoke at), in the style of a mob's
+// speech bubble (chat_overlay.dm). /obj/chat_text needs a living speaker, so
+// each listener gets a plain client image, taken away again after the fade.
+/// Shows message as a short-lived map caption over at to each of listeners who keeps chat overlays on.
+/obj/structure/smart_hub/proc/speak_caption(message, atom/at, list/listeners)
+	if (!at || !length(listeners))
+		return
+	var/plain = trim(html_decode(strip_html_properly("[message]")))
+	if (!plain)
+		return
+	if (length_char(plain) > SMART_HUB_CAPTION_CHARS)
+		plain = "[trim_right(copytext_char(plain, 1, SMART_HUB_CAPTION_CHARS))]…"
+	var/caption = "<center><span style=\"-dm-text-outline: 1 black; vertical-align: bottom;\">[html_encode(plain)]</span></center>"
+	var/list/shown = list()
+	for (var/mob/M in listeners)
+		var/client/C = M.client
+		if (!C || !C.is_preference_enabled(/datum/client_preference/show_chat_overlays))
+			continue
+		// A new reply at the same point replaces this listener's older one.
+		for (var/image/old in speech_captions)
+			if (old.target == C && old.loc == at)
+				clear_caption(old)
+		var/image/I = image(loc = at)
+		I.target = C
+		I.plane = CHAT_PLANE
+		I.appearance_flags |= RESET_TRANSFORM
+		I.mouse_opacity = FALSE
+		#ifdef OPENDREAM
+		I.maptext_width = SMART_HUB_CAPTION_TILE * 5
+		I.maptext_x = 0
+		I.layer = 35
+		#else
+		I.maptext_width = SMART_HUB_CAPTION_TILE * 7
+		I.maptext_x = -SMART_HUB_CAPTION_TILE * 3
+		#endif
+		I.maptext_y = SMART_HUB_CAPTION_TILE
+		// Room for the longest capped reply; shorter ones sit just over the hub.
+		I.maptext_height = SMART_HUB_CAPTION_TILE * 3
+		I.maptext = caption
+		C.images += I
+		shown += I
+	if (!shown.len)
+		return
+	if (!speech_captions)
+		speech_captions = list()
+	speech_captions += shown
+	addtimer(CALLBACK(src, PROC_REF(fade_captions), shown), 50)
+
+/// Fades the reply captions in shown, then takes them away.
+/obj/structure/smart_hub/proc/fade_captions(list/shown)
+	for (var/image/I in shown)
+		if (I.target)
+			animate(I, alpha = 0, time = 10)
+	addtimer(CALLBACK(src, PROC_REF(clear_captions), shown), 10)
+
+/// Takes every caption in shown off its client's screen.
+/obj/structure/smart_hub/proc/clear_captions(list/shown)
+	for (var/image/I in shown)
+		clear_caption(I)
+
+/// Takes a reply caption image off its client's screen and forgets it.
+/obj/structure/smart_hub/proc/clear_caption(image/I)
+	if (!I)
+		return
+	var/client/C = I.target
+	if (C)
+		C.images -= I
+	I.target = null
+	I.loc = null
+	if (speech_captions)
+		speech_captions -= I
 
 // Returns the command after the hub's name, or null when the line is not for it.
 /// Strips the hub's wake name from text and returns the remaining command, or null if the wake name was not used.
@@ -822,3 +905,5 @@ var/global/list/smart_hubs = list()
 #undef SMART_HUB_TIMER_MAX
 #undef SMART_HUB_RESIDENT_LIMIT
 #undef SMART_HUB_PHONE_RANGE
+#undef SMART_HUB_CAPTION_TILE
+#undef SMART_HUB_CAPTION_CHARS

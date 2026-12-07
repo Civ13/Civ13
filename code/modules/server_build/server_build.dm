@@ -13,6 +13,7 @@
 
 var/global/list/server_build_info = null
 var/global/server_build_checked = null
+var/global/server_build_git_blocked = FALSE
 var/global/server_build_boot_realtime = world.realtime
 
 /// Returns TRUE when text is a 40 character lowercase hexadecimal commit id.
@@ -27,6 +28,19 @@ var/global/server_build_boot_realtime = world.realtime
 // "gitdir: <path>" file. A branch HEAD is resolved through its ref file or packed-refs.
 /// Returns the git commit id of the checkout at root, or null when it cannot be read.
 /proc/server_build_git_head(root = "")
+	// A world run with -safe from a worktree may not read the main repository
+	// the worktree points into: BYOND raises a safety violation. Stop trying
+	// after the first one instead of logging it on every login.
+	if(server_build_git_blocked)
+		return null
+	try
+		return server_build_git_head_read(root)
+	catch
+		server_build_git_blocked = TRUE
+	return null
+
+/// Reads the git commit id of the checkout at root; may raise a safety violation under -safe.
+/proc/server_build_git_head_read(root = "")
 	var/gitdir = "[root].git/"
 	if(!fexists("[gitdir]HEAD"))
 		if(!fexists("[root].git")) return null
