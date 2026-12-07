@@ -9,7 +9,7 @@ Nothing here is saved.
 
 ## Offering displays
 
-Any obj offers displays by answering these procs:
+Any atom offers displays by answering these procs:
 
 | Proc | Answers |
 | --- | --- |
@@ -136,6 +136,32 @@ to watch. Only the pilot at the controls, with the key, works them.
 The ILS menu and the flight plan menu still work as before and share these
 procs.
 
+A person offers displays too, to themselves alone: see Personal status below.
+
+## Personal status
+
+`code/modules/mfd/personal_mfd.dm`. The IC verb **Status Display** opens a
+display of the character's own body: what the health doll, the needs,
+temperature and mood icons, examining yourself and examining worn kit say,
+gathered in one window that can sit on a second monitor.
+
+- HEALTH: each limb graded as the health doll grades it, with what examining
+  yourself tells you (bleeding, broken, dislocated, splinted, bandaged, dead,
+  useless, pain, deep ache, dirt), and pain, stamina, warmth
+  (`body_temp_step()`, the same steps as the HUD icon), blood, breath and
+  sickness as words.
+- NEEDS: the Body Status window's figures (`body_status_data()`), water,
+  cleanliness with the dirty parts, fleas and mood.
+- GEAR: everything worn or held with its condition and dirt in the words of
+  its examine text, and the parts of tools and guns that are already tracked
+  (reading never sets parts up).
+- CONDITIONS: every condition the character has now, worst first, each with
+  what helps.
+
+It reads only what the character could already find out: never an illness's
+name, stage or other hidden state. Orders: `exam` (examine yourself), `body`
+(Body Status window), `mood` (mood details) and `look` (examine a GEAR row).
+
 ## Tests
 
 `tests/train_platforms/test_cab_mfd.py` (sources and the page) and the
@@ -148,4 +174,6 @@ the airship class in `tests/train_platforms/test_cab_mfd.py` and
 `tests/airship_hull/air_mfd_probe.dm`. Diving displays: the diving class in
 `tests/train_platforms/test_cab_mfd.py`; `tests/naval_carrier/diving_probe.dm`
 (diving hulls) and `tests/submarine/submersible_probe.dm` (the personal
-submersible) carry the display checks.
+submersible) carry the display checks. The personal display:
+`tests/train_platforms/test_personal_mfd.py` and the `personal_mfd/*` checks in
+`tests/train_platforms/cab_hud.dm`.
