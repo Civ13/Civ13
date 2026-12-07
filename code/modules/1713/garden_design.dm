@@ -260,6 +260,9 @@
 		plant_seeds(W, user)
 		return
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents)
+		if (!W.is_open_container())
+			to_chat(user, SPAN_WARNING("Open \the [W] before watering the bed."))
+			return
 		if (!W.reagents.has_reagent("water", FLOWER_BED_WATER))
 			to_chat(user, SPAN_WARNING("You need at least [FLOWER_BED_WATER] units of water to water the bed."))
 			return
