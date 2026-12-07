@@ -488,13 +488,14 @@ var/global/list/brick_bench_batches = list(
 	set src in range(1)
 	if (on)
 		return
+	var/turf/T = get_turf(src)
+	if (!T)
+		return
 	if (stone_charge > 0)
-		var/obj/item/stack/material/stone/S = new(get_turf(src))
-		S.amount = stone_charge
+		spawn_stack(/obj/item/stack/material/stone, T, stone_charge)
 		stone_charge = 0
 	if (marble_charge > 0)
-		var/obj/item/stack/material/marble/M = new(get_turf(src))
-		M.amount = marble_charge
+		spawn_stack(/obj/item/stack/material/marble, T, marble_charge)
 		marble_charge = 0
 	if (shell_charge > 0)
 		new /obj/item/stack/crushed_shell(get_turf(src), shell_charge)
