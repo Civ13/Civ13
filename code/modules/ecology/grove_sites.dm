@@ -86,8 +86,15 @@
 	if (!C)
 		return 0
 	var/r = site[4]
-	var/missing = grove_site_target(r) - forage_trees_near(C, r)
-	limit = min(limit, missing)
+	// range() returns a square, but the site's planting boundary is a circle.
+	var/trees = 0
+	var/radius_squared = r * r
+	for (var/obj/structure/wild/W in range(r, C))
+		var/dx = W.x - C.x
+		var/dy = W.y - C.y
+		if (dx * dx + dy * dy <= radius_squared && tree_clearance_type(W.type))
+			trees++
+	limit = min(limit, grove_site_target(r) - trees)
 	var/tries = limit * GROVE_SITE_TRIES
 	while (. < limit && tries-- > 0)
 		var/turf/T = grove_site_pick(C, r)
