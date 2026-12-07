@@ -1043,6 +1043,10 @@
 	// What this mob rides may take a facing key for itself (an orbit pod strafes).
 	if (buckled && buckled.rider_face(src, ndir))
 		return TRUE
+	// Driving a one-tile vehicle, Ctrl and a direction squares it with the grid (craft/vehicle_free_steer.dm).
+	var/mob/living/human/H = src
+	if (istype(H) && H.driver && H.driver_vehicle && H.driver_vehicle.free_steer_align(H, ndir))
+		return TRUE
 	// Agent-driven characters have no client (code/modules/agent_control).
 	if (!canface() || (client && (client.moving || world.time < client.move_delay)))
 		return FALSE

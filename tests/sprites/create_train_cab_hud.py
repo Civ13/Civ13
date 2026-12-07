@@ -28,6 +28,8 @@ panel matches the driving buttons the other vehicles use.
   sand, sand_on        sand the rails; lit while sand is running
   lamp_off, lamp_on    the headlamp
   bell                 ring the bell
+  mfd                  open a cab display window (code/modules/mfd/): a small screen
+                       showing a line of track, with soft keys under it
   blank                nothing: the holder for the lines of text under the panel
 
   python3 tests/sprites/create_train_cab_hud.py                  write the sheet
@@ -408,6 +410,46 @@ def bell(tile):
     return im
 
 
+SCREEN, SCREEN_LIT = (6, 20, 26), (14, 40, 50)
+TRACE, TRACE_HOT, TRACE_DIM = (120, 220, 232), (230, 253, 255), (42, 110, 124)
+
+
+def display(tile):
+    """A cab display: a dark glass in a steel bezel, a line of track with a
+    signal on it, and a row of soft keys under the glass."""
+    im = tile.copy()
+    px = im.load()
+    # the bezel, lit from the top left like the dials
+    rect(px, 6, 7, 25, 24, STEEL)
+    rect(px, 6, 7, 25, 7, STEEL_LIT)
+    rect(px, 6, 7, 6, 24, STEEL_LIT)
+    rect(px, 25, 8, 25, 24, STEEL_DARK)
+    rect(px, 6, 24, 25, 24, STEEL_DARK)
+    # the glass
+    rect(px, 8, 9, 23, 19, SCREEN)
+    rect(px, 8, 9, 23, 9, SCREEN_LIT)
+    # the line ahead: up from the foot, a bend to the left, on up
+    line(px, 17, 18, 17, 15, TRACE)
+    line(px, 17, 15, 14, 12, TRACE)
+    line(px, 14, 12, 14, 10, TRACE)
+    put(px, 17, 18, TRACE_HOT)
+    # the leg not taken, and a signal beside the line
+    put(px, 17, 13, TRACE_DIM)
+    put(px, 17, 11, TRACE_DIM)
+    rect(px, 20, 11, 21, 12, GREEN)
+    put(px, 20, 11, GREEN_HOT)
+    # a reading down the left edge
+    for y in (11, 13, 15, 17):
+        put(px, 10, y, TRACE_DIM)
+    put(px, 11, 17, TRACE_DIM)
+    # soft keys, the first one lit
+    for i, x in enumerate((8, 12, 16, 20)):
+        rect(px, x, 21, x + 2, 22, TRACE if i == 0 else STEEL_DARK)
+        if i:
+            rect(px, x, 21, x + 2, 21, STEEL_LIT)
+    return im
+
+
 def build():
     sheet = {name: images[0] for name, _, images in read_dmi(SOURCE)}
     tile = blank_tile(sheet)
@@ -443,6 +485,7 @@ def build():
     out.append(('lamp_off', headlamp(tile, False)))
     out.append(('lamp_on', headlamp(tile, True)))
     out.append(('bell', bell(tile)))
+    out.append(('mfd', display(tile)))
     return out
 
 
@@ -510,11 +553,12 @@ def outlined(draw, cx, y, text, colour, fnt):
 
 
 def panel(by_name, s):
-    """One panel as the HUD lays it out: columns 13-15, rows 15 (top) down."""
+    """One panel as the HUD lays it out: the display button at column 12 and the
+    panel at columns 13-15, rows 15 (top) down."""
     small = font(8)
-    im = Image.new('RGBA', (3 * SIZE + 8, 6 * SIZE + 4), (88, 108, 68, 255))
+    im = Image.new('RGBA', (4 * SIZE + 8, 6 * SIZE + 4), (88, 108, 68, 255))
     draw = ImageDraw.Draw(im)
-    ox, oy = 4, 2
+    ox, oy = 4 + SIZE, 2
 
     def tile(col, row, *states):
         for state in states:
@@ -522,6 +566,7 @@ def panel(by_name, s):
 
     steam = s['kind'] == 'steam'
     first = {'steam': 'dial_pressure', 'diesel': 'dial_fuel', 'electric': 'dial_line'}[s['kind']]
+    tile(-1, 0, 'mfd')
     tile(0, 0, first, 'needle_%d' % s['gauge'])
     tile(1, 0, 'dial_speed_brass' if steam else 'dial_speed_steel', 'needle_%d' % s['speed'])
     outlined(draw, ox + SIZE + 16, oy + 21, str(s['kmh']), (255, 255, 255), small)
@@ -564,7 +609,7 @@ def preview(path, states, scale=4):
     big = font(15)
     draw.text((pad, 6), "Train driver's instrument panel - DESIGN PREVIEW drawn by "
               'tests/sprites/create_train_cab_hud.py, not a game screenshot', fill=(255, 220, 120), font=big)
-    draw.text((pad, 24), 'HUD columns 13-15, rows 15 (top) to 12, with the lines of text under them. '
+    draw.text((pad, 24), 'HUD columns 13-15, rows 15 (top) to 12, with the lines of text under them; the display button at 12,15. '
               'Stand-in font and ground.', fill=(200, 200, 200), font=font(12))
     for i, (title, im) in enumerate(panels):
         x = pad + (i % per_row) * (pw * scale + pad)

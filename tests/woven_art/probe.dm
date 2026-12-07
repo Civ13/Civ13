@@ -76,6 +76,12 @@ var/wa_runtime_error = FALSE
 	fcopy(painting_build_icon(C.small, C.art_w, C.art_h, C.art_left, C.art_top, C.woven_icon, "blank"), "woven_rug_small.dmi")
 	var/turf/floor = locate(3, 3, 1)
 	M.loc = locate(2, 2, 1)
+	M.r_hand = C
+	C.nodrop = TRUE
+	wa_check(!woven_lay_rug(M, C, floor) && C.loc == M && M.r_hand == C && !(locate(/obj/structure/woven_rug) in floor), "a rug that cannot leave the hand does not create a fixture")
+	if (C.loc != M)
+		return
+	C.nodrop = FALSE
 	wa_check(woven_lay_rug(M, C, floor) && C.loc != M, "a rug is laid on the floor")
 	var/obj/structure/woven_rug/R = locate() in floor
 	wa_check(R && R.held_canvas() == C && R.name == "\"Test\"" && R.icon == C.woven_icon, "the laid rug carries the weave")
@@ -87,6 +93,7 @@ var/wa_runtime_error = FALSE
 	var/obj/item/canvas/woven/large/L = new(M)
 	wa_weave(L)
 	M.loc = locate(5, 5, 1)
+	M.r_hand = L
 	wa_check(woven_lay_rug(M, L, locate(5, 5, 1)), "a large rug is laid")
 	wa_check(home_floor_covered(locate(6, 6, 1)) && home_floor_covered(locate(6, 5, 1)) && !home_floor_covered(locate(7, 5, 1)), "and covers two tiles by two")
 	qdel(R)

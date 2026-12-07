@@ -70,6 +70,8 @@
 
 	var/hearth_fuel = solid_fuel_value(I, hearth_fuel_rates)
 	if (hearth_fuel)
+		if (!H.transfer_held_item_to(I, src))
+			return TRUE
 		record_wood_fuel(I, hearth_fuel)
 		fuel += hearth_fuel
 		to_chat(H, "You place \the [I] in \the [src], refueling it.")
@@ -182,6 +184,7 @@
 		salt = brine.get_reagent_amount("sodiumchloride")
 
 /obj/structure/oven/process()
+	var/roast_batch = FALSE
 	for (var/obj/item/I in contents)
 		if (istype(I, /obj/item/stack/ore))
 			if (istype(I, /obj/item/stack/ore/diamond))
@@ -278,8 +281,12 @@
 				else
 					F.satisfaction *= 0.75
 				turnspit_roast(F) // clockwork_kitchen.dm: evenly turned on a wound spit
+				roast_batch = TRUE
 
-	turnspit_turned() // clockwork_kitchen.dm
+	if (roast_batch)
+		turnspit_turned() // One turn for the batch, not one per item or idle cycle.
+	else
+		update_turnspit_icon()
 	for (var/obj/item/I in contents)
 		I.loc = get_turf(src)
 

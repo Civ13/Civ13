@@ -71,6 +71,13 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 		"pixel_w" = M.pixel_w, "pixel_z" = M.pixel_z, "color" = value(M.color), "alpha" = M.alpha,
 		"blend_mode" = M.blend_mode, "appearance_flags" = M.appearance_flags, "invisibility" = M.invisibility,
 		"filters" = length(M.filters), "maptext" = length(M.maptext) ? 1 : 0, "mouse_opacity" = M.mouse_opacity)
+	// Maptext, when there is any: the markup and its box (the renderer writes it approximately).
+	if (length(M.maptext))
+		row["maptext_text"] = "[M.maptext]"
+		row["maptext_x"] = M.maptext_x
+		row["maptext_y"] = M.maptext_y
+		row["maptext_width"] = M.maptext_width
+		row["maptext_height"] = M.maptext_height
 	var/matrix/T = M.transform
 	if (T && (T.a != 1 || T.b != 0 || T.c != 0 || T.d != 0 || T.e != 1 || T.f != 0))
 		row["transform"] = list(T.a, T.b, T.c, T.d, T.e, T.f)
@@ -111,8 +118,10 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 
 // The dump for the turfs the character can see within radius; unseen tiles are left out
 // (the renderer draws them black, as a player's screen would).
+// extra_screen: screen objects to draw for a body nobody is playing, which has no client to
+// hold them (fixtures showing a HUD part headless).
 /// Builds a dump of everything M can see within radius, for agent clients to render.
-/proc/agent_view_dump(mob/living/M, radius)
+/proc/agent_view_dump(mob/living/M, radius, list/extra_screen)
 	var/turf/here = get_turf(M)
 	if (!here)
 		agent_fail("invalid_state", "the character is not on the map")
@@ -141,9 +150,11 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	// driven only through agent control has no client and so no HUD.
 	var/list/screen = list()
 	var/view_size = null
+	var/list/shown = M.client ? M.client.screen : extra_screen
 	if (M.client)
 		view_size = M.client.view
-		for (var/atom/movable/O in M.client.screen)
+	if (shown)
+		for (var/atom/movable/O in shown)
 			if (istype(O, /obj/screen/plane_master) || istype(O, /obj/screen/void_backdrop) || !O.screen_loc || O.invisibility > M.see_invisible)
 				continue
 			if (screen.len >= AGENT_VIEW_MAX_SCREEN)

@@ -306,6 +306,15 @@ class Actor(Record):
     def item_is_in_hands(self, item):
         return self.held is item
 
+    def transfer_held_item_to(self, item, target):
+        # The native oven probe covers inventory transfer. Model the boundary
+        # here so the projected oven still runs its real fuel accounting.
+        if not self.item_is_in_hands(item) or item.loc is not self or item.gcDestroyed or item.gc_destroyed:
+            return False
+        item.forceMove(target)
+        self.held = None
+        return True
+
 
 class Machine(Record):
     def __init__(self, projection):

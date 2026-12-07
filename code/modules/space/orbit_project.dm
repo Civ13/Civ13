@@ -750,7 +750,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 	if (pods.len && (!lost.len || WWinput(user, "Steer a module pod, or recover someone who has drifted away?", "Orbit console", "Steer a pod", list("Steer a pod", "Recover")) == "Steer a pod"))
 		var/pick = WWinput(user, "Which pod?", "Orbit console", "Cancel", pods + "Cancel")
 		if (pods[pick] && in_range(src, user))
-			orbit_pod_steer(pods[pick], user)
+			orbit_pod_steer(pods[pick], user, src)
 		return
 	if (!lost.len)
 		return

@@ -1583,6 +1583,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/sea_bounty_board" = "wagons_ships",
 		"/obj/structure/closet/crate/empty" = "cooperage",
 		"/obj/structure/cargo_hatch" = "cooperage",
+		"/obj/structure/closet/deck_locker" = "cooperage",
 		"/obj/structure/closet/crate/empty/large" = "cooperage",
 		"/obj/structure/closet/crate/large" = "cooperage",
 		"/obj/structure/closet/crate/ww2" = "cooperage",

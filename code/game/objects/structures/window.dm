@@ -705,6 +705,13 @@
 		if (S.amount >= 3)
 			visible_message("<span class = 'notice'>[user] starts to add glass to the window frame...</span>")
 			if (do_after(user, 50, src))
+				if (QDELETED(src) || QDELETED(S) || S.loc != user)
+					return
+				if ((locate(/obj/structure/window) in loc) || (locate(/obj/structure/simple_door/key_door/anyone/casement) in loc))
+					to_chat(user, SPAN_WARNING("The frame is no longer empty. You keep the glass."))
+					return
+				if (!S.use(3))
+					return
 				if (istype(src, /obj/structure/window_frame/shoji))
 					new/obj/structure/window/classic/shoji(get_turf(src))
 				else if (istype(src, /obj/structure/window_frame/metal))
@@ -752,7 +759,6 @@
 				else
 					new/obj/structure/window/classic(get_turf(src))
 				visible_message("<span class = 'notice'>[user] adds glass to the window frame.</span>")
-				S.use(3)
 				qdel(src)
 		else
 			to_chat(user, "<span class = 'warning'>You need at least 3 sheets of glass.</span>")

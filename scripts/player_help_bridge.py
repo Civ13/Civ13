@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '64a62ded2c813fae23c9feacb23db49fb653b269'
+WIKI_REVIEWED_REVISION = 'b5e814c5bf6d9c3030dd4e28dea8efc91168c4d2'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -124,7 +124,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Chemistry.md': ('f8a00925c951a832e8105858eff20ae5157eeaa987268ea7d25913732caab667', 'chemistry chemicals reactions reagents'),
     'guides/Guide_to_Drugs.md': ('e9808a197e9c418291d5bce335ab6c065cdfd5e8889984f78aeff8f648589b71', 'drugs opium tobacco cocaine addiction overdose'),
     'guides/Guide_to_Poisons.md': ('ba7a1544a303e0e3040583331c757824ad8b593f6224ca6573e3bc56f229bdc3', 'poison poisons poisoned venom antivenom hemlock wolfsbane aconite nightshade foxglove death cap curare strychnine arsenic cyanide rat coating coated blade arrow dart antidote swab residue spores snake hook snake box milk milking terrarium frog frogs castor ricin'),
-    'guides/Guide_to_Combat.md': ('c66cc4925f7d8c6805ccf64c5c1700269214e4cf424ad64189bbaf066b4878d9', 'combat fight fighting intent aim shoot melee grenade cover stance arrest stamina effort'),
+    'guides/Guide_to_Combat.md': ('4fe7d7d22e45e6b565d66a6bcfbf0c42f10e1a9deced596a18359c6fa8c42fd1', 'combat fight fighting intent aim shoot melee grenade cover stance arrest stamina effort'),
     'guides/Guide_to_Laws_and_Courts.md': ('21af1b0b33241a30812f44dceaa828168947f039d8676b417dc0d896a6662063', 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness'),
     'guides/Guide_to_Criminal_Investigation.md': ('d1389bcb9fddd077be2172c1b3de5872a085c9e0bab107ec6cc88def0ea63b10', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('6fd0e1fe09497cffdba1a233d7c91785192c7be2f6606a8caac159fbc2e63f0a', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
@@ -168,7 +168,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Gunsmithing.md': ('108c6a286ce65f5ff37a82c2dd070f56a8dddb8a6f80bca407b49bd1709cfa9f', 'gunsmithing gunsmith make gun making guns build gun assemble gun receiver gun parts blueprint rechamber flintlock musket arquebus matchlock'),
     'guides/Guide_to_Weapons.md': ('80bd2cfd6c7291770d6fbcedfa650dce970bfc464cb99a85d8b00790e5a0b934', 'weapons gun reload ammunition'),
     'New_Player_Guide.md': ('eeae46754324ccc8eb9cc8d872bb69482da0ff705b5f990086158c6820cf41ab', 'new player beginner start first round basics'),
-    'Hotkeys.md': ('38657cd6139dc38968e0b1240c75cde47fc0f117cfa20d1a8c5dd1c4f82ae293', 'hotkeys hotkey keys keyboard controls key press'),
+    'Hotkeys.md': ('e55411a4bf44a9997c9275425c3e186edd12d42532e110a4b50ee433b8ef20a1', 'hotkeys hotkey keys keyboard controls key press'),
     'FAQ.md': ('10f20db0c178ee2f7be627838f900ead91b68d08ca73641f3d1bb00876971493', 'faq frequently asked questions common question quick answers'),
     'role_guides.md': ('4117070c23ff3cfd2581b612cd08ae70ee170637381972cffebdf9c0161d78d5', 'role roles job jobs responsibilities'),
     'Governor.md': ('131ef4f1f37d1bd38c1cd0c71bf6805cd677f308bef000c39ddb3cf0e7cd584d', 'governor role laws treasury colony'),
@@ -176,15 +176,15 @@ WIKI_REVIEWED_GUIDES = {
     'Colony_Medic.md': ('31a9166ec308b2196006cf409c37dbf861c040986a9d64c04e7f4d1f8aa077d3', 'medic doctor role clinic colony'),
     'Blacksmith.md': ('73e814dbe4cda23643b735dc3d694e8c5b081bb082d6688a1e5d9cc81ee8816e', 'blacksmith role anvil forge colony'),
     'gamemodes/Game_Modes.md': ('aa29af667563cabab26238b30efc94f6e5ec44de1e1ef198bc3c96995e7da01b', 'game mode modes gamemode'),
-    'gamemodes/Team_Combat.md': ('a4f2a78834e900d1ba9b0c1d120e67362b0adc2780b7e05b5a397ce2eb59423d', 'team combat tdm deathmatch siege king hill area control objectives grace'),
+    'gamemodes/Team_Combat.md': ('134ced8acb79704ad846b1266d9d629d66608cca6f56e1df5626cf398d9211f9', 'team combat tdm deathmatch siege king hill area control objectives grace'),
     'gamemodes/Civilizations_and_Nomads.md': ('8b1ce427a6b4b039ee77673ee0b73573ddcdda68a35171cac691387016f5dabb', 'civilizations nomads gaia faction nation government monarchy republic democracy revolt'),
     'gamemodes/Colony_Building.md': ('498a18c35178fc60be2ab365642ff9d2540dcc2033018472df5ec9d8e1cbbace', 'colony building colonist colonists'),
     'gamemodes/Survival_Scenarios.md': ('d0102e9cd9e34835ee673175271b91be2b1d69a69473569f2c0e4422d92c67d4', 'survival scenario scenarios stranded wasteland zombie'),
     'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('e15dd83e7a711443441fbb784533ea1680a9d9396b66aa081ed14baa78c0e52e', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
-    'guides/Guide_to_Aircraft.md': ('189cca3b86334ac1bd88b9ca43b4f571d82e0678b883cf029c2e5b39c2c48b9f', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
+    'guides/Guide_to_Boats.md': ('a1eae3dcdcb3d00d63e5d1579ec473c69c33e7f9c2fce66a07ff5b5dbc746c6e', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
+    'guides/Guide_to_Aircraft.md': ('358b604f39ae35b49712a0b2e0e96608b140f770cc76c20c2ead70a7bf3a92de', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
     'guides/Guide_to_Slang.md': ('a1fdc4fc0d8417d0b45f023f9005d27929a0684950e20bb8d4ded4c3a49cbf95', 'slang terms jargon abbreviation meaning mean word words'),
@@ -226,7 +226,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Pottery_and_Lime.md': ('baf38af4d313b682f3daeb9edc3e179a07f4e81bc12f5c498f1f4c229ee08bb9', 'pottery potter wheel brick bricks mould bench lime kiln quicklime bellows glassblowing glass mason saw line shaft gear box clutch steam engine hopper'),
     'guides/Guide_to_Quicksilver_Crafts.md': ('a00df82d17e266c222ab1dfb3a28d8523a975ff41af7285ae0d0d9a395f5b6ba', 'quicksilver mercury barometer thermometer mirror silvering felt hat'),
     'guides/Guide_to_Resins_and_Fabrics.md': ('c53bb2ddb96ca835f5169abd6ce82bd1544782585b489e5a66db7af94d8693e7', 'resin resins pitch tar turpentine rubber latex silk silkworm fabric fabrics waxed cloth oilcloth laminate'),
-    'guides/Guide_to_Space_Stations.md': ('dd1b8be34559a41b0c852e9836302c062c580546450998137423e4608aaf1dfe', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
+    'guides/Guide_to_Space_Stations.md': ('8c854d9a0aaa069aba316c7657104ffc9ea502d6a6118bcbf8424544df397d2f', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
     'guides/Guide_to_Underwater_Bases.md': ('099f7b05693e16008ab5ceaa750df12311b04dc568fa52f8106f78a91e1a79b6', 'underwater base bases seabed habitat moon pool bilge pump flooding flood marker buoy seabed works subsea cable gland landing station'),
     'guides/Guide_to_Rockets.md': ('b43a7f08ad4a310143992cd07b571d3381e6839ed32540bce32eb0c5d87e17c4', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
     'guides/Guide_to_Vehicle_Maintenance.md': ('4a74c030aab794245fc4e498dac07c2c132b969905c31e30426b2dd29b4f782f', 'vehicle maintenance repair repairs fix mend worn wear broken wheel wheels tyre tire tyres track tracks jack jacks battery crank headlight headlights car door window windshield panel fuel leak snow chains mud tyre run-flat grousers armour plate turret gun mount inspect vehicle inspect airship inspect train inspect ship inspect spacecraft inspect lander landing gear propeller rotor canopy airscrew bicycle motorcycle carriage thrusters lander legs engine bell'),
@@ -236,7 +236,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Travel.md': ('59f802e8ad6afbf0a4c0f44f36433015a6b255772234607414370753aafe15f9', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
     'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
     'guides/Guide_to_the_Moon.md': ('6b8dfeb3478e6a081c8b2a0e37a2a59475518c2ac28629e2b824a65b2ee31e05', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
-    'guides/Guide_to_Crafting.md': ('bdb0ca677c02a2181ec7e81b145376961775b5f502150baf9b18765f82c29b6c', 'crafting craft recipes workbench materials items make build vehicle designer'),
+    'guides/Guide_to_Crafting.md': ('2ab04a13f245149bd7b16efc571970de1dd48b87d670cc656898faf61aab5cc0', 'crafting craft recipes workbench materials items make build vehicle designer'),
     'guides/Guide_to_Metallurgy.md': ('6506259891889f7993e53953c429a60a6613403d3552729352910d58bb6076fd', 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge'),
     'Starter_Guide.md': ('2fc0ba2153362a2b6248811c77327a4de492a2ebd741439fe49e27292bae361c', 'starter guide beginner basics first steps controls interface intents'),
     'Music.md': ('049a85fd6517277b3abffa464c88c43dbda8d3060307b13491cd595a7a541c1d', 'music instrument instruments song songs play sheet notes piano'),

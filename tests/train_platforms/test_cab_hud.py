@@ -52,11 +52,11 @@ class CabHudSources(unittest.TestCase):
 
     def test_buttons_ask_for_controls_the_engine_has(self):
         asked = {c for c in re.findall(r'\tcontrol = "([A-Z][^"]*)"', HUD) if '[' not in c}
-        asked |= set(re.findall(r'"((?:Reverser|Put out|Light the|Injector) [^"]*)"', proc_body(HUD, '/proc/train_hud_work(')))
+        asked |= set(re.findall(r'"((?:Reverser|Put out|Light the|Injector) [^"]*)"', proc_body(HUD, '/obj/structure/trains/locomotive/proc/cab_control_named(')))
         self.assertGreaterEqual(len(asked), 11)
         for control in asked:
             self.assertTrue('"%s"' % control in TRAINS, control)
-        self.assertIn('"Sound the [E.whistle_name()]"', HUD)
+        self.assertIn('"Sound the [whistle_name()]"', proc_body(HUD, '/obj/structure/trains/locomotive/proc/cab_control_named('))
         self.assertIn('"Sound the [whistle_name()]"', TRAINS)
         self.assertIn('E.work_control(control, user)', HUD)
 

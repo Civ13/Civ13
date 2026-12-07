@@ -16,6 +16,9 @@
 /client/New()
 	del(src)
 	return
+/obj/map_metadata/stained_glazing_probe/New()
+	map = src
+
 /area/stained_probe
 	climate = "temperate"
 	location = AREA_OUTSIDE
@@ -33,10 +36,16 @@ var/stained_runtime_error = FALSE
 	world.log << "runtime error [e] [e.file]:[e.line]"
 /world/New()
 	OpenPort("none")
+	config = new
+	config.webhook_can_fire = FALSE
+	makeDatumRefLists()
+	initialize_chemical_reagents()
+	movementMachine = new
 	GLOB.all_observable_events = list()
 	GLOB.moved_event = new /decl/observ/moved
 	GLOB.dir_set_event = new /decl/observ/dir_set
 	GLOB.destroyed_event = new /decl/observ/destroyed
+	new /obj/map_metadata/stained_glazing_probe
 	try
 		var/area/room = locate(/area/stained_room) || new /area/stained_room
 		for (var/x = 1, x <= 20, x++)
@@ -82,7 +91,63 @@ var/stained_runtime_error = FALSE
 		W.shatter(FALSE)
 		stained_check(QDELETED(C) && (locate(/obj/structure/window_frame) in locate(8, 5, 1)), "broken, the glass is lost and the frame is left")
 		stained_check(!(W in stained_glass_windows), "a broken window leaves the list")
+		stained_glazing_cases(small)
 	catch(var/exception/e)
 		stained_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = stained_failures, "runtime_error" = stained_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
+
+/proc/stained_glazing_cases(design)
+	var/turf/stand = locate(11, 10, 1)
+	var/mob/living/human/H = new(stand)
+	for (var/stained in list(FALSE, TRUE))
+		var/turf/site = locate(11, 11 + stained, 1)
+		H.forceMove(get_step(site, SOUTH))
+		var/obj/structure/window_frame/F = new(site)
+		var/obj/item/glazing
+		if (stained)
+			var/obj/item/canvas/stained_glass/C = new(get_turf(H))
+			C.small = design
+			C.finished = TRUE
+			glazing = C
+		else
+			glazing = new /obj/item/stack/material/glass(get_turf(H), 3, FALSE)
+		stained_check(H.put_in_active_hand(glazing), "the glazier holds [glazing]")
+		spawn(5)
+			stained_check(!H.may_do_after && !window_door_build_refusal(site, /obj/structure/simple_door/key_door/anyone/casement), "a casement can be installed before the glazing is done")
+			new /obj/structure/simple_door/key_door/anyone/casement(site)
+		F.attackby(glazing, H)
+		var/obj/structure/simple_door/key_door/anyone/casement/casement = locate() in site
+		var/obj/structure/window/early_pane = locate() in site
+		stained_check(!QDELETED(F) && casement?.loc == site && !early_pane && H.get_active_hand() == glazing, "a new casement stops [stained ? "stained" : "plain"] glazing without using the held materials (frame [!QDELETED(F)], casement [!!casement], pane [!!early_pane], held [H.get_active_hand() == glazing])")
+		qdel(casement)
+		if (early_pane)
+			qdel(early_pane)
+		if (QDELETED(F))
+			F = new(site)
+		if (H.get_active_hand() != glazing)
+			if (stained)
+				var/obj/item/canvas/stained_glass/new_canvas = new(get_turf(H))
+				new_canvas.small = design
+				new_canvas.finished = TRUE
+				glazing = new_canvas
+			else
+				glazing = new /obj/item/stack/material/glass(get_turf(H), 3, FALSE)
+			H.put_in_active_hand(glazing)
+		F.attackby(glazing, H)
+		var/obj/structure/window/pane = locate() in site
+		stained_check(QDELETED(F) && pane, "glazing an empty frame still works after the casement is gone")
+		if (stained && istype(pane, /obj/structure/window/classic/stained))
+			var/obj/structure/window/classic/stained/W = pane
+			stained_check(W.held_canvas() == glazing && H.get_active_hand() != glazing, "the installed pane holds the exact design and releases the hand")
+
+	var/turf/blocked_site = locate(13, 12, 1)
+	H.forceMove(locate(13, 11, 1))
+	var/obj/structure/window_frame/blocked_frame = new(blocked_site)
+	var/obj/item/canvas/stained_glass/blocked_design = new(get_turf(H))
+	blocked_design.small = design
+	blocked_design.finished = TRUE
+	blocked_design.nodrop = TRUE
+	stained_check(H.put_in_active_hand(blocked_design), "the protected design starts in hand")
+	blocked_frame.attackby(blocked_design, H)
+	stained_check(!QDELETED(blocked_frame) && H.get_active_hand() == blocked_design && blocked_design.loc == H && !(locate(/obj/structure/window) in blocked_site), "a design that cannot leave the hand does not replace the frame")

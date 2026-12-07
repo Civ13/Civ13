@@ -145,10 +145,12 @@
 		if (stock >= FISH_PEN_CAP)
 			to_chat(user, SPAN_WARNING("The pen is full."))
 			return
+		var/mob/living/keeper = user
+		if (!istype(keeper) || !keeper.transfer_held_item_to(W, src))
+			return
 		if (!stock)
 			fish_type = W.type
 		stock++
-		user.drop_from_inventory(W)
 		qdel(W)
 		to_chat(user, SPAN_NOTICE("You release the fish into the pen. It now holds [stock]."))
 		update_icon()
@@ -161,14 +163,19 @@
 		if (feed >= FISH_PEN_FEED_CAP)
 			to_chat(user, SPAN_WARNING("The fish have plenty of feed already."))
 			return
+		var/mob/living/keeper = user
+		if (!istype(keeper))
+			return
 		if (istype(W, /obj/item/stack/farming/seeds))
 			var/obj/item/stack/S = W
 			var/used = min(S.amount, FISH_PEN_FEED_CAP - feed)
+			if (S.loc != keeper || !keeper.item_is_in_hands(S) || S.nodrop || S.nodrop_special_check() || used <= 0 || !S.use(used))
+				return
 			feed += used
-			S.use(used)
 		else
+			if (!keeper.transfer_held_item_to(W, src))
+				return
 			feed = min(FISH_PEN_FEED_CAP, feed + value)
-			user.drop_from_inventory(W)
 			qdel(W)
 		to_chat(user, SPAN_NOTICE("You scatter the feed into the pen."))
 		return

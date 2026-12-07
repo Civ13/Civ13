@@ -139,7 +139,8 @@
 
 /// Lays the mosaic canvas C held by user onto the floor at T. Returns TRUE when it was placed.
 /proc/mosaic_lay(mob/user, obj/item/canvas/mosaic/C, turf/T)
-	if (!T || get_dist(user, T) > 1)
+	var/mob/living/holder = user
+	if (!istype(holder) || QDELETED(C) || !T || get_dist(holder, T) > 1 || C.loc != holder || !holder.item_is_in_hands(C))
 		return FALSE
 	var/list/spots = mosaic_footprint(T, C.tiles)
 	if (spots.len != C.tiles * C.tiles)
@@ -157,8 +158,9 @@
 		if (mosaic_tile_refusal(S))
 			return FALSE
 	var/obj/structure/mosaic_floor/M = new(T)
-	user.drop_from_inventory(C, M)
-	C.forceMove(M)
+	if (!holder.transfer_held_item_to(C, M))
+		qdel(M)
+		return FALSE
 	M.update_icon()
 	to_chat(user, SPAN_NOTICE("You set [C.painting_name_text()] into the floor."))
 	log_game("[key_name(user)] laid the mosaic [C.painting_name_text()] at ([T.x],[T.y],[T.z]).")

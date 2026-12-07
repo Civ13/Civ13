@@ -1,0 +1,2519 @@
+// ============================================================
+// The multi-function display's window (mfd.dm, docs/vehicle-mfd.md)
+// ------------------------------------------------------------
+// A glass screen in a bezel. The strip above it names the display ("MFD 1/2")
+// and the vehicle; the soft keys under it turn the pages (one key a page, the
+// shown one lit, the number keys do the same) and open the other display.
+// The bottom line of the screen is the page's status line, where a refusal
+// from the server shows for a few seconds.
+//
+// A page is drawn by its own renderer when it has one and by the generic one
+// when it has none: its reading as a table of names and values, lists
+// flattened, so a vehicle's new page shows before it gets art. Renderers are
+// kept by the vehicle's kind and the page (PAGES in the script: 'train/DRIVE',
+// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE'), from the reading's kind (/obj/proc/mfd_kind()), so two kinds
+// of vehicle may each have a page of the same name. A page's keys and orders
+// work only under its own kind.
+//
+// The train (kind "train", code/modules/1713/train_mfd.dm):
+//
+// - DRIVE: speed dial, regulator, reverser, brake, the gauges for the kind of
+//   engine, the train's figures, what the cab reads ahead, every warning and
+//   a key for every control at the viewer's station. W/S or up/down work the
+//   regulator, space brakes, R reverser, H whistle, L headlamp, B bell, X sand.
+// - LINE: a scope of the track ahead, the train at the bottom and its heading
+//   up the screen: the path, the legs of switches not taken, switches, signals,
+//   station boards, a train in the way, the end of the track or the map's
+//   edge, and how far the train runs if the brake goes on now. Beside it the
+//   same things listed by distance, and the range keys.
+// - STOP: the last tiles up to standing cars, a station board or the end of
+//   the track, as the docking view does it for pods. A strip of the rails with
+//   the train at its foot, the chosen stop marked across them and the run the
+//   brake would need drawn up from the train (red once it passes the mark);
+//   the tiles left in large figures, the time to run, the room in hand, a band
+//   that says BRAKE NOW, the closing speed against the limit to buffer up, a
+//   lamp for each thing the stop asks for with the fault of the first dark one
+//   under them, the places to stop at (click one to choose it) and the same
+//   control keys and keyboard as DRIVE.
+// - FLIGHT (aircraft_mfd.dm): a height tape with her own height large on it,
+//   the ground under her, the highest ground ahead beside it, the height she
+//   is set to hold and her ceiling; the flight state and the autopilot as
+//   annunciators; a compass with the heading and its runway number; the
+//   throttle gears with the stall and landing gears marked and the ground
+//   speed; fuel, endurance and the engine; every warning and the pilot's
+//   keys. W/S or up/down work the throttle, A/D or left/right turn, Q/E or
+//   PageUp/PageDown climb (takeoff on the ground) and descend.
+// - ILS: the cross-pointer of the tuned approach, a needle for the beam and
+//   one for the glide path with a flag for each that is not received; the
+//   lamps of approach mode and the markers; the tuned approach's figures and
+//   a band that says what to do; the approaches to tune, nearest first (click
+//   one); keys for approach mode, ILS off and sending word ahead.
+// - AUTO: what the autopilot is doing, large; a plot of the land, north up,
+//   with her, the runways and the way each is landed on, and the edge or
+//   runway the plan flies for; the plan's legs; the runways a plan can end on
+//   (click one to reckon the trip: fuel needed against fuel held) and the
+//   keys to set, force, cancel and refresh.
+//   On the aircraft's pages a passenger sees the keys dark: only the pilot
+//   works them.
+//
+// A ship or boat (kind "hull", code/modules/naval/hull_mfd.dm):
+//
+// - HELM: the engine-order telegraph, full ahead at the top, the step ordered
+//   lit and the steps her drives cannot give dashed; lamps for the anchor,
+//   running dark, a grapple, the lookout and a berth; her drives with what
+//   each pushes and its fuel; a compass rose with the ship on her heading,
+//   the wind blowing in from where it comes and the heading she is coming
+//   round to; the wind and her point of sail; what lies on her course; what
+//   the helm refuses; and a key for every order the tiller's menu has.
+//   W/S or up/down move the telegraph a step, Q/E or left/right bring her
+//   round to port or starboard, A drops or weighs the anchor.
+// - HULL: a band for the worst of her state, the bilge as a tank with the
+//   mark where she goes awash, holes, patches, seams, seep, fouling and
+//   pumps, what holds her, her compartments drawn in profile with the bow to
+//   the left and the water in each, her build and the ledger's notes.
+// - WATCH: everyone aboard and where they stand (the unfit greyed), the
+//   lookout, what is called ahead, a count for each station and the ship's
+//   work that is due.
+// - CHART: a plot with north up and the ship in the middle on her heading:
+//   the square her lookout sees to (the game counts tiles squarely), ships,
+//   unknown contacts, boats and aircraft where they lie, harbours green when
+//   they would take her and red when not, anything beyond the plot pinned to
+//   its edge. Beside it her position, the contacts and harbours by distance
+//   and the key that makes for a berth (B).
+// - DIVE (a diving hull, hull_diving.dm; on the tiller it only reads, at the
+//   diving station it has the key): SURFACED, DIVED or LOST TRIM, large; the
+//   sea in section from the surface to the abyss with the seabed where she
+//   lies, the mark of her rating, red across what her hull is not built for
+//   and her on the surface, in her zone or on the bottom; the air bank as a
+//   bar with the mark of what blowing her tanks takes (red when it will not
+//   bring her up); her ballast against her tiles; the bilge with the most
+//   she may carry down and the mark where she loses her trim; the air in
+//   each sealed compartment, lowest first; the deep plating; the station and
+//   its power; what stops her in a box of its own; and the Dive or Surface
+//   key. No keyboard.
+//
+// A car, truck, APC or tank (kind "vehicle",
+// code/modules/1713/machinery/modular_vehicles/vehicle_mfd.dm):
+//
+// - DRIVE: a speed dial up to the top gear's speed, the gears with the one in
+//   lit, forward or reverse, the engine, the tank in litres with the range it
+//   gives (a tile is a metre), the fuel gauge's own lines, every warning and
+//   a key for each thing the wheel and the lever do (the driver only).
+// - HULL: the vehicle from above, nose up: each armour side in the colour of
+//   its worst plate, every wheel or track where it runs, the engine and the
+//   tank; beside it the sides and the running gear listed, worst first.
+// - GUN: a dial with the hull nose up and the gun where it bears from the
+//   nose, north marked on its rim; the breech, the weapon, the rounds within
+//   reach, the range against the furthest, and the keys of the station. A
+//   seat with no turret says so.
+// - CREW: a lamp for each station, the hull plan with the gun on it, the gun,
+//   the engine, fuel and the range left, and every warning.
+//   These pages take no keyboard: the keys on the glass are clicked.
+//
+// An airship (kind "airship", code/modules/naval/air_hull_mfd.dm):
+//
+// - HELM: the telegraph as a ship's; a height block that lights ALOFT or
+//   LANDED (amber while she changes height, red when she sinks, flashing when
+//   she falls) and HOLDING while she holds her position; her lift as a bar
+//   against the mark of her load, red under it; the compass with her on her
+//   heading, the heading she comes round to and the wind; her engines with
+//   their fuel; what the helm has to say; and a key for every other order of
+//   the helm's menu. W/S or up/down move the telegraph a step, Q/E or
+//   left/right bring her round. No sails: only engines drive her.
+// - GAS: her gas cells from above, bow up, each where it hangs from the helm
+//   (a diamond), numbered from the bow: the gas stands in a cell from its
+//   foot, cyan for helium and amber with a flagged corner for hydrogen, which
+//   burns; a red frame and marks for holes, a red cross for a burnt cell.
+//   Beside it the cells listed worst first, a band for the worst of her
+//   state, lift against load with what is to spare, and the warnings.
+//
+// The personal submersible (kind "submersible", code/modules/naval/submersible_mfd.dm):
+//
+// - DIVE: SURFACE, SUBMERGED or DOCKED, large; the same section of the sea
+//   with its rating; the seats with the pilot's marked; a sonar rose, north
+//   up, with a beam each way out to the rock the last ping met (amber, red
+//   within three tiles) or to the rim over open water, and the four echoes in
+//   figures; the cabin air (oxygen against a fresh cabin, CO2, temperature,
+//   a lamp for breathable) and a lamp for the lamps; battery, hull and
+//   oxygen flask; what stops a dive, a docking bay that is close and the
+//   other notices; and the keys of the seat (the pilot dives, surfaces, docks
+//   and launches; anyone aboard works the lamps and the sonar). No keyboard.
+//
+// One block of data where the server puts the first reading: REF, this
+// display's ref for the links, and FIRST (mfd.dm reading()). The server calls
+// mfdData(json) with each later reading and mfdSay(text) with a refusal.
+// Raw string: no DM interpolation inside, and never a double quote followed
+// by a closing brace. Plain ES5 for the embedded browser.
+// ============================================================
+
+/// Returns the HTML page source of the multi-function display.
+/proc/vehicle_mfd_page()
+	return @{"<!DOCTYPE html>
+<html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'><title>Display</title><style>
+html,body{height:100%}
+body{background:#15191c;color:#9fe8f0;font-family:Consolas,'Lucida Console','Courier New',monospace;font-size:12px;margin:0;overflow:hidden;-ms-user-select:none;user-select:none}
+#bezel{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:0 10px;background:#1b2024;border:1px solid #2e363b;border-bottom-color:#0b0d0f;border-right-color:#0b0d0f}
+#top{flex:0 0 26px;height:26px;line-height:26px;display:flex;white-space:nowrap;color:#8d979c;letter-spacing:2px;font-size:11px}
+#slot{flex:0 0 auto;color:#c9d2d6}
+#title{flex:1 1 0;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;color:#c9d2d6;padding:0 12px}
+#pname{flex:0 0 auto;color:#ffb53d}
+#screen{flex:1 1 0;min-height:0;display:flex;flex-direction:column;background:#050b0f;border:2px solid #06090b;border-radius:5px;box-shadow:0 0 0 1px #343d43;overflow:hidden}
+#view{flex:1 1 0;min-height:0;position:relative}
+.pg{position:absolute;left:0;top:0;right:0;bottom:0;padding:8px 8px 6px 8px;box-sizing:border-box;display:none;overflow:hidden}
+#status{flex:0 0 32px;height:32px;box-sizing:border-box;border-top:1px solid #1c4a55;margin:0 8px;padding:2px 2px 0 2px;font-size:11px;line-height:14px;color:#4f8f9a;overflow:hidden}
+#status.say{color:#ff8a70}
+#keys{flex:0 0 46px;height:46px;display:flex;align-items:center}
+.sk{flex:0 0 auto;min-width:92px;height:30px;line-height:26px;box-sizing:border-box;margin-right:8px;padding:0 10px;text-align:center;background:#2a3136;border:1px solid #454f55;border-bottom-color:#0c0f11;border-right-color:#0c0f11;border-radius:3px;color:#aab4b9;font-family:inherit;font-size:12px;letter-spacing:1px;cursor:pointer;white-space:nowrap;position:relative}
+.sk small{color:#6d787e;font-size:10px;margin-right:6px}
+.sk:hover{color:#ffffff;border-color:#7d8a91}
+.sk:active{background:#1c2226}
+.sk.cur{color:#9fe8f0;background:#1e282d;border-color:#2a7f8f}
+.sk.cur:before{content:'';position:absolute;left:8px;right:8px;top:-9px;height:3px;background:#9fe8f0}
+.sk.off{color:#596267;cursor:default;border-color:#30383d}
+.sk.off:hover{color:#596267;border-color:#30383d}
+#kfill{flex:1 1 0}
+#brand{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;color:#596267;font-size:10px;letter-spacing:2px;margin-right:12px}
+.col{display:flex;flex-direction:column;height:100%}
+.sec{border:1px solid #1c4a55;margin-bottom:6px;background:#07121a}
+.sec h2{font-size:11px;font-weight:normal;letter-spacing:2px;margin:0;padding:2px 6px;color:#04090c;background:#2a7f8f;white-space:nowrap;overflow:hidden}
+.sec h2 span{float:right;letter-spacing:0}
+.in{padding:5px 6px}
+.k{color:#4f8f9a;letter-spacing:1px;font-size:10px}
+.v{color:#e6fdff;font-size:14px}
+.v small{color:#4f8f9a;font-size:11px}
+.bad{color:#ff7a66!important}
+.amb{color:#ffc869!important}
+.ok{color:#7be495!important}
+.dim{color:#4f8f9a!important}
+.g{display:flex;flex-wrap:wrap}
+.c{flex:0 0 50%;width:50%;box-sizing:border-box;padding:2px 2px 4px 2px;white-space:nowrap;display:flex;justify-content:space-between;align-items:baseline}
+.c.odd{padding-right:12px}
+.c.even{padding-left:12px}
+.c.wide{flex:0 0 100%;width:100%}
+.gr{display:flex;justify-content:space-between;align-items:baseline;white-space:nowrap}
+.bar{position:relative;height:11px;border:1px solid #2a7f8f;margin:3px 0 10px 0;background:#04090c}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:#9fe8f0}
+.bar b{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#ff5d4a}
+.bar b.g2{background:#7be495}
+.lamps{display:flex;flex-wrap:wrap}
+.lamp{flex:0 0 auto;margin:0 4px 5px 0;padding:4px 6px;border:1px solid #1c4a55;color:#35626c;font-size:11px;letter-spacing:1px;white-space:nowrap}
+.lamp.lit{border-color:#9fe8f0;color:#04090c;background:#9fe8f0}
+.lamp.red{border-color:#ff5d4a;color:#04090c;background:#ff5d4a}
+.lamp.amber{border-color:#ffb53d;color:#04090c;background:#ffb53d}
+.lamp.green{border-color:#7be495;color:#04090c;background:#7be495}
+#d_left{flex:0 0 258px;width:258px}
+#d_mid{flex:0 0 246px;width:246px;margin-left:8px}
+#d_right{flex:1 1 0;min-width:0;margin-left:8px}
+#dial{display:block;width:244px;height:226px}
+.fill{flex:1 1 0;min-height:0;margin-bottom:0}
+#notches{display:flex}
+.nt{flex:1 1 0;height:20px;line-height:20px;text-align:center;border:1px solid #1c4a55;margin-right:4px;color:#35626c}
+.nt.last{margin-right:0}
+.nt.lit{background:#ffb53d;border-color:#ffb53d;color:#04090c}
+.nt.zero.lit{background:#7be495;border-color:#7be495}
+.two{display:flex}
+.two .half{flex:1 1 0;min-width:0}
+.big{display:inline-block;min-width:26px;height:26px;line-height:26px;padding:0 6px;text-align:center;border:1px solid #1c4a55;color:#35626c;font-size:15px;margin-right:4px}
+.big.lit{background:#9fe8f0;border-color:#9fe8f0;color:#04090c}
+.big.amber{background:#ffb53d;border-color:#ffb53d;color:#04090c}
+.big.red{background:#ff5d4a;border-color:#ff5d4a;color:#04090c}
+.line{padding:3px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;justify-content:space-between}
+#warns{overflow:hidden}
+.w{padding:4px 6px;margin-bottom:4px;border-left:4px solid;background:#0b1a22;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wg{display:flex;flex-wrap:wrap;margin-right:-4px}
+.wg .w{flex:0 0 auto;width:calc(50% - 4px);box-sizing:border-box;margin-right:4px}
+#ctl,#sctl,#hctl{display:flex;flex-wrap:wrap;margin-right:-4px}
+button{background:#0b1d26;color:#9fe8f0;border:1px solid #2a7f8f;font-family:inherit;font-size:11px;cursor:pointer;margin:0 4px 4px 0;padding:0 5px;height:30px;white-space:nowrap;overflow:hidden;text-align:left}
+button:hover{border-color:#e6fdff;color:#e6fdff}
+button:active,button.hit{background:#9fe8f0;color:#04090c}
+button.on{background:#2a7f8f;color:#04090c}
+button.stop{border-color:#ffb53d;color:#ffc869}
+button.stop.on{background:#ffb53d;color:#04090c}
+#ctl button,#sctl button,#hctl button{flex:0 0 auto;width:calc(50% - 4px);box-sizing:border-box}
+#ctl button u,#sctl button u,#hctl button u,#cctl button u{float:right;text-decoration:none;color:#4f8f9a;font-size:10px}
+#ctl button:hover u,#ctl button:active u,#sctl button:hover u,#sctl button:active u,#hctl button:hover u,#hctl button:active u,#hctl button.on u,#cctl button:hover u,#cctl button:active u{color:inherit}
+#watch,.watch{color:#ffc869;padding:6px 2px;line-height:16px}
+#khelp,#skhelp,#hkhelp{color:#4f8f9a;font-size:10px;line-height:13px;margin-top:2px}
+#scopebox,#c_box{flex:1 1 0;min-width:0;height:100%;position:relative;border:1px solid #1c4a55;background:#03070a;box-sizing:border-box}
+#scope,#plot{display:block;position:absolute;left:0;top:0}
+#l_side{flex:0 0 232px;width:232px;margin-left:8px}
+#items{overflow:hidden}
+.it{display:flex;padding:2px 2px;white-space:nowrap;border-bottom:1px solid #0e2a33}
+.it .n{flex:0 0 34px;width:34px;text-align:right;margin-right:8px;color:#e6fdff}
+.it .t{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:1px}
+.it.cut{border-bottom:1px dashed;border-top:1px dashed;margin-top:-1px}
+#ranges{display:flex}
+#ranges button{flex:1 1 0;text-align:center;margin:0 4px 0 0}
+#ranges button.last{margin-right:0}
+#gen{display:flex;height:100%}
+.gcol{flex:1 1 0;min-width:0;margin-right:10px}
+.gcol.last{margin-right:0}
+.gt{display:flex;padding:2px 4px;border-bottom:1px solid #0e2a33;white-space:nowrap;height:15px;line-height:15px}
+.gt .gk{flex:0 0 42%;width:42%;overflow:hidden;text-overflow:ellipsis;color:#4f8f9a;letter-spacing:1px;font-size:11px}
+.gt .gv{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#e6fdff;text-align:right}
+#none{position:absolute;left:0;right:0;top:45%;text-align:center;color:#4f8f9a;letter-spacing:3px}
+#s_left{flex:0 0 200px;width:200px}
+#s_mid{flex:1 1 0;min-width:0;margin-left:8px}
+#s_right{flex:0 0 306px;width:306px;margin-left:8px}
+#stripbox{flex:1 1 0;min-height:0;position:relative;background:#03070a}
+#strip{display:block;position:absolute;left:0;top:0}
+#s_fig{display:flex;align-items:center}
+#s_bigbox{flex:0 0 132px;width:132px;text-align:center;overflow:hidden}
+#s_big{font-size:92px;line-height:104px;height:104px;margin:-8px 0 -6px 0;color:#e6fdff;letter-spacing:-4px;white-space:nowrap;overflow:hidden}
+#s_unit{font-size:10px;letter-spacing:1px;color:#4f8f9a;white-space:nowrap;padding-bottom:2px}
+#s_side{flex:1 1 0;min-width:0;margin-left:10px;border-left:1px solid #0e2a33;padding-left:10px}
+#s_side .c{padding:9px 0}
+#s_alert{flex:0 0 52px;height:52px;box-sizing:border-box;border:1px solid #1c4a55;margin-bottom:6px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;white-space:nowrap;overflow:hidden;color:#4f8f9a;background:#07121a;letter-spacing:1px}
+#s_alert b{font-size:21px;letter-spacing:2px}
+#s_big.none{font-size:48px;letter-spacing:0;color:#4f8f9a}
+#s_alert.red{background:#ff5d4a;border-color:#ff5d4a;color:#04090c}
+#s_alert.amber{border-color:#ffb53d;color:#ffc869}
+#s_alert.green{border-color:#7be495;color:#7be495}
+.sx{position:relative;height:13px;margin-top:-7px;font-size:10px;letter-spacing:1px}
+.sx span{position:absolute;top:0;white-space:nowrap}
+#s_note{color:#4f8f9a;font-size:11px;line-height:14px;height:28px;overflow:hidden}
+.lamp.next{border-color:#ffb53d;color:#ffc869}
+#s_lamps .lamp{padding:5px 9px;font-size:12px}
+#s_fault{height:32px;line-height:16px;font-size:12px;color:#ffc869;padding:0 2px;overflow:hidden}
+#s_targets{overflow:hidden}
+.tg{display:flex;align-items:center;height:28px;box-sizing:border-box;padding:0 6px;margin-bottom:4px;border:1px solid #0e2a33;white-space:nowrap;cursor:pointer}
+.tg:hover{border-color:#9fe8f0}
+.tg.on{background:#1f1a0a;border-color:#ffb53d;color:#ffc869;cursor:default}
+.tg .tk{flex:0 0 46px;width:46px;font-size:10px;letter-spacing:1px;color:#4f8f9a}
+.tg .tn{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:1px}
+.tg .ta{flex:0 0 auto;margin-left:6px;color:#e6fdff;font-size:14px}
+.tg.more{cursor:default;border-style:dashed;color:#4f8f9a}
+button.now{border-color:#ff5d4a;color:#ff7a66}
+#sctl button u{position:relative;background:inherit;padding-left:5px}
+#h_left{flex:0 0 258px;width:258px}
+#h_mid{flex:0 0 246px;width:246px;margin-left:8px}
+#h_right{flex:1 1 0;min-width:0;margin-left:8px}
+#rose{display:block;width:232px;height:204px}
+.tl{height:27px;line-height:25px;box-sizing:border-box;border:1px solid #1c4a55;margin-bottom:4px;padding:0 8px;color:#4f8f9a;letter-spacing:2px;display:flex;justify-content:space-between;white-space:nowrap;cursor:pointer}
+.tl small{font-size:10px;letter-spacing:1px}
+.tl:hover{border-color:#9fe8f0;color:#9fe8f0}
+.tl.last{margin-bottom:0}
+.tl.off,.tl.no,.tl.lit{cursor:default}
+.tl.off:hover{border-color:#1c4a55;color:#4f8f9a}
+.tl.no,.tl.no:hover{border-style:dashed;border-color:#1c4a55;color:#35626c}
+.tl.lit,.tl.lit:hover{background:#ffb53d;border-color:#ffb53d;color:#04090c}
+.tl.zero.lit,.tl.zero.lit:hover{background:#7be495;border-color:#7be495}
+.dv{padding:4px 2px 4px 2px;border-top:1px solid #0e2a33}
+.dn{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:1px;color:#e6fdff;margin-right:8px}
+.bar.thin{height:5px;margin:4px 0 2px 0}
+.ah{display:flex;align-items:center}
+.ahn{flex:0 0 auto;font-size:46px;line-height:50px;color:#ffc869;letter-spacing:-2px;margin-right:10px}
+.aht{flex:1 1 0;min-width:0}
+.ahw{color:#e6fdff;font-size:14px;line-height:17px;max-height:51px;overflow:hidden;letter-spacing:1px}
+.w.wr{white-space:normal;line-height:15px;max-height:45px;letter-spacing:0}
+.txt{line-height:16px;color:#9fe8f0;overflow:hidden}
+.band{flex:0 0 46px;height:46px;box-sizing:border-box;border:1px solid #1c4a55;margin-bottom:6px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;white-space:nowrap;overflow:hidden;color:#4f8f9a;background:#07121a;letter-spacing:1px}
+.band b{font-size:21px;letter-spacing:2px;margin-right:10px}
+.band span{overflow:hidden;text-overflow:ellipsis}
+.band.red{background:#ff5d4a;border-color:#ff5d4a;color:#04090c}
+.band.amber{border-color:#ffb53d;color:#ffc869}
+.band.green{border-color:#7be495;color:#7be495}
+.band.lit{border-color:#9fe8f0;color:#9fe8f0}
+#u_left{flex:0 0 268px;width:268px}
+#u_right{flex:1 1 0;min-width:0;margin-left:8px}
+#u_bilge{display:flex}
+#u_tank{flex:0 0 62px;width:62px;height:132px;position:relative;border:1px solid #2a7f8f;border-top-style:dashed;background:#04090c;margin:2px 14px 2px 2px}
+#u_tank i{position:absolute;left:0;right:0;bottom:0;background:#9fe8f0}
+#u_tank b{position:absolute;left:-4px;right:-4px;height:2px;margin-bottom:-1px;background:#ff5d4a}
+#u_tank u{position:absolute;left:0;right:0;text-align:center;font-size:9px;letter-spacing:1px;text-decoration:none;color:#ff7a66;margin-bottom:3px}
+#u_figs{flex:1 1 0;min-width:0}
+#u_figs .c{padding:5px 0 5px 0}
+#u_baybox{position:relative;height:186px;background:#03070a}
+#bays{display:block;position:absolute;left:0;top:0}
+#u_low{flex:1 1 0;min-height:0;display:flex}
+#u_build{flex:0 0 220px;width:220px;margin-right:8px}
+#u_notesec{flex:1 1 0;min-width:0;display:flex;flex-direction:column}
+#u_notes{flex:1 1 0;min-height:0;overflow:hidden}
+.note{padding:3px 6px;margin-bottom:5px;border-left:3px solid #2a7f8f;background:#0b1a22;line-height:15px;color:#9fe8f0}
+#w_left{flex:1 1 0;min-width:0}
+#w_right{flex:0 0 300px;width:300px;margin-left:8px}
+#w_crew{display:flex}
+.wcol{flex:1 1 0;min-width:0;margin-right:8px}
+.wcol.last{margin-right:0}
+.cw{display:flex;align-items:center;height:30px;box-sizing:border-box;padding:0 8px;margin-bottom:4px;border:1px solid #0e2a33;white-space:nowrap}
+.cw .cn{flex:0 0 22px;width:22px;font-size:10px;color:#4f8f9a}
+.cw .cm{flex:0 1 auto;max-width:58%;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#e6fdff;letter-spacing:1px}
+.cw .cs{flex:1 1 0;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;margin-left:8px;font-size:11px;letter-spacing:1px;color:#9fe8f0}
+.cw.key{border-color:#2a7f8f}
+.cw.unfit .cm,.cw.unfit .cs{color:#4f8f9a}
+.cw .cu{flex:0 0 auto;margin-left:8px;font-size:10px;letter-spacing:1px;color:#ff7a66}
+.ev{overflow:hidden;text-overflow:ellipsis;min-width:0;margin-left:8px}
+#w_who{padding:1px 2px 2px 2px;line-height:16px}
+#c_side{flex:0 0 252px;width:252px;margin-left:8px}
+.it .b{flex:0 0 auto;margin-left:6px;color:#4f8f9a;font-size:10px;letter-spacing:1px}
+.it .t small{color:#4f8f9a;font-size:10px;margin-left:6px}
+.lst{flex:1 1 0;min-height:0;overflow:hidden}
+.lst .it{align-items:baseline}
+#cctl button{display:block;width:100%;box-sizing:border-box;margin:0}
+#f_left{flex:0 0 214px;width:214px}
+#f_mid{flex:1 1 0;min-width:0;margin-left:8px}
+#f_right{flex:0 0 270px;width:270px;margin-left:8px}
+#i_left{flex:0 0 300px;width:300px}
+#i_mid{flex:1 1 0;min-width:0;margin-left:8px}
+#i_right{flex:0 0 262px;width:262px;margin-left:8px}
+#a_left{flex:1 1 0;min-width:0}
+#a_right{flex:0 0 318px;width:318px;margin-left:8px}
+.cvbox{flex:1 1 0;min-height:0;position:relative;background:#03070a}
+.cvbox canvas{display:block;position:absolute;left:0;top:0}
+.secf{display:flex;flex-direction:column}
+.anrow{flex:0 0 52px;height:52px;display:flex;margin-bottom:6px}
+.an{flex:1 1 0;min-width:0;box-sizing:border-box;border:1px solid #1c4a55;background:#07121a;padding:5px 10px 0 10px;white-space:nowrap;overflow:hidden;color:#4f8f9a;letter-spacing:1px;font-size:10px;line-height:13px}
+.an.fix{flex:0 0 150px;width:150px}
+.an.r{margin-left:6px}
+.an b{display:block;font-size:21px;line-height:26px;letter-spacing:2px;color:#e6fdff;overflow:hidden;text-overflow:ellipsis}
+.an.cyan{border-color:#9fe8f0}
+.an.cyan b{color:#9fe8f0}
+.an.green{border-color:#7be495}
+.an.green b{color:#7be495}
+.an.amber{border-color:#ffb53d}
+.an.amber b{color:#ffc869}
+.an.red{background:#ff5d4a;border-color:#ff5d4a;color:#04090c}
+.an.red b{color:#04090c}
+.an.off b{color:#4f8f9a}
+#f_hd{display:flex;align-items:center}
+#f_rose{flex:0 0 108px;display:block;width:108px;height:108px}
+#f_hside{flex:1 1 0;min-width:0;margin-left:12px;border-left:1px solid #0e2a33;padding-left:12px}
+#f_hw{font-size:30px;line-height:34px;color:#e6fdff;letter-spacing:2px;white-space:nowrap;overflow:hidden}
+#f_notches{display:flex}
+.nt.fst{box-shadow:inset 0 -3px 0 #ff5d4a}
+.nt.fld{box-shadow:inset 0 3px 0 #7be495}
+.nt.fst.fld{box-shadow:inset 0 -3px 0 #ff5d4a,inset 0 3px 0 #7be495}
+.nt.low.lit{background:#ff5d4a;border-color:#ff5d4a}
+.fm{display:flex;justify-content:space-between;white-space:nowrap;font-size:10px;letter-spacing:1px;line-height:13px;margin-top:3px;overflow:hidden}
+.fts{display:flex;margin-top:6px}
+.ft{flex:1 1 0;min-width:0;box-sizing:border-box;border:1px solid #0e2a33;padding:4px 8px 3px 8px;white-space:nowrap;overflow:hidden}
+.ft.r{margin-left:6px}
+.ft b{display:block;font-weight:normal;font-size:24px;line-height:28px;color:#e6fdff}
+.ft b small{font-size:11px;color:#4f8f9a}
+.pad{display:flex;flex-wrap:wrap;margin-right:-4px}
+.pad button{flex:0 0 auto;width:calc(50% - 4px);box-sizing:border-box}
+.pad button.wide{width:calc(100% - 4px)}
+.pad button.tall{height:42px;line-height:15px;white-space:normal}
+.pad button u{float:right;text-decoration:none;color:#4f8f9a;font-size:10px}
+.pad button:hover u,.pad button:active u{color:inherit}
+.pad button small{display:block;font-size:10px;color:#4f8f9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button.dis,button.dis:hover,button.dis:active{background:#07121a;color:#35626c;border-color:#1c4a55;cursor:default}
+button.dis u,button.dis:hover u{color:#35626c}
+.khelp{color:#4f8f9a;font-size:10px;line-height:13px;margin-top:2px}
+.tg.dark{color:#35626c}
+.tg.dark .ta{color:#35626c}
+.tg.ro,.tg.ro:hover{cursor:default;border-color:#0e2a33}
+.tg.on.ro,.tg.on.ro:hover{border-color:#ffb53d}
+.tg .tw{flex:0 0 auto;margin-left:6px;font-size:10px;letter-spacing:1px;color:#4f8f9a}
+#i_name{font-size:22px;line-height:26px;color:#e6fdff;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+#i_edge{padding:3px 2px 0 2px;border-top:1px solid #0e2a33;margin-top:2px}
+.lk{font-size:10px;letter-spacing:1px;color:#4f8f9a;margin:1px 0 4px 0}
+#i_list,#a_dests{overflow:hidden}
+.it.now{background:#1f1a0a;color:#ffc869}
+.it.now .n{color:#ffc869}
+#a_sum{color:#4f8f9a;font-size:11px;line-height:14px;height:42px;overflow:hidden}
+#a_legs{overflow:hidden}
+.an b small{font-size:11px;letter-spacing:1px}
+.tg.sm{height:24px;margin-bottom:3px}
+.pad.fk button{height:38px}
+.pad.four button{width:calc(25% - 4px);text-align:center}
+#f_warns .w{white-space:normal;line-height:15px}
+#i_edge .v{display:block;font-size:12px;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-top:1px}
+.vc{flex:1 1 0;min-width:0;margin-left:8px}
+.vc.first{margin-left:0}
+.vc.wide{flex:1.15 1 0}
+.vnone{position:absolute;left:0;right:0;top:38%;text-align:center;color:#4f8f9a;letter-spacing:3px;font-size:18px;display:none}
+.vnone small{display:block;font-size:11px;letter-spacing:1px;margin-top:10px}
+.vw{display:flex;align-items:baseline;height:21px;line-height:21px;box-sizing:border-box;padding:0 2px;white-space:nowrap;border-bottom:1px solid #0e2a33;overflow:hidden}
+.vw .q{flex:0 0 16px;width:16px;font-size:10px;color:#4f8f9a}
+.vw .t{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:1px;color:#e6fdff}
+.vw .t small{color:#4f8f9a;font-size:10px;margin-left:4px}
+.vw .s{flex:0 0 auto;font-size:10px;letter-spacing:1px;margin-left:6px}
+.vw .p{flex:0 0 40px;width:40px;text-align:right}
+.vd{flex:0 0 10px;width:10px;height:10px;margin-right:10px;box-sizing:border-box;border:1px solid #35626c}
+.vd.g{background:#7be495;border-color:#7be495}
+.vd.r{background:#ff5d4a;border-color:#ff5d4a}
+.vd.e{background:#35626c}
+.cw.vdn{border-color:#ff5d4a}
+.cw.vno{border-style:dashed}
+.vname{font-size:19px;line-height:24px;color:#e6fdff;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px}
+.vfig .ft{padding-left:6px;padding-right:4px}
+.vfig .ft b{font-size:21px}
+.an b.bad{color:#ff7a66}
+.wg.vt .w{letter-spacing:0;font-size:11px;padding-left:5px;padding-right:2px}
+.vs .vname{font-size:14px;line-height:20px}
+.vs .ft b{font-size:19px}
+.vs .vfig .ft b{font-size:17px}
+.vs .an.r{margin-left:4px}
+.vs .an.vh{padding:5px 6px 0 6px}
+.vs .an.vh b{font-size:13px;letter-spacing:1px}
+.tl.hit{background:#9fe8f0;border-color:#9fe8f0;color:#04090c}
+.tl.asc.lit,.tl.asc.lit:hover{background:#9fe8f0;border-color:#9fe8f0}
+.tl.asr.lit,.tl.asr.lit:hover{background:#ff5d4a;border-color:#ff5d4a}
+@keyframes asfall{0%{background:#ff5d4a}50%{background:#ffd9d2}100%{background:#ff5d4a}}
+.tl.asf.lit,.band.asf,.aslb.fall i,.w.asf{animation:asfall 0.8s steps(1,end) infinite}
+.aslb{margin-top:2px}
+.aslb i{background:#7be495}
+.aslb b{background:#e6fdff}
+.aslb.low{border-color:#ff5d4a}
+.aslb.low i{background:#ff5d4a}
+.w.asf{background:#ff5d4a;color:#04090c!important;border-left-color:#ff5d4a!important}
+#ash_ctl button.q4{width:calc(25% - 4px);text-align:center;padding:0}
+.ass .band b{font-size:17px;letter-spacing:1px}
+.ass .tl{letter-spacing:1px;padding:0 6px}
+.aslg{flex:0 0 auto;padding:3px 6px 2px 6px;font-size:10px;letter-spacing:1px;line-height:15px;color:#4f8f9a;border-top:1px solid #0e2a33;overflow:hidden}
+.aslg span{display:inline-block;white-space:nowrap;margin-right:10px}
+.aslg i{display:inline-block;width:8px;height:8px;box-sizing:border-box;margin-right:5px;border:1px solid #2a7f8f}
+.aslg i.he{background:#9fe8f0;border-color:#9fe8f0}
+.aslg i.h2{background:#ffb53d;border-color:#ffb53d}
+.aslg i.ho{border:2px solid #ff5d4a}
+.aslg i.bu{border:1px dashed #ff5d4a;background:#1d0b09}
+.aslg i.hm{border:2px solid #e6fdff;transform:rotate(45deg);-ms-transform:rotate(45deg)}
+.vw .asq{flex:0 0 20px;width:20px}
+.vw .asgt{flex:0 0 16px;width:16px;margin:0 6px 0 0}
+.vw.asd .t{color:#4f8f9a;text-decoration:line-through}
+.ass .vw .t{letter-spacing:0;font-size:11px}
+#keys.tight .sk{min-width:0;padding:0 7px;margin-right:5px}
+#keys.tight #brand{display:none}
+.dvref{padding:5px 7px;margin-bottom:4px;border:1px solid #ffb53d;border-left-width:4px;color:#ffc869;background:#1f1a0a;line-height:15px;font-size:12px;overflow:hidden}
+.dvref b{display:block;font-size:10px;line-height:14px;letter-spacing:2px;font-weight:normal}
+.dvref.red{border-color:#ff5d4a;color:#ff7a66;background:#1d0b09}
+.dvb{margin-top:2px}
+.dvb b{background:#e6fdff}
+.dvb.ok i{background:#7be495}
+.dvb.amb i{background:#ffb53d}
+.dvb.low{border-color:#ff5d4a}
+.dvb.low i{background:#ff5d4a}
+.dvrm{display:flex;flex-wrap:wrap;margin-right:-4px}
+.dvrm div{flex:0 0 auto;width:calc(25% - 4px);height:22px;line-height:20px;box-sizing:border-box;margin:0 4px 4px 0;border:1px solid #2a7f8f;position:relative;text-align:center;color:#e6fdff;background:#04090c;overflow:hidden;white-space:nowrap}
+.dvrm div i{position:absolute;left:0;top:0;bottom:0;background:#1c4a55}
+.dvrm div span{position:relative}
+.dvrm div.amb{border-color:#ffb53d}
+.dvrm div.amb i{background:#5a4010}
+.dvrm div.bad{border-color:#ff5d4a}
+.dvrm div.bad i{background:#6b2018}
+.dvrm div.more{border-style:dashed;border-color:#1c4a55;color:#4f8f9a}
+.pad button.dvkey{font-size:13px;letter-spacing:2px;line-height:17px}
+.pad button.dvkey small{letter-spacing:0}
+.ft b.sbo{font-size:13px}
+.cw.sbc .cm{flex:1 1 0;max-width:none}
+.cw.sbc .cs{flex:0 0 auto}
+.dvs .band b{font-size:17px;letter-spacing:1px}
+.dvs .an b{font-size:17px;letter-spacing:1px}
+.dvs .ft{padding:4px 3px 3px 5px}
+.dvs .ft.r{margin-left:4px}
+.dvs .ft b{font-size:17px}
+.dvs .ft b.sbo{font-size:11px}
+.dvs .lamp{padding:4px 5px}
+.dvs .cw{padding:0 6px}
+.dvs .cw .vd{margin-right:6px}
+</style></head><body><div id='bezel'>
+<div id='top'><span id='slot'></span><span id='title'></span><span id='pname'></span></div>
+<div id='screen'><div id='view'>
+<div class='pg' id='p_train_DRIVE'><div style='display:flex;height:100%'>
+<div class='col' id='d_left'>
+<div class='sec'><h2>SPEED <span id='d_on'></span></h2><div class='in' style='padding:2px 6px'><canvas id='dial' width='244' height='226'></canvas></div></div>
+<div class='sec'><h2>REGULATOR <span id='d_notch'></span></h2><div class='in'><div id='notches'></div></div></div>
+<div class='sec'><h2>REVERSER AND BRAKE</h2><div class='in'><div class='two'><div class='half' id='d_rev'></div><div class='half' id='d_brake' style='text-align:right'></div></div></div></div>
+<div class='sec fill'><h2>LAMPS</h2><div class='in' style='padding-bottom:1px'><div class='lamps' id='d_lamps'></div></div></div>
+</div>
+<div class='col' id='d_mid'>
+<div class='sec'><h2 id='d_gh'>GAUGES</h2><div class='in' id='d_gauges'></div></div>
+<div class='sec'><h2>TRAIN</h2><div class='in'><div class='g' id='d_train'></div></div></div>
+<div class='sec fill'><h2>AHEAD</h2><div class='in' id='d_ahead'></div></div>
+</div>
+<div class='col' id='d_right'>
+<div class='sec'><h2>WARNINGS <span id='d_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='warns'></div></div></div>
+<div class='sec fill'><h2>CONTROLS <span id='d_st'></span></h2><div class='in'><div id='ctl'></div><div id='khelp'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_train_LINE'><div style='display:flex;height:100%'>
+<div id='scopebox'><canvas id='scope' width='10' height='10'></canvas></div>
+<div class='col' id='l_side'>
+<div class='sec'><h2>RUNNING</h2><div class='in'><div class='g' id='l_run'></div></div></div>
+<div class='sec' style='flex:1 1 0;min-height:0;display:flex;flex-direction:column'><h2>AHEAD <span>tiles</span></h2><div class='in' id='items' style='flex:1 1 0;min-height:0'></div></div>
+<div class='sec' style='margin-bottom:0'><h2>RANGE <span>tiles</span></h2><div class='in'><div id='ranges'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_train_STOP'><div style='display:flex;height:100%'>
+<div class='col' id='s_left'><div class='sec fill' style='display:flex;flex-direction:column'><h2>APPROACH <span id='s_scale'></span></h2><div id='stripbox'><canvas id='strip' width='10' height='10'></canvas></div></div></div>
+<div class='col' id='s_mid'>
+<div class='sec'><h2>TO THE STOP <span id='s_name'></span></h2><div class='in' style='padding:8px 6px'><div id='s_fig'><div id='s_bigbox'><div id='s_big'></div><div id='s_unit'></div></div><div id='s_side'></div></div></div></div>
+<div id='s_alert'></div>
+<div class='sec'><h2>CLOSING <span id='s_kmh'></span></h2><div class='in' id='s_close'></div></div>
+<div class='sec'><h2>STOP LAMPS <span id='s_ready'></span></h2><div class='in' style='padding-bottom:3px'><div class='lamps' id='s_lamps'></div><div id='s_fault'></div><div class='g' id='s_cars'></div></div></div>
+<div class='sec fill'><h2>REVERSER, REGULATOR AND BRAKE</h2><div class='in'><div class='two'><div class='half' id='s_rev'></div><div class='half' id='s_brake' style='text-align:right'></div></div></div></div>
+</div>
+<div class='col' id='s_right'>
+<div class='sec' style='flex:1 1 0;min-height:0;display:flex;flex-direction:column'><h2>STOP AT <span>tiles</span></h2><div class='in' id='s_targets' style='flex:1 1 0;min-height:0'></div></div>
+<div class='sec' style='margin-bottom:0'><h2>CONTROLS <span id='s_st'></span></h2><div class='in'><div id='sctl'></div><div id='skhelp'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_hull_HELM'><div style='display:flex;height:100%'>
+<div class='col' id='h_left'>
+<div class='sec'><h2>TELEGRAPH <span id='h_best'></span></h2><div class='in'><div id='h_tel'></div></div></div>
+<div class='sec'><h2>LAMPS</h2><div class='in' style='padding-bottom:1px'><div class='lamps' id='h_lamps'></div></div></div>
+<div class='sec fill' style='display:flex;flex-direction:column'><h2>DRIVES <span id='h_dn'></span></h2><div class='in' id='h_drives' style='flex:1 1 0;min-height:0;overflow:hidden'></div></div>
+</div>
+<div class='col' id='h_mid'>
+<div class='sec'><h2>HEADING <span id='h_hd'></span></h2><div class='in' style='padding:2px 6px'><canvas id='rose' width='232' height='204'></canvas></div></div>
+<div class='sec'><h2>WIND AND SAIL</h2><div class='in'><div class='g' id='h_wind'></div></div></div>
+<div class='sec fill'><h2>AHEAD <span id='h_lk'></span></h2><div class='in' id='h_ahead'></div></div>
+</div>
+<div class='col' id='h_right'>
+<div class='sec'><h2>NOTICES <span id='h_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='h_warns'></div></div></div>
+<div class='sec fill'><h2>ORDERS <span id='h_os'></span></h2><div class='in'><div id='hctl'></div><div id='hkhelp'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_hull_HULL'><div style='display:flex;height:100%'>
+<div class='col' id='u_left'>
+<div class='band' id='u_alert'></div>
+<div class='sec'><h2>BILGE <span id='u_depth'></span></h2><div class='in'><div id='u_bilge'></div></div></div>
+<div class='sec'><h2>PLANKING AND PUMPS</h2><div class='in'><div class='g' id='u_dmg'></div></div></div>
+<div class='sec fill'><h2>WHAT HOLDS HER</h2><div class='in txt' id='u_anchor'></div></div>
+</div>
+<div class='col' id='u_right'>
+<div class='sec'><h2>COMPARTMENTS <span id='u_bn'></span></h2><div id='u_baybox'><canvas id='bays' width='10' height='10'></canvas></div></div>
+<div id='u_low'>
+<div class='sec fill' id='u_build'><h2>HER BUILD</h2><div class='in'><div class='g' id='u_fig'></div><div class='txt dim' id='u_arm' style='padding:4px 2px 0 2px'></div></div></div>
+<div class='sec fill' id='u_notesec'><h2>NOTES <span id='u_nn'></span></h2><div class='in' id='u_notes'></div></div>
+</div></div></div></div>
+<div class='pg' id='p_hull_WATCH'><div style='display:flex;height:100%'>
+<div class='col' id='w_left'><div class='sec fill' style='display:flex;flex-direction:column'><h2>ABOARD <span id='w_n'></span></h2><div class='in' id='w_crew' style='flex:1 1 0;min-height:0;overflow:hidden'></div></div></div>
+<div class='col' id='w_right'>
+<div class='sec'><h2>LOOKOUT</h2><div class='in' style='padding-bottom:3px'><div class='lamps' id='w_lamps'></div><div id='w_who'></div></div></div>
+<div class='sec'><h2>AHEAD</h2><div class='in' id='w_ahead'></div></div>
+<div class='sec'><h2>STATIONS <span>hands</span></h2><div class='in' id='w_st'></div></div>
+<div class='sec fill'><h2>THE WORK OF THE SHIP</h2><div class='in txt' id='w_duty'></div></div>
+</div></div></div>
+<div class='pg' id='p_hull_CHART'><div style='display:flex;height:100%'>
+<div id='c_box'><canvas id='plot' width='10' height='10'></canvas></div>
+<div class='col' id='c_side'>
+<div class='sec'><h2>POSITION <span id='c_sq'></span></h2><div class='in'><div class='g' id='c_pos'></div></div></div>
+<div class='sec' style='flex:1 1 0;min-height:0;display:flex;flex-direction:column'><h2>CONTACTS <span>tiles</span></h2><div class='in lst' id='c_con'></div></div>
+<div class='sec' style='flex:1 1 0;min-height:0;display:flex;flex-direction:column'><h2>HARBOURS <span>tiles</span></h2><div class='in lst' id='c_har'></div></div>
+<div class='sec' style='margin-bottom:0'><h2>ORDERS</h2><div class='in'><div id='cctl'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_aircraft_FLIGHT'><div style='display:flex;height:100%'>
+<div class='col' id='f_left'>
+<div class='sec secf' style='flex:1 1 0;min-height:0'><h2>ALTITUDE <span id='f_clr'></span></h2><div class='cvbox' id='f_tapebox'><canvas id='f_tape' width='10' height='10'></canvas></div></div>
+<div class='sec' style='margin-bottom:0'><h2>HEIGHTS</h2><div class='in' style='padding-bottom:1px'><div class='g' id='f_hts'></div></div></div>
+</div>
+<div class='col' id='f_mid'>
+<div class='anrow'><div class='an' id='f_state'></div><div class='an r' id='f_auto'></div></div>
+<div class='sec'><h2>HEADING <span id='f_rwy'></span></h2><div class='in'><div id='f_hd'><canvas id='f_rose' width='108' height='108'></canvas><div id='f_hside'><div id='f_hw'></div><div id='f_hc'></div></div></div></div></div>
+<div class='sec'><h2>THROTTLE <span id='f_gear'></span></h2><div class='in'><div id='f_notches'></div><div class='fm' id='f_marks'></div><div class='fts' id='f_spd'></div></div></div>
+<div class='sec fill'><h2>ENGINE AND FUEL <span id='f_eng'></span></h2><div class='in' id='f_fuel'></div></div>
+</div>
+<div class='col' id='f_right'>
+<div class='sec'><h2>WARNINGS <span id='f_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='f_warns'></div></div></div>
+<div class='sec fill'><h2>CONTROLS <span id='f_who'></span></h2><div class='in'><div class='pad fk' id='f_ctl'></div><div id='f_note'></div><div class='khelp' id='f_help'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_aircraft_ILS'><div style='display:flex;height:100%'>
+<div class='col' id='i_left'>
+<div class='sec secf' style='flex:0 0 310px;height:310px;box-sizing:border-box'><h2>CROSS-POINTER <span id='i_sig'></span></h2><div class='cvbox' id='i_xpbox'><canvas id='i_xp' width='10' height='10'></canvas></div></div>
+<div class='sec fill'><h2>APPROACH MODE <span id='i_ga'></span></h2><div class='in' style='padding-bottom:0'><div class='lamps' id='i_mode'></div><div class='lk'>MARKERS</div><div class='lamps' id='i_mk'></div><div class='g' id='i_slow'></div><div id='i_edge'></div></div></div>
+</div>
+<div class='col' id='i_mid'>
+<div class='sec'><h2>TUNED <span id='i_land'></span></h2><div class='in'><div id='i_name'></div><div class='g' id='i_figs'></div></div></div>
+<div class='anrow'><div class='an' id='i_band'></div></div>
+<div class='sec fill'><h2>RECEIVER <span id='i_who'></span></h2><div class='in'><div class='pad' id='i_ctl'></div><div id='i_note'></div></div></div>
+</div>
+<div class='col' id='i_right'>
+<div class='sec fill secf'><h2>APPROACHES <span>tiles</span></h2><div class='in' id='i_list' style='flex:1 1 0;min-height:0'></div></div>
+</div></div></div>
+<div class='pg' id='p_aircraft_AUTO'><div style='display:flex;height:100%'>
+<div class='col' id='a_left'>
+<div class='anrow'><div class='an' id='a_stat'></div><div class='an fix r' id='a_fuel'></div></div>
+<div class='sec secf' style='flex:1 1 0;min-height:0'><h2>THE LAND <span id='a_size'></span></h2><div class='cvbox' id='a_plotbox'><canvas id='a_plot' width='10' height='10'></canvas></div></div>
+<div class='sec' style='margin-bottom:0'><h2>AUTOPILOT <span id='a_who'></span></h2><div class='in' style='padding-bottom:1px'><div class='pad four' id='a_ctl'></div><div id='a_note'></div></div></div>
+</div>
+<div class='col' id='a_right'>
+<div class='sec'><h2>FLIGHT PLAN <span id='a_pl'></span></h2><div class='in' id='a_legs'></div></div>
+<div class='sec secf' style='flex:1 1 0;min-height:0'><h2>RUNWAYS TO FLY TO <span>crossings</span></h2><div class='in' id='a_dests' style='flex:1 1 0;min-height:0'></div></div>
+<div class='sec' style='margin-bottom:0'><h2>THE TRIP <span id='a_trip'></span></h2><div class='in' id='a_pick' style='padding-bottom:3px'></div></div>
+</div></div></div>
+<div class='pg' id='p_vehicle_DRIVE'><div style='display:flex;height:100%'>
+<div class='col vc first'>
+<div class='sec secf' style='flex:1 1 0;min-height:0'><h2>SPEED <span id='vd_on'></span></h2><div class='cvbox' id='vd_dialbox'><canvas id='vd_dial' width='10' height='10'></canvas></div></div>
+<div class='sec'><h2>GEAR <span id='vd_gear'></span></h2><div class='in'><div id='vd_notches' style='display:flex'></div></div></div>
+<div class='sec' style='margin-bottom:0'><h2>DIRECTION <span id='vd_way'></span></h2><div class='in' id='vd_dir'></div></div>
+</div>
+<div class='col vc'>
+<div class='anrow'><div class='an' id='vd_eng'></div></div>
+<div class='sec'><h2>FUEL <span id='vd_fp'></span></h2><div class='in' id='vd_fuel'></div></div>
+<div class='sec fill secf'><h2>FUEL GAUGE</h2><div class='in' id='vd_lines' style='flex:1 1 0;min-height:0;overflow:hidden'></div></div>
+</div>
+<div class='col vc'>
+<div class='sec'><h2>WARNINGS <span id='vd_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='vd_warns'></div></div></div>
+<div class='sec fill'><h2>CONTROLS <span id='vd_who'></span></h2><div class='in'><div class='pad fk' id='vd_ctl'></div><div id='vd_note'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_vehicle_HULL'><div style='display:flex;height:100%'>
+<div class='col vc first wide'><div class='sec fill secf'><h2>FROM ABOVE <span id='vh_hd'></span></h2><div class='cvbox' id='vh_planbox'><canvas id='vh_plan' width='10' height='10'></canvas></div></div></div>
+<div class='col vc'>
+<div class='sec'><h2>ARMOUR <span>worst plate</span></h2><div class='in' style='padding-bottom:1px'><div class='g' id='vh_sides'></div></div></div>
+<div class='sec fill secf'><h2>RUNNING GEAR <span id='vh_wn'></span></h2><div class='in' id='vh_wheels' style='flex:1 1 0;min-height:0;overflow:hidden'></div></div>
+</div>
+<div class='col vc'>
+<div class='band' id='vh_alert'></div>
+<div class='sec'><h2>ENGINE AND TANK</h2><div class='in' style='padding-bottom:1px'><div class='g' id='vh_eng'></div></div></div>
+<div class='sec fill'><h2>WARNINGS <span id='vh_an'></span></h2><div class='in' style='padding-bottom:2px'><div id='vh_warns'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_vehicle_GUN'><div class='vnone' id='vg_none'>NO TURRET<small>This seat works no gun.</small></div><div id='vg_main' style='display:flex;height:100%'>
+<div class='col vc first wide'>
+<div class='sec secf' style='flex:1 1 0;min-height:0'><h2>BEARING <span id='vg_brg'></span></h2><div class='cvbox' id='vg_dialbox'><canvas id='vg_dial' width='10' height='10'></canvas></div></div>
+<div class='sec' style='margin-bottom:0'><h2>DEGREES</h2><div class='in'><div class='fts vfig' id='vg_figs' style='margin-top:0'></div></div></div>
+</div>
+<div class='col vc'>
+<div class='anrow'><div class='an' id='vg_breech'></div></div>
+<div class='sec'><h2>WEAPON <span id='vg_wn'></span></h2><div class='in' style='padding-bottom:1px'><div class='vname' id='vg_wname'></div><div class='g' id='vg_weapon'></div></div></div>
+<div class='sec'><h2>RANGE <span>tiles</span></h2><div class='in' id='vg_range'></div></div>
+<div class='sec fill'><h2>THE VEHICLE</h2><div class='in'><div class='lamps' id='vg_lamps'></div><div class='g' id='vg_veh'></div></div></div>
+</div>
+<div class='col vc'>
+<div class='sec fill'><h2>CONTROLS <span id='vg_who'></span></h2><div class='in'><div class='pad fk' id='vg_ctl'></div><div id='vg_note'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_vehicle_CREW'><div style='display:flex;height:100%'>
+<div class='col vc first'>
+<div class='sec'><h2>STATIONS <span id='vc_n'></span></h2><div class='in' style='padding-bottom:1px' id='vc_crew'></div></div>
+<div class='sec fill'><h2>THE GUN <span id='vc_gh'></span></h2><div class='in'><div class='vname' id='vc_wname'></div><div class='g' id='vc_gun'></div></div></div>
+</div>
+<div class='col vc wide'><div class='sec fill secf'><h2>FROM ABOVE <span id='vc_ph'></span></h2><div class='cvbox' id='vc_planbox'><canvas id='vc_plan' width='10' height='10'></canvas></div></div></div>
+<div class='col vc'>
+<div class='anrow'><div class='an' id='vc_eng'></div><div class='an r' id='vc_way'></div></div>
+<div class='sec'><h2>FUEL <span id='vc_fp'></span></h2><div class='in' id='vc_fuel'></div></div>
+<div class='sec fill'><h2>WARNINGS <span id='vc_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='vc_warns'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_airship_HELM'><div style='display:flex;height:100%'>
+<div class='col vc first'>
+<div class='sec'><h2>TELEGRAPH <span id='ash_best'></span></h2><div class='in'><div id='ash_tel'></div></div></div>
+<div class='sec fill secf'><h2>ENGINES <span id='ash_dn'></span></h2><div class='in' id='ash_drives' style='flex:1 1 0;min-height:0;overflow:hidden'></div></div>
+</div>
+<div class='col vc wide'>
+<div class='sec'><h2>HEIGHT <span id='ash_hs'></span></h2><div class='in'><div id='ash_state'></div></div></div>
+<div class='sec secf' style='flex:1 1 0;min-height:0'><h2>HEADING <span id='ash_hd'></span></h2><div class='cvbox' id='ash_rosebox'><canvas id='ash_rose' width='10' height='10'></canvas></div></div>
+<div class='sec' style='margin-bottom:0'><h2>WIND</h2><div class='in' style='padding-bottom:1px'><div class='g' id='ash_wind'></div></div></div>
+</div>
+<div class='col vc'>
+<div class='sec'><h2>LIFT AND LOAD <span id='ash_lw'></span></h2><div class='in' style='padding-bottom:1px' id='ash_lift'></div></div>
+<div class='sec'><h2>NOTICES <span id='ash_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='ash_warns'></div></div></div>
+<div class='sec fill' id='ash_osec'><h2>ORDERS <span id='ash_os'></span></h2><div class='in'><div class='pad' id='ash_ctl'></div><div class='khelp' id='ash_khelp'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_airship_GAS'><div style='display:flex;height:100%'>
+<div class='col vc first wide'><div class='sec fill secf'><h2>FROM ABOVE <span>BOW UP</span></h2><div class='cvbox' id='asg_planbox'><canvas id='asg_plan' width='10' height='10'></canvas></div><div class='aslg' id='asg_leg'></div></div></div>
+<div class='col vc'><div class='sec fill secf'><h2>GAS CELLS <span id='asg_cn'></span></h2><div class='in' id='asg_cells' style='flex:1 1 0;min-height:0;overflow:hidden'></div></div></div>
+<div class='col vc'>
+<div class='band' id='asg_alert'></div>
+<div class='sec'><h2>LIFT AND LOAD <span id='asg_lw'></span></h2><div class='in' style='padding-bottom:1px' id='asg_lift'></div></div>
+<div class='sec fill' id='asg_wsec'><h2>WARNINGS <span id='asg_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='asg_warns'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_hull_DIVE'><div style='display:flex;height:100%'>
+<div class='col vc first'><div class='sec fill secf'><h2>DEPTH <span id='dv_rt'></span></h2><div class='cvbox' id='dv_colbox'><canvas id='dv_col' width='10' height='10'></canvas></div></div></div>
+<div class='col vc wide'>
+<div class='band' id='dv_state'></div>
+<div class='sec'><h2>AIR BANK <span id='dv_an'></span></h2><div class='in' style='padding-bottom:1px' id='dv_air'></div></div>
+<div class='sec'><h2>BALLAST TRIM <span id='dv_bn'></span></h2><div class='in' style='padding-bottom:1px' id='dv_trim'></div></div>
+<div class='sec fill'><h2>BILGE <span id='dv_fn'></span></h2><div class='in' style='padding-bottom:1px' id='dv_bilge'></div></div>
+</div>
+<div class='col vc'>
+<div class='sec'><h2>DIVING BOARD <span id='dv_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='dv_ref'></div><div id='dv_warns'></div></div></div>
+<div class='sec'><h2>COMPARTMENTS <span id='dv_rn'></span></h2><div class='in' style='padding-bottom:2px' id='dv_rooms'></div></div>
+<div class='sec' id='dv_psec'><h2>HULL PLATING <span id='dv_pn'></span></h2><div class='in' style='padding-bottom:1px' id='dv_plate'></div></div>
+<div class='sec fill' id='dv_osec'><h2>STATION <span id='dv_sn'></span></h2><div class='in' style='padding-bottom:1px'><div class='lamps' id='dv_lamps'></div><div class='pad' id='dv_ctl'></div><div id='dv_note'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_submersible_DIVE'><div style='display:flex;height:100%'>
+<div class='col vc first'>
+<div class='anrow'><div class='an' id='sbm_state'></div></div>
+<div class='sec secf' style='flex:1 1 0;min-height:0'><h2>DEPTH <span id='sbm_rt'></span></h2><div class='cvbox' id='sbm_colbox'><canvas id='sbm_col' width='10' height='10'></canvas></div></div>
+<div class='sec' style='margin-bottom:0'><h2>SEATS <span id='sbm_cn'></span></h2><div class='in' style='padding-bottom:1px' id='sbm_crew'></div></div>
+</div>
+<div class='col vc wide'>
+<div class='sec secf' style='flex:1 1 0;min-height:0'><h2>SONAR <span id='sbm_sn'></span></h2><div class='cvbox' id='sbm_rosebox'><canvas id='sbm_rose' width='10' height='10'></canvas></div><div class='in' style='flex:0 0 auto'><div class='fts' id='sbm_echo' style='margin-top:0'></div></div></div>
+<div class='sec' style='margin-bottom:0'><h2>CABIN AIR <span id='sbm_an'></span></h2><div class='in' style='padding-bottom:0'><div id='sbm_air'></div><div class='lamps' id='sbm_lamps'></div></div></div>
+</div>
+<div class='col vc'>
+<div class='sec'><h2>GAUGES <span id='sbm_gn'></span></h2><div class='in' style='padding-bottom:0' id='sbm_gauges'></div></div>
+<div class='sec'><h2>NOTICES <span id='sbm_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='sbm_ref'></div><div id='sbm_warns'></div></div></div>
+<div class='sec fill' id='sbm_osec'><h2>CONTROLS <span id='sbm_who'></span></h2><div class='in' style='padding-bottom:1px'><div class='pad' id='sbm_ctl'></div><div id='sbm_note'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_GEN'><div id='gen'></div></div>
+<div class='pg' id='p_NONE'><div id='none'>NO PAGE TO SHOW</div></div>
+</div><div id='status'></div></div>
+<div id='keys'></div>
+</div>
+<script>
+var DATA=@@DATA@@;var REF=DATA.REF;var R=DATA.FIRST||{};var SAID='',saidAt=0,keysSig='',SHOWN='';
+var C={bg:'#03070a',grid:'#0e2a33',ring:'#1c4a55',mid:'#2a7f8f',dim:'#4f8f9a',fg:'#9fe8f0',hot:'#e6fdff',amber:'#ffb53d',red:'#ff5d4a',green:'#7be495',bed:'#0d2630',stub:'#4d93a1'};
+var FONT='Consolas,\'Lucida Console\',\'Courier New\',monospace';
+function $(i){return document.getElementById(i);}
+function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');}
+function num(n,d){n=Number(n);if(isNaN(n))return '-';return n.toFixed(d||0);}
+function pct(n){return Math.round(Math.max(0,Math.min(1,Number(n)||0))*100);}
+function go(order,v){location.href='byond://?src='+REF+';mfd='+order+';p='+encodeURIComponent(R.page||'')+(v===undefined||v===null||v===''?'':';v='+encodeURIComponent(v));}
+function mfdData(j){try{R=JSON.parse(j)||{};}catch(e){return;}render();}
+function mfdSay(t){SAID=String(t||'');saidAt=new Date().getTime();status();}
+function flash(id){var e=$(id);if(!e)return;e.className+=' hit';setTimeout(function(){e.className=e.className.replace(' hit','');},120);}
+function colour(c,or){return /^#[0-9a-fA-F]{3,8}$/.test(String(c))?c:or;}
+
+// ---- the frame
+function frame(){
+var ps=R.pages||[],i,h='',other=R.slot==1?2:1,kb=$('keys'),sig=ps.join('|')+'#'+R.page+'#'+R.other+'#'+R.slot+'#'+kb.clientWidth;
+$('slot').innerHTML='MFD '+(R.slot||1)+'/'+(R.slots||2);
+$('title').innerHTML=esc(R.title||'').toUpperCase();
+$('pname').innerHTML=esc(R.page||'');
+if(sig==keysSig)return;keysSig=sig;
+for(i=0;i<ps.length;i++)h+='<div class="sk'+(ps[i]==R.page?' cur':'')+'" onclick="turn('+i+')"><small>'+(i+1)+'</small>'+esc(ps[i])+'</div>';
+h+='<div id="kfill"></div><div id="brand">MULTI-FUNCTION DISPLAY</div>';
+if((R.slots||2)>1)h+=R.other?'<div class="sk off" style="margin-right:0">MFD '+other+' IS OPEN</div>':'<div class="sk" style="margin-right:0" onclick="go(\'other\')" title="Open a second display window">OPEN MFD '+other+'</div>';
+// when they would run off the bar, as five pages do in a narrow window, the keys close up
+kb.className='';kb.innerHTML=h;if(kb.scrollWidth>kb.clientWidth)kb.className='tight';
+}
+function turn(i){var ps=R.pages||[];if(i>=0&&i<ps.length&&ps[i]!=R.page)go('page',ps[i]);}
+function status(){
+var now=new Date().getTime(),e=$('status');
+if(SAID&&now-saidAt<5000){e.className='say';e.innerHTML=esc(SAID);return;}
+SAID='';e.className='';
+var d=R.d||{},t='',key=(R.kind||'')+'/'+R.page;
+if(key=='train/DRIVE')t=d.summary||'';
+else if(key=='train/LINE')t='The track ahead the way the reverser is set, the train at the foot of the scope. The bright run from the train is where it would stop if the brake went on now.';
+else if(key=='train/STOP')t='The last tiles up to the stop chosen on the right, the train at the foot of the strip. The bright run from the train is what the brake needs if it goes on now: keep it short of the mark.';
+else if(key=='hull/HELM')t=d.summary||'';
+else if(key=='hull/HULL')t='The water in her bilge against what she holds, with the mark where she goes awash. Her compartments are drawn in profile, the bow to the left, with the water standing in each.';
+else if(key=='hull/WATCH')t='Everyone aboard and where they stand. A lookout stands in her bow, clear of the helm and the oars, and calls what lies on her course.';
+else if(key=='hull/CHART')t=d.horizon||'North is up and the ship is in the middle. The dashed square is as far as her lookout sees; whatever lies beyond the plot is pinned to its edge.';
+else if(key=='aircraft/FLIGHT')t='The tape reads her height against the ground under her, the highest ground ahead, the height she is set to hold and her ceiling.'+(d.heli?'':' In the air she stalls under gear '+fig(d.stall)+'; she lands at gear '+fig(d.land)+' or under.');
+else if(key=='aircraft/ILS')t='The needles show where the beam and the glide path lie from her: fly toward them. Each dot is a tile off the centreline or a level off the path.';
+else if(key=='aircraft/AUTO')t=d.pick&&d.pick.summary?d.pick.summary:'The land from above, north up: her, the runways with the way each is landed on, and the edge or runway the plan flies for. Pick a runway to reckon the trip, then set the plan.';
+else if(key=='vehicle/DRIVE')t='Speed against the top gear\'s, the gear that is in, and the fuel in litres with how far it takes the vehicle in top gear. A tile is a metre.';
+else if(key=='vehicle/HULL')t='The vehicle from above, nose up. Each side shows its worst plate and each wheel or track is drawn where it runs: green is good, amber worn, red critical, a dashed outline gone.';
+else if(key=='vehicle/GUN')t=!d.turret?'This seat has no turret to report on.':'The hull is drawn nose up and the gun lies where it bears from the nose; N on the rim is north. The range is in tiles, a metre each.';
+else if(key=='vehicle/CREW')t='A lamp for each station, the vehicle from above, nose up, with the gun where it bears, and what is left to run on.';
+else if(key=='airship/HELM')t=d.summary||'';
+else if(key=='airship/GAS')t='Her gas cells from above, the bow up, each where it hangs from the helm, its gas standing in it from the foot. She sinks with her lift under her load and falls with it under half.';
+else if(key=='hull/DIVE')t='She dives with her tanks trimming every tile of her hull, sealed, patched and pumped dry. Blowing her tanks to surface takes a breath of air for every tile of hull.';
+else if(key=='submersible/DIVE')t='The rose is the last sonar ping, north up: each beam runs out to the rock it met, or to the rim over open water. A hull under half its strength is rated a zone shallower.';
+e.innerHTML=esc(t);
+}
+function render(){
+var key=(R.kind||'')+'/'+R.page,id=!R.page?'NONE':PAGES.hasOwnProperty(key)?key:'GEN',k;
+for(k in PAGES)if(PAGES.hasOwnProperty(k))$('p_'+k.replace('/','_')).style.display=k==id?'block':'none';
+$('p_GEN').style.display=id=='GEN'?'block':'none';$('p_NONE').style.display=id=='NONE'?'block':'none';
+SHOWN=id;frame();
+try{if(id=='GEN')generic(R.d||{});else if(id!='NONE')PAGES[id](R.d||{});}catch(e){}
+status();
+}
+
+// ---- any page without a renderer of its own: names and values
+function word(v){if(v===null||v===undefined)return '-';if(v===true)return 'YES';if(v===false)return 'NO';return String(v);}
+function plain(v){return v===null||typeof v!='object';}
+function flat(o,pre,out){
+var k,v,i,all;
+for(k in o){if(!Object.prototype.hasOwnProperty.call(o,k))continue;v=o[k];
+var name=(o instanceof Array)?pre+'['+(Number(k)+1)+']':(pre?pre+'.':'')+k;
+if(plain(v)){out.push([name,word(v)]);continue;}
+if(v instanceof Array){all=true;for(i=0;i<v.length;i++)if(!plain(v[i]))all=false;
+if(all){out.push([name,v.length?v.join(', '):'-']);continue;}
+if(v.length>12){flat(v.slice(0,12),name,out);out.push([name,'... '+(v.length-12)+' more']);continue;}}
+flat(v,name,out);}
+}
+function generic(d){
+var rows=[],i,c,h='',box=$('p_GEN'),per=Math.max(4,Math.floor((box.clientHeight-10)/20)),cols=2;
+flat(d,'',rows);
+if(rows.length>per*2)cols=3;
+if(!rows.length){$('gen').innerHTML='<div class="dim" style="padding:6px">This page reads nothing just now.</div>';return;}
+var cap=per*cols,more=rows.length-cap;if(more>0)rows=rows.slice(0,cap-1);
+for(c=0;c<cols;c++){h+='<div class="gcol'+(c==cols-1?' last':'')+'">';
+for(i=c*per;i<Math.min(rows.length,(c+1)*per);i++)h+='<div class="gt"><span class="gk" title="'+esc(rows[i][0])+'">'+esc(rows[i][0].replace(/_/g,' ')).toUpperCase()+'</span><span class="gv" title="'+esc(rows[i][1])+'">'+esc(rows[i][1])+'</span></div>';
+if(c==cols-1&&more>0)h+='<div class="gt"><span class="gk">...</span><span class="gv dim">'+(more+1)+' more not shown</span></div>';
+h+='</div>';}
+$('gen').innerHTML=h;
+}
+
+// ---- DRIVE
+var SHORT=[['reverser',/^Reverser to /],['whistle',/^Sound the /],['headlamp',/^(Light|Put out) the headlamp$/],['injector',/^Injector (on|off)$/]];
+var KEYS=[[87,'Throttle up','W'],[38,'Throttle up','W'],[83,'Throttle down','S'],[40,'Throttle down','S'],[32,'Brake','SPACE'],[82,'reverser','R'],[72,'whistle','H'],[76,'headlamp','L'],[66,'Ring the bell','B'],[88,'Sand the rails','X']];
+function ctlIndex(name){
+var cs=(R.d&&R.d.controls)||[],i,j;
+for(j=0;j<SHORT.length;j++)if(SHORT[j][0]==name){for(i=0;i<cs.length;i++)if(SHORT[j][1].test(cs[i]))return i;return -1;}
+for(i=0;i<cs.length;i++)if(cs[i]==name)return i;return -1;
+}
+function keyOf(text){
+var i,j,name=text;
+for(j=0;j<SHORT.length;j++)if(SHORT[j][1].test(text))name=SHORT[j][0];
+for(i=0;i<KEYS.length;i++)if(KEYS[i][1]==name)return KEYS[i][2];return '';
+}
+function ctl(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='train'&&(R.page=='DRIVE'||R.page=='STOP')&&i>=0&&i<cs.length)go('control',cs[i]);}
+function bar(label,share,right,marks,low){
+var p=pct(share),i,h='<div class="gr"><span class="k">'+label+'</span><span class="v'+(low!==undefined&&share<low?' bad':'')+'">'+right+'</span></div><div class="bar"><i style="width:'+p+'%;background:'+(low!==undefined&&share<low?C.red:C.fg)+'"></i>';
+for(i=0;marks&&i<marks.length;i++)h+='<b'+(marks[i][1]?' class="g2"':'')+' style="left:'+(marks[i][0]*100)+'%"></b>';
+return h+'</div>';
+}
+function cell(k,v,cls,pos){return '<div class="c'+(pos?' '+pos:'')+'"><span class="k">'+k+'</span><span class="v'+(cls?' '+cls:'')+'">'+v+'</span></div>';}
+function lampH(t,cls){return '<div class="lamp'+(cls?' '+cls:'')+'">'+t+'</div>';}
+function dial(d){
+var cv=$('dial'),g=cv.getContext('2d'),W=cv.width,H=cv.height,cx=W/2,cy=116,r=104,top=Number(d.top)||0,sp=Number(d.speed)||0,i;
+if(top<=0)top=Math.max(10,sp);
+var share=Math.max(0,Math.min(1,sp/top)),steps=[5,10,20,25,50,100,200,500],step=steps[steps.length-1];
+for(i=0;i<steps.length;i++)if(top/steps[i]<=8){step=steps[i];break;}
+function ang(s){return (-120+240*s)*Math.PI/180;}
+function pt(s,rad){var a=ang(s);return [cx+Math.sin(a)*rad,cy-Math.cos(a)*rad];}
+g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);
+// the scale: a dim arc, lit as far as the needle
+g.lineWidth=7;g.strokeStyle=C.grid;g.beginPath();g.arc(cx,cy,r,ang(0)-Math.PI/2,ang(1)-Math.PI/2);g.stroke();
+if(share>0){g.strokeStyle=C.mid;g.beginPath();g.arc(cx,cy,r,ang(0)-Math.PI/2,ang(share)-Math.PI/2);g.stroke();}
+g.font='11px '+FONT;g.textAlign='center';g.textBaseline='middle';
+var minor=step/((step==25||step==5)?5:2),v,a,b;
+for(v=0;v<=top+0.001;v+=minor){var major=Math.abs(v/step-Math.round(v/step))<0.001;
+a=pt(v/top,r-4);b=pt(v/top,r-(major?14:9));g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();
+if(major){b=pt(v/top,r-27);g.fillStyle=C.dim;g.fillText(String(Math.round(v)),b[0],b[1]);}}
+// the needle
+a=pt(share,r-16);b=pt(share,-14);g.strokeStyle=C.hot;g.lineWidth=3;g.beginPath();g.moveTo(b[0],b[1]);g.lineTo(a[0],a[1]);g.stroke();
+g.fillStyle=C.amber;g.beginPath();g.arc(cx,cy,5,0,Math.PI*2);g.fill();
+// the figure
+g.fillStyle=C.hot;g.font='bold 44px '+FONT;g.textBaseline='alphabetic';g.fillText(String(Math.round(sp)),cx,cy+76);
+g.fillStyle=C.dim;g.font='11px '+FONT;g.fillText('km/h',cx,cy+94);
+}
+function drive(d){
+var i,h='',kind=d.kind||'motor',steam=kind=='steam',n=Number(d.notches)||0,th=Number(d.throttle)||0;
+dial(d);
+$('d_on').innerHTML=d.on?(steam?'IN STEAM':kind=='electric'?'COLLECTOR UP':'ENGINE RUNNING'):(steam?'FIRE OUT':kind=='electric'?'COLLECTOR DOWN':'ENGINE OFF');
+$('d_notch').innerHTML=th?'NOTCH '+th+' OF '+n:'CLOSED';
+for(i=0;i<=n;i++)h+='<div class="nt'+(i==0?' zero':'')+(i==n?' last':'')+(i<=th&&(i>0||th==0)?' lit':'')+'">'+(i==0?'SHUT':i)+'</div>';
+$('notches').innerHTML=h;
+$('d_rev').innerHTML='<span class="big'+(d.reverser>0?' lit':'')+'">F</span><span class="big'+(d.reverser>0?'':' amber')+'">R</span> <span class="k">'+(d.reverser>0?'FORWARD':'BACKWARD')+'</span>';
+$('d_brake').innerHTML='<span class="k">BRAKE</span> <span class="big'+(d.braking?' red':'')+'" style="margin:0 0 0 4px">'+(d.braking?'ON':'OFF')+'</span>';
+$('d_lamps').innerHTML=lampH('HEADLAMP',d.headlamp?'amber':'')+lampH('SANDING',d.sanding?'amber':'')+lampH('WHEEL SLIP',d.slip?'red':'')+(steam?lampH('INJECTOR',d.injector?'green':''):'')+(kind=='electric'?lampH('LINE LIVE',d.line?'green':''):'');
+// the gauges for the kind of engine
+h='';var store=d.fuel_store?esc(d.fuel_store).toUpperCase():'FUEL',left=(d.fuel_left!==undefined&&d.fuel_left!==null&&d.fuel_max)?num(d.fuel_left,d.fuel_left<100?1:0)+' <small>/ '+num(d.fuel_max)+'</small>':pct(d.fuel)+' <small>%</small>';
+if(steam){$('d_gh').innerHTML='BOILER';
+h+=bar('PRESSURE',d.pressure,pct(d.pressure)+' <small>%</small>',[[0.15,0],[0.6,1]],0.15);
+h+=bar('BOILER GLASS',d.glass,pct(d.glass)+' <small>%</small>',[[0.25,0]],0.25);
+h+=bar('TANK',d.tank,pct(d.tank)+' <small>%</small>',null,0.1);
+h+=bar('FIRE &middot; '+store,d.fuel,left,[[0.15,0]],0.15);
+h+='<div class="gr" style="margin-top:-2px"><span class="k">INJECTOR</span><span class="v '+(d.injector?'ok':'amb')+'">'+(d.injector?'FEEDING':'OFF')+'</span></div>';}
+else if(kind=='electric'){$('d_gh').innerHTML='LINE';
+h+='<div class="gr"><span class="k">LINE POWER</span><span class="v '+(d.line?'ok':'bad')+'">'+(d.line?'LIVE':'DEAD')+'</span></div><div class="bar"><i style="width:'+(d.line?100:0)+'%;background:'+C.green+'"></i><b style="left:15%"></b><b class="g2" style="left:70%"></b></div>';
+if(d.fuel_max)h+=bar(store,d.fuel,left,[[0.15,0]],0.15);}
+else{$('d_gh').innerHTML=kind=='diesel'?'DIESEL':'MOTOR';
+h+=bar(store,d.fuel,left,[[0.15,0]],0.15);
+h+='<div class="gr" style="margin-top:-2px"><span class="k">FUEL LEFT</span><span class="v'+(d.fuel<0.15?' bad':'')+'">'+pct(d.fuel)+' <small>%</small></span></div>';}
+$('d_gauges').innerHTML=h;
+// the train
+var stop=d.stop,pull=d.pull;
+h=cell('SAND',d.sand>0?num(d.sand,d.sand%1?1:0):'NONE',d.sand>0?'':'dim','wide')+cell('HANDBRAKES',d.handbrakes?d.handbrakes+' <small>ON</small>':'OFF',d.handbrakes?'amb':'','wide');
+h+=cell('WEIGHT',num(d.weight),'','wide')+cell('PULL TO LOAD',pull===null||pull===undefined?'<small>- -</small>':'&times;'+num(pull,2),pull!==null&&pull!==undefined&&pull<1?'bad':'','wide');
+h+=cell('STOPS IN',stop===null||stop===undefined?'<small>WILL NOT HOLD</small>':stop>0?num(stop,stop<10?1:0)+' <small>tiles</small>':'<small>'+(d.speed>0?'- -':'STANDING')+'</small>',stop===null||stop===undefined?'bad':'','wide');
+$('d_train').innerHTML=h;
+// what the cab reads ahead
+h='';var ah=[];
+if(d.signal)ah.push([d.signal.tiles,'SIGNAL '+(d.signal.clear?'CLEAR':'DANGER'),d.signal.clear?'ok':'bad']);
+if(d.station&&typeof d.station=='object')ah.push([d.station.tiles,'STATION '+esc(d.station.name).toUpperCase(),'']);
+if(d['switch'])ah.push([d['switch'].tiles,'SWITCH '+esc(d['switch'].set).toUpperCase(),d['switch'].set=='straight'?'':'amb']);
+if(d.end!==undefined&&d.end!==null)ah.push([d.end,'TRACK ENDS','bad']);
+if(d.border)ah.push([Math.round(d.border.tiles),esc(d.border.place).toUpperCase()+' '+borderWord(d.border),d.border.state=='READY'?'ok':d.border.state=='CLOSED'?'bad':'amb']);
+ah.sort(function(a,b){return a[0]-b[0];});
+for(i=0;i<ah.length&&i<5;i++)h+='<div class="line '+ah[i][2]+'"><span>'+ah[i][1]+'</span><span>'+ah[i][0]+'</span></div>';
+$('d_ahead').innerHTML=h||'<div class="line dim"><span>Nothing in sight.</span></div>';
+// every warning
+var ws=d.warn||[];h='';$('d_wn').innerHTML=ws.length?String(ws.length):'';
+for(i=0;i<ws.length;i++){var wc=colour(ws[i][1],'#ffc040');h+='<div class="w" style="color:'+wc+';border-left-color:'+wc+'">'+esc(ws[i][0])+'</div>';}
+$('warns').className=ws.length>5?'wg':'';
+$('warns').innerHTML=h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>';
+// a key for every control at this station
+var cs=d.controls||[],names={all:'ALL TO HAND',driver:'DRIVER\'S STAND',fire:'FIREBOX DOOR',fireman:'FIREMAN\'S SIDE'};
+$('d_st').innerHTML=typeof d.stand=='string'&&cs.length?(names[d.stand]||esc(d.stand).toUpperCase()):'';
+h='';var any=false;
+for(i=0;i<cs.length;i++){var key=keyOf(cs[i]),cls=cs[i]=='Brake'?'stop'+(d.braking?' on':''):(cs[i]=='Sand the rails'&&d.sanding)?'on':'';if(key)any=true;
+h+='<button id="cb'+i+'" class="'+cls+'" onclick="ctl('+i+')" title="'+esc(cs[i])+'">'+(key?'<u>'+key+'</u>':'')+esc(cs[i])+'</button>';}
+$('ctl').innerHTML=h||'<div id="watch">Watching only - the controls are at the driver\'s stand</div>';
+$('khelp').innerHTML=any?'Keys work while this window has the focus. W S or up down: regulator.':'';
+}
+function borderWord(b){return b.state=='WAKING'?'WAKING'+(b.eta>0?' '+Math.round(b.eta)+'S':''):String(b.state||'');}
+
+// ---- LINE
+function line(d){
+var i,h='',rs=d.ranges||[];
+h=cell('SPEED',num(d.speed)+' <small>km/h</small>','','wide')+cell('REVERSER',d.reverser>0?'FORWARD':'BACKWARD',d.reverser>0?'':'amb','wide');
+$('l_run').innerHTML=h;
+h='';for(i=0;i<rs.length;i++)h+='<button id="rg'+i+'" class="'+(rs[i]==d.range?'on':'')+(i==rs.length-1?' last':'')+'" onclick="go(\'range\','+Number(rs[i])+')">'+Number(rs[i])+'</button>';
+$('ranges').innerHTML=h;
+var path=d.path&&d.path.length?d.path:[[0,0]],last=path.length-1,stop=d.stop;
+// what the train must stop short of
+var hazard=null,haz=function(n){if(n!==null&&n!==undefined&&(hazard===null||n<hazard))hazard=n;};
+var posts=d.posts||[],sws=d.switches||[],its=[];
+for(i=0;i<posts.length;i++){if(posts[i].kind=='signal'){its.push([posts[i].at,'SIGNAL '+(posts[i].clear?'CLEAR':'DANGER'),posts[i].clear?C.green:C.red]);if(!posts[i].clear)haz(posts[i].at);}
+else its.push([posts[i].at,'STATION '+String(posts[i].name||'').toUpperCase(),C.hot]);}
+for(i=0;i<sws.length;i++)its.push([sws[i].at,sws[i].facing?'SWITCH '+String(sws[i].set).toUpperCase():'TRAILING SWITCH',sws[i].facing?(sws[i].set=='straight'?C.fg:C.amber):C.dim]);
+if(d.block!==null&&d.block!==undefined){its.push([d.block,'TRAIN ON THE LINE',C.red]);haz(d.block);}
+if(d.end){its.push([d.end.at,d.end.edge?'EDGE OF THE MAP':'TRACK ENDS',d.end.edge?C.amber:C.red]);if(!d.end.edge||(d.border&&d.border.state=='CLOSED')||!d.border)haz(d.end.at);}
+if(d.border)its.push([Math.round(d.border.tiles),String(d.border.place).toUpperCase()+' '+borderWord(d.border),d.border.state=='READY'?C.green:d.border.state=='CLOSED'?C.red:C.amber]);
+var over=stop>0&&hazard!==null&&stop>=hazard,stopC=stop===null?C.red:over?C.red:C.hot;
+if(stop>0)its.push([stop,'- STOPS HERE -',stopC,1]);
+its.sort(function(a,b){return a[0]-b[0]||(a[3]?1:0)-(b[3]?1:0);});
+h='';var room=Math.max(3,Math.floor(($('items').clientHeight-2)/20));
+if(d.derailed)h='<div class="it" style="color:'+C.red+'"><span class="t">DERAILED</span></div>';
+else{if(stop===null)h+='<div class="it cut" style="color:'+C.red+'"><span class="t">THE BRAKE WILL NOT HOLD HER</span></div>';
+for(i=0;i<its.length&&i<room;i++)h+='<div class="it'+(its[i][3]?' cut':'')+'" style="color:'+its[i][2]+'"><span class="n"'+(its[i][3]?' style="color:'+its[i][2]+'"':'')+'>'+num(its[i][0])+'</span><span class="t">'+esc(its[i][1])+'</span></div>';
+if(!its.length&&stop!==null)h='<div class="it dim"><span class="t">'+(last>0?'A clear road.':'No track ahead.')+'</span></div>';}
+$('items').innerHTML=h;
+scope(d,path,stop,stopC);
+}
+function scope(d,path,stop,stopC){
+var box=$('scopebox'),cv=$('scope'),W=box.clientWidth,H=box.clientHeight,i,j;
+if(W<50||H<50)return;
+if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;}
+var g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+g.lineJoin='round';g.lineCap='round';g.textBaseline='alphabetic';
+if(d.derailed){g.fillStyle=C.red;g.textAlign='center';g.font='bold 54px '+FONT;g.fillText('DERAILED',W/2,H/2);
+g.font='13px '+FONT;g.fillStyle=C.amber;g.fillText('She is off the rails. Nothing ahead can be read.',W/2,H/2+30);
+g.strokeStyle=C.red;g.lineWidth=3;g.strokeRect(W/2-215,H/2-62,430,110);return;}
+var range=Number(d.range)||40,up=d.up||1,fx=((up&4)?1:0)-((up&8)?1:0),fy=((up&1)?1:0)-((up&2)?1:0),fl=Math.sqrt(fx*fx+fy*fy);
+if(!fl){fx=0;fy=1;fl=1;}fx/=fl;fy/=fl;
+function rot(p){return [p[0]*fy-p[1]*fx,p[0]*fx+p[1]*fy];}
+// fit: the range up the screen, and the whole path in sight when it bends away
+var x0=0,x1=0,y0=0,y1=0,stubs=d.stubs||[],posts=d.posts||[],sws=d.switches||[];
+function grow(p){var r=rot(p);if(r[0]<x0)x0=r[0];if(r[0]>x1)x1=r[0];if(r[1]<y0)y0=r[1];if(r[1]>y1)y1=r[1];}
+for(i=0;i<path.length;i++)grow(path[i]);
+for(i=0;i<stubs.length;i++)for(j=0;j<stubs[i].length;j++)grow(stubs[i][j]);
+for(i=0;i<posts.length;i++)grow([posts[i].x,posts[i].y]);
+var pl=44,pr=16,pt=30,pb=46,S=Math.min((H-pt-pb)/Math.max(range,y1-y0),(W-pl-pr-24)/Math.max(1,x1-x0+2));
+var oy=H-pb+y0*S,mid=pl+(W-pl-pr)/2,ox=Math.max(pl+12+S-x0*S,Math.min(W-pr-12-S-x1*S,mid));
+if(pl+12+S-x0*S>W-pr-12-S-x1*S)ox=mid-(x0+x1)/2*S;
+function P(p){var r=rot(p);return [ox+r[0]*S,oy-r[1]*S];}
+var pts=[];for(i=0;i<path.length;i++)pts.push(P(path[i]));
+var last=pts.length-1;
+function at(n){n=Math.max(0,Math.min(last,n));var a=Math.floor(n),b=Math.min(last,a+1),t=n-a;return [pts[a][0]+(pts[b][0]-pts[a][0])*t,pts[a][1]+(pts[b][1]-pts[a][1])*t];}
+function tan(n){var a=Math.max(0,Math.min(last-1,Math.floor(n-0.001)));if(last<1)return [0,-1];var dx=pts[a+1][0]-pts[a][0],dy=pts[a+1][1]-pts[a][1],l=Math.sqrt(dx*dx+dy*dy)||1;return [dx/l,dy/l];}
+function trace(list,from,to){g.beginPath();for(var q=from;q<=to;q++){if(q==from)g.moveTo(list[q][0],list[q][1]);else g.lineTo(list[q][0],list[q][1]);}}
+// labels keep clear of one another
+var taken=[];
+function label(text,x,y,col,side,bold){
+g.font=(bold?'bold ':'')+'11px '+FONT;var w=g.measureText(text).width+6,lx=side<0?x-w:x,k,m,hit;
+if(lx+w>W-4){lx=x-w-(side>0?20:0);}if(lx<pl-6)lx=pl-6;
+for(k=0;k<8;k++){hit=false;for(m=0;m<taken.length;m++)if(lx<taken[m][0]+taken[m][2]&&lx+w>taken[m][0]&&y-11<taken[m][1]+2&&y+2>taken[m][1]-11){hit=true;break;}if(!hit)break;y+=13;}
+taken.push([lx,y,w]);
+g.fillStyle='rgba(3,7,10,0.82)';g.fillRect(lx,y-10,w,13);g.fillStyle=col;g.textAlign='left';g.fillText(text,lx+3,y);
+}
+// distance lines
+var step=range<=20?5:range<=40?10:20,v;
+g.font='10px '+FONT;g.textAlign='right';g.lineWidth=1;
+for(v=step;v<=Math.max(range,y1);v+=step){var gy=Math.round(oy-v*S)+0.5;if(gy<14)break;g.strokeStyle=C.grid;g.beginPath();g.moveTo(pl-6,gy);g.lineTo(W-6,gy);g.stroke();g.fillStyle=C.dim;g.fillText(String(v),pl-10,gy+3);}
+g.strokeStyle=C.ring;g.beginPath();g.moveTo(pl-6.5,14);g.lineTo(pl-6.5,H-10);g.stroke();
+// the legs the switches do not take
+var bedW=Math.max(6,Math.min(16,S*0.7));
+for(i=0;i<stubs.length;i++){var sp=[],best=-1,bd=1e9;for(j=0;j<stubs[i].length;j++)sp.push(P(stubs[i][j]));if(!sp.length)continue;
+for(j=0;j<=last;j++){var ddx=stubs[i][0][0]-path[j][0],ddy=stubs[i][0][1]-path[j][1],dd=ddx*ddx+ddy*ddy;if(dd<bd){bd=dd;best=j;}}
+if(best>=0&&bd<=2.01)sp.unshift(pts[best]);
+g.strokeStyle=C.bed;g.lineWidth=bedW*0.7;trace(sp,0,sp.length-1);g.stroke();
+g.strokeStyle=C.stub;g.lineWidth=1.5;if(g.setLineDash)g.setLineDash([5,4]);trace(sp,0,sp.length-1);g.stroke();if(g.setLineDash)g.setLineDash([]);}
+// the road she will take
+if(last>0){g.strokeStyle=C.bed;g.lineWidth=bedW;trace(pts,0,last);g.stroke();
+g.strokeStyle=C.fg;g.lineWidth=2;trace(pts,0,last);g.stroke();
+if(!d.end){var e=pts[last],et=tan(last);g.strokeStyle=C.dim;g.lineWidth=2;if(g.setLineDash)g.setLineDash([2,5]);g.beginPath();g.moveTo(e[0],e[1]);g.lineTo(e[0]+et[0]*18,e[1]+et[1]*18);g.stroke();if(g.setLineDash)g.setLineDash([]);}}
+// where she stops if the brake goes on now
+if(stop>0&&last>0){var sn=Math.min(stop,last),se=at(sn),st=tan(sn),full=Math.floor(sn);
+g.strokeStyle=stopC;g.globalAlpha=0.9;g.lineWidth=5;g.beginPath();g.moveTo(pts[0][0],pts[0][1]);for(j=1;j<=full;j++)g.lineTo(pts[j][0],pts[j][1]);g.lineTo(se[0],se[1]);g.stroke();g.globalAlpha=1;
+if(stop<=last){g.lineWidth=3;g.beginPath();g.moveTo(se[0]-st[1]*11,se[1]+st[0]*11);g.lineTo(se[0]+st[1]*11,se[1]-st[0]*11);g.stroke();}}
+// trailing switches small, facing ones marked with how they lie
+for(i=0;i<sws.length;i++){var sw=sws[i],sp2=at(sw.at);
+if(!sw.facing){g.fillStyle=C.bg;g.strokeStyle=C.dim;g.lineWidth=1.5;g.beginPath();g.arc(sp2[0],sp2[1],3.5,0,Math.PI*2);g.fill();g.stroke();continue;}
+var sc=sw.set=='straight'?C.fg:C.amber,tt=tan(sw.at+1),sd=sw.set=='left'?-1:sw.set=='right'?1:0;
+g.fillStyle=C.bg;g.strokeStyle=sc;g.lineWidth=2;g.beginPath();g.moveTo(sp2[0],sp2[1]-8);g.lineTo(sp2[0]+8,sp2[1]);g.lineTo(sp2[0],sp2[1]+8);g.lineTo(sp2[0]-8,sp2[1]);g.closePath();g.fill();g.stroke();
+g.fillStyle=sc;g.beginPath();g.arc(sp2[0],sp2[1],2.5,0,Math.PI*2);g.fill();
+label('SW '+String(sw.set).toUpperCase()+' '+sw.at,sp2[0]+(sd<0?-14:14),sp2[1]+4,sc,sd<0?-1:1,1);}
+// signals and station boards
+for(i=0;i<posts.length;i++){var po=posts[i],pp=P([po.x,po.y]),pa=at(po.at),side=pp[0]<pa[0]-1?-1:1;
+if(Math.abs(pp[0]-pa[0])<10&&Math.abs(pp[1]-pa[1])<10){pp=[pa[0]+side*14,pa[1]];}
+g.strokeStyle=C.dim;g.lineWidth=1;g.beginPath();g.moveTo(pa[0],pa[1]);g.lineTo(pp[0],pp[1]);g.stroke();
+if(po.kind=='signal'){var lc=po.clear?C.green:C.red;g.fillStyle=C.bg;g.beginPath();g.arc(pp[0],pp[1],8,0,Math.PI*2);g.fill();
+g.strokeStyle=lc;g.lineWidth=1.5;g.beginPath();g.arc(pp[0],pp[1],7.5,0,Math.PI*2);g.stroke();g.fillStyle=lc;g.beginPath();g.arc(pp[0],pp[1],4.5,0,Math.PI*2);g.fill();
+label((po.clear?'CLEAR ':'DANGER ')+po.at,pp[0]+side*12,pp[1]+4,lc,side,!po.clear);}
+else{g.fillStyle=C.bg;g.strokeStyle=C.hot;g.lineWidth=1.5;g.fillRect(pp[0]-7,pp[1]-5,14,10);g.strokeRect(pp[0]-7,pp[1]-5,14,10);g.beginPath();g.moveTo(pp[0]-4,pp[1]);g.lineTo(pp[0]+4,pp[1]);g.stroke();
+label(String(po.name||'STATION').toUpperCase()+' '+po.at,pp[0]+side*12,pp[1]+4,C.hot,side);}}
+// a train in the way
+if(d.block!==null&&d.block!==undefined){var bp=at(d.block),bs=Math.max(8,Math.min(13,S*0.6));
+g.fillStyle=C.bg;g.strokeStyle=C.red;g.lineWidth=2;g.fillRect(bp[0]-bs,bp[1]-bs,bs*2,bs*2);g.strokeRect(bp[0]-bs,bp[1]-bs,bs*2,bs*2);
+g.beginPath();g.moveTo(bp[0]-bs,bp[1]-bs);g.lineTo(bp[0]+bs,bp[1]+bs);g.moveTo(bp[0]+bs,bp[1]-bs);g.lineTo(bp[0]-bs,bp[1]+bs);g.stroke();
+label('TRAIN '+d.block,bp[0]+bs+6,bp[1]+4,C.red,1,1);}
+// the end of the track, or the edge of the map
+if(d.end){var ep=at(d.end.at),tn=last>0?tan(last):[0,-1],ec=d.end.edge?C.amber:C.red,hx=ep[0]+tn[0]*Math.max(6,S*0.5),hy=ep[1]+tn[1]*Math.max(6,S*0.5);
+g.strokeStyle=ec;g.lineWidth=4;
+if(d.end.edge){if(g.setLineDash)g.setLineDash([6,5]);g.lineWidth=2;g.beginPath();g.moveTo(hx-tn[1]*60,hy+tn[0]*60);g.lineTo(hx+tn[1]*60,hy-tn[0]*60);g.stroke();if(g.setLineDash)g.setLineDash([]);
+g.fillStyle=ec;g.beginPath();g.moveTo(hx+tn[0]*12,hy+tn[1]*12);g.lineTo(hx-tn[1]*6+tn[0]*2,hy+tn[0]*6+tn[1]*2);g.lineTo(hx+tn[1]*6+tn[0]*2,hy-tn[0]*6+tn[1]*2);g.closePath();g.fill();
+label(d.border?String(d.border.place).toUpperCase()+' '+borderWord(d.border):'EDGE '+d.end.at,hx+16,hy+(tn[1]<-0.5?-8:16),d.border?(d.border.state=='READY'?C.green:d.border.state=='CLOSED'?C.red:C.amber):ec,1,1);}
+else{g.beginPath();g.moveTo(hx-tn[1]*10,hy+tn[0]*10);g.lineTo(hx+tn[1]*10,hy-tn[0]*10);g.stroke();
+g.lineWidth=2;g.beginPath();g.moveTo(hx-tn[1]*10,hy+tn[0]*10);g.lineTo(hx-tn[1]*10-tn[0]*6,hy+tn[0]*10-tn[1]*6);g.moveTo(hx+tn[1]*10,hy-tn[0]*10);g.lineTo(hx+tn[1]*10-tn[0]*6,hy-tn[0]*10-tn[1]*6);g.stroke();
+label('END '+d.end.at,hx+16,hy+4,ec,1,1);}}
+if(stop>0&&last>0){var sl=at(Math.min(stop,last)),sx2=tan(Math.min(stop,last));
+label('STOP '+num(stop)+(stop>last?' >':''),sl[0]-16,sl[1]+(Math.abs(sx2[1])>0.5?4:-14),stopC,-1,1);}
+// the train
+var tw=Math.max(7,Math.min(11,S*0.42)),tl=Math.max(16,Math.min(30,S*1.6)),o=pts[0];
+g.fillStyle=C.hot;g.beginPath();g.moveTo(o[0],o[1]-tw);g.lineTo(o[0]+tw,o[1]+2);g.lineTo(o[0]+tw,o[1]+tl);g.lineTo(o[0]-tw,o[1]+tl);g.lineTo(o[0]-tw,o[1]+2);g.closePath();g.fill();
+g.fillStyle=C.bg;g.fillRect(o[0]-tw+3,o[1]+5,tw*2-6,4);
+if(last<1&&!d.end){g.fillStyle=C.amber;g.textAlign='center';g.font='13px '+FONT;g.fillText('NO TRACK AHEAD',o[0],o[1]-40);}
+// the scope's own legends
+g.font='10px '+FONT;g.textAlign='left';g.fillStyle=C.dim;g.fillText('TILES',6,12);
+g.textAlign='right';g.fillText(d.reverser>0?'RUNNING FORWARD':'RUNNING BACKWARD',W-44,H-8);
+// north
+var nv=rot([0,1]),nx=W-22,ny=24;g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.arc(nx,ny,14,0,Math.PI*2);g.stroke();
+g.fillStyle=C.fg;g.beginPath();g.moveTo(nx+nv[0]*12,ny-nv[1]*12);g.lineTo(nx-nv[1]*4-nv[0]*3,ny-nv[0]*4+nv[1]*3);g.lineTo(nx+nv[1]*4-nv[0]*3,ny+nv[0]*4+nv[1]*3);g.closePath();g.fill();
+g.textAlign='center';g.fillStyle=C.dim;g.fillText('N',nx,ny+27);
+}
+
+// ---- STOP
+function sname(t){return t.kind=='cars'?'CARS':t.kind=='end'?'TRACK ENDS':String(t.name||'').toUpperCase();}
+function tname(t){var n=String(t.name||'').toUpperCase();return t.kind=='station'?'STATION '+n:n;}
+function secs(s){s=Number(s);if(isNaN(s))return '<small>- -</small>';if(s<10)return num(s,1)+' <small>s</small>';if(s<100)return num(s)+' <small>s</small>';if(s>=3600)return '<small>OVER AN HOUR</small>';
+var m=Math.floor(s/60),r=Math.round(s-m*60);if(r==60){m++;r=0;}return m+':'+(r<10?'0':'')+r+' <small>min</small>';}
+function rate(n){return num(n,n%1?1:0)+(n==1?' tile':' tiles')+' a second';}
+function pick(i){var ts=(R.d&&R.d.targets)||[];if(R.kind=='train'&&R.page=='STOP'&&i>=0&&i<ts.length&&ts[i].id!=R.d.target)go('target',ts[i].id);}
+function stopPage(d){
+var ts=d.targets||[],T=null,cur=-1,i,h='';
+for(i=0;i<ts.length;i++)if(d.target!==undefined&&d.target!==null&&ts[i].id==d.target){T=ts[i];cur=i;}
+var kind=T?T.kind:'',tiles=T?Number(d.tiles)||0:0,sp=Number(d.tps)||0,st=d.stop,moving=sp>0;
+var noHold=!d.derailed&&moving&&(st===null||st===undefined),over=!!T&&moving&&!noHold&&st>tiles,hand=T&&moving&&!noHold?tiles-st:null;
+// the tiles left, large
+var where=kind=='cars'?'BUFFERS':kind=='station'?'THE BOARD':'THE END';
+$('s_name').innerHTML=T?esc(tname(T)):'';
+$('s_big').innerHTML=d.derailed||!T?'- -':num(tiles);
+$('s_big').className=d.derailed||!T?'none':over||noHold?'bad':!moving&&tiles==0?'ok':'';
+$('s_unit').innerHTML=d.derailed?'OFF THE RAILS':!T?'NOTHING TO STOP AT':(tiles==1?'TILE':'TILES')+' TO '+where;
+h=cell('TIME',d.derailed||!T?'<small>- -</small>':!moving?'<small>STANDING</small>':d.eta===null||d.eta===undefined?'<small>- -</small>':secs(d.eta),'','wide');
+h+=cell('STOPS IN',d.derailed?'<small>- -</small>':noHold?'<small>WILL NOT HOLD</small>':st>0?num(st,st<10?1:0)+' <small>tiles</small>':'<small>'+(moving?'- -':'STANDING')+'</small>',noHold||over?'bad':'','wide');
+h+=cell('IN HAND',hand===null?'<small>- -</small>':hand<0?'<small>OVER BY</small> '+num(-hand,1):num(hand,hand<10?1:0)+' <small>tiles</small>',hand===null?'':hand<0?'bad':hand<1?'amb':'ok','wide');
+$('s_side').innerHTML=h;
+// the band: brake now, or the room there is
+var a=$('s_alert'),ac='',al='',ar='';
+if(d.derailed){ac='red';al='<b>DERAILED</b>';ar='off the rails';}
+else if(!T){al=moving?'RUNNING':'STANDING';ar='no stop chosen';}
+else if(noHold){ac='red';al='<b>WILL NOT HOLD</b>';ar=d.braking?'sand the rails':'brake and sand';}
+else if(d.brake_now&&!d.braking){ac='red';al='<b>BRAKE NOW</b>';ar=over?'overruns by '+num(st-tiles,1)+' tiles':'or she overruns';}
+else if(d.brake_now&&over){ac='red';al='<b>OVERRUNNING</b>';ar='by '+num(st-tiles,1)+' tiles';}
+else if(d.brake_now){ac='amber';al='<b>BRAKE ON</b>';ar='stopping at the mark';}
+else if(!moving){ac=tiles==0?'green':'';al=tiles==0?'<b>AT THE MARK</b>':'STANDING';ar=tiles==0?'standing':num(tiles)+(tiles==1?' tile':' tiles')+' short';}
+else{al=d.braking?'BRAKE ON':'ROOM TO STOP';ar=num(hand,hand<10?1:0)+' tiles in hand';}
+a.className=ac;a.innerHTML='<span>'+al+'</span><span>'+ar+'</span>';
+// how fast the gap closes, against what the buffers bear
+var buf=Number(d.buffer_tps)||0,cpl=Number(d.couple_tps)||0,auto=kind=='cars'&&d.coupler=='auto',lim=(kind=='cars'||kind=='end')&&buf>0,cl=T?Number(d.closing)||0:sp;
+var full=Math.max(1,buf,cpl)*2,fast=lim&&cl>buf,share=Math.max(0,Math.min(1,cl/full));
+$('s_kmh').innerHTML=num(d.speed)+' km/h';
+h='<div class="gr"><span class="k">CLOSING SPEED</span><span class="v'+(fast?' bad':'')+'">'+num(cl,2)+' <small>tiles/s</small></span></div>';
+h+='<div class="bar"><i style="width:'+(share*100)+'%;background:'+(fast?C.red:lim&&cl>0?C.green:C.fg)+'"></i>';
+if(lim)h+='<b style="left:'+(buf/full*100)+'%"></b>';
+if(auto&&cpl>0)h+='<b class="g2" style="left:'+(cpl/full*100)+'%"></b>';
+h+='</div><div class="sx"><span class="dim" style="left:0">0</span>';
+if(lim)h+='<span class="bad" style="left:'+(buf/full*100)+'%;margin-left:-3px">'+num(buf,buf%1?1:0)+'</span>';
+if(auto&&cpl>0)h+='<span class="ok" style="left:'+(cpl/full*100)+'%;margin-left:-9px">'+num(cpl,cpl%1?1:0)+'</span>';
+h+='<span class="dim" style="right:0">'+num(full,full%1?1:0)+'</span></div>';
+h+='<div id="s_note">'+(d.derailed||!T?'&nbsp;':kind=='station'?'No buffers to meet: bring her to a stand by the board.':kind=='end'?'Come up to the end of the track under '+rate(buf)+'.':auto?'Buffer up under '+rate(buf)+'; the couplers lock up to '+num(cpl,cpl%1?1:0)+'.':'Buffer up under '+rate(buf)+', or the cars are struck.')+'</div>';
+$('s_close').innerHTML=h;
+// a lamp for each thing the stop asks for
+var ls=d.lamps||[],all=ls.length>0,first=-1;
+for(i=0;i<ls.length;i++)if(!ls[i][1]){all=false;if(first<0)first=i;}
+h='';for(i=0;i<ls.length;i++)h+=lampH(esc(ls[i][0]),ls[i][1]?(all?'green':'lit'):i==first?'next':'');
+$('s_lamps').innerHTML=h||lampH(d.derailed?'DERAILED':'NO STOP',d.derailed?'red':'');
+$('s_ready').innerHTML=all?'READY':'';
+var ready=kind=='cars'?(d.coupler=='auto'?'Ready: ease her on and the couplers will lock.':'Ready: ease her on to buffer up, then couple by hand.'):kind=='station'?'Standing at the board.':'Ready: slow enough, and the brake will hold her short of the end.';
+$('s_fault').innerHTML=d.derailed?'<span class="bad">She is off the rails.</span>':all?'<span class="ok">'+ready+'</span>':esc(d.fault||'');
+h='';
+if(kind=='cars'){var hb=Number(d.their_handbrakes)||0;
+h=cell('COUPLER',d.coupler=='auto'?'AUTOMATIC':'BY HAND',d.coupler=='auto'?'ok':'amb','odd')+cell('THEIR BRAKES',hb?hb+' <small>ON</small>':'OFF',hb?'':'amb','even');}
+$('s_cars').innerHTML=h;
+// how she is set
+var th=Number(d.throttle)||0;
+$('s_rev').innerHTML='<span class="big'+(d.reverser>0?' lit':'')+'">F</span><span class="big'+(d.reverser>0?'':' amber')+'">R</span> <span class="k">'+(th?'NOTCH '+th:'SHUT')+'</span>';
+$('s_brake').innerHTML='<span class="k">BRAKE</span> <span class="big'+(d.braking?' red':'')+'" style="margin:0 0 0 4px">'+(d.braking?'ON':'OFF')+'</span>';
+// the same keys as DRIVE
+var cs=d.controls||[],names={all:'ALL TO HAND',driver:'DRIVER\'S STAND',fire:'FIREBOX DOOR',fireman:'FIREMAN\'S SIDE'},any=false;
+$('s_st').innerHTML=typeof d.stand=='string'&&cs.length?(names[d.stand]||esc(d.stand).toUpperCase()):'';
+h='';for(i=0;i<cs.length;i++){var key=keyOf(cs[i]),cls=cs[i]=='Brake'?'stop'+(d.braking?' on':(d.brake_now||noHold)?' now':''):(cs[i]=='Sand the rails'&&d.sanding)?'on':'';if(key)any=true;
+h+='<button id="sb'+i+'" class="'+cls+'" onclick="ctl('+i+')" title="'+esc(cs[i])+'">'+(key?'<u>'+key+'</u>':'')+esc(cs[i])+'</button>';}
+$('sctl').innerHTML=h||'<div class="watch">Watching only - the controls are at the driver\'s stand</div>';
+$('skhelp').innerHTML=any?'Keys work while this window has the focus. W S or up down: regulator. Space: brake.':'';
+// what there is to stop at
+var room=Math.max(2,Math.floor(($('s_targets').clientHeight-8)/32)),show=[],tag={cars:'CARS',station:'BOARD',end:'END'};
+for(i=0;i<ts.length;i++)show.push(i);
+var more=show.length-room;if(more>0){show=show.slice(0,room-1);if(cur>=room-1){show[room-2]=cur;}}
+h='';for(i=0;i<show.length;i++){var t=ts[show[i]];h+='<div class="tg'+(show[i]==cur?' on':'')+'" onclick="pick('+show[i]+')" title="'+esc(tname(t))+'"><span class="tk">'+(tag[t.kind]||'')+'</span><span class="tn">'+esc(String(t.name||'')).toUpperCase()+'</span><span class="ta">'+num(t.at)+'</span></div>';}
+if(more>0)h+='<div class="tg more"><span class="tn">'+(more+1)+' more beyond</span></div>';
+$('s_targets').innerHTML=h||'<div class="dim" style="padding:4px 2px;line-height:16px">'+(d.derailed?'She is off the rails.':esc(d.fault||'Nothing to stop at.'))+'</div>';
+strip(d,T,tiles,st,moving,over,noHold);
+}
+function strip(d,T,tiles,st,moving,over,noHold){
+var box=$('stripbox'),cv=$('strip'),W=box.clientWidth,H=box.clientHeight,i,v;
+if(W<50||H<50)return;
+if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;}
+var g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+g.lineJoin='miter';g.lineCap='butt';g.textBaseline='alphabetic';
+if(d.derailed){$('s_scale').innerHTML='';g.fillStyle=C.red;g.textAlign='center';g.font='bold 30px '+FONT;g.fillText('DERAILED',W/2,H/2);
+g.font='11px '+FONT;g.fillStyle=C.amber;g.fillText('Nothing ahead is read.',W/2,H/2+24);
+g.strokeStyle=C.red;g.lineWidth=3;g.strokeRect(14,H/2-44,W-28,84);return;}
+var ts=d.targets||[],need=T?tiles:10,sc=[5,10,20,40],scale=40;
+if(T&&moving&&st>0)need=Math.max(need,Math.min(st,tiles*2+2));
+for(i=0;i<sc.length;i++)if(need<=sc[i]){scale=sc[i];break;}
+$('s_scale').innerHTML=scale+' tiles';
+var pt=50,pb=62,cx=66,lx=cx+30,S=(H-pt-pb)/scale,y0=H-pb,kind=T?T.kind:'';
+function Y(n){return y0-n*S;}
+function fit(text,max){text=String(text);while(text.length>3&&g.measureText(text).width>max)text=text.slice(0,-3)+'..';return text;}
+function tagAt(text,x,y,col,bold){g.font=(bold?'bold ':'')+'11px '+FONT;text=fit(text,W-x-8);var w=g.measureText(text).width+6;
+g.fillStyle='rgba(3,7,10,0.86)';g.fillRect(x-3,y-10,w,13);g.fillStyle=col;g.textAlign='left';g.fillText(text,x,y);}
+// the tiles up the strip
+var step=scale<=5?1:scale<=10?2:scale<=20?5:10;
+g.font='10px '+FONT;g.textAlign='right';g.lineWidth=1;
+for(v=0;v<=scale;v+=step){var gy=Math.round(Y(v))+0.5;g.strokeStyle=C.grid;g.beginPath();g.moveTo(34,gy);g.lineTo(W-6,gy);g.stroke();g.fillStyle=C.dim;g.fillText(String(v),28,gy+3);}
+g.strokeStyle=C.ring;g.beginPath();g.moveTo(33.5,14);g.lineTo(33.5,H-10);g.stroke();
+// the rails: on past a board, no further than cars or the end of the track
+var yt=T?Y(tiles):0,ytop=T&&kind!='station'?yt:14,ybot=H-20;
+g.fillStyle=C.bed;g.fillRect(cx-11,ytop,22,ybot-ytop);
+if(S>=7){g.strokeStyle=C.ring;g.lineWidth=2;for(v=-1;v<=scale+6;v++){var sy=Math.round(Y(v+0.5));if(sy<ytop+2||sy>ybot-2)continue;g.beginPath();g.moveTo(cx-11,sy);g.lineTo(cx+11,sy);g.stroke();}}
+g.strokeStyle=C.mid;g.lineWidth=2;g.beginPath();g.moveTo(cx-6,ytop);g.lineTo(cx-6,ybot);g.moveTo(cx+6,ytop);g.lineTo(cx+6,ybot);g.stroke();
+// the other places to stop at
+for(i=0;i<ts.length;i++){if(ts[i]===T||ts[i].at>scale)continue;var oy=Math.round(Y(ts[i].at))+0.5;
+if(T&&Math.abs(oy-yt)<16)continue;
+g.strokeStyle=C.dim;g.lineWidth=1;if(g.setLineDash)g.setLineDash([3,3]);g.beginPath();g.moveTo(cx-18,oy);g.lineTo(cx+22,oy);g.stroke();if(g.setLineDash)g.setLineDash([]);
+tagAt(sname(ts[i])+' '+num(ts[i].at),lx,oy+4,C.dim);}
+// what the brake needs, drawn up from the train
+var stopC=noHold||over?C.red:C.hot,by=null;
+if(moving&&(noHold||st>0)){var sn=noHold?scale+1:st,off=sn>scale,ye=off?20:Y(sn);
+g.strokeStyle=stopC;g.globalAlpha=0.9;g.lineWidth=5;g.beginPath();g.moveTo(cx,y0);g.lineTo(cx,ye);g.stroke();g.globalAlpha=1;
+if(off){g.fillStyle=stopC;g.beginPath();g.moveTo(cx,10);g.lineTo(cx-8,22);g.lineTo(cx+8,22);g.closePath();g.fill();}
+else{g.lineWidth=3;g.beginPath();g.moveTo(cx-13,ye);g.lineTo(cx+13,ye);g.stroke();}
+by=off?26:ye+4;}
+// the stop itself
+if(T){var hot=C.amber;
+if(kind=='cars'){var ch=Math.max(18,Math.min(40,S-4)),cy=yt-3-ch,n;
+for(n=0;n<2;n++){if(cy<8)break;g.fillStyle=C.bg;g.strokeStyle=C.red;g.lineWidth=2;g.fillRect(cx-11,cy,22,ch);g.strokeRect(cx-11,cy,22,ch);
+g.beginPath();g.moveTo(cx-11,cy);g.lineTo(cx+11,cy+ch);g.moveTo(cx+11,cy);g.lineTo(cx-11,cy+ch);g.stroke();cy-=ch+4;}}
+else if(kind=='end'){g.strokeStyle=C.red;g.lineWidth=4;g.beginPath();g.moveTo(cx-14,yt-5);g.lineTo(cx+14,yt-5);g.stroke();
+g.lineWidth=2;g.beginPath();g.moveTo(cx-13,yt-5);g.lineTo(cx-13,yt-13);g.moveTo(cx+13,yt-5);g.lineTo(cx+13,yt-13);g.stroke();}
+else{g.fillStyle=C.bg;g.strokeStyle=C.hot;g.lineWidth=1.5;g.fillRect(cx+26,yt-22,16,11);g.strokeRect(cx+26,yt-22,16,11);g.beginPath();g.moveTo(cx+30,yt-16.5);g.lineTo(cx+38,yt-16.5);g.moveTo(cx+34,yt-11);g.lineTo(cx+34,yt);g.stroke();}
+g.strokeStyle=hot;g.lineWidth=3;g.beginPath();g.moveTo(cx-22,yt);g.lineTo(cx+22,yt);g.stroke();
+g.fillStyle=hot;g.beginPath();g.moveTo(cx-22,yt);g.lineTo(cx-30,yt-5);g.lineTo(cx-30,yt+5);g.closePath();g.fill();
+var ty=kind=='station'?yt+15:yt+4;
+tagAt(sname(T),lx,ty,hot,1);
+if(by!==null&&Math.abs(by-ty)<15)by=by>=ty&&by<y0-6?ty+15:ty-15;}
+else{tagAt('NO STOP',lx,pt+18,C.amber,1);tagAt('in sight',lx,pt+33,C.dim);}
+if(by!==null)tagAt(noHold?'WILL NOT HOLD':'BRAKE '+num(st,st<10?1:0)+(st>scale?' >':''),lx,by,stopC,1);
+// the train, her nose on the tile count
+var tw=9,tl=28;
+g.fillStyle=C.hot;g.beginPath();g.moveTo(cx,y0);g.lineTo(cx+tw,y0+tw+2);g.lineTo(cx+tw,y0+tw+tl);g.lineTo(cx-tw,y0+tw+tl);g.lineTo(cx-tw,y0+tw+2);g.closePath();g.fill();
+g.fillStyle=C.bg;g.fillRect(cx-tw+3,y0+tw+5,tw*2-6,4);
+g.font='10px '+FONT;g.textAlign='left';g.fillStyle=C.dim;g.fillText('TILES',6,12);
+g.textAlign='right';g.fillText(d.reverser>0?'RUNNING FORWARD':'RUNNING BACKWARD',W-8,H-7);
+}
+
+// ---- a ship or boat (kind hull): what the four pages share
+var TEL=['All stop','Slow ahead','Half ahead','Full ahead'],TELW=['ALL STOP','SLOW AHEAD','HALF AHEAD','FULL AHEAD'];
+var BRG={north:0,northeast:45,east:90,southeast:135,south:180,southwest:225,west:270,northwest:315};
+var BRGS={north:'N',northeast:'NE',east:'E',southeast:'SE',south:'S',southwest:'SW',west:'W',northwest:'NW'};
+var CARD=['north','east','south','west'];
+function up(t){return esc(String(t===null||t===undefined?'':t).toUpperCase());}
+function cap(t){t=String(t===null||t===undefined?'':t).replace(/^\s+/,'');return t.charAt(0).toUpperCase()+t.slice(1);}
+function known(v){return v!==null&&v!==undefined;}
+function hasCtl(name){var cs=(R.d&&R.d.controls)||[],i;for(i=0;i<cs.length;i++)if(cs[i]==name)return i;return -1;}
+function ord(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='hull'&&(R.page=='HELM'||R.page=='CHART')&&i>=0&&i<cs.length)go('control',cs[i]);}
+function tel(n){var i=hasCtl(TEL[n]);if(i>=0)ord(i);}
+function comeRound(h,by){var i,at=-1;for(i=0;i<4;i++)if(CARD[i]==h)at=i;return at<0?'':'Head '+CARD[(at+by+4)%4];}
+// the order a key gives at the helm now: its menu words, '' when there is none to give, null when the key is not the helm's
+function helmOrder(k){
+var d=R.d||{},t=Number(d.telegraph)||0,cs=d.controls||[],i;
+if(k==87||k==38)return t<3?TEL[t+1]:'';
+if(k==83||k==40)return t>0?TEL[t-1]:'';
+if(k==81||k==37)return comeRound(d.turning||d.heading,-1);
+if(k==69||k==39)return comeRound(d.turning||d.heading,1);
+if(k==65){for(i=0;i<cs.length;i++)if(/^(Drop|Weigh) anchor$/.test(cs[i]))return cs[i];return '';}
+return null;
+}
+function helmKeyOf(text){var ks=[[87,'W'],[83,'S'],[81,'Q'],[69,'E'],[65,'A']],i;for(i=0;i<ks.length;i++)if(helmOrder(ks[i][0])==text)return ks[i][1];return '';}
+function aheadH(a,none){
+if(!a)return '<div class="line dim"><span>'+none+'</span></div>';
+var n=Number(a.tiles)||0;
+return '<div class="ah"><div class="ahn'+(n<=3?' bad':'')+'">'+num(n)+'</div><div class="aht"><div class="k">'+(n==1?'TILE':'TILES')+' AHEAD</div><div class="ahw" title="'+esc(a.what)+'">'+up(a.what)+'</div></div></div>';
+}
+// what will not fit a list is counted in its last line
+function trimTo(box,word){
+var cut=0,e;
+while(box.scrollHeight>box.clientHeight+1&&box.children.length>1){box.removeChild(box.lastChild);cut++;}
+if(cut){e=document.createElement('div');e.className='line dim';e.innerHTML='<span>'+(cut+1)+' more '+word+'</span>';box.removeChild(box.lastChild);box.appendChild(e);
+while(box.scrollHeight>box.clientHeight+1&&box.children.length>1){box.removeChild(box.children[box.children.length-2]);cut++;e.innerHTML='<span>'+(cut+1)+' more '+word+'</span>';}}
+}
+
+// ---- HELM
+function rose(d){
+var cv=$('rose'),g=cv.getContext('2d'),W=cv.width,H=cv.height,cx=W/2,cy=H/2-2,r=76,i,p,q;
+function pt(deg,rad){var a=deg*Math.PI/180;return [cx+Math.sin(a)*rad,cy-Math.cos(a)*rad];}
+function seg(a,b){g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();}
+function head(deg,rad,size,inward){var a=deg*Math.PI/180,s=inward?-1:1,x=cx+Math.sin(a)*rad,y=cy-Math.cos(a)*rad,ux=Math.sin(a)*s,uy=-Math.cos(a)*s;
+g.beginPath();g.moveTo(x+ux*size,y+uy*size);g.lineTo(x-uy*size*0.6,y+ux*size*0.6);g.lineTo(x+uy*size*0.6,y-ux*size*0.6);g.closePath();g.fill();}
+g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);g.lineCap='butt';g.lineJoin='miter';if(g.setLineDash)g.setLineDash([]);
+g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke();
+g.strokeStyle=C.grid;g.beginPath();g.arc(cx,cy,r*0.55,0,Math.PI*2);g.stroke();
+for(i=0;i<360;i+=15){var major=i%90==0,half=i%45==0;g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;seg(pt(i,r),pt(i,r-(major?10:half?7:4)));}
+g.font='bold 12px '+FONT;g.textAlign='center';g.textBaseline='middle';
+var ls=['N','E','S','W'];for(i=0;i<4;i++){p=pt(i*90,r+12);g.fillStyle=i==0?C.hot:C.dim;g.fillText(ls[i],p[0],p[1]+1);}
+g.textBaseline='alphabetic';
+var hd=BRG[d.heading],tn=d.turning?BRG[d.turning]:undefined,wf=d.wind_from?BRG[d.wind_from]:undefined,blows=wf!==undefined&&Number(d.wind)>0;
+// the heading she is coming round to
+if(tn!==undefined&&hd!==undefined&&tn!=hd){var way=((tn-hd+540)%360)-180,a0=(hd-90)*Math.PI/180,a1=(tn-90)*Math.PI/180;
+g.strokeStyle=C.amber;g.lineWidth=2;if(g.setLineDash)g.setLineDash([4,4]);g.beginPath();g.arc(cx,cy,r*0.55,a0,a1,way<0);g.stroke();seg(pt(tn,r*0.55),pt(tn,r-12));if(g.setLineDash)g.setLineDash([]);
+g.fillStyle=C.amber;head(tn,r-3,9,true);}
+// her heading
+if(hd!==undefined){g.strokeStyle=C.hot;g.lineWidth=1;if(g.setLineDash)g.setLineDash([2,4]);seg(pt(hd,34),pt(hd,r-12));if(g.setLineDash)g.setLineDash([]);
+g.fillStyle=C.hot;head(hd,r-11,7,false);}
+// the wind, blowing in from where it comes
+if(blows){g.strokeStyle=C.fg;g.lineWidth=3;p=pt(wf,r+2);q=pt(wf,r*0.55+11);
+var off=(hd!==undefined&&(wf==hd||wf==tn))?7:0,ox=Math.cos(wf*Math.PI/180)*off,oy=Math.sin(wf*Math.PI/180)*off;
+g.save();g.translate(ox,oy);seg(p,q);g.fillStyle=C.fg;head(wf,r*0.55+12,9,true);
+g.restore();}
+// the ship
+g.save();g.translate(cx,cy);g.rotate((hd||0)*Math.PI/180);g.fillStyle=hd===undefined?C.dim:C.hot;
+g.beginPath();g.moveTo(0,-30);g.quadraticCurveTo(10,-18,10,-4);g.lineTo(9,24);g.quadraticCurveTo(0,29,-9,24);g.lineTo(-10,-4);g.quadraticCurveTo(-10,-18,0,-30);g.closePath();g.fill();
+g.fillStyle=C.bg;g.fillRect(-5,10,10,3);g.beginPath();g.arc(0,-6,2.5,0,Math.PI*2);g.fill();g.restore();
+// the legends
+g.font='10px '+FONT;g.textAlign='left';g.fillStyle=blows?C.fg:C.dim;g.fillText(blows?'WIND':'NO WIND',2,H-3);
+if(tn!==undefined&&tn!=hd){g.textAlign='right';g.fillStyle=C.amber;g.fillText('COMING TO '+String(d.turning).toUpperCase(),W-2,H-3);}
+}
+function helm(d){
+var i,h='',t=Number(d.telegraph)||0,best=Number(d.best)||0,cs=d.controls||[];
+// the telegraph, full ahead at the top
+for(i=3;i>=0;i--){var can=hasCtl(TEL[i])>=0,lit=i==t,no=i>best,key=helmKeyOf(TEL[i]);
+h+='<div id="ht'+i+'" class="tl'+(i==0?' zero last':'')+(lit?' lit':no?' no':can?'':' off')+'"'+(can&&!lit?' onclick="tel('+i+')" title="'+esc(TEL[i])+'"':'')+'><span>'+TELW[i]+'</span><small>'+(lit?'ORDERED':no?'NOT TO BE HAD':key)+'</small></div>';}
+$('h_tel').innerHTML=h;
+$('h_best').innerHTML=best>0?'UP TO '+TELW[Math.min(3,best)]:'NO WAY TO BE HAD';
+$('h_lamps').innerHTML=lampH('ANCHOR DOWN',d.anchored?'amber':'')+lampH('RUNNING DARK',d.dark?'amber':'')+lampH('GRAPPLED',d.grappled?'red':'')+lampH('LOOKOUT',d.lookout?'green':'')+lampH('AT A BERTH',d.berth?'green':'');
+// her drives
+var ds=d.drives||[],box=$('h_drives'),room=box.clientHeight-12,used=26,shown=0,ready=0;
+for(i=0;i<ds.length;i++)if(ds[i].ready)ready++;
+$('h_dn').innerHTML=ds.length?ready+' OF '+ds.length+' READY':'';
+h='<div class="g">'+cell('THRUST',num(d.thrust),Number(d.thrust)>0?'':'dim','odd')+cell('MASS',num(d.mass),'','even')+'</div>';
+for(i=0;i<ds.length;i++){var D=ds[i],eng=known(D.fuel),need=eng?52:40;
+if(used+need>room-(i<ds.length-1?22:0))break;used+=need;shown++;
+h+='<div class="dv"><div class="gr"><span class="dn" title="'+esc(D.name)+'">'+up(D.name)+'</span><span class="'+(D.ready?'ok':'bad')+'">'+(D.ready?'READY':'NOT READY')+'</span></div>';
+h+='<div class="gr"><span class="k">'+up(D.kind)+(eng?' &middot; FUEL <span class="'+(D.fuel<0.15?'bad':'')+'">'+pct(D.fuel)+' %</span>':'')+'</span><span class="k">PUSH <span class="v'+(D.ready?'':' dim')+'">'+num(D.push)+'</span></span></div>';
+if(eng)h+='<div class="bar thin"><i style="width:'+pct(D.fuel)+'%;background:'+(D.fuel<0.15?C.red:C.fg)+'"></i><b style="left:15%"></b></div>';
+h+='</div>';}
+if(shown<ds.length)h+='<div class="dv dim">'+(ds.length-shown)+' more not shown</div>';
+if(!ds.length)h+='<div class="dv dim">No sail, oar or engine is rigged.</div>';
+box.innerHTML=h;
+// the rose, the wind and her point of sail
+rose(d);
+$('h_hd').innerHTML=up(d.heading)+(d.turning&&d.turning!=d.heading?' &rarr; '+up(d.turning):'');
+var blows=d.wind_from&&Number(d.wind)>0;
+h=cell('WIND',d.wind_word?up(d.wind_word):'<small>- -</small>','','wide');
+h+=cell('FROM',blows?up(d.wind_from)+' <small>FORCE '+num(d.wind)+'</small>':'<small>- -</small>','','wide');
+h+=cell('SAILS',d.sail_point?up(d.sail_point):'<small>NONE RIGGED</small>',/^beating/.test(String(d.sail_point))?'amb':'','wide');
+$('h_wind').innerHTML=h;
+// what lies on her course
+$('h_lk').innerHTML=d.lookout?'LOOKOUT POSTED':'NO LOOKOUT';
+$('h_ahead').innerHTML=aheadH(d.ahead,'Nothing called on her course.');
+// what the helm has to say
+var ws=[];
+if(d.away)ws.push([d.away,C.red]);
+if(d.refusal)ws.push(['Refused: '+d.refusal,C.amber]);
+if(d.grappled)ws.push(['She is grappled.',C.amber]);
+if(best<=0&&!d.away)ws.push(['Nothing is ready to drive her.',C.amber]);
+if(d.berth)ws.push(['At a berth: '+d.berth,C.green]);
+h='';for(i=0;i<ws.length&&i<4;i++)h+='<div class="w wr" style="color:'+ws[i][1]+';border-left-color:'+ws[i][1]+'" title="'+esc(ws[i][0])+'">'+esc(ws[i][0])+'</div>';
+$('h_wn').innerHTML=ws.length?String(ws.length):'';
+$('h_warns').innerHTML=h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>';
+// a key for every order of the tiller
+h='';var any=false,hdg=d.turning||d.heading;
+for(i=0;i<cs.length;i++){var k2=helmKeyOf(cs[i]),on=cs[i]==TEL[t]||cs[i]=='Head '+hdg,anc=/anchor/.test(cs[i]);if(k2)any=true;
+h+='<button id="hb'+i+'" class="'+(on?'on':anc?'stop':'')+'"'+(cs[i].length>20?' style="width:calc(100% - 4px)"':'')+' onclick="ord('+i+')" title="'+esc(cs[i])+'">'+(k2?'<u>'+k2+'</u>':'')+esc(cs[i])+'</button>';}
+$('h_os').innerHTML=cs.length?'AT THE TILLER':'';
+$('hctl').innerHTML=h||'<div class="watch">No order can be given from here just now.</div>';
+$('hkhelp').innerHTML=any?'Keys work while this window has the focus. W S or up down: the telegraph, a step at a time. Q E or left right: bring her round to port or starboard. A: the anchor.':'';
+}
+
+// ---- HULL
+function bayShort(nm){nm=String(nm||'');if(/^forward/.test(nm))return 'FORWARD';if(/^after/.test(nm))return 'AFTER';var m=/^compartment (\d+)/.exec(nm);return m?'NO. '+m[1]:nm.toUpperCase();}
+function bayDraw(d){
+var box=$('u_baybox'),cv=$('bays'),W=box.clientWidth,H=box.clientHeight,i;
+if(W<50||H<50)return;
+if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;}
+var g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+g.lineJoin='round';g.lineCap='butt';g.textBaseline='alphabetic';if(g.setLineDash)g.setLineDash([]);
+var bs=d.bays||[],one=!bs.length,read=known(d.capacity);
+if(one)bs=[{name:'',water:d.water,fill:d.fill,flooded:false}];
+var n=bs.length,L=36,Rr=W-40,top=34,bot=H-48,stem=64,x0=L+stem*0.62,x1=Rr-12,bw=(x1-x0)/n,dh=bot-top;
+function fit(text,max){text=String(text);while(text.length>3&&g.measureText(text).width>max)text=text.slice(0,-3)+'..';return text;}
+function shape(){g.beginPath();g.moveTo(L,top);g.quadraticCurveTo(L+stem*0.3,bot,L+stem,bot);g.lineTo(Rr-26,bot);g.quadraticCurveTo(Rr-2,bot,Rr,top+dh*0.35);g.lineTo(Rr,top);g.closePath();}
+// the sea she sits in
+var sea=Math.round(top+dh*0.4)+0.5;g.strokeStyle=C.ring;g.lineWidth=1;if(g.setLineDash)g.setLineDash([7,5]);g.beginPath();g.moveTo(0,sea);g.lineTo(W,sea);g.stroke();if(g.setLineDash)g.setLineDash([]);
+shape();g.fillStyle='#050d12';g.fill();
+// the water standing in each
+g.save();shape();g.clip();
+for(i=0;i<n;i++){var xa=i==0?L:x0+i*bw,xb=i==n-1?Rr:x0+(i+1)*bw,f=Math.max(0,Math.min(1,Number(bs[i].fill)||0)),wy=bot-dh*f;
+if(f>0){g.fillStyle=bs[i].flooded?'#7a2c24':'#1d5a66';g.fillRect(xa,wy,xb-xa,bot-wy);g.fillStyle=bs[i].flooded?C.red:C.fg;g.fillRect(xa,wy,xb-xa,2);}}
+g.strokeStyle=C.fg;g.lineWidth=2;for(i=1;i<n;i++){g.beginPath();g.moveTo(Math.round(x0+i*bw),top);g.lineTo(Math.round(x0+i*bw),bot);g.stroke();}
+g.restore();
+shape();g.strokeStyle=C.fg;g.lineWidth=2;g.stroke();
+g.strokeStyle=C.hot;g.lineWidth=3;g.beginPath();g.moveTo(L-4,top);g.lineTo(Rr+3,top);g.stroke();
+// what each holds
+g.textAlign='center';
+for(i=0;i<n;i++){var ca=i==0?L+stem*0.5:x0+i*bw,cb=i==n-1?Rr-8:x0+(i+1)*bw,mx=(ca+cb)/2,room=cb-ca-8,B=bs[i],col=B.flooded?C.red:C.dim;
+if(read){g.font='bold '+(room<54?13:18)+'px '+FONT;g.fillStyle=C.hot;g.fillText(pct(B.fill)+'%',mx,top+dh*0.5+6);}
+g.font='11px '+FONT;g.fillStyle=B.flooded?C.red:C.fg;
+g.fillText(fit(one?(read?'ONE OPEN HULL':'NO BILGE TO READ'):bayShort(B.name),room),mx,bot+17);
+g.font=(B.flooded?'bold ':'')+'10px '+FONT;g.fillStyle=col;
+if(read)g.fillText(fit(B.flooded?'FLOODED':num(B.water,Number(B.water)%1?1:0)+(room<76?'':' in her'),room),mx,bot+31);}
+g.font='10px '+FONT;g.fillStyle=C.dim;g.textAlign='left';g.fillText('BOW',L-4,top-12);g.textAlign='right';g.fillText('STERN',Rr+3,top-12);
+g.textAlign='right';g.fillStyle=C.ring;g.fillText('SEA',W-4,sea-4);
+}
+function hullPage(d){
+var read=known(d.capacity),water=Number(d.water)||0,capy=Number(d.capacity)||0,aw=Number(d.awash_at)||0,h='',i,holes=Number(d.holes)||0;
+var over=read&&aw>0&&water>=aw,bs=d.bays||[],wet=0;
+for(i=0;i<bs.length;i++)if(bs[i].flooded)wet++;
+// the worst of her state
+var a=$('u_alert'),ac='green',al='AFLOAT',ar=String(d['class']||'');
+if(d.sinking){ac='red';al='SINKING';ar='going down';}
+else if(d.dived){ac='lit';al='DIVED';ar='under the surface';}
+else if(d.disabled){ac='red';al='DISABLED';ar='out of action';}
+else if(d.grounded){ac='amber';al='AGROUND';ar='on the bottom';}
+else if(over){ac='red';al='AWASH';ar='bail or pump her';}
+else if(wet){ac='red';al='FLOODING';ar=wet+' flooded';}
+else if(holes>0){ac='amber';al='HOLED';ar=holes+(holes==1?' hole open':' holes open');}
+a.className='band '+ac;a.innerHTML='<b>'+al+'</b><span>'+esc(ar)+'</span>';
+// the bilge against what she holds
+$('u_depth').innerHTML=read?up(d.depth):'';
+if(!read)h='<div class="txt dim" style="padding:2px">A craft this small keeps no bilge to read.</div>';
+else{var share=capy>0?Math.max(0,Math.min(1,water/capy)):0,mark=capy>0?Math.max(0,Math.min(1,aw/capy)):0,left=aw-water;
+h='<div id="u_tank"><i style="height:'+(share*100)+'%;background:'+(over?C.red:C.fg)+'"></i>'+(mark>0&&mark<1?'<b style="bottom:'+(mark*100)+'%"></b><u style="bottom:'+(mark*100)+'%'+(share>mark+0.1?';color:#04090c':'')+'">AWASH</u>':'')+'</div>';
+h+='<div id="u_figs">'+cell('WATER',num(water,water%1?1:0)+' <small>/ '+num(capy)+'</small>',over?'bad':'','wide')+cell('FULL',pct(d.fill)+' <small>%</small>',over?'bad':'','wide')+cell('AWASH AT',num(aw),'','wide')+cell(left>0?'ROOM LEFT':'OVER BY',num(Math.abs(left),Math.abs(left)%1?1:0),left>0?(left<aw*0.25?'amb':'ok'):'bad','wide')+'</div>';}
+$('u_bilge').innerHTML=h;
+// her planking
+var seam=String(d.seams||''),sc=seam=='open'?'bad':seam=='working loose'?'amb':(seam=='tight'||seam=='sound')?'ok':'',seep=Number(d.seep)||0,foul=d.fouling;
+h=cell('HOLES',read?num(holes):'<small>- -</small>',holes>0?'bad':'','odd')+cell('PATCHES',read?num(d.patches):'<small>- -</small>','','even');
+h+=cell('SEAMS',seam?up(seam):'<small>- -</small>',sc,'wide');
+h+=cell('SEEP',read?(seep>0?num(seep,1)+' <small>a minute</small>':'<small>NONE</small>'):'<small>- -</small>','','wide');
+h+=cell('FOULING',foul?up(foul):'<small>'+(read?'CLEAN':'- -')+'</small>',foul=='foul'?'bad':foul?'amb':'','wide');
+h+=cell('PUMPS',read?(Number(d.pumps)>0?num(d.pumps):'<small>NONE</small>'):'<small>- -</small>','','wide');
+$('u_dmg').innerHTML=h;
+$('u_anchor').innerHTML=d.anchor?esc(cap(d.anchor)):'<span class="dim">Nothing is read of her anchor.</span>';
+// her compartments, bow to stern
+$('u_bn').innerHTML=bs.length?bs.length+' &middot; BOW TO THE LEFT':'NOT DIVIDED';
+bayDraw(d);
+// her build
+h=cell('CLASS',up(d['class']||'-'),'','wide')+cell('HULL',num(d.tiles)+' <small>tiles</small>','','wide')+cell('UPPER DECK',Number(d.upper)>0?num(d.upper)+' <small>tiles</small>':'<small>NONE</small>','','wide')+cell('HOLD',Number(d.hold)>0?num(d.hold)+' <small>tiles</small>':'<small>NONE</small>','','wide');
+$('u_fig').innerHTML=h;
+var arm=cap(d.armour);$('u_arm').innerHTML=arm?esc(arm):'She carries no belt armour.';
+// the notes of her ledger
+var ns=d.notes||[],nb=$('u_notes');h='';
+for(i=0;i<ns.length;i++)h+='<div class="note">'+esc(cap(ns[i]))+'</div>';
+$('u_nn').innerHTML=ns.length?String(ns.length):'';
+nb.innerHTML=h||'<div class="line dim"><span>Nothing more is written of her.</span></div>';
+trimTo(nb,'in her ledger');
+}
+
+// ---- WATCH
+function watch(d){
+var cr=d.crew||[],i,c,h='',box=$('w_crew'),per=Math.max(3,Math.floor((box.clientHeight-6)/34)),cols=cr.length>per?2:1,room=per*cols,more=cr.length-room,unfit=0,st={},order=[];
+for(i=0;i<cr.length;i++){if(!cr[i].fit)unfit++;var s=String(cr[i].station||'');if(!st.hasOwnProperty(s)){st[s]=0;order.push(s);}st[s]++;}
+$('w_n').innerHTML=cr.length?cr.length+(unfit?' &middot; '+unfit+' UNFIT':' &middot; ALL FIT'):'';
+var show=more>0?room-1:cr.length;
+for(c=0;c<cols;c++){h+='<div class="wcol'+(c==cols-1?' last':'')+'">';
+for(i=c*per;i<Math.min(show,(c+1)*per);i++){var m=cr[i],post=/helm|lookout/.test(String(m.station));
+h+='<div class="cw'+(m.fit?'':' unfit')+(post&&m.fit?' key':'')+'" title="'+esc(m.name)+', '+esc(m.station)+'"><span class="cn">'+(i+1)+'</span><span class="cm">'+esc(m.name)+'</span><span class="cs">'+up(m.station)+'</span>'+(m.fit?'':'<span class="cu">UNFIT</span>')+'</div>';}
+if(c==cols-1&&more>0)h+='<div class="cw unfit"><span class="cn"></span><span class="cm">'+(more+1)+' more aboard</span></div>';
+h+='</div>';}
+box.innerHTML=cr.length?h:'<div class="dim" style="padding:4px 2px">Nobody is counted aboard her.</div>';
+// the lookout and what is called
+var keeps=!!d.keeps_lookout;
+$('w_lamps').innerHTML=lampH('POSTED',d.lookout?'green':'')+lampH('BOW EMPTY',keeps&&!d.lookout?'amber':'')+lampH('NONE KEPT',keeps?'':'lit');
+$('w_who').innerHTML=d.lookout?'<span class="v">'+esc(d.lookout)+'</span> keeps the lookout in her bow.':keeps?'<span class="amb">Nobody stands in her bow to call what lies ahead.</span>':'<span class="dim">A craft this small keeps no lookout.</span>';
+$('w_ahead').innerHTML=aheadH(d.ahead,d.lookout?'Clear water is called ahead.':'Nothing is called without a lookout.');
+h='';for(i=0;i<order.length&&i<6;i++)h+='<div class="line"><span>'+up(order[i])+'</span><span class="v">'+st[order[i]]+'</span></div>';
+if(order.length>6)h+='<div class="line dim"><span>'+(order.length-6)+' more stations</span></div>';
+$('w_st').innerHTML=h||'<div class="line dim"><span>No hands at any station.</span></div>';
+var duty=String(d.duties||'').replace(/^\s*The ship's work:\s*/i,'');
+$('w_duty').innerHTML=duty?esc(cap(duty)):'<span class="dim">No work of the ship is read.</span>';
+}
+
+// ---- CHART
+function sym(g,kind,x,y,deg,col,own){
+g.save();g.translate(x,y);g.lineWidth=1.5;g.strokeStyle=col;g.fillStyle=col;g.lineJoin='miter';
+if(kind=='unknown'){g.beginPath();g.moveTo(0,-8);g.lineTo(8,0);g.lineTo(0,8);g.lineTo(-8,0);g.closePath();g.fillStyle=C.bg;g.fill();g.stroke();g.fillStyle=col;g.font='bold 10px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('?',0,1);}
+else if(kind=='harbour'){g.fillStyle=C.bg;g.fillRect(-6,-6,12,12);g.strokeRect(-6,-6,12,12);g.fillStyle=col;g.fillRect(-2.5,-2.5,5,5);}
+else{g.rotate((deg||0)*Math.PI/180);
+if(kind=='aircraft'){g.lineWidth=2;g.beginPath();g.moveTo(0,-9);g.lineTo(0,8);g.moveTo(-9,-2);g.lineTo(9,-2);g.moveTo(-4,7);g.lineTo(4,7);g.stroke();}
+else if(kind=='boat'){g.beginPath();g.moveTo(0,-7);g.lineTo(5,5);g.lineTo(-5,5);g.closePath();g.fill();}
+else{var s=own?1.5:1;g.beginPath();g.moveTo(0,-10*s);g.lineTo(5*s,-3*s);g.lineTo(5*s,8*s);g.lineTo(-5*s,8*s);g.lineTo(-5*s,-3*s);g.closePath();if(own)g.fill();else{g.fillStyle=C.bg;g.fill();g.stroke();}}}
+g.restore();
+}
+function conCol(m){return m.kind=='unknown'?C.amber:m.kind=='aircraft'?C.hot:m.dark?C.stub:C.fg;}
+function chart(d){
+var i,h='',cs=d.contacts||[],hs=d.harbours||[],ct=cs.slice(0),ht=hs.slice(0),byTiles=function(a,b){return (Number(a.tiles)||0)-(Number(b.tiles)||0);};
+ct.sort(byTiles);ht.sort(byTiles);
+$('c_sq').innerHTML=d.square?'SQUARE '+up(d.square):'';
+if(!d.afloat)h='<div class="txt dim" style="width:100%">No sea chart is kept of these waters.</div>';
+else{h=cell('AT',num(d.x)+', '+num(d.y),'','wide')+cell('HEADING',up(d.heading),'','wide');
+h+=cell('LOOKOUT SEES',num(d.sees)+' <small>tiles</small>',d.murk?'amb':'','wide');
+if(d.murk)h+='<div class="c wide"><span class="k">MURK</span><span class="v amb ev">'+up(d.murk)+'</span></div>';
+if(d.berth)h+='<div class="c wide"><span class="k">BERTH</span><span class="v ok ev" title="'+esc(d.berth)+'">'+up(d.berth)+'</span></div>';
+if(d.dark)h+=cell('LIGHTS','DOUSED','amb','wide');}
+$('c_pos').innerHTML=h;
+var os=d.controls||[];h='';
+for(i=0;i<os.length;i++)h+='<button id="cb_h'+i+'" onclick="ord('+i+')" title="'+esc(os[i])+'">'+(os[i]=='Make for a berth'?'<u>B</u>':'')+esc(os[i])+'</button>';
+$('cctl').innerHTML=h||'<div class="watch">No order to give from the chart.</div>';
+var cb=$('c_con'),hb=$('c_har');
+h='';for(i=0;i<ct.length;i++){var m=ct[i],what=m.kind=='ship'?String(m.state||''):m.kind=='unknown'?'':String(m.kind)+(m.state?', '+m.state:'');
+h+='<div class="it" style="color:'+conCol(m)+'" title="'+esc(m.name)+(what?', '+esc(what):'')+(m.heading?', heading '+esc(m.heading):'')+', '+esc(m.bearing)+'"><span class="n">'+num(m.tiles)+'</span><span class="t">'+up(m.name)+(what?'<small>'+up(what)+'</small>':'')+'</span><span class="b">'+(BRGS[m.bearing]||up(m.bearing))+'</span></div>';}
+cb.innerHTML=h||'<div class="it dim"><span class="t">'+(d.afloat?'Nothing in sight.':'-')+'</span></div>';trimTo(cb,'in sight');
+h='';for(i=0;i<ht.length;i++){var q=ht[i],fr=Number(q.freight)||0;
+h+='<div class="it" style="color:'+(q.takes?C.green:C.red)+'" title="'+esc(q.name)+(q.takes?', would take her':', '+esc(q.why||'would not take her'))+', '+esc(q.bearing)+'"><span class="n">'+num(q.tiles)+'</span><span class="t">'+up(q.name)+(fr?'<small>'+fr+' FREIGHT</small>':'')+'</span><span class="b">'+(BRGS[q.bearing]||up(q.bearing))+'</span></div>';}
+hb.innerHTML=h||'<div class="it dim"><span class="t">'+(d.afloat?'No harbour on this sea.':'-')+'</span></div>';trimTo(hb,'harbours');
+plot(d,ct,ht);
+}
+function plot(d,ct,ht){
+var box=$('c_box'),cv=$('plot'),W=box.clientWidth,H=box.clientHeight,i,v;
+if(W<50||H<50)return;
+if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;}
+var g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+g.lineJoin='miter';g.lineCap='butt';g.textBaseline='alphabetic';if(g.setLineDash)g.setLineDash([]);
+if(!d.afloat){g.fillStyle=C.dim;g.textAlign='center';g.font='13px '+FONT;g.fillText('NO SEA CHART OF THESE WATERS',W/2,H/2);return;}
+var sees=Math.max(0,Number(d.sees)||0),range=Math.max(10,Math.ceil((sees||30)*1.16/5)*5),cx=Math.round(W/2),cy=Math.round((H-22)/2)+2,S=(Math.min(W,H-22)/2-20)/range;
+var bx0=18,bx1=W-18,by0=28,by1=H-40;
+// the squares of the plot
+var step=range<=25?5:range<=60?10:range<=120?20:50;
+g.font='10px '+FONT;g.lineWidth=1;
+for(v=-Math.floor(W/2/S/step)*step;v*S<W/2;v+=step){var gx=Math.round(cx+v*S)+0.5;g.strokeStyle=v==0?C.ring:C.grid;g.beginPath();g.moveTo(gx,16);g.lineTo(gx,H-24);g.stroke();
+if(v!=0){g.fillStyle=C.dim;g.textAlign='center';g.fillText(String(Math.abs(v)),gx,11);}}
+for(v=-Math.floor((cy-16)/S/step)*step;cy-v*S>16;v+=step){var gy=Math.round(cy-v*S)+0.5;if(gy>H-24)continue;g.strokeStyle=v==0?C.ring:C.grid;g.beginPath();g.moveTo(22,gy);g.lineTo(W,gy);g.stroke();
+if(v!=0){g.fillStyle=C.dim;g.textAlign='left';g.fillText(String(Math.abs(v)),3,gy+3);}}
+g.font='bold 12px '+FONT;g.textAlign='center';g.fillStyle=C.hot;g.fillText('N',cx,12);
+g.fillStyle=C.dim;g.fillText('S',cx,H-28);g.textAlign='left';g.fillText('W',5,cy+4);g.textAlign='right';g.fillText('E',W-5,cy-5);
+// as far as her lookout sees: the game counts tiles squarely
+if(sees>0){var q=sees*S;g.strokeStyle=C.mid;g.lineWidth=1.5;if(g.setLineDash)g.setLineDash([7,5]);g.strokeRect(Math.round(cx-q)+0.5,Math.round(cy-q)+0.5,Math.round(q*2),Math.round(q*2));if(g.setLineDash)g.setLineDash([]);
+g.font='10px '+FONT;g.textAlign='left';g.fillStyle=C.bg;g.fillRect(cx-q+6,cy-q-6,g.measureText('LOOKOUT '+num(sees)).width+8,12);g.fillStyle=C.mid;g.fillText('LOOKOUT '+num(sees),cx-q+10,cy-q+4);}
+// labels keep clear of one another and of the marks
+var taken=[];
+function label(text,x,y,col,bold){
+g.font=(bold?'bold ':'')+'11px '+FONT;var w=g.measureText(text).width+6,lx=x+12,k,m,hit;
+if(lx+w>W-4)lx=x-12-w;if(lx<4)lx=4;
+for(k=0;k<10;k++){hit=false;for(m=0;m<taken.length;m++)if(lx<taken[m][0]+taken[m][2]&&lx+w>taken[m][0]&&y-11<taken[m][1]+2&&y+2>taken[m][1]-11){hit=true;break;}if(!hit)break;y+=13;}
+taken.push([lx,y,w]);
+g.fillStyle='rgba(3,7,10,0.82)';g.fillRect(lx,y-10,w,13);g.fillStyle=col;g.textAlign='left';g.fillText(text,lx+3,y);
+}
+function clip(t,n){t=String(t||'').toUpperCase();return t.length>n?t.slice(0,n-2)+'..':t;}
+// where a mark lies; whatever is beyond the plot is pinned to its edge
+function place(m){var vx=(Number(m.dx)||0)*S,vy=-(Number(m.dy)||0)*S,t=1;
+if(vx>0&&cx+vx>bx1)t=Math.min(t,(bx1-cx)/vx);if(vx<0&&cx+vx<bx0)t=Math.min(t,(bx0-cx)/vx);
+if(vy>0&&cy+vy>by1)t=Math.min(t,(by1-cy)/vy);if(vy<0&&cy+vy<by0)t=Math.min(t,(by0-cy)/vy);
+return [cx+vx*t,cy+vy*t,t<1,vx,vy];}
+function pin(p,col){var l=Math.sqrt(p[3]*p[3]+p[4]*p[4])||1,ux=p[3]/l,uy=p[4]/l,x=p[0]+ux*10,y=p[1]+uy*10;
+g.fillStyle=col;g.beginPath();g.moveTo(x+ux*7,y+uy*7);g.lineTo(x-uy*4,y+ux*4);g.lineTo(x+uy*4,y-ux*4);g.closePath();g.fill();}
+var marks=[],p;
+for(i=0;i<ht.length;i++){p=place(ht[i]);marks.push([p,'harbour',0,ht[i].takes?C.green:C.red,clip(ht[i].name,22)+' '+num(ht[i].tiles),false]);}
+for(i=0;i<ct.length;i++){p=place(ct[i]);marks.push([p,ct[i].kind,BRG[ct[i].heading]||0,conCol(ct[i]),clip(ct[i].name,20)+' '+num(ct[i].tiles),ct[i].kind=='unknown']);}
+for(i=0;i<marks.length;i++){taken.push([marks[i][0][0]-9,marks[i][0][1],18]);taken.push([marks[i][0][0]-9,marks[i][0][1]+9,18]);}
+taken.push([cx-12,cy+14,24]);taken.push([cx-12,cy,24]);
+// her heading, out to where she sees
+var hd=BRG[d.heading];
+if(hd!==undefined){var ha=hd*Math.PI/180,hl=Math.max(40,(sees||range)*S);g.strokeStyle=C.dim;g.lineWidth=1;if(g.setLineDash)g.setLineDash([2,5]);g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.sin(ha)*hl,cy-Math.cos(ha)*hl);g.stroke();if(g.setLineDash)g.setLineDash([]);}
+for(i=0;i<marks.length;i++){var M=marks[i];if(M[0][2])pin(M[0],M[3]);sym(g,M[1],M[0][0],M[0][1],M[2],M[3]);}
+sym(g,'ship',cx,cy,hd||0,C.hot,true);
+for(i=0;i<marks.length;i++)label(marks[i][4],marks[i][0][0],marks[i][0][1]+4,marks[i][3],marks[i][5]);
+// the key to the marks
+g.fillStyle=C.bg;g.fillRect(0,H-22,W,22);g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();g.moveTo(0,H-22.5);g.lineTo(W,H-22.5);g.stroke();
+var ks=[['ship',C.fg,'SHIP'],['unknown',C.amber,'UNKNOWN'],['boat',C.fg,'BOAT'],['aircraft',C.hot,'AIRCRAFT'],['harbour',C.green,'TAKES HER'],['harbour',C.red,'REFUSES HER']],kx=14;
+for(i=0;i<ks.length;i++){g.save();g.translate(kx,H-11);g.scale(0.72,0.72);sym(g,ks[i][0],0,0,0,ks[i][1]);g.restore();
+g.font='10px '+FONT;g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle=C.dim;g.fillText(ks[i][2],kx+11,H-7);kx+=11+g.measureText(ks[i][2]).width+16;if(kx>W-70)break;}
+}
+// ---- the aircraft's pages: FLIGHT, ILS and AUTO
+var FKEYS=[[87,'throttle_up'],[38,'throttle_up'],[83,'throttle_down'],[40,'throttle_down'],[65,'left'],[37,'left'],[68,'right'],[39,'right'],[81,'climb'],[33,'climb'],[69,'descend'],[34,'descend']];
+function dirv(w){w=String(w||'').toUpperCase();return w=='NORTH'?[0,1]:w=='SOUTH'?[0,-1]:w=='EAST'?[1,0]:w=='WEST'?[-1,0]:null;}
+function clock(s){s=Math.max(0,Math.round(Number(s)||0));if(s>=6000)return '<small>OVER</small> 99 <small>min</small>';var m=Math.floor(s/60),r=s%60;return m+':'+(r<10?'0':'')+r+' <small>min</small>';}
+function fig(n){n=Number(n)||0;return num(n,n%1?1:0);}
+function key(id,label,k,act,on,cls){return '<button id="'+id+'" class="'+(cls||'')+(on?'':' dis')+'"'+(on?' onclick="'+act+'"':'')+'>'+(k?'<u>'+k+'</u>':'')+label+'</button>';}
+function watching(d){return d.pilot?'':'<div class="watch">WATCHING - only the pilot works the controls</div>';}
+function canvasIn(box,cv){
+var W=box.clientWidth,H=box.clientHeight;if(W<50||H<50)return null;
+if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;}
+var g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;if(g.setLineDash)g.setLineDash([]);
+g.fillStyle=C.bg;g.fillRect(0,0,W,H);g.lineJoin='miter';g.lineCap='butt';g.textBaseline='alphabetic';return g;
+}
+function dart(g,x,y,v,s,col){
+var fx=v[0],fy=-v[1],qx=-fy,qy=fx;
+g.fillStyle=col;g.strokeStyle=C.bg;g.lineWidth=2;g.beginPath();g.moveTo(x+fx*s*1.5,y+fy*s*1.5);g.lineTo(x-fx*s+qx*s,y-fy*s+qy*s);g.lineTo(x-fx*s*0.4,y-fy*s*0.4);g.lineTo(x-fx*s-qx*s,y-fy*s-qy*s);g.closePath();g.stroke();g.fill();
+}
+function warnsH(ws){
+var i,h='';
+for(i=0;i<ws.length;i++){var wc=colour(ws[i][1],'#ffc040');h+='<div class="w" style="color:'+wc+';border-left-color:'+wc+'" title="'+esc(ws[i][0])+'">'+esc(ws[i][0])+'</div>';}
+return h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>';
+}
+
+// ---- FLIGHT
+function fly(name){if(R.kind=='aircraft'&&R.page=='FLIGHT'&&R.d&&R.d.pilot)go('control',name);}
+function flight(d){
+var h='',i,up=!!d.airborne,heli=!!d.heli,p=!!d.pilot,gear=Number(d.gear)||0,top=Math.max(1,Number(d.top)||0,gear),stall=Number(d.stall)||0,land=Number(d.land)||0;
+var st=String(d.state||''),alt=Number(d.alt)||0,clr=Number(d.clear)||0,ter=d.terrain===undefined||d.terrain===null?null:Number(d.terrain);
+tape(d);
+$('f_clr').innerHTML=up?'CLEAR '+num(clr):'ON THE GROUND';
+h=cell('HEIGHT',num(alt),'','odd')+cell('TARGET',num(d.target),up&&Number(d.target)!=alt?'amb':'','even');
+h+=cell('GROUND',num(d.ground),'','odd')+cell('CLEAR',up?num(clr):'<small>- -</small>',up&&clr<=1?'bad':up&&clr<=2?'amb':'','even');
+h+=cell('AHEAD',ter===null?'<small>- -</small>':num(ter),ter!==null&&ter>=alt?'bad':'','odd')+cell('CEILING',num(d.ceiling),up&&alt>=Number(d.ceiling)?'amb':'','even');
+$('f_hts').innerHTML=h;
+// the state she flies in, and who flies her
+$('f_state').className='an '+(st=='HIGH'||st=='LOW'?'cyan':st=='TAKEOFF'?'amber':st=='TAXI'?'':'off');
+$('f_state').innerHTML='FLIGHT STATE<b>'+(esc(st)||'- -')+'</b>';
+$('f_auto').className='an r '+(d.auto?'green':'off');
+$('f_auto').innerHTML='AUTOPILOT<b>'+(d.auto?esc(d.auto):'OFF')+'</b>';
+// heading
+arose(d.heading);
+$('f_rwy').innerHTML='RUNWAY NUMBER '+esc(d.hdg_rwy||'- -');
+$('f_hw').innerHTML=esc(d.heading||'- -');
+$('f_hc').innerHTML=cell('AS A RUNWAY',esc(d.hdg_rwy||'- -'),'','wide')+cell('THRUST',d.reverse?'REVERSE':'FORWARD',d.reverse?'amb':'','wide');
+// throttle against the stall and the landing gears
+$('f_gear').innerHTML=gear?'GEAR '+gear+' OF '+top:'IDLE';
+var low=up&&gear<stall;h='';
+for(i=0;i<=top;i++)h+='<div class="nt'+(i==0?' zero':'')+(i==top?' last':'')+(i<stall?' fst':'')+(i>0&&i<=land?' fld':'')+(low?' low':'')+(i<=gear&&(i>0||gear==0)?' lit':'')+'">'+(i==0?'IDLE':i)+'</div>';
+$('f_notches').innerHTML=h;
+$('f_marks').innerHTML='<span class="bad">'+(stall>0?'STALLS UNDER '+stall:'')+'</span><span class="ok">LANDS AT '+land+' OR UNDER</span>';
+$('f_spd').innerHTML='<div class="ft"><span class="k">THROTTLE</span><b'+(low?' class="bad"':up&&gear>land?'':up?' class="ok"':'')+'>'+gear+' <small>OF '+top+(d.reverse?' REVERSE':'')+'</small></b></div><div class="ft r"><span class="k">GROUND SPEED</span><b>'+num(d.tps,1)+' <small>tiles/s</small></b></div>';
+// engine and fuel
+var tank=Number(d.tank)||0,fuel=Number(d.fuel)||0,share=tank>0?fuel/tank:0,en=d.endurance;
+$('f_eng').innerHTML=tank>0?pct(share)+' %':'';
+h=bar('FUEL',share,num(fuel,fuel<100&&fuel%1?1:0)+' <small>/ '+fig(tank)+' units</small>',[[0.2,0]],0.2);
+h+='<div class="fts" style="margin-top:0"><div class="ft"><span class="k">ENDURANCE</span><b'+(en!==null&&en!==undefined&&en<60?' class="bad"':'')+'>'+(en===null||en===undefined?'<small>'+(up?'ENGINE OFF':'ON THE GROUND')+'</small>':clock(en))+'</b></div>';
+h+='<div class="ft r"><span class="k">ENGINE</span><b class="'+(d.engine?'ok':up?'bad':'dim')+'">'+(d.engine?'RUNNING':'OFF')+'</b></div></div>';
+$('f_fuel').innerHTML=h;
+// every warning
+var ws=d.warn||[];$('f_wn').innerHTML=ws.length?String(ws.length):'';
+$('f_warns').innerHTML=warnsH(ws);
+// the pilot's keys
+h=key('fk_throttle_up','THROTTLE UP','W','fly(\'throttle_up\')',p,'wide');
+h+=key('fk_left','TURN LEFT','A','fly(\'left\')',p)+key('fk_right','TURN RIGHT','D','fly(\'right\')',p);
+h+=key('fk_throttle_down','THROTTLE DOWN','S','fly(\'throttle_down\')',p,'wide');
+h+=key('fk_climb',up||heli?'CLIMB':'TAKEOFF','Q','fly(\'climb\')',p,!up&&st=='TAKEOFF'?'on':'')+key('fk_descend','DESCEND','E','fly(\'descend\')',p);
+$('f_ctl').innerHTML=h;$('f_who').innerHTML=p?'PILOT':'WATCHING';$('f_note').innerHTML=watching(d);
+$('f_help').innerHTML=p?'Keys work while this window has the focus. W S or up down: throttle. A D or left right: turn. Q E or PageUp PageDown: '+(up||heli?'climb':'takeoff')+' and descend.':'';
+}
+function arose(word){
+var cv=$('f_rose'),g=cv.getContext('2d'),W=cv.width,cx=W/2,cy=W/2,r=36,v=dirv(word),i,names=[['N',0,1],['E',1,0],['S',0,-1],['W',-1,0]];
+g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,W);
+g.strokeStyle=C.ring;g.lineWidth=2;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke();
+g.font='11px '+FONT;g.textAlign='center';g.textBaseline='middle';
+for(i=0;i<8;i++){var a=i*Math.PI/4,m=i%2==0;g.strokeStyle=m?C.fg:C.dim;g.lineWidth=m?2:1;g.beginPath();g.moveTo(cx+Math.sin(a)*(r-1),cy-Math.cos(a)*(r-1));g.lineTo(cx+Math.sin(a)*(r-(m?7:4)),cy-Math.cos(a)*(r-(m?7:4)));g.stroke();}
+for(i=0;i<4;i++){var on=v&&v[0]==names[i][1]&&v[1]==names[i][2];g.fillStyle=on?C.amber:C.dim;g.font=(on?'bold ':'')+'11px '+FONT;g.fillText(names[i][0],cx+names[i][1]*(r+10),cy-names[i][2]*(r+10));}
+if(v)dart(g,cx,cy,v,13,C.hot);else{g.fillStyle=C.dim;g.fillText('?',cx,cy);}
+}
+function tape(d){
+var box=$('f_tapebox'),cv=$('f_tape'),g=canvasIn(box,cv);if(!g)return;
+var W=cv.width,H=cv.height,up=!!d.airborne,alt=Number(d.alt)||0,tgt=Number(d.target)||0,gnd=Number(d.ground)||0,ceil=Number(d.ceiling)||0,ter=d.terrain===undefined||d.terrain===null?null:Number(d.terrain),v;
+var top=Math.max(20,ceil,alt,tgt,ter||0),pt=22,pb=22,ax=40,x1=W-8,S=(H-pt-pb)/top,hw=58;
+function Y(n){return Math.round(H-pb-n*S)+0.5;}
+// over her ceiling
+if(ceil>0&&ceil<top){g.fillStyle='rgba(255,93,74,0.10)';g.fillRect(ax+1,pt,x1-ax-1,Y(ceil)-pt);}
+// the ground under her, and the highest ground ahead beside it
+g.fillStyle=C.bed;g.fillRect(ax+1,Y(gnd),x1-ax-1,Y(0)-Y(gnd)+4);
+if(ter!==null&&ter>gnd){var tc=ter>=alt?C.red:C.amber;g.fillStyle=ter>=alt?'rgba(255,93,74,0.22)':'rgba(255,181,61,0.14)';g.fillRect(x1-hw,Y(ter),hw,Y(gnd)-Y(ter));
+g.strokeStyle=tc;g.lineWidth=2;g.beginPath();g.moveTo(x1-hw,Y(gnd));g.lineTo(x1-hw,Y(ter));g.lineTo(x1,Y(ter));g.stroke();
+g.font='bold 10px '+FONT;g.textAlign='right';g.fillStyle=tc;g.fillText('AHEAD '+num(ter),x1-3,Y(ter)-5);}
+g.strokeStyle=C.mid;g.lineWidth=2;g.beginPath();g.moveTo(ax+1,Y(gnd));g.lineTo(ter!==null&&ter>gnd?x1-hw:x1,Y(gnd));g.stroke();
+g.font='10px '+FONT;g.textAlign='left';g.fillStyle=C.dim;
+if(Y(0)-Y(gnd)>=15)g.fillText('GROUND '+num(gnd),ax+8,Y(0)-2);
+// the ceiling
+if(ceil>0){g.strokeStyle=C.red;g.lineWidth=1.5;if(g.setLineDash)g.setLineDash([6,4]);g.beginPath();g.moveTo(ax+1,Y(ceil));g.lineTo(x1,Y(ceil));g.stroke();if(g.setLineDash)g.setLineDash([]);
+g.textAlign='right';g.fillStyle=C.red;g.fillText('CEILING '+num(ceil),x1-3,Y(ceil)-5);}
+// the scale
+g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.moveTo(ax+0.5,pt-8);g.lineTo(ax+0.5,H-pb+8);g.stroke();
+g.textAlign='right';
+for(v=0;v<=top;v++){var major=v%5==0,ty=Y(v);g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;g.beginPath();g.moveTo(ax-(major?9:5),ty);g.lineTo(ax,ty);g.stroke();
+if(major){g.fillStyle=C.dim;g.fillText(String(v),ax-13,ty+3.5);}}
+g.textAlign='left';g.fillStyle=C.dim;g.fillText('LEVELS',4,11);
+if(!up){g.textAlign='center';g.fillStyle=C.dim;g.font='11px '+FONT;g.fillText('ON THE GROUND',ax+(x1-ax)/2,pt+(H-pt-pb)/2);}
+// how far she clears the ground
+var ya=Y(alt),bx=ax+104;
+if(up&&alt>gnd&&Y(gnd)-ya>10){g.strokeStyle=C.dim;g.lineWidth=1;g.beginPath();g.moveTo(bx,ya);g.lineTo(bx,Y(gnd)-2);g.moveTo(bx-4,ya);g.lineTo(bx+4,ya);g.moveTo(bx-4,Y(gnd)-2);g.lineTo(bx+4,Y(gnd)-2);g.stroke();}
+// the height she is set to hold
+if(up){var yt=Y(tgt);g.strokeStyle=C.fg;g.fillStyle=C.bg;g.lineWidth=2;g.beginPath();g.moveTo(ax+2,yt);g.lineTo(ax+11,yt-6);g.lineTo(ax+11,yt+6);g.closePath();g.fill();g.stroke();
+if(Math.abs(yt-ya)>=24&&tgt>gnd){g.font='bold 10px '+FONT;g.fillStyle=C.fg;g.textAlign='left';g.fillText('TARGET '+num(tgt),ax+16,yt+3.5);}}
+// her own height
+var col=up?C.hot:C.dim;g.fillStyle=col;g.beginPath();g.moveTo(ax+2,ya);g.lineTo(ax+14,ya-15);g.lineTo(ax+86,ya-15);g.lineTo(ax+86,ya+15);g.lineTo(ax+14,ya+15);g.closePath();g.fill();
+g.fillStyle=C.bg;g.font='bold 24px '+FONT;g.textAlign='center';g.fillText(num(alt),ax+50,ya+8.5);
+}
+
+// ---- ILS
+function atune(i){var as=(R.d&&R.d.approaches)||[];if(R.kind=='aircraft'&&R.page=='ILS'&&R.d.pilot&&i>=0&&i<as.length&&as[i].key!=R.d.tuned)go('tune',as[i].key);}
+function acall(i){var cs=(R.d&&R.d.calls)||[];if(R.kind=='aircraft'&&R.page=='ILS'&&R.d.pilot&&i>=0&&i<cs.length)go('call',cs[i][1]);}
+function ils(d){
+var i,h='',p=!!d.pilot,tuned=d.tuned!==undefined&&d.tuned!==null,sig=tuned&&!!d.signal,gs=sig&&!!d.gs,as=d.approaches||[],cs=d.calls||[],cur=-1;
+for(i=0;i<as.length;i++)if(tuned&&as[i].key==d.tuned)cur=i;
+var name=tuned?String(d.name||(cur>=0?as[cur].name:'')||''):'',ld=Number(d.loc_dev)||0,gd=Number(d.gs_dev)||0;
+$('i_sig').innerHTML=!tuned?'RECEIVER OFF':!sig?'NO SIGNAL':gs?'COURSE AND GLIDE PATH':'COURSE ONLY';
+xpointer(d,tuned,sig,gs,ld,gd);
+// approach mode's lamps and the markers
+$('i_ga').innerHTML=d.go_arounds?num(d.go_arounds)+(d.go_arounds==1?' GO-AROUND':' GO-AROUNDS'):'';
+$('i_mode').innerHTML=lampH('ARMED',d.coupled?'lit':'')+lampH('LOC',d.captured?'green':'')+lampH('GS',d.gs_captured?'green':'')+lampH('FLARE',d.flare?'amber':'')+lampH('SLOW',d.slow?'green':'');
+$('i_mk').innerHTML=lampH('OM OUTER',d.marker>=1?'lit':'')+lampH('MM MIDDLE',d.marker==2?'amber':'');
+h=cell('GO-AROUNDS',num(d.go_arounds||0),d.go_arounds?'amb':'','wide')+cell('LANDING THROTTLE','GEAR '+num(d.land_gear)+' <small>OR UNDER</small>',d.slow?'ok':'amb','wide');
+h+=cell('FLIGHT PLAN',d.plan?'SET':'<small>NONE</small>',d.plan?'ok':'','wide');
+$('i_slow').innerHTML=h;
+// the tuned approach
+$('i_land').innerHTML=tuned?'LAND HEADING '+esc(d.land||'- -'):'';
+$('i_name').innerHTML=tuned?esc(name):'<span class="dim">NONE TUNED</span>';
+h=cell(tuned&&!d.has_gs?'ALONG THE BEAM':'TO TOUCHDOWN',sig?num(d.dist)+' <small>tiles</small>':'<small>- -</small>','','wide');
+h+=cell('GLIDE PATH',gs?num(d.gs_path):'<small>'+(tuned&&!d.has_gs?'NONE HERE':'- -')+'</small>','','wide');
+h+=cell('HEIGHT',d.airborne?num(d.alt):'<small>ON THE GROUND</small>',gs&&gd!=0?'amb':gs?'ok':'','wide');
+h+=cell('HEADING',esc(d.heading||'- -'),sig&&!d.heading_ok?'amb':sig?'ok':'','wide');
+$('i_figs').innerHTML=h;
+var b=$('i_band'),bc='off',bt='NOT TUNED',bs=as.length?'Click an approach to tune it.':'No approach to be had here.';
+if(tuned&&!sig){bc='amber';bt='NO SIGNAL';bs=cur>=0&&!as[cur].lit?'Its localizer is dark.':'Fly into the beam over the approach.';}
+else if(sig&&!d.heading_ok){bc='amber';bt='TURN TO RUNWAY';bs='Land heading '+String(d.land||'').toLowerCase()+'.';}
+else if(sig&&d.flare){bc='green';bt='FLARE';bs='Landing.';}
+else if(sig){bc='green';bt='ON COURSE';bs=!gs?(d.has_gs?'No glide path yet.':'Course only: no glide path here.'):gd>0?fig(gd)+' above the glide path: descend.':gd<0?fig(-gd)+' below the glide path: climb.':'On the glide path.';}
+b.className='an '+bc;b.innerHTML='<b>'+bt+'</b>'+esc(bs);
+// the receiver's keys
+h='';
+if(d.fixed)h+=key('ik_appr',d.coupled?'DISC':'APPR','','go(\'approach\')',p,d.coupled?'on':'');
+h+=key('ik_off','ILS OFF','','go(\'ils_off\')',p&&(tuned||!!d.plan),d.fixed?'':'wide');
+for(i=0;i<cs.length&&i<4;i++)h+='<button id="ic'+i+'" class="wide tall'+(p?'':' dis')+'"'+(p?' onclick="acall('+i+')"':'')+' title="'+esc(cs[i][0])+'">SEND WORD<small>'+esc(cs[i][0])+'</small></button>';
+$('i_ctl').innerHTML=h;$('i_who').innerHTML=p?'PILOT':'WATCHING';$('i_note').innerHTML=watching(d);
+var e=d.edge;
+$('i_edge').style.display=e?'block':'none';
+$('i_edge').innerHTML=e?'<span class="k">EDGE AHEAD &middot; '+num(e.tiles)+' TILES</span><span class="v '+(e.state=='READY'?'ok':e.state=='CLOSED'?'bad':'amb')+'" title="'+esc(e.place)+'">'+esc(e.place).toUpperCase()+' &middot; '+esc(borderWord(e))+'</span>':'';
+// what she can tune, nearest first
+var room=Math.max(2,Math.floor(($('i_list').clientHeight-8)/32)),show=[];
+for(i=0;i<as.length;i++)show.push(i);
+var more=show.length-room;if(more>0){show=show.slice(0,room-1);if(cur>=room-1)show[room-2]=cur;}
+h='';for(i=0;i<show.length;i++){var a=as[show[i]];h+='<div class="tg'+(show[i]==cur?' on':'')+(a.lit?'':' dark')+(p?'':' ro')+'"'+(p?' onclick="atune('+show[i]+')"':'')+' title="'+esc(a.name)+'"><span class="tk">'+esc(a.land||'')+'</span><span class="tn">'+esc(a.name)+'</span><span class="tw">'+(a.lit?(a.gs?'GS':'LOC'):'DARK')+'</span><span class="ta">'+num(a.dist)+'</span></div>';}
+if(more>0)h+='<div class="tg more"><span class="tn">'+(more+1)+' more beyond</span></div>';
+$('i_list').innerHTML=h||'<div class="dim" style="padding:4px 2px;line-height:16px">No approach is to be had in this land.</div>';
+}
+function xpointer(d,tuned,sig,gs,ld,gd){
+var box=$('i_xpbox'),cv=$('i_xp'),g=canvasIn(box,cv);if(!g)return;
+var W=cv.width,H=cv.height,cx=Math.round(W/2),cy=Math.round(H/2),r=Math.min(W,H)/2-10,f=r*0.76,i;
+function flag(t,x,y){g.font='bold 12px '+FONT;var w=g.measureText(t).width+12;g.fillStyle=C.red;g.fillRect(x-w/2,y-9,w,18);g.fillStyle=C.bg;g.textAlign='center';g.fillText(t,x,y+4);}
+// the face: a dot a tile off the centreline, a dot a level off the path
+g.fillStyle='#050d12';g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.fill();
+g.strokeStyle=C.ring;g.lineWidth=2;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke();
+g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();g.moveTo(cx-f,cy+0.5);g.lineTo(cx+f,cy+0.5);g.moveTo(cx+0.5,cy-f);g.lineTo(cx+0.5,cy+f);g.stroke();
+g.strokeStyle=C.dim;g.lineWidth=1.5;
+for(i=-5;i<=5;i++){if(!i)continue;g.beginPath();g.arc(cx+i*f/5,cy,3,0,Math.PI*2);g.stroke();}
+for(i=-4;i<=4;i++){if(!i)continue;g.beginPath();g.arc(cx,cy+i*f/4,3,0,Math.PI*2);g.stroke();}
+// the needles: where the path and the beam lie from her
+if(gs){var ys=cy+Math.max(-1,Math.min(1,gd/4))*f;g.strokeStyle=Math.abs(gd)>=4?C.amber:C.hot;g.lineWidth=3;g.beginPath();g.moveTo(cx-f-8,ys);g.lineTo(cx+f+8,ys);g.stroke();}
+if(sig){var xs=cx-Math.max(-1,Math.min(1,ld/5))*f;g.strokeStyle=Math.abs(ld)>=5?C.amber:C.hot;g.lineWidth=3;g.beginPath();g.moveTo(xs,cy-f-8);g.lineTo(xs,cy+f+8);g.stroke();}
+// her own mark
+g.strokeStyle=C.amber;g.lineWidth=3;g.beginPath();g.moveTo(cx-26,cy);g.lineTo(cx-9,cy);g.moveTo(cx+9,cy);g.lineTo(cx+26,cy);g.moveTo(cx,cy-9);g.lineTo(cx,cy-16);g.stroke();
+g.lineWidth=2;g.beginPath();g.arc(cx,cy,6,0,Math.PI*2);g.stroke();
+if(!sig)flag('LOC',cx,cy-f*0.62);
+if(!gs)flag('GS',cx+f*0.62,cy);
+if(!tuned){g.font='12px '+FONT;g.fillStyle='#050d12';g.fillRect(cx-70,cy+f*0.62-12,140,17);g.fillStyle=C.amber;g.textAlign='center';g.fillText('NO APPROACH TUNED',cx,cy+f*0.62);}
+// what the needles say, in the corners
+g.font='10px '+FONT;g.fillStyle=C.dim;g.textAlign='left';g.fillText('LOCALIZER',6,13);g.textAlign='right';g.fillText('GLIDE PATH',W-6,13);
+g.font='bold 11px '+FONT;
+g.textAlign='left';g.fillStyle=sig?(ld?C.amber:C.green):C.dim;g.fillText(sig?(ld?fig(Math.abs(ld))+(ld>0?' RIGHT':' LEFT'):'CENTRE'):'- -',6,27);
+g.textAlign='right';g.fillStyle=gs?(gd?C.amber:C.green):C.dim;g.fillText(gs?(gd?fig(Math.abs(gd))+(gd>0?' HIGH':' LOW'):'ON PATH'):'- -',W-6,27);
+g.fillStyle=C.amber;
+if(sig&&ld){g.textAlign='left';g.fillText(ld>0?'FLY LEFT':'FLY RIGHT',6,H-8);}
+if(gs&&gd){g.textAlign='right';g.fillText(gd>0?'DESCEND':'CLIMB',W-6,H-8);}
+}
+
+// ---- AUTO
+function apick(i){var ds=(R.d&&R.d.dests)||[];if(R.kind=='aircraft'&&R.page=='AUTO'&&R.d.pilot&&i>=0&&i<ds.length&&!(R.d.pick&&R.d.pick.key==ds[i].key))go('pick',ds[i].key);}
+function auto(d){
+var i,h='',p=!!d.pilot,plan=d.plan||null,pk=d.pick||null,ds=d.dests||[],st=String(d.status||'OFF'),cut=st.indexOf(':');
+var head=cut>0?st.slice(0,cut):st,tail=cut>0?st.slice(cut+1).replace(/^\s+/,''):st=='OFF'?'No flight plan, no approach: flown by hand.':'';
+$('a_stat').className='an '+(st=='OFF'?'off':d.flare?'amber':'green');
+$('a_stat').innerHTML='<b>'+esc(head)+'</b>'+esc(tail);
+$('a_fuel').innerHTML='<b>'+fig(d.fuel)+' <small>units</small></b>FUEL IN THE TANK';
+$('a_size').innerHTML=num(d.w)+' x '+num(d.h)+' tiles &middot; HEADING '+esc(d.heading||'- -');
+aplot(d,plan);
+// the plan's legs, the runway last
+h='';
+if(plan){var legs=plan.legs||[],cur=-1,n=4;for(i=0;i<legs.length;i++)if(legs[i].now)cur=i;
+var from=Math.max(0,Math.min(cur<0?0:cur,legs.length-n)),to=Math.min(legs.length,from+n);
+$('a_pl').innerHTML=legs.length?(cur>=0?'LEG '+(cur+1)+' OF '+legs.length:legs.length+(legs.length==1?' LEG':' LEGS')):'IN THIS LAND';
+if(from>0)h+='<div class="it dim"><span class="n dim">..</span><span class="t">'+from+(from==1?' leg':' legs')+' before</span></div>';
+for(i=from;i<to;i++)h+='<div class="it'+(i==cur?' now':'')+'"><span class="n">'+(i+1)+'</span><span class="t" title="'+esc(legs[i].place)+'">'+esc(legs[i].place).toUpperCase()+' &middot; '+esc(legs[i].side)+' EDGE</span></div>';
+if(to<legs.length)h+='<div class="it dim"><span class="n dim">..</span><span class="t">'+(legs.length-to)+(legs.length-to==1?' leg':' legs')+' more</span></div>';
+h+='<div class="it'+(cur<0&&plan.here?' now':'')+'" style="border-bottom:0"><span class="n">END</span><span class="t" title="'+esc(plan.runway)+'">'+esc(plan.runway)+' &middot; LAND '+esc(plan.land)+(plan.here?'':' &middot; '+esc(plan.place).toUpperCase())+'</span></div>';}
+else{$('a_pl').innerHTML='';h='<div class="it dim" style="border-bottom:0"><span class="t">'+(d.coupled?'No flight plan: approach mode flies her.':'No flight plan is set.')+'</span></div>';}
+if(d.coupled)h+='<div class="lamps" style="margin-top:5px;margin-bottom:-4px">'+lampH('ARMED','lit')+lampH('LOC',d.captured?'green':'')+lampH('GS',d.gs_captured?'green':'')+lampH('FLARE',d.flare?'amber':'')+(d.go_arounds?lampH(num(d.go_arounds)+' ROUND','amber'):'')+'</div>';
+$('a_legs').innerHTML=h;
+// the trip to the runway picked, before it is set
+if(pk){var need=Number(pk.need)||0,held=Number(pk.held)||0,full=Math.max(need,held,1)*1.08,x=Number(pk.crossings)||0;
+$('a_trip').innerHTML=num(pk.tiles)+' tiles'+(x?' &middot; '+x+(x==1?' crossing':' crossings'):'');
+h='<div class="gr"><span class="k">FUEL NEEDED</span><span class="v'+(pk.short?' bad':'')+'">'+fig(need)+' <small>/ '+fig(held)+' held'+(pk.short?' - SHORT':'')+'</small></span></div>';
+h+='<div class="bar" style="margin-bottom:6px"><i style="width:'+(need/full*100)+'%;background:'+(pk.short?C.red:C.fg)+'"></i><b class="g2" style="left:'+(held/full*100)+'%"></b></div>';
+h+='<div id="a_sum" title="'+esc(pk.summary||'')+'">'+esc(pk.summary||'')+'</div>';}
+else{$('a_trip').innerHTML='';h='<div class="dim" style="font-size:11px;line-height:14px;padding-bottom:2px">'+(ds.length?'Click a runway above to reckon the trip and its fuel before the plan is set.':'No runway to fly to is known. REFRESH looks again.')+'</div>';}
+$('a_pick').innerHTML=h;
+// the keys
+h=key('ak_set','SET PLAN','','go(\'set\')',p&&!!pk)+key('ak_force','SET ANYWAY','','go(\'force\')',p&&!!pk&&!!pk.short,'stop');
+h+=key('ak_cancel','CANCEL','','go(\'cancel\')',p&&(!!plan||!!d.coupled))+key('ak_refresh','REFRESH','','go(\'refresh\')',p);
+$('a_ctl').innerHTML=h;$('a_who').innerHTML=p?'PILOT':'WATCHING';$('a_note').innerHTML=watching(d);
+// the runways a plan can end on
+var room=Math.max(2,Math.floor(($('a_dests').clientHeight-8)/27)),show=[],sel=-1;
+for(i=0;i<ds.length;i++){show.push(i);if(pk&&ds[i].key==pk.key)sel=i;}
+var more=show.length-room;if(more>0){show=show.slice(0,room-1);if(sel>=room-1)show[room-2]=sel;}
+h='';for(i=0;i<show.length;i++){var t=ds[show[i]],tx=Number(t.crossings)||0;h+='<div class="tg sm'+(show[i]==sel?' on':'')+(p?'':' ro')+'"'+(p?' onclick="apick('+show[i]+')"':'')+' title="'+esc(t.place)+': '+esc(t.runway)+'"><span class="tk">'+(tx?'AWAY':'HERE')+'</span><span class="tn">'+esc(t.runway)+(tx?' &middot; '+esc(t.place).toUpperCase():'')+'</span><span class="ta">'+tx+'</span></div>';}
+if(more>0)h+='<div class="tg sm more"><span class="tn">'+(more+1)+' more beyond</span></div>';
+$('a_dests').innerHTML=h||'<div class="dim" style="padding:4px 2px;line-height:16px">No runway is known in this land or the lands she can reach.</div>';
+}
+function aplot(d,plan){
+var box=$('a_plotbox'),cv=$('a_plot'),g=canvasIn(box,cv);if(!g)return;
+var W=cv.width,H=cv.height,w=Math.max(1,Number(d.w)||1),hh=Math.max(1,Number(d.h)||1),pad=24,S=Math.min((W-pad*2)/w,(H-pad*2)/hh),x0=Math.round((W-w*S)/2),y0=Math.round((H+hh*S)/2),x1=x0+w*S,yt=y0-hh*S,i,v;
+function P(x,y){return [x0+(Math.max(0.5,Math.min(w+0.5,x))-0.5)*S,y0-(Math.max(0.5,Math.min(hh+0.5,y))-0.5)*S];}
+var taken=[];
+function label(text,x,y,col,bold){
+g.font=(bold?'bold ':'')+'11px '+FONT;var tw=g.measureText(text).width+6,lx=x,k,m,hit;
+if(lx+tw>x1-2)lx=x-tw-24;if(lx<x0+2)lx=x0+2;
+if(y<yt+12)y=yt+12;if(y>y0-4)y=y0-4;
+for(k=0;k<8;k++){hit=false;for(m=0;m<taken.length;m++)if(lx<taken[m][0]+taken[m][2]&&lx+tw>taken[m][0]&&y-11<taken[m][1]+2&&y+2>taken[m][1]-11){hit=true;break;}if(!hit)break;y+=13;}
+taken.push([lx,y,tw]);
+g.fillStyle='rgba(3,7,10,0.82)';g.fillRect(lx,y-10,tw,13);g.fillStyle=col;g.textAlign='left';g.fillText(text,lx+3,y);
+}
+// the land, north up
+var step=w>320?100:w>130?50:w>60?20:10;
+g.fillStyle='#050d12';g.fillRect(x0,yt,w*S,hh*S);
+g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();
+for(v=step;v<w;v+=step){g.moveTo(Math.round(x0+v*S)+0.5,yt);g.lineTo(Math.round(x0+v*S)+0.5,y0);}
+for(v=step;v<hh;v+=step){g.moveTo(x0,Math.round(y0-v*S)+0.5);g.lineTo(x1,Math.round(y0-v*S)+0.5);}
+g.stroke();
+g.strokeStyle=C.mid;g.lineWidth=1.5;g.strokeRect(x0+0.5,yt+0.5,w*S-1,hh*S-1);
+g.font='10px '+FONT;g.fillStyle=C.dim;g.textAlign='center';
+g.fillText('N',(x0+x1)/2,yt-7);g.fillText('S',(x0+x1)/2,y0+14);g.fillText('W',x0-11,(yt+y0)/2+3);g.fillText('E',x1+11,(yt+y0)/2+3);
+g.textAlign='left';g.fillText('GRID '+step+' TILES',x0,y0+14);
+var here=Number(d.x)>0&&Number(d.y)>0?P(Number(d.x),Number(d.y)):null,goal=d.goal&&d.goal.length>1?P(Number(d.goal[0]),Number(d.goal[1])):null;
+var td=plan&&plan.here&&plan.tx?P(Number(plan.tx),Number(plan.ty)):null,aim=goal||td;
+// the way the plan flies from here
+if(here&&aim){g.strokeStyle=C.amber;g.lineWidth=1.5;if(g.setLineDash)g.setLineDash([6,5]);g.beginPath();g.moveTo(here[0],here[1]);g.lineTo(aim[0],aim[1]);g.stroke();if(g.setLineDash)g.setLineDash([]);}
+// the runways, each with the way it is landed on
+var ss=d.strips||[];
+for(i=0;i<ss.length;i++){var s=ss[i],sp=P(Number(s.x),Number(s.y)),sv=dirv(s.land),mine=!!td&&plan.runway==s.name,sc=mine?C.amber:C.fg;
+g.strokeStyle=sc;g.fillStyle=sc;
+if(sv){var fx=sv[0],fy=-sv[1],qx=-fy,qy=fx;
+g.lineWidth=3;g.beginPath();g.moveTo(sp[0]+qx*7,sp[1]+qy*7);g.lineTo(sp[0]-qx*7,sp[1]-qy*7);g.stroke();
+g.lineWidth=2;g.beginPath();g.moveTo(sp[0],sp[1]);g.lineTo(sp[0]+fx*15,sp[1]+fy*15);g.stroke();
+g.beginPath();g.moveTo(sp[0]+fx*21,sp[1]+fy*21);g.lineTo(sp[0]+fx*13+qx*4.5,sp[1]+fy*13+qy*4.5);g.lineTo(sp[0]+fx*13-qx*4.5,sp[1]+fy*13-qy*4.5);g.closePath();g.fill();}
+else g.fillRect(sp[0]-4,sp[1]-4,8,8);
+label(String(s.name||''),sp[0]+(sv&&sv[0]>0?-10-g.measureText(String(s.name||'')).width-6:12),sp[1]+(sv&&sv[0]?-8:4),sc,mine);}
+// where the plan lands, or the edge this leg flies for
+if(td){g.strokeStyle=C.amber;g.lineWidth=2;g.beginPath();g.arc(td[0],td[1],10,0,Math.PI*2);g.stroke();
+var known=false;for(i=0;i<ss.length;i++)if(ss[i].name==plan.runway)known=true;
+if(!known)label(String(plan.runway||'LAND'),td[0]+14,td[1]+4,C.amber,1);}
+if(goal){g.fillStyle=C.bg;g.strokeStyle=C.amber;g.lineWidth=2;g.beginPath();g.moveTo(goal[0],goal[1]-8);g.lineTo(goal[0]+8,goal[1]);g.lineTo(goal[0],goal[1]+8);g.lineTo(goal[0]-8,goal[1]);g.closePath();g.fill();g.stroke();
+var side='';if(plan&&plan.legs)for(i=0;i<plan.legs.length;i++)if(plan.legs[i].now)side=String(plan.legs[i].side||'')+' ';
+label(side+'EDGE',goal[0]+13,goal[1]+4,C.amber,1);}
+// her
+if(here){var hv=dirv(d.heading);if(hv)dart(g,here[0],here[1],hv,8,C.hot);else{g.fillStyle=C.hot;g.beginPath();g.arc(here[0],here[1],5,0,Math.PI*2);g.fill();}
+label(d.airborne?'HER':'HER, ON THE GROUND',here[0]+14,here[1]+16,C.hot);}
+else{g.fillStyle=C.dim;g.textAlign='center';g.font='11px '+FONT;g.fillText('HER PLACE IS NOT KNOWN',(x0+x1)/2,(yt+y0)/2);}
+}
+// ---- diving: the board of a diving hull (hull/DIVE) and the personal submersible (submersible/DIVE)
+var DVZ=['the shelf','open water','the deep','the abyss'];
+function dvZone(name){var i;for(i=0;i<DVZ.length;i++)if(DVZ[i]==name)return i;return -1;}
+function dvIn(z){return z=='the shelf'?'ON THE SHELF':'IN '+up(z);}
+function dvN(n){n=Number(n)||0;return num(n,n%1?1:0);}
+function dvOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='hull'&&R.page=='DIVE'&&i>=0&&i<cs.length)go('control',cs[i]);}
+// a narrow window sets tighter words (the dvs rules in the style sheet)
+function dvSlim(id){var e=$(id),slim=e.clientWidth<720;e.className='pg'+(slim?' dvs':'');return slim;}
+// what stops her, in a box of its own, over the other notices; as much of both as leaves the section sec inside its
+// column, after the note under the keys (its id in note) has gone to make room
+function dvBoard(pre,rb,ws,sec,note){
+var rf=$(pre+'ref'),id=pre+'warns',cnt=pre+'wn',n=ws.length,total=rb?1:0,i,over=function(){return sec.scrollHeight>sec.clientHeight+1;};
+function put(k,tight){if(k>0)asWarns(id,cnt,ws,k,tight);else $(id).innerHTML=rb?'':'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>';$(cnt).innerHTML=total?String(total):'';}
+for(i=0;i<ws.length;i++)if(ws[i][1]!=C.green)total++;
+rf.innerHTML=rb;put(n,0);
+if(note&&over())$(note).innerHTML='';
+if(n&&over())put(n,1);
+while(n>1&&over()){n--;put(n,1);}
+if(rb&&over())put(0,1);
+// still too much: the box keeps as many whole lines as fit, and its title the rest
+if(rb&&over()&&rf.firstChild){var bx=rf.firstChild,keep=bx.clientHeight-10-(sec.scrollHeight-sec.clientHeight);bx.style.paddingBottom='0';bx.style.maxHeight=(14+Math.max(1,Math.floor((keep-14)/15))*15)+'px';}
+}
+// the sea in section from the surface to the abyss: o.zone the water she lies in or over (-1 not known), o.rating the
+// deepest zone her hull is built for, o.at surface, dived, bottom or docked, o.bad too deep, o.boat sub or pod
+function dvColumn(box,cv,o){
+var g=canvasIn(box,cv);if(!g)return;
+var W=cv.width,H=cv.height,pt=36,pb=5,bh=(H-pt-pb)/4,i,x,y,zi=o.zone,ri=o.rating,gx=Math.round(W*0.7),names=['THE SHELF','OPEN WATER','THE DEEP','THE ABYSS'],shade=['#0d2a36','#0a202a','#07161e','#050e14'];
+function Y(n){return Math.round(pt+n*bh);}
+function tag(text,xr,yb,col){g.font='10px '+FONT;g.textAlign='right';var w=g.measureText(text).width;g.fillStyle=C.bg;g.fillRect(xr-w-3,yb-10,w+6,13);g.fillStyle=col;g.fillText(text,xr,yb);}
+// the zones: water down to the seabed here, the ground under it, and red across what her hull is not built for
+for(i=0;i<4;i++){var wet=zi<0||i<=zi,y0=Y(i),y1=Y(i+1);
+g.fillStyle=wet?shade[i]:'#06090b';g.fillRect(0,y0,W,y1-y0);
+g.save();g.beginPath();g.rect(0,y0,W,y1-y0);g.clip();
+if(!wet){g.strokeStyle=C.grid;g.lineWidth=1;for(x=-(y1-y0);x<W;x+=9){g.beginPath();g.moveTo(x,y1);g.lineTo(x+(y1-y0),y0);g.stroke();}}
+if(i>ri){g.strokeStyle='rgba(255,93,74,0.2)';g.lineWidth=2;for(x=-(y1-y0);x<W;x+=14){g.beginPath();g.moveTo(x,y0);g.lineTo(x+(y1-y0),y1);g.stroke();}}
+g.restore();
+if(i>0){g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.moveTo(0,y0+0.5);g.lineTo(W,y0+0.5);g.stroke();}
+g.font=(i==zi?'bold ':'')+'11px '+FONT;g.textAlign='left';g.fillStyle=i>ri?'#c9685b':i==zi?C.hot:wet?C.dim:C.mid;g.fillText(names[i],9,y0+16);
+if(i>ri&&bh>=44){g.font='10px '+FONT;g.fillText(o.beyond,9,y0+29);}}
+// the surface
+y=Y(0);g.strokeStyle=o.at=='surface'?C.hot:C.fg;g.lineWidth=1.5;g.beginPath();for(x=0;x<=W;x+=2){if(x==0)g.moveTo(x,y+Math.sin(x/5)*2);else g.lineTo(x,y+Math.sin(x/5)*2);}g.stroke();
+g.font='11px '+FONT;g.textAlign='left';g.fillStyle=o.at=='surface'?C.hot:C.dim;g.fillText('SURFACE',9,y-10);
+// the seabed here, and the mark of her rating over it
+if(zi>=0){y=Y(zi+1);g.strokeStyle=C.stub;g.lineWidth=2;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();
+if(zi<3){g.font='10px '+FONT;g.textAlign='right';g.fillStyle=C.stub;g.fillText('SEABED',W-7,y+13);}}
+if(ri>=0&&ri<3){y=Y(ri+1);g.strokeStyle=C.green;g.lineWidth=2;if(g.setLineDash)g.setLineDash([8,5]);g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();if(g.setLineDash)g.setLineDash([]);
+g.font='10px '+FONT;g.textAlign='left';var rw=g.measureText('RATED').width;g.fillStyle=C.bg;g.fillRect(6,y-15,rw+6,13);g.fillStyle=C.green;g.fillText('RATED',9,y-5);}
+// her: on the surface with a line down to what lies under her, in the zone she is dived in, or on the bottom
+var band=zi<0?0:zi,cy=o.at=='surface'?Y(0)-4:o.at=='bottom'?Y(band+1)-11:Y(band)+Math.round(bh*0.56),col=o.bad||o.at=='bottom'?C.red:C.hot,s=W<220?0.8:1;
+if(o.at=='surface'&&zi>=0){y=Y(zi+1)-3;g.strokeStyle=col;g.lineWidth=1;if(g.setLineDash)g.setLineDash([3,4]);g.beginPath();g.moveTo(gx+0.5,cy+12);g.lineTo(gx+0.5,y-7);g.stroke();if(g.setLineDash)g.setLineDash([]);
+g.fillStyle=col;g.beginPath();g.moveTo(gx+0.5,y);g.lineTo(gx-4,y-8);g.lineTo(gx+5,y-8);g.closePath();g.fill();tag(o.bad?'TOO DEEP':o.under,gx-9,y-3,col);}
+if(o.at=='surface'&&zi<0&&o.none){g.font='10px '+FONT;var nt=g.measureText(o.none[0]).width<W-16?o.none[0]:o.none[1],nw=g.measureText(nt).width;y=Y(1)+Math.round(bh*0.6)+4;
+g.fillStyle=C.bg;g.fillRect(Math.round(W/2-nw/2)-5,y-11,nw+10,15);g.textAlign='center';g.fillStyle=C.dim;g.fillText(nt,W/2,y);}
+if(o.at=='docked'){g.strokeStyle=C.amber;g.lineWidth=2;g.beginPath();g.moveTo(gx-27*s,cy+13*s);g.lineTo(gx-27*s,cy-15*s);g.lineTo(gx+27*s,cy-15*s);g.lineTo(gx+27*s,cy+13*s);g.stroke();
+g.font='10px '+FONT;g.textAlign='center';g.fillStyle=C.amber;g.fillText('BAY',gx,cy-19*s);}
+g.save();g.translate(gx,cy);if(o.at=='bottom')g.rotate(0.16);g.scale(s,s);g.fillStyle=col;g.strokeStyle=C.bg;g.lineWidth=3;
+if(o.boat=='pod'){g.beginPath();g.moveTo(-15,0);g.bezierCurveTo(-15,-12,13,-12,18,0);g.bezierCurveTo(13,12,-15,12,-15,0);g.closePath();g.stroke();g.fill();
+g.fillRect(-22,-7,5,14);g.fillStyle=C.bg;g.beginPath();g.arc(9,-1,4.5,0,Math.PI*2);g.fill();}
+else{g.beginPath();g.moveTo(-30,0);g.quadraticCurveTo(-24,-8,-8,-8);g.lineTo(14,-8);g.quadraticCurveTo(28,-7,32,0);g.quadraticCurveTo(28,7,14,8);g.lineTo(-8,8);g.quadraticCurveTo(-24,8,-30,0);g.closePath();g.stroke();g.fill();
+g.fillRect(-3,-15,12,8);g.fillRect(4,-21,2,7);g.beginPath();g.moveTo(-26,0);g.lineTo(-36,-7);g.lineTo(-36,7);g.closePath();g.fill();}
+g.restore();
+}
+// ---- DIVE (hull)
+function dvHull(d){
+var h='',i,slim=dvSlim('p_hull_DIVE'),cs=d.controls||[],dived=!!d.dived,lost=!!d.lost_trim,why=d.refusal?String(d.refusal):'',zi=dvZone(d.zone),ri=dvZone(d.rating);
+// her state, large
+var a=$('dv_state'),ac,al,ar;
+if(lost){ac='red';al='LOST TRIM';ar='ON THE BOTTOM';}
+else if(dived){al='DIVED';ac=why?'red':'lit';ar=why?'CANNOT SURFACE':d.zone?dvIn(d.zone):'';}
+else{al='SURFACED';ac=why?'amber':'green';ar=why?'CANNOT DIVE':'READY TO DIVE';}
+a.className='band '+ac;a.innerHTML='<b>'+al+'</b><span>'+ar+'</span>';
+// the air bank against what it takes to blow her tanks: red when it will not bring her up
+var bank=Number(d.air_bank)||0,amax=Math.max(1,Number(d.air_max)||0),cost=Number(d.blow_cost)||0,lowAir=bank<cost&&(dived||amax<cost),blows=cost>0?Math.floor(bank/cost):0;
+var ap=Math.max(0,Math.min(100,bank/amax*100)),mp=Math.max(0,Math.min(100,cost/amax*100));
+h='<div class="bar dvb '+(lowAir?'low':'ok')+'"><i style="width:'+ap+'%"></i><b style="left:'+mp+'%"></b></div>';
+h+='<div class="sx"><span class="'+(lowAir?'bad':'dim')+'" style="'+(mp>50?'right:'+(100-mp)+'%':'left:'+mp+'%')+'">'+(slim?'TO BLOW':'TO BLOW HER TANKS')+'</span></div>';
+var left=cell(lowAir?'SHORT BY':slim?'IN HAND':'SURFACINGS IN HAND',lowAir?dvN(cost-bank)+(slim?'':' <small>air</small>'):String(blows),lowAir?'bad':blows<2?'amb':'ok',slim?'even':'wide');
+h+='<div class="g">'+cell('BANK',dvN(bank)+' <small>/ '+dvN(amax)+'</small>',lowAir?'bad':'',slim?'wide':'odd')+cell(slim?'TO BLOW':'TO SURFACE',dvN(cost),'',slim?'odd':'even')+left+'</div>';
+$('dv_air').innerHTML=h;
+$('dv_an').innerHTML=lowAir?'TOO LOW TO SURFACE':bank>=amax?'FULL':dived?(d.powered?'REFILLING':'NOT REFILLING'):'FILLS AS SHE DIVES';
+// her ballast tanks against her tiles of hull
+var bal=Number(d.ballast)||0,tiles=Number(d.tiles)||0,trimmed=tiles>0&&bal>=tiles,unit=slim?'':' <small>tiles</small>';
+h='<div class="bar dvb '+(trimmed?'ok':'low')+'"><i style="width:'+(tiles>0?Math.min(100,bal/tiles*100):0)+'%"></i></div>';
+h+='<div class="g" style="margin-top:-5px">'+cell('TANKS',dvN(bal)+unit,trimmed?'':'bad','odd')+cell('HULL',dvN(tiles)+unit,'','even');
+h+=cell(trimmed?'TRIM':'SHORT BY',trimmed?'TRIMMED':dvN(tiles-bal)+' <small>tiles</small>',trimmed?'ok':'bad','wide')+'</div>';
+$('dv_trim').innerHTML=h;$('dv_bn').innerHTML=trimmed?'':'NOT TRIMMED';
+// the bilge, with the most she may carry down and the mark where she loses her trim
+var fill=Math.max(0,Math.min(1,Number(d.fill)||0)),df=Number(d.dive_fill)||0,ff=Number(d.founder_fill)||0,holes=Number(d.holes)||0,wet=df>0&&fill>=df,heavy=ff>0&&fill>=ff;
+h='<div class="bar dvb'+(heavy?' low':wet?' amb':'')+'"><i style="width:'+pct(fill)+'%"></i>'+(df>0?'<b class="g2" style="left:'+df*100+'%"></b>':'')+(ff>0?'<b style="left:'+ff*100+'%;background:#ff5d4a"></b>':'')+'</div>';
+h+='<div class="sx">'+(df>0?'<span class="ok" style="left:'+df*100+'%;margin-left:3px">'+(slim?'DIVE':'TO DIVE')+'</span>':'')+(ff>0?'<span class="bad" style="right:'+(100-ff*100)+'%;margin-right:3px">LOSES TRIM</span>':'')+'</div>';
+h+='<div class="g">'+cell('WATER',pct(fill)+' <small>%</small>',heavy?'bad':wet?'amb':'','odd')+cell('HOLES',String(holes),holes?'bad':'ok','even');
+h+=lost?cell('TO RAISE HER','PATCH, PUMP','bad','wide'):dived?cell('HER TRIM',heavy?'LOSING IT':'HOLDING',heavy?'bad':'ok','wide'):cell('TO DIVE',holes?'PATCH HER':wet?'PUMP HER OUT':'DRY ENOUGH',holes||wet?'bad':'ok','wide');
+$('dv_bilge').innerHTML=h+'</div>';$('dv_fn').innerHTML=pct(fill)+' %';
+// the air in her sealed compartments, the lowest first; on the surface whether she is sealed
+var rs=(d.rooms||[]).slice(0),rmax=Math.max(1,Number(d.room_max)||0);h='';
+if(dived){rs.sort(function(p,q){return (Number(p)||0)-(Number(q)||0);});
+var most=slim?8:12,show=rs.length>most?most-1:rs.length,low=0;
+for(i=0;i<rs.length;i++)if((Number(rs[i])||0)<rmax/3)low++;
+for(i=0;i<show;i++){var v=Number(rs[i])||0;h+='<div class="'+(v<rmax/3?'bad':v<rmax*2/3?'amb':'')+'" title="'+dvN(v)+' of '+dvN(rmax)+' breaths"><i style="width:'+Math.max(0,Math.min(100,v/rmax*100))+'%"></i><span>'+num(v)+'</span></div>';}
+if(show<rs.length)h+='<div class="more"><span>+'+(rs.length-show)+'</span></div>';
+h=rs.length?'<div class="dvrm">'+h+'</div><div class="gr" style="margin-bottom:2px"><span class="k">'+(slim?'BREATHS':'BREATHS, LOWEST FIRST')+'</span><span class="k">FULL AT '+dvN(rmax)+'</span></div>':'<div class="txt bad" style="padding:0 2px 3px 2px">No sealed compartment holds air.</div>';
+$('dv_rn').innerHTML=rs.length?(low?low+' LOW':rs.length+' SEALED'):'NONE';}
+else{h='<div class="g">'+cell(slim?'HULL':'HER HULL',d.unsealed?'OPEN AT '+esc(d.unsealed):'SEALED',d.unsealed?'bad':'ok','wide')+'</div>'+(slim?'':'<div class="k" style="padding:0 2px 3px 2px">THEIR AIR IS READ WHEN SHE IS DIVED</div>');
+$('dv_rn').innerHTML=d.unsealed?'NOT SEALED':'';}
+// the deep plating that rates her for the deep: a section of its own, or a line under the compartments in a narrow window
+var pl=Number(d.plates)||0,pn=Math.max(1,Number(d.plates_needed)||0);
+if(slim)h+='<div class="g">'+cell('DEEP PLATING',d.deep_rated?'FITTED':pl+' <small>/ '+pn+'</small>',d.deep_rated?'ok':'','wide')+'</div>';
+$('dv_rooms').innerHTML=h;$('dv_psec').style.display=slim?'none':'';
+if(d.deep_rated)h='<div class="g">'+cell('RATED FOR',up(d.rating),'ok','wide')+'</div>';
+else h='<div class="gr"><span class="k">'+(slim?'PLATING':'DEEP PLATING')+'</span><span class="v">'+pl+' <small>/ '+pn+(pn==1?' sheet':' sheets')+'</small></span></div><div class="bar dvb"><i style="width:'+Math.min(100,pl/pn*100)+'%"></i></div><div class="g" style="margin-top:-5px">'+cell('RATED FOR',up(d.rating),'','wide')+'</div>';
+$('dv_plate').innerHTML=h;$('dv_pn').innerHTML=d.deep_rated?'DEEP RATED':(pn-pl)+' TO THE DEEP';
+// the station, and the key that dives or surfaces her
+$('dv_lamps').innerHTML=lampH('STATION',d.station?'lit':'red')+lampH(d.powered?'POWERED':'NO POWER',d.powered?'green':d.station?'amber':'')+(slim?'':lampH('AIR REFILL',dived&&d.powered?'green':''));
+h='';
+for(i=0;i<cs.length;i++){var c=String(cs[i]),sub=c=='Dive'?'flood her ballast tanks':c=='Surface'?'blow her tanks: '+dvN(cost)+' air':'';
+h+='<button id="dvk'+i+'" class="wide tall dvkey'+(why?' stop':'')+'" onclick="dvOrd('+i+')" title="'+esc(c)+'">'+up(c)+(sub?'<small>'+sub+'</small>':'')+'</button>';}
+$('dv_ctl').innerHTML=h;$('dv_sn').innerHTML=cs.length?'AT THE BOARD':'READ ONLY';
+$('dv_note').innerHTML=cs.length?'':'<div class="watch">READ ONLY - '+(d.station?'dive and surface her at the diving station.':'she has no diving station to dive her from.')+'</div>';
+// what stops her, then whatever else the board has to say
+var rb='',ws=[];
+if(lost)rb='<div class="dvref red"><b>LOST TRIM</b>'+esc(why||'She is too heavy with water to hold her trim. Patch and pump her out to raise her.')+'</div>';
+else if(why)rb='<div class="dvref'+(dived?' red':'')+'" title="'+esc(why)+'"><b>'+(dived?'CANNOT SURFACE':'CANNOT DIVE')+'</b>'+esc(why)+'</div>';
+if(d.too_deep&&!/deeper than her hull/.test(why))ws.push(['The water '+(dived||lost?'here':'under her')+' is deeper than her hull is built for.',C.red,0,'TOO DEEP FOR HER']);
+if(holes&&!lost&&!/hole/.test(why))ws.push([holes+(holes==1?' hole':' holes')+' in her hull.',C.red,0,holes+(holes==1?' HOLE':' HOLES')]);
+if(d.unsealed&&!/not sealed/.test(why))ws.push(['Her hull is not sealed at '+d.unsealed+'.',C.amber,0,'OPEN AT '+d.unsealed]);
+if(!d.station&&!/no diving station/.test(why))ws.push(['She has no diving station.',C.amber,0,'NO DIVING STATION']);
+if(dived&&d.station&&!d.powered&&bank<amax)ws.push(['The diving station has no power: her air bank does not refill under water.',C.amber,0,'BANK NOT REFILLING']);
+if(!rb&&!ws.length)ws.push([dived?'She can surface: her bank holds the air to blow her tanks.':'She is ready to dive.',C.green,0,dived?'READY TO SURFACE':'READY TO DIVE']);
+dvBoard('dv_',rb,ws,$('dv_osec'));
+// the column last, once its box has its height
+$('dv_rt').innerHTML=d.rating?'RATED: '+up(d.rating):'';
+dvColumn($('dv_colbox'),$('dv_col'),{zone:zi,rating:ri,at:lost?'bottom':dived?'dived':'surface',bad:!!d.too_deep,boat:'sub',under:'UNDER HER',beyond:'BEYOND HER HULL',none:['NO OPEN WATER UNDER HER','NO SEA BELOW']});
+}
+// ---- DIVE (submersible)
+function sbOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='submersible'&&R.page=='DIVE'&&i>=0&&i<cs.length)go('control',cs[i]);}
+// the last ping as tiles to the echo north, east, south and west, 0 for open water, or null when it never pinged.
+// A ping that met open water all round may come as a plain list of the four words.
+function sbSonar(s){
+var out=[],i,v;if(!s||typeof s!='object')return null;
+if(s instanceof Array){if(!s.length)return null;return [0,0,0,0];}
+for(i=0;i<4;i++){v=s[CARD[i]];out.push(known(v)&&Number(v)>0?Number(v):0);}
+return out;
+}
+// the sonar rose, north up: a beam each way out to the rock it met, or to the rim over open water
+function sbRose(d,sn){
+var cv=$('sbm_rose'),g=canvasIn($('sbm_rosebox'),cv);if(!g)return;
+var W=cv.width,H=cv.height,cx=Math.round(W/2),cy=Math.round(H/2),r=Math.max(24,Math.min(W/2-20,H/2-18)),range=Math.max(1,Number(d.sonar_range)||0),S=r/range,i,p,q,ls=['N','E','S','W'],rad=Math.PI/180;
+function pt(deg,far){var t=deg*rad;return [cx+Math.sin(t)*far,cy-Math.cos(t)*far];}
+function seg(m,n){g.beginPath();g.moveTo(m[0],m[1]);g.lineTo(n[0],n[1]);g.stroke();}
+function wedge(deg,r0,r1,half){g.beginPath();g.arc(cx,cy,r1,(deg-half-90)*rad,(deg+half-90)*rad);g.arc(cx,cy,r0,(deg+half-90)*rad,(deg-half-90)*rad,true);g.closePath();}
+// beside a beam, clear of it: text for the beam at deg, far out along it and off pixels to its side
+function beside(text,deg,far,off,col,font){p=pt(deg,far);g.font=font;g.fillStyle=col;if(deg%180==0){g.textAlign='left';g.fillText(text,p[0]+off,p[1]+4);}else{g.textAlign='center';g.fillText(text,p[0],p[1]-off);}}
+g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();g.arc(cx,cy,r/2,0,Math.PI*2);g.stroke();
+g.strokeStyle=C.ring;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke();
+for(i=0;i<360;i+=15){var major=i%90==0;g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;seg(pt(i,r),pt(i,r-(major?8:i%45==0?6:3)));}
+g.font='bold 12px '+FONT;g.textAlign='center';g.textBaseline='middle';
+for(i=0;i<4;i++){p=pt(i*90,r+10);g.fillStyle=i==0?C.hot:C.dim;g.fillText(ls[i],p[0],p[1]+1);}
+g.textBaseline='alphabetic';g.font='10px '+FONT;g.fillStyle=C.dim;g.textAlign='left';
+p=pt(45,r/2);g.fillText(dvN(range/2),p[0]+4,p[1]-3);p=pt(45,r);g.fillText(dvN(range),p[0]+4,p[1]-3);
+if(sn)for(i=0;i<4;i++){var e=sn[i],deg=i*90,re=e>0?Math.min(r,e*S):r,near=e>0&&e<=3,col=e>0?(near?C.red:C.amber):C.fg;
+g.globalAlpha=0.16;g.fillStyle=C.fg;wedge(deg,0,re,9);g.fill();g.globalAlpha=1;
+g.strokeStyle=C.mid;g.lineWidth=1;seg(pt(deg,0),pt(deg,re));
+if(e>0){var half=Math.max(16,Math.min(60,Math.asin(Math.min(1,7/re))/rad)),wide=Math.sin(half*rad)*re;
+if(re<r-2){g.fillStyle=near?'#1d0b09':'#1f1a0a';wedge(deg,re,r-1,half);g.fill();}
+g.strokeStyle=col;g.lineWidth=4;g.beginPath();g.arc(cx,cy,re,(deg-half-90)*rad,(deg+half-90)*rad);g.stroke();
+beside(String(e),deg,re,wide+7,col,'bold 12px '+FONT);}
+else{p=pt(deg,r-3);q=pt(deg,r-13);var sx=Math.cos(deg*rad)*5,sy=Math.sin(deg*rad)*5;g.fillStyle=C.fg;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0]+sx,q[1]+sy);g.lineTo(q[0]-sx,q[1]-sy);g.closePath();g.fill();
+if(r>=70)beside('OPEN',deg,r-13,10,C.dim,'10px '+FONT);}}
+// her, in the middle
+g.fillStyle=C.bg;g.strokeStyle=sn?C.hot:C.dim;g.lineWidth=2;g.beginPath();g.arc(cx,cy,5,0,Math.PI*2);g.fill();g.stroke();
+g.fillStyle=sn?C.hot:C.dim;g.beginPath();g.arc(cx,cy,2,0,Math.PI*2);g.fill();
+if(!sn){g.font='11px '+FONT;g.textAlign='center';g.fillStyle=C.dim;g.fillText('NO PING YET',cx,cy+r/2+16);}
+}
+function sbDive(d){
+var h='',i,slim=dvSlim('p_submersible_DIVE'),cs=d.controls||[],st=String(d.state||'surface'),under=st=='submerged',dock=st=='docked',why=d.dive_refusal?String(d.dive_refusal):'';
+var bat=Number(d.battery)||0,hl=Number(d.hull)||0,fl=Number(d.flask)||0,foul=!d.breathable,sn=sbSonar(d.sonar),range=Number(d.sonar_range)||0,cr=d.crew||[];
+// where she is, large
+var e=$('sbm_state');e.className='an '+(d.busy||dock?'amber':under?(d.too_deep?'red':'cyan'):'green');
+e.innerHTML=(d.busy?'CHANGING DEPTH':dock?'IN '+up(d.docked_in||'a bay'):under?(d.zone?dvIn(d.zone):'UNDER WATER'):'AFLOAT')+'<b>'+(dock?'DOCKED':under?'SUBMERGED':'SURFACE')+'</b>';
+// the seats, the pilot's marked
+var seats=Math.max(Number(d.seats)||0,cr.length),pilot=false;
+for(i=0;i<seats;i++){var m=cr[i];
+if(!m){h+='<div class="cw vno"><span class="vd"></span><span class="cm dim">EMPTY SEAT</span></div>';continue;}
+if(m.pilot)pilot=true;
+h+='<div class="cw sbc'+(m.awake?(m.pilot?' key':''):' vdn')+'"><span class="vd '+(m.awake?'g':'r')+'"></span><span class="cm" title="'+esc(m.name)+'">'+up(m.name)+'</span><span class="cs '+(m.awake?(m.pilot?'':'dim'):'bad')+'">'+(m.awake?(m.pilot?'PILOT':'ABOARD'):(m.pilot?'PILOT, OUT':'OUT COLD'))+'</span></div>';}
+$('sbm_crew').innerHTML=h;$('sbm_cn').innerHTML=cr.length+' OF '+seats;
+// the last ping, in figures under the rose
+h='';
+for(i=0;i<4;i++){var t=sn?sn[i]:0;h+='<div class="ft'+(i?' r':'')+'"><span class="k">'+(slim?CARD[i].charAt(0).toUpperCase():CARD[i].toUpperCase())+'</span>'+(!sn?'<b class="dim sbo">- -</b>':t>0?'<b class="'+(t<=3?'bad':'amb')+'">'+dvN(t)+'</b>':'<b class="ok sbo">OPEN</b>')+'</div>';}
+$('sbm_echo').innerHTML=h;
+$('sbm_sn').innerHTML=!sn?'NO PING YET':(under?'':'LAST PING &middot; ')+'RANGE '+dvN(range)+(slim&&!under?'':' TILES');
+// the cabin air and the lamps
+var o2=Number(d.oxygen)||0,fresh=Math.max(1,Number(d.oxygen_fresh)||0);
+h=bar('OXYGEN',o2/fresh,num(o2,1)+' <small>/ '+dvN(fresh)+' kPa</small>');
+h+='<div class="g" style="margin-top:-5px">'+cell('CO2',num(d.co2,1)+' <small>kPa</small>','','odd')+cell(slim?'TEMP':'CABIN',num(d.cabin_temp,1)+' <small>&deg;C</small>','','even')+'</div>';
+$('sbm_air').innerHTML=h;$('sbm_an').innerHTML=foul?'FOUL':'BREATHABLE';
+$('sbm_lamps').innerHTML=lampH(foul?'AIR FOUL':'AIR GOOD',foul?'red':'green')+lampH(d.lamps?'LAMPS LIT':'LAMPS OUT',d.lamps?'lit':'');
+// battery, hull and flask: the battery warns under a fifth, the hull is rated a zone shallower under half
+$('sbm_gauges').innerHTML=bar('BATTERY',bat,pct(bat)+' <small>%</small>',[[0.2,0]],0.2)+bar('HULL',hl,pct(hl)+' <small>%</small>',[[0.5,0]],0.5)+bar('OXYGEN FLASK',fl,pct(fl)+' <small>%</small>',null,0.1);
+$('sbm_gn').innerHTML=bat<=0?'BATTERY FLAT':'';
+// the keys this seat has
+var mine=false;h='';
+for(i=0;i<cs.length;i++){var c=String(cs[i]),big=/^(Dive|Surface|Dock|Launch)$/.test(c);if(big)mine=true;
+h+='<button id="sbmk'+i+'" class="'+(big?'stop':c=='Lamps off'?'on':'')+(cs.length%2&&i==cs.length-1?' wide':'')+'" onclick="sbOrd('+i+')" title="'+esc(c)+'">'+esc(c)+'</button>';}
+$('sbm_ctl').innerHTML=h;$('sbm_who').innerHTML=!cs.length?(d.busy?'BUSY':'WATCHING'):mine?'PILOT':'CREW';
+$('sbm_note').innerHTML=cs.length?(mine?'':'<div class="watch">The pilot dives, surfaces, docks and launches her.</div>'):'<div class="watch">'+(d.busy?'She is changing depth: the keys come back when she is there.':'No key is to hand just now.')+'</div>';
+// what stops a dive, then the notices
+var rb='',ws=[];
+if(why&&!dock)rb='<div class="dvref" title="'+esc(why)+'"><b>CANNOT DIVE</b>'+esc(why)+'</div>';
+if(foul)ws.push(['The cabin air is foul.',C.red,1,'AIR FOUL']);
+if(d.too_deep)ws.push(['The water here is deeper than the hull is rated for.',C.red,0,'TOO DEEP']);
+if(bat<=0){if(!/battery is flat/.test(why)||dock)ws.push(['The battery is flat. Find a charger.',C.red,0,'BATTERY FLAT']);}
+else if(bat<0.2)ws.push(['The battery is low.',C.amber,0,'BATTERY LOW']);
+if(hl<0.5)ws.push(['The hull is battered: it is rated for '+String(d.rating||'less')+' until it is mended.',C.amber,0,'HULL BATTERED']);
+if(fl<=0)ws.push(['The oxygen flask is empty.',C.amber,0,'FLASK EMPTY']);
+if(cr.length&&!pilot)ws.push(['Nobody has the pilot\'s seat.',C.amber,0,'NO PILOT']);
+if(d.bay_near)ws.push(['A docking bay is close: '+d.bay_near+'.',C.green,0,'BAY CLOSE']);
+if(d.busy)ws.push(['She is changing depth.',C.fg,0,'CHANGING DEPTH']);
+dvBoard('sbm_',rb,ws,$('sbm_osec'),'sbm_note');
+// the canvases last, once their boxes have their size
+$('sbm_rt').innerHTML=d.rating?'RATED: '+up(d.rating):'';
+dvColumn($('sbm_colbox'),$('sbm_col'),{zone:dvZone(d.zone),rating:dvZone(d.rating),at:dock?'docked':under?'dived':'surface',bad:!!d.too_deep,boat:'pod',under:'UNDER HER',beyond:'BEYOND THE HULL',none:['HER DEPTH READS WHEN SHE IS DOWN','READS WHEN DOWN']});
+sbRose(d,sn);
+}
+// ---- an airship (kind airship): HELM and GAS
+function asOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='airship'&&R.page=='HELM'&&i>=0&&i<cs.length)go('control',cs[i]);}
+function asTel(n){asOrd(hasCtl(TEL[n]));}
+// the order a key gives at her helm: the telegraph and the turns of a ship's helm, nothing else
+function asKey(k){return k==65?null:helmOrder(k);}
+function asKeyOf(text){var ks=[[87,'W'],[83,'S'],[81,'Q'],[69,'E']],i;for(i=0;i<ks.length;i++)if(helmOrder(ks[i][0])==text)return ks[i][1];return '';}
+function asN(n){n=Number(n)||0;return num(n,n%1?1:0);}
+// a narrow window sets tighter words (the ass rules in the style sheet)
+function asSlim(page){var e=$('p_airship_'+page),slim=e.clientWidth<720;e.className='pg'+(slim?' ass':'');return slim;}
+// lift as a bar against the mark of her load: green with lift to spare, red under her load, flashing when she falls
+function asLift(id,cnt,lift,load,landed,more){
+var full=Math.max(lift,load)*1.15||1,low=lift<load,fall=!landed&&lift*2<load,m=lift-load,lp=Math.max(0,Math.min(100,lift/full*100)),mp=Math.max(0,Math.min(100,load/full*100));
+var h='<div class="bar aslb'+(low?' low':'')+(fall?' fall':'')+'"><i style="width:'+lp+'%"></i><b style="left:'+mp+'%"></b></div>';
+h+='<div class="sx"><span class="dim" style="'+(mp>30?'right:'+(100-mp)+'%;margin-right:-12px':'left:'+mp+'%')+'">LOAD</span></div>';
+h+='<div class="g">'+cell('LIFT',asN(lift),low?'bad':'','odd')+cell('LOAD',asN(load),'','even');
+h+=cell(m<0?'SHORT BY':'TO SPARE',asN(Math.abs(m))+(load>0?' <small>'+Math.round(Math.abs(m)/load*100)+' %</small>':''),m<0?'bad':m<load*0.1?'amb':'ok','wide')+(more||'')+'</div>';
+$(id).innerHTML=h;
+$(cnt).innerHTML=fall?'FALLING':low&&!landed?'SINKING':low?'SHORT':'';
+}
+// the first n of the warnings, the rest counted; a third entry sets one in strong red, tight keeps each to one line, in the short words of a fourth entry when it has them
+function asWarns(id,cnt,ws,n,tight){
+var i,h='',show=ws.length>n?Math.max(1,n-1):ws.length;
+$(cnt).innerHTML=ws.length?String(ws.length):'';
+for(i=0;i<show;i++)h+='<div class="w'+(tight?'':' wr')+(ws[i][2]?' asf':'')+'" style="color:'+ws[i][1]+';border-left-color:'+ws[i][1]+'" title="'+esc(ws[i][0])+'">'+esc(tight&&ws[i][3]?ws[i][3]:ws[i][0])+'</div>';
+if(show<ws.length)h+='<div class="w dim" style="border-left-color:#1c4a55">+ '+(ws.length-show)+' MORE</div>';
+$(id).innerHTML=h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>';
+}
+// as many warnings as leave the section sec inside its column: wrapped, else a line each, else the first of them
+function asFit(id,cnt,ws,sec){var n=ws.length,over=function(){return sec.scrollHeight>sec.clientHeight+1;};asWarns(id,cnt,ws,n);if(!over())return;asWarns(id,cnt,ws,n,1);while(n>1&&over()){n--;asWarns(id,cnt,ws,n,1);}}
+// her engines: each with its fuel bar while they fit, then without the bar, then a line each
+function asDrives(ds,box,slim){
+var i,h='',room=box.clientHeight-10,need=0,tier=0,ready=0,D,eng,shown=0,used=0;
+for(i=0;i<ds.length;i++){if(ds[i].ready)ready++;need+=known(ds[i].fuel)?52:40;}
+if(need>room)tier=ds.length*40<=room?1:2;
+for(i=0;i<ds.length;i++){D=ds[i];eng=known(D.fuel);var one=tier==2?21:tier==1||!eng?40:52,lowf=eng&&D.fuel<0.15;
+if(used+one>room-(i<ds.length-1?21:0))break;used+=one;shown++;
+if(tier==2){h+='<div class="vw"><span class="vd '+(D.ready?'g':'r')+'"></span><span class="t" title="'+esc(D.name)+'">'+up(D.name)+'</span>'+(eng?'<span class="s'+(lowf?' bad':' dim')+'">'+(slim?'':'FUEL ')+pct(D.fuel)+' %</span>':'')+'<span class="p'+(D.ready?'':' dim')+'">'+num(D.push)+'</span></div>';continue;}
+h+='<div class="dv"><div class="gr"><span class="dn" title="'+esc(D.name)+'">'+up(D.name)+'</span><span class="'+(D.ready?'ok':'bad')+'">'+(D.ready?'READY':'NOT READY')+'</span></div>';
+h+='<div class="gr"><span class="k">'+(eng?'FUEL <span class="'+(lowf?'bad':'')+'">'+pct(D.fuel)+' %</span>':up(D.kind))+'</span><span class="k">PUSH <span class="v'+(D.ready?'':' dim')+'">'+num(D.push)+'</span></span></div>';
+if(eng&&tier==0)h+='<div class="bar thin"><i style="width:'+pct(D.fuel)+'%;background:'+(lowf?C.red:C.fg)+'"></i><b style="left:15%"></b></div>';
+h+='</div>';}
+if(shown<ds.length)h+='<div class="vw"><span class="t dim">'+(ds.length-shown)+' more not shown</span></div>';
+if(!ds.length)h='<div class="txt dim" style="padding:2px">No engine is fitted. With none to drive her she drifts at slow ahead.</div>';
+box.innerHTML=h;
+return ready;
+}
+// the compass: the airship on her heading, the heading she comes round to and the wind blowing in
+function asRose(d){
+var cv=$('ash_rose'),g=canvasIn($('ash_rosebox'),cv);if(!g)return;
+var W=cv.width,H=cv.height,cx=Math.round(W/2),cy=Math.round((H-12)/2),r=Math.max(26,Math.min(W/2-22,(H-12)/2-19)),k=r/76,i,p,q;
+function pt(deg,rad){var a=deg*Math.PI/180;return [cx+Math.sin(a)*rad,cy-Math.cos(a)*rad];}
+function seg(a,b){g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();}
+function head(deg,rad,size,inward){var a=deg*Math.PI/180,s=inward?-1:1,x=cx+Math.sin(a)*rad,y=cy-Math.cos(a)*rad,ux=Math.sin(a)*s,uy=-Math.cos(a)*s;
+g.beginPath();g.moveTo(x+ux*size,y+uy*size);g.lineTo(x-uy*size*0.6,y+ux*size*0.6);g.lineTo(x+uy*size*0.6,y-ux*size*0.6);g.closePath();g.fill();}
+g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke();
+g.strokeStyle=C.grid;g.beginPath();g.arc(cx,cy,r*0.55,0,Math.PI*2);g.stroke();
+for(i=0;i<360;i+=15){var major=i%90==0,half=i%45==0;g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;seg(pt(i,r),pt(i,r-(major?10:half?7:4)*Math.max(0.6,k)));}
+g.font='bold 12px '+FONT;g.textAlign='center';g.textBaseline='middle';
+var ls=['N','E','S','W'];for(i=0;i<4;i++){p=pt(i*90,r+11);g.fillStyle=i==0?C.hot:C.dim;g.fillText(ls[i],p[0],p[1]+1);}
+g.textBaseline='alphabetic';
+var hd=BRG[d.heading],tn=d.turning?BRG[d.turning]:undefined,wf=d.wind_from?BRG[d.wind_from]:undefined,blows=wf!==undefined&&Number(d.wind)>0;
+if(tn!==undefined&&hd!==undefined&&tn!=hd){var way=((tn-hd+540)%360)-180,a0=(hd-90)*Math.PI/180,a1=(tn-90)*Math.PI/180;
+g.strokeStyle=C.amber;g.lineWidth=2;if(g.setLineDash)g.setLineDash([4,4]);g.beginPath();g.arc(cx,cy,r*0.55,a0,a1,way<0);g.stroke();seg(pt(tn,r*0.55),pt(tn,r-12*k));if(g.setLineDash)g.setLineDash([]);
+g.fillStyle=C.amber;head(tn,r-3,Math.max(6,9*k),true);}
+if(hd!==undefined){g.strokeStyle=C.hot;g.lineWidth=1;if(g.setLineDash)g.setLineDash([2,4]);seg(pt(hd,36*k),pt(hd,r-12*k));if(g.setLineDash)g.setLineDash([]);
+g.fillStyle=C.hot;head(hd,r-11*k,Math.max(5,7*k),false);}
+if(blows){g.strokeStyle=C.fg;g.lineWidth=3;p=pt(wf,r+2);q=pt(wf,r*0.55+11*k);
+var off=(hd!==undefined&&(wf==hd||wf==tn))?7:0,ox=Math.cos(wf*Math.PI/180)*off,oy=Math.sin(wf*Math.PI/180)*off;
+g.save();g.translate(ox,oy);seg(p,q);g.fillStyle=C.fg;head(wf,r*0.55+12*k,Math.max(6,9*k),true);g.restore();}
+// the airship: her envelope nose first, the fins at her tail
+g.save();g.translate(cx,cy);g.rotate((hd||0)*Math.PI/180);g.scale(k,k);g.fillStyle=hd===undefined?C.dim:C.hot;
+g.beginPath();g.moveTo(0,-33);g.bezierCurveTo(14,-24,14,12,0,30);g.bezierCurveTo(-14,12,-14,-24,0,-33);g.closePath();g.fill();
+g.beginPath();g.moveTo(3,18);g.lineTo(15,24);g.lineTo(15,33);g.lineTo(2,29);g.closePath();g.fill();
+g.beginPath();g.moveTo(-3,18);g.lineTo(-15,24);g.lineTo(-15,33);g.lineTo(-2,29);g.closePath();g.fill();
+g.fillStyle=C.bg;g.fillRect(-3,-12,6,13);g.restore();
+g.font='10px '+FONT;g.textAlign='left';g.fillStyle=blows?C.fg:C.dim;g.fillText(blows?'WIND':'NO WIND',4,H-4);
+if(tn!==undefined&&tn!=hd){g.textAlign='right';g.fillStyle=C.amber;g.fillText((W<210?'TO ':'COMING TO ')+String(d.turning).toUpperCase(),W-4,H-4);}
+}
+function asHelm(d){
+var i,j,h='',t=Number(d.telegraph)||0,best=Number(d.best)||0,cs=d.controls||[],slim=asSlim('HELM'),landed=!!d.landed,chg=!!d.changing_level,hold=!!d.holding;
+var lift=Number(d.lift)||0,load=Number(d.load)||0,sink=!landed&&lift<load,fall=!landed&&lift*2<load;
+// the telegraph, full ahead at the top
+for(i=3;i>=0;i--){var can=hasCtl(TEL[i])>=0,lit=i==t,no=i>best,key=asKeyOf(TEL[i]);
+h+='<div id="ast'+i+'" class="tl'+(i==0?' zero last':'')+(lit?' lit':no?' no':can?'':' off')+'"'+(can&&!lit?' onclick="asTel('+i+')" title="'+esc(TEL[i])+'"':'')+'><span>'+TELW[i]+'</span><small>'+(lit?'ORDERED':no?(slim?'NONE':'NOT TO BE HAD'):key)+'</small></div>';}
+$('ash_tel').innerHTML=h;
+$('ash_best').innerHTML=best>0?'UP TO '+(slim?['STOP','SLOW','HALF','FULL']:TELW)[Math.min(3,best)]:'NO WAY';
+// aloft or on the ground, and whether she holds her position
+var iu=hasCtl('Lift off'),il=hasCtl('Land'),ih=hasCtl('Hold position'),now=chg?'CHANGING HEIGHT':'NOW';
+h='<div class="tl'+(!landed?' lit'+(fall?' asr asf':sink?' asr':chg?'':' zero'):iu>=0?'':' off')+'"'+(landed&&iu>=0?' onclick="asOrd('+iu+')" title="Lift off"':'')+'><span>ALOFT</span><small>'+(!landed?(fall?'FALLING':sink?'SINKING':now):iu>=0?'LIFT OFF':'')+'</small></div>';
+h+='<div class="tl'+(landed?' lit'+(chg?'':' asc'):il>=0?'':' off')+'"'+(!landed&&il>=0?' onclick="asOrd('+il+')" title="Land"':'')+'><span>LANDED</span><small>'+(landed?now:il>=0?'LAND':'')+'</small></div>';
+h+='<div class="tl last'+(hold?' lit':ih>=0?'':' off')+'"'+(!hold&&ih>=0?' onclick="asOrd('+ih+')" title="Hold position"':'')+'><span>HOLDING</span><small>'+(hold?'POSITION HELD':ih>=0?'HOLD POSITION':'')+'</small></div>';
+$('ash_state').innerHTML=h;
+$('ash_hs').innerHTML=d.voyage?'SETTING OUT':chg?'CHANGING':landed?'ON THE GROUND':hold?'HOLDING':'';
+// lift against load, the wind
+asLift('ash_lift','ash_lw',lift,load,landed,'');
+$('ash_hd').innerHTML=up(d.heading)+(d.turning&&d.turning!=d.heading?' &rarr; '+up(d.turning):'');
+var blows=d.wind_from&&Number(d.wind)>0;
+$('ash_wind').innerHTML=cell('WIND',d.wind_word?up(d.wind_word):'<small>- -</small>','','wide')+cell('FROM',blows?up(d.wind_from)+' <small>FORCE '+num(d.wind)+'</small>':'<small>- -</small>','','wide');
+// a key for every order of the helm's menu that the telegraph and the height block do not show as words
+var pad=$('ash_ctl'),one=pad.clientWidth<236,hdg=d.turning||d.heading;h='';
+for(i=0;i<cs.length;i++){var c=String(cs[i]),step=false;for(j=0;j<4;j++)if(TEL[j]==c)step=true;if(step)continue;
+var m=/^Head (north|east|south|west)$/.exec(c),k2=asKeyOf(c),on=c=='Head '+hdg,stop=/^(Cast off|Hold position|Lift off|Land)$/.test(c),q4=m&&one;
+h+='<button id="ask'+i+'" class="'+(on?'on':stop?'stop':'')+(q4?' q4':one||c.length>20?' wide':'')+'" onclick="asOrd('+i+')" title="'+esc(c)+'">'+(k2&&!q4?'<u>'+k2+'</u>':'')+esc(q4?m[1].charAt(0).toUpperCase():c)+'</button>';}
+$('ash_os').innerHTML=cs.length?'AT THE HELM':'';
+pad.innerHTML=h||(cs.length?'':'<div class="watch">No order can be given from here just now.</div>');
+$('ash_khelp').innerHTML=cs.length?(slim?'W S: the telegraph. Q E: port, starboard.':'Keys work while this window has the focus. W S or up down: the telegraph, a step at a time. Q E or left right: bring her round to port or starboard.'):'';
+// what the helm has to say, as much of it as leaves the orders in sight
+var ds=d.drives||[],ready=0;for(i=0;i<ds.length;i++)if(ds[i].ready)ready++;
+var ws=[];
+if(fall)ws.push(['FALLING: her lift is under half her load.',C.red,1,'FALLING']);
+else if(sink)ws.push(['SINKING: her lift is under her load.',C.red,0,'SINKING']);
+else if(landed&&lift<load)ws.push(['Her lift is under her load.',C.amber,0,'LIFT UNDER LOAD']);
+if(d.voyage)ws.push(['Setting out on a voyage: nobody steers her.',C.red,0,'SETTING OUT']);
+if(d.refusal)ws.push(['Refused: '+d.refusal,C.amber]);
+if(!ready)ws.push([ds.length?'No engine is ready: she drifts at slow ahead.':'No engine is fitted: she drifts at slow ahead.',C.amber,0,'NO ENGINE: DRIFTS']);
+if(chg)ws.push(['She is changing height.',C.fg,0,'CHANGING HEIGHT']);
+var sec=$('ash_osec');
+asWarns('ash_warns','ash_wn',ws,ws.length);
+if(sec.scrollHeight>sec.clientHeight+1)$('ash_khelp').innerHTML='';
+asFit('ash_warns','ash_wn',ws,sec);
+// her engines, and the rose once its box has its size
+var box=$('ash_drives');ready=asDrives(ds,box,slim);
+$('ash_dn').innerHTML=ds.length?ready+' OF '+ds.length+' READY':'NONE';
+asRose(d);
+}
+// ---- GAS
+function asRank(c){return c.burnt?3:Number(c.holes)>0?2:(!c.gas||(Number(c.fill)||0)<0.35)?1:0;}
+function asWhere(c){var a=Number(c.along)||0,x=Number(c.across)||0,t=[];if(a)t.push(Math.abs(a)+(a>0?' FWD':' AFT'));if(x)t.push(Math.abs(x)+(x>0?' STBD':' PORT'));return t.length?t.join(' '):'AT THE HELM';}
+// her gas cells from above, bow up, each where it hangs from the helm: list holds {c: the cell, n: its number}
+function asPlan(list){
+var cv=$('asg_plan'),g=canvasIn($('asg_planbox'),cv);if(!g)return;
+var W=cv.width,H=cv.height,i,j,c,x0=0,x1=0,y0=0,y1=0,a0=null,a1=0,b0=0,b1=0;
+for(i=0;i<list.length;i++){c=list[i].c;var ax=Number(c.across)||0,al=Number(c.along)||0;if(ax<x0)x0=ax;if(ax>x1)x1=ax;if(al<y0)y0=al;if(al>y1)y1=al;
+if(a0===null){a0=a1=ax;b0=b1=al;}else{if(ax<a0)a0=ax;if(ax>a1)a1=ax;if(al<b0)b0=al;if(al>b1)b1=al;}}
+var cols=x1-x0+1,rows=y1-y0+1,pt=22,S=Math.max(4,Math.min(64,Math.floor(Math.min((W-30)/cols,(H-pt-22)/rows)))),ox=Math.round((W-cols*S)/2),oy=pt+6+Math.round((H-pt-22-rows*S)/2),gap=S>=14?2:1;
+function X(a){return ox+(a-x0)*S;}
+function Y(a){return oy+(y1-a)*S;}
+function dash(on){if(g.setLineDash)g.setLineDash(on?[3,3]:[]);}
+if(!list.length){g.fillStyle=C.dim;g.textAlign='center';g.font='11px '+FONT;g.fillText('NO GAS CELL IS FITTED',W/2,H/2-S);}
+else{
+// her envelope around them, and which end is the bow
+var ex=X(a0)-5.5,ey=Y(b1)-5.5,ew=(a1-a0+1)*S+11,eh=(b1-b0+1)*S+11,er=Math.min(ew,eh)*0.3;
+g.strokeStyle=C.ring;g.lineWidth=1;dash(1);g.beginPath();g.moveTo(ex+er,ey);g.lineTo(ex+ew-er,ey);g.quadraticCurveTo(ex+ew,ey,ex+ew,ey+er);g.lineTo(ex+ew,ey+eh-er);g.quadraticCurveTo(ex+ew,ey+eh,ex+ew-er,ey+eh);g.lineTo(ex+er,ey+eh);g.quadraticCurveTo(ex,ey+eh,ex,ey+eh-er);g.lineTo(ex,ey+er);g.quadraticCurveTo(ex,ey,ex+er,ey);g.stroke();dash(0);
+var bx=ex+ew/2,by=Math.max(15,ey-7);g.fillStyle=C.dim;g.font='10px '+FONT;g.textAlign='left';g.fillText('BOW',bx+1,by);g.beginPath();g.moveTo(bx-12,by-9);g.lineTo(bx-7,by);g.lineTo(bx-17,by);g.closePath();g.fill();
+}
+for(i=0;i<list.length;i++){c=list[i].c;
+var x=X(Number(c.across)||0)+gap,y=Y(Number(c.along)||0)+gap,s=S-2*gap,f=Math.max(0,Math.min(1,Number(c.fill)||0)),hyd=c.gas=='hydrogen',hl=Number(c.holes)||0;
+if(c.burnt){g.fillStyle='#1d0b09';g.fillRect(x,y,s,s);g.strokeStyle=C.red;g.lineWidth=1;dash(1);g.strokeRect(x+0.5,y+0.5,s-1,s-1);dash(0);
+g.beginPath();g.moveTo(x+2,y+2);g.lineTo(x+s-2,y+s-2);g.moveTo(x+s-2,y+2);g.lineTo(x+2,y+s-2);g.stroke();}
+else{g.fillStyle='#07121a';g.fillRect(x,y,s,s);
+// the gas stands in it from the foot: amber for hydrogen, which burns
+if(c.gas&&f>0){var fh=Math.max(1,Math.round((s-2)*f));g.globalAlpha=0.85;g.fillStyle=hyd?C.amber:C.fg;g.fillRect(x+1,y+s-1-fh,s-2,fh);g.globalAlpha=1;}
+var lw=hl>0?2:1;g.strokeStyle=hl>0?C.red:!c.gas?C.dim:hyd?C.amber:C.mid;g.lineWidth=lw;dash(!c.gas&&!hl);g.strokeRect(x+lw/2,y+lw/2,s-lw,s-lw);dash(0);
+if(hyd&&s>=12){var fl=Math.max(4,Math.round(s*0.3));g.fillStyle=C.amber;g.beginPath();g.moveTo(x,y);g.lineTo(x+fl,y);g.lineTo(x,y+fl);g.closePath();g.fill();}
+// a red mark for each hole, up to three
+var hs=Math.max(2,Math.round(s*0.14));for(j=0;j<hl&&j<3&&s>=8;j++){var px=x+s-3-(j+1)*hs-j*2;g.fillStyle=C.bg;g.fillRect(px-1,y+2,hs+2,hs+2);g.fillStyle=C.red;g.fillRect(px,y+3,hs,hs);}}
+if(S>=18){g.font='bold '+(S>=30?12:10)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=3;g.strokeStyle=C.bg;g.strokeText(String(list[i].n),x+s/2,y+s/2+1);g.fillStyle=c.burnt?C.red:C.hot;g.fillText(String(list[i].n),x+s/2,y+s/2+1);g.textBaseline='alphabetic';g.lineJoin='miter';}}
+// the helm
+var hx=X(0)+S/2,hy=Y(0)+S/2,hr=Math.max(4,Math.min(9,S*0.3));
+g.fillStyle=C.bg;g.strokeStyle=C.hot;g.lineWidth=2;g.beginPath();g.moveTo(hx,hy-hr);g.lineTo(hx+hr,hy);g.lineTo(hx,hy+hr);g.lineTo(hx-hr,hy);g.closePath();g.fill();g.stroke();
+}
+function asGas(d){
+var i,h='',src=d.cells||[],list=[],slim=asSlim('GAS'),read=known(d.landed),landed=!!d.landed,lift=Number(d.lift)||0,load=Number(d.load)||0,sink=!!d.sinking,fall=!!d.falling,hyd=Number(d.hydrogen)||0,burnt=0,holed=0,holes=0,c;
+// numbered from the bow aft and from port to starboard, then listed worst first
+for(i=0;i<src.length;i++)list.push({c:src[i],n:0});
+list.sort(function(a,b){return ((Number(b.c.along)||0)-(Number(a.c.along)||0))||((Number(a.c.across)||0)-(Number(b.c.across)||0));});
+for(i=0;i<list.length;i++){c=list[i].c;list[i].n=i+1;if(c.burnt)burnt++;else if(Number(c.holes)>0){holed++;holes+=Number(c.holes);}}
+var worst=list.slice(0);
+worst.sort(function(a,b){return (asRank(b.c)-asRank(a.c))||((Number(a.c.fill)||0)-(Number(b.c.fill)||0))||(a.n-b.n);});
+var box=$('asg_cells'),room=Math.max(2,Math.floor((box.clientHeight-8)/21)),show=worst.length>room?room-1:worst.length;
+for(i=0;i<show;i++){c=worst[i].c;var f=Number(c.fill)||0,hl=Number(c.holes)||0,gt=c.gas=='hydrogen'?['H2','amb']:c.gas=='helium'?['HE','']:c.gas?[String(c.gas).slice(0,2).toUpperCase(),'']:['--','dim'];
+var st=c.burnt?'BURNT':hl>0?hl+(hl==1?' HOLE':' HOLES'):!c.gas?'EMPTY':'',fc=c.burnt||f<0.35?'bad':f<0.75?'amb':'ok';
+h+='<div class="vw'+(c.burnt?' asd':'')+'"><span class="q asq">'+worst[i].n+'</span><span class="s asgt '+gt[1]+'">'+gt[0]+'</span><span class="t" title="'+esc(c.name)+', '+asWhere(c).toLowerCase()+(c.gas?', '+esc(c.gas):'')+', lifts '+asN(c.lift)+' of '+asN(c.max_lift)+'">'+(slim&&st?'<span class="'+(st=='EMPTY'?'dim':'bad')+'">'+st+'</span>':asWhere(c)+(slim?'':'<small>'+up(c.name)+'</small>'))+'</span>'+(st&&!slim?'<span class="s '+(st=='EMPTY'?'dim':'bad')+'">'+st+'</span>':'')+'<span class="p '+fc+'">'+pct(f)+' %</span></div>';}
+if(show<worst.length)h+='<div class="vw"><span class="t dim">'+(worst.length-show)+(slim?' more, none worse':' more, none of them worse')+'</span></div>';
+box.innerHTML=h||'<div class="line dim"><span>No gas cell is fitted.</span></div>';
+$('asg_cn').innerHTML=list.length?'WORST FIRST':'';
+// the worst of it
+var a=$('asg_alert'),ac='green',al2='ALOFT',ar=slim?(lift>=load?'+':'-')+asN(Math.abs(lift-load)):lift>=load?asN(lift-load)+' to spare':'short by '+asN(load-lift);
+if(!read){ac='';al2='NO READING';ar='';}
+else if(fall){ac='red asf';al2='FALLING';if(!slim)ar='she will crash';}
+else if(sink){ac='red';al2='SINKING';}
+else if(landed){ac=lift<load?'amber':'lit';al2='LANDED';}
+a.className='band '+ac;a.innerHTML='<b>'+al2+'</b><span>'+esc(ar)+'</span>';
+asLift('asg_lift','asg_lw',lift,load,landed||!read,cell('CELLS',String(list.length),'','odd')+cell('TILES',num(d.tiles),'','even'));
+var ws=[];
+if(fall)ws.push(['FALLING: her lift is under half her load. She will crash.',C.red,1,'SHE WILL CRASH']);
+else if(sink)ws.push(['SINKING: her lift is under her load.',C.red,0,'SINKING']);
+else if(read&&landed&&lift<load)ws.push(['Her lift is under her load.',C.amber,0,'LIFT UNDER LOAD']);
+if(burnt)ws.push([burnt+(burnt==1?' cell is':' cells are')+' burnt out.',C.red,0,burnt+(burnt==1?' CELL':' CELLS')+' BURNT']);
+if(holes)ws.push([holes+(holes==1?' hole':' holes')+' open in '+holed+(holed==1?' cell.':' cells.'),C.amber,0,holes+(holes==1?' HOLE':' HOLES')+' IN '+holed+(holed==1?' CELL':' CELLS')]);
+if(hyd)ws.push(['HYDROGEN in '+hyd+(hyd==1?' cell':' cells')+': it can burn.',C.amber,0,'HYDROGEN: '+hyd+(hyd==1?' CELL':' CELLS')]);
+if(read&&!list.length)ws.push(['No gas cell is fitted.',C.amber]);
+asFit('asg_warns','asg_wn',ws,$('asg_wsec'));
+$('asg_leg').innerHTML='<span><i class="he"></i>HELIUM</span><span><i class="h2"></i>HYDROGEN, BURNS</span><span><i class="ho"></i>HOLED</span><span><i class="bu"></i>BURNT</span><span><i class="hm"></i>HELM</span>';
+asPlan(list);
+}
+// ---- a car, truck, APC or tank (kind vehicle): DRIVE, HULL, GUN and CREW
+var VSIDE=['front','back','left','right'],VSIDEW={front:'FRONT',back:'REAR',left:'LEFT',right:'RIGHT'};
+var VARM=['INTACT','DAMAGED','CRITICAL','BREACHED'],VARMC=['ok','amb','bad','bad'];
+var VBAND={good:['GOOD','ok'],worn:['WORN','amb'],failing:['FAILING','bad'],broken:['BROKEN','bad']};
+var VCREW=[['driver','DRIVER'],['gunner','GUNNER'],['loader','LOADER'],['commander','COMMANDER']];
+var VARC=['OVER THE NOSE','RIGHT FRONT','RIGHT SIDE','RIGHT REAR','OVER THE REAR','LEFT REAR','LEFT SIDE','LEFT FRONT'];
+function vCtl(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='vehicle'&&(R.page=='DRIVE'||R.page=='GUN')&&i>=0&&i<cs.length)go('control',cs[i]);}
+function vTurn(n){return ((Math.round(Number(n)||0)%360)+360)%360;}
+function vDeg(n){n=vTurn(n);return (n<10?'00':n<100?'0':'')+n;}
+function vPoint(n){return ['N','NE','E','SE','S','SW','W','NW'][Math.round(vTurn(n)/45)%8];}
+function vDist(t){t=Math.max(0,Math.round(Number(t)||0));return t<1000?t+' <small>m</small>':num(t/1000,t<10000?2:1)+' <small>km</small>';}
+function vEngine(s){return s=='on'?['RUNNING','green','ok']:s=='off'?['OFF','off','']:s=='broken'?['DAMAGED','red','bad']:['NONE FITTED','red','bad'];}
+function vWorst(sd){var i,w=-1,s;for(i=0;i<4;i++){s=sd?sd[VSIDE[i]]:null;if(known(s)&&Number(s)>w)w=Math.min(3,Number(s));}return w;}
+function vRoom(page){return $('p_vehicle_'+page).clientHeight-14;}
+// a narrow window sets smaller figures (the vs rules in the style sheet)
+function vSlim(page){var e=$('p_vehicle_'+page),slim=e.clientWidth<720;e.className='pg'+(slim?' vs':'');return slim;}
+// a key for each control of the station; the last of an odd count, and Fire, run the full width,
+// and in a narrow column every key does. Returns the rows they take.
+function vKeys(id,cs,pre){
+var i,h='',n=cs.length,fire=n&&cs[n-1]=='Fire'?1:0,odd=(n-fire)%2==1,one=$(id).clientWidth<236;
+for(i=0;i<n;i++){var wide=one||(fire&&i==n-1)||(odd&&i==n-1-fire),cls=cs[i]=='Fire'?'now':/^(Stop the engine|Shift to )/.test(cs[i])?'stop':'';
+h+='<button id="'+pre+i+'" class="'+cls+(wide?' wide':'')+'" onclick="vCtl('+i+')" title="'+esc(cs[i])+'">'+esc(cs[i])+'</button>';}
+$(id).innerHTML=h;
+return one?n:Math.ceil((n-fire)/2)+fire;
+}
+// every warning that fits room pixels: one column, two when it must, then a count of the rest
+function vWarns(id,cnt,ws,room){
+var e=$(id),i,h='',per=Math.max(2,Math.floor(room/27)),two=ws.length>per,most=two?per*2:per,show=ws.length>most?most-1:ws.length;
+$(cnt).innerHTML=ws.length?String(ws.length):'';
+for(i=0;i<show;i++){var wc=colour(ws[i][1],'#ffc040');h+='<div class="w" style="color:'+wc+';border-left-color:'+wc+'" title="'+esc(ws[i][0])+'">'+esc(ws[i][0])+'</div>';}
+if(show<ws.length)h+='<div class="w dim" style="border-left-color:#1c4a55">+ '+(ws.length-show)+' MORE</div>';
+e.className=two?'wg vt':'';
+e.innerHTML=h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>';
+}
+// the vehicle from above, nose up: o.sides, o.wheels or o.gear, o.engine, o.leaking, o.bearing
+function vPlan(box,cv,o){
+var g=canvasIn(box,cv);if(!g)return;
+var W=cv.width,H=cv.height,i,sd=o.sides||{},ws=o.wheels||null,pt=8,pb=o.legend&&W>=240?30:8;
+var hh=Math.max(40,H-pt-pb-44),hw=Math.max(24,Math.min(hh*0.5,(W-72)/1.5));hh=Math.min(hh,hw*2.3);
+var tw=Math.max(6,Math.round(hw*0.17)),gap=Math.max(3,Math.round(hw*0.05)),cx=Math.round(W/2),x0=Math.round(cx-hw/2),x1=x0+Math.round(hw),y0=Math.round(pt+22+(H-pt-pb-44-hh)/2),y1=y0+Math.round(hh),cy=(y0+y1)/2,at=Math.max(5,Math.round(hw*0.085)),ch=Math.round(hw*0.2);
+var SC=[C.green,C.amber,C.red,C.red];
+function box4(x,y,w,h2,r){g.beginPath();g.moveTo(x+r,y);g.lineTo(x+w-r,y);g.lineTo(x+w,y+r);g.lineTo(x+w,y+h2-r);g.lineTo(x+w-r,y+h2);g.lineTo(x+r,y+h2);g.lineTo(x,y+h2-r);g.lineTo(x,y+r);g.closePath();}
+function dash(on){if(g.setLineDash)g.setLineDash(on?[5,4]:[]);}
+function fit(text,max){return g.measureText(text).width<=max?text:'';}
+function part(x,y,w,h2,band){
+var col=band=='good'?C.green:band=='worn'?C.amber:band=='plain'?C.mid:C.red,q;
+box4(x,y,w,h2,Math.min(3,w/3));
+if(band=='broken'){g.fillStyle=C.bg;g.fill();g.strokeStyle=C.red;g.lineWidth=2;dash(1);g.stroke();dash(0);
+g.lineWidth=1.5;g.beginPath();g.moveTo(x+2,y+2);g.lineTo(x+w-2,y+h2-2);g.moveTo(x+w-2,y+2);g.lineTo(x+2,y+h2-2);g.stroke();return;}
+g.fillStyle=col;g.fill();g.strokeStyle=C.bg;g.lineWidth=1;
+for(q=y+4;q<y+h2-2;q+=4){g.beginPath();g.moveTo(x+1,Math.round(q)+0.5);g.lineTo(x+w-1,Math.round(q)+0.5);g.stroke();}
+}
+// the running gear: every wheel and track where it runs (a track runs the length of its tile, a
+// wheel is short), or a track a side when only the sides are known
+var mid=[];
+if(ws&&ws.length){var lo=null,hi=null;
+for(i=0;i<ws.length;i++){var al=Number(ws[i].along)||0;if(lo===null||al<lo)lo=al;if(hi===null||al>hi)hi=al;}
+var span=hi-lo,rows=Math.round(span)+1,sh=Math.max(6,Math.min(hh*0.34,(hh-4)/rows-3));
+for(i=0;i<ws.length;i++){var w=ws[i],ph=/track/i.test(String(w.name))?sh:Math.min(sh,Math.max(8,tw*2)),fr=span>0?(hi-(Number(w.along)||0))/span:0.5,wy=Math.round(y0+2+fr*(hh-4-ph));
+if(w.side=='left')part(x0-gap-tw,wy,tw,ph,w.band);else if(w.side=='right')part(x1+gap,wy,tw,ph,w.band);else mid.push([wy,w.band,ph]);}}
+else if(o.gear){part(x0-gap-tw,y0+2,tw,hh-4,o.gear.left?'broken':'plain');part(x1+gap,y0+2,tw,hh-4,o.gear.right?'broken':'plain');}
+// the hull, its nose cut at the corners
+g.beginPath();g.moveTo(x0+ch,y0);g.lineTo(x1-ch,y0);g.lineTo(x1,y0+ch);g.lineTo(x1,y1);g.lineTo(x0,y1);g.lineTo(x0,y0+ch);g.closePath();g.fillStyle='#07121a';g.fill();g.strokeStyle=C.ring;g.lineWidth=1;g.stroke();
+for(i=0;i<mid.length;i++)part(Math.round(cx-tw/2),mid[i][0],tw,mid[i][2],mid[i][1]);
+// each side in the colour of its worst plate
+function plate(side,trace){
+var s=sd[side],kn=known(s);s=Math.max(0,Math.min(3,Number(s)||0));
+g.lineJoin='miter';g.lineCap='butt';
+if(!kn){g.strokeStyle=C.ring;g.lineWidth=1;dash(1);trace();g.stroke();dash(0);return;}
+g.strokeStyle=SC[s];g.lineWidth=at;trace();g.stroke();
+if(s==3){g.strokeStyle=C.bg;g.lineWidth=Math.max(1,at-4);trace();g.stroke();g.strokeStyle=C.red;g.lineWidth=1;dash(1);trace();g.stroke();dash(0);}
+}
+var hf=at/2;
+plate('front',function(){g.beginPath();g.moveTo(x0+hf,y0+ch+1);g.lineTo(x0+ch+hf*0.4,y0+hf);g.lineTo(x1-ch-hf*0.4,y0+hf);g.lineTo(x1-hf,y0+ch+1);});
+plate('left',function(){g.beginPath();g.moveTo(x0+hf,y0+ch+4);g.lineTo(x0+hf,y1-at-3);});
+plate('right',function(){g.beginPath();g.moveTo(x1-hf,y0+ch+4);g.lineTo(x1-hf,y1-at-3);});
+plate('back',function(){g.beginPath();g.moveTo(x0,y1-hf);g.lineTo(x1,y1-hf);});
+// the engine in the tail and the tank before it
+var iw=x1-x0-2*at-10,ex=x0+at+5,eh=Math.round(Math.min(30,hh*0.14)),ey=y1-at-5-eh,th=Math.round(Math.min(22,hh*0.1)),ty=ey-5-th,st=o.engine,label;
+if(st&&iw>12){g.font='10px '+FONT;g.textAlign='center';g.textBaseline='middle';
+var ec=st=='on'?C.green:st=='broken'?C.red:st=='off'?C.dim:C.ring;
+if(st=='broken'){g.fillStyle=C.red;g.fillRect(ex,ey,iw,eh);}
+g.strokeStyle=ec;g.lineWidth=1;dash(st=='none');g.strokeRect(ex+0.5,ey+0.5,iw-1,eh-1);dash(0);
+label=fit(st=='none'?'NO ENGINE':st=='broken'?'ENGINE OUT':'ENGINE',iw-4)||fit('ENG',iw-4);
+g.fillStyle=st=='broken'?C.bg:ec==C.ring?C.dim:ec;if(label&&eh>=11)g.fillText(label,cx,ey+eh/2+1);
+g.strokeStyle=o.leaking?C.amber:C.ring;g.strokeRect(ex+0.5,ty+0.5,iw-1,th-1);
+label=fit(o.leaking?'TANK LEAKS':'TANK',iw-4)||fit(o.leaking?'LEAK':'',iw-4);
+g.fillStyle=o.leaking?C.amber:C.dim;if(label&&th>=11)g.fillText(label,cx,ty+th/2+1);}
+// the gun where it bears from the nose
+if(known(o.bearing)){var a=vTurn(o.bearing)*Math.PI/180,tr=Math.max(6,hw*0.22),gy=y0+hh*0.4,gl=Math.max(tr+10,hh*0.4),gc=o.traversing?C.amber:C.hot,bx=cx+Math.sin(a)*gl,by=gy-Math.cos(a)*gl;
+g.lineCap='butt';g.strokeStyle=C.bg;g.lineWidth=8;g.beginPath();g.moveTo(cx,gy);g.lineTo(bx,by);g.stroke();
+g.strokeStyle=gc;g.lineWidth=4;g.beginPath();g.moveTo(cx,gy);g.lineTo(bx,by);g.stroke();
+g.fillStyle='#0b1d26';g.strokeStyle=gc;g.lineWidth=2;g.beginPath();g.arc(cx,gy,tr,0,Math.PI*2);g.fill();g.stroke();
+g.fillStyle=gc;g.beginPath();g.arc(cx,gy,2.5,0,Math.PI*2);g.fill();}
+// what each side reads
+function tag(side,x,y,turn){
+var s=sd[side],kn=known(s);s=Math.max(0,Math.min(3,Number(s)||0));
+g.font='11px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillStyle=kn?SC[s]:C.dim;
+g.save();g.translate(x,y);if(turn)g.rotate(turn);g.fillText(VSIDEW[side]+' '+(kn?VARM[s]:'NO PLATE'),0,0);g.restore();
+}
+tag('front',cx,y0-11,0);tag('back',cx,y1+12,0);
+tag('left',x0-gap-tw-11,cy,-Math.PI/2);tag('right',x1+gap+tw+11,cy,Math.PI/2);
+// the colours
+if(pb>=30){var ks=[['GOOD',C.green,0],['WORN',C.amber,0],['CRITICAL',C.red,0],['GONE',C.red,1]],kw=0,kx;
+g.font='10px '+FONT;g.textAlign='left';g.textBaseline='middle';
+for(i=0;i<ks.length;i++)kw+=14+g.measureText(ks[i][0]).width+(i<ks.length-1?12:0);
+kx=Math.round((W-kw)/2);
+for(i=0;i<ks.length;i++){if(ks[i][2]){g.strokeStyle=ks[i][1];g.lineWidth=1;dash(1);g.strokeRect(kx+0.5,H-18.5,9,9);dash(0);}else{g.fillStyle=ks[i][1];g.fillRect(kx,H-19,10,10);}
+g.fillStyle=C.dim;g.fillText(ks[i][0],kx+14,H-13);kx+=14+g.measureText(ks[i][0]).width+12;}}
+}
+
+// ---- DRIVE (vehicle)
+function vDial(d){
+var cv=$('vd_dial'),g=canvasIn($('vd_dialbox'),cv);if(!g)return;
+var W=cv.width,H=cv.height,top=Number(d.top_kmh)||0,sp=Number(d.kmh)||0,v,a,b;
+var full=Math.max(10,Math.ceil(Math.max(top,sp)/10)*10),r=Math.max(34,Math.min(W/2-14,(H-16)/1.92)),cx=W/2,cy=Math.round((H-r*1.92)/2+r)+2,share=Math.max(0,Math.min(1,sp/full));
+var step=full<=40?5:full<=80?10:full<=160?20:50,minor=step==5?1:step/2,small=r<70;
+function ang(s){return (-120+240*s)*Math.PI/180;}
+function pt(s,rad){var q=ang(s);return [cx+Math.sin(q)*rad,cy-Math.cos(q)*rad];}
+// the scale: a dim arc, lit as far as the needle, the top gear's speed marked
+g.lineWidth=small?5:7;g.strokeStyle=C.grid;g.beginPath();g.arc(cx,cy,r,ang(0)-Math.PI/2,ang(1)-Math.PI/2);g.stroke();
+if(share>0){g.strokeStyle=d.reverse?C.amber:C.mid;g.beginPath();g.arc(cx,cy,r,ang(0)-Math.PI/2,ang(share)-Math.PI/2);g.stroke();}
+g.font=(small?'10px ':'11px ')+FONT;g.textAlign='center';g.textBaseline='middle';
+for(v=0;v<=full+0.001;v+=minor){var major=Math.abs(v/step-Math.round(v/step))<0.001;if(small&&!major)continue;
+a=pt(v/full,r-4);b=pt(v/full,r-(major?14:9));g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();
+if(major&&(!small||Math.round(v/step)%2==0)){b=pt(v/full,r-(small?22:27));g.fillStyle=C.dim;g.fillText(String(Math.round(v)),b[0],b[1]);}}
+if(top>0&&top<=full){a=pt(top/full,r+7);b=pt(top/full,r-7);g.strokeStyle=C.green;g.lineWidth=3;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();}
+// the needle and the figure
+a=pt(share,r-16);b=pt(share,-r*0.13);g.strokeStyle=C.hot;g.lineWidth=3;g.beginPath();g.moveTo(b[0],b[1]);g.lineTo(a[0],a[1]);g.stroke();
+g.fillStyle=C.amber;g.beginPath();g.arc(cx,cy,small?4:5,0,Math.PI*2);g.fill();
+g.fillStyle=d.reverse&&sp>0?C.amber:C.hot;g.font='bold '+Math.round(r*0.42)+'px '+FONT;g.textBaseline='alphabetic';g.fillText(num(sp,sp>0&&sp<10?1:0),cx,cy+r*0.73);
+g.fillStyle=C.dim;g.font='11px '+FONT;g.fillText(d.reverse&&sp>0?'km/h IN REVERSE':'km/h',cx,cy+r*0.73+16);
+}
+function vDrive(d){
+var i,h='',st=String(d.engine||'none'),gear=known(d.gear)?Number(d.gear)||0:null,top=Math.max(1,Number(d.top)||0,gear||0),rev=!!d.reverse,cs=d.controls||[],kmh=Number(d.kmh)||0,en=vEngine(st);
+vSlim('DRIVE');
+$('vd_on').innerHTML=d.moving&&kmh>0?(rev?'BACKING':'UNDER WAY'):'STANDING';
+$('vd_gear').innerHTML=gear===null?(st=='on'?'':'ENGINE '+(st=='off'?'OFF':'OUT')):gear>0?'GEAR '+gear+' OF '+top:'NEUTRAL';
+for(i=0;i<=top;i++)h+='<div class="nt'+(i==0?' zero':'')+(i==top?' last':'')+(gear!==null&&i<=gear&&(i>0||gear==0)?' lit':'')+'">'+(i==0?'N':i)+'</div>';
+$('vd_notches').innerHTML=h;
+$('vd_way').innerHTML=rev?'REVERSE':'FORWARD';
+$('vd_dir').innerHTML='<div class="gr"><span><span class="big'+(rev?'':' lit')+'">F</span><span class="big'+(rev?' amber':'')+'">R</span></span><span class="k">TOP <span class="v">'+num(d.top_kmh,Number(d.top_kmh)%1?1:0)+' <small>km/h</small></span></span></div>';
+// the engine and what it has to burn
+var e=$('vd_eng');e.className='an '+en[1];
+e.innerHTML=(d.steam?'STEAM ':'')+'ENGINE'+(d.engine_name?' &middot; '+up(d.engine_name):'')+'<b>'+en[0]+'</b>';
+var share=d.fuel,tank=Number(d.fuel_max)||0,left=Number(d.fuel_left)||0,has=known(share)&&tank>0,ls=d.lines||[];
+$('vd_fp').innerHTML=has?pct(share)+' %':'';
+if(has){h=bar('IN THE TANK',share,num(left,left<100&&left%1?1:0)+' <small>/ '+fig(tank)+' L</small>',[[0.15,0]],0.15);
+h+='<div class="fts" style="margin-top:0"><div class="ft"><span class="k">RANGE</span><b'+(share<0.15?' class="bad"':'')+'>'+vDist(d.range)+'</b></div><div class="ft r"><span class="k">LEFT</span><b'+(share<0.15?' class="bad"':'')+'>'+num(left,left<100&&left%1?1:0)+' <small>L</small></b></div></div>';}
+else h='<div class="line dim"><span>No fuel tank is connected to the engine.</span></div>';
+$('vd_fuel').innerHTML=h;
+h='';for(i=has?1:0;i<ls.length;i++)h+='<div class="note">'+esc(ls[i])+'</div>';
+$('vd_lines').innerHTML=h||'<div class="line dim"><span>The gauge reads nothing more.</span></div>';
+// every warning, and the driver's keys
+var rows=vKeys('vd_ctl',cs,'vdk');
+vWarns('vd_warns','vd_wn',d.warn||[],vRoom('DRIVE')-(cs.length?rows*42+12:44)-76);
+$('vd_who').innerHTML=cs.length?'DRIVER':'WATCHING';
+$('vd_note').innerHTML=cs.length?'':'<div class="watch">WATCHING - the driver has the wheel and the lever</div>';
+// the dial last, once the boxes under it have their height
+vDial(d);
+}
+
+// ---- HULL (vehicle)
+function vHull(d){
+var i,h='',sd=d.sides||{},ws=(d.wheels||[]).slice(0),st=String(d.engine||'none'),en=vEngine(st),worst=vWorst(sd),br=[],crit=[],out=0,bad=0;
+vSlim('HULL');
+$('vh_hd').innerHTML=d.heading?'NOSE '+up(d.heading):'';
+for(i=0;i<4;i++){var s=sd[VSIDE[i]],kn=known(s);s=Math.max(0,Math.min(3,Number(s)||0));if(kn&&s>=3)br.push(VSIDEW[VSIDE[i]]);else if(kn&&s==2)crit.push(VSIDEW[VSIDE[i]]);
+h+=cell(VSIDEW[VSIDE[i]],kn?VARM[s]:'<small>NO PLATE</small>',kn?VARMC[s]:'dim','wide');}
+$('vh_sides').innerHTML=h;
+// the running gear, the worst first
+for(i=0;i<ws.length;i++){if(ws[i].band=='broken')out++;else if(ws[i].band=='failing')bad++;}
+ws.sort(function(a,b){return (Number(a.condition)||0)-(Number(b.condition)||0);});
+$('vh_wn').innerHTML=ws.length?(out?out+'/'+ws.length+' OUT':ws.length+' FITTED'):'';
+var box=$('vh_wheels'),slim=box.clientWidth<230,room=Math.max(2,Math.floor((box.clientHeight-8)/21)),show=ws.length>room?room-1:ws.length;h='';
+for(i=0;i<show;i++){var w=ws[i],b=VBAND[w.band]||['- -','dim'],al=Number(w.along)||0;
+h+='<div class="vw"><span class="q">'+(w.side=='left'?'L':w.side=='right'?'R':'C')+'</span><span class="t" title="'+esc(w.name)+'">'+up(w.name)+'<small>'+(al>0.4?'FRONT':al<-0.4?'REAR':'MID')+'</small></span>'+(slim?'':'<span class="s '+b[1]+'">'+b[0]+'</span>')+'<span class="p '+b[1]+'">'+pct(w.condition)+' %</span></div>';}
+if(show<ws.length)h+='<div class="vw"><span class="t dim">'+(ws.length-show)+' more, none of them worse</span></div>';
+box.innerHTML=h||'<div class="line dim"><span>No wheel or track is fitted.</span></div>';
+$('vh_eng').innerHTML=cell('ENGINE',en[0],en[2],'wide')+cell('FUEL TANK',d.leaking?'LEAKING':'TIGHT',d.leaking?'amb':'ok','wide')+cell('FRAMES',num(d.frames),'','wide');
+// the worst of it
+var a=$('vh_alert'),ac='green',al2='SOUND',ar=num(d.frames)+' frames';
+if(br.length){ac='red';al2='BREACHED';ar=br.join(', ');}
+else if(out){ac='red';al2='RUNNING GEAR';ar=out+' OUT OF '+ws.length;}
+else if(st=='broken'||st=='none'){ac='red';al2='ENGINE';ar=en[0];}
+else if(crit.length){ac='amber';al2='CRITICAL';ar=crit.join(', ');}
+else if(d.leaking){ac='amber';al2='FUEL TANK';ar='LEAKING';}
+else if(bad){ac='amber';al2='RUNNING GEAR';ar=bad+' FAILING';}
+else if(worst==1){ac='amber';al2='DAMAGED';ar='armour';}
+a.className='band '+ac;a.innerHTML='<b>'+al2+'</b><span>'+esc(ar)+'</span>';
+vWarns('vh_warns','vh_an',d.warn||[],vRoom('HULL')-232);
+vPlan($('vh_planbox'),$('vh_plan'),{sides:sd,wheels:d.wheels||[],engine:st,leaking:!!d.leaking,legend:1});
+}
+
+// ---- GUN (vehicle)
+function vBearing(d){
+var cv=$('vg_dial'),g=canvasIn($('vg_dialbox'),cv);if(!g)return;
+var W=cv.width,H=cv.height,cx=Math.round(W/2),cy=Math.round(H/2),r=Math.max(30,Math.min(W,H)/2-24),i,p,q,brg=vTurn(d.bearing),hd=vTurn(d.hull_heading),col=d.traversing?C.amber:C.hot;
+function pt(deg,rad){var a=deg*Math.PI/180;return [cx+Math.sin(a)*rad,cy-Math.cos(a)*rad];}
+function seg(a,b){g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();}
+// the rim, in degrees off the nose
+g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke();
+g.strokeStyle=C.grid;g.beginPath();g.arc(cx,cy,r*0.55,0,Math.PI*2);g.stroke();
+for(i=0;i<360;i+=15){var major=i%90==0;g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;seg(pt(i,r),pt(i,r-(major?12:i%45==0?8:5)));}
+g.font='11px '+FONT;g.textAlign='center';g.textBaseline='middle';
+if(r>=70)for(i=0;i<4;i++){p=pt(i*90,r-24);g.fillStyle=i==0?C.hot:C.dim;g.fillText(vDeg(i*90),p[0],p[1]+1);}
+// north, on the rim
+p=pt(-hd,r+3);q=pt(-hd,r+9);g.strokeStyle=C.green;g.lineWidth=2;seg(p,q);
+p=pt(-hd,r+16);g.fillStyle=C.green;g.font='bold 11px '+FONT;g.fillText('N',p[0],p[1]+1);
+// the arc the gun lies in
+var a0=(brg-7.5-90)*Math.PI/180,a1=(brg+7.5-90)*Math.PI/180;
+g.globalAlpha=0.16;g.fillStyle=col;g.beginPath();g.moveTo(cx,cy);g.arc(cx,cy,r-13,a0,a1);g.closePath();g.fill();g.globalAlpha=1;
+// the hull, nose up
+var hw=Math.round(r*0.34),hh=Math.round(r*0.66),x0=cx-hw/2,y0=cy-hh/2,tw=Math.max(3,Math.round(hw*0.18)),ch=Math.round(hw*0.22);
+g.fillStyle=C.ring;g.fillRect(x0-tw-2,y0+2,tw,hh-4);g.fillRect(x0+hw+2,y0+2,tw,hh-4);
+g.beginPath();g.moveTo(x0+ch,y0);g.lineTo(x0+hw-ch,y0);g.lineTo(x0+hw,y0+ch);g.lineTo(x0+hw,y0+hh);g.lineTo(x0,y0+hh);g.lineTo(x0,y0+ch);g.closePath();g.fillStyle='#07121a';g.fill();g.strokeStyle=C.mid;g.lineWidth=1;g.stroke();
+g.strokeStyle=C.fg;g.lineWidth=2;g.beginPath();g.moveTo(x0+ch,y0+1);g.lineTo(x0+hw-ch,y0+1);g.stroke();
+// the gun
+p=pt(brg,r-15);g.lineCap='butt';g.strokeStyle=C.bg;g.lineWidth=9;seg([cx,cy],p);g.strokeStyle=col;g.lineWidth=5;seg([cx,cy],p);
+g.fillStyle='#0b1d26';g.strokeStyle=col;g.lineWidth=2;g.beginPath();g.arc(cx,cy,Math.max(6,hw*0.36),0,Math.PI*2);g.fill();g.stroke();
+g.fillStyle=col;g.beginPath();g.arc(cx,cy,3,0,Math.PI*2);g.fill();
+}
+function vGun(d){
+var has=!!d.turret&&known(d.bearing);
+$('vg_none').style.display=has?'none':'block';$('vg_main').style.display=has?'flex':'none';if(!has)return;
+var h='',w=d.weapon||{},brg=vTurn(d.bearing),rng=Number(d.range)||0,mx=Number(d.max_range)||0,cs=d.controls||[],st=String(d.engine||'none'),en=vEngine(st),sd=d.hull||{},worst=vWorst(sd),n=Number(d.weapons)||0,sp=Number(d.speed)||0;
+vSlim('GUN');
+$('vg_brg').innerHTML=VARC[Math.round(brg/45)%8]+(d.traversing?' &middot; TRAVERSING':'');
+$('vg_figs').innerHTML='<div class="ft"><span class="k">GUN</span><b'+(d.traversing?' class="amb"':'')+'>'+vDeg(brg)+'</b></div><div class="ft r"><span class="k">TRUE '+vPoint(d.azimuth)+'</span><b>'+vDeg(d.azimuth)+'</b></div><div class="ft r"><span class="k">HULL '+vPoint(d.hull_heading)+'</span><b>'+vDeg(d.hull_heading)+'</b></div>';
+// the breech and the weapon
+var b=$('vg_breech'),bc='',bt='EMPTY',bs='BREECH',bb=' class="bad"';
+if(!w.name){bc='off';bt='NO WEAPON';bb='';}else if(w.loading){bc='amber';bt='LOADING';bb='';}else if(w.loaded){bc='green';bt=up(w.loaded);bs='BREECH &middot; LOADED';bb='';}
+b.className='an '+bc;b.innerHTML=bs+'<b'+bb+'>'+bt+'</b>';
+$('vg_wn').innerHTML=n>1?n+' FITTED':'';
+$('vg_wname').innerHTML=w.name?up(w.name):'<span class="dim">NONE</span>';
+h='';
+if(w.cannon)h+=cell('WITHIN REACH',num(w.reach)+' <small>'+(Number(w.reach)==1?'round':'rounds')+'</small>',Number(w.reach)>0?'':'bad','wide');
+$('vg_weapon').innerHTML=h;
+$('vg_range').innerHTML=bar('SET',mx>0?rng/mx:0,num(rng)+' <small>/ '+num(mx)+' m</small>');
+// the vehicle under the gun
+$('vg_lamps').innerHTML=lampH('TRAVERSING',d.traversing?'amber':'')+lampH('FIRING',d.firing?'red':'');
+h=cell('ENGINE',en[0],en[2],'wide')+cell('UNDER WAY',sp>0?'GEAR '+sp+(d.reverse?' <small>REVERSE</small>':''):'<small>STANDING</small>',sp>0&&d.reverse?'amb':'','wide');
+h+=cell('FUEL',known(d.fuel)?pct(d.fuel)+' <small>%</small>':'<small>- -</small>',known(d.fuel)&&d.fuel<0.15?'bad':'','wide')+cell('ARMOUR',worst<0?'<small>NO PLATE</small>':VARM[worst],worst<0?'dim':VARMC[worst],'wide');
+$('vg_veh').innerHTML=h;
+// the keys of the station
+vKeys('vg_ctl',cs,'vgk');
+var who=String(d.station||'');
+$('vg_who').innerHTML=cs.length?up(who):'WATCHING';
+$('vg_note').innerHTML=cs.length?(who=='loader'?'<div class="watch">The gunner lays and fires the gun.</div>':''):'<div class="watch">WATCHING - the gunner lays and fires the gun</div>';
+vBearing(d);
+}
+
+// ---- CREW (vehicle)
+function vCrew(d){
+var i,h='',cr=d.crew||{},st=String(d.engine||'none'),en=vEngine(st),w=d.weapon||{},ws=d.warn||[],sd=d.hull||{},worst=vWorst(sd),fit=0,seats=0,leak=false,sp=Number(d.speed)||0,has=known(d.bearing);
+vSlim('CREW');
+for(i=0;i<ws.length;i++)if(/LEAK/.test(String(ws[i][0])))leak=true;
+for(i=0;i<VCREW.length;i++){var s=String(cr[VCREW[i][0]]||'none'),cls=s=='fit'?'ok':s=='down'?'bad':'dim',wd=s=='fit'?'FIT':s=='down'?'DOWN':s=='empty'?'EMPTY':'NO SEAT';
+if(s!='none')seats++;if(s=='fit')fit++;
+h+='<div class="cw'+(s=='fit'?' key':s=='down'?' vdn':s=='none'?' vno':'')+'"><span class="vd'+(s=='fit'?' g':s=='down'?' r':s=='empty'?' e':'')+'"></span><span class="cm'+(s=='fit'||s=='down'?'':' dim')+'">'+VCREW[i][1]+'</span><span class="cs '+cls+'">'+wd+'</span></div>';}
+$('vc_crew').innerHTML=h;$('vc_n').innerHTML=fit+' OF '+seats+' FIT';
+// the gun
+$('vc_gh').innerHTML=has?(d.traversing?'TRAVERSING':VARC[Math.round(vTurn(d.bearing)/45)%8]):'';
+$('vc_wname').innerHTML=w.name?up(w.name):'<span class="dim">'+(has?'NO WEAPON':'NO TURRET')+'</span>';
+h='';
+if(has){h=cell('OFF NOSE',vDeg(d.bearing),d.traversing?'amb':'','wide')+cell('RANGE',num(d.range)+' <small>/ '+num(d.max_range)+' m</small>','','wide');
+h+=cell('BREECH',!w.name?'<small>- -</small>':w.loading?'LOADING':w.loaded?up(w.loaded):'EMPTY',!w.name?'':w.loading?'amb':w.loaded?'ok':'bad','wide');
+if(w.cannon)h+=cell('WITHIN REACH',num(w.reach)+' <small>'+(Number(w.reach)==1?'round':'rounds')+'</small>',Number(w.reach)>0?'':'bad','wide');}
+$('vc_gun').innerHTML=h;
+// from above
+vPlan($('vc_planbox'),$('vc_plan'),{sides:sd,gear:d.gear||{},engine:st,leaking:leak,bearing:has?d.bearing:null,traversing:!!d.traversing,legend:1});
+$('vc_ph').innerHTML=worst<0?'':VARM[worst];
+// what is left to run on
+var e=$('vc_eng');e.className='an vh '+en[1];e.innerHTML='ENGINE<b>'+(st=='none'?'NONE':en[0])+'</b>';
+e=$('vc_way');e.className='an vh r '+(sp>0?(d.reverse?'amber':'cyan'):'off');e.innerHTML='UNDER WAY<b>'+(sp>0?(d.reverse?'REV ':'GEAR ')+sp:'HALTED')+'</b>';
+var share=d.fuel,fk=known(share);
+$('vc_fp').innerHTML=fk?pct(share)+' %':'';
+h=fk?bar('IN THE TANK',share,pct(share)+' <small>%</small>',[[0.15,0]],0.15)+'<div class="gr" style="margin-top:-2px"><span class="k">RANGE LEFT</span><span class="v'+(share<0.15?' bad':'')+'">'+vDist(d.range_left)+'</span></div>':'<div class="line dim"><span>No fuel tank is connected to the engine.</span></div>';
+$('vc_fuel').innerHTML=h;
+vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
+}
+
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive};
+
+document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;
+if(e.ctrlKey||e.altKey||e.metaKey)return;
+var k=e.keyCode,ps=R.pages||[],i,n=k>=49&&k<=57?k-48:k>=97&&k<=105?k-96:0,used=false;
+if(n&&n<=ps.length){if(!e.repeat)turn(n-1);used=true;}
+else if(R.kind=='train'&&(SHOWN=='train/DRIVE'||SHOWN=='train/STOP')){for(i=0;i<KEYS.length;i++)if(KEYS[i][0]==k){used=true;var c=ctlIndex(KEYS[i][1]);if(c>=0&&!e.repeat){go('control',KEYS[i][1]);flash((SHOWN=='train/STOP'?'sb':'cb')+c);}break;}}
+else if(R.kind=='hull'&&SHOWN=='hull/HELM'){var o=helmOrder(k);if(o!==null){used=true;var hc=o?hasCtl(o):-1;if(hc>=0&&!e.repeat){go('control',o);flash('hb'+hc);}}}
+else if(R.kind=='hull'&&SHOWN=='hull/CHART'&&k==66){used=true;var bc=hasCtl('Make for a berth');if(bc>=0&&!e.repeat){go('control','Make for a berth');flash('cb_h'+bc);}}
+else if(R.kind=='airship'&&SHOWN=='airship/HELM'){var ao=asKey(k);if(ao!==null){used=true;var ai=ao?hasCtl(ao):-1;if(ai>=0&&!e.repeat){go('control',ao);for(i=0;i<4;i++)if(TEL[i]==ao)flash('ast'+i);flash('ask'+ai);}}}
+else if(R.kind=='aircraft'&&SHOWN=='aircraft/FLIGHT'){for(i=0;i<FKEYS.length;i++)if(FKEYS[i][0]==k){used=true;if(R.d&&R.d.pilot&&!e.repeat){fly(FKEYS[i][1]);flash('fk_'+FKEYS[i][1]);}break;}}
+if(!used)return;
+if(e.preventDefault)e.preventDefault();return false;};
+window.onresize=function(){render();};
+setInterval(function(){if(SAID&&new Date().getTime()-saidAt>=5000)status();},500);
+render();
+</script></body></html>"}

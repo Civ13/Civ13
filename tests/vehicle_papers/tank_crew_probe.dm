@@ -100,7 +100,7 @@ var/naval_runtime_error = FALSE
 	var/list/R = tank_crew_reading(S[1], S[2], S[3])
 	naval_check(R["engine"] == "off" && R["fuel"] > 0 && R["fuel"] <= 1 && R["speed"] == 0, "the driver reads the engine off and fuel in the tank ([R["engine"]], [R["fuel"]])")
 	ann.hud_used.watch_tank_station(ann)
-	naval_check(ann.hud_used.tank_hud.len == 4 && crew_tile(ann, /obj/screen/tank/fuel) && crew_tile(ann, /obj/screen/tank/hull) && crew_tile(ann, /obj/screen/tank/engine) && crew_tile(ann, /obj/screen/tank/notes), "the driver gets fuel, hull, engine and notes ([ann.hud_used.tank_hud.len])")
+	naval_check(ann.hud_used.tank_hud.len == 5 && crew_tile(ann, /obj/screen/tank/display) && crew_tile(ann, /obj/screen/tank/fuel) && crew_tile(ann, /obj/screen/tank/hull) && crew_tile(ann, /obj/screen/tank/engine) && crew_tile(ann, /obj/screen/tank/notes), "the driver gets fuel, hull, engine, notes and the display button ([ann.hud_used.tank_hud.len])")
 	var/obj/screen/tank/fuel/fuel_tile = crew_tile(ann, /obj/screen/tank/fuel)
 	naval_check(fuel_tile && fuel_tile.screen_loc == "13,13" && findtext(fuel_tile.shown_overlays, "needle_"), "the fuel gauge sits under the driving buttons with its needle ([fuel_tile ? fuel_tile.shown_overlays : null])")
 	var/obj/screen/tank/notes/notes = crew_tile(ann, /obj/screen/tank/notes)
@@ -135,7 +135,7 @@ var/naval_runtime_error = FALSE
 	crew_sit(bob, gseat)
 	turret.gunner = bob
 	bob.hud_used.watch_tank_station(bob)
-	naval_check(bob.hud_used.tank_station == TANK_STATION_GUNNER && bob.hud_used.tank_turret == turret && bob.hud_used.tank_axis == tank && bob.hud_used.tank_hud.len == 10, "the gunner's seat puts up the gunner's ten tiles ([bob.hud_used.tank_hud.len])")
+	naval_check(bob.hud_used.tank_station == TANK_STATION_GUNNER && bob.hud_used.tank_turret == turret && bob.hud_used.tank_axis == tank && bob.hud_used.tank_hud.len == 11, "the gunner's seat puts up the gunner's eleven tiles ([bob.hud_used.tank_hud.len])")
 	turret.selected_weapon = (gun in turret.weapons) ? turret.weapons.Find(gun) : 1
 	turret.azimuth = 90
 	R = tank_crew_reading(TANK_STATION_GUNNER, tank, turret)
@@ -189,7 +189,7 @@ var/naval_runtime_error = FALSE
 	crew_sit(cat, lseat)
 	turret.loader = cat
 	cat.hud_used.watch_tank_station(cat)
-	naval_check(cat.hud_used.tank_station == TANK_STATION_LOADER && cat.hud_used.tank_hud.len == 2, "the loader gets the breech and notes")
+	naval_check(cat.hud_used.tank_station == TANK_STATION_LOADER && cat.hud_used.tank_hud.len == 3, "the loader gets the breech, notes and the display button")
 	var/obj/structure/shellrack/rack = new(ring)
 	new /obj/item/cannon_ball/shell/tank(rack.storage)
 	new /obj/item/cannon_ball/shell/tank(rack.storage)
@@ -199,7 +199,7 @@ var/naval_runtime_error = FALSE
 	crew_sit(dan, cseat)
 	turret.commander = dan
 	dan.hud_used.watch_tank_station(dan)
-	naval_check(dan.hud_used.tank_station == TANK_STATION_COMMANDER && dan.hud_used.tank_hud.len == 7, "the commander gets bearing, hull, crew, fuel, breech, engine and notes ([dan.hud_used.tank_hud.len])")
+	naval_check(dan.hud_used.tank_station == TANK_STATION_COMMANDER && dan.hud_used.tank_hud.len == 8, "the commander gets bearing, hull, crew, fuel, breech, engine, notes and the display button ([dan.hud_used.tank_hud.len])")
 	bob.stat = UNCONSCIOUS
 	R = tank_crew_reading(TANK_STATION_COMMANDER, tank, turret)
 	var/list/crew = R["crew"]
@@ -217,7 +217,7 @@ var/naval_runtime_error = FALSE
 	crew_sit(cat, D)
 	crew_stand(ann)
 	cat.hud_used.watch_tank_station(cat)
-	naval_check(cat.hud_used.tank_station == TANK_STATION_DRIVER && cat.hud_used.tank_hud.len == 4, "moving to the driver's seat swaps the panel")
+	naval_check(cat.hud_used.tank_station == TANK_STATION_DRIVER && cat.hud_used.tank_hud.len == 5, "moving to the driver's seat swaps the panel")
 	ann.hud_used.watch_tank_station(ann)
 	naval_check(!ann.hud_used.tank_hud.len, "getting up takes it down")
 

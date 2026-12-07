@@ -409,7 +409,11 @@ var/global/list/vehicle_offset_riders = list()
 	var/obj/structure/vehicle/V = owner
 	if (!istype(V) || QDELETED(V))
 		return FALSE
-	if (V.driver && V.driver.dir == dir && !V.do_vehicle_check())
+	// Steering at an angle, it faces each way it crosses into (craft/vehicle_free_steer.dm).
+	var/faced = V.steer_face(dir)
+	var/refused = V.driver && V.driver.dir == dir && !V.do_vehicle_check()
+	V.steer_unface(faced)
+	if (refused)
 		return FALSE
 	return ..()
 
@@ -423,7 +427,13 @@ var/global/list/vehicle_offset_riders = list()
 	if (!istype(V) || QDELETED(V) || !isturf(V.loc))
 		return FALSE
 	var/turf/was = V.loc
-	V.do_move(dir)
+	var/faced = V.steer_face(dir)
+	try
+		V.do_move(dir)
+	catch (var/exception/E)
+		V.steer_unface(faced)
+		throw E
+	V.steer_unface(faced)
 	return V.loc != was
 
 // Files A under the tile beneath its own centre again (offsets -16 to 15),

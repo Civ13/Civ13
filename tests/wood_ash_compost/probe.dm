@@ -90,12 +90,14 @@
 		var/obj/structure/oven/O = new(site)
 		var/obj/item/stack/material/wood/W = new(H, 1, FALSE)
 		W.amount = 2
+		nitrary_hold(H, W)
 		O.attackby(W,H)
 		check_nitrary(O.fuel == 2 && O.wood_residue.wood_remaining == 2 && !W.loc && ash_count(site) == 0, "refueling pays wood without producing ash")
 		O.attackby(W,H)
 		check_nitrary(O.fuel == 2, "queued deletion cannot refuel again")
 		var/obj/item/stack/ore/coal/coal = new(H)
 		coal.amount = 1
+		nitrary_hold(H, coal)
 		O.attackby(coal,H)
 		check_nitrary(O.fuel == 5 && O.wood_residue.wood_remaining == 2, "coal does not supply wood residue")
 		O.burn_structure_fuel(2)
@@ -248,6 +250,7 @@
 		check_nitrary(P.reagents.get_reagent_amount("nitrate_leachate") == 10, "unlit stove does not boil leachate")
 		W = new(H, 1, FALSE)
 		W.amount = 2
+		nitrary_hold(H, W)
 		stove.attackby(W,H)
 		world.log << "NITRARY preconditions fuel=[stove.fuel] pot_loc=[P.loc] stove_turf=[get_turf(stove)] pot_on=[P.on_stove]"
 		check_nitrary(stove.fuel == 2, "stove has paid ignition fuel")

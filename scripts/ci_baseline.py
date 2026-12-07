@@ -3781,6 +3781,12 @@ SUITES = {
                   'code/modules/space/space_body_links.dm'),
         'shared_paths': ('code/modules/persistence/region_edge.dm', 'code/modules/space/barren_world.dm',
                          'maps/space/moon.dmm', 'tools/procedural_maps/', 'civ13.dme')},
+    # Spacecraft and pod instrument panel sheet and wiring (native probe tests/orbit_world/orbit_panel_probe.dm).
+    'orbit_panel': {'files': ('tests/orbit_world/test_orbit_panel_hud.py',),
+        'paths': ('tests/orbit_world/test_orbit_panel_hud.py', 'code/_onclick/hud/hud_orbit.dm',
+                  'icons/mob/screen/orbit_panel.dmi', 'tests/sprites/create_orbit_panel_hud.py'),
+        'shared_paths': ('code/game/mob/living/carbon/human/human_life.dm', 'icons/mob/screen/tank.dmi',
+                         'civ13.dme')},
     # Calories, the stomach, malnourishment, waste and toilet grace (native probe tests/calories/probe.dm).
     'calories': {'files': ('tests/calories/test_source.py',),
         'paths': ('tests/calories/', 'code/modules/diet/calories.dm', 'code/__defines/calories.dm'),
@@ -3835,6 +3841,14 @@ SUITES = {
                          'code/modules/1713/postwar_home.dm',
                          'code/modules/research_tree/node_broadcast.dm',
                          'code/modules/client/client_procs.dm', 'civ13.dme')},
+    # Squad camera: the picture-in-picture helmet camera inset.
+    'squad_camera': {'files': ('tests/squad_camera/test_sources.py',),
+        'paths': ('tests/squad_camera/', 'code/modules/1713/squad_camera.dm',
+                  'tests/sprites/create_squad_camera.py', 'icons/mob/screen/squad_camera.dmi',
+                  'icons/mob/screen/squad_camera_backdrop.dmi', 'icons/mob/screen/squad_camera_buttons.dmi',
+                  'icons/mob/screen/squad_camera_tile.dmi'),
+        'shared_paths': ('code/modules/1713/cmss13_overwatch.dm', 'tests/cm_ports/probe.dm',
+                         'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

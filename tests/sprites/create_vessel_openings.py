@@ -17,6 +17,10 @@ It writes one sheet:
       davit, davit_boat                            4 dirs: a pair of curved
           iron davit arms with their falls; with a small rowing boat slung
           from them, over the side
+      deck_locker, deck_locker_open                top-down: the cargo hatch's
+          coaming over a boat's deck locker. Shut, plain boards with one ring
+          pull and no battens; open, the boards are stacked along one side
+          over a shallow planked box, with no ladder
 
 The gun ports follow icons/obj/railings_built.dmi and icons/obj/ship_edges.dmi
 (see create_built_railings.py and create_ship_edges.py): the dir is the tile
@@ -470,6 +474,63 @@ def hatch(opened):
     return c.im
 
 
+# --- deck locker ----------------------------------------------------------------
+
+LOCKER_FLOOR = [HOLD[3], (68, 49, 32)]  # the locker's bottom boards: dim, but in the light
+LOCKER_DROP = 3                         # rows of shade under the coaming before the bottom shows
+
+
+def locker_lid(c):
+    """The shut locker: the hatch's boards without battens, and one ring pull."""
+    a, b = WELL
+    blank = Cv(SIZE, SIZE)
+    hatch_boards(blank)
+    for y in range(a, b + 1):
+        for x in range(a, b + 1):
+            # a row of the hatch boards that has no batten or ring on it
+            c.put(x, y, blank.px[x, a if y == a else a + 1])
+    c.row(a, b, b, HULL[1])  # the lid's foot, as on the hatch
+    c.row(a, b, 15, HULL[1])  # the butt joint of the two halves of the lid
+    x = 15  # the ring pull, in the middle
+    c.row(x, x + 1, 17, IRON[1])
+    c.row(x, x + 1, 20, IRON[4])
+    c.col(x - 1, 18, 19, IRON[1])
+    c.col(x + 2, 18, 19, IRON[4])
+    c.put(x, 16, IRON[4])  # its staple
+    c.put(x + 1, 16, IRON[2])
+
+
+def locker_box(c):
+    """The open locker: the open hatch without her ladder, over a shallow bottom."""
+    a, b = WELL
+    hatch_hold(c)
+    x1 = STACK[0] - 1
+    for y in range(a, b + 1):
+        for x in range(a, x1 + 1):
+            if y < a + 1 or x < a + 1:
+                t = SOOT           # right under the coaming's lit runs
+            elif y < a + LOCKER_DROP or x < a + 2:
+                t = HOLD[0] if y < a + LOCKER_DROP - 1 else HOLD[1]  # the box's shaded north and west sides
+            else:
+                r = (x - (a + 2)) % 4  # boards run fore and aft, like the lid's
+                lit = (x - a) + (y - a) > 11  # the light falls into the far corner
+                t = HOLD[2] if r == 3 else LOCKER_FLOOR[1] if lit and r == 0 else LOCKER_FLOOR[0]
+            c.put(x, y, t)
+    for y in range(a + LOCKER_DROP, b + 1):  # the stack shades the bottom beside it
+        c.put(x1, y, HOLD[1])
+    c.row(a + 2, x1 - 1, a + 10, HOLD[1])  # a butt joint across the bottom boards
+
+
+def locker(opened):
+    c = Cv(SIZE, SIZE)
+    coaming(c)
+    if opened:
+        locker_box(c)
+    else:
+        locker_lid(c)
+    return c.im
+
+
 # --- davits ---------------------------------------------------------------------
 
 def fall(c, x, y0, y1):
@@ -658,6 +719,9 @@ def build():
     states.append(('cargo_hatch_open', {'dirs': '1', 'frames': '1'}, [hatch(True)]))
     states.append(four('davit', [davit(d, False) for d in DIRS]))
     states.append(four('davit_boat', [davit(d, True) for d in DIRS]))
+    # added after the others, so the older states keep their places on the sheet
+    states.append(('deck_locker', {'dirs': '1', 'frames': '1'}, [locker(False)]))
+    states.append(('deck_locker_open', {'dirs': '1', 'frames': '1'}, [locker(True)]))
     return [(SHEET, SIZE, states)]
 
 
@@ -676,7 +740,7 @@ def check_drawing(sheets):
     states = sheets[0][2]
     by_name = {name: ims for name, _, ims in states}
     want = ['gunport_wood_gate', 'gunport_wood_gate_open', 'gunport_steel_gate', 'gunport_steel_gate_open',
-            'cargo_hatch', 'cargo_hatch_open', 'davit', 'davit_boat']
+            'cargo_hatch', 'cargo_hatch_open', 'davit', 'davit_boat', 'deck_locker', 'deck_locker_open']
     if [name for name, _, _ in states] != want:
         problems.append('needs the states %s' % ', '.join(want))
     for name, keys, ims in states:
@@ -698,13 +762,14 @@ def check_drawing(sheets):
                     problems.append('%s %s: reaches %d px into the tile' % (name, d, reach))
                 if (x0, x1) != (0, SIZE) if d in ('SOUTH', 'NORTH') else (y0, y1) != (0, SIZE):
                     problems.append('%s %s: does not span the tile' % (name, d))
-            elif name.startswith('cargo_hatch'):
+            elif name.startswith(('cargo_hatch', 'deck_locker')):
                 if min(x0, y0) not in (2, 3) or max(x1, y1) not in (SIZE - 2, SIZE - 3):
                     problems.append('%s: needs 2 or 3 pixels of margin, has %s' % (name, box))
     # shutting and opening moves the lid or the boards and nothing else
     for shut, opened, limit in (('gunport_wood_gate', 'gunport_wood_gate_open', 16),
                                 ('gunport_steel_gate', 'gunport_steel_gate_open', 16),
-                                ('cargo_hatch', 'cargo_hatch_open', 24)):
+                                ('cargo_hatch', 'cargo_hatch_open', 24),
+                                ('deck_locker', 'deck_locker_open', 24)):
         for d, a, b in zip(DIRS, by_name.get(shut, ()), by_name.get(opened, ())):
             box = changed_box(a, b)
             if not box:
@@ -720,6 +785,20 @@ def check_drawing(sheets):
         side = {'SOUTH': y1 == SIZE, 'NORTH': y0 <= 3, 'EAST': x1 == SIZE, 'WEST': x0 == 0}[d]
         if not side:
             problems.append('davit_boat %s: the boat does not hang over the side' % d)
+    # a locker is the hatch's frame over something else: told apart shut and open
+    for name, twin in (('deck_locker', 'cargo_hatch'), ('deck_locker_open', 'cargo_hatch_open')):
+        if name in by_name and twin in by_name:
+            box = changed_box(by_name[name][0], by_name[twin][0])
+            if not box:
+                problems.append('%s: the same as %s' % (name, twin))
+            elif box[0] < WELL[0] or box[1] < WELL[0] or box[2] > WELL[1] + 1 or box[3] > WELL[1] + 1:
+                problems.append('%s: differs from %s outside the well, %s' % (name, twin, box))
+    if 'deck_locker_open' in by_name:  # a shallow box has no ladder: nothing bright below the lip
+        px = by_name['deck_locker_open'][0].load()
+        for y in range(WELL[0], WELL[1] + 1):
+            for x in range(WELL[0], STACK[0]):
+                if max(px[x, y][:3]) > 72:
+                    problems.append('deck_locker_open: something bright in the box at %d,%d' % (x, y))
     return problems
 
 

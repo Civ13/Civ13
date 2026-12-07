@@ -270,6 +270,9 @@ var/global/list/turn_swing_last = null
 // After its facing changed from was: shows the change as a short turn.
 /// Animates the vehicle swinging round from its old facing was to its current facing.
 /obj/structure/vehicle/proc/turn_swing_facing(was)
+	// A vehicle steering freely draws its own heading (vehicle_free_steer.dm).
+	if (steer_hold())
+		return
 	if (!turn_swings || !was || was == dir || !isturf(loc))
 		return
 	var/angle = craft_turn_angle(was, dir)

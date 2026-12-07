@@ -6,7 +6,7 @@
     "material_recipes_camp.txt": 236,
     "material_recipes_carib.txt": 1295,
     "material_recipes_crustacean.txt": 1350,
-    "material_recipes_global.txt": 2873,
+    "material_recipes_global.txt": 2874,
     "material_recipes_gorilla.txt": 1309,
     "material_recipes_kwai.txt": 213,
     "material_recipes_pygmy.txt": 1289,
@@ -71,7 +71,7 @@
     "production": 314,
     "projectiles": 90,
     "punishments": 16,
-    "railings": 20,
+    "railings": 21,
     "religious & decoration": 287,
     "roads": 29,
     "shoes & clothing": 27,
@@ -127,6 +127,6 @@
   ],
   "reviewed_follow_on_families": 14,
   "reviewed_legacy_bedroll_rows": 11,
-  "current_furniture_candidates": 598,
+  "current_furniture_candidates": 599,
   "reviewed_legacy_canopy_rows": 12
 }

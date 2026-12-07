@@ -191,9 +191,13 @@ var/global/list/train_axle_oils = list("castor_oil", "fat_oil", "olive_oil", "co
 			to_chat(user, "The axle boxes of \the [src] are full of oil.")
 			return TRUE
 		user.visible_message("[user] starts oiling the axle boxes of \the [src]...", "You start going round the axle boxes of \the [src] with the oil...")
-		if (!do_after(user, TRAIN_OIL_TIME, src) || user.get_active_hand() != W || train_rolling() || axle_seized || train_oil_in(W) != oil)
+		if (!do_after(user, TRAIN_OIL_TIME, src) || QDELETED(src) || QDELETED(W) || QDELETED(user) || W.loc != user || user.get_active_hand() != W || train_rolling() || axle_seized || train_oil_in(W) != oil)
 			return TRUE
-		W.reagents.remove_reagent(oil, TRAIN_OIL_UNITS)
+		if (axle_oil >= TRAIN_OIL_FULL - 10)
+			to_chat(user, SPAN_NOTICE("The axle boxes are already full. You keep your oil."))
+			return TRUE
+		if (!W.reagents.remove_reagent(oil, TRAIN_OIL_UNITS))
+			return TRUE
 		oil_axles()
 		user.visible_message("[user] oils the axle boxes of \the [src].", "You oil the axle boxes of \the [src]. They are good for a long run.")
 		return TRUE
@@ -219,9 +223,13 @@ var/global/list/train_axle_oils = list("castor_oil", "fat_oil", "olive_oil", "co
 			to_chat(user, SPAN_WARNING("Let the handbrake off first."))
 			return TRUE
 		user.visible_message("[user] starts fitting new brake shoes to \the [src]...", "You knock out the cotters and start changing the brake shoes of \the [src]...")
-		if (!do_after(user, TRAIN_SHOES_TIME, src) || user.get_active_hand() != W || train_rolling() || handbrake)
+		if (!do_after(user, TRAIN_SHOES_TIME, src) || QDELETED(src) || QDELETED(W) || QDELETED(user) || W.loc != user || user.get_active_hand() != W || train_rolling() || handbrake)
 			return TRUE
-		user.drop_from_inventory(W)
+		if (brake_shoes >= TRAIN_SHOES_FULL - 10)
+			to_chat(user, SPAN_NOTICE("The brake shoes have already been changed. You keep your set."))
+			return TRUE
+		if (!user.canUnEquip(W) || !user.drop_from_inventory(W) || QDELETED(W) || W.loc == user)
+			return TRUE
 		qdel(W)
 		fit_shoes()
 		playsound(loc, 'sound/effects/lever.ogg', 100, TRUE)

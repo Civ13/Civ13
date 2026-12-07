@@ -1,0 +1,151 @@
+# Vehicle displays (MFDs)
+
+`code/modules/mfd/mfd.dm` (the frame) and `mfd_page.dm` (the window). An
+optional multi-function display for whoever works a vehicle: what its small
+HUD panel shows and more, laid out large, with soft keys along the foot of
+the screen. Each display is a window of its own, so it can be dragged onto a
+second monitor. A player may have two open at once, each on its own page.
+Nothing here is saved.
+
+## Offering displays
+
+Any obj offers displays by answering these procs:
+
+| Proc | Answers |
+| --- | --- |
+| `mfd_pages(user)` | the page ids it offers user, in soft-key order, or null for none |
+| `mfd_usable(user)` | TRUE while user may keep a display open (checked before every reading and order) |
+| `mfd_reading(page, user, view)` | an associative list the window draws for page |
+| `mfd_order(page, order, value, user, view)` | carries out an order pressed on page; returns a refusal text or null |
+
+| `mfd_kind()` | the family of page layouts that draws its pages (`"train"`, `"hull"`, `"aircraft"`, `"vehicle"`, `"airship"`, `"submersible"`); empty by default |
+
+The window finds a page's layout by kind and page (`train/DRIVE`,
+`hull/HELM`), so two kinds of vehicle may each have a page of the same name,
+and a page's keys and orders work only under its own kind. A kind or page
+with no layout is drawn as the table described below.
+
+`mfd_title(user)` names the display (the obj's name by default). `view` is
+the `/datum/vehicle_mfd`; `view.setting(key, default)` and
+`view.set_setting(key, value)` keep a page's own settings, such as a range,
+while the window stays open.
+
+`vehicle_mfd_open(M, source, slot = 0, page = null)` opens one: slot 0 takes
+the first free display, and a page not given is the first one no other open
+display of M shows. It returns null when the window opened, or a refusal.
+
+## The frame
+
+- A reading goes to each open display every half second, and at once after a
+  page turn or an order. A display closes by itself as soon as
+  `mfd_usable()` fails, its viewer passes out or loses their client.
+- Five page keys, as on the tiller of a diving hull, close up when the bar
+  under a narrow window would not hold them.
+- The window sends `?src=REF;mfd=<order>;p=<page>;v=<value>`. `page` turns
+  the page, `other` opens the other display; neither is held back. Any other
+  order goes to the vehicle, at most one every 0.2 s per display, and only
+  for the page it was pressed on.
+- The server answers with `mfdData(json)` and `mfdSay(text)`. Players' words
+  (names, station boards) reach the first reading with `<` escaped, so they
+  cannot close the page's script block.
+- A page with no renderer of its own in the window is drawn as a table of
+  its names and values, so a new vehicle's pages work before they get a
+  layout.
+
+## Vehicles that offer displays
+
+- Locomotives: DRIVE, LINE and STOP, see [Trains](trains.md#cab-displays).
+- Ships and boats: HELM, HULL, WATCH and CHART, opened from "Helm displays"
+  in the tiller menu of a commissioned hull
+  (`code/modules/naval/hull_mfd.dm`). HELM and CHART give the tiller menu's
+  own orders, so its refusals stand; HULL and WATCH only read. On HELM, W/S
+  or up/down move the telegraph a step, Q/E or left/right bring her round to
+  port or starboard and A drops or weighs the anchor; on CHART, B makes for
+  a berth.
+- Diving hulls (`code/modules/naval/hull_diving.dm`, `hull_mfd.dm`): DIVE,
+  a fifth page on the tiller of a hull with ballast tanks or a diving
+  station, where it only reads, and the one page of the diving station
+  ("Diving displays" in its menu), where it has the Dive or Surface key. It
+  shows SURFACED, DIVED or LOST TRIM; the sea in section from the surface to
+  the abyss with the seabed where she lies, the mark of her rating and her
+  on the surface, in her zone or on the bottom; the air bank as a bar with
+  the mark of what blowing her tanks takes, red when it will not bring her
+  up; her ballast against her tiles; the bilge with the most she may carry
+  down and the mark where she loses her trim; the air in each sealed
+  compartment while she is dived; the deep plating; the station's power;
+  and why she cannot dive or surface, in a box of its own. No keyboard.
+- Personal submersible (kind `submersible`,
+  `code/modules/naval/submersible_mfd.dm`): DIVE, opened from the "Displays"
+  verb in the Submersible tab by anyone aboard. It shows SURFACE, SUBMERGED
+  or DOCKED; the same section of the sea with the hull's rating; a sonar
+  rose, north up, with a beam each way out to the rock the last ping met or
+  to the rim over open water; battery, hull and oxygen flask; the cabin air
+  (oxygen, CO2, temperature, a lamp for breathable) and a lamp for the
+  lamps; the seats with the pilot's marked; a docking bay that is close and
+  what stops a dive. The pilot has the keys to dive, surface, dock and
+  launch; anyone aboard works the lamps and the sonar. Every key goes
+  through the same procs as the Submersible verbs. No keyboard.
+- Aircraft: FLIGHT, ILS and AUTO (helicopters FLIGHT and ILS), see below.
+- Airships (kind `airship`, `code/modules/naval/air_hull_mfd.dm`): HELM and
+  GAS, opened from "Helm displays" in the helm menu of a commissioned
+  airship. HELM gives the helm menu's own orders (telegraph, headings, cast
+  off or hold position, lift off or land), so its refusals stand: the
+  telegraph and the height block (ALOFT, LANDED, HOLDING) are keys as well as
+  lamps, lift is a bar against the mark of her load (red under it, flashing
+  when she falls), and W/S or up/down move the telegraph a step and Q/E or
+  left/right bring her round. GAS only reads: the gas cells from above, bow
+  up, around the helm, with holes, burnt cells and hydrogen marked, the cells
+  listed worst first, and lift against load.
+- Cars, trucks, APCs and tanks (kind `vehicle`, source the axis,
+  `code/modules/1713/machinery/modular_vehicles/vehicle_mfd.dm`): pages by
+  crew station (`tank_crew_station()`): driver DRIVE and HULL, gunner GUN and
+  HULL, loader GUN, commander CREW, GUN, DRIVE and HULL. Opened from the
+  display button on the crew panel or the "Crew displays" verb on a crew
+  seat. DRIVE gives the driver the wheel's and direction lever's controls
+  (start, gear up/down, stop, turn, forward/reverse); GUN gives the gunner
+  traverse, range, weapon, breech and fire and the loader the breech, under
+  `vehicle_fitting_refusal`. HULL and CREW only read. No keyboard.
+
+## Aircraft
+
+`code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_mfd.dm`. The
+pilot opens a display from the HUD key at 12,15 (the train cab's display
+key); anyone aboard can open one with the airframe's "Cockpit display" verb
+to watch. Only the pilot at the controls, with the key, works them.
+
+- FLIGHT: an altitude tape (height, target, ground, highest ground ahead,
+  ceiling), heading, throttle gear against the stall and landing gears,
+  ground speed, fuel and endurance, every warning, and keys for throttle,
+  turns, Climb and Descend (W/S, A/D, Q/E). Keys call the control column's
+  own procs (`attack_self`, `secondary_attack_self`, `turndir`, `climb`,
+  `descend`).
+- ILS: the cross-pointer for the tuned approach, distance to touchdown, the
+  markers and approach mode's lamps (armed, localizer, glide slope, flare,
+  go-arounds). Click an approach in the list to tune it; APPR arms or
+  disconnects approach mode (`ils_couple`, `ils_disconnect`), ILS OFF
+  switches the receiver off, SEND WORD calls ahead to a land over an edge
+  (`edge_call_ahead_send`, same verified-only cooldown).
+- AUTO (fixed wing): a plot of the land with her, its runways and the edge
+  the plan flies for; the plan's legs; the runways a plan can end on
+  (`flight_plan_destinations()`, reckoned again every 15 seconds or on
+  REFRESH). Picking one reckons the trip and fuel (`flight_plan_reckon()`);
+  SET PLAN sets it (`flight_plan_apply()`), and a plan the tank will not
+  cover needs SET ANYWAY, as the menu asks twice. CANCEL drops the plan and
+  approach mode.
+
+The ILS menu and the flight plan menu still work as before and share these
+procs.
+
+## Tests
+
+`tests/train_platforms/test_cab_mfd.py` (sources and the page) and the
+`cab_mfd/*` checks in `tests/train_platforms/cab_hud.dm`. Aircraft:
+`tests/train_platforms/test_aircraft_mfd.py` (sources and the page) and the
+display checks at the end of `tests/aircraft/ils.dm` (aircraft probe). Ships
+and boats: `tests/naval_carrier/hull_mfd_probe.dm`. Cars and tanks:
+`tests/vehicle_papers/vehicle_mfd_probe.dm`. Airships:
+the airship class in `tests/train_platforms/test_cab_mfd.py` and
+`tests/airship_hull/air_mfd_probe.dm`. Diving displays: the diving class in
+`tests/train_platforms/test_cab_mfd.py`; `tests/naval_carrier/diving_probe.dm`
+(diving hulls) and `tests/submarine/submersible_probe.dm` (the personal
+submersible) carry the display checks.
