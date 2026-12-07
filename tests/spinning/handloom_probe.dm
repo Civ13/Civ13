@@ -110,6 +110,34 @@ var/handloom_probe_runtime_error = FALSE
 	var/obj/item/stack/material/cloth/output = second.get_active_hand()
 	handloom_probe_check(receipt["finished"] && !L.current_work && QDELETED(new_stock) && istype(output) && output.amount == 2, "only the replacement wait completes its weave")
 
+/proc/handloom_probe_refused_transfer(turf/site, save_while_working)
+	var/turf/feet = get_step(site, SOUTH)
+	var/mob/living/human/weaver = new(feet)
+	weaver.canmove = TRUE
+	weaver.stat = CONSCIOUS
+	weaver.hand = 0
+	var/obj/item/stack/yarn/linen/stock = new(null, 3)
+	var/obj/structure/loom/L = new(site)
+	handloom_probe_check(weaver.put_in_r_hand(stock), "the weaver starts with three held skeins")
+	var/list/receipt = list("working" = FALSE)
+	spawn(1)
+		receipt["working"] = L.current_material == stock
+		stock.nodrop = TRUE
+		if (save_while_working)
+			L.before_save()
+	L.attackby(stock, weaver)
+	handloom_probe_check(receipt["working"], "the input became unreleasable during an active weave")
+	var/product = locate(/obj/item/stack/material/cloth) in (weaver.contents + feet.contents)
+	var/refused = !QDELETED(stock) && stock.amount == 3 && stock.loc == weaver && weaver.r_hand == stock && !product
+	handloom_probe_check(refused, "refused loom transfer conserves yarn and makes no cloth (before save: [save_while_working])")
+	handloom_probe_check(!L.current_work && !L.current_material && !L.current_user && L.icon_state == "loom", "the refusal leaves the loom idle")
+	if (!refused)
+		return
+	stock.nodrop = FALSE
+	L.attackby(stock, weaver)
+	var/obj/item/stack/material/cloth/cloth = weaver.get_active_hand()
+	handloom_probe_check(QDELETED(stock) && !L.current_work && istype(cloth) && cloth.amount == 6, "retrying with the same linen yarn makes six cloth")
+
 /proc/handloom_probe_run()
 	config = new
 	config.webhook_can_fire = FALSE
@@ -132,6 +160,8 @@ var/handloom_probe_runtime_error = FALSE
 	handloom_probe_weave(locate(8, 9, 1), /obj/item/stack/material/cotton, 12, /obj/item/stack/material/cloth, 12, 1, "raw cotton")
 	handloom_probe_changed_stock(locate(12, 9, 1))
 	handloom_probe_save_replacement(locate(12, 4, 1))
+	handloom_probe_refused_transfer(locate(2, 12, 1), FALSE)
+	handloom_probe_refused_transfer(locate(7, 12, 1), TRUE)
 
 /world/New()
 	OpenPort("none")
