@@ -35,6 +35,7 @@ var/rx_runtime_error = FALSE
 		movementMachine = new
 		map = new /obj/map_metadata/rx_probe
 		rx_checks()
+		rx_types_checks()
 	catch(var/exception/e)
 		rx_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = rx_failures, "runtime_error" = rx_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -127,3 +128,45 @@ var/rx_runtime_error = FALSE
 	var/obj/structure/closet/crate/lead/dry_cask/Cask = new(locate(26, 25, 1))
 	var/obj/item/radioactive_waste/W = new(Cask)
 	rx_check(radiation_shielded(W), "waste in a dry cask is shielded")
+
+/proc/rx_load_type(obj/structure/reactor_core/R, count, fuel)
+	for (var/i in 1 to count)
+		var/obj/item/reactor_fuel_element/F = new fuel(R)
+		F.forceMove(R)
+
+/proc/rx_types_checks()
+	// Gas-cooled reactor: heat reaches boilers only while its circulators run.
+	var/obj/structure/reactor_core/gas_cooled/G = new(locate(5, 25, 1))
+	rx_load_type(G, 8, /obj/item/reactor_fuel_element/magnox)
+	G.rods = 0
+	rx_check(G.target_power() == 400, "a full gas-cooled core aims at 400 kW")
+	var/obj/structure/steam_boiler/water_tube/GB = new(locate(6, 25, 1))
+	GB.water = GB.water_max
+	G.settle(1)
+	rx_check(!G.circulating && !length(G.heat_sinks()), "unpowered circulators carry no heat to the boilers")
+	rx_check(G.boiler_heat_output() == 0, "so the boiler gets nothing")
+	var/obj/item/reactor_fuel_element/magnox/ME = new
+	rx_check(ME.life == 2419200, "a magnox element lasts four weeks of full power")
+
+	// Heavy water reactor: runs at the share of heavy water in its calandria.
+	var/obj/structure/reactor_core/heavy_water/H = new(locate(15, 25, 1))
+	rx_load_type(H, 12, /obj/item/reactor_fuel_element/candu)
+	H.rods = 0
+	rx_check(H.target_power() == 0, "a dry calandria makes no power")
+	H.heavy_water = 5
+	rx_check(H.target_power() == 300, "half a calandria aims at half of 600 kW ([H.target_power()])")
+	H.heavy_water = 10
+	rx_check(H.target_power() == 600, "a full calandria aims at 600 kW")
+	var/obj/item/reactor_fuel_element/candu/CB = new
+	rx_check(CB.life == 864000, "a fuel bundle lasts ten days of full power")
+
+	// Heavy water plant: stopped without water or power.
+	var/obj/structure/heavy_water_plant/W = new(locate(25, 25, 1))
+	W.settle(600)
+	rx_check(!W.running && W.stored == 0, "a plant with no water or power makes nothing")
+
+	// The fuel bench cans the fuel it is set to.
+	var/obj/structure/fuel_fabrication_bench/B = new(locate(25, 5, 1))
+	rx_check(B.set_product(/obj/item/reactor_fuel_element/magnox), "the bench can be set to magnox elements")
+	rx_check(B.cake_needed() == 3, "a magnox element takes three bags of yellowcake")
+	rx_check(B.set_product(/obj/item/reactor_fuel_element/candu) && B.cake_needed() == 4, "a fuel bundle takes four")
