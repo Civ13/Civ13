@@ -134,11 +134,14 @@ var/global/list/frame_hives = list()
 		if (HF.honey)
 			to_chat(user, SPAN_NOTICE("\The [I] is full of honey. Spin it in an extractor or cut the comb out first."))
 			return
+		var/mob/living/keeper = user
+		if (!istype(keeper) || !keeper.transfer_held_item_to(HF, src))
+			to_chat(user, SPAN_WARNING("You need to be able to let go of \the [HF] to put it in \the [src]."))
+			return
 		++frames
 		if (HF.drawn)
 			++drawn_frames
 		user.visible_message(SPAN_NOTICE("\The [user] slides \the [I] into \the [src]."), SPAN_NOTICE("You slide \the [I] into \the [src]."))
-		user.drop_from_inventory(I)
 		qdel(I)
 		update_icon()
 		return
@@ -435,8 +438,11 @@ var/global/list/frame_hives = list()
 			return TRUE
 		if (spinning)
 			return TRUE
+		var/mob/living/keeper = user
+		if (!istype(keeper) || !keeper.transfer_held_item_to(F, src))
+			to_chat(user, SPAN_WARNING("You need to be able to let go of \the [F] to put it in \the [src]."))
+			return TRUE
 		loaded++
-		user.drop_from_inventory(I)
 		qdel(I)
 		to_chat(user, SPAN_NOTICE("You set the full frame in \the [src]'s basket."))
 		return TRUE
