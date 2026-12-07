@@ -74,6 +74,7 @@ var/floor_probe_waits = 0
 	ninth_batch_checks()
 	tenth_batch_checks()
 	eleventh_batch_checks()
+	squad_camera_checks()
 
 /proc/blurb_checks()
 	map.title = "Probe Valley"
@@ -1134,3 +1135,128 @@ var/floor_probe_waits = 0
 	feeder.faction_text = null
 	probe_check(MG.mg_assistant(gunner) == feeder, "two people with no faction can crew a gun together")
 	MG.used_by_mob = null
+
+// A body that counts as played, so the inset can go up without a network client.
+/mob/living/human/squad_camera_probe/squad_camera_connected()
+	return TRUE
+
+/proc/squad_camera_soldier(x, y, name, squad, camera = TRUE, side = "Red")
+	var/mob/living/human/H = probe_human(x, y, name)
+	H.faction_text = side
+	var/datum/job/J = new
+	J.uses_squads = TRUE
+	H.original_job = J
+	H.squad = squad
+	if (camera)
+		H.equip_to_slot_or_del(new /obj/item/clothing/head/helmet(H), slot_head)
+		H.fit_helmet_camera()
+	return H
+
+/// Returns TRUE when picture L holds a copy drawn at tile offset dx, dy from its middle.
+/proc/squad_camera_shows(list/L, dx, dy)
+	for (var/mutable_appearance/M in L)
+		if (M.pixel_x == (dx + 4) * 32 && M.pixel_y == (dy + 3) * 32)
+			return TRUE
+	return FALSE
+
+/proc/squad_camera_checks()
+	map.civilizations = FALSE
+	for (var/state in list("frame", "frame_static"))
+		probe_check(state in icon_states('icons/mob/screen/squad_camera.dmi'), "the inset has its [state] sprite")
+	probe_check(("backdrop" in icon_states('icons/mob/screen/squad_camera_backdrop.dmi')) && ("shade" in icon_states('icons/mob/screen/squad_camera_tile.dmi')), "the picture tube and shade sprites exist")
+	for (var/state in list("prev", "next", "close"))
+		probe_check(state in icon_states('icons/mob/screen/squad_camera_buttons.dmi'), "the inset has its [state] button")
+
+	var/mob/living/human/squad_camera_probe/viewer = new(locate(12, 18, 1))
+	viewer.real_name = "Camera Viewer"
+	viewer.faction_text = "Red"
+	var/datum/job/VJ = new
+	VJ.uses_squads = TRUE
+	viewer.original_job = VJ
+	viewer.squad = 2
+	probe_check(!viewer.toggle_squad_camera() && !viewer.squad_camera, "no squad camera without a helmet camera")
+	viewer.equip_to_slot_or_del(new /obj/item/clothing/head/helmet(viewer), slot_head)
+	viewer.fit_helmet_camera()
+	var/obj/item/clothing/head/VH = viewer.head
+	probe_check((/obj/item/clothing/head/proc/squad_camera_verb in VH.verbs) && (/obj/item/clothing/head/proc/squad_camera_next_verb in VH.verbs), "a fitted camera gives its helmet the squad camera verbs")
+	var/mob/living/human/plain = probe_human(13, 18, "Clientless Wearer")
+	plain.faction_text = "Red"
+	plain.equip_to_slot_or_del(new /obj/item/clothing/head/helmet(plain), slot_head)
+	plain.fit_helmet_camera()
+	probe_check(!squad_camera_viewer_ok(plain) && squad_camera_viewer_ok(viewer), "the inset needs somebody playing the body")
+	plain.faction_text = "Green"
+
+	// Who is listed, and in what order
+	var/mob/living/human/zed = squad_camera_soldier(16, 22, "Zed Squadmate", 2)
+	var/mob/living/human/abe = squad_camera_soldier(20, 18, "Abe Othersquad", 1)
+	var/mob/living/human/bare = squad_camera_soldier(21, 18, "Bare Head", 2, FALSE)
+	var/mob/living/human/foe = squad_camera_soldier(22, 18, "Foe Camera", 2, TRUE, "Blue")
+	var/list/feeds = list()
+	for (var/mob/living/human/H in squad_camera_feeds(viewer))
+		if (H in list(zed, abe, bare, foe, viewer))
+			feeds += H
+	probe_check(feeds.len == 2 && feeds[1] == zed && feeds[2] == abe, "squadmates' cameras come first, then the rest of the side; no bare heads, enemies or yourself")
+	// Earlier checks left other Red cameras standing; take them off the air.
+	for (var/mob/living/human/H in squad_camera_feeds(viewer))
+		if (H != zed && H != abe)
+			H.faction_text = "Green"
+
+	// The picture
+	var/turf/wall = locate(17, 22, 1)
+	wall.opacity = TRUE
+	var/obj/structure/roofed = new /obj/structure(locate(16, 23, 1))
+	roofed.plane = ROOF_PLANE
+	var/list/picture = squad_camera_picture(zed)
+	probe_check(squad_camera_shows(picture, 0, 0) && squad_camera_shows(picture, -4, 3) && squad_camera_shows(picture, 1, 0), "the picture copies the tiles round the wearer and the wall itself")
+	probe_check(!squad_camera_shows(picture, 2, 0), "the picture leaves out what the wearer cannot see behind a wall")
+	probe_check(!squad_camera_shows(picture, 0, 4) && !squad_camera_shows(picture, 5, 0), "the picture is nine tiles by seven")
+	probe_check(!squad_camera_layer(roofed) && squad_camera_layer(wall) < squad_camera_layer(zed), "roofs are left out and people draw over the floor")
+	var/hidden = 0
+	for (var/mutable_appearance/M in picture)
+		if (M.plane != FLOAT_PLANE || M.blend_mode != BLEND_INSET_OVERLAY)
+			hidden++
+	probe_check(picture.len && !hidden, "every copy is inset into the picture on its own plane")
+	wall.opacity = FALSE
+	qdel(roofed)
+	var/turf/dark = locate(15, 22, 1)
+	probe_check(squad_camera_shade(dark) == 0, "a tile with no lighting cell is drawn fully lit")
+	var/atom/movable/lighting_overlay/LO = new(dark, TRUE)
+	LO.color = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1)
+	probe_check(squad_camera_shade(dark) == 215, "a dark tile is drawn nearly black: [squad_camera_shade(dark)]")
+	LO.color = list(1,1,1,0, 1,1,1,0, 0,0,0,0, 0,0,0,0, 0,0,0,1)
+	probe_check(squad_camera_shade(dark) > 80 && squad_camera_shade(dark) < 130, "a half lit tile is half shaded")
+	var/shaded = FALSE
+	for (var/mutable_appearance/M in squad_camera_picture(zed))
+		if (M.icon_state == "shade" && M.pixel_x == 3 * 32 && M.pixel_y == 3 * 32 && M.alpha > 80)
+			shaded = TRUE
+	probe_check(shaded, "the picture shades the dark tile")
+	qdel(LO)
+
+	// Switching on, stepping through and losing cameras
+	probe_check(viewer.toggle_squad_camera() && viewer.squad_camera && viewer.squad_camera.target == zed, "the squad camera opens on the nearest teammate")
+	var/datum/squad_camera/cam = viewer.squad_camera
+	probe_check(length(cam.feed.overlays) && cam.frame.icon_state == "frame" && findtext(cam.frame.maptext, "ZED SQUADMATE"), "the inset shows the picture and the wearer's name: [cam.frame.maptext]")
+	probe_check(findtext(cam.frame.maptext, squad_colour_hex(2)), "a squadmate's name takes the squad colour")
+	probe_check(cam.step_feed(1) == abe && cam.step_feed(1) == zed && cam.step_feed(-1) == abe, "stepping goes round the cameras both ways")
+	var/obj/item/clothing/head/AH = abe.head
+	AH.helmet_camera_fitted = FALSE
+	cam.tick()
+	probe_check(cam.target == zed, "a camera that is taken off hands over to the next one")
+	zed.stat = DEAD
+	cam.tick()
+	probe_check(!cam.target && cam.frame.icon_state == "frame_static" && !length(cam.feed.overlays) && findtext(cam.frame.maptext, "NO CAMERAS"), "with nobody left to watch the inset shows static")
+	zed.stat = CONSCIOUS
+	cam.tick()
+	probe_check(cam.target == zed, "the picture comes back with a camera")
+	probe_check(viewer.persistence_runtime_var("squad_camera"), "the inset is never saved")
+	viewer.stat = UNCONSCIOUS
+	cam.tick()
+	probe_check(!viewer.squad_camera, "the inset goes dark when its viewer passes out")
+	viewer.stat = CONSCIOUS
+	probe_check(viewer.toggle_squad_camera() && !viewer.toggle_squad_camera() && !viewer.squad_camera, "the same switch turns it on and off")
+	viewer.toggle_squad_camera()
+	cam = viewer.squad_camera
+	VH.helmet_camera_fitted = FALSE
+	VH.helmet_camera_verbs()
+	cam.tick()
+	probe_check(!viewer.squad_camera && !(/obj/item/clothing/head/proc/squad_camera_verb in VH.verbs), "taking your own camera off closes the inset and removes its verbs")

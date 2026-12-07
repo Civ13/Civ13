@@ -1009,6 +1009,8 @@
 	hud_used.watch_train_stand(src)
 	// The tank crew panel of a vehicle's crew station (hud_tanks.dm).
 	hud_used.watch_tank_station(src)
+	// The orbit panel of a spacecraft's helm or a module pod (hud_orbit.dm).
+	hud_used.watch_orbit_station(src)
 
 	if (hud_used)
 		var/holding_wand = (l_hand && istype(l_hand, /obj/item/weapon/material/magic/wand)) || (r_hand && istype(r_hand, /obj/item/weapon/material/magic/wand))

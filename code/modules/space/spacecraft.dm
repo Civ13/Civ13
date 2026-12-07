@@ -786,12 +786,19 @@ var/global/list/spacecraft_helms = list()
 	return ..()
 
 /obj/structure/chart_helm/orbit/extra_orders(mob/living/human/H)
-	return list("Thrusters", "Name her")
+	return list("Docking view", "Thrusters", "Name her")
 
 /obj/structure/chart_helm/orbit/ordered(mob/living/human/H, choice)
 	party = party_train_party_of(H)
 
 /obj/structure/chart_helm/orbit/extra_order(mob/living/human/H, choice)
+	// The docking view (docking_view.dm): ranges to the ports near her and her thrusters a tile at a time.
+	if (choice == "Docking view")
+		if (in_lanes())
+			to_chat(H, SPAN_WARNING("There is nothing near to dock with out here."))
+			return
+		docking_view_open(H, src)
+		return
 	if (choice == "Name her")
 		var/new_name = player_input(H, "Name her.", name, ship_name || "spacecraft", "text", null, TRUE)
 		if (!new_name || QDELETED(src) || get_dist(H, src) > 1)

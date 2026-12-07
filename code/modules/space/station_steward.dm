@@ -591,10 +591,10 @@
 	var/obj/structure/orbit_pod/P = options[picked]
 	if (!P || QDELETED(P) || !steward_user_ok(H, TRUE))
 		return
-	orbit_pod_steer(P, H)
-	if (!QDELETED(P) && P.under_way())
-		log_game("Station steward: [key_name(H)] steered a [P.kind] pod from [P.x],[P.y],[P.z].")
-		announce("Pod burn under way. Keep clear of the [P.kind] pod.")
+	// The docking view (docking_view.dm): its burns are the pod's own.
+	orbit_pod_steer(P, H, src)
+	log_game("Station steward: [key_name(H)] took the thrusters of a [P.kind] pod at [P.x],[P.y],[P.z].")
+	announce("Pod under control from the steward. Keep clear of the [P.kind] pod.")
 
 /// Shows H the station's attitude and lets them switch its attitude hold.
 /obj/structure/smart_hub/steward/proc/attitude_console(mob/living/human/H)

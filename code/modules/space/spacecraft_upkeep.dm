@@ -46,6 +46,13 @@
 	if (was >= THRUSTER_WORN && thruster_condition < THRUSTER_WORN)
 		tell_crew(SPAN_WARNING("Her thrusters are worn: she burns more propellant for each push until they are refitted."))
 
+// For her instrument panel (hud_orbit.dm): 0 sound, 1 worn (she burns more), 2 failing.
+/// Returns the state of her thrusters as 0, 1 or 2.
+/obj/structure/chart_helm/orbit/proc/thruster_state()
+	if (thruster_condition >= THRUSTER_WORN)
+		return 0
+	return thruster_condition > THRUSTER_WORN / 5 ? 1 : 2
+
 /// Returns the thruster line for the helm's read-out.
 /obj/structure/chart_helm/orbit/proc/thruster_text()
 	return "Thrusters: [round(thruster_condition)]%[thruster_condition < THRUSTER_WORN ? ", burning [round((thruster_burn_factor() - 1) * 100)]% more" : ""]."

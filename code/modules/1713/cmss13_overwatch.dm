@@ -11,7 +11,7 @@
 
 /obj/item/helmet_camera
 	name = "helmet camera"
-	desc = "A small camera that clips onto a helmet. An overwatch laptop on your side can watch through it. Use it in hand while wearing headgear to fit it."
+	desc = "A small camera that clips onto a helmet. It shows its wearer the other helmet cameras on their side in a corner of their sight (Squad Camera), and an overwatch laptop on your side can watch through it. Use it in hand while wearing headgear to fit it."
 	icon = 'icons/obj/cmss13_ports.dmi'
 	icon_state = "helmet_camera"
 	w_class = ITEM_SIZE_SMALL
@@ -32,9 +32,17 @@
 		to_chat(src, "<span class='warning'>\The [H] already has a camera.</span>")
 		return FALSE
 	H.helmet_camera_fitted = TRUE
-	H.verbs |= /obj/item/clothing/head/proc/remove_helmet_camera
-	to_chat(src, "<span class='notice'>You clip the camera onto \the [H].</span>")
+	H.helmet_camera_verbs()
+	to_chat(src, "<span class='notice'>You clip the camera onto \the [H]. Squad Camera (IC tab) shows your side's other helmet cameras.</span>")
 	return TRUE
+
+/// Gives this headgear the verbs of a fitted helmet camera, or takes them away with the camera.
+/obj/item/clothing/head/proc/helmet_camera_verbs()
+	var/list/camera_verbs = list(/obj/item/clothing/head/proc/remove_helmet_camera, /obj/item/clothing/head/proc/squad_camera_verb, /obj/item/clothing/head/proc/squad_camera_next_verb)
+	if (helmet_camera_fitted)
+		verbs |= camera_verbs
+	else
+		verbs -= camera_verbs
 
 /// Verb that lets the wearer remove a fitted helmet camera.
 /obj/item/clothing/head/proc/remove_helmet_camera()
@@ -44,7 +52,7 @@
 	if (!helmet_camera_fitted || usr.stat != CONSCIOUS)
 		return
 	helmet_camera_fitted = FALSE
-	verbs -= /obj/item/clothing/head/proc/remove_helmet_camera
+	helmet_camera_verbs()
 	var/obj/item/helmet_camera/C = new(get_turf(usr))
 	usr.put_in_hands(C)
 	to_chat(usr, "<span class='notice'>You unclip the camera from \the [src].</span>")
@@ -52,7 +60,7 @@
 /obj/item/clothing/head/after_load()
 	..()
 	if (helmet_camera_fitted)
-		verbs |= /obj/item/clothing/head/proc/remove_helmet_camera
+		helmet_camera_verbs()
 	if (locate(/obj/item/tv_camera/helmet) in contents)
 		verbs |= /obj/item/clothing/head/proc/remove_tv_camera
 
