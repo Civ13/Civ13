@@ -36,6 +36,7 @@ var/rx_runtime_error = FALSE
 		map = new /obj/map_metadata/rx_probe
 		rx_checks()
 		rx_types_checks()
+		rx_lwr_checks()
 	catch(var/exception/e)
 		rx_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = rx_failures, "runtime_error" = rx_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -170,3 +171,40 @@ var/rx_runtime_error = FALSE
 	rx_check(B.set_product(/obj/item/reactor_fuel_element/magnox), "the bench can be set to magnox elements")
 	rx_check(B.cake_needed() == 3, "a magnox element takes three bags of yellowcake")
 	rx_check(B.set_product(/obj/item/reactor_fuel_element/candu) && B.cake_needed() == 4, "a fuel bundle takes four")
+
+/proc/rx_lwr_checks()
+	// Light water reactor: 1000 kW, refuelled only shut down, cooled by a steam generator.
+	var/obj/structure/reactor_core/light_water/L = new(locate(10, 15, 1))
+	rx_load_type(L, 9, /obj/item/reactor_fuel_element/light_water)
+	L.rods = 0
+	rx_check(L.target_power() == 1000, "a full light water core aims at 1000 kW")
+	rx_check(!L.online_refuel, "a light water reactor refuels only shut down")
+	var/obj/structure/steam_boiler/steam_generator/SG = new(locate(11, 15, 1))
+	SG.water = SG.water_max
+	L.power = 1000
+	L.settle(1)
+	rx_check(L.last_removed >= 1000 && L.core_temp == 0, "one steam generator takes the whole core's heat ([L.last_removed])")
+	SG.settle(1)
+	rx_check(SG.steam > 1000, "the steam generator raises a great flow of steam ([SG.steam])")
+	rx_check(SG.scale < 0.05, "treated feedwater scales slowly ([SG.scale])")
+	var/obj/item/reactor_fuel_element/light_water/A = new
+	rx_check(A.life == 23328000, "an assembly lasts three three-month cycles")
+	rx_check(L.meltdown_reach > 2 && L.meltdown_blast, "a light water meltdown reaches further and bursts the vessel")
+
+	// Loss of coolant: a dry steam generator and no pumps heat the core and scram it.
+	SG.water = 0
+	L.settle(5)
+	rx_check(L.core_temp > 0, "with the steam generator dry the core heats up ([L.core_temp])")
+
+	// Enrichment: a cascade with no power makes nothing.
+	var/obj/structure/centrifuge_cascade/C = new(locate(20, 15, 1))
+	C.cylinders = 2
+	C.settle(600)
+	rx_check(!C.running && C.cylinders == 2, "an unpowered cascade does not spin")
+
+	// The bench makes assemblies from enriched uranium, not yellowcake.
+	var/obj/structure/fuel_fabrication_bench/B = new(locate(25, 15, 1))
+	B.cake = 10
+	rx_check(B.set_product(/obj/item/reactor_fuel_element/light_water) && B.uses_enriched() && B.feed_held() == 0, "an assembly takes enriched uranium, not yellowcake")
+	B.enriched = 3
+	rx_check(B.feed_held() == 3 && B.cake_needed() == 3, "three measures make an assembly")

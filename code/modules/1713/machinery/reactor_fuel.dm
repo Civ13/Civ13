@@ -199,18 +199,29 @@
 	not_movable = FALSE
 	not_disassemblable = FALSE
 	var/cake = 0
+	var/enriched = 0 // measures of enriched uranium oxide
 	var/product = /obj/item/reactor_fuel_element/natural_slug
 	var/tmp/working = FALSE
 
 /obj/structure/fuel_fabrication_bench/persistence_runtime_var(key)
 	return key == "working" || ..()
 
-/// Returns what the bench makes: fuel path -> list(bags of yellowcake, sheets it cans in, label).
+/// Returns what the bench makes: fuel path -> list(measures of feed, sheets it cans in, sheet text, label, TRUE when the feed is enriched uranium rather than yellowcake).
 /obj/structure/fuel_fabrication_bench/proc/products()
 	return list(
 		/obj/item/reactor_fuel_element/natural_slug = list(FAB_CAKE_PER_SLUG, list(/obj/item/stack/material/aluminium, /obj/item/stack/material/steel), "aluminium or steel", "natural uranium slug"),
 		/obj/item/reactor_fuel_element/magnox = list(3, list(/obj/item/stack/material/aluminium), "aluminium", "magnox fuel element"),
-		/obj/item/reactor_fuel_element/candu = list(4, list(/obj/item/stack/material/steel), "steel", "heavy water reactor fuel bundle"))
+		/obj/item/reactor_fuel_element/candu = list(4, list(/obj/item/stack/material/steel), "steel", "heavy water reactor fuel bundle"),
+		/obj/item/reactor_fuel_element/light_water = list(3, list(/obj/item/stack/material/steel), "steel", "light water reactor fuel assembly", TRUE))
+
+/// Returns TRUE when the current product is made from enriched uranium.
+/obj/structure/fuel_fabrication_bench/proc/uses_enriched()
+	var/list/entry = products()[product]
+	return entry && entry.len >= 5 && entry[5]
+
+/// Returns the feed the bench holds for the current product.
+/obj/structure/fuel_fabrication_bench/proc/feed_held()
+	return uses_enriched() ? enriched : cake
 
 /// Sets what the bench makes. Returns TRUE when it can make it.
 /obj/structure/fuel_fabrication_bench/proc/set_product(path)
@@ -220,7 +231,7 @@
 	product = path
 	return TRUE
 
-/// Returns the bags of yellowcake the current product takes.
+/// Returns the measures of feed the current product takes.
 /obj/structure/fuel_fabrication_bench/proc/cake_needed()
 	var/list/entry = products()[product]
 	return entry ? entry[1] : FAB_CAKE_PER_SLUG
@@ -230,7 +241,7 @@
 	var/list/entry = products()[product]
 	if (!entry)
 		return
-	to_chat(user, SPAN_NOTICE("It holds [cake] bag\s of yellowcake. It is set to make a [entry[4]]: [entry[1]] bags and a sheet of [entry[3]] for its can."))
+	to_chat(user, SPAN_NOTICE("It holds [cake] bag\s of yellowcake and [enriched] measure\s of enriched uranium. It is set to make a [entry[4]]: [entry[1]] [uses_enriched() ? "measures of enriched uranium" : "bags of yellowcake"] and a sheet of [entry[3]] for its can."))
 
 /obj/structure/fuel_fabrication_bench/verb/choose_fuel()
 	set name = "Choose Fuel"
@@ -262,6 +273,15 @@
 		cake += take
 		to_chat(user, SPAN_NOTICE("You load [take] bag\s of yellowcake into the glovebox."))
 		return
+	if (istype(W, /obj/item/stack/enriched_uranium))
+		var/obj/item/stack/enriched_uranium/E = W
+		var/take = min(E.amount, 12 - enriched)
+		if (take <= 0 || !E.use(take))
+			to_chat(user, SPAN_WARNING("\The [src] holds no more enriched uranium."))
+			return
+		enriched += take
+		to_chat(user, SPAN_NOTICE("You load [take] measure\s of enriched uranium into the glovebox."))
+		return
 	if (istype(W, /obj/item/stack/material))
 		var/list/entry = products()[product]
 		var/fits = FALSE
@@ -277,13 +297,17 @@
 		if (working)
 			return
 		var/need = entry[1]
-		if (cake < need)
-			to_chat(user, SPAN_WARNING("Load [need] bags of yellowcake first."))
+		var/rich = uses_enriched()
+		if (feed_held() < need)
+			to_chat(user, SPAN_WARNING("Load [need] [rich ? "measures of enriched uranium" : "bags of yellowcake"] first."))
 			return
 		working = TRUE
 		var/made = product
-		if (do_after(user, 80, src) && product == made && cake >= need && M.use(1))
-			cake -= need
+		if (do_after(user, 80, src) && product == made && feed_held() >= need && M.use(1))
+			if (rich)
+				enriched -= need
+			else
+				cake -= need
 			new made(get_turf(src))
 			to_chat(user, SPAN_NOTICE("You press and can a [entry[4]]."))
 		working = FALSE

@@ -412,7 +412,7 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("combustion", "Combustion Engine", "Industrial", 235, 3, RESEARCH_MODE_ANALYSIS, list("steam_power","steelmaking"), 4))
 	// Prototype: a geiger counter (gated on factories, era4, well before this
 	// node's era7).
-	register_research_node(new /datum/research_node("nuclear_power", "Nuclear Power", "Industrial", 458, 6, RESEARCH_MODE_PROTOTYPE, list("electricity","alloys"), 7, /obj/item/weapon/geiger_counter))
+	register_research_node(new /datum/research_node("nuclear_power", "Nuclear Power", "Industrial", 458, 6, RESEARCH_MODE_PROTOTYPE, list("electricity","alloys","atomic_piles"), 7, /obj/item/weapon/geiger_counter))
 	// The first graphite piles (1943): natural uranium, graphite and concrete.
 	register_research_node(new /datum/research_node("atomic_piles", "Atomic Piles", "Industrial", 400, 5, RESEARCH_MODE_ANALYSIS, list("electricity","alloys"), 6))
 	// Power-station reactors on natural uranium (1956, 1962).
@@ -1736,8 +1736,6 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/cell_tower" = "digital_computing",
 		"/obj/structure/civ_generator/solar" = "digital_computing",
 		"/obj/structure/civ_generator/wind/turbine" = "digital_computing",
-		"/obj/structure/civ_generator/nuclear" = "nuclear_power",
-		"/obj/structure/reactor_fuel_processor" = "nuclear_power",
 		// --- early_economy (19) ---
 		"/obj/item/clothing/accessory/storage/coinpouch" = "early_economy",
 		"/obj/item/coin_die" = "early_economy",
@@ -3095,6 +3093,13 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/reactor_core/heavy_water" = "heavy_water_reactors",
 		"/obj/structure/heavy_water_plant" = "heavy_water_reactors",
 		"/obj/item/reactor_fuel_element/candu" = "heavy_water_reactors",
+		"/obj/structure/civ_generator/nuclear" = "nuclear_power", // retired: no recipe, kept for saved ones
+		"/obj/structure/reactor_fuel_processor" = "nuclear_power", // retired: no recipe, kept for saved ones
+		"/obj/structure/reactor_core/light_water" = "nuclear_power",
+		"/obj/structure/steam_boiler/steam_generator" = "nuclear_power",
+		"/obj/structure/conversion_plant" = "nuclear_power",
+		"/obj/structure/centrifuge_cascade" = "nuclear_power",
+		"/obj/item/reactor_fuel_element/light_water" = "nuclear_power",
 		"/obj/structure/workshop_machine/mover/steam_engine/beam" = "blast_furnaces",
 		// --- steel_blades (5) ---
 		"/obj/item/wrist_loop/sword_knot" = "steel_blades",

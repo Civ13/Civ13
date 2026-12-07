@@ -45,8 +45,29 @@ class Wiring(unittest.TestCase):
                       'magnox_element_spent', 'candu_bundle_spent', 'heavy_water'):
             self.assertIn(state, script)
 
+    def test_light_water_and_enrichment(self):
+        self.assertIn('#include "code\\modules\\1713\\machinery\\reactor_lwr.dm"', read('civ13.dme'))
+        nodes = read('code/modules/research_tree/research_node.dm')
+        recipes = read('config/crafting/material_recipes_global.txt')
+        for path in ('/obj/structure/reactor_core/light_water', '/obj/structure/steam_boiler/steam_generator',
+                     '/obj/structure/conversion_plant', '/obj/structure/centrifuge_cascade'):
+            self.assertIn('"%s" = "nuclear_power"' % path, nodes)
+            self.assertIn(',%s,' % path, recipes)
+        self.assertIn('list("electricity","alloys","atomic_piles"), 7', nodes)
+        lwr = read('code/modules/1713/machinery/reactor_lwr.dm')
+        self.assertIn('reactor grade and cannot go higher', lwr)
+
+    def test_old_reactor_retired(self):
+        recipes = read('config/crafting/material_recipes_global.txt')
+        self.assertNotIn(',/obj/structure/civ_generator/nuclear,', recipes)
+        self.assertNotIn(',/obj/structure/reactor_fuel_processor,', recipes)
+        # Saved worlds may still hold one, so the types stay.
+        self.assertIn('/obj/structure/civ_generator/nuclear\n', read('code/modules/1713/machinery/nuclear_generation.dm'))
+        demo = read('code/modules/research_tree/demonstrations.dm')
+        self.assertIn('typesof_in_range(H, /obj/structure/reactor_core)', demo)
+
     def test_no_reprocessing(self):
-        text = (read('code/modules/1713/machinery/reactors.dm') + read('code/modules/1713/machinery/reactor_fuel.dm') + read('code/modules/1713/machinery/reactor_types.dm')).lower()
+        text = (read('code/modules/1713/machinery/reactors.dm') + read('code/modules/1713/machinery/reactor_fuel.dm') + read('code/modules/1713/machinery/reactor_types.dm') + read('code/modules/1713/machinery/reactor_lwr.dm')).lower()
         self.assertNotIn('plutonium', text.replace('there is no reprocessing', ''))
         self.assertIn('no reprocessing', text)
 

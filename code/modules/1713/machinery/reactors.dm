@@ -55,6 +55,8 @@
 	var/core_temp = 0 // 0 to 100: scram at 60, melt at 100
 	var/melted = FALSE
 	var/entombed = FALSE
+	var/meltdown_reach = 2 // tiles debris scatters from a meltdown
+	var/meltdown_blast = FALSE // a meltdown bursts the vessel with steam and hydrogen
 	var/tmp/last_settle = 0
 	var/tmp/last_removed = 0
 	var/tmp/fans_on = FALSE
@@ -193,13 +195,15 @@
 		F.fuel_left = 0
 		F.cooling_left = F.initial_cooling()
 	var/list/spots = list()
-	for (var/turf/T in range(2, src))
+	for (var/turf/T in range(meltdown_reach, src))
 		if (!T.density)
 			spots += T
-	for (var/i in 1 to min(REACTOR_MELT_DEBRIS, spots.len))
+	if (meltdown_blast)
+		explosion(get_turf(src), 0, 1, 3, 5)
+	for (var/i in 1 to min(REACTOR_MELT_DEBRIS + round(rated_heat / 200), spots.len))
 		var/turf/T = pick_n_take(spots)
 		new /obj/structure/radioactive_debris(T)
-	radiation_pulse(get_turf(src), 5, rated_heat * 10, 1, TRUE, TRUE)
+	radiation_pulse(get_turf(src), 3 + meltdown_reach, rated_heat * 10, 1, TRUE, TRUE)
 	update_icon()
 
 /obj/structure/reactor_core/update_icon()
