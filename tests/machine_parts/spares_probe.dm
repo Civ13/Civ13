@@ -375,6 +375,28 @@ var/spares_runtime_error = FALSE
 	var/obj/item/weapon/material/pickaxe/jackhammer/jack = new(locate(19, 3, 1), "steel")
 	spares_check(!jack.tool_parts_split(), "a jackhammer is not a hafted tool")
 
+/proc/spares_retrofit_checks()
+	var/obj/structure/engine/internal/diesel/D = new(locate(13, 7, 1))
+	D.enginesize = 2000
+	D.maxpower = initial(D.maxpower) * 2
+	machine_set_slot_wear(D, "bearing", 20)
+	machine_set_slot_wear(D, "spring", 30)
+	spares_check(!engine_retrofit_refusal(D), "an idle, unplugged diesel can be retrofitted")
+	D.on = TRUE
+	spares_check(engine_retrofit_refusal(D), "a running engine cannot")
+	D.on = FALSE
+	spares_check(engine_retrofit_steel(/obj/structure/engine/internal/diesel, /obj/structure/engine/internal/diesel/biodiesel, 2000) == 10, "diesel to biodiesel pays the steel difference, at least 5 per 1000 cc")
+	spares_check(engine_retrofit_steel(/obj/structure/engine/internal/gasoline, /obj/structure/engine/internal/gasoline/efficient, 2000) == 100, "plain to high-efficiency gasoline pays 50 per 1000 cc")
+	var/list/springs = engine_retrofit_parts(25000)
+	spares_check(springs[/obj/item/machine_part/spring] == 3, "a retrofit takes one valve spring per started 10,000 cc")
+	spares_check(!length(engine_retrofit_family(/obj/structure/engine/internal/gasoline/twostroke)), "a two-stroke has no sister type")
+	spares_check((/obj/structure/engine/internal/hesselman in engine_retrofit_family(/obj/structure/engine/internal/diesel)), "a diesel can become a Hesselman")
+	var/obj/structure/engine/internal/diesel/biodiesel/B = engine_retrofit_build(D, /obj/structure/engine/internal/diesel/biodiesel)
+	machine_set_slot_wear(B, "spring", 0)
+	spares_check(QDELETED(D) && istype(B) && B.loc == locate(13, 7, 1), "the retrofit replaces the engine in place")
+	spares_check(B.enginesize == 2000 && B.name == "2000cc biodiesel engine" && B.maxpower == initial(B.maxpower) * 2 && ("biodiesel" in B.fuels), "it keeps its size and takes the new type's power and fuels")
+	spares_check(machine_slot_wear(B, "bearing") == 20 && machine_slot_wear(B, "spring") == 0, "worn bearings carry over; the new valve springs are fresh")
+
 /proc/spares_run()
 	try
 		spares_checks()
@@ -383,6 +405,7 @@ var/spares_runtime_error = FALSE
 		spares_use_checks(locate(/mob/living/human/spares_probe))
 		spares_structure_checks(locate(/mob/living/human/spares_probe))
 		spares_tool_checks(locate(/mob/living/human/spares_probe))
+		spares_retrofit_checks()
 	catch(var/exception/e)
 		spares_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = spares_failures, "runtime_error" = spares_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

@@ -61,6 +61,10 @@
 	fuelefficiency *= (enginesize/1000)
 
 /obj/structure/engine/internal/attackby(obj/item/W as obj, mob/user as mob)
+	// The engine maker converts it to a sister type (engine_retrofit.dm).
+	if (istype(W, /obj/item/weapon/enginemaker))
+		engine_retrofit(src, user)
+		return TRUE
 	if (istype(W, /obj/item/weapon/reagent_containers/glass/barrel) && fueltank == null)
 		user.drop_from_inventory(W)
 		fueltank = W
