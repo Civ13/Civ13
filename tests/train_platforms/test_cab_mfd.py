@@ -11,6 +11,7 @@ HULL = (ROOT / 'code/modules/naval/hull_mfd.dm').read_text(encoding='utf-8')
 HUD = (ROOT / 'code/_onclick/hud/hud_trains.dm').read_text(encoding='utf-8')
 VEHICLE = (ROOT / 'code/modules/1713/machinery/modular_vehicles/vehicle_mfd.dm').read_text(encoding='utf-8')
 TANK_HUD = (ROOT / 'code/_onclick/hud/hud_tanks.dm').read_text(encoding='utf-8')
+AIRSHIP = (ROOT / 'code/modules/naval/air_hull_mfd.dm').read_text(encoding='utf-8')
 
 
 def page_html():
@@ -193,6 +194,113 @@ class CrewDisplayPages(unittest.TestCase):
             spots = re.findall(r'= "(\d+,\d+)"', block)
             self.assertEqual(len(spots), len(set(spots)), station)
 
+
+
+class AirshipDisplayPages(unittest.TestCase):
+    """The helm displays of a player-built airship (kind "airship")."""
+
+    PAGES = ('HELM', 'GAS')
+
+    def script(self):
+        script = page_html().split('<script>')[1]
+        return script, script[script.index('// ---- an airship (kind airship)'):script.index('// ---- a car, truck, APC or tank')]
+
+    def test_every_airship_page_has_a_layout(self):
+        html = page_html()
+        self.assertIn('mfd_kind()\n\treturn "airship"', AIRSHIP)
+        offered = re.search(r'return list\(("[A-Z]+"(?:, "[A-Z]+")*)\)', AIRSHIP).group(1)
+        self.assertEqual(tuple(re.findall(r'"([A-Z]+)"', offered)), self.PAGES)
+        renderers = {'HELM': 'asHelm', 'GAS': 'asGas'}
+        for page in self.PAGES:
+            self.assertEqual(html.count("id='p_airship_%s'" % page), 1)
+            self.assertIn("'airship/%s':%s" % (page, renderers[page]), html)
+            self.assertEqual(html.count('function %s(d){' % renderers[page]), 1)
+            self.assertIn("key=='airship/%s'" % page, html)
+
+    def test_airship_script_keeps_to_its_own_names(self):
+        # One script for every kind: the airship's functions carry the as prefix,
+        # none is written twice and it adds no table of its own.
+        script, mine = self.script()
+        names = re.findall(r'(?m)^function ([A-Za-z_$][\w$]*)\(', script)
+        added = [n for n in re.findall(r'(?m)^function ([A-Za-z_$][\w$]*)\(', mine) if re.match(r'as[A-Z]', n)]
+        self.assertGreaterEqual(len(added), 10)
+        for name in added:
+            self.assertEqual(names.count(name), 1, name)
+        self.assertEqual(re.findall(r'(?m)^var ([A-Z_]{3,})=', mine), [])
+        # Its ids keep clear of every other page's.
+        html = page_html()
+        for ident in set(re.findall(r"id='(as[hg]_\w+)'", html)):
+            self.assertEqual(html.count("id='%s'" % ident), 1, ident)
+
+    def test_airship_keys_send_the_orders_the_helm_takes(self):
+        html = page_html()
+        # Keys ask for an airship, only on HELM, and only send what the reading offers.
+        self.assertIn("if(R.kind=='airship'&&R.page=='HELM'&&i>=0&&i<cs.length)go('control',cs[i]);", html)
+        order = AIRSHIP[AIRSHIP.index('/obj/structure/airship_helm/mfd_order('):AIRSHIP.index('proc/mfd_helm_controls()')]
+        self.assertIn('if (order != "control")', order)
+        self.assertIn('if (page != "HELM")', order)
+        self.assertIn('value in mfd_helm_controls()', order)
+        self.assertIn('helm_choice(H, value)', order)
+        # The page finds these keys by their menu words: the helm must still offer them.
+        controls = AIRSHIP[AIRSHIP.index('proc/mfd_helm_controls()'):AIRSHIP.index('proc/mfd_helm()')]
+        for control in ('Full ahead', 'Half ahead', 'Slow ahead', 'All stop', 'Head north', 'Head east', 'Head south',
+                        'Head west', 'Cast off', 'Hold position', 'Lift off', 'Land'):
+            self.assertIn('"%s"' % control, controls)
+        for used in ("hasCtl('Lift off')", "hasCtl('Land')", "hasCtl('Hold position')", 'Cast off|Hold position|Lift off|Land',
+                     'Head (north|east|south|west)', "TEL=['All stop','Slow ahead','Half ahead','Full ahead']"):
+            self.assertIn(used, html)
+
+    def test_airship_keyboard_gives_only_orders_to_hand(self):
+        keys = page_html().split('document.onkeydown=')[1].split('window.onresize')[0]
+        branch = keys[keys.index("else if(R.kind=='airship'&&SHOWN=='airship/HELM')"):]
+        branch = branch[:branch.index('\n')]
+        # The telegraph and the turns only, and nothing the reading's controls do not hold.
+        self.assertIn('var ao=asKey(k);', branch)
+        self.assertIn("var ai=ao?hasCtl(ao):-1;if(ai>=0&&!e.repeat){go('control',ao);", branch)
+        self.assertEqual(branch.count('go('), 1)
+        self.assertIn('function asKey(k){return k==65?null:helmOrder(k);}', page_html())
+        # GAS takes no keyboard.
+        self.assertNotIn('airship/GAS', keys)
+
+    def test_airship_pages_read_what_the_helm_sends(self):
+        script, mine = self.script()
+        helm = AIRSHIP[AIRSHIP.index('proc/mfd_helm()'):AIRSHIP.index('proc/mfd_gas()')]
+        for key in ('telegraph', 'best', 'heading', 'turning', 'holding', 'landed', 'changing_level', 'voyage', 'refusal'):
+            self.assertIn('"%s" =' % key, helm)
+            self.assertRegex(mine + script[script.index('function helmOrder('):script.index('function helmKeyOf(')], r'\bd\.%s\b' % key)
+        for key in ('wind_from', 'wind', 'wind_word', 'drives', 'lift', 'load', 'controls'):
+            self.assertIn('R["%s"]' % key, helm)
+            self.assertRegex(mine, r'\bd\.%s\b' % key)
+        self.assertIn('R["summary"]', helm)
+        self.assertIn("else if(key=='airship/HELM')t=d.summary||'';", script)
+        for key in ('name', 'kind', 'ready', 'push', 'fuel'):
+            self.assertIn('"%s" =' % key, helm)
+            self.assertRegex(mine, r'\bD\.%s\b' % key)
+        gas = AIRSHIP[AIRSHIP.index('proc/mfd_gas()'):]
+        for key in ('lift', 'load', 'tiles', 'landed', 'sinking', 'falling', 'cells', 'hydrogen'):
+            self.assertRegex(gas, r'R\["%s"\]|"%s" =' % (key, key))
+            self.assertRegex(mine, r'\bd\.%s\b' % key)
+        for key in ('name', 'gas', 'fill', 'holes', 'burnt', 'lift', 'max_lift', 'across', 'along'):
+            self.assertIn('"%s" =' % key, gas)
+            self.assertRegex(mine, r'\bc\.%s\b' % key)
+        # The page tells the two gases apart by these words.
+        self.assertIn("c.gas=='hydrogen'", mine)
+        self.assertIn("c.gas=='helium'", mine)
+        # DM sends FALSE as 0: a flag must not be tested with ===false or ===true.
+        self.assertNotRegex(mine, r'[!=]==\s*(false|true)')
+
+    def test_airship_lift_is_marked_against_her_load(self):
+        html = page_html()
+        script, mine = self.script()
+        # One bar for both pages: red under her load, flashing when she falls as the helm reckons it.
+        self.assertEqual(mine.count('asLift('), 3)
+        self.assertIn('low=lift<load,fall=!landed&&lift*2<load', mine)
+        self.assertIn('sink=!landed&&lift<load,fall=!landed&&lift*2<load', mine)
+        self.assertIn('R["sinking"] = !B.landed() && lift < load', AIRSHIP)
+        self.assertIn('R["falling"] = !B.landed() && lift * 2 < load', AIRSHIP)
+        self.assertIn('.aslb.low i{background:#ff5d4a}', html)
+        self.assertIn('@keyframes asfall', html)
+        self.assertIn('.aslb.fall i', html)
 
 if __name__ == '__main__':
     unittest.main()
