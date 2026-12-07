@@ -2195,6 +2195,7 @@
 #include "code\modules\naval\hull_roll.dm"
 #include "code\modules\naval\hull_pressure.dm"
 #include "code\modules\naval\hull_mfd.dm"
+#include "code\modules\naval\air_hull_mfd.dm"
 #include "code\modules\naval\flight_save_risk.dm"
 #include "code\modules\naval\hull_capstan.dm"
 #include "code\modules\naval\hull_caulking.dm"
