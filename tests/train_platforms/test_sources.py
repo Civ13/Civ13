@@ -135,7 +135,7 @@ class TrainPlatformSourceTests(unittest.TestCase):
         self.assertNotIn('"stations"', diesel[:diesel.index('"segments"')])
         # The menu and each control are checked against where the user stands.
         self.assertIn('\tvar/list/choices = E.station_controls(station)\n', TRAINS)
-        self.assertIn('\tif (!(choice in station_controls(cab_station(user))))\n\t\treturn\n', TRAINS)
+        self.assertIn('\tif (train_transfer_busy || !(choice in station_controls(cab_station(user))))\n\t\treturn\n', TRAINS)
         self.assertIn('\tif ((is_tool(W, TOOL_SHOVEL) || fuel_value(W)) && !at_firebox(user))\n', TRAINS)
         # Six sections with the cab last; coal and water ride in the tender.
         mainline = LOCOS[LOCOS.index('layouts["loco_mainline"]'):LOCOS.index('layouts["tender"]')]

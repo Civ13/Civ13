@@ -63,6 +63,12 @@ A **breaching charge** blows one door or window open. Craft an empty charge from
 
 Clip a **helmet camera** onto your hat or helmet by using it in hand while you wear the headgear; right-click the helmet and choose **Remove Helmet Camera** to take it off. Officers, squad leaders and commanders (or faction leaders outside team rounds) can open an **overwatch laptop** in hand and pick one of their own people wearing a camera to see what they see. The feed stops when you move, put the laptop down, use it again, or the wearer dies or loses the camera. Enemy cameras never show up. Craft a helmet camera from **2 electronics** and an overwatch laptop from **6 electronics** in the **Tools** menu after **Digital Computing** research, where crafting is available.
 
+### Squad camera
+
+Anyone wearing headgear with a helmet camera fitted can also watch their teammates' cameras in a small picture in the top right corner of the screen, without a laptop and without standing still. Right-click the hat or helmet, or open the **IC** tab, and choose **Squad Camera** to switch the picture on or off. **Next Squad Camera**, the arrow buttons on its frame, or a click on the picture itself moves to the next teammate; the **X** closes it. The label on the frame names whose camera you are watching.
+
+The picture cycles through living people on your side who wear a helmet camera: your own fire team first, then the rest of your squad, then everyone else on your side. It shows only what that person can see, so nothing behind walls, and dark places stay dark. If nobody else on your side has a camera, the picture shows static until someone fits one. It closes by itself when you take the headgear off or lose its camera.
+
 ## Assistant gunners
 
 A mounted machine gun works best with two people. While someone is on the gun, a friendly soldier standing right next to it feeds the belt: the barrel heats half as fast, and guns with a slow reload load twice as quickly. The helper has to be on their feet, and enemies beside the gun don't count. Examine the gun to see who is feeding it.
