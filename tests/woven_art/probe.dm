@@ -97,11 +97,41 @@ var/wa_runtime_error = FALSE
 		new /turf/wa_wall(locate(x, 8, 1))
 	var/obj/item/canvas/woven/tapestry/wide/TW = new(M)
 	wa_weave(TW)
+	M.r_hand = TW
 	M.loc = locate(3, 7, 1)
 	wa_check(painting_hang(M, TW, locate(3, 8, 1)), "a wide tapestry hangs on the wall")
 	var/obj/structure/painting_frame/F = locate() in locate(3, 7, 1)
 	wa_check(F && F.held_canvas() == TW && F.pixel_y == 32 && mood_is_art(F), "it hangs like a painting and is art")
 	var/obj/item/canvas/woven/tapestry/T2 = new(M)
 	wa_weave(T2)
+	M.r_hand = T2
 	M.loc = locate(4, 7, 1)
 	wa_check(!painting_hang(M, T2, locate(4, 8, 1)), "nothing hangs over the wide tapestry's second tile")
+
+	// Only the first tile owns the object; its entire visible footprint counts.
+	M.loc = locate(6, 6, 1)
+	var/obj/item/canvas/woven/small_overlap = new(M)
+	wa_weave(small_overlap)
+	wa_check(!woven_lay_rug(M, small_overlap, locate(6, 6, 1)) && small_overlap.loc == M, "a small rug cannot be placed on a large rug's far corner")
+	M.loc = locate(4, 6, 1)
+	var/obj/item/canvas/woven/runner/crossing = new(M)
+	wa_weave(crossing)
+	wa_check(!woven_lay_rug(M, crossing, locate(4, 6, 1)) && crossing.loc == M, "a runner cannot reach over a neighbouring rug")
+	M.loc = locate(8, 4, 1)
+	var/obj/item/canvas/woven/runner/edge = new(M)
+	wa_weave(edge)
+	wa_check(!woven_lay_rug(M, edge, locate(8, 4, 1)) && edge.loc == M, "a runner cannot extend past the map edge")
+	M.loc = locate(6, 7, 1)
+	var/obj/item/canvas/woven/large/wall = new(M)
+	wa_weave(wall)
+	wa_check(!woven_lay_rug(M, wall, locate(6, 7, 1)) && wall.loc == M, "a rug cannot extend into a wall on the next tile")
+
+	M.loc = locate(1, 7, 1)
+	var/obj/item/canvas/woven/flat = new(M)
+	wa_weave(flat)
+	M.r_hand = flat
+	wa_check(!painting_hang(M, flat, locate(1, 8, 1)) && flat.loc == M, "a finished floor rug still cannot hang on a wall")
+	var/obj/item/canvas/woven/tapestry/narrow = new(M)
+	wa_weave(narrow)
+	M.r_hand = narrow
+	wa_check(painting_hang(M, narrow, locate(1, 8, 1)) && narrow.loc != M, "a standard tapestry still uses an open wall")
