@@ -336,6 +336,8 @@ This function restores all organs.
 /mob/living/human/apply_damage(var/damage = FALSE, var/damagetype = BRUTE, var/def_zone = null, var/blocked = FALSE, var/obj/used_weapon = null, var/sharp = FALSE, var/edge = FALSE, var/toxic = FALSE)
 	if (damage > 0 && offline_sleep_protected())
 		return FALSE
+	if (damage > 0 && !client)
+		discord_notice_hurt(src, damage, damagetype) // discord_notices.dm: tells an away owner who opted in
 
 	//visible_message("Hit debug. [damage] | [damagetype] | [def_zone] | [blocked] | [sharp] | [used_weapon]")
 

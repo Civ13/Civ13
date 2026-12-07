@@ -113,6 +113,13 @@ var/global/planned_shutdown_serial = 0 // bumped by every new countdown and by a
 	planned_shutdown_cancellable = cancellable
 	world.log << "Planned [planned_shutdown_noun(kind)] ([kind]) in [seconds] s[istext(reason) ? ": [reason]" : ""]."
 	planned_shutdown_webhook("scheduled", kind, seconds, reason)
+	// discord_notices.dm tells owners asleep here who opted in; isolated countdown fixtures leave it out.
+	var/notice_hook = text2path("/proc/discord_notice_planned_shutdown")
+	if(notice_hook)
+		try
+			call(notice_hook)(kind, seconds)
+		catch
+			world.log << "Discord shutdown notices could not be queued."
 	if(!seconds && !defer_for_vehicle_risk)
 		planned_shutdown_cancellable = FALSE
 		return TRUE

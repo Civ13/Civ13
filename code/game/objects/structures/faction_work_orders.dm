@@ -24,6 +24,8 @@ var/global/list/faction_work_boards
 	var/remaining
 	var/unit_pay
 	var/urgent = FALSE
+	var/poster_owner // the posting character's owner key, for the "order filled" Discord notice
+	var/poster_name
 
 // The stack loader constructs children before applying their saved counts.
 // A packet keeps each delivered stack from merging with a sibling on reload.
@@ -247,6 +249,8 @@ var/global/list/faction_work_boards
 	O.unit_pay = pay
 	O.urgent = !!urgent
 	O.posted_tick = noticeboard_tick() // notice_board_sections.dm
+	O.poster_owner = H.persistence_owner_ckey
+	O.poster_name = H.real_name
 	work_order_busy = FALSE
 	map.treasury_log(work_order_faction, credit ? "[H.real_name] promised [quantity * pay] credits for work order #[O.order_id]." : "[H.real_name] reserved [quantity * pay] [denomination] coins for work order #[O.order_id].")
 	return TRUE
@@ -344,6 +348,7 @@ var/global/list/faction_work_boards
 		return 0
 	O.remaining -= count
 	if (!O.remaining)
+		discord_notice_order_filled(O, work_order_faction) // discord_notices.dm
 		qdel(O)
 	if (credit)
 		var/obj/item/tally_stick/stick = credit_cut(H, count * pay, "work order #[id], [count] delivered by [H.real_name]")

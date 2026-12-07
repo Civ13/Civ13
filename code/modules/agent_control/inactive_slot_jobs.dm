@@ -261,6 +261,7 @@
 	cancel_queue(reason)
 	if (world_key != "local")
 		release_assignment()
+	discord_notice_ai_job(src, new_status, reason) // discord_notices.dm: tells the owner if they opted in
 
 /datum/agent_character/inactive_slot/proc/release_assignment()
 	set waitfor = FALSE
