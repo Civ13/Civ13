@@ -16,6 +16,7 @@
 /obj/map_metadata/wild_bee_probe/New()
 	return
 /mob/living/human/wild_bee_probe/New()
+	icon_update = FALSE
 	return
 /mob/living/human/wild_bee_probe/adaptStat(statname, multiplier = 1, source = null)
 	return
@@ -25,6 +26,8 @@
 	l_hand = W
 	return TRUE
 /mob/living/human/wild_bee_probe/drop_from_inventory(obj/item/W, atom/target = null)
+	if (W.nodrop)
+		return FALSE
 	if (l_hand == W)
 		l_hand = null
 	if (r_hand == W)
@@ -52,6 +55,7 @@ var/wb_runtime_error = FALSE
 		map = new /obj/map_metadata/wild_bee_probe
 		populate_material_list()
 		frame_hive_checks()
+		wb_frame_transfer_checks()
 		wb_smoker_restore_checks()
 	catch(var/exception/e)
 		wb_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -78,12 +82,14 @@ var/wb_runtime_error = FALSE
 	var/mob/living/human/wild_bee_probe/keeper = new(locate(5, 4, 1))
 	var/obj/item/hive_tool/tool = new(keeper)
 	var/obj/item/honey_frame/plain = new(keeper)
+	keeper.l_hand = plain
 	F.attackby(plain, keeper)
 	wb_check(F.frames == 0 && !QDELETED(plain), "frames need the lid off")
 	F.attackby(tool, keeper)
 	wb_check(!F.closed && F.icon_state == "frame_hive_open", "the hive tool prises the lid off")
 	F.attackby(plain, keeper)
 	var/obj/item/honey_frame/drawn/D = new(keeper)
+	keeper.l_hand = D
 	F.attackby(D, keeper)
 	wb_check(F.frames == 2 && F.drawn_frames == 1, "plain and drawn frames go in and are counted")
 
@@ -149,6 +155,7 @@ var/wb_runtime_error = FALSE
 	var/turf/shed = locate(5, 2, 1)
 	var/obj/structure/honey_extractor/E = new(shed)
 	for (var/obj/item/honey_frame/filled/full in home)
+		keeper.put_in_hands(full)
 		E.attackby(full, keeper)
 	wb_check(E.loaded == 2, "full frames go in the extractor")
 	keeper.loc = locate(5, 3, 1)
@@ -195,6 +202,24 @@ var/wb_runtime_error = FALSE
 	for (var/i = 1, i <= 2000 && second.bee_count > 0, i++)
 		second.colony_tick(FALSE, FALSE)
 	wb_check(!second.bee_count && second.honeycombs == 0 && !second.anchored, "with no honey left the colony dies out")
+
+/proc/wb_frame_transfer_checks()
+	var/turf/site = locate(19, 5, 1)
+	var/mob/living/human/wild_bee_probe/keeper = new(locate(19, 4, 1))
+	var/obj/structure/beehive/hive = new(site)
+	hive.closed = FALSE
+	var/obj/item/honey_frame/drawn/locked_drawn = new(keeper)
+	keeper.l_hand = locked_drawn
+	locked_drawn.nodrop = TRUE
+	hive.attackby(locked_drawn, keeper)
+	wb_check(hive.frames == 0 && hive.drawn_frames == 0 && !QDELETED(locked_drawn) && keeper.l_hand == locked_drawn && locked_drawn.loc == keeper, "the hive refuses a drawn frame the keeper cannot release")
+
+	var/obj/structure/honey_extractor/extractor = new(site)
+	var/obj/item/honey_frame/filled/locked_full = new(keeper)
+	keeper.l_hand = locked_full
+	locked_full.nodrop = TRUE
+	extractor.attackby(locked_full, keeper)
+	wb_check(extractor.loaded == 0 && !QDELETED(locked_full) && keeper.l_hand == locked_full && locked_full.loc == keeper, "the extractor refuses a full frame the keeper cannot release")
 
 /proc/wb_smoker_restore_checks()
 	var/turf/site = locate(20, 8, 1)
