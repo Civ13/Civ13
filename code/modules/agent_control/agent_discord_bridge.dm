@@ -126,6 +126,57 @@
 	return list("orders" = B.work_orders_read(H, TRUE))
 
 // ---------------------------------------------------------------------------
+// Letters between members of one faction (faction_letters.dm). The bot names
+// the addressee by character name; the board finds them among its faction's
+// members in this land. Owner keys never leave the game.
+
+/// Agent action: the account's characters here, who they can write to, and letters waiting for them.
+/datum/agent_control/proc/act_mail_list(datum/agent_identity/A, list/req)
+	var/id = agent_discord_request_id(req)
+	var/list/rows = list()
+	var/list/characters = agent_discord_characters(id)
+	for (var/slot in characters)
+		var/mob/living/human/H = characters[slot]
+		var/list/row = list("slot" = text2num(slot), "name" = H.real_name, "faction" = null, "board" = FALSE, "members" = list(), "letters" = list(), "on_the_way" = 0)
+		if (map && (H.civilization in map.custom_civs))
+			row["faction"] = H.civilization
+			var/obj/structure/noticeboard/B = faction_work_board(H.civilization)
+			if (B && B.work_orders_remote_member(H))
+				row["board"] = TRUE
+				var/list/names = list()
+				var/list/members = B.letters_members(H)
+				for (var/owner in members)
+					var/mob/living/human/M = members[owner]
+					names |= M.real_name
+					if (names.len >= 25)
+						break
+				row["members"] = sortList(names)
+				var/list/letters = list()
+				for (var/list/L in B.letters_for(H.persistence_owner_ckey))
+					letters += list(list("id" = L["id"], "from" = L["from_name"], "text" = L["text"]))
+				row["letters"] = letters
+				row["on_the_way"] = B.letters_on_the_way(H.persistence_owner_ckey)
+		rows += list(row)
+	audit_read(A, "mail_list", "[rows.len] character(s)")
+	return list("characters" = rows, "delay" = round(faction_letter_delay() / 600))
+
+/// Agent action: sends a letter from the account's character to a fellow member.
+/datum/agent_control/proc/act_mail_send(datum/agent_identity/A, list/req)
+	var/id = agent_discord_request_id(req)
+	var/mob/living/human/H = agent_discord_order_character(id, req["slot"])
+	var/obj/structure/noticeboard/B = agent_discord_order_board(H)
+	var/name = istext(req["to"]) ? copytext(req["to"], 1, 81) : null
+	var/text = istext(req["text"]) ? req["text"] : null
+	var/refusal = B.letters_send_refusal(H, name, text)
+	if (refusal)
+		agent_fail("refused", refusal)
+	var/list/letter = B.letters_send(H, name, text)
+	if (!letter)
+		agent_fail("refused", "The board could not take the letter now. Try again in a moment.")
+	audit(A, "mail_send", "[key_name(H)] sent letter #[letter["id"]] to [letter["to_name"]] on the [B.work_order_faction] board", FALSE)
+	return list("to" = letter["to_name"], "minutes" = round((letter["due"] - letter["sent"]) / 600))
+
+// ---------------------------------------------------------------------------
 // AI jobs for inactive characters. The request travels the same private
 // transfer dispatch as the Characters window, so the character's home land
 // checks custody, the account's single grant, the Discord link and the job's

@@ -6,7 +6,8 @@
 //
 // Kinds: died, hurt (while away), restart (the land's planned shutdown or
 // restart, for owners asleep in it), order_filled (a work order the character
-// posted was filled), ai_job (an inactive-slot job ended).
+// posted was filled), ai_job (an inactive-slot job ended), letter (a letter
+// from a fellow faction member arrived at the board, faction_letters.dm).
 //
 // Every notice names only the owner's own character and land. Attackers,
 // positions and anything hidden are never sent. Delivery is the ordinary
