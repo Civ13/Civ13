@@ -2444,6 +2444,7 @@
 #include "code\modules\space\orbit_freight_routes.dm"
 #include "code\modules\space\orbit_docking.dm"
 #include "code\modules\space\orbit_attitude.dm"
+#include "code\modules\space\orbit_sky.dm"
 #include "code\modules\space\orbit_asteroids.dm"
 #include "code\modules\space\orbit_chart.dm"
 #include "code\modules\space\orbit_sites.dm"

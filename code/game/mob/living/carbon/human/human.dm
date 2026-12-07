@@ -1253,7 +1253,7 @@ var/list/coefflist = list()
 			for (var/obj/O in H.client.screen)
 				// Scope mode hides controls, not the renderer that draws the world.
 				// Plane masters also route lighting/weather and exempt HUD buttons.
-				if (istype(O, /obj/screen/plane_master) || istype(O, /obj/screen/void_backdrop) || istype(O, /obj/screen/root_scene_master) || istype(O, /obj/screen/root_scene_relay))
+				if (istype(O, /obj/screen/plane_master) || istype(O, /obj/screen/void_backdrop) || istype(O, /obj/screen/root_scene_master) || istype(O, /obj/screen/root_scene_relay) || istype(O, /obj/screen/orbit_sky))
 					if (O.scoped_invisible)
 						O.invisibility = 0
 						O.scoped_invisible = FALSE

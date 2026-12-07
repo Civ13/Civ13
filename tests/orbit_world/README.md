@@ -346,6 +346,21 @@ spun-up one damps and turns back for free, the gear idles with the hold off,
 knocks change the spin, and the steward reports it by voice, refuses to
 switch the hold by voice and warns when it is badly off.
 
+`orbit_sky_checks()` in the main probe checks the turning sky
+(`orbit_sky.dm`): the sky stands square in open space and beside a pod, turns
+by a station's attitude error on its plane (either way round) and by a pod's
+heading once clamped on, a drifting pod shows its drift direction while a
+crawl shows none, the sky is enlarged in whole steps to cover the view, the
+stars turn against the heading, the sun is carried round the middle of the
+view, the limb is never turned, a compass hand points at its heading, a
+rider's sky has the compass with needle and drift arrow, nothing is sent
+while nothing changes, a long turn ends on the new heading, the sun goes in
+the world's shadow, a wider view lays the sky out again, letting go squares
+the sky and drops the compass, a station brings the compass back without a
+drift, and a player who turned it off or is off the orbit world has no sky.
+It needs no client, so the screen itself (the vacuum mask and the plane
+masters) is not exercised.
+
 The main orbit probe (`probe.dm`) checks pods on the drift: a push starts a
 drift and costs a unit per 16 px/s, docking waits for the pod to stop and to
 be square, a brake stops it and costs too, a turn costs a unit per 45 degrees
