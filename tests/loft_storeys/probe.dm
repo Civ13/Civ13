@@ -258,6 +258,9 @@ var/loft_storeys_probe_hit_damage = 0
 			held_up_there++
 	loft_storeys_probe_assert(held_up_there, "held_thing_drawn_at_the_loft_layer")
 
+	// Loft walls hide what is behind them from people up there.
+	var/list/hidden_by_walls = cy.loft_walls_hidden_turfs(7, 7)
+	loft_storeys_probe_assert((locate(13, 12, 1) in hidden_by_walls) && !(locate(12, 12, 1) in hidden_by_walls) && !(locate(9, 12, 1) in hidden_by_walls) && !(locate(10, 10, 1) in hidden_by_walls), "loft_wall_hides_what_is_behind_it")
 	// Down the stairs from the top step.
 	loft_storeys_probe_assert(cy.loft_step(SOUTH) && cy.loc == locate(10, 10, 1) && !cy.loft_floor, "down_the_stairs")
 	loft_storeys_probe_assert(cy.invisibility == initial(cy.invisibility) && cy.layer < L.layer, "back_on_the_ground")

@@ -78,6 +78,8 @@
 #define LOFT_STAIRS_GLIDE 4
 // Deciseconds before the stairs take the same person again.
 #define LOFT_REPEAT_DELAY 5
+// Over the loft and everyone on it, under a roof (10.1): what a loft wall hides from someone up there.
+#define LOFT_WALL_BLANK_LAYER 9.9
 // Percent chance that boards stop a shot outright, and the share of its damage left after going through.
 #define LOFT_BOARDS_STOP_CHANCE 25
 #define LOFT_BOARDS_DAMAGE_SHARE 0.6
@@ -523,6 +525,80 @@ var/global/list/loft_treads = null
 		return
 	H.loft_climb(src)
 
+//////// What someone on a loft can see ////////
+
+// Loft walls are objects, so they cannot be opaque (that would blind the room
+// below too). For the people up on a loft, every tile behind a loft wall is
+// blanked out with a dark image only their client sees, as if the wall were
+// solid. The blanks are worked out again after each step and each Life tick.
+
+/mob/living/human/var/tmp/list/loft_wall_blanks = null
+
+/// Returns TRUE when a loft wall in walls (an assoc list of turfs) stands between from and to.
+/proc/loft_wall_between(turf/from, turf/to_turf, list/walls)
+	var/turf/at = from
+	var/steps = 0
+	while (at && at != to_turf && steps++ < 64)
+		at = get_step_towards(at, to_turf)
+		if (at && at != to_turf && walls[at])
+			return TRUE
+	return FALSE
+
+/// Returns the tiles within half_x and half_y tiles of this human that loft walls on their storey hide from them.
+/mob/living/human/proc/loft_walls_hidden_turfs(half_x, half_y)
+	. = list()
+	var/turf/here = get_turf(src)
+	if (!loft_floor || !here)
+		return
+	var/list/walls = null
+	for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
+		for (var/obj/structure/loft/P in T)
+			if (P.blocks && P.storey == loft_floor.storey)
+				if (!walls)
+					walls = list()
+				walls[T] = TRUE
+				break
+	if (!walls)
+		return
+	for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
+		if (T != here && !walls[T] && loft_wall_between(here, T, walls))
+			. += T
+
+/// Blanks out, for this human's client, the tiles that loft walls hide from them.
+/mob/living/human/proc/loft_wall_sight_update()
+	var/list/hidden = null
+	if (client && loft_floor && !QDELETED(loft_floor))
+		var/list/size = getviewsize(client.view)
+		hidden = loft_walls_hidden_turfs(round(size[1] / 2) + 1, round(size[2] / 2) + 1)
+	if (!hidden || !hidden.len)
+		loft_wall_sight_clear()
+		return
+	if (!loft_wall_blanks)
+		loft_wall_blanks = list()
+	for (var/turf/T in loft_wall_blanks)
+		if (!(T in hidden))
+			var/image/old = loft_wall_blanks[T]
+			loft_wall_blanks -= T
+			client.images -= old
+	for (var/turf/T in hidden)
+		if (loft_wall_blanks[T])
+			continue
+		var/image/blank = image('icons/effects/effects.dmi', T, "white", LOFT_WALL_BLANK_LAYER)
+		blank.color = "#000000"
+		blank.mouse_opacity = 0
+		blank.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
+		loft_wall_blanks[T] = blank
+		client.images += blank
+
+/// Takes away this human's loft wall blanks.
+/mob/living/human/proc/loft_wall_sight_clear()
+	if (!loft_wall_blanks)
+		return
+	if (client)
+		for (var/turf/T in loft_wall_blanks)
+			client.images -= loft_wall_blanks[T]
+	loft_wall_blanks = null
+
 //////// Under the floorboards ////////
 
 // A crawlspace: the storey under a room's floor. Its people lie in the dark
@@ -782,7 +858,7 @@ var/global/list/loft_treads = null
 
 // A place on a loft is never saved: a restored person stands downstairs.
 /mob/living/human/persistence_runtime_var(key)
-	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || ..()
+	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "aim_into_floor" || ..()
 
 /// Returns the loft floor or wall on T, or null.
 /proc/loft_at(turf/T)
@@ -965,6 +1041,7 @@ var/global/list/loft_treads = null
 /// Refreshes sight and line of sight after this human changes storey.
 /mob/living/human/proc/loft_refresh_sight()
 	update_sight()
+	loft_wall_sight_update()
 	if (looking)
 		look_into_distance(src, FALSE)
 	if (client && CIV13_GEOMETRIC_LOS_CORE)
@@ -1098,6 +1175,7 @@ var/global/list/loft_treads = null
 		// Heard in the room below as well as up here.
 		playsound(dest, "woodfootsteps", L.step_volume, TRUE)
 		L.storey_stepped(src)
+		loft_wall_sight_update()
 		return TRUE
 	if (world.time >= loft_warned_at + 20)
 		loft_warned_at = world.time
@@ -1111,6 +1189,8 @@ var/global/list/loft_treads = null
 	if (!loft_floor)
 		if (loft_tread || loft_label)
 			loft_cues_clear()
+		if (loft_wall_blanks)
+			loft_wall_sight_clear()
 		if (invisibility == LOFT_INVISIBILITY || invisibility == LOFT_UNDER_INVISIBILITY)
 			invisibility = initial(invisibility)
 		if (layer == LOFT_WALKER_LAYER)
@@ -1142,6 +1222,7 @@ var/global/list/loft_treads = null
 			loft_tread.refresh()
 			loft_tread.sight_update()
 	loft_floor.storey_tick(src)
+	loft_wall_sight_update()
 
 // Walking onto loft stairs the way they climb takes you up, just after the
 // step that brought you there finishes. Called from turf/Entered.
@@ -1311,5 +1392,6 @@ var/global/list/loft_treads = null
 #undef LOFT_GHOST_ALPHA
 #undef LOFT_STAIRS_GLIDE
 #undef LOFT_REPEAT_DELAY
+#undef LOFT_WALL_BLANK_LAYER
 #undef LOFT_BOARDS_STOP_CHANCE
 #undef LOFT_BOARDS_DAMAGE_SHARE
