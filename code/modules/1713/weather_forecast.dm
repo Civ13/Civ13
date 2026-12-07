@@ -39,8 +39,8 @@
 //   "now"     strength of the storm overhead, 0 to 1
 //   "eta"     deciseconds until a storm breaks here, or -1 for none in sight
 //   "clears"  deciseconds until the storm overhead has gone, or -1
-//   "peak"    the worst strength expected within the horizon
-//   "severe"  TRUE if the storm coming, or overhead, is a severe one
+//   "peak"    peak of the next arrival if dry now; otherwise the horizon peak
+//   "severe"  whether the system supplying "peak" is severe
 //   "bearing" where the coming storm is now, as "north", "southwest"...
 //   "heat"    TRUE under a heat system now
 /// Returns a list forecasting nearby storms and heat for A over horizon: current strength, arrival and clearing times, peak, severity and bearing.
@@ -50,6 +50,8 @@
 	if (!T || !weather_systems.len)
 		return result
 	result["heat"] = weather_heat_at(T)
+	var/next_peak = 0
+	var/next_severe = FALSE
 	for (var/datum/weather_system/S in weather_systems)
 		if (S.kind != WEATHER_SYSTEM_STORM)
 			continue
@@ -76,9 +78,17 @@
 			// Overhead: the forecast is when it lets up.
 			if (leaves > result["clears"])
 				result["clears"] = leaves
-		else if (arrives >= 0 && (result["eta"] < 0 || arrives < result["eta"]))
-			result["eta"] = arrives
-			result["bearing"] = weather_bearing(S.centre_x() - T.x, S.centre_y() - T.y)
+		else if (arrives >= 0)
+			var/eta = result["eta"]
+			if (eta < 0 || arrives < eta || (arrives == eta && (worst > next_peak || (worst == next_peak && S.severe && !next_severe))))
+				result["eta"] = arrives
+				result["bearing"] = weather_bearing(S.centre_x() - T.x, S.centre_y() - T.y)
+				next_peak = worst
+				next_severe = S.severe
+	// The direction, time and strength in a dry-weather forecast describe the same storm.
+	if (result["now"] < WEATHER_BAND_LIGHT && result["eta"] >= 0)
+		result["peak"] = next_peak
+		result["severe"] = next_severe
 	return result
 
 /// Returns a time as text in whole minutes, at least one.
