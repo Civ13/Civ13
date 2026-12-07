@@ -9,6 +9,7 @@ SUMMARY = (PERSISTENCE / "character_summary.dm").read_text()
 REST = (PERSISTENCE / "character_rest.dm").read_text()
 GATE = (PERSISTENCE / "region_gateway.dm").read_text()
 PORTRAITS = (PERSISTENCE / "character_portraits.dm").read_text()
+EQUIPMENT = (PERSISTENCE / "character_equipment.dm").read_text()
 DME = (ROOT / "civ13.dme").read_text()
 
 
@@ -50,6 +51,18 @@ class CharacterSheets(unittest.TestCase):
         self.assertIn('length_char(flavor) <= CHARACTER_SUMMARY_FLAVOR_MAX) ? html_encode(flavor) : null', reader)
         self.assertIn("#undef CHARACTER_SUMMARY_FLAVOR_MAX", SUMMARY)
         self.assertIn('istext(summary["flavor"])', GATE)
+
+    def test_visible_equipment_rides_along_with_examine_text(self):
+        # Native check: tests/character_equipment/equipment_probe.dm
+        self.assertIn("code\\modules\\persistence\\character_equipment.dm", DME)
+        written = proc(SUMMARY, "/mob/living/human/proc/character_summary_note()")
+        self.assertIn("character_equipment_note(account, slot)", written)
+        body = proc(EQUIPMENT, "/mob/living/human/proc/character_equipment_body(")
+        self.assertIn("examine_visible_items()", body)  # never covered items
+        note = proc(EQUIPMENT, "/mob/living/human/proc/character_equipment_note(")
+        self.assertIn('latest["hash"] == body["hash"]', note)
+        self.assertIn('shared_records.add(account, "character_equipment"', note)
+        self.assertIn("#undef CHARACTER_EQUIPMENT_TEXT", EQUIPMENT)
 
     def test_portrait_regexes_accept_only_codec_text(self):
         check = proc(SUMMARY, "/proc/character_summary_portrait_ok(")

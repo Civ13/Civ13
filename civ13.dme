@@ -2022,6 +2022,7 @@
 #include "code\modules\persistence\account_files.dm"
 #include "code\modules\persistence\admin.dm"
 #include "code\modules\persistence\character_rest.dm"
+#include "code\modules\persistence\character_equipment.dm"
 #include "code\modules\persistence\character_portraits.dm"
 #include "code\modules\persistence\character_summary.dm"
 #include "code\modules\persistence\variable_observability.dm"
