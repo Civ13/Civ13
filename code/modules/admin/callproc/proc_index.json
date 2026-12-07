@@ -6763,6 +6763,7 @@
 "/obj/item/projectile:checktype": ["", "Applies the projectile's ammo type (AP, HP and so on) to its damage and penetration stats."],
 "/obj/item/projectile:do_bullet_act": ["var/atom/A, var/zone", "Calls bullet_act on A with the projectile, unless A is the firer or the weapon."],
 "/obj/item/projectile:get_angle": ["", "Returns the angle of the projectile's trajectory in degrees."],
+"/obj/item/projectile:get_bullet_kind": ["", "The kind of round this is for ballistic armour, or null when it is not a bullet."],
 "/obj/item/projectile:get_direction": ["", "Returns the compass direction closest to the projectile's angle."],
 "/obj/item/projectile:get_distance": ["", "Returns the distance travelled, in turfs."],
 "/obj/item/projectile:get_structure_damage": ["", "Returns the damage the projectile does to structures."],
