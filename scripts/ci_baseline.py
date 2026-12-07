@@ -3161,6 +3161,8 @@ SUITES = {
     # Preflight's Help context check (scripts/agent_preflight.py generated).
     'agent_preflight_help_context': {'files': ('tests/agent_preflight/test_help_context.py',),
         'paths': ('tests/agent_preflight/',)},
+    'bullet_kinds': {'files': ('tests/bullet_kinds/test_bullet_kinds.py',),
+        'paths': ('tests/bullet_kinds/', 'code/modules/projectiles/bullet_kinds.dm', 'docs/bullet-kinds.md')},
     'late_mining': {'files': ('tests/late_mining/test_contract.py',), 'paths': (
         'tests/late_mining/', 'code/modules/1713/late_mining.dm', 'docs/late_mining.md',
         'icons/obj/late_mining.dmi', 'tests/sprites/create_late_mining.py')},
