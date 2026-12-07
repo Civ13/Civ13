@@ -53,7 +53,8 @@ def project(name, args):
     for call in ('plating_wear', 'finish_wear', 'crafted_wear', 'check_health'):
         source = re.sub(r'(?<![.\w/])' + call + r'\(', 'src.' + call + '(', source)
     env = {'WEAR_BLOW': 'blow', 'WEAR_WORK': 'work', 'WEAR_HIT': 'hit', 'isnull': lambda v: v is None,
-           'machine_item_work_wear': lambda item, amount, cause: amount}
+           'machine_item_work_wear': lambda item, amount, cause: amount,
+           'wear_split': lambda amount: False}
     return adapter.project(source, '/obj/item/proc/' + name, args, env)
 
 
@@ -138,7 +139,8 @@ class HatchetWearTest(unittest.TestCase):
             r'src.\1', source,
         )
         for call in ('init_hatchet_wear', 'sync_hatchet_wear', 'plating_wear', 'finish_wear',
-                     'break_hatchet', 'too_worn_to_repair'):
+                     'break_hatchet', 'too_worn_to_repair', 'crafted_wear', 'wear_hatchet_lashing',
+                     'hatchet_lashing'):
             # Only indent-level statements are relevant; leave DM declarations alone.
             source = re.sub(r'(?<![/\.\w])' + call + r'\(', 'src.' + call + '(', source)
         declaration = '/obj/item/weapon/material/hatchet/' + name
@@ -155,6 +157,9 @@ class HatchetWearTest(unittest.TestCase):
         item.sync_hatchet_wear = lambda: sync(item)
         item.plating_wear = lambda amount: amount / 2
         item.finish_wear = lambda amount: amount
+        item.crafted_wear = lambda amount: amount
+        item.wear_hatchet_lashing = lambda amount: None
+        item.hatchet_lashing = lambda: 1
         item.break_hatchet = lambda consumed: (item.failures.append((item.hatchet_head_hp, consumed)),
                                                setattr(item, 'loc', False))
         worn = self.project('too_worn_to_repair', 'src, strain', {})

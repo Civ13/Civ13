@@ -27,8 +27,13 @@
 		amount = plating_wear(amount)
 	amount = finish_wear(amount) // lacquer.dm
 	amount = crafted_wear(amount) // crafting_quality.dm: good work wears more slowly
-	health -= amount
+	if (!wear_split(amount)) // tool_part_wear.dm: hafted tools wear head, handle and lashing apart
+		health -= amount
 	return check_health(consumed)
+
+/// Hook: spreads amount of wear over the item's own parts. TRUE when it did.
+/obj/item/proc/wear_split(amount)
+	return FALSE
 
 /// Break the item if it is worn out. Returns TRUE when it broke.
 /obj/item/proc/check_health(consumed)

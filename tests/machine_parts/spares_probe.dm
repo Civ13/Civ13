@@ -326,6 +326,55 @@ var/spares_runtime_error = FALSE
 	var/obj/structure/table/T = new(locate(10, 19, 1))
 	spares_check(machine_hand_work(T, null) && !machine_parts_stopped(T), "things without parts always work")
 
+/proc/spares_tool_checks(mob/living/human/spares_probe/fitter)
+	var/turf/T1 = locate(13, 3, 1)
+	var/obj/item/weapon/material/pickaxe/pick = new(T1, "iron")
+	spares_check(pick.tool_parts_split() && !pick.tool_head_lashed(), "an iron pickaxe wears head and handle apart, with no lashing")
+	pick.health = pick.maxhealth / 2
+	pick.sync_tool_parts()
+	spares_check(abs(pick.tool_head_condition - 0.5) < 0.01 && abs(pick.tool_handle_condition - 0.5) < 0.01, "a pickaxe made before tracks its parts from its health")
+	var/obj/item/weapon/material/pickaxe/pick2 = new(T1, "iron")
+	pick2.apply_wear(pick2.maxhealth * 0.3)
+	spares_check(pick2.tool_handle_condition < pick2.tool_head_condition, "the handle wears faster than an iron head")
+	spares_check(pick2.repair_wear(pick2.maxhealth) && pick2.tool_head_condition == 1 && pick2.tool_handle_condition < 1, "sharpening restores the head only")
+	for (var/i = 1 to 100)
+		if (QDELETED(pick2))
+			break
+		pick2.apply_wear(pick2.maxhealth * 0.05)
+	var/obj/item/weapon/material/part/pickaxe/head = locate() in T1
+	spares_check(QDELETED(pick2) && head && head.health > 0, "a worn-out handle splinters and leaves the head, still usable")
+
+	var/turf/T2 = locate(15, 3, 1)
+	var/obj/item/weapon/material/pickaxe/stone/stone_pick = new(T2, "stone")
+	spares_check(stone_pick.tool_parts_split() && stone_pick.tool_head_lashed(), "a stone pickaxe has a lashed head")
+	stone_pick.apply_wear(stone_pick.maxhealth * 0.3)
+	spares_check(stone_pick.tool_binding_condition < stone_pick.tool_handle_condition, "the lashing wears fastest")
+	var/obj/item/stack/sinew/sinew = new(fitter, 3)
+	fitter.r_hand = sinew
+	spares_check(tool_relash(sinew, stone_pick, fitter) && stone_pick.tool_binding_condition == 1 && sinew.amount == 2, "sinew lashes the head tight again")
+	var/turf/T2b = locate(16, 3, 1)
+	var/obj/item/weapon/material/pickaxe/stone/fresh_pick = new(T2b, "stone")
+	for (var/i = 1 to 100)
+		if (QDELETED(fresh_pick))
+			break
+		fresh_pick.apply_wear(fresh_pick.maxhealth * 0.05)
+	var/obj/item/weapon/material/part/pickaxe/stone_head = locate() in T2b
+	var/obj/item/weapon/material/handle/stone_handle = locate() in T2b
+	spares_check(QDELETED(fresh_pick) && stone_head && stone_handle && stone_handle.health > 0, "a worn-out lashing drops both the head and the handle")
+
+	var/turf/T3 = locate(17, 3, 1)
+	var/obj/item/weapon/material/hatchet/tribal/axe = new(T3, "stone")
+	spares_check(axe.tool_head_lashed(), "a stone hatchet is lashed")
+	axe.apply_wear(1)
+	spares_check(axe.tool_binding_condition < 1, "and wears its lashing")
+	axe.tool_binding_condition = 0.0001
+	axe.apply_wear(1)
+	var/obj/item/weapon/material/handle/axe_handle = locate() in T3
+	spares_check(QDELETED(axe) && axe_handle, "when the lashing gives out the handle comes back")
+
+	var/obj/item/weapon/material/pickaxe/jackhammer/jack = new(locate(19, 3, 1), "steel")
+	spares_check(!jack.tool_parts_split(), "a jackhammer is not a hafted tool")
+
 /proc/spares_run()
 	try
 		spares_checks()
@@ -333,6 +382,7 @@ var/spares_runtime_error = FALSE
 		spares_upkeep_checks(locate(/mob/living/human/spares_probe))
 		spares_use_checks(locate(/mob/living/human/spares_probe))
 		spares_structure_checks(locate(/mob/living/human/spares_probe))
+		spares_tool_checks(locate(/mob/living/human/spares_probe))
 	catch(var/exception/e)
 		spares_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = spares_failures, "runtime_error" = spares_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

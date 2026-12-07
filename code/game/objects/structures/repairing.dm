@@ -91,6 +91,9 @@
 	if (istype(H) && H.component_wear && H.material)
 		H.init_hatchet_wear()
 		full_condition = H.hatchet_head_hp >= H.hatchet_head_max
+	else if (istype(M, /obj/item/weapon/material))
+		var/obj/item/weapon/material/T = M
+		full_condition = T.tool_head_full() // tool_part_wear.dm: only the head takes sharpening
 	if (full_condition)
 		to_chat(user, "<span class='notice'>\The [M] is in good condition and needs no work.</span>")
 		return FALSE

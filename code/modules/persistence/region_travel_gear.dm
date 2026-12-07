@@ -76,6 +76,8 @@
 	var/obj/item/weapon/material/hatchet/H = G
 	if((istype(H) && H.component_wear) || istype(G, /obj/item/weapon/material/part/axehead/hatchet)) return null
 	if(G.health <= 0 || G.maxhealth <= 0) return null
+	// Part wear with a lashing (tool_part_wear.dm) rides the whole-item record.
+	if(!isnull(G.tool_binding_condition)) return null
 	// Maker's marks (crafting_quality.dm) ride the whole-item record instead.
 	if(G.crafted_by || G.maker_quality != 1 || G.masterwork) return null
 	// Machine part wear (machine_slots.dm) travels with the whole-item record.

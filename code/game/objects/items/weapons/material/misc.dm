@@ -410,7 +410,7 @@
 	tool_head_condition = hatchet_head_hp / hatchet_head_max
 	tool_handle_condition = hatchet_handle_hp / hatchet_handle_max
 	maxhealth = hatchet_handle_max
-	health = maxhealth * min(tool_head_condition, tool_handle_condition)
+	health = maxhealth * min(tool_head_condition, tool_handle_condition, hatchet_lashing()) // tool_part_wear.dm
 
 /obj/item/weapon/material/hatchet/fit_recovered_head(obj/item/weapon/material/part/head_part)
 	if (!component_wear)
@@ -437,10 +437,12 @@
 	if (cause == WEAR_BLOW)
 		amount = plating_wear(amount)
 	amount = finish_wear(amount)
+	amount = crafted_wear(amount) // crafting_quality.dm
 	hatchet_head_hp = max(0, hatchet_head_hp - amount)
 	hatchet_handle_hp = max(0, hatchet_handle_hp - amount)
+	wear_hatchet_lashing(amount) // tool_part_wear.dm: a lashed head wears its lashing too
 	sync_hatchet_wear()
-	if (hatchet_head_hp <= 0 || hatchet_handle_hp <= 0)
+	if (hatchet_head_hp <= 0 || hatchet_handle_hp <= 0 || hatchet_lashing() <= 0)
 		break_hatchet(consumed)
 		return TRUE
 	return FALSE
@@ -462,8 +464,18 @@
 /obj/item/weapon/material/hatchet/proc/break_hatchet(consumed)
 	var/turf/T = get_turf(src)
 	if (!consumed && drops_debris && T)
+		var/lashing_gone = hatchet_head_hp > 0 && hatchet_handle_hp > 0 && hatchet_lashing() <= 0
+		if (lashing_gone)
+			// The lashing gave way: the handle comes back too (tool_part_wear.dm).
+			var/obj/item/weapon/material/handle/HANDLE = new(T, tool_handle_material || "wood")
+			if (!QDELETED(HANDLE))
+				HANDLE.crafting_quality = max(0.5, min(2, tool_handle_quality || 1))
+				HANDLE.health = max(1, HANDLE.maxhealth * hatchet_handle_hp / hatchet_handle_max)
 		if (hatchet_head_hp > 0 || !hatchet_brittle_head())
-			T.visible_message(SPAN_WARNING(hatchet_head_hp > 0 ? "The [src] loses its handle, leaving the head intact." : "The [src]'s head needs sharpening before it can be used again."))
+			if (lashing_gone)
+				T.visible_message(SPAN_WARNING("The lashing of \the [src] gives way and the head falls off its handle. Lash them together again with sinew, rope or crude twine."))
+			else
+				T.visible_message(SPAN_WARNING(hatchet_head_hp > 0 ? "The [src] loses its handle, leaving the head intact." : "The [src]'s head needs sharpening before it can be used again."))
 			if (istype(src, /obj/item/weapon/material/hatchet/tribal/flint))
 				var/obj/item/weapon/flint/sharpened/F = new(T)
 				F.recovered_hatchet_head_max = hatchet_head_max
@@ -509,7 +521,7 @@
 	if (!component_wear || !material)
 		return ..()
 	init_hatchet_wear()
-	return min(hatchet_head_hp / hatchet_head_max, hatchet_handle_hp / hatchet_handle_max)
+	return min(hatchet_head_hp / hatchet_head_max, hatchet_handle_hp / hatchet_handle_max, hatchet_lashing())
 
 /obj/item/weapon/material/hatchet/repair_wear(amount, strain = 0)
 	if (!component_wear || !material)
@@ -532,7 +544,8 @@
 	..()
 	if (component_wear && material)
 		init_hatchet_wear()
-		to_chat(user, "<b>Head condition:</b> [round(100 * hatchet_head_hp / hatchet_head_max)]%. <b>Handle condition:</b> [round(100 * hatchet_handle_hp / hatchet_handle_max)]%.")
+		var/lashing = tool_head_lashed() ? " <b>Lashing:</b> [round(100 * hatchet_lashing())]%." : ""
+		to_chat(user, "<b>Head condition:</b> [round(100 * hatchet_head_hp / hatchet_head_max)]%. <b>Handle condition:</b> [round(100 * hatchet_handle_hp / hatchet_handle_max)]%.[lashing]")
 
 /obj/item/weapon/material/hatchet/steel
 	chopping_speed = 1.4
