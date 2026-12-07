@@ -70,13 +70,18 @@
 
 /obj/structure/car_workshop/airship_yard/unload()
 	var/list/extra = list("plastic" = /obj/item/stack/material/plastic, "casings" = /obj/item/stack/sausagecasing)
+	var/turf/site = get_turf(src)
+	if (!site)
+		return
 	for (var/key in extra)
-		var/path = extra[key]
+		var/obj/item/stack/path = extra[key]
 		while ((stock[key] || 0) > 0)
-			var/obj/item/stack/P = new path(get_turf(src))
-			P.amount = min(stock[key], P.max_amount)
-			stock[key] -= P.amount
-			P.update_icon()
+			// Give the stack its full count before it can merge into an existing pile.
+			var/count = min(stock[key], initial(path.max_amount))
+			var/obj/item/stack/P = new path(site, count)
+			stock[key] -= count
+			if (!QDELETED(P))
+				P.update_icon()
 	return ..()
 
 /// Returns the names of research H still lacks to build airship design D.
