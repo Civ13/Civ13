@@ -398,3 +398,26 @@ forward pushes, back brakes and right turns it, the rider drifts with the pod
 and letting go frees them, the pod's hull is a handhold, and magboots refuse
 a step off every handhold but walk along the hull, while without the
 mag-pulse such a step is allowed (and pushes off).
+
+## Docking view
+
+```
+python3 tests/ecology_spawning/run_linux.py . tests/orbit_world/docking_view_probe.dm 300
+pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin <pinned bin> -Probe tests/orbit_world/docking_view_probe.dm
+```
+
+`docking_view_probe.dm` runs on a 64 x 64 x 6 vacuum world and checks the
+docking view (`code/modules/space/docking_view.dm`, `docs/docking-view.md`):
+the range and closing-speed sums and the error to a square heading; the free
+docking sites a pod is offered, nearest first, and its reading against the
+picked one in metres; drift read in metres a second with a warning when it
+closes faster than its frame can take; every lamp lit exactly when
+`dock_refusal()` allows the hard dock; the scope's picture and the bodies sent
+beside it; each order the window sends a pod, at the pod's own cost and with
+the pod's own party refusals; a spacecraft's outer hatches, the ports near her
+with the tile her hatch must stand on, her thrusters fired a tile at a time
+from the window, and her run in until she lies hatch to hatch with every lamp
+lit and the port still knowing its way out.
+
+It also writes `reading_*.json` beside `result.json`: real readings the
+window's page can be opened with in a browser to picture it.
