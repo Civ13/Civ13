@@ -39,6 +39,7 @@ var/df_runtime_error = FALSE
 		map = new /obj/map_metadata/df_probe
 		df_checks()
 		df_darknight_checks()
+		df_charge_examine_checks()
 	catch(var/exception/e)
 		df_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = df_failures, "runtime_error" = df_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -81,3 +82,26 @@ var/df_runtime_error = FALSE
 	var/obj/item/flashlight/modern/ordinary_light = new(user)
 	var/ordinary_turned_on = ordinary_light.attack_self(user)
 	df_check(ordinary_turned_on && ordinary_light.light_range == 5 && ordinary_light.light?.light_range == 5, "the ordinary modern flashlight still lights at range 5")
+
+/proc/df_charge_examine_checks()
+	var/mob/living/human/user = new(locate(8, 8, 1))
+	var/obj/item/flashlight/japflashlight/F = new(locate(8, 9, 1))
+	var/datum/agent_character/capture = new
+	capture.body = user
+	agent_characters[user] = capture
+	F.fuel = 120
+	F.examine(user)
+	var/charge_line = FALSE
+	for (var/list/message in capture.messages)
+		if (findtext(message["text"], "20% charge"))
+			charge_line = TRUE
+	df_check(charge_line, "examining a dynamo flashlight with 120 of 600 charge reports 20%")
+	F.fuel = 0
+	capture.messages.Cut()
+	F.examine(user)
+	var/empty_line = FALSE
+	for (var/list/message in capture.messages)
+		if (findtext(message["text"], "0% charge") && findtext(message["text"], "winding"))
+			empty_line = TRUE
+	df_check(empty_line, "examining an empty dynamo flashlight reports zero charge and how to recharge")
+	agent_characters -= user
