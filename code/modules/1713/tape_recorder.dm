@@ -122,6 +122,7 @@ var/global/list/recording_tape_recorders = list()
 	flammable = FALSE
 	var/tmp/recording = FALSE
 	var/tmp/playing = FALSE
+	var/tmp/playback_generation = 0
 	var/tmp/record_start = 0 // world.time the current stretch of recording started
 	var/tmp/record_base = 0 // tape time when that stretch started
 
@@ -299,6 +300,7 @@ var/global/list/recording_tape_recorders = list()
 			to_chat(user, "<span class='warning'>The tape is blank.</span>")
 		return FALSE
 	playing = TRUE
+	playback_generation++
 	update_icon()
 	if (user)
 		to_chat(user, "<span class='notice'>You press play on [src].</span>")
@@ -309,16 +311,17 @@ var/global/list/recording_tape_recorders = list()
 /// Plays the lines of cassette T back in order with timing based on when they were recorded.
 /obj/item/tape_recorder/proc/play_tape(obj/item/cassette/T)
 	set waitfor = FALSE
+	var/generation = playback_generation
 	var/last = 0
 	for (var/i = 1, i <= T.lines.len, i++)
 		var/gap = T.stamps[i] - last
 		last = T.stamps[i]
 		sleep(clamp(gap, TAPE_PLAYBACK_MIN_GAP, TAPE_PLAYBACK_MAX_GAP))
-		if (!playing || QDELETED(src) || get_tape() != T)
+		if (QDELETED(src) || !playing || playback_generation != generation || get_tape() != T)
 			return
 		play_line(T.voices[i], T.speech_verbs[i], T.lines[i], T.language_names[i])
 	sleep(TAPE_PLAYBACK_MIN_GAP)
-	if (playing && !QDELETED(src))
+	if (!QDELETED(src) && playing && playback_generation == generation && get_tape() == T)
 		playing = FALSE
 		update_icon()
 		visible_message("<span class='notice'>[src] clicks: the tape has finished playing.</span>")

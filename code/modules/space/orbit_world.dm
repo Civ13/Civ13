@@ -35,6 +35,9 @@
 	name = "vacuum"
 	desc = "Open space. Nothing to stand on and nothing to breathe."
 	is_diggable = FALSE
+	// Under every other plane, so a client's turning sky (orbit_sky.dm) can
+	// stand in for it; without one the space tile is drawn as usual.
+	plane = SPACE_PLANE
 
 /turf/floor/space/orbit/outside_air_breathable()
 	return FALSE

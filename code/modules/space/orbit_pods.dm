@@ -351,6 +351,8 @@ var/global/list/orbit_pods = list()
 	else
 		D.drop(M, TRUE)
 		vehicle_offset_refile(M)
+	// The rider's sky turns with the pod from now on, or squares up again (orbit_sky.dm).
+	orbit_sky_refresh(M)
 
 /obj/structure/orbit_pod/user_buckle_mob(mob/living/M, mob/user)
 	if (M == user && ishuman(M))
