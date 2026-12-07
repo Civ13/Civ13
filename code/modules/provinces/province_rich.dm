@@ -278,11 +278,9 @@ var/global/list/province_rich_busy = list()
 		row[2]++
 		H.adaptStat("strength", 1)
 		var/list/ore = province_rich_ores()[resource]
-		var/ore_type = ore[1]
-		var/obj/item/stack/ore/O = new ore_type(T)
-		O.amount = min(rand(ore[2], ore[3]), O.max_amount)
-		O.update_icon()
-		to_chat(H, SPAN_GREEN_BOLD("You work some [initial(O.name)] loose from the rich seam."))
+		var/obj/item/stack/ore/ore_type = ore[1]
+		spawn_stack(ore_type, T, min(rand(ore[2], ore[3]), initial(ore_type.max_amount)))
+		to_chat(H, SPAN_GREEN_BOLD("You work some [initial(ore_type.name)] loose from the rich seam."))
 		. = TRUE
 	province_rich_busy -= tile_key
 	province_rich_busy -= worker_key
