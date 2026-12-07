@@ -596,7 +596,7 @@
 	if (crop_pollen_same(pollen, P) && (pollen.len < 9 || pollen[9] == P.gene_flags))
 		to_chat(user, SPAN_WARNING("That is the same strain. Brush a crop of another strain to make a cross."))
 		return FALSE
-	if (!do_after(user, 20, P))
+	if (!do_after(user, 20, P) || QDELETED(src) || QDELETED(P) || !pollen || !P.crop_flowering())
 		return FALSE
 	P.pollen = pollen
 	pollen = null
