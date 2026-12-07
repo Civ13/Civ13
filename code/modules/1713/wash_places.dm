@@ -17,7 +17,7 @@
 	water_capacity = 30
 	water_per_use = 5
 	var/base_state = "basin"
-	var/busy = FALSE
+	var/tmp/busy = FALSE // An in-progress wash does not survive a reload.
 
 /obj/structure/washbasin/washstand
 	name = "washstand"
