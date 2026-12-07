@@ -84,7 +84,7 @@
 	parts_check(suit.armor_tier == ARMOR_TIER_LACED, "leather lames make laced-tier lamellar")
 	var/obj/item/clothing/suit/armor/samurai/warrior/steel_suit = new(T)
 	armour_parts_crafted(steel_suit, list(list(/obj/item/armor_part/lames/metal/steel, 1, 0), list(/obj/item/armor_part/lames/metal/steel, 1, 0)))
-	parts_check(steel_suit.armor_tier == ARMOR_TIER_STEEL && steel_suit.armor_value(HIT_CUT) == 78, "steel lames make steel lamellar (cut [steel_suit.armor_value(HIT_CUT)])")
+	parts_check(steel_suit.armor_tier == ARMOR_TIER_STEEL && steel_suit.armor_value(HIT_CUT) == 74, "steel lames make steel lamellar (cut [steel_suit.armor_value(HIT_CUT)])")
 	var/obj/item/clothing/suit/armor/samurai/warrior/mixed_suit = new(T)
 	armour_parts_crafted(mixed_suit, list(list(/obj/item/armor_part/lames/metal/steel, 1, 0), list(/obj/item/armor_part/lames/metal/bronze, 1, 0)))
 	parts_check(mixed_suit.armor_tier == ARMOR_TIER_BRONZE, "mixed lames make the weakest tier")

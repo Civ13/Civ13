@@ -45,8 +45,8 @@
 	var/list/examples = list(
 		/obj/item/clothing/suit/armor/ancient/linen = list(30, 21, 39, 30),
 		/obj/item/clothing/suit/armor/medieval/leather = list(36, 21, 21, 27),
-		/obj/item/clothing/suit/armor/samurai = list(42, 28, 32, 46),
-		/obj/item/clothing/suit/armor/ancient/bronze_lamellar = list(54, 36, 41, 59),
+		/obj/item/clothing/suit/armor/samurai = list(40, 28, 35, 46), // laced trait: blunt x1.1, cut x0.95
+		/obj/item/clothing/suit/armor/ancient/bronze_lamellar = list(51, 36, 45, 59),
 		/obj/item/clothing/suit/armor/medieval/chainmail = list(77, 44, 28, 50),
 		/obj/item/clothing/suit/armor/medieval = list(85, 85, 65, 91))
 	var/list/kinds = list(HIT_CUT, HIT_PIERCE, HIT_BLUNT, "arrow")
@@ -68,12 +68,14 @@
 	var/obj/item/clothing/lamellar = new /obj/item/clothing/suit/armor/medieval/varangian(locate(1,1,1))
 	family_check(lamellar.armor_value("arrow") > mail.armor_value("arrow"), "lamellar stops arrows better than mail of the same metal")
 
-	// Every look in a family and tier protects the same, whatever culture it comes from.
+	// Every look with the same family, tier and design trait (armor_traits.dm)
+	// protects the same, whatever culture it comes from.
 	var/list/looks = list(
 		list(/obj/item/clothing/suit/armor/samurai, /obj/item/clothing/suit/armor/samurai/red, /obj/item/clothing/suit/armor/samurai/blue, /obj/item/clothing/suit/armor/samurai/black),
-		list(/obj/item/clothing/suit/armor/samurai/warrior, /obj/item/clothing/suit/armor/samurai/warrior/red, /obj/item/clothing/suit/armor/medieval/varangian, /obj/item/clothing/suit/armor/medieval/imperial_chinese, /obj/item/clothing/suit/armor/ancient/scale),
-		list(/obj/item/clothing/suit/armor/ancient/bronze_lamellar, /obj/item/clothing/suit/armor/ancient/bronze_lamellar/chinese, /obj/item/clothing/suit/armor/ancient/scaled),
-		list(/obj/item/clothing/suit/armor/medieval/chainmail, /obj/item/clothing/suit/armor/ancient/chainmail, /obj/item/clothing/suit/armor/medieval/hauberk, /obj/item/clothing/suit/armor/medieval/emirate),
+		list(/obj/item/clothing/suit/armor/samurai/warrior, /obj/item/clothing/suit/armor/samurai/warrior/red, /obj/item/clothing/suit/armor/medieval/varangian),
+		list(/obj/item/clothing/suit/armor/ancient/bronze_lamellar, /obj/item/clothing/suit/armor/ancient/bronze_lamellar/chinese),
+		list(/obj/item/clothing/suit/armor/medieval/chainmail, /obj/item/clothing/suit/armor/ancient/chainmail),
+		list(/obj/item/clothing/suit/armor/medieval/hauberk, /obj/item/clothing/suit/armor/medieval/emirate),
 		list(/obj/item/clothing/suit/armor/medieval, /obj/item/clothing/suit/armor/medieval/red, /obj/item/clothing/suit/armor/samurai/lord, /obj/item/clothing/suit/armor/samurai/lord/black))
 	for(var/list/group in looks)
 		var/first_path = group[1]
@@ -83,6 +85,14 @@
 			family_check(other.slowdown == first.slowdown, "[path] is as heavy as [first.type]")
 			for(var/kind in kinds)
 				family_check(other.armor_value(kind) == first.armor_value(kind), "[path] [kind] matches [first.type]")
+
+	// Design traits: a small strength with a matching weakness, same family and tier.
+	var/obj/item/clothing/scale_suit = new /obj/item/clothing/suit/armor/ancient/scale(locate(1,1,1))
+	var/obj/item/clothing/plain_lamellar = new /obj/item/clothing/suit/armor/medieval/imperial_chinese(locate(1,1,1))
+	family_check(scale_suit.armor_value("arrow") > plain_lamellar.armor_value("arrow") && scale_suit.armor_value(HIT_PIERCE) < plain_lamellar.armor_value(HIT_PIERCE), "scale sheds arrows better but yields to thrusts")
+	var/obj/item/clothing/riveted = new /obj/item/clothing/suit/armor/medieval/hauberk(locate(1,1,1))
+	var/obj/item/clothing/plain_mail = new /obj/item/clothing/suit/armor/medieval/chainmail(locate(1,1,1))
+	family_check(riveted.armor_value(HIT_PIERCE) > plain_mail.armor_value(HIT_PIERCE) && riveted.armor_value(HIT_CUT) == plain_mail.armor_value(HIT_CUT), "heavy riveted mail resists points")
 
 	// A worn family piece protects its wearer by kind.
 	var/mob/living/human/wearer = new(locate(2,2,1))
