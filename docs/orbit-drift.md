@@ -191,7 +191,8 @@ nothing is saved and there is no preference.
 - **With the sky**: the stars already turn against the same heading in screen
   space, so map and stars turn as one world around an upright craft. The
   sky's own plane (`PARALLAX_PLANE`) is therefore not turned - turning it too
-  would turn the stars twice - and the limb stays at the bottom of the view.
+  would turn the stars twice - and the limb (the world below) turns with the
+  stars.
   The vacuum mask on `SPACE_PLANE` is turned, so the sky is cut to the vacuum
   as it is drawn.
 - **How it is drawn**: one matrix on the plane master of every world plane

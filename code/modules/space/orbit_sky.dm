@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // The map stays square on the screen, so somebody aboard a turned craft reads
 // its turn from the sky: each player on the orbit world has a backdrop of
-// stars, the sun and the edge of the world below, and the stars and sun turn
+// stars, the sun and the edge of the world below, and all three turn
 // against the heading of whatever the player is aboard:
 //
 // - clamped to a module pod with magboots: the pod's heading;
@@ -64,7 +64,7 @@
 	blend_mode = BLEND_ADD
 	alpha = 0
 
-// Over the sun, so the sun sets behind the world when the sky turns it down there.
+// Over the sun, so the sun is hidden wherever the world below covers it.
 /obj/screen/orbit_sky/limb
 	icon_state = "limb"
 	layer = 3
@@ -151,11 +151,13 @@
 		M.Turn(-heading)
 	return M
 
-/// Returns the limb's transform: enlarged, never turned, its top a fixed share of the way up a view view_h pixels high.
-/proc/orbit_sky_limb_matrix(scale, view_h)
+/// Returns the limb's transform: enlarged, its top a fixed share of the way up a view view_h pixels high when square, and carried round the middle of the view against heading with the stars.
+/proc/orbit_sky_limb_matrix(heading, scale, view_h)
 	var/matrix/M = matrix()
 	M.Scale(scale)
 	M.Translate(0, round(ORBIT_SKY_LIMB_PEAK * scale - (0.5 - ORBIT_SKY_LIMB_SHARE) * view_h, 1))
+	if (heading)
+		M.Turn(-heading)
 	return M
 
 /// Returns the sun's transform: its place in a square sky, carried round the middle of the view against heading.
@@ -268,8 +270,8 @@
 		turn_part(stars, orbit_sky_stars_matrix(new_heading, scale), isnull(mid_heading) ? null : orbit_sky_stars_matrix(mid_heading, scale), time)
 		turn_part(sun, orbit_sky_sun_matrix(new_heading, view_w, view_h), isnull(mid_heading) ? null : orbit_sky_sun_matrix(mid_heading, view_w, view_h), time, new_sunlit ? 255 : 0)
 		turn_part(needle, orbit_sky_hand_matrix(new_heading), isnull(mid_heading) ? null : orbit_sky_hand_matrix(mid_heading), time)
-	if (first || new_view != view)
-		limb.transform = orbit_sky_limb_matrix(scale, view_h)
+		// The world below turns with the stars: it is part of the same sky.
+		turn_part(limb, orbit_sky_limb_matrix(new_heading, scale, view_h), isnull(mid_heading) ? null : orbit_sky_limb_matrix(mid_heading, scale, view_h), time)
 	if (first || new_drift != drift_heading)
 		// The arrow fades in already pointing the right way, and keeps its way as it fades out.
 		if (isnull(new_drift))

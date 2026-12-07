@@ -3,7 +3,7 @@
 
 A design sheet, not game evidence: it stacks the committed sprites with the
 same numbers the game uses (sky enlarged in whole steps to cover the view,
-stars and sun turned against the heading, limb never turned, compass at the
+stars, sun and limb turned against the heading, compass at the
 top middle), so the layout can be reviewed without a client. The grey slab
 stands in for a station's hull; the pod is the real sprite, turned as the
 square map shows it.
@@ -45,8 +45,13 @@ def scene(parts, cols, rows, heading, drift=None, sunlit=True, craft='pod', comp
         add = Image.composite(lit, black, alpha)  # BLEND_ADD
         from PIL import ImageChops
         view = ImageChops.add(view.convert('RGB'), add).convert('RGBA')
+    # The limb is laid out square (its top a share of the way up the view),
+    # then turned about the middle of the view with the stars.
     edge = parts['limb'].resize((SKY * scale, SKY * scale), Image.NEAREST)
-    view.alpha_composite(centred(edge, 0, round(LIMB_PEAK * scale - (0.5 - LIMB_SHARE) * h)))
+    ly = LIMB_PEAK * scale - (0.5 - LIMB_SHARE) * h
+    a = math.radians(-heading)
+    lx, ly = -ly * math.sin(a), ly * math.cos(a)
+    view.alpha_composite(centred(edge.rotate(heading, resample=Image.NEAREST), round(lx), round(ly)))
     d = ImageDraw.Draw(view)
     if craft == 'pod':
         view.alpha_composite(centred(art.turned(parts['module_pod'], heading, 34)))
@@ -73,7 +78,7 @@ def main():
     panels = [
         ('open space (EVA): sky square, no compass', scene(parts, 21, 15, 0, craft=None, compass=False)),
         ('clamped to a pod heading 30, drifting east', scene(parts, 21, 15, 30, drift=90)),
-        ('pod heading 225: the sun sets behind the world', scene(parts, 21, 15, 225, drift=160)),
+        ('pod heading 225: the world below turns with the stars', scene(parts, 21, 15, 225, drift=160)),
         ('station 12 degrees off its facing, in shadow', scene(parts, 21, 15, 12, sunlit=False, craft='station')),
         ('pod heading 315 on the square 15x15 view', scene(parts, 15, 15, 315, drift=300)),
         ('station on its facing, sunlit', scene(parts, 21, 15, 0, craft='station')),

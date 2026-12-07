@@ -17619,7 +17619,7 @@
 ":orbit_site": ["id", "Returns the orbit site with the given id, or null."],
 ":orbit_sky_drift_heading": ["datum/vehicle_offset/drift/D", "Returns the heading a drift moves along (degrees clockwise from north), or null when it is at rest."],
 ":orbit_sky_hand_matrix": ["heading", "Returns a compass hand's transform, pointing at heading."],
-":orbit_sky_limb_matrix": ["scale, view_h", "Returns the limb's transform: enlarged, never turned, its top a fixed share of the way up a view view_h pixels high."],
+":orbit_sky_limb_matrix": ["heading, scale, view_h", "Returns the limb's transform: enlarged, its top a fixed share of the way up a view view_h pixels high when square, and carried round the middle of the view against heading with the stars."],
 ":orbit_sky_reference": ["mob/M", "Returns what M's sky turns by as list(\"mode\", \"heading\", \"drift\"), or null when M has no orbit sky. Mode is \"pod\", \"station\" or \"eva\"; drift is a heading or null."],
 ":orbit_sky_refresh": ["mob/M", "Updates M's sky at once (clamping onto a pod or letting go), without waiting for the next check."],
 ":orbit_sky_scale": ["view", "Returns how many times the 480 px sky is enlarged to cover view at any turn (a whole number, so its pixels stay square)."],
