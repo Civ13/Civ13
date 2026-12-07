@@ -8,6 +8,9 @@
 // they drift on in that direction, one tile every ORBIT_DRIFT_DELAY ticks,
 // until they reach something to catch hold of.
 //
+// Magboots with the mag-pulse on never push off: a step that would leave
+// every handhold behind is refused, so their wearer walks around edges.
+//
 // A safety tether clipped to a handhold stops a drift at its reach (seven
 // tiles) and pulls the drifter back to it, and lets them haul themselves
 // along it. Drifting across a linked plane edge carries on into the next
@@ -42,7 +45,8 @@ var/global/list/orbit_eva_notices = list()
 			continue
 		if (istype(O, /obj/structure/orbit_truss) || O.anchored || O.density)
 			return TRUE
-	return FALSE
+	// A module pod's hull covers its whole footprint (orbit_pods.dm).
+	return orbit_pod_hull_at(src, except) ? TRUE : FALSE
 
 // TRUE when a hold point is within reach of this turf.
 /// Returns TRUE when this turf or any neighbour offers a handhold.
@@ -142,7 +146,15 @@ var/global/list/orbit_eva_notices = list()
 	if (!ishuman(O) || !orbit_world() || !isturf(newloc))
 		return ..()
 	var/mob/living/human/H = O
-	if (H == orbit_drift_mover || H.pulledby || H.buckled || orbit_handhold(H))
+	if (H == orbit_drift_mover || H.pulledby || H.buckled)
+		return ..()
+	// Magboots keep their wearer on a surface: a step that would leave every
+	// hull, truss and pod behind is refused, so they walk around edges instead.
+	var/turf/next = newloc
+	if (orbit_magboots_on(H) && !next.orbit_handhold(H))
+		orbit_eva_notice(H, "<span class='warning'>Your magboots hold you to the hull. There is nothing to hold beyond this edge.</span>")
+		return FALSE
+	if (orbit_handhold(H))
 		return ..()
 	var/obj/item/eva_tether/tether = orbit_eva_tether(H)
 	if (tether && tether.anchor.z == z && get_dist(tether.anchor, newloc) < get_dist(tether.anchor, src))

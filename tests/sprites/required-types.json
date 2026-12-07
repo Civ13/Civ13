@@ -185,5 +185,6 @@
   "/obj/structure/faith_offering_box",
   "/obj/item/weapon/service_bell",
   "/obj/item/door_feature/door_chime",
-  "/obj/structure/storage_container/parts_cabinet"
+  "/obj/structure/storage_container/parts_cabinet",
+  "/obj/structure/orbit_pod"
 ]

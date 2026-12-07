@@ -4,12 +4,17 @@
 // A module pod is a habitat module packed into one object. In orbit a module
 // kit can be released as a pod in front of the person holding it, and an
 // undocked module can be folded back into one. A pod has a 5x5 footprint
-// (the module it unfolds into) that it checks itself, and moves one tile at
-// a time on its RCS thrusters, burning rocket propellant.
+// (the module it unfolds into) that it checks itself. On its RCS thrusters it
+// turns to any heading and pushes any way, burning rocket propellant, and
+// drifts by pixels until braked (orbit_drift.dm): space has no drag.
+//
+// A person with magboots switched on can clamp onto the pod's hull and fly it
+// with the movement keys: forward pushes ahead, back brakes, left and right
+// turn. They ride along as it turns and drifts.
 //
 // Docking: steer the pod until its centre lines up four tiles from a module
-// core (HABITAT_MODULE_SPACING, the pitch docked modules already use), then
-// hard dock it with a wrench. It unfolds in place with habitat_unfold(), and
+// core (HABITAT_MODULE_SPACING, the pitch docked modules already use), square
+// to the module and at rest, then hard dock it with a wrench. It unfolds in place with habitat_unfold(), and
 // the shared wall's hatch joins the two modules; opening it equalises their
 // air, and cable runs through it as on any module. Folding a module back is
 // the undock: every hatch shut, nobody else inside, no cables and no bunk
@@ -25,9 +30,18 @@
 #define ORBIT_POD_RADIUS 2
 #define ORBIT_POD_TANK 60
 #define ORBIT_POD_KIT_PROPELLANT 20
-#define ORBIT_POD_STEP_DELAY 5
-#define ORBIT_POD_MAX_BURN 8
+// Propellant: one unit per this many px/s of push or brake, one per 45
+// degrees of turn. A bump faster than ORBIT_POD_RAM_SPEED px/s buckles it.
+#define ORBIT_POD_DV_PER_UNIT 16
+#define ORBIT_POD_TURN_PER_UNIT 45
+#define ORBIT_POD_RAM_SPEED 24
 #define ORBIT_POD_RAM_DAMAGE 25
+// One key press while riding: px/s pushed or braked, degrees turned, ticks between presses.
+#define ORBIT_POD_KEY_PUSH 8
+#define ORBIT_POD_KEY_TURN 15
+#define ORBIT_POD_KEY_DELAY 3
+// Pixels off square a pod may sit and still hard dock.
+#define ORBIT_POD_DOCK_SLACK 4
 #define ORBIT_POD_RELEASE_DISTANCE 3
 #define ORBIT_POD_CONSOLE_RANGE 12
 #define ORBIT_POD_DOCK_DELAY 50
@@ -38,10 +52,14 @@ var/global/list/orbit_pods = list()
 /obj/structure/orbit_pod
 	name = "module pod"
 	desc = "A habitat module packed tight, with RCS thrusters at its corners. Steer it until it lines up four tiles from a module, then hard dock it with a wrench."
-	icon = 'icons/obj/storage.dmi'
-	icon_state = "densecrate"
+	icon = 'icons/obj/orbit_pod.dmi'
+	icon_state = "module_pod"
+	pixel_x = -64
+	pixel_y = -64
+	layer = 3.5
 	anchored = TRUE
 	density = FALSE
+	can_buckle = TRUE
 	not_movable = TRUE
 	not_disassemblable = TRUE
 	flammable = FALSE
@@ -57,8 +75,8 @@ var/global/list/orbit_pods = list()
 	var/propellant = ORBIT_POD_KIT_PROPELLANT
 	var/integrity = 100
 	var/party = null
-	var/tmp/burn_left = 0
-	var/tmp/burn_dir = 0
+	var/tmp/last_key = -1000
+	var/tmp/firing_until = 0
 
 /obj/structure/orbit_pod/New()
 	..()
@@ -66,8 +84,30 @@ var/global/list/orbit_pods = list()
 
 /obj/structure/orbit_pod/Destroy()
 	orbit_pods -= src
-	burn_left = 0
 	return ..()
+
+/obj/structure/orbit_pod/after_load()
+	..()
+	orbit_heading_drawn()
+	update_icon()
+
+/obj/structure/orbit_pod/update_icon()
+	if (integrity <= 0)
+		icon_state = "module_pod_wrecked"
+	else
+		icon_state = world.time < firing_until ? "module_pod_firing" : "module_pod"
+
+// The rider faces the nearest side to the pod's heading.
+/obj/structure/orbit_pod/orbit_heading_drawn()
+	..()
+	if (buckled_mob)
+		buckled_mob.set_dir(orbit_heading_side(orbit_heading))
+
+/// Shows the thrusters firing for a moment.
+/obj/structure/orbit_pod/proc/puff()
+	firing_until = world.time + 6
+	update_icon()
+	addtimer(CALLBACK(src, TYPE_PROC_REF(/obj, update_icon)), 7)
 
 /obj/structure/orbit_pod/ex_act(severity)
 	return
@@ -99,6 +139,15 @@ var/global/list/orbit_pods = list()
 		for (var/obj/O in F)
 			if (O != self && (O.density || istype(O, /obj/structure/habitat_core)))
 				return "hull"
+	return null
+
+/// Returns the pod whose 5x5 hull covers turf T, other than except, or null.
+/proc/orbit_pod_hull_at(turf/T, atom/except)
+	if (!T)
+		return null
+	for (var/obj/structure/orbit_pod/P in orbit_pods)
+		if (P != except && !QDELETED(P) && P.z == T.z && abs(P.x - T.x) <= ORBIT_POD_RADIUS && abs(P.y - T.y) <= ORBIT_POD_RADIUS)
+			return P
 	return null
 
 // The core a pod centred on T lines up with to dock, or null.
@@ -138,57 +187,194 @@ var/global/list/orbit_pods = list()
 		return
 	if (integrity <= 0)
 		return "\The [src]'s thrusters are wrecked. Patch its frame with steel first."
-	if (burn_left > 0)
-		return "\The [src] is already under way."
 	if (propellant < 1)
 		return "\The [src] is out of propellant."
 	return null
 
-// Starts a burn of up to tiles in direction. Returns null or a reason.
-/// Starts a thruster burn of tiles in direction for user. Returns a message when it fails.
-/obj/structure/orbit_pod/proc/burn(direction, tiles, mob/user)
+/// Returns the propellant a change of px pixels per second costs.
+/proc/orbit_pod_push_cost(px)
+	return max(1, round(abs(px) / ORBIT_POD_DV_PER_UNIT + 0.999))
+
+/// Returns the propellant a turn of deg degrees costs.
+/proc/orbit_pod_turn_cost(deg)
+	return max(1, round(abs(deg) / ORBIT_POD_TURN_PER_UNIT + 0.999))
+
+/// Pushes the pod px pixels per second towards heading (its own by default). Returns null or a reason.
+/obj/structure/orbit_pod/proc/push(px, heading = null, mob/user)
 	. = burn_refusal(user)
 	if (.)
 		return
-	if (!(direction in cardinal))
-		return "Pick a direction."
-	burn_left = clamp(round(tiles), 1, ORBIT_POD_MAX_BURN)
-	burn_dir = direction
-	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(orbit_pod_step), src), ORBIT_POD_STEP_DELAY)
+	if (!isnum(px) || px <= 0)
+		return "Pick how hard to push."
+	var/cost = orbit_pod_push_cost(px)
+	if (propellant < cost)
+		px = propellant * ORBIT_POD_DV_PER_UNIT
+		cost = propellant
+	propellant = max(0, propellant - cost)
+	drift_body().push(px, isnum(heading) ? heading : orbit_heading)
+	puff()
 	return null
 
-// One tile of a burn. Each tile costs one unit of propellant.
-/// Moves pod P one step of its burn and schedules the next, stopping and docking when done.
-/proc/orbit_pod_step(obj/structure/orbit_pod/P)
-	if (!P || QDELETED(P) || P.burn_left <= 0)
+/// Brakes the pod by up to px pixels per second (all of its drift by default). Returns null or a reason.
+/obj/structure/orbit_pod/proc/brake(px = null, mob/user)
+	. = burn_refusal(user)
+	if (.)
 		return
-	if (P.move_one(P.burn_dir))
-		if (P.burn_left > 0)
-			addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(orbit_pod_step), P), ORBIT_POD_STEP_DELAY)
-			return
-	P.burn_left = 0
-	if (P.dock_core())
-		P.visible_message(SPAN_NOTICE("\The [P] comes to rest lined up with a docking port."))
+	var/datum/vehicle_offset/drift/D = drift_body()
+	var/want = isnum(px) ? min(px, D.speed()) : D.speed()
+	if (want < ORBIT_DRIFT_REST)
+		return "\The [src] is not drifting."
+	var/cost = orbit_pod_push_cost(want)
+	if (propellant < cost)
+		want = propellant * ORBIT_POD_DV_PER_UNIT
+		cost = propellant
+	propellant = max(0, propellant - cost)
+	D.brake(want)
+	puff()
+	return null
 
-// Moves one tile, or stops (and takes damage when it hit something).
-/// Moves the pod one tile in direction, using propellant, or stops it if blocked. Returns FALSE when it stopped.
+/// Turns the pod by deg degrees (clockwise positive) on its RCS. Returns null or a reason.
+/obj/structure/orbit_pod/proc/rcs_turn(deg, mob/user)
+	. = burn_refusal(user)
+	if (.)
+		return
+	deg = orbit_heading_delta(0, deg)
+	if (!deg)
+		return "\The [src] already faces that way."
+	var/cost = orbit_pod_turn_cost(deg)
+	if (propellant < cost)
+		return "\The [src] needs [cost] units of propellant for that turn."
+	propellant = max(0, propellant - cost)
+	var/datum/vehicle_offset/drift/D = drift_body()
+	D.heading_float = orbit_heading
+	D.turn_by(deg)
+	puff()
+	return null
+
+/// Turns the pod to face heading. Returns null or a reason.
+/obj/structure/orbit_pod/proc/face(heading, mob/user)
+	return rcs_turn(orbit_heading_delta(orbit_heading, heading), user)
+
+/// Returns TRUE while the pod drifts or turns.
+/obj/structure/orbit_pod/proc/under_way()
+	return orbit_body_drift && !orbit_body_drift.still()
+
+/obj/structure/orbit_pod/orbit_drift_bumped(dir, speed)
+	var/turf/T = get_step(src, dir)
+	if (orbit_pod_blocker(T, src) == "edge")
+		visible_message(SPAN_WARNING("\The [src] stops short of the edge of the plane."))
+		return
+	if (speed < ORBIT_POD_RAM_SPEED)
+		visible_message(SPAN_NOTICE("\The [src] nudges into something and stops that way."))
+		return
+	integrity = max(0, integrity - ORBIT_POD_RAM_DAMAGE)
+	update_icon()
+	visible_message(SPAN_DANGER("\The [src] bumps into something, its frame buckling[integrity <= 0 ? " and its thrusters wrecked" : ""]."))
+
+/obj/structure/orbit_pod/orbit_drift_stopped()
+	if (dock_core() && orbit_heading_cardinal(orbit_heading))
+		visible_message(SPAN_NOTICE("\The [src] comes to rest lined up with a docking port."))
+
+// The pod's drift checks its whole 5x5 footprint for the tile ahead.
+/datum/vehicle_offset/drift/pod/can_cover(dir)
+	var/obj/structure/orbit_pod/P = owner
+	if (!istype(P) || QDELETED(P) || !isturf(P.loc))
+		return FALSE
+	return !orbit_pod_blocker(get_step(P.loc, dir), P)
+
+/obj/structure/orbit_pod/drift_body(make = TRUE)
+	if ((!orbit_body_drift || QDELETED(orbit_body_drift)) && make)
+		orbit_body_drift = new /datum/vehicle_offset/drift/pod(src)
+		if (buckled_mob)
+			orbit_body_drift.carry_at(buckled_mob, 0, 0)
+	return orbit_body_drift
+
+// Moves one tile at once (folding, tests). Returns FALSE when blocked.
+/// Moves the pod one whole tile in direction, or stops it if blocked. Returns FALSE when it stopped.
 /obj/structure/orbit_pod/proc/move_one(direction)
 	var/turf/T = get_step(src, direction)
 	var/blocker = orbit_pod_blocker(T, src)
 	if (blocker)
-		burn_left = 0
-		if (blocker == "edge")
-			visible_message(SPAN_WARNING("\The [src] stops short of the edge of the plane."))
-			return FALSE
-		integrity = max(0, integrity - ORBIT_POD_RAM_DAMAGE)
-		visible_message(SPAN_DANGER("\The [src] bumps into something and stops, its frame buckling[integrity <= 0 ? " and its thrusters wrecked" : ""]."))
+		if (blocker != "edge")
+			integrity = max(0, integrity - ORBIT_POD_RAM_DAMAGE)
+			update_icon()
 		return FALSE
-	propellant = max(0, propellant - 1)
-	burn_left--
 	loc = T
-	if (propellant <= 0)
-		burn_left = 0
-		visible_message(SPAN_WARNING("\The [src]'s thrusters sputter out of propellant."))
+	if (buckled_mob)
+		buckled_mob.forceMove(T)
+	return TRUE
+
+// ---------------------------------------------------------------- riding
+
+/// Returns TRUE when H wears magboots with the magnetic pulse on.
+/proc/orbit_magboots_on(mob/living/human/H)
+	if (!istype(H) || !istype(H.shoes, /obj/item/clothing/shoes/magboots))
+		return FALSE
+	var/obj/item/clothing/shoes/magboots/B = H.shoes
+	return B.magpulse ? TRUE : FALSE
+
+/// Returns a text reason H cannot clamp onto the pod, or null.
+/obj/structure/orbit_pod/proc/clamp_refusal(mob/living/human/H)
+	if (!orbit_world())
+		return "\The [src] can only be ridden in orbit."
+	if (buckled_mob)
+		return "Someone is already clamped to \the [src]'s hull."
+	if (!orbit_magboots_on(H))
+		return "You need magboots with the mag-pulse on to stand on \the [src]'s hull."
+	if (get_dist(H, src) > ORBIT_POD_RADIUS + 1 || H.z != z)
+		return "Get closer to \the [src] first."
+	if (H.buckled || H.restrained() || H.stat)
+		return "You can't do that now."
+	return orbit_pod_party_refusal(H, party, z)
+
+/// Clamps H onto the pod's hull to ride and fly it. Returns TRUE when clamped.
+/obj/structure/orbit_pod/proc/clamp_on(mob/living/human/H)
+	var/reason = clamp_refusal(H)
+	if (reason)
+		to_chat(H, SPAN_WARNING(reason))
+		return FALSE
+	H.forceMove(loc)
+	if (!buckle_mob(H))
+		return FALSE
+	H.visible_message(SPAN_NOTICE("[H]'s magboots clamp onto \the [src]'s hull."), SPAN_NOTICE("Your magboots clamp onto \the [src]. Forward pushes, back brakes, left and right turn. Resist to let go."))
+	return TRUE
+
+/obj/structure/orbit_pod/post_buckle_mob(mob/living/M)
+	var/datum/vehicle_offset/drift/D = drift_body()
+	if (M.buckled == src)
+		D.carry_at(M, 0, 0)
+		M.set_dir(orbit_heading_side(orbit_heading))
+	else
+		D.drop(M, TRUE)
+		vehicle_offset_refile(M)
+
+/obj/structure/orbit_pod/user_buckle_mob(mob/living/M, mob/user)
+	if (M == user && ishuman(M))
+		clamp_on(M)
+
+// Flying it by key while clamped on.
+/obj/structure/orbit_pod/relaymove(mob/living/human/user, direction)
+	if (user != buckled_mob || !istype(user) || user.stat || user.restrained())
+		return FALSE
+	if (world.time < last_key + ORBIT_POD_KEY_DELAY)
+		return FALSE
+	last_key = world.time
+	if (!orbit_magboots_on(user))
+		unbuckle_mob()
+		to_chat(user, SPAN_WARNING("Without the mag-pulse your boots let go of \the [src]."))
+		return FALSE
+	var/reason
+	switch (direction)
+		if (NORTH)
+			reason = push(ORBIT_POD_KEY_PUSH, null, user)
+		if (SOUTH)
+			reason = brake(ORBIT_POD_KEY_PUSH, user)
+		if (EAST)
+			reason = rcs_turn(ORBIT_POD_KEY_TURN, user)
+		if (WEST)
+			reason = rcs_turn(-ORBIT_POD_KEY_TURN, user)
+	if (reason)
+		orbit_eva_notice(user, SPAN_WARNING(reason))
 	return TRUE
 
 // ---------------------------------------------------------------- docking
@@ -200,8 +386,14 @@ var/global/list/orbit_pods = list()
 	. = orbit_pod_party_refusal(user, party, z)
 	if (.)
 		return
-	if (burn_left > 0)
-		return "Wait for \the [src] to stop."
+	if (under_way())
+		return "Wait for \the [src] to stop drifting."
+	if (!orbit_heading_cardinal(orbit_heading))
+		return "\The [src] is not square to the module. Turn it to face north, east, south or west."
+	if (orbit_body_drift && orbit_body_drift.off_square() > ORBIT_POD_DOCK_SLACK)
+		return "\The [src] is between tiles. Nudge it square first."
+	if (buckled_mob)
+		return "Someone is still clamped to \the [src]'s hull."
 	if (persistence_save_active())
 		return "The world is saving. Try again in a moment."
 	if (!dock_core())
@@ -212,6 +404,8 @@ var/global/list/orbit_pods = list()
 /// Unfolds the pod into a habitat module at its position. Returns the module, or null on failure.
 /obj/structure/orbit_pod/proc/hard_dock(mob/user)
 	var/turf/T = get_turf(src)
+	if (orbit_body_drift)
+		orbit_body_drift.stop_dead()
 	loc = null
 	var/obj/structure/habitat_core/C = habitat_unfold(T, kind, core_type, user ? user.dir : SOUTH, fresh, user)
 	if (!C)
@@ -287,31 +481,72 @@ var/global/list/orbit_pods = list()
 /obj/structure/orbit_pod/attack_hand(mob/living/human/user)
 	if (!istype(user) || !user.client)
 		return
+	if (user == buckled_mob)
+		orbit_pod_steer(src, user)
+		return
+	if (orbit_magboots_on(user) && !buckled_mob)
+		var/pick = WWinput(user, "Clamp onto \the [src]'s hull to ride it, or work its RCS from here?", name, "Cancel", list("Clamp on", "RCS", "Cancel"))
+		if (pick == "Clamp on")
+			clamp_on(user)
+			return
+		if (pick != "RCS")
+			return
 	orbit_pod_steer(src, user)
 
 /obj/structure/orbit_pod/examine(mob/user)
 	..()
 	to_chat(user, SPAN_NOTICE("RCS propellant: [round(propellant)]/[ORBIT_POD_TANK]. Frame: [integrity]%."))
+	to_chat(user, SPAN_NOTICE("It faces [orbit_heading] degrees ([orbit_heading_name(orbit_heading)])[under_way() ? " and is drifting [round(drift_speed())] px/s" : ""]."))
+	if (buckled_mob)
+		to_chat(user, SPAN_NOTICE("[buckled_mob] is clamped to its hull."))
 	if (party)
 		to_chat(user, SPAN_NOTICE("It answers to [party_train_party_name(party)]."))
 	if (dock_core())
 		to_chat(user, SPAN_NOTICE("It is lined up with a docking port. Hard dock it with a wrench."))
 
-// Asks user for a direction and a number of tiles, then burns.
-/// Asks user for a direction and distance and fires pod P's thrusters.
+// The RCS menu, at the pod, a console or the steward.
+/// Asks user how to turn, push or brake pod P, then fires its thrusters.
 /proc/orbit_pod_steer(obj/structure/orbit_pod/P, mob/living/human/user)
 	var/reason = P.burn_refusal(user)
 	if (reason)
 		to_chat(user, SPAN_WARNING(reason))
 		return
-	var/list/dirs = list("North" = NORTH, "East" = EAST, "South" = SOUTH, "West" = WEST)
-	var/choice = WWinput(user, "Fire \the [P]'s thrusters. Each tile costs a unit of propellant ([round(P.propellant)] left).", "RCS", "Cancel", list("North", "East", "South", "West", "Cancel"))
-	if (!dirs[choice])
+	var/datum/vehicle_offset/drift/D = P.drift_body()
+	var/status = "Facing [P.orbit_heading] degrees ([orbit_heading_name(P.orbit_heading)])"
+	status += D.speed() >= ORBIT_DRIFT_REST ? ", drifting [round(D.speed())] px/s." : ", at rest."
+	var/list/choices = list("Turn to face", "Turn 45 left", "Turn 45 right", "Push ahead", "Push toward", "Brake to a stop", "Cancel")
+	var/choice = WWinput(user, "[status] [round(P.propellant)] units of propellant: a push or brake takes one per [ORBIT_POD_DV_PER_UNIT] px/s, a turn one per [ORBIT_POD_TURN_PER_UNIT] degrees.", "RCS", "Cancel", choices)
+	if (!choice || choice == "Cancel" || QDELETED(P))
 		return
-	var/tiles = player_input(user, "How many tiles (1 to [ORBIT_POD_MAX_BURN])?", "RCS", 1, "num", null, TRUE)
-	if (!tiles || QDELETED(P))
-		return
-	reason = P.burn(dirs[choice], tiles, user)
+	switch (choice)
+		if ("Turn to face", "Push toward")
+			var/list/headings = list("north" = 0, "north-east" = 45, "east" = 90, "south-east" = 135, "south" = 180, "south-west" = 225, "west" = 270, "north-west" = 315, "a number of degrees" = -1)
+			var/pick = WWinput(user, "Which way?", "RCS", "north", headings)
+			if (!(pick in headings) || QDELETED(P))
+				return
+			var/heading = headings[pick]
+			if (heading < 0)
+				heading = player_input(user, "Degrees clockwise from north (0 to 359)?", "RCS", P.orbit_heading, "num", null, TRUE)
+				if (!isnum(heading) || QDELETED(P))
+					return
+			if (choice == "Turn to face")
+				reason = P.face(heading, user)
+			else
+				var/px = player_input(user, "How hard, in px/s (1 to [ORBIT_DRIFT_MAX_SPEED])?", "RCS", 16, "num", null, TRUE)
+				if (!isnum(px) || QDELETED(P))
+					return
+				reason = P.push(clamp(px, 1, ORBIT_DRIFT_MAX_SPEED), heading, user)
+		if ("Turn 45 left")
+			reason = P.rcs_turn(-45, user)
+		if ("Turn 45 right")
+			reason = P.rcs_turn(45, user)
+		if ("Push ahead")
+			var/px = player_input(user, "How hard, in px/s (1 to [ORBIT_DRIFT_MAX_SPEED])?", "RCS", 16, "num", null, TRUE)
+			if (!isnum(px) || QDELETED(P))
+				return
+			reason = P.push(clamp(px, 1, ORBIT_DRIFT_MAX_SPEED), null, user)
+		if ("Brake to a stop")
+			reason = P.brake(null, user)
 	if (reason)
 		to_chat(user, SPAN_WARNING(reason))
 		return
@@ -402,6 +637,7 @@ var/global/list/orbit_pods = list()
 	P.air_inert = air_inert
 	P.air_temperature = air_temperature
 	P.propellant = 0
+	P.set_orbit_heading(0)
 	P.party = orbit_station_party(z) || (user ? party_train_party_of(user) : null)
 	for (var/turf/T in interior())
 		for (var/obj/O in T)

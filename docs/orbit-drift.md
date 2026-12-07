@@ -45,6 +45,34 @@ on. After a reload a body starts at rest, facing its saved heading.
 `orbit_heading_cardinal()` (square within `ORBIT_HEADING_SQUARE` degrees,
 used for docking) and `orbit_heading_name()` (compass name).
 
+## Module pods
+
+`code/modules/space/orbit_pods.dm`. A pod drifts on a
+`/datum/vehicle_offset/drift/pod`, whose `can_cover()` checks the whole 5x5
+footprint (`orbit_pod_blocker()`). Its RCS menu (`orbit_pod_steer()`, at the
+pod, an orbit console or the station steward) turns it to a heading, turns
+45 degrees, pushes ahead or toward a heading, or brakes to a stop. Propellant:
+one unit per `ORBIT_POD_DV_PER_UNIT` (16) px/s pushed or braked, one per
+`ORBIT_POD_TURN_PER_UNIT` (45) degrees turned. A bump faster than
+`ORBIT_POD_RAM_SPEED` (24 px/s) buckles its frame; slower ones just stop it
+that way. Hard docking needs the pod at rest, square to a cardinal heading
+(within 5 degrees) and within 4 px of its tile. The sprite is
+`icons/obj/orbit_pod.dmi` (160 px, centred with `pixel_x/y = -64`).
+
+## Magboots
+
+- A person wearing magboots with the mag-pulse on can clamp onto a pod's hull
+  (click the pod, or drag yourself onto it). They are buckled to it and
+  carried by its drift; the movement keys fly it (`relaymove()`, routed from
+  `mob_movement.dm`): forward pushes 8 px/s, back brakes 8 px/s, left and
+  right turn 15 degrees. Resist to let go. The rider faces the side nearest
+  the pod's heading.
+- On an orbit world a magbooted person never pushes off into space: a step
+  whose destination has no handhold within reach is refused
+  (`/turf/floor/space/orbit/Exit()` in `orbit_eva.dm`), so they walk along
+  hulls and around corners instead. A pod's whole footprint counts as a
+  handhold (`orbit_pod_hull_at()`).
+
 ## Plan
 
 1. This core.

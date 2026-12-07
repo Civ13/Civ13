@@ -29,6 +29,18 @@
 /mob/living/human/eva_tester/update_icons()
 	return
 
+/mob/living/human/eva_tester/update_body(update_icons = 1, forced = FALSE)
+	return
+
+/mob/living/human/eva_tester/update_hair(update_icons = 1)
+	return
+
+/mob/living/human/eva_tester/update_inv_shoes(update_icons = 1)
+	return
+
+/mob/living/human/eva_tester/regenerate_icons()
+	return
+
 var/global/orbit_failures = 0
 /proc/orbit_check(label, actual, expected)
 	world.log << "ORBIT CHECK [label]: [actual] expected [expected] [actual == expected ? "PASS" : "FAIL"]"
@@ -727,14 +739,22 @@ var/global/orbit_failures = 0
 	for (var/i in 1 to 5)
 		P.move_one(WEST)
 	orbit_check("steered to the docking site", "[P.x],[P.y]", "12,12")
-	orbit_check("each tile costs propellant", P.propellant, 15)
+	orbit_check("a whole-tile move costs nothing", P.propellant, 20)
 	orbit_check("lined up with the module", P.dock_core() == C ? 1 : 0, 1)
 	orbit_check("a ram stops the pod", P.move_one(WEST) ? 1 : 0, 0)
 	orbit_check("a ram damages the pod", P.integrity, 75)
-	orbit_check("a ram costs nothing", P.propellant, 15)
-	orbit_check("a burn starts", isnull(P.burn(EAST, 2, H)) ? 1 : 0, 1)
-	orbit_check("one burn at a time", findtext("[P.burn(EAST, 2, H)]", "under way") ? 1 : 0, 1)
-	P.burn_left = 0
+	orbit_check("a ram costs nothing", P.propellant, 20)
+	orbit_check("a push starts a drift", isnull(P.push(16, 90, H)) && P.under_way() ? 1 : 0, 1)
+	orbit_check("a push costs a unit per 16 px/s", P.propellant, 19)
+	orbit_check("docking waits for the pod to stop", findtext("[P.dock_refusal(H)]", "drifting") ? 1 : 0, 1)
+	orbit_check("a brake stops it", isnull(P.brake(null, H)) && !P.under_way() ? 1 : 0, 1)
+	orbit_check("the brake costs propellant too", P.propellant, 18)
+	orbit_check("a turn costs a unit per 45 degrees", isnull(P.face(90, H)) ? P.propellant : -1, 16)
+	P.orbit_body_drift.drift_step(10)
+	orbit_check("the turn ends on the asked heading", P.orbit_heading, 90)
+	P.set_orbit_heading(30)
+	orbit_check("docking needs the pod square", findtext("[P.dock_refusal(H)]", "square") ? 1 : 0, 1)
+	P.set_orbit_heading(90)
 	orbit_check("outsiders cannot dock", findtext("[P.dock_refusal(O)]", "Alpha") ? 1 : 0, 1)
 	orbit_check("stand clear of the new hull", findtext("[P.dock_refusal(H)]", "hull") ? 1 : 0, 1)
 	H.forceMove(locate(13, 12, z))
@@ -801,6 +821,35 @@ var/global/orbit_failures = 0
 	orbit_check("the station steward steers none for outsiders", length(pod_steward.station_pods(O)), 0)
 	orbit_check("the station steward never steers by voice", findtext(pod_steward.station_command(H, SMART_RESIDENT, list("steer", "pod"), "steer pod", FALSE), "button press") ? 1 : 0, 1)
 	qdel(pod_steward)
+
+	// Magboots: clamp on and fly by key; never step off the last handhold.
+	orbit_check("no clamping on without magboots", findtext("[P2.clamp_refusal(H)]", "magboots") ? 1 : 0, 1)
+	var/obj/item/clothing/shoes/magboots/boots = new(H)
+	boots.magpulse = TRUE
+	H.shoes = boots
+	orbit_check("magboots clamp onto the hull", P2.clamp_on(H) && H.buckled == P2 && H.loc == P2.loc ? 1 : 0, 1)
+	P2.relaymove(H, NORTH)
+	orbit_check("forward pushes the pod ahead", P2.under_way() && P2.orbit_body_drift.vel_y > 0 ? 1 : 0, 1)
+	P2.last_key = -1000
+	P2.relaymove(H, SOUTH)
+	orbit_check("back brakes", P2.under_way() ? 0 : 1, 1)
+	P2.last_key = -1000
+	P2.relaymove(H, EAST)
+	P2.orbit_body_drift.drift_step(2)
+	orbit_check("right turns it", P2.orbit_heading, 15)
+	P2.push(32, 270, H)
+	P2.orbit_body_drift.drift_step(0.25)
+	orbit_check("the rider drifts with the pod", H.loc == P2.loc && H.step_x == P2.step_x && P2.step_x < 0 ? 1 : 0, 1)
+	P2.orbit_body_drift.stop_dead()
+	P2.unbuckle_mob()
+	orbit_check("letting go frees the rider", !H.buckled && !(H in P2.orbit_body_drift.carried) ? 1 : 0, 1)
+	var/turf/floor/space/orbit/rim = locate(P2.x + 3, P2.y, z)
+	H.forceMove(rim)
+	orbit_check("the pod hull is a handhold", locate(P2.x + 2, P2.y + 2, z).orbit_hold_point(H) ? 1 : 0, 1)
+	orbit_check("magboots refuse a step off every handhold", !rim.Exit(H, locate(P2.x + 4, P2.y, z)) && !orbit_drifters[H] ? 1 : 0, 1)
+	orbit_check("but walk along the hull", rim.Exit(H, locate(P2.x + 3, P2.y + 1, z)) ? 1 : 0, 1)
+	boots.magpulse = FALSE
+	orbit_check("without the mag-pulse a step off is allowed", rim.Exit(H, locate(P2.x + 4, P2.y, z)) ? 1 : 0, 1)
 	qdel(H)
 	qdel(O)
 
@@ -1457,6 +1506,9 @@ var/global/orbit_failures = 0
 	R.plan_code = D.to_code()
 	for (var/key in D.stack)
 		new /obj/structure/rocket_section(R, key, D.frame)
+	// The plan's strap-on boosters are part of a finished rocket too.
+	for (var/i in 1 to D.boosters)
+		new /obj/structure/rocket_section(R, "B", D.frame)
 	R.refresh()
 	orbit_check("a rocket with bays and no capsule flies cargo", R.mission_kind(), "cargo")
 	var/mob/living/human/eva_tester/H = new(locate(10, 6, 1))

@@ -576,7 +576,7 @@
 	if (!P || QDELETED(P) || !steward_user_ok(H, TRUE))
 		return
 	orbit_pod_steer(P, H)
-	if (!QDELETED(P) && P.burn_left > 0)
+	if (!QDELETED(P) && P.under_way())
 		log_game("Station steward: [key_name(H)] steered a [P.kind] pod from [P.x],[P.y],[P.z].")
 		announce("Pod burn under way. Keep clear of the [P.kind] pod.")
 

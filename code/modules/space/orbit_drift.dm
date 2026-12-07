@@ -270,3 +270,8 @@ var/global/list/orbit_drift_bodies = null
 /// Returns how far the drawn position sits off the tile, in pixels.
 /datum/vehicle_offset/drift/proc/off_square()
 	return max(abs(ox), abs(oy))
+
+/// Returns the cardinal direction nearest to heading.
+/proc/orbit_heading_side(heading)
+	var/list/sides = list(NORTH, EAST, SOUTH, WEST)
+	return sides[(round((orbit_heading_normal(heading) + 45) / 90) % 4) + 1]

@@ -648,6 +648,11 @@
 		move_delay = world.time + mob.movement_delay()
 		return mob.buckled.relaymove(mob, direct)
 
+	// Clamped to a module pod's hull, the keys fly it (orbit_pods.dm).
+	if (istype(mob.buckled, /obj/structure/orbit_pod))
+		move_delay = world.time + 2
+		return mob.buckled.relaymove(mob, direct)
+
 	if (!mob.canmove)
 		return
 
