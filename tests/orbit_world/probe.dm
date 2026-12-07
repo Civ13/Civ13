@@ -1072,6 +1072,22 @@ var/global/orbit_failures = 0
 	H.m_intent = "stealth"
 	H.party_train_party = party
 	orbit_check("in open space the sky stands square", orbit_sky_ref_text(H), "eva|0|none")
+	// No border: the client adds one for a large icon that reaches past the view counting whole tiles only, and a
+	// map with a border is stretched smaller into the pane (seen in Dream Seeker: 21x15 drawn as part of 25x22).
+	orbit_check("the old sky placing made a border of 4 by 7 tiles", "[jointext(orbit_sky_spill("CENTER:-224,CENTER:-224", 480, 480, "21x15"), ",")]|[jointext(orbit_sky_spill("CENTER:-224,CENTER:-224", 480, 480, "15x15"), ",")]", "4,7|7,7")
+	var/sky_borders = 0
+	for (var/sky_type in list(/obj/screen/orbit_sky/stars, /obj/screen/orbit_sky/limb, /obj/screen/orbit_sky/sun, /obj/screen/orbit_compass, /obj/screen/orbit_compass/drift, /obj/screen/orbit_compass/needle))
+		var/obj/screen/part = new sky_type()
+		var/list/part_px = part.hud_icon_px()
+		for (var/sky_view in list("21x15", "15x15", "27x27", "23x23", "20x16", "35x29"))
+			var/list/spill = orbit_sky_spill(part.screen_loc, part_px[1], part_px[2], sky_view)
+			sky_borders += spill[1] + spill[2]
+			// Moved in for a grown view, it makes none either.
+			spill = orbit_sky_spill(orbit_map_turn_loc_shift(part.screen_loc, 96, 192), part_px[1], part_px[2], "27x27")
+			sky_borders += spill[1] + spill[2]
+		qdel(part)
+	orbit_check("no part of the sky or compass makes a border, in any view or moved in", sky_borders, 0)
+	orbit_check("border sums: tile numbers, edge words and plain tiles", "[jointext(orbit_sky_spill("CENTER-7,CENTER-7", 480, 480, "21x15"), ",")]|[jointext(orbit_sky_spill("EAST,NORTH-1:-6", 64, 64, "21x15"), ",")]|[jointext(orbit_sky_spill("20:5,15", 96, 32, "21x15"), ",")]|[jointext(orbit_sky_spill("WEST:300,SOUTH+2", 32, 32, "21x15"), ",")]", "0,0|1,0|1,0|0,0")
 	H.forceMove(locate(20, 21, 4))
 	orbit_set_attitude(party, 18.4, 0)
 	orbit_check("on a station the sky turns by its attitude error", orbit_sky_ref_text(H), "station|18|none")
@@ -2739,11 +2755,12 @@ var/global/orbit_failures = 0
 	orbit_check("the map control's zoom is read from the size the map is drawn at", "[orbit_map_turn_zoom("21x15", "1400x960", "1344x960")]|[orbit_map_turn_zoom("21x15", "1000x960", null)]|[orbit_map_turn_zoom("21x15", "1344x960", "1500x960")]|[orbit_map_turn_zoom("21x15", null, null)]", "2|[1000 / 672]|2|0")
 
 	// The HUD in a grown view: what names an edge moves in by the tiles added there, the rest stays.
-	orbit_check("an edge word moves in from its edge", "[orbit_map_turn_loc_shift("WEST+1:8,SOUTH", 96, 192)]|[orbit_map_turn_loc_shift("EAST-1:28,NORTH-1:-6", 96, 192)]|[orbit_map_turn_loc_shift("WEST:104,SOUTH:5", 96, 192)]", "WEST+0:136,SOUTH+0:192|EAST+0:-100,NORTH+0:-230|WEST+0:200,SOUTH+0:197")
-	orbit_check("a strip from edge to edge covers what the player sees", orbit_map_turn_loc_shift("WEST,SOUTH to EAST,NORTH", 96, 192), "WEST+0:96,SOUTH+0:192 to EAST+0:-96,NORTH+0:-192")
+	orbit_check("an edge word moves in from its edge", "[orbit_map_turn_loc_shift("WEST+1:8,SOUTH", 96, 192)]|[orbit_map_turn_loc_shift("EAST-1:28,NORTH-1:-6", 96, 192)]|[orbit_map_turn_loc_shift("WEST:104,SOUTH:5", 96, 192)]", "WEST+3:40,SOUTH+5:32|EAST-5:60,NORTH-9:58|WEST+5:40,SOUTH+5:37")
+	orbit_check("a strip from edge to edge covers what the player sees", orbit_map_turn_loc_shift("WEST,SOUTH to EAST,NORTH", 96, 192), "WEST+2:32,SOUTH+5:32 to EAST-4:32,NORTH-7:32")
 	orbit_check("the middle, tile numbers and other maps are left alone", "[orbit_map_turn_loc_shift("CENTER", 96, 192)]|[orbit_map_turn_loc_shift("CENTER-7,CENTER-7", 96, 192)]|[orbit_map_turn_loc_shift("7:5,2:4", 96, 192)]|[orbit_map_turn_loc_shift("map2:1,1", 96, 192)]|[orbit_map_turn_loc_shift("NORTHWEST", 96, 192)]|[orbit_map_turn_loc_shift("WEST+1,SOUTH", 0, 0)]", "CENTER|CENTER-7,CENTER-7|7:5,2:4|map2:1,1|NORTHWEST|WEST+1,SOUTH")
+	orbit_check("a word a tile into a border is not pushed a tile further out", orbit_map_turn_loc_shift("WEST:-70,SOUTH", 96, 192), "WEST+0:26,SOUTH+5:32")
 	var/obj/screen/orbit_compass/dial = new()
-	orbit_check("the compass is HUD: never on a turned plane, and moved in under the top of what the player sees", "[dial.plane == HUD_PLANE ? 1 : 0]|[(dial.plane in orbit_map_turn_planes()) ? 1 : 0]|[orbit_map_turn_loc_shift(dial.screen_loc, 96, 192)]", "1|0|CENTER:-16,NORTH+0:-230")
+	orbit_check("the compass is HUD: never on a turned plane, and moved in under the top of what the player sees", "[dial.plane == HUD_PLANE ? 1 : 0]|[(dial.plane in orbit_map_turn_planes()) ? 1 : 0]|[orbit_map_turn_loc_shift(dial.screen_loc, 96, 192)]", "1|0|CENTER:-16,NORTH-9:58")
 
 	// The pod the map turns about.
 	orbit_check("the turn brings the pod's drawn place to the middle", "[orbit_map_turn_drawn_text(orbit_map_turn_matrix(-90, 10, -6), 10, -6)]|[orbit_map_turn_drawn_text(orbit_map_turn_matrix(-90, 10, -6), 10, 26)]|[orbit_map_turn_drawn_text(orbit_map_turn_matrix(40, 10, -6, 3, 4), 10, -6)]", "0,0|-32,0|3,4")
@@ -2813,7 +2830,7 @@ var/global/orbit_failures = 0
 	var/first_sweep = T.shift_hud(list(slot, cross, dial))
 	worn.screen_loc = slot.screen_loc // An item put in the slot takes the slot's place as it stands.
 	var/second_sweep = T.shift_hud(list(slot, worn, cross, dial))
-	orbit_check("a sweep moves the HUD in once, and what follows the pointer not at all", "[first_sweep]|[second_sweep]|[slot.screen_loc]|[worn.screen_loc]|[cross.screen_loc]|[dial.screen_loc]", "2|0|WEST+0:200,SOUTH+0:197|WEST+0:200,SOUTH+0:197|12:3,9:-4|CENTER:-16,NORTH+0:-230")
+	orbit_check("a sweep moves the HUD in once, and what follows the pointer not at all", "[first_sweep]|[second_sweep]|[slot.screen_loc]|[worn.screen_loc]|[cross.screen_loc]|[dial.screen_loc]", "2|0|WEST+5:40,SOUTH+5:37|WEST+5:40,SOUTH+5:37|12:3,9:-4|CENTER:-16,NORTH-9:58")
 	T.restore_hud(list(worn))
 	orbit_check("dropping the view back puts the HUD back", "[slot.screen_loc]|[worn.screen_loc]|[dial.screen_loc]|[T.hud_shifts.len]|[T.hud_moved.len]", "WEST:104,SOUTH:5|WEST:104,SOUTH:5|CENTER:-16,NORTH-1:-6|0|0")
 	T.pad_x = 0

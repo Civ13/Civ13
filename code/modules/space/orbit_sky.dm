@@ -48,7 +48,11 @@
 /obj/screen/orbit_sky
 	name = ""
 	icon = 'icons/mob/screen/orbit_sky.dmi'
-	screen_loc = "CENTER:-224,CENTER:-224" // A 480 px sprite with its middle on the middle of the view.
+	// A 480 px sprite with its middle on the middle of the view. The seven tiles are written as tiles, not as
+	// 224 pixels: the client leaves pixel offsets out when it works out whether a large icon spills past the
+	// view, so at "CENTER:-224" it took the sprite to reach 14 tiles east and north of the middle tile and
+	// added a border for it (orbit_sky_spill()). Stretched to fit, the whole picture then shrank into a corner.
+	screen_loc = "CENTER-7,CENTER-7"
 	plane = PARALLAX_PLANE
 	layer = 1
 	mouse_opacity = 0
@@ -143,6 +147,38 @@
 	var/w = V[1] * 32
 	var/h = V[2] * 32
 	return max(1, -round(-sqrt(w * w + h * h) / ORBIT_SKY_ICON))
+
+/// Returns the tiles of border the client adds east and north of view for an icon of w by h pixels at screen_loc loc, as list(east, north). A border makes the map larger than the view, and a map stretched to fit is then drawn smaller and off the middle. The client counts whole tiles and the icon's own size: pixel offsets and transforms are left out (DM reference, "HUD / screen objects", "Outside the map").
+/proc/orbit_sky_spill(loc, w, h, view)
+	var/list/V = getviewsize(view)
+	var/list/size = list(w, h)
+	var/list/out = list(0, 0)
+	var/list/words = istext(loc) ? splittext(loc, ",") : null
+	if (!words || words.len != 2)
+		return out
+	for (var/i in 1 to 2)
+		var/word = trim(words[i])
+		var/colon = findtext(word, ":")
+		if (colon)
+			word = copytext(word, 1, colon)
+		var/tile = 1
+		var/rest = word
+		for (var/anchor in list("WEST", "SOUTH", "EAST", "NORTH", "CENTER"))
+			if (findtextEx(word, anchor) != 1)
+				continue
+			rest = copytext(word, length(anchor) + 1)
+			if (anchor == "EAST" || anchor == "NORTH")
+				tile = V[i]
+			else if (anchor == "CENTER")
+				tile = -round(-V[i] / 2)
+			word = null
+			break
+		var/offset = text2num(replacetext(rest, "+", ""))
+		if (isnum(offset))
+			// A number alone is the tile itself; after a word it counts from that word.
+			tile = isnull(word) ? tile + round(offset) : round(offset)
+		out[i] = max(0, tile + -round(-size[i] / 32) - 1 - V[i])
+	return out
 
 /// Returns the stars' transform: enlarged, and turned against heading.
 /proc/orbit_sky_stars_matrix(heading, scale)

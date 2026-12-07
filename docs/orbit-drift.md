@@ -160,6 +160,17 @@ player reads a craft's turn from the sky behind it.
 - **Size**: the 480 px sprites are enlarged in whole steps to cover the
   view's diagonal (`orbit_sky_scale()`: 2 for the 21x15 and 15x15 views), so
   no turn shows an edge.
+- **No border**: the client adds a border to the map for a large icon that
+  reaches past the view, and it counts whole tiles and the icon's own size
+  only - pixel offsets and transforms are left out (DM reference, "HUD /
+  screen objects", "Outside the map"). The 480 px sprites are therefore
+  placed at `CENTER-7,CENTER-7`, in tiles. Placed at `CENTER:-224,CENTER:-224`
+  they were drawn in the same spot, but the client took them to reach 14
+  tiles east and north of the middle tile and made the 21x15 view part of a
+  25x22 map; stretched to fit, the picture then filled only the lower left
+  of the pane (seen in Dream Seeker, 2026-12-07). `orbit_sky_spill()` works
+  out the border a screen_loc makes, and the probe holds every part of the
+  sky and compass to none.
 - **Cost**: `orbit_sky_tick()` runs once a second from a startup timer and
   returns at once off the orbit world. It reads each client's reference and
   sends new transforms only when the heading, drift, view or day changed; the
@@ -241,11 +252,17 @@ nothing is saved and there is no preference.
     `client.shown_view()`;
   - every screen object whose `screen_loc` names an edge of the view
     (`WEST`, `EAST`, `SOUTH`, `NORTH`) is moved in by the tiles added on that
-    side (`orbit_map_turn_loc_shift()`, written as `WEST+0:104`), by a sweep
+    side (`orbit_map_turn_loc_shift()`), by a sweep
     that runs when the HUD is laid out and every 0.2 s while the view is
     grown, and is put back when it drops. `CENTER` stays the middle, and
     plain tile numbers are left alone: they come from the pointer, which
-    already counts in the grown view.
+    already counts in the grown view. A moved word keeps whole tiles as
+    tiles (`NORTH-1:-6` becomes `NORTH-9:58`, a tile short with 32 to 63
+    pixels to make it up, a form nothing else writes): written as pixels
+    from the edge, an icon larger than a tile would count as reaching past
+    the view and make a border, which slides the cut-off picture.
+  The verb's "Report the map pane" prints the pane's size, the size the map
+  is drawn at, the zoom and every screen object that makes a border.
 - **Clicks**: the server cannot see the picture, and whether Dream Seeker
   allows for a plane master's transform when it picks what is under the
   pointer is not known here. Every click on the map is therefore checked from
@@ -269,6 +286,14 @@ nothing is saved and there is no preference.
   that overlap a neighbouring tile are missed there, and things seen through
   open space on a lower deck are not reached. If the client reads a square
   picture, tiles can be made right but objects only roughly.
+- **Seen in a real client** (Dream Seeker, 2026-12-07): the turn itself
+  looks right. The picture did not fill the pane; that was the sky's border
+  (see "No border" above), which is there with the prototype off too: the
+  screenshot shows the 21x15 view at 45 px a tile in the lower left of a
+  25x22 map, in a pane that fits 66 px a tile. Worked out from that, not
+  seen: while the view was grown the same border made the map 28x28, a tile
+  more than the view on the east and north, so the cut-off picture stood
+  half a tile off the middle.
 - **Not checked in a real client** (no Dream Seeker where this was written;
   the probe has no client):
   - that a map larger than its control at a fixed zoom is cut off evenly

@@ -36,7 +36,10 @@
 // control's edges, the middle staying put), and every screen object anchored
 // to an edge of the view is moved in by the tiles added on that side
 // (orbit_map_turn_loc_shift()). client.view_shown holds the view the player
-// still sees, for code that lays the HUD out.
+// still sees, for code that lays the HUD out. All of this rests on the map
+// being exactly the view: a screen object that makes the client add a border
+// (orbit_sky_spill()) makes the map larger, and the picture smaller or off
+// the middle. The verb's "Report the map pane" lists any that do.
 //
 // Clicks: whether Dream Seeker takes a plane master's transform into account
 // when it decides what is under the pointer could not be settled without a
@@ -150,7 +153,7 @@
 			return min(w / (V[1] * ORBIT_MAP_TURN_TILE), h / (V[2] * ORBIT_MAP_TURN_TILE))
 	return 0
 
-/// Returns one word of a screen_loc ("WEST+1:8") moved in from the edge it names by pad pixels, or the word as it is when it names no edge. A moved word has the form "WEST+0:104", which nothing else writes.
+/// Returns one word of a screen_loc ("WEST+1:8") moved in from the edge it names by pad pixels, or the word as it is when it names no edge. A moved word keeps its whole tiles as tiles ("WEST+3:40"): the client leaves pixel offsets out when it works out whether a large icon spills past the view and needs a border, so tiles written as pixels would grow the map. It is written a tile short with 32 to 63 pixels to make it up, which nothing else writes.
 /proc/orbit_map_turn_loc_word(word, pad_x, pad_y)
 	var/px = 0
 	var/head = word
@@ -186,7 +189,14 @@
 		tiles = text2num(replacetext(rest, "+", ""))
 		if (!isnum(tiles))
 			return word
-	return "[anchor]+0:[round(tiles * ORBIT_MAP_TURN_TILE + px + shift, 1)]"
+	var/total = round(tiles * ORBIT_MAP_TURN_TILE + px + shift, 1)
+	var/whole = round(total / ORBIT_MAP_TURN_TILE) // Rounds down.
+	var/left = total - whole * ORBIT_MAP_TURN_TILE
+	// A tile short, unless that is a tile off the low edge of the view, which would itself be a border.
+	if (whole >= 1 || anchor == "EAST" || anchor == "NORTH")
+		whole--
+		left += ORBIT_MAP_TURN_TILE
+	return "[anchor][whole < 0 ? "-" : "+"][abs(whole)]:[left]"
 
 /// Returns screen_loc loc as it must be written in a view grown by pad_x and pad_y pixels a side for the object to stay where it was: words that name an edge of the view move in, the middle stays the middle, and tile numbers are left as they are (they come from the pointer, which already counts in the grown view).
 /proc/orbit_map_turn_loc_shift(loc, pad_x, pad_y)
@@ -754,6 +764,37 @@
 		return "[base_view] grown to [grown_view], zoom [zoom]"
 	return "not grown now[zoom ? ", zoom [zoom]" : ""]"
 
+/// Returns the screen objects in things that make the client add a border east or north of view (orbit_sky_spill()), as a list of lines.
+/proc/orbit_map_turn_borders(list/things, view)
+	var/list/out = list()
+	for (var/obj/screen/S in things)
+		if (!istext(S.screen_loc) || findtext(S.screen_loc, " to ") || (S.appearance_flags & TILE_BOUND))
+			continue
+		var/list/px = S.hud_icon_px()
+		var/list/spill = orbit_sky_spill(S.screen_loc, px[1], px[2], view)
+		if (spill[1] || spill[2])
+			out += "[S.name ? S.name : S.type] at [S.screen_loc] ([px[1]]x[px[2]] px): [spill[1]] east, [spill[2]] north"
+	return out
+
+/// Tells the owner how the map pane stands: its size, the size the map is drawn at, the zoom, and whatever makes the map larger than the view.
+/datum/orbit_map_turn/proc/tell_pane()
+	set waitfor = FALSE
+	if (!owner)
+		return
+	var/client/C = owner
+	var/list/got = params2list(winget(C, "mapwindow.map", "size;view-size;zoom;icon-size;letterbox"))
+	if (QDELETED(src) || !C || owner != C)
+		return
+	var/list/V = getviewsize(C.view)
+	var/list/D = istext(got["view-size"]) ? splittext(got["view-size"], "x") : list()
+	var/shape = "unknown"
+	if (D.len == 2 && text2num(D[1]) > 0 && text2num(D[2]) > 0)
+		// The view alone, drawn as tall as the map is drawn, would be this wide.
+		var/wide = text2num(D[2]) * V[1] / V[2]
+		shape = abs(wide - text2num(D[1])) <= V[1] ? "the view's own shape" : "not the view's shape (the view alone would be [round(wide)] wide): something adds a border"
+	var/list/borders = orbit_map_turn_borders(C.screen, C.view)
+	to_chat(C, "<span class='notice'>Map pane [got["size"]], map drawn at [got["view-size"]] ([shape]), zoom [got["zoom"]], icon size [got["icon-size"]], letterbox [got["letterbox"]]. View [V[1]]x[V[2]][C.view_shown ? ", shown [C.view_shown]" : ""]; [view_name()]. Screen objects past the view: [borders.len ? jointext(borders, "; ") : "none found"].</span>")
+
 // ---------------------------------------------------------------- hooks
 
 /// Brings this client's turned map up to date with its sky (called from orbit_sky_update()).
@@ -788,7 +829,7 @@
 	if (!orbit_world())
 		to_chat(src, "<span class='warning'>The map only turns on an orbit world.</span>")
 		return
-	var/list/choices = list("Follow the pod I am clamped to", "Test heading", "Clicks: auto", "Clicks: client", "Clicks: server", "Turn about: the pod (camera on its tile)", "Turn about: the pod (camera follows offsets)", "Turn about: the pod (camera scrolls turned planes)", "Turn about: the middle of the view", "Grow the view while turned: on/off", "Say what each click did: on/off", "Report click counts", "Off")
+	var/list/choices = list("Follow the pod I am clamped to", "Test heading", "Clicks: auto", "Clicks: client", "Clicks: server", "Turn about: the pod (camera on its tile)", "Turn about: the pod (camera follows offsets)", "Turn about: the pod (camera scrolls turned planes)", "Turn about: the middle of the view", "Grow the view while turned: on/off", "Say what each click did: on/off", "Report click counts", "Report the map pane", "Off")
 	var/choice = player_input(src, "[orbit_map_turn ? orbit_map_turn.report() : "The map turn is off."]", "Orbit map turn (prototype)", null, "anything", choices, TRUE)
 	if (!choice)
 		return
@@ -826,6 +867,8 @@
 			orbit_map_turn.grow = !orbit_map_turn.grow
 		if ("Say what each click did: on/off")
 			orbit_map_turn.tell = !orbit_map_turn.tell
+		if ("Report the map pane")
+			orbit_map_turn.tell_pane()
 	to_chat(src, "<span class='notice'>Map turn on[isnull(orbit_map_turn.test_heading) ? ", following the pod you are clamped to" : ", test heading [orbit_map_turn.test_heading]"]. [orbit_map_turn.report()]</span>")
 	orbit_sky_update(orbit_sunlit(), 0)
 
