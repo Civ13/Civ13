@@ -191,6 +191,21 @@ var/train_sheet_runtime_error = FALSE
 		var/obj/structure/train_car_kit/K = S ? S.pack_car() : null
 		train_sheet_check(K && K.car_kind == saloon && K.car_length() == 4, "a drawn car packs into a kit that keeps its design")
 
+	// Unloading must deliver the whole reserve even beside a partly filled pile.
+	var/turf/stock_site = locate(16, 130, 1)
+	var/obj/structure/rail_works/stores = new(stock_site)
+	new /obj/item/stack/material/wood(stock_site, 7, FALSE)
+	stores.stock = list("wood" = 63)
+	stores.unload()
+	var/wood_total = 0
+	var/valid_wood_piles = TRUE
+	for (var/obj/item/stack/material/wood/pile in stock_site)
+		if (QDELETED(pile))
+			continue
+		wood_total += pile.amount
+		valid_wood_piles = valid_wood_piles && pile.amount > 0 && pile.amount <= pile.max_amount
+	train_sheet_check(wood_total == 70 && valid_wood_piles && !stores.stock["wood"], "unloading 63 wood beside a pile of 7 returns all 70 in legal stacks ([wood_total])")
+
 // Figures of sheets no works builds here: a tender, an overloaded engine,
 // an electric and a train without an engine.
 /proc/train_figure_checks()

@@ -115,13 +115,18 @@
 /// Drops all stocked materials as stacks on the turf.
 /obj/structure/rail_works/proc/unload()
 	var/list/paths = list("iron" = /obj/item/stack/material/iron, "steel" = /obj/item/stack/material/steel, "wood" = /obj/item/stack/material/wood, "glass" = /obj/item/stack/material/glass, "cloth" = /obj/item/stack/material/cloth)
+	var/turf/site = get_turf(src)
+	if (!site)
+		return
 	for (var/key in paths)
-		var/path = paths[key]
+		var/obj/item/stack/path = paths[key]
 		while ((stock[key] || 0) > 0)
-			var/obj/item/stack/S = new path(get_turf(src))
-			S.amount = min(stock[key], S.max_amount)
-			stock[key] -= S.amount
-			S.update_icon()
+			// Set the amount before spawning: construction may merge it into an existing pile.
+			var/count = min(stock[key], initial(path.max_amount))
+			var/obj/item/stack/S = new path(site, count)
+			stock[key] -= count
+			if (!QDELETED(S))
+				S.update_icon()
 
 /obj/structure/rail_works/Destroy()
 	busy = FALSE
