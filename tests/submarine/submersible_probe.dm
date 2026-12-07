@@ -83,6 +83,15 @@ var/submersible_runtime_error = FALSE
 
 	// ---- Diving ----
 	S.forceMove(locate(15, 15, 2))
+	var/datum/persistence_world_operation/operation = new
+	operation.kind = "save"
+	var/turf/dive_origin = get_turf(S)
+	var/charge_before_dive = S.battery
+	persistence_active_operation = operation
+	submersible_check(!persistence_movement_allowed(S, locate(15, 15, 1)), "the active save denies the submersible's cross-level move")
+	submersible_check(!S.dive(P), "a save-blocked dive reports failure")
+	submersible_check(S.loc == dive_origin && P.loc == S && Q.loc == S && S.pilot == P && !S.busy && S.battery == charge_before_dive, "the refused dive leaves the hull and its crew together and ready to retry")
+	persistence_active_operation = null
 	submersible_check(S.dive(P) && S.submerged() && S.z == 1, "it dives to the seabed below open sea")
 	submersible_check(S.board_refusal(Q) == "Its hatch cannot open under water." && !S.eject(Q) && Q.loc == S, "under water nobody gets in or out")
 	submersible_check(!sea_diver(P), "crew inside are not divers in the water")
@@ -139,6 +148,12 @@ var/submersible_runtime_error = FALSE
 	submersible_check(!S.surface(P) && S.submerged(), "it cannot surface under something")
 	rock.loc = null
 	qdel(rock)
+	var/turf/surface_origin = get_turf(S)
+	persistence_active_operation = operation
+	submersible_check(!S.surface(P), "a save-blocked ascent reports failure")
+	submersible_check(S.loc == surface_origin && S.submerged() && P.loc == S && Q.loc == S && S.pilot == P && !S.busy, "refused surfacing leaves controls and crew with the submerged hull")
+	persistence_active_operation = null
+	qdel(operation)
 	submersible_check(S.surface(P) && !S.submerged() && S.z == 2, "it surfaces under open sky")
 	submersible_check(S.eject(Q) && Q.loc != S && isturf(Q.loc), "on the surface the hatch opens")
 	qdel(Q)
