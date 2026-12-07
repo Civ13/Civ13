@@ -264,6 +264,9 @@ var/list/flooring_cache = list()
 	if (decals && decals.len)
 		overlays |= decals
 
+	if (flooring && (flooring.flags & TURF_HAS_EDGES) && !(flooring.flags & SMOOTH_ONLY_WITH_ITSELF) && isnull(set_update_icon))
+		water_diagonal_joins()
+
 	if (flooring)
 		if (!isnull(broken) && (flooring.flags & TURF_CAN_BREAK))
 			overlays |= get_flooring_overlay("[flooring.icon_base]-broken-[broken]", "broken[broken]")
@@ -319,3 +322,67 @@ var/list/flooring_cache = list()
 	I.layer = layer
 	flooring_cache[cache_key] = I
 	return flooring_cache[cache_key]
+
+/// TRUE when T is a floor of open water.
+/proc/water_join_liquid(var/turf/T)
+	if (!istype(T, /turf/floor))
+		return FALSE
+	var/turf/floor/F = T
+	return F.flooring && F.flooring.liquid
+
+/// TRUE when floor T is ground whose edge bleeds onto the water flooring W (same rule as the natural edges above).
+/proc/water_join_bank(var/turf/T, var/decl/flooring/W)
+	if (!istype(T, /turf/floor))
+		return FALSE
+	var/turf/floor/F = T
+	if (!F.flooring || F.flooring.liquid || !(F.flooring.flags & TURF_HAS_EDGES))
+		return FALSE
+	if (W.tier == 2 && F.flooring.tier == 3) // water bleeds onto sand, not the other way
+		return FALSE
+	return F.flooring.tier > W.tier
+
+/// Water meeting water only across a corner draws a channel through the pinch:
+/// each water tile clears the ground edges in that corner ("join") and each bank
+/// tile beside the pinch gets the matching water tip ("nub"), so the four masks
+/// in icons/turf/water_diagonal_join.dmi form one continuous diagonal river.
+/turf/floor/proc/water_diagonal_joins()
+	var/static/list/corner_names = list("[NORTHEAST]" = "ne", "[NORTHWEST]" = "nw", "[SOUTHEAST]" = "se", "[SOUTHWEST]" = "sw")
+	if (flooring.liquid)
+		for (var/d in list(NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST))
+			if (!water_join_liquid(get_step(src, d)))
+				continue
+			if (!water_join_bank(get_step(src, d & (NORTH|SOUTH)), flooring) || !water_join_bank(get_step(src, d & (EAST|WEST)), flooring))
+				continue
+			var/join = water_join_overlay(src, "join_[corner_names["[d]"]]")
+			if (join)
+				overlays += join
+		return
+	for (var/d in list(NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST))
+		var/turf/floor/V = get_step(src, d & (NORTH|SOUTH))
+		var/turf/floor/H = get_step(src, d & (EAST|WEST))
+		if (!water_join_liquid(V) || !water_join_liquid(H) || water_join_liquid(get_step(src, d)))
+			continue
+		if (!water_join_bank(src, V.flooring) || !water_join_bank(src, H.flooring))
+			continue
+		// Two different waters: the shallower one (higher tier) paints the tip.
+		var/turf/floor/W = H.flooring.tier > V.flooring.tier ? H : V
+		var/nub = water_join_overlay(W, "nub_[corner_names["[d]"]]")
+		if (nub)
+			overlays += nub
+
+/// The water tile's own (animated) state cut to one corner mask; cached per state and mask.
+/turf/floor/proc/water_join_overlay(var/turf/floor/W, var/mask)
+	var/water_icon = W.icon
+	var/water_state = W.icon_state
+	if (!water_icon || !(water_state in icon_states(water_icon)))
+		water_icon = W.flooring.icon
+		water_state = W.flooring.icon_base
+	var/cache_key = "water-join-[water_icon]-[water_state]-[mask]"
+	var/image/I = flooring_cache[cache_key]
+	if (!I)
+		var/icon/cut = icon(water_icon, water_state)
+		cut.Blend(icon('icons/turf/water_diagonal_join.dmi', mask), ICON_MULTIPLY)
+		I = image(icon = cut)
+		I.layer = layer
+		flooring_cache[cache_key] = I
+	return I
