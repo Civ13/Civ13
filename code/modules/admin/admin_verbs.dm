@@ -223,7 +223,6 @@ var/list/admin_verbs_debug = admin_verbs_debug_table()
 	/client/proc/set_local_pollution,
 	/client/proc/toggle_terrain_heights,
 	/client/proc/orbit_map_turn_debug,
-	/client/proc/toggle_vehicle_steer_slide,
 	/client/proc/river_flood_map,
 	/client/proc/river_flood_set_stage,
 	/client/proc/river_flood_spring,
