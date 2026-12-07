@@ -193,14 +193,21 @@
 /obj/structure/shower/bathtub/proc/climb_out(mob/living/M, direction = null)
 	if (!istype(M) || M.stat || M.restrained())
 		return FALSE
-	if (buckled_mob == M)
-		unbuckle_mob()
 	var/turf/T = direction ? get_step(get_turf(M), direction) : null
 	if (!T || (T in tub_turfs()))
 		T = tub_exit_turf(M)
+	if (!T || T.density)
+		to_chat(M, SPAN_WARNING("There is no room to climb out that way."))
+		return FALSE
+	var/was_buckled = buckled_mob == M
+	if (was_buckled)
+		unbuckle_mob()
+	if (!M.Move(T) || in_tub(M))
+		if (was_buckled && in_tub(M))
+			buckle_mob(M)
+		to_chat(M, SPAN_WARNING("There is no room to climb out that way."))
+		return FALSE
 	M.visible_message(SPAN_NOTICE("[M] climbs out of \the [src]."), SPAN_NOTICE("You climb out of \the [src]."))
-	if (T)
-		M.Move(T)
 	return TRUE
 
 // A free floor tile next to the tub, nearest to the bather.

@@ -13,6 +13,10 @@
 	if (port == "none")
 		return ..()
 	return FALSE
+/obj/structure/bathtub_probe_blocker
+	density = TRUE
+	anchored = TRUE
+
 /obj/map_metadata/bathtub_probe/New()
 	return
 var/vr_failures = 0
@@ -78,6 +82,23 @@ var/vr_runtime_error = FALSE
 	T.buckle_mob(H)
 	T.attack_hand(H)
 	vr_check(H.loc != T.loc && get_dist(H, T) == 1 && !H.buckled, "clicking the tub from inside climbs out")
+
+	// A blocked step should not leave the bather standing inside the tub.
+	H.forceMove(T.loc)
+	T.buckle_mob(H)
+	var/obj/structure/west_wall = new /obj/structure/bathtub_probe_blocker(locate(4, 5, 1))
+	vr_check(!T.relaymove(H, WEST) && H.loc == T.loc && H.buckled == T && T.buckled_mob == H, "a blocked step leaves the bather in the tub")
+	if (!H.buckled)
+		T.buckle_mob(H)
+	var/list/crowded = list()
+	for (var/d in list(NORTH, EAST, SOUTH))
+		crowded += new /obj/structure/bathtub_probe_blocker(get_step(T, d))
+	vr_check(!T.climb_out(H) && H.loc == T.loc && H.buckled == T, "a surrounded tub does not report a successful exit")
+	for (var/obj/structure/obstacle in crowded)
+		qdel(obstacle)
+	T.attack_hand(H)
+	vr_check(H.loc != T.loc && H.loc != west_wall.loc && !H.buckled, "clicking again uses a free exit without crossing the wall")
+	qdel(west_wall)
 
 	// A dressed soak washes nothing.
 	H.equip_to_slot_or_del(new /obj/item/clothing/under/traffic_police(H), slot_w_uniform)
