@@ -54,6 +54,7 @@ var/spin_p_runtime_error = FALSE
 		spin_p_checks()
 		spin_p_anchor_check()
 		spin_p_gin_anchor_check()
+		spin_p_refused_inputs()
 	catch(var/exception/e)
 		spin_p_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = spin_p_checks_run, "failures" = spin_p_failures, "runtime_error" = spin_p_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -90,9 +91,13 @@ var/spin_p_runtime_error = FALSE
 	spin_p_check(W.spin_time(C) == 30 && J.spin_time(C) == 7.5, "a jenny spins four times as fast as a wheel")
 	var/obj/item/stack/ginned_cotton/G = new(feet, 10)
 	spin_p_check(W.spin_time(G) == 15, "ginned cotton spins in half the time")
+	C.forceMove(U)
+	U.r_hand = C
 	var/obj/item/stack/yarn/Y = W.spin_pile(C, U)
 	spin_p_check(istype(Y, /obj/item/stack/yarn/cotton) && Y.amount == 10 && QDELETED(C), "a pile spins into as many skeins")
 	var/obj/item/stack/material/wool/Wo = new(feet, 4)
+	Wo.forceMove(U)
+	U.r_hand = Wo
 	var/obj/item/stack/yarn/WY = J.spin_pile(Wo, U)
 	spin_p_check(istype(WY, /obj/item/stack/yarn/wool) && WY.cloth_type == /obj/item/stack/material/woolcloth, "wool spins into wool yarn for wool cloth")
 	var/obj/item/stack/material/rettedfabric/R = new(feet, 3)
@@ -104,6 +109,8 @@ var/spin_p_runtime_error = FALSE
 	spin_p_check(P[1] == /obj/item/stack/yarn/cotton && P[3] == 2, "the power loom weaves yarn two for one")
 	var/obj/structure/cotton_gin/Gin = new(locate(14, 11, 1))
 	var/obj/item/stack/material/cotton/C2 = new(feet, 12)
+	C2.forceMove(U)
+	U.r_hand = C2
 	var/obj/item/stack/ginned_cotton/GC = Gin.gin_pile(C2, U)
 	var/seeds = 0
 	for (var/obj/item/stack/farming/seeds/cotton/S in feet)
@@ -220,3 +227,46 @@ var/spin_p_runtime_error = FALSE
 	spin_p_check(reloaded && reloaded.icon_state == idle_state, "a station saved while working reloads with its idle sprite")
 	if (reloaded)
 		qdel(reloaded)
+
+/proc/spin_p_stock(mob/living/human/user, item_type)
+	var/turf/T = get_turf(user)
+	var/total = 0
+	for (var/obj/item/stack/S in user.contents + T.contents)
+		if (!QDELETED(S) && istype(S, item_type))
+			total += S.amount
+	return total
+
+/proc/spin_p_refused_inputs()
+	var/x = 7
+	for (var/path in list(/obj/structure/spinning, /obj/structure/spinning/jenny))
+		var/obj/structure/spinning/S = new path(locate(x, 23, 1))
+		var/mob/living/human/U = new(locate(x, 22, 1))
+		U.stats["dexterity"] = list(100, 100)
+		U.mood_modifier = 1
+		U.hand = 0
+		var/obj/item/stack/material/rettedfabric/F = new(null, 3, FALSE)
+		spin_p_check(U.put_in_r_hand(F), "[S.name] operator holds three retted fibre")
+		spawn(1)
+			spin_p_check(S.busy, "the real [S.name] action is underway before the transfer is refused")
+			F.nodrop = TRUE
+		F.resolve_attackby(S, U)
+		spin_p_check(!S.busy && S.icon_state == S.base_state && !QDELETED(F) && F.loc == U && U.r_hand == F && F.amount == 3 && !spin_p_stock(U, /obj/item/stack/yarn/linen), "[S.name] refusal leaves the original fibre held and makes no yarn")
+		if (!QDELETED(F))
+			F.nodrop = FALSE
+			F.resolve_attackby(S, U)
+			spin_p_check(!S.busy && QDELETED(F) && spin_p_stock(U, /obj/item/stack/yarn/linen) == 3, "retry with the same fibre makes exactly three linen skeins on the [S.name]")
+		x += 3
+	var/obj/structure/cotton_gin/gin = new(locate(14, 23, 1))
+	var/mob/living/human/operator = new(locate(14, 22, 1))
+	operator.hand = 0
+	var/obj/item/stack/material/cotton/cotton = new(null, 5, FALSE)
+	spin_p_check(operator.put_in_r_hand(cotton), "the gin operator holds five cotton")
+	spawn(1)
+		spin_p_check(gin.busy, "the real gin action is underway before the transfer is refused")
+		cotton.nodrop = TRUE
+	cotton.resolve_attackby(gin, operator)
+	spin_p_check(!gin.busy && gin.icon_state == "cotton_gin" && !QDELETED(cotton) && cotton.loc == operator && operator.r_hand == cotton && cotton.amount == 5 && !gin.seed_carry && !spin_p_stock(operator, /obj/item/stack/ginned_cotton) && !spin_p_stock(operator, /obj/item/stack/farming/seeds/cotton), "gin refusal leaves the original cotton held with no lint, seeds, or seed credit")
+	if (!QDELETED(cotton))
+		cotton.nodrop = FALSE
+		cotton.resolve_attackby(gin, operator)
+		spin_p_check(!gin.busy && QDELETED(cotton) && !gin.seed_carry && spin_p_stock(operator, /obj/item/stack/ginned_cotton) == 5 && spin_p_stock(operator, /obj/item/stack/farming/seeds/cotton) == 1, "retry with the same cotton yields five lint and one seed, once")
