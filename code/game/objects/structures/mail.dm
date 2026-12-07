@@ -72,9 +72,10 @@
 					if (E.opened == TRUE || E.knifed == TRUE)
 						to_chat(user, "<span class='notice'>You change your mind about sending an opened envelope - better use a closed one instead.</span>")
 						return TRUE
-				user.remove_from_mob(W)
+				var/mob/living/sender = user
+				if (!istype(sender) || !sender.transfer_held_item_to(W, src))
+					return TRUE
 				to_chat(user, "<span class='notice'>You slip the [W.name] into the mailbox slot.</span>")
-				W.forceMove(src)
 				return TRUE
 	if (istype(W, /obj/item/weapon/key))
 		return ..()
