@@ -2029,6 +2029,28 @@ class ShardGroupTests(unittest.TestCase):
         self.assertTrue(shard_group.fetch_remote(group, self.machine))
         self.assertIn((['git', 'fetch', 'origin'], str(self.base / 'repo')), self.machine.calls)
 
+    def test_fetch_retries_a_ref_lock_clash(self):
+        # 2026-12-07: a concurrent fetch held the ref locks and the day's maintenance was lost.
+        self.group['fetch'] = 'origin'
+        group = self.write_group()
+        failures = [2]
+        base_run = self.machine.run
+
+        def run(argv, cwd=None, timeout=1800, low_priority=False):
+            if argv[1:2] == ['fetch'] and failures[0]:
+                failures[0] -= 1
+                self.machine.calls.append((list(argv), str(cwd)))
+                return 1, ' ! abc...def topic -> origin/topic  (unable to update local ref)'
+            return base_run(argv, cwd, timeout, low_priority)
+        self.machine.run = run
+        start = self.machine.clock
+        self.assertTrue(shard_group.fetch_remote(group, self.machine))
+        self.assertEqual(3, sum(1 for call, _ in self.machine.calls if call[1:2] == ['fetch']))
+        self.assertGreater(self.machine.clock, start, 'it waits between tries')
+        failures[0] = 99
+        with self.assertRaisesRegex(shard_group.Refused, 'unable to update local ref'):
+            shard_group.fetch_remote(group, self.machine)
+
     def make_standalone(self):
         source = self.base / 'gaia-standalone'
         saves = source / 'map_saves'

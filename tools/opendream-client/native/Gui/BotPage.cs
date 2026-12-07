@@ -209,6 +209,16 @@ internal sealed partial class LauncherWindow {
         }
     }
 
+    // Daily maintenance leaves every service running (Val, 2026-12-07): after each run, a stopped
+    // bot is started from this window, the same as its Start button.
+    private async Task StartBotAfterMaintenance() {
+        if (botProfile == null || botBusy) return;
+        await RefreshBot();
+        if (botBusy || botStatus is not { Ok: true, Running: false }) return;
+        HostLine("Daily maintenance finished: starting Civilizationbot, which was stopped.");
+        await StartBot();
+    }
+
     private Task StartBot() => WithBotBusy(async () => {
         if (botProfile is not { } bot) return;
         if (ownedBot.Running) { BotLine("Civilizationbot is already running from this launcher."); return; }

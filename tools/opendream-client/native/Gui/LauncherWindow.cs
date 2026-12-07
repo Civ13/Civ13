@@ -113,6 +113,7 @@ internal sealed partial class LauncherWindow : Form {
     private int actingAll, actingWhole;
     private bool serverBusy, actingServer;
     private int lastBusyRegions;
+    private long? seenMaintenanceFinished;
     private Func<string>? chosenRegion;
 
     public static int Run(string root, Version version) {
@@ -972,6 +973,12 @@ internal sealed partial class LauncherWindow : Form {
                 text = text.Length == 0 ? group.Message : text + Environment.NewLine + group.Message;
                 // A failed read keeps the last answer; a failed row keeps just that region's lock.
                 if (group.Ok) busyRegions = HostBoard.BusyRegions(groupStatusOutput, busyRegions);
+                if (group.Ok && HostBoard.MaintenanceFinished(groupStatusOutput) is long finished) {
+                    // A run that ended since the last look, or within the last half hour when the window opens.
+                    if (finished > (seenMaintenanceFinished ?? DateTimeOffset.UtcNow.AddMinutes(-30).ToUnixTimeSeconds()))
+                        _ = StartBotAfterMaintenance();
+                    seenMaintenanceFinished = finished;
+                }
                 // The group config can change while the launcher is open (a new mainland), so the
                 // board re-reads it with each status instead of keeping the one read at start.
                 try { mainlandRegion = LocalHosting.GroupRegions(control.Group).FirstOrDefault(region => region.Mainland)?.Id ?? mainlandRegion; }

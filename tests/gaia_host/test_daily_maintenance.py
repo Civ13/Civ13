@@ -195,6 +195,44 @@ class DailyMaintenanceTests(unittest.TestCase):
         off = self.load(maintenance={'enabled': False})
         self.assertIsNone(daily_maintenance.due(off, at(3, 0)))
 
+    def test_empty_world_updates_hold_off_around_the_daily_slot(self):
+        # 2026-12-07: an empty-world update began at 2:51, was called off when a player joined,
+        # and kept the mainland busy while the 3:00 run waited on it.
+        group = self.load(maintenance={'enabled': True, 'time': '03:00', 'late_minutes': 90})
+        day = datetime.datetime(2026, 11, 23)
+        at = lambda h, m: day.replace(hour=h, minute=m).timestamp()
+        idle = types.SimpleNamespace(process_alive=lambda pid: False)
+        self.assertIsNone(daily_maintenance.holds_empty_updates(idle, group, at(2, 30)))
+        self.assertIn('03:00', daily_maintenance.holds_empty_updates(idle, group, at(2, 45)))
+        self.assertIn('03:00', daily_maintenance.holds_empty_updates(idle, group, at(3, 30)), 'late start still to come')
+        self.assertIsNone(daily_maintenance.holds_empty_updates(idle, group, at(4, 31)))
+        daily_maintenance.write_json(daily_maintenance.folder(group) / 'scheduled.json', {'day': '2026-11-23'})
+        self.assertIsNone(daily_maintenance.holds_empty_updates(idle, group, at(3, 30)), "today's run is over")
+        daily_maintenance.write_json(daily_maintenance.folder(group) / 'run.json', {'pid': 4242})
+        live = types.SimpleNamespace(process_alive=lambda pid: pid == 4242)
+        self.assertIn('running', daily_maintenance.holds_empty_updates(live, group, at(12, 0)))
+        off = self.load(maintenance={'enabled': False})
+        self.assertIsNone(daily_maintenance.holds_empty_updates(idle, off, at(2, 50)))
+
+    def test_every_run_ends_by_starting_the_groups_services(self):
+        # Val, 2026-12-07: maintenance leaves everything running, a failed run included.
+        group = self.load()
+        group['player_help'] = {'config': 'help.json'}
+        group['chat_translator'] = {'port': 5000}
+        started = []
+        this = self.this([FakeHost('gaia')])
+        this.help_start = lambda g: started.append('help') or {'started': ['gaia']}
+        this.translator_start = lambda g: (_ for _ in ()).throw(OSError('npm missing'))
+        this.fetch_remote = lambda g, platform=None: (_ for _ in ()).throw(shard_group.Refused('git fetch origin failed'))
+        with self.assertRaises(shard_group.Refused):
+            daily_maintenance.run(this, group, platform=FakeHost('gaia').platform, sleep=self.clock.sleep, clock=self.clock)
+        state = daily_maintenance.read_json(daily_maintenance.folder(group) / 'state.json')
+        self.assertEqual(['help'], started)
+        self.assertEqual('failed', state['phase'])
+        self.assertEqual({'started': ['gaia']}, state['services']['player_help'])
+        self.assertIn('npm missing', state['services']['translator']['error'])
+        self.assertIn('launcher', state['services']['bot'])
+
     def test_pin_makes_every_reader_build_the_same_commit_and_expires(self):
         group = self.load(revision='origin/master')
         daily_maintenance.write_json(daily_maintenance.folder(group) / 'pin.json', {'revision': NEW, 'started': int(__import__('time').time())})

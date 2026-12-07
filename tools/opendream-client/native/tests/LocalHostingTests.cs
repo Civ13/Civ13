@@ -781,6 +781,10 @@ static class LocalHostingTests {
         var busyNow = HostBoard.BusyRegions(boardStatus);
         Require(busyNow.SetEquals(["barren", "sea"]), "busy regions: " + string.Join(",", busyNow));
         Require(HostBoard.BusyRegions("{\"ok\": false, \"refused\": \"x\"}").Count == 0 && HostBoard.BusyRegions("Traceback").Count == 0, "busy regions from a refusal");
+        Require(HostBoard.MaintenanceFinished("{\"ok\": true, \"regions\": {}, \"maintenance\": {\"last\": {\"finished\": 1796630644}}}") == 1796630644
+            && HostBoard.MaintenanceFinished("{\"ok\": true, \"maintenance\": {\"last\": {\"finished\": null}}}") == null
+            && HostBoard.MaintenanceFinished("{\"ok\": false, \"maintenance\": {\"last\": {\"finished\": 5}}}") == null
+            && HostBoard.MaintenanceFinished("Traceback") == null, "the last maintenance run's end from group status");
         const string handover = """
             {"ok":true,"regions":{"a":{"state":"awake","standby":{"port":1731}},"b":{"state":"awake","busy":false}}}
             """;

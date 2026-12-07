@@ -28,7 +28,9 @@ One run:
 4. warns occupied peers, then hands them over. Busy peers are retried; an admin's Cancel
    Planned Restart leaves that peer on its build. Asleep, cold and stopped peers install
    without waking. Oceans also wait for their configured coastal lands;
-5. removes the pin and records what each region did (<root>/.maintenance/state.json).
+5. removes the pin and records what each region did (<root>/.maintenance/state.json);
+6. whatever the outcome, starts Player Help and the chat translator (clearing a stop on
+   request); the launcher starts Civilizationbot when it sees the run finished.
 
 The gateway (the always-up world on the front door's port) never moves off its port and is never
 handed over (Val, 2026-11-21). Val (2026-11-30): it may update during maintenance hours, so once
@@ -61,6 +63,9 @@ POLL_SECONDS = 15
 # A scheduled run that finds the mainland busy at the maintenance time (an empty-world handover
 # or a save under way) waits this long for it to settle instead of giving up the whole day.
 MAINLAND_WAIT_SECONDS = 60 * 60
+# Empty-world updates are not started this long before the daily slot (one takes about ten
+# minutes), so the run finds the mainland idle and does the update itself.
+EMPTY_UPDATE_HOLD_MINUTES = 20
 # The handover's own countdown after the maintenance countdown: a short reminder only.
 WARNED_HANDOVER_SECONDS = 30
 # A handover that failed retryably (the mainland was saving or loading, so it could not
@@ -183,6 +188,28 @@ def due(group, now=None):
     return day
 
 
+def holds_empty_updates(this, group, now=None):
+    """Why a region must not start an empty-world update now, or None. Such an update is called
+    off when a player joins, and while it runs the mainland is not idle, so a run waits on it
+    (2026-12-07). From EMPTY_UPDATE_HOLD_MINUTES before today's slot until today's run starts,
+    and while a run is live, daily maintenance installs the update itself (Val, 2026-12-07:
+    maintenance goes ahead whoever joins)."""
+    settings = group.get('maintenance') or {}
+    if not settings.get('enabled') or not group.get('persistent', True):
+        return None
+    if running(this, group) or active_pin_record(group, now):
+        return 'daily maintenance is running'
+    now = time.time() if now is None else now
+    local, slot = slot_for(settings, now)
+    if scheduled_today(group, slot.strftime('%Y-%m-%d')):
+        return None
+    before = (slot - local).total_seconds()
+    late = settings.get('late_minutes', DEFAULT_LATE_MINUTES) * 60
+    if -late <= before <= EMPTY_UPDATE_HOLD_MINUTES * 60:
+        return 'daily maintenance starts at %s' % settings['time']
+    return None
+
+
 def next_run(group, now=None):
     """'YYYY-MM-DD HH:MM' of the next scheduled start, or None when it is off."""
     settings = group.get('maintenance') or {}
@@ -300,6 +327,28 @@ class Run:
                     os.remove(self.dir / name)
                 except OSError:
                     pass
+            self.start_services()
+
+    def start_services(self):
+        """Whatever the run's outcome, end with the group's services up (Val, 2026-12-07:
+        maintenance leaves everything running at 100%). Player Help and the chat translator
+        are started, clearing any stop on request; the launcher starts Civilizationbot when it
+        sees the run finished (services.bot)."""
+        services = {}
+        for name, key, starter in (('player_help', 'player_help', 'help_start'),
+                                   ('translator', 'chat_translator', 'translator_start')):
+            start = getattr(self.this, starter, None)
+            if not self.group.get(key) or start is None:
+                continue
+            try:
+                services[name] = start(self.group)
+            except Exception as error:  # one service failing to start never hides the run's result
+                services[name] = {'error': str(error)[:300]}
+        services['bot'] = 'the launcher starts it if it is stopped'
+        try:
+            self.save(services=services)
+        except OSError:
+            pass
 
     def may_wait(self):
         """Whether a mainland deferral is waited out: only a scheduled run (nobody is watching

@@ -285,6 +285,19 @@ public static class HostBoard {
         return busy;
     }
 
+    // When the group's last daily maintenance run finished (Unix seconds), or null. The launcher
+    // starts Civilizationbot after each run (Val, 2026-12-07: maintenance leaves everything running).
+    public static long? MaintenanceFinished(string statusOutput) {
+        if (LastObject(statusOutput) is not { } document) return null;
+        using (document) {
+            var json = document.RootElement;
+            return Bool(json, "ok") && json.TryGetProperty("maintenance", out var maintenance) && maintenance.ValueKind == JsonValueKind.Object
+                && maintenance.TryGetProperty("last", out var last) && last.ValueKind == JsonValueKind.Object
+                && last.TryGetProperty("finished", out var finished) && finished.ValueKind == JsonValueKind.Number
+                && finished.TryGetInt64(out var at) ? at : null;
+        }
+    }
+
     // Deploy's build step is deliberately separate from the later handover and service restart.
     // Ignore unrelated output: the child process also writes compiler and status lines.
     public static bool DeployBuilding(bool current, string line) =>
