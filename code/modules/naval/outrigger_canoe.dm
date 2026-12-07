@@ -216,9 +216,11 @@
 		if (T.reagents.maximum_volume > OUTRIGGER_MAX_TANK)
 			to_chat(user, SPAN_WARNING("That tank is too big for a canoe. She takes one of up to [OUTRIGGER_MAX_TANK] units."))
 			return TRUE
-		if (do_after(user, trade_time(user, OUTRIGGER_RIG_TIME, "mechanic"), src) && engine && !fueltank && !QDELETED(T))
-			user.drop_from_inventory(T)
-			T.forceMove(src)
+		if (canoe_refuse(user, "fit a fuel tank to"))
+			return TRUE
+		var/obj/structure/engine/internal/installed_engine = engine
+		var/mob/living/human/H = user
+		if (do_after(user, trade_time(user, OUTRIGGER_RIG_TIME, "mechanic"), src) && !QDELETED(src) && !QDELETED(installed_engine) && engine == installed_engine && !fueltank && !canoe_refuse(user, "fit a fuel tank to") && H.transfer_held_item_to(T, src))
 			fueltank = T
 			update_icon()
 			to_chat(user, SPAN_NOTICE("You stow \the [T] and couple it to the engine."))
