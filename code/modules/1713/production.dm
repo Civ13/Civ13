@@ -2198,16 +2198,16 @@
 /obj/structure/canner/attackby(var/obj/item/W as obj, var/mob/living/human/H as mob)
 	if (istype(W, /obj/item/weapon/can))
 		var/obj/item/weapon/can/C = W
-		if (C.stored.len)
+		if (C.open && C.stored.len && C.loc == H)
 			to_chat(H, "You start sealing \the [C]...")
 			icon_state = "canner_active"
-			if (do_after(H, 50, H.loc))
+			if (do_after(H, 50, src) && !QDELETED(src) && !QDELETED(C) && C.loc == H && C.open && C.stored.len)
 				to_chat(H, "You finish sealing \the [C].")
 				C.open = FALSE
 				C.sealed = TRUE
 				C.update_icon()
 				icon_state = "canner"
-			else
+			else if (!QDELETED(src))
 				icon_state = "canner"
 		return
 	if (is_tool(W, TOOL_WRENCH))
