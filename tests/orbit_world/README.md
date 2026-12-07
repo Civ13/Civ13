@@ -379,7 +379,11 @@ views at every heading (which the limb's sprite alone does not for 35x25),
 that the body is an underlay of the limb one sprite down, and that the edge
 images which carry vacuum past a plane's edge are one a side of every edge
 turf (three at a corner), black on the vacuum's plane with no mouse, made
-once, and cover every tile within 17 of the plane from the nearest edge turf.
+once, and cover every tile within 17 of the plane from the nearest edge turf;
+that each has a cell on the light-only plane beside it (which is black
+wherever nothing covers it) of the same reach, holding the daylight a
+lighting overlay has over unlit open ground with full alpha; and that the
+cells take another daylight at the next check and not before.
 It needs no client, so the screen itself (the vacuum mask and the plane
 masters) is not exercised.
 

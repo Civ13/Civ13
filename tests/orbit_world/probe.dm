@@ -1181,9 +1181,34 @@ var/global/orbit_failures = 0
 	orbit_check("a corner turf carries vacuum three ways, an edge turf one, an inner turf none", jointext(edge_counts, "|"), "3|3|1|1|0")
 	orbit_check("east of an edge turf: a tile wide, forty out; a corner: forty each way", "[orbit_sky_matrix_text(orbit_sky_edge_matrix(1, 0))]|[orbit_sky_matrix_text(orbit_sky_edge_matrix(-1, -1))]", "40,0,656,0,1,0|40,0,-656,0,40,-656")
 	var/list/edge_images = orbit_sky_edge_images(1)
-	var/image/edge_first = edge_images[1]
-	orbit_check("a plane's edge images: one a side of every edge turf, black on the vacuum's plane, no mouse, made once", "[edge_images.len]|[edge_first.plane == SPACE_PLANE ? 1 : 0]|[edge_first.mouse_opacity]|[edge_first.color]|[isturf(edge_first.loc) ? 1 : 0]|[orbit_sky_edge_images(1) == edge_images ? 1 : 0]|[isnull(orbit_sky_edge_images(0)) ? 1 : 0]", "[2 * (world.maxx + world.maxy) + 4]|1|0|#000000|1|1|1")
-	orbit_check("every tile past the plane within a grown view of an eye by the edge is covered from an edge turf nearer the eye", "[orbit_sky_edge_uncovered(edge_images, 17)]", "0")
+	var/list/edge_masks = list()
+	var/list/edge_lights = list()
+	for (var/image/edge_image in edge_images)
+		if (edge_image.plane == SPACE_PLANE)
+			edge_masks += edge_image
+		else if (edge_image.plane == LIGHTING_MASK_PLANE)
+			edge_lights += edge_image
+	var/image/edge_first = edge_masks[1]
+	orbit_check("a plane's edge images: one a side of every edge turf, black on the vacuum's plane, no mouse, made once", "[edge_masks.len]|[edge_first.mouse_opacity]|[edge_first.color]|[isturf(edge_first.loc) ? 1 : 0]|[orbit_sky_edge_images(1) == edge_images ? 1 : 0]|[isnull(orbit_sky_edge_images(0)) ? 1 : 0]", "[2 * (world.maxx + world.maxy) + 4]|0|#000000|1|1|1")
+	orbit_check("every tile past the plane within a grown view of an eye by the edge is covered from an edge turf nearer the eye", "[orbit_sky_edge_uncovered(edge_masks, 17)]", "0")
+	// The light-only plane makes black whatever no light cell covers (plane_master.dm), and past the edge there are
+	// none: the sky was drawn there and multiplied to black. So every edge image has a light cell beside it.
+	var/list/edge_light = orbit_sky_edge_light()
+	var/image/light_first = edge_lights[1]
+	var/list/light_colour = light_first.color
+	orbit_check("the light-only plane has a cell past every edge too: as many, as far, daylight with full alpha, nothing else on either plane", "[edge_lights.len]|[edge_masks.len + edge_lights.len == edge_images.len ? 1 : 0]|[orbit_sky_edge_uncovered(edge_lights, 17)]|[light_first.mouse_opacity]|[light_first.blend_mode == BLEND_OVERLAY ? 1 : 0]|[islist(light_colour) && light_colour.len == 20 ? light_colour[20] : "none"]|[jointext(light_colour, ",") == jointext(edge_light, ",") ? 1 : 0]", "[edge_masks.len]|1|0|0|1|1|1")
+	orbit_check("the cell is the one a lighting overlay draws over unlit open ground: no light of its own, daylight in the constant row", "[edge_light.len]|[edge_light[1] + edge_light[6] + edge_light[11] + edge_light[16]]|[max(edge_light[17], edge_light[18], edge_light[19]) <= (daylight_on_client() ? 0 : min(1, daylight_lum())) ? 1 : 0]|[edge_light[20]]", "20|0|1|1")
+	// Another daylight reaches the cells at the next check, and only then.
+	var/day_was = time_of_day
+	var/relit_same = orbit_sky_edge_relight()
+	time_of_day = day_was == "Night" ? "Midday" : "Night"
+	var/relit_changed = orbit_sky_edge_relight()
+	light_colour = light_first.color
+	var/list/night_light = orbit_sky_edge_light()
+	var/relit_right = jointext(light_colour, ",") == jointext(night_light, ",")
+	time_of_day = day_was
+	orbit_sky_edge_relight()
+	orbit_check("the cells keep their light until the daylight is another one, then all take it", "[relit_same]|[relit_changed == edge_lights.len || daylight_on_client() ? 1 : 0]|[relit_right ? 1 : 0]", "0|1|1")
 	var/datum/orbit_sky/sky = orbit_sky_step(null, null, H, "21x15", TRUE)
 	orbit_check("with no client nobody is given edge images", "[isnull(sky.edges) ? 1 : 0]", "1")
 	orbit_check("a rider gets a sky with a compass", sky ? "[sky.mode]|[sky.heading]|[sky.drift_heading]|[sky.compass_on ? 1 : 0]|[sky.sun.alpha]|[sky.drift.alpha]" : "none", "pod|30|90|1|255|255")

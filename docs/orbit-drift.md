@@ -158,17 +158,35 @@ player reads a craft's turn from the sky behind it.
   lighting treat it as they treated the space tile. A client without a sky
   sees the plain space tile as before. Anything drawn on a vacuum turf itself
   (a turf overlay) is hidden under the sky.
-- **Past the edge of a plane**: there are no turfs there, so no vacuum and
-  no mask, and the sky stopped at the plane's edge: near one the planet's
-  face was cut off under a thin rim, and with the map turned a black wedge
-  stood past the limb (seen in Dream Seeker, 2026-12-07). A client with a sky
-  therefore also holds one image a side on every edge turf of the plane its
-  eye is on (`orbit_sky_edge_images()`, made once a plane): black on
-  `SPACE_PLANE`, a tile wide and 40 tiles outward (a 40-tile square at a
-  corner), with no mouse. It is part of the mask, moves with its turf in the
-  same frame and turns with the map where the map turns. They are client
+- **Past the edge of a plane**: there are no turfs there, and near an edge
+  (or with the map turned, wherever an edge came into the picture) that part
+  of the pane was black: a strip along the side, a wedge past the limb (seen
+  in Dream Seeker, 2026-12-07). Two things made it black, and each alone is
+  enough. No vacuum is drawn there, so the sky's mask is empty. And no
+  lighting overlay is drawn there: the light-only plane
+  (`LIGHTING_MASK_PLANE`, `code/_onclick/hud/plane_master.dm`) turns every
+  pixel that nothing covers opaque black and multiplies the picture by it.
+  That rule keeps unseen turfs black; past the edge it blacked the sky out
+  whatever the mask held, which is why carrying only the vacuum outward (the
+  first try) changed nothing on the screen. A client with a sky therefore
+  holds two images a side on every edge turf of the plane its eye is on
+  (`orbit_sky_edge_images()`, made once a plane), each a tile wide and 40
+  tiles outward (a 40-tile square at a corner), with no mouse:
+  - black on `SPACE_PLANE`, which is part of the mask;
+  - on the light-only plane, the cell a lighting overlay draws over open
+    ground that no lamp reaches (`orbit_sky_edge_light()`): no light of its
+    own, the daylight in the constant row and full alpha, so the sky past the
+    edge is as bright as over the vacuum beside it and dark when that is.
+    The once-a-second check gives the cells a changed daylight
+    (`orbit_sky_edge_relight()`). There is none where lighting has no
+    light-only plane (`LIGHTING_COMPOSITION_V2` off, OpenDream).
+
+  Both move with their turf in the same frame and turn with the map where
+  the map turns (both planes are among the turned ones). They are client
   images: nothing is on the map, nothing is saved, and a client whose sky is
-  off sees the black that was there before.
+  off sees the black that was there before. A lamp by the edge does not
+  light the sky past it. Not yet seen in a client: that the pane past an
+  edge now shows the sky, square and turned.
 - **Size**: the 480 px sprites are enlarged in whole steps to cover the
   view's diagonal (`orbit_sky_scale()`: 2 for the 21x15 and 15x15 views), so
   no turn shows an edge. The limb's sprite ends 162 px under the limb's top,

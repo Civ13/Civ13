@@ -21,16 +21,27 @@
 // and floors cover it, and a client without a sky (the preference off, or a
 // screen that was cleared) sees the plain space tile as before.
 //
-// Past the edge of a plane there are no turfs, so no vacuum and no mask: the
-// sky stopped there, and near an edge (or with the map turned, anywhere an
-// edge came into the picture) part of the pane was black - the planet's face
-// cut off under a thin rim, a black wedge past the limb (seen in Dream
-// Seeker, 2026-12-07). So a client with a sky also holds an image on every
-// edge turf of its plane that carries the vacuum outward (orbit_sky_edge_images()):
-// black on SPACE_PLANE, so it is part of the mask, turns with the map where
-// the map turns, moves with its turf in the same frame, and is nothing but
-// the black that was there before for a client whose sky is off. They are
-// client images: nothing is put on the map and nothing is saved.
+// Past the edge of a plane there are no turfs, and near an edge (or with the
+// map turned, anywhere an edge came into the picture) that part of the pane
+// was black (seen in Dream Seeker, 2026-12-07). Two things made it so, and
+// each alone is enough:
+//
+// - no vacuum is drawn there, so the sky's mask is empty;
+// - no lighting overlay is drawn there either, and the light-only plane
+//   (LIGHTING_MASK_PLANE, plane_master.dm) makes every pixel nothing covers
+//   opaque black and multiplies the picture by it. That is what keeps unseen
+//   turfs black, and it is also what blacked the sky out past the edge
+//   whatever the mask held: the first try carried only the vacuum outward
+//   and the pane stayed black.
+//
+// So a client with a sky also holds images on every edge turf of its plane
+// that carry both outward (orbit_sky_edge_images()): black on SPACE_PLANE for
+// the mask, and on the light-only plane the cell a lighting overlay draws
+// over open ground no lamp reaches, so the sky past the edge has the daylight
+// of the vacuum beside it (orbit_sky_edge_relight() keeps it). Both turn with
+// the map where the map turns and move with their turf in the same frame. A
+// client whose sky is off gets neither and sees the black that was there
+// before. They are client images: nothing is put on the map and nothing is saved.
 //
 // The world below is the limb's sprite with its body carried on under it: the
 // limb sprite ends 162 px under the limb's top, which a wide view turned to its
@@ -223,8 +234,48 @@
 
 // "[z]:[world.maxx]x[world.maxy]" -> the images of that plane's edges. Made when a client first has a sky there.
 var/global/list/orbit_sky_edges = null
+// The light the edges' light cells were last given, as text (orbit_sky_edge_relight()).
+var/global/orbit_sky_edge_lit = null
 
-/// Returns the images that carry vacuum past the edges of plane z, for a client's images: black on SPACE_PLANE over each edge turf, where the mouse passes through to nothing.
+/// Returns the cell the light-only plane holds over open vacuum that no lamp reaches, as the colour matrix a lighting overlay has there (daylight in its constant row, or left to the plane master where the client adds daylight), or null where lighting has no light-only plane.
+/proc/orbit_sky_edge_light()
+	#ifdef OPENDREAM
+	return null
+	#else
+	#if LIGHTING_COMPOSITION_V2
+	var/lum = daylight_on_client() ? 0 : daylight_lum()
+	var/list/tint = sun_daylight_tint()
+	var/r = tint ? lum * tint[1] : lum
+	var/g = tint ? lum * tint[2] : lum
+	var/b = tint ? lum * tint[3] : lum
+	var/most = max(r, g, b)
+	if (most > 1)
+		r /= most
+		g /= most
+		b /= most
+	return list(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, r, g, b, 1)
+	#else
+	return null
+	#endif
+	#endif
+
+/// Returns one image that carries an edge turf's plane outward on the side (dx, dy): the vacuum's black on SPACE_PLANE, or with light (a colour matrix, orbit_sky_edge_light()) the cell of the light-only plane. The mouse passes through both.
+/proc/orbit_sky_edge_image(turf/T, dx, dy, list/light = null)
+	var/image/I = image('icons/effects/effects.dmi', T, "white")
+	if (light)
+		I.plane = LIGHTING_MASK_PLANE
+		I.layer = 13 // The lighting overlays' own.
+		I.blend_mode = BLEND_OVERLAY
+		I.color = light
+	else
+		I.plane = SPACE_PLANE
+		I.color = "#000000"
+	I.mouse_opacity = 0
+	I.appearance_flags = RESET_COLOR | RESET_ALPHA
+	I.transform = orbit_sky_edge_matrix(dx, dy)
+	return I
+
+/// Returns the images that carry plane z past its edges, for a client's images: over each edge turf the vacuum's black on SPACE_PLANE and, where lighting has a light-only plane, a cell of daylight on it.
 /proc/orbit_sky_edge_images(z)
 	if (!isnum(z) || z < 1 || z > world.maxz)
 		return null
@@ -235,18 +286,35 @@ var/global/list/orbit_sky_edges = null
 	if (out)
 		return out
 	out = list()
+	var/list/light = orbit_sky_edge_light()
 	var/list/turfs = block(locate(1, 1, z), locate(world.maxx, 1, z)) | block(locate(1, world.maxy, z), locate(world.maxx, world.maxy, z)) | block(locate(1, 1, z), locate(1, world.maxy, z)) | block(locate(world.maxx, 1, z), locate(world.maxx, world.maxy, z))
 	for (var/turf/T in turfs)
 		for (var/list/side in orbit_sky_edge_sides(T))
-			var/image/I = image('icons/effects/effects.dmi', T, "white")
-			I.plane = SPACE_PLANE
-			I.color = "#000000"
-			I.mouse_opacity = 0
-			I.appearance_flags = RESET_COLOR | RESET_ALPHA
-			I.transform = orbit_sky_edge_matrix(side[1], side[2])
-			out += I
+			out += orbit_sky_edge_image(T, side[1], side[2])
+			if (light)
+				out += orbit_sky_edge_image(T, side[1], side[2], light)
 	orbit_sky_edges[key] = out
+	if (light && isnull(orbit_sky_edge_lit))
+		orbit_sky_edge_lit = jointext(light, ",")
 	return out
+
+/// Gives every edge's light cells the daylight of now, when it is another one than they have. Returns how many images were given it.
+/proc/orbit_sky_edge_relight()
+	. = 0
+	if (!orbit_sky_edges)
+		return
+	var/list/light = orbit_sky_edge_light()
+	if (!light)
+		return
+	var/now = jointext(light, ",")
+	if (now == orbit_sky_edge_lit)
+		return
+	orbit_sky_edge_lit = now
+	for (var/key in orbit_sky_edges)
+		for (var/image/I in orbit_sky_edges[key])
+			if (I.plane == LIGHTING_MASK_PLANE)
+				I.color = light
+				.++
 
 /// Returns the tiles of border the client adds east and north of view for an icon of w by h pixels at screen_loc loc, as list(east, north). A border makes the map larger than the view, and a map stretched to fit is then drawn smaller and off the middle. The client counts whole tiles and the icon's own size: pixel offsets and transforms are left out (DM reference, "HUD / screen objects", "Outside the map").
 /proc/orbit_sky_spill(loc, w, h, view)
@@ -521,6 +589,7 @@ var/global/list/orbit_sky_edges = null
 	if (!orbit_world())
 		return
 	var/sunlit = orbit_sunlit()
+	orbit_sky_edge_relight()
 	for (var/client/C in clients)
 		C.orbit_sky_update(sunlit)
 
