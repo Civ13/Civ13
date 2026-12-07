@@ -155,6 +155,7 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 				var/obj/structure/loft/F = new(T)
 				if(dy == 2 && dx)
 					F.overlays += image('icons/obj/railing.dmi', "railing0", dir = SOUTH, layer = 9.6)
+					F.loft_ghost_show()
 	for(var/dx in -3 to 3)
 		for(var/dy in -2 to 1)
 			new /obj/effect/loft_shade(at(dx, dy))
