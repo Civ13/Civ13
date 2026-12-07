@@ -15,6 +15,9 @@
 		return
 	if (try_waterproof(I, user))
 		return
+	// Re-lacing worn lamellar is in armour_parts.dm.
+	if (try_relace(I, user))
+		return
 	if (istype(I, /obj/item/clothing/accessory))
 
 		if (!valid_accessory_slots || !valid_accessory_slots.len)

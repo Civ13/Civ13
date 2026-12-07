@@ -24,6 +24,8 @@ CONTROLS = {
                        '\tif (spec["lacing"])\n', '\tif (FALSE)\n', 'FAIL:'),
     'mail-no-tier': ('code/game/objects/structures/blacksmithing/armour_parts.dm',
                      '\t\tif (ARMOR_FAMILY_MAIL)\n\t\t\tkind = /obj/item/armor_part/rings\n', '', 'FAIL:'),
+    'relace-no-cap': ('code/game/objects/structures/blacksmithing/armour_parts.dm',
+                      '#define RELACE_CAP 0.75\n', '#define RELACE_CAP 1\n', 'FAIL:'),
     'parts-ignored': ('code/game/objects/crafting_quality.dm',
                       '\t\t\tqualities += record[2]\n', '', 'FAIL:'),
 }

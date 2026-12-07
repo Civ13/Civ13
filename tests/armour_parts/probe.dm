@@ -144,5 +144,21 @@
 	parts_check(bone.armor_value(HIT_CUT) == 48 && bone.armor_value("arrow") == 52, "bone armour is chitin-tier lamellar")
 	parts_check(pipe.armor_value(HIT_BLUNT) == 39 && pipe.armor_value(HIT_CUT) == 30, "hair-pipe armour is hide-tier padding")
 
-	text2file("PASS: lamellar laced from lames, mail riveted from rings, assembled designs", "armour_parts_result.txt")
+	// Re-lacing: one binding gives back part of a worn lamellar suit's condition, up to three quarters.
+	var/obj/item/clothing/suit/armor/samurai/worn = new(T)
+	worn.maxhealth = 100
+	worn.health = 20
+	var/obj/item/stack/sinew/lace = new(T)
+	lace.amount = 3
+	parts_check(worn.can_relace(lace), "worn samurai armour can be re-laced with sinew")
+	parts_check(worn.commit_relace(lace, null) == 30 && worn.health == 50 && lace.amount == 2, "one lacing gives back 30 condition for 1 sinew ([worn.health], left [lace.amount])")
+	worn.commit_relace(lace, null)
+	parts_check(worn.health == 75 && lace.amount == 1, "re-lacing stops at three quarters ([worn.health])")
+	parts_check(!worn.can_relace(lace) && !worn.commit_relace(lace, null) && lace.amount == 1, "re-lacing past three quarters is refused and costs nothing")
+	var/obj/item/clothing/suit/armor/gambeson/padded = new(T)
+	padded.maxhealth = 100
+	padded.health = 20
+	parts_check(!padded.can_relace(lace), "padded armour is not re-laced")
+
+	text2file("PASS: lamellar laced from lames, mail riveted from rings, assembled designs, re-lacing", "armour_parts_result.txt")
 	del(world)
