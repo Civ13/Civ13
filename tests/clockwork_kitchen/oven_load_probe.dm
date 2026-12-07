@@ -79,3 +79,34 @@ var/oven_load_probe_runtime_error = FALSE
 		O.attackby(P, H)
 	oven_load_probe_check(F.loc == O && !H.r_hand, "ordinary food still goes into the oven and clears the correct hand")
 	oven_load_probe_check(P.loc == site && P.on_stove && !H.l_hand, "an ordinary pot still goes on top and clears its hand")
+
+	turnspit_roast_probe_cases(H)
+
+/proc/turnspit_roast_probe_cases(mob/living/human/H)
+	var/turf/site = locate(6, 4, 1)
+	H.forceMove(locate(6, 3, 1))
+	var/obj/structure/oven/fireplace/fire = new(site)
+	var/obj/structure/turnspit/T = new(site)
+	T.turns_left = 6
+	fire.on = TRUE
+
+	fire.process()
+	oven_load_probe_check(T.turns_left == 6, "an empty cooking cycle does not spend a turn")
+
+	var/obj/item/weapon/reagent_containers/food/snacks/sliceable/flatdough/dough = new(get_turf(H))
+	H.put_in_active_hand(dough)
+	fire.attackby(dough, H)
+	oven_load_probe_check(dough.loc == fire, "the cook loads the dough normally")
+	fire.process()
+	oven_load_probe_check(T.turns_left == 6 && (locate(/obj/item/weapon/reagent_containers/food/snacks/flatbread) in site), "baking bread does not spend a turn")
+
+	var/obj/item/weapon/reagent_containers/food/snacks/meat/A = new(get_turf(H))
+	var/obj/item/weapon/reagent_containers/food/snacks/meat/B = new(get_turf(H))
+	H.put_in_active_hand(A)
+	fire.attackby(A, H)
+	H.put_in_active_hand(B)
+	fire.attackby(B, H)
+	var/before_roast = T.turns_left
+	fire.process()
+	oven_load_probe_check(T.turns_left == before_roast - 1, "one batch of roast food uses exactly one turn")
+	oven_load_probe_check(A.loc == site && B.loc == site && findtext(A.name, "spit-roasted") && findtext(B.name, "spit-roasted"), "both pieces in the batch are spit-roasted and delivered")
