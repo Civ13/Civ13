@@ -155,7 +155,7 @@
 // and the Harbour board abreast of 23.
 /proc/platform_cab_mfd_checks(obj/structure/trains/locomotive/E, mob/living/human/driver, mob/living/human/fireman, mob/living/human/guest, obj/structure/rails/split/switcher/SW)
 	var/list/pages = E.mfd_pages(driver)
-	platform_check("cab_mfd/pages_for_whoever_stands_in_the_cab", pages.len == 2 && pages[1] == "DRIVE" && pages[2] == "LINE" && E.mfd_usable(driver) && E.mfd_usable(fireman) && !E.mfd_usable(guest) && vehicle_mfd_open(driver, E) && !vehicle_mfd_of(driver, 1))
+	platform_check("cab_mfd/pages_for_whoever_stands_in_the_cab", pages.len == 3 && pages[1] == "DRIVE" && pages[2] == "LINE" && pages[3] == "STOP" && E.mfd_usable(driver) && E.mfd_usable(fireman) && !E.mfd_usable(guest) && vehicle_mfd_open(driver, E) && !vehicle_mfd_of(driver, 1))
 
 	// The line ahead, traced over the rails.
 	var/list/L = E.mfd_line(40)
@@ -211,3 +211,30 @@
 	E.driving = FALSE
 	E.rail_speed = 0
 	platform_check("cab_mfd/stopping_distance", isnum(stop) && stop > 0 && stop < 40)
+
+	// STOP: standing cars ahead come first, and nothing past them is offered.
+	var/obj/structure/trains/wagon = new(platform_turf(458, 24))
+	wagon.set_dir(NORTH)
+	var/list/S = E.mfd_stop()
+	var/list/targets = S["targets"]
+	var/list/lamps = S["lamps"]
+	var/list/slow_lamp = lamps.len ? lamps[1] : list("", FALSE)
+	var/cars_first = S["target"] == "cars" && S["tiles"] == 3 && targets.len == 2 && lamps.len == 2 && slow_lamp[1] == "SLOW" && slow_lamp[2] && S["coupler"] == "hand" && isnull(S["fault"])
+	var/list/board_target = targets.len >= 2 ? targets[2] : list()
+	var/board_id = board_target["id"]
+	var/list/past = E.mfd_stop("end")
+	qdel(wagon)
+	platform_check("cab_mfd/stop_up_to_standing_cars", cars_first && past["target"] == "cars")
+
+	// To a station board: three tiles short, and the brake marked when it is time.
+	S = E.mfd_stop(board_id)
+	lamps = S["lamps"]
+	var/list/at_board = lamps.len >= 2 ? lamps[2] : list("", TRUE)
+	var/short = istext(board_id) && findtext(board_id, "station:") == 1 && S["target"] == board_id && S["tiles"] == 3 && at_board[1] == "AT BOARD" && !at_board[2] && findtext(S["fault"], "3 tiles short") && !S["brake_now"]
+	E.driving = TRUE
+	E.rail_speed = 4
+	var/list/running = E.mfd_stop(board_id)
+	E.driving = FALSE
+	E.rail_speed = 0
+	var/list/end_too = E.mfd_stop("end")
+	platform_check("cab_mfd/stop_at_a_station_board", short && running["brake_now"] && running["speed"] == 144 && end_too["target"] == "end" && end_too["tiles"] == 5)

@@ -47,12 +47,18 @@ class VehicleMfdSources(unittest.TestCase):
         self.assertIn("byond://?src=", html)
         self.assertIn(';mfd=', html)
         self.assertIn(';p=', html)
-        for order in ('page', 'other', 'control', 'range'):
+        for order in ('page', 'other', 'control', 'range', 'target'):
             self.assertRegex(html, r"go\(\\*'%s\\*'" % order)
         for order in ('if ("page")', 'if ("other")'):
             self.assertIn(order, FRAME)
-        for order in ('if ("control")', 'if ("range")'):
+        for order in ('if ("control")', 'if ("range")', 'if ("target")'):
             self.assertIn(order, TRAIN)
+
+    def test_every_train_page_has_a_layout(self):
+        html = page_html()
+        pages = re.search(r'return list\(("[A-Z]+"(?:, "[A-Z]+")*)\)', TRAIN).group(1)
+        for page in re.findall(r'"([A-Z]+)"', pages):
+            self.assertIn("id='p_%s'" % page, html)
 
     def test_controls_go_through_the_menu(self):
         body = TRAIN[TRAIN.index('/obj/structure/trains/locomotive/mfd_order('):]
