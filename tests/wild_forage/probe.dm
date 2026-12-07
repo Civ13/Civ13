@@ -51,6 +51,7 @@ var/forage_runtime_error = FALSE
 		forage_floor_checks()
 		forage_grove_checks()
 		forage_grove_site_checks()
+		forage_wooded_grove_edge_checks()
 		forage_save_checks()
 	catch(var/exception/e)
 		forage_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -208,7 +209,9 @@ var/forage_runtime_error = FALSE
 /proc/forage_grove_site_trees(turf/C, r)
 	. = 0
 	for (var/obj/structure/wild/W in range(r, C))
-		if (tree_clearance_type(W.type))
+		var/dx = W.x - C.x
+		var/dy = W.y - C.y
+		if (tree_clearance_type(W.type) && dx * dx + dy * dy <= r * r)
 			.++
 
 /proc/forage_grove_site_checks()
@@ -221,7 +224,9 @@ var/forage_runtime_error = FALSE
 	forage_check(grown > 0 && inside >= target * 0.9 && inside <= target, "a fresh map grows the named grove ([inside] of [target])")
 	var/outside = 0
 	for (var/obj/structure/wild/W in world)
-		if (W.loc && get_dist(W, C) > 6)
+		var/dx = W.x - C.x
+		var/dy = W.y - C.y
+		if (W.loc && (W.z != C.z || dx * dx + dy * dy > 36))
 			outside++
 	forage_check(outside == 0, "the grove stays inside its site")
 	grove_sites_seed()
@@ -251,6 +256,27 @@ var/forage_runtime_error = FALSE
 	forage_check(groves && groves.len == 1 && groves[1][1] == 10 && groves[1][2] == 12 && groves[1][3] == 1 && groves[1][4] == 5, "an expedition land's grove is read from its land file")
 	forage_check(isnull(expedition_land_groves(list("biome" = "DESERT"))), "a land made without groves has none")
 	forage_probe_clear(1, 1, 60, 60)
+
+/proc/forage_wooded_grove_edge_checks()
+	var/turf/C = locate(30, 40, 1)
+	var/list/site = list(C.x, C.y, C.z, 2)
+	var/list/corners = list()
+	for (var/dx in list(-2, 2))
+		for (var/dy in list(-2, 2))
+			corners += new /obj/structure/wild/tree/live_tree(locate(C.x + dx, C.y + dy, C.z))
+	new /obj/structure/wild/tree/live_tree(C)
+	var/grown = 0
+	for (var/i in 1 to 40)
+		grown += grove_site_grow(site, 1)
+	var/target = grove_site_target(2)
+	forage_check(grown == target - 1 && forage_grove_site_trees(C, 2) == target, "outside corner trees do not fill the grove quota; the existing interior tree counts")
+	forage_check(!grove_site_grow(site, 1), "the filled circle takes no extra trees")
+	var/survivors = 0
+	for (var/obj/structure/wild/W in corners)
+		if (!QDELETED(W) && W.loc && abs(W.x - C.x) == 2 && abs(W.y - C.y) == 2)
+			survivors++
+	forage_check(survivors == 4, "the four existing trees outside the circle remain untouched")
+	forage_probe_clear(28, 38, 32, 42)
 
 /proc/forage_save_checks()
 	var/obj/structure/wild/forage/nettle/N = new(locate(50, 10, 1))
