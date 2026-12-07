@@ -212,7 +212,7 @@
 	layer = 1001
 	mouse_opacity = 0
 	maptext_width = 352
-	maptext_height = 16
+	maptext_height = 32 // two lines in the real client at this width
 	should_save = FALSE
 	maptext = "<span style='font-family:Verdana;font-size:8pt;text-align:center;color:#f2e6c8;-dm-text-outline:1px #1b140c'>On the loft: the room below can't see you. Take the stairs to go down</span>"
 
@@ -255,6 +255,8 @@
 /mob/living/human/var/tmp/loft_kept_together = FALSE
 /mob/living/human/var/tmp/loft_moved_at = 0
 /mob/living/human/var/tmp/loft_warned_at = 0
+// The stairs tile this person is coming onto, while the climb waits for them.
+/mob/living/human/var/tmp/turf/loft_stairs_watch = null
 /mob/living/human/var/tmp/obj/effect/loft_tread/loft_tread = null
 /mob/living/human/var/tmp/obj/screen/loft_label/loft_label = null
 // Saved so a loft item stays up there over a save.
@@ -262,7 +264,7 @@
 
 // A place on a loft is never saved: a restored person stands downstairs.
 /mob/living/human/persistence_runtime_var(key)
-	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_tread" || key == "loft_label" || ..()
+	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || ..()
 
 /// Returns the loft floor or wall on T, or null.
 /proc/loft_at(turf/T)
@@ -367,6 +369,12 @@
 	if (!(appearance_flags & KEEP_TOGETHER))
 		appearance_flags |= KEEP_TOGETHER
 		loft_kept_together = TRUE
+	// In the real client KEEP_TOGETHER alone still left the clothes under the
+	// boards: draw them again at the layer the person has up here.
+	for (var/image/I in overlays_standing)
+		if (I.layer < LOFT_FLOOR_LAYER)
+			regenerate_icons(FALSE)
+			break
 
 /// Puts this human's drawing back as it was before the loft.
 /mob/living/human/proc/loft_draw_apart()
@@ -536,20 +544,32 @@
 
 // Walking onto loft stairs the way they climb takes you up, just after the
 // step that brought you there finishes. Called from turf/Entered.
+//
+// A body gliding by pixels touches the stairs' tile (turf/Entered, once, at the
+// first overlap, from whichever side) some ticks before it stands on it, so the
+// climb waits for the body to come onto the tile and judges the way it came
+// then. A whole-tile step is on the tile at once.
 /// Climbs H up loft stairs on T when they walk onto them from OL the way they climb.
 /proc/loft_stairs_step_on(mob/living/human/H, turf/T, atom/OL)
-	if (H.loft_floor || !H.client || H.stat || H.lying || H.buckled || !isturf(OL) || OL.z != T.z || world.time < H.loft_moved_at + LOFT_REPEAT_DELAY)
+	if (H.loft_floor || H.loft_stairs_watch == T || !H.client || H.stat || H.lying || H.buckled || !isturf(OL) || OL.z != T.z)
 		return
 	var/obj/structure/loft_stairs/S = locate() in T
-	if (!S || !(get_dir(OL, T) & S.dir))
+	if (!S)
 		return
-	loft_climb_later(H, T, S)
+	loft_climb_later(H, T, S, OL)
 
-/// Climbs H up loft stairs S after the current step finishes.
-/proc/loft_climb_later(mob/living/human/H, turf/T, obj/structure/loft_stairs/S)
+/// Climbs H up loft stairs S once they stand on T, having come from the foot of the stairs.
+/proc/loft_climb_later(mob/living/human/H, turf/T, obj/structure/loft_stairs/S, turf/from)
 	set waitfor = FALSE
+	H.loft_stairs_watch = T
 	sleep(0)
-	if (H && H.loc == T && !QDELETED(S) && !H.loft_floor)
+	while (H && H.client && !QDELETED(S) && !H.loft_floor && H.loc != T && (T in H.locs))
+		from = H.loc
+		sleep(world.tick_lag)
+	if (!H)
+		return
+	H.loft_stairs_watch = null
+	if (H.loc == T && !QDELETED(S) && !H.loft_floor && isturf(from) && (get_dir(from, T) & S.dir) && world.time >= H.loft_moved_at + LOFT_REPEAT_DELAY)
 		H.loft_climb(S)
 
 // Things put down on a loft stay up there: hidden from the room below and
