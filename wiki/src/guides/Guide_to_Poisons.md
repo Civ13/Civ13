@@ -22,6 +22,7 @@ Poison plants grow wild in the same places as medicinal herbs, but they are rare
 | Foxglove: a tall spike of spotted pink bells | foxglove spike | Foxglove | temperate |
 | Death cap: pale greenish mushrooms with a cup at the base | death cap | Death cap poison, which strikes late | temperate, taiga |
 | Strychnos vine: a woody jungle vine with hard orange fruits | strychnos bark | Curare in water. Strychnine in spirits | jungle |
+| Castor oil plant: a tall shrub with big star-shaped leaves on reddish stems and spiny red seed pods | castor beans | Ricin. Preparing it also needs Apothecary | semi-arid, jungle |
 
 To make strychnine, soak strychnos bark in an open container that holds at least 10 units of spirits and no water. This needs Apothecary.
 
@@ -29,7 +30,7 @@ To make strychnine, soak strychnos bark in an open container that holds at least
 
 Picking a wild poison plant sometimes also gives a couple of its seeds (death caps give spores). Anyone can sow and harvest them. Only preparing the poison needs a verified account.
 
-- **Hemlock, wolfsbane, nightshade, foxglove and strychnos** grow like other field crops: sow the seeds in ploughed soil, keep them watered, and harvest them when ripe. They grow in the same lands as the wild plants, and not in winter outside the jungle. Strychnos climbs a stake and grows only in the jungle.
+- **Hemlock, wolfsbane, nightshade, foxglove, strychnos and the castor oil plant** grow like other field crops: sow the seeds in ploughed soil, keep them watered, and harvest them when ripe. They grow in the same lands as the wild plants, and not in winter outside the jungle. Strychnos climbs a stake and grows only in the jungle. The castor oil plant grows in semi-arid land, savanna, jungle and desert.
 - **Death caps** grow from spores like other mushrooms: indoors or underground, with no watering.
 - A harvest gives the same part you would pick from the wild plant (stems, roots, berries, death caps or bark), plus seeds to sow again.
 
@@ -88,6 +89,7 @@ Rat poison also works as mouse bait. See the [Guide to Mice](Guide_to_Mice.md).
 | Frog poison | Numbness and a failing heart. |
 | Arsenic | Slow vomiting and cramps. Tasteless. |
 | Death cap poison | Belly pain that eases and then returns. |
+| Ricin | Nothing for a couple of minutes, then fever, vomiting and deadly weakness. Almost tasteless. |
 
 ## Coating weapons
 
@@ -125,6 +127,7 @@ A doctor's handbook lists each poison's signs on a patient, such as rigid spasms
 | Death cap poison | **Milk thistle tea** binds it. |
 | Arsenic and mercury | Dimercaprol. |
 | Cyanide | Sodium thiosulfate. |
+| Ricin | No antidote. Give charcoal early and keep the patient alive with care while it passes. |
 | Curare | Keep the patient breathing with a bag valve mask or a ventilator until it wears off. |
 
 The [Treatments by Ailment](Guide_to_Treatments.md) table lists every remedy and when it becomes available.
