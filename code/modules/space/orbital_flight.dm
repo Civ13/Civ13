@@ -183,7 +183,9 @@
 	// deck against the outer hatch (orbit_docking.dm). When the berth was
 	// taken meanwhile it flies a capsule of its own as below.
 	var/obj/structure/docking_port/port = orbit_docking_port_by_id(P["port"])
-	if (port && port.berth_free())
+	// A station turned badly off its facing turns the capsule away (orbit_attitude.dm).
+	var/turned_away = port && orbit_attitude_docking_refusal(port.owner())
+	if (port && port.berth_free() && !turned_away)
 		var/turf/B = port.berth_turf()
 		var/obj/structure/landed_lander/capsule/D = new(B)
 		D.lander_id = P["lander"]
@@ -193,9 +195,10 @@
 			D.recovery = P["capsule"]
 		D.deploy()
 		log_game("Orbital flight: capsule [D.lander_id] docked at port [port.port_id] of [port.owner()] ([B.x],[B.y],[B.z]).")
+		orbit_attitude_knock(port.owner(), ORBIT_KNOCK_DOCK, "a capsule docking")
 		return B
 	if (istext(P["port"]))
-		log_game("Orbital flight: capsule [P["lander"]] found port [P["port"]] gone or taken and flew to open orbit.")
+		log_game("Orbital flight: capsule [P["lander"]] found port [P["port"]] [turned_away ? "on a station turned off its facing" : "gone or taken"] and flew to open orbit.")
 	var/owner = "capsule:[P["lander"]]"
 	var/plane = orbit_claim_plane(owner)
 	var/turf/T = plane ? orbit_capsule_site(plane) : null

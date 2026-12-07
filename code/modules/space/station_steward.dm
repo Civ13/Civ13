@@ -24,6 +24,10 @@
 // Module pods (orbit_pods.dm) near the station can be steered on their RCS
 // thrusters from the console, with the pod's own party and propellant checks.
 //
+// The station's attitude (orbit_attitude.dm) is read by voice ("steward,
+// attitude") and warned about when it goes badly off; its attitude hold is
+// switched only with a button at the console.
+//
 // Nothing here is saved beyond the hub's own settings: what it last warned
 // about is runtime only, so a reload announces any problem still standing.
 // ============================================================
@@ -71,7 +75,7 @@
 	return TRUE
 
 /obj/structure/smart_hub/steward/help_text()
-	return "Say \"[hub_name]\" then: air status, modules, life support, how long on batteries, seal module 2, seal all, docking status, altitude, plus every smart hub command. Hatches open, ports dock, pods steer and thrusters fire only at this console."
+	return "Say \"[hub_name]\" then: air status, modules, life support, how long on batteries, seal module 2, seal all, docking status, altitude, attitude, plus every smart hub command. Hatches open, ports dock, pods steer and thrusters fire only at this console."
 
 /obj/structure/smart_hub/steward/station_step()
 	check_count++
@@ -212,6 +216,10 @@
 	var/list/power = battery_state()
 	if (power && power["discharging"] && power["minutes"] < STEWARD_BATTERY_WARN_MINUTES)
 		.["power"] = "the batteries have about [round(power["minutes"])] minutes left"
+	// Turned off its facing (orbit_attitude.dm).
+	var/party = orbit_station_party(z)
+	if (party && orbit_attitude_bad(party))
+		.["attitude"] = "the station is [round(abs(orbit_attitude_error(party)))] degrees off its facing[orbit_attitude_hold(party) ? "" : " with the attitude hold off"]"
 
 // One check: announce what is new, and say when everything is safe again.
 /// Checks the station for problems and announces any new ones. Does nothing when not operational.
@@ -270,8 +278,10 @@
 		return null
 	var/first = kept[1]
 	var/switching = ("on" in kept) || ("off" in kept)
-	if (first in list("dock", "undock", "reboost", "boost", "burn", "fire", "bar", "unbar", "ferry", "launch", "steer", "rcs", "thrust"))
-		return "Docking, pods and thrusters need a button press at the steward console."
+	if (first in list("dock", "undock", "reboost", "boost", "burn", "fire", "bar", "unbar", "ferry", "launch", "steer", "rcs", "thrust", "hold"))
+		return "Docking, pods, thrusters and the attitude hold need a button press at the steward console."
+	if (("hold" in kept) && (("attitude" in kept) || switching))
+		return "The attitude hold is switched only at the steward console."
 	if (first in list("open", "unseal"))
 		return "Hatches open by hand or at the steward console."
 	if (first == "seal" || (first == "close" && (("hatches" in kept) || ("hatch" in kept) || ("module" in kept))))
@@ -300,6 +310,10 @@
 		if (level < SMART_RESIDENT)
 			return "Only the crew can hear the docking readings."
 		return docking_report()
+	if (("attitude" in kept) || ("facing" in kept) || ("spin" in kept) || ("spinning" in kept))
+		if (level < SMART_RESIDENT)
+			return "Only the crew can hear the attitude readings."
+		return orbit_attitude_report(orbit_station_party(z))
 	if (("altitude" in kept) || ("orbit" in kept) || ("height" in kept))
 		return altitude_report()
 	return null
@@ -444,7 +458,7 @@
 	var/level = access_level(H)
 	var/list/choices = list("Air report")
 	if (level >= SMART_RESIDENT)
-		choices += list("Open a module's hatches", "Seal a module", "Docking ports", "Fire a reboost thruster", "Steer a module pod")
+		choices += list("Open a module's hatches", "Seal a module", "Docking ports", "Fire a reboost thruster", "Steer a module pod", "Attitude hold")
 	choices += list("Hub settings", "Cancel")
 	var/choice = WWinput(H, "Station steward \"[hub_name]\". [operational() ? air_report() : "It has no power."]", name, "Cancel", choices)
 	if (!steward_user_ok(H))
@@ -471,6 +485,8 @@
 			reboost_console(H)
 		if ("Steer a module pod")
 			pod_console(H)
+		if ("Attitude hold")
+			attitude_console(H)
 
 /// Returns TRUE when H can use the steward, being conscious, adjacent and, if crew, a resident.
 /obj/structure/smart_hub/steward/proc/steward_user_ok(mob/living/human/H, crew = FALSE)
@@ -579,6 +595,25 @@
 	if (!QDELETED(P) && P.under_way())
 		log_game("Station steward: [key_name(H)] steered a [P.kind] pod from [P.x],[P.y],[P.z].")
 		announce("Pod burn under way. Keep clear of the [P.kind] pod.")
+
+/// Shows H the station's attitude and lets them switch its attitude hold.
+/obj/structure/smart_hub/steward/proc/attitude_console(mob/living/human/H)
+	var/party = orbit_station_party(z)
+	if (!party)
+		to_chat(H, "This station is not in orbit.")
+		return
+	if (!party_train_may_board(H, party))
+		to_chat(H, SPAN_WARNING("The attitude hold answers only to [party_train_party_name(party)]."))
+		return
+	var/on = orbit_attitude_hold(party)
+	var/choice = WWinput(H, orbit_attitude_report(party), name, "Cancel", list(on ? "Switch the hold off" : "Switch the hold on", "Cancel"))
+	if (choice == "Cancel" || !steward_user_ok(H, TRUE) || !party_train_may_board(H, party))
+		return
+	if (WWinput(H, "[on ? "Switch the attitude hold off? The station will keep turning after every knock." : "Switch the attitude hold on? RCS jets burn propellant and gyroscopes draw power to hold it."]", name, "Cancel", list("Confirm", "Cancel")) != "Confirm" || !steward_user_ok(H, TRUE))
+		return
+	orbit_set_attitude_hold(party, !on)
+	log_game("Station steward: [key_name(H)] switched the attitude hold of [party] [on ? "off" : "on"].")
+	announce("Attitude hold [on ? "off" : "on"].")
 
 /// Lets H choose a nearby reboost thruster and fire it.
 /obj/structure/smart_hub/steward/proc/reboost_console(mob/living/human/H)

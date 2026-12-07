@@ -284,6 +284,9 @@ var/global/list/orbit_docking_ports = list()
 		. += "A capsule is docked at its berth."
 	else if (berth_free())
 		. += "Its berth is free for a rocket."
+	var/turned = orbit_attitude_docking_refusal(owner()) // orbit_attitude.dm
+	if (turned)
+		. += turned
 	else
 		. += "Something blocks its berth."
 	if (barred_inside)
@@ -340,6 +343,9 @@ var/global/list/orbit_docking_ports = list()
 			break
 		var/owner = P.owner()
 		if (!owner || !orbit_docking_valid_id(P.port_id) || !P.berth_free())
+			continue
+		// A station turned badly off its facing takes no ships (orbit_attitude.dm).
+		if (orbit_attitude_bad(owner))
 			continue
 		var/list/guest_list = list()
 		if (P.welcome == "guests")
