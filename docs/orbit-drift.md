@@ -183,7 +183,7 @@ pointer. No player has it. The debug verb "Orbit Map Turn (prototype)"
 nothing is saved and there is no preference.
 
 - **What turns**: clamped to a pod, the pod is drawn upright and the rest of
-  the map turned against its heading about the middle of the view
+  the map turned against its heading about the pod
   (`orbit_map_turn_angle()`). Aboard a station the map already is the
   station, so only the sky turns. The verb's test heading stands in for a
   pod's heading anywhere on the orbit world (`orbit_sky_reference()` reads
@@ -194,25 +194,71 @@ nothing is saved and there is no preference.
   would turn the stars twice - and the limb (the world below) turns with the
   stars.
   The vacuum mask on `SPACE_PLANE` is turned, so the sky is cut to the vacuum
-  as it is drawn.
+  as it is drawn. The sky is laid out for the view the player sees
+  (`client.shown_view()`), so it does not change size when the view grows.
 - **How it is drawn**: one matrix on the plane master of every world plane
   (`orbit_map_turn_planes()`): the HUD's own masters where it has them, the
   sky's `space_mask`, and `/obj/screen/orbit_sky/map_plane` masters made for
-  planes that have none. Not turned: the HUD, the black backdrop, the sky's
-  plane and hidden mask masters (`*` targets). It updates with the sky, once
-  a second, and animates the same way. While the root tree compositor holds
-  the game plane (trees in view) the map stays square.
+  planes that have none. Not turned: the HUD (nothing at or over
+  `HUD_PLANE`, which is where the compass is), the black backdrop, the sky's
+  plane and hidden mask masters (`*` targets). While the root tree
+  compositor holds the game plane (trees in view), or the HUD is being
+  edited, the map stays square.
+- **When it turns**: a pod's heading is drawn a whole degree at a time with
+  no animation (`orbit_heading_drawn()` sets the sprite's transform), so the
+  map must not animate either or the pod looks tilted until the map catches
+  up. The pod calls `orbit_map_turn_follow()` each time its heading or its
+  drift offset is drawn, and the rider's map and sky are set at once, in the
+  same tick. Only clamping on, letting go and the test heading turn over
+  time, as the sky does. Every other client's sky still follows once a
+  second.
+- **About the pod**: the matrix is `orbit_map_turn_matrix(angle, pivot)`: the
+  pod's drawn place is brought to the middle of the view and the map turned
+  about it. Where the client draws the pod is the open question (see below),
+  so the verb has four readings, "Turn about": `tile` (default: the camera
+  stands on the middle of the rider's tile, so the pod is its drift offset
+  `step_x`/`step_y` from the middle), `eye` (the camera follows the rider's
+  offset inside each plane, as the BYOND reference says of `client.eye`, so
+  the pod is in the middle already), `scroll` (the camera follows the
+  offset, but scrolls the planes after their masters have turned them) and
+  `middle` (no pod: the middle of the view). The shift fades in over the
+  first 15 degrees (`orbit_map_turn_blend()`), so a square map is never
+  shifted off its tiles.
+- **The corners**: a turned picture needs tiles past the view's rectangle.
+  While the map is turned `client.view` is grown to a square of the view's
+  diagonal plus a tile, each side as odd or even as the view's
+  (`orbit_map_turn_view()`: 21x15 becomes 27x27, 15x15 becomes 23x23), and
+  dropped back once the map is square. A view wider than 35 tiles is not
+  grown. Three things keep the picture and the HUD where they were:
+  - the map control's zoom is fixed, once, at the zoom it had stretched to
+    (`winget` of `view-size`, `winset` of `zoom`): a map larger than the
+    control is then cut off at the control's edges with its middle in the
+    middle, and not shrunk to fit. A player who already uses a fixed icon
+    size is left alone. The zoom is fixed again when the pane changes size
+    and given back when the prototype is switched off;
+  - `client.view_shown` holds the view the player still sees, and the HUD
+    layout, storage windows, Fit Viewport and the sky lay themselves out for
+    `client.shown_view()`;
+  - every screen object whose `screen_loc` names an edge of the view
+    (`WEST`, `EAST`, `SOUTH`, `NORTH`) is moved in by the tiles added on that
+    side (`orbit_map_turn_loc_shift()`, written as `WEST+0:104`), by a sweep
+    that runs when the HUD is laid out and every 0.2 s while the view is
+    grown, and is put back when it drops. `CENTER` stays the middle, and
+    plain tile numbers are left alone: they come from the pointer, which
+    already counts in the grown view.
 - **Clicks**: the server cannot see the picture, and whether Dream Seeker
   allows for a plane master's transform when it picks what is under the
   pointer is not known here. Every click on the map is therefore checked from
   its `screen-loc` against both readings: the tile there in the turned
-  picture (`seen`, the point turned back about the middle of the view) and
-  the tile there in a square one (`flat`). The verdict is `client` (the
+  picture (`seen`, the point turned back about the pod) and
+  the tile there in a square one (`flat`). The pointer counts pixels in the
+  whole grown view, so the same sums hold in it. The verdict is `client` (the
   client followed the turned picture), `flat` (it read a square one), `same`
   or `neither`. Modes: `auto` sends a `flat` click to the top thing on the
   seen tile and leaves the rest alone; `client` never touches a click;
-  `server` always remaps. A click in a corner the turned picture leaves empty
-  goes to nothing. `icon-x`/`icon-y` of a moved click are the spot inside the
+  `server` always remaps. A click in a corner that an ungrown view leaves
+  empty goes to nothing. `icon-x`/`icon-y` of a moved click are the spot
+  inside the
   seen tile. The same check runs for a mouse press and both ends of a drag.
   The verb says in chat what each click did and keeps counts. The hover label
   is left as the client reports it, so it names what the client itself takes
@@ -223,10 +269,34 @@ nothing is saved and there is no preference.
   that overlap a neighbouring tile are missed there, and things seen through
   open space on a lower deck are not reached. If the client reads a square
   picture, tiles can be made right but objects only roughly.
-- **Known to break while turned**: the corners of the view are empty (only
-  the view's rectangle is sent); movement keys still move by map directions;
-  chat bubbles and other map text turn with the map; code that reads the
-  pointer's raw screen position itself (football aim) is not remapped; a click made part way through a camera glide can be a tile out.
+- **Not checked in a real client** (no Dream Seeker where this was written;
+  the probe has no client):
+  - that a map larger than its control at a fixed zoom is cut off evenly
+    with the middle in the middle, and that the zoom read back matches the
+    stretched one to the pixel (display scaling may differ). If not, the
+    picture changes size or slides when the map starts to turn;
+  - that the view, the moved HUD and the zoom reach the client together. A
+    frame of HUD in the wrong place may show when the view grows or drops;
+  - which "Turn about" reading holds the pod in the middle;
+  - that the pointer's `screen-loc` counts from the corner of the grown view
+    when part of it is cut off;
+  - why the first recording showed the compass inside the turned picture.
+    It is on `HUD_PLANE`, which has never been turned, so nothing here
+    explains it.
+- **Known to break while turned**: movement keys still move by map
+  directions; chat bubbles and other map text turn with the map, and so
+  does the rider, who is not turned upright with the pod; screen effects
+  drawn on world planes (weather fog, lightning) turn with the map; code that
+  reads the pointer's raw screen position itself (football aim) is not
+  remapped; a click made part way through a camera glide can be a tile out.
+  In the grown view: HUD placed by tile number without the layout (vehicle
+  dials, the bottom hover line) is not moved in and is cut off; a look into
+  the distance or a scope sets its own view, which is grown from on the next
+  sweep, and its camera shift is not allowed for in the corners; the Icons
+  menu stretch setting flashes the picture small before the zoom is fixed
+  again; a client that disconnects while the prototype is on keeps the fixed
+  zoom in its saved skin (Icons > Stretch to fit puts it back). The view
+  takes 2.3 times the tiles (729 for 315) while turned.
 - Probe: `orbit_map_turn_checks()` in `tests/orbit_world/probe.dm`.
 
 ## Plan
@@ -239,4 +309,6 @@ nothing is saved and there is no preference.
 5. The sky turns around the crew aboard a turned craft, with a heading
    compass (the map itself stays square).
 6. Prototype: turning nearby objects around the crew as well ("Map turn"
-   above: built, off, waiting for a look in a real client).
+   above: built, off; a first look in a real client found empty corners, a
+   pod off the middle and a late turn, which are answered above and wait
+   for a second look).

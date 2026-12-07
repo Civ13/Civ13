@@ -2657,9 +2657,13 @@ var/global/orbit_failures = 0
 	orbit_check("her plan drawn at the console matches", drawn ? jointext(orbit_plan_relative(drawn), " ") : survey, jointext(orbit_plan_relative(big), " "))
 	orbit_check("later members board at her hatch", party_train_arrival_turf(list("party" = party, "from" = "gaia", "station_plan" = big.to_code())) == at ? 1 : 0, 1)
 
-/proc/orbit_map_turn_tile_text(sx, sy, view, heading, cam_x = 0, cam_y = 0)
-	var/list/at = orbit_map_turn_tile(sx, sy, view, orbit_map_turn_angle(list("mode" = "pod", "heading" = heading)), cam_x, cam_y)
+/proc/orbit_map_turn_tile_text(sx, sy, view, heading, cam_x = 0, cam_y = 0, pivot_x = 0, pivot_y = 0)
+	var/list/at = orbit_map_turn_tile(sx, sy, view, orbit_map_turn_angle(list("mode" = "pod", "heading" = heading)), cam_x, cam_y, pivot_x, pivot_y)
 	return "[at[1]],[at[2]],[at[3]],[at[4]]"
+
+// Where matrix M draws the point (x, y) pixels from the middle of the view, to a tenth of a pixel.
+/proc/orbit_map_turn_drawn_text(matrix/M, x, y)
+	return "[round(M.a * x + M.b * y + M.c, 0.1)],[round(M.d * x + M.e * y + M.f, 0.1)]"
 
 /proc/orbit_map_turn_found_text(list/found)
 	var/turf/seen = found["seen"]
@@ -2667,18 +2671,20 @@ var/global/orbit_failures = 0
 	var/atom/target = found["target"]
 	return "[found["verdict"]]|[seen ? "[seen.x],[seen.y]" : "none"]|[flat ? "[flat.x],[flat.y]" : "none"]|[target ? "[target.type]@[target.x],[target.y]" : "none"]|[found["moved"] ? 1 : 0]"
 
-// Tiles whose middle, drawn turned for heading in a 21x15 view, is not found again from the screen pixel it lands on.
-/proc/orbit_map_turn_round_trip(heading)
+// Tiles whose middle, drawn turned for heading in view (21x15 unless given) by the map's own matrix about a pod (pivot_x, pivot_y) pixels from the middle, is not found again from the screen pixel it lands on.
+/proc/orbit_map_turn_round_trip(heading, view = "21x15", pivot_x = 0, pivot_y = 0)
 	var/angle = orbit_map_turn_angle(list("mode" = "pod", "heading" = heading))
+	var/list/V = getviewsize(view)
+	var/matrix/M = orbit_map_turn_matrix(angle, pivot_x, pivot_y)
+	var/reach = round(min(V[1], V[2]) / 2)
 	var/missed = 0
-	for (var/dx in -7 to 7)
-		for (var/dy in -7 to 7)
-			// A map point is drawn turned clockwise by angle about the middle of the view.
+	for (var/dx in -reach to reach)
+		for (var/dy in -reach to reach)
 			var/x = dx * 32
 			var/y = dy * 32
-			var/sx = round(x * cos(angle) + y * sin(angle) + 336.5, 1)
-			var/sy = round(-x * sin(angle) + y * cos(angle) + 240.5, 1)
-			var/list/at = orbit_map_turn_tile(sx, sy, "21x15", angle)
+			var/sx = round(M.a * x + M.b * y + M.c + V[1] * 16 + 0.5, 1)
+			var/sy = round(M.d * x + M.e * y + M.f + V[2] * 16 + 0.5, 1)
+			var/list/at = orbit_map_turn_tile(sx, sy, view, angle, 0, 0, pivot_x, pivot_y)
 			if (at[1] != dx || at[2] != dy)
 				missed++
 	return missed
@@ -2711,6 +2717,40 @@ var/global/orbit_failures = 0
 	orbit_check("the sent tiles end at the view's edge", "[orbit_map_turn_sent(10, 7, "21x15") ? 1 : 0]|[orbit_map_turn_sent(-10, -7, "21x15") ? 1 : 0]|[orbit_map_turn_sent(11, 0, "21x15") ? 1 : 0]|[orbit_map_turn_sent(0, -8, "21x15") ? 1 : 0]|[orbit_map_turn_sent(3, 3, 3) ? 1 : 0]|[orbit_map_turn_sent(4, 0, 3) ? 1 : 0]", "1|1|0|0|1|0")
 	orbit_check("a shifted camera shifts the tile", orbit_map_turn_tile_text(336, 240, "21x15", 0, 32, -32), "1,-1,16,16")
 
+	// The grown view: a square that covers the view's diagonal at any turn, the same number of tiles added on both sides.
+	orbit_check("the view grows to a square of its diagonal", "[orbit_map_turn_view("21x15")]|[orbit_map_turn_view("15x15")]|[orbit_map_turn_view(7)]|[orbit_map_turn_view("20x15")]", "27x27|23x23|23x23|26x27")
+	orbit_check("a view that is already wide is not grown", "[isnull(orbit_map_turn_view("31x25")) ? 1 : 0]|[isnull(orbit_map_turn_view("25x19")) ? 1 : 0]", "1|0")
+	orbit_check("a view is known again however it is written", "[orbit_map_turn_same_view(7, "15x15") ? 1 : 0]|[orbit_map_turn_same_view("27x27", 13) ? 1 : 0]|[orbit_map_turn_same_view("21x15", "27x27") ? 1 : 0]|[orbit_map_turn_same_view("21x15", null) ? 1 : 0]", "1|1|0|0")
+	var/list/pad = orbit_map_turn_pad("21x15", "27x27")
+	orbit_check("three tiles are added left and right, six below and above", "[pad[1]]|[pad[2]]", "96|192")
+	orbit_check("grown: the middle of the screen is still the eye's tile", "[orbit_map_turn_tile_text(432, 432, "27x27", 0)]|[orbit_map_turn_tile_text(432, 496, "27x27", 90)]", "0,0,16,16|2,0,16,17")
+	// The corner of the part the player sees (21x15 in the middle of 27x27) at heading 45: empty before, a sent tile now.
+	var/list/grown_corner = orbit_map_turn_tile(96 + 672, 192 + 480, "27x27", -45)
+	orbit_check("grown: the corner of what the player sees is a sent tile", "[grown_corner[1]],[grown_corner[2]]|[orbit_map_turn_sent(grown_corner[1], grown_corner[2], "27x27") ? 1 : 0]|[orbit_map_turn_sent(grown_corner[1], grown_corner[2], "21x15") ? 1 : 0]", "13,-2|1|0")
+	var/uncovered = 0
+	for (var/turn in 0 to 359 step 3)
+		for (var/list/point in list(list(97, 193), list(768, 193), list(97, 672), list(768, 672), list(432, 193), list(97, 432)))
+			// A pod half a tile off its tile, which is as far as a drift offset goes.
+			var/list/there = orbit_map_turn_tile(point[1], point[2], "27x27", turn, 0, 0, 15, -16)
+			if (!orbit_map_turn_sent(there[1], there[2], "27x27"))
+				uncovered++
+	orbit_check("grown: every edge of what the player sees is covered at every turn", uncovered, 0)
+	orbit_check("grown: every tile is found again from where it is drawn", "[orbit_map_turn_round_trip(0, "27x27")]|[orbit_map_turn_round_trip(45, "27x27")]|[orbit_map_turn_round_trip(200, "27x27")]|[orbit_map_turn_round_trip(-30, "23x23")]", "0|0|0|0")
+	orbit_check("the map control's zoom is read from the size the map is drawn at", "[orbit_map_turn_zoom("21x15", "1400x960", "1344x960")]|[orbit_map_turn_zoom("21x15", "1000x960", null)]|[orbit_map_turn_zoom("21x15", "1344x960", "1500x960")]|[orbit_map_turn_zoom("21x15", null, null)]", "2|[1000 / 672]|2|0")
+
+	// The HUD in a grown view: what names an edge moves in by the tiles added there, the rest stays.
+	orbit_check("an edge word moves in from its edge", "[orbit_map_turn_loc_shift("WEST+1:8,SOUTH", 96, 192)]|[orbit_map_turn_loc_shift("EAST-1:28,NORTH-1:-6", 96, 192)]|[orbit_map_turn_loc_shift("WEST:104,SOUTH:5", 96, 192)]", "WEST+0:136,SOUTH+0:192|EAST+0:-100,NORTH+0:-230|WEST+0:200,SOUTH+0:197")
+	orbit_check("a strip from edge to edge covers what the player sees", orbit_map_turn_loc_shift("WEST,SOUTH to EAST,NORTH", 96, 192), "WEST+0:96,SOUTH+0:192 to EAST+0:-96,NORTH+0:-192")
+	orbit_check("the middle, tile numbers and other maps are left alone", "[orbit_map_turn_loc_shift("CENTER", 96, 192)]|[orbit_map_turn_loc_shift("CENTER-7,CENTER-7", 96, 192)]|[orbit_map_turn_loc_shift("7:5,2:4", 96, 192)]|[orbit_map_turn_loc_shift("map2:1,1", 96, 192)]|[orbit_map_turn_loc_shift("NORTHWEST", 96, 192)]|[orbit_map_turn_loc_shift("WEST+1,SOUTH", 0, 0)]", "CENTER|CENTER-7,CENTER-7|7:5,2:4|map2:1,1|NORTHWEST|WEST+1,SOUTH")
+	var/obj/screen/orbit_compass/dial = new()
+	orbit_check("the compass is HUD: never on a turned plane, and moved in under the top of what the player sees", "[dial.plane == HUD_PLANE ? 1 : 0]|[(dial.plane in orbit_map_turn_planes()) ? 1 : 0]|[orbit_map_turn_loc_shift(dial.screen_loc, 96, 192)]", "1|0|CENTER:-16,NORTH+0:-230")
+
+	// The pod the map turns about.
+	orbit_check("the turn brings the pod's drawn place to the middle", "[orbit_map_turn_drawn_text(orbit_map_turn_matrix(-90, 10, -6), 10, -6)]|[orbit_map_turn_drawn_text(orbit_map_turn_matrix(-90, 10, -6), 10, 26)]|[orbit_map_turn_drawn_text(orbit_map_turn_matrix(40, 10, -6, 3, 4), 10, -6)]", "0,0|-32,0|3,4")
+	orbit_check("a square map is not shifted, a turned one wholly", "[orbit_map_turn_blend(0)]|[orbit_map_turn_blend(-6)]|[orbit_map_turn_blend(15)]|[orbit_map_turn_blend(170)]", "0|0.4|1|1")
+	orbit_check("the middle of the screen is the pod", "[orbit_map_turn_tile_text(336, 240, "21x15", 90, 0, 0, 10, -6)]|[orbit_map_turn_tile_text(336, 240, "21x15", 0, 0, 0, 32, 0)]", "0,0,26,11|1,0,16,16")
+	orbit_check("about a pod off its tile every tile is still found again", "[orbit_map_turn_round_trip(60, "21x15", 15, -16)]|[orbit_map_turn_round_trip(200, "27x27", -16, 9)]", "0|0")
+
 	// Which picture a click was resolved on, and where it is sent.
 	var/mob/living/human/eva_tester/H = new(locate(14, 14, 1))
 	var/turf/eye = get_turf(H)
@@ -2731,9 +2771,20 @@ var/global/orbit_failures = 0
 	var/obj/structure/orbit_pod/P = new(locate(18, 13, 1))
 	orbit_check("a pod's hull over the tile is picked", "[orbit_map_turn_pick(H, seen) == P ? 1 : 0]", "1")
 	orbit_check("a pod reported from its far side still counts as the turned picture", orbit_map_turn_verdict(P, seen, flat), "client")
+	P.step_x = 5
+	P.step_y = -3
+	var/list/pod_at = orbit_map_turn_pod_offset(locate(17, 13, 1), P)
+	var/list/pod_followed = orbit_map_turn_pod_offset(locate(18, 13, 1), P, 5, -3)
+	var/list/pod_far = orbit_map_turn_pod_offset(locate(18, 13, 2), P)
+	orbit_check("a pod is drawn its tile and its drift offset from the eye", "[pod_at[1]],[pod_at[2]]|[pod_followed[1]],[pod_followed[2]]|[pod_far[1]],[pod_far[2]]", "37,-3|0,0|0,0")
+	var/list/no_pod = orbit_map_turn_pod_offset(eye, null)
+	orbit_check("with no pod the map turns about the middle", "[no_pod[1]],[no_pod[2]]", "0,0")
+	orbit_check("a click is worked out about the pod", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -90, "auto", 0, 0, flat, 336, 304, 64, 0)), "flat|18,14|14,16|[P.type]@18,13|1")
 	qdel(P)
 	var/turf/far = locate(24, 21, 1)
 	orbit_check("a click in an empty corner goes to nothing", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "21x15", -45, "auto", 0, 0, far, 672, 480)), "flat|none|24,21|none|1")
+	var/turf/grown_seen = locate(14 + 13, 14 - 2, 1)
+	orbit_check("in a grown view a click in that corner goes to the tile drawn there", orbit_map_turn_found_text(orbit_map_turn_resolve(H, eye, "27x27", -45, "auto", 0, 0, far, 768, 672)), "flat|27,12|24,21|[grown_seen.type]@27,12|1")
 
 	// The plane masters. With no HUD every world plane gets one of its own.
 	var/datum/orbit_map_turn/T = new(null)
@@ -2744,7 +2795,40 @@ var/global/orbit_failures = 0
 	orbit_check("the sky's own plane, the HUD and the backdrop are not turned", "[(PARALLAX_PLANE in orbit_map_turn_planes()) ? 1 : 0]|[(HUD_PLANE in orbit_map_turn_planes()) ? 1 : 0]|[(VOID_BACKDROP_PLANE in orbit_map_turn_planes()) ? 1 : 0]|[(WEATHER_ROOF_PLANE in orbit_map_turn_planes()) ? 1 : 0]", "0|0|0|0")
 	orbit_check("nothing is sent while nothing changes", "[T.draw(H, -30, 10) ? 1 : 0]|[T.draw(H, 330, 10) ? 1 : 0]", "0|0")
 	orbit_check("a long turn ends on the new angle", "[T.draw(H, 150, 10) ? 1 : 0]|[T.angle]|[T.angle_now()]|[orbit_sky_matrix_text(game.transform)]", "1|150|-30|[orbit_sky_matrix_text(orbit_map_turn_matrix(150))]")
+	orbit_check("a turn in hand ends where it was aimed", "[T.draw(H, 150, 10, 9, -4) ? 1 : 0]|[T.pivot_x]", "0|0")
 	orbit_check("a turn with no time is there at once", "[T.draw(H, 0, 0) ? 1 : 0]|[T.angle_now()]|[orbit_sky_matrix_text(game.transform)]", "1|0|1,0,0,0,1,0")
+	// The pod's own turn has no animation, so the map follows it tick by tick: no time, about the pod.
+	orbit_check("the map turns about the pod at once", "[T.draw(H, -30, 0, 8, -4) ? 1 : 0]|[T.angle_now()]|[orbit_sky_matrix_text(game.transform)]", "1|-30|[orbit_sky_matrix_text(orbit_map_turn_matrix(-30, 8, -4))]")
+	orbit_check("a pod that only drifted is drawn at once, whatever time a turn would take", "[T.draw(H, -30, 10, 9, -4) ? 1 : 0]|[T.angle_now()]|[orbit_sky_matrix_text(game.transform)]|[orbit_sky_matrix_text(space.transform)]", "1|-30|[orbit_sky_matrix_text(orbit_map_turn_matrix(-30, 9, -4))]|[orbit_sky_matrix_text(orbit_map_turn_matrix(-30, 9, -4))]")
+	orbit_check("a slight turn shifts the map a share of the way", "[T.draw(H, -6, 0, 10, -5) ? 1 : 0]|[orbit_sky_matrix_text(game.transform)]", "1|[orbit_sky_matrix_text(orbit_map_turn_matrix(-6, 4, -2))]")
+	orbit_check("a turn that leaves the pod off the middle is drawn so", "[T.draw(H, -30, 0, 8, -4, 8, -4) ? 1 : 0]|[orbit_map_turn_drawn_text(game.transform, 8, -4)]", "1|8,-4")
+	// The HUD while the view is grown (no client here, so on a list standing for its screen).
+	var/obj/screen/slot = new()
+	slot.screen_loc = "WEST:104,SOUTH:5"
+	var/obj/screen/worn = new()
+	var/obj/screen/cross = new()
+	cross.screen_loc = "12:3,9:-4"
+	T.pad_x = 96
+	T.pad_y = 192
+	var/first_sweep = T.shift_hud(list(slot, cross, dial))
+	worn.screen_loc = slot.screen_loc // An item put in the slot takes the slot's place as it stands.
+	var/second_sweep = T.shift_hud(list(slot, worn, cross, dial))
+	orbit_check("a sweep moves the HUD in once, and what follows the pointer not at all", "[first_sweep]|[second_sweep]|[slot.screen_loc]|[worn.screen_loc]|[cross.screen_loc]|[dial.screen_loc]", "2|0|WEST+0:200,SOUTH+0:197|WEST+0:200,SOUTH+0:197|12:3,9:-4|CENTER:-16,NORTH+0:-230")
+	T.restore_hud(list(worn))
+	orbit_check("dropping the view back puts the HUD back", "[slot.screen_loc]|[worn.screen_loc]|[dial.screen_loc]|[T.hud_shifts.len]|[T.hud_moved.len]", "WEST:104,SOUTH:5|WEST:104,SOUTH:5|CENTER:-16,NORTH-1:-6|0|0")
+	T.pad_x = 0
+	T.pad_y = 0
+	qdel(slot)
+	qdel(worn)
+	qdel(cross)
+	qdel(dial)
+	orbit_check("the view is only grown for a client, and the modes are named", "[isnull(T.grown_view) ? 1 : 0]|[T.centre]|[T.grow]|[findtext(T.report(), "Turning about: the pod") ? 1 : 0]", "1|tile|1|1")
+	var/obj/structure/orbit_pod/ridden = new(locate(20, 20, 1))
+	ridden.set_orbit_heading(40)
+	ridden.orbit_drift_drawn()
+	orbit_map_turn_follow(H, TRUE)
+	orbit_check("a pod with no rider, and a rider with no client, turn nobody's map", "[ridden.orbit_heading]|[isnull(H.client) ? 1 : 0]", "40|1")
+	qdel(ridden)
 	orbit_check("with no client nothing asks for a test heading", "[isnull(orbit_map_turn_test_heading(H)) ? 1 : 0]|[isnull(H.client) ? 1 : 0]", "1|1")
 	qdel(T)
 	orbit_check("switched off it leaves no master behind", "[T.own.len]|[T.turned.len]", "0|0")

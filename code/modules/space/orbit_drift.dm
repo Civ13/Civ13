@@ -78,6 +78,10 @@ var/global/list/orbit_drift_bodies = null
 /obj/structure/proc/orbit_drift_stopped()
 	return
 
+/// Hook: a step of the drift moved the object by pixels.
+/obj/structure/proc/orbit_drift_drawn()
+	return
+
 /// Returns this object's drift, creating it when make is set.
 /obj/structure/proc/drift_body(make = TRUE)
 	if ((!orbit_body_drift || QDELETED(orbit_body_drift)) && make)
@@ -243,6 +247,7 @@ var/global/list/orbit_drift_bodies = null
 		pulse()
 		speed_x = 0
 		speed_y = 0
+		S.orbit_drift_drawn()
 		if (blocked_dir)
 			if (blocked_dir & (EAST|WEST))
 				vel_x = 0
@@ -263,6 +268,9 @@ var/global/list/orbit_drift_bodies = null
 	vel_y = 0
 	stop_spin()
 	snap()
+	var/obj/structure/S = owner
+	if (istype(S))
+		S.orbit_drift_drawn()
 	drift_halt()
 	if (orbit_drift_bodies)
 		orbit_drift_bodies -= src

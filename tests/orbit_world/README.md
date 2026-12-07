@@ -387,8 +387,19 @@ on the turned picture, a square one, either or neither, the three click modes
 move or leave it accordingly, a moved click goes to the top thing on the tile
 or a pod's hull and to nothing in an empty corner, and every world plane gets
 a master with the turn while the sky's plane, the HUD and the backdrop do
-not. It needs no client, so what Dream Seeker itself does with a click on a
-turned plane is not exercised.
+not. For the grown view it checks that a view grows to a square of its
+diagonal with the same tiles added on both sides, that every edge of what
+the player sees is then a sent tile at every turn (with the pod half a tile
+off its tile), that the map control's zoom is read from the size the map is
+drawn at, that screen objects naming an edge of the view move in by the
+added tiles once (an item taking its slot's place is not moved twice) while
+the middle and pointer tile numbers stay, and that they are put back. For
+the pod it checks that the turn brings the pod's drawn place to the middle,
+fading in over the first degrees, that clicks are worked out about it, that
+a drift alone redraws at once whatever time a turn would take, and that a
+turn in hand keeps its aim. It needs no client, so the view, the zoom, the
+HUD on a real screen and what Dream Seeker itself does with a click on a
+turned plane are not exercised.
 
 The main orbit probe (`probe.dm`) checks pods on the drift: a push starts a
 drift and costs a unit per 16 px/s, docking waits for the pod to stop and to

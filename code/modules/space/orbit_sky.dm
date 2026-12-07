@@ -11,7 +11,8 @@
 // - anywhere else (out in open space): nothing, the sky stands square.
 //
 // A small compass at the top of the screen shows that heading while aboard,
-// and for a pod the way it drifts.
+// and for a pod the way it drifts. The compass is HUD (HUD_PLANE): it never
+// turns with anything.
 //
 // How it is drawn: vacuum turfs are on SPACE_PLANE. A client with a sky holds
 // a plane master that keeps that plane as a mask ("orbit_space", still drawn
@@ -295,7 +296,13 @@
 		return
 	owner.screen |= sky_parts()
 	if (compass_on)
-		owner.screen |= compass_parts()
+		// The compass is HUD: it goes on at its own place every time, and a view
+		// grown past what the player sees moves it in again (hud_laid_out()).
+		if (!(compass in owner.screen))
+			for (var/obj/screen/S in compass_parts())
+				S.screen_loc = initial(S.screen_loc)
+			owner.screen |= compass_parts()
+			owner.hud_laid_out()
 	else
 		owner.screen -= compass_parts()
 
@@ -321,7 +328,8 @@
 
 /// Brings this client's orbit sky up to date, turning over time deciseconds.
 /client/proc/orbit_sky_update(sunlit, time = ORBIT_SKY_INTERVAL)
-	orbit_sky = orbit_sky_step(orbit_sky, src, mob, view, sunlit, is_preference_enabled(/datum/client_preference/orbit_sky), time)
+	// The sky is laid out for the view the player sees: the map turn prototype may hold a larger one (mob_view.dm).
+	orbit_sky = orbit_sky_step(orbit_sky, src, mob, shown_view(), sunlit, is_preference_enabled(/datum/client_preference/orbit_sky), time)
 	// PROTOTYPE, off unless a debug verb made it: the map turns with the sky (orbit_map_turn.dm).
 	orbit_map_turn_update(time)
 

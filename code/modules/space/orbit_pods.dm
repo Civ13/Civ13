@@ -102,6 +102,14 @@ var/global/list/orbit_pods = list()
 	..()
 	if (buckled_mob)
 		buckled_mob.set_dir(orbit_heading_side(orbit_heading))
+		// PROTOTYPE, off unless a debug verb made it (orbit_map_turn.dm): the
+		// rider's map turns in the same tick as the pod's sprite.
+		orbit_map_turn_follow(buckled_mob, TRUE)
+
+// PROTOTYPE, as above: the rider's map keeps the pod in the middle as it drifts.
+/obj/structure/orbit_pod/orbit_drift_drawn()
+	if (buckled_mob)
+		orbit_map_turn_follow(buckled_mob)
 
 /// Shows the thrusters firing for a moment.
 /obj/structure/orbit_pod/proc/puff()

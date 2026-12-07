@@ -29,12 +29,14 @@
 	//Split screen-loc up into X+Pixel_X and Y+Pixel_Y
 	var/list/screen_loc_params = splittext(PM["screen-loc"], ",")
 
+	// The pointer counts tiles in the whole view; the edge words below count in the part the player sees (mob_view.dm).
+	var/list/pad = usr.client ? usr.client.shown_view_pad() : list(0, 0)
 	//Split X+Pixel_X up into list(X, Pixel_X)
 	var/list/screen_loc_X = splittext(screen_loc_params[1],":")
-	screen_loc_X[1] = encode_screen_X(text2num(screen_loc_X[1]))
+	screen_loc_X[1] = encode_screen_X(text2num(screen_loc_X[1]) - pad[1] / 32)
 	//Split Y+Pixel_Y up into list(Y, Pixel_Y)
 	var/list/screen_loc_Y = splittext(screen_loc_params[2],":")
-	screen_loc_Y[1] = encode_screen_Y(text2num(screen_loc_Y[1]))
+	screen_loc_Y[1] = encode_screen_Y(text2num(screen_loc_Y[1]) - pad[2] / 32)
 
 	if (snap2grid) //Discard Pixel Values
 		screen_loc = "[screen_loc_X[1]],[screen_loc_Y[1]]"
@@ -46,7 +48,7 @@
 
 /// Returns half the viewport size along the given axis, rounded.
 /obj/screen/movable/proc/screen_half(axis)
-	var/list/V = getviewsize(usr.client.view)
+	var/list/V = getviewsize(usr.client.shown_view())
 	return round(V[axis] / 2)
 
 /// Encodes a numeric screen column X as an edge-relative screen_loc text.
