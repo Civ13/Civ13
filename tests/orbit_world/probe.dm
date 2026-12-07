@@ -2887,6 +2887,55 @@ var/global/orbit_failures = 0
 	T.pod_mode = "image"
 	T.show_pod(ridden)
 	orbit_check("and by default leaves them to the pod", "[upright.pixel_x],[upright.pixel_y]", "0,0")
+	// The rider as they see themselves: an image in place of their mob, on the upright pod's plane over it, on its middle.
+	H.loc = ridden.loc
+	H.set_dir(EAST)
+	var/rider_plane = H.plane
+	T.show_rider(H, ridden)
+	var/image/stood = T.rider_image
+	orbit_check("the rider is an image over their own mob in place of its sprite", "[stood.loc == H ? 1 : 0]|[stood.override]|[stood.plane]|[stood.layer > upright.layer ? 1 : 0]|[stood.pixel_x],[stood.pixel_y]|[T.rider_timer ? 1 : 0]", "1|1|[ORBIT_POD_UPRIGHT_PLANE]|1|0,0|1")
+	orbit_check("it takes no turn and faces the pod's forward, and the mob itself is as it was", "[(stood.appearance_flags & RESET_TRANSFORM) ? 1 : 0]|[orbit_sky_matrix_text(stood.transform)]|[stood.dir]|[H.dir]|[H.plane == rider_plane ? 1 : 0]|[(stood.plane in orbit_map_turn_planes()) ? 1 : 0]", "1|1,0,0,0,1,0|[NORTH]|[EAST]|1|0")
+	orbit_check("it has the mob's look", "[stood.icon == H.icon ? 1 : 0]|[stood.icon_state == H.icon_state ? 1 : 0]|[stood.overlays.len == H.overlays.len ? 1 : 0]|[T.rider_look == H.appearance ? 1 : 0]", "1|1|1|1")
+	var/rider_was = T.rider_look
+	T.show_rider(H, ridden)
+	orbit_check("a look that has not changed is not taken again", "[T.rider_look == rider_was ? 1 : 0]|[T.rider_image == stood ? 1 : 0]", "1|1")
+	var/rider_overlays = H.overlays.len
+	H.overlays += image('icons/obj/orbit_pod.dmi', "module_pod")
+	H.set_dir(SOUTH)
+	var/rider_stale = (T.rider_look != H.appearance)
+	T.show_rider(H, ridden)
+	orbit_check("a new look (something worn, another facing) is taken at the next look, still upright and facing forward", "[rider_stale ? 1 : 0]|[T.rider_look == H.appearance ? 1 : 0]|[stood.overlays.len - rider_overlays]|[stood.dir]|[stood.override]|[stood.plane]|[(stood.appearance_flags & RESET_TRANSFORM) ? 1 : 0]|[T.rider_image == stood ? 1 : 0]", "1|1|1|[NORTH]|1|[ORBIT_POD_UPRIGHT_PLANE]|1|1")
+	H.overlays.Cut(rider_overlays + 1)
+	// On the pod's middle: the mob's own offsets are taken back, and the two drift as one.
+	H.pixel_x = 5
+	H.pixel_y = -3
+	ridden.step_x = 7
+	H.step_x = 7
+	T.show_rider(H, ridden)
+	orbit_check("it stands on the pod's middle whatever the mob's own offsets", "[stood.pixel_x],[stood.pixel_y]|[jointext(orbit_map_turn_rider_offset(H, ridden), ",")]", "-5,3|-5,3")
+	H.step_x = 0
+	H.loc = get_step(ridden.loc, WEST)
+	T.show_rider(H, ridden)
+	orbit_check("and wherever the mob is filed", "[stood.pixel_x],[stood.pixel_y]|[jointext(orbit_map_turn_rider_offset(null, ridden), ",")]", "34,3|0,0")
+	H.pixel_x = 0
+	H.pixel_y = 0
+	H.loc = ridden.loc
+	ridden.step_x = 0
+	T.rider_mode = FALSE
+	T.show_rider(H, ridden)
+	orbit_check("switched off alone, the rider is their own sprite and nothing looks for a new one", "[isnull(T.rider_image) ? 1 : 0]|[isnull(stood.loc) ? 1 : 0]|[isnull(T.rider_timer) ? 1 : 0]|[isnull(T.rider_look) ? 1 : 0]|[findtext(T.report(), "upright rider: off") ? 1 : 0]", "1|1|1|1|1")
+	T.rider_mode = TRUE
+	T.show_rider(H, ridden)
+	stood = T.rider_image
+	T.show_rider(H, null)
+	orbit_check("it goes when the pod's image does", "[isnull(T.rider_image) ? 1 : 0]|[isnull(stood.loc) ? 1 : 0]|[isnull(T.rider_timer) ? 1 : 0]", "1|1|1")
+	T.show_rider(H, ridden)
+	stood = T.rider_image
+	// No client here, as when one leaves: the look that runs on a timer takes the image away itself.
+	T.rider_look_again()
+	orbit_check("and when nobody is left to see it", "[isnull(T.rider_image) ? 1 : 0]|[isnull(stood.loc) ? 1 : 0]|[isnull(T.rider_timer) ? 1 : 0]", "1|1|1")
+	T.show_rider(H, ridden)
+	stood = T.rider_image
 	T.show_pod(null)
 	orbit_check("let go, the image is gone and the pod is its own sprite again", "[isnull(T.pod_image) ? 1 : 0]|[isnull(upright.loc) ? 1 : 0]", "1|1")
 	// The view is kept for a whole ride, square to the map or not.
@@ -2908,5 +2957,6 @@ var/global/orbit_failures = 0
 	orbit_check("with no client nothing asks for a test heading", "[isnull(orbit_map_turn_test_heading(H)) ? 1 : 0]|[isnull(H.client) ? 1 : 0]", "1|1")
 	qdel(T)
 	orbit_check("switched off it leaves no master behind", "[T.own.len]|[T.turned.len]", "0|0")
+	orbit_check("nor the rider's image", "[isnull(T.rider_image) ? 1 : 0]|[isnull(stood.loc) ? 1 : 0]|[isnull(T.rider_timer) ? 1 : 0]", "1|1|1")
 	qdel(H)
 

@@ -399,6 +399,10 @@ fading in over the first degrees, or leaves it where it is drawn with no
 fade, the grown view then covering every edge (which a single spare tile did
 not), that the rider's upright pod is an override image on a plane no master
 turns that ignores the pod's own turn and follows its icon state, that the
+rider's own image stands in for the mob on the same plane over the pod, on
+the pod's middle whatever the mob's own offsets, facing north with no
+transform, takes the mob's look again only when it changed and goes when the
+pod's image does or it is switched off, that the
 view is kept for a whole ride, that clicks are worked out about it, that
 a drift alone redraws at once whatever time a turn would take, and that a
 turn in hand keeps its aim. It needs no client, so the view, the zoom, the

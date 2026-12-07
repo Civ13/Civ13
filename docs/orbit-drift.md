@@ -245,6 +245,26 @@ nothing is saved and there is no preference.
   the image away while the map still stands at the pod's heading, so the
   sprite takes over where the image stood. Everybody else sees the pod as
   before. A click on the image is a click on the pod and is never remapped.
+- **The rider, upright**: the owner's test of that showed the pod upright
+  and in the middle, and the rider not: on the game plane, they were drawn
+  at the map's angle and up and left of the pod's middle (the plane turns
+  about a point a few pixels from where the client draws them). So the rider
+  is drawn with the pod and not with the world. For as long as the pod's
+  image is shown, `show_rider()` gives the same client an image over its own
+  mob: it replaces the mob's sprite (`override`, so nothing else has to hide
+  it and nobody else sees a change), takes no transform (`RESET_TRANSFORM`
+  and none of its own), is on `ORBIT_POD_UPRIGHT_PLANE` over the pod, stands
+  on the pod's middle (`orbit_map_turn_rider_offset()`; the rider is on the
+  pod's tile at the pod's drift offset, so only the mob's own pixel offsets
+  are taken back) and faces north on the screen, the pod's forward, whatever
+  side of the map the rider faces. Its look is the mob's appearance, copied
+  when the image is made and again whenever the mob's appearance is another
+  one: `rider_look_again()` compares the two every 2 deciseconds while the
+  image is shown, which is one comparison and no copy while nothing changed,
+  so clothes and things in hand follow within a fifth of a second. It goes
+  with the pod's image: on letting go, during a turn over time, with "Upright
+  pod: off", and when the prototype is switched off. "Upright rider: on/off"
+  in the verb turns it off alone. A click on it is a click on the rider.
   The plane is under floors and the game plane: the rider stands on the pod
   as before, but a loose thing floating under the pod is drawn over it.
   The rider's own sprite is on the game plane and still turns with the
@@ -372,6 +392,13 @@ nothing is saved and there is no preference.
     offsets: choose "Upright pod: image with its own offsets";
   - that the override hides the turned sprite and that the image is upright
     through a whole turn;
+  - the same for the rider: that they stand upright on the pod's middle
+    through a turn and a drift, their back to the player, with no second,
+    turned copy of them; that clothes, a thing taken in hand and a thing put
+    down show on them within a moment; that a click on them reaches them;
+    and that they are their own sprite again on letting go. A rider drawn
+    off the middle by their own `pixel_x`/`pixel_y` means the client does not
+    add a mob's offsets to an image over it, as it does a pod's;
   - which "Turn about" reading keeps the map from sliding under the pod;
   - that the pointer's `screen-loc` counts from the corner of the grown view
     when part of it is cut off;
@@ -379,8 +406,9 @@ nothing is saved and there is no preference.
     It is on `HUD_PLANE`, which has never been turned, so nothing here
     explains it.
 - **Known to break while turned**: movement keys still move by map
-  directions; chat bubbles and other map text turn with the map, and so
-  does the rider, who is not turned upright with the pod; screen effects
+  directions; chat bubbles and other map text turn with the map; the
+  upright pod and rider are not lit or darkened by the lighting plane, and a
+  rider lying down or scaled is drawn standing at full size; screen effects
   drawn on world planes (weather fog, lightning) turn with the map; code that
   reads the pointer's raw screen position itself (football aim) is not
   remapped; a click made part way through a camera glide can be a tile out.

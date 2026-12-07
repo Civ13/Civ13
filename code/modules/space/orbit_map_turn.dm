@@ -31,6 +31,17 @@
 // one are the same place, the map turns about the pod where it is drawn and
 // leaves it there.
 //
+// The rider: standing on the pod's middle, on the game plane, they turned
+// with the map, and where the client's picture and the turn's pivot differ by
+// a few pixels they were also carried off the middle. So the rider is drawn
+// with the pod, not with the world: for as long as the pod is shown upright
+// their client gets an image over their own mob as well (show_rider()), which
+// stands in for the mob (override), ignores its transform, is on the same
+// plane as the upright pod, over it, on the pod's middle, and faces the pod's
+// forward - up the screen. Its look is the mob's own, taken again whenever
+// the mob's appearance is another one (a look every ORBIT_MAP_TURN_SWEEP).
+// Everybody else sees the rider as before.
+//
 // How it is drawn: every plane of the world scene is turned by the same
 // matrix on its plane master - the HUD's own masters where it has them, the
 // sky's vacuum mask for SPACE_PLANE, and masters made here for the planes
@@ -92,6 +103,7 @@
 // a side, three tiles in all.
 #define ORBIT_MAP_TURN_SPARE 3
 #define ORBIT_MAP_TURN_SETTLE 1    // Deciseconds a grown view is given to reach the client before the map is first turned in it.
+#define ORBIT_MAP_TURN_RIDER_DIR NORTH // The way the upright rider faces: the pod's forward, which is up the screen.
 
 /client/var/tmp/datum/orbit_map_turn/orbit_map_turn = null
 
@@ -394,6 +406,11 @@
 	// or "off" (the pod's own turned sprite, as before).
 	var/image/pod_image = null
 	var/pod_mode = "image"
+	// The rider drawn upright on the middle of that pod for the owner (show_rider()), for as long as the pod is.
+	var/image/rider_image = null
+	var/rider_look = null    // The mob's appearance the image was last made from.
+	var/rider_timer = null   // Looks for a new appearance while the image is shown.
+	var/rider_mode = TRUE    // FALSE: the rider's own sprite, turned with the map, as before.
 
 /datum/orbit_map_turn/New(client/C)
 	..()
@@ -405,6 +422,7 @@
 			animate(P, transform = matrix(), time = 0)
 	turned.Cut()
 	show_pod(null)
+	show_rider(null, null)
 	if (wait_timer)
 		deltimer(wait_timer)
 		wait_timer = null
@@ -588,6 +606,7 @@
 			swing_timer = addtimer(CALLBACK(src, PROC_REF(swung)), turn_start + turn_time - world.time + 1, TIMER_STOPPABLE)
 		P = null
 	show_pod(P)
+	show_rider(M, P)
 
 /// The turn over time in hand has ended.
 /datum/orbit_map_turn/proc/swung()
@@ -642,6 +661,67 @@
 	if (pod_image.pixel_x != own_x || pod_image.pixel_y != own_y)
 		pod_image.pixel_x = own_x
 		pod_image.pixel_y = own_y
+
+/// Returns where the upright image of a rider must be drawn from the rider's own place to stand on the middle of pod P, as list(pixels east, pixels north). A clamped rider is on the pod's tile at the pod's drift offset, so this only takes back the mob's own pixel offsets (the client adds those to an image over the mob, as it does the pod's to the pod's image).
+/proc/orbit_map_turn_rider_offset(mob/M, obj/structure/orbit_pod/P)
+	var/turf/at = M ? get_turf(M) : null
+	var/turf/onto = P ? get_turf(P) : null
+	if (!at || !onto || at.z != onto.z)
+		return list(0, 0)
+	return list((onto.x - at.x) * ORBIT_MAP_TURN_TILE + P.step_x - M.step_x - M.pixel_x - M.pixel_w, (onto.y - at.y) * ORBIT_MAP_TURN_TILE + P.step_y - M.step_y - M.pixel_y - M.pixel_z)
+
+/// Shows the owner their own mob M upright on the middle of pod P, facing the pod's forward, or with a null P (or the rider's image switched off) stops doing so. The image stands in for the mob for this client only (override), so the turned sprite is not drawn for them and everybody else sees the rider as before; it takes no transform (RESET_TRANSFORM, and none of its own) and is on the upright pod's plane, over the pod. A click on it is a click on the mob.
+/datum/orbit_map_turn/proc/show_rider(mob/M, obj/structure/orbit_pod/P)
+	if (!M || !P || !rider_mode || QDELETED(M))
+		M = null
+	if (rider_image && rider_image.loc != M)
+		if (owner)
+			owner.images -= rider_image
+		rider_image.loc = null
+		rider_image = null
+		rider_look = null
+	if (!M)
+		if (rider_timer)
+			deltimer(rider_timer)
+			rider_timer = null
+		return
+	var/list/at = orbit_map_turn_rider_offset(M, P)
+	if (!rider_image)
+		rider_image = image(null, M)
+		rider_look = null
+		if (owner)
+			owner.images += rider_image
+	if (rider_look != M.appearance)
+		// Clothes, something in a hand, the facing: the mob's whole look, taken as it is now.
+		rider_look = M.appearance
+		rider_image.appearance = rider_look
+		rider_image.override = TRUE
+		rider_image.plane = ORBIT_POD_UPRIGHT_PLANE
+		rider_image.layer = max(M.layer, P.layer + 0.1)
+		rider_image.appearance_flags |= RESET_TRANSFORM
+		rider_image.transform = matrix()
+		rider_image.dir = ORBIT_MAP_TURN_RIDER_DIR
+		rider_image.pixel_w = 0
+		rider_image.pixel_z = 0
+		rider_image.pixel_x = at[1]
+		rider_image.pixel_y = at[2]
+	else if (rider_image.pixel_x != at[1] || rider_image.pixel_y != at[2])
+		rider_image.pixel_x = at[1]
+		rider_image.pixel_y = at[2]
+	if (!rider_timer)
+		rider_timer = addtimer(CALLBACK(src, PROC_REF(rider_look_again)), ORBIT_MAP_TURN_SWEEP, TIMER_LOOP | TIMER_STOPPABLE)
+
+/// Takes the rider's look again if it is another one now. Runs only while the rider's image is shown.
+/datum/orbit_map_turn/proc/rider_look_again()
+	var/mob/M = rider_image ? rider_image.loc : null
+	if (!owner || !istype(M) || owner.mob != M || !pod_image || M.buckled != pod_image.loc)
+		// The client left, took another body or let go: update() takes the image away where there is a client to do it for.
+		show_rider(null, null)
+		if (owner)
+			update(0)
+		return
+	if (rider_look != M.appearance)
+		show_rider(M, pod_image.loc)
 
 // ---------------------------------------------------------------- the grown view
 
@@ -838,6 +918,9 @@
 	// Nor is the pod drawn upright: the client hit it where it is drawn.
 	if (pod_image && object == pod_image.loc)
 		return null
+	// Nor the rider drawn upright on it.
+	if (rider_image && object == rider_image.loc)
+		return null
 	var/now = angle_now()
 	if (!now)
 		return null
@@ -901,7 +984,7 @@
 
 /// Returns the click counts so far as one line.
 /datum/orbit_map_turn/proc/report()
-	return "Clicks checked while turned: [counts["client"]] followed the turned picture, [counts["flat"]] read a square one, [counts["same"]] could be either, [counts["neither"]] matched neither; [counts["moved"]] were sent somewhere else. Mode: [clicks]. Turning about: [centre_name()]. View: [view_name()]. Pod: [pod_image ? "shown upright on its own plane" : "its own sprite"] (upright pod: [pod_mode])."
+	return "Clicks checked while turned: [counts["client"]] followed the turned picture, [counts["flat"]] read a square one, [counts["same"]] could be either, [counts["neither"]] matched neither; [counts["moved"]] were sent somewhere else. Mode: [clicks]. Turning about: [centre_name()]. View: [view_name()]. Pod: [pod_image ? "shown upright on its own plane" : "its own sprite"] (upright pod: [pod_mode]). Rider: [rider_image ? "shown upright on the pod's middle" : "their own sprite"] (upright rider: [rider_mode ? "on" : "off"])."
 
 /// Returns the point the map turns about in words.
 /datum/orbit_map_turn/proc/centre_name()
@@ -987,7 +1070,7 @@
 	if (!orbit_world())
 		to_chat(src, "<span class='warning'>The map only turns on an orbit world.</span>")
 		return
-	var/list/choices = list("Follow the pod I am clamped to", "Test heading", "Clicks: auto", "Clicks: client", "Clicks: server", "Turn about: the pod (camera on its tile)", "Turn about: the pod (camera follows offsets)", "Turn about: the pod (camera scrolls turned planes)", "Turn about: the middle of the view", "Grow the view while turned: on/off", "Upright pod: image", "Upright pod: image with its own offsets", "Upright pod: off", "Say what each click did: on/off", "Report click counts", "Report the map pane", "Off")
+	var/list/choices = list("Follow the pod I am clamped to", "Test heading", "Clicks: auto", "Clicks: client", "Clicks: server", "Turn about: the pod (camera on its tile)", "Turn about: the pod (camera follows offsets)", "Turn about: the pod (camera scrolls turned planes)", "Turn about: the middle of the view", "Grow the view while turned: on/off", "Upright pod: image", "Upright pod: image with its own offsets", "Upright pod: off", "Upright rider: on/off", "Say what each click did: on/off", "Report click counts", "Report the map pane", "Off")
 	var/choice = player_input(src, "[orbit_map_turn ? orbit_map_turn.report() : "The map turn is off."]", "Orbit map turn (prototype)", null, "anything", choices, TRUE)
 	if (!choice)
 		return
@@ -1029,6 +1112,8 @@
 			orbit_map_turn.pod_mode = "offset"
 		if ("Upright pod: off")
 			orbit_map_turn.pod_mode = "off"
+		if ("Upright rider: on/off")
+			orbit_map_turn.rider_mode = !orbit_map_turn.rider_mode
 		if ("Say what each click did: on/off")
 			orbit_map_turn.tell = !orbit_map_turn.tell
 		if ("Report the map pane")
@@ -1044,3 +1129,4 @@
 #undef ORBIT_MAP_TURN_SWEEP
 #undef ORBIT_MAP_TURN_SPARE
 #undef ORBIT_MAP_TURN_SETTLE
+#undef ORBIT_MAP_TURN_RIDER_DIR
