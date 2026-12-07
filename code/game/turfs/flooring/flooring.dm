@@ -38,6 +38,8 @@ var/list/flooring_types
 	var/flags
 	var/can_paint
 	var/tier = 0 // Natural floor hierarchy. Higher tier shows edge against lower.
+	/// Open water: diagonal neighbours join through a channel drawn across the corner (floor_icon.dm).
+	var/liquid = FALSE
 
 /decl/flooring/grass
 	name = "grass patch"
@@ -149,6 +151,7 @@ var/list/flooring_types
 	damage_temperature = T0C+3000
 	flags = TURF_HAS_EDGES
 	tier = 2
+	liquid = TRUE
 
 /decl/flooring/water_salt
 	name = "saltwater"
@@ -159,6 +162,7 @@ var/list/flooring_types
 	damage_temperature = T0C+3000
 	flags = TURF_HAS_EDGES
 	tier = 2
+	liquid = TRUE
 
 /decl/flooring/water/ice
 	name = "frozen water"
@@ -169,6 +173,7 @@ var/list/flooring_types
 	damage_temperature = T0C+3000
 	flags = TURF_HAS_EDGES
 	tier = 3
+	liquid = FALSE
 
 /decl/flooring/water_deep
 	name = "deep water"
@@ -179,6 +184,7 @@ var/list/flooring_types
 	damage_temperature = T0C+8000
 	flags = TURF_HAS_EDGES
 	tier = 1
+	liquid = TRUE
 
 /decl/flooring/water_deep_salt
 	name = "deep saltwater"
@@ -189,6 +195,7 @@ var/list/flooring_types
 	damage_temperature = T0C+8000
 	flags = TURF_HAS_EDGES
 	tier = 1
+	liquid = TRUE
 
 /decl/flooring/water_deep_underwater
 	name = "deep saltwater"
@@ -199,10 +206,12 @@ var/list/flooring_types
 	damage_temperature = T0C+8000
 	flags = TURF_HAS_EDGES
 	tier = 1
+	liquid = TRUE
 
 /decl/flooring/water_deep_salt/shipline
 	icon_base = "ship_line"
 	tier = 0
+	liquid = FALSE
 
 /decl/flooring/water_swamp
 	name = "swamp water"
@@ -213,6 +222,7 @@ var/list/flooring_types
 	damage_temperature = T0C+3000
 	flags = TURF_HAS_EDGES
 	tier = 2
+	liquid = TRUE
 
 /decl/flooring/water_jungle1
 	name = "jungle river water"
@@ -223,6 +233,7 @@ var/list/flooring_types
 	damage_temperature = T0C+3000
 	flags = TURF_HAS_EDGES
 	tier = 2
+	liquid = TRUE
 
 /decl/flooring/water_jungle2
 	name = "jungle flooded land"
@@ -233,6 +244,7 @@ var/list/flooring_types
 	damage_temperature = T0C+3000
 	flags = TURF_HAS_EDGES
 	tier = 2
+	liquid = TRUE
 
 /decl/flooring/water_jungle3
 	name = "deep jungle river water"
@@ -243,6 +255,7 @@ var/list/flooring_types
 	damage_temperature = T0C+3000
 	flags = TURF_HAS_EDGES
 	tier = 2
+	liquid = TRUE
 
 /decl/flooring/sand
 	name = "sand"
