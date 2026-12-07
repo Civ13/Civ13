@@ -175,6 +175,7 @@
 			to_chat(user, "There are [count_text] in this group.")
 	coating_examine(user) // poison_coatings.dm
 	crafted_examine(user) // crafting_quality.dm
+	attack_style_examine(user) // attack_styles.dm
 
 /obj/item/attack_hand(mob/user as mob)
 	if (extraction_surface_source)

@@ -513,6 +513,7 @@
 #include "code\game\objects\explosion.dm"
 #include "code\game\objects\farming.dm"
 #include "code\game\objects\hit_kinds.dm"
+#include "code\game\objects\attack_styles.dm"
 #include "code\game\objects\items.dm"
 #include "code\game\objects\items\item_heaps.dm"
 #include "code\game\objects\items\item_piles.dm"

@@ -590,6 +590,7 @@ bullet_act
 
 /mob/living/human/hit_with_weapon(obj/item/I, mob/living/user, var/effective_force, var/hit_zone)
 	effective_force *= death_weakness_scale(user, src)
+	effective_force *= I.attack_style_force_factor() // attack_styles.dm
 	if (user != src && effective_force > 0)
 		if (justice_magic_check(user, "harm", src)) // faction_magic_law.dm
 			return
