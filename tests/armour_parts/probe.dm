@@ -160,5 +160,33 @@
 	padded.health = 20
 	parts_check(!padded.can_relace(lace), "padded armour is not re-laced")
 
-	text2file("PASS: lamellar laced from lames, mail riveted from rings, assembled designs, re-lacing", "armour_parts_result.txt")
+	// Fitting new parts by hand goes past the lacing cap, up to full.
+	parts_check(worn.refit_part_kind() == /obj/item/armor_part/lames, "lamellar takes new lames")
+	var/obj/item/armor_part/lames/leather/new_lames = new(T)
+	var/obj/item/armor_part/lames/metal/iron/iron_lames = new(T)
+	parts_check(worn.refit_part_refusal(iron_lames), "a leather suit refuses metal lames")
+	parts_check(!worn.refit_part_refusal(new_lames), "and takes leather lames")
+	var/gain = worn.commit_refit(new_lames, list(lace), H)
+	parts_check(gain > 0 && worn.health == 100 && QDELETED(new_lames) && lace.amount == 0, "new lames and a binding make a worn suit whole ([worn.health])")
+	var/obj/item/clothing/accessory/armor/chainmail/worn_mail = new(T)
+	worn_mail.maxhealth = 100
+	worn_mail.health = 10
+	parts_check(worn_mail.refit_part_kind() == /obj/item/armor_part/rings, "mail takes new rings")
+	var/obj/item/armor_part/rings/iron/rings = new(T)
+	var/obj/item/armor_part/rivets/iron/rivets = new(H)
+	parts_check(istext(worn_mail.refit_extras(H)), "fitting rings needs a hammer")
+	var/obj/item/weapon/hammer/hammer = new(H)
+	parts_check(islist(worn_mail.refit_extras(H)), "with rivets and a hammer it can be done")
+	worn_mail.commit_refit(rings, worn_mail.refit_extras(H), H)
+	parts_check(worn_mail.health > 10 && QDELETED(rings) && QDELETED(rivets) && !QDELETED(hammer), "new rings and rivets mend mail; the hammer is kept ([worn_mail.health])")
+	var/obj/item/clothing/suit/armor/brigandine/worn_brig = new(T)
+	worn_brig.maxhealth = 60
+	worn_brig.health = 10
+	parts_check(worn_brig.refit_part_kind() == /obj/item/armor_part/lames, "a brigandine takes new lames")
+	parts_check(worn_brig.refit_part_refusal(iron_lames), "a steel brigandine refuses iron lames")
+	var/obj/item/clothing/suit/armor/medieval/breastplate_probe = new /obj/item/clothing/suit/armor/coat_of_plates(T)
+	parts_check(breastplate_probe.refit_part_kind() == /obj/item/armor_part/lames, "a coat of plates takes new lames")
+	parts_check(!padded.refit_part_kind(), "padded armour takes no plates or rings")
+
+	text2file("PASS: lamellar laced from lames, mail riveted from rings, assembled designs, re-lacing, new parts by hand", "armour_parts_result.txt")
 	del(world)

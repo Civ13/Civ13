@@ -215,7 +215,7 @@
 	if (armor_family != ARMOR_FAMILY_LAMELLAR || !is_tool_binding(I))
 		return FALSE
 	if (maxhealth <= 0 || health >= relace_limit())
-		to_chat(user, SPAN_NOTICE("The lacing of [src] is sound. Worn plates need an armourer's bench."))
+		to_chat(user, SPAN_NOTICE("The lacing of [src] is sound. Worn plates need new lames or an armourer's bench."))
 		return TRUE
 	to_chat(user, SPAN_NOTICE("You start re-lacing [src] with [I]."))
 	if (!do_after(user, RELACE_TIME, src))
@@ -229,3 +229,125 @@
 #undef RELACE_CAP
 #undef RELACE_SHARE
 #undef RELACE_TIME
+
+// Fitting new parts (component wear, Val 2026-12-06): lacing and rivets only
+// go so far, but new plates or rings make a suit whole again, by hand anywhere.
+// - Lamellar or scale: a set of lames (leather for leather suits, metal at
+//   the suit's tier or better) and a binding to lace them in.
+// - Mail: a bundle of rings at the suit's tier or better, a set of rivets and
+//   a hammer to close them.
+// - Riveted plate built from lames (coat of plates, brigandine): a set of
+//   lames at its tier or better, a set of rivets and a hammer.
+// Each fitting uses the parts up and gives back half the suit's condition,
+// scaled by the fitter's skill, up to full.
+#define ARMOUR_REFIT_SHARE 0.5
+#define ARMOUR_REFIT_TIME 60
+
+/// The kind of part (lames or rings) that renews this suit by hand, or null.
+/obj/item/clothing/proc/refit_part_kind()
+	switch (armor_family)
+		if (ARMOR_FAMILY_LAMELLAR)
+			return /obj/item/armor_part/lames
+		if (ARMOR_FAMILY_MAIL)
+			return /obj/item/armor_part/rings
+		if (ARMOR_FAMILY_PLATE)
+			var/list/spec = craft_needs_for(type)
+			var/list/inputs = islist(spec) ? spec["inputs"] : null
+			for (var/input in inputs)
+				if (ispath(text2path(input), /obj/item/armor_part/lames))
+					return /obj/item/armor_part/lames
+	return null
+
+/// Why part P cannot renew this suit, or null when it can.
+/obj/item/clothing/proc/refit_part_refusal(obj/item/armor_part/P)
+	var/kind = refit_part_kind()
+	if (!kind || !istype(P, kind))
+		return "that is not a part for it"
+	var/leather_suit = armor_tier && armor_tier <= ARMOR_TIER_LACED
+	if (leather_suit != istype(P, /obj/item/armor_part/lames/leather))
+		return leather_suit ? "it takes leather lames" : "it takes metal [kind == /obj/item/armor_part/rings ? "rings" : "lames"]"
+	if (P.part_tier < armor_tier)
+		return "those are too poor for it: it needs parts as good as the ones it was made from"
+	return null
+
+/// A hammer user holds or carries, or null.
+/proc/armour_find_hammer(mob/user)
+	for (var/obj/item/I in user.contents)
+		if (is_tool(I, TOOL_HAMMER))
+			return I
+	return null
+
+/// Rivets user carries, or null.
+/proc/armour_find_rivets(mob/user)
+	for (var/obj/item/armor_part/rivets/R in user.contents)
+		if (!QDELETED(R))
+			return R
+	return null
+
+/// What else besides part P this suit needs to take P in, as a list of the
+/// items to use up (a binding stack or a set of rivets), or text saying what is missing.
+/obj/item/clothing/proc/refit_extras(mob/user)
+	if (armor_family == ARMOR_FAMILY_LAMELLAR)
+		var/obj/item/stack/binding = find_tool_binding(user)
+		return binding ? list(binding) : "carry sinew, rope or crude twine to lace them in"
+	var/obj/item/armor_part/rivets/R = armour_find_rivets(user)
+	if (!R)
+		return "carry a set of rivets"
+	if (!armour_find_hammer(user))
+		return "carry a hammer to close the rivets"
+	return list(R)
+
+/// Uses up P and the extras and restores condition; no sleeps. Returns the condition gained.
+/obj/item/clothing/proc/commit_refit(obj/item/armor_part/P, list/extras, mob/living/human/H)
+	if (refit_part_refusal(P) || maxhealth <= 0 || health >= maxhealth)
+		return 0
+	var/gain = min(maxhealth - health, maxhealth * ARMOUR_REFIT_SHARE * crafting_skill_factor(H))
+	if (gain <= 0)
+		return 0
+	for (var/obj/item/E in extras)
+		if (QDELETED(E))
+			return 0
+	for (var/obj/item/E in extras)
+		var/obj/item/stack/S = E
+		if (istype(S))
+			S.use(1)
+		else
+			if (ismob(E.loc))
+				var/mob/M = E.loc
+				M.drop_from_inventory(E)
+			qdel(E)
+	if (ismob(P.loc))
+		var/mob/M2 = P.loc
+		M2.drop_from_inventory(P)
+	qdel(P)
+	health = min(maxhealth, health + gain)
+	return gain
+
+/// Called from /obj/item/clothing/attackby. TRUE when the click was a refitting attempt.
+/obj/item/clothing/proc/try_refit_parts(obj/item/I, mob/user)
+	var/obj/item/armor_part/P = I
+	if (!istype(P) || istype(P, /obj/item/armor_part/rivets) || !refit_part_kind() || !ishuman(user))
+		return FALSE
+	var/why = refit_part_refusal(P)
+	if (why)
+		to_chat(user, SPAN_WARNING("You can't fit [P] to [src]: [why]."))
+		return TRUE
+	if (maxhealth <= 0 || health >= maxhealth)
+		to_chat(user, SPAN_NOTICE("[src] is whole and needs no new parts."))
+		return TRUE
+	var/list/extras = refit_extras(user)
+	if (!islist(extras))
+		to_chat(user, SPAN_WARNING("To fit [P] to [src], [extras]."))
+		return TRUE
+	to_chat(user, SPAN_NOTICE("You start fitting [P] to [src]."))
+	if (!do_after(user, ARMOUR_REFIT_TIME, src) || QDELETED(src) || QDELETED(P) || get_dist(user, src) > 1)
+		return TRUE
+	extras = refit_extras(user)
+	if (!islist(extras))
+		return TRUE
+	if (commit_refit(P, extras, user))
+		to_chat(user, SPAN_NOTICE("You fit the new parts to [src]. Condition [round(health)]/[round(maxhealth)]."))
+	return TRUE
+
+#undef ARMOUR_REFIT_SHARE
+#undef ARMOUR_REFIT_TIME
