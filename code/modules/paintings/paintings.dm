@@ -561,7 +561,7 @@
 		return FALSE
 	var/obj/item/canvas/C = istype(original, /obj/item/canvas) ? original : null
 	if (istype(C))
-		if (!C.finished || !(C.format in list("wall", "gallery")))
+		if (!C.finished || (!(C.format in list("wall", "gallery")) && !istype(C, /obj/item/canvas/woven/tapestry)))
 			return FALSE
 	else if (istype(original, /obj/item/ship_draught))
 		if (!V || !V.layers.len)

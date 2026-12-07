@@ -142,11 +142,17 @@
 
 /// Lays the woven canvas C as a rug on T for user. Returns TRUE when placed.
 /proc/woven_lay_rug(mob/user, obj/item/canvas/woven/C, turf/T)
-	if (!T || T.density || painting_is_wall_turf(T) || get_dist(user, T) > 1)
+	if (QDELETED(C) || !T || get_dist(user, T) > 1)
 		return FALSE
-	if (locate(/obj/structure/woven_rug) in T)
-		to_chat(user, SPAN_WARNING("A rug already lies there."))
-		return FALSE
+	for (var/dx = 0, dx < C.footprint_w, dx++)
+		for (var/dy = 0, dy < C.footprint_h, dy++)
+			var/turf/spot = locate(T.x + dx, T.y + dy, T.z)
+			if (!spot || painting_is_wall_turf(spot))
+				to_chat(user, SPAN_WARNING("There is not enough clear floor for the whole rug."))
+				return FALSE
+			if (woven_rug_covers(spot) || (locate(/obj/structure/woven_rug) in spot))
+				to_chat(user, SPAN_WARNING("A rug already lies there."))
+				return FALSE
 	var/obj/structure/woven_rug/R = new(T)
 	user.drop_from_inventory(C, R)
 	C.forceMove(R)
