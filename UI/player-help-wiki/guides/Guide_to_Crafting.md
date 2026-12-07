@@ -1203,7 +1203,7 @@ Hit the workshop or any part of the car in the bay with the stack the next piece
 
 #### Trucks, carriers and tanks
 
-The workshop also builds eleven heavier or military vehicles. They are only built **piece by piece**, the same way as a car: choose **Start a MODEL piece by piece** and bring each piece in turn. The scout car, field car, cargo truck and double-decker bus need only the workshop's own research. The main battle tank needs **Modern Armor**, and the rest need **Mechanized Warfare**, before the project can start.
+The workshop also builds twelve heavier or military vehicles. They are only built **piece by piece**, the same way as a car: choose **Start a MODEL piece by piece** and bring each piece in turn. The scout car, field car, cargo truck and both double-decker buses need only the workshop's own research. The main battle tank needs **Modern Armor**, and the rest need **Mechanized Warfare**, before the project can start.
 
 | Model | Size | Chassis and bodywork (4 pieces, each) | Running gear | Engine | Windows | Seats | Turret and gun | Total steel |
 | --- | --- | ---: | --- | --- | ---: | ---: | ---: | ---: |
@@ -1211,6 +1211,7 @@ The workshop also builds eleven heavier or military vehicles. They are only buil
 | Field car | 2x3 | 14 steel | 4 wheels | 14 steel, 10 cable | 6 glass | 4 cloth | - | 70 |
 | Cargo truck | 2x4 | 22 steel | 4 wheels | 22 steel, 10 cable | 8 glass | 6 cloth | - | 110 |
 | Double-decker bus | 2x5 | 22 steel | 4 wheels | 22 steel, 12 cable | 14 glass | 10 cloth | - | 110 |
+| Covered double-decker bus | 2x5 | 26 steel | 4 wheels | 26 steel, 12 cable | 22 glass | 10 cloth | - | 130 |
 | Armoured car | 2x3 | 24 steel | 4 wheels | 24 steel, 10 cable | - | 4 cloth | - | 120 |
 | Tankette | 2x3 | 28 steel | 4 tank tracks | 28 steel, 10 cable | - | 4 cloth | - | 140 |
 | Tracked carrier | 3x4 | 28 aluminium | 4 tank tracks | 40 steel, 12 cable | - | 6 cloth | - | 40 (and 112 aluminium) |
@@ -1219,7 +1220,7 @@ The workshop also builds eleven heavier or military vehicles. They are only buil
 | Heavy tank | 3x4 | 62 steel | 4 tank tracks | 62 steel, 14 cable | - | 6 cloth | 100 steel | 410 |
 | Main battle tank | 3x4 | 78 steel | 4 tank tracks | 78 steel, 16 cable | - | 6 cloth | 130 steel | 520 |
 
-The double-decker bus is longer than the usual bay: its project needs a clear **5x5** square to the workshop's northeast. Stairs inside it lead up to the **upper deck**: stand on them and click them to go up, and click them again from above to come back down. See [Combat](Guide_to_Combat.md#cover) for riding on top of vehicles.
+Both double-decker buses are longer than the usual bay: their projects need a clear **5x5** square to the workshop's northeast. Stairs inside lead up to the **upper deck**: stand on them and click them to go up, and click them again from above to come back down. The open-top bus's upper deck is its roof. The **covered** bus has sides and a roof over its upper deck: the stairs are the only way up or down, nobody can climb on from outside or jump off, and a crash, a hard turn or a low roof does not throw its passengers off. See [Combat](Guide_to_Combat.md#cover) for riding on top of vehicles.
 
 Tracked models take **tank tracks** in place of wheels: craft them from steel in the vehicle parts category and drag each one onto the workshop or the vehicle. A rubber wheel will not do for a track. The turret and gun are the last piece of a tank.
 
