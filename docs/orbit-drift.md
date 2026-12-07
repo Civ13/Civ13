@@ -120,6 +120,52 @@ that way. Hard docking needs the pod at rest, square to a cardinal heading
   `icons/obj/orbit_drift.dmi`. Probe: `orbit_attitude_checks()` in
   `tests/orbit_world/probe.dm`.
 
+## Turning sky
+
+`code/modules/space/orbit_sky.dm`. The map stays square on the screen; a
+player reads a craft's turn from the sky behind it.
+
+- **Reference** (`orbit_sky_reference()`): clamped to a pod, the pod's
+  heading and the way it drifts; on a station's plane, the station's attitude
+  error as a heading; anywhere else on the orbit world (out in open space),
+  0. Off the orbit world there is no sky.
+- **Backdrop**: stars and sun turn against the reference heading (a craft
+  turned 30 degrees clockwise sees the sky 30 degrees anticlockwise); the
+  edge of the world below stays at the bottom of the view and is never
+  turned, so the sun sets behind it when the turn carries it down there. The
+  sun shows only while `orbit_sunlit()`.
+- **Compass**: at the top middle of the screen while clamped to a pod or on a
+  station's plane. North on the dial is north on the map (for a station, its
+  proper facing); the red needle is the heading and the green arrow the way a
+  pod drifts (hidden under 1 px/s). It hides with the other controls while
+  looking into the distance.
+- **How it is drawn**: vacuum turfs (`/turf/floor/space/orbit`) are on
+  `SPACE_PLANE`, under every other plane. A client with a sky holds two plane
+  masters of its own (not `/obj/screen/plane_master` subtypes, so no other
+  HUD gets them): one takes `SPACE_PLANE` off the screen and keeps it as the
+  mask `*orbit_space`, the other cuts the sky on `PARALLAX_PLANE` to that
+  mask. The sky therefore shows exactly where the client is sent vacuum;
+  hulls, floors and everything on them cover it, and line of sight and
+  lighting treat it as they treated the space tile. A client without a sky
+  sees the plain space tile as before. Anything drawn on a vacuum turf itself
+  (a turf overlay) is hidden under the sky.
+- **Size**: the 480 px sprites are enlarged in whole steps to cover the
+  view's diagonal (`orbit_sky_scale()`: 2 for the 21x15 and 15x15 views), so
+  no turn shows an edge.
+- **Cost**: `orbit_sky_tick()` runs once a second from a startup timer and
+  returns at once off the orbit world. It reads each client's reference and
+  sends new transforms only when the heading, drift, view or day changed; the
+  client turns to them over the second with `animate()`. A turn longer than
+  90 degrees goes by way of its middle. Clamping on or letting go updates at
+  once (`orbit_sky_refresh()` from the pod's `post_buckle_mob()`).
+- The "Turning sky and compass in orbit" preference turns it off for one
+  player. Nothing is saved.
+- Sprites: `icons/mob/screen/orbit_sky.dmi` (`stars`, `limb`) and
+  `orbit_sky_small.dmi` (`sun`, `compass`, `compass_needle`,
+  `compass_drift`). `tests/sprites/preview_orbit_sky.py <png>` lays them out
+  as the HUD does, for review without a client. Probe: `orbit_sky_checks()`
+  in `tests/orbit_world/probe.dm`.
+
 ## Plan
 
 1. This core.
@@ -128,5 +174,5 @@ that way. Hard docking needs the pod at rest, square to a cardinal heading
 3. Satellites as objects in orbit whose pointing affects their ground link.
 4. Station attitude hold: knocks, drift penalties, RCS jets and gyroscopes.
 5. The sky turns around the crew aboard a turned craft, with a heading
-   compass.
+   compass (the map itself stays square).
 6. Prototype: turning nearby objects around the crew as well.

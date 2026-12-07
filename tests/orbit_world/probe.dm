@@ -197,6 +197,7 @@ var/global/orbit_failures = 0
 		orbit_deck_checks()
 		orbit_upkeep_checks()
 		orbit_attitude_checks()
+		orbit_sky_checks()
 		orbit_modern_checks()
 		orbit_wear_checks()
 		orbit_sector_checks()
@@ -1045,6 +1046,92 @@ var/global/orbit_failures = 0
 	qdel(H)
 	qdel(J)
 	qdel(GS)
+
+// A transform as text, to two places.
+/proc/orbit_sky_matrix_text(matrix/M)
+	return "[round(M.a, 0.01)],[round(M.b, 0.01)],[round(M.c, 0.01)],[round(M.d, 0.01)],[round(M.e, 0.01)],[round(M.f, 0.01)]"
+
+/proc/orbit_sky_ref_text(mob/M)
+	var/list/ref = orbit_sky_reference(M)
+	return ref ? "[ref["mode"]]|[ref["heading"]]|[isnull(ref["drift"]) ? "none" : ref["drift"]]" : "none"
+
+// The turning sky (orbit_sky.dm): what a player's sky turns by in open space,
+// on a station and clamped to a pod, the compass hands, the size of the sky,
+// and the sky going away off the orbit world.
+/proc/orbit_sky_checks()
+	var/party = "civ:gaia:Alpha"
+	var/obj/structure/orbit_registry/R = orbit_get_registry()
+	var/was_sunlit = R.sunlit
+	var/mob/living/human/eva_tester/H = new(locate(20, 20, 1))
+	H.m_intent = "stealth"
+	H.party_train_party = party
+	orbit_check("in open space the sky stands square", orbit_sky_ref_text(H), "eva|0|none")
+	H.forceMove(locate(20, 21, 4))
+	orbit_set_attitude(party, 18.4, 0)
+	orbit_check("on a station the sky turns by its attitude error", orbit_sky_ref_text(H), "station|18|none")
+	orbit_set_attitude(party, -20, 0)
+	orbit_check("an error the other way round is a heading too", orbit_sky_ref_text(H), "station|340|none")
+	orbit_set_attitude(party, 0, 0)
+	orbit_check("a station on its facing has a square sky and still a compass", orbit_sky_ref_text(H), "station|0|none")
+
+	H.forceMove(locate(20, 20, 1))
+	var/obj/structure/orbit_pod/P = new(locate(20, 20, 1))
+	var/obj/item/clothing/shoes/magboots/boots = new(H)
+	boots.magpulse = TRUE
+	H.shoes = boots
+	P.set_orbit_heading(30)
+	orbit_check("beside a pod the sky is still square", orbit_sky_ref_text(H), "eva|0|none")
+	orbit_check("clamped to a pod the sky turns by the pod's heading", "[P.clamp_on(H) ? 1 : 0]|[orbit_sky_ref_text(H)]", "1|pod|30|none")
+	var/datum/vehicle_offset/drift/D = P.drift_body()
+	D.vel_x = 16
+	D.vel_y = 0
+	orbit_check("a pod drifting east shows its drift at 90", orbit_sky_ref_text(H), "pod|30|90")
+	D.vel_x = -8
+	D.vel_y = -8
+	orbit_check("and south-west at 225", orbit_sky_ref_text(H), "pod|30|225")
+	D.vel_x = 0.5
+	D.vel_y = 0
+	orbit_check("a crawl shows no drift", orbit_sky_ref_text(H), "pod|30|none")
+	D.vel_x = 16
+
+	orbit_check("the sky covers the view at any turn in whole steps", "[orbit_sky_scale("21x15")]|[orbit_sky_scale("15x15")]|[orbit_sky_scale(7)]|[orbit_sky_scale("35x25")]", "2|2|2|3")
+	orbit_check("the stars turn against the heading", orbit_sky_matrix_text(orbit_sky_stars_matrix(90, 2)), "0,-2,0,2,0,0")
+	orbit_check("the sun is carried round the middle of the view", orbit_sky_matrix_text(orbit_sky_sun_matrix(90, 672, 480)), "0,-1,-130,1,0,161")
+	orbit_check("the limb is never turned and keeps its height", orbit_sky_matrix_text(orbit_sky_limb_matrix(2, 480)), "2,0,0,0,2,36")
+	orbit_check("a compass hand points at its heading", orbit_sky_matrix_text(orbit_sky_hand_matrix(90)), "0,1,0,-1,0,0")
+
+	var/datum/orbit_sky/sky = orbit_sky_step(null, null, H, "21x15", TRUE)
+	orbit_check("a rider gets a sky with a compass", sky ? "[sky.mode]|[sky.heading]|[sky.drift_heading]|[sky.compass_on ? 1 : 0]|[sky.sun.alpha]|[sky.drift.alpha]" : "none", "pod|30|90|1|255|255")
+	orbit_check("the stars are drawn turned against the pod", orbit_sky_matrix_text(sky.stars.transform), orbit_sky_matrix_text(orbit_sky_stars_matrix(30, 2)))
+	orbit_check("the needle and the drift arrow point their ways", "[orbit_sky_matrix_text(sky.needle.transform)]|[orbit_sky_matrix_text(sky.drift.transform)]", "[orbit_sky_matrix_text(orbit_sky_hand_matrix(30))]|[orbit_sky_matrix_text(orbit_sky_hand_matrix(90))]")
+	orbit_check("the limb stays square", orbit_sky_matrix_text(sky.limb.transform), "2,0,0,0,2,36")
+	orbit_check("nothing is sent while nothing changes", sky.aim(orbit_sky_reference(H), "21x15", TRUE) ? 1 : 0, 0)
+	P.set_orbit_heading(200)
+	orbit_check("a long turn ends on the new heading", "[orbit_sky_step(sky, null, H, "21x15", TRUE) == sky ? 1 : 0]|[sky.heading]|[orbit_sky_matrix_text(sky.stars.transform)]", "1|200|[orbit_sky_matrix_text(orbit_sky_stars_matrix(200, 2))]")
+	orbit_sky_step(sky, null, H, "21x15", FALSE)
+	orbit_check("in the world's shadow the sun is gone", "[sky.sunlit ? 1 : 0]|[sky.sun.alpha]", "0|0")
+	orbit_sky_step(sky, null, H, "35x25", FALSE)
+	orbit_check("a wider view lays the sky out again", "[sky.view]|[orbit_sky_matrix_text(sky.stars.transform)]", "35x25|[orbit_sky_matrix_text(orbit_sky_stars_matrix(200, 3))]")
+	D.stop_dead()
+	P.unbuckle_mob()
+	orbit_sky_step(sky, null, H, "21x15", TRUE)
+	orbit_check("letting go squares the sky and drops the compass", "[sky.mode]|[sky.heading]|[sky.compass_on ? 1 : 0]|[sky.drift.alpha]|[orbit_sky_matrix_text(sky.stars.transform)]", "eva|0|0|0|2,0,0,0,2,0")
+	H.forceMove(locate(20, 21, 4))
+	orbit_set_attitude(party, 12, 0)
+	orbit_sky_step(sky, null, H, "21x15", TRUE)
+	orbit_check("aboard a station the compass is back, without a drift", "[sky.mode]|[sky.heading]|[sky.compass_on ? 1 : 0]|[sky.drift.alpha]", "station|12|1|0")
+	orbit_check("a player who turned the sky off has none", "[isnull(orbit_sky_step(sky, null, H, "21x15", TRUE, FALSE)) ? 1 : 0]|[QDELETED(sky) ? 1 : 0]", "1|1")
+	sky = orbit_sky_step(null, null, H, "21x15", TRUE)
+	var/obj/map_metadata/orbit_map = map
+	map = new /obj/map_metadata/nomads/flight_tester
+	orbit_check("off the orbit world nobody has a sky", "[orbit_sky_ref_text(H)]|[isnull(orbit_sky_step(sky, null, H, "21x15", TRUE)) ? 1 : 0]|[QDELETED(sky) ? 1 : 0]", "none|1|1")
+	qdel(map)
+	map = orbit_map
+	orbit_check("vacuum is drawn under everything, for the sky to stand in", "[initial(H.loc.plane) == SPACE_PLANE ? 1 : 0]", "1")
+	orbit_set_attitude(party, 0, 0)
+	R.sunlit = was_sunlit
+	qdel(P)
+	qdel(H)
 
 // The 2013 layout and hardware: tracking arrays, the radioisotope generator,
 // the extra node and greenhouse, six reboost burns and a node kit.
