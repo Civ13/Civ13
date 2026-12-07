@@ -201,6 +201,14 @@ var/loft_storeys_probe_checks = 0
 	dee.loft_check()
 	loft_storeys_probe_assert(dee.layer == dee_layer, "stray_loft_layer_cleared")
 	qdel(dee)
+	// A loose thing on a loft tile falls to the room below when the last floor there goes.
+	var/obj/structure/loft/spare = new(locate(15, 15, 1))
+	var/obj/item/dropped_up = new /obj/item(locate(15, 15, 1))
+	dropped_up.loft_item = TRUE
+	dropped_up.invisibility = 30
+	qdel(spare)
+	loft_storeys_probe_assert(!dropped_up.loft_item && dropped_up.invisibility <= bob.see_invisible, "loose_things_fall_when_the_floor_goes")
+	qdel(dropped_up)
 
 	// Two on the loft meet; then one stands in the way.
 	var/mob/living/human/loft_storeys_probe/cy = loft_storeys_probe_actor(10, 10, "Cy")

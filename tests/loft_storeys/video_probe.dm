@@ -265,6 +265,7 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 // is on column tx / row ty of its level (whichever the key moves along).
 /datum/loft_video_probe/proc/hold(d, tx, ty, label)
 	var/until = world.time + 100
+	var/start_z = H.z
 	switch(d)
 		if(NORTH)
 			C.startmovingup()
@@ -290,7 +291,8 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 		metrics["bounds"] = "[H.bound_x],[H.bound_y],[H.bound_width],[H.bound_height]"
 	sleep(4)
 	note(label)
-	if(world.time >= until + 4 || ((d & (NORTH | SOUTH)) ? H.y != ty : H.x != tx))
+	// Walking onto real stairs carries the body up a level and past the row: that is arriving.
+	if(H.z == start_z && (world.time >= until + 4 || ((d & (NORTH | SOUTH)) ? H.y != ty : H.x != tx)))
 		metrics["missed_[label]"] = "[H.x],[H.y],[H.z]"
 
 /datum/loft_video_probe/proc/face(d, pause)
@@ -455,6 +457,8 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 			failure = "did not reach the loft by the stairs"
 		else if (!metrics["real_stairs_climbed"])
 			failure = "did not climb the real stairs"
+		else if (!metrics["real_stairs_back_down"])
+			failure = "did not come back down the real stairs"
 		else
 			for (var/key in metrics)
 				if (findtext(key, "missed_") == 1)
