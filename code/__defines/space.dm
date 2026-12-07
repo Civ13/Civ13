@@ -77,3 +77,16 @@
 /// Below this condition a rocket section will not mount (rocket_works.dm, rocket_reuse.dm).
 #define ROCKET_SECTION_MIN_CONDITION 25
 #define ROCKET_FLYBACK_RESERVE 0.1
+
+// Free heading and drift in orbit (space/orbit_drift.dm). Speeds are pixels
+// per second; spins and turns degrees per second.
+#define ORBIT_DRIFT_MAX_SPEED 96
+#define ORBIT_DRIFT_MAX_SPIN 90
+#define ORBIT_DRIFT_TURN_RATE 30
+// Below this a drift or a spin counts as stopped.
+#define ORBIT_DRIFT_REST 0.5
+// Ticks between steps of a drift nobody is near, and the longest step counted.
+#define ORBIT_DRIFT_IDLE_STEP 10
+#define ORBIT_DRIFT_MAX_STEP 2
+// Degrees off a cardinal heading that still count as square (for docking).
+#define ORBIT_HEADING_SQUARE 5

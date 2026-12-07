@@ -307,3 +307,21 @@ sealed), a taken berth is not advertised and a second rocket flies its own
 capsule, bars from inside and outside block only their side, and a spent
 capsule frees the berth. Station plans need a docking airlock with a clear
 berth.
+
+## Free heading and drift
+
+```
+pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin <pinned bin> -Probe tests/orbit_world/drift_probe.dm
+```
+
+`drift_probe.dm` runs on a 40 x 40 vacuum world and checks the free heading
+and drift core (`code/modules/space/orbit_drift.dm`, `docs/orbit-drift.md`):
+headings wrap to 0-359 and take the short way round, a heading within 5
+degrees of a cardinal counts as square, a heading turns the sprite, a push at
+any angle coasts by pixels across tile crossings without slowing, the top
+speed holds, a brake takes speed straight off the motion, a dense wall stops
+the drift flush and tells the drifter while it can still slide along the
+wall, an RCS turn stops by itself on the asked heading (both ways round past
+north), a free spin keeps turning within the top spin, a save squares the
+body on its tile and keeps the drift, a timed drift keeps stepping while it
+moves and stops at rest, and deleting the body drops its drift.
