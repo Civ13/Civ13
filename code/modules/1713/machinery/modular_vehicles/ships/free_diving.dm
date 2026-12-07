@@ -88,12 +88,15 @@
 		return FALSE
 	if (free_diving || free_dive_target(get_turf(src)) != B || stat)
 		return FALSE
+	if (!forceMove(B) || loc != B)
+		if (persistence_save_active())
+			to_chat(src, SPAN_WARNING("You can't dive while the region is saving. Try again shortly."))
+		return FALSE
 	if (!seabed_diving_rating())
 		free_diving = TRUE
 		if (swim_breath < 0)
 			swim_breath = swim_breath_max()
 		swim_breath = max(1, swim_breath - FREE_DIVE_DESCENT / 10)
-	forceMove(B)
 	if (seabed_diving_rating())
 		to_chat(src, SPAN_NOTICE("You sink to the seabed. Your suit holds the water out."))
 	else if (scuba_ready())
@@ -105,6 +108,10 @@
 // Swims back up to the open sea above. forced: the breath has run out.
 /// Has this human swim up to the surface. Forced ascents skip the hull check.
 /mob/living/human/proc/free_dive_surface(forced = FALSE)
+	return swim_to_surface(forced)
+
+// Both ascent paths commit breathing and decompression only after moving.
+/mob/living/human/proc/swim_to_surface(forced, after_safety_stop = FALSE)
 	var/turf/T = get_turf(src)
 	if (free_diving && submerged_built_hull_deck(T) && !sea_layer_cell(T))
 		if (!forced)
@@ -130,8 +137,13 @@
 		up = sea_layer_cell(T) ? locate(T.x, T.y, multiz_level_above(T.z)) : null
 		if (!sea_layer_open_surface(up) || up.iscovered())
 			return FALSE
+	if (!forceMove(up) || loc != up)
+		if (!forced && persistence_save_active())
+			to_chat(src, SPAN_WARNING("You can't surface while the region is saving. Try again shortly."))
+		return FALSE
 	free_diving = FALSE
-	forceMove(up)
+	if (after_safety_stop)
+		nitrogen_load = 0
 	scuba_surfaced()
 	if (forced)
 		adjustOxyLoss(FREE_DIVE_SPENT_OXYLOSS)
@@ -175,7 +187,7 @@
 	if (swim_breath <= 0)
 		if (!free_dive_surface(TRUE))
 			drowning = TRUE
-			to_chat(src, SPAN_DANGER("You are out of breath and there is a hull above you! You are drowning!"))
+			to_chat(src, SPAN_DANGER(persistence_save_active() ? "You are out of breath and cannot surface during the save!" : "You are out of breath and can't reach the surface! You are drowning!"))
 			adjustOxyLoss(10)
 		return
 	if (swim_breath <= FREE_DIVE_WARN_AT && swim_breath > FREE_DIVE_WARN_AT - 1)
