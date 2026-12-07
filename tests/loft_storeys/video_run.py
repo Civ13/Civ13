@@ -186,6 +186,11 @@ def main():
                     last_recorded = phase[5:] + '.mp4'
             time.sleep(0.05)
         time.sleep(2)
+        # A clip still recording when the run ended is finished and checked here, not in cleanup.
+        if recorder:
+            if not stop_recording(recorder):
+                bad_recordings.append(last_recorded)
+            recorder = None
         result = read_json(output / 'result.json')
         if not result:
             raise RuntimeError(f'No result.json (daemon exit {daemon.poll()}); see {output}')
@@ -196,7 +201,10 @@ def main():
             raise SystemExit(f'Recording failed for: {", ".join(bad_recordings)}')
     finally:
         if recorder:
-            stop_recording(recorder)
+            try:
+                stop_recording(recorder)
+            except Exception as error:  # cleanup below must still run
+                print(f'Stopping the recorder failed: {error}', flush=True)
         for process in (client, daemon):
             if process and process.poll() is None:
                 process.kill()
