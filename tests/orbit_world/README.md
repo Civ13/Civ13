@@ -421,3 +421,24 @@ lit and the port still knowing its way out.
 
 It also writes `reading_*.json` beside `result.json`: real readings the
 window's page can be opened with in a browser to picture it.
+
+## Orbit instrument panel
+
+```
+python3 tests/ecology_spawning/run_linux.py . tests/orbit_world/orbit_panel_probe.dm 300
+pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin <pinned bin> -Probe tests/orbit_world/orbit_panel_probe.dm
+python3 tests/sprites/create_orbit_panel_hud.py --check
+```
+
+`orbit_panel_probe.dm` checks the HUD panel of the orbital helm and of a
+module pod (`code/_onclick/hud/hud_orbit.dm`): no panel in open space or with
+one's back to the helm; the helm's ten tiles with the propellant needle, the
+range to the nearest port, the thruster and docking lamps and the notes; the
+thrust buttons firing her thrusters a tile at a time and the panel following
+her until she lies hatch to hatch; warnings for worn thrusters and a low
+tank; tiles that nobody else, and nobody who has stepped away, can press; the
+pod's ten tiles with its compass showing nose and drift, and its push, turn
+and brake buttons costing one key press each; and the panel coming down on
+letting go. `tests/orbit_world/test_orbit_panel_hud.py` checks the sprite
+sheet against its generator and that every state the code names is drawn.
+

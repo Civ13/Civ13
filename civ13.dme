@@ -185,6 +185,7 @@
 #include "code\_onclick\hud\hud_vehicles.dm"
 #include "code\_onclick\hud\hud_aircraft.dm"
 #include "code\_onclick\hud\hud_helicopter.dm"
+#include "code\_onclick\hud\hud_orbit.dm"
 #include "code\_onclick\hud\hud_tanks.dm"
 #include "code\_onclick\hud\hud_trains.dm"
 #include "code\_onclick\hud\human.dm"

@@ -16,7 +16,8 @@
 // west and end-on otherwise: turned all the way they rear up or fall over
 // under a rider who stays upright, so they turn by a third of it
 // (free_steer_tilt) - a lean into the heading, 15 degrees at most. Riders are
-// never turned: a person's sprite turned reads as falling.
+// never turned: a person's sprite turned reads as falling, but their seat
+// turns with the sprite so they stay on it (steer_seat_riders()).
 //
 // Speed is the same as before: the pace each vehicle already had, now split
 // along x and y. Each tile it enters is still checked and paid for by its own
@@ -163,6 +164,7 @@
 	if (was != side)
 		updatepassdir()
 	steer_turn_sprite(round(orbit_heading_delta(dir2angle(side), heading) * free_steer_tilt, 1))
+	steer_seat_riders()
 
 /// Turns the sprite by tilt degrees from its facing (clockwise positive).
 /obj/structure/vehicle/proc/steer_turn_sprite(tilt)
@@ -179,6 +181,34 @@
 /obj/structure/vehicle/proc/steer_tilted()
 	return
 
+// Riders and cargo stay where the turned sprite puts their seats: the seat a
+// rider is drawn at (its pixel offset from the middle of the tile, which is
+// where the sprite turns about) is turned by the same tilt, and the rider is
+// carried that much off the vehicle's offset. The rider's own sprite stays
+// upright. The seat itself is whatever the vehicle's seating set (a bicycle's
+// saddle lift, a canoe's fore and aft paddlers), so nothing here rewrites it.
+/// Carries everyone aboard at their seat turned by the sprite's tilt. Returns TRUE when a seat moved.
+/obj/structure/vehicle/proc/steer_seat_riders()
+	var/datum/vehicle_offset/O = offset_mover
+	if (!O)
+		return FALSE
+	var/cos_t = cos(steer_tilt)
+	var/sin_t = sin(steer_tilt)
+	for (var/atom/movable/A in O.carried)
+		if (A == src || QDELETED(A))
+			continue
+		var/sx = A.pixel_x - pixel_x
+		var/sy = A.pixel_y - pixel_y
+		var/dx = round(sx * cos_t + sy * sin_t - sx, 1)
+		var/dy = round(-sx * sin_t + sy * cos_t - sy, 1)
+		var/list/own = O.carried[A]
+		if (own[1] == dx && own[2] == dy)
+			continue
+		own[1] = dx
+		own[2] = dy
+		O.draw_one(A)
+		. = TRUE
+
 /// Drops the free heading: the vehicle is square on its facing again.
 /obj/structure/vehicle/proc/steer_square()
 	steer_heading = null
@@ -188,6 +218,8 @@
 	if (steer_tilt)
 		steer_tilt = 0
 		transform = matrix()
+		// Anyone still aboard sits square again with the sprite.
+		steer_seat_riders()
 
 /// Keeps turning every tick while a key is held.
 /obj/structure/vehicle/proc/steer_start()

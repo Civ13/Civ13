@@ -165,6 +165,7 @@
 	if (steer_on())
 		// Any heading: turn towards the keys, then roll along it (craft/vehicle_free_steer.dm).
 		steer_update()
+		steer_seat_riders()
 		var/list/split = steer_split(speed)
 		O.speed_x = split[1]
 		O.speed_y = split[2]
