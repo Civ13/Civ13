@@ -155,6 +155,12 @@
 		. += list(list("Engine burns", "no engine", "Stand the engine on a frame."))
 		return
 	. += list(list("Starting", "[round(start_fuel(), 0.1)] units", "Of one fuel in the tank before the engine will start."))
+	var/list/T = engine_type_torque(E ? E["path"] : null, engine_power())
+	. += list(list("Engine torque", "[T[1]] Nm peak", "A [cc]cc [engine_name()]: [engine_type_torque_text(E ? E["path"] : null, engine_power())]. It gives [round(engine_power())] power."))
+	if (plane())
+		. += list(list("Pulls", "[round(engine_limit())] against [round(crewed_weight())]", "Twice its engines' power; a plane hauls by its propeller, not its torque. Its frame bears [round(axis_power())]."))
+	else
+		. += list(list("Pulls", "[round(engine_limit())] against [round(crewed_weight())]", "Twice its power, times its torque rise ([T[5]]x) against a petrol engine's 1.15: a diesel, steam or electric drive hauls more for its power, a two-stroke or rotary engine less. Its axis bears [round(axis_power())]. The weight is fuelled with every seat filled."))
 	var/ground = top_interval()
 	if (!plane())
 		. += list(list("Engine burns", "[round(tile_burn() * FUEL_TILES_PER_100KM, 0.1)] units a 100 km", "A tile is a metre and a unit a litre, so 100 km is 100,000 tiles.[tracked() ? " Tracks burn four times what wheels do." : ""] Idling it sips [round(running_burn() * 3600, 0.01)] units an hour."))

@@ -356,8 +356,9 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 /datum/vehicle_draught/proc/crewed_weight()
 	return weight() + crew() * VEHICLE_DRAUGHT_CREW_WEIGHT
 
-// The most it can move: what the axis bears, and twice each engine's power
-// (a twin-engine plane's wing engines share the load).
+// The most it can move: what the axis bears, and what its engine pulls (by
+// its torque on land, twice its power in the air; a twin-engine plane's wing
+// engines share the load).
 /// Returns the power its axis can carry.
 /datum/vehicle_draught/proc/axis_power()
 	var/list/A = vehicle_draught_axes[axis]
@@ -379,7 +380,11 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	var/engines = count_parts("E")
 	if (!engines)
 		return 0
-	return engine_power() * 2 * ((plane() && width == 5) ? min(engines, 3) : 1)
+	// A land vehicle pulls by its engine's torque, as the built one does
+	// (engine_pull_power() in axis.dm); a plane by twice its power.
+	if (!plane())
+		return engine_type_pull(vehicle_draught_engines[engine]["path"], engine_power())
+	return engine_power() * 2 * (width == 5 ? min(engines, 3) : 1)
 
 /// Returns the lower of the axis power and the engine limit.
 /datum/vehicle_draught/proc/move_limit()

@@ -97,6 +97,14 @@
 	. += list(list("Push", "[pushes.len ? jointext(pushes, ", ") : "none"] against [weight]", "Her weight is her hull by what it is made of, and her fittings past the [burden()] she carries free. Half ahead needs a push of [weight * CRAFT_THRUST_HALF] and full ahead [weight * CRAFT_THRUST_FULL]; sails cannot make full ahead. Cargo and crew aboard weigh on her too."))
 	var/best = best_step()
 	. += list(list("Pace", "[air_draught_step_pace(best)] tiles a minute at [ship_draught_step_name(best)]", "Slow ahead makes [air_draught_step_pace(VESSEL_SPEED_SLOW)] tiles a minute, half ahead [air_draught_step_pace(VESSEL_SPEED_HALF)] and full ahead [air_draught_step_pace(VESSEL_SPEED_FULL)]."))
+	var/list/torques = list()
+	for (var/kind in engine_kinds())
+		var/list/P = ship_draught_pieces()[kind]
+		torques += "[P["name"]]: [engine_type_torque_text(P["path"], ship_draught_engine_power(P))]"
+	if (torques.len)
+		var/list/first = ship_draught_pieces()[engine_kinds()[1]]
+		var/list/T = engine_type_torque(first["path"], ship_draught_engine_power(first))
+		. += list(list("Engine torque", "[T[1]] Nm peak[torques.len > 1 ? " (first kind)" : ""]", "[jointext(torques, "; ")]. At sea an engine drives by its power through the screw; its torque sets how hard it pulls on a belt pulley or a land vehicle."))
 	var/list/engines = fuel_engines()
 	if (engines.len)
 		var/step = engine_step()

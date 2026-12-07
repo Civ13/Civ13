@@ -27,7 +27,9 @@
 //   DECKS     list(key, name, weight of a tile)
 //   CELLS     list(key, name, what it holds up full)
 //   PARTS     list(key, name)
-//   ENGINES   list(key, name, min cc, max cc, steel per 1000 cc, power per 1000 cc)
+//   ENGINES   list(key, name, min cc, max cc, steel per 1000 cc, power per 1000 cc,
+//             peak Nm per unit of power, peak rpm (0 from a standstill),
+//             full-power Nm per unit of power, rated rpm, torque rise)
 //   MIN, MAX  the sizes a sheet may be, each way
 //   CREW_MAX  the largest crew a sheet may be drawn for
 //   DECK_MAX  the most tiles of deck an airship may have
@@ -157,7 +159,8 @@
 	for (var/key in vehicle_draught_engines)
 		var/list/E = vehicle_draught_engines[key]
 		var/obj/structure/engine/internal/P = E["path"]
-		engines += list(list(key, E["name"], E["min"], E["max"], E["steel"], initial(P.maxpower)))
+		var/list/T = engine_type_torque(P, 1000)
+		engines += list(list(key, E["name"], E["min"], E["max"], E["steel"], initial(P.maxpower), T[1] / 1000, T[2], T[3] / 1000, T[4], T[5]))
 	var/list/examples = list()
 	for (var/datum/air_draught/E in air_draught_examples())
 		examples += list(air_designer_sheet(E))
@@ -456,10 +459,11 @@ g.style.width=(W*T)+'px';g.style.height=(L*T)+'px';
 for(r=1;r<=L;r++)for(c=1;c<=W;c++)h+=tile(c,r);g.innerHTML=h;
 $('dims').innerHTML=W+' wide, '+L+' long';light();}
 function opts(sel,list,val){var h='',i;for(i=0;i<list.length;i++)h+='<option value="'+esc(list[i][0])+'"'+(list[i][0]==val?' selected':'')+'>'+esc(list[i][1])+'</option>';sel.innerHTML=h;sel.value=val;}
+function torque(e,p){return Math.round(e[6]*p)+' Nm from '+(e[7]?e[7]+' rpm':'a standstill');}
 function controls(){var i,a=[],e=engine(),p;
 opts($('eng'),ENGINES,EN);for(i=MIN;i<=MAX;i++)a.push([i,i]);opts($('sw'),a,W);opts($('sl'),a,L);
 $('cc').value=CC;$('cc').min=e[2];$('cc').max=e[3];p=Math.round(e[5]*CC/1000);
-$('engh').innerHTML=e[2]+' to '+e[3]+' cc &middot; each engine pushes '+p;
+$('engh').innerHTML=e[2]+' to '+e[3]+' cc &middot; each engine pushes '+p+'<br>'+torque(e,p);
 $('crew').value=CREW;$('crew').max=CREW_MAX;$('crewh').innerHTML='0 to '+CREW_MAX+' aboard; each weighs 1';
 palette();}
 function pname(kind,k){var r=kind=='p'&&k=='E'?row(PARTS,k):null;return r?r[1]:nameOf(kind,k);}

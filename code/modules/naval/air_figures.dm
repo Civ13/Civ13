@@ -107,6 +107,7 @@
 		var/capacity = fuel_capacity()
 		. += list(list("Fuel tank", "[capacity] units an engine", "Of [fuels]. Each engine draws from its own tank; reckoned on the smallest. Built tanks leave empty."))
 		. += list(list("Starting", "[round(start_fuel(), 0.1)] units", "Of one fuel in a tank before its engine will start."))
+		. += list(list("Engine torque", "[engine_type_torque(E ? E["path"] : null, engine_power())[1]] Nm peak", "Each [cc]cc engine: [engine_type_torque_text(E ? E["path"] : null, engine_power())]. Her propellers push by its power; its torque does not change her speed."))
 		var/list/burns = list()
 		var/list/lasts = list()
 		var/list/ranges = list()
