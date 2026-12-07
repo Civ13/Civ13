@@ -815,7 +815,11 @@
 	sleep(40)
 	busy = FALSE
 
-	if (!Adjacent(user)) return		//Person has moved away from the sink
+	if (QDELETED(src) || QDELETED(user) || !Adjacent(user))
+		return
+	if (heat_dried() || volume <= 0)
+		to_chat(user, SPAN_WARNING("\The [src] ran dry before you finished washing."))
+		return
 
 	user.clean_blood()
 	if (ishuman(user))
