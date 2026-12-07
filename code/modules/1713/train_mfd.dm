@@ -17,6 +17,12 @@
 //   of the line. Distance, closing speed, where the brake would stop the
 //   train and a lamp for each thing the stop asks for, the fault of the first
 //   dark one written under them, with the driving controls beside.
+// - TRAIN: the guard's journal as a page (train_list_entries() in
+//   train_conductor.dm): every vehicle from the front with its weight,
+//   handbrake, axle boxes, locked doors, load and destination card, the
+//   engines' pull against the train's weight and the tail lamp. It is the one
+//   page for anybody aboard or beside the train who is not in a cab: the
+//   guard's journal opens it.
 //
 // Units worked in multiple read the engine that sets the pace, as the panel
 // does. Nothing here changes how a train runs, and nothing is saved.
@@ -27,17 +33,50 @@
 #define TRAIN_MFD_ASIDE 2                  // tiles from the rails a lineside post may stand
 #define TRAIN_MFD_STOP_SIGHT 40            // tiles the STOP page looks ahead for something to stop at
 
+// Anybody aboard the train or standing beside it may read its TRAIN page.
+/// Returns TRUE when user stands aboard or beside this car's train.
+/obj/structure/trains/proc/mfd_aboard(mob/user)
+	var/obj/structure/trains/T = ishuman(user) ? train_beside(user) : null
+	return T && T.train_head() == train_head()
+
+/obj/structure/trains/mfd_pages(mob/user)
+	return mfd_aboard(user) ? list("TRAIN") : null
+
+/obj/structure/trains/mfd_usable(mob/user)
+	return mfd_aboard(user)
+
+/obj/structure/trains/mfd_title(mob/user)
+	var/obj/structure/trains/head = train_head()
+	return "Train of [head.name]"
+
+/obj/structure/trains/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+	if (page == "TRAIN")
+		return mfd_consist(user)
+	return list()
+
+/obj/structure/trains/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+	return "The list is only to read."
+
+// In the cab every page; elsewhere aboard, the TRAIN page alone.
 /obj/structure/trains/locomotive/mfd_pages(mob/user)
-	return list("DRIVE", "LINE", "STOP")
+	var/mob/living/human/H = user
+	if (istype(H) && cab_stand_ok(H))
+		return list("DRIVE", "LINE", "STOP", "TRAIN")
+	return ..()
 
 /obj/structure/trains/locomotive/mfd_usable(mob/user)
 	var/mob/living/human/H = user
-	return istype(H) && cab_stand_ok(H)
+	return (istype(H) && cab_stand_ok(H)) || ..()
 
 /obj/structure/trains/locomotive/mfd_title(mob/user)
 	return "[name]"
 
 /obj/structure/trains/locomotive/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+	if (page == "TRAIN")
+		return ..()
+	var/mob/living/human/H = user
+	if (!istype(H) || !cab_stand_ok(H))
+		return list()
 	var/obj/structure/trains/locomotive/E = linked_driver()
 	switch (page)
 		if ("DRIVE")
@@ -56,6 +95,8 @@
 	var/mob/living/human/H = user
 	if (!istype(H) || H.incapacitated())
 		return "You cannot work the controls like this."
+	if (page == "TRAIN" || !cab_stand_ok(H))
+		return ..()
 	switch (order)
 		if ("control")
 			if (page != "DRIVE" && page != "STOP")
@@ -398,6 +439,34 @@
 			if (!(TR in own))
 				return TR
 	return null
+
+/////////////////////////////////////////////////////////////////////////////
+// TRAIN
+
+// The TRAIN page: the guard's journal, a row a vehicle from the front, with
+// the one user is aboard or beside marked "here" and the engine that sets the
+// pace marked "driving".
+/// Returns the TRAIN page reading of this car's train for user.
+/obj/structure/trains/proc/mfd_consist(mob/user)
+	var/list/T = train_list_entries(src)
+	if (!T)
+		return list()
+	var/obj/structure/trains/near = train_beside(user)
+	var/list/rows = list()
+	var/n = 0
+	for (var/list/E in T["cars"])
+		n++
+		var/list/pieces = E["pieces"]
+		var/obj/structure/trains/locomotive/L = E["engine"]
+		var/list/row = list("n" = n, "name" = "[E["name"]]", "weight" = round(E["weight"], 0.1), "brake" = !!E["brake"], "axle" = E["axle"], "wrecked" = !!E["wrecked"], "locked" = E["locked"], "card" = E["card"] ? "[E["card"]]" : null, "load" = E["load"], "tiles" = pieces.len, "here" = (near in pieces))
+		if (L)
+			row["engine"] = L.engine_disabled() ? "wrecked" : (L.on ? "running" : "stopped")
+			if (L.driving)
+				row["driving"] = TRUE
+		rows[++rows.len] = row
+	var/weight = T["weight"]
+	var/pull = T["pull"]
+	return list("cars" = rows, "vehicles" = T["vehicles"], "tiles" = T["tiles"], "weight" = round(weight, 0.1), "pull" = round(pull, 0.1), "overloaded" = pull > 0 && weight > pull, "braked" = T["braked"], "tail" = trim(T["tail"]), "tail_lit" = findtext(T["tail"], "showing") ? TRUE : FALSE)
 
 #undef TRAIN_MFD_RANGES
 #undef TRAIN_MFD_STUB

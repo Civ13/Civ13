@@ -108,17 +108,20 @@
 			return P
 	return null
 
-// The train `any` is part of, as lines of text: a heading, then one line a
-// vehicle from the front.
-/// Returns the list of lines connected to the train containing the given car.
-/proc/train_list_lines(obj/structure/trains/any)
-	var/list/lines = list()
+// The train `any` is part of, vehicle by vehicle from the front, as the
+// guard's journal reads it and the cab display's TRAIN page shows it
+// (train_mfd.dm): list("cars" = one entry a vehicle, "vehicles", "tiles",
+// "weight", "pull", "braked", "tail"), or null with no train. Each entry has
+// "name", "weight", "brake", "axle" (oiled, dry, hot or seized), "wrecked",
+// "locked" doors, "card", "engine" (the locomotive or null), "pieces" (its
+// cars in the train, front first) and "load" (bulk freight text or null).
+/// Returns the guard's journal entries for the train containing the given car, or null.
+/proc/train_list_entries(obj/structure/trains/any)
 	if (!any)
-		return lines
+		return null
 	var/list/cars = train_consist_list(any.train_head())
 	var/weight = 0
 	var/pull = 0
-	var/vehicles = 0
 	var/braked = 0
 	var/last = null
 	var/list/entry = null
@@ -127,9 +130,10 @@
 		var/id = car.car_id ? car.car_id : "\ref[car]"
 		if (id != last)
 			last = id
-			vehicles++
-			entry = list("name" = car.name, "weight" = 0, "brake" = FALSE, "axle" = "oiled", "wrecked" = FALSE, "locked" = 0, "engine" = null, "card" = car.card_text())
+			entry = list("name" = car.name, "weight" = 0, "brake" = FALSE, "axle" = "oiled", "wrecked" = FALSE, "locked" = 0, "engine" = null, "card" = car.card_text(), "pieces" = list(), "load" = null)
 			entries += list(entry)
+		var/list/pieces = entry["pieces"]
+		pieces += car
 		var/car_weight = car.car_load_weight()
 		weight += car_weight
 		entry["weight"] += car_weight
@@ -151,8 +155,23 @@
 			for (var/obj/structure/train_part/edge/G in P.deck_parts)
 				if (G.is_locked())
 					entry["locked"]++
-	var/n = 0
+			var/obj/structure/trains/platform/store = P.bulk_store()
+			if (store == P && store.bulk_amount > 0)
+				entry["load"] = "[store.bulk_amount] of [P.bulk_max()] [train_bulk_name(store.bulk_path)]"
 	for (var/list/E in entries)
+		if (E["brake"])
+			braked++
+	return list("cars" = entries, "vehicles" = entries.len, "tiles" = cars.len, "weight" = weight, "pull" = pull, "braked" = braked, "tail" = train_tail_lamp_text(cars))
+
+// The same as lines of text: a heading, then one line a vehicle from the front.
+/// Returns the list of lines connected to the train containing the given car.
+/proc/train_list_lines(obj/structure/trains/any)
+	var/list/lines = list()
+	var/list/T = train_list_entries(any)
+	if (!T)
+		return lines
+	var/n = 0
+	for (var/list/E in T["cars"])
 		n++
 		var/list/notes = list()
 		var/obj/structure/trains/locomotive/L = E["engine"]
@@ -162,7 +181,6 @@
 			notes += "wrecked"
 		if (E["brake"])
 			notes += "handbrake on"
-			braked++
 		switch (E["axle"])
 			if ("seized")
 				notes += "axle seized"
@@ -176,7 +194,12 @@
 		if (E["card"])
 			notes += "carded \"[E["card"]]\""
 		lines += "[n]. [E["name"]], weight [round(E["weight"], 0.1)][notes.len ? ": [jointext(notes, ", ")]" : ""]"
-	var/heading = "[vehicles] vehicle\s, [cars.len] tile\s long, weight [round(weight, 0.1)]."
+	var/vehicles = T["vehicles"]
+	var/tiles = T["tiles"]
+	var/weight = T["weight"]
+	var/pull = T["pull"]
+	var/braked = T["braked"]
+	var/heading = "[vehicles] vehicle\s, [tiles] tile\s long, weight [round(weight, 0.1)]."
 	if (pull > 0)
 		heading += " Its engines pull [round(pull, 0.1)] at full speed[weight > pull ? ", so it is overloaded" : ""]."
 	else
@@ -184,13 +207,13 @@
 	if (braked)
 		heading += " [braked] handbrake\s on."
 	// The tail lamp (train_stations.dm).
-	heading += train_tail_lamp_text(cars)
+	heading += T["tail"]
 	lines.Insert(1, heading)
 	return lines
 
 /obj/item/train_list
 	name = "guard's journal"
-	desc = "The guard's book of the train. Use it aboard or beside a train to list it car by car: weights, handbrakes, hot axle boxes and locked doors."
+	desc = "The guard's book of the train. Use it aboard or beside a train to list it car by car: weights, handbrakes, hot axle boxes, locked doors and loads."
 	icon = 'icons/obj/vehicles/train_platforms.dmi'
 	icon_state = "guard_journal"
 	w_class = 2
@@ -201,6 +224,10 @@
 	var/obj/structure/trains/TR = train_beside(user)
 	if (!TR)
 		to_chat(user, "Stand aboard or beside a train to list it.")
+		return
+	// With a display to hand the list opens as the TRAIN page (train_mfd.dm).
+	if (!vehicle_mfd_open(user, TR, 0, "TRAIN"))
+		user.visible_message("[user] walks an eye along the train and opens \the [src].", "You open the train's list.")
 		return
 	user.visible_message("[user] walks an eye along the train and writes in \the [src].", "You list the train:")
 	for (var/line in train_list_lines(TR))

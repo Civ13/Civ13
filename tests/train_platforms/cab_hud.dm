@@ -155,7 +155,8 @@
 // and the Harbour board abreast of 23.
 /proc/platform_cab_mfd_checks(obj/structure/trains/locomotive/E, mob/living/human/driver, mob/living/human/fireman, mob/living/human/guest, obj/structure/rails/split/switcher/SW)
 	var/list/pages = E.mfd_pages(driver)
-	platform_check("cab_mfd/pages_for_whoever_stands_in_the_cab", pages.len == 3 && pages[1] == "DRIVE" && pages[2] == "LINE" && pages[3] == "STOP" && E.mfd_usable(driver) && E.mfd_usable(fireman) && !E.mfd_usable(guest) && vehicle_mfd_open(driver, E) && !vehicle_mfd_of(driver, 1))
+	var/list/guest_pages = E.mfd_pages(guest)
+	platform_check("cab_mfd/pages_for_whoever_stands_in_the_cab", pages.len == 4 && pages[1] == "DRIVE" && pages[2] == "LINE" && pages[3] == "STOP" && pages[4] == "TRAIN" && E.mfd_usable(driver) && E.mfd_usable(fireman) && (!guest_pages || (guest_pages.len == 1 && guest_pages[1] == "TRAIN")) && vehicle_mfd_open(driver, E) && !vehicle_mfd_of(driver, 1))
 
 	// The line ahead, traced over the rails.
 	var/list/L = E.mfd_line(40)
@@ -238,3 +239,21 @@
 	E.rail_speed = 0
 	var/list/end_too = E.mfd_stop("end")
 	platform_check("cab_mfd/stop_at_a_station_board", short && running["brake_now"] && running["speed"] == 144 && end_too["target"] == "end" && end_too["tiles"] == 5)
+
+	// TRAIN: the guard's journal as a page, with the reader's vehicle marked.
+	var/list/C = E.mfd_reading("TRAIN", driver)
+	var/list/rows = C["cars"]
+	var/list/first_row = rows && rows.len ? rows[1] : list()
+	var/list/journal = train_list_lines(E)
+	platform_check("cab_mfd/train_page", rows && rows.len == C["vehicles"] && journal.len == rows.len + 1 && first_row["n"] == 1 && first_row["engine"] == "stopped" && first_row["here"] && C["tiles"] >= rows.len && C["weight"] > 0 && istext(C["tail"]))
+
+	// Beside the train but out of the cab: the TRAIN page alone, and nothing to press.
+	var/mob/living/human/platform_rider/porter = new(platform_turf(459, 19))
+	var/list/beside = E.mfd_pages(porter)
+	var/list/blank_drive = E.mfd_reading("DRIVE", porter)
+	var/why = E.mfd_order("DRIVE", "control", "Throttle up", porter)
+	var/list/away = list()
+	porter.loc = platform_turf(466, 10)
+	away = E.mfd_pages(porter)
+	qdel(porter)
+	platform_check("cab_mfd/aboard_reads_the_train_only", beside && beside.len == 1 && beside[1] == "TRAIN" && E.mfd_usable(driver) && !blank_drive.len && istext(why) && E.throttle == 0 && !away)

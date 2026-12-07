@@ -8,7 +8,7 @@
 // from the server shows for a few seconds.
 //
 // A page is drawn by its own renderer when it has one (PAGES in the script:
-// DRIVE, LINE and STOP, the train's) and by the generic one when it has none: its
+// DRIVE, LINE, STOP and TRAIN, the train's) and by the generic one when it has none: its
 // reading as a table of names and values, lists flattened, so a vehicle's new
 // page shows before it gets art.
 //
@@ -30,6 +30,15 @@
 //   lamp for each thing the stop asks for with the fault of the first dark one
 //   under them, the places to stop at (click one to choose it) and the same
 //   control keys and keyboard as DRIVE.
+// - TRAIN: the guard's journal, only to read. The train's figures in a strip
+//   (vehicles, length, weight against the engines' pull, handbrakes, tail
+//   lamp), then what wants attention, the gravest first (seized or hot axle,
+//   wrecked, a handbrake on with an engine driving, overloaded, no tail lamp,
+//   dry axle boxes), then the train drawn front to the left, a block a
+//   vehicle as long as its tiles with the reader's own marked, and a row a
+//   vehicle. A train too long for the rows goes to two columns of shorter
+//   rows, then to leaves turned in the window alone (the keys under the rows,
+//   left and right, or a click on the drawn train): no order is sent.
 //
 // One block of data where the server puts the first reading: REF, this
 // display's ref for the links, and FIRST (mfd.dm reading()). The server calls
@@ -177,6 +186,48 @@ button.stop.on{background:#ffb53d;color:#04090c}
 .tg.more{cursor:default;border-style:dashed;color:#4f8f9a}
 button.now{border-color:#ff5d4a;color:#ff7a66}
 #sctl button u{position:relative;background:inherit;padding-left:5px}
+#t_sum{display:flex;align-items:center}
+.ts{flex:0 0 auto;padding:0 16px;border-left:1px solid #0e2a33;white-space:nowrap}
+.ts.first{padding-left:2px;border-left:0}
+.ts.last{padding-right:2px}
+.ts .k{display:block;margin-bottom:1px}
+.ts .v{font-size:18px}
+.ts .lamp{display:inline-block;margin:2px 0 0 0;padding:3px 8px}
+#t_load{flex:1 1 0;min-width:0}
+#t_load .bar{margin:4px 0 1px 0}
+#t_iss{display:flex;flex-wrap:wrap;margin-right:-4px}
+#t_iss .w{flex:0 0 auto;width:calc(33.33% - 4px);box-sizing:border-box;margin-right:4px}
+#t_iss .w small{font-size:11px;letter-spacing:0;margin-left:8px;color:#e6fdff}
+#t_box{position:relative;height:104px;background:#03070a}
+#consist{display:block;position:absolute;left:0;top:0}
+#t_cols{display:flex}
+.tcol{flex:1 1 0;min-width:0}
+.tcol.tc2{margin-left:10px}
+.tr{display:flex;height:18px;line-height:17px;box-sizing:border-box;white-space:nowrap;border-bottom:1px solid #0e2a33;border-left:3px solid transparent;padding:0 4px 0 5px;color:#9fe8f0}
+.tr span{flex:0 0 auto;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;padding-right:8px}
+.tr.hd{color:#4f8f9a;font-size:10px;letter-spacing:1px;border-bottom-color:#1c4a55}
+.tr.r2{border-left-color:#ff5d4a;background:#1c0d0c}
+.tr.r1{border-left-color:#ffb53d}
+.tr.here{background:#0d2630}
+.tr.r2.here{background:#241512}
+.tr .xn{width:28px;text-align:right;color:#e6fdff}
+.tr .xy{width:38px;padding-right:6px}
+.tr .xv{flex:1 1 0;min-width:0;letter-spacing:1px;color:#e6fdff}
+.tr .xw{width:58px;text-align:right;padding-right:14px;color:#e6fdff}
+.tr .xe{width:104px}
+.tr .xb{width:56px}
+.tr .xa{width:66px}
+.tr .xd{width:78px}
+.tr .xl{width:136px}
+.tr .xc{width:112px;padding-right:0;color:#e6fdff}
+.tr .xo{flex:1.25 1 0;min-width:0;padding-right:0}
+.tr.hd span{color:#4f8f9a}
+.tr.hd .xn{letter-spacing:0}
+.tr small{font-size:10px;color:#4f8f9a}
+.tr u{text-decoration:none;display:inline-block;height:13px;line-height:13px;padding:0 4px;margin-right:6px;background:#e6fdff;color:#04090c;font-size:10px;letter-spacing:1px;vertical-align:1px}
+#t_pgr{display:flex;align-items:center;height:26px;margin-top:4px}
+#t_pgr button{flex:0 0 auto;height:22px;margin:0 4px 0 0;text-align:center;padding:0 10px}
+#t_pgr .dim{margin-left:8px;font-size:10px;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style></head><body><div id='bezel'>
 <div id='top'><span id='slot'></span><span id='title'></span><span id='pname'></span></div>
 <div id='screen'><div id='view'>
@@ -216,6 +267,12 @@ button.now{border-color:#ff5d4a;color:#ff7a66}
 <div class='sec' style='flex:1 1 0;min-height:0;display:flex;flex-direction:column'><h2>STOP AT <span>tiles</span></h2><div class='in' id='s_targets' style='flex:1 1 0;min-height:0'></div></div>
 <div class='sec' style='margin-bottom:0'><h2>CONTROLS <span id='s_st'></span></h2><div class='in'><div id='sctl'></div><div id='skhelp'></div></div></div>
 </div></div></div>
+<div class='pg' id='p_TRAIN'><div class='col'>
+<div class='sec'><h2>THE TRAIN <span id='t_tail'></span></h2><div class='in'><div id='t_sum'></div></div></div>
+<div class='sec'><h2>ATTENTION <span id='t_in'></span></h2><div class='in' style='padding-bottom:1px'><div id='t_iss'></div></div></div>
+<div class='sec'><h2>CONSIST <span>the front to the left</span></h2><div id='t_box'><canvas id='consist' width='10' height='10'></canvas></div></div>
+<div class='sec fill' style='display:flex;flex-direction:column'><h2>VEHICLES <span id='t_cnt'></span></h2><div class='in' id='t_tab' style='flex:1 1 0;min-height:0;overflow:hidden;padding:3px 6px 0 6px'></div></div>
+</div></div>
 <div class='pg' id='p_GEN'><div id='gen'></div></div>
 <div class='pg' id='p_NONE'><div id='none'>NO PAGE TO SHOW</div></div>
 </div><div id='status'></div></div>
@@ -255,11 +312,12 @@ SAID='';e.className='';
 var d=R.d||{},t='';
 if(R.page=='DRIVE')t=d.summary||'';
 else if(R.page=='LINE')t='The track ahead the way the reverser is set, the train at the foot of the scope. The bright run from the train is where it would stop if the brake went on now.';
+else if(R.page=='TRAIN')t='The train from the front, as the guard\'s journal lists it. It is only to read: nothing is worked from this page.'+(d.tail?' '+d.tail:'');
 else if(R.page=='STOP')t='The last tiles up to the stop chosen on the right, the train at the foot of the strip. The bright run from the train is what the brake needs if it goes on now: keep it short of the mark.';
 e.innerHTML=esc(t);
 }
 function render(){
-var id=!R.page?'NONE':PAGES[R.page]?R.page:'GEN',ids=['DRIVE','LINE','STOP','GEN','NONE'],i;
+var id=!R.page?'NONE':PAGES[R.page]?R.page:'GEN',ids=['DRIVE','LINE','STOP','TRAIN','GEN','NONE'],i;
 for(i=0;i<ids.length;i++)$('p_'+ids[i]).style.display=ids[i]==id?'block':'none';
 SHOWN=id;frame();
 try{if(id=='GEN')generic(R.d||{});else if(id!='NONE')PAGES[id](R.d||{});}catch(e){}
@@ -664,13 +722,168 @@ g.fillStyle=C.bg;g.fillRect(cx-tw+3,y0+tw+5,tw*2-6,4);
 g.font='10px '+FONT;g.textAlign='left';g.fillStyle=C.dim;g.fillText('TILES',6,12);
 g.textAlign='right';g.fillText(d.reverser>0?'RUNNING FORWARD':'RUNNING BACKWARD',W-8,H-7);
 }
-var PAGES={DRIVE:drive,LINE:line,STOP:stopPage};
+// ---- TRAIN
+var TPG=0,TPGS=1,TPER=0,THIT=[];
+function nos(a,room){var i,h='No. '+a[0],t;room=room||24;for(i=1;i<a.length;i++){t=h+', '+a[i];if(t.length+(i<a.length-1?4:0)>room)break;h=t;}if(i<a.length)h+=' +'+(a.length-i);return h;}
+// 2: wants seeing to now, 1: worth a look, 0: in order
+function carIssue(c,drv){
+if(c.axle=='seized'||c.axle=='hot'||c.wrecked||c.engine=='wrecked'||(c.brake&&drv))return 2;
+return c.axle=='dry'?1:0;
+}
+function tpage(i){if(i<0||i>=TPGS||i==TPG)return;TPG=i;if(SHOWN=='TRAIN')trainPage(R.d||{});}
+function tclick(e){e=e||window.event;var r=$('consist').getBoundingClientRect(),x=e.clientX-r.left,i;
+if(TPGS<2||TPER<1)return;for(i=0;i<THIT.length;i++)if(x>=THIT[i][0]&&x<THIT[i][1]){tpage(Math.floor(THIT[i][2]/TPER));return;}}
+function trow(c,drv,wide){
+var lvl=carIssue(c,drv),h='<div class="tr'+(lvl==2?' r2':lvl==1?' r1':'')+(c.here?' here':'')+'">',name=esc(String(c.name||'')).toUpperCase();
+var eng=!c.engine?'':c.engine=='wrecked'?'<b class="bad">WRECKED</b>':c.engine=='running'?'<b class="ok" style="font-weight:normal">RUNNING</b>':'STOPPED';
+if(c.engine&&c.driving)eng+=' <small>PACE</small>';
+if(c.wrecked&&c.engine!='wrecked')eng+=(eng?' ':'')+'<b class="bad">WRECKED</b>';
+var ax=c.axle=='seized'?'<b class="bad">SEIZED</b>':c.axle=='hot'?'<b class="bad">HOT</b>':c.axle=='dry'?'<b class="amb" style="font-weight:normal">DRY</b>':'';
+var load=c.load?esc(String(c.load)).toUpperCase():'',card=c.card?esc(String(c.card)):'',lk=Number(c.locked)||0;
+h+='<span class="xn'+(lvl==2?' bad':'')+'">'+esc(c.n)+'</span>';
+if(wide){h+='<span class="xy">'+(c.here?'<u>YOU</u>':'')+'</span><span class="xv" title="'+name+'">'+name+'</span><span class="xw">'+num(c.weight,1)+'</span>';
+h+='<span class="xe">'+(eng||'<i class="dim">-</i>')+'</span>';
+h+='<span class="xb">'+(c.brake?'<b class="'+(drv?'bad':'amb')+'">ON</b>':'<i class="dim">-</i>')+'</span>';
+h+='<span class="xa">'+(ax||'<i class="dim" style="font-style:normal">OILED</i>')+'</span>';
+h+='<span class="xd">'+(lk?lk+' <small>LOCKED</small>':'<i class="dim">-</i>')+'</span>';
+h+='<span class="xl" title="'+load+'">'+(load||'<i class="dim">-</i>')+'</span><span class="xc" title="'+card+'">'+(card||'<i class="dim">-</i>')+'</span>';}
+else{var ns=[];if(eng)ns.push(eng);if(c.brake)ns.push('<b class="'+(drv?'bad':'amb')+'">BRAKE ON</b>');
+if(ax)ns.push(c.axle=='seized'?'<b class="bad">AXLE SEIZED</b>':c.axle=='hot'?'<b class="bad">HOT AXLE</b>':'<b class="amb" style="font-weight:normal">AXLES DRY</b>');
+if(lk)ns.push(lk+' <small>LOCKED</small>');if(load)ns.push(load);if(card)ns.push('&quot;'+card+'&quot;');
+h+='<span class="xv" title="'+name+'">'+name+'</span><span class="xw">'+num(c.weight,1)+'</span><span class="xo" title="'+ns.join(', ').replace(/<[^>]+>/g,'')+'">'+(c.here?'<u>YOU</u>':'')+(ns.join(', ')||'<i class="dim">-</i>')+'</span>';}
+return h+'</div>';
+}
+function trainPage(d){
+var cars=d.cars||[],n=cars.length,i,c,h='',drv=false;
+var seized=[],hot=[],dry=[],wreck=[],ewreck=[],hb=[];
+for(i=0;i<n;i++)if(cars[i].driving)drv=true;
+for(i=0;i<n;i++){c=cars[i];if(c.axle=='seized')seized.push(c.n);else if(c.axle=='hot')hot.push(c.n);else if(c.axle=='dry')dry.push(c.n);
+if(c.engine=='wrecked')ewreck.push(c.n);else if(c.wrecked)wreck.push(c.n);if(c.brake)hb.push(c.n);}
+// the train's figures
+var wt=Number(d.weight)||0,pull=Number(d.pull)||0,full=Math.max(wt,pull)*1.15||1,braked=Number(d.braked)||0;
+$('t_tail').innerHTML=n?esc(d.tail||''):'';
+h='<div class="ts first"><span class="k">VEHICLES</span><span class="v">'+num(d.vehicles===undefined?n:d.vehicles)+'</span></div>';
+h+='<div class="ts"><span class="k">LENGTH</span><span class="v">'+num(d.tiles)+' <small>tiles</small></span></div>';
+h+='<div class="ts" id="t_load"><div class="gr"><span><span class="k" style="display:inline">WEIGHT</span> <span class="v'+(d.overloaded?' bad':'')+'">'+num(wt,1)+'</span></span>';
+h+='<span class="v '+(pull<=0?'amb':d.overloaded?'bad':'ok')+'" style="font-size:12px;letter-spacing:1px">'+(pull<=0?'NO WORKING ENGINE':d.overloaded?'OVERLOADED BY '+num(wt-pull,1):num(pull-wt,1)+' IN HAND')+'</span>';
+h+='<span><span class="k" style="display:inline">ENGINES PULL</span> <span class="v'+(pull<=0?' dim':'')+'">'+(pull>0?num(pull,1):'- -')+'</span></span></div>';
+h+='<div class="bar"><i style="width:'+(Math.min(1,wt/full)*100)+'%;background:'+(d.overloaded?C.red:pull>0?C.fg:C.dim)+'"></i>'+(pull>0?'<b'+(d.overloaded?'':' class="g2"')+' style="left:'+(pull/full*100)+'%"></b>':'')+'</div></div>';
+h+='<div class="ts"><span class="k">HANDBRAKES</span><span class="v'+(braked?(drv?' bad':' amb'):'')+'">'+(braked?braked+' <small>ON</small>':'OFF')+'</span></div>';
+h+='<div class="ts last"><span class="k">TAIL LAMP</span><div class="lamp '+(d.tail_lit?'green':'amber')+'" title="'+esc(d.tail||'')+'">'+(d.tail_lit?'SHOWING':'NONE')+'</div></div>';
+$('t_sum').innerHTML=n?h:'<div class="dim" style="padding:4px 2px">No train to list here.</div>';
+// what wants attention, the gravest first
+var is=[];
+function iss(t,a,l){is.push([t,nos(a,Math.floor((258-t.length*8.3)/6.7)),l]);}
+if(seized.length)iss('AXLE SEIZED',seized,2);
+if(hot.length)iss('HOT AXLE BOX',hot,2);
+if(wreck.length)iss('WRECKED',wreck,2);
+if(ewreck.length)iss('ENGINE WRECKED',ewreck,2);
+if(drv&&hb.length)iss('HANDBRAKE ON, DRIVING',hb,2);
+if(d.overloaded)is.push(['OVERLOADED','by '+num(wt-pull,1),2]);
+if(n&&!d.tail_lit)is.push(['NO TAIL LAMP','last vehicle',1]);
+if(n&&pull<=0)is.push(['NO WORKING ENGINE','',1]);
+if(dry.length)iss('AXLE BOXES DRY',dry,1);
+h='';for(i=0;i<is.length;i++){var ic=is[i][2]==2?'#ff7a66':'#ffc869';h+='<div class="w" style="color:'+ic+';border-left-color:'+ic+'" title="'+esc(is[i][0]+' '+is[i][1])+'">'+is[i][0]+(is[i][1]?'<small>'+esc(is[i][1])+'</small>':'')+'</div>';}
+$('t_in').innerHTML=is.length?String(is.length):'';
+$('t_iss').innerHTML=h||'<div class="w ok" style="border-left-color:#7be495">'+(n?'ALL IN ORDER':'NOTHING TO REPORT')+'</div>';
+// a row a vehicle: wide rows, then two columns of short ones, then leaves
+var room=$('t_tab').clientHeight-3,per=Math.max(3,Math.floor((room-18)/18)),wide=n<=per,from=0,to=n;
+TPGS=1;TPER=n;
+if(!wide&&n>per*2){per=Math.max(3,Math.floor((room-18-30)/18));TPER=per*2;TPGS=Math.ceil(n/TPER);if(TPG>=TPGS)TPG=TPGS-1;if(TPG<0)TPG=0;from=TPG*TPER;to=Math.min(n,from+TPER);}
+else TPG=0;
+var hd=wide?'<div class="tr hd"><span class="xn">NO</span><span class="xy"></span><span class="xv">VEHICLE</span><span class="xw">WEIGHT</span><span class="xe">STATE</span><span class="xb">BRAKE</span><span class="xa">AXLES</span><span class="xd">DOORS</span><span class="xl">LOAD</span><span class="xc">CARD</span></div>':'<div class="tr hd"><span class="xn">NO</span><span class="xv">VEHICLE</span><span class="xw">WEIGHT</span><span class="xo">NOTES</span></div>';
+h='<div id="t_cols"><div class="tcol">'+hd;
+for(i=from;i<to;i++){if(!wide&&i==from+per)h+='</div><div class="tcol tc2">'+hd;h+=trow(cars[i],drv,wide);}
+h+='</div>';if(!wide&&to-from<=per)h+='<div class="tcol tc2"></div>';h+='</div>';
+if(TPGS>1){h+='<div id="t_pgr">';for(i=0;i<TPGS;i++)h+='<button class="'+(i==TPG?'on':'')+'" onclick="tpage('+i+')">No. '+(i*TPER+1)+' - '+Math.min(n,(i+1)*TPER)+'</button>';
+h+='<span class="dim">LEFT AND RIGHT KEYS, OR CLICK THE TRAIN ABOVE</span></div>';}
+$('t_tab').innerHTML=n?h:'<div class="dim" style="padding:4px 2px">Stand aboard or beside a train to list it.</div>';
+$('t_cnt').innerHTML=!n?'':TPGS>1?'No. '+(from+1)+' - '+to+' OF '+n:'from the front';
+consist(d,cars,drv,from,to,TPGS>1);
+}
+function consist(d,cars,drv,from,to,paged){
+var box=$('t_box'),cv=$('consist'),W=box.clientWidth,H=box.clientHeight,i,c,n=cars.length,tiles=0;
+THIT=[];
+if(W<50||H<50)return;
+if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;}
+cv.onclick=tclick;cv.style.cursor=paged?'pointer':'default';
+var g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+g.lineJoin='miter';g.lineCap='butt';g.textBaseline='alphabetic';
+if(!n){g.fillStyle=C.dim;g.textAlign='center';g.font='12px '+FONT;g.fillText('NO TRAIN',W/2,H/2+4);return;}
+for(i=0;i<n;i++)tiles+=Math.max(1,Number(cars[i].tiles)||1);
+var pl=54,pr=74,gap=n>24?2:4,S=Math.max(2,Math.min(46,(W-pl-pr-gap*(n-1))/tiles));
+var total=0,ws=[];for(i=0;i<n;i++){ws.push(Math.max(2,Math.round(S*Math.max(1,Number(cars[i].tiles)||1))));total+=ws[i]+(i?gap:0);}
+var x0=Math.round(pl+(W-pl-pr-total)/2),x=x0,top=26,bh=30,by=top+bh,xs=[];
+// the rails
+g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.moveTo(Math.max(4,x0-48),by+10.5);g.lineTo(Math.min(W-4,x0+total+68),by+10.5);g.stroke();
+for(i=0;i<n;i++){c=cars[i];var w=ws[i],lvl=carIssue(c,drv),dead=c.wrecked||c.engine=='wrecked',oc=lvl==2?C.red:lvl==1?C.amber:C.fg,mx=x+w/2;
+xs.push(x);THIT.push([x-gap/2,x+w+gap/2,i]);
+// the body: an engine solid, a car a box with its load
+var body=c.engine&&!dead?(c.driving?C.hot:c.engine=='running'?C.fg:C.ring):'#07121a';
+g.fillStyle=body;g.fillRect(x,top,w,bh);
+if(!c.engine&&c.load){var m=/^([0-9.]+) of ([0-9.]+)/.exec(String(c.load)),sh=m&&Number(m[2])>0?Math.max(0.08,Math.min(1,Number(m[1])/Number(m[2]))):0.5,lh=Math.round((bh-2)*sh);g.fillStyle=C.bed;g.fillRect(x+1,by-1-lh,w-2,lh);g.fillStyle=C.mid;g.fillRect(x+1,by-1-lh,w-2,2);}
+if(c.engine&&!lvl&&!dead){g.strokeStyle=body;g.lineWidth=1;}else{g.strokeStyle=dead?C.red:oc;g.lineWidth=lvl?2:1;}
+var half=g.lineWidth/2;g.strokeRect(x+half,top+half,w-g.lineWidth,bh-g.lineWidth);
+if(dead){g.strokeStyle=C.red;g.lineWidth=2;g.beginPath();g.moveTo(x+1,top+1);g.lineTo(x+w-1,by-1);g.moveTo(x+w-1,top+1);g.lineTo(x+1,by-1);g.stroke();}
+if(c.engine&&w>=14){g.fillStyle=dead?C.red:c.engine=='stopped'&&!c.driving?C.fg:C.bg;g.font='bold 13px '+FONT;g.textAlign='center';g.fillText('E',mx,top+(dead?13:20));}
+if(c.locked&&w>=10&&!c.engine){g.fillStyle=C.hot;g.fillRect(mx-3,top+8,7,5);g.strokeStyle=C.hot;g.lineWidth=1.5;g.beginPath();g.arc(mx+0.5,top+8,2.2,Math.PI,0);g.stroke();}
+if(c.brake){g.fillStyle=drv?C.red:C.amber;g.fillRect(x+1,by-5,w-2,4);g.fillStyle=C.bg;g.fillRect(x+1,by-6,w-2,1);}
+// the axle boxes
+var wr=w>=14?4:w>=8?3:2,wy=by+6,wxs=w>=22?[x+6,x+w-6]:[mx],k;
+for(k=0;k<wxs.length;k++){
+if(c.axle=='seized'){g.fillStyle=C.red;g.fillRect(wxs[k]-wr,wy-wr,wr*2,wr*2);}
+else if(c.axle=='hot'){g.fillStyle=C.red;g.beginPath();g.arc(wxs[k],wy,wr,0,Math.PI*2);g.fill();}
+else{g.fillStyle=C.bg;g.strokeStyle=c.axle=='dry'?C.amber:C.dim;g.lineWidth=c.axle=='dry'?2:1.5;g.beginPath();g.arc(wxs[k],wy,wr-0.75,0,Math.PI*2);g.fill();g.stroke();}}
+// the reader's own
+if(c.here){g.strokeStyle=C.hot;g.lineWidth=1;g.strokeRect(x-2.5,top-2.5,w+5,bh+5);
+g.fillStyle=C.hot;g.beginPath();g.moveTo(mx-5,14);g.lineTo(mx+5,14);g.lineTo(mx,21);g.closePath();g.fill();
+g.font='bold 10px '+FONT;g.textAlign='center';var yw=g.measureText('YOU ARE HERE').width/2+4;g.fillText('YOU ARE HERE',Math.max(yw,Math.min(W-yw,mx)),10);}
+x+=w+gap;}
+// the ends
+g.font='10px '+FONT;g.fillStyle=C.dim;g.textAlign='right';g.fillText('FRONT',x0-9,top+19);
+var tx=x0+total+11,ty=top+bh/2;
+if(d.tail_lit){g.fillStyle=C.red;g.beginPath();g.arc(tx,ty,4.5,0,Math.PI*2);g.fill();g.strokeStyle=C.red;g.lineWidth=1;g.globalAlpha=0.5;g.beginPath();g.arc(tx,ty,7.5,0,Math.PI*2);g.stroke();g.globalAlpha=1;}
+else{g.strokeStyle=C.amber;g.lineWidth=1.5;g.beginPath();g.arc(tx,ty,5,0,Math.PI*2);g.moveTo(tx-6,ty+6);g.lineTo(tx+6,ty-6);g.stroke();}
+g.textAlign='left';g.fillStyle=d.tail_lit?C.dim:C.amber;g.fillText(d.tail_lit?'TAIL':'NO LAMP',tx+12,top+19);
+// the numbers, the ones that matter first, none over another
+var order=[],seen={},put=[],j;function want(q){if(q>=0&&q<n&&!seen[q]){seen[q]=1;order.push(q);}}
+for(i=0;i<n;i++)if(carIssue(cars[i],drv)==2)want(i);
+for(i=0;i<n;i++)if(cars[i].here)want(i);
+want(0);want(n-1);
+for(i=0;i<n;i++)if(carIssue(cars[i],drv)==1)want(i);
+for(i=4;i<n;i+=5)want(i);
+for(i=0;i<n;i++)want(i);
+g.textAlign='center';
+for(j=0;j<order.length;j++){i=order[j];c=cars[i];var lv=carIssue(c,drv),t=String(c.n===undefined?i+1:c.n);g.font=(lv==2||c.here?'bold ':'')+'10px '+FONT;
+var tw=g.measureText(t).width/2+3,cx=xs[i]+ws[i]/2,hit=false,q;for(q=0;q<put.length;q++)if(cx-tw<put[q][1]&&cx+tw>put[q][0]){hit=true;break;}
+if(hit)continue;put.push([cx-tw,cx+tw]);g.fillStyle=lv==2?C.red:lv==1?C.amber:c.here?C.hot:C.dim;g.fillText(t,cx,by+22);}
+// the rows on show below
+if(paged&&to>from){var b0=xs[from]+0.5,b1=xs[to-1]+ws[to-1]-0.5;g.strokeStyle=C.mid;g.lineWidth=1.5;g.beginPath();g.moveTo(b0,by+24);g.lineTo(b0,by+27.5);g.lineTo(b1,by+27.5);g.lineTo(b1,by+24);g.stroke();}
+// the key
+var kx=8,ky=H-6;
+function kt(t){g.font='10px '+FONT;g.textAlign='left';g.fillStyle=C.dim;g.fillText(t,kx,ky);kx+=g.measureText(t).width+7;}
+function kg(col,kind){var a=kx,b=ky-8;g.fillStyle=col;g.strokeStyle=col;g.lineWidth=1.5;
+if(kind=='f')g.fillRect(a,b,8,8);
+else if(kind=='b'){g.fillRect(a,b+4,9,4);}
+else if(kind=='o'){g.beginPath();g.arc(a+4,b+4,3.2,0,Math.PI*2);g.stroke();}
+else if(kind=='d'){g.beginPath();g.arc(a+4,b+4,4,0,Math.PI*2);g.fill();}
+else if(kind=='x'){g.lineWidth=1;g.strokeRect(a+0.5,b+0.5,8,8);g.beginPath();g.moveTo(a,b);g.lineTo(a+9,b+9);g.moveTo(a+9,b);g.lineTo(a,b+9);g.stroke();}
+else if(kind=='l'){g.fillRect(a+1,b+4,7,5);g.beginPath();g.arc(a+4.5,b+4,2.2,Math.PI,0);g.stroke();}
+else if(kind=='h'){g.lineWidth=1;g.fillStyle=C.bed;g.fillRect(a,b+4,9,5);g.fillStyle=C.mid;g.fillRect(a,b+3,9,2);g.strokeStyle=C.fg;g.strokeRect(a+0.5,b+0.5,8,8);}
+kx+=13;}
+kt('ENGINE');kg(C.hot,'f');kt('SETS THE PACE');kg(C.fg,'f');kt('RUNNING');kg(C.ring,'f');kt('STOPPED');kx+=8;
+kg(drv?C.red:C.amber,'b');kt('HANDBRAKE');kx+=8;
+kt('AXLE');kg(C.amber,'o');kt('DRY');kg(C.red,'d');kt('HOT');kg(C.red,'f');kt('SEIZED');kx+=8;
+kg(C.red,'x');kt('WRECKED');kx+=8;kg(C.hot,'l');kt('DOORS LOCKED');kx+=8;kg(C.ring,'h');kt('LOAD');
+}
+var PAGES={DRIVE:drive,LINE:line,STOP:stopPage,TRAIN:trainPage};
 
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;
 if(e.ctrlKey||e.altKey||e.metaKey)return;
 var k=e.keyCode,ps=R.pages||[],i,n=k>=49&&k<=57?k-48:k>=97&&k<=105?k-96:0,used=false;
 if(n&&n<=ps.length){if(!e.repeat)turn(n-1);used=true;}
 else if((R.page=='DRIVE'||R.page=='STOP')&&SHOWN==R.page){for(i=0;i<KEYS.length;i++)if(KEYS[i][0]==k){used=true;var c=ctlIndex(KEYS[i][1]);if(c>=0&&!e.repeat){go('control',KEYS[i][1]);flash((SHOWN=='STOP'?'sb':'cb')+c);}break;}}
+else if(R.page=='TRAIN'&&SHOWN=='TRAIN'&&(k==37||k==39)){used=true;tpage(TPG+(k==39?1:-1));}
 if(!used)return;
 if(e.preventDefault)e.preventDefault();return false;};
 window.onresize=function(){render();};

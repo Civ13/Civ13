@@ -45,7 +45,7 @@ display of M shows. It returns null when the window opened, or a refusal.
 
 ## Vehicles that offer displays
 
-- Locomotives: DRIVE, LINE and STOP, see [Trains](trains.md#cab-displays).
+- Locomotives: DRIVE, LINE, STOP and TRAIN in the cab; any train car offers TRAIN to whoever is aboard or beside the train (the guard's journal opens it). See [Trains](trains.md#cab-displays).
 
 ## Tests
 
