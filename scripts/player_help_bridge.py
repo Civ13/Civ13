@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'aee29741e016108e87d75649f8d0190a2206f10f'
+WIKI_REVIEWED_REVISION = '5becb2b68ba7647c48e6b4b544ca900e3b7753cb'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -161,7 +161,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Resource_Extraction.md': ('e2cce6307795a6328331c19c1c04d6b596a5d8ca629028a85bc2ae3a007eb2a5', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('9f1e07cc1fbc8995c32d3b5256935a22ca5b2e34b2ace6c9c7e83ed0073387c9', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods'),
     'guides/Guide_to_Tanks.md': ('b66430cbec6c0fc8a0d427d6c8435052b1b6621184d7c2b55ad37b0040cae82d', 'tank driving crew ammunition'),
-    'guides/Guide_to_Trains.md': ('ed41eaf45cc083ad9c1de3b12373185b6ca9eb4d3f65e19415fd57d614d9b8db', 'train trains railway track locomotive station switcher rails wagon'),
+    'guides/Guide_to_Trains.md': ('cda6307839a5931d8291108396c3e0b2ea945deadcc9fc3f373368da644311c2', 'train trains railway track locomotive station switcher rails wagon'),
     'guides/Guide_to_Weather.md': ('4ec33eb6a2d7a47b3f6780909966bf31a6068db51ea9f4d17a0e95133995722b', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
     'guides/Guide_to_Castles.md': ('478f47a0fb7fc8060e7912b7eabc2d71a406058026b01278ae4fc4b69562e75f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
     'guides/Guide_to_Trenches.md': ('faae39ab3b9fa8eac7f8e5b797d714c995c27939cc09f9481e277be91f23733f', 'trench trenches fortification sandbag dig shovel'),
