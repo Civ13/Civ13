@@ -1,4 +1,4 @@
-// Save and restore bells while their in-process rings are still active.
+// Save and restore bells and gongs while their in-process rings are still active.
 /world
 	hub = ""
 	hub_password = ""
@@ -16,6 +16,14 @@
 
 /obj/map_metadata/bell_restore_probe/New()
 	map = src
+
+/obj/structure/gong/bell_restore_probe
+	var/tmp/ring_messages = 0
+
+/obj/structure/gong/bell_restore_probe/visible_message(message, blind_message)
+	if (findtext(message, "hits the gong!"))
+		ring_messages++
+	return ..()
 
 var/bell_restore_probe_checks = 0
 var/bell_restore_probe_failures = 0
@@ -68,6 +76,20 @@ var/bell_restore_probe_runtime_error = FALSE
 			bell_restore_probe_check(restored && !restored.cooldown_bell_stand && restored.icon_state == "bell_stand", "[B] restores quiet and ready")
 			restored.attack_hand(H)
 			bell_restore_probe_check(restored.cooldown_bell_stand && restored.icon_state == "bell_stand_ringing", "restored [B] can ring again")
+		var/obj/structure/gong/bell_restore_probe/gong = new(locate(5, 2, 1))
+		var/obj/item/weapon/gongmallet/mallet = new(T)
+		H.a_intent = I_HELP
+		H.drop_item()
+		bell_restore_probe_check(H.put_in_r_hand(mallet), "the player holds the gong mallet")
+		gong.attackby(mallet, H)
+		bell_restore_probe_check(gong.cooldown_gong && gong.ring_messages == 1, "the gong has rung before saving")
+		gong.attackby(mallet, H)
+		bell_restore_probe_check(gong.ring_messages == 1, "a second strike during cooldown does not ring")
+		var/obj/structure/gong/bell_restore_probe/restored_gong = bell_restore_round_trip(gong, "gong.sav", "cooldown_gong")
+		bell_restore_probe_check(restored_gong && !restored_gong.cooldown_gong, "old cooldown fields cannot silence a restored gong")
+		if (restored_gong)
+			restored_gong.attackby(mallet, H)
+			bell_restore_probe_check(restored_gong.cooldown_gong && restored_gong.ring_messages == 1, "the restored gong can ring")
 	catch(var/exception/e)
 		bell_restore_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = bell_restore_probe_checks, "failures" = bell_restore_probe_failures, "runtime_error" = bell_restore_probe_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

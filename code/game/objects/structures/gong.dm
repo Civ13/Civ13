@@ -6,7 +6,7 @@
 	density = TRUE
 	not_movable = FALSE
 	not_disassemblable = FALSE
-	var/cooldown_gong = FALSE
+	var/tmp/cooldown_gong = FALSE // The callback does not survive a world reload.
 
 obj/structure/gong/attackby(var/obj/item/I, var/mob/living/human/H)
 	if (!istype(H))
