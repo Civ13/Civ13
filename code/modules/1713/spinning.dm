@@ -142,6 +142,11 @@
 /obj/structure/spinning/persistence_runtime_var(key)
 	return key == "busy" || ..()
 
+/obj/structure/spinning/after_load()
+	..()
+	if (icon_state == "[base_state]_on")
+		icon_state = base_state
+
 // Seconds to spin F here.
 /// Returns the time needed to spin the fibre stack F, or 0 if it cannot be spun.
 /obj/structure/spinning/proc/spin_time(obj/item/stack/F)
@@ -226,6 +231,11 @@
 
 /obj/structure/cotton_gin/persistence_runtime_var(key)
 	return key == "busy" || ..()
+
+/obj/structure/cotton_gin/after_load()
+	..()
+	if (icon_state == "cotton_gin_on")
+		icon_state = initial(icon_state)
 
 // Gins the pile in user's hand. Returns the ginned cotton.
 /// Gins the cotton pile C into ginned cotton, and sometimes yields seeds. Returns the ginned cotton, or null.

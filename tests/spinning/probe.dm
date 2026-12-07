@@ -138,6 +138,7 @@ var/spin_p_runtime_error = FALSE
 		cotton.resolve_attackby(wheel, spinner)
 	sleep(2)
 	spin_p_check(wheel.busy && wheel.anchored, "the item click starts work on the fastened wheel")
+	spin_p_restore_check(wheel, "wheel.sav", "spinning_wheel")
 	wrench.resolve_attackby(wheel, helper)
 	spin_p_check(wheel.busy && wheel.anchored, "a second player's wrench leaves the running wheel fastened")
 	var/refused = FALSE
@@ -177,6 +178,7 @@ var/spin_p_runtime_error = FALSE
 		cotton.resolve_attackby(gin, operator)
 	sleep(2)
 	spin_p_check(gin.busy && gin.anchored, "the cotton click starts a batch on the fastened gin")
+	spin_p_restore_check(gin, "gin.sav", "cotton_gin")
 	wrench.resolve_attackby(gin, helper)
 	spin_p_check(gin.busy && gin.anchored, "a second player's wrench cannot unfasten the running gin")
 	var/refused = FALSE
@@ -202,3 +204,19 @@ var/spin_p_runtime_error = FALSE
 	wrench.resolve_attackby(gin, helper)
 	spin_p_check(was_anchored && !gin.anchored, "once the batch stops, a wrench can unfasten the gin")
 	agent_characters -= helper
+
+/proc/spin_p_restore_check(obj/station, filename, idle_state)
+	var/savefile/F = new(filename)
+	F["/format_version"] << 2
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = 1
+	var/ref = map_storage.BuildVarDirectory(F, station, 1)
+	F.Flush()
+	del(F)
+	F = new(filename)
+	map_storage.clear_bookkeeping()
+	var/obj/reloaded = map_storage.Load_Entry(F, ref, starting_loc = locate(28, 28, 1))
+	reloaded?.after_load()
+	spin_p_check(reloaded && reloaded.icon_state == idle_state, "a station saved while working reloads with its idle sprite")
+	if (reloaded)
+		qdel(reloaded)
