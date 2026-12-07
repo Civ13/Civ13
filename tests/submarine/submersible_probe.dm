@@ -113,7 +113,7 @@ var/submersible_runtime_error = FALSE
 	submersible_check(isnull(S.mfd_order("DIVE", "control", "Sonar ping", Q, view)) && length(S.last_sonar) == 4, "anyone aboard can ping the sonar")
 	D = S.mfd_reading("DIVE", P, null)
 	var/list/echo = D["sonar"]
-	submersible_check(echo && echo.len == 4, "DIVE shows the last ping, a reading for each way ([json_encode(echo)])")
+	submersible_check(echo && echo.len == 4 && isnum(echo["north"]) && findtext(json_encode(echo), "{"), "DIVE shows the last ping, a reading for each way, keyed by direction ([json_encode(echo)])")
 	submersible_check(S.board_refusal(Q) == "Its hatch cannot open under water." && !S.eject(Q) && Q.loc == S, "under water nobody gets in or out")
 	submersible_check(!sea_diver(P), "crew inside are not divers in the water")
 	P.handle_drowning()

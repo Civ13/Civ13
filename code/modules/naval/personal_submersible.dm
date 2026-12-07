@@ -75,7 +75,7 @@
 	var/tmp/last_process = 0
 	var/tmp/busy = FALSE
 	var/tmp/warned_low = FALSE
-	// The last sonar ping: echo tiles by direction (null for open water).
+	// The last sonar ping: echo tiles by direction (0 for open water).
 	var/tmp/list/last_sonar = null
 
 /obj/structure/submersible/persistence_runtime_var(key)
@@ -524,7 +524,7 @@
 	last_sonar = list()
 	for (var/d in cardinal)
 		var/run = sonar_clear_run(loc, d, SUBMERSIBLE_SONAR_RANGE)
-		last_sonar[dir2text(d)] = run >= SUBMERSIBLE_SONAR_RANGE ? null : run + 1
+		last_sonar[dir2text(d)] = run >= SUBMERSIBLE_SONAR_RANGE ? 0 : run + 1
 		crew_message(SPAN_NOTICE("[dir2text(d)]: [run >= SUBMERSIBLE_SONAR_RANGE ? "open water" : "rock at [run + 1] tiles"]."))
 	return TRUE
 
