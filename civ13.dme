@@ -2419,6 +2419,8 @@
 #include "code\modules\server_build\host_controls.dm"
 #include "code\modules\server_build\server_build.dm"
 #include "code\modules\space\barren_world.dm"
+#include "code\modules\space\docking_view.dm"
+#include "code\modules\space\docking_view_page.dm"
 #include "code\modules\space\habitat_ledger.dm"
 #include "code\modules\space\habitat_modules.dm"
 #include "code\modules\space\habitat_water.dm"
