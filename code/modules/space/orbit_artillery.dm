@@ -369,7 +369,7 @@ var/global/orbit_artillery_busy = FALSE
 		return list(T, ORBIT_ARTILLERY_SPOTTER_WARNING, 1)
 	if (envelope["mode"] == "imagery")
 		for (var/obj/structure/satellite_station/S in satellite_stations)
-			if (QDELETED(S) || S.owner != party || !("spy" in S.satellites))
+			if (QDELETED(S) || S.owner != party || !S.talks_to("spy"))
 				continue
 			var/turf/T = locate(envelope["x"], envelope["y"], S.z)
 			if (!T || !satellite_spy_sees(T))

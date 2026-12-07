@@ -78,6 +78,9 @@
 #define ROCKET_SECTION_MIN_CONDITION 25
 #define ROCKET_FLYBACK_RESERVE 0.1
 
+// The orbit world's arrival plane (orbit_world.dm, orbit_satellites.dm).
+#define ORBIT_ARRIVAL_PLANE 1
+
 // Free heading and drift in orbit (space/orbit_drift.dm). Speeds are pixels
 // per second; spins and turns degrees per second.
 #define ORBIT_DRIFT_MAX_SPEED 96

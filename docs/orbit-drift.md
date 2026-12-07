@@ -73,6 +73,28 @@ that way. Hard docking needs the pod at rest, square to a cardinal heading
   hulls and around corners instead. A pod's whole footprint counts as a
   handhold (`orbit_pod_hull_at()`).
 
+## Satellites
+
+- A satellite launched from a ground world (`satellites.dm`) is still
+  recorded in its ground station, and with an orbit world in the shard group
+  it also flies up as a freight payload with a `satellite` field and no cargo
+  (`orbit_satellite_send_up()`, `orbit_freight.dm`). It arrives as
+  `/obj/structure/orbit_satellite` on the arrival plane, facing 180 degrees
+  (the world below). Survey orbiters stay ground-only.
+- It points while its heading is within 20 degrees of 180 and it is not
+  spinning. The orbit world's shard status carries `satellites` (id and
+  `ok`); a ground station keeps each satellite's id in `sat_ids` and
+  `talks_to(kind)` drops a satellite reported off pointing. With no word, a
+  satellite counts as pointing.
+- Anyone beside it can shove it; a drifting pod that bumps into it knocks it
+  spinning. With its attitude hold on it corrects shortly after: 1969 kinds
+  burn one unit of RCS propellant (40 unit tank, refilled with rocket
+  propellant) and brake any drift; 2013 kinds (navigation, data relay) turn on
+  gyroscopes for free but cannot brake. Only its party may switch the hold,
+  point it or refill it.
+- Saved: kind, id, home, party, heading, propellant, hold. Sprites in
+  `icons/obj/orbit_satellites.dmi` (64 px, `pixel_x/y = -16`).
+
 ## Plan
 
 1. This core.

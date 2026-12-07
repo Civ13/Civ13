@@ -21,7 +21,7 @@
 /proc/computer_data_relays(z)
 	. = list()
 	for (var/obj/structure/satellite_station/S in satellite_stations)
-		if (!QDELETED(S) && isturf(S.loc) && S.z == z && ("data" in S.satellites))
+		if (!QDELETED(S) && isturf(S.loc) && S.z == z && S.talks_to("data"))
 			. += S
 
 // The relays (by their stations) a dish at A can reach through the chain.

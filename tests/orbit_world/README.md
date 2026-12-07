@@ -326,6 +326,16 @@ north), a free spin keeps turning within the top spin, a save squares the
 body on its tile and keeps the drift, a timed drift keeps stepping while it
 moves and stops at rest, and deleting the body drops its drift.
 
+It also checks satellites in orbit (`orbit_satellites.dm`): a satellite flies
+as freight with no cargo while an unknown kind or an empty hold is refused,
+it arrives on the arrival plane facing the world and pointing, the same
+flight arriving twice builds one, the orbit world advertises it, a knock sets
+it spinning off pointing, an RCS correction burns propellant, brakes the
+drift and turns it back while an empty tank cannot, a navigation satellite
+turns back on gyroscopes with no propellant but keeps drifting, peer
+advertisements are cleaned, and a ground station stops serving a satellite
+the orbit world reports off pointing.
+
 The main orbit probe (`probe.dm`) checks pods on the drift: a push starts a
 drift and costs a unit per 16 px/s, docking waits for the pod to stop and to
 be square, a brake stops it and costs too, a turn costs a unit per 45 degrees

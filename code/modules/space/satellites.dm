@@ -58,7 +58,7 @@ var/global/list/satellite_stations = list()
 /// Returns TRUE when a working satellite station offers service of the given kind to party.
 /proc/satellite_service(kind, party = null)
 	for (var/obj/structure/satellite_station/S in satellite_stations)
-		if (!QDELETED(S) && isturf(S.loc) && (kind in S.satellites) && S.serves(party))
+		if (!QDELETED(S) && isturf(S.loc) && S.talks_to(kind) && S.serves(party))
 			return TRUE
 	return FALSE
 
@@ -228,6 +228,8 @@ var/global/list/satellite_stations = list()
 		if (!G.owner && party)
 			G.owner = party
 		G.visible_message(SPAN_NOTICE("\The [G]'s dish swings round and locks on to the new [S.name]."))
+		// With an orbit world in the group, it flies up there as a real satellite (orbit_satellites.dm).
+		orbit_satellite_send_up(G, kind, party, pad.destination, get_turf(src), user && user.client ? user.client.ckey : null)
 	log_game("Satellite: [user ? key_name(user) : "nobody"] launched a [S.name] from [x],[y],[z][kind == "survey" ? " to [pad.destination]" : ""].")
 	qdel(S)
 	visible_message(SPAN_DANGER("\The [src] roars off the pad on a column of fire!"))
@@ -275,6 +277,22 @@ var/global/list/satellite_stations = list()
 	var/owner = null
 	// Kinds whose link a raider cut; they can be reacquired here.
 	var/list/lost = list()
+	// Kind -> id of the satellite flying in orbit (orbit_satellites.dm), or null.
+	var/list/sat_ids = null
+
+// TRUE when this station talks to a satellite of kind that points at the world.
+/// Returns TRUE when the station has a satellite of kind and the orbit world does not report it off pointing.
+/obj/structure/satellite_station/proc/talks_to(kind)
+	if (!(kind in satellites))
+		return FALSE
+	return !sat_ids || !satellite_off_pointing(sat_ids[kind])
+
+/// Returns the kinds this station has whose satellite is off pointing in orbit.
+/obj/structure/satellite_station/proc/off_pointing()
+	. = list()
+	for (var/kind in satellites)
+		if (!talks_to(kind))
+			. += kind
 
 /obj/structure/satellite_station/New()
 	..()
@@ -296,6 +314,9 @@ var/global/list/satellite_stations = list()
 		to_chat(user, SPAN_NOTICE("Its satellites answer to [party_train_party_name(owner)]."))
 	if (length(lost))
 		to_chat(user, SPAN_WARNING("Out of contact: [english_list(satellite_kind_names(lost))]."))
+	var/list/off = off_pointing()
+	if (length(off))
+		to_chat(user, SPAN_WARNING("Swung off pointing in orbit: [english_list(satellite_kind_names(off))]."))
 
 /// Returns the display names of the satellite kinds in list kinds.
 /proc/satellite_kind_names(list/kinds)
@@ -336,17 +357,20 @@ var/global/list/satellite_stations = list()
 		to_chat(user, SPAN_NOTICE("The receivers hiss. No satellite is up yet: launch one from a pad within [SATELLITE_STATION_RANGE] tiles."))
 		return
 	var/list/lines = list()
-	if ("weather" in satellites)
+	if (talks_to("weather"))
 		lines += satellite_weather_report()
-	if ("comms" in satellites)
+	if (talks_to("comms"))
 		var/relays = 0
 		for (var/obj/structure/telecom/relay/R in range(SATELLITE_COMMS_RANGE, src))
 			relays++
 		lines += "<b>Comms:</b> [relays] long-range relay\s within [SATELLITE_COMMS_RANGE] tiles are linked through the satellite. They need no antenna and wear half as fast."
-	if ("navigation" in satellites)
+	if (talks_to("navigation"))
 		lines += "<b>Navigation:</b> GPS receivers in this world have a fix. This station stands at [x], [y]."
-	if ("spy" in satellites)
+	if (talks_to("spy"))
 		lines += satellite_spy_report(owner, z)
+	var/list/off = off_pointing()
+	if (length(off))
+		lines += "<b>Off pointing:</b> [english_list(satellite_kind_names(off))] swung away from the world in orbit. Someone must turn it back."
 	to_chat(user, SPAN_NOTICE(jointext(lines, "<br>")))
 
 // ---------------------------------------------------------------- raids
@@ -541,7 +565,7 @@ var/global/list/satellite_stations = list()
 /// Returns TRUE when atom A is within range of a station with a comms satellite.
 /proc/satellite_comms_link(atom/A)
 	var/obj/structure/satellite_station/G = satellite_station_near(A, SATELLITE_COMMS_RANGE)
-	return G && ("comms" in G.satellites)
+	return G && G.talks_to("comms")
 
 // ---------------------------------------------------------------- GPS
 
