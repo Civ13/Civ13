@@ -1978,6 +1978,7 @@
 #include "code\modules\medicine\treatment_matrix.dm"
 #include "code\modules\mfd\mfd.dm"
 #include "code\modules\mfd\mfd_page.dm"
+#include "code\modules\mfd\personal_mfd.dm"
 #include "code\modules\multiz\_stubs.dm"
 #include "code\modules\multiz\area_teleporter.dm"
 #include "code\modules\multiz\building_admission.dm"

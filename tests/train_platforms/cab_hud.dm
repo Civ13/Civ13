@@ -211,3 +211,53 @@
 	E.driving = FALSE
 	E.rail_speed = 0
 	platform_check("cab_mfd/stopping_distance", isnum(stop) && stop > 0 && stop < 40)
+	platform_personal_mfd_checks(guest)
+
+// The personal status display (code/modules/mfd/personal_mfd.dm) on a whole
+// person (the riders here have no species or limbs): offered to themselves alone, every page reads, a broken arm and a
+// flea-ridden, filthy, worn garment show where they should.
+/proc/platform_personal_mfd_checks(mob/living/human/other)
+	if (!all_species.len)
+		makeDatumRefLists()
+	if (!GLOB.stat_set_event)
+		GLOB.stat_set_event = new
+		GLOB.name_set_event = new
+	var/mob/living/human/H = new(get_turf(other))
+	H.stat = CONSCIOUS
+	var/list/pages = H.mfd_pages(H)
+	platform_check("personal_mfd/offered_to_self_only", pages && pages.len == 4 && pages[1] == "HEALTH" && pages[4] == "CONDITIONS" && isnull(H.mfd_pages(other)) && H.mfd_usable(H) && !H.mfd_usable(other) && istext(H.mfd_order("HEALTH", "exam", null, other, null)))
+
+	var/list/health = H.mfd_reading("HEALTH", H, null)
+	var/list/limbs = health["limbs"]
+	var/list/first = limbs && limbs.len ? limbs[1] : null
+	var/list/needs = H.mfd_reading("NEEDS", H, null)
+	platform_check("personal_mfd/pages_read", limbs && limbs.len >= 11 && first["part"] == "head" && isnum(health["temp"]) && istext(health["pain"]) && isnum(needs["water"]) && isnum(needs["hygiene"]) && istext(needs["mood_word"]) && islist(H.mfd_reading("GEAR", H, null)["items"]) && islist(H.mfd_reading("CONDITIONS", H, null)["list"]))
+
+	var/obj/item/organ/external/arm = H.organs_by_name["l_arm"]
+	var/old_status = arm.status
+	arm.status |= ORGAN_BROKEN
+	var/broken_mark = FALSE
+	for (var/list/L in H.mfd_health()["limbs"])
+		if (L["part"] == "l_arm" && ("broken" in L["marks"]))
+			broken_mark = TRUE
+	var/broken_condition = FALSE
+	for (var/list/C in H.mfd_conditions())
+		if (C["text"] == "A broken bone" && C["level"] == "bad")
+			broken_condition = TRUE
+	arm.status = old_status
+	platform_check("personal_mfd/broken_arm_shows", broken_mark && broken_condition)
+
+	var/obj/item/clothing/cloth = new /obj/item/clothing(get_turf(H))
+	var/held = H.put_in_hands(cloth)
+	cloth.dirtyness = 80
+	cloth.fleas = TRUE
+	cloth.health = round(initial(cloth.health) / 4)
+	var/list/row = null
+	var/slot = null
+	for (var/list/R in H.mfd_gear()["items"])
+		if (R["name"] == cloth.name)
+			row = R
+			slot = R["slot"]
+	platform_check("personal_mfd/gear_condition_dirt_fleas", held && row && row["condition"] == 25 && row["word"] == "falling apart" && row["dirt_word"] == "extremely dirty" && row["fleas"] && H.mfd_gear_slots()[slot] == cloth && isnull(H.mfd_order("GEAR", "look", slot, H, null)) && istext(H.mfd_order("GEAR", "look", "Nowhere", H, null)))
+	qdel(cloth)
+	qdel(H)

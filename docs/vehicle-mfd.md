@@ -9,7 +9,7 @@ Nothing here is saved.
 
 ## Offering displays
 
-Any obj offers displays by answering four procs:
+Any atom offers displays by answering four procs:
 
 | Proc | Answers |
 | --- | --- |
@@ -46,8 +46,35 @@ display of M shows. It returns null when the window opened, or a refusal.
 ## Vehicles that offer displays
 
 - Locomotives: DRIVE and LINE, see [Trains](trains.md#cab-displays).
+- A person, for themselves alone: see Personal status below.
+
+## Personal status
+
+`code/modules/mfd/personal_mfd.dm`. The IC verb **Status Display** opens a
+display of the character's own body: what the health doll, the needs,
+temperature and mood icons, examining yourself and examining worn kit say,
+gathered in one window that can sit on a second monitor.
+
+- HEALTH: each limb graded as the health doll grades it, with what examining
+  yourself tells you (bleeding, broken, dislocated, splinted, bandaged, dead,
+  useless, pain, deep ache, dirt), and pain, stamina, warmth
+  (`body_temp_step()`, the same steps as the HUD icon), blood, breath and
+  sickness as words.
+- NEEDS: the Body Status window's figures (`body_status_data()`), water,
+  cleanliness with the dirty parts, fleas and mood.
+- GEAR: everything worn or held with its condition and dirt in the words of
+  its examine text, and the parts of tools and guns that are already tracked
+  (reading never sets parts up).
+- CONDITIONS: every condition the character has now, worst first, each with
+  what helps.
+
+It reads only what the character could already find out: never an illness's
+name, stage or other hidden state. Orders: `exam` (examine yourself), `body`
+(Body Status window), `mood` (mood details) and `look` (examine a GEAR row).
 
 ## Tests
 
 `tests/train_platforms/test_cab_mfd.py` (sources and the page) and the
-`cab_mfd/*` checks in `tests/train_platforms/cab_hud.dm`.
+`cab_mfd/*` checks in `tests/train_platforms/cab_hud.dm`; the personal
+display: `tests/train_platforms/test_personal_mfd.py` and the `personal_mfd/*`
+checks in the same fixture.

@@ -6,7 +6,7 @@
 // display is a window of its own, so it can be dragged onto a second monitor;
 // a player may have MFD_SLOTS of them open at once, each on its own page.
 //
-// Any obj can offer displays by answering the mfd_* procs below. The frame
+// Any atom can offer displays by answering the mfd_* procs below. The frame
 // here owns the windows, the timed readings, page changes and the pace of
 // orders; the vehicle decides who may watch, what each page reads and what
 // an order does, so its own checks, costs and refusals stand.
@@ -40,35 +40,35 @@
 // The pages it offers user, in the order of the soft keys, or null when it
 // offers none to them. Page ids are short upper-case words ("DRIVE").
 /// Returns the list of display pages this object offers user, or null.
-/obj/proc/mfd_pages(mob/user)
+/atom/proc/mfd_pages(mob/user)
 	return null
 
 /// Returns the name shown at the top of this object's displays.
-/obj/proc/mfd_title(mob/user)
+/atom/proc/mfd_title(mob/user)
 	return "[name]"
 
 // TRUE while user may keep a display of it open: where they stand, whether
 // they are awake. Checked before every reading and every order.
 /// Returns TRUE while user may watch this object's displays.
-/obj/proc/mfd_usable(mob/user)
+/atom/proc/mfd_usable(mob/user)
 	return FALSE
 
 // What page shows now: an associative list the window draws. view holds the
 // page's own settings (view.setting()).
 /// Returns the reading of page for user's display view.
-/obj/proc/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+/atom/proc/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
 	return list()
 
 // Carries out an order pressed on page. Returns a refusal text, or null.
 /// Carries out order with value from page of user's display view. Returns a refusal text or null.
-/obj/proc/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+/atom/proc/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
 	return "Nothing answers."
 
 // ---------------------------------------------------------------- the display
 
 /datum/vehicle_mfd
 	var/mob/living/viewer = null
-	var/obj/source = null
+	var/atom/source = null
 	var/slot = 1
 	var/page = null
 	// Settings a page keeps while the display is open, such as a range: key -> value.
@@ -158,7 +158,7 @@
 // Opens a display of source for M. slot 0 takes the first free one; a page
 // not given is the first one no other display of M already shows.
 /// Opens a display of source for M. Returns null when it opened, or a refusal text.
-/proc/vehicle_mfd_open(mob/living/M, obj/source, slot = 0, page = null)
+/proc/vehicle_mfd_open(mob/living/M, atom/source, slot = 0, page = null)
 	if (!istype(M) || !M.client || !source || QDELETED(source))
 		return "There is nothing to show."
 	if (!source.mfd_usable(M))
@@ -206,7 +206,7 @@
 	return null
 
 /// Closes every display M has open of source, or of anything when source is null.
-/proc/vehicle_mfd_close_all(mob/M, obj/source = null)
+/proc/vehicle_mfd_close_all(mob/M, atom/source = null)
 	for (var/i in 1 to MFD_SLOTS)
 		var/datum/vehicle_mfd/V = vehicle_mfd_of(M, i)
 		if (V && (!source || V.source == source))

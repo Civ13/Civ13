@@ -721,39 +721,39 @@
 	var/mob/living/human/H = parentmob
 	if (!istype(H))
 		return
+	icon_state = "temp[H.body_temp_step()]"
+
+// How far body temperature is from the species' comfort, in the HUD's steps:
+// 0 is comfortable, 1 to 4 warmer (4 at the first heat harm), -1 to -4 colder.
+// The status display (mfd/personal_mfd.dm) reads the same steps.
+/// Returns this human's body temperature step, -4 (freezing) to 4 (overheating).
+/mob/living/human/proc/body_temp_step()
 	//TODO: precalculate all of this stuff when the species datum is created
-	var/base_temperature = H.species.body_temperature
+	var/base_temperature = species.body_temperature
 	if (base_temperature == null) //some species don't have a set metabolic temperature
-		base_temperature = (H.species.heat_level_1 + H.species.cold_level_1)/2
-
+		base_temperature = (species.heat_level_1 + species.cold_level_1)/2
 	var/temp_step
-	if (H.bodytemperature >= base_temperature)
-		temp_step = (H.species.heat_level_1 - base_temperature)/4
-
-		if (H.bodytemperature >= H.species.heat_level_1)
-			icon_state = "temp4"
-		else if (H.bodytemperature >= base_temperature + temp_step*3)
-			icon_state = "temp3"
-		else if (H.bodytemperature >= base_temperature + temp_step*2)
-			icon_state = "temp2"
-		else if (H.bodytemperature >= base_temperature + temp_step*1)
-			icon_state = "temp1"
-		else
-			icon_state = "temp0"
-
-	else if (H.bodytemperature < base_temperature)
-		temp_step = (base_temperature - H.species.cold_level_1)/4
-
-		if (H.bodytemperature <= H.species.cold_level_1)
-			icon_state = "temp-4"
-		else if (H.bodytemperature <= base_temperature - temp_step*3)
-			icon_state = "temp-3"
-		else if (H.bodytemperature <= base_temperature - temp_step*2)
-			icon_state = "temp-2"
-		else if (H.bodytemperature <= base_temperature - temp_step*1)
-			icon_state = "temp-1"
-		else
-			icon_state = "temp0"
+	if (bodytemperature >= base_temperature)
+		temp_step = (species.heat_level_1 - base_temperature)/4
+		if (bodytemperature >= species.heat_level_1)
+			return 4
+		if (bodytemperature >= base_temperature + temp_step*3)
+			return 3
+		if (bodytemperature >= base_temperature + temp_step*2)
+			return 2
+		if (bodytemperature >= base_temperature + temp_step*1)
+			return 1
+		return 0
+	temp_step = (base_temperature - species.cold_level_1)/4
+	if (bodytemperature <= species.cold_level_1)
+		return -4
+	if (bodytemperature <= base_temperature - temp_step*3)
+		return -3
+	if (bodytemperature <= base_temperature - temp_step*2)
+		return -2
+	if (bodytemperature <= base_temperature - temp_step*1)
+		return -1
+	return 0
 //--------------------------------------------------bodytemp end---------------------------------------------------------
 
 /obj/screen/pull
