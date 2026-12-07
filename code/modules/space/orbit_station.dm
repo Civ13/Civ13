@@ -154,9 +154,31 @@ var/global/orbit_day_last_advance = -1
 	icon_state = "uranium_refinery"
 	min_age = 8
 	var/peak_output = 10
+	var/heat_sources = 0 // isotope heat sources fitted from a research reactor
+	var/max_heat_sources = 3
+	var/heat_source_output = 10 // kW each adds
 
 /obj/structure/civ_generator/isotope/rated_output()
-	return peak_output
+	return peak_output + heat_sources * heat_source_output
+
+/obj/structure/civ_generator/isotope/after_load()
+	. = ..()
+	heat_sources = clamp(heat_sources, 0, max_heat_sources)
+
+/obj/structure/civ_generator/isotope/examine(mob/user)
+	..()
+	to_chat(user, "Isotope heat sources fitted: [heat_sources] of [max_heat_sources], each adding [power_text(heat_source_output)].")
+
+/obj/structure/civ_generator/isotope/attackby(obj/item/W, mob/user)
+	if (istype(W, /obj/item/isotope_heat_source))
+		if (heat_sources >= max_heat_sources)
+			to_chat(user, SPAN_WARNING("\The [src] has no room for another heat source."))
+			return
+		heat_sources++
+		qdel(W)
+		to_chat(user, SPAN_NOTICE("You fit the heat source into \the [src]: it now gives [power_text(rated_output())]."))
+		return
+	return ..()
 
 // ---------------------------------------------------------------- fuel cell
 

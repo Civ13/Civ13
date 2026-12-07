@@ -1,7 +1,8 @@
 """Hand-placed sprites for the nuclear fuel cycle: the graphite pile, Magnox,
 CANDU and light water reactors, the uranium mill, the fuel bench, the spent
 fuel pool, the dry cask, the heavy water plant, the steam generator, the
-conversion plant, the centrifuge cascade and their items:
+conversion plant, the centrifuge cascade, the pool-type research reactor and
+their items:
 
   icons/obj/reactors.dmi (32x32, one direction per state).
 
@@ -104,6 +105,21 @@ conversion plant, the centrifuge cascade and their items:
                               row, a control box in the last place. Idle.
       centrifuge_cascade_on   3 frames, delay 2: a glint going round each
                               rotor cap, the control box lamp lit.
+      research_reactor        a pool-type research reactor: a round open pool
+                              of deep blue water in a raised square concrete
+                              surround with a steel railing, a bridge across
+                              it carrying three control rod drives and a lamp
+                              box, the core a small dark grid deep in the
+                              water, a beam port plug in the front face. Idle.
+      research_reactor_on     3 frames, delay 3: the core glowing Cherenkov
+                              blue, pulsing gently brighter and dimmer, the
+                              bridge lamp lit.
+      research_reactor_melted the water murky and steaming, an orange glow at
+                              the core, the bridge broken and a drive gone,
+                              the surround cracked and sooty, rails torn off.
+      research_reactor_entombed  the pool poured full under a low round cap of
+                              two shallow steps with a steel plug, standing
+                              on the old square surround, a trefoil sign.
 
   Items
       fuel_slug               a short uranium slug in its aluminium can.
@@ -129,6 +145,17 @@ conversion plant, the centrifuge cascade and their items:
                               nozzle on feet and a top nozzle, pale silver.
       lwr_assembly_spent      the same, darkened and heat-stained, with the
                               faint blue-white glow round it.
+      triga_element           a slim steel-clad research reactor fuel rod, a
+                              single rod with a bottom pin and a grapple knob;
+                              shorter and slimmer than the LWR assembly.
+      triga_element_spent     the same, darkened and heat-stained, with the
+                              faint blue-white glow round it.
+      irradiation_capsule     a small sealed aluminium capsule standing on
+                              end: a rounded cylinder with a knurled screw cap
+                              and a hook eye for lowering it into a pool.
+      isotope_heat_source     a small squat heat source in a ribbed lead-grey
+                              shielded casing, a faint warm orange glow at the
+                              seams between its ribs, a trefoil dot.
 
 Every pixel is placed by this script from the fixed palettes below (Pillow
 only); no external or generated artwork. The iron, plate, brick and concrete
@@ -2452,6 +2479,356 @@ def lwr_assembly(spent=False):
     return t.im
 
 
+# --------------------------------------------------------- research reactor --
+
+# lead shielding: a dull blue-grey
+LEAD = [(138, 142, 152), (112, 116, 126), (90, 94, 104), (70, 73, 82), (52, 55, 63), (38, 40, 47), (27, 28, 34)]
+MURK = (104, 104, 62)                                  # the pool's water once the core has gone
+
+RR_X0, RR_X1 = 2, 29                                 # the concrete surround
+RR_TOP, RR_FRONT, RR_BOT = 4, 23, 30
+RR_CX, RR_CY, RR_RX, RR_RY = 15.5, 13.0, 11.5, 7.0   # the pool's mouth in the top face
+RR_DROP = 1                                          # the water stands this far below the rim
+RR_CORE = (11, 14, 19, 18)                           # the core grid on the bottom
+RR_BRIDGE = (11, 12)                                   # rows of the bridge deck
+RR_DRIVES = (11, 15, 19)                             # left column of each control rod drive
+RR_LAMP = (4, 9)
+RR_POSTS = (2, 9, 16, 22, 29)
+RR_RAIL = (2, 21)                                    # rows of the back and front rails
+
+
+def rr_cells():
+    """The core's fuel positions: (x, y) of each cell between the grid bars."""
+    x0, y0, x1, y1 = RR_CORE
+    return [(x, y) for y in range(y0 + 1, y1, 2) for x in range(x0 + 1, x1, 2)]
+
+
+def rr_water(x, y):
+    """How far inside the water surface (x, y) lies: None outside it, 0 at the edge to 1 at the middle."""
+    fx = (x + 0.5 - RR_CX) / (RR_RX - 1.2)
+    fy = (y + 0.5 - RR_CY - RR_DROP) / (RR_RY - 1.9)
+    r = math.hypot(fx, fy)
+    return None if r > 1.0 else 1.0 - r
+
+
+def research_reactor(mode='idle', frame=0):
+    t = Tile()
+    melted = mode == 'melted'
+    # the surround: a lit top face round the pool and the front face below it
+    concrete(t, RR_X0, RR_TOP, RR_X1, RR_FRONT - 1, 1, 301)
+    for x in range(RR_X0, RR_X1 + 1):
+        t.tint(x, RR_TOP, CONC[0], 0.6)
+    concrete(t, RR_X0, RR_FRONT, RR_X1, RR_BOT, 3, 302, lifts=4)
+    for x in range(RR_X0, RR_X1 + 1):
+        t.put(x, RR_FRONT, CONC[0] if x < 22 else CONC[1])
+    for y in range(RR_TOP, RR_BOT + 1):
+        t.tint(RR_X1, y, CONC[6], 0.35)
+        t.tint(RR_X1 - 1, y, CONC[6], 0.15)
+    # a beam port in the front face: a round steel plug in its collar
+    for x, y, col in ((15, 25, STEEL[2]), (16, 25, STEEL[3]), (14, 26, STEEL[1]), (15, 26, STEEL[0]),
+                      (16, 26, STEEL[2]), (17, 26, STEEL[4]), (14, 27, STEEL[2]), (15, 27, STEEL[2]),
+                      (16, 27, STEEL[4]), (17, 27, STEEL[5]), (15, 28, STEEL[4]), (16, 28, STEEL[5])):
+        t.put(x, y, col)
+    # the pool: a steel rim, the liner wall on the far side, the water deepening to the middle
+    core = set()
+    for y in range(RR_TOP, RR_FRONT):
+        for x in range(RR_X0, RR_X1 + 1):
+            fx, fy = (x + 0.5 - RR_CX) / RR_RX, (y + 0.5 - RR_CY) / RR_RY
+            r = math.hypot(fx, fy)
+            if r > 1.0:
+                continue
+            if math.hypot((x + 0.5 - RR_CX) / (RR_RX - 1.2), (y + 0.5 - RR_CY) / (RR_RY - 1.0)) > 1.0:
+                t.put(x, y, step(STEEL, 0 if fx + fy < -0.3 else 2 if fx + fy > 0.9 else 1))      # the rim
+                continue
+            w = rr_water(x, y)
+            if w is None:                            # the liner wall above the water: pale, in the rim's shade
+                t.put(x, y, mix(STEEL[4], WATER[4], 0.6 if fx > -0.3 else 0.8) if fy < 0.2 else WATER[2])
+                continue
+            s = 1 + int(w * 5.5)                     # shallow blue at the wall, near black over the core
+            if fx + fy < -0.45:
+                s += 1                               # the wall's shadow
+            col = step(WATER, min(s, 5))
+            if noise(x, y, 303) < 30:
+                col = mix(col, WATER[6], 0.2)
+            t.put(x, y, col)
+    x0, y0, x1, y1 = RR_CORE
+    for y in range(y0, y1 + 1):                      # the core: a small dark grid deep in the water
+        for x in range(x0, x1 + 1):
+            if (x in (x0, x1)) and (y in (y0, y1)):
+                continue
+            bar = (x - x0) % 2 == 0 or (y - y0) % 2 == 0
+            t.put(x, y, (26, 52, 92) if bar and (x - x0) % 2 == 0 and x < 16 else (18, 38, 72) if bar else WATER[6])
+            core.add((x, y))
+    for x, y, n in ((8, 8, 3), (20, 8, 4), (6, 15, 3), (22, 15, 3), (7, 17, 2), (14, 20, 3)):          # ripples
+        for i in range(n):
+            t.tint(x + i, y, (190, 226, 250), 0.3 if 0 < i < n - 1 or n < 3 else 0.18)
+    if mode == 'on':
+        k = (0, 1, 2)[frame]                         # the pulse: steady, brighter, dimmer
+        lift = (0.0, 0.22, -0.2)[frame]
+        for i, (x, y) in enumerate(rr_cells()):
+            hot = 1 < i % 4 + (i // 4) * 0 < 3 or i in (5, 6)
+            col = CHERENKOV[1] if hot else CHERENKOV[2]
+            if lift > 0:
+                col = mix(col, CHERENKOV[0], lift * (2.2 if hot else 1.2))
+            elif lift < 0:
+                col = mix(col, CHERENKOV[3], -lift * 2.5)
+            t.put(x, y, col)
+        for x, y in core:
+            if (x, y) not in rr_cells():
+                t.put(x, y, mix((18, 38, 72), CHERENKOV[3], 0.55 + lift))
+        for y in range(RR_TOP, RR_FRONT):            # the blue light fills the water round it
+            for x in range(RR_X0, RR_X1 + 1):
+                if (x, y) in core or rr_water(x, y) is None:
+                    continue
+                d = math.hypot((x + 0.5 - 15.5), (y + 0.5 - 16.5) * 1.4)
+                reach = 9.0 + 6.0 * lift
+                if d < reach:
+                    t.tint(x, y, CHERENKOV[2], (0.62 + lift) * (1.0 - d / reach))
+    if melted:
+        for y in range(RR_TOP, RR_FRONT):            # the water gone murky
+            for x in range(RR_X0, RR_X1 + 1):
+                if rr_water(x, y) is not None:
+                    t.tint(x, y, MURK, 0.55 + (noise(x, y, 304) % 5) * 0.05)
+        for i, (x, y) in enumerate(rr_cells()):      # what is left of the core, glowing through it
+            if i in (0, 7, 11):
+                continue
+            t.put(x, y, step(FIRE, (0, 1, 1, 2)[noise(x, y, 305) % 4]))
+        for x, y in core:
+            if (x, y) not in rr_cells():
+                t.put(x, y, mix((40, 30, 22), FIRE[3], 0.5 if noise(x, y, 306) > 110 else 0.15))
+        for y in range(RR_TOP, RR_FRONT):
+            for x in range(RR_X0, RR_X1 + 1):
+                if (x, y) in core or rr_water(x, y) is None:
+                    continue
+                d = math.hypot((x + 0.5 - 15.5), (y + 0.5 - 16.5) * 1.4)
+                if d < 8.0:
+                    t.tint(x, y, GLOW, 0.6 * (1.0 - d / 8.0))
+    # control rods: thin lines from the bridge down to the core
+    for dx in RR_DRIVES:
+        if melted and dx == RR_DRIVES[1]:
+            continue
+        for y in range(RR_BRIDGE[1] + 1, RR_CORE[1]):
+            t.tint(dx + (dx < 15), y, STEEL[1], 0.4)
+    # the bridge across the pool, its shadow on the water, the drives standing on it
+    gap = range(14, 19) if melted else ()
+    for x in range(RR_X0 + 1, RR_X1):
+        if x in gap:
+            continue
+        sag = 0
+        if melted and x in (12, 13):
+            sag = x - 11                             # the broken end hangs into the pool
+        if melted and x == 19:
+            sag = 1
+        t.put(x, RR_BRIDGE[0] + sag, STEEL[0] if x % 4 else STEEL[1])
+        t.put(x, RR_BRIDGE[1] + sag, STEEL[4])
+        if not sag:
+            t.tint(x, RR_BRIDGE[1] + 1, WATER[6] if rr_water(x, RR_BRIDGE[1] + 1) is not None else CONC[6], 0.45)
+    for i, dx in enumerate(RR_DRIVES):
+        if melted and i == 1:
+            continue                                 # this one went down with the deck
+        t.put(dx, 8, STEEL[1])
+        t.put(dx + 1, 8, IRON[0])
+        t.put(dx, 9, IRON[0])
+        t.put(dx + 1, 9, IRON[3])
+        t.put(dx, 10, IRON[3])
+        t.put(dx + 1, 10, IRON[6])
+        t.put(dx, 7, STEEL[0] if not melted else IRON[5])        # the drive shaft's top
+    lx, ly = RR_LAMP
+    t.rect(lx - 1, ly, lx + 1, ly + 1, PLATE[2])     # the lamp box at the bridge's end
+    t.put(lx - 1, ly, PLATE[0])
+    t.put(lx + 1, ly + 1, PLATE[4])
+    lamp = HOLE if melted else LAMP_ON if mode == 'on' else LAMP_OFF
+    if mode == 'on' and frame == 1:
+        lamp = mix(LAMP_ON, (255, 255, 255), 0.3)
+    t.put(lx, ly, lamp)
+    t.put(lx, ly + 1, BRASS[1])
+    # the railing round the surround
+    lost = set(range(18, 27)) if melted else set()
+    for x in range(RR_X0, RR_X1 + 1):
+        if x not in lost:
+            t.put(x, RR_RAIL[0], STEEL[1] if x % 2 else STEEL[2])
+        if not (melted and 6 <= x <= 12):
+            t.put(x, RR_RAIL[1], STEEL[0] if x % 2 else STEEL[1])
+            t.tint(x, RR_RAIL[1] + 1, CONC[6], 0.3)
+    for x in RR_POSTS:
+        if x not in lost:
+            t.put(x, RR_RAIL[0] + 1, STEEL[3])
+        if not (melted and 6 <= x <= 12):
+            t.put(x, RR_RAIL[1] + 1, STEEL[2])
+            t.put(x, RR_RAIL[1] + 2, STEEL[4])
+    for y in range(RR_RAIL[0] + 2, RR_RAIL[1]):      # the side rails, seen from above
+        if not (melted and 10 <= y <= 15):
+            t.put(RR_X0, y, STEEL[1] if y % 4 else STEEL[3])
+        t.put(RR_X1, y, STEEL[3] if y % 4 else STEEL[5])
+    if melted:
+        soot(t, 15.5, 13.0, 15.0, 307, 0.12)
+        soot(t, 8.0, 25.0, 6.0, 308, 0.3)
+        soot(t, 24.0, 6.0, 5.0, 309, 0.3)
+        crack(t, ((3, 5), (5, 7), (4, 9), (6, 11)))
+        crack(t, ((27, 16), (25, 18), (26, 21), (24, 23), (25, 26), (23, 30)), wide=True)
+        crack(t, ((6, 20), (8, 22), (7, 25), (9, 27), (8, 30)), wide=True)
+        crack(t, ((20, 4), (21, 6), (23, 7)))
+        crack(t, ((18, 23), (19, 25), (18, 27)))
+    t.outline()
+    if mode == 'on':
+        for dx, dy in ((1, 0), (-1, 0), (0, -1)):
+            t.tint(lx + dx, ly + dy, LAMP_ON, 0.3)
+    if melted:
+        for sx, sy, h, seed in ((9, 14, 8, 310), (22, 15, 10, 311), (16, 10, 6, 312)):       # steam off the pool
+            for dy in range(h):
+                drift = (dy * dy) // 16
+                for dx in (-1, 0, 1):
+                    n = noise(sx + dx, dy, seed)
+                    if dx and (n < 110 or dy < 2 or dy > h - 2):
+                        continue
+                    t.veil(sx + dx + drift, sy - dy, STEAM, max(30, 150 - dy * 12 - abs(dx) * 40 + n // 10))
+        smoke(t, 14, 6, 6, 313)
+    return t.im
+
+
+def research_entombed():
+    """The pool poured full and capped: a low round stepped cap on the old square surround."""
+    t = Tile()
+    x0, x1, top, front, bot = 1, 30, 12, 23, 30
+    concrete(t, x0, top, x1, front - 1, 1, 321)
+    for x in range(x0, x1 + 1):
+        t.tint(x, top, CONC[0], 0.55)
+    concrete(t, x0, front, x1, bot, 3, 324, lifts=4)
+    for x in range(x0, x1 + 1):
+        t.put(x, front, CONC[0] if x < 23 else CONC[1])
+    for y in range(top, bot + 1):
+        t.tint(x1, y, CONC[6], 0.35)
+        t.tint(x1 - 1, y, CONC[6], 0.15)
+
+    for cy, rx, ry, thick, seed in ((13.0, 12.0, 5.0, 4, 322), (9.5, 7.0, 2.8, 3, 323)):         # the cap's two steps
+        def wall(nx, w, x, seed=seed, thick=thick):
+            col = step(CONC, 2 if nx < -0.7 else 3 if nx < 0.45 else 4 if nx < 0.8 else 5)
+            if w < 1:
+                col = mix(col, CONC[0], 0.5)         # the arris
+            n = noise(x, int(w), seed)
+            return mix(col, CONC[6], 0.16) if n < 40 else mix(col, CONC[0], 0.2) if n > 224 else col
+
+        def face(fx, fy, r, seed=seed):
+            col = CONC[0] if r > 0.82 and fy < 0.3 else CONC[1]
+            return mix(col, CONC[6], 0.12) if noise(int(fx * 24), int(fy * 24), seed) < 36 else col
+
+        drum(t, 15.5, rx, cy, cy + thick, ry, wall)
+        for x in range(int(15.5 - rx), int(15.5 + rx) + 1):      # its shadow on the face it stands on
+            e = ry * math.sqrt(max(0.0, 1 - ((x + 0.5 - 15.5) / rx) ** 2))
+            t.tint(x, int(cy + thick + e), CONC[6], 0.35)
+        disc(t, 15.5, cy, rx, ry, face)
+    for x, y, col in ((15, 8, STEEL[0]), (16, 8, STEEL[2]), (14, 9, STEEL[1]), (15, 9, STEEL[2]), (16, 9, STEEL[3]),
+                      (17, 9, STEEL[5]), (15, 10, STEEL[3]), (16, 10, STEEL[5])):
+        t.put(x, y, col)                             # the steel plug over the old core
+    for x in range(7, 30, 6):                        # shutter joints in the old surround
+        if not 12 <= x <= 19:
+            for y in range(24, 31):
+                t.tint(x, y, CONC[6], 0.22)
+    for x, y0, y1 in ((4, 24, 29), (22, 24, 28), (27, 24, 30), (9, 17, 20), (23, 16, 20)):
+        for y in range(y0, y1):                      # rain streaks
+            t.tint(x, y, CONC[6], 0.2)
+    trefoil(t, 12, 23)
+    t.outline()
+    return t.im
+
+
+# ----------------------------------------------------------- research items --
+
+def triga_element(spent=False):
+    t = Tile()
+    ramp = SPENT if spent else STEEL
+    x0, x1, y0 = 9, 22, 15                           # the clad: one slim rod, three pixels through
+    for y in range(y0, y0 + 3):
+        s = (0, 2, 4)[y - y0]
+        for x in range(x0, x1 + 1):
+            k = s
+            if x in (x0 + 2, x1 - 2):
+                k = s + 2                            # the welds where the graphite end plugs sit
+            elif x in (x0 + 3, x1 - 1):
+                k = max(0, s - 1)
+            col = step(ramp, k)
+            t.put(x, y, stain(col, x, y, 331) if spent else col)
+    for y in range(y0, y0 + 3):                      # end fittings: a spacer collar at each end
+        t.put(x0 - 1, y, step(ramp, (2, 3, 5)[y - y0]))
+        t.put(x1 + 1, y, step(ramp, (1, 3, 5)[y - y0]))
+    t.put(x0 - 2, y0 + 1, step(ramp, 2))             # the bottom pin
+    t.put(x0 - 3, y0 + 1, step(ramp, 4))
+    t.put(x1 + 2, y0 + 1, step(ramp, 1))             # the neck and the grapple knob on top
+    t.put(x1 + 3, y0 + 1, step(ramp, 3))
+    for y in range(y0, y0 + 3):
+        t.put(x1 + 4, y, step(ramp, (0, 2, 4)[y - y0]))
+    edge = t.outline()
+    if spent:
+        decay_halo(t, edge)
+    return t.im
+
+
+def irradiation_capsule():
+    t = Tile()
+    x0, x1, y0, y1 = 13, 18, 13, 24
+    w = x1 - x0 + 1
+    for y in range(y0, y1 + 1):                      # the body: a rounded aluminium cylinder
+        for x in range(x0, x1 + 1):
+            if y == y1 and x in (x0, x1):
+                continue
+            s = (2, 0, 1, 2, 3, 5)[x - x0]
+            if y == y1:
+                s += 1
+            if y == y0 + 7:
+                s += 2                               # the engraved line under the sample number
+            t.put(x, y, step(ALU, s))
+    for x, y in ((14, 16), (15, 17), (16, 16), (16, 18)):
+        t.put(x, y, ALU[5])                          # a stamped mark
+    for y in range(y0 - 3, y0):                      # the screw cap: wider, knurled
+        for x in range(x0 - 1, x1 + 2):
+            s = (3, 1, 4, 2, 5, 3, 6, 5)[x - x0 + 1]
+            if y == y0 - 3:
+                s = max(0, s - 2)
+            t.put(x, y, step(ALU, s))
+    for x in range(x0, x1 + 1):                      # the seam under the cap
+        t.put(x, y0, ALU[5] if x > x0 else ALU[4])
+    for x, y, s in ((15, 9, 3), (16, 9, 5), (14, 8, 1), (17, 8, 4), (14, 7, 1), (17, 7, 4), (14, 6, 0), (17, 6, 3),
+                    (15, 5, 0), (16, 5, 2)):
+        t.put(x, y, step(STEEL, s))                  # the hook eye
+    t.outline()
+    for x, y in ((15, 6), (16, 6), (15, 7), (16, 7), (15, 8), (16, 8)):
+        t.clear(x, y)                                # open: the hook goes through it
+    return t.im
+
+
+def isotope_heat_source():
+    t = Tile()
+    cx, rx, top, bot, ry = 16.0, 6.0, 11.5, 24.0, 2.2
+    seams = []
+
+    def wall(nx, w, x):
+        s = round_shade(nx) + 1
+        rib = int(w) % 3
+        if rib == 0:
+            return step(LEAD, max(0, s - 2))         # the crest of each cooling rib
+        if rib == 1:
+            return step(LEAD, s)
+        col = step(LEAD, min(6, s + 3))              # the seam between two ribs, warm from inside
+        heat = max(0.0, 1.0 - abs(nx + 0.1) * 1.25)
+        return mix(col, GLOW, 0.78 * heat) if heat > 0 else col
+
+    drum(t, cx, rx, top, bot, ry, wall)
+    disc(t, cx, top, rx, ry, lambda fx, fy, r: (
+        step(LEAD, 0 if fx + fy < -0.3 else 3 if fx + fy > 0.6 else 1) if r > 0.7
+        else step(LEAD, 2 if fx + fy < 0.1 else 3)))
+    for x, y, col in ((15, 10, LEAD[0]), (16, 10, LEAD[4]), (15, 11, LEAD[2]), (16, 11, LEAD[5])):
+        t.put(x, y, col)                             # the lifting stud on the lid
+    for x, y, c in ((15, 16, 'Y'), (16, 16, 'Y'), (17, 16, 'Y'), (15, 17, 'Y'), (16, 17, 'K'), (17, 17, 'Y'),
+                    (15, 18, 'Y'), (16, 18, 'Y'), (17, 18, 'Y')):
+        t.put(x, y, SIGN_Y if c == 'Y' else SIGN_K)  # the trefoil dot
+    edge = t.outline()
+    for x, y in edge:                                # the warmth just shows on the outline at the seams
+        if 13 <= y <= 26 and any(t.get(x + d, y) not in (None, OUTLINE) and t.get(x + d, y)[0] > t.get(x + d, y)[2] + 40
+                                 for d in (-1, 1)):
+            t.put(x, y, mix(OUTLINE, FIRE[3], 0.5))
+    return t.im
+
+
 # ------------------------------------------------------------------- sheet --
 
 def all_states():
@@ -2501,6 +2878,14 @@ def all_states():
         ('enriched_uranium', [enriched_uranium()], 0),
         ('lwr_assembly', [lwr_assembly()], 0),
         ('lwr_assembly_spent', [lwr_assembly(True)], 0),
+        ('research_reactor', [research_reactor()], 0),
+        ('research_reactor_on', [research_reactor('on', f) for f in range(FRAMES)], DELAY),
+        ('research_reactor_melted', [research_reactor('melted')], 0),
+        ('research_reactor_entombed', [research_entombed()], 0),
+        ('triga_element', [triga_element()], 0),
+        ('triga_element_spent', [triga_element(True)], 0),
+        ('irradiation_capsule', [irradiation_capsule()], 0),
+        ('isotope_heat_source', [isotope_heat_source()], 0),
     ]
 
 

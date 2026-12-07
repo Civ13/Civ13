@@ -66,8 +66,18 @@ class Wiring(unittest.TestCase):
         demo = read('code/modules/research_tree/demonstrations.dm')
         self.assertIn('typesof_in_range(H, /obj/structure/reactor_core)', demo)
 
+    def test_research_reactor_and_isotopes(self):
+        self.assertIn('#include "code\\modules\\1713\\machinery\\reactor_research.dm"', read('civ13.dme'))
+        nodes = read('code/modules/research_tree/research_node.dm')
+        recipes = read('config/crafting/material_recipes_global.txt')
+        for path in ('/obj/structure/reactor_core/research', '/obj/item/irradiation_capsule'):
+            self.assertIn('"%s" = "research_reactors"' % path, nodes)
+            self.assertIn(',%s,' % path, recipes)
+        self.assertIn('/obj/item/isotope_heat_source', read('code/modules/space/orbit_station.dm'))
+        self.assertIn('\tirradiate(seconds)', read('code/modules/1713/machinery/reactors.dm'))
+
     def test_no_reprocessing(self):
-        text = (read('code/modules/1713/machinery/reactors.dm') + read('code/modules/1713/machinery/reactor_fuel.dm') + read('code/modules/1713/machinery/reactor_types.dm') + read('code/modules/1713/machinery/reactor_lwr.dm')).lower()
+        text = (read('code/modules/1713/machinery/reactors.dm') + read('code/modules/1713/machinery/reactor_fuel.dm') + read('code/modules/1713/machinery/reactor_types.dm') + read('code/modules/1713/machinery/reactor_lwr.dm') + read('code/modules/1713/machinery/reactor_research.dm')).lower()
         self.assertNotIn('plutonium', text.replace('there is no reprocessing', ''))
         self.assertIn('no reprocessing', text)
 
