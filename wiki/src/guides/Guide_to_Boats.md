@@ -773,6 +773,7 @@ Click the tiller to sail:
     - An open port on a deck that is **awash** lets in water, about 4 bucketfuls a minute each, until it is shut.
 - **Barring:** from aboard her, right-click a shut gangway or gun port and choose **Bar or Unbar**. A barred gate will not open from outside. Anyone there can only hammer on it, and her crew hear it, or break it down. Unbar it from aboard to open it.
 - **Cargo hatch:** craft a **cargo hatch** (6 wood, railings, with Cooperage & Containers) and build it on her main deck over her hold. Click it to open or batten it down. While it is open, drag a crate onto it to lower the crate into the hold, or stand on it and click it to climb down. Shut, it is deck.
+- **Deck locker:** craft a **deck locker** (4 wood, railings, with Cooperage & Containers) to stow gear under the deck of a boat or ship that has no hold. It lies flat in the deck, so people walk over it whether it is open or shut. Click it to open or close it, and use it like a chest. What is in it sails, is saved and crosses the sea with her. It has no way down: it is only a locker.
 - **Lifeboat davits:** craft **lifeboat davits** (6 steel, railings, with Steelmaking) and build them on her edge facing out over the water.
     - **Stowing a boat:** with her stopped, bring an empty raft, canoe or boat afloat right under the davits, then drag it onto them. It is hoisted aboard in eight seconds and rides there.
     - **Lowering it:** click the davits to lower the boat into the water beside her, then climb down into it.
