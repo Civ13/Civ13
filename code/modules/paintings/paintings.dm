@@ -768,8 +768,10 @@
 		if (held_miniature() || set_gem)
 			to_chat(user, SPAN_WARNING("\The [src] already has a pendant."))
 			return
-		user.drop_from_inventory(M, src)
-		M.forceMove(src)
+		var/mob/living/holder = user
+		if (!istype(holder) || !holder.transfer_held_item_to(M, src))
+			to_chat(user, SPAN_WARNING("You need to be able to let go of the miniature before setting it in \the [src]."))
+			return
 		update_icon()
 		to_chat(user, SPAN_NOTICE("You set [M.painting_name_text()] into \the [src] as a locket."))
 		return

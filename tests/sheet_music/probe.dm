@@ -18,6 +18,34 @@
 	return
 /area/sheet_probe
 	climate = "temperate"
+/datum/agent_character/sheet_title_probe
+	var/title_response
+
+/datum/agent_character/sheet_title_probe/answer_prompt(message, title, default, kind, list/choices, can_cancel)
+	if (title == "Sheet music" && kind == "text" && can_cancel)
+		return title_response
+	return ..()
+
+/proc/sheet_probe_write(turf/site, answer, expected)
+	var/mob/writer = new(site)
+	var/obj/structure/piano/piano = new(get_step(site, NORTH))
+	var/datum/song/score = new
+	score.name = "Original"
+	score.lines = list("C,D,E,F")
+	piano.song = score
+	var/obj/item/weapon/paper/P = new(writer)
+	writer.l_hand = P
+	var/datum/agent_character/sheet_title_probe/A = new
+	A.title_response = answer
+	agent_characters[writer] = A
+	var/wrote = sheet_music_write(piano, writer)
+	agent_characters -= writer
+	var/obj/item/sheet_music/copy = locate(/obj/item/sheet_music) in (site.contents + writer.contents)
+	if (isnull(answer))
+		sheet_check(!wrote && !QDELETED(P) && writer.l_hand == P && P.loc == writer && score.name == "Original" && !copy, "canceling the title preserves the blank paper and song")
+	else
+		sheet_check(wrote && QDELETED(P) && copy?.music_title == expected && score.name == expected && copy.music_lines[1] == "C,D,E,F", "confirming the title writes [expected]")
+
 var/sheet_failures = 0
 var/sheet_runtime_error = FALSE
 /proc/sheet_check(condition, label)
@@ -72,6 +100,9 @@ var/sheet_runtime_error = FALSE
 		sheet_check(!sheet_music_read(fixed, reader, 1000) && fixed.song == before, "a sheet with nothing playable leaves the song as it was")
 		var/obj/item/weapon/storage/songbook/book = new(locate(2, 2, 1))
 		sheet_check(book.storage_slots == 12 && (/obj/item/sheet_music in book.can_hold), "a songbook keeps twelve sheets")
+		sheet_probe_write(locate(8, 8, 1), null, null)
+		sheet_probe_write(locate(10, 8, 1), "", "Untitled")
+		sheet_probe_write(locate(12, 8, 1), "Evening Tune", "Evening Tune")
 	catch(var/exception/e)
 		sheet_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = sheet_failures, "runtime_error" = sheet_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

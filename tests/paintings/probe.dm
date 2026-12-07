@@ -232,9 +232,20 @@ var/paint_runtime_error = FALSE
 	var/obj/item/pigment/ochre_red/P = new(H)
 	M.accept_painting(H, painting_pack(painting_repeat("1", 256)), "[M.base_colour],#7d2f1e", TRUE, "Rose")
 	paint_check(M.finished && length(M.small) == 16 * 16 * 3, "a miniature keeps all 16x16 pixels")
+	var/obj/item/clothing/accessory/necklace/blocked = new(T)
+	H.l_hand = M
+	M.nodrop = TRUE
+	blocked.attackby(M, H)
+	paint_check(M.loc == H && H.l_hand == M && !blocked.held_miniature(), "a necklace leaves a miniature the painter cannot release in hand")
+	// The normal insertion control has fresh inputs even if the refusal failed.
+	M.nodrop = FALSE
+	if (M.loc != H)
+		M.forceMove(H)
+	H.l_hand = M
+	qdel(blocked)
 	var/obj/item/clothing/accessory/necklace/N = new(T)
 	N.attackby(M, H)
-	paint_check(M.loc == N && N.held_miniature() == M, "a finished miniature sets into a necklace")
+	paint_check(M.loc == N && N.held_miniature() == M && !H.l_hand, "a finished miniature sets into a necklace and leaves the hand")
 	N.mob_overlay = null
 	var/image/O = N.get_mob_overlay()
 	paint_check(O && O.overlays.len == 2 && length(M.get_worn_small()) == 8 * 8 * 3, "the worn necklace shows the locket and its 8x8 art")
