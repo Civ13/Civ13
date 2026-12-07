@@ -121,6 +121,7 @@
 		return
 	fit_tool_components(M, src, HANDLE)
 	apply_tool_binding(M, weak_binding)
+	apply_assembly_quality(H, M, list(src, HANDLE)) // crafting_quality.dm
 	H.drop_from_inventory(HANDLE)
 	if (loc == H)
 		H.drop_from_inventory(src)

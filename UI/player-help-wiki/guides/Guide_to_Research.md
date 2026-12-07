@@ -260,10 +260,15 @@ The first bonus slot costs 300 silver-equivalent, the second costs 600, the thir
 | Steam Power | 4 | 300 | 3 | **Prototype** (machined handle) | Watermills, Iron Smithing |
 | Electricity | 5 | 352 | 4 | **Prototype** (cable coil) | Steam Power, Galvanic Cells |
 | Combustion Engine | 4 | 235 | 3 | Analysis | Steam Power, Steelmaking |
-| Nuclear Power | 7 | 458 | 6 | **Prototype** (geiger counter) | Electricity, Alloys |
+| Atomic Piles | 6 | 400 | 5 | Analysis | Electricity, Alloys |
+| Gas-Cooled Reactors | 6 | 450 | 5 | Analysis | Atomic Piles |
+| Heavy Water Reactors | 6 | 480 | 5 | Analysis | Atomic Piles |
+| Nuclear Power | 7 | 458 | 6 | **Prototype** (geiger counter) | Electricity, Alloys, Atomic Piles |
+| Research Reactors | 7 | 420 | 6 | Analysis | Nuclear Power |
+| Compact Reactors | 7 | 520 | 6 | Analysis | Nuclear Power |
 | Hydraulic Fracturing | 8 | 400 | 7 | Analysis | Combustion Engine, Electricity |
 
-Electricity unlocks the powered soil sifter and river concentrator. Hydraulic Fracturing unlocks the finite petroleum rig; see [Resource Extraction](Guide_to_Resource_Extraction.md) for input and power requirements. Automobiles and Electricity are both needed to use the [automobile workshop](Guide_to_Crafting.md#automobile-workshop). Lighter-than-Air Flight unlocks the basic [wooden airship kit](Guide_to_Aircraft.md#crewed-airships) before Powered Flight, which unlocks the aircraft hangar and runway. Submarines unlocks the submarine pen and the parts to build a submarine by hand; see [Submarines](Guide_to_Boats.md#submarines). Naval Aviation unlocks the shipyard office that lays down a carrier; see [Aircraft Carriers](Guide_to_Aircraft_Carriers.md).
+Electricity unlocks the powered soil sifter and river concentrator. The reactor nodes unlock the reactors in [Steam & Nuclear Power](Guide_to_Steam_and_Nuclear_Power.md). Hydraulic Fracturing unlocks the finite petroleum rig; see [Resource Extraction](Guide_to_Resource_Extraction.md) for input and power requirements. Automobiles and Electricity are both needed to use the [automobile workshop](Guide_to_Crafting.md#automobile-workshop). Lighter-than-Air Flight unlocks the basic [wooden airship kit](Guide_to_Aircraft.md#crewed-airships) before Powered Flight, which unlocks the aircraft hangar and runway. Submarines unlocks the submarine pen and the parts to build a submarine by hand; see [Submarines](Guide_to_Boats.md#submarines). Naval Aviation unlocks the shipyard office that lays down a carrier; see [Aircraft Carriers](Guide_to_Aircraft_Carriers.md).
 
 #### Vehicles
 | Node | Era | Ticks | Min Tier | Mode | Prerequisites |

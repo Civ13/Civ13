@@ -113,6 +113,12 @@
 	quality_check(fine.armor_value(HIT_CUT) == 44 && poor.armor_value(HIT_CUT) == 36, "quality 1.2 / 0.8 samurai cut 44 / 36 ([fine.armor_value(HIT_CUT)] / [poor.armor_value(HIT_CUT)])")
 	quality_check(great.armor_value(HIT_CUT) == 44, "the swing is capped at 10% ([great.armor_value(HIT_CUT)])")
 
+	// A rating already above the family cap is never pulled down by good work.
+	var/obj/item/clothing/head/helmet/modern/sovietfacehelmet/nomads/visor = new(locate(1,1,1))
+	var/visor_base = visor.armor_value("arrow")
+	visor.crafting_quality = 1.1
+	quality_check(visor_base > 95 && visor.armor_value("arrow") >= visor_base, "good work keeps an above-cap rating ([visor_base] -> [visor.armor_value("arrow")])")
+
 	// Quenching keeps the smith's factor.
 	var/obj/structure/quench_tub/tub = new(locate(5,3,1))
 	tub.water_store = tub.water_capacity
@@ -123,6 +129,7 @@
 
 	// Examine bands.
 	quality_check(crafting_quality_band(1.2) == "Excellent" && crafting_quality_band(1, TRUE) == "Masterwork" && crafting_quality_band(0.9) == "Below Average", "examine bands")
+	quality_check(crafting_quality_band(0.95) == "Below Average" && crafting_quality_band(0.9500005) == "Decent" && crafting_quality_band(1) == "Decent", "examine bands have no gaps")
 
 	text2file("PASS: crafting quality follows the maker's skill", "crafting_quality_result.txt")
 	del(world)

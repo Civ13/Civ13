@@ -830,11 +830,13 @@ The **Engines** group offers the steam engine and the engines the engine maker m
 | Hesselman | 2000 cc | 86 | Diesel, biodiesel or gasoline | Machined Tools, from 1943 |
 | Turbine | 2000 cc | 146 | Almost any oil or fuel | Machined Tools, from 1943 |
 | High efficiency gasoline | 2000 cc | 200 | Gasoline | Machined Tools, from 2013 |
+| Naval reactor plant | - | 80 | A sealed reactor core, for a year of full power | Compact Reactors |
 
 - Engines from a later era are not shown in the designer, and a sheet that has one cannot be built.
 - The slipway won't lay out a sheet with an engine-maker engine unless you know **Machined Tools**.
 - The turbine pushes hardest, then the high efficiency and 4-stroke gasoline engines. The diesel is weaker than gasoline but burns less fuel.
-- Every engine but the steam engine needs a fuel tank. Draw one beside it on the sheet (see below), or once she is launched put a tank or barrel beside the engine and connect it by clicking the engine with it. Fill it with a fuel that engine burns, then start the engine.
+- The [naval reactor plant](Guide_to_Steam_and_Nuclear_Power.md#nuclear-ships) needs no fuel tank: lower a sealed reactor core into it once she is launched. It runs submerged.
+- Every other engine but the steam engine needs a fuel tank. Draw one beside it on the sheet (see below), or once she is launched put a tank or barrel beside the engine and connect it by clicking the engine with it. Fill it with a fuel that engine burns, then start the engine.
 - Breaking up a ship gives you her engine-maker engines back whole.
 
 #### Fuel tanks and warship fittings on a design sheet

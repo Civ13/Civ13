@@ -498,6 +498,8 @@
 	P.maxhealth = hatchet_head_max
 	P.health = hatchet_head_hp
 	P.crafting_quality = max(0.5, min(2, tool_head_quality || crafting_quality))
+	P.maker_quality = maker_quality
+	P.masterwork = masterwork
 	P.hatchet_stock_grade = hatchet_stock_grade
 	P.forged_grade = hatchet_stock_grade
 	P.update_force()

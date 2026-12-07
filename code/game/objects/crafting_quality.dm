@@ -148,13 +148,12 @@
 /proc/crafting_quality_band(quality, is_masterwork = FALSE)
 	if (is_masterwork)
 		return "Masterwork"
-	switch (quality)
-		if (-100 to 0.85)
-			return "Very Crude"
-		if (0.850001 to 0.95)
-			return "Below Average"
-		if (0.950001 to 1.15)
-			return "Decent"
+	if (quality <= 0.85)
+		return "Very Crude"
+	if (quality <= 0.95)
+		return "Below Average"
+	if (quality <= 1.15)
+		return "Decent"
 	return "Excellent"
 
 /// Examine line for crafted work: quality band (hand weapons print their

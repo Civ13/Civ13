@@ -65,7 +65,7 @@ var/global/list/armor_family_multipliers = armor_family_multipliers_table()
 	// crafting_quality.dm: well-made armour protects a little better.
 	var/factor = crafted_armor_factor()
 	if (factor != 1 && isnum(value) && value > 0)
-		value = min(ARMOR_FAMILY_CAP, round(value * factor, 1))
+		value = min(max(ARMOR_FAMILY_CAP, value), round(value * factor, 1))
 	return value
 
 /// The tier a forged piece takes from the metal it was forged from.
