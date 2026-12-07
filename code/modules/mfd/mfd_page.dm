@@ -11,7 +11,7 @@
 // when it has none: its reading as a table of names and values, lists
 // flattened, so a vehicle's new page shows before it gets art. Renderers are
 // kept by the vehicle's kind and the page (PAGES in the script: 'train/DRIVE',
-// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE'), from the reading's kind (/obj/proc/mfd_kind()), so two kinds
+// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM'), from the reading's kind (/obj/proc/mfd_kind()), so two kinds
 // of vehicle may each have a page of the same name. A page's keys and orders
 // work only under its own kind.
 //
@@ -98,6 +98,23 @@
 // - CREW: a lamp for each station, the hull plan with the gun on it, the gun,
 //   the engine, fuel and the range left, and every warning.
 //   These pages take no keyboard: the keys on the glass are clicked.
+//
+// An airship (kind "airship", code/modules/naval/air_hull_mfd.dm):
+//
+// - HELM: the telegraph as a ship's; a height block that lights ALOFT or
+//   LANDED (amber while she changes height, red when she sinks, flashing when
+//   she falls) and HOLDING while she holds her position; her lift as a bar
+//   against the mark of her load, red under it; the compass with her on her
+//   heading, the heading she comes round to and the wind; her engines with
+//   their fuel; what the helm has to say; and a key for every other order of
+//   the helm's menu. W/S or up/down move the telegraph a step, Q/E or
+//   left/right bring her round. No sails: only engines drive her.
+// - GAS: her gas cells from above, bow up, each where it hangs from the helm
+//   (a diamond), numbered from the bow: the gas stands in a cell from its
+//   foot, cyan for helium and amber with a flagged corner for hydrogen, which
+//   burns; a red frame and marks for holes, a red cross for a burnt cell.
+//   Beside it the cells listed worst first, a band for the worst of her
+//   state, lift against load with what is to spare, and the warnings.
 //
 // One block of data where the server puts the first reading: REF, this
 // display's ref for the links, and FIRST (mfd.dm reading()). The server calls
@@ -407,6 +424,32 @@ button.dis u,button.dis:hover u{color:#35626c}
 .vs .an.r{margin-left:4px}
 .vs .an.vh{padding:5px 6px 0 6px}
 .vs .an.vh b{font-size:13px;letter-spacing:1px}
+.tl.hit{background:#9fe8f0;border-color:#9fe8f0;color:#04090c}
+.tl.asc.lit,.tl.asc.lit:hover{background:#9fe8f0;border-color:#9fe8f0}
+.tl.asr.lit,.tl.asr.lit:hover{background:#ff5d4a;border-color:#ff5d4a}
+@keyframes asfall{0%{background:#ff5d4a}50%{background:#ffd9d2}100%{background:#ff5d4a}}
+.tl.asf.lit,.band.asf,.aslb.fall i,.w.asf{animation:asfall 0.8s steps(1,end) infinite}
+.aslb{margin-top:2px}
+.aslb i{background:#7be495}
+.aslb b{background:#e6fdff}
+.aslb.low{border-color:#ff5d4a}
+.aslb.low i{background:#ff5d4a}
+.w.asf{background:#ff5d4a;color:#04090c!important;border-left-color:#ff5d4a!important}
+#ash_ctl button.q4{width:calc(25% - 4px);text-align:center;padding:0}
+.ass .band b{font-size:17px;letter-spacing:1px}
+.ass .tl{letter-spacing:1px;padding:0 6px}
+.aslg{flex:0 0 auto;padding:3px 6px 2px 6px;font-size:10px;letter-spacing:1px;line-height:15px;color:#4f8f9a;border-top:1px solid #0e2a33;overflow:hidden}
+.aslg span{display:inline-block;white-space:nowrap;margin-right:10px}
+.aslg i{display:inline-block;width:8px;height:8px;box-sizing:border-box;margin-right:5px;border:1px solid #2a7f8f}
+.aslg i.he{background:#9fe8f0;border-color:#9fe8f0}
+.aslg i.h2{background:#ffb53d;border-color:#ffb53d}
+.aslg i.ho{border:2px solid #ff5d4a}
+.aslg i.bu{border:1px dashed #ff5d4a;background:#1d0b09}
+.aslg i.hm{border:2px solid #e6fdff;transform:rotate(45deg);-ms-transform:rotate(45deg)}
+.vw .asq{flex:0 0 20px;width:20px}
+.vw .asgt{flex:0 0 16px;width:16px;margin:0 6px 0 0}
+.vw.asd .t{color:#4f8f9a;text-decoration:line-through}
+.ass .vw .t{letter-spacing:0;font-size:11px}
 </style></head><body><div id='bezel'>
 <div id='top'><span id='slot'></span><span id='title'></span><span id='pname'></span></div>
 <div id='screen'><div id='view'>
@@ -580,6 +623,29 @@ button.dis u,button.dis:hover u{color:#35626c}
 <div class='sec'><h2>FUEL <span id='vc_fp'></span></h2><div class='in' id='vc_fuel'></div></div>
 <div class='sec fill'><h2>WARNINGS <span id='vc_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='vc_warns'></div></div></div>
 </div></div></div>
+<div class='pg' id='p_airship_HELM'><div style='display:flex;height:100%'>
+<div class='col vc first'>
+<div class='sec'><h2>TELEGRAPH <span id='ash_best'></span></h2><div class='in'><div id='ash_tel'></div></div></div>
+<div class='sec fill secf'><h2>ENGINES <span id='ash_dn'></span></h2><div class='in' id='ash_drives' style='flex:1 1 0;min-height:0;overflow:hidden'></div></div>
+</div>
+<div class='col vc wide'>
+<div class='sec'><h2>HEIGHT <span id='ash_hs'></span></h2><div class='in'><div id='ash_state'></div></div></div>
+<div class='sec secf' style='flex:1 1 0;min-height:0'><h2>HEADING <span id='ash_hd'></span></h2><div class='cvbox' id='ash_rosebox'><canvas id='ash_rose' width='10' height='10'></canvas></div></div>
+<div class='sec' style='margin-bottom:0'><h2>WIND</h2><div class='in' style='padding-bottom:1px'><div class='g' id='ash_wind'></div></div></div>
+</div>
+<div class='col vc'>
+<div class='sec'><h2>LIFT AND LOAD <span id='ash_lw'></span></h2><div class='in' style='padding-bottom:1px' id='ash_lift'></div></div>
+<div class='sec'><h2>NOTICES <span id='ash_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='ash_warns'></div></div></div>
+<div class='sec fill' id='ash_osec'><h2>ORDERS <span id='ash_os'></span></h2><div class='in'><div class='pad' id='ash_ctl'></div><div class='khelp' id='ash_khelp'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_airship_GAS'><div style='display:flex;height:100%'>
+<div class='col vc first wide'><div class='sec fill secf'><h2>FROM ABOVE <span>BOW UP</span></h2><div class='cvbox' id='asg_planbox'><canvas id='asg_plan' width='10' height='10'></canvas></div><div class='aslg' id='asg_leg'></div></div></div>
+<div class='col vc'><div class='sec fill secf'><h2>GAS CELLS <span id='asg_cn'></span></h2><div class='in' id='asg_cells' style='flex:1 1 0;min-height:0;overflow:hidden'></div></div></div>
+<div class='col vc'>
+<div class='band' id='asg_alert'></div>
+<div class='sec'><h2>LIFT AND LOAD <span id='asg_lw'></span></h2><div class='in' style='padding-bottom:1px' id='asg_lift'></div></div>
+<div class='sec fill' id='asg_wsec'><h2>WARNINGS <span id='asg_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='asg_warns'></div></div></div>
+</div></div></div>
 <div class='pg' id='p_GEN'><div id='gen'></div></div>
 <div class='pg' id='p_NONE'><div id='none'>NO PAGE TO SHOW</div></div>
 </div><div id='status'></div></div>
@@ -631,6 +697,8 @@ else if(key=='vehicle/DRIVE')t='Speed against the top gear\'s, the gear that is 
 else if(key=='vehicle/HULL')t='The vehicle from above, nose up. Each side shows its worst plate and each wheel or track is drawn where it runs: green is good, amber worn, red critical, a dashed outline gone.';
 else if(key=='vehicle/GUN')t=!d.turret?'This seat has no turret to report on.':'The hull is drawn nose up and the gun lies where it bears from the nose; N on the rim is north. The range is in tiles, a metre each.';
 else if(key=='vehicle/CREW')t='A lamp for each station, the vehicle from above, nose up, with the gun where it bears, and what is left to run on.';
+else if(key=='airship/HELM')t=d.summary||'';
+else if(key=='airship/GAS')t='Her gas cells from above, the bow up, each where it hangs from the helm, its gas standing in it from the foot. She sinks with her lift under her load and falls with it under half.';
 e.innerHTML=esc(t);
 }
 function render(){
@@ -1641,6 +1709,202 @@ if(here){var hv=dirv(d.heading);if(hv)dart(g,here[0],here[1],hv,8,C.hot);else{g.
 label(d.airborne?'HER':'HER, ON THE GROUND',here[0]+14,here[1]+16,C.hot);}
 else{g.fillStyle=C.dim;g.textAlign='center';g.font='11px '+FONT;g.fillText('HER PLACE IS NOT KNOWN',(x0+x1)/2,(yt+y0)/2);}
 }
+// ---- an airship (kind airship): HELM and GAS
+function asOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='airship'&&R.page=='HELM'&&i>=0&&i<cs.length)go('control',cs[i]);}
+function asTel(n){asOrd(hasCtl(TEL[n]));}
+// the order a key gives at her helm: the telegraph and the turns of a ship's helm, nothing else
+function asKey(k){return k==65?null:helmOrder(k);}
+function asKeyOf(text){var ks=[[87,'W'],[83,'S'],[81,'Q'],[69,'E']],i;for(i=0;i<ks.length;i++)if(helmOrder(ks[i][0])==text)return ks[i][1];return '';}
+function asN(n){n=Number(n)||0;return num(n,n%1?1:0);}
+// a narrow window sets tighter words (the ass rules in the style sheet)
+function asSlim(page){var e=$('p_airship_'+page),slim=e.clientWidth<720;e.className='pg'+(slim?' ass':'');return slim;}
+// lift as a bar against the mark of her load: green with lift to spare, red under her load, flashing when she falls
+function asLift(id,cnt,lift,load,landed,more){
+var full=Math.max(lift,load)*1.15||1,low=lift<load,fall=!landed&&lift*2<load,m=lift-load,lp=Math.max(0,Math.min(100,lift/full*100)),mp=Math.max(0,Math.min(100,load/full*100));
+var h='<div class="bar aslb'+(low?' low':'')+(fall?' fall':'')+'"><i style="width:'+lp+'%"></i><b style="left:'+mp+'%"></b></div>';
+h+='<div class="sx"><span class="dim" style="'+(mp>30?'right:'+(100-mp)+'%;margin-right:-12px':'left:'+mp+'%')+'">LOAD</span></div>';
+h+='<div class="g">'+cell('LIFT',asN(lift),low?'bad':'','odd')+cell('LOAD',asN(load),'','even');
+h+=cell(m<0?'SHORT BY':'TO SPARE',asN(Math.abs(m))+(load>0?' <small>'+Math.round(Math.abs(m)/load*100)+' %</small>':''),m<0?'bad':m<load*0.1?'amb':'ok','wide')+(more||'')+'</div>';
+$(id).innerHTML=h;
+$(cnt).innerHTML=fall?'FALLING':low&&!landed?'SINKING':low?'SHORT':'';
+}
+// the first n of the warnings, the rest counted; a third entry sets one in strong red, tight keeps each to one line, in the short words of a fourth entry when it has them
+function asWarns(id,cnt,ws,n,tight){
+var i,h='',show=ws.length>n?Math.max(1,n-1):ws.length;
+$(cnt).innerHTML=ws.length?String(ws.length):'';
+for(i=0;i<show;i++)h+='<div class="w'+(tight?'':' wr')+(ws[i][2]?' asf':'')+'" style="color:'+ws[i][1]+';border-left-color:'+ws[i][1]+'" title="'+esc(ws[i][0])+'">'+esc(tight&&ws[i][3]?ws[i][3]:ws[i][0])+'</div>';
+if(show<ws.length)h+='<div class="w dim" style="border-left-color:#1c4a55">+ '+(ws.length-show)+' MORE</div>';
+$(id).innerHTML=h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>';
+}
+// as many warnings as leave the section sec inside its column: wrapped, else a line each, else the first of them
+function asFit(id,cnt,ws,sec){var n=ws.length,over=function(){return sec.scrollHeight>sec.clientHeight+1;};asWarns(id,cnt,ws,n);if(!over())return;asWarns(id,cnt,ws,n,1);while(n>1&&over()){n--;asWarns(id,cnt,ws,n,1);}}
+// her engines: each with its fuel bar while they fit, then without the bar, then a line each
+function asDrives(ds,box,slim){
+var i,h='',room=box.clientHeight-10,need=0,tier=0,ready=0,D,eng,shown=0,used=0;
+for(i=0;i<ds.length;i++){if(ds[i].ready)ready++;need+=known(ds[i].fuel)?52:40;}
+if(need>room)tier=ds.length*40<=room?1:2;
+for(i=0;i<ds.length;i++){D=ds[i];eng=known(D.fuel);var one=tier==2?21:tier==1||!eng?40:52,lowf=eng&&D.fuel<0.15;
+if(used+one>room-(i<ds.length-1?21:0))break;used+=one;shown++;
+if(tier==2){h+='<div class="vw"><span class="vd '+(D.ready?'g':'r')+'"></span><span class="t" title="'+esc(D.name)+'">'+up(D.name)+'</span>'+(eng?'<span class="s'+(lowf?' bad':' dim')+'">'+(slim?'':'FUEL ')+pct(D.fuel)+' %</span>':'')+'<span class="p'+(D.ready?'':' dim')+'">'+num(D.push)+'</span></div>';continue;}
+h+='<div class="dv"><div class="gr"><span class="dn" title="'+esc(D.name)+'">'+up(D.name)+'</span><span class="'+(D.ready?'ok':'bad')+'">'+(D.ready?'READY':'NOT READY')+'</span></div>';
+h+='<div class="gr"><span class="k">'+(eng?'FUEL <span class="'+(lowf?'bad':'')+'">'+pct(D.fuel)+' %</span>':up(D.kind))+'</span><span class="k">PUSH <span class="v'+(D.ready?'':' dim')+'">'+num(D.push)+'</span></span></div>';
+if(eng&&tier==0)h+='<div class="bar thin"><i style="width:'+pct(D.fuel)+'%;background:'+(lowf?C.red:C.fg)+'"></i><b style="left:15%"></b></div>';
+h+='</div>';}
+if(shown<ds.length)h+='<div class="vw"><span class="t dim">'+(ds.length-shown)+' more not shown</span></div>';
+if(!ds.length)h='<div class="txt dim" style="padding:2px">No engine is fitted. With none to drive her she drifts at slow ahead.</div>';
+box.innerHTML=h;
+return ready;
+}
+// the compass: the airship on her heading, the heading she comes round to and the wind blowing in
+function asRose(d){
+var cv=$('ash_rose'),g=canvasIn($('ash_rosebox'),cv);if(!g)return;
+var W=cv.width,H=cv.height,cx=Math.round(W/2),cy=Math.round((H-12)/2),r=Math.max(26,Math.min(W/2-22,(H-12)/2-19)),k=r/76,i,p,q;
+function pt(deg,rad){var a=deg*Math.PI/180;return [cx+Math.sin(a)*rad,cy-Math.cos(a)*rad];}
+function seg(a,b){g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();}
+function head(deg,rad,size,inward){var a=deg*Math.PI/180,s=inward?-1:1,x=cx+Math.sin(a)*rad,y=cy-Math.cos(a)*rad,ux=Math.sin(a)*s,uy=-Math.cos(a)*s;
+g.beginPath();g.moveTo(x+ux*size,y+uy*size);g.lineTo(x-uy*size*0.6,y+ux*size*0.6);g.lineTo(x+uy*size*0.6,y-ux*size*0.6);g.closePath();g.fill();}
+g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke();
+g.strokeStyle=C.grid;g.beginPath();g.arc(cx,cy,r*0.55,0,Math.PI*2);g.stroke();
+for(i=0;i<360;i+=15){var major=i%90==0,half=i%45==0;g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;seg(pt(i,r),pt(i,r-(major?10:half?7:4)*Math.max(0.6,k)));}
+g.font='bold 12px '+FONT;g.textAlign='center';g.textBaseline='middle';
+var ls=['N','E','S','W'];for(i=0;i<4;i++){p=pt(i*90,r+11);g.fillStyle=i==0?C.hot:C.dim;g.fillText(ls[i],p[0],p[1]+1);}
+g.textBaseline='alphabetic';
+var hd=BRG[d.heading],tn=d.turning?BRG[d.turning]:undefined,wf=d.wind_from?BRG[d.wind_from]:undefined,blows=wf!==undefined&&Number(d.wind)>0;
+if(tn!==undefined&&hd!==undefined&&tn!=hd){var way=((tn-hd+540)%360)-180,a0=(hd-90)*Math.PI/180,a1=(tn-90)*Math.PI/180;
+g.strokeStyle=C.amber;g.lineWidth=2;if(g.setLineDash)g.setLineDash([4,4]);g.beginPath();g.arc(cx,cy,r*0.55,a0,a1,way<0);g.stroke();seg(pt(tn,r*0.55),pt(tn,r-12*k));if(g.setLineDash)g.setLineDash([]);
+g.fillStyle=C.amber;head(tn,r-3,Math.max(6,9*k),true);}
+if(hd!==undefined){g.strokeStyle=C.hot;g.lineWidth=1;if(g.setLineDash)g.setLineDash([2,4]);seg(pt(hd,36*k),pt(hd,r-12*k));if(g.setLineDash)g.setLineDash([]);
+g.fillStyle=C.hot;head(hd,r-11*k,Math.max(5,7*k),false);}
+if(blows){g.strokeStyle=C.fg;g.lineWidth=3;p=pt(wf,r+2);q=pt(wf,r*0.55+11*k);
+var off=(hd!==undefined&&(wf==hd||wf==tn))?7:0,ox=Math.cos(wf*Math.PI/180)*off,oy=Math.sin(wf*Math.PI/180)*off;
+g.save();g.translate(ox,oy);seg(p,q);g.fillStyle=C.fg;head(wf,r*0.55+12*k,Math.max(6,9*k),true);g.restore();}
+// the airship: her envelope nose first, the fins at her tail
+g.save();g.translate(cx,cy);g.rotate((hd||0)*Math.PI/180);g.scale(k,k);g.fillStyle=hd===undefined?C.dim:C.hot;
+g.beginPath();g.moveTo(0,-33);g.bezierCurveTo(14,-24,14,12,0,30);g.bezierCurveTo(-14,12,-14,-24,0,-33);g.closePath();g.fill();
+g.beginPath();g.moveTo(3,18);g.lineTo(15,24);g.lineTo(15,33);g.lineTo(2,29);g.closePath();g.fill();
+g.beginPath();g.moveTo(-3,18);g.lineTo(-15,24);g.lineTo(-15,33);g.lineTo(-2,29);g.closePath();g.fill();
+g.fillStyle=C.bg;g.fillRect(-3,-12,6,13);g.restore();
+g.font='10px '+FONT;g.textAlign='left';g.fillStyle=blows?C.fg:C.dim;g.fillText(blows?'WIND':'NO WIND',4,H-4);
+if(tn!==undefined&&tn!=hd){g.textAlign='right';g.fillStyle=C.amber;g.fillText((W<210?'TO ':'COMING TO ')+String(d.turning).toUpperCase(),W-4,H-4);}
+}
+function asHelm(d){
+var i,j,h='',t=Number(d.telegraph)||0,best=Number(d.best)||0,cs=d.controls||[],slim=asSlim('HELM'),landed=!!d.landed,chg=!!d.changing_level,hold=!!d.holding;
+var lift=Number(d.lift)||0,load=Number(d.load)||0,sink=!landed&&lift<load,fall=!landed&&lift*2<load;
+// the telegraph, full ahead at the top
+for(i=3;i>=0;i--){var can=hasCtl(TEL[i])>=0,lit=i==t,no=i>best,key=asKeyOf(TEL[i]);
+h+='<div id="ast'+i+'" class="tl'+(i==0?' zero last':'')+(lit?' lit':no?' no':can?'':' off')+'"'+(can&&!lit?' onclick="asTel('+i+')" title="'+esc(TEL[i])+'"':'')+'><span>'+TELW[i]+'</span><small>'+(lit?'ORDERED':no?(slim?'NONE':'NOT TO BE HAD'):key)+'</small></div>';}
+$('ash_tel').innerHTML=h;
+$('ash_best').innerHTML=best>0?'UP TO '+(slim?['STOP','SLOW','HALF','FULL']:TELW)[Math.min(3,best)]:'NO WAY';
+// aloft or on the ground, and whether she holds her position
+var iu=hasCtl('Lift off'),il=hasCtl('Land'),ih=hasCtl('Hold position'),now=chg?'CHANGING HEIGHT':'NOW';
+h='<div class="tl'+(!landed?' lit'+(fall?' asr asf':sink?' asr':chg?'':' zero'):iu>=0?'':' off')+'"'+(landed&&iu>=0?' onclick="asOrd('+iu+')" title="Lift off"':'')+'><span>ALOFT</span><small>'+(!landed?(fall?'FALLING':sink?'SINKING':now):iu>=0?'LIFT OFF':'')+'</small></div>';
+h+='<div class="tl'+(landed?' lit'+(chg?'':' asc'):il>=0?'':' off')+'"'+(!landed&&il>=0?' onclick="asOrd('+il+')" title="Land"':'')+'><span>LANDED</span><small>'+(landed?now:il>=0?'LAND':'')+'</small></div>';
+h+='<div class="tl last'+(hold?' lit':ih>=0?'':' off')+'"'+(!hold&&ih>=0?' onclick="asOrd('+ih+')" title="Hold position"':'')+'><span>HOLDING</span><small>'+(hold?'POSITION HELD':ih>=0?'HOLD POSITION':'')+'</small></div>';
+$('ash_state').innerHTML=h;
+$('ash_hs').innerHTML=d.voyage?'SETTING OUT':chg?'CHANGING':landed?'ON THE GROUND':hold?'HOLDING':'';
+// lift against load, the wind
+asLift('ash_lift','ash_lw',lift,load,landed,'');
+$('ash_hd').innerHTML=up(d.heading)+(d.turning&&d.turning!=d.heading?' &rarr; '+up(d.turning):'');
+var blows=d.wind_from&&Number(d.wind)>0;
+$('ash_wind').innerHTML=cell('WIND',d.wind_word?up(d.wind_word):'<small>- -</small>','','wide')+cell('FROM',blows?up(d.wind_from)+' <small>FORCE '+num(d.wind)+'</small>':'<small>- -</small>','','wide');
+// a key for every order of the helm's menu that the telegraph and the height block do not show as words
+var pad=$('ash_ctl'),one=pad.clientWidth<236,hdg=d.turning||d.heading;h='';
+for(i=0;i<cs.length;i++){var c=String(cs[i]),step=false;for(j=0;j<4;j++)if(TEL[j]==c)step=true;if(step)continue;
+var m=/^Head (north|east|south|west)$/.exec(c),k2=asKeyOf(c),on=c=='Head '+hdg,stop=/^(Cast off|Hold position|Lift off|Land)$/.test(c),q4=m&&one;
+h+='<button id="ask'+i+'" class="'+(on?'on':stop?'stop':'')+(q4?' q4':one||c.length>20?' wide':'')+'" onclick="asOrd('+i+')" title="'+esc(c)+'">'+(k2&&!q4?'<u>'+k2+'</u>':'')+esc(q4?m[1].charAt(0).toUpperCase():c)+'</button>';}
+$('ash_os').innerHTML=cs.length?'AT THE HELM':'';
+pad.innerHTML=h||(cs.length?'':'<div class="watch">No order can be given from here just now.</div>');
+$('ash_khelp').innerHTML=cs.length?(slim?'W S: the telegraph. Q E: port, starboard.':'Keys work while this window has the focus. W S or up down: the telegraph, a step at a time. Q E or left right: bring her round to port or starboard.'):'';
+// what the helm has to say, as much of it as leaves the orders in sight
+var ds=d.drives||[],ready=0;for(i=0;i<ds.length;i++)if(ds[i].ready)ready++;
+var ws=[];
+if(fall)ws.push(['FALLING: her lift is under half her load.',C.red,1,'FALLING']);
+else if(sink)ws.push(['SINKING: her lift is under her load.',C.red,0,'SINKING']);
+else if(landed&&lift<load)ws.push(['Her lift is under her load.',C.amber,0,'LIFT UNDER LOAD']);
+if(d.voyage)ws.push(['Setting out on a voyage: nobody steers her.',C.red,0,'SETTING OUT']);
+if(d.refusal)ws.push(['Refused: '+d.refusal,C.amber]);
+if(!ready)ws.push([ds.length?'No engine is ready: she drifts at slow ahead.':'No engine is fitted: she drifts at slow ahead.',C.amber,0,'NO ENGINE: DRIFTS']);
+if(chg)ws.push(['She is changing height.',C.fg,0,'CHANGING HEIGHT']);
+var sec=$('ash_osec');
+asWarns('ash_warns','ash_wn',ws,ws.length);
+if(sec.scrollHeight>sec.clientHeight+1)$('ash_khelp').innerHTML='';
+asFit('ash_warns','ash_wn',ws,sec);
+// her engines, and the rose once its box has its size
+var box=$('ash_drives');ready=asDrives(ds,box,slim);
+$('ash_dn').innerHTML=ds.length?ready+' OF '+ds.length+' READY':'NONE';
+asRose(d);
+}
+// ---- GAS
+function asRank(c){return c.burnt?3:Number(c.holes)>0?2:(!c.gas||(Number(c.fill)||0)<0.35)?1:0;}
+function asWhere(c){var a=Number(c.along)||0,x=Number(c.across)||0,t=[];if(a)t.push(Math.abs(a)+(a>0?' FWD':' AFT'));if(x)t.push(Math.abs(x)+(x>0?' STBD':' PORT'));return t.length?t.join(' '):'AT THE HELM';}
+// her gas cells from above, bow up, each where it hangs from the helm: list holds {c: the cell, n: its number}
+function asPlan(list){
+var cv=$('asg_plan'),g=canvasIn($('asg_planbox'),cv);if(!g)return;
+var W=cv.width,H=cv.height,i,j,c,x0=0,x1=0,y0=0,y1=0,a0=null,a1=0,b0=0,b1=0;
+for(i=0;i<list.length;i++){c=list[i].c;var ax=Number(c.across)||0,al=Number(c.along)||0;if(ax<x0)x0=ax;if(ax>x1)x1=ax;if(al<y0)y0=al;if(al>y1)y1=al;
+if(a0===null){a0=a1=ax;b0=b1=al;}else{if(ax<a0)a0=ax;if(ax>a1)a1=ax;if(al<b0)b0=al;if(al>b1)b1=al;}}
+var cols=x1-x0+1,rows=y1-y0+1,pt=22,S=Math.max(4,Math.min(64,Math.floor(Math.min((W-30)/cols,(H-pt-22)/rows)))),ox=Math.round((W-cols*S)/2),oy=pt+6+Math.round((H-pt-22-rows*S)/2),gap=S>=14?2:1;
+function X(a){return ox+(a-x0)*S;}
+function Y(a){return oy+(y1-a)*S;}
+function dash(on){if(g.setLineDash)g.setLineDash(on?[3,3]:[]);}
+if(!list.length){g.fillStyle=C.dim;g.textAlign='center';g.font='11px '+FONT;g.fillText('NO GAS CELL IS FITTED',W/2,H/2-S);}
+else{
+// her envelope around them, and which end is the bow
+var ex=X(a0)-5.5,ey=Y(b1)-5.5,ew=(a1-a0+1)*S+11,eh=(b1-b0+1)*S+11,er=Math.min(ew,eh)*0.3;
+g.strokeStyle=C.ring;g.lineWidth=1;dash(1);g.beginPath();g.moveTo(ex+er,ey);g.lineTo(ex+ew-er,ey);g.quadraticCurveTo(ex+ew,ey,ex+ew,ey+er);g.lineTo(ex+ew,ey+eh-er);g.quadraticCurveTo(ex+ew,ey+eh,ex+ew-er,ey+eh);g.lineTo(ex+er,ey+eh);g.quadraticCurveTo(ex,ey+eh,ex,ey+eh-er);g.lineTo(ex,ey+er);g.quadraticCurveTo(ex,ey,ex+er,ey);g.stroke();dash(0);
+var bx=ex+ew/2,by=Math.max(15,ey-7);g.fillStyle=C.dim;g.font='10px '+FONT;g.textAlign='left';g.fillText('BOW',bx+1,by);g.beginPath();g.moveTo(bx-12,by-9);g.lineTo(bx-7,by);g.lineTo(bx-17,by);g.closePath();g.fill();
+}
+for(i=0;i<list.length;i++){c=list[i].c;
+var x=X(Number(c.across)||0)+gap,y=Y(Number(c.along)||0)+gap,s=S-2*gap,f=Math.max(0,Math.min(1,Number(c.fill)||0)),hyd=c.gas=='hydrogen',hl=Number(c.holes)||0;
+if(c.burnt){g.fillStyle='#1d0b09';g.fillRect(x,y,s,s);g.strokeStyle=C.red;g.lineWidth=1;dash(1);g.strokeRect(x+0.5,y+0.5,s-1,s-1);dash(0);
+g.beginPath();g.moveTo(x+2,y+2);g.lineTo(x+s-2,y+s-2);g.moveTo(x+s-2,y+2);g.lineTo(x+2,y+s-2);g.stroke();}
+else{g.fillStyle='#07121a';g.fillRect(x,y,s,s);
+// the gas stands in it from the foot: amber for hydrogen, which burns
+if(c.gas&&f>0){var fh=Math.max(1,Math.round((s-2)*f));g.globalAlpha=0.85;g.fillStyle=hyd?C.amber:C.fg;g.fillRect(x+1,y+s-1-fh,s-2,fh);g.globalAlpha=1;}
+var lw=hl>0?2:1;g.strokeStyle=hl>0?C.red:!c.gas?C.dim:hyd?C.amber:C.mid;g.lineWidth=lw;dash(!c.gas&&!hl);g.strokeRect(x+lw/2,y+lw/2,s-lw,s-lw);dash(0);
+if(hyd&&s>=12){var fl=Math.max(4,Math.round(s*0.3));g.fillStyle=C.amber;g.beginPath();g.moveTo(x,y);g.lineTo(x+fl,y);g.lineTo(x,y+fl);g.closePath();g.fill();}
+// a red mark for each hole, up to three
+var hs=Math.max(2,Math.round(s*0.14));for(j=0;j<hl&&j<3&&s>=8;j++){var px=x+s-3-(j+1)*hs-j*2;g.fillStyle=C.bg;g.fillRect(px-1,y+2,hs+2,hs+2);g.fillStyle=C.red;g.fillRect(px,y+3,hs,hs);}}
+if(S>=18){g.font='bold '+(S>=30?12:10)+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=3;g.strokeStyle=C.bg;g.strokeText(String(list[i].n),x+s/2,y+s/2+1);g.fillStyle=c.burnt?C.red:C.hot;g.fillText(String(list[i].n),x+s/2,y+s/2+1);g.textBaseline='alphabetic';g.lineJoin='miter';}}
+// the helm
+var hx=X(0)+S/2,hy=Y(0)+S/2,hr=Math.max(4,Math.min(9,S*0.3));
+g.fillStyle=C.bg;g.strokeStyle=C.hot;g.lineWidth=2;g.beginPath();g.moveTo(hx,hy-hr);g.lineTo(hx+hr,hy);g.lineTo(hx,hy+hr);g.lineTo(hx-hr,hy);g.closePath();g.fill();g.stroke();
+}
+function asGas(d){
+var i,h='',src=d.cells||[],list=[],slim=asSlim('GAS'),read=known(d.landed),landed=!!d.landed,lift=Number(d.lift)||0,load=Number(d.load)||0,sink=!!d.sinking,fall=!!d.falling,hyd=Number(d.hydrogen)||0,burnt=0,holed=0,holes=0,c;
+// numbered from the bow aft and from port to starboard, then listed worst first
+for(i=0;i<src.length;i++)list.push({c:src[i],n:0});
+list.sort(function(a,b){return ((Number(b.c.along)||0)-(Number(a.c.along)||0))||((Number(a.c.across)||0)-(Number(b.c.across)||0));});
+for(i=0;i<list.length;i++){c=list[i].c;list[i].n=i+1;if(c.burnt)burnt++;else if(Number(c.holes)>0){holed++;holes+=Number(c.holes);}}
+var worst=list.slice(0);
+worst.sort(function(a,b){return (asRank(b.c)-asRank(a.c))||((Number(a.c.fill)||0)-(Number(b.c.fill)||0))||(a.n-b.n);});
+var box=$('asg_cells'),room=Math.max(2,Math.floor((box.clientHeight-8)/21)),show=worst.length>room?room-1:worst.length;
+for(i=0;i<show;i++){c=worst[i].c;var f=Number(c.fill)||0,hl=Number(c.holes)||0,gt=c.gas=='hydrogen'?['H2','amb']:c.gas=='helium'?['HE','']:c.gas?[String(c.gas).slice(0,2).toUpperCase(),'']:['--','dim'];
+var st=c.burnt?'BURNT':hl>0?hl+(hl==1?' HOLE':' HOLES'):!c.gas?'EMPTY':'',fc=c.burnt||f<0.35?'bad':f<0.75?'amb':'ok';
+h+='<div class="vw'+(c.burnt?' asd':'')+'"><span class="q asq">'+worst[i].n+'</span><span class="s asgt '+gt[1]+'">'+gt[0]+'</span><span class="t" title="'+esc(c.name)+', '+asWhere(c).toLowerCase()+(c.gas?', '+esc(c.gas):'')+', lifts '+asN(c.lift)+' of '+asN(c.max_lift)+'">'+(slim&&st?'<span class="'+(st=='EMPTY'?'dim':'bad')+'">'+st+'</span>':asWhere(c)+(slim?'':'<small>'+up(c.name)+'</small>'))+'</span>'+(st&&!slim?'<span class="s '+(st=='EMPTY'?'dim':'bad')+'">'+st+'</span>':'')+'<span class="p '+fc+'">'+pct(f)+' %</span></div>';}
+if(show<worst.length)h+='<div class="vw"><span class="t dim">'+(worst.length-show)+(slim?' more, none worse':' more, none of them worse')+'</span></div>';
+box.innerHTML=h||'<div class="line dim"><span>No gas cell is fitted.</span></div>';
+$('asg_cn').innerHTML=list.length?'WORST FIRST':'';
+// the worst of it
+var a=$('asg_alert'),ac='green',al2='ALOFT',ar=slim?(lift>=load?'+':'-')+asN(Math.abs(lift-load)):lift>=load?asN(lift-load)+' to spare':'short by '+asN(load-lift);
+if(!read){ac='';al2='NO READING';ar='';}
+else if(fall){ac='red asf';al2='FALLING';if(!slim)ar='she will crash';}
+else if(sink){ac='red';al2='SINKING';}
+else if(landed){ac=lift<load?'amber':'lit';al2='LANDED';}
+a.className='band '+ac;a.innerHTML='<b>'+al2+'</b><span>'+esc(ar)+'</span>';
+asLift('asg_lift','asg_lw',lift,load,landed||!read,cell('CELLS',String(list.length),'','odd')+cell('TILES',num(d.tiles),'','even'));
+var ws=[];
+if(fall)ws.push(['FALLING: her lift is under half her load. She will crash.',C.red,1,'SHE WILL CRASH']);
+else if(sink)ws.push(['SINKING: her lift is under her load.',C.red,0,'SINKING']);
+else if(read&&landed&&lift<load)ws.push(['Her lift is under her load.',C.amber,0,'LIFT UNDER LOAD']);
+if(burnt)ws.push([burnt+(burnt==1?' cell is':' cells are')+' burnt out.',C.red,0,burnt+(burnt==1?' CELL':' CELLS')+' BURNT']);
+if(holes)ws.push([holes+(holes==1?' hole':' holes')+' open in '+holed+(holed==1?' cell.':' cells.'),C.amber,0,holes+(holes==1?' HOLE':' HOLES')+' IN '+holed+(holed==1?' CELL':' CELLS')]);
+if(hyd)ws.push(['HYDROGEN in '+hyd+(hyd==1?' cell':' cells')+': it can burn.',C.amber,0,'HYDROGEN: '+hyd+(hyd==1?' CELL':' CELLS')]);
+if(read&&!list.length)ws.push(['No gas cell is fitted.',C.amber]);
+asFit('asg_warns','asg_wn',ws,$('asg_wsec'));
+$('asg_leg').innerHTML='<span><i class="he"></i>HELIUM</span><span><i class="h2"></i>HYDROGEN, BURNS</span><span><i class="ho"></i>HOLED</span><span><i class="bu"></i>BURNT</span><span><i class="hm"></i>HELM</span>';
+asPlan(list);
+}
 // ---- a car, truck, APC or tank (kind vehicle): DRIVE, HULL, GUN and CREW
 var VSIDE=['front','back','left','right'],VSIDEW={front:'FRONT',back:'REAR',left:'LEFT',right:'RIGHT'};
 var VARM=['INTACT','DAMAGED','CRITICAL','BREACHED'],VARMC=['ok','amb','bad','bad'];
@@ -1923,7 +2187,7 @@ $('vc_fuel').innerHTML=h;
 vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas};
 
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;
 if(e.ctrlKey||e.altKey||e.metaKey)return;
@@ -1932,6 +2196,7 @@ if(n&&n<=ps.length){if(!e.repeat)turn(n-1);used=true;}
 else if(R.kind=='train'&&(SHOWN=='train/DRIVE'||SHOWN=='train/STOP')){for(i=0;i<KEYS.length;i++)if(KEYS[i][0]==k){used=true;var c=ctlIndex(KEYS[i][1]);if(c>=0&&!e.repeat){go('control',KEYS[i][1]);flash((SHOWN=='train/STOP'?'sb':'cb')+c);}break;}}
 else if(R.kind=='hull'&&SHOWN=='hull/HELM'){var o=helmOrder(k);if(o!==null){used=true;var hc=o?hasCtl(o):-1;if(hc>=0&&!e.repeat){go('control',o);flash('hb'+hc);}}}
 else if(R.kind=='hull'&&SHOWN=='hull/CHART'&&k==66){used=true;var bc=hasCtl('Make for a berth');if(bc>=0&&!e.repeat){go('control','Make for a berth');flash('cb_h'+bc);}}
+else if(R.kind=='airship'&&SHOWN=='airship/HELM'){var ao=asKey(k);if(ao!==null){used=true;var ai=ao?hasCtl(ao):-1;if(ai>=0&&!e.repeat){go('control',ao);for(i=0;i<4;i++)if(TEL[i]==ao)flash('ast'+i);flash('ask'+ai);}}}
 else if(R.kind=='aircraft'&&SHOWN=='aircraft/FLIGHT'){for(i=0;i<FKEYS.length;i++)if(FKEYS[i][0]==k){used=true;if(R.d&&R.d.pilot&&!e.repeat){fly(FKEYS[i][1]);flash('fk_'+FKEYS[i][1]);}break;}}
 if(!used)return;
 if(e.preventDefault)e.preventDefault();return false;};

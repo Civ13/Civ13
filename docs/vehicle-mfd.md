@@ -18,7 +18,7 @@ Any obj offers displays by answering these procs:
 | `mfd_reading(page, user, view)` | an associative list the window draws for page |
 | `mfd_order(page, order, value, user, view)` | carries out an order pressed on page; returns a refusal text or null |
 
-| `mfd_kind()` | the family of page layouts that draws its pages (`"train"`, `"hull"`, `"aircraft"`); empty by default |
+| `mfd_kind()` | the family of page layouts that draws its pages (`"train"`, `"hull"`, `"aircraft"`, `"vehicle"`, `"airship"`); empty by default |
 
 The window finds a page's layout by kind and page (`train/DRIVE`,
 `hull/HELM`), so two kinds of vehicle may each have a page of the same name,
@@ -61,6 +61,16 @@ display of M shows. It returns null when the window opened, or a refusal.
   port or starboard and A drops or weighs the anchor; on CHART, B makes for
   a berth.
 - Aircraft: FLIGHT, ILS and AUTO (helicopters FLIGHT and ILS), see below.
+- Airships (kind `airship`, `code/modules/naval/air_hull_mfd.dm`): HELM and
+  GAS, opened from "Helm displays" in the helm menu of a commissioned
+  airship. HELM gives the helm menu's own orders (telegraph, headings, cast
+  off or hold position, lift off or land), so its refusals stand: the
+  telegraph and the height block (ALOFT, LANDED, HOLDING) are keys as well as
+  lamps, lift is a bar against the mark of her load (red under it, flashing
+  when she falls), and W/S or up/down move the telegraph a step and Q/E or
+  left/right bring her round. GAS only reads: the gas cells from above, bow
+  up, around the helm, with holes, burnt cells and hydrogen marked, the cells
+  listed worst first, and lift against load.
 - Cars, trucks, APCs and tanks (kind `vehicle`, source the axis,
   `code/modules/1713/machinery/modular_vehicles/vehicle_mfd.dm`): pages by
   crew station (`tank_crew_station()`): driver DRIVE and HULL, gunner GUN and
@@ -108,4 +118,6 @@ procs.
 `tests/train_platforms/test_aircraft_mfd.py` (sources and the page) and the
 display checks at the end of `tests/aircraft/ils.dm` (aircraft probe). Ships
 and boats: `tests/naval_carrier/hull_mfd_probe.dm`. Cars and tanks:
-`tests/vehicle_papers/vehicle_mfd_probe.dm`.
+`tests/vehicle_papers/vehicle_mfd_probe.dm`. Airships:
+the airship class in `tests/train_platforms/test_cab_mfd.py` and
+`tests/airship_hull/air_mfd_probe.dm`.

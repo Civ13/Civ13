@@ -351,6 +351,10 @@ var/global/list/air_hull_crafts = list()
 /obj/structure/airship_gas_cell/update_icon()
 	icon_state = burnt ? "gas_cell_burnt" : (gas_amount <= 0 ? "[base_state]_empty" : (holes ? "[base_state]_holed" : base_state))
 
+/// Returns how full of gas this cell is, from 0 to 1.
+/obj/structure/airship_gas_cell/proc/gas_share()
+	return (burnt || !gas) ? 0 : max(0, min(1, gas_amount / AIR_HULL_CELL_GAS))
+
 // Only hydrogen catches fire.
 /// Returns TRUE when the cell still holds hydrogen, which can burn.
 /obj/structure/airship_gas_cell/proc/flammable_gas()
@@ -1297,9 +1301,20 @@ var/global/list/air_hull_crafts = list()
 	if (!AB.landed() && shard_group.enabled)
 		options += "Set out on a voyage"
 	options += list("Refit the deck", "Draw her lines", "Strike the airship", "Cancel")
+	options.Insert(1, "Helm displays")
 	var/choice = WWinput(H, status_text(), name, "Cancel", options)
 	if (!choice || choice == "Cancel" || !craft || !Adjacent(H) || H.z != z || travel_hold_input(H) || travel_hold_refuses(H, src))
 		return
+	if (choice == "Helm displays")
+		var/why = vehicle_mfd_open(H, src)
+		if (why)
+			to_chat(H, SPAN_WARNING(why))
+		return
+	helm_choice(H, choice)
+
+// Gives the helm order choice, worded as the helm menu words it, for H.
+/// Carries out the helm order choice for H, as the helm menu or a display key gives it.
+/obj/structure/airship_helm/proc/helm_choice(mob/living/human/H, choice)
 	switch (choice)
 		if ("Set out on a voyage") airship_voyage_menu(H)
 		if ("Full ahead") craft.set_speed(VESSEL_SPEED_FULL)
