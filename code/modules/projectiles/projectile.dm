@@ -948,13 +948,14 @@
 
 // A rider's own shots leave from the mount's tile; the mount must not catch them.
 // What a projectile meets on T, in order. Someone standing on top of a
-// vehicle (vehicle_decks.dm) is above its walls: a shot aimed at them, or
+// vehicle (vehicle_decks.dm), or up through its roof hatch (vehicle_turn_out.dm),
+// is above its walls: a shot aimed at them, or
 // fired from on top of a vehicle, reaches them before the walls below.
 /// Returns the mobs and objects on turf T in the order the projectile should hit them.
 /obj/item/projectile/proc/projectile_tile_order(turf/T)
 	var/list/riders = null
 	for (var/mob/living/L in T)
-		if ((L == original || fired_from_deck_axis) && los_on_vehicle_deck(L))
+		if ((L == original || fired_from_deck_axis) && (los_on_vehicle_deck(L) || los_in_roof_hatch(L)))
 			if (!riders)
 				riders = list()
 			riders += L

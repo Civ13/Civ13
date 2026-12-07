@@ -245,9 +245,9 @@
 // The gunner stands at the mount, over the roof: raised while seated, put back when they leave.
 /mob/living/human/var/tmp/gun_mount_old_layer = null
 
-/// Returns the mask state that hides this human below a roof gun mount's hatch, or null.
+/// Returns the mask state that hides this human below a roof gun mount's or turret's hatch, or null.
 /mob/living/human/proc/gun_hatch_mask_state()
-	return isnull(gun_mount_old_layer) ? null : "gunner_hatch_mask"
+	return in_roof_hatch() ? "gunner_hatch_mask" : null
 
 /obj/structure/turret/built/gun_mount/gunner_seat_changed(mob/living/seated, mob/living/left)
 	var/mob/living/human/H = left

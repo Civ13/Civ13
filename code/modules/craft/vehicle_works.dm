@@ -25,6 +25,9 @@ var/global/list/works_vehicle_specs = works_vehicle_specs_table()
 	// ("oversize"), but a press can still be set up where only 4x4 fits.
 	"Double-decker bus" = list("path" = /obj/effects/premadevehicles/bus/doubledecker, "size" = 5, "node" = null, "gun" = 0, "oversize" = TRUE,
 		"cost" = list("steel" = 110, "glass" = 14, "cloth" = 10, "cable" = 12, "wheels" = 4)),
+	// The same bus with sides and a roof over its upper deck (vehicle_decks.dm).
+	"Covered double-decker bus" = list("path" = /obj/effects/premadevehicles/bus/doubledecker/covered, "size" = 5, "node" = null, "gun" = 0, "oversize" = TRUE,
+		"cost" = list("steel" = 130, "glass" = 22, "cloth" = 10, "cable" = 12, "wheels" = 4)),
 	// A steam road locomotive with no fuel tank (traction_engine.dm).
 	"Traction engine" = list("path" = /obj/effects/premadevehicles/traction_engine, "size" = 3, "node" = null, "gun" = 0,
 		"cost" = list("steel" = 90, "cloth" = 2, "cable" = 4, "wheels" = 4)),

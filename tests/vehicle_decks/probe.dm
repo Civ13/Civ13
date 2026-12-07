@@ -3,10 +3,13 @@
 // it drives and turns, sight over walls, melee only between people on top,
 // shots aimed at someone on top, jumping off and falling when the roof goes.
 // do_after is skipped by calling board_vehicle_deck after the same refusal.
+// Also: crew turning out of a turret hatch (vehicle_turn_out.dm), the covered
+// double-decker bus and deck lockers (deck_locker.dm), with renders of each
+// when CIV13_PROBE_RENDER_DIR is set (render.dm).
 /world
 	hub = ""
 	visibility = 0
-	maxx = 30
+	maxx = 60
 	maxy = 30
 	maxz = 1
 	fps = 20
@@ -81,6 +84,7 @@ var/vehicle_decks_probe_checks = 0
 	GLOB.destroyed_event = new
 	GLOB.stat_set_event = new
 	GLOB.name_set_event = new
+	GLOB.nanomanager = new /datum/nanomanager
 	movementMachine = new
 	map = new /obj/map_metadata/vehicle_decks_probe
 	vehicle_decks_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
@@ -280,11 +284,175 @@ var/vehicle_decks_probe_checks = 0
 	var/mob/living/human/vehicle_decks_probe/max = vehicle_decks_probe_actor(14, 6, "Max")
 	vehicle_decks_probe_assert(max.board_vehicle_deck(vehicle_deck_at(locate(14, 5, 1))) && max.vehicle_deck_step(NORTH) && !max.vehicle_deck && max.loc == locate(14, 6, 1), "jump_off_the_coach")
 
+// Every vehicle roof, covered deck roof and turret picture in the block, as a
+// viewer outside every vehicle there is shown them (human_helpers.dm). Images of
+// the vehicle inside_axis are left out, as for someone riding in it.
+/proc/vehicle_decks_probe_images(x1, y1, x2, y2, obj/structure/vehicleparts/axis/inside_axis = null)
+	. = list()
+	for (var/turf/T in block(locate(x1, y1, 1), locate(x2, y2, 1)))
+		for (var/obj/structure/vehicleparts/frame/F in T)
+			if (inside_axis && F.axis == inside_axis)
+				continue
+			if (F.roof)
+				. += F.roof
+			var/image/cover = F.deck_cover_image()
+			if (cover)
+				. += cover
+		for (var/obj/structure/turret/TT in T)
+			if (TT.turret_image)
+				. += TT.turret_image
+			var/obj/structure/vehicleparts/frame/under = locate() in TT.loc
+			if (TT.turret_roof_image && !(inside_axis && under && under.axis == inside_axis))
+				. += TT.turret_roof_image
+
+// Dresses H for a render.
+/proc/vehicle_decks_probe_dress(mob/living/human/H)
+	H.h_style = "Short Hair"
+	H.equip_to_slot_or_del(new /obj/item/clothing/under/medieval(H), slot_w_uniform)
+	H.equip_to_slot_or_del(new /obj/item/clothing/shoes/medieval(H), slot_shoes)
+	H.update_hair(0)
+	H.regenerate_icons()
+
+/proc/vehicle_decks_probe_more()
+	// ---- Turning out of a turret hatch (vehicle_turn_out.dm) ----
+	// A Panzer IV from its map layout: hull, tracks, engine, seats and turret.
+	var/obj/effects/premadevehicles/tank/panzeriv/tank_plan = new(null, TRUE)
+	for (var/coords in tank_plan.tocreate)
+		var/list/C = splittext(coords, ",")
+		for (var/partpath in tank_plan.tocreate[coords])
+			if (!ispath(partpath, /obj/item))
+				new partpath(locate(33 + text2num(C[1]), 1 + text2num(C[2]), 1))
+	var/obj/structure/vehicleparts/axis/hull = new tank_plan.axis(locate(34, 2, 1))
+	qdel(tank_plan)
+	var/hull_why = hull.assemble(SOUTH)
+	vehicle_decks_probe_assert(isnull(hull_why), "tank_hull_assembled ([hull_why])")
+	for (var/obj/structure/vehicleparts/movement/track in block(locate(34, 2, 1), locate(36, 5, 1)))
+		track.MouseDrop(locate(/obj/structure/vehicleparts/frame) in track.loc)
+	var/obj/structure/turret/TT = locate() in locate(35, 3, 1)
+	for (var/obj/structure/vehicleparts/frame/F in hull.components)
+		F.update_icon()
+	vehicle_decks_probe_assert(TT && TT.commander_seat && TT.gunner_seat, "tank_turret_with_seats")
+	var/obj/structure/vehicleparts/frame/tank_frame = locate() in TT.loc
+	var/obj/structure/vehicleparts/axis/tank = tank_frame ? tank_frame.axis : null
+	vehicle_decks_probe_assert(istype(tank, /obj/structure/vehicleparts/axis/heavy), "tank_assembled")
+	TT.update_icon()
+	TT.commander_seat.update_icon()
+	TT.gunner_seat.update_icon()
+	var/mob/living/human/vehicle_decks_probe/cmdr = vehicle_decks_probe_actor(TT.commander_seat.x, TT.commander_seat.y, "Commander")
+	vehicle_decks_probe_assert(findtext(cmdr.turn_out_refusal(), "commander or gunner"), "turn_out_needs_a_turret_seat")
+	TT.commander_seat.buckle_mob(cmdr)
+	vehicle_decks_probe_assert(cmdr.buckled == TT.commander_seat && isnull(cmdr.turn_out_refusal()), "commander_may_turn_out")
+	var/mob/living/human/vehicle_decks_probe/gnr = vehicle_decks_probe_actor(TT.gunner_seat.x, TT.gunner_seat.y, "Gunner")
+	TT.gunner_seat.buckle_mob(gnr)
+	vehicle_decks_probe_dress(cmdr)
+	vehicle_decks_probe_dress(gnr)
+	vehicle_decks_probe_assert(gnr.buckled == TT.gunner_seat && isnull(gnr.turn_out_refusal()), "gunner_may_turn_out")
+	vehicle_decks_probe_assert(!cmdr.in_roof_hatch() && los_eye_level(cmdr) == LOS_EYE_STANDING && !cmdr.gun_hatch_mask_state(), "turned_in_by_default")
+	vd_render_block(32, 1, 38, 8, 1, "tank-crew-turned-in", vehicle_decks_probe_images(32, 1, 38, 8))
+	vehicle_decks_probe_assert(cmdr.turn_out_now() && cmdr.turned_out() && cmdr.in_roof_hatch(), "commander_turns_out")
+	vehicle_decks_probe_assert(cmdr.buckled == TT.commander_seat && cmdr.layer > 13, "still_seated_drawn_over_the_turret_roof")
+	vehicle_decks_probe_assert(cmdr.gun_hatch_mask_state() == "gunner_hatch_mask", "only_upper_body_shows")
+	vehicle_decks_probe_assert(los_eye_level(cmdr) == LOS_EYE_DECK && los_target_top(cmdr) > 3, "turned_out_sees_and_is_seen_over_walls")
+	vehicle_decks_probe_assert(cmdr.climb_view_stages() == 2, "turned_out_view_widens")
+	var/list/hatch_field = los_terrain_for(cmdr, 7)
+	vehicle_decks_probe_assert(islist(hatch_field) && hatch_field.len == 3, "turned_out_field")
+	var/obj/item/projectile/hatch_shot = new(locate(cmdr.x + 4, cmdr.y, 1))
+	hatch_shot.original = cmdr
+	var/list/hatch_order = hatch_shot.projectile_tile_order(cmdr.loc)
+	vehicle_decks_probe_assert(hatch_order.len && hatch_order[1] == cmdr, "aimed_shot_reaches_turned_out_crew_first")
+	qdel(hatch_shot)
+	vehicle_decks_probe_assert(gnr.turn_out_now() && gnr.turned_out(), "gunner_turns_out")
+	cmdr.regenerate_icons()
+	gnr.regenerate_icons()
+	vd_render_block(32, 1, 38, 8, 1, "tank-crew-turned-out", vehicle_decks_probe_images(32, 1, 38, 8))
+	cmdr.turn_out_check()
+	vehicle_decks_probe_assert(cmdr.turned_out(), "stays_out_while_seated")
+	var/obj/roof/low = new(cmdr.loc)
+	cmdr.turn_out_check()
+	vehicle_decks_probe_assert(!cmdr.turned_out() && cmdr.layer < 13 && !cmdr.gun_hatch_mask_state(), "roof_overhead_ducks_crew_in")
+	vehicle_decks_probe_assert(findtext(cmdr.turn_out_refusal(), "roof"), "no_turning_out_under_a_roof")
+	qdel(low)
+	vehicle_decks_probe_assert(cmdr.turn_out_now(), "out_again")
+	cmdr.paralysis = 5
+	cmdr.turn_out_check()
+	vehicle_decks_probe_assert(!cmdr.turned_out(), "knocked_out_slumps_in")
+	cmdr.paralysis = 0
+	TT.gunner_seat.unbuckle_mob()
+	gnr.turn_out_check()
+	vehicle_decks_probe_assert(!gnr.turned_out() && !gnr.in_roof_hatch() && gnr.layer < 13 && los_eye_level(gnr) == LOS_EYE_STANDING, "leaving_the_seat_turns_in")
+
+	// ---- The covered double-decker bus (vehicle_decks.dm, bus.dm) ----
+	var/obj/structure/car_workshop/W = new(locate(32, 20, 1))
+	vehicle_decks_probe_assert(W.model_size("Covered double-decker bus") == 5, "covered_bus_in_the_works")
+	var/obj/effects/premadevehicles/bus/doubledecker/covered/plan = new(null, TRUE)
+	var/obj/structure/vehicleparts/axis/bus = W.assemble_layout(plan, 5)
+	qdel(plan)
+	vehicle_decks_probe_assert(istype(bus, /obj/structure/vehicleparts/axis/car/bus/covered) && bus.covered_deck, "covered_bus_assembled")
+	var/obj/structure/vehicle_stairs/stairs = null
+	var/covered = 0
+	for (var/obj/structure/vehicleparts/frame/F in bus.components)
+		F.update_icon()
+		if (vehicle_deck_covered(F))
+			covered++
+		if (!stairs)
+			stairs = locate(/obj/structure/vehicle_stairs) in F.loc
+	vehicle_decks_probe_assert(covered == 10 && stairs, "every_upper_deck_frame_covered")
+	var/obj/structure/vehicleparts/frame/stair_frame = vehicle_decks_probe_frame(bus, stairs.loc)
+	var/image/cover = stair_frame.deck_cover_image()
+	vehicle_decks_probe_assert(cover && cover.layer > 11.5 && cover.pixel_y > stair_frame.roof.pixel_y && cover.loc == stair_frame, "covered_deck_roof_drawn_over_riders")
+	var/obj/structure/vehicleparts/frame/side = null
+	var/turf/outside = null
+	for (var/obj/structure/vehicleparts/frame/F in bus.components)
+		var/turf/E = get_step(F.loc, EAST)
+		if (E && !vehicle_deck_at(E))
+			side = F
+			outside = E
+			break
+	var/mob/living/human/vehicle_decks_probe/nan = vehicle_decks_probe_actor(outside.x, outside.y, "Nan")
+	vehicle_decks_probe_assert(findtext(nan.vehicle_deck_refusal(side), "closed in"), "no_climbing_onto_a_covered_deck")
+	var/mob/living/human/vehicle_decks_probe/oli = vehicle_decks_probe_actor(stairs.x, stairs.y, "Oli")
+	vehicle_decks_probe_assert(isnull(oli.vehicle_deck_refusal(stair_frame, TRUE)) && oli.board_vehicle_deck(stair_frame), "up_the_covered_bus_stairs")
+	oli.forceMove(side.loc)
+	oli.vehicle_deck = side
+	oli.dir = EAST
+	vehicle_decks_probe_assert(!oli.vehicle_deck_step(EAST) && oli.vehicle_deck == side && oli.loc == side.loc, "covered_sides_stop_a_jump")
+	vehicle_decks_probe_assert(!oli.start_vehicle_deck_down() && oli.vehicle_deck == side, "climb_down_only_by_the_stairs")
+	bus.deck_jolt(100, NORTH, "Crash!")
+	vehicle_decks_probe_assert(oli.vehicle_deck == side, "crash_leaves_covered_riders")
+	var/obj/roof/over_bus = new(side.loc)
+	bus.deck_clearance(SOUTH)
+	vehicle_decks_probe_assert(oli.vehicle_deck == side, "low_roof_leaves_covered_riders")
+	qdel(over_bus)
+	oli.weakened = 3
+	oli.vehicle_deck_check()
+	vehicle_decks_probe_assert(oli.vehicle_deck == side, "covered_deck_holds_a_fallen_rider")
+	oli.weakened = 0
+	oli.dir = SOUTH
+	vehicle_decks_probe_dress(oli)
+	vd_render_block(31, 19, 39, 27, 1, "covered-bus-from-outside", vehicle_decks_probe_images(31, 19, 39, 27))
+	vd_render_block(31, 19, 39, 27, 1, "covered-bus-from-inside", vehicle_decks_probe_images(31, 19, 39, 27, bus))
+
+	// ---- Deck lockers (deck_locker.dm) ----
+	var/obj/structure/closet/deck_locker/DL = new(locate(45, 10, 1))
+	vehicle_decks_probe_assert(!DL.density && DL.anchored && !DL.store_mobs, "deck_locker_lies_flat")
+	var/mob/living/human/vehicle_decks_probe/pip = vehicle_decks_probe_actor(44, 10, "Pip")
+	vehicle_decks_probe_assert(DL.CanPass(pip, DL.loc), "walk_over_a_shut_locker")
+	vehicle_decks_probe_assert(DL.open() && !DL.density, "locker_opens_flat")
+	var/obj/item/weapon/storage/toolbox/emergency/kit = new(DL.loc)
+	pip.forceMove(DL.loc)
+	vehicle_decks_probe_assert(DL.close() && kit.loc == DL && pip.loc == DL.loc && !DL.density, "close_stows_things_not_people")
+	vehicle_decks_probe_assert(DL.craft_cargo() && sea_crossing_closet_ok(DL.type), "locker_sails_and_crosses_with_her")
+	pip.forceMove(locate(44, 10, 1))
+	var/obj/structure/closet/deck_locker/DL2 = new(locate(47, 10, 1))
+	DL2.open()
+	vd_render_block(43, 8, 49, 12, 1, "deck-lockers-shut-and-open")
+
 /world/New()
 	OpenPort("none")
 	var/error = null
 	try
 		vehicle_decks_probe_run()
+		vehicle_decks_probe_more()
 	catch (var/exception/probe_error)
 		error = "[probe_error.name] ([probe_error.file]:[probe_error.line])"
 	text2file(error ? "FAIL [error]" : "PASS", "result.txt")

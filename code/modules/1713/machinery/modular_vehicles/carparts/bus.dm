@@ -5,6 +5,8 @@
 // z-level: every bus frame is an upper deck, and a staircase inside the bus
 // leads up to it, so passengers go upstairs and down without leaving the bus.
 // Walking off the edge of the upper deck is still a jump to the street.
+// The covered bus closes its upper deck in with sides and a roof: the stairs
+// are the only way up and down, and nobody is thrown off it.
 // Built piece by piece at the automobile workshop (craft/vehicle_works.dm).
 // ============================================================
 
@@ -17,6 +19,10 @@
 	maxpower = 2000
 	speedlist = alist(1=9,2=6,3=4,4=3)
 	turntimer = 12
+
+/obj/structure/vehicleparts/axis/car/bus/covered
+	name = "covered double-decker bus"
+	covered_deck = TRUE
 
 /obj/structure/vehicleparts/frame/car/bus
 	name = "bus frame"
@@ -106,3 +112,7 @@
 	"1,5" = list(/obj/structure/vehicleparts/frame/car/bus/rb, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank/fueledgasoline, /obj/structure/vehicleparts/movement/reversed),
 	"2,5" = list(/obj/structure/vehicleparts/frame/car/bus/lb, /obj/structure/engine/internal/gasoline/premade/v6, /obj/structure/vehicleparts/movement/reversed, /obj/structure/vehicleparts/license_plate/eu/centered),
 	)
+
+/obj/effects/premadevehicles/bus/doubledecker/covered
+	name = "Covered double-decker bus"
+	axis = /obj/structure/vehicleparts/axis/car/bus/covered

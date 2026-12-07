@@ -1337,7 +1337,7 @@ var/list/coefflist = list()
 	if (climbed_tree)
 		look_amount = max(look_amount, istype(climbed_tree, /obj/structure/vehicleparts/movement/sail) ? mast_look_amount(climbed_tree) : 8)
 	// On top of a vehicle the eye looks out over walls (vehicle_decks.dm).
-	if (vehicle_deck)
+	if (vehicle_deck || in_roof_hatch())
 		look_amount = max(look_amount, 6)
 
 	if(!user || !user.client)
