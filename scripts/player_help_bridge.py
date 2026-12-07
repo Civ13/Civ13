@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '3da8c28f39d2a65e6ab27f4bdb9c9cc07bb412c4'
+WIKI_REVIEWED_REVISION = 'c876f5e3ca77ce96189d4a1d6d523bd5902a5d29'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -211,7 +211,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Electroplating.md': ('cb4d98759963fa316d4de487a7061b7cbf0b1a99255cfb2c3c8a53bea46230e2', 'electroplating plating plated gilding silver gold nickel chrome bath anode'),
     'guides/Guide_to_Flint.md': ('7ed155ab6e1da94bdc9e54cb948e434d59341d73325ba8f7d0107d5930c513ad', 'flint knapping knap nodule hand axe stone age tools hammerstone fire striker gunflint'),
     'guides/Guide_to_Floods.md': ('9a0d8bdedc1b52c0020cd239ce232d5f101be11344e910008f367f7028b2f975', 'flood floods flooding floodwater river rivers rise sewer sewers drain aqueduct aqueducts levee dam downstream'),
-    'guides/Guide_to_HUD.md': ('6ba889ed6b3539fb7acfa3dc9687da6fb4733388f26123f8a4beea593c5783ab', 'hud interface scale bigger smaller resize move tiles lock reset widescreen side panel window hover names customize customizing layout'),
+    'guides/Guide_to_HUD.md': ('431036d457f32a88f825428b9a0fb775c2e5ce2a594598b4e578001379396d47', 'hud interface scale bigger smaller resize move tiles lock reset widescreen side panel window hover names customize customizing layout status display mfd condition gear dirty'),
     'guides/Guide_to_Industrial_Milling.md': ('db5b9a6e528406826983eebcf58de1f2e29268ebe03f87e27f75cf0e47c621c6', 'industrial milling ball mill stamp battery flotation concentrate tailings ore plant'),
     'guides/Guide_to_Integrated_Circuits.md': ('01d23f4d3db94d087115db903ee22978c4652a11237df23ec3056ad70d1d2d9f', 'integrated circuits circuit chip chips silicon wafer transistor microprocessor fabrication'),
     'guides/Guide_to_Levers_and_Mechanisms.md': ('a207a4c0fd4ca3d0cf9d229864f3c89526b6c62f22f2529d084b5df23590287d', 'lever levers mechanism mechanisms pressure plate linkage drawbridge trap door gate winch pulley signal'),
