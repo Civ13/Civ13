@@ -19,7 +19,7 @@
 /proc/poison_is_murder_poison(datum/reagent/R)
 	if (!R)
 		return FALSE
-	return R.id in list("hemlock", "aconite", "nightshade", "foxglove", "curare", "snake_venom", "lead_acetate", "strychnine", "rat_poison", "cyanide", "batrachotoxin", "arsenic", "amatoxin", "chloralhydrate", "mercury")
+	return R.id in list("hemlock", "aconite", "nightshade", "foxglove", "curare", "snake_venom", "lead_acetate", "strychnine", "rat_poison", "cyanide", "batrachotoxin", "arsenic", "amatoxin", "chloralhydrate", "mercury", "ricin")
 
 /// TRUE when R cannot be tasted in food.
 /proc/poison_is_tasteless(datum/reagent/R)

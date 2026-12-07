@@ -375,6 +375,8 @@ var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a sav
 			return list("temperate", "taiga")
 		if (/obj/structure/wild/flowers/wild_herb/poison/strychnos)
 			return list("jungle")
+		if (/obj/structure/wild/flowers/wild_herb/poison/castor)
+			return list("semiarid", "jungle")
 	return list()
 
 // Picks one herb type, weighted by seed_weight, so poison plants stay rarer

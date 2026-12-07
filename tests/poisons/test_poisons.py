@@ -39,7 +39,7 @@ class PoisonSourceTests(unittest.TestCase):
 
     def test_every_icon_state_exists(self):
         used = set(re.findall(r'icon_state = "([^"]*)"', self.source))
-        self.assertEqual(len(used), 12)
+        self.assertEqual(len(used), 14)
         self.assertLessEqual(used, dmi_states(ICON))
 
     def test_sprites_match_generator(self):
@@ -64,6 +64,12 @@ class PoisonSourceTests(unittest.TestCase):
             body = self.source[start:self.source.find('\n/', start + 1)]
             self.assertIn('poison_prep_allowed(', body, proc)
         self.assertIn('account_verified(user.ckey)', self.source)
+
+    def test_ricin_needs_apothecary(self):
+        start = self.source.index('/obj/item/stack/medical/wild_herb/poison/castor/steep(')
+        body = self.source[start:self.source.find('\n/', start + 1)]
+        self.assertIn('crafting_node_allowed_or_warn(user, "apothecary")', body)
+        self.assertIn('return ..()', body)  # the shared verified-only, logged steep
 
     def test_poison_plants_have_climates(self):
         herbs = HERBS.read_text(encoding='utf-8')
@@ -198,7 +204,7 @@ class PoisonTreatmentTests(unittest.TestCase):
 
     def test_every_poison_has_signs(self):
         for poison in ('hemlock', 'aconite', 'nightshade', 'foxglove', 'curare', 'snake_venom', 'lead_acetate',
-                       'strychnine', 'rat_poison', 'cyanide', 'batrachotoxin', 'arsenic', 'amatoxin', 'mercury'):
+                       'strychnine', 'rat_poison', 'cyanide', 'batrachotoxin', 'arsenic', 'amatoxin', 'mercury', 'ricin'):
             self.assertIn(f'if ("{poison}")', self.source)
 
     def test_handbook_names_the_poison_only_with_pharmacology(self):
@@ -259,20 +265,20 @@ class PoisonCropTests(unittest.TestCase):
     def test_every_icon_state_exists(self):
         states = dmi_states(ICON)
         used = set(re.findall(r'icon_state = "([^"]*)"', self.source))
-        self.assertEqual(len(used), 12)
+        self.assertEqual(len(used), 14)
         self.assertLessEqual(used, states)
-        for sprite in ('hemlock', 'aconite', 'nightshade', 'foxglove', 'death_cap', 'strychnos'):
+        for sprite in ('hemlock', 'aconite', 'nightshade', 'foxglove', 'death_cap', 'strychnos', 'castor'):
             for stage in [f'grow{n}' for n in range(1, 7)] + ['harvest', 'dead']:
                 self.assertIn(f'{sprite}-{stage}', states)
 
     def test_harvest_is_the_picked_part(self):
-        for crop in ('hemlock', 'aconite', 'nightshade', 'foxglove', 'death_cap', 'strychnos'):
+        for crop in ('hemlock', 'aconite', 'nightshade', 'foxglove', 'death_cap', 'strychnos', 'castor'):
             self.assertIn(f'stack = "medical/wild_herb/poison/{crop}"', self.source)
 
     def test_every_patch_gives_seeds(self):
         for seed in re.findall(r'\tseed_type = (\S+)', self.source):
             self.assertIn(f'\t\t{seed}', self.source)  # listed in poison_seed_types()
-        self.assertEqual(len(re.findall(r'\tseed_type = /obj/item/stack/farming/seeds/', self.source)), 6)
+        self.assertEqual(len(re.findall(r'\tseed_type = /obj/item/stack/farming/seeds/', self.source)), 7)
 
     def test_wild_bushes_never_drop_poison_seeds(self):
         wild = (ROOT / 'code/game/objects/structures/wild.dm').read_text(encoding='utf-8')
