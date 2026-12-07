@@ -19,6 +19,16 @@
 #define HIT_CUT "cut"
 #define HIT_PIERCE "pierce"
 #define HIT_BLUNT "blunt"
+/// Bullet kinds (code/modules/projectiles/bullet_kinds.dm): what a round is,
+/// which ballistic armour families treat differently. Calibre still sets
+/// penetration; the kind only says how much a given armour counts against it.
+#define BULLET_BALL "ball"
+#define BULLET_SHOT "shot"
+#define BULLET_PISTOL "pistol"
+#define BULLET_INTERMEDIATE "intermediate"
+#define BULLET_RIFLE "rifle"
+#define BULLET_HEAVY "heavy"
+#define BULLET_FRAGMENT "fragment"
 /// Armor families (code/game/objects/armor_families.dm): how a piece is built
 /// decides which kinds of hit it resists well.
 #define ARMOR_FAMILY_PADDED "padded"
