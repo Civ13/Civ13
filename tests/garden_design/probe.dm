@@ -66,8 +66,10 @@ var/garden_runtime_error = FALSE
 		B.update_icon()
 		garden_check(!B.blooming() && B.name == "wilted rose bed" && !mood_is_art(B), "dry for three days it wilts")
 		A.weather = WEATHER_WET
+		A.icon_state = "rain"
 		garden_check(B.blooming(), "rain under open sky waters it")
 		A.weather = WEATHER_NONE
+		A.icon_state = ""
 		B.bloom = "blue"
 		garden_check(!B.bloom_hex() && !B.blooming(), "a colour the flower cannot have does not bloom")
 		for (var/kind in flower_bed_species())

@@ -93,6 +93,13 @@ var/ws_runtime_error = FALSE
 	ws_check(S.power() == 1, "storm at full power")
 	ws_check(weather_at(field) == WEATHER_WET && weather_look_at(field) == "rain2" && weather_intensity_at(field) == 3, "ordinary storm core is heavy rain, not extreme weather")
 	ws_check(weather_at(indoors) == WEATHER_NONE || S.strength_at(85, 60) == 0, "roofed tile stays dry")
+	var/obj/structure/flower_bed/rain_bed = new(field)
+	rain_bed.flower = "rose"
+	rain_bed.bloom = "pink"
+	rain_bed.watered_at = world.realtime - 4 * 864000
+	ws_check(rain_bed.blooming(), "moving rain brings a wilted flower bed back")
+	qdel(rain_bed)
+
 	// Each tile can be the only sky opening in a roofed chunk.
 	var/list/roof_chunk = block(locate(61, 57, 1), locate(64, 60, 1))
 	for (var/turf/T in roof_chunk)
@@ -175,6 +182,13 @@ var/ws_runtime_error = FALSE
 	S.origin_time = world.time
 	weather_sample_time = -1
 	ws_check(weather_at(ice) == WEATHER_WET && weather_look_at(ice) == "snow2", "the same storm snows on the tundra")
+	var/obj/structure/flower_bed/snow_bed = new(ice)
+	snow_bed.flower = "rose"
+	snow_bed.bloom = "pink"
+	snow_bed.watered_at = world.realtime - 4 * 864000
+	ws_check(!snow_bed.blooming(), "falling snow does not water a wilted flower bed")
+	qdel(snow_bed)
+
 	S.severe = TRUE
 	weather_sample_time = -1
 	ws_check(weather_at(ice) == WEATHER_EXTREME && weather_look_at(ice) == "snow_storm", "a severe core over tundra is a blizzard")

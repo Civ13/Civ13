@@ -215,8 +215,12 @@
 
 /// Returns TRUE when the bed is outdoors in wet weather.
 /obj/structure/flower_bed/proc/rained_on()
-	var/area/A = get_area(src)
-	return A && A.location == AREA_OUTSIDE && A.weather == WEATHER_WET
+	var/turf/T = get_turf(src)
+	var/area/A = get_area(T)
+	if (!A || A.location != AREA_OUTSIDE)
+		return FALSE
+	var/falling = weather_look_at(T)
+	return findtext(falling, "rain") || falling == "monsoon"
 
 /// Returns TRUE when the bed has a bloom and was watered recently enough.
 /obj/structure/flower_bed/proc/blooming()
