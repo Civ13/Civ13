@@ -328,6 +328,7 @@
 
 /// apparently called whenever an item is removed from a slot, container, or anything else.
 /obj/item/proc/dropped(mob/user as mob)
+	loft_item_settle(user) // loft_storeys.dm: put down up on a loft, it stays there
 	reset_abandonment()
 	grip_tightened = FALSE
 	plane = GAME_PLANE
@@ -342,6 +343,7 @@
 
 /// called just as an item is picked up (loc is not yet changed)
 /obj/item/proc/pickup(mob/user)
+	loft_item_lift() // loft_storeys.dm
 	heap_split_one() // item_heaps.dm: take one item, leave the rest
 	clear_throw_launch()
 	throw_flight_token = null

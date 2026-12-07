@@ -353,6 +353,7 @@
 
 /mob/living/human/Life()
 	. = ..()
+	loft_check() // loft_storeys.dm (prototype)
 	if (vehicle_deck)
 		vehicle_deck_check()
 	else if (layer == VEHICLE_DECK_LAYER)

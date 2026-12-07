@@ -518,6 +518,13 @@
 		if (N.hanging == mob)
 			return
 
+	// Up on a loft storey: walk across it or down its stairs (loft_storeys.dm).
+	if (mob.loft_floor && ishuman(mob))
+		var/mob/living/human/loft_walker = mob
+		move_delay = world.time + mob.movement_delay()
+		loft_walker.loft_step(direct)
+		return
+
 	// On top of a vehicle: walk across its roof or jump off (vehicle_decks.dm).
 	if (mob.vehicle_deck && ishuman(mob))
 		var/mob/living/human/deck_rider = mob

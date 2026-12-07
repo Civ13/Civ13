@@ -125,6 +125,9 @@ var/global/list/tree_canopy_tops = list()
 /proc/tree_melee_blocked(mob/attacker, mob/target)
 	if (!ismob(attacker) || !ismob(target) || attacker == target)
 		return FALSE
+	// Different storeys of a loft (loft_storeys.dm).
+	if (!attacker.loft_floor != !target.loft_floor)
+		return TRUE
 	// On top of a vehicle (vehicle_decks.dm): only others on the same vehicle's
 	// top, or the next train car's, are in reach.
 	if (vehicle_deck_group(attacker) || vehicle_deck_group(target))
@@ -146,6 +149,9 @@ var/global/list/tree_canopy_tops = list()
 /proc/tree_melee_refused(mob/attacker, mob/target)
 	if (!tree_melee_blocked(attacker, target))
 		return FALSE
+	if (!attacker.loft_floor != !target.loft_floor)
+		to_chat(attacker, SPAN_WARNING(attacker.loft_floor ? "You can't reach [target] from the loft." : "[target] is up on the loft, out of reach."))
+		return TRUE
 	if (vehicle_deck_group(attacker))
 		to_chat(attacker, SPAN_WARNING("You can't reach [target] from up here."))
 		return TRUE

@@ -230,6 +230,9 @@
 		sight &= ~(SEE_TURFS|SEE_MOBS|SEE_OBJS)
 		see_in_dark = initial(see_in_dark)
 		see_invisible = initial(see_invisible)
+		// Up on a loft storey: see the loft (loft_storeys.dm).
+		if (loft_floor)
+			see_invisible = max(see_invisible, loft_see_invisible())
 
 /mob/living/proc/update_dead_sight()
 	sight |= SEE_TURFS
