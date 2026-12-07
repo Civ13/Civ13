@@ -42,6 +42,7 @@ var/global/list/scholar_node_disciplines = scholar_node_disciplines_table()
 	"gas_cooled_reactors" = "natural_science",
 	"heavy_water_reactors" = "natural_science",
 	"research_reactors" = "natural_science",
+	"compact_reactors" = "natural_science",
 	"hydraulic_fracturing" = "natural_science",
 	"gunpowder" = "natural_science",
 	"rocketry" = "natural_science",

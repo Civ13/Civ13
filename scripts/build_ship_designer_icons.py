@@ -333,6 +333,8 @@ SPRITES = {
     'piece_EO': {'layers': [('icons/obj/engines32.dmi', 'hotbulb_static', None)], 'outline': True},
     # /obj/structure/engine/internal/turbine
     'piece_EU': {'layers': [('icons/obj/engines32.dmi', 'turbine_static', None)], 'outline': True},
+    # /obj/structure/engine/external/steam/nuclear
+    'piece_EN': {'layers': [('icons/obj/reactors.dmi', 'naval_reactor', None)], 'outline': True},
     # /obj/structure/cannon/hooped (a log barrel bound with iron hoops)
     'piece_H': {'draw': draw_hooped_cannon, 'turns': True, 'outline': True},
     # /obj/structure/cannon (64x64 in the game: drawn here at one tile)

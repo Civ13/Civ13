@@ -63,6 +63,7 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 	"shipd_piece_EH.png" = 'icons/ship_designer/piece_EH.png',
 	"shipd_piece_EO.png" = 'icons/ship_designer/piece_EO.png',
 	"shipd_piece_EU.png" = 'icons/ship_designer/piece_EU.png',
+	"shipd_piece_EN.png" = 'icons/ship_designer/piece_EN.png',
 	"shipd_piece_H_1.png" = 'icons/ship_designer/piece_H_1.png',
 	"shipd_piece_H_2.png" = 'icons/ship_designer/piece_H_2.png',
 	"shipd_piece_H_4.png" = 'icons/ship_designer/piece_H_4.png',
@@ -334,7 +335,7 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 /proc/ship_designer_groups_table()
 	return list(
 	"Steering and drive" = list("O", "T", "M", "N", "J", "R"),
-	"Engines" = list("E", "ET", "EG", "EA", "EF", "ED", "EB", "EH", "EO", "EU"),
+	"Engines" = list("E", "ET", "EG", "EA", "EF", "ED", "EB", "EH", "EO", "EU", "EN"),
 	"Fuel tanks" = list("FY", "FM", "FT", "FX"),
 	"Gear" = list("K", "A", "CP", "P", "Q", "U", "C", "SX", "B", "SL", "CR"),
 	"Arms" = list("H", "Z", "GT", "SR", "L", "AP"),

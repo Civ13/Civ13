@@ -76,8 +76,19 @@ class Wiring(unittest.TestCase):
         self.assertIn('/obj/item/isotope_heat_source', read('code/modules/space/orbit_station.dm'))
         self.assertIn('\tirradiate(seconds)', read('code/modules/1713/machinery/reactors.dm'))
 
+    def test_compact_and_naval(self):
+        self.assertIn('#include "code\\modules\\1713\\machinery\\reactor_compact.dm"', read('civ13.dme'))
+        nodes = read('code/modules/research_tree/research_node.dm')
+        recipes = read('config/crafting/material_recipes_global.txt')
+        for path in ('/obj/structure/reactor_core/compact', '/obj/structure/engine/external/steam/nuclear'):
+            self.assertIn('"%s" = "compact_reactors"' % path, nodes)
+            self.assertIn(',%s,' % path, recipes)
+        self.assertIn('"EN" = list("name" = "naval reactor plant"', read('code/modules/naval/ship_draught.dm'))
+        self.assertIn('"EN"', read('code/modules/naval/draught_part_help.dm'))
+        self.assertTrue((ROOT / 'icons/ship_designer/piece_EN.png').exists())
+
     def test_no_reprocessing(self):
-        text = (read('code/modules/1713/machinery/reactors.dm') + read('code/modules/1713/machinery/reactor_fuel.dm') + read('code/modules/1713/machinery/reactor_types.dm') + read('code/modules/1713/machinery/reactor_lwr.dm') + read('code/modules/1713/machinery/reactor_research.dm')).lower()
+        text = (read('code/modules/1713/machinery/reactors.dm') + read('code/modules/1713/machinery/reactor_fuel.dm') + read('code/modules/1713/machinery/reactor_types.dm') + read('code/modules/1713/machinery/reactor_lwr.dm') + read('code/modules/1713/machinery/reactor_research.dm') + read('code/modules/1713/machinery/reactor_compact.dm')).lower()
         self.assertNotIn('plutonium', text.replace('there is no reprocessing', ''))
         self.assertIn('no reprocessing', text)
 
