@@ -3,10 +3,14 @@
 // ------------------------------------------------------------
 // Motorcycles, forklifts, bicycles, running bikes, rafts, dugouts and
 // outrigger canoes turn to any heading, the way module pods do in orbit
-// (space/orbit_drift.dm), and roll along it by pixels. The held movement keys
-// name the way to go (two keys give a diagonal); the vehicle swings round
-// towards it at its own turn rate and keeps rolling the way it now points, so
-// turning at speed carves an arc instead of snapping round a corner.
+// (space/orbit_drift.dm), and roll along it by pixels. The keys work as on a
+// tank, from the driver's seat: left and right (A and D) turn the vehicle
+// anticlockwise and clockwise at its own turn rate while held, and it keeps
+// rolling the way it now points, so turning at speed carves an arc. Forward
+// (W) is the throttle and back (S) the brake: on a motorcycle or forklift a
+// press works the handlebars (start the engine, then a gear up; back, a gear
+// down), on a bicycle it starts or brakes the pedalling, and on a raft or
+// canoe forward paddles while held (free_steer_throttle()).
 //
 // The heading is whole degrees clockwise from north, as orbit_heading is. The
 // vehicle and its driver face the nearest side (dir), so every tile rule that
@@ -41,7 +45,7 @@
 
 /obj/structure/vehicle
 	var/free_steer = FALSE                 // TRUE for one-tile vehicles that turn to any heading.
-	var/free_steer_rate = 120              // Degrees per second it swings round towards the keys.
+	var/free_steer_rate = 120              // Degrees per second it turns while a turn key is held.
 	var/free_steer_tilt = 1                // Share of the angle left over from its facing that the sprite is turned by.
 	var/steer_heading = null               // Degrees clockwise from north; null = square on dir. Saved.
 	var/tmp/steer_float = null             // The heading with its fraction, between turns.
@@ -100,39 +104,50 @@
 		return steer_heading
 	return dir2angle(dir) || 0
 
-/// Returns the heading the driver's held movement keys ask for, or null with no key held.
-/obj/structure/vehicle/proc/steer_target()
+/// Returns 1 while the driver holds right (turn clockwise), -1 while they hold left, else 0.
+/obj/structure/vehicle/proc/steer_turn_way()
 	if (!driver)
-		return null
-	var/keys = 0
-	if (driver.movement_northsouth)
-		keys |= driver.movement_northsouth
-	if (driver.movement_eastwest)
-		keys |= driver.movement_eastwest
-	if (!keys)
-		return steer_align
-	steer_align = null
-	return dir2angle(keys)
+		return 0
+	if (driver.movement_eastwest == EAST)
+		return 1
+	if (driver.movement_eastwest == WEST)
+		return -1
+	return 0
 
-/// Swings the heading towards the held keys by the time since the last turn. Returns TRUE when it turned.
+/// Returns TRUE while the heading still has turning to do: a turn key held or a Ctrl side asked for.
+/obj/structure/vehicle/proc/steer_turning()
+	return steer_turn_way() || isnum(steer_align)
+
+/// Turns the heading by the time since the last turn: with a turn key held, or towards a Ctrl side. Returns TRUE when it turned.
 /obj/structure/vehicle/proc/steer_update()
-	var/target = steer_target()
+	var/turn = steer_turn_way()
+	// A turn key takes over from a Ctrl side asked for.
+	if (turn)
+		steer_align = null
 	var/now = world.time
 	// A first turn after a rest is one tick; never more than two at once.
 	var/elapsed = (steer_last < 0 || now - steer_last > 2 * world.tick_lag) ? world.tick_lag : now - steer_last
 	steer_last = now
-	if (!isnum(target) || elapsed <= 0)
+	if ((!turn && !isnum(steer_align)) || elapsed <= 0)
 		return FALSE
 	if (!isnum(steer_float) || orbit_heading_normal(steer_float) != steer_angle())
 		steer_float = steer_angle()
-	var/delta = orbit_heading_delta(steer_float, target)
-	if (!delta && orbit_heading_normal(steer_float) == target)
-		return FALSE
 	var/most = free_steer_rate * elapsed / 10
-	if (abs(delta) <= most)
-		steer_float = target
+	if (turn)
+		steer_float += turn * most
+		// Keep the fraction: whole degrees only when it is drawn.
+		if (steer_float >= 360)
+			steer_float -= 360
+		else if (steer_float < 0)
+			steer_float += 360
 	else
-		steer_float += delta > 0 ? most : -most
+		var/delta = orbit_heading_delta(steer_float, steer_align)
+		if (!delta && orbit_heading_normal(steer_float) == steer_align)
+			return FALSE
+		if (abs(delta) <= most)
+			steer_float = steer_align
+		else
+			steer_float += delta > 0 ? most : -most
 	var/whole = orbit_heading_normal(steer_float)
 	if (whole == steer_angle())
 		return FALSE
@@ -221,7 +236,7 @@
 		// Anyone still aboard sits square again with the sprite.
 		steer_seat_riders()
 
-/// Keeps turning every tick while a key is held.
+/// Keeps turning every tick while a turn key is held or a Ctrl side is asked for.
 /obj/structure/vehicle/proc/steer_start()
 	if (steer_timer || QDELETED(src))
 		return
@@ -233,18 +248,20 @@
 		deltimer(steer_timer)
 		steer_timer = null
 
-/// The turn tick: turns once and goes on while a key is held.
+/// The turn tick: turns once and goes on while there is turning to do.
 /obj/structure/vehicle/proc/steer_tick()
 	steer_timer = null
-	if (QDELETED(src) || !steer_on() || !isnum(steer_target()))
+	if (QDELETED(src) || !steer_on() || !steer_turning())
 		return
 	steer_update()
 	steer_start()
 
-/// A movement key from the driver while steering freely: turn towards it. Returns TRUE when handled.
+/// A movement key from the driver while steering freely: left and right turn, forward and back work the throttle. Returns TRUE when handled.
 /obj/structure/vehicle/proc/free_steer_key(mob/living/human/H, direction)
 	if (H != driver || !steer_on())
 		return FALSE
+	if (direction == NORTH || direction == SOUTH)
+		free_steer_throttle(H, direction == NORTH)
 	steer_update()
 	steer_draw()
 	steer_start()
@@ -262,6 +279,31 @@
 	steer_update()
 	steer_start()
 	return TRUE
+
+/// Forward (TRUE) or back pressed by the driver: works the handlebars as their use (a gear up) and secondary action (a gear down).
+/obj/structure/vehicle/proc/free_steer_throttle(mob/living/human/H, forward)
+	if (!dwheel || dwheel.loc != H)
+		return
+	if (forward)
+		dwheel.attack_self(H)
+	else
+		dwheel.secondary_attack_self(H)
+
+// Pedalling: forward starts it, back brakes.
+/obj/structure/vehicle/bicycle/free_steer_throttle(mob/living/human/H, forward)
+	if (!forward)
+		if (moving)
+			secondary_control(H)
+		return
+	if (moving || !rider_ready())
+		return
+	startmovementloop()
+	if (moving)
+		to_chat(H, SPAN_NOTICE("You start pedaling."))
+
+// Paddling goes on while forward is held (vehicle_offset_paddle_held()).
+/obj/structure/vehicle/raft/free_steer_throttle(mob/living/human/H, forward)
+	return
 
 /// Called from update_icon (turn_swing_facing). Returns TRUE when the free heading drew the facing.
 /obj/structure/vehicle/proc/steer_hold()
