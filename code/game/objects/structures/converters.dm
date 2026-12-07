@@ -226,10 +226,16 @@
 	actiontext = "soak"
 	overlayed = FALSE
 
-/obj/structure/converter/retting_trough/var/tmp/soak_queued = FALSE
+/obj/structure/converter/retting_trough/var/tmp/soak_timer
 
 /obj/structure/converter/retting_trough/persistence_runtime_var(key)
-	return key == "soak_queued" || ..()
+	return key == "soak_timer" || ..()
+
+/obj/structure/converter/retting_trough/Destroy()
+	if (soak_timer)
+		deltimer(soak_timer)
+		soak_timer = null
+	return ..()
 
 // Water was paid immediately before this call. A full trough is the durable
 // record of the paid fibre; only the queued callback is transient.
@@ -250,20 +256,20 @@
 
 // Both new work and loaded batches use the same completion path. On restart
 // the already-paid batch gets a fresh soaking interval without charging again.
-/obj/structure/converter/retting_trough/proc/queue_retting_batch()
-	if (soak_queued || !filled)
+/obj/structure/converter/retting_trough/proc/queue_retting_batch(wait = delay)
+	if (soak_timer || !filled)
 		return
-	soak_queued = TRUE
-	spawn(delay)
-		while (!QDELETED(src) && persistence_admission_blocked())
-			sleep(10)
-		if (QDELETED(src))
-			return
-		soak_queued = FALSE
-		if (!filled || !isturf(loc))
-			return
-		filled = FALSE
-		icon_state = idlesprite
-		for (var/i = 1; i <= outputamount; i++)
-			new output(loc)
-		visible_message(SPAN_NOTICE("The fibre finishes soaking in [src]."))
+	soak_timer = addtimer(CALLBACK(src, PROC_REF(finish_retting_batch)), wait, TIMER_STOPPABLE)
+
+/obj/structure/converter/retting_trough/proc/finish_retting_batch()
+	soak_timer = null
+	if (QDELETED(src) || !filled || !isturf(loc))
+		return
+	if (persistence_admission_blocked())
+		queue_retting_batch(10)
+		return
+	filled = FALSE
+	icon_state = idlesprite
+	for (var/i = 1; i <= outputamount; i++)
+		new output(loc)
+	visible_message(SPAN_NOTICE("The fibre finishes soaking in [src]."))

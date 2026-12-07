@@ -36,6 +36,8 @@ var/retting_runtime = FALSE
 
 /world/New()
 	OpenPort("none")
+	makeDatumRefLists()
+	Master.start_timer_loop()
 	try
 		GLOB.all_observable_events = list()
 		GLOB.moved_event = new
