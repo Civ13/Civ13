@@ -103,9 +103,13 @@ Space is vacuum: wear a pressure suit, helmet and a filled suit tank before you 
 
 A **safety tether** (1 steel) clips you to a handhold: use it beside one to clip on and again to unclip. If someone drifts away anyway, the orbit console can winch them back.
 
+**Magboots** (6 steel) hold you to the hull. Wear them and use them in hand (or press **Toggle Magboots**) to switch the mag-pulse on. With it on you never push off: a step that would leave every handhold behind is refused, so you can walk right up to the edge of a hull and around it without drifting away. The mag-pulse slows your walk.
+
 ## Growing the station
 
-- **More modules.** Use a module kit in hand in orbit. You can unfold it where you stand, or **release it as a pod**. A pod is steered with its thrusters (one unit of propellant a tile), from the pod or from the orbit console. Line it up four tiles from a module and hard dock it with a wrench. A docked module can be folded back into a pod.
+- **More modules.** Use a module kit in hand in orbit. You can unfold it where you stand, or **release it as a pod**. Line the pod up four tiles from a module, square to it and at rest, and hard dock it with a wrench. A docked module can be folded back into a pod.
+- **Flying a pod.** A pod turns to any angle and drifts smoothly; space has no drag, so it keeps drifting until you brake. Use the pod and choose **RCS** (or use the steward console's **Steer a module pod**) to turn to a heading, push or brake. With magboots switched on you can instead choose **Clamp on** and fly it yourself: forward pushes, back brakes, left and right turn, and resist lets go. Every push, brake and turn burns rocket propellant from its 60-unit tank. A pod that bumps into something stops and is damaged, so don't use it as a ram.
+- **The sky.** While you ride a pod, or stand aboard a station that has turned off its facing, the stars and sun turn around you and a small compass at the top of the screen shows your heading. You can switch this off in your preferences (**Turning sky and compass in orbit**).
 - **Decks.** A **node module kit** (70 steel) used on a node's open deck hatch builds a new deck above or below, with a node at the same spot. Climb between decks through open deck hatches on both sides; with both open, the two decks share air. Carry power between decks with **cable risers**.
 - **Sectors (from 2026).** Stand within 4 tiles of the edge of your station's area and use a **sector beacon** (15 electronics) to claim the space beyond it. Walk or drift off that edge to cross into the new sector. **Edge couplers** (4 copper) carry power across: secure one on a cable one tile in from the edge and another at the matching spot on the far side.
 - **Limits.** A station holds at most six decks and sectors in total. Modules and pods must stay two tiles back from every edge.
@@ -205,6 +209,19 @@ A station starts at 400 km and sinks about 30 km an hour while people are playin
 
 The **reboost thruster** (25 electronics) climbs 20 km per burn, using 20 units of rocket propellant, up to 420 km. Fill it with rocket propellant (its tank holds 200). Only your party can fire it. The orbit console shows the altitude.
 
+## Holding the station steady
+
+A station has a proper facing, with its solar wings to the sun. Docking capsules, reboost burns, pods being released or docked, and debris strikes all knock it turning. Ask the steward "attitude" to hear how far off it is and how fast it is turning.
+
+The further it turns off its facing, the less its fixed solar wings make (tracking arrays only suffer past 45 degrees), and reboost burns climb less. Once a station that has attitude gear is more than 15 degrees off, or turning faster than 10 degrees a minute, its berths turn capsules away and pods can't hard dock. A station with no gear at all keeps its berths open and slowly stops turning by itself, but stays turned off its facing.
+
+| Gear | Cost | What it does |
+| --- | --- | --- |
+| **RCS jet cluster** | 15 electronics | Fill it with rocket propellant (its tank holds 100). Stops the spin quickly and turns the station back, burning propellant as it works. |
+| **Control moment gyroscope** | 30 electronics | From 2013. Cable it to a grid with 5 power to spare. Works on power alone, more slowly than jets. |
+
+The gear only works while the station's **attitude hold** is on. It starts on, and it can be switched only at the steward console (**Attitude hold**), never by voice. Gyroscopes act first and the jets handle the rest.
+
 ## Reusable rockets (from 2026)
 
 The **reusable rocket** (120 electronics) carries eight crew and a ten-item hold to orbit. After each launch its booster lands back beside the pad with an empty tank and some wear. A worn booster will not fly until you repair it with steel sheets. The crew ship arrives as a capsule that takes all eight crew home in one deorbit. It burns rocket propellant or methalox, and a flight on methalox wears the booster half as much.
@@ -233,6 +250,12 @@ A **satellite launcher** (50 electronics) puts one satellite into orbit for your
 | **Survey orbiter** (40 electronics) | 1969 | Point the pad at the Moon or Mars instead, with a mission console within 7 tiles. The orbiter maps the whole world for the console and marks up to six flat landing sites. |
 | **Data relay satellite** (35 electronics) | 2013 | Covers 50 tiles around its ground station and passes computer data to **satellite data dishes** and to other data relays whose coverage overlaps. See [Computers](Guide_to_Computers.md#satellite-data-links). |
 | **Spy satellite** (35 electronics) | 1969 | Use the ground station to see what stands outdoors on its level: other parties' ground stations, launch pads, vehicles, and how many people who aren't in your party are near each spot. Anything indoors or underground stays hidden. |
+
+### Satellites in orbit
+
+Every satellite launched from your world also appears in orbit, floating near the arrival point and pointing down at the world. A satellite only serves its ground station while it points within 20 degrees of the world and isn't spinning. Anyone floating beside it can shove it, and a pod that bumps into it knocks it too.
+
+Use a satellite of your own party to point it back at the world or switch its attitude hold. With the hold on it turns back by itself shortly after a knock. Satellites from 1969 burn RCS propellant to do so (top them up with rocket propellant, 40 units), and they also brake any drift. Navigation and data relay satellites (2013) hold on gyroscopes and need no propellant, but can't stop a drift.
 
 ### Raiding ground stations
 
