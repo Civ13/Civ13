@@ -122,11 +122,14 @@
 /proc/rubber_cure_attackby(obj/item/stack/ore/sulphur/S, obj/item/W, mob/living/human/H)
 	if (!istype(W, /obj/item/weapon/reagent_containers) || !W.reagents || !W.reagents.has_reagent("latex") || !ishuman(H))
 		return FALSE
+	if (!W.is_open_container())
+		to_chat(H, SPAN_WARNING("Open \the [W] before working the latex."))
+		return TRUE
 	if (!W.reagents.has_reagent("latex", RUBBER_CURE_LATEX))
 		to_chat(H, SPAN_WARNING("You need [RUBBER_CURE_LATEX] units of latex to cure a sheet of rubber."))
 		return TRUE
 	H.visible_message(SPAN_NOTICE("[H] works crushed sulphur into the latex."), SPAN_NOTICE("You work crushed sulphur into the latex and let it cure."))
-	if (!S.rubber_cure_wait(H) || persistence_save_in_progress || QDELETED(S) || !W.reagents || !W.reagents.has_reagent("latex", RUBBER_CURE_LATEX) || !S.use(1))
+	if (!S.rubber_cure_wait(H) || persistence_save_in_progress || QDELETED(S) || QDELETED(W) || !W.is_open_container() || !W.reagents || !W.reagents.has_reagent("latex", RUBBER_CURE_LATEX) || !S.use(1))
 		return TRUE
 	W.reagents.remove_reagent("latex", RUBBER_CURE_LATEX)
 	var/obj/item/stack/material/rubber/R = new(get_turf(H), 1)
