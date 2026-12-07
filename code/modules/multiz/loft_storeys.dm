@@ -61,7 +61,7 @@
 // cast as the figure, fainter, and just under it so the figure reads over the
 // boards it stands on. Under the loft floor too, so nobody up there sees it.
 #define LOFT_GHOST_LAYER 8.7
-#define LOFT_GHOST_ALPHA 120
+#define LOFT_GHOST_ALPHA 60
 // Deciseconds for the glide up or down the stairs.
 #define LOFT_STAIRS_GLIDE 4
 // Deciseconds before the stairs take the same person again.
