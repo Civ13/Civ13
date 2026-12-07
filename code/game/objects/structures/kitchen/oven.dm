@@ -57,10 +57,10 @@
 
 	if (istype(I, /obj/item/weapon/reagent_containers/glass/small_pot))
 		var/obj/item/weapon/reagent_containers/glass/small_pot/POT = I
-		to_chat(H, "You place the [POT] on top of the [src].")
-		H.remove_from_mob(POT)
-		POT.loc = src.loc
+		if (!H.transfer_held_item_to(POT, loc))
+			return TRUE
 		POT.on_stove = TRUE
+		to_chat(H, "You place the [POT] on top of the [src].")
 		return TRUE
 
 	if (istype(I, /obj/item/stack/wood_chips))
@@ -95,8 +95,8 @@
 	if (space <= 0 || space - I.w_class < 0)
 		to_chat(H, "<span class = 'warning'>The [name] is full.</span>")
 		return
-	H.remove_from_mob(I)
-	I.loc = src
+	if (!H.transfer_held_item_to(I, src))
+		return
 	visible_message("<span class = 'notice'>[H] puts [I] in the [name].</span>")
 	update_turnspit_icon() // clockwork_kitchen.dm
 

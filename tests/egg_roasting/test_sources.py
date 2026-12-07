@@ -36,9 +36,9 @@ class EggRoasting(unittest.TestCase):
     def test_oven_still_places_and_ejects_the_same_roasted_item(self):
         body = proc_body(OVEN, '/obj/structure/oven/attackby')
         reject = body.index('if (space <= 0 || space - I.w_class < 0)')
-        removal = body.index('H.remove_from_mob(I)', reject)
-        self.assertIn('\n\t\treturn\n', body[reject:removal])
-        self.assertIn('I.loc = src', body[removal:])
+        transfer = body.index('if (!H.transfer_held_item_to(I, src))', reject)
+        self.assertIn('\n\t\treturn\n', body[reject:transfer])
+        self.assertIn('if (!H.transfer_held_item_to(I, src))\n\t\treturn', body[transfer:])
         oven = OVEN.read_text(encoding='utf-8-sig')
         roasted = oven.index('F.roasted = TRUE')
         self.assertLess(roasted, oven.index('I.loc = get_turf(src)', roasted))
