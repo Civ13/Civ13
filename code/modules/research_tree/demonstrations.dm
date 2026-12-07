@@ -61,7 +61,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	"electricity" = list("Keep an electric lamp lit from an engine or generator for a minute", 60, list(/obj/structure/lamp/lamp_small, /obj/structure/lamp/lamppost_small), list(/obj/structure/lamp/lamp_small, /obj/structure/engine/external/steam)),
 	"powered_flight" = list("Keep a fueled light plane in the air for a minute, then land it intact; ride in it to record, or keep a log as its pilot", 60, list(/obj/structure/vehicleparts/axis/aircraft/airframe, /obj/structure/vehicleparts/frame/car/aircraft/section, /obj/structure/bed/chair/drivers/aircraft/loose), list(/obj/structure/vehicleparts/axis/aircraft/airframe, /obj/structure/vehicleparts/frame/car/aircraft/section, /obj/structure/bed/chair/drivers/aircraft/loose, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, /obj/structure/vehicleparts/movement)),
 	"mechanized_war" = list("Drive a fueled motor vehicle carrying a loaded crate [DEMO_CONVOY_TILES] tiles; ride in it to record, or keep a log as its driver", 30, list(), list(/obj/structure/vehicleparts/axis/car, /obj/structure/vehicleparts/frame, /obj/structure/vehicleparts/movement, /obj/structure/bed/chair/drivers/car, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, /obj/structure/closet/crate)),
-	"nuclear_power" = list("Keep a reactor producing power, below overheating, for three minutes", 180, list(/obj/structure/civ_generator/nuclear, /obj/structure/reactor_fuel_processor), list(/obj/structure/civ_generator/nuclear, /obj/structure/reactor_fuel_processor)),
+	"nuclear_power" = list("Keep a reactor core making heat, below its scram temperature, for three minutes", 180, list(), list(/obj/structure/reactor_core/graphite_pile, /obj/item/reactor_fuel_element/natural_slug)),
 	"digital_computing" = list("Keep a computerized fabricator running for a minute", 60, list(/obj/structure/factory_fabricator/computerized), list(/obj/structure/factory_fabricator/computerized)),
 	"digital_networks" = list("Keep a mobile phone call connected through a cell tower for a minute", 60, list(), list(/obj/item/weapon/telephone/mobile, /obj/structure/cell_tower)))
 
@@ -170,8 +170,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 			var/obj/structure/lamp/L = A
 			return istype(L) && L.on && L.powerneeded && L.powersource && !L.lamp_broken
 		if ("nuclear_power")
-			var/obj/structure/civ_generator/nuclear/R = A
-			return istype(R) && R.enabled && R.output_power > 0 && R.heat < 80
+			var/obj/structure/reactor_core/R = A
+			return istype(R) && !R.melted && R.power > 0 && R.core_temp < 60
 		if ("digital_computing")
 			var/obj/structure/factory_fabricator/computerized/F = A
 			return istype(F) && F.fab_status == "running"
@@ -401,7 +401,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		if ("electricity")
 			candidates = typesof_in_range(H, /obj/structure/lamp)
 		if ("nuclear_power")
-			candidates = typesof_in_range(H, /obj/structure/civ_generator/nuclear)
+			candidates = typesof_in_range(H, /obj/structure/reactor_core)
 		if ("digital_computing")
 			candidates = typesof_in_range(H, /obj/structure/factory_fabricator/computerized)
 		if ("digital_networks")

@@ -85,6 +85,7 @@
 	var/steam_max = 900
 	var/heat_max = 60 // kW of fire it can take; more is wasted
 	var/efficiency = 1.3 // steam per unit of heat
+	var/scale_rate = 1 // share of the usual scale its feedwater leaves
 	var/scale = 0
 	var/wear = 0 // seconds of dry firing
 	var/cracked = FALSE
@@ -190,7 +191,7 @@
 	else
 		water -= boiled
 	water = max(0, water)
-	scale = min(BOILER_SCALE_MAX, scale + boiled * BOILER_SCALE_PER_WATER)
+	scale = min(BOILER_SCALE_MAX, scale + boiled * BOILER_SCALE_PER_WATER * scale_rate)
 	steam += used_heat * yield
 	if (!valve_tied && steam > steam_max * BOILER_SAFETY_VENT)
 		steam = steam_max * BOILER_SAFETY_VENT

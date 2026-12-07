@@ -11,7 +11,7 @@
 
 /obj/structure/civ_generator/nuclear
 	name = "controlled reactor generator"
-	desc = "A reactor that turns a load of fuel into steady power. It needs coolant and upkeep."
+	desc = "An old sealed-cartridge reactor design that turns a load of fuel into steady power. It needs coolant and upkeep. It can no longer be built: reactors now heat boilers."
 	icon = 'icons/obj/engines32.dmi'
 	icon_state = "reactor_3"
 	var/fuel_energy = 0

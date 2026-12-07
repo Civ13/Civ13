@@ -29,13 +29,13 @@
 		recipe_ci_food_expect(!recipe_ci_food_recipe(material_type,result,H.civilization) && !civ_generation_can_build(H,result), "nuclear locked node rejects construction")
 	entry = map.ensure_node_entry(H.civilization,"nuclear_power")
 	entry[RNODE_ENTRY_STATUS] = RNODE_DONE
+	// The sealed-cartridge reactor is retired: saved ones keep working, but
+	// nobody can build one; the light water reactor takes its node.
 	for (var/result in list(/obj/structure/civ_generator/nuclear,/obj/structure/reactor_fuel_processor))
 		var/material_type = result == /obj/structure/civ_generator/nuclear ? /material/electronics : /material/steel
-		R = recipe_ci_food_recipe(material_type,result,H.civilization)
-		recipe_ci_food_expect(R && R.req_amount == (result == /obj/structure/civ_generator/nuclear ? 40 : 20) && civ_generation_can_build(H,result), "nuclear completed node paid recipe")
-		map.ordinal_age = 7
-		recipe_ci_food_expect(!recipe_ci_food_recipe(material_type,result,H.civilization) && !civ_generation_can_build(H,result), "nuclear preModern rejected")
-		map.ordinal_age = 8
+		recipe_ci_food_expect(!recipe_ci_food_recipe(material_type,result,H.civilization), "retired nuclear generator has no recipe")
+	R = recipe_ci_food_recipe(/material/concrete,/obj/structure/reactor_core/light_water,H.civilization)
+	recipe_ci_food_expect(R && R.req_amount == 150, "nuclear completed node opens the light water reactor")
 	map.ordinal_age = 0
 	qdel(H)
 	recipe_ci_renewable_progression()

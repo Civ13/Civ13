@@ -1,6 +1,7 @@
-"""Hand-placed sprites for the nuclear fuel cycle: the graphite pile, Magnox and
-CANDU reactors, the uranium mill, the fuel bench, the spent fuel pool, the dry
-cask, the heavy water plant and their items:
+"""Hand-placed sprites for the nuclear fuel cycle: the graphite pile, Magnox,
+CANDU and light water reactors, the uranium mill, the fuel bench, the spent
+fuel pool, the dry cask, the heavy water plant, the steam generator, the
+conversion plant, the centrifuge cascade and their items:
 
   icons/obj/reactors.dmi (32x32, one direction per state).
 
@@ -66,6 +67,43 @@ cask, the heavy water plant and their items:
                               and a brick pump house, on a concrete plinth.
       heavy_water_plant_on    3 frames, delay 4: a wisp of steam at the short
                               tower's vent, the beacon and door lamp lit.
+      lwr_reactor             a 1970s pressurised light water reactor: a pale
+                              grey-white concrete containment, a round dome on
+                              a buttressed cylinder, a round steel equipment
+                              hatch with a lamp box beside it, a personnel
+                              door, a red aircraft warning lamp on the crown.
+                              Idle.
+      lwr_reactor_on          3 frames, delay 3: the warning lamp blinking, the
+                              status lamp by the hatch green, warm air
+                              shimmering over the dome.
+      lwr_reactor_melted      the crown of the dome broken open and blackened,
+                              an orange glow inside, a plume of smoke and
+                              steam, the hatch blown in, the wall cracked,
+                              pieces of the dome lying at the foot.
+      lwr_reactor_entombed    a stepped sarcophagus climbing to one side: a
+                              slab, a block with a trefoil sign and raking
+                              props, a taller block with a buttress wall.
+      steam_generator         a tall slim upright steel vessel on a concrete
+                              pad: the steam drum over a narrower tube shell,
+                              the outlet nozzle on top, a fat hot-leg pipe stub
+                              at its base, a sight glass, a dial gauge and a
+                              lamp box on a stand. Idle.
+      steam_generator_on      3 frames, delay 3: a wisp of steam at the top
+                              outlet, the gauge lamp lit.
+      conversion_plant        a chemical plant on a plinth striped yellow and
+                              white: a flanged fluorination reactor with a
+                              hopper of green salt, a cold trap white with
+                              frost, the off-gas line and a vent stack, a row
+                              of small product cylinders under a manifold.
+                              Idle.
+      conversion_plant_on     3 frames, delay 4: the green and amber lamps lit,
+                              a faint wisp at the vent stack.
+      centrifuge_cascade      seen from above, floor level: four rows of tall
+                              slim silver centrifuges (round pale caps in dark
+                              rims) on a grey floor, a pipe header along each
+                              row, a control box in the last place. Idle.
+      centrifuge_cascade_on   3 frames, delay 2: a glint going round each
+                              rotor cap, the control box lamp lit.
 
   Items
       fuel_slug               a short uranium slug in its aluminium can.
@@ -81,6 +119,16 @@ cask, the heavy water plant and their items:
                               two end plates, the near plate showing.
       candu_bundle_spent      the same, darkened, with the faint glow.
       heavy_water             a blue steel drum with a white band and a mark.
+      uf6_cylinder            a stubby steel transport cylinder lying on its
+                              side, grey-white, a yellow painted band, a valve
+                              cover on the near end.
+      enriched_uranium        a small open steel tray heaped with black-brown
+                              uranium oxide pellets.
+      lwr_assembly            a long square fuel assembly: thin zircaloy rods
+                              held by three spacer grids between a bottom
+                              nozzle on feet and a top nozzle, pale silver.
+      lwr_assembly_spent      the same, darkened and heat-stained, with the
+                              faint blue-white glow round it.
 
 Every pixel is placed by this script from the fixed palettes below (Pillow
 only); no external or generated artwork. The iron, plate, brick and concrete
@@ -88,7 +136,8 @@ ramps are those of tests/sprites/create_steam_power.py (the furnace iron of
 icons/obj/engines32.dmi, the concrete halfwall of icons/obj/structures.dmi), so
 the reactor stands beside the boilers and turbines it feeds. Light comes from
 the upper left; each object gets the same near-black outline. The pool and the
-debris lie under people: the pool keeps its rim at the cell edges.
+debris lie under people: the pool keeps its rim at the cell edges. The
+centrifuge cascade fills its cell edge to edge with its own kerb.
 
 Run with Pillow to reproduce the sheet:
 
@@ -110,6 +159,7 @@ SIZE = 32
 FRAMES = 3
 DELAY = 3
 PLANT_DELAY = 4                                      # the heavy water plant turns over more slowly
+SPIN_DELAY = 2                                       # the centrifuges spin fast
 
 # furnace / pipe iron, light to dark
 IRON = [(112, 112, 112), (95, 95, 95), (81, 81, 81), (69, 69, 69), (60, 60, 60), (49, 49, 49), (40, 40, 40),
@@ -1810,6 +1860,598 @@ def heavy_water():
     return t.im
 
 
+# ------------------------------------------------------ light water reactor --
+
+# the containment's pale painted concrete, light to dark
+SHELL = [(242, 242, 236), (226, 226, 220), (206, 206, 202), (182, 182, 180), (156, 156, 156), (128, 128, 130),
+         (98, 98, 102)]
+# frost on the cold trap
+FROST = [(246, 251, 255), (220, 236, 250), (184, 210, 236), (140, 172, 206)]
+# uranium oxide pellets: black-brown ceramic
+PELLET = [(122, 104, 90), (88, 73, 64), (56, 47, 43), (34, 29, 28)]
+SALT = (92, 158, 104)                                # uranium tetrafluoride, "green salt"
+
+LW_CX, LW_RX, LW_RY = 16.0, 12.5, 2.5                # the containment cylinder
+LW_SPRING, LW_FOOT = 13.0, 27.0                      # where the dome springs from it, and its foot
+LW_APEX, LW_RISE = 14.5, 11.5                        # the dome's centre row and its rise
+LW_HATCH = (9.5, 21.5)
+LW_LAMP = (13, 19)
+LW_BEACON = (15, 1)
+LW_RIBS = (6, 19, 25)                                # buttresses down the wall
+# the melted dome's broken rim, x 9..23: (far lip, near lip)
+LW_BREACH = ((8, 9), (6, 9), (5, 10), (5, 12), (4, 11), (5, 13), (4, 12), (4, 14), (5, 13), (4, 12), (5, 13),
+             (6, 11), (6, 10), (7, 9), (8, 9))
+LW_RUBBLE = ((0, 27, ('.Gg', 'Ggd', 'gdk')), (4, 29, ('Ggd', '.dk')), (25, 29, ('.Gg', 'gdk')),
+             (28, 26, ('Gg.', 'ggd', '.dk')), (13, 30, ('Ggdk',)), (20, 30, ('gd',)))
+LW_RUBBLE_TONE = {'G': SHELL[1], 'g': SHELL[3], 'd': SHELL[5], 'k': (38, 36, 36)}
+
+
+def shell_px(t, x, y, s, seed):
+    """One pixel of the containment's painted concrete."""
+    col = step(SHELL, s)
+    n = noise(x, y, seed)
+    if n < 34:
+        col = mix(col, SHELL[6], 0.12)
+    elif n > 228:
+        col = mix(col, SHELL[0], 0.3)
+    t.put(x, y, col)
+
+
+def lwr_reactor(mode='idle', frame=0):
+    t = Tile()
+    melted = mode == 'melted'
+
+    def wall(nx, w, x):
+        s = round_shade(nx) + 1
+        if w < 1:
+            s = max(0, s - 1)                        # the ring beam under the dome
+        elif w < 2:
+            s += 2
+        elif w >= 12.5:
+            s += 1                                   # the foot in shade
+        if x in LW_RIBS and w >= 1:
+            s += 1
+        col = step(SHELL, s)
+        n = noise(x, int(w), 201)
+        if n < 34:
+            col = mix(col, SHELL[6], 0.12)
+        elif n > 228:
+            col = mix(col, SHELL[0], 0.3)
+        if int(w) in (5, 9):
+            col = mix(col, SHELL[6], 0.1)            # lift lines of the pour
+        return col
+
+    drum(t, LW_CX, LW_RX, LW_SPRING, LW_FOOT, LW_RY, wall)
+    for x in LW_RIBS:                                # each buttress's lit arris
+        for y in range(16, 29):
+            if t.get(x - 1, y) is not None and t.get(x, y) is not None:
+                t.tint(x - 1, y, SHELL[0], 0.3)
+    # the dome: a ball lit from the upper left
+    for x in range(3, 29):
+        nx = (x + 0.5 - LW_CX) / LW_RX
+        c = math.sqrt(max(0.0, 1 - nx * nx))
+        top = LW_APEX - LW_RISE * c
+        ring = LW_SPRING + LW_RY * c
+        for y in range(SIZE):
+            if not (top <= y + 0.5 < ring):
+                continue
+            fy = (y + 0.5 - LW_APEX) / LW_RISE
+            nz = math.sqrt(max(0.0, 1 - nx * nx - fy * fy))
+            lit = -0.45 * nx - 0.55 * fy + 0.70 * nz
+            s = 0 if lit > 0.95 else 1 if lit > 0.84 else 2 if lit > 0.66 else 3 if lit > 0.44 else 4 \
+                if lit > 0.2 else 5
+            if y + 1.5 >= ring:
+                s += 1                               # the dome turns under to meet the ring beam
+            shell_px(t, x, y, s, 202)
+    # the equipment hatch: a round steel door in a collar
+    hx, hy = LW_HATCH
+    disc(t, hx, hy, 2.5, 2.5, lambda fx, fy, r: (
+        step(IRON, 2 if fx + fy < -0.3 else 7 if fx + fy > 0.5 else 5) if r > 0.66
+        else (HOLE if melted else step(STEEL, 1 if fx + fy < 0 else 3))))
+    if not melted:
+        t.put(9, 21, BRASS[0])                       # its hand wheel
+    for x in range(8, 12):
+        t.tint(x, 24, SHELL[6], 0.3)                 # the collar's shadow
+    lamp_box(t, LW_LAMP[0], LW_LAMP[1], mode == 'on', frame == 1)
+    # a personnel door at the foot, its step
+    t.rect(21, 24, 23, 28, IRON[4])
+    for y in range(24, 29):
+        t.put(21, y, IRON[1])
+        t.put(23, y, IRON[6])
+    for x in range(21, 24):
+        t.put(x, 23, STEEL[1])
+    t.put(22, 26, BRASS[1])
+    # the aircraft warning lamp on the crown
+    bx, by = LW_BEACON
+    if not melted:
+        t.put(bx, by + 1, STEEL[2])
+        t.put(bx + 1, by + 1, STEEL[4])
+        lit = mode == 'on' and frame != 2
+        t.put(bx, by, BEACON_ON if lit else RED[1])
+        t.put(bx + 1, by, mix(BEACON_ON, RED[1], 0.4) if lit else RED[2])
+        if mode == 'on' and frame == 0:
+            t.put(bx, by, mix(BEACON_ON, (255, 255, 255), 0.35))
+    if melted:
+        for i, (far, near) in enumerate(LW_BREACH):  # the crown has gone: cut the far lip's line
+            for y in range(0, far):
+                t.clear(9 + i, y)
+        soot(t, 16.0, 9.0, 12.5, 211, 0.62)
+        soot(t, 16.0, 13.0, 7.5, 217, 0.5)
+        soot(t, 9.5, 21.5, 5.0, 212, 0.3)
+        for x, y0, n in ((8, 12, 5), (12, 14, 6), (17, 15, 4), (21, 12, 7), (24, 11, 4)):
+            for y in range(y0, y0 + n):              # soot run down the wall
+                t.tint(x, y, SOOT, 0.4 - 0.04 * (y - y0))
+        for i, (far, near) in enumerate(LW_BREACH):
+            x = 9 + i
+            for y in range(far, near):               # looking in: the far wall, lit from below
+                k = near - y
+                mid = 12 <= x <= 20
+                if k == 1:
+                    col = FIRE[0] if mid and i % 2 else FIRE[1]
+                elif k == 2:
+                    col = FIRE[1] if mid else FIRE[2]
+                elif k == 3:
+                    col = FIRE[2] if mid else FIRE[3]
+                elif k == 4:
+                    col = FIRE[3] if mid else mix(HOLE, FIRE[3], 0.5)
+                else:
+                    col = mix(HOLE, FIRE[3], 0.3 if noise(x, y, 213) > 90 else 0.12)
+                t.put(x, y, col)
+            t.put(x, far, mix(SHELL[5], SOOT, 0.45))  # the far lip's broken edge
+            t.put(x, near, mix(SHELL[4], SOOT, 0.5) if i % 3 else mix(SHELL[1], SOOT, 0.3))
+        for x, y in ((11, 4), (19, 4), (22, 6)):     # bent reinforcing bars standing out of the lip
+            t.put(x, y, IRON[5])
+        t.put(12, 3, IRON[5])
+        t.put(23, 5, IRON[5])
+        t.put(10, 21, FIRE[2])                       # the hatch blown in, fire behind it
+        t.put(9, 22, FIRE[3])
+        crack(t, ((9, 10), (8, 13), (9, 17), (7, 20)), wide=True)
+        crack(t, ((23, 10), (24, 14), (23, 18), (25, 22), (24, 27)), wide=True)
+        crack(t, ((17, 16), (18, 19), (17, 22)))
+        for x, y, rows in LW_RUBBLE:                 # fallen pieces of the dome at the foot
+            for dy, row in enumerate(rows):
+                for dx, ch in enumerate(row):
+                    if ch != '.':
+                        t.put(x + dx, y + dy, LW_RUBBLE_TONE[ch])
+        t.put(LW_LAMP[0] + 1, LW_LAMP[1] + 1, HOLE)
+    t.outline()
+    if mode == 'on':
+        lamp_shine(t, LW_LAMP[0] + 1, LW_LAMP[1] + 1)
+        if frame != 2:
+            for dx, dy in ((-1, 2), (0, 2), (1, 2), (2, 2)):
+                t.tint(bx + dx, by + dy, BEACON_ON, 0.34 if frame == 0 else 0.2)
+        shimmer(t, range(3, 29), range(0, 6), frame, 214)        # warm air over the dome
+    if melted:
+        glow(t, 16.0, 11.0, 7.0, 0.3)
+        for dy in range(9):                          # the plume: smoke and steam rolling up out of the breach
+            y = 8 - dy
+            mid = 15 + dy // 2
+            wide = 1 + (dy + 1) // 2
+            for dx in range(-wide, wide + 1):
+                n = noise(dx + 9, dy, 215)
+                if abs(dx) == wide and n < 90:
+                    continue
+                pale = n > 190 or (dx < -1 and dy > 4)
+                a = 240 - dy * 9 - abs(dx) * 22 + n // 8
+                t.veil(mid + dx, y, (132, 130, 130) if pale else (46, 44, 44), max(70, min(240, a)))
+        t.put(27, 29, FIRE[3])                       # embers in the rubble
+        t.put(2, 28, FIRE[2])
+    return t.im
+
+
+def lwr_entombed():
+    """A stepped sarcophagus climbing to one side, a buttress wall on its tall block, props on the low side."""
+    t = Tile()
+    for x0, x1, top, front, bot, seed in ((17, 29, 1, 4, 12, 221), (8, 30, 10, 13, 22, 222), (1, 30, 21, 24, 30, 223)):
+        concrete(t, x0, top, x1, front - 1, 1, seed)
+        for x in range(x0, x1 + 1):
+            t.tint(x, top, CONC[0], 0.55)
+        concrete(t, x0, front, x1, bot, 3, seed + 3, lifts=5)
+        for x in range(x0, x1 + 1):
+            t.put(x, front, CONC[0] if x < x0 + (x1 - x0) * 3 // 4 else CONC[1])
+        for y in range(top, bot + 1):
+            t.tint(x1, y, CONC[6], 0.35)
+            t.tint(x1 - 1, y, CONC[6], 0.15)
+    for x in range(18, 29, 3):                       # the buttress wall: steel-faced fins
+        for y in range(5, 10):
+            t.tint(x, y, CONC[6], 0.35)
+            t.tint(x + 1, y, CONC[0], 0.3)
+    for x0, x1, y in ((17, 29, 10), (8, 30, 21)):    # each block shades the step behind it
+        for x in range(x0, x1 + 1):
+            t.tint(x, y, CONC[6], 0.3)
+    for x in range(7, 30, 6):                        # shutter joints in the slab
+        for y in range(25, 31):
+            t.tint(x, y, CONC[6], 0.22)
+    for i in range(5):                               # two raking props against the low side
+        for x0 in (3, 6):
+            x, y = x0 + i, 20 - i * 2
+            if x < 8:
+                t.put(x, y, CONC[1])
+                t.put(x, y + 1, CONC[4])
+    for x, y0, y1 in ((21, 5, 9), (27, 5, 10), (20, 14, 20), (26, 14, 21), (4, 25, 29), (15, 25, 28), (25, 25, 30)):
+        for y in range(y0, y1):                      # rain streaks
+            t.tint(x, y, CONC[6], 0.2)
+    trefoil(t, 10, 14)
+    for x in range(10, 18):
+        t.tint(x, 21, CONC[6], 0.3)
+    t.outline()
+    return t.im
+
+
+# ---------------------------------------------------------- steam generator --
+
+# (row, left, right) of the vessel: the outlet nozzle, the steam drum, the cone, the tube shell, the channel head
+SG_ROWS = ((4, 13, 14), (5, 13, 14), (6, 11, 16), (7, 10, 17)) + tuple((y, 9, 18) for y in range(8, 16)) \
+    + ((16, 10, 17),) + tuple((y, 11, 16) for y in range(17, 26)) + ((26, 12, 15),)
+SG_LAMP = (4, 15)
+SG_OUTLET = (13, 3)
+
+
+def steam_generator(on=False, frame=0):
+    t = Tile()
+    for x in range(3, 28):                           # the concrete pad
+        t.put(x, 28, step(CONC, 1 if x < 19 else 2))
+        t.put(x, 29, step(CONC, 3 if noise(x, 0, 231) > 60 else 4))
+        t.put(x, 30, CONC[5])
+    # the hot leg: a fat pipe stub out of the channel head to a bolted flange
+    for x in range(17, 26):
+        for i, s in enumerate((1, 0, 1, 3, 5)):
+            t.put(x, 21 + i, step(TANK, s + (x == 17)))
+    for x in (25, 26):
+        for i, s in enumerate((1, 0, 1, 2, 3, 4, 6)):
+            t.put(x, 20 + i, step(STEEL, s + (x == 26)))
+    t.put(27, 22, HOLE)                              # the open bore
+    t.put(27, 23, HOLE)
+    t.put(27, 24, HOLE)
+    t.put(27, 21, STEEL[3])
+    t.put(27, 25, STEEL[5])
+    for x in (20, 21):                               # its saddle on the pad
+        for y in range(26, 28):
+            t.put(x, y, IRON[3] if x == 20 else IRON[6])
+    # the vessel
+    for y, x0, x1 in SG_ROWS:
+        half = (x1 - x0 + 1) / 2.0
+        for x in range(x0, x1 + 1):
+            s = round_shade((x + 0.5 - (x0 + half)) / half)
+            if y in (4, 6):
+                s = max(0, s - 1)                    # the nozzle's lip, the top of the head
+            elif y in (11, 20):
+                s = max(0, s - 1)                    # girth welds and lagging bands
+            elif y in (12, 21, 16):
+                s += 1
+            elif y == 26:
+                s += 2
+            t.put(x, y, step(STEEL, s))
+    for x in (12, 13):                               # a manway on the steam drum
+        t.put(x, 9, STEEL[4] if x == 12 else STEEL[5])
+        t.put(x, 10, STEEL[5] if x == 12 else STEEL[6])
+    t.put(12, 8, STEEL[0])
+    for x in range(10, 18):                          # the support skirt
+        t.put(x, 27, IRON[2] if x < 15 else IRON[5])
+    t.put(10, 26, IRON[3])
+    t.put(11, 26, IRON[4])
+    t.put(16, 26, IRON[5])
+    t.put(17, 26, IRON[6])
+    # a sight glass up the steam drum
+    for y in range(9, 15):
+        t.put(20, y, GLASS[0] if y < 11 else WATER[1])
+    t.put(20, 8, BRASS[0])
+    t.put(20, 15, BRASS[1])
+    t.put(19, 9, BRASS[1])
+    t.put(19, 14, BRASS[2])
+    # the instrument stand: a dial gauge, the lamp box, an impulse line to the drum
+    for y in range(13, 28):
+        t.put(5, y, IRON[2] if y % 4 else IRON[4])
+    disc(t, 5.5, 10.5, 2.5, 2.5, lambda fx, fy, r: (
+        step(BRASS, 0 if fx + fy < -0.3 else 2 if fx + fy > 0.4 else 1) if r > 0.62 else WHITE[0]))
+    t.put(5, 10, SIGN_K)                             # the needle
+    t.put(6, 9, RED[0])
+    t.put(8, 10, BRASS[1])
+    for x in (7, 8):
+        t.put(x, 13, BRASS[1 if x == 7 else 2])
+    t.put(8, 11, BRASS[1])
+    t.put(8, 12, BRASS[2])
+    lamp_box(t, SG_LAMP[0], SG_LAMP[1], on, frame == 1)
+    t.put(4, 27, IRON[5])
+    t.put(6, 27, IRON[6])
+    t.outline()
+    if on:
+        lamp_shine(t, SG_LAMP[0] + 1, SG_LAMP[1] + 1)
+        steam(t, SG_OUTLET[0], SG_OUTLET[1], frame)
+    return t.im
+
+
+# --------------------------------------------------------- conversion plant --
+
+CV_LAMP = (5, 13)
+CV_AMBER = (30, 16)
+CV_VENT = (25, 6)
+CV_CANS = (21, 24, 27)
+
+
+def conversion_plant(on=False, frame=0):
+    t = Tile()
+    for x in range(1, 31):                           # concrete plinth, its edge striped yellow and white
+        t.put(x, 27, step(CONC, 1 if x < 20 else 2))
+        t.put(x, 28, YELLOW[1] if ((x + 1) // 3) % 2 == 0 else WHITE[0])
+        t.put(x, 29, YELLOW[2] if (x // 3) % 2 == 0 else WHITE[1])
+        t.put(x, 30, CONC[5])
+    # the off-gas line over the top, from the reactor's head to the cold trap; the vent stack
+    hp_pipe(t, 6, 17, 3)
+    t.put(6, 5, HW[1])
+    t.put(7, 5, HW[4])
+    for y in range(5, 10):
+        t.put(16, y, HW[0])
+        t.put(17, y, HW[3])
+    t.put(11, 2, RED[0])                             # a valve wheel
+    t.put(12, 2, RED[1])
+    t.put(11, 1, RED[1])
+    column(t, 25, 26, 8, 15, IRON)
+    t.put(25, 7, IRON[0])
+    t.put(26, 7, IRON[3])
+    hp_pipe(t, 11, 13, 21)                           # the transfer line at the foot
+    hp_pipe(t, 20, 29, 16)                           # the filling manifold over the cylinders
+    # the fluorination reactor: a flanged upright vessel on legs, a feed hopper of green salt
+    for y in range(6, 24):
+        x0, x1 = (4, 8) if y == 6 else (3, 9) if y == 7 else (2, 10)
+        half = (x1 - x0 + 1) / 2.0
+        for x in range(x0, x1 + 1):
+            s = round_shade((x + 0.5 - (x0 + half)) / half)
+            if y in (9, 19):
+                t.put(x, y, step(STEEL, s))          # bolted flanges
+                continue
+            if y in (10, 20):
+                s += 2
+            elif y == 6:
+                s = max(0, s - 1)
+            elif y == 23:
+                s += 1
+            t.put(x, y, step(TANK, s))
+    for x in (3, 5, 7, 9):
+        t.put(x, 9, STEEL[5])                        # flange bolts
+    for x in (2, 3, 9, 10):
+        for y in range(24, 27):
+            t.put(x, y, IRON[3] if x in (2, 9) else IRON[6])
+    t.put(6, 24, TANK[3])                            # the ash outlet
+    t.put(6, 25, TANK[5])
+    for x in (1, 2, 3):                              # the hopper
+        t.put(x, 4, STEEL[0] if x < 3 else STEEL[3])
+        t.put(x, 5, STEEL[1] if x < 3 else STEEL[4])
+    t.put(2, 4, SALT)
+    t.put(2, 3, SALT)
+    t.put(3, 6, STEEL[3])
+    t.put(2, 6, STEEL[2])
+    t.put(8, 15, RED[0])                             # a heater switch under the lamp box's side
+    lamp_box(t, CV_LAMP[0], CV_LAMP[1], on, frame == 1)
+    # the cold trap: a jacketed vessel white with frost, icicles under the jacket
+    for y in range(10, 26):
+        x0, x1 = (15, 18) if y in (10, 25) else (14, 19)
+        half = (x1 - x0 + 1) / 2.0
+        for x in range(x0, x1 + 1):
+            s = round_shade((x + 0.5 - (x0 + half)) / half)
+            n = noise(x, y, 241)
+            if y in (13, 21):
+                col = step(HW, s)                    # the coolant jacket's rings
+            elif y >= 22:
+                col = step(STEEL, s + 1)
+                if n > 150:
+                    col = mix(col, FROST[1], 0.6)
+            else:
+                col = step(FROST, 0 if s < 2 else 1 if s < 4 else 2 if s < 5 else 3)
+                if n > 222:
+                    col = FROST[0]
+                elif n < 30:
+                    col = mix(col, STEEL[3], 0.5)
+            t.put(x, y, col)
+    for x, y in ((14, 22), (16, 22), (16, 23), (19, 22), (18, 22), (18, 23), (18, 24)):
+        t.put(x, y, FROST[0] if (x + y) % 2 else FROST[1])       # icicles
+    for x in (14, 19):
+        t.put(x, 26, IRON[4] if x == 14 else IRON[6])
+    t.put(15, 26, FROST[1])                          # rime dripped on the plinth
+    t.put(16, 27, FROST[0])
+    t.put(17, 27, FROST[1])
+    # the row of small product cylinders under the manifold
+    for i, x in enumerate(CV_CANS):
+        can(t, x, 20, 7)
+        for dx in range(3):
+            t.put(x + dx, 23, step(YELLOW, (1, 0, 3)[dx]))        # each one's painted band
+        t.put(x + 1, 18, HW[2])                      # its filling pigtail and valve
+        t.put(x + 1, 19, BRASS[0])
+    t.put(CV_AMBER[0], CV_AMBER[1], AMBER_OFF)
+    t.put(CV_AMBER[0], CV_AMBER[1] + 1, PLATE[3])
+    if on:
+        t.put(CV_AMBER[0], CV_AMBER[1], AMBER if frame != 2 else mix(AMBER, AMBER_OFF, 0.55))
+    t.outline()
+    if on:
+        lamp_shine(t, CV_LAMP[0] + 1, CV_LAMP[1] + 1)
+        if frame != 2:
+            for dx, dy in ((-1, 0), (0, -1)):
+                t.tint(CV_AMBER[0] + dx, CV_AMBER[1] + dy, AMBER, 0.3)
+        steam(t, CV_VENT[0], CV_VENT[1], frame)
+    return t.im
+
+
+# ------------------------------------------------------- centrifuge cascade --
+
+CF_COLS = tuple(2 + 6 * i for i in range(5))         # left edge of each rotor, four pixels wide
+CF_ROWS = tuple(2 + 7 * i for i in range(4))         # top row of each rotor's cap
+CF_PANEL = (4, 3)                                    # (col, row) of the place the control box takes
+CF_GLINT = ((1, 0), (2, 1), (1, 1))                  # where the cap's highlight sits, frame by frame
+CF_FLOOR = [(120, 122, 126), (102, 104, 108), (84, 86, 90), (62, 64, 68), (44, 46, 50)]
+CF_CAP = ((None, 1, 2, None), (1, 0, 1, 4), (6, 3, 4, 6))         # the round cap: a pale top in a dark rim
+CF_BODY = ((4, 3, 5, 6), (5, 4, 5, 6))               # the casing's side below it, in the cap's shade
+
+
+def centrifuge_cascade(on=False, frame=0):
+    t = Tile()
+    for y in range(SIZE):                            # the hall floor: sealed grey, a kerb round the cell
+        for x in range(SIZE):
+            d = min(x, y, 31 - x, 31 - y)
+            col = CF_FLOOR[4] if d == 0 else CF_FLOOR[2]
+            if d and noise(x, y, 251) < 30:
+                col = mix(col, CF_FLOOR[3], 0.3)
+            t.put(x, y, col)
+    for y in CF_ROWS:                                # pipe headers between the rows
+        for x in range(1, 31):
+            t.put(x, y + 5, HW[1] if x % 6 else HW[0])
+            t.put(x, y + 6, HW[4] if x % 6 else HW[3])
+            t.tint(x, y + 7, CF_FLOOR[4], 0.45)      # and the shade under each
+    for r, y in enumerate(CF_ROWS):
+        for c, x in enumerate(CF_COLS):
+            if (c, r) == CF_PANEL:
+                continue
+            for dy, row in enumerate(CF_CAP):
+                for dx, k in enumerate(row):
+                    if k is not None:
+                        t.put(x + dx, y + dy, step(STEEL, k))
+            t.put(x, y, CF_FLOOR[4])                 # the rim's dark corners
+            t.put(x + 3, y, CF_FLOOR[4])
+            for dy, row in enumerate(CF_BODY):
+                for dx, k in enumerate(row):
+                    t.put(x + dx, y + 3 + dy, step(STEEL, k))
+            for dy in range(1, 5):                   # the shadow each throws on the floor
+                t.put(x + 4, y + dy, CF_FLOOR[4])
+            t.put(x - 1, y + 2, CF_FLOOR[3])
+            t.put(x + 1, y + 5, STEEL[1])            # its feed and take-off pigtails on the header
+            t.put(x + 2, y + 5, STEEL[4])
+            gx, gy = CF_GLINT[(frame + c + r * 2) % 3] if on else CF_GLINT[0]
+            if on:
+                t.put(x + gx, y + gy, (252, 254, 255))
+                t.put(x + 3 - gx, y + 1 - gy, STEEL[3])          # the dark of the spin opposite the glint
+    c, r = CF_PANEL                                  # the control box at the end of the last row
+    x, y = CF_COLS[c], CF_ROWS[r]
+    t.rect(x, y, x + 3, y + 4, PLATE[2])
+    for dx in range(4):
+        t.put(x + dx, y, PLATE[0])
+        t.put(x + dx, y + 4, PLATE[4])
+    for dy in range(1, 5):
+        t.put(x + 3, y + dy, PLATE[4])
+        t.put(x + 4, y + dy, CF_FLOOR[4])
+    t.put(x + 1, y + 1, LAMP_ON if on else LAMP_OFF)
+    if on and frame == 1:
+        t.put(x + 1, y + 1, mix(LAMP_ON, (255, 255, 255), 0.3))
+    t.put(x + 2, y + 1, AMBER_OFF)
+    t.put(x + 1, y + 3, BRASS[1])
+    t.put(x + 2, y + 3, RED[0])
+    if on:
+        lamp_shine(t, x + 1, y + 1)
+    return t.im
+
+
+# -------------------------------------------------------- enrichment items --
+
+def uf6_cylinder():
+    t = Tile()
+    x0, x1, y0, y1 = 8, 22, 11, 20
+    h = y1 - y0 + 1
+    for y in range(y0, y1 + 1):
+        s = roll((y - y0 + 0.5) / h)
+        for x in range(x0 - 1, x1 + 2):
+            if x in (x0 - 1, x1 + 1) and not (y0 + 2 <= y <= y1 - 2):
+                continue                             # the dished heads
+            if x in (x0, x1) and y in (y0, y1):
+                continue
+            k = s
+            if x in (x0 - 1, x1 + 1):
+                k = s + 1
+            if x in (x0 + 2, x1 - 2):
+                k = max(0, s - 1)                    # stiffening rings
+            elif x in (x0 + 3, x1 - 1):
+                k = s + 2
+            if 14 <= x <= 16:
+                col = step(YELLOW, min(4, (k * 2 + 1) // 3))     # the painted band
+            else:
+                col = step(ALU, k)
+            t.put(x, y, col)
+    t.put(14, 15, SIGN_K)                            # a stencilled mark on the band
+    t.put(15, 16, SIGN_K)
+    t.put(16, 15, SIGN_K)
+    for y in range(14, 18):                          # the valve cover on the near end
+        t.put(24, y, step(PLATE, (0, 1, 2, 4)[y - 14]))
+        t.put(25, y, step(PLATE, (1, 2, 3, 4)[y - 14]))
+    t.put(25, 15, BRASS[0])
+    t.put(x0 + 1, y0 - 1, ALU[2])                    # lifting lugs along the top
+    t.put(x1 - 3, y0 - 1, ALU[2])
+    t.outline()
+    return t.im
+
+
+EU_PELLETS = ((10, 16), (13, 16), (16, 16), (19, 16), (11, 18), (14, 18), (17, 18), (20, 18), (10, 20), (13, 20),
+              (16, 20), (19, 20), (14, 14), (17, 14))
+
+
+def enriched_uranium():
+    t = Tile()
+    # a shallow steel tray seen from above and in front
+    for x in range(9, 23):
+        t.put(x, 15, STEEL[1] if x < 19 else STEEL[2])           # the far rim
+        t.put(x, 22, STEEL[0] if x < 19 else STEEL[1])           # the near rim, then the wall under it
+        t.put(x, 23, STEEL[3])
+        t.put(x, 24, STEEL[5])
+    for y in range(15, 25):
+        t.put(8, y, STEEL[1] if y < 23 else STEEL[3])
+        t.put(23, y, STEEL[4] if y < 23 else STEEL[6])
+    t.rect(9, 16, 22, 21, (24, 21, 21))
+    for x in range(9, 23):
+        t.put(x, 16, (40, 38, 40))                   # the rim's shadow inside
+    for i, (x, y) in enumerate(EU_PELLETS):          # pellets standing on end: a round top over a short side
+        t.put(x, y, PELLET[0])
+        t.put(x + 1, y, PELLET[1])
+        t.put(x, y + 1, PELLET[2])
+        t.put(x + 1, y + 1, PELLET[3])
+    for x, y in ((12, 14), (19, 14)):                # two lying on their sides on the heap
+        t.put(x, y, PELLET[1])
+        t.put(x + 1, y, PELLET[0] if x == 12 else PELLET[2])
+        t.put(x, y + 1, PELLET[3])
+        t.put(x + 1, y + 1, PELLET[2])
+    t.put(15, 13, PELLET[0])
+    t.put(16, 13, PELLET[2])
+    t.put(13, 22, STEEL[0])
+    t.outline()
+    return t.im
+
+
+LA_GRIDS = (9, 15, 21)                               # left column of each spacer grid
+
+
+def lwr_assembly(spent=False):
+    t = Tile()
+    ramp = SPENT if spent else ZIRC
+    steel = SPENT if spent else STEEL
+    x0, x1, y0, y1 = 6, 25, 13, 19
+    for y in range(y0, y1 + 1):                      # the rods: thin bright tubes, dark between them
+        s = (1, 5, 0, 5, 2, 6, 3)[y - y0]
+        for x in range(x0, x1 + 1):
+            col = step(ramp, s)
+            t.put(x, y, stain(col, x, y, 261) if spent else col)
+    for gx in LA_GRIDS:                              # spacer grids: straps round the bundle
+        for y in range(y0 - 1, y1 + 2):
+            s = roll((y - y0 + 1.5) / 9.0)
+            col_a, col_b = step(ramp, min(6, s + 1)), step(ramp, min(6, s + 3))
+            if spent:
+                col_a, col_b = stain(col_a, gx, y, 262), stain(col_b, gx + 1, y, 262)
+            t.put(gx, y, col_a)
+            t.put(gx + 1, y, col_b)
+    for y in range(y0 - 1, y1 + 2):                  # the bottom nozzle on its feet, the top nozzle and its handle
+        s = roll((y - y0 + 1.5) / 9.0)
+        foot = y in (y0 - 1, y0, y1, y1 + 1)
+        if foot:
+            t.put(x0 - 4, y, step(steel, s + 2))
+        t.put(x0 - 3, y, step(steel, s + 1))
+        t.put(x0 - 2, y, step(steel, s))
+        t.put(x0 - 1, y, step(steel, s + 2))
+        t.put(x1 + 1, y, step(steel, s))
+        t.put(x1 + 2, y, step(steel, s + 1))
+        t.put(x1 + 3, y, step(steel, s + 3))
+        if y in (y0 - 1, y1 + 1) or y == y0 + 3:
+            t.put(x1 + 4, y, step(steel, s + 2))     # hold-down springs and the grapple post
+    t.put(x1 + 5, y0 + 3, step(steel, 2))
+    edge = t.outline()
+    if spent:
+        decay_halo(t, edge)
+    return t.im
+
+
 # ------------------------------------------------------------------- sheet --
 
 def all_states():
@@ -1845,6 +2487,20 @@ def all_states():
         ('candu_bundle', [candu_bundle()], 0),
         ('candu_bundle_spent', [candu_bundle(True)], 0),
         ('heavy_water', [heavy_water()], 0),
+        ('lwr_reactor', [lwr_reactor()], 0),
+        ('lwr_reactor_on', [lwr_reactor('on', f) for f in range(FRAMES)], DELAY),
+        ('lwr_reactor_melted', [lwr_reactor('melted')], 0),
+        ('lwr_reactor_entombed', [lwr_entombed()], 0),
+        ('steam_generator', [steam_generator()], 0),
+        ('steam_generator_on', [steam_generator(True, f) for f in range(FRAMES)], DELAY),
+        ('conversion_plant', [conversion_plant()], 0),
+        ('conversion_plant_on', [conversion_plant(True, f) for f in range(FRAMES)], PLANT_DELAY),
+        ('centrifuge_cascade', [centrifuge_cascade()], 0),
+        ('centrifuge_cascade_on', [centrifuge_cascade(True, f) for f in range(FRAMES)], SPIN_DELAY),
+        ('uf6_cylinder', [uf6_cylinder()], 0),
+        ('enriched_uranium', [enriched_uranium()], 0),
+        ('lwr_assembly', [lwr_assembly()], 0),
+        ('lwr_assembly_spent', [lwr_assembly(True)], 0),
     ]
 
 
