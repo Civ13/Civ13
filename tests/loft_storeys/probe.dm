@@ -101,7 +101,23 @@ var/loft_storeys_probe_checks = 0
 	loft_storeys_probe_assert(istype(tread) && tread.loc == ann.loc && tread.walker == ann, "shadow_overhead_made")
 	loft_storeys_probe_assert(tread.invisibility <= bob.see_invisible, "shadow_seen_from_the_room_below")
 	loft_storeys_probe_assert(!tread.mouse_opacity && !tread.should_save && !tread.density, "shadow_unclickable_unsaved")
-	loft_storeys_probe_assert(!findtext(tread.name, "Ann") && !findtext(tread.desc, "Ann") && !tread.overlays.len && !tread.vis_contents.len, "shadow_names_nobody")
+	loft_storeys_probe_assert(tread.name == "someone overhead" && !findtext(tread.desc, "Ann") && !tread.vis_contents.len && !length(tread.verbs), "figure_names_nobody")
+	loft_storeys_probe_assert(tread.alpha > 0 && tread.alpha < 128 && tread.color && (tread.appearance_flags & KEEP_TOGETHER), "figure_see_through_as_one_picture")
+	loft_storeys_probe_assert(tread.icon == ann.icon && tread.icon_state == ann.icon_state && tread.dir == ann.dir && tread.overlays.len == ann.overlays.len, "figure_looks_like_the_walker")
+	loft_storeys_probe_assert(!tread.maptext && !tread.opacity && tread.plane == initial(tread.plane), "figure_is_only_a_picture")
+	loft_storeys_probe_assert(!tread.refresh(), "figure_not_redrawn_when_nothing_changed")
+	// Clothes and held things keep their own layers: drawn with the body while up.
+	loft_storeys_probe_assert((ann.appearance_flags & KEEP_TOGETHER) && ann.loft_kept_together, "walker_drawn_with_their_clothes")
+	ann.appearance_flags &= ~KEEP_TOGETHER
+	ann.loft_check()
+	loft_storeys_probe_assert(ann.appearance_flags & KEEP_TOGETHER, "drawn_together_put_right")
+	loft_storeys_probe_assert(ann.persistence_runtime_var("loft_kept_together"), "drawing_state_not_saved")
+	// Turning on the spot shows on the figure at the next tick; nothing else of it changes.
+	ann.dir = (ann.dir == WEST) ? EAST : WEST
+	ann.loft_check()
+	loft_storeys_probe_assert(tread.dir == ann.dir, "figure_turns_with_the_walker")
+	loft_storeys_probe_assert(tread.name == "someone overhead" && !tread.mouse_opacity && tread.layer < L.layer && tread.alpha < 128, "figure_stays_a_figure_when_redrawn")
+	loft_storeys_probe_assert(tread.invisibility <= bob.see_invisible && ann.invisibility > bob.see_invisible, "figure_seen_walker_hidden")
 	loft_storeys_probe_assert(tread.layer > bob.layer && tread.layer < L.layer && tread.layer < 10.1, "shadow_over_the_room_under_the_boards_and_roof")
 	loft_storeys_probe_assert(istype(ann.loft_label) && !ann.loft_label.mouse_opacity && !ann.loft_label.should_save && findtext(ann.loft_label.maptext, "On the loft"), "loft_label_made")
 	loft_storeys_probe_assert(ann.persistence_runtime_var("loft_tread") && ann.persistence_runtime_var("loft_label"), "cues_not_saved_with_the_person")
@@ -115,7 +131,7 @@ var/loft_storeys_probe_checks = 0
 
 	// Walking the loft: across, into the wall, off the edge.
 	loft_storeys_probe_assert(ann.loft_step(EAST) && ann.loc == locate(11, 11, 1) && ann.loft_floor == loft_at(ann.loc), "walk_across")
-	loft_storeys_probe_assert(ann.loft_tread == tread && tread.loc == ann.loc, "shadow_follows_the_walker")
+	loft_storeys_probe_assert(ann.loft_tread == tread && tread.loc == ann.loc && tread.dir == EAST, "shadow_follows_the_walker")
 	loft_storeys_probe_assert(ann.loft_step(NORTH) && ann.loc == locate(11, 12, 1), "walk_north")
 	loft_storeys_probe_assert(tread.loc == locate(11, 12, 1), "shadow_follows_again")
 	loft_storeys_probe_assert(!ann.loft_step(EAST) && ann.loc == locate(11, 12, 1), "wall_blocks")
@@ -144,12 +160,23 @@ var/loft_storeys_probe_checks = 0
 	loft_storeys_probe_assert(P.invisibility > bob.see_invisible && loft_reach_blocked(bob, P) && !loft_reach_blocked(ann, P), "loft_item_only_upstairs")
 	ann.put_in_active_hand(P)
 	loft_storeys_probe_assert(!P.loft_item && !P.invisibility, "picked_up_normal_again")
-	ann.drop_from_inventory(P)
+	// Something taken in hand up there is drawn on the figure too.
+	ann.update_inv_r_hand(0)
+	ann.update_inv_l_hand(0)
+	ann.update_icons()
+	ann.loft_check()
+	loft_storeys_probe_assert(ann.overlays.len && tread.overlays.len == ann.overlays.len && tread.name == "someone overhead", "figure_shows_what_they_hold")
+	var/held_up_there = 0
+	for (var/image/held in ann.overlays_standing)
+		if (held.layer >= L.layer)
+			held_up_there++
+	loft_storeys_probe_assert(held_up_there, "held_thing_drawn_at_the_loft_layer")
 
 	// Down the stairs from the top step.
 	loft_storeys_probe_assert(cy.loft_step(SOUTH) && cy.loc == locate(10, 10, 1) && !cy.loft_floor, "down_the_stairs")
 	loft_storeys_probe_assert(cy.invisibility == initial(cy.invisibility) && cy.layer < L.layer, "back_on_the_ground")
 	loft_storeys_probe_assert(!cy.loft_tread && !cy.loft_label && QDELETED(cy_tread), "cues_gone_down_the_stairs")
+	loft_storeys_probe_assert(!(cy.appearance_flags & KEEP_TOGETHER) && !cy.loft_kept_together, "drawn_as_before_on_the_ground")
 	cy.update_sight()
 	loft_storeys_probe_assert(cy.see_invisible < L.invisibility, "loft_hidden_again")
 
@@ -158,6 +185,9 @@ var/loft_storeys_probe_checks = 0
 	ann.loft_check()
 	loft_storeys_probe_assert(!ann.loft_floor && ann.loc == locate(10, 12, 1) && !ann.invisibility, "falls_when_the_floor_goes")
 	loft_storeys_probe_assert(!ann.loft_tread && !ann.loft_label && QDELETED(tread), "cues_gone_when_the_floor_goes")
+	loft_storeys_probe_assert(!(ann.appearance_flags & KEEP_TOGETHER), "drawn_as_before_after_the_fall")
+	for (var/image/worn in ann.overlays_standing)
+		loft_storeys_probe_assert(worn.layer < 9, "nothing_left_drawn_at_the_loft_layer")
 	var/shadows_left = 0
 	for (var/obj/effect/loft_tread/stray in world)
 		if (!QDELETED(stray))
@@ -170,7 +200,7 @@ var/loft_storeys_probe_checks = 0
 	di.forceMove(locate(20, 20, 1))
 	di.loft_check()
 	loft_storeys_probe_assert(!di.loft_floor && !di.invisibility, "moved_off_quietly")
-	loft_storeys_probe_assert(!di.loft_tread && !di.loft_label, "cues_gone_when_moved_off")
+	loft_storeys_probe_assert(!di.loft_tread && !di.loft_label && !(di.appearance_flags & KEEP_TOGETHER), "cues_gone_when_moved_off")
 
 	// A person deleted while up there takes their shadow with them.
 	di.forceMove(locate(10, 10, 1))
