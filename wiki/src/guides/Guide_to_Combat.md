@@ -123,6 +123,8 @@ Use **Stamina** in the IC tab to choose how hard you work at four activities. Ea
 - **Balanced** is the usual pace and cost.
 - **Push** spends more stamina for a faster or stronger action. When your stamina runs short, Push borrows from a small **reserve** shared by all four activities. While you have borrowed from it, a notch appears below your stamina bar. The reserve refills only once your normal stamina is full.
 
+To get your breath back sooner, sit down. Stamina recovers half again as fast while you sit in a chair, on a bench or sofa, or in a passenger seat, and twice as fast on a padded seat such as a comfy chair or sofa. Driver's seats, gunner's seats and rowing benches are work, not rest.
+
 ## Firing a gun
 
 - **Fire:** Hold the gun in your active hand on Harm intent and click a target.
