@@ -121,6 +121,9 @@
 	var/polar = polar_build_refusal(T, new_type) // antarctic_polar_station.dm
 	if (polar)
 		return polar
+	var/below = below_deck_build_refusal(T, new_type) // naval/below_deck.dm
+	if (below)
+		return below
 	if (cover_type_is_floor(new_type))
 		var/obj/covers/floor = tile_floor_cover(T)
 		if (floor && !tile_subfloor_for(T, new_type))

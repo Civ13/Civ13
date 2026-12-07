@@ -87,6 +87,17 @@
 	not_disassemblable = TRUE
 	// A wall up on the loft: nobody up there walks through it.
 	var/blocks = FALSE
+	// What this storey says, so a subtype (a ship's below-deck cabin,
+	// naval/below_deck.dm) reads as its own kind of storey.
+	var/label_text = "On the loft - take the stairs to go down"
+	var/climb_text = "You go up to the loft."
+	var/leave_text = "You go down the stairs."
+	var/edge_text = "The loft ends here. Take the stairs down."
+	var/reach_out_text = "You can't reach down there from the loft."
+	var/reach_in_text = "You can't reach up there."
+	var/step_volume = 30
+	// Whether the room below sees a figure of each person up here.
+	var/shows_walkers = TRUE
 	// The see-through picture of this piece that the room below sees.
 	var/tmp/obj/effect/loft_ghost/ghost = null
 
@@ -111,6 +122,11 @@
 		if (!QDELETED(old))
 			qdel(old)
 	return ..()
+
+// Once per Life tick for each person on this storey, after the loft checks.
+/// Hook for a storey that does more each tick (light, water). Default: nothing.
+/obj/structure/loft/proc/storey_tick(mob/living/human/H)
+	return
 
 // Call again after changing how the piece looks (icon, facing, overlays).
 /// Makes or redraws the see-through picture of this piece for the room below.
@@ -406,6 +422,10 @@ var/global/list/loft_treads = null
 	should_save = FALSE
 	maptext = "<span style='font-family:Verdana;font-size:8pt;text-align:center;vertical-align:bottom;color:#f2e6c8;-dm-text-outline:1px #1b140c'>On the loft - take the stairs to go down</span>"
 
+/// Sets the words of this label.
+/obj/screen/loft_label/proc/set_text(words)
+	maptext = "<span style='font-family:Verdana;font-size:8pt;text-align:center;vertical-align:bottom;color:#f2e6c8;-dm-text-outline:1px #1b140c'>[words]</span>"
+
 /obj/structure/loft_stairs
 	name = "loft stairs"
 	desc = "A flight of stairs up to the loft. Walk onto them the way they climb."
@@ -417,6 +437,11 @@ var/global/list/loft_treads = null
 	layer = 2.4
 	not_movable = TRUE
 	not_disassemblable = TRUE
+	var/no_floor_text = "They lead up to nothing: there is no loft floor at the top."
+
+/// Returns why H cannot take these stairs now beyond the usual checks, or null.
+/obj/structure/loft_stairs/proc/climb_refusal(mob/living/human/H)
+	return null
 
 /// Returns the turf at the top of these stairs, where the loft begins.
 /obj/structure/loft_stairs/proc/top_turf()
@@ -425,7 +450,7 @@ var/global/list/loft_treads = null
 /obj/structure/loft_stairs/examine(mob/user)
 	. = ..()
 	if (!loft_walkable(top_turf()))
-		to_chat(user, SPAN_NOTICE("They lead up to nothing: there is no loft floor at the top."))
+		to_chat(user, SPAN_NOTICE(no_floor_text))
 
 // Clicking the stairs you stand on or beside climbs them.
 /obj/structure/loft_stairs/attack_hand(mob/user)
@@ -524,9 +549,10 @@ var/global/list/loft_treads = null
 	if (!loft_reach_blocked(user, A))
 		return FALSE
 	if (user.loft_floor)
-		to_chat(user, SPAN_WARNING("You can't reach down there from the loft."))
+		to_chat(user, SPAN_WARNING(user.loft_floor.reach_out_text))
 	else
-		to_chat(user, SPAN_WARNING("You can't reach up there."))
+		var/obj/structure/loft/L = loft_at(get_turf(A))
+		to_chat(user, SPAN_WARNING(L ? L.reach_in_text : "You can't reach up there."))
 	return TRUE
 
 // Glides this person from where they stand to dest over time deciseconds,
@@ -586,12 +612,20 @@ var/global/list/loft_treads = null
 // For the room below, a figure overhead; for this person, a label on screen.
 /// Shows the signs that this human is up on a loft, making them if needed.
 /mob/living/human/proc/loft_cues_show()
-	if (!loft_tread || QDELETED(loft_tread))
+	if (loft_floor && !loft_floor.shows_walkers)
+		if (loft_tread)
+			var/obj/effect/loft_tread/old = loft_tread
+			loft_tread = null
+			if (!QDELETED(old))
+				qdel(old)
+	else if (!loft_tread || QDELETED(loft_tread))
 		loft_tread = new(get_turf(src))
 		loft_tread.attach(src)
 		GLOB.destroyed_event && GLOB.destroyed_event.register(src, loft_tread, /obj/effect/loft_tread/proc/walker_gone)
 	if (!loft_label)
 		loft_label = new
+	if (loft_floor)
+		loft_label.set_text(loft_floor.label_text)
 	if (client)
 		client.screen |= loft_label
 
@@ -629,7 +663,7 @@ var/global/list/loft_treads = null
 		return "Stand on the stairs to climb them."
 	if (!loft_walkable(S.top_turf(), src))
 		return loft_at(S.top_turf()) ? "Something blocks the top of the stairs." : "The stairs lead up to nothing."
-	return null
+	return S.climb_refusal(src)
 
 /// Climbs this human up stairs S onto the loft. Returns TRUE on success.
 /mob/living/human/proc/loft_climb(obj/structure/loft_stairs/S)
@@ -653,7 +687,7 @@ var/global/list/loft_treads = null
 	addtimer(CALLBACK(src, PROC_REF(loft_hide_from_below)), LOFT_STAIRS_GLIDE)
 	loft_glide_to(get_turf(L), max(LOFT_STAIRS_GLIDE, movement_delay()))
 	loft_refresh_sight()
-	to_chat(src, SPAN_NOTICE("You go up to the loft."))
+	to_chat(src, SPAN_NOTICE(L.climb_text))
 	return TRUE
 
 /// Hides this human from the room below once they are up on the loft.
@@ -667,6 +701,7 @@ var/global/list/loft_treads = null
 /mob/living/human/proc/loft_leave(turf/dest, how = "stairs")
 	if (!loft_floor)
 		return
+	var/obj/structure/loft/was_on = loft_floor
 	loft_floor = null
 	loft_moved_at = world.time
 	layer = isnull(loft_old_layer) ? initial(layer) : loft_old_layer
@@ -682,7 +717,7 @@ var/global/list/loft_treads = null
 		adjustBruteLoss(rand(3, 8))
 		Weaken(2)
 	else if (how == "stairs")
-		to_chat(src, SPAN_NOTICE("You go down the stairs."))
+		to_chat(src, SPAN_NOTICE(was_on.leave_text))
 
 // Loft boards are plain flooring: no snow, hills or terrain from the room below.
 /// Returns the time one loft step takes, paced by walk, run or stealth as on the ground.
@@ -716,11 +751,12 @@ var/global/list/loft_treads = null
 		loft_floor = L
 		loft_glide_to(dest, max(1, loft_step_delay()))
 		// Heard in the room below as well as up here.
-		playsound(dest, "woodfootsteps", 30, TRUE)
+		playsound(dest, "woodfootsteps", L.step_volume, TRUE)
 		return TRUE
 	if (world.time >= loft_warned_at + 20)
 		loft_warned_at = world.time
-		to_chat(src, SPAN_WARNING(loft_at(dest) ? "Something blocks the way." : "The loft ends here. Take the stairs down."))
+		var/obj/structure/loft/on = loft_floor
+		to_chat(src, SPAN_WARNING(loft_at(dest) ? "Something blocks the way." : on.edge_text))
 	return FALSE
 
 // Once per Life tick while on a loft.
@@ -749,14 +785,17 @@ var/global/list/loft_treads = null
 	if (see_invisible < LOFT_INVISIBILITY)
 		update_sight()
 	// A lost figure or a client that came back gets its signs again.
-	if (!loft_tread || QDELETED(loft_tread) || !loft_label || (client && !(loft_label in client.screen)))
+	var/wants_tread = loft_floor.shows_walkers
+	if ((wants_tread ? (!loft_tread || QDELETED(loft_tread)) : !!loft_tread) || !loft_label || (client && !(loft_label in client.screen)))
 		loft_cues_show()
 	// Clothes, facing or posture changed since the last step, or it strayed.
-	if (loft_tread.loc != loc)
-		loft_tread.follow(loc)
-	else
-		loft_tread.refresh()
-		loft_tread.sight_update()
+	if (loft_tread)
+		if (loft_tread.loc != loc)
+			loft_tread.follow(loc)
+		else
+			loft_tread.refresh()
+			loft_tread.sight_update()
+	loft_floor.storey_tick(src)
 
 // Walking onto loft stairs the way they climb takes you up, just after the
 // step that brought you there finishes. Called from turf/Entered.
@@ -807,6 +846,12 @@ var/global/list/loft_treads = null
 	rest.loft_item = TRUE
 	rest.invisibility = LOFT_INVISIBILITY
 	rest.layer = LOFT_ITEM_LAYER
+
+/// Puts this item up on the storey of the loft piece on its tile, as if put down there.
+/obj/item/proc/loft_item_put_up()
+	loft_item = TRUE
+	invisibility = LOFT_INVISIBILITY
+	layer = LOFT_ITEM_LAYER
 
 /// Clears the loft state of this item when it is picked up.
 /obj/item/proc/loft_item_lift()
