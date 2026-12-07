@@ -138,6 +138,11 @@ var/naval_runtime_error = FALSE
 	V.viewer = H
 	V.pod = P
 	naval_check(!V.usable(), "a view with nobody at a window is not usable")
+	var/list/kept = V.reading()
+	var/obj/structure/probe_rock/late = new(locate(20, 26, alpha))
+	naval_check(length(kept["targets"]) == 4 && length(V.reading()["targets"]) == 4 && length(V.reading(TRUE)["targets"]) == 3, "the view looks for sites again only with each picture of the scope")
+	qdel(late)
+	V.reading(TRUE)
 	naval_check(isnull(V.pod_order(H, "push", "e")) && P.under_way() && P.orbit_body_drift.vel_x == 8, "a push from the window is one key press of thrust")
 	naval_check(isnull(V.pod_order(H, "nudge", "w")) && P.orbit_body_drift.vel_x == 6, "a fine push is a quarter of it")
 	naval_check(isnull(V.pod_order(H, "brake", null)) && P.orbit_body_drift.speed() == 0, "the brake stops it")

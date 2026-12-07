@@ -10787,7 +10787,7 @@
 "/obj/structure/orbit_pod:dock_core": ["", "Returns the module core the pod is lined up with for docking, or null."],
 "/obj/structure/orbit_pod:dock_refusal": ["mob/user", "Returns a text reason user cannot dock the pod now, or null."],
 "/obj/structure/orbit_pod:docking_lamps": ["mob/user", "Returns the docking lamps of the pod for user as a list of list(label, lit, fault)."],
-"/obj/structure/orbit_pod:docking_reading": ["mob/user, site_id = null", "Returns the docking reading of the pod for user, against the site with site_id."],
+"/obj/structure/orbit_pod:docking_reading": ["mob/user, site_id = null, list/known = null", "Returns the docking reading of the pod for user, against the site with site_id."],
 "/obj/structure/orbit_pod:docking_sites": ["", "Returns the free docking sites within range of the pod, nearest first."],
 "/obj/structure/orbit_pod:face": ["heading, mob/user", "Turns the pod to face heading. Returns null or a reason."],
 "/obj/structure/orbit_pod:hard_dock": ["mob/user", "Unfolds the pod into a habitat module at its position. Returns the module, or null on failure."],

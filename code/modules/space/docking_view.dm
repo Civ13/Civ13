@@ -30,7 +30,7 @@
 #define DOCKING_VIEW_RADIUS 16     // tiles the scope sees each way
 #define DOCKING_VIEW_RANGE 40      // tiles a site or port may be away and still be listed
 #define DOCKING_VIEW_SITES 8       // sites or ports listed at most
-#define DOCKING_VIEW_ORDER_GAP 2   // deciseconds between orders from one window
+#define DOCKING_VIEW_ORDER_GAP 3   // deciseconds between orders from one window: a held key fires as often as a rider's
 #define DOCKING_VIEW_PX 32         // pixels to the metre
 
 // mob -> /datum/docking_view. A proc with a static list, not a global: the
@@ -172,8 +172,9 @@
 
 // What the view shows of a pod: every figure in metres, metres a second and
 // degrees. site_id picks the site read against (the nearest by default).
+// known is a list of sites found a moment ago, to save looking again.
 /// Returns the docking reading of the pod for user, against the site with site_id.
-/obj/structure/orbit_pod/proc/docking_reading(mob/user, site_id = null)
+/obj/structure/orbit_pod/proc/docking_reading(mob/user, site_id = null, list/known = null)
 	var/datum/vehicle_offset/drift/D = orbit_body_drift
 	var/list/at = docking_view_px(src)
 	var/vx = D ? D.vel_x : 0
@@ -197,7 +198,7 @@
 	reading["at"] = list(x, y)
 	var/list/sites = list()
 	var/list/chosen = null
-	for (var/list/S in docking_sites())
+	for (var/list/S in (known || docking_sites()))
 		var/turf/T = S[3]
 		var/list/sol = docking_view_solution(at[1], at[2], vx, vy, T.x * DOCKING_VIEW_PX, T.y * DOCKING_VIEW_PX)
 		var/list/row = list("id" = S[1], "name" = S[2], "side" = S[4], "dx" = round(sol[1] / DOCKING_VIEW_PX, 0.01), "dy" = round(sol[2] / DOCKING_VIEW_PX, 0.01),
@@ -385,6 +386,8 @@
 	var/site_id = null
 	var/hatch_id = null
 	var/timer = null
+	// The pod's sites as last looked for: found again with each picture of the scope.
+	var/list/sites = null
 	var/readings = 0
 	var/last_order = -100
 
@@ -396,6 +399,7 @@
 	if (viewer && open[viewer] == src)
 		open -= viewer
 	viewer = null
+	sites = null
 	pod = null
 	helm = null
 	anchor = null
@@ -421,7 +425,9 @@
 
 /// Returns what the window shows now, with the scope's picture when scan is set.
 /datum/docking_view/proc/reading(scan = FALSE)
-	var/list/reading = pod ? pod.docking_reading(viewer, site_id) : helm.docking_reading(viewer, hatch_id, site_id)
+	if (pod && (scan || !sites))
+		sites = pod.docking_sites()
+	var/list/reading = pod ? pod.docking_reading(viewer, site_id, sites) : helm.docking_reading(viewer, hatch_id, site_id)
 	if (scan)
 		var/turf/centre = get_turf(craft())
 		var/datum/craft/ship = helm ? helm.helm_craft() : null
