@@ -1,4 +1,5 @@
-// A crop must still be flowering when a pollination action finishes.
+// Pollination waits must keep both the flowering crop and the original pollen.
+// Run: python3 tests/ecology_spawning/run_linux.py . tests/crop_genetics/pollination_wait_probe.dm
 /world
 	hub = ""
 	hub_password = ""
@@ -86,3 +87,21 @@ var/pollination_wait_probe_runtime_error = FALSE
 	recipient.stage = 3
 	recipient.pollen = null
 	pollination_wait_probe_check(B.brush(recipient, H) && length(recipient.pollen) && !B.pollen, "the same pollen can still be applied to a crop that stays in flower")
+
+	// The same brush can be cleaned and loaded without changing the held item.
+	donor.stage = 3
+	recipient.pollen = null
+	var/obj/structure/farming/plant/wheat/pollination_probe/wheat = new(locate(2, 3, 1))
+	wheat.stage = 3
+	wheat.strain_name = "Wheat donor"
+	pollination_wait_probe_check(B.brush(donor, H) && B.pollen[1] == "potato", "the grower reloads the brush with potato pollen")
+	var/list/refill = list(null)
+	spawn(5)
+		B.attack_self(H)
+		pollination_wait_probe_check(!H.may_do_after && B.brush(wheat, H) && B.pollen[1] == "wheat", "the grower cleans and refills the same brush while the action is pending")
+		refill[1] = B.pollen
+	completed = B.brush(recipient, H)
+	pollination_wait_probe_check(!completed && !recipient.pollen && refill[1] && B.pollen == refill[1], "an older potato action cannot deposit or consume the new wheat pollen")
+
+/obj/structure/farming/plant/wheat/pollination_probe/New()
+	return
