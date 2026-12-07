@@ -327,12 +327,18 @@ var/global/list/find_not_animals = list(
 			if (!picked || !(picked in names))
 				return FALSE
 			node_id = names[picked]
+	if (!(carrier in list(l_hand, r_hand)) || !held_writing_pen())
+		to_chat(src, SPAN_WARNING("Keep the page or book and a pen or pencil in your hands to record the find."))
+		return FALSE
 	visible_message(SPAN_NOTICE("[src] starts observing [thing_name] and writing."), SPAN_NOTICE("You start making a record of [thing_name]."))
 	// Animals wander, so the record does not break when they step away.
 	if (!do_reading(src, FIND_TIME, ismob(thing) ? null : thing))
 		to_chat(src, SPAN_WARNING("You stop before your record is done."))
 		return FALSE
 	if (!(carrier in list(l_hand, r_hand)))
+		return FALSE
+	if (!held_writing_pen())
+		to_chat(src, SPAN_WARNING("You need a pen or pencil in your other hand to finish the record."))
 		return FALSE
 	if (thing ? (QDELETED(thing) || get_dist(src, thing) > FIND_RANGE + 2 || !find_discipline(thing)) : !find_place_still_here(src, kind))
 		to_chat(src, SPAN_WARNING("You lost sight of what you were recording."))
