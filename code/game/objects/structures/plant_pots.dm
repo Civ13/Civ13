@@ -365,23 +365,27 @@
 				to_chat(user, "<span class = 'warning'>You need to remove the current plant first with the trowel before you [plantverb] this.</span>")
 				return
 
+			var/turf/site = get_turf(src)
 			to_chat(user, "You start [plantverb] the [WS.name]...")
 			if (do_after(user, 15, src))
-				to_chat(user, "You finish [plantverb] the [WS.name]...")
-				var/obj/structure/plant_pot/medium_planter/clay/yellow/filled/S = new /obj/structure/plant_pot/medium_planter/clay/yellow/filled(loc)
-				if (WS.plant == "coconut")
-					var/choice = WWinput(user, "What type of plant?","Choose a plant type","Normal",list("Decorative Coconut Tree", "Wavy Coconut Tree"))						
-					if (choice == "Decorative Coconut Tree")
-						S.icon_state = "[planttype]coconut"
-					if (choice == "Wavy Coconut Tree")
-						S.icon_state = "[planttype]coconut2"
-				else
-					S.icon_state = "[planttype][WS.plant]"
-				S.desc = "A planter with a purely decorative [WS.plant] plant."
-				S.filled_type = WS.type
-				WS.amount -= 1
-				if (WS.amount <= 0)
-					qdel(WS)
+				var/plant = WS.plant
+				var/seed_type = WS.type
+				var/design
+				if (plant == "coconut")
+					design = WWinput(user, "What type of plant?", "Choose a plant type", null, list("Decorative Coconut Tree", "Wavy Coconut Tree", "Cancel"))
+					if (design != "Decorative Coconut Tree" && design != "Wavy Coconut Tree")
+						return
+				// The style picker can outlive the empty planter or the seed in hand.
+				if (QDELETED(src) || filled_type || filled || !site || loc != site || !Adjacent(user) || QDELETED(WS) || WS.loc != user || user.get_active_hand() != WS)
+					return
+				var/seed_name = WS.name
+				if (!WS.use(1))
+					return
+				var/obj/structure/plant_pot/medium_planter/clay/yellow/filled/S = new(site)
+				S.icon_state = "[planttype][plant][design == "Wavy Coconut Tree" ? "2" : ""]"
+				S.desc = "A planter with a purely decorative [plant] plant."
+				S.filled_type = seed_type
+				to_chat(user, "You finish [plantverb] the [seed_name]...")
 				qdel(src)
 				return
 
