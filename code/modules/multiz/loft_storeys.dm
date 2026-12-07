@@ -315,6 +315,7 @@
 	loc = dest
 	// Coming out to the edge with a glide: keep it hidden until it gets there.
 	if (time && (dx || dy) && !was_at_edge && loft_near_open_edge(dest))
+		at_edge = TRUE
 		addtimer(CALLBACK(src, PROC_REF(sight_update)), time)
 	else
 		sight_update()
