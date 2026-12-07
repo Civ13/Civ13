@@ -45,7 +45,7 @@ display of M shows. It returns null when the window opened, or a refusal.
 
 ## Vehicles that offer displays
 
-- Locomotives: DRIVE and LINE, see [Trains](trains.md#cab-displays).
+- Locomotives: DRIVE, LINE and STOP, see [Trains](trains.md#cab-displays).
 
 ## Tests
 

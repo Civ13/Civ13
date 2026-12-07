@@ -1220,7 +1220,7 @@ pages. Units worked in multiple read the engine that sets the pace.
   `work_control()`, so the menu's station rules and refusals hold. With the
   window focused: W or up and S or down work the regulator, space the brake,
   R the reverser, H the whistle or horn, L the headlamp, B the bell and X the
-  sand; 1 and 2 turn the pages.
+  sand; 1 to 3 turn the pages.
 - **LINE.** The track ahead the way the reverser is set, traced over the
   rails themselves for 20, 40 or 80 tiles (`mfd_line()`), turned so the train
   runs up the screen: bends, every switch on the way (facing ones with how
@@ -1231,6 +1231,17 @@ pages. Units worked in multiple read the engine that sets the pace.
   now (`mfd_stop_tiles()`: the drive loop's own `stopping_decel()` with the
   brake counted, on level track), red when that is past a signal at danger,
   another train or the end of the line.
+- **STOP.** The last tiles, the way the pod docking view does them
+  (`mfd_stop()`): up to standing cars of another train, a station board or
+  the end of the track (`mfd_stop_targets()`, nearest first; nothing past the
+  standing cars is offered). It reads the tiles left, closing speed, time to
+  go, where the brake would stop the train, and a lamp for each thing the stop
+  asks for, with the fault of the first dark one under them: SLOW (under the
+  buffer-up pace, or the faster pace automatic couplers lock at when they
+  meet) and HOLDS for cars and the end of the line; HOLDS, AT BOARD and
+  STOPPED for a board. It says whether the couplers meet automatic or are
+  done by hand, how many handbrakes hold the standing cars, and when to brake.
+  The driving keys work here as on DRIVE.
 
 ## Driving into the next land
 

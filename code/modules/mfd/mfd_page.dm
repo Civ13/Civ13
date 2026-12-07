@@ -8,7 +8,7 @@
 // from the server shows for a few seconds.
 //
 // A page is drawn by its own renderer when it has one (PAGES in the script:
-// DRIVE and LINE, the train's) and by the generic one when it has none: its
+// DRIVE, LINE and STOP, the train's) and by the generic one when it has none: its
 // reading as a table of names and values, lists flattened, so a vehicle's new
 // page shows before it gets art.
 //
@@ -21,6 +21,15 @@
 //   station boards, a train in the way, the end of the track or the map's
 //   edge, and how far the train runs if the brake goes on now. Beside it the
 //   same things listed by distance, and the range keys.
+// - STOP: the last tiles up to standing cars, a station board or the end of
+//   the track, as the docking view does it for pods. A strip of the rails with
+//   the train at its foot, the chosen stop marked across them and the run the
+//   brake would need drawn up from the train (red once it passes the mark);
+//   the tiles left in large figures, the time to run, the room in hand, a band
+//   that says BRAKE NOW, the closing speed against the limit to buffer up, a
+//   lamp for each thing the stop asks for with the fault of the first dark one
+//   under them, the places to stop at (click one to choose it) and the same
+//   control keys and keyboard as DRIVE.
 //
 // One block of data where the server puts the first reading: REF, this
 // display's ref for the links, and FIRST (mfd.dm reading()). The server calls
@@ -105,18 +114,18 @@ body{background:#15191c;color:#9fe8f0;font-family:Consolas,'Lucida Console','Cou
 .w{padding:4px 6px;margin-bottom:4px;border-left:4px solid;background:#0b1a22;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wg{display:flex;flex-wrap:wrap;margin-right:-4px}
 .wg .w{flex:0 0 auto;width:calc(50% - 4px);box-sizing:border-box;margin-right:4px}
-#ctl{display:flex;flex-wrap:wrap;margin-right:-4px}
+#ctl,#sctl{display:flex;flex-wrap:wrap;margin-right:-4px}
 button{background:#0b1d26;color:#9fe8f0;border:1px solid #2a7f8f;font-family:inherit;font-size:11px;cursor:pointer;margin:0 4px 4px 0;padding:0 5px;height:30px;white-space:nowrap;overflow:hidden;text-align:left}
 button:hover{border-color:#e6fdff;color:#e6fdff}
 button:active,button.hit{background:#9fe8f0;color:#04090c}
 button.on{background:#2a7f8f;color:#04090c}
 button.stop{border-color:#ffb53d;color:#ffc869}
 button.stop.on{background:#ffb53d;color:#04090c}
-#ctl button{flex:0 0 auto;width:calc(50% - 4px);box-sizing:border-box}
-#ctl button u{float:right;text-decoration:none;color:#4f8f9a;font-size:10px}
-#ctl button:hover u,#ctl button:active u{color:inherit}
-#watch{color:#ffc869;padding:6px 2px;line-height:16px}
-#khelp{color:#4f8f9a;font-size:10px;line-height:13px;margin-top:2px}
+#ctl button,#sctl button{flex:0 0 auto;width:calc(50% - 4px);box-sizing:border-box}
+#ctl button u,#sctl button u{float:right;text-decoration:none;color:#4f8f9a;font-size:10px}
+#ctl button:hover u,#ctl button:active u,#sctl button:hover u,#sctl button:active u{color:inherit}
+#watch,.watch{color:#ffc869;padding:6px 2px;line-height:16px}
+#khelp,#skhelp{color:#4f8f9a;font-size:10px;line-height:13px;margin-top:2px}
 #scopebox{flex:1 1 0;min-width:0;height:100%;position:relative;border:1px solid #1c4a55;background:#03070a;box-sizing:border-box}
 #scope{display:block;position:absolute;left:0;top:0}
 #l_side{flex:0 0 232px;width:232px;margin-left:8px}
@@ -135,6 +144,39 @@ button.stop.on{background:#ffb53d;color:#04090c}
 .gt .gk{flex:0 0 42%;width:42%;overflow:hidden;text-overflow:ellipsis;color:#4f8f9a;letter-spacing:1px;font-size:11px}
 .gt .gv{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#e6fdff;text-align:right}
 #none{position:absolute;left:0;right:0;top:45%;text-align:center;color:#4f8f9a;letter-spacing:3px}
+#s_left{flex:0 0 200px;width:200px}
+#s_mid{flex:1 1 0;min-width:0;margin-left:8px}
+#s_right{flex:0 0 306px;width:306px;margin-left:8px}
+#stripbox{flex:1 1 0;min-height:0;position:relative;background:#03070a}
+#strip{display:block;position:absolute;left:0;top:0}
+#s_fig{display:flex;align-items:center}
+#s_bigbox{flex:0 0 132px;width:132px;text-align:center;overflow:hidden}
+#s_big{font-size:92px;line-height:104px;height:104px;margin:-8px 0 -6px 0;color:#e6fdff;letter-spacing:-4px;white-space:nowrap;overflow:hidden}
+#s_unit{font-size:10px;letter-spacing:1px;color:#4f8f9a;white-space:nowrap;padding-bottom:2px}
+#s_side{flex:1 1 0;min-width:0;margin-left:10px;border-left:1px solid #0e2a33;padding-left:10px}
+#s_side .c{padding:9px 0}
+#s_alert{flex:0 0 52px;height:52px;box-sizing:border-box;border:1px solid #1c4a55;margin-bottom:6px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;white-space:nowrap;overflow:hidden;color:#4f8f9a;background:#07121a;letter-spacing:1px}
+#s_alert b{font-size:21px;letter-spacing:2px}
+#s_big.none{font-size:48px;letter-spacing:0;color:#4f8f9a}
+#s_alert.red{background:#ff5d4a;border-color:#ff5d4a;color:#04090c}
+#s_alert.amber{border-color:#ffb53d;color:#ffc869}
+#s_alert.green{border-color:#7be495;color:#7be495}
+.sx{position:relative;height:13px;margin-top:-7px;font-size:10px;letter-spacing:1px}
+.sx span{position:absolute;top:0;white-space:nowrap}
+#s_note{color:#4f8f9a;font-size:11px;line-height:14px;height:28px;overflow:hidden}
+.lamp.next{border-color:#ffb53d;color:#ffc869}
+#s_lamps .lamp{padding:5px 9px;font-size:12px}
+#s_fault{height:32px;line-height:16px;font-size:12px;color:#ffc869;padding:0 2px;overflow:hidden}
+#s_targets{overflow:hidden}
+.tg{display:flex;align-items:center;height:28px;box-sizing:border-box;padding:0 6px;margin-bottom:4px;border:1px solid #0e2a33;white-space:nowrap;cursor:pointer}
+.tg:hover{border-color:#9fe8f0}
+.tg.on{background:#1f1a0a;border-color:#ffb53d;color:#ffc869;cursor:default}
+.tg .tk{flex:0 0 46px;width:46px;font-size:10px;letter-spacing:1px;color:#4f8f9a}
+.tg .tn{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:1px}
+.tg .ta{flex:0 0 auto;margin-left:6px;color:#e6fdff;font-size:14px}
+.tg.more{cursor:default;border-style:dashed;color:#4f8f9a}
+button.now{border-color:#ff5d4a;color:#ff7a66}
+#sctl button u{position:relative;background:inherit;padding-left:5px}
 </style></head><body><div id='bezel'>
 <div id='top'><span id='slot'></span><span id='title'></span><span id='pname'></span></div>
 <div id='screen'><div id='view'>
@@ -160,6 +202,19 @@ button.stop.on{background:#ffb53d;color:#04090c}
 <div class='sec'><h2>RUNNING</h2><div class='in'><div class='g' id='l_run'></div></div></div>
 <div class='sec' style='flex:1 1 0;min-height:0;display:flex;flex-direction:column'><h2>AHEAD <span>tiles</span></h2><div class='in' id='items' style='flex:1 1 0;min-height:0'></div></div>
 <div class='sec' style='margin-bottom:0'><h2>RANGE <span>tiles</span></h2><div class='in'><div id='ranges'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_STOP'><div style='display:flex;height:100%'>
+<div class='col' id='s_left'><div class='sec fill' style='display:flex;flex-direction:column'><h2>APPROACH <span id='s_scale'></span></h2><div id='stripbox'><canvas id='strip' width='10' height='10'></canvas></div></div></div>
+<div class='col' id='s_mid'>
+<div class='sec'><h2>TO THE STOP <span id='s_name'></span></h2><div class='in' style='padding:8px 6px'><div id='s_fig'><div id='s_bigbox'><div id='s_big'></div><div id='s_unit'></div></div><div id='s_side'></div></div></div></div>
+<div id='s_alert'></div>
+<div class='sec'><h2>CLOSING <span id='s_kmh'></span></h2><div class='in' id='s_close'></div></div>
+<div class='sec'><h2>STOP LAMPS <span id='s_ready'></span></h2><div class='in' style='padding-bottom:3px'><div class='lamps' id='s_lamps'></div><div id='s_fault'></div><div class='g' id='s_cars'></div></div></div>
+<div class='sec fill'><h2>REVERSER, REGULATOR AND BRAKE</h2><div class='in'><div class='two'><div class='half' id='s_rev'></div><div class='half' id='s_brake' style='text-align:right'></div></div></div></div>
+</div>
+<div class='col' id='s_right'>
+<div class='sec' style='flex:1 1 0;min-height:0;display:flex;flex-direction:column'><h2>STOP AT <span>tiles</span></h2><div class='in' id='s_targets' style='flex:1 1 0;min-height:0'></div></div>
+<div class='sec' style='margin-bottom:0'><h2>CONTROLS <span id='s_st'></span></h2><div class='in'><div id='sctl'></div><div id='skhelp'></div></div></div>
 </div></div></div>
 <div class='pg' id='p_GEN'><div id='gen'></div></div>
 <div class='pg' id='p_NONE'><div id='none'>NO PAGE TO SHOW</div></div>
@@ -200,10 +255,11 @@ SAID='';e.className='';
 var d=R.d||{},t='';
 if(R.page=='DRIVE')t=d.summary||'';
 else if(R.page=='LINE')t='The track ahead the way the reverser is set, the train at the foot of the scope. The bright run from the train is where it would stop if the brake went on now.';
+else if(R.page=='STOP')t='The last tiles up to the stop chosen on the right, the train at the foot of the strip. The bright run from the train is what the brake needs if it goes on now: keep it short of the mark.';
 e.innerHTML=esc(t);
 }
 function render(){
-var id=!R.page?'NONE':PAGES[R.page]?R.page:'GEN',ids=['DRIVE','LINE','GEN','NONE'],i;
+var id=!R.page?'NONE':PAGES[R.page]?R.page:'GEN',ids=['DRIVE','LINE','STOP','GEN','NONE'],i;
 for(i=0;i<ids.length;i++)$('p_'+ids[i]).style.display=ids[i]==id?'block':'none';
 SHOWN=id;frame();
 try{if(id=='GEN')generic(R.d||{});else if(id!='NONE')PAGES[id](R.d||{});}catch(e){}
@@ -249,7 +305,7 @@ var i,j,name=text;
 for(j=0;j<SHORT.length;j++)if(SHORT[j][1].test(text))name=SHORT[j][0];
 for(i=0;i<KEYS.length;i++)if(KEYS[i][1]==name)return KEYS[i][2];return '';
 }
-function ctl(i){var cs=(R.d&&R.d.controls)||[];if(R.page=='DRIVE'&&i>=0&&i<cs.length)go('control',cs[i]);}
+function ctl(i){var cs=(R.d&&R.d.controls)||[];if((R.page=='DRIVE'||R.page=='STOP')&&i>=0&&i<cs.length)go('control',cs[i]);}
 function bar(label,share,right,marks,low){
 var p=pct(share),i,h='<div class="gr"><span class="k">'+label+'</span><span class="v'+(low!==undefined&&share<low?' bad':'')+'">'+right+'</span></div><div class="bar"><i style="width:'+p+'%;background:'+(low!==undefined&&share<low?C.red:C.fg)+'"></i>';
 for(i=0;marks&&i<marks.length;i++)h+='<b'+(marks[i][1]?' class="g2"':'')+' style="left:'+(marks[i][0]*100)+'%"></b>';
@@ -466,13 +522,155 @@ var nv=rot([0,1]),nx=W-22,ny=24;g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath()
 g.fillStyle=C.fg;g.beginPath();g.moveTo(nx+nv[0]*12,ny-nv[1]*12);g.lineTo(nx-nv[1]*4-nv[0]*3,ny-nv[0]*4+nv[1]*3);g.lineTo(nx+nv[1]*4-nv[0]*3,ny+nv[0]*4+nv[1]*3);g.closePath();g.fill();
 g.textAlign='center';g.fillStyle=C.dim;g.fillText('N',nx,ny+27);
 }
-var PAGES={DRIVE:drive,LINE:line};
+
+// ---- STOP
+function sname(t){return t.kind=='cars'?'CARS':t.kind=='end'?'TRACK ENDS':String(t.name||'').toUpperCase();}
+function tname(t){var n=String(t.name||'').toUpperCase();return t.kind=='station'?'STATION '+n:n;}
+function secs(s){s=Number(s);if(isNaN(s))return '<small>- -</small>';if(s<10)return num(s,1)+' <small>s</small>';if(s<100)return num(s)+' <small>s</small>';if(s>=3600)return '<small>OVER AN HOUR</small>';
+var m=Math.floor(s/60),r=Math.round(s-m*60);if(r==60){m++;r=0;}return m+':'+(r<10?'0':'')+r+' <small>min</small>';}
+function rate(n){return num(n,n%1?1:0)+(n==1?' tile':' tiles')+' a second';}
+function pick(i){var ts=(R.d&&R.d.targets)||[];if(R.page=='STOP'&&i>=0&&i<ts.length&&ts[i].id!=R.d.target)go('target',ts[i].id);}
+function stopPage(d){
+var ts=d.targets||[],T=null,cur=-1,i,h='';
+for(i=0;i<ts.length;i++)if(d.target!==undefined&&d.target!==null&&ts[i].id==d.target){T=ts[i];cur=i;}
+var kind=T?T.kind:'',tiles=T?Number(d.tiles)||0:0,sp=Number(d.tps)||0,st=d.stop,moving=sp>0;
+var noHold=!d.derailed&&moving&&(st===null||st===undefined),over=!!T&&moving&&!noHold&&st>tiles,hand=T&&moving&&!noHold?tiles-st:null;
+// the tiles left, large
+var where=kind=='cars'?'BUFFERS':kind=='station'?'THE BOARD':'THE END';
+$('s_name').innerHTML=T?esc(tname(T)):'';
+$('s_big').innerHTML=d.derailed||!T?'- -':num(tiles);
+$('s_big').className=d.derailed||!T?'none':over||noHold?'bad':!moving&&tiles==0?'ok':'';
+$('s_unit').innerHTML=d.derailed?'OFF THE RAILS':!T?'NOTHING TO STOP AT':(tiles==1?'TILE':'TILES')+' TO '+where;
+h=cell('TIME',d.derailed||!T?'<small>- -</small>':!moving?'<small>STANDING</small>':d.eta===null||d.eta===undefined?'<small>- -</small>':secs(d.eta),'','wide');
+h+=cell('STOPS IN',d.derailed?'<small>- -</small>':noHold?'<small>WILL NOT HOLD</small>':st>0?num(st,st<10?1:0)+' <small>tiles</small>':'<small>'+(moving?'- -':'STANDING')+'</small>',noHold||over?'bad':'','wide');
+h+=cell('IN HAND',hand===null?'<small>- -</small>':hand<0?'<small>OVER BY</small> '+num(-hand,1):num(hand,hand<10?1:0)+' <small>tiles</small>',hand===null?'':hand<0?'bad':hand<1?'amb':'ok','wide');
+$('s_side').innerHTML=h;
+// the band: brake now, or the room there is
+var a=$('s_alert'),ac='',al='',ar='';
+if(d.derailed){ac='red';al='<b>DERAILED</b>';ar='off the rails';}
+else if(!T){al=moving?'RUNNING':'STANDING';ar='no stop chosen';}
+else if(noHold){ac='red';al='<b>WILL NOT HOLD</b>';ar=d.braking?'sand the rails':'brake and sand';}
+else if(d.brake_now&&!d.braking){ac='red';al='<b>BRAKE NOW</b>';ar=over?'overruns by '+num(st-tiles,1)+' tiles':'or she overruns';}
+else if(d.brake_now&&over){ac='red';al='<b>OVERRUNNING</b>';ar='by '+num(st-tiles,1)+' tiles';}
+else if(d.brake_now){ac='amber';al='<b>BRAKE ON</b>';ar='stopping at the mark';}
+else if(!moving){ac=tiles==0?'green':'';al=tiles==0?'<b>AT THE MARK</b>':'STANDING';ar=tiles==0?'standing':num(tiles)+(tiles==1?' tile':' tiles')+' short';}
+else{al=d.braking?'BRAKE ON':'ROOM TO STOP';ar=num(hand,hand<10?1:0)+' tiles in hand';}
+a.className=ac;a.innerHTML='<span>'+al+'</span><span>'+ar+'</span>';
+// how fast the gap closes, against what the buffers bear
+var buf=Number(d.buffer_tps)||0,cpl=Number(d.couple_tps)||0,auto=kind=='cars'&&d.coupler=='auto',lim=(kind=='cars'||kind=='end')&&buf>0,cl=T?Number(d.closing)||0:sp;
+var full=Math.max(1,buf,cpl)*2,fast=lim&&cl>buf,share=Math.max(0,Math.min(1,cl/full));
+$('s_kmh').innerHTML=num(d.speed)+' km/h';
+h='<div class="gr"><span class="k">CLOSING SPEED</span><span class="v'+(fast?' bad':'')+'">'+num(cl,2)+' <small>tiles/s</small></span></div>';
+h+='<div class="bar"><i style="width:'+(share*100)+'%;background:'+(fast?C.red:lim&&cl>0?C.green:C.fg)+'"></i>';
+if(lim)h+='<b style="left:'+(buf/full*100)+'%"></b>';
+if(auto&&cpl>0)h+='<b class="g2" style="left:'+(cpl/full*100)+'%"></b>';
+h+='</div><div class="sx"><span class="dim" style="left:0">0</span>';
+if(lim)h+='<span class="bad" style="left:'+(buf/full*100)+'%;margin-left:-3px">'+num(buf,buf%1?1:0)+'</span>';
+if(auto&&cpl>0)h+='<span class="ok" style="left:'+(cpl/full*100)+'%;margin-left:-9px">'+num(cpl,cpl%1?1:0)+'</span>';
+h+='<span class="dim" style="right:0">'+num(full,full%1?1:0)+'</span></div>';
+h+='<div id="s_note">'+(d.derailed||!T?'&nbsp;':kind=='station'?'No buffers to meet: bring her to a stand by the board.':kind=='end'?'Come up to the end of the track under '+rate(buf)+'.':auto?'Buffer up under '+rate(buf)+'; the couplers lock up to '+num(cpl,cpl%1?1:0)+'.':'Buffer up under '+rate(buf)+', or the cars are struck.')+'</div>';
+$('s_close').innerHTML=h;
+// a lamp for each thing the stop asks for
+var ls=d.lamps||[],all=ls.length>0,first=-1;
+for(i=0;i<ls.length;i++)if(!ls[i][1]){all=false;if(first<0)first=i;}
+h='';for(i=0;i<ls.length;i++)h+=lampH(esc(ls[i][0]),ls[i][1]?(all?'green':'lit'):i==first?'next':'');
+$('s_lamps').innerHTML=h||lampH(d.derailed?'DERAILED':'NO STOP',d.derailed?'red':'');
+$('s_ready').innerHTML=all?'READY':'';
+var ready=kind=='cars'?(d.coupler=='auto'?'Ready: ease her on and the couplers will lock.':'Ready: ease her on to buffer up, then couple by hand.'):kind=='station'?'Standing at the board.':'Ready: slow enough, and the brake will hold her short of the end.';
+$('s_fault').innerHTML=d.derailed?'<span class="bad">She is off the rails.</span>':all?'<span class="ok">'+ready+'</span>':esc(d.fault||'');
+h='';
+if(kind=='cars'){var hb=Number(d.their_handbrakes)||0;
+h=cell('COUPLER',d.coupler=='auto'?'AUTOMATIC':'BY HAND',d.coupler=='auto'?'ok':'amb','odd')+cell('THEIR BRAKES',hb?hb+' <small>ON</small>':'OFF',hb?'':'amb','even');}
+$('s_cars').innerHTML=h;
+// how she is set
+var th=Number(d.throttle)||0;
+$('s_rev').innerHTML='<span class="big'+(d.reverser>0?' lit':'')+'">F</span><span class="big'+(d.reverser>0?'':' amber')+'">R</span> <span class="k">'+(th?'NOTCH '+th:'SHUT')+'</span>';
+$('s_brake').innerHTML='<span class="k">BRAKE</span> <span class="big'+(d.braking?' red':'')+'" style="margin:0 0 0 4px">'+(d.braking?'ON':'OFF')+'</span>';
+// the same keys as DRIVE
+var cs=d.controls||[],names={all:'ALL TO HAND',driver:'DRIVER\'S STAND',fire:'FIREBOX DOOR',fireman:'FIREMAN\'S SIDE'},any=false;
+$('s_st').innerHTML=typeof d.stand=='string'&&cs.length?(names[d.stand]||esc(d.stand).toUpperCase()):'';
+h='';for(i=0;i<cs.length;i++){var key=keyOf(cs[i]),cls=cs[i]=='Brake'?'stop'+(d.braking?' on':(d.brake_now||noHold)?' now':''):(cs[i]=='Sand the rails'&&d.sanding)?'on':'';if(key)any=true;
+h+='<button id="sb'+i+'" class="'+cls+'" onclick="ctl('+i+')" title="'+esc(cs[i])+'">'+(key?'<u>'+key+'</u>':'')+esc(cs[i])+'</button>';}
+$('sctl').innerHTML=h||'<div class="watch">Watching only - the controls are at the driver\'s stand</div>';
+$('skhelp').innerHTML=any?'Keys work while this window has the focus. W S or up down: regulator. Space: brake.':'';
+// what there is to stop at
+var room=Math.max(2,Math.floor(($('s_targets').clientHeight-8)/32)),show=[],tag={cars:'CARS',station:'BOARD',end:'END'};
+for(i=0;i<ts.length;i++)show.push(i);
+var more=show.length-room;if(more>0){show=show.slice(0,room-1);if(cur>=room-1){show[room-2]=cur;}}
+h='';for(i=0;i<show.length;i++){var t=ts[show[i]];h+='<div class="tg'+(show[i]==cur?' on':'')+'" onclick="pick('+show[i]+')" title="'+esc(tname(t))+'"><span class="tk">'+(tag[t.kind]||'')+'</span><span class="tn">'+esc(String(t.name||'')).toUpperCase()+'</span><span class="ta">'+num(t.at)+'</span></div>';}
+if(more>0)h+='<div class="tg more"><span class="tn">'+(more+1)+' more beyond</span></div>';
+$('s_targets').innerHTML=h||'<div class="dim" style="padding:4px 2px;line-height:16px">'+(d.derailed?'She is off the rails.':esc(d.fault||'Nothing to stop at.'))+'</div>';
+strip(d,T,tiles,st,moving,over,noHold);
+}
+function strip(d,T,tiles,st,moving,over,noHold){
+var box=$('stripbox'),cv=$('strip'),W=box.clientWidth,H=box.clientHeight,i,v;
+if(W<50||H<50)return;
+if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;}
+var g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+g.lineJoin='miter';g.lineCap='butt';g.textBaseline='alphabetic';
+if(d.derailed){$('s_scale').innerHTML='';g.fillStyle=C.red;g.textAlign='center';g.font='bold 30px '+FONT;g.fillText('DERAILED',W/2,H/2);
+g.font='11px '+FONT;g.fillStyle=C.amber;g.fillText('Nothing ahead is read.',W/2,H/2+24);
+g.strokeStyle=C.red;g.lineWidth=3;g.strokeRect(14,H/2-44,W-28,84);return;}
+var ts=d.targets||[],need=T?tiles:10,sc=[5,10,20,40],scale=40;
+if(T&&moving&&st>0)need=Math.max(need,Math.min(st,tiles*2+2));
+for(i=0;i<sc.length;i++)if(need<=sc[i]){scale=sc[i];break;}
+$('s_scale').innerHTML=scale+' tiles';
+var pt=50,pb=62,cx=66,lx=cx+30,S=(H-pt-pb)/scale,y0=H-pb,kind=T?T.kind:'';
+function Y(n){return y0-n*S;}
+function fit(text,max){text=String(text);while(text.length>3&&g.measureText(text).width>max)text=text.slice(0,-3)+'..';return text;}
+function tagAt(text,x,y,col,bold){g.font=(bold?'bold ':'')+'11px '+FONT;text=fit(text,W-x-8);var w=g.measureText(text).width+6;
+g.fillStyle='rgba(3,7,10,0.86)';g.fillRect(x-3,y-10,w,13);g.fillStyle=col;g.textAlign='left';g.fillText(text,x,y);}
+// the tiles up the strip
+var step=scale<=5?1:scale<=10?2:scale<=20?5:10;
+g.font='10px '+FONT;g.textAlign='right';g.lineWidth=1;
+for(v=0;v<=scale;v+=step){var gy=Math.round(Y(v))+0.5;g.strokeStyle=C.grid;g.beginPath();g.moveTo(34,gy);g.lineTo(W-6,gy);g.stroke();g.fillStyle=C.dim;g.fillText(String(v),28,gy+3);}
+g.strokeStyle=C.ring;g.beginPath();g.moveTo(33.5,14);g.lineTo(33.5,H-10);g.stroke();
+// the rails: on past a board, no further than cars or the end of the track
+var yt=T?Y(tiles):0,ytop=T&&kind!='station'?yt:14,ybot=H-20;
+g.fillStyle=C.bed;g.fillRect(cx-11,ytop,22,ybot-ytop);
+if(S>=7){g.strokeStyle=C.ring;g.lineWidth=2;for(v=-1;v<=scale+6;v++){var sy=Math.round(Y(v+0.5));if(sy<ytop+2||sy>ybot-2)continue;g.beginPath();g.moveTo(cx-11,sy);g.lineTo(cx+11,sy);g.stroke();}}
+g.strokeStyle=C.mid;g.lineWidth=2;g.beginPath();g.moveTo(cx-6,ytop);g.lineTo(cx-6,ybot);g.moveTo(cx+6,ytop);g.lineTo(cx+6,ybot);g.stroke();
+// the other places to stop at
+for(i=0;i<ts.length;i++){if(ts[i]===T||ts[i].at>scale)continue;var oy=Math.round(Y(ts[i].at))+0.5;
+if(T&&Math.abs(oy-yt)<16)continue;
+g.strokeStyle=C.dim;g.lineWidth=1;if(g.setLineDash)g.setLineDash([3,3]);g.beginPath();g.moveTo(cx-18,oy);g.lineTo(cx+22,oy);g.stroke();if(g.setLineDash)g.setLineDash([]);
+tagAt(sname(ts[i])+' '+num(ts[i].at),lx,oy+4,C.dim);}
+// what the brake needs, drawn up from the train
+var stopC=noHold||over?C.red:C.hot,by=null;
+if(moving&&(noHold||st>0)){var sn=noHold?scale+1:st,off=sn>scale,ye=off?20:Y(sn);
+g.strokeStyle=stopC;g.globalAlpha=0.9;g.lineWidth=5;g.beginPath();g.moveTo(cx,y0);g.lineTo(cx,ye);g.stroke();g.globalAlpha=1;
+if(off){g.fillStyle=stopC;g.beginPath();g.moveTo(cx,10);g.lineTo(cx-8,22);g.lineTo(cx+8,22);g.closePath();g.fill();}
+else{g.lineWidth=3;g.beginPath();g.moveTo(cx-13,ye);g.lineTo(cx+13,ye);g.stroke();}
+by=off?26:ye+4;}
+// the stop itself
+if(T){var hot=C.amber;
+if(kind=='cars'){var ch=Math.max(18,Math.min(40,S-4)),cy=yt-3-ch,n;
+for(n=0;n<2;n++){if(cy<8)break;g.fillStyle=C.bg;g.strokeStyle=C.red;g.lineWidth=2;g.fillRect(cx-11,cy,22,ch);g.strokeRect(cx-11,cy,22,ch);
+g.beginPath();g.moveTo(cx-11,cy);g.lineTo(cx+11,cy+ch);g.moveTo(cx+11,cy);g.lineTo(cx-11,cy+ch);g.stroke();cy-=ch+4;}}
+else if(kind=='end'){g.strokeStyle=C.red;g.lineWidth=4;g.beginPath();g.moveTo(cx-14,yt-5);g.lineTo(cx+14,yt-5);g.stroke();
+g.lineWidth=2;g.beginPath();g.moveTo(cx-13,yt-5);g.lineTo(cx-13,yt-13);g.moveTo(cx+13,yt-5);g.lineTo(cx+13,yt-13);g.stroke();}
+else{g.fillStyle=C.bg;g.strokeStyle=C.hot;g.lineWidth=1.5;g.fillRect(cx+26,yt-22,16,11);g.strokeRect(cx+26,yt-22,16,11);g.beginPath();g.moveTo(cx+30,yt-16.5);g.lineTo(cx+38,yt-16.5);g.moveTo(cx+34,yt-11);g.lineTo(cx+34,yt);g.stroke();}
+g.strokeStyle=hot;g.lineWidth=3;g.beginPath();g.moveTo(cx-22,yt);g.lineTo(cx+22,yt);g.stroke();
+g.fillStyle=hot;g.beginPath();g.moveTo(cx-22,yt);g.lineTo(cx-30,yt-5);g.lineTo(cx-30,yt+5);g.closePath();g.fill();
+var ty=kind=='station'?yt+15:yt+4;
+tagAt(sname(T),lx,ty,hot,1);
+if(by!==null&&Math.abs(by-ty)<15)by=by>=ty&&by<y0-6?ty+15:ty-15;}
+else{tagAt('NO STOP',lx,pt+18,C.amber,1);tagAt('in sight',lx,pt+33,C.dim);}
+if(by!==null)tagAt(noHold?'WILL NOT HOLD':'BRAKE '+num(st,st<10?1:0)+(st>scale?' >':''),lx,by,stopC,1);
+// the train, her nose on the tile count
+var tw=9,tl=28;
+g.fillStyle=C.hot;g.beginPath();g.moveTo(cx,y0);g.lineTo(cx+tw,y0+tw+2);g.lineTo(cx+tw,y0+tw+tl);g.lineTo(cx-tw,y0+tw+tl);g.lineTo(cx-tw,y0+tw+2);g.closePath();g.fill();
+g.fillStyle=C.bg;g.fillRect(cx-tw+3,y0+tw+5,tw*2-6,4);
+g.font='10px '+FONT;g.textAlign='left';g.fillStyle=C.dim;g.fillText('TILES',6,12);
+g.textAlign='right';g.fillText(d.reverser>0?'RUNNING FORWARD':'RUNNING BACKWARD',W-8,H-7);
+}
+var PAGES={DRIVE:drive,LINE:line,STOP:stopPage};
 
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;
 if(e.ctrlKey||e.altKey||e.metaKey)return;
 var k=e.keyCode,ps=R.pages||[],i,n=k>=49&&k<=57?k-48:k>=97&&k<=105?k-96:0,used=false;
 if(n&&n<=ps.length){if(!e.repeat)turn(n-1);used=true;}
-else if(R.page=='DRIVE'&&SHOWN=='DRIVE'){for(i=0;i<KEYS.length;i++)if(KEYS[i][0]==k){used=true;var c=ctlIndex(KEYS[i][1]);if(c>=0&&!e.repeat){go('control',KEYS[i][1]);flash('cb'+c);}break;}}
+else if((R.page=='DRIVE'||R.page=='STOP')&&SHOWN==R.page){for(i=0;i<KEYS.length;i++)if(KEYS[i][0]==k){used=true;var c=ctlIndex(KEYS[i][1]);if(c>=0&&!e.repeat){go('control',KEYS[i][1]);flash((SHOWN=='STOP'?'sb':'cb')+c);}break;}}
 if(!used)return;
 if(e.preventDefault)e.preventDefault();return false;};
 window.onresize=function(){render();};
