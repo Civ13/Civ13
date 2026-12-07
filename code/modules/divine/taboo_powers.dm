@@ -59,7 +59,9 @@
 	log_game("[key_name(src)] used the taboo power [what].")
 
 /proc/taboo_ruin_kind(path)
-	var/static/list/kinds = list("severed" = "weariness", "grave" = "dullness", "vow" = "dullness", "hunger" = "hunger", "fire" = "weariness")
+	var/static/list/kinds
+	if(!kinds)
+		kinds = list("severed" = "weariness", "grave" = "dullness", "vow" = "dullness", "hunger" = "hunger", "fire" = "weariness")
 	return kinds[path]
 
 /mob/living/human/proc/taboo_ruins_now()

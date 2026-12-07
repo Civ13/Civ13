@@ -6,7 +6,9 @@
 /// the states of each icon file are cached. Icons built at runtime are not
 /// checked (reading them on every redraw costs too much) and count as having it.
 /proc/icon_has_state(icon_file, state)
-	var/static/list/states_by_file = list()
+	var/static/list/states_by_file
+	if(!states_by_file)
+		states_by_file = list()
 	if (!icon_file || isnull(state))
 		return FALSE
 	if (!isfile(icon_file))

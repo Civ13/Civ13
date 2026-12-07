@@ -120,7 +120,9 @@ var/global/list/fishing_grounds_published = null
 	fishing_grounds = list()
 	if (!islist(state) || state.len % 6)
 		return
-	var/static/list/kinds = list(FISH_WATER_SALT, FISH_WATER_FRESH, FISH_WATER_JUNGLE, FISH_WATER_SWAMP, FISH_WATER_FLOODED)
+	var/static/list/kinds
+	if(!kinds)
+		kinds = list(FISH_WATER_SALT, FISH_WATER_FRESH, FISH_WATER_JUNGLE, FISH_WATER_SWAMP, FISH_WATER_FLOODED)
 	for (var/i = 1, i + 5 <= state.len, i += 6)
 		var/kind = state[i]
 		var/capacity = state[i + 4]

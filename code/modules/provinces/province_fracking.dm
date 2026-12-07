@@ -25,7 +25,9 @@ var/global/list/fracking_foul_sites = list() // "x,y" -> last batch realtime, ol
 
 /// Returns the list of lands where fracking is allowed.
 /proc/fracking_lands()
-	var/static/list/lands = list(MAP_NOMADS_AMERICAS_NORTH, MAP_NOMADS_AMERICAS_SOUTH)
+	var/static/list/lands
+	if(!lands)
+		lands = list(MAP_NOMADS_AMERICAS_NORTH, MAP_NOMADS_AMERICAS_SOUTH)
 	return lands
 
 // Why the initiating faction cannot frack at T, or null.

@@ -846,6 +846,8 @@ var/wizard_style = {"
 /obj/map_metadata/wizard_boy/add_faction_hud_overlays(mob/living/human/H, image/holder)
 	if (H.faction_text != CIVILIAN)
 		return
-	var/static/list/marks = list("R" = "wizard_loser", "0" = "wizard_idiot", "1" = "wizard_unga", "2" = "wizard_coal", "3" = "wizard_gem", "4" = "wizard_based", "5" = "wizard_chad")
+	var/static/list/marks
+	if(!marks)
+		marks = list("R" = "wizard_loser", "0" = "wizard_idiot", "1" = "wizard_unga", "2" = "wizard_coal", "3" = "wizard_gem", "4" = "wizard_based", "5" = "wizard_chad")
 	if (H.nationality in marks)
 		holder.overlays += icon(holder.icon, marks[H.nationality])

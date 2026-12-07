@@ -7,7 +7,9 @@
 
 /// Returns the list of harbor plan part kinds: timber, steel, slip, dock and boathouse.
 /proc/harbor_parts()
-	var/static/list/parts = list("timber", "steel", "slip", "dock", "boathouse")
+	var/static/list/parts
+	if(!parts)
+		parts = list("timber", "steel", "slip", "dock", "boathouse")
 	return parts
 
 /// Returns the vessel type used to size a slipway for the given hull kind, schooner by default.
@@ -475,7 +477,9 @@
 		var/site_label = P.part == "dock" ? "gate" : (P.part == "boathouse" ? "boathouse" : "start")
 		var/direction = dir2text(P.heading)
 		if (P.part == "boathouse")
-			var/static/list/corners = list("1" = "NORTHEAST", "4" = "SOUTHEAST", "2" = "SOUTHWEST", "8" = "NORTHWEST")
+			var/static/list/corners
+			if(!corners)
+				corners = list("1" = "NORTHEAST", "4" = "SOUTHEAST", "2" = "SOUTHWEST", "8" = "NORTHWEST")
 			direction = corners["[P.heading]"]
 		page += "<p>Surveyed from the [site_label] tile where you stood | Toward: [direction] | Furthest row at top.</p>"
 		var/list/bad = list()

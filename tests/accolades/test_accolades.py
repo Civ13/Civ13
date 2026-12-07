@@ -14,7 +14,7 @@ def read(path):
 class AccoladeSourceTest(unittest.TestCase):
     def catalog_ids(self):
         block = SOURCE[SOURCE.index("/proc/accolade_catalog()"):SOURCE.index("return catalog")]
-        return re.findall(r'^\t\t"([a-z_]+)" = list\(', block, re.M)
+        return re.findall(r'^\t\t\t"([a-z_]+)" = list\(', block, re.M)
 
     def test_catalog_has_unique_ids_and_points(self):
         block = SOURCE[SOURCE.index("/proc/accolade_catalog()"):SOURCE.index("return catalog")]

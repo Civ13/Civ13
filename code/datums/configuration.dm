@@ -635,15 +635,17 @@
 	if (cut)
 		title = copytext(title, 1, cut)
 	title = replacetext(url_decode(title), " ", "_")
-	var/static/list/known_pages = list(
-		"rules" = "rules/Rules.html",
-		"server_rules" = "rules/Rules.html",
-		"main_page" = "",
-		"new_player_guide" = "New_Player_Guide.html",
-		"starter_guide" = "Starter_Guide.html",
-		"hotkeys" = "Hotkeys.html",
-		"mission_and_community_standards" = "Mission_and_Community_Standards.html"
-	)
+	var/static/list/known_pages
+	if(!known_pages)
+		known_pages = list(
+			"rules" = "rules/Rules.html",
+			"server_rules" = "rules/Rules.html",
+			"main_page" = "",
+			"new_player_guide" = "New_Player_Guide.html",
+			"starter_guide" = "Starter_Guide.html",
+			"hotkeys" = "Hotkeys.html",
+			"mission_and_community_standards" = "Mission_and_Community_Standards.html"
+		)
 	var/page = known_pages[lowertext(title)]
 	if (!isnull(page))
 		return "[CIV13_WIKI_ROOT][page]"

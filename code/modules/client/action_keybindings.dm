@@ -2,29 +2,31 @@
 // key-down/key-up macros. Commands and skin IDs are never supplied by players.
 /// Returns the catalog of rebindable actions with their labels and default keys per input mode.
 /proc/action_keybinding_catalog()
-	var/static/list/catalog = list(
-		"prone" = list("Prone / stand", "m-intent-prone", list(), list(",")),
-		"aim" = list("Toggle aiming mode", "toggle-gun-mode", list(), list("J", "CTRL+J")),
-		"sights" = list("Use sights / drone / tank gun", "on-press-spacebar", list("Space"), list("Space")),
-		"run" = list("Toggle running", "m-intent-run", list(), list("M")),
-		"sprint" = list("Toggle sprinting", "m-intent-sprint", list(), list("SHIFT+M")),
-		"movement" = list("Cycle movement mode", "m-intent-change", list(), list(".")),
-		"defense" = list("Cycle defense intent", "defense-intent-change", list(), list("V")),
-		"secondary" = list("Cycle secondary intent", "secondary-intent-change", list(), list("U")),
-		"tactics" = list("Cycle tactics", "tactic-intent", list(), list("N")),
-		"face" = list("Face direction", "Face-Direction", list("F"), list("F")),
-		"buckle" = list("Buckle / unbuckle", "try_to_buckle", list(), list("B")),
-		"equip" = list("Quick equip", "quick-equip", list("CTRL+E"), list("E", "CTRL+E")),
-		"holster" = list("Holster / draw", "toggle-worn-holster", list(), list("H", "CTRL+H")),
-		"attack" = list("Attack in facing direction", "attack-direction", list(), list("L", "CTRL+L")),
-		"storage" = list("Open worn storage (cycle)", "open-worn-storage", list("CTRL+I"), list("I", "CTRL+I")),
-		"storage_back" = list("Open backpack / back storage", "open-back-storage", list("CTRL+P"), list("P", "CTRL+P")),
-		"storage_belt" = list("Open belt storage", "open-belt-storage", list("CTRL+K"), list("K", "CTRL+K")),
-		"storage_clothing" = list("Open harness / webbing / pockets", "open-clothing-storage", list("CTRL+SHIFT+I"), list("SHIFT+I", "CTRL+SHIFT+I")),
-		"resist" = list("Resist (escape grab, cuffs, buckle, fire)", "Resist", list("CTRL+B"), list("CTRL+B")),
-		"craft" = list("Craft with nearby materials", "craft-within-reach", list("CTRL+SHIFT+C"), list("SHIFT+C", "CTRL+SHIFT+C")),
-		"floor_up" = list("Go up a level (ladder, stairs, ledge, surface)", "go-up", list(), list()),
-		"floor_down" = list("Go down a level (ladder, edge, tree, dive)", "go-down", list(), list()))
+	var/static/list/catalog
+	if(!catalog)
+		catalog = list(
+			"prone" = list("Prone / stand", "m-intent-prone", list(), list(",")),
+			"aim" = list("Toggle aiming mode", "toggle-gun-mode", list(), list("J", "CTRL+J")),
+			"sights" = list("Use sights / drone / tank gun", "on-press-spacebar", list("Space"), list("Space")),
+			"run" = list("Toggle running", "m-intent-run", list(), list("M")),
+			"sprint" = list("Toggle sprinting", "m-intent-sprint", list(), list("SHIFT+M")),
+			"movement" = list("Cycle movement mode", "m-intent-change", list(), list(".")),
+			"defense" = list("Cycle defense intent", "defense-intent-change", list(), list("V")),
+			"secondary" = list("Cycle secondary intent", "secondary-intent-change", list(), list("U")),
+			"tactics" = list("Cycle tactics", "tactic-intent", list(), list("N")),
+			"face" = list("Face direction", "Face-Direction", list("F"), list("F")),
+			"buckle" = list("Buckle / unbuckle", "try_to_buckle", list(), list("B")),
+			"equip" = list("Quick equip", "quick-equip", list("CTRL+E"), list("E", "CTRL+E")),
+			"holster" = list("Holster / draw", "toggle-worn-holster", list(), list("H", "CTRL+H")),
+			"attack" = list("Attack in facing direction", "attack-direction", list(), list("L", "CTRL+L")),
+			"storage" = list("Open worn storage (cycle)", "open-worn-storage", list("CTRL+I"), list("I", "CTRL+I")),
+			"storage_back" = list("Open backpack / back storage", "open-back-storage", list("CTRL+P"), list("P", "CTRL+P")),
+			"storage_belt" = list("Open belt storage", "open-belt-storage", list("CTRL+K"), list("K", "CTRL+K")),
+			"storage_clothing" = list("Open harness / webbing / pockets", "open-clothing-storage", list("CTRL+SHIFT+I"), list("SHIFT+I", "CTRL+SHIFT+I")),
+			"resist" = list("Resist (escape grab, cuffs, buckle, fire)", "Resist", list("CTRL+B"), list("CTRL+B")),
+			"craft" = list("Craft with nearby materials", "craft-within-reach", list("CTRL+SHIFT+C"), list("SHIFT+C", "CTRL+SHIFT+C")),
+			"floor_up" = list("Go up a level (ladder, stairs, ledge, surface)", "go-up", list(), list()),
+			"floor_down" = list("Go down a level (ladder, edge, tree, dive)", "go-down", list(), list()))
 	return catalog
 
 // Actions added after players had already saved bindings. Their defaults give
@@ -40,9 +42,11 @@
 // macro uses. Their commands are the catalog command plus -down and -up.
 /// Returns the catalog of hold-to-use actions such as voice talk, with default keys.
 /proc/held_keybinding_catalog()
-	var/static/list/catalog = list(
-		"voice_talk" = list("Voice: talk to players in sight (hold)", "voice-talk", list("F5"), list("F5")),
-		"voice_team" = list("Voice: team radio (hold)", "voice-team", list("F6"), list("F6")))
+	var/static/list/catalog
+	if(!catalog)
+		catalog = list(
+			"voice_talk" = list("Voice: talk to players in sight (hold)", "voice-talk", list("F5"), list("F5")),
+			"voice_team" = list("Voice: team radio (hold)", "voice-team", list("F6"), list("F6")))
 	return catalog
 
 /// Returns the keys that can be bound to hold-to-use actions.

@@ -65,24 +65,34 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 // ---- Fixed lists -----------------------------------------------------------------
 
 /proc/pantheon_domains()
-	var/static/list/domains = list("sea", "war", "harvest", "death", "craft", "wisdom", "wilds", "sky", "fire", "love", "trickery", "law", "night", "sun", "healing", "trade", "storms", "earth")
+	var/static/list/domains
+	if(!domains)
+		domains = list("sea", "war", "harvest", "death", "craft", "wisdom", "wilds", "sky", "fire", "love", "trickery", "law", "night", "sun", "healing", "trade", "storms", "earth")
 	return domains
 
 /proc/pantheon_ethos_list()
-	var/static/list/ethos = list("benevolent", "balanced", "malign")
+	var/static/list/ethos
+	if(!ethos)
+		ethos = list("benevolent", "balanced", "malign")
 	return ethos
 
 // Colour name -> hex, so no god's colour ever carries markup.
 /proc/pantheon_colours()
-	var/static/list/colours = list("gold" = "#d4a017", "silver" = "#b8c4cc", "crimson" = "#b22234", "azure" = "#3b7dd8", "emerald" = "#2e8b57", "violet" = "#8a4fbf", "amber" = "#e08d1b", "ash" = "#8c8c8c", "ivory" = "#e8e2c8", "obsidian" = "#3a3340", "sea green" = "#3aa39a", "rose" = "#d4708c")
+	var/static/list/colours
+	if(!colours)
+		colours = list("gold" = "#d4a017", "silver" = "#b8c4cc", "crimson" = "#b22234", "azure" = "#3b7dd8", "emerald" = "#2e8b57", "violet" = "#8a4fbf", "amber" = "#e08d1b", "ash" = "#8c8c8c", "ivory" = "#e8e2c8", "obsidian" = "#3a3340", "sea green" = "#3aa39a", "rose" = "#d4708c")
 	return colours
 
 /proc/pantheon_sigils()
-	var/static/list/sigils = list("sun", "moon", "star", "eye", "hand", "flame", "wave", "tree", "skull", "crown", "spiral", "serpent", "hammer", "wheel", "feather", "key")
+	var/static/list/sigils
+	if(!sigils)
+		sigils = list("sun", "moon", "star", "eye", "hand", "flame", "wave", "tree", "skull", "crown", "spiral", "serpent", "hammer", "wheel", "feather", "key")
 	return sigils
 
 /proc/pantheon_relation_states()
-	var/static/list/states = list("allied", "neutral", "rival", "feud")
+	var/static/list/states
+	if(!states)
+		states = list("allied", "neutral", "rival", "feud")
 	return states
 
 // ---- The shared file -------------------------------------------------------------

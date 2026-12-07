@@ -239,9 +239,13 @@ var/world_topic_spam_protect_time = world.timeofday
 // Пока без тгс
 //	TGS_TOPIC	//redirect to server tools if necessary
 
-	var/static/list/bannedsourceaddrs = list()
+	var/static/list/bannedsourceaddrs
+	if(!bannedsourceaddrs)
+		bannedsourceaddrs = list()
 
-	var/static/list/lasttimeaddr = list()
+	var/static/list/lasttimeaddr
+	if(!lasttimeaddr)
+		lasttimeaddr = list()
 	var/static/list/topic_handlers = TopicHandlers()
 
 	if (persistence_validate_only)

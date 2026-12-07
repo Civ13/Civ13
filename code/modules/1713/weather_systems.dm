@@ -198,7 +198,9 @@ var/global/weather_storm_count = 0
 // The next wind direction: it holds or veers an eighth of a turn, never reverses.
 /// Returns the compass direction next to direction, or the same one, to veer the wind a little.
 /proc/weather_veer(direction)
-	var/static/list/compass = list("North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest")
+	var/static/list/compass
+	if(!compass)
+		compass = list("North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest")
 	var/at = compass.Find(direction)
 	if (!at)
 		return pick(compass)

@@ -219,24 +219,26 @@
 // A handler is named act_<action> and takes (list/params, mob/user).
 /// Returns the table mapping editor action names to their handler procs and parameters.
 /obj/item/integrated_circuit/proc/ui_action_table()
-	var/static/list/table = list(
-		"print_component" = list(PROC_REF(act_print_component), "component_to_print", "rel_x", "rel_y"),
-		"detach_component" = list(PROC_REF(act_detach_component), "component_id"),
-		"set_component_coordinates" = list(PROC_REF(act_set_component_coordinates), "component_id", "rel_x", "rel_y"),
-		"add_connection" = list(PROC_REF(act_add_connection), "input_component_id", "input_port_id", "output_component_id", "output_port_id"),
-		"remove_connection" = list(PROC_REF(act_remove_connection), "component_id", "is_input", "port_id"),
-		"set_component_input" = list(PROC_REF(act_set_component_input), "component_id", "port_id", "input", "set_null", "marked_atom"),
-		"get_component_value" = list(PROC_REF(act_get_component_value), "component_id", "port_id"),
-		"move_screen" = list(PROC_REF(act_move_screen), "screen_x", "screen_y"),
-		"toggle_grid_mode" = list(PROC_REF(act_toggle_grid_mode)),
-		"set_display_name" = list(PROC_REF(act_set_display_name), "display_name"),
-		"set_examined_component" = list(PROC_REF(act_set_examined_component), "component_id", "x", "y"),
-		"remove_examined_component" = list(PROC_REF(act_remove_examined_component)),
-		"add_variable" = list(PROC_REF(act_add_variable), "variable_name", "variable_datatype", "is_list", "is_assoc_list"),
-		"remove_variable" = list(PROC_REF(act_remove_variable), "variable_name"),
-		"add_setter_or_getter" = list(PROC_REF(act_add_setter_or_getter), "variable", "is_setter", "node_kind", "rel_x", "rel_y"),
-		"perform_action" = list(PROC_REF(act_perform_action), "component_id", "action_name"),
-	)
+	var/static/list/table
+	if(!table)
+		table = list(
+			"print_component" = list(PROC_REF(act_print_component), "component_to_print", "rel_x", "rel_y"),
+			"detach_component" = list(PROC_REF(act_detach_component), "component_id"),
+			"set_component_coordinates" = list(PROC_REF(act_set_component_coordinates), "component_id", "rel_x", "rel_y"),
+			"add_connection" = list(PROC_REF(act_add_connection), "input_component_id", "input_port_id", "output_component_id", "output_port_id"),
+			"remove_connection" = list(PROC_REF(act_remove_connection), "component_id", "is_input", "port_id"),
+			"set_component_input" = list(PROC_REF(act_set_component_input), "component_id", "port_id", "input", "set_null", "marked_atom"),
+			"get_component_value" = list(PROC_REF(act_get_component_value), "component_id", "port_id"),
+			"move_screen" = list(PROC_REF(act_move_screen), "screen_x", "screen_y"),
+			"toggle_grid_mode" = list(PROC_REF(act_toggle_grid_mode)),
+			"set_display_name" = list(PROC_REF(act_set_display_name), "display_name"),
+			"set_examined_component" = list(PROC_REF(act_set_examined_component), "component_id", "x", "y"),
+			"remove_examined_component" = list(PROC_REF(act_remove_examined_component)),
+			"add_variable" = list(PROC_REF(act_add_variable), "variable_name", "variable_datatype", "is_list", "is_assoc_list"),
+			"remove_variable" = list(PROC_REF(act_remove_variable), "variable_name"),
+			"add_setter_or_getter" = list(PROC_REF(act_add_setter_or_getter), "variable", "is_setter", "node_kind", "rel_x", "rel_y"),
+			"perform_action" = list(PROC_REF(act_perform_action), "component_id", "action_name"),
+		)
 	return table
 
 /obj/item/integrated_circuit/ui_actions(ui_key)

@@ -23,12 +23,16 @@
 
 /// Returns the map of ink slot ids to hex colour codes used for cartography marks.
 /proc/cartography_ink_colors()
-	var/static/list/colors = list("1" = "#2a2320", "2" = "#b3261e", "3" = "#2b4f9e", "4" = "#7b3fa0")
+	var/static/list/colors
+	if(!colors)
+		colors = list("1" = "#2a2320", "2" = "#b3261e", "3" = "#2b4f9e", "4" = "#7b3fa0")
 	return colors
 
 /// Returns the map of ink slot ids to player-facing ink colour names.
 /proc/cartography_ink_names()
-	var/static/list/names = list("1" = "black", "2" = "red", "3" = "blue", "4" = "purple")
+	var/static/list/names
+	if(!names)
+		names = list("1" = "black", "2" = "red", "3" = "blue", "4" = "purple")
 	return names
 
 // Checked ink for a chart of count cells: packed, "" when nothing is drawn,

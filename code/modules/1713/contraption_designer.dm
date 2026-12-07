@@ -3,7 +3,9 @@
 
 /// Returns the list of open contraption designers.
 /proc/contraption_designers()
-	var/static/list/open = list()
+	var/static/list/open
+	if(!open)
+		open = list()
 	return open
 
 /// Opens the contraption planner for H using this sheet.
@@ -98,7 +100,9 @@ ul{margin:0;padding-left:18px} li{padding:2px 0} li a{margin:0 0 0 6px;padding:1
 		var/place_link = action_link("tool", "[key] [row["name"]]", key)
 		html += tool == key ? "<span class='on'>[place_link]</span>" : place_link
 	html += "<br><span class='lbl'>Tools</span>"
-	var/static/list/tools = list("tie" = "Tie cord", "erase" = "Erase part", "test" = "Test pull or throw over", "back" = "Test throwing back")
+	var/static/list/tools
+	if(!tools)
+		tools = list("tie" = "Tie cord", "erase" = "Erase part", "test" = "Test pull or throw over", "back" = "Test throwing back")
 	for (var/key in tools)
 		var/tool_link = action_link("tool", tools[key], key)
 		html += tool == key ? "<span class='on'>[tool_link]</span>" : tool_link

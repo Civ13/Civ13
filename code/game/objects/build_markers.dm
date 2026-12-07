@@ -113,7 +113,9 @@
 /// Every peg standing in the world. A proc with a static list, not a global:
 /// the world's global initialiser has no room to spare.
 /proc/build_marker_registry()
-	var/static/list/standing = list()
+	var/static/list/standing
+	if(!standing)
+		standing = list()
 	return standing
 
 /// Returns the live build markers belonging to set_id.
@@ -182,7 +184,9 @@
 
 /// How many pegs each player has standing: ckey = count.
 /proc/build_marker_owner_counts()
-	var/static/list/counts = list()
+	var/static/list/counts
+	if(!counts)
+		counts = list()
 	return counts
 
 /// Whether a player already has their fill of pegs standing.
@@ -205,7 +209,9 @@
 
 /// The clients each marking-out is shown to now: set_id = list of clients.
 /proc/build_marker_shown()
-	var/static/list/shown = list()
+	var/static/list/shown
+	if(!shown)
+		shown = list()
 	return shown
 
 /// Shows each marking-out to the clients that should see it and hides it from

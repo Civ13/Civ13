@@ -77,34 +77,38 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 
 // Path id -> shown name (staff and the walker only).
 /proc/taboo_paths()
-	var/static/list/paths = list(
-		"severed" = "the Severed Thread",
-		"grave" = "the Open Grave",
-		"vow" = "the Broken Vow",
-		"hunger" = "the Gnawing Hunger",
-		"fire" = "the Stolen Fire",
-	)
+	var/static/list/paths
+	if(!paths)
+		paths = list(
+			"severed" = "the Severed Thread",
+			"grave" = "the Open Grave",
+			"vow" = "the Broken Vow",
+			"hunger" = "the Gnawing Hunger",
+			"fire" = "the Stolen Fire",
+		)
 	return paths
 
 // Act id -> list(path, kind, staff label). Kind: "victim" (another player's
 // character), "sacrifice" (an animal or NPC on an altar) or "deed".
 /proc/taboo_acts_table()
-	var/static/list/acts = list(
-		"kill_helpless" = list("severed", "victim", "killed someone helpless"),
-		"ritual_sacrifice" = list("severed", "sacrifice", "made a sacrifice on an altar"),
-		"kinslaying" = list("vow", "victim", "killed their own kin or faithful"),
-		"renounce" = list("vow", "deed", "renounced their god"),
-		"sworn_deed" = list("vow", "deed", "broke a sworn judgment"),
-		"open_grave" = list("grave", "deed", "opened a grave"),
-		"bargain_dead" = list("grave", "victim", "bargained with the dead"),
-		"eat_forbidden" = list("hunger", "deed", "ate human flesh"),
-		"desecrate_altar" = list("fire", "deed", "desecrated an altar"),
-		"unbinding" = list("fire", "deed", "worked an Unbinding"),
-		"rob_repository" = list("fire", "deed", "robbed a repository"),
-		"burn_word" = list("fire", "deed", "burned the written word"),
-		"desecrate_dead" = list("grave", "victim", "desecrated the dead"),
-		"unwilling_offering" = list("severed", "victim", "offered someone against their will"), // offering_unwilling.dm
-	)
+	var/static/list/acts
+	if(!acts)
+		acts = list(
+			"kill_helpless" = list("severed", "victim", "killed someone helpless"),
+			"ritual_sacrifice" = list("severed", "sacrifice", "made a sacrifice on an altar"),
+			"kinslaying" = list("vow", "victim", "killed their own kin or faithful"),
+			"renounce" = list("vow", "deed", "renounced their god"),
+			"sworn_deed" = list("vow", "deed", "broke a sworn judgment"),
+			"open_grave" = list("grave", "deed", "opened a grave"),
+			"bargain_dead" = list("grave", "victim", "bargained with the dead"),
+			"eat_forbidden" = list("hunger", "deed", "ate human flesh"),
+			"desecrate_altar" = list("fire", "deed", "desecrated an altar"),
+			"unbinding" = list("fire", "deed", "worked an Unbinding"),
+			"rob_repository" = list("fire", "deed", "robbed a repository"),
+			"burn_word" = list("fire", "deed", "burned the written word"),
+			"desecrate_dead" = list("grave", "victim", "desecrated the dead"),
+			"unwilling_offering" = list("severed", "victim", "offered someone against their will"), // offering_unwilling.dm
+		)
 	return acts
 
 // Stain an act carries by itself (config "act_stain"), before any power or threshold.
@@ -125,41 +129,43 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 
 // Title id -> default name; the balance JSON "titles" map may rename any.
 /proc/taboo_title_names()
-	var/static/list/names = list(
-		"first_severed" = "One Who Cut the Thread",
-		"first_grave" = "One Who Opened the Earth",
-		"first_vow" = "One Who Broke Faith",
-		"first_hunger" = "One Who Knew Hunger",
-		"first_fire" = "One Who Stole the Flame",
-		"deeds1_severed" = "Thread-Cutter",
-		"deeds1_grave" = "Grave-Wright",
-		"deeds1_vow" = "Oathbreaker",
-		"deeds1_hunger" = "Hollow-Belly",
-		"deeds1_fire" = "Flame-Thief",
-		"deeds2_severed" = "Severer of Many Threads",
-		"deeds2_grave" = "Keeper of Opened Graves",
-		"deeds2_vow" = "Thousand-Faced",
-		"deeds2_hunger" = "The Unfed",
-		"deeds2_fire" = "Ash-Handed",
-		"t1_severed" = "Glimpse of the Severed Thread",
-		"t1_grave" = "Glimpse of the Open Grave",
-		"t1_vow" = "Glimpse of the Broken Vow",
-		"t1_hunger" = "Glimpse of the Gnawing Hunger",
-		"t1_fire" = "Glimpse of the Stolen Fire",
-		"t2_severed" = "Grasp of the Severed Thread",
-		"t2_grave" = "Grasp of the Open Grave",
-		"t2_vow" = "Grasp of the Broken Vow",
-		"t2_hunger" = "Grasp of the Gnawing Hunger",
-		"t2_fire" = "Grasp of the Stolen Fire",
-		"t3_severed" = "Dominion of the Severed Thread",
-		"t3_grave" = "Dominion of the Open Grave",
-		"t3_vow" = "Dominion of the Broken Vow",
-		"t3_hunger" = "Dominion of the Gnawing Hunger",
-		"t3_fire" = "Dominion of the Stolen Fire",
-		"crossing" = "Walker of Many Paths",
-		"return" = "One Who Came Back",
-		"unspoken" = "The Unspoken",
-	)
+	var/static/list/names
+	if(!names)
+		names = list(
+			"first_severed" = "One Who Cut the Thread",
+			"first_grave" = "One Who Opened the Earth",
+			"first_vow" = "One Who Broke Faith",
+			"first_hunger" = "One Who Knew Hunger",
+			"first_fire" = "One Who Stole the Flame",
+			"deeds1_severed" = "Thread-Cutter",
+			"deeds1_grave" = "Grave-Wright",
+			"deeds1_vow" = "Oathbreaker",
+			"deeds1_hunger" = "Hollow-Belly",
+			"deeds1_fire" = "Flame-Thief",
+			"deeds2_severed" = "Severer of Many Threads",
+			"deeds2_grave" = "Keeper of Opened Graves",
+			"deeds2_vow" = "Thousand-Faced",
+			"deeds2_hunger" = "The Unfed",
+			"deeds2_fire" = "Ash-Handed",
+			"t1_severed" = "Glimpse of the Severed Thread",
+			"t1_grave" = "Glimpse of the Open Grave",
+			"t1_vow" = "Glimpse of the Broken Vow",
+			"t1_hunger" = "Glimpse of the Gnawing Hunger",
+			"t1_fire" = "Glimpse of the Stolen Fire",
+			"t2_severed" = "Grasp of the Severed Thread",
+			"t2_grave" = "Grasp of the Open Grave",
+			"t2_vow" = "Grasp of the Broken Vow",
+			"t2_hunger" = "Grasp of the Gnawing Hunger",
+			"t2_fire" = "Grasp of the Stolen Fire",
+			"t3_severed" = "Dominion of the Severed Thread",
+			"t3_grave" = "Dominion of the Open Grave",
+			"t3_vow" = "Dominion of the Broken Vow",
+			"t3_hunger" = "Dominion of the Gnawing Hunger",
+			"t3_fire" = "Dominion of the Stolen Fire",
+			"crossing" = "Walker of Many Paths",
+			"return" = "One Who Came Back",
+			"unspoken" = "The Unspoken",
+		)
 	return names
 
 /proc/taboo_title_name(id)

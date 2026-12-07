@@ -27,7 +27,9 @@
 var/global/list/taboo_stances = null
 
 /proc/taboo_tier_names()
-	var/static/list/names = list("Glimpse", "Grasp", "Dominion")
+	var/static/list/names
+	if(!names)
+		names = list("Glimpse", "Grasp", "Dominion")
 	return names
 
 /proc/taboo_node_id(path, tier)

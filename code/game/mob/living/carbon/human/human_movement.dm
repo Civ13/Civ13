@@ -64,7 +64,9 @@
 		if (istype(r_hand, /obj/item/weapon/shield))
 			tally += r_hand.slowdown
 	if (buckled && istype(buckled, /obj/structure/bed/chair/wheelchair))
-		var/static/list/wheelchair_limbs = list("l_hand","r_hand","l_arm","r_arm")
+		var/static/list/wheelchair_limbs
+		if(!wheelchair_limbs)
+			wheelchair_limbs = list("l_hand","r_hand","l_arm","r_arm")
 		for (var/organ_name in wheelchair_limbs)
 			var/obj/item/organ/external/E = get_organ(organ_name)
 			if (!E || E.is_stump())

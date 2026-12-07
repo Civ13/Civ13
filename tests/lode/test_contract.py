@@ -66,8 +66,8 @@ class Balance(unittest.TestCase):
         self.assertIn('.[/obj/item/stack/ore/tailings] = 1', SOURCE)
 
     def test_seams_sum_to_100(self):
-        block = SEAMS[SEAMS.index('var/static/list/ores = list('):]
-        block = block[:block.index('\n\t)')]
+        block = SEAMS[SEAMS.index('ores = list('):]
+        block = block[:block.index('\n\t\t)')]
         weights = [int(w) for w in re.findall(r'= list\((\d+),', block)]
         self.assertEqual(sum(weights), 100)
         self.assertIn('/obj/item/stack/ore/gold_quartz = list(3, 1, 2, 4)', SEAMS)

@@ -106,11 +106,13 @@
 
 // The name of a BYOND direction, or null for none.
 /proc/wiremod_compass_name(direction)
-	var/static/list/compass = list(
-		"[NORTH]" = "north", "[SOUTH]" = "south", "[EAST]" = "east", "[WEST]" = "west",
-		"[NORTHEAST]" = "northeast", "[NORTHWEST]" = "northwest",
-		"[SOUTHEAST]" = "southeast", "[SOUTHWEST]" = "southwest",
-	)
+	var/static/list/compass
+	if(!compass)
+		compass = list(
+			"[NORTH]" = "north", "[SOUTH]" = "south", "[EAST]" = "east", "[WEST]" = "west",
+			"[NORTHEAST]" = "northeast", "[NORTHWEST]" = "northwest",
+			"[SOUTHEAST]" = "southeast", "[SOUTHWEST]" = "southwest",
+		)
 	return compass["[direction]"]
 
 // A living thing's health, or null for anything that is not a mob.
