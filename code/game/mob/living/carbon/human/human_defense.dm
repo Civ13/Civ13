@@ -484,13 +484,11 @@ bullet_act
 							if (istype(AC, /obj/item/clothing/accessory/armor/coldwar/plates))
 								var/obj/item/clothing/accessory/armor/coldwar/plates/ACP = AC
 								for (var/obj/item/weapon/armorplates/plt in ACP.hold)
-									if (type == "melee" || is_melee_hit_kind(type) || type == "arrow" || type == "gun")
-										protection += plt.protection
+									protection += plt.plate_protection(type) // ballistic_families.dm
 				if(istype(C, /obj/item/clothing/suit/storage))
 					var/obj/item/clothing/suit/storage/S = C
 					for (var/obj/item/weapon/armorplates/P in S.pockets)
-						if (type == "melee" || is_melee_hit_kind(type) || type == "arrow" || type == "gun")
-							protection += P.protection
+						protection += P.plate_protection(type)
 
 	return protection
 
@@ -592,6 +590,7 @@ bullet_act
 
 /mob/living/human/hit_with_weapon(obj/item/I, mob/living/user, var/effective_force, var/hit_zone)
 	effective_force *= death_weakness_scale(user, src)
+	effective_force *= I.attack_style_force_factor() // attack_styles.dm
 	if (user != src && effective_force > 0)
 		if (justice_magic_check(user, "harm", src)) // faction_magic_law.dm
 			return

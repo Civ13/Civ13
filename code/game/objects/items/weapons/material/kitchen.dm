@@ -95,9 +95,6 @@
 /*
  * Knives
  */
-#define SLASH 1
-#define STAB 2
-#define BASH 3
 
 /obj/item/weapon/material/kitchen/utensil/knife
 	tool_flags = TOOL_KNIFE

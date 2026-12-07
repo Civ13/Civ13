@@ -99,6 +99,8 @@
 	var/damage = impact.damage
 	if (impact.stopped)
 		playsound(src, "ric_sound", 50, TRUE, -2)
+		if (ishuman(src))
+			H.ballistic_bruise(P, def_zone, impact.damage_in) // ballistic_families.dm
 	// Armor wears by the share of the hit it absorbed, never negatively.
 	if (ishuman(src))
 		H.damage_armor(def_zone, impact.wear)

@@ -118,11 +118,15 @@ var/global/list/ammo_profiles_by_id = null
 	var/datum/projectile_impact/impact = new
 	impact.target = src
 	impact.def_zone = def_zone
-	impact.armor = getarmor(def_zone, P.check_armor)
+	// A bullet checks the armour for its kind (ballistic_families.dm).
+	impact.armor = getarmor(def_zone, P.check_armor == "gun" ? gun_armor_key(P.get_bullet_kind()) : P.check_armor)
 	impact.damage_in = max(P.damage, 0)
 	impact.damage = projectile_armor_residual(P.damage, P.armor_penetration, impact.armor)
 	impact.absorbed = max(impact.damage_in - impact.damage, 0)
 	impact.wear = impact.absorbed * 0.01
+	if (ishuman(src) && P.check_armor == "gun")
+		var/mob/living/human/H = src
+		impact.wear = H.ballistic_crack_wear(P, def_zone, impact.wear)
 	impact.stopped = impact.armor > 0 && impact.damage <= 0 && impact.damage_in > 0
 	return impact
 

@@ -81,6 +81,9 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 	if (!combat_stance_active() || target == src || !ishuman(target) || a_intent == I_HELP)
 		return targeted_organ
 	var/zone = choose_combat_zone(target, weapon, kind)
+	if (zone && kind == COMBAT_ATTACK_WEAPON && combat_stance == COMBAT_STANCE_MEASURED && istype(weapon, /obj/item))
+		var/obj/item/W = weapon
+		W.measured_attack_style(src, target, zone) // attack_styles.dm
 	return zone ? zone : targeted_organ
 
 /// Returns TRUE when a non-manual combat stance is active.

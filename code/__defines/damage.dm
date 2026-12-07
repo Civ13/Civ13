@@ -19,6 +19,10 @@
 #define HIT_CUT "cut"
 #define HIT_PIERCE "pierce"
 #define HIT_BLUNT "blunt"
+/// Weapon attack styles (atk_mode on swords, knives, bayonets, polearms; attack_styles.dm).
+#define SLASH 1
+#define STAB 2
+#define BASH 3
 /// Bullet kinds (code/modules/projectiles/bullet_kinds.dm): what a round is,
 /// which ballistic armour families treat differently. Calibre still sets
 /// penetration; the kind only says how much a given armour counts against it.
@@ -29,6 +33,10 @@
 #define BULLET_RIFLE "rifle"
 #define BULLET_HEAVY "heavy"
 #define BULLET_FRAGMENT "fragment"
+/// Ballistic armour families (code/game/objects/ballistic_families.dm).
+#define BALLISTIC_SOFT "soft"
+#define BALLISTIC_HARD "hard"
+#define BALLISTIC_CERAMIC "ceramic"
 /// Armor families (code/game/objects/armor_families.dm): how a piece is built
 /// decides which kinds of hit it resists well.
 #define ARMOR_FAMILY_PADDED "padded"
