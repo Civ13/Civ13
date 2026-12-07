@@ -2521,6 +2521,7 @@
 #include "code\modules\webhooks\webhooks.dm"
 #include "code\modules\webhooks\game_ready.dm"
 #include "code\modules\webhooks\lobby_relay.dm"
+#include "code\modules\webhooks\discord_notices.dm"
 #include "code\modules\wiremod\components\action\light.dm"
 #include "code\modules\wiremod\components\action\pathfinder.dm"
 #include "code\modules\wiremod\components\action\printer.dm"

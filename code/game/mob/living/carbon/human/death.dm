@@ -68,6 +68,7 @@
 	if (!divine_in_challenge()) // divine_holy_war.dm: a Champion challenge costs no legacy
 		death_legacy_note(src, gibbed)
 	faith_note_death(src) // faith_ranks.dm: a head's death starts the 7 days to a new head
+	discord_notice_death(src) // discord_notices.dm: tells an away owner who opted in
 	forget_recipe_knowledge()
 	scholar_life_id = null
 	recruitment_life_id = null // a death ends every recruitment application of this life
