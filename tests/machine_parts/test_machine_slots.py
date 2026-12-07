@@ -335,5 +335,36 @@ class InUse(unittest.TestCase):
         self.assertIn('if (locking && L.spring_wear >= MACHINE_PART_WORN_OUT)', body)
 
 
+class ToolParts(unittest.TestCase):
+    """Hafted work tools wear head, handle and lashing apart
+    (tool_part_wear.dm): a handle or lashing that gives out hands the head
+    back, and only the head takes sharpening."""
+
+    def read(self, path):
+        return (ROOT / path).read_text(encoding='utf-8')
+
+    def test_hooks_are_in_place(self):
+        self.assertIn('if (!wear_split(amount))', self.read('code/_helpers/item_wear.dm'))
+        weapons = self.read('code/game/objects/items/weapons/material/material_weapons.dm')
+        self.assertIn('if (tool_parts_break(consumed))', weapons)
+        self.assertIn('examine_tool_parts(user)', weapons)
+        self.assertIn('T.tool_head_full()', self.read('code/game/objects/structures/repairing.dm'))
+        self.assertIn('tool_relash(I, A, user)', self.read('code/modules/materials/machine_slots.dm'))
+        self.assertIn('isnull(G.tool_binding_condition)', self.read('code/modules/persistence/region_travel_gear.dm'))
+        self.assertIn('tool_part_wear.dm', self.read('civ13.dme'))
+
+    def test_hatchets_wear_their_lashing_and_quality(self):
+        misc = self.read('code/game/objects/items/weapons/material/misc.dm')
+        body = misc.split('/obj/item/weapon/material/hatchet/apply_wear(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('crafted_wear(amount)', body)
+        self.assertIn('wear_hatchet_lashing(amount)', body)
+        self.assertIn('lashing_gone', misc)
+
+    def test_state_is_numbers_only(self):
+        source = self.read('code/game/objects/items/weapons/material/tool_part_wear.dm')
+        self.assertIn('\tvar/tool_binding_condition\n', source)
+        self.assertNotRegex(source, r'var/list/tool_')
+
+
 if __name__ == '__main__':
     unittest.main()

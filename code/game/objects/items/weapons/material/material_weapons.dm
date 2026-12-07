@@ -100,6 +100,8 @@
 
 /obj/item/weapon/material/check_health(consumed)
 	if (health<=0 || maxhealth <=0)
+		if (tool_parts_break(consumed)) // tool_part_wear.dm: a handle or lashing gave out
+			return TRUE
 		shatter(consumed)
 		return TRUE
 	return FALSE
@@ -153,6 +155,7 @@
 		to_chat(user, "<b>Material:</b> [material.display_name] - [material.property_summary()].")
 	if (tool_head_material && tool_handle_material)
 		to_chat(user, "<b>Components:</b> [tool_head_material] head (quality [tool_head_quality]), [tool_handle_material] handle (quality [tool_handle_quality]).")
+	examine_tool_parts(user) // tool_part_wear.dm
 	switch(crafting_quality)
 		if (-100 to 0.85)
 			to_chat(user, "<b>Quality:</b> Very Crude")

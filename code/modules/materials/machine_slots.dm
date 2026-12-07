@@ -560,6 +560,9 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	if (istype(P))
 		// A spring also fits a door closer or a lock (machine_upkeep.dm).
 		return P.fit_recipe_slot(A, user) || machine_fit_host_spring(A, P, user)
+	// Sinew, rope or twine lashes a tool head tight again (tool_part_wear.dm).
+	if (istype(I, /obj/item/stack) && istype(A, /obj/item/weapon/material) && tool_relash(I, A, user))
+		return TRUE
 	if (isobj(A) && ishuman(user) && machine_grease_source(I) && machine_greasable_slots(A))
 		var/mob/living/human/H = user
 		if (H.a_intent == I_HARM)
