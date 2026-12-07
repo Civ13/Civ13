@@ -48,6 +48,7 @@ var/global/list/processing_recipes = null
 			new /datum/processing_recipe("mortar", null, /obj/item/weapon/reagent_containers/food/snacks/grown/sunflower_seeds, "sunflower_oil", 5),
 			new /datum/processing_recipe("mortar", null, /obj/item/stack/farming/seeds/flax, "linseed_oil", 2),
 			new /datum/processing_recipe("mortar", null, /obj/item/weapon/reagent_containers/food/snacks/grown/olives, "olive_oil", 6),
+			new /datum/processing_recipe("mortar", null, /obj/item/stack/medical/wild_herb/poison/castor, "castor_oil", 3),
 			new /datum/processing_recipe("mortar", null, /obj/item/weapon/reagent_containers/food/snacks/roasted_coffee, "coffee_grounds", 3),
 			new /datum/processing_recipe("mortar", null, /obj/item/stack/material/poppy, "poppy_straw", 3),
 			new /datum/processing_recipe("mortar", null, /obj/item/stack/material/coca, "coca_leaf", 3),

@@ -42,6 +42,7 @@
 	dest.part_wear = from.part_wear
 	dest.part_wear_high = from.part_wear_high
 	dest.part_greased = from.part_greased
+	dest.grease_castor = from.grease_castor
 
 // ---- wheels ---------------------------------------------------------------
 
