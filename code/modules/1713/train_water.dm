@@ -321,11 +321,14 @@
 // Fills what stands within reach. Returns the water that went out.
 /// Fills the takers in reach from the water source. Returns the amount given.
 /obj/structure/rail_water/proc/fill_takers()
-	var/obj/structure/rail_water/tower/T = source()
+	return fill_water_receivers(source(), takers())
+
+// Transfers to the selected, currently reachable receivers, returning the amount delivered.
+/obj/structure/rail_water/proc/fill_water_receivers(obj/structure/rail_water/tower/T, list/receivers)
 	if (!T || T.water <= 0)
 		return 0
 	. = 0
-	for (var/obj/structure/trains/taker in takers())
+	for (var/obj/structure/trains/taker in receivers)
 		var/gave = 0
 		if (istype(taker, /obj/structure/trains/locomotive/coal))
 			var/obj/structure/trains/locomotive/coal/E = taker
@@ -357,7 +360,8 @@
 	if (!T)
 		to_chat(user, "<span class = 'warning'>No water tower stands within [WATER_CRANE_PIPE] tiles to feed \the [src].</span>")
 		return
-	if (!takers().len)
+	var/list/starting_takers = takers()
+	if (!starting_takers.len)
 		return nothing_to_fill(user)
 	if (T.water <= 0)
 		to_chat(user, "<span class = 'warning'>The water tower is empty.</span>")
@@ -368,7 +372,11 @@
 	busy = FALSE
 	if (!done)
 		return
-	var/gave = fill_takers()
+	T = source()
+	if (!T || T.water <= 0)
+		to_chat(user, "<span class = 'warning'>The spout no longer has water to draw.</span>")
+		return
+	var/gave = fill_water_receivers(T, takers() & starting_takers)
 	if (gave > 0)
 		playsound(loc, 'sound/effects/watersplash.ogg', 80, TRUE)
 		user.visible_message("[user] fills up from \the [src].", "You run [round(gave)] units of water in. The tower holds [round(T.water)] more.")
