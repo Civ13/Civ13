@@ -1055,19 +1055,18 @@ def dial(f, cx, cy, level, stall=False):
 
 
 def shaft_gauge(vert, level, stall=False):
-    """The iron line shaft with a dial gauge: beside the bearing on an iron
-    post when the shaft runs down the tile, standing on the bearing cap when
-    it runs across."""
+    """The iron line shaft with a dial gauge standing on the bearing cap on a
+    short stem, centred on the shaft line whichever way the shaft runs."""
     def extra(f):
         if vert:
-            f.rect(23, 21, 27, 22, IRON[1])                  # foot
-            f.hline(23, 27, 21, IRON[0])
-            f.hline(24, 27, 22, IRON[2])
-            f.vline(25, 14, 20, IRON[1])                     # post
-            f.vline(24, 14, 20, IRON[0])
-            f.hline(22, 23, 15, IRON[1])                     # take-off from the bearing
-            f.put(22, 15, GREASE)
-            dial(f, 25, 9, level, stall)
+            # the shaft is 15-17, so the 9px dial centres on 16 exactly; a
+            # brass boss on the cap carries it so the stem reads against the
+            # iron of the block and the shaft behind
+            f.rect(15, 14, 17, 15, BRASS[1])
+            f.vline(15, 14, 15, BRASS[0])
+            f.vline(17, 14, 15, BRASS[2])
+            f.hline(14, 18, 16, IRON[2])                     # its seat on the cap
+            dial(f, 16, 9, level, stall)
         else:
             f.rect(15, 14, 16, 15, IRON[1])
             f.vline(15, 14, 15, IRON[0])
