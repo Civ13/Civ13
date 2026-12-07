@@ -100,6 +100,27 @@ var/cu_runtime_error = FALSE
 		back += R.amount
 		qdel(R)
 	cu_check(back == 5 && K.shell_charge == 0, "emptying the kiln returns the crushed shell ([back])")
+	// The kiln should return every unburned block even onto existing piles.
+	new /obj/item/stack/material/stone(T, 7, FALSE)
+	new /obj/item/stack/material/marble(T, 48, FALSE)
+	var/obj/item/stack/material/stone/stone = new(H.loc, 6, FALSE)
+	var/obj/item/stack/material/marble/marble = new(H.loc, 5, FALSE)
+	K.attackby(stone, H)
+	K.attackby(marble, H)
+	cu_check(K.stone_charge == 6 && K.marble_charge == 5, "the kiln loads both kinds of block")
+	K.empty()
+	var/stone_total = 0
+	var/marble_total = 0
+	for (var/obj/item/stack/material/stone/stone_output in T)
+		if (!QDELETED(stone_output))
+			stone_total += stone_output.amount
+	for (var/obj/item/stack/material/marble/marble_output in T)
+		if (!QDELETED(marble_output))
+			marble_total += marble_output.amount
+			cu_check(marble_output.amount <= marble_output.max_amount, "refunded marble stays in legal stacks")
+	cu_check(stone_total == 13, "emptying returns all six stones to the tile ([stone_total])")
+	cu_check(marble_total == 53, "emptying returns all five marble blocks to the tile ([marble_total])")
+	cu_check(!K.charge(), "emptying clears the unburned charge")
 	K.shell_charge = 3
 	K.stone_charge = 2
 	K.process()
