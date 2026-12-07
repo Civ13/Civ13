@@ -44,7 +44,7 @@ cancellation and operator pause.
   | `visits` | `visit_status`, `visit_order`, `visit_start` |
   | `ooc` | the `ooc` character action (with `characters`) |
   | `bug_report` | the `bug_report` character action (with `characters`) |
-  | `discord_bridge` | `orders_list`, `orders_post`, `orders_cancel`, `ai_slots`, `ai_request`, `ai_result` (see Discord bridge) |
+  | `discord_bridge` | `orders_list`, `orders_post`, `orders_cancel`, `mail_list`, `mail_send`, `ai_slots`, `ai_request`, `ai_result` (see Discord bridge) |
   | `*` | everything |
 
 - **Audit.** Every mutating action is written to the admin log as
@@ -711,6 +711,24 @@ answer.
 
 Posts and cancels go to the admin log and the faction's treasury log under the
 character's name.
+
+Letters between members of one faction
+([faction_letters.dm](../code/game/objects/structures/faction_letters.dm)) use
+the same characters and board. A letter travels for a time set by the land's
+era, then waits at the board until its addressee uses "Collect letters" there
+and gets a sealed envelope. Owner keys never leave the game.
+
+- `mail_list` returns `characters` (each with `slot`, `name`, `faction`,
+  `board`, up to 25 fellow member `members` by name, arrived `letters` with
+  `id`, `from` and `text`, and `on_the_way`, the count of its own letters still
+  travelling) and `delay`, the travel time in minutes. It is a read.
+- `mail_send` sends `text` (up to 1,000 characters, markup removed) from the
+  character in `slot` to the living member of the same faction in this land
+  named `to`. It fails with `refused` and the reason for a name that matches
+  nobody or more than one member, a full board (60 letters), an addressee with
+  10 letters waiting, or a fifth letter from that character within a day. It
+  returns `to` and `minutes`. The addressee's owner gets a `letter` notice when
+  it arrives, unless they are playing.
 
 AI jobs for inactive characters use the same scope and the same private
 transfer dispatch as the Characters window

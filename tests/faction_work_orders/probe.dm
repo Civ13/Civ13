@@ -120,6 +120,7 @@ var/list/work_fixture_failures = list()
 	work_fixture_check(B.work_orders_deliver(leader, 2, plank_order_goods) == 1, "partial delivery before restart")
 	work_fixture_check(work_fixture_coins(vault) == 14 && work_fixture_coins(B.work_order_find(2)) == 9 && work_fixture_goods(B) == 6, "three balances agree before save")
 
+	work_fixture_letters_create(B, leader, first, outsider)
 	map_storage.clear_bookkeeping()
 	map_storage.saving_z = 1
 	var/savefile/F = new("orders.sav")
@@ -156,10 +157,40 @@ var/list/work_fixture_failures = list()
 	work_fixture_check(B.work_orders_cancel(leader, 2) && !B.work_order_find(2) && work_fixture_coins(vault) == 23, "authorized cancellation refunds only the nine unused physical coins")
 	work_fixture_check(!B.work_orders_cancel(leader, 2) && work_fixture_coins(vault) == 23, "replaying cancellation does not duplicate a refund")
 	work_fixture_check(B.work_orders_collect(leader) && work_fixture_goods(B) < 6, "an officer retrieves real delivered stock")
+	work_fixture_letters_restore(B, leader, first)
 	work_fixture_worker(B, leader, first)
 	first.forceMove(locate(4, 6, 1))
 	work_fixture_plank_order(B, leader)
 	work_fixture_discord(B, vault, leader, first)
+
+// Letters between members: refusals, arrival and the sealed envelope survive a save.
+/proc/work_fixture_letters_create(obj/structure/noticeboard/B, mob/living/human/leader, mob/living/human/first, mob/living/human/outsider)
+	work_fixture_check(B.letters_send_refusal(leader, "Dee Finch", "Hi") && !B.letters_send(leader, "Dee Finch", "Hi"), "a letter to an outsider is refused")
+	work_fixture_check(B.letters_send_refusal(leader, "Bo Tanner", "   "), "an empty letter is refused")
+	work_fixture_check(B.letters_send_refusal(outsider, "Bo Tanner", "Hi"), "an outsider cannot write through the board")
+	var/list/letter = B.letters_send(leader, "Bo Tanner", "Bring <b>logs</b>\nto the mill.")
+	work_fixture_check(letter && letter["to_name"] == "Bo Tanner" && letter["from_name"] == "Ada Reeve" && !findtext(letter["text"], "<"), "a letter is addressed by name and loses markup")
+	work_fixture_check(!B.letters_for(first.persistence_owner_ckey).len && B.letters_on_the_way(leader.persistence_owner_ckey) == 1, "a letter takes time to arrive")
+	for (var/i in 1 to 4)
+		B.letters_send(leader, "Bo Tanner", "Letter [i]")
+	work_fixture_check(findtext(B.letters_send_refusal(leader, "Bo Tanner", "One more"), "today"), "a character sends at most five letters a day")
+	for (var/list/L in B.board_letters)
+		L["due"] = world.realtime - 10
+
+/proc/work_fixture_letters_restore(obj/structure/noticeboard/B, mob/living/human/leader, mob/living/human/first)
+	work_fixture_check(B.letters_for(first.persistence_owner_ckey).len == 5 && !B.letters_for(leader.persistence_owner_ckey).len, "arrived letters survive a restart and wait only for their addressee")
+	work_fixture_check(!B.letters_collect(leader), "nobody else collects another member's letters")
+	var/count = B.letters_collect(first)
+	var/obj/item/weapon/storage/envelope/E = locate() in first
+	if (!E)
+		E = locate() in get_turf(first)
+	var/obj/item/weapon/paper/P = E ? locate(/obj/item/weapon/paper) in E : null
+	work_fixture_check(count == 5 && E?.sealed && !E.opened && P && findtext(P.info, "logs") && findtext(P.info, "Ada Reeve"), "the addressee collects sealed envelopes holding each letter")
+	work_fixture_check(!B.letters_for(first.persistence_owner_ckey).len && !B.letters_collect(first), "a letter is collected once")
+	for (var/obj/item/weapon/storage/envelope/old in first)
+		qdel(old)
+	for (var/obj/item/weapon/storage/envelope/old in get_turf(first))
+		qdel(old)
 
 // Runs one Discord bridge action and returns list(ok, result or error code, detail).
 /proc/work_fixture_bridge(action, list/req)
@@ -227,6 +258,17 @@ var/list/work_fixture_failures = list()
 	work_fixture_check(!unlinked[1] && unlinked[2] == "not_found", "AI jobs need a verified ckey")
 	var/list/stranger = work_fixture_bridge("ai_result", list("job" = "1"))
 	work_fixture_check(!stranger[1] && stranger[2] == "not_found", "the bridge cannot read other agents' jobs")
+	var/list/mail = work_fixture_bridge("mail_list", list("discord" = "222222222222222222"))
+	var/list/mail_row = mail[1] && length(mail[2]["characters"]) == 1 ? mail[2]["characters"][1] : null
+	work_fixture_check(mail_row?["board"] && ("Ada Reeve" in mail_row["members"]) && !("Bo Tanner" in mail_row["members"]) && !("Dee Finch" in mail_row["members"]) && isnum(mail[2]["delay"]), "Discord lists fellow members to write to, never the writer or outsiders")
+	var/list/sent = work_fixture_bridge("mail_send", list("discord" = "222222222222222222", "slot" = 2, "to" = "ada reeve", "text" = "Meet me at the mill."))
+	work_fixture_check(sent[1] && sent[2]["to"] == "Ada Reeve" && isnum(sent[2]["minutes"]), "a Discord letter goes to the member named, whatever the case")
+	var/list/mail_after = work_fixture_bridge("mail_list", list("discord" = "222222222222222222"))
+	work_fixture_check(mail_after[1] && mail_after[2]["characters"][1]["on_the_way"] == 1, "the writer sees the letter on its way")
+	var/list/to_outsider = work_fixture_bridge("mail_send", list("discord" = "222222222222222222", "slot" = 2, "to" = "Dee Finch", "text" = "Hello"))
+	work_fixture_check(!to_outsider[1] && to_outsider[2] == "refused" && findtext(to_outsider[3], "No member"), "a letter never reaches someone outside the faction")
+	var/list/stranger_mail = work_fixture_bridge("mail_send", list("discord" = "333333333333333333", "slot" = 1, "to" = "Ada Reeve", "text" = "Hello"))
+	work_fixture_check(!stranger_mail[1] && stranger_mail[2] == "not_found", "an account with no character here sends no letter")
 	leader.persistence_owner_ckey = leader_owner
 	first.persistence_owner_ckey = first_owner
 	fdel("SQL/approved.txt")

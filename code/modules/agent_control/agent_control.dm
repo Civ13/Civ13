@@ -345,7 +345,7 @@ var/global/list/agent_characters = list()
 		game_log("AGENT", "[A.name] denied [action]: missing scope [spec["scope"]].")
 		return error("forbidden", "Requires scope [spec["scope"]].", request_id)
 	// An agent that can change the world counts as playing it (unplayed_since_load.dm).
-	if (!(action in list("character_session", "character_join", "orders_list", "ai_slots", "ai_request", "ai_result")) && !(spec["scope"] in list("observe", "vars_read")))
+	if (!(action in list("character_session", "character_join", "orders_list", "ai_slots", "ai_request", "ai_result", "mail_list")) && !(spec["scope"] in list("observe", "vars_read")))
 		persistence_note_played("agent [A.name] used [action]")
 
 	// Transport metadata is never accepted from the action's JSON arguments.
@@ -436,6 +436,8 @@ var/global/list/agent_characters = list()
 		"ai_slots" = list("scope" = "discord_bridge"),
 		"ai_request" = list("scope" = "discord_bridge"),
 		"ai_result" = list("scope" = "discord_bridge"),
+		"mail_list" = list("scope" = "discord_bridge"),
+		"mail_send" = list("scope" = "discord_bridge"),
 	)
 
 // Direct calls, not call(): BYOND does not propagate agent_fail() exceptions
@@ -484,6 +486,8 @@ var/global/list/agent_characters = list()
 		if ("ai_slots") return act_ai_slots(A, req)
 		if ("ai_request") return act_ai_request(A, req)
 		if ("ai_result") return act_ai_result(A, req)
+		if ("mail_list") return act_mail_list(A, req)
+		if ("mail_send") return act_mail_send(A, req)
 	agent_fail("unknown_action")
 
 // ---------------------------------------------------------------------------
