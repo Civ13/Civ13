@@ -27,7 +27,8 @@
 #define TRAIN_MFD_ASIDE 2                  // tiles from the rails a lineside post may stand
 #define TRAIN_MFD_STOP_SIGHT 40            // tiles the STOP page looks ahead for something to stop at
 
-/obj/structure/trains/locomotive/mfd_kind()
+// Every car of a train draws its pages as a train's.
+/obj/structure/trains/mfd_kind()
 	return "train"
 
 /obj/structure/trains/locomotive/mfd_pages(mob/user)

@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FRAME = (ROOT / 'code/modules/mfd/mfd.dm').read_text(encoding='utf-8')
 PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
 TRAIN = (ROOT / 'code/modules/1713/train_mfd.dm').read_text(encoding='utf-8')
+HULL = (ROOT / 'code/modules/naval/hull_mfd.dm').read_text(encoding='utf-8')
 HUD = (ROOT / 'code/_onclick/hud/hud_trains.dm').read_text(encoding='utf-8')
 
 
@@ -57,8 +58,31 @@ class VehicleMfdSources(unittest.TestCase):
     def test_every_train_page_has_a_layout(self):
         html = page_html()
         pages = re.search(r'return list\(("[A-Z]+"(?:, "[A-Z]+")*)\)', TRAIN).group(1)
+        self.assertIn('mfd_kind()\n\treturn "train"', TRAIN)
         for page in re.findall(r'"([A-Z]+)"', pages):
-            self.assertIn("id='p_%s'" % page, html)
+            self.assertIn("id='p_train_%s'" % page, html)
+            self.assertIn("'train/%s':" % page, html)
+
+    def test_every_hull_page_has_a_layout(self):
+        html = page_html()
+        pages = re.search(r'return list\(("[A-Z]+"(?:, "[A-Z]+")*)\)', HULL).group(1)
+        self.assertIn('mfd_kind()\n\treturn "hull"', HULL)
+        for page in re.findall(r'"([A-Z]+)"', pages):
+            self.assertIn("id='p_hull_%s'" % page, html)
+            self.assertIn("'hull/%s':" % page, html)
+
+    def test_a_page_is_drawn_and_worked_only_under_its_own_kind(self):
+        html = page_html()
+        # The renderer is found by kind and page, never by the page's name alone.
+        self.assertIn("var key=(R.kind||'')+'/'+R.page", html)
+        self.assertIn("PAGES.hasOwnProperty(key)?key:'GEN'", html)
+        self.assertNotRegex(html, r"PAGES\[R\.page\]")
+        # Train keys, controls and stop targets ask for the train; helm orders for a hull.
+        self.assertIn("if(R.kind=='train'&&(R.page=='DRIVE'||R.page=='STOP')&&i>=0", html)
+        self.assertIn("if(R.kind=='train'&&R.page=='STOP'&&i>=0", html)
+        self.assertIn("else if(R.kind=='train'&&(SHOWN=='train/DRIVE'||SHOWN=='train/STOP'))", html)
+        self.assertIn("if(R.kind=='hull'&&(R.page=='HELM'||R.page=='CHART')&&i>=0", html)
+        self.assertIn("else if(R.kind=='hull'&&SHOWN=='hull/HELM')", html)
 
     def test_controls_go_through_the_menu(self):
         body = TRAIN[TRAIN.index('/obj/structure/trains/locomotive/mfd_order('):]
