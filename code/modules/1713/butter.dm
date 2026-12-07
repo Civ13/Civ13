@@ -204,6 +204,9 @@
 	if (rotten)
 		to_chat(user, SPAN_WARNING("\The [src] is rancid."))
 		return FALSE
+	if (S.rotten || (S.decay > 0 && S.decaytimer >= S.decay))
+		to_chat(user, SPAN_WARNING("The bread has already spoiled."))
+		return FALSE
 	if (!reagents || reagents.get_reagent_amount("butter") < 1)
 		to_chat(user, SPAN_WARNING("There is not enough butter left."))
 		return FALSE
@@ -213,6 +216,9 @@
 	var/turf/T = get_turf(S)
 	var/held = (S.loc == user)
 	var/obj/item/weapon/reagent_containers/food/snacks/buttered_bread/BB = new(T)
+	// Butter is a topping, not a way to preserve the bread.
+	if (S.decay > 0)
+		BB.decaytimer = max(0, BB.decay - (S.decay - S.decaytimer))
 	S.transfer_reagents_to_spread(BB.reagents, BUTTER_PER_SPREAD)
 	var/spread = min(BUTTER_PER_SPREAD, reagents.get_reagent_amount("butter"))
 	reagents.remove_reagent("butter", spread)

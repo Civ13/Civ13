@@ -136,11 +136,17 @@ var/butter_wait_calls = 0
 	var/obj/item/weapon/reagent_containers/food/snacks/breadslice/S1 = new(stand)
 	var/obj/item/weapon/reagent_containers/food/snacks/breadslice/S2 = new(stand)
 	var/bread = S1.reagents.total_volume
+	S1.decaytimer = S1.decay - 1 MINUTE
 	var/obj/item/weapon/reagent_containers/food/snacks/buttered_bread/BB = B.spread_butter(S1, H)
 	butter_check(istype(BB) && QDELETED(S1) && BB.reagents.get_reagent_amount("butter") == 5 && BB.reagents.total_volume == bread + 5, "butter spreads on bread, keeping the bread")
 	butter_check(!QDELETED(B) && B.reagents.get_reagent_amount("butter") == 5, "half the pat is left")
-	B.spread_butter(S2, H)
-	butter_check(QDELETED(B), "a pat spreads two slices")
+	butter_check(BB && BB.decay - BB.decaytimer == 1 MINUTE, "buttering an old slice does not extend its remaining shelf life")
+	var/obj/item/weapon/reagent_containers/food/snacks/breadslice/spoiled = new(stand)
+	spoiled.decaytimer = spoiled.decay
+	butter_check(!B.spread_butter(spoiled, H) && !QDELETED(spoiled) && !QDELETED(B) && B.reagents.get_reagent_amount("butter") == 5, "a spoiled slice and the remaining butter are left alone")
+	if (!QDELETED(B))
+		var/obj/item/weapon/reagent_containers/food/snacks/buttered_bread/fresh = B.spread_butter(S2, H)
+		butter_check(fresh && !fresh.decaytimer && QDELETED(B), "fresh bread keeps its normal shelf life and uses the last serving")
 	for (var/obj/item/I in stand)
 		qdel(I)
 	qdel(H)
