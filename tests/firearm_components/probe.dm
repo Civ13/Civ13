@@ -187,6 +187,41 @@
 	parts_check(G.firearm_install(worn, H) && G.firearm_part_condition["barrel"] == 0, "reinstalling a worn barrel does not repair it")
 	G.firearm_part_condition["barrel"] = 0.5
 
+	// The action and feed wear too: worn they may jam, worn out they block firing.
+	var/action_before = G.firearm_part_condition["action"]
+	var/feed_before = G.firearm_part_condition["feed"]
+	G.firearm_wear()
+	parts_check(G.firearm_part_condition["action"] < action_before && G.firearm_part_condition["feed"] < feed_before, "a shot wears the action and the feed")
+	parts_check(G.firearm_part_condition["feed"] < G.firearm_part_condition["action"], "the feed wears faster than the action")
+	G.firearm_part_condition["action"] = 0.01
+	var/stoppages = 0
+	for(var/i in 1 to 200)
+		G.next_fire_time = 0
+		if(G.firearm_stoppage(null))
+			stoppages++
+	parts_check(stoppages > 0 && stoppages < 200, "a badly worn action sometimes fails to cycle ([stoppages] of 200)")
+	G.firearm_part_condition["action"] = 0
+	parts_check(G.firearm_fire_block() == "its action is worn out", "a worn-out action blocks firing")
+	G.firearm_part_condition["action"] = 1
+	G.firearm_part_condition["feed"] = 0
+	parts_check(G.firearm_fire_block() == "its feed is worn out", "a worn-out feed blocks firing")
+	G.firearm_part_condition["feed"] = 1
+	stoppages = 0
+	for(var/i in 1 to 200)
+		if(G.firearm_stoppage(null))
+			stoppages++
+	parts_check(!stoppages, "sound parts never jam")
+	G.firearm_set_part_life("barrel", 1.4, 1.1)
+	parts_check(G.firearm_part_life_factor("barrel") == 1.5 && G.firearm_part_maker_quality("barrel") == 1.4, "a well-made, well-fitted barrel lasts longer, capped at x1.5")
+	var/before = G.firearm_part_condition["barrel"]
+	G.firearm_wear()
+	parts_check(abs((before - G.firearm_part_condition["barrel"]) - 1 / 1500) < 0.00001, "and wears at that rate")
+	var/obj/item/weapon/gun_component/fine = G.firearm_remove("barrel", H)
+	parts_check(fine && fine.maker_quality == 1.4, "a removed part keeps its maker's quality")
+	parts_hold(H, fine)
+	G.firearm_install(fine, H)
+	G.firearm_part_condition["barrel"] = 0.5
+
 	// Factory route: every part and the bare receiver are fabricator outputs,
 	// and a receiver built from them fires.
 	factory_load_recipes()

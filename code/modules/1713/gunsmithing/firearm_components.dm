@@ -13,6 +13,14 @@
 #define FIREARM_SLOT_FURNITURE "furniture"
 // Shots a barrel lasts from full condition.
 #define FIREARM_BARREL_LIFE 1000
+// Component wear (Val 2026-12-06): the action and the feed wear with every
+// shot too, more slowly than the barrel. Below FIREARM_PART_WORN a worn
+// action or feed can fail to cycle or feed (up to FIREARM_STOPPAGE_MAX percent
+// a shot); worn out, the gun will not fire until the part is replaced.
+#define FIREARM_ACTION_LIFE 4000
+#define FIREARM_FEED_LIFE 2500
+#define FIREARM_PART_WORN 0.25
+#define FIREARM_STOPPAGE_MAX 20
 
 /datum/firearm_component
 	var/id
@@ -3258,6 +3266,9 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	// Saved state, null until first used: slot -> component id and slot -> condition (0..1).
 	var/list/firearm_part_ids = null
 	var/list/firearm_part_condition = null
+	// slot -> how much longer the part lasts for its maker's and fitter's skill
+	// (crafting_quality.dm). A slot not listed is 1: a standard part.
+	var/list/firearm_part_life = null
 
 // Builds the preset parts once. A gun saved with parts keeps them; a gun saved
 // before parts existed gets its preset on first use, never twice.
@@ -3303,6 +3314,10 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 		return "its barrel and magazine well are for different cartridges"
 	if (conditions[FIREARM_SLOT_BARREL] <= 0)
 		return "its barrel is worn out"
+	if (isnum(conditions[FIREARM_SLOT_ACTION]) && conditions[FIREARM_SLOT_ACTION] <= 0)
+		return "its action is worn out"
+	if (isnum(conditions[FIREARM_SLOT_FEED]) && conditions[FIREARM_SLOT_FEED] <= 0)
+		return "its feed is worn out"
 	return null
 
 // Handling factor of a set of parts: the stock's, or x0.75 with none.
@@ -3385,6 +3400,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 		return FALSE
 	firearm_part_ids[C.slot] = C.id
 	firearm_part_condition[C.slot] = P.condition
+	firearm_set_part_life(C.slot, P.maker_quality, crafting_skill_factor(H))
 	P.component_busy = FALSE
 	P.component_consumed = TRUE
 	qdel(P)
@@ -3404,22 +3420,70 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 		gun_work_busy = FALSE
 		return FALSE
 	var/obj/item/weapon/gun_component/P = new(H.loc, id, firearm_part_condition[slot])
+	P.maker_quality = firearm_part_maker_quality(slot)
 	firearm_part_ids -= slot
 	firearm_part_condition -= slot
+	if (islist(firearm_part_life))
+		firearm_part_life -= slot
+		firearm_part_life -= "[slot]_made"
 	gun_work_busy = FALSE
 	firearm_apply_parts()
 	var/destination = configuration_return_part(P, H)
 	to_chat(H, SPAN_NOTICE("You remove [P.name] from [name][destination ? " into [destination]" : " and set it down"]."))
 	return P
 
-// One shot of barrel wear. Rebuilds nothing; firing checks the value.
-/// Wears the barrel by one shot.
+// One shot of wear on the barrel, action and feed. Rebuilds nothing; firing checks the values.
+/// Wears the barrel, action and feed by one shot.
 /obj/item/weapon/gun/proc/firearm_wear()
-	if (!firearm_family || !firearm_parts_ready() || !firearm_part_ids[FIREARM_SLOT_BARREL])
+	if (!firearm_family || !firearm_parts_ready())
 		return
-	var/left = firearm_part_condition[FIREARM_SLOT_BARREL] - 1 / FIREARM_BARREL_LIFE
-	// Snap float residue so the last shot of a barrel's life really ends it.
-	firearm_part_condition[FIREARM_SLOT_BARREL] = left < 0.5 / FIREARM_BARREL_LIFE ? 0 : left
+	firearm_wear_slot(FIREARM_SLOT_BARREL, FIREARM_BARREL_LIFE)
+	firearm_wear_slot(FIREARM_SLOT_ACTION, FIREARM_ACTION_LIFE)
+	firearm_wear_slot(FIREARM_SLOT_FEED, FIREARM_FEED_LIFE)
+
+/// Wears the part in slot by one shot of a life of shots, longer for a skilled maker and fitter.
+/obj/item/weapon/gun/proc/firearm_wear_slot(slot, life)
+	if (!firearm_part_ids[slot] || !isnum(firearm_part_condition[slot]))
+		return
+	var/shot = 1 / (life * firearm_part_life_factor(slot))
+	var/left = firearm_part_condition[slot] - shot
+	// Snap float residue so the last shot of a part's life really ends it.
+	firearm_part_condition[slot] = left < 0.5 * shot ? 0 : left
+
+/// How much longer the part in slot lasts than a standard one, from 0.75 to 1.5.
+/obj/item/weapon/gun/proc/firearm_part_life_factor(slot)
+	var/factor = islist(firearm_part_life) ? firearm_part_life[slot] : null
+	return isnum(factor) ? max(0.75, min(1.5, factor)) : 1
+
+/// The maker's quality of the part in slot, to hand back when it comes out.
+/obj/item/weapon/gun/proc/firearm_part_maker_quality(slot)
+	var/made = islist(firearm_part_life) ? firearm_part_life["[slot]_made"] : null
+	return isnum(made) ? made : 1
+
+/// Records how long the part just fitted in slot lasts (its maker's quality
+/// times the fitter's skill) and its maker's quality alone.
+/obj/item/weapon/gun/proc/firearm_set_part_life(slot, maker_quality, fitter_factor)
+	if (!islist(firearm_part_life))
+		firearm_part_life = list()
+	maker_quality = isnum(maker_quality) ? maker_quality : 1
+	firearm_part_life[slot] = max(0.75, min(1.5, maker_quality * (isnum(fitter_factor) ? fitter_factor : 1)))
+	firearm_part_life["[slot]_made"] = maker_quality
+
+/// A worn action or feed may fail to cycle or feed this shot. TRUE (with a
+/// message) when it did: the trigger click is lost, not the round.
+/obj/item/weapon/gun/proc/firearm_stoppage(mob/user)
+	if (!firearm_family || !firearm_parts_ready())
+		return FALSE
+	for (var/slot in list(FIREARM_SLOT_ACTION, FIREARM_SLOT_FEED))
+		var/condition = firearm_part_condition[slot]
+		if (!isnum(condition) || condition >= FIREARM_PART_WORN)
+			continue
+		if (prob(FIREARM_STOPPAGE_MAX * (FIREARM_PART_WORN - condition) / FIREARM_PART_WORN))
+			if (user)
+				to_chat(user, SPAN_WARNING(slot == FIREARM_SLOT_ACTION ? "[src] fails to cycle: its action is badly worn. Work the action and fire again, or fit a new one at a firearm bench." : "[src] fails to feed: its feed is badly worn. Fire again, or fit a new one."))
+			next_fire_time = world.time + 10
+			return TRUE
+	return FALSE
 
 /// Returns a text report of the gun's parts and condition, or null when it has no modular parts.
 /obj/item/weapon/gun/proc/firearm_parts_report()
@@ -4741,3 +4805,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 /obj/item/weapon/gun_component/nsv_furniture_stock
 	component_id = "nsv/furniture/stock"
 #undef FIREARM_BARREL_LIFE
+#undef FIREARM_ACTION_LIFE
+#undef FIREARM_FEED_LIFE
+#undef FIREARM_PART_WORN
+#undef FIREARM_STOPPAGE_MAX
