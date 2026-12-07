@@ -127,6 +127,38 @@ Barracks every 10 seconds, and a frozen Barracks would hold those reports.
   (`rotation.json` state `ready` or `building`), or its configured `map` when
   there is none, so a rebuild after master moves keeps the voted map.
 
+### One-step deploy (`group_deploy.py`)
+
+`group_deploy.py` does the manual TDM update in one go, for CivilizationBot's
+`tdmdeploy` or a person at the shell:
+
+```sh
+python3 scripts/shard-group/group_deploy.py --config /home/civ13/tdm.json \
+    --host-unit civ13-tdm-host.service start
+python3 scripts/shard-group/group_deploy.py --config /home/civ13/tdm.json status
+```
+
+`start` answers one JSON line within seconds and leaves the work to a detached
+worker. The worker refuses a source checkout (`--source`, default the group's
+`repository`) with local changes, runs `git pull --ff-only` there, restarts the
+host unit only when `scripts/` changed, then `restart`s every region except
+`GATEWAY` ones with the freshly pulled `shard_group.py`, and waits for each to
+report `done` or `failed`. Progress is in `<root>/.deploy/status.json` (the
+worker's output in `deploy.log`); one deploy runs at a time.
+
+The worker is in a session of its own, but a session does not leave a systemd
+cgroup: a caller run by a systemd service (the bot) starts it through
+`systemd-run --scope`, so stopping or restarting that service cannot end a
+deploy halfway or take down the worlds it started. Set `systemd_scope` in the
+group config as well, so every world gets its own scope.
+
+When the deploy does not run as root it restarts the host unit through
+`sudo -n`, which needs exactly this rule (`visudo -f /etc/sudoers.d/civ13-tdm-deploy`):
+
+```sudoers
+civ13 ALL=(root) NOPASSWD: /usr/bin/systemctl restart civ13-tdm-host.service
+```
+
 ## Event regions
 
 A region of kind `EVENT` is a world for admin-run events. An admin uses
