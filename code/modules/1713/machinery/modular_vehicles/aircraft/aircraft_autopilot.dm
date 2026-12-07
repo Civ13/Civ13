@@ -399,19 +399,18 @@
 		need += engine ? air_crossing_fuel_need(legs, driver) : 0
 	return list(round(need, 0.1), round(fuel_left(), 0.1))
 
-// The plan menu: a runway here, or in a land the edges lead to.
-/// Shows user the runways a flight plan can end on, checks fuel and sets the plan.
-/obj/structure/vehicleparts/axis/aircraft/proc/flight_plan_menu(mob/user)
+// The runways a plan can end on: here, or in a land the edges lead to.
+// key => list(region, place or "here", approach name, landing dir, tx, ty, route or null).
+/// Returns the runways a flight plan can end on, label => destination.
+/obj/structure/vehicleparts/axis/aircraft/proc/flight_plan_destinations()
 	var/here = flight_plan_here()
-	var/list/options = list()
 	var/list/by_name = list()
 	for (var/datum/ils_approach/P in ils_tunable())
 		var/list/G = P.glide_point() || list(P.ox, P.oy)
 		var/key = "Here: [P.approach_name()]"
 		if (by_name[key])
-			key = "[key] #[options.len + 1]"
+			key = "[key] #[by_name.len + 1]"
 		by_name[key] = list(here, "here", P.approach_name(), P.landing_dir(), G[1], G[2], null)
-		options += key
 	if (here)
 		for (var/id in shard_group.peers)
 			var/list/A = flight_plan_advert(id)
@@ -426,25 +425,24 @@
 				if (by_name[key])
 					continue
 				by_name[key] = list(id, place, W[1], W[2], W[3], W[4], route)
-				options += key
-	if (!options.len)
-		to_chat(user, SPAN_WARNING("No runway is known here or in any land the edges lead to."))
-		return
-	var/choice = WWinput(user, "Fly to which runway? The autopilot flies her there and lands once she is in the air.", "Flight plan", "Cancel", options + list("Cancel"))
-	if (!choice || choice == "Cancel" || QDELETED(src) || driver != user || !by_name[choice])
-		return
-	var/list/D = by_name[choice]
+	return by_name
+
+// The trip to destination D (flight_plan_destinations()): list(tiles over
+// land, crossings, fuel needed, fuel held, TRUE when the tank is short, summary).
+/// Returns the distance and fuel reckoning of a flight plan to destination D.
+/obj/structure/vehicleparts/axis/aircraft/proc/flight_plan_reckon(list/D)
 	var/list/route = D[7] || list()
-	var/list/legs = list()
-	for (var/list/L in route)
-		legs += list(list(L[1], L[2], L[3]))
 	var/list/distance = flight_plan_distance(route, D[1], D[5], D[6])
 	var/list/fuel = flight_plan_fuel(distance[1], distance[2])
 	var/summary = "[D[3]] at [D[2] == "here" ? "this land" : D[2]]: about [distance[1]] tiles over land[route.len ? " and [route.len] crossing\s" : ""]. It needs about [fuel[1]] units of fuel; the tank holds [fuel[2]]."
-	if (engine && fuel[1] > fuel[2])
-		var/go = WWinput(user, "Not enough fuel: [summary] She will run dry before she gets there. Refuel, or set the plan anyway and land on the way.", "Flight plan", "Cancel", list("Set it anyway", "Cancel"))
-		if (go != "Set it anyway" || QDELETED(src) || driver != user)
-			return
+	return list(distance[1], route.len, fuel[1], fuel[2], engine && fuel[1] > fuel[2], summary)
+
+// Sets the plan to destination D, telling user what it will be.
+/// Sets the flight plan to destination D for user, with the summary from flight_plan_reckon().
+/obj/structure/vehicleparts/axis/aircraft/proc/flight_plan_apply(list/D, mob/user, summary)
+	var/list/legs = list()
+	for (var/list/L in (D[7] || list()))
+		legs += list(list(L[1], L[2], L[3]))
 	flight_plan = list("to" = D[1], "place" = D[2] == "here" ? "this land" : D[2], "runway" = D[3], "land" = D[4], "tx" = D[5], "ty" = D[6], "legs" = legs)
 	ils_disconnect()
 	autopilot_dir = null
@@ -452,6 +450,27 @@
 	to_chat(user, SPAN_NOTICE("Flight plan set: [summary] [airborne() ? "The autopilot has her." : "Take off: the autopilot takes over once she is in the air."]"))
 	if (airborne())
 		flight_plan_step()
+
+// The plan menu: a runway here, or in a land the edges lead to.
+/// Shows user the runways a flight plan can end on, checks fuel and sets the plan.
+/obj/structure/vehicleparts/axis/aircraft/proc/flight_plan_menu(mob/user)
+	var/list/by_name = flight_plan_destinations()
+	if (!by_name.len)
+		to_chat(user, SPAN_WARNING("No runway is known here or in any land the edges lead to."))
+		return
+	var/list/options = list()
+	for (var/key in by_name)
+		options += key
+	var/choice = WWinput(user, "Fly to which runway? The autopilot flies her there and lands once she is in the air.", "Flight plan", "Cancel", options + list("Cancel"))
+	if (!choice || choice == "Cancel" || QDELETED(src) || driver != user || !by_name[choice])
+		return
+	var/list/D = by_name[choice]
+	var/list/K = flight_plan_reckon(D)
+	if (K[5])
+		var/go = WWinput(user, "Not enough fuel: [K[6]] She will run dry before she gets there. Refuel, or set the plan anyway and land on the way.", "Flight plan", "Cancel", list("Set it anyway", "Cancel"))
+		if (go != "Set it anyway" || QDELETED(src) || driver != user)
+			return
+	flight_plan_apply(D, user, K[6])
 
 #undef AUTOPILOT_INTERCEPT
 #undef AUTOPILOT_JOIN_MIN
