@@ -28,7 +28,9 @@
 //   FRAMES    list(key, name)
 //   MOVERS    list(key, name)
 //   PARTS     list(key, name)
-//   ENGINES   list(key, name, min cc, max cc, steel per 1000 cc, power per 1000 cc)
+//   ENGINES   list(key, name, min cc, max cc, steel per 1000 cc, power per 1000 cc,
+//             peak Nm per unit of power, peak rpm (0 from a standstill),
+//             full-power Nm per unit of power, rated rpm, torque rise)
 //   MIN, MAX  the sizes a land vehicle may be
 //   PLANEMAX  a plane is 3 wide and 3 to PLANEMAX long, or 5 wide (a twin)
 //             and 4 to PLANEMAX long
@@ -154,7 +156,8 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 	for (var/key in vehicle_draught_engines)
 		var/list/E = vehicle_draught_engines[key]
 		var/obj/structure/engine/internal/P = E["path"]
-		engines += list(list(key, E["name"], E["min"], E["max"], E["steel"], initial(P.maxpower)))
+		var/list/T = engine_type_torque(P, 1000)
+		engines += list(list(key, E["name"], E["min"], E["max"], E["steel"], initial(P.maxpower), T[1] / 1000, T[2], T[3] / 1000, T[4], T[5]))
 	var/list/examples = list()
 	for (var/datum/vehicle_draught/E in vehicle_draught_examples())
 		examples += list(vehicle_designer_sheet(E))
@@ -477,13 +480,14 @@ for(r=1;r<=L;r++)for(c=1;c<=W;c++){h+=tile(c,r);if(edge(c))s+=slot(c,r);}g.inner
 var sl=$('sls');if(!sl){sl=document.createElement('div');sl.id='sls';gw.appendChild(sl);}sl.innerHTML=s;
 $('dims').innerHTML=W+' wide, '+L+' long';light();}
 function opts(sel,list,val){var h='',i;for(i=0;i<list.length;i++)h+='<option value="'+esc(list[i][0])+'"'+(list[i][0]==val?' selected':'')+'>'+esc(list[i][1])+'</option>';sel.innerHTML=h;sel.value=val;}
+function torque(e,p){return Math.round(e[6]*p)+' Nm from '+(e[7]?e[7]+' rpm':'a standstill');}
 function controls(){var i,a=[],e=engine(),p;
 opts($('ax'),AXES,AX);opts($('eng'),ENGINES,EN);
 $('szl').style.display=plane()?'none':'';$('szp').style.display=plane()?'':'none';
 if(plane()){for(i=3;i<=PMAX;i++)a.push(['3x'+i,'3 wide, '+i+' long']);for(i=4;i<=PMAX;i++)a.push(['5x'+i,'5 wide, '+i+' long (twin)']);opts($('sp'),a,W+'x'+L);}
 else{for(i=MIN;i<=MAX;i++)a.push([i,i]);opts($('sw'),a,W);opts($('sl'),a,L);}
 $('cc').value=CC;$('cc').min=e[2];$('cc').max=e[3];p=Math.round(e[5]*CC/1000);
-$('engh').innerHTML=e[2]+' to '+e[3]+' cc &middot; '+p+' power, moves '+(p*2);
+$('engh').innerHTML=e[2]+' to '+e[3]+' cc &middot; '+p+' power'+(plane()?', moves '+(p*2):'')+'<br>'+torque(e,p)+(plane()?'':' &middot; rise '+(Math.round(e[10]*100)/100)+'x, pulls '+Math.round(p*2*e[10]/1.15));
 palette();}
 function pname(kind,k){var r=kind=='p'&&k=='E'?row(PARTS,k):null;return r?r[1]:nameOf(kind,k);}
 function pbtn(kind,k){var id=kind+':'+k;return '<button id="t_'+id+'" onclick="tool(\''+id+'\')"><span class="ic">'+pic(kind,k,24)+'</span><span class="nm">'+esc(cap(pname(kind,k)).replace(/ vehicle frame| \(\d+u\)/,''))+'</span></button>';}

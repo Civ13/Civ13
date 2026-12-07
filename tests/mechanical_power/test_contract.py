@@ -380,9 +380,10 @@ class MechanicalPower(unittest.TestCase):
 
     def test_engine_torque_curve_and_belt_pulley(self):
         engines = (ROOT / 'code/modules/1713/machinery/engines/engines.dm').read_text(encoding='utf-8')
-        curve = proc_body(engines, '/obj/structure/engine/proc/engine_torque(rpm, power = null)')
+        self.assertIn('return engine_curve_torque(rpm, power, rated_rpm, peak_torque_rpm, torque_rise)', proc_body(engines, '/obj/structure/engine/proc/engine_torque(rpm, power = null)'))
+        curve = proc_body(engines, '/proc/engine_curve_torque(rpm, power, rated_rpm, peak_rpm, rise)')
         self.assertIn('var/rated = 9549 * power / rated_rpm', curve)
-        self.assertIn('var/peak = rated * torque_rise', curve)
+        self.assertIn('var/peak = rated * rise', curve)
         self.assertIn('return round(engine_peak_torque(power) * max(1, rated_rpm / LINE_SHAFT_RPM) * BELT_EFFICIENCY)', engines)
         self.assertIn('powerused += shaft_draw', engines)
         self.assertNotIn('var/torque = 0', engines)
@@ -424,7 +425,8 @@ class MechanicalPower(unittest.TestCase):
 
     def test_vehicle_pull_follows_torque(self):
         engines = (ROOT / 'code/modules/1713/machinery/engines/engines.dm').read_text(encoding='utf-8')
-        self.assertIn('return round(maxpower * VEHICLE_PULL_FACTOR * torque_rise / VEHICLE_PULL_TORQUE_BASE)', engines)
+        self.assertIn('return engine_type_pull(type, maxpower)', engines)
+        self.assertIn('return round(power * VEHICLE_PULL_FACTOR * initial(E.torque_rise) / VEHICLE_PULL_TORQUE_BASE)', engines)
         axis = (ROOT / 'code/modules/1713/machinery/modular_vehicles/axis.dm').read_text(encoding='utf-8')
         self.assertIn('engine_load_refusal(weight, engine_pull_power())', axis)
         self.assertIn('return E ? E.vehicle_pull_power() : 0', axis)
@@ -432,6 +434,17 @@ class MechanicalPower(unittest.TestCase):
         self.assertIn('/obj/structure/vehicleparts/axis/aircraft/engine_pull_power(obj/structure/engine/E = engine)\n\treturn E ? E.maxpower * 2 : 0', twin)
         self.assertIn('S.axis ? S.axis.engine_pull_power(S.engine) : S.engine.vehicle_pull_power()', (ROOT / 'code/modules/craft/vehicle_checks.dm').read_text(encoding='utf-8'))
         self.assertIn('min(maxpower, engine_pull_power())', (ROOT / 'code/modules/craft/vehicle_assembly.dm').read_text(encoding='utf-8'))
+
+    def test_designers_show_torque_and_sheet_pull_matches_the_built_vehicle(self):
+        draught = (ROOT / 'code/modules/craft/vehicle_draught.dm').read_text(encoding='utf-8')
+        self.assertIn('return engine_type_pull(vehicle_draught_engines[engine]["path"], engine_power())', draught)
+        for path in ('code/modules/craft/vehicle_designer.dm', 'code/modules/naval/air_designer.dm'):
+            text = (ROOT / path).read_text(encoding='utf-8')
+            self.assertIn('var/list/T = engine_type_torque(P, 1000)', text, path)
+            self.assertIn("function torque(e,p)", text, path)
+        for path in ('code/modules/craft/vehicle_figures.dm', 'code/modules/naval/air_figures.dm', 'code/modules/naval/ship_figures.dm'):
+            self.assertIn('"Engine torque"', (ROOT / path).read_text(encoding='utf-8'), path)
+        self.assertIn('Torque: [engine_type_torque_text(P["path"], ship_draught_engine_power(P))].', (ROOT / 'code/modules/naval/draught_part_help.dm').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

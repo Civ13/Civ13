@@ -13,7 +13,7 @@
 	kind = "ship"
 
 /datum/design_part_book/ship/entries()
-	return list(
+	. = list(
 		// Floors and tools
 		"w" = list("what" = "A plank floor: one tile of wooden hull laid over the water.", "use" = "Every tile of a ship is a floor; the floors are her hull and decide her size class, her burden and how many tiles her anchors must hold.", "how" = "Paint it on the sheet tile by tile or drag a box. On the slipway each one takes 2 wood."),
 		"s" = list("what" = "A steel floor: one tile of plated hull.", "use" = "The same as a plank floor afloat, built from steel instead of wood. Mix both on one hull if you like.", "how" = "Paint it like a plank floor. On the slipway each one takes 1 steel."),
@@ -88,6 +88,15 @@
 		"S" = list("what" = "A deck pillar: a thick wooden beam standing up to the deck above.", "use" = "Carries her deck above, like a roof support ashore. A pillar holds every tile of deck within 3 tiles of it; a plank wall holds only the tiles beside it.", "how" = "Stand pillars under her deck above so that every tile of it is carried. Crew cannot walk through a pillar."),
 		"X" = list("what" = "A wooden ladder stood up to the deck above.", "use" = "How crew climb between her decks: out of her hold to her main deck, or from one deck to the deck above it.", "how" = "Draw it on the lower deck under a tile of the deck above, and leave that tile clear: the ladder's head stands there. Every part of her hold needs one."),
 	)
+	// Each engine's torque at the size the slipway builds it.
+	var/list/pieces = ship_draught_pieces()
+	for (var/key in .)
+		var/list/P = pieces[key]
+		var/list/H = .[key]
+		if (P && P["drive"] == "engine" && H)
+			H = H.Copy()
+			H["use"] = "[H["use"]] Torque: [engine_type_torque_text(P["path"], ship_draught_engine_power(P))]."
+			.[key] = H
 
 /datum/design_part_book/sub
 	kind = "sub"

@@ -127,19 +127,50 @@
 /obj/structure/engine/proc/engine_torque(rpm, power = null)
 	if (isnull(power))
 		power = engine_rated_power()
+	return engine_curve_torque(rpm, power, rated_rpm, peak_torque_rpm, torque_rise)
+
+// The same curve for any engine from its figures, so a design sheet can show
+// an engine type's torque before one is built.
+/// Returns the torque in Nm at rpm of an engine with these figures putting out power kW.
+/proc/engine_curve_torque(rpm, power, rated_rpm, peak_rpm, rise)
 	if (power <= 0 || rated_rpm <= 0)
 		return 0
 	var/rated = 9549 * power / rated_rpm
-	var/peak = rated * torque_rise
-	if (rpm <= peak_torque_rpm)
-		if (peak_torque_rpm <= 0)
+	var/peak = rated * rise
+	if (rpm <= peak_rpm)
+		if (peak_rpm <= 0)
 			return round(peak)
-		var/below = (peak_torque_rpm - rpm) / peak_torque_rpm
+		var/below = (peak_rpm - rpm) / peak_rpm
 		return round(peak * (1 - 0.3 * below * below))
 	if (rpm <= rated_rpm)
-		var/above = (rpm - peak_torque_rpm) / max(1, rated_rpm - peak_torque_rpm)
+		var/above = (rpm - peak_rpm) / max(1, rated_rpm - peak_rpm)
 		return round(peak - (peak - rated) * above * above)
 	return round(max(0, rated * (1 - (rpm - rated_rpm) / (rated_rpm * 0.25))))
+
+// An engine type's figures at power kW, for design sheets: its peak torque in
+// Nm and the rpm it peaks from (0 from a standstill), its torque at full
+// power and rated rpm, its torque rise, and what it pulls on a land vehicle.
+/// Returns list(peak Nm, peak rpm, rated Nm, rated rpm, rise, land pull) for engine type path at power.
+/proc/engine_type_torque(path, power)
+	var/obj/structure/engine/E = path
+	if (!ispath(path, /obj/structure/engine))
+		return list(0, 0, 0, 0, 1, 0)
+	var/rated_rpm = initial(E.rated_rpm)
+	var/peak_rpm = initial(E.peak_torque_rpm)
+	var/rise = initial(E.torque_rise)
+	return list(engine_curve_torque(peak_rpm, power, rated_rpm, peak_rpm, rise), peak_rpm, engine_curve_torque(rated_rpm, power, rated_rpm, peak_rpm, rise), rated_rpm, rise, engine_type_pull(path, power))
+
+/// Returns what an engine of type path putting out power pulls on a land vehicle.
+/proc/engine_type_pull(path, power)
+	var/obj/structure/engine/E = path
+	return round(power * VEHICLE_PULL_FACTOR * initial(E.torque_rise) / VEHICLE_PULL_TORQUE_BASE)
+
+/// Returns a short line of an engine type's torque at power, such as "peak 120 Nm from 3000 rpm, 105 Nm at 5000 rpm".
+/proc/engine_type_torque_text(path, power)
+	var/list/T = engine_type_torque(path, power)
+	if (!T[1])
+		return "no torque figures"
+	return "peak [T[1]] Nm [T[2] ? "from [T[2]] rpm" : "from a standstill"], [T[3]] Nm at full power ([T[4]] rpm)"
 
 // The power it is built for: what it puts out now, or when warmed up.
 /// Returns the engine's full output in kW.
@@ -166,7 +197,7 @@
 // pull by their propeller's power alone (axis/aircraft/engine_pull_power()).
 /// Returns the weight this engine can pull on a land vehicle.
 /obj/structure/engine/proc/vehicle_pull_power()
-	return round(maxpower * VEHICLE_PULL_FACTOR * torque_rise / VEHICLE_PULL_TORQUE_BASE)
+	return engine_type_pull(type, maxpower)
 
 /// Tells user the engine's torque figures.
 /obj/structure/engine/proc/engine_torque_examine(mob/user)
