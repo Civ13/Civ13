@@ -125,12 +125,14 @@
 			break
 	if (!source_id)
 		return FALSE
+	if (!I.is_open_container())
+		to_chat(user, SPAN_WARNING("Open \the [I] before rubbing in the grease."))
+		return TRUE
 	to_chat(user, SPAN_NOTICE("You start rubbing grease into \the [src]..."))
-	if (!do_after(user, WATERPROOF_APPLY_TIME, src))
+	if (!do_after(user, WATERPROOF_APPLY_TIME, src) || QDELETED(src) || QDELETED(I) || !I.is_open_container() || !I.reagents)
 		return TRUE
-	if (I.reagents.get_reagent_amount(source_id) < WATERPROOF_REAGENT_USE)
+	if (I.reagents.get_reagent_amount(source_id) < WATERPROOF_REAGENT_USE || !I.reagents.remove_reagent(source_id, WATERPROOF_REAGENT_USE))
 		return TRUE
-	I.reagents.remove_reagent(source_id, WATERPROOF_REAGENT_USE)
 	var/list/stats = sources[source_id]
 	apply_waterproofing(stats[1], stats[2])
 	to_chat(user, SPAN_NOTICE("You work the grease into \the [src]. It will shed rain for a while."))
