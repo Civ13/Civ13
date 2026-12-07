@@ -130,6 +130,25 @@ var/telex_probe_runtime = FALSE
 	telex_probe_save_roundtrip(C)
 	telex_probe_radio(A, B, H)
 
+	telex_probe_power_restore(H)
+
+/proc/telex_probe_power_restore(mob/living/human/telex_probe/H)
+	var/turf/site = locate(60, 12, 1)
+	var/obj/structure/telex/telex_probe/T = new(site)
+	telex_probe_check(T.receive_telex("ALPHA", "HOTEL", "FIRST MESSAGE"), "the powered telex holds a message while out of paper")
+	T.probe_power = FALSE
+	T.load_paper(telex_probe_blank(), H)
+	telex_probe_check(T.paper_sheets == 1 && length(T.held_messages) == 1 && !length(telex_probe_sheets(site)), "loading paper during an outage preserves the sheet and the held message")
+	T.probe_power = TRUE
+	telex_probe_check(T.receive_telex("BRAVO", "HOTEL", "SECOND MESSAGE"), "after power returns the next message is accepted")
+	var/list/sheets = telex_probe_sheets(site)
+	var/obj/item/weapon/paper/printed = length(sheets) == 1 ? sheets[1] : null
+	telex_probe_check(printed && findtext(printed.info, "FIRST MESSAGE") && length(T.held_messages) == 1 && findtext(T.held_messages[1], "SECOND MESSAGE"), "the first powered delivery prints the older message before the new one")
+	T.load_paper(telex_probe_blank(), H)
+	sheets = telex_probe_sheets(site)
+	var/obj/item/weapon/paper/new_print = length(sheets) == 2 ? sheets[2] : null
+	telex_probe_check(new_print && findtext(new_print.info, "SECOND MESSAGE") && !length(T.held_messages), "another sheet prints the second message only once")
+
 /proc/telex_probe_save_roundtrip(obj/structure/telex/telex_probe/C)
 	var/turf/home = get_turf(C)
 	var/savefile/F = new("telex-test.sav")
