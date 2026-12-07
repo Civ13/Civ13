@@ -505,6 +505,7 @@
 #include "code\game\mob\observer\ghost\spirit_observe.dm"
 #include "code\game\mob\observer\ghost\spirit_wait.dm"
 #include "code\game\objects\armor_families.dm"
+#include "code\game\objects\ballistic_families.dm"
 #include "code\game\objects\buckling.dm"
 #include "code\game\objects\controls.dm"
 #include "code\game\objects\covers.dm"
