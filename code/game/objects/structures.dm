@@ -20,6 +20,10 @@
 	var/not_disassemblable = TRUE
 
 /obj/structure/Destroy()
+	// A drift in orbit (space/orbit_drift.dm) goes with its body.
+	if (orbit_body_drift)
+		qdel(orbit_body_drift)
+		orbit_body_drift = null
 	if (power_point)
 		power_point_forget_owner()
 		power_point_unlink_source()
