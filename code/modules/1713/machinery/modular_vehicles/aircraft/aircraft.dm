@@ -573,6 +573,8 @@ var/global/list/airborne_aircraft = list()
 		return 0
 	// The blades wear while they turn in flight (aircraft_maintenance.dm).
 	wear_blades_second()
+	// A castor-oiled engine sprays an open cockpit (castor_oil.dm).
+	castor_spray_tick()
 	var/amount = flight_burn_per_second()
 	for (var/F in E.fuels)
 		if (E.fueltank.reagents.has_reagent(F, amount))
