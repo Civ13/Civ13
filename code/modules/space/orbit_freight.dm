@@ -215,7 +215,7 @@ var/global/list/orbit_freighters = list()
 	if (!islist(P) || P["v"] != 1 || P["kind"] != "freight")
 		return null
 	for (var/key in P)
-		if (!(key in list("v", "kind", "id", "party", "from", "at", "cargo", "by")))
+		if (!(key in list("v", "kind", "id", "party", "from", "at", "cargo", "by", "satellite")))
 			return null
 	if (!istext(P["id"]) || !length(P["id"]) || length(P["id"]) > 64)
 		return null
@@ -231,8 +231,11 @@ var/global/list/orbit_freighters = list()
 	for (var/v in at)
 		if (!isnum(v) || v < 1 || v > 1000 || v != round(v))
 			return null
+	// A satellite launch (orbit_satellites.dm) flies the satellite and no cargo.
+	if (!isnull(P["satellite"]) && (!istext(P["satellite"]) || !satellite_kinds()[P["satellite"]]))
+		return null
 	var/list/cargo = P["cargo"]
-	if (!islist(cargo) || !cargo.len || cargo.len > LANDER_CARGO_MAX)
+	if (!islist(cargo) || (!cargo.len && !P["satellite"]) || cargo.len > LANDER_CARGO_MAX)
 		return null
 	for (var/entry in cargo)
 		if (!islist(entry))
@@ -312,6 +315,12 @@ var/global/list/orbit_freighters = list()
 		var/list/P = orbit_freight_decode(payload)
 		if (!P)
 			message_admins("Cargo freighter: an unreadable [incoming ? "arriving" : "returned"] freight payload was dropped.")
+			continue
+		if (P["satellite"])
+			if (incoming)
+				orbit_satellite_arrive(P) // orbit_satellites.dm
+			else
+				log_game("Orbit satellite: [P["satellite"]] satellite [P["id"]] of [P["party"]] was turned away from orbit.")
 			continue
 		var/turf/T = orbit_freight_arrival_turf(P, incoming)
 		if (!T)

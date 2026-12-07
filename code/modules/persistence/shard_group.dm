@@ -312,6 +312,8 @@ var/global/datum/shard_group/shard_group = new
 		.["free_planes"] = length(orbit_free_planes())
 		// Rockets pick a free berth before they launch (space/orbit_docking.dm).
 		.["docking_ports"] = orbit_docking_advertisements()
+		// Ground stations drop satellites that swung off pointing (space/orbit_satellites.dm).
+		.["satellites"] = orbit_satellite_advertisements()
 	// The host tool and launcher show what the TDM battle is doing (tdm_barracks).
 	if(kind == "BATTLE" && tdm_battle_active())
 		.["battle_phase"] = tdm_battle.phase()
@@ -365,6 +367,7 @@ var/global/datum/shard_group/shard_group = new
 	peer["free_berths"] = isnum(reply["free_berths"]) ? reply["free_berths"] : null
 	peer["free_planes"] = isnum(reply["free_planes"]) ? reply["free_planes"] : null
 	peer["docking_ports"] = orbit_docking_clean_advertisements(reply["docking_ports"])
+	peer["satellites"] = orbit_satellite_clean_advertisements(reply["satellites"])
 	peer["train_stations"] = train_route_clean_advertisements(reply["train_stations"])
 	peer["railheads"] = train_edge_clean_railheads(reply["railheads"])
 	peer["rail_journeys"] = rail_journey_clean_advert(reply["rail_journeys"], peer["railheads"])

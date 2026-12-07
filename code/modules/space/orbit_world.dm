@@ -21,7 +21,6 @@
 // region uses this map.
 // ============================================================
 
-#define ORBIT_ARRIVAL_PLANE 1
 // Orbit stations: code/__defines/space.dm
 #define ORBIT_VACUUM_C -100
 

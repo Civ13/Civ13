@@ -264,6 +264,10 @@ var/global/list/orbit_pods = list()
 	if (orbit_pod_blocker(T, src) == "edge")
 		visible_message(SPAN_WARNING("\The [src] stops short of the edge of the plane."))
 		return
+	// A satellite in the way takes the knock (orbit_satellites.dm).
+	for (var/obj/structure/orbit_satellite/S in range(3, src))
+		if (get_dist(src, S) == 3 && (get_dir(src, S) & dir))
+			S.rammed(speed, dir)
 	if (speed < ORBIT_POD_RAM_SPEED)
 		visible_message(SPAN_NOTICE("\The [src] nudges into something and stops that way."))
 		return
