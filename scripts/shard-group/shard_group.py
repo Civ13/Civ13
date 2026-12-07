@@ -2229,6 +2229,9 @@ class RegionHost(Host):
                 return None
             if self.failed_staged_handover():
                 return None  # this build already failed to take over (its load or save failed); a person looks
+            held = daily_maintenance.holds_empty_updates(_THIS, group, now)
+            if held:
+                return None  # maintenance installs it with its own countdown, whoever joins
             try:
                 self.require_ocean_update_ready(group, self.staged_revision())
                 self.log(dict(self.request('auto-handover'), reason='installing the update while the world is empty'))
@@ -3742,10 +3745,19 @@ def fetch_remote(group, platform=None):
     if not group.get('fetch'):
         return False
     platform = platform or Platform()
-    code, out = platform.run([group['git'], 'fetch', group['fetch']], cwd=group['repository'], timeout=600)
-    if code != 0:
-        raise Refused('git fetch %s failed: %s' % (group['fetch'], out.strip()[-300:]))
-    return True
+    for attempt in range(FETCH_ATTEMPTS):
+        if attempt:
+            # 2026-12-07: another fetch in the same checkout held the ref locks ("unable to
+            # update local ref") and the day's maintenance was lost on one failed try.
+            platform.sleep(FETCH_RETRY_SECONDS * attempt)
+        code, out = platform.run([group['git'], 'fetch', group['fetch']], cwd=group['repository'], timeout=600)
+        if code == 0:
+            return True
+    raise Refused('git fetch %s failed: %s' % (group['fetch'], out.strip()[-300:]))
+
+
+FETCH_ATTEMPTS = 4
+FETCH_RETRY_SECONDS = 15
 
 
 def region_mode_config(group, region, path):
