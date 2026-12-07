@@ -200,6 +200,7 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 			pile = new brick_type(get_turf(src), cut[3])
 		else
 			pile.amount += cut[3]
+			pile.update_strings()
 		if (!QDELETED(pile))
 			pile.update_icon()
 		made += cut[3]

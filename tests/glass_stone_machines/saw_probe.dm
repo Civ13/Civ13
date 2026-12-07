@@ -55,6 +55,7 @@ var/saw_probe_runtime_error = FALSE
 		saw_probe_cut(5, /obj/item/stack/material/stone, /obj/item/stack/material/stonebrick, 2, 5, 4)
 		saw_probe_cut(7, /obj/item/stack/material/marble, /obj/item/stack/material/marblebrick, 1, 5, 2)
 		saw_probe_cut(9, /obj/item/stack/material/sandstone, /obj/item/stack/material/stonebrick, 3, 49, 2)
+		saw_probe_cut(8, /obj/item/stack/material/stone, /obj/item/stack/material/stonebrick, 2, 49, 4)
 	catch(var/exception/e)
 		saw_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = saw_probe_failures, "runtime_error" = saw_probe_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -74,9 +75,14 @@ var/saw_probe_runtime_error = FALSE
 	saw_probe_check(QDELETED(input) && !saw.busy, "the saw spends the held stock and releases the work lock for [label]")
 	var/total = 0
 	var/within_limits = TRUE
-	for (var/obj/item/stack/bricks in site)
+	var/names_match = TRUE
+	for (var/obj/item/stack/material/bricks in site)
 		if (bricks.type == brick_type && !QDELETED(bricks))
 			total += bricks.amount
 			if (bricks.amount > bricks.max_amount)
 				within_limits = FALSE
+			var/unit_label = bricks.amount == 1 ? bricks.material.sheet_singular_name : bricks.material.sheet_plural_name
+			if (bricks.name != "[bricks.material.use_name] [unit_label]")
+				names_match = FALSE
 	saw_probe_check(total == existing + expected && within_limits, "[label] leaves [existing + expected] bricks in valid stacks (found [total])")
+	saw_probe_check(names_match, "the piles from [label] show singular or plural names for their actual counts")
