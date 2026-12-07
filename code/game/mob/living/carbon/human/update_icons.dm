@@ -1475,6 +1475,7 @@ var/global/list/human_face_icon_cache = list()
 			if(img)
 				img.filters = null
 				img.filters += mask_filter
+		turn_out_raise_mask(mask_icon) // crew in a turret hatch show from the chest up (vehicle_turn_out.dm)
 	else
 		filters = null
 		clear_overlay_filters()

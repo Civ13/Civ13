@@ -38,6 +38,9 @@
 		if (istype(M))
 			return M.crows_nest ? CLIMB_VIEW_STAGES_NEST : CLIMB_VIEW_STAGES_MAST
 		return CLIMB_VIEW_STAGES_TREE
+	// Up through a vehicle's roof hatch (vehicle_turn_out.dm): as up a tree.
+	if (in_roof_hatch())
+		return CLIMB_VIEW_STAGES_TREE
 	// Standing in a crow's nest on the level above her deck.
 	var/turf/T = loc
 	if (istype(T) && (locate(/obj/covers/repairedfloor/crows_nest) in T))

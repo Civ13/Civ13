@@ -12,7 +12,7 @@ import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-WANTED = ['civ13.dme', 'code', 'icons', 'sound', 'UI', 'interface', 'config', 'tests/vehicle_decks']
+WANTED = ['civ13.dme', 'code', 'icons', 'sound', 'UI', 'interface', 'config', 'tests/vehicle_decks', 'tests/visible_connections']
 
 
 def isolate(stage):
@@ -35,6 +35,8 @@ def isolate(stage):
     dme = stage / 'civ13.dme'
     lines = [line for line in dme.read_text(encoding='utf-8').splitlines()
              if not re.match(r'#include "maps[\\/].*\.dmm"', line)]
+    lines.append('#include "tests\\visible_connections\\render.dm"')
+    lines.append('#include "tests\\vehicle_decks\\render.dm"')
     lines.append('#include "tests\\vehicle_decks\\probe.dm"')
     dme.write_text('\n'.join(lines) + '\n', encoding='utf-8')
 

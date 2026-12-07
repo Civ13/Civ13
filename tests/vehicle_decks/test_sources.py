@@ -50,7 +50,7 @@ class VehicleDeckSources(unittest.TestCase):
         self.assertIn('return LOS_EYE_DECK', proc(TERRAIN, '/proc/los_eye_level('))
         self.assertIn('los_on_vehicle_deck(body)', proc(TERRAIN, '/proc/los_canopy_field_for('))
         self.assertIn('los_on_vehicle_deck(body)', proc(CONTEXT, '/datum/los_context/proc/policy_key('))
-        self.assertIn('if (vehicle_deck)', proc(HUMAN, '/mob/living/human/proc/look_into_distance('))
+        self.assertIn('if (vehicle_deck || in_roof_hatch())', proc(HUMAN, '/mob/living/human/proc/look_into_distance('))
 
     def test_click_move_and_climb_down(self):
         unarmed = proc(CLICK, '/mob/living/human/UnarmedAttack(')
@@ -75,7 +75,7 @@ class VehicleDeckSources(unittest.TestCase):
         # This is an offline model of the pure predicate and the unchanged
         # riders-first ordering, not native BYOND projectile execution.
         order = proc(PROJECTILE, '/obj/item/projectile/proc/projectile_tile_order(')
-        self.assertIn('if ((L == original || fired_from_deck_axis) && los_on_vehicle_deck(L))', order)
+        self.assertIn('if ((L == original || fired_from_deck_axis) && (los_on_vehicle_deck(L) || los_in_roof_hatch(L)))', order)
         self.assertIn('return T.contents', order)
         self.assertIn('return riders + (T.contents - riders)', order)
         deck = proc(TERRAIN, '/proc/los_on_vehicle_deck(')

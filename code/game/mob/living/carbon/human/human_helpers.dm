@@ -574,14 +574,22 @@
 	for (var/obj/structure/vehicleparts/frame/FRL in loc)
 		found = FRL
 	for (var/obj/structure/vehicleparts/frame/FR in range(view_dist, view_loc))
+		// A covered upper deck's roof (vehicle_decks.dm) shows and hides with the roof under it.
+		var/image/cover = FR.deck_cover_image()
 		if (found)
 			if ((FR.axis != found.axis && FR != found) || (buckled && looking))
 				client.images += FR.roof
+				if (cover)
+					client.images += cover
 			else
 				client.images -= FR.roof
+				if (cover)
+					client.images -= cover
 		else
 			if (locate(FR) in range(view_dist, view_loc))
 				client.images += FR.roof
+				if (cover)
+					client.images += cover
 
 // Called from Life() and on every change of tile (Move, forceMove and the
 // subtile re-filing), so stepping under a roof updates the view on that step.
