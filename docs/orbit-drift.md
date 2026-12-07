@@ -232,7 +232,13 @@ player reads a craft's turn from the sky behind it.
 shipped: it is kept only if a click still hits what the player sees under the
 pointer. No player has it. The debug verb "Orbit Map Turn (prototype)"
 (`R_DEBUG`, orbit world only) switches it on for the client that used it;
-nothing is saved and there is no preference.
+nothing is saved and there is no preference. The same switch with no dialogs
+is the verb `orbit-map-turn`, typed on the command line (also as an observer)
+or in a macro: `orbit-map-turn heading 30`, `on`, `off`, `follow`,
+`clicks auto|client|server`, `about tile|eye|scroll|middle`, `grow`,
+`pod image|offset|off`, `rider`, `tell`, `report`, `pane`, `help`. The
+operator API can call `orbit_map_turn_run("<command>")` on the client, which
+returns what it told the player.
 
 - **What turns**: clamped to a pod, the pod is drawn upright and the rest of
   the map turned against its heading about the pod
