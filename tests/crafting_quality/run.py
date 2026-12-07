@@ -22,6 +22,8 @@ CONTROLS = {
                 '\tamount = crafted_wear(amount) // crafting_quality.dm: good work wears more slowly\n', '', 'FAIL:'),
     'no-armor-swing': ('code/game/objects/armor_families.dm',
                        '\tvar/factor = crafted_armor_factor()\n', '\tvar/factor = 1\n', 'FAIL:'),
+    'cap-cuts-above-cap': ('code/game/objects/armor_families.dm',
+                           'min(max(ARMOR_FAMILY_CAP, value), round(value * factor, 1))', 'min(ARMOR_FAMILY_CAP, round(value * factor, 1))', 'FAIL:'),
     'quench-wipes-skill': ('code/modules/1713/quench_tub.dm',
                            'QUENCHED_QUALITY * W.forged_grade * W.maker_quality', 'QUENCHED_QUALITY * W.forged_grade', 'FAIL:'),
 }

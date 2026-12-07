@@ -198,6 +198,8 @@
 	if (QDELETED(P))
 		return null
 	P.crafting_quality = max(0.5, min(2, tool_head_quality || crafting_quality))
+	P.maker_quality = maker_quality
+	P.masterwork = masterwork
 	P.health = P.maxhealth * min(1, condition)
 	P.update_force()
 	return P
