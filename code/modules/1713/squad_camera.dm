@@ -312,6 +312,9 @@
 	var/timer = null
 
 /datum/squad_camera/New(mob/living/human/H)
+	// Built with nobody to show it to (a bare construction check): stay empty.
+	if (!istype(H))
+		return
 	viewer = H
 	feed = new
 	frame = new

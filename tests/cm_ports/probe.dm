@@ -1251,6 +1251,10 @@ var/floor_probe_waits = 0
 	probe_check(cam.target == zed, "the picture comes back with a camera")
 	probe_check(viewer.persistence_runtime_var("squad_camera") && viewer.persistence_runtime_var("squad_camera_popout"), "the inset is never saved")
 
+	var/datum/squad_camera/ownerless = new
+	probe_check(!ownerless.viewer && !ownerless.timer && !ownerless.parts, "a camera built with no viewer stays empty")
+	qdel(ownerless)
+
 	// Popping the picture out into its own window and back
 	var/matrix/half = matrix(0.5, 0, 0, 0, 0.5, 0)
 	var/matrix/whole = matrix()
