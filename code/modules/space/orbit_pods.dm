@@ -447,6 +447,10 @@ var/global/list/orbit_pods = list()
 /proc/orbit_pod_ram_speed()
 	return ORBIT_POD_RAM_SPEED
 
+/// Returns the degrees one press of a thruster key turns a pod.
+/proc/orbit_pod_key_turn()
+	return ORBIT_POD_KEY_TURN
+
 /// Returns the pixels a second one press of a thruster key pushes a pod.
 /proc/orbit_pod_key_push()
 	return ORBIT_POD_KEY_PUSH

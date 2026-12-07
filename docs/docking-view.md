@@ -53,6 +53,26 @@ or ahead (a key press of thrust, or a quarter of it with FINE), turns by 15 or
 one tile a press. Arrow keys or WASD push; on a pod Q and E turn, the space bar
 brakes and F switches fine pushes.
 
+## The instrument panel
+
+`code/_onclick/hud/hud_orbit.dm` puts the same figures on the HUD, in the
+corner the vehicle buttons use, with no window open:
+
+- **At the orbital helm** (beside it and facing it, or on its tile):
+  propellant dial, range to the nearest port, the state of her thrusters, a
+  docking lamp (red, amber once half the lamps are lit, green when all are), a
+  thruster button for each of the four ways (a tile a press) and a button that
+  opens the docking view.
+- **Clamped to a module pod**: propellant, a compass with her nose in green
+  and her drift in amber, range to the nearest site, the docking lamp, and
+  buttons to push ahead, turn left and right, brake and open the docking view.
+
+Under the tiles a few lines of text give the offset to the dock box, the first
+thing still wrong, the drift and any warning. Sprites:
+`icons/mob/screen/orbit_panel.dmi`, drawn by
+`tests/sprites/create_orbit_panel_hud.py`; the dial, turn buttons and range
+window are the tank panel's.
+
 ## Tests
 
-`tests/orbit_world/docking_view_probe.dm` (see `tests/orbit_world/README.md`).
+`tests/orbit_world/docking_view_probe.dm` (see `tests/orbit_world/README.md`). `tests/orbit_world/orbit_panel_probe.dm` covers the panel.
