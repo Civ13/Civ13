@@ -216,7 +216,8 @@ var/global/list/weathered_flower_beds // lazy (GLOBALS RULE)
 	update_icon()
 
 /obj/structure/flower_bed/Destroy()
-	LAZYREMOVE(weathered_flower_beds, src)
+	if (weathered_flower_beds)
+		weathered_flower_beds -= src
 	return ..()
 
 /obj/structure/flower_bed/persistence_runtime_var(key)
