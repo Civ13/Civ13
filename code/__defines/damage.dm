@@ -29,6 +29,10 @@
 #define BULLET_RIFLE "rifle"
 #define BULLET_HEAVY "heavy"
 #define BULLET_FRAGMENT "fragment"
+/// Ballistic armour families (code/game/objects/ballistic_families.dm).
+#define BALLISTIC_SOFT "soft"
+#define BALLISTIC_HARD "hard"
+#define BALLISTIC_CERAMIC "ceramic"
 /// Armor families (code/game/objects/armor_families.dm): how a piece is built
 /// decides which kinds of hit it resists well.
 #define ARMOR_FAMILY_PADDED "padded"

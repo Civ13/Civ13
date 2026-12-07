@@ -54,6 +54,10 @@ var/global/list/armor_family_multipliers = armor_family_multipliers_table()
 
 /// The protection this piece gives against one kind of hit.
 /obj/item/clothing/proc/armor_value(type)
+	// A bullet checks "gun:<kind>" (ballistic_families.dm).
+	var/kind = gun_armor_kind(type)
+	if (kind)
+		return ballistic_armor_value(kind)
 	var/value = armor_family_value(type)
 	if (isnull(value))
 		value = armor_rating(armor, type)

@@ -484,13 +484,11 @@ bullet_act
 							if (istype(AC, /obj/item/clothing/accessory/armor/coldwar/plates))
 								var/obj/item/clothing/accessory/armor/coldwar/plates/ACP = AC
 								for (var/obj/item/weapon/armorplates/plt in ACP.hold)
-									if (type == "melee" || is_melee_hit_kind(type) || type == "arrow" || type == "gun")
-										protection += plt.protection
+									protection += plt.plate_protection(type) // ballistic_families.dm
 				if(istype(C, /obj/item/clothing/suit/storage))
 					var/obj/item/clothing/suit/storage/S = C
 					for (var/obj/item/weapon/armorplates/P in S.pockets)
-						if (type == "melee" || is_melee_hit_kind(type) || type == "arrow" || type == "gun")
-							protection += P.protection
+						protection += P.plate_protection(type)
 
 	return protection
 
