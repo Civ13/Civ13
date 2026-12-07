@@ -125,16 +125,19 @@
 // Beeswax worked with pitch from a tar kiln.
 /// Makes sealing wax from pitch in container G for user. Returns TRUE when handled.
 /obj/item/weapon/beeswax/proc/make_sealing_wax(obj/item/weapon/reagent_containers/glass/G, mob/user)
+	if (!G.is_open_container())
+		to_chat(user, SPAN_NOTICE("Open the pitch container before using it."))
+		return TRUE
 	if (!G.reagents || G.reagents.get_reagent_amount("pitch") < SEALING_WAX_PITCH)
 		to_chat(user, SPAN_NOTICE("You need at least [SEALING_WAX_PITCH] units of pitch in \the [G] to make sealing wax."))
 		return TRUE
 	var/colour = WWinput(user, "What pigment do you work into the wax?", "Sealing wax", "red", sealing_wax_colours() + "cancel")
-	if (!(colour in sealing_wax_colours()) || QDELETED(src) || QDELETED(G) || !user.Adjacent(src))
+	if (!(colour in sealing_wax_colours()) || QDELETED(src) || QDELETED(G) || !G.is_open_container() || QDELETED(user) || !user.Adjacent(src))
 		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] melts \the [src] with some pitch and rolls it into a stick."), SPAN_NOTICE("You melt \the [src] with some pitch, work in the pigment and roll a stick of sealing wax."))
 	if (!do_after(user, 40, src) || QDELETED(src) || QDELETED(G))
 		return TRUE
-	if (G.reagents.get_reagent_amount("pitch") < SEALING_WAX_PITCH)
+	if (!G.is_open_container() || !G.reagents || G.reagents.get_reagent_amount("pitch") < SEALING_WAX_PITCH)
 		return TRUE
 	G.reagents.remove_reagent("pitch", SEALING_WAX_PITCH)
 	var/turf/T = get_turf(src)
