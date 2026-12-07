@@ -189,5 +189,6 @@
   "/obj/structure/orbit_pod",
   "/obj/structure/orbit_satellite",
   "/obj/structure/orbit_rcs_jets",
-  "/obj/structure/orbit_gyroscope"
+  "/obj/structure/orbit_gyroscope",
+  "/obj/item/clothing/shoes/magboots"
 ]

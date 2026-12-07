@@ -1695,6 +1695,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/life_support/scrubber/swing_bed" = "closed_loop_habitats",
 		"/obj/structure/life_support/water_recycler/closed_loop" = "closed_loop_habitats",
 		"/obj/item/clothing/suit/pressure_suit" = "pressure_suits",
+		"/obj/item/clothing/shoes/magboots" = "pressure_suits",
 		"/obj/item/clothing/head/pressure_helmet" = "pressure_suits",
 		"/obj/item/pressure_tank" = "pressure_suits",
 		"/obj/item/pressure_suit_patch" = "pressure_suits",
