@@ -171,6 +171,7 @@
 	aircraft_check(!A.ils_coupled && !A.ils_captured, "the flight watch disconnects even when the cockpit already cleared the tuning")
 
 	aircraft_autopilot_checks(A, pilot, laid)
+	aircraft_mfd_checks(A, pilot)
 
 	A.set_flight_state(AIRCRAFT_GROUND)
 	for (var/atom/movable/part in A.components.Copy())
@@ -264,3 +265,66 @@
 	aircraft_check(distance[1] > 0 && distance[2][1] == route[1][6], "a plan's distance counts the land flown and the sea legs of each crossing")
 	var/list/record = list("v" = 1)
 	aircraft_check(!air_crossing_plane_ok(record + list("plan" = list("runway" = 1))), "a crossing record with a malformed plan is refused")
+
+// The cockpit displays (aircraft_mfd.dm) read and work the same procs as the
+// control column and the ILS menu. Called with her flying low over the strip
+// and RWY 36 known; no window is opened (the fixture has no client).
+/proc/aircraft_mfd_checks(obj/structure/vehicleparts/axis/aircraft/A, mob/living/pilot)
+	var/list/pages = A.mfd_pages(pilot)
+	aircraft_check(pages && pages.len == 3 && pages[1] == "FLIGHT" && pages[2] == "ILS" && pages[3] == "AUTO", "a plane offers the FLIGHT, ILS and AUTO displays")
+	var/mob/living/human/stranger = new(locate(1, 1, 1))
+	aircraft_check(A.mfd_usable(pilot) && !A.mfd_usable(stranger), "her pilot may watch the displays; someone outside her may not")
+	var/datum/vehicle_mfd/view = new
+	aircraft_check(A.mfd_order("FLIGHT", "control", "climb", stranger, view) == "Only the pilot at the controls can do that.", "nobody but the pilot works the controls from a display")
+	A.set_flight_state(AIRCRAFT_LOW)
+	A.altitude = 6
+	A.target_altitude = 6
+	var/list/F = A.mfd_reading("FLIGHT", pilot, view)
+	aircraft_check(F["state"] == "LOW" && F["alt"] == 6 && F["pilot"] && islist(F["warn"]), "the FLIGHT page reads her flight state, height and warnings")
+	A.mfd_order("FLIGHT", "control", "climb", pilot, view)
+	aircraft_check(A.target_altitude > 6, "CLIMB on the FLIGHT page climbs as the control column does")
+	aircraft_check(A.mfd_order("FLIGHT", "control", "barrel_roll", pilot, view) == "There is no such control.", "an unknown control is refused")
+	// ILS: tune from the list, arm and disconnect approach mode, switch off.
+	A.ils_tune(null)
+	var/list/I = A.mfd_reading("ILS", pilot, view)
+	var/key = null
+	for (var/list/E in I["approaches"])
+		if (E["name"] == "RWY 36")
+			key = E["key"]
+	aircraft_check(key && isnull(I["tuned"]), "the ILS page lists RWY 36 with nothing tuned")
+	A.mfd_order("ILS", "tune", key, pilot, view)
+	var/datum/ils_approach/P = A.ils_tuned_approach()
+	aircraft_check(P && P.approach_name() == "RWY 36", "clicking an approach on the ILS page tunes it")
+	aircraft_check(A.mfd_order("ILS", "tune", "nowhere@1,1,1", pilot, view) && A.ils_tuned_approach() == P, "an approach that is not there is refused and the tuning kept")
+	A.mfd_order("ILS", "approach", null, pilot, view)
+	I = A.mfd_reading("ILS", pilot, view)
+	aircraft_check(A.ils_coupled && I["coupled"] && I["tuned"] == key, "APPR on the ILS page arms approach mode")
+	A.mfd_order("ILS", "approach", null, pilot, view)
+	aircraft_check(!A.ils_coupled, "pressed again it disconnects")
+	aircraft_check(A.mfd_order("AUTO", "approach", null, pilot, view) == null && !A.ils_coupled, "an order pressed for another page does nothing")
+	A.mfd_order("ILS", "ils_off", null, pilot, view)
+	aircraft_check(isnull(A.ils_tuned), "ILS OFF switches the receiver off")
+	// AUTO: pick a runway here, reckon the trip, set the plan, cancel it.
+	var/list/U = A.mfd_reading("AUTO", pilot, view)
+	var/dest = null
+	for (var/list/D in U["dests"])
+		if (D["runway"] == "RWY 36" && D["crossings"] == 0)
+			dest = D["key"]
+	aircraft_check(dest && U["status"] == "OFF", "the AUTO page lists RWY 36 here as a destination, autopilot off")
+	aircraft_check(A.mfd_order("AUTO", "set", null, pilot, view) == "Pick a runway first.", "SET PLAN needs a runway picked")
+	A.mfd_order("AUTO", "pick", dest, pilot, view)
+	U = A.mfd_reading("AUTO", pilot, view)
+	var/list/pick = U["pick"]
+	aircraft_check(pick && pick["key"] == dest && pick["tiles"] > 0 && isnum(pick["need"]), "picking it reckons the trip and its fuel")
+	if (pick && pick["short"])
+		aircraft_check(A.mfd_order("AUTO", "set", null, pilot, view) && !A.flight_plan, "a plan the tank will not cover needs SET ANYWAY")
+		A.mfd_order("AUTO", "force", null, pilot, view)
+	else
+		A.mfd_order("AUTO", "set", null, pilot, view)
+	aircraft_check(A.flight_plan && A.flight_plan["runway"] == "RWY 36", "SET PLAN sets the flight plan")
+	U = A.mfd_reading("AUTO", pilot, view)
+	aircraft_check(U["plan"] && U["plan"]["runway"] == "RWY 36" && U["status"] != "OFF", "the AUTO page shows the plan and what the autopilot is doing")
+	A.mfd_order("AUTO", "cancel", null, pilot, view)
+	aircraft_check(!A.flight_plan && !A.ils_coupled, "CANCEL drops the plan")
+	qdel(view)
+	qdel(stranger)

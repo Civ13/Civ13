@@ -18,7 +18,7 @@ Any obj offers displays by answering these procs:
 | `mfd_reading(page, user, view)` | an associative list the window draws for page |
 | `mfd_order(page, order, value, user, view)` | carries out an order pressed on page; returns a refusal text or null |
 
-| `mfd_kind()` | the family of page layouts that draws its pages (`"train"`, `"hull"`); empty by default |
+| `mfd_kind()` | the family of page layouts that draws its pages (`"train"`, `"hull"`, `"aircraft"`); empty by default |
 
 The window finds a page's layout by kind and page (`train/DRIVE`,
 `hull/HELM`), so two kinds of vehicle may each have a page of the same name,
@@ -60,9 +60,42 @@ display of M shows. It returns null when the window opened, or a refusal.
   or up/down move the telegraph a step, Q/E or left/right bring her round to
   port or starboard and A drops or weighs the anchor; on CHART, B makes for
   a berth.
+- Aircraft: FLIGHT, ILS and AUTO (helicopters FLIGHT and ILS), see below.
+
+## Aircraft
+
+`code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_mfd.dm`. The
+pilot opens a display from the HUD key at 12,15 (the train cab's display
+key); anyone aboard can open one with the airframe's "Cockpit display" verb
+to watch. Only the pilot at the controls, with the key, works them.
+
+- FLIGHT: an altitude tape (height, target, ground, highest ground ahead,
+  ceiling), heading, throttle gear against the stall and landing gears,
+  ground speed, fuel and endurance, every warning, and keys for throttle,
+  turns, Climb and Descend (W/S, A/D, Q/E). Keys call the control column's
+  own procs (`attack_self`, `secondary_attack_self`, `turndir`, `climb`,
+  `descend`).
+- ILS: the cross-pointer for the tuned approach, distance to touchdown, the
+  markers and approach mode's lamps (armed, localizer, glide slope, flare,
+  go-arounds). Click an approach in the list to tune it; APPR arms or
+  disconnects approach mode (`ils_couple`, `ils_disconnect`), ILS OFF
+  switches the receiver off, SEND WORD calls ahead to a land over an edge
+  (`edge_call_ahead_send`, same verified-only cooldown).
+- AUTO (fixed wing): a plot of the land with her, its runways and the edge
+  the plan flies for; the plan's legs; the runways a plan can end on
+  (`flight_plan_destinations()`, reckoned again every 15 seconds or on
+  REFRESH). Picking one reckons the trip and fuel (`flight_plan_reckon()`);
+  SET PLAN sets it (`flight_plan_apply()`), and a plan the tank will not
+  cover needs SET ANYWAY, as the menu asks twice. CANCEL drops the plan and
+  approach mode.
+
+The ILS menu and the flight plan menu still work as before and share these
+procs.
 
 ## Tests
 
-`tests/train_platforms/test_cab_mfd.py` (sources and the page), the
-`cab_mfd/*` checks in `tests/train_platforms/cab_hud.dm` and, for the helm
-displays, `tests/naval_carrier/hull_mfd_probe.dm`.
+`tests/train_platforms/test_cab_mfd.py` (sources and the page) and the
+`cab_mfd/*` checks in `tests/train_platforms/cab_hud.dm`. Aircraft:
+`tests/train_platforms/test_aircraft_mfd.py` (sources and the page) and the
+display checks at the end of `tests/aircraft/ils.dm` (aircraft probe). Ships
+and boats: `tests/naval_carrier/hull_mfd_probe.dm`.

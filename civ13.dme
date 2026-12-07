@@ -1520,6 +1520,7 @@
 #include "code\modules\1713\machinery\modular_vehicles\aircraft\flight_view.dm"
 #include "code\modules\1713\machinery\modular_vehicles\aircraft\aircraft_damage.dm"
 #include "code\modules\1713\machinery\modular_vehicles\aircraft\aircraft_maintenance.dm"
+#include "code\modules\1713\machinery\modular_vehicles\aircraft\aircraft_mfd.dm"
 #include "code\modules\1713\machinery\modular_vehicles\aircraft\aircraft_impact.dm"
 #include "code\modules\1713\machinery\modular_vehicles\aircraft\aircraft_arming.dm"
 #include "code\modules\1713\machinery\modular_vehicles\aircraft\aircraft_assembly.dm"

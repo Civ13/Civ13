@@ -240,3 +240,24 @@
 #undef ILS_HUD_LOC_MAX
 #undef ILS_HUD_GS_MAX
 #undef ILS_HUD_LINE_CHARS
+
+// Opens a cockpit display (aircraft_mfd.dm) beside the turn buttons, as the
+// train cab does: the first free one, so a second click opens a second window
+// for another page. Planes and helicopters both show it. The button is the
+// train cab's display key (icons/mob/screen/train.dmi "mfd").
+/obj/screen/vehicle/flight/display
+	name = "cockpit display (click: open a display window)"
+	icon = 'icons/mob/screen/train.dmi'
+	icon_state = "mfd"
+	screen_loc = "12,15"
+
+/obj/screen/vehicle/flight/display/shows_for(obj/structure/vehicleparts/axis/aircraft/A)
+	return TRUE
+
+/obj/screen/vehicle/flight/display/Click()
+	var/obj/structure/vehicleparts/axis/aircraft/A = flown_aircraft()
+	if (!A || !parentmob || usr != parentmob)
+		return
+	var/why = vehicle_mfd_open(parentmob, A)
+	if (why)
+		to_chat(parentmob, SPAN_WARNING(why))
