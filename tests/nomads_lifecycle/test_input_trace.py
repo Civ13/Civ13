@@ -220,14 +220,6 @@ class InputTrace(unittest.TestCase):
                                    '\t\t\treturn\n')
         self.assertEqual(prior.count(approved_upstairs_throw), 1, 'upstairs Throw click guard')
         prior = prior.replace(approved_upstairs_throw, '', 1)
-        # #9096 lets the off-by-default orbit map-turn prototype see what a
-        # drag starts on. Undo exactly that reviewed addition here.
-        approved_map_turn = ('\t// PROTOTYPE, off unless a debug verb made it (orbit_map_turn.dm): what a\n'
-                             '\t// drag starts on is what is drawn under the pointer on a turned map.\n'
-                             '\tif (orbit_map_turn)\n'
-                             '\t\torbit_map_turn.press(object, params)\n')
-        self.assertEqual(prior.count(approved_map_turn), 1, 'approved orbit map-turn press')
-        prior = prior.replace(approved_map_turn, '', 1)
         # Mouse input takes back player control at the client boundary.
         # A scheduled repeat from an already-held button is game work.
         for callback in (
