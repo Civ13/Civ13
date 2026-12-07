@@ -170,13 +170,15 @@
 	if (!anchored || !draw_cable_power())
 		to_chat(user, SPAN_WARNING("\The [src] needs to be fastened down and powered."))
 		return
-	var/take = min(U.amount, MILL_ORE_PER_CAKE - ore % MILL_ORE_PER_CAKE)
-	if (take <= 0 || !U.use(take))
-		return
-	ore += take
+	// Ore left from an interrupted run is milled first, without taking more.
 	if (ore < MILL_ORE_PER_CAKE)
-		to_chat(user, SPAN_NOTICE("You feed [take] ore into \the [src]. It needs [MILL_ORE_PER_CAKE - ore] more for a bag."))
-		return
+		var/take = min(U.amount, MILL_ORE_PER_CAKE - ore)
+		if (take <= 0 || !U.use(take))
+			return
+		ore += take
+		if (ore < MILL_ORE_PER_CAKE)
+			to_chat(user, SPAN_NOTICE("You feed [take] ore into \the [src]. It needs [MILL_ORE_PER_CAKE - ore] more for a bag."))
+			return
 	milling = TRUE
 	visible_message(SPAN_NOTICE("\The [src] grinds and hisses as it works the ore."))
 	if (do_after(user, 100, src) && anchored && draw_cable_power() && ore >= MILL_ORE_PER_CAKE)
