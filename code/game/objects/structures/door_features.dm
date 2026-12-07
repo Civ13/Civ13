@@ -131,6 +131,10 @@
 		return FALSE
 	if (QDELETED(src) || QDELETED(F) || user.get_active_hand() != F || door_has_feature(F.feature) || door_side_of(user) != side)
 		return FALSE
+	// A different fitting may have established the door's inside during the wait.
+	if (door_features && door_feature_side && side != door_feature_side)
+		to_chat(user, SPAN_WARNING("The other fittings on \the [src] serve the far side. Fit this one from there too."))
+		return FALSE
 	door_features |= F.feature
 	door_feature_side = side
 	user.drop_from_inventory(F)
