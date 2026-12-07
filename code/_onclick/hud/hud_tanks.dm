@@ -7,7 +7,9 @@
 // Gunner: traverse left, gun bearing, traverse right; range down, range,
 // range up; weapon, breech, fire; then the weapon and its load. Loader: the
 // breech, then the weapon, its load and the rounds within reach. Commander:
-// gun bearing, hull, crew; fuel, breech, engine; then warnings.
+// gun bearing, hull, crew; fuel, breech, engine; then warnings. Every station
+// also has the display key, left of its top row, which opens a crew display
+// window (code/modules/1713/machinery/modular_vehicles/vehicle_mfd.dm).
 // Icon states are drawn by tests/sprites/create_tank_crew_hud.py.
 
 #define TANK_HUD_NEEDLES 10 // the last fuel needle state: needle_0 to needle_10
@@ -26,20 +28,23 @@
 	switch (station)
 		if (TANK_STATION_DRIVER)
 			return list(
+				/obj/screen/tank/display = "12,15",
 				/obj/screen/tank/fuel = "13,13", /obj/screen/tank/hull = "14,13", /obj/screen/tank/engine = "15,13",
 				/obj/screen/tank/notes = "14,12")
 		if (TANK_STATION_GUNNER)
 			return list(
+				/obj/screen/tank/display = "12,15",
 				/obj/screen/tank/control/traverse_left = "13,15", /obj/screen/tank/bearing = "14,15", /obj/screen/tank/control/traverse_right = "15,15",
 				/obj/screen/tank/control/range_down = "13,14", /obj/screen/tank/range = "14,14", /obj/screen/tank/control/range_up = "15,14",
 				/obj/screen/tank/control/weapon_switch = "13,13", /obj/screen/tank/breech = "14,13", /obj/screen/tank/control/fire = "15,13",
 				/obj/screen/tank/notes = "14,12")
 		if (TANK_STATION_LOADER)
 			return list(
-				/obj/screen/tank/breech = "14,15",
+				/obj/screen/tank/display = "13,15", /obj/screen/tank/breech = "14,15",
 				/obj/screen/tank/notes = "14,14")
 		if (TANK_STATION_COMMANDER)
 			return list(
+				/obj/screen/tank/display = "12,15",
 				/obj/screen/tank/bearing = "13,15", /obj/screen/tank/hull = "14,15", /obj/screen/tank/crew = "15,15",
 				/obj/screen/tank/fuel = "13,14", /obj/screen/tank/breech = "14,14", /obj/screen/tank/engine = "15,14",
 				/obj/screen/tank/notes = "14,13")
@@ -335,6 +340,17 @@
 /obj/screen/tank/control/fire/work(obj/structure/turret/T)
 	if (!T.is_firing)
 		T.fire()
+
+// Opens a crew display (vehicle_mfd.dm): the first free one, so a second
+// click opens a second window for another page. The proc checks the seat.
+/obj/screen/tank/display
+	name = "crew displays (click: open a display window)"
+	icon_state = "mfd"
+
+/obj/screen/tank/display/Click()
+	if (!parentmob || usr != parentmob)
+		return
+	vehicle_crew_mfd_open(parentmob)
 
 // The lines of text under the panel.
 /obj/screen/tank/notes

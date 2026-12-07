@@ -64,6 +64,10 @@
 /obj/structure/vehicleparts/movement/proc/part_condition()
 	return broken ? 0 : clamp(condition, 0, VEHICLE_PART_FULL)
 
+/// Returns this wheel's condition as a share of new, 0 to 1.
+/obj/structure/vehicleparts/movement/proc/part_share()
+	return part_condition() / VEHICLE_PART_FULL
+
 /// Mends the wheel or track back to full condition.
 /obj/structure/vehicleparts/movement/proc/mend()
 	broken = FALSE

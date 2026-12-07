@@ -61,6 +61,15 @@ display of M shows. It returns null when the window opened, or a refusal.
   port or starboard and A drops or weighs the anchor; on CHART, B makes for
   a berth.
 - Aircraft: FLIGHT, ILS and AUTO (helicopters FLIGHT and ILS), see below.
+- Cars, trucks, APCs and tanks (kind `vehicle`, source the axis,
+  `code/modules/1713/machinery/modular_vehicles/vehicle_mfd.dm`): pages by
+  crew station (`tank_crew_station()`): driver DRIVE and HULL, gunner GUN and
+  HULL, loader GUN, commander CREW, GUN, DRIVE and HULL. Opened from the
+  display button on the crew panel or the "Crew displays" verb on a crew
+  seat. DRIVE gives the driver the wheel's and direction lever's controls
+  (start, gear up/down, stop, turn, forward/reverse); GUN gives the gunner
+  traverse, range, weapon, breech and fire and the loader the breech, under
+  `vehicle_fitting_refusal`. HULL and CREW only read. No keyboard.
 
 ## Aircraft
 
@@ -98,4 +107,5 @@ procs.
 `cab_mfd/*` checks in `tests/train_platforms/cab_hud.dm`. Aircraft:
 `tests/train_platforms/test_aircraft_mfd.py` (sources and the page) and the
 display checks at the end of `tests/aircraft/ils.dm` (aircraft probe). Ships
-and boats: `tests/naval_carrier/hull_mfd_probe.dm`.
+and boats: `tests/naval_carrier/hull_mfd_probe.dm`. Cars and tanks:
+`tests/vehicle_papers/vehicle_mfd_probe.dm`.

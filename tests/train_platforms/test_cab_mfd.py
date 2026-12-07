@@ -9,6 +9,8 @@ PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
 TRAIN = (ROOT / 'code/modules/1713/train_mfd.dm').read_text(encoding='utf-8')
 HULL = (ROOT / 'code/modules/naval/hull_mfd.dm').read_text(encoding='utf-8')
 HUD = (ROOT / 'code/_onclick/hud/hud_trains.dm').read_text(encoding='utf-8')
+VEHICLE = (ROOT / 'code/modules/1713/machinery/modular_vehicles/vehicle_mfd.dm').read_text(encoding='utf-8')
+TANK_HUD = (ROOT / 'code/_onclick/hud/hud_tanks.dm').read_text(encoding='utf-8')
 
 
 def page_html():
@@ -97,6 +99,99 @@ class VehicleMfdSources(unittest.TestCase):
     def test_frame_globals_stay_lazy(self):
         self.assertNotRegex(FRAME, r'(?m)^var/global/')
         self.assertIn('var/static/list/open', FRAME)
+
+
+class CrewDisplayPages(unittest.TestCase):
+    """The crew displays of cars, trucks, APCs and tanks (kind "vehicle")."""
+
+    PAGES = ('DRIVE', 'HULL', 'GUN', 'CREW')
+
+    def test_every_vehicle_page_has_a_layout(self):
+        html = page_html()
+        self.assertIn('mfd_kind()\n\treturn "vehicle"', VEHICLE)
+        offered = set(re.findall(r'"([A-Z]+)"', ' '.join(re.findall(r'return list\(("[A-Z]+"(?:, "[A-Z]+")*)\)', VEHICLE))))
+        self.assertEqual(offered, set(self.PAGES))
+        renderers = {'DRIVE': 'vDrive', 'HULL': 'vHull', 'GUN': 'vGun', 'CREW': 'vCrew'}
+        for page in self.PAGES:
+            self.assertEqual(html.count("id='p_vehicle_%s'" % page), 1)
+            self.assertIn("'vehicle/%s':%s" % (page, renderers[page]), html)
+            self.assertEqual(html.count('function %s(d){' % renderers[page]), 1)
+            self.assertIn("key=='vehicle/%s'" % page, html)
+
+    def test_vehicle_script_keeps_to_its_own_names(self):
+        # The page is one script: the vehicle's functions and tables carry a v or V
+        # prefix so they cannot replace another kind's, and none is written twice.
+        script = page_html().split('<script>')[1]
+        mine = script[script.index('// ---- a car, truck, APC or tank'):script.index('var PAGES=')]
+        names = re.findall(r'(?m)^function ([A-Za-z_$][\w$]*)\(', script)
+        added = [n for n in re.findall(r'(?m)^function ([A-Za-z_$][\w$]*)\(', mine) if re.match(r'v[A-Z]', n)]
+        self.assertGreaterEqual(len(added), 10)
+        for name in added:
+            self.assertEqual(names.count(name), 1, name)
+        # Tables are the top-level names in capitals (W, H and the like are locals).
+        tables = re.findall(r'(?m)^var ([A-Z_]{3,})=', mine)
+        self.assertGreaterEqual(len(tables), 5)
+        for name in tables:
+            self.assertTrue(name.startswith('V'), name)
+            self.assertEqual(len(re.findall(r'(?m)^var %s=|[,;]%s=[\[{]' % (name, name), script)), 1, name)
+
+    def test_vehicle_keys_send_the_controls_the_vehicle_takes(self):
+        html = page_html()
+        # Keys ask for the vehicle and only on the pages that take orders.
+        self.assertIn("if(R.kind=='vehicle'&&(R.page=='DRIVE'||R.page=='GUN')&&i>=0&&i<cs.length)go('control',cs[i]);", html)
+        order = VEHICLE[VEHICLE.index('/obj/structure/vehicleparts/axis/mfd_order('):VEHICLE.index('// DRIVE')]
+        self.assertIn('if (order != "control")', order)
+        self.assertIn('if ("DRIVE")', order)
+        self.assertIn('if ("GUN")', order)
+        # The page styles these keys by name: the vehicle must still offer them.
+        for control in ('Fire', 'Stop the engine', 'Shift to forward', 'Shift to reverse'):
+            self.assertIn('"%s"' % control, VEHICLE)
+        for used in ("cs[n-1]=='Fire'", 'Stop the engine|Shift to '):
+            self.assertIn(used, html)
+
+    def test_vehicle_pages_read_what_the_vehicle_sends(self):
+        html = page_html()
+        drive = VEHICLE[VEHICLE.index('proc/mfd_drive(station)'):VEHICLE.index('proc/mfd_warnings()')]
+        for key in ('engine', 'engine_name', 'steam', 'gear', 'top', 'reverse', 'moving', 'fuel', 'fuel_left',
+                    'fuel_max', 'range', 'kmh', 'top_kmh', 'warn', 'controls', 'lines'):
+            self.assertIn('"%s"' % key, drive)
+            self.assertRegex(html, r'\bd\.%s\b' % key)
+        hull = VEHICLE[VEHICLE.index('proc/mfd_hull()'):VEHICLE.index('// GUN')]
+        for key in ('sides', 'engine', 'heading', 'wheels', 'frames', 'leaking', 'warn'):
+            self.assertIn('"%s"' % key, hull)
+            self.assertRegex(html, r'\bd\.%s\b' % key)
+        for key in ('name', 'side', 'along', 'condition', 'band'):
+            self.assertIn('"%s" =' % key, hull)
+            self.assertRegex(html, r'\bw\.%s\b' % key)
+        gun = VEHICLE[VEHICLE.index('proc/mfd_gun(station'):VEHICLE.index('// CREW')]
+        for key in ('turret', 'azimuth', 'hull_heading', 'firing', 'controls'):
+            self.assertIn('R["%s"]' % key, gun)
+            self.assertRegex(html, r'\bd\.%s\b' % key)
+        crew = VEHICLE[VEHICLE.index('proc/mfd_crew('):VEHICLE.index('// Opening')]
+        for key in ('crew', 'warn', 'range_left'):
+            self.assertIn('R["%s"]' % key, crew)
+            self.assertRegex(html, r'\bd\.%s\b' % key)
+        # DM sends FALSE as 0: a seat without a turret must not be tested with ===false.
+        self.assertIn('"turret" = FALSE', gun)
+        self.assertNotRegex(html, r'turret\s*[!=]==\s*false')
+
+    def test_vehicle_pages_take_no_keyboard(self):
+        keys = page_html().split('document.onkeydown=')[1].split('window.onresize')[0]
+        self.assertNotIn('vehicle', keys)
+
+    def test_tank_panel_has_the_display_button_at_every_station(self):
+        self.assertIn('/obj/screen/tank/display\n', TANK_HUD)
+        click = TANK_HUD[TANK_HUD.index('/obj/screen/tank/display/Click()'):]
+        click = click[:click.index('\n/obj/')]
+        self.assertIn('usr != parentmob', click)
+        self.assertIn('vehicle_crew_mfd_open(parentmob)', click)
+        self.assertIn('/proc/vehicle_crew_mfd_open(mob/living/human/H)', VEHICLE)
+        layout = TANK_HUD[TANK_HUD.index('/proc/tank_hud_layout(station)'):TANK_HUD.index('// Putting the panel up')]
+        for station in ('DRIVER', 'GUNNER', 'LOADER', 'COMMANDER'):
+            block = layout.split('if (TANK_STATION_%s)' % station)[1].split('if (TANK_STATION_')[0]
+            self.assertEqual(block.count('/obj/screen/tank/display = "'), 1, station)
+            spots = re.findall(r'= "(\d+,\d+)"', block)
+            self.assertEqual(len(spots), len(set(spots)), station)
 
 
 if __name__ == '__main__':
