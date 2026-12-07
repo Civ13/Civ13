@@ -442,3 +442,15 @@ and brake buttons costing one key press each; and the panel coming down on
 letting go. `tests/orbit_world/test_orbit_panel_hud.py` checks the sprite
 sheet against its generator and that every state the code names is drawn.
 
+## Hard docking probe
+
+```
+python3 tests/ecology_spawning/run_linux.py . tests/orbit_world/spacecraft_docking_probe.dm 300
+pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin <pinned bin> -Probe tests/orbit_world/spacecraft_docking_probe.dm
+```
+
+`spacecraft_docking_probe.dm` checks a spacecraft hard docking to a station's
+docking port (`code/modules/space/spacecraft_docking.dm`): the latch and its
+refusals, the sealed collar and shared air, the ship held fast while latched,
+undocking only with both hatches shut, the station's own release and the
+port's bars with a hull alongside.

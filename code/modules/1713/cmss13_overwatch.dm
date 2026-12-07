@@ -38,7 +38,7 @@
 
 /// Gives this headgear the verbs of a fitted helmet camera, or takes them away with the camera.
 /obj/item/clothing/head/proc/helmet_camera_verbs()
-	var/list/camera_verbs = list(/obj/item/clothing/head/proc/remove_helmet_camera, /obj/item/clothing/head/proc/squad_camera_verb, /obj/item/clothing/head/proc/squad_camera_next_verb)
+	var/list/camera_verbs = list(/obj/item/clothing/head/proc/remove_helmet_camera, /obj/item/clothing/head/proc/squad_camera_verb, /obj/item/clothing/head/proc/squad_camera_next_verb, /obj/item/clothing/head/proc/squad_camera_window_verb)
 	if (helmet_camera_fitted)
 		verbs |= camera_verbs
 	else

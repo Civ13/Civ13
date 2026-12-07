@@ -360,6 +360,8 @@
 	var/pod = R["kind"] == "pod"
 	if (R["lanes"])
 		lines += line("IN THE LANES", "#b0b0b0")
+	else if (R["docked"])
+		lines += line("HARD DOCKED", "#80ff80")
 	else if (!T)
 		lines += line(pod ? "NO FREE SITE" : "NO PORT NEAR", "#b0b0b0")
 	else if (R["dock"] == 2)

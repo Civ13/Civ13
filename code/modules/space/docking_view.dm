@@ -364,6 +364,8 @@
 		var/turned = port ? orbit_attitude_docking_refusal(port.owner()) : null
 		lamps += list(list("STEADY", turned ? 0 : 1, turned || ""))
 	reading["lamps"] = lamps
+	// Latched to a port (spacecraft_docking.dm).
+	reading["docked"] = length(docked_ports()) ? 1 : 0
 	var/why = thrust_refusal()
 	// Firing already is no fault: the buttons simply wait for her to stop.
 	reading["dead"] = (why && thrust_left <= 0) ? "[capitalize(why)]." : ""
@@ -547,9 +549,13 @@
 /// Carries out a helm order from the window. Returns a refusal text or null.
 /datum/docking_view/proc/helm_order(mob/living/human/H, order, value)
 	var/list/ways = list("n" = NORTH, "e" = EAST, "s" = SOUTH, "w" = WEST)
+	helm.party = party_train_party_of(H)
+	// The collar (spacecraft_docking.dm): latch on, or let go.
+	if (order == "dock")
+		var/refused = length(helm.docked_ports()) ? helm.undock(H) : helm.hard_dock(H)
+		return refused ? "[capitalize(refused)]." : null
 	if (order != "push" || !(value in ways))
 		return "Her thrusters make nothing of that."
-	helm.party = party_train_party_of(H)
 	var/why = helm.thrust(ways[value], 1)
 	if (why)
 		return "[capitalize(why)]."

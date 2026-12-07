@@ -34,7 +34,7 @@
 	DH.watch_train_stand(driver)
 	FH.watch_train_stand(fireman)
 	GH.watch_train_stand(guest)
-	platform_check("cab_hud/stand", train_cab_engine(driver) == E && train_cab_engine(fireman) == E && !train_cab_engine(guest) && DH.train_engine == E && DH.train_hud.len == 13 && FH.train_hud.len == 13 && !GH.train_engine && !GH.train_hud.len && E.cab_watchers.len == 2 && (driver in E.cab_watchers))
+	platform_check("cab_hud/stand", train_cab_engine(driver) == E && train_cab_engine(fireman) == E && !train_cab_engine(guest) && DH.train_engine == E && DH.train_hud.len == 14 && FH.train_hud.len == 14 && !GH.train_engine && !GH.train_hud.len && E.cab_watchers.len == 2 && (driver in E.cab_watchers))
 
 	// The driver has the buttons; the fireman's side has the gauges alone.
 	var/obj/screen/train/gauge/dial = cab_hud_tile(DH, /obj/screen/train/gauge)
@@ -119,10 +119,13 @@
 	var/closed = train_hud_border_line(list("place" = "Europe", "state" = "CLOSED", "eta" = 0, "tiles" = 9, "why" = "x"))
 	platform_check("cab_hud/border_line", findtext(waking, ">MEDITE 24 WAKE 40S<") && findtext(waking, "#ffc040") && findtext(ready, ">EUROPE 12 READY<") && findtext(ready, "#80ff80") && findtext(closed, ">EUROPE 9 CLOSED<") && findtext(closed, "#ff6060"))
 
+	// The cab displays (train_mfd.dm) read the same engine as the panel.
+	platform_cab_mfd_checks(E, driver, fireman, guest, SW)
+
 	// Stepping out of the cab takes the panel down.
 	driver.loc = platform_turf(462, 10)
 	DH.watch_train_stand(driver)
-	platform_check("cab_hud/leaves_with_the_driver", !DH.train_engine && !DH.train_hud.len && E.cab_watchers.len == 1 && FH.train_hud.len == 13)
+	platform_check("cab_hud/leaves_with_the_driver", !DH.train_engine && !DH.train_hud.len && E.cab_watchers.len == 1 && FH.train_hud.len == 14)
 
 	// A one-tile engine: the panel comes up when its controls are worked and
 	// stays while the driver is beside it.
@@ -140,3 +143,71 @@
 	guest.loc = platform_turf(465, 20)
 	GH.watch_train_stand(guest)
 	platform_check("cab_hud/one_tile_engine", not_yet && up && stays && !GH.train_engine && !GH.train_hud.len && !small.cab_watchers)
+
+/proc/cab_mfd_has_post(list/posts, kind, at)
+	for (var/list/P in posts)
+		if (P["kind"] == kind && P["at"] == at)
+			return P
+	return null
+
+// E stands north at 458,20 with the track running out at 25, a facing switch
+// at 22 whose branch leg is one tile at 457,22, a clear signal abreast of 24
+// and the Harbour board abreast of 23.
+/proc/platform_cab_mfd_checks(obj/structure/trains/locomotive/E, mob/living/human/driver, mob/living/human/fireman, mob/living/human/guest, obj/structure/rails/split/switcher/SW)
+	var/list/pages = E.mfd_pages(driver)
+	platform_check("cab_mfd/pages_for_whoever_stands_in_the_cab", pages.len == 2 && pages[1] == "DRIVE" && pages[2] == "LINE" && E.mfd_usable(driver) && E.mfd_usable(fireman) && !E.mfd_usable(guest) && vehicle_mfd_open(driver, E) && !vehicle_mfd_of(driver, 1))
+
+	// The line ahead, traced over the rails.
+	var/list/L = E.mfd_line(40)
+	var/list/path = L["path"]
+	var/list/end = L["end"]
+	var/list/switches = L["switches"]
+	var/list/first = switches.len ? switches[1] : list()
+	var/list/stubs = L["stubs"]
+	var/list/stub = stubs.len ? stubs[1] : list()
+	var/list/stub_start = stub.len ? stub[1] : list(0, 0)
+	var/list/last = path[path.len]
+	var/list/signal = cab_mfd_has_post(L["posts"], "signal", 4)
+	var/list/board = cab_mfd_has_post(L["posts"], "station", 3)
+	platform_check("cab_mfd/line_ahead", L["up"] == NORTH && path.len == 6 && last[1] == 0 && last[2] == 5 && end && end["at"] == 5 && first["at"] == 2 && first["set"] == "straight" && first["facing"] && stub_start[1] == -1 && stub_start[2] == 2 && signal && signal["clear"] && signal["x"] == 2 && board && board["name"] == "Harbour" && isnull(L["block"]) && L["stop"] == 0)
+
+	// Set to the branch, the path steps across onto it and ends there.
+	SW.switched = "split"
+	L = E.mfd_line(40)
+	path = L["path"]
+	last = path[path.len]
+	end = L["end"]
+	switches = L["switches"]
+	first = switches.len ? switches[1] : list()
+	var/list/limited = E.mfd_line(2)
+	SW.switched = "forward"
+	var/list/short_path = limited["path"]
+	platform_check("cab_mfd/line_follows_the_switch", path.len == 4 && last[1] == -1 && last[2] == 2 && end["at"] == 3 && first["set"] == "left" && short_path.len == 3 && isnull(limited["end"]))
+
+	// DRIVE: the panel's reading and the controls at the viewer's station.
+	var/list/D = E.mfd_drive(driver, E)
+	var/list/F = E.mfd_drive(fireman, E)
+	var/list/warn = D["warn"]
+	platform_check("cab_mfd/drive_reading", D["stand"] == "driver" && ("Throttle up" in D["controls"]) && !("Throttle up" in F["controls"]) && D["notches"] == train_full_notch() && D["kind"] == "steam" && D["stop"] == 0 && islist(warn) && istext(D["summary"]))
+
+	// Orders go through the engine's own controls and station rules.
+	var/lamp = E.headlamp
+	var/ok = isnull(E.mfd_order("DRIVE", "control", "headlamp", driver))
+	var/toggled = E.headlamp != lamp
+	E.mfd_order("DRIVE", "control", "headlamp", driver)
+	var/refused = E.mfd_order("DRIVE", "control", "reverser", fireman)
+	var/datum/vehicle_mfd/V = new
+	E.mfd_order("LINE", "range", "80", driver, V)
+	var/far = V.setting("LINE_range", 40) == 80
+	E.mfd_order("LINE", "range", "30", driver, V)
+	var/kept = V.setting("LINE_range", 40) == 80
+	qdel(V)
+	platform_check("cab_mfd/orders_use_the_controls", ok && toggled && E.headlamp == lamp && istext(refused) && E.reverser == 1 && far && kept)
+
+	// Running, the page says where the brake would stop the train.
+	E.driving = TRUE
+	E.rail_speed = 2
+	var/stop = E.mfd_stop_tiles()
+	E.driving = FALSE
+	E.rail_speed = 0
+	platform_check("cab_mfd/stopping_distance", isnum(stop) && stop > 0 && stop < 40)

@@ -159,6 +159,17 @@ def button(kind):
             px[9 - i, 6 + i] = REC
             px[6 + i, 6 + i] = REC
             px[10 - i, 6 + i] = REC
+    elif kind in ('popout', 'popin'):
+        # A small window with an arrow leaving it (pop out) or a bar docked in
+        # its corner (put back).
+        d.rectangle((4, 5, 11, 11), outline=BRACKET)
+        if kind == 'popout':
+            d.rectangle((7, 4, 12, 8), fill=(30, 36, 33, 255))
+            d.line((8, 8, 11, 5), fill=TEXT)
+            d.line((9, 5, 11, 5), fill=TEXT)
+            d.line((11, 5, 11, 7), fill=TEXT)
+        else:
+            d.rectangle((8, 5, 11, 8), fill=BRACKET)
     else:
         flip = kind == 'prev'
         for i in range(4):
@@ -177,8 +188,8 @@ def sheets():
     return {
         SCREEN / 'squad_camera.dmi': (FEED_W, FEED_H + BAR_H, [('frame', frame()), ('frame_static', frame_static())]),
         SCREEN / 'squad_camera_backdrop.dmi': (TILES_W * 32, TILES_H * 32, [('backdrop', backdrop())]),
-        SCREEN / 'squad_camera_buttons.dmi': (16, 16, [(kind, button(kind)) for kind in ('prev', 'next', 'close')]),
-        SCREEN / 'squad_camera_tile.dmi': (32, 32, [('shade', shade())]),
+        SCREEN / 'squad_camera_buttons.dmi': (16, 16, [(kind, button(kind)) for kind in ('prev', 'next', 'close', 'popout', 'popin')]),
+        SCREEN / 'squad_camera_tile.dmi': (32, 32, [('shade', shade()), ('pane', Image.new('RGBA', (32, 32), BAR))]),
     }
 
 
@@ -223,15 +234,27 @@ def preview(path, scale=3):
             g = 70 + ((tx * 7 + ty * 13) % 5) * 6
             d.rectangle((tx * 16, ty * 16, tx * 16 + 15, ty * 16 + 15), fill=(40, g, 44, 255))
     feed.alpha_composite(frame())
-    for i, kind in enumerate(('prev', 'next', 'close')):
-        feed.alpha_composite(button(kind), (FEED_W - 50 + i * 16, FEED_H))
+    for i, kind in enumerate(('popout', 'prev', 'next', 'close')):
+        feed.alpha_composite(button(kind), (FEED_W - 66 + i * 16, FEED_H))
     lost = frame_static()
-    for i, kind in enumerate(('prev', 'next', 'close')):
-        lost.alpha_composite(button(kind), (FEED_W - 50 + i * 16, FEED_H))
+    for i, kind in enumerate(('popout', 'prev', 'next', 'close')):
+        lost.alpha_composite(button(kind), (FEED_W - 66 + i * 16, FEED_H))
+    # The pop-out window's map: the picture at full scale over a one-tile bar.
+    win_w, win_h = TILES_W * 32, (TILES_H + 1) * 32
+    window = Image.new('RGBA', (win_w, win_h), BAR)
+    window.paste(backdrop(), (0, 0))
+    wd = ImageDraw.Draw(window)
+    for tx in range(TILES_W):
+        for ty in range(TILES_H):
+            g = 70 + ((tx * 7 + ty * 13) % 5) * 6
+            wd.rectangle((tx * 32, ty * 32, tx * 32 + 31, ty * 32 + 31), fill=(40, g, 44, 255))
+    for i, kind in enumerate(('popin', 'prev', 'next', 'close')):
+        window.alpha_composite(button(kind), (220 + i * 16, win_h - 32 + 8))
     gap = 8
-    out = Image.new('RGBA', (FEED_W * 2 + gap * 3, FEED_H + BAR_H + gap * 2), (52, 56, 60, 255))
+    out = Image.new('RGBA', (FEED_W * 2 + win_w + gap * 4, win_h + gap * 2), (52, 56, 60, 255))
     out.alpha_composite(feed, (gap, gap))
     out.alpha_composite(lost, (FEED_W + gap * 2, gap))
+    out.alpha_composite(window, (FEED_W * 2 + gap * 3, gap))
     out = out.resize((out.width * scale, out.height * scale), Image.NEAREST)
     out.save(path)
 
