@@ -26,6 +26,10 @@
 		c = inherited_color
 	if (istext(c))
 		I.Blend(c, ICON_MULTIPLY)
+	// A see-through atom (a shade, a ghost) is drawn as faint as the client draws it.
+	var/a = X:alpha
+	if (isnum(a) && a < 255)
+		I.Blend(rgb(255, 255, 255, a), ICON_MULTIPLY)
 	return I
 
 // Each drawn part: list(layer, appearance, x, y, inherited colour). An overlay
