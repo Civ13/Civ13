@@ -747,6 +747,12 @@ SUITES = {
             'code/game/objects/structures/tree_climbing.dm',
             'code/modules/projectiles/projectile.dm',
             'code/game/mob/living/carbon/human/human.dm')},
+    # Below-deck cabins: loft storeys under a built hull's deck.
+    'below_deck': {'files': ('tests/below_deck/test_sources.py',),
+        'paths': ('tests/below_deck/', 'code/modules/naval/below_deck.dm'), 'shared_paths': (
+            'code/modules/multiz/loft_storeys.dm',
+            'code/game/objects/tile_occupancy.dm',
+            'code/modules/naval/ship_crossing.dm')},
     # Hand conditioning and the unarmed skill: recipes, research, punch hooks, skill lists.
     'hand_conditioning': {'files': ('tests/hand_conditioning/test_sources.py',),
         'paths': ('tests/hand_conditioning/', 'code/modules/1713/martial_arts/hand_conditioning.dm'),
