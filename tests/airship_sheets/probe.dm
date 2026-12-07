@@ -116,6 +116,27 @@ var/naval_runtime_error = FALSE
 			missing += key
 	naval_check(!missing.len && book["x"], "every key on the sheet has a part description ([jointext(missing, " ")])")
 
+	// Unloading the yard's extra materials must deliver the exact stock.
+	var/turf/refund_site = locate(8, 10, 1)
+	var/obj/structure/car_workshop/airship_yard/refund_yard = new(refund_site)
+	new /obj/item/stack/material/plastic(refund_site, 7, FALSE)
+	refund_yard.stock["plastic"] = 63
+	refund_yard.stock["casings"] = 55
+	refund_yard.unload()
+	var/plastic_count = 0
+	var/casing_count = 0
+	var/legal = TRUE
+	for (var/obj/item/stack/material/plastic/P in refund_site)
+		if (!QDELETED(P))
+			plastic_count += P.amount
+			legal = legal && P.amount > 0 && P.amount <= P.max_amount
+	for (var/obj/item/stack/sausagecasing/C in refund_site)
+		if (!QDELETED(C))
+			casing_count += C.amount
+			legal = legal && C.amount > 0 && C.amount <= C.max_amount
+	naval_check(plastic_count == 70 && !refund_yard.stock["plastic"], "the yard unloads all 63 plastic beside 7 already on the ground ([plastic_count])")
+	naval_check(casing_count == 55 && !refund_yard.stock["casings"] && legal, "unloaded casings and plastic are all in legal stack sizes")
+
 	// ---- The airship yard ----
 	var/obj/structure/car_workshop/airship_yard/Y = new(locate(10, 10, 1))
 	naval_check(get_recipe_node_req("/obj/structure/car_workshop/airship_yard") == "lighter_than_air_flight", "Lighter-than-Air Flight gates the yard")
