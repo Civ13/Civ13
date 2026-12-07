@@ -142,7 +142,8 @@
 
 /// Lays the woven canvas C as a rug on T for user. Returns TRUE when placed.
 /proc/woven_lay_rug(mob/user, obj/item/canvas/woven/C, turf/T)
-	if (QDELETED(C) || !T || get_dist(user, T) > 1)
+	var/mob/living/holder = user
+	if (!istype(holder) || QDELETED(C) || !T || get_dist(holder, T) > 1 || C.loc != holder || !holder.item_is_in_hands(C))
 		return FALSE
 	for (var/dx = 0, dx < C.footprint_w, dx++)
 		for (var/dy = 0, dy < C.footprint_h, dy++)
@@ -154,8 +155,9 @@
 				to_chat(user, SPAN_WARNING("A rug already lies there."))
 				return FALSE
 	var/obj/structure/woven_rug/R = new(T)
-	user.drop_from_inventory(C, R)
-	C.forceMove(R)
+	if (!holder.transfer_held_item_to(C, R))
+		qdel(R)
+		return FALSE
 	R.update_icon()
 	user.visible_message(SPAN_NOTICE("[user] lays [C.painting_name_text()] on the floor."), SPAN_NOTICE("You lay [C.painting_name_text()] on the floor."))
 	return TRUE
