@@ -2043,6 +2043,7 @@
 		// Skill: who made it sets its quality and how long it lasts; armour
 		// parts carry their makers' quality in (crafting_quality.dm).
 		apply_crafted_quality(H, O, paid_parts)
+		furniture_joints_crafted(H, O) // furniture_joints.dm: a skilled joiner's pegs last longer
 		// Lamellar takes its tier from the lames laced into it (armour_parts.dm).
 		armour_parts_crafted(O, paid_parts)
 		// Practice: making it counts as field work for the next node (practice_work.dm).

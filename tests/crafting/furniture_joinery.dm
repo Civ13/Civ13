@@ -189,6 +189,7 @@
 		if (istype(S, /obj/item/stack/material/iron) || istype(S, /obj/item/stack/material/steel)) metal += S.amount
 	joinery_ci_expect(logs == 1 && metal == 0, "stool refund is one paid wood log without metal")
 	C.clean()
+	recipe_ci_furniture_joints()
 	recipe_ci_wooden_shelf()
 	recipe_ci_wooden_refunds()
 	recipe_ci_cloth_bedroll()
@@ -379,3 +380,45 @@
 	for (var/obj/item/stack/material/S in site)
 		qdel(S)
 	qdel(H)
+
+// Pegged furniture wears at its joints (furniture_joints.dm): the last-added
+// part gives way and the rest stays; a dowel set re-pegs it.
+/proc/recipe_ci_furniture_joints()
+	var/datum/joinery_ci_case/C = new("joinery: wooden chair from a stool")
+	C.craft()
+	var/obj/structure/bed/chair/wood/chair = locate() in locate(2,1,1)
+	joinery_ci_expect(chair && furniture_has_joints(chair) && isnull(chair.joint_condition) && isnum(chair.joint_life), "crafted chair has sound joints and the joiner's peg life")
+	if (chair)
+		furniture_joint_wear(chair, 0.5)
+		joinery_ci_expect(chair.joint_condition > 0 && chair.joint_condition < 1, "sitting and blasts wear the joints")
+		chair.joint_condition = 0
+		joinery_ci_expect(furniture_joint_buckle_refusal(chair, C.actor) && QDELETED(chair), "worn-out chair gives way")
+		joinery_ci_expect(locate(/obj/item/weapon/stool/wood) in locate(2,1,1), "the chair's back breaks away and leaves its stool")
+	C.clean()
+	C = new("joinery: hewn table (wooden pegs)")
+	C.craft()
+	var/obj/structure/table/wood/table = locate() in locate(2,1,1)
+	joinery_ci_expect(table && furniture_has_joints(table), "pegged table has joints")
+	if (table)
+		furniture_climbed(table)
+		joinery_ci_expect(table.joint_condition < 1, "climbing wears a table's joints")
+		table.joint_condition = 0
+		joinery_ci_expect(furniture_joint_climb_refusal(table, null) && QDELETED(table), "worn-out table sheds its top")
+		joinery_ci_expect(locate(/obj/structure/table_frame/wood) in locate(2,1,1), "the table frame stays")
+	for (var/obj/structure/table_frame/F in locate(2,1,1))
+		qdel(F)
+	C.clean()
+	C = new("joinery: hewn bed (wooden pegs)")
+	C.craft()
+	var/obj/structure/bed/wood/bed = locate() in locate(2,1,1)
+	joinery_ci_expect(bed && furniture_has_joints(bed), "pegged bed has joints")
+	if (bed)
+		bed.joint_condition = 0
+		joinery_ci_expect(furniture_joint_buckle_refusal(bed, C.actor) && !QDELETED(bed), "a loose bed refuses a sleeper but stays whole")
+		var/dowels_before = C.dowels.amount
+		joinery_ci_expect(furniture_repeg(C.dowels, bed, C.actor) && isnull(bed.joint_condition) && C.dowels.amount == dowels_before - 1, "one dowel set re-pegs the bed")
+		joinery_ci_expect(!furniture_joint_buckle_refusal(bed, C.actor), "a re-pegged bed takes a sleeper")
+	C.clean()
+	var/obj/structure/bed/chair/wood/wings/W = new(locate(2,1,1))
+	joinery_ci_expect(!furniture_has_joints(W), "furniture with no pegged recipe is untracked")
+	qdel(W)

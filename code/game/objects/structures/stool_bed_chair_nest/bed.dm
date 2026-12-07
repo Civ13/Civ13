@@ -146,12 +146,17 @@
 			return
 		if (2.0)
 			if (prob(50))
-				qdel(src)
+				// A chair built on a stool loses only its back (furniture_joints.dm).
+				if (!furniture_blast_shed(src))
+					qdel(src)
 				return
+			furniture_joint_wear(src, 0.5)
 		if (3.0)
 			if (prob(5))
-				qdel(src)
+				if (!furniture_blast_shed(src))
+					qdel(src)
 				return
+			furniture_joint_wear(src, 0.25)
 
 /obj/structure/bed/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (istype(W,/obj/item/stack))

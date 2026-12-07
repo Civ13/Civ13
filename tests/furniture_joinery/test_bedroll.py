@@ -73,7 +73,7 @@ def procedure(signature,env,hammer=False):
     # Furniture has no part slots: handing back fitted machine parts does nothing here.
     # crafted_refund_stack (dismantle_refund.dm) reads the loaded recipe lists;
     # these fixtures load none, so it returns its no-recipe fallback.
-    namespace=dict(env);namespace.setdefault('machine_drop_fitted_parts',lambda obj:None)
+    namespace=dict(env);namespace.setdefault('machine_drop_fitted_parts',lambda obj:None);namespace.setdefault('furniture_drop_base',lambda obj:None)
     namespace.setdefault('QDELETED',lambda obj:obj.deleted)
     if hammer:
         guard,_=compile_body(STRUCTURE,'/obj/structure/proc/can_dismantle_with_hammer(', 'self,user', {})

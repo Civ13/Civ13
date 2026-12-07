@@ -247,6 +247,7 @@
 	if (istype(O, /obj/structure/bed))
 		var/obj/structure/bed/bed = O
 		bed.note_persistence_bed_placement(H)
+	furniture_joints_crafted(H, O) // furniture_joints.dm
 	return O
 
 /obj/structure/component_workbench/joiner/assemble(mob/living/human/H)

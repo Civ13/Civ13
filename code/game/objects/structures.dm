@@ -85,6 +85,7 @@
 			var/refund = crafted_refund_stack(type, /obj/item/stack/material/wood)
 			if (refund)
 				new refund(get_turf(src))
+			furniture_drop_base(src) // furniture_joints.dm: a chair gives back the stool it was built on
 			machine_drop_fitted_parts(src)
 			for (var/obj/item/weapon/book/b in contents)
 				b.loc = (get_turf(src))

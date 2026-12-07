@@ -133,6 +133,10 @@
 		to_chat(user, SPAN_DANGER("You can't climb there, the way is blocked."))
 		climbers -= user
 		return
+	// Loose joints: the top comes off under you (furniture_joints.dm).
+	if (furniture_joint_climb_refusal(src, user))
+		climbers -= user
+		return
 
 	// Descriptive text for the visible_msgs.
 	var/climb_desc = null
@@ -168,6 +172,8 @@
 			var/obj/structure/table/glass/G = src
 			G.shatter()
 	climbers -= user
+	if (get_turf(user) == climb_destination && climb_origin != climb_destination)
+		furniture_climbed(src) // furniture_joints.dm: climbing works a table's joints
 
 /obj/structure/table/verb/rotate_left()
 	set name = "Rotate Left"
@@ -458,6 +464,7 @@
 		G.affecting.visible_message("<span class='danger'>[G.assailant] pushes [G.affecting] onto [src].</span>", \
 									"<span class='userdanger'>[G.assailant] pushes [G.affecting] onto [src].</span>")
 		add_logs(G.assailant, G.affecting, "pushed")
+		furniture_shoved(src) // furniture_joints.dm
 		qdel(I)
 		return TRUE
 	qdel(I)
