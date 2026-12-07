@@ -21,6 +21,16 @@ It writes one sheet:
           coaming over a boat's deck locker. Shut, plain boards with one ring
           pull and no battens; open, the boards are stacked along one side
           over a shallow planked box, with no ladder
+      companionway                                 4 dirs: a person-sized
+          hatch in the deck inside the cargo hatch's coaming, with a ladder
+          going down into the dark. The dir is the way she is walked down: the
+          rail heads stand on the coaming at the other end, and the rungs fade
+          toward the facing end
+      below_deck                                   top-down: one tile of the
+          planking under a ship's deck, which tiles. Dark, worn boards laid
+          across the deck's planks, nailed and butted on the two frames that
+          cross each tile; kept strong enough in contrast to read under the
+          shade the game draws over it
 
 The gun ports follow icons/obj/railings_built.dmi and icons/obj/ship_edges.dmi
 (see create_built_railings.py and create_ship_edges.py): the dir is the tile
@@ -531,6 +541,123 @@ def locker(opened):
     return c.im
 
 
+# --- companionway and the planking below deck -----------------------------------
+
+WAY = (7, 24, 3, 28)  # the companionway's coaming facing NORTH or SOUTH: x0, x1, y0, y1
+WAY_RUNGS = (1, 4, 7, 10, 12, 14)  # rows of the rungs from the head of the ladder: closer as they sink
+BILGE = [DARK, HULL[0], HULL[1], HULL[2], HULL[3]]  # the boards below deck, seam to worn edge
+FRAMES = (8, 24)      # the rows of a below-deck tile that lie on a frame
+
+
+def way_coaming(c, x0, x1, y0, y1):
+    """The cargo hatch's coaming around any rectangle."""
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            ring = min(x - x0, y - y0, x1 - x, y1 - y)
+            if ring > 3:
+                continue
+            near = x - x0 == ring or y - y0 == ring
+            if ring == 0:
+                t = WOOD[0]
+            elif ring == 1:
+                t = WOOD[5] if near else WOOD[3]
+            elif ring == 2:
+                t = WOOD[4] if near else WOOD[2]
+            else:
+                t = WOOD[0] if near else WOOD[1]
+            c.put(x, y, t)
+    for k in (1, 2):  # mitred corners
+        for x, y in ((x0 + k, y0 + k), (x1 - k, y0 + k), (x0 + k, y1 - k), (x1 - k, y1 - k)):
+            c.put(x, y, WOOD[1])
+    for x in range(x0 + 1, x1 + 2):  # the shadow she throws on the deck
+        c.put(x, y1 + 1, (0, 0, 0), 64)
+    for y in range(y0 + 1, y1 + 1):
+        c.put(x1 + 1, y, (0, 0, 0), 64)
+
+
+def way_ladder():
+    """The well and her ladder, head at row 0 and sinking down the rows.
+
+    Rows -2 and -1 are the rail heads, which stand on the coaming."""
+    across = WAY[1] - WAY[0] - 7
+    along = WAY[3] - WAY[2] - 7
+    out = {}
+    for v in range(along):
+        k = min(1.0, v / 13.0)
+        for u in range(across):
+            out[u, v] = mix(HOLD[1], SOOT, min(1.0, v / 9.0))
+        if v > 15:
+            continue  # the foot of the ladder is lost in the dark
+        rail = mix(WOOD[4], HOLD[0], k)
+        out[1, v] = rail
+        out[across - 2, v] = mix(rail, HOLD[0], 0.3)
+        if v in WAY_RUNGS:
+            for u in range(2, across - 2):
+                out[u, v] = mix(WOOD[5], HOLD[1], k)
+            if v < 10:
+                for u in range(2, across - 2):
+                    out[u, v + 1] = SOOT  # the shade under a lit rung
+    for v, t in ((-2, WOOD[5]), (-1, WOOD[4])):
+        out[1, v] = t
+        out[across - 2, v] = WOOD[3] if v == -1 else t
+    return out
+
+
+def companionway(d):
+    c = Cv(SIZE, SIZE)
+    x0, x1, y0, y1 = WAY if d in ('SOUTH', 'NORTH') else (WAY[2], WAY[3], WAY[0], WAY[1])
+    way_coaming(c, x0, x1, y0, y1)
+    ix0, ix1, iy0, iy1 = x0 + 4, x1 - 4, y0 + 4, y1 - 4
+    for (u, v), t in way_ladder().items():
+        x, y = {'SOUTH': (ix0 + u, iy0 + v), 'NORTH': (ix0 + u, iy1 - v),
+                'EAST': (ix0 + v, iy0 + u), 'WEST': (ix1 - v, iy0 + u)}[d]
+        c.put(x, y, t)
+        if v == -1:  # the rail heads' own shade on the coaming
+            c.put(x + 1, y + 1, WOOD[0])
+    for x in range(ix0, ix1 + 1):  # right under the coaming's lit runs
+        if c.px[x, iy0][:3] != WOOD[0]:
+            c.put(x, iy0, mix(c.px[x, iy0][:3], SOOT, 0.6))
+    for y in range(iy0, iy1 + 1):
+        if c.px[ix0, y][:3] != WOOD[0]:
+            c.put(ix0, y, mix(c.px[ix0, y][:3], SOOT, 0.6))
+    return c.im
+
+
+def below_deck():
+    """One tile of the boards under the deck: it repeats in both directions."""
+    c = Cv(SIZE, SIZE)
+    for y in range(SIZE):
+        for x in range(SIZE):
+            board, r = divmod(x, 8)
+            if r == 7:
+                t = BILGE[0]  # the open seam between two boards
+            elif r == 0:
+                t = BILGE[4] if noise(x, y // 6, 61) > 0.3 else BILGE[3]  # the worn edge
+            else:
+                n = noise(x, (y + 5 * board) // 7, 62)  # the grain runs along the board
+                t = BILGE[2] if n < 0.3 else BILGE[3]
+                n = noise(x, y, 63)
+                if n > 0.95:
+                    t = BILGE[1]  # gouges and dirt
+                elif n < 0.04:
+                    t = BILGE[4]
+            joint = FRAMES[board % 2]
+            near = min(abs(y - f) for f in FRAMES)
+            if r != 7:
+                if y == joint:
+                    t = BILGE[0]  # the boards butt on a frame, turn about
+                elif y == joint + 1:
+                    t = BILGE[4]
+                elif near == 0:
+                    t = mix(t, BILGE[1], 0.5)  # the grime along the frame under a whole board
+                elif near == 1:
+                    t = mix(t, BILGE[1], 0.25)
+                if r in (2, 5) and (y == joint - 1 or y == joint + 2 or (near == 0 and y != joint)):
+                    t = IRON[2]  # nailed down to the frame
+            c.put(x, y, t)
+    return c.im
+
+
 # --- davits ---------------------------------------------------------------------
 
 def fall(c, x, y0, y1):
@@ -722,6 +849,8 @@ def build():
     # added after the others, so the older states keep their places on the sheet
     states.append(('deck_locker', {'dirs': '1', 'frames': '1'}, [locker(False)]))
     states.append(('deck_locker_open', {'dirs': '1', 'frames': '1'}, [locker(True)]))
+    states.append(four('companionway', [companionway(d) for d in DIRS]))
+    states.append(('below_deck', {'dirs': '1', 'frames': '1'}, [below_deck()]))
     return [(SHEET, SIZE, states)]
 
 
@@ -740,7 +869,8 @@ def check_drawing(sheets):
     states = sheets[0][2]
     by_name = {name: ims for name, _, ims in states}
     want = ['gunport_wood_gate', 'gunport_wood_gate_open', 'gunport_steel_gate', 'gunport_steel_gate_open',
-            'cargo_hatch', 'cargo_hatch_open', 'davit', 'davit_boat', 'deck_locker', 'deck_locker_open']
+            'cargo_hatch', 'cargo_hatch_open', 'davit', 'davit_boat', 'deck_locker', 'deck_locker_open',
+            'companionway', 'below_deck']
     if [name for name, _, _ in states] != want:
         problems.append('needs the states %s' % ', '.join(want))
     for name, keys, ims in states:
@@ -799,6 +929,18 @@ def check_drawing(sheets):
             for x in range(WELL[0], STACK[0]):
                 if max(px[x, y][:3]) > 72:
                     problems.append('deck_locker_open: something bright in the box at %d,%d' % (x, y))
+    # the companionway is a person's hatch: narrower than the cargo hatch, the same long way round
+    for d, im in zip(DIRS, by_name.get('companionway', ())):
+        x0, y0, x1, y1 = im.getchannel('A').getbbox()
+        w, h = (x1 - x0, y1 - y0) if d in ('SOUTH', 'NORTH') else (y1 - y0, x1 - x0)
+        if w > 20 or h < 26:
+            problems.append('companionway %s: wants a narrow hatch, is %dx%d' % (d, w, h))
+    for im in by_name.get('below_deck', ()):  # a floor: no holes, and it still reads under the shade
+        if im.getchannel('A').getextrema()[0] != 255:
+            problems.append('below_deck: not opaque')
+        low, high = im.convert('L').getextrema()
+        if high - low < 50:
+            problems.append('below_deck: too flat to read when darkened')
     return problems
 
 
