@@ -1,7 +1,7 @@
 // Farmed poison plants.
 //
 // Picking a wild poison patch (poisons.dm) sometimes also gives a few seeds.
-// Hemlock, wolfsbane, nightshade, foxglove and strychnos then grow in ploughed,
+// Hemlock, wolfsbane, nightshade, foxglove, strychnos and castor then grow in ploughed,
 // watered soil like any field crop, in the same climates as the wild patches,
 // and the harvest is the same picked part (stems, roots, berries, bark).
 // Death caps grow from spores like other mushrooms: indoors or underground,
@@ -36,6 +36,9 @@
 /obj/structure/wild/flowers/wild_herb/poison/strychnos
 	seed_type = /obj/item/stack/farming/seeds/strychnos
 
+/obj/structure/wild/flowers/wild_herb/poison/castor
+	seed_type = /obj/item/stack/farming/seeds/castor
+
 /obj/structure/wild/flowers/wild_herb/poison/finish_pick(mob/user)
 	. = ..()
 	if (!. || !seed_type || !prob(POISON_PATCH_SEED_CHANCE))
@@ -52,7 +55,8 @@
 		/obj/item/stack/farming/seeds/nightshade,
 		/obj/item/stack/farming/seeds/foxglove,
 		/obj/item/stack/farming/seeds/deathcap,
-		/obj/item/stack/farming/seeds/strychnos)
+		/obj/item/stack/farming/seeds/strychnos,
+		/obj/item/stack/farming/seeds/castor)
 
 /////////////////////////////// Seeds ///////////////////////////////
 
@@ -99,6 +103,14 @@
 	icon_state = "strychnosseeds"
 	plant = "strychnos"
 	biomes = list("jungle")
+
+/obj/item/stack/farming/seeds/castor
+	name = "castor seeds"
+	desc = "Mottled castor beans kept for sowing. They are deadly poisonous."
+	icon = 'icons/farming/poison_plants.dmi'
+	icon_state = "castorseeds"
+	plant = "castor"
+	biomes = list("semiarid", "savanna", "jungle", "desert")
 
 // Spores, like other mushroom spores, grow indoors and underground.
 /obj/item/stack/farming/seeds/deathcap
@@ -166,6 +178,16 @@
 	stack = "medical/wild_herb/poison/strychnos"
 	biomes = list("jungle")
 	max_water = 80
+
+/obj/structure/farming/plant/castor
+	name = "castor oil plant"
+	desc = "A castor oil plant."
+	icon = 'icons/farming/poison_plants.dmi'
+	icon_state = "castor-grow1"
+	plant = "castor"
+	stack = "medical/wild_herb/poison/castor"
+	biomes = list("semiarid", "savanna", "jungle", "desert")
+	max_water = 50
 
 // A mushroom by ancestry, so it shares the indoor growth and no-water rules.
 /obj/structure/farming/plant/deathcap

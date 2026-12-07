@@ -49,6 +49,8 @@
 			return "Belly pain that eased and came back; yellowing eyes."
 		if ("mercury")
 			return "Trembling hands, loose teeth and a sore mouth."
+		if ("ricin")
+			return "Fever, vomiting and great weakness that came on late, after a spell of feeling well."
 	return null
 
 /// Handbook lines for the poisons H carries: their signs, and with Pharmacology the poison they point to.
