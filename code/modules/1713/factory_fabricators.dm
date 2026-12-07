@@ -123,7 +123,7 @@ var/global/list/factory_active_fabricators = list()
 	base_state = "uranium_refinery"
 	tier = 2
 	work_speed = 0.75
-	powerneeded = 10
+	powerneeded = 25
 
 /obj/structure/factory_fabricator/computerized
 	name = "computerized fabricator"
@@ -132,7 +132,7 @@ var/global/list/factory_active_fabricators = list()
 	color = "#9fc7ff"
 	tier = 3
 	work_speed = 0.5
-	powerneeded = 15
+	powerneeded = 40
 
 // Digital Age (2026). Prints only the tier-4 printing recipes, from plastic
 // feedstock. Unlike the other fabricators it also takes feedstock by hand, so
@@ -145,7 +145,7 @@ var/global/list/factory_active_fabricators = list()
 	base_state = "autoclaveb"
 	tier = FACTORY_PRINTER_TIER
 	work_speed = 0.5
-	powerneeded = 8
+	powerneeded = 20
 
 /obj/structure/factory_fabricator/printer/update_icon()
 	icon_state = base_state

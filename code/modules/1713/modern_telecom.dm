@@ -304,7 +304,7 @@ var/global/civ_telecom_cursor = 1
 	name = "television program desk"
 	station_name = "Television"
 	television = TRUE
-	powerneeded = 30
+	powerneeded = 60
 
 /obj/structure/telecom/antenna
 	name = "broadcast antenna"

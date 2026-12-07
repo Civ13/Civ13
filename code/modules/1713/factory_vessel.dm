@@ -35,13 +35,13 @@ var/global/list/fluid_vessels = list()
 // Faster tiers (phase 3): bigger batches that react in one powered step.
 /obj/structure/fluid_vessel/fast
 	name = "fast reaction vessel"
-	powerneeded = 8
+	powerneeded = 20
 	volume = 400
 	react_time = 1
 
 /obj/structure/fluid_vessel/industrial
 	name = "industrial reaction vessel"
-	powerneeded = 15
+	powerneeded = 40
 	volume = 1000
 	react_time = 1
 
