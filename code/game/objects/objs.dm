@@ -56,6 +56,10 @@
 		mechanical_drive_examine(driven, user) // mechanical_power.dm: torque, power and stalls of its drive
 	return distance == -1 || (get_dist(src, user) <= distance)
 
+/// Lets what M rides take a facing key (Ctrl+direction) for itself. Returns TRUE when it was used.
+/obj/proc/rider_face(mob/M, ndir)
+	return FALSE
+
 /// Shared touch admission for structures and stationary guns. Keep caller-specific
 /// can_touch wrappers and the original rejection/feedback order.
 /obj/proc/can_physically_interact(var/mob/user)

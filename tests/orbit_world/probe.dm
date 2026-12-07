@@ -840,6 +840,11 @@ var/global/orbit_failures = 0
 	P2.relaymove(H, EAST)
 	P2.orbit_body_drift.drift_step(2)
 	orbit_check("right turns it", P2.orbit_heading, 15)
+	P2.last_key = -1000
+	orbit_check("ctrl and right strafes instead of turning", P2.rider_face(H, EAST) && P2.orbit_heading == 15 && P2.orbit_body_drift.vel_x > 0 && P2.orbit_body_drift.vel_y < 0 ? 1 : 0, 1)
+	P2.last_key = -1000
+	orbit_check("up keeps its facing meaning", P2.rider_face(H, NORTH) ? 1 : 0, 0)
+	P2.orbit_body_drift.stop_dead()
 	P2.push(32, 270, H)
 	P2.orbit_body_drift.drift_step(0.25)
 	orbit_check("the rider drifts with the pod", H.loc == P2.loc && H.step_x == P2.step_x && P2.step_x < 0 ? 1 : 0, 1)

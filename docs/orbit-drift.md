@@ -65,8 +65,9 @@ that way. Hard docking needs the pod at rest, square to a cardinal heading
   (click the pod, or drag yourself onto it). They are buckled to it and
   carried by its drift; the movement keys fly it (`relaymove()`, routed from
   `mob_movement.dm`): forward pushes 8 px/s, back brakes 8 px/s, left and
-  right turn 15 degrees, each at the same propellant rate as the menu (a
-  fraction of a unit). Resist to let go. The rider faces the side nearest
+  right turn 15 degrees, and Ctrl with the left or right arrow strafes 8 px/s
+  sideways off the heading (`rider_face()`, hooked from `/mob/proc/facedir`),
+  each at the same propellant rate as the menu (a fraction of a unit). Resist to let go. The rider faces the side nearest
   the pod's heading.
 - On an orbit world a magbooted person never pushes off into space: a step
   whose destination has no handhold within reach is refused

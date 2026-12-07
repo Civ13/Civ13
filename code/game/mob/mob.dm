@@ -1040,6 +1040,9 @@
 
 /// Turns this mob to face ndir, and any chair it is buckled to. Returns FALSE when it cannot turn.
 /mob/proc/facedir(var/ndir)
+	// What this mob rides may take a facing key for itself (an orbit pod strafes).
+	if (buckled && buckled.rider_face(src, ndir))
+		return TRUE
 	// Agent-driven characters have no client (code/modules/agent_control).
 	if (!canface() || (client && (client.moving || world.time < client.move_delay)))
 		return FALSE

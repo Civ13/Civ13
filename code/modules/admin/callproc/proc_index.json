@@ -13854,6 +13854,7 @@
 "/obj:process": ["", "Per-tick processing for objects in processing_objects; the default removes the object from the list."],
 "/obj:process_interval": ["configured_seconds", "Configured cadence in seconds, not wall time since the previous callback. Legacy process signatures may take actors/items: never forward this argument."],
 "/obj:register_seasonal_construction": ["", "Adds the construction to the seasonal decay list if it can decay."],
+"/obj:rider_face": ["mob/M, ndir", "Lets what M rides take a facing key (Ctrl+direction) for itself. Returns TRUE when it was used."],
 "/obj:rusty_bolt_chance": ["", "Returns the chance that this object has a rusty bolt. 0 by default."],
 "/obj:seasonal_construction_band_floor": ["reserve", "The lowest reserve of the warning band that holds this reserve: sound, last year, last season, ruin."],
 "/obj:seasonal_construction_condition": ["", "Examine text for weathering buildings; null when weathering does not apply."],
