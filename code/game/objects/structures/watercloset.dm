@@ -83,17 +83,19 @@
 			qdel(src)
 			return
 	if (is_tool(I, TOOL_KNIFE))
-		if (istype(src, /obj/structure/toilet/outhouse))
-			if (open == FALSE)
-				return
-		to_chat(user, SPAN_NOTICE("You start to [cistern ? "replace the lid on the cistern" : "lift the lid off the cistern"]."))
-		playsound(loc, 'sound/effects/stonedoor_openclose.ogg', 50, TRUE)
-		if (do_after(user, 30, src))
-			user.visible_message("<span class='notice'>[user] [cistern ? "replaces the lid on the cistern" : "lifts the lid off the cistern"]!</span>", "<span class='notice'>You [cistern ? "replace the lid on the cistern" : "lift the lid off the cistern"]!</span>", "You hear a grinding noise.")
-			cistern = !cistern
-			if (!istype(src, /obj/structure/toilet/pit_latrine) && !istype(src, /obj/structure/toilet/outhouse))
-				update_icon()
+		var/is_outhouse = istype(src, /obj/structure/toilet/outhouse)
+		if (is_outhouse && !open)
 			return
+		var/was_open = cistern
+		to_chat(user, SPAN_NOTICE("You start to [was_open ? "replace the lid on the cistern" : "lift the lid off the cistern"]."))
+		playsound(loc, 'sound/effects/stonedoor_openclose.ogg', 50, TRUE)
+		if (!do_after(user, 30, src) || QDELETED(src) || cistern != was_open || (is_outhouse && !open))
+			return
+		user.visible_message("<span class='notice'>[user] [was_open ? "replaces the lid on the cistern" : "lifts the lid off the cistern"]!</span>", "<span class='notice'>You [was_open ? "replace the lid on the cistern" : "lift the lid off the cistern"]!</span>", "You hear a grinding noise.")
+		cistern = !was_open
+		if (!istype(src, /obj/structure/toilet/pit_latrine) && !is_outhouse)
+			update_icon()
+		return
 	if (istype(src, /obj/structure/toilet/pit_latrine))
 		if (istype(I, /obj/item/weapon/barrier))
 			var/obj/structure/toilet/pit_latrine/PT = src
