@@ -108,21 +108,12 @@
 // What taking her apart gives back: about half the wood, and all the rope.
 /// Drops the wood salvaged from the canoe onto turf T.
 /obj/structure/vehicle/raft/dugout/proc/canoe_salvage(turf/T)
-	var/obj/item/stack/material/wood/W = new(T)
-	W.amount = 6
-	if (booms_fitted)
-		W.amount += OUTRIGGER_BOOM_WOOD
-	W.update_icon()
+	spawn_stack(/obj/item/stack/material/wood, T, 6 + (booms_fitted ? OUTRIGGER_BOOM_WOOD : 0))
 
 /obj/structure/vehicle/raft/dugout/outrigger/canoe_salvage(turf/T)
 	..()
-	var/obj/item/stack/material/wood/W = locate() in T
-	if (W)
-		W.amount += OUTRIGGER_BOOM_WOOD / 2
-		W.update_icon()
-	var/obj/item/stack/material/rope/R = new(T)
-	R.amount = OUTRIGGER_LASH_ROPE
-	R.update_icon()
+	spawn_stack(/obj/item/stack/material/wood, T, OUTRIGGER_BOOM_WOOD / 2)
+	spawn_stack(/obj/item/stack/material/rope, T, OUTRIGGER_LASH_ROPE)
 	drop_sail(T)
 	drop_outboard(T)
 
@@ -139,9 +130,7 @@
 			to_chat(user, SPAN_NOTICE("You start knocking the booms and float off \the [src]."))
 			if (do_after(user, OUTRIGGER_APART_TIME, src) && booms_fitted && !canoe_work_refusal())
 				booms_fitted = FALSE
-				var/obj/item/stack/material/wood/W = new(get_turf(src))
-				W.amount = OUTRIGGER_BOOM_WOOD
-				W.update_icon()
+				spawn_stack(/obj/item/stack/material/wood, get_turf(src), OUTRIGGER_BOOM_WOOD)
 				update_icon()
 				to_chat(user, SPAN_NOTICE("\The [src] is a plain canoe again."))
 			return TRUE

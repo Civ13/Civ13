@@ -58,6 +58,7 @@ var/canoe_runtime_error = FALSE
 		canoe_water_checks()
 		canoe_ocean_checks()
 		canoe_outrigger_checks()
+		canoe_salvage_pile_checks()
 		canoe_hauling_checks()
 		canoe_cargo_load_overlap(/obj/structure/vehicle/raft/dugout, /obj/structure/vehicle/boat)
 		canoe_cargo_load_overlap(/obj/structure/vehicle/boat, /obj/structure/vehicle/raft/dugout)
@@ -487,3 +488,41 @@ var/canoe_runtime_error = FALSE
 	canoe_check(finished[1] && finished[2], "both boarding actions finish")
 	canoe_check(first.loc == C.loc && (first in C.ontop), "first passenger boards the last seat normally")
 	canoe_check(C.ontop.len == C.mobcapacity && second.loc == second_shore && !(second in C.ontop), "the last seat cannot take a second passenger")
+
+/proc/canoe_pile_total(turf/T, kind)
+	. = 0
+	for (var/obj/item/stack/S in T)
+		if (S.type != kind || QDELETED(S))
+			continue
+		canoe_check(S.amount > 0 && S.amount <= S.max_amount, "returned [S.name] does not overfill its stack ([S.amount])")
+		. += S.amount
+
+/proc/canoe_salvage_pile_checks()
+	var/turf/dugout_tile = locate(25, 18, 1)
+	var/obj/structure/vehicle/raft/dugout/D = new(dugout_tile)
+	D.booms_fitted = TRUE
+	new /obj/item/stack/material/wood(dugout_tile, 49, FALSE)
+	D.canoe_salvage(dugout_tile)
+	var/dugout_total = canoe_pile_total(dugout_tile, /obj/item/stack/material/wood)
+	canoe_check(dugout_total == 49 + 6 + OUTRIGGER_BOOM_WOOD, "part-fitted dugout returns the hull and all booms ([dugout_total])")
+
+	var/turf/finished_tile = locate(26, 18, 1)
+	var/obj/structure/vehicle/raft/dugout/outrigger/C = new(finished_tile)
+	new /obj/item/stack/material/wood(finished_tile, 49, FALSE)
+	new /obj/item/stack/material/rope(finished_tile, 49, FALSE)
+	C.canoe_salvage(finished_tile)
+	var/wood_total = canoe_pile_total(finished_tile, /obj/item/stack/material/wood)
+	var/rope_total = canoe_pile_total(finished_tile, /obj/item/stack/material/rope)
+	canoe_check(wood_total == 49 + 6 + OUTRIGGER_BOOM_WOOD / 2, "finished outrigger returns the hull and half the boom wood ([wood_total])")
+	canoe_check(rope_total == 49 + OUTRIGGER_LASH_ROPE, "finished outrigger returns all lashing rope ([rope_total])")
+
+	var/turf/booms_tile = locate(27, 18, 1)
+	var/obj/structure/vehicle/raft/dugout/F = new(booms_tile)
+	F.booms_fitted = TRUE
+	var/mob/living/human/canoe_probe/H = new(locate(27, 19, 1))
+	var/obj/item/weapon/hammer/Hammer = new(H)
+	H.put_in_active_hand(Hammer)
+	new /obj/item/stack/material/wood(booms_tile, 49, FALSE)
+	canoe_check(F.canoe_work(Hammer, H) && !F.booms_fitted && !QDELETED(F), "hammering off the booms leaves a plain dugout")
+	var/booms_total = canoe_pile_total(booms_tile, /obj/item/stack/material/wood)
+	canoe_check(booms_total == 49 + OUTRIGGER_BOOM_WOOD, "hammering off the booms returns all their wood ([booms_total])")
