@@ -436,9 +436,10 @@ class DivingDisplayPages(unittest.TestCase):
         # The three states by the words the submersible sends.
         self.assertIn('"state" = docked ? "docked" : (submerged() ? "submerged" : "surface")', gauges)
         self.assertIn("under=st=='submerged',dock=st=='docked'", sub)
-        # The echoes are read by the game's own words for the four ways, and a ping that met
-        # open water all round still counts as a ping.
-        self.assertIn('last_sonar[dir2text(d)] = run >= SUBMERSIBLE_SONAR_RANGE ? null : run + 1', SUBMERSIBLE)
+        # The echoes are read by the game's own words for the four ways. Open water is 0, so a
+        # ping that met open water all round still arrives keyed by direction.
+        self.assertIn('last_sonar[dir2text(d)] = run >= SUBMERSIBLE_SONAR_RANGE ? 0 : run + 1', SUBMERSIBLE)
+        self.assertIn('known(v)&&Number(v)>0?Number(v):0', sub)
         self.assertIn("var CARD=['north','east','south','west'];", script)
         self.assertIn('v=s[CARD[i]]', sub)
         self.assertIn('if(s instanceof Array){if(!s.length)return null;return [0,0,0,0];}', sub)

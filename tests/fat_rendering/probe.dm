@@ -55,7 +55,16 @@ var/fr_runtime_error = FALSE
 	fr_check(K.reagents.maximum_volume == 500 && K.icon_state == "oil_pot0", "an empty kettle holds 500 units and shows the empty pot")
 	K.attack_hand(U)
 	fr_check(!K.on, "it does not light with no logs and no lard")
-	var/obj/item/weapon/reagent_containers/food/snacks/animalfat/F = new(T)
+	var/obj/item/weapon/reagent_containers/food/snacks/animalfat/F = new(U)
+	U.r_hand = F
+	F.nodrop = TRUE
+	K.attackby(F, U)
+	fr_check(!QDELETED(F) && F.loc == U && U.r_hand == F && !K.reagents.total_volume && K.icon_state == "oil_pot0", "fat the cook cannot release stays in hand and leaves the kettle empty")
+	if (QDELETED(F))
+		K.reagents.clear_reagents()
+		F = new(U)
+		U.r_hand = F
+	F.nodrop = FALSE
 	K.attackby(F, U)
 	fr_check(QDELETED(F) && K.reagents.get_reagent_amount("lard") == 10, "a piece of raw fat goes in as ten units of lard")
 	var/obj/item/weapon/reagent_containers/food/snacks/animalfat/R = new(T)
@@ -68,8 +77,16 @@ var/fr_runtime_error = FALSE
 	fr_check(B.reagents.total_volume == 0 && K.reagents.get_reagent_amount("lard") == 100, "a vessel of lard pours into the kettle")
 	K.attack_hand(U)
 	fr_check(!K.on, "it does not light without logs")
-	var/obj/item/stack/material/wood/W = new(T)
-	W.amount = 1
+	var/obj/item/stack/material/wood/W = new(U, 1, FALSE)
+	U.r_hand = W
+	W.nodrop = TRUE
+	K.attackby(W, U)
+	fr_check(!QDELETED(W) && W.loc == U && U.r_hand == W && W.amount == 1 && !K.fuel, "a log the cook cannot release stays in hand and adds no fuel")
+	if (QDELETED(W))
+		K.fuel = 0
+		W = new(U, 1, FALSE)
+		U.r_hand = W
+	W.nodrop = FALSE
 	K.attackby(W, U)
 	fr_check(QDELETED(W) && K.fuel == 1, "a log goes into the firebox")
 	K.attack_hand(U)
