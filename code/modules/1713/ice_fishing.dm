@@ -132,6 +132,9 @@
 	if (H.ocean_fishing)
 		to_chat(H, SPAN_WARNING("You are already fishing."))
 		return
+	if (!open())
+		to_chat(H, SPAN_NOTICE("The fishing hole has frozen over."))
+		return
 	var/datum/fishing_ground/G = ground()
 	if (!G)
 		return
@@ -145,6 +148,10 @@
 	var/done = do_after(H, profile[1], src)
 	H.ocean_fishing = FALSE
 	if (!done || QDELETED(src) || QDELETED(W) || W.loc != H || !Adjacent(H))
+		return
+	// Expiry can pass during the cast, before the cleanup timer sees it.
+	if (!open())
+		to_chat(H, SPAN_NOTICE("The fishing hole is no longer open."))
 		return
 	if (baited && line.bait_uses > 0)
 		line.bait_uses--
