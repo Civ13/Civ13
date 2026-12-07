@@ -1137,6 +1137,7 @@
 #include "code\modules\1713\football.dm"
 #include "code\modules\1713\forensics.dm"
 #include "code\modules\1713\fingerprint_register.dm"
+#include "code\modules\1713\squad_camera.dm"
 #include "code\modules\1713\visual_signals.dm"
 #include "code\modules\1713\leisure_company.dm"
 #include "code\modules\1713\mine_damp.dm"

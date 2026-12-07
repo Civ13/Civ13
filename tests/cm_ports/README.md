@@ -68,3 +68,6 @@ The eleventh batch checks helmet cameras (headgear needed, one per helmet), who
 may use the overwatch laptop and whose cameras it lists (own side only), the
 feed being cut when the viewer moves or the camera comes off, and the assistant
 gunner (friendly, adjacent and standing; halves mounted-gun barrel heat).
+
+The squad camera checks (`squad_camera_checks`) cover the picture-in-picture
+helmet camera inset: see `tests/squad_camera/README.md`.
