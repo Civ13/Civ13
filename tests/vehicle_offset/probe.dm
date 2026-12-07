@@ -394,6 +394,30 @@ var/list/vehicle_offset_probe_receipt = list()
 	vehicle_offset_probe_receipt["bike_px_in_20_ticks"] = pedalled
 	cycle.stopmovementloop()
 	vehicle_offset_probe_assert(!cycle.moving && cycle.offset_mover, "bike_brakes")
+	// Steering freely at an angle, it pedals across rows and columns alike.
+	var/obj/structure/vehicle/bicycle/slant = new(locate(30, 14, 1))
+	var/mob/living/human/vehicle_offset_probe_rider/slanter = new(locate(30, 14, 1))
+	vehicle_offset_probe_seat(slant, slanter)
+	slant.steer_any_driver = TRUE
+	slant.steer_heading = 45
+	slant.steer_draw()
+	slant.moving = TRUE
+	slant.movement_processes = 1
+	var/slant_x = slant.x
+	var/slant_y = slant.y
+	var/slant_ticks = 0
+	for (var/i = 1 to 60)
+		if (!slant.moving)
+			break
+		slant_ticks++
+		slant.movementloop()
+		if (slant.pedal_timer)
+			deltimer(slant.pedal_timer)
+			slant.pedal_timer = null
+	vehicle_offset_probe_assert(slant.moving && slant.x >= slant_x + 2 && slant.y >= slant_y + 2, "bike_pedals_at_an_angle ([slant.x - slant_x],[slant.y - slant_y],[slant.moving],[slant_ticks],[slant.loc.type],[slant.steer_angle()],[slant.dir])")
+	slant.stopmovementloop()
+	qdel(slant)
+	qdel(slanter)
 
 	// A raft paddles by pixels while the key is held, then drifts to a stop.
 	for (var/rx = 2 to 20)
@@ -436,8 +460,8 @@ var/list/vehicle_offset_probe_receipt = list()
 	vehicle_offset_probe_assert(!R.offset_paddling && R.x == raft_x - 1 && !R.step_x, "unwatched_raft_paddles_by_tiles ([R.x],[R.step_x])")
 	vehicle_offset_probe_watched = TRUE
 
-	// Free steering (vehicle_free_steer.dm): held keys swing a one-tile
-	// vehicle round to any heading, and it rolls along that heading.
+	// Free steering (vehicle_free_steer.dm): held turn keys swing a one-tile
+	// vehicle round to any heading, tank style, and it rolls along that heading.
 	var/obj/structure/vehicle/motorcycle/m125/full/steerer = new(locate(12, 24, 1))
 	var/mob/living/human/vehicle_offset_probe_rider/steer_rider = new(locate(12, 24, 1))
 	vehicle_offset_probe_seat(steerer, steer_rider)
@@ -447,6 +471,10 @@ var/list/vehicle_offset_probe_receipt = list()
 	steer_rider.dir = NORTH
 	steerer.dir = NORTH
 	vehicle_offset_probe_assert(steerer.steer_on() && steerer.steer_angle() == 0, "steer_starts_on_its_facing")
+	// Forward and back never turn it.
+	steer_rider.movement_northsouth = SOUTH
+	steerer.steer_last = world.time - world.tick_lag
+	vehicle_offset_probe_assert(!steerer.steer_update() && steerer.steer_angle() == 0, "steer_back_key_does_not_turn")
 	steer_rider.movement_northsouth = NORTH
 	steer_rider.movement_eastwest = EAST
 	steerer.axis.currentspeed = 1
@@ -454,19 +482,40 @@ var/list/vehicle_offset_probe_receipt = list()
 	steerer.moving = TRUE
 	var/list/steer_from = vehicle_offset_probe_px(steerer)
 	var/turned_part_way = FALSE
-	for (var/i = 1 to 24)
+	var/turn_ticks = 0
+	// Right held: it turns clockwise at its rate until let go.
+	while (steerer.steer_angle() < 40 && turn_ticks < 60)
+		turn_ticks++
 		steerer.steer_last = world.time - world.tick_lag
 		steerer.vehicle_offset_tick()
 		var/h = steerer.steer_angle()
-		if (h > 0 && h < 45)
+		if (h > 0 && h < 40)
 			turned_part_way = TRUE
-		vehicle_offset_probe_assert(steer_rider.loc == steerer.loc && steer_rider.step_x == steerer.step_x && steer_rider.step_y == steerer.step_y, "steer_tick_[i]_rider_seated")
+		vehicle_offset_probe_assert(steer_rider.loc == steerer.loc && steer_rider.step_x == steerer.step_x && steer_rider.step_y == steerer.step_y, "steer_tick_[turn_ticks]_rider_seated")
+	var/turned_to = steerer.steer_angle()
+	vehicle_offset_probe_assert(turned_part_way && turned_to >= 40 && turned_to < 60, "steer_turns_while_right_is_held ([turned_to] in [turn_ticks] ticks)")
+	steer_rider.movement_eastwest = null
+	for (var/i = 1 to 16)
+		steerer.steer_last = world.time - world.tick_lag
+		steerer.vehicle_offset_tick()
 	var/list/steer_to = vehicle_offset_probe_px(steerer)
-	vehicle_offset_probe_assert(turned_part_way && steerer.steer_angle() == 45, "steer_swings_round_at_its_rate ([steerer.steer_angle()])")
+	vehicle_offset_probe_assert(steerer.steer_angle() == turned_to, "steer_holds_its_heading_when_let_go ([steerer.steer_angle()])")
 	vehicle_offset_probe_assert(steer_to[1] > steer_from[1] + 16 && steer_to[2] > steer_from[2] + 16, "steer_rolls_along_the_heading ([steer_to[1] - steer_from[1]],[steer_to[2] - steer_from[2]])")
 	vehicle_offset_probe_assert((steerer.dir == NORTH || steerer.dir == EAST) && steer_rider.dir == steerer.dir, "steer_faces_the_nearest_side ([steerer.dir])")
 	// A motorcycle is drawn from the side: it leans by a third of the rest (free_steer_tilt).
-	vehicle_offset_probe_assert(abs(steerer.steer_tilt) == 15, "steer_turns_the_sprite_by_the_rest ([steerer.steer_tilt])")
+	var/rest = orbit_heading_delta(dir2angle(steerer.dir), turned_to)
+	vehicle_offset_probe_assert(steerer.steer_tilt == round(rest / 3, 1) && abs(steerer.steer_tilt) <= 15, "steer_turns_the_sprite_by_the_rest ([steerer.steer_tilt])")
+	// Left held: back anticlockwise.
+	steer_rider.movement_eastwest = WEST
+	for (var/i = 1 to 2)
+		steerer.steer_last = world.time - world.tick_lag
+		steerer.steer_update()
+	steer_rider.movement_eastwest = null
+	vehicle_offset_probe_assert(steerer.steer_angle() < turned_to, "steer_turns_back_while_left_is_held ([steerer.steer_angle()])")
+	// Set square on 45 for the seat check.
+	steerer.steer_heading = 45
+	steerer.steer_float = 45
+	steerer.steer_draw()
 	// A rider seated off the middle (a saddle lift) turns about it with the sprite.
 	steer_rider.pixel_y = 6
 	steerer.steer_seat_riders()

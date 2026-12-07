@@ -61,8 +61,7 @@ class PersonalMfdSources(unittest.TestCase):
         start = PAGE.index('@{"') + 3
         html = PAGE[start:PAGE.rindex('"}')]
         for page in PAGES:
-            self.assertRegex(html, r'PAGES=\{[^}]*%s:' % page)
-            self.assertIn("'%s'" % page, html)
+            self.assertIn("'personal/%s':" % page, html)
         for order in ('exam', 'body', 'mood', 'look'):
             self.assertRegex(html, r"go\(\\*'%s\\*'" % order)
 

@@ -20,6 +20,10 @@
 //     in melee, and can be shot at directly (projectile.dm).
 //   - A crash or a hard turn at speed throws riders off, and driving under a
 //     roof sweeps them off backwards (deck_jolt, deck_clearance).
+//   - A covered upper deck (a covered double-decker bus) has sides and a roof
+//     of its own: nobody climbs on or jumps off it, only the stairs inside
+//     lead up and down, and crashes, hard turns and low roofs leave its
+//     riders where they are. From outside its roof is drawn over them.
 // ============================================================
 
 #define VEHICLE_DECK_CLIMB_TIME 30
@@ -27,19 +31,27 @@
 #define VEHICLE_DECK_PIXEL_Y 14
 #define VEHICLE_DECK_LAYER 11.5
 #define VEHICLE_DECK_THROW_RANGE 6
+// A covered upper deck's roof: over its riders (VEHICLE_DECK_LAYER).
+#define VEHICLE_DECK_COVER_LAYER 11.6
+#define VEHICLE_DECK_COVER_LIGHTEN 0.12
 
 // A frame whose top people may stand on even without a roof (an open-top
 // upper deck).
 /obj/structure/vehicleparts/frame/var/upper_deck = FALSE
 // A roof opening over a seat that is not a tank hatch (a car's sunroof).
 /obj/structure/vehicleparts/frame/var/sunroof = FALSE
+// Every upper deck of this vehicle has sides and a roof (a covered double-decker bus).
+/obj/structure/vehicleparts/axis/var/covered_deck = FALSE
+// The covered deck's roof as drawn for people outside the vehicle, and the roof picture it copies.
+/obj/structure/vehicleparts/frame/var/tmp/image/deck_cover = null
+/obj/structure/vehicleparts/frame/var/tmp/image/deck_cover_of = null
 
 /mob/living/human/var/tmp/vehicle_deck_busy = FALSE
 /mob/living/human/var/tmp/vehicle_deck_old_layer = null
 
 // A climb in progress is never saved: a restored character can climb again.
 /mob/living/human/persistence_runtime_var(key)
-	return key == "vehicle_deck_busy" || ..()
+	return key == "vehicle_deck_busy" || key == "turned_out_seat" || key == "turned_out_old_layer" || ..()
 
 // Deck surfaces: what a rider can stand on top of. Either a vehicle frame
 // (modular vehicles) or a tile of a roofed train car (train_platforms.dm),
@@ -118,6 +130,36 @@
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when deck surface D is part of a covered upper deck.
+/proc/vehicle_deck_covered(atom/D)
+	var/obj/structure/vehicleparts/frame/F = D
+	return istype(F) && F.upper_deck && F.axis && F.axis.covered_deck
+
+/// Returns the covered deck's roof picture for this frame, drawn over its riders, or null.
+/obj/structure/vehicleparts/frame/proc/deck_cover_image()
+	if (!roof || noroof || !vehicle_deck_covered(src))
+		return null
+	if (!deck_cover || deck_cover_of != roof)
+		deck_cover = image(roof)
+		deck_cover.appearance = roof.appearance
+		deck_cover.loc = src
+		deck_cover.layer = VEHICLE_DECK_COVER_LAYER
+		deck_cover.pixel_y = roof.pixel_y + VEHICLE_DECK_PIXEL_Y
+		// The upper deck's own sides: the walls, windows and windscreen of the
+		// deck below, again at its height, so it reads as a second storey.
+		// Nearer the sun than the deck below, and no doors up here.
+		if (istext(roof.color))
+			deck_cover.color = BlendRGB(roof.color, "#ffffff", VEHICLE_DECK_COVER_LIGHTEN)
+		for (var/image/wall as anything in overlays)
+			if (copytext("[wall.icon_state]", 1, 3) != "c_")
+				continue
+			var/image/up = image(wall.icon, null, findtext(wall.icon_state, "door") ? "c_window" : wall.icon_state, FLOAT_LAYER, wall.dir)
+			up.color = istext(wall.color) ? BlendRGB(wall.color, "#ffffff", VEHICLE_DECK_COVER_LIGHTEN) : wall.color
+			up.appearance_flags |= RESET_COLOR
+			deck_cover.overlays += up
+		deck_cover_of = roof
+	return deck_cover
+
 // The vehicle M is riding on top of, or null.
 /// Returns the vehicle axis whose roof mob M stands on, or null.
 /proc/vehicle_deck_axis(mob/M)
@@ -161,6 +203,8 @@
 		if (F.loc != loc || !vehicle_deck_hatch(F))
 			return "There is no hatch over you."
 	else
+		if (vehicle_deck_covered(F))
+			return "The upper deck is closed in. Go up the stairs inside."
 		if (get_dist(src, F) != 1)
 			return "You need to stand next to \the [F]."
 		if (vehicle_deck_inside(src, F))
@@ -220,7 +264,9 @@
 	layer = VEHICLE_DECK_LAYER
 	animate(src, pixel_y = vehicle_deck_pose_y(), time = 3)
 	var/obj/structure/vehicleparts/frame/upper = F
-	if (istype(upper) && upper.upper_deck)
+	if (vehicle_deck_covered(upper))
+		visible_message(SPAN_NOTICE("[src] goes up to the upper deck."), SPAN_NOTICE("You are on the covered upper deck. You can see out over walls from up here. Go back down the stairs to leave."))
+	else if (istype(upper) && upper.upper_deck)
 		visible_message(SPAN_NOTICE("[src] goes up to the upper deck."), SPAN_NOTICE("You are on the upper deck. You can see over walls from up here. Walk off the edge to jump down, or use Climb Down."))
 	else
 		visible_message(SPAN_NOTICE("[src] climbs up onto \the [F]."), SPAN_NOTICE("You are on top of \the [F]. You can see over walls from up here. Walk off the edge to jump down, or use Climb Down."))
@@ -290,6 +336,9 @@
 		pixel_y = vehicle_deck_pose_y()
 		vehicle_deck_refresh_sight()
 		return TRUE
+	if (vehicle_deck_covered(vehicle_deck))
+		to_chat(src, SPAN_WARNING("The upper deck's sides are closed. Go down the stairs."))
+		return FALSE
 	if (!vehicle_deck_landing_clear(dest))
 		to_chat(src, SPAN_WARNING("You can't jump down there."))
 		return FALSE
@@ -306,6 +355,9 @@
 	var/turf/dest = null
 	if (vehicle_deck_hatch(F))
 		dest = get_turf(F)
+	else if (vehicle_deck_covered(F))
+		to_chat(src, SPAN_WARNING("The upper deck is closed in. Go down the stairs."))
+		return FALSE
 	else
 		for (var/d in list(dir, NORTH, SOUTH, EAST, WEST))
 			var/turf/T = get_step(F.loc, d)
@@ -337,6 +389,16 @@
 		// The roof went away under them, or they were moved off it.
 		leave_vehicle_deck(null, (F && QDELETED(F)) || (F && F.loc == loc) ? "fall" : "climb")
 		return
+	// On a covered deck the sides hold someone who drops where they are.
+	if (vehicle_deck_covered(F))
+		if (buckled)
+			leave_vehicle_deck(null)
+			return
+		if (pixel_y != vehicle_deck_pose_y())
+			pixel_y = vehicle_deck_pose_y()
+		if (layer != VEHICLE_DECK_LAYER)
+			layer = VEHICLE_DECK_LAYER
+		return
 	if (stat || paralysis || weakened || stunned || sleeping > 0 || buckled)
 		var/turf/beside = null
 		for (var/d in shuffle(list(NORTH, SOUTH, EAST, WEST)))
@@ -353,6 +415,8 @@
 
 /mob/living/human/Life()
 	. = ..()
+	if (turned_out_seat || !isnull(turned_out_old_layer))
+		turn_out_check() // standing in a turret hatch (vehicle_turn_out.dm)
 	if (vehicle_deck)
 		vehicle_deck_check()
 	else if (layer == VEHICLE_DECK_LAYER)
@@ -408,7 +472,7 @@
 	if (chance <= 0)
 		return
 	for (var/mob/living/human/H in deck_riders())
-		if (prob(chance))
+		if (!vehicle_deck_covered(H.vehicle_deck) && prob(chance))
 			H.vehicle_deck_thrown(throw_dir, why)
 
 // After a step or a turn: a roof overhead sweeps riders off the top,
@@ -416,9 +480,18 @@
 /// Knocks off deck riders who are under a roof as the vehicle moves toward back_dir.
 /obj/structure/vehicleparts/axis/proc/deck_clearance(back_dir)
 	for (var/mob/living/human/H in deck_riders())
+		if (vehicle_deck_covered(H.vehicle_deck))
+			continue
 		var/obj/roof/R = locate(/obj/roof) in H.loc
 		if (R)
 			H.vehicle_deck_thrown(back_dir, "You hit \the [R] overhead and are knocked off!")
+	// Crew turned out of a turret hatch duck in under it (vehicle_turn_out.dm).
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		if (!isturf(F.loc) || !(locate(/obj/roof) in F.loc))
+			continue
+		for (var/mob/living/human/H in F.loc)
+			if (H.turned_out())
+				H.turn_in(SPAN_WARNING("You duck back in under the roof!"))
 
 // ---- Train car roofs (train_platforms.dm) ----
 
@@ -597,3 +670,5 @@ var/global/list/train_roof_segments = list()
 #undef VEHICLE_DECK_PIXEL_Y
 #undef VEHICLE_DECK_LAYER
 #undef VEHICLE_DECK_THROW_RANGE
+#undef VEHICLE_DECK_COVER_LAYER
+#undef VEHICLE_DECK_COVER_LIGHTEN

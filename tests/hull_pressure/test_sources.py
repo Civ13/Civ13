@@ -103,7 +103,7 @@ class PressureSource(unittest.TestCase):
         self.assertIn("var/zone = hull_depth_zone(T)", pressure)
         self.assertIn("submerged_hull && sunken_hull_pressure_sheltered(T)", pressure)
         self.assertIn("if (hull_depth_zone(T) >= SEA_ZONE_OPEN)", SCUBA)
-        ascend = proc(DIVES, "/mob/living/human/proc/free_dive_surface(forced = FALSE)")
+        ascend = proc(DIVES, "/mob/living/human/proc/swim_to_surface(forced, after_safety_stop = FALSE)")
         self.assertIn("if (free_diving && submerged_built_hull_deck(T) && !sea_layer_cell(T))", ascend)
         self.assertLess(ascend.index("the hull first"), ascend.index("free_diving = FALSE"))
 

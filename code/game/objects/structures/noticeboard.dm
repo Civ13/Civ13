@@ -44,6 +44,7 @@
 /obj/structure/noticeboard/after_load()
 	..()
 	work_orders_register()
+	letters_rearm()
 	update_icon()
 
 /obj/structure/noticeboard/Destroy()

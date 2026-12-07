@@ -41,6 +41,9 @@
 		return null
 	return list("HEALTH", "NEEDS", "GEAR", "CONDITIONS")
 
+/mob/living/human/mfd_kind()
+	return "personal"
+
 /mob/living/human/mfd_usable(mob/user)
 	return user == src && !QDELETED(src) && stat != DEAD
 
