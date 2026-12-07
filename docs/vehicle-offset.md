@@ -70,6 +70,38 @@ hulls under way (`vehicle_offset_hull.dm`), frame vehicles
 - Riders carried by any vehicle make no footstep sounds
   (`carried_by_vehicle()`); the engine loop is the vehicle's sound.
 
+## Free steering for one-tile vehicles
+
+`code/modules/craft/vehicle_free_steer.dm`. Motorcycles, forklifts, bicycles,
+running bikes, rafts, dugouts and outrigger canoes turn to any heading, using
+the heading helpers of the orbit pods (`orbit_heading_normal`,
+`orbit_heading_delta`, `orbit_heading_side` in `space/orbit_drift.dm`).
+
+- The held movement keys name the way to go (two keys give a diagonal). The
+  vehicle swings towards it at `free_steer_rate` degrees per second and rolls
+  along its heading, so turning at speed carves an arc. A raft paddles while
+  any key is held.
+- `steer_heading` (saved, whole degrees clockwise from north; null means square
+  on `dir`). The vehicle and its driver face the nearest side, and the sprite
+  is turned by the rest (at most 45 degrees either way); two-wheelers, drawn
+  from the side, lean by a third of it (`free_steer_tilt`). Riders stay
+  upright; a dugout's two paddlers sit along the turned hull.
+- `vehicle_offset_roll()` splits the pace along x and y. Each tile crossing
+  runs the vehicle's own `do_vehicle_check()` and `do_move()` for that way:
+  `steer_face()` turns the vehicle and driver to it for the step and
+  `steer_unface()` turns them back. A diagonal costs two tile steps of
+  stamina or fuel for about 1.4 tiles of travel.
+- Ctrl and a direction (`northface` and its siblings: Ctrl+arrows, and
+  Ctrl+WASD in hotkey mode) swings it round to that side and squares it with
+  the grid; stopped, it also settles on the middle of its tile.
+- Only for a player at the controls and while it rolls by pixels. Agents
+  (`agent_drive_step`), unwatched vehicles and saves keep the old tile steps;
+  dropping out squares the heading. Pulling a vehicle squares it too.
+- Frame vehicles are 2x2 at least and keep their 90-degree turns, as do the
+  2x2 outrigger boats, carriages and the pedal airship.
+
+Probe: the free-steering section of `tests/vehicle_offset/probe.dm`.
+
 ## Cars, trucks, buses and tanks (Phase 2)
 
 - `/obj/structure/vehicleparts/axis/movementloop()` is overridden in

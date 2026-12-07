@@ -308,6 +308,8 @@ var/list/vehicle_offset_probe_receipt = list()
 	var/obj/structure/vehicle/motorcycle/m125/full/moto = new(locate(5, 30, 1))
 	var/mob/living/human/biker = new(locate(5, 30, 1))
 	moto.engine.on = TRUE
+	// The headless world never runs the engine's start-up spawns: link its tank now.
+	moto.engine.fueltank = moto.fueltank
 	moto.driver = biker
 	moto.ontop += biker
 	biker.driver = TRUE
@@ -433,6 +435,62 @@ var/list/vehicle_offset_probe_receipt = list()
 	R.processmove(WEST)
 	vehicle_offset_probe_assert(!R.offset_paddling && R.x == raft_x - 1 && !R.step_x, "unwatched_raft_paddles_by_tiles ([R.x],[R.step_x])")
 	vehicle_offset_probe_watched = TRUE
+
+	// Free steering (vehicle_free_steer.dm): held keys swing a one-tile
+	// vehicle round to any heading, and it rolls along that heading.
+	var/obj/structure/vehicle/motorcycle/m125/full/steerer = new(locate(12, 24, 1))
+	var/mob/living/human/vehicle_offset_probe_rider/steer_rider = new(locate(12, 24, 1))
+	vehicle_offset_probe_seat(steerer, steer_rider)
+	steerer.engine.on = TRUE
+	steerer.engine.fueltank = steerer.fueltank
+	steerer.steer_any_driver = TRUE
+	steer_rider.dir = NORTH
+	steerer.dir = NORTH
+	vehicle_offset_probe_assert(steerer.steer_on() && steerer.steer_angle() == 0, "steer_starts_on_its_facing")
+	steer_rider.movement_northsouth = NORTH
+	steer_rider.movement_eastwest = EAST
+	steerer.axis.currentspeed = 1
+	steerer.vehicle_m_delay = 3
+	steerer.moving = TRUE
+	var/list/steer_from = vehicle_offset_probe_px(steerer)
+	var/turned_part_way = FALSE
+	for (var/i = 1 to 24)
+		steerer.steer_last = world.time - world.tick_lag
+		steerer.vehicle_offset_tick()
+		var/h = steerer.steer_angle()
+		if (h > 0 && h < 45)
+			turned_part_way = TRUE
+		vehicle_offset_probe_assert(steer_rider.loc == steerer.loc && steer_rider.step_x == steerer.step_x && steer_rider.step_y == steerer.step_y, "steer_tick_[i]_rider_seated")
+	var/list/steer_to = vehicle_offset_probe_px(steerer)
+	vehicle_offset_probe_assert(turned_part_way && steerer.steer_angle() == 45, "steer_swings_round_at_its_rate ([steerer.steer_angle()])")
+	vehicle_offset_probe_assert(steer_to[1] > steer_from[1] + 16 && steer_to[2] > steer_from[2] + 16, "steer_rolls_along_the_heading ([steer_to[1] - steer_from[1]],[steer_to[2] - steer_from[2]])")
+	vehicle_offset_probe_assert((steerer.dir == NORTH || steerer.dir == EAST) && steer_rider.dir == steerer.dir, "steer_faces_the_nearest_side ([steerer.dir])")
+	// A motorcycle is drawn from the side: it leans by a third of the rest (free_steer_tilt).
+	vehicle_offset_probe_assert(abs(steerer.steer_tilt) == 15, "steer_turns_the_sprite_by_the_rest ([steerer.steer_tilt])")
+	// Each tile crossed ran its own step: driver and vehicle face the heading again.
+	vehicle_offset_probe_assert(!steerer.steer_facing && steerer.dir == steer_rider.dir, "steer_faces_back_after_each_step")
+	// Ctrl and a direction: swing round to that side and square with the grid.
+	steer_rider.movement_northsouth = null
+	steer_rider.movement_eastwest = null
+	steerer.moving = FALSE
+	steerer.axis.currentspeed = 0
+	for (var/i = 1 to 60)
+		steerer.vehicle_offset_tick()
+	vehicle_offset_probe_assert(steerer.free_steer_align(steer_rider, EAST), "steer_align_taken")
+	for (var/i = 1 to 40)
+		steerer.steer_last = world.time - world.tick_lag
+		steerer.steer_tick()
+		if (steerer.steer_timer)
+			deltimer(steerer.steer_timer)
+			steerer.steer_timer = null
+		if (!isnum(steerer.steer_heading))
+			break
+	vehicle_offset_probe_assert(!isnum(steerer.steer_heading) && steerer.dir == EAST && !steerer.steer_tilt && !steerer.step_x && !steerer.step_y, "steer_align_squares_on_the_grid ([steerer.steer_heading],[steerer.dir],[steerer.steer_tilt],[steerer.step_x],[steerer.step_y])")
+	// Agents and other drivers without a client steer a tile at a time.
+	steerer.steer_any_driver = FALSE
+	vehicle_offset_probe_assert(!steerer.steer_on(), "steer_only_for_players")
+	qdel(steerer)
+	qdel(steer_rider)
 
 	// A carriage with a horse in harness rolls by pixels the way it faces.
 	var/obj/structure/vehicle/carriage/coach = new(locate(33, 3, 1))

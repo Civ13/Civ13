@@ -1,0 +1,279 @@
+// ============================================================
+// Free steering for one-tile vehicles (docs/vehicle-offset.md)
+// ------------------------------------------------------------
+// Motorcycles, forklifts, bicycles, running bikes, rafts, dugouts and
+// outrigger canoes turn to any heading, the way module pods do in orbit
+// (space/orbit_drift.dm), and roll along it by pixels. The held movement keys
+// name the way to go (two keys give a diagonal); the vehicle swings round
+// towards it at its own turn rate and keeps rolling the way it now points, so
+// turning at speed carves an arc instead of snapping round a corner.
+//
+// The heading is whole degrees clockwise from north, as orbit_heading is. The
+// vehicle and its driver face the nearest side (dir), so every tile rule that
+// reads a facing still works; the sprite is turned by what is left over, at
+// most 45 degrees either way. That suits sprites drawn from above (forklifts,
+// rafts, canoes). Two-wheelers are drawn from the side when they face east or
+// west and end-on otherwise: turned all the way they rear up or fall over
+// under a rider who stays upright, so they turn by a third of it
+// (free_steer_tilt) - a lean into the heading, 15 degrees at most. Riders are
+// never turned: a person's sprite turned reads as falling.
+//
+// Speed is the same as before: the pace each vehicle already had, now split
+// along x and y. Each tile it enters is still checked and paid for by its own
+// do_vehicle_check() and do_move(): for that step the vehicle and driver face
+// the way of the step (steer_face()), then face the heading again.
+//
+// Only for a player at the controls (agents steer by facing, a tile at a
+// time) and while the vehicle rolls by pixels (vehicle_offset_drives()). Without a
+// player near, or while a save runs, it squares up and steps whole tiles the
+// old way. The heading is saved, so a vehicle parked at an angle stays so;
+// pulling a vehicle squares it on its new facing.
+//
+// Ctrl with a direction (the face keys: Ctrl+arrows, Ctrl+WASD in hotkey
+// mode) swings the vehicle round to that side and squares it with the grid.
+// Stopped, it also settles back onto the middle of its tile.
+//
+// Frame vehicles (cars, trucks, tanks) are 2x2 at least and keep their
+// 90-degree turns; boats with a 2x2 hull and carriages with a team in front
+// do too.
+// ============================================================
+
+/obj/structure/vehicle
+	var/free_steer = FALSE                 // TRUE for one-tile vehicles that turn to any heading.
+	var/free_steer_rate = 120              // Degrees per second it swings round towards the keys.
+	var/free_steer_tilt = 1                // Share of the angle left over from its facing that the sprite is turned by.
+	var/steer_heading = null               // Degrees clockwise from north; null = square on dir. Saved.
+	var/tmp/steer_float = null             // The heading with its fraction, between turns.
+	var/tmp/steer_last = -1                // world.time of the last turn.
+	var/tmp/steer_timer = null             // The turn tick while a key is held.
+	var/tmp/steer_facing = FALSE           // TRUE while it faces the way of a tile step.
+	var/tmp/steer_tilt = 0                 // The tilt last drawn, in degrees.
+	var/tmp/steer_align = null             // A side asked for with Ctrl and a direction, in degrees, or null.
+	var/tmp/steer_any_driver = FALSE       // Tests: steer freely for a driver with no client.
+
+// Side-view sprites: a lean, not the whole turn.
+/obj/structure/vehicle/motorcycle
+	free_steer = TRUE
+	free_steer_rate = 150
+	free_steer_tilt = 1 / 3
+
+// Drawn from above on every side.
+/obj/structure/vehicle/motorcycle/forklift
+	free_steer_rate = 90
+	free_steer_tilt = 1
+
+/obj/structure/vehicle/bicycle
+	free_steer = TRUE
+	free_steer_rate = 180
+	free_steer_tilt = 1 / 3
+
+/obj/structure/vehicle/bicycle/running
+	free_steer_rate = 150
+
+// Aloft the pedal airship rises and sinks square on its tile (pedal_airship.dm).
+/obj/structure/vehicle/bicycle/airship
+	free_steer = FALSE
+
+/obj/structure/vehicle/raft
+	free_steer = TRUE
+	free_steer_rate = 60
+
+/obj/structure/vehicle/raft/dugout
+	free_steer_rate = 90
+
+/obj/structure/vehicle/raft/dugout/outrigger
+	free_steer_rate = 75
+
+/// Returns TRUE when the vehicle steers freely right now: it can, a player drives it and it rolls by pixels.
+/obj/structure/vehicle/proc/steer_on()
+	if (!free_steer || !driver || !isturf(loc))
+		return FALSE
+	// Agents steer a tile at a time by facing (agent_boats.dm).
+	if (!driver.client && !steer_any_driver)
+		return FALSE
+	return vehicle_offset_drives()
+
+/// Returns the heading in degrees, from the saved heading or else the facing.
+/obj/structure/vehicle/proc/steer_angle()
+	if (isnum(steer_heading))
+		return steer_heading
+	return dir2angle(dir) || 0
+
+/// Returns the heading the driver's held movement keys ask for, or null with no key held.
+/obj/structure/vehicle/proc/steer_target()
+	if (!driver)
+		return null
+	var/keys = 0
+	if (driver.movement_northsouth)
+		keys |= driver.movement_northsouth
+	if (driver.movement_eastwest)
+		keys |= driver.movement_eastwest
+	if (!keys)
+		return steer_align
+	steer_align = null
+	return dir2angle(keys)
+
+/// Swings the heading towards the held keys by the time since the last turn. Returns TRUE when it turned.
+/obj/structure/vehicle/proc/steer_update()
+	var/target = steer_target()
+	var/now = world.time
+	// A first turn after a rest is one tick; never more than two at once.
+	var/elapsed = (steer_last < 0 || now - steer_last > 2 * world.tick_lag) ? world.tick_lag : now - steer_last
+	steer_last = now
+	if (!isnum(target) || elapsed <= 0)
+		return FALSE
+	if (!isnum(steer_float) || orbit_heading_normal(steer_float) != steer_angle())
+		steer_float = steer_angle()
+	var/delta = orbit_heading_delta(steer_float, target)
+	if (!delta && orbit_heading_normal(steer_float) == target)
+		return FALSE
+	var/most = free_steer_rate * elapsed / 10
+	if (abs(delta) <= most)
+		steer_float = target
+	else
+		steer_float += delta > 0 ? most : -most
+	var/whole = orbit_heading_normal(steer_float)
+	if (whole == steer_angle())
+		return FALSE
+	steer_heading = whole
+	steer_draw()
+	if (isnum(steer_align) && whole == steer_align)
+		steer_aligned()
+	return TRUE
+
+/// The vehicle came round to the side asked for with Ctrl: square with the grid, and on the tile when stopped.
+/obj/structure/vehicle/proc/steer_aligned()
+	steer_align = null
+	steer_heading = null
+	steer_float = null
+	steer_turn_sprite(0)
+	if (!moving && offset_coast <= 0 && offset_mover && (offset_mover.ox || offset_mover.oy))
+		vehicle_offset_release()
+		vehicle_offset_seat()
+
+/// Faces the vehicle and driver the nearest side to the heading and turns the sprite by its share of the rest.
+/obj/structure/vehicle/proc/steer_draw()
+	var/heading = steer_angle()
+	var/side = orbit_heading_side(heading)
+	var/was = dir
+	dir = side
+	buckle_dir = side
+	if (driver)
+		driver.dir = side
+	if (was != side)
+		updatepassdir()
+	steer_turn_sprite(round(orbit_heading_delta(dir2angle(side), heading) * free_steer_tilt, 1))
+
+/// Turns the sprite by tilt degrees from its facing (clockwise positive).
+/obj/structure/vehicle/proc/steer_turn_sprite(tilt)
+	if (tilt == steer_tilt)
+		return
+	steer_tilt = tilt
+	var/matrix/M = matrix()
+	if (tilt)
+		M.Turn(tilt)
+	transform = M
+	steer_tilted()
+
+/// Hook: the sprite was turned to a new tilt (steer_tilt).
+/obj/structure/vehicle/proc/steer_tilted()
+	return
+
+/// Drops the free heading: the vehicle is square on its facing again.
+/obj/structure/vehicle/proc/steer_square()
+	steer_heading = null
+	steer_float = null
+	steer_align = null
+	steer_stop()
+	if (steer_tilt)
+		steer_tilt = 0
+		transform = matrix()
+
+/// Keeps turning every tick while a key is held.
+/obj/structure/vehicle/proc/steer_start()
+	if (steer_timer || QDELETED(src))
+		return
+	steer_timer = addtimer(CALLBACK(src, PROC_REF(steer_tick)), world.tick_lag, TIMER_STOPPABLE)
+
+/// Cancels the turn tick.
+/obj/structure/vehicle/proc/steer_stop()
+	if (steer_timer)
+		deltimer(steer_timer)
+		steer_timer = null
+
+/// The turn tick: turns once and goes on while a key is held.
+/obj/structure/vehicle/proc/steer_tick()
+	steer_timer = null
+	if (QDELETED(src) || !steer_on() || !isnum(steer_target()))
+		return
+	steer_update()
+	steer_start()
+
+/// A movement key from the driver while steering freely: turn towards it. Returns TRUE when handled.
+/obj/structure/vehicle/proc/free_steer_key(mob/living/human/H, direction)
+	if (H != driver || !steer_on())
+		return FALSE
+	steer_update()
+	steer_draw()
+	steer_start()
+	return TRUE
+
+/// Ctrl with a direction from the driver: swing round to that side and square with the grid. Returns TRUE when handled.
+/obj/structure/vehicle/proc/free_steer_align(mob/living/human/H, direction)
+	if (H != driver || !(direction in cardinal) || !steer_on())
+		return FALSE
+	steer_align = dir2angle(direction)
+	if (steer_angle() == steer_align)
+		steer_aligned()
+		steer_draw()
+		return TRUE
+	steer_update()
+	steer_start()
+	return TRUE
+
+/// Called from update_icon (turn_swing_facing). Returns TRUE when the free heading drew the facing.
+/obj/structure/vehicle/proc/steer_hold()
+	if (!free_steer)
+		return FALSE
+	if (steer_facing)
+		return TRUE
+	if (!steer_on())
+		if (isnum(steer_heading) || steer_tilt)
+			steer_square()
+		return FALSE
+	steer_draw()
+	return TRUE
+
+// ---- Tile steps --------------------------------------------------------
+// A pixel roll at an angle crosses tiles along x and along y in turn; each
+// crossing runs the vehicle's own tile rules for that way.
+
+/// Faces the vehicle and driver the way of a tile step. Returns TRUE when it did; call steer_unface() after.
+/obj/structure/vehicle/proc/steer_face(way)
+	if (steer_facing || !steer_on())
+		return FALSE
+	steer_facing = TRUE
+	dir = way
+	driver.dir = way
+	return TRUE
+
+/// Faces the heading again after steer_face().
+/obj/structure/vehicle/proc/steer_unface(faced)
+	if (!faced)
+		return
+	steer_facing = FALSE
+	if (QDELETED(src))
+		return
+	steer_draw()
+
+// A bicycle paces by pixels; its tile step must not wait for the last one,
+// as an angled roll can cross along x and y in the same tick.
+/obj/structure/vehicle/bicycle/steer_face(way)
+	. = ..()
+	if (.)
+		pedal_next_move = world.time
+
+/// Returns the pixels per tick along x and y for speed along the heading.
+/obj/structure/vehicle/proc/steer_split(speed)
+	var/heading = steer_angle()
+	return list(speed * sin(heading), speed * cos(heading))
