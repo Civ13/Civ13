@@ -191,13 +191,16 @@ var/global/list/orbit_pods = list()
 		return "\The [src] is out of propellant."
 	return null
 
+// Costs are the share of a unit the burn is worth, so a key press costs what
+// the same burn costs from the menu; the tank only has to hold enough for the
+// burn asked for.
 /// Returns the propellant a change of px pixels per second costs.
 /proc/orbit_pod_push_cost(px)
-	return max(1, round(abs(px) / ORBIT_POD_DV_PER_UNIT + 0.999))
+	return abs(px) / ORBIT_POD_DV_PER_UNIT
 
 /// Returns the propellant a turn of deg degrees costs.
 /proc/orbit_pod_turn_cost(deg)
-	return max(1, round(abs(deg) / ORBIT_POD_TURN_PER_UNIT + 0.999))
+	return abs(deg) / ORBIT_POD_TURN_PER_UNIT
 
 /// Pushes the pod px pixels per second towards heading (its own by default). Returns null or a reason.
 /obj/structure/orbit_pod/proc/push(px, heading = null, mob/user)
@@ -243,11 +246,14 @@ var/global/list/orbit_pods = list()
 		return "\The [src] already faces that way."
 	var/cost = orbit_pod_turn_cost(deg)
 	if (propellant < cost)
-		return "\The [src] needs [cost] units of propellant for that turn."
+		return "\The [src] needs [round(cost, 0.1)] units of propellant for that turn."
 	propellant = max(0, propellant - cost)
 	var/datum/vehicle_offset/drift/D = drift_body()
+	// A turn asked for while it still turns adds to what is left, rather than
+	// dropping it, so holding a turn key turns by what it paid for.
+	var/left = D.turn_left && D.spin ? D.turn_left * (D.spin > 0 ? 1 : -1) : 0
 	D.heading_float = orbit_heading
-	D.turn_by(deg)
+	D.turn_by(deg + left)
 	puff()
 	return null
 
@@ -285,6 +291,15 @@ var/global/list/orbit_pods = list()
 	if (!istype(P) || QDELETED(P) || !isturf(P.loc))
 		return FALSE
 	return !orbit_pod_blocker(get_step(P.loc, dir), P)
+
+// The tile step is checked again: the tile ahead was only looked at as the pod
+// began to lean over it, and a pod drifting at an angle has moved sideways
+// since, so a corner of its footprint may now meet a hull that was clear then.
+/datum/vehicle_offset/drift/pod/commit(dir)
+	var/obj/structure/orbit_pod/P = owner
+	if (!istype(P) || QDELETED(P) || !isturf(P.loc) || orbit_pod_blocker(get_step(P.loc, dir), P))
+		return FALSE
+	return ..()
 
 /obj/structure/orbit_pod/drift_body(make = TRUE)
 	if ((!orbit_body_drift || QDELETED(orbit_body_drift)) && make)

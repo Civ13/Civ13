@@ -17485,6 +17485,7 @@
 ":orbit_attitude_error": ["party", "Returns how many degrees party's station is off its proper facing (-180 to 180)."],
 ":orbit_attitude_gear": ["party, type", "Returns the attitude gear of the given type on party's station planes."],
 ":orbit_attitude_gear_on": ["z", "Returns every attitude gear structure on plane z."],
+":orbit_attitude_geared": ["party", "Returns TRUE when party's station has any attitude gear fitted, working or not."],
 ":orbit_attitude_hold": ["party", "Returns TRUE when party's station has its attitude hold on."],
 ":orbit_attitude_knock": ["party, amount, why = null", "Knocks party's station turning by about amount degrees per minute, either way. Returns the new rate."],
 ":orbit_attitude_knock_plane": ["z, amount, why = null", "Knocks the station that owns plane z, if any."],

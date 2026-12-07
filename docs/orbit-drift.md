@@ -65,7 +65,8 @@ that way. Hard docking needs the pod at rest, square to a cardinal heading
   (click the pod, or drag yourself onto it). They are buckled to it and
   carried by its drift; the movement keys fly it (`relaymove()`, routed from
   `mob_movement.dm`): forward pushes 8 px/s, back brakes 8 px/s, left and
-  right turn 15 degrees. Resist to let go. The rider faces the side nearest
+  right turn 15 degrees, each at the same propellant rate as the menu (a
+  fraction of a unit). Resist to let go. The rider faces the side nearest
   the pod's heading.
 - On an orbit world a magbooted person never pushes off into space: a step
   whose destination has no handhold within reach is refused
@@ -109,6 +110,11 @@ that way. Hard docking needs the pod at rest, square to a cardinal heading
   spin and 0.5 degrees of error per second each, for free; RCS jet clusters
   (1969) take off 30 deg/min and 2 degrees per second, at one unit of rocket
   propellant per 10 of either (100 unit tank).
+- With nothing fitted, or nothing working, the station's own stiffness takes
+  1 deg/min of spin off a second, so a knock ends in a station turned off its
+  facing but steady rather than one turning for ever; and a station with no
+  gear at all is never shut out of its own berths, since the jets and
+  gyroscopes it needs have to come up through them.
 - Penalties: fixed solar wings give `cos(error)` of their output, tracking
   arrays lose output only past 45 degrees (`orbit_sun_share()` hook in
   `modern_generation.dm`); a reboost climbs `cos(error)` of its 20 km (at
@@ -142,9 +148,11 @@ player reads a craft's turn from the sky behind it.
 - **How it is drawn**: vacuum turfs (`/turf/floor/space/orbit`) are on
   `SPACE_PLANE`, under every other plane. A client with a sky holds two plane
   masters of its own (not `/obj/screen/plane_master` subtypes, so no other
-  HUD gets them): one takes `SPACE_PLANE` off the screen and keeps it as the
-  mask `*orbit_space`, the other cuts the sky on `PARALLAX_PLANE` to that
-  mask. The sky therefore shows exactly where the client is sent vacuum;
+  HUD gets them): one keeps `SPACE_PLANE` as the mask `orbit_space` (still
+  drawn underneath and still clickable: a hidden `*` target or a plane master
+  with no mouse opacity would leave open space unclickable), the other cuts
+  the sky on `PARALLAX_PLANE` to that mask. The sky therefore covers exactly
+  the vacuum the client is sent;
   hulls, floors and everything on them cover it, and line of sight and
   lighting treat it as they treated the space tile. A client without a sky
   sees the plain space tile as before. Anything drawn on a vacuum turf itself

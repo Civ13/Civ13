@@ -30,6 +30,9 @@
 #define ORBIT_ATTITUDE_BAD 15
 #define ORBIT_ATTITUDE_BAD_RATE 10
 #define ORBIT_ATTITUDE_MAX_RATE 120
+// Degrees per minute of spin the structure itself sheds each second, so a
+// station with nothing fitted still settles instead of turning for ever.
+#define ORBIT_ATTITUDE_SETTLE 1
 #define ORBIT_GYRO_DAMP 6
 #define ORBIT_GYRO_TURN 0.5
 #define ORBIT_GYRO_POWER 5
@@ -120,9 +123,23 @@
 		return FALSE
 	return abs(orbit_attitude_error(party)) > ORBIT_ATTITUDE_BAD || abs(orbit_attitude_rate(party)) > ORBIT_ATTITUDE_BAD_RATE
 
+/// Returns TRUE when party's station has any attitude gear fitted, working or not.
+/proc/orbit_attitude_geared(party)
+	if (!istext(party))
+		return FALSE
+	for (var/level in orbit_station_planes(party))
+		if (length(orbit_attitude_gear_on(level)))
+			return TRUE
+	return FALSE
+
 /// Returns why party's station turns docking away now, or null.
 /proc/orbit_attitude_docking_refusal(party)
 	if (!orbit_attitude_bad(party))
+		return null
+	// A station with nothing fitted to steady itself is never shut out of its
+	// own berths: the jets and gyroscopes it needs would have to come up
+	// through them. It still loses solar output and reboost height.
+	if (!orbit_attitude_geared(party))
 		return null
 	return "The station is [round(abs(orbit_attitude_error(party)))] degrees off its facing[abs(orbit_attitude_rate(party)) >= 1 ? " and turning" : ""]: steady it before anything docks."
 
@@ -191,11 +208,13 @@
 	var/before = orbit_attitude_bad(party)
 	var/rate = orbit_attitude_rate(party)
 	var/error = orbit_attitude_error(party) + rate * seconds / 60
+	var/held = FALSE
 	if (orbit_attitude_hold(party) && (abs(rate) >= 0.05 || abs(error) >= 0.05))
 		// Gyroscopes first: free, on power.
 		for (var/obj/structure/orbit_gyroscope/G in orbit_attitude_gear(party, /obj/structure/orbit_gyroscope))
 			if (!G.spinning())
 				continue
+			held = TRUE
 			rate = orbit_attitude_toward_zero(rate, ORBIT_GYRO_DAMP * seconds)
 			error = orbit_attitude_toward_zero(error, ORBIT_GYRO_TURN * seconds)
 		// Then the jets, for what is left, at a unit of propellant per ORBIT_JETS_UNIT.
@@ -214,8 +233,14 @@
 				cost = J.propellant
 			J.propellant = max(0, J.propellant - cost)
 			J.fire()
+			held = TRUE
 			rate = orbit_attitude_toward_zero(rate, damp)
 			error = orbit_attitude_toward_zero(error, turn)
+	// Nothing held it: the structure's own stiffness takes the spin off slowly,
+	// so a knock ends in a steady station turned off its facing, not one
+	// turning for ever.
+	if (!held)
+		rate = orbit_attitude_toward_zero(rate, ORBIT_ATTITUDE_SETTLE * seconds)
 	orbit_set_attitude(party, error, rate)
 	var/after = orbit_attitude_bad(party)
 	if (after != before)
@@ -262,7 +287,7 @@
 		if (G.spinning())
 			gyros++
 	if (!jets && !gyros)
-		parts += "and nothing to hold it: build RCS jets or a gyroscope"
+		parts += "and nothing to hold it: build RCS jets or a gyroscope. Until then it settles slowly by itself and its berths stay open"
 	else
 		parts += "[jets] RCS jet cluster[jets == 1 ? "" : "s"] with [round(propellant)] propellant, [gyros] gyroscope[gyros == 1 ? "" : "s"] spinning"
 	if (orbit_attitude_bad(party))
@@ -373,6 +398,7 @@ var/global/list/orbit_gyroscopes = null
 #undef ORBIT_ATTITUDE_BAD
 #undef ORBIT_ATTITUDE_BAD_RATE
 #undef ORBIT_ATTITUDE_MAX_RATE
+#undef ORBIT_ATTITUDE_SETTLE
 #undef ORBIT_GYRO_DAMP
 #undef ORBIT_GYRO_TURN
 #undef ORBIT_GYRO_POWER

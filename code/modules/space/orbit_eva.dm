@@ -151,7 +151,8 @@ var/global/list/orbit_eva_notices = list()
 	// Magboots keep their wearer on a surface: a step that would leave every
 	// hull, truss and pod behind is refused, so they walk around edges instead.
 	var/turf/next = newloc
-	if (orbit_magboots_on(H) && !next.orbit_handhold(H))
+	// With nothing in reach already (the pod they stood on left), they push off as anyone would.
+	if (orbit_magboots_on(H) && orbit_handhold(H) && !next.orbit_handhold(H))
 		orbit_eva_notice(H, "<span class='warning'>Your magboots hold you to the hull. There is nothing to hold beyond this edge.</span>")
 		return FALSE
 	if (orbit_handhold(H))
