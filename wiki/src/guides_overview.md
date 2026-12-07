@@ -154,6 +154,7 @@ New to the game? Go to [Start Here](topics/Start_Here.md).
 - [Paperwork](guides/Guide_to_Paperwork.md)
 - [Paper Templates](Paper_Templates.md)
 - [Role Guides](role_guides.md)
+- [the Discord Bot](guides/Guide_to_the_Discord_Bot.md)
 <!-- /nav -->
 
 ## Game modes and maps

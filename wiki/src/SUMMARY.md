@@ -136,6 +136,7 @@
         - [Merchant](Merchant.md)
         - [Colony Medic](Colony_Medic.md)
         - [Blacksmith](Blacksmith.md)
+    - [the Discord Bot](guides/Guide_to_the_Discord_Bot.md)
 
 # Game Modes & Maps
 - [Game Modes](gamemodes/Game_Modes.md)
