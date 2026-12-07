@@ -21,6 +21,7 @@ Living with other people: talking to them, belonging to a people and a faith, tr
     - **[Merchant](../Merchant.md)**: Order supplies from overseas and export the colony's goods.
     - **[Colony Medic](../Colony_Medic.md)**: Diagnose and treat colonists and run the clinic.
     - **[Blacksmith](../Blacksmith.md)**: Forge weapons, armor and tools for the colony.
+- **[the Discord Bot](../guides/Guide_to_the_Discord_Bot.md)**: Check your characters, work boards and letters from Discord.
 <!-- /nav -->
 
 Related: [Civilizations & Nomads](../gamemodes/Civilizations_and_Nomads.md) for factions, [Chat Window & Tabs](../guides/Guide_to_Chat.md) and [Colony Building](../gamemodes/Colony_Building.md).
