@@ -70,6 +70,8 @@
 
 	var/hearth_fuel = solid_fuel_value(I, hearth_fuel_rates)
 	if (hearth_fuel)
+		if (!H.transfer_held_item_to(I, src))
+			return TRUE
 		record_wood_fuel(I, hearth_fuel)
 		fuel += hearth_fuel
 		to_chat(H, "You place \the [I] in \the [src], refueling it.")
