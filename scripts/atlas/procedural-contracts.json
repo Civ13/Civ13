@@ -4,5 +4,5 @@
   "code/game/objects/structures/blacksmithing/component_workbench.dm": "5e2e70379b54433119f99c2b261045d0b5f5a82a9785174708e1533cadf00f3f",
   "code/game/objects/structures/blacksmithing/armor_workbench.dm": "1617f00cc5dd4f6f6a97fe2f4f860bab9c6d46e24d37fed6fdc6b698e1d289e4",
   "code/game/objects/structures/blacksmithing/dedicated_workbenches.dm": "e69fff35ed51df151f150b54a107a9819e9d2b2614588382e8cde75966fe860d",
-  "code/game/objects/structures/blacksmithing/tool_heads.dm": "baa949fd915ca3b6dd1f8ac6c8d651fc67d80f487445554704b13f44fa4916ca"
+  "code/game/objects/structures/blacksmithing/tool_heads.dm": "94df23ab6d3a26d582a87c16b6d44d189f252559caa479a824c0201a8ca11e59"
 }
