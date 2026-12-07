@@ -1113,6 +1113,7 @@
 	density = FALSE
 	anchored = TRUE
 	var/flood_level = 1
+	var/tmp/evaporation_timer
 
 	New()
 		..()
@@ -1128,11 +1129,27 @@
 				return
 			update_icon()
 			flooding_refresh_neighbors(loc, src)
-		spawn(6000)
-			if (src)
-				flood_level--
-				if (flood_level <= 0)
-					qdel(src)
+		evaporation_timer = addtimer(CALLBACK(src, PROC_REF(evaporate)), evaporation_delay(), TIMER_STOPPABLE)
+
+	proc/evaporation_delay()
+		return 10 MINUTES
+
+	proc/evaporate()
+		evaporation_timer = null
+		if (remove_flood_layer())
+			evaporation_timer = addtimer(CALLBACK(src, PROC_REF(evaporate)), evaporation_delay(), TIMER_STOPPABLE)
+
+	// A scoop and a dry tick both take one layer and leave the same appearance.
+	proc/remove_flood_layer()
+		if (QDELETED(src))
+			return FALSE
+		flood_level--
+		if (flood_level <= 0)
+			qdel(src)
+			return FALSE
+		update_icon()
+		return TRUE
+
 	update_icon()
 		icon_state = "flood_overlay[flood_level]"
 		desc = "The water seems to be about [flood_level*50]cm deep."
@@ -1155,6 +1172,9 @@
 				overlays += edge_img
 
 	Destroy()
+		if (evaporation_timer)
+			deltimer(evaporation_timer)
+			evaporation_timer = null
 		var/turf/T = get_turf(src)
 		. = ..()
 		if (T)
@@ -1164,15 +1184,13 @@
 		if(istype(I, /obj/item/weapon/reagent_containers/glass))
 			if (I.reagents.get_free_space() >= 50)
 				to_chat(user, "You start filling \the [I]...")
-				if (do_after(user, 15, src))
+				if (do_after(user, 15, src) && !QDELETED(src))
 					if (I.reagents.get_free_space() >= 50)
 						I.reagents.add_reagent("sodiumchloride", 8)
 						I.reagents.add_reagent("water", 42)
 						user.visible_message(SPAN_NOTICE("[user] fills \the [I] with water."), SPAN_NOTICE("You fill \the [I] with water."))
 						playsound(loc, "sound/effects/watersplash.ogg", 100, TRUE)
-						flood_level--
-						if (flood_level <= 0)
-							qdel(src)
+						remove_flood_layer()
 			else
 				to_chat(user, SPAN_WARNING("There is not enough free capacity in \the [I] to fill it."))
 		return TRUE

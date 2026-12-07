@@ -51,6 +51,10 @@ var/vr_runtime_error = FALSE
 /mob/living/human/floor_drain_probe/ssd_check()
 	return FALSE
 
+// Speed up only the test puddle's clock; both callbacks are production code.
+/obj/effect/flooding/fast_evaporation/evaporation_delay()
+	return 60
+
 /proc/vr_clear_floor_drain(obj/structure/sewer_piece/drain/floor/D, mob/living/human/user, has_outlet, label)
 	user.forceMove(get_step(D, SOUTH))
 	var/datum/agent_character/transcript = new
@@ -158,6 +162,39 @@ var/vr_runtime_error = FALSE
 	H.Move(locate(14, 8, 1))
 	sleep(3)
 	vr_check(H.loc == locate(14, 8, 1) && !(locate(/obj/effect/flooding) in locate(14, 8, 1)), "a bath mat catches the drips")
+
+	// Bucketing a layer from a deep puddle must update what players see.
+	var/turf/scoop_turf = locate(24, 6, 1)
+	var/mob/living/human/floor_drain_probe/scavenger = new(locate(24, 5, 1))
+	var/obj/item/weapon/reagent_containers/glass/bucket/bucket = new(get_turf(scavenger))
+	scavenger.put_in_active_hand(bucket)
+	var/obj/effect/flooding/deep = new(scoop_turf)
+	deep.flood_level = 2
+	deep.update_icon()
+	deep.attackby(bucket, scavenger)
+	vr_check(bucket.reagents.total_volume == 50 && !QDELETED(deep) && deep.flood_level == 1, "scooping once fills the bucket and leaves one layer")
+	vr_check(deep.icon_state == "flood_overlay1" && findtext(deep.desc, "50cm"), "a partly scooped puddle immediately shows its shallower depth")
+	bucket.reagents.clear_reagents()
+	deep.attackby(bucket, scavenger)
+	vr_check(bucket.reagents.total_volume == 50 && QDELETED(deep), "scooping the last layer removes the puddle")
+
+	// Let two real scheduler callbacks run, then confirm deletion cancels
+	// a different puddle's pending callback when a floor drain takes it.
+	var/obj/effect/flooding/fast_evaporation/drying = new(locate(27, 6, 1))
+	drying.flood_level = 2
+	drying.update_icon()
+	var/first_evaporation = drying.evaporation_timer
+	vr_check(timeleft(first_evaporation) > 0, "the puddle has a pending dry tick")
+	sleep(65)
+	vr_check(!QDELETED(drying) && drying.flood_level == 1 && drying.icon_state == "flood_overlay1" && findtext(drying.desc, "50cm"), "one dry tick lowers the depth and redraws the puddle")
+	vr_check(drying.evaporation_timer != first_evaporation && timeleft(drying.evaporation_timer) > 0, "a puddle with water left schedules another dry tick")
+	sleep(65)
+	vr_check(QDELETED(drying), "the second dry tick removes the last layer")
+
+	var/obj/effect/flooding/drained = new(locate(11, 10, 1))
+	var/drained_timer = drained.evaporation_timer
+	vr_check(timeleft(drained_timer) >= 10 MINUTES - world.tick_lag, "normal puddles still dry a layer every ten minutes")
+	vr_check(floor_drain_take_puddle(drained) && QDELETED(drained) && isnull(timeleft(drained_timer)), "a drain that removes a puddle also cancels its pending dry tick")
 
 	// Off settlement maps plumbing carries everything away.
 	map.persistence = FALSE
