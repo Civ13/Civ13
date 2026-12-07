@@ -45,8 +45,24 @@ class Wiring(unittest.TestCase):
 
     def test_helmet_verbs(self):
         overwatch = code('code/modules/1713/cmss13_overwatch.dm')
-        self.assertIn('/obj/item/clothing/head/proc/squad_camera_verb, /obj/item/clothing/head/proc/squad_camera_next_verb', overwatch)
+        self.assertIn('/obj/item/clothing/head/proc/squad_camera_verb, /obj/item/clothing/head/proc/squad_camera_next_verb, /obj/item/clothing/head/proc/squad_camera_window_verb', overwatch)
         self.assertEqual(overwatch.count('helmet_camera_verbs()'), 4)
+
+    def test_pop_out_window_is_in_the_skin(self):
+        # The pop-out is the same screen objects on a second map control: the
+        # skin must define the window, its map and the close command the code names.
+        skin = read('interface/skin.dmf')
+        source = code('code/modules/1713/squad_camera.dm')
+        self.assertIn('window "squad_camera_window"', skin)
+        window = skin[skin.index('window "squad_camera_window"'):]
+        self.assertIn('elem "squad_camera_map"\n\t\ttype = MAP', window)
+        self.assertIn('is-visible = false', window)
+        self.assertIn('is-default = false', window)
+        self.assertIn('on-close = ".squad_camera_window_closed"', window)
+        self.assertIn('#define SQUAD_CAMERA_WINDOW "squad_camera_window"', source)
+        self.assertIn('#define SQUAD_CAMERA_MAP "squad_camera_map"', source)
+        self.assertIn('set name = ".squad_camera_window_closed"', source)
+        self.assertEqual(skin.count('is-default = true'), skin[:skin.index('window "squad_camera_window"')].count('is-default = true'))
 
     def test_probe_covers_it(self):
         probe = read('tests/cm_ports/probe.dm')

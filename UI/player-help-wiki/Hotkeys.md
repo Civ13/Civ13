@@ -13,7 +13,7 @@ This is a list of hotkeys for when the game is on **Hotkey Mode**. Use **Tab** t
 | S / South | Move Down |
 | A / West | Move Left |
 | D / East | Move Right |
-| CTRL+Arrow key | Face that direction without moving |
+| CTRL+Arrow key, CTRL+W/A/S/D | Face that direction without moving. Riding a bicycle, motorcycle, forklift, raft or canoe, it turns the vehicle to face straight that way, square with the tiles |
 | ALT+Movement key | Nudge 2 pixels for exact positioning (hold to keep sliding) |
 | Q, CTRL+Q | Drop item |
 | E, CTRL+E | Quick equip |

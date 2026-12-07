@@ -1124,3 +1124,28 @@ window "infowindow"
 		is-default = false
 		saved-params = ""
 		on-show = ".winset\"rpane.rpanewindow.pos=0,30 rpane.rpanewindow.size=0x0 rpane.rpanewindow.left=infowindow\""
+window "squad_camera_window"
+	elem "squad_camera_window"
+		type = MAIN
+		pos = 281,0
+		size = 576x512
+		anchor1 = -1,-1
+		anchor2 = -1,-1
+		background-color = #060908
+		is-visible = false
+		saved-params = "pos;size"
+		title = "Squad Camera"
+		statusbar = false
+		can-minimize = false
+		on-close = ".squad_camera_window_closed"
+	elem "squad_camera_map"
+		type = MAP
+		pos = 0,0
+		size = 576x512
+		anchor1 = 0,0
+		anchor2 = 100,100
+		is-default = false
+		saved-params = ""
+		zoom = 0
+		letterbox = true
+
