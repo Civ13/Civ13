@@ -158,6 +158,11 @@
 /obj/structure/loft/proc/storey_tick(mob/living/human/H)
 	return
 
+// After each step someone takes across this storey.
+/// Hook for a storey that reacts to each step (sight, sound). Default: nothing.
+/obj/structure/loft/proc/storey_stepped(mob/living/human/H)
+	return
+
 // Call again after changing how the piece looks (icon, facing, overlays).
 /// Makes or redraws the see-through picture of this piece for the room below.
 /obj/structure/loft/proc/loft_ghost_show()
@@ -1092,6 +1097,7 @@ var/global/list/loft_treads = null
 		loft_glide_to(dest, max(1, loft_step_delay()))
 		// Heard in the room below as well as up here.
 		playsound(dest, "woodfootsteps", L.step_volume, TRUE)
+		L.storey_stepped(src)
 		return TRUE
 	if (world.time >= loft_warned_at + 20)
 		loft_warned_at = world.time

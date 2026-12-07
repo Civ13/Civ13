@@ -664,14 +664,14 @@
 			var/mob/living/L = AM
 			if (L in bodies_passed)
 				continue
-			// Only people on the shot's own storey (loft_storeys.dm).
-			if ((loft_storey || L.loft_floor) && storey_of(L) != loft_storey)
-				continue
 			// A body filed under another tile is only reached where it is drawn.
 			if (L.loc != T && !body_in_line(L, T))
 				continue
 			bodies_passed += L
 			if (L != original && height_passes_over(los_target_top(L)))
+				continue
+			// Only people on the shot's own storey (loft_storeys.dm).
+			if ((loft_storey || L.loft_floor) && storey_of(L) != loft_storey)
 				continue
 			// Bullet drop: aimed too high for the range, or held over too far.
 			if (L == original && height_misses(L))
