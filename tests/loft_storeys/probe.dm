@@ -32,6 +32,20 @@
 	return TRUE
 
 var/loft_storeys_probe_checks = 0
+var/list/loft_storeys_probe_hits = list()
+var/loft_storeys_probe_hit_damage = 0
+
+// A shot that always hits whoever it is tested against, so the boards decide.
+/obj/item/projectile/loft_storeys_probe_shot
+	damage = 40
+
+/obj/item/projectile/loft_storeys_probe_shot/attack_mob(mob/living/target_mob, distance, miss_modifier = 0)
+	loft_storeys_probe_hits += target_mob
+	loft_storeys_probe_hit_damage = damage
+	return TRUE
+
+/obj/item/projectile/loft_storeys_probe_shot/on_impact(atom/A, play_sound = TRUE)
+	return
 
 /proc/loft_storeys_probe_assert(ok, label)
 	loft_storeys_probe_checks++
@@ -308,6 +322,111 @@ var/loft_storeys_probe_checks = 0
 		if (!QDELETED(G))
 			left++
 	loft_storeys_probe_assert(!left, "demo_removal_clears_ghosts")
+
+	// Under the floorboards: a crawlspace 22..24 x 22..24, a hatch at 23,21 opening north.
+	var/obj/structure/loft_stairs/hatch/hatch = new(locate(23, 21, 1))
+	hatch.dir = NORTH
+	for (var/x = 22 to 24)
+		for (var/y = 22 to 24)
+			new /obj/structure/loft/crawlspace(locate(x, y, 1))
+	var/obj/structure/loft/crawlspace/crawl = loft_at(locate(23, 22, 1))
+	loft_storeys_probe_assert(crawl && crawl.storey == -1 && !crawl.ghost && crawl.invisibility > 30, "crawlspace_hidden_from_room_and_loft")
+	var/mob/living/human/loft_storeys_probe/gil = loft_storeys_probe_actor(23, 21, "Gil")
+	loft_storeys_probe_assert(gil.loft_climb(hatch) && gil.loft_floor == crawl && storey_of(gil) == -1, "down_the_hatch")
+	gil.loft_hide_from_below()
+	gil.update_sight()
+	loft_storeys_probe_assert(gil.invisibility == crawl.hide_level && gil.see_invisible >= crawl.hide_level, "crawler_hidden_and_sees_the_room")
+	loft_storeys_probe_assert(!gil.loft_tread && gil.loft_label && findtext(gil.loft_label.maptext, "floorboards"), "crawler_leaves_no_figure")
+	var/mob/living/human/loft_storeys_probe/fay = loft_storeys_probe_actor(23, 26, "Fay")
+	fay.update_sight()
+	loft_storeys_probe_assert(fay.see_invisible < gil.invisibility, "room_cannot_see_the_crawler")
+	gil.loft_moved_at = 0
+	var/crawl_delay = gil.loft_step_delay()
+	loft_storeys_probe_assert(gil.loft_step(NORTH) && gil.loc == locate(23, 23, 1), "crawls_along")
+	loft_storeys_probe_assert(crawl_delay >= gil.movement_delay() + crawl.step_slowdown, "crawling_is_slow")
+	loft_storeys_probe_assert(loft_reach_blocked(fay, gil) && loft_reach_blocked(gil, fay) && tree_melee_blocked(fay, gil), "no_reach_through_the_floor")
+	loft_storeys_probe_assert(gil.loft_step(NORTH) && gil.loc == locate(23, 24, 1), "crawl_step_two")
+	loft_storeys_probe_assert(!gil.loft_step(NORTH) && gil.loc == locate(23, 24, 1), "crawlspace_ends")
+	gil.forceMove(locate(23, 23, 1))
+	gil.loft_floor = loft_at(locate(23, 23, 1))
+
+	// Walking over the hatch does not drop anyone in.
+	loft_storeys_probe_assert(!hatch.walk_on_climbs, "hatch_needs_a_click")
+
+	// Shots between storeys.
+	var/obj/item/projectile/loft_storeys_probe_shot/shot = new(locate(23, 26, 1))
+	shot.firer = fay
+	shot.starting = locate(23, 26, 1)
+	loft_storeys_probe_assert(!shot.loft_shot_plan(fay, locate(23, 23, 1), locate(23, 23, 1)) && shot.loft_aim_storey == 0, "bare_floor_is_the_room_without_aiming_into_it")
+	fay.aim_into_floor = TRUE
+	loft_storeys_probe_assert(shot.loft_shot_plan(fay, locate(23, 23, 1), locate(23, 23, 1)) && shot.loft_aim_storey == -1 && shot.loft_cross_turf == locate(23, 23, 1), "aim_into_the_floor")
+	loft_storeys_probe_assert(shot.loft_shot_passes(gil.loft_floor) && !shot.loft_shot_passes(hatch), "room_shot_passes_crawlspace_pieces")
+	// Not wood: the boards stop it.
+	var/obj/structure/loft/crawlspace/under_gil = gil.loft_floor
+	under_gil.wooden = FALSE
+	shot.loft_shot_cross(locate(23, 23, 1))
+	loft_storeys_probe_assert(QDELETED(shot) && !(gil in loft_storeys_probe_hits), "stone_floor_stops_the_shot")
+	under_gil.wooden = TRUE
+	var/through = 0
+	var/full = 0
+	for (var/i in 1 to 40)
+		var/obj/item/projectile/loft_storeys_probe_shot/again = new(locate(23, 26, 1))
+		full = again.damage
+		again.firer = fay
+		again.starting = locate(23, 26, 1)
+		again.loft_shot_plan(fay, locate(23, 23, 1), locate(23, 23, 1))
+		loft_storeys_probe_hits.Cut()
+		again.loft_shot_cross(locate(23, 23, 1))
+		if (gil in loft_storeys_probe_hits)
+			through++
+			loft_storeys_probe_assert(loft_storeys_probe_hit_damage < full, "weaker_through_the_boards")
+	loft_storeys_probe_assert(through >= 15 && through < 40, "wood_lets_most_shots_through")
+	fay.aim_into_floor = FALSE
+
+	// From under the floor: a person seen through the cracks.
+	fay.forceMove(locate(23, 23, 1))
+	var/obj/item/projectile/loft_storeys_probe_shot/up = new(locate(23, 23, 1))
+	up.firer = gil
+	loft_storeys_probe_assert(up.loft_shot_plan(gil, fay, locate(23, 23, 1)) && up.loft_storey == -1 && up.loft_aim_storey == 0, "crawler_aims_at_the_room")
+	// Along the crawlspace: a crawl shot leaving it buries itself.
+	var/obj/item/projectile/loft_storeys_probe_shot/along = new(locate(23, 23, 1))
+	along.firer = gil
+	along.starting = locate(23, 23, 1)
+	loft_storeys_probe_assert(!along.loft_shot_plan(gil, locate(23, 28, 1), locate(23, 28, 1)) && along.loft_storey == -1, "crawler_fires_along")
+	loft_storeys_probe_assert(!along.loft_shot_enter(locate(23, 24, 1)) && along.loft_storey == -1, "still_under_the_floor")
+	loft_storeys_probe_assert(along.loft_shot_enter(locate(23, 25, 1)) && QDELETED(along), "into_the_earth")
+	qdel(up)
+
+	// Folding stairs at 5,25 up to a loft floor at 5,26.
+	new /obj/structure/loft(locate(5, 26, 1))
+	var/obj/structure/loft_stairs/folding/fold = new(locate(5, 25, 1))
+	fold.dir = NORTH
+	var/mob/living/human/loft_storeys_probe/hal = loft_storeys_probe_actor(5, 24, "Hal")
+	loft_storeys_probe_assert(fold.set_folded(TRUE, hal) && fold.folded && fold.icon_state == "folding_stairs_folded", "folds_into_the_ceiling")
+	hal.forceMove(locate(5, 25, 1))
+	loft_storeys_probe_assert(findtext(hal.loft_climb_refusal(fold), "folded") && !hal.loft_climb(fold), "folded_stairs_cannot_be_climbed")
+	loft_storeys_probe_assert(fold.set_folded(FALSE, hal) && !fold.folded, "pulled_down")
+	loft_storeys_probe_assert(!fold.set_folded(TRUE, hal) && !fold.folded, "not_folded_with_someone_on_them")
+	hal.loft_moved_at = 0
+	loft_storeys_probe_assert(hal.loft_climb(fold) && hal.loft_floor, "up_the_folding_stairs")
+	loft_storeys_probe_assert(fold.set_folded(TRUE, hal) && fold.folded, "pulled_up_behind")
+	hal.loft_moved_at = 0
+	loft_storeys_probe_assert(!hal.loft_step(SOUTH) && hal.loft_floor, "cannot_go_down_folded_stairs")
+	fold.set_folded(FALSE, hal)
+	loft_storeys_probe_assert(hal.loft_step(SOUTH) && !hal.loft_floor && hal.loc == locate(5, 25, 1), "down_once_let_down")
+
+	// From the loft: a bare spot of the room below is the room.
+	var/obj/item/projectile/loft_storeys_probe_shot/down = new(locate(10, 12, 1))
+	var/mob/living/human/loft_storeys_probe/ivy = loft_storeys_probe_actor(5, 25, "Ivy")
+	ivy.loft_moved_at = 0
+	hal.forceMove(locate(5, 20, 1))
+	loft_storeys_probe_assert(ivy.loft_climb(fold), "ivy_up")
+	down.firer = ivy
+	loft_storeys_probe_assert(down.loft_shot_plan(ivy, locate(5, 22, 1), locate(5, 22, 1)) && down.loft_aim_storey == 0, "loft_aims_at_the_room_below")
+	loft_storeys_probe_assert(!down.loft_shot_plan(ivy, loft_at(locate(5, 26, 1)), locate(5, 26, 1)) && down.loft_aim_storey == 1, "loft_boards_are_the_loft")
+	ivy.aim_into_floor = TRUE
+	loft_storeys_probe_assert(down.loft_shot_plan(ivy, loft_at(locate(5, 26, 1)), locate(5, 26, 1)) && down.loft_aim_storey == 0, "loft_aims_into_its_floor")
+	qdel(down)
 
 /world/New()
 	OpenPort("none")

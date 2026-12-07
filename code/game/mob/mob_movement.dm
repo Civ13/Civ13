@@ -104,7 +104,7 @@
 	if (ismob(mover))
 		var/mob/moving_mob = mover
 		// On different storeys of a loft (loft_storeys.dm): no collision.
-		if (!moving_mob.loft_floor != !loft_floor)
+		if ((moving_mob.loft_floor || loft_floor) && storey_of(moving_mob) != storey_of(src))
 			return TRUE
 		if ((other_mobs && moving_mob.other_mobs))
 			return TRUE
