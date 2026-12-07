@@ -16,6 +16,12 @@
 // tall tree at the edge of the picture is cut off at the bezel. The bezel,
 // the label bar and the buttons are separate screen objects at drawn size.
 // Sprites: tests/sprites/create_squad_camera.py.
+//
+// Pop-out: the same screen objects can sit in a window of their own instead
+// (the skin's squad_camera_window, whose map control is squad_camera_map), so
+// the picture can live on another monitor as a multi-function display. There
+// the picture is drawn at full scale and the window stretches it to its size.
+// Nothing more is sent: it is the one picture, placed on another map control.
 
 // Tiles shown each side of the watched soldier: nine wide, seven high.
 #define SQUAD_CAMERA_HALF_W 4
@@ -29,13 +35,21 @@
 #define SQUAD_CAMERA_DARKEST 215
 // A slightly washed-out, green-grey camera picture.
 #define SQUAD_CAMERA_TINT list(0.74,0.10,0.08, 0.20,0.84,0.16, 0.06,0.08,0.70, 0.00,0.03,0.01)
-// Characters of a name that fit the label bar beside the buttons.
-#define SQUAD_CAMERA_LABEL_CHARS 20
+// Characters of a name that fit the label bar beside the buttons: in the
+// inset, and in the wider bar of the pop-out window.
+#define SQUAD_CAMERA_LABEL_CHARS 16
+#define SQUAD_CAMERA_WINDOW_LABEL_CHARS 30
+// The pop-out window and its map control in interface/skin.dmf.
+#define SQUAD_CAMERA_WINDOW "squad_camera_window"
+#define SQUAD_CAMERA_MAP "squad_camera_map"
 
 /mob/living/human/var/tmp/datum/squad_camera/squad_camera = null
+// Whether this body last had the picture popped out into its own window, so
+// the next time it is switched on it opens the same way.
+/mob/living/human/var/tmp/squad_camera_popout = FALSE
 
 /mob/living/human/persistence_runtime_var(key)
-	return key == "squad_camera" || ..()
+	return key == "squad_camera" || key == "squad_camera_popout" || ..()
 
 //////////////////////////////////////////////////////////////////////////////
 // WHO CAN WATCH WHOM
@@ -74,10 +88,10 @@
 	return groups[1] + groups[2] + groups[3]
 
 /// Returns the label text for the watched soldier: their name, cut to fit the bar.
-/proc/squad_camera_label(mob/living/human/H)
+/proc/squad_camera_label(mob/living/human/H, chars = SQUAD_CAMERA_LABEL_CHARS)
 	var/label = "[H.real_name]"
-	if (length(label) > SQUAD_CAMERA_LABEL_CHARS)
-		label = copytext(label, 1, SQUAD_CAMERA_LABEL_CHARS + 1)
+	if (length(label) > chars)
+		label = copytext(label, 1, chars + 1)
 	return uppertext(label)
 
 /// Returns the colour of the watched soldier's label: fire team yellow, squad colour, or plain.
@@ -217,7 +231,7 @@
 	mouse_opacity = 2
 	maptext_x = 4
 	maptext_y = 3
-	maptext_width = 92
+	maptext_width = 72
 	maptext_height = 12
 
 /obj/screen/squad_camera/frame/Click()
@@ -236,6 +250,31 @@
 		camera.step_feed(turn)
 	else
 		camera.close("You switch the squad camera off.")
+
+// Pops the picture out into its own window, or puts it back in the corner.
+/obj/screen/squad_camera/button/window
+	name = "pop the squad camera out into its own window"
+	icon_state = "popout"
+	screen_loc = "EAST-2:26,NORTH-4:28"
+
+/obj/screen/squad_camera/button/window/Click()
+	if (camera && usr == camera.viewer)
+		camera.set_popout(!camera.popout)
+
+// The floor of the pop-out window: nine tiles by eight, the bottom row being
+// the label bar. It gives the window's map its size, and a click on the
+// picture lands on it (the picture itself takes no clicks).
+/obj/screen/squad_camera/pane
+	name = "squad camera"
+	icon = 'icons/mob/screen/squad_camera_tile.dmi'
+	icon_state = "pane"
+	screen_loc = null
+	layer = 0.001
+	mouse_opacity = 2
+
+/obj/screen/squad_camera/pane/Click()
+	if (camera && usr == camera.viewer)
+		camera.step_feed(1)
 
 /obj/screen/squad_camera/button/prev
 	name = "previous camera"
@@ -264,19 +303,30 @@
 	var/mob/living/human/target = null
 	var/obj/screen/squad_camera/feed/feed = null
 	var/obj/screen/squad_camera/frame/frame = null
+	var/obj/screen/squad_camera/pane/pane = null
+	var/obj/screen/squad_camera/button/window/window_button = null
 	var/list/parts = null
+	// TRUE while the picture sits in its own window instead of the corner inset.
+	var/popout = FALSE
 	var/client/shown_to = null
 	var/timer = null
 
 /datum/squad_camera/New(mob/living/human/H)
+	// Built with nobody to show it to (a bare construction check): stay empty.
+	if (!istype(H))
+		return
 	viewer = H
 	feed = new
 	frame = new
-	parts = list(feed, frame, new /obj/screen/squad_camera/button/prev, new /obj/screen/squad_camera/button/next, new /obj/screen/squad_camera/button/close)
+	pane = new
+	window_button = new
+	parts = list(feed, frame, pane, window_button, new /obj/screen/squad_camera/button/prev, new /obj/screen/squad_camera/button/next, new /obj/screen/squad_camera/button/close)
 	for (var/obj/screen/squad_camera/S in parts)
 		S.camera = src
 		S.parentmob = H
 	H.squad_camera = src
+	popout = H.squad_camera_popout
+	lay_out()
 	var/list/feeds = squad_camera_feeds(H)
 	if (feeds.len)
 		target = feeds[1]
@@ -289,6 +339,9 @@
 		timer = null
 	if (shown_to)
 		shown_to.screen -= parts
+		if (popout)
+			popout = FALSE
+			winset(shown_to, SQUAD_CAMERA_WINDOW, "is-visible=false")
 		shown_to = null
 	if (viewer && viewer.squad_camera == src)
 		viewer.squad_camera = null
@@ -296,6 +349,8 @@
 	target = null
 	feed = null
 	frame = null
+	pane = null
+	window_button = null
 	for (var/obj/screen/squad_camera/S in parts)
 		qdel(S)
 	parts = null
@@ -314,9 +369,58 @@
 		return
 	if (shown_to)
 		shown_to.screen -= parts
+		if (popout)
+			winset(shown_to, SQUAD_CAMERA_WINDOW, "is-visible=false")
 	shown_to = C
 	if (C)
 		C.screen |= parts
+		if (popout)
+			winset(C, SQUAD_CAMERA_WINDOW, "is-visible=true")
+
+// Inset: the half-scale picture, bezel and buttons in the corner of the main
+// map. Window: the picture at full scale from the second row up, with the
+// label and buttons on the bottom row; the window's map stretches to fit.
+/// Places every part for the inset or for the pop-out window.
+/datum/squad_camera/proc/lay_out()
+	for (var/obj/screen/squad_camera/S in parts)
+		S.screen_loc = initial(S.screen_loc)
+	window_button.icon_state = popout ? "popin" : "popout"
+	window_button.name = popout ? "put the squad camera back in the corner" : initial(window_button.name)
+	if (!popout)
+		feed.transform = matrix(0.5, 0, 0, 0, 0.5, 0)
+		frame.icon = initial(frame.icon)
+		frame.mouse_opacity = initial(frame.mouse_opacity)
+		frame.maptext_x = initial(frame.maptext_x)
+		frame.maptext_y = initial(frame.maptext_y)
+		frame.maptext_width = initial(frame.maptext_width)
+		return
+	feed.transform = null
+	feed.screen_loc = "[SQUAD_CAMERA_MAP]:1,2"
+	pane.screen_loc = "[SQUAD_CAMERA_MAP]:1,1 to 9,8"
+	// The bezel is drawn for the half-scale inset; the window is its own frame.
+	frame.icon = null
+	frame.mouse_opacity = 0
+	frame.screen_loc = "[SQUAD_CAMERA_MAP]:1,1"
+	frame.maptext_x = 6
+	frame.maptext_y = 9
+	frame.maptext_width = 200
+	var/at = 220
+	for (var/obj/screen/squad_camera/button/B in parts)
+		B.screen_loc = "[SQUAD_CAMERA_MAP]:[1 + round(at / 32)]:[at % 32],1:8"
+		at += 16
+
+/// Moves the picture into its own window (TRUE) or back into the corner inset (FALSE).
+/datum/squad_camera/proc/set_popout(on)
+	on = on ? TRUE : FALSE
+	if (popout == on)
+		return
+	popout = on
+	if (viewer)
+		viewer.squad_camera_popout = on
+	lay_out()
+	if (shown_to)
+		winset(shown_to, SQUAD_CAMERA_WINDOW, "is-visible=[on ? "true" : "false"]")
+	draw()
 
 /// Steps to the next (1) or previous (-1) helmet camera, wrapping round.
 /datum/squad_camera/proc/step_feed(turn = 1)
@@ -361,7 +465,7 @@
 	if (target)
 		feed.overlays = squad_camera_picture(target)
 		frame.icon_state = "frame"
-		label = "<span style='color:[squad_camera_label_colour(viewer, target)]'>[html_encode(squad_camera_label(target))]</span>"
+		label = "<span style='color:[squad_camera_label_colour(viewer, target)]'>[html_encode(squad_camera_label(target, popout ? SQUAD_CAMERA_WINDOW_LABEL_CHARS : SQUAD_CAMERA_LABEL_CHARS))]</span>"
 	else
 		feed.overlays = null
 		frame.icon_state = "frame_static"
@@ -386,7 +490,7 @@
 		return FALSE
 	new /datum/squad_camera(src)
 	if (squad_camera.target)
-		to_chat(src, SPAN_NOTICE("Squad camera on: [squad_camera.target.real_name]. Click the picture or the arrows to change camera."))
+		to_chat(src, SPAN_NOTICE("Squad camera on: [squad_camera.target.real_name]. Click the picture or the arrows to change camera; the window button pops it out into its own window."))
 	else
 		to_chat(src, SPAN_NOTICE("Squad camera on. Nobody else on your side is wearing a helmet camera yet."))
 	return TRUE
@@ -422,6 +526,31 @@
 		return
 	H.squad_camera.step_feed(1)
 
+/// Verb that pops the wearer's squad camera out into its own window or puts it back, switching it on first.
+/obj/item/clothing/head/proc/squad_camera_window_verb()
+	set name = "Squad Camera Window"
+	set category = "IC"
+	set src in usr
+	var/mob/living/human/H = usr
+	if (!istype(H) || H.stat != CONSCIOUS)
+		return
+	if (H.head != src)
+		to_chat(H, SPAN_WARNING("Put \the [src] on first."))
+		return
+	if (!H.squad_camera)
+		H.squad_camera_popout = TRUE
+		H.toggle_squad_camera()
+		return
+	H.squad_camera.set_popout(!H.squad_camera.popout)
+
+// The skin calls this when the player closes the pop-out window themselves.
+/client/verb/squad_camera_window_closed()
+	set hidden = TRUE
+	set name = ".squad_camera_window_closed"
+	var/mob/living/human/H = mob
+	if (istype(H) && H.squad_camera && H.squad_camera.popout)
+		H.squad_camera.close("You switch the squad camera off.")
+
 #undef SQUAD_CAMERA_HALF_W
 #undef SQUAD_CAMERA_HALF_H
 #undef SQUAD_CAMERA_REFRESH
@@ -430,3 +559,6 @@
 #undef SQUAD_CAMERA_DARKEST
 #undef SQUAD_CAMERA_TINT
 #undef SQUAD_CAMERA_LABEL_CHARS
+#undef SQUAD_CAMERA_WINDOW_LABEL_CHARS
+#undef SQUAD_CAMERA_WINDOW
+#undef SQUAD_CAMERA_MAP

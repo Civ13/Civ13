@@ -66,7 +66,7 @@
 		/obj/screen/train/control/throttle_down, /obj/screen/train/notch, /obj/screen/train/control/throttle_up,
 		/obj/screen/train/control/brake, /obj/screen/train/control/reverser, /obj/screen/train/control/whistle,
 		/obj/screen/train/control/sand, /obj/screen/train/control/headlamp, /obj/screen/train/control/bell,
-		/obj/screen/train/notes))
+		/obj/screen/train/notes, /obj/screen/train/display))
 		var/obj/screen/train/T = new tile_type()
 		T.parentmob = H
 		train_hud += T
@@ -308,20 +308,46 @@
 	if (!L || QDELETED(L) || !L.cab_stand_ok(user))
 		return FALSE
 	var/obj/structure/trains/locomotive/E = L.linked_driver()
-	switch (control)
-		if ("reverser")
-			control = (E.reverser > 0) ? "Reverser to backward" : "Reverser to forward"
-		if ("whistle")
-			control = "Sound the [E.whistle_name()]"
-		if ("headlamp")
-			control = E.headlamp ? "Put out the headlamp" : "Light the headlamp"
-		if ("injector")
-			var/obj/structure/trains/locomotive/coal/S = E
-			if (!istype(S))
-				return FALSE
-			control = S.injector ? "Injector off" : "Injector on"
+	control = E.cab_control_named(control)
+	if (!control)
+		return FALSE
 	E.work_control(control, user)
 	return TRUE
+
+// The control menu's wording for a control asked for by a short name
+// ("reverser", "whistle", "headlamp", "injector"); any other name as it is.
+/// Returns the controls-menu choice for the short control name, or null when this engine has no such control.
+/obj/structure/trains/locomotive/proc/cab_control_named(control)
+	switch (control)
+		if ("reverser")
+			return (reverser > 0) ? "Reverser to backward" : "Reverser to forward"
+		if ("whistle")
+			return "Sound the [whistle_name()]"
+		if ("headlamp")
+			return headlamp ? "Put out the headlamp" : "Light the headlamp"
+		if ("injector")
+			var/obj/structure/trains/locomotive/coal/S = src
+			if (!istype(S))
+				return null
+			return S.injector ? "Injector off" : "Injector on"
+	return control
+
+// Opens a cab display (code/modules/1713/train_mfd.dm): the first free one,
+// so a second click opens a second window for another page.
+/obj/screen/train/display
+	name = "cab display (click: open a display window)"
+	icon_state = "mfd"
+	screen_loc = "12,15"
+
+/obj/screen/train/display/Click()
+	if (usr != parentmob || !parentmob.hud_used)
+		return
+	var/obj/structure/trains/locomotive/L = parentmob.hud_used.train_engine
+	if (!L || QDELETED(L))
+		return
+	var/why = vehicle_mfd_open(parentmob, L)
+	if (why)
+		to_chat(parentmob, SPAN_WARNING(why))
 
 // The lines of text under the panel: warnings first, then the line ahead.
 /obj/screen/train/notes

@@ -611,6 +611,8 @@ var/global/list/spacecraft_helms = list()
 		return fault
 	if (in_lanes())
 		return null
+	if (docked_refusal()) // spacecraft_docking.dm
+		return docked_refusal()
 	var/datum/craft_body/turfs/spacecraft/B = S.body
 	var/why = B.ready_refusal()
 	if (why)
@@ -702,6 +704,9 @@ var/global/list/spacecraft_helms = list()
 		return fault
 	if (in_lanes())
 		return "there is nothing near to steer by out here"
+	. = docked_refusal() // spacecraft_docking.dm
+	if (.)
+		return
 	var/datum/craft_body/turfs/spacecraft/B = S.body
 	. = B.ready_refusal()
 	if (.)
@@ -786,7 +791,12 @@ var/global/list/spacecraft_helms = list()
 	return ..()
 
 /obj/structure/chart_helm/orbit/extra_orders(mob/living/human/H)
-	return list("Docking view", "Thrusters", "Name her")
+	. = list("Docking view", "Thrusters", "Name her")
+	// Hard docking to the port she lies against (spacecraft_docking.dm).
+	if (length(docked_ports()))
+		. += "Undock"
+	else if (dock_candidate())
+		. += "Hard dock"
 
 /obj/structure/chart_helm/orbit/ordered(mob/living/human/H, choice)
 	party = party_train_party_of(H)
@@ -798,6 +808,11 @@ var/global/list/spacecraft_helms = list()
 			to_chat(H, SPAN_WARNING("There is nothing near to dock with out here."))
 			return
 		docking_view_open(H, src)
+		return
+	if (choice == "Hard dock" || choice == "Undock")
+		var/refused = choice == "Undock" ? undock(H) : hard_dock(H)
+		if (refused)
+			to_chat(H, SPAN_WARNING("[capitalize(refused)]."))
 		return
 	if (choice == "Name her")
 		var/new_name = player_input(H, "Name her.", name, ship_name || "spacecraft", "text", null, TRUE)

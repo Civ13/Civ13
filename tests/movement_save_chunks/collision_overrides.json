@@ -823,7 +823,7 @@
         {
           "owner": "",
           "declaration": "/obj/structure/docking_port/CanPass(atom/movable/mover, turf/target, height = 0, air_group = 0)",
-          "sha256_body": "5d62968ffcd63b589e63b4dbeeb17ea9af438dfdec1fcc5e5c39ececdb70b75d"
+          "sha256_body": "2d4e47f48a283505b9d6f337be98c4933a86c748de51e484d2074dbab4571136"
         }
       ]
     },
