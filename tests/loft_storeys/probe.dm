@@ -82,6 +82,34 @@ var/loft_storeys_probe_checks = 0
 	var/obj/structure/loft/L = loft_at(locate(10, 12, 1))
 	loft_storeys_probe_assert(L.invisibility > bob.see_invisible, "loft_hidden_from_the_room_below")
 
+	// The room below sees a faint picture of each loft piece overhead.
+	var/pieces = 0
+	for (var/obj/structure/loft/piece in world)
+		pieces++
+		var/obj/effect/loft_ghost/G = piece.ghost
+		loft_storeys_probe_assert(istype(G) && G.piece == piece && G.loc == piece.loc, "ghost_per_piece")
+		loft_storeys_probe_assert(G.invisibility <= bob.see_invisible, "ghost_seen_from_the_room_below")
+		loft_storeys_probe_assert(G.alpha > 0 && G.alpha < 128 && G.color && (G.appearance_flags & KEEP_TOGETHER), "ghost_see_through_as_one_picture")
+		loft_storeys_probe_assert(!G.mouse_opacity && !G.should_save && !G.density && !G.opacity && !G.vis_contents.len && !length(G.verbs), "ghost_unclickable_unsaved")
+		loft_storeys_probe_assert(G.icon == piece.icon && G.icon_state == piece.icon_state && G.name == "the floor above", "ghost_looks_like_the_piece")
+		loft_storeys_probe_assert(G.layer > bob.layer && G.layer < 8.8 && G.layer < piece.layer, "ghost_over_the_room_under_the_figure_and_boards")
+		loft_storeys_probe_assert(!is_on_loft(G) && !loft_reach_blocked(bob, G), "ghost_is_not_a_loft_piece")
+	var/ghosts = 0
+	for (var/obj/effect/loft_ghost/G in world)
+		ghosts++
+	loft_storeys_probe_assert(pieces == 16 && ghosts == pieces, "one_ghost_each")
+	loft_storeys_probe_assert(L.persistence_runtime_var("ghost"), "ghost_not_saved_with_the_piece")
+	// A rail added to a gallery tile shows on its picture, kept at the picture's layer.
+	var/obj/structure/loft/railed = loft_at(locate(8, 11, 1))
+	railed.overlays += image('icons/obj/railing.dmi', "railing0", dir = SOUTH, layer = 9.6)
+	var/obj/effect/loft_ghost/rail_ghost = railed.ghost
+	railed.loft_ghost_show()
+	loft_storeys_probe_assert(railed.ghost == rail_ghost && rail_ghost.overlays.len == 1 && rail_ghost.layer < 8.8 && rail_ghost.alpha < 128 && !rail_ghost.mouse_opacity && !rail_ghost.invisibility, "rail_on_the_ghost")
+	// A piece with no tile has no picture.
+	var/obj/structure/loft/nowhere_piece = new
+	loft_storeys_probe_assert(!nowhere_piece.ghost, "no_ghost_off_the_map")
+	qdel(nowhere_piece)
+
 	// Up.
 	loft_storeys_probe_assert(isnull(ann.loft_climb_refusal(S)), "may_climb")
 	loft_storeys_probe_assert(ann.loft_climb(S), "climbed")
@@ -119,6 +147,7 @@ var/loft_storeys_probe_checks = 0
 	loft_storeys_probe_assert(tread.name == "someone overhead" && !tread.mouse_opacity && tread.layer < L.layer && tread.alpha < 128, "figure_stays_a_figure_when_redrawn")
 	loft_storeys_probe_assert(tread.invisibility <= bob.see_invisible && ann.invisibility > bob.see_invisible, "figure_seen_walker_hidden")
 	loft_storeys_probe_assert(tread.layer > bob.layer && tread.layer < L.layer && tread.layer < 10.1, "shadow_over_the_room_under_the_boards_and_roof")
+	loft_storeys_probe_assert(tread.layer > L.ghost.layer && tread.alpha > L.ghost.alpha, "figure_reads_over_the_ghost_floor")
 	loft_storeys_probe_assert(istype(ann.loft_label) && !ann.loft_label.mouse_opacity && !ann.loft_label.should_save && findtext(ann.loft_label.maptext, "On the loft"), "loft_label_made")
 	loft_storeys_probe_assert(ann.persistence_runtime_var("loft_tread") && ann.persistence_runtime_var("loft_label"), "cues_not_saved_with_the_person")
 
@@ -181,7 +210,10 @@ var/loft_storeys_probe_checks = 0
 	loft_storeys_probe_assert(cy.see_invisible < L.invisibility, "loft_hidden_again")
 
 	// The loft floor goes from under someone: they drop to the room below.
-	qdel(loft_at(locate(10, 12, 1)))
+	var/obj/effect/loft_ghost/gone_ghost = L.ghost
+	loft_storeys_probe_assert(L == loft_at(locate(10, 12, 1)) && gone_ghost && !QDELETED(gone_ghost), "ghost_before_the_floor_goes")
+	qdel(L)
+	loft_storeys_probe_assert(QDELETED(gone_ghost) && !L.ghost && !(locate(/obj/effect/loft_ghost) in locate(10, 12, 1)), "ghost_gone_with_its_piece")
 	ann.loft_check()
 	loft_storeys_probe_assert(!ann.loft_floor && ann.loc == locate(10, 12, 1) && !ann.invisibility, "falls_when_the_floor_goes")
 	loft_storeys_probe_assert(!ann.loft_tread && !ann.loft_label && QDELETED(tread), "cues_gone_when_the_floor_goes")
@@ -216,6 +248,23 @@ var/loft_storeys_probe_checks = 0
 	nowhere.dir = NORTH
 	var/mob/living/human/loft_storeys_probe/ed = loft_storeys_probe_actor(20, 5, "Ed")
 	loft_storeys_probe_assert(findtext(ed.loft_climb_refusal(nowhere), "nothing") && !ed.loft_climb(nowhere), "stairs_to_nowhere")
+
+	// The label fits on one line and no longer says the room below sees nothing.
+	var/obj/screen/loft_label/label = new
+	loft_storeys_probe_assert(findtext(label.maptext, "On the loft - take the stairs to go down") && !findtext(label.maptext, "can't see you") && label.maptext_height >= 32 && label.maptext_width == 352, "label_short_in_a_tall_box")
+	qdel(label)
+
+	// The demo's removal takes the pieces, and their pictures with them.
+	var/removed = loft_demo_remove(locate(10, 12, 1))
+	loft_storeys_probe_assert(removed == 16, "demo_removal_counts_pieces_not_ghosts")
+	var/left = 0
+	for (var/obj/structure/loft/piece in world)
+		if (!QDELETED(piece))
+			left++
+	for (var/obj/effect/loft_ghost/G in world)
+		if (!QDELETED(G))
+			left++
+	loft_storeys_probe_assert(!left, "demo_removal_clears_ghosts")
 
 /world/New()
 	OpenPort("none")

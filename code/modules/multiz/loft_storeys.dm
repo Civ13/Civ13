@@ -10,8 +10,10 @@
 // Who sees what, without client images or extra planes:
 //   - Everything on a loft (its floor, its walls, the people on it, what they
 //     put down) has invisibility LOFT_INVISIBILITY, above what the living see.
-//     People downstairs simply do not see the loft, so their room looks as it
-//     does today. From outside, the building's roof covers it as before.
+//     People downstairs do not see the loft itself, only a faint see-through
+//     picture of its floor, walls and rail overhead (/obj/effect/loft_ghost),
+//     so the room stays in full view and reads as having a loft above it.
+//     From outside, the building's roof covers it as before.
 //   - Someone on a loft sees invisibility up to LOFT_INVISIBILITY (update_sight
 //     in life.dm), and the loft floor is drawn over the room below
 //     (LOFT_FLOOR_LAYER is above people and furniture). Where the loft has no
@@ -55,6 +57,11 @@
 // How solid the figure is, out of 255, and the cool dim cast it takes.
 #define LOFT_TREAD_ALPHA 100
 #define LOFT_TREAD_TINT "#8c98b4"
+// The loft's own floor, walls and rail, as the room below sees them: the same
+// cast as the figure, fainter, and just under it so the figure reads over the
+// boards it stands on. Under the loft floor too, so nobody up there sees it.
+#define LOFT_GHOST_LAYER 8.7
+#define LOFT_GHOST_ALPHA 60
 // Deciseconds for the glide up or down the stairs.
 #define LOFT_STAIRS_GLIDE 4
 // Deciseconds before the stairs take the same person again.
@@ -74,6 +81,40 @@
 	not_disassemblable = TRUE
 	// A wall up on the loft: nobody up there walks through it.
 	var/blocks = FALSE
+	// The see-through picture of this piece that the room below sees.
+	var/tmp/obj/effect/loft_ghost/ghost = null
+
+/obj/structure/loft/persistence_runtime_var(key)
+	return key == "ghost" || ..()
+
+// A piece laid in play or placed on a map gets its picture at once; a restored
+// one once its saved look is back.
+/obj/structure/loft/on_runtime_spawn()
+	..()
+	loft_ghost_show()
+
+/obj/structure/loft/after_load()
+	..()
+	loft_ghost_show()
+
+/obj/structure/loft/Destroy()
+	if (ghost)
+		var/obj/effect/loft_ghost/old = ghost
+		ghost = null
+		old.piece = null
+		if (!QDELETED(old))
+			qdel(old)
+	return ..()
+
+// Call again after changing how the piece looks (icon, facing, overlays).
+/// Makes or redraws the see-through picture of this piece for the room below.
+/obj/structure/loft/proc/loft_ghost_show()
+	if (QDELETED(src) || !isturf(loc))
+		return
+	if (!ghost || QDELETED(ghost))
+		ghost = new(loc)
+		ghost.piece = src
+	ghost.redraw()
 
 /obj/structure/loft/wall
 	name = "loft wall"
@@ -97,6 +138,57 @@
 	mouse_opacity = 0
 	anchored = TRUE
 	simulated = FALSE
+
+// What the room below sees of the loft itself: one faint, see-through picture
+// per loft piece, on the piece's own tile. It wears a copy of the piece's
+// appearance (the rail on a gallery tile included), tinted and mostly
+// transparent, drawn over the room and under the figure of anyone overhead.
+// The mouse passes through it, it is never saved, and it goes with its piece.
+/obj/effect/loft_ghost
+	name = "the floor above"
+	desc = "The loft over this room."
+	icon = null
+	layer = LOFT_GHOST_LAYER
+	mouse_opacity = 0
+	// A rail carries a layer of its own: draw the piece as one picture here.
+	appearance_flags = KEEP_TOGETHER
+	anchored = TRUE
+	simulated = FALSE
+	should_save = FALSE
+	var/tmp/obj/structure/loft/piece = null
+
+/obj/effect/loft_ghost/Destroy()
+	if (piece)
+		if (piece.ghost == src)
+			piece.ghost = null
+		piece = null
+	return ..()
+
+// An appearance copy brings the piece's name, layer, invisibility and the rest
+// with it: everything that is not the picture is put back.
+/// Copies the piece's look onto this picture, faint and tinted.
+/obj/effect/loft_ghost/proc/redraw()
+	if (!piece || QDELETED(piece))
+		return
+	if (loc != piece.loc)
+		loc = piece.loc
+	appearance = piece.appearance
+	dir = piece.dir
+	name = initial(name)
+	desc = initial(desc)
+	suffix = null
+	layer = LOFT_GHOST_LAYER
+	plane = initial(plane)
+	invisibility = initial(invisibility)
+	mouse_opacity = 0
+	opacity = FALSE
+	density = FALSE
+	maptext = null
+	appearance_flags |= KEEP_TOGETHER
+	color = LOFT_TREAD_TINT
+	alpha = LOFT_GHOST_ALPHA
+	if (length(verbs))
+		verbs -= verbs
 
 // The sign, for the room below, that someone is on the loft: a see-through
 // figure of them overhead. It is a plain object the living see, on the
@@ -212,9 +304,11 @@
 	layer = 1001
 	mouse_opacity = 0
 	maptext_width = 352
-	maptext_height = 16
+	// Short enough for one line, as look_up_label's is; the box is two lines
+	// tall and the text sits at its foot, so a wrapped line would still show.
+	maptext_height = 32
 	should_save = FALSE
-	maptext = "<span style='font-family:Verdana;font-size:8pt;text-align:center;color:#f2e6c8;-dm-text-outline:1px #1b140c'>On the loft: the room below can't see you. Take the stairs to go down</span>"
+	maptext = "<span style='font-family:Verdana;font-size:8pt;text-align:center;vertical-align:bottom;color:#f2e6c8;-dm-text-outline:1px #1b140c'>On the loft - take the stairs to go down</span>"
 
 /obj/structure/loft_stairs
 	name = "loft stairs"
@@ -588,6 +682,21 @@
 
 //////// Admin demo ////////
 
+// The see-through pictures go with their pieces; a stray one goes too.
+/// Removes every loft piece within 8 tiles of origin. Returns how many pieces went.
+/proc/loft_demo_remove(turf/origin)
+	. = 0
+	if (!origin)
+		return
+	for (var/atom/movable/A in range(8, origin))
+		if (QDELETED(A))
+			continue
+		if (istype(A, /obj/effect/loft_ghost))
+			qdel(A)
+		else if (istype(A, /obj/structure/loft) || istype(A, /obj/structure/loft_stairs) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_tread))
+			qdel(A)
+			.++
+
 // Lays a demo loft north of the admin's mob: stairs on the next tile climbing
 // north, a 7 by 4 loft floor beyond them walled on three sides, its south edge
 // left open as a gallery over the room. Run it again to take it away.
@@ -600,11 +709,7 @@
 	var/turf/origin = get_turf(mob)
 	if (!origin)
 		return
-	var/removed = 0
-	for (var/atom/movable/A in range(8, origin))
-		if (istype(A, /obj/structure/loft) || istype(A, /obj/structure/loft_stairs) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_tread))
-			qdel(A)
-			removed++
+	var/removed = loft_demo_remove(origin)
 	if (removed)
 		to_chat(src, SPAN_NOTICE("Removed the demo loft ([removed] pieces)."))
 		return
@@ -622,6 +727,7 @@
 				// A rail along the open gallery edge, open at the stair head.
 				if (dy == 2 && dx)
 					F.overlays += image('icons/obj/railing.dmi', "railing0", dir = SOUTH, layer = LOFT_WALKER_LAYER + 0.1)
+					F.loft_ghost_show()
 	// The open room in front of the gallery, darkened as seen from the loft.
 	for (var/dx = -3 to 3)
 		for (var/dy = -2 to 1)
@@ -640,5 +746,7 @@
 #undef LOFT_TREAD_LAYER
 #undef LOFT_TREAD_ALPHA
 #undef LOFT_TREAD_TINT
+#undef LOFT_GHOST_LAYER
+#undef LOFT_GHOST_ALPHA
 #undef LOFT_STAIRS_GLIDE
 #undef LOFT_REPEAT_DELAY
