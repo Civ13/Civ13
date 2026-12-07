@@ -110,7 +110,9 @@
 	if (!P)
 		to_chat(user, SPAN_WARNING("Hold a blank sheet of paper to write the music on."))
 		return FALSE
-	var/title = sheet_music_clean_title(player_input(user, "What is the song called?", "Sheet music", song.name == "Untitled" ? "" : song.name, "text", null, TRUE))
+	var/title = player_input(user, "What is the song called?", "Sheet music", song.name == "Untitled" ? "" : song.name, "text", null, TRUE)
+	if (isnull(title))
+		return FALSE
 	if (QDELETED(P) || P.loc != user || !sheet_music_blank_paper(P) || !in_range(I, user))
 		return FALSE
 	var/obj/item/sheet_music/S = new(get_turf(user))
