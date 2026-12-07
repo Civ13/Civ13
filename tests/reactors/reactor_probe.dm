@@ -37,6 +37,8 @@ var/rx_runtime_error = FALSE
 		rx_checks()
 		rx_types_checks()
 		rx_lwr_checks()
+		rx_research_checks()
+		rx_compact_checks()
 	catch(var/exception/e)
 		rx_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = rx_failures, "runtime_error" = rx_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -208,3 +210,52 @@ var/rx_runtime_error = FALSE
 	rx_check(B.set_product(/obj/item/reactor_fuel_element/light_water) && B.uses_enriched() && B.feed_held() == 0, "an assembly takes enriched uranium, not yellowcake")
 	B.enriched = 3
 	rx_check(B.feed_held() == 3 && B.cake_needed() == 3, "three measures make an assembly")
+
+/proc/rx_research_checks()
+	// Research reactor: its pool carries its heat away, so it never overheats.
+	var/obj/structure/reactor_core/research/R = new(locate(5, 10, 1))
+	rx_load_type(R, 4, /obj/item/reactor_fuel_element/research)
+	R.rods = 0
+	R.power = 20
+	R.settle(5)
+	rx_check(R.core_temp == 0 && R.power == 20, "a research reactor at full power stays cool on its pool alone")
+	var/obj/item/reactor_fuel_element/research/E = new
+	rx_check(E.life == 46656000, "a research fuel element lasts eighteen months")
+	var/obj/item/irradiation_capsule/C = new(R)
+	C.forceMove(R)
+	R.settle(900)
+	rx_check(C.exposure == 18000, "a capsule takes the core's power as exposure ([C.exposure])")
+	R.settle(900)
+	rx_check(C.progress_text() == "done", "half an hour at full power finishes a capsule")
+	C.release(get_turf(R))
+	var/obj/item/isotope_heat_source/S = locate() in get_turf(R)
+	rx_check(S, "a finished capsule comes out as an isotope heat source")
+	var/obj/structure/civ_generator/isotope/G = new(locate(7, 10, 1))
+	var/before = G.rated_output()
+	G.heat_sources = 2
+	rx_check(G.rated_output() == before + 20, "each heat source adds 10 kW to a radioisotope generator")
+
+/proc/rx_compact_checks()
+	// Compact reactor: one sealed core, 150 kW of heat for a remote base.
+	var/obj/structure/reactor_core/compact/K = new(locate(15, 5, 1))
+	rx_load_type(K, 1, /obj/item/reactor_fuel_element/sealed_core)
+	K.rods = 0
+	rx_check(K.target_power() == 150 * compact_reactor_factor(), "a loaded compact reactor aims at its rating ([K.target_power()])")
+	var/obj/item/reactor_fuel_element/sealed_core/SC = new
+	rx_check(SC.life == 31104000, "a sealed core lasts twelve months of full power")
+
+	// Naval reactor plant: an engine with its heat inside.
+	var/obj/structure/engine/external/steam/nuclear/N = new(locate(15, 8, 1))
+	rx_check(N.external_heat_power(FALSE) == 0, "with no core the plant gives no power")
+	N.core_loaded = TRUE
+	N.core_left = 100
+	rx_check(N.external_heat_power(FALSE) == N.defaultmaxpower && N.defaultmaxpower >= 150, "a loaded plant gives its full rating ([N.defaultmaxpower])")
+	rx_check(!N.uses_boiler_steam(), "the plant needs no boiler")
+	N.currentpower = N.defaultmaxpower / 2
+	N.external_heat_power(TRUE)
+	rx_check(N.core_left == 99.5, "at half power the core burns half a second a second ([N.core_left])")
+	N.currentpower = 0
+	N.external_heat_power(TRUE)
+	rx_check(N.core_left == 99.4, "idling burns a tenth ([N.core_left])")
+	var/list/piece = ship_draught_pieces()["EN"]
+	rx_check(piece && piece["path"] == /obj/structure/engine/external/steam/nuclear && piece["drive"] == "engine", "ship designs can carry a naval reactor plant")

@@ -20,7 +20,7 @@
 /proc/radiation_shielded(atom/movable/A)
 	var/atom/container = A ? A.loc : null
 	while (container && !isturf(container))
-		if (istype(container, /obj/structure/closet/crate/lead) || istype(container, /obj/structure/spent_fuel_pool) || istype(container, /obj/structure/reactor_core))
+		if (istype(container, /obj/structure/closet/crate/lead) || istype(container, /obj/structure/spent_fuel_pool) || istype(container, /obj/structure/reactor_core) || istype(container, /obj/structure/engine/external/steam/nuclear))
 			return TRUE
 		container = container.loc
 	return FALSE
@@ -212,7 +212,9 @@
 		/obj/item/reactor_fuel_element/natural_slug = list(FAB_CAKE_PER_SLUG, list(/obj/item/stack/material/aluminium, /obj/item/stack/material/steel), "aluminium or steel", "natural uranium slug"),
 		/obj/item/reactor_fuel_element/magnox = list(3, list(/obj/item/stack/material/aluminium), "aluminium", "magnox fuel element"),
 		/obj/item/reactor_fuel_element/candu = list(4, list(/obj/item/stack/material/steel), "steel", "heavy water reactor fuel bundle"),
-		/obj/item/reactor_fuel_element/light_water = list(3, list(/obj/item/stack/material/steel), "steel", "light water reactor fuel assembly", TRUE))
+		/obj/item/reactor_fuel_element/light_water = list(3, list(/obj/item/stack/material/steel), "steel", "light water reactor fuel assembly", TRUE),
+		/obj/item/reactor_fuel_element/research = list(1, list(/obj/item/stack/material/steel), "steel", "research reactor fuel element", TRUE),
+		/obj/item/reactor_fuel_element/sealed_core = list(8, list(/obj/item/stack/material/steel), "steel", "sealed reactor core", TRUE))
 
 /// Returns TRUE when the current product is made from enriched uranium.
 /obj/structure/fuel_fabrication_bench/proc/uses_enriched()

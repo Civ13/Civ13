@@ -418,6 +418,8 @@ var/global/list/node_grid_col_cache = null
 	// Power-station reactors on natural uranium (1956, 1962).
 	register_research_node(new /datum/research_node("gas_cooled_reactors", "Gas-Cooled Reactors", "Industrial", 450, 5, RESEARCH_MODE_ANALYSIS, list("atomic_piles"), 6))
 	register_research_node(new /datum/research_node("heavy_water_reactors", "Heavy Water Reactors", "Industrial", 480, 5, RESEARCH_MODE_ANALYSIS, list("atomic_piles"), 6))
+	register_research_node(new /datum/research_node("research_reactors", "Research Reactors", "Industrial", 420, 6, RESEARCH_MODE_ANALYSIS, list("nuclear_power"), 7))
+	register_research_node(new /datum/research_node("compact_reactors", "Compact Reactors", "Industrial", 520, 6, RESEARCH_MODE_ANALYSIS, list("nuclear_power"), 7))
 	// --- Industrial: Vehicles ---
 	register_research_node(new /datum/research_node("carts", "Carts", "Industrial", 95, 0, RESEARCH_MODE_ANALYSIS, null, 1))
 	register_research_node(new /datum/research_node("wagons_ships", "Wagons & Ships", "Industrial", 165, 2, RESEARCH_MODE_ANALYSIS, list("carts"), 3))
@@ -3100,6 +3102,12 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/conversion_plant" = "nuclear_power",
 		"/obj/structure/centrifuge_cascade" = "nuclear_power",
 		"/obj/item/reactor_fuel_element/light_water" = "nuclear_power",
+		"/obj/structure/reactor_core/research" = "research_reactors",
+		"/obj/structure/reactor_core/compact" = "compact_reactors",
+		"/obj/structure/engine/external/steam/nuclear" = "compact_reactors",
+		"/obj/item/reactor_fuel_element/sealed_core" = "compact_reactors",
+		"/obj/item/irradiation_capsule" = "research_reactors",
+		"/obj/item/reactor_fuel_element/research" = "research_reactors",
 		"/obj/structure/workshop_machine/mover/steam_engine/beam" = "blast_furnaces",
 		// --- steel_blades (5) ---
 		"/obj/item/wrist_loop/sword_knot" = "steel_blades",

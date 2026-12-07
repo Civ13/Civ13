@@ -133,6 +133,7 @@
 		for (var/obj/item/reactor_fuel_element/F in contents)
 			if (F.fuel_left > 0)
 				F.burn(seconds * power / rated_heat)
+	irradiate(seconds)
 	decay_heat = max(decay_heat * (REACTOR_DECAY_FADE ** seconds), power * REACTOR_DECAY_SHARE)
 	if (decay_heat < 0.05)
 		decay_heat = 0
@@ -150,6 +151,10 @@
 		scram("high core temperature")
 	if (core_temp >= REACTOR_MELT_TEMP)
 		meltdown()
+
+/// Hook: puts seconds of the core's neutrons to work. Research reactors irradiate capsules.
+/obj/structure/reactor_core/proc/irradiate(seconds)
+	return
 
 /obj/structure/reactor_core/process()
 	var/seconds = min(REACTOR_MAX_STEP, (world.time - last_settle) / 10)
