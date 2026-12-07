@@ -68,6 +68,8 @@
 #define LOFT_GHOST_ALPHA 60
 // How far from the loft's open edge, in tiles, someone up there can be seen from the room.
 #define LOFT_SIGHT_EDGE 1
+// How far, in tiles, viewers are looked for around a figure: half the widest screen and a tile.
+#define LOFT_SIGHT_RANGE 12
 // Deciseconds for the glide up or down the stairs.
 #define LOFT_STAIRS_GLIDE 4
 // Deciseconds before the stairs take the same person again.
@@ -115,6 +117,18 @@
 	loft_ghost_show()
 
 /obj/structure/loft/Destroy()
+	// The last floor on this tile going: loose things up here fall to the room below.
+	var/turf/T = loc
+	if (isturf(T))
+		var/others = FALSE
+		for (var/obj/structure/loft/other in T)
+			if (other != src && !QDELETED(other))
+				others = TRUE
+				break
+		if (!others)
+			for (var/obj/item/I in T)
+				if (I.loft_item)
+					I.loft_item_lift()
 	if (ghost)
 		var/obj/effect/loft_ghost/old = ghost
 		ghost = null
@@ -313,8 +327,14 @@
 	if (!dest)
 		return
 	refresh()
+	var/was_at_edge = at_edge
 	loc = dest
-	sight_update()
+	// Coming out to the edge with a glide: keep it hidden until it gets there.
+	if (time && (dx || dy) && !was_at_edge && loft_near_open_edge(dest))
+		at_edge = TRUE
+		addtimer(CALLBACK(src, PROC_REF(sight_update)), time)
+	else
+		sight_update()
 	var/target = figure_alpha()
 	if (!time || (!dx && !dy))
 		pixel_x = base_x
@@ -342,7 +362,7 @@
 		return FALSE
 	return at_edge
 
-/// Returns TRUE if turf T is within LOFT_SIGHT_EDGE tiles of the loft's open edge.
+/// Returns TRUE if an open, loft-free, non-dense tile is within LOFT_SIGHT_EDGE tiles of T (for a loft tile T: near its open edge).
 /proc/loft_near_open_edge(turf/T)
 	if (!T)
 		return FALSE
@@ -357,12 +377,12 @@
 		sight_unhide_all()
 		return
 	at_edge = loft_near_open_edge(loc)
-	for (var/mob/living/V in range(world.view + 1, loc))
+	for (var/mob/living/V in range(LOFT_SIGHT_RANGE, loc))
 		if (V.client)
 			sight_for(V)
-	// Clients that went away or out of range get the figure back.
+	// Clients that went away or out of their own view get the figure back.
 	for (var/client/C in hidden_from)
-		if (!C.mob || get_dist(C.mob, src) > world.view + 1)
+		if (!C.mob || !loft_in_client_view(C, src))
 			sight_unhide(C)
 
 /// Hides or shows this figure for viewer V.
@@ -399,12 +419,21 @@
 // Figures of people up on lofts, so the room's walkers can be checked as they move.
 var/global/list/loft_treads = null
 
+/// Returns TRUE if A is within the screen of client C (its own view size, widescreen included).
+/proc/loft_in_client_view(client/C, atom/A)
+	var/turf/from = get_turf(C.eye || C.mob)
+	var/turf/at = get_turf(A)
+	if (!from || !at || from.z != at.z)
+		return FALSE
+	var/list/size = getviewsize(C.view)
+	return abs(at.x - from.x) <= round(size[1] / 2) + 1 && abs(at.y - from.y) <= round(size[2] / 2) + 1
+
 /// Re-checks which loft figures viewer V can see after V moved to T.
 /proc/loft_sight_moved(mob/living/V, turf/T)
 	if (!loft_treads || !V.client || !T)
 		return
 	for (var/obj/effect/loft_tread/tread in loft_treads)
-		if (tread.z == T.z && get_dist(tread, T) <= world.view + 1)
+		if (tread.z == T.z && loft_in_client_view(V.client, tread))
 			tread.sight_for(V)
 
 // Shown to the person on the loft for as long as they are up there.
@@ -725,7 +754,16 @@ var/global/list/loft_treads = null
 	. = movement_delay()
 	switch (m_intent)
 		if ("run")
-			. += get_run_delay()
+			// Running up here costs stamina as on the ground; spent, it is a walk.
+			if (getStat("stamina") <= 0)
+				to_chat(src, SPAN_WARNING("You're too tired to keep running."))
+				m_intent = "walk"
+				if (HUDneed.Find("m_intent"))
+					var/obj/screen/intent/I = HUDneed["m_intent"]
+					I.update_icon()
+				. += get_walk_delay()
+			else
+				. += get_run_delay() / pay_running_effort(1)
 		if ("walk")
 			. += get_walk_delay()
 		if ("stealth")
@@ -736,6 +774,14 @@ var/global/list/loft_treads = null
 /mob/living/human/proc/loft_step(direct)
 	// Stunned or held down: no steps, here as on the ground.
 	if (!canmove)
+		return FALSE
+	// A firm grip on your hand keeps you beside whoever holds it (grab_hand_hold.dm).
+	var/turf/want = get_step(get_turf(src), direct)
+	var/mob/firm_holder = want ? hand_hold_leash_blocks(want) : null
+	if (firm_holder)
+		if (world.time >= next_cannotmove_message)
+			to_chat(src, SPAN_WARNING("[firm_holder] has a firm grip on your hand! Resist to pull free."))
+			next_cannotmove_message = world.time + 10
 		return FALSE
 	var/turf/here = get_turf(src)
 	var/turf/dest = get_step(here, direct)
@@ -935,6 +981,7 @@ var/global/list/loft_treads = null
 
 #undef LOFT_INVISIBILITY
 #undef LOFT_SIGHT_EDGE
+#undef LOFT_SIGHT_RANGE
 #undef LOFT_FLOOR_LAYER
 #undef LOFT_WALL_LAYER
 #undef LOFT_ITEM_LAYER
