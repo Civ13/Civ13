@@ -50,6 +50,10 @@ base tile.
   crew_gunner_0 .. 2     1 crewed and fit (green), 2 crewman down (red)
   crew_loader_0 .. 2
   crew_commander_0 .. 2
+  mfd                  button: open a crew display window (code/modules/mfd/): a
+                       small screen showing the hull from above with its gun,
+                       and soft keys under it; the train cab's display key
+                       with a tank on the glass
 
   python3 tests/sprites/create_tank_crew_hud.py                  write the sheet
   python3 tests/sprites/create_tank_crew_hud.py --check          verify the committed sheet
@@ -504,6 +508,44 @@ def crew_lamp(seat, state):
     return im
 
 
+# --------------------------------------------------------------- crew display
+
+def display(tile):
+    """A crew display: the train cab's dark glass in a steel bezel, with the
+    hull from above on it, nose up, its gun over the nose, and a row of soft
+    keys under the glass."""
+    im = tile.copy()
+    px = im.load()
+    # the bezel, lit from the top left like the dials
+    rect(px, 6, 7, 25, 24, STEEL)
+    rect(px, 6, 7, 25, 7, STEEL_LIT)
+    rect(px, 6, 7, 6, 24, STEEL_LIT)
+    rect(px, 25, 8, 25, 24, STEEL_DARK)
+    rect(px, 6, 24, 25, 24, STEEL_DARK)
+    # the glass
+    rect(px, 8, 9, 23, 19, train.SCREEN)
+    rect(px, 8, 9, 23, 9, train.SCREEN_LIT)
+    # the tracks, the hull between them and its nose
+    for x in (11, 19):
+        for y in range(12, 19):
+            put(px, x, y, train.TRACE_DIM if y % 2 else train.SCREEN_LIT)
+    rect(px, 13, 12, 17, 18, train.TRACE_DIM)
+    rect(px, 14, 13, 16, 17, train.SCREEN)
+    rect(px, 14, 12, 16, 12, train.TRACE)
+    # the turret and the gun over the nose
+    rect(px, 14, 14, 16, 16, train.TRACE)
+    rect(px, 15, 10, 15, 15, train.TRACE_HOT)
+    # a lamp beside the hull
+    rect(px, 21, 11, 22, 12, GREEN)
+    put(px, 21, 11, GREEN_HOT)
+    # soft keys, the first one lit
+    for i, x in enumerate((8, 12, 16, 20)):
+        rect(px, x, 21, x + 2, 22, train.TRACE if i == 0 else STEEL_DARK)
+        if i:
+            rect(px, x, 21, x + 2, 21, STEEL_LIT)
+    return im
+
+
 def build():
     sheet = {name: images[0] for name, _, images in read_dmi(SOURCE)}
     tile = blank_tile(sheet)
@@ -538,6 +580,7 @@ def build():
     for seat, _, _ in SEATS:
         for state in range(3):
             out.append(('%s_%d' % ('crew_' + seat, state), crew_lamp(seat, state)))
+    out.append(('mfd', display(tile)))
     return out
 
 

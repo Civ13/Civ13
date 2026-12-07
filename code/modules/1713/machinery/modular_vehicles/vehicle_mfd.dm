@@ -151,7 +151,7 @@
 		"fuel_left" = round(fuel_left(), 0.1),
 		"fuel_max" = fuel_capacity_units(),
 		"range" = drive_range_tiles(),
-		"kind" = "[vehicle_type]")
+		"type" = "[vehicle_type]")
 	var/interval = (moving && currentspeed > 0) ? gear_interval(currentspeed) : 0
 	R["kmh"] = interval > 0 ? round(36 / interval, 0.1) : 0
 	var/top_interval = gear_interval(top_gear())
@@ -173,7 +173,7 @@
 	var/list/sides = tank_hud_hull()
 	for (var/side in sides)
 		if (sides[side] >= 3)
-			. += list(list("[uppertext(side)] BREACHED", "#ff6060"))
+			. += list(list("[side == "back" ? "REAR" : uppertext(side)] BREACHED", "#ff6060"))
 	var/list/gear = tank_hud_running_gear()
 	if (gear["left"] || gear["right"])
 		. += list(list("[gear["left"] && gear["right"] ? "RUNNING GEAR" : (gear["left"] ? "LEFT" : "RIGHT")] OUT", "#ff6060"))
