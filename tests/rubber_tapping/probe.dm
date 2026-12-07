@@ -28,6 +28,7 @@
 var/rubber_failures = 0
 var/rubber_runtime_error = FALSE
 var/rubber_wait_ok = TRUE
+var/obj/item/weapon/reagent_containers/rubber_close_during_wait = null
 /proc/rubber_check(condition, label)
 	if (!condition)
 		rubber_failures++
@@ -38,6 +39,8 @@ var/rubber_wait_ok = TRUE
 /obj/structure/wild/jungle/rubber_tap_wait(mob/living/human/H)
 	return rubber_wait_ok
 /obj/item/stack/ore/sulphur/rubber_cure_wait(mob/living/human/H)
+	if (rubber_close_during_wait)
+		rubber_close_during_wait.flags &= ~OPENCONTAINER
 	return rubber_wait_ok
 
 /proc/rubber_sheets(mob/living/human/H)
@@ -115,6 +118,23 @@ var/rubber_wait_ok = TRUE
 	persistence_save_in_progress = FALSE
 	rubber_check(S.amount == 2 && B.reagents.get_reagent_amount("latex") == 10 && rubber_sheets(H) == sheets_before, "no curing finishes during a world save")
 	rubber_check(get_material_by_name("rubber") && R && R.material && R.material.name == "rubber", "rubber is a material")
+	// Closed stock, and stock capped while working, stay unaltered.
+	var/obj/item/weapon/reagent_containers/glass/bucket/sealed = new(H)
+	sealed.reagents.add_reagent("latex", 10)
+	sealed.flags &= ~OPENCONTAINER
+	var/obj/item/stack/ore/sulphur/curing_sulphur = new(locate(8, 5, 1))
+	curing_sulphur.amount = 3
+	sheets_before = rubber_sheets(H)
+	curing_sulphur.attackby(sealed, H)
+	rubber_check(curing_sulphur.amount == 3 && sealed.reagents.get_reagent_amount("latex") == 10 && rubber_sheets(H) == sheets_before, "a closed container cannot supply latex to a curing job")
+	sealed.flags |= OPENCONTAINER
+	sealed.reagents.add_reagent("latex", 10 - sealed.reagents.get_reagent_amount("latex"))
+	curing_sulphur.amount = 3
+	sheets_before = rubber_sheets(H)
+	rubber_close_during_wait = sealed
+	curing_sulphur.attackby(sealed, H)
+	rubber_close_during_wait = null
+	rubber_check(!sealed.is_open_container() && curing_sulphur.amount == 3 && sealed.reagents.get_reagent_amount("latex") == 10 && rubber_sheets(H) == sheets_before, "closing latex during the wait cancels curing without consuming materials")
 	// Uses.
 	var/obj/item/stack/material/copper/C = new(T)
 	C.amount = 2
