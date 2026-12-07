@@ -18,6 +18,9 @@
 	// Re-lacing worn lamellar is in armour_parts.dm.
 	if (try_relace(I, user))
 		return
+	// New lames or rings by hand, also in armour_parts.dm.
+	if (try_refit_parts(I, user))
+		return
 	if (istype(I, /obj/item/clothing/accessory))
 
 		if (!valid_accessory_slots || !valid_accessory_slots.len)
