@@ -456,12 +456,18 @@ var/global/list/wild_bee_nests = list()
 
 /// Melts the crushed comb over a flame source held by user, turning it into a cake of beeswax.
 /obj/item/weapon/crushed_comb/proc/render(mob/user, atom/source)
-	to_chat(user, SPAN_NOTICE("You hold \the [src] over \the [source] and let the wax melt and run together..."))
-	if (!do_after(user, 40, source) || QDELETED(src) || !isflamesource(source))
+	var/atom/comb_location = loc
+	if (QDELETED(user) || QDELETED(src) || !comb_location || !isflamesource(source))
 		return
-	var/obj/item/weapon/beeswax/B = new(get_turf(user))
-	user.drop_from_inventory(src)
+	if (comb_location != user && (!isturf(comb_location) || !Adjacent(user)))
+		return
+	to_chat(user, SPAN_NOTICE("You hold \the [src] over \the [source] and let the wax melt and run together..."))
+	if (!do_after(user, 40, source) || QDELETED(src) || QDELETED(user) || loc != comb_location || !isflamesource(source))
+		return
+	if (loc == user && ((user.get_active_hand() != src && user.get_inactive_hand() != src) || !user.unEquip(src) || loc == user))
+		return
 	qdel(src)
+	var/obj/item/weapon/beeswax/B = new(get_turf(user))
 	user.put_in_hands(B)
 	to_chat(user, SPAN_NOTICE("The wax cools into a golden cake of beeswax."))
 

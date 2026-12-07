@@ -13,3 +13,8 @@ set into an empty window frame; by day it glows into the room in its colours
 ```
 python3 tests/ecology_spawning/run_linux.py . tests/stained_glass/probe.dm 300
 ```
+
+The native probe also installs a casement while plain and stained glazing are
+underway. The glazier keeps the held glass or design, then can finish after the
+casement comes out. A stained design that cannot leave the hand keeps its frame
+and remains held.

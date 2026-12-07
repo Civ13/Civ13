@@ -125,14 +125,21 @@ var/global/list/stained_glass_windows // lazy; laid stained windows, for the tim
 		to_chat(user, SPAN_WARNING("The frame already holds a casement. Take it down first."))
 		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts leading a stained glass window into the frame."), SPAN_NOTICE("You start setting [C.painting_name_text()] into the frame."))
-	if (!do_after(user, STAINED_FIT_TIME, F) || QDELETED(C) || QDELETED(F) || C.loc != user || (locate(/obj/structure/window) in get_turf(F)))
+	if (!do_after(user, STAINED_FIT_TIME, F) || QDELETED(C) || QDELETED(F) || QDELETED(user) || C.loc != user)
 		return TRUE
 	var/turf/T = get_turf(F)
+	if ((locate(/obj/structure/window) in T) || (locate(/obj/structure/simple_door/key_door/anyone/casement) in T))
+		to_chat(user, SPAN_WARNING("The frame is no longer empty. You keep the design."))
+		return TRUE
+	var/mob/living/glazier = user
+	if (!istype(glazier) || !glazier.canUnEquip(C))
+		return TRUE
 	var/obj/structure/window/classic/stained/W = new(T)
+	if (!glazier.transfer_held_item_to(C, W))
+		qdel(W)
+		return TRUE
 	W.frame_type = F.type
 	W.dir = F.dir
-	user.drop_from_inventory(C, W)
-	C.forceMove(W)
 	W.update_icon()
 	W.daylight_glow()
 	qdel(F)
