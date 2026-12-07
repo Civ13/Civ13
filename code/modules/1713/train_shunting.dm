@@ -98,5 +98,14 @@
 		return TRUE
 	return FALSE
 
+// For the cab displays (train_mfd.dm), which read these limits from another file.
+/// Returns the speed in tiles a second up to which a train buffers up to standing cars unmarked.
+/proc/train_buffer_speed()
+	return TRAIN_BUFFER_SPEED
+
+/// Returns the speed in tiles a second up to which automatic couplers lock instead of knocking the cars away.
+/proc/train_auto_couple_speed()
+	return TRAIN_AUTO_COUPLE_SPEED
+
 #undef TRAIN_BUFFER_SPEED
 #undef TRAIN_AUTO_COUPLE_SPEED

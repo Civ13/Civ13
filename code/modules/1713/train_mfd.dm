@@ -12,6 +12,11 @@
 //   themselves: bends, switches and how they lie, signals and how they stand,
 //   station boards, standing trains, the end of the track and a linked
 //   border, with where the train would stop if the brake went on now.
+// - STOP: the last few tiles, as the docking view does it for pods: up to
+//   standing cars to buffer up or couple, to a station board, or to the end
+//   of the line. Distance, closing speed, where the brake would stop the
+//   train and a lamp for each thing the stop asks for, the fault of the first
+//   dark one written under them, with the driving controls beside.
 //
 // Units worked in multiple read the engine that sets the pace, as the panel
 // does. Nothing here changes how a train runs, and nothing is saved.
@@ -20,9 +25,10 @@
 #define TRAIN_MFD_RANGES list(20, 40, 80) // tiles the LINE page may look ahead
 #define TRAIN_MFD_STUB 6                   // tiles of the leg a switch does not take
 #define TRAIN_MFD_ASIDE 2                  // tiles from the rails a lineside post may stand
+#define TRAIN_MFD_STOP_SIGHT 40            // tiles the STOP page looks ahead for something to stop at
 
 /obj/structure/trains/locomotive/mfd_pages(mob/user)
-	return list("DRIVE", "LINE")
+	return list("DRIVE", "LINE", "STOP")
 
 /obj/structure/trains/locomotive/mfd_usable(mob/user)
 	var/mob/living/human/H = user
@@ -39,6 +45,11 @@
 		if ("LINE")
 			var/range = view ? view.setting("LINE_range", 40) : 40
 			return E.mfd_line(range)
+		if ("STOP")
+			var/list/R = E.mfd_stop(view ? view.setting("STOP_target") : null)
+			R["controls"] = E.station_controls(cab_station(user))
+			R["stand"] = cab_station(user)
+			return R
 	return list()
 
 /obj/structure/trains/locomotive/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
@@ -47,7 +58,7 @@
 		return "You cannot work the controls like this."
 	switch (order)
 		if ("control")
-			if (page != "DRIVE")
+			if (page != "DRIVE" && page != "STOP")
 				return null
 			var/obj/structure/trains/locomotive/E = linked_driver()
 			var/choice = E.cab_control_named(value)
@@ -60,6 +71,11 @@
 			if (page != "LINE" || !(tiles in TRAIN_MFD_RANGES))
 				return null
 			view.set_setting("LINE_range", tiles)
+			return null
+		if ("target")
+			if (page != "STOP" || !istext(value) || length(value) > 40)
+				return null
+			view.set_setting("STOP_target", value)
 			return null
 	return "The display makes nothing of that."
 
@@ -230,7 +246,7 @@
 			var/turf/T = tiles[i]
 			if (!S.speaks_to(facings[i]) || get_dist(S, T) > TRAIN_MFD_ASIDE || S.ahead_of(T, facings[i]) != 0)
 				continue
-			var/list/P = list("at" = i - 1, "x" = S.x - origin.x, "y" = S.y - origin.y)
+			var/list/P = list("at" = i - 1, "x" = S.x - origin.x, "y" = S.y - origin.y, "ref" = "\ref[S]")
 			if (is_signal)
 				var/obj/structure/train_lineside/signal/G = S
 				P["kind"] = "signal"
@@ -252,6 +268,138 @@
 				return i - 1
 	return null
 
+/////////////////////////////////////////////////////////////////////////////
+// STOP
+
+// What the train may stop at on the line ahead, nearest first: standing cars
+// of another train (id "cars"), each named station board ("station:<ref>",
+// which stays the same as the train runs up to it) and
+// the end of the track ("end"). "at" is tiles to run until the leading car
+// stands there: against the cars' buffers, abreast of the board, on the last
+// rail.
+/// Returns the places this train could stop at on the line ahead, nearest first.
+/obj/structure/trains/locomotive/proc/mfd_stop_targets(list/L)
+	var/list/targets = list()
+	if (!isnull(L["block"]))
+		targets[++targets.len] = list("id" = "cars", "kind" = "cars", "name" = "Standing cars", "at" = max(0, L["block"] - 1))
+	for (var/list/P in L["posts"])
+		if (P["kind"] == "station")
+			targets[++targets.len] = list("id" = "station:[P["ref"]]", "kind" = "station", "name" = P["name"], "at" = P["at"])
+	var/list/end = L["end"]
+	if (end && !end["edge"])
+		targets[++targets.len] = list("id" = "end", "kind" = "end", "name" = "End of the track", "at" = end["at"])
+	// Nearest first; past the standing cars the train cannot run.
+	var/list/sorted = list()
+	for (var/list/T in targets)
+		if (!isnull(L["block"]) && T["kind"] != "cars" && T["at"] > L["block"] - 1)
+			continue
+		var/i = 1
+		while (i <= sorted.len)
+			var/list/S = sorted[i]
+			if (S["at"] > T["at"])
+				break
+			i++
+		sorted.Insert(i, null)
+		sorted[i] = T
+	return sorted
+
+// The STOP page: the chosen place to stop (target_id, or the nearest), how
+// far, how fast the gap closes, where the brake would stop the train, and a
+// lamp for each thing the stop asks for. "lamps" is a list of [name, lit];
+// "fault" is what the first dark lamp means.
+/// Returns the STOP page reading toward the stop target_id, or the nearest one.
+/obj/structure/trains/locomotive/proc/mfd_stop(target_id = null)
+	var/speed = driving ? rail_speed : 0
+	var/list/R = list("speed" = round(speed * 36), "tps" = round(speed, 0.01), "reverser" = reverser, "braking" = !!braking, "throttle" = throttle, "notches" = train_full_notch(), "sanding" = sanding > 0)
+	R["buffer_tps"] = train_buffer_speed()
+	R["couple_tps"] = train_auto_couple_speed()
+	if (derailed)
+		R["derailed"] = TRUE
+		return R
+	var/list/L = mfd_line(TRAIN_MFD_STOP_SIGHT)
+	var/list/targets = mfd_stop_targets(L)
+	R["targets"] = targets
+	var/stop = mfd_stop_tiles()
+	R["stop"] = stop
+	var/list/T = null
+	for (var/list/X in targets)
+		if (X["id"] == target_id)
+			T = X
+			break
+	if (!T && targets.len)
+		T = targets[1]
+	if (!T)
+		R["fault"] = "Nothing to stop at within [TRAIN_MFD_STOP_SIGHT] tiles."
+		return R
+	R["target"] = T["id"]
+	var/at = T["at"]
+	R["tiles"] = at
+	R["closing"] = round(speed, 0.01)
+	R["eta"] = speed > 0 ? round(at / speed, 0.1) : null
+	var/standing = speed <= 0
+	var/holds = standing || (!isnull(stop) && stop <= at)
+	var/list/lamps = list()
+	var/list/faults = list()
+	switch (T["kind"])
+		if ("cars")
+			// Automatic couplers that meet lock up to a brisker pace than
+			// plain buffers take unmarked; hand couplings are done up after.
+			var/list/C = cab_lead()
+			var/obj/structure/trains/lead = C[1]
+			var/obj/structure/trains/other = mfd_first_car(C[2])
+			var/auto = other && lead.auto_couplers_meet(other)
+			R["coupler"] = auto ? "auto" : "hand"
+			R["their_handbrakes"] = other ? other.train_handbrakes() : 0
+			var/limit = auto ? train_auto_couple_speed() : train_buffer_speed()
+			lamps += list(list("SLOW", speed <= limit))
+			faults += auto ? "Too fast for the couplers to lock: under [limit] tiles a second, or the cars are knocked away." : "Too fast to buffer up: under [limit] tile a second, or the cars are struck."
+			lamps += list(list("HOLDS", holds))
+			faults += "The brake will not stop her short of the cars."
+		if ("station")
+			lamps += list(list("HOLDS", holds))
+			faults += "The brake will not stop her by the board."
+			lamps += list(list("AT BOARD", at == 0))
+			faults += "[at] tile\s short of the board."
+			lamps += list(list("STOPPED", standing))
+			faults += "Still rolling."
+		if ("end")
+			var/slow = speed <= train_buffer_speed()
+			lamps += list(list("SLOW", slow))
+			faults += "Too fast for the end of the line."
+			lamps += list(list("HOLDS", holds))
+			faults += "The brake will not stop her before the track ends."
+	R["lamps"] = lamps
+	for (var/i in 1 to lamps.len)
+		var/list/lamp = lamps[i]
+		if (!lamp[2])
+			R["fault"] = faults[i]
+			break
+	// Set while braking too: the window tells "brake now" from "braking, and
+	// she stops at the mark" by braking and stop.
+	if (!standing && (isnull(stop) || stop >= at - 1))
+		R["brake_now"] = TRUE
+	return R
+
+// The first car of another train on the line ahead of the leading car.
+/// Returns the first car of another train on the track ahead along heading, or null.
+/obj/structure/trains/locomotive/proc/mfd_first_car(heading)
+	var/list/C = cab_lead()
+	var/obj/structure/trains/lead = C[1]
+	var/list/own = train_consist_list(lead.train_head())
+	var/turf/T = get_turf(lead)
+	var/facing = heading
+	for (var/i in 1 to TRAIN_MFD_STOP_SIGHT)
+		var/list/route = train_rail_target_from(T, facing)
+		if (!route)
+			return null
+		T = route[1]
+		facing = route[2]
+		for (var/obj/structure/trains/TR in T)
+			if (!(TR in own))
+				return TR
+	return null
+
 #undef TRAIN_MFD_RANGES
 #undef TRAIN_MFD_STUB
 #undef TRAIN_MFD_ASIDE
+#undef TRAIN_MFD_STOP_SIGHT
