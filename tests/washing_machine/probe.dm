@@ -16,6 +16,10 @@
 /obj/map_metadata/wm_probe/New()
 	return
 
+/mob/living/human/wm_probe/New()
+	icon_update = FALSE
+	return
+
 var/wm_failures = 0
 var/wm_runtime_error = FALSE
 /proc/wm_check(condition, label)
@@ -34,7 +38,9 @@ var/wm_runtime_error = FALSE
 		GLOB.destroyed_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/wm_probe
+		populate_material_list()
 		wm_checks()
+		wm_load_checks()
 	catch(var/exception/e)
 		wm_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = wm_failures, "runtime_error" = wm_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -70,3 +76,22 @@ var/wm_runtime_error = FALSE
 	W.complete_wash()
 	wm_check(removed.fleas, "clothing removed before the cycle ends keeps its fleas")
 	wm_check(!(removed in W.washing) && !(destroyed in W.washing), "removed and destroyed items leave the wash list")
+
+/proc/wm_load_checks()
+	var/turf/T = locate(2, 2, 1)
+	var/mob/living/human/wm_probe/H = new(locate(2, 1, 1))
+	var/obj/machinery/washing_machine/W = new(T)
+	W.attack_hand(H)
+	var/obj/item/weapon/bedsheet/S = new(H)
+	H.hand = TRUE
+	H.l_hand = S
+	S.nodrop = TRUE
+	W.attackby(S, H)
+	wm_check(H.l_hand == S && S.loc == H && !W.washing.len && W.state == 1 && W.icon_state == "washing_machine_1", "washing machine refuses a sheet that cannot be dropped")
+	// Use a fresh sheet to exercise normal loading independently of the refusal.
+	W = new(T)
+	W.attack_hand(H)
+	var/obj/item/clothing/C = new /obj/item/clothing/under(H)
+	H.l_hand = C
+	W.attackby(C, H)
+	wm_check(!H.l_hand && C.loc == W && W.washing.len == 1 && (C in W.washing) && W.state == 3, "a normal garment goes into the washer and leaves the active hand")

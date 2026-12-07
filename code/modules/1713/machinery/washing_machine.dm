@@ -148,8 +148,10 @@
 	else if(istype(W, /obj/item/clothing) || istype(W, /obj/item/weapon/bedsheet))
 		if(washing.len < 5)
 			if(state in list(1, 3))
-				user.drop_item()
-				W.loc = src
+				var/mob/living/loader = user
+				if (!istype(loader) || !loader.transfer_held_item_to(W, src))
+					to_chat(user, SPAN_WARNING("You can't put \the [W] in \the [src] unless you can let go of it."))
+					return
 				washing += W
 				state = 3
 			else
