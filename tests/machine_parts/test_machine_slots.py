@@ -158,7 +158,10 @@ class MachineSlots(unittest.TestCase):
             self.assertIn('%s/examine(mob/user, distance)\n\t..(user, distance)\n\tmachine_examine_parts(src, user)' % machine, SOURCE)
             self.assertRegex(SOURCE, re.escape(machine) + r'/attackby\([^\n]*\n\tif \(istype\(W, /obj/item/machine_part\) && machine_install_part\(src, W, H\)\)\n\t\treturn\n\t\.\.\(')
             self.assertRegex(SOURCE, re.escape(machine) + r'/produce\([^\n]*\n\tif \(machine_work_refusal\(src, H\)\)\n\t\treturn\n\t\.\.\(W, H, P\)')
-            self.assertIn('%s/finish_work()\n\tif (current_work)\n\t\tmachine_wear(src)\n\t..()' % machine, SOURCE)
+            if machine != '/obj/structure/loom':
+                self.assertIn('%s/finish_work()\n\tif (current_work)\n\t\tmachine_wear(src)\n\t..()' % machine, SOURCE)
+        loom_finish = proc('/obj/structure/loom/finish_work(')
+        self.assertRegex(loom_finish, r'machine_wear\(src\)\n\t\.\.\(\)')
         self.assertEqual(PRODUCTION.count('work_time_amount = machine_work_time(src, work_time_amount)'), 2)
         self.assertEqual(PRODUCTION.count(') * machine_performance(src)'), 1)
         self.assertLess(DME.index('modules\\1713\\production.dm'), DME.index('modules\\materials\\machine_slots.dm'))

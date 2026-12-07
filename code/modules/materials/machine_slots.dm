@@ -719,6 +719,16 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 
 /obj/structure/loom/finish_work()
 	if (current_work)
+		// The preview was sized before the wait. Don't use it if the input changed.
+		if (QDELETED(current_user) || QDELETED(current_material) || current_material.loc != current_user || current_material.amount * loom_yield(current_material) != current_work.amount)
+			if (!QDELETED(current_user))
+				to_chat(current_user, SPAN_NOTICE("The material for this weave changed. Start again with the remaining stock."))
+			QDEL_NULL(current_work)
+			current_material = null
+			current_user = null
+			work_time_amount = 0
+			icon_state = "loom"
+			return
 		machine_wear(src)
 	..()
 
