@@ -180,7 +180,7 @@ var/below_deck_probe_checks = 0
 	var/datum/hull_ledger/L = tiller.craft.ledger
 	L.water = L.capacity() * 0.3
 	foot.storey_tick(ann)
-	below_deck_probe_assert(ann.loft_floor && ann.below_deck_warned_at, "knee_deep_warns")
+	below_deck_probe_assert(ann.loft_floor && !isnull(ann.below_deck_warned_at), "knee_deep_warns")
 	L.water = L.capacity() * 0.6
 	var/turf/ladder = get_turf(S)
 	ann.loft_check()

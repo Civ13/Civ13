@@ -274,7 +274,7 @@
 		F.set_lit(lit)
 	return lamps.len
 
-/mob/living/human/var/tmp/below_deck_warned_at = 0
+/mob/living/human/var/tmp/below_deck_warned_at = null
 
 // Water below deck for H. Returns TRUE when it drove them up onto the deck.
 /// Warns H of rising water below deck, or drives them up when the space is full.
@@ -287,7 +287,7 @@
 		H.adjustOxyLoss(10)
 		H.visible_message(SPAN_WARNING("[H] scrambles up from below deck, coughing up seawater."), SPAN_DANGER("The sea fills the space below deck! You struggle up onto the deck, half drowned."))
 		return TRUE
-	if (share >= BELOW_DECK_WET && world.time >= H.below_deck_warned_at + BELOW_DECK_WARN_DELAY)
+	if (share >= BELOW_DECK_WET && (isnull(H.below_deck_warned_at) || world.time >= H.below_deck_warned_at + BELOW_DECK_WARN_DELAY))
 		H.below_deck_warned_at = world.time
 		to_chat(H, SPAN_WARNING("Seawater sloshes about your knees below deck. She needs bailing, or this space will fill."))
 	return FALSE
