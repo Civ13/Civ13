@@ -366,6 +366,11 @@ An airship is a deck you build yourself, on the ground or in the open air, held 
 
 She can also fly higher: build a floor in the open air, stand a ladder on it up to the open air above, and lay her deck from the top of that ladder. However high she flies, the crew sees the ground around her (or any floor or roof built in between), and her shadow falls there. From the deck you can shoot, throw and drop things onto the ground below by aiming at it through the open air, as from a [pedal airship](Guide_to_Crafting.md#fighting-from-the-basket). Board her from a ladder stood up beside her deck. To add planks or take a gas cell down with a wrench, hold position first, then use **Refit the deck** at the helm. **Strike the airship** turns her back into a deck that stays where it is. An airship saved in flight comes back holding her position.
 
+**Helm displays** at the top of the helm's menu opens a bigger window of her instruments that you can drag onto a second monitor. Open it again for a second window on the other page.
+
+- **HELM:** the engine-order telegraph, whether she is aloft, landed, holding position or changing height, a compass with her heading and the wind, her engines with their fuel, and what her gas cells hold up against what she weighs. Its keys ring the telegraph, steer her, cast off or hold position, and lift off or land, with the same rules as the menu. While the window has focus, **W**/**S** move the telegraph and **Q**/**E** turn her.
+- **GAS:** every gas cell seen from above around the helm, with its gas, how full it is, its holes and whether it has burnt, worst first. It also shows her lift against her load and warns when she is sinking, when she will fall, and which cells hold hydrogen that can burn.
+
 ### Airship materials
 
 | Part | Made from | Effect |
