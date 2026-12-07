@@ -115,6 +115,30 @@ var/mechanisms_runtime = null
 	mechanisms_assert(!D.cords.len, "contraption_erase_cords")
 	qdel(D)
 
+/proc/mechanisms_same_bell_tie()
+	var/mob/living/human/first = mechanisms_actor(5, 12, "First rigger")
+	var/mob/living/human/second = mechanisms_actor(5, 14, "Second rigger")
+	var/obj/structure/mechanism/lever/L = new(locate(5, 13, 1))
+	var/obj/structure/bell/B = new(locate(8, 13, 1))
+	var/obj/item/stack/material/rope/R1 = new(null, 3)
+	var/obj/item/stack/material/rope/R2 = new(null, 3)
+	mechanisms_hands(first, R1)
+	mechanisms_hands(second, R2)
+	mechanisms_answer(first, "Tie a cord to [B.name] (3 east)")
+	mechanisms_answer(second, "Tie a cord to [B.name] (3 east)")
+	var/list/receipt = list()
+	spawn(1)
+		receipt["started_before_link"] = !length(L.links)
+		mechanism_rope_on_trigger(L, R2, second)
+		receipt["done"] = TRUE
+	mechanism_rope_on_trigger(L, R1, first)
+	var/deadline = world.time + 100
+	while (!receipt["done"] && world.time < deadline)
+		sleep(1)
+	mechanisms_assert(receipt["started_before_link"] && receipt["done"], "two_riggers_selected_unlinked_bell")
+	mechanisms_assert(L.links == "3,0" && R1.amount == 2, "first_rigger_ties_one_bell_cord")
+	mechanisms_assert(R2.amount == 3, "second_rigger_keeps_rope_when_bell_is_already_linked")
+
 /proc/mechanisms_probe_run()
 	config = new
 	config.webhook_can_fire = FALSE
@@ -589,6 +613,8 @@ var/mechanisms_runtime = null
 	qdel(belt_diesel)
 	for (var/state in list("line_shaft_steel", "belt_pulley", "belt_pulley_on"))
 		mechanisms_assert(state in icon_states('icons/obj/transmission.dmi'), "icon_[state]")
+
+	mechanisms_same_bell_tie()
 
 	// The new art is in the icon file.
 	var/list/states = icon_states('icons/obj/mechanisms.dmi')

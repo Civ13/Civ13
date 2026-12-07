@@ -267,12 +267,16 @@
 		to_chat(user, SPAN_WARNING("\The [trigger] already has [MECHANISM_MAX_LINKS] cords tied to it."))
 		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts running a cord from \the [trigger]."), SPAN_NOTICE("You start running a cord from \the [trigger]."))
-	if (!do_after(user, MECHANISM_TIE_TIME, trigger) || QDELETED(trigger) || QDELETED(R) || !tutorial_workshop_pair(user, trigger, target) || !R.use(1))
+	if (!do_after(user, MECHANISM_TIE_TIME, trigger) || QDELETED(trigger) || QDELETED(R) || !tutorial_workshop_pair(user, trigger, target))
 		return TRUE
 	offsets = mechanism_link_offsets(trigger.vars["links"])
-	if (!(entry in offsets) && offsets.len < MECHANISM_MAX_LINKS)
-		offsets += entry
-		trigger.vars["links"] = jointext(offsets, ";")
+	if ((entry in offsets) || offsets.len >= MECHANISM_MAX_LINKS)
+		to_chat(user, SPAN_WARNING("The cords on \the [trigger] changed while you worked. No rope was used."))
+		return TRUE
+	if (!R.use(1))
+		return TRUE
+	offsets += entry
+	trigger.vars["links"] = jointext(offsets, ";")
 	var/atom/A = mechanism_actuator_on(target)
 	to_chat(user, SPAN_NOTICE("You tie the cord from \the [trigger] to \the [A ? A.name : "spot"] ([mechanism_offset_words(trigger, target)])."))
 	return TRUE
