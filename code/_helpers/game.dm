@@ -26,10 +26,10 @@
 			return A
 	return FALSE
 
-/// Returns TRUE when source and user are within one tile of each other.
+/// Returns TRUE when source and user are within one tile of each other, on the same storey (loft_storeys.dm).
 /proc/in_range(source, user)
 	if (get_dist(source, user) <= 1)
-		return TRUE
+		return !storey_out_of_reach(source, user)
 
 	return FALSE //not in range and not telekinetic
 
