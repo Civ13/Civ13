@@ -86,7 +86,7 @@
 
 /// Returns TRUE when H's crushing of stack S should stop.
 /obj/structure/stone_crusher/proc/crushing_interrupted(mob/living/human/H, obj/item/stack/S)
-	return H.stat || !anchored || QDELETED(S) || S.loc != H || S.amount < 1 || get_dist(H, src) > 1
+	return H.stat || !anchored || QDELETED(S) || S.loc != H || S.amount < 1 || !Adjacent(H)
 
 /// Returns the turf where the crusher puts its output.
 /obj/structure/stone_crusher/proc/crushing_output_turf()

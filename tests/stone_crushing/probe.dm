@@ -15,6 +15,8 @@
 	return
 /mob/living/human/crush_probe/New()
 	return
+/obj/structure/window/crush_probe/New()
+	return
 // The fixture actor has no species appearance to redraw.
 /mob/living/human/crush_probe/update_icons()
 	return
@@ -24,6 +26,7 @@
 	var/obj/item/stack/material/stone/wait_stack
 	var/wait_calls = 0
 	var/payment_attempts = 0
+	var/obj/structure/window/crush_probe/blocker
 
 /obj/structure/stone_crusher/crush_probe/crushing_wait(mob/living/human/H)
 	wait_calls++
@@ -42,6 +45,9 @@
 			wait_stack.amount = 0
 		if ("distance")
 			H.loc = locate(8,8,1)
+		if ("obstruction")
+			blocker = new(loc)
+			blocker.dir = get_dir(src, H)
 	return TRUE
 
 /obj/structure/stone_crusher/crush_probe/crush_one_stone(mob/living/human/H, obj/item/stack/S, roll = null)
@@ -167,7 +173,7 @@ var/crush_runtime_error = FALSE
 /proc/crush_interruption_checks()
 	var/turf/T = locate(3,3,1)
 	var/turf/standing = locate(3,4,1)
-	for (var/mode in list("failed", "worker", "anchor", "deleted", "location", "amount", "distance"))
+	for (var/mode in list("failed", "worker", "anchor", "deleted", "location", "amount", "distance", "obstruction"))
 		var/obj/structure/stone_crusher/crush_probe/C = new(T)
 		var/mob/living/human/crush_probe/H = new(standing)
 		var/obj/item/stack/material/stone/S = new(H, 5, FALSE)
@@ -177,6 +183,11 @@ var/crush_runtime_error = FALSE
 		crush_check(C.wait_calls == 1 && !crushed && !C.payment_attempts && !(H in C.crushing_workers), "[mode] during wait stops before payment and releases worker")
 		if (mode != "deleted" && mode != "amount")
 			crush_check(S.amount == 5, "[mode] preserves the stone stack")
+		if (mode == "obstruction")
+			crush_check(!C.Adjacent(H), "the new window blocks touch while the worker stays on the same tile")
+			qdel(C.blocker)
+			C.wait_mode = null
+			crush_check(C.crush_stones(H, S) == 5 && QDELETED(S), "removing the obstruction lets the same stack be processed")
 		qdel(S)
 		qdel(C)
 		qdel(H)
