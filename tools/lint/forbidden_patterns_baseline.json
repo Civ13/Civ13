@@ -41,7 +41,7 @@
       "code/game/mob/living/living.dm": 5,
       "code/game/mob/living/living_defense.dm": 2,
       "code/game/mob/living/say.dm": 2,
-      "code/game/mob/living/simple_animal/friendly/birds.dm": 4,
+      "code/game/mob/living/simple_animal/friendly/birds.dm": 5,
       "code/game/mob/living/simple_animal/friendly/deer.dm": 4,
       "code/game/mob/living/simple_animal/friendly/farm_animals.dm": 20,
       "code/game/mob/living/simple_animal/friendly/flies.dm": 1,

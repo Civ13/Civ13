@@ -7903,6 +7903,7 @@
 "/obj/item/weapon/reagent_containers/food/drinks/clay:apply_hit_effect": ["mob/living/target, mob/living/user, var/hit_zone", "This code is not to be confused with throw_impact() This code handles the hitting of bottles on people."],
 "/obj/item/weapon/reagent_containers/food/drinks/clay:shatter": ["var/newloc, atom/against = null", "Shatters the clay container at newloc, spilling its contents and leaving shards."],
 "/obj/item/weapon/reagent_containers/food/drinks/clay:throw_impact": ["atom/hit_atom, var/speed", "This code is not to be confused with apply_hit_effect() This code handles the throwing of bottles."],
+"/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/tribalpot/palmsap:start_fermenting": ["", "Ferments the sap into palm wine after a wait. Runs once per round."],
 "/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/wood:get_active_hand_owner": ["mob/living/human/H", "Returns TRUE when the mug is the item in H's active hand."],
 "/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/wood:stone_boil_candidate_stone": ["mob/living/human/H, obj/structure/candidate", "Returns TRUE when candidate heat source is usable by H for boiling with stone."],
 "/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/wood:stone_boil_mixture": ["", "Returns a list of the amounts of water and dissolved contents in the mug, or null without water."],

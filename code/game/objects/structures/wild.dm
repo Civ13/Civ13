@@ -87,7 +87,7 @@ var/list/seed_list_jungle
 		grow_branch()
 
 /obj/structure/wild/persistence_runtime_var(key)
-	if (key == "cutting_grass")
+	if (key == "cutting_grass" || key == "seedtimer") // the seed regrow spawn dies with a load
 		return TRUE
 	return ..()
 

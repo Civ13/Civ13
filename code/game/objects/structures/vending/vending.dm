@@ -15,11 +15,11 @@
 
 	// Vending-related
 	var/active = TRUE //No sales pitches if off!
-	var/vend_ready = TRUE //Are we ready to vend?? Is it time??
+	var/tmp/vend_ready = TRUE //Are we ready to vend?? Is it time??
 	var/vend_delay = 5 //How long does it take to vend?
-	var/datum/data/vending_product/currently_vending = null // What we're requesting payment for right now
-	var/status_message = "" // Status screen messages like "insufficient funds", displayed in NanoUI
-	var/status_error = FALSE // Set to TRUE if status_message is an error
+	var/tmp/datum/data/vending_product/currently_vending = null // What we're requesting payment for right now
+	var/tmp/status_message = "" // Status screen messages like "insufficient funds", displayed in NanoUI
+	var/tmp/status_error = FALSE // Set to TRUE if status_message is an error
 
 	/*
 		Variables used to initialize the product list

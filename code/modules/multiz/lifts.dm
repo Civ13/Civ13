@@ -143,6 +143,11 @@
 /obj/structure/lift_drive/proc/run_icon(on)
 	icon_state = on ? "[base_state]_on" : base_state
 
+// A drive saved mid-trip keeps its running icon; no trip survives a reload.
+/obj/structure/lift_drive/after_load()
+	..()
+	run_icon(FALSE)
+
 /// Returns the kind of drive this is. Hand-driven by default.
 /obj/structure/lift_drive/proc/lift_drive_kind()
 	return LIFT_DRIVE_HAND

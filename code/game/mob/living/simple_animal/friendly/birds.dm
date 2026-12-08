@@ -187,12 +187,17 @@
 
 		if (chickenCount <= 5 && growing == FALSE) // max 5 chickens/chicks in a 5x5 area for eggs to start hatching
 			growing = TRUE
+			grow_loop = TRUE
 			grow()
+
+/obj/item/weapon/reagent_containers/food/snacks/egg
+	var/tmp/grow_loop = FALSE // a grow() chain is running in this round
 
 // the spawn(40) grow() chain does not survive a reload; restart it if the egg was incubating
 /obj/item/weapon/reagent_containers/food/snacks/egg/after_load()
 	..()
-	if (growing && !roasted)
+	if (growing && !roasted && !grow_loop)
+		grow_loop = TRUE
 		spawn(40)
 			grow()
 
@@ -635,4 +640,16 @@
 
 		if (turkeyCount <= 5 && growing == FALSE) // max 5 turkeys/chicks in a 5x5 area for eggs to start hatching
 			growing = TRUE
+			grow_loop = TRUE
+			grow()
+
+/obj/item/weapon/reagent_containers/food/snacks/turkeyegg
+	var/tmp/grow_loop = FALSE // a grow() chain is running in this round
+
+// the spawn(50) grow() chain does not survive a reload; restart it if the egg was incubating
+/obj/item/weapon/reagent_containers/food/snacks/turkeyegg/after_load()
+	..()
+	if (growing && !roasted && !grow_loop)
+		grow_loop = TRUE
+		spawn(50)
 			grow()

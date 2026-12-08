@@ -27,6 +27,12 @@
 			return
 
 /obj/structure/toilet/New()
+	..()
+	update_icon()
+
+// The lid roll is first-spawn only, so a load keeps the saved lid.
+/obj/structure/toilet/on_runtime_spawn()
+	..()
 	open = round(rand(0, TRUE))
 	update_icon()
 
@@ -312,7 +318,7 @@
 	var/tmp/mist_timer
 	var/ismist = FALSE				//needs a var so we can make it linger~
 	var/watertemp = "normal"	//freezing, normal, or boiling
-	var/is_washing = FALSE
+	var/tmp/is_washing = FALSE
 	var/cleanliness = 250
 	var/list/temperature_settings = list("normal" = 310, "boiling" = T0C+100, "freezing" = T0C)
 	not_movable = TRUE
@@ -322,6 +328,15 @@
 	..()
 	create_reagents(50)
 	processing_objects += src
+
+// The mist and its timers died with the old world; rebuild water and mist from on.
+/obj/structure/shower/after_load()
+	..()
+	if (mymist)
+		qdel(mymist)
+	mymist = null
+	ismist = FALSE
+	update_icon()
 
 /obj/structure/shower/Destroy()
 	cancel_bathing_mist_timer()

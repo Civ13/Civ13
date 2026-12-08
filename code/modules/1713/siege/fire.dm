@@ -14,6 +14,12 @@
 	..()
 	do_light()
 
+// Light is not saved; relight a brazier that was burning.
+/obj/structure/brazier/after_load()
+	..()
+	if (on && fuel > 0)
+		set_light(5)
+
 /obj/structure/brazier/loaded/New()
 	..()
 	if (restoring)
