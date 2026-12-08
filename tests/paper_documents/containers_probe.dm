@@ -24,7 +24,16 @@ var/containers_probe_runtime = FALSE
 /world/New()
 	OpenPort("none")
 	try
+		config = new
+		config.webhook_can_fire = FALSE
+		makeDatumRefLists()
+		movementMachine = new
 		GLOB.all_observable_events = list()
+		GLOB.global_listen_count = list()
+		GLOB.event_sources_count = list()
+		GLOB.event_listen_count = list()
+		GLOB.stat_set_event = new
+		GLOB.name_set_event = new
 		GLOB.moved_event = new
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
@@ -81,3 +90,19 @@ var/containers_probe_runtime = FALSE
 	Y.name = "Alpha"
 	var/list/sorted = sortAtom(C.contents.Copy())
 	containers_probe_check(sorted.len == 2 && sorted[1] == Y, "cabinet index sorted by name")
+
+
+	// Exercise the cabinet's own wrench click, not the shared wrench helper.
+	var/turf/wall_tile = locate(2, 3, 1)
+	var/obj/covers/wood_wall/nonadjustable/wall = new(wall_tile)
+	var/mob/living/human/H = new(locate(2, 1, 1))
+	var/obj/item/weapon/wrench/W = new(H)
+	C.wall_mount_apply(NORTH)
+	containers_probe_check(wall_mount_is_wall(get_turf(wall)), "the cabinet has a finished wall behind it")
+	C.attackby(W, H)
+	containers_probe_check(C.anchored && C.wall_mount_dir == NORTH && !C.density && C.pixel_y == 10, "wrench leaves a wall-mounted cabinet fixed in place")
+	C.wall_mount_release()
+	C.attackby(W, H)
+	containers_probe_check(!C.anchored && !C.wall_mount_dir && C.density && !C.pixel_y, "wrench unfastens the cabinet after it is taken down")
+	C.attackby(W, H)
+	containers_probe_check(C.anchored && Z.loc == C && Y.loc == C, "wrench can refasten the cabinet without disturbing filed papers")
