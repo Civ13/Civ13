@@ -526,6 +526,8 @@ SUITES = {
     'outhouse_occupancy': {'files': ('tests/outhouse_occupancy/test_occupancy.py',),
         'paths': ('tests/outhouse_occupancy/', 'code/game/objects/structures/watercloset.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py',)},
+    'latrine_waste': {'files': ('tests/latrine_waste/test_latrine_waste.py', 'tests/latrine_waste/test_soil_fill.py'),
+        'paths': ('tests/latrine_waste/', 'code/modules/1713/latrine_waste.dm', 'code/modules/1713/soil_fill.dm')},
     'large_bathtub_washing': {'files': ('tests/large_bathtub_washing/test_washing.py',),
         'paths': ('tests/large_bathtub_washing/', 'code/game/objects/structures/watercloset.dm',
                   'code/modules/1713/bathtubs.dm'),
@@ -760,6 +762,12 @@ SUITES = {
             'code/game/objects/building_levels.dm',
             'code/game/objects/building_collapse.dm',
             'code/game/objects/tile_occupancy.dm')},
+    # Storey reach and sight cost: in_range/Adjacent keep to one storey, loft piece and wall lists.
+    'storey_reach': {'files': ('tests/storey_reach/test_sources.py',),
+        'paths': ('tests/storey_reach/',), 'shared_paths': (
+            'code/modules/multiz/loft_storeys.dm',
+            'code/_helpers/game.dm',
+            'code/_onclick/adjacent.dm')},
     # Gap jumps: Jump Across, catching an edge you come up short of or walk off, hanging.
     'gap_jump': {'files': ('tests/gap_jump/test_sources.py',),
         'paths': ('tests/gap_jump/', 'code/modules/multiz/gap_jump.dm'), 'shared_paths': (
