@@ -26,6 +26,7 @@
 
 /obj/roof/examine(mob/user)
 	..()
+	storey_roof_examine(src, user) // multiz/storey_exterior.dm
 	var/weathering = seasonal_construction_condition()
 	if (weathering)
 		to_chat(user, weathering)
@@ -295,6 +296,7 @@
 		else
 			H.client.images += roof_overlay
 	sun_wall_geometry_changed(T)
+	storey_shadow_refresh_around(T) // multiz/storey_exterior.dm: a house of storeys shades the ground south of it
 
 /obj/roof/Destroy()
 	var/turf/site = loc
@@ -318,6 +320,7 @@
 	..()
 	if (isturf(site))
 		sun_wall_geometry_changed(site)
+		storey_shadow_refresh_around(site) // multiz/storey_exterior.dm
 
 // The roof images of one building: every roof joined to the one over start
 // (or, with none there, over a neighbouring tile) through roofed cardinal

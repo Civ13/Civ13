@@ -233,6 +233,9 @@
 		// Up on a loft storey: see the loft (loft_storeys.dm).
 		if (loft_floor)
 			see_invisible = max(see_invisible, loft_see_invisible(src))
+		// On a hill level with a storey beside them: they see into it (storey_exterior.dm).
+		else if (storey_hill_peek_storey > 0)
+			see_invisible = max(see_invisible, storey_hide_level(storey_hill_peek_storey))
 
 /mob/living/proc/update_dead_sight()
 	sight |= SEE_TURFS
