@@ -1158,6 +1158,7 @@ var/list/vehicle_offset_probe_receipt = list()
 	FS.driver = fs_driver
 	FS.steer_any_driver = TRUE
 	vehicle_offset_probe_assert(FS.steer_on() && FS.steer_angle() == 0 && FS.dir == NORTH, "frame_steer_starts_on_its_facing")
+	vehicle_offset_probe_assert(FS.engine.dir == NORTH && FS.engine.pixel_x == 16, "frame_engine_faces_the_car_once_built ([FS.engine.dir],[FS.engine.pixel_x])")
 	var/list/fs_frames = list()
 	for (var/obj/structure/vehicleparts/frame/F in FS.components)
 		fs_frames += F
@@ -1183,6 +1184,16 @@ var/list/vehicle_offset_probe_receipt = list()
 	vehicle_offset_probe_assert(FS.steer_tilt == round(fs_heading / 3, 1) && FS.steer_drawn && fs_front.transform.b != 0, "frame_steer_draws_the_body_turned ([FS.steer_tilt])")
 	var/obj/structure/engine/fs_engine = FS.engine
 	var/mob/living/fs_rider_body = fs_driver
+	// The engine is drawn half a tile over: that offset turns with the body, so it stays on its floor.
+	var/fs_ex = fs_engine.x * 32 + fs_engine.step_x + fs_engine.pixel_x + fs_engine.pixel_w
+	var/fs_ey = fs_engine.y * 32 + fs_engine.step_y + fs_engine.pixel_y + fs_engine.pixel_z
+	var/obj/structure/vehicleparts/frame/fs_floor = locate(/obj/structure/vehicleparts/frame) in get_step(fs_engine.loc, EAST)
+	var/fs_fx = fs_floor.x * 32 + fs_floor.step_x + fs_floor.pixel_w
+	var/fs_fy = fs_floor.y * 32 + fs_floor.step_y + fs_floor.pixel_z
+	var/obj/structure/vehicleparts/frame/fs_floor2 = locate(/obj/structure/vehicleparts/frame) in fs_engine.loc
+	var/fs_mx = (fs_fx + fs_floor2.x * 32 + fs_floor2.step_x + fs_floor2.pixel_w) / 2
+	var/fs_my = (fs_fy + fs_floor2.y * 32 + fs_floor2.step_y + fs_floor2.pixel_z) / 2
+	vehicle_offset_probe_assert(abs(fs_ex - fs_mx) <= 1.5 && abs(fs_ey - fs_my) <= 1.5, "frame_steer_engine_stays_between_its_floor_tiles ([fs_ex - fs_mx],[fs_ey - fs_my])")
 	vehicle_offset_probe_assert(fs_engine && fs_engine.transform.b != 0 && !fs_rider_body.transform.b, "frame_steer_engine_turns_with_the_floor ([fs_engine ? fs_engine.transform.b : "none"],[fs_rider_body.transform.b])")
 	fs_driver.movement_eastwest = null
 	for (var/i = 1 to 30)

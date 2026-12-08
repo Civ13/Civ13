@@ -397,6 +397,10 @@
 	hand_built = TRUE
 	for (var/obj/O in components)
 		O.update_icon()
+	// The engine faces the way the vehicle does from the start (a car engine is drawn half a tile over by its facing).
+	if (engine && !QDELETED(engine) && engine.dir != facing)
+		engine.dir = facing
+		engine.update_icon()
 	return null
 
 // Why this character may not take the vehicle apart, or null.

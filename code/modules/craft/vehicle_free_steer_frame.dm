@@ -243,8 +243,9 @@ var/global/list/steer_drawn_axes = null
 			for (var/atom/movable/A in parts)
 				if (QDELETED(A) || !isturf(A.loc) || A.z != z)
 					continue
-				var/sx = A.x * world.icon_size + A.step_x - px
-				var/sy = A.y * world.icon_size + A.step_y - py
+				// Its own drawn offset (an engine sits half a tile over) turns with the body too.
+				var/sx = A.x * world.icon_size + A.step_x + A.pixel_x - px
+				var/sy = A.y * world.icon_size + A.step_y + A.pixel_y - py
 				now[A] = list(round(sx * cos_t + sy * sin_t - sx, 1), round(-sx * sin_t + sy * cos_t - sy, 1))
 	var/list/was = steer_drawn || list()
 	// Parts that turn with the floor keep the transform they had before the turn, to go back to.
