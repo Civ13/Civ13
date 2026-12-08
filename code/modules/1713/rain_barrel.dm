@@ -44,7 +44,7 @@
 		return 0
 	var/turf/T = loc
 	var/area/A = get_area(T)
-	if (!A || A.location != AREA_OUTSIDE || A.is_void_area || T.radiation > 0 || (locate(/obj/roof) in T))
+	if (!A || A.location != AREA_OUTSIDE || A.is_void_area || T.radiation > 0 || (locate(/obj/roof) in T) || under_canopy(T))
 		return 0
 	var/temp = get_temp(src)
 	var/falling = weather_look_at(T)
