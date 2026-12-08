@@ -13,6 +13,9 @@
 	// Stamina the current mining or chopping action paid when it started, for the
 	// well-fed refund when it finishes (resource_work_finished). Never saved.
 	var/tmp/resource_stamina_paid = 0
+	// Until when that action runs; while it does, its calories are paid by
+	// refilling the stamina it spent, not by the heavy-labour rate (human_life.dm).
+	var/tmp/resource_stamina_until = 0
 
 /// Returns the selected effort for this activity, including the legacy default.
 /mob/living/human/proc/stamina_weight(activity)
@@ -96,6 +99,7 @@
 	var/before = max(0, H.stats["stamina"][1])
 	. = resource_power_pay(H, delay, base_cost)
 	H.resource_stamina_paid = max(0, before - max(0, H.stats["stamina"][1]))
+	H.resource_stamina_until = world.time + . + 2 SECONDS
 
 /proc/resource_power_pay(mob/living/human/H, delay, base_cost)
 	var/effort = H.exert_stamina("Power", base_cost)

@@ -26,6 +26,13 @@ except that a group already at plenty stores nothing more.
   for a minute 125. Asleep, unconscious or logged out: none (only a very cold
   sleeper shivers off a little). Cold adds 30% or 60%. Walking, training,
   worms, blood loss and the cold burn all spend calories through `burn_food()`.
+- Refilling missing stamina while awake burns 0.5 kcal a point
+  (`KCAL_PER_STAMINA_RECOVERED`), so hard effort costs food by what it spends:
+  Push burns more, Conserve less, and the well-fed mining refund saves some.
+  Mining and chopping pay stamina up front, so while one runs it burns at the
+  ordinary rate instead of the heavy one (`survival_food_workload`); continuous
+  Balanced mining still comes to about 2,150 an hour, Push mining about 3,750.
+  Heavy work that spends no stamina (smithing, sawing) keeps the heavy rate.
 - A full store with no food lasts about 16 hours of ordinary work, 27 hours
   awake and resting, or 9 hours of heavy labour.
 - Equilibrium: below 15,000 kcal everything digested is absorbed. From 15,000

@@ -65,6 +65,7 @@ def projected(workload, climate_food, climate_water):
     env = {'CONSCIOUS': 0, 'UNCONSCIOUS': 1, 'HUNGER_THIRST_MULTIPLIER': 0.32,
            'STOMACH_DIGEST_RATE': DIGEST, 'STOMACH_ASLEEP_SHARE': ASLEEP_SHARE, 'burn_food': burn_food, 'burned': burned,
            'survival_current_workload': lambda: workload, 'survival_work_food_m': food, 'survival_work_water_m': water,
+           'survival_food_workload': lambda load: load,  # no stamina-paid mining or chopping running
            'survival_climate_food_m': lambda: climate_food, 'survival_climate_water_m': lambda: climate_water,
            'stomach_digest_drop': helper('stomach_digest_drop', 'current, full, rate',
                                          {'min': min, 'STOMACH_STUFFED_DIGEST_MULT': STUFFED_MULT})}
@@ -89,6 +90,19 @@ class ConsciousHungerTests(unittest.TestCase):
                                 BASE * food * activity * FOOD[workload] * climate[0])
                 for got, want in zip(actual, expected):
                     self.assertAlmostEqual(got, want, msg=(workload, climate, ssd, stat, activity, food, water))
+
+    def test_stamina_paid_heavy_work_burns_through_recovery(self):
+        # Mining and chopping pay stamina up front and refilling it burns food,
+        # so only their own window drops to the ordinary rate.
+        for paid, until, now, workload, want in (
+                (12, 500, 400, 3, 2), (12, 500, 600, 3, 3), (0, 500, 400, 3, 3), (12, 500, 400, 2, 2), (12, 500, 400, 1, 1)):
+            env = {'resource_stamina_paid': paid, 'resource_stamina_until': until, 'world': SimpleNamespace(time=now)}
+            self.assertEqual(helper('survival_food_workload', 'workload', env)(workload), want, (paid, until, now, workload))
+        life = LIFE.read_text(encoding='utf-8')
+        block = life[life.index('settle_stamina_recovery(stamina_before, TRUE)'):life.index('else if (stamina_conserve_ticks)')]
+        self.assertIn('if (recovered > 0 && stat == CONSCIOUS)', block)
+        self.assertIn('burn_calories(recovered * KCAL_PER_STAMINA_RECOVERED)', block)
+        self.assertIn('#define KCAL_PER_STAMINA_RECOVERED 0.5', CALORIES)
 
     def test_stomach_empties_at_the_intended_rate(self):
         run = projected(2, 1, 1)
