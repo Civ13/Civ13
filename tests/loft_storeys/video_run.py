@@ -181,6 +181,8 @@ def main():
                     print(f'Client window at {rect}', flush=True)
                 if phase.startswith('clip_') and not phase.endswith('_done'):
                     rect = place_window(client.pid, *[int(n) for n in args.window.split(',')])
+                    # The pointer off the map: no hover tooltip in the recording.
+                    ctypes.windll.user32.SetCursorPos(rect[2] + 120, rect[1] + 300)
                     print(f'Hidden client windows: {hide_other_windows(client.pid)}', flush=True)
                     recorder = start_recording(args.ffmpeg, rect, output / (phase[5:] + '.mp4'), args.fps, args.inset)
                     last_recorded = phase[5:] + '.mp4'
