@@ -12,6 +12,22 @@
 	..()
 	update_icon()
 
+/obj/item/glass_jar/after_load()
+	..()
+	// Reconcile the saved appearance and occupancy with the restored animal.
+	if (contains == 2 || (!contains && ((locate(/mob/living/simple_animal) in src) || findtext(name, "glass jar with ") == 1)))
+		update_icon()
+
+/obj/item/glass_jar/Exited(atom/movable/AM, atom/new_loc)
+	. = ..()
+	if (contains == 2 && ismob(AM))
+		captive_removed(AM)
+
+/obj/item/glass_jar/proc/captive_removed(atom/movable/animal)
+	GLOB.destroyed_event?.unregister(animal, src, /obj/item/glass_jar/proc/captive_removed)
+	if (!QDELETED(src) && contains == 2)
+		update_icon()
+
 /obj/item/glass_jar/afterattack(var/atom/A, var/mob/user, var/proximity)
 	if (!proximity || contains)
 		return
@@ -46,6 +62,7 @@
 		if (2)
 			for (var/mob/M in src)
 				M.loc = user.loc
+				GLOB.destroyed_event?.unregister(M, src, /obj/item/glass_jar/proc/captive_removed)
 				user.visible_message("<span class='notice'>[user] releases [M] from \the [src].</span>", "<span class='notice'>You release [M] from \the [src].</span>")
 			contains = FALSE
 			update_icon()
@@ -58,18 +75,24 @@
 	underlays.Cut()
 	overlays.Cut()
 	switch(contains)
-		if (0)
-			name = initial(name)
-			desc = initial(desc)
 		if (1)
 			name = "tip jar"
 			desc = "A small jar with money inside."
-
-		if (2)
-			for (var/mob/M in src)
+		if (3)
+			return
+		else
+			for (var/mob/living/simple_animal/M in src)
+				if (QDELETED(M))
+					continue
 				var/image/victim = image(M.icon, M.icon_state)
 				victim.pixel_y = 6
 				underlays += victim
 				name = "glass jar with [M]"
 				desc = "A small jar with [M] inside."
+				contains = 2
+				GLOB.destroyed_event?.register(M, src, /obj/item/glass_jar/proc/captive_removed)
+				return
+			contains = FALSE
+			name = initial(name)
+			desc = initial(desc)
 	return
