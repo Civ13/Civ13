@@ -53,7 +53,7 @@ class DocumentDrawers(unittest.TestCase):
         # adapter removes those strings, preserving every admission/move branch.
         body=re.sub(r'(?m)^(\t+)to_chat\((.*)$',
                     lambda m:m[1]+'fixture_chat('+str('You put' in m[2])+')',body)
-        cabinet=NS(icon_state='chestdrawer',anchored=True,loc='floor')
+        cabinet=NS(icon_state='chestdrawer',anchored=True,loc='floor',wall_mount_dir=0)
         calls=[]
         actor=NS(type='/mob/living/human', refuse=False)
         def drop():
@@ -67,6 +67,7 @@ class DocumentDrawers(unittest.TestCase):
         actor.drop_item=drop
         actor.transfer_held_item_to=transfer
         env=dict(istype=istype,is_fileable_document=predicate,
+                 wall_mount_holds=lambda user:bool(cabinet.wall_mount_dir and cabinet.anchored),
                  to_chat=lambda *a:None,playsound=lambda *a:None,sleep=lambda *a:None,
                  QDELETED=lambda obj:False,initial=lambda state:'chestdrawer',updateUsrDialog=lambda:calls.append('refresh'),fixture_chat=lambda success:calls.append('filed' if success else 'other chat'))
         action,_=compile_body(body,'/obj/structure/filingcabinet/attackby(', 'self,P,user',env,('loc','icon_state','anchored'))
@@ -84,6 +85,15 @@ class DocumentDrawers(unittest.TestCase):
         self.assertIs(refused.loc,actor)
         self.assertEqual(calls,['attempt'])
         self.assertEqual(cabinet.icon_state,'chestdrawer')
+        wrench=NS(type='/obj/item/weapon/wrench',loc=actor)
+        cabinet.wall_mount_dir=1
+        action(cabinet,wrench,actor)
+        self.assertTrue(cabinet.anchored)
+        cabinet.wall_mount_dir=0
+        action(cabinet,wrench,actor)
+        self.assertFalse(cabinet.anchored)
+        action(cabinet,wrench,actor)
+        self.assertTrue(cabinet.anchored)
         initialize=block(SOURCE,'/obj/structure/filingcabinet/initialize(')
         self.assertIn('for (var/obj/item/I in loc)',initialize)
         initialize=initialize.replace('for (var/obj/item/I in loc)','for I in contents:')

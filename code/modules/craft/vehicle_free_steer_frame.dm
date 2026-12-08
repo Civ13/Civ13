@@ -44,8 +44,9 @@
 	var/tmp/steer_tilt = 0                  // The turn last drawn, in degrees.
 	var/tmp/steer_align = null              // A side asked for with Ctrl and a direction, in degrees, or null.
 	var/tmp/steer_any_driver = FALSE        // Tests: steer freely for a driver with no client.
-	var/tmp/list/steer_drawn = null         // Part = list(pixel_w, pixel_z) it is drawn off by for the turn.
+	var/tmp/list/steer_drawn = null         // Part = list(pixel_w, pixel_z[, transform before the turn]) it is drawn off by for the turn.
 	var/tmp/steer_swing_until = 0           // world.time the turning swing of a quarter turn ends.
+	var/tmp/steer_bumped = FALSE            // TRUE when the last refusal was a graze or a corner, not a crash.
 
 /obj/structure/vehicleparts/axis/ship
 	free_steer = FALSE
@@ -208,6 +209,14 @@ var/global/list/steer_drawn_axes = null
 	steer_draw_body(tilt)
 
 /// Draws every part of the body turned tilt degrees clockwise about its middle. Riders stay upright.
+/// Returns TRUE for a thing aboard that is drawn turned with the floor as the body turns: objects, but not people or guns that aim by their own facing.
+/obj/structure/vehicleparts/axis/proc/steer_turns_with_floor(atom/movable/A)
+	if (!isobj(A) || istype(A, /obj/effect))
+		return FALSE
+	if (istype(A, /obj/structure/cannon) || istype(A, /obj/structure/catapult) || istype(A, /obj/item/weapon/gun/projectile/automatic/stationary))
+		return FALSE
+	return TRUE
+
 /obj/structure/vehicleparts/axis/proc/steer_draw_body(tilt)
 	var/list/now = list()
 	if (tilt)
@@ -234,10 +243,17 @@ var/global/list/steer_drawn_axes = null
 			for (var/atom/movable/A in parts)
 				if (QDELETED(A) || !isturf(A.loc) || A.z != z)
 					continue
-				var/sx = A.x * world.icon_size + A.step_x - px
-				var/sy = A.y * world.icon_size + A.step_y - py
+				// Its own drawn offset (an engine sits half a tile over) turns with the body too.
+				var/sx = A.x * world.icon_size + A.step_x + A.pixel_x - px
+				var/sy = A.y * world.icon_size + A.step_y + A.pixel_y - py
 				now[A] = list(round(sx * cos_t + sy * sin_t - sx, 1), round(-sx * sin_t + sy * cos_t - sy, 1))
 	var/list/was = steer_drawn || list()
+	// Parts that turn with the floor keep the transform they had before the turn, to go back to.
+	for (var/atom/movable/A in now)
+		if (A.turn_swing_turns() || !steer_turns_with_floor(A))
+			continue
+		var/list/old = was[A]
+		now[A] += old && old.len >= 3 ? old[3] : A.transform
 	for (var/atom/movable/A in (was | now))
 		if (QDELETED(A))
 			continue
@@ -253,6 +269,13 @@ var/global/list/steer_drawn_axes = null
 			A.pixel_z += nz - oz
 		if (A.turn_swing_turns())
 			var/matrix/M = matrix()
+			if (next && tilt)
+				M.Turn(tilt)
+			A.transform = M
+		else if ((old && old.len >= 3) || (next && next.len >= 3))
+			// Engines, seats, tanks and cargo turn with the floor they stand on; riders stay upright.
+			var/matrix/base = next && next.len >= 3 ? next[3] : old[3]
+			var/matrix/M = matrix(base)
 			if (next && tilt)
 				M.Turn(tilt)
 			A.transform = M
@@ -372,3 +395,81 @@ var/global/list/steer_drawn_axes = null
 	if (A && ishuman(M) && A.free_steer_align(M, ndir))
 		return TRUE
 	return ..()
+
+// ---- Sliding round corners ----------------------------------------------
+// As for the one-tile vehicles (vehicle_free_steer.dm, on unless an admin
+// turns vehicle_steer_slide off): rolling at an angle into a wall, the part of
+// its motion along the wall keeps it rolling; a sideways crossing only grazes
+// a wall (never a crash); drawn part way across the next column it must not cut the
+// corner of something ahead; and nearly head on at a gap it half fits, it eases
+// back onto its own tiles.
+
+/// Pixels off its own tiles a frame vehicle may be and still ease into the way ahead.
+#define STEER_FRAME_SLIDE_REACH 12
+
+/// Returns TRUE when every tile in tiles is open to the body: no wall, dense object or person.
+/datum/vehicle_offset/axis/proc/steer_tiles_open(list/tiles)
+	if (!tiles)
+		return FALSE
+	for (var/turf/T in tiles)
+		if (T.density)
+			return FALSE
+		for (var/atom/movable/M in T)
+			if (M.density && !(M in carried))
+				return FALSE
+	return TRUE
+
+/// With corner sliding on and steering at an angle: FALSE when a crossing to the side of its heading would meet a wall, dense thing or person (a graze, not a crash); otherwise TRUE, or null when it does not apply. Open crossings still go through its own rules.
+/obj/structure/vehicleparts/axis/proc/steer_graze(datum/vehicle_offset/axis/O, way)
+	if (!vehicle_steer_slide || steer_facing || !steer_on() || way == vehicle_offset_heading() || way == OPPOSITE_DIR(vehicle_offset_heading()))
+		return null
+	. = O.steer_tiles_open(O.tiles_ahead(way))
+	if (!.)
+		steer_bumped = TRUE
+
+/// Returns TRUE unless the body, drawn part way across the next column (or row), would cut the corner of something solid ahead in way.
+/obj/structure/vehicleparts/axis/proc/steer_corner_open(datum/vehicle_offset/axis/O, way)
+	if (!vehicle_steer_slide || !steer_on())
+		return TRUE
+	var/upright = (way & (NORTH|SOUTH)) ? TRUE : FALSE
+	var/off = upright ? O.ox : O.oy
+	if (!off)
+		return TRUE
+	var/side = upright ? (off > 0 ? EAST : WEST) : (off > 0 ? NORTH : SOUTH)
+	var/list/corner = list()
+	for (var/turf/T in O.tiles_ahead(way))
+		var/turf/beside = get_step(T, side)
+		if (!beside)
+			return FALSE
+		corner |= beside
+	if (O.steer_tiles_open(corner))
+		return TRUE
+	steer_bumped = TRUE
+	return FALSE
+
+/// After a blocked pulse: slides along the wall or eases towards the way ahead. Returns TRUE when it keeps rolling.
+/obj/structure/vehicleparts/axis/proc/steer_slide(datum/vehicle_offset/axis/O, list/split)
+	if (!vehicle_steer_slide || !steer_on())
+		return FALSE
+	var/blocked = O.blocked_dir
+	if ((blocked & (EAST|WEST)) && (blocked & (NORTH|SOUTH)))
+		return FALSE
+	var/horizontal = (blocked & (EAST|WEST)) ? TRUE : FALSE
+	// The part of the motion along the wall still moves it.
+	var/along = horizontal ? split[2] : split[1]
+	if (abs(along) >= 0.25)
+		return TRUE
+	// Head on: ease back onto its own tiles when the way ahead of them is open.
+	var/off = horizontal ? O.oy : O.ox
+	if (!off || abs(off) > STEER_FRAME_SLIDE_REACH || !O.steer_tiles_open(O.tiles_ahead(blocked)))
+		return FALSE
+	var/ease = max(1, round(abs(horizontal ? split[1] : split[2])))
+	ease = min(abs(off), ease) * (off > 0 ? -1 : 1)
+	O.speed_x = horizontal ? 0 : ease
+	O.speed_y = horizontal ? ease : 0
+	O.blocked_dir = 0
+	O.pulse()
+	O.blocked_dir = 0
+	return TRUE
+
+#undef STEER_FRAME_SLIDE_REACH

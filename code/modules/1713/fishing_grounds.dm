@@ -753,6 +753,15 @@ var/global/list/fishing_grounds_published = null
 		return null
 	if (locate(/obj/item/weapon/reagent_containers/food/snacks/rawfish) in T)
 		return null
+	// The displayed depth can come from rain in a hollow. Only a river
+	// that reached this land above its effective rim can bring fish here.
+	var/stage = river_stage_at(T)
+	if (stage <= 0 || stage <= terrain_height_at(T) + T.flood_raise)
+		return null
+	var/datum/river_flood/Flood = map.river_flood()
+	var/threshold = Flood.effective_threshold(T)
+	if (isnull(threshold) || stage <= threshold)
+		return null
 	var/datum/fishing_ground/G = fishing_ground_cell(T, FISH_WATER_FLOODED, 2)
 	if (!G.take(1))
 		return null

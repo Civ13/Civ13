@@ -573,7 +573,8 @@ var/global/list/loft_treads = null
 	if (!walls)
 		return
 	for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
-		if (T != here && !walls[T] && loft_wall_between(here, T, walls))
+		// A wall behind another wall is hidden too; the nearest stays in sight.
+		if (T != here && loft_wall_between(here, T, walls))
 			. += T
 
 /// Blanks out, for this human's client, the tiles that loft walls hide from them.
@@ -650,7 +651,8 @@ var/global/list/loft_treads = null
 	var/list/size = getviewsize(client.view)
 	var/list/seen = list()
 	for (var/atom/movable/A in range(max(round(size[1] / 2), round(size[2] / 2)) + 1, src))
-		if (A.invisibility < own && storey_from_hide_level(A.invisibility))
+		// Storeys drawn under one's own, and the faint pictures of the loft and its people that the room sees.
+		if ((A.invisibility < own && storey_from_hide_level(A.invisibility)) || istype(A, /obj/effect/loft_ghost) || istype(A, /obj/effect/loft_tread))
 			seen[A] = TRUE
 	if (!loft_under_blanks)
 		loft_under_blanks = list()
@@ -850,6 +852,9 @@ var/global/list/loft_treads = null
 	if (S.from_storey == storey_of(src))
 		loft_climb(S)
 		return TRUE
+	// Stunned or held down: no going down the stairs, as no step either.
+	if (!canmove)
+		return TRUE
 	var/why = S.descent_refusal(src)
 	if (why)
 		to_chat(src, SPAN_WARNING(why))
@@ -948,7 +953,8 @@ var/global/list/loft_treads = null
 /// Takes this shot through the boards of loft piece P on T. Returns FALSE when they stopped it (and it is gone).
 /obj/item/projectile/proc/loft_shot_boards(turf/T, obj/structure/loft/P)
 	if (P && P.wooden && !prob(LOFT_BOARDS_STOP_CHANCE))
-		damage = max(1, round(damage * LOFT_BOARDS_DAMAGE_SHARE))
+		if (damage > 0)
+			damage = max(1, round(damage * LOFT_BOARDS_DAMAGE_SHARE))
 		return TRUE
 	permutated += T
 	playsound(T, "woodfootsteps", 20, TRUE)
@@ -1013,6 +1019,15 @@ var/global/list/loft_treads = null
 	on_impact(T)
 	if (!QDELETED(src))
 		qdel(src)
+
+/// Returns TRUE when this shot can strike AM where it ends: FALSE for people and things on another storey.
+/obj/item/projectile/proc/loft_shot_reaches(atom/movable/AM)
+	if (isliving(AM))
+		var/mob/living/L = AM
+		return !(loft_storey || L.loft_floor) || storey_of(L) == loft_storey
+	if (isobj(AM) && (loft_storey || AM.invisibility))
+		return !loft_shot_passes(AM)
+	return TRUE
 
 /// Returns TRUE when this shot, on its storey, passes by O on another storey (or O is part of a loft).
 /obj/item/projectile/proc/loft_shot_passes(obj/O)
@@ -1363,7 +1378,8 @@ var/global/list/loft_treads = null
 
 // A movement key while on a loft: walk across it, or down the stairs.
 /// Moves this human one step in direct across the loft. Returns TRUE if they moved.
-/mob/living/human/proc/loft_step(direct)
+// delay: the step's time if the caller worked it out already (running costs stamina once per step).
+/mob/living/human/proc/loft_step(direct, delay = null)
 	// Stunned or held down: no steps, here as on the ground.
 	if (!canmove)
 		return FALSE
@@ -1394,7 +1410,7 @@ var/global/list/loft_treads = null
 	var/obj/structure/loft/L = storey_fitting_edge_blocks(here, dest, loft_floor.storey) ? null : loft_walkable(dest, src, loft_floor.storey)
 	if (L)
 		loft_floor = L
-		loft_glide_to(dest, max(1, loft_step_delay()))
+		loft_glide_to(dest, max(1, isnull(delay) ? loft_step_delay() : delay))
 		// Heard in the room below as well as up here.
 		playsound(dest, "woodfootsteps", L.step_volume, TRUE)
 		L.storey_stepped(src)

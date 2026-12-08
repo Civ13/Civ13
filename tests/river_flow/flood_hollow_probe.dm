@@ -101,3 +101,31 @@ var/hollow_runtime_error = FALSE
 	hollow_check(abs(flood_depth_at(locate(1, 4, 1)) - 1.5) < 0.001 && !flood_depth_at(locate(3, 4, 1)), "the rim keeps a lower river out")
 	F.stage[1] = 3.5
 	hollow_check(abs(flood_depth_at(locate(3, 4, 1)) - 2.5) < 0.001 && abs(flood_depth_at(locate(2, 4, 1)) - 0.5) < 0.001, "a river over the rim fills the basin to its own level")
+
+	// Both pools have the same visible depth, but only one is fed by the river.
+	var/turf/rain_pool = locate(3, 4, 1).ChangeTurf(/turf/floor/grass, FALSE, FALSE)
+	var/turf/bank = locate(1, 4, 1).ChangeTurf(/turf/floor/grass, FALSE, FALSE)
+	var/area/outside = get_area(rain_pool)
+	outside.location = AREA_OUTSIDE
+	fishing_grounds = list()
+	F.stage[1] = 0
+	F.restore_hollows(list(1, 0.5))
+	var/band = flood_band_at(rain_pool)
+	var/datum/fishing_ground/stock = fishing_ground_cell(rain_pool, "flooded", 2)
+	hollow_check(band == FLOOD_BAND_ANKLE && !flood_depth_at(bank) && stock.stock == 2, "rain makes an isolated ankle-deep puddle at normal river stage")
+	var/obj/rain_fish = fish_flood_stranding(rain_pool, band, 100)
+	hollow_check(!rain_fish && stock.stock == 2, "an isolated rain puddle neither strands a fish nor spends flood stock")
+	if (rain_fish)
+		qdel(rain_fish)
+	stock.stock = 2
+
+	F.stage[1] = 2.5
+	band = flood_band_at(rain_pool)
+	hollow_check(band == FLOOD_BAND_ANKLE && !fish_flood_stranding(rain_pool, band, 100) && stock.stock == 2, "a rising river still cannot stock a rain puddle behind an unbreached rim")
+
+	F.restore_hollows(list(1, 0))
+	F.stage[1] = 1.1
+	band = flood_band_at(bank)
+	hollow_check(band == FLOOD_BAND_ANKLE && !flood_depth_at(rain_pool), "a real overbank pool has the same depth while the hollow stays dry")
+	var/obj/bank_fish = fish_flood_stranding(bank, band, 100)
+	hollow_check(istype(bank_fish, /obj/item/weapon/reagent_containers/food/snacks/rawfish) && bank_fish.loc == bank && stock.stock == 1, "actual overbank water strands a fish and uses one fish from the stretch")
