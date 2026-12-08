@@ -47,6 +47,7 @@ var/green_runtime_error = FALSE
 		green_spray_checks()
 		green_herbicide_checks()
 		green_fertilizer_checks()
+		green_closed_container_checks()
 		green_hopper_checks()
 	catch(var/exception/e)
 		green_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -185,3 +186,54 @@ var/green_runtime_error = FALSE
 	green_check(H.dust_tile(D) && D.soil_nutrition == 50, "the hopper feeds ploughed soil it passes over")
 	var/turf/grass = locate(17, 7, 1)
 	green_check(!H.dust_tile(grass), "it spends nothing on bare grass")
+
+/mob/living/human/green_container_fixture/New()
+	return
+
+/mob/living/human/green_container_fixture/update_icons()
+	return
+
+/proc/green_closed_container_checks()
+	var/mob/living/human/green_container_fixture/H = new(locate(15, 15, 1))
+	H.a_intent = I_HELP
+	var/obj/structure/farming/plant/P = green_crop(16, 15)
+	var/obj/item/weapon/reagent_containers/glass/farm_chemical/pesticide/J = new
+	J.reagents.add_reagent("pesticide", 8)
+	green_check(H.put_in_active_hand(J), "farmer holds the treatment jug")
+	J.attack_self(H)
+	J.attack_obj(P, H, 0, 0)
+	green_check(!J.is_open_container() && !P.pest_proof && J.reagents.get_reagent_amount("pesticide") == 8, "a capped jug neither treats a plant nor spends its contents")
+	var/obj/structure/farming/plant/other = green_crop(15, 16)
+	J.attack_self(H)
+	spawn(3)
+		J.attack_self(H)
+	J.attack_obj(other, H, 0, 0)
+	green_check(!J.is_open_container() && !other.pest_proof && J.reagents.get_reagent_amount("pesticide") == 8, "closing the lid while aiming cancels the treatment")
+	var/obj/structure/farming/plant/control = green_crop(15, 14)
+	var/spray_before = J.reagents.get_reagent_amount("pesticide")
+	J.attack_self(H)
+	J.attack_obj(control, H, 0, 0)
+	green_check(J.is_open_container() && control.pest_proof && J.reagents.get_reagent_amount("pesticide") == spray_before - 2, "reopening the jug lets the farmer treat a crop once")
+	H.drop_from_inventory(J)
+	var/turf/soil = locate(14, 15, 1)
+	soil.ChangeTurf(/turf/floor/dirt/ploughed, FALSE, FALSE)
+	var/turf/floor/dirt/D = locate(14, 15, 1)
+	D.soil_nutrition = 20
+	var/obj/item/weapon/reagent_containers/glass/fertilizer_sack/S = new
+	S.reagents.add_reagent("synthetic_fertilizer", 20)
+	green_check(H.put_in_active_hand(S), "farmer holds the fertilizer sack")
+	S.attack_self(H)
+	S.attack_turf(D, H, 0, 0)
+	green_check(!S.is_open_container() && D.soil_nutrition == 20 && S.reagents.get_reagent_amount("synthetic_fertilizer") == 20, "a closed sack neither feeds soil nor spends fertilizer")
+	D.soil_nutrition = 20
+	var/fertilizer_before = S.reagents.get_reagent_amount("synthetic_fertilizer")
+	S.attack_self(H)
+	spawn(3)
+		S.attack_self(H)
+	S.attack_turf(D, H, 0, 0)
+	green_check(!S.is_open_container() && D.soil_nutrition == 20 && S.reagents.get_reagent_amount("synthetic_fertilizer") == fertilizer_before, "closing the sack during work cancels spreading")
+	D.soil_nutrition = 20
+	fertilizer_before = S.reagents.get_reagent_amount("synthetic_fertilizer")
+	S.attack_self(H)
+	S.attack_turf(D, H, 0, 0)
+	green_check(S.is_open_container() && D.soil_nutrition == 120 && S.reagents.get_reagent_amount("synthetic_fertilizer") == fertilizer_before - 10, "an open sack feeds the plot at the normal rate")
