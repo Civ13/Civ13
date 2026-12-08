@@ -18,6 +18,7 @@ var/global/list/underground_live_levels = list()
 	// This makes sure that turfs are not changed to space when one side is part of a zone
 	overlays.Cut()
 	var/old_density = density
+	var/was_liquid_water = is_liquid_water(src)
 	var/old_opacity = opacity
 	var/old_dynamic_lighting = dynamic_lighting
 	var/list/old_affecting_lights = affecting_lights
@@ -86,6 +87,8 @@ var/global/list/underground_live_levels = list()
 	if (old_density != W.density)
 		power_point_barrier_changed(W)
 	sun_wall_geometry_changed(W)
+	if (length(sewer_drains) && was_liquid_water != is_liquid_water(W))
+		sewer_outfall_bank_changed(W)
 	return W
 
 /// Copies direction, icon and decals from other onto this turf. Returns FALSE when other is not the same type.

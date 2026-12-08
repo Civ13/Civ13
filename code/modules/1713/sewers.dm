@@ -193,9 +193,21 @@ var/global/list/sewer_pumps = list()
 	if (!T)
 		return 0
 	for (var/d in cardinal)
-		if (istype(get_step(T, d), /turf/floor/beach/water))
+		if (is_liquid_water(get_step(T, d)))
 			return d
 	return 0
+
+// A river freezing or thawing changes its neighbouring outfalls, not the pipes.
+/proc/sewer_outfall_bank_changed(turf/T)
+	var/refreshed = FALSE
+	for (var/d in cardinal)
+		for (var/obj/structure/sewer_piece/drain/D in get_step(T, d))
+			if (QDELETED(D))
+				continue
+			if (!refreshed)
+				refreshed = TRUE
+				sewer_revision++
+			D.sewer_update_icon()
 
 /obj/structure/sewer_piece/drain/sewer_update_icon()
 	var/turf/T = get_turf(src)
