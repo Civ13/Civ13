@@ -103,6 +103,8 @@ var/fax_probe_runtime = FALSE
 	map_storage.clear_bookkeeping()
 	map_storage.saving_z = home.z
 	B.busy = TRUE
+	B.animate_fax("fax_receiving")
+	fax_probe_check(B.icon_state == "fax_receiving", "the live fax is animated when it is saved")
 	var/ref = map_storage.BuildVarDirectory(F, B, 1)
 	fax_probe_check(ref, "the real exporter saves a fax machine")
 	if (!ref)
@@ -112,4 +114,17 @@ var/fax_probe_runtime = FALSE
 	map_storage.clear_bookkeeping()
 	var/savefile/restored = new("fax-test.sav")
 	var/obj/structure/fax_machine/fax_probe/R = map_storage.Load_Entry(restored, ref, starting_loc = home)
+	R?.after_load()
 	fax_probe_check(R && R.fax_number == 2222 && R.paper_sheets == 1 && !R.busy, "number and paper survive save and load; the busy flag does not")
+	fax_probe_check(R?.icon_state == "fax_paper" && !R.animation_until, "a loaded fax with paper displays its idle tray, not an old animation")
+	if (!R)
+		return
+
+	// Older saves can have the sending sprite and an empty paper tray.
+	restored.cd = map_storage.entry_path(restored, ref)
+	restored["icon_state"] << "fax_sending"
+	restored["paper_sheets"] << 0
+	map_storage.clear_bookkeeping()
+	var/obj/structure/fax_machine/fax_probe/empty = map_storage.Load_Entry(restored, ref, starting_loc = locate(53, 6, 1))
+	empty?.after_load()
+	fax_probe_check(empty && empty.icon_state == "fax" && !empty.paper_sheets, "a loaded empty fax displays the empty idle sprite")

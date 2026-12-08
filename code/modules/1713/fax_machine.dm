@@ -34,6 +34,11 @@
 		return TRUE
 	return ..()
 
+/obj/structure/fax_machine/after_load()
+	..()
+	// The live printing animation does not survive a restart.
+	update_icon()
+
 /obj/structure/fax_machine/on_runtime_spawn()
 	..()
 	if (!fax_number)
