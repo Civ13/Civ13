@@ -2301,6 +2301,7 @@
 #include "code\modules\naval\sub_figures.dm"
 #include "code\modules\naval\sub_storeys.dm"
 #include "code\modules\naval\sub_storey_water.dm"
+#include "code\modules\naval\hull_periscope.dm"
 #include "code\modules\naval\sub_torpedo_tubes.dm"
 #include "code\modules\naval\torpedoes.dm"
 #include "code\modules\naval\vessel.dm"
