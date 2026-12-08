@@ -776,6 +776,14 @@ SUITES = {
             'code/game/objects/tile_occupancy.dm',
             'code/game/turfs/turf.dm',
             'config/crafting/material_recipes_global.txt')},
+    # Cellars dug under the ground and the tunnel rules.
+    'storey_cellars': {'files': ('tests/storey_cellars/test_sources.py',),
+        'paths': ('tests/storey_cellars/', 'code/modules/multiz/storey_cellars.dm'), 'shared_paths': (
+            'code/modules/multiz/loft_storeys.dm',
+            'code/modules/multiz/dug_underground.dm',
+            'code/modules/multiz/structures.dm',
+            'code/modules/1713/tools.dm',
+            'code/modules/1713/underground_excavation.dm')},
     # Gap jumps: Jump Across, catching an edge you come up short of or walk off, hanging.
     'gap_jump': {'files': ('tests/gap_jump/test_sources.py',),
         'paths': ('tests/gap_jump/', 'code/modules/multiz/gap_jump.dm'), 'shared_paths': (
