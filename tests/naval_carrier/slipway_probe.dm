@@ -236,11 +236,11 @@ var/naval_runtime_error = FALSE
 	var/turf/hold_spot = null
 	for (var/turf/L in FB.cells())
 		if (loft_walkable(L, null, -1) && !(locate(/obj/structure/loft_stairs) in L))
-			var/fitted = FALSE
-			for (var/obj/structure/S in L)
-				if (S.storey_fitting)
-					fitted = TRUE
-			if (!fitted)
+			var/hold_fitted = FALSE
+			for (var/obj/structure/hold_piece in L)
+				if (hold_piece.storey_fitting)
+					hold_fitted = TRUE
+			if (!hold_fitted)
 				hold_spot = L
 				break
 	var/obj/structure/closet/crate/hold_cargo = new(hold_spot)
