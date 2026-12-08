@@ -16,6 +16,10 @@
 /obj/map_metadata/wi_probe/New()
 	return
 /area/caribbean/wi_probe
+
+// The generic roof is all the shelter check needs; skip its area transitions.
+/obj/roof/wi_probe/New()
+	return
 var/wi_failures = 0
 var/wi_runtime_error = FALSE
 /proc/wi_check(condition, label)
@@ -147,7 +151,9 @@ var/wi_runtime_error = FALSE
 
 	var/obj/structure/lean_to/shelter = new(field)
 	var/obj/structure/weather_instrument/anemometer/sheltered_cups = new(field)
+	var/obj/structure/weather_vane/sheltered_vane = new(field)
 	wi_check(under_canopy(field), "the lean-to shelters the instrument tile")
+	wi_check(sheltered_vane.sheltered() && sheltered_vane.icon_state == initial(sheltered_vane.icon_state), "a weather vane does not follow the wind under a lean-to")
 	out.weather_tick()
 	sheltered_cups.weather_tick()
 	wi_check(!out.rain_mm, "rain cannot fill a gauge under a lean-to")
@@ -156,6 +162,15 @@ var/wi_runtime_error = FALSE
 	out.weather_tick()
 	sheltered_cups.weather_tick()
 	wi_check(out.rain_mm > 0 && sheltered_cups.icon_state == "anemometer", "both instruments work again after removing the lean-to")
+	sheltered_vane.turn_to_wind()
+	var/expected_wind_icon = "weather_vane_[lowertext(dir2text(weather_wind_dir_at(field)))]"
+	wi_check(!sheltered_vane.sheltered() && sheltered_vane.icon_state == expected_wind_icon, "the weather vane follows the wind again once uncovered")
+	var/turf/roofed_site = locate(23, 37, 1)
+	new /obj/roof/wi_probe(roofed_site)
+	var/obj/structure/weather_vane/roofed_vane = new(roofed_site)
+	wi_check(roofed_vane.sheltered(), "the weather vane is also sheltered by an overhead roof in an outdoor area")
+	qdel(roofed_vane)
+	qdel(sheltered_vane)
 	qdel(sheltered_cups)
 
 	// The anemometer.
