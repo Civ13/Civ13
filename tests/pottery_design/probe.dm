@@ -28,6 +28,7 @@ var/pd_runtime_error = FALSE
 	OpenPort("none")
 	try
 		pd_checks()
+		pd_travel_capacity_checks()
 		pd_tile_checks()
 	catch(var/exception/e)
 		pd_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -90,6 +91,37 @@ var/pd_runtime_error = FALSE
 	pd_check(!mood_is_art(P), "but not while carried")
 	var/obj/item/weapon/reagent_containers/food/drinks/clay/designed/bare = new(T)
 	pd_check(!mood_is_art(bare), "a bare pot is not art")
+
+/proc/pd_travel_capacity_checks()
+	var/turf/here = locate(1, 2, 1)
+	var/turf/there = locate(5, 5, 1)
+	for (var/shape in list("cup", "amphora"))
+		var/capacity = pottery_shapes[shape]["volume"]
+		var/held_water = shape == "cup" ? 20 : 40
+		var/obj/item/weapon/reagent_containers/food/drinks/clay/designed/P = new(here)
+		P.set_design(shape, "white slip", null, null, null)
+		P.reagents.add_reagent("water", held_water, safety = TRUE)
+		var/kind = region_travel_generic_kind(P)
+		var/obj/item/weapon/reagent_containers/food/drinks/clay/designed/arrival = region_travel_make_generic(kind, there)
+		pd_check(istype(arrival) && arrival.shape == shape && arrival.glaze == "white slip", "travelling [shape] retains its shape and glaze")
+		if (!istype(arrival))
+			continue
+		pd_check(arrival.reagents.get_reagent_amount("water") == held_water, "travelling [shape] retains its water")
+		pd_check(arrival.volume == capacity && arrival.reagents.maximum_volume == capacity, "travelling [shape] still holds its original [capacity] units")
+		pd_check(arrival.reagents.get_free_space() == capacity - held_water, "travelling [shape] can still be filled to the correct level")
+
+	// Cups restored by earlier versions could already hold more than 30.
+	var/obj/item/weapon/reagent_containers/food/drinks/clay/designed/old_cup = new(here)
+	old_cup.set_design("cup", null, null, null, null)
+	old_cup.reagents.maximum_volume = 100
+	old_cup.reagents.add_reagent("water", 45, safety = TRUE)
+	var/obj/item/weapon/reagent_containers/food/drinks/clay/designed/loaded = region_travel_make_generic(region_travel_generic_kind(old_cup), there)
+	pd_check(istype(loaded) && loaded.reagents.get_reagent_amount("water") == 45 && loaded.reagents.get_free_space() == 0, "a previously overfilled cup keeps its liquid but refuses a refill")
+	if (istype(loaded))
+		loaded.reagents.remove_reagent("water", 10, safety = TRUE)
+		pd_check(loaded.reagents.total_volume == 35 && loaded.reagents.get_free_space() == 0, "an overfilled cup cannot be topped up after partial draining")
+		loaded.reagents.remove_reagent("water", 15, safety = TRUE)
+		pd_check(loaded.reagents.total_volume == 20 && loaded.reagents.get_free_space() == 10, "draining an old overfilled cup restores its 30-unit limit")
 
 /mob/living/human/pd_painter/New()
 	return
