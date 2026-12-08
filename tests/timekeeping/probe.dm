@@ -17,6 +17,11 @@
 	return
 /area/tk_indoors
 	location = AREA_INSIDE
+/area/tk_outdoors
+	location = AREA_OUTSIDE
+/obj/roof/tk_probe/New()
+	// Keep the outdoor area unchanged so this tests the overhead cover itself.
+	return
 /mob/living/human/tk_fixture
 	m_intent = "stealth"
 	var/list/heard = list()
@@ -80,6 +85,21 @@ var/tk_runtime_error = FALSE
 	IN.contents += locate(3, 2, 1)
 	var/obj/structure/sundial/SD2 = new(locate(3, 2, 1))
 	tk_check(findtext(SD2.reading(), "roof"), "no sun under a roof")
+	var/area/tk_outdoors/Yard = new
+	var/turf/open_site = locate(8, 3, 1)
+	var/turf/roofed_site = locate(9, 3, 1)
+	Yard.contents += open_site
+	Yard.contents += roofed_site
+	Yard.weather = WEATHER_NONE
+	var/obj/structure/sundial/open_dial = new(open_site)
+	var/obj/structure/sundial/roofed_dial = new(roofed_site)
+	tk_check(findtext(open_dial.reading(), "shadow falls"), "the outdoor sundial reads in clear daylight")
+	var/obj/structure/lean_to/canopy = new(open_site)
+	new /obj/roof/tk_probe(roofed_site)
+	tk_check(findtext(open_dial.reading(), "No sun"), "a lean-to blocks the sundial in an outdoor area")
+	tk_check(findtext(roofed_dial.reading(), "No sun"), "an overhead roof blocks the sundial even in an outdoor area")
+	qdel(canopy)
+	tk_check(findtext(open_dial.reading(), "shadow falls"), "a sundial reads again after removing the lean-to")
 
 	// Water clock: fill, read, drain.
 	var/obj/structure/water_clock/WC = new(locate(5, 2, 1))
