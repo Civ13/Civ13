@@ -281,27 +281,8 @@
 	if (!H || !D)
 		return null
 	var/obj/structure/loft/below_deck/F = below_deck_at(D) || below_deck_hold_lay(D)
-	for (var/atom/movable/A in H.contents.Copy())
-		if (QDELETED(A) || A.loc != H || istype(A, /atom/movable/lighting_overlay))
-			continue
-		if (istype(A, /obj/structure/multiz))
-			// A ladder down to the hold: a hatch in her deck instead, and its
-			// partner on deck goes too.
-			for (var/obj/structure/multiz/partner in D)
-				qdel(partner)
-			qdel(A)
-			below_deck_hatch_fit(D)
-			continue
-		if (istype(A, /obj/covers) || istype(A, /obj/effect))
-			qdel(A)
-			continue
-		A.forceMove(D)
-		if (istype(A, /obj/structure))
-			var/obj/structure/S = A
-			S.storey_fitting_put(-1)
-		else if (istype(A, /obj/item))
-			var/obj/item/I = A
-			I.loft_item_put_up(-1)
+	if (hull_storey_take_level_tile(H, D, -1))
+		below_deck_hatch_fit(D)
 	return F
 
 /// Fits a deck hatch with its ladder down at deck tile T. Returns it, or null when T has one.
@@ -309,6 +290,15 @@
 	if (!T || below_deck_companionway_at(T) || (locate(/obj/structure/loft_stairs) in T))
 		return null
 	return new /obj/structure/loft_stairs/below_deck/hatch(T)
+
+// A bulkhead in her hold: nobody below walks through it.
+/obj/structure/loft/below_deck/bulkhead
+	name = "bulkhead"
+	desc = "A steel wall across the space under her deck."
+	icon = 'icons/turf/walls.dmi'
+	icon_state = "b_wood_wall"
+	blocks = TRUE
+	wooden = FALSE
 
 // A hatch straight down, its ladder on its own tile: the planking is laid
 // under it, not beside it. Click it to climb down or up.

@@ -74,10 +74,11 @@
 /datum/craft_body/built/contains(turf/T)
 	return T && placed() && T.z == z && offset_index["[T.x - px],[T.y - py]"]
 
-// The level her upper deck stands on, or 0 where the map has none above her.
-/// Returns the z level of the deck above this hull, or 0 when it is not placed.
+// The level her upper deck stands on: none, her decks above are storeys.
+/// Returns 0: a sea hull carries nothing on the levels above her (airships override).
 /datum/craft_body/built/proc/upper_z()
-	return placed() ? building_upper_z(z) : 0
+	// Her decks above are storeys of her own tiles now (naval/hull_storeys.dm).
+	return 0
 
 // The tile above hull tile S when it is part of her upper deck: it holds the
 // upper face of a roof built on S, or the top of a ladder that stands on S.

@@ -118,4 +118,107 @@
 		return "Build it on her upper deck, to climb to a second deck."
 	return null
 
+// A deck that stood on another level (a ship from before her decks were
+// storeys): what stood on tile from is put on her tile to, on storey. Floors
+// there go (the storey has its own), and so do ladders between the levels,
+// with their other ends on to; anyone there steps onto her deck. Returns
+// TRUE when a ladder was taken out, so the caller fits a way between storeys.
+/// Moves what stands on level tile from onto hull tile to as storey storey.
+/proc/hull_storey_take_level_tile(turf/from, turf/to, storey)
+	. = FALSE
+	for (var/atom/movable/A in from.contents.Copy())
+		if (QDELETED(A) || A.loc != from || istype(A, /atom/movable/lighting_overlay))
+			continue
+		if (istype(A, /obj/structure/multiz))
+			for (var/obj/structure/multiz/partner in to)
+				qdel(partner)
+			qdel(A)
+			. = TRUE
+			continue
+		if (istype(A, /obj/covers) || istype(A, /obj/effect) || istype(A, /obj/roof))
+			qdel(A)
+			continue
+		A.forceMove(to)
+		if (istype(A, /obj/structure))
+			var/obj/structure/S = A
+			S.storey_fitting_put(storey)
+		else if (istype(A, /obj/item))
+			var/obj/item/I = A
+			I.loft_item_put_up(storey)
+
+/// Fits a deck ladder at hull tile T up to storey (from the one under it), facing a neighbour decked on that storey. Returns it or null.
+/proc/hull_storey_ladder_fit(turf/T, storey)
+	if (!T || (locate(/obj/structure/loft_stairs) in T))
+		return null
+	for (var/d in cardinal)
+		if (loft_at(get_step(T, d), storey))
+			var/obj/structure/loft_stairs/deck_ladder/L = storey >= 2 ? new /obj/structure/loft_stairs/deck_ladder/upper(T) : new /obj/structure/loft_stairs/deck_ladder(T)
+			L.set_dir(d)
+			if (storey >= 2)
+				L.storey_fitting_put(storey - 1)
+			return L
+	return null
+
+// Her decks from before they were storeys: the upper face of each roof over
+// her deck on the level above, and of each roof on that deck two levels up,
+// comes down onto her own tiles as storeys 1 and 2, with all that stood on
+// them. The roof over her deck stays, sheltering it; ladders between the
+// levels become deck ladders. Airships keep their decks on their levels.
+/// Brings her old decks on the levels above down onto her tiles. Returns how many tiles came down.
+/datum/craft_body/built/proc/raise_level_decks()
+	. = 0
+	if (!placed() || istype(src, /datum/craft_body/built/air))
+		return
+	var/uz = building_upper_z(z)
+	if (!uz)
+		return
+	var/tz = building_upper_z(uz)
+	var/list/ups = list()
+	var/list/tops = list()
+	for (var/turf/S in cells())
+		var/turf/U = upper_deck_cell(S, uz)
+		if (!U)
+			continue
+		ups[S] = U
+		var/turf/A = tz ? upper_deck_cell(U, tz) : null
+		if (A)
+			tops[S] = A
+	for (var/turf/S in ups)
+		if (!loft_at(S, 1))
+			new /obj/structure/loft/upper_deck(S)
+		for (var/obj/roof/R in S)
+			R.building_pair_id = null
+			R.building_floor_z = 0
+	for (var/turf/S in tops)
+		if (!loft_at(S, 2))
+			new /obj/structure/loft/upper_deck/second(S)
+	var/list/ladders = list()
+	for (var/turf/S in tops)
+		if (hull_storey_take_level_tile(tops[S], S, 2))
+			ladders[S] = 2
+		.++
+	for (var/turf/S in ups)
+		if (hull_storey_take_level_tile(ups[S], S, 1) && !ladders[S])
+			ladders[S] = 1
+		.++
+	for (var/turf/S in ladders)
+		hull_storey_ladder_fit(S, ladders[S])
+
+// A wall of a deck that is a storey is a storey wall (loft_storeys.dm): solid
+// to the people on that storey only. A floor there is the storey's planking.
+/// Builds what floor or wall cover path stands for on storey of hull tile T. Returns it, or null.
+/proc/hull_storey_cover_piece(turf/T, storey, path)
+	var/obj/covers/sample = path
+	if (!initial(sample.wall))
+		return loft_at(T, storey)
+	if (storey < 0)
+		var/obj/structure/loft/below_deck/W = new /obj/structure/loft/below_deck/bulkhead(T)
+		return W
+	var/obj/structure/loft/wall/W = new(T)
+	W.storey = storey
+	W.hide_level = storey_hide_level(storey)
+	W.invisibility = W.hide_level
+	W.loft_ghost_show()
+	return W
+
 #undef HULL_STOREY_TOP

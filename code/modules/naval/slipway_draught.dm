@@ -378,23 +378,6 @@
 			return "Her [P["name"]] needs [N ? N.name : P["node"]] research."
 	return null
 
-// The tile of level (-1 her hold, 0 the berth, 1 her deck above, 2 her
-// second deck above) over or under berth tile T, or null where the map has no
-// such level.
-/// Returns the turf at the same x, y as T on the given level above or below it, or null when none exists.
-/proc/draught_level_turf(turf/T, level)
-	if (!T || !level)
-		return T
-	if (level < 0)
-		var/lz = multiz_level_below(T.z)
-		return lz ? locate(T.x, T.y, lz) : null
-	var/uz = T.z
-	for (var/i = 1, i <= level, i++)
-		uz = building_upper_z(uz)
-		if (!uz)
-			return null
-	return locate(T.x, T.y, uz)
-
 // Builds one piece of her other decks over or under berth tile T.
 /// Places the deck piece described by entry on turf T for plan P.
 /obj/structure/slipway/proc/draught_place_deck(datum/slipway_design/draught/P, list/entry, turf/T)
@@ -403,67 +386,49 @@
 			// Her hold is a storey under her deck (below_deck.dm).
 			return below_deck_hold_lay(T)
 		if ("deck", "top")
-			// A roof over the deck below, its upper face this deck
-			// (building_levels.dm).
+			// A roof over the deck below, its top this deck: a storey of her
+			// own tiles (hull_storeys.dm).
 			var/level = entry[2] == "top" ? 2 : 1
-			var/turf/below = draught_level_turf(T, level - 1)
-			var/turf/U = draught_level_turf(T, level)
-			if (!U || !below)
+			if (loft_at(T, level) || (level == 2 && !loft_at(T, 1)))
 				return null
-			var/obj/roof/R = new /obj/roof/wood(below)
-			var/obj/covers/repairedfloor/F = new(U)
-			F.building_take_upper_face(R)
-			building_link(R, F)
-			return R
+			hull_storey_roof_build(T, level, /obj/roof/wood)
+			return loft_at(T, level)
 		if ("decked")
 			var/level = entry[3]
-			// A piece in her hold stands on her deck tile, a fitting of the storey below.
-			var/turf/L = level == -1 ? T : draught_level_turf(T, level)
+			// A piece on another deck stands on her deck tile, a fitting of that storey.
+			var/turf/L = T
 			var/list/xy = splittext(entry[1], ",")
 			var/list/C = P.draught.deck_cell(level, text2num(xy[1]), text2num(xy[2]))
 			var/list/F = ship_draught_pieces()[entry[4]]
 			if (!L || !C || !F)
 				return null
 			var/path = F["path"]
+			// A wall or floor on another deck is that storey's own (hull_storeys.dm).
+			if (level && ispath(path, /obj/covers))
+				return hull_storey_cover_piece(L, level, path)
 			var/atom/movable/M = new path(L)
 			M.set_dir(draught_dir(C[2]))
 			draught_fit_piece(M, F)
-			if (level == -1 && istype(M, /obj/structure))
+			if (level && istype(M, /obj/structure))
 				var/obj/structure/S = M
-				S.storey_fitting_put(-1)
+				S.storey_fitting_put(level)
+			else if (level && istype(M, /obj/item))
+				var/obj/item/I = M
+				I.loft_item_put_up(level)
 			return M
 		if ("ladder")
+			// From her hold, a hatch in her deck; from her deck or upper deck,
+			// a ladder up to the storey above (hull_storeys.dm).
 			if (entry[3] == -1)
 				return below_deck_hatch_fit(T)
-			var/turf/foot = draught_level_turf(T, entry[3])
-			var/turf/head = draught_level_turf(T, entry[3] + 1)
-			if (!foot || !head)
-				return null
-			var/obj/structure/multiz/ladder/up/placed/up = new(foot)
-			var/obj/structure/multiz/ladder/placed/down = new(head)
-			up.find_target()
-			down.find_target()
-			return up
+			return hull_storey_ladder_fit(T, entry[3] + 1)
 	return null
 
-// Why her other decks cannot be built at this berth, or null: her deck above
-// wants open air over it. Her hold is a storey under her deck and needs nothing.
+// Why her other decks cannot be built at this berth, or null. All her decks are
+// storeys of her own tiles now (below_deck.dm, hull_storeys.dm), so none: the
+// hook stays for kinds of berth that may refuse one.
 /// Returns why the deck levels of draught D cannot be built on the berth, or null.
 /obj/structure/slipway/proc/draught_decks_refusal(datum/ship_draught/D, list/berth)
-	for (var/turf/T in berth)
-		var/key = berth[T]
-		if (D.decks["1"] && D.decks["1"][key])
-			var/turf/U = draught_level_turf(T, 1)
-			if (!U)
-				return "There is no level above the berth for the [D.name]'s deck above."
-			if (!building_open_turf(U) || (locate(/obj/covers) in U) || slipway_dense_in(U))
-				return "Her deck above needs open air over the berth: [(locate(/obj/covers) in U) ? "a floor" : U.name] at [U.x],[U.y] is in the way."
-		if (D.decks["2"] && D.decks["2"][key])
-			var/turf/U = draught_level_turf(T, 2)
-			if (!U)
-				return "There is no level high enough above the berth for the [D.name]'s second deck above."
-			if (!building_open_turf(U) || (locate(/obj/covers) in U) || slipway_dense_in(U))
-				return "Her second deck above needs open air over the berth: [(locate(/obj/covers) in U) ? "a floor" : U.name] at [U.x],[U.y] is in the way."
 	return null
 
 // The engines piece index of plan P makes, each list(path, cc), for the
