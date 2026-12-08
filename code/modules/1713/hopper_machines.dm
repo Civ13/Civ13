@@ -117,6 +117,9 @@
 		return FALSE
 	gate_shut = shut
 	playsound(src, 'sound/items/Ratchet.ogg', 30, TRUE)
+	if (gate_shut && working)
+		working = FALSE
+		update_icon()
 	if (!gate_shut && hopper_count())
 		next_step = world.time + HOPPER_IDLE_RECHECK / 6
 		processing_objects |= src
