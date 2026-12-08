@@ -32,7 +32,7 @@
 	var/datum/hull_ledger/L = hull_ledgers.len ? hull_ledger_at(T) : null
 	if (L)
 		if (storey < 0)
-			return below_deck_flood_share(T)
+			return below_deck_flood_share(T, storey)
 		return L.storey_water_at(T, storey)
 	var/depth = flood_depth_at(T)
 	if (depth <= 0)

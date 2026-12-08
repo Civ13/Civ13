@@ -49,10 +49,9 @@
 #define BELOW_DECK_SIGHT 7
 // Over everything on the map, under the HUD: the blanks outside the cabin.
 #define BELOW_DECK_BLIND_LAYER 25
-// Share of her bilge (or of the compartment) at which the space below is full.
-#define BELOW_DECK_FULL 0.5
-// Share at which the crew below are told the water is rising.
-#define BELOW_DECK_WET 0.25
+// How full a storey below her deck is (below_deck_flood_share with a storey)
+// when the people on it are told the water is rising.
+#define BELOW_DECK_WET 0.08
 #define BELOW_DECK_WARN_DELAY 600
 #define BELOW_DECK_DISMANTLE_TIME 30
 #define BELOW_DECK_PLANKING_WOOD 3
@@ -79,10 +78,6 @@
 	invisibility = 35
 	// The shade the people below see on this tile when no lamp is near.
 	var/tmp/obj/effect/below_deck_dark/dark = null
-	// How full of her water (below_deck_flood_share) this space is when the
-	// people in it are told it is rising, and when it drives them out.
-	var/flood_wet = BELOW_DECK_WET
-	var/flood_full = BELOW_DECK_FULL
 	var/wet_text = "Seawater sloshes about your knees below deck. She needs bailing, or this space will fill."
 
 /obj/structure/loft/below_deck/persistence_runtime_var(key)
@@ -132,6 +127,9 @@
 	below_deck_sight_clear(H)
 
 /obj/structure/loft/below_deck/attackby(obj/item/W, mob/living/human/user)
+	// A leak in her bottom, patched from her bilge (hull_bilge.dm).
+	if (hull_bilge_patch_attack(W, user, src))
+		return TRUE
 	if (ishuman(user) && (is_tool(W, TOOL_HAMMER) || is_tool(W, TOOL_CROWBAR)))
 		below_deck_dismantle(user, src, BELOW_DECK_PLANKING_WOOD)
 		return TRUE
@@ -242,8 +240,7 @@
 	return ..()
 
 /obj/structure/loft_stairs/below_deck/climb_refusal(mob/living/human/H)
-	var/obj/structure/loft/below_deck/L = loft_at(top_turf(), storey)
-	if (below_deck_flood_share(get_turf(src)) >= (istype(L) ? L.flood_full : BELOW_DECK_FULL))
+	if (below_deck_flood_share(top_turf(), storey) >= 1)
 		return "The space below is full of water. Bail her out first."
 	return null
 
@@ -362,17 +359,26 @@
 // The water below deck at T as a share of what the space can hold: her
 // compartment's when bulkheads part her, else her whole bilge. She is full
 // when going down.
-/// Returns how full of water the space below deck at T is, from 0 to 1.
-/proc/below_deck_flood_share(turf/T)
+// With a storey, how full that storey is: her water fills her from the
+// lowest storey on the tile, her bilge (hull_bilge.dm), upward, each storey
+// taking HULL_BILGE_LAYER of what she holds before the next one wets.
+/// Returns how full of water the space below deck at T is (or storey there), from 0 to 1.
+/proc/below_deck_flood_share(turf/T, storey = null)
 	var/datum/hull_ledger/L = hull_ledger_at(T)
 	if (!L)
 		return 0
 	if (L.sinking)
 		return 1
+	var/share
 	var/b = L.bay_at(T)
 	if (b && L.bay_water.len >= 2 && b <= L.bay_water.len)
-		return clamp(L.bay_water[b] / max(0.01, L.bay_capacity(b)), 0, 1)
-	return L.fill()
+		share = clamp(L.bay_water[b] / max(0.01, L.bay_capacity(b)), 0, 1)
+	else
+		share = L.fill()
+	if (isnull(storey) || storey >= 0)
+		return share
+	var/above_bilge = max(0, storey - hull_bilge_storey(T))
+	return clamp((share - above_bilge * HULL_BILGE_LAYER) / HULL_BILGE_LAYER, 0, 1)
 
 // Why new_type cannot be built on T, for below-deck pieces, or null.
 /// Returns the reason a companionway or below-deck planking cannot be built on T, or null.
@@ -520,31 +526,38 @@
 /// Warns H of rising water below deck, or drives them up when the space is full.
 /proc/below_deck_flood_tick(mob/living/human/H)
 	var/turf/T = get_turf(H)
-	var/share = below_deck_flood_share(T)
 	var/obj/structure/loft/below_deck/L = H.loft_floor
 	if (!istype(L))
 		return FALSE
-	if (share >= L.flood_full)
-		L.flood_drive_up(H)
+	var/share = below_deck_flood_share(T, L.storey)
+	if (share >= 1)
+		below_deck_flood_drive_up(H)
 		return TRUE
-	if (share >= L.flood_wet && (isnull(H.below_deck_warned_at) || world.time >= H.below_deck_warned_at + BELOW_DECK_WARN_DELAY))
+	if (share >= BELOW_DECK_WET && (isnull(H.below_deck_warned_at) || world.time >= H.below_deck_warned_at + BELOW_DECK_WARN_DELAY))
 		H.below_deck_warned_at = world.time
-		to_chat(H, SPAN_WARNING(L.wet_text))
+		to_chat(H, SPAN_WARNING(hull_bilge_storey(T) == L.storey ? HULL_BILGE_WET_TEXT : L.wet_text))
 	return FALSE
 
-/// Drives H, on this storey, up out of the water: onto her deck by the nearest companionway.
-/obj/structure/loft/below_deck/proc/flood_drive_up(mob/living/human/H)
-	var/obj/structure/loft_stairs/below_deck/S = below_deck_nearest_companionway(get_turf(H))
+// Up out of the water by the nearest way up from this storey: onto her deck,
+// or up onto the storey over it (out of her bilge into her hold).
+/// Drives H up out of a flooded storey below her deck by the nearest companionway or hatch.
+/proc/below_deck_flood_drive_up(mob/living/human/H)
+	var/obj/structure/loft/below_deck/L = H.loft_floor
+	var/obj/structure/loft_stairs/below_deck/S = below_deck_nearest_companionway(get_turf(H), null, L.storey)
+	if (S && S.from_storey && H.loft_descend(S))
+		H.adjustOxyLoss(5)
+		H.visible_message(SPAN_WARNING("[H] scrambles up out of the water below, soaked."), SPAN_DANGER("The water fills this space! You struggle up the ladder, coughing up seawater."))
+		return
 	H.loft_leave(S ? get_turf(S) : null, "moved")
 	H.adjustOxyLoss(10)
 	H.visible_message(SPAN_WARNING("[H] scrambles up from below deck, coughing up seawater."), SPAN_DANGER("The sea fills the space below deck! You struggle up onto the deck, half drowned."))
 
-/// Returns the companionway nearest T within sight that starts on storey from (her deck by default), or null.
-/proc/below_deck_nearest_companionway(turf/T, from = 0)
+/// Returns the companionway nearest T within sight that starts on storey from (her deck by default; null: any) and leads down to storey to (null: any), or null.
+/proc/below_deck_nearest_companionway(turf/T, from = 0, to_storey = null)
 	var/best = null
 	var/best_dist = INFINITY
 	for (var/obj/structure/loft_stairs/below_deck/S in range(BELOW_DECK_SIGHT, T))
-		if (S.from_storey != from)
+		if ((!isnull(from) && S.from_storey != from) || (!isnull(to_storey) && S.storey != to_storey))
 			continue
 		var/d = get_dist(S, T)
 		if (d < best_dist)
@@ -582,7 +595,6 @@
 #undef BELOW_DECK_LAMP_RANGE
 #undef BELOW_DECK_SIGHT
 #undef BELOW_DECK_BLIND_LAYER
-#undef BELOW_DECK_FULL
 #undef BELOW_DECK_WET
 #undef BELOW_DECK_WARN_DELAY
 #undef BELOW_DECK_DISMANTLE_TIME
