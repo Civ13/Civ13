@@ -45,8 +45,9 @@ def prepared_sources(root, prefix):
     marker = '/obj/item/weapon/defibrillator/proc/reattach_paddles(mob/user)\n'
     sources[HOOK_PATHS[4]] = replace_once(sources[HOOK_PATHS[4]], marker,
         marker+'\tif (flax_scene)\n\t\tflax_scene.dispatch("paddles", user, paddles, src)\n')
-    chat = replace_once(sources[HOOK_PATHS[5]], '/proc/to_chat_wrapper(target, message)\n',
-        '/proc/to_chat_wrapper(target, message)\n\tif (flax_scene)\n\t\tflax_scene.notice_sent(target, message)\n')
+    marker = '/proc/to_chat_wrapper(target, message, direct = TRUE)\n'
+    chat = replace_once(sources[HOOK_PATHS[5]], marker,
+        marker+'\tif (flax_scene)\n\t\tflax_scene.notice_sent(target, message)\n')
     sources[HOOK_PATHS[5]] = replace_once(chat, "'interface/chat/chat.html'", "'"+prefix+'_chat.html' + "'")
     return sources
 
