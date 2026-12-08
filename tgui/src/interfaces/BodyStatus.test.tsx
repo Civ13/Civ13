@@ -74,6 +74,27 @@ it('sums the balance up as adequate groups, the stamina bonus and enjoyment', ()
   expect(section('Balance').textContent).not.toContain('Enjoying');
 });
 
+it('shows the well fed bonuses beside the stamina stat, and how to earn them when there are none', () => {
+  render(<BodyStatus {...props(fixture('body-status'))} />);
+  const fed = section('Balance').querySelector('.body-fed')!;
+  expect(fed.textContent).toBe('+3% practice3% stamina back on mining and choppingWell fed');
+  expect(section('Balance').querySelectorAll('.body-stat')).toHaveLength(3);
+  expect(section('Balance').textContent).toContain('Being well fed grows as every nutrient group nears plenty.');
+  expect(section('Balance').textContent).not.toContain('Keep every nutrient group');
+  cleanup();
+  render(<BodyStatus {...props({ ...fixture('body-status'), practice_bonus: 10, work_refund: 8 })} />);
+  expect(section('Balance').querySelector('.body-fed')!.textContent).toBe('+10% practice8% stamina back on mining and choppingWell fed');
+  for (const none of [{ practice_bonus: 0, work_refund: 0 }, { practice_bonus: undefined, work_refund: undefined }, { practice_bonus: -4, work_refund: 'x' }]) {
+    cleanup();
+    render(<BodyStatus {...props({ ...fixture('body-status'), ...none })} />);
+    const balance = section('Balance');
+    expect(balance.querySelector('.body-fed')).toBeNull(); expect(balance.querySelectorAll('.body-stat')).toHaveLength(2);
+    expect(balance.textContent).not.toContain('Well fed');
+    expect(balance.textContent).toContain('+7% stamina');
+    expect(balance.textContent).toContain('Keep every nutrient group above adequate, toward plenty, for faster practice and lighter mining and chopping.');
+  }
+});
+
 it('shows malnourishment and scurvy only when the body has them', () => {
   render(<BodyStatus {...props(fixture('body-status'))} />);
   expect(screen.queryByRole('region', { name: 'Malnourishment' })).toBeNull();

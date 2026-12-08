@@ -164,6 +164,8 @@
 	if (do_after(H, duration, src) && quarry_ready(H, W, site, identity))
 		if (!quarry_take_load())
 			to_chat(H, SPAN_WARNING("Clear the loose rock beside the cluster before mining more."))
+		else
+			resource_work_finished(H) // weighted_stamina.dm
 	working = FALSE
 	return TRUE
 

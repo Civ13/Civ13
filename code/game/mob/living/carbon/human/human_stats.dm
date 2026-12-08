@@ -145,6 +145,12 @@
 			multiplier = min(multiplier, gain_cap)
 
 	var/increase_multiple = 0.001 // 1 / 1000, to prevent crazy ugly decimals
+	// Being well fed adds up to 10% to practice gains (diet/diet.dm). It scales the
+	// rounded gain so small gains keep it; fitness stats have their own diet bonus,
+	// and magic and philosophy (scholarship) are left out.
+	var/practice = 1
+	if (multiplier > 0 && !(statname in list("strength", "stamina", "dexterity", "magic", "philosophy")))
+		practice += diet_practice_bonus()
 	var/before_value = stats[statname][1]
 	var/before_max = stats[statname][2]
 
@@ -156,28 +162,28 @@
 		stats[statname][2] *= 1 + gain
 
 	else if (list("rifle", "pistol", "bows", "machinegun" ).Find(statname))
-		stats[statname][1] *= (1 + round(multiplier/150, increase_multiple))
-		stats[statname][2] *= (1 + round(multiplier/150, increase_multiple))
+		stats[statname][1] *= (1 + round(multiplier/150, increase_multiple) * practice)
+		stats[statname][2] *= (1 + round(multiplier/150, increase_multiple) * practice)
 
 	else if (statname == "swords")
-		stats[statname][1] *= (1 + round(multiplier/150, increase_multiple))
-		stats[statname][2] *= (1 + round(multiplier/150, increase_multiple))
+		stats[statname][1] *= (1 + round(multiplier/150, increase_multiple) * practice)
+		stats[statname][2] *= (1 + round(multiplier/150, increase_multiple) * practice)
 
 	else if (statname == "crafting")
-		stats[statname][1] *= (1 + round(multiplier/500, increase_multiple))
-		stats[statname][2] *= (1 + round(multiplier/500, increase_multiple))
+		stats[statname][1] *= (1 + round(multiplier/500, increase_multiple) * practice)
+		stats[statname][2] *= (1 + round(multiplier/500, increase_multiple) * practice)
 
 	else if (statname == "medical")
-		stats[statname][1] *= (1 + round(multiplier/100, increase_multiple))
-		stats[statname][2] *= (1 + round(multiplier/100, increase_multiple))
+		stats[statname][1] *= (1 + round(multiplier/100, increase_multiple) * practice)
+		stats[statname][2] *= (1 + round(multiplier/100, increase_multiple) * practice)
 
 	else if (statname == "farming")
-		stats[statname][1] *= (1 + round(multiplier/200, increase_multiple))
-		stats[statname][2] *= (1 + round(multiplier/200, increase_multiple))
+		stats[statname][1] *= (1 + round(multiplier/200, increase_multiple) * practice)
+		stats[statname][2] *= (1 + round(multiplier/200, increase_multiple) * practice)
 
 	else if (statname == "magic")
-		stats[statname][1] *= (1 + round(multiplier/100, increase_multiple))
-		stats[statname][2] *= (1 + round(multiplier/100, increase_multiple))
+		stats[statname][1] *= (1 + round(multiplier/100, increase_multiple) * practice)
+		stats[statname][2] *= (1 + round(multiplier/100, increase_multiple) * practice)
 
 	else if (list("strength", "stamina").Find(statname))
 		var/gain = round(multiplier/150, increase_multiple)
@@ -187,12 +193,12 @@
 		stats[statname][2] *= 1 + gain
 
 	else if (list("throwing", "hunting", "swimming", "unarmed").Find(statname))
-		stats[statname][1] *= (1 + round(multiplier/200, increase_multiple))
-		stats[statname][2] *= (1 + round(multiplier/200, increase_multiple))
+		stats[statname][1] *= (1 + round(multiplier/200, increase_multiple) * practice)
+		stats[statname][2] *= (1 + round(multiplier/200, increase_multiple) * practice)
 
 	else if (statname == "philosophy")
-		stats[statname][1] *= (1 + round(multiplier/100, increase_multiple))
-		stats[statname][2] *= (1 + round(multiplier/100, increase_multiple))
+		stats[statname][1] *= (1 + round(multiplier/100, increase_multiple) * practice)
+		stats[statname][2] *= (1 + round(multiplier/100, increase_multiple) * practice)
 
 	// stats may not go over 250, magic 100
 	var/cap = (statname == "magic") ? 100.00 : 250.00

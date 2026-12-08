@@ -109,6 +109,9 @@ def restore_crafting_projection(path, source):
             ('resource_power_delay(H, work_delay(H, 320, WORK_MINE, C), 6)',
              'work_delay(H, 320, WORK_MINE, C)'),
             ('\n\t\t\tduration = resource_power_delay(actor, duration, 6)', ''),
+            # A well-fed worker gets some stamina back for finished mining (diet/diet.dm).
+            ('\t\t\t\tresource_work_finished(H) // weighted_stamina.dm\n', ''),
+            ('\t\t\t\tresource_work_finished(actor) // weighted_stamina.dm\n', ''),
             # Hands cannot bypass the hard quarry wall's tool gate.
             ('if (H.ant && H.a_intent == I_GRAB && !quarry_hardness())',
              'if (H.ant && H.a_intent == I_GRAB)'),

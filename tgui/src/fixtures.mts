@@ -475,7 +475,7 @@ add('body-status', 'body_status.tmpl', {
   calories: 8240, calories_max: 20000, calories_marks: bodyMarks, calories_word: 'healthy', work_hours: 41, stomach_percent: 62, stomach_max_percent: 150, stuffed: 0,
   groups: [bodyGroup('carbohydrate', 112, 'plenty', 'rising', 'bread, grain, potatoes, corn or honey'), bodyGroup('protein', 74, 'adequate', 'steady', 'meat, eggs, beans or mushrooms'),
     bodyGroup('fat', 58, 'adequate', 'falling', 'meat, eggs, cheese, coconut or cooking oil'), bodyGroup('vitamins', 27, 'low', 'falling', 'vegetables, fruit, berries, turnips, mushrooms or pine bark tea')],
-  adequate_groups: 3, stamina_bonus: 7, enjoying: 1, malnourishment: 0, malnourish_word: null, scurvy: null,
+  adequate_groups: 3, stamina_bonus: 7, enjoying: 1, practice_bonus: 3, work_refund: 3, malnourishment: 0, malnourish_word: null, scurvy: null,
   bladder: { value: 180, stage: 1, urgent: 400, certain: 550 }, bowels: { value: 120, stage: 0, urgent: 450, certain: 550 }, kidney_busy: 0,
   meals: [{ name: 'barley bread', kcal: 420, nutrients: 'Nutrients: mostly carbohydrate.', minutes_ago: 4 }, { name: 'roast mutton', kcal: 610, nutrients: 'Nutrients: mostly protein, some fat.', minutes_ago: 38 },
     { name: 'boiled egg', kcal: 150, nutrients: 'Nutrients: mostly protein, some fat.', minutes_ago: 95 }],
@@ -484,7 +484,7 @@ add('body-status-hungry', 'body_status.tmpl', {
   calories: 1460, calories_max: 20000, calories_marks: bodyMarks, calories_word: 'nearly spent', work_hours: 7, stomach_percent: 118, stomach_max_percent: 150, stuffed: 1,
   groups: [bodyGroup('carbohydrate', 46, 'adequate', 'rising', 'bread, grain, potatoes, corn or honey'), bodyGroup('protein', 131, 'plenty', 'rising', 'meat, eggs, beans or mushrooms'),
     bodyGroup('fat', 22, 'low', 'steady', 'meat, eggs, cheese, coconut or cooking oil'), bodyGroup('vitamins', 6, 'depleted', 'falling', 'vegetables, fruit, berries, turnips, mushrooms or pine bark tea')],
-  adequate_groups: 2, stamina_bonus: 4, enjoying: 0, malnourishment: 68, malnourish_word: 'severely malnourished', scurvy: 'You have scurvy. Fruit or vegetables will cure it; pine bark tea helps.',
+  adequate_groups: 2, stamina_bonus: 4, enjoying: 0, practice_bonus: 2, work_refund: 2, malnourishment: 68, malnourish_word: 'severely malnourished', scurvy: 'You have scurvy. Fruit or vegetables will cure it; pine bark tea helps.',
   bladder: { value: 470, stage: 3, urgent: 400, certain: 550 }, bowels: { value: 420, stage: 2, urgent: 450, certain: 550 }, kidney_busy: 1,
   meals: [{ name: 'salt pork', kcal: 980, nutrients: 'Nutrients: mostly protein, some fat.', minutes_ago: 0 }, { name: 'ship biscuit', kcal: 260, nutrients: 'Nutrients: mostly carbohydrate.', minutes_ago: 190 }],
 }, 'Body Status');

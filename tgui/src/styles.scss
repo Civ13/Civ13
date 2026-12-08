@@ -892,6 +892,8 @@ div.computer-prompt { margin: 6px 0; } div.computer-prompt .computer-field { mar
 .body-stats { display: flex; flex-wrap: wrap; gap: 8px; } .body-stat { flex: 1 1 180px; padding: 8px 10px; background: #2a231b; border: 1px solid var(--civ-line-soft); border-radius: 4px; }
 .body-stat p { margin: 0 0 2px; color: var(--civ-dim); } .body-stat strong { font-size: 18px; color: var(--civ-text); }
 .body-pips { display: flex; gap: 4px; margin-bottom: 6px; } .body-pips i { flex: 1 1 0; height: 8px; background: #17130f; border: 1px solid var(--civ-line); border-radius: 2px; } .body-pips .body-pip-on { background: var(--civ-good-line); border-color: var(--civ-good-line); }
+// The well fed stat is one full-width line: practice, the stamina refund, then its pill at the right edge.
+.body-fed { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; } .body-fed p { margin: 0; } .body-fed .kit-pill { margin-left: auto; align-self: center; }
 .body-kidneys { color: var(--civ-warn); }
 .body-status .kit-table td, .body-status .kit-table th { padding: 4px 8px; }
 /* Inspect Weapon: the weapon drawn large, a slot box either side joined to its place by a leader, the carried parts below. */

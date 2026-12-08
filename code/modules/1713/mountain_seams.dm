@@ -261,6 +261,7 @@ var/global/mountain_seam_marked = FALSE
 	if (done && P.loc == H && within_reach(H, T) && mountain_seam_ground(T))
 		H.adaptStat("strength", 1)
 		mountain_seam_yield(T, H)
+		resource_work_finished(H) // weighted_stamina.dm
 		. = TRUE
 	mountain_seam_busy -= tile_key
 	mountain_seam_busy -= worker_key

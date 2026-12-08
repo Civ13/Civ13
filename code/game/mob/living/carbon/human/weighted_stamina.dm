@@ -10,6 +10,9 @@
 	// Absent settings on an older character mean Balanced. Only overrides are stored.
 	var/list/stamina_weights
 	var/stamina_conserve_ticks = 0
+	// Stamina the current mining or chopping action paid when it started, for the
+	// well-fed refund when it finishes (resource_work_finished). Never saved.
+	var/tmp/resource_stamina_paid = 0
 
 /// Returns the selected effort for this activity, including the legacy default.
 /mob/living/human/proc/stamina_weight(activity)
@@ -90,6 +93,11 @@
 	var/mob/living/human/H = user
 	if (!istype(H) || !H.may_do_after || H.incapacitated())
 		return delay
+	var/before = max(0, H.stats["stamina"][1])
+	. = resource_power_pay(H, delay, base_cost)
+	H.resource_stamina_paid = max(0, before - max(0, H.stats["stamina"][1]))
+
+/proc/resource_power_pay(mob/living/human/H, delay, base_cost)
 	var/effort = H.exert_stamina("Power", base_cost)
 	if (effort)
 		return delay / effort
@@ -100,6 +108,24 @@
 	H.stats["stamina"][1] = 0
 	to_chat(H, SPAN_NOTICE("You're winded, so you take the work slowly."))
 	return delay / EFFORT_CONSERVE_OUTPUT
+
+// Call once when a mining or chopping action paid through resource_power_delay
+// completes. A well-fed worker gets up to a tenth of what it cost back
+// (diet/diet.dm); cancelled work gets nothing.
+/proc/resource_work_finished(mob/user)
+	var/mob/living/human/H = user
+	if (!istype(H))
+		return 0
+	var/paid = H.resource_stamina_paid
+	H.resource_stamina_paid = 0
+	if (paid <= 0 || H.stat != CONSCIOUS)
+		return 0
+	var/refund = paid * H.diet_work_refund_share()
+	if (refund <= 0)
+		return 0
+	var/before = H.stats["stamina"][1]
+	H.stats["stamina"][1] = min(before + refund, max(before, H.diet_stamina_cap()))
+	return H.stats["stamina"][1] - before
 
 /// Quotes the running pace without consuming stamina.
 /mob/living/human/proc/running_effort_quote(base)
