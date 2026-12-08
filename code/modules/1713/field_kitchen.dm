@@ -46,6 +46,12 @@
 	if (burning)
 		overlays += image(icon, "field_kitchen_fire")
 
+/obj/structure/pot/field_kitchen/after_load()
+	..()
+	// The saved fuel is the remaining burn, not a charge for this world's uptime.
+	last_burn = world.time
+	update_icon()
+
 /obj/structure/pot/field_kitchen/process()
 	if (burning)
 		fuel -= max(0, world.time - last_burn) / 600
