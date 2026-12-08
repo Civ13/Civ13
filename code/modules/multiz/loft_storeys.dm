@@ -410,6 +410,11 @@
 	for (var/mob/living/V in range(LOFT_SIGHT_RANGE, loc))
 		if (V.client)
 			sight_for(V)
+	// Someone further off who looked this way (camera panned towards it).
+	for (var/client/C in clients)
+		var/mob/living/V = C.mob
+		if (istype(V) && (C.pixel_x || C.pixel_y) && get_dist(V, src) > LOFT_SIGHT_RANGE && loft_in_client_view(C, src))
+			sight_for(V)
 	// Clients that went away or out of their own view get the figure back.
 	for (var/client/C in hidden_from)
 		if (!C.mob || !loft_in_client_view(C, src))
@@ -449,14 +454,19 @@
 // Figures of people up on lofts, so the room's walkers can be checked as they move.
 var/global/list/loft_treads = null
 
-/// Returns TRUE if A is within the screen of client C (its own view size, widescreen included).
-/proc/loft_in_client_view(client/C, atom/A)
-	var/turf/from = get_turf(C.eye || C.mob)
-	var/turf/at = get_turf(A)
+/// Returns TRUE if A is within the screen of client C (its own view size, widescreen included, moved by any camera pan).
+/// pan_x/pan_y: the camera's pixel offset, if not C's own (a pan that is about to start).
+/proc/loft_in_client_view(client/C, atom/A, pan_x = null, pan_y = null)
+	return loft_view_covers(get_turf(C.eye || C.mob), C.view, isnull(pan_x) ? C.pixel_x : pan_x, isnull(pan_y) ? C.pixel_y : pan_y, get_turf(A))
+
+/// Returns TRUE if a screen of the given view size, centred on from and panned by pan_x/pan_y pixels, shows tile at (one tile of margin).
+/proc/loft_view_covers(turf/from, view, pan_x, pan_y, turf/at)
 	if (!from || !at || from.z != at.z)
 		return FALSE
-	var/list/size = getviewsize(C.view)
-	return abs(at.x - from.x) <= round(size[1] / 2) + 1 && abs(at.y - from.y) <= round(size[2] / 2) + 1
+	var/list/size = getviewsize(view)
+	var/centre_x = from.x + round(pan_x / world.icon_size)
+	var/centre_y = from.y + round(pan_y / world.icon_size)
+	return abs(at.x - centre_x) <= round(size[1] / 2) + 1 && abs(at.y - centre_y) <= round(size[2] / 2) + 1
 
 /// Re-checks which loft figures viewer V can see after V moved to T.
 /proc/loft_sight_moved(mob/living/V, turf/T)
@@ -464,6 +474,19 @@ var/global/list/loft_treads = null
 		return
 	for (var/obj/effect/loft_tread/tread in loft_treads)
 		if (tread.z == T.z && loft_in_client_view(V.client, tread))
+			tread.sight_for(V)
+
+/// Re-checks which loft figures this client's viewer can see once the camera pans to target_x/target_y pixels.
+/// Called from los_prepare_camera_pan (los_lifecycle.dm), after any view widening and before the pan lands.
+/client/proc/loft_sight_panned(target_x, target_y)
+	var/mob/living/V = mob
+	if (!loft_treads || !istype(V))
+		return
+	var/turf/T = get_turf(V)
+	if (!T)
+		return
+	for (var/obj/effect/loft_tread/tread in loft_treads)
+		if (tread.z == T.z && (loft_in_client_view(src, tread, target_x, target_y) || loft_in_client_view(src, tread)))
 			tread.sight_for(V)
 
 // Shown to the person on the loft for as long as they are up there.

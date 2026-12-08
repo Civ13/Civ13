@@ -197,6 +197,9 @@ var/loft_storeys_probe_hit_damage = 0
 	loft_storeys_probe_assert(ann.loc == locate(10, 11, 1) && tread.at_edge && tread.seen_by(eve) && !tread.seen_by(bob), "at_the_rail_seen_from_the_room")
 	loft_storeys_probe_assert(loft_treads && (tread in loft_treads), "figure_listed_for_sight_checks")
 	loft_storeys_probe_assert(!loft_near_open_edge(locate(10, 12, 1)) && loft_near_open_edge(locate(8, 12, 1)), "open_edge_found")
+	// A viewer 13 tiles off who pans the camera 3 tiles that way sees the figure's tile on screen.
+	loft_storeys_probe_assert(!loft_view_covers(locate(10, 11, 1), "21x15", 0, 0, locate(23, 11, 1)) && loft_view_covers(locate(10, 11, 1), "21x15", 3 * world.icon_size, 0, locate(23, 11, 1)), "panned_camera_counts_for_figure_sight")
+	loft_storeys_probe_assert(!loft_view_covers(locate(10, 11, 1), "21x15", -3 * world.icon_size, 0, locate(23, 11, 1)), "pan_away_not_counted")
 	qdel(eve)
 	ann.loft_step(EAST)
 	ann.loft_step(NORTH)
