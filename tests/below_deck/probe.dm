@@ -358,6 +358,13 @@ var/below_deck_probe_checks = 0
 		else
 			saw_engine = FALSE
 	below_deck_probe_assert(found_engine_storey, "her_crossing_keeps_the_engine_in_the_hold")
+	// A bulkhead across her hold parts her compartments.
+	var/turf/bulkhead_at = locate(4, 28, 1)
+	below_deck_probe_assert(!hull_divides(bulkhead_at), "no_bulkhead_no_parting")
+	var/obj/structure/loft/below_deck/bulkhead/hold_wall = new(bulkhead_at)
+	below_deck_probe_assert(hull_divides(bulkhead_at), "a_hold_bulkhead_parts_her")
+	qdel(hold_wall)
+	below_deck_probe_assert(!hull_divides(bulkhead_at), "and_parts_her_no_more_once_gone")
 
 	// ---- Decks above: a roof over her deck floors her upper deck, on her own tiles ----
 	var/turf/up1 = locate(3, 30, 1)

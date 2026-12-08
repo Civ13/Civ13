@@ -2296,6 +2296,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/railing/built/steel_pipe" = "steelmaking",
 		"/obj/structure/railing/built/steel_pipe/gate" = "steelmaking",
 		"/obj/structure/railing/built/gunwale/bulwark" = "steelmaking",
+		"/obj/structure/loft/below_deck/hold" = "steelmaking",
 		"/obj/structure/railing/built/gunwale/bulwark/gangway" = "steelmaking",
 		"/obj/structure/railing/built/gunwale/bulwark/gun_port" = "steelmaking",
 		"/obj/structure/lifeboat_davit" = "steelmaking",

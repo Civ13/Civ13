@@ -300,6 +300,20 @@
 	blocks = TRUE
 	wooden = FALSE
 
+// It parts her compartments (hull_divides): they are mapped again when one goes up or comes down.
+/obj/structure/loft/below_deck/bulkhead/on_runtime_spawn()
+	..()
+	hull_compartments_changed(loc)
+
+/obj/structure/loft/below_deck/bulkhead/after_load()
+	..()
+	hull_compartments_changed(loc)
+
+/obj/structure/loft/below_deck/bulkhead/Destroy()
+	var/turf/T = loc
+	. = ..()
+	hull_compartments_changed(T)
+
 // A hatch straight down, its ladder on its own tile: the planking is laid
 // under it, not beside it. Click it to climb down or up.
 /obj/structure/loft_stairs/below_deck/hatch
