@@ -316,6 +316,8 @@ proc/blood_splatter(var/target,var/datum/reagent/blood/source,var/large)
 	var/obj/effect/decal/cleanable/blood/B
 	var/decal_type = /obj/effect/decal/cleanable/blood/splatter
 	var/turf/T = get_turf(target)
+	// Someone bleeding up on a loft or under the floorboards bleeds there (loft_storeys.dm).
+	var/storey = isatom(target) ? storey_of(target) : 0
 
 	if (istype(source,/mob/living/human))
 		var/mob/living/human/M = source
@@ -325,15 +327,21 @@ proc/blood_splatter(var/target,var/datum/reagent/blood/source,var/large)
 	var/list/drips = list()
 	// Only a certain number of drips (or one large splatter) can be on a given turf.
 	for (var/obj/effect/decal/cleanable/blood/drip/drop in T)
+		if (decal_storey(drop) != storey)
+			continue
 		drips |= drop.drips
 		qdel(drop)
 	if (!large && drips.len < 3)
 		decal_type = /obj/effect/decal/cleanable/blood/drip
 
-	// Find a blood decal or create a new one.
-	B = locate(decal_type) in T
+	// Find a blood decal on the same storey or create a new one.
+	for (var/obj/effect/decal/cleanable/blood/found in T)
+		if (istype(found, decal_type) && decal_storey(found) == storey)
+			B = found
+			break
 	if (!B)
 		B = new decal_type(T)
+		loft_decal_lay(B, storey)
 
 	var/obj/effect/decal/cleanable/blood/drip/drop = B
 	if (istype(drop) && drips && drips.len && !large)
@@ -359,6 +367,7 @@ proc/blood_splatter(var/target,var/datum/reagent/blood/source,var/large)
 
 	B.fluorescent  = FALSE
 	B.invisibility = FALSE
+	loft_decal_lay(B, storey)
 	return B
 
 

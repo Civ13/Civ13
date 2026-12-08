@@ -1412,6 +1412,8 @@ var/list/coefflist = list()
 
 	if (user.aiming)
 		user.aiming.update_aiming()
+	// The camera moved: loft figures that came on screen are checked for line of sight (loft_storeys.dm).
+	loft_sight_moved(user, get_turf(user))
 
 	if (W && W.A_attached)
 		G = W.loc

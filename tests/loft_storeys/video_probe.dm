@@ -20,6 +20,9 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 	var/mob/living/human/loft_video_actor/upstairs
 	var/turf/centre
 	var/obj/covers/real_stairs
+	var/obj/structure/loft_stairs/folding/folding_stairs
+	var/obj/structure/loft_stairs/hatch/floor_hatch
+	var/pacing = TRUE
 
 /mob/living/human/loft_video_actor/ssd_check()
 	return FALSE
@@ -117,6 +120,9 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 					new /obj/structure/simple_door/key_door/anyone/wood(T)
 				else
 					new /obj/covers/stone_wall/classic(T)
+			else if(dx >= 1 && dy >= -1 && dy <= 0)
+				// Floorboards over the crawlspace.
+				new /obj/covers/wood(T)
 			else
 				new /obj/covers/cobblestone(T)
 	for(var/dx in -4 to 4)
@@ -185,6 +191,19 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 	upstairs.dir = SOUTH
 	metrics["upstairs_person"] = "[upstairs.x - centre.x],[upstairs.y - centre.y] loft=[upstairs.loft_floor ? 1 : 0] invisibility=[upstairs.invisibility]"
 
+// A crawlspace under the boards in the room's east side, a hatch down to it
+// beside the fire, and folding stairs to the loft's west end.
+/datum/loft_video_probe/proc/build_floors()
+	for(var/dx in 1 to 3)
+		for(var/dy in -1 to 0)
+			new /obj/structure/loft/crawlspace(at(dx, dy))
+	floor_hatch = new(at(0, -1))
+	floor_hatch.dir = EAST
+	folding_stairs = new(at(-2, 1))
+	folding_stairs.dir = NORTH
+	// Folded away until the clip: the body's first walk north passes under them.
+	folding_stairs.set_folded(TRUE)
+
 // Real stairs to a wooden floor one level up, east of the room.
 /datum/loft_video_probe/proc/build_real_stairs(up)
 	var/obj/covers/wood/stairs/S = new(at(12, 0))
@@ -211,6 +230,15 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 		P.bodytemperature = P.species.body_temperature
 		P.nutrition = 400
 		P.water = 400
+		sleep(10)
+
+// The day moves on by other hands too: put it back to midday whenever it does.
+/datum/loft_video_probe/proc/keep_midday()
+	set waitfor = FALSE
+	while(TRUE)
+		if(time_of_day != "Midday" && lighting_settled())
+			metrics["midday_restored"] = (metrics["midday_restored"] || 0) + 1
+			update_lighting("Midday", null, FALSE)
 		sleep(10)
 
 /datum/loft_video_probe/proc/take_body(turf/where)
@@ -244,6 +272,9 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 	set waitfor = FALSE
 	var/d = EAST
 	while(walker && !QDELETED(walker))
+		if(!pacing)
+			sleep(5)
+			continue
 		if(walker.x >= centre.x + 2)
 			d = WEST
 		else if(walker.x <= centre.x - 2)
@@ -356,6 +387,121 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 	mark("clip_loft_done")
 	sleep(20)
 
+// What a player's click on the floor of tile T lands on: the floor laid there, else the ground.
+/datum/loft_video_probe/proc/floor_click_target(turf/T)
+	var/obj/covers/cover = locate() in T
+	return cover ? cover : T
+
+/datum/loft_video_probe/proc/reload(obj/item/weapon/gun/projectile/gun)
+	for(var/obj/item/ammo_casing/spent in gun.loaded)
+		qdel(spent)
+	gun.loaded.Cut()
+	while(gun.loaded.len < gun.max_shells)
+		gun.loaded += new gun.ammo_type(gun)
+
+// Fires at target until victim is hurt or tries shots are spent. Returns how many shots it took, 0 if none told.
+/datum/loft_video_probe/proc/shoot_until_hurt(atom/target, mob/living/human/victim, tries)
+	var/before = victim.getBruteLoss()
+	for(var/i in 1 to tries)
+		H.ClickOn(target)
+		sleep(10)
+		if(victim.getBruteLoss() > before)
+			return i
+	return 0
+
+// Folding stairs, firing blind up through the loft floor and down into the
+// crawlspace with the HUD's up and down buttons, then down the hatch.
+/datum/loft_video_probe/proc/clip_floors()
+	var/cx = centre.x
+	var/cy = centre.y
+	mark("clip_floors")
+	sleep(25)
+	// Folding stairs: a click from beside them lets them down from the ceiling, another folds them away.
+	hold(WEST, cx - 1, cy, "floors_west")
+	hold(NORTH, cx - 1, cy + 1, "floors_beside_folding")
+	face(WEST, 15)
+	H.ClickOn(folding_stairs)
+	sleep(25)
+	metrics["folding_let_down_by_click"] = !folding_stairs.folded
+	H.ClickOn(folding_stairs)
+	sleep(25)
+	metrics["folding_folded_by_click"] = folding_stairs.folded
+	// A revolver in hand; nothing to climb here, so the up button aims up.
+	var/obj/item/weapon/gun/projectile/revolver/smithwesson/gun = new(H.loc)
+	H.put_in_active_hand(gun)
+	metrics["gun_in_hand"] = H.get_active_hand() == gun
+	reload(gun)
+	metrics["gun_rounds_start"] = gun.loaded.len
+	H.a_intent = I_HARM
+	sleep(10)
+	hold(EAST, cx + 2, cy + 1, "floors_under_edge")
+	face(NORTH, 10)
+	metrics["up_button_offer"] = H.updown_aim_offer(UP)
+	H.press_updown(UP)
+	metrics["aim_after_up_button"] = H.aim_into_floor
+	sleep(15)
+	// Blind up through the boards at the tile Mary stands on, out of sight.
+	metrics["upstairs_at"] = "[upstairs.x - cx],[upstairs.y - cy]"
+	var/turf/over = get_turf(upstairs)
+	metrics["up_click_target"] = "[floor_click_target(over).type]"
+	var/shots = shoot_until_hurt(floor_click_target(over), upstairs, 2)
+	metrics["up_shots_floor_click"] = shots
+	if(!shots)
+		// The laid floor did not count as a bare spot: the bare ground under it.
+		metrics["up_shots_turf_click"] = shoot_until_hurt(over, upstairs, 4)
+	reload(gun)
+	metrics["upstairs_brute"] = upstairs.getBruteLoss()
+	sleep(15)
+	// Tom squeezes down the hatch and crawls under the boards.
+	pacing = FALSE
+	sleep(6)
+	walker.forceMove(get_turf(floor_hatch))
+	sleep(8)
+	walker.loft_climb(floor_hatch)
+	sleep(12)
+	walker.loft_step(EAST)
+	sleep(12)
+	metrics["walker_under_floor"] = "[walker.x - cx],[walker.y - cy] storey=[storey_of(walker)] invisibility=[walker.invisibility]"
+	face(SOUTH, 10)
+	H.press_updown(DOWN)
+	metrics["aim_after_down_button"] = H.aim_into_floor
+	sleep(15)
+	var/turf/under = get_turf(walker)
+	metrics["down_click_target"] = "[floor_click_target(under).type]"
+	shots = shoot_until_hurt(floor_click_target(under), walker, 2)
+	metrics["down_shots_floor_click"] = shots
+	if(!shots)
+		metrics["down_shots_turf_click"] = shoot_until_hurt(under, walker, 4)
+	metrics["walker_brute"] = walker.getBruteLoss()
+	H.press_updown(DOWN)
+	metrics["aim_levelled"] = H.aim_into_floor == 0
+	sleep(15)
+	// Down the hatch with the down button, a look up through the cracks, and out with the up button.
+	qdel(gun)
+	hold(SOUTH, cx + 2, cy, "floors_back")
+	hold(WEST, cx, cy, "floors_to_hatch_col")
+	hold(SOUTH, cx, cy - 1, "floors_on_hatch")
+	face(EAST, 10)
+	metrics["hatch_offer"] = H.updown_loft_offer(DOWN)
+	H.press_updown(DOWN)
+	sleep(15)
+	note("under_floor")
+	metrics["under_floor"] = storey_of(H) == -1
+	metrics["under_floor_sees"] = "see_invisible [H.see_invisible]"
+	sleep(30)
+	hold(NORTH, cx + 1, cy, "crawl_north")
+	sleep(30)
+	hold(SOUTH, cx + 1, cy - 1, "crawl_back")
+	sleep(10)
+	metrics["out_offer"] = H.updown_loft_offer(UP)
+	H.press_updown(UP)
+	sleep(15)
+	metrics["out_of_floor"] = storey_of(H) == 0
+	face(SOUTH, 25)
+	pacing = TRUE
+	mark("clip_floors_done")
+	sleep(20)
+
 /datum/loft_video_probe/proc/clip_stairs(up)
 	var/sx = centre.x + 12
 	var/sy = centre.y
@@ -373,6 +519,11 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 		// Walking on did not take them up: click the stairs, as a player would next.
 		real_stairs.attack_hand(H)
 		sleep(10)
+		metrics["real_stairs_by_click"] = H.z == up
+		if(H.z != up)
+			H.press_updown(UP)
+			sleep(10)
+			metrics["real_stairs_by_up_button"] = H.z == up
 	note("stairs_top")
 	metrics["real_stairs_z"] = H.z
 	metrics["real_stairs_climbed"] = H.z == up
@@ -420,6 +571,10 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 					update_lighting("Midday", null, FALSE)
 			sleep(30)
 		processes.time_of_day_change.disable()
+		// The world calendar would set the hour again: no day and night here.
+		config.daynight_on = FALSE
+		map.no_time_of_day_cycle = TRUE
+		keep_midday()
 		metrics["map"] = list("id" = map.ID, "maxz" = world.maxz, "byond_build" = world.byond_build, "tested_commit" = world.params["tested_commit"], "time_of_day" = time_of_day)
 		mark("scene")
 		if(!multiz_level_above(multiz_top_z()))
@@ -431,6 +586,7 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 		clear_ground(centre.x - 8, centre.y - 8, centre.x + 20, centre.y + 10)
 		build_room()
 		build_loft()
+		build_floors()
 		build_real_stairs(up)
 		metrics["maxz_after_scene"] = world.maxz
 		walker = new(at(-2, -1))
@@ -448,6 +604,7 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 		mark("settle")
 		sleep(world.params["settle"] ? text2num(world.params["settle"]) : 150)
 		clip_loft()
+		clip_floors()
 		clip_stairs(up)
 	catch(var/exception/e)
 		failure = "[e.name] ([e.file]:[e.line])"

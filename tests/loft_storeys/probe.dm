@@ -210,6 +210,11 @@ var/loft_storeys_probe_hit_damage = 0
 	loft_storeys_probe_assert(ann.loc == locate(10, 11, 1) && tread.at_edge && tread.seen_by(eve) && !tread.seen_by(bob), "at_the_rail_seen_from_the_room")
 	loft_storeys_probe_assert(loft_treads && (tread in loft_treads), "figure_listed_for_sight_checks")
 	loft_storeys_probe_assert(!loft_near_open_edge(locate(10, 12, 1)) && loft_near_open_edge(locate(8, 12, 1)), "open_edge_found")
+	// A viewer 13 tiles off who pans the camera 3 tiles that way sees the figure's tile on screen.
+	loft_storeys_probe_assert(!loft_view_covers(locate(10, 11, 1), "21x15", 0, 0, locate(23, 11, 1)) && loft_view_covers(locate(10, 11, 1), "21x15", 3 * world.icon_size, 0, locate(23, 11, 1)), "panned_camera_counts_for_figure_sight")
+	loft_storeys_probe_assert(!loft_view_covers(locate(10, 11, 1), "21x15", -3 * world.icon_size, 0, locate(23, 11, 1)), "pan_away_not_counted")
+	var/image/blank = loft_sight_blank(ann)
+	loft_storeys_probe_assert(blank.loc == ann && blank.override && !blank.mouse_opacity && !blank.icon, "hidden_walker_blank_draws_nothing_and_is_out_of_the_menu")
 	qdel(eve)
 	ann.loft_step(EAST)
 	ann.loft_step(NORTH)
@@ -420,6 +425,26 @@ var/loft_storeys_probe_hit_damage = 0
 	loft_storeys_probe_assert(!along.loft_shot_enter(locate(23, 24, 1)) && along.loft_storey == -1, "still_under_the_floor")
 	loft_storeys_probe_assert(along.loft_shot_enter(locate(23, 25, 1)) && QDELETED(along), "into_the_earth")
 	qdel(up)
+
+	// Under the floor the room shows only through the slats over and beside you.
+	var/turf/crawl_at = get_turf(gil)
+	var/list/crawl_dark = gil.loft_walls_hidden_turfs(3, 3)
+	loft_storeys_probe_assert(!(crawl_at in crawl_dark) && !(get_step(crawl_at, NORTH) in crawl_dark) && crawl_dark.Find(locate(crawl_at.x, crawl_at.y + 2, 1)) && crawl_dark.Find(locate(crawl_at.x + 3, crawl_at.y, 1)), "crawler_sees_only_the_room_through_the_slats_nearby")
+
+	// Blood lands on the storey of whoever bleeds.
+	var/obj/effect/decal/cleanable/blood/under_blood = blood_splatter(gil, null)
+	var/obj/effect/decal/cleanable/blood/room_blood = blood_splatter(fay, null)
+	loft_storeys_probe_assert(under_blood && room_blood && under_blood != room_blood && decal_storey(under_blood) == -1 && under_blood.invisibility > fay.see_invisible && decal_storey(room_blood) == 0 && !room_blood.invisibility, "blood_stays_on_the_bleeders_storey")
+
+	// Aimed into the floor, a click on whatever lies there (a laid floor, a paper) marks the spot.
+	var/obj/item/weapon/paper/rug = new(crawl_at)
+	fay.aim_into_floor = -1
+	var/obj/item/projectile/loft_storeys_probe_shot/down_on = new(crawl_at)
+	down_on.firer = fay
+	loft_storeys_probe_assert(down_on.loft_shot_plan(fay, rug, crawl_at) && down_on.loft_aim_storey == -1, "aim_into_the_floor_through_whatever_lies_on_it")
+	fay.aim_into_floor = 0
+	qdel(down_on)
+	qdel(rug)
 
 	// Folding stairs at 5,25 up to a loft floor at 5,26.
 	new /obj/structure/loft(locate(5, 26, 1))
