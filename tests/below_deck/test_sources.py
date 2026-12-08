@@ -22,6 +22,10 @@ CROSSING = read('code/modules/naval/ship_crossing.dm')
 RECIPES = read('config/crafting/material_recipes_global.txt')
 DME = read('civ13.dme')
 STACK = read('code/game/objects/items/stacks/stack.dm')
+FITTINGS = read('code/modules/multiz/storey_fittings.dm')
+CLOSETS = read('code/game/objects/structures/crates_lockers/closets.dm')
+CRATES = read('code/game/objects/structures/crates_lockers/crates.dm')
+DEMOS = read('code/modules/research_tree/demonstrations.dm')
 
 
 class BelowDeckSources(unittest.TestCase):
@@ -47,6 +51,17 @@ class BelowDeckSources(unittest.TestCase):
 
     def test_no_building_from_a_storey(self):
         self.assertIn('storey_build_refusal(user, recipe.result_type)', STACK)
+
+    def test_fittings_hooks(self):
+        self.assertIn('#include "code\\modules\\multiz\\storey_fittings.dm"', DME)
+        self.assertIn('storey_fitting_settle(O, user)', STACK)
+        self.assertIn('storey_fitting_loaded()', DEMOS)
+        self.assertIn('storey_fitting_blocks(T, floor.storey)', LOFT)
+        self.assertIn('return F.storey_fitting', LOFT)
+        for text in (CLOSETS, CRATES):
+            self.assertIn('storey_fitting_drop(src,', text)
+            self.assertIn('!= storey_fitting', text)
+        self.assertIn('/proc/storey_build_refusal(mob/user, path)', FITTINGS)
 
     def test_crossing_entries(self):
         self.assertIn('entries += list(list("d", "[M.type]", M.dir))', CROSSING)
