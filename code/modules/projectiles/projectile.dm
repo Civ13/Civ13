@@ -254,6 +254,14 @@
 		qdel(src)
 		return FALSE
 
+	// Lofts and crawlspaces (loft_storeys.dm): a shot straight up or down
+	// through the boards of the firer's own tile.
+	if (loft_shot_plan(user, target, targloc) && targloc == curloc)
+		original = target
+		starting = curloc
+		loft_shot_cross(curloc)
+		return FALSE
+
 	if (targloc == curloc) //Shooting something in the same turf
 		do_bullet_act(target, target_zone)
 		on_impact(target)
@@ -543,6 +551,10 @@
 	if (lobbed)
 		return lob_enter(T)
 
+	// Lofts and crawlspaces: the storey the shot flies on here (loft_storeys.dm).
+	if ((loft_storey || loft_cross_turf) && loft_shot_enter(T))
+		return FALSE
+
 	var/direction = get_direction()
 	var/turf/previous_step = starting
 	if(T!= starting && permutated.len)
@@ -658,6 +670,9 @@
 			bodies_passed += L
 			if (L != original && height_passes_over(los_target_top(L)))
 				continue
+			// Only people on the shot's own storey (loft_storeys.dm).
+			if ((loft_storey || L.loft_floor) && storey_of(L) != loft_storey)
+				continue
 			// Bullet drop: aimed too high for the range, or held over too far.
 			if (L == original && height_misses(L))
 				continue
@@ -703,6 +718,8 @@
 
 		else if (isobj(AM) && AM != firedfrom)
 			var/obj/O = AM
+			if ((loft_storey || O.invisibility) && loft_shot_passes(O))
+				continue
 			if (O != original && !istype(O, /obj/structure/vehicleparts/frame) && height_passes_over(los_target_top(O)))
 				continue
 			// Arrow slits and battlements cover one side only (castle_defences.dm).

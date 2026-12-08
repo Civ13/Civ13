@@ -415,6 +415,7 @@
 
 /mob/living/human/Life()
 	. = ..()
+	loft_check() // loft_storeys.dm
 	if (turned_out_seat || !isnull(turned_out_old_layer))
 		turn_out_check() // standing in a turret hatch (vehicle_turn_out.dm)
 	if (vehicle_deck)

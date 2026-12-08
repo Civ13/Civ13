@@ -217,6 +217,7 @@ var/list/admin_verbs_server = admin_verbs_server_table()
 var/list/admin_verbs_debug = admin_verbs_debug_table()
 /proc/admin_verbs_debug_table()
 	return list(
+	/client/proc/loft_prototype_demo,
 	/client/proc/toggle_ecology_spawning,
 	/client/proc/ecology_spawning_status,
 	/client/proc/pollution_status,

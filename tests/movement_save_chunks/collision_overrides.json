@@ -33,7 +33,7 @@
         {
           "owner": "",
           "declaration": "/mob/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)",
-          "sha256_body": "dc8ed4b33ff4348a73cecd3650db08e0b8e99e6a94ce0f467fa11ea7255aa3fa"
+          "sha256_body": "013212d17cbd7b15008e6feed7a0f825e1e6053795d1cc2e594eb980cb1697ce"
         }
       ]
     },

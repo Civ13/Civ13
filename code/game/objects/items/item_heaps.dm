@@ -56,6 +56,7 @@
 	if (!rest)
 		return null
 	rest.heap_count = heap_count - 1
+	loft_item_copy_to(rest) // loft_storeys.dm: a heap up on a loft stays there
 	rest.heap_update_overlays()
 	heap_count = 1
 	heap_update_overlays()

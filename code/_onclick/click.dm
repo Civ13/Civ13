@@ -293,6 +293,14 @@
 				if (needs_to_be_in_front) // but if we're making a new sandbag wall, we have to click right in front of us.
 					if (A != get_step(src, dir))
 						return
+			// Up on a loft or under one: only the same storey is in reach
+			// (loft_storeys.dm). A gun still fires.
+			if (loft_reach_blocked(src, A))
+				if (istype(W, /obj/item/weapon/gun))
+					W.afterattack(A, src, FALSE, params)
+				else
+					loft_reach_refused(src, A)
+				return
 			// Up a tree, or at the foot of one: no melee across the canopy
 			// (tree_climbing.dm). A gun still fires; anything else is refused.
 			if (ismob(A) && tree_melee_blocked(src, A))
