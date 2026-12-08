@@ -282,6 +282,7 @@ var/list/seed_list_jungle
 		health = 0
 		try_destroy()
 	HT.apply_wear(0.25, WEAR_WORK)
+	resource_work_finished(user) // weighted_stamina.dm
 	if (istype(user, /mob/living/human))
 		var/mob/living/human/H = user
 		H.adaptStat("strength", 1)

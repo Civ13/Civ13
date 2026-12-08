@@ -194,6 +194,8 @@ export type BodyStatusData = {
   calories?: number; calories_max?: number; calories_marks?: { low?: number; lean?: number; healthy?: number; set_point?: number }; calories_word?: string; work_hours?: number;
   stomach_percent?: number; stomach_max_percent?: number; stuffed?: Flag;
   groups?: BodyNutrient[]; adequate_groups?: number; stamina_bonus?: number; enjoying?: Flag;
+  // Well fed, whole percents 0-10: extra practice skill gain, and stamina returned when a mining or chopping action finishes.
+  practice_bonus?: number; work_refund?: number;
   malnourishment?: number; malnourish_word?: string | null; scurvy?: string | null;
   bladder?: BodyUrge; bowels?: BodyUrge; kidney_busy?: Flag;
   meals?: { name?: string; kcal?: number; nutrients?: string; minutes_ago?: number }[];

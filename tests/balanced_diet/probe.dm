@@ -310,14 +310,15 @@
 			dip.handle_diet()
 		diet_assert(dip.diet_heard.len == 1 && findtext(dip.diet_heard[1], "narrow"), "sustained imbalance warns once")
 		dip.diet_reserves = list("carbohydrate" = 120, "protein" = 120, "fat" = 120, "vitamins" = 120)
-		for (var/i in 1 to 200)
+		for (var/i in 1 to DIET_WARN_TICKS / 3 + 1)
 			dip.handle_diet()
 		diet_assert(dip.diet_imbalance_ticks == 0 && dip.diet_heard.len == 2 && findtext(dip.diet_heard[2], "restored"), "recovery after a warning is announced once")
 		drift.diet_reserves = list("carbohydrate" = 120, "protein" = 0, "fat" = 0, "vitamins" = 0)
-		for (var/i in 1 to 1400)
+		for (var/i in 1 to 2800)
 			drift.handle_diet()
+		drift.malnourishment = 0 // diet/calories.dm has its own slower track; only diet fatigue is tested here
 		diet_assert(diet_penalties_enabled && !map.diet_penalties, "penalties are on globally but gated per map")
-		diet_assert(drift.diet_imbalance_ticks >= 1350 && drift.diet_recovery_factor() == 1, "penalties stay off on maps without the diet gate")
+		diet_assert(drift.diet_imbalance_ticks >= DIET_FATIGUE_TICKS && drift.diet_recovery_factor() == 1, "penalties stay off on maps without the diet gate")
 		map.diet_penalties = TRUE
 		diet_assert(drift.diet_recovery_factor() == 0.75, "enabled fatigue is mild")
 		drift.calories = 0 // starvation is an empty calorie store (diet/calories.dm), with its own slower recovery
@@ -326,12 +327,75 @@
 		diet_eat(drift, "protein", 4)
 		diet_eat(drift, "nutriment", 3, list("carrot" = 1))
 		drift.handle_diet()
-		diet_assert(drift.diet_adequate_groups() >= 3 && drift.diet_imbalance_ticks > 1300 && drift.diet_recovery_factor() == 0.75, "recovery is gradual, not instant")
-		for (var/i in 1 to 30)
+		diet_assert(drift.diet_adequate_groups() >= 3 && drift.diet_imbalance_ticks > DIET_FATIGUE_TICKS - 50 && drift.diet_recovery_factor() == 0.75, "recovery is gradual, not instant")
+		for (var/i in 1 to 60)
 			drift.handle_diet()
 		diet_assert(drift.diet_recovery_factor() == 1, "balanced meals restore normal recovery")
 		map.diet_penalties = FALSE
 		var/status = drift.diet_status_text()
+		diet_assert(findtext(status, "Well fed:"), "status explains the well-fed bonuses")
+
+		// One-second Life ticks: 100 stays adequate for about 51 minutes, the narrow-diet
+		// warning comes after about 15 minutes and fatigue after about 45.
+		diet_assert(DIET_WARN_TICKS == 900 && DIET_FATIGUE_TICKS == 2700, "narrow-diet timers count one-second ticks")
+		var/mob/living/human/fade = diet_subject(site, 100)
+		fade.nutrition = 200
+		for (var/i in 1 to 3000)
+			fade.handle_diet()
+		diet_assert(fade.diet_reserves["protein"] >= DIET_ADEQUATE, "a full reserve stays adequate for 50 minutes awake")
+		for (var/i in 1 to 120)
+			fade.handle_diet()
+		diet_assert(fade.diet_reserves["protein"] < DIET_ADEQUATE, "and drops below adequate by 52 minutes")
+		fade.diet_reserves = list("carbohydrate" = 100, "protein" = 100, "fat" = 100, "vitamins" = 100)
+		fade.diet_enjoyment = 100
+		fade.handle_diet()
+		diet_assert(diet_close(fade.diet_enjoyment, 100 * (1 - DIET_ENJOY_DECAY)) && diet_close(fade.diet_reserves["fat"], 100 * (1 - DIET_DECAY)), "enjoyment keeps its own fade rate")
+
+		// Well fed: a bonus only. Ordinary reserves give nothing; plenty in every group gives the full 10%.
+		var/mob/living/human/fed = diet_subject(site, DIET_NOURISHED_FROM)
+		diet_assert(fed.diet_nourishment() == 0 && fed.diet_practice_bonus() == 0 && fed.diet_work_refund_share() == 0, "an ordinary diet keeps normal practice and work")
+		fed.diet_reserves = list("carbohydrate" = 100, "protein" = 100, "fat" = 100, "vitamins" = 100)
+		diet_assert(diet_close(fed.diet_practice_bonus(), 0.10) && diet_close(fed.diet_work_refund_share(), 0.10), "plenty in every group gives the full bonus")
+		fed.diet_reserves["vitamins"] = 0
+		diet_assert(diet_close(fed.diet_practice_bonus(), 0.075), "a missing group caps the bonus at three quarters")
+		fed.diet_reserves["vitamins"] = 80
+		diet_assert(diet_close(fed.diet_nourishment(), 0.875), "the bonus blends in between normal and plenty")
+		fed.diet_reserves = list("carbohydrate" = 0, "protein" = 0, "fat" = 0, "vitamins" = 0)
+		diet_assert(fed.diet_practice_bonus() == 0 && fed.diet_recovery_factor() == 1, "a poor diet adds no new penalty")
+		fed.diet_reserves = list("carbohydrate" = 150, "protein" = 150, "fat" = 150, "vitamins" = 150)
+		fed.calories = 0
+		diet_assert(fed.diet_nourishment() == 0, "a starving body gets no bonus")
+		fed.calories = 10000
+
+		// Practice skill gain scales the rounded gain, so small gains keep the bonus.
+		var/mob/living/human/ordinary_eater = diet_subject(site, DIET_NOURISHED_FROM)
+		ordinary_eater.stats["farming"] = list(100, 100)
+		fed.stats["farming"] = list(100, 100)
+		ordinary_eater.stats["strength"] = list(100, 100)
+		fed.stats["strength"] = list(100, 100)
+		ordinary_eater.adaptStat("farming", 1)
+		fed.adaptStat("farming", 1)
+		diet_assert(fed.stats["farming"][1] > ordinary_eater.stats["farming"][1] && diet_close((fed.stats["farming"][1] - 100) / (ordinary_eater.stats["farming"][1] - 100), 1.10, 0.0001), "a well-fed character gains 10% more practice")
+		ordinary_eater.adaptStat("strength", 1)
+		fed.adaptStat("strength", 1)
+		diet_assert(fed.stats["strength"][1] == ordinary_eater.stats["strength"][1], "fitness stats keep only their own diet bonus")
+		var/before_farming = fed.stats["farming"][1]
+		fed.adaptStat("farming", 0)
+		diet_assert(fed.stats["farming"][1] == before_farming, "no gain earns no bonus")
+
+		// Finished mining or chopping returns up to a tenth of what it cost.
+		fed.stats["stamina"] = list(100, 100)
+		fed.set_stamina_weight("Power", "Push")
+		resource_power_delay(fed, 60, 6)
+		diet_assert(fed.stats["stamina"][1] == 88 && fed.resource_stamina_paid == 12, "Push still pays double at the start")
+		diet_assert(diet_close(resource_work_finished(fed), 1.2) && diet_close(fed.stats["stamina"][1], 89.2), "a finished action returns a tenth of what Push paid")
+		diet_assert(resource_work_finished(fed) == 0, "the refund is paid once")
+		resource_power_delay(fed, 60, 6)
+		resource_power_delay(fed, 60, 6) // a cancelled action is replaced by the next one
+		diet_assert(diet_close(resource_work_finished(fed), 1.2), "a cancelled action never adds to the refund")
+		ordinary_eater.stats["stamina"] = list(100, 100)
+		resource_power_delay(ordinary_eater, 60, 4)
+		diet_assert(resource_work_finished(ordinary_eater) == 0 && ordinary_eater.stats["stamina"][1] == 96, "an ordinary diet pays the normal cost")
 		diet_assert(findtext(status, "Energy capacity:") && findtext(status, "Carbohydrate:"), "status explains reserves and capacity")
 
 		// Durable state is saved with the body and the character mind.

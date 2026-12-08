@@ -281,6 +281,7 @@ var/global/list/province_rich_busy = list()
 		var/obj/item/stack/ore/ore_type = ore[1]
 		spawn_stack(ore_type, T, min(rand(ore[2], ore[3]), initial(ore_type.max_amount)))
 		to_chat(H, SPAN_GREEN_BOLD("You work some [initial(ore_type.name)] loose from the rich seam."))
+		resource_work_finished(H) // weighted_stamina.dm
 		. = TRUE
 	province_rich_busy -= tile_key
 	province_rich_busy -= worker_key

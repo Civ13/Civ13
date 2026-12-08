@@ -87,14 +87,19 @@ function Nutrients({ data }: { data: BodyStatusData }) {
 
 function Balance({ data }: { data: BodyStatusData }) {
   const total = list(data.groups).length || 4, adequate = Math.min(Math.max(Math.round(num(data.adequate_groups)), 0), total), bonus = num(data.stamina_bonus);
+  // Well fed: a bonus only, from 0 for an ordinary diet up to 10% as every group nears plenty (diet/diet.dm).
+  const practice = Math.max(Math.round(num(data.practice_bonus)), 0), refund = Math.max(Math.round(num(data.work_refund)), 0), wellFed = practice > 0 || refund > 0;
   return <Section title="Balance">
     <div className="body-stats">
       <div className="body-stat"><span className="body-pips" aria-hidden="true">{Array.from({ length: total }, (_, index) => <i key={index} className={index < adequate ? 'body-pip-on' : undefined} />)}</span>
         <p><strong>{adequate} of {total}</strong> nutrient groups adequate</p></div>
       <div className="body-stat"><p className="body-bonus"><strong>{bonus > 0 ? `+${count(bonus)}%` : '0%'}</strong> stamina</p>
         {!!data.enjoying && <State shade="good">Enjoying your food</State>}</div>
+      {wellFed && <div className="body-stat body-fed"><p className="body-bonus"><strong>+{count(practice)}%</strong> practice</p>
+        <p>{count(refund)}% stamina back on mining and chopping</p><State shade="good">Well fed</State></div>}
     </div>
     <p className="kit-hint">Each adequate group adds to your stamina, and food you enjoy adds a little more.</p>
+    <p className="kit-hint">{wellFed ? 'Being well fed grows as every nutrient group nears plenty.' : 'Keep every nutrient group above adequate, toward plenty, for faster practice and lighter mining and chopping.'}</p>
   </Section>;
 }
 

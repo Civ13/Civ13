@@ -8,7 +8,8 @@
 #define DIET_RESERVE_START 80
 #define DIET_ADEQUATE 40
 #define DIET_PLENTY 100
-#define DIET_DECAY 0.0004 // fraction of each reserve lost per Life tick, about an hour half-life
+#define DIET_DECAY 0.0003 // fraction of each reserve lost per one-second Life tick, about a 38-minute half-life
+#define DIET_ENJOY_DECAY 0.0004 // food enjoyment fades at its own rate, about a 29-minute half-life
 #define DIET_GROUP_BONUS 0.05
 #define DIET_ENJOY_CAP 100
 #define DIET_ENJOY_RATE 0.5
@@ -16,11 +17,14 @@
 #define DIET_BONUS_CAP 0.25
 #define DIET_TASTE_SHARE 0.25 // minimum flavour share that counts for tastes
 #define DIET_TASTE_EXPOSURE 1 // units of a flavour eaten before its taste is learned
-#define DIET_WARN_TICKS 450 // about 15 minutes of sustained imbalance
-#define DIET_FATIGUE_TICKS 1350 // about 45 minutes
+#define DIET_WARN_TICKS 900 // about 15 minutes of sustained imbalance (one-second Life ticks)
+#define DIET_FATIGUE_TICKS 2700 // about 45 minutes
 #define DIET_FATIGUE_FACTOR 0.75
 #define DIET_DISH_BONUS 0.25
 #define DIET_DISH_POINTS 30 // nutrition per unit of nutriment
+#define DIET_NOURISHED_FROM 60 // a reserve above this starts to count toward being well fed
+#define DIET_PRACTICE_BONUS 0.10 // most extra practice skill gain from being well fed
+#define DIET_WORK_REFUND 0.10 // most stamina returned for finished mining or chopping
 
 // Global switch for the mild fatigue penalty. It applies only on maps that set
 // diet_penalties (the Nomads maps, where every nutrient group has a renewable
@@ -331,6 +335,25 @@ var/global/list/diet_validated_category_cache
 	var/protein_bonus = 0.20 * clamp((protein - DIET_ADEQUATE) / (DIET_PLENTY - DIET_ADEQUATE), 0, 1)
 	return protein_bonus + (diet_adequate_groups() == diet_groups.len ? 0.10 : 0)
 
+// Being well fed is a bonus only: an ordinary diet keeps normal practice and work
+// costs, and a poor one adds nothing beyond the existing fatigue and malnourishment.
+/// Returns how well fed the body is, from 0 (ordinary) to 1 (every nutrient group at plenty).
+/mob/living/human/proc/diet_nourishment()
+	if (calories <= 0) // starving (diet/calories.dm)
+		return 0
+	. = 0
+	for (var/group in diet_groups)
+		. += clamp((diet_reserve(group) - DIET_NOURISHED_FROM) / (DIET_PLENTY - DIET_NOURISHED_FROM), 0, 1)
+	. /= max(1, diet_groups.len)
+
+/// Returns the extra share of practice skill gain from being well fed, from 0 to 0.10.
+/mob/living/human/proc/diet_practice_bonus()
+	return DIET_PRACTICE_BONUS * diet_nourishment()
+
+/// Returns the share of stamina returned for a finished mining or chopping action, from 0 to 0.10.
+/mob/living/human/proc/diet_work_refund_share()
+	return DIET_WORK_REFUND * diet_nourishment()
+
 /// Credits an existing fitness gain after an exercise action succeeds.
 /mob/living/human/proc/adapt_fitness_stat(statname)
 	adaptStat(statname, fitness_bonus = diet_fitness_bonus())
@@ -449,10 +472,10 @@ var/global/list/diet_validated_category_cache
 	// the narrow-diet warning.
 	if (inducedSSD)
 		return
-	var/decay = stat == UNCONSCIOUS ? DIET_DECAY * 0.1 : DIET_DECAY
+	var/rate = stat == UNCONSCIOUS ? 0.1 : 1
 	for (var/group in diet_groups)
-		diet_reserves[group] = max(0, diet_reserves[group] - diet_reserves[group] * decay)
-	diet_enjoyment = max(0, diet_enjoyment - diet_enjoyment * decay)
+		diet_reserves[group] = max(0, diet_reserves[group] - diet_reserves[group] * DIET_DECAY * rate)
+	diet_enjoyment = max(0, diet_enjoyment - diet_enjoyment * DIET_ENJOY_DECAY * rate)
 	if (stat == UNCONSCIOUS)
 		return
 	handle_scurvy() // naval/life_aboard.dm
@@ -501,6 +524,12 @@ var/global/list/diet_validated_category_cache
 	var/bonus = diet_capacity_bonus()
 	lines += "Energy capacity: [diet_stamina_cap()] (base [base], diet +[round(bonus * 100)]%). Available: [round(stats["stamina"][1])]."
 	lines += "Fitness training: +[round(diet_fitness_bonus() * 100)]% gain from diet. Protein and balanced meals improve gains from completed workouts."
+	var/practice = round(diet_practice_bonus() * 100)
+	var/refund = round(diet_work_refund_share() * 100)
+	if (practice || refund)
+		lines += "Well fed: +[practice]% practice skill gain, and [refund]% of the stamina comes back when you finish mining or chopping."
+	else
+		lines += "Well fed: no bonus yet. Keep every nutrient above adequate, toward plenty, for faster practice and lighter mining and chopping."
 	if (diet_enjoyment >= DIET_ENJOY_CAP / 3)
 		lines += "You have been enjoying your food, which adds to your energy."
 	if (diet_imbalance_ticks >= DIET_FATIGUE_TICKS && diet_penalties_active() && calories > 0)

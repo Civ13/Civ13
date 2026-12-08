@@ -249,6 +249,8 @@
 	data["groups"] = groups // trends compare with the last Check Diet; the window keeps its own baseline
 	data["adequate_groups"] = diet_adequate_groups()
 	data["stamina_bonus"] = round(diet_capacity_bonus() * 100)
+	data["practice_bonus"] = round(diet_practice_bonus() * 100) // diet/diet.dm, well fed
+	data["work_refund"] = round(diet_work_refund_share() * 100)
 	data["enjoying"] = diet_enjoyment >= 100 / 3 ? TRUE : FALSE
 	data["malnourishment"] = round(malnourishment)
 	data["malnourish_word"] = malnourish_word()
