@@ -474,6 +474,7 @@ var/global/weather_sample_zone_look = null
 	weather_systems_tell()
 	weather_air_step()
 	flower_beds_weather_step() // garden_design.dm
+	topiary_regrowth_step() // garden_design.dm
 	weather_tornado_consider()
 
 /// Returns a compass bearing word for the offset dx, dy.
