@@ -305,6 +305,57 @@ var/below_deck_probe_checks = 0
 	qdel(gone)
 	below_deck_probe_assert(QDELETED(gone_dark), "shade_goes_with_its_plank")
 
+	// ---- A hold: the storey under her deck, with deck hatches and a cargo hatch ----
+	below_deck_probe_hull(2, 25, 5, 31)
+	var/obj/structure/hull_tiller/tiller2 = new(locate(2, 25, 1))
+	why = tiller2.commission("Heron", NORTH)
+	below_deck_probe_assert(isnull(why), "second_hull_commissioned ([why])")
+	var/turf/hold_hatch_at = locate(3, 27, 1)
+	below_deck_probe_assert(isnull(below_deck_build_refusal(hold_hatch_at, /obj/structure/loft_stairs/below_deck/hatch)), "a_deck_hatch_goes_in_her_deck")
+	var/obj/structure/loft_stairs/below_deck/hatch/drop = below_deck_hatch_fit(hold_hatch_at)
+	below_deck_probe_assert(istype(drop) && drop.top_turf() == hold_hatch_at && drop.storey == -1, "a_deck_hatch_leads_straight_down")
+	below_deck_probe_assert(isnull(below_deck_build_refusal(hold_hatch_at, /obj/structure/loft/below_deck/hold)), "the_hold_floor_goes_under_the_hatch")
+	var/obj/structure/loft/below_deck/hold/hold_floor = below_deck_hold_lay(hold_hatch_at)
+	below_deck_probe_assert(istype(hold_floor) && hold_floor.storey == -1 && hold_floor.invisibility == storey_hide_level(-1) && !hold_floor.wooden, "a_steel_hold_floor_under_her_deck")
+	below_deck_probe_assert(isnull(below_deck_build_refusal(locate(4, 27, 1), /obj/structure/loft/below_deck/hold)), "the_hold_grows_from_its_floor")
+	below_deck_hold_lay(locate(4, 27, 1))
+	below_deck_hold_lay(locate(3, 28, 1))
+	below_deck_probe_assert(isnull(below_deck_build_refusal(locate(4, 27, 1), /obj/structure/cargo_hatch)), "a_cargo_hatch_over_the_hold")
+	var/obj/structure/cargo_hatch/cargo = new(locate(4, 27, 1))
+	var/mob/living/human/below_deck_probe/cy = below_deck_probe_actor(4, 27, "Cy")
+	var/mob/living/human/below_deck_probe/dee = below_deck_probe_actor(5, 28, "Dee")
+	below_deck_probe_assert(!cy.loft_climb(cargo) && !cy.loft_floor, "a_battened_hatch_stops_her")
+	cargo.attack_hand(cy)
+	below_deck_probe_assert(cargo.open, "knocking_out_the_battens_opens_it")
+	cargo.attack_hand(cy)
+	below_deck_probe_assert(cy.loft_floor && cy.loft_floor.storey == -1 && cy.loc == cargo.loc, "down_through_the_cargo_hatch")
+	cy.loft_hide_from_below()
+	below_deck_probe_assert(cy.invisibility == storey_hide_level(-1) && loft_reach_blocked(dee, cy), "in_the_hold_out_of_sight_and_reach")
+	below_deck_probe_assert(cy.loft_step(WEST) && cy.loc == hold_hatch_at, "across_the_hold")
+	var/obj/structure/closet/crate/box = new(locate(5, 27, 1))
+	below_deck_probe_assert(cargo.lower(box) && box.loc == cargo.loc && box.storey_fitting == -1 && box.invisibility == storey_hide_level(-1), "a_crate_lowered_into_the_hold")
+	below_deck_probe_assert(box.loc.Enter(dee) && !loft_walkable(box.loc, cy, -1), "the_crate_below_stops_the_hold_crew_only")
+	var/obj/item/weapon/reagent_containers/glass/bucket/sack = new(locate(5, 27, 1))
+	below_deck_probe_assert(cargo.lower(sack) && storey_of(sack) == -1, "and_loose_things")
+	drop.attack_hand(cy)
+	below_deck_probe_assert(!cy.loft_floor && cy.loc == hold_hatch_at, "up_the_deck_hatch")
+	// Something set up in the hold is a fitting of it.
+	var/obj/structure/engine/internal/diesel/motor = new(locate(3, 28, 1))
+	motor.storey_fitting_put(-1)
+	below_deck_probe_assert(storey_of(motor) == -1 && motor.loc.Enter(dee) && loft_reach_blocked(dee, motor), "an_engine_in_the_hold")
+	var/list/hold_entries = sea_crossing_pack_tile(motor.loc, tiller2, list("crew" = list(), "refused" = list(), "blocking" = list(), "claimed" = list(), "items" = 0, "cargo" = 0))
+	var/found_engine_storey = FALSE
+	var/saw_engine = FALSE
+	for (var/list/E in hold_entries)
+		if (E[1] == "e")
+			saw_engine = TRUE
+		else if (saw_engine && E[1] == "y" && E[2] == -1)
+			found_engine_storey = TRUE
+			break
+		else
+			saw_engine = FALSE
+	below_deck_probe_assert(found_engine_storey, "her_crossing_keeps_the_engine_in_the_hold")
+
 /world/New()
 	OpenPort("none")
 	var/error = null
