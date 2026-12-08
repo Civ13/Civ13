@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "digest": "568bbf5b698dfa6d2c7ee37db7d2c3c5e4a57946526c80a3e69d6ec9e09d702c",
+  "commit": "6fa80bd6055a03da654c8e591ac3d554f3f68439",
+  "messages": [
+    {
+      "state": "pending",
+      "chunk": 0,
+      "contentHash": "6669d4f812fd92c5b09ff9e7c553ef2ea51cb32b18641bd57877fe5db2e7ef12"
+    }
+  ],
+  "skip": ""
+}
