@@ -109,9 +109,23 @@
 	for (var/turf/S in below)
 		. += upper_deck_cell(S, uz)
 
+// Her decks as storeys of her own tiles (naval/hull_storeys.dm,
+// naval/below_deck.dm): one floor piece of a storey per tile counts once.
+/// Returns how many of her tiles have a floor of storey (any storey above her deck when storey is "above", below it when "below").
+/datum/craft_body/built/proc/storey_tile_count(storey)
+	. = 0
+	for (var/turf/T in cells())
+		var/list/seen = list()
+		for (var/obj/structure/loft/P in T)
+			if (P.blocks || QDELETED(P) || seen["[P.storey]"])
+				continue
+			if (storey == "above" ? P.storey > 0 : (storey == "below" ? P.storey < 0 : P.storey == storey))
+				seen["[P.storey]"] = TRUE
+				.++
+
 /// Returns how many upper deck tiles the hull has.
 /datum/craft_body/built/proc/upper_tile_count()
-	. = 0
+	. = storey_tile_count(1)
 	for (var/turf/U in upper_cells())
 		.++
 
@@ -135,7 +149,7 @@
 
 /// Returns how many tiles the topmost deck has.
 /datum/craft_body/built/proc/top_tile_count()
-	. = 0
+	. = storey_tile_count(2)
 	for (var/turf/T in top_cells())
 		.++
 
@@ -411,16 +425,19 @@
 		lower_dest += LD
 	// A mast stands up through the level above her deck: where no deck of
 	// hers is over it, the air there must be clear for her to pass, so a
-	// bridge or a floor built over the water stops her masts.
-	if (uz)
+	// bridge or a floor built over the water stops her masts. Her decks
+	// above are storeys of her own tiles, so the level over the sea is
+	// checked for her masts all the same.
+	var/mz = uz ? uz : building_upper_z(z)
+	if (mz)
 		for (var/i = 1, i <= mine.len, i++)
-			if (upper[i])
+			if (i <= upper.len && upper[i])
 				continue
 			var/turf/T = mine[i]
 			if (!(locate(/obj/structure/vehicleparts/movement/sail) in T))
 				continue
 			var/turf/D = dest[i]
-			var/turf/MD = locate(D.x, D.y, uz)
+			var/turf/MD = locate(D.x, D.y, mz)
 			if (upper_set && upper_set[MD])
 				continue
 			var/why = mast_tile_refusal(MD)
@@ -433,6 +450,8 @@
 	var/lower_count = 0
 	for (var/turf/L in lower)
 		lower_count++
+	upper_count += storey_tile_count("above")
+	lower_count += storey_tile_count("below")
 	if (upper_count + lower_count + offsets.len > BUILT_HULL_MAX_DECK_TILES)
 		last_refusal = "her decks are too large to sail: [offsets.len] tiles of hull, [upper_count] of decks above and [lower_count] of hold, more than [BUILT_HULL_MAX_DECK_TILES] in all. Take down some of the roofs over her deck"
 		return null

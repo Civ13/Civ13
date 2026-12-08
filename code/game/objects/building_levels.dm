@@ -66,7 +66,7 @@ var/building_compiled_maxz = 0
 		return
 	..()
 
-/turf/sky/building/Entered(atom/movable/A)
+/turf/sky/building/Entered(atom/movable/A, atom/old_loc)
 	// Lighting renderers belong to their turf; they are not falling cargo.
 	if (istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright))
 		return
@@ -89,7 +89,7 @@ var/building_compiled_maxz = 0
 	if (below)
 		if (ishuman(A))
 			var/mob/living/human/H = A
-			H.fall_to_lower_level(below)
+			H.fall_to_lower_level(below, FALSE, old_loc)
 			return
 		A.forceMove(below)
 		// A falling item hits whoever it lands on (castle_pour.dm).

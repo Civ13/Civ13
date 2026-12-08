@@ -56,10 +56,10 @@ class EdgeClimbing(unittest.TestCase):
 
     def test_stairwells_step_down_instead_of_falling(self):
         building = (ROOT / 'code/game/objects/building_levels.dm').read_text()
-        entered = building.split('/turf/sky/building/Entered(atom/movable/A)', 1)[1].split('\n/', 1)[0]
+        entered = building.split('/turf/sky/building/Entered(atom/movable/A, atom/old_loc)', 1)[1].split('\n/', 1)[0]
         self.assertLess(entered.index('stairs_soft_descent(A, below)'), entered.index('A.forceMove(below)'))
         open_space = (ROOT / 'code/modules/multiz/open_space.dm').read_text()
-        entered = open_space.split('/turf/floor/broken_floor/Entered(atom/movable/A)', 1)[1].split('\n/', 1)[0]
+        entered = open_space.split('/turf/floor/broken_floor/Entered(atom/movable/A, atom/old_loc)', 1)[1].split('\n/', 1)[0]
         self.assertLess(entered.index('stairs_soft_descent(A, floorbelowz)'), entered.index('persistence_set_z(A.z - 1)'))
         self.assertIn('stairs_step_on(H, src, OL)', (ROOT / 'code/game/turfs/turf.dm').read_text())
 
@@ -68,7 +68,7 @@ class EdgeClimbing(unittest.TestCase):
         render = open_space.split('/turf/floor/broken_floor/update_icon()\n', 1)[1].split('\n/', 1)[0]
         self.assertIn('if (floorbelowz && floorbelowz != src)\n\t\ticon = floorbelowz.icon', render)
         self.assertLess(render.index('overlays.Cut()'), render.index('floorbelowz != src'))
-        entered = open_space.split('/turf/floor/broken_floor/Entered(atom/movable/A)', 1)[1].split('\n/', 1)[0]
+        entered = open_space.split('/turf/floor/broken_floor/Entered(atom/movable/A, atom/old_loc)', 1)[1].split('\n/', 1)[0]
         self.assertIn('if (floorbelowz)', entered)
         self.assertLess(entered.index('A.forceMove(get_step(src,push_dir))'), entered.index('persistence_set_z(A.z - 1)'))
 

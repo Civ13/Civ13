@@ -916,16 +916,16 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 // steers her: any other tiller on her deck is left off, as one sheet shows
 // one helm.
 /// Returns the draught piece and direction found on turf T, or null.
-/proc/ship_draught_piece_on(turf/T, obj/structure/hull_tiller/helm)
+/proc/ship_draught_piece_on(turf/T, obj/structure/hull_tiller/helm, storey = 0)
 	// A mast with a crow's nest fitted by hand draws as one.
 	for (var/obj/structure/vehicleparts/movement/sail/S in T)
-		if (S.crows_nest)
+		if (S.crows_nest && ship_draught_piece_storey(S) == storey)
 			return list("N", S.dir)
 	for (var/key in ship_draught_pieces())
 		var/list/P = ship_draught_pieces()[key]
 		var/path = P["path"]
 		for (var/atom/movable/M in T)
-			if (M.type != path)
+			if (M.type != path || ship_draught_piece_storey(M) != storey)
 				continue
 			if (istype(M, /obj/structure/hull_tiller) && M != helm)
 				continue
@@ -934,6 +934,12 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	for (var/atom/movable/M in T)
 		if (istype(M, /obj/structure/hull_tiller) && M != helm)
 			continue
+		if (istype(M, /obj/structure/loft) || ship_draught_piece_storey(M) != storey)
+			continue
+		// A way up from this deck to the one over it: a deck ladder, or a
+		// deck hatch seen from her hold.
+		if (istype(M, /obj/structure/loft_stairs) && !istype(M, /obj/structure/cargo_hatch))
+			return list("X", NORTH)
 		if (istype(M, /obj/covers))
 			var/obj/covers/W = M
 			if (W.wall)
@@ -956,6 +962,18 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 		if (istype(M, /obj/structure/multiz/ladder/up))
 			return list("X", NORTH)
 	return null
+
+// Her decks are storeys of her own tiles (naval/hull_storeys.dm): a piece
+// is drawn on the deck it stands on. A ladder or hatch is drawn on the deck it
+// climbs up from (her hold for a deck hatch); a cargo hatch lies in her deck.
+/// Returns the storey of her deck that movable M is drawn on.
+/proc/ship_draught_piece_storey(atom/movable/M)
+	if (istype(M, /obj/structure/cargo_hatch))
+		return 0
+	if (istype(M, /obj/structure/loft_stairs))
+		var/obj/structure/loft_stairs/S = M
+		return S.from_storey < 0 || S.storey > 0 ? min(S.from_storey, S.storey) : S.storey
+	return storey_of(M)
 
 // Her lines with her bow to the top of the sheet, or the reason she cannot
 // be drawn.
@@ -1003,15 +1021,19 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 		D.survey_deck(1, x, y, U, angle)
 		D.survey_deck(2, x, y, B.upper_deck_cell(U, tz), angle)
 		D.survey_deck(-1, x, y, B.lower_deck_cell(T, lz), angle)
+		// Her decks as storeys of this tile.
+		for (var/level in list(1, 2, -1))
+			if (loft_at(T, level))
+				D.survey_deck(level, x, y, T, angle, level)
 	return D
 
 // Draws tile U of one of her other decks (null for none) at x,y, with what
 // stands on it when it may stand on that deck.
 /// Copies the tile and piece at turf U into the deck level at x, y, rotated by angle.
-/datum/ship_draught/proc/survey_deck(level, x, y, turf/U, angle)
+/datum/ship_draught/proc/survey_deck(level, x, y, turf/U, angle, storey = 0)
 	if (!U || !set_deck(level, x, y, TRUE))
 		return
-	var/list/piece = ship_draught_piece_on(U, null)
+	var/list/piece = ship_draught_piece_on(U, null, storey)
 	if (piece)
 		set_deck_piece(level, x, y, piece[1], (piece[2] in cardinal) ? turn(piece[2], angle) : NORTH)
 

@@ -506,11 +506,14 @@ var/training_probe_overlap = null
 	for (var/held in list("lifting_stone_small", "lifting_stone_heavy", "lifting_stone_great", "hand_weights", "barbell", "skipping_rope"))
 		training_probe_assert((held in icon_states('icons/mob/items/lefthand_training.dmi')) && ("[held]_lift" in icon_states('icons/mob/items/righthand_training.dmi')), "held_state_[held]")
 
+#include "weight_machine_restart_probe.dm"
+
 /world/New()
 	OpenPort("none")
 	var/error = null
 	try
 		training_probe_run()
+		weight_machine_restore_checks()
 	catch (var/exception/probe_error)
 		error = "[probe_error.name] ([probe_error.file]:[probe_error.line])"
 	text2file(error ? "FAIL [error]" : "PASS", "result.txt")

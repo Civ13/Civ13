@@ -22,6 +22,7 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 
 # Reviewed: not a world.time stamp on that type, or deliberately left alone.
 REVIEWED = {
+    'edge_hang_until': 'declared var/tmp on humans (gap_jump.dm), so never saved',
     'civilization': 'regex hit on a comparison, not an assignment',
     'firing_until': 'declared var/tmp on module pods (orbit_pods.dm) and RCS jets (orbit_attitude.dm), so never saved',
     'last_key': 'declared var/tmp on module pods (orbit_pods.dm), so never saved',
@@ -45,6 +46,7 @@ REVIEWED = {
     'next_wipe': 'declared var/tmp on poison frogs (poisons.dm), so never saved',
     'seasick_next': 'declared var/tmp on humans (life_aboard.dm), so never saved',
     'below_deck_warned_at': 'declared var/tmp on humans (below_deck.dm), so never saved',
+    'storey_water_warned_at': 'declared var/tmp on humans (storey_water.dm), so never saved',
     'ground_edge_refused_at': 'declared var/tmp on vehicle axes (ground_crossing.dm), so never saved',
     'bite_next': 'declared var/tmp on sharks (sea_surface_life.dm); surface sea life is never saved',
     'body_motion_until': 'declared var/tmp on humans (body_motion.dm), so never saved',

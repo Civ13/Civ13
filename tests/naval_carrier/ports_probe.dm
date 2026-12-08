@@ -141,19 +141,20 @@ var/naval_runtime_error = FALSE
 	qdel(swimmer)
 
 	// ---- The cargo hatch ----
-	var/turf/hold = locate(31, 17, 1)
-	hull_hold_lay(hold)
+	// Her hold is the storey under her deck, laid on her own deck tiles.
+	var/turf/hold = locate(31, 17, 2)
+	var/obj/structure/loft/below_deck/hold/hold_floor = below_deck_hold_lay(hold)
 	var/obj/structure/cargo_hatch/hatch = new(locate(31, 17, 2))
 	var/obj/structure/cargo_hatch/blind = new(locate(32, 18, 2))
-	naval_check(hatch.hold_below() == hold && !blind.hold_below(), "a hatch finds the hold under it, and one over rock finds none")
+	naval_check(hold_floor && hatch.hold_below() == hold_floor && !blind.hold_below(), "a hatch finds the hold under it, and one with no hold under it finds none")
 	var/obj/structure/closet/crate/crate = new(locate(31, 17, 2))
-	naval_check(!hatch.lower(crate, null) && crate.loc == locate(31, 17, 2), "battened down, nothing goes down through it")
+	naval_check(!hatch.lower(crate, null) && !crate.storey_fitting, "battened down, nothing goes down through it")
 	hatch.set_open(TRUE)
 	naval_check(hatch.open && hatch.icon_state == "cargo_hatch_open", "it opens")
-	naval_check(hatch.lower(crate, null) && crate.loc == hold, "open, a crate is lowered into the hold")
+	naval_check(hatch.lower(crate, null) && crate.loc == hold && storey_of(crate) == -1, "open, a crate is lowered into the hold")
 	blind.set_open(TRUE)
 	var/obj/structure/closet/crate/other = new(locate(32, 18, 2))
-	naval_check(!blind.lower(other, null) && other.loc == locate(32, 18, 2), "with no hold under it, nothing is lowered")
+	naval_check(!blind.lower(other, null) && !other.storey_fitting, "with no hold under it, nothing is lowered")
 	hatch.set_open(FALSE)
 	naval_check(hatch.icon_state == "cargo_hatch", "it battens down again")
 

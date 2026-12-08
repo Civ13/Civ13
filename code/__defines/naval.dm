@@ -181,3 +181,7 @@
 #define SUBSEA_INTERCONNECTOR_CHANNEL "interconnector"
 // Mail between lands over interconnector stations (space/subsea_interconnector.dm).
 #define SUBSEA_INTERCONNECTOR_DATA_CHANNEL "subsea-data"
+// The storey of a ship's bilge, under her hold (naval/hull_bilge.dm).
+#define HULL_BILGE_STOREY -2
+// hull_bilge_build_refusal's answer when a bilge piece may be built: no other check applies.
+#define HULL_BILGE_BUILD_OK "ok"
