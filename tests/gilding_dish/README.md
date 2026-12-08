@@ -8,3 +8,12 @@ away pausing it, load restart, the icon state for each stage (drawn by
 
 - Windows: `./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin>' -Probe tests/gilding_dish/probe.dm`
 - Linux/cloud: `python3 tests/ecology_spawning/run_linux.py . tests/gilding_dish/probe.dm`
+
+To check the juice-loading interaction without running the coating fixture:
+
+```sh
+python3 tests/ecology_spawning/run_linux.py . tests/gilding_dish/pour_probe.dm 180
+```
+
+A sealed barrel must retain its juice. An open barrel still pours only juice,
+up to the dish's available space, without consuming the other liquid.

@@ -160,6 +160,9 @@ var/global/list/gilding_metals = list("gold", "silver")
 /obj/structure/gilding_dish/attackby(obj/item/W, mob/user)
 	if ((istype(W, /obj/item/weapon/reagent_containers/glass) || istype(W, /obj/item/weapon/reagent_containers/food/drinks)) && W.reagents)
 		var/obj/item/weapon/reagent_containers/C = W
+		if (!C.is_open_container())
+			to_chat(user, SPAN_WARNING("Open \the [C] before pouring into \the [src]."))
+			return
 		var/amount = min(C.amount_per_transfer_from_this, C.reagents.get_reagent_amount("grapejuice"), reagents.get_free_space())
 		if (amount <= 0)
 			to_chat(user, SPAN_WARNING("\The [src] takes only grape juice, and has room for [round(reagents.get_free_space())] units."))
