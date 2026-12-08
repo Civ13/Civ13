@@ -58,7 +58,11 @@
 			for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
 				if (!D.has_roof(s, x, y))
 					continue
-				var/fault = D.roof_fault(s, x, y)
+				// The roof over a stack of lofts stands over the room of its base.
+				var/fault = D.roof_fault(D.roof_check_storey(s), x, y)
+				// Loft boards are held by any support in reach (storey_support_info): no span or column rule.
+				if (fault && D.roof_is_loft_floor(s) && (fault == "span" || fault == "column"))
+					fault = null
 				if (!fault)
 					continue
 				if (!faults[fault])
@@ -84,6 +88,36 @@
 					R.error("[lead] [house_plan_verb(n, "has", "have")] walls or pillars with nothing strong enough beneath them on the floor below. Build supports above supports of the same strength, on the same tile or right next to it, all the way down.", cells, null, s)
 				if ("span")
 					R.error("[lead] [house_plan_verb(n, "hangs", "hang")] from one distant pillar. From the second storey up a roof tile needs a wall or pillar right next to it, or supports within reach on two different sides.", cells, "P", s)
+
+/// Lofts: under the roof of their stack, no real stairs off them, no concrete walls.
+/datum/design_check/house_plan/lofts
+	order = 32
+
+/datum/design_check/house_plan/lofts/plan_check(datum/house_plan/D, datum/design_report/R, top)
+	// A loft with nothing on it yet still has its boards: the roofing under it.
+	for (var/s = 2, s <= min(top + 1, HOUSE_PLAN_STOREYS), s++)
+		if (!D.is_loft(s))
+			continue
+		var/t = D.stack_top(s)
+		var/list/unroofed = list()
+		var/list/stairs = list()
+		var/list/concrete = list()
+		for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
+			for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
+				if (D.has_roof(s - 1, x, y) && !D.has_roof(t, x, y))
+					unroofed += "[x],[y]"
+				var/key = D.piece_key(s, x, y)
+				if ((key == "U" || key == "H") && !D.is_loft(s + 1) && s < top)
+					stairs += "[x],[y]"
+				if (key == "C")
+					concrete += "[x],[y]"
+		var/where = house_plan_storey_name(s)
+		if (unroofed.len)
+			R.error("[unroofed.len] loft floor tile\s of the [where] [house_plan_verb(unroofed.len, "has", "have")] no roof over [house_plan_verb(unroofed.len, "it", "them")]. A loft goes under a roof: draw the roofing on the [house_plan_storey_name(t)], the top of its stack of lofts, over every loft tile.", unroofed, null, t)
+		if (stairs.len)
+			R.error("[stairs.len] stairs or ladder\s on the [where] lead up to a building level, but a loft cannot hold them. Put the way up to the next level on the [house_plan_storey_name(D.stack_base(s))], or lay the next storey as a loft too.", stairs, "U", s)
+		if (concrete.len)
+			R.error("[concrete.len] concrete wall\s on the [where]: a loft wall is timber or stone.", concrete, "S", s)
 
 /// The cellar: whether it can be dug to and stays up.
 /datum/design_check/house_plan/cellar

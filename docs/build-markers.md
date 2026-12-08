@@ -28,6 +28,7 @@ A peg holds only text, so it saves and loads as it is (`map_storage_saved_vars`)
 | `set_id` | shared by the pegs of one marking-out |
 | `set_name` | the plan's name, shown on examine |
 | `note` | a note pinned to the tile |
+| `storey` | the loft storey the peg stands on (0 the room); its tag rides higher |
 
 ## Who sees a peg
 

@@ -104,12 +104,13 @@ class BuildersPegs(unittest.TestCase):
 
     def test_every_kind_has_a_tag_and_a_rule(self):
         kinds = dict(re.findall(r'^\t\t"(\w+)" = list\("name" = "[^"]+", "state" = "(\w+)"\),$', MARKERS, re.M))
-        self.assertEqual(set(kinds), {'wall', 'door', 'window', 'pillar', 'stairs', 'ladder', 'floor', 'roof', 'rail', 'dig', 'shaft'})
+        self.assertEqual(set(kinds), {'wall', 'door', 'window', 'pillar', 'stairs', 'ladder', 'floor', 'roof', 'rail', 'dig', 'shaft', 'loftfloor', 'loftstairs'})
         states = self.dmi_states()
-        built = MARKERS.split('/proc/build_marker_built(', 1)[1].split('\n/proc/', 1)[0]
+        # The rule of a kind is in build_marker_built() or, for work on a loft storey, build_marker_built_on_storey().
+        built = '\n'.join(part.split('\n/proc/', 1)[0] for part in MARKERS.split('/proc/build_marker_built')[1:])
         for kind, state in kinds.items():
             self.assertIn(state, states)
-            self.assertIn('if ("%s")' % kind, built)
+            self.assertRegex(built, r'if \((?:"\w+", )*"%s"' % kind)
         for state in ('peg', 'note', 'rail'):
             self.assertIn(state, states)
 
@@ -124,7 +125,7 @@ class BuildersPegs(unittest.TestCase):
         self.assertIn('. += "roof=[', PEGS)
 
     def test_a_peg_saves_as_text_and_keeps_no_global(self):
-        self.assertIn('map_storage_saved_vars = "icon_state;name;wants;set_id;set_name;note;owner;share_civ"', MARKERS)
+        self.assertIn('map_storage_saved_vars = "icon_state;name;wants;set_id;set_name;note;owner;share_civ;storey"', MARKERS)
         self.assertNotIn('var/global', MARKERS + PEGS)
         for field in ('peg_set', 'peg_x', 'peg_y', 'peg_z'):
             self.assertEqual(len(re.findall(r'^\tvar/%s = ' % field, PEGS, re.M)), 1)
@@ -183,8 +184,8 @@ class HouseDesignerPage(unittest.TestCase):
             self.assertIn('if ("%s")' % word, DESIGNER)
 
     def test_page_and_plan_write_the_same_code(self):
-        self.assertIn("return 'C13HOUSE/1/'+nm+'/'+runs.join(';')+'/'+nt.join(';');", self.page)
-        self.assertIn('return "C13HOUSE/1/[replacetext(house_plan_clean_name(name), " ", "_")]/[jointext(runs, ";")]/[jointext(pinned, ";")]"', PLAN)
+        self.assertIn("return 'C13HOUSE/1/'+nm+'/'+runs.join(';')+'/'+nt.join(';')+(lf.length?'/'+lf.join(','):'');", self.page)
+        self.assertIn('. = "C13HOUSE/1/[replacetext(house_plan_clean_name(name), " ", "_")]/[jointext(runs, ";")]/[jointext(pinned, ";")]"', PLAN)
 
     def test_window_data_is_all_used(self):
         data = DESIGNER.split('/proc/house_designer_data(', 1)[1].split('\n\t)\n', 1)[0]

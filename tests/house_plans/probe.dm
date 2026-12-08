@@ -549,6 +549,27 @@ var/global/house_probe_checks = 0
 		sheet.take_house(wide)
 		house_assert(sheet.house_plan_kind() && findtext(sheet.name, "house plan") && !sheet.station_plan() && !sheet.draught(), "a sheet holding a house is a house plan and nothing else")
 
+		// ---- Loft storeys (house_plan.dm) ----
+		var/datum/house_plan/lofted = new
+		house_probe_box(lofted, 1, 4, 4, "T")
+		house_probe_box(lofted, 2, 4, 4, "T")
+		house_probe_box(lofted, 3, 4, 4, "T")
+		house_assert(!lofted.set_loft(1, TRUE) && !lofted.set_loft(7, TRUE), "only storeys 2 to 6 can be lofts")
+		house_assert(lofted.set_loft(2, TRUE) && lofted.is_loft(2) && !lofted.is_loft(3), "storey 2 lays as a loft")
+		house_assert(lofted.stack_base(2) == 1 && lofted.stack_top(1) == 2 && lofted.stack_base(3) == 3, "a loft stacks on the storey below")
+		house_assert(findtext(lofted.to_code(), "/2", -2), "the lofts travel at the end of the code: [lofted.to_code()]")
+		var/datum/house_plan/relofted = house_plan_from_code(lofted.to_code())
+		house_assert(relofted && relofted.is_loft(2) && !relofted.is_loft(3), "a code with lofts reads back")
+		lofted.set_loft(2, FALSE)
+		house_assert(length(splittext(lofted.to_code(), "/")) == 5, "a plan with no lofts keeps the short code")
+		lofted.set_loft(2, TRUE)
+		var/list/at2 = lofted.place(2, 5)
+		var/list/at1 = lofted.place(1, 5)
+		house_assert(at1 && at1[1] == 5 && at1[2] == 0, "the ground floor is storey 0 of the ground level")
+		house_assert(at2 && at2[1] == 5 && at2[2] == 1, "a loft lies on the same level, one storey up")
+		house_assert(lofted.storey_at(5, 1, 5) == 2, "the loft storey maps back to its plan storey")
+		house_assert(!house_plan_from_code("C13HOUSE/1/x/1,1,1,1,-T-//1"), "the ground floor cannot be a loft in a code")
+
 		// ---- Pegging a plan out (build_markers.dm, house_plan_pegs.dm) ----
 		house_probe_clear()
 		var/list/examples = house_plan_examples()

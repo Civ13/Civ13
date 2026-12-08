@@ -34,7 +34,7 @@
 //   FLOORS    list(key, name, foundation, cellar only)
 //   ROOFS     list(key, name)
 //   START     the plan (storey 0 is the cellar): list(name, list(list(storey, x, y, floor, piece, roof), ...),
-//             list(list(storey, x, y, note), ...))
+//             list(list(storey, x, y, note), ...), list(storey laid as a loft, ...))
 //   EXAMPLES  ready-made plans in the same form
 //   HELP      the part book: key -> list(what, use, how)
 // A drawing can be longer than one link holds, so the window sends it in
@@ -65,6 +65,7 @@
 	var/upload_mode = null
 	var/upload_name = null
 	var/last_preview = null
+	var/first = 1 /// the storey the window opens on
 
 /datum/house_designer/Destroy()
 	var/list/open = house_designers()
@@ -75,8 +76,8 @@
 	upload_parts = null
 	return ..()
 
-/// Opens the house designer for H when they hold the sheet and a writing tool, refusing if the sheet holds another drawing.
-/obj/item/ship_draught/proc/open_house_designer(mob/living/human/H)
+/// Opens the house designer for H when they hold the sheet and a writing tool, refusing if the sheet holds another drawing. first is the storey shown first.
+/obj/item/ship_draught/proc/open_house_designer(mob/living/human/H, first = 1)
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
 		return
@@ -90,6 +91,8 @@
 	var/datum/house_designer/A = new
 	A.drawer = H
 	A.sheet = src
+	if (isnum(first) && first >= 0 && first <= HOUSE_PLAN_STOREYS)
+		A.first = round(first)
 	open[H] = A
 	var/datum/house_plan/D = house_plan()
 	if (!D)
@@ -99,7 +102,7 @@
 	house_designer_stats(H, D)
 	qdel(D)
 
-/// A plan for the window: list(name, tiles, notes).
+/// A plan for the window: list(name, tiles, notes, storeys laid as lofts).
 /proc/house_designer_sheet(datum/house_plan/D)
 	var/list/tiles = list()
 	for (var/s = 0, s <= HOUSE_PLAN_STOREYS, s++)
@@ -114,7 +117,11 @@
 	var/list/pinned = list()
 	for (var/list/N in D.notes)
 		pinned += list(N.Copy())
-	return list(D.name, tiles, pinned)
+	var/list/laid = list()
+	for (var/s = 2, s <= HOUSE_PLAN_STOREYS, s++)
+		if (D.is_loft(s))
+			laid += s
+	return list(D.name, tiles, pinned, laid)
 
 /// Returns the data list sent to the house designer window for designer A and plan D.
 /proc/house_designer_data(datum/house_designer/A, datum/house_plan/D)
@@ -147,6 +154,7 @@
 		"FLOORS" = floors,
 		"ROOFS" = roofs,
 		"START" = house_designer_sheet(D),
+		"FIRST" = A ? A.first : 1,
 		"EXAMPLES" = examples,
 		"HELP" = design_part_help_for("house_plan"),
 	)
@@ -312,6 +320,10 @@ button.cd{flex:none;white-space:nowrap;margin-right:4px}
 #tabs button.bad i{background:#ff6f3c}
 #tabs button.warn i{background:#ffd23f}
 #tabs button.on i{box-shadow:0 0 0 1px #211c16}
+#tabs button.loft{border-style:dashed}
+#tabs label{margin-left:auto;white-space:nowrap;color:#bfae96;font-size:11px;cursor:pointer}
+#tabs label.off{opacity:0.4;cursor:default}
+#tabs label input{height:auto;vertical-align:-2px;margin:0 3px 0 0}
 
 /* The sheet */
 #board{display:flex;justify-content:center;align-items:center;margin:2px 0}
@@ -413,7 +425,7 @@ button.cd{flex:none;white-space:nowrap;margin-right:4px}
 </div><script>
 var DATA=@@DATA@@;
 var REF=DATA.REF,SIDE=DATA.SIDE,STOREYS=DATA.STOREYS,PART=DATA.PART,MAX=DATA.MAX,NOTES=DATA.NOTES,NOTELEN=DATA.NOTELEN,PIECES=DATA.PIECES,FLOORS=DATA.FLOORS,ROOFS=DATA.ROOFS,EXAMPLES=DATA.EXAMPLES||[],HELP=DATA.HELP||{};
-var cells={},notes=[],S=1,cur={l:'p',k:'T'},hist=[],fut=[],Z=25,g=null;
+var cells={},notes=[],lofts={},S=1,cur={l:'p',k:'T'},hist=[],fut=[],Z=25,g=null;
 var parts=null,busy=0,dirty=false,timer=null,rev=0,savedRev=0,sendRev=0;
 var CHK=[],lit=-1,pin=-1,peek=null,hov=null,drag=null,stroked=false,noteAt=null;
 var LEVEL={error:['Fix','#c0391b'],warning:['Warning','#a8780a'],note:['Note','#4a5f7a']};
@@ -525,15 +537,18 @@ if(c&&c[0]){r=row(FLOORS,c[0]);n.push(r?r[1]:c[0]);}if(c&&c[1]){r=row(PIECES,c[1
 if(!n.length)n.push(S==0?'solid rock':S==1&&shaft(hov[0],hov[1])?'the shaft down to the cellar':S>1?(isFloor(S,hov[0],hov[1])?'bare upper floor':(wayUp(S-1,hov[0],hov[1])?'the opening over the way up':'open air')):'bare ground');
 t+=n.join(', ');for(i=0;i<notes.length;i++)if(notes[i][0]==S&&notes[i][1]==hov[0]&&notes[i][2]==hov[1])t+=' - note: '+notes[i][3];}
 $('at').innerHTML=esc(t);$('dims').innerHTML=esc(storeyName(S))+' &middot; '+several(count(S),'tile')+' drawn';}
-function tabs(){var h='<span class="hint">Storey</span>',s,cls,i,lv;for(s=0;s<=STOREYS;s++){cls=s==S?'on':'';if(count(s))cls+=' has';lv='';for(i=0;i<CHK.length;i++)if(CHK[i].deck==s&&CHK[i].level!='note'){if(CHK[i].level=='error')lv='bad';else if(!lv)lv='warn';}
-h+='<button class="'+cls+' '+lv+'" onclick="storey('+s+')" title="'+esc(storeyName(s))+'">'+storeyTab(s)+'<i></i></button>';}$('tabs').innerHTML=h;}
+function tabs(){var h='<span class="hint">Storey</span>',s,cls,i,lv;for(s=0;s<=STOREYS;s++){cls=s==S?'on':'';if(count(s))cls+=' has';if(lofts[s])cls+=' loft';lv='';for(i=0;i<CHK.length;i++)if(CHK[i].deck==s&&CHK[i].level!='note'){if(CHK[i].level=='error')lv='bad';else if(!lv)lv='warn';}
+h+='<button class="'+cls+' '+lv+'" onclick="storey('+s+')" title="'+esc(storeyName(s))+(lofts[s]?', a loft':'')+'">'+storeyTab(s)+'<i></i></button>';}
+h+='<label'+(S<2?' class="off"':'')+' title="'+(S<2?'Only a storey above the ground floor can be a loft':'Lay this storey as a loft inside the storey below, on the same level')+'"><input type="checkbox" id="lf" onclick="loftSet()"'+(lofts[S]?' checked':'')+(S<2?' disabled':'')+'>Loft</label>';$('tabs').innerHTML=h;}
+// A storey above the ground floor is a building level, or a loft on the level of the storey below.
+function loftSet(){var before=snap();if(S<2)return;if(lofts[S])delete lofts[S];else lofts[S]=1;push(before);status('');after();}
 function storey(s){S=s;hov=null;status('');fitTool();noteShut();draw();listNotes();}
 // A tool that does not belong on this storey is put down for one that does.
 function fitTool(){if(!fits(cur))cur=S==0&&row(FLOORS,'d')?{l:'f',k:'d'}:{l:'p',k:'T'};marks();part();}
 
 // ---- Drawing on it ----
-function snap(){return JSON.stringify([cells,notes]);}
-function restore(t){var o=JSON.parse(t);cells=o[0];notes=o[1];}
+function snap(){return JSON.stringify([cells,notes,lofts]);}
+function restore(t){var o=JSON.parse(t);cells=o[0];notes=o[1];lofts=o[2]||{};}
 function push(t){hist.push(t||snap());if(hist.length>60)hist.shift();fut=[];}
 function undo(){if(!hist.length){status('Nothing to undo.');return;}fut.push(snap());restore(hist.pop());status('');after();}
 function redo(){if(!fut.length){status('Nothing to redo.');return;}hist.push(snap());restore(fut.pop());status('');after();}
@@ -577,7 +592,8 @@ if(!did){status('Nothing to copy: roof the storey below first, wall tiles includ
 function masonry(s,x,y){var D=[[0,-1],[0,1],[-1,0],[1,0]],i,r;for(i=0;i<4;i++){r=row(PIECES,pieceAt(s,x+D[i][0],y+D[i][1]));if(r&&r[2]!='door'&&r[3]>=4)return true;}return false;}
 function clearStorey(){var k,before=snap(),did=false,i;for(k in cells)if(k.indexOf(S+',')==0){delete cells[k];did=true;}for(i=notes.length-1;i>=0;i--)if(notes[i][0]==S){notes.splice(i,1);did=true;}if(!did)return;push(before);status('');after();}
 function load(sheet){var i,t;$('nm').value=sheet[0];cells={};notes=[];for(i=0;i<sheet[1].length;i++){t=sheet[1][i];if(inGrid(+t[1],+t[2]))cells[key(+t[0],+t[1],+t[2])]=[t[3]||'',t[4]||'',t[5]||''];}
-for(i=0;i<(sheet[2]||[]).length;i++){t=sheet[2][i];notes.push([+t[0],+t[1],+t[2],t[3]+'']);}}
+for(i=0;i<(sheet[2]||[]).length;i++){t=sheet[2][i];notes.push([+t[0],+t[1],+t[2],t[3]+'']);}
+lofts={};for(i=0;i<(sheet[3]||[]).length;i++){t=+sheet[3][i];if(t>=2&&t<=STOREYS)lofts[t]=1;}}
 function loadExample(){var i=$('ex').value;if(i==='')return;push();load(EXAMPLES[+i]);$('ex').value='';S=1;fitTool();status('');after();}
 
 // ---- The palette ----
@@ -613,11 +629,13 @@ function listNotes(){var h='',i,n;for(i=0;i<notes.length;i++){n=notes[i];h+='<di
 if(!notes.length&&!noteAt)h='<span class="hint">No notes yet. Pick the note tool and click a tile to pin one.</span>';$('notes').innerHTML=h;$('ntn').innerHTML=notes.length+' of '+NOTES;fit();}
 
 // ---- Talking to the server ----
-function code(){var nm=$('nm').value.replace(/[\/;,]/g,' ').replace(/^\s+|\s+$/g,'').replace(/ /g,'_'),runs=[],nt=[],s,x,y,c,d,t,n,i;if(!nm)nm='house';
+function code(){var nm=$('nm').value.replace(/[\/;,]/g,' ').replace(/^\s+|\s+$/g,'').replace(/ /g,'_'),runs=[],nt=[],lf=[],s,x,y,c,d,t,n,i;if(!nm)nm='house';
 for(s=0;s<=STOREYS;s++)for(y=1;y<=SIDE;y++){x=1;while(x<=SIDE){c=cells[key(s,x,y)];if(!c){x++;continue;}t=(c[0]||'-')+(c[1]||'-')+(c[2]||'-');n=1;
 while(x+n<=SIDE){d=cells[key(s,x+n,y)];if(!d||(d[0]||'-')+(d[1]||'-')+(d[2]||'-')!=t)break;n++;}runs.push(s+','+x+','+y+','+n+','+t);x+=n;}}
 for(i=0;i<notes.length;i++)nt.push(notes[i][0]+','+notes[i][1]+','+notes[i][2]+','+notes[i][3].replace(/ /g,'_'));
-return 'C13HOUSE/1/'+nm+'/'+runs.join(';')+'/'+nt.join(';');}
+// The storeys laid as lofts close the code, lowest first, when there are any.
+for(s=2;s<=STOREYS;s++)if(lofts[s])lf.push(s);
+return 'C13HOUSE/1/'+nm+'/'+runs.join(';')+'/'+nt.join(';')+(lf.length?'/'+lf.join(','):'');}
 function go(q){window.location='byond://?src='+REF+'&'+q;}
 function waiting(){return parts!==null&&new Date().getTime()-busy<4000;}
 // Export saves like Save and then shows the code; Import asks for one.
@@ -686,7 +704,7 @@ if((p?helpKey(p.t):'')!=(peek?helpKey(peek.t):'')){peek=p;part();}};
 function fit(){var h=(window.innerHeight||document.documentElement.clientHeight||770),c=$('checks'),top=c.getBoundingClientRect().top;c.style.height=Math.max(110,h-top-9)+'px';}
 window.onresize=fit;
 (function(){var e=$('ex'),j,o;for(j=0;j<EXAMPLES.length;j++){o=document.createElement('option');o.value=j;o.innerHTML=esc(EXAMPLES[j][0]);e.appendChild(o);}
-g=$('g').getContext('2d');$('g').width=SIDE*Z;$('g').height=SIDE*Z;load(DATA.START);palette();hook();listNotes();draw();part();fit();changed();})();
+g=$('g').getContext('2d');$('g').width=SIDE*Z;$('g').height=SIDE*Z;load(DATA.START);palette();hook();listNotes();draw();part();fit();changed();if(DATA.FIRST!=1&&DATA.FIRST>=0&&DATA.FIRST<=STOREYS)storey(DATA.FIRST);})();
 </script></body></html>"}
 
 #undef HOUSE_DESIGNER_WINDOW

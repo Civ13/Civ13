@@ -24,8 +24,16 @@
 //
 // A builder can pin notes to tiles of the plan; they travel with it.
 //
+// A storey above the ground floor is a building level of its own by default.
+// It can instead be laid as a loft (loft_storeys.dm, storey_building.dm): a
+// storey on the same level as the one under it, its floor loft boards over
+// that room, all of them under one roof. A run of storeys b..t where b+1..t
+// are lofts is a stack: the roofing drawn on b..t-1 is the loft floor of the
+// storey above, and the roofing drawn on t is the real roof over the stack,
+// built over the room of b and held by what holds it (roof_check_storey()).
+//
 // A plan travels as a design code (design_codes.dm):
-//   C13HOUSE/1/<name>/<storey,x,y,count,floor piece roof>;.../<storey,x,y,note>;...
+//   C13HOUSE/1/<name>/<storey,x,y,count,floor piece roof>;.../<storey,x,y,note>;...[/<loft storey>,...]
 // Each run is count tiles eastwards from x,y holding the same three keys,
 // "-" for nothing. A note's spaces are written as underscores.
 // ============================================================
@@ -106,6 +114,8 @@
 	var/list/cellar
 	// list(list(storey, x, y, text), ...)
 	var/list/notes = list()
+	// The storeys (2 and up) laid as lofts over the storey under them.
+	var/list/lofts = list()
 	/// One reckoning's answers, dropped when the drawing changes.
 	var/tmp/list/memo = null
 
@@ -202,6 +212,72 @@
 /// Sets the roof at storey s, x, y to key. Returns TRUE on success.
 /datum/house_plan/proc/set_roof(s, x, y, key)
 	return set_cell(s, x, y, floor_key(s, x, y), piece_key(s, x, y), key)
+
+/// TRUE when storey s is laid as a loft over the storey under it.
+/datum/house_plan/proc/is_loft(s)
+	return s >= 2 && (s in lofts)
+
+/// Lays storey s as a loft (on TRUE) or as a building level. FALSE when s cannot be a loft.
+/datum/house_plan/proc/set_loft(s, on)
+	if (!isnum(s) || s != round(s) || s < 2 || s > HOUSE_PLAN_STOREYS)
+		return FALSE
+	if (on)
+		lofts |= s
+	else
+		lofts -= s
+	memo = null
+	return TRUE
+
+/// The storey at the bottom of the stack storey s is in: s itself when s is a level.
+/datum/house_plan/proc/stack_base(s)
+	while (s >= 2 && is_loft(s))
+		s--
+	return s
+
+/// The storey at the top of the stack storey s is in.
+/datum/house_plan/proc/stack_top(s)
+	while (s >= 1 && s < HOUSE_PLAN_STOREYS && is_loft(s + 1))
+		s++
+	return s
+
+/// The storey whose supports hold the roofing drawn on storey s: the base of
+/// its stack when s tops a stack of lofts (the real roof is built over the
+/// room of the base), else s.
+/datum/house_plan/proc/roof_check_storey(s)
+	return s >= 1 && is_loft(s) && stack_top(s) == s ? stack_base(s) : s
+
+/// TRUE when the roofing drawn on storey s is the loft floor of the storey above.
+/datum/house_plan/proc/roof_is_loft_floor(s)
+	return s >= 1 && is_loft(s + 1)
+
+/// Where storey s of a house whose ground floor is on ground_z is built:
+/// list(level, loft storey on that level), or null when that level is not
+/// built yet. The cellar (0) is under the ground floor's level.
+/datum/house_plan/proc/place(s, ground_z)
+	if (!ground_z)
+		return null
+	if (!s)
+		var/below = house_peg_cellar_level(ground_z)
+		return below ? list(below, 0) : null
+	var/z = ground_z
+	var/storey = 0
+	for (var/i = 2, i <= s, i++)
+		if (is_loft(i))
+			storey++
+		else
+			z = building_upper_z(z)
+			storey = 0
+			if (!z || z > world.maxz)
+				return null
+	return list(z, storey)
+
+/// The plan storey built on loft storey storey of level z, for a house whose ground floor is on ground_z, or -1 when none.
+/datum/house_plan/proc/storey_at(z, storey, ground_z)
+	for (var/s = 0, s <= HOUSE_PLAN_STOREYS, s++)
+		var/list/at = place(s, ground_z)
+		if (at && at[1] == z && at[2] == storey)
+			return s
+	return -1
 
 /// Whether anything is drawn in the cellar.
 /datum/house_plan/proc/has_cellar()
@@ -817,14 +893,25 @@
 	var/list/pinned = list()
 	for (var/list/N in notes)
 		pinned += "[N[1]],[N[2]],[N[3]],[replacetext(N[4], " ", "_")]"
-	return "C13HOUSE/1/[replacetext(house_plan_clean_name(name), " ", "_")]/[jointext(runs, ";")]/[jointext(pinned, ";")]"
+	. = "C13HOUSE/1/[replacetext(house_plan_clean_name(name), " ", "_")]/[jointext(runs, ";")]/[jointext(pinned, ";")]"
+	var/list/laid = list()
+	for (var/s = 2, s <= HOUSE_PLAN_STOREYS, s++)
+		if (is_loft(s))
+			laid += "[s]"
+	if (laid.len)
+		. += "/[jointext(laid, ",")]"
 
 /// Returns a plan decoded from code, or null when the code is not valid.
 /proc/house_plan_from_code(code)
 	var/list/F = design_code_fields(code, "HOUSE", DESIGN_CODE_HOUSE_MAX)
-	if (!F || F.len != 3)
+	if (!F || (F.len != 3 && F.len != 4))
 		return null
 	var/datum/house_plan/D = new
+	if (F.len == 4 && length(F[4]))
+		for (var/n in splittext(F[4], ","))
+			if (!D.set_loft(text2num(n), TRUE))
+				qdel(D)
+				return null
 	D.name = house_plan_clean_name(replacetext(F[1], "_", " "))
 	for (var/run in (length(F[2]) ? splittext(F[2], ";") : list()))
 		var/list/T = splittext(run, ",")
