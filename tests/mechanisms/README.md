@@ -48,3 +48,14 @@ hook in `cmss13_gear.dm`:
 - every new icon state is in `icons/obj/mechanisms.dmi`,
   `icons/obj/transmission.dmi`, `icons/obj/hopper_machines.dmi` and
   `icons/obj/contraptions.dmi`.
+
+### Cam drum reload
+
+Run the headless disk-save regression with the pinned BYOND version:
+
+```sh
+python3 tests/ecology_spawning/run_linux.py . tests/mechanisms/cam_restore_probe.dm 180
+```
+
+An unpowered drum must look idle after a restart without losing its run
+switch or its place in the sequence. Restoring power should pull the next bell.
