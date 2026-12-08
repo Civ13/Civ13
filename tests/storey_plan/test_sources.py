@@ -66,6 +66,15 @@ class StoreyPlanSources(unittest.TestCase):
             self.assertIn(row, PAGE)
         self.assertIn('Hold a pegged-out or traced house plan to check it against the building', PAGE)
 
+    def test_trace_and_designer_keys(self):
+        # Every building page carries the two keys, and the survey answers both orders.
+        for order in ('trace', 'designer'):
+            self.assertIn("id='bp_%s' onclick=\"bGo('%s')\"" % (order, order), PAGE)
+            self.assertIn('if ("%s")' % order, PLAN)
+        self.assertIn("k==84?'trace':k==68?'designer':''", PAGE)
+        # TRACE is dim while a storey other than the viewer's shows.
+        self.assertIn("cls('bp_trace',!E||n!=here)", PAGE)
+
 
 if __name__ == '__main__':
     unittest.main()

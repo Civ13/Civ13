@@ -65,6 +65,7 @@
 	var/upload_mode = null
 	var/upload_name = null
 	var/last_preview = null
+	var/first = 1 /// the storey the window opens on
 
 /datum/house_designer/Destroy()
 	var/list/open = house_designers()
@@ -75,8 +76,8 @@
 	upload_parts = null
 	return ..()
 
-/// Opens the house designer for H when they hold the sheet and a writing tool, refusing if the sheet holds another drawing.
-/obj/item/ship_draught/proc/open_house_designer(mob/living/human/H)
+/// Opens the house designer for H when they hold the sheet and a writing tool, refusing if the sheet holds another drawing. first is the storey shown first.
+/obj/item/ship_draught/proc/open_house_designer(mob/living/human/H, first = 1)
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
 		return
@@ -90,6 +91,8 @@
 	var/datum/house_designer/A = new
 	A.drawer = H
 	A.sheet = src
+	if (isnum(first) && first >= 0 && first <= HOUSE_PLAN_STOREYS)
+		A.first = round(first)
 	open[H] = A
 	var/datum/house_plan/D = house_plan()
 	if (!D)
@@ -151,6 +154,7 @@
 		"FLOORS" = floors,
 		"ROOFS" = roofs,
 		"START" = house_designer_sheet(D),
+		"FIRST" = A ? A.first : 1,
 		"EXAMPLES" = examples,
 		"HELP" = design_part_help_for("house_plan"),
 	)
@@ -700,7 +704,7 @@ if((p?helpKey(p.t):'')!=(peek?helpKey(peek.t):'')){peek=p;part();}};
 function fit(){var h=(window.innerHeight||document.documentElement.clientHeight||770),c=$('checks'),top=c.getBoundingClientRect().top;c.style.height=Math.max(110,h-top-9)+'px';}
 window.onresize=fit;
 (function(){var e=$('ex'),j,o;for(j=0;j<EXAMPLES.length;j++){o=document.createElement('option');o.value=j;o.innerHTML=esc(EXAMPLES[j][0]);e.appendChild(o);}
-g=$('g').getContext('2d');$('g').width=SIDE*Z;$('g').height=SIDE*Z;load(DATA.START);palette();hook();listNotes();draw();part();fit();changed();})();
+g=$('g').getContext('2d');$('g').width=SIDE*Z;$('g').height=SIDE*Z;load(DATA.START);palette();hook();listNotes();draw();part();fit();changed();if(DATA.FIRST!=1&&DATA.FIRST>=0&&DATA.FIRST<=STOREYS)storey(DATA.FIRST);})();
 </script></body></html>"}
 
 #undef HOUSE_DESIGNER_WINDOW

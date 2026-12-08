@@ -215,6 +215,12 @@ var/storey_plan_probe_finished = FALSE
 	said = survey.mfd_order("SUPPORT", "inspect", "[S["w"] - 1],0", ann, V)
 	storey_plan_probe_assert(istext(said), "inspect_any_tile")
 	storey_plan_probe_assert(isnull(survey.mfd_order("SUPPORT", "down", null, ann, V)) && V.setting("storey") == start, "down_a_storey")
+	// The trace and designer keys want a sheet in hand, and tracing wants the storey stood on.
+	storey_plan_probe_assert(findtext(survey.mfd_order("PLAN", "trace", null, ann, V), "Hold a blank sheet"), "trace_wants_a_sheet")
+	storey_plan_probe_assert(findtext(survey.mfd_order("PLAN", "designer", null, ann, V), "Hold a house plan"), "designer_wants_a_plan")
+	V.set_setting("storey", start + 1)
+	storey_plan_probe_assert(findtext(survey.mfd_order("PLAN", "trace", null, ann, V), "storey you stand on"), "trace_only_where_you_stand")
+	V.set_setting("storey", start)
 	storey_plan_probe_assert(findtext(survey.mfd_order("SUPPORT", "storey", "99", ann, V), "no such"), "no_storey_99")
 
 	// House plans laid as lofts: placement, the code, the checks, the pegs.

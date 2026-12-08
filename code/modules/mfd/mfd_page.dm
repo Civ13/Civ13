@@ -168,7 +168,11 @@
 //   the storeys from the top down, the shown one lit, the viewer's marked YOU
 //   and a red dot with the count where tiles are at fault (click one to show
 //   it); the keys UP, DOWN and MY STOREY (PageUp or up, PageDown or down,
-//   Home); the tile last clicked with the server's answer about it (what
+//   Home), TRACE (T), which traces the storey stood on onto a blank sheet
+//   or house plan in hand and is dim while another storey shows, and
+//   DESIGNER (D), which opens the held house plan in the house designer at
+//   the storey shown, the server's refusal of either in the status line;
+//   the tile last clicked with the server's answer about it (what
 //   stands there; on SUPPORT what holds it up); and a key to the symbols on
 //   the storey shown.
 // - SUPPORT: the same plan with each floor tinted by how it is held (green
@@ -1003,7 +1007,7 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec secf'><h2 id='bp_h'>PLAN</h2><div class='cvbox' id='bp_box'><canvas id='bp_cv' width='10' height='10' onclick='bClick(event)' title='Click a tile to ask about it'></canvas></div></div>
 </div>
 <div class='col' id='bp_side'>
-<div class='sec' id='bp_ssec'><h2>STOREYS <span id='bp_sn'></span></h2><div class='in' style='padding-bottom:1px'><div class='scr' id='bp_list'></div><div class='pad' id='bp_keys'><button id='bp_up' onclick="bGo('up')" title='Show the storey above: PageUp or the up arrow'><u>PGUP</u>UP</button><button id='bp_down' onclick="bGo('down')" title='Show the storey below: PageDown or the down arrow'><u>PGDN</u>DOWN</button><button class='wide' id='bp_here' onclick="bGo('here')" title='Back to the storey you stand on: Home'><u>HOME</u>MY STOREY</button></div></div></div>
+<div class='sec' id='bp_ssec'><h2>STOREYS <span id='bp_sn'></span></h2><div class='in' style='padding-bottom:1px'><div class='scr' id='bp_list'></div><div class='pad' id='bp_keys'><button id='bp_up' onclick="bGo('up')" title='Show the storey above: PageUp or the up arrow'><u>PGUP</u>UP</button><button id='bp_down' onclick="bGo('down')" title='Show the storey below: PageDown or the down arrow'><u>PGDN</u>DOWN</button><button class='wide' id='bp_here' onclick="bGo('here')" title='Back to the storey you stand on: Home'><u>HOME</u>MY STOREY</button><button id='bp_trace' onclick="bGo('trace')" title='Trace the storey you stand on onto a blank sheet or house plan in hand: T'><u>T</u>TRACE</button><button id='bp_designer' onclick="bGo('designer')" title='Open the held house plan in the house designer at this storey: D'><u>D</u>DESIGNER</button></div></div></div>
 <div id='bp_warn' style='display:none'><b>NO WAY OFF</b>No way off this storey in the part you can see.</div>
 <div class='sec' id='bp_tsec'><h2>TILE <span id='bp_tn'></span></h2><div class='in' id='bp_tile'></div></div>
 <div class='sec fill' id='bp_ksec'><h2>KEY</h2><div class='in' id='bp_key' style='padding-top:3px;padding-bottom:0'></div></div>
@@ -3431,7 +3435,7 @@ ksec.style.display=keyOn?'':'none';list.style.maxHeight=Math.max(46,keyOn?need:a
 if(was!==h&&list.scrollHeight>list.clientHeight){on=(names.length-n)*23;if(on<list.scrollTop||on+21>list.scrollTop+list.clientHeight)list.scrollTop=Math.max(0,on-Math.floor(list.clientHeight/2)+10);}
 put('bp_sn',names.length?n+' OF '+names.length:'');
 var cls=function(id,off){var e=$(id),w=(id=='bp_here'?'wide':'')+(off?' dimk':'');if(e.className.replace(' hit','')!=w)e.className=w;};
-cls('bp_up',!E||n>=names.length);cls('bp_down',!E||n<=1);cls('bp_here',!E||n==here);
+cls('bp_up',!E||n>=names.length);cls('bp_down',!E||n<=1);cls('bp_here',!E||n==here);cls('bp_trace',!E||n!=here);cls('bp_designer',!E);
 bDraw(d,E,G,over,pg,hs);
 bTile();
 if(E&&keyOn&&(pg!='SHEET'||d.sheet))bKey(E,G,over,pg,hs,n==here);else put('bp_key','');
@@ -3456,7 +3460,7 @@ else if(R.kind=='hull'&&SHOWN=='hull/CHART'&&k==66){used=true;var bc=hasCtl('Mak
 else if(R.kind=='airship'&&SHOWN=='airship/HELM'){var ao=asKey(k);if(ao!==null){used=true;var ai=ao?hasCtl(ao):-1;if(ai>=0&&!e.repeat){go('control',ao);for(i=0;i<4;i++)if(TEL[i]==ao)flash('ast'+i);flash('ask'+ai);}}}
 else if(R.kind=='aircraft'&&SHOWN=='aircraft/FLIGHT'){for(i=0;i<FKEYS.length;i++)if(FKEYS[i][0]==k){used=true;if(R.d&&R.d.pilot&&!e.repeat){fly(FKEYS[i][1]);flash('fk_'+FKEYS[i][1]);}break;}}
 else if(R.kind=='train'&&SHOWN=='train/TRAIN'&&(k==37||k==39)){used=true;tpage(TPG+(k==39?1:-1));}
-else if(R.kind=='building'&&SHOWN.indexOf('building/')==0){var bo=k==33||k==38?'up':k==34||k==40?'down':k==36?'here':'';if(bo){used=true;if(!e.repeat){bGo(bo);flash('bp_'+bo);}}}
+else if(R.kind=='building'&&SHOWN.indexOf('building/')==0){var bo=k==33||k==38?'up':k==34||k==40?'down':k==36?'here':k==84?'trace':k==68?'designer':'';if(bo){used=true;if(!e.repeat){bGo(bo);flash('bp_'+bo);}}}
 if(!used)return;
 if(e.preventDefault)e.preventDefault();return false;};
 window.onresize=function(){render();};

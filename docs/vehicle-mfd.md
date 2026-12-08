@@ -191,6 +191,11 @@ personal display.
   off its wants (`build_marker_built`). Clicking a tile names what is built and
   what is still wanted. Taking up, putting down or redrawing the sheet retakes
   the snapshot at once.
+- Keys on every page: TRACE (T) runs the sheet's "Trace the storey I stand on"
+  (`house_trace_menu`) with a blank sheet or house plan in hand, only on the
+  storey stood on; DESIGNER (D) opens the held house plan in the house
+  designer at the plan storey shown (`open_house_designer(H, first)`). The
+  house designer stays the one editor.
 
 The storeys are the loft storeys of the viewer's level (crawlspace or cellar,
 the room, lofts) and those of each building level above, over the same

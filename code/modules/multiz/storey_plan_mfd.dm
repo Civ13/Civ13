@@ -202,6 +202,22 @@ var/global/storey_plan_epoch = 0
 		if ("here")
 			view.set_setting("storey", S["here"])
 			return null
+		if ("trace")
+			// Tracing draws the storey the viewer stands on, with a sheet and a pen in hand (house_plan_trace.dm).
+			if (shown != S["here"])
+				return "Tracing draws the storey you stand on: show that one, or go up or down to the one you want."
+			var/obj/item/ship_draught/blank = storey_plan_trace_sheet(owner)
+			if (!blank)
+				return "Hold a blank sheet or a house plan, and a pen or pencil, to trace this storey."
+			blank.house_trace_menu(owner)
+			return null
+		if ("designer")
+			var/obj/item/ship_draught/plan_sheet = storey_plan_trace_sheet(owner, TRUE)
+			if (!plan_sheet)
+				return "Hold a house plan, and a pen or pencil, to open it in the house designer."
+			var/list/E = entries[clamp(shown, 1, entries.len)]
+			plan_sheet.open_house_designer(owner, E["plan"] || 1)
+			return null
 		if ("inspect")
 			var/list/xy = splittext("[value]", ",")
 			if (xy.len != 2)
@@ -781,6 +797,16 @@ var/global/storey_plan_epoch = 0
 	if (!done.len)
 		return "The plan wants [english_list(todo)] here."
 	return "Built: [english_list(done)]. Still wanted: [english_list(todo)]."
+
+/// A sheet in H's hands to trace onto: a house plan, or (unless plan_only) a blank sheet. A house plan wins.
+/proc/storey_plan_trace_sheet(mob/living/human/H, plan_only = FALSE)
+	var/obj/item/ship_draught/blank = null
+	for (var/obj/item/ship_draught/D in list(H.get_active_hand(), H.get_inactive_hand()))
+		if (length(D.draught_code) && D.house_plan_kind())
+			return D
+		if (!plan_only && !length(D.draught_code))
+			blank = D
+	return blank
 
 // ---------------------------------------------------------------- inspecting a tile
 
