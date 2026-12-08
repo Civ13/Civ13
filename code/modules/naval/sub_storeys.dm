@@ -19,7 +19,9 @@
 //   (its fittings, storey_fittings.dm), or by its own steel walls. A room on
 //   a storey above her main deck is only sealed when walled in all round: an
 //   edge open to the air leaves it open. A ladder or hatch joins the rooms
-//   it climbs between into one.
+//   it climbs between into one, unless it is a watertight hatch or scuttle
+//   dogged shut.
+// - Each person breathes the room of the storey they stand on.
 // - To dive, her main deck and every storey under it must be sealed. A room
 //   above her main deck need not be: one that is not sealed is
 //   free-flooding, open to the sea while she is down, like the casing of a
@@ -31,6 +33,7 @@
 
 #define SUB_STOREY_PLATE_SHEETS 2
 #define SUB_STOREY_PLATE_TIME (6 SECONDS)
+#define SUB_STOREY_LID_TIME (2 SECONDS)
 
 /obj/structure/loft
 	// Steel plating laid on this storey's planking: it holds pressure, and is
@@ -163,7 +166,8 @@
 	var/list/links = list()
 	for (var/turf/T in index)
 		for (var/obj/structure/loft_stairs/St in T)
-			if (QDELETED(St))
+			// A watertight hatch shut and dogged parts the rooms it would join.
+			if (QDELETED(St) || St.lid_shut)
 				continue
 			var/turf/top = St.top_turf()
 			var/a = pressure_key(T, St.from_storey)
@@ -313,5 +317,97 @@
 	to_chat(user, SPAN_NOTICE("You finish plating [what]."))
 	hull_pressure_changed(get_turf(src))
 
+// ---------------------------------------------------------------- watertight hatches
+
+// A hatch or scuttle between storeys with a steel lid. Shut and dogged it
+// parts the rooms above and below it (pressure_scan_storeys): air in one does
+// not reach the other, and nobody climbs through it. Alt-click it from either
+// end to shut or open it.
+
+/obj/structure/loft_stairs
+	// It has a lid that can be shut watertight.
+	var/watertight = FALSE
+	// Its lid is shut and dogged.
+	var/lid_shut = FALSE
+
+/obj/structure/loft_stairs/below_deck/hatch/watertight
+	name = "watertight hatch"
+	desc = "A steel hatch in the deck with a ladder straight down, its lid dogged shut by a wheel. Stand on it and click it to climb; alt-click it to shut or open it."
+	watertight = TRUE
+
+/obj/structure/loft_stairs/below_deck/hatch/watertight/climb_refusal(mob/living/human/H)
+	return lid_shut ? "The hatch is dogged shut. Alt-click it to open it." : ..()
+
+/obj/structure/loft_stairs/below_deck/hatch/watertight/descent_refusal(mob/living/human/H)
+	return lid_shut ? "The hatch is dogged shut. Alt-click it to open it." : ..()
+
+/obj/structure/loft_stairs/deck_ladder/watertight
+	name = "watertight scuttle"
+	desc = "A ladder up through a steel scuttle in the deck above, its lid dogged shut by a wheel. Alt-click it to shut or open it."
+	watertight = TRUE
+
+/obj/structure/loft_stairs/deck_ladder/watertight/climb_refusal(mob/living/human/H)
+	return lid_shut ? "The scuttle is dogged shut. Alt-click it to open it." : ..()
+
+/obj/structure/loft_stairs/deck_ladder/watertight/descent_refusal(mob/living/human/H)
+	return lid_shut ? "The scuttle is dogged shut. Alt-click it to open it." : ..()
+
+/obj/structure/loft_stairs/deck_ladder/upper/watertight
+	name = "upper watertight scuttle"
+	desc = "A ladder from her upper deck up through a steel scuttle, its lid dogged shut by a wheel. Alt-click it to shut or open it."
+	watertight = TRUE
+
+/obj/structure/loft_stairs/deck_ladder/upper/watertight/climb_refusal(mob/living/human/H)
+	return lid_shut ? "The scuttle is dogged shut. Alt-click it to open it." : ..()
+
+/obj/structure/loft_stairs/deck_ladder/upper/watertight/descent_refusal(mob/living/human/H)
+	return lid_shut ? "The scuttle is dogged shut. Alt-click it to open it." : ..()
+
+/obj/structure/loft_stairs/examine(mob/user)
+	. = ..()
+	if (watertight)
+		to_chat(user, SPAN_NOTICE(lid_shut ? "Its lid is dogged shut." : "Its lid stands open."))
+
+/obj/structure/loft_stairs/AltClick(mob/user)
+	if (!watertight || !ishuman(user))
+		return ..()
+	sub_storey_set_lid(!lid_shut, user)
+
+/// Returns why user cannot work this lid from where they are, or null.
+/obj/structure/loft_stairs/proc/sub_storey_lid_refusal(mob/living/human/user)
+	if (!watertight)
+		return "It has no lid."
+	if (user.incapacitated() || user.restrained())
+		return "You can't work the wheel like this."
+	var/s = storey_of(user)
+	var/turf/at = get_turf(user)
+	// From its foot, beside it on its own storey, or from its top.
+	if (s == from_storey && get_dist(at, src) <= 1)
+		return null
+	if (s == storey && get_dist(at, top_turf()) <= 1)
+		return null
+	return "You can't reach its wheel from here."
+
+/// Shuts (shut TRUE) or opens this hatch's lid for user. Returns TRUE when it changed.
+/obj/structure/loft_stairs/proc/sub_storey_set_lid(shut, mob/living/human/user = null)
+	if (shut == lid_shut)
+		return FALSE
+	if (user)
+		var/why = sub_storey_lid_refusal(user)
+		if (why)
+			to_chat(user, SPAN_WARNING(why))
+			return FALSE
+		if (!do_after(user, SUB_STOREY_LID_TIME, src) || QDELETED(src) || lid_shut == shut || sub_storey_lid_refusal(user))
+			return FALSE
+		user.visible_message(SPAN_NOTICE("[user] [shut ? "dogs [src] shut" : "opens [src]"]."), SPAN_NOTICE("You [shut ? "dog [src] shut" : "open [src]"]."))
+	lid_shut = shut
+	var/turf/T = get_turf(src)
+	var/datum/hull_ledger/L = T ? hull_ledger_at(T) : null
+	if (L)
+		L.pressure_mapped_at = -1
+	hull_pressure_changed(T)
+	return TRUE
+
+#undef SUB_STOREY_LID_TIME
 #undef SUB_STOREY_PLATE_SHEETS
 #undef SUB_STOREY_PLATE_TIME

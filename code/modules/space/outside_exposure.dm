@@ -26,10 +26,10 @@
 /mob/living/human/proc/outside_temperature_c(turf/T)
 	if (!istype(T))
 		return null
-	var/ambient = T.outside_ambient_c()
+	var/ambient = T.outside_ambient_c(src)
 	if (isnull(ambient))
 		return null
-	var/datum/habitat_ledger/cabin = T.outside_air_breathable() ? null : rover_cabin()
+	var/datum/habitat_ledger/cabin = T.outside_air_breathable(src) ? null : rover_cabin()
 	if (cabin)
 		if (cabin.breathable())
 			return cabin.temperature
@@ -44,14 +44,14 @@
 	if (!istype(T) || stat == DEAD)
 		return FALSE
 	// A sealed rover cabin (surface_rovers.dm) shelters and holds its own air.
-	var/datum/habitat_ledger/cabin = T.outside_air_breathable() ? null : rover_cabin()
+	var/datum/habitat_ledger/cabin = T.outside_air_breathable(src) ? null : rover_cabin()
 	if (cabin)
 		if (cabin.breathable())
 			return FALSE
 	else
 		if (T.barren_open_ground())
 			barren_hazard_exposure(T)
-		if (T.outside_air_breathable())
+		if (T.outside_air_breathable(src))
 			return FALSE
 	if (sealed_against_outside())
 		pressure_suit_breathe()
