@@ -58,7 +58,7 @@
 	if (!proximity || !rope_held(user, src) || !rope_worker_ready(user, target) || !istype(target, /turf/floor/beach/water))
 		return
 	var/turf/floor/beach/water/W = target
-	if (working || stage != 0 || W.salty || W.radiation > 0)
+	if (working || stage != 0 || W.salty || W.radiation > 0 || !is_liquid_water(W))
 		return
 	if (!rope_transfer_held(user, src, W))
 		return
@@ -92,7 +92,7 @@
 /// Rets the bundle in fresh water W for user. Returns TRUE on success.
 /obj/item/hemp_rope_bundle/proc/ret(mob/user, turf/floor/beach/water/W)
 	if (!crafting_node_allowed(user, "basic_tools")) return FALSE
-	if (working || !valid_stage() || stage != 0 || !rope_worker_ready(user, src) || !istype(W) || loc != W || W.salty || W.radiation > 0)
+	if (working || !valid_stage() || stage != 0 || !rope_worker_ready(user, src) || !is_liquid_water(W) || loc != W || W.salty || W.radiation > 0)
 		return FALSE
 	working = TRUE
 	var/epoch = ++retting_epoch
@@ -103,7 +103,7 @@
 	if (retting_epoch != epoch)
 		return FALSE
 	working = FALSE
-	if (!completed || !crafting_node_allowed(user, "basic_tools") || !rope_worker_ready(user, src) || admission != persistence_admission_identity || loc != W || W.salty || W.radiation > 0 || stage != 0)
+	if (!completed || !crafting_node_allowed(user, "basic_tools") || !rope_worker_ready(user, src) || admission != persistence_admission_identity || loc != W || !is_liquid_water(W) || W.salty || W.radiation > 0 || stage != 0)
 		return FALSE
 	stage = 1
 	to_chat(user, SPAN_NOTICE("The hemp is retted. Recover it for drying and dressing at a hemp dressing bench."))

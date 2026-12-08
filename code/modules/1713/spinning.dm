@@ -177,12 +177,18 @@
 		return ..()
 	if (is_tool(W, TOOL_WRENCH))
 		if (busy)
-			to_chat(user, SPAN_WARNING("Someone is already spinning on \the [src]."))
+			to_chat(user, SPAN_WARNING(icon_state == "[base_state]_on" ? "Someone is already spinning on \the [src]." : "Someone is already dismantling \the [src]."))
 			return
 		wrench_action(user)
 		return
 	if (is_tool(W, TOOL_HAMMER))
+		if (busy)
+			to_chat(user, SPAN_WARNING("You cannot dismantle \the [src] while someone is using it."))
+			return
+		busy = TRUE
 		hammer_action(user, W, 100, list("/obj/item/stack/material/woodplank"), list(refund_planks))
+		if (!QDELETED(src))
+			busy = FALSE
 		return
 	var/obj/item/stack/F = W
 	if (!istype(F) || !spinning_yield(F))
@@ -191,7 +197,7 @@
 		to_chat(user, SPAN_WARNING("Fix \the [src] in place first."))
 		return
 	if (busy)
-		to_chat(user, SPAN_WARNING("Someone is already spinning on \the [src]."))
+		to_chat(user, SPAN_WARNING(icon_state == "[base_state]_on" ? "Someone is already spinning on \the [src]." : "Someone is already dismantling \the [src]."))
 		return
 	if (!machine_hand_work(src, user)) // machine_upkeep.dm
 		return
@@ -263,12 +269,18 @@
 		return ..()
 	if (is_tool(W, TOOL_WRENCH))
 		if (busy)
-			to_chat(user, SPAN_WARNING("Someone is already cranking \the [src]."))
+			to_chat(user, SPAN_WARNING(icon_state == "cotton_gin_on" ? "Someone is already cranking \the [src]." : "Someone is already dismantling \the [src]."))
 			return
 		wrench_action(user)
 		return
 	if (is_tool(W, TOOL_HAMMER))
+		if (busy)
+			to_chat(user, SPAN_WARNING("You cannot dismantle \the [src] while someone is using it."))
+			return
+		busy = TRUE
 		hammer_action(user, W, 100, list("/obj/item/stack/material/woodplank"), list(refund_planks))
+		if (!QDELETED(src))
+			busy = FALSE
 		return
 	if (W.type != /obj/item/stack/material/cotton)
 		return ..()
@@ -277,7 +289,7 @@
 		to_chat(user, SPAN_WARNING("Fix \the [src] in place first."))
 		return
 	if (busy)
-		to_chat(user, SPAN_WARNING("Someone is already cranking \the [src]."))
+		to_chat(user, SPAN_WARNING(icon_state == "cotton_gin_on" ? "Someone is already cranking \the [src]." : "Someone is already dismantling \the [src]."))
 		return
 	if (!machine_hand_work(src, user)) // machine_upkeep.dm
 		return

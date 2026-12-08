@@ -63,9 +63,16 @@
 	user.visible_message("[user] goes through the drawers of \the [src].", SPAN_NOTICE("You go through the drawers, comparing \the [card] against [filed] filed card\s."))
 	if (!do_after(user, PRINT_SEARCH_TIME, src) || QDELETED(card) || QDELETED(src))
 		return
+	var/list/current_cards = list()
+	for (var/obj/item/weapon/forensics/sample/print/F in src)
+		if (!QDELETED(F) && is_fileable_document(F))
+			current_cards += F
+	if (!length(current_cards))
+		to_chat(user, SPAN_WARNING("No filed cards remain to compare."))
+		return
 	var/obj/item/weapon/paper/report = new(get_turf(src))
 	report.name = "register search: [card.name]"
-	report.info = "<b>Fingerprint register search</b><br>Card searched: [card.name]<br>Cards on file: [filed]<br><br>"
+	report.info = "<b>Fingerprint register search</b><br>Card searched: [card.name]<br>Cards on file: [length(current_cards)]<br><br>"
 	var/n = 0
 	for (var/key in card.evidence)
 		var/lifted = card.evidence[key]
@@ -75,7 +82,7 @@
 			report.info += "too smudged to search.<br>"
 			continue
 		var/list/fits = list()
-		for (var/obj/item/weapon/forensics/sample/print/F in src)
+		for (var/obj/item/weapon/forensics/sample/print/F in current_cards)
 			for (var/fkey in F.evidence)
 				if (print_fits(lifted, F.evidence[fkey]))
 					fits |= F.subject

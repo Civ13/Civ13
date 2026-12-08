@@ -50,6 +50,14 @@ var/global/list/gilding_metals = list("gold", "silver")
 		processing_objects |= src
 	update_icon()
 
+/obj/structure/gilding_dish/anchor_changed()
+	..()
+	if (anchored && isturf(loc) && workpiece())
+		processing_objects |= src
+	else
+		processing_objects -= src
+	update_icon()
+
 // The dry or filled dish, the hung sheet, and an item in it: bubbling while
 // the coat goes on, still while it waits for a charged cell.
 /obj/structure/gilding_dish/update_icon()

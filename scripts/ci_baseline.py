@@ -819,6 +819,12 @@ SUITES = {
             'code/game/objects/items/stacks/stack.dm',
             'code/modules/multiz/storey_fittings.dm',
             'code/modules/naval/sub_storeys.dm')},
+    # Room descriptions per storey: lofts, cellars and decks as rooms with their own exits.
+    'storey_rooms': {'files': ('tests/storey_rooms/test_sources.py',),
+        'paths': ('tests/storey_rooms/', 'code/modules/1713/room_descriptions_storeys.dm'), 'shared_paths': (
+            'code/modules/1713/room_descriptions.dm',
+            'code/modules/1713/room_descriptions_view.dm',
+            'code/modules/multiz/loft_storeys.dm')},
     # Gap jumps: Jump Across, catching an edge you come up short of or walk off, hanging.
     'gap_jump': {'files': ('tests/gap_jump/test_sources.py',),
         'paths': ('tests/gap_jump/', 'code/modules/multiz/gap_jump.dm'), 'shared_paths': (

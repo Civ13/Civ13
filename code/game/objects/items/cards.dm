@@ -256,6 +256,9 @@
 	else if (cards.len > 1)
 		name = "hand of cards"
 		desc = "Some playing cards."
+	else if (concealed)
+		name = "face-down card"
+		desc = "A playing card showing only its back."
 	else
 		var/datum/playingcard/P = cards[1]
 		name = "[P.name]"
@@ -303,6 +306,12 @@
 		I.transform = M
 		overlays += I
 		i++
+
+/obj/item/weapon/hand/after_load()
+	..()
+	// Older saves can still carry the face-up label on a concealed card.
+	if (concealed && length(cards) == 1)
+		update_icon()
 
 /obj/item/weapon/hand/dropped(mob/user as mob)
 	if (locate(/obj/structure/table, loc))

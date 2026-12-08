@@ -1149,6 +1149,9 @@
 	var/turf/site = W.loc
 	if (!do_after(user, draw_time, W, check_for_repeats = FALSE) || persistence_admission_changed(admission) || QDELETED(src) || QDELETED(W) || QDELETED(RG))
 		return TRUE
+	if (!W.Adjacent(user))
+		to_chat(user, SPAN_WARNING("You can no longer reach \the [W]."))
+		return TRUE
 	if (W.well_cover_closed && !istype(src, /obj/structure/well_fitting/pump))
 		W.well_open_mouth(user)
 		return TRUE

@@ -430,6 +430,11 @@
 	if (is_tool(W, TOOL_KNIFE) && !rotten)
 		to_chat(user, "You start separating the chicken parts...")
 		if (do_after(user, 75, src))
+			if (QDELETED(src))
+				return
+			if (rotten)
+				to_chat(user, SPAN_WARNING("The chicken has spoiled."))
+				return
 			to_chat(user, "You finish cutting the chicken.")
 			for (var/part_type in list(/obj/item/weapon/reagent_containers/food/snacks/chicken/breast, /obj/item/weapon/reagent_containers/food/snacks/chicken/wing, /obj/item/weapon/reagent_containers/food/snacks/chicken/drumstick))
 				var/obj/item/weapon/reagent_containers/food/snacks/chicken/part = new part_type(loc)
@@ -465,6 +470,11 @@
 		if (is_tool(W, TOOL_HAMMER) && !findtext(icon_state, "flat") && !rotten)
 			to_chat(user, "You start flattening the chicken breast...")
 			if (do_after(user, 50, src))
+				if (QDELETED(src))
+					return
+				if (rotten)
+					to_chat(user, SPAN_WARNING("The chicken has spoiled."))
+					return
 				to_chat(user, "You finish flattening the chicken breast.")
 				name = "flattened chicken breast"
 				icon_state = "chicken_breast_flat"

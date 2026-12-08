@@ -153,6 +153,7 @@ var/global/list/wheeled_load_types = list(
 	icon = 'icons/obj/lifting_machines.dmi'
 	icon_state = "shear_legs"
 	var/reach = 2 // tiles from the legs a load can land or be picked up below
+	var/lift_levels = 1
 	var/haul_time = 60
 	var/heavy_time = 100 // a hoist-only load
 	var/base_state = "shear_legs"
@@ -227,7 +228,29 @@ var/global/list/wheeled_load_types = list(
 	var/turf/source = load.loc
 	if (!istype(source))
 		return FALSE
-	if (destination.z != z || source.z == z)
+	if (destination.z != z)
+		if (source.z != z)
+			return FALSE
+		// Raising uses the column above the load. Lowering uses the column
+		// above the landing. The shaft can change while the tackle is moving.
+		var/level = z
+		for (var/i = 1 to lift_levels)
+			level = multiz_level_above(level)
+			if (!level || !edge_open_air(locate(source.x, source.y, level)))
+				break
+			if (level == destination.z)
+				return TRUE
+		level = z
+		for (var/i = 1 to lift_levels)
+			if (!edge_open_air(locate(destination.x, destination.y, level)))
+				break
+			level = multiz_level_below(level)
+			if (!level)
+				break
+			if (level == destination.z)
+				return TRUE
+		return FALSE
+	if (source.z == z)
 		return TRUE
 	if (source.z != multiz_level_below(z) || abs(source.x - x) > reach || abs(source.y - y) > reach || abs(destination.x - x) > reach || abs(destination.y - y) > reach)
 		return FALSE

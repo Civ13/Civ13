@@ -2,7 +2,12 @@
 	if (!udder)
 		return FALSE
 	var/obj/item/weapon/reagent_containers/glass/G = O
-	if (stat == CONSCIOUS && istype(G) && G.is_open_container())
+	if (stat == CONSCIOUS && istype(G))
+		if (!G.is_open_container())
+			if (user.a_intent == I_HARM)
+				return FALSE
+			to_chat(user, SPAN_WARNING("Open \the [G] before milking."))
+			return TRUE
 		if (livestock_juvenile())
 			to_chat(user, SPAN_RED("\The [src] is too young to milk."))
 			return TRUE
@@ -210,6 +215,9 @@
 						return
 				if (do_after(user,35,src))
 					if (plough || stat == DEAD || QDELETED(O) || O.loc != user || QDELETED(NR) || NR.amount < 2)
+						return
+					if (NR.loc != user || (NR != user.l_hand && NR != user.r_hand))
+						to_chat(user, SPAN_WARNING("Keep the rope in your other hand while fitting the plough."))
 						return
 					// Set only on success, so a refused second attach keeps the fitted plough's material.
 					plough_material = istype(O, /obj/item/weapon/plough/iron) ? "iron" : "wood"

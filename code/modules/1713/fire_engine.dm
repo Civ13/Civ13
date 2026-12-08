@@ -106,6 +106,17 @@
 			return TRUE
 	return FALSE
 
+// Used only after the total available volume has been checked, when no
+// single hydrant can supply the full jet. Return how much was drawn.
+/obj/structure/fire_pump/proc/draw_partial_hydrants(amount)
+	. = 0
+	for (var/obj/structure/fire_hydrant/H in fire_hydrants_beside(src))
+		var/take = min(amount - ., H.hydrant_water())
+		if (take > 0 && H.hydrant_draw(take))
+			. += take
+		if (. >= amount)
+			break
+
 // ---- Steam fire engine ----
 
 /obj/structure/fire_pump/steam
@@ -157,7 +168,9 @@
 /obj/structure/fire_pump/steam/draw_water(amount)
 	if (hydrant_draw(amount))
 		return TRUE
-	return ..()
+	if (water_left() < amount)
+		return FALSE
+	return ..(amount - draw_partial_hydrants(amount))
 
 /obj/structure/fire_pump/steam/dry_message()
 	return "\The [src] is out of water. Fill the tub with a bucket, or set it beside an open fire hydrant."

@@ -2152,12 +2152,18 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 		G = user.r_hand
 	if (!G)
 		return FALSE
+	if (!G.is_open_container())
+		to_chat(user, SPAN_WARNING("Open \the [G] before breading the cutlet."))
+		return TRUE
 	if (rotten || G.reagents.get_reagent_amount("flour") < 5)
 		to_chat(user, SPAN_WARNING("You need a fresh cutlet and at least 5 units of flour in \the [G]."))
 		return TRUE
 	if (!do_after(user, 90, src))
 		return TRUE
 	if (QDELETED(src) || QDELETED(G) || loc != user || G.loc != user || G.reagents.get_reagent_amount("flour") < 5)
+		return TRUE
+	if (!G.is_open_container())
+		to_chat(user, SPAN_WARNING("The flour container was closed before you finished breading the cutlet."))
 		return TRUE
 	visible_message("[user.name] rolls \the [name] in the flour from \the [G].")
 	G.reagents.remove_reagent("flour", 5)

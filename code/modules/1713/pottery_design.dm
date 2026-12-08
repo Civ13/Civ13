@@ -170,6 +170,9 @@ var/global/list/pottery_band_cache = list()
 			if (!pick || pick == "Cancel" || loc != user || !names[pick])
 				return
 			if (names[pick] != shape)
+				if (band_canvas && !QDELETED(band_canvas))
+					qdel(band_canvas)
+				band_canvas = null
 				shape = names[pick]
 				band_palette = null
 				band_data = null
@@ -205,6 +208,7 @@ var/global/list/pottery_band_cache = list()
 	var/list/rect = pottery_shapes[shape]["band"]
 	var/obj/item/canvas/pottery_band/C = new(null)
 	C.target = src
+	C.shape_at_open = shape
 	C.canvas_w = rect[3]
 	C.canvas_h = rect[4]
 	C.art_w = rect[3]
@@ -243,9 +247,10 @@ var/global/list/pottery_band_cache = list()
 	needs_easel = FALSE
 	base_colour = POTTERY_BISQUE
 	var/tmp/obj/item/weapon/clay/vessel/target = null
+	var/tmp/shape_at_open = null
 
 /obj/item/canvas/pottery_band/persistence_runtime_var(key)
-	return key == "target" || ..()
+	return key == "target" || key == "shape_at_open" || ..()
 
 /obj/item/canvas/pottery_band/refresh_small()
 	small = null
@@ -253,6 +258,11 @@ var/global/list/pottery_band_cache = list()
 
 /obj/item/canvas/pottery_band/update_icon()
 	return
+
+/obj/item/canvas/pottery_band/accept_painting(mob/user, packed, palette_text, finish, new_title, imported = FALSE)
+	if (QDELETED(target) || target.band_canvas != src || target.shape != shape_at_open)
+		return "The pot has changed since you opened this band. Open the painting editor again."
+	return ..()
 
 /obj/item/canvas/pottery_band/on_finished(mob/user)
 	painting_registry -= src

@@ -38,7 +38,7 @@
 #define ROOM_DESC_EXIT_NAME_MAX 24
 
 // Lazy runtime indexes (never an eager global list, see civ13-global-init-limit).
-/// Tile -> the room descriptions covering it, in room_description_all() order (one shared list per room).
+/// room_place_key() (the tile on the ground, "x,y,z,storey" up or down a storey) -> the room descriptions covering it, in room_description_all() order (one shared list per room).
 var/global/list/room_description_index = null
 /// Player ckey -> room_description_key() of the room they last walked into.
 var/global/list/room_description_last_seen = null
@@ -93,11 +93,14 @@ var/global/list/region_look_around_cache = null
 	/// The tiles this description covered when last read, and when.
 	var/list/room_tiles = null
 	var/room_tiles_at = 0
+	/// The storey of the room it describes: 0 the ground floor, 1 a loft, -1 a cellar or hold (room_descriptions_storeys.dm).
+	var/room_storey = 0
 
 /obj/structure/room_description/persistence_runtime_var(key)
 	return key == "room_tiles" || key == "room_tiles_at" || ..()
 
-/obj/structure/room_description/New()
+/obj/structure/room_description/New(loc, storey = 0)
+	room_storey = storey
 	..()
 	name = "room description"
 
@@ -113,7 +116,7 @@ var/global/list/region_look_around_cache = null
 /obj/structure/room_description/Destroy()
 	if (room_description_unplaced)
 		room_description_unplaced -= src
-	var/list/others = room_description_index ? room_description_index[loc] : null
+	var/list/others = room_description_index ? room_description_index[room_place_key(loc, room_storey)] : null
 	others = islist(others) ? others - src : null
 	unindex()
 	. = ..()
@@ -126,9 +129,10 @@ var/global/list/region_look_around_cache = null
 /obj/structure/room_description/proc/unindex()
 	if (room_description_index && islist(room_tiles))
 		for (var/turf/T in room_tiles)
-			var/list/here = room_description_index[T]
+			var/key = room_place_key(T, room_storey)
+			var/list/here = room_description_index[key]
 			if (islist(here) && (src in here))
-				room_description_index -= T
+				room_description_index -= key
 	room_tiles = null
 
 // Re-reads the room around this description and indexes its tiles to every
@@ -136,7 +140,7 @@ var/global/list/region_look_around_cache = null
 // longer do (a wall went up between them) re-read their own rooms.
 /// Re-reads the room around this description and indexes its tiles.
 /obj/structure/room_description/proc/reindex()
-	var/list/before = room_description_index ? room_description_index[loc] : null
+	var/list/before = room_description_index ? room_description_index[room_place_key(loc, room_storey)] : null
 	before = islist(before) ? before.Copy() : list()
 	unindex()
 	room_tiles_at = world.time
@@ -144,20 +148,20 @@ var/global/list/region_look_around_cache = null
 	if (room_description_unplaced)
 		room_description_unplaced -= src
 	if (!QDELETED(src) && isturf(loc))
-		var/list/tiles = room_description_tiles(loc)
+		var/list/tiles = room_description_tiles(loc, room_storey)
 		if (!tiles)
 			// Not a closed room now (a wall is down): retry when someone walks near.
 			LAZYINITLIST(room_description_unplaced)
 			room_description_unplaced |= src
 		if (tiles)
-			markers = room_description_all(tiles)
+			markers = room_description_all(tiles, room_storey)
 			LAZYINITLIST(room_description_index)
 			for (var/obj/structure/room_description/D in markers)
 				D.unindex()
 				D.room_tiles = tiles
 				D.room_tiles_at = world.time
 			for (var/turf/T in tiles)
-				room_description_index[T] = markers
+				room_description_index[room_place_key(T, room_storey)] = markers
 	for (var/obj/structure/room_description/D in before)
 		if (D != src && !QDELETED(D) && !(D in markers))
 			D.reindex()
@@ -210,16 +214,25 @@ var/global/list/region_look_around_cache = null
 	return ""
 
 // The room's exits now: list(key -> list(default name, turf)), doors first
-// in the order found, at most ROOM_DESC_EXITS.
-/// Returns the current exits of the room made of tiles, keyed by exit key.
-/proc/room_description_exits(list/tiles)
+// in the order found, at most ROOM_DESC_EXITS. A room on a storey, and the
+// stairs, ladders and hatches of a ground room, come from
+// room_storey_exits (room_descriptions_storeys.dm).
+/// Returns the current exits of the room made of tiles on storey, keyed by exit key.
+/proc/room_description_exits(list/tiles, storey = 0)
 	. = list()
 	if (!islist(tiles))
+		return
+	if (storey)
+		room_storey_exits(tiles, storey, ., ROOM_DESC_EXITS)
 		return
 	for (var/turf/T in tiles)
 		for (var/dir in cardinal)
 			var/turf/N = get_step(T, dir)
-			var/obj/structure/simple_door/door = N ? locate() in N : null
+			var/obj/structure/simple_door/door = null
+			for (var/obj/structure/simple_door/D in N)
+				if (!D.storey_fitting)
+					door = D
+					break
 			if (!door || QDELETED(door))
 				continue
 			var/key = room_exit_key(N)
@@ -236,6 +249,7 @@ var/global/list/region_look_around_cache = null
 			.[key] = list("[climb.name]", T)
 			if (length(.) >= ROOM_DESC_EXITS)
 				return
+	room_storey_exits(tiles, 0, ., ROOM_DESC_EXITS)
 
 /// Returns the name shown for exit key, given its default name.
 /obj/structure/room_description/proc/exit_name(key, default_name)
@@ -244,7 +258,7 @@ var/global/list/region_look_around_cache = null
 
 /// Renames exit key, or restores its default name when value is empty. Returns TRUE on success.
 /obj/structure/room_description/proc/rename_exit(key, value)
-	var/list/exits = room_description_exits(room_description_tiles(loc))
+	var/list/exits = room_description_exits(room_description_tiles(loc, room_storey), room_storey)
 	if (!istext(key) || !exits[key])
 		return FALSE
 	var/clean = room_description_clean(value, ROOM_DESC_EXIT_NAME_MAX)
@@ -265,8 +279,9 @@ var/global/list/region_look_around_cache = null
 /proc/room_description_walk_exit(mob/living/human/H, key)
 	if (!istype(H) || !istext(key) || !room_description_can_look(H))
 		return FALSE
-	var/list/tiles = room_description_tiles(get_turf(H))
-	var/list/exits = room_description_exits(tiles)
+	var/storey = storey_of(H)
+	var/list/tiles = room_description_tiles(get_turf(H), storey)
+	var/list/exits = room_description_exits(tiles, storey)
 	var/list/exit = exits[key]
 	if (!exit)
 		to_chat(H, SPAN_WARNING("That way out is not part of the room you are in."))
@@ -274,6 +289,9 @@ var/global/list/region_look_around_cache = null
 	var/turf/T = exit[2]
 	if (T == get_turf(H))
 		return TRUE
+	// Up on a storey, across its boards (room_descriptions_storeys.dm).
+	if (storey)
+		return room_storey_walk(H, T, ROOM_DESC_MAX_TILES)
 	return H.click_route_to(T)
 
 /obj/structure/room_description/Topic(href, href_list)
@@ -292,7 +310,7 @@ var/global/list/region_look_around_cache = null
 /proc/room_description_show_detail(mob/living/human/H, obj/structure/room_description/D, name)
 	if (!istype(H) || QDELETED(D) || !istext(name) || !room_description_can_look(H))
 		return FALSE
-	var/list/markers = room_description_index ? room_description_index[get_turf(H)] : null
+	var/list/markers = room_description_index ? room_description_index[room_place_key(get_turf(H), storey_of(H))] : null
 	if (!markers || !(D in markers))
 		to_chat(H, SPAN_NOTICE("You need to be in that room to look closer."))
 		return FALSE
@@ -311,6 +329,9 @@ var/global/list/region_look_around_cache = null
 	if (!A || A.location != AREA_INSIDE)
 		return FALSE
 	for (var/obj/O in T)
+		// Built up on a storey or down in a cellar: not part of the ground room.
+		if (!room_storey_holds(O, 0))
+			continue
 		if (istype(O, /obj/structure/simple_door))
 			return FALSE
 		if (O.density && O.anchored && (istype(O, /obj/covers) || istype(O, /obj/structure/window)))
@@ -322,6 +343,8 @@ var/global/list/region_look_around_cache = null
 	if (!isturf(T) || T.density)
 		return TRUE
 	for (var/obj/O in T)
+		if (!room_storey_holds(O, 0))
+			continue
 		if (istype(O, /obj/structure/simple_door))
 			return TRUE
 		if (O.density && O.anchored && (istype(O, /obj/covers) || istype(O, /obj/structure/window)))
@@ -330,8 +353,12 @@ var/global/list/region_look_around_cache = null
 
 // The tiles of the enclosed room around start, or null when start is not
 // indoors, the space opens onto the outdoors, or it is larger than a room.
-/// Returns the list of tiles in the enclosed indoor room containing start, or null.
-/proc/room_description_tiles(turf/start)
+// On a storey other than the ground, the room on that storey's floor
+// (room_descriptions_storeys.dm).
+/// Returns the list of tiles in the enclosed indoor room on storey containing start, or null.
+/proc/room_description_tiles(turf/start, storey = 0)
+	if (storey)
+		return room_storey_tiles(start, storey, ROOM_DESC_MAX_TILES)
 	if (!room_description_turf_open(start))
 		return null
 	var/list/seen = list()
@@ -357,15 +384,15 @@ var/global/list/region_look_around_cache = null
 
 // Every description standing among tiles, in a fixed order (south to north,
 // then west to east), so walk-in text and Look Around list them the same way.
-/// Returns all room descriptions among tiles, ordered by position.
-/proc/room_description_all(list/tiles)
+/// Returns all room descriptions of storey among tiles, ordered by position.
+/proc/room_description_all(list/tiles, storey = 0)
 	. = list()
 	if (!islist(tiles))
 		return
 	var/list/order = list()
 	for (var/turf/T in tiles)
 		for (var/obj/structure/room_description/D in T)
-			if (!QDELETED(D))
+			if (!QDELETED(D) && D.room_storey == storey)
 				order[D] = T.y * 10000 + T.x
 	while (order.len)
 		var/obj/structure/room_description/best = null
@@ -473,8 +500,8 @@ var/global/list/region_look_around_cache = null
 // tells H why when H may not describe it.
 /// Returns the room description H may write to, creating it when needed, or null.
 /proc/room_description_for_writing(mob/living/human/H)
-	var/list/tiles = room_description_tiles(get_turf(H))
-	var/list/markers = room_description_all(tiles)
+	var/list/tiles = room_description_tiles(get_turf(H), storey_of(H))
+	var/list/markers = room_description_all(tiles, storey_of(H))
 	if (markers.len > 1)
 		to_chat(H, SPAN_WARNING("Since its walls changed, this room holds [markers.len] descriptions. Keep one in Describe This Room before editing."))
 		return null
@@ -487,7 +514,7 @@ var/global/list/region_look_around_cache = null
 		to_chat(H, SPAN_WARNING("The world is saving. Try again in a moment."))
 		return null
 	if (!D)
-		D = new /obj/structure/room_description(get_turf(H))
+		D = new /obj/structure/room_description(get_turf(H), storey_of(H))
 	if (!length(D.author_house))
 		D.author_house = faction_house_key(H)
 		D.author_name = H.real_name
@@ -497,8 +524,8 @@ var/global/list/region_look_around_cache = null
 // erased. H must be allowed to change every one of them.
 /// Keeps description keep in H's room and erases the others. Returns TRUE on success.
 /proc/room_description_keep(mob/living/human/H, obj/structure/room_description/keep)
-	var/list/tiles = room_description_tiles(get_turf(H))
-	var/list/markers = room_description_all(tiles)
+	var/list/tiles = room_description_tiles(get_turf(H), storey_of(H))
+	var/list/markers = room_description_all(tiles, storey_of(H))
 	if (markers.len < 2 || !(keep in markers))
 		return FALSE
 	for (var/obj/structure/room_description/D in markers)
@@ -585,7 +612,7 @@ var/global/list/region_look_around_cache = null
 	if (!room_description_index || !ckey || !client)
 		return
 	var/last = room_description_last_seen ? room_description_last_seen[ckey] : null
-	var/list/entered = room_description_entering(loc, last)
+	var/list/entered = room_description_entering(loc, last, storey_of(src))
 	if (!entered)
 		return
 	var/seen = entered[1]
@@ -605,25 +632,27 @@ var/global/list/region_look_around_cache = null
 // last: null when nothing changed, else list(key or null, descriptions).
 // Walking into a room re-reads it first, so walls built or knocked down since
 // it was last read count, and the result matches Look Around.
-/// Returns null when stepping onto T changes nothing, else list(room key, descriptions).
-/proc/room_description_entering(turf/T, last)
-	var/list/markers = room_description_index ? room_description_index[T] : null
+// storey: the storey the step is on (a loft, a cellar), 0 the ground.
+/// Returns null when stepping onto T on storey changes nothing, else list(room key, descriptions).
+/proc/room_description_entering(turf/T, last, storey = 0)
+	var/place = room_place_key(T, storey)
+	var/list/markers = room_description_index ? room_description_index[place] : null
 	// Indoors with no description indexed: a nearby description whose room
 	// was open when last read may be closed again (a wall was rebuilt).
 	if (!markers && length(room_description_unplaced) && isturf(T))
 		var/area/A = get_area(T)
-		if (A && A.location == AREA_INSIDE)
+		if (storey ? room_storey_indoors(T, storey) : (A && A.location == AREA_INSIDE))
 			for (var/obj/structure/room_description/D in room_description_unplaced.Copy())
-				if (!QDELETED(D) && D.z == T.z && get_dist(D, T) <= 24 && world.time - D.room_tiles_at >= 10 SECONDS)
+				if (!QDELETED(D) && D.room_storey == storey && D.z == T.z && get_dist(D, T) <= 24 && world.time - D.room_tiles_at >= 10 SECONDS)
 					D.reindex()
-			markers = room_description_index ? room_description_index[T] : null
+			markers = room_description_index ? room_description_index[place] : null
 	var/seen = room_description_key(markers)
 	if (seen == last)
 		return null
 	if (markers)
 		var/obj/structure/room_description/D = markers[1]
 		D.reindex()
-		markers = room_description_index ? room_description_index[T] : null
+		markers = room_description_index ? room_description_index[place] : null
 		seen = room_description_key(markers)
 		if (seen == last)
 			return null
@@ -698,15 +727,15 @@ var/global/datum/topic_state/room_view/room_view_state = new
 /// Returns the room tiles and marker the viewer stands in, as list(tiles, marker).
 /// Returns the room tiles and descriptions the viewer stands in, as list(tiles, markers).
 /datum/room_view/proc/current_room()
-	var/list/tiles = room_description_tiles(get_turf(viewer))
-	return list(tiles, room_description_all(tiles))
+	var/list/tiles = room_description_tiles(get_turf(viewer), storey_of(viewer))
+	return list(tiles, room_description_all(tiles, storey_of(viewer)))
 
 // After a prompt: the description to write to, or null when the room's
 // walls or descriptions changed while the viewer was typing.
 /// Returns the writable description after a prompt, or null when the room changed since before_tiles and before_key.
 /datum/room_view/proc/write_target(list/before_tiles, before_key)
-	var/list/now = room_description_tiles(get_turf(viewer))
-	if (!room_description_same_tiles(before_tiles, now) || room_description_key(room_description_all(now)) != before_key)
+	var/list/now = room_description_tiles(get_turf(viewer), storey_of(viewer))
+	if (!room_description_same_tiles(before_tiles, now) || room_description_key(room_description_all(now, storey_of(viewer))) != before_key)
 		to_chat(viewer, SPAN_WARNING("The room changed while you were writing, so nothing was saved. Look Around again."))
 		return null
 	return room_description_for_writing(viewer)
@@ -768,8 +797,8 @@ var/global/datum/topic_state/room_view/room_view_state = new
 	// prompts, then rechecks the room and the right to change it, since the
 	// walls may have changed or the reader moved or lost the deed meanwhile.
 	var/client/asker = viewer.client
-	var/list/before_tiles = room_description_tiles(get_turf(viewer))
-	var/list/before_markers = room_description_all(before_tiles)
+	var/list/before_tiles = room_description_tiles(get_turf(viewer), storey_of(viewer))
+	var/list/before_markers = room_description_all(before_tiles, storey_of(viewer))
 	var/before_key = room_description_key(before_markers)
 	if (!room_description_same_tiles(before_tiles, shown_tiles) || before_key != shown_key)
 		to_chat(viewer, SPAN_WARNING("This room has changed since the window last showed it. Check it again before editing."))
@@ -783,8 +812,8 @@ var/global/datum/topic_state/room_view/room_view_state = new
 			var/sure = player_alert(viewer, "Keep [length(keep.room_name) ? keep.room_name : "this description"] for the whole room and erase the other [before_markers.len - 1]?", "Keep one description", list("Keep it", "Cancel"))
 			if (sure != "Keep it" || viewer.client != asker)
 				return TRUE
-			var/list/now = room_description_tiles(get_turf(viewer))
-			if (!room_description_same_tiles(before_tiles, now) || room_description_key(room_description_all(now)) != before_key)
+			var/list/now = room_description_tiles(get_turf(viewer), storey_of(viewer))
+			if (!room_description_same_tiles(before_tiles, now) || room_description_key(room_description_all(now, storey_of(viewer))) != before_key)
 				to_chat(viewer, SPAN_WARNING("The room changed while you were deciding, so nothing was erased. Look Around again."))
 				return TRUE
 			if (room_description_keep(viewer, keep))
@@ -823,7 +852,7 @@ var/global/datum/topic_state/room_view/room_view_state = new
 			else if (D)
 				to_chat(viewer, SPAN_WARNING("That detail needs a name and a description, and a name the room does not already use."))
 		if ("rename_exit")
-			var/list/exits = room_description_exits(room_description_tiles(get_turf(viewer)))
+			var/list/exits = room_description_exits(room_description_tiles(get_turf(viewer), storey_of(viewer)), storey_of(viewer))
 			var/list/exit = istext(value) ? exits[value] : null
 			if (!exit)
 				return TRUE

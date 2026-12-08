@@ -55,6 +55,7 @@ var/spin_p_runtime_error = FALSE
 		spin_p_anchor_check()
 		spin_p_gin_anchor_check()
 		spin_p_refused_inputs()
+		spin_p_hammer_concurrency()
 	catch(var/exception/e)
 		spin_p_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = spin_p_checks_run, "failures" = spin_p_failures, "runtime_error" = spin_p_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -270,3 +271,60 @@ var/spin_p_runtime_error = FALSE
 		cotton.nodrop = FALSE
 		cotton.resolve_attackby(gin, operator)
 		spin_p_check(!gin.busy && QDELETED(cotton) && !gin.seed_carry && spin_p_stock(operator, /obj/item/stack/ginned_cotton) == 5 && spin_p_stock(operator, /obj/item/stack/farming/seeds/cotton) == 1, "retry with the same cotton yields five lint and one seed, once")
+
+/proc/spin_p_hammer_concurrency()
+	var/x = 6
+	for (var/path in list(/obj/structure/spinning, /obj/structure/spinning/jenny, /obj/structure/cotton_gin))
+		var/turf/work_tile = locate(x, 5, 1)
+		var/obj/structure/station = new path(work_tile)
+		var/station_name = station.name
+		var/mob/living/human/operator = new(locate(x, 4, 1))
+		var/turf/helper_tile = locate(x, 6, 1)
+		var/mob/living/human/helper = new(helper_tile)
+		operator.hand = 0
+		helper.hand = 0
+		var/obj/item/stack/material/cotton/input = new(null, 20, FALSE)
+		var/obj/item/weapon/hammer/modern/hammer = new
+		var/output_type = istype(station, /obj/structure/cotton_gin) ? /obj/item/stack/ginned_cotton : /obj/item/stack/yarn/cotton
+		spin_p_check(operator.put_in_r_hand(input) && helper.put_in_r_hand(hammer), "[station_name] players hold their fibre and hammer")
+		spawn(0)
+			input.resolve_attackby(station, operator)
+		sleep(2)
+		spin_p_check(!operator.may_do_after, "[station_name] starts processing the original batch")
+		spawn(0)
+			hammer.resolve_attackby(station, helper)
+		sleep(2)
+		spin_p_check(helper.may_do_after, "[station_name] cannot start dismantling during a batch")
+		var/deadline = world.time + 800
+		while ((!operator.may_do_after || !helper.may_do_after) && world.time < deadline)
+			sleep(1)
+		spin_p_check(!QDELETED(station) && QDELETED(input) && spin_p_stock(operator, output_type) == 20, "[station_name] survives and processes the entire batch")
+
+		var/obj/structure/second = new path(locate(x, 10, 1))
+		var/mob/living/human/second_operator = new(locate(x, 9, 1))
+		second_operator.hand = 0
+		var/turf/second_helper_tile = locate(x, 11, 1)
+		helper.forceMove(second_helper_tile)
+		var/obj/item/stack/material/cotton/next_input = new(null, 20, FALSE)
+		spin_p_check(second_operator.put_in_r_hand(next_input), "[station_name] second operator holds a fresh batch")
+		spawn(0)
+			hammer.resolve_attackby(second, helper)
+		sleep(2)
+		spin_p_check(!helper.may_do_after, "[station_name] starts dismantling while idle")
+		spawn(0)
+			next_input.resolve_attackby(second, second_operator)
+		sleep(2)
+		spin_p_check(second_operator.may_do_after && second_operator.r_hand == next_input && next_input.amount == 20, "[station_name] won't take a batch while being dismantled")
+		helper.forceMove(locate(x, 13, 1))
+		second_operator.forceMove(locate(x, 8, 1))
+		sleep(3)
+		spin_p_check(!QDELETED(second) && helper.may_do_after && second_operator.may_do_after, "[station_name] dismantling can be interrupted without losing the station")
+		helper.forceMove(second_helper_tile)
+		hammer.resolve_attackby(second, helper)
+		var/refunded = 0
+		for (var/obj/item/stack/material/woodplank/planks in locate(x, 10, 1))
+			if (!QDELETED(planks))
+				refunded += planks.amount
+		var/expected = ispath(path, /obj/structure/spinning/jenny) ? 8 : ispath(path, /obj/structure/cotton_gin) ? 6 : 4
+		spin_p_check(QDELETED(second) && refunded == expected && !QDELETED(next_input) && next_input.amount == 20, "[station_name] can be dismantled again and returns exactly its normal planks")
+		x += 7

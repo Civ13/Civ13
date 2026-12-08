@@ -1423,6 +1423,8 @@ var/global/list/loft_treads = null
 	if (client && CIV13_GEOMETRIC_LOS_CORE)
 		client.los_dirty = TRUE
 		client.reconcile_geometric_los()
+	// Onto another storey on the same tile: its own room (room_descriptions_storeys.dm).
+	room_description_step() // room_descriptions.dm
 
 /// Returns why this human cannot climb stairs S now, or null.
 /mob/living/human/proc/loft_climb_refusal(obj/structure/loft_stairs/S)

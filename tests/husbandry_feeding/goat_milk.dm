@@ -75,6 +75,28 @@ var/goat_milk_runtime_error = FALSE
 	bucket.resolve_attackby(adult, worker)
 	goat_milk_check(bucket.reagents.get_reagent_amount("milk") == 3 && adult.udder.get_reagent_amount("milk") == adult_milk - 3, "the held bucket collects just the three units that fit from the adult")
 
+	worker.drop_from_inventory(bucket)
+	var/obj/item/weapon/reagent_containers/glass/crock/crock = new
+	goat_milk_check(worker.put_in_r_hand(crock), "the worker holds a lidded clay crock")
+	if (crock.is_open_container())
+		crock.attack_self(worker)
+	goat_milk_check(!crock.is_open_container(), "the crock is closed through its lid action")
+	adult.udder.clear_reagents()
+	adult.udder.add_reagent("milk", 5)
+	var/datum/agent_character/capture = new
+	capture.body = worker
+	agent_characters[worker] = capture
+	crock.resolve_attackby(adult, worker)
+	var/lid_warning = FALSE
+	for (var/list/message in capture.messages)
+		if (findtext(message["text"], "before milking"))
+			lid_warning = TRUE
+	goat_milk_check(lid_warning && !crock.reagents.total_volume && adult.udder.get_reagent_amount("milk") == 5, "a sealed crock gives a clear milking refusal and leaves the milk in the udder")
+	crock.attack_self(worker)
+	crock.resolve_attackby(adult, worker)
+	goat_milk_check(crock.is_open_container() && crock.reagents.get_reagent_amount("milk") == 5 && !adult.udder.total_volume, "opening the same crock lets the ordinary click collect the milk")
+	agent_characters -= worker
+
 /world/New()
 	OpenPort("none")
 	try

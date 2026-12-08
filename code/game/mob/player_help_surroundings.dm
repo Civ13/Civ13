@@ -20,7 +20,7 @@
 	if (!room_description_can_look(H))
 		return list("can_see" = FALSE)
 	var/turf/here = H.loc
-	var/list/room_tiles = room_description_tiles(here)
+	var/list/room_tiles = room_description_tiles(here, storey_of(H))
 	var/list/in_room = null
 	if (islist(room_tiles))
 		in_room = list()
@@ -35,7 +35,7 @@
 		var/list/room = list("floor_tiles" = room_tiles.len)
 		// The room's own description, if someone wrote one. Player text, so the
 		// worker treats it as an untrusted label.
-		for (var/obj/structure/room_description/D in room_description_all(room_tiles))
+		for (var/obj/structure/room_description/D in room_description_all(room_tiles, storey_of(H)))
 			if (D.has_text())
 				room["name"] = copytext(html_decode("[D.room_name]"), 1, 41)
 				room["description"] = copytext(html_decode("[D.room_text]"), 1, 401)
