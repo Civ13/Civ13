@@ -1317,6 +1317,7 @@ var/global/list/air_hull_crafts = list()
 	if (!craft)
 		commission_menu(H)
 		return
+	mfd_context_station_used(H, src) // context_mfd.dm: the context display follows a helm worked
 	craft.fit_drives()
 	var/list/options = list()
 	var/best = craft.max_speed()

@@ -7,6 +7,16 @@
 // The bottom line of the screen is the page's status line, where a refusal
 // from the server shows for a few seconds.
 //
+// The context display (context_mfd.dm; its readings carry "ctx") follows the
+// character between vehicles and their own status. Its strip reads CONTEXT
+// and what it follows (VEHICLE, STATUS, or PINNED in amber) in place of
+// "MFD 1/2". Its key bar has no key for a second display: at the right end
+// stand STATUS (lit while it shows the character's own status pages) and PIN
+// (lit and reading PINNED while the shown source is held as the character
+// moves on). The backquote key (`) works STATUS and P works PIN, keys no
+// page's own keyboard uses; a held key does not repeat. The ordinary
+// displays are untouched by any of this.
+//
 // A page is drawn by its own renderer when it has one and by the generic one
 // when it has none: its reading as a table of names and values, lists
 // flattened, so a vehicle's new page shows before it gets art. Renderers are
@@ -226,6 +236,8 @@ body{background:#15191c;color:#9fe8f0;font-family:Consolas,'Lucida Console','Cou
 #bezel{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:0 10px;background:#1b2024;border:1px solid #2e363b;border-bottom-color:#0b0d0f;border-right-color:#0b0d0f}
 #top{flex:0 0 26px;height:26px;line-height:26px;display:flex;white-space:nowrap;color:#8d979c;letter-spacing:2px;font-size:11px}
 #slot{flex:0 0 auto;color:#c9d2d6}
+#slot i{font-style:normal;color:#9fe8f0}
+#slot i.pin{color:#ffb53d}
 #title{flex:1 1 0;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;color:#c9d2d6;padding:0 12px 0 14px}
 #pname{flex:0 0 auto;color:#ffb53d}
 #screen{flex:1 1 0;min-height:0;display:flex;flex-direction:column;background:#050b0f;border:2px solid #06090b;border-radius:5px;box-shadow:0 0 0 1px #343d43;overflow:hidden}
@@ -586,7 +598,7 @@ button.dis u,button.dis:hover u{color:#35626c}
 .vw .asgt{flex:0 0 16px;width:16px;margin:0 6px 0 0}
 .vw.asd .t{color:#4f8f9a;text-decoration:line-through}
 .ass .vw .t{letter-spacing:0;font-size:11px}
-#keys.tight .sk{min-width:0;padding:0 7px;margin-right:5px}
+#keys.tight .sk{min-width:0;padding-left:7px;padding-right:7px;margin-right:5px}
 #keys.tight #brand{display:none}
 .dvref{padding:5px 7px;margin-bottom:4px;border:1px solid #ffb53d;border-left-width:4px;color:#ffc869;background:#1f1a0a;line-height:15px;font-size:12px;overflow:hidden}
 .dvref b{display:block;font-size:10px;line-height:14px;letter-spacing:2px;font-weight:normal}
@@ -1030,7 +1042,7 @@ function $(i){return document.getElementById(i);}
 function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');}
 function num(n,d){n=Number(n);if(isNaN(n))return '-';return n.toFixed(d||0);}
 function pct(n){return Math.round(Math.max(0,Math.min(1,Number(n)||0))*100);}
-function go(order,v){location.href='byond://?src='+REF+';mfd='+order+';p='+encodeURIComponent(R.page||'')+(v===undefined||v===null||v===''?'':';v='+encodeURIComponent(v));}
+function go(order,v){location.href='byond://?src='+REF+';mfd='+order+';p='+encodeURIComponent(R.page||'')+(R.ctx?';t='+encodeURIComponent(R.ctx.t):'')+(v===undefined||v===null||v===''?'':';v='+encodeURIComponent(v));}
 function mfdData(j){try{R=JSON.parse(j)||{};}catch(e){return;}render();}
 function mfdSay(t){SAID=String(t||'');saidAt=new Date().getTime();bSaid(SAID);status();}
 function flash(id){var e=$(id);if(!e)return;e.className+=' hit';setTimeout(function(){e.className=e.className.replace(' hit','');},120);}
@@ -1038,14 +1050,17 @@ function colour(c,or){return /^#[0-9a-fA-F]{3,8}$/.test(String(c))?c:or;}
 
 // ---- the frame
 function frame(){
-var ps=R.pages||[],i,h='',other=R.slot==1?2:1,kb=$('keys'),sig=ps.join('|')+'#'+R.page+'#'+R.other+'#'+R.slot+'#'+kb.clientWidth;
-$('slot').innerHTML='MFD '+(R.slot||1)+'/'+(R.slots||2);
+var ps=R.pages||[],i,h='',other=R.slot==1?2:1,kb=$('keys'),cx=R.ctx,sig=ps.join('|')+'#'+R.page+'#'+R.other+'#'+R.slot+(cx?'#ctx'+(cx.status?1:0)+(cx.pinned?1:0):'')+'#'+kb.clientWidth;
+// the context display names what it follows where the others give their number
+$('slot').innerHTML=cx?'CONTEXT &middot; <i'+(cx.pinned?' class="pin"':'')+'>'+esc(cx.where||'')+'</i>':'MFD '+(R.slot||1)+'/'+(R.slots||2);
 $('title').innerHTML=esc(R.title||'').toUpperCase();
 $('pname').innerHTML=esc(R.page||'');
 if(sig==keysSig)return;keysSig=sig;
 for(i=0;i<ps.length;i++)h+='<div class="sk'+(ps[i]==R.page?' cur':'')+'" onclick="turn('+i+')"><small>'+(i+1)+'</small>'+esc(ps[i])+'</div>';
 h+='<div id="kfill"></div><div id="brand">MULTI-FUNCTION DISPLAY</div>';
-if((R.slots||2)>1)h+=R.other?'<div class="sk off" style="margin-right:0">MFD '+other+' IS OPEN</div>':'<div class="sk" style="margin-right:0" onclick="go(\'other\')" title="Open a second display window">OPEN MFD '+other+'</div>';
+// the context display has no second window: its own two keys stand there, STATUS and PIN
+if(cx)h+='<div class="sk'+(cx.status?' cur':'')+'" onclick="go(\'status\')" title="Show your own status pages, or go back to following what you work: the backquote key"><small>&#96;</small>STATUS</div><div class="sk'+(cx.pinned?' cur':'')+'" style="margin-right:0" onclick="go(\'pin\')" title="'+(cx.pinned?'Let the display follow you again: P':'Keep the display on what it shows now while you move on: P')+'"><small>P</small>'+(cx.pinned?'PINNED':'PIN')+'</div>';
+else if((R.slots||2)>1)h+=R.other?'<div class="sk off" style="margin-right:0">MFD '+other+' IS OPEN</div>':'<div class="sk" style="margin-right:0" onclick="go(\'other\')" title="Open a second display window">OPEN MFD '+other+'</div>';
 // when they would run off the bar, as five pages do in a narrow window, the keys close up
 kb.className='';kb.innerHTML=h;if(kb.scrollWidth>kb.clientWidth)kb.className='tight';
 }
@@ -3454,6 +3469,8 @@ document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if
 if(e.ctrlKey||e.altKey||e.metaKey)return;
 var k=e.keyCode,ps=R.pages||[],i,n=k>=49&&k<=57?k-48:k>=97&&k<=105?k-96:0,used=false;
 if(n&&n<=ps.length){if(!e.repeat)turn(n-1);used=true;}
+// the context display's own two keys, clear of every page's keyboard: backquote is STATUS, P is PIN
+else if(R.ctx&&(k==192||k==80)){used=true;if(!e.repeat)go(k==80?'pin':'status');}
 else if(R.kind=='train'&&(SHOWN=='train/DRIVE'||SHOWN=='train/STOP')){for(i=0;i<KEYS.length;i++)if(KEYS[i][0]==k){used=true;var c=ctlIndex(KEYS[i][1]);if(c>=0&&!e.repeat){go('control',KEYS[i][1]);flash((SHOWN=='train/STOP'?'sb':'cb')+c);}break;}}
 else if(R.kind=='hull'&&SHOWN=='hull/HELM'){var o=helmOrder(k);if(o!==null){used=true;var hc=o?hasCtl(o):-1;if(hc>=0&&!e.repeat){go('control',o);flash('hb'+hc);}}}
 else if(R.kind=='hull'&&SHOWN=='hull/CHART'&&k==66){used=true;var bc=hasCtl('Make for a berth');if(bc>=0&&!e.repeat){go('control','Make for a berth');flash('cb_h'+bc);}}

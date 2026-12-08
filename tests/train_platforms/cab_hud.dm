@@ -258,6 +258,7 @@
 	qdel(porter)
 	platform_check("cab_mfd/aboard_reads_the_train_only", beside && beside.len == 1 && beside[1] == "TRAIN" && E.mfd_usable(driver) && !blank_drive.len && istext(why) && E.throttle == 0 && !away)
 	platform_personal_mfd_checks(guest)
+	platform_context_mfd_checks(E, driver)
 
 // The personal status display (code/modules/mfd/personal_mfd.dm) on a whole
 // person (the riders here have no species or limbs): offered to themselves alone, every page reads, a broken arm and a
@@ -307,3 +308,55 @@
 	platform_check("personal_mfd/gear_condition_dirt_fleas", held && row && row["condition"] == 25 && row["word"] == "falling apart" && row["dirt_word"] == "extremely dirty" && row["fleas"] && H.mfd_gear_slots()[slot] == cloth && isnull(H.mfd_order("GEAR", "look", slot, H, null)) && istext(H.mfd_order("GEAR", "look", "Nowhere", H, null)))
 	qdel(cloth)
 	qdel(H)
+
+// The context display (code/modules/mfd/context_mfd.dm): it follows a driver
+// into the cab and out of it, drops an order sent for the source before, holds
+// a pin only while the pinned source lasts, and counts a worked station only
+// while the character stands at it.
+/proc/platform_context_mfd_checks(obj/structure/trains/locomotive/E, mob/living/human/rider)
+	// A whole person (the riders have no limbs for the status pages), where the driver stands.
+	var/turf/cab = get_turf(rider)
+	var/mob/living/human/driver = new(cab)
+	driver.stat = CONSCIOUS
+	var/turf/away = platform_turf(466, 10)
+	var/datum/vehicle_mfd/context/V = new
+	V.viewer = driver
+	vehicle_mfds()["\ref[driver]#[V.slot]"] = V
+	V.follow()
+	var/list/R = V.reading()
+	var/list/ctx = R["ctx"]
+	platform_check("context_mfd/cab_takes_the_display", train_cab_engine(driver) == E && mfd_context_source(driver) == E && V.source == E && R["page"] == "DRIVE" && ctx["where"] == "VEHICLE" && !ctx["status"] && R["slot"] == "CTX" && mfd_context_of(driver) == V)
+
+	// Out of the cab: the character's own status, under a new token; an order
+	// carrying the old token does nothing, one with the new token goes through.
+	var/old_token = V.token
+	driver.loc = away
+	var/changed = V.follow()
+	var/on_foot = isnull(mfd_context_source(driver)) && V.source == driver && V.token == old_token + 1 && changed && !V.follow()
+	usr = driver
+	V.Topic("", list("mfd" = "status", "t" = "[old_token]"))
+	var/stale_ignored = isnull(V.pinned)
+	V.Topic("", list("mfd" = "status", "t" = "[V.token]"))
+	usr = null
+	platform_check("context_mfd/old_token_dropped", on_foot && stale_ignored && V.pinned == driver && V.reading()["ctx"]["where"] == "STATUS")
+
+	// A pin holds the cab while the driver stands in it and drops when they leave.
+	V.pinned = null
+	driver.loc = cab
+	V.follow()
+	usr = driver
+	V.Topic("", list("mfd" = "pin", "t" = "[V.token]"))
+	usr = null
+	var/held = V.pinned == E && V.source == E && V.reading()["ctx"]["where"] == "PINNED"
+	driver.loc = away
+	V.follow()
+	platform_check("context_mfd/pin_lasts_while_usable", held && isnull(V.pinned) && V.source == driver)
+
+	// A worked station counts only while the character stands at it.
+	driver.loc = cab
+	mfd_context_station_used(driver, E)
+	var/kept = driver.mfd_worked_station() == E
+	driver.loc = away
+	platform_check("context_mfd/worked_station_only_while_there", kept && isnull(driver.mfd_worked_station()) && isnull(driver.mfd_station_used))
+	qdel(V)
+	qdel(driver)

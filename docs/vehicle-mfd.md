@@ -212,6 +212,36 @@ between viewers. The rows go to the window only when they change. Orders:
 `up`, `down`, `storey` (an index), `here`, and `inspect` ("col,row": what holds
 that tile up, or on the other pages what stands, runs or stands in water there).
 
+## Context display
+
+`code/modules/mfd/context_mfd.dm`. The IC verb **Context Display** opens one
+display that follows the character instead of the thing it was opened from.
+It is a `/datum/vehicle_mfd/context` kept beside the two ordinary displays
+(its own window, never one of their slots), and every half second it asks
+`mfd_context_source()` what the character is working now and shows that
+source's own pages:
+
+1. a pinned source, while it still answers `mfd_usable()`;
+2. a vehicle station: inside a personal submersible, a crew seat of a car or
+   tank (`tank_crew_station()`), the pilot's seat or a seat aboard an aircraft,
+   a train cab (`train_cab_engine()`), a tiller, helm or diving station the
+   character worked and still stands at, or aboard a train;
+3. otherwise the character's own status pages.
+
+Tillers, helms and diving stations answer `mfd_usable()` to anyone within a
+tile, so walking past one must not take the display: their `attack_hand`
+calls `mfd_context_station_used(H, src)`, kept as a weak reference that
+`mfd_worked_station()` drops once the station stops answering.
+
+When the source changes, the display gets a new token, its first page and no
+settings. The window sends the token with every order (`;t=`), and an order
+with an old token is dropped before anything else, so a key pressed for one
+vehicle never reaches the next; the frame then checks the source's
+`mfd_usable()` again as usual. The reading carries `ctx` (`t`, `status`,
+`pinned`, `where`), and the window draws the strip as CONTEXT and two keys,
+STATUS (backquote; shows and pins the character's own pages) and PIN (P; holds
+the shown source while it lasts). `other` is refused.
+
 ## Tests
 
 `tests/train_platforms/test_cab_mfd.py` (sources and the page) and the
@@ -229,3 +259,5 @@ submersible) carry the display checks. The personal display:
 `tests/train_platforms/cab_hud.dm`.
 The building plan: `tests/storey_plan/test_sources.py` and the native probe
 `tests/storey_plan/run.py`.
+The context display: `tests/train_platforms/test_context_mfd.py` and the
+`context_mfd/*` checks in `tests/train_platforms/cab_hud.dm`.

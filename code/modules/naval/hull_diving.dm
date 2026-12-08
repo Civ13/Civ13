@@ -411,6 +411,7 @@
 	if (!L)
 		to_chat(H, SPAN_WARNING("It serves no hull here. Build it on the deck of a commissioned hull."))
 		return
+	mfd_context_station_used(H, src) // context_mfd.dm: the context display follows a station worked
 	var/choice = WWinput(H, "The [L.craft.name]:[L.dive_text()]", name, "Cancel", list("Diving displays", L.dived ? "Surface" : "Dive", "Cancel"))
 	if (choice == "Cancel" || !within_reach(H, src) || H.stat != CONSCIOUS || ledger() != L)
 		return
