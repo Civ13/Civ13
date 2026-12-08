@@ -1465,6 +1465,8 @@ var/global/list/loft_treads = null
 		else
 			loft_tread.refresh()
 			loft_tread.sight_update()
+	// Water standing on the storey (storey_water.dm).
+	storey_water_tick(src, loft_floor)
 	loft_floor.storey_tick(src)
 	loft_wall_sight_update()
 	loft_under_sight_update()

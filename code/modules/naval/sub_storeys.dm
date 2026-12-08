@@ -126,6 +126,8 @@
 
 /// Maps the sealed rooms of every storey on her deck tiles main, joined through ladders and hatches.
 /datum/hull_ledger/proc/pressure_scan_storeys(list/main)
+	storey_segs = list()
+	storey_seg_of = list()
 	var/list/index = list()
 	var/list/levels = list("0" = 0)
 	for (var/i = 1, i <= main.len, i++)
@@ -219,6 +221,20 @@
 		else
 			for (var/key in keys)
 				pressure_open += list(nodes[key])
+		// The room's floor on each storey above her deck holds water of its own (sub_storey_water.dm).
+		var/list/by_storey = null
+		for (var/key in keys)
+			var/list/node = nodes[key]
+			if (node[2] > 0)
+				LAZYINITLIST(by_storey)
+				LAZYADD(by_storey["[node[2]]"], key)
+		for (var/level in by_storey)
+			storey_segs += list(list(by_storey[level], text2num(level), intact))
+			for (var/key in by_storey[level])
+				storey_seg_of[key] = storey_segs.len
+	storey_links = links
+	storey_nodes = nodes
+	storey_wet = wet
 
 /// Returns the first spot of her (list(turf, storey)) on her main deck or under it outside a sealed room, or null when they are all sealed. With free_flooding, the rooms above her main deck count too.
 /datum/hull_ledger/proc/unsealed_spot(free_flooding = FALSE)
@@ -260,6 +276,7 @@
 
 /obj/structure/loft/examine(mob/user)
 	. = ..()
+	storey_water_examine(user)
 	if (!hull_storey_hull_at(get_turf(src)))
 		return
 	if (blocks)
