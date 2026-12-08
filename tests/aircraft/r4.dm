@@ -32,9 +32,9 @@
 	var/spinning = FALSE
 	for (var/O in mast.overlays)
 		var/image/I = O
-		if (I.icon == 'icons/obj/vehicles/r4_rotor.dmi' && I.icon_state == "rotor_spin")
+		if (I.icon == 'icons/obj/vehicles/r4_rotor.dmi' && I.icon_state == "rotor_spin" && !I.mouse_opacity)
 			spinning = TRUE
-	aircraft_check(spinning, "its own rotor turns over the mast")
+	aircraft_check(spinning, "its own rotor turns over the mast and lets clicks through to the cabin")
 	aircraft_check(A.aircraft_climb_rate() <= 1, "its piston engine climbs one level a step at most")
 	A.set_collective(HELICOPTER_COLLECTIVE_MAX)
 	aircraft_check(A.rotor_droops(), "at full collective its rotor droops")

@@ -84,6 +84,8 @@
 	var/image/rotor = image(icon='icons/obj/vehicles/r4_rotor.dmi', icon_state=blade_part_condition() <= 0 ? "rotor_broken" : (spinning ? "rotor_spin" : "rotor"), layer=11.3)
 	rotor.pixel_x = R4_ROTOR_OFFSET
 	rotor.pixel_y = R4_ROTOR_OFFSET
+	// The disc spans the whole cabin: clicks go through it to the seats and crew under it.
+	rotor.mouse_opacity = 0
 	overlays += rotor
 
 /obj/structure/vehicleparts/frame/car/aircraft/r4/tail/boom/right
