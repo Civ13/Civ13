@@ -17457,6 +17457,7 @@
 ":loft_storey_beside": ["turf/T, from, way", "Returns the storey next to from in direction way (1 up, -1 down) that exists at T, or from when there is none."],
 ":loft_view_covers": ["turf/from, view, pan_x, pan_y, turf/at", "Returns TRUE if a screen of the given view size, centred on from and panned by pan_x/pan_y pixels, shows tile at (one tile of margin)."],
 ":loft_walkable": ["turf/T, mob/mover = null, storey = null", "Returns the loft floor someone may step onto at T on storey (any when null), or null. mover is left out of the crowd check."],
+":loft_walker_driven": ["mob/living/human/H", "Returns TRUE when someone steers H: a player, or an agent character (agent_characters.dm)."],
 ":loft_wall_between": ["turf/from, turf/to_turf, list/walls", "Returns TRUE when a loft wall in walls (an assoc list of turfs) stands between from and to."],
 ":log_access": ["text", "Logs a player access event when access logging is enabled."],
 ":log_admin": ["text", "Records text in the admin log and, when enabled, the game log, archiving old rows once the history grows large."],
