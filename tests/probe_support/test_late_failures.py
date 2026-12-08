@@ -37,15 +37,37 @@ SPAWN = re.compile(r'\bspawn\s*\(')
 TRY = re.compile(r'^\s*try\s*(//.*)?$')
 NOWAIT = re.compile(r'set\s+waitfor\s*=\s*(0|FALSE)\b')
 WORLD_ERROR = re.compile(r'^/?world/Error\(')
-ENDS_RUN = re.compile(r'\btext2file\s*\(|\bdel\s*\(\s*world\s*\)|\bshutdown\s*\(|world\.log\s*<<')
+# Writing the result or ending the world; plain world.log output is not an ending.
+ENDS_RUN = re.compile(r'\btext2file\s*\(|\bdel\s*\(\s*world\s*\)|\bshutdown\s*\(')
+CATCH = re.compile(r'^\s*catch\b')
+ASSIGN = re.compile(r'^\s*([A-Za-z_][\w.]*)\s*(\+\+|--|\+=|-=|\|=|=(?!=))', re.M)
 
 
 def indent(line):
-    return len(line) - len(line.lstrip('\t'))
+    return len(line) - len(line.lstrip(' \t'))
 
 
 def code(text):
     return re.sub(r'//.*', '', text)
+
+
+def strip_handled(text):
+    """Drop the bodies of try blocks that a catch at the same depth handles."""
+    lines = text.split('\n')
+    out, i = [], 0
+    while i < len(lines):
+        line = lines[i]
+        if TRY.match(line):
+            block = block_after(lines, i)
+            nxt = i + len(block)
+            while nxt < len(lines) and not lines[nxt].strip():
+                nxt += 1
+            if nxt < len(lines) and CATCH.match(lines[nxt]) and indent(lines[nxt]) == indent(line):
+                i = nxt + 1  # keep the catch body: a throw there still escapes
+                continue
+        out.append(line)
+        i += 1
+    return '\n'.join(out)
 
 
 def block_after(lines, i):
@@ -87,8 +109,7 @@ class ProbeFile:
 
     def can_throw(self, text, seen=None):
         """A throw reachable from text that no catch on the way stops."""
-        if 'catch' in text:
-            return False
+        text = strip_handled(text)
         if THROW.search(text):
             return True
         seen = set() if seen is None else seen
@@ -103,12 +124,22 @@ class ProbeFile:
             ENDS_RUN.search(body) for name in self.closure(text) for body in self.procs[name])
 
     def records_runtime_errors(self):
-        """A world/Error override that stores something fails the run on a lost throw."""
+        """A world/Error override that fails the run on a lost throw: it calls
+        probe_guard_fail, or stores into a variable the rest of the file reads."""
         for start, end in self.ranges:
             if WORLD_ERROR.match(self.lines[start]):
                 body = '\n'.join(self.lines[start + 1:end])
-                if re.search(r'(\+\+|\+=|[^=!<>]=[^=])', body):
+                if 'probe_guard_fail(' in body:
                     return True
+                # Reads only: a bare declaration does not reach the verdict.
+                rest = '\n'.join(line for line in self.lines[:start] + self.lines[end:]
+                                  if not re.match(r'\s*(/?[\w/]*/)?var/', line))
+                for target in {m.group(1) for m in ASSIGN.finditer(body)}:
+                    name = target.split('.')[-1]
+                    if '.' not in target and re.search(r'\bvar/[\w/]*\b' + re.escape(name) + r'\b', body):
+                        continue
+                    if re.search(r'(?<![\w])' + re.escape(name) + r'\b', rest):
+                        return True
         return False
 
     def hits(self):
@@ -120,7 +151,7 @@ class ProbeFile:
             body = '\n'.join(block_after(self.lines, i))
             body = body[SPAWN.search(body).end():]
             if self.inside_try(i):
-                if self.can_throw(body.replace('catch', '')) or THROW.search(body):
+                if self.can_throw(body):
                     found.append((i + 1, 'spawn inside try'))
             elif not recorded and self.can_throw(body) and not self.ends_run(body):
                 found.append((i + 1, 'spawn'))
@@ -194,6 +225,40 @@ class LateFailureTests(unittest.TestCase):
         finally:
             sample.unlink()
         self.assertEqual(sorted(hits), [(3, 'no-wait proc'), (8, 'spawn'), (11, 'spawn inside try')])
+
+    def sample_hits(self, lines):
+        sample = TESTS / 'probe_support' / '_scan_sample.dm'
+        sample.write_text('\n'.join(lines + ['']), encoding='utf-8')
+        try:
+            return ProbeFile(sample).hits()
+        finally:
+            sample.unlink()
+
+    def test_scan_handles_review_shapes(self):
+        assert_proc = ['/proc/sample_assert(ok, label)', '\tif (!ok) throw EXCEPTION(label)']
+        # Space indentation still puts the throw inside the spawned block.
+        self.assertEqual(self.sample_hits(assert_proc + [
+            '/proc/sample_run()', '    spawn(0)', '        sample_assert(FALSE, "spaces")']), [(4, 'spawn')])
+        # Logging a line is not ending the run.
+        self.assertEqual(self.sample_hits(assert_proc + [
+            '/proc/sample_run()', '\tspawn(0)', '\t\tworld.log << "checking"', '\t\tsample_assert(FALSE, "logged")']),
+            [(4, 'spawn')])
+        # A handled try earlier in the block, or "catch" in a label, does not cover a later check.
+        self.assertEqual(self.sample_hits(assert_proc + [
+            '/proc/sample_run()', '\tspawn(0)', '\t\ttry', '\t\t\tsleep(1)', '\t\tcatch (var/exception/E)',
+            '\t\t\treturn', '\t\tsample_assert(FALSE, "after the catch")',
+            '\tspawn(0)', '\t\tsample_assert(FALSE, "catch label")']), [(4, 'spawn'), (10, 'spawn')])
+        # A spawn inside a try whose body handles its own throw is safe.
+        self.assertEqual(self.sample_hits(assert_proc + [
+            '/proc/sample_run()', '\ttry', '\t\tspawn(0)', '\t\t\ttry', '\t\t\t\tsample_assert(FALSE, "kept")',
+            '\t\t\tcatch (var/exception/E2)', '\t\t\t\treturn', '\tcatch (var/exception/E)', '\t\treturn']), [])
+        # A world/Error that only sets a local does not record the failure; one the verdict reads does.
+        lossy = assert_proc + ['/proc/sample_run()', '\tspawn(0)', '\t\tsample_assert(FALSE, "lost")']
+        self.assertEqual(self.sample_hits(lossy + [
+            '/world/Error(exception/E)', '\tvar/message = E.name', '\treturn ..()']), [(4, 'spawn')])
+        self.assertEqual(self.sample_hits(lossy + [
+            'var/global/sample_errors = 0', '/world/Error(exception/E)', '\tsample_errors++', '\treturn ..()',
+            '/proc/sample_verdict()', '\treturn sample_errors ? "FAIL" : "PASS"']), [])
 
     def test_guard_and_engine_probe_agree(self):
         guard = (TESTS / 'probe_support/probe_guard.dm').read_text(encoding='utf-8')
