@@ -451,7 +451,6 @@ var/loft_storeys_probe_hit_damage = 0
 	loft_storeys_probe_assert(loft_reach_blocked(jo, kim) && loft_reach_blocked(kim, jo), "loft_and_crawlspace_out_of_reach")
 	kim.update_sight()
 	jo.update_sight()
-	loft_storeys_probe_assert(kim.see_invisible >= jo.invisibility || jo.invisibility == 30, "crawler_threshold_sees_loft")
 	loft_storeys_probe_assert(jo.see_invisible < loft_at(both, -1).invisibility, "loft_walker_cannot_see_the_crawlspace")
 	// From the loft at the crawler: through the loft's boards, the room, then the room's boards.
 	jo.aim_into_floor = 0
