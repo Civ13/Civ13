@@ -35,6 +35,8 @@ var/global/list/obj/item/circuit_component/radio/wiremod_radios
 	for(var/obj/candidate in range(1, here))
 		if(!istype(candidate, /obj/item/weapon/radio) && !istype(candidate, /obj/structure/radio))
 			continue
+		if(storey_out_of_reach(anchor, candidate))
+			continue
 		if(is_transmitter)
 			if(!candidate:transmitter || !candidate:transmitter_on)
 				continue
@@ -75,5 +77,7 @@ var/global/list/obj/item/circuit_component/radio/wiremod_radios
 	if(!here)
 		return null
 	for(var/mob/living/human/person in range(1, here))
+		if(storey_out_of_reach(shell, person))
+			continue
 		return person
 	return null

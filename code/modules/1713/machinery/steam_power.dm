@@ -226,6 +226,8 @@
 	visible_message(SPAN_DANGER("\The [src] bursts with a deafening roar of steam!"))
 	log_game("[src] burst with its safety valve tied down at ([x],[y],[z]).")
 	for (var/mob/living/L in range(2, T))
+		if (storey_out_of_reach(src, L))
+			continue
 		L.take_overall_damage(0, 30)
 		to_chat(L, SPAN_DANGER("Scalding steam engulfs you!"))
 	qdel(src)

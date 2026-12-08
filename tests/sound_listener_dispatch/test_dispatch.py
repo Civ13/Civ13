@@ -52,7 +52,7 @@ def execute(source_text, source, players, excluded=(), distance=1):
     env = {
         'player_list': players, 'agent_characters': [],
         'isarea': lambda value: False, 'istype': istype, 'isnewplayer': isnewplayer,
-        'get_sfx': lambda sound: sound, 'get_rand_frequency': lambda: 123,
+        'get_sfx': lambda sound: sound, 'storey_sound_volume': lambda listener, source, vol: vol, 'get_rand_frequency': lambda: 123,
         'get_turf': get_turf, 'get_dist': lambda mob, turf: distance if turf is not None else 99,
         'echofiends_hear': lambda *args: events.append(('echo',)),
         'agent_hear_sound': lambda *args: events.append(('agent',)),

@@ -256,6 +256,8 @@ var/global/list/land_deeds = list()
 	if (!row || verdict() != "valid")
 		return found
 	for (var/atom/A in range(1, user))
+		if (storey_out_of_reach(user, A))
+			continue
 		if (!istype(A, /obj/structure/simple_door/key_door/custom) && !istype(A, /obj/structure/closet))
 			continue
 		if (istype(A, /obj/structure/simple_door/key_door/custom/jail) || istype(A, /obj/structure/closet/crate/faction_strongbox))

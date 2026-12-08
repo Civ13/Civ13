@@ -190,7 +190,7 @@
 	set category = null
 	set src in oview(1)
 	var/mob/living/human/H = usr
-	if (!istype(H) || H.incapacitated())
+	if (!istype(H) || H.incapacitated() || loft_reach_refused(H, src))
 		return
 	var/obj/item/weapon/reagent_containers/glass/barrel/B = coaloil_barrel()
 	if (!B)

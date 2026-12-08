@@ -163,7 +163,8 @@ var/list/charge_sounds_generic_female
 		if (distance <= ((7 * 3) + extrarange))
 			var/turf/T = get_turf(M)
 			if (T && T.z == turf_source.z)
-				M.playsound_local(turf_source, soundin, vol, vary, frequency, falloff, is_global)
+				// Muffled when it comes through a floor (storey_hearing.dm).
+				M.playsound_local(turf_source, soundin, storey_sound_volume(M, source, vol), vary, frequency, falloff, is_global)
 				players_who_heard += M
 
 	// Agent characters have no client to play it to; they note it instead.

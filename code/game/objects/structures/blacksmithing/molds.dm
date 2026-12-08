@@ -60,7 +60,7 @@
 	var/turf/user_turf = get_turf(user)
 	for (var/obj/item/weapon/clay/mold/M in list(src, ML))
 		var/turf/mold_turf = get_turf(M)
-		if (!user_turf || !mold_turf || mold_turf.z != user_turf.z || get_dist(user_turf, mold_turf) > 1)
+		if (!user_turf || !mold_turf || mold_turf.z != user_turf.z || !within_reach(user, M, 1))
 			return FALSE
 	return TRUE
 

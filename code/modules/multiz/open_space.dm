@@ -75,6 +75,16 @@ var/list/sky_drop_map = list()
 		return TRUE
 	return ..()
 
+// An opening in the ground (a hole, open sky, a dug pit, the top of a ladder)
+// takes only what is on its own storey: someone on a loft over it, or in a
+// crawlspace under it, has boards between them and the drop. Free while the
+// world has no loft pieces.
+/// Returns TRUE when A is on a storey other than storey, so an opening there does not take it.
+/proc/storey_spared_opening(atom/movable/A, storey = 0)
+	if (!length(loft_pieces) || !A)
+		return FALSE
+	return storey_of(A) != storey
+
 /turf/sky/Entered(var/atom/movable/mover)
 #ifdef CIV13_ZONE_PERSISTENCE
 	if(persistence_area_registry_blocked()) return
@@ -82,6 +92,8 @@ var/list/sky_drop_map = list()
 #endif
 	if (isobserver(mover))
 		return
+	if (storey_spared_opening(mover))
+		return ..(mover)
 	if (trapdoor_shut_at(src))
 		return ..(mover)
 	if (locate_dense_type(contents, /obj/structure))
@@ -223,7 +235,7 @@ var/list/sky_drop_map = list()
 	. = ..()
 	if (!A || !A.loc)
 		return
-	if (isobserver(A))
+	if (isobserver(A) || storey_spared_opening(A))
 		return
 	for (var/obj/covers/C in src)
 		if (istype(C, /obj/covers))

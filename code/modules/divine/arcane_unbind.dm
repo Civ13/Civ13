@@ -29,7 +29,7 @@
 /mob/living/human/proc/arcane_fires_beside()
 	. = list()
 	for (var/obj/structure/oven/F in orange(1, src))
-		if (arcane_unbind_fire(F))
+		if (arcane_unbind_fire(F) && !storey_out_of_reach(src, F))
 			. += F
 
 // Wards over the fire that belong to a god other than this magic user's.

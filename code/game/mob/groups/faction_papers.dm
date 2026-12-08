@@ -377,7 +377,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 		if ("Set the border doors beside me")
 			var/list/doors = list()
 			for (var/obj/structure/simple_door/key_door/faction_door/D in range(1, src))
-				if (D.faction == faction)
+				if (D.faction == faction && !storey_out_of_reach(src, D))
 					doors += D
 			if (!doors.len)
 				to_chat(src, SPAN_WARNING("Stand beside one of [faction]'s doors."))
@@ -388,7 +388,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 				return
 			var/set_count = 0
 			for (var/obj/structure/simple_door/key_door/faction_door/D in doors)
-				if (!QDELETED(D) && D.faction == faction && get_dist(src, D) <= 1)
+				if (!QDELETED(D) && D.faction == faction && within_reach(src, D))
 					D.admits = modes[pick]
 					set_count++
 			to_chat(src, SPAN_NOTICE("[set_count] door\s now open for [papers_admit_label(modes[pick])]."))

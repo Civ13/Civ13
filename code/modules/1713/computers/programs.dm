@@ -1588,7 +1588,7 @@
 			if (user.civilization != "Sheriff Office" && user.civilization != "Paramedics" && user.civilization != "Government")
 				var/done = FALSE
 				var/found = FALSE
-				for (var/mob/living/human/S in range(2,user))
+				for (var/mob/living/human/S in warrant_suspects_near(user))
 					if (S.civilization != user.civilization && S.handcuffed && S != user)
 						found = TRUE
 						for(var/obj/item/weapon/paper/police/warrant/SW in map.pending_warrants)
@@ -1617,7 +1617,7 @@
 			else
 				var/done = FALSE
 				var/found = FALSE
-				for (var/mob/living/human/S in range(2,user))
+				for (var/mob/living/human/S in warrant_suspects_near(user))
 					found = TRUE
 					for(var/obj/item/weapon/paper/police/warrant/SW in map.pending_warrants)
 						if (SW.tgt_mob == S)
@@ -2392,3 +2392,11 @@
 				tst = "(Dead)"
 			mainbody += "<b>[H.name]</b> at <b>[H.get_coded_loc()]</b> ([H.x],[H.y]) <b><i>[tst]</i></b><br>"
 	..()
+
+// People close enough to hand in at the terminal: within 2 tiles and on the user's storey (loft_storeys.dm).
+/// Returns the humans within 2 tiles of user on the same storey.
+/proc/warrant_suspects_near(mob/user)
+	. = list()
+	for (var/mob/living/human/S in range(2, user))
+		if (!storey_out_of_reach(S, user))
+			. += S

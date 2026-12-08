@@ -76,7 +76,7 @@
 /mob/living/human/proc/taboo_cut_thread()
 	var/list/whom = list("Myself" = src)
 	for (var/mob/living/human/M in range(1, src))
-		if (M != src)
+		if (M != src && !storey_out_of_reach(src, M))
 			whom["[M.name]"] = M
 	var/pick = whom.len == 1 ? "Myself" : player_input(src, "Whose thread do you cut?", "Cut a thread", null, "anything", whom, TRUE)
 	var/mob/living/human/T = whom[pick]
@@ -184,7 +184,7 @@
 /mob/living/human/proc/taboo_siphon_targets()
 	. = list()
 	for (var/obj/O in orange(1, src))
-		if (O.magic_repo_finished() && !O.magic_repo_dormant() && !(islist(magic_registered_repos) && (O.magic_repo_id in magic_registered_repos)) && !O.magic_repo_is_keeper(src))
+		if (O.magic_repo_finished() && !O.magic_repo_dormant() && !storey_out_of_reach(src, O) && !(islist(magic_registered_repos) && (O.magic_repo_id in magic_registered_repos)) && !O.magic_repo_is_keeper(src))
 			. += O
 
 /mob/living/human/proc/taboo_siphon()

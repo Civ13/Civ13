@@ -167,7 +167,7 @@
 
 // Any intent but harm on the head or face grooms; harm still cuts.
 /obj/item/weapon/material/kitchen/utensil/knife/razorblade/attack(mob/living/human/M as mob, mob/living/user as mob)
-	if (user.a_intent != I_HARM && (user.targeted_organ in list("head", "eyes", "mouth")) && ishuman(M) && ishuman(user) && ((M in range(user,1)) || M == user))
+	if (user.a_intent != I_HARM && (user.targeted_organ in list("head", "eyes", "mouth")) && ishuman(M) && ishuman(user) && (within_reach(user, M) || M == user))
 		groom(M, user)
 		return TRUE
 	return ..()
@@ -225,7 +225,7 @@
 /obj/item/weapon/material/kitchen/utensil/knife/razorblade/proc/grooming_valid(mob/living/human/M, mob/living/human/user)
 	if (QDELETED(src) || QDELETED(M) || QDELETED(user) || user.get_active_hand() != src || user.incapacitated() || user.a_intent == I_HARM)
 		return FALSE
-	if (!M.species || !M.body_build || (M != user && !(M in range(user, 1))))
+	if (!M.species || !M.body_build || (M != user && !within_reach(user, M)))
 		return FALSE
 	var/obj/item/organ/external/head/H = M.get_organ("head")
 	return H && !H.is_stump()

@@ -4,7 +4,7 @@
 		return FALSE
 	var/turf/U = get_turf(user)
 	var/turf/T = get_turf(target)
-	return U && T && U.z == T.z && get_dist(U, T) <= 1
+	return U && T && U.z == T.z && get_dist(U, T) <= 1 && !storey_out_of_reach(user, target)
 
 /mob/proc/flax_processing_wait(delay, atom/target)
 	return do_after(src, delay, target)

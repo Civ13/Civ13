@@ -146,7 +146,7 @@
 	set category = null
 	set src in range(1)
 
-	if (!istype(usr, /mob/living/human))
+	if (!istype(usr, /mob/living/human) || loft_reach_refused(usr, src))
 		return
 
 	if (owner != "Global" && company_may_operate(usr,owner))

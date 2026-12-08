@@ -89,7 +89,7 @@ var/global/list/arcane_rites = null
 	switch (R["kind"])
 		if ("animal")
 			for (var/mob/living/simple_animal/A in range(1, T))
-				if (A.stat == DEAD && !A.arcane_sacrificed && arcane_word_in(what, A.name) && A.timeofdeath && world.time - A.timeofdeath <= ARCANE_SACRIFICE_FRESH && world.time >= A.timeofdeath)
+				if (A.stat == DEAD && !storey_out_of_reach(altar, A) && !A.arcane_sacrificed && arcane_word_in(what, A.name) && A.timeofdeath && world.time - A.timeofdeath <= ARCANE_SACRIFICE_FRESH && world.time >= A.timeofdeath)
 					var/value = 100
 					if (istype(A, /mob/living/simple_animal/hostile))
 						value = 200

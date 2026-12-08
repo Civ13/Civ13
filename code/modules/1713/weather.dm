@@ -451,7 +451,7 @@
 	// A roofed room holds warmth by how well its walls, doors and windows
 	// insulate it (building_insulation.dm); a bare roof only breaks the wind.
 	var/datum/building_room/room = null
-	if (mob_area.location == AREA_INSIDE)
+	if (mob_area.location == AREA_INSIDE || storey_covered(A))
 		room = building_room_at(get_turf(A))
 		var/shelter = room ? room.moderation() : 5
 		if (loc_temp > 22)

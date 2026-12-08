@@ -558,7 +558,7 @@
 /// Returns the time one turn of the heap takes, halved when a draught animal is nearby.
 /obj/structure/patio_heap/proc/turn_time()
 	for (var/mob/living/simple_animal/A in range(1, src))
-		if (A.stat != DEAD && (findtext("[A.type]", "horse") || findtext("[A.type]", "cow") || findtext("[A.type]", "ox") || findtext("[A.type]", "mule")))
+		if (A.stat != DEAD && !storey_out_of_reach(src, A) && (findtext("[A.type]", "horse") || findtext("[A.type]", "cow") || findtext("[A.type]", "ox") || findtext("[A.type]", "mule")))
 			return PATIO_TURN_TIME / 2
 	return PATIO_TURN_TIME
 

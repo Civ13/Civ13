@@ -29,7 +29,7 @@
 /mob/living/human/proc/martial_partner_ok(mob/living/human/other)
 	if (!istype(other) || other == src || other.stat != CONSCIOUS || !martial_school || other.martial_school != martial_school)
 		return FALSE
-	if (other.z != z || get_dist(src, other) > MARTIAL_COMPANY_RANGE)
+	if (other.z != z || !within_reach(src, other, MARTIAL_COMPANY_RANGE))
 		return FALSE
 	return martial_company_present(other)
 

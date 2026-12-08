@@ -78,7 +78,7 @@
 	if (!held)
 		return FALSE
 	for (var/obj/O in range(1, L))
-		if (O.arcane_altar_deity && O.arcane_altar_live()) // arcane_altars.dm
+		if (O.arcane_altar_deity && O.arcane_altar_live() && !storey_out_of_reach(L, O)) // arcane_altars.dm
 			return taboo_record_act(K, "ritual_sacrifice", L, "altar:[O.arcane_altar_spot]")
 	return FALSE
 

@@ -269,7 +269,7 @@ var/global/list/magic_balance_cache = null
 	if (!T || !O)
 		return
 	for (var/mob/living/human/H in range(magic_balance_num("rite_range", 3), T))
-		if (H.stat != CONSCIOUS || !H.client || !H.magic_is_magic_user())
+		if (H.stat != CONSCIOUS || !H.client || !H.magic_is_magic_user() || storey_out_of_reach(src, H))
 			continue
 		if (divine_book_key(H.divine_patron) != divine_book_key(divine_patron))
 			continue
@@ -405,7 +405,7 @@ var/global/list/magic_balance_cache = null
 	var/list/candidates = list()
 	var/list/near = GetAllContents(4) | orange(1, src)
 	for (var/obj/O in near)
-		if (!O.magic_repo_finished())
+		if (!O.magic_repo_finished() || storey_out_of_reach(src, O))
 			continue
 		if (spell == "repository_consecrate" ? O.magic_repo_captured : O.magic_repo_is_keeper(src))
 			candidates["[O.name] ([O.magic_repo_id])"] = O.magic_repo_id
@@ -685,7 +685,7 @@ var/global/list/magic_balance_cache = null
 	var/list/options = list()
 	var/list/present = list()
 	for (var/mob/living/human/H in range(magic_balance_num("rite_range", 3), get_turf(src)))
-		if (H != src && H.client && islist(O.magic_repo_registrants) && (H.magic_key() in O.magic_repo_registrants))
+		if (H != src && H.client && !storey_out_of_reach(src, H) && islist(O.magic_repo_registrants) && (H.magic_key() in O.magic_repo_registrants))
 			present[H.name] = H
 	if (maker && present.len)
 		options += "Name a keeper"
@@ -711,7 +711,7 @@ var/global/list/magic_balance_cache = null
 		to_chat(src, SPAN_NOTICE("You set it down in your heart. It is no longer yours to keep."))
 		return
 	var/mob/living/human/H = present[player_input(src, "Who?", "Keepers", null, "anything", present, TRUE)]
-	if (!H || QDELETED(H) || get_dist(H, src) > magic_balance_num("rite_range", 3))
+	if (!H || QDELETED(H) || !within_reach(H, src, magic_balance_num("rite_range", 3)))
 		return
 	var/key = H.magic_key()
 	switch (pick)

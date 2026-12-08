@@ -186,6 +186,8 @@ var/global/list/factory_powered_drives = list()
 	set name = "Set Gate Filter"
 	set category = null
 	set src in oview(1)
+	if (loft_reach_refused(usr, src))
+		return
 	var/mob/living/L = usr
 	if (!istype(L) || L.incapacitated())
 		return
@@ -200,6 +202,8 @@ var/global/list/factory_powered_drives = list()
 	set name = "Clear Gate Filter"
 	set category = null
 	set src in oview(1)
+	if (loft_reach_refused(usr, src))
+		return
 	filter_type = null
 	to_chat(usr, SPAN_NOTICE("You clear \the [src]'s filter."))
 

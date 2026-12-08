@@ -216,13 +216,13 @@
 	var/mob/living/human/seat = civ_data[4]
 	var/list/closemobs = list("Cancel")
 	for (var/mob/living/human/M in range(4, loc))
-		if (M != src && M.civilization == faction && M.stat != DEAD && !faction_house_shares(M, src))
+		if (M != src && M.civilization == faction && M.stat != DEAD && !faction_house_shares(M, src) && !storey_out_of_reach(src, M))
 			closemobs += M
 	var/mob/living/human/choice = WWinput(src, "Who to nominate as the new Leader?", "Faction Leadership", "Cancel", closemobs)
 	// The prompt yields: membership, leadership and location can all change.
 	if (!istype(choice) || !(choice in closemobs) || map != faction_map)
 		return
-	if (!(choice in range(4, loc)) || !faction_map.change_faction_leader(faction, seat, choice))
+	if (!(choice in range(4, loc)) || storey_out_of_reach(src, choice) || !faction_map.change_faction_leader(faction, seat, choice))
 		to_chat(src, SPAN_WARNING("Leadership could not be transferred. Check that you are still the leader and the chosen member is nearby."))
 		return
 	visible_message("<big>[choice] is the new leader of [faction]!</big>")

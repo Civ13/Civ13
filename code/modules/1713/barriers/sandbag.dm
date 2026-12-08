@@ -18,7 +18,7 @@
 	health = 100
 
 /obj/structure/window/barrier/attack_hand(var/mob/user as mob)
-	if (locate(src) in range(user, 1)) // TODO: Somehow make the user face what they are dismantling.
+	if (within_reach(user, src)) // TODO: Somehow make the user face what they are dismantling.
 		if (dismantlable && user.a_intent == I_HARM)
 			user.visible_message(SPAN_WARNING("[user] starts dismantling the [src]."), SPAN_WARNING("You start dismantling the [src]."))
 			if (do_after(user, 200, src))

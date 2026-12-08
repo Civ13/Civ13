@@ -138,7 +138,7 @@
 
 /// Returns TRUE when H is able and close enough to operate the telex.
 /obj/structure/telex/proc/telex_operator_ready(mob/living/human/H)
-	return istype(H) && !QDELETED(src) && H.client && !H.incapacitated() && H.can_use_hands() && isturf(H.loc) && H.z == z && get_dist(H, src) <= 1
+	return istype(H) && !QDELETED(src) && H.client && !H.incapacitated() && H.can_use_hands() && isturf(H.loc) && H.z == z && within_reach(H, src)
 
 /obj/structure/telex/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/weapon/paper))

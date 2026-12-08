@@ -164,7 +164,7 @@
 /proc/sea_haul_money(atom/at)
 	. = list()
 	for (var/obj/structure/closet/crate/C in range(1, at))
-		if (C.opened)
+		if (C.opened && !storey_out_of_reach(C, at))
 			for (var/obj/item/stack/money/M in get_turf(C))
 				. |= M
 

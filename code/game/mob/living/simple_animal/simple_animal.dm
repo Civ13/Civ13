@@ -836,6 +836,8 @@
 
 	set src in view(1)
 
+	if (loft_reach_refused(usr, src))
+		return
 	if (following_mob == null)
 		to_chat(usr, "This animal is not leashed.")
 		return

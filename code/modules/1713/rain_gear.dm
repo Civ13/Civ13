@@ -435,7 +435,7 @@
 	// Roofed tiles answer WEATHER_NONE.
 	if (weather_at(T) != WEATHER_WET)
 		return 0
-	if (under_canopy(T))
+	if (under_canopy(T) || storey_covered(src))
 		return 0
 	switch (weather_look_at(T))
 		if ("rain1")

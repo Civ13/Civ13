@@ -87,6 +87,8 @@
 	set src in range(1)
 	set name = "Put Out Firebox"
 	set category = null
+	if (loft_reach_refused(usr, src))
+		return
 	if (!burning || !ishuman(usr) || usr.stat)
 		return
 	burning = FALSE

@@ -37,7 +37,7 @@
 
 /obj/structure/hull_tiller/mfd_usable(mob/user)
 	var/mob/living/human/H = user
-	return istype(H) && craft && H.z == z && get_dist(H, src) <= 1
+	return istype(H) && craft && H.z == z && within_reach(H, src)
 
 /obj/structure/hull_tiller/mfd_title(mob/user)
 	return craft ? "[craft.name]" : "[name]"
@@ -336,7 +336,7 @@
 
 /obj/structure/hull_dive_station/mfd_usable(mob/user)
 	var/mob/living/human/H = user
-	return istype(H) && ledger() && H.z == z && get_dist(H, src) <= 1
+	return istype(H) && ledger() && H.z == z && within_reach(H, src)
 
 /obj/structure/hull_dive_station/mfd_title(mob/user)
 	var/datum/hull_ledger/L = ledger()

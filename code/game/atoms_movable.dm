@@ -343,6 +343,7 @@
 		var/turf/here = get_turf(src)
 		for (var/atom/movable/A in here)
 			if (A == src) continue
+			if (storey_out_of_reach(src, A)) continue // loft_storeys.dm: flies past what is on another storey
 			if (istype(A,/mob/living))
 				if (A:lying) continue
 				if (A.loc != here && !throw_reaches_body(A, here)) continue
@@ -438,6 +439,7 @@
 	throw_flight_token = null
 	thrown_list -= src
 	var/turf/new_loc = get_turf(src)
+	throw_land_storey(new_loc)
 	// Clear the completed target before impact/Entered can start a newer throw.
 	original_target = null
 	if (isobj(src)) throw_impact(new_loc,speed)

@@ -198,7 +198,7 @@ var/global/list/controlled_reactions_by_id = null
 		selected = options[choice]
 	var/turf/user_turf = get_turf(user)
 	var/turf/bench_turf = get_turf(src)
-	if(!selected || !user || user.stat || user.restrained() || !user_turf || !bench_turf || user_turf.z != bench_turf.z || get_dist(user_turf, bench_turf) > 1)
+	if(!selected || !user || user.stat || user.restrained() || !user_turf || !bench_turf || user_turf.z != bench_turf.z || !within_reach(user, src))
 		return
 	// The picker is nonmodal: recheck the original beaker and world after yielding.
 	if(QDELETED(src) || !opened_beaker || QDELETED(opened_beaker) || collector != opened_beaker || collector.loc != src || persistence_admission_changed(admission))

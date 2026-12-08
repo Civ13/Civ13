@@ -22,8 +22,9 @@
 	if (!(locate(/obj/structure/optable) in T) && !(locate(/obj/structure/bed) in T) && !(locate(/obj/structure/table) in T))
 		return 1
 	for (var/turf/near in range(1, T))
-		if (locate(/obj/effect/decal/cleanable/blood) in near)
-			return 1
+		for (var/obj/effect/decal/cleanable/blood/B in near)
+			if (!length(loft_pieces) || decal_storey(B) == storey_of(patient))
+				return 1
 	if (!medicine_can_supply(user, "germ_theory"))
 		return 1
 	return CLEAN_SURGERY_GERMS

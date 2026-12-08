@@ -505,6 +505,8 @@
 	set category = null
 	set name = "Retrieve"
 	set src in range(1)
+	if (loft_reach_refused(usr, src))
+		return
 	if (usr.l_hand && usr.r_hand)
 		to_chat(usr, (SPAN_WARNING("You need to have a hand free to do this.")))
 		return
@@ -530,7 +532,7 @@
 			return
 		// load first and only slot
 		if (do_after(M, 45, src, can_move = TRUE))
-			if (M && (locate(M) in range(1,src)))
+			if (M && in_range(src, M))
 				M.remove_from_mob(I)
 				I.loc = src
 				loaded += I

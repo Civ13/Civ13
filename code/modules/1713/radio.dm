@@ -142,7 +142,7 @@ var/global/FREQM = rand(101,120)
 /// Starts or checks a user m using radio R, making sure only one player uses it at a time.
 /proc/radio_interact(obj/R, mob/m)
 	if (R:user)
-		if (get_dist(R, R:user) > 1)
+		if (!in_range(R, R:user))
 			R:user = null
 	restart:
 	var/mob/current = R:user
@@ -175,7 +175,7 @@ var/global/FREQM = rand(101,120)
 // Prompts can suspend while either participant moves or becomes unusable.
 /// Returns TRUE when user is close enough, upright and has hands free to tune radio R.
 /proc/radio_tuning_available(obj/R, mob/user)
-	return !QDELETED(R) && !QDELETED(user) && !user.lying && (locate(user) in range(1,R)) && user.can_use_hands()
+	return !QDELETED(R) && !QDELETED(user) && !user.lying && in_range(R, user) && user.can_use_hands()
 
 /// Handles the radio panel buttons pressed by user on radio R.
 /proc/radio_topic(obj/R, mob/user, list/href_list)
@@ -184,7 +184,7 @@ var/global/FREQM = rand(101,120)
 
 	user.face_atom(R)
 
-	if (!locate(user) in range(1,R))
+	if (!in_range(R, user))
 		to_chat(user, "<span class = 'danger'>Get close to the [R] to use it.</span>")
 		return FALSE
 

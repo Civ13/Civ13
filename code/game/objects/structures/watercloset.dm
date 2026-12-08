@@ -1012,7 +1012,7 @@
 // A clean flag says nothing about other contamination, including radiation.
 /// Returns TRUE when user is close enough to notice the dirty well's smell.
 /obj/structure/sink/well/proc/has_observable_fecal_odor(mob/user)
-	return dirty && isliving(user) && isturf(loc) && isturf(user.loc) && user.z == z && get_dist(src, user) <= 1
+	return dirty && isliving(user) && isturf(loc) && isturf(user.loc) && user.z == z && within_reach(src, user)
 
 /obj/structure/sink/well/examine(mob/user, distance = -1)
 	. = ..()

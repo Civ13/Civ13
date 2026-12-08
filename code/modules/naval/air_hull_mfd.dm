@@ -26,7 +26,7 @@
 
 /obj/structure/airship_helm/mfd_usable(mob/user)
 	var/mob/living/human/H = user
-	return istype(H) && craft && H.z == z && get_dist(H, src) <= 1
+	return istype(H) && craft && H.z == z && in_range(src, H)
 
 /obj/structure/airship_helm/mfd_title(mob/user)
 	return craft ? "[craft.name]" : "[name]"

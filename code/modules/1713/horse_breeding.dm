@@ -264,7 +264,7 @@
 
 /mob/living/simple_animal/horse/examine(mob/user, distance = -1, infix = "", suffix = "")
 	. = ..()
-	if (get_dist(src, user) > 3)
+	if (!within_reach(src, user, 3))
 		return
 	to_chat(user, "It is \a [foal ? "foal" : (female ? "mare" : "stallion")][shod ? ", shod" : ""].")
 	if (!foal && !wild)

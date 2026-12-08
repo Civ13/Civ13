@@ -126,6 +126,8 @@
 	set name = "Set Bottler Reagent"
 	set category = null
 	set src in oview(1)
+	if (loft_reach_refused(usr, src))
+		return
 	var/mob/living/L = usr
 	if (!istype(L) || L.incapacitated())
 		return

@@ -314,7 +314,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
 			continue
 		if (O in GetAllContents(4))
 			return O
-		if (get_turf(O) && get_dist(get_turf(O), get_turf(src)) <= 1)
+		if (get_turf(O) && within_reach(O, src))
 			return O
 	return null
 

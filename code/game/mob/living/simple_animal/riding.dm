@@ -45,6 +45,9 @@
 /mob/living/simple_animal/proc/take_rider(mob/living/human/H)
 	if (!can_ride || stat == DEAD || !istype(H) || !isnull(rider))
 		return FALSE
+	// Animals stay on the ground storey: no mounting from a loft or crawlspace (storey_npcs.dm).
+	if (storey_out_of_reach(src, H))
+		return FALSE
 	H.plane = GAME_PLANE
 	npc_subtile_pending_intent = null
 	ride = TRUE

@@ -140,7 +140,7 @@ var/global/list/mouse_bait_poisons = list("arsenic", "cyanide", "solanine", "rat
 		return 0
 	. = 0
 	for (var/mob/living/human/H in range(MOUSE_FLEA_RANGE, src))
-		if (H.sleeping || H.lying)
+		if ((H.sleeping || H.lying) && !storey_out_of_reach(src, H))
 			if (mouse_flea_infect(H, MOUSE_FLEA_SLEEP_CHANCE))
 				.++
 

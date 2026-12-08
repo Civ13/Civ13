@@ -31,7 +31,7 @@
 	if (!user || !get_turf(user))
 		return
 	for (var/obj/structure/trains/car in train_consist_list(train_head()))
-		if (car.z == user.z)
+		if (car.z == user.z && !storey_out_of_reach(user, car))
 			. = min(., get_dist(user, car))
 
 /obj/structure/trains/verb/inspect_train()

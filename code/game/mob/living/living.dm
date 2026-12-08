@@ -95,6 +95,8 @@ default behaviour is:
 			var/mob/living/tmob = AM
 
 			for (var/mob/living/M in range(tmob, TRUE))
+				if (storey_out_of_reach(M, tmob))
+					continue
 				if (tmob.pinned.len ||  ((M.pulling == tmob && ( tmob.restrained() && !( M.restrained() ) && M.stat == FALSE)) || locate(/obj/item/weapon/grab, tmob.grabbed_by.len)) )
 					if ( !(world.time % 5) )
 						to_chat(src, "<span class='warning'>[tmob] is restrained, you cannot push past.</span>")
@@ -263,7 +265,7 @@ default behaviour is:
 	if (tmob.pinned.len || locate(/obj/item/weapon/grab, tmob.grabbed_by))
 		return FALSE
 	for (var/mob/living/M in range(tmob, TRUE))
-		if (M.pulling == tmob && tmob.restrained() && !M.restrained() && M.stat == FALSE)
+		if (M.pulling == tmob && tmob.restrained() && !storey_out_of_reach(M, tmob) && !M.restrained() && M.stat == FALSE)
 			return FALSE
 	return can_swap_consent(tmob)
 
@@ -708,7 +710,7 @@ default behaviour is:
 	var/t7 = TRUE
 	if (restrained())
 		for (var/mob/living/M in range(src, TRUE))
-			if ((M.pulling == src && M.stat == FALSE && !( M.restrained() )))
+			if ((M.pulling == src && M.stat == FALSE && !( M.restrained() ) && !storey_out_of_reach(M, src)))
 				t7 = null
 	// Smooth steps move 2px at a time. Moving west or south, loc changes on the
 	// first pulse while the body still covers the old tile, so the pulled object

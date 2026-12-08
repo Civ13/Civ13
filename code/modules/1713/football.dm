@@ -11,11 +11,15 @@
 			break
 	if (!NEAR)
 		for (var/mob/living/human/PNEAR in range(2,src))
+			if (storey_out_of_reach(src, PNEAR))
+				continue
 			if (!NEAR && PNEAR != src && PNEAR.civilization == src.civilization)
 				NEAR = PNEAR
 				break
 		if (!NEAR)
 			for (var/mob/living/human/PNEAR in range(3,src))
+				if (storey_out_of_reach(src, PNEAR))
+					continue
 				if (!NEAR && PNEAR != src && PNEAR.civilization == src.civilization)
 					NEAR = PNEAR
 					break
@@ -105,7 +109,7 @@
 		else
 			return
 	if (istype(shoes, /obj/item/clothing/shoes/football))
-		if (!football && ishuman(A) && get_dist(src,A) <= 1) //if we dont have the ball, try to apply pressure and take the ball without tackling
+		if (!football && ishuman(A) && within_reach(src, A)) //if we dont have the ball, try to apply pressure and take the ball without tackling
 			if (A.civilization != src.civilization && src.stats["stamina"][1] >= 7) //no pressure on same team
 				src.setClickCooldown(10)
 				src.stats["stamina"][1] = max(src.stats["stamina"][1] - 7, 0)
@@ -134,7 +138,7 @@
 		var/area/A = get_area(src.loc)
 		if (istype(A, /area/caribbean/football/blue/goalkeeper) || istype(A, /area/caribbean/football/red/goalkeeper))
 			for(var/obj/item/football/FB in range(1,src))
-				if ((!FB.owner || FB.owner == src || src.football == FB) && isturf(FB.loc))
+				if (!storey_out_of_reach(src, FB) && (!FB.owner || FB.owner == src || src.football == FB) && isturf(FB.loc))
 					if (!src.put_in_active_hand(FB) || FB.loc != src)
 						return // lying down or a full hand: no catch (#6292)
 					FB.pickup(src)

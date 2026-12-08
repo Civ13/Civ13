@@ -323,7 +323,7 @@ var/global/list/horse_gin_animals = list(
 
 /obj/structure/workshop_machine/mover/horse_gin/idle_reason()
 	for (var/mob/living/simple_animal/A in range(1, src))
-		if (A.stat == DEAD)
+		if (A.stat == DEAD || storey_out_of_reach(src, A))
 			continue
 		for (var/kind in horse_gin_animals)
 			if (istype(A, kind))

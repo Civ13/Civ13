@@ -129,54 +129,72 @@
 /obj/structure/oil_spring/proc/oil_explode()
 	playsound(loc, 'sound/effects/Explosion2.ogg', 100, FALSE, 12)
 	for (var/mob/living/LS1 in locate(x,y,z))
+		if (!fire_reaches(LS1))
+			continue
 		LS1.adjustBurnLoss(35)
 		LS1.fire_stacks += rand(8,10)
 		LS1.IgniteMob()
 	new/obj/effect/fire(locate(x,y,z))
 
 	for (var/mob/living/LS2 in locate(x-1,y,z))
+		if (!fire_reaches(LS2))
+			continue
 		LS2.adjustBurnLoss(35)
 		LS2.fire_stacks += rand(5,7)
 		LS2.IgniteMob()
 	new/obj/effect/fire(locate(x-1,y,z))
 
 	for (var/mob/living/LS3 in locate(x+1,y,z))
+		if (!fire_reaches(LS3))
+			continue
 		LS3.adjustBurnLoss(35)
 		LS3.fire_stacks += rand(5,7)
 		LS3.IgniteMob()
 	new/obj/effect/fire(locate(x+1,y,z))
 
 	for (var/mob/living/LS21 in locate(x,y+1,z))
+		if (!fire_reaches(LS21))
+			continue
 		LS21.adjustBurnLoss(35)
 		LS21.fire_stacks += rand(8,10)
 		LS21.IgniteMob()
 	new/obj/effect/fire(locate(x,y+1,z))
 
 	for (var/mob/living/LS22 in locate(x-1,y+1,z))
+		if (!fire_reaches(LS22))
+			continue
 		LS22.adjustBurnLoss(35)
 		LS22.fire_stacks += rand(5,7)
 		LS22.IgniteMob()
 	new/obj/effect/fire(locate(x-1,y+1,z))
 
 	for (var/mob/living/LS23 in locate(x+1,y+1,z))
+		if (!fire_reaches(LS23))
+			continue
 		LS23.adjustBurnLoss(35)
 		LS23.fire_stacks += rand(5,7)
 		LS23.IgniteMob()
 	new/obj/effect/fire(locate(x+1,y+1,z))
 
 	for (var/mob/living/LS31 in locate(x,y-1,z))
+		if (!fire_reaches(LS31))
+			continue
 		LS31.adjustBurnLoss(35)
 		LS31.fire_stacks += rand(8,10)
 		LS31.IgniteMob()
 	new/obj/effect/fire(locate(x,y-1,z))
 
 	for (var/mob/living/LS32 in locate(x-1,y-1,z))
+		if (!fire_reaches(LS32))
+			continue
 		LS32.adjustBurnLoss(35)
 		LS32.fire_stacks += rand(5,7)
 		LS32.IgniteMob()
 	new/obj/effect/fire(locate(x-1,y-1,z))
 
 	for (var/mob/living/LS33 in locate(x+1,y-1,z))
+		if (!fire_reaches(LS33))
+			continue
 		LS33.adjustBurnLoss(35)
 		LS33.fire_stacks += rand(5,7)
 		LS33.IgniteMob()
@@ -292,6 +310,13 @@ var/global/list/nomads_fire_callbacks = list()
 	if(isDeleted(src) || !loc) return
 	var/datum/nomads_fire_callback/C = new(src)
 	C.invoke("burningproc_work", list())
+// A tile fire burns on the ground storey: the floorboards of a loft keep it
+// from the people and things up there, and from a crawlspace under the floor
+// (loft_storeys.dm). Free while the world has no loft pieces.
+/// Returns TRUE when a ground fire on A's tile reaches A.
+/proc/fire_reaches(atom/A)
+	return !length(loft_pieces) || storey_of(A) == 0
+
 // Fire spreads onto a tile unless a shut, rated fire door stands there.
 /proc/fire_spread_to(T)
 	var/turf/target = get_turf(T)
@@ -321,6 +346,8 @@ var/global/list/nomads_fire_callbacks = list()
 		return
 
 	for (var/mob/living/L in src.loc)
+		if (!fire_reaches(L))
+			continue
 		L.adjustBurnLoss(rand(20, 40))
 		if (prob(40))
 			L.fire_stacks += rand(1,2)

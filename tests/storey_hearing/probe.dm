@@ -1,0 +1,114 @@
+// Full-source probe: messages and sounds across storeys (storey_hearing.dm).
+// Visible messages from the room do not reach someone on the loft over the
+// spot (only at the open edge); speech through a floor is muffled; a whisper
+// stays on its storey; a sound from another storey is quieter; a sound at a
+// turf (footsteps) is not; nothing changes in a world with no lofts.
+/world
+	hub = ""
+	visibility = 0
+	maxx = 24
+	maxy = 24
+	maxz = 1
+	fps = 20
+	turf = /turf/floor/grass
+	area = /area
+
+/world/OpenPort(port)
+	if (port == "none")
+		return ..("none")
+	return FALSE
+
+/world/Topic()
+	return null
+
+/client/New()
+	del(src)
+
+/obj/map_metadata/storey_hearing_probe/New()
+	map = src
+
+/mob/living/human/storey_hearing_probe
+	var/list/got = list()
+
+/mob/living/human/storey_hearing_probe/human_subtile_authority(client/owner)
+	return TRUE
+
+/mob/living/human/storey_hearing_probe/show_message(msg, type, alt, alt_type)
+	got += "[msg]"
+
+var/list/storey_hearing_probe_log = list()
+var/storey_hearing_probe_failures = 0
+
+/proc/storey_hearing_probe_check(ok, label)
+	storey_hearing_probe_log += "[ok ? "ok" : "FAIL"] [label]"
+	if (!ok)
+		storey_hearing_probe_failures++
+
+/proc/storey_hearing_probe_human(x, y)
+	var/mob/living/human/storey_hearing_probe/H = new(locate(x, y, 1))
+	H.stat = CONSCIOUS
+	return H
+
+/proc/storey_hearing_probe_run()
+	config = new
+	config.webhook_can_fire = FALSE
+	makeDatumRefLists()
+	GLOB.all_observable_events = list()
+	GLOB.moved_event = new
+	GLOB.dir_set_event = new
+	GLOB.destroyed_event = new
+	GLOB.stat_set_event = new
+	GLOB.name_set_event = new
+	movementMachine = new
+	map = new /obj/map_metadata/storey_hearing_probe
+
+	var/mob/living/human/storey_hearing_probe/A = storey_hearing_probe_human(3, 3)
+	var/mob/living/human/storey_hearing_probe/B = storey_hearing_probe_human(4, 3)
+	storey_hearing_probe_check(!storey_sight_hidden(A, B) && storey_sound_volume(A, B, 40) == 40 && storey_heard_words(A, B, "hello there") == "hello there", "no_lofts_no_change")
+
+	// A loft over (5,5)-(8,5); (9,5) is open floor at its edge.
+	for (var/x = 5 to 8)
+		new /obj/structure/loft(locate(x, 5, 1))
+	var/mob/living/human/storey_hearing_probe/up = storey_hearing_probe_human(8, 5)
+	up.loft_floor = loft_at(locate(8, 5, 1), 1)
+	up.invisibility = 30
+	up.see_invisible = 30
+	var/mob/living/human/storey_hearing_probe/under = storey_hearing_probe_human(6, 5)
+	var/mob/living/human/storey_hearing_probe/edge = storey_hearing_probe_human(9, 5)
+	var/mob/living/human/storey_hearing_probe/mate = storey_hearing_probe_human(7, 5)
+	mate.loft_floor = loft_at(locate(7, 5, 1), 1)
+	mate.invisibility = 30
+	mate.see_invisible = 30
+
+	under.visible_message("UNDERSEEN", null, "UNDERHEARD")
+	storey_hearing_probe_check(!("UNDERSEEN" in up.got), "loft_does_not_see_through_boards")
+	storey_hearing_probe_check(("UNDERSEEN" in edge.got), "room_sees_room")
+	edge.visible_message("EDGESEEN")
+	storey_hearing_probe_check(("EDGESEEN" in up.got), "loft_sees_open_edge")
+	var/obj/item/stack/rods/R = new(locate(6, 5, 1))
+	R.visible_message("ITEMSEEN")
+	storey_hearing_probe_check(!("ITEMSEEN" in up.got) && ("ITEMSEEN" in edge.got), "atom_message_hidden_under_boards")
+	mate.visible_message("MATESEEN")
+	storey_hearing_probe_check(("MATESEEN" in up.got) && !("MATESEEN" in under.got), "loft_message_stays_up")
+
+	storey_hearing_probe_check(storey_sound_volume(under, up, 40) == 20 && storey_sound_volume(mate, up, 40) == 40, "sound_through_floor_quieter")
+	storey_hearing_probe_check(storey_sound_volume(under, get_turf(up), 30) == 30, "footsteps_at_turf_full")
+	storey_hearing_probe_check(storey_heard_words(mate, up, "hello there") == "hello there", "same_storey_words_clear")
+	var/muffled = FALSE
+	for (var/i = 1 to 10)
+		if (storey_heard_words(under, up, "hello there, how are you today friend") != "hello there, how are you today friend")
+			muffled = TRUE
+	storey_hearing_probe_check(muffled, "speech_through_floor_muffled")
+	var/list/heard = storey_same_floor_only(list(up, mate, under, edge), up)
+	storey_hearing_probe_check((mate in heard) && !(under in heard) && !(edge in heard), "whisper_stays_on_storey")
+
+/world/New()
+	OpenPort("none")
+	var/error = null
+	try
+		storey_hearing_probe_run()
+	catch (var/exception/probe_error)
+		error = "[probe_error.name] [probe_error.file]:[probe_error.line]"
+	world.log << jointext(storey_hearing_probe_log, "\n")
+	text2file(json_encode(list("failures" = storey_hearing_probe_failures + (error ? 1 : 0), "runtime_error" = error, "log" = storey_hearing_probe_log)), "result.json")
+	del(world)

@@ -1,0 +1,104 @@
+// Native probe for blasts across storeys (storey_blast_severity, code/game/objects/explosion.dm).
+// Run: python3 tests/ecology_spawning/run_linux.py . tests/storey_explosions/probe.dm
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 10
+	maxy = 8
+	maxz = 2
+	turf = /turf/floor/dirt
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/sf_probe/New()
+	return
+/mob/living/human/sf_fixture
+	m_intent = "stealth"
+	var/mood_gain = 0
+/mob/living/human/sf_fixture/New()
+	return
+/mob/living/human/sf_fixture/adaptStat(stat, amount)
+	return
+/mob/living/human/sf_fixture/update_body(update_icons = 1, forced = FALSE)
+	return
+/mob/living/human/sf_fixture/update_icons()
+	return
+/mob/living/human/sf_fixture/regenerate_icons()
+	return
+/mob/living/human/sf_fixture/adjust_mood(amount, reason)
+	mood_gain += amount
+var/sf_failures = 0
+var/sf_runtime_error = FALSE
+/proc/sf_check(condition, label)
+	if (!condition)
+		sf_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	sf_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		map = new /obj/map_metadata/sf_probe
+		sf_checks()
+	catch(var/exception/e)
+		sf_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = sf_failures, "runtime_error" = sf_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/obj/structure/se_crate
+	name = "crate"
+
+/proc/se_blast(turf/T, atom/source, dev, heavy, light)
+	// What explosion() records before queueing (the callproc queue is not running here).
+	var/datum/explosiondata/D = new
+	D.storey = isturf(source) ? 0 : storey_of(source)
+	D.epicenter = T
+	D.devastation_range = dev
+	D.heavy_impact_range = heavy
+	D.light_impact_range = light
+	D.flash_range = 0
+	D.adminlog = FALSE
+	D.z_transfer = 0
+	D.sound = "explosion"
+	D.create_smoke = FALSE
+	var/process/explosion/P = new
+	P.explosion(D)
+
+/proc/sf_checks()
+	var/turf/T = locate(5, 4, 1)
+	var/obj/structure/loft/L = new(T)
+	L.loft_register()
+	sf_check(length(loft_pieces) && loft_at(T, 1) == L, "a wooden loft is laid")
+	var/obj/structure/se_crate/below = new(T)
+	var/obj/structure/se_crate/above = new(T)
+	above.storey_fitting = 1
+	sf_check(storey_blast_severity(T, 1, 1, below) == 2, "boards soften a loft blast by one step for the room below")
+	sf_check(storey_blast_severity(T, 3, 1, below) == 0, "a light loft blast does not reach the room below")
+	sf_check(storey_blast_severity(T, 1, 1, above) == 1, "a loft blast hits its own storey in full")
+	sf_check(storey_blast_severity(T, 1, 0, L) == 1, "the boards take a blast from below in full")
+	// A grenade on the loft: the room below keeps its crate under a light blast.
+	var/obj/item/I = new(T)
+	I.loft_item = TRUE
+	I.invisibility = 30
+	se_blast(T, I, 0, 0, 2)
+	sf_check(!QDELETED(below), "a light blast on the loft leaves the room below standing")
+	// Stone stops it outright.
+	L.wooden = FALSE
+	sf_check(storey_blast_severity(T, 1, 1, below) == 0, "a stone floor stops a blast from above")
+	var/obj/structure/se_crate/b2 = new(T)
+	var/obj/item/I2 = new(T)
+	I2.loft_item = TRUE
+	I2.invisibility = 30
+	se_blast(T, I2, 2, 0, 2)
+	sf_check(!QDELETED(b2), "a devastating blast on a stone loft leaves the room below standing")
+	var/obj/structure/se_crate/b3 = new(T)
+	se_blast(T, T, 2, 0, 2)
+	sf_check(QDELETED(b3), "a ground blast still destroys the room")

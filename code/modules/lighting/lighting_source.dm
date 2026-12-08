@@ -1,4 +1,8 @@
 // This is where the fun begins.
+
+// A light under the floorboards: how far it reaches, in tiles, and the share of its power that comes through the cracks.
+#define LIGHT_CRAWL_RANGE 2
+#define LIGHT_CRAWL_POWER 0.5
 // These are the main datums that emit light.
 
 /datum/light_source
@@ -30,6 +34,13 @@
 	var/destroyed		   // Whether we are destroyed and need to stop emitting light.
 	var/force_update
 
+	// The atom's own range and power; light_range and light_power above are what
+	// is applied, cut down under the floorboards (storey_light_cut).
+	var/tmp/raw_range
+	var/tmp/raw_power
+	// The storey the light was last applied from (storey_of the top atom).
+	var/tmp/light_storey = 0
+
 /datum/light_source/New(var/atom/owner, var/atom/top)
 	source_atom = owner // Set our new owner.
 	if (!source_atom.light_sources)
@@ -46,6 +57,8 @@
 	source_turf = top_atom
 	light_power = source_atom.light_power
 	light_range = source_atom.light_range
+	raw_power = light_power
+	raw_range = light_range
 	light_color = source_atom.light_color
 
 	parse_light_color()
@@ -147,13 +160,24 @@
 		source_turf = top_atom.loc
 		. = TRUE
 
-	if (source_atom.light_power != light_power)
-		light_power = source_atom.light_power
+	if (source_atom.light_power != raw_power)
+		raw_power = source_atom.light_power
 		. = TRUE
 
-	if (source_atom.light_range != light_range)
-		light_range = source_atom.light_range
+	if (source_atom.light_range != raw_range)
+		raw_range = source_atom.light_range
 		. = TRUE
+
+	// Storeys (loft_storeys.dm): nothing to look up while the world has no loft pieces.
+	var/storey = length(loft_pieces) ? storey_of(top_atom) : 0
+	if (storey != light_storey)
+		light_storey = storey
+		. = TRUE
+
+	light_range = raw_range
+	light_power = raw_power
+	if (light_storey < 0)
+		storey_light_cut()
 
 	if (light_range && light_power && !applied)
 		. = TRUE
@@ -162,6 +186,15 @@
 		light_color = source_atom.light_color
 		parse_light_color()
 		. = TRUE
+
+// Storeys share their tiles' lighting, so a light lights every storey of the
+// tiles it reaches. Under the floorboards it reaches the room above only
+// through the cracks: dimmed and short. A lamp on a loft lights the loft and,
+// through its open edges and boards, the room below, as before.
+/// Cuts the applied range and power of a light shining from under the floorboards.
+/datum/light_source/proc/storey_light_cut()
+	light_range = min(light_range, LIGHT_CRAWL_RANGE)
+	light_power = light_power * LIGHT_CRAWL_POWER
 
 // Decompile the hexadecimal colour into lumcounts of each perspective.
 /// Converts the light colour into red, green and blue fractions.
@@ -355,6 +388,8 @@
 		effect_str -= C
 
 #undef effect_update
+#undef LIGHT_CRAWL_RANGE
+#undef LIGHT_CRAWL_POWER
 #undef LUM_FALLOFF
 #undef REMOVE_CORNER
 #undef APPLY_CORNER

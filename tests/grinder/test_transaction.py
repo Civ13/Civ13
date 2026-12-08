@@ -79,7 +79,7 @@ class Projection:
         self.pending = []
         self.sequence = 0
         self.outputs = []
-        self.globals = dict(persistence_admission_identity=0,
+        self.globals = dict(loft_item_copy_to=lambda *args: None, persistence_admission_identity=0,
                             persistence_save_in_progress=False,
                             persistence_active_operation=None,
                             persistence_load_recovery_required=False,

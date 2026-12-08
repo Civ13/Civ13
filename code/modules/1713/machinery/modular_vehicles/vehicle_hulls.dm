@@ -52,10 +52,10 @@
 
 /obj/structure/vehicleparts/frame/examine(mob/user)
 	..()
-	if (hull_material && (user in range(1, src)))
+	if (hull_material && in_range(src, user))
 		to_chat(user, "<span class='notice'>Its hull is [hull_material].</span>")
 	var/panels = composite_examine_text()
-	if (panels && (user in range(1, src)))
+	if (panels && in_range(src, user))
 		to_chat(user, "<span class='notice'>[panels]</span>")
 
 // ---- Works vehicles in aluminium ----

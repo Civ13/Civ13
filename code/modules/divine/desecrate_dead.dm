@@ -26,7 +26,7 @@
 	P.desecrate_the_dead(src)
 
 /mob/living/human/proc/desecrate_the_dead(mob/living/human/D)
-	if (!istype(D) || D.stat != DEAD || D.body_desecrated || !isturf(D.loc) || get_dist(src, D) > 1)
+	if (!istype(D) || D.stat != DEAD || D.body_desecrated || !isturf(D.loc) || !within_reach(src, D))
 		return FALSE
 	if (WWinput(src, "Desecrate [D.real_name]'s body? It can never be revived or buried afterwards.", "Desecrate the body", "No", list("Yes", "No")) != "Yes")
 		return FALSE

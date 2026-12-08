@@ -178,7 +178,7 @@
 /obj/structure/feast_mat/proc/guests()
 	. = list()
 	for (var/mob/living/human/H in range(FEAST_RANGE, src))
-		if (H.stat == CONSCIOUS)
+		if (H.stat == CONSCIOUS && !storey_out_of_reach(src, H))
 			. += H
 
 /obj/structure/feast_mat/attack_hand(mob/user)

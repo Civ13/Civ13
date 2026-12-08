@@ -258,6 +258,8 @@
 	set category = null
 	set src in oview(1)
 
+	if (loft_reach_refused(usr, src))
+		return
 	if (!istype(usr, /mob/living))
 		return
 	if (usr == used_by_mob)
@@ -273,6 +275,8 @@
 	set category = null
 	set src in oview(1)
 
+	if (loft_reach_refused(usr, src))
+		return
 	if (!istype(usr, /mob/living))
 		return
 	if (usr == used_by_mob)

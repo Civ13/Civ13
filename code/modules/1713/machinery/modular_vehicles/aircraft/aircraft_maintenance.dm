@@ -599,7 +599,7 @@
 		if (B.blade_kind == kind && B.condition > condition)
 			return B
 	for (var/obj/item/aircraft_blades/B in range(VEHICLE_SPARE_BLADES_REACH, worker))
-		if (B.blade_kind == kind && B.condition > condition)
+		if (B.blade_kind == kind && B.condition > condition && !storey_out_of_reach(worker, B))
 			return B
 	return null
 

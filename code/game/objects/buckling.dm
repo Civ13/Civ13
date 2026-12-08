@@ -15,7 +15,7 @@
 
 /// Buckles M into this object if allowed. Returns TRUE when buckled.
 /obj/proc/buckle_mob(mob/living/M)
-	if (!can_buckle || !istype(M) || (M.loc != loc) || M.buckled || M.pinned.len || (buckle_require_restraints && !M.restrained()))
+	if (!can_buckle || !istype(M) || (M.loc != loc) || storey_out_of_reach(src, M) || M.buckled || M.pinned.len || (buckle_require_restraints && !M.restrained()))
 		return FALSE
 
 	M.settle_on_tile()

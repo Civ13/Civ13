@@ -351,7 +351,7 @@ var/global/list/orbit_pods = list()
 		return "Someone is already clamped to \the [src]'s hull."
 	if (!orbit_magboots_on(H))
 		return "You need magboots with the mag-pulse on to stand on \the [src]'s hull."
-	if (get_dist(H, src) > ORBIT_POD_RADIUS + 1 || H.z != z)
+	if (!within_reach(H, src, ORBIT_POD_RADIUS + 1) || H.z != z)
 		return "Get closer to \the [src] first."
 	if (H.buckled || H.restrained() || H.stat)
 		return "You can't do that now."

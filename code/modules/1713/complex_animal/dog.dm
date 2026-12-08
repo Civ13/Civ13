@@ -77,7 +77,7 @@
 	set desc = "Name this animal."
 
 	set src in view(1)
-	if (!istype(usr, /mob/living/human))
+	if (!istype(usr, /mob/living/human) || loft_reach_refused(usr, src))
 		return
 	var/mob_factions = "none"
 	if (istype(usr, /mob/living/human))
@@ -505,7 +505,7 @@
 /mob/living/simple_animal/complex_animal/dog/proc/shred(var/mob/living/human/H)
 	if (stat == CONSCIOUS && !resting && H.stat != DEAD && H.getBruteLoss() <= 500)
 		if (world.time >= next_shred)
-			if (H in range(1, src))
+			if (within_reach(src, H))
 				dir = get_dir(src, H)
 				visible_message("<span class='warning'>\The [src] shreds [H] with their teeth!</span>")
 				var/limb = rand(1, 3)

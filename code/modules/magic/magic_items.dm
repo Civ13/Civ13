@@ -570,7 +570,7 @@
 		return
 
 	for (var/mob/living/human/H in range(3, src))
-		if (H.stat)
+		if (H.stat || storey_out_of_reach(src, H))
 			continue
 		if (H.faction == "Moldywart")
 			continue
@@ -584,7 +584,7 @@
 		var/mob/living/human/H = affected_mobs[i]
 		if (!H)
 			affected_mobs.Cut(i, i + 1)
-		else if (H.stat || get_dist(H, src) > 3)
+		else if (H.stat || !within_reach(H, src, 3))
 			H.no_magic = FALSE
 			to_chat(H, SPAN_NOTICE("You step out of the null zone. Magic feels possible again."))
 			affected_mobs.Cut(i, i + 1)

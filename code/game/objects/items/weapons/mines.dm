@@ -165,7 +165,7 @@
 			to_chat(O, "<font color='red'>[AM] triggered the [src]!</font>")
 		triggered = TRUE
 		visible_message("<span class = 'red'><b>Click!</b></span>")
-		explosion(get_turf(src),1,2,6)
+		explosion(src,1,2,6)
 		spawn(9)
 			if (src)
 				qdel(src)
@@ -207,7 +207,7 @@
 			to_chat(O, "<font color='red'>[AM] triggered the [src]!</font>")
 	triggered = TRUE
 	visible_message("<span class = 'red'><b>Click!</b></span>")
-	explosion(get_turf(src),1,2,4)
+	explosion(src,1,2,4)
 	launch_mine_fragments(fragment_type, num_fragments, fragment_damage, damage_step, spread_range)
 
 /obj/item/mine/at
@@ -262,7 +262,7 @@
 			MV.broken = TRUE
 			MV.update_icon()
 		F.update_icon()
-	explosion(get_turf(src),0,0,1,3) // its light since damage is processed separately
+	explosion(src,0,0,1,3) // its light since damage is processed separately
 	spawn(3)
 		if (src)
 			qdel(src)
@@ -361,7 +361,7 @@
 			to_chat(O, "<font color='red'>[AM] triggered the [src]!</font>")
 		triggered = TRUE
 		visible_message("<span class = 'red'><b>Click!</b></span>")
-		explosion(get_turf(src),1,2,4)
+		explosion(src,1,2,4)
 		spawn(9)
 			if (src)
 				qdel(src)
@@ -396,7 +396,7 @@
 			to_chat(O, "<font color='red'>[AM] tripped over the [src]!</font>")
 	triggered = TRUE
 	visible_message("<span class = 'red'><b>SSSShh!</b></span>")
-	explosion(get_turf(src),1,2,3)
+	explosion(src,1,2,3)
 	launch_mine_fragments(fragment_type, num_fragments, fragment_damage, damage_step, spread_range)
 
 // One fragment ring per detonation. The mine is removed shortly after, once,

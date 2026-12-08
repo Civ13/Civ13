@@ -512,7 +512,7 @@
 	var/total = 0
 	tribute_items = list()
 	for (var/obj/item/I in range(1, leader))
-		if (tribute_ignore[I] == I.loc)
+		if (tribute_ignore[I] == I.loc || storey_out_of_reach(leader, I))
 			continue
 		var/worth = nomad_raid_worth(I)
 		if (worth)
@@ -622,7 +622,7 @@
 	var/atom/best
 	var/best_worth = 0
 	for (var/obj/item/I in range(NOMAD_RAID_LOOT_RANGE, target))
-		if (I in claimed)
+		if ((I in claimed) || storey_out_of_reach(M, I))
 			continue
 		if (I.w_class > M.carry_space())
 			continue
@@ -633,7 +633,7 @@
 	if (best)
 		return best
 	for (var/obj/structure/closet/C in range(NOMAD_RAID_LOOT_RANGE, target))
-		if (!C.opened && !C.locked && !C.welded && !(C in claimed))
+		if (!C.opened && !C.locked && !C.welded && !(C in claimed) && !storey_out_of_reach(M, C))
 			return C
 	return null
 

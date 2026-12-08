@@ -75,7 +75,7 @@
 
 /// Returns TRUE when M is conscious and next to the mat.
 /obj/structure/barter_mat/proc/present(mob/M)
-	return M && !QDELETED(M) && M.stat == CONSCIOUS && get_dist(M, src) <= 1
+	return M && !QDELETED(M) && M.stat == CONSCIOUS && within_reach(M, src)
 
 /// Returns the trader at the mat other than M, or null.
 /obj/structure/barter_mat/proc/other_trader(mob/M)

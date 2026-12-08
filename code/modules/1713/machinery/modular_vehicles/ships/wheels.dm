@@ -59,7 +59,7 @@
 
 	user.face_atom(src)
 
-	if (!locate(user) in range(1,src))
+	if (!within_reach(user, src))
 		to_chat(user, "<span class = 'danger'>Get behind the wheel to use it.</span>")
 		return FALSE
 

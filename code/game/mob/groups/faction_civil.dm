@@ -385,6 +385,8 @@
 		return
 	var/obj/structure/closet/box = null
 	for (var/obj/structure/closet/X in range(1, src))
+		if (storey_out_of_reach(src, X))
+			continue
 		var/list/plot = map.land_plot_at(get_turf(X))
 		if (!plot || !justice_binds_or_partner(court, get_turf(X))) // treaty partners honour judgments (faction_death.dm)
 			continue
@@ -406,7 +408,7 @@
 		if (!options.len)
 			break
 		var/pick = WWinput(src, "Take what toward the [row[5]] silver still owed?", "Distraint", "Done", options + "Done")
-		if (!(pick in options) || get_dist(src, box) > 1)
+		if (!(pick in options) || !within_reach(src, box))
 			break
 		var/obj/item/I = options[pick]
 		if (QDELETED(I) || I.loc != box)

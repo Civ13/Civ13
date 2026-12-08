@@ -82,7 +82,7 @@
 		aloft.Weaken(4)
 		to_chat(aloft, SPAN_DANGER("The bolt runs down the mast through you!"))
 	for (var/mob/living/L in range(1, M))
-		if (L == aloft || L.stat == DEAD)
+		if (L == aloft || L.stat == DEAD || storey_out_of_reach(M, L))
 			continue
 		L.apply_damage(SEA_MAST_SHOCK, BURN)
 		L.Weaken(2)

@@ -138,7 +138,7 @@
 	set category = null
 	set src in oview(1)
 	var/mob/living/human/H = usr
-	if (!istype(H) || H.stat || H.restrained() || !item_window)
+	if (!istype(H) || H.stat || H.restrained() || !item_window || loft_reach_refused(H, src))
 		return
 	if (!closet_window_access(H, src))
 		to_chat(H, SPAN_WARNING("Open \the [src] first."))
@@ -161,7 +161,7 @@
 	set category = null
 	set src in oview(1)
 	var/mob/living/human/H = usr
-	if (!istype(H) || H.stat || H.restrained() || !item_window)
+	if (!istype(H) || H.stat || H.restrained() || !item_window || loft_reach_refused(H, src))
 		return
 	if (!closet_window_access(H, src))
 		to_chat(H, SPAN_WARNING("Open \the [src] first."))

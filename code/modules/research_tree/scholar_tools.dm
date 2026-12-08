@@ -430,7 +430,7 @@
 
 /// Returns TRUE when this human can still tutor student in node_id.
 /mob/living/human/proc/still_tutoring(mob/living/human/student, node_id)
-	return student && !QDELETED(src) && stat == CONSCIOUS && !incapacitated() && get_dist(src, student) <= 1 && knows_recipe_node(node_id)
+	return student && !QDELETED(src) && stat == CONSCIOUS && !incapacitated() && within_reach(src, student) && knows_recipe_node(node_id)
 
 // ------------------------------------------------------------
 // Apprentices
@@ -520,7 +520,7 @@
 		return "They can't become your apprentice now."
 	var/turf/teacher_turf = get_turf(src)
 	var/turf/apprentice_turf = get_turf(apprentice)
-	if (!teacher_turf || !apprentice_turf || teacher_turf.z != apprentice_turf.z || !in_range(teacher_turf, apprentice_turf))
+	if (!teacher_turf || !apprentice_turf || teacher_turf.z != apprentice_turf.z || !in_range(src, apprentice))
 		return "Stand next to them first."
 	if (apprentice.is_apprentice_of(src))
 		return "[apprentice] is already your apprentice."
@@ -618,6 +618,8 @@
 /// Gives nearby apprentices of researcher a scholarship gain and returns the research multiplier for a master being nearby.
 /obj/structure/research_bench/proc/apprentice_research_gain(mob/living/human/researcher, node_id)
 	for (var/mob/living/human/A in range(SCHOLAR_APPRENTICE_REACH, src))
+		if (storey_out_of_reach(src, A))
+			continue
 		if (A != researcher && A.stat == CONSCIOUS && A.research_presence() && A.is_apprentice_of(researcher))
 			A.gain_scholarship(node_id, SCHOLAR_RESEARCH_GAIN / 2)
 	return researcher.master_nearby() ? SCHOLAR_APPRENTICE_GAIN_MULT : 1

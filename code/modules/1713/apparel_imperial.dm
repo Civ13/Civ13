@@ -473,7 +473,7 @@
 				var/mob/living/human/U = null
 				var/closemobs = list("Cancel")
 				for (var/mob/living/human/M in range(4,loc))
-					if (M.civilization != user.civilization)
+					if (M.civilization != user.civilization && !storey_out_of_reach(user, M))
 						closemobs += M
 				var/choice2 = WWinput(usr, "Who to give the visa to?", "Visa", "Cancel", closemobs)
 				if (choice2 == "Cancel" || !choice2)

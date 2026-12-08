@@ -3666,7 +3666,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 /// Returns an anchored gun bench within reach of H, or null.
 /obj/item/weapon/gun_component/proc/salvage_bench(mob/living/human/H)
 	for (var/obj/structure/repair/gun/B in range(1, H))
-		if (!QDELETED(B) && isturf(B.loc) && B.anchored)
+		if (!QDELETED(B) && isturf(B.loc) && B.anchored && !storey_out_of_reach(H, B))
 			return B
 	return null
 

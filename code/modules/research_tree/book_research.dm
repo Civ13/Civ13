@@ -221,7 +221,7 @@
 /mob/living/human/proc/can_research_node_at(obj/structure/research_bench/B, node_id, as_lead = FALSE)
 	if (stat != CONSCIOUS || incapacitated() || !research_presence())
 		return FALSE
-	if (!isturf(loc) || loc.z != B.z)
+	if (!isturf(loc) || loc.z != B.z || storey_out_of_reach(src, B))
 		return FALSE
 	var/distance = get_dist(src, B)
 	if (distance > (as_lead ? BOOK_RESEARCH_NEAR : BOOK_RESEARCH_REACH))

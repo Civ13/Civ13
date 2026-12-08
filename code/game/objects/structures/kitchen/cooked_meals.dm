@@ -19,7 +19,7 @@
 	if (!get_turf(src))
 		return FALSE
 	for (var/obj/structure/oven/O in range(1, src))
-		if (O.on)
+		if (O.on && !storey_out_of_reach(src, O))
 			return TRUE
 	return FALSE
 

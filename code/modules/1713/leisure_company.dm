@@ -39,7 +39,7 @@
 	if (!(locate(/obj/structure/table) in range(1, src)))
 		return FALSE
 	for (var/mob/living/human/H in range(LEISURE_DRINK_COMPANY, src))
-		if (H != src && H.stat == CONSCIOUS && H.client)
+		if (H != src && H.stat == CONSCIOUS && H.client && !storey_out_of_reach(src, H))
 			return mood_leisure("a drink in company", LEISURE_DRINK, LEISURE_DRINK_GAP)
 	return FALSE
 

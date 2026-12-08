@@ -21,7 +21,7 @@
 //     on her deck tiles, so they sail, turn and swing with her like anything
 //     else aboard (craft/built_body.dm). Nothing here moves them.
 //   - Saving: the planking and companionway save like any structure, and an
-//     item put down below keeps loft_item. People wake on deck, as on a loft.
+//     item put down below keeps loft_item. People wake below deck, as on a loft (loft_wake_on).
 //     A sea crossing (ship_crossing.dm) carries the planking ("d" entries)
 //     and the items below ("j" entries, laid below again on arrival).
 //   - Flooding: the space below fills with her bilge. Knee deep, the crew

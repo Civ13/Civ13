@@ -311,7 +311,7 @@
 		return found
 	for (var/turf/E in list(bridge[1], bridge[bridge.len]))
 		for (var/mob/living/human/H in range(1, E))
-			if (!H.incapacitated())
+			if (!H.incapacitated() && !storey_out_of_reach(H, src))
 				found |= H
 	return found
 

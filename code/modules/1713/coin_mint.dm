@@ -184,7 +184,8 @@ var/global/list/coin_dies = list()
 /// Returns an anvil within one tile of user, or null.
 /proc/mint_anvil_near(mob/user)
 	for (var/obj/structure/anvil/A in range(1, user))
-		return A
+		if (!storey_out_of_reach(user, A))
+			return A
 	return null
 
 // Copper sheets the minter can use: in their hands or at their feet.
@@ -196,7 +197,7 @@ var/global/list/coin_dies = list()
 	if (feet)
 		places += feet.contents
 	for (var/obj/item/stack/material/copper/C in places)
-		if (C != exclude && !QDELETED(C) && C.amount > 0)
+		if (C != exclude && !QDELETED(C) && C.amount > 0 && !storey_out_of_reach(user, C))
 			found |= C
 	return found
 

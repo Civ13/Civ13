@@ -152,7 +152,7 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 /mob/living/human/proc/arcane_altar_beside()
 	. = list()
 	for (var/obj/structure/O in orange(1, src))
-		if (arcane_altar_surface(O))
+		if (arcane_altar_surface(O) && !storey_out_of_reach(src, O))
 			. += O
 
 // ---- Tending altars --------------------------------------------------------

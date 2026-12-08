@@ -121,11 +121,18 @@
 /obj/item/canvas/woven/painting_name_text()
 	return title ? "\"[title]\"" : "an untitled [rug ? "rug" : "tapestry"]"
 
+/// Returns the loom next to user on user's own storey, or null.
+/proc/woven_loom_beside(mob/user)
+	for (var/obj/structure/loom/LM in range(1, user))
+		if (!storey_out_of_reach(user, LM))
+			return LM
+	return null
+
 /obj/item/canvas/woven/attack_self(mob/user)
 	if (finished)
 		painting_show_full(user, src)
 		return
-	if (!(locate(/obj/structure/loom) in range(1, user)))
+	if (!woven_loom_beside(user))
 		to_chat(user, SPAN_NOTICE("Stand beside a loom to weave \the [src]."))
 		return
 	painting_open_editor(user, src)

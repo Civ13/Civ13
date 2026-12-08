@@ -331,7 +331,7 @@
 			return FALSE
 
 	if (affecting)
-		if (!isturf(assailant.loc) || ( !isturf(affecting.loc) || assailant.loc != affecting.loc && get_dist(assailant, affecting) > 1) )
+		if (!isturf(assailant.loc) || ( !isturf(affecting.loc) || assailant.loc != affecting.loc && get_dist(assailant, affecting) > 1) || storey_out_of_reach(assailant, affecting))
 			qdel(src)
 			return FALSE
 

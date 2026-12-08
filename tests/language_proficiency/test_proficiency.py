@@ -137,7 +137,7 @@ class Teaching(unittest.TestCase):
                         lesson.index('learner.gain_language(L, LANGUAGE_LESSON_GAIN, language_score(L), "lesson")'))
         self.assertIn('get_turf(learner) != learner_spot', lesson)
         possible = proc(self.TEACH, '/mob/living/human/proc/lesson_still_possible(')
-        self.assertIn('get_dist(src, learner) > 1', possible)
+        self.assertIn('!within_reach(src, learner)', possible)
 
     def test_paper_needs_a_real_command_of_the_language(self):
         written = read('code/modules/paperwork/written_languages.dm')

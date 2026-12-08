@@ -174,7 +174,7 @@
 /proc/party_freight_crates(obj/structure/S)
 	. = list()
 	for(var/obj/structure/closet/crate/C in orange(1, S))
-		if(!C.opened && !C.anchored && !QDELETED(C) && isturf(C.loc))
+		if(!C.opened && !C.anchored && !QDELETED(C) && isturf(C.loc) && !storey_out_of_reach(S, C))
 			. += C
 
 // Encodes goods (one held item, or a closed crate with its contents) as a

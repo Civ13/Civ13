@@ -886,7 +886,8 @@ obj/structure/religious/monument
 		if (choice1 == "Heal (150)")
 			var/list/closemobs = list("Cancel")
 			for (var/mob/living/M in range(3,loc))
-				closemobs += M
+				if (!storey_out_of_reach(user, M))
+					closemobs += M
 			var/choice2 = WWinput(user, "Who to heal?", "Healing Power", "Cancel", closemobs)
 			if (choice2 == "Cancel")
 				return

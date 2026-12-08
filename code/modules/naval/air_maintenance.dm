@@ -345,7 +345,7 @@
 	set desc = "See her lift, gas cells, engines and deck, and queue repairs."
 	set src in range(1)
 	var/mob/living/human/H = usr
-	if (!istype(H))
+	if (!istype(H) || loft_reach_refused(H, src))
 		return
 	if (!craft)
 		to_chat(H, SPAN_WARNING("Commission her at the helm first."))

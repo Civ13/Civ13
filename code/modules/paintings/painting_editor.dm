@@ -15,7 +15,12 @@ var/global/list/painting_editors = list() // mob -> canvas being painted
 		var/obj/item/canvas/sketch/S = C
 		return !QDELETED(S.target) && (S.target in user.get_contents()) && drawing_tool(user)
 	if (istype(C, /obj/item/canvas/woven)) // woven_art.dm: hold it beside a loom
-		return (C in user.get_contents()) && (locate(/obj/structure/loom) in range(1, user))
+		if (!(C in user.get_contents()))
+			return FALSE
+		for (var/obj/structure/loom/L in range(1, user))
+			if (!storey_out_of_reach(user, L))
+				return TRUE
+		return FALSE
 	if (istype(C, /obj/item/canvas/floor_tile)) // terracotta_floors.dm: stand at the floor
 		var/obj/item/canvas/floor_tile/F = C
 		return F.target?.floor_design_access(user)

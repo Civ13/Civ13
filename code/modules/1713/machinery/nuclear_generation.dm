@@ -128,7 +128,7 @@
 	var/turf/source_turf = get_turf(src)
 	var/turf/actor_turf = get_turf(H)
 	var/turf/input_turf = get_turf(U)
-	return source_turf && actor_turf && input_turf && actor_turf.z == source_turf.z && input_turf.z == source_turf.z && get_dist(source_turf, actor_turf) <= 1 && get_dist(source_turf, input_turf) <= 1
+	return source_turf && actor_turf && input_turf && actor_turf.z == source_turf.z && input_turf.z == source_turf.z && get_dist(source_turf, actor_turf) <= 1 && get_dist(source_turf, input_turf) <= 1 && !storey_out_of_reach(src, H) && (U.loc == H || !storey_out_of_reach(src, U))
 
 /obj/structure/reactor_fuel_processor/attackby(obj/item/W, mob/user)
 	if (!istype(W, /obj/item/stack/ore/uranium))

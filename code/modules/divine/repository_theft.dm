@@ -232,7 +232,7 @@
 		if (O in GetAllContents(4))
 			return O
 		var/turf/T = get_turf(O)
-		if (T && T.z == z && get_dist(T, get_turf(src)) <= REPO_DRAW_REACH)
+		if (T && T.z == z && within_reach(O, src, REPO_DRAW_REACH))
 			return O
 	return null
 

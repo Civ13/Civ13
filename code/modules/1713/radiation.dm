@@ -229,6 +229,8 @@
 	set category = null
 	set name = "Turn On/Off"
 	set src in range(1)
+	if (loft_reach_refused(usr, src))
+		return
 
 	scanning = !scanning
 	update_icon()

@@ -155,7 +155,7 @@
 // The frame's attackby hook (frame.dm): smashing glass and welding breaches.
 /// Handles item I used on this frame by H for breach repair and refitting. Returns TRUE if handled.
 /obj/structure/vehicleparts/frame/proc/breach_attackby(obj/item/I, mob/living/human/H)
-	if (!istype(H) || !I || H.travel_held() || !(Adjacent(H) || get_turf(H) == get_turf(src)))
+	if (!istype(H) || !I || H.travel_held() || !((Adjacent(H) || get_turf(H) == get_turf(src)) && !storey_out_of_reach(H, src)))
 		return FALSE
 	if (canopy_refit(I, H))
 		return TRUE

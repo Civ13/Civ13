@@ -36,7 +36,7 @@
 
 /// Returns TRUE when H is standing next to the anchored sewing machine and can use it.
 /obj/structure/workshop_machine/sewing_machine/proc/ready_for(mob/living/human/H)
-	return !QDELETED(src) && anchored && isturf(loc) && istype(H) && isturf(H.loc) && get_dist(src, H) <= 1
+	return !QDELETED(src) && anchored && isturf(loc) && istype(H) && isturf(H.loc) && within_reach(src, H)
 
 // The free, fastened sewing machine next to H, or null.
 /// Returns a free sewing machine within reach of H that is ready for them, or null.

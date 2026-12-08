@@ -137,17 +137,29 @@
 		var/found_epicenter = (locate(/obj/structure/vehicleparts/frame) in epicenter) ? TRUE : FALSE
 		var/found_target = (locate(/obj/structure/vehicleparts/frame) in T) ? TRUE : FALSE
 		if (found_target == found_epicenter)
-			T.ex_act(dist)
+			// The ground storey's floor is shielded from a blast upstairs; walls stand through every storey.
+			var/turf_dist = (data.storey && !T.density) ? storey_blast_severity(T, dist, data.storey, null) : dist
+			// Which floors shield what is decided before anything breaks, so the order of T's contents does not matter.
+			var/list/storey_dists = null
+			if (length(loft_pieces) && loft_at(T))
+				storey_dists = list()
+				for (var/atom/movable/S in T)
+					storey_dists[S] = storey_blast_severity(T, dist, data.storey, S)
+			if (turf_dist)
+				T.ex_act(turf_dist)
 			if (T && !data.objects_with_immunity.Find(T))
 				for (var/something in T.contents)	//bypass type checking since only atom/movable can be contained by turfs anyway
 					var/atom/movable/AM = something
 					if (data.objects_with_immunity.Find(AM))
 						continue
-					if (AM && AM.simulated)	AM.ex_act(dist)
+					var/am_dist = (storey_dists && (AM in storey_dists)) ? storey_dists[AM] : dist
+					if (!am_dist)
+						continue
+					if (AM && AM.simulated)	AM.ex_act(am_dist)
 					if (istype(AM, /mob/living/human))
 						var/mob/living/human/H = AM
 						if (H)
-							switch(dist)
+							switch(am_dist)
 								if (1)
 									if (H)
 										H.maim()
@@ -256,3 +268,5 @@
 	var/list/objects_with_immunity = list()
 	var/sound = null
 	var/create_smoke = TRUE
+	// The storey the blast went off on (storey_blast_severity).
+	var/storey = 0

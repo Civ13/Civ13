@@ -200,7 +200,11 @@ var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 		if (howl)
 			verb = "howls"
 		to_chat(M, speech_bubble)
-		M.hear_say(message, verb, speaking, alt_name, italics, src, speech_sound, sound_vol, alt_message, animal, original_message)
+		// Through a floor the words come muffled (storey_hearing.dm).
+		if (storey_out_of_reach(M, src))
+			M.hear_say(storey_heard_words(M, src, message), verb, speaking, alt_name, italics, src, speech_sound, sound_vol, null, animal, original_message)
+		else
+			M.hear_say(message, verb, speaking, alt_name, italics, src, speech_sound, sound_vol, alt_message, animal, original_message)
 
 	for (var/obj/O in listening_obj)
 		spawn(0)

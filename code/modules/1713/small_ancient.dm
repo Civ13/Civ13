@@ -107,7 +107,7 @@
 	user.visible_message(SPAN_NOTICE("[user] and [other] settle down to a game of [game]."))
 	var/done = do_after(user, BOARD_GAME_TIME, src)
 	busy = FALSE
-	if (!done || other.stat != CONSCIOUS || get_dist(other, get_turf(src)) > 1)
+	if (!done || other.stat != CONSCIOUS || !within_reach(other, src))
 		return FALSE
 	var/mob/living/human/winner = prob(50) ? user : other
 	visible_message(SPAN_NOTICE("[winner] wins the game of [game]."))

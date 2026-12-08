@@ -113,13 +113,13 @@
 					return
 				var/list/closemobs = list("Cancel")
 				for (var/mob/living/human/M in range(4,loc))
-					if (M.stat != DEAD && M != H)
+					if (M.stat != DEAD && M != H && !storey_out_of_reach(H, M))
 						closemobs += M
 				var/choice2 = WWinput(usr, "Who to transfer the stocks to?", "Stock Transfer", "Cancel", closemobs)
 				if (choice2 == "Cancel" || !ishuman(choice2))
 					return
 				var/mob/living/human/CM = choice2
-				if (CM.stat == DEAD || get_dist(H, CM) > 4)
+				if (CM.stat == DEAD || !within_reach(H, CM, 4))
 					to_chat(H, SPAN_WARNING("[CM] is no longer close enough to receive the stock."))
 					return
 				// The prompts above sleep, so the stake is re-checked inside the move:
