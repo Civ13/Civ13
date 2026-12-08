@@ -174,6 +174,9 @@
 /obj/structure/loft_stairs/below_deck
 	// What the people below see of the hatch: the ladder foot and daylight.
 	var/tmp/obj/effect/below_deck_hatch_view/view = null
+	// The picture of it the people below see (below_deck_hatch_view).
+	var/view_icon = 'icons/obj/vessel_openings.dmi'
+	var/view_state = "companionway_below"
 
 /obj/structure/loft_stairs/below_deck/persistence_runtime_var(key)
 	return key == "view" || ..()
@@ -209,6 +212,8 @@
 	else if (view.loc != loc)
 		view.loc = loc
 	view.dir = dir
+	view.icon = view_icon
+	view.icon_state = view_state
 	view.invisibility = storey_hide_level(storey)
 
 // Seen only from below, over the hatch, under the people below.
@@ -255,8 +260,8 @@
 /obj/structure/loft/below_deck/hold
 	name = "hold floor"
 	desc = "The steel floor of a ship's hold, under her deck."
-	icon = 'icons/turf/floors.dmi'
-	icon_state = "floor"
+	icon = 'icons/obj/ship_storeys.dmi'
+	icon_state = "hold_floor"
 	wooden = FALSE
 	label_text = "In the hold - take the ladder up"
 	climb_text = "You climb down into the hold."

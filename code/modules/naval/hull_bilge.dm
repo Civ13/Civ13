@@ -47,7 +47,8 @@
 /obj/structure/loft/below_deck/bilge
 	name = "bilge boards"
 	desc = "Loose boards over a ship's frames at the very bottom of her hull. Her water gathers here first."
-	color = "#8a7a66"
+	icon = 'icons/obj/ship_storeys.dmi'
+	icon_state = "bilge_boards"
 	storey = -2
 	hide_level = 36
 	invisibility = 36
@@ -91,6 +92,10 @@
 /obj/structure/loft_stairs/below_deck/hatch/bilge
 	name = "bilge hatch"
 	desc = "A hatch in the floor with a ladder down to the storey under it. Stand on it and click it to climb down or up."
+	icon = 'icons/obj/ship_storeys.dmi'
+	icon_state = "bilge_hatch"
+	view_icon = 'icons/obj/ship_storeys.dmi'
+	view_state = "bilge_hatch_below"
 	storey = -2
 	from_storey = -1
 	no_floor_text = "It leads down to nothing: no bilge boards are laid under it."
