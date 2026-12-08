@@ -14,8 +14,9 @@
 // fitting the next piece in turn, and a worker keeps going while the stack in
 // hand still pays for the next one.
 //
-// Her other decks are built last (hull_hold.dm, built_body.dm): her hold is
-// dug and floored on the level below the berth, her deck above is roofed over
+// Her other decks are built last (below_deck.dm, built_body.dm): her hold is
+// floored as a storey under her deck (what stands in it is a fitting of that
+// storey and its ladders are deck hatches), her deck above is roofed over
 // her hull with a floor on the level above, her second deck above is roofed
 // over that, then what stands on those decks, then her ladders.
 //
@@ -399,7 +400,8 @@
 /obj/structure/slipway/proc/draught_place_deck(datum/slipway_design/draught/P, list/entry, turf/T)
 	switch (entry[2])
 		if ("hold")
-			return hull_hold_lay(draught_level_turf(T, -1))
+			// Her hold is a storey under her deck (below_deck.dm).
+			return below_deck_hold_lay(T)
 		if ("deck", "top")
 			// A roof over the deck below, its upper face this deck
 			// (building_levels.dm).
@@ -415,7 +417,8 @@
 			return R
 		if ("decked")
 			var/level = entry[3]
-			var/turf/L = draught_level_turf(T, level)
+			// A piece in her hold stands on her deck tile, a fitting of the storey below.
+			var/turf/L = level == -1 ? T : draught_level_turf(T, level)
 			var/list/xy = splittext(entry[1], ",")
 			var/list/C = P.draught.deck_cell(level, text2num(xy[1]), text2num(xy[2]))
 			var/list/F = ship_draught_pieces()[entry[4]]
@@ -425,8 +428,13 @@
 			var/atom/movable/M = new path(L)
 			M.set_dir(draught_dir(C[2]))
 			draught_fit_piece(M, F)
+			if (level == -1 && istype(M, /obj/structure))
+				var/obj/structure/S = M
+				S.storey_fitting_put(-1)
 			return M
 		if ("ladder")
+			if (entry[3] == -1)
+				return below_deck_hatch_fit(T)
 			var/turf/foot = draught_level_turf(T, entry[3])
 			var/turf/head = draught_level_turf(T, entry[3] + 1)
 			if (!foot || !head)
@@ -438,18 +446,12 @@
 			return up
 	return null
 
-// Why her other decks cannot be built at this berth, or null: her hold wants
-// rock or deep water below the berth, her deck above open air over it.
+// Why her other decks cannot be built at this berth, or null: her deck above
+// wants open air over it. Her hold is a storey under her deck and needs nothing.
 /// Returns why the deck levels of draught D cannot be built on the berth, or null.
 /obj/structure/slipway/proc/draught_decks_refusal(datum/ship_draught/D, list/berth)
 	for (var/turf/T in berth)
 		var/key = berth[T]
-		if (D.decks["-1"] && D.decks["-1"][key])
-			var/turf/L = draught_level_turf(T, -1)
-			if (!L)
-				return "There is no level below the berth to dig the [D.name]'s hold in."
-			if (!hull_hold_ground(L) || (locate(/obj/covers) in L))
-				return "Her hold cannot be dug in [L.name] under the berth at [L.x],[L.y]: it wants rock or deep water."
 		if (D.decks["1"] && D.decks["1"][key])
 			var/turf/U = draught_level_turf(T, 1)
 			if (!U)

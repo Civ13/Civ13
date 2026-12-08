@@ -161,6 +161,18 @@
 		craft.set_speed(state["speed"])
 	if (islist(state["sea"]) && open_sea_world())
 		craft.open_sea_restore(state["sea"])
+	// A hold on the level below her, from before holds were storeys, comes up
+	// under her deck once every level is in (hull_hold.dm).
+	addtimer(CALLBACK(src, PROC_REF(raise_old_hold)), 50)
+
+/// Brings an old hold of this hull up under her deck.
+/obj/structure/hull_tiller/proc/raise_old_hold()
+	var/datum/craft_body/built/B = craft?.body
+	if (!istype(B))
+		return
+	var/raised = B.raise_level_hold()
+	if (raised)
+		log_game("Built hull [craft.name] at [x],[y],[z]: [raised] tile\s of her old hold brought up under her deck.")
 
 /// Returns a text status line for the hull: size, speed, heading and open sides.
 /obj/structure/hull_tiller/proc/status_text()

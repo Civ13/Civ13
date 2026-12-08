@@ -245,6 +245,81 @@
 		return TRUE
 	return ..()
 
+// A ship's hold: steel plating under her deck, the same storey as a cabin
+// below. Shots do not go through it.
+/obj/structure/loft/below_deck/hold
+	name = "hold floor"
+	desc = "The steel floor of a ship's hold, under her deck."
+	icon = 'icons/turf/floors.dmi'
+	icon_state = "floor"
+	wooden = FALSE
+	label_text = "In the hold - take the ladder up"
+	climb_text = "You climb down into the hold."
+	leave_text = "You climb up out of the hold."
+	edge_text = "Her hull closes in here. Take the ladder up."
+	reach_out_text = "You can't reach the deck from the hold."
+	reach_in_text = "You can't reach into the hold from here."
+
+/obj/structure/loft/below_deck/hold/attackby(obj/item/W, mob/living/human/user)
+	if (ishuman(user) && (is_tool(W, TOOL_HAMMER) || is_tool(W, TOOL_CROWBAR)))
+		below_deck_dismantle(user, src, 1, /obj/item/stack/material/steel)
+		return TRUE
+	return ..()
+
+/// Lays a hold floor under deck tile T. Returns it, or null when the space below is floored there already.
+/proc/below_deck_hold_lay(turf/T)
+	if (!T || below_deck_at(T))
+		return null
+	return new /obj/structure/loft/below_deck/hold(T)
+
+// A hold that stood on the level under her (a ship from before holds were
+// storeys, or a turf-built vessel's) comes up onto her deck tiles: what stood
+// in it on tile H is put on deck tile D as the storey under her deck, its
+// ladders become deck hatches, and anyone in it climbs out onto the deck.
+/// Moves what stands in hold tile H up to deck tile D, under her deck. Returns the hold floor laid at D.
+/proc/below_deck_raise_hold(turf/H, turf/D)
+	if (!H || !D)
+		return null
+	var/obj/structure/loft/below_deck/F = below_deck_at(D) || below_deck_hold_lay(D)
+	for (var/atom/movable/A in H.contents.Copy())
+		if (QDELETED(A) || A.loc != H || istype(A, /atom/movable/lighting_overlay))
+			continue
+		if (istype(A, /obj/structure/multiz))
+			// A ladder down to the hold: a hatch in her deck instead, and its
+			// partner on deck goes too.
+			for (var/obj/structure/multiz/partner in D)
+				qdel(partner)
+			qdel(A)
+			below_deck_hatch_fit(D)
+			continue
+		if (istype(A, /obj/covers) || istype(A, /obj/effect))
+			qdel(A)
+			continue
+		A.forceMove(D)
+		if (istype(A, /obj/structure))
+			var/obj/structure/S = A
+			S.storey_fitting_put(-1)
+		else if (istype(A, /obj/item))
+			var/obj/item/I = A
+			I.loft_item_put_up(-1)
+	return F
+
+/// Fits a deck hatch with its ladder down at deck tile T. Returns it, or null when T has one.
+/proc/below_deck_hatch_fit(turf/T)
+	if (!T || below_deck_companionway_at(T) || (locate(/obj/structure/loft_stairs) in T))
+		return null
+	return new /obj/structure/loft_stairs/below_deck/hatch(T)
+
+// A hatch straight down, its ladder on its own tile: the planking is laid
+// under it, not beside it. Click it to climb down or up.
+/obj/structure/loft_stairs/below_deck/hatch
+	name = "deck hatch"
+	desc = "A hatch in the deck with a ladder straight down. Stand on it and click it to climb below."
+	walk_on_climbs = FALSE
+
+/obj/structure/loft_stairs/below_deck/hatch/top_turf()
+	return get_turf(src)
+
 /// Returns the below-deck planking on T, or null.
 /proc/below_deck_at(turf/T)
 	if (!T)
@@ -300,18 +375,17 @@
 		return "Only a hull afloat has room below her deck for that."
 	if (!tile_floor_cover(T))
 		return "There is no deck plank here to build it in."
-	if (B.lower_deck_cell(T, B.lower_z()))
-		return "She has a hold under this tile already."
 	if (ispath(new_type, /obj/structure/loft_stairs/below_deck))
 		if (below_deck_companionway_at(T) || (locate(/obj/structure/loft_stairs) in T))
 			return "There is already a companionway here."
-		if (loft_at(T))
+		if (loft_at(T) && !ispath(new_type, /obj/structure/loft_stairs/below_deck/hatch))
 			return "The space below is already planked here. Build the companionway on a tile beside it."
 		return null
 	if (loft_at(T))
 		return "The space below is already planked here."
-	if (below_deck_companionway_at(T))
-		return "Lay the planking where the ladder leads, not under the hatch."
+	var/obj/structure/loft_stairs/below_deck/over = below_deck_companionway_at(T)
+	if (over)
+		return over.top_turf() == T ? null : "Lay the planking where the ladder leads, not under the hatch."
 	for (var/d in cardinal)
 		var/turf/N = get_step(T, d)
 		if (below_deck_at(N) && below_deck_hull_at(N) == B)
@@ -456,11 +530,14 @@
 // Takes up planking or a companionway with a hammer or crowbar, giving back
 // wood. Nobody may stand on what goes, nor below a companionway's foot.
 /// Has user dismantle below-deck piece P, returning wood. Returns TRUE when it went.
-/proc/below_deck_dismantle(mob/living/human/user, obj/structure/P, wood)
+/proc/below_deck_dismantle(mob/living/human/user, obj/structure/P, wood, material = /obj/item/stack/material/wood)
 	if (!user || QDELETED(P) || !user.Adjacent(P))
 		return FALSE
 	var/turf/T = get_turf(P)
-	var/turf/watch = istype(P, /obj/structure/loft_stairs) ? get_step(P, P.dir) : T
+	var/turf/watch = T
+	if (istype(P, /obj/structure/loft_stairs))
+		var/obj/structure/loft_stairs/S = P
+		watch = S.top_turf()
 	for (var/mob/living/M in watch)
 		if (M.loft_floor && M != user)
 			to_chat(user, SPAN_WARNING("Someone is standing there below deck."))
@@ -471,7 +548,7 @@
 	user.visible_message(SPAN_NOTICE("[user] starts taking up \the [P]."), SPAN_NOTICE("You start taking up \the [P]."))
 	if (!do_after(user, BELOW_DECK_DISMANTLE_TIME, P) || QDELETED(P))
 		return FALSE
-	new /obj/item/stack/material/wood(get_turf(user), wood)
+	new material(get_turf(user), wood)
 	qdel(P)
 	return TRUE
 
