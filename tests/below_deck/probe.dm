@@ -272,7 +272,7 @@ var/below_deck_probe_checks = 0
 	for (var/list/E in T_entries)
 		if (E[1] == "d")
 			found_d = TRUE
-		if (E[1] == "j")
+		if (E[1] == "y" && E[2] == -1)
 			found_j = TRUE
 	below_deck_probe_assert(found_d && found_j, "crossing_packs_planking_and_stowed_things")
 	var/list/chest_entries = sea_crossing_pack_tile(get_turf(chest), tiller, list("crew" = list(), "refused" = list(), "blocking" = list(), "claimed" = list(), "items" = 0, "cargo" = 0))
@@ -286,11 +286,16 @@ var/below_deck_probe_checks = 0
 	var/turf/far = locate(30, 30, 1)
 	var/obj/structure/loft/below_deck/remade = null
 	var/obj/item/restowed = null
+	var/atom/movable/last_remade = null
 	for (var/list/E in T_entries)
 		if (E[1] == "d" && ispath(text2path(E[2]), /obj/structure/loft/below_deck))
 			remade = sea_crossing_make_entry(E, far, FALSE, FALSE)
-		if (E[1] == "j")
-			restowed = sea_crossing_make_entry(E, far, FALSE, FALSE)
+			last_remade = remade
+		else if (E[1] == "i")
+			last_remade = sea_crossing_make_entry(E, far, FALSE, FALSE)
+		else if (E[1] == "y" && istype(last_remade, /obj/item))
+			restowed = last_remade
+			restowed.loft_item_put_up(E[2])
 	below_deck_probe_assert(istype(remade) && remade.dark && istype(restowed) && restowed.loft_item && restowed.invisibility == storey_hide_level(-1), "arrival_lays_the_cabin_and_its_stowage")
 
 	// ---- Taking it up ----

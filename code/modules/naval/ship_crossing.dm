@@ -469,9 +469,20 @@
 	var/list/refused = S["refused"]
 	var/list/blocking = S["blocking"]
 	var/list/claimed = S["claimed"]
+	// A structure built on a storey (storey_fittings.dm), or a thing put down
+	// on one, is followed by a list("y", storey) entry, so it is put back
+	// on that storey.
+	var/fitting_storey = 0
+	var/fitting_at = 0
 	for (var/atom/movable/M in T)
+		if (fitting_storey && entries.len > fitting_at)
+			entries += list(list("y", fitting_storey))
+		fitting_storey = 0
 		if (M.loc != T || QDELETED(M) || M == tiller)
 			continue
+		if ((istype(M, /obj/structure) && !istype(M, /obj/structure/loft)) || istype(M, /obj/item))
+			fitting_storey = storey_of(M)
+			fitting_at = entries.len
 		// A vehicle's parts and boot cargo are in its own record.
 		if (claimed && claimed[M])
 			continue
@@ -581,11 +592,6 @@
 				blocking |= M
 				continue
 			S["items"] = S["items"] + 1
-			// Put down below deck, it is laid there again ("j", below_deck.dm).
-			var/obj/item/loose_item = M
-			if (loose_item.loft_item && below_deck_at(T))
-				entries += list(list("j", entry[1], entry[2]))
-				continue
 			var/list/item = list("i", entry[1], entry[2])
 			sea_wiring_note(S, M, item)
 			entries += list(item)
@@ -611,6 +617,8 @@
 		S["cargo"] = S["cargo"] + 1
 		sea_wiring_note(S, M, structure)
 		entries += list(structure)
+	if (fitting_storey && entries.len > fitting_at)
+		entries += list(list("y", fitting_storey))
 	return entries
 
 // Points an arrow over each thing that stops a crossing, for a few seconds,
@@ -769,7 +777,7 @@ var/global/list/sea_crossing_marked = list()
 		if (!tile[1] && !tile[2])
 			has_pivot = TRUE
 		var/list/entries = tile[3]
-		if (!islist(entries) || entries.len > 40)
+		if (!islist(entries) || entries.len > 64)
 			return null
 		var/floors = 0
 		for (var/list/E in entries)
@@ -813,6 +821,9 @@ var/global/list/sea_crossing_marked = list()
 					items++
 				if ("d")
 					if (E.len != 3 || !sea_crossing_below_deck_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
+						return null
+				if ("y")
+					if (E.len != 2 || !isnum(E[2]) || !E[2] || abs(E[2]) > 3)
 						return null
 				if ("g")
 					if (!sea_crossing_cargo_valid(E))
@@ -868,8 +879,19 @@ var/global/list/sea_crossing_marked = list()
 			for (var/atom/movable/A in made)
 				qdel(A)
 			return null
+		var/atom/movable/last_made = null
 		for (var/list/E in tile[3])
+			// The thing just built stood on a storey (storey_fittings.dm).
+			if (E[1] == "y")
+				if (istype(last_made, /obj/structure))
+					var/obj/structure/S = last_made
+					S.storey_fitting_put(E[2])
+				else if (istype(last_made, /obj/item))
+					var/obj/item/I = last_made
+					I.loft_item_put_up(E[2])
+				continue
 			var/atom/movable/thing = sea_crossing_build_entry(E, T, skip_mobs, electrical = electrical)
+			last_made = thing
 			if (thing)
 				made += thing
 	var/list/hold_made = list()
