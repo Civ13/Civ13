@@ -35,6 +35,11 @@
 	npc_subtile_pursuit_enabled = FALSE
 	move_to_delay = 1
 
+/mob/living/simple_animal/hostile/human/storey_npcs_probe/var/fired_at = null
+
+/mob/living/simple_animal/hostile/human/storey_npcs_probe/OpenFire(target, suppress = FALSE)
+	fired_at = target
+
 /mob/living/simple_animal/storey_npcs_probe_animal
 
 var/list/storey_npcs_probe_log = list()
@@ -101,13 +106,16 @@ var/list/storey_npcs_probe_log = list()
 	var/mob/living/simple_animal/hostile/human/storey_npcs_probe/N = storey_npcs_probe_npc(8, 9)
 	storey_npcs_probe_check(N.npc_storey_take_stairs(S, TRUE) && storey_of(N) == 1 && get_turf(N) == locate(8, 10, 1), "npc_climbs_stairs")
 	storey_npcs_probe_check(N.layer == LOFT_WALKER_LAYER && N.see_invisible >= N.loft_floor.hide_level, "npc_drawn_and_sees_as_loft")
+	storey_npcs_probe_check(N.loft_tread && N.loft_tread.walker == N && N.loft_tread.loc == N.loc, "npc_figure_overhead")
 	storey_npcs_probe_check(step(N, EAST) && get_turf(N) == locate(9, 10, 1) && storey_of(N) == 1, "npc_walks_the_boards")
+	storey_npcs_probe_check(N.loft_tread && N.loft_tread.loc == N.loc, "npc_figure_follows")
 	N.forceMove(locate(13, 10, 1))
 	N.loft_floor = loft_at(locate(13, 10, 1), 1)
 	storey_npcs_probe_check(!step(N, EAST) && get_turf(N) == locate(13, 10, 1) && storey_of(N) == 1, "npc_keeps_off_the_edge")
 	N.forceMove(locate(8, 10, 1))
 	N.loft_floor = loft_at(locate(8, 10, 1), 1)
 	storey_npcs_probe_check(step(N, SOUTH) && get_turf(N) == locate(8, 9, 1) && !N.loft_floor && !N.invisibility && N.layer != LOFT_WALKER_LAYER, "npc_steps_down_the_stairs")
+	storey_npcs_probe_check(!N.loft_tread, "npc_figure_gone_on_ground")
 
 	// Someone runs up onto the loft: the NPC follows them up the stairs.
 	var/mob/living/human/storey_npcs_probe/H = storey_npcs_probe_human(12, 11)
@@ -132,6 +140,28 @@ var/list/storey_npcs_probe_log = list()
 	// Both on the ground: the ground AI keeps the chase.
 	N.forceMove(locate(2, 8, 1))
 	storey_npcs_probe_check(!N.npc_storey_chase_wanted(), "ground_chase_left_to_ground_ai")
+
+	// A ranged NPC shoots up through the boards at someone on the loft, rather than climbing.
+	storey_npcs_probe_put_up(H, 11, 11)
+	N.forceMove(locate(11, 8, 1))
+	N.ranged = TRUE
+	N.fired_at = null
+	storey_npcs_probe_check(N.AttackTarget() == "fire" && N.fired_at == H && !N.loft_floor && !N.npc_storey_chasing, "ranged_npc_shoots_through_floor")
+	// Their tile out of its sight: no shot, it goes after them instead.
+	N.forceMove(locate(11, 6, 1))
+	for (var/x = 9 to 13)
+		var/turf/screen = locate(x, 8, 1)
+		screen.opacity = TRUE
+	N.fired_at = null
+	N.npc_storey_failed_at = -1000
+	var/unseen = N.AttackTarget()
+	storey_npcs_probe_check(unseen != "fire" && !N.fired_at, "ranged_npc_unseen_tile_no_shot")
+	for (var/x = 9 to 13)
+		var/turf/screen = locate(x, 8, 1)
+		screen.opacity = FALSE
+	N.npc_storey_chase_gen++
+	N.npc_storey_chasing = FALSE
+	N.ranged = FALSE
 
 	// Folded stairs: no way up for the planner.
 	for (var/x = 18 to 19)

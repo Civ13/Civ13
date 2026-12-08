@@ -452,9 +452,12 @@ var/global/list/npc_appearance_cache = list()
 	if (!target_mob || !SA_attackable(target_mob))
 		LoseTarget()
 		return "lost"
-	// Gone up or down the stairs: follow them (storey_npcs.dm).
-	if (storey_of(src) != storey_of(target_mob) && npc_storey_chase())
-		return "climb"
+	// Gone up or down the stairs: shoot through the floor at them, or follow them (storey_npcs.dm).
+	if (storey_of(src) != storey_of(target_mob))
+		if (npc_storey_fire_through())
+			return "fire"
+		if (npc_storey_chase())
+			return "climb"
 	
 	var/has_los = (target_mob in view(14, src)) && !los_terrain_ray_blocked(src, target_mob)
 	
