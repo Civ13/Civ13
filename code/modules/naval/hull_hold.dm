@@ -124,7 +124,7 @@
 
 /// Returns the number of hold tiles below the hull.
 /datum/craft_body/built/proc/lower_tile_count()
-	. = 0
+	. = storey_tile_count(-1)
 	for (var/turf/L in lower_cells())
 		.++
 

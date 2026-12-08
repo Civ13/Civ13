@@ -64,5 +64,11 @@
 			continue
 		seen[C.loc] = TRUE
 		weight += hull_floor_weight(C)
+	// Her decks as storeys weigh like floors too: planks as one tile, a
+	// steel hold floor as steel (naval/hull_storeys.dm, naval/below_deck.dm).
+	for (var/turf/T in body.cells())
+		for (var/obj/structure/loft/P in T)
+			if (!P.blocks && !QDELETED(P))
+				weight += P.wooden ? 1 : hull_material_weight("steel")
 	structure_weight = round(weight - body.tile_count(), 0.1)
 	return structure_weight
