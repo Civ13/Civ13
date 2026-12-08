@@ -1,8 +1,8 @@
-// Holds for hulls already afloat and boarding from a level up
-// (code/modules/naval/berth_refit_hold.dm, hull_gangway.dm): a hull refitted
-// at a berth to a draught with a hold gets that hold dug out under her from the
-// tiller, floors first and then the ladders; a gangway on her upper deck runs
-// its gangplank over open air to a quay a level up.
+// Holds for hulls already afloat (code/modules/naval/berth_refit_hold.dm): a
+// hull refitted at a berth to a draught with a hold gets that hold laid under
+// her deck from the tiller, floors first and then the hatches; a gangway on a
+// hull with a deck above runs its gangplank over water; foundering carries
+// her hold with her.
 /world
 	hub = ""
 	hub_password = ""
@@ -133,7 +133,7 @@ var/naval_runtime_error = FALSE
 	low.set_dir(EAST)
 	var/obj/covers/repairedfloor/pier = new(locate(37, 10, 2))
 	pier.updateturf()
-	plan = hull_gangplank_plan(low)
+	var/list/plan = hull_gangplank_plan(low)
 	naval_check(islist(plan) && plan.len == 2 && plan[1] == locate(35, 10, 2), "a gangway on her main deck still runs over water to a pier")
 
 // Foundering a level down takes her hold, a storey of her own tiles, with her.
