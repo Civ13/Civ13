@@ -356,6 +356,51 @@ var/below_deck_probe_checks = 0
 			saw_engine = FALSE
 	below_deck_probe_assert(found_engine_storey, "her_crossing_keeps_the_engine_in_the_hold")
 
+	// ---- Decks above: a roof over her deck floors her upper deck, on her own tiles ----
+	var/turf/up1 = locate(3, 30, 1)
+	below_deck_probe_assert(hull_storey_roof_level(up1) == 1 && hull_storey_roof_level(locate(20, 20, 1)) == 0, "a_roof_on_a_hull_floors_her_next_storey")
+	below_deck_probe_assert(findtext(building_roof_error(up1), "pillar") || findtext(building_roof_error(up1), "support") || findtext(building_roof_error(up1), "wall") || isnull(building_roof_error(up1)), "her_roofs_still_need_holding_up ([building_roof_error(up1)])")
+	for (var/turf/T in list(up1, locate(4, 30, 1), locate(4, 31, 1)))
+		hull_storey_roof_build(T, 1, /obj/roof/wood)
+	below_deck_probe_assert(locate(/obj/roof) in up1, "the_roof_shelters_her_deck")
+	var/obj/structure/loft/upper_deck/updeck = loft_at(up1, 1)
+	below_deck_probe_assert(istype(updeck) && updeck.storey == 1 && updeck.invisibility == storey_hide_level(1) && world.maxz == 1, "her_upper_deck_is_storey_one_with_no_level_added")
+	below_deck_probe_assert(findtext(hull_storey_roof_refusal(up1, 1), "decked over"), "one_upper_deck_a_tile")
+	below_deck_probe_assert(isnull(tile_build_refusal(locate(3, 29, 1), /obj/structure/loft_stairs/deck_ladder)), "a_deck_ladder_on_her_deck")
+	var/obj/structure/loft_stairs/deck_ladder/ladder = hull_storey_ladder_fit(locate(3, 29, 1), 1)
+	below_deck_probe_assert(istype(ladder) && ladder.top_turf() == up1, "it_faces_the_upper_deck")
+	var/mob/living/human/below_deck_probe/eve = below_deck_probe_actor(3, 29, "Eve")
+	below_deck_probe_assert(eve.loft_climb(ladder) && eve.loft_floor == updeck && eve.loc == up1, "up_the_ladder_onto_her_upper_deck")
+	eve.loft_hide_from_below()
+	below_deck_probe_assert(eve.invisibility == storey_hide_level(1) && loft_reach_blocked(dee, eve), "up_there_out_of_reach_of_the_deck")
+	below_deck_probe_assert(eve.loft_step(EAST) && eve.loc == locate(4, 30, 1), "along_her_upper_deck")
+	// A second deck, built from the upper deck, with a ladder up from it.
+	below_deck_probe_assert(hull_storey_roof_level(locate(4, 31, 1), eve) == 2 && isnull(hull_storey_roof_refusal(locate(4, 31, 1), 2)), "a_roof_built_from_the_upper_deck_floors_a_second_deck")
+	hull_storey_roof_build(locate(4, 31, 1), 2, /obj/roof/wood)
+	var/obj/structure/loft/upper_deck/second/topdeck = loft_at(locate(4, 31, 1), 2)
+	below_deck_probe_assert(istype(topdeck) && topdeck.invisibility == storey_hide_level(2) && loft_at(locate(4, 31, 1), 1), "two_decks_over_one_tile")
+	below_deck_probe_assert(findtext(hull_storey_roof_refusal(locate(4, 31, 1), 3), "second deck"), "no_third_deck")
+	var/obj/structure/loft_stairs/deck_ladder/upper/upladder = hull_storey_ladder_fit(locate(4, 30, 1), 2)
+	below_deck_probe_assert(istype(upladder) && upladder.from_storey == 1 && upladder.storey_fitting == 1 && upladder.invisibility == storey_hide_level(1) && upladder.top_turf() == locate(4, 31, 1), "a_ladder_on_the_upper_deck_up_to_the_second")
+	below_deck_probe_assert(!dee.loft_climb(upladder), "not_from_her_main_deck")
+	below_deck_probe_assert(eve.loft_climb(upladder) && eve.loft_floor == topdeck && eve.invisibility == storey_hide_level(2), "up_to_the_second_deck")
+	below_deck_probe_assert(eve.updown_loft_stairs(DOWN) == upladder && !eve.updown_loft_stairs(UP), "the_down_button_finds_the_ladder")
+	upladder.attack_hand(eve)
+	below_deck_probe_assert(eve.loft_floor && eve.loft_floor.storey == 1 && eve.loc == locate(4, 30, 1) && eve.invisibility == storey_hide_level(1), "back_down_to_the_upper_deck")
+	below_deck_probe_assert(eve.loft_step(WEST) && eve.loft_step(SOUTH) && !eve.loft_floor && eve.loc == locate(3, 29, 1), "and_down_the_ladder_to_her_deck")
+	// Her storeys cross with her.
+	var/list/deck_entries = sea_crossing_pack_tile(locate(4, 31, 1), tiller2, list("crew" = list(), "refused" = list(), "blocking" = list(), "claimed" = list(), "items" = 0, "cargo" = 0))
+	var/upper_d = 0
+	for (var/list/E in deck_entries)
+		if (E[1] == "d" && ispath(text2path(E[2]), /obj/structure/loft/upper_deck))
+			upper_d++
+	below_deck_probe_assert(upper_d == 2, "her_crossing_packs_both_decks_above ([upper_d])")
+	// She sails with her decks above.
+	var/datum/craft_body/built/B2 = tiller2.craft.body
+	var/turf/O2 = B2.origin()
+	below_deck_probe_assert(B2.move_to(O2.x, O2.y + 1, NORTH), "she_steps_with_her_decks_above ([B2.last_refusal])")
+	below_deck_probe_assert(loft_at(locate(4, 32, 1), 2) && loft_at(locate(3, 31, 1), 1) && cargo.loc == locate(4, 28, 1) && box.loc == cargo.loc, "every_storey_sailed_with_her")
+
 /world/New()
 	OpenPort("none")
 	var/error = null

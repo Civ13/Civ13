@@ -362,10 +362,11 @@
 /proc/sea_crossing_helm_ok(path)
 	return ispath(path, /obj/structure/hull_tiller)
 
-// A cabin below deck crosses as part of her hull, not as cargo (below_deck.dm).
+// Her storeys (a cabin or hold below deck, decks above, their ladders and
+// walls) cross as part of her hull, not as cargo (below_deck.dm, hull_storeys.dm).
 /// Returns TRUE when path is below-deck planking or a companionway.
 /proc/sea_crossing_below_deck_ok(path)
-	return ispath(path, /obj/structure/loft/below_deck) || ispath(path, /obj/structure/loft_stairs/below_deck)
+	return ispath(path, /obj/structure/loft/below_deck) || ispath(path, /obj/structure/loft_stairs/below_deck) || ispath(path, /obj/structure/loft/upper_deck) || ispath(path, /obj/structure/loft_stairs/deck_ladder) || ispath(path, /obj/structure/loft/wall)
 
 // Ladders that cross with her, rebuilt in pairs between her deck and hold.
 /// Returns TRUE when path is a ladder type that may cross.
@@ -480,7 +481,14 @@
 		fitting_storey = 0
 		if (M.loc != T || QDELETED(M) || M == tiller)
 			continue
-		if ((istype(M, /obj/structure) && !istype(M, /obj/structure/loft)) || istype(M, /obj/item))
+		if (istype(M, /obj/structure/loft))
+			// A storey piece notes its storey only when it is not its kind's own
+			// (a wall of her second deck).
+			var/obj/structure/loft/piece = M
+			if (piece.storey != initial(piece.storey))
+				fitting_storey = piece.storey
+				fitting_at = entries.len
+		else if (istype(M, /obj/structure) || istype(M, /obj/item))
 			fitting_storey = storey_of(M)
 			fitting_at = entries.len
 		// A vehicle's parts and boot cargo are in its own record.
@@ -883,7 +891,13 @@ var/global/list/sea_crossing_marked = list()
 		for (var/list/E in tile[3])
 			// The thing just built stood on a storey (storey_fittings.dm).
 			if (E[1] == "y")
-				if (istype(last_made, /obj/structure))
+				if (istype(last_made, /obj/structure/loft))
+					var/obj/structure/loft/piece = last_made
+					piece.storey = E[2]
+					piece.hide_level = storey_hide_level(E[2])
+					piece.invisibility = piece.hide_level
+					piece.loft_ghost_show()
+				else if (istype(last_made, /obj/structure))
 					var/obj/structure/S = last_made
 					S.storey_fitting_put(E[2])
 				else if (istype(last_made, /obj/item))
