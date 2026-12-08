@@ -155,7 +155,8 @@
 // and the Harbour board abreast of 23.
 /proc/platform_cab_mfd_checks(obj/structure/trains/locomotive/E, mob/living/human/driver, mob/living/human/fireman, mob/living/human/guest, obj/structure/rails/split/switcher/SW)
 	var/list/pages = E.mfd_pages(driver)
-	platform_check("cab_mfd/pages_for_whoever_stands_in_the_cab", pages.len == 2 && pages[1] == "DRIVE" && pages[2] == "LINE" && E.mfd_usable(driver) && E.mfd_usable(fireman) && !E.mfd_usable(guest) && vehicle_mfd_open(driver, E) && !vehicle_mfd_of(driver, 1))
+	var/list/guest_pages = E.mfd_pages(guest)
+	platform_check("cab_mfd/pages_for_whoever_stands_in_the_cab", pages.len == 4 && pages[1] == "DRIVE" && pages[2] == "LINE" && pages[3] == "STOP" && pages[4] == "TRAIN" && E.mfd_usable(driver) && E.mfd_usable(fireman) && (!guest_pages || (guest_pages.len == 1 && guest_pages[1] == "TRAIN")) && vehicle_mfd_open(driver, E) && !vehicle_mfd_of(driver, 1))
 
 	// The line ahead, traced over the rails.
 	var/list/L = E.mfd_line(40)
@@ -211,3 +212,98 @@
 	E.driving = FALSE
 	E.rail_speed = 0
 	platform_check("cab_mfd/stopping_distance", isnum(stop) && stop > 0 && stop < 40)
+
+	// STOP: standing cars ahead come first, and nothing past them is offered.
+	var/obj/structure/trains/wagon = new(platform_turf(458, 24))
+	wagon.set_dir(NORTH)
+	var/list/S = E.mfd_stop()
+	var/list/targets = S["targets"]
+	var/list/lamps = S["lamps"]
+	var/list/slow_lamp = lamps.len ? lamps[1] : list("", FALSE)
+	var/cars_first = S["target"] == "cars" && S["tiles"] == 3 && targets.len == 2 && lamps.len == 2 && slow_lamp[1] == "SLOW" && slow_lamp[2] && S["coupler"] == "hand" && isnull(S["fault"])
+	var/list/board_target = targets.len >= 2 ? targets[2] : list()
+	var/board_id = board_target["id"]
+	var/list/past = E.mfd_stop("end")
+	qdel(wagon)
+	platform_check("cab_mfd/stop_up_to_standing_cars", cars_first && past["target"] == "cars")
+
+	// To a station board: three tiles short, and the brake marked when it is time.
+	S = E.mfd_stop(board_id)
+	lamps = S["lamps"]
+	var/list/at_board = lamps.len >= 2 ? lamps[2] : list("", TRUE)
+	var/short = istext(board_id) && findtext(board_id, "station:") == 1 && S["target"] == board_id && S["tiles"] == 3 && at_board[1] == "AT BOARD" && !at_board[2] && findtext(S["fault"], "3 tiles short") && !S["brake_now"]
+	E.driving = TRUE
+	E.rail_speed = 4
+	var/list/running = E.mfd_stop(board_id)
+	E.driving = FALSE
+	E.rail_speed = 0
+	var/list/end_too = E.mfd_stop("end")
+	platform_check("cab_mfd/stop_at_a_station_board", short && running["brake_now"] && running["speed"] == 144 && end_too["target"] == "end" && end_too["tiles"] == 5)
+
+	// TRAIN: the guard's journal as a page, with the reader's vehicle marked.
+	var/list/C = E.mfd_reading("TRAIN", driver)
+	var/list/rows = C["cars"]
+	var/list/first_row = rows && rows.len ? rows[1] : list()
+	var/list/journal = train_list_lines(E)
+	platform_check("cab_mfd/train_page", rows && rows.len == C["vehicles"] && journal.len == rows.len + 1 && first_row["n"] == 1 && first_row["engine"] == "stopped" && first_row["here"] && C["tiles"] >= rows.len && C["weight"] > 0 && istext(C["tail"]))
+
+	// Beside the train but out of the cab: the TRAIN page alone, and nothing to press.
+	var/mob/living/human/platform_rider/porter = new(platform_turf(459, 19))
+	var/list/beside = E.mfd_pages(porter)
+	var/list/blank_drive = E.mfd_reading("DRIVE", porter)
+	var/why = E.mfd_order("DRIVE", "control", "Throttle up", porter)
+	var/list/away = list()
+	porter.loc = platform_turf(466, 10)
+	away = E.mfd_pages(porter)
+	qdel(porter)
+	platform_check("cab_mfd/aboard_reads_the_train_only", beside && beside.len == 1 && beside[1] == "TRAIN" && E.mfd_usable(driver) && !blank_drive.len && istext(why) && E.throttle == 0 && !away)
+	platform_personal_mfd_checks(guest)
+
+// The personal status display (code/modules/mfd/personal_mfd.dm) on a whole
+// person (the riders here have no species or limbs): offered to themselves alone, every page reads, a broken arm and a
+// flea-ridden, filthy, worn garment show where they should.
+/proc/platform_personal_mfd_checks(mob/living/human/other)
+	if (!all_species.len)
+		makeDatumRefLists()
+	if (!GLOB.stat_set_event)
+		GLOB.stat_set_event = new
+		GLOB.name_set_event = new
+	var/mob/living/human/H = new(get_turf(other))
+	H.stat = CONSCIOUS
+	var/list/pages = H.mfd_pages(H)
+	platform_check("personal_mfd/offered_to_self_only", pages && pages.len == 4 && pages[1] == "HEALTH" && pages[4] == "CONDITIONS" && isnull(H.mfd_pages(other)) && H.mfd_usable(H) && !H.mfd_usable(other) && istext(H.mfd_order("HEALTH", "exam", null, other, null)))
+
+	var/list/health = H.mfd_reading("HEALTH", H, null)
+	var/list/limbs = health["limbs"]
+	var/list/first = limbs && limbs.len ? limbs[1] : null
+	var/list/needs = H.mfd_reading("NEEDS", H, null)
+	platform_check("personal_mfd/pages_read", limbs && limbs.len >= 11 && first["part"] == "head" && isnum(health["temp"]) && istext(health["pain"]) && isnum(needs["water"]) && isnum(needs["hygiene"]) && istext(needs["mood_word"]) && islist(H.mfd_reading("GEAR", H, null)["items"]) && islist(H.mfd_reading("CONDITIONS", H, null)["list"]))
+
+	var/obj/item/organ/external/arm = H.organs_by_name["l_arm"]
+	var/old_status = arm.status
+	arm.status |= ORGAN_BROKEN
+	var/broken_mark = FALSE
+	for (var/list/L in H.mfd_health()["limbs"])
+		if (L["part"] == "l_arm" && ("broken" in L["marks"]))
+			broken_mark = TRUE
+	var/broken_condition = FALSE
+	for (var/list/C in H.mfd_conditions())
+		if (C["text"] == "A broken bone" && C["level"] == "bad")
+			broken_condition = TRUE
+	arm.status = old_status
+	platform_check("personal_mfd/broken_arm_shows", broken_mark && broken_condition)
+
+	var/obj/item/clothing/cloth = new /obj/item/clothing(get_turf(H))
+	var/held = H.put_in_hands(cloth)
+	cloth.dirtyness = 80
+	cloth.fleas = TRUE
+	cloth.health = round(initial(cloth.health) / 4)
+	var/list/row = null
+	var/slot = null
+	for (var/list/R in H.mfd_gear()["items"])
+		if (R["name"] == cloth.name)
+			row = R
+			slot = R["slot"]
+	platform_check("personal_mfd/gear_condition_dirt_fleas", held && row && row["condition"] == 25 && row["word"] == "falling apart" && row["dirt_word"] == "extremely dirty" && row["fleas"] && H.mfd_gear_slots()[slot] == cloth && isnull(H.mfd_order("GEAR", "look", slot, H, null)) && istext(H.mfd_order("GEAR", "look", "Nowhere", H, null)))
+	qdel(cloth)
+	qdel(H)

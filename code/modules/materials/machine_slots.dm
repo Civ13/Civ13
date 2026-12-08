@@ -720,10 +720,12 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 
 /obj/structure/loom/finish_work()
 	if (current_work)
-		// The preview was sized before the wait. Don't use it if the input changed.
-		if (QDELETED(current_user) || QDELETED(current_material) || current_material.loc != current_user || current_material.amount * loom_yield(current_material) != current_work.amount)
+		// The preview was sized before the wait. Check the stock before asking
+		// the hand to release it; neither a save nor a normal finish can skip payment.
+		var/material_changed = QDELETED(current_user) || QDELETED(current_material) || current_material.loc != current_user || current_material.amount * loom_yield(current_material) != current_work.amount
+		if (material_changed || !current_user.transfer_held_item_to(current_material, src))
 			if (!QDELETED(current_user))
-				to_chat(current_user, SPAN_NOTICE("The material for this weave changed. Start again with the remaining stock."))
+				to_chat(current_user, SPAN_NOTICE(material_changed ? "The material for this weave changed. Start again with the remaining stock." : "You could not feed the material into the loom."))
 			QDEL_NULL(current_work)
 			current_material = null
 			current_user = null

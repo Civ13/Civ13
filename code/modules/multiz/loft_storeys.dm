@@ -1,4 +1,4 @@
-// PROTOTYPE (branch only, not for live): a second storey with no z-level.
+// Storeys with no z-level: a loft over a room and a crawlspace under its floor.
 //
 // A loft is an upper floor built on the street's own level. Its floor and walls
 // are objects on the same tiles as the rooms under them, like the raised deck
@@ -40,11 +40,13 @@
 //   - The person up there has a label at the top of the screen for as long as
 //     they are on the loft (/obj/screen/loft_label).
 //
-// What this prototype leaves out (see the findings write-up): atmospherics,
-// fire, explosions, other sounds, light from lamps on the loft, projectiles crossing
-// storeys, throwing, pulling, animals and NPCs on lofts, saving a person's
-// place on a loft (they wake downstairs), lofts open to the sky, and more than
-// one loft over the same tile.
+// Shots keep to their storey and cross floors only where they were aimed
+// ("Shooting between storeys" below); a crawlspace is "Under the floorboards".
+//
+// Not covered yet (see the findings write-up): atmospherics, fire, explosions,
+// other sounds, light from lamps on the loft, throwing, pulling, animals and
+// NPCs on lofts, saving a person's place on a loft (they wake downstairs),
+// lofts open to the sky, and two lofts stacked over the same tile.
 
 #define LOFT_INVISIBILITY 30
 // A crawlspace under the floorboards is hidden from the loft as well as the

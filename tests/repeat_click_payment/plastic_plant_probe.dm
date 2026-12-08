@@ -58,6 +58,11 @@ var/plastic_pot_probe_runtime_error = FALSE
 		plastic_pot_probe_coconut(2, null)
 		plastic_pot_probe_coconut(4, "Wavy Coconut Tree")
 		plastic_pot_probe_coconut(6, "Cancel")
+		potted_trowel_cancel(/obj/structure/plant_pot/clay/light/filled, 2, null)
+		potted_trowel_cancel(/obj/structure/plant_pot/clay/light/filled, 3, "Flowers")
+		potted_trowel_cancel(/obj/structure/plant_pot/medium_planter/clay/yellow/filled, 4, null)
+		potted_trowel_cancel(/obj/structure/plant_pot/medium_planter/clay/yellow/filled, 5, "Rocks")
+		potted_trowel_cancel(/obj/structure/plant_pot/medium_planter/clay/yellow/filled, 6, "Cancel & Empty Pot")
 	catch(var/exception/e)
 		plastic_pot_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = plastic_pot_probe_checks, "failures" = plastic_pot_probe_failures, "runtime_error" = plastic_pot_probe_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -113,3 +118,28 @@ var/plastic_pot_probe_runtime_error = FALSE
 	else
 		plastic_pot_probe_check(seeds.amount == 2 && seeds.loc == builder, "cancelling the coconut picker does not spend a seed")
 		plastic_pot_probe_check(!QDELETED(pot) && pot.loc == site && !pot.filled_type && !result, "cancelling the coconut picker keeps the original empty planter")
+
+/// Closing either trowel prompt must keep the existing decoration.
+/proc/potted_trowel_cancel(pot_path, x, answer)
+	var/turf/site = locate(x, 8, 1)
+	var/obj/structure/plant_pot/pot = new pot_path(site)
+	pot.filled = TRUE
+	var/flower_sprite = "[pot.planttype]s"
+	pot.icon_state = flower_sprite
+	pot.desc = "An existing sunflower."
+	var/mob/living/human/builder = new(get_step(site, SOUTH))
+	builder.canmove = TRUE
+	builder.stat = CONSCIOUS
+	builder.hand = 0
+	var/obj/item/weapon/material/trowel/tool = new
+	plastic_pot_probe_check(builder.put_in_r_hand(tool), "trowel starts in the builder's hand")
+	var/datum/agent_character/actor = new
+	agent_characters[builder] = actor
+	actor.pending_choice = answer
+	actor.pending_choice_until = world.time + 100
+	pot.attackby(tool, builder)
+	if (answer == "Cancel & Empty Pot")
+		var/obj/structure/plant_pot/medium_planter/clay/yellow/result = locate() in site
+		plastic_pot_probe_check(QDELETED(pot) && result && !result.filled && result.icon_state == "plant_pot-03", "explicitly emptying the planter still removes the decoration")
+	else
+		plastic_pot_probe_check(!QDELETED(pot) && pot.loc == site && pot.filled && pot.icon_state == flower_sprite && pot.desc == "An existing sunflower.", "closing [answer ? "the design" : "the category"] picker keeps the existing decoration")

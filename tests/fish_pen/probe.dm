@@ -78,6 +78,14 @@ var/fp_runtime_error = FALSE
 	P.loc = pond
 	P.update_icon()
 	fp_check(P.in_water() && P.icon_state == "fish_pen_water", "fresh water admits the pen")
+	S1.nodrop = TRUE
+	P.attackby(S1, U)
+	fp_check(P.stock == 0 && !QDELETED(S1) && U.get_active_hand() == S1, "a fish that cannot leave the hand is not released")
+	S1.nodrop = FALSE
+	if (QDELETED(S1))
+		P.stock = 0
+		S1 = new(U)
+		fp_hold(U, S1)
 	P.attackby(S1, U)
 	var/obj/item/weapon/reagent_containers/food/snacks/rawfish/salmon/S2 = new(U)
 	fp_hold(U, S2)
@@ -96,10 +104,25 @@ var/fp_runtime_error = FALSE
 	// Feeding: grain, seeds by the seed, meat; capped.
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/wheat/G = new(U)
 	fp_hold(U, G)
+	G.nodrop = TRUE
+	P.attackby(G, U)
+	fp_check(P.feed == 0 && !QDELETED(G) && U.get_active_hand() == G, "protected grain is not consumed as feed")
+	G.nodrop = FALSE
+	if (QDELETED(G))
+		P.feed = 0
+		G = new(U)
+		fp_hold(U, G)
 	P.attackby(G, U)
 	fp_check(P.feed == 2 && QDELETED(G), "grain is feed")
+	var/obj/item/stack/farming/seeds/wheat/loose_seeds = new(shore, 2, FALSE)
+	P.attackby(loose_seeds, U)
+	fp_check(P.feed == 2 && !QDELETED(loose_seeds) && loose_seeds.amount == 2, "the pen does not take loose seeds the keeper never held")
 	var/obj/item/stack/farming/seeds/wheat/Sd = new(U, 30)
 	fp_hold(U, Sd)
+	Sd.nodrop = TRUE
+	P.attackby(Sd, U)
+	fp_check(P.feed == 2 && Sd.amount == 30 && U.get_active_hand() == Sd, "protected seeds do not get used up")
+	Sd.nodrop = FALSE
 	P.attackby(Sd, U)
 	fp_check(P.feed == 20 && Sd.amount == 12, "seeds feed one each up to the cap, the rest stay")
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/wheat/G2 = new(U)

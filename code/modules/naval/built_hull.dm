@@ -247,9 +247,23 @@
 	options.Insert(options.Find("Refit the hull"), craft.prize_helm_options(H))
 	// The duty tally and sharing out a haul (crew_life.dm).
 	options.Insert(options.Find("Refit the hull"), craft.articles_helm_options(H))
+	// The same helm laid out large in a window or two (hull_mfd.dm).
+	options.Insert(1, "Helm displays")
 	var/choice = WWinput(H, status_text(), name, "Cancel", options)
 	if (!choice || choice == "Cancel" || !craft || get_dist(H, src) > 1)
 		return
+	if (choice == "Helm displays")
+		var/why = vehicle_mfd_open(H, src)
+		if (why)
+			to_chat(H, SPAN_WARNING(why))
+		return
+	helm_choice(H, choice)
+
+// Carries out choice, one of the options the helm menu offers, for H at the
+// tiller. The menu and the helm displays (hull_mfd.dm) both order through it,
+// so the refusals and the crew's words are the same.
+/// Carries out the helm menu option choice for H standing at the tiller.
+/obj/structure/hull_tiller/proc/helm_choice(mob/living/human/H, choice)
 	reclaim_agent_approach(H)
 	if (choice in list("Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "Head north", "Head east", "Head south", "Head west", "Leave these waters", "Sail over the horizon", "Set out on a voyage", "Refit the hull"))
 		var/plank = craft.gangplank_refusal()

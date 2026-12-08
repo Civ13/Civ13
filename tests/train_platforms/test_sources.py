@@ -900,7 +900,7 @@ class TrainPlatformSourceTests(unittest.TestCase):
         # a name board speaks both ways
         self.assertIn('if (!S.speaks_to(heading) || !isturf(S.loc))', signals)
         conductor = (ROOT / 'code/modules/1713/train_conductor.dm').read_text(encoding='utf-8')
-        self.assertIn('heading += train_tail_lamp_text(cars)', conductor)
+        self.assertIn('"tail" = train_tail_lamp_text(cars)', conductor)
         for word in ('spawn(', 'sleep(', 'while (', 'process('):
             self.assertNotIn(word, stations)
         states = set(re.findall(r'state = "([^"]+)"', dmi_description(ROOT / 'icons/obj/vehicles/train_platforms.dmi')))

@@ -163,14 +163,15 @@
 		O.speed_y = 0
 		return FALSE
 	if (steer_on())
-		// Any heading: turn towards the keys, then roll along it (craft/vehicle_free_steer.dm).
+		// Any heading: turn while a turn key is held, then roll along it (craft/vehicle_free_steer.dm).
 		steer_update()
 		steer_seat_riders()
 		var/list/split = steer_split(speed)
 		O.speed_x = split[1]
 		O.speed_y = split[2]
 		O.pulse()
-		return O.blocked_dir ? TRUE : FALSE
+		// Against a wall at an angle it slides along it (vehicle_free_steer.dm).
+		return O.blocked_dir ? !steer_slide(O, split) : FALSE
 	var/d = vehicle_offset_heading()
 	O.speed_x = (d & EAST) ? speed : ((d & WEST) ? -speed : 0)
 	O.speed_y = (d & NORTH) ? speed : ((d & SOUTH) ? -speed : 0)
@@ -299,9 +300,9 @@
 		held |= driver.movement_northsouth
 	if (driver.movement_eastwest)
 		held |= driver.movement_eastwest
-	// Steering freely, any key paddles: she turns towards it as she goes.
-	if (held && steer_on())
-		return TRUE
+	// Steering freely, forward paddles; left and right turn her (craft/vehicle_free_steer.dm).
+	if (steer_on())
+		return driver.movement_northsouth == NORTH
 	return (held & driver.dir) ? TRUE : FALSE
 
 /obj/structure/vehicle/raft/processmove(m_dir = null)

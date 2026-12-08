@@ -4,8 +4,8 @@ Anything that floats is built from the crafting menu's **vehicle parts** section
 
 | Boat | Best for | Crew | Propulsion |
 | --- | --- | --- | --- |
-| [Dugout canoe](#dugout-canoe) | Rivers, lakes and the shallows from the first age | 2 + 1 cargo | Paddling (direction keys) |
-| [Raft](#raft) | Crossing a river or lake early on | 1 | Paddling (direction keys) |
+| [Dugout canoe](#dugout-canoe) | Rivers, lakes and the shallows from the first age | 2 + 1 cargo | Paddling (W, turn with A and D) |
+| [Raft](#raft) | Crossing a river or lake early on | 1 | Paddling (W, turn with A and D) |
 | [Outrigger canoe](#outrigger-canoe) | Coasts and open sea crossings | 2 + 1 cargo | Paddling, then a sail or an engine if you add one |
 | [Rigid hull inflatable boat (RHIB)](#rigid-hull-inflatable-boat) | Sturdier motorboat with a bigger engine | 2 + 1 cargo | Engine |
 | [Modular ship](#modular-ships) | Carrying a crew, cargo and guns | As many as fit | Masts and sails, or an engine |
@@ -113,7 +113,7 @@ Cold War ports move freight in steel containers.
 4. Repeat char and hollow three times. After the third time the log is a canoe.
 5. Drag it into the water and climb in. It carries two people and one crate.
 
-<img src="../images/Paddle.png"> Craft a **paddle** from 2 wood. If the person steering holds a paddle, the canoe moves much faster. Steer the canoe like a [raft](#raft): hold a direction key to paddle, and the canoe turns towards it, a little quicker than a raft; let go to drift to a stop.
+<img src="../images/Paddle.png"> Craft a **paddle** from 2 wood. If the person steering holds a paddle, the canoe moves much faster. Steer the canoe like a [raft](#raft): hold **W** to paddle and **A** or **D** to turn, a little quicker than a raft; let go to drift to a stop.
 
 A canoe is for rivers, lakes and the shallows along a coast. It won't go out onto the open sea, and on salt water it stays ashore in a strong wind until the wind drops. For the sea, lash an outrigger to it: see [Outrigger canoe](#outrigger-canoe).
 
@@ -121,7 +121,7 @@ A canoe is for rivers, lakes and the shallows along a coast. It won't go out ont
 
 1. Craft a **raft** from 10 wood logs, at the water's edge or anywhere you can [drag it](#hauling-a-boat-over-land) from.
 2. Drag yourself onto the raft to climb aboard. A raft carries only you.
-3. Hold a **direction key** to paddle that way; the raft turns towards it (two keys for a diagonal) and glides along the way it points while you hold it, then drifts to a stop within about half a tile when you let go. It only goes onto water. **Ctrl and a direction key** turns it to face straight that way, square with the tiles.
+3. Hold **W** (or the up arrow) to paddle; the raft glides along the way it points while you hold it, then drifts to a stop within about half a tile when you let go. Hold **A** or **D** (or the left and right arrows) to turn it left or right, paddling or not. It only goes onto water. **Ctrl and a direction key** turns it to face straight that way, square with the tiles.
 4. Click the raft to get off.
 
 On some maps the open sea is closed to rafts, and you will be told you can't go further. To recover the wood, hit the raft with a hammer: you get 5 planks and a rope back.
@@ -137,7 +137,7 @@ Build her on a finished [dugout canoe](#dugout-canoe). The canoe has to be empty
 
 A hammer knocks unlashed booms off again and gives the wood back.
 
-She carries two people and one crate and is paddled like a dugout: hold a direction key, and hold a [paddle](#dugout-canoe) to go faster. Steady or not, she is still a small boat and can be [damaged and swamped](#damaged-small-boats).
+She carries two people and one crate and is paddled like a dugout: hold **W** and turn with **A** and **D**, and hold a [paddle](#dugout-canoe) to go faster. Steady or not, she is still a small boat and can be [damaged and swamped](#damaged-small-boats).
 
 To take a dugout or an outrigger canoe apart, empty her and hit her with a hammer. You get about half the wood back, and all the rope, the sail and the engine.
 
@@ -146,7 +146,7 @@ To take a dugout or an outrigger canoe apart, empty her and hit her with a hamme
 Use a **small sail** on an empty outrigger canoe to step a mast. She can't carry a sail and an engine at once.
 
 - From the steering seat, right-click the canoe and choose **Set or Furl Sail**.
-- With the sail set, steer with the direction keys as usual. The wind drives her whenever that is faster than paddling, so a sail never slows you down. See [Sailing and the wind](#sailing-and-the-wind).
+- With the sail set, steer with **W**, **A** and **D** as usual. The wind drives her whenever that is faster than paddling, so a sail never slows you down. See [Sailing and the wind](#sailing-and-the-wind).
 - In a calm you are back to the paddle.
 - **Strike Mast** on the right-click menu takes the mast down and gives the sail back.
 
@@ -156,7 +156,7 @@ Use a **small sail** on an empty outrigger canoe to step a mast. She can't carry
 2. Drag the engine onto an empty outrigger canoe that has no mast.
 3. Use a **fuel tank of up to 150 units** on her. The 120u small fuel tank and the bike tanks fit.
 4. Fill the tank by using a barrel or other container of the fuel your engine burns on her. Examine her to see how much fuel is left.
-5. From the steering seat, right-click the canoe and choose **Start or Stop Engine**, then hold a direction key to drive. A bigger engine is faster and burns more fuel for every tile. If the tank runs dry the engine stops and you paddle home.
+5. From the steering seat, right-click the canoe and choose **Start or Stop Engine**, then hold **W** to drive and turn with **A** and **D**. A bigger engine is faster and burns more fuel for every tile. If the tank runs dry the engine stops and you paddle home.
 
 A **wrench** takes the engine and tank off again.
 
@@ -576,6 +576,7 @@ The **personal submersible** is a small sealed submersible for two. Craft it fro
 - **Battery:** moving, the lamps and the air scrubbers all run on the battery. Check it with **Gauges**. If the battery goes flat, the lamps go out and the submersible stops where it is. A powered submersible charger within two tiles recharges it, either at a pier on the surface or in a docking bay.
 - **Air:** the cabin holds its own air. While there is charge, an oxygen flask and the scrubbers keep that air fresh. The cabin airs out every time the submersible is on the surface or docked.
 - **Lamps and sonar:** **Toggle Lamps** lights the water around you, and **Sonar Ping** reports the depth and the rock around you. Both scare off shoals, but both also draw deep rays and abyssal hunters. A ram dents the hull but can't wreck the submersible on its own.
+- **Displays:** choose **Displays** in the Submersible tab to open its DIVE window, which you can drag onto a second monitor. It shows whether you are on the surface, under water or docked, the depth against what the hull is rated for, the last sonar ping drawn as a compass rose, battery, hull and oxygen flask, the cabin air and who sits where. The pilot's keys dive, surface, dock and launch; anyone aboard can work the lamps and the sonar.
 - **Docking:** a [moon pool module](Guide_to_Underwater_Bases.md) on the seabed works as a docking bay for one submersible, and so does a [submersible bay](#diving-a-hull-you-built) in a dived submarine. Bring the submersible within a few tiles of the module and choose **Dock or Launch**. It rises into the pool, and the crew can climb out into the module. A charger inside the module recharges it. Choose **Dock or Launch** again to drop back out into the sea.
 
 ## Slipway ships
@@ -755,6 +756,15 @@ Click the tiller to sail:
 | **Refit the hull** | At anchor: surveys the hull again after you added or cut away floors. Her sides must be closed first |
 | **Strike the hull** | She stops being a ship; the floors stay where they are |
 
+**Helm displays** at the top of the tiller's menu opens a bigger window of her instruments that you can drag onto a second monitor. Open it again for a second window on another page; the keys along the bottom turn its pages.
+
+- **HELM:** the engine-order telegraph, a compass with her heading, a turn under way and the wind on her sails, her anchor, lights and lookout, her drives with their fuel and what the lookout sees ahead. Its keys ring the telegraph, bring her round, and drop or weigh the anchor. While the window has focus, **W**/**S** move the telegraph, **Q**/**E** bring her round to port or starboard and **A** works the anchor.
+- **HULL:** water in her bilge against what she holds before she is awash, holes, patches, seams, each compartment from bow to stern, pumps, her anchor's hold, fouling and load.
+- **WATCH:** everyone aboard and where they stand, the lookout and what they call, and the ship's work that is due.
+- **CHART:** a plot around her with the ships, boats and aircraft her lookout sees and the harbours on this sea, with a key to make for a berth.
+
+The keys give the same orders as the tiller's menu, with the same rules.
+
 - **Sails:** with nothing to drive her she is poled along at slow ahead. Craft a **ship mast** (15 planks, vehicle parts), stand it on one of her floors and rig a **small sail** on it (click the mast with the sail). With the wind across her, one rigged mast gives half ahead to a hull of up to **31 tiles**, two masts up to 62, and so on. Running straight before the wind a mast drives 23 tiles, and beating into it only 8 (see [Sailing and the wind](#sailing-and-the-wind)). The tiller tells you how many sails are drawing, how the wind stands to her and the best speed she makes. Sails are set while she is under way and furled at anchor, and need no fuel.
 - **Oars:** craft **rowing benches** (6 planks each, Oared Ships) and set them on her floors. Someone sitting on a bench (drag yourself onto it) rows when she is under way. Each manned bench pushes **4 tiles** of hull, and oars count toward full ahead as well as half ahead, so seven benches row a 13-tile galley at full ahead. Rowing tires the rowers: slow ahead can be kept up for as long as you like, half ahead wears a crew out over a few minutes and full ahead in about two. A rower who is spent stops pulling and she loses way, so change rowers or ease off and let them rest. On a [voyage](#voyages-to-new-lands) oars are no faster than sails.
 - **Engines:** stand any engine on one of her floors and start it as you would ashore: a steam engine with its fire lit beside it, or a fuel engine with a fuel tank connected. A running engine pushes as much as its power output. Half ahead needs **1 push for every tile of hull** from sails and engines together; full ahead needs **2 for every tile from engines and oars**. So a 66-power hot bulb engine drives 66 tiles at half ahead or 33 at full. The tiller shows what her drives push and what her hull needs.
@@ -773,6 +783,7 @@ Click the tiller to sail:
     - An open port on a deck that is **awash** lets in water, about 4 bucketfuls a minute each, until it is shut.
 - **Barring:** from aboard her, right-click a shut gangway or gun port and choose **Bar or Unbar**. A barred gate will not open from outside. Anyone there can only hammer on it, and her crew hear it, or break it down. Unbar it from aboard to open it.
 - **Cargo hatch:** craft a **cargo hatch** (6 wood, railings, with Cooperage & Containers) and build it on her main deck over her hold. Click it to open or batten it down. While it is open, drag a crate onto it to lower the crate into the hold, or stand on it and click it to climb down. Shut, it is deck.
+- **Deck locker:** craft a **deck locker** (4 wood, railings, with Cooperage & Containers) to stow gear under the deck of a boat or ship that has no hold. It lies flat in the deck, so people walk over it whether it is open or shut. Click it to open or close it, and use it like a chest. What is in it sails, is saved and crosses the sea with her. It has no way down: it is only a locker.
 - **Lifeboat davits:** craft **lifeboat davits** (6 steel, railings, with Steelmaking) and build them on her edge facing out over the water.
     - **Stowing a boat:** with her stopped, bring an empty raft, canoe or boat afloat right under the davits, then drag it onto them. It is hoisted aboard in eight seconds and rides there.
     - **Lowering it:** click the davits to lower the boat into the water beside her, then climb down into it.
@@ -1047,6 +1058,7 @@ Use the diving station and choose **Dive**. She goes down onto the dark water un
 - She makes way at **half ahead** at most and turns as usual. She will not go into water deeper than her hull is built for, and she must surface before she leaves the map.
 - Her **air bank** tops up the air in her compartments. It fills on the surface, and under water only from a cabled, powered diving station.
 - To come up, use the diving station and choose **Surface**. Blowing her tanks takes one breath of air from the bank for every tile of her hull, so with too little air she stays down until power refills it.
+- **Diving displays** at the diving station opens her DIVE window: whether she is surfaced, dived or has lost her trim, the water under her against her rating, her air bank against what it takes to blow her tanks, ballast trim, bilge, the air in each compartment, deep plating and station power, and why she cannot dive or surface just now. Its key dives or surfaces her. Her tiller's [helm displays](#building-your-own-hull) gain the same DIVE page to read, without the key.
 - If she floods too far she loses her trim and lies on the bottom like any foundered hull. Patch her and pump her out to raise her.
 
 **Docking to a seabed base.** Build a watertight door into the edge of her hull. Dived, bring that door right up against a hatch in the hull of an [underwater base](Guide_to_Underwater_Bases.md) module, such as an airlock's outer hatch. The door and the hatch then make a sealed collar: open both and her crew walk between the base and the submarine without diving suits, and neither floods. Shut the door and the hatch before she leaves. If she moves off with them open, or the module floods, the sea comes in as usual.

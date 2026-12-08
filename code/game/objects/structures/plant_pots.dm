@@ -88,6 +88,20 @@
 		C.bitecount = potted_bitecount
 	return P
 
+// Finishes a trowel choice only while the same pot and held tool are still available.
+/obj/structure/plant_pot/proc/commit_trowel_design(choice, obj/item/tool, mob/user, turf/site, empty_type, decorated_type)
+	if (!choice || QDELETED(src) || !site || loc != site || filled_type || QDELETED(user) || QDELETED(tool) || tool.loc != user || user.get_active_hand() != tool || !Adjacent(user) || user.incapacitated())
+		return null
+	var/emptying = choice == "Cancel & Empty Pot"
+	if (emptying && !filled)
+		return null
+	var/replacement_type = emptying ? empty_type : decorated_type
+	var/obj/structure/plant_pot/replacement = new replacement_type(site)
+	replacement.anchored = anchored
+	to_chat(user, emptying ? "You empty \the [src]." : "You finish refilling \the [src].")
+	qdel(src)
+	return emptying ? null : replacement
+
 /// Sets the pot S to look like the chosen potted tree of planttype.
 /proc/set_potted_tree_appearance(obj/structure/plant_pot/S, choice, planttype)
 	if (choice == "Cherry Blossom Tree")
@@ -185,19 +199,22 @@
 				return
 
 		else
+			var/turf/trowel_site = get_turf(src)
+			var/empty_type = /obj/structure/plant_pot/clay/light
+			var/decorated_type = /obj/structure/plant_pot/clay/light/filled
 			to_chat(user, "You start refilling the pot using the trowel...")
 			if (do_after(user, 15, src))
-				to_chat(user, "You finish refilling the pot.")
-				var/obj/structure/plant_pot/clay/light/filled/S = new /obj/structure/plant_pot/clay/light/filled(loc)
-				qdel(src)
-
 				var/choice = WWinput(user, "What type of potted plant?","Choose a plant type","Normal",list("Cancel & Empty Pot", "Trees", "Shrubs", "Flowers"))
 				if (choice == "Cancel & Empty Pot")
+					commit_trowel_design(choice, W, user, trowel_site, empty_type, decorated_type)
+					return
+				if (!choice)
 					return
 
 				if (choice == "Trees")
 					var/choice1 = WWinput(user, "Which kind of Tree?","Trees","Types",list("Cherry Blossom Tree","Small Fruit Tree", "Bonsai Tree", "Small Cypress Tree", "Small Conifer Tree", "Cancel & Empty Pot"))
-					if (choice1 == "Cancel & Empty Pot")
+					var/obj/structure/plant_pot/S = commit_trowel_design(choice1, W, user, trowel_site, empty_type, decorated_type)
+					if (!S)
 						return
 
 					set_potted_tree_appearance(S, choice1, planttype)
@@ -209,7 +226,8 @@
 
 				if (choice == "Shrubs")
 					var/choice2 = WWinput(user, "Which kind of Shrub?","Shrubbery","Types",list("Leafy Plant","Small Succulent", "Rubber Plant", "Thin Stemmmed House Plant", "Thick Stemmed House Plant", "Leafy Creeper", "Large Leafy Bush", "Cancel & Empty Pot"))
-					if (choice2 == "Cancel & Empty Pot")
+					var/obj/structure/plant_pot/S = commit_trowel_design(choice2, W, user, trowel_site, empty_type, decorated_type)
+					if (!S)
 						return
 
 					set_potted_shrub_appearance(S, choice2, planttype)
@@ -227,7 +245,8 @@
 
 				if (choice == "Flowers")
 					var/choice3 = WWinput(user, "Which kind of Flower?","Flowers","Types",list("Small Flower Bouquet", "Sunflower", "Purple Angel Trumpet", "Exotic Jungle Plant Flower Bouquet", "Titan-Anum Corpse Flower", "Corpse Flower", "Purple Hicynth", "Carnivorous Pitcher Plant", "Cancel & Empty Pot"))
-					if (choice3 == "Cancel & Empty Pot")
+					var/obj/structure/plant_pot/S = commit_trowel_design(choice3, W, user, trowel_site, empty_type, decorated_type)
+					if (!S)
 						return
 
 					set_potted_flower_appearance(S, choice3, planttype, "b")
@@ -292,19 +311,22 @@
 				return
 
 		else
+			var/turf/trowel_site = get_turf(src)
+			var/empty_type = /obj/structure/plant_pot/medium_planter/clay/yellow
+			var/decorated_type = /obj/structure/plant_pot/medium_planter/clay/yellow/filled
 			to_chat(user, "You start refilling the planter using the trowel...")
 			if (do_after(user, 15, src))
-				to_chat(user, "You finish refilling the planter.")
-				var/obj/structure/plant_pot/medium_planter/clay/yellow/filled/S = new /obj/structure/plant_pot/medium_planter/clay/yellow/filled(loc)
-				qdel(src)
-
 				var/choice = WWinput(user, "What type of potted plant?","Choose a plant type","Normal",list("Cancel & Empty Pot", "Trees", "Shrubs", "Flowers", "Rocks"))
 				if (choice == "Cancel & Empty Pot")
+					commit_trowel_design(choice, W, user, trowel_site, empty_type, decorated_type)
+					return
+				if (!choice)
 					return
 
 				if (choice == "Trees")
 					var/choice1 = WWinput(user, "Which kind of Tree?","Trees","Types",list("Cherry Blossom Tree","Small Fruit Tree", "Bonsai Tree", "Small Cypress Tree", "Large Cypress Tree", "Cancel & Empty Pot"))
-					if (choice1 == "Cancel & Empty Pot")
+					var/obj/structure/plant_pot/S = commit_trowel_design(choice1, W, user, trowel_site, empty_type, decorated_type)
+					if (!S)
 						return
 
 					set_potted_tree_appearance(S, choice1, planttype)
@@ -316,7 +338,8 @@
 
 				if (choice == "Shrubs")
 					var/choice2 = WWinput(user, "Which kind of Shrub?","Shrubbery","Types",list("Small Succulent", "Apple Topiary Bush", "Rubber Plant", "Thin Stemmmed House Plant", "Leafy Creeper", "Large Leafy Bush", "Large Jungle Bush", "Cancel & Empty Pot"))
-					if (choice2 == "Cancel & Empty Pot")
+					var/obj/structure/plant_pot/S = commit_trowel_design(choice2, W, user, trowel_site, empty_type, decorated_type)
+					if (!S)
 						return
 
 					set_potted_shrub_appearance(S, choice2, planttype)
@@ -333,7 +356,8 @@
 
 				if (choice == "Flowers")
 					var/choice3 = WWinput(user, "Which kind of Flower?","Flowers","Types",list("Small Flower Bouquet", "Sunflower", "Purple Angel Trumpet", "Exotic Jungle Plant Flower Bouquet", "Flower Bush", "Titan-Anum Corpse Flower", "Corpse Flower", "Purple Hicynth", "Carnivorous Pitcher Plant", "Cancel & Empty Pot"))
-					if (choice3 == "Cancel & Empty Pot")
+					var/obj/structure/plant_pot/S = commit_trowel_design(choice3, W, user, trowel_site, empty_type, decorated_type)
+					if (!S)
 						return
 
 					if (choice3 == "Flower Bush")
@@ -346,7 +370,8 @@
 
 				if (choice == "Rocks")
 					var/choice4 = WWinput(user, "Which kind of Rock?","Rocks","Types",list("Solitary Rock", "Cancel & Empty Pot"))
-					if (choice4 == "Cancel & Empty Pot")
+					var/obj/structure/plant_pot/S = commit_trowel_design(choice4, W, user, trowel_site, empty_type, decorated_type)
+					if (!S)
 						return
 
 					if (choice4 == "Solitary Rock")

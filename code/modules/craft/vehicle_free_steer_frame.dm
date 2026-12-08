@@ -1,0 +1,374 @@
+// ============================================================
+// Free steering for frame vehicles (docs/vehicle-offset.md)
+// ------------------------------------------------------------
+// Cars, trucks, buses and tanks steer like the one-tile vehicles
+// (craft/vehicle_free_steer.dm): while a player drives and the vehicle rolls
+// by pixels, left and right (A and D) turn its heading at its own turn rate
+// (a quarter turn in loaded_turntimer()), and it rolls along the heading.
+// Wheeled vehicles turn only while rolling; tracked ones also turn standing.
+//
+// The body keeps its frames on whole tiles, facing the nearest side to the
+// heading, so every rule that reads tiles and facings still works. Drawn, the
+// whole body (frames, wheels, seats, crew, cargo) is turned about its middle
+// by a share of the angle left over (free_steer_tilt, a third: at most 15
+// degrees), so what you see stays close to the tiles it fills. Riders stay
+// upright. The drawn turn is pixel_w/pixel_z on each part (never step_x/y,
+// which the offset owns) plus a transform on frames, covers and roofs.
+//
+// Past 45 degrees off its facing the body makes its usual quarter turn
+// (do_matrix, with the turning swing). If it has no room, the heading stops
+// at 45 degrees until it has.
+//
+// Each tile crossed is the vehicle's own tile step: for a crossing at the
+// side it faces that way for the step (steer_face()), so do_vehicle_check()
+// (crashes, mines, running over, grace walls) and do_move() work unchanged.
+//
+// Ctrl with a direction swings it round to that side and eases it back into
+// line with the tiles as it rolls on (steer_align), then squares it.
+//
+// Agents and drivers without a client, ships, aircraft, boats, bikes and
+// carriages, and anything that rolls by whole tiles keep their quarter turns.
+// ============================================================
+
+/obj/structure/vehicleparts/axis
+	var/free_steer = TRUE                   // TRUE for ground frame vehicles that turn to any heading.
+	var/free_steer_tilt = 1 / 3             // Share of the angle left over from its facing that the body is drawn turned by.
+	var/tmp/steer_heading = null            // Degrees clockwise from north; null = square on dir.
+	var/tmp/steer_float = null              // The heading with its fraction, between turns.
+	var/tmp/steer_last = -1                 // world.time of the last turn.
+	var/tmp/steer_timer = null              // The turn tick while a turn key is held and it stands.
+	var/tmp/steer_facing = FALSE            // TRUE while it faces the way of a tile step.
+	var/tmp/steer_side = 0                  // The facing to go back to after a tile step.
+	var/tmp/steer_was_reverse = FALSE       // reverse to go back to after a tile step.
+	var/tmp/list/steer_part_dirs = null     // Part = dir it had before a tile step (do_move faces every part the step's way).
+	var/tmp/steer_tilt = 0                  // The turn last drawn, in degrees.
+	var/tmp/steer_align = null              // A side asked for with Ctrl and a direction, in degrees, or null.
+	var/tmp/steer_any_driver = FALSE        // Tests: steer freely for a driver with no client.
+	var/tmp/list/steer_drawn = null         // Part = list(pixel_w, pixel_z) it is drawn off by for the turn.
+	var/tmp/steer_swing_until = 0           // world.time the turning swing of a quarter turn ends.
+
+/obj/structure/vehicleparts/axis/ship
+	free_steer = FALSE
+
+/obj/structure/vehicleparts/axis/aircraft
+	free_steer = FALSE
+
+/obj/structure/vehicleparts/axis/boat
+	free_steer = FALSE
+
+/obj/structure/vehicleparts/axis/bike
+	free_steer = FALSE
+
+/obj/structure/vehicleparts/axis/carriage
+	free_steer = FALSE
+
+// Every frame vehicle drawn turned right now (lazy: the global initialiser is full).
+var/global/list/steer_drawn_axes = null
+
+/// Returns TRUE when the vehicle steers freely right now: it can, a player drives it and it rolls by pixels.
+/obj/structure/vehicleparts/axis/proc/steer_on()
+	if (!free_steer || !driver || !isturf(loc) || transforming_vehicle)
+		return FALSE
+	if (!driver.client && !steer_any_driver)
+		return FALSE
+	return vehicle_offset_drives()
+
+/// Returns the heading in degrees, from the heading or else the facing.
+/obj/structure/vehicleparts/axis/proc/steer_angle()
+	if (isnum(steer_heading))
+		return steer_heading
+	return dir2angle(dir) || 0
+
+/// Returns TRUE when the vehicle runs on tracks and so turns standing.
+/obj/structure/vehicleparts/axis/proc/steer_tracked()
+	for (var/obj/structure/vehicleparts/movement/MV in wheels)
+		if (MV.is_track())
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when the vehicle may turn now: rolling, or standing on tracks.
+/obj/structure/vehicleparts/axis/proc/steer_can_turn()
+	if (isnull(turntimer))
+		return FALSE
+	if ((moving && currentspeed > 0) || offset_coast > 0)
+		return TRUE
+	return steer_tracked()
+
+/// Returns 1 while the driver holds right (turn clockwise), -1 while they hold left, else 0.
+/obj/structure/vehicleparts/axis/proc/steer_turn_way()
+	if (!driver)
+		return 0
+	if (driver.movement_eastwest == EAST)
+		return 1
+	if (driver.movement_eastwest == WEST)
+		return -1
+	return 0
+
+/// Returns the heading Ctrl asked for, eased back towards the tile line while off it, or null.
+/obj/structure/vehicleparts/axis/proc/steer_align_target()
+	if (!isnum(steer_align))
+		return null
+	var/datum/vehicle_offset/axis/O = offset_mover
+	if (!O || !(moving || offset_coast > 0))
+		return steer_align
+	// Off the line of its tiles: head back into it, more the further off it is.
+	var/off = 0
+	switch (steer_align)
+		if (0)
+			off = -O.ox
+		if (90)
+			off = O.oy
+		if (180)
+			off = O.ox
+		if (270)
+			off = -O.oy
+	return orbit_heading_normal(steer_align + clamp(off * 2, -30, 30))
+
+/// Turns the heading by the time since the last turn: with a turn key held, or towards a Ctrl side. Returns TRUE when it turned.
+/obj/structure/vehicleparts/axis/proc/steer_update()
+	var/turn = steer_turn_way()
+	if (turn)
+		steer_align = null
+	var/now = world.time
+	var/elapsed = (steer_last < 0 || now - steer_last > 2 * world.tick_lag) ? world.tick_lag : now - steer_last
+	steer_last = now
+	var/target = turn ? null : steer_align_target()
+	if ((!turn && !isnum(target)) || elapsed <= 0 || !steer_can_turn())
+		if (isnum(steer_align) && !turn)
+			steer_check_aligned()
+		return FALSE
+	if (!isnum(steer_float) || orbit_heading_normal(steer_float) != steer_angle())
+		steer_float = steer_angle()
+	// A quarter turn in loaded_turntimer() deciseconds.
+	var/most = 900 / max(1, loaded_turntimer()) * elapsed / 10
+	if (turn)
+		steer_float += turn * most
+		if (steer_float >= 360)
+			steer_float -= 360
+		else if (steer_float < 0)
+			steer_float += 360
+	else
+		var/delta = orbit_heading_delta(steer_float, target)
+		if (!delta && orbit_heading_normal(steer_float) == target)
+			steer_check_aligned()
+			return FALSE
+		if (abs(delta) <= most)
+			steer_float = target
+		else
+			steer_float += delta > 0 ? most : -most
+	var/whole = orbit_heading_normal(steer_float)
+	if (whole == steer_angle())
+		return FALSE
+	steer_heading = whole
+	// Past 45 degrees off its facing the body makes its quarter turn, if it has room.
+	var/off = orbit_heading_delta(dir2angle(dir), whole)
+	if (abs(off) > 45 && !steer_quarter_turn(off > 0 ? "right" : "left"))
+		steer_heading = orbit_heading_normal(dir2angle(dir) + (off > 0 ? 45 : -45))
+		steer_float = steer_heading
+	steer_draw()
+	steer_check_aligned()
+	return TRUE
+
+/// Turns the body a quarter towards tdir ("left" or "right"). Returns TRUE when it turned.
+/obj/structure/vehicleparts/axis/proc/steer_quarter_turn(tdir)
+	var/newdir = tdir == "right" ? TURN_RIGHT(dir) : TURN_LEFT(dir)
+	// Drawn square for the swing: the swing draws the turn itself.
+	steer_draw_body(0)
+	if (isemptylist(corners))
+		check_corners()
+	if (isemptylist(matrix))
+		check_matrix()
+	if (!do_matrix(dir, newdir, tdir, driver))
+		return FALSE
+	steer_swing_until = world.time + turn_swing_time(maxdist) + world.tick_lag
+	return TRUE
+
+/// The heading came round to the side asked for with Ctrl and it is back in line with its tiles: square it.
+/obj/structure/vehicleparts/axis/proc/steer_check_aligned()
+	if (!isnum(steer_align) || steer_angle() != steer_align)
+		return
+	var/datum/vehicle_offset/axis/O = offset_mover
+	if (O && (moving || offset_coast > 0))
+		var/off = (steer_align == 0 || steer_align == 180) ? O.ox : O.oy
+		if (off)
+			return
+	steer_align = null
+	steer_heading = null
+	steer_float = null
+	steer_draw()
+
+/// Draws the body turned by its share of the angle left over from its facing.
+/obj/structure/vehicleparts/axis/proc/steer_draw()
+	if (steer_facing)
+		return
+	var/tilt = round(orbit_heading_delta(dir2angle(dir), steer_angle()) * free_steer_tilt, 1)
+	// The swing of a quarter turn draws the body itself until it ends.
+	if (world.time < steer_swing_until)
+		tilt = 0
+	steer_draw_body(tilt)
+
+/// Draws every part of the body turned tilt degrees clockwise about its middle. Riders stay upright.
+/obj/structure/vehicleparts/axis/proc/steer_draw_body(tilt)
+	var/list/now = list()
+	if (tilt)
+		var/list/parts = list()
+		var/px = 0
+		var/py = 0
+		var/n = 0
+		for (var/obj/structure/vehicleparts/frame/F in components)
+			if (F.axis != src || !isturf(F.loc))
+				continue
+			px += F.x * world.icon_size + F.step_x
+			py += F.y * world.icon_size + F.step_y
+			n++
+		if (n)
+			px /= n
+			py /= n
+			for (var/atom/movable/A in components)
+				parts[A] = TRUE
+			if (offset_mover)
+				for (var/atom/movable/A in offset_mover.carried)
+					parts[A] = TRUE
+			var/cos_t = cos(tilt)
+			var/sin_t = sin(tilt)
+			for (var/atom/movable/A in parts)
+				if (QDELETED(A) || !isturf(A.loc) || A.z != z)
+					continue
+				var/sx = A.x * world.icon_size + A.step_x - px
+				var/sy = A.y * world.icon_size + A.step_y - py
+				now[A] = list(round(sx * cos_t + sy * sin_t - sx, 1), round(-sx * sin_t + sy * cos_t - sy, 1))
+	var/list/was = steer_drawn || list()
+	for (var/atom/movable/A in (was | now))
+		if (QDELETED(A))
+			continue
+		var/list/old = was[A]
+		var/list/next = now[A]
+		var/ow = old ? old[1] : 0
+		var/oz = old ? old[2] : 0
+		var/nw = next ? next[1] : 0
+		var/nz = next ? next[2] : 0
+		if (nw != ow)
+			A.pixel_w += nw - ow
+		if (nz != oz)
+			A.pixel_z += nz - oz
+		if (A.turn_swing_turns())
+			var/matrix/M = matrix()
+			if (next && tilt)
+				M.Turn(tilt)
+			A.transform = M
+	steer_tilt = tilt
+	steer_drawn = now.len ? now : null
+	if (steer_drawn)
+		LAZYINITLIST(steer_drawn_axes)
+		steer_drawn_axes[src] = TRUE
+	else if (steer_drawn_axes)
+		steer_drawn_axes -= src
+
+/// Drops the free heading: square on its facing again and drawn square.
+/obj/structure/vehicleparts/axis/proc/steer_square()
+	steer_heading = null
+	steer_float = null
+	steer_align = null
+	steer_stop()
+	steer_draw_body(0)
+
+/// Keeps turning every tick while a turn key is held or a Ctrl side is asked for, standing or rolling.
+/obj/structure/vehicleparts/axis/proc/steer_start()
+	if (steer_timer || QDELETED(src))
+		return
+	steer_timer = addtimer(CALLBACK(src, PROC_REF(steer_tick)), world.tick_lag, TIMER_STOPPABLE)
+
+/// Cancels the turn tick.
+/obj/structure/vehicleparts/axis/proc/steer_stop()
+	if (steer_timer)
+		deltimer(steer_timer)
+		steer_timer = null
+
+/// The turn tick: turns once and goes on while there is turning to do. Rolling, the pixel tick turns it instead.
+/obj/structure/vehicleparts/axis/proc/steer_tick()
+	steer_timer = null
+	if (QDELETED(src) || !steer_on() || !(steer_turn_way() || isnum(steer_align)))
+		return
+	if (!(moving || offset_coast > 0))
+		steer_update()
+	steer_start()
+
+/// A turn key from the driver (wheels.dm turndir): turn while it is held. Returns TRUE when handled.
+/obj/structure/vehicleparts/axis/proc/free_steer_turn_key(mob/living/human/H)
+	if (H != driver || !steer_on())
+		return FALSE
+	steer_update()
+	steer_start()
+	return TRUE
+
+/// Ctrl with a direction from the driver: swing round to that side and back into line with the tiles. Returns TRUE when handled.
+/obj/structure/vehicleparts/axis/proc/free_steer_align(mob/living/human/H, direction)
+	if (H != driver || !(direction in cardinal) || !steer_on())
+		return FALSE
+	steer_align = dir2angle(direction)
+	steer_update()
+	steer_start()
+	return TRUE
+
+/// One pixel tick while steering freely (vehicle_offset_tick): turn, then return list(x, y) pixels for speed along the heading.
+/obj/structure/vehicleparts/axis/proc/steer_roll(speed)
+	steer_update()
+	steer_draw()
+	var/heading = steer_angle() + (reverse ? 180 : 0)
+	return list(speed * sin(heading), speed * cos(heading))
+
+/// Called each pixel tick when it does not steer freely: square up a heading left over.
+/obj/structure/vehicleparts/axis/proc/steer_off()
+	if (isnum(steer_heading) || steer_drawn || steer_timer)
+		steer_square()
+
+// ---- Tile steps --------------------------------------------------------
+
+/// Faces the vehicle the way of a tile step, going forwards. Returns TRUE when it did; call steer_unface() after.
+/obj/structure/vehicleparts/axis/proc/steer_face(way)
+	if (steer_facing || !steer_on())
+		return FALSE
+	steer_facing = TRUE
+	steer_side = dir
+	steer_was_reverse = reverse
+	steer_part_dirs = list()
+	for (var/obj/O in components)
+		steer_part_dirs[O] = O.dir
+	if (offset_mover)
+		for (var/obj/O in offset_mover.carried)
+			steer_part_dirs[O] = O.dir
+	dir = way
+	reverse = FALSE
+	return TRUE
+
+/// Faces it back after steer_face().
+/obj/structure/vehicleparts/axis/proc/steer_unface(faced)
+	if (!faced)
+		return
+	steer_facing = FALSE
+	if (QDELETED(src))
+		return
+	dir = steer_side
+	reverse = steer_was_reverse
+	// do_move() faced every part the step's way: face them back.
+	var/list/was = steer_part_dirs
+	steer_part_dirs = null
+	for (var/obj/O in was)
+		if (!QDELETED(O) && O.dir != was[O])
+			O.dir = was[O]
+			O.update_icon()
+
+/// Squares every frame vehicle drawn turned (a save starts: nothing drawn off its tiles is saved).
+/proc/steer_square_all_axes()
+	if (!steer_drawn_axes)
+		return
+	for (var/obj/structure/vehicleparts/axis/A in steer_drawn_axes.Copy())
+		A.steer_square()
+	steer_drawn_axes = null
+
+// Ctrl and a direction from the driver's seat (mob facedir): the vehicle swings round to it.
+/obj/structure/bed/chair/drivers/rider_face(mob/M, ndir)
+	var/obj/structure/vehicleparts/axis/A = wheel?.control?.axis
+	if (A && ishuman(M) && A.free_steer_align(M, ndir))
+		return TRUE
+	return ..()

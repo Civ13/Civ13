@@ -212,9 +212,15 @@
 // A free seabed tile just outside the hull, for a diver leaving the pool.
 /// Returns a free sea turf at the exit range around the moon pool, or null.
 /obj/structure/habitat_core/moon_pool/proc/dive_exit()
+	return find_dive_exit()
+
+// Craft can restrict the search without changing the first clear exit for swimmers.
+/obj/structure/habitat_core/moon_pool/proc/find_dive_exit(max_depth = null)
 	var/r = HABITAT_WATER_EXIT_RANGE
 	for (var/turf/T in block(locate(max(1, x - r), max(1, y - r), z), locate(min(world.maxx, x + r), min(world.maxy, y + r), z)))
 		if (max(abs(T.x - x), abs(T.y - y)) != r || !sea_layer_cell(T) || T.density)
+			continue
+		if (!isnull(max_depth) && sea_zone_of(T) > max_depth)
 			continue
 		var/blocked = FALSE
 		for (var/atom/movable/A in T)

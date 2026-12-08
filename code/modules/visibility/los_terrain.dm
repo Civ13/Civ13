@@ -145,7 +145,7 @@ var/global/los_eye_offsets_paused = FALSE
 		return LOS_EYE_STANDING
 	if (los_up_tree(M))
 		return LOS_EYE_CLIMBED
-	if (los_on_vehicle_deck(M))
+	if (los_on_vehicle_deck(M) || los_in_roof_hatch(M))
 		return LOS_EYE_DECK
 	if (M.resting || M.lying || M.prone)
 		return LOS_EYE_LOW
@@ -161,7 +161,7 @@ var/global/los_eye_offsets_paused = FALSE
 		var/mob/M = A
 		if (M.resting || M.lying || M.prone)
 			return 0.5
-		if (los_on_vehicle_deck(M))
+		if (los_on_vehicle_deck(M) || los_in_roof_hatch(M))
 			return 3.5
 		return ishuman(M) ? 1.5 : 1
 	if (A.opacity)
@@ -349,7 +349,7 @@ var/global/los_eye_offsets_paused = FALSE
 // (no ground hides anything); only its eye and ground levels matter, for
 // los_blocker_top and los_height_clears. Null for anyone not up a tree.
 /proc/los_canopy_field_for(mob/body, view_radius, datum/terrain_heights/H)
-	if (!los_up_tree(body) && !los_on_vehicle_deck(body))
+	if (!los_up_tree(body) && !los_on_vehicle_deck(body) && !los_in_roof_hatch(body))
 		return null
 	var/base = 0
 	if (H && H.rows_by_z["[body.z]"])

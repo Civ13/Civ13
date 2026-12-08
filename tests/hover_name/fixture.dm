@@ -110,6 +110,11 @@
 	var/measure_answer
 // The client's text measurement is a network round trip; this boundary answers
 // at once with a size that follows the styled font size: 4em wide, 1.2em high.
+// No larger view is held here (mob_view.dm): the player sees all of the view.
+/datum/hover_client/proc/shown_view()
+	return view
+/datum/hover_client/proc/shown_view_pad()
+	return list(0, 0)
 /datum/hover_client/proc/MeasureText(text, style, width)
 	measured += text
 	if (width)

@@ -133,8 +133,8 @@
 		if (w_items + I.w_class > 5)
 			to_chat(user, SPAN_NOTICE("The cistern is full."))
 			return
-		user.drop_item()
-		I.loc = src
+		if (!user.transfer_held_item_to(I, src))
+			return
 		w_items += I.w_class
 		to_chat(user, "You carefully place \the [I] into the cistern.")
 		return

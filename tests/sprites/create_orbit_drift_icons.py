@@ -15,6 +15,7 @@ A .dmi holds one icon size, so the art is split over five sheets:
   icons/mob/screen/orbit_sky.dmi (480x480)
     stars                 opaque starfield with a faint milky band through the centre
     limb                  curved edge of a blue planet in the bottom third
+    body                  the planet's ground carried on below the limb sprite, opaque
   icons/mob/screen/orbit_sky_small.dmi (64x64)
     sun compass compass_needle compass_drift
 
@@ -783,43 +784,64 @@ LIMB_RADIUS = 900.0
 LIMB_TOP = 318.0
 
 
+def limb_pixel(x, y):
+    """One pixel of the world below, or None for open sky. y may run on past the sprite: the body goes on under it."""
+    cx, cy = (SKY - 1) / 2.0, LIMB_TOP + LIMB_RADIUS
+    height = math.hypot(x - cx, y - cy) - LIMB_RADIUS
+    if height > 34.0:
+        return None
+    if height > 0.0:  # air glow thinning out into space
+        t = height / 34.0
+        alpha = int(255 * 0.92 * (1.0 - t) ** 2.6)
+        if alpha > 0:
+            return mix((176, 224, 255), (36, 96, 236), min(1.0, t * 1.9)) + (alpha,)
+        return None
+    depth = -height
+    # ground seen at a grazing angle near the limb: squeeze the pattern there
+    v = math.sqrt(depth * (2 * LIMB_RADIUS - depth)) / 6.0
+    u = (x - cx) / 62.0
+    sea = mix((14, 52, 124), (8, 30, 86), min(1.0, depth / 170.0))
+    land = fbm(u * 0.9 + 3.0, v * 0.5, 400)
+    colour = sea
+    if land > 0.56:
+        dry = fbm(u * 2.0, v * 1.1, 500, 3)
+        colour = mix((34, 84, 56), (132, 118, 78), min(1.0, max(0.0, (dry - 0.35) * 2.6)))
+        if land < 0.58:
+            colour = mix(colour, (60, 130, 150), 0.6)  # shallows
+    cloud = fbm(u * 1.6 + 20.0, v * 1.0, 600, 5)
+    swirl = fbm(u * 0.5 + 7.0, v * 0.3, 700, 2)
+    cover = (cloud - 0.50 + (swirl - 0.5) * 0.5) * 5.0
+    if cover > 0:
+        colour = mix(colour, (240, 246, 252), min(0.94, cover))
+    haze = math.exp(-depth / 13.0)  # bright air along the edge
+    colour = mix(colour, (150, 208, 255), 0.85 * haze)
+    if depth < 1.6:
+        colour = mix(colour, (214, 240, 255), 0.7)
+    return colour + (255,)
+
+
 def limb():
     im = canvas(SKY)
     px = im.load()
-    cx, cy = (SKY - 1) / 2.0, LIMB_TOP + LIMB_RADIUS
     for y in range(int(LIMB_TOP) - 40, SKY):
         for x in range(SKY):
-            height = math.hypot(x - cx, y - cy) - LIMB_RADIUS
-            if height > 34.0:
-                continue
-            if height > 0.0:  # air glow thinning out into space
-                t = height / 34.0
-                alpha = int(255 * 0.92 * (1.0 - t) ** 2.6)
-                if alpha > 0:
-                    px[x, y] = mix((176, 224, 255), (36, 96, 236), min(1.0, t * 1.9)) + (alpha,)
-                continue
-            depth = -height
-            # ground seen at a grazing angle near the limb: squeeze the pattern there
-            v = math.sqrt(depth * (2 * LIMB_RADIUS - depth)) / 6.0
-            u = (x - cx) / 62.0
-            sea = mix((14, 52, 124), (8, 30, 86), min(1.0, depth / 170.0))
-            land = fbm(u * 0.9 + 3.0, v * 0.5, 400)
-            colour = sea
-            if land > 0.56:
-                dry = fbm(u * 2.0, v * 1.1, 500, 3)
-                colour = mix((34, 84, 56), (132, 118, 78), min(1.0, max(0.0, (dry - 0.35) * 2.6)))
-                if land < 0.58:
-                    colour = mix(colour, (60, 130, 150), 0.6)  # shallows
-            cloud = fbm(u * 1.6 + 20.0, v * 1.0, 600, 5)
-            swirl = fbm(u * 0.5 + 7.0, v * 0.3, 700, 2)
-            cover = (cloud - 0.50 + (swirl - 0.5) * 0.5) * 5.0
-            if cover > 0:
-                colour = mix(colour, (240, 246, 252), min(0.94, cover))
-            haze = math.exp(-depth / 13.0)  # bright air along the edge
-            colour = mix(colour, (150, 208, 255), 0.85 * haze)
-            if depth < 1.6:
-                colour = mix(colour, (214, 240, 255), 0.7)
-            px[x, y] = colour + (255,)
+            pixel = limb_pixel(x, y)
+            if pixel:
+                px[x, y] = pixel
+    return im
+
+
+def body():
+    """The world below carried on under the limb's sprite: the same ground, row for row, for another sprite's height.
+
+    The game draws it as an underlay of the limb one sprite down, so a wide view turned to its diagonal never sees
+    past the end of the planet (orbit_sky.dm). Opaque all over.
+    """
+    im = canvas(SKY)
+    px = im.load()
+    for y in range(SKY):
+        for x in range(SKY):
+            px[x, y] = limb_pixel(x, y + SKY)
     return im
 
 
@@ -969,6 +991,7 @@ def build():
         (SKY_SHEET, SKY, [
             ('stars', one, [stars()]),
             ('limb', one, [limb()]),
+            ('body', one, [body()]),
         ]),
         (SKY_SMALL_SHEET, HUD, [
             ('sun', one, [sun()]),
@@ -1089,7 +1112,12 @@ def write_preview(path, sheets):
     dial.alpha_composite(by_name['compass_drift'][0].rotate(-250, resample=Image.NEAREST))
     dial.alpha_composite(by_name['compass_needle'][0].rotate(-40, resample=Image.NEAREST))
     scene.alpha_composite(dial, (408, 8))
+    world = canvas(SKY * 2)  # the limb with its body under it, as the game stacks them, at half size
+    world.alpha_composite(edge, (SKY // 2, 0))
+    world.alpha_composite(by_name['body'][0], (SKY // 2, SKY))
+    world = world.resize((SKY, SKY), Image.BILINEAR)
     rows.append([('stars (1x)', sky.convert('RGB')), ('limb (1x, on black)', on_dark(edge, 1, (0, 0, 0))),
+                 ('limb over body (1/2x)', on_dark(world, 1, (0, 0, 0))),
                  ('in use: stars 2x turned 33, sun, limb, pod, sat, compass', scene.convert('RGB'))])
     grey = (70, 70, 80)
     row = [(name, on_dark(by_name[name][0], 3)) for name in ('sun', 'compass', 'compass_needle', 'compass_drift')]

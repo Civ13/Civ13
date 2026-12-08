@@ -234,6 +234,16 @@ Before the plan is set you are shown roughly how far it is and how much fuel it 
 
 Once the plane is in the air the autopilot flies the plan. In each land it climbs to cruise height, opens the throttle and heads for the stretch of edge that leads on, then flies off the edge. After each crossing it carries on in the new land. In the last land it flies approach mode down to the runway and lands. If the plane is held at an edge it cannot cross, the autopilot turns it away and gives you the controls rather than stall there. A turn, Climb or Descend of your own, or **Cancel the flight plan**, ends it.
 
+### Cockpit displays
+
+The cockpit has optional multi-function displays: bigger windows for the flight instruments, the ILS and the autopilot. Click the display key on the HUD, left of the turn buttons, to open one. Each display is its own window, so you can drag it onto a second monitor. Click the key again to open a second display on another page. The keys along the bottom of a display turn its pages, or press 1, 2 or 3.
+
+- **FLIGHT:** a height tape showing your height, the height you are set to hold, the ground under you, the highest ground ahead and your ceiling. It also shows your heading, the throttle against the gears you stall under and land at, ground speed, fuel and minutes of flight left, and every warning. Its keys work the throttle, turns, Climb and Descend. While the window has focus, **W**/**S** work the throttle, **A**/**D** turn, and **Q**/**E** climb and descend.
+- **ILS:** a large cross-pointer for the tuned approach, the distance to touchdown, the marker lamps and approach mode's lamps: armed, localizer and glide slope captured, flare, and go-arounds. Click an approach in the list to tune it. **APPR** arms approach mode and **DISC** disconnects it, **ILS OFF** switches the receiver off, and **SEND WORD** sends word ahead to a land over the edge.
+- **AUTO:** what the autopilot is doing, a map of the land showing your plane, its runways and the edge your plan flies for, your plan's legs, and the runways a plan can end on. Click a runway to see how far it is and how much fuel it takes against your tank, then press **SET PLAN**. If the tank falls short, **SET ANYWAY** sets it regardless. **CANCEL** ends the plan.
+
+Passengers can open a display with **Cockpit display** on the airframe to watch. Only the pilot can work the controls. Helicopters have the FLIGHT and ILS pages.
+
 ## Arming the plane
 
 A light plane can carry a gun and two bombs:
@@ -355,6 +365,11 @@ An airship is a deck you build yourself, on the ground or in the open air, held 
 | The edge of the deck | Step off and you fall to the ground |
 
 She can also fly higher: build a floor in the open air, stand a ladder on it up to the open air above, and lay her deck from the top of that ladder. However high she flies, the crew sees the ground around her (or any floor or roof built in between), and her shadow falls there. From the deck you can shoot, throw and drop things onto the ground below by aiming at it through the open air, as from a [pedal airship](Guide_to_Crafting.md#fighting-from-the-basket). Board her from a ladder stood up beside her deck. To add planks or take a gas cell down with a wrench, hold position first, then use **Refit the deck** at the helm. **Strike the airship** turns her back into a deck that stays where it is. An airship saved in flight comes back holding her position.
+
+**Helm displays** at the top of the helm's menu opens a bigger window of her instruments that you can drag onto a second monitor. Open it again for a second window on the other page.
+
+- **HELM:** the engine-order telegraph, whether she is aloft, landed, holding position or changing height, a compass with her heading and the wind, her engines with their fuel, and what her gas cells hold up against what she weighs. Its keys ring the telegraph, steer her, cast off or hold position, and lift off or land, with the same rules as the menu. While the window has focus, **W**/**S** move the telegraph and **Q**/**E** turn her.
+- **GAS:** every gas cell seen from above around the helm, with its gas, how full it is, its holes and whether it has burnt, worst first. It also shows her lift against her load and warns when she is sinking, when she will fall, and which cells hold hydrogen that can burn.
 
 ### Airship materials
 

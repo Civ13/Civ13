@@ -28,6 +28,24 @@ gloves and shoes. The hip slot holds one hanging item, such as a lantern,
 canteen, keys or a belt pouch. The bag button in the corner folds the clothing away and
 brings it back.
 
+### The status display
+
+For everything about yourself on one screen, use **Status Display** in the
+**IC** tab. It opens a window of its own that you can drag onto a second
+monitor, with four pages (press 1 to 4 or click the keys under the screen):
+
+- **HEALTH**: each body part with how badly it is hurt and whether it is
+  bleeding, broken, dislocated, splinted, bandaged or dirty, plus your pain,
+  stamina, warmth, blood, breathing and whether you feel sick.
+- **NEEDS**: calories, water, stomach, nourishment, bladder and bowels, how
+  clean you are and which parts need washing, fleas and your mood. Its keys
+  open the Body Status window and your mood details.
+- **GEAR**: everything you wear or hold, with its condition and how dirty it
+  is, fleas, and the worn parts of tools and guns. Click a row to examine it.
+- **CONDITIONS**: everything affecting you now, worst first, with what helps.
+
+**OPEN MFD 2** opens a second window, so you can keep two pages in view.
+
 If you prefer the older layout with one long bar along the bottom, use
 **ChangeHUD** in the **OOC** tab and pick **1713Style**. Pick
 **ConsoleStyle** to come back. The game remembers your choice.

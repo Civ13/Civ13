@@ -149,6 +149,9 @@
 
 /obj/structure/closet/crate/cart/seed_drill/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents && W.reagents.has_reagent("superphosphate"))
+		if (!W.is_open_container())
+			to_chat(user, SPAN_WARNING("Open \the [W] before pouring fertilizer into the hopper."))
+			return TRUE
 		var/space = reagents.maximum_volume - reagents.total_volume
 		var/amount = min(space, W.reagents.get_reagent_amount("superphosphate"))
 		if (amount <= 0)
