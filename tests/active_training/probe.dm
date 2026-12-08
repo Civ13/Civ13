@@ -78,6 +78,14 @@ var/training_probe_overlap = null
 				H.drop_from_inventory(I)
 			if ("wheel")
 				training_probe_overlap = training_probe_wheel.step_in(H)
+			if ("load_other_hand", "fill_and_clear_hand")
+				var/obj/item/kitchen/snack_bowl/cup = new
+				training_probe_assert(H.put_in_inactive_hand(cup), "other_hand_filled_during_lift")
+				if (training_probe_action == "fill_and_clear_hand")
+					H.drop_from_inventory(cup)
+					training_probe_assert(!H.get_inactive_hand(), "other_hand_emptied_before_lift_wait_finished")
+			if ("swap")
+				H.swap_hand()
 	return TRUE
 
 /obj/item/weapon/lifting_weight/lift_wait(mob/living/human/H, duration)
@@ -300,6 +308,23 @@ var/training_probe_overlap = null
 	training_probe_assert(bar.lift_refusal(H), "barbell_needs_modern_era")
 	map.ordinal_age = 8
 	training_probe_assert(isnull(bar.lift_refusal(H)), "barbell_usable_in_modern_era")
+	H.stats["stamina"][1] = H.stats["stamina"][2]
+	for (var/phase in list(1, 0))
+		var/stamina_before_blocked_lift = H.stats["stamina"][1]
+		training_probe_interrupt(2, phase, "load_other_hand")
+		bar.attack_self(H)
+		training_probe_assert(H.stats["stamina"][1] == stamina_before_blocked_lift && bar.in_hand_of(H) && !bar.lifting && bar.item_state == initial(bar.item_state) && !H.exercise_equipment, "two_handed_lift_interrupts_in_phase_[phase]")
+		H.drop_from_inventory(H.get_inactive_hand())
+	for (var/phase in list(1, 0))
+		var/stamina_before_interrupted_lift = H.stats["stamina"][1]
+		training_probe_interrupt(2, phase, "fill_and_clear_hand")
+		bar.attack_self(H)
+		training_probe_assert(H.stats["stamina"][1] == stamina_before_interrupted_lift && bar.in_hand_of(H) && !bar.lifting && !H.exercise_equipment, "transient_hand_occupation_interrupts_phase_[phase]")
+	var/stamina_before_swap = H.stats["stamina"][1]
+	training_probe_interrupt(2, 1, "swap")
+	bar.attack_self(H)
+	training_probe_assert(H.stats["stamina"][1] < stamina_before_swap && H.get_inactive_hand() == bar && !bar.lifting, "switching_active_hand_does_not_stop_two_handed_lift")
+	H.swap_hand()
 	training_probe_set(H, bar)
 	training_probe_assert(H.stats["strength"][1] > 125, "barbell_trains_past_stone_cap")
 	H.stats["strength"] = list(150, 150)

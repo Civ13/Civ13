@@ -32,6 +32,7 @@
 	var/carry_trains = FALSE
 	var/tmp/reps = 0
 	var/tmp/lifting = FALSE
+	var/tmp/lift_hand_interrupted = FALSE
 	var/tmp/carry_tiles = 0
 	var/tmp/datum/weakref/last_hauler
 	// Set when a session has told the lifter they are worn out.
@@ -99,7 +100,7 @@
 	carry_trains = TRUE
 
 /obj/item/weapon/lifting_weight/persistence_runtime_var(key)
-	return (key in list("reps", "lifting", "carry_tiles", "last_hauler", "winded")) || ..()
+	return (key in list("reps", "lifting", "lift_hand_interrupted", "carry_tiles", "last_hauler", "winded")) || ..()
 
 // How the weight sits against the holder's strength: -1 too heavy, 0 right, 1 too light.
 /// Returns -1 when H is too weak for this weight, 1 when they have outgrown it, or 0 when it suits them.
@@ -136,6 +137,16 @@
 /obj/item/weapon/lifting_weight/proc/in_hand_of(mob/living/human/H)
 	return istype(H) && loc == H && (H.l_hand == src || H.r_hand == src)
 
+/// Reports whether the hand opposite the weight holds something.
+/obj/item/weapon/lifting_weight/proc/other_hand_occupied(mob/living/human/H)
+	return !!(H.l_hand == src ? H.r_hand : H.l_hand)
+
+/// Records a hand becoming occupied even if it is emptied again before the wait ends.
+/mob/living/human/proc/exercise_hand_equipped()
+	var/obj/item/weapon/lifting_weight/W = exercise_equipment
+	if (istype(W) && W.lifting && W.both_hands && W.in_hand_of(src) && W.other_hand_occupied(src))
+		W.lift_hand_interrupted = TRUE
+
 /// Sets the held sprite to raised or lowered and updates the hand sprites of the holder.
 /obj/item/weapon/lifting_weight/proc/lift_state(raised)
 	item_state = raised ? "[initial(item_state)]_lift" : initial(item_state)
@@ -161,7 +172,7 @@
 		return "You need room to lift."
 	if (!exercise_recipe_era(type))
 		return "Nobody has worked out how to train with this yet."
-	if (both_hands && H.get_inactive_hand())
+	if (both_hands && (other_hand_occupied(H) || (lifting && lift_hand_interrupted)))
 		return "[capitalize(name)] takes both hands. Empty your other hand first."
 	if (H.exercise_equipment && H.exercise_equipment != src)
 		return "Finish what you are doing or use Stop Exercise first."
@@ -191,7 +202,8 @@
 
 /// Waits for duration while H lifts. Returns whether the wait was not interrupted.
 /obj/item/weapon/lifting_weight/proc/lift_wait(mob/living/human/H, duration)
-	return do_after(H, duration, H, TRUE, FALSE)
+	// A two-handed lift tracks actual equipment, not the selected hand.
+	return do_after(H, duration, H, !both_hands, FALSE)
 
 // Percent chance the weight slips: nothing once strong enough, more the weaker.
 /// Returns the percent chance that H fumbles the lift, from how far short of the strength need they fall.
@@ -208,12 +220,14 @@
 	var/token = ++H.exercise_token
 	reps = 0
 	winded = FALSE
+	lift_hand_interrupted = FALSE
 	lifting = TRUE
 	H.visible_message("<span class='notice'>[H] plants their feet and starts lifting \the [src].</span>", "<span class='notice'>You plant your feet and start lifting \the [src]; every [LIFT_SET_REPS] lifts make a set. You will keep going until you tire. Use it again, move or use Stop Exercise to stop.</span>")
 	var/stop_reason = null
 	while (isnull(stop_reason))
 		stop_reason = lift(H, token)
 	lifting = FALSE
+	lift_hand_interrupted = FALSE
 	lift_state(FALSE)
 	reps = 0
 	if (H.exercise_token == token)
@@ -238,6 +252,10 @@
 		return "You are out of breath and set \the [src] down."
 	var/turf/start = H.loc
 	var/ok = lift_wait(H, LIFT_HEAVE_TIME) && H.exercise_token == token && in_hand_of(H) && H.loc == start
+	if (ok)
+		refusal = lift_refusal(H)
+		if (refusal)
+			return refusal
 	if (ok && prob(fumble_chance(H)))
 		lifting = FALSE
 		H.visible_message("<span class='warning'>[H] strains at \the [src] and it slips from their hands.</span>", "<span class='warning'>\The [src] is too heavy for you yet. It slips from your hands.</span>")
@@ -251,6 +269,9 @@
 		return ""
 	if (!ok)
 		return in_hand_of(H) ? "You lose the lift and stop." : "You stop lifting."
+	refusal = lift_refusal(H)
+	if (refusal)
+		return refusal
 	H.training_spend_stamina(duration)
 	if (++reps < LIFT_SET_REPS)
 		if (prob(10))
