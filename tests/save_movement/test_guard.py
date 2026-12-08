@@ -344,6 +344,7 @@ class GuardTests(unittest.TestCase):
             item.equipped = item.add_fingerprint = item.on_changed_slot = lambda *args: events.append('equipped')
             # prosthetic_hand_can_hold (arm_prostheses.dm): a real hand holds anything.
             f.env.update(parent=lambda: True, prosthetic_hand_can_hold=lambda W, hand: True,
+                         exercise_hand_equipped=lambda: events.append('exercise-hand'),
                          **{'slot_' + side + '_hand': side})
             # Parent dispatch is an explicit engine boundary; the entire child body runs.
             source = read('code/game/mob/living/carbon/human/human.dm').replace('..()', 'parent()')
@@ -356,8 +357,10 @@ class GuardTests(unittest.TestCase):
             op.finish(True)
             self.assertTrue(put(human, item))
             self.assertIs(getattr(human, side + '_hand'), item)
+            self.assertEqual(events.count('exercise-hand'), 1)
             setattr(human, side + '_hand', None)
             self.assertTrue(put(human, item))  # forceMove itself reports FALSE for no-op
+            self.assertEqual(events.count('exercise-hand'), 2)
 
     def test_safe_equip_refusal_does_not_delete_and_propagates_actual_result(self):
         f = Fixture()
