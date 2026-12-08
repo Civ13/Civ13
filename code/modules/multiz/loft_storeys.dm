@@ -441,14 +441,10 @@ var/global/loft_wall_epoch = 0
 		return
 	at_edge = loft_near_open_edge(loc)
 	// Only viewers with a client matter: walk the clients, not every atom in range.
+	// Someone further off counts too when they looked this way (camera panned towards it).
 	for (var/client/viewer in clients)
 		var/mob/living/V = viewer.mob
-		if (istype(V) && V.z == z && get_dist(V, loc) <= LOFT_SIGHT_RANGE)
-			sight_for(V)
-	// Someone further off who looked this way (camera panned towards it).
-	for (var/client/C in clients)
-		var/mob/living/V = C.mob
-		if (istype(V) && (C.pixel_x || C.pixel_y) && get_dist(V, src) > LOFT_SIGHT_RANGE && loft_in_client_view(C, src))
+		if (istype(V) && V.z == z && (get_dist(V, loc) <= LOFT_SIGHT_RANGE || ((viewer.pixel_x || viewer.pixel_y) && loft_in_client_view(viewer, src))))
 			sight_for(V)
 	// Clients that went away or out of their own view get the figure back.
 	for (var/client/C in hidden_from)
@@ -668,9 +664,10 @@ var/global/list/loft_treads = null
 	var/turf/here = get_turf(src)
 	if (client && loft_floor && !QDELETED(loft_floor) && here)
 		// No walls anywhere: nothing to hide, and nothing to work out (under the floorboards the slats still limit sight).
-		if (!length(loft_wall_pieces) && isnull(loft_floor.peek_sight))
-			loft_wall_sight_clear()
-			return
+		if (!length(loft_wall_pieces))
+			if (isnull(loft_floor.peek_sight))
+				loft_wall_sight_clear()
+				return
 		var/list/size = getviewsize(client.view)
 		// Same place, storey, view and walls as last time: the blanks still stand.
 		var/key = "[here.x],[here.y],[here.z],[loft_floor.storey],[size[1]]x[size[2]],[loft_wall_epoch]"
