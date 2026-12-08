@@ -51,6 +51,7 @@ Hold a blank design sheet with a pen, pencil or pigment in your other hand, use 
 - **Drag a box** draws the outline of a room when a wall is picked, and fills the box with a floor, a roofing or the eraser.
 - **Roof this storey** roofs everything inside the walls with the picked roofing and leaves the tile over stairs and ladders open. **Copy the walls below** stands the walls, windows, pillars and braces of the storey below on the one you are looking at. A door is copied as a window.
 - Upstairs, the walls of the storey below show through faintly so you can stand the next walls on them, and the opening over stairs or a ladder is marked.
+- **Loft** beside the storey buttons lays the storey shown (the second up) as a [loft](#lofts) inside the storey below instead of a whole new storey. The roofing drawn on the storey under a loft becomes the loft floor, and stairs there become loft stairs; the roof of the house goes on the top storey of the stack. The checks refuse a loft under a roof, stairs from a loft up to a whole storey, and concrete walls on a loft.
 - **Start from** loads a ready-made cabin, two-storey house or stone tower house to change as you like.
 - **Save to the sheet** keeps the drawing. Use the sheet again to see its summary or change it. **Export its design code** (or **Export code** in the window) gives a code you can keep outside the game or give to someone else, and **Import a design code** (or **Import code**) draws a shared house onto any design sheet. See [Sharing plans as design codes](Guide_to_Boats.md#sharing-plans-as-design-codes).
 
@@ -58,7 +59,7 @@ Hold a blank design sheet with a pen, pencil or pigment in your other hand, use 
 
 **Cellars.** The **Cellar** button below the ground floor draws a cellar dug into the rock under the house. Every tile you draw there is dug out; the rock overhead is its ceiling, so a cellar takes no roofing and no stairs. A **ladder** in the cellar is its way down: dig a tunnel down with a shovel from the ground-floor tile straight above it and fit the ladder in the shaft, then dig the rest out a tile at a time with a shovel or pickaxe. Every dug tile needs a **mine support** (2 wood) or a stone or concrete pillar within 2 tiles, set as soon as its own tile is dug, or the rock comes down. The checks find an order to dig the cellar in from its ladder and mark any tile that would cave in or that no dug tile leads to. Pegging a plan out pegs its cellar too, in the rock below.
 
-**Tracing a building.** With a blank design sheet and a pen, choose **Trace the building around me** while you stand on the ground floor of a building. After a few seconds the sheet holds the 20 by 20 tiles around you, north at the top, drawn as the nearest plan parts. You only draw what you can walk to and what stands beside it, so a closed door or a window stops you: trace a house from inside to get its rooms. To add a storey or the cellar, stand in it and choose **Trace the storey I stand on**. **Forget the site** lets you trace somewhere else.
+**Tracing a building.** With a blank design sheet and a pen, choose **Trace the building around me** while you stand on the ground floor of a building. After a few seconds the sheet holds the 20 by 20 tiles around you, north at the top, drawn as the nearest plan parts. You only draw what you can walk to and what stands beside it, so a closed door or a window stops you: trace a house from inside to get its rooms. To add a storey or the cellar, stand in it and choose **Trace the storey I stand on**. Standing up on a loft traces it as a loft storey. **Forget the site** lets you trace somewhere else.
 
 A wall on the plan stands for every wall of its strength. A timber wall is any wall that carries two storeys, such as a log, plank, bamboo, straw or earth wall. A stone wall is any that carries four, such as stone, brick, clay, sandstone or marble. The **Figures** panel counts the parts and gives rough materials from one usual recipe for each, so treat it as a guide.
 
@@ -93,6 +94,22 @@ A saved plan can be marked out on the ground, so that you build from pegs and no
 - **Pull up the pegs and forget the site** removes every peg and lets you peg the same plan out somewhere else.
 - You can have up to 3,000 pegs in the ground at once, across all your plans. Pull up an old plan to peg out more.
 - A plan that would run off the edge of the land is not pegged. Pegs on rock or water are counted in the message so you know to clear or move.
+- **Loft storeys:** climb up onto the loft and choose **Peg out the storey I stand on**. Its pegs stand up on the loft and only come out for what is built on that loft.
+
+### The building plan display
+
+Use **IC > Building Plan** inside a building to open a display of it, one storey at a time, north at the top. It draws what you can walk to from where you stand and what stands beside it, so a shut door stops it, and it shows nobody but you. **Up**, **Down** and **My storey** step through the storeys, from a cellar or crawlspace you are in up through the lofts and the storeys above. Click a tile to have it explained.
+
+| Page | What it shows |
+| --- | --- |
+| **PLAN** | The storey drawn with the house plan's symbols, the storey below it faint, and where you stand. |
+| **SUPPORT** | Each floor tile green when it can carry more, amber at its limit and red when it sags or nothing holds it, with the walls and pillars that hold it and how far they reach. |
+| **SERVICES** | Cables, line shafts, cable risers and gear boxes, each riser and gear box marked with the storey it joins. One joined to nothing is a fault. |
+| **WATER** | The water standing on each floor. Chest-deep or worse is a fault. |
+| **EXITS** | Stairs, hatches, ladders, doors and steps out onto a hill. A storey with no way down to the ground is a fault. |
+| **SHEET** | Hold a house plan that is pegged out or traced here: each tile it asks for is marked built, partly built or not yet. Click a tile to see what is built and what is still wanted. |
+
+The storey list marks the storeys with faults on the page shown. **TRACE** (or T) traces the storey you stand on onto a blank design sheet or house plan in your hand, as **Trace the storey I stand on** does. **DESIGNER** (or D) opens the house plan in your hand in the house plan window at the storey shown. Both need a pen in your other hand to draw.
 
 ## Construction materials
 
