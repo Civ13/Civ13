@@ -60,7 +60,7 @@
 	if (!P.pine_strip_wait(H) || QDELETED(P) || QDELETED(H) || !P.pine_strippable() || P.pine_stripped_recently() || !H.Adjacent(P))
 		return TRUE
 	P.pine_stripped_at = world.time
-	var/obj/item/stack/pine_needles/N = new(get_turf(H), PINE_STRIP_HANDFULS)
+	var/obj/item/stack/pine_needles/N = new(get_turf(H), PINE_STRIP_HANDFULS, FALSE)
 	H.put_in_hands(N)
 	to_chat(H, SPAN_NOTICE("You strip some pine needles and inner bark. Boil them in water for a tea that keeps scurvy away."))
 	return TRUE
