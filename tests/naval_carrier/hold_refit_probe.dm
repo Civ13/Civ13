@@ -165,6 +165,28 @@ var/naval_runtime_error = FALSE
 	qdel(pier)
 	naval_check(!C.gangplank_refusal() && !C.turning_to && !low.planks.len, "removing the water-level pier takes in the plank and releases the ship")
 
+	// The valid gangway is registered first, so it must not hide an invalid later one.
+	pier = new(locate(37, 10, 2))
+	pier.updateturf()
+	naval_check(isnull(hull_run_out_gangplank(way)) && isnull(hull_run_out_gangplank(low)), "the same ship can have both the upper and lower plank out")
+	var/obj/covers/repairedfloor/rope/boarding/gangplank/lower_first = low.planks[1]
+	var/obj/covers/repairedfloor/rope/boarding/gangplank/lower_last = low.planks[2]
+	qdel(pier)
+	naval_check(C.gangplank_refusal() && C.turning_to && way.planks.len == 2, "the sound upper gangplank still holds the ship")
+	naval_check(!low.planks.len && QDELETED(lower_first) && QDELETED(lower_last) && !(low in hull_gangways_out), "the later unsupported gangplank retracts on the same check")
+	naval_check(hull_take_in_gangplank(way) && !C.gangplank_refusal() && !C.turning_to, "taking in the last valid gangplank releases the ship")
+
+	// Keep the alignment regression in this already-required naval probe.
+	naval_check(isnull(hull_run_out_gangplank(way)), "the upper gangway can extend again")
+	first_plank = way.planks[1]
+	last_plank = way.planks[2]
+	way.forceMove(locate(34, 12, 3))
+	naval_check(get_dist(way, first_plank) == 1 && !C.gangplank_refusal() && QDELETED(first_plank) && QDELETED(last_plank), "a sideways shift retracts the formerly adjacent gangplank")
+	way.forceMove(locate(34, 11, 3))
+	naval_check(isnull(hull_run_out_gangplank(way)), "the gangway can extend again after the shift")
+	way.set_dir(NORTH)
+	naval_check(!C.gangplank_refusal() && !way.planks.len && !C.turning_to, "turning the gate away also retracts both boards")
+
 // A genuine hold requires three linked levels: it cannot fit in a two-level
 // column or drill through the rock below a diveable shelf.
 /proc/hold_depth_checks()
