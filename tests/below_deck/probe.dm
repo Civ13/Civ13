@@ -130,8 +130,8 @@ var/below_deck_probe_checks = 0
 			planks += new /obj/structure/loft/below_deck(T)
 	below_deck_probe_assert(findtext(tile_build_refusal(locate(11, 12, 1), /obj/structure/loft/below_deck), "already planked"), "one_plank_a_tile")
 	var/obj/structure/loft/below_deck/foot = planks[1]
-	below_deck_probe_assert(foot.dark && foot.dark.loc == foot.loc && foot.dark.invisibility == loft_see_invisible() && !foot.ghost, "planking_has_a_dark_shade_and_no_picture_on_deck")
-	below_deck_probe_assert(foot.invisibility == loft_see_invisible(), "planking_hidden_from_the_deck")
+	below_deck_probe_assert(foot.dark && foot.dark.loc == foot.loc && foot.dark.invisibility == storey_hide_level(-1) && !foot.ghost, "planking_has_a_dark_shade_and_no_picture_on_deck")
+	below_deck_probe_assert(foot.invisibility == storey_hide_level(-1), "planking_hidden_from_the_deck")
 	below_deck_probe_assert(foot.persistence_runtime_var("dark") && foot.persistence_runtime_var("ghost"), "shade_never_saved")
 	below_deck_probe_assert(world.maxz == 1, "no_level_added")
 
@@ -143,10 +143,10 @@ var/below_deck_probe_checks = 0
 	below_deck_probe_assert(ann.loft_climb(S) && ann.loft_floor == foot && ann.loc == foot.loc, "down_the_companionway")
 	below_deck_probe_assert(findtext(storey_build_refusal(ann, /obj/covers/wood), "below deck") && isnull(storey_build_refusal(bob, /obj/covers/wood)), "no_building_from_below_deck")
 	below_deck_probe_assert(isnull(storey_build_refusal(ann, /obj/structure/bed)) && isnull(storey_build_refusal(ann, /obj/structure/table/wood)) && isnull(storey_build_refusal(ann, /obj/structure/closet/crate)) && storey_build_refusal(ann, /obj/structure/closet/deck_locker), "furniture_may_be_built_below_deck")
-	below_deck_probe_assert(S.view && S.view.loc == S.loc && S.view.dir == S.dir && S.view.invisibility == loft_see_invisible(), "the_hatch_seen_from_below")
+	below_deck_probe_assert(S.view && S.view.loc == S.loc && S.view.dir == S.dir && S.view.invisibility == storey_hide_level(-1), "the_hatch_seen_from_below")
 	below_deck_probe_assert(!ann.loft_tread && ann.loft_label && findtext(ann.loft_label.maptext, "Below deck"), "no_figure_on_deck_and_a_below_deck_label")
 	ann.loft_hide_from_below()
-	below_deck_probe_assert(ann.invisibility == loft_see_invisible(), "hidden_from_the_deck")
+	below_deck_probe_assert(ann.invisibility == storey_hide_level(-1), "hidden_from_the_deck")
 	below_deck_probe_assert(loft_reach_blocked(bob, ann) && loft_reach_blocked(ann, bob), "no_reach_between_deck_and_below")
 	below_deck_probe_assert(!loft_reach_blocked(bob, S) && !loft_reach_blocked(ann, S), "companionway_reached_from_both")
 	ann.loft_check()
@@ -161,7 +161,7 @@ var/below_deck_probe_checks = 0
 	ann.dir = SOUTH
 	bob.dir = SOUTH
 	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-the-deck")
-	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-below-dark", below_deck_probe_blinds(ann), loft_see_invisible())
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-below-dark", below_deck_probe_blinds(ann), storey_hide_level(-1))
 	below_deck_probe_assert(ann.loft_step(SOUTH) && ann.loc == foot.loc, "back_to_the_ladder_foot")
 	var/obj/item/lamp = new /obj/item/weapon/reagent_containers/glass/bucket(ann)
 	lamp.light_range = 3
@@ -172,7 +172,7 @@ var/below_deck_probe_checks = 0
 	below_deck_probe_assert(!blind["0,0"] && !blind["0,-1"] && !blind["1,3"] && blind["-1,0"] && blind["2,0"] && blind["0,4"] && blind["0,-2"], "below_deck_sees_only_the_cabin_and_the_hatch")
 	below_deck_probe_assert(blind.len == 7 * 11 - 8 - 1, "every_other_tile_blanked ([blind.len])")
 	ann.dir = SOUTH
-	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-below-with-a-lamp", below_deck_probe_blinds(ann), loft_see_invisible())
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-below-with-a-lamp", below_deck_probe_blinds(ann), storey_hide_level(-1))
 	lamp.light_range = 0
 	qdel(lamp)
 	below_deck_probe_assert(ann.loft_step(NORTH) && ann.loc == locate(11, 13, 1), "and_on_again")
@@ -184,7 +184,7 @@ var/below_deck_probe_checks = 0
 	// ---- Furniture below deck (storey_fittings.dm) ----
 	var/obj/structure/bed/bunk = new(locate(12, 12, 1))
 	storey_fitting_settle(bunk, ann)
-	below_deck_probe_assert(bunk.storey_fitting == 1 && storey_of(bunk) == 1 && bunk.invisibility == loft_see_invisible(), "a_bunk_built_below_is_below")
+	below_deck_probe_assert(bunk.storey_fitting == -1 && storey_of(bunk) == -1 && bunk.invisibility == storey_hide_level(-1), "a_bunk_built_below_is_below")
 	below_deck_probe_assert(loft_reach_blocked(bob, bunk) && !loft_reach_blocked(ann, bunk), "only_the_crew_below_reach_the_bunk")
 	var/obj/structure/table/wood/board = new(locate(12, 14, 1))
 	board.density = TRUE
@@ -193,10 +193,10 @@ var/below_deck_probe_checks = 0
 	below_deck_probe_assert(board.loc.Enter(bob), "the_deck_crew_walk_over_the_table_below")
 	var/obj/item/weapon/reagent_containers/glass/bucket/mug = new(board.loc)
 	mug.loft_item_settle(ann)
-	below_deck_probe_assert(mug.loft_item && storey_of(mug) == 1, "put_on_the_table_below_stays_below")
+	below_deck_probe_assert(mug.loft_item && storey_of(mug) == -1, "put_on_the_table_below_stays_below")
 	var/obj/structure/closet/crate/chest = new(locate(11, 15, 1))
 	storey_fitting_settle(chest, ann)
-	below_deck_probe_assert(storey_of(chest) == 1 && chest.density && chest.loc.Enter(bob), "a_chest_below_is_below")
+	below_deck_probe_assert(storey_of(chest) == -1 && chest.density && chest.loc.Enter(bob), "a_chest_below_is_below")
 	var/obj/item/weapon/reagent_containers/glass/bucket/deck_pail = new(chest.loc)
 	var/obj/item/weapon/reagent_containers/glass/bucket/below_pail = new(chest.loc)
 	below_pail.loft_item_put_up()
@@ -204,7 +204,7 @@ var/below_deck_probe_checks = 0
 	chest.close()
 	below_deck_probe_assert(below_pail.loc == chest && deck_pail.loc == chest.loc && chest.density, "a_chest_below_takes_in_only_what_lies_below ([below_pail.loc] [deck_pail.loc] [chest.density] [chest.opened] [chest.store_items] [chest.keep_items])")
 	chest.open()
-	below_deck_probe_assert(below_pail.loc == chest.loc && below_pail.loft_item && storey_of(below_pail) == 1, "and_lets_it_out_below")
+	below_deck_probe_assert(below_pail.loc == chest.loc && below_pail.loft_item && storey_of(below_pail) == -1, "and_lets_it_out_below")
 	chest.close()
 	var/obj/structure/closet/crate/deck_chest = new(locate(13, 13, 1))
 	var/obj/item/weapon/reagent_containers/glass/bucket/stray = new(deck_chest.loc)
@@ -214,7 +214,7 @@ var/below_deck_probe_checks = 0
 	below_deck_probe_assert(stray.loc != deck_chest, "a_deck_chest_leaves_what_lies_on_another_storey")
 	qdel(stray)
 	board.storey_fitting_loaded()
-	below_deck_probe_assert(board.density && board.invisibility == loft_see_invisible(), "a_fitting_takes_its_look_back_on_load")
+	below_deck_probe_assert(board.density && board.invisibility == storey_hide_level(-1), "a_fitting_takes_its_look_back_on_load")
 	// Any structure can be a fitting: a door below shuts the crew below in, never the deck.
 	below_deck_probe_assert(!storey_build_refusal(ann, /obj/structure/simple_door) && !storey_build_refusal(ann, /obj/structure/engine/internal/diesel) && storey_build_refusal(ann, /obj/structure/vehicleparts/movement/sail) && storey_build_refusal(ann, /obj/structure/loft_stairs), "structures_but_not_masts_or_stairs_build_below")
 	var/obj/structure/simple_door/hatchdoor = new(locate(12, 15, 1))
@@ -229,7 +229,7 @@ var/below_deck_probe_checks = 0
 	for (var/obj/structure/loft/below_deck/F in planks)
 		F.set_lit(TRUE)
 	chest.open()
-	vd_render_block(9, 9, 14, 17, 1, "below-deck-furniture-from-below", below_deck_probe_blinds(ann), loft_see_invisible())
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-furniture-from-below", below_deck_probe_blinds(ann), storey_hide_level(-1))
 	vd_render_block(9, 9, 14, 17, 1, "below-deck-furniture-from-the-deck")
 	chest.close()
 
@@ -280,7 +280,7 @@ var/below_deck_probe_checks = 0
 	for (var/list/E in chest_entries)
 		if (E[1] == "k")
 			remade_chest = sea_crossing_make_entry(E, locate(31, 31, 1), FALSE, FALSE)
-	below_deck_probe_assert(istype(remade_chest) && remade_chest.storey_fitting == 1 && remade_chest.invisibility == loft_see_invisible() && remade_chest.contents.len == 1, "a_chest_below_crosses_and_stays_below")
+	below_deck_probe_assert(istype(remade_chest) && remade_chest.storey_fitting == -1 && remade_chest.invisibility == storey_hide_level(-1) && remade_chest.contents.len == 1, "a_chest_below_crosses_and_stays_below")
 	var/list/packed = sea_crossing_pack(tiller)
 	below_deck_probe_assert(islist(packed) && sea_crossing_record_ok(packed["record"]), "crossing_record_valid ([istext(packed) ? packed : "ok"])")
 	var/turf/far = locate(30, 30, 1)
@@ -291,7 +291,7 @@ var/below_deck_probe_checks = 0
 			remade = sea_crossing_make_entry(E, far, FALSE, FALSE)
 		if (E[1] == "j")
 			restowed = sea_crossing_make_entry(E, far, FALSE, FALSE)
-	below_deck_probe_assert(istype(remade) && remade.dark && istype(restowed) && restowed.loft_item && restowed.invisibility == loft_see_invisible(), "arrival_lays_the_cabin_and_its_stowage")
+	below_deck_probe_assert(istype(remade) && remade.dark && istype(restowed) && restowed.loft_item && restowed.invisibility == storey_hide_level(-1), "arrival_lays_the_cabin_and_its_stowage")
 
 	// ---- Taking it up ----
 	ann.loft_leave(get_turf(S))

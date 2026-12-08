@@ -72,6 +72,11 @@
 	reach_in_text = "You can't reach below deck from here."
 	step_volume = 15
 	shows_walkers = FALSE
+	// Under her deck: storey -1, drawn where the deck and any storey above it
+	// never see it (storey_hide_level(-1)).
+	storey = -1
+	hide_level = 35
+	invisibility = 35
 	// The shade the people below see on this tile when no lamp is near.
 	var/tmp/obj/effect/below_deck_dark/dark = null
 
@@ -142,7 +147,7 @@
 
 /obj/effect/below_deck_dark/New()
 	..()
-	invisibility = loft_see_invisible()
+	invisibility = storey_hide_level(-1)
 
 /obj/effect/below_deck_dark/Destroy()
 	if (piece)
@@ -160,6 +165,7 @@
 	layer = TURF_LAYER + 0.2
 	not_disassemblable = FALSE
 	no_floor_text = "It leads down to nothing: no planking has been laid at its foot."
+	storey = -1
 
 /obj/structure/loft_stairs/below_deck
 	// What the people below see of the hatch: the ladder foot and daylight.
@@ -215,7 +221,7 @@
 
 /obj/effect/below_deck_hatch_view/New()
 	..()
-	invisibility = loft_see_invisible()
+	invisibility = storey_hide_level(-1)
 
 // It faces as its hatch faces (set_dir there), never by itself.
 /obj/effect/below_deck_hatch_view/craft_turned(datum/craft/C, angle)

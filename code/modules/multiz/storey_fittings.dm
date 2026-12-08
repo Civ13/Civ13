@@ -30,8 +30,16 @@
 
 /obj/structure
 	// The storey this was built on as a fitting: 0 for the ordinary world,
-	// 1 for a loft or a cabin below deck.
+	// 1 for a loft or a ship's upper deck, -1 below a ship's deck.
 	var/storey_fitting = 0
+
+/obj/structure/loft
+	// Whether people on this storey can build structures on it.
+	var/room_for_fittings = TRUE
+
+// Under the floorboards there is room to crawl, not to build.
+/obj/structure/loft/crawlspace
+	room_for_fittings = FALSE
 
 /// Returns TRUE when path may be built as a fitting of a storey.
 /proc/storey_fitting_type(path)
@@ -46,12 +54,12 @@
 
 // Someone on a loft or below deck would build onto the floor under them.
 // A structure is built up there instead, as a fitting of their storey. A
-// crawlspace (storey below 0) has no room for any.
+// crawlspace has no room for any.
 /// Returns why user cannot build path where they stand on a storey, or null.
 /proc/storey_build_refusal(mob/user, path)
 	if (!ismob(user) || !user.loft_floor)
 		return null
-	if (user.loft_floor.storey > 0 && storey_fitting_type(path))
+	if (user.loft_floor.room_for_fittings && storey_fitting_type(path))
 		return null
 	if (istype(user.loft_floor, /obj/structure/loft/below_deck))
 		return "That can't be built below deck. Lay below-deck planking for a floor; build the rest on deck."
@@ -70,7 +78,7 @@
 
 /// Makes this new structure a fitting of the storey that builder, beside it, stands on.
 /obj/structure/proc/storey_fitting_from_builder(mob/builder)
-	if (storey_fitting || !ismob(builder) || !builder.loft_floor || builder.loft_floor.storey <= 0)
+	if (storey_fitting || !ismob(builder) || !builder.loft_floor || !builder.loft_floor.room_for_fittings)
 		return
 	var/turf/T = get_turf(src)
 	if (!T || T.z != builder.z || get_dist(T, builder) > 1 || !storey_fitting_type(type) || !loft_at(T, builder.loft_floor.storey))
@@ -87,7 +95,7 @@
 	if (!storey_fitting)
 		return
 	var/obj/structure/loft/L = loft_at(get_turf(src), storey_fitting)
-	invisibility = L ? L.hide_level : loft_see_invisible()
+	invisibility = L ? L.hide_level : storey_hide_level(storey_fitting)
 	layer = STOREY_FITTING_LAYER
 	// Opaque, it would darken and blind the other storeys of its tile too.
 	if (opacity)
@@ -102,7 +110,7 @@
 /proc/storey_fitting_drop(obj/structure/closet/K, obj/item/I)
 	if (!K || !K.storey_fitting || !istype(I) || !isturf(I.loc))
 		return
-	I.loft_item_put_up()
+	I.loft_item_put_up(K.storey_fitting)
 
 /// Returns TRUE when a fitting that is solid to its storey stands on T on that storey.
 /proc/storey_fitting_blocks(turf/T, storey)

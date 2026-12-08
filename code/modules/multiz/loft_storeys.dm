@@ -608,27 +608,51 @@ var/global/list/loft_treads = null
 			client.images -= loft_wall_blanks[T]
 	loft_wall_blanks = null
 
-// Under the floor, the loft over the room is out of sight: its floor, walls,
-// the people on it and what lies up there (all at LOFT_INVISIBILITY, which a
-// crawlspace's people see past) are blanked out for them with empty override
-// images. An image on a person goes where they go; new ones are picked up
-// after each step and each Life tick.
+// Each storey is drawn at its own invisibility (storey_hide_level), and the
+// people on it see up to that. A storey drawn lower than theirs would show
+// through, so the people on any storey but the first loft have the others
+// (their floors, walls, people and what lies on them) blanked out with empty
+// override images: under the floor, the loft over the room is out of sight;
+// on a second deck, the deck under it. An image on a person goes where they
+// go; new ones are picked up after each step and each Life tick.
 /mob/living/human/var/tmp/list/loft_under_blanks = null
 
-/// Hides the loft storey from this human while they are under the floor.
+// Storey levels: 1, 2 and 3 above the room at 30, 31 and 32; -1 and -2 under
+// it at 35 and 36. The living see up to 25, so the room never sees any.
+#define STOREY_MAX_UP 3
+#define STOREY_MAX_DOWN 2
+
+/// Returns the invisibility the floor, people and things of storey are drawn at (0 for the room itself).
+/proc/storey_hide_level(storey)
+	if (storey > 0)
+		return LOFT_INVISIBILITY + min(storey, STOREY_MAX_UP) - 1
+	if (storey < 0)
+		return LOFT_UNDER_INVISIBILITY + min(-storey, STOREY_MAX_DOWN) - 1
+	return 0
+
+/// Returns the storey drawn at invisibility level, or 0 when it is no storey's.
+/proc/storey_from_hide_level(level)
+	if (level >= LOFT_INVISIBILITY && level < LOFT_INVISIBILITY + STOREY_MAX_UP)
+		return level - LOFT_INVISIBILITY + 1
+	if (level >= LOFT_UNDER_INVISIBILITY && level < LOFT_UNDER_INVISIBILITY + STOREY_MAX_DOWN)
+		return -(level - LOFT_UNDER_INVISIBILITY + 1)
+	return 0
+
+/// Hides the other storeys from this human while they are on one drawn above the first loft's level.
 /mob/living/human/proc/loft_under_sight_update()
-	if (!client || !loft_floor || QDELETED(loft_floor) || loft_floor.storey >= 0)
+	if (!client || !loft_floor || QDELETED(loft_floor) || loft_floor.hide_level <= LOFT_INVISIBILITY)
 		loft_under_sight_clear()
 		return
+	var/own = loft_floor.hide_level
 	var/list/size = getviewsize(client.view)
 	var/list/seen = list()
 	for (var/atom/movable/A in range(max(round(size[1] / 2), round(size[2] / 2)) + 1, src))
-		if (A.invisibility == LOFT_INVISIBILITY)
+		if (A.invisibility < own && storey_from_hide_level(A.invisibility))
 			seen[A] = TRUE
 	if (!loft_under_blanks)
 		loft_under_blanks = list()
 	for (var/atom/movable/A in loft_under_blanks)
-		if (QDELETED(A) || !seen[A] || A.invisibility != LOFT_INVISIBILITY)
+		if (QDELETED(A) || !seen[A])
 			client.images -= loft_under_blanks[A]
 			loft_under_blanks -= A
 	for (var/atom/movable/A in seen)
@@ -1085,9 +1109,7 @@ var/global/list/loft_treads = null
 		if (isturf(I.loc))
 			if (!I.loft_item)
 				return 0
-			if (I.invisibility == LOFT_UNDER_INVISIBILITY)
-				return -1
-			return 1
+			return storey_from_hide_level(I.invisibility) || 1
 		var/atom/holder = I.loc
 		while (holder && !isturf(holder.loc) && !ismob(holder))
 			holder = holder.loc
@@ -1362,7 +1384,7 @@ var/global/list/loft_treads = null
 			loft_wall_sight_clear()
 		if (loft_under_blanks)
 			loft_under_sight_clear()
-		if (invisibility == LOFT_INVISIBILITY || invisibility == LOFT_UNDER_INVISIBILITY)
+		if (storey_from_hide_level(invisibility))
 			invisibility = initial(invisibility)
 		if (layer == LOFT_WALKER_LAYER)
 			layer = isnull(loft_old_layer) ? initial(layer) : loft_old_layer
@@ -1447,11 +1469,11 @@ var/global/list/loft_treads = null
 	rest.invisibility = invisibility
 	rest.layer = LOFT_ITEM_LAYER
 
-/// Puts this item up on the storey of the loft piece on its tile, as if put down there.
-/obj/item/proc/loft_item_put_up()
+/// Puts this item up on storey (the first loft piece's on its tile when null), as if put down there.
+/obj/item/proc/loft_item_put_up(storey = null)
 	loft_item = TRUE
-	var/obj/structure/loft/under = loft_at(get_turf(src))
-	invisibility = under ? under.hide_level : LOFT_INVISIBILITY
+	var/obj/structure/loft/under = loft_at(get_turf(src), storey)
+	invisibility = under ? under.hide_level : (storey ? storey_hide_level(storey) : LOFT_INVISIBILITY)
 	layer = LOFT_ITEM_LAYER
 
 /// Clears the loft state of this item when it is picked up.
@@ -1459,7 +1481,7 @@ var/global/list/loft_treads = null
 	if (!loft_item)
 		return
 	loft_item = FALSE
-	if (invisibility == LOFT_INVISIBILITY || invisibility == LOFT_UNDER_INVISIBILITY)
+	if (storey_from_hide_level(invisibility))
 		invisibility = initial(invisibility)
 	layer = initial(layer)
 
@@ -1550,6 +1572,8 @@ var/global/list/loft_treads = null
 	to_chat(src, SPAN_NOTICE("Laid a demo loft: walk north onto the stairs to go up (folding stairs to the east). A crawlspace lies south: stand on the floor hatch three tiles south and click it."))
 
 #undef LOFT_INVISIBILITY
+#undef STOREY_MAX_UP
+#undef STOREY_MAX_DOWN
 #undef LOFT_UNDER_INVISIBILITY
 #undef LOFT_SIGHT_EDGE
 #undef LOFT_SIGHT_RANGE
