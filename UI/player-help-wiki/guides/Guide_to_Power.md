@@ -108,6 +108,8 @@ Where several transformers, outlets or poles can reach a machine, it takes power
 
 A cable grid stays on one level until you join it with **cable risers**. Craft a riser from 2 copper in the **electrical** section (Electricity research on the tech tree). Lay a cable on the tile, then stand on it and use the riser in hand, or drop it there and fasten it with a wrench. Put a second riser on a cabled tile at exactly the same spot on the floor above or below. Every cable on the two tiles then joins one grid, so an engine in the cellar can run machines upstairs. A riser also joins every cable on its own tile, like a cable connector. Stack more pairs to carry power up several floors; examine a riser to see whether it has found its partner.
 
+**Storeys on one level** work the same way. On a loft, in a crawlspace, or on a ship's decks, hold and bilge, a cable you lay while standing up there or down there belongs to that storey, and cables, connectors and machines join only others on their own storey. To carry power between two storeys, secure a riser on a cabled tile of each, on the same tile one storey apart: one on her deck and one in the hold below it, for example.
+
 Risers rejoin by themselves after a world save is loaded. Unfastening a riser, or cutting a cable on either tile, splits the grid again.
 
 A **bus tie switch** (2 copper, same section) is a connector you can open and close by hand. Secure it where two runs meet: closed, it joins every cable on its tile; open, it joins none. Click it with an empty hand to switch it.
@@ -118,7 +120,7 @@ A **bus tie switch** (2 copper, same section) is a connector you can open and cl
 - **A corner did not join:** lay the corner piece while standing on the corner tile and facing the new direction, with the incoming cable beside you. Otherwise use a cable connector there.
 - **A machine near a transformer, outlet or pole has no power:** check it is within reach (5 tiles for a transformer, 3 for an outlet or pole), with no wall, closed door or window on the straight line, and click the transformer, outlet or pole to look for machines again.
 - **Overhead wire does nothing:** both poles must be fastened on a cable; examine a pole to count its wires.
-- **Nothing upstairs:** a riser needs a secured partner at the same spot on the next floor, and a cable on both tiles.
+- **Nothing upstairs:** a riser needs a secured partner at the same spot on the next floor or storey, and a cable on both tiles. A cable laid on one storey never joins a cable on another, even on the same tile.
 - **Machine exceeds output:** one accumulator supplies at most 10 kW. The laboratory centrifuge requires 30 kW, so one battery cannot run it. Provide sufficient connected generation; stored capacity alone does not raise output.
 - **Cannot craft cables:** check the map catalog, era, skill and Electricity research. Battery availability does not bypass those gates.
 - **Engine will not run a vehicle:** inspect its accepted fuel and installation. The chemistry guide's [9:1 blend](Guide_to_Chemistry.md#engine-fuel) is accepted by internal engines that already accept gasoline; it does not add compatibility to diesel-only engines.

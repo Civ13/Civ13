@@ -104,10 +104,11 @@ Transmission parts carry a mover's drive to machines further away. Every fastene
 | --- | --- | --- | --- | --- |
 | <img src="../images/Line_shaft.png"> | **Wooden line shaft** | 4 wood, 1 bearing | Watermills | Carries the drive. A run with any wooden length turns at most 8 lengths |
 | <img src="../images/Shaft_clutch.png"> | **Shaft clutch** | 5 wood, 1 gear set, 1 bearing | Watermills | A length of shaft you throw in or out by hand. Thrown out, everything past it stops |
-| <img src="../images/Gear_box.png"> | **Gear box** | 8 wood, 2 gear sets, 1 shaft | Watermills | Joins the shafts around it to a gear box directly above or below, so a mill wheel can drive the floor above |
+| <img src="../images/Gear_box.png"> | **Gear box** | 8 wood, 2 gear sets, 1 shaft | Watermills | Joins the shafts around it to a gear box directly above or below, on the next floor or on the next storey of the same tile (a ship's hold under her deck, or a loft), so a mill wheel or engine can drive the floor above |
 | <img src="../images/Iron_line_shaft.png"> | **Iron line shaft** | 3 iron, 1 bearing | Machined Tools | An all-iron run turns up to 16 lengths |
 | <img src="../images/Rope_drive_wheel.png"> | **Rope drive wheel** | 4 iron, 1 bearing, 2 rope | Machined Tools | Use rope on it to tie it to another free wheel up to 7 tiles away on the same level; the drive passes between them over walls, roads or water. Use rope on it again to take the rope off |
 
+- On a loft or a ship's decks, shafts and machines join only parts on their own storey. Carry the drive up or down with a pair of gear boxes.
 - A run that is too long binds and carries nothing. Examine a part to see whether it turns.
 - Tie a [lever's cord](Guide_to_Levers_and_Mechanisms.md) to a shaft clutch to throw it in and out from a distance.
 
