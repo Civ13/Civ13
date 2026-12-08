@@ -334,6 +334,8 @@ var/const/enterloopsanity = 100
 			stairs_step_on(H, src, OL)
 			// Walking onto loft stairs goes up a storey on this level (loft_storeys.dm).
 			loft_stairs_step_on(H, src, OL)
+			// Walking off a hill onto a storey at its height (storey_building.dm).
+			storey_hill_step_on(H, src, OL)
 			// Hauling a lifting stone or barbell is a workout (training_gear.dm).
 			if (H.l_hand || H.r_hand)
 				H.exercise_carry_step()
