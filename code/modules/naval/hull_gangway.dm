@@ -153,8 +153,8 @@ var/global/list/hull_gangways_out = list()
 			continue
 		var/list/planks = hull_gangway_planks(G)
 		var/obj/covers/first = planks && planks.len ? planks[1] : null
-		if (!first || get_dist(G, first) != 1 || G.z != first.z)
-			// She moved anyway (a crossing, a shove): the plank fell in.
+		if (!first || QDELETED(first) || first.loc != get_step(get_turf(G), G.dir))
+			// A sideways shift or turn can leave the plank adjacent, but not facing the gate.
 			hull_take_in_gangplank(G)
 			continue
 		if (craft_holding(get_turf(G)) == src)
