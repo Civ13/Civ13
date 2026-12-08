@@ -113,6 +113,31 @@ the heading helpers of the orbit pods (`orbit_heading_normal`,
 
 Probe: the free-steering section of `tests/vehicle_offset/probe.dm`.
 
+
+## Free steering for frame vehicles
+
+`code/modules/craft/vehicle_free_steer_frame.dm`. Cars, trucks, buses and
+tanks (base, `car` and `heavy` axes; not ships, aircraft, boats, bikes or
+carriages) steer like the one-tile vehicles while a player drives and the
+vehicle rolls by pixels.
+
+- A/D (the existing `turndir` keys) turn the heading while held, at a quarter
+  turn per `loaded_turntimer()`. Wheeled vehicles turn only while rolling;
+  tracked ones (`steer_tracked()`) also turn standing.
+- The frames stay on whole tiles facing the nearest side. Past 45 degrees off
+  its facing the body makes its usual quarter turn (`do_matrix`, with the
+  turning swing); without room the heading stops at 45 degrees.
+- Drawn, the whole body is turned about the middle of its frames by
+  `free_steer_tilt` (a third, at most 15 degrees) of the angle left over:
+  `pixel_w`/`pixel_z` on every part (the offset owns `step_x`/`step_y`) plus a
+  transform on `turn_swing_turns()` types. Riders stay upright. A save
+  (`vehicle_offset_snap_all`) draws every turned body square first.
+- Each tile crossed runs the axis's own `do_vehicle_check()`/`do_move()` for
+  that way: `steer_face()` faces it forwards that way for the step.
+- Ctrl and a direction (`rider_face` on the driver's seat) swings it round to
+  that side and steers it back into line with its tiles as it rolls
+  (`steer_align_target()`), then squares the heading.
+- Agents and drivers without a client keep quarter turns.
 ## Cars, trucks, buses and tanks (Phase 2)
 
 - `/obj/structure/vehicleparts/axis/movementloop()` is overridden in
