@@ -724,7 +724,7 @@
 	icon_state = "sink"
 	desc = "A sink used for washing one's hands and face."
 	anchored = TRUE
-	var/busy = FALSE 	//Something's being washed at the moment
+	var/tmp/busy = FALSE // An active wash only belongs to the current process.
 	var/sound = 'sound/effects/sink.ogg'
 	var/dry = FALSE
 	var/dirty = FALSE
