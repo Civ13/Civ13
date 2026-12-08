@@ -19639,7 +19639,7 @@
 ":storey_fitting_surface": ["turf/T, storey", "Returns TRUE when a table built as a fitting of storey stands on T."],
 ":storey_fitting_type": ["path", "Returns TRUE when path may be built as a fitting of a storey."],
 ":storey_floor_finish_refusal": ["mob/user, path", "Returns why user cannot lay a floor of path on the storey boards they stand on, or null."],
-":storey_floor_finish_target": ["mob/user", "Returns the storey floor user would lay a finish on, or null when they are not on a land storey's boards."],
+":storey_floor_finish_target": ["mob/user, path = null", "Returns the storey floor user would lay a finish on (a floor of path, when given), or null when they are not on a land storey's boards."],
 ":storey_floor_finish_type": ["path", "Returns TRUE when path is a floor that can be laid as a finish on storey boards."],
 ":storey_floor_plated": ["obj/structure/loft/F", "Returns TRUE when storey piece F is plated, or is her upper deck on a concrete roof."],
 ":storey_floor_reachable": ["turf/T, up, from", "Returns TRUE when a floor of storey up on T would join boards already laid on that storey, or the top of stairs from storey from."],
