@@ -39,9 +39,10 @@ returns what feeds it, or null:
   minutes, a filled public bath;
 - a sink with water, a piped water tap holding water.
 
-A fed station counts as full, so no timer runs. Still water lets you fill a
-tank by hand but never feeds it. On a map without river flow data (round
-maps) any fresh water beside the station feeds it.
+A fed station counts as full, so no timer runs. Standing water such as a
+puddle or dug waterhole can be carried to a station in a bucket, but does
+not feed it directly. On a map without river flow data (round maps), nearby
+freshwater terrain still feeds the station.
 
 ## Stations that use water
 
