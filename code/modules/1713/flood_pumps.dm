@@ -97,6 +97,11 @@ var/global/list/windmill_pumps = list()
 /obj/structure/cellar_pump/lever/persistence_runtime_var(key)
 	return key == "pumped_until" || key == "busy" || ..()
 
+/obj/structure/cellar_pump/lever/after_load()
+	..()
+	if (icon_state == "lever_pump_use")
+		update_icon()
+
 /obj/structure/cellar_pump/lever/cellar_pumping()
 	return world.time < pumped_until
 
