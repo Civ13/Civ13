@@ -38,9 +38,11 @@
 	offset_drive = FALSE
 
 /obj/structure/vehicleparts/axis/persistence_runtime_var(key)
-	return key == "offset_mover" || key == "offset_coast" || key == "offset_last_tick" || key == "offset_committing" || key == "offset_quiet_stop" || ..()
+	return key == "offset_mover" || key == "offset_coast" || key == "offset_last_tick" || key == "offset_committing" || key == "offset_quiet_stop" || key == "steer_heading" || key == "steer_float" || key == "steer_last" || key == "steer_timer" || key == "steer_facing" || key == "steer_side" || key == "steer_was_reverse" || key == "steer_tilt" || key == "steer_align" || key == "steer_any_driver" || key == "steer_drawn" || key == "steer_swing_until" || ..()
 
 /obj/structure/vehicleparts/axis/Destroy()
+	// Drawn turned for free steering: its parts are drawn square again (craft/vehicle_free_steer_frame.dm).
+	steer_square()
 	if (offset_mover)
 		qdel(offset_mover)
 		offset_mover = null
@@ -197,8 +199,15 @@
 	var/d = vehicle_offset_heading()
 	var/speed_before = currentspeed
 	offset_quiet_stop = FALSE
-	O.speed_x = (d & EAST) ? speed : ((d & WEST) ? -speed : 0)
-	O.speed_y = (d & NORTH) ? speed : ((d & SOUTH) ? -speed : 0)
+	if (steer_on())
+		// Any heading: turn while a turn key is held, then roll along it (craft/vehicle_free_steer_frame.dm).
+		var/list/split = steer_roll(speed)
+		O.speed_x = split[1]
+		O.speed_y = split[2]
+	else
+		steer_off()
+		O.speed_x = (d & EAST) ? speed : ((d & WEST) ? -speed : 0)
+		O.speed_y = (d & NORTH) ? speed : ((d & SOUTH) ? -speed : 0)
 	if (speed > 0)
 		shore_inlet?.unplug_shore()
 	O.pulse()
@@ -344,14 +353,20 @@
 	var/obj/structure/vehicleparts/axis/A = owner
 	if (!istype(A) || QDELETED(A))
 		return FALSE
+	// Steering at an angle, it faces each way it crosses into (craft/vehicle_free_steer_frame.dm).
+	var/faced = A.steer_face(dir)
+	var/refused = FALSE
 	if (A.offset_drive && dir == A.vehicle_offset_heading() && (A.moving || A.offset_coast > 0))
 		if (!A.moving && !(A.engine && A.engine.on))
 			A.offset_quiet_stop = TRUE
-			return FALSE
-		if (!A.vehicle_offset_tile_ahead())
-			return FALSE
-		if (!A.do_vehicle_check())
-			return FALSE
+			refused = TRUE
+		else if (!A.vehicle_offset_tile_ahead())
+			refused = TRUE
+		else if (!A.do_vehicle_check())
+			refused = TRUE
+	A.steer_unface(faced)
+	if (refused)
+		return FALSE
 	return ..()
 
 /datum/vehicle_offset/axis/commit(dir)
