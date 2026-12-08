@@ -249,6 +249,8 @@ var/global/list/npc_appearance_cache = list()
 	return T
 /mob/living/simple_animal/hostile/human/Life()
 	..()
+	// Up on a storey: keep its state right (storey_npcs.dm).
+	npc_storey_check()
 	do_human_behaviour()
 	if (role == "medic" && !action_running)
 		help_patient()
@@ -450,6 +452,9 @@ var/global/list/npc_appearance_cache = list()
 	if (!target_mob || !SA_attackable(target_mob))
 		LoseTarget()
 		return "lost"
+	// Gone up or down the stairs: follow them (storey_npcs.dm).
+	if (storey_of(src) != storey_of(target_mob) && npc_storey_chase())
+		return "climb"
 	
 	var/has_los = (target_mob in view(14, src)) && !los_terrain_ray_blocked(src, target_mob)
 	
@@ -533,6 +538,9 @@ var/global/list/npc_appearance_cache = list()
 		
 	stance = HOSTILE_STANCE_ATTACK
 	wander = FALSE
+	// Up on a storey, the way there follows its floor and stairs (storey_npcs.dm).
+	if (loft_floor && npc_storey_chase())
+		return
 	
 	var/dist = get_dist(src, target_mob)
 	if(ranged)
