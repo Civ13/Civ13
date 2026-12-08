@@ -137,6 +137,11 @@
 	if (cold > 0)
 		start_melting()
 
+/obj/structure/closet/ice_house/after_load()
+	..()
+	if (cold > 0)
+		start_melting()
+
 /obj/structure/closet/ice_house/Destroy()
 	processing_objects -= src
 	return ..()

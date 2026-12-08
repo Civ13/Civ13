@@ -159,16 +159,17 @@
 /// Spins the fibre stack F into yarn and gives it to user. Returns the yarn, or null if F cannot be spun.
 /obj/structure/spinning/proc/spin_pile(obj/item/stack/F, mob/living/human/user)
 	var/list/Y = spinning_yield(F)
-	if (!Y)
+	var/turf/T = get_turf(user)
+	if (!Y || !istype(user) || !T)
 		return null
 	var/path = Y[1]
 	var/amount = F.amount
-	var/obj/item/stack/yarn/out = new path(get_turf(user || src), amount)
-	if (user)
-		user.drop_from_inventory(F)
+	if (!user.transfer_held_item_to(F, src))
+		to_chat(user, SPAN_WARNING("You could not feed the fibre into the machine."))
+		return null
 	qdel(F)
-	if (user)
-		user.put_in_hands(out)
+	var/obj/item/stack/yarn/out = new path(T, amount)
+	user.put_in_hands(out)
 	return out
 
 /obj/structure/spinning/attackby(obj/item/W, mob/living/human/user)
@@ -240,21 +241,21 @@
 // Gins the pile in user's hand. Returns the ginned cotton.
 /// Gins the cotton pile C into ginned cotton, and sometimes yields seeds. Returns the ginned cotton, or null.
 /obj/structure/cotton_gin/proc/gin_pile(obj/item/stack/material/cotton/C, mob/living/human/user)
-	if (!istype(C) || C.amount <= 0)
+	var/turf/T = get_turf(user)
+	if (!istype(C) || C.amount <= 0 || !istype(user) || !T)
 		return null
 	var/amount = C.amount
-	var/turf/T = get_turf(user || src)
-	var/obj/item/stack/ginned_cotton/out = new(T, amount)
-	if (user)
-		user.drop_from_inventory(C)
+	if (!user.transfer_held_item_to(C, src))
+		to_chat(user, SPAN_WARNING("You could not feed the cotton into the gin."))
+		return null
 	qdel(C)
+	var/obj/item/stack/ginned_cotton/out = new(T, amount)
 	seed_carry += amount
 	var/seeds = round(seed_carry / GIN_PILES_PER_SEED)
 	if (seeds > 0)
 		seed_carry -= seeds * GIN_PILES_PER_SEED
 		new /obj/item/stack/farming/seeds/cotton(T, seeds)
-	if (user)
-		user.put_in_hands(out)
+	user.put_in_hands(out)
 	return out
 
 /obj/structure/cotton_gin/attackby(obj/item/W, mob/living/human/user)

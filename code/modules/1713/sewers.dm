@@ -370,12 +370,13 @@ var/global/list/sewer_pumps = list()
 
 // Walks the network from the pieces in queue: through drains that are not
 // clogged, never on through a cesspit. Calls visit(P) on each piece in order;
-// visit returns TRUE to stop. Returns the walked list.
+// visit returns TRUE to stop. The returned list maps each discovered piece
+// to the piece it was reached from; entry pieces point to themselves.
 /// Walks the connected sewer pieces from queue, calling visit on each until it returns TRUE or a limit is reached.
 /proc/sewer_walk(list/queue, datum/callback/visit)
-	var/list/seen = list()
+	var/list/previous = list()
 	for (var/P in queue)
-		seen[P] = TRUE
+		previous[P] = P
 	var/i = 1
 	while (i <= queue.len && i <= SEWER_WALK_LIMIT)
 		var/obj/structure/sewer_piece/P = queue[i++]
@@ -392,17 +393,17 @@ var/global/list/sewer_pumps = list()
 			if (!N)
 				continue
 			for (var/obj/structure/sewer_piece/Q in N)
-				if (!seen[Q])
-					seen[Q] = TRUE
+				if (!previous[Q])
+					previous[Q] = D
 					queue += Q
 		// Waste falls through a floor sleeve to the piece under it.
 		var/turf/below = floor_sleeve_link(PT, FALSE)
 		if (below)
 			for (var/obj/structure/sewer_piece/Q in below)
-				if (!seen[Q])
-					seen[Q] = TRUE
+				if (!previous[Q])
+					previous[Q] = D
 					queue += Q
-	return queue
+	return previous
 
 /datum/sewer_carry
 	var/obj/structure/sewer_piece/cesspit/pit = null
@@ -436,7 +437,7 @@ var/global/list/sewer_pumps = list()
 /proc/sewer_carry_waste(turf/T)
 	sewer_last_backflow = FALSE
 	var/datum/sewer_carry/C = new
-	var/list/walked = sewer_walk(sewer_entry_pieces(T), CALLBACK(C, /datum/sewer_carry/proc/visit))
+	var/list/previous = sewer_walk(sewer_entry_pieces(T), CALLBACK(C, /datum/sewer_carry/proc/visit))
 	sewer_last_backflow = C.backflow && !C.outfall && !C.pit
 	var/obj/structure/sewer_piece/target = C.outfall || C.pit
 	if (!target)
@@ -451,10 +452,17 @@ var/global/list/sewer_pumps = list()
 	else
 		C.pit.take_waste()
 	var/list/drains = list()
-	for (var/obj/structure/sewer_piece/drain/D in walked)
-		drains += D
-		if (D.open_channel)
-			D.last_waste = world.time
+	var/obj/structure/sewer_piece/piece = target
+	while (piece)
+		var/obj/structure/sewer_piece/drain/D = piece
+		if (istype(D))
+			drains += D
+			if (D.open_channel)
+				D.last_waste = world.time
+		var/obj/structure/sewer_piece/parent = previous[piece]
+		if (parent == piece)
+			break
+		piece = parent
 	if (drains.len)
 		var/obj/structure/sewer_piece/drain/D = pick(drains)
 		if (prob(D.clog_chance))

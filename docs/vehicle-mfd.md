@@ -9,7 +9,7 @@ Nothing here is saved.
 
 ## Offering displays
 
-Any obj offers displays by answering these procs:
+Any atom offers displays by answering these procs:
 
 | Proc | Answers |
 | --- | --- |
@@ -18,7 +18,7 @@ Any obj offers displays by answering these procs:
 | `mfd_reading(page, user, view)` | an associative list the window draws for page |
 | `mfd_order(page, order, value, user, view)` | carries out an order pressed on page; returns a refusal text or null |
 
-| `mfd_kind()` | the family of page layouts that draws its pages (`"train"`, `"hull"`, `"aircraft"`, `"vehicle"`, `"airship"`); empty by default |
+| `mfd_kind()` | the family of page layouts that draws its pages (`"train"`, `"hull"`, `"aircraft"`, `"vehicle"`, `"airship"`, `"submersible"`); empty by default |
 
 The window finds a page's layout by kind and page (`train/DRIVE`,
 `hull/HELM`), so two kinds of vehicle may each have a page of the same name,
@@ -39,6 +39,8 @@ display of M shows. It returns null when the window opened, or a refusal.
 - A reading goes to each open display every half second, and at once after a
   page turn or an order. A display closes by itself as soon as
   `mfd_usable()` fails, its viewer passes out or loses their client.
+- Five page keys, as on the tiller of a diving hull, close up when the bar
+  under a narrow window would not hold them.
 - The window sends `?src=REF;mfd=<order>;p=<page>;v=<value>`. `page` turns
   the page, `other` opens the other display; neither is held back. Any other
   order goes to the vehicle, at most one every 0.2 s per display, and only
@@ -52,7 +54,7 @@ display of M shows. It returns null when the window opened, or a refusal.
 
 ## Vehicles that offer displays
 
-- Locomotives: DRIVE, LINE and STOP, see [Trains](trains.md#cab-displays).
+- Locomotives: DRIVE, LINE, STOP and TRAIN in the cab; any train car offers TRAIN to whoever is aboard or beside the train (the guard's journal opens it). See [Trains](trains.md#cab-displays).
 - Ships and boats: HELM, HULL, WATCH and CHART, opened from "Helm displays"
   in the tiller menu of a commissioned hull
   (`code/modules/naval/hull_mfd.dm`). HELM and CHART give the tiller menu's
@@ -60,6 +62,29 @@ display of M shows. It returns null when the window opened, or a refusal.
   or up/down move the telegraph a step, Q/E or left/right bring her round to
   port or starboard and A drops or weighs the anchor; on CHART, B makes for
   a berth.
+- Diving hulls (`code/modules/naval/hull_diving.dm`, `hull_mfd.dm`): DIVE,
+  a fifth page on the tiller of a hull with ballast tanks or a diving
+  station, where it only reads, and the one page of the diving station
+  ("Diving displays" in its menu), where it has the Dive or Surface key. It
+  shows SURFACED, DIVED or LOST TRIM; the sea in section from the surface to
+  the abyss with the seabed where she lies, the mark of her rating and her
+  on the surface, in her zone or on the bottom; the air bank as a bar with
+  the mark of what blowing her tanks takes, red when it will not bring her
+  up; her ballast against her tiles; the bilge with the most she may carry
+  down and the mark where she loses her trim; the air in each sealed
+  compartment while she is dived; the deep plating; the station's power;
+  and why she cannot dive or surface, in a box of its own. No keyboard.
+- Personal submersible (kind `submersible`,
+  `code/modules/naval/submersible_mfd.dm`): DIVE, opened from the "Displays"
+  verb in the Submersible tab by anyone aboard. It shows SURFACE, SUBMERGED
+  or DOCKED; the same section of the sea with the hull's rating; a sonar
+  rose, north up, with a beam each way out to the rock the last ping met or
+  to the rim over open water; battery, hull and oxygen flask; the cabin air
+  (oxygen, CO2, temperature, a lamp for breathable) and a lamp for the
+  lamps; the seats with the pilot's marked; a docking bay that is close and
+  what stops a dive. The pilot has the keys to dive, surface, dock and
+  launch; anyone aboard works the lamps and the sonar. Every key goes
+  through the same procs as the Submersible verbs. No keyboard.
 - Aircraft: FLIGHT, ILS and AUTO (helicopters FLIGHT and ILS), see below.
 - Airships (kind `airship`, `code/modules/naval/air_hull_mfd.dm`): HELM and
   GAS, opened from "Helm displays" in the helm menu of a commissioned
@@ -111,6 +136,32 @@ to watch. Only the pilot at the controls, with the key, works them.
 The ILS menu and the flight plan menu still work as before and share these
 procs.
 
+A person offers displays too, to themselves alone: see Personal status below.
+
+## Personal status
+
+`code/modules/mfd/personal_mfd.dm`. The IC verb **Status Display** opens a
+display of the character's own body: what the health doll, the needs,
+temperature and mood icons, examining yourself and examining worn kit say,
+gathered in one window that can sit on a second monitor.
+
+- HEALTH: each limb graded as the health doll grades it, with what examining
+  yourself tells you (bleeding, broken, dislocated, splinted, bandaged, dead,
+  useless, pain, deep ache, dirt), and pain, stamina, warmth
+  (`body_temp_step()`, the same steps as the HUD icon), blood, breath and
+  sickness as words.
+- NEEDS: the Body Status window's figures (`body_status_data()`), water,
+  cleanliness with the dirty parts, fleas and mood.
+- GEAR: everything worn or held with its condition and dirt in the words of
+  its examine text, and the parts of tools and guns that are already tracked
+  (reading never sets parts up).
+- CONDITIONS: every condition the character has now, worst first, each with
+  what helps.
+
+It reads only what the character could already find out: never an illness's
+name, stage or other hidden state. Orders: `exam` (examine yourself), `body`
+(Body Status window), `mood` (mood details) and `look` (examine a GEAR row).
+
 ## Tests
 
 `tests/train_platforms/test_cab_mfd.py` (sources and the page) and the
@@ -120,4 +171,9 @@ display checks at the end of `tests/aircraft/ils.dm` (aircraft probe). Ships
 and boats: `tests/naval_carrier/hull_mfd_probe.dm`. Cars and tanks:
 `tests/vehicle_papers/vehicle_mfd_probe.dm`. Airships:
 the airship class in `tests/train_platforms/test_cab_mfd.py` and
-`tests/airship_hull/air_mfd_probe.dm`.
+`tests/airship_hull/air_mfd_probe.dm`. Diving displays: the diving class in
+`tests/train_platforms/test_cab_mfd.py`; `tests/naval_carrier/diving_probe.dm`
+(diving hulls) and `tests/submarine/submersible_probe.dm` (the personal
+submersible) carry the display checks. The personal display:
+`tests/train_platforms/test_personal_mfd.py` and the `personal_mfd/*` checks in
+`tests/train_platforms/cab_hud.dm`.

@@ -30,7 +30,10 @@
 /obj/structure/hull_tiller/mfd_pages(mob/user)
 	if (!craft)
 		return null
-	return list("HELM", "HULL", "WATCH", "CHART")
+	. = list("HELM", "HULL", "WATCH", "CHART")
+	var/datum/hull_ledger/L = craft.ledger
+	if (L && (L.dive_station() || L.ballast()))
+		. += "DIVE"
 
 /obj/structure/hull_tiller/mfd_usable(mob/user)
 	var/mob/living/human/H = user
@@ -49,6 +52,14 @@
 			return mfd_watch()
 		if ("CHART")
 			return mfd_chart()
+		if ("DIVE")
+			var/datum/hull_ledger/L = craft ? craft.ledger : null
+			if (!L)
+				return list()
+			var/list/R = L.dive_reading()
+			// The tiller reads; the diving station dives and surfaces her.
+			R["controls"] = list()
+			return R
 	return list()
 
 /obj/structure/hull_tiller/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
@@ -313,3 +324,44 @@
 	return list("name" = name, "tiles" = get_dist(here, P), "bearing" = submarine_bearing(here, P), "dx" = P.x - here.x, "dy" = P.y - here.y)
 
 #undef HULL_MFD_HEADINGS
+
+/////////////////////////////////////////////////////////////////////////////
+// The diving station: DIVE, with the keys to dive and surface her.
+
+/obj/structure/hull_dive_station/mfd_kind()
+	return "hull"
+
+/obj/structure/hull_dive_station/mfd_pages(mob/user)
+	return ledger() ? list("DIVE") : null
+
+/obj/structure/hull_dive_station/mfd_usable(mob/user)
+	var/mob/living/human/H = user
+	return istype(H) && ledger() && H.z == z && get_dist(H, src) <= 1
+
+/obj/structure/hull_dive_station/mfd_title(mob/user)
+	var/datum/hull_ledger/L = ledger()
+	return L ? "[L.craft.name]" : "[name]"
+
+/obj/structure/hull_dive_station/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+	var/datum/hull_ledger/L = ledger()
+	if (page != "DIVE" || !L)
+		return list()
+	var/list/R = L.dive_reading()
+	R["controls"] = list(L.dived ? "Surface" : "Dive")
+	return R
+
+/obj/structure/hull_dive_station/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+	var/mob/living/human/H = user
+	if (!istype(H) || H.stat != CONSCIOUS || H.incapacitated())
+		return "You cannot work the diving board like this."
+	if (order != "control")
+		return "The display makes nothing of that."
+	var/datum/hull_ledger/L = ledger()
+	if (page != "DIVE" || !L)
+		return null
+	if (value != (L.dived ? "Surface" : "Dive"))
+		return "That valve is not to hand just now."
+	var/why = value == "Dive" ? L.dive() : L.surface()
+	if (why)
+		to_chat(H, SPAN_WARNING(why))
+	return why

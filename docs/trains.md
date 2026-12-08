@@ -1208,7 +1208,8 @@ The cab panel has a display button, left of its gauges, that opens a cab
 display window ([Vehicle displays](vehicle-mfd.md)): a second click opens a
 second window, so two pages can be watched at once, on another monitor if the
 player likes. Anyone the panel is shown to may open one; the keys only work
-the controls their own station has. `code/modules/1713/train_mfd.dm` gives the
+the controls their own station has. Out of the cab the guard's journal opens
+the TRAIN page alone. `code/modules/1713/train_mfd.dm` gives the
 pages. Units worked in multiple read the engine that sets the pace.
 
 - **DRIVE.** The panel's reading laid out large (`mfd_drive()`): speed on a
@@ -1220,7 +1221,7 @@ pages. Units worked in multiple read the engine that sets the pace.
   `work_control()`, so the menu's station rules and refusals hold. With the
   window focused: W or up and S or down work the regulator, space the brake,
   R the reverser, H the whistle or horn, L the headlamp, B the bell and X the
-  sand; 1 to 3 turn the pages.
+  sand; 1 to 4 turn the pages.
 - **LINE.** The track ahead the way the reverser is set, traced over the
   rails themselves for 20, 40 or 80 tiles (`mfd_line()`), turned so the train
   runs up the screen: bends, every switch on the way (facing ones with how
@@ -1242,6 +1243,15 @@ pages. Units worked in multiple read the engine that sets the pace.
   STOPPED for a board. It says whether the couplers meet automatic or are
   done by hand, how many handbrakes hold the standing cars, and when to brake.
   The driving keys work here as on DRIVE.
+- **TRAIN.** The guard's journal as a page (`mfd_consist()`, from
+  `train_list_entries()` in `train_conductor.dm`, which the journal's text
+  list is now built from too): every vehicle from the front with its weight,
+  engine state, handbrake, axle boxes, locked doors, bulk load and
+  destination card, the reader's own vehicle marked, the engines' pull
+  against the train's weight and the tail lamp. It is read-only. Out of the
+  cab it is the only page: anybody aboard or beside the train may read it,
+  and using the guard's journal opens it (or lists the train in chat when no
+  display can open).
 
 ## Driving into the next land
 

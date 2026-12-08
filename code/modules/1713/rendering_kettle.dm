@@ -66,9 +66,12 @@
 		if (fuel + log_fuel > RENDER_KETTLE_MAX_FUEL)
 			to_chat(user, "<span class='warning'>The firebox is full.</span>")
 			return TRUE
+		var/mob/living/holder = user
+		if (!istype(holder) || !holder.transfer_held_item_to(W, src))
+			to_chat(user, SPAN_WARNING("You could not feed the fuel into the firebox."))
+			return TRUE
 		fuel += log_fuel
 		to_chat(user, "<span class='notice'>You feed \the [W] into the firebox under \the [src].</span>")
-		user.drop_from_inventory(W)
 		qdel(W)
 		return TRUE
 	if (isflamesource(W))
@@ -97,9 +100,12 @@
 	if (reagents.get_free_space() < lard)
 		to_chat(user, "<span class='warning'>\The [src] is too full for \the [F].</span>")
 		return
+	var/mob/living/holder = user
+	if (!istype(holder) || !holder.transfer_held_item_to(F, src))
+		to_chat(user, SPAN_WARNING("You could not put the fat in the kettle."))
+		return
 	reagents.add_reagent("lard", lard)
 	to_chat(user, "<span class='notice'>You cut up \the [F] and drop it into \the [src].</span>")
-	user.drop_from_inventory(F)
 	qdel(F)
 	update_icon()
 

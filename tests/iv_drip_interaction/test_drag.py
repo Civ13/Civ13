@@ -34,12 +34,23 @@ class IVDragTests(unittest.TestCase):
         self.container = SimpleNamespace(loc=self.actor)
         self.dropped = []
         self.actor.drop_item = lambda: self.dropped.append(self.container)
+        self.loaded = []
+        self.release_container = True
+
+        def transfer_held_item(item, target):
+            if not self.release_container or item.loc is not self.actor:
+                return False
+            item.loc = target
+            self.loaded.append(item)
+            return True
+
+        self.actor.transfer_held_item_to = transfer_held_item
         self.transfers = []
         env = {'usr': self.actor, 'parent_drop': lambda: None, 'notice': lambda: None,
                'in_range': lambda drip, actor: actor.distance <= 1,
                'ishuman': lambda obj: obj is self.patient,
-               'istype': lambda obj, kind: (
-                   obj is self.actor and kind == '/mob/living'
+               'istype': lambda obj, kind=None: (
+                   obj is self.actor and kind in (None, '/mob/living')
                    or obj is self.container and kind == '/obj/item/weapon/reagent_containers'
                ),
                'ismob': lambda obj: obj is self.actor or obj is self.patient,
@@ -288,12 +299,24 @@ class IVDragTests(unittest.TestCase):
                 self.attack_hand(drip, self.actor)
                 self.assertIsNone(drip.beaker)
                 self.assertIs(self.container.loc, self.floor)
+                self.container.loc = self.actor  # pick up the removed beaker
                 self.attackby(drip, self.container, self.actor)
                 self.assertIs(drip.beaker, self.container)
                 self.assertIs(self.container.loc, drip)
-                self.assertEqual(self.dropped, [self.container])
-                self.dropped.clear()
+                self.assertEqual(self.dropped, [])
+                self.assertEqual(self.loaded, [self.container])
+                self.loaded.clear()
                 self.container.loc = self.actor
+
+    def test_refused_container_release_does_not_load_or_update_the_drip(self):
+        drip = self.make_drip()
+        drip.beaker = None
+        self.release_container = False
+        self.attackby(drip, self.container, self.actor)
+        self.assertIsNone(drip.beaker)
+        self.assertIs(self.container.loc, self.actor)
+        self.assertEqual(self.dropped, [])
+        self.assertEqual(drip.icon_patients, [])
 
     def test_patient_moving_behind_border_detaches_before_transfer(self):
         drip = self.make_drip(self.patient)

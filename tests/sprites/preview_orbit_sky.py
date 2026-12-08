@@ -3,8 +3,8 @@
 
 A design sheet, not game evidence: it stacks the committed sprites with the
 same numbers the game uses (sky enlarged in whole steps to cover the view,
-stars and sun turned against the heading, limb never turned, compass at the
-top middle), so the layout can be reviewed without a client. The grey slab
+stars, sun and limb turned against the heading, the planet's body carried
+on under the limb, compass at the top middle), so the layout can be reviewed without a client. The grey slab
 stands in for a station's hull; the pod is the real sprite, turned as the
 square map shows it.
 
@@ -45,8 +45,17 @@ def scene(parts, cols, rows, heading, drift=None, sunlit=True, craft='pod', comp
         add = Image.composite(lit, black, alpha)  # BLEND_ADD
         from PIL import ImageChops
         view = ImageChops.add(view.convert('RGB'), add).convert('RGBA')
-    edge = parts['limb'].resize((SKY * scale, SKY * scale), Image.NEAREST)
-    view.alpha_composite(centred(edge, 0, round(LIMB_PEAK * scale - (0.5 - LIMB_SHARE) * h)))
+    # The limb is laid out square (its top a share of the way up the view),
+    # then turned about the middle of the view with the stars.
+    # Its body goes on under it (an underlay one sprite down): stacked here about the limb's own middle.
+    whole = Image.new('RGBA', (SKY, SKY * 3))
+    whole.paste(parts['limb'], (0, SKY))
+    whole.paste(parts['body'], (0, SKY * 2))
+    edge = whole.resize((SKY * scale, SKY * 3 * scale), Image.NEAREST)
+    ly = LIMB_PEAK * scale - (0.5 - LIMB_SHARE) * h
+    a = math.radians(-heading)
+    lx, ly = -ly * math.sin(a), ly * math.cos(a)
+    view.alpha_composite(centred(edge.rotate(heading, resample=Image.NEAREST), round(lx), round(ly)))
     d = ImageDraw.Draw(view)
     if craft == 'pod':
         view.alpha_composite(centred(art.turned(parts['module_pod'], heading, 34)))
@@ -66,6 +75,11 @@ def scene(parts, cols, rows, heading, drift=None, sunlit=True, craft='pod', comp
     return view.convert('RGB')
 
 
+def wide(im):
+    """A view wider than a panel, shrunk to fit one."""
+    return im.resize((round(im.width * 0.6), round(im.height * 0.6)), Image.BILINEAR)
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -73,14 +87,18 @@ def main():
     panels = [
         ('open space (EVA): sky square, no compass', scene(parts, 21, 15, 0, craft=None, compass=False)),
         ('clamped to a pod heading 30, drifting east', scene(parts, 21, 15, 30, drift=90)),
-        ('pod heading 225: the sun sets behind the world', scene(parts, 21, 15, 225, drift=160)),
+        ('pod heading 225: the world below turns with the stars', scene(parts, 21, 15, 225, drift=160)),
         ('station 12 degrees off its facing, in shadow', scene(parts, 21, 15, 12, sunlit=False, craft='station')),
         ('pod heading 315 on the square 15x15 view', scene(parts, 15, 15, 315, drift=300)),
         ('station on its facing, sunlit', scene(parts, 21, 15, 0, craft='station')),
+        ('pod heading 45: the sky covers every corner', scene(parts, 21, 15, 45)),
+        ('pod heading 90', scene(parts, 21, 15, 90)),
+        ('a 35x25 view at 0.6x, heading 36: the body under the limb fills the corner',
+         wide(scene(parts, 35, 25, 36, compass=False))),
     ]
     pad, label = 12, 16
     cell_w, cell_h = 672, 480
-    sheet = Image.new('RGB', (3 * cell_w + 4 * pad, 2 * (cell_h + label) + 3 * pad), (30, 30, 36))
+    sheet = Image.new('RGB', (3 * cell_w + 4 * pad, 3 * (cell_h + label) + 4 * pad), (30, 30, 36))
     d = ImageDraw.Draw(sheet)
     for n, (text, im) in enumerate(panels):
         x = pad + (n % 3) * (cell_w + pad)

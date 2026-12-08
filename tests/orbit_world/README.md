@@ -373,8 +373,27 @@ while nothing changes, a long turn ends on the new heading, the sun goes in
 the world's shadow, a wider view lays the sky out again, letting go squares
 the sky and drops the compass, a station brings the compass back without a
 drift, and a player who turned it off or is off the orbit world has no sky.
+For coverage it checks that the stars, the limb and the body under it reach
+every edge of the 21x15 and 15x15 views at 0, 45 and 90 degrees and of five
+views at every heading (which the limb's sprite alone does not for 35x25),
+that the body is an underlay of the limb one sprite down, and that the edge
+images which carry vacuum past a plane's edge are one a side of every edge
+turf (three at a corner), black on the vacuum's plane with no mouse, made
+once, and cover every tile within 17 of the plane from the nearest edge turf;
+that each has a cell on the light-only plane beside it (which is black
+wherever nothing covers it) of the same reach, holding the daylight a
+lighting overlay has over unlit open ground with full alpha; and that the
+cells take another daylight at the next check and not before.
 It needs no client, so the screen itself (the vacuum mask and the plane
 masters) is not exercised.
+
+For switching the map turn off it checks that a label left at the pointer
+in the grown view lies two tiles past the 21x15 view, that tile numbers move
+by the added tiles and back and are kept inside the view while edge words,
+the middle and other maps are not touched, that after the HUD is put back
+nothing on a stand-in screen (swept HUD tiles, the sky, a label, a crosshair
+and a storage strip written at the far corner) lies past the 21x15 or the
+15x15 view, and that a turn deleted directly leaves nothing in hand.
 
 `orbit_map_turn_checks()` checks the map turn prototype
 (`orbit_map_turn.dm`, off unless a debug verb switches it on): the map turns
@@ -387,8 +406,27 @@ on the turned picture, a square one, either or neither, the three click modes
 move or leave it accordingly, a moved click goes to the top thing on the tile
 or a pod's hull and to nothing in an empty corner, and every world plane gets
 a master with the turn while the sky's plane, the HUD and the backdrop do
-not. It needs no client, so what Dream Seeker itself does with a click on a
-turned plane is not exercised.
+not. For the grown view it checks that a view grows to a square of its
+diagonal with the same tiles added on both sides, that every edge of what
+the player sees is then a sent tile at every turn (with the pod half a tile
+off its tile), that the map control's zoom is read from the size the map is
+drawn at, that screen objects naming an edge of the view move in by the
+added tiles once (an item taking its slot's place is not moved twice) while
+the middle and pointer tile numbers stay, and that they are put back. For
+the pod it checks that the turn brings the pod's drawn place to the middle,
+fading in over the first degrees, or leaves it where it is drawn with no
+fade, the grown view then covering every edge (which a single spare tile did
+not), that the rider's upright pod is an override image on a plane no master
+turns that ignores the pod's own turn and follows its icon state, that the
+rider's own image stands in for the mob on the same plane over the pod, on
+the pod's middle whatever the mob's own offsets, facing north with no
+transform, takes the mob's look again only when it changed and goes when the
+pod's image does or it is switched off, that the
+view is kept for a whole ride, that clicks are worked out about it, that
+a drift alone redraws at once whatever time a turn would take, and that a
+turn in hand keeps its aim. It needs no client, so the view, the zoom, the
+HUD on a real screen and what Dream Seeker itself does with a click on a
+turned plane are not exercised.
 
 The main orbit probe (`probe.dm`) checks pods on the drift: a push starts a
 drift and costs a unit per 16 px/s, docking waits for the pod to stop and to
