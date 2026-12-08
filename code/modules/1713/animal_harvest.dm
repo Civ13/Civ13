@@ -140,9 +140,17 @@
 /obj/item/stack/grass_cuttings/attack_self(mob/user)
 	if (QDELETED(src) || QDELETED(user) || loc != user || user.stat != CONSCIOUS || amount < 2)
 		return
+	// Remember the opposite hand before using up the last cuttings can clear their slot.
+	var/obj/item/stack/crude_twine/bundle
+	if (user.get_active_hand() == src)
+		bundle = user.get_inactive_hand()
+	else if (user.get_inactive_hand() == src)
+		bundle = user.get_active_hand()
 	if (use(2))
 		var/obj/item/stack/crude_twine/cord = new(get_turf(user), 1, FALSE)
-		user.put_in_any_hand_if_possible(cord)
+		var/merged = istype(bundle) && !QDELETED(bundle) && bundle.loc == user && !bundle.anchored && !bundle.throwing && bundle.stacktype == cord.stacktype && bundle.color == cord.color && bundle.amount > 0 && bundle.amount < bundle.max_amount && cord.merge(bundle)
+		if (!merged)
+			user.put_in_any_hand_if_possible(cord)
 		to_chat(user, SPAN_NOTICE("You twist the grass cuttings into crude twine."))
 
 // Weak binding is deliberately separate from general-purpose rope recipes.
