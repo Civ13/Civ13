@@ -48,6 +48,9 @@
 	// A ladder from a ship's upper deck up to her second deck stands on the upper deck.
 	if (ispath(path, /obj/structure/loft_stairs/deck_ladder/upper))
 		return TRUE
+	// A hatch down into a ship's bilge stands in the floor of her hold (naval/hull_bilge.dm).
+	if (ispath(path, /obj/structure/loft_stairs/below_deck/hatch/bilge))
+		return TRUE
 	// Parts of a storey, ways between levels, and what needs the open sky or the
 	// ground: a mast, a vehicle frame, a deck locker on the open deck.
 	for (var/kind in list(/obj/structure/loft, /obj/structure/loft_stairs, /obj/structure/multiz, /obj/structure/closet/deck_locker, /obj/structure/vehicleparts/movement/sail, /obj/structure/vehicleparts/frame, /obj/structure/wild))
