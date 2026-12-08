@@ -2414,6 +2414,7 @@
 #include "code\modules\reagents\reagent_containers\food\snacks\mood_leisure.dm"
 #include "code\modules\reagents\reagent_containers\glass\bottle.dm"
 #include "code\modules\recognition\recognition.dm"
+#include "code\modules\recognition\recognition_references.dm"
 #include "code\modules\recognition\recognition_speech.dm"
 #include "code\modules\research_tree\_research_tree_defines.dm"
 #include "code\modules\research_tree\research_bench.dm"

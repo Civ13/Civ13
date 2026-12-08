@@ -21,6 +21,7 @@
 			qdel(P)	// qdel
 
 	face_atom(A)
+	announce_point(A) // recognition_references.dm: a tag for everyone who saw it
 	return TRUE
 
 // Anything on screen can be pointed at. The widescreen game view is wider than

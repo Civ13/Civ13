@@ -215,6 +215,7 @@
 
 	if(desc) // If the description is not null.
 		to_chat(user, desc)
+	user.recall_examined_thing(src) // recognition_references.dm
 
 	return distance == -1 || within_reach(src, user, distance)
 

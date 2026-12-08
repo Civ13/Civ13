@@ -128,13 +128,24 @@ var/recognition_probe_runtime_error = FALSE
 	bob.name = bob.appearance_name()
 	recognition_probe_check(bob.face_hidden() && findtext(bob.name, "masked") == 1, "a masked face reads [bob.name]")
 	recognition_probe_check(ann.known_name_of(bob) == "the [bob.name]" && ann.recalled_name_of(bob) == "Bob Hart", "a masked friend is not known by face, but their voice still is")
+	// Watching a friend mask up keeps knowing them; a mask put on out of sight hides them again.
+	bob.recognition_face_changed(TRUE)
+	ann.acquaintance_entry(bob)["m"] = bob.mask_event
+	recognition_probe_check(ann.known_name_of(bob) == "Bob Hart" && ann.recognize_in("[bob.name] waves.", list(bob)) == "Bob Hart waves.", "a mask put on in front of a friend hides nothing")
+	bob.mask_event = "remaskedaway"
+	recognition_probe_check(ann.known_name_of(bob) == "the [bob.name]", "a mask put on out of sight hides them again")
+	var/mob/living/human/masked_traveller = new /mob/living/human(locate(10, 5, 1))
+	var/list/mask_record = list()
+	bob.region_travel_pack_recognition(mask_record)
+	masked_traveller.region_travel_restore_recognition(json_decode(json_encode(mask_record)))
+	recognition_probe_check(masked_traveller.mask_event == bob.mask_event && masked_traveller.face_was_hidden, "the masking travels with the body")
 	bob.u_equip(mask)
 	qdel(mask)
 	bob.name = bob.appearance_name()
 
 	// Fading, and a close look bringing it back.
 	var/list/entry = ann.acquaintance_entry(bob)
-	entry["s"] = world.realtime - RECOGNITION_FADE_TIME - 1 DAYS
+	entry["s"] = recognition_now() - RECOGNITION_FADE_TIME - 60
 	recognition_probe_check(isnull(ann.recalled_name_of(bob)) && ann.known_name_of(bob) == "the [bob.name]", "a name unseen for two weeks fades")
 	ann.refresh_sighting(bob)
 	recognition_probe_check(isnull(ann.recalled_name_of(bob)), "a glance does not bring a faded name back")
@@ -143,10 +154,10 @@ var/recognition_probe_runtime_error = FALSE
 
 	// Newest wins when merging a record.
 	var/token = bob.get_identity_token()
-	var/now = world.realtime
-	ann.recognition_merge(token, list("n" = "Robert Hart", "nt" = now - 1 DAYS))
+	var/now = recognition_now()
+	ann.recognition_merge(token, list("n" = "Robert Hart", "nt" = now - 1440))
 	recognition_probe_check(ann.known_name_of(bob) == "Bob Hart", "an older record does not overwrite a newer memory")
-	ann.recognition_merge(token, list("n" = "Robert Hart", "nt" = now + 1 DAYS))
+	ann.recognition_merge(token, list("n" = "Robert Hart", "nt" = now + 1440))
 	recognition_probe_check(ann.known_name_of(bob) == "Robert Hart", "a newer record updates the memory")
 	recognition_probe_check(token == bob.get_identity_token() && recognition_token_valid(token), "the identity token is stable")
 
@@ -168,6 +179,39 @@ var/recognition_probe_runtime_error = FALSE
 		ann.acquaintances["stranger[1000 + i]x"] = list("s" = now + i)
 	ann.prune_acquaintances()
 	recognition_probe_check(ann.acquaintances.len == RECOGNITION_MEMORY_MAX && ann.acquaintance_entry(bob), "memory is capped and keeps named people")
+
+	// Voices from another land are named only if already known by that exact name.
+	recognition_probe_check(ann.remote_voice_name("Robert Hart") == "Robert Hart" && ann.remote_voice_name("Ann Brook") == "an unknown voice", "relayed radio names only voices already known")
+	recognition_probe_check(bob.karma_seen(ann)["name"] == "Robert Hart" && findtext(ann.karma_seen(bob)["name"], "woman"), "Remember saves the name as the giver knows them")
+
+	// Tags hold weak references only, are reused per thing, capped and dropped when the thing goes.
+	var/datum/reference_tags/tags = new /datum/reference_tags(null)
+	var/obj/item/weapon/rifle = new /obj/item/weapon(locate(4, 4, 1))
+	rifle.name = "rifle"
+	var/first_tag = tags.tag_for(rifle)
+	recognition_probe_check(first_tag == "R1" && tags.tag_for(rifle) == "R1" && tags.resolve("R1") == rifle && tags.holds(rifle), "a thing keeps one tag")
+	for (var/i in 1 to 35)
+		tags.tag_for(new /obj/item/weapon(locate(4, 4, 1)))
+	recognition_probe_check(length(tags.tags) == 30, "a client holds at most 30 tags")
+	var/obj/item/weapon/doomed = new /obj/item/weapon(locate(4, 4, 1))
+	var/doomed_tag = tags.tag_for(doomed)
+	qdel(doomed)
+	recognition_probe_check(isnull(tags.resolve(doomed_tag)), "a deleted thing's tag resolves to nothing")
+	var/list/said = list("R1" = WEAKREF(rifle))
+	recognition_probe_check(ann.hear_references("Take \[R1] now.", said, TRUE) == "Take the rifle now.", "a hearer with no client reads the plain name")
+	recognition_probe_check(ann.hear_references("Take \[R1] now.", list("R1" = null), TRUE) == "Take that now.", "a lost tag reads as 'that'")
+
+	// Remembering things lasts; the memory travels and can be forgotten.
+	ann.note_thing(rifle, "Grandpa's rifle")
+	recognition_probe_check(ann.remembers_thing(rifle) && findtext(ann.remembered_thing_text(rifle), "Grandpa's rifle") && recognition_token_valid(rifle.memory_id), "a remembered thing keeps its label and a saved id")
+	recognition_probe_check(!bob.remembers_thing(rifle), "only the one who remembered it knows it")
+	var/list/thing_record = list()
+	ann.region_travel_pack_recognition(thing_record)
+	var/mob/living/human/thing_traveller = new /mob/living/human(locate(11, 5, 1))
+	thing_traveller.region_travel_restore_recognition(json_decode(json_encode(thing_record)))
+	recognition_probe_check(thing_traveller.remembers_thing(rifle), "remembered things travel")
+	ann.remembered_things -= rifle.memory_id
+	recognition_probe_check(!ann.remembers_thing(rifle), "a thing can be forgotten")
 
 	// Forgetting.
 	ann.forget_acquaintance(bob)

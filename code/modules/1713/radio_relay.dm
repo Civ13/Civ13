@@ -364,7 +364,7 @@ var/global/list/civ_relay_outbound_queue = list()
 				continue
 			station_audience |= H
 			var/heard = speaker.language && !H.say_understands(null, speaker.language) ? speaker.language.scramble(message, H) : message
-			H.hear_station_line("[speaker.real_name] (via [speaker.relay], [speaker.region]): [heard]")
+			H.hear_station_line("[H.remote_voice_name(speaker.real_name)] (via [speaker.relay], [speaker.region]): [heard]")
 	for (var/mob/observer/O in mob_list)
 		O.hear_relayed_radio(message, verbage, speaker, null)
 	if (origin)
@@ -390,7 +390,7 @@ var/global/list/civ_relay_outbound_queue = list()
 		var/freq_text = istype(destination, /obj/item/weapon/radio) ? (destination:freq) : (destination:freq)
 		khz = isnum(freq_text) ? "([freq_text] kHz)" : "([freq_text])"
 	var/head = destination ? "[destination.name], <i>[khz]</i>" : "Radio"
-	var/full_message = "<font size = 2 color=#FFAE19><b>[head]:</font></b><font size = 2> <b>[speaker.real_name]</b> <span class = 'small_message'>(via [speaker.relay], [speaker.region])</span> [lang_name]\"[message]\"</font>"
+	var/full_message = "<font size = 2 color=#FFAE19><b>[head]:</font></b><font size = 2> <b>[remote_voice_name(speaker.real_name)]</b> <span class = 'small_message'>(via [speaker.relay], [speaker.region])</span> [lang_name]\"[message]\"</font>"
 	on_hear_radio(destination, full_message)
 
 // One arrival from the agent's inbox: checked field by field, then heard

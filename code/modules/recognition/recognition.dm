@@ -7,13 +7,21 @@
 // the real name and account on examine.
 //
 // A memory entry is a list:
-//   "f"/"ft"  first name and when it was learned (world.realtime)
+//   "f"/"ft"  first name and when it was learned (recognition_now)
 //   "l"/"lt"  last name and when
 //   "n"/"nt"  full name and when
 //   "a"       how they looked when last seen
 //   "s"       when they were last seen close enough to be recognised
+//   "m"       the masking they were seen putting on (their mask_event), so
+//             a mask put on in front of someone who knows them hides nothing
+// Times are whole minutes since 2000 (recognition_now): whole numbers survive
+// saves and the JSON travel record exactly, where world.realtime would not.
 // Every fact keeps the time it was observed, so an older record can never
 // overwrite a newer memory (recognition_merge).
+
+/// Returns the current time in whole minutes since 2000, the unit of every recognition timestamp.
+/proc/recognition_now()
+	return round(world.realtime / 600)
 
 /// Returns TRUE when this world hides names until they are learned in character.
 /proc/names_masked()
@@ -21,6 +29,9 @@
 
 /mob/living/human/var/identity_token = null
 /mob/living/human/var/list/acquaintances = null
+// When this character last hid their face, and whether it is hidden now (recognition_face_changed).
+/mob/living/human/var/mask_event = null
+/mob/living/human/var/face_was_hidden = FALSE
 
 /// Returns this character's hidden identity token, making one the first time.
 /mob/living/human/proc/get_identity_token()
@@ -97,11 +108,32 @@
 		return H.get_visible_name()
 	if (H == src || isobserver(src))
 		return H.titled_name(H.real_name)
-	if (!H.face_hidden())
+	if (!H.face_hidden() || saw_masking(H))
 		var/known = recalled_name_of(H)
 		if (known)
 			return H.titled_name(known)
 	return article ? "the [H.name]" : H.name
+
+/// Returns TRUE when this mob watched H put on the face covering H wears now, knowing who H was.
+/mob/proc/saw_masking(mob/living/human/H)
+	return isobserver(src)
+
+/mob/living/human/saw_masking(mob/living/human/H)
+	var/list/entry = acquaintance_entry(H)
+	return entry && H.mask_event && entry["m"] == H.mask_event
+
+/// Called from Life when this character's face becomes hidden or shown. Everyone watching who knows them keeps knowing them behind the mask.
+/mob/living/human/proc/recognition_face_changed(hidden)
+	face_was_hidden = hidden
+	if (!hidden)
+		return
+	mask_event = copytext(md5("\ref[src]:[rand(1, 1000000000)]:[rand(1, 1000000000)]"), 1, 13)
+	for (var/mob/living/human/W in viewers(world.view, src))
+		if (W == src || W.stat != CONSCIOUS || is_blind(W))
+			continue
+		var/list/entry = W.acquaintance_entry(src)
+		if (entry && recognition_fresh(entry) && recognition_entry_name(entry))
+			entry["m"] = mask_event
 
 /// Returns the name this mob remembers for H, or null when it knows none or it has faded.
 /mob/proc/recalled_name_of(mob/living/human/H)
@@ -135,7 +167,7 @@
 	if (!istext(message) || !subjects || !subjects.len)
 		return message
 	for (var/mob/living/human/H in subjects)
-		if (H == src || H.face_hidden())
+		if (H == src || (H.face_hidden() && !saw_masking(H)))
 			continue
 		var/known = isobserver(src) ? H.real_name : recalled_name_of(H)
 		if (!known)
@@ -180,7 +212,7 @@
 
 /// Returns TRUE when the entry was seen recently enough that the name is still remembered.
 /proc/recognition_fresh(list/entry)
-	return isnum(entry["s"]) && world.realtime - entry["s"] <= RECOGNITION_FADE_TIME
+	return isnum(entry["s"]) && recognition_now() - entry["s"] <= RECOGNITION_FADE_TIME
 
 /// Notes that this character saw H: refreshes a known face, and with create starts remembering a stranger.
 /mob/living/human/proc/note_seen(mob/living/human/H, create = FALSE)
@@ -194,7 +226,7 @@
 		LAZYINITLIST(acquaintances)
 		acquaintances[H.get_identity_token()] = entry
 		prune_acquaintances()
-	entry["s"] = world.realtime
+	entry["s"] = recognition_now()
 	entry["a"] = copytext(H.name, 1, RECOGNITION_NAME_MAX + 1)
 	return entry
 
@@ -205,7 +237,7 @@
 /mob/living/human/refresh_sighting(mob/living/human/H)
 	var/list/entry = acquaintance_entry(H)
 	if (entry && recognition_fresh(entry) && !H.face_hidden())
-		entry["s"] = world.realtime
+		entry["s"] = recognition_now()
 
 /// Learns that H goes by value. part is "f" (first), "l" (last) or "n" (full). Returns TRUE when it changed anything.
 /mob/living/human/proc/learn_name(mob/living/human/H, part, value)
@@ -219,7 +251,7 @@
 		return FALSE
 	var/before = recognition_entry_name(entry)
 	entry[part] = value
-	entry["[part]t"] = world.realtime
+	entry["[part]t"] = recognition_now()
 	if (part == "n")
 		// A full name replaces older parts that disagree with it.
 		var/list/words = splittext(value, " ")
@@ -305,6 +337,8 @@
 				kept["[part]t"] = entry["[part]t"]
 		if (isnum(entry["s"]))
 			kept["s"] = entry["s"]
+		if (istext(entry["m"]) && length(entry["m"]) <= 16)
+			kept["m"] = entry["m"]
 		var/look = recognition_clean_name(entry["a"])
 		if (look)
 			kept["a"] = look
@@ -320,15 +354,25 @@
 /mob/living/human/proc/region_travel_pack_recognition(list/P)
 	if (recognition_token_valid(identity_token))
 		P["identity"] = identity_token
+	if (mask_event)
+		P["mask_event"] = mask_event
+		P["face_was_hidden"] = !!face_was_hidden
 	var/list/memory = acquaintances_clean(acquaintances)
 	if (memory)
 		P["acquaintances"] = memory
+	var/list/things = remembered_things_clean(remembered_things)
+	if (things)
+		P["remembered_things"] = things
 
 /// Restores the identity token and memory of people from a travel payload. Cleaned, never refused.
 /mob/living/human/proc/region_travel_restore_recognition(list/P)
 	if (recognition_token_valid(P["identity"]))
 		identity_token = P["identity"]
+	if (istext(P["mask_event"]) && length(P["mask_event"]) <= 16)
+		mask_event = P["mask_event"]
+		face_was_hidden = P["face_was_hidden"] ? TRUE : FALSE
 	acquaintances = acquaintances_clean(P["acquaintances"])
+	remembered_things = remembered_things_clean(P["remembered_things"])
 
 /// Returns how a speaker is named on a spoken line this mob hears: by face when seen, else by voice; a masked voice they know is named.
 /mob/proc/recognition_speaker_name(mob/living/human/H)
@@ -337,7 +381,22 @@
 	if (!(H in view(src)))
 		return capitalize(voice_name_of(H))
 	. = capitalize(known_name_of(H))
-	if (H.face_hidden())
+	if (H.face_hidden() && !saw_masking(H))
 		var/voice = recalled_name_of(H)
 		if (voice)
 			. += " (sounds like [voice])"
+
+/// Returns how a voice from another land is named: the name if this mob already knows someone by exactly that name, else "an unknown voice".
+/mob/proc/remote_voice_name(real)
+	if (!names_masked() || isobserver(src))
+		return real
+	return "an unknown voice"
+
+/mob/living/human/remote_voice_name(real)
+	if (!names_masked())
+		return real
+	for (var/token in acquaintances)
+		var/list/entry = acquaintances[token]
+		if (islist(entry) && recognition_fresh(entry) && (recognition_entry_name(entry) == real || entry["n"] == real))
+			return real
+	return "an unknown voice"
