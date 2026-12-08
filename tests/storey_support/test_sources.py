@@ -46,8 +46,8 @@ class StoreySupportSources(unittest.TestCase):
         self.assertIn('/obj/structure/loft/building_collapse_step(stage)', SUPPORT)
 
     def test_building_rules(self):
-        self.assertIn('var/loft = storey_land_build_refusal(T, new_type)', TILES)
-        self.assertIn('return storey_support_error(T, 1)', SUPPORT)
+        self.assertIn('var/loft = storey_land_build_refusal(T, new_type, user)', TILES)
+        self.assertIn('return storey_support_error(T, up)', read('code/modules/multiz/storey_building.dm'))
         self.assertIn('/obj/structure/loft/built,', RECIPES)
         self.assertIn('/obj/structure/loft_stairs/built,', RECIPES)
         self.assertIn('"/obj/structure/loft/built" = "primitive_construction"', RESEARCH)

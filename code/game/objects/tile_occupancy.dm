@@ -115,7 +115,8 @@
 	return sub
 
 /// Why new_type cannot be built on T, or null when the tile is free for it.
-/proc/tile_build_refusal(turf/T, new_type)
+// user: the builder, when known, so a storey built from a loft is checked for their storey.
+/proc/tile_build_refusal(turf/T, new_type, mob/user = null)
 	if (!T || !new_type)
 		return null
 	var/polar = polar_build_refusal(T, new_type) // antarctic_polar_station.dm
@@ -127,7 +128,7 @@
 	var/decks = hull_storey_build_refusal(T, new_type) // naval/hull_storeys.dm
 	if (decks)
 		return decks
-	var/loft = storey_land_build_refusal(T, new_type) // multiz/storey_support.dm
+	var/loft = storey_land_build_refusal(T, new_type, user) // multiz/storey_building.dm
 	if (loft)
 		return loft
 	if (cover_type_is_floor(new_type))
