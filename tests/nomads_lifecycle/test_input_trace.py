@@ -232,6 +232,10 @@ class InputTrace(unittest.TestCase):
             '\t\t\t\treturn\n')
         self.assertEqual(prior.count(approved_loft_reach), 1, 'loft reach guard')
         prior = prior.replace(approved_loft_reach, '', 1)
+        # Football pressure keeps to one storey (within_reach, #9251).
+        approved_storey_reach = 'else if (ishuman(A) && within_reach(H, A)) //if we dont have the ball'
+        self.assertEqual(prior.count(approved_storey_reach), 1, 'storey-aware football reach')
+        prior = prior.replace(approved_storey_reach, 'else if (ishuman(A) && get_dist(H,A) <= 1) //if we dont have the ball', 1)
         # Mouse input takes back player control at the client boundary.
         # A scheduled repeat from an already-held button is game work.
         for callback in (
