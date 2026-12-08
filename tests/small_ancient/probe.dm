@@ -32,8 +32,10 @@
 /mob/living/human/sa_fixture/adjust_mood(amount, reason)
 	mood_gain += amount
 var/sa_failures = 0
+var/sa_checks_run = 0
 var/sa_runtime_error = FALSE
 /proc/sa_check(condition, label)
+	sa_checks_run++
 	if (!condition)
 		sa_failures++
 	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
@@ -43,15 +45,20 @@ var/sa_runtime_error = FALSE
 /world/New()
 	OpenPort("none")
 	try
+		config = new
+		config.webhook_can_fire = FALSE
+		makeDatumRefLists()
 		GLOB.all_observable_events = list()
 		GLOB.moved_event = new
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
+		GLOB.name_set_event = new
 		map = new /obj/map_metadata/sa_probe
 		sa_checks()
+		sa_ice_house_roundtrip()
 	catch(var/exception/e)
 		sa_check(FALSE, "exception [e] [e.file]:[e.line]")
-	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = sa_failures, "runtime_error" = sa_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = sa_checks_run, "failures" = sa_failures, "runtime_error" = sa_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
 
 /proc/sa_checks()
@@ -111,3 +118,52 @@ var/sa_runtime_error = FALSE
 	LOOSE.melt_check(LOOSE.melt_epoch)
 	sa_check(QDELETED(LOOSE) || get_temp(locate(3, 3, 1)) <= 0, "a loose block melts away above freezing")
 	sa_check("ice_block" in icon_states('icons/obj/small_ancient.dmi'), "the ice block has its sprite")
+
+
+// Exercise the same disk writer, entry loader, and after_load used by a world save.
+/proc/sa_ice_house_roundtrip()
+	season = "SUMMER"
+	time_of_day = "Midday"
+	var/turf/field = locate(10, 4, 1)
+	var/turf/rail = locate(11, 4, 1)
+	var/turf/empty_site = locate(12, 4, 1)
+	var/obj/structure/closet/ice_house/packed = new(field)
+	var/obj/structure/closet/ice_house/reefer/bunker = new(rail)
+	var/obj/structure/closet/ice_house/empty = new(empty_site)
+	packed.cold = 9
+	packed.start_melting()
+	bunker.cold = 12
+	bunker.start_melting()
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = 1
+	var/savefile/F = new("ice-house.sav")
+	F["/format_version"] << 2
+	var/house_id = map_storage.BuildVarDirectory(F, packed, 1)
+	var/bunker_id = map_storage.BuildVarDirectory(F, bunker, 1)
+	var/empty_id = map_storage.BuildVarDirectory(F, empty, 1)
+	F.Flush()
+	F = null
+	qdel(packed)
+	qdel(bunker)
+	qdel(empty)
+	map_storage.clear_bookkeeping()
+	F = new("ice-house.sav")
+	var/obj/structure/closet/ice_house/loaded = map_storage.Load_Entry(F, house_id, starting_loc = field)
+	var/obj/structure/closet/ice_house/reefer/loaded_bunker = map_storage.Load_Entry(F, bunker_id, starting_loc = rail)
+	var/obj/structure/closet/ice_house/loaded_empty = map_storage.Load_Entry(F, empty_id, starting_loc = empty_site)
+	sa_check(loaded?.cold == 9 && loaded_bunker?.cold == 12 && !isnull(loaded_empty) && loaded_empty.cold == 0, "world reload preserves the amount of cold in packed and empty boxes")
+	if (!loaded || !loaded_bunker || !loaded_empty)
+		return
+	loaded.after_load()
+	loaded_bunker.after_load()
+	loaded_empty.after_load()
+	sa_check(loaded in processing_objects, "a loaded ice house full of snow resumes melting")
+	sa_check(loaded_bunker in processing_objects, "a loaded rail ice bunker full of ice resumes melting")
+	sa_check(!(loaded_empty in processing_objects), "an empty ice house remains off the melting schedule")
+	for (var/obj/structure/closet/ice_house/I in processing_objects)
+		if (I == loaded)
+			I.melt_seconds = 59
+			I.last_tick = world.time - 20
+			I.process_interval(2)
+	sa_check(get_temp(loaded) > 0 && loaded.cold == 8, "a restored warm ice house spends cold on the next scheduled minute")
+	map_storage.clear_bookkeeping()
