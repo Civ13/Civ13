@@ -654,3 +654,5 @@ Phase 3 (`sub_storey_water.dm`, `code/modules/multiz/storey_water.dm`): a ladder
 Phase 4 (`hull_periscope.dm`): on the surface her periscope stays lowered, and one with a deck over it cannot be raised. Dived, a periscope on her highest deck looks at the surface straight above her and trains three tiles ahead on each side; it is worked only from the deck it stands on.
 
 Phase 5: dived, a sealed room above her deck with water in it (a lock-out trunk shut again) is blown dry by her air bank and filled with air again. In `diving_probe.dm`, a door and a habitat hatch make a docking collar only on the same storey.
+
+Phase 6 (`hull_storey_upgrade.dm`): a whole storey is added only at a berth. She knows her top and bottom storeys, her beam and how many storeys she has, and each storey she has makes the next dearer. A storey above is laid over the floor of her top storey, a storey below under her lowest one, a hatch is fitted down to it, and the new storeys are mapped into her rooms.
