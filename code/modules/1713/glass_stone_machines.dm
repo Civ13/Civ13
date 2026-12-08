@@ -207,9 +207,14 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 			job.store_brick_output(cut[3])
 			made += cut[3]
 			break
-		if (QDELETED(pile) || pile.loc != get_turf(src) || pile.amount + cut[3] > pile.max_amount)
-			// Construction can merge the output into a pile already on this tile.
-			pile = new brick_type(get_turf(src), cut[3])
+		var/turf/output_site = get_turf(src)
+		var/output_storey = storey_of(src)
+		if (QDELETED(pile) || pile.loc != output_site || storey_of(pile) != output_storey || pile.amount + cut[3] > pile.max_amount)
+			// Place the bricks on this floor before they can join another pile.
+			pile = new brick_type(output_site, cut[3], FALSE)
+			if (output_storey)
+				pile.loft_item_put_up(output_storey)
+			pile.merge_landed_stack(output_site, pile.landing_sequence)
 		else
 			pile.amount += cut[3]
 			pile.update_strings()

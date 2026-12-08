@@ -57,6 +57,8 @@ var/saw_probe_runtime_error = FALSE
 		saw_probe_cut(9, /obj/item/stack/material/sandstone, /obj/item/stack/material/stonebrick, 3, 49, 2)
 		saw_probe_cut(8, /obj/item/stack/material/stone, /obj/item/stack/material/stonebrick, 2, 49, 4)
 		workshop_probe_reload()
+		saw_probe_storey(1, TRUE)
+		saw_probe_storey(6, FALSE)
 	catch(var/exception/e)
 		saw_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = saw_probe_failures, "runtime_error" = saw_probe_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -147,3 +149,34 @@ var/saw_probe_runtime_error = FALSE
 	sleep(2)
 	saw_probe_check(blower.put_in_active_hand(glass), "glassblower holds the glass feed")
 	workshop_reload_mid_batch(bench, blower, glass, /obj/item/weapon/reagent_containers/glass/beaker, "glass_bench_on")
+
+/proc/saw_probe_storey(row, upstairs)
+	var/turf/site = locate(6, row, 1)
+	var/turf/stand = locate(5, row, 1)
+	new /obj/structure/loft(site)
+	var/obj/structure/loft/floor = new(stand)
+	var/obj/structure/workshop_machine/masons_saw/saw = new(site)
+	var/mob/living/human/worker = new(stand)
+	new /obj/item/stack/material/stonebrick(site, 5, FALSE)
+	var/obj/item/stack/material/stonebrick/loft = new(site, 7, FALSE)
+	loft.loft_item_put_up(1)
+	if (upstairs)
+		worker.loft_floor = floor
+		saw.storey_fitting_put(1)
+	sleep(2)
+	var/obj/item/stack/material/stone/feed = new(stand, 2, FALSE)
+	saw_probe_check(worker.put_in_active_hand(feed), "the mason holds stone [upstairs ? "upstairs" : "on the ground"]")
+	saw_probe_check(saw.saw_blocks(worker, feed) == 4 && QDELETED(feed), "the saw completes two cuts [upstairs ? "upstairs" : "on the ground"]")
+	var/ground_count = 0
+	var/loft_count = 0
+	for (var/obj/item/stack/material/stonebrick/pile in site)
+		if (QDELETED(pile))
+			continue
+		if (storey_of(pile))
+			loft_count += pile.amount
+		else
+			ground_count += pile.amount
+	if (upstairs)
+		saw_probe_check(ground_count == 5 && loft_count == 11, "an upstairs saw leaves all new bricks upstairs and the ground pile untouched")
+	else
+		saw_probe_check(ground_count == 9 && loft_count == 7, "a ground-floor saw leaves the upstairs pile untouched")
