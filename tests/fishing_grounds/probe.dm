@@ -229,6 +229,25 @@ var/fg_runtime_error = FALSE
 	var/turf/plain = fg_water(60, 50, /turf/floor/grass)
 	var/area/outside = get_area(plain)
 	outside.location = AREA_OUTSIDE
+	var/old_flood_loaded = map.river_flood_loaded
+	var/datum/river_flood/old_flood = map.river_flood_cache
+	var/datum/river_flood/banks = new
+	banks.maxx = world.maxx
+	banks.maxy = world.maxy
+	banks.z_level = plain.z
+	banks.label_rows = new /list(banks.maxy)
+	banks.threshold_rows = new /list(banks.maxy)
+	var/labels = ""
+	var/thresholds = ""
+	for (var/x = 1 to banks.maxx)
+		labels += "01"
+		thresholds += "0"
+	banks.label_rows[banks.maxy - plain.y + 1] = labels
+	banks.threshold_rows[banks.maxy - plain.y + 1] = thresholds
+	banks.stage = list(0.1)
+	map.river_flood_loaded = TRUE
+	map.river_flood_cache = banks
+	fg_check(flood_band_at(plain) == FLOOD_BAND_ANKLE, "the stranding fixture has actual ankle-deep overbank water")
 	fg_check(isnull(fish_flood_stranding(plain, FLOOD_BAND_KNEE, 100)) && isnull(fish_flood_stranding(river, FLOOD_BAND_ANKLE, 100)) && isnull(fish_flood_stranding(plain, FLOOD_BAND_ANKLE, 0)), "fish strand only in ankle-deep floodwater over land")
 	var/obj/item/stranded = fish_flood_stranding(plain, FLOOD_BAND_ANKLE, 100)
 	var/datum/fishing_ground/FG = fishing_ground_cell(plain, "flooded", 2, FALSE)
@@ -237,6 +256,9 @@ var/fg_runtime_error = FALSE
 	var/turf/plain2 = fg_water(61, 50, /turf/floor/grass)
 	var/turf/plain3 = fg_water(62, 50, /turf/floor/grass)
 	fg_check(fish_flood_stranding(plain2, FLOOD_BAND_ANKLE, 100) && isnull(fish_flood_stranding(plain3, FLOOD_BAND_ANKLE, 100)) && FG.available() == 0, "a stretch of flood plain gives two fish and then no more for a while")
+
+	map.river_flood_cache = old_flood
+	map.river_flood_loaded = old_flood_loaded
 
 	// ---- From a ship ----
 	fg_check(fish_ship_factor(FALSE, VESSEL_SPEED_STOP) == 1 && fish_ship_factor(FALSE, VESSEL_SPEED_HALF) == 1, "a quiet ship, stopped or at half ahead, changes nothing")
@@ -641,8 +663,14 @@ var/fg_runtime_error = FALSE
 	ice_front_cursor = 1
 	var/sweeps = ice_front_sweeps
 	var/looked = 0
-	for (var/i = 1 to 20)
+	// This step yields to the tick budget after even one turf when busy.
+	// Allow at least one invocation per registered turf plus a wrap.
+	var/max_steps = water_turf_list.len + 1
+	for (var/i = 1 to max_steps)
 		looked += ice_front_step(100)
+		if (looked >= water_turf_list.len && ice_front_sweeps > sweeps)
+			break
+		sleep(world.tick_lag)
 	fg_check(looked >= water_turf_list.len && ice_front_sweeps > sweeps, "steps walk every water tile and start a new sweep ([looked] looked at, [water_turf_list.len] registered)")
 	map.persistence = FALSE
 
