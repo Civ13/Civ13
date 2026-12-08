@@ -88,40 +88,36 @@ var/naval_runtime_error = FALSE
 	naval_check(("Dig out the hold" in options) && ("Check the refit" in options), "the tiller offers to dig out the hold")
 	D = ship_draught_from_code(tiller.refit_code)
 	var/list/work = tiller.refit_hold_work(D)
-	naval_check(islist(work) && work.len == 3 && work[1][1] == "floor" && work[3][1] == "ladder", "floors come before the ladder down to them")
+	naval_check(islist(work) && work.len == 3 && work[1][1] == "floor" && work[3][1] == "ladder", "floors come before the hatch down to them")
 	var/list/ladder = work[3]
-	naval_check(ladder[2] == locate(6, 15, 2) && ladder[3] == locate(6, 15, 1), "the ladder stands where the draught has it, under her deck at 6,15")
-	naval_check(findtext(tiller.refit_hold_refusal(ladder), "before the ladder"), "the ladder waits for the hold floor under it ([tiller.refit_hold_refusal(ladder)])")
+	naval_check(ladder[2] == locate(6, 15, 2), "the hatch goes where the draught has it, in her deck at 6,15")
+	naval_check(findtext(tiller.refit_hold_refusal(ladder), "before the ladder"), "the hatch waits for the hold floor under it ([tiller.refit_hold_refusal(ladder)])")
 	var/list/cost = refit_hold_cost(work[1])
 	naval_check(cost["steel"] == 1 && refit_hold_cost(ladder)["wood"] == 4, "a hold floor costs 1 steel and a ladder 4 wood, as on the slipway")
 	for (var/list/W in work)
 		if (W[1] == "floor")
-			naval_check(isnull(tiller.refit_hold_refusal(W)) && tiller.refit_hold_place(W), "a hold floor is dug under [W[2]:x],[W[2]:y]")
-	naval_check(hold_floors_at(6, 15) && hold_floors_at(7, 15) && istype(locate(6, 15, 1), /turf/floor/plating/ship_hold), "the rock under her is hollowed into her hold")
-	naval_check(B.lower_tile_count() == 2 && B.carries(locate(7, 15, 1)) && !B.carries(locate(8, 15, 1)), "she carries her new hold and not the rock beside it")
-	naval_check(isnull(tiller.refit_hold_refusal(ladder)) && tiller.refit_hold_place(ladder), "the ladder is fitted once the floor is down")
-	var/obj/structure/multiz/ladder/up/foot = locate() in locate(6, 15, 1)
-	var/obj/structure/multiz/ladder/head = null
-	for (var/obj/structure/multiz/ladder/L in locate(6, 15, 2))
-		head = L
-	naval_check(foot && head && foot.target == head, "the ladder joins her deck to her hold")
+			naval_check(isnull(tiller.refit_hold_refusal(W)) && tiller.refit_hold_place(W), "a hold floor is laid under her deck at [W[2]:x],[W[2]:y]")
+	naval_check(loft_at(locate(6, 15, 2), -1) && loft_at(locate(7, 15, 2), -1) && istype(locate(6, 15, 1), /turf/wall/rockwall), "her hold is the storey under her deck; the rock below is left alone")
+	naval_check(B.lower_tile_count() == 2 && !loft_at(locate(8, 15, 2), -1), "she has her new hold of two tiles")
+	naval_check(isnull(tiller.refit_hold_refusal(ladder)) && tiller.refit_hold_place(ladder), "the hatch is fitted once the floor is down")
+	var/obj/structure/loft_stairs/below_deck/hatch/hold_hatch = locate() in locate(6, 15, 2)
+	naval_check(hold_hatch && hold_hatch.storey == -1 && hold_hatch.top_turf() == hold_hatch.loc, "a deck hatch leads down into her hold")
 	work = tiller.refit_hold_work(D)
-	naval_check(islist(work) && !work.len, "nothing is left to dig")
+	naval_check(islist(work) && !work.len, "nothing is left to fit")
 	qdel(D)
 	diff = tiller.mark_refit()
 	naval_check(islist(diff) && !diff.len && !tiller.refit_code && !tiller.refit_hold_left, "she matches her draught and the refit is done")
 	// A hold under a tile that is not hers is refused.
-	D = new /datum/ship_draught
-	var/list/bad = list("floor", locate(12, 15, 2), locate(12, 15, 1))
-	naval_check(findtext(tiller.refit_hold_refusal(bad), "deck must be laid"), "no hold is dug under a tile that is not her deck ([tiller.refit_hold_refusal(bad)])")
-	qdel(D)
+	var/list/bad = list("floor", locate(12, 15, 2), locate(12, 15, 2))
+	naval_check(findtext(tiller.refit_hold_refusal(bad), "deck must be laid"), "no hold goes under a tile that is not her deck ([tiller.refit_hold_refusal(bad)])")
 	var/obj/item/stack/material/steel/plate = new(locate(5, 16, 2))
 	plate.amount = 5
-	var/crate = new /obj/structure/closet/crate(locate(7, 15, 1))
-	naval_check(crate in B.aboard(), "a crate in her new hold is aboard her, weighed with her load")
+	var/obj/structure/closet/crate/crate = new(locate(7, 15, 2))
+	crate.storey_fitting_put(-1)
+	naval_check((crate in B.aboard()) && storey_of(crate) == -1, "a crate in her new hold is aboard her, weighed with her load")
 	qdel(plate)
 
-	// ---- Boarding from a level up ----
+	// ---- Boarding a hull with a deck above ----
 	for (var/x = 30, x <= 34, x++)
 		for (var/y = 10, y <= 12, y++)
 			hull_lay(x, y)
@@ -131,19 +127,7 @@ var/naval_runtime_error = FALSE
 			building_construct_roof(locate(x, y, 2), /obj/roof/wood, null)
 	var/obj/structure/hull_tiller/osprey_tiller = new(locate(30, 11, 2))
 	naval_check(isnull(osprey_tiller.commission("Osprey", EAST)) && osprey_tiller.craft, "the Osprey is commissioned with a deck above")
-	var/datum/craft/C = osprey_tiller.craft
-	var/obj/structure/railing/built/gunwale/gangway/way = new(locate(34, 11, 3))
-	way.set_dir(EAST)
-	naval_check(craft_holding(get_turf(way)) == C, "a gangway on her upper deck is hers")
-	naval_check(findtext(hull_gangplank_plan(way), "no pier"), "with open air off her upper deck there is nothing to run the plank to ([hull_gangplank_plan(way)])")
-	var/obj/covers/repairedfloor/quay = new(locate(37, 11, 3))
-	quay.updateturf()
-	var/list/plan = hull_gangplank_plan(way)
-	naval_check(islist(plan) && plan.len == 2 && plan[1] == locate(35, 11, 3), "a quay a level up three tiles off takes a two-tile gangplank over the air")
-	naval_check(isnull(hull_run_out_gangplank(way)) && way.planks.len == 2 && (locate(/obj/covers/repairedfloor/rope/boarding/gangplank) in locate(36, 11, 3)), "the gangplank runs out over the air to the quay")
-	var/held = C.gangplank_refusal()
-	naval_check(held && findtext(held, "Take it in"), "she is held while the plank to the quay is out ([held])")
-	naval_check(hull_take_in_gangplank(way) && !way.planks.len && !C.gangplank_refusal(), "taken in, she may sail")
+	// Her deck above is a storey of her own tiles: a gangway runs over water from her main deck.
 	// A gangway on her main deck still wants water under the plank.
 	var/obj/structure/railing/built/gunwale/gangway/low = new(locate(34, 10, 2))
 	low.set_dir(EAST)
@@ -152,8 +136,7 @@ var/naval_runtime_error = FALSE
 	plan = hull_gangplank_plan(low)
 	naval_check(islist(plan) && plan.len == 2 && plan[1] == locate(35, 10, 2), "a gangway on her main deck still runs over water to a pier")
 
-// A genuine hold requires three linked levels: it cannot fit in a two-level
-// column or drill through the rock below a diveable shelf.
+// Foundering a level down takes her hold, a storey of her own tiles, with her.
 /proc/hold_depth_checks()
 	for (var/x = 48 to 53)
 		for (var/y = 43 to 47)
@@ -167,35 +150,21 @@ var/naval_runtime_error = FALSE
 			var/obj/covers/repairedfloor/ship/deck = new(surface)
 			deck.updateturf()
 
-	var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/bottom_hold = locate(50, 44, 1)
-	bottom_hold.depth_zone = SEA_ZONE_DEEP
-	var/obj/covers/hold_cover = hull_hold_lay(locate(50, 44, 2))
 	var/obj/structure/hull_tiller/T = new(locate(48, 43, 3))
-	var/obj/structure/cargo_hatch/hatch = new(locate(50, 44, 3))
-	naval_check(hold_cover && isnull(T.commission("Sounder Hold", EAST)) && T.craft, "depth fixture has a commissioned hull on three linked levels")
+	naval_check(isnull(T.commission("Sounder Hold", EAST)) && T.craft, "depth fixture has a commissioned hull")
 	if (!T.craft)
 		return
+	var/obj/structure/loft/below_deck/hold/hold_floor = below_deck_hold_lay(locate(50, 44, 3))
 	var/datum/craft_body/built/body = T.craft.body
-	var/obj/structure/closet/crate/chest = new(locate(50, 44, 2))
+	var/obj/structure/closet/crate/chest = new(locate(50, 44, 3))
+	chest.storey_fitting_put(-1)
 	var/obj/item/stack/material/wood/manifest = new(chest)
-	var/mob/living/human/naval_probe/inside = new(locate(50, 44, 2))
-	bottom_hold.ChangeTurf(/turf/wall/rockwall)
-	naval_check(!body.shift_foundering_level(2, FALSE) && body.z == 3 && chest.z == 2 && hull_hold_cover(locate(50, 44, 2)) == hold_cover, "rock under the destination hold refuses descent without modifying cargo or deck")
-	bottom_hold.ChangeTurf(/turf/floor/beach/water/deep/saltwater/underwater/sea_layer)
-	bottom_hold.depth_zone = SEA_ZONE_DEEP
-	naval_check(body.shift_foundering_level(2, FALSE) && body.z == 2 && T.z == 2 && chest.z == 1 && inside.z == 1 && manifest.loc == chest, "main deck, hold floor, occupants and nested cargo descend as one assembly")
-	naval_check(hull_hold_cover(locate(50, 44, 1)) == hold_cover && hold_cover.hold_sea_zone == SEA_ZONE_DEEP && hull_depth_underwater(get_turf(chest)), "original hold floor retains the destination seabed type and depth")
-	naval_check(sea_layer_cell(locate(50, 44, 2)) && sea_zone_of(locate(50, 44, 2)) == SEA_ZONE_OPEN, "descent restores the old hold seabed under the new main deck")
-	naval_check(!hatch.up_destination(inside), "battened hatch is not an upward escape")
-	hatch.open = TRUE
-	naval_check(hatch.up_destination(inside) == get_turf(hatch), "open hatch carries its upward route to the matching submerged hull")
-	var/obj/covers/overhead_wall = new(get_turf(hatch))
-	overhead_wall.wall = TRUE
-	naval_check(!hatch.up_destination(inside), "a wall covering the hatch blocks upward travel")
-	qdel(overhead_wall)
-	naval_check(!body.shift_foundering_level(1, FALSE) && body.z == 2 && chest.z == 1, "no linked level under a hold stops descent without discarding it")
-	naval_check(body.shift_foundering_level(3, TRUE) && body.z == 3 && T.z == 3 && chest.z == 2 && inside.z == 2 && manifest.loc == chest, "refloat returns the original hull and lower-deck crew and cargo")
-	naval_check(hull_hold_cover(locate(50, 44, 2)) == hold_cover && hold_cover.hold_sea_zone == SEA_ZONE_OPEN && sea_zone_of(locate(50, 44, 1)) == SEA_ZONE_DEEP, "refloat restores the vacated seabed and its original depth")
+	var/mob/living/human/naval_probe/inside = new(locate(50, 44, 3))
+	inside.loft_floor = hold_floor
+	inside.loft_hide_from_below()
+	naval_check(hold_floor && body.lower_tile_count() == 1, "she has a hold of one tile")
+	naval_check(body.shift_foundering_level(2, FALSE) && body.z == 2 && T.z == 2 && hold_floor.z == 2 && chest.z == 2 && storey_of(chest) == -1 && inside.z == 2 && storey_of(inside) == -1 && manifest.loc == chest, "main deck, hold, occupants and nested cargo descend as one")
+	naval_check(body.shift_foundering_level(3, TRUE) && body.z == 3 && T.z == 3 && hold_floor.z == 3 && chest.z == 3 && storey_of(chest) == -1 && inside.z == 3 && manifest.loc == chest, "refloat brings her back with her hold and its crew and cargo")
 
 /proc/naval_run()
 	try
