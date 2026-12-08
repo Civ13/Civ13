@@ -27,25 +27,34 @@
 	var/peg_z = 0
 
 /// What a tile asks a builder for, as build marker wants: the piece first
-/// (the tag shows it), then the floor, then the roof.
+/// (the tag shows it), then the floor, then the roof. On a stack of lofts the
+/// loft floor is asked for on the loft (from the roofing drawn under it) and
+/// the real roof on the room at the bottom (from the roofing drawn on top).
 /datum/house_plan/proc/tile_wants(s, x, y)
 	. = list()
+	var/loft = is_loft(s)
 	var/key = piece_key(s, x, y)
 	if (key)
 		var/list/row = house_plan_pieces()[key]
 		if (row["kind"] == "brace")
 			var/side = house_plan_side_name(brace_side(s, x, y))
 			. += "brace_[key]=[row["name"]][side ? ", facing the wall to the [side]" : ""]"
+		else if (row["kind"] == "stairs" && is_loft(s + 1))
+			. += "loftstairs=loft stairs"
 		else
 			. += "[row["kind"]]=[row["name"]]"
 	if (s == 0 && dug(x, y))
 		. += "dig=[house_plan_floors()["d"]["name"]]"
+	if (loft)
+		if (has_roof(s - 1, x, y))
+			. += "loftfloor=loft floor"
+		return
 	key = floor_key(s, x, y)
 	if (key && !house_plan_floors()[key]["cellar"])
 		. += "floor=[house_plan_floors()[key]["name"]]"
 	if (s == 1 && shaft(x, y))
 		. += "shaft=shaft down to the cellar"
-	key = roof_key(s, x, y)
+	key = s ? roof_key(stack_top(s), x, y) : null
 	if (key)
 		. += "roof=[house_plan_roofs()[key]["name"]]"
 
@@ -67,6 +76,13 @@
 
 /// The storey of the sheet's site that level z is, or 0 (the cellar too: see
 /// house_peg_cellar_level()).
+/// The storey of plan D that the tile here and storey (a loft storey, 0 the room) of the sheet's site is, or 0 (the cellar too: see house_peg_cellar_level()).
+/obj/item/ship_draught/proc/house_peg_storey_of(datum/house_plan/D, z, storey = 0)
+	if (!peg_z || !D)
+		return storey ? 0 : house_peg_storey(z)
+	var/s = D.storey_at(z, storey, peg_z)
+	return s > 0 ? s : 0
+
 /obj/item/ship_draught/proc/house_peg_storey(z)
 	if (!peg_z)
 		return 0
@@ -82,13 +98,13 @@
 /// origin_y on level z. Returns list("pegs", "skipped" (tiles with no floor
 /// under them yet), "blocked" (tiles on rock or water), "full" (the world
 /// holds its fill of pegs)), or null when the storey does not fit on the map.
-/proc/house_plan_peg_out(datum/house_plan/D, s, origin_x, origin_y, z, set_id)
+/proc/house_plan_peg_out(datum/house_plan/D, s, origin_x, origin_y, z, set_id, storey = 0)
 	var/list/box = D.extent()
 	if (!box || z < 1 || z > world.maxz)
 		return null
 	if (origin_x + box[1] < 1 || origin_x + box[3] > world.maxx || origin_y - box[4] < 1 || origin_y - box[2] > world.maxy)
 		return null
-	build_markers_pull(set_id, z)
+	build_markers_pull(set_id, z, storey)
 	var/list/result = list("pegs" = 0, "skipped" = 0, "blocked" = 0, "full" = FALSE)
 	for (var/y = box[2], y <= box[4], y++)
 		for (var/x = box[1], x <= box[3], x++)
@@ -100,7 +116,7 @@
 			if (!build_marker_ground(T))
 				result["skipped"]++
 				continue
-			var/obj/effect/build_marker/M = build_marker_place(T, wants, set_id, D.name, note)
+			var/obj/effect/build_marker/M = build_marker_place(T, wants, set_id, D.name, note, storey)
 			if (!M)
 				if (build_markers_full(build_marker_set_owner(set_id)))
 					result["full"] = TRUE
@@ -135,8 +151,12 @@
 		return
 	var/s = 1
 	var/fresh = !peg_z || !length(peg_set)
+	var/storey = storey_of(H)
+	if (fresh && storey)
+		to_chat(H, "<span class='warning'>Peg a plan out first from the ground floor, standing in the room.</span>")
+		return
 	if (!fresh)
-		s = (D.has_cellar() && here.z == house_peg_cellar_level(peg_z)) ? 0 : house_peg_storey(here.z)
+		s = (D.has_cellar() && !storey && here.z == house_peg_cellar_level(peg_z)) ? 0 : house_peg_storey_of(D, here.z, storey)
 		if ((!s && !(D.has_cellar() && here.z == house_peg_cellar_level(peg_z))) || abs(here.x - peg_x) > HOUSE_PEG_REACH * 2 || abs(here.y - peg_y) > HOUSE_PEG_REACH * 2)
 			to_chat(H, "<span class='warning'>This plan is pegged out somewhere else. Stand on a storey of that building to peg it, or forget the site first.</span>")
 			return
@@ -169,7 +189,7 @@
 		to_chat(H, SPAN_WARNING("Keep the plan inside your practice workshop on this level."))
 		return
 	var/set_id = fresh ? "house-[H.ckey]-[world.realtime]-[rand(1000, 9999)]" : peg_set
-	var/list/result = house_plan_peg_out(D, s, origin_x, origin_y, here.z, set_id)
+	var/list/result = house_plan_peg_out(D, s, origin_x, origin_y, here.z, set_id, storey)
 	if (!result)
 		to_chat(H, "<span class='warning'>The plan does not fit here: it would run off the edge of the land.</span>")
 		return
@@ -199,7 +219,7 @@
 	if (result["full"])
 		lines += "<span class='warning'>You have too many pegs in the ground already: some tiles got none. Pull up an old plan first.</span>"
 	if (s < D.top_storey())
-		lines += "For the next storey, stand on its floor and peg the plan out again."
+		lines += D.is_loft(s + 1) ? "The [house_plan_storey_name(s + 1)] is a loft: once its boards are laid, stand on them and peg the plan out again." : "For the next storey, stand on its floor and peg the plan out again."
 	to_chat(H, jointext(lines, "<br>"))
 
 /// The menu line that shares a marking-out's pegs with the holder's faction or

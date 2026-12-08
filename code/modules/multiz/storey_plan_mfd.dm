@@ -119,6 +119,8 @@ var/global/storey_plan_epoch = 0
 	var/taken_epoch = -1
 	// Where the owner stood for it: "x,y,z,storey".
 	var/taken_from = null
+	// The plan sheet they held for it, and what was drawn on it.
+	var/taken_sheet = ""
 	// Counts up with each snapshot, so the window knows when the rows changed.
 	var/rev = 0
 
@@ -137,7 +139,7 @@ var/global/storey_plan_epoch = 0
 /obj/storey_plan_survey/mfd_pages(mob/user)
 	if (user != owner)
 		return null
-	return list("PLAN", "SUPPORT", "SERVICES", "WATER", "EXITS")
+	return list("PLAN", "SUPPORT", "SERVICES", "WATER", "EXITS", "SHEET")
 
 /obj/storey_plan_survey/mfd_usable(mob/user)
 	return user == owner && !QDELETED(owner) && owner.stat != DEAD && storey_plan_indoors(owner)
@@ -163,7 +165,8 @@ var/global/storey_plan_epoch = 0
 		"h" = S["h"],
 		"names" = S["names"],
 		"faults" = S["faults"],
-		"faults_by" = S["faults_by"])
+		"faults_by" = S["faults_by"],
+		"sheet" = S["sheet"])
 	// The rows go only when they changed, or the window has not had them yet.
 	var/sent = "[rev]/[page]"
 	if (view.setting("sent") != sent)
@@ -203,6 +206,8 @@ var/global/storey_plan_epoch = 0
 			var/list/xy = splittext("[value]", ",")
 			if (xy.len != 2)
 				return null
+			if (page == "SHEET")
+				return storey_plan_sheet_text(S, shown, text2num(xy[1]), text2num(xy[2]), storey_plan_sheet_of(owner))
 			return storey_plan_inspect(S, shown, text2num(xy[1]), text2num(xy[2]), page)
 	return "Nothing answers."
 
@@ -211,7 +216,12 @@ var/global/storey_plan_epoch = 0
 	var/turf/T = get_turf(owner)
 	if (!T)
 		return null
+	var/obj/item/ship_draught/sheet = storey_plan_sheet_of(owner)
+	var/sheet_key = sheet ? "\ref[sheet]:[md5(sheet.draught_code)]:[sheet.peg_x],[sheet.peg_y],[sheet.peg_z]" : ""
 	var/from = "[T.x],[T.y],[T.z],[storey_of(owner)]"
+	// A sheet taken up, put down or drawn on shows at once.
+	if (sheet_key != taken_sheet)
+		taken_at = -1000
 	if (snapshot && world.time < taken_at + STOREY_PLAN_MIN_GAP)
 		return snapshot
 	if (!snapshot || taken_epoch != storey_plan_epoch || taken_from != from || world.time > taken_at + STOREY_PLAN_REFRESH)
@@ -221,6 +231,7 @@ var/global/storey_plan_epoch = 0
 		// Standing somewhere new redraws only the marker unless the plan itself changed.
 		var/same = snapshot && fresh && storey_plan_same(snapshot, fresh)
 		taken_from = from
+		taken_sheet = sheet_key
 		if (same)
 			snapshot["me"] = fresh["me"]
 			snapshot["here"] = fresh["here"]
@@ -233,7 +244,7 @@ var/global/storey_plan_epoch = 0
 /proc/storey_plan_same(list/A, list/B)
 	if (A["ox"] != B["ox"] || A["oy"] != B["oy"] || A["z"] != B["z"] || A["w"] != B["w"] || A["h"] != B["h"])
 		return FALSE
-	return json_encode(A["storeys"]) == json_encode(B["storeys"]) && json_encode(A["names"]) == json_encode(B["names"]) && json_encode(A["supports"]) == json_encode(B["supports"])
+	return json_encode(A["storeys"]) == json_encode(B["storeys"]) && json_encode(A["names"]) == json_encode(B["names"]) && json_encode(A["supports"]) == json_encode(B["supports"]) && A["sheet"] == B["sheet"]
 
 // ---------------------------------------------------------------- the snapshot
 
@@ -313,7 +324,10 @@ var/global/storey_plan_epoch = 0
 	var/list/entries = list()
 	var/list/names = list()
 	var/list/faults = list()
-	var/list/faults_by = list("SUPPORT" = list(), "SERVICES" = list(), "WATER" = list(), "EXITS" = list())
+	var/list/faults_by = list("SUPPORT" = list(), "SERVICES" = list(), "WATER" = list(), "EXITS" = list(), "SHEET" = list())
+	var/obj/item/ship_draught/sheet = storey_plan_sheet_of(H)
+	var/datum/house_plan/plan = sheet ? sheet.house_plan() : null
+	var/sheet_name = plan ? plan.name : null
 	var/list/supports = list()
 	var/here_index = 1
 	var/z = here.z
@@ -333,11 +347,15 @@ var/global/storey_plan_epoch = 0
 			faults_by["SERVICES"] += E["vbad"]
 			faults_by["WATER"] += E["abad"]
 			faults_by["EXITS"] += E["xbad"]
+			faults_by["SHEET"] += storey_plan_sheet_layers(E, plan, sheet, x1, y2, w, h)
 			if (z == here.z && s == my_storey)
 				here_index = entries.len
 		storey_plan_supports(supports, z, level, x1, y2, w, h, columns)
+
 		z = building_upper_z(z)
 		level++
+	if (plan)
+		qdel(plan)
 	if (!entries.len)
 		return null
 	return list(
@@ -348,7 +366,8 @@ var/global/storey_plan_epoch = 0
 		"names" = names,
 		"faults" = faults,
 		"faults_by" = faults_by,
-		"supports" = supports)
+		"supports" = supports,
+		"sheet" = sheet_name)
 
 /// The storeys with something on them over the footprint on level z, from the bottom up. mine is the viewer's storey on their own level, null on another.
 /proc/storey_plan_storeys_on(z, ox, oy, w, h, list/columns, mine)
@@ -668,6 +687,100 @@ var/global/storey_plan_epoch = 0
 			tier = A.building_support_tier()
 			if (tier)
 				supports[++supports.len] = list(col, row, level, storey_of(A), building_support_reach(A), tier)
+
+// ---------------------------------------------------------------- the plan sheet in hand
+
+/// The house plan sheet H holds with its site known (pegged out or traced), or null.
+/proc/storey_plan_sheet_of(mob/living/human/H)
+	for (var/obj/item/ship_draught/D in list(H.get_active_hand(), H.get_inactive_hand()))
+		if (D.peg_z && length(D.draught_code) && D.house_plan_kind())
+			return D
+	return null
+
+// The SHEET page: what the plan on the sheet asks for on each tile of the
+// storey shown, against what stands there (build_marker_built, as a peg
+// strikes off its wants). Rows added to entry E:
+//   pp: the plan's piece key on the tile (house plan keys), "l" loft boards
+//       only, "r" roofing only, "f" a floor only, " " nothing planned
+//   ps: " " nothing planned, "+" all built, "~" some built, "-" none built
+/// Adds the plan sheet rows to entry E. Returns how many tiles still want work.
+/proc/storey_plan_sheet_layers(list/E, datum/house_plan/plan, obj/item/ship_draught/sheet, ox, oy, w, h)
+	if (!plan || !sheet)
+		return 0
+	var/s = plan.storey_at(E["z"], E["s"], sheet.peg_z)
+	if (s < 1)
+		return 0
+	E["plan"] = s
+	E["plan_name"] = house_plan_storey_name(s)
+	var/list/PP = list()
+	var/list/PS = list()
+	var/left = 0
+	var/storey = E["s"]
+	for (var/row = 0, row < h, row++)
+		var/pp = ""
+		var/ps = ""
+		for (var/col = 0, col < w, col++)
+			var/x = ox + col - sheet.peg_x
+			var/y = sheet.peg_y - (oy - row)
+			var/list/wants = plan.in_grid(s, x, y) ? plan.tile_wants(s, x, y) : list()
+			if (!wants.len)
+				pp += " "
+				ps += " "
+				continue
+			var/key = plan.piece_key(s, x, y)
+			if (!key)
+				var/first = build_marker_want_kind(wants[1])
+				key = first == "loftfloor" ? "l" : (first == "roof" ? "r" : "f")
+			pp += key
+			var/turf/T = locate(ox + col, oy - row, E["z"])
+			var/built = 0
+			for (var/want in wants)
+				if (build_marker_built(build_marker_want_kind(want), T, storey))
+					built++
+			if (built == wants.len)
+				ps += "+"
+			else
+				ps += built ? "~" : "-"
+				left++
+		PP += pp
+		PS += ps
+	E["pp"] = PP
+	E["ps"] = PS
+	return left
+
+/// What the held plan sheet asks for on the tile at col, row of entry n, and what of it stands, in words.
+/proc/storey_plan_sheet_text(list/S, n, col, row, obj/item/ship_draught/sheet)
+	if (!sheet)
+		return "Hold a house plan that is pegged out or traced here to check it."
+	var/list/entries = S["storeys"]
+	if (!isnum(col) || !isnum(row) || n < 1 || n > entries.len || col < 0 || row < 0 || col >= S["w"] || row >= S["h"])
+		return null
+	var/list/E = entries[n]
+	if (!E["plan"])
+		return "The plan does not reach this storey."
+	var/datum/house_plan/plan = sheet.house_plan()
+	if (!plan)
+		return null
+	var/s = E["plan"]
+	var/x = S["ox"] + col - sheet.peg_x
+	var/y = sheet.peg_y - (S["oy"] - row)
+	var/list/wants = plan.in_grid(s, x, y) ? plan.tile_wants(s, x, y) : list()
+	var/turf/T = locate(S["ox"] + col, S["oy"] - row, E["z"])
+	qdel(plan)
+	if (!wants.len || !T)
+		return "The plan wants nothing here."
+	var/list/done = list()
+	var/list/todo = list()
+	for (var/want in wants)
+		if (build_marker_built(build_marker_want_kind(want), T, E["s"]))
+			done += build_marker_want_label(want)
+		else
+			todo += build_marker_want_label(want)
+	if (!todo.len)
+		return "Built as planned: [english_list(done)]."
+	if (!done.len)
+		return "The plan wants [english_list(todo)] here."
+	return "Built: [english_list(done)]. Still wanted: [english_list(todo)]."
 
 // ---------------------------------------------------------------- inspecting a tile
 

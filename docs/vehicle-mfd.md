@@ -185,6 +185,12 @@ personal display.
 - EXITS: stairs, hatches, ladders, landings, doors and steps off onto the hill
   beside; a storey with no way off it toward the ground in the part seen is a
   fault. The storey strip marks the faults of the page shown (`faults_by`).
+- SHEET: a house plan sheet held in hand with its site known (pegged out or
+  traced) laid over the storey it maps to (`storey_plan_sheet_layers`): each
+  planned tile built, partly built or not yet, by the same rule a peg strikes
+  off its wants (`build_marker_built`). Clicking a tile names what is built and
+  what is still wanted. Taking up, putting down or redrawing the sheet retakes
+  the snapshot at once.
 
 The storeys are the loft storeys of the viewer's level (crawlspace or cellar,
 the room, lofts) and those of each building level above, over the same

@@ -54,12 +54,17 @@ class StoreyPlanSources(unittest.TestCase):
     def test_pages_drawn(self):
         self.assertIn("'building/PLAN'", PAGE)
         self.assertIn("'building/SUPPORT'", PAGE)
-        for name in ('SERVICES', 'WATER', 'EXITS'):
+        for name in ('SERVICES', 'WATER', 'EXITS', 'SHEET'):
             self.assertIn("'building/%s':building" % name, PAGE)
             self.assertIn("id='p_building_%s'" % name, PAGE)
         # The storey strip's fault dot follows the page shown.
         self.assertIn('d.faults_by&&own(d.faults_by,pg)', PAGE)
         self.assertIn('No way off this storey in the part you can see.', PAGE)
+        # SHEET draws the held plan's rows and asks for a sheet when none is held.
+        self.assertIn('return list("PLAN", "SUPPORT", "SERVICES", "WATER", "EXITS", "SHEET")', PLAN)
+        for row in ('E.pp', 'E.ps', 'd.sheet', 'E.plan_name'):
+            self.assertIn(row, PAGE)
+        self.assertIn('Hold a pegged-out or traced house plan to check it against the building', PAGE)
 
 
 if __name__ == '__main__':

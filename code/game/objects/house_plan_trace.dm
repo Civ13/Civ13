@@ -10,7 +10,9 @@
 //
 // The first trace is of the ground floor. The sheet keeps the site (as pegs
 // do: peg_x, peg_y, peg_z), and "Trace the storey I stand on" adds the storey
-// above or the cellar below, standing in it.
+// above or the cellar below, standing in it. Traced from up on a loft, the
+// storey is laid as a loft over the one under it: its boards are drawn as the
+// roofing of the storey below, and the roof over it as its own roofing.
 // ============================================================
 
 #define HOUSE_TRACE_TIME 50 /// deciseconds a trace takes
@@ -121,6 +123,9 @@
 		var/piece = house_trace_piece(T)
 		var/floor = house_trace_floor(T)
 		var/roof = s ? house_trace_roof(T) : null
+		// A loft over the room: the roofing drawn here is its boards.
+		if (s && D.is_loft(s + 1) && loft_at(T, 1))
+			roof = "w"
 		if (!s)
 			if (!house_trace_dug(T))
 				continue
@@ -131,6 +136,37 @@
 		if (!piece && !floor && !roof)
 			continue
 		if (D.set_cell(s, x, y, floor, piece, roof))
+			.++
+
+/// Draws loft storey storey that the tracer H stands on as storey s of plan D
+/// (a loft over storey s - 1), with tile 0,0 of the sheet at origin_x,
+/// origin_y. Returns the tiles drawn.
+/proc/house_plan_trace_loft(datum/house_plan/D, s, mob/living/human/H, storey, origin_x, origin_y)
+	. = 0
+	var/list/seen = storey_plan_footprint(H)
+	for (var/turf/T in seen)
+		var/x = T.x - origin_x
+		var/y = origin_y - T.y
+		if (!D.in_grid(s, x, y))
+			continue
+		var/list/cell = storey_plan_loft_cell(T, storey, null)
+		var/piece = null
+		switch (cell[2])
+			if ("T", "S", "D")
+				piece = cell[2]
+			if ("^", "f")
+				piece = "U"
+		var/boards = cell[1] == "w" || cell[1] == "s"
+		var/roof = null
+		if (boards && !loft_at(T, storey + 1))
+			roof = house_trace_roof(T)
+		else if (loft_at(T, storey + 1))
+			roof = "w"
+		if (!piece && !boards && !roof)
+			continue
+		if (boards)
+			D.set_roof(s - 1, x, y, "w")
+		if (D.set_cell(s, x, y, null, piece, roof))
 			.++
 
 /// "Trace the building around me" on a blank sheet, or "Trace the storey I
@@ -150,15 +186,30 @@
 		return
 	var/fresh = !D || !peg_z
 	var/s = 1
+	var/storey = storey_of(H)
+	var/new_loft = FALSE
 	if (fresh)
-		if (building_open_turf(here) || underground_added(here.z))
+		if (building_open_turf(here) || underground_added(here.z) || storey)
 			to_chat(H, SPAN_WARNING("Start the tracing on the ground floor of the building."))
 			if (D)
 				qdel(D)
 			return
+	else if (storey > 0)
+		// Up on a loft: the storey it already is on the sheet, or a new loft over the storey under it.
+		s = house_peg_storey_of(D, here.z, storey)
+		if (!s)
+			var/under = house_peg_storey_of(D, here.z, storey - 1)
+			if (under && under < HOUSE_PLAN_STOREYS)
+				s = under + 1
+				new_loft = TRUE
+	else if (storey < 0)
+		to_chat(H, SPAN_WARNING("Trace the house from its rooms and lofts; a crawlspace or a cellar under the floor is not drawn on a house plan."))
+		qdel(D)
+		return
 	else
-		s = here.z == house_peg_cellar_level(peg_z) ? 0 : house_peg_storey(here.z)
-		if ((!s && here.z != house_peg_cellar_level(peg_z)) || abs(here.x - (peg_x + HOUSE_PLAN_SIDE / 2)) > HOUSE_PLAN_SIDE || abs(here.y - (peg_y - HOUSE_PLAN_SIDE / 2)) > HOUSE_PLAN_SIDE)
+		s = here.z == house_peg_cellar_level(peg_z) ? 0 : house_peg_storey_of(D, here.z, 0)
+	if (!fresh)
+		if ((!s && (storey || here.z != house_peg_cellar_level(peg_z))) || abs(here.x - (peg_x + HOUSE_PLAN_SIDE / 2)) > HOUSE_PLAN_SIDE || abs(here.y - (peg_y - HOUSE_PLAN_SIDE / 2)) > HOUSE_PLAN_SIDE)
 			to_chat(H, SPAN_WARNING("This sheet was drawn somewhere else. Stand in a storey or the cellar of that building to trace it."))
 			qdel(D)
 			return
@@ -175,7 +226,12 @@
 	for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
 		for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
 			D.set_cell(s, x, y, null, null, null)
-	var/drawn = house_plan_trace(D, s, here, origin_x, origin_y)
+	var/drawn = 0
+	if (storey > 0)
+		D.set_loft(s, TRUE)
+		drawn = house_plan_trace_loft(D, s, H, storey, origin_x, origin_y)
+	else
+		drawn = house_plan_trace(D, s, here, origin_x, origin_y)
 	if (!drawn)
 		to_chat(H, SPAN_WARNING("You find nothing built here to draw."))
 		qdel(D)
@@ -186,7 +242,7 @@
 		peg_y = origin_y
 		peg_z = here.z
 	take_house(D)
-	to_chat(H, SPAN_NOTICE("You draw [drawn] tile\s of the [house_plan_storey_name(s)] onto the sheet: only what you can walk to and what stands beside it. To add another storey or the cellar, stand in it and trace again."))
+	to_chat(H, SPAN_NOTICE("You draw [drawn] tile\s of the [house_plan_storey_name(s)] onto the sheet[storey > 0 ? (new_loft ? ", laid as a loft over the storey under it" : ", a loft") : ""]: only what you can walk to and what stands beside it. To add another storey or the cellar, stand in it and trace again."))
 	qdel(D)
 
 #undef HOUSE_TRACE_TIME

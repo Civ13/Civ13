@@ -80,7 +80,9 @@ hall whose middle only a flying buttress reaches.
 
 ## Design code
 
-`C13HOUSE/1/<name>/<storey,x,y,count,keys>;.../<storey,x,y,note>;...`
+`C13HOUSE/1/<name>/<storey,x,y,count,keys>;.../<storey,x,y,note>;...[/<loft storey>,...]`
+
+The last field is optional: the storeys (2 to 6) laid as lofts, ascending.
 
 Each run is `count` tiles eastwards holding the same three keys (floor, piece,
 roof; `-` for none). A note's spaces are underscores. Pasting works on any
@@ -136,6 +138,29 @@ and steps to its storey.
 Every change is sent to the server in parts, read as a design code and
 answered with the figures and the checks, so the window never disagrees with
 the sheet.
+
+## Lofts
+
+Val (2026-12-08): a storey from the second up may be laid as a loft
+(`set_loft()`, the "Loft" box beside the designer's storey buttons): a
+same-level storey (`code/modules/multiz/loft_storeys.dm`) over the storey under
+it instead of a building level of its own. A run of lofts stacks on the storey
+below (`stack_base()`, `stack_top()`), and `place(s, ground_z)` gives each plan
+storey its level and loft storey; `storey_at()` maps back.
+
+- The roofing drawn on a storey under a loft is the loft's floor
+  ("loft floor" pegs); the real roof of the stack is the roofing on its top
+  storey, built over the base room and checked against the base's supports
+  (`roof_check_storey()`).
+- Stairs drawn on a storey under a loft peg as "loft stairs".
+- The `lofts` check: a loft under a roof, stairs or a ladder from a loft up to
+  a building level, or concrete walls on a loft are errors.
+- Pegging a loft storey: stand up on the loft and choose "Peg out the storey I
+  stand on"; the pegs keep their storey (`build_marker/var/storey`) and only
+  someone on that storey sees them struck off. A fresh peg-out cannot start
+  from a loft.
+- Tracing: "Trace the storey I stand on" from a loft redraws that plan storey,
+  or adds a new loft storey over the top one traced.
 
 ## Pegging a plan out
 

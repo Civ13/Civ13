@@ -21,6 +21,7 @@
 //   note      a note pinned to the tile
 //   owner     the ckey of whoever pegged it out
 //   share_civ the faction it is shown to as well, or ""
+//   storey    the loft storey of its tile it marks out (loft_storeys.dm), 0 the room
 //
 // Whoever marks a plan out (house_plan_pegs.dm marks a house) calls
 // build_marker_place() for each tile with a list of "kind=label" and pulls
@@ -41,6 +42,8 @@
 		"stairs" = list("name" = "stairs", "state" = "stairs"),
 		"ladder" = list("name" = "ladder", "state" = "ladder"),
 		"floor" = list("name" = "floor", "state" = "floor"),
+		"loftfloor" = list("name" = "loft floor", "state" = "floor"),
+		"loftstairs" = list("name" = "loft stairs", "state" = "stairs"),
 		"roof" = list("name" = "roof", "state" = "roof"),
 		"rail" = list("name" = "track", "state" = "rail"),
 		"dig" = list("name" = "dug-out tile", "state" = "peg"),
@@ -59,16 +62,25 @@
 
 /// Whether work of a kind stands on a tile. Any wall answers a wall and any
 /// roofing a roof: the plan says what was meant, the builder what was to hand.
-/proc/build_marker_built(kind, turf/T)
+/// storey is the loft storey of the tile asked about (0 the room): only what
+/// stands on that storey answers (storey_of in loft_storeys.dm).
+/proc/build_marker_built(kind, turf/T, storey = 0)
 	if (!T)
 		return FALSE
 	var/list/row = build_marker_kinds()[kind]
 	if (row && row["type"])
 		for (var/obj/structure/S in T)
-			if (S.type == row["type"] && !QDELETED(S))
+			if (S.type == row["type"] && !QDELETED(S) && S.storey_fitting == storey)
 				return TRUE
 		return FALSE
+	if (storey)
+		return build_marker_built_on_storey(kind, T, storey)
 	switch (kind)
+		if ("loftstairs")
+			for (var/obj/structure/loft_stairs/S in T)
+				if (S.from_storey == 0 && !QDELETED(S))
+					return TRUE
+			return FALSE
 		if ("wall")
 			if (istype(T, /turf/wall))
 				return TRUE
@@ -105,6 +117,35 @@
 			return (locate(/obj/structure/rails) in T) ? TRUE : FALSE
 	return FALSE
 
+/// Whether work of a kind stands on loft storey storey of T.
+/proc/build_marker_built_on_storey(kind, turf/T, storey)
+	switch (kind)
+		if ("wall")
+			for (var/obj/structure/loft/L in T)
+				if (L.blocks && L.storey == storey && !QDELETED(L))
+					return TRUE
+		if ("loftfloor")
+			for (var/obj/structure/loft/L in T)
+				if (!L.blocks && L.storey == storey && !QDELETED(L))
+					return TRUE
+		if ("stairs", "loftstairs")
+			for (var/obj/structure/loft_stairs/S in T)
+				if (S.from_storey == storey && !QDELETED(S))
+					return TRUE
+		if ("door")
+			for (var/obj/structure/simple_door/D in T)
+				if (D.storey_fitting == storey && !QDELETED(D))
+					return TRUE
+		if ("window")
+			for (var/obj/structure/S in T)
+				if ((istype(S, /obj/structure/window_frame) || istype(S, /obj/structure/window)) && S.storey_fitting == storey && !QDELETED(S))
+					return TRUE
+		if ("pillar")
+			for (var/obj/structure/S in T)
+				if ((istype(S, /obj/structure/roof_support) || istype(S, /obj/structure/mine_support)) && S.storey_fitting == storey && !QDELETED(S))
+					return TRUE
+	return FALSE
+
 /// Whether a tile is somewhere to drive a peg: the ground, or a floor over
 /// open air (an upper storey's floor lies on the open tile).
 /proc/build_marker_ground(turf/T)
@@ -127,19 +168,21 @@
 		if (M.set_id == set_id && !QDELETED(M))
 			. += M
 
-/// Pulls the pegs of a marking-out, on one level when z is given. Returns how many.
-/proc/build_markers_pull(set_id, z = 0)
+/// Pulls the pegs of a marking-out, on one level when z is given and one loft storey of it when storey is. Returns how many.
+/proc/build_markers_pull(set_id, z = 0, storey = null)
 	. = 0
 	for (var/obj/effect/build_marker/M in build_markers_of(set_id))
 		if (z && M.z != z)
 			continue
+		if (!isnull(storey) && M.storey != storey)
+			continue
 		qdel(M)
 		.++
 
-/// Returns the build marker of set_id on turf T, or null when there is none.
-/proc/build_marker_at(turf/T, set_id)
+/// Returns the build marker of set_id on turf T (on loft storey storey), or null when there is none.
+/proc/build_marker_at(turf/T, set_id, storey = 0)
 	for (var/obj/effect/build_marker/M in T)
-		if (M.set_id == set_id && !QDELETED(M))
+		if (M.set_id == set_id && M.storey == storey && !QDELETED(M))
 			return M
 	return null
 
@@ -147,10 +190,10 @@
 /// whatever already stands there. A peg of the same marking-out on the tile is
 /// replaced. Returns the peg, or null when nothing is left to ask for and no
 /// note is pinned, or when the world holds its fill of pegs.
-/proc/build_marker_place(turf/T, list/wants, set_id, set_name, note)
+/proc/build_marker_place(turf/T, list/wants, set_id, set_name, note, storey = 0)
 	if (!isturf(T) || !length(set_id))
 		return null
-	var/obj/effect/build_marker/old = build_marker_at(T, set_id)
+	var/obj/effect/build_marker/old = build_marker_at(T, set_id, storey)
 	var/old_share = old ? old.share_civ : build_markers_shared_with(set_id)
 	if (old)
 		qdel(old)
@@ -158,7 +201,7 @@
 	var/list/left = list()
 	for (var/want in wants)
 		var/kind = build_marker_want_kind(want)
-		if (kinds[kind] && !build_marker_built(kind, T))
+		if (kinds[kind] && !build_marker_built(kind, T, storey))
 			left += want
 	if (!left.len && !length(note))
 		return null
@@ -166,6 +209,7 @@
 	if (build_markers_full(owner))
 		return null
 	var/obj/effect/build_marker/M = new(T)
+	M.storey = storey
 	M.wants = jointext(left, ";")
 	M.set_id = set_id
 	M.set_name = set_name
@@ -310,13 +354,14 @@
 	invisibility = 101 // only its tag image is seen, and only by its owner
 	mouse_opacity = 0
 	layer = 2.15 // on the floor, under whatever is built on the tile
-	map_storage_saved_vars = "icon_state;name;wants;set_id;set_name;note;owner;share_civ"
+	map_storage_saved_vars = "icon_state;name;wants;set_id;set_name;note;owner;share_civ;storey"
 	var/wants = ""
 	var/set_id = ""
 	var/set_name = ""
 	var/note = ""
 	var/owner = ""
 	var/share_civ = ""
+	var/storey = 0
 	var/tmp/image/tag_image = null
 	var/tmp/counted = FALSE
 
@@ -390,6 +435,8 @@
 		tag_image.mouse_opacity = 0
 	else
 		tag_image.icon_state = icon_state
+	// A peg of a loft storey is shown lifted off the floor, higher for each storey up.
+	tag_image.pixel_y = min(max(storey, 0), 3) * 5
 
 /// Strikes off what now stands on the tile; the peg goes with its last want
 /// unless a note is pinned to it, and goes when its floor does.
@@ -401,7 +448,7 @@
 	var/list/left = list()
 	var/changed = FALSE
 	for (var/want in want_list())
-		if (build_marker_built(build_marker_want_kind(want), T))
+		if (build_marker_built(build_marker_want_kind(want), T, storey))
 			changed = TRUE
 		else
 			left += want
@@ -428,7 +475,7 @@
 		to_chat(user, "Everything it asked for is built: the peg comes loose.")
 		return
 	if (length(set_name))
-		to_chat(user, "It marks out <b>[set_name]</b>.")
+		to_chat(user, "It marks out <b>[set_name]</b>[storey > 0 ? ", up on the loft" : ""].")
 	if (length(wants))
 		to_chat(user, "Still to build on this tile: [wants_text()].")
 	if (length(note))

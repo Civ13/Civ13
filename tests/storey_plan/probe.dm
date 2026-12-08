@@ -32,10 +32,17 @@
 	return TRUE
 
 var/storey_plan_probe_checks = 0
+// The first failed check and whether the run reached its end: a thrown
+// exception can be lost once a proc in the run has slept, so the result never
+// rests on the throw alone.
+var/storey_plan_probe_failed = null
+var/storey_plan_probe_finished = FALSE
 
 /proc/storey_plan_probe_assert(ok, label)
 	storey_plan_probe_checks++
 	if (!ok)
+		if (!storey_plan_probe_failed)
+			storey_plan_probe_failed = label
 		throw EXCEPTION(label)
 
 /proc/storey_plan_probe_actor(tx, ty, char_name)
@@ -200,7 +207,7 @@ var/storey_plan_probe_checks = 0
 	F1.storey_set_sagging(FALSE)
 
 	// Orders: up and down through the storeys, inspecting a tile.
-	var/start = V.setting("storey")
+	var/start = V.setting("storey", survey.snapshot["here"])
 	storey_plan_probe_assert(isnull(survey.mfd_order("SUPPORT", "up", null, ann, V)) && V.setting("storey") == start + 1, "up_a_storey")
 	survey.taken_at -= 1000
 	var/said = survey.mfd_order("SUPPORT", "inspect", "[12 - S["ox"]],[S["oy"] - 10]", ann, V)
@@ -210,13 +217,79 @@ var/storey_plan_probe_checks = 0
 	storey_plan_probe_assert(isnull(survey.mfd_order("SUPPORT", "down", null, ann, V)) && V.setting("storey") == start, "down_a_storey")
 	storey_plan_probe_assert(findtext(survey.mfd_order("SUPPORT", "storey", "99", ann, V), "no such"), "no_storey_99")
 
+	// House plans laid as lofts: placement, the code, the checks, the pegs.
+	var/datum/house_plan/D = new
+	D.name = "probe loft"
+	storey_plan_probe_assert(!D.set_loft(1, TRUE) && D.set_loft(2, TRUE) && D.is_loft(2), "storey_2_may_be_a_loft")
+	var/list/at2 = D.place(2, 1)
+	storey_plan_probe_assert(at2 && at2[1] == 1 && at2[2] == 1 && D.storey_at(1, 1, 1) == 2 && D.storey_at(1, 0, 1) == 1, "loft_placed_on_the_same_level")
+	for (var/list/xy in list(list(3, 5), list(4, 5), list(4, 4), list(2, 4)))
+		D.set_roof(1, xy[1], xy[2], "w")
+	D.set_piece(1, 2, 5, "U")
+	D.set_piece(1, 3, 4, "P")
+	storey_plan_probe_assert(D.stack_top(1) == 2 && D.stack_base(2) == 1 && D.roof_check_storey(2) == 1 && D.roof_is_loft_floor(1), "stack_known")
+	var/datum/design_report/report = D.check_design()
+	var/found_roof = FALSE
+	for (var/text in report.texts(DESIGN_ERROR))
+		if (findtext(text, "A loft goes under a roof"))
+			found_roof = TRUE
+	qdel(report)
+	storey_plan_probe_assert(found_roof, "loft_needs_a_roof_on_top")
+	for (var/list/xy in list(list(3, 5), list(4, 5), list(4, 4), list(2, 4)))
+		D.set_roof(2, xy[1], xy[2], "w")
+	report = D.check_design()
+	found_roof = FALSE
+	for (var/text in report.texts(DESIGN_ERROR))
+		if (findtext(text, "A loft goes under a roof"))
+			found_roof = TRUE
+	qdel(report)
+	storey_plan_probe_assert(!found_roof, "roofed_loft_passes")
+	var/code = D.to_code()
+	var/datum/house_plan/back = house_plan_from_code(code)
+	storey_plan_probe_assert(findtext(code, "/2") && back && back.is_loft(2) && !back.is_loft(3), "code_keeps_lofts")
+	qdel(back)
+	storey_plan_probe_assert(("loftstairs=loft stairs" in D.tile_wants(1, 2, 5)) && ("loftfloor=loft floor" in D.tile_wants(2, 3, 5)), "loft_wants")
+	var/list/ground_wants = D.tile_wants(1, 3, 5)
+	storey_plan_probe_assert(("roof=" + house_plan_roofs()["w"]["name"]) in ground_wants, "real_roof_on_the_room")
+	storey_plan_probe_assert(!length(D.tile_wants(2, 3, 5) & list("roof=" + house_plan_roofs()["w"]["name"])), "no_roof_peg_on_the_loft")
+	storey_plan_probe_assert(build_marker_built("loftfloor", locate(12, 10, 1), 1) && !build_marker_built("loftfloor", locate(11, 11, 1), 1), "loft_floor_built_check")
+	storey_plan_probe_assert(build_marker_built("loftstairs", locate(11, 10, 1), 0), "loft_stairs_built_check")
+	var/list/pegged = house_plan_peg_out(D, 2, 9, 15, 1, "probe-set", 1)
+	storey_plan_probe_assert(pegged && pegged["pegs"] == 1 && build_marker_at(locate(11, 11, 1), "probe-set", 1) && !build_marker_at(locate(11, 11, 1), "probe-set", 0), "loft_pegs_on_their_storey")
+	storey_plan_probe_assert(build_markers_pull("probe-set", 1, 0) == 0 && build_markers_pull("probe-set", 1, 1) == 1, "pull_by_storey")
+
+	// The plan sheet in hand: the SHEET page.
+	var/obj/item/ship_draught/sheet = new(locate(11, 11, 1))
+	sheet.draught_code = D.to_code()
+	sheet.peg_x = 9
+	sheet.peg_y = 15
+	sheet.peg_z = 1
+	ann.put_in_active_hand(sheet)
+	storey_plan_probe_assert(storey_plan_sheet_of(ann) == sheet, "sheet_in_hand")
+	S = storey_plan_take(ann)
+	loft = storey_plan_probe_index(S, "Loft 1")
+	var/list/loft_plan = S["storeys"][loft]
+	storey_plan_probe_assert(loft_plan["plan"] == 2 && S["sheet"] == "probe loft", "sheet_storey_matched")
+	storey_plan_probe_assert(storey_plan_probe_row(S, loft, "ps", 12, 10) == "+" && storey_plan_probe_row(S, loft, "ps", 11, 11) == "-" && storey_plan_probe_row(S, loft, "pp", 11, 11) == "l", "sheet_built_and_left")
+	var/list/sheet_faults = S["faults_by"]["SHEET"]
+	storey_plan_probe_assert(sheet_faults[loft] == 1, "sheet_left_counted")
+	ann.drop_from_inventory(sheet)
+	qdel(sheet)
+	qdel(D)
+
 	// Up on the loft: the plan is taken from there.
+	ann.forceMove(get_turf(S1))
 	storey_plan_probe_assert(ann.loft_climb(S1) && storey_of(ann) == 1, "ann_up")
 	S = storey_plan_take(ann)
 	storey_plan_probe_assert(S && S["here"] == storey_plan_probe_index(S, "Loft 1"), "here_on_the_loft")
+	var/datum/house_plan/traced = new
+	traced.set_loft(2, TRUE)
+	storey_plan_probe_assert(house_plan_trace_loft(traced, 2, ann, 1, 9, 15) >= 3 && traced.roof_key(1, 3, 5) == "w" && traced.roof_key(1, 4, 4) == "w" && !traced.has_roof(1, 2, 4), "loft_traced_as_boards")
+	qdel(traced)
 	V.viewer = null
 	V.source = null
 	qdel(survey)
+	storey_plan_probe_finished = TRUE
 
 /world/New()
 	OpenPort("none")
@@ -225,6 +298,10 @@ var/storey_plan_probe_checks = 0
 		storey_plan_probe_run()
 	catch (var/exception/probe_error)
 		error = "[probe_error.name] ([probe_error.file]:[probe_error.line])"
+	if (!error && storey_plan_probe_failed)
+		error = storey_plan_probe_failed
+	if (!error && !storey_plan_probe_finished)
+		error = "the run stopped after [storey_plan_probe_checks] checks"
 	text2file(error ? "FAIL [error]" : "PASS", "result.txt")
 	text2file(json_encode(list("checks" = storey_plan_probe_checks, "error" = error, "byond_build" = byond_build)), "receipt.json")
 	del(world)
