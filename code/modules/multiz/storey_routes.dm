@@ -161,11 +161,11 @@
 		var/list/hops = list()
 		var/obj/structure/loft_stairs/must = forced[key]
 		for (var/obj/structure/loft_stairs/S in (must ? list(must) : T.contents))
-			if (S.from_storey == s && !QDELETED(S) && storey_route_stairs_end(S, TRUE))
+			if (S.from_storey == s && !QDELETED(S) && storey_route_stairs_end(S, TRUE) && !S.climb_refusal(M))
 				hops[S] = TRUE
 		if (!must)
 			for (var/obj/structure/loft_stairs/S in range(1, T))
-				if (S.storey == s && S.top_turf() == T && !QDELETED(S) && storey_route_stairs_end(S, FALSE))
+				if (S.storey == s && S.top_turf() == T && !QDELETED(S) && storey_route_stairs_end(S, FALSE) && !S.descent_refusal(M))
 					hops[S] = FALSE
 		for (var/obj/structure/loft_stairs/S in hops)
 			var/up = hops[S]
@@ -246,6 +246,10 @@
 // Takes stairs S on a route: up when up is TRUE, else down. Returns TRUE when it went.
 /// Has M take stairs S up or down as a route's hop. Returns TRUE when M went.
 /proc/storey_route_take_stairs(mob/living/M, obj/structure/loft_stairs/S, up)
+	// Hostile human NPCs climb as people do; animals never (storey_npcs.dm).
+	if (istype(M, /mob/living/simple_animal/hostile/human))
+		var/mob/living/simple_animal/hostile/human/N = M
+		return N.npc_storey_take_stairs(S, up)
 	if (!ishuman(M) || QDELETED(S))
 		return FALSE
 	var/mob/living/human/H = M

@@ -774,6 +774,13 @@ SUITES = {
             'code/modules/1713/click_route.dm',
             'code/modules/agent_control/agent_movement.dm',
             'code/modules/multiz/loft_storeys.dm')},
+    # Hostile human NPCs on storeys: climb stairs, walk lofts, chase across storeys.
+    'storey_npcs': {'files': ('tests/storey_npcs/test_sources.py',),
+        'paths': ('tests/storey_npcs/', 'code/modules/multiz/storey_npcs.dm'), 'shared_paths': (
+            'code/modules/multiz/storey_routes.dm',
+            'code/modules/multiz/loft_storeys.dm',
+            'code/game/mob/living/simple_animal/hostile/humans/human.dm',
+            'code/__defines/turfs.dm')},
     # Building storeys up a house: loft walls, stairs from a storey, hillside steps.
     'storey_building': {'files': ('tests/storey_building/test_sources.py',),
         'paths': ('tests/storey_building/', 'code/modules/multiz/storey_building.dm'), 'shared_paths': (

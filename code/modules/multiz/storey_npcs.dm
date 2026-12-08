@@ -1,0 +1,249 @@
+// Hostile human NPCs on storeys (loft_storeys.dm, storey_routes.dm).
+//
+// Only hostile humans (/mob/living/simple_animal/hostile/human) take stairs,
+// ladders and hatches; animals stay on the ground storey. A hostile human
+// that has someone in its sights follows them up or down the stairs when they
+// change storey, and walks a loft's floor as a person does: across its boards,
+// around its walls and fittings, down the stairs at its edge.
+//
+// Up on a storey an NPC is drawn like a person there: on the loft's layer and
+// hidden from the room below once the climb's glide ends, and it sees what
+// that storey sees (update_sight raises see_invisible from loft_floor). It
+// leaves no figure on the boards for the room below to see.
+//
+// The chase plans with the storey route planner (click_route_plan) toward the
+// target's storey and steps along it in its own loop, in place of the ground
+// AI's do_movement. It plans again each time the AI looks for its target and
+// the old route has run out or gone stale.
+//
+// tests/storey_npcs/probe.dm checks the climb, the loft walk and the chase.
+
+// Deciseconds between plans when no way was found.
+#define NPC_STOREY_RETRY 20
+// Most steps one plan is followed for before the AI plans again.
+#define NPC_STOREY_MAX_STEPS 24
+
+/mob/living/simple_animal/hostile/human/var/tmp/npc_storey_chase_gen = 0
+/mob/living/simple_animal/hostile/human/var/tmp/npc_storey_chasing = FALSE
+/mob/living/simple_animal/hostile/human/var/tmp/npc_storey_failed_at = -1000
+/mob/living/simple_animal/hostile/human/var/tmp/npc_loft_old_layer = null
+/mob/living/simple_animal/hostile/human/var/tmp/npc_loft_moved_at = 0
+
+/// Returns TRUE when this NPC should follow target_mob across storeys rather than by the ground AI.
+/mob/living/simple_animal/hostile/human/proc/npc_storey_chase_wanted()
+	if (!length(loft_pieces) || !target_mob || QDELETED(target_mob) || target_mob.z != z || !isturf(loc) || !isturf(target_mob.loc))
+		return FALSE
+	var/mine = storey_of(src)
+	var/theirs = storey_of(target_mob)
+	if (!mine && !theirs)
+		return FALSE
+	if (get_dist(src, target_mob) > aggro_vision_range)
+		return FALSE
+	if (mine == theirs && within_reach(src, target_mob))
+		return FALSE
+	return TRUE
+
+// Called from AttackTarget when the target is on another storey, and from
+// MoveToTarget while this NPC is up on one. Returns TRUE when the storey chase
+// moves this NPC (now or in a walk already running), so the ground AI leaves it be.
+/// Follows target_mob across storeys and their stairs. Returns TRUE when the chase has the NPC.
+/mob/living/simple_animal/hostile/human/proc/npc_storey_chase()
+	if (stat != CONSCIOUS || buckled || !canmove || !npc_storey_chase_wanted())
+		return FALSE
+	stance = HOSTILE_STANCE_ATTACK
+	wander = FALSE
+	if (npc_storey_chasing)
+		return TRUE
+	if (world.time < npc_storey_failed_at + NPC_STOREY_RETRY)
+		return FALSE
+	var/list/storeys = list()
+	var/list/stairs = list()
+	var/list/path = click_route_plan(src, get_turf(src), get_turf(target_mob), storey_of(target_mob), storeys, stairs)
+	if (!islist(path) || !path.len)
+		npc_storey_failed_at = world.time
+		return FALSE
+	// The ground AI's walk and pathing stop while the chase walks.
+	walk(src, 0)
+	move_gen++
+	moving = FALSE
+	found_path = list()
+	if (npc_subtile_pursuit)
+		npc_subtile_stop_pursuit()
+	npc_storey_chasing = TRUE
+	var/gen = ++npc_storey_chase_gen
+	// Its own loop, as do_movement runs one (pathfinding.dm).
+	spawn(0)
+		npc_storey_chase_walk(path, storeys, stairs, gen)
+	return TRUE
+
+/// Walks a route from storey_route_plan, taking stairs where it says, until the target is in reach or the route goes stale.
+/mob/living/simple_animal/hostile/human/proc/npc_storey_chase_walk(list/path, list/storeys, list/stairs, gen)
+	var/i = 1
+	var/steps = 0
+	while (i <= path.len && gen == npc_storey_chase_gen && !QDELETED(src) && stat == CONSCIOUS && canmove && !buckled && isturf(loc))
+		var/atom/movable/T = target_mob
+		if (!T || QDELETED(T) || T.z != z)
+			break
+		if (storey_of(src) == storey_of(T) && within_reach(src, T))
+			break
+		// The target left the end of the route: plan again from here.
+		var/turf/last = path[path.len]
+		if (storeys[path.len] != storey_of(T) || get_dist(last, T) > 1)
+			break
+		if (++steps > NPC_STOREY_MAX_STEPS)
+			break
+		var/turf/next = path[i]
+		var/obj/structure/loft_stairs/S = stairs[i]
+		var/delay = max(1, move_to_delay)
+		if (S)
+			if (!storey_route_take_stairs(src, S, storey_of(src) == S.from_storey && storeys[i] == S.storey))
+				break
+			delay = max(LOFT_STAIRS_GLIDE, delay)
+		else if (loc != next)
+			// A diagonal step can land and still report failure: judge it by where it ended.
+			if (get_dist(src, next) > 1)
+				break
+			step(src, get_dir(src, next))
+			if (loc != next)
+				break
+		i++
+		sleep(delay)
+	if (gen == npc_storey_chase_gen)
+		npc_storey_chasing = FALSE
+
+/// Takes stairs S up (up TRUE) or down for this NPC, as a person would. Returns TRUE when it went.
+/mob/living/simple_animal/hostile/human/proc/npc_storey_take_stairs(obj/structure/loft_stairs/S, up)
+	if (!S || QDELETED(S) || stat != CONSCIOUS || buckled || !isturf(loc))
+		return FALSE
+	if (up)
+		if (storey_of(src) != S.from_storey || get_turf(src) != get_turf(S) || S.climb_refusal(src))
+			return FALSE
+		var/obj/structure/loft/L = loft_walkable(S.top_turf(), src, S.storey)
+		if (!L)
+			return FALSE
+		npc_loft_board(L)
+		return TRUE
+	if (!loft_floor || storey_of(src) != S.storey || get_turf(src) != S.top_turf() || S.descent_refusal(src))
+		return FALSE
+	if (!S.from_storey)
+		npc_loft_leave(get_turf(S))
+		return TRUE
+	var/obj/structure/loft/F = loft_walkable(get_turf(S), src, S.from_storey)
+	if (!F)
+		return FALSE
+	npc_loft_board(F)
+	return TRUE
+
+/// Puts this NPC on storey floor L, gliding onto its tile.
+/mob/living/simple_animal/hostile/human/proc/npc_loft_board(obj/structure/loft/L)
+	if (!L)
+		return FALSE
+	var/obj/structure/loft/was_on = loft_floor
+	loft_floor = L
+	npc_loft_moved_at = world.time
+	if (isnull(npc_loft_old_layer))
+		npc_loft_old_layer = layer
+	layer = LOFT_WALKER_LAYER
+	appearance_flags |= KEEP_TOGETHER
+	if (was_on)
+		invisibility = L.hide_level
+	else
+		// The room below watches it go up before it passes out of sight.
+		addtimer(CALLBACK(src, PROC_REF(npc_loft_hide)), LOFT_STAIRS_GLIDE)
+	npc_loft_glide(get_turf(L), max(LOFT_STAIRS_GLIDE, move_to_delay))
+	update_sight()
+	return TRUE
+
+/// Hides this NPC from the room below once it is up on the loft.
+/mob/living/simple_animal/hostile/human/proc/npc_loft_hide()
+	if (loft_floor)
+		invisibility = loft_floor.hide_level
+
+/// Takes this NPC off its storey to dest (the stairs' foot), or onto its own tile when dest is null.
+/mob/living/simple_animal/hostile/human/proc/npc_loft_leave(turf/dest, fell = FALSE)
+	if (!loft_floor)
+		return
+	loft_floor = null
+	npc_loft_moved_at = world.time
+	layer = isnull(npc_loft_old_layer) ? initial(layer) : npc_loft_old_layer
+	npc_loft_old_layer = null
+	appearance_flags = (appearance_flags & ~KEEP_TOGETHER) | (initial(appearance_flags) & KEEP_TOGETHER)
+	invisibility = initial(invisibility)
+	if (dest && dest != loc)
+		npc_loft_glide(dest, max(LOFT_STAIRS_GLIDE, move_to_delay))
+	update_sight()
+	if (fell)
+		visible_message(SPAN_DANGER("[src] falls through from the loft above!"))
+		adjustBruteLoss(rand(3, 8))
+		Weaken(2)
+
+/// Moves this NPC to dest, its sprite gliding over time deciseconds.
+/mob/living/simple_animal/hostile/human/proc/npc_loft_glide(turf/dest, time)
+	var/turf/start = get_turf(src)
+	if (!dest || !start)
+		return
+	var/dx = (start.x - dest.x) * world.icon_size + step_x
+	var/dy = (start.y - dest.y) * world.icon_size + step_y
+	var/base_x = pixel_x
+	var/base_y = pixel_y
+	forceMove(dest)
+	step_x = 0
+	step_y = 0
+	if (!time || (!dx && !dy))
+		return
+	pixel_x = base_x + dx
+	pixel_y = base_y + dy
+	animate(src, pixel_x = base_x, pixel_y = base_y, time = time)
+
+/// Moves this NPC one step in direct across its storey, or down stairs there. Returns TRUE if it moved.
+/mob/living/simple_animal/hostile/human/proc/npc_loft_step(direct)
+	var/turf/here = loc
+	var/turf/dest = get_step(here, direct)
+	set_dir(direct)
+	if (!dest || !loft_floor)
+		return FALSE
+	var/obj/structure/loft/on = loft_floor
+	for (var/obj/structure/loft_stairs/S in dest)
+		if (S.top_turf() == here && S.storey == on.storey)
+			return npc_storey_take_stairs(S, FALSE)
+	if (direct in cornerdirs)
+		if (!loft_walkable(get_step(here, direct & (NORTH|SOUTH)), src, on.storey) || !loft_walkable(get_step(here, direct & (EAST|WEST)), src, on.storey))
+			return FALSE
+	var/obj/structure/loft/L = storey_fitting_edge_blocks(here, dest, on.storey) ? null : loft_walkable(dest, src, on.storey)
+	if (!L)
+		return FALSE
+	loft_floor = L
+	npc_loft_glide(dest, max(1, move_to_delay))
+	return TRUE
+
+// Up on a storey a step goes across its floor (npc_loft_step), never onto the
+// ground under it; there is no sliding by pixels within a tile up there.
+/mob/living/simple_animal/hostile/human/Move(NewLoc, Dir, new_step_x, new_step_y)
+	if (loft_floor && isturf(loc))
+		if (!isturf(NewLoc) || NewLoc == loc || get_dist(loc, NewLoc) > 1)
+			return FALSE
+		return npc_loft_step(get_dir(loc, NewLoc))
+	return ..()
+
+// Once per Life tick (hostile/human/Life).
+/// Keeps this NPC's storey state right, dropping it to the room below if its floor went.
+/mob/living/simple_animal/hostile/human/proc/npc_storey_check()
+	if (!loft_floor)
+		if (invisibility && storey_from_hide_level(invisibility))
+			invisibility = initial(invisibility)
+		if (layer == LOFT_WALKER_LAYER)
+			layer = isnull(npc_loft_old_layer) ? initial(layer) : npc_loft_old_layer
+			npc_loft_old_layer = null
+		return
+	if (QDELETED(loft_floor) || get_turf(loft_floor) != loc || !isturf(loc))
+		npc_loft_leave(null, QDELETED(loft_floor))
+		return
+	if (npc_subtile_pursuit)
+		npc_subtile_stop_pursuit()
+	if (invisibility != loft_floor.hide_level && world.time >= npc_loft_moved_at + LOFT_STAIRS_GLIDE)
+		invisibility = loft_floor.hide_level
+	if (see_invisible < loft_floor.hide_level)
+		update_sight()
+
+#undef NPC_STOREY_RETRY
+#undef NPC_STOREY_MAX_STEPS

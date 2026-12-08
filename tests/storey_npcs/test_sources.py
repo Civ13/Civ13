@@ -1,0 +1,64 @@
+"""Hostile human NPCs on storeys: offline seam checks.
+
+The native probe (probe.dm, run.py) climbs, walks a loft and chases someone up
+and down the stairs. These checks keep the hooks in place: only hostile humans
+take stairs, the AI hands a storey chase to storey_npcs.dm, the chase costs
+nothing where no loft lies, and the planner keeps off stairs that refuse.
+"""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+NPCS = read('code/modules/multiz/storey_npcs.dm')
+ROUTES = read('code/modules/multiz/storey_routes.dm')
+HUMAN = read('code/game/mob/living/simple_animal/hostile/humans/human.dm')
+DEFINES = read('code/__defines/turfs.dm')
+DME = read('civ13.dme')
+
+
+def body(text, head):
+    return text.split(head, 1)[1].split('\n/', 1)[0]
+
+
+class StoreyNpcSources(unittest.TestCase):
+    def test_included(self):
+        self.assertIn('#include "code\\modules\\multiz\\storey_npcs.dm"', DME)
+
+    def test_free_without_lofts(self):
+        wanted = body(NPCS, '/mob/living/simple_animal/hostile/human/proc/npc_storey_chase_wanted()\n')
+        self.assertIn('if (!length(loft_pieces)', wanted.splitlines()[0])
+        self.assertIn('if (!mine && !theirs)', wanted)
+
+    def test_ai_hands_over_the_chase(self):
+        attack = body(HUMAN, '/mob/living/simple_animal/hostile/human/AttackTarget()\n')
+        self.assertIn('if (storey_of(src) != storey_of(target_mob) && npc_storey_chase())', attack)
+        self.assertLess(attack.index('npc_storey_chase()'), attack.index('var/has_los'))
+        move = body(HUMAN, '/mob/living/simple_animal/hostile/human/MoveToTarget()\n')
+        self.assertIn('if (loft_floor && npc_storey_chase())', move)
+        life = body(HUMAN, '/mob/living/simple_animal/hostile/human/Life()\n')
+        self.assertIn('npc_storey_check()', life)
+
+    def test_only_hostile_humans_climb(self):
+        take = body(ROUTES, '/proc/storey_route_take_stairs(mob/living/M, obj/structure/loft_stairs/S, up)\n')
+        self.assertIn('if (istype(M, /mob/living/simple_animal/hostile/human))', take)
+        self.assertIn('if (!ishuman(M) || QDELETED(S))', take)
+
+    def test_planner_minds_refusals(self):
+        plan = body(ROUTES, '/proc/storey_route_plan(')
+        self.assertIn('!S.climb_refusal(M)', plan)
+        self.assertIn('!S.descent_refusal(M)', plan)
+
+    def test_shared_defines(self):
+        self.assertIn('#define LOFT_WALKER_LAYER', DEFINES)
+        self.assertIn('#define LOFT_STAIRS_GLIDE', DEFINES)
+        self.assertNotIn('#define LOFT_STAIRS_GLIDE', read('code/modules/multiz/loft_storeys.dm'))
+
+
+if __name__ == '__main__':
+    unittest.main()

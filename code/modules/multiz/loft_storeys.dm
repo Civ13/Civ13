@@ -56,7 +56,6 @@
 #define LOFT_FLOOR_LAYER 9
 #define LOFT_WALL_LAYER 9.1
 #define LOFT_ITEM_LAYER 9.2
-#define LOFT_WALKER_LAYER 9.5
 // Over everything downstairs, under the loft floor: darkens the room below
 // where the loft is open, seen only from up there.
 #define LOFT_SHADE_LAYER 8.9
@@ -76,8 +75,6 @@
 #define LOFT_SIGHT_EDGE 1
 // How far, in tiles, viewers are looked for around a figure: half the widest screen and a tile.
 #define LOFT_SIGHT_RANGE 12
-// Deciseconds for the glide up or down the stairs.
-#define LOFT_STAIRS_GLIDE 4
 // Deciseconds before the stairs take the same person again.
 #define LOFT_REPEAT_DELAY 5
 // Over the loft and everyone on it, under a roof (10.1): what a loft wall hides from someone up there.
@@ -1827,14 +1824,12 @@ var/global/list/loft_treads = null
 #undef LOFT_FLOOR_LAYER
 #undef LOFT_WALL_LAYER
 #undef LOFT_ITEM_LAYER
-#undef LOFT_WALKER_LAYER
 #undef LOFT_SHADE_LAYER
 #undef LOFT_TREAD_LAYER
 #undef LOFT_TREAD_ALPHA
 #undef LOFT_TREAD_TINT
 #undef LOFT_GHOST_LAYER
 #undef LOFT_GHOST_ALPHA
-#undef LOFT_STAIRS_GLIDE
 #undef LOFT_REPEAT_DELAY
 #undef LOFT_WALL_BLANK_LAYER
 #undef LOFT_CRAWL_SIGHT

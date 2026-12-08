@@ -1,0 +1,168 @@
+// Full-source probe: hostile human NPCs on storeys (storey_npcs.dm).
+// A hostile human climbs stairs onto a loft, walks its boards but not off its
+// edge, comes down by stepping onto the stairs, chases someone up the stairs
+// and back down, keeps off folded stairs, drops to the room when its floor
+// goes, and an animal never takes the stairs at all.
+/world
+	hub = ""
+	visibility = 0
+	maxx = 24
+	maxy = 24
+	maxz = 1
+	fps = 20
+	turf = /turf/floor/grass
+	area = /area
+
+/world/OpenPort(port)
+	if (port == "none")
+		return ..("none")
+	return FALSE
+
+/world/Topic()
+	return null
+
+/client/New()
+	del(src)
+
+/obj/map_metadata/storey_npcs_probe/New()
+	map = src
+
+/mob/living/human/storey_npcs_probe/human_subtile_authority(client/owner)
+	return TRUE
+
+/mob/living/simple_animal/hostile/human/storey_npcs_probe
+	npc_subtile_enabled = FALSE
+	npc_subtile_pursuit_enabled = FALSE
+	move_to_delay = 1
+
+/mob/living/simple_animal/storey_npcs_probe_animal
+
+var/list/storey_npcs_probe_log = list()
+
+/proc/storey_npcs_probe_check(ok, label)
+	storey_npcs_probe_log += label
+	if (!ok)
+		throw EXCEPTION(label)
+
+/proc/storey_npcs_probe_human(x, y)
+	var/mob/living/human/storey_npcs_probe/H = new(locate(x, y, 1))
+	H.canmove = TRUE
+	H.stat = CONSCIOUS
+	H.lastarea = get_area(H)
+	H.nutrition = H.max_nutrition
+	H.water = H.max_water
+	return H
+
+/proc/storey_npcs_probe_npc(x, y)
+	var/mob/living/simple_animal/hostile/human/storey_npcs_probe/N = new(locate(x, y, 1))
+	N.canmove = TRUE
+	N.stat = CONSCIOUS
+	N.faction = "storey_npcs_probe"
+	return N
+
+// Puts H up on the loft piece at (x, y) as loft_board would, without the glide.
+/proc/storey_npcs_probe_put_up(mob/living/human/H, x, y)
+	var/obj/structure/loft/L = loft_at(locate(x, y, 1), 1)
+	H.forceMove(locate(x, y, 1))
+	H.loft_floor = L
+	H.invisibility = L.hide_level
+
+// Waits until the chase walk has stopped, up to limit deciseconds.
+/proc/storey_npcs_probe_wait(mob/living/simple_animal/hostile/human/N, limit = 120)
+	var/until = world.time + limit
+	sleep(1)
+	while (N.npc_storey_chasing && world.time < until)
+		sleep(1)
+
+/proc/storey_npcs_probe_run()
+	config = new
+	config.webhook_can_fire = FALSE
+	makeDatumRefLists()
+	GLOB.all_observable_events = list()
+	GLOB.moved_event = new
+	GLOB.dir_set_event = new
+	GLOB.destroyed_event = new
+	GLOB.stat_set_event = new
+	GLOB.name_set_event = new
+	GLOB.global_listen_count = list()
+	GLOB.event_sources_count = list()
+	GLOB.event_listen_count = list()
+	movementMachine = new
+	map = new /obj/map_metadata/storey_npcs_probe
+
+	// A loft over (8,10)-(13,12), stairs at (8,9) climbing north onto (8,10).
+	for (var/x = 8 to 13)
+		for (var/y = 10 to 12)
+			new /obj/structure/loft(locate(x, y, 1))
+	var/obj/structure/loft_stairs/S = new(locate(8, 9, 1))
+	S.dir = NORTH
+
+	// Up the stairs, across the boards, not off the edge, down by stepping onto the stairs.
+	var/mob/living/simple_animal/hostile/human/storey_npcs_probe/N = storey_npcs_probe_npc(8, 9)
+	storey_npcs_probe_check(N.npc_storey_take_stairs(S, TRUE) && storey_of(N) == 1 && get_turf(N) == locate(8, 10, 1), "npc_climbs_stairs")
+	storey_npcs_probe_check(N.layer == LOFT_WALKER_LAYER && N.see_invisible >= N.loft_floor.hide_level, "npc_drawn_and_sees_as_loft")
+	storey_npcs_probe_check(step(N, EAST) && get_turf(N) == locate(9, 10, 1) && storey_of(N) == 1, "npc_walks_the_boards")
+	N.forceMove(locate(13, 10, 1))
+	N.loft_floor = loft_at(locate(13, 10, 1), 1)
+	storey_npcs_probe_check(!step(N, EAST) && get_turf(N) == locate(13, 10, 1) && storey_of(N) == 1, "npc_keeps_off_the_edge")
+	N.forceMove(locate(8, 10, 1))
+	N.loft_floor = loft_at(locate(8, 10, 1), 1)
+	storey_npcs_probe_check(step(N, SOUTH) && get_turf(N) == locate(8, 9, 1) && !N.loft_floor && !N.invisibility && N.layer != LOFT_WALKER_LAYER, "npc_steps_down_the_stairs")
+
+	// Someone runs up onto the loft: the NPC follows them up the stairs.
+	var/mob/living/human/storey_npcs_probe/H = storey_npcs_probe_human(12, 11)
+	storey_npcs_probe_put_up(H, 12, 11)
+	N.forceMove(locate(5, 5, 1))
+	N.target_mob = H
+	storey_npcs_probe_check(N.AttackTarget() == "climb", "npc_starts_the_storey_chase")
+	storey_npcs_probe_wait(N)
+	storey_npcs_probe_check(storey_of(N) == 1 && within_reach(N, H), "npc_chases_up_the_stairs")
+
+	// They come back down and run off across the room: it follows them down.
+	H.loft_floor = null
+	H.invisibility = 0
+	H.forceMove(locate(4, 4, 1))
+	for (var/n = 1 to 4)
+		if (storey_of(N) == 0 && within_reach(N, H))
+			break
+		N.MoveToTarget()
+		storey_npcs_probe_wait(N)
+	storey_npcs_probe_check(storey_of(N) == 0 && !N.loft_floor && get_dist(N, H) <= 4, "npc_chases_down_the_stairs")
+
+	// Both on the ground: the ground AI keeps the chase.
+	N.forceMove(locate(2, 8, 1))
+	storey_npcs_probe_check(!N.npc_storey_chase_wanted(), "ground_chase_left_to_ground_ai")
+
+	// Folded stairs: no way up for the planner.
+	for (var/x = 18 to 19)
+		new /obj/structure/loft(locate(x, 18, 1))
+	var/obj/structure/loft_stairs/folding/F = new(locate(18, 17, 1))
+	F.dir = NORTH
+	F.folded = TRUE
+	N.forceMove(locate(18, 14, 1))
+	storey_npcs_probe_check(!islist(click_route_plan(N, get_turf(N), locate(19, 18, 1), 1)), "folded_stairs_refused")
+	F.folded = FALSE
+	storey_npcs_probe_check(islist(click_route_plan(N, get_turf(N), locate(19, 18, 1), 1)), "unfolded_stairs_routed")
+
+	// The floor under it goes: it drops to the room.
+	N.forceMove(locate(19, 18, 1))
+	N.npc_loft_board(loft_at(locate(19, 18, 1), 1))
+	qdel(loft_at(locate(19, 18, 1), 1))
+	N.npc_storey_check()
+	storey_npcs_probe_check(!N.loft_floor && !N.invisibility && get_turf(N) == locate(19, 18, 1), "npc_falls_when_floor_goes")
+
+	// Animals stay on the ground.
+	var/mob/living/simple_animal/storey_npcs_probe_animal/A = new(locate(8, 9, 1))
+	storey_npcs_probe_check(!storey_route_take_stairs(A, S, TRUE) && !A.loft_floor, "animals_never_climb")
+
+/world/New()
+	OpenPort("none")
+	spawn(0)
+		var/error = null
+		try
+			storey_npcs_probe_run()
+		catch (var/exception/probe_error)
+			error = "[probe_error.name] [probe_error.file]:[probe_error.line]"
+		text2file(error ? "FAIL [error]" : "PASS", "result.txt")
+		text2file(json_encode(list("checks" = storey_npcs_probe_log.len, "log" = storey_npcs_probe_log, "error" = error)), "receipt.json")
+		del(world)
