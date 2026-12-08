@@ -317,6 +317,8 @@
 	return TRUE
 
 /mob/living/simple_animal/proc/eat_hay_bale(obj/structure/hay_bale/B)
+	if (QDELETED(B) || !within_reach(src, B))
+		return FALSE
 	var/message = "\The [src] eats some hay from \the [B]."
 	if (!B.take_hay(1))
 		return FALSE
@@ -330,7 +332,7 @@
 		if (eat_hay_bale(B))
 			return TRUE
 	for (var/obj/item/stack/hay/H in range(1, src))
-		if (!isturf(H.loc) || H.amount < 1)
+		if (!isturf(H.loc) || H.amount < 1 || !within_reach(src, H))
 			continue
 		npc_subtile_stop_continuous_walk()
 		visible_message("\The [src] eats some of the hay.")
@@ -345,7 +347,7 @@
 	var/obj/structure/hay_bale/closest
 	var/closest_distance = 7
 	for (var/obj/structure/hay_bale/B in range(6, src))
-		if (QDELETED(B) || B.hay_left < 1)
+		if (QDELETED(B) || B.hay_left < 1 || storey_out_of_reach(src, B))
 			continue
 		var/distance = get_dist(src, B)
 		if (distance < closest_distance)
