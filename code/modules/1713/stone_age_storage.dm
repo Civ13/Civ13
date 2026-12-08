@@ -162,6 +162,9 @@
 	if (!do_after(H, dump_time, src))
 		return FALSE
 	. = empty_out(get_turf(H) == get_turf(src) ? get_turf(src) : get_turf(H))
+	if (!.)
+		to_chat(H, SPAN_NOTICE("Nothing comes out of \the [src]."))
+		return FALSE
 	H.visible_message(SPAN_NOTICE("[H] tips out \the [src]."), SPAN_NOTICE("You tip out \the [src]."))
 
 // Everything inside onto a turf. Returns how many things came out.
@@ -172,8 +175,8 @@
 		return
 	storage.close_all()
 	for (var/obj/item/I in storage.contents.Copy())
-		storage.remove_from_storage(I, T)
-		.++
+		if (storage.remove_from_storage(I, T))
+			.++
 	update_icon()
 
 /obj/structure/storage_container/Destroy()
