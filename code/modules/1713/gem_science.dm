@@ -68,7 +68,8 @@
 	if (!bearing_type || !is_tool(W, TOOL_CHISEL) || !ishuman(user))
 		return FALSE
 	var/mob/living/human/H = user
-	if (!is_tool(H.get_inactive_hand(), TOOL_HAMMER))
+	var/obj/item/hammer = H.get_inactive_hand()
+	if (!is_tool(hammer, TOOL_HAMMER))
 		to_chat(H, SPAN_WARNING("You need a hammer in your other hand to drill jewel bearings."))
 		return TRUE
 	if (!H.may_do_after || !crafting_node_allowed_or_warn(H, "optics_instruments"))
@@ -77,6 +78,9 @@
 	if (!do_after(H, JEWEL_DRILL_TIME / max(0.5, H.getStatCoeff("dexterity")), src))
 		return TRUE
 	if (QDELETED(src) || amount < 1 || H.get_active_hand() != W || !(loc == H || (isturf(loc) && within_reach(src, H))))
+		return TRUE
+	if (QDELETED(hammer) || H.get_inactive_hand() != hammer || !is_tool(hammer, TOOL_HAMMER))
+		to_chat(H, SPAN_WARNING("Keep the same hammer in your other hand until you finish drilling."))
 		return TRUE
 	var/turf/T = get_turf(src)
 	var/made_type = bearing_type
