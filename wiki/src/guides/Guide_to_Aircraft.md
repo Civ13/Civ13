@@ -371,6 +371,15 @@ She can also fly higher: build a floor in the open air, stand a ladder on it up 
 - **HELM:** the engine-order telegraph, whether she is aloft, landed, holding position or changing height, a compass with her heading and the wind, her engines with their fuel, and what her gas cells hold up against what she weighs. Its keys ring the telegraph, steer her, cast off or hold position, and lift off or land, with the same rules as the menu. While the window has focus, **W**/**S** move the telegraph and **Q**/**E** turn her.
 - **GAS:** every gas cell seen from above around the helm, with its gas, how full it is, its holes and whether it has burnt, worst first. It also shows her lift against her load and warns when she is sinking, when she will fall, and which cells hold hydrogen that can burn.
 
+### Cabins and decks aboard
+
+An airship can have a cabin or hold under her deck and decks over it, built the same way as on a ship (see [Below deck and the bilge](Guide_to_Boats.md#below-deck-and-the-bilge) and the upper deck in [Building your own hull](Guide_to_Boats.md#building-your-own-hull)). They are part of her own tiles, so they rise, sink, fly and land with her, along with everyone and everything on them.
+
+- **Below her deck:** build a **companionway** or **deck hatch** on her deck, then lay **below-deck planking** or **hold floor** from it. She has no bilge, so bilge boards and bilge hatches cannot be built on an airship, and nothing below her deck floods.
+- **Above her deck:** stand **roof supports** or walls on her deck and build a roof over it. The roof shelters the deck under it, and its top is her **upper deck**, reached by a **deck ladder**. Her deck holds up two storeys, as soft ground does. A roof on her own deck does not stop her lifting off.
+- **Weight:** every tile of planking under or over her deck weighs 1 against her gas cells, the same as a tile of wooden deck, and a tile of steel hold floor weighs 2. People, crates, chests, engines and loose things down there or up there count as they do on her deck.
+- **Rain and snow:** while rain, sleet or snow falls on her, it soaks into her gas cells. Every two cells weigh 1 more until it stops, so a ship flying close to her limit can start to sink in bad weather.
+
 ### Airship materials
 
 | Part | Made from | Effect |
