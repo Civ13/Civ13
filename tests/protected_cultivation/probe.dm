@@ -97,12 +97,15 @@ var/gh_runtime_error = FALSE
 	gh_check(gh_trials(green) == 0, "pollution still blocks greenhouse growth")
 	glass_plot.pollution = 0
 
-	// No free water: there is no rain under a roof, and the crop still dries.
+	// Glass keeps the season going, but supplies no water. Dry crops wilt
+	// rather than die, and watering again does not return the lost yield.
 	green.stage = 2
+	green.water = green.crop_water_drain(G.climate) / 2
+	green.water_proc()
+	var/thirsty_yield = green.crop_thirst_yield(100)
+	gh_check(green.stage == 2 && green.crop_wilted() && thirsty_yield < 100, "the glass roof does not prevent wilting or its yield loss")
 	green.water = green.max_water
-	for (var/i in 1 to 10)
-		green.water_proc()
-	gh_check(green.stage == 11 && findtext(green.name, "dry"), "a greenhouse crop still needs watering")
+	gh_check(!green.crop_wilted() && green.crop_thirst_yield(100) == thirsty_yield, "watering ends wilting but does not return lost harvest")
 
 	// Dead, static and tree plants are excluded.
 	var/obj/structure/farming/plant/wheat/dead = new(gh_plot(12, 3))
