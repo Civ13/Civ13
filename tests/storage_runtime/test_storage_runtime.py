@@ -462,6 +462,7 @@ class ClassicCrateClose(unittest.TestCase):
             'playsound': lambda *args: None, 'get_turf': lambda crate: crate.loc.contents[:],
             'typed_iter': lambda values, kind: values, 'Structure': Structure,
             'istype': isinstance, 'closet_item_count': closet_item_count,
+            'storey_of': lambda *args: 0, 'storey_fitting': 0,
         }, method=True)
 
         for packed, loose, keep_items, moved in (
