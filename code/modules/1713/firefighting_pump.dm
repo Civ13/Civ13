@@ -354,17 +354,20 @@
 	return total
 
 /obj/structure/fire_pump/reel/draw_water(amount)
+	if (hydrant_draw(amount))
+		return TRUE
 	if (water_left() < amount)
 		return FALSE
-	if (hydrant_draw(amount))
+	amount -= draw_partial_hydrants(amount)
+	if (amount <= 0)
 		return TRUE
 	for (var/obj/structure/sink/S in supplies())
 		var/taken = min(amount, S.volume)
 		S.volume -= taken
 		amount -= taken
 		if (amount <= 0)
-			break
-	return TRUE
+			return TRUE
+	return FALSE
 
 /obj/structure/fire_pump/reel/fill_from(obj/item/weapon/reagent_containers/RC, mob/user)
 	return FALSE
