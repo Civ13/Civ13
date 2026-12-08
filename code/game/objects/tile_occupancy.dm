@@ -124,6 +124,9 @@
 	var/below = below_deck_build_refusal(T, new_type) // naval/below_deck.dm
 	if (below)
 		return below
+	var/decks = hull_storey_build_refusal(T, new_type) // naval/hull_storeys.dm
+	if (decks)
+		return decks
 	if (cover_type_is_floor(new_type))
 		var/obj/covers/floor = tile_floor_cover(T)
 		if (floor && !tile_subfloor_for(T, new_type))

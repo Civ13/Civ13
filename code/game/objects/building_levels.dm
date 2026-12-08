@@ -413,7 +413,12 @@ var/global/building_assume_founded = FALSE
 	return "One distant pillar cannot hold this. Build a wall or pillar next to this tile, or a second support on another side."
 
 /// Returns an error message when a roof cannot be built on T, or null when it can.
-/proc/building_roof_error(turf/T)
+/proc/building_roof_error(turf/T, mob/user = null)
+	// Over a commissioned hull's deck a roof floors her next storey instead
+	// of the level above (naval/hull_storeys.dm).
+	var/hull_level = hull_storey_roof_level(T, user)
+	if (hull_level)
+		return hull_storey_roof_refusal(T, hull_level)
 	if (!T || building_allocating_z || persistence_save_in_progress)
 		return "The upper building level is not ready. Try again shortly."
 	if (istype(get_area(T), /area/caribbean/no_mans_land))
@@ -506,14 +511,19 @@ var/global/building_assume_founded = FALSE
 
 /// Builds a roof of roof_type on T for user using source. Returns the roof, or null when it cannot be built.
 /proc/building_construct_roof(turf/T, roof_type, mob/user, obj/item/source)
-	var/error = building_roof_error(T)
+	var/error = building_roof_error(T, user)
 	if (error)
 		to_chat(user, SPAN_WARNING(error))
 		return null
+	var/hull_level = hull_storey_roof_level(T, user)
+	if (hull_level)
+		if (source && (!building_item_usable(source, user) || user.z != T.z || get_dist(user, T) > 1))
+			return null
+		return hull_storey_roof_build(T, hull_level, roof_type)
 	if (building_grows_from(T.z))
 		building_allocate_level(world.maxz + 1)
 	// Allocation can yield: recheck both support and occupancy before placing.
-	error = building_roof_error(T)
+	error = building_roof_error(T, user)
 	if (error)
 		to_chat(user, SPAN_WARNING(error))
 		return null

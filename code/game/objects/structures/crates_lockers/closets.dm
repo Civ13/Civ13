@@ -163,8 +163,7 @@
 	opened = FALSE
 
 	playsound(loc, close_sound, 100, TRUE, -3)
-	// Furniture on a loft or below deck is never solid to the room under it (storey_fittings.dm).
-	density = !storey_fitting
+	density = TRUE
 	return TRUE
 
 //Cham Projector Exception

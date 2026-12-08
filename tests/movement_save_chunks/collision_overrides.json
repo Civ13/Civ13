@@ -719,6 +719,11 @@
           "owner": "",
           "declaration": "/obj/structure/railing/built/gunwale/bulwark/gun_port/CheckExit(atom/movable/O, target, exit_direction = null)",
           "sha256_body": "9fea139e58f4a0395c1f8079a00eee96737ddc75b0330086218254296fb8032d"
+        },
+        {
+          "owner": "/obj/structure/cargo_hatch",
+          "declaration": "parent_type = /obj/structure/loft_stairs/below_deck/hatch",
+          "sha256_body": "9f660b6aa8645d0b7e75db7a049e3927cef240d715437a4363afdc1c5a525df5"
         }
       ]
     },

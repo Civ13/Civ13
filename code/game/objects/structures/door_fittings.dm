@@ -283,6 +283,9 @@
 /// Hook run after the door closes: cancels the closer, drops any hold, relocks and redraws.
 /obj/structure/simple_door/proc/door_closed()
 	close_token++
+	// A door on a storey never blocks sight on the other storeys (storey_fittings.dm).
+	if (storey_fitting)
+		set_opacity(FALSE)
 	if (door_hold)
 		door_hold.release(TRUE)
 	door_lock_closed()
