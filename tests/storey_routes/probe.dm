@@ -63,6 +63,9 @@ var/list/storey_routes_probe_log = list()
 	GLOB.destroyed_event = new
 	GLOB.stat_set_event = new
 	GLOB.name_set_event = new
+	GLOB.global_listen_count = list()
+	GLOB.event_sources_count = list()
+	GLOB.event_listen_count = list()
 	movementMachine = new
 	map = new /obj/map_metadata/storey_routes_probe
 
