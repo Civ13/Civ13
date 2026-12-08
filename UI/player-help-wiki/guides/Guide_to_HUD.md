@@ -46,6 +46,44 @@ monitor, with four pages (press 1 to 4 or click the keys under the screen):
 
 **OPEN MFD 2** opens a second window, so you can keep two pages in view.
 
+### The context display
+
+**Context Display** in the **IC** tab, or the small monitor key on the HUD,
+opens one window that follows what you are doing, so you never have to open
+the right display yourself:
+
+- **At a vehicle station** (a car or tank crew seat, an aircraft, a train cab,
+  a ship's tiller or helm you have worked, a diving station, a personal
+  submersible, a pod you are clamped to or a spacecraft helm you have
+  worked), it shows that vehicle's own pages. Walking past a helm does not
+  take it over; you have to work it first.
+- **WORK**: while you do something that takes a few seconds or more, it shows
+  the progress bar and time left. At a research bench or rendering kettle you
+  worked, it also shows the job, its progress and what is holding it up. **O**
+  opens the bench's own menu where it has one.
+- **ROOM**: indoors, the room's name, description, ways out and the fixtures
+  in it. Click a way out or a fixture to walk there, **L** for Look Around
+  and **B** for the Building Plan.
+- **TRAVEL**: outdoors, your heading, the land, the ground around you, the sky
+  and how the air feels, your walk in progress, the edges of the land, your
+  own finds from foraging and prospecting, and the places you remember.
+- **DOCK**: in a pod or at a spacecraft helm, a docking summary. **O** opens
+  the docking view, where you fly.
+
+The TRAVEL page only tells you what your character could know. Carry a
+**compass** for exact distances in tiles (otherwise it says close, near, a way off
+or far), a **thermometer** for the air temperature, and a **radio** to see
+the marks your group shares and who made them. Without a radio you see only
+your own marks. Press **R** to remember the spot you stand on under a name,
+such as your house or a camp, then click it later to walk back. You keep up to
+ten places and twenty finds, and they go with you to other lands.
+
+The backquote key (**`**) shows your own status pages, and **P** pins the page
+you are looking at so the display stays on it until it no longer applies.
+To have it open every time you log in, turn on **Open Context Display on
+login** in Character Setup, or use **Context Display On Login** in the **OOC**
+tab.
+
 If you prefer the older layout with one long bar along the bottom, use
 **ChangeHUD** in the **OOC** tab and pick **1713Style**. Pick
 **ConsoleStyle** to come back. The game remembers your choice.
