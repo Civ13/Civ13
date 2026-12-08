@@ -40,6 +40,7 @@
 	var/tmp/steer_facing = FALSE            // TRUE while it faces the way of a tile step.
 	var/tmp/steer_side = 0                  // The facing to go back to after a tile step.
 	var/tmp/steer_was_reverse = FALSE       // reverse to go back to after a tile step.
+	var/tmp/list/steer_part_dirs = null     // Part = dir it had before a tile step (do_move faces every part the step's way).
 	var/tmp/steer_tilt = 0                  // The turn last drawn, in degrees.
 	var/tmp/steer_align = null              // A side asked for with Ctrl and a direction, in degrees, or null.
 	var/tmp/steer_any_driver = FALSE        // Tests: steer freely for a driver with no client.
@@ -330,6 +331,12 @@ var/global/list/steer_drawn_axes = null
 	steer_facing = TRUE
 	steer_side = dir
 	steer_was_reverse = reverse
+	steer_part_dirs = list()
+	for (var/obj/O in components)
+		steer_part_dirs[O] = O.dir
+	if (offset_mover)
+		for (var/obj/O in offset_mover.carried)
+			steer_part_dirs[O] = O.dir
 	dir = way
 	reverse = FALSE
 	return TRUE
@@ -343,6 +350,13 @@ var/global/list/steer_drawn_axes = null
 		return
 	dir = steer_side
 	reverse = steer_was_reverse
+	// do_move() faced every part the step's way: face them back.
+	var/list/was = steer_part_dirs
+	steer_part_dirs = null
+	for (var/obj/O in was)
+		if (!QDELETED(O) && O.dir != was[O])
+			O.dir = was[O]
+			O.update_icon()
 
 /// Squares every frame vehicle drawn turned (a save starts: nothing drawn off its tiles is saved).
 /proc/steer_square_all_axes()

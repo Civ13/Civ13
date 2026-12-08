@@ -38,7 +38,7 @@
 	offset_drive = FALSE
 
 /obj/structure/vehicleparts/axis/persistence_runtime_var(key)
-	return key == "offset_mover" || key == "offset_coast" || key == "offset_last_tick" || key == "offset_committing" || key == "offset_quiet_stop" || key == "steer_heading" || key == "steer_float" || key == "steer_last" || key == "steer_timer" || key == "steer_facing" || key == "steer_side" || key == "steer_was_reverse" || key == "steer_tilt" || key == "steer_align" || key == "steer_any_driver" || key == "steer_drawn" || key == "steer_swing_until" || ..()
+	return key == "offset_mover" || key == "offset_coast" || key == "offset_last_tick" || key == "offset_committing" || key == "offset_quiet_stop" || key == "steer_heading" || key == "steer_float" || key == "steer_last" || key == "steer_timer" || key == "steer_facing" || key == "steer_side" || key == "steer_was_reverse" || key == "steer_part_dirs" || key == "steer_tilt" || key == "steer_align" || key == "steer_any_driver" || key == "steer_drawn" || key == "steer_swing_until" || ..()
 
 /obj/structure/vehicleparts/axis/Destroy()
 	// Drawn turned for free steering: its parts are drawn square again (craft/vehicle_free_steer_frame.dm).

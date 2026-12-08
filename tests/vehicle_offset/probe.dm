@@ -1192,6 +1192,12 @@ var/list/vehicle_offset_probe_receipt = list()
 		if (F.step_x != fs_front.step_x || F.step_y != fs_front.step_y)
 			fs_together = FALSE
 	vehicle_offset_probe_assert(fs_together, "frame_steer_frames_roll_together")
+	// Each tile step faces the parts the step's way (do_move); they face back after.
+	var/fs_faced = ""
+	for (var/obj/fs_part in FS.components)
+		if (fs_part.dir != FS.dir)
+			fs_faced += "[fs_part.type]:[fs_part.dir] "
+	vehicle_offset_probe_assert(fs_to[1] - fs_from[1] >= 16 && !length(fs_faced), "frame_steer_parts_keep_facing_after_side_steps ([fs_to[1] - fs_from[1]] [fs_faced])")
 	// On past 45 degrees: the body makes its quarter turn.
 	fs_driver.movement_eastwest = EAST
 	fs_ticks = 0
