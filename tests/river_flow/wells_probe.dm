@@ -528,8 +528,11 @@ var/sewer_runtime_error = FALSE
 
 /obj/structure/sink/puddle/waterhole/choice_probe
 	var/probe_answer
+	var/probe_release_shovel = FALSE
 
 /obj/structure/sink/puddle/waterhole/choice_probe/dug_dig_choice(mob/living/user)
+	if (probe_release_shovel)
+		user.drop_item()
 	return probe_answer
 
 /obj/structure/sink/puddle/waterhole/choice_probe/dug_dig_time(mob/user, obj/item/weapon/material/shovel/S, depth)
@@ -552,6 +555,28 @@ var/sewer_runtime_error = FALSE
 	W.probe_answer = "Dig deeper"
 	W.dug_dig(H, S)
 	sewer_check(W.dug_depth == before_dig + 1, "explicitly choosing Dig deeper adds one spit")
+
+	// The player's hands can change while the world waits for the dialog.
+	var/obj/structure/sink/puddle/waterhole/choice_probe/dialog_well = new(locate(8, 3, 1))
+	dialog_well.probe_release_shovel = TRUE
+	dialog_well.probe_answer = "Dig deeper"
+	dialog_well.dug_dig(H, S)
+	sewer_check(S.loc == get_turf(H) && !H.l_hand, "the dialog fixture releases the actual held shovel")
+	sewer_check(dialog_well.dug_depth == 1, "a dig choice made after dropping the shovel cannot deepen the well")
+
+	S.forceMove(H)
+	H.l_hand = S
+	var/obj/structure/sink/puddle/waterhole/choice_probe/fill_well = new(locate(8, 2, 1))
+	fill_well.probe_release_shovel = TRUE
+	fill_well.probe_answer = "Fill it in"
+	fill_well.dug_dig(H, S)
+	sewer_check(!QDELETED(fill_well), "a fill choice made after dropping the shovel leaves the well")
+	if (!QDELETED(fill_well))
+		S.forceMove(H)
+		H.l_hand = S
+		fill_well.probe_release_shovel = FALSE
+		fill_well.dug_dig(H, S)
+		sewer_check(QDELETED(fill_well), "holding the shovel still lets the player fill in the well")
 
 /proc/well_spring_shovel_check()
 	var/turf/site = locate(8, 6, 1)
