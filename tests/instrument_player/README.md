@@ -41,3 +41,12 @@ keyboard instead (`tools/opendream-client/native/MidiKeyboard.cs`):
 The probe's section 6 checks the join key, the hash, note parsing and the
 topic route. The launcher tests check the join link, the helper's arguments,
 the topic text and frame, and note-on decoding.
+
+## Piano casters
+
+`piano_casters_probe.dm` loosens and retightens a piano between two notes.
+The old song must stay stopped; a new performance must still play.
+
+```
+python3 tests/ecology_spawning/run_linux.py . tests/instrument_player/piano_casters_probe.dm 240
+```

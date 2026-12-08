@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '0a1a6ffa0e0cf5e0fce8e0ae46a382fe779b163e'
+WIKI_REVIEWED_REVISION = '2beb50a5bd96f5796d88c41cb1a91b37f190f2bd'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -128,7 +128,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Laws_and_Courts.md': ('21af1b0b33241a30812f44dceaa828168947f039d8676b417dc0d896a6662063', 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness'),
     'guides/Guide_to_Criminal_Investigation.md': ('d1389bcb9fddd077be2172c1b3de5872a085c9e0bab107ec6cc88def0ea63b10', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('6fd0e1fe09497cffdba1a233d7c91785192c7be2f6606a8caac159fbc2e63f0a', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
-    'guides/Guide_to_Construction.md': ('17575dfc31b3fd703c0f19be548ceb7ac1a56c37bc783fb251cf2cfa790f3ac0', 'construction build building walls roof floor'),
+    'guides/Guide_to_Construction.md': ('802f6d21e09a518610296786579b727ac1806b66a87800d48d42331e1f6e8afc', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('7eb556242d833ebbfeea4e39b8ddd1494dc3ff85401b36d3d46fa33b004ac3b7', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
     'guides/Guide_to_Cooking.md': ('655a20e52c4ed1edaed6fe7bd733e68b76a761005f6cd7f92cc804b1ad2a61c5', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
@@ -184,7 +184,7 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
     'guides/Guide_to_Boats.md': ('42550d919053e3bd67130d738c204754fcdac53bc2431a7054e2c65d5004dea2', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
-    'guides/Guide_to_Aircraft.md': ('9d1f9a48a7dcfd9be02faf59f0e974262130b0ad71803dc7852608d700269f19', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
+    'guides/Guide_to_Aircraft.md': ('2e08148e4627def19d6464986e2ff1f90d9b915c05dc1d2c93332e4cc8374bea', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
     'guides/Guide_to_Slang.md': ('a1fdc4fc0d8417d0b45f023f9005d27929a0684950e20bb8d4ded4c3a49cbf95', 'slang terms jargon abbreviation meaning mean word words'),

@@ -600,6 +600,11 @@
 		return
 	var/turf/T = get_turf(src)
 	var/area/A = T ? T.loc : null
+	// On a hill level with a storey beside them: that house's roof is lifted for them (storey_exterior.dm).
+	var/obj/structure/loft/peek = storey_hill_peek_update()
+	if (peek)
+		sync_static_roofs(client, client.images, TRUE, get_turf(peek))
+		return
 	sync_static_roofs(client, client.images, A && A.location == AREA_INSIDE, T)
 
 // viewer owns the images list. Outdoors it holds every roof image; indoors it

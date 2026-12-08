@@ -180,6 +180,9 @@
 
 /obj/structure/mechanism/cam_drum/after_load()
 	..()
+	// Rebuild the saved sprite from actual motion, not the saved run switch.
+	turning = FALSE
+	update_icon()
 	if (running)
 		processing_objects |= src
 

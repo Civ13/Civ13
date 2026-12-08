@@ -111,6 +111,18 @@
 	user.visible_message(SPAN_NOTICE("[user] plants a hedge."), SPAN_NOTICE("You plant the hedge."))
 	qdel(src)
 
+// Only currently clipped hedges need checking; untrimmed ones never tick.
+var/global/list/clipped_topiaries // lazy (GLOBALS RULE)
+
+/proc/topiary_regrowth_step()
+	if (!clipped_topiaries)
+		return
+	// Refreshing an expired hedge takes it out of this list.
+	for (var/i = clipped_topiaries.len, i >= 1, i--)
+		var/obj/structure/topiary/H = clipped_topiaries[i]
+		if (!H.kept_shape())
+			H.update_icon()
+
 /obj/structure/topiary
 	name = "hedge"
 	desc = "A leafy hedge. A knife clips it into shape."
@@ -133,6 +145,13 @@
 	..()
 	update_icon()
 
+/obj/structure/topiary/Destroy()
+	if (clipped_topiaries)
+		clipped_topiaries -= src
+		if (!length(clipped_topiaries))
+			clipped_topiaries = null
+	return ..()
+
 // The shape while it is still kept, or null once it has grown shaggy.
 /// Returns the clipped shape of the topiary, or null when it has grown out.
 /obj/structure/topiary/proc/kept_shape()
@@ -146,6 +165,11 @@
 	var/kept = kept_shape()
 	icon_state = kept ? "topiary_[kept]" : "hedge_untrimmed"
 	name = kept ? "[topiary_shape_table()[kept]] topiary" : "hedge"
+	if (kept)
+		LAZYINITLIST(clipped_topiaries)
+		clipped_topiaries |= src
+	else
+		LAZYREMOVE(clipped_topiaries, src)
 
 /obj/structure/topiary/examine(mob/user)
 	update_icon()

@@ -46,9 +46,30 @@ var/garden_runtime_error = FALSE
 		H.clipped_at = world.realtime
 		H.update_icon()
 		garden_check(H.icon_state == "topiary_bird" && H.name == "bird topiary" && mood_is_art(H), "a clipped hedge keeps its shape and is art ([H.icon_state])")
-		H.clipped_at = world.realtime - 11 * 864000
+		var/obj/structure/topiary/loaded_hedge = new(locate(6, 5, 1))
+		loaded_hedge.shape = "cone"
+		loaded_hedge.clipped_at = world.realtime - 9 * 864000
+		loaded_hedge.after_load()
+		weather_systems_step()
+		garden_check(loaded_hedge.icon_state == "topiary_cone" && mood_is_art(loaded_hedge), "a loaded hedge stays shaped before its clipping expires")
+		var/expired_clip = world.realtime - 11 * 864000
+		H.clipped_at = expired_clip
+		loaded_hedge.clipped_at = expired_clip
+		weather_systems_step()
+		garden_check(H.icon_state == "hedge_untrimmed" && H.name == "hedge" && !mood_is_art(H), "a hedge visibly grows out without being examined")
+		garden_check(loaded_hedge.icon_state == "hedge_untrimmed" && loaded_hedge.name == "hedge" && loaded_hedge.shape == "cone", "a loaded hedge visibly grows out and remembers its last clipping")
+		H.clipped_at = world.realtime
 		H.update_icon()
-		garden_check(H.icon_state == "hedge_untrimmed" && !mood_is_art(H), "after ten days it grows shaggy")
+		weather_systems_step()
+		garden_check(H.icon_state == "topiary_bird" && mood_is_art(H), "a fresh clipping stays shaped")
+		H.clipped_at = expired_clip
+		weather_systems_step()
+		garden_check(H.icon_state == "hedge_untrimmed", "a second clipping grows out too")
+		loaded_hedge.clipped_at = world.realtime
+		loaded_hedge.update_icon()
+		qdel(loaded_hedge)
+		weather_systems_step()
+		garden_check(!(locate(/obj/structure/topiary) in locate(6, 5, 1)), "removing a clipped hedge leaves its tile clear on the next tick")
 		H.shape = "dragon"
 		H.clipped_at = world.realtime
 		H.update_icon()

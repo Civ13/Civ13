@@ -71,6 +71,7 @@ class RefundFixture:
         self.outputs=Counter()
         self.env=dict(construct=lambda kind,loc:self.outputs.update([kind]),
                       qdel=lambda obj:setattr(obj,'deleted',True),get_turf=lambda obj:'floor',
+                      QDELETED=lambda obj:obj is None or getattr(obj,'deleted',False),
                       to_chat=lambda *args:None,playsound=lambda *args:None,do_after=lambda *a,**k:wait,
                       TBL_DESTROY=1,TBL_DISASSEMBLE=2,TBL_DECONSTRUCT=3,
                       map=NS(ID='ordinary'),MAP_WIZARD_BOY='wizard',prob=lambda value:False,
@@ -225,7 +226,10 @@ class WoodenFurnitureRefundContracts(unittest.TestCase):
             self.assertLess(sum(f.outputs.values())+top,cost)
             # Alternatively, resurfacing the actual frame spends one fresh log.
             f.outputs.clear();spent=[]
-            stock=NS(type='/obj/item/stack/material/wood',amount=1,use=spent.append)
+            def spend(count):
+                spent.append(count)
+                return True
+            stock=NS(type='/obj/item/stack/material/wood',amount=1,use=spend)
             f.model.deleted=False
             f.call(FRAME,'/obj/structure/table_frame/wood/attackby(', 'I,user,params',stock,None,None)
             self.assertEqual(spent,[1]);self.assertEqual(f.outputs,{'/obj/structure/table/wood':1})

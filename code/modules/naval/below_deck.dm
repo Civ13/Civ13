@@ -174,6 +174,9 @@
 /obj/structure/loft_stairs/below_deck
 	// What the people below see of the hatch: the ladder foot and daylight.
 	var/tmp/obj/effect/below_deck_hatch_view/view = null
+	// The picture of it the people below see (below_deck_hatch_view).
+	var/view_icon = 'icons/obj/vessel_openings.dmi'
+	var/view_state = "companionway_below"
 
 /obj/structure/loft_stairs/below_deck/persistence_runtime_var(key)
 	return key == "view" || ..()
@@ -209,6 +212,8 @@
 	else if (view.loc != loc)
 		view.loc = loc
 	view.dir = dir
+	view.icon = view_icon
+	view.icon_state = view_state
 	view.invisibility = storey_hide_level(storey)
 
 // Seen only from below, over the hatch, under the people below.
@@ -255,8 +260,8 @@
 /obj/structure/loft/below_deck/hold
 	name = "hold floor"
 	desc = "The steel floor of a ship's hold, under her deck."
-	icon = 'icons/turf/floors.dmi'
-	icon_state = "floor"
+	icon = 'icons/obj/ship_storeys.dmi'
+	icon_state = "hold_floor"
 	wooden = FALSE
 	label_text = "In the hold - take the ladder up"
 	climb_text = "You climb down into the hold."
@@ -339,6 +344,12 @@
 			return F
 	return null
 
+// The plank of her deck on T: a laid floor, or an airship's deck, which
+// lies over the open air at the covers' own layer (air_hull.dm).
+/// Returns the deck plank on T of a built hull or airship, or null.
+/proc/below_deck_plank(turf/T)
+	return tile_floor_cover(T) || (T ? locate(/obj/covers/airship_deck) in T : null)
+
 /// Returns the companionway on T, or null.
 /proc/below_deck_companionway_at(turf/T)
 	if (!T)
@@ -389,10 +400,13 @@
 	var/datum/craft_body/built/B = below_deck_hull_at(T)
 	if (!B)
 		return "Build it on the deck of a commissioned hull."
-	// An airship has no bilge and her voyages carry no cabin below.
-	if (!B.craft || !B.craft.ledger)
-		return "Only a hull afloat has room below her deck for that."
-	if (!tile_floor_cover(T))
+	// An airship (air_hull.dm) has no ledger and no bilge: the lowest storey
+	// under her deck is only a deck, and nothing is laid under it.
+	if (!B.craft || (!B.craft.ledger && !istype(B, /datum/craft_body/built/air)))
+		return "Only a commissioned hull has room below her deck for that."
+	if (!B.craft.ledger && (ispath(new_type, /obj/structure/loft/below_deck/bilge) || ispath(new_type, /obj/structure/loft_stairs/below_deck/hatch/bilge)))
+		return "An airship has no bilge: her lowest deck is only a deck."
+	if (!below_deck_plank(T))
 		return "There is no deck plank here to build it in."
 	// The bilge under her hold (hull_bilge.dm).
 	var/bilge = hull_bilge_build_refusal(T, new_type)

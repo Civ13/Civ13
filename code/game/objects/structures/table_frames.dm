@@ -38,8 +38,7 @@
 			to_chat(user, "<span class='warning'>You need one metal sheet to do this!</span>")
 			return
 		to_chat(user, "<span class='notice'>You start adding [M] to [src]...</span>")
-		if (do_after(user, 20, target = src))
-			M.use(1)
+		if (do_after(user, 20, target = src) && !QDELETED(src) && !QDELETED(M) && M.use(1))
 			new /obj/structure/table(loc)
 			qdel(src)
 		return
@@ -49,9 +48,7 @@
 			to_chat(user, "<span class='warning'>You need one glass sheet to do this!</span>")
 			return
 		to_chat(user, "<span class='notice'>You start adding [G] to [src]...</span>")
-		if (do_after(user, 20, target = src))
-			G.use(1)
-
+		if (do_after(user, 20, target = src) && !QDELETED(src) && !QDELETED(G) && G.use(1))
 			new /obj/structure/table/glass(loc)
 			qdel(src)
 		return
@@ -76,8 +73,7 @@
 			to_chat(user, "<span class='warning'>You need one wood sheet to do this!</span>")
 			return
 		to_chat(user, "<span class='notice'>You start adding [W] to [src]...</span>")
-		if (do_after(user, 20, target = src))
-			W.use(1)
+		if (do_after(user, 20, target = src) && !QDELETED(src) && !QDELETED(W) && W.use(1))
 			new /obj/structure/table/wood(loc)
 			qdel(src)
 		return

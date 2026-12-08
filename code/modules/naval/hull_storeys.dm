@@ -24,8 +24,8 @@
 /obj/structure/loft/upper_deck
 	name = "upper deck"
 	desc = "Planking laid over the beams of the roof below: a deck open to the sky."
-	icon = 'icons/turf/floors.dmi'
-	icon_state = "wood_ship"
+	icon = 'icons/obj/ship_storeys.dmi'
+	icon_state = "upper_deck"
 	not_disassemblable = FALSE
 	label_text = "On her upper deck - take the ladder down"
 	climb_text = "You climb up onto her upper deck."
@@ -37,6 +37,7 @@
 /obj/structure/loft/upper_deck/second
 	name = "second deck"
 	desc = "Planking laid over the roof of her upper deck: the highest deck she has."
+	icon_state = "second_deck"
 	storey = 2
 	hide_level = 31
 	invisibility = 31
@@ -50,8 +51,8 @@
 /obj/structure/loft_stairs/deck_ladder
 	name = "deck ladder"
 	desc = "A ladder up to the deck above. Walk onto it the way it faces, or click it, to climb."
-	icon = 'icons/obj/stairs.dmi'
-	icon_state = "ladderup"
+	icon = 'icons/obj/ship_storeys.dmi'
+	icon_state = "deck_ladder"
 	not_disassemblable = FALSE
 	no_floor_text = "It leads up to nothing: there is no deck above where it faces."
 
@@ -88,7 +89,7 @@
 	if (level == 1)
 		if (locate(/obj/roof) in T)
 			return "That area is already roofed!"
-		if (!tile_floor_cover(T))
+		if (!below_deck_plank(T))
 			return "Lay her deck here before building over it."
 		return building_design_error(T)
 	if (!loft_at(T, level - 1))
