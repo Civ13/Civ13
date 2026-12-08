@@ -19,7 +19,6 @@
 
 #define HULL_PORT_PER_MINUTE 4
 #define HULL_PORT_KNOCK_COOLDOWN (5 SECONDS)
-#define HULL_HATCH_CLIMB_TIME (2 SECONDS)
 #define HULL_HATCH_LOWER_TIME (3 SECONDS)
 
 /obj/structure/railing/built/gunwale
@@ -178,14 +177,17 @@
 
 // ---- The cargo hatch ----
 
+// A hatch in her main deck over her hold (naval/below_deck.dm): a deck hatch
+// straight down whose boards are battened over it. Open, people climb down
+// and up through it, and crates and loose things dragged onto it are lowered
+// into the hold.
 /obj/structure/cargo_hatch
+	parent_type = /obj/structure/loft_stairs/below_deck/hatch
 	name = "cargo hatch"
 	desc = "A hatch in a ship's main deck over her hold, its boards battened down. Open, crates and people go down through it to the hold."
 	icon = 'icons/obj/vessel_openings.dmi'
 	icon_state = "cargo_hatch"
-	anchored = TRUE
-	density = FALSE
-	layer = TURF_LAYER + 0.2
+	no_floor_text = "There is no hold floor under it."
 	var/open = FALSE
 
 /obj/structure/cargo_hatch/update_icon()
@@ -196,15 +198,9 @@
 	update_icon()
 
 // The hold floor straight below, or null.
-/// Returns the hold turf below the hatch, or null when there is none.
+/// Returns the hold floor under the hatch, or null when there is none.
 /obj/structure/cargo_hatch/proc/hold_below()
-	var/turf/T = get_turf(src)
-	if (!T)
-		return null
-	var/turf/B = locate(T.x, T.y, multiz_level_below(T.z))
-	if (!istype(B, /turf/floor/plating/ship_hold) || B.density)
-		return null
-	return B
+	return loft_at(get_turf(src), storey)
 
 /// Opens or closes the hatch according to state.
 /obj/structure/cargo_hatch/proc/set_open(state)
@@ -212,73 +208,43 @@
 	playsound(loc, 'sound/effects/lever.ogg', 40, TRUE)
 	update_icon()
 
+/obj/structure/cargo_hatch/climb_refusal(mob/living/human/H)
+	if (!open)
+		return "\The [src] is battened down. Open it first."
+	return ..()
+
+/obj/structure/cargo_hatch/descent_refusal(mob/living/human/H)
+	if (!open)
+		return "\The [src] is battened down over you."
+	return ..()
+
 /obj/structure/cargo_hatch/attack_hand(mob/living/human/H)
-	if (!istype(H) || !Adjacent(H) || H.travel_held())
+	if (!istype(H) || !Adjacent(H) || H.travel_held() || H.loft_floor)
 		return ..()
 	if (open && get_turf(H) == get_turf(src))
-		climb_down(H)
+		H.loft_climb(src)
 		return
 	set_open(!open)
 	H.visible_message(SPAN_NOTICE("[H] [open ? "knocks out the battens and opens" : "lays the boards back on and battens down"] \the [src]."))
 
-/// Has H climb down through the hatch into the hold. Returns TRUE on success.
-/obj/structure/cargo_hatch/proc/climb_down(mob/living/human/H)
-	var/turf/B = hold_below()
-	if (!B)
-		to_chat(H, SPAN_WARNING("There is no hold under \the [src]."))
-		return FALSE
-	H.visible_message(SPAN_NOTICE("[H] starts climbing down through \the [src]."))
-	if (!do_after(H, HULL_HATCH_CLIMB_TIME, src) || !open || H.travel_held() || get_turf(H) != get_turf(src) || hold_below() != B)
-		return FALSE
-	H.forceMove(B)
-	return TRUE
-
-// An escape path only through an actual opening on the matching commissioned
-// hull. Recheck at completion: a ship can move or its hatch can be shut meanwhile.
-/// Returns the deck turf H would reach climbing up through the hatch, or null when not allowed.
-/obj/structure/cargo_hatch/proc/up_destination(mob/living/human/H)
-	if (!open || !H || H.restrained() || H.travel_held())
-		return null
-	var/turf/T = get_turf(src)
-	var/turf/B = hold_below()
-	if (!B || !T || T.density || H.loc != B || multiz_level_above(B.z) != T.z)
-		return null
-	var/datum/hull_ledger/L = hull_ledger_at(T)
-	var/datum/craft_body/built/body = L?.craft?.body
-	if (!istype(body) || body.z != T.z || !body.contains(T) || !body.carries(B) || !persistence_movement_allowed(H, T))
-		return null
-	for (var/atom/movable/A in T)
-		if (A.density)
-			return null
-		if (istype(A, /obj/covers))
-			var/obj/covers/C = A
-			if (C.wall)
-				return null
-	return T
-
-/// Has H climb up through the hatch to the deck. Returns TRUE on success.
-/obj/structure/cargo_hatch/proc/climb_up(mob/living/human/H)
-	var/turf/T = up_destination(H)
-	if (!T)
-		to_chat(H, SPAN_WARNING("You cannot climb up through \the [src] from here."))
-		return FALSE
-	H.visible_message(SPAN_NOTICE("[H] starts climbing up through \the [src]."))
-	if (!do_after(H, HULL_HATCH_CLIMB_TIME, src) || QDELETED(src) || up_destination(H) != T)
-		return FALSE
-	H.forceMove(T)
-	return TRUE
-
 // Lowers a crate or anything loose dragged onto the open hatch to the hold.
 /// Lowers movable A through the hatch into the hold, with H doing the work if given. Returns TRUE on success.
 /obj/structure/cargo_hatch/proc/lower(atom/movable/A, mob/living/human/H)
-	var/turf/B = hold_below()
-	if (!open || !B || A.anchored || ismob(A))
+	if (!open || !hold_below() || A.anchored || ismob(A) || storey_of(A) == storey)
 		return FALSE
 	if (H)
 		H.visible_message(SPAN_NOTICE("[H] lowers \the [A] down through \the [src]."))
-		if (!do_after(H, HULL_HATCH_LOWER_TIME, src) || !open || hold_below() != B || A.anchored || !A.Adjacent(src))
+		if (!do_after(H, HULL_HATCH_LOWER_TIME, src) || !open || !hold_below() || A.anchored || !A.Adjacent(src))
 			return FALSE
-	A.forceMove(B)
+	A.forceMove(get_turf(src))
+	if (istype(A, /obj/structure))
+		var/obj/structure/S = A
+		S.storey_fitting_put(storey)
+	else if (istype(A, /obj/item))
+		var/obj/item/I = A
+		I.loft_item_put_up(storey)
+	else
+		return FALSE
 	return TRUE
 
 /obj/structure/cargo_hatch/MouseDrop_T(atom/movable/A, mob/living/human/H)
@@ -291,9 +257,8 @@
 
 /obj/structure/cargo_hatch/examine(mob/user)
 	. = ..()
-	to_chat(user, SPAN_NOTICE("It is [open ? "open: drag crates onto it to lower them, stand on it and click it to climb down, or click the hold floor directly below it to climb up" : "battened down"]."))
+	to_chat(user, SPAN_NOTICE("It is [open ? "open: drag crates onto it to lower them, or stand on it and click it to climb down" : "battened down"]."))
 
 #undef HULL_PORT_PER_MINUTE
 #undef HULL_PORT_KNOCK_COOLDOWN
-#undef HULL_HATCH_CLIMB_TIME
 #undef HULL_HATCH_LOWER_TIME

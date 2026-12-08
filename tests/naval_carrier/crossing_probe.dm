@@ -224,37 +224,35 @@ var/naval_runtime_error = FALSE
 		for (var/y in 17 to 19)
 			hull_lay(x, y)
 	var/turf/source = locate(49, 17, 2)
-	new /obj/structure/roof_support(source)
-	var/obj/roof/roof = building_construct_roof(source, /obj/roof/wood, null)
-	var/turf/upper = get_turf(roof?.building_floor())
 	var/obj/structure/hull_tiller/helm = new(locate(50, 18, 2))
 	var/refusal = helm.commission("Wired Gull", EAST)
 	var/datum/craft_body/built/hull = helm.body()
-	naval_check(upper && !refusal && hull && (upper in hull.upper_cells(hull.cells())), "the wired hull has a real upper deck ([refusal])")
-	if (!upper || refusal)
+	new /obj/structure/roof_support(source)
+	var/obj/roof/roof = building_construct_roof(source, /obj/roof/wood, null)
+	naval_check(!refusal && hull && roof && loft_at(source, 1) && hull.upper_tile_count() == 1, "the wired hull has an upper deck, a storey of her own tile ([refusal])")
+	if (refusal || !roof)
 		return
 	var/obj/structure/engine/internal/diesel/engine = new(source)
 	engine.anchored = TRUE
 	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank = new(source)
 	tank.reagents.add_reagent("diesel", 61, safety = TRUE)
 	engine.fueltank = tank
-	var/obj/structure/lamp/lamp_small/lamp = new(upper)
+	// The lamp and its cable are fittings of her upper deck, on the same tile.
+	var/obj/structure/lamp/lamp_small/lamp = new(source)
+	lamp.storey_fitting_put(1)
 	var/obj/structure/cable/base = new(source)
-	var/obj/structure/cable/head = new(upper)
+	var/obj/structure/cable/head = new(source)
+	head.storey_fitting_put(1)
 	base.connections |= engine
 	engine.connections |= base
 	head.connections |= lamp
 	lamp.powersource = head
-	var/obj/item/connector/riser/bottom_riser = new(source)
-	var/obj/item/connector/riser/top_riser = new(upper)
-	bottom_riser.anchored = TRUE
-	top_riser.anchored = TRUE
-	bottom_riser.connect_cables()
-	top_riser.connect_cables()
+	base.connections |= head
+	head.connections |= base
 	var/mob/living/human/H = new /mob/living/human/naval_probe(source)
 	engine.turn_on(H)
 	lamp.do_light()
-	naval_check(engine.on && lamp.light_range && base.powerflow == engine.maxpower, "an installed pair powers the original upper lamp from her fueled engine")
+	naval_check(engine.on && lamp.light_range && base.powerflow == engine.maxpower, "her fueled engine powers the lamp on her upper deck")
 	qdel(H)
 
 	var/obj/structure/cable/foreign = new(locate(48, 17, 2))
@@ -273,10 +271,12 @@ var/naval_runtime_error = FALSE
 	var/list/missing_graph = record.Copy()
 	missing_graph -= "wiring"
 	naval_check(!sea_crossing_record_ok(missing_graph), "a wired record cannot pass validation without its circuit")
-	var/turf/blocked_pivot = locate(60, 18, 2)
+	var/list/wired_offsets = list()
+	for (var/list/tile in record["tiles"])
+		wired_offsets += list(list(tile[1], tile[2]))
 	var/turf/obstruction = locate(59, 17, 3)
 	obstruction.ChangeTurf(/turf/wall/rockwall)
-	naval_check(!sea_crossing_build(record, blocked_pivot) && !hull_floor_in(blocked_pivot) && lamp.powersource == head, "a blocked upper deck refuses the berth without flattening the circuit or altering the source")
+	naval_check(sea_crossing_fits(wired_offsets, 60, 18, 2), "rock on the level above no longer refuses her a berth: her upper deck is on her own tiles")
 	var/list/P = region_travel_decode(probe_payload(record, "wired-voyage"))
 	var/turf/arrival = sea_crossing_arrival_turf(P, TRUE)
 	var/obj/structure/hull_tiller/new_helm = sea_crossing_ship("wired-voyage")
@@ -284,19 +284,21 @@ var/naval_runtime_error = FALSE
 	if (!new_helm)
 		return
 	var/turf/new_source = locate(new_helm.x - 1, new_helm.y - 1, new_helm.z)
-	var/turf/new_upper = locate(new_source.x, new_source.y, building_upper_z(new_source.z))
 	var/obj/structure/engine/internal/diesel/new_engine = locate() in new_source
-	var/obj/structure/lamp/lamp_small/new_lamp = locate() in new_upper
-	var/obj/structure/cable/new_base = locate() in new_source
-	var/obj/structure/cable/new_head = locate() in new_upper
-	var/obj/item/connector/riser/new_bottom_riser = locate() in new_source
-	var/obj/item/connector/riser/new_top_riser = locate() in new_upper
-	naval_check(new_engine && new_engine.fueltank?.reagents?.total_volume == 61 && !new_engine.on && new_lamp && !new_lamp.draw_cable_power(), "arriving engine retains its actual fuel and must be started again")
-	naval_check(new_top_riser?.anchored && new_bottom_riser?.anchored && (new_head in new_base?.riser_links) && (new_base in new_head?.riser_links), "both installed risers and reciprocal links arrived on their original decks")
+	var/obj/structure/lamp/lamp_small/new_lamp = locate() in new_source
+	var/obj/structure/cable/new_base = null
+	var/obj/structure/cable/new_head = null
+	for (var/obj/structure/cable/K in new_source)
+		if (storey_of(K) == 1)
+			new_head = K
+		else
+			new_base = K
+	naval_check(new_engine && new_engine.fueltank?.reagents?.total_volume == 61 && !new_engine.on && new_lamp && storey_of(new_lamp) == 1 && !new_lamp.draw_cable_power(), "arriving engine retains its actual fuel and must be started again, and the lamp is on her upper deck")
+	naval_check(new_head && new_base && (new_head in new_base.connections) && (new_base in new_head.connections), "both cables arrived on their own decks, still joined")
 	H = new /mob/living/human/naval_probe(new_source)
 	new_engine?.turn_on(H)
 	new_lamp?.do_light()
-	naval_check(new_engine?.on && new_lamp?.light_range && new_head?.powerflow == new_engine.maxpower && new_head.currentflow == new_lamp.powerneeded, "starting the arriving engine powers the real upper lamp exactly once")
+	naval_check(new_engine?.on && new_lamp?.light_range && new_head?.powerflow == new_engine.maxpower && new_head.currentflow == new_lamp.powerneeded, "starting the arriving engine powers the upper deck lamp exactly once")
 	return record
 
 /proc/probe_ocean_landings(list/wired_record)
@@ -310,33 +312,28 @@ var/naval_runtime_error = FALSE
 	var/list/hull = list(list(0, 0), list(1, 0), list(0, 1))
 	naval_check(sea_crossing_water(locate(world.maxx - 4, 5, 1)), "the lower sea layer would pass the deep-water check")
 	naval_check(!sea_crossing_anchorage(hull, list(EAST)), "fallback anchoring cannot build a surface ship on the lower sea layer")
-	// Only one surface footprint is open; all the upstairs tiles are
-	// blocked. Preflight must not commit to a lower or flattened hull.
+	// Only one surface footprint is open, and something stands in it.
+	// Preflight must not commit to a lower or flattened hull.
 	for (var/x = 7, x <= 9, x++)
 		for (var/y = 7, y <= 9, y++)
 			locate(x, y, 2).ChangeTurf(/turf/floor/beach/water/deep/saltwater)
 			locate(x, y, 3).ChangeTurf(/turf/wall/rockwall)
 	var/turf/pivot = locate(8, 8, 2)
+	var/obj/structure/probe_rock/snag = new(locate(7, 7, 2))
 	var/list/wired_passenger = region_travel_decode(probe_payload(wired_record, "wired-preview"))
 	if (wired_passenger)
 		wired_passenger["sea_edge"] = list("west", 7 / (world.maxy - 1))
-	naval_check(wired_passenger?["ship"] && !sea_crossing_arrival_anchorage(wired_record, wired_passenger, TRUE) && !sea_crossing_ship("wired-preview") && !hull_floor_in(pivot), "wired arrival preview refuses the only blocked upper footprint without placing cargo or a hull")
+	naval_check(wired_passenger?["ship"] && !sea_crossing_arrival_anchorage(wired_record, wired_passenger, TRUE) && !sea_crossing_ship("wired-preview") && !hull_floor_in(pivot), "wired arrival preview refuses the only blocked footprint without placing cargo or a hull")
 	var/list/crew_member = region_travel_decode(probe_payload(null, "wired-preview"))
 	crew_member["owner"] = "probecrewmember"
 	var/list/passengers = list(json_encode(wired_passenger), json_encode(crew_member))
 	naval_check(!sea_crossing_place_claim(passengers) && !sea_crossing_ship("wired-preview") && !hull_floor_in(pivot) && !region_travel_waiting_body("probecrewmember"), "a blocked claimed arrival neither salvages the hull nor lands passengers")
 	var/list/unwired = wired_record.Copy()
 	unwired["wiring"] = null
-	naval_check(!sea_crossing_arrival_anchorage(unwired, wired_passenger, TRUE, intact = TRUE), "an unwired ship under a blocked upper deck must wait intact too")
-	naval_check(sea_crossing_arrival_anchorage(unwired, wired_passenger, TRUE) == pivot, "legacy arrival can still stow an unwired upper deck as before")
-	var/list/single_deck = wired_record.Copy()
-	single_deck["hold"] = null
-	single_deck["upper"] = null
-	single_deck["top"] = null
-	naval_check(sea_crossing_arrival_anchorage(single_deck, wired_passenger, TRUE, intact = TRUE) == pivot, "a wired main deck does not require a second level")
-	locate(7, 7, 3).ChangeTurf(/turf/sky/building)
+	naval_check(!sea_crossing_arrival_anchorage(unwired, wired_passenger, TRUE, intact = TRUE), "an unwired ship over a blocked footprint must wait intact too")
+	qdel(snag)
 	var/turf/free = wired_passenger ? sea_crossing_arrival_anchorage(wired_record, wired_passenger, TRUE) : null
-	naval_check(free == pivot && !sea_crossing_ship("wired-preview") && !hull_floor_in(pivot), "the same wired manifest has an intact berth after clearing the obstruction, without building it early")
+	naval_check(free == pivot && !sea_crossing_ship("wired-preview") && !hull_floor_in(pivot), "the same wired manifest has an intact berth after clearing the obstruction, rock on the level above or not, without building it early")
 
 	// Shift the linked arrival one cell along the coast. Only the original
 	// footprint still fits; it now lies on the other parity of the old search.

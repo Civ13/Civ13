@@ -37,7 +37,7 @@ class BelowDeckSources(unittest.TestCase):
         self.assertIn('return S.climb_refusal(src)', LOFT)
         self.assertIn('if (loft_floor && !loft_floor.shows_walkers)', LOFT)
         self.assertIn('loft_label.set_text(loft_floor.label_text)', LOFT)
-        self.assertIn('/obj/item/proc/loft_item_put_up()', LOFT)
+        self.assertIn('/obj/item/proc/loft_item_put_up(storey = null)', LOFT)
 
     def test_cabin_is_a_loft(self):
         self.assertIn('/obj/structure/loft/below_deck\n', BELOW)
@@ -64,9 +64,9 @@ class BelowDeckSources(unittest.TestCase):
         self.assertIn('/proc/storey_build_refusal(mob/user, path)', FITTINGS)
 
     def test_crossing_entries(self):
-        self.assertIn('entries += list(list("d", "[M.type]", M.dir))', CROSSING)
-        self.assertIn('entries += list(list("j", entry[1], entry[2]))', CROSSING)
-        self.assertIn('below.loft_item_put_up()', CROSSING)
+        self.assertIn('entries += list(plated ? list("d", "[M.type]", M.dir, plated) : list("d", "[M.type]", M.dir))', CROSSING)
+        self.assertIn('entries += list(list("y", fitting_storey))', CROSSING)
+        self.assertIn('below.loft_item_put_up(-1)', CROSSING)
         self.assertIn('/proc/sea_crossing_below_deck_ok(path)', CROSSING)
 
 

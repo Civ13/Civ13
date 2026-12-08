@@ -57,6 +57,13 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return null
+	// Her hold is a storey under her deck (naval/below_deck.dm): the rack
+	// stands on the turret's own tile, one or two storeys down.
+	var/mine = storey_of(src)
+	for (var/obj/structure/shellrack/R in T)
+		var/depth = mine - storey_of(R)
+		if (depth >= 1 && depth <= SHIP_TURRET_DEPTH && !istype(R, /obj/structure/shellrack/bombs))
+			return R
 	var/datum/craft/C = craft_holding(T)
 	for (var/i = 1, i <= SHIP_TURRET_DEPTH, i++)
 		var/below = multiz_level_below(T.z)

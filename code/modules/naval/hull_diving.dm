@@ -7,16 +7,18 @@
 // - ballast tanks on her deck that trim every tile of her hull (each tank
 //   trims HULL_BALLAST_TILES);
 // - a diving station on her deck to dive and surface her;
-// - a sealed hull: every tile of her main deck inside a pressure compartment
-//   (steel deck, steel or concrete overhead, watertight bulkheads and doors
-//   shut: hull_pressure.dm), and no hold.
+// - a sealed hull: every tile of her main deck and of every storey under it
+//   inside a pressure compartment (steel deck, plated or concrete overhead,
+//   watertight bulkheads and doors shut: hull_pressure.dm, sub_storeys.dm).
+//   Her decks above and below her main deck are storeys of her own tiles and
+//   go down with her; rooms above her main deck that are not sealed flood.
+//   An old hold on the level under her is refused.
 //
 // Diving moves her decks one level down onto the sea layer, the way a
 // foundering hull goes down (hull_depth.dm), but under control. A dived hull
 // is depth_disabled, so her compartments, breathing, crew movement and wet
 // engines follow the same rules as a sunken one, and dived marks that she is
 // trimmed: she still makes way (at most half ahead, on her motors) and turns.
-// Her deck above the main deck rides awash on the surface.
 //
 // Her air bank tops up her sealed compartments while she is down. It fills
 // on the surface, and under water only from a cabled, powered diving station.
@@ -95,15 +97,8 @@
 // compartment, or null when every tile is inside one.
 /// Returns the first hull tile whose room is not sealed, or null when all are intact.
 /datum/hull_ledger/proc/unsealed_tile()
-	var/datum/craft_body/built/B = craft ? craft.body : null
-	if (!istype(B) || !B.placed())
-		return null
-	for (var/turf/T in B.cells())
-		if (hull_pressure_barrier(T))
-			continue
-		if (!pressure_room_intact(T))
-			return T
-	return null
+	var/list/spot = unsealed_spot()
+	return spot ? spot[1] : null
 
 /// Returns the reason the hull cannot dive now, or null when it can.
 /datum/hull_ledger/proc/dive_refusal()
@@ -139,9 +134,9 @@
 			return "There is no open water under her to dive into."
 		if (sea_zone_of(below) > dive_rating)
 			return "The water here is deeper than her hull is built for. She is rated for [sea_zone_name(dive_rating)] at most."
-	var/turf/open = unsealed_tile()
+	var/list/open = unsealed_spot()
 	if (open)
-		return "Her hull is not sealed at [open.x],[open.y]: every tile of her deck must be inside a plated, roofed compartment with its watertight doors shut."
+		return "Her hull is not sealed at [sub_storey_spot_text(open)]: every tile of her main deck and the decks under it must be inside a plated, roofed compartment with its watertight doors shut. Plate the deck over her main deck with steel."
 	return null
 
 // Dives her. Returns null when she is down, else why not.
@@ -322,8 +317,8 @@
 			rooms += list(isnum(now) ? round(now, 0.1) : 0)
 	R["rooms"] = rooms
 	R["room_max"] = HULL_PRESSURE_CELL_BREATHS
-	var/turf/open = (istype(B) && B.placed() && !dived) ? unsealed_tile() : null
-	R["unsealed"] = open ? "[open.x],[open.y]" : null
+	var/list/open = (istype(B) && B.placed() && !dived) ? unsealed_spot() : null
+	R["unsealed"] = open ? sub_storey_spot_text(open) : null
 	R["refusal"] = dived ? surface_refusal() : dive_refusal()
 	return R
 

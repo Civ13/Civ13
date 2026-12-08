@@ -7,6 +7,7 @@
 	force = WEAPON_FORCE_PAINFUL
 	var/datum/song/song
 	var/playing = FALSE
+	var/tmp/playback_generation = 0
 	var/help = FALSE
 	var/edit = TRUE
 	var/repeat = FALSE

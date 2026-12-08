@@ -20,3 +20,11 @@
 #define FLOOD_BAND_KNEE 2
 #define FLOOD_BAND_WAIST 3
 #define FLOOD_BAND_DEEP 4
+
+// Height of one storey, in terrain height levels (storey_support.dm, storey_water.dm).
+#define STOREY_HEIGHT_LEVELS 3
+
+// Water standing on a storey (code/modules/multiz/storey_water.dm), as a share
+// of the storey's height: wading from WET, filled to the ceiling at FULL.
+#define STOREY_WATER_WET 0.25
+#define STOREY_WATER_FULL 0.98

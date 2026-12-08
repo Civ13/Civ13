@@ -13,14 +13,14 @@
 
 // Whether a person standing here in the open could breathe. Habitat
 // modules (phase 3) answer for the turfs they enclose.
-/// Returns TRUE when the air outside on this turf is breathable.
-/turf/proc/outside_air_breathable()
+/// Returns TRUE when the air outside on this turf is breathable (for breather, when given).
+/turf/proc/outside_air_breathable(mob/breather = null)
 	return TRUE
 
 // The open-air temperature this ground imposes, or null to keep the
 // ordinary weather and climate rules.
-/// Returns the ambient temperature in Celsius outside on this turf, or null for the world default.
-/turf/proc/outside_ambient_c()
+/// Returns the ambient temperature in Celsius outside on this turf (for breather, when given), or null for the world default.
+/turf/proc/outside_ambient_c(mob/breather = null)
 	return null
 
 // TRUE for unsheltered barren ground, where surface hazards reach people.

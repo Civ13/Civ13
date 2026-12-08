@@ -66,7 +66,7 @@ var/building_compiled_maxz = 0
 		return
 	..()
 
-/turf/sky/building/Entered(atom/movable/A)
+/turf/sky/building/Entered(atom/movable/A, atom/old_loc)
 	// Lighting renderers belong to their turf; they are not falling cargo.
 	if (istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright))
 		return
@@ -89,7 +89,7 @@ var/building_compiled_maxz = 0
 	if (below)
 		if (ishuman(A))
 			var/mob/living/human/H = A
-			H.fall_to_lower_level(below)
+			H.fall_to_lower_level(below, FALSE, old_loc)
 			return
 		A.forceMove(below)
 		// A falling item hits whoever it lands on (castle_pour.dm).
@@ -270,6 +270,10 @@ var/global/building_assume_founded = FALSE
 	var/turf/U = get_turf(A)
 	if (!U)
 		return null
+	// A pillar or wall built up on a loft stands on the loft's floor (storey_support.dm).
+	var/on_storey = storey_of(A)
+	if (on_storey > 0)
+		return storey_piece_base(U, on_storey, memo, depth + 1)
 	if (!building_open_turf(U))
 		return list(0, building_ground_strength(A))
 	for (var/obj/covers/C in U)
@@ -413,7 +417,12 @@ var/global/building_assume_founded = FALSE
 	return "One distant pillar cannot hold this. Build a wall or pillar next to this tile, or a second support on another side."
 
 /// Returns an error message when a roof cannot be built on T, or null when it can.
-/proc/building_roof_error(turf/T)
+/proc/building_roof_error(turf/T, mob/user = null)
+	// Over a commissioned hull's deck a roof floors her next storey instead
+	// of the level above (naval/hull_storeys.dm).
+	var/hull_level = hull_storey_roof_level(T, user)
+	if (hull_level)
+		return hull_storey_roof_refusal(T, hull_level)
 	if (!T || building_allocating_z || persistence_save_in_progress)
 		return "The upper building level is not ready. Try again shortly."
 	if (istype(get_area(T), /area/caribbean/no_mans_land))
@@ -506,14 +515,19 @@ var/global/building_assume_founded = FALSE
 
 /// Builds a roof of roof_type on T for user using source. Returns the roof, or null when it cannot be built.
 /proc/building_construct_roof(turf/T, roof_type, mob/user, obj/item/source)
-	var/error = building_roof_error(T)
+	var/error = building_roof_error(T, user)
 	if (error)
 		to_chat(user, SPAN_WARNING(error))
 		return null
+	var/hull_level = hull_storey_roof_level(T, user)
+	if (hull_level)
+		if (source && (!building_item_usable(source, user) || user.z != T.z || get_dist(user, T) > 1))
+			return null
+		return hull_storey_roof_build(T, hull_level, roof_type)
 	if (building_grows_from(T.z))
 		building_allocate_level(world.maxz + 1)
 	// Allocation can yield: recheck both support and occupancy before placing.
-	error = building_roof_error(T)
+	error = building_roof_error(T, user)
 	if (error)
 		to_chat(user, SPAN_WARNING(error))
 		return null
@@ -614,6 +628,8 @@ var/global/building_assume_founded = FALSE
 	if (!T)
 		return 0
 	. = 0
+	// Loft storeys over it on its own level, and on each level above (storey_support.dm).
+	. += storey_recheck_around(T, radius, storey_of(A))
 	var/z = building_upper_z(T.z)
 	var/levels = 0
 	while (z && levels++ < 32)
@@ -623,6 +639,7 @@ var/global/building_assume_founded = FALSE
 		for (var/obj/roof/R in range(radius, U))
 			R.collapse_check()
 			.++
+		. += storey_recheck_around(U, radius, 0)
 		z = building_upper_z(z)
 
 /// TRUE when removing this floor or roof opens a hole through a storey.

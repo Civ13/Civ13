@@ -362,10 +362,11 @@
 /proc/sea_crossing_helm_ok(path)
 	return ispath(path, /obj/structure/hull_tiller)
 
-// A cabin below deck crosses as part of her hull, not as cargo (below_deck.dm).
+// Her storeys (a cabin or hold below deck, decks above, their ladders and
+// walls) cross as part of her hull, not as cargo (below_deck.dm, hull_storeys.dm).
 /// Returns TRUE when path is below-deck planking or a companionway.
 /proc/sea_crossing_below_deck_ok(path)
-	return ispath(path, /obj/structure/loft/below_deck) || ispath(path, /obj/structure/loft_stairs/below_deck)
+	return ispath(path, /obj/structure/loft/below_deck) || ispath(path, /obj/structure/loft_stairs/below_deck) || ispath(path, /obj/structure/loft/upper_deck) || ispath(path, /obj/structure/loft_stairs/deck_ladder) || ispath(path, /obj/structure/loft/wall)
 
 // Ladders that cross with her, rebuilt in pairs between her deck and hold.
 /// Returns TRUE when path is a ladder type that may cross.
@@ -469,9 +470,27 @@
 	var/list/refused = S["refused"]
 	var/list/blocking = S["blocking"]
 	var/list/claimed = S["claimed"]
+	// A structure built on a storey (storey_fittings.dm), or a thing put down
+	// on one, is followed by a list("y", storey) entry, so it is put back
+	// on that storey.
+	var/fitting_storey = 0
+	var/fitting_at = 0
 	for (var/atom/movable/M in T)
+		if (fitting_storey && entries.len > fitting_at)
+			entries += list(list("y", fitting_storey))
+		fitting_storey = 0
 		if (M.loc != T || QDELETED(M) || M == tiller)
 			continue
+		if (istype(M, /obj/structure/loft))
+			// A storey piece notes its storey only when it is not its kind's own
+			// (a wall of her second deck).
+			var/obj/structure/loft/piece = M
+			if (piece.storey != initial(piece.storey))
+				fitting_storey = piece.storey
+				fitting_at = entries.len
+		else if (istype(M, /obj/structure) || istype(M, /obj/item))
+			fitting_storey = storey_of(M)
+			fitting_at = entries.len
 		// A vehicle's parts and boot cargo are in its own record.
 		if (claimed && claimed[M])
 			continue
@@ -545,7 +564,9 @@
 			continue
 		// The planking of a cabin below deck and its companionway (below_deck.dm).
 		if (sea_crossing_below_deck_ok(M.type))
-			entries += list(list("d", "[M.type]", M.dir))
+			// Steel plating on a storey's planking or deckhead (sub_storeys.dm) goes as a fourth field.
+			var/plated = istype(M, /obj/structure/loft) ? sub_storey_plating_flags(M) : 0
+			entries += list(plated ? list("d", "[M.type]", M.dir, plated) : list("d", "[M.type]", M.dir))
 			continue
 		// A ladder between her deck and hold is built again in pairs.
 		if (sea_crossing_ladder_ok(M.type))
@@ -581,11 +602,6 @@
 				blocking |= M
 				continue
 			S["items"] = S["items"] + 1
-			// Put down below deck, it is laid there again ("j", below_deck.dm).
-			var/obj/item/loose_item = M
-			if (loose_item.loft_item && below_deck_at(T))
-				entries += list(list("j", entry[1], entry[2]))
-				continue
 			var/list/item = list("i", entry[1], entry[2])
 			sea_wiring_note(S, M, item)
 			entries += list(item)
@@ -611,6 +627,8 @@
 		S["cargo"] = S["cargo"] + 1
 		sea_wiring_note(S, M, structure)
 		entries += list(structure)
+	if (fitting_storey && entries.len > fitting_at)
+		entries += list(list("y", fitting_storey))
 	return entries
 
 // Points an arrow over each thing that stops a crossing, for a few seconds,
@@ -728,6 +746,16 @@ var/global/list/sea_crossing_marked = list()
 	for (var/key in ledger)
 		if (!istext(key))
 			return FALSE
+		if (key == "storey_water")
+			// Water on her storeys above her deck (sub_storey_water.dm): "storey,x,y" = share.
+			var/list/rooms = ledger[key]
+			if (!islist(rooms) || rooms.len > tile_count * 64)
+				return FALSE
+			for (var/room in rooms)
+				var/share = rooms[room]
+				if (!istext(room) || length(room) > 16 || !isnum(share) || isnan(share) || share < 0 || share > 1)
+					return FALSE
+			continue
 		if (key != "bays")
 			if (!isnum(ledger[key]))
 				return FALSE
@@ -769,7 +797,7 @@ var/global/list/sea_crossing_marked = list()
 		if (!tile[1] && !tile[2])
 			has_pivot = TRUE
 		var/list/entries = tile[3]
-		if (!islist(entries) || entries.len > 40)
+		if (!islist(entries) || entries.len > 64)
 			return null
 		var/floors = 0
 		for (var/list/E in entries)
@@ -812,7 +840,12 @@ var/global/list/sea_crossing_marked = list()
 						return null
 					items++
 				if ("d")
-					if (E.len != 3 || !sea_crossing_below_deck_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
+					if ((E.len != 3 && E.len != 4) || !sea_crossing_below_deck_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
+						return null
+					if (E.len == 4 && !(E[4] in list(1, 2, 3)))
+						return null
+				if ("y")
+					if (E.len != 2 || !storey_hide_level(E[2]))
 						return null
 				if ("g")
 					if (!sea_crossing_cargo_valid(E))
@@ -868,8 +901,25 @@ var/global/list/sea_crossing_marked = list()
 			for (var/atom/movable/A in made)
 				qdel(A)
 			return null
+		var/atom/movable/last_made = null
 		for (var/list/E in tile[3])
+			// The thing just built stood on a storey (storey_fittings.dm).
+			if (E[1] == "y")
+				if (istype(last_made, /obj/structure/loft))
+					var/obj/structure/loft/piece = last_made
+					piece.storey = E[2]
+					piece.hide_level = storey_hide_level(E[2])
+					piece.invisibility = piece.hide_level
+					piece.loft_ghost_show()
+				else if (istype(last_made, /obj/structure))
+					var/obj/structure/S = last_made
+					S.storey_fitting_put(E[2])
+				else if (istype(last_made, /obj/item))
+					var/obj/item/I = last_made
+					I.loft_item_put_up(E[2])
+				continue
 			var/atom/movable/thing = sea_crossing_build_entry(E, T, skip_mobs, electrical = electrical)
+			last_made = thing
 			if (thing)
 				made += thing
 	var/list/hold_made = list()
@@ -1096,10 +1146,8 @@ var/global/list/sea_crossing_marked = list()
 				K.welded = kstate["welded"] ? TRUE : FALSE
 				if (isnum(kstate["health"]) && kstate["health"] > 0)
 					K.health = min(kstate["health"], initial(K.health))
-				if (kstate["storey"] == 1)
-					K.storey_fitting = 1
-					K.storey_blocks = TRUE
-					K.storey_fitting_show()
+				if (isnum(kstate["storey"]) && kstate["storey"] && abs(kstate["storey"]) <= 3)
+					K.storey_fitting_put(kstate["storey"])
 				K.update_icon()
 			return K
 		if ("i")
@@ -1109,11 +1157,13 @@ var/global/list/sea_crossing_marked = list()
 		if ("j")
 			var/obj/item/below = region_travel_make_worn(E[2], E[3], T)
 			if (below)
-				below.loft_item_put_up()
+				below.loft_item_put_up(-1)
 				return below
 		if ("d")
 			var/obj/structure/D = new path(T)
 			D.set_dir(E[3])
+			if (E.len == 4 && istype(D, /obj/structure/loft))
+				sub_storey_plating_restore(D, E[4])
 			return D
 		if ("g")
 			if (skip_mobs && sea_crossing_entry_mob(E))

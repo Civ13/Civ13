@@ -9,9 +9,9 @@
 //
 // - The schooner: ship floors over the water and her two rigged masts.
 // - The freighter: a steel deck with the wheelhouse walls, and her hold below
-//   the waterline (naval/hull_hold.dm) with a diesel engine and its fuel
+//   her deck (naval/below_deck.dm) with a diesel engine and its fuel
 //   barrel where the bunker filling point stood. The bulkhead between the
-//   engine room and the hold is the rock left between them, with its door.
+//   engine room and the hold is the unfloored tile left between them, with its door.
 //
 // A slipway ship still afloat from before, which was a turf-built vessel, is
 // turned into one the same way shortly after the world loads. Everyone and
@@ -118,19 +118,31 @@
 	for (var/turf/T in deck)
 		var/obj/covers/F = walls[T] ? new /obj/covers/metal(T) : new floor_type(T)
 		F.updateturf()
+	// Her hold comes up under her deck as a storey (below_deck.dm), with all
+	// that stood in it.
+	var/turf/first_deck = deck[1]
+	var/deck_z = first_deck.z
+	var/list/hold_deck = list()
 	for (var/turf/T in hold)
-		hull_hold_lay(T)
+		var/turf/D = locate(T.x, T.y, deck_z)
+		if (!(D in deck))
+			continue
+		hold_deck[T] = D
+		below_deck_raise_hold(T, D)
 	for (var/turf/T in mast_at)
 		var/obj/structure/vehicleparts/movement/sail/premade/S = new(T)
 		S.anchored = TRUE
-	if (bunker_at)
+	if (bunker_at && hold_deck[bunker_at])
+		bunker_at = hold_deck[bunker_at]
 		var/obj/structure/engine/internal/diesel/E = new(bunker_at)
+		E.storey_fitting_put(-1)
 		E.enginesize = SLIPWAY_ENGINE_CC
 		E.maxpower = initial(E.maxpower) * SLIPWAY_ENGINE_CC / 1000
 		E.fuelefficiency = initial(E.fuelefficiency) * SLIPWAY_ENGINE_CC / 1000
 		E.weight = 20 * SLIPWAY_ENGINE_CC / 1000
 		E.name = "[SLIPWAY_ENGINE_CC]cc [initial(E.name)]"
 		var/obj/item/weapon/reagent_containers/glass/barrel/tank = new(bunker_at)
+		tank.loft_item_put_up(-1)
 		tank.anchored = TRUE
 		E.fueltank = tank
 		if (fuel > 0)

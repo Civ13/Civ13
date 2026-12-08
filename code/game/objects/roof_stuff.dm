@@ -543,7 +543,8 @@
 
 /// Asks user to confirm building a roof in direction. Returns TRUE when they continue.
 /obj/item/weapon/roofbuilder/proc/building_confirm(mob/user, direction)
-	var/no_floor = building_floor_above_error(get_step(user, direction))
+	var/turf/target = get_step(user, direction)
+	var/no_floor = hull_storey_roof_level(target, user) ? null : building_floor_above_error(target)
 	var/floor_note = no_floor ? no_floor : "A walkable floor for the next storey is added above it."
 	return WWinput(user, "Build a roof [dir2text(direction)] of you? [floor_note]", "Roof Construction", "Continue", list("Continue", "Stop")) == "Continue"
 
@@ -560,7 +561,7 @@
 	if (damaged && damaged.health < initial(damaged.health))
 		damaged.repair_with(src, user)
 		return
-	var/error = building_roof_error(target)
+	var/error = building_roof_error(target, user)
 	if (error)
 		to_chat(user, SPAN_WARNING(error))
 		return
@@ -581,8 +582,8 @@
 	if (!R)
 		done = FALSE
 		return
-	if (R.building_floor())
-		visible_message(SPAN_NOTICE("[user] finishes building the roof and upper floor."))
+	if (R.building_floor() || loft_at(target, 1))
+		visible_message(SPAN_NOTICE("[user] finishes building the roof and the deck on it."))
 	else
 		visible_message(SPAN_NOTICE("[user] finishes building the roof."))
 		to_chat(user, SPAN_NOTICE(building_floor_above_error(target) || "There was no room for another level just now, so this roof has no floor above it."))

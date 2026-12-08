@@ -2,10 +2,10 @@
 // Digging out a hold in a refit at a berth (docs/berths.md)
 // ------------------------------------------------------------
 // A hull refitted to a draught (berth_refit.dm) that has a hold on its draught
-// gets that hold dug out under her, as the slipway digs one under a new ship
-// (slipway_draught.dm). Nobody can reach the rock under her deck, so the work
-// is done from the tiller: "Dig out the hold" lays one hold floor at a time
-// under a tile of her hull, then fits the draught's ladders down to it, paid
+// gets that hold fitted under her deck, as the slipway fits one in a new ship
+// (slipway_draught.dm). The work is done from the tiller: "Dig out the hold"
+// lays one hold floor at a time under a tile of her deck (naval/below_deck.dm),
+// then fits the draught's ladders down to it, paid
 // from the stack in hand at the slipway's prices (ship_draught_decks and the
 // ladder piece). Her hold is only ever added to: hold floors the draught does
 // not have stay where they are.
@@ -32,14 +32,11 @@
 	var/list/ladders = list()
 	for (var/key in hold)
 		var/turf/T = at[key]
-		var/turf/L = draught_level_turf(T, -1)
-		if (!L)
-			return "There is no level below her to dig a hold in."
-		if (!hull_hold_cover(L))
-			floors += list(list("floor", T, L))
+		if (!below_deck_at(T))
+			floors += list(list("floor", T, T))
 		var/list/C = hold[key]
-		if (C && C[1] == "X" && !(locate(/obj/structure/multiz/ladder) in L))
-			ladders += list(list("ladder", T, L))
+		if (C && C[1] == "X" && !below_deck_companionway_at(T))
+			ladders += list(list("ladder", T, T))
 	return floors + ladders
 
 // What one piece of hold work costs: material key -> amount.
@@ -58,33 +55,25 @@
 	if (!istype(B))
 		return "She is not commissioned."
 	var/turf/T = W[2]
-	var/turf/L = W[3]
 	if (!(T in B.cells()))
-		return "Her deck must be laid at [T.x],[T.y] before her hold is dug under it."
+		return "Her deck must be laid at [T.x],[T.y] before her hold is fitted under it."
 	if (W[1] == "ladder")
-		if (!hull_hold_cover(L))
-			return "Dig out her hold at [T.x],[T.y] before the ladder down to it is fitted."
-		if (locate(/obj/structure/multiz) in T)
+		if (!below_deck_at(T))
+			return "Floor her hold at [T.x],[T.y] before the ladder down to it is fitted."
+		if ((locate(/obj/structure/multiz) in T) || (locate(/obj/structure/loft_stairs) in T))
 			return "Something already climbs from her deck at [T.x],[T.y]."
 		return null
-	if (!hull_hold_ground(L) || (locate(/obj/covers) in L))
-		return "Her hold cannot be dug in [L.name] under her at [T.x],[T.y]: it wants rock or deep water."
-	if (B.offsets.len + B.upper_tile_count() + B.top_tile_count() + B.lower_tile_count() + 1 > BUILT_HULL_MAX_DECK_TILES)
-		return "Her decks and hold would be more than [BUILT_HULL_MAX_DECK_TILES] tiles in all: she could not sail."
+	if (!tile_floor_cover(T))
+		return "There is no deck plank at [T.x],[T.y] to fit her hold under."
 	return null
 
 // Does the work: floors first, then ladders.
 /// Places the hold floor or ladder described by W. Returns the object placed.
 /obj/structure/hull_tiller/proc/refit_hold_place(list/W)
 	var/turf/T = W[2]
-	var/turf/L = W[3]
 	if (W[1] == "floor")
-		return hull_hold_lay(L)
-	var/obj/structure/multiz/ladder/up/placed/up = new(L)
-	var/obj/structure/multiz/ladder/placed/down = new(T)
-	up.find_target()
-	down.find_target()
-	return up
+		return below_deck_hold_lay(T)
+	return below_deck_hatch_fit(T)
 
 // "1 steel", "4 wood".
 /// Returns a cost list as readable text.
