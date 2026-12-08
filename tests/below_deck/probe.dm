@@ -141,7 +141,7 @@ var/below_deck_probe_checks = 0
 	below_deck_probe_dress(ann)
 	below_deck_probe_dress(bob)
 	below_deck_probe_assert(ann.loft_climb(S) && ann.loft_floor == foot && ann.loc == foot.loc, "down_the_companionway")
-	below_deck_probe_assert(findtext(storey_build_refusal(ann, /obj/structure/railing), "below deck") && isnull(storey_build_refusal(bob, /obj/structure/railing)), "no_building_from_below_deck")
+	below_deck_probe_assert(findtext(storey_build_refusal(ann, /obj/covers/wood), "below deck") && isnull(storey_build_refusal(bob, /obj/covers/wood)), "no_building_from_below_deck")
 	below_deck_probe_assert(isnull(storey_build_refusal(ann, /obj/structure/bed)) && isnull(storey_build_refusal(ann, /obj/structure/table/wood)) && isnull(storey_build_refusal(ann, /obj/structure/closet/crate)) && storey_build_refusal(ann, /obj/structure/closet/deck_locker), "furniture_may_be_built_below_deck")
 	below_deck_probe_assert(S.view && S.view.loc == S.loc && S.view.dir == S.dir && S.view.invisibility == loft_see_invisible(), "the_hatch_seen_from_below")
 	below_deck_probe_assert(!ann.loft_tread && ann.loft_label && findtext(ann.loft_label.maptext, "Below deck"), "no_figure_on_deck_and_a_below_deck_label")
