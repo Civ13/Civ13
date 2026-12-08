@@ -89,6 +89,9 @@ var/list/edge_probe_log = list()
 	second.forceMove(locate(11, 11, 1))
 	var/past_damage = first.probe_impact_brute + second.probe_impact_brute
 	var/mob/living/human/edge_climbing_native/faller = edge_probe_human(top)
+	// Full hands: no catching the edge on the way off (gap_jump.dm).
+	faller.r_hand = new /obj/item/stack/rods(faller)
+	faller.l_hand = new /obj/item/stack/rods(faller)
 	faller.forceMove(locate(12, 10, 2))
 	edge_probe_check(faller.loc == landing && !faller.probe_controlled && faller.probe_impact_count == 1 && faller.stunned == 6, "plain_drop_stays_accidental")
 	edge_probe_check(first.probe_impact_brute + second.probe_impact_brute == past_damage, "moved_victim_not_hit")

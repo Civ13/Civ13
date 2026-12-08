@@ -195,6 +195,10 @@
 	set name = "Climb Up"
 	set category = "IC"
 	set desc = "Face a wall or the rim of a dug hole and climb to the floor above. Keep a hand free. On stairs, climbs the stairs."
+	// Hanging from an edge: pull up onto it (gap_jump.dm).
+	if (edge_hang_from)
+		edge_hang_climb()
+		return
 	var/obj/covers/stairs = stairs_in(get_turf(src))
 	if (stairs)
 		climb_stairs(stairs)
