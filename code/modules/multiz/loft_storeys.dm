@@ -764,18 +764,30 @@ var/global/list/loft_treads = null
 
 /mob/living/human/verb/toggle_aim_into_floor()
 	set name = "Aim Into Floor"
-	set desc = "Fire blind up into the ceiling or down into the floor when you aim at a bare spot. Use again to change: up, down, level."
+	set desc = "Fire blind up into the ceiling or down into the floor when you aim at a bare spot. Use again to change: up, down, level. Shift+Up and Shift+Down do it with a gun in hand."
 	set category = "IC"
-	switch (aim_into_floor)
-		if (0)
-			aim_into_floor = 1
-			to_chat(src, SPAN_NOTICE("You will fire up into the ceiling when you aim at a bare spot. People you can see are still shot where they are."))
+	set_aim_into_floor(aim_into_floor == 0 ? 1 : (aim_into_floor == 1 ? -1 : 0))
+
+// Shift+Up and Shift+Down (skin.dmf): with a gun in hand, aim up into the
+// ceiling or down into the floor; the same key again levels the aim.
+/mob/living/human/verb/aim_floor_key(way as num)
+	set name = "aim-floor-key"
+	set hidden = TRUE
+	if (!istype(get_active_hand(), /obj/item/weapon/gun))
+		return
+	way = way > 0 ? 1 : -1
+	set_aim_into_floor(aim_into_floor == way ? 0 : way)
+
+/// Sets where this human fires blind: 1 up, -1 down, 0 level, and says so.
+/mob/living/human/proc/set_aim_into_floor(way)
+	aim_into_floor = way
+	switch (way)
 		if (1)
-			aim_into_floor = -1
-			to_chat(src, SPAN_NOTICE("You will fire down into the floor when you aim at a bare spot. People you can see are still shot where they are."))
+			to_chat(src, SPAN_NOTICE("You aim up: aiming at a bare spot fires into the ceiling. People you can see are still shot where they are."))
+		if (-1)
+			to_chat(src, SPAN_NOTICE("You aim down: aiming at a bare spot fires into the floor. People you can see are still shot where they are."))
 		else
-			aim_into_floor = 0
-			to_chat(src, SPAN_NOTICE("You aim at your own storey again."))
+			to_chat(src, SPAN_NOTICE("You aim level again."))
 
 /// Returns the storey next to from in direction way (1 up, -1 down) that exists at T, or from when there is none.
 /proc/loft_storey_beside(turf/T, from, way)

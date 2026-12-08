@@ -502,6 +502,20 @@ var/loft_storeys_probe_hit_damage = 0
 	loft_storeys_probe_assert(blind.loft_shot_plan(lee, both, both) && blind.loft_aim_storey == -1, "blind_down_into_the_crawlspace")
 	loft_storeys_probe_assert(!blind.loft_shot_plan(lee, locate(26, 3, 1), locate(26, 3, 1)) && blind.loft_aim_storey == 0, "blind_at_nothing_stays_level")
 	qdel(blind)
+	// Shift+Up and Shift+Down with a gun in hand.
+	lee.aim_into_floor = 0
+	lee.aim_floor_key(1)
+	loft_storeys_probe_assert(lee.aim_into_floor == 0, "aim_keys_need_a_gun")
+	var/obj/item/weapon/gun/projectile/pistol/aim_gun = new(lee.loc)
+	lee.put_in_active_hand(aim_gun)
+	loft_storeys_probe_assert(lee.get_active_hand() == aim_gun, "gun_in_hand")
+	if (lee.get_active_hand() == aim_gun)
+		lee.aim_floor_key(1)
+		loft_storeys_probe_assert(lee.aim_into_floor == 1, "shift_up_aims_up")
+		lee.aim_floor_key(-1)
+		loft_storeys_probe_assert(lee.aim_into_floor == -1, "shift_down_aims_down")
+		lee.aim_floor_key(-1)
+		loft_storeys_probe_assert(lee.aim_into_floor == 0, "same_key_levels_the_aim")
 
 /world/New()
 	OpenPort("none")
