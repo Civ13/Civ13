@@ -201,7 +201,7 @@ var/below_deck_probe_checks = 0
 	below_pail.loft_item_put_up()
 	chest.open()
 	chest.close()
-	below_deck_probe_assert(below_pail.loc == chest && deck_pail.loc == chest.loc && !chest.density, "a_chest_below_takes_in_only_what_lies_below")
+	below_deck_probe_assert(below_pail.loc == chest && deck_pail.loc == chest.loc && !chest.density, "a_chest_below_takes_in_only_what_lies_below ([below_pail.loc] [deck_pail.loc] [chest.density] [chest.opened] [chest.store_items] [chest.keep_items])")
 	chest.open()
 	below_deck_probe_assert(below_pail.loc == chest.loc && below_pail.loft_item && storey_of(below_pail) == 1, "and_lets_it_out_below")
 	chest.close()
