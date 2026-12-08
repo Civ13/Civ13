@@ -89,7 +89,7 @@
 	if (level == 1)
 		if (locate(/obj/roof) in T)
 			return "That area is already roofed!"
-		if (!tile_floor_cover(T))
+		if (!below_deck_plank(T))
 			return "Lay her deck here before building over it."
 		return building_design_error(T)
 	if (!loft_at(T, level - 1))

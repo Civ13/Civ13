@@ -263,6 +263,9 @@
 	var/packed_bytes = 0
 	for (var/turf/T in deck)
 		var/list/entries = list()
+		// Her storeys (below_deck.dm, hull_storeys.dm) go first, roofs before
+		// the decks laid on them, so what stood on a storey is put back on it.
+		var/list/storeys = list()
 		var/obj/covers/airship_deck/floor = null
 		for (var/atom/movable/M in T)
 			if (M.loc != T || QDELETED(M) || M == src || !M.craft_cargo() || region_travel_ignorable(M))
@@ -296,6 +299,18 @@
 					connected_tanks[engine.fueltank] = TRUE
 				if (engine.on)
 					running += list(list(T.x - x, T.y - y))
+			if (sea_crossing_roof_ok(M.type))
+				var/obj/roof/RF = M
+				storeys.Insert(1, list(list("u", "[RF.type]", clamp(round(RF.health), 1, 100000))))
+				objects += RF
+				continue
+			if (sea_crossing_below_deck_ok(M.type))
+				storeys += list(list("d", "[M.type]", M.dir))
+				var/obj/structure/loft/piece = M
+				if (istype(piece) && piece.storey != initial(piece.storey))
+					storeys += list(list("y", piece.storey))
+				objects += M
+				continue
 			var/mob/hidden = airship_voyage_hidden_mob(M)
 			if (hidden)
 				return "[hidden.name] is inside [M.name]. Let them out before leaving."
@@ -314,10 +329,17 @@
 			if (sea_wiring_kind(M.type))
 				electrical_parts[E] = M
 			entries += list(E)
+			// Built or put down on one of her storeys (storey_fittings.dm).
+			var/on_storey = storey_of(M)
+			if (on_storey)
+				entries += list(list("y", on_storey))
 			if (entries.len > AIRSHIP_VOYAGE_TILE_ENTRIES)
 				return "Too much cargo is stacked on one part of the deck."
 		if (!floor)
 			return "Part of the deck is missing. Refit it before setting out."
+		entries = storeys + entries
+		if (entries.len > AIRSHIP_VOYAGE_TILE_ENTRIES)
+			return "Too much cargo is stacked on one part of the deck."
 		tiles += list(list(T.x - x, T.y - y, "[floor.type]", floor.dir, floor.health, entries))
 	if (found.len != crew.len)
 		return "The crew changed. Set out again when everyone is ready."
@@ -389,10 +411,13 @@
 		var/obj/O = M
 		if (O.powersource || (istype(O, /obj/item/connector) && O.anchored))
 			return null
-	if (isitem(M) || sea_crossing_closet_ok(M.type))
+	// Roof supports holding up her decks above, and what is built on her
+	// storeys (storey_fittings.dm), go whole like cargo.
+	var/fitting = airship_voyage_fitting_ok(M)
+	if (isitem(M) || sea_crossing_closet_ok(M.type) || fitting)
 		// Use the full saved record rather than the equipment shorthand. A
 		// barrel's liquid, a chest's lock and contents and tool wear must ride.
-		var/list/R = region_travel_generic_capture(M, root = istype(M, /obj/structure/closet))
+		var/list/R = region_travel_generic_capture(M, root = istype(M, /obj/structure/closet) || fitting)
 		if (R)
 			return list("cargo", "item:[json_encode(R)]")
 	return null
@@ -420,6 +445,9 @@
 
 /// Returns TRUE when E is a valid packed voyage entry such as a gas cell, engine or cargo.
 /proc/airship_voyage_entry_ok(list/E, wired = FALSE)
+	// The storey the thing before it stood on: list("y", storey).
+	if (islist(E) && E.len == 2 && E[1] == "y")
+		return isnum(E[2]) && E[2] != 0 && E[2] == round(E[2]) && storey_hide_level(E[2])
 	if (!islist(E) || E.len < 2 || !istext(E[2]))
 		return FALSE
 	switch (E[1])
@@ -438,12 +466,16 @@
 				return FALSE
 			var/list/R = region_travel_generic_record(E[2])
 			return R && text2path(R["t"]) == /obj/item/connector/riser
+		if ("d")
+			return E.len == 3 && sea_crossing_below_deck_ok(text2path(E[2])) && (E[3] in alldirs + list(0))
+		if ("u")
+			return E.len == 3 && sea_crossing_roof_ok(text2path(E[2])) && airship_voyage_integer(E[3], 1, 100000)
 		if ("cargo")
 			if (E.len != 2)
 				return FALSE
 			var/list/R = region_travel_generic_record(E[2], TRUE)
 			var/path = R ? text2path(R["t"]) : null
-			return ispath(path, /obj/item) || sea_crossing_closet_ok(path)
+			return ispath(path, /obj/item) || sea_crossing_closet_ok(path) || ispath(path, /obj/structure/roof_support) || (ispath(path, /obj/structure) && region_travel_generic_cargo_type_ok(path))
 	return FALSE
 
 /// Returns TRUE when R is a valid saved airship voyage record.
@@ -622,6 +654,28 @@
 							return T
 	return null
 
+/// Returns TRUE when structure M rides an airship voyage whole: a roof support, or a structure built on one of her storeys.
+/proc/airship_voyage_fitting_ok(atom/movable/M)
+	if (!istype(M, /obj/structure) || !region_travel_generic_cargo_type_ok(M.type))
+		return FALSE
+	var/obj/structure/S = M
+	return istype(S, /obj/structure/roof_support) || S.storey_fitting
+
+/// Puts M, just rebuilt on arrival, back on storey of her tile.
+/proc/airship_voyage_put_on_storey(atom/movable/M, storey)
+	if (istype(M, /obj/structure/loft))
+		var/obj/structure/loft/piece = M
+		piece.storey = storey
+		piece.hide_level = storey_hide_level(storey)
+		piece.invisibility = piece.hide_level
+		piece.loft_ghost_show()
+	else if (istype(M, /obj/structure))
+		var/obj/structure/S = M
+		S.storey_fitting_put(storey)
+	else if (istype(M, /obj/item))
+		var/obj/item/I = M
+		I.loft_item_put_up(storey)
+
 /// Builds one packed voyage entry E on turf T and returns the result.
 /proc/airship_voyage_make_entry(list/E, turf/T)
 	if (E[1] == "e")
@@ -629,6 +683,14 @@
 	if (E[1] == "cargo")
 		return region_travel_make_generic(E[2], T, TRUE)
 	var/path = text2path(E[2])
+	if (E[1] == "u")
+		var/obj/roof/RF = new path(T)
+		RF.health = min(initial(RF.health), E[3])
+		return RF
+	if (E[1] == "d")
+		var/obj/structure/D = new path(T)
+		D.set_dir(E[3])
+		return D
 	var/obj/structure/airship_gas_cell/G = new path(T)
 	G.dir = E[3]
 	G.health = E[4]
@@ -665,8 +727,14 @@
 		deck += T
 		var/list/entries = tile[6]
 		tanks += list(list(tile[1], tile[2], entries))
+		var/atom/movable/last_made = null
 		for (var/list/E in entries)
+			// The thing just built stood on a storey of hers (storey_fittings.dm).
+			if (E[1] == "y")
+				airship_voyage_put_on_storey(last_made, E[2])
+				continue
 			var/atom/movable/M = electrical?[E] ? sea_crossing_build_entry(E, T, electrical = electrical) : airship_voyage_make_entry(E, T)
+			last_made = M
 			if (!M)
 				for (var/atom/movable/A in made)
 					airship_voyage_delete_cargo(A)
