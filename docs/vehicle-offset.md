@@ -94,6 +94,14 @@ the heading helpers of the orbit pods (`orbit_heading_normal`,
   `steer_face()` turns the vehicle and driver to it for the step and
   `steer_unface()` turns them back. A diagonal costs two tile steps of
   stamina or fuel for about 1.4 tiles of travel.
+- Corner sliding (`steer_slide()`, on by default; debug verb "Vehicle Corner
+  Sliding" turns it off for everyone): stopped along one axis, it keeps the
+  part of its motion along the wall and slides; heading straight at a gap it
+  is within 12 px of, it eases sideways into it. A sideways crossing only
+  grazes (`steer_graze()`): open or not, never a crash. Drawn part way across
+  the next column or row, it may not start into a tile whose corner there is
+  solid (`steer_corner_open()`), so it never cuts a wall's end. Rafts slide
+  only onto water, bicycles only onto dry floor (`steer_way_open()`).
 - Ctrl and a direction (`northface` and its siblings: Ctrl+arrows, and
   Ctrl+WASD in hotkey mode) swings it round to that side and squares it with
   the grid; stopped, it also settles on the middle of its tile.
