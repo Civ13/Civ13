@@ -83,9 +83,9 @@ var/gilding_anchor_runtime_error = FALSE
 		dish.process()
 	gilding_anchor_check(dish.workpiece() == spoon && dish.progress == 3 && !(dish in processing_objects) && dish.icon_state == "dish_silver_wait", "an unfastened dish pauses and keeps its spoon and progress")
 	dish.attackby(wrench, H)
-	gilding_anchor_check(dish.anchored && (dish in processing_objects) && dish.icon_state == "dish_silver_on", "refastening restarts the scheduler and the bubbling sprite")
-	for (var/i in 1 to 10)
+	gilding_anchor_check(dish.anchored && dish.progress == 3 && (dish in processing_objects) && dish.icon_state == "dish_silver_on", "refastening keeps the three completed steps and restores the bubbling sprite")
+	for (var/i in 1 to 7)
 		if (!(dish in processing_objects))
 			break
 		dish.process()
-	gilding_anchor_check(spoon.loc == site && spoon.plating == "silver" && dish.juice() == 7 && cell.stored_energy == 150, "the same spoon finishes after refastening and uses one batch of supplies")
+	gilding_anchor_check(spoon.loc == site && spoon.plating == "silver" && dish.juice() == 7 && cell.stored_energy == 150, "the same spoon finishes after seven more steps and uses one batch of supplies")
