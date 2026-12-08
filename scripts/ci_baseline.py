@@ -784,6 +784,13 @@ SUITES = {
             'code/modules/multiz/structures.dm',
             'code/modules/1713/tools.dm',
             'code/modules/1713/underground_excavation.dm')},
+    # Storeys seen from outside: roof shadows and looking in from a hill.
+    'storey_exterior': {'files': ('tests/storey_exterior/test_sources.py',),
+        'paths': ('tests/storey_exterior/', 'code/modules/multiz/storey_exterior.dm'), 'shared_paths': (
+            'code/modules/multiz/loft_storeys.dm',
+            'code/game/objects/roof_stuff.dm',
+            'code/game/mob/living/life.dm',
+            'code/game/mob/living/carbon/human/human_helpers.dm')},
     # Gap jumps: Jump Across, catching an edge you come up short of or walk off, hanging.
     'gap_jump': {'files': ('tests/gap_jump/test_sources.py',),
         'paths': ('tests/gap_jump/', 'code/modules/multiz/gap_jump.dm'), 'shared_paths': (
