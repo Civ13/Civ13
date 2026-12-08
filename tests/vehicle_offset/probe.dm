@@ -547,6 +547,58 @@ var/list/vehicle_offset_probe_receipt = list()
 	vehicle_offset_probe_assert(!steerer.steer_on(), "steer_only_for_players")
 	qdel(steerer)
 	qdel(steer_rider)
+	// Prototype corner sliding: along a wall at an angle, and easing into a gap.
+	vehicle_offset_probe_assert(vehicle_steer_slide, "corner_sliding_on_by_default")
+	var/obj/structure/vehicle/motorcycle/m125/full/slider = new(locate(14, 26, 1))
+	var/mob/living/human/vehicle_offset_probe_rider/slide_rider = new(locate(14, 26, 1))
+	vehicle_offset_probe_seat(slider, slide_rider)
+	slider.engine.on = TRUE
+	slider.engine.fueltank = slider.fueltank
+	slider.steer_any_driver = TRUE
+	// Heading 60 faces east: the wall to the north is grazed, not hit head on.
+	slider.dir = EAST
+	slider.steer_heading = 60
+	slide_rider.movement_northsouth = null
+	slide_rider.movement_eastwest = null
+	for (var/wx = 12 to 22)
+		new /obj/structure/vehicle_offset_probe_wall(locate(wx, 28, 1))
+	slider.axis.currentspeed = 1
+	slider.vehicle_m_delay = 3
+	slider.moving = TRUE
+	for (var/i = 1 to 40)
+		slider.vehicle_offset_tick()
+	vehicle_offset_probe_assert(slider.y == 27 && slider.x > 15 && slider.moving && slider.axis.currentspeed == 1, "slide_along_a_wall ([slider.x],[slider.y],[slider.step_x],[slider.step_y],[slider.moving])")
+	// On past the wall's end it carries on north-east, never drawn over the wall's last corner.
+	var/cut_corner = FALSE
+	for (var/i = 1 to 160)
+		slider.vehicle_offset_tick()
+		var/list/box = vehicle_offset_probe_px(slider)
+		if (box[2] + 31 >= 27 * 32 + 32 && box[1] <= 22 * 32 + 31 && box[1] + 31 >= 12 * 32)
+			cut_corner = TRUE
+	vehicle_offset_probe_assert(!cut_corner && slider.y >= 29 && slider.x > 22, "slide_rounds_the_wall_end_without_cutting_it ([slider.x],[slider.y],[slider.step_x],[slider.step_y],[cut_corner])")
+	qdel(slider)
+	qdel(slide_rider)
+	var/obj/structure/vehicle/motorcycle/m125/full/gapper = new(locate(30, 24, 1))
+	var/mob/living/human/vehicle_offset_probe_rider/gap_rider = new(locate(30, 24, 1))
+	vehicle_offset_probe_seat(gapper, gap_rider)
+	gapper.engine.on = TRUE
+	gapper.engine.fueltank = gapper.fueltank
+	gapper.steer_any_driver = TRUE
+	gapper.dir = NORTH
+	gapper.steer_heading = 0
+	gap_rider.movement_northsouth = null
+	gap_rider.movement_eastwest = null
+	gapper.vehicle_offset_mover().ox = 8
+	gapper.vehicle_offset_seat()
+	new /obj/structure/vehicle_offset_probe_wall(locate(31, 26, 1))
+	gapper.axis.currentspeed = 1
+	gapper.vehicle_m_delay = 3
+	gapper.moving = TRUE
+	for (var/i = 1 to 40)
+		gapper.vehicle_offset_tick()
+	vehicle_offset_probe_assert(gapper.x == 30 && gapper.y > 26 && !gapper.step_x, "slide_eases_into_a_gap ([gapper.x],[gapper.y],[gapper.step_x],[gapper.step_y])")
+	qdel(gapper)
+	qdel(gap_rider)
 
 	// A carriage with a horse in harness rolls by pixels the way it faces.
 	var/obj/structure/vehicle/carriage/coach = new(locate(33, 3, 1))
@@ -1095,6 +1147,166 @@ var/list/vehicle_offset_probe_receipt = list()
 	blimp.float_to(locate(blimp.x, blimp.y, 1))
 	vehicle_offset_probe_assert(blimp.z == 1 && !blimp.step_x && !aeronaut.step_x && aeronaut.loc == blimp.loc, "airship_sinks_square")
 	blimp.set_aloft(FALSE)
+
+	// Free steering for frame vehicles (vehicle_free_steer_frame.dm): held
+	// turn keys swing a car to any heading; it rolls along it, drawn turned by
+	// a third of the rest; past 45 degrees the body makes its quarter turn.
+	vehicle_offset_probe_watched = TRUE
+	var/obj/structure/vehicleparts/axis/FS = vehicle_offset_probe_car(28, 29)
+	var/mob/living/human/vehicle_offset_probe_rider/fs_driver = new(locate(29, 29, 1))
+	FS.engine.on = TRUE
+	FS.driver = fs_driver
+	FS.steer_any_driver = TRUE
+	vehicle_offset_probe_assert(FS.steer_on() && FS.steer_angle() == 0 && FS.dir == NORTH, "frame_steer_starts_on_its_facing")
+	vehicle_offset_probe_assert(FS.engine.dir == NORTH && FS.engine.pixel_x == 16, "frame_engine_faces_the_car_once_built ([FS.engine.dir],[FS.engine.pixel_x])")
+	var/list/fs_frames = list()
+	for (var/obj/structure/vehicleparts/frame/F in FS.components)
+		fs_frames += F
+	var/obj/structure/vehicleparts/frame/fs_front = fs_frames[1]
+	for (var/obj/structure/vehicleparts/frame/F in fs_frames)
+		if (F.y > fs_front.y)
+			fs_front = F
+	// Standing still, a wheeled car does not turn.
+	fs_driver.movement_eastwest = EAST
+	FS.steer_last = world.time - world.tick_lag
+	vehicle_offset_probe_assert(!FS.steer_update() && FS.steer_angle() == 0, "frame_steer_wheels_turn_only_rolling")
+	FS.currentspeed = 1
+	FS.vehicle_m_delay = 3
+	FS.moving = TRUE
+	var/list/fs_from = vehicle_offset_probe_px(fs_front)
+	var/fs_ticks = 0
+	while (FS.steer_angle() < 30 && fs_ticks < 80)
+		fs_ticks++
+		FS.steer_last = world.time - world.tick_lag
+		FS.vehicle_offset_tick()
+	var/fs_heading = FS.steer_angle()
+	vehicle_offset_probe_assert(fs_heading >= 30 && fs_heading <= 45 && FS.dir == NORTH, "frame_steer_turns_while_right_is_held ([fs_heading] in [fs_ticks] ticks, [FS.dir])")
+	vehicle_offset_probe_assert(FS.steer_tilt == round(fs_heading / 3, 1) && FS.steer_drawn && fs_front.transform.b != 0, "frame_steer_draws_the_body_turned ([FS.steer_tilt])")
+	var/obj/structure/engine/fs_engine = FS.engine
+	var/mob/living/fs_rider_body = fs_driver
+	// The engine is drawn half a tile over: that offset turns with the body, so it stays on its floor.
+	var/fs_ex = fs_engine.x * 32 + fs_engine.step_x + fs_engine.pixel_x + fs_engine.pixel_w
+	var/fs_ey = fs_engine.y * 32 + fs_engine.step_y + fs_engine.pixel_y + fs_engine.pixel_z
+	var/obj/structure/vehicleparts/frame/fs_floor = locate(/obj/structure/vehicleparts/frame) in get_step(fs_engine.loc, EAST)
+	var/fs_fx = fs_floor.x * 32 + fs_floor.step_x + fs_floor.pixel_w
+	var/fs_fy = fs_floor.y * 32 + fs_floor.step_y + fs_floor.pixel_z
+	var/obj/structure/vehicleparts/frame/fs_floor2 = locate(/obj/structure/vehicleparts/frame) in fs_engine.loc
+	var/fs_mx = (fs_fx + fs_floor2.x * 32 + fs_floor2.step_x + fs_floor2.pixel_w) / 2
+	var/fs_my = (fs_fy + fs_floor2.y * 32 + fs_floor2.step_y + fs_floor2.pixel_z) / 2
+	vehicle_offset_probe_assert(abs(fs_ex - fs_mx) <= 1.5 && abs(fs_ey - fs_my) <= 1.5, "frame_steer_engine_stays_between_its_floor_tiles ([fs_ex - fs_mx],[fs_ey - fs_my])")
+	vehicle_offset_probe_assert(fs_engine && fs_engine.transform.b != 0 && !fs_rider_body.transform.b, "frame_steer_engine_turns_with_the_floor ([fs_engine ? fs_engine.transform.b : "none"],[fs_rider_body.transform.b])")
+	fs_driver.movement_eastwest = null
+	for (var/i = 1 to 30)
+		FS.steer_last = world.time - world.tick_lag
+		FS.vehicle_offset_tick()
+	var/list/fs_to = vehicle_offset_probe_px(fs_front)
+	vehicle_offset_probe_assert(FS.steer_angle() == fs_heading && fs_to[1] > fs_from[1] + 8 && fs_to[2] > fs_from[2] + 16, "frame_steer_rolls_along_the_heading ([fs_to[1] - fs_from[1]],[fs_to[2] - fs_from[2]])")
+	var/fs_together = TRUE
+	for (var/obj/structure/vehicleparts/frame/F in fs_frames)
+		if (F.step_x != fs_front.step_x || F.step_y != fs_front.step_y)
+			fs_together = FALSE
+	vehicle_offset_probe_assert(fs_together, "frame_steer_frames_roll_together")
+	// Each tile step faces the parts the step's way (do_move); they face back after.
+	var/fs_faced = ""
+	for (var/obj/fs_part in FS.components)
+		if (fs_part.dir != FS.dir)
+			fs_faced += "[fs_part.type]:[fs_part.dir] "
+	vehicle_offset_probe_assert(fs_to[1] - fs_from[1] >= 16 && !length(fs_faced), "frame_steer_parts_keep_facing_after_side_steps ([fs_to[1] - fs_from[1]] [fs_faced])")
+	// On past 45 degrees: the body makes its quarter turn.
+	fs_driver.movement_eastwest = EAST
+	fs_ticks = 0
+	while (FS.dir == NORTH && fs_ticks < 80)
+		fs_ticks++
+		FS.steer_last = world.time - world.tick_lag
+		FS.vehicle_offset_tick()
+	vehicle_offset_probe_assert(FS.dir == EAST && FS.steer_angle() > 45 && FS.steer_angle() < 70, "frame_steer_quarter_turn_past_45 ([FS.dir],[FS.steer_angle()],[fs_ticks])")
+	fs_driver.movement_eastwest = null
+	// Ctrl and a direction: back round to east and into line with its tiles.
+	vehicle_offset_probe_assert(FS.free_steer_align(fs_driver, EAST), "frame_steer_align_taken")
+	for (var/i = 1 to 120)
+		FS.steer_last = world.time - world.tick_lag
+		FS.vehicle_offset_tick()
+		if (!isnum(FS.steer_heading))
+			break
+	var/fs_square = TRUE
+	for (var/obj/structure/vehicleparts/frame/F in fs_frames)
+		if (F.pixel_w || F.pixel_z || F.transform.b)
+			fs_square = FALSE
+	vehicle_offset_probe_assert(!isnum(FS.steer_heading) && FS.dir == EAST && !FS.steer_tilt && fs_square && !FS.offset_mover.oy, "frame_steer_align_squares_into_line ([FS.steer_heading],[FS.dir],[FS.steer_tilt],[FS.offset_mover.oy])")
+	// Agents and drivers without a client keep quarter turns.
+	fs_driver.movement_eastwest = EAST
+	FS.steer_last = world.time - world.tick_lag
+	FS.vehicle_offset_tick()
+	FS.steer_any_driver = FALSE
+	vehicle_offset_probe_assert(!FS.steer_on(), "frame_steer_only_for_players")
+	FS.vehicle_offset_tick()
+	vehicle_offset_probe_assert(!isnum(FS.steer_heading) && !FS.steer_drawn, "frame_steer_squares_when_off")
+	vehicle_offset_probe_assert(!FS.engine.transform.b && FS.engine.transform.a == 1, "frame_steer_engine_squares_with_the_floor")
+	fs_driver.movement_eastwest = null
+	FS.moving = FALSE
+	FS.currentspeed = 0
+	for (var/i = 1 to 60)
+		if (!FS.vehicle_offset_tick())
+			break
+
+	// Corner sliding for frame vehicles (vehicle_free_steer_frame.dm): at
+	// heading 40 a car meets a wall ahead, slides east along it without a
+	// crash, and carries on north past its end without cutting the corner.
+	var/obj/structure/vehicleparts/axis/CS = vehicle_offset_probe_car(40, 15)
+	var/mob/living/human/vehicle_offset_probe_rider/cs_driver = new(locate(41, 15, 1))
+	CS.engine.on = TRUE
+	CS.driver = cs_driver
+	CS.steer_any_driver = TRUE
+	for (var/wx = 36 to 44)
+		new /obj/structure/vehicle_offset_probe_wall(locate(wx, 19, 1))
+	CS.steer_heading = 40
+	CS.steer_float = 40
+	CS.currentspeed = 1
+	CS.vehicle_m_delay = 3
+	CS.moving = TRUE
+	var/list/cs_frames = list()
+	for (var/obj/structure/vehicleparts/frame/F in CS.components)
+		cs_frames += F
+	var/cs_cut = FALSE
+	var/cs_slid = FALSE
+	var/cs_ticks = 0
+	for (cs_ticks = 1 to 400)
+		CS.steer_last = world.time - world.tick_lag
+		CS.vehicle_offset_tick()
+		if (!CS.moving)
+			break
+		var/cs_top = 0
+		var/cs_left = 999
+		for (var/obj/structure/vehicleparts/frame/F in cs_frames)
+			var/list/box = vehicle_offset_probe_px(F)
+			cs_top = max(cs_top, F.y)
+			cs_left = min(cs_left, F.x)
+			if (box[2] + 31 >= 19 * 32 && box[2] <= 19 * 32 + 31 && box[1] + 31 >= 36 * 32 && box[1] <= 44 * 32 + 31)
+				cs_cut = TRUE
+		if (cs_top == 18 && cs_left >= 43)
+			cs_slid = TRUE
+		if (cs_top >= 21)
+			break
+	var/cs_report = "[CS.x],[CS.y],[CS.moving],[CS.steer_angle()],[cs_ticks]"
+	vehicle_offset_probe_assert(cs_slid, "frame_slide_along_a_wall ([cs_report])")
+	vehicle_offset_probe_assert(CS.moving && CS.currentspeed == 1 && CS.x >= 45 && CS.y >= 19 && !cs_cut, "frame_slide_rounds_the_wall_end_without_cutting_it ([cs_report],[cs_cut])")
+	// Turned off, the same car stops at the wall.
+	vehicle_steer_slide = FALSE
+	CS.steer_heading = 40
+	CS.steer_float = 40
+	for (var/wx = CS.x - 1 to CS.x + 3)
+		new /obj/structure/vehicle_offset_probe_wall(locate(wx, CS.y + 5, 1))
+	for (cs_ticks = 1 to 200)
+		CS.steer_last = world.time - world.tick_lag
+		CS.vehicle_offset_tick()
+		if (!CS.moving)
+			break
+	vehicle_steer_slide = TRUE
+	vehicle_offset_probe_assert(!CS.moving, "frame_slide_off_stops_at_the_wall ([CS.x],[CS.y],[cs_ticks])")
+	CS.currentspeed = 0
+	for (var/i = 1 to 60)
+		if (!CS.vehicle_offset_tick())
+			break
 
 	// A hull-sized load: 1000 things on one offset, for the ship and train budget.
 	var/datum/vehicle_offset/H = new(null)

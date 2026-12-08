@@ -151,6 +151,18 @@ macro "macro"
 		name = "ALT+South+UP"
 		command = ".fine-offset-stop 2"
 	elem
+		name = "SHIFT+North"
+		command = "aim-floor-key 1"
+	elem
+		name = "SHIFT+North+UP"
+		command = ".stopmovingup"
+	elem
+		name = "SHIFT+South"
+		command = "aim-floor-key -1"
+	elem
+		name = "SHIFT+South+UP"
+		command = ".stopmovingdown"
+	elem
 		name = "ALT+East"
 		command = ".fine-offset-start 4"
 	elem
@@ -610,6 +622,18 @@ macro "hotkeymode"
 	elem
 		name = "ALT+South+UP"
 		command = ".fine-offset-stop 2"
+	elem
+		name = "SHIFT+North"
+		command = "aim-floor-key 1"
+	elem
+		name = "SHIFT+North+UP"
+		command = ".stopmovingup"
+	elem
+		name = "SHIFT+South"
+		command = "aim-floor-key -1"
+	elem
+		name = "SHIFT+South+UP"
+		command = ".stopmovingdown"
 	elem
 		name = "ALT+East"
 		command = ".fine-offset-start 4"

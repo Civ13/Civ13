@@ -54,6 +54,8 @@
 		icon_state = initial(icon_state)
 		updateUsrDialog()
 	else if (istype(P, /obj/item/weapon/wrench))
+		if (wall_mount_holds(user))
+			return
 		playsound(loc, 'sound/items/Ratchet.ogg', 50, TRUE)
 		anchored = !anchored
 		to_chat(user, "<span class='notice'>You [anchored ? "wrench" : "unwrench"] \the [src].</span>")

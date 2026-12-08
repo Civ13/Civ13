@@ -93,6 +93,9 @@
 		return FALSE
 	if (locate(/obj/structure/hull_bulkhead) in T)
 		return TRUE
+	// A bulkhead in her hold below deck (naval/below_deck.dm) parts her too.
+	if (locate(/obj/structure/loft/below_deck/bulkhead) in T)
+		return TRUE
 	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T)
 		if (!D.state)
 			return TRUE

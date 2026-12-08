@@ -42,6 +42,7 @@ var/cu_runtime_error = FALSE
 		map = new /obj/map_metadata/cu_probe
 		cu_drop_checks()
 		cu_kiln_checks()
+		cu_kiln_fuel_checks()
 		cu_item_checks()
 	catch(var/exception/e)
 		cu_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -155,3 +156,33 @@ var/cu_runtime_error = FALSE
 	var/obj/item/stack/barter_beads/chitin/B = new(T)
 	cu_check(B.icon_state in icon_states(B.icon), "the chitin beads sprite exists")
 	cu_check(S.icon_state in icon_states(S.icon), "the crushed shell sprite exists")
+
+/proc/cu_kiln_fuel_checks()
+	var/turf/player_tile = locate(3, 8, 1)
+	var/obj/structure/furnace/lime_kiln/K = new(locate(3, 9, 1))
+	var/mob/living/human/cu_probe/H = new(player_tile)
+	H.a_intent = I_HELP
+	K.fuel = 0
+	var/obj/item/stack/ore/coal/floor_coal = new(player_tile, 7, FALSE)
+	var/obj/item/stack/ore/coal/held_coal = new(H, 3, FALSE)
+	cu_check(H.put_in_active_hand(held_coal), "fuel is held in the active hand")
+	K.attackby(held_coal, H)
+	cu_check(K.fuel == 9 && QDELETED(held_coal) && !H.get_active_hand(), "refueling spends exactly the three held coal")
+	cu_check(!QDELETED(floor_coal) && floor_coal.amount == 7 && floor_coal.loc == player_tile, "all seven coal on the floor remain")
+	H.forceMove(locate(4, 9, 1))
+	var/obj/item/stack/ore/coal/normal_coal = new(H, 2, FALSE)
+	cu_check(H.put_in_active_hand(normal_coal), "ordinary fuel is held in the active hand")
+	K.attackby(normal_coal, H)
+	cu_check(K.fuel == 15 && QDELETED(normal_coal) && !H.get_active_hand(), "refueling on an empty floor still spends held coal")
+	var/obj/item/stack/ore/coal/restricted_coal = new(H, 4, FALSE)
+	cu_check(H.put_in_active_hand(restricted_coal), "restricted fuel is held in the active hand")
+	restricted_coal.canremove = FALSE
+	K.attackby(restricted_coal, H)
+	cu_check(K.fuel == 15 && !QDELETED(restricted_coal) && restricted_coal.amount == 4 && H.get_active_hand() == restricted_coal, "unreleasable fuel is not used or consumed")
+	var/obj/item/stack/material/wood/logs = new(H, 2, FALSE)
+	cu_check(H.put_in_inactive_hand(logs), "logs are held in the other hand")
+	var/datum/wood_fuel_residue/residue = K.wood_residue_account()
+	var/wood_before = residue.wood_remaining
+	K.attackby(logs, H)
+	cu_check(K.fuel == 17 && residue.wood_remaining == wood_before + 2 && QDELETED(logs) && !H.get_inactive_hand(), "logs add their ordinary fuel and ash credit once")
+	cu_check(H.get_active_hand() == restricted_coal, "fueling from the other hand leaves the restricted coal intact")

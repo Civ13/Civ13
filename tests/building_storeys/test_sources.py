@@ -119,16 +119,16 @@ class BuildingStoreyTests(unittest.TestCase):
         construct = body(levels, '/proc/building_construct_roof(')
         self.assertIn('if (building_grows_from(T.z))\n\t\tbuilding_allocate_level(world.maxz + 1)', construct)
         # Support and occupancy are rechecked after the allocation.
-        self.assertEqual(construct.count('error = building_roof_error(T)'), 2)
+        self.assertEqual(construct.count('building_roof_error(T, user)'), 2)
 
     def test_a_practice_level_on_top_asks_the_builder_to_wait(self):
         levels = read('code/game/objects/building_levels.dm')
-        error = body(levels, '/proc/building_roof_error(turf/T)')
+        error = body(levels, '/proc/building_roof_error(turf/T, mob/user = null)')
         self.assertIn('practice_room_z && T.z + 1 == practice_room_z && building_stack_room(T.z)', error)
 
     def test_new_roofs_are_checked_for_design_standing_roofs_are_not(self):
         levels = read('code/game/objects/building_levels.dm')
-        error = body(levels, '/proc/building_roof_error(turf/T)')
+        error = body(levels, '/proc/building_roof_error(turf/T, mob/user = null)')
         self.assertIn('building_design_error(T)', error)
         roofs = read('code/game/objects/roof_stuff.dm')
         supported = body(roofs, '/obj/roof/proc/is_supported()')

@@ -103,6 +103,9 @@
 
 	if (ismob(mover))
 		var/mob/moving_mob = mover
+		// On different storeys of a loft (loft_storeys.dm): no collision.
+		if ((moving_mob.loft_floor || loft_floor) && storey_of(moving_mob) != storey_of(src))
+			return TRUE
 		if ((other_mobs && moving_mob.other_mobs))
 			return TRUE
 		return (!mover.density || !density || lying || prone)
@@ -517,6 +520,22 @@
 	for (var/obj/structure/noose/N in get_turf(mob))
 		if (N.hanging == mob)
 			return
+
+	// Hanging from an edge: climb up toward it or let go (gap_jump.dm).
+	if (ishuman(mob))
+		var/mob/living/human/hanger = mob
+		if (hanger.edge_hang_from)
+			move_delay = world.time + 5
+			hanger.edge_hang_move(direct)
+			return
+
+	// Up on a loft storey: walk across it or down its stairs (loft_storeys.dm).
+	if (mob.loft_floor && ishuman(mob))
+		var/mob/living/human/loft_walker = mob
+		var/loft_delay = loft_walker.loft_step_delay()
+		move_delay = world.time + loft_delay
+		loft_walker.loft_step(direct, loft_delay)
+		return
 
 	// On top of a vehicle: walk across its roof or jump off (vehicle_decks.dm).
 	if (mob.vehicle_deck && ishuman(mob))

@@ -78,10 +78,26 @@
 	if (is_tool(I, TOOL_HAMMER) && !istype(src, /obj/structure/toilet/pit_latrine))
 		user.visible_message("<span class='warning'>[user] starts to deconstruct \the [src].</span>", "<span class='warning'>You start to deconstruct \the [src].</span>", "<span class='warning'>You hear the sound of some ratchetting nearby.</span>")
 		playsound(src, 'sound/items/Ratchet.ogg', 100, TRUE)
-		if (do_after(user,50,src))
-			user.visible_message("<span class='warning'>[user] deconstructs \the [src].</span>", "<span class='warning'>You deconstruct \the [src].</span>", "<span class='warning'>You hear the sound of some ratchetting nearby.</span>")
-			qdel(src)
+		if (!do_after(user, 50, src) || QDELETED(src))
 			return
+		var/turf/site = get_turf(src)
+		if (!site)
+			return
+		if (locate(/mob) in contents)
+			to_chat(user, SPAN_NOTICE("Someone is still inside. Let them out first."))
+			return
+		// Cistern contents are ordinary stored items, not part of the fixture.
+		for (var/obj/item/stored in contents.Copy())
+			if (QDELETED(stored) || stored.loc != src)
+				continue
+			var/size = stored.w_class
+			if (!stored.forceMove(site) && stored.loc == src)
+				to_chat(user, SPAN_NOTICE("Empty the cistern before dismantling the fixture."))
+				return
+			w_items = max(0, w_items - size)
+		user.visible_message("<span class='warning'>[user] deconstructs \the [src].</span>", "<span class='warning'>You deconstruct \the [src].</span>", "<span class='warning'>You hear the sound of some ratchetting nearby.</span>")
+		qdel(src)
+		return
 	if (is_tool(I, TOOL_KNIFE))
 		var/is_outhouse = istype(src, /obj/structure/toilet/outhouse)
 		if (is_outhouse && !open)
@@ -299,6 +315,7 @@
 //	use_power = FALSE
 	var/on = FALSE
 	var/obj/effect/mist/mymist = null
+	var/tmp/mist_timer
 	var/ismist = FALSE				//needs a var so we can make it linger~
 	var/watertemp = "normal"	//freezing, normal, or boiling
 	var/is_washing = FALSE
@@ -311,6 +328,11 @@
 	..()
 	create_reagents(50)
 	processing_objects += src
+
+/obj/structure/shower/Destroy()
+	cancel_bathing_mist_timer()
+	clear_bathing_mist()
+	return ..()
 
 /obj/structure/shower/Del()
 	processing_objects -= src
@@ -342,35 +364,11 @@
 	buckle_lying = TRUE
 	cleanliness = 80
 
-/obj/structure/shower/bathtub/update_icon()	//this is terribly unreadable, but basically it makes the shower mist up
-	overlays.Cut()					//once it's been on for a while, in addition to handling the water overlay.
-	if (mymist)
-		qdel(mymist)
-		mymist = null
-
+/obj/structure/shower/bathtub/update_icon()
+	overlays.Cut()
 	if (on)
 		add_water_overlays()
-		if (temperature_settings[watertemp] < T20C)
-			return //no mist for cold water
-		if (!ismist)
-			spawn(50)
-				if (src && on)
-					ismist = TRUE
-					mymist = PoolOrNew(/obj/effect/mist/bathtub,loc)
-		else
-			ismist = TRUE
-			mymist = PoolOrNew(/obj/effect/mist/bathtub,loc)
-	else if (ismist)
-		ismist = TRUE
-		mymist = PoolOrNew(/obj/effect/mist/bathtub,loc)
-		spawn(250)
-			if (src && !on)
-				qdel(mymist)
-				mymist = null
-				ismist = FALSE
-					//BATHTUB FRAMEWORK V1//
-
-				//STONE AGE WOODEN BATHTUB//
+	refresh_bathing_mist(/obj/effect/mist/bathtub)
 
 /// Adds the water overlays to the bathtub.
 /obj/structure/shower/bathtub/proc/add_water_overlays()
@@ -532,32 +530,51 @@
 			qdel(src)
 			return
 
-/obj/structure/shower/update_icon()	//this is terribly unreadable, but basically it makes the shower mist up
-	overlays.Cut()					//once it's been on for a while, in addition to handling the water overlay.
+/obj/structure/shower/update_icon()
+	overlays.Cut()
+	if (on)
+		overlays += image('icons/obj/watercloset.dmi', src, "water", MOB_LAYER + 1, dir)
+	refresh_bathing_mist(/obj/effect/mist)
+
+// Every fixture owns at most one effect and one pending warm-up or cool-down.
+/obj/structure/shower/proc/refresh_bathing_mist(mist_type)
+	cancel_bathing_mist_timer()
 	if (mymist)
 		qdel(mymist)
 		mymist = null
+	if (on && temperature_settings[watertemp] < T20C)
+		ismist = FALSE
+		return
+	if (on && !ismist)
+		mist_timer = addtimer(CALLBACK(src, PROC_REF(begin_bathing_mist), mist_type), 50, TIMER_STOPPABLE)
+		return
+	if (ismist)
+		mymist = PoolOrNew(mist_type, loc)
+		if (!on)
+			mist_timer = addtimer(CALLBACK(src, PROC_REF(end_bathing_mist)), 250, TIMER_STOPPABLE)
 
-	if (on)
-		overlays += image('icons/obj/watercloset.dmi', src, "water", MOB_LAYER + 1, dir)
-		if (temperature_settings[watertemp] < T20C)
-			return //no mist for cold water
-		if (!ismist)
-			spawn(50)
-				if (src && on)
-					ismist = TRUE
-					mymist = PoolOrNew(/obj/effect/mist,loc)
-		else
-			ismist = TRUE
-			mymist = PoolOrNew(/obj/effect/mist,loc)
-	else if (ismist)
-		ismist = TRUE
-		mymist = PoolOrNew(/obj/effect/mist,loc)
-		spawn(250)
-			if (src && !on)
-				qdel(mymist)
-				mymist = null
-				ismist = FALSE
+/obj/structure/shower/proc/cancel_bathing_mist_timer()
+	if (mist_timer)
+		deltimer(mist_timer)
+		mist_timer = null
+
+/obj/structure/shower/proc/begin_bathing_mist(mist_type)
+	mist_timer = null
+	if (QDELETED(src) || !on || temperature_settings[watertemp] < T20C || mymist)
+		return
+	mymist = PoolOrNew(mist_type, loc)
+	ismist = TRUE
+
+/obj/structure/shower/proc/end_bathing_mist()
+	mist_timer = null
+	if (!on)
+		clear_bathing_mist()
+
+/obj/structure/shower/proc/clear_bathing_mist()
+	if (mymist)
+		qdel(mymist)
+		mymist = null
+	ismist = FALSE
 
 /// Returns TRUE when this human wears no uniform.
 /mob/living/human/proc/is_nude()

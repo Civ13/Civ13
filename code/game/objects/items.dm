@@ -328,6 +328,7 @@
 
 /// apparently called whenever an item is removed from a slot, container, or anything else.
 /obj/item/proc/dropped(mob/user as mob)
+	loft_item_settle(user) // loft_storeys.dm: put down up on a loft, it stays there
 	reset_abandonment()
 	grip_tightened = FALSE
 	plane = GAME_PLANE
@@ -354,6 +355,7 @@
 
 /// called when this item is added into a storage item, which is passed on as S. The loc variable is already set to the storage item.
 /obj/item/proc/on_enter_storage(obj/item/weapon/storage/S as obj)
+	loft_item_lift() // loft_storeys.dm
 	reset_abandonment()
 	if(istype(src,/obj))
 		var/obj/O = src
@@ -376,6 +378,7 @@
 /// for items that can be placed in multiple slots
 /// note this isn't called during the initial dressing of a player
 /obj/item/proc/equipped(var/mob/user, var/slot)
+	loft_item_lift() // loft_storeys.dm
 	layer = 20
 	plane = HUD_PLANE
 	if (user.client)	user.client.screen |= src

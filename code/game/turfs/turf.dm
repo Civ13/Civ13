@@ -160,6 +160,8 @@
 	//First, check objects to block exit that are not on the border
 	for (var/obj/obstacle in mover.loc)
 		if (!(obstacle.flags & ON_BORDER) && (mover != obstacle) && (forget != obstacle))
+			if (storey_apart(obstacle, mover)) // storey_fittings.dm: built on a storey over or under the mover
+				continue
 			if (!obstacle.CheckExit(mover, src))
 				mover.Bump(obstacle, TRUE)
 				return FALSE
@@ -167,6 +169,8 @@
 	//Now, check objects to block exit that are on the border
 	for (var/obj/border_obstacle in mover.loc)
 		if ((border_obstacle.flags & ON_BORDER) && (mover != border_obstacle) && (forget != border_obstacle))
+			if (storey_apart(border_obstacle, mover))
+				continue
 			if (!border_obstacle.CheckExit(mover, src))
 				mover.Bump(border_obstacle, TRUE)
 				return FALSE
@@ -174,6 +178,8 @@
 	//Next, check objects to block entry that are on the border
 	for (var/obj/border_obstacle in src)
 		if (border_obstacle.flags & ON_BORDER)
+			if (storey_apart(border_obstacle, mover))
+				continue
 			if (!border_obstacle.CanPass(mover, mover.loc, TRUE, FALSE) && (forget != border_obstacle))
 				mover.Bump(border_obstacle, TRUE)
 				return FALSE
@@ -189,6 +195,8 @@
 	var/trunk_mover = trunk_collision_mover(mover)
 	for (var/atom/movable/obstacle in src)
 		if (!(obstacle.flags & ON_BORDER))
+			if (storey_apart(obstacle, mover))
+				continue
 			if (trunk_mover && istype(obstacle, /obj/structure/wild))
 				var/obj/structure/wild/W = obstacle
 				if (W.trunk_fitted)
@@ -324,6 +332,8 @@ var/const/enterloopsanity = 100
 			var/mob/living/human/H = M
 			// Walking onto stairs the way they climb goes up (edge_climbing.dm).
 			stairs_step_on(H, src, OL)
+			// Walking onto loft stairs goes up a storey on this level (loft_storeys.dm).
+			loft_stairs_step_on(H, src, OL)
 			// Hauling a lifting stone or barbell is a workout (training_gear.dm).
 			if (H.l_hand || H.r_hand)
 				H.exercise_carry_step()

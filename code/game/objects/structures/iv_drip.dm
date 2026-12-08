@@ -69,8 +69,10 @@
 			to_chat(user, "There is already a reagent container loaded!")
 			return
 
-		user.drop_item()
-		W.loc = src
+		var/mob/living/operator = user
+		if (!istype(operator) || !operator.transfer_held_item_to(W, src))
+			to_chat(user, "You can't attach \the [W] because you can't release it.")
+			return
 		beaker = W
 		to_chat(user, "You attach \the [W] to \the [src].")
 		update_icon()

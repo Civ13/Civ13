@@ -1,0 +1,165 @@
+// ============================================================
+// Structures on a storey with no level of its own (loft_storeys.dm, the
+// cabins and holds below a ship's deck in naval/below_deck.dm)
+// ------------------------------------------------------------
+// Someone on a loft or below deck stands on the tile of the floor under the
+// storey, so anything they build from a stack would land in the room or on
+// the deck underneath. A structure they build is built up there instead, as
+// a fitting of the storey they stand on: a bunk, a table, a chest, a door, an
+// engine, a fuel tank, a shell rack. A fitting is
+//   - drawn at that storey's invisibility, over its floor (STOREY_FITTING_LAYER),
+//     so only the people on the storey see it;
+//   - on that storey for reach (storey_of in loft_storeys.dm), so only they can
+//     use it;
+//   - solid only to the people on its storey: turf/Enter lets anyone on
+//     another storey pass it (storey_apart), and loft_walkable stops the
+//     people up there at a dense one (a shut door, a table, an engine);
+//   - a chest or crate only takes in, and lets out onto, its own storey
+//     (closets.dm), and what it lets out stays up there.
+// Connections need nothing more: a cable, pipe or shaft on a storey shares its
+// tile with the deck or room under it, so it joins whatever it would join on
+// that tile and the tiles beside it (power, torque, water, air).
+// Floors and walls are not fittings: a storey has its own (loft floors and
+// loft walls). Masts and stairs are refused (storey_fitting_type).
+// A fitting keeps storey_fitting in a save and on a sea crossing, and takes
+// its look back on load (after_load in demonstrations.dm calls
+// storey_fitting_loaded). Taking one down works as on the ground.
+// ============================================================
+
+#define STOREY_FITTING_LAYER 9.15
+
+/obj/structure
+	// The storey this was built on as a fitting: 0 for the ordinary world,
+	// 1 for a loft or a ship's upper deck, -1 below a ship's deck.
+	var/storey_fitting = 0
+
+/obj/structure/loft
+	// Whether people on this storey can build structures on it.
+	var/room_for_fittings = TRUE
+
+// Under the floorboards there is room to crawl, not to build.
+/obj/structure/loft/crawlspace
+	room_for_fittings = FALSE
+
+/// Returns TRUE when path may be built as a fitting of a storey.
+/proc/storey_fitting_type(path)
+	if (!ispath(path, /obj/structure))
+		return FALSE
+	// A ladder from a ship's upper deck up to her second deck stands on the upper deck.
+	if (ispath(path, /obj/structure/loft_stairs/deck_ladder/upper))
+		return TRUE
+	// A hatch down into a ship's bilge stands in the floor of her hold (naval/hull_bilge.dm).
+	if (ispath(path, /obj/structure/loft_stairs/below_deck/hatch/bilge))
+		return TRUE
+	// Parts of a storey, ways between levels, and what needs the open sky or the
+	// ground: a mast, a vehicle frame, a deck locker on the open deck.
+	for (var/kind in list(/obj/structure/loft, /obj/structure/loft_stairs, /obj/structure/multiz, /obj/structure/closet/deck_locker, /obj/structure/vehicleparts/movement/sail, /obj/structure/vehicleparts/frame, /obj/structure/wild))
+		if (ispath(path, kind))
+			return FALSE
+	return TRUE
+
+// Someone on a loft or below deck would build onto the floor under them.
+// A structure is built up there instead, as a fitting of their storey. A
+// crawlspace has no room for any.
+/// Returns why user cannot build path where they stand on a storey, or null.
+/proc/storey_build_refusal(mob/user, path)
+	if (!ismob(user) || !user.loft_floor)
+		return null
+	if (user.loft_floor.room_for_fittings && storey_fitting_type(path))
+		return null
+	if (istype(user.loft_floor, /obj/structure/loft/below_deck))
+		return "That can't be built below deck. Lay below-deck planking for a floor; build the rest on deck."
+	return "You can't build that up here: build it downstairs."
+
+/// Makes O, just built by user, a fitting of the storey user stands on.
+/proc/storey_fitting_settle(atom/O, mob/user)
+	if (!istype(O, /obj/structure) || !ismob(user) || !user.loft_floor)
+		return
+	var/obj/structure/S = O
+	S.storey_fitting_put(user.loft_floor.storey)
+
+// Built any other way than from a stack (a cable laid from a coil, a kit
+// unfolded, a machine set up) by someone up on a storey beside it: a fitting
+// of their storey too. /obj/structure/on_runtime_spawn (power_points.dm) calls it.
+
+/// Makes this new structure a fitting of the storey that builder, beside it, stands on.
+/obj/structure/proc/storey_fitting_from_builder(mob/builder)
+	if (storey_fitting || !ismob(builder) || !builder.loft_floor || !builder.loft_floor.room_for_fittings)
+		return
+	var/turf/T = get_turf(src)
+	if (!T || T.z != builder.z || get_dist(T, builder) > 1 || !storey_fitting_type(type) || !loft_at(T, builder.loft_floor.storey))
+		return
+	storey_fitting_put(builder.loft_floor.storey)
+
+/// Makes this structure a fitting of storey on its tile.
+/obj/structure/proc/storey_fitting_put(storey)
+	storey_fitting = storey
+	storey_fitting_show()
+
+/// Draws this fitting on its storey: hidden from the other storeys, over the storey's floor.
+/obj/structure/proc/storey_fitting_show()
+	if (!storey_fitting)
+		return
+	var/obj/structure/loft/L = loft_at(get_turf(src), storey_fitting)
+	invisibility = L ? L.hide_level : storey_hide_level(storey_fitting)
+	layer = STOREY_FITTING_LAYER
+	// Opaque, it would darken and blind the other storeys of its tile too.
+	if (opacity)
+		set_opacity(FALSE)
+
+/// Takes this fitting's look back after a load or a crossing.
+/obj/structure/proc/storey_fitting_loaded()
+	storey_fitting_show()
+
+// A chest on a storey lets its things out onto that storey.
+/// Puts I, just let out of closet K, on K's storey.
+/proc/storey_fitting_drop(obj/structure/closet/K, obj/item/I)
+	if (!K || !K.storey_fitting || !istype(I) || !isturf(I.loc))
+		return
+	I.loft_item_put_up(K.storey_fitting)
+
+/// Returns TRUE when a fitting that is solid to its storey stands on T on that storey.
+/proc/storey_fitting_blocks(turf/T, storey)
+	if (!T)
+		return FALSE
+	for (var/obj/structure/S in T)
+		if (S.storey_fitting && S.storey_fitting == storey && S.density && !(S.flags & ON_BORDER))
+			return TRUE
+	return FALSE
+
+// A door, window or railing on a storey stands on a tile edge.
+/// Returns TRUE when a solid edge fitting of storey stands between here and the next tile dest.
+/proc/storey_fitting_edge_blocks(turf/here, turf/dest, storey)
+	if (!here || !dest)
+		return FALSE
+	var/way = get_dir(here, dest)
+	for (var/obj/structure/S in here)
+		if (S.storey_fitting == storey && S.density && (S.flags & ON_BORDER) && (S.dir & way))
+			return TRUE
+	var/back = get_dir(dest, here)
+	for (var/obj/structure/S in dest)
+		if (S.storey_fitting == storey && S.density && (S.flags & ON_BORDER) && (S.dir & back))
+			return TRUE
+	return FALSE
+
+// turf/Enter: a structure built on a storey over or under the mover is not in
+// its way, and a mover up there is not stopped by what stands below it.
+/// Returns TRUE when O and mover are on different storeys and O is a fitting.
+/proc/storey_apart(atom/movable/O, atom/movable/mover)
+	if (!istype(O, /obj/structure))
+		return FALSE
+	var/obj/structure/S = O
+	if (!S.storey_fitting)
+		return FALSE
+	return storey_of(mover) != S.storey_fitting
+
+/// Returns TRUE when a table built as a fitting of storey stands on T.
+/proc/storey_fitting_surface(turf/T, storey)
+	if (!T)
+		return FALSE
+	for (var/obj/structure/table/S in T)
+		if (S.storey_fitting && S.storey_fitting == storey)
+			return TRUE
+	return FALSE
+
+#undef STOREY_FITTING_LAYER

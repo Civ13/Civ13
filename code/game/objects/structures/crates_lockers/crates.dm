@@ -42,6 +42,7 @@
 		if (keep_items && istype(O, /obj/item))
 			continue
 		O.forceMove(get_turf(src))
+		storey_fitting_drop(src, O) // storey_fittings.dm: let out on its own storey
 	icon_state = icon_opened
 	opened = TRUE
 
@@ -64,6 +65,9 @@
 			if (O.density || O.anchored)
 				continue
 			if (istype(O, /obj/structure))
+				continue
+			// Only what lies on the crate's own storey (loft_storeys.dm).
+			if (storey_of(O) != storey_fitting)
 				continue
 			O.forceMove(src)
 			itemcount++

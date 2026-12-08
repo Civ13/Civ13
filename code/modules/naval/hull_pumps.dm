@@ -48,7 +48,8 @@
 		return
 	// Each lifts the water of the compartment it stands in (hull_compartments.dm).
 	for (var/obj/structure/cellar_pump/P in pumps())
-		var/lift = P.bilge_step(src, seconds)
+		// A pump down in her bilge lifts more (hull_bilge.dm).
+		var/lift = hull_bilge_pump_lift(P, P.bilge_step(src, seconds))
 		if (lift > 0)
 			. += remove_water(lift, get_turf(P))
 

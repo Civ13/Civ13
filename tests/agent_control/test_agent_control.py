@@ -1833,7 +1833,7 @@ class StructureAndHabitTest(unittest.TestCase):
         self.assertIn('here_row["cave_supported"] = U.mine_supported()', characters)
         collapse = (ROOT / "code/game/objects/building_collapse.dm").read_text(encoding="utf-8")
         floor = (ROOT / "code/game/turfs/floor_attackby.dm").read_text(encoding="utf-8")
-        self.assertIn("/obj/roof/proc/building_collapse_step(stage)\n\tif (is_supported())", collapse)  # collapse checks use the same proc
+        self.assertIn("/obj/roof/building_collapse_step(stage)\n\tif (is_supported())", collapse)  # collapse checks use the same proc
         self.assertIn("var/supportfound = mine_supported()", floor)
 
 

@@ -108,6 +108,7 @@
 	for (var/obj/I in src)
 		if (I != retained_item)
 			I.forceMove(loc)
+			storey_fitting_drop(src, I) // storey_fittings.dm: let out on its own storey
 
 	for (var/mob/M in src)
 		M.forceMove(loc)
@@ -175,6 +176,9 @@
 /obj/structure/closet/proc/store_items(var/stored_units)
 	var/added_units = FALSE
 	for (var/obj/item/I in loc)
+		// Only what lies on the closet's own storey (loft_storeys.dm).
+		if (storey_of(I) != storey_fitting)
+			continue
 		var/item_size = ceil(I.w_class / 2)
 		if (stored_units + added_units + item_size > storage_capacity)
 			continue
@@ -187,7 +191,7 @@
 /obj/structure/closet/proc/store_mobs(var/stored_units)
 	var/added_units = FALSE
 	for (var/mob/living/M in loc)
-		if (M.buckled || M.pinned.len)
+		if (M.buckled || M.pinned.len || storey_of(M) != storey_fitting)
 			continue
 		if (stored_units + added_units + M.mob_size > storage_capacity)
 			break

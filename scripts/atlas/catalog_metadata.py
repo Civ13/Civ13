@@ -130,9 +130,12 @@ def add_processors(files, add, records):
     pairs = re.findall(r'istype\(W,\s*(/obj/[^)]+)\)\)\s*\n\s*produce\(W, H, (/obj/[^)]+)\)', mill)
     if len(pairs) != 4 or 'new current_work.type(src.loc)' not in mill_finish or 'current_work = new P(null)' not in mill_work:
         raise ValueError('Grain mill source contract changed; review atlas conversions')
-    for required in ('!anchored', 'H.stats["stamina"][2]*0.1', '!H.in_mood()', 'while (complete_percent<100)', 'spawn(30+rand(1,30))'):
+    for required in ('!anchored', 'H.stats["stamina"][2]*0.1', '!H.in_mood()', 'while (complete_percent<100)', 'schedule_large_mill_finish(batch_id)'):
         if required not in mill_work:
             raise ValueError('Grain mill source contract changed; review atlas conditions')
+    mill_schedule, _ = body('/obj/structure/mill/proc/schedule_large_mill_finish(')
+    if 'spawn(30+rand(1,30))' not in mill_schedule:
+        raise ValueError('Large grain mill timing changed; review atlas conditions')
     for feed, product in pairs:
         for suffix, name in [('', 'Manual grain mill'), ('/large', 'Large grain mill')]:
             conditions = 'Anchored mill; one whole grain item becomes one fresh product item (not equal reagent volume). '

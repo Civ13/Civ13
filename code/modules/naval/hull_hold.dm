@@ -1,16 +1,14 @@
 // ============================================================
-// Built hulls: a hold below the waterline (docs/craft-core.md)
+// Built hulls: holds from before holds were storeys (docs/craft-core.md)
 // ------------------------------------------------------------
-// A built hull (craft/built_body.dm) can carry a hold on the level below her
-// deck: floors laid in the rock (or deep water) under her own tiles. Like her
-// upper deck, the hold and everything in it sail with her, found again by
-// position at every move, so no field links one deck to the other.
+// A built hull's hold is a storey under her deck (naval/below_deck.dm). A
+// ship saved before that kept her hold on the level below her: floors laid in
+// the rock (or deep water) under her own tiles, each keeping the turf type it
+// hollowed out (hold_origin). Shortly after such a ship loads, her old hold
+// comes up under her deck (raise_level_hold) and the ground below gets back
+// what it was. The types here stay so those saves still load.
 //
-// The tiles under her hold floors are hollowed into ship_hold turfs as she
-// arrives over them, and get back the ground they were as she leaves: each
-// hold floor keeps the turf type it hollowed out (hold_origin), and that is
-// saved with it. The rock around the hold is her hull below the waterline.
-// Only rock and deep water can take her hold.
+// lower_z() is 0 for every hull now: nothing sails on the level below her.
 // ============================================================
 
 /obj/covers
@@ -22,33 +20,9 @@
 	name = "hold"
 	desc = "The inside of a ship's hull, below the waterline."
 
-// The plating sprite may intercept clicks on the floor. Both routes check
-// that the user is already standing directly beneath an open hatch.
-/turf/floor/plating/ship_hold/attack_hand(mob/user)
-	if (hull_hold_try_climb(user, src))
-		return
-	return ..()
-
 /obj/covers/steelplating/hold
 	name = "hold floor"
 	desc = "The steel floor of a ship's hold, below the waterline."
-
-/obj/covers/steelplating/hold/attack_hand(mob/user)
-	if (hull_hold_try_climb(user, get_turf(src)))
-		return
-	return ..()
-
-/// Has H climb up through an open cargo hatch above turf B. Returns TRUE when they climbed.
-/proc/hull_hold_try_climb(mob/living/human/H, turf/B)
-	if (!istype(H) || !B || H.loc != B)
-		return FALSE
-	var/above = multiz_level_above(B.z)
-	var/turf/T = above ? locate(B.x, B.y, above) : null
-	var/obj/structure/cargo_hatch/C = T ? locate(/obj/structure/cargo_hatch) in T : null
-	if (!C || !C.open)
-		return FALSE
-	C.climb_up(H)
-	return TRUE
 
 // The floor of a hull's hold filed on T, or null.
 /// Returns the hold plating cover on T, or null if T is not a hold floor with one.
@@ -99,10 +73,32 @@
 	C.hold_sea_zone = sea_zone
 	return C
 
-// The level her hold lies on, or 0 where the map has none below her.
-/// Returns the level below the hull, or 0 if it is not placed.
+// The level her hold lies on: none now, her hold is under her deck.
+/// Returns 0: no hull carries anything on the level below her.
 /datum/craft_body/built/proc/lower_z()
-	return placed() ? multiz_level_below(z) : 0
+	return 0
+
+// Her hold from before holds were storeys: each hold floor on the level below
+// her deck comes up under the deck tile over it, with all that stood in it,
+// and the ground there gets back what it was.
+/// Brings an old hold on the level below up under her deck. Returns how many tiles came up.
+/datum/craft_body/built/proc/raise_level_hold()
+	. = 0
+	if (!placed())
+		return
+	var/lz = multiz_level_below(z)
+	if (!lz)
+		return
+	for (var/turf/S in cells())
+		var/turf/L = locate(S.x, S.y, lz)
+		var/obj/covers/C = hull_hold_cover(L)
+		if (!C)
+			continue
+		var/path = hull_hold_origin_path(C.hold_origin)
+		var/zone = C.hold_sea_zone
+		below_deck_raise_hold(L, S)
+		hull_restore_hold_terrain(L, path, zone)
+		.++
 
 // The tile below hull tile S when it is part of her hold.
 /// Returns the hold cell below turf S on level lz, or null if it has no hold floor.
@@ -128,7 +124,7 @@
 
 /// Returns the number of hold tiles below the hull.
 /datum/craft_body/built/proc/lower_tile_count()
-	. = 0
+	. = storey_tile_count(-1)
 	for (var/turf/L in lower_cells())
 		.++
 

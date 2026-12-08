@@ -135,7 +135,14 @@
 		if (!kind || (tag == "i") != (kind == "riser") || (tag == "e") != (kind == "engine"))
 			return null
 		var/level = decks.Find(N[1])
-		var/site = "[level],[tile[1]],[tile[2]]"
+		// One cable a tile on each deck, and on each storey of it: a storey
+		// mark ("y") follows a fitting of a storey (ship_crossing.dm).
+		var/storey = 0
+		if (N[3] < entries.len)
+			var/list/next = entries[N[3] + 1]
+			if (islist(next) && next.len == 2 && next[1] == "y")
+				storey = next[2]
+		var/site = "[level],[tile[1]],[tile[2]],[storey]"
 		if (kind == "cable")
 			if (cable_sites[site])
 				return null

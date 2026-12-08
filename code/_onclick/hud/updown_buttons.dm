@@ -8,6 +8,10 @@
 //
 // The buttons are also two rebindable actions, "floor_up" and "floor_down"
 // (OOC > Keybindings), unbound by default.
+//
+// Loft stairs and floor hatches (loft_storeys.dm) answer the buttons too.
+// With a gun in hand and no way up or down at hand, the buttons aim instead:
+// up into the ceiling or down into the floor (loft_storeys.dm, Aim Into Floor).
 
 #define UPDOWN_RECHECK 30 // deciseconds between re-checks while standing still
 
@@ -53,6 +57,10 @@
 	if (!canClick())
 		return FALSE
 	var/datum/D = updown_handler()
+	if (D == src && (updown_loft_press(direction) || (!D.updown_offer(src, direction) && updown_aim(direction))))
+		setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
+		refresh_updown_buttons()
+		return TRUE
 	. = D.updown_press(src, direction)
 	setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
 	refresh_updown_buttons()
@@ -101,12 +109,16 @@
 	if (!istype(H))
 		return
 	var/datum/D = H.updown_handler()
-	var/key = "[H.x],[H.y],[H.z],[H.dir],\ref[D],[H.vehicle_deck ? 1 : 0],[H.climbed_tree ? 1 : 0]"
+	var/key = "[H.x],[H.y],[H.z],[H.dir],\ref[D],[H.vehicle_deck ? 1 : 0],[H.climbed_tree ? 1 : 0],\ref[H.get_active_hand()],[H.aim_into_floor],[H.loft_floor ? H.loft_floor.storey : 0]"
 	if (!force && key == shown_for && world.time < next_check)
 		return
 	shown_for = key
 	next_check = world.time + UPDOWN_RECHECK
-	var/offer = D.updown_offer(H, direction)
+	var/offer = D == H ? H.updown_loft_offer(direction) : null
+	if (!offer)
+		offer = D.updown_offer(H, direction)
+	if (!offer && D == H)
+		offer = H.updown_aim_offer(direction)
 	var/state = offer ? base_state : "[base_state]_off"
 	if (icon_state != state)
 		icon_state = state

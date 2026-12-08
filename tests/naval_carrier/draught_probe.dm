@@ -304,12 +304,10 @@ var/naval_runtime_error = FALSE
 	var/obj/structure/bed/chair/wood/rowing_bench/bench = new(locate(31, 10, 2))
 	bench.set_dir(NORTH)
 	var/obj/structure/hull_tiller/spare = new(locate(30, 12, 2))
-	// A hold under her, one tile astern of her tiller, with a ladder up.
-	var/turf/hold_turf = locate(31, 11, 1)
-	hold_turf.ChangeTurf(/turf/wall/rockwall)
-	hull_hold_lay(locate(31, 11, 1))
-	new /obj/structure/multiz/ladder/up/placed(locate(31, 11, 1))
 	naval_check(isnull(tiller.commission("Heron", EAST)) && tiller.craft, "a hull is commissioned bow to the east")
+	// A hold under her, one tile astern of her tiller, with a deck hatch down.
+	below_deck_hold_lay(locate(31, 11, 2))
+	below_deck_hatch_fit(locate(31, 11, 2))
 	var/datum/ship_draught/lines = ship_draught_survey(tiller)
 	naval_check(istype(lines) && lines.hull_tiles() == 15 && lines.name == "Heron", "her lines are fifteen tiles named Heron")
 	if (istype(lines))
@@ -478,17 +476,13 @@ var/naval_runtime_error = FALSE
 	qdel(gannet_plan)
 	var/obj/structure/slipway/high_ways = new(locate(5, 48, 2))
 	high_ways.dir = EAST
+	// Her hold and deck above are storeys of her own tiles: no rock under the
+	// berth and no open air over it are needed.
 	var/turf/no_rock = locate(7, 48, 1)
-	var/no_rock_type = no_rock.type
 	no_rock.ChangeTurf(/turf/floor/dirt)
-	refusal = high_ways.draught_refusal(gannet)
-	naval_check(refusal && findtext(refusal, "hold cannot be dug"), "a berth with no rock under it refuses her hold ([refusal])")
-	no_rock.ChangeTurf(no_rock_type)
 	var/obj/covers/repairedfloor/overhead = new(locate(10, 48, 3))
-	refusal = high_ways.draught_refusal(gannet)
-	naval_check(refusal && findtext(refusal, "open air over the berth"), "a floor over the berth refuses her deck above ([refusal])")
+	naval_check(!high_ways.draught_refusal(gannet), "the berth takes her, dirt under it and a floor over it or not ([high_ways.draught_refusal(gannet)])")
 	qdel(overhead)
-	naval_check(!high_ways.draught_refusal(gannet), "the berth takes her ([high_ways.draught_refusal(gannet)])")
 	high_ways.lay_draught(gannet)
 	guard = 0
 	while (high_ways.next_piece() && guard++ < 80)
@@ -498,21 +492,17 @@ var/naval_runtime_error = FALSE
 			var/obj/item/stack/stack = new path(high_ways.loc)
 			stack.amount = needed[key]
 			high_ways.pay(stack)
-	var/obj/structure/multiz/ladder/up/placed/hold_foot = locate() in locate(7, 48, 1)
-	var/obj/structure/multiz/ladder/placed/hold_head = locate() in locate(7, 48, 2)
-	naval_check(high_ways.finished() && hull_hold_cover(locate(7, 48, 1)) && hull_hold_cover(locate(8, 48, 1)) && (locate(/obj/structure/closet/crate) in locate(8, 48, 1)), "her hold is dug and floored under the berth, with its crate ([high_ways.finished()])")
-	naval_check(hold_foot && hold_head && hold_foot.target == hold_head, "the hold ladder joins her hold to her deck")
+	var/obj/structure/closet/crate/hold_crate = locate() in locate(8, 48, 2)
+	naval_check(high_ways.finished() && loft_at(locate(7, 48, 2), -1) && loft_at(locate(8, 48, 2), -1) && hold_crate && storey_of(hold_crate) == -1, "her hold is laid under her deck on the berth, with its crate ([high_ways.finished()])")
+	var/obj/structure/loft_stairs/below_deck/hatch/hold_hatch = locate() in locate(7, 48, 2)
+	naval_check(hold_hatch && hold_hatch.storey == -1, "a deck hatch leads down into her hold")
 	var/obj/roof/deck_roof = locate() in locate(10, 47, 2)
-	naval_check(deck_roof && deck_roof.building_floor() && (locate(/obj/structure/bed) in locate(10, 49, 3)), "her deck above is a roof over her bow with its floor above, and the bed stands on it")
+	var/obj/structure/bed/deck_bed = locate() in locate(10, 49, 2)
+	naval_check(deck_roof && loft_at(locate(10, 47, 2), 1) && deck_bed && storey_of(deck_bed) == 1, "her deck above is a roof over her bow with upper deck planking, and the bed stands on it")
 	var/obj/structure/hull_tiller/gannet_tiller = locate() in locate(8, 48, 2)
 	var/gannet_launched = high_ways.launch()
 	var/datum/craft_body/built/GB = istype(gannet_launched, /obj/structure/hull_tiller) && gannet_tiller.craft ? gannet_tiller.craft.body : null
-	var/gannet_hold = 0
-	if (GB)
-		for (var/turf/L in GB.lower_cells())
-			gannet_hold++
-	naval_check(GB && GB.tile_count() == 15 && GB.upper_tile_count() == 3 && gannet_hold == 2, "she launches with all three decks ([istext(gannet_launched) ? gannet_launched : "launched"]; [GB ? "[GB.upper_tile_count()] above, [gannet_hold] hold" : "no body"])")
-	naval_check(!hull_hold_cover(locate(7, 48, 1)) && istype(locate(7, 48, 1), /turf/wall/rockwall), "the rock under the berth closes behind her hold")
+	naval_check(GB && GB.tile_count() == 15 && GB.upper_tile_count() == 3 && GB.lower_tile_count() == 2, "she launches with all three decks ([istext(gannet_launched) ? gannet_launched : "launched"]; [GB ? "[GB.upper_tile_count()] above, [GB.lower_tile_count()] hold" : "no body"])")
 	if (gannet_tiller && gannet_tiller.craft)
 		gannet_tiller.decommission()
 	qdel(high_ways)
@@ -711,22 +701,9 @@ var/naval_runtime_error = FALSE
 		naval_check(ship_draught_piece_on(mast_turf, petrel_tiller) ~= list("N", aloft_mast.dir), "drawing her lines draws a mast with a crow's nest as one")
 		topman.climb_down_tree()
 		naval_check(!topman.climbed_tree && !aloft_mast.mast_aloft() && !petrel_craft.aloft_reach(), "climbed down, nobody is aloft")
-		// With a level above her deck the nest is a real platform there.
-		var/obj/covers/repairedfloor/crows_nest/nest = aloft_mast.ensure_nest_platform()
-		var/turf/nest_turf = nest ? get_turf(nest) : null
-		naval_check(nest && nest_turf.z == building_upper_z(mast_turf.z) && nest_turf.x == mast_turf.x && nest_turf.y == mast_turf.y && aloft_mast.building_support_tier() == 2 && nest.building_roof() && nest.building_roof().loc == mast_turf, "a crow's nest with a level above is a platform there, its roof held up by the nest")
-		naval_check(aloft_mast.ensure_nest_platform() == nest && nest.nest_mast() == aloft_mast, "the platform is built once and knows its mast")
-		var/datum/craft_body/built/nest_body = petrel_craft.body
-		naval_check(istype(nest_body) && nest_body.upper_deck_cell(mast_turf, building_upper_z(mast_turf.z)) == nest_turf, "the platform is part of her upper deck, so it sails with her")
-		naval_check(topman.go_up_to_nest(aloft_mast, nest) && topman.loc == nest_turf && aloft_mast.mast_aloft() == topman && petrel_craft.aloft_reach() == 8, "up the mast, the sailor stands in the crow's nest and her lookout sees 8 tiles further")
-		naval_check(!nest.Uncross(topman, get_step(nest_turf, NORTH)) && topman.loc == nest_turf, "a step off the nest is not a fall: it climbs down the mast")
-		sleep(1)
-		topman.tree_climb_busy = FALSE
-		naval_check(topman.land_from_nest(nest, aloft_mast) && topman.z == mast_turf.z && get_dist(topman, mast_turf) <= 1 && !aloft_mast.mast_aloft(), "climbed down from the nest, the sailor is on deck beside the mast")
-		var/obj/roof/nest_roof = nest.building_roof()
-		qdel(nest)
-		if (!QDELETED(nest_roof))
-			qdel(nest_roof)
+		// Her decks above are storeys of her own tiles: no platform is built
+		// on the level over the sea, where she would leave it behind.
+		naval_check(isnull(aloft_mast.ensure_nest_platform()) && !(locate(/obj/covers/repairedfloor/crows_nest) in locate(mast_turf.x, mast_turf.y, building_upper_z(mast_turf.z))), "a crow's nest on a hull builds no platform on the level above")
 		qdel(aloft_mast)
 		qdel(topman)
 

@@ -93,7 +93,7 @@ class Fixture:
         # body; paper-session observer behavior belongs to paper_documents.
         self.paper_notifications = []
         self.load_dilation_resets = []
-        self.env = dict(persistence_active_operation=None, persistence_save_in_progress=False, persistence_admission_identity=None,
+        self.env = dict(storey_fitting_drop=lambda *args: None, persistence_active_operation=None, persistence_save_in_progress=False, persistence_admission_identity=None,
                         persistence_load_recovery_required=False, world_z_budget=NS(active=False),
                         processes=NS(time_track=NS(ignore_load_dilation=lambda: self.load_dilation_resets.append(
                             self.env["persistence_active_operation"].kind))),

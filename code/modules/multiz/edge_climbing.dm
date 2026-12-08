@@ -121,6 +121,9 @@
 
 /// Tries to jump down the edge this mob faces. Returns TRUE when it did.
 /mob/living/human/proc/try_jump_down_edge()
+	// Hanging from an edge: let go and drop with control (gap_jump.dm).
+	if (edge_hang_from)
+		return edge_hang_drop("You let go.", TRUE)
 	if (!canmove || incapacitated() || lying || restrained() || buckled || pulling || pulledby || climbed_tree || vehicle_deck || !isturf(loc) || jump_down_edge_target)
 		return FALSE
 	if (!(dir in cardinal))
@@ -487,6 +490,7 @@
 		if (chair && chair.loc != loc)
 			chair.forceMove(loc)
 		stairs_bring_load(src)
+		level_change_ease(TRUE) // loft_storeys.dm: the camera eases in instead of cutting
 		to_chat(src, SPAN_NOTICE(S.ramp_sections ? "You [chair ? "roll" : "walk"] up \the [S]." : "You climb up the stairs."))
 		return TRUE
 	return FALSE
@@ -543,6 +547,7 @@
 	if (!trench_climb_place(H, below) && H.loc != below)
 		return FALSE
 	stairs_bring_load(H)
+	H.level_change_ease(FALSE) // loft_storeys.dm
 	to_chat(H, SPAN_NOTICE(route.ramp_sections ? "You walk down \the [route]." : "You walk down the stairs."))
 	return TRUE
 

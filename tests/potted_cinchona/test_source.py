@@ -46,11 +46,10 @@ class PottedFlowerTest(unittest.TestCase):
                 flowers = handler[handler.index('if (choice == "Flowers")'):]
                 flowers = flowers[:flowers.index('S.filled = TRUE')]
                 prompts.append(flowers.splitlines()[1])
-                # An explicit cancellation must return before applying any flower.
-                self.assertRegex(flowers, r'if \(choice3 == "Cancel & Empty Pot"\)\n\t{6}return\n')
+                # A cancelled or stale request returns before the flower is applied.
+                self.assertRegex(flowers, r'commit_trowel_design\(choice3, [^\n]+\)\n\t{5}if \(!S\)\n\t{6}return\n')
                 call = f'set_potted_flower_appearance(S, choice3, planttype, "{suffix}")'
-                self.assertLess(flowers.index('if (choice3 == "Cancel & Empty Pot")'),
-                                flowers.index(call))
+                self.assertLess(flowers.index('if (!S)'), flowers.index(call))
                 if subtype == 'medium_planter/clay/yellow':
                     self.assertRegex(flowers, r'if \(choice3 == "Flower Bush"\)\n\t{6}S.icon_state = "\[planttype\]t"')
                 else:

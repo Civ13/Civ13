@@ -35,6 +35,9 @@
 	if (!control || !control.axis || isnull(control.axis.turntimer))
 		return FALSE
 	if (!control.axis.key_access(mob)) return FALSE
+	// A player driving by pixels turns to any heading while the key is held (craft/vehicle_free_steer_frame.dm).
+	if (control.axis.free_steer_turn_key(mob))
+		return TRUE
 	if (world.time <= lastdirchange)
 		return FALSE
 	lastdirchange = world.time + control.axis.loaded_turntimer()
