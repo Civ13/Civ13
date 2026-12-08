@@ -10795,6 +10795,7 @@
 "/obj/structure/loft_stairs/folding:set_folded": ["fold, mob/living/human/user", "Folds these stairs up into the ceiling (fold TRUE) or lets them down, for user. Returns TRUE if they moved."],
 "/obj/structure/loft_stairs:climb_refusal": ["mob/living/human/H", "Returns why H cannot take these stairs now beyond the usual checks, or null."],
 "/obj/structure/loft_stairs:descent_refusal": ["mob/living/human/H", "Returns why H, at the top, cannot take these stairs back down now, or null."],
+"/obj/structure/loft_stairs:sub_storey_lid_icon": ["", "Draws this hatch's lid open or shut (from above, and from below for a deck hatch)."],
 "/obj/structure/loft_stairs:sub_storey_lid_refusal": ["mob/living/human/user", "Returns why user cannot work this lid from where they are, or null."],
 "/obj/structure/loft_stairs:sub_storey_set_lid": ["shut, mob/living/human/user = null", "Shuts (shut TRUE) or opens this hatch's lid for user. Returns TRUE when it changed."],
 "/obj/structure/loft_stairs:top_turf": ["", "Returns the turf at the top of these stairs, where the loft begins."],

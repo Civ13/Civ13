@@ -354,6 +354,10 @@
 /obj/structure/loft_stairs/below_deck/hatch/watertight
 	name = "watertight hatch"
 	desc = "A steel hatch in the deck with a ladder straight down, its lid dogged shut by a wheel. Stand on it and click it to climb; alt-click it to shut or open it."
+	icon = 'icons/obj/sub_fittings.dmi'
+	icon_state = "wt_hatch"
+	view_icon = 'icons/obj/sub_fittings.dmi'
+	view_state = "wt_hatch_below"
 	watertight = TRUE
 
 /obj/structure/loft_stairs/below_deck/hatch/watertight/climb_refusal(mob/living/human/H)
@@ -365,6 +369,8 @@
 /obj/structure/loft_stairs/deck_ladder/watertight
 	name = "watertight scuttle"
 	desc = "A ladder up through a steel scuttle in the deck above, its lid dogged shut by a wheel. Alt-click it to shut or open it."
+	icon = 'icons/obj/sub_fittings.dmi'
+	icon_state = "wt_scuttle"
 	watertight = TRUE
 
 /obj/structure/loft_stairs/deck_ladder/watertight/climb_refusal(mob/living/human/H)
@@ -376,6 +382,8 @@
 /obj/structure/loft_stairs/deck_ladder/upper/watertight
 	name = "upper watertight scuttle"
 	desc = "A ladder from her upper deck up through a steel scuttle, its lid dogged shut by a wheel. Alt-click it to shut or open it."
+	icon = 'icons/obj/sub_fittings.dmi'
+	icon_state = "wt_scuttle"
 	watertight = TRUE
 
 /obj/structure/loft_stairs/deck_ladder/upper/watertight/climb_refusal(mob/living/human/H)
@@ -422,12 +430,28 @@
 			return FALSE
 		user.visible_message(SPAN_NOTICE("[user] [shut ? "dogs [src] shut" : "opens [src]"]."), SPAN_NOTICE("You [shut ? "dog [src] shut" : "open [src]"]."))
 	lid_shut = shut
+	sub_storey_lid_icon()
 	var/turf/T = get_turf(src)
 	var/datum/hull_ledger/L = T ? hull_ledger_at(T) : null
 	if (L)
 		L.pressure_mapped_at = -1
 	hull_pressure_changed(T)
 	return TRUE
+
+/// Draws this hatch's lid open or shut (from above, and from below for a deck hatch).
+/obj/structure/loft_stairs/proc/sub_storey_lid_icon()
+	if (!watertight)
+		return
+	var/base = istype(src, /obj/structure/loft_stairs/below_deck) ? "wt_hatch" : "wt_scuttle"
+	icon_state = lid_shut ? "[base]_shut" : base
+	var/obj/structure/loft_stairs/below_deck/B = src
+	if (istype(B))
+		B.view_state = lid_shut ? "wt_hatch_below_shut" : "wt_hatch_below"
+		B.hatch_view_show()
+
+/obj/structure/loft_stairs/after_load()
+	..()
+	sub_storey_lid_icon()
 
 #undef SUB_STOREY_LID_TIME
 #undef SUB_STOREY_PLATE_SHEETS
