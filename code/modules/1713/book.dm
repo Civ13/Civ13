@@ -176,12 +176,9 @@
 
 	var/n_name = sanitizeSafe(player_input(usr, "What would you like to label the book?", "Book Labelling", null, "text", null, FALSE), MAX_NAME_LEN)
 
-	// We check loc one level up, so we can rename in clipboards and such. See also: /obj/item/weapon/photo/rename()
+	// Relabel the cover, including in carried containers, without changing the book itself.
 	if ((loc == usr || loc.loc && loc.loc == usr) && usr.stat == FALSE && n_name)
 		name = n_name
-		if (n_name != "paper")
-			desc = "This is a paper titled '" + name + "'."
-
 		add_fingerprint(usr)
 	return
 
