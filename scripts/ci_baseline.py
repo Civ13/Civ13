@@ -760,6 +760,12 @@ SUITES = {
             'code/game/objects/building_levels.dm',
             'code/game/objects/building_collapse.dm',
             'code/game/objects/tile_occupancy.dm')},
+    # Storey reach and sight cost: in_range/Adjacent keep to one storey, loft piece and wall lists.
+    'storey_reach': {'files': ('tests/storey_reach/test_sources.py',),
+        'paths': ('tests/storey_reach/',), 'shared_paths': (
+            'code/modules/multiz/loft_storeys.dm',
+            'code/_helpers/game.dm',
+            'code/_onclick/adjacent.dm')},
     # Hand conditioning and the unarmed skill: recipes, research, punch hooks, skill lists.
     'hand_conditioning': {'files': ('tests/hand_conditioning/test_sources.py',),
         'paths': ('tests/hand_conditioning/', 'code/modules/1713/martial_arts/hand_conditioning.dm'),
