@@ -294,8 +294,6 @@
 /obj/structure/safe/floor tumbler_2_open
 /obj/structure/safe/floor tumbler_2_pos
 /obj/structure/sign/japsign icon_state
-/obj/structure/toilet icon_state
-/obj/structure/toilet open
 /obj/structure/window/barrier/jersey icon_state
 # Zombie City horde zombies are never saved (should_save = FALSE); the drift is
 # the parent zombie's random stats.
