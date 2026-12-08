@@ -351,6 +351,7 @@ var/global/list/power_point_dirty_turfs
 
 /obj/structure/on_runtime_spawn()
 	..()
+	storey_fitting_from_builder(usr) // storey_fittings.dm
 	if (isturf(loc) && aqueduct_joins())
 		aqueduct_update_around(loc)
 	if (water_capacity)

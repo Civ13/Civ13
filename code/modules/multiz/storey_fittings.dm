@@ -16,6 +16,9 @@
 //     people up there at a dense one (a shut door, a table, an engine);
 //   - a chest or crate only takes in, and lets out onto, its own storey
 //     (closets.dm), and what it lets out stays up there.
+// Connections need nothing more: a cable, pipe or shaft on a storey shares its
+// tile with the deck or room under it, so it joins whatever it would join on
+// that tile and the tiles beside it (power, torque, water, air).
 // Floors and walls are not fittings: a storey has its own (loft floors and
 // loft walls). Masts and stairs are refused (storey_fitting_type).
 // A fitting keeps storey_fitting in a save and on a sea crossing, and takes
@@ -60,6 +63,19 @@
 		return
 	var/obj/structure/S = O
 	S.storey_fitting_put(user.loft_floor.storey)
+
+// Built any other way than from a stack (a cable laid from a coil, a kit
+// unfolded, a machine set up) by someone up on a storey beside it: a fitting
+// of their storey too. /obj/structure/on_runtime_spawn (power_points.dm) calls it.
+
+/// Makes this new structure a fitting of the storey that builder, beside it, stands on.
+/obj/structure/proc/storey_fitting_from_builder(mob/builder)
+	if (storey_fitting || !ismob(builder) || !builder.loft_floor || builder.loft_floor.storey <= 0)
+		return
+	var/turf/T = get_turf(src)
+	if (!T || T.z != builder.z || get_dist(T, builder) > 1 || !storey_fitting_type(type) || !loft_at(T, builder.loft_floor.storey))
+		return
+	storey_fitting_put(builder.loft_floor.storey)
 
 /// Makes this structure a fitting of storey on its tile.
 /obj/structure/proc/storey_fitting_put(storey)
