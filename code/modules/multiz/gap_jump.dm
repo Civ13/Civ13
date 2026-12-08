@@ -188,7 +188,7 @@ var/edge_grab_roll
 		return FALSE
 	var/turf/edge = edge_hang_from
 	var/turf/over = edge_hang_turf
-	if (!ledge_landing_clear(edge))
+	if (!ledge_landing_clear(edge, FALSE, TRUE))
 		to_chat(src, SPAN_WARNING("Something up there is in the way."))
 		return FALSE
 	if (edge_stamina(src) < EDGE_HANG_CLIMB_STAMINA)
@@ -206,7 +206,7 @@ var/edge_grab_roll
 	edge_hang_climbing = FALSE
 	if (!climbed || loc != over)
 		return FALSE
-	if (!ledge_landing_clear(edge) || (map && map.check_caribbean_block(src, edge)) || !persistence_movement_allowed(src, edge))
+	if (!ledge_landing_clear(edge, FALSE, TRUE) || (map && map.check_caribbean_block(src, edge)) || !persistence_movement_allowed(src, edge))
 		to_chat(src, SPAN_WARNING("You can't climb up there right now."))
 		return FALSE
 	edge_hang_clear()
@@ -286,7 +286,7 @@ var/edge_grab_roll
 		return FALSE
 	if (storey > 0)
 		return !!loft_walkable(T, H, storey)
-	return !edge_open_air(T) && ledge_landing_clear(T)
+	return !edge_open_air(T) && ledge_landing_clear(T, FALSE, TRUE)
 
 // What a jump from H toward direction does: list(outcome, turf, edge) where
 // outcome is "land" (turf: the far side), "catch" (turf: the last open tile,
