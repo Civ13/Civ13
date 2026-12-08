@@ -1234,6 +1234,65 @@ var/list/vehicle_offset_probe_receipt = list()
 		if (!FS.vehicle_offset_tick())
 			break
 
+	// Corner sliding for frame vehicles (vehicle_free_steer_frame.dm): at
+	// heading 40 a car meets a wall ahead, slides east along it without a
+	// crash, and carries on north past its end without cutting the corner.
+	var/obj/structure/vehicleparts/axis/CS = vehicle_offset_probe_car(40, 15)
+	var/mob/living/human/vehicle_offset_probe_rider/cs_driver = new(locate(41, 15, 1))
+	CS.engine.on = TRUE
+	CS.driver = cs_driver
+	CS.steer_any_driver = TRUE
+	for (var/wx = 36 to 44)
+		new /obj/structure/vehicle_offset_probe_wall(locate(wx, 21, 1))
+	CS.steer_heading = 40
+	CS.steer_float = 40
+	CS.currentspeed = 1
+	CS.vehicle_m_delay = 3
+	CS.moving = TRUE
+	var/list/cs_frames = list()
+	for (var/obj/structure/vehicleparts/frame/F in CS.components)
+		cs_frames += F
+	var/cs_cut = FALSE
+	var/cs_slid = FALSE
+	var/cs_ticks = 0
+	for (cs_ticks = 1 to 400)
+		CS.steer_last = world.time - world.tick_lag
+		CS.vehicle_offset_tick()
+		if (!CS.moving)
+			break
+		var/cs_top = 0
+		var/cs_left = 999
+		for (var/obj/structure/vehicleparts/frame/F in cs_frames)
+			var/list/box = vehicle_offset_probe_px(F)
+			cs_top = max(cs_top, F.y)
+			cs_left = min(cs_left, F.x)
+			if (box[2] + 31 >= 21 * 32 && box[2] <= 21 * 32 + 31 && box[1] + 31 >= 36 * 32 && box[1] <= 44 * 32 + 31)
+				cs_cut = TRUE
+		if (cs_top == 20 && cs_left >= 42)
+			cs_slid = TRUE
+		if (cs_top >= 23)
+			break
+	var/cs_report = "[CS.x],[CS.y],[CS.moving],[CS.steer_angle()],[cs_ticks]"
+	vehicle_offset_probe_assert(cs_slid, "frame_slide_along_a_wall ([cs_report])")
+	vehicle_offset_probe_assert(CS.moving && CS.currentspeed == 1 && CS.x >= 45 && CS.y >= 21 && !cs_cut, "frame_slide_rounds_the_wall_end_without_cutting_it ([cs_report],[cs_cut])")
+	// Turned off, the same car stops at the wall.
+	vehicle_steer_slide = FALSE
+	CS.steer_heading = 40
+	CS.steer_float = 40
+	for (var/wx = CS.x - 1 to CS.x + 3)
+		new /obj/structure/vehicle_offset_probe_wall(locate(wx, CS.y + 5, 1))
+	for (cs_ticks = 1 to 200)
+		CS.steer_last = world.time - world.tick_lag
+		CS.vehicle_offset_tick()
+		if (!CS.moving)
+			break
+	vehicle_steer_slide = TRUE
+	vehicle_offset_probe_assert(!CS.moving, "frame_slide_off_stops_at_the_wall ([CS.x],[CS.y],[cs_ticks])")
+	CS.currentspeed = 0
+	for (var/i = 1 to 60)
+		if (!CS.vehicle_offset_tick())
+			break
+
 	// A hull-sized load: 1000 things on one offset, for the ship and train budget.
 	var/datum/vehicle_offset/H = new(null)
 	for (var/i = 0 to 999)
