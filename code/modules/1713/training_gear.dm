@@ -161,7 +161,7 @@
 		return "You need room to lift."
 	if (!exercise_recipe_era(type))
 		return "Nobody has worked out how to train with this yet."
-	if (both_hands && H.get_inactive_hand())
+	if (both_hands && (H.l_hand == src ? H.r_hand : H.l_hand))
 		return "[capitalize(name)] takes both hands. Empty your other hand first."
 	if (H.exercise_equipment && H.exercise_equipment != src)
 		return "Finish what you are doing or use Stop Exercise first."
@@ -238,6 +238,10 @@
 		return "You are out of breath and set \the [src] down."
 	var/turf/start = H.loc
 	var/ok = lift_wait(H, LIFT_HEAVE_TIME) && H.exercise_token == token && in_hand_of(H) && H.loc == start
+	if (ok)
+		refusal = lift_refusal(H)
+		if (refusal)
+			return refusal
 	if (ok && prob(fumble_chance(H)))
 		lifting = FALSE
 		H.visible_message("<span class='warning'>[H] strains at \the [src] and it slips from their hands.</span>", "<span class='warning'>\The [src] is too heavy for you yet. It slips from your hands.</span>")
@@ -251,6 +255,9 @@
 		return ""
 	if (!ok)
 		return in_hand_of(H) ? "You lose the lift and stop." : "You stop lifting."
+	refusal = lift_refusal(H)
+	if (refusal)
+		return refusal
 	H.training_spend_stamina(duration)
 	if (++reps < LIFT_SET_REPS)
 		if (prob(10))
