@@ -190,6 +190,8 @@ listing was retained. These limits are not waived by a green workflow.
 
 `create_tap_step_button.py` owns the `tap_step_on` and `tap_step_off` HUD toggle (a bare footprint inside a tile's corner marks) in the same three sheets, drawn the same way; the unlit state is greyed like the up and down arrows. Rerun `python3 tools/hud-skin/build_console_style.py` afterwards. `--check` verifies the committed sheets, `--preview <dir>` writes review sheets.
 
+`create_context_display_button.py` owns the `context_display` HUD key (a small display on its stand with three lines of readings) in the same three sheets, drawn the same way. Rerun `python3 tools/hud-skin/build_console_style.py` afterwards. `--check` verifies the committed sheets, `--preview <png>` writes a review sheet that also shows the ConsoleStyle tile.
+
 `create_clay_lime_fire.py` owns `icons/obj/workshop_machines.dmi`: the potter's wheel, bellows, brick mould bench, lime kiln and quicklime. `--check` verifies the committed sheet, `--preview <png>` writes a review sheet on grass, stone, snow and night.
 
 `create_charcoal_clamp.py` owns `icons/obj/charcoal_clamp.dmi`: the empty charcoal clamp hearth, the hearth stacked with logs and the earth-covered clamp smouldering (four-frame smoke loop). `--check` verifies the committed sheet, `--preview <png>` writes a review sheet on grass and dark ground, `--gif <path>` writes the burning loop.
