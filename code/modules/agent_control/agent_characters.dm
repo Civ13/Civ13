@@ -1382,6 +1382,12 @@
 			agent_fail("bad_args", "walk_to needs target or x and y")
 		if (!isnull(step["target"]))
 			agent_resolve_target(step["target"])
+		// The storey to walk to at x,y (storey_routes.dm): 0 the ground, 1 a loft or upper deck, -1 a hold.
+		if (!isnull(step["storey"]))
+			var/storey = text2num("[step["storey"]]")
+			if (!isnum(storey) || storey != round(storey) || abs(storey) > 99)
+				agent_fail("bad_args", "walk_to storey must be a whole number")
+			out["storey"] = storey
 	if (action in list("say", "emote", "ooc"))
 		agent_text_arg(step, "text", 256)
 	if (action == "bug_report")

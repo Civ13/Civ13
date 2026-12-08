@@ -246,8 +246,13 @@
 		return
 	var/turf/goal = get_turf(B)
 	var/assignment = B.persistence_bed_assigned_at
-	var/list/path = click_route_plan(H, get_turf(H), goal)
+	var/list/path_storeys = list()
+	var/list/path_stairs = list()
+	var/list/path = click_route_plan(H, get_turf(H), goal, storey_of(B), path_storeys, path_stairs)
 	if (!islist(path) || !path.len || path.len > 12 || path[path.len] != goal)
+		return
+	// Only a walk on the ground: up on a storey or over stairs, they stay put (storey_routes.dm).
+	if (storey_of(H) || (path_storeys.len && (max(path_storeys) != 0 || min(path_storeys) != 0)))
 		return
 	for (var/turf/T in path)
 		if (!route_step_safe(T))
