@@ -70,3 +70,11 @@ var/bike_mount_runtime_error = FALSE
 	B.buckled_mob = null
 	bike_mount_check(!map_storage.prepare_character_return(H), "an incomplete bicycle seat relationship still holds character return")
 	B.buckled_mob = H
+
+	// Simulate the same control return the human inventory uses when a rider
+	// loses consciousness. A conscious rider can then click to take it back.
+	bike_mount_check(H.return_vehicle_control(B.dwheel), "returning the handlebars leaves the rider seated")
+	bike_mount_check(H.get_active_hand() == first && !H.get_inactive_hand() && B.dwheel.loc == B, "only the inactive hand is available for recovery")
+	B.attack_hand(H)
+	bike_mount_check(B.driver == H && H.buckled == B && (H in B.ontop), "clicking with a free inactive hand does not dismount the rider")
+	bike_mount_check(H.get_active_hand() == first && H.get_inactive_hand() == B.dwheel, "the rider recovers the original handlebars without dropping the other item")
