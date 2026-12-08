@@ -538,8 +538,8 @@
 			"<span class='notice'>You hear how someone starts to grind something in [src].</span>")
 	if (istype(src, /obj/structure/mill/large))
 		icon_state = "mill_large1"
-		spawn(30+rand(1,30))
-			finish_work()
+		// The scheduled finish belongs only to this paid batch.
+		schedule_large_mill_finish(batch_id)
 	else
 		var/total_work = 0
 		// Credit is keyed by worker, so another worker leaving cannot shift it.
@@ -3016,3 +3016,10 @@
 	var/item_name = S.name
 	if (S.use(units))
 		credit_compost(H, item_name, min(10 - current, units / units_per_compost))
+
+// Large mills finish paid work at save time. Their sleeping callback must
+// not finish any subsequent load that started after the save.
+/obj/structure/mill/proc/schedule_large_mill_finish(automatic_batch)
+	spawn(30+rand(1,30))
+		if (!QDELETED(src) && batch_id == automatic_batch)
+			finish_work()

@@ -438,10 +438,12 @@ var/global/list/brick_bench_batches = list(
 	var/obj/item/stack/S = I
 	var/kiln_fuel = solid_fuel_value(S, furnace_fuel_rates)
 	if (kiln_fuel)
+		// Do not drop fuel onto the worker's turf: it can absorb another stack there.
+		if (!H.canUnEquip(S) || !H.transfer_held_item_to(S, src))
+			return
 		record_wood_fuel(S, kiln_fuel)
 		fuel += kiln_fuel
 		to_chat(H, "You place \the [S] in \the [src], refueling it.")
-		H.remove_from_mob(S)
 		qdel(S)
 		return
 	var/is_marble = S.type == /obj/item/stack/material/marble

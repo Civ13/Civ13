@@ -564,7 +564,9 @@
 			continue
 		// The planking of a cabin below deck and its companionway (below_deck.dm).
 		if (sea_crossing_below_deck_ok(M.type))
-			entries += list(list("d", "[M.type]", M.dir))
+			// Steel plating on a storey's planking or deckhead (sub_storeys.dm) goes as a fourth field.
+			var/plated = istype(M, /obj/structure/loft) ? sub_storey_plating_flags(M) : 0
+			entries += list(plated ? list("d", "[M.type]", M.dir, plated) : list("d", "[M.type]", M.dir))
 			continue
 		// A ladder between her deck and hold is built again in pairs.
 		if (sea_crossing_ladder_ok(M.type))
@@ -828,7 +830,9 @@ var/global/list/sea_crossing_marked = list()
 						return null
 					items++
 				if ("d")
-					if (E.len != 3 || !sea_crossing_below_deck_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
+					if ((E.len != 3 && E.len != 4) || !sea_crossing_below_deck_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
+						return null
+					if (E.len == 4 && !(E[4] in list(1, 2, 3)))
 						return null
 				if ("y")
 					if (E.len != 2 || !storey_hide_level(E[2]))
@@ -1148,6 +1152,8 @@ var/global/list/sea_crossing_marked = list()
 		if ("d")
 			var/obj/structure/D = new path(T)
 			D.set_dir(E[3])
+			if (E.len == 4 && istype(D, /obj/structure/loft))
+				sub_storey_plating_restore(D, E[4])
 			return D
 		if ("g")
 			if (skip_mobs && sea_crossing_entry_mob(E))

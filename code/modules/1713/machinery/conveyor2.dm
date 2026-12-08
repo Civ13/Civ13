@@ -118,11 +118,13 @@
 		qdel(src)
 		return
 
-	if(I.loc != user)
+	var/mob/living/carrier = user
+	if (!istype(carrier) || I.loc != carrier || !carrier.item_is_in_hands(I))
 		return
-
-	user.drop_item(I, get_turf(src))
-	return
+	// Move the selected item straight to the belt, not via the worker's tile.
+	if (carrier.canUnEquip(I))
+		carrier.transfer_held_item_to(I, get_turf(src))
+	return TRUE
 
 // attack with hand, move pulled object onto conveyor
 /obj/machinery/conveyor/attack_hand(mob/user)

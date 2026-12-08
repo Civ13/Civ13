@@ -32,8 +32,8 @@ var/global/list/building_collapse_final = list()
 var/global/list/building_collapse_slow = list()
 var/global/building_collapse_running = FALSE
 
-/// Queues roof R to collapse after a delay, using the slow queue when slow is TRUE.
-/proc/building_collapse_queue(obj/roof/R, slow = FALSE)
+/// Queues roof R (or a storey floor, storey_support.dm) to collapse after a delay, using the slow queue when slow is TRUE.
+/proc/building_collapse_queue(obj/R, slow = FALSE)
 	if (!R || QDELETED(R))
 		return
 	if (slow)
@@ -71,7 +71,7 @@ var/global/building_collapse_running = FALSE
 /proc/building_collapse_run(list/queue, budget, stage)
 	var/done = 0
 	while (done < budget && queue.len)
-		var/obj/roof/R = queue[1]
+		var/obj/R = queue[1]
 		if (!QDELETED(R) && queue[R] > world.time)
 			break
 		queue.Cut(1, 2)
@@ -80,8 +80,12 @@ var/global/building_collapse_running = FALSE
 			R.building_collapse_step(stage)
 	return done
 
+/// Advances this part of a building's collapse by one stage. Nothing by default.
+/obj/proc/building_collapse_step(stage)
+	return
+
 /// Advances the roof's collapse by one stage when it is no longer supported.
-/obj/roof/proc/building_collapse_step(stage)
+/obj/roof/building_collapse_step(stage)
 	if (is_supported())
 		return
 	switch (stage)

@@ -185,13 +185,18 @@
 			tops[S] = A
 	for (var/turf/S in ups)
 		if (!loft_at(S, 1))
-			new /obj/structure/loft/upper_deck(S)
+			var/obj/structure/loft/upper_deck/D = new(S)
+			// A steel face on the roof below keeps her deck plated (sub_storeys.dm).
+			if (locate(/obj/covers/steelplating) in ups[S])
+				D.pressure_tight = TRUE
 		for (var/obj/roof/R in S)
 			R.building_pair_id = null
 			R.building_floor_z = 0
 	for (var/turf/S in tops)
 		if (!loft_at(S, 2))
-			new /obj/structure/loft/upper_deck/second(S)
+			var/obj/structure/loft/upper_deck/second/D2 = new(S)
+			if (locate(/obj/covers/steelplating) in tops[S])
+				D2.pressure_tight = TRUE
 	var/list/ladders = list()
 	for (var/turf/S in tops)
 		if (hull_storey_take_level_tile(tops[S], S, 2))

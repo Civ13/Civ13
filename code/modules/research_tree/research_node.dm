@@ -2739,6 +2739,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/building_brace/corbel/wood" = "primitive_construction",
 		"/obj/structure/roof_support/bamboo" = "primitive_construction",
 		"/obj/structure/roof_support/nordic" = "primitive_construction",
+		"/obj/structure/loft/built" = "primitive_construction",
+		"/obj/structure/loft_stairs/built" = "primitive_construction",
 		"/obj/structure/sign/custom" = "primitive_construction",
 		"/obj/structure/sign/custom/plaque" = "primitive_construction",
 		"/obj/structure/sign/signpost" = "primitive_construction",
@@ -2790,6 +2792,10 @@ var/global/list/node_grid_col_cache = null
 		// watertight compartments for built hulls (hull_compartments.dm)
 		"/obj/structure/hull_bulkhead" = "steelmaking",
 		"/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight" = "steelmaking",
+		// watertight hatches between storeys (sub_storeys.dm)
+		"/obj/structure/loft_stairs/below_deck/hatch/watertight" = "steelmaking",
+		"/obj/structure/loft_stairs/deck_ladder/watertight" = "steelmaking",
+		"/obj/structure/loft_stairs/deck_ladder/upper/watertight" = "steelmaking",
 		"/obj/item/fitted_lock/padlock" = "iron_smithing",
 		"/obj/item/weapon/key/blank" = "iron_smithing",
 		"/obj/item/weapon/key/skeleton" = "iron_smithing",
