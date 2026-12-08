@@ -43,8 +43,9 @@
 		holder.update_icon()
 
 /obj/item/flashlight/attack_self(mob/user)
-	if (!isturf(user.loc))
-		to_chat(user, "You cannot turn the light on while in this [user.loc].") //To prevent some lighting anomalities.)
+	// A contained holder cannot light it, but can safely turn it off.
+	if (!on && !isturf(user.loc))
+		to_chat(user, "You cannot turn the light on while in this [user.loc].")
 		return FALSE
 	if (!on && !unlimited && fuel <= 0)
 		to_chat(user, "<span class='warning'>\The [src] [empty_message]. Refill it with [refuel_hint()].</span>")
