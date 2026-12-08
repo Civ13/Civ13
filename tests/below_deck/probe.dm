@@ -256,10 +256,10 @@ var/below_deck_probe_checks = 0
 
 	// ---- Flooding ----
 	var/datum/hull_ledger/L = tiller.craft.ledger
-	L.water = L.capacity() * 0.3
+	L.water = L.capacity() * 0.1
 	foot.storey_tick(ann)
-	below_deck_probe_assert(ann.loft_floor && !isnull(ann.below_deck_warned_at), "knee_deep_warns")
-	L.water = L.capacity() * 0.6
+	below_deck_probe_assert(ann.loft_floor && !isnull(ann.below_deck_warned_at), "knee_deep_warns_in_a_cabin_that_is_her_bilge")
+	L.water = L.capacity() * 0.3
 	var/turf/ladder = get_turf(S)
 	ann.loft_check()
 	below_deck_probe_assert(!ann.loft_floor && ann.loc == ladder && ann.probe_oxy >= 10 && ann.invisibility == initial(ann.invisibility), "full_drives_her_up_the_ladder")
