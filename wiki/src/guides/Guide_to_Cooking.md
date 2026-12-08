@@ -25,8 +25,18 @@ A varied diet, and food your character enjoys, raises how much stamina you can s
 - Once a group is at *plenty*, your body stores no more of it and passes the rest, so you need the toilet sooner. Too much protein or salt also makes you thirstier.
 - **Check Diet** and **Body Status** (IC tab) show each group as depleted, low, adequate or plenty, whether it is rising or falling, and which foods would help the low ones. The Status tab shows your current **Diet energy** bonus.
 - **Examining food** shows its nutrient make-up and any tastes you have already learned about it.
+- Reserves fade slowly while you are awake: a group at plenty stays adequate for about 50 minutes without more of that food.
 
-If two or more groups stay low for about 15 minutes you get a warning, and the bonus fades as your reserves fall. On Nomads maps, if the narrow diet goes on for about 45 minutes more, your stamina also recovers 25% more slowly (never while you are starving). Eating varied food again brings both back gradually. Every group can be grown or hunted in any season: meat and eggs give fat and protein, and grain can be grown in caves or out of season in a powered greenhouse (see [Powered greenhouses](Guide_to_Farming.md#powered-greenhouses)).
+### Well fed
+
+Keeping every group well above adequate, toward plenty, makes you **well fed**. It helps you get more out of a day:
+
+- Skills you train by practice (crafting, farming, medicine, weapons, hunting and the like) improve up to **10% faster**. Strength, stamina and dexterity already gain more from a good diet through workouts, as above.
+- Finishing a mining or chopping action gives back up to **10% of the stamina** it cost, so a well-fed miner gets another rock or two out of each rest. On Push you still work faster and still pay more.
+
+The bonus grows gradually as all four groups fill, so missing one group caps it at about three quarters. An ordinary diet gives normal skill gain and work costs; a poor one adds nothing beyond the warnings below. You get no bonus while starving. **Check Diet** and the **Balance** part of **Body Status** show both numbers.
+
+If two or more groups stay low for about 15 minutes you get a warning, and the bonus fades as your reserves fall. On Nomads maps, if the narrow diet goes on for about 30 minutes more, your stamina also recovers 25% more slowly (never while you are starving). Eating varied food again brings both back gradually. Every group can be grown or hunted in any season: meat and eggs give fat and protein, and grain can be grown in caves or out of season in a powered greenhouse (see [Powered greenhouses](Guide_to_Farming.md#powered-greenhouses)).
 
 ### Scurvy
 
