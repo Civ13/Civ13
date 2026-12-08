@@ -48,6 +48,7 @@ var/ice_cast_runtime = FALSE
 		ice_cast_case(3, "before")
 		ice_cast_case(6, "during")
 		ice_cast_case(9, "open")
+		ice_cover_case()
 	catch (var/exception/e)
 		ice_cast_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = ice_cast_failures, "runtime_error" = ice_cast_runtime)), "result.json")
@@ -78,3 +79,26 @@ var/ice_cast_runtime = FALSE
 	else
 		ice_cast_check(!hole.open() && !QDELETED(hole), "the hole has expired but its cleanup has not run")
 		ice_cast_check(rod.bait_uses == 2 && G.stock == G.capacity, "expiry [expire] the cast spends neither bait nor fish stock")
+
+/proc/ice_cover_case()
+	var/turf/T = locate(6, 9, 1)
+	T.ChangeTurf(/turf/floor/beach/water/ice, FALSE, FALSE)
+	T = locate(6, 9, 1)
+	var/mob/living/human/H = new(get_step(T, SOUTH))
+	H.hand = 0
+	H.a_intent = I_HELP
+	var/obj/item/weapon/material/pickaxe/tool = new(H.loc)
+	ice_cast_check(H.put_in_r_hand(tool) && !T.iscovered(), "a cutter with a held tool has uncovered ice")
+	var/list/placed = list(null)
+	spawn(10)
+		ice_cast_check(!H.may_do_after, "another builder finishes boarding over the tile during the cut")
+		placed[1] = new /obj/covers/repairedfloor(T)
+	ice_hole_cut(T, tool, H)
+	var/obj/covers/repairedfloor/planking = placed[1]
+	ice_cast_check(planking && T.iscovered(), "the builder's planks remain over the ice")
+	ice_cast_check(!(locate(/obj/structure/ice_hole) in T), "cutting cannot finish underneath newly placed planks")
+	var/obj/structure/ice_hole/old_hole = locate() in T
+	if (old_hole)
+		qdel(old_hole)
+	qdel(planking)
+	ice_cast_check(ice_hole_cut(T, tool, H) && (locate(/obj/structure/ice_hole) in T), "the same tool cuts a hole once the ice is uncovered")

@@ -1429,7 +1429,14 @@ var/global/list/loft_treads = null
 	if (why)
 		to_chat(src, SPAN_WARNING(why))
 		return FALSE
-	var/obj/structure/loft/L = loft_walkable(S.top_turf(), src, S.storey)
+	return loft_board(loft_walkable(S.top_turf(), src, S.storey))
+
+// Onto storey floor L: up stairs (loft_climb), or straight across from a
+// hillside at its height (storey_building.dm).
+/// Puts this human up on loft floor L, gliding onto its tile. Returns TRUE.
+/mob/living/human/proc/loft_board(obj/structure/loft/L)
+	if (!L)
+		return FALSE
 	stop_pulling()
 	if (pulledby)
 		pulledby.stop_pulling()
@@ -1567,12 +1574,18 @@ var/global/list/loft_treads = null
 	var/obj/structure/loft/L = storey_fitting_edge_blocks(here, dest, loft_floor.storey) ? null : loft_walkable(dest, src, loft_floor.storey)
 	if (L)
 		loft_floor = L
-		loft_glide_to(dest, max(1, isnull(delay) ? loft_step_delay() : delay))
+		var/step_time = max(1, isnull(delay) ? loft_step_delay() : delay)
+		loft_glide_to(dest, step_time)
 		// Heard in the room below as well as up here.
 		playsound(dest, "woodfootsteps", L.step_volume, TRUE)
 		L.storey_stepped(src)
 		loft_wall_sight_update()
 		loft_under_sight_update()
+		// Onto built stairs up to the next storey, the way they climb (storey_building.dm).
+		storey_stairs_walked_onto(dest, direct, step_time)
+		return TRUE
+	// Off the storey's edge onto a hillside at its height (storey_building.dm).
+	if (storey_step_off_to_hill(here, dest, delay))
 		return TRUE
 	if (world.time >= loft_warned_at + 20)
 		loft_warned_at = world.time
@@ -1638,10 +1651,11 @@ var/global/list/loft_treads = null
 	loft_sight_moved(H, T)
 	if (H.loft_floor || H.loft_stairs_watch == T || !H.client || H.stat || H.lying || H.buckled || !isturf(OL) || OL.z != T.z)
 		return
-	var/obj/structure/loft_stairs/S = locate() in T
-	if (!S || !S.walk_on_climbs)
-		return
-	loft_climb_later(H, T, S, OL)
+	// Stairs from a storey up there (storey_building.dm) are not climbed from the room.
+	for (var/obj/structure/loft_stairs/S in T)
+		if (S.walk_on_climbs && !S.from_storey)
+			loft_climb_later(H, T, S, OL)
+			return
 
 /// Climbs H up loft stairs S once they stand on T, having come from the foot of the stairs.
 /proc/loft_climb_later(mob/living/human/H, turf/T, obj/structure/loft_stairs/S, turf/from)

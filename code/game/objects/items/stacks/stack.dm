@@ -1654,7 +1654,7 @@
 		secondary_refund(H)
 		return
 	// One floor and one wall per tile (tile_occupancy.dm).
-	var/tile_refusal = tile_build_refusal(get_turf(build_loc), recipe.result_type)
+	var/tile_refusal = tile_build_refusal(get_turf(build_loc), recipe.result_type, user)
 	// One railing along each side of a tile (railing_built.dm).
 	if (!tile_refusal)
 		tile_refusal = railing_build_refusal(get_turf(build_loc), recipe.result_type, user)
@@ -1911,7 +1911,7 @@
 				secondary_refund(H)
 				return
 	// The tile may have gained a floor or wall during the wait.
-	tile_refusal = tile_build_refusal(get_turf(build_loc), recipe.result_type)
+	tile_refusal = tile_build_refusal(get_turf(build_loc), recipe.result_type, user)
 	if (!tile_refusal)
 		tile_refusal = railing_build_refusal(get_turf(build_loc), recipe.result_type, user)
 	if (tile_refusal)

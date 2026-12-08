@@ -768,6 +768,14 @@ SUITES = {
             'code/modules/multiz/loft_storeys.dm',
             'code/_helpers/game.dm',
             'code/_onclick/adjacent.dm')},
+    # Building storeys up a house: loft walls, stairs from a storey, hillside steps.
+    'storey_building': {'files': ('tests/storey_building/test_sources.py',),
+        'paths': ('tests/storey_building/', 'code/modules/multiz/storey_building.dm'), 'shared_paths': (
+            'code/modules/multiz/loft_storeys.dm',
+            'code/modules/multiz/storey_fittings.dm',
+            'code/game/objects/tile_occupancy.dm',
+            'code/game/turfs/turf.dm',
+            'config/crafting/material_recipes_global.txt')},
     # Gap jumps: Jump Across, catching an edge you come up short of or walk off, hanging.
     'gap_jump': {'files': ('tests/gap_jump/test_sources.py',),
         'paths': ('tests/gap_jump/', 'code/modules/multiz/gap_jump.dm'), 'shared_paths': (
