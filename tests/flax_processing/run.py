@@ -30,7 +30,9 @@ ENTRY_CONTRACTS = (
 CONTROLS = {
     'payment': ('if (!use(2))', 'if (FALSE)', 'FAIL: bundle payment'),
     'replay': ('\tB.stage++', '\t// omitted stage advance', 'FAIL: comb stage advances'),
-    'persistence': ('return key == "soaking" || ..()', 'return ..()', 'FAIL: soaking lock excluded'),
+    # Bypass both the explicit exclusion and the inherited tmp-field check
+    # for this one action lock in the staged negative-control copy only.
+    'persistence': ('return key == "soaking" || ..()', 'return key != "soaking" && ..()', 'FAIL: soaking lock excluded'),
 }
 LOG_LIMIT = 16 * 1024 * 1024
 INPUT_LIMIT = 2 * 1024 * 1024
