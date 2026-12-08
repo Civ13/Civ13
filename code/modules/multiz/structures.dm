@@ -158,6 +158,7 @@
 		M.persistence_set_loc(destination)
 		if (ishuman(M))
 			var/mob/living/human/climber = M
+			storey_ladder_arrived(climber, get_turf(climber)) // storey_cellars.dm: off a storey, or into the cellar a tunnel opens on
 			climber.room_description_step() // room_descriptions.dm
 		for (var/obj/item/I in M)
 			I.update_light()
@@ -446,6 +447,7 @@
 		M.persistence_set_loc(target.loc)
 		if (ishuman(M))
 			var/mob/living/human/climber = M
+			storey_ladder_arrived(climber, get_turf(climber)) // storey_cellars.dm: off a storey, or into the cellar a tunnel opens on
 			climber.room_description_step() // room_descriptions.dm
 		M.visible_message(
 			"<span class='notice'>\A [M] climbs [istop ? "down" : "up"] \a [src].</span>",

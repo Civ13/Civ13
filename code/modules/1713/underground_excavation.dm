@@ -31,15 +31,18 @@
 	return null
 
 // Drops the dirt piles dug out of the ground onto T.
-/proc/excavation_spoil(turf/T, piles)
+/proc/excavation_spoil(turf/T, piles, storey = 0)
 	if (!T || piles <= 0)
 		return
 	for (var/i in 1 to piles)
-		new /obj/item/weapon/barrier(T)
+		var/obj/item/weapon/barrier/pile = new(T)
+		// Dug in a cellar: the earth is heaped on its floor (multiz/storey_cellars.dm).
+		if (storey)
+			pile.loft_item_put_up(storey)
 
 // The earth from a freshly dug tunnel shaft, left at the digger's feet.
 /proc/excavation_shaft_spoil(mob/user)
-	excavation_spoil(get_turf(user), EXCAVATION_SHAFT_PILES)
+	excavation_spoil(get_turf(user), EXCAVATION_SHAFT_PILES, storey_of(user))
 	to_chat(user, SPAN_NOTICE("You heap the earth from the shaft into dirt piles."))
 
 // Digs out a soft rock tile, or clears a rubble tile, with a shovel. The tile

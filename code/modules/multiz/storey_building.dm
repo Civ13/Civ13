@@ -123,7 +123,9 @@
 /mob/living/human/proc/storey_stairs_walked_onto(turf/dest, direct, step_time)
 	if (!loft_floor || !client)
 		return
-	for (var/obj/structure/loft_stairs/built/S in dest)
+	for (var/obj/structure/loft_stairs/S in dest)
+		if (!istype(S, /obj/structure/loft_stairs/built) && !istype(S, /obj/structure/loft_stairs/cellar))
+			continue
 		if (S.from_storey == loft_floor.storey && (direct & S.dir))
 			addtimer(CALLBACK(src, PROC_REF(storey_stairs_climb_after), S, dest), step_time)
 			return
