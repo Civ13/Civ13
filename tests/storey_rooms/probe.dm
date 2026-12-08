@@ -101,7 +101,8 @@ var/storey_rooms_probe_checks = 0
 	// Up on the loft: two rooms either side of the loft wall.
 	var/list/east = room_description_tiles(locate(7, 5, 1), 1)
 	var/list/west = room_description_tiles(locate(4, 5, 1), 1)
-	storey_rooms_probe_assert(east?.len == 6 && !(locate(5, 5, 1) in east), "east_loft_room_six_tiles")
+	var/turf/door_tile = locate(5, 5, 1)
+	storey_rooms_probe_assert(east?.len == 6 && !(door_tile in east), "east_loft_room_six_tiles")
 	storey_rooms_probe_assert(west?.len == 3, "west_loft_room_three_tiles")
 	storey_rooms_probe_assert(!room_description_tiles(locate(5, 4, 1), 1) && !room_description_tiles(locate(8, 5, 1), 1), "no_room_on_a_wall_or_off_the_boards")
 	var/list/east_exits = room_description_exits(east, 1)
