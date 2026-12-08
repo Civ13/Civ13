@@ -879,7 +879,8 @@
 	if (src && loc)
 		if (--kill_count < 1)
 			for (var/atom/movable/AM in loc)
-				do_bullet_act(AM)
+				if (loft_shot_reaches(AM)) // loft_storeys.dm
+					do_bullet_act(AM)
 			do_bullet_act(loc)
 			on_impact(loc) //for any final impact behaviours
 			qdel(src)
@@ -897,7 +898,8 @@
 		var/datum/vector_loc/next_location = trajectory.return_location(location)
 		if (!next_location)
 			for (var/atom/movable/AM in loc)
-				do_bullet_act(AM)
+				if (loft_shot_reaches(AM)) // loft_storeys.dm
+					do_bullet_act(AM)
 			do_bullet_act(loc)
 			on_impact(loc)
 			qdel(src)

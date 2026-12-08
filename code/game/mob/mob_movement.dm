@@ -524,8 +524,9 @@
 	// Up on a loft storey: walk across it or down its stairs (loft_storeys.dm).
 	if (mob.loft_floor && ishuman(mob))
 		var/mob/living/human/loft_walker = mob
-		move_delay = world.time + loft_walker.loft_step_delay()
-		loft_walker.loft_step(direct)
+		var/loft_delay = loft_walker.loft_step_delay()
+		move_delay = world.time + loft_delay
+		loft_walker.loft_step(direct, loft_delay)
 		return
 
 	// On top of a vehicle: walk across its roof or jump off (vehicle_decks.dm).
