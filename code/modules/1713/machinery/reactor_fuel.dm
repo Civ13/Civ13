@@ -259,7 +259,7 @@
 	for (var/path in all)
 		names[all[path][4]] = path
 	var/choice = player_input(L, "Which fuel should the bench make?", "Fuel fabrication", null, "anything", names, TRUE)
-	if (!choice || L.incapacitated() || get_dist(L, src) > 1)
+	if (!choice || L.incapacitated() || !within_reach(L, src))
 		return
 	set_product(names[choice])
 	to_chat(L, SPAN_NOTICE("You set up the jigs for a [choice]."))

@@ -263,7 +263,7 @@
 	return null
 
 /obj/structure/train_hopper_lever/attack_hand(mob/living/user)
-	if (!istype(user, /mob/living/human) || user.incapacitated() || get_dist(user, src) > 1)
+	if (!istype(user, /mob/living/human) || user.incapacitated() || !within_reach(user, src))
 		return
 	var/obj/structure/trains/platform/P = hopper()
 	if (!P)

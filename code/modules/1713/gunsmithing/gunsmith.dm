@@ -335,7 +335,7 @@
 // A press in either window, turned into the request the bench has always handled.
 /obj/structure/gunbench/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	var/mob/living/human/H = user
-	if (!istype(H) || H.stat || get_dist(src, H) > 2)
+	if (!istype(H) || H.stat || !within_reach(src, H, 2))
 		return TRUE
 	var/value = "[params["value"]]"
 	var/list/href_list

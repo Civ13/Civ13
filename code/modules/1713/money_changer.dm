@@ -146,7 +146,7 @@
 
 /obj/structure/closet/crate/money_changer/examine(mob/user, distance = -1)
 	..()
-	if (get_dist(user, src) <= 2)
+	if (within_reach(user, src, 2))
 		to_chat(user, SPAN_NOTICE(rates_text()))
 
 /obj/structure/closet/crate/money_changer/attack_hand(mob/living/human/user)

@@ -140,7 +140,7 @@
 /// Lays the mosaic canvas C held by user onto the floor at T. Returns TRUE when it was placed.
 /proc/mosaic_lay(mob/user, obj/item/canvas/mosaic/C, turf/T)
 	var/mob/living/holder = user
-	if (!istype(holder) || QDELETED(C) || !T || get_dist(holder, T) > 1 || C.loc != holder || !holder.item_is_in_hands(C))
+	if (!istype(holder) || QDELETED(C) || !T || !within_reach(holder, T) || C.loc != holder || !holder.item_is_in_hands(C))
 		return FALSE
 	var/list/spots = mosaic_footprint(T, C.tiles)
 	if (spots.len != C.tiles * C.tiles)

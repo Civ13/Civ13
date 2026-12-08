@@ -10,10 +10,10 @@
 	return var_name == "last_message" || ..()
 
 /obj/structure/telecom/terminal/attack_hand(mob/living/human/H)
-	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || H.z != z || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || H.z != z || !within_reach(H, src))
 		return
 	var/choice = player_input(H, "Local network terminal", name, null, "anything", list("Send", "Power", "Cancel"), FALSE)
-	if (!H || H.stat != CONSCIOUS || !H.can_use_hands() || H.z != z || get_dist(H, src) > 1)
+	if (!H || H.stat != CONSCIOUS || !H.can_use_hands() || H.z != z || !within_reach(H, src))
 		return
 	if (choice == "Power")
 		enabled = !enabled
@@ -21,7 +21,7 @@
 			powersource.update_power(-powerneeded, 1, src)
 	if (choice == "Send")
 		var/message = player_input(H, "Message to connected terminals (200 characters)", name, null, "text", null, TRUE)
-		if (H && H.stat == CONSCIOUS && H.can_use_hands() && H.z == z && get_dist(H, src) <= 1)
+		if (H && H.stat == CONSCIOUS && H.can_use_hands() && H.z == z && within_reach(H, src))
 			to_chat(H, "Delivered to [send_network_message(sanitize(message, 200))] terminals.")
 
 /// Sends message to terminals on the network. Returns the number reached, or 0 if it cannot send.

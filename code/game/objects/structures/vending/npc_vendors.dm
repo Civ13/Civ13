@@ -118,7 +118,7 @@
 	var/mob/living/human/H = user
 	if (!istype(H) || stat)
 		return TRUE
-	if (get_dist(src, H) > 2)
+	if (!within_reach(src, H, 2))
 		to_chat(H, SPAN_WARNING("You're too far away!"))
 		return TRUE
 	shop_act(H, list("[action]" = "[params["value"]]"))

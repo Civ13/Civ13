@@ -345,7 +345,7 @@
 	if (!usr || !usr.client)
 		return
 	var/mob/living/human/user = usr
-	if (!istype(user) || user.stat || get_dist(src, user) > 2)
+	if (!istype(user) || user.stat || !within_reach(src, user, 2))
 		return
 
 	// Purchase actions must carry their original window state through ui_act().

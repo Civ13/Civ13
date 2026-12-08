@@ -59,7 +59,7 @@
 
 /// Returns TRUE when H is fit and near capstan C on the hull's deck to join the shanty.
 /datum/hull_ledger/proc/shanty_hand_ready(mob/living/human/H, obj/structure/hull_capstan/C)
-	return !QDELETED(H) && !QDELETED(C) && !H.stat && !H.lying && !H.restrained() && deck_holds(get_turf(H)) && H.z == C.z && get_dist(H, C) <= 1 && hull_ledger_at(get_turf(C)) == src
+	return !QDELETED(H) && !QDELETED(C) && !H.stat && !H.lying && !H.restrained() && deck_holds(get_turf(H)) && H.z == C.z && within_reach(H, C) && hull_ledger_at(get_turf(C)) == src
 
 /// Has H join or leave the capstan shanty chorus.
 /datum/hull_ledger/proc/toggle_shanty_hand(mob/living/human/H, obj/structure/hull_capstan/C)
@@ -223,6 +223,8 @@
 		if (!C)
 			continue
 		for (var/mob/living/human/M in range(1, C))
+			if (storey_out_of_reach(C, M))
+				continue
 			if (M == H || (M in .) || M.stat || M.lying || M.restrained() || !deck_holds(get_turf(M)))
 				continue
 			. += M
@@ -254,7 +256,7 @@
 	if (verse && !QDELETED(verse))
 		verse.quiet_end = done
 		qdel(verse)
-	if (!done || !craft || !craft.anchored || get_dist(H, src) > 1)
+	if (!done || !craft || !craft.anchored || !within_reach(H, src))
 		to_chat(H, SPAN_WARNING("Her anchor is still down."))
 		return FALSE
 	if (L && L.anchor_shanty)

@@ -139,10 +139,10 @@
 		return
 	var/choice = WWinput(H, "Hail which ship? Her whole crew hears it.", "Hail", "Cancel", choices + list("Cancel"))
 	var/datum/craft/other = choices[choice]
-	if (!istype(other) || QDELETED(src) || QDELETED(at) || get_dist(H, at) > 1)
+	if (!istype(other) || QDELETED(src) || QDELETED(at) || !within_reach(H, at))
 		return
 	var/text = player_input(H, "What do you call across to her?", "Hail", "", "text", null, TRUE)
-	if (isnull(text) || QDELETED(src) || QDELETED(other) || QDELETED(at) || get_dist(H, at) > 1)
+	if (isnull(text) || QDELETED(src) || QDELETED(other) || QDELETED(at) || !within_reach(H, at))
 		return
 	text = sanitize(copytext(text, 1, CRAFT_HAIL_LENGTH))
 	if (!hail(other, text, H))

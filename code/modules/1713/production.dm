@@ -1871,7 +1871,7 @@
 				if (QDELETED(src) || QDELETED(loader) || QDELETED(W))
 					return
 				load_barrel(FALSE)
-				if (work_barrel || W.loc != user || user.z != z || get_dist(user, src) > 1)
+				if (work_barrel || W.loc != user || user.z != z || !within_reach(user, src))
 					return
 				if (!W.reagents || W.reagents.get_free_space() <= 0)
 					to_chat(user, SPAN_WARNING("The barrel has no room for oil."))

@@ -211,9 +211,9 @@
 /// Returns the section of the locomotive from which user can work the controls, or null when none.
 /obj/structure/trains/locomotive/proc/control_spot(mob/user)
 	var/list/L = body_layout()
-	if (user && L && L["cab2"] && get_dist(user, src) > 1)
+	if (user && L && L["cab2"] && !within_reach(user, src))
 		var/obj/structure/trains/platform/rear = rear_cab()
-		if (rear && get_dist(user, rear) <= 1)
+		if (rear && within_reach(user, rear))
 			return rear
 	if (!L || L["cab"] == 1)
 		return src

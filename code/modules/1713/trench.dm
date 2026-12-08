@@ -152,7 +152,7 @@
 
 /turf/floor/trench/examine(mob/user, distance = -1, infix = "", suffix = "")
 	. = ..()
-	if (!user || get_dist(src, user) > 2)
+	if (!user || !within_reach(src, user, 2))
 		return
 	to_chat(user, SPAN_NOTICE("Depth: [1 + trench_cut] step[trench_cut ? "s" : ""]. Lining: [trench_lining ? trench_lining : "none"]."))
 	if (!flooded)

@@ -307,12 +307,12 @@ var/global/pollution_cleaned_total = 0
 
 /// Scatters crushed charcoal from C over polluted ground to clean it, taking a short time. Returns TRUE when it was used.
 /turf/floor/proc/pollution_scatter_charcoal(obj/item/stack/ore/charcoal/C, mob/living/human/user)
-	if (get_dist(src, user) > 1)
+	if (!within_reach(src, user))
 		return FALSE
 	user.visible_message(SPAN_NOTICE("[user] starts scattering crushed charcoal over the soiled ground."), SPAN_NOTICE("You start scattering crushed charcoal over the soiled ground."))
 	if (!do_after(user, 30, src))
 		return FALSE
-	if (QDELETED(C) || C.amount < 1 || user.get_active_hand() != C || get_dist(src, user) > 1 || pollution < 1)
+	if (QDELETED(C) || C.amount < 1 || user.get_active_hand() != C || !within_reach(src, user) || pollution < 1)
 		return FALSE
 	C.use(1)
 	var/cleaned = -pollution_spread(src, -20, 1)
@@ -334,7 +334,7 @@ var/global/pollution_cleaned_total = 0
 
 /turf/floor/examine(mob/user, distance = -1, infix = "", suffix = "")
 	. = ..()
-	if (pollution >= 1 && user && get_dist(src, user) <= 2)
+	if (pollution >= 1 && user && within_reach(src, user, 2))
 		to_chat(user, SPAN_NOTICE(pollution_ground_description()))
 		if (ishuman(user))
 			var/mob/living/human/H = user

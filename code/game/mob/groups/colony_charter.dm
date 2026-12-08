@@ -186,7 +186,7 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 	var/client/C = H.client
 	if (!C || C.mob != H || !C.ckey || IsGuestKey(C.key) || C.inactivity >= 10 MINUTES)
 		return null
-	if (H.persistence_owner_ckey != C.owner_key() || !isturf(H.loc) || H.z != z || get_dist(H, src) > 1)
+	if (H.persistence_owner_ckey != C.owner_key() || !isturf(H.loc) || H.z != z || !within_reach(H, src))
 		return null
 	if (H.civilization && H.civilization != "none")
 		if (colony_faction_id(H) != origin)
@@ -215,7 +215,7 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 		return "Colonies can only be planted in a land of the wider world."
 	if (faction)
 		return "A charter already hangs here."
-	if (!isturf(loc) || user.stat || get_dist(user, src) > 1)
+	if (!isturf(loc) || user.stat || !within_reach(user, src))
 		return "You must stand beside the charter post."
 	// The leader of the colony holding this land's claim plants its charter again (island_claim.dm).
 	var/claimed = island_claim_leader_parent(user)

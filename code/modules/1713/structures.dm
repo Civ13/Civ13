@@ -1391,7 +1391,7 @@
 		var/how = WWinput(H, "Paint the flag by hand, or from a design code someone saved?", "Flag Making", "Paint it", list("Paint it", "Use a design code", "Cancel"))
 		if (how == "Use a design code")
 			var/code = design_code_ask(H, "Flag Making", "Paste the flag's design code (it starts with C13POLE/).")
-			if (!code || QDELETED(src) || !uncolored || get_dist(H, src) > 1)
+			if (!code || QDELETED(src) || !uncolored || !within_reach(H, src))
 				return
 			var/list/design = pole_flag_parse(code)
 			if (!design)
@@ -1785,7 +1785,7 @@
 	..()
 
 /obj/structure/torch_stand/attack_hand(mob/user as mob)
-	if (istype(user, /mob/living/human) && (user in range(1,src)))
+	if (istype(user, /mob/living/human) && within_reach(user, src))
 		storage.open(user)
 		update_icon()
 	else

@@ -90,7 +90,7 @@
 
 /// Returns TRUE when patient H is a present, able player at the anchored clinic.
 /obj/structure/workshop_machine/immunization_clinic/proc/clinic_present(mob/living/human/H)
-	return !QDELETED(src) && anchored && isturf(loc) && !QDELETED(H) && istype(H) && H.client && H.client.mob == H && !H.incapacitated() && !H.inducedSSD && !H.droid && !H.orc && !H.crab && isturf(H.loc) && H.z == z && get_dist(src, H) <= 1 && Adjacent(H) && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
+	return !QDELETED(src) && anchored && isturf(loc) && !QDELETED(H) && istype(H) && H.client && H.client.mob == H && !H.incapacitated() && !H.inducedSSD && !H.droid && !H.orc && !H.crab && isturf(H.loc) && H.z == z && within_reach(src, H) && Adjacent(H) && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
 
 /obj/structure/workshop_machine/immunization_clinic/examine(mob/user, distance)
 	..()
@@ -141,6 +141,8 @@
 	var/client/operator = H.client
 	var/list/candidates = list(H)
 	for (var/mob/living/human/P in range(1, src))
+		if (storey_out_of_reach(src, P))
+			continue
 		if (P != H && clinic_present(P) && P.client != operator && P.Adjacent(H))
 			candidates += P
 	var/mob/living/human/patient = WWinput(H, "Who should receive a cholera vaccine dose?", "Immunization Clinic", "Cancel", candidates + "Cancel")

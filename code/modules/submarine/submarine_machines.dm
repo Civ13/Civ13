@@ -68,7 +68,7 @@
 		return FALSE
 	if(user.incapacitated() || user.lying)
 		return FALSE
-	if(get_dist(user, src) > 1)
+	if(!within_reach(user, src))
 		return FALSE
 	if(!my_sub)
 		to_chat(user, "<span class='notice'>No submarine link detected.</span>")

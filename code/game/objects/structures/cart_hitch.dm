@@ -205,7 +205,7 @@
 	var/turf/L = get_turf(A)
 	if (get_dist(src, L) > 1 || loc == L)
 		var/turf/T = left
-		if (!T || T == L || get_dist(T, L) > 1 || T.z != z)
+		if (!T || T == L || !within_reach(T, L) || T.z != z)
 			T = get_step(L, turn(A.dir, 180))
 		if (!T || get_dist(src, T) > CART_HITCH_SLACK || !cart_hitch_cell_clear(T, src, A))
 			if (get_dist(src, L) > CART_HITCH_SLACK || loc == L)

@@ -121,10 +121,10 @@ var/global/list/civ_relay_outbound_queue = list()
 			condition = max(0, condition - 25)
 
 /obj/structure/telecom/relay/attack_hand(mob/living/human/H)
-	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !within_reach(H, src))
 		return
 	var/choice = player_input(H, "Power it, set its network key, or repair it with electronics or copper wire. Drag an adjacent laid cable onto it to power it.", name, null, "anything", list("Power", "Network key", "Cancel"), FALSE)
-	if (!H || H.stat != CONSCIOUS || get_dist(H, src) > 1 || !H.can_use_hands())
+	if (!H || H.stat != CONSCIOUS || !within_reach(H, src) || !H.can_use_hands())
 		return
 	if (choice == "Power")
 		enabled = !enabled
@@ -133,7 +133,7 @@ var/global/list/civ_relay_outbound_queue = list()
 		to_chat(H, "You switch [src] [enabled ? "on" : "off"].")
 	if (choice == "Network key")
 		var/value = player_input(H, "Network key: 1 to [CIV_RELAY_KEY_LIMIT] lowercase letters, digits, - or _. Only relays with the same key exchange messages. Leave it empty to take the relay off the air.", name, network_key, "text", null, TRUE)
-		if (isnull(value) || !H || get_dist(H, src) > 1 || H.stat != CONSCIOUS || !H.can_use_hands())
+		if (isnull(value) || !H || !within_reach(H, src) || H.stat != CONSCIOUS || !H.can_use_hands())
 			return
 		value = lowertext(trim(value))
 		if (!length(value))
@@ -153,7 +153,7 @@ var/global/list/civ_relay_outbound_queue = list()
 		restore = CIV_RELAY_REPAIR_COPPER
 	if (!restore)
 		return ..()
-	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !within_reach(H, src))
 		return
 	if (enabled)
 		to_chat(H, "Switch [src] off before working on it.")
@@ -168,7 +168,7 @@ var/global/list/civ_relay_outbound_queue = list()
 	if (S.amount < 1)
 		return
 	H.visible_message("[H] starts repairing [src].", "You start repairing [src].")
-	if (!do_after(H, 50, src) || !S || S.amount < 1 || enabled || get_dist(H, src) > 1)
+	if (!do_after(H, 50, src) || !S || S.amount < 1 || enabled || !within_reach(H, src))
 		return
 	S.use(1)
 	condition = min(100, condition + restore)

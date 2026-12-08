@@ -347,7 +347,7 @@
 /// Returns TRUE when user stands close enough to look over this weapon without holding it.
 /obj/item/weapon/gun/proc/weapon_inspect_can_look(mob/living/human/user)
 	var/turf/T = get_turf(src)
-	if (!T || !isturf(user.loc) || get_dist(user, T) > 1 || user.incapacitated())
+	if (!T || !isturf(user.loc) || !within_reach(user, T) || user.incapacitated())
 		return FALSE
 	if (isturf(loc))
 		return TRUE

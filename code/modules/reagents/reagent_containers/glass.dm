@@ -345,7 +345,7 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 
 /obj/item/weapon/reagent_containers/glass/barrel/proc/ingredient_actor_ready(obj/item/I, mob/living/user)
 	var/turf/site = get_turf(src)
-	return !QDELETED(src) && !QDELETED(I) && !QDELETED(user) && istype(user, /mob/living) && site && isturf(user.loc) && user.z == site.z && (loc == user || (isturf(loc) && get_dist(user, site) <= 1)) && I.loc == user && user.item_is_in_hands(I) && user.canUnEquip(I) && !user.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
+	return !QDELETED(src) && !QDELETED(I) && !QDELETED(user) && istype(user, /mob/living) && site && isturf(user.loc) && user.z == site.z && (loc == user || (isturf(loc) && within_reach(user, site))) && I.loc == user && user.item_is_in_hands(I) && user.canUnEquip(I) && !user.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
 
 /obj/item/weapon/reagent_containers/glass/barrel/proc/payload_fits_without_loss(datum/reagents/source)
 	// Check real holder clamping/pruning with volumes only; never copy live data,

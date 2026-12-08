@@ -303,7 +303,7 @@
 	var/loads = 0
 	var/made = 0
 	var/turf/T = get_turf(src)
-	while (!QDELETED(C) && C.amount > 0 && C.loc == H && get_dist(H, src) <= 1 && anchored)
+	while (!QDELETED(C) && C.amount > 0 && C.loc == H && within_reach(H, src) && anchored)
 		if (arrastra_mercury() < AMALGAM_WET_MERCURY)
 			to_chat(H, SPAN_WARNING("The quicksilver in the trough is spent."))
 			break

@@ -245,7 +245,7 @@ var/global/mountain_seam_marked = FALSE
 	var/worker_key = "\ref[H]"
 	if (mountain_seam_busy[tile_key] || mountain_seam_busy[worker_key] || H.pickaxe_mining_action || !H.may_do_after)
 		return FALSE
-	if (get_dist(H, T) > 1)
+	if (!within_reach(H, T))
 		return FALSE
 	mountain_seam_busy[tile_key] = TRUE
 	mountain_seam_busy[worker_key] = TRUE
@@ -258,7 +258,7 @@ var/global/mountain_seam_marked = FALSE
 	var/done = do_after(H, time, T)
 	if (work_animation)
 		work_animation.stop()
-	if (done && P.loc == H && get_dist(H, T) <= 1 && mountain_seam_ground(T))
+	if (done && P.loc == H && within_reach(H, T) && mountain_seam_ground(T))
 		H.adaptStat("strength", 1)
 		mountain_seam_yield(T, H)
 		. = TRUE

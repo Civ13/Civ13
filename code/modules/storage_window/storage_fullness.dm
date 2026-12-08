@@ -34,6 +34,6 @@
 	. = ..()
 	if (istype(src, /obj/item/weapon/storage/internal) || !user)
 		return
-	if (loc != user && get_dist(user, src) > 1)
+	if (loc != user && !within_reach(user, src))
 		return
 	to_chat(user, SPAN_NOTICE(storage_fullness_text(fullness())))

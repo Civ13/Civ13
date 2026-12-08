@@ -226,14 +226,14 @@
 
 /obj/structure/subsea_cable_drum/attack_hand(mob/user)
 	var/mob/living/human/H = user
-	if (!istype(H) || H.stat != CONSCIOUS || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat != CONSCIOUS || !within_reach(H, src))
 		return ..()
 	var/list/choices = list(paying ? "Stop paying out" : "Pay out")
 	if (!paying && stored > 0)
 		choices += "Take cable off"
 	choices += "Cancel"
 	var/choice = WWinput(H, "[stored] pieces of subsea cable are wound on.", name, "Cancel", choices)
-	if (choice == "Cancel" || get_dist(H, src) > 1 || H.stat != CONSCIOUS)
+	if (choice == "Cancel" || !within_reach(H, src) || H.stat != CONSCIOUS)
 		return
 	switch (choice)
 		if ("Pay out")

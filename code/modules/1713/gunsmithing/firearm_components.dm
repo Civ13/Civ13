@@ -3514,7 +3514,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 
 /obj/item/weapon/gun/examine(mob/user)
 	..()
-	if (firearm_family && get_dist(user, src) <= 1)
+	if (firearm_family && within_reach(user, src))
 		var/report = firearm_parts_report()
 		if (report)
 			to_chat(user, report)

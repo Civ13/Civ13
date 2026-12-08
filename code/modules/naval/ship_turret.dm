@@ -40,7 +40,7 @@
 	to_chat(user, SPAN_NOTICE(barbette_text()))
 
 /obj/structure/cannon/modern/ship_turret/AltClick(mob/user)
-	if (!user || get_dist(user, src) > 1)
+	if (!user || !within_reach(user, src))
 		return ..()
 	hoist_shell(user)
 
@@ -121,7 +121,7 @@
 	if (!.)
 		return FALSE
 	// Everything may have moved or emptied while the hoist ran.
-	if (get_dist(M, src) > 1 || !take_from_magazine())
+	if (!within_reach(M, src) || !take_from_magazine())
 		to_chat(M, SPAN_WARNING("The hoist comes up empty."))
 		return FALSE
 	to_chat(M, SPAN_NOTICE("A shell rides up the barbette into the breech of \the [src]."))

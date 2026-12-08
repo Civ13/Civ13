@@ -212,7 +212,7 @@
 		.[label] = T
 
 /obj/structure/container_crane/MouseDrop_T(atom/movable/dropping, mob/user)
-	if (!isliving(user) || user.incapacitated() || get_dist(src, user) > 1 || !istype(dropping, /obj/structure/closet/crate))
+	if (!isliving(user) || user.incapacitated() || !within_reach(src, user) || !istype(dropping, /obj/structure/closet/crate))
 		return ..()
 	var/refusal = hoist(dropping)
 	if (refusal)
@@ -229,7 +229,7 @@
 		to_chat(user, SPAN_WARNING("There is nowhere within reach to set \the [held] down."))
 		return
 	var/pick = player_input(user, "Where should \the [held] go?", "[src]", null, "list", choices, TRUE)
-	if (isnull(pick) || QDELETED(src) || get_dist(src, user) > 1)
+	if (isnull(pick) || QDELETED(src) || !within_reach(src, user))
 		return
 	var/name_held = "[held]"
 	var/refusal = set_down(choices[pick])

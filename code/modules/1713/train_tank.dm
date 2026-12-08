@@ -251,7 +251,7 @@
 	return null
 
 /obj/structure/train_tank_valve/attack_hand(mob/living/user)
-	if (!istype(user, /mob/living/human) || user.incapacitated() || get_dist(user, src) > 1)
+	if (!istype(user, /mob/living/human) || user.incapacitated() || !within_reach(user, src))
 		return
 	var/obj/structure/trains/platform/P = tank()
 	if (!P)

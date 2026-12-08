@@ -242,14 +242,14 @@ var/global/list/subsea_interconnectors
 
 /obj/structure/civ_generator/interconnector/examine(mob/user)
 	..()
-	if (get_dist(user, src) <= 1)
+	if (within_reach(user, src))
 		to_chat(user, board_text())
 
 /obj/structure/civ_generator/interconnector/attack_hand(mob/living/human/H)
-	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !within_reach(H, src))
 		return
 	var/choice = player_input(H, board_text(), name, null, "anything", list(enabled ? "Switch off" : "Switch on", "Link key", "Cancel"), FALSE)
-	if (!H || H.stat != CONSCIOUS || get_dist(H, src) > 1 || !H.can_use_hands())
+	if (!H || H.stat != CONSCIOUS || !within_reach(H, src) || !H.can_use_hands())
 		return
 	if (choice == "Switch on" || choice == "Switch off")
 		if (choice == "Switch on" && (!registered || !connected()))
@@ -266,7 +266,7 @@ var/global/list/subsea_interconnectors
 		to_chat(H, "You switch [src] [enabled ? "on" : "off"].")
 	else if (choice == "Link key")
 		var/value = player_input(H, "Link key: 1 to 16 lowercase letters, digits, - or _. Only stations with the same key trade power.", name, link_key, "text", null, TRUE)
-		if (isnull(value) || !H || get_dist(H, src) > 1 || H.stat != CONSCIOUS || !H.can_use_hands())
+		if (isnull(value) || !H || !within_reach(H, src) || H.stat != CONSCIOUS || !H.can_use_hands())
 			return
 		value = lowertext(trim(value))
 		if (!length(value))
@@ -287,7 +287,7 @@ var/global/list/subsea_interconnectors
 	else if (istype(W, /obj/item/stack/material/copper))
 		restore = INTERCONNECTOR_REPAIR_COPPER
 	if (restore)
-		if (!istype(H) || get_dist(H, src) > 1)
+		if (!istype(H) || !within_reach(H, src))
 			return
 		if (condition >= 100)
 			to_chat(H, "[src] is in good repair.")

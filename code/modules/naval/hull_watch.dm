@@ -155,12 +155,12 @@
 		return "laid out on her deck"
 	if (istype(H.buckled, /obj/structure/bed/chair/wood/rowing_bench))
 		return "at an oar"
-	if (tiller && H.z == tiller.z && get_dist(H, tiller) <= 1)
+	if (tiller && H.z == tiller.z && within_reach(H, tiller))
 		return "at the helm"
 	if (keeps_lookout() && in_bow(get_turf(H), line))
 		return "in the bow, keeping the lookout"
 	for (var/atom/movable/A in aboard)
-		if (A.z != H.z || get_dist(A, H) > 1)
+		if (A.z != H.z || !within_reach(A, H))
 			continue
 		if (istype(A, /obj/structure/vehicleparts/movement/sail))
 			return "at a mast"

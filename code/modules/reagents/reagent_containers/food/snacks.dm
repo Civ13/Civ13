@@ -1957,7 +1957,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 
 /obj/item/weapon/reagent_containers/food/snacks/dough/examine(mob/user)
 	..()
-	if (get_dist(user, src) > 1)
+	if (!within_reach(user, src))
 		return
 	if (leavened && !check_risen())
 		to_chat(user, "<span class='notice'>It is still rising.</span>")

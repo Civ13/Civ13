@@ -404,7 +404,7 @@
 	if (user.get_active_hand())
 		to_chat(user, SPAN_WARNING("You need a free hand to hold the door."))
 		return FALSE
-	if (user.stat != CONSCIOUS || user.restrained() || get_dist(user, src) > 1)
+	if (user.stat != CONSCIOUS || user.restrained() || !within_reach(user, src))
 		return FALSE
 	hold = new /obj/item/door_hold(get_turf(user))
 	if (!hold.attach(user, src))
@@ -446,7 +446,7 @@
 		return FALSE
 	if (!held_by(holder) || holder.stat != CONSCIOUS || holder.restrained())
 		return FALSE
-	return door.state && get_dist(holder, door) <= 1 && holder.z == door.z
+	return door.state && within_reach(holder, door) && holder.z == door.z
 
 /// Schedules a check of the hold after the holder moves.
 /obj/item/door_hold/proc/holder_moved(atom/movable/mover, atom/old_loc, atom/new_loc)
@@ -668,11 +668,11 @@
 /obj/structure/simple_door/proc/door_tool_work(obj/item/W, mob/living/human/user)
 	if (door_closer == DOOR_CLOSER_HYDRAULIC && is_tool(W, TOOL_SCREWDRIVER))
 		var/choice = player_input(user, "Adjust the closer or take it off?", "Hydraulic closer", null, "anything", list("Adjust delay", "Take it off"), TRUE)
-		if (!choice || QDELETED(src) || user.get_active_hand() != W || get_dist(user, src) > 1)
+		if (!choice || QDELETED(src) || user.get_active_hand() != W || !within_reach(user, src))
 			return TRUE
 		if (choice == "Adjust delay")
 			var/seconds = player_input(user, "Seconds before it shuts ([DOOR_HYDRAULIC_MIN / 10]-[DOOR_HYDRAULIC_MAX / 10]):", "Hydraulic closer", closer_delay / 10, "num", null, TRUE)
-			if (isnull(seconds) || QDELETED(src) || get_dist(user, src) > 1)
+			if (isnull(seconds) || QDELETED(src) || !within_reach(user, src))
 				return TRUE
 			closer_delay = clamp(round(seconds * 10), DOOR_HYDRAULIC_MIN, DOOR_HYDRAULIC_MAX)
 			to_chat(user, SPAN_NOTICE("You set the closer to shut the door after [closer_delay / 10] seconds."))

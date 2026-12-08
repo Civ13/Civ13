@@ -397,6 +397,8 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 /mob/living/human/proc/papers_issue_to(faction, kind)
 	var/list/people = list()
 	for (var/mob/living/human/M in range(1, src))
+		if (storey_out_of_reach(src, M))
+			continue
 		if (M.stat != DEAD && faction_roster_account(M))
 			people["[M.real_name]"] = M
 	if (!people.len)
@@ -417,7 +419,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 			return
 	var/mob/living/human/M = people[pick]
 	// Everything is checked again after the prompts.
-	if (QDELETED(M) || M.stat == DEAD || get_dist(src, M) > 1 || civilization != faction || !map.faction_power(src, faction, "papers"))
+	if (QDELETED(M) || M.stat == DEAD || !within_reach(src, M) || civilization != faction || !map.faction_power(src, faction, "papers"))
 		return
 	var/list/paper = bill_blank_supply(src)
 	if (!paper.len)

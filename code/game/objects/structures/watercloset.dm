@@ -997,7 +997,7 @@
 
 /obj/structure/sink/well/examine(mob/user, distance = -1)
 	. = ..()
-	if (. && get_dist(src, user) <= 1 && well_flood_ingress())
+	if (. && within_reach(src, user) && well_flood_ingress())
 		flood_foul()
 		to_chat(user, SPAN_WARNING("Floodwater has run into the well and fouled it. Wait for the water to go down before cleaning it out."))
 	if (. && has_observable_fecal_odor(user))

@@ -123,7 +123,7 @@
 	if (QDELETED(user) || QDELETED(src) || user.stat || user.restrained() || user.civilization != faction || !map.can_recruit_for_faction(user, faction))
 		to_chat(src, "The offer to join [faction] is no longer valid.")
 		return
-	if (src.incapacitated() || src.client == null || get_dist(user, src) > 1)
+	if (src.incapacitated() || src.client == null || !within_reach(user, src))
 		to_chat(user, "[src] is no longer close enough to recruit.")
 		return
 	if (!enroll_in_faction(faction, TRUE))

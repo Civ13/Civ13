@@ -115,7 +115,7 @@
 
 /// Tells user how full the latrine pit looks when they are close.
 /obj/structure/toilet/proc/latrine_examine(mob/user)
-	if (!keeps_waste() || get_dist(src, user) > 2)
+	if (!keeps_waste() || !within_reach(src, user, 2))
 		return
 	if (night_soil <= 0)
 		to_chat(user, SPAN_NOTICE("The pit is empty."))

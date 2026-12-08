@@ -344,6 +344,8 @@
 			return
 	var/list/near = list()
 	for (var/mob/living/human/M in range(1, src))
+		if (storey_out_of_reach(src, M))
+			continue
 		if (M != src)
 			near["[M.name]"] = M
 	if (!near.len)

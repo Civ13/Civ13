@@ -126,7 +126,7 @@ var/global/list/hueys = list()
 	return "[passengers.len] of [HUEY_SEATS] seats taken. [where]"
 
 /obj/structure/huey/attack_hand(mob/living/human/H)
-	if (!istype(H) || H.stat || H.restrained() || get_dist(H, src) > 2)
+	if (!istype(H) || H.stat || H.restrained() || !within_reach(H, src, 2))
 		return
 	if (H.faction_text != faction)
 		to_chat(H, SPAN_WARNING("The door gunner waves you off with his M60."))

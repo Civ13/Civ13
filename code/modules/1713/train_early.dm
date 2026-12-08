@@ -296,14 +296,14 @@
 
 /// Has user harness animal A to the train after a delay. Returns TRUE on success.
 /obj/structure/trains/proc/player_harness(mob/living/human/user, mob/living/simple_animal/A)
-	if (!istype(user) || user.incapacitated() || get_dist(user, src) > 1)
+	if (!istype(user) || user.incapacitated() || !within_reach(user, src))
 		return FALSE
 	var/why = harness_refusal(A)
 	if (why)
 		to_chat(user, SPAN_WARNING(why))
 		return FALSE
 	user.visible_message(SPAN_NOTICE("[user] starts harnessing \the [A] to \the [src]..."), SPAN_NOTICE("You start harnessing \the [A] to \the [src]..."))
-	if (!do_after(user, TRAIN_HARNESS_TIME, src) || get_dist(user, src) > 1)
+	if (!do_after(user, TRAIN_HARNESS_TIME, src) || !within_reach(user, src))
 		return FALSE
 	why = harness_refusal(A)
 	if (why)
@@ -320,7 +320,7 @@
 	set desc = "Harness a horse or an ox standing next to this car to draw the train, or let it go."
 	set src in view(1)
 	var/mob/living/human/user = usr
-	if (!istype(user) || user.incapacitated() || get_dist(user, src) > 1)
+	if (!istype(user) || user.incapacitated() || !within_reach(user, src))
 		return
 	if (draft_animal)
 		var/mob/living/simple_animal/was = draft_animal

@@ -293,7 +293,7 @@ var/global/rail_journey_line_count = 0
 // ---------------------------------------------------------------- the board
 
 /obj/structure/train_lineside/station/proc/journey_menu(mob/living/human/user)
-	if (!istype(user) || !user.client || user.incapacitated() || get_dist(user, src) > 1)
+	if (!istype(user) || !user.client || user.incapacitated() || !within_reach(user, src))
 		return
 	var/list/plans = rail_journey_plan(get_turf(src), station)
 	var/obj/structure/trains/locomotive/engine = rail_journey_board_engine(src)
@@ -306,7 +306,7 @@ var/global/rail_journey_line_count = 0
 		to_chat(user, SPAN_NOTICE("No other named station stands on track joined to this line, in this land or over its borders. Name stations by writing on their boards with a pen."))
 		return
 	var/choice = WWinput(user, "Where to? [engine ? "\The [engine] will be told the way." : "No engine stands here to be told the way; the route is only read out."]", "[station || "Station"]: journeys", "Cancel", options + list("Cancel"))
-	if (!(choice in options) || QDELETED(src) || !user.client || user.incapacitated() || get_dist(user, src) > 1)
+	if (!(choice in options) || QDELETED(src) || !user.client || user.incapacitated() || !within_reach(user, src))
 		return
 	engine = rail_journey_board_engine(src)
 	if (choice == "Clear the journey")

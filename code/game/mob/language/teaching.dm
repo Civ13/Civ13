@@ -33,6 +33,8 @@
 		return
 	var/list/learners = list()
 	for (var/mob/living/human/H in orange(1, src))
+		if (storey_out_of_reach(src, H))
+			continue
 		if (H.can_take_part_in_lesson() && (H.client || agent_character_for(H)) && length(teachable_languages(H)))
 			learners[H.name] = H
 	if (!learners.len)

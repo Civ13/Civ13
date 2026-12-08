@@ -183,7 +183,7 @@
 /obj/structure/chem_master/tablet_press/proc/can_operate(mob/living/human/user)
 	if (gcDestroyed || gc_destroyed || !anchored || !user || user.stat || user.restrained() || !tablet_press_year_allowed())
 		return FALSE
-	if (!get_turf(src) || !get_turf(user) || user.z != z || get_dist(src, user) > 1)
+	if (!get_turf(src) || !get_turf(user) || user.z != z || !within_reach(src, user))
 		return FALSE
 	return research_node_known(user, "pharmacology")
 

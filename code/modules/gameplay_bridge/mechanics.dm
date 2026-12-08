@@ -113,9 +113,9 @@
 		if (G.amount >= 2)
 			result += "grass_twine"
 #ifdef CIV13_GAMEPLAY_BRIDGE
-	if (wait_guards_ready("craft") && (A.type == /obj/item/weapon/branch || A.type == /obj/item/weapon/branch/sharpened) && sharp_flint() && (A.loc == actor || (visible(A) && get_dist(A, actor) <= 1)))
+	if (wait_guards_ready("craft") && (A.type == /obj/item/weapon/branch || A.type == /obj/item/weapon/branch/sharpened) && sharp_flint() && (A.loc == actor || (visible(A) && within_reach(A, actor))))
 #else
-	if (wait_guards_ready() && (A.type == /obj/item/weapon/branch || A.type == /obj/item/weapon/branch/sharpened) && sharp_flint() && (A.loc == actor || (visible(A) && get_dist(A, actor) <= 1)))
+	if (wait_guards_ready() && (A.type == /obj/item/weapon/branch || A.type == /obj/item/weapon/branch/sharpened) && sharp_flint() && (A.loc == actor || (visible(A) && within_reach(A, actor))))
 #endif
 		var/obj/item/weapon/branch/B = A
 		if (!B.sharpened)
@@ -209,7 +209,7 @@
 		return FALSE
 	if (kind != "gather" && kind != "refill" && kind != "drink" && kind != "craft")
 		return TRUE
-	if (!target || target.gcDestroyed || target.gc_destroyed || target.loc != target_loc || !((target.loc == body && (target == body.l_hand || target == body.r_hand)) || (owner.visible(target) && get_dist(body, target) <= 1)))
+	if (!target || target.gcDestroyed || target.gc_destroyed || target.loc != target_loc || !((target.loc == body && (target == body.l_hand || target == body.r_hand)) || (owner.visible(target) && within_reach(body, target))))
 		return FALSE
 	if (kind == "gather")
 #ifdef CIV13_GAMEPLAY_BRIDGE

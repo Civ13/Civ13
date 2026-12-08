@@ -78,7 +78,7 @@
 
 /obj/structure/sundial/examine(mob/user)
 	..()
-	if (get_dist(user, src) <= 1)
+	if (within_reach(user, src))
 		to_chat(user, SPAN_NOTICE(reading()))
 
 /obj/structure/sundial/attack_hand(mob/user)
@@ -177,7 +177,7 @@
 
 /obj/structure/water_clock/examine(mob/user)
 	..()
-	if (get_dist(user, src) <= 1)
+	if (within_reach(user, src))
 		to_chat(user, SPAN_NOTICE(reading()))
 		to_chat(user, SPAN_NOTICE("Its float striker pulls its cords [mechanism_alarm_name(alarm_hour)]."))
 		mechanism_links_examine(src, user)
@@ -277,7 +277,7 @@
 
 /obj/structure/tower_clock/examine(mob/user)
 	..()
-	if (get_dist(user, src) <= 1)
+	if (within_reach(user, src))
 		to_chat(user, running() ? SPAN_NOTICE("It is running.") : SPAN_WARNING("It has run down. Wind it by hand."))
 		to_chat(user, SPAN_NOTICE("Its striking train pulls its cords [mechanism_alarm_name(alarm_hour)]."))
 		mechanism_links_examine(src, user)
@@ -538,7 +538,7 @@
 
 /obj/structure/lighthouse_beacon/examine(mob/user)
 	..()
-	if (get_dist(user, src) <= 1)
+	if (within_reach(user, src))
 		to_chat(user, SPAN_NOTICE("It holds fuel for about [fuel] minutes."))
 
 /obj/structure/lighthouse_beacon/process_interval(configured_seconds = 2)

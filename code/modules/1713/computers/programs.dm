@@ -968,7 +968,7 @@
 // character's account, not against the buttons shown by an earlier render.
 /// Returns the marketplace order id for actor when they are the active seller, or null.
 /datum/program/deepnet/proc/active_seller_order(id, mob/living/human/actor)
-	if (!map || !istext(id) || !istype(actor) || QDELETED(actor) || actor != usr || actor != user || !origin || QDELETED(origin) || actor != origin.user || actor.stat || actor.lying || !actor.can_use_hands() || actor.z != origin.z || get_dist(actor, origin) > 1)
+	if (!map || !istext(id) || !istype(actor) || QDELETED(actor) || actor != usr || actor != user || !origin || QDELETED(origin) || actor != origin.user || actor.stat || actor.lying || !actor.can_use_hands() || actor.z != origin.z || !within_reach(actor, origin))
 		return null
 	var/account = deepnet_account(actor)
 	var/list/order = map.globalmarketplace[id]
@@ -1743,7 +1743,7 @@
 // character's group account, not the buttons shown by an earlier render.
 /// Returns the marketplace order id for actor when they are the active seller, or null.
 /datum/program/nilestore/proc/active_seller_order(id, mob/living/human/actor)
-	if (!map || !istext(id) || !istype(actor) || QDELETED(actor) || actor != usr || actor != user || !origin || QDELETED(origin) || actor != origin.user || actor.stat || actor.lying || !actor.can_use_hands() || actor.z != origin.z || get_dist(actor, origin) > 1)
+	if (!map || !istext(id) || !istype(actor) || QDELETED(actor) || actor != usr || actor != user || !origin || QDELETED(origin) || actor != origin.user || actor.stat || actor.lying || !actor.can_use_hands() || actor.z != origin.z || !within_reach(actor, origin))
 		return null
 	var/account = actor.civilization
 	var/list/order = map.globalmarketplace[id]

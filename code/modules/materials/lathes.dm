@@ -65,7 +65,7 @@ var/global/list/engine_lathe_materials = list("copper", "bronze", "brass", "iron
 // The worker still stands at the fastened lathe and can still use it.
 /// Returns TRUE when H is next to the lathe, holding item I, and able to work it.
 /obj/structure/workshop_machine/lathe/proc/turner_ready(mob/living/human/H, obj/item/I)
-	return !QDELETED(src) && anchored && istype(H) && !QDELETED(I) && I.loc == H && get_dist(src, H) <= 1 && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && crafting_recipe_allowed(H, "[type]")
+	return !QDELETED(src) && anchored && istype(H) && !QDELETED(I) && I.loc == H && within_reach(src, H) && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && crafting_recipe_allowed(H, "[type]")
 
 /obj/structure/workshop_machine/lathe/attackby(obj/item/I, mob/living/human/H)
 	if (!istype(H))

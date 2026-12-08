@@ -278,7 +278,7 @@ var/global/train_catenary_serial = 0
 	if (!is_tool(W, TOOL_WRENCH))
 		return ..()
 	var/mob/living/human/H = user
-	if (!istype(H) || H.stat != CONSCIOUS || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat != CONSCIOUS || !within_reach(H, src))
 		return
 	if (anchored)
 		take_down()

@@ -69,7 +69,7 @@
 
 /obj/structure/flood_platform/examine(mob/user, distance = -1)
 	. = ..()
-	if (. && get_dist(src, user) <= 2)
+	if (. && within_reach(src, user, 2))
 		to_chat(user, SPAN_NOTICE("Whatever stands on it stays dry until a flood rises [raise == 1 ? "a level" : "[raise] levels"] above the ground."))
 
 /obj/structure/flood_platform/stilts
@@ -145,7 +145,7 @@
 
 /obj/structure/sluice_gate/examine(mob/user, distance = -1)
 	. = ..()
-	if (. && get_dist(src, user) <= 2)
+	if (. && within_reach(src, user, 2))
 		to_chat(user, SPAN_NOTICE(open ? "It is open: floodwater passes through." : "It is shut: it holds the river back as high as an earth bank."))
 
 // ---- water lifts --------------------------------------------------------------
@@ -348,7 +348,7 @@
 
 /obj/structure/river_gauge/examine(mob/user, distance = -1)
 	. = ..()
-	if (!. || get_dist(src, user) > 2)
+	if (!. || !within_reach(src, user, 2))
 		return
 	var/list/lines = reading()
 	if (!lines)
@@ -452,7 +452,7 @@
 
 /obj/structure/reagent_dispensers/cistern/examine(mob/user, distance = -1)
 	. = ..()
-	if (get_dist(src, user) > 2 || !reagents)
+	if (!within_reach(src, user, 2) || !reagents)
 		return
 	to_chat(user, SPAN_NOTICE("It holds [round(reagents.total_volume)] of [reagents.maximum_volume] units. In rain it takes in [CISTERN_OPEN_RATE] a minute from the open sky and [CISTERN_PER_ROOF] for each roofed tile within [CISTERN_GUTTER_RANGE] tiles."))
 

@@ -129,7 +129,7 @@
 	if (!anchored)
 		return ..()
 	var/mob/living/human/H = user
-	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1 || H.z != z)
+	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !within_reach(H, src) || H.z != z)
 		return
 	closed = !closed
 	playsound(loc, 'sound/items/Ratchet.ogg', 50, TRUE)

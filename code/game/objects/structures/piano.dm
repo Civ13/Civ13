@@ -27,6 +27,8 @@
 
 /obj/structure/piano/process()
 	for (var/mob/living/human/H in range(1, src))
+		if (storey_out_of_reach(src, H))
+			continue
 		var/turf/T = get_step(H, H.dir)
 		if (T.contents.Find(src))
 			return TRUE

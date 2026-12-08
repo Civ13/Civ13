@@ -97,7 +97,7 @@
 	if (reason)
 		to_chat(H, SPAN_WARNING(reason))
 		return
-	if (WWinput(H, "Settle this land for good? It stays on everyone's chart for any ship to reach, and beds here keep their sleepers' homes.", craft.name, "No", list("Yes", "No")) != "Yes" || get_dist(H, src) > 1)
+	if (WWinput(H, "Settle this land for good? It stays on everyone's chart for any ship to reach, and beds here keep their sleepers' homes.", craft.name, "No", list("Yes", "No")) != "Yes" || !within_reach(H, src))
 		return
 	reason = expedition_settle_refusal()
 	if (reason)
@@ -168,7 +168,7 @@
 	world_chart_refresh()
 	var/me = expedition_personal_claimant(H)
 	if (expedition_personal_claim_option(me) == "Give up your claim")
-		if (WWinput(H, "Give up your claim on this land? It stays on every chart, settled, for anyone to claim, and you may claim another.", craft.name, "Keep the claim", list("Give up the claim", "Keep the claim")) != "Give up the claim" || get_dist(H, src) > 1)
+		if (WWinput(H, "Give up your claim on this land? It stays on every chart, settled, for anyone to claim, and you may claim another.", craft.name, "Keep the claim", list("Give up the claim", "Keep the claim")) != "Give up the claim" || !within_reach(H, src))
 			return
 		if (!expedition_land_ask("unclaim", H.ckey, me))
 			to_chat(H, SPAN_WARNING("No word can be sent to the world directory right now. Try again in a minute."))
@@ -179,7 +179,7 @@
 	if (reason)
 		to_chat(H, SPAN_WARNING(reason))
 		return
-	if (WWinput(H, "Claim this land as your own? It is kept for good and stays on every chart, and beds here keep their sleepers' homes. Each person claims one land.", craft.name, "No", list("Yes", "No")) != "Yes" || get_dist(H, src) > 1)
+	if (WWinput(H, "Claim this land as your own? It is kept for good and stays on every chart, and beds here keep their sleepers' homes. Each person claims one land.", craft.name, "No", list("Yes", "No")) != "Yes" || !within_reach(H, src))
 		return
 	reason = expedition_personal_claim_refusal(me)
 	if (reason)
@@ -195,7 +195,7 @@
 /// Returns the faction's claimed parent land key that user may give up, or null.
 /obj/structure/colony_charter/proc/unclaim_parent(mob/living/human/user)
 	var/key = expedition_land_key()
-	if (!key || !faction || !map || user.civilization != faction || !user.leader || get_dist(user, src) > 1)
+	if (!key || !faction || !map || user.civilization != faction || !user.leader || !within_reach(user, src))
 		return null
 	var/list/row = map.faction_colonies()[faction]
 	if (!islist(row) || !colony_parent_valid(row[1]))

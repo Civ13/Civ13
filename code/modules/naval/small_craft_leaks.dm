@@ -173,7 +173,7 @@
 /obj/structure/vehicle/proc/small_craft_work_refusal(mob/living/human/H)
 	if (!istype(H) || H.stat || H.lying || H.restrained())
 		return "you are in no state for it"
-	if (get_dist(H, src) > 1)
+	if (!within_reach(H, src))
 		return "you are too far away"
 	return null
 

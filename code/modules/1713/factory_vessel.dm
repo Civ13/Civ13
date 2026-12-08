@@ -228,7 +228,7 @@ var/global/list/fluid_vessels = list()
 		if (R.result && R.known_by(user))
 			options[R.name] = R.id
 	var/choice = player_input(user, "Choose the game reaction this vessel runs. It takes a full batch of inputs from its pipes.", name, null, "anything", options, TRUE)
-	if (!choice || !user || user.incapacitated() || get_dist(user, src) > 1)
+	if (!choice || !user || user.incapacitated() || !within_reach(user, src))
 		return
 	set_recipe(options[choice] == "none" ? null : options[choice])
 	var/datum/chemical_reaction/R = recipe()

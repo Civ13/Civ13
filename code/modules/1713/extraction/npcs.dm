@@ -146,7 +146,7 @@
 			return
 		extraction_started = null
 		if (target_mob.stat == DEAD || target_mob.z != z || !extraction_mission_z(target_mob.z)) return
-		if (get_dist(src, target_mob) <= 1)
+		if (within_reach(src, target_mob))
 			if (world.time >= next_shot)
 				next_shot = world.time + 2 SECONDS
 				AttackingTarget()

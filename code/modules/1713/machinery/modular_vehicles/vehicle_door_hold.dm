@@ -107,7 +107,7 @@
 		return FALSE
 	if (H.loc == loc)
 		return TRUE
-	if (!axis || get_dist(H, src) > 1)
+	if (!axis || !within_reach(H, src))
 		return FALSE
 	for (var/obj/structure/vehicleparts/frame/F in H.loc)
 		if (F.axis == axis)

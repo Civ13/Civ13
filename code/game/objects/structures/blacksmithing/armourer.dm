@@ -143,6 +143,8 @@
 /obj/structure/component_workbench/armourer/proc/fit_candidates()
 	. = list()
 	for (var/mob/living/human/M in range(1, src))
+		if (storey_out_of_reach(src, M))
+			continue
 		if (M.stat != DEAD && M.real_name && isturf(M.loc))
 			. += M
 

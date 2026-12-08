@@ -1183,7 +1183,7 @@
 		if (!choice1 || choice1 == "Cancel")
 			return
 		// The menu waits on the player: the camel must still be within the verb's range.
-		if (!usr || usr.stat || QDELETED(src) || usr.z != z || get_dist(src, usr) > 2)
+		if (!usr || usr.stat || QDELETED(src) || usr.z != z || !within_reach(src, usr, 2))
 			return
 		else
 			for (var/obj/item/ITS in packed_items)

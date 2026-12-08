@@ -136,6 +136,8 @@ PIRANHA_CALM_TIME out of reach, and anyone in the air (a jump) is never bitten.
 		while (!QDELETED(src))
 			var/found = FALSE
 			for (var/mob/living/human/H in range(1, src))
+				if (storey_out_of_reach(src, H))
+					continue
 				if (can_bite(H))
 					found = TRUE
 					bite(H)

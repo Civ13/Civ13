@@ -209,7 +209,7 @@ var/global/list/faction_hall_tiers = faction_hall_tiers_table()
 		return
 	var/name = user.civilization
 	var/answer = WWinput(user, designate_prompt(name), initial(src.name), "Cancel", list("Designate", "Cancel"))
-	if (answer != "Designate" || faction || user.civilization != name || designate_block(user) || get_dist(user, src) > 1 || user.stat)
+	if (answer != "Designate" || faction || user.civilization != name || designate_block(user) || !within_reach(user, src) || user.stat)
 		return
 	faction = name
 	update_icon()

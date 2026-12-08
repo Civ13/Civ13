@@ -270,7 +270,7 @@
 // One request from the window or a link, for the person who made it.
 /// Handles a button press from H on the market interface, such as buying stock.
 /obj/structure/stockmarket/proc/market_action(mob/living/human/H, list/href_list)
-	if (!istype(H) || H.stat || get_dist(src, H) > 2)
+	if (!istype(H) || H.stat || !within_reach(src, H, 2))
 		return
 
 	if (href_list["close"])

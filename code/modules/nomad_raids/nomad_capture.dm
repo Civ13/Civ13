@@ -68,7 +68,7 @@
 		V = M.target_mob
 		if (!ishuman(V) || !foe_ok(V))
 			return FALSE
-	if (get_dist(M, V) > 1 || V.z != M.z)
+	if (!within_reach(M, V) || V.z != M.z)
 		if (captives[M])
 			order_move(M, V)
 			return TRUE

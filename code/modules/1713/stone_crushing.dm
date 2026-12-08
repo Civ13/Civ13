@@ -186,7 +186,7 @@
 
 /// Loads stone stack S from H into the hopper. Returns how many were moved.
 /obj/structure/drill/stamp_mill/proc/load_stone(mob/living/human/H, obj/item/stack/S)
-	if (!istype(H) || S.loc != H || get_dist(src, H) > 1)
+	if (!istype(H) || S.loc != H || !within_reach(src, H))
 		return 0
 	if (hopper_space() <= 0)
 		to_chat(H, SPAN_WARNING("\The [src]'s hopper is full."))

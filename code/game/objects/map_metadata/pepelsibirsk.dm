@@ -631,7 +631,7 @@ var/global/datum/external_relations/external_relations = new()
 				var/exportChoice = WWinput(user, "Sell the whole stack for [moneyin] rubles?", "Exporting", "Yes", list("Yes", "No"))
 				// The prompt sleeps: a lagged repeat click must not sell the same
 				// stack twice, so pay only for a stack that is still in hand.
-				if (exportChoice == "Yes" && !QDELETED(W) && W.loc == user && get_dist(src, user) <= 1)
+				if (exportChoice == "Yes" && !QDELETED(W) && W.loc == user && within_reach(src, user))
 					if (marketval > 0)
 						new/obj/item/stack/money/rubles(loc, round(moneyin))	// Rubles
 						qdel(W)

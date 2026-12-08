@@ -816,7 +816,7 @@ var/global/list/spacecraft_helms = list()
 		return
 	if (choice == "Name her")
 		var/new_name = player_input(H, "Name her.", name, ship_name || "spacecraft", "text", null, TRUE)
-		if (!new_name || QDELETED(src) || get_dist(H, src) > 1)
+		if (!new_name || QDELETED(src) || !within_reach(H, src))
 			return
 		new_name = sanitize(copytext(new_name, 1, 40))
 		if (!length(new_name))
@@ -830,10 +830,10 @@ var/global/list/spacecraft_helms = list()
 		return
 	var/list/dirs = list("North" = NORTH, "East" = EAST, "South" = SOUTH, "West" = WEST)
 	var/pick = WWinput(H, "Fire her thrusters which way? Each tile costs a unit of propellant ([round(propellant)] left).", name, "Cancel", list("North", "East", "South", "West", "Cancel"))
-	if (!dirs[pick] || QDELETED(src) || get_dist(H, src) > 1)
+	if (!dirs[pick] || QDELETED(src) || !within_reach(H, src))
 		return
 	var/tiles = player_input(H, "How many tiles (1 to [SPACECRAFT_MAX_THRUST_TILES])?", name, 1, "num", null, TRUE)
-	if (!tiles || QDELETED(src) || get_dist(H, src) > 1)
+	if (!tiles || QDELETED(src) || !within_reach(H, src))
 		return
 	why = thrust(dirs[pick], tiles)
 	if (why)

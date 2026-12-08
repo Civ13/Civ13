@@ -173,7 +173,7 @@ var/datum/gameplay_bridge/gameplay_bridge = new
 	// Conservative darkness rule. Night/thermal vision is not implemented.
 	if (!T || T.get_lumcount() < 0.5)
 		return FALSE
-	if (ismob(A) && ((A in actor_client.hidden_mobs) || (get_dist(actor, A) > 1 && A.InCone(actor, OPPOSITE_DIR(actor.dir)))))
+	if (ismob(A) && ((A in actor_client.hidden_mobs) || (!within_reach(actor, A) && A.InCone(actor, OPPOSITE_DIR(actor.dir)))))
 		return FALSE
 	return TRUE
 
@@ -192,7 +192,7 @@ var/datum/gameplay_bridge/gameplay_bridge = new
 
 /datum/gameplay_bridge/proc/affordances(atom/A, inventory)
 	var/list/actions = list()
-	if (!inventory && get_dist(A, actor) <= 1)
+	if (!inventory && within_reach(A, actor))
 		if (isturf(A) && abs(A.x-actor.x) + abs(A.y-actor.y) == 1 && safe_step(A))
 			actions += "move"
 #ifdef CIV13_GAMEPLAY_BRIDGE
@@ -427,7 +427,7 @@ var/datum/gameplay_bridge/gameplay_bridge = new
 		if (!valid_id(A["target"]))
 			return receipt
 		var/atom/target = old_entities[A["target"]]
-		if (safe_item(target) && !target.gcDestroyed && !target.gc_destroyed && ((target.loc == actor && (target == actor.l_hand || target == actor.r_hand)) || (visible(target) && get_dist(actor, target) <= 1)))
+		if (safe_item(target) && !target.gcDestroyed && !target.gc_destroyed && ((target.loc == actor && (target == actor.l_hand || target == actor.r_hand)) || (visible(target) && within_reach(actor, target))))
 			if (kind == "examine")
 				target.examine(actor)
 				receipt["detail"] = plain(target.desc, 512)

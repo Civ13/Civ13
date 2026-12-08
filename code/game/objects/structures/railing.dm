@@ -208,7 +208,7 @@
 		return
 
 	// Handle harm intent grabbing/tabling.
-	if (istype(W, /obj/item/weapon/grab) && get_dist(src,user)<2)
+	if (istype(W, /obj/item/weapon/grab) && within_reach(src, user))
 		var/obj/item/weapon/grab/G = W
 		if (istype(G.affecting, /mob/living))
 			var/mob/living/M = G.affecting

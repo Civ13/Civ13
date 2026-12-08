@@ -55,7 +55,7 @@ var/global/list/train_lamps = list()
 /obj/structure/train_lineside/station/attackby(obj/item/W as obj, mob/user as mob)
 	if (istype(W, /obj/item/weapon/pen))
 		var/text = player_input(user, "What is this station called?", "[name]", station, "text", null, TRUE)
-		if (!text || QDELETED(src) || !user || user.incapacitated() || get_dist(user, src) > 1)
+		if (!text || QDELETED(src) || !user || user.incapacitated() || !within_reach(user, src))
 			return
 		if (set_station(text))
 			user.visible_message("[user] letters \the [src].", "You letter the board: [station].")

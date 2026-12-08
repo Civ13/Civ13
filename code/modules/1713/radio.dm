@@ -116,7 +116,7 @@ var/global/FREQM = rand(101,120)
 	if (action != "radio_music")
 		return ..()
 	var/mob/living/human/H = viewer
-	if (istype(H) && src.user == H && H.z == z && get_dist(H, src) <= 1 && radio_tuning_available(src, H))
+	if (istype(H) && src.user == H && H.z == z && within_reach(H, src) && radio_tuning_available(src, H))
 		civ_radio_music_service().open_receiver(src, H)
 	return TRUE
 

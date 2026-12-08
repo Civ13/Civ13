@@ -148,7 +148,7 @@ var/global/list/ils_stations
 	if (!isliving(usr) || usr.incapacitated())
 		return
 	var/text = player_input(usr, "Up to three letters after the runway number, such as L or R for parallel runways (leave empty for none).", "Name approach", label, "text", null, TRUE)
-	if (isnull(text) || get_dist(usr, src) > 1 || QDELETED(src))
+	if (isnull(text) || !within_reach(usr, src) || QDELETED(src))
 		return
 	label = uppertext(copytext(sanitize(replacetext(text, " ", "")), 1, 4))
 	to_chat(usr, SPAN_NOTICE("Pilots now tune it as [approach_name()]."))

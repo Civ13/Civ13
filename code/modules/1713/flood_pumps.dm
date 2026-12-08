@@ -74,7 +74,7 @@ var/global/list/windmill_pumps = list()
 
 /obj/structure/cellar_pump/examine(mob/user, distance = -1)
 	. = ..()
-	if (. && get_dist(src, user) <= 2)
+	if (. && within_reach(src, user, 2))
 		var/datum/hull_ledger/L = hull_ledger_at(get_turf(src))
 		if (L)
 			var/bay = L.bay_at(get_turf(src))
@@ -142,7 +142,7 @@ var/global/list/windmill_pumps = list()
 
 /obj/structure/cellar_pump/lever/examine(mob/user, distance = -1)
 	. = ..()
-	if (. && get_dist(src, user) <= 2)
+	if (. && within_reach(src, user, 2))
 		to_chat(user, SPAN_NOTICE("Work the lever ashore to drain a cellar or mine, or on a ship's deck to pump its bilge."))
 
 /obj/structure/cellar_pump/lever/update_icon()
@@ -200,7 +200,7 @@ var/global/list/windmill_pumps = list()
 
 /obj/structure/cellar_pump/steam/examine(mob/user, distance = -1)
 	. = ..()
-	if (. && get_dist(src, user) <= 2)
+	if (. && within_reach(src, user, 2))
 		to_chat(user, SPAN_NOTICE("On land, it drains cellars and mines. On a ship's deck, it pumps the bilge. It has fuel for [fuel] minute\s of pumping."))
 
 // An electric sump pump: a float switch runs it only when water comes in,
@@ -290,7 +290,7 @@ var/global/list/windmill_pumps = list()
 
 /obj/structure/cellar_pump/sump/examine(mob/user, distance = -1)
 	. = ..()
-	if (. && get_dist(src, user) <= 2)
+	if (. && within_reach(src, user, 2))
 		to_chat(user, SPAN_NOTICE("It is switched [on ? "on" : "off"]. Its battery holds [battery] minute\s of pumping."))
 
 // ---- windmill pump --------------------------------------------------------------
@@ -346,7 +346,7 @@ var/global/list/windmill_pumps = list()
 
 /obj/structure/water_lift/windmill/examine(mob/user, distance = -1)
 	. = ..()
-	if (!. || get_dist(src, user) > 2)
+	if (!. || !within_reach(src, user, 2))
 		return
 	if (braked)
 		to_chat(user, SPAN_NOTICE("Its brake is set."))

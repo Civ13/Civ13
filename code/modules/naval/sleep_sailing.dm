@@ -204,11 +204,11 @@
 	return TRUE
 
 /obj/structure/hull_tiller/proc/sleep_sailing_helm_input(mob/living/human/H)
-	if (craft?.sleep_sailing?.sailing && H && !H.incapacitated() && get_dist(H, src) <= 1 && craft.helm_access(H) == CRAFT_HELM_FREE)
+	if (craft?.sleep_sailing?.sailing && H && !H.incapacitated() && within_reach(H, src) && craft.helm_access(H) == CRAFT_HELM_FREE)
 		craft.sleep_sailing.stop("The crew took the helm.")
 
 /obj/structure/hull_tiller/proc/offer_sleep_sailing(mob/living/human/H, allow_passage = FALSE)
-	if (!H?.client || H.client.mob != H || H.incapacitated() || get_dist(H, src) > 1 || !craft || craft.helm_access(H) != CRAFT_HELM_FREE)
+	if (!H?.client || H.client.mob != H || H.incapacitated() || !within_reach(H, src) || !craft || craft.helm_access(H) != CRAFT_HELM_FREE)
 		return
 	var/obj/structure/bed/B = H.saved_sleep_bed()
 	if (!B || B.persistence_bed_owner_ckey != H.client.owner_key() || !body()?.contains(B.loc))
@@ -229,7 +229,7 @@
 		return
 	var/prompt = allow_passage ? "Allow one crossing to [order.place] while you sleep in this berth? An awake sailor must order the crossing at the helm." : "When you sleep in this berth, the ship can sail slowly toward [order.place] and stop at the crossing. Awake crew must take her across with the normal helm."
 	var/choice = WWinput(H, prompt, "Helm order", "Cancel", list(order.place, "Cancel"))
-	if (choice != order.place || QDELETED(src) || get_dist(H, src) > 1 || H.incapacitated())
+	if (choice != order.place || QDELETED(src) || !within_reach(H, src) || H.incapacitated())
 		return
 	why = order.arm()
 	if (why)

@@ -300,7 +300,7 @@
 		return TRUE
 	if (choice != "Share out the haul" || !(choice in articles_helm_options(H)))
 		return FALSE
-	if (WWinput(H, "Share out the coin in the open chests and crates beside the tiller among her crew aboard, by the articles and the tally? Their tallies for her are spent.", name, "No", list("Yes", "No")) != "Yes" || QDELETED(at) || get_dist(H, at) > 1)
+	if (WWinput(H, "Share out the coin in the open chests and crates beside the tiller among her crew aboard, by the articles and the tally? Their tallies for her are spent.", name, "No", list("Yes", "No")) != "Yes" || QDELETED(at) || !within_reach(H, at))
 		return TRUE
 	var/result = share_out(H, at)
 	if (istext(result))
@@ -355,7 +355,7 @@
 	if (!T || H.restrained() || H.incapacitated())
 		return FALSE
 	H.visible_message(SPAN_NOTICE("[H] grabs a line from \the [src] and swings out over the water!"))
-	if (!hull_wait(H, SEA_SWING_TIME, src) || get_dist(H, src) > 1)
+	if (!hull_wait(H, SEA_SWING_TIME, src) || !within_reach(H, src))
 		return FALSE
 	T = swing_target(H)
 	if (!T)

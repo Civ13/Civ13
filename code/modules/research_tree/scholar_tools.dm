@@ -415,6 +415,8 @@
 /// Returns an adjacent conscious human who knows node_id and can tutor this one, or null.
 /mob/living/human/proc/find_tutor(node_id)
 	for (var/mob/living/human/T in range(1, src))
+		if (storey_out_of_reach(src, T))
+			continue
 		if (T == src || T.stat != CONSCIOUS || T.incapacitated() || !T.research_presence())
 			continue
 		if (T.knows_recipe_node(node_id))
@@ -550,6 +552,8 @@
 	var/list/options = list()
 	var/list/agent_choices = list()
 	for (var/mob/living/human/H in range(1, src))
+		if (storey_out_of_reach(src, H))
+			continue
 		if (H == src || H.stat != CONSCIOUS || !H.client)
 			continue
 		controllers[H] = H.client

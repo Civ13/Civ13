@@ -76,7 +76,7 @@
 	H.visible_message(SPAN_NOTICE("[H] starts drilling \a [singular_name] into jewel bearings."), SPAN_NOTICE("You start drilling \a [singular_name] into jewel bearings."))
 	if (!do_after(H, JEWEL_DRILL_TIME / max(0.5, H.getStatCoeff("dexterity")), src))
 		return TRUE
-	if (QDELETED(src) || amount < 1 || H.get_active_hand() != W || !(loc == H || (isturf(loc) && get_dist(src, H) <= 1)))
+	if (QDELETED(src) || amount < 1 || H.get_active_hand() != W || !(loc == H || (isturf(loc) && within_reach(src, H))))
 		return TRUE
 	var/turf/T = get_turf(src)
 	var/made_type = bearing_type
@@ -181,7 +181,7 @@
 		to_chat(H, SPAN_NOTICE("You start crushing \a [singular_name] into grit..."))
 		if (!do_after(H, 30, src))
 			return
-		if (QDELETED(src) || amount < 1 || H.get_active_hand() != W || !(loc == H || (isturf(loc) && get_dist(src, H) <= 1)))
+		if (QDELETED(src) || amount < 1 || H.get_active_hand() != W || !(loc == H || (isturf(loc) && within_reach(src, H))))
 			return
 		var/turf/T = get_turf(src)
 		if (!use(1))
@@ -453,7 +453,7 @@
 		to_chat(H, SPAN_NOTICE("You start splitting a clean crystal of galena from the ore..."))
 		if (!do_after(H, 30, src))
 			return
-		if (QDELETED(src) || amount < 1 || H.get_active_hand() != W || !(loc == H || (isturf(loc) && get_dist(src, H) <= 1)))
+		if (QDELETED(src) || amount < 1 || H.get_active_hand() != W || !(loc == H || (isturf(loc) && within_reach(src, H))))
 			return
 		var/turf/T = get_turf(src)
 		if (!use(1))
@@ -520,7 +520,7 @@
 		to_chat(H, SPAN_NOTICE("You start grinding \a [singular_name] into a reading stone..."))
 		if (!do_after(H, 60, src))
 			return
-		if (QDELETED(src) || amount < 1 || H.get_active_hand() != W || !(loc == H || (isturf(loc) && get_dist(src, H) <= 1)))
+		if (QDELETED(src) || amount < 1 || H.get_active_hand() != W || !(loc == H || (isturf(loc) && within_reach(src, H))))
 			return
 		var/turf/T = get_turf(src)
 		if (!use(1))

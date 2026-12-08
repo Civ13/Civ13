@@ -194,7 +194,7 @@
 		if (S.draught_code != sheet_code && WWinput(user, "Clip the sheet of the [D.name] to \the [src]? It replaces the sheet of the [old_name] clipped there now.", name, "No", list("Yes", "No")) != "Yes")
 			qdel(D)
 			return TRUE
-		if (QDELETED(S) || S.loc != user || get_dist(user, src) > 1 || components.len)
+		if (QDELETED(S) || S.loc != user || !within_reach(user, src) || components.len)
 			qdel(D)
 			return TRUE
 	sheet_code = S.draught_code

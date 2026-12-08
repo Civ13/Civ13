@@ -97,7 +97,7 @@
 		return
 	if (!material || !HANDLE.material || health <= 0 || maxhealth <= 0 || HANDLE.health <= 0 || HANDLE.maxhealth <= 0)
 		return
-	if (HANDLE.loc != H || (H.l_hand != HANDLE && H.r_hand != HANDLE) || get_dist(H, src) > 1)
+	if (HANDLE.loc != H || (H.l_hand != HANDLE && H.r_hand != HANDLE) || !within_reach(H, src))
 		return
 	if (loc != H && !isturf(loc))
 		return

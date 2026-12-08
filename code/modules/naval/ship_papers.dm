@@ -191,7 +191,7 @@
 	var/owner = party_train_party_name(register.party)
 	if (WWinput(H, "The [name] belongs to [owner] and you are not one of [pro_hers] crew. Force the [helm_word]? It takes a while and [pro_hers] crew will hear of it.", papers_title, "No", list("Yes", "No")) != "Yes")
 		return FALSE
-	if (QDELETED(src) || QDELETED(at) || get_dist(H, at) > 1)
+	if (QDELETED(src) || QDELETED(at) || !within_reach(H, at))
 		return FALSE
 	crew_message(SPAN_DANGER("<b>[H] is forcing the [at.name]!</b>"))
 	log_game("[key_name(H)] forced the [helm_word] of the [name] ([owner]) at [at.x],[at.y],[at.z].")
@@ -231,13 +231,13 @@
 	if (piracy)
 		text += " She is known for piracy."
 	var/choice = WWinput(H, text, papers_title, "Close", options + list("Close"))
-	if (!(choice in options) || QDELETED(src) || QDELETED(at) || get_dist(H, at) > 1 || register != R)
+	if (!(choice in options) || QDELETED(src) || QDELETED(at) || !within_reach(H, at) || register != R)
 		return
 	papers_action(H, R, choice, at)
 
 /// Returns TRUE when the papers menu is still valid for H.
 /datum/craft/proc/papers_still_valid(mob/living/human/H, datum/craft_register/R, atom/at)
-	return !QDELETED(src) && !QDELETED(at) && get_dist(H, at) <= 1 && register == R && (R.is_owner(H) || R.role_of(H) == CRAFT_ROLE_CAPTAIN)
+	return !QDELETED(src) && !QDELETED(at) && within_reach(H, at) && register == R && (R.is_owner(H) || R.role_of(H) == CRAFT_ROLE_CAPTAIN)
 
 /// Carries out the papers menu choice for H on register R.
 /datum/craft/proc/papers_action(mob/living/human/H, datum/craft_register/R, choice, atom/at)

@@ -29,7 +29,7 @@
 // Called from the floor examine (ecology/pollution.dm).
 /// Tells user about an oil seep on turf T.
 /proc/land_oil_seep_examine(turf/T, mob/user)
-	if (user && get_dist(T, user) <= 2 && land_oil_seep_at(T))
+	if (user && within_reach(T, user, 2) && land_oil_seep_at(T))
 		to_chat(user, SPAN_NOTICE("Dark, oily stains seep up through the ground here. There is oil below."))
 
 /obj/item/weapon/prospector_kit

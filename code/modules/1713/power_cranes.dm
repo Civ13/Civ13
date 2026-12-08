@@ -64,7 +64,7 @@ var/global/list/tower_crane_fuels = list("diesel", "biodiesel", "gasoline")
 		fuel += added
 
 /obj/structure/workshop_machine/shear_legs/crane/steam/MouseDrop_T(atom/movable/dropping, mob/living/human/user)
-	if (!istype(user) || !istype(dropping) || ismob(dropping) || user.incapacitated() || get_dist(src, user) > 1)
+	if (!istype(user) || !istype(dropping) || ismob(dropping) || user.incapacitated() || !within_reach(src, user))
 		return
 	if (out_of_fuel(user))
 		return

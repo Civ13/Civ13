@@ -175,7 +175,7 @@ var/global/list/power_meters = list()
 			if (!GLOB.nanomanager.get_open_ui(M, src, "main"))
 				readers -= M
 				continue
-			if (!M.client || get_dist(M, src) > 1 || M.z != z)
+			if (!M.client || !within_reach(M, src) || M.z != z)
 				readers -= M
 				GLOB.nanomanager.close_user_uis(M, src)
 				continue
@@ -217,7 +217,7 @@ var/global/list/power_meters = list()
 	open_panel(user, name, 440, 540, report_sections(), ui = ui, force_open = force_open)
 
 /obj/structure/power_meter/attack_hand(mob/user)
-	if (!ishuman(user) || get_dist(user, src) > 1)
+	if (!ishuman(user) || !within_reach(user, src))
 		return
 	if (in_service() && !supply_log.len)
 		sample()
@@ -227,7 +227,7 @@ var/global/list/power_meters = list()
 /obj/structure/power_meter/attackby(obj/item/W, mob/user)
 	var/mob/living/human/H = user
 	if (is_tool(W, TOOL_WRENCH))
-		if (!istype(H) || H.stat != CONSCIOUS || get_dist(H, src) > 1)
+		if (!istype(H) || H.stat != CONSCIOUS || !within_reach(H, src))
 			return
 		playsound(loc, 'sound/items/Ratchet.ogg', 100, TRUE)
 		if (anchored)

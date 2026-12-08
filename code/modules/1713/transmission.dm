@@ -345,7 +345,7 @@
 		return
 	var/choice = player_input(H, "Run the rope from \the [src] to which wheel?", "Rope drive", null, "anything", choices, TRUE)
 	var/obj/structure/workshop_machine/transmission/rope_drive/target = choice ? choices[choice] : null
-	if (!target || QDELETED(target) || QDELETED(src) || QDELETED(R) || H.get_active_hand() != R || get_dist(H, src) > 1)
+	if (!target || QDELETED(target) || QDELETED(src) || QDELETED(R) || H.get_active_hand() != R || !within_reach(H, src))
 		return
 	H.visible_message(SPAN_NOTICE("[H] starts running a rope from \the [src]."), SPAN_NOTICE("You start running a rope from \the [src]."))
 	if (!do_after(H, 30, src) || QDELETED(target) || QDELETED(src) || partner() || target.partner() || !R.use(1))

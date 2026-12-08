@@ -147,7 +147,7 @@
 /obj/structure/cellar_pump/lever/proc/bilge_refusal(mob/living/H, datum/hull_ledger/L)
 	if (!istype(H) || H.stat || H.lying || H.restrained())
 		return "you are in no state to pump"
-	if (get_dist(H, src) > 1)
+	if (!within_reach(H, src))
 		return "you are too far from it"
 	if (QDELETED(L) || !L.deck_holds(get_turf(src)))
 		return "it is not aboard a hull"

@@ -148,7 +148,7 @@
 
 /turf/floor/beach/water/ice/examine(mob/user)
 	..()
-	if (!ishuman(user) || get_dist(user, src) > 2)
+	if (!ishuman(user) || !within_reach(user, src, 2))
 		return
 	if (ice_is_thin(src))
 		var/obj/structure/broken_ice/B = locate() in src

@@ -125,6 +125,8 @@
 /// Returns a nearby healthy adult tame stallion that can sire a foal, or null.
 /mob/living/simple_animal/horse/proc/horse_sire()
 	for (var/mob/living/simple_animal/horse/H in range(1, src))
+		if (storey_out_of_reach(src, H))
+			continue
 		if (H != src && !H.female && !H.foal && !H.wild && H.stat == CONSCIOUS)
 			return H
 	return null

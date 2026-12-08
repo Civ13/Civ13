@@ -125,7 +125,7 @@
 
 /// Examine line for a container that smells of a poison. Called from the reagent container examine.
 /obj/item/weapon/reagent_containers/proc/poison_smell_examine(mob/user)
-	if (!user || !reagents || !is_open_container() || get_dist(user, src) > 1)
+	if (!user || !reagents || !is_open_container() || !within_reach(user, src))
 		return FALSE
 	if (reagents.get_reagent_amount("cyanide") < POISON_SMELL_UNITS)
 		return FALSE

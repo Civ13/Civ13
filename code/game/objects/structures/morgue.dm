@@ -155,7 +155,7 @@
 
 /// Returns TRUE when user may load target onto the mortuary tray.
 /proc/can_load_mortuary_tray(obj/structure/tray, atom/movable/target, mob/user)
-	if (!istype(target, /atom/movable) || target.anchored || get_dist(user, tray) > 1 || get_dist(user, target) > 1 || user.contents.Find(tray) || user.contents.Find(target))
+	if (!istype(target, /atom/movable) || target.anchored || !within_reach(user, tray) || !within_reach(user, target) || user.contents.Find(tray) || user.contents.Find(target))
 		return FALSE
 	if (!ismob(target) && !istype(target, /obj/structure/closet/body_bag))
 		return FALSE

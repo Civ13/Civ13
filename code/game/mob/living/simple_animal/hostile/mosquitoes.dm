@@ -55,6 +55,8 @@
 			npc_subtile_species_walk("random", null, 4)
 		if (prob(10))
 			for (var/mob/living/human/TG in range(1,src))
+				if (storey_out_of_reach(src, TG))
+					continue
 				if (!npc_subtile_contact_settled())
 					continue
 				if (map && ((map.ID == MAP_NOMADS_AFRICA && TG.s_tone > -175) || map.ID != MAP_NOMADS_AFRICA))

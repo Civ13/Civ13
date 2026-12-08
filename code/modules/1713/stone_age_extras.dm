@@ -81,7 +81,7 @@
 	if (!H.may_do_after)
 		return
 	to_chat(H, SPAN_NOTICE("You start setting \the [W] into \the [src]..."))
-	if (!do_after(H, 50, src) || QDELETED(W) || QDELETED(src) || W.loc != H || !(loc == H || (isturf(loc) && get_dist(src, H) <= 1)))
+	if (!do_after(H, 50, src) || QDELETED(W) || QDELETED(src) || W.loc != H || !(loc == H || (isturf(loc) && within_reach(src, H))))
 		return
 	var/turf/T = get_turf(src)
 	qdel(W)

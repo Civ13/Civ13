@@ -265,7 +265,7 @@ var/global/list/vehicle_walls = vehicle_walls_table()
 // Re-checks a wall build after its prompts and takes the material in one step.
 /// Uses cost from stack S held by H to pay for a wall on side. Returns the result, or FALSE if the payment is invalid.
 /obj/structure/vehicleparts/frame/proc/pay_for_wall(obj/item/stack/S, mob/living/human/H, side, cost)
-	if (QDELETED(src) || QDELETED(S) || QDELETED(H) || H.incapacitated() || S.loc != H || get_dist(src, H) > 1)
+	if (QDELETED(src) || QDELETED(S) || QDELETED(H) || H.incapacitated() || S.loc != H || !within_reach(src, H))
 		return FALSE
 	if (cost <= 0 || !wall_side_free(side))
 		return FALSE

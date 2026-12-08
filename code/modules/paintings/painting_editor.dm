@@ -25,7 +25,7 @@ var/global/list/painting_editors = list() // mob -> canvas being painted
 	if (C.loc == user || (C in user.get_contents()))
 		return !C.needs_easel
 	if (istype(C.loc, /obj/structure/easel))
-		return get_dist(user, C.loc) <= 1
+		return within_reach(user, C.loc)
 	if (istype(C.loc, /obj/structure/rock_art)) // rock_art.dm: stand on its tile
 		return get_turf(user) == get_turf(C.loc)
 	return FALSE

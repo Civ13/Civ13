@@ -69,7 +69,7 @@
 // Designs a gun from a pasted code, step by step through the bench's own flow.
 /// Asks H for a gun design code and builds that design on the bench.
 /obj/structure/gunbench/proc/import_design(mob/living/human/H)
-	if (!istype(H) || H.stat || get_dist(src, H) > 2)
+	if (!istype(H) || H.stat || !within_reach(src, H, 2))
 		return
 	if (current_gun)
 		to_chat(H, SPAN_WARNING("Finish or cancel the gun on the bench first."))
@@ -77,7 +77,7 @@
 	if (!can_design(H))
 		return
 	var/typed = design_code_ask(H, "Gunsmithing Bench", "Paste a gun blueprint's design code (it starts with C13GUN/). The bench works through it as if you chose each part, so it needs parts your people know and the steel and wood on the bench.", GUN_CODE_MAX)
-	if (!typed || current_gun || H.stat || get_dist(src, H) > 2)
+	if (!typed || current_gun || H.stat || !within_reach(src, H, 2))
 		return
 	import_design_code(H, typed)
 

@@ -184,7 +184,7 @@
 			continue
 		if (QDELETED(S) || S.loc != H || S.amount < 2)
 			break
-		if (!do_after(H, HULL_RAIL_TIME, src) || get_dist(H, src) > 1)
+		if (!do_after(H, HULL_RAIL_TIME, src) || !within_reach(H, src))
 			break
 		if (QDELETED(S) || S.amount < 2 || hull_side_railed(T, side[2]) || hull_tile_walled(T))
 			continue

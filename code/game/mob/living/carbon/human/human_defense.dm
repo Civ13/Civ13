@@ -763,7 +763,7 @@ bullet_act
 				location.add_blood(src)
 			if (ishuman(user))
 				var/mob/living/human/H = user
-				if (get_dist(H, src) <= 1) //people with TK won't get smeared with blood
+				if (within_reach(H, src)) //people with TK won't get smeared with blood
 					H.bloody_body(src)
 					H.bloody_hands(src)
 

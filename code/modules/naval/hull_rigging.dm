@@ -125,7 +125,7 @@
 /obj/structure/vehicleparts/movement/sail/proc/handle_sail(mob/living/H, new_canvas)
 	if (!handled_here() || handling || new_canvas == canvas)
 		return FALSE
-	if (!istype(H) || H.stat || H.lying || H.restrained() || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat || H.lying || H.restrained() || !within_reach(H, src))
 		return FALSE
 	handling = TRUE
 	var/list/doing = list("furling", "reefing", "setting")
@@ -164,7 +164,7 @@
 		choices += "Furl"
 	choices += swing_choices(H) // crew_life.dm
 	var/picked = player_input(H, "Her sail is [canvas_name()][torn ? " and torn" : ""][aback ? " and taken aback" : ""]. A reefed sail pushes less and stands a strong wind; a furled sail pushes nothing and is safe in a gale.", name, null, "list", choices, TRUE)
-	if (!picked || QDELETED(src) || get_dist(H, src) > 1)
+	if (!picked || QDELETED(src) || !within_reach(H, src))
 		return
 	switch (picked)
 		if ("Trim the sail")

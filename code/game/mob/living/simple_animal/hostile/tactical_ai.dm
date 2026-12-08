@@ -94,7 +94,7 @@
 							break
 			else
 				for(var/mob/living/simple_animal/hostile/human/H in nearby_allies)
-					if(get_dist(T, H) <= 1)
+					if(within_reach(T, H))
 						score -= 60
 				if(role != "officer")
 					for(var/mob/living/simple_animal/hostile/human/H in nearby_officers)
@@ -259,7 +259,7 @@
 					if (target_mob)
 						walk(src, 0) // Stop the pathfinding walk before entering combat
 						stance = HOSTILE_STANCE_ATTACK
-						if (target_mob && get_dist(target_mob, src) > 1)
+						if (target_mob && !within_reach(target_mob, src))
 							AttackTarget()
 			if (HOSTILE_STANCE_TIRED, HOSTILE_STANCE_ALERT)
 				if (target_mob && (target_mob in view(aggro_vision_range, src)))
@@ -470,8 +470,8 @@
 	target = null
 
 /datum/npc_subtile_pursuit/proc/perform_loop()
-	while (valid() && (get_dist(actor, target) > 1 || actor.npc_subtile_pursuit_unsettled()))
-		if (get_dist(actor, target) <= 1 && actor.npc_subtile_pursuit_unsettled())
+	while (valid() && (!within_reach(actor, target) || actor.npc_subtile_pursuit_unsettled()))
+		if (within_reach(actor, target) && actor.npc_subtile_pursuit_unsettled())
 			settle_axis()
 			continue
 		var/side_direction = pending_side
@@ -603,7 +603,7 @@
 
 /mob/living/simple_animal/proc/AttackTarget()
 	// Its prey is down: a predator stops to eat instead of looking for the next one.
-	if (isliving(target_mob) && target_mob.stat == DEAD && get_dist(src, target_mob) <= 1 && start_feeding(target_mob))
+	if (isliving(target_mob) && target_mob.stat == DEAD && within_reach(src, target_mob) && start_feeding(target_mob))
 		return FALSE
 	if (!target_mob || !SA_attackable(target_mob) || !can_reach_tree_climber(target_mob))
 		LoseTarget()
@@ -619,7 +619,7 @@
 	if (!(target_mob in view(aggro_vision_range, src)))
 		LostTarget()
 		return FALSE
-	if (get_dist(src, target_mob) <= 1)
+	if (within_reach(src, target_mob))
 		// Turf adjacency alone is insufficient after an interrupted owned pulse.
 		if (npc_subtile_pursuit_enabled && npc_subtile_pursuit_unsettled())
 			if (!npc_subtile_pursuit)
@@ -754,11 +754,11 @@
 	chase_target = null
 	end_food_distraction()
 	stop_feeding()
-	if (!target_mob || target_mob.stat == DEAD || get_dist(src, target_mob) > 1)
+	if (!target_mob || target_mob.stat == DEAD || !within_reach(src, target_mob))
 		npc_set_combat_target(attacker)
 	stance = HOSTILE_STANCE_ATTACK
 	stance_step = max(stance_step, 6)
-	if (target_mob == attacker && get_dist(src, attacker) <= 1 && world.time >= next_melee_attack && canmove && !resting && !buckled && isturf(loc))
+	if (target_mob == attacker && within_reach(src, attacker) && world.time >= next_melee_attack && canmove && !resting && !buckled && isturf(loc))
 		AttackTarget()
 	return TRUE
 
@@ -965,7 +965,7 @@
 		return FALSE
 	chase_tiles += get_dist(chase_last_turf, T)
 	chase_last_turf = T
-	if (chase_tiles < chase_give_up_tiles || get_dist(src, target_mob) <= 1)
+	if (chase_tiles < chase_give_up_tiles || within_reach(src, target_mob))
 		return FALSE
 	chase_give_up()
 	return TRUE

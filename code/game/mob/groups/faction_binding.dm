@@ -204,6 +204,8 @@
 		to_chat(src, SPAN_WARNING("Bring the outlaw to the court's gavel block."))
 		return
 	for (var/mob/living/human/M in range(1, src))
+		if (storey_out_of_reach(src, M))
+			continue
 		if (M == src || M.stat == DEAD || !(M.handcuffed || M.legcuffed))
 			continue
 		var/account = faction_roster_account(M)

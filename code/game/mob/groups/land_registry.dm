@@ -281,7 +281,7 @@ var/global/list/land_deeds = list()
 	if (!pick || pick == "Cancel" || !(pick in locks) || user.get_active_hand() != src || verdict() != "valid")
 		return
 	var/atom/A = locks[pick]
-	if (QDELETED(A) || get_dist(user, A) > 1 || !(A in lockables(user)))
+	if (QDELETED(A) || !within_reach(user, A) || !(A in lockables(user)))
 		return
 	if (istype(A, /obj/structure/simple_door/key_door/custom))
 		var/obj/structure/simple_door/key_door/custom/door = A

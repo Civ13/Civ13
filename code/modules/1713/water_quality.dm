@@ -48,7 +48,7 @@
 
 /turf/floor/beach/water/examine(mob/user)
 	..()
-	if (ishuman(user) && get_dist(user, src) <= 2)
+	if (ishuman(user) && within_reach(user, src, 2))
 		var/reading = water_quality_reading()
 		if (reading)
 			to_chat(user, reading)

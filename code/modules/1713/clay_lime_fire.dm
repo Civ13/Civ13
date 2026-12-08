@@ -99,7 +99,7 @@ var/global/list/brick_bench_batches = list(
 // The worker still stands at the fastened machine holding this stack.
 /// Returns TRUE when H can still work stack S at the machine.
 /obj/structure/workshop_machine/proc/worker_ready(mob/living/human/H, obj/item/stack/S)
-	return !QDELETED(src) && anchored && istype(H) && !QDELETED(S) && S.loc == H && get_dist(src, H) <= 1 && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
+	return !QDELETED(src) && anchored && istype(H) && !QDELETED(S) && S.loc == H && within_reach(src, H) && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
 
 //////////////////////////////////////////////////////////////////////////////
 // Potter's wheel

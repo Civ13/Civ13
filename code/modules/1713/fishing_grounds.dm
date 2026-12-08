@@ -261,7 +261,7 @@ var/global/list/fishing_grounds_published = null
 
 /turf/floor/beach/water/examine(mob/user)
 	..()
-	if (ishuman(user) && get_dist(user, src) <= 2)
+	if (ishuman(user) && within_reach(user, src, 2))
 		var/reading = fish_ground_reading(src)
 		if (reading)
 			to_chat(user, reading)

@@ -148,7 +148,7 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 		else
 			var/pick = WWinput(user, "Which gas?", source.name, choices[1], choices)
 			id = choices[pick]
-			if (!id || get_dist(user, source) > 1)
+			if (!id || !within_reach(user, source))
 				return FALSE
 	var/moved = gas_move(R, V.reagents, id, V.reagents.get_free_space())
 	if (moved <= 0)

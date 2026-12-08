@@ -170,7 +170,7 @@
 		. += H.get_visible_name()
 
 /obj/structure/smart_sensor/doorbell/attack_hand(mob/living/human/user)
-	if (!istype(user) || user.stat != CONSCIOUS || get_dist(user, src) > 1 || world.time < next_ring)
+	if (!istype(user) || user.stat != CONSCIOUS || !within_reach(user, src) || world.time < next_ring)
 		return
 	next_ring = world.time + 50
 	user.visible_message("[user] rings \the [src].", "You ring \the [src].")
@@ -242,7 +242,7 @@
 	return ..()
 
 /obj/structure/smart_heater/attack_hand(mob/living/human/user)
-	if (!istype(user) || user.stat != CONSCIOUS || get_dist(user, src) > 1)
+	if (!istype(user) || user.stat != CONSCIOUS || !within_reach(user, src))
 		return
 	on = !on
 	if (!on && powersource)
@@ -610,7 +610,7 @@
 		options["[i]. [routine_text(routines[i])]"] = routines[i]
 	var/picked = player_input(H, "Routines. Pick one to forget it.", name, null, "anything", options, TRUE)
 	var/entry = options[picked]
-	if (entry && get_dist(H, src) <= 1 && access_level(H) >= SMART_RESIDENT && (entry in routines))
+	if (entry && within_reach(H, src) && access_level(H) >= SMART_RESIDENT && (entry in routines))
 		routines -= entry
 		to_chat(H, "Forgot: [routine_text(entry)].")
 

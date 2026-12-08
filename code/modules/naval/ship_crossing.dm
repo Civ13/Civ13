@@ -1384,7 +1384,7 @@ var/global/list/sea_crossing_marked = list()
 		to_chat(H, SPAN_WARNING(reason))
 		return
 	var/choice = WWinput(H, "Leave these waters with everyone and everything aboard? Your crew go with her and carry on there.", craft.name, "Stay", places + list("Stay"))
-	if (!choice || choice == "Stay" || !places[choice] || get_dist(H, src) > 1)
+	if (!choice || choice == "Stay" || !places[choice] || !within_reach(H, src))
 		return
 	// The prompt slept: another of her crew may have sent her somewhere meanwhile.
 	reason = crossing_menu_refusal(H, places[choice])

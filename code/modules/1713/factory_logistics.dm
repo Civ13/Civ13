@@ -142,7 +142,7 @@ var/global/list/factory_active_fast_belts = list()
 		to_chat(user, SPAN_NOTICE("It holds [storage.contents.len] of [max_storage] items and is [anchored ? "bolted down" : "loose"]."))
 
 /obj/structure/cargo_hold/attack_hand(mob/user)
-	if (istype(user, /mob/living/human) && (user in range(1, src)) && storage)
+	if (istype(user, /mob/living/human) && within_reach(user, src) && storage)
 		storage.open(user)
 
 /obj/structure/cargo_hold/MouseDrop(obj/over_object)

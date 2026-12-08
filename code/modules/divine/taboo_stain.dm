@@ -85,7 +85,7 @@
 
 // Close examine (taboo_examine(), taboo_powers.dm).
 /mob/living/human/proc/taboo_eyes_examine(mob/user)
-	if (!taboo_shunned() || stat == DEAD || !user || get_dist(user, src) > 1)
+	if (!taboo_shunned() || stat == DEAD || !user || !within_reach(user, src))
 		return ""
 	return "<br><i>Something in [src]'s eyes is hard to meet.</i>"
 

@@ -28,6 +28,9 @@
 		return STATUS_CLOSE
 
 	var/dist = get_dist(src_object, src)
+	// On another storey (loft_storeys.dm): seen, never worked from here.
+	if (dist <= 2 && storey_out_of_reach(src_object, src))
+		dist = 3
 	if (dist <= 1)
 		return STATUS_INTERACTIVE	// interactive (green visibility)
 	else if (dist <= 2)

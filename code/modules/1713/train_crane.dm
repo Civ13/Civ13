@@ -45,7 +45,7 @@
 	return null
 
 /obj/structure/workshop_machine/shear_legs/crane/steam/rail/MouseDrop_T(atom/movable/dropping, mob/living/human/user)
-	if (!istype(user) || !istype(dropping) || ismob(dropping) || user.incapacitated() || get_dist(src, user) > 1)
+	if (!istype(user) || !istype(dropping) || ismob(dropping) || user.incapacitated() || !within_reach(src, user))
 		return
 	var/problem = rail_problem()
 	if (problem)

@@ -79,6 +79,8 @@
 /// Returns a conscious player next to the board who can play against user, or null.
 /obj/item/game_board/proc/opponent(mob/living/human/user)
 	for (var/mob/living/human/H in range(1, get_turf(src)))
+		if (storey_out_of_reach(src, H))
+			continue
 		if (H != user && H.stat == CONSCIOUS && !H.lying && H.client)
 			return H
 	return null
@@ -203,7 +205,7 @@
 
 /obj/structure/closet/ice_house/examine(mob/user)
 	..()
-	if (get_dist(user, src) <= 1)
+	if (within_reach(user, src))
 		cold_text(user)
 
 /obj/structure/closet/ice_house/process_interval(configured_seconds = 2)

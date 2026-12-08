@@ -278,7 +278,7 @@ var/global/list/sewer_pumps = list()
 
 /obj/structure/sewer_piece/drain/examine(mob/user, distance = -1)
 	. = ..()
-	if (!. || get_dist(src, user) > 2)
+	if (!. || !within_reach(src, user, 2))
 		return
 	if (clogged)
 		to_chat(user, SPAN_WARNING("It is choked with silt. Dig it clear with a shovel."))
@@ -326,7 +326,7 @@ var/global/list/sewer_pumps = list()
 
 /obj/structure/sewer_piece/cesspit/examine(mob/user, distance = -1)
 	. = ..()
-	if (!. || get_dist(src, user) > 2)
+	if (!. || !within_reach(src, user, 2))
 		return
 	if (waste <= 0)
 		to_chat(user, SPAN_NOTICE("It is empty."))
@@ -591,7 +591,7 @@ var/global/list/sewer_pumps = list()
 
 /obj/structure/sewer_flap_gate/examine(mob/user, distance = -1)
 	. = ..()
-	if (!. || get_dist(src, user) > 2)
+	if (!. || !within_reach(src, user, 2))
 		return
 	var/obj/structure/sewer_piece/drain/D = locate() in get_turf(src)
 	if (!D || !D.outfall_dir())
@@ -669,7 +669,7 @@ var/global/list/sewer_pumps = list()
 
 /obj/structure/sewer_settling_tank/examine(mob/user, distance = -1)
 	. = ..()
-	if (!. || get_dist(src, user) > 2)
+	if (!. || !within_reach(src, user, 2))
 		return
 	var/obj/structure/sewer_piece/drain/D = locate() in get_turf(src)
 	if (!D || !D.outfall_dir())
@@ -779,7 +779,7 @@ var/global/list/sewer_pump_fuel_rates = list(
 
 /obj/structure/sewer_pump/examine(mob/user, distance = -1)
 	. = ..()
-	if (!. || get_dist(src, user) > 2)
+	if (!. || !within_reach(src, user, 2))
 		return
 	var/problem = why_not_running()
 	if (problem)
@@ -828,7 +828,7 @@ var/global/list/sewer_pump_fuel_rates = list(
 
 /obj/structure/sewer_pump/steam/examine(mob/user, distance = -1)
 	. = ..()
-	if (. && get_dist(src, user) <= 2)
+	if (. && within_reach(src, user, 2))
 		to_chat(user, SPAN_NOTICE("Use it on a sewer outfall. It does not pump a cellar, mine or ship's bilge. It has fuel for [fuel] minute\s of pumping."))
 
 /obj/structure/sewer_pump/electric
@@ -896,7 +896,7 @@ var/global/list/sewer_pump_fuel_rates = list(
 
 /obj/structure/toilet/examine(mob/user, distance = -1)
 	. = ..()
-	if (. && is_plumbed() && sewers_apply() && get_dist(src, user) <= 2 && !drains_away())
+	if (. && is_plumbed() && sewers_apply() && within_reach(src, user, 2) && !drains_away())
 		to_chat(user, SPAN_WARNING("No drain runs from it. Lay a drain from it to a river, a lake or a cesspit."))
 	if (.)
 		latrine_examine(user)

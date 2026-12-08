@@ -33,6 +33,16 @@
 
 	return FALSE //not in range and not telekinetic
 
+// The storey-aware reach check: get_dist(A, B) <= dist, and on the same storey
+// (loft_storeys.dm). Use it in place of a raw get_dist() wherever a person (or
+// creature) must be within dist tiles to touch, use, take, hand over or hit B.
+// The storey half costs one length() check while the world has no loft pieces.
+/// Returns TRUE when A and B are within dist tiles of each other and on the same storey.
+/proc/within_reach(atom/A, atom/B, dist = 1)
+	if (get_dist(A, B) > dist)
+		return FALSE
+	return !storey_out_of_reach(A, B)
+
 /// Returns the cardinal direction from start toward finish, choosing the axis with the greater distance.
 /proc/get_carginal_dir(atom/start, atom/finish)
 	var/dx = finish.x - start.x

@@ -99,7 +99,7 @@
 		return "that water is covered"
 	if (locate(/obj/structure/buoy/longline) in T)
 		return "a line is already set there"
-	if (get_dist(H, T) > 1)
+	if (!within_reach(H, T))
 		return "stand beside the water"
 	if (!H.fishing_footing())
 		return "you need a deck, a pier or the shore under you"
@@ -154,7 +154,7 @@
 // H hauls in the line under buoy B. TRUE when it came in.
 /// Has H haul in longline buoy B after a delay. Returns TRUE when hauled.
 /proc/longline_haul(obj/structure/buoy/longline/B, mob/living/human/H)
-	if (B.hauling || get_dist(H, B) > 1 || H.stat || H.lying || H.restrained())
+	if (B.hauling || !within_reach(H, B) || H.stat || H.lying || H.restrained())
 		return FALSE
 	B.hauling = TRUE
 	H.visible_message(SPAN_NOTICE("[H] hauls in the longline hand over hand."), SPAN_NOTICE("You start hauling in the line."))
@@ -162,7 +162,7 @@
 	if (QDELETED(B))
 		return FALSE
 	B.hauling = FALSE
-	if (!done || get_dist(H, B) > 1)
+	if (!done || !within_reach(H, B))
 		return FALSE
 	var/turf/fishing_site = get_turf(B)
 	var/landed = longline_catch(B, H)

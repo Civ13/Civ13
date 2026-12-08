@@ -348,7 +348,7 @@
 	if (A == H)
 		return TRUE
 	if (isturf(A))
-		return get_dist(A, H) <= 1 && A.z == H.z
+		return within_reach(A, H) && A.z == H.z
 	if (istype(A, /obj/item/weapon/storage) || istype(A, /obj/structure/closet))
 		if (!storage_window_access(H, A))
 			return FALSE
@@ -635,7 +635,7 @@
 		if (STORAGE_WINDOW_KIND_POCKETS)
 			return I == H.l_store || I == H.r_store
 		if (STORAGE_WINDOW_KIND_FLOOR)
-			return isturf(I.loc) && get_dist(I, H) <= 1
+			return isturf(I.loc) && within_reach(I, H)
 	return I.loc == group[2]
 
 /////////////////////////////////////////////////////////////// timed moves

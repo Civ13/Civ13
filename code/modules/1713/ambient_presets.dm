@@ -48,7 +48,7 @@
 /// user rings the bell: a ding everyone near hears, and a Flavor line for those out of sight. Returns TRUE when it rang.
 /obj/item/weapon/service_bell/proc/ring(mob/living/user)
 	var/turf/T = get_turf(src)
-	if (!T || !istype(user) || user.stat != CONSCIOUS || user.incapacitated() || get_dist(user, T) > 1 || world.time < next_ring)
+	if (!T || !istype(user) || user.stat != CONSCIOUS || user.incapacitated() || !within_reach(user, T) || world.time < next_ring)
 		return FALSE
 	next_ring = world.time + SERVICE_BELL_COOLDOWN
 	flick("service_bell_ring", src)

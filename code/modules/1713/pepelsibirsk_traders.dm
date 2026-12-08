@@ -119,7 +119,7 @@ h2 { color: #cc0000; border-bottom: 2px solid #cc0000; padding-bottom: 8px; marg
 	if (!usr || !usr.client)
 		return
 	var/mob/living/human/H = usr
-	if (get_dist(src, H) > 2)
+	if (!within_reach(src, H, 2))
 		to_chat(H, SPAN_WARNING("You're too far away from the trader!"))
 		return
 	if (href_list["buy"])

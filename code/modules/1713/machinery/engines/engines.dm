@@ -316,7 +316,7 @@
 		return
 	if (QDELETED(src) || QDELETED(W) || QDELETED(H) || H.incapacitated() || !waterlogged || persistence_admission_changed(admission))
 		return
-	if (!start || get_turf(src) != start || start.z != H.z || get_dist(start, H) > 1 || (H.get_active_hand() != W && H.get_inactive_hand() != W) || !is_tool(W, TOOL_WRENCH) || ship_engine_wet(src))
+	if (!start || get_turf(src) != start || start.z != H.z || !within_reach(start, H) || (H.get_active_hand() != W && H.get_inactive_hand() != W) || !is_tool(W, TOOL_WRENCH) || ship_engine_wet(src))
 		return
 	waterlogged = FALSE
 	to_chat(H, SPAN_NOTICE("You finish servicing \the [src]."))

@@ -253,7 +253,7 @@
 		return TRUE
 	var/choice = player_input(user, "Tie or cut which cord on \the [trigger]?", "Cords", null, "anything", choices, TRUE)
 	var/turf/target = choice ? choices[choice] : null
-	if (!target || QDELETED(trigger) || QDELETED(R) || user.get_active_hand() != R || get_dist(user, trigger) > 1 || !tutorial_workshop_pair(user, trigger, target))
+	if (!target || QDELETED(trigger) || QDELETED(R) || user.get_active_hand() != R || !within_reach(user, trigger) || !tutorial_workshop_pair(user, trigger, target))
 		return TRUE
 	var/entry = mechanism_link_entry(trigger, target)
 	var/list/offsets = mechanism_link_offsets(trigger.vars["links"])
@@ -543,7 +543,7 @@
 	for (var/h in 0 to 23)
 		choices[mechanism_hour_name(h)] = h
 	var/choice = player_input(user, "Pull the cords on \the [clock] when?", "Alarm", null, "anything", choices, TRUE)
-	if (!choice || !(choice in choices) || QDELETED(clock) || get_dist(user, clock) > 1)
+	if (!choice || !(choice in choices) || QDELETED(clock) || !within_reach(user, clock))
 		return null
 	return choices[choice]
 

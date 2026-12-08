@@ -30,7 +30,7 @@
 /obj/structure/vehicleparts/axis/ship/crossing_driver()
 	var/obj/structure/vehicleparts/shipwheel/W = ship_wheel()
 	var/mob/living/human/H = W ? W.user : null
-	if (!istype(H) || QDELETED(H) || get_dist(W, H) > 1 || H.stat != CONSCIOUS)
+	if (!istype(H) || QDELETED(H) || !within_reach(W, H) || H.stat != CONSCIOUS)
 		return null
 	return H
 

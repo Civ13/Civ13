@@ -71,7 +71,7 @@ var/global/list/cement_mixer_charge = cement_mixer_charge_table()
 
 /// Returns TRUE when H can work the cement mixer.
 /obj/structure/workshop_machine/cement_mixer/proc/mixer_ready(mob/living/human/H)
-	return !QDELETED(src) && anchored && istype(H) && get_dist(src, H) <= 1 && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
+	return !QDELETED(src) && anchored && istype(H) && within_reach(src, H) && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
 
 /obj/structure/workshop_machine/cement_mixer/attackby(obj/item/I, mob/living/human/H)
 	if (!istype(H))

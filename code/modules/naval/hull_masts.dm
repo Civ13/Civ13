@@ -60,7 +60,7 @@
 		return "\The [M] is broken."
 	if (climbed_tree)
 		return "You are already aloft."
-	if (!isturf(loc) || M.z != z || get_dist(src, M) > 1)
+	if (!isturf(loc) || M.z != z || !within_reach(src, M))
 		return "You need to stand next to \the [M]."
 	if (stat || lying || resting || prone || weakened || stunned || paralysis || restrained() || buckled)
 		return "You can't climb right now."

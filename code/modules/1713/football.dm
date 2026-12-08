@@ -4,6 +4,8 @@
 /mob/living/human/proc/football_pass()
 	var/mob/living/human/NEAR = null
 	for (var/mob/living/human/PNEAR in range(1,src))
+		if (storey_out_of_reach(src, PNEAR))
+			continue
 		if (!NEAR && PNEAR != src && PNEAR.civilization == src.civilization)
 			NEAR = PNEAR
 			break
@@ -92,6 +94,8 @@
 	if (!A)
 		var/mob/living/human/NEAR = null
 		for (var/mob/living/human/PNEAR in range(1,src))
+			if (storey_out_of_reach(src, PNEAR))
+				continue
 			if (!NEAR && PNEAR != src && PNEAR.civilization != src.civilization)
 				if (PNEAR.football)
 					NEAR = PNEAR

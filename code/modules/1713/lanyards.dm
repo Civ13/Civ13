@@ -169,7 +169,7 @@
 		var/obj/item/weapon/storage/internal/S = loc
 		if (istype(S.master_item, /obj/item/clothing/accessory/storage/lanyard))
 			return
-	if (!isturf(loc) || H.stat == DEAD || get_dist(src, H) > 1)
+	if (!isturf(loc) || H.stat == DEAD || !within_reach(src, H))
 		wrist_looped = FALSE
 		lanyard_tied = FALSE
 		return

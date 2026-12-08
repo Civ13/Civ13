@@ -353,7 +353,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		return
 	var/choice = WWinput(H, "Make for which berth? The water she will lie in is marked for ten seconds, then she slides in alongside and is made fast.", "Berths", "Cancel", choices + list("Cancel"))
 	var/obj/structure/berth/quay/Q = choices[choice]
-	if (!istype(Q) || QDELETED(src) || QDELETED(at) || get_dist(H, at) > 1)
+	if (!istype(Q) || QDELETED(src) || QDELETED(at) || !within_reach(H, at))
 		return
 	if (!order_dock(Q))
 		to_chat(H, SPAN_WARNING("She cannot berth there: [last_refusal]."))

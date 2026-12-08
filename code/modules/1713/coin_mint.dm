@@ -254,7 +254,7 @@ var/global/list/coin_dies = list()
 	if (!do_after(user, min(MINT_STRIKE_TIME * sheets, 200), A))
 		return FALSE
 	// Everything may have changed during the wait.
-	if (QDELETED(S) || S.amount < sheets || user.get_active_hand() != src || !mint_anvil_near(user) || get_dist(user, S) > 1)
+	if (QDELETED(S) || S.amount < sheets || user.get_active_hand() != src || !mint_anvil_near(user) || !within_reach(user, S))
 		to_chat(user, SPAN_WARNING("You stop striking."))
 		return FALSE
 	var/list/supply = mint_copper_supply(user, S)

@@ -85,7 +85,7 @@
 	return !ismob(mover)
 
 /obj/structure/simple_door/key_door/anyone/casement/MouseDrop_T(mob/target, mob/user)
-	if (target == user && ishuman(user) && state && get_dist(user, src) <= 1)
+	if (target == user && ishuman(user) && state && within_reach(user, src))
 		window_climb_through(user)
 		return
 	return ..()

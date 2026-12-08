@@ -49,7 +49,7 @@
 
 /// Puts H in the saddle of V with the controls in hand. Returns TRUE on success.
 /proc/region_edge_ridden_mount(obj/structure/vehicle/V, mob/living/human/H)
-	if (!istype(V) || !istype(H) || QDELETED(V) || V.driver || length(V.ontop) || H.buckled || H.driver || H.driver_vehicle || !isturf(V.loc) || get_dist(V, H) > 1 || !V.dwheel)
+	if (!istype(V) || !istype(H) || QDELETED(V) || V.driver || length(V.ontop) || H.buckled || H.driver || H.driver_vehicle || !isturf(V.loc) || !within_reach(V, H) || !V.dwheel)
 		return FALSE
 	if (!H.put_in_active_hand(V.dwheel) && !H.put_in_inactive_hand(V.dwheel))
 		to_chat(H, SPAN_WARNING("You need a free hand for the controls of \the [V]."))

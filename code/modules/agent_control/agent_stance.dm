@@ -131,4 +131,4 @@
 		if (!holder || isturf(holder))
 			break
 		holder = holder.loc
-	return isturf(S.loc) && get_dist(M, S) <= 1
+	return isturf(S.loc) && within_reach(M, S)

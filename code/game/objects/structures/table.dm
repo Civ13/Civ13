@@ -451,7 +451,7 @@
 
 /// Pushes the grabbed mob in I onto the table for user. Returns FALSE when it cannot be done.
 /obj/structure/table/proc/tablepush(obj/item/I, mob/user)
-	if (get_dist(src, user) < 2)
+	if (within_reach(src, user))
 		var/obj/item/weapon/grab/G = I
 		if (G.affecting.buckled)
 			to_chat(user, "<span class='warning'>[G.affecting] is buckled to [G.affecting.buckled]!</span>")

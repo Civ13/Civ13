@@ -209,7 +209,7 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 			continue
 		var/chance
 		if (H.disease_type == "flu")
-			if (get_dist(src, H) > 1 || !Adjacent(H))
+			if (!within_reach(src, H) || !Adjacent(H))
 				continue
 			if (istype(H.wear_mask, /obj/item/clothing/mask/sterile))
 				continue
