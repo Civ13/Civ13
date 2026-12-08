@@ -108,7 +108,7 @@ A full stomach is about 2,400 kcal, about two hours of ordinary work, so regular
 
 - **Cold** makes you burn calories to stay warm: about a third faster once you feel chilled and over half again as fast when you are cold. Warm clothes and a fire keep this down.
 - **Heat** makes you sweat: dry heat, deserts and heat waves roughly double your thirst, and being overheated (too many clothes, too close to a fire) adds half again.
-- Running costs a little extra on top. If you step away from the keyboard for a minute, you use only a tenth as much.
+- **Stamina costs food.** Getting your breath back after running, fighting or mining burns a little extra, so working on **Push** eats more and **Conserve** less. Mining and chopping are paid this way, which is why the heavy labour row above is for steady Balanced work; smithing and sawing burn at that rate as they are. If you step away from the keyboard for a minute, you use only a tenth as much.
 - Eating a lot of protein or salt when your body already has plenty makes your kidneys work: you get thirstier and need to pee more often.
 
 ### Hunger
