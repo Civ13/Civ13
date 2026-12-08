@@ -39,6 +39,7 @@ var/conv_runtime_error = FALSE
 		conv_check(!world.port, "fixture has no listening port")
 		conv_sync_checks()
 		conv_switch_assembly_checks()
+		conv_load_checks()
 	catch(var/exception/e)
 		conv_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = conv_failures, "runtime_error" = conv_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -147,3 +148,30 @@ var/conv_runtime_error = FALSE
 	conv_check(S.position == second && B.operating == second, "second start uses the expected direction ([second])")
 	S.attack_hand(H)
 	S.process()
+
+/proc/conv_load_checks()
+	var/turf/belt_turf = locate(10, 8, 1)
+	var/mob/living/human/conveyor_probe/H = new(locate(10, 7, 1))
+	var/obj/machinery/conveyor/C = new(belt_turf, EAST)
+	var/obj/item/weapon/book/cargo = new
+	var/obj/item/kitchen/snack_bowl/other = new
+	conv_check(H.put_in_active_hand(cargo) && H.put_in_inactive_hand(other), "worker holds one item in each hand")
+	var/resolved = cargo.resolve_attackby(C, H, 16, 16)
+	conv_check(resolved && cargo.loc == belt_turf && !H.get_active_hand() && H.get_inactive_hand() == other, "loading puts the selected cargo on the belt and leaves the other hand alone")
+	C.operating = 1
+	C.setmove()
+	C.process()
+	sleep(3)
+	conv_check(cargo.loc == get_step(belt_turf, EAST), "a running belt carries the loaded cargo forward")
+	var/obj/item/weapon/book/bound = new
+	conv_check(H.put_in_active_hand(bound), "worker holds a second book")
+	bound.nodrop = TRUE
+	resolved = bound.resolve_attackby(C, H, 16, 16)
+	conv_check(resolved && bound.loc == H && H.get_active_hand() == bound && H.get_inactive_hand() == other, "an unreleasable item stays in its own hand")
+
+	H.drop_from_inventory(bound, null, TRUE)
+	var/obj/item/stack/ore/coal/floor_pile = new(get_turf(H), 4, FALSE)
+	var/obj/item/stack/ore/coal/held_pile = new(H, 2, FALSE)
+	conv_check(H.put_in_active_hand(held_pile), "worker holds a separate coal stack")
+	resolved = held_pile.resolve_attackby(C, H, 16, 16)
+	conv_check(resolved && held_pile.loc == belt_turf && held_pile.amount == 2 && !QDELETED(floor_pile) && floor_pile.amount == 4, "loading a stack leaves the matching pile at the worker's feet")

@@ -173,7 +173,13 @@
 /obj/item/weapon/reagent_containers/glass/farm_chemical/proc/try_treat(turf/T, mob/user)
 	if (!T || !user || user.a_intent == I_HARM || !holds_treatment())
 		return FALSE
-	if (!do_after(user, spray_time, T))
+	if (!is_open_container())
+		to_chat(user, SPAN_WARNING("Open \the [src] before spraying."))
+		return TRUE
+	if (!do_after(user, spray_time, T) || QDELETED(src))
+		return TRUE
+	if (!is_open_container())
+		to_chat(user, SPAN_WARNING("You stop spraying: \the [src] is closed."))
 		return TRUE
 	var/used = treat_area(T)
 	if (used)
@@ -234,6 +240,9 @@
 /obj/item/weapon/reagent_containers/glass/fertilizer_sack/proc/try_spread(turf/T, mob/user)
 	if (!istype(T, /turf/floor/dirt) || !user || user.a_intent == I_HARM)
 		return FALSE
+	if (!is_open_container())
+		to_chat(user, SPAN_WARNING("Open \the [src] before spreading fertilizer."))
+		return TRUE
 	if (!reagents.has_reagent("synthetic_fertilizer", SACK_DOSE))
 		to_chat(user, SPAN_WARNING("\The [src] needs [SACK_DOSE] units of synthetic fertilizer."))
 		return TRUE
@@ -241,7 +250,10 @@
 	if (ishuman(user))
 		var/mob/living/human/H = user
 		coeff = H.getStatCoeff("farming")
-	if (!do_after(user, 60 / max(coeff, 0.1), T))
+	if (!do_after(user, 60 / max(coeff, 0.1), T) || QDELETED(src))
+		return TRUE
+	if (!is_open_container())
+		to_chat(user, SPAN_WARNING("You stop spreading fertilizer: \the [src] is closed."))
 		return TRUE
 	if (spread(T))
 		to_chat(user, SPAN_NOTICE("You spread fertilizer over the plot around [T]."))

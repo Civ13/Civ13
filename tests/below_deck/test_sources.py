@@ -64,7 +64,7 @@ class BelowDeckSources(unittest.TestCase):
         self.assertIn('/proc/storey_build_refusal(mob/user, path)', FITTINGS)
 
     def test_crossing_entries(self):
-        self.assertIn('entries += list(list("d", "[M.type]", M.dir))', CROSSING)
+        self.assertIn('entries += list(plated ? list("d", "[M.type]", M.dir, plated) : list("d", "[M.type]", M.dir))', CROSSING)
         self.assertIn('entries += list(list("y", fitting_storey))', CROSSING)
         self.assertIn('below.loft_item_put_up(-1)', CROSSING)
         self.assertIn('/proc/sea_crossing_below_deck_ok(path)', CROSSING)
