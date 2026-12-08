@@ -560,6 +560,9 @@
 	visible_message(SPAN_NOTICE("[src] starts wringing water out of their clothes."), SPAN_NOTICE("You start wringing the water out of your clothes..."))
 	if (!do_after(src, WRING_OUT_TIME, src))
 		return
+	if (in_soaking_water())
+		to_chat(src, SPAN_WARNING("You need to get out of the water first."))
+		return
 	cold_wetness = min(cold_wetness, WRING_OUT_FLOOR)
 	to_chat(src, SPAN_NOTICE("You wring out your clothes. They are still damp, but much lighter."))
 
