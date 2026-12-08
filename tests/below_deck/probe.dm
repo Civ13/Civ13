@@ -437,6 +437,52 @@ var/below_deck_probe_checks = 0
 	below_deck_probe_assert(cy.loft_floor && cy.loft_floor.storey == -1, "up_out_of_the_bilge")
 	drop.attack_hand(cy)
 
+	// ---- Power and drive between storeys: only risers and gear boxes join them ----
+	var/turf/wire_p = locate(14, 20, 1)
+	var/turf/wire_q = locate(14, 21, 1)
+	var/obj/structure/cable/deck_wire = new(wire_p)
+	deck_wire.set_cable_shape(NORTH, SOUTH)
+	var/obj/structure/cable/low_wire = new(wire_q)
+	low_wire.set_cable_shape(NORTH, SOUTH)
+	low_wire.storey_fitting_put(-1)
+	below_deck_probe_assert(!deck_wire.link_end_neighbors() && !(low_wire in deck_wire.connections), "cables_on_different_storeys_do_not_touch")
+	below_deck_probe_assert(!cable_endpoints_available(wire_q, NORTH, SOUTH, null, -1) && cable_endpoints_available(wire_q, NORTH, SOUTH, null, 0), "each_storey_has_its_own_cable_ends")
+	var/obj/structure/cable/up_wire = new(wire_q)
+	up_wire.set_cable_shape(NORTH, SOUTH)
+	below_deck_probe_assert(deck_wire.link_end_neighbors() == 1 && (up_wire in deck_wire.connections), "cables_on_one_storey_join")
+	var/obj/item/connector/plain_joint = new(wire_q)
+	plain_joint.anchored = TRUE
+	plain_joint.connect_cables()
+	below_deck_probe_assert((up_wire in plain_joint.turflist) && !(low_wire in plain_joint.turflist), "a_connector_joins_its_own_storey_only")
+	qdel(plain_joint)
+	var/obj/item/connector/riser/deck_riser = new(wire_q)
+	deck_riser.anchored = TRUE
+	var/obj/item/connector/riser/low_riser = new(wire_q)
+	low_riser.loft_item_put_up(-1)
+	low_riser.anchored = TRUE
+	below_deck_probe_assert(storey_of(low_riser) == -1 && (deck_riser in low_riser.riser_partners()) && (low_riser in deck_riser.riser_partners()), "risers_pair_across_one_storey")
+	deck_riser.connect_cables()
+	low_riser.connect_cables()
+	below_deck_probe_assert(up_wire.riser_links && (low_wire in up_wire.riser_links) && (up_wire in low_wire.riser_links), "a_riser_pair_joins_the_storeys_cables")
+	var/list/grid_pending = list(deck_wire)
+	var/list/grid_seen = list()
+	grid_seen[deck_wire] = TRUE
+	var/grid_i = 1
+	while (grid_i <= grid_pending.len)
+		var/obj/structure/cable/grid_c = grid_pending[grid_i++]
+		grid_c.enqueue_grid_neighbors(grid_pending, grid_seen)
+	below_deck_probe_assert(grid_seen[low_wire], "one_grid_from_the_deck_down_through_the_risers")
+	qdel(low_riser)
+	below_deck_probe_assert(!low_wire.riser_links || !(up_wire in low_wire.riser_links), "taking_a_riser_away_parts_them")
+	var/obj/structure/workshop_machine/transmission/gear_box/deck_gears = new(wire_p)
+	var/obj/structure/workshop_machine/transmission/gear_box/low_gears = new(wire_p)
+	low_gears.storey_fitting_put(-1)
+	var/obj/structure/workshop_machine/transmission/gear_box/deep_gears = new(wire_p)
+	deep_gears.storey_fitting_put(-3)
+	below_deck_probe_assert((low_gears in deck_gears.linked_parts()) && (deck_gears in low_gears.linked_parts()) && !(deep_gears in deck_gears.linked_parts()), "gear_boxes_carry_drive_one_storey_up_or_down")
+	for (var/atom/movable/wiring in list(deck_wire, low_wire, up_wire, deck_riser, deck_gears, low_gears, deep_gears))
+		qdel(wiring)
+
 	// ---- Decks above: a roof over her deck floors her upper deck, on her own tiles ----
 	var/turf/up1 = locate(3, 30, 1)
 	below_deck_probe_assert(hull_storey_roof_level(up1) == 1 && hull_storey_roof_level(locate(20, 20, 1)) == 0, "a_roof_on_a_hull_floors_her_next_storey")
