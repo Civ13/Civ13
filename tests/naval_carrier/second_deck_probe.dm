@@ -1,7 +1,7 @@
-// A second deck above on player-built hulls (code/modules/craft/built_body.dm):
-// a roof built on her upper deck has its floor two levels above her hull, and
-// that deck sails, turns and is stopped by what is in its way like her upper
-// deck; her lines draw it, and the slipway builds it from a draught.
+// A second deck above on player-built hulls (naval/hull_storeys.dm): a deck
+// built on her upper deck is storey 2 of her own tiles, and it sails and turns
+// with her like her upper deck; her lines draw it, and the slipway builds it
+// from a draught.
 /world
 	hub = ""
 	hub_password = ""
@@ -64,14 +64,6 @@ var/naval_runtime_error = FALSE
 	for (var/obj/covers/C in T)
 		.++
 
-// Roofs on level z over her hull that still have their floor above.
-/proc/deck_paired(datum/craft_body/built/B, z)
-	. = 0
-	for (var/turf/T in B.cells())
-		for (var/obj/roof/R in locate(T.x, T.y, z))
-			if (R.building_floor())
-				.++
-
 /proc/naval_checks()
 	naval_fixture()
 	naval_research_done = TRUE
@@ -79,65 +71,64 @@ var/naval_runtime_error = FALSE
 		for (var/y = 4, y <= 50, y++)
 			var/turf/W = locate(x, y, 2)
 			W.ChangeTurf(/turf/floor/beach/water)
-	naval_check(building_upper_z(2) == 3 && building_upper_z(3) == 4, "two building levels stand over the sea")
+	naval_check(building_upper_z(2) == 3 && building_upper_z(3) == 4, "two building levels stand over the sea (they stay clear of her decks)")
 
-	// ---- A hull with two decks above ----
+	// ---- A hull with two decks above, both storeys of her own tiles ----
 	for (var/x = 30, x <= 34, x++)
 		for (var/y = 10, y <= 12, y++)
 			hull_lay(x, y)
+	var/obj/structure/hull_tiller/tiller = new(locate(30, 11, 2))
+	naval_check(isnull(tiller.commission("Osprey", EAST)) && tiller.craft, "she is commissioned")
+	var/datum/craft/C = tiller.craft
+	var/datum/craft_body/built/B = C.body
 	new /obj/structure/roof_support(locate(32, 11, 2))
 	var/roofs = 0
 	for (var/x = 30, x <= 34, x++)
 		for (var/y = 10, y <= 12, y++)
 			if (deck_roof(x, y, 2))
 				roofs++
-	new /obj/structure/roof_support(locate(32, 11, 3))
 	var/upper_roofs = 0
 	for (var/x = 31, x <= 33, x++)
 		for (var/y = 10, y <= 12, y++)
-			if (deck_roof(x, y, 3))
+			var/turf/T = locate(x, y, 2)
+			if (!hull_storey_roof_refusal(T, 2) && hull_storey_roof_build(T, 2, /obj/roof/wood))
 				upper_roofs++
-	naval_check(roofs == 15 && upper_roofs == 9 && deck_floors(locate(32, 11, 4)) == 1, "her deck is roofed over and nine tiles of the deck above are roofed again ([roofs], [upper_roofs])")
-	var/obj/structure/multiz/ladder/up/foot = new(locate(31, 11, 3))
-	var/obj/structure/multiz/ladder/head = new(locate(31, 11, 4))
-	foot.find_target()
-	head.find_target()
-	var/obj/structure/hull_tiller/tiller = new(locate(30, 11, 2))
-	naval_check(isnull(tiller.commission("Osprey", EAST)) && tiller.craft, "she is commissioned")
-	var/datum/craft/C = tiller.craft
-	var/datum/craft_body/built/B = C.body
-	naval_check(B.top_z() == 4 && B.upper_tile_count() == 15 && B.top_tile_count() == 9, "her second deck above is nine tiles ([B.top_tile_count()])")
+	naval_check(roofs == 15 && upper_roofs == 9 && loft_at(locate(32, 11, 2), 2) && !deck_floors(locate(32, 11, 4)), "her deck is roofed over and nine tiles of the upper deck are decked again ([roofs], [upper_roofs])")
+	naval_check(findtext(hull_storey_roof_refusal(locate(32, 11, 2), 3), "no deck higher"), "and no deck goes higher than her second")
+	var/obj/structure/loft_stairs/deck_ladder/upper/ladder = new(locate(31, 11, 2))
+	ladder.dir = EAST
+	ladder.storey_fitting_put(1)
+	naval_check(ladder.from_storey == 1 && storey_of(ladder) == 1 && loft_walkable(ladder.top_turf(), null, 2), "a ladder on her upper deck climbs to her second deck")
+	naval_check(B.upper_tile_count() == 15 && B.top_tile_count() == 9, "her second deck above is nine tiles ([B.top_tile_count()])")
 	naval_check(findtext(tiller.status_text(), "15 of upper deck with 9 of second deck above"), "the tiller reads out her second deck ([tiller.status_text()])")
-	var/mob/living/human/naval_probe/kit = new(locate(33, 11, 4))
+	var/mob/living/human/naval_probe/kit = new(locate(33, 11, 2))
 	kit.real_name = "Kit"
-	var/obj/item/weapon/reagent_containers/glass/bucket/pail = new(locate(32, 12, 4))
-	naval_check(kit in B.aboard(), "a sailor on her second deck is aboard")
-	naval_check(B.carries(locate(33, 11, 4)) && !B.carries(locate(34, 11, 4)), "she carries her second deck and not the air beside it")
+	kit.loft_floor = loft_at(get_turf(kit), 2)
+	kit.loft_hide_from_below()
+	var/obj/item/weapon/reagent_containers/glass/bucket/pail = new(locate(32, 12, 2))
+	pail.loft_item_put_up(2)
+	naval_check((kit in B.aboard()) && storey_of(kit) == 2 && storey_of(pail) == 2, "a sailor and a pail on her second deck are aboard")
 
 	// ---- One step east ----
 	var/turf/O = B.origin()
 	naval_check(B.move_to(O.x + 1, O.y, EAST), "she steps one tile east ([B.last_refusal])")
-	naval_check(kit.x == 34 && kit.z == 4 && pail.x == 33 && pail.z == 4, "the sailor and the pail on her second deck ride along ([kit.x],[kit.y],[kit.z])")
-	naval_check(deck_floors(locate(31, 11, 4)) == 0 && deck_floors(locate(34, 11, 4)) == 1 && deck_floors(locate(32, 11, 4)) == 1, "the floors of her second deck moved with her and none is left behind or doubled")
-	naval_check(B.top_tile_count() == 9 && deck_paired(B, 3) == 9 && deck_paired(B, 2) == 15, "every roof on both decks still has its floor above")
-	naval_check(foot.x == 32 && head.x == 32 && head.z == 4 && foot.target == head, "the ladder up to her second deck still joins it")
+	naval_check(kit.x == 34 && kit.z == 2 && storey_of(kit) == 2 && pail.x == 33 && storey_of(pail) == 2, "the sailor and the pail on her second deck ride along ([kit.x],[kit.y],[kit.z])")
+	naval_check(!loft_at(locate(31, 11, 2), 2) && loft_at(locate(34, 11, 2), 2) && loft_at(locate(32, 11, 2), 2), "her second deck moved with her and none is left behind")
+	naval_check(B.top_tile_count() == 9 && B.upper_tile_count() == 15, "both decks above came along whole")
+	naval_check(ladder.x == 32 && storey_of(ladder) == 1, "the ladder up to her second deck came along")
 
-	// ---- Something in the way of her second deck ----
+	// ---- The levels over the sea are no longer hers ----
 	var/obj/covers/repairedfloor/bridge = new(locate(35, 11, 4))
+	var/obj/structure/probe_rock/kite = new(locate(35, 12, 3))
 	O = B.origin()
-	naval_check(!B.move_to(O.x + 1, O.y, EAST) && findtext(B.last_refusal, "upper deck at 35,11") && tiller.x == 31, "a floor two levels up stops her, with the reason ([B.last_refusal])")
+	naval_check(B.move_to(O.x + 1, O.y, EAST) && tiller.x == 32, "floors and rocks on the levels above do not stop her: her decks are her own tiles ([B.last_refusal])")
 	qdel(bridge)
-	var/obj/structure/probe_rock/kite = new(locate(35, 12, 4))
-	naval_check(!B.move_to(O.x + 1, O.y, EAST) && findtext(B.last_refusal, "probe rock") && tiller.x == 31, "so does something solid up there ([B.last_refusal])")
 	qdel(kite)
-	var/obj/structure/probe_rock/beside = new(locate(36, 11, 4))
-	naval_check(B.move_to(O.x + 1, O.y, EAST) && tiller.x == 32, "with the air clear over her second deck she steps on; a rock over her upper deck's open tiles at that height is no matter ([B.last_refusal])")
-	qdel(beside)
 
 	// ---- Coming about ----
 	naval_check(B.turn_to(NORTH) && B.dir == NORTH, "she comes about to the north")
-	naval_check(B.top_tile_count() == 9 && deck_paired(B, 3) == 9, "her second deck swung with her, every roof under its floor")
-	naval_check(kit.z == 4 && deck_floors(get_turf(kit)) == 1 && B.contains(locate(kit.x, kit.y, 2)), "the sailor still stands on her second deck, over her hull")
+	naval_check(B.top_tile_count() == 9, "her second deck swung with her")
+	naval_check(storey_of(kit) == 2 && loft_at(get_turf(kit), 2) && B.contains(get_turf(kit)), "the sailor still stands on her second deck, over her hull")
 
 	// ---- Her lines ----
 	var/datum/ship_draught/lines = ship_draught_survey(tiller)
@@ -152,8 +143,8 @@ var/naval_runtime_error = FALSE
 	var/turf/pail_was = get_turf(pail)
 	var/foundered = C.ledger.sink()
 	// Foundering disables her; she keeps her decks and what stands on them.
-	naval_check(foundered && get_turf(pail) == pail_was, "when she founders the pail stays on her second deck ([pail.x],[pail.y],[pail.z])")
-	naval_check(deck_floors(pail_was), "her second deck stays with her")
+	naval_check(foundered && get_turf(pail) == pail_was && storey_of(pail) == 2, "when she founders the pail stays on her second deck ([pail.x],[pail.y],[pail.z])")
+	naval_check(loft_at(pail_was, 2), "her second deck stays with her")
 	qdel(tiller)
 
 	// ---- The slipway builds a second deck ----
@@ -185,11 +176,7 @@ var/naval_runtime_error = FALSE
 	qdel(plan)
 	var/obj/structure/slipway/ways = new(locate(5, 40, 2))
 	ways.dir = EAST
-	var/obj/covers/repairedfloor/overhead = new(locate(9, 40, 4))
-	var/refusal = ways.draught_refusal(D)
-	naval_check(refusal && findtext(refusal, "second deck above needs open air"), "a floor over the berth two levels up refuses her second deck ([refusal])")
-	qdel(overhead)
-	naval_check(!ways.draught_refusal(D), "the berth takes her ([ways.draught_refusal(D)])")
+	naval_check(!ways.draught_refusal(D), "the berth takes her: her decks above need no open air ([ways.draught_refusal(D)])")
 	ways.lay_draught(D)
 	var/list/pay_paths = list("wood" = /obj/item/stack/material/wood, "steel" = /obj/item/stack/material/steel, "iron" = /obj/item/stack/material/iron, "planks" = /obj/item/stack/material/woodplank)
 	var/guard = 0
@@ -201,15 +188,11 @@ var/naval_runtime_error = FALSE
 			stack.amount = needed[key]
 			ways.pay(stack)
 	naval_check(ways.finished(), "every piece is built ([ways.status_text()])")
-	var/obj/structure/multiz/ladder/up/placed/top_foot = null
-	var/obj/structure/multiz/ladder/placed/top_head = null
-	for (var/z = 3, z <= 4, z++)
-		for (var/turf/T in block(locate(6, 39, z), locate(9, 41, z)))
-			if (z == 3 && !top_foot)
-				top_foot = locate(/obj/structure/multiz/ladder/up/placed) in T
-			if (z == 4 && !top_head)
-				top_head = locate(/obj/structure/multiz/ladder/placed) in T
-	naval_check(top_foot && top_head && top_foot.target == top_head, "a ladder joins her deck above to her second deck")
+	var/obj/structure/loft_stairs/deck_ladder/upper/top_ladder = null
+	for (var/turf/T in block(locate(6, 39, 2), locate(9, 41, 2)))
+		if (!top_ladder)
+			top_ladder = locate(/obj/structure/loft_stairs/deck_ladder/upper) in T
+	naval_check(top_ladder && storey_of(top_ladder) == 1, "a ladder joins her deck above to her second deck")
 	var/obj/structure/hull_tiller/skua_tiller = null
 	for (var/turf/T in block(locate(6, 39, 2), locate(9, 41, 2)))
 		if (!skua_tiller)
