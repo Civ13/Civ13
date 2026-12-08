@@ -55,6 +55,7 @@ var/tk_runtime_error = FALSE
 		GLOB.destroyed_event = new
 		map = new /obj/map_metadata/tk_probe
 		tk_checks()
+		tk_clock_reload_checks()
 	catch(var/exception/e)
 		tk_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = tk_checks_run, "failures" = tk_failures, "runtime_error" = tk_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -205,3 +206,55 @@ var/tk_runtime_error = FALSE
 	restored.last_tick = world.time - 20
 	restored.process_interval(2)
 	tk_check(!restored.lit && restored.icon_state == "beacon" && !restored.light_range && !(restored in processing_objects), "it burns out with no fuel")
+
+/proc/tk_reload_clock(obj/structure/clock, save_name)
+	var/turf/T = get_turf(clock)
+	var/savefile/F = new(save_name)
+	F["/format_version"] << 2
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = T.z
+	var/id = map_storage.BuildVarDirectory(F, clock, T.z)
+	F.Flush()
+	del(F)
+	qdel(clock)
+	F = new(save_name)
+	map_storage.clear_bookkeeping()
+	var/obj/structure/restored = map_storage.Load_Entry(F, id, starting_loc = T)
+	restored?.after_load()
+	restored?.persistence_restore_finished()
+	del(F)
+	return restored
+
+/proc/tk_clock_reload_checks()
+	var/obj/structure/water_clock/water = new(locate(23, 4, 1))
+	var/mob/living/human/tk_fixture/keeper = new(locate(23, 3, 1))
+	var/obj/item/weapon/reagent_containers/glass/bucket/bucket = new(keeper)
+	bucket.reagents.add_reagent("water", 2)
+	water.attackby(bucket, keeper)
+	tk_check(water.water == 2 && (water in processing_objects), "the keeper fills a ticking water clock before saving")
+	water = tk_reload_clock(water, "water-clock.sav")
+	tk_check(water && water.water == 2 && water.icon_state == "water_clock" && (water in processing_objects), "the restored water clock still has its water and ticks")
+	if (water)
+		water.drip_seconds = 59
+		water.last_tick = world.time - 20
+		if (water in processing_objects)
+			water.process_interval()
+		tk_check(water.water == 1, "the next minute drains water from the restored clock")
+	var/obj/structure/water_clock/dry = new(locate(24, 4, 1))
+	dry = tk_reload_clock(dry, "dry-clock.sav")
+	tk_check(dry && !dry.water && dry.icon_state == "water_clock_empty" && !(dry in processing_objects), "an empty water clock stays empty and inactive")
+
+	var/obj/structure/tower_clock/tower = new(locate(25, 4, 1))
+	tower.wound = 2
+	tower.start_running()
+	tower = tk_reload_clock(tower, "tower-clock.sav")
+	tk_check(tower && tower.wound == 2 && (tower in processing_objects) && tower.last_hour == clock_hour(), "the restored tower clock keeps winding and resumes without replaying an hour")
+	if (tower)
+		tower.tick_seconds = 59
+		tower.last_tick = world.time - 20
+		if (tower in processing_objects)
+			tower.process_interval()
+		tk_check(tower.wound == 1, "the next minute spends one minute of winding")
+	var/obj/structure/tower_clock/stopped = new(locate(26, 4, 1))
+	stopped = tk_reload_clock(stopped, "unwound-clock.sav")
+	tk_check(stopped && !stopped.running() && !(stopped in processing_objects), "an unwound tower clock stays stopped")
