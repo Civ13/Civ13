@@ -155,6 +155,12 @@ var/airship_storey_probe_checks = 0
 	var/turf/low_cabin = locate(cabin_a.x, cabin_a.y, 1)
 	airship_storey_probe_assert(H.loc == low_cabin && H.loft_floor && H.loft_floor.loc == low_cabin && loft_at(low_cabin, -1) && loft_at(locate(roofed.x, roofed.y, 1), 1), "her_cabin_upper_deck_and_the_person_below_go_with_her")
 	airship_storey_probe_assert(B.load() == weighed, "her_load_is_unchanged_by_height")
+	// Down on the ground, her own upper deck's roof does not keep her there.
+	airship_storey_probe_assert(B.landed() || !istype(low_cabin, /turf/sky), "she_rests_on_the_ground_level")
+	var/datum/craft/air/flyer = helm.craft
+	flyer.anchored = TRUE
+	var/lift_why = flyer.lift_off_refusal()
+	airship_storey_probe_assert(isnull(lift_why), "her_own_upper_deck_roof_does_not_stop_lift_off ([lift_why])")
 
 /world/New()
 	OpenPort("none")

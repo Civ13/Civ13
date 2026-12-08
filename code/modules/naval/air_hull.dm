@@ -949,7 +949,8 @@ var/global/list/air_hull_crafts = list()
 		return "there is no open sky above this place"
 	for (var/turf/D in B.cells())
 		var/turf/U = locate(D.x, D.y, up)
-		if ((locate(/obj/roof) in D) || !air_deck_open(U))
+		// A roof on her own deck floors her upper deck (hull_storeys.dm) and rises with her.
+		if (((locate(/obj/roof) in D) && !loft_at(D, 1)) || !air_deck_open(U))
 			return "a roof or something overhead at [D.x],[D.y]: walk her out into the open first"
 	return null
 
