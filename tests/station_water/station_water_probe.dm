@@ -91,6 +91,20 @@ var/sw_runtime_error = FALSE
 	sw_check(near.station_cue_shown == FALSE && !near.overlays.len, "removing the last wet channel clears the cue before use or examine")
 	sw_check(!near.station_take_water(null) && near.water_store == 0, "after the last wet channel is removed, the empty station cannot take water")
 
+
+	// Puddles share the sink type hierarchy but are finite standing water.
+	var/obj/structure/sink/puddle/puddle = new(locate(3, 3, 1))
+	puddle.volume = 5
+	sw_check(!near.station_water_feed() && !near.station_cue_shown && !near.overlays.len, "a puddle supplies no running water and shows no cue")
+	sw_check(!near.station_take_water(null), "a puddle cannot run an empty station")
+	near.water_store = 20
+	sw_check(near.station_take_water(null) && near.water_store == 0 && puddle.volume == 5, "a station beside a puddle uses its own tank")
+	qdel(puddle)
+	var/obj/structure/sink/kitchen/sink = new(locate(3, 3, 1))
+	sink.volume = 5
+	sw_check(near.station_water_feed() == "the sink" && near.station_take_water(null), "a filled kitchen sink still feeds a station")
+	qdel(sink)
+
 	var/obj/structure/station_water_probe/plain = new(locate(5, 3, 1))
 	plain.water_capacity = 0
 	sw_check(plain.station_take_water(null) && !plain.station_water_pour(B, null), "a station without a tank ignores water")

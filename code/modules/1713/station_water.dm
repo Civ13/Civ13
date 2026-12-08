@@ -57,6 +57,9 @@
 	return wet ? "the aqueduct" : null
 
 /obj/structure/sink/feeds_station_water()
+	// Puddles are standing water, even though they reuse the sink type.
+	if (istype(src, /obj/structure/sink/puddle))
+		return null
 	return volume > 0 ? "the sink" : null
 
 /obj/structure/sink/aqueduct_fountain/feeds_station_water()
