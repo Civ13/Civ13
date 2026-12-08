@@ -225,7 +225,8 @@ source's own pages:
 2. a vehicle station: inside a personal submersible, a crew seat of a car or
    tank (`tank_crew_station()`), the pilot's seat or a seat aboard an aircraft,
    a train cab (`train_cab_engine()`), a tiller, helm or diving station the
-   character worked and still stands at, or aboard a train;
+   character worked and still stands at, clamped to an orbital pod or at an
+   orbital helm they worked (the DOCK page), or aboard a train;
 3. work in hand, the WORK page (`context_work.dm`);
 4. indoors, the ROOM page (`context_room.dm`);
 5. elsewhere on the ground, the TRAVEL page (`context_travel.dm`);
@@ -297,6 +298,15 @@ The research bench (`mfd_book_job()` in book mode) and the rendering kettle
 answer it so far. Orders: `open` (the station's own menu through
 `mfd_job_open()`, refused when `menu` is FALSE). Checks:
 `room_fixture_context_work()` in `tests/room_descriptions/probe.dm`.
+
+DOCK (kind `spacecraft`, adapters at the end of
+`code/modules/space/docking_view.dm`): an orbital pod or a spacecraft's helm
+shows the docking view's own reading (`docking_reading()`): propellant, drift
+or pace, the chosen site or port with range and closing speed, the lamps,
+warnings and why the thrusters are dead. The one order is `open`, which opens
+the docking view (`docking_view_open()`); flying stays there. Pods and orbital
+helms call `mfd_context_station_used()` from `attack_hand`. Checks: the
+context display section of `tests/orbit_world/docking_view_probe.dm`.
 
 ## Tests
 

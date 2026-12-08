@@ -788,6 +788,7 @@ var/global/list/spacecraft_helms = list()
 	if (istype(H) && !helm_token())
 		to_chat(H, SPAN_WARNING(fault))
 		return
+	mfd_context_station_used(H, src) // context_mfd.dm: the context display follows her helm
 	return ..()
 
 /obj/structure/chart_helm/orbit/extra_orders(mob/living/human/H)

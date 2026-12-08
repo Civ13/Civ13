@@ -567,6 +567,7 @@ var/global/list/orbit_pods = list()
 /obj/structure/orbit_pod/attack_hand(mob/living/human/user)
 	if (!istype(user) || !user.client)
 		return
+	mfd_context_station_used(user, src) // context_mfd.dm: the context display follows the pod being worked
 	if (user == buckled_mob)
 		orbit_pod_steer(src, user)
 		return
