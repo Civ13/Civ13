@@ -1,0 +1,60 @@
+"""The building plan display: offline seam checks.
+
+The native probe (probe.dm, run.py) checks the behaviour in a real build:
+which storeys are listed, what the footprint leaves blank, the support grades,
+the rows sent only when they change, and the orders. These checks keep the
+hooks that mark a plan out of date, and the page layouts, in place.
+"""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+PLAN = read('code/modules/multiz/storey_plan_mfd.dm')
+LOFT = read('code/modules/multiz/loft_storeys.dm')
+SUPPORT = read('code/modules/multiz/storey_support.dm')
+FITTINGS = read('code/modules/multiz/storey_fittings.dm')
+PAGE = read('code/modules/mfd/mfd_page.dm')
+
+
+class StoreyPlanSources(unittest.TestCase):
+    def test_included_after_fittings(self):
+        dme = read('civ13.dme')
+        self.assertLess(dme.index('multiz\\storey_fittings.dm'), dme.index('multiz\\storey_plan_mfd.dm'))
+        self.assertLess(dme.index('multiz\\storey_plan_mfd.dm'), dme.index('multiz\\storey_support.dm'))
+
+    def test_changes_mark_plans_stale(self):
+        self.assertEqual(LOFT.count('storey_plan_changed()'), 2)
+        self.assertIn('/obj/structure/loft/proc/storey_set_sagging(on)\n\tstorey_plan_changed()', SUPPORT)
+        self.assertIn('\tstorey_plan_changed()\n\tfor (var/obj/structure/loft/P in range(radius, T))', SUPPORT)
+        self.assertIn('\tstorey_fitting = storey\n\tstorey_plan_changed()', FITTINGS)
+
+    def test_no_per_tick_work(self):
+        # The frame's timed reading reuses the snapshot; nothing here starts a timer or a loop of its own.
+        self.assertNotIn('addtimer', PLAN)
+        self.assertNotIn('spawn', PLAN)
+        self.assertNotIn('START_PROCESSING', PLAN)
+        self.assertIn('if (snapshot && world.time < taken_at + STOREY_PLAN_MIN_GAP)', PLAN)
+
+    def test_lazy_shared_memo(self):
+        self.assertIn('var/static/list/memo', PLAN)
+        self.assertNotIn('var/global/list', PLAN)
+
+    def test_secrets_kept(self):
+        # Below the floor is listed only to someone there or where a way down is in sight.
+        self.assertIn('if (low < 0 && low != mine && !ways_down["[low]"])', PLAN)
+        # The footprint is the trace rule: what the viewer can walk to.
+        self.assertIn('return house_trace_seen(start, x1, y1, x2, y2)', PLAN)
+
+    def test_pages_drawn(self):
+        self.assertIn("'building/PLAN'", PAGE)
+        self.assertIn("'building/SUPPORT'", PAGE)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -776,6 +776,15 @@ SUITES = {
             'code/game/objects/tile_occupancy.dm',
             'code/game/turfs/turf.dm',
             'config/crafting/material_recipes_global.txt')},
+    # The building plan display: storeys, footprint, support grades, stale hooks.
+    'storey_plan': {'files': ('tests/storey_plan/test_sources.py',),
+        'paths': ('tests/storey_plan/', 'code/modules/multiz/storey_plan_mfd.dm'), 'shared_paths': (
+            'code/modules/multiz/loft_storeys.dm',
+            'code/modules/multiz/storey_support.dm',
+            'code/modules/multiz/storey_fittings.dm',
+            'code/modules/mfd/mfd.dm',
+            'code/modules/mfd/mfd_page.dm',
+            'code/game/objects/house_plan_trace.dm')},
     # Cellars dug under the ground and the tunnel rules.
     'storey_cellars': {'files': ('tests/storey_cellars/test_sources.py',),
         'paths': ('tests/storey_cellars/', 'code/modules/multiz/storey_cellars.dm'), 'shared_paths': (
