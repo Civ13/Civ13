@@ -11,7 +11,6 @@
 	maxz = 1
 	fps = 20
 	turf = /turf/floor/plating/storey_cellars_probe
-	is_diggable = TRUE
 	area = /area
 
 /world/OpenPort(port)
@@ -104,7 +103,8 @@ var/storey_cellars_probe_checks = 0
 	storey_cellars_probe_assert(ann.loft_step(EAST) && ann.loc == C, "walk_the_cellar")
 	storey_cellars_probe_assert(!ann.loft_step(NORTH) && ann.loc == C, "earth_stops_her")
 	var/list/hidden = ann.loft_walls_hidden_turfs(3, 3)
-	storey_cellars_probe_assert((locate(12, 11, 1) in hidden) && !(B in hidden) && !(C in hidden) && (A in hidden), "earth_hides_the_world")
+	var/turf/beside = locate(12, 11, 1)
+	storey_cellars_probe_assert((beside in hidden) && !(B in hidden) && !(C in hidden) && (A in hidden), "earth_hides_the_world")
 	excavation_spoil(C, 1, -1)
 	var/obj/item/weapon/barrier/cellar_pile = locate() in C
 	storey_cellars_probe_assert(cellar_pile && cellar_pile.loft_item && storey_of(cellar_pile) == -1, "cellar_spoil_on_the_cellar_floor")
