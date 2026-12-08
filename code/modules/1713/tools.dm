@@ -506,9 +506,17 @@
 		picker_option("Pit Latrine", null, /obj/structure/toilet/pit_latrine, null, dig_refusal(user, TB, "Pit Latrine")),
 		picker_option("Drain Ditch", null, /obj/structure/sewer_piece/drain/ditch, null, dig_refusal(user, TB, "Drain Ditch")),
 		picker_option("Cesspit", null, /obj/structure/sewer_piece/cesspit, null, dig_refusal(user, TB, "Cesspit")),
-		picker_option("Well", "A waterhole dug down toward groundwater. Dig again on it to go deeper until it strikes water.", /obj/structure/sink/well, null, dig_refusal(user, TB, "Well")))
+		picker_option("Well", "A waterhole dug down toward groundwater. Dig again on it to go deeper until it strikes water.", /obj/structure/sink/well, null, dig_refusal(user, TB, "Well")),
+		picker_option("Cellar Steps", "Steps down into a cellar, dug where you stand toward the way you face.", /obj/structure/loft_stairs/cellar, null, storey_cellar_steps_refusal(user)),
+		picker_option("Widen Cellar", "Dig the cellar you stand in out to the tile you face.", /obj/structure/loft/cellar, null, storey_cellar_widen_refusal(user)))
 	var/input = pick_option(user, "What do you want to dig?", "Digging", display)
 	if (!input)
+		return
+	else if (input == "Cellar Steps")
+		storey_dig_cellar_steps(user) // multiz/storey_cellars.dm
+		return
+	else if (input == "Widen Cellar")
+		storey_dig_cellar_wider(user)
 		return
 	else if (input == "Tunnel")
 		if (dug_underground_tunnel(user))

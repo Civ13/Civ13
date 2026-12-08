@@ -125,8 +125,14 @@ var/spares_runtime_error = FALSE
 	spares_check(C.part_key == "gears=steel;shaft=~iron+", "the fitted gear replaces the built one, the shaft stays built-in ([C.part_key])")
 	var/turf/T = get_turf(C)
 	spares_check(!(locate(/obj/item/machine_part/gear) in T), "the worn built-in gear set is scrap")
-	machine_wear(C, 50)
-	spares_check(machine_slot_wear(C, "gears") < machine_slot_wear(C, "shaft") || machine_slot_wear(C, "shaft") == 0, "steel gears outlast the standard wooden ones")
+	// Compare the same slot on identical clocks. The repaired clock's treated
+	// iron shaft is not a wood control; small samples also round randomly.
+	var/obj/structure/tower_clock/stock_clock = new(locate(13, 5, 1))
+	machine_wear(C, 180, "gears")
+	machine_wear(stock_clock, 180, "gears")
+	var/steel_wear = machine_slot_wear(C, "gears")
+	var/wood_wear = machine_slot_wear(stock_clock, "gears")
+	spares_check(steel_wear > 0 && steel_wear < wood_wear, "steel gears wear less than stock wood gears after identical work ([steel_wear] vs [wood_wear])")
 
 	var/obj/item/clothing/gloves/watch/watch/W = new(locate(5, 6, 1))
 	spares_check(machine_slots(W) && machine_slots(W)["gears"] && machine_slots(W)["spring"], "a pocket watch has a gear set and spring")

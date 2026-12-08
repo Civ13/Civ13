@@ -636,6 +636,12 @@ var/global/list/loft_treads = null
 			if (get_dist(here, T) > loft_floor.peek_sight)
 				. += T
 		return
+	// Dug into the earth (storey_cellars.dm): only the storey's own tiles are open.
+	if (loft_floor.earth_bound)
+		for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
+			if (T != here && !loft_at(T, loft_floor.storey))
+				. += T
+		return
 	var/list/walls = null
 	// The world's loft walls, not every tile's contents in view.
 	var/nearest = INFINITY
@@ -665,7 +671,7 @@ var/global/list/loft_treads = null
 	if (client && loft_floor && !QDELETED(loft_floor) && here)
 		// No walls anywhere: nothing to hide, and nothing to work out (under the floorboards the slats still limit sight).
 		if (!length(loft_wall_pieces))
-			if (isnull(loft_floor.peek_sight))
+			if (isnull(loft_floor.peek_sight) && !loft_floor.earth_bound)
 				loft_wall_sight_clear()
 				return
 		var/list/size = getviewsize(client.view)

@@ -71,6 +71,8 @@ var/machine_runtime_error = FALSE
 			for (var/y in 1 to 16)
 				belt_floor(x, y)
 		machine_check(!world.port, "fixture has no listening port")
+		// The smelter now finishes with a timer even in an isolated world.
+		Master.start_timer_loop()
 		machine_furnace_checks()
 		machine_blast_furnace_checks()
 		machine_mill_checks()
@@ -140,9 +142,9 @@ var/machine_runtime_error = FALSE
 	sleep(10)
 	var/obj/item/stack/ore/iron_sponge/sponge = locate() in F.loc
 	machine_check(!F.on && F.iron == 0 && sponge && sponge.amount == 50, "the smelt leaves sponge iron on the bloomery's tile")
-	machine_check(F.factory_offer() == sponge, "the bloomery offers its sponge iron")
+	machine_check(sponge && F.factory_offer() == sponge, "the bloomery offers its sponge iron")
 	var/obj/structure/closet/crate/C = belt_closed_crate(locate(3, 2, 1))
-	machine_check(F.factory_take(sponge, C) && sponge.loc == C, "an arm can take the sponge iron away")
+	machine_check(sponge && F.factory_take(sponge, C) && sponge.loc == C, "an arm can take the sponge iron away")
 	var/obj/item/stack/ore/iron/more = new(locate(1, 7, 1), 5)
 	machine_check(F.factory_insert(charcoal) == 9 && QDELETED(charcoal) && !F.on && F.fuel == 23, "fuel alone loads without starting a smelt")
 	machine_check(F.factory_insert(more) == 5 && F.on && F.fuel == 16, "a fuelled bloomery restarts when more ore arrives")

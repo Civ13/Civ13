@@ -336,18 +336,29 @@ var/naval_runtime_error = FALSE
 	C.set_speed(VESSEL_SPEED_FULL)
 	y_was = tiller.y
 	naval_check(C.speed == VESSEL_SPEED_FULL && C.sail_interval() == 50 && hull_leg(C) && tiller.y == y_was + 6 && engine.y == y_was + 6 && bunker.y == y_was + 6, "full ahead is six tiles in the half minute, engine and tank and all ([tiller.y])")
-	// The ship endurance rebalance charges 4.5 units per full-ahead leg
-	// for this 1000 cc hot bulb, and one third as much at slow ahead.
-	naval_check(bunker.reagents.get_reagent_amount("diesel") == 25.5, "those six tiles burn 4.5 units from her tank at full ahead ([bunker.reagents.get_reagent_amount("diesel")])")
+	// The movement contract pays the configured marine rate per tile. Keep
+	// this integration fixture independent of balance changes to the rate.
+	var/normal_efficiency = engine.fuelefficiency
+	var/burn_per_tile = engine_tile_fuel(normal_efficiency, ENGINE_HULL_FUEL_FACTOR)
+	var/full_charge = VESSEL_SPEED_FULL * VESSEL_TILES_PER_STEP * burn_per_tile
+	var/slow_charge = VESSEL_SPEED_SLOW * VESSEL_TILES_PER_STEP * burn_per_tile
+	var/fuel_after_full = bunker.reagents.get_reagent_amount("diesel")
+	naval_check(full_charge > 0 && abs(30 - fuel_after_full - full_charge) < 0.00005, "those six tiles pay the configured marine fuel rate ([fuel_after_full])")
 	C.set_speed(VESSEL_SPEED_SLOW)
 	C.burn_drives()
-	naval_check(bunker.reagents.get_reagent_amount("diesel") == 24, "slow ahead burns 1.5 units, one third of the full-ahead charge ([bunker.reagents.get_reagent_amount("diesel")])")
-	// Keep some fuel aboard, but less than the next full-ahead charge.
-	bunker.reagents.remove_reagent("diesel", 21)
+	naval_check(slow_charge > 0 && abs(fuel_after_full - bunker.reagents.get_reagent_amount("diesel") - slow_charge) < 0.00005, "slow ahead pays only its own tile charge")
+	// A normal hop now costs less than the reagent holder can retain as a
+	// standalone amount. Use a high-consumption fixture for this stall case,
+	// so it still has a nonempty tank that cannot pay for a hop.
+	var/reserve = 2 * MINIMUM_CHEMICAL_VOLUME
+	engine.fuelefficiency = normal_efficiency * (2 * reserve / max(full_charge, 0.000001))
+	bunker.reagents.clear_reagents()
+	bunker.reagents.add_reagent("diesel", reserve)
 	C.set_speed(VESSEL_SPEED_FULL)
-	naval_check(engine.on && C.speed == VESSEL_SPEED_FULL && bunker.reagents.get_reagent_amount("diesel") == 3, "the engine is running with three units left before the full-ahead charge")
+	naval_check(engine.on && C.speed == VESSEL_SPEED_FULL && abs(bunker.reagents.get_reagent_amount("diesel") - reserve) < 0.00005, "the engine starts the check with a nonempty reserve below one hop")
 	C.burn_drives()
-	naval_check(!engine.on && bunker.reagents.get_reagent_amount("diesel") == 3, "a tank that cannot pay for a hop stalls the engine")
+	naval_check(!engine.on && abs(bunker.reagents.get_reagent_amount("diesel") - reserve) < 0.00005, "a tank that cannot pay for a hop stalls without consuming the reserve")
+	engine.fuelefficiency = normal_efficiency
 	naval_check(hull_leg(C) && C.speed == VESSEL_SPEED_SLOW && tiller.y == y_was + 8, "and she loses way to slow ahead ([tiller.y])")
 	engine.on = TRUE
 	engine.broken = TRUE

@@ -736,6 +736,11 @@ var/global/dug_underground_boot_done = FALSE
 	var/turf/floor/here = get_turf(user)
 	if (!istype(here))
 		return FALSE
+	// Only from the lowest storey of the tile: the cellar floor when there is one (storey_cellars.dm).
+	var/storey_refusal = storey_tunnel_refusal(user, here)
+	if (storey_refusal)
+		to_chat(user, SPAN_WARNING(storey_refusal))
+		return TRUE
 	// Where a mine head may be dug, the digger may sink one instead (mine_heads.dm).
 	if (mine_head_dig_offer(user))
 		return TRUE
@@ -786,7 +791,8 @@ var/global/dug_underground_boot_done = FALSE
 	var/turf/below = dug_underground_open_below(user, here, TRUE, depth)
 	if (!below)
 		return TRUE
-	new /obj/structure/multiz/ladder/ww2/tunneltop/pit(here)
+	var/obj/structure/multiz/mouth = new /obj/structure/multiz/ladder/ww2/tunneltop/pit(here)
+	storey_tunnel_mouth_settle(mouth) // storey_cellars.dm: opens in the cellar it was dug from
 	user.visible_message(SPAN_DANGER("[user] finishes digging the tunnel entrance."), SPAN_DANGER("You break through into the rock below."))
 	excavation_shaft_spoil(user)
 	dug_underground_finish(user)
@@ -847,7 +853,8 @@ var/global/dug_underground_boot_done = FALSE
 		return TRUE
 	if (deep && istype(above, /turf/floor/dirt/underground))
 		above = above.ChangeTurf(/turf/floor/dirt)
-	new /obj/structure/multiz/ladder/ww2/tunneltop/pit(above)
+	var/obj/structure/multiz/breach = new /obj/structure/multiz/ladder/ww2/tunneltop/pit(above)
+	storey_tunnel_mouth_settle(breach) // storey_cellars.dm: breaks out at the lowest storey, into a cellar if there is one
 	user.visible_message(SPAN_DANGER("[user] finishes digging up!"), SPAN_NOTICE("You finish digging up."))
 	excavation_shaft_spoil(user)
 	dug_underground_finish(user)
