@@ -21,7 +21,7 @@
 // when it has none: its reading as a table of names and values, lists
 // flattened, so a vehicle's new page shows before it gets art. Renderers are
 // kept by the vehicle's kind and the page (PAGES in the script: 'train/DRIVE',
-// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
+// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM', 'travel/TRAVEL'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
 // of vehicle may each have a page of the same name. A page's keys and orders
 // work only under its own kind.
 //
@@ -236,6 +236,25 @@
 //   name), around, plan. Every name and text here is a player's: it is
 //   escaped, and a row's order is found by the row's number in the reading.
 //   The panels are rewritten only when what they show changes.
+//
+// The character out on foot (kind "travel", code/modules/mfd/context_travel.dm;
+// only on the context display, outside a closed room):
+//
+// - TRAVEL: on the left a compass rose, north up, with a dart for the way the
+//   character faces, the wind blowing in from where it comes, an amber dashed
+//   run for a click-to-move walk and a dot on the inner ring for each mark
+//   (green a rally point, red an enemy spotted); under it the land and the
+//   ground underfoot, then the SKY: the weather, the air, the wind and the
+//   outlook, with the time of day and the season. On the right the kinds of
+//   ground in sight, most first, with where the nearest lies; the WAYS ON,
+//   the edges of this land that lead to another; the walk in progress with
+//   STOP (X) and the marks the group shares, a rally point with a WALK key
+//   and an enemy spotted in red with none; and the character's own finds,
+//   newest first, in a list that scrolls. FORGET (F) asks again as FORGET
+//   ALL? and is sent only when pressed a second time within three seconds.
+//   Orders: mark (the mark's id), stop, forget. Land names, the names on the
+//   marks and the finds are players' words: escaped, and a mark's order is
+//   found by the row's number in the reading.
 //
 // One block of data where the server puts the first reading: REF, this
 // display's ref for the links, and FIRST (mfd.dm reading()). The server calls
@@ -795,6 +814,64 @@ button.dis u,button.dis:hover u{color:#35626c}
 .rf .rk{flex:0 0 50px;width:50px;margin:0 0 0 4px;padding-left:0;padding-right:0;text-align:center}
 .rf .rk.first{margin-left:10px}
 .rnone{color:#4f8f9a;padding:6px 2px 7px 2px}
+#tv_left{flex:0 0 264px;width:264px}
+#tv_right{flex:1 1 0;min-width:0;margin-left:8px}
+#tv_rose{display:block;margin:0 auto;width:248px;height:190px}
+#tv_at{padding:5px 8px 6px 8px;border-top:1px solid #0e2a33}
+#tv_at div,.tvs{display:flex;align-items:baseline;height:19px;white-space:nowrap}
+#tv_at .k,.tvs .k{flex:0 0 78px;width:78px}
+#tv_at span.n,.tvs span.n{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#e6fdff;letter-spacing:1px}
+#tv_sky{display:flex;flex-direction:column;padding:7px 8px 6px 8px}
+#tv_wx{flex:0 0 auto;font-size:18px;line-height:22px;height:22px;color:#e6fdff;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:5px;padding-bottom:6px;border-bottom:1px solid #0e2a33}
+#tv_wx.un{color:#4f8f9a;letter-spacing:3px}
+#tv_skv{flex:0 0 auto}
+.tvs .ra{align-self:center;margin-left:0}
+.tvs .rdw{flex:0 0 auto;width:auto;color:#e6fdff;font-size:12px}
+#tv_out{flex:1 1 0;min-height:0;margin-top:6px}
+#tv_out div{font-size:12px;line-height:16px;color:#c9f3f7;border-left:2px solid #2a7f8f;padding:0 6px 0 9px;word-wrap:break-word}
+#tv_out.un div{color:#4f8f9a;border-left-color:#1c4a55}
+#tv_top{flex:0 0 auto;display:flex}
+#tv_top .sec{flex:1 1 0;min-width:0}
+#tv_gsec{margin-right:6px}
+#tv_ground,#tv_edges{height:98px;padding:1px 2px 0 6px}
+.tvb{flex:0 0 38px;width:38px;height:7px;margin-right:8px;border:1px solid #1c4a55;background:#04090c;position:relative;font-size:0}
+.tvb i{position:absolute;left:0;top:0;bottom:0;background:#2a7f8f}
+.tvc{flex:0 0 26px;width:26px;text-align:right;margin-right:10px;color:#ffc869;font-size:11px}
+#tv_ground .rdw,#tv_edges .rdw{flex:0 0 68px;width:68px}
+#tv_edges .rdd{flex:0 0 74px;width:74px;padding-right:6px}
+#tv_msec{flex:0 0 auto}
+#tv_route{display:flex;align-items:center;height:30px;box-sizing:border-box;margin:4px 6px 2px 6px;padding:0 3px 0 7px;border:1px solid #0e2a33;border-left:3px solid #1c4a55;white-space:nowrap}
+#tv_route.on{border-left-color:#ffb53d;background:#1c1508}
+#tv_rt{flex:1 1 0;min-width:0;height:20px;display:flex;align-items:center;overflow:hidden}
+#tv_rt .k{flex:0 0 auto;margin-right:10px}
+#tv_rt .rdw{flex:0 0 auto;width:auto;margin-right:14px;color:#e6fdff}
+#tv_rt .rdd{flex:0 0 auto;width:auto;margin-right:14px;color:#ffc869}
+#tv_stop{flex:0 0 auto;height:22px;margin:0;text-align:center;padding:0 9px}
+#tv_stop small,#tv_forget small{font-size:10px;margin-right:7px;color:#4f8f9a}
+#tv_stop:hover small,#tv_stop:active small,#tv_stop.hit small,#tv_forget:hover small,#tv_forget:active small,#tv_forget.hit small{color:inherit}
+#tv_stop.dis small,#tv_forget.dis small{color:#35626c}
+#tv_marks{max-height:144px;padding:0 2px 1px 6px}
+.tvk{flex:0 0 48px;width:48px;font-size:10px;letter-spacing:1px;color:#7be495}
+.tvl{flex:0 0 46px;width:46px;text-align:right;font-size:10px;letter-spacing:1px;color:#4f8f9a}
+.tvm .rk{flex:0 0 50px;width:50px;margin:0 0 0 10px;padding-left:0;padding-right:0;text-align:center}
+.tvm .nok{flex:0 0 60px;width:60px}
+.tvm .rn small{color:#4f8f9a;font-size:10px;letter-spacing:1px;margin-right:6px}
+.tvm.spot .tvk,.tvm.spot .rn,.tvm.spot .rdw,.tvm.spot .rdd{color:#ff7a66}
+.tvm.spot .ra:before{background:#ff5d4a}
+.tvm.spot .ra:after{border-bottom-color:#ff5d4a}
+.tvm.spot{border-bottom-color:#3a1a16}
+#tv_finds{padding:0 2px 0 6px}
+.tvf{display:flex;align-items:flex-start;padding:4px 0 4px 2px;border-bottom:1px solid #0e2a33}
+.tvf .w0{flex:0 0 166px;width:166px;display:flex;align-items:center;height:18px;margin-top:-1px;line-height:16px;white-space:nowrap;overflow:hidden}
+.tvf .w0 .rdw{flex:0 0 70px;width:70px}
+.tvf .w0 .rdd{flex:0 0 62px;width:62px;text-align:left}
+.tvf .far{font-size:10px;letter-spacing:1px;color:#ffc869;overflow:hidden;text-overflow:ellipsis}
+.tvf .tx{flex:1 1 0;min-width:0;line-height:16px;color:#c9f3f7;word-wrap:break-word;padding-right:6px}
+#tv_ffoot{flex:0 0 auto;display:flex;align-items:center;height:30px;box-sizing:border-box;padding:0 4px 0 8px;border-top:1px solid #0e2a33;white-space:nowrap}
+#tv_ffoot span{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:1px;color:#4f8f9a}
+#tv_forget{flex:0 0 auto;height:22px;margin:0;text-align:center;padding:0 10px}
+#tv_forget.ask{border-color:#ff5d4a;color:#ff7a66}
+#tv_forget.ask small{color:#ff7a66}
 @supports (text-box-trim:trim-both) and (height:1cap){
 #top span,#brand,.sec h2,.sk,.lamp,.nt,.big,.w,.tag,.tc,.tier,button,.cs>span{text-box-trim:trim-both;text-box-edge:cap alphabetic;line-height:normal;height:auto}
 #top{align-items:center}
@@ -1090,6 +1167,16 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='pg' id='p_building_WATER'></div>
 <div class='pg' id='p_building_EXITS'></div>
 <div class='pg' id='p_building_SHEET'></div>
+<div class='pg' id='p_travel_TRAVEL'><div style='display:flex;height:100%'>
+<div class='col' id='tv_left'>
+<div class='sec'><h2>HEADING <span id='tv_hn'></span></h2><canvas id='tv_rose' width='248' height='190'></canvas><div id='tv_at'></div></div>
+<div class='sec secf'><h2>SKY <span id='tv_sn'></span></h2><div class='in' id='tv_sky'><div id='tv_wx'></div><div id='tv_skv'></div><div class='scr' id='tv_out'></div></div></div>
+</div>
+<div class='col' id='tv_right'>
+<div id='tv_top'><div class='sec' id='tv_gsec'><h2>GROUND IN SIGHT <span id='tv_gn'></span></h2><div id='tv_ground'></div></div><div class='sec'><h2>WAYS ON <span id='tv_en'></span></h2><div class='scr' id='tv_edges'></div></div></div>
+<div class='sec' id='tv_msec'><h2>MARKS &amp; ROUTE <span id='tv_mn'></span></h2><div id='tv_route'><div id='tv_rt'></div><button id='tv_stop' onclick="tvStop()" title='Stop walking: X'><small>X</small>STOP</button></div><div class='scr' id='tv_marks'></div></div>
+<div class='sec secf'><h2>FINDS <span id='tv_fn'></span></h2><div class='scr' id='tv_finds' style='flex:1 1 0;min-height:0'></div><div id='tv_ffoot'><span>YOUR OWN FINDS, NEWEST FIRST</span><button id='tv_forget' onclick="tvForget()" title='Forget every find: F, then F again'><small>F</small>FORGET</button></div></div>
+</div></div></div>
 <div class='pg' id='p_room_ROOM'><div style='display:flex;height:100%'>
 <div class='col' id='rm_left'>
 <div class='sec secf' style='margin-bottom:6px'><h2>THIS ROOM <span id='rm_hn'></span></h2><div class='in' id='rm_in'><div id='rm_name'></div><div id='rm_meta'></div><div class='scr' id='rm_text'></div><div id='rm_more' style='display:none'></div></div></div>
@@ -1162,6 +1249,7 @@ else if(key=='hull/DIVE')t='She dives with her tanks trimming every tile of her 
 else if(key=='submersible/DIVE')t='The rose is the last sonar ping, north up: each beam runs out to the rock it met, or to the rim over open water. A hull under half its strength is rated a zone shallower.';
 else if(R.kind=='building'&&key.indexOf('building/')==0)t=bSay(d);
 else if(key=='room/ROOM')t=roomSay(d);
+else if(key=='travel/TRAVEL')t=travelSay(d);
 else if(R.kind=='personal'&&typeof own(PSTAT,String(R.page))=='function')t=PSTAT[R.page](d);
 e.innerHTML=esc(t);
 }
@@ -3029,7 +3117,7 @@ $('vc_fuel').innerHTML=h;
 vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel};
 
 // ---- a character's own pages (personal_mfd.dm): HEALTH, NEEDS, GEAR, CONDITIONS
 // A panel is rewritten only when what it shows changes: the readings come
@@ -3566,6 +3654,82 @@ if(!d.size&&!(d.exits||[]).length)return 'You are not standing in a closed room.
 return (d.described?'The room you stand in, as Look Around reads it.':'Nobody has described this room: Describe This Room (IC tab) names it.')+' A way out walks you to it; WALK goes to a fixture and LOOK examines it; a detail key reads it. L opens Look Around, B the building plan.';
 }
 
+// ---- the character out on foot (context_travel.dm): TRAVEL, on the context display
+// Land names, the names on the marks and the finds are players' words: always through esc(), never into a script.
+var TVASK=0;
+function tvTime(s){s=Math.max(0,Math.round(Number(s)||0));var m=Math.floor(s/60),r=s%60;return m+':'+(r<10?'0':'')+r;}
+// a walk key carries the mark's own id, looked up in the reading the row was drawn from: only a rally point is walked to
+function tvGo(i){var ms=(R.d||{}).marks,x=ms?ms[i]:null;if(!x||x.kind!='rally')return;go('mark',x.id);}
+function tvStop(){if(!(R.d||{}).route)return;go('stop');flash('tv_stop');}
+// FORGET asks first: the order goes only on a second press within three seconds
+function tvAsk(){var b=$('tv_forget'),any=((R.d||{}).finds||[]).length>0,ask=any&&TVASK&&new Date().getTime()-TVASK<3000;if(!ask)TVASK=0;b.className=!any?'dis':ask?'ask':'';put('tv_forget','<small>F</small>'+(ask?'FORGET ALL?':'FORGET'));b.title=!any?'No finds to forget':ask?'Press again to forget every find':'Forget every find: F, then F again';}
+function tvForget(){var now=new Date().getTime();if(!((R.d||{}).finds||[]).length)return;if(TVASK&&now-TVASK<3000){TVASK=0;go('forget');flash('tv_forget');}else{TVASK=now;setTimeout(tvAsk,3050);}tvAsk();}
+function tvRose(d){
+var cv=$('tv_rose'),g=cv.getContext('2d'),W=248,H=190,dp=Math.max(1,Math.min(3,Math.round(window.devicePixelRatio||1))),cx=W/2,cy=88,r=66,ri=r*0.55,i,p,q,sky=d.sky||{},ms=d.marks||[],rt=d.route;
+function pt(deg,rad){var a=deg*Math.PI/180;return [cx+Math.sin(a)*rad,cy-Math.cos(a)*rad];}
+function seg(a,b){g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();}
+function head(deg,rad,size,inward){var a=deg*Math.PI/180,s=inward?-1:1,x=cx+Math.sin(a)*rad,y=cy-Math.cos(a)*rad,ux=Math.sin(a)*s,uy=-Math.cos(a)*s;
+g.beginPath();g.moveTo(x+ux*size,y+uy*size);g.lineTo(x-uy*size*0.6,y+ux*size*0.6);g.lineTo(x+uy*size*0.6,y-ux*size*0.6);g.closePath();g.fill();}
+// drawn at the screen's own pixels, so the rose stays sharp on a scaled display
+if(cv.width!=W*dp){cv.width=W*dp;cv.height=H*dp;}
+g.setTransform(dp,0,0,dp,0,0);g.clearRect(0,0,W,H);g.lineCap='butt';g.lineJoin='miter';if(g.setLineDash)g.setLineDash([]);
+g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke();
+g.strokeStyle=C.grid;g.beginPath();g.arc(cx,cy,ri,0,Math.PI*2);g.stroke();
+for(i=0;i<360;i+=15){var major=i%90==0,half=i%45==0;g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;seg(pt(i,r),pt(i,r-(major?10:half?7:4)));}
+g.font='bold 12px '+FONT;g.textAlign='center';g.textBaseline='middle';
+var ls=['N','E','S','W'];for(i=0;i<4;i++){p=pt(i*90,r+12);g.fillStyle=i==0?C.hot:C.dim;g.fillText(ls[i],p[0],p[1]+1);}
+g.textBaseline='alphabetic';
+var hd=own(RDIR,String(d.heading)),wf=sky.wind_from?own(RDIR,String(sky.wind_from)):undefined,rd=rt?own(RDIR,String(rt.dir)):undefined;
+// the walk in progress, out to the rim
+if(rd!==undefined){g.strokeStyle=C.amber;g.lineWidth=2;if(g.setLineDash)g.setLineDash([4,4]);seg(pt(rd,22),pt(rd,r-12));if(g.setLineDash)g.setLineDash([]);g.fillStyle=C.amber;head(rd,r-9,7,false);}
+// the wind, blowing in from where it comes
+if(wf!==undefined){g.strokeStyle=C.fg;g.lineWidth=3;p=pt(wf,r+2);q=pt(wf,ri+11);
+var off=wf===rd?8:0,ox=Math.cos(wf*Math.PI/180)*off,oy=Math.sin(wf*Math.PI/180)*off;
+g.save();g.translate(ox,oy);seg(p,q);g.fillStyle=C.fg;head(wf,ri+12,9,true);g.restore();}
+// the marks, each on the inner ring where it lies: a rally point green, an enemy spotted red
+for(i=ms.length-1;i>=0;i--){var M=ms[i]||{},md=own(RDIR,String(M.dir)),spot=M.kind!='rally';if(md===undefined&&M.dir!='here')continue;p=md===undefined?[cx,cy+20]:pt(md,ri);
+g.fillStyle=C.bg;g.fillRect(p[0]-5,p[1]-5,10,10);g.fillStyle=spot?C.red:C.green;
+if(spot){g.beginPath();g.moveTo(p[0],p[1]-5);g.lineTo(p[0]+5,p[1]);g.lineTo(p[0],p[1]+5);g.lineTo(p[0]-5,p[1]);g.closePath();g.fill();}else{g.beginPath();g.arc(p[0],p[1],4,0,Math.PI*2);g.fill();}}
+// the character, a dart the way they face
+g.save();g.translate(cx,cy);g.rotate((hd||0)*Math.PI/180);g.fillStyle=hd===undefined?C.dim:C.hot;
+g.beginPath();g.moveTo(0,-17);g.lineTo(10,11);g.lineTo(0,5);g.lineTo(-10,11);g.closePath();g.fill();g.restore();
+// the legends
+g.font='10px '+FONT;g.textAlign='left';g.fillStyle=wf!==undefined?C.fg:C.dim;g.fillText(wf!==undefined?'WIND FROM '+BRGS[sky.wind_from]:sky.wind=='calm'?'CALM':'NO WIND TO READ',6,H-5);
+if(rd!==undefined){g.textAlign='right';g.fillStyle=C.amber;g.fillText('WALKING '+BRGS[rt.dir],W-6,H-5);}
+}
+function travel(d){
+var sky=d.sky||{},gr=d.ground||[],ms=d.marks||[],ed=d.edges||[],fs=d.finds||[],rt=d.route,i,h='',X,w,most=1,spots=0;
+put('tv_hn',up(d.heading||''));tvRose(d);
+put('tv_at','<div><span class="k">LAND</span><span class="n">'+up(d.land||'')+'</span></div><div><span class="k">UNDERFOOT</span><span class="n">'+up(d.here||'')+'</span></div>');
+// the sky
+put('tv_sn',up(sky.time||'')+(sky.time&&sky.season?' &middot; ':'')+up(sky.season||''));
+$('tv_wx').className=sky.sheltered?'un':'';put('tv_wx',sky.sheltered?'UNDER COVER':up(sky.weather||'-'));
+var t=Number(sky.temp);
+put('tv_skv','<div class="tvs"><span class="k">AIR</span><span class="n'+(t<=0?' amb':t>=35?' bad':'')+'">'+(isNaN(t)?'-':Math.round(t)+' &deg;C')+'</span></div><div class="tvs"><span class="k">WIND</span><span class="n">'+up(sky.wind||'-')+'</span></div><div class="tvs"><span class="k">FROM</span>'+(sky.wind_from?rmDir(sky.wind_from):'<span class="n dim">-</span>')+'</div>');
+$('tv_out').className='scr'+(sky.outlook?'':' un');put('tv_out','<div>'+(sky.outlook?esc(sky.outlook):sky.sheltered?'No sky to read from under cover.':'No outlook to read.')+'</div>');
+// the ground in sight
+for(i=0;i<gr.length;i++)most=Math.max(most,Number((gr[i]||{}).count)||0);
+for(i=0;i<gr.length&&i<4;i++){X=gr[i]||{};h+='<div class="rf"><span class="rn">'+esc(X.name)+'</span><span class="tvb"><i style="width:'+Math.round(100*(Number(X.count)||0)/most)+'%"></i></span><span class="tvc">'+Math.round(Number(X.count)||0)+'</span>'+rmDir(X.dir)+'</div>';}
+put('tv_gn',gr.length?'TILES &middot; NEAREST':'');put('tv_ground',h||'<div class="rnone">NOTHING IN SIGHT</div>');
+// the edges of this land that lead on
+h='';for(i=0;i<ed.length;i++){X=ed[i]||{};h+='<div class="rf">'+rmDir(X.side)+'<span class="rn">'+esc(X.to)+'</span><span class="rdd">'+rmDist(X.dist,'')+'</span></div>';}
+put('tv_en',ed.length?String(ed.length):'');put('tv_edges',h||'<div class="rnone">NO EDGE LEADS ON FROM HERE</div>');
+// the walk and the marks
+$('tv_route').className=rt?'on':'';$('tv_stop').className=rt?'stop':'dis';$('tv_stop').title=rt?'Stop walking: X':'You are not walking anywhere';
+put('tv_rt',rt?'<span class="k amb">WALKING</span>'+rmDir(rt.dir)+'<span class="rdd">'+rmDist(rt.dist,rt.dir)+'</span><span class="k">'+Math.round(Number(rt.steps)||0)+(rt.steps==1?' STEP':' STEPS')+' LEFT</span>':'<span class="k">NOT WALKING</span><span class="dim">Click the ground, or WALK to a rally point.</span>');
+h='';for(i=0;i<ms.length;i++){X=ms[i]||{};var rally=X.kind=='rally';if(!rally)spots++;
+h+='<div class="rf tvm'+(rally?'':' spot')+'"><span class="tvk">'+(rally?'RALLY':'ENEMY')+'</span><span class="rn">'+(X.by?'<small>BY</small>'+esc(X.by):'')+'</span>'+rmDir(X.dir)+'<span class="rdd">'+rmDist(X.dist,X.dir)+'</span><span class="tvl" title="Until it fades">'+tvTime(X.left)+'</span>'+(rally?'<button class="rk" onclick="tvGo('+i+')" title="Walk to this rally point">WALK</button>':'<span class="nok"></span>')+'</div>';}
+put('tv_mn',ms.length?(spots?'<b style="font-weight:normal;background:#04090c;color:#ff7a66;padding:0 5px">'+spots+(spots==1?' ENEMY':' ENEMIES')+'</b> ':'')+ms.length:'');put('tv_marks',h||'<div class="rnone">NONE SHARED</div>');
+// the finds
+h='';for(i=0;i<fs.length;i++){X=fs[i]||{};var near=Number(X.dist)>=0&&(X.where=='here'||own(RDIR,String(X.where))!==undefined);
+h+='<div class="tvf"><span class="w0">'+(near?rmDir(X.where)+'<span class="rdd">'+rmDist(X.dist,X.where)+'</span>':'<span class="far">'+(X.where?'IN '+up(X.where):'ELSEWHERE')+'</span>')+'</span><span class="tx">'+esc(X.text)+'</span></div>';}
+put('tv_fn',fs.length?String(fs.length):'');put('tv_finds',h||'<div class="rnone">NO FINDS YET<br><span style="font-size:11px">What a prospector\'s kit, a survey, an oil seep or foraging tells you is kept here.</span></div>');
+tvAsk();
+}
+function travelSay(d){
+return 'Where you face and what you know of the land around you, north up on the rose.'+(d.route?' X stops your walk.':'')+' WALK goes to a rally point; an enemy spotted shows red.'+((d.finds||[]).length?' F twice forgets your finds.':'');
+}
+
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;
 if(e.ctrlKey||e.altKey||e.metaKey)return;
 var k=e.keyCode,ps=R.pages||[],i,n=k>=49&&k<=57?k-48:k>=97&&k<=105?k-96:0,used=false;
@@ -3580,6 +3744,7 @@ else if(R.kind=='aircraft'&&SHOWN=='aircraft/FLIGHT'){for(i=0;i<FKEYS.length;i++
 else if(R.kind=='train'&&SHOWN=='train/TRAIN'&&(k==37||k==39)){used=true;tpage(TPG+(k==39?1:-1));}
 else if(R.kind=='building'&&SHOWN.indexOf('building/')==0){var bo=k==33||k==38?'up':k==34||k==40?'down':k==36?'here':k==84?'trace':k==68?'designer':'';if(bo){used=true;if(!e.repeat){bGo(bo);flash('bp_'+bo);}}}
 else if(R.kind=='room'&&SHOWN=='room/ROOM'&&(k==76||k==66)){used=true;if(!e.repeat)rmKey(k==76?'around':'plan');}
+else if(R.kind=='travel'&&SHOWN=='travel/TRAVEL'&&(k==88||k==70)){used=true;if(!e.repeat){if(k==88)tvStop();else tvForget();}}
 if(!used)return;
 if(e.preventDefault)e.preventDefault();return false;};
 window.onresize=function(){render();};

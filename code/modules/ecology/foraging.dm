@@ -430,6 +430,7 @@
 		to_chat(src, SPAN_NOTICE("Nothing remains to collect here."))
 		return FALSE
 	to_chat(src, SPAN_NOTICE("You find something at your feet: [initial(found.name)]."))
+	note_field_find("Foraged [initial(found.name)].", T) // context_travel.dm
 	adaptStat("farming", 1)
 	note_field_work(src, "forage")
 	return TRUE
