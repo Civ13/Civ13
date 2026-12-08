@@ -569,3 +569,67 @@
 #undef DOCKING_VIEW_SITES
 #undef DOCKING_VIEW_ORDER_GAP
 #undef DOCKING_VIEW_PX
+
+// ---------------------------------------------------------------- the context display
+// A thin adapter so the context display (code/modules/mfd/context_mfd.dm)
+// follows a character into a pod or onto an orbital helm: one DOCK page with
+// the docking view's own reading, and OPEN for the docking view itself, which
+// stays the one place the thrusters are worked. Kind "spacecraft".
+
+/obj/structure/orbit_pod/mfd_kind()
+	return "spacecraft"
+
+// Clamped to the pod, or where its RCS can be worked by hand.
+/obj/structure/orbit_pod/mfd_usable(mob/user)
+	if (!istype(user, /mob/living/human) || user.stat != CONSCIOUS || QDELETED(src) || !isturf(loc))
+		return FALSE
+	return user == buckled_mob || (user.z == z && within_reach(user, src))
+
+/obj/structure/orbit_pod/mfd_pages(mob/user)
+	return mfd_usable(user) ? list("DOCK") : null
+
+/obj/structure/orbit_pod/mfd_title(mob/user)
+	return "[name]"
+
+/obj/structure/orbit_pod/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+	if (page != "DOCK" || !mfd_usable(user))
+		return list()
+	var/list/R = docking_reading(user)
+	R["clamped"] = user == buckled_mob ? 1 : 0
+	R["can_open"] = 1
+	return R
+
+/obj/structure/orbit_pod/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+	if (page != "DOCK" || order != "open")
+		return "The pod makes nothing of that."
+	return docking_view_open(user, src) ? null : "The docking view would not open."
+
+/obj/structure/chart_helm/orbit/mfd_kind()
+	return "spacecraft"
+
+// At her helm, as the docking view asks.
+/obj/structure/chart_helm/orbit/mfd_usable(mob/user)
+	return istype(user, /mob/living/human) && user.stat == CONSCIOUS && !QDELETED(src) && isturf(loc) && user.z == z && get_dist(user, src) <= 1
+
+/obj/structure/chart_helm/orbit/mfd_pages(mob/user)
+	return mfd_usable(user) ? list("DOCK") : null
+
+/obj/structure/chart_helm/orbit/mfd_title(mob/user)
+	var/datum/craft/S = helm_craft()
+	return S ? "[S.name]" : "[name]"
+
+/obj/structure/chart_helm/orbit/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+	if (page != "DOCK" || !mfd_usable(user))
+		return list()
+	var/list/R = docking_reading(user)
+	var/lanes = in_lanes()
+	R["lanes"] = lanes ? 1 : 0
+	R["can_open"] = lanes ? 0 : 1
+	return R
+
+/obj/structure/chart_helm/orbit/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+	if (page != "DOCK" || order != "open")
+		return "Her helm makes nothing of that."
+	if (in_lanes())
+		return "There is nothing near to dock with out here."
+	return docking_view_open(user, src) ? null : "The docking view would not open."

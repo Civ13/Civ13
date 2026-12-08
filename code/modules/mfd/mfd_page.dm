@@ -21,7 +21,7 @@
 // when it has none: its reading as a table of names and values, lists
 // flattened, so a vehicle's new page shows before it gets art. Renderers are
 // kept by the vehicle's kind and the page (PAGES in the script: 'train/DRIVE',
-// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM', 'travel/TRAVEL', 'work/WORK'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
+// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM', 'travel/TRAVEL', 'work/WORK', 'spacecraft/DOCK'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
 // of vehicle may each have a page of the same name. A page's keys and orders
 // work only under its own kind.
 //
@@ -277,6 +277,21 @@
 //   when it has one; one worked by hand says so and has no key. Either part
 //   may be absent; with neither the page reads NO WORK IN HAND. Order: open.
 //   Names and jobs are the game's and players' words: escaped.
+//
+// The orbital pod or the spacecraft's helm (kind "spacecraft",
+// code/modules/space/docking_view.dm; only on the context display):
+//
+// - DOCK: the craft's name, her propellant as a bar out of the tank, her
+//   speed and, for a pod, the frame, the heading and how far it is off a
+//   square one; for a ship whether she lies docked. Under it the site or
+//   port read against: its name, the range and the closing speed (red over
+//   the speed a pod may bump at), the offsets small, and the docking lamps
+//   as a row, lit or dark, each with what it waits for as its tooltip. Out
+//   in the lanes a ship reads NOTHING NEAR TO DOCK WITH. Warnings are amber
+//   and a line in red says why the thrusters will not fire. DOCKING VIEW (O)
+//   opens the docking view when the reading allows it (can_open). The page
+//   only reads: she is flown from the docking view. Order: open.
+//   Names, lamps and warnings are the game's and players' words: escaped.
 //
 // One block of data where the server puts the first reading: REF, this
 // display's ref for the links, and FIRST (mfd.dm reading()). The server calls
@@ -939,6 +954,35 @@ button.dis u,button.dis:hover u{color:#35626c}
 #wk_foot .hint{margin:0 0 0 12px;overflow:hidden;text-overflow:ellipsis}
 #wk_foot .hint.lone{margin-left:0;font-size:11px;letter-spacing:1px}
 #wk_none{display:none;padding:22px 4px;text-align:center;color:#4f8f9a;letter-spacing:3px}
+#dk_cr,#dk_tg{padding:8px 10px 7px 10px}
+#dk_head,#dk_thead{display:flex;align-items:baseline;white-space:nowrap}
+#dk_name,#dk_tname{flex:1 1 0;min-width:0;font-size:22px;line-height:26px;color:#e6fdff;letter-spacing:1px;overflow:hidden;text-overflow:ellipsis}
+#dk_tname{font-size:18px;line-height:22px}
+.dks .tag{margin:0;vertical-align:middle}
+#dk_head .dks,#dk_thead .dks{flex:0 0 auto;margin:0 0 0 12px;align-self:center}
+.dkp{display:flex;align-items:center;white-space:nowrap;margin:7px 0 0 0}
+.dkp .k{flex:0 0 96px;width:96px}
+.dkp .bar{flex:1 1 0;min-width:0;margin:0}
+.dkp .wkt{flex:0 0 auto}
+.dkp .wkt small,.dkc .v small{font-size:10px;letter-spacing:1px;color:#4f8f9a;margin-left:4px}
+.dkr{display:flex;margin:8px 0 0 0;padding-top:7px;border-top:1px solid #0e2a33;white-space:nowrap}
+.dkc{flex:1 1 0;min-width:0;overflow:hidden}
+.dkc .k{display:block;line-height:13px}
+.dkc .v{display:block;font-size:18px;line-height:22px;letter-spacing:1px;overflow:hidden;text-overflow:ellipsis}
+.dkc .v.sm{font-size:13px}
+#dk_lamps{margin:9px 0 -5px 0}
+#dk_lamps .lamp{cursor:default}
+#dk_quiet{padding:14px 4px;text-align:center;color:#4f8f9a;letter-spacing:3px}
+#dk_msgs{flex:0 0 auto}
+#dk_msgs div{margin-bottom:6px;padding:5px 8px 5px 9px;border:1px solid #6b4a14;border-left:3px solid #ffb53d;background:#1c1508;color:#ffc869;font-size:13px;line-height:17px;word-wrap:break-word}
+#dk_msgs div.dead{border-color:#6b231c;border-left-color:#ff5d4a;background:#1c0b08;color:#ff7a66}
+#dk_msgs b{display:block;font-weight:normal;font-size:10px;line-height:13px;letter-spacing:2px;margin-bottom:1px}
+#dk_foot{flex:0 0 auto;display:flex;align-items:center;white-space:nowrap;margin-top:2px}
+#dk_open{flex:0 0 190px;width:190px;margin:0;text-align:center}
+#dk_open small{color:#4f8f9a;font-size:10px;margin-right:8px}
+#dk_open:hover small,#dk_open:active small,#dk_open.hit small{color:inherit}
+#dk_open.dis small{color:#35626c}
+#dk_foot .hint{margin:0 0 0 12px;overflow:hidden;text-overflow:ellipsis}
 @supports (text-box-trim:trim-both) and (height:1cap){
 #top span,#brand,.sec h2,.sk,.lamp,.nt,.big,.w,.tag,.tc,.tier,button,.cs>span{text-box-trim:trim-both;text-box-edge:cap alphabetic;line-height:normal;height:auto}
 #top{align-items:center}
@@ -1250,6 +1294,12 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec secf' id='wk_ssec'><h2>STATION <span id='wk_sn'></span></h2><div id='wk_st'></div></div>
 <div id='wk_none'>NO WORK IN HAND</div>
 </div></div>
+<div class='pg' id='p_spacecraft_DOCK'><div class='col'>
+<div class='sec'><h2>CRAFT <span id='dk_cn'></span></h2><div id='dk_cr'></div></div>
+<div class='sec'><h2 id='dk_th'>DOCK AT <span id='dk_tn'></span></h2><div id='dk_tg'></div></div>
+<div id='dk_msgs'></div>
+<div id='dk_foot'></div>
+</div></div>
 <div class='pg' id='p_room_ROOM'><div style='display:flex;height:100%'>
 <div class='col' id='rm_left'>
 <div class='sec secf' style='margin-bottom:6px'><h2>THIS ROOM <span id='rm_hn'></span></h2><div class='in' id='rm_in'><div id='rm_name'></div><div id='rm_meta'></div><div class='scr' id='rm_text'></div><div id='rm_more' style='display:none'></div></div></div>
@@ -1324,6 +1374,7 @@ else if(R.kind=='building'&&key.indexOf('building/')==0)t=bSay(d);
 else if(key=='room/ROOM')t=roomSay(d);
 else if(key=='travel/TRAVEL')t=travelSay(d);
 else if(key=='work/WORK')t=workSay(d);
+else if(key=='spacecraft/DOCK')t=dockSay(d);
 else if(R.kind=='personal'&&typeof own(PSTAT,String(R.page))=='function')t=PSTAT[R.page](d);
 e.innerHTML=esc(t);
 }
@@ -3191,7 +3242,7 @@ $('vc_fuel').innerHTML=h;
 vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock};
 
 // ---- a character's own pages (personal_mfd.dm): HEALTH, NEEDS, GEAR, CONDITIONS
 // A panel is rewritten only when what it shows changes: the readings come
@@ -3856,6 +3907,45 @@ if(!A&&!S)return 'No work in hand.';
 return (A?'The action in hand: how far along it is and the time left.':'')+(S?(A?' ':'')+'The station you work, its job'+(S.blocked?' and what stops it':'')+'.'+(S.menu?' O opens its menu.':' It is worked by hand.'):'');
 }
 
+// ---- the orbital pod or the spacecraft's helm (docking_view.dm): DOCK, on the context display
+// The page only reads: she is flown from the docking view, which OPEN calls. Names, lamps and warnings are the game's and players' words: always through esc(), never into a script.
+function dkOpen(){var d=R.d||{};if(!d.can_open)return;go('open');flash('dk_open');}
+function dkSign(n,p){n=Number(n)||0;return (n>0?'+':n<0?'-':'')+num(Math.abs(n),p);}
+function dkCell(k,v,c){return '<div class="dkc"><span class="k">'+k+'</span><span class="v'+(c?' '+c:'')+'">'+v+'</span></div>';}
+function dock(d){
+var pod=d.kind=='pod',tank=Number(d.tank)||0,prop=Number(d.propellant)||0,f=tank>0?wkFrac(prop/tank):0,low=tank>0&&prop<tank*0.15,t=d.target,ls=d.lamps||[],ws=d.warn||[],i,h,st='',c;
+if(pod)st=d.clamped?'<span class="tag ok">CLAMPED IN</span>':'<span class="tag dim">ALONGSIDE</span>';
+else st=d.docked?'<span class="tag ok">DOCKED</span>':d.lanes?'<span class="tag dim">IN THE LANES</span>':'<span class="tag dim">FREE</span>';
+put('dk_cn',pod?'ORBITAL POD':'SPACECRAFT');
+h='<div id="dk_head"><span id="dk_name" title=\''+esc(d.name||'')+'\'>'+esc(d.name||'-')+'</span><span class="dks">'+st+'</span></div>';
+h+='<div class="dkp"><span class="k">PROPELLANT</span><div class="bar tall"><i style="width:'+Math.round(f*1000)/10+'%'+(low?';background:#ffb53d':'')+'"></i></div><span class="wkt'+(low?' amb':'')+'">'+num(prop,1)+'<small>OF '+num(tank,0)+'</small></span></div>';
+h+='<div class="dkr">'+dkCell(pod?'DRIFT':'PACE',num(d.speed,2)+'<small>M/S</small>');
+if(pod){c=Number(d.frame);h+=dkCell('FRAME',isNaN(c)?'-':num(c,0)+'<small>%</small>',c<50?'bad':c<100?'amb':'');
+h+=dkCell('HEADING',num(d.heading,0)+'<small>DEG</small>');
+c=Number(d.square)||0;h+=dkCell('OFF SQUARE',dkSign(c,0)+'<small>DEG</small>',Math.abs(c)>=1?'amb':'ok');}
+else h+=dkCell('HULL',d.docked?'DOCKED':'FREE',d.docked?'ok':'')+dkCell('THRUSTERS',Number(d.run)>0?'FIRING':'AT REST',Number(d.run)>0?'amb':'');
+h+='</div>';
+put('dk_cr',h);
+put('dk_tn',t?((d.targets||[]).length>1?(d.targets.length-1)+' MORE NEAR':''):'');
+if(t){c=Number(t.closing)||0;
+h='<div id="dk_thead"><span id="dk_tname" title=\''+esc(t.name||'')+'\'>'+esc(t.name||'-')+'</span>'+(t.welcome===0?'<span class="dks"><span class="tag amb">SHUT TO YOU</span></span>':'')+'</div>';
+h+='<div class="dkr">'+dkCell('RANGE',num(t.range,1)+'<small>M</small>')+dkCell('CLOSING',dkSign(c,2)+'<small>M/S</small>',pod&&Number(d.ram)>0&&c>Number(d.ram)?'bad':'')+dkCell('ACROSS',dkSign(t.dx,pod?2:0)+'<small>M</small>','sm')+dkCell('ALONG',dkSign(t.dy,pod?2:0)+'<small>M</small>','sm')+'</div>';
+if(ls.length){h+='<div class="lamps" id="dk_lamps">';for(i=0;i<ls.length;i++)h+='<span class="lamp'+(ls[i][1]?' lit':'')+'" title=\''+(ls[i][1]?'':esc(ls[i][2]||''))+'\'>'+esc(ls[i][0])+'</span>';h+='</div>';}
+}
+else h='<div id="dk_quiet">'+(d.lanes?'NOTHING NEAR TO DOCK WITH':pod?'NO DOCKING SITE IN REACH':'NO PORT IN REACH')+'</div>';
+put('dk_tg',h);
+h='';
+if(d.dead)h+='<div class="dead"><b>THRUSTERS DEAD</b>'+esc(d.dead)+'</div>';
+for(i=0;i<ws.length;i++)h+='<div>'+esc(ws[i])+'</div>';
+put('dk_msgs',h);
+put('dk_foot','<button id="dk_open"'+(d.can_open?'':' class="dis"')+' onclick="dkOpen()" title="Open the docking view: O"><small>O</small>DOCKING VIEW</button><div class="hint">'+(d.can_open?(d.kind=='pod'?'It is':'She is')+' flown from the docking view.':d.lanes?'Nothing to close with out here.':'The docking view is not to be had here.')+'</div>');
+}
+function dockSay(d){
+var t=d.target,ls=d.lamps||[],dark=[],i;
+for(i=0;i<ls.length;i++)if(!ls[i][1])dark.push(ls[i][0]);
+return (d.kind=='pod'?'The pod':'The spacecraft')+', only to read: propellant, speed'+(t?', the range and closing speed to '+t.name:'')+'.'+(d.lanes?' Nothing near to dock with.':'')+(dark.length?' Dark lamps: '+dark.join(', ')+'.':t&&ls.length?' Every lamp is lit.':'')+(d.dead?' '+d.dead:'')+(d.can_open?' O opens the docking view, where she is flown.':'');
+}
+
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;
 if(e.ctrlKey||e.altKey||e.metaKey)return;
 var k=e.keyCode,ps=R.pages||[],i,n=k>=49&&k<=57?k-48:k>=97&&k<=105?k-96:0,used=false;
@@ -3872,6 +3962,7 @@ else if(R.kind=='building'&&SHOWN.indexOf('building/')==0){var bo=k==33||k==38?'
 else if(R.kind=='room'&&SHOWN=='room/ROOM'&&(k==76||k==66)){used=true;if(!e.repeat)rmKey(k==76?'around':'plan');}
 else if(R.kind=='travel'&&SHOWN=='travel/TRAVEL'&&(k==88||k==70||k==82)){used=true;if(!e.repeat){if(k==88)tvStop();else if(k==70)tvForget();else tvRemember();}}
 else if(R.kind=='work'&&SHOWN=='work/WORK'&&k==79){used=true;if(!e.repeat)wkOpen();}
+else if(R.kind=='spacecraft'&&SHOWN=='spacecraft/DOCK'&&k==79){used=true;if(!e.repeat)dkOpen();}
 if(!used)return;
 if(e.preventDefault)e.preventDefault();return false;};
 window.onresize=function(){render();};

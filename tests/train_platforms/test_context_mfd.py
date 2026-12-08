@@ -171,6 +171,15 @@ class ContextMfdSources(unittest.TestCase):
         self.assertIn('strip_html_properly(name)', body(TRAVEL, '/mob/living/human/proc/remember_place('))
         self.assertIn('remembered places travel with the character', ROOM_PROBE)
 
+    def test_spacecraft_page_drawn_and_followed(self):
+        dock = (ROOT / 'code/modules/space/docking_view.dm').read_text(encoding='utf-8')
+        self.assertIn("'spacecraft/DOCK'", PAGE)
+        self.assertIn('/obj/structure/orbit_pod/mfd_kind()', dock)
+        self.assertIn('/obj/structure/chart_helm/orbit/mfd_kind()', dock)
+        self.assertIn('istype(H.buckled, /obj/structure/orbit_pod)', body(CONTEXT, '/proc/mfd_context_source('))
+        self.assertIn('mfd_context_station_used(H, src)', (ROOT / 'code/modules/space/spacecraft.dm').read_text(encoding='utf-8'))
+        self.assertIn('the context display follows the pod', (ROOT / 'tests/orbit_world/docking_view_probe.dm').read_text(encoding='utf-8'))
+
 
 if __name__ == '__main__':
     unittest.main()

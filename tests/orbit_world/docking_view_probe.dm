@@ -125,6 +125,19 @@ var/naval_runtime_error = FALSE
 	naval_check(probe_lamp(R, "CLEAR") == 0 && findtext("[P.dock_refusal(H)]", "hull"), "someone standing where the hull unfolds darkens the last lamp")
 	H.forceMove(locate(30, 26, alpha))
 
+	// ---- The context display (code/modules/mfd/context_mfd.dm) ----
+	naval_check(P.mfd_kind() == "spacecraft" && isnull(P.mfd_pages(H)) && !length(P.mfd_reading("DOCK", H, null)), "a pod out of reach shows no DOCK page")
+	naval_check(isnull(mfd_context_source(H)), "standing off a pod, the context display does not follow it")
+	P.buckled_mob = H
+	H.buckled = P
+	var/list/pages = P.mfd_pages(H)
+	R = P.mfd_reading("DOCK", H, null)
+	naval_check(pages && pages.len == 1 && pages[1] == "DOCK" && R["kind"] == "pod" && R["clamped"] == 1 && R["can_open"] == 1 && islist(R["lamps"]), "clamped on, the pod's DOCK page reads the docking view's own numbers")
+	naval_check(mfd_context_source(H) == P, "clamped on, the context display follows the pod")
+	naval_check(istext(P.mfd_order("DOCK", "brake", null, H, null)) && istext(P.mfd_order("HELM", "open", null, H, null)), "the DOCK page only opens the docking view; flying stays there")
+	P.buckled_mob = null
+	H.buckled = null
+
 	// ---- The scope ----
 	var/list/rows = docking_view_scan(locate(24, 20, alpha), 4, null)
 	naval_check(length(rows) == 9 && length(rows[1]) == 9 && rows[5] == "__#      " && rows[3] == "###      " && rows[1] == "         ", "the scope's picture reads deck, hull and open space, north first ('[length(rows) >= 5 ? rows[5] : ""]')")
@@ -190,6 +203,13 @@ var/naval_runtime_error = FALSE
 	port.welcome = "everyone"
 	R = helm.docking_reading(crew)
 	naval_check(probe_lamp(R, "WELCOME") == 1, "a port open to everyone lights the welcome lamp")
+	var/list/helm_pages = helm.mfd_pages(crew)
+	R = helm.mfd_reading("DOCK", crew, null)
+	naval_check(helm.mfd_kind() == "spacecraft" && helm_pages && helm_pages[1] == "DOCK" && R["kind"] == "ship" && R["can_open"] == 1 && !R["lanes"], "at her helm, the DOCK page reads the docking view's own numbers")
+	naval_check(isnull(mfd_context_source(crew)), "standing by her helm, the context display does not take it")
+	mfd_context_station_used(crew, helm)
+	naval_check(mfd_context_source(crew) == helm, "once her helm is worked, the context display follows it")
+	crew.mfd_station_used = null
 
 	// ---- Her thrusters from the window ----
 	var/datum/docking_view/W = new
