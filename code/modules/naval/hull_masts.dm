@@ -212,6 +212,14 @@
 	. = nest_platform()
 	if (. || !crows_nest || axis || broken || !isturf(loc))
 		return
+	// A built hull carries no level above her deck (her decks above are
+	// storeys), so a platform there would be left behind when she sails: her
+	// lookout keeps watch from the masthead instead (climb_view.dm).
+	var/datum/craft/C = craft_holding(loc)
+	if (C && istype(C.body, /datum/craft_body/built))
+		var/datum/craft_body/built/B = C.body
+		if (!B.upper_z())
+			return null
 	var/uz = building_upper_z(z)
 	var/turf/U = uz ? locate(x, y, uz) : null
 	if (!U || !building_open_turf(U) || (locate(/obj/covers) in U) || (locate(/obj/roof) in loc) || building_roof_error(loc))
