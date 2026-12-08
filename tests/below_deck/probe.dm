@@ -214,6 +214,12 @@ var/below_deck_probe_checks = 0
 	qdel(stray)
 	board.storey_fitting_loaded()
 	below_deck_probe_assert(!board.density && board.invisibility == loft_see_invisible(), "a_fitting_takes_its_look_back_on_load")
+	for (var/obj/structure/loft/below_deck/F in planks)
+		F.set_lit(TRUE)
+	chest.open()
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-furniture-from-below", below_deck_probe_blinds(ann), loft_see_invisible())
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-furniture-from-the-deck")
+	chest.close()
 
 	// ---- Sailing and turning ----
 	var/turf/O = B.origin()
