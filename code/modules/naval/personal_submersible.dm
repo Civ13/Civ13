@@ -86,6 +86,11 @@
 	processing_objects |= src
 	update_icon()
 
+// The lamps, their light and the docked look are derived from saved fields.
+/obj/structure/submersible/after_load()
+	. = ..()
+	update_icon()
+
 /obj/structure/submersible/Destroy()
 	processing_objects -= src
 	set_light(0)

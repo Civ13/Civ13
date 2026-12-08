@@ -450,8 +450,15 @@
 	throw_speed = TRUE
 	attack_verb = list("bapped")
 	flammable = TRUE
-	var/mob/living/human/owner = null
+	var/tmp/mob/living/human/owner = null
 	var/duration = 0
+	var/tmp/expiry_started = FALSE
+
+// The expiry spawn died with the old world; restart it once for an issued visa.
+/obj/item/weapon/visa/after_load()
+	..()
+	if (duration > 0)
+		do_duration()
 
 /obj/item/weapon/visa/attackby(obj/item/W as obj, mob/living/human/user as mob)
 	if (istype(W, /obj/item/weapon/pen) && !owner && duration == 0)
@@ -500,6 +507,9 @@
 		..()
 /// Deletes the visa once its duration has passed.
 /obj/item/weapon/visa/proc/do_duration()
+	if (expiry_started)
+		return
+	expiry_started = TRUE
 	spawn(duration*600)
 		qdel(src)
 		return

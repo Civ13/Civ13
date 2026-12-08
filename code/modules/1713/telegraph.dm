@@ -379,8 +379,16 @@
 	opacity = FALSE
 	var/list/storedphrases = list()
 	var/on = FALSE
-	var/bdrunning = FALSE
-	var/mob/living/human/owner = null
+	var/tmp/bdrunning = FALSE
+	var/tmp/mob/living/human/owner = null
+
+/// The broadcast loop does not survive a reload: restart it once if the recorder was on.
+/obj/structure/radiorecorder/after_load()
+	..()
+	update_icon()
+	if (on && !bdrunning)
+		bdrunning = TRUE
+		broadcast()
 
 /obj/structure/radiorecorder/update_icon()
 	..()

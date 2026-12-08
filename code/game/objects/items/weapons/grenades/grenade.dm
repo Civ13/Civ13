@@ -100,6 +100,13 @@
 		prime(user)
 		return
 
+// The fuse spawn died with the old world; a grenade saved mid-fuse comes back as an unprimed dud.
+/obj/item/weapon/grenade/after_load()
+	..()
+	if (active)
+		active = FALSE
+		icon_state = initial(icon_state)
+
 /// Primes the grenade with a fuse shortened to a tenth.
 /obj/item/weapon/grenade/proc/fast_activate()
 	det_time = round(det_time/10)
@@ -363,6 +370,15 @@
 	if(ishuman(user) && active)
 		var/mob/living/human/H = user
 		H.throw_mode_off()
+
+// A stick saved while lit comes back unlit with its wick.
+/obj/item/weapon/grenade/dynamite/after_load()
+	var/was_lit = active
+	..()
+	if (was_lit && state == 3)
+		state = 2
+		name = "dynamite stick"
+		icon_state = "dynamite2"
 
 /obj/item/weapon/grenade/dynamite/ready
 	state = 2

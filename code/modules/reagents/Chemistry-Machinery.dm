@@ -287,6 +287,16 @@
 	..()
 	reagents = new /datum/reagents(80)
 
+// The cycle runs in a spawn() that a reload drops, so a saved run could never finish.
+/obj/structure/lab_distillery/persistence_runtime_var(key)
+	return key == "active" || key == "operator" || ..()
+
+/obj/structure/lab_distillery/after_load()
+	..()
+	active = FALSE
+	operator = null
+	update_icon()
+
 /obj/structure/lab_distillery/update_icon()
 	..()
 	if (reagents.total_volume > 0)
@@ -412,6 +422,15 @@
 /obj/structure/centrifuge/New()
 	..()
 	reagents = new /datum/reagents(80)
+
+// The cycle runs in a spawn that a reload loses, so a saved cycle must not keep it busy.
+/obj/structure/centrifuge/persistence_runtime_var(key)
+	return key == "active" || key == "cycle_token" || ..()
+
+/obj/structure/centrifuge/after_load()
+	..()
+	active = FALSE
+	update_icon()
 
 /// Updates and returns whether the centrifuge has power, drawing from its cable.
 /obj/structure/centrifuge/proc/check_power()
@@ -1137,6 +1156,11 @@
 /obj/structure/distillery/New()
 	..()
 	reagents = new /datum/reagents(80)
+// The spawn that finishes a cycle does not survive a load, so restart it.
+/obj/structure/distillery/after_load()
+	..()
+	update_icon()
+	process_machine()
 /obj/structure/distillery/update_icon()
 	..()
 	if (active)

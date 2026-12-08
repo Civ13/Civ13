@@ -23,6 +23,12 @@
 		layer = 12.0
 		overlays += image("icon" = 'icons/obj/decals_wider.dmi', "icon_state" = "rocket_o", "pixel_y" = -96)
 
+/// A missile saved mid-launch lost its spawn(flight_time) qdel; finish the launch.
+/obj/structure/nuclear_missile/after_load()
+	..()
+	if (active)
+		qdel(src)
+
 /// Launches the missile, playing its sound to players and animating its flight.
 /obj/structure/nuclear_missile/proc/activate()
 	if (!active)

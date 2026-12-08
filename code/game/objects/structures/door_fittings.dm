@@ -261,6 +261,12 @@
 	Close(door_closer)
 	return TRUE
 
+// The closer's spawn() timer does not survive a reload; re-arm it for a door saved open.
+/obj/structure/simple_door/after_load()
+	..()
+	if (state && door_closer)
+		door_schedule_close()
+
 /// Tries the closer again after the blocked-doorway delay.
 /obj/structure/simple_door/proc/door_retry_close()
 	door_schedule_close(DOOR_BLOCKED_RETRY)

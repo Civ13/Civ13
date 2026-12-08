@@ -12,10 +12,10 @@
 	throwforce = WEAPON_FORCE_WEAK
 	w_class = ITEM_SIZE_LARGE
 	var/phonenumber = 0
-	var/ringing = FALSE
-	var/ringingnum = FALSE
-	var/obj/item/weapon/telephone/origincall = null
-	var/connected = FALSE
+	var/tmp/ringing = FALSE
+	var/tmp/ringingnum = FALSE
+	var/tmp/obj/item/weapon/telephone/origincall = null
+	var/tmp/connected = FALSE
 
 	var/wireless = FALSE
 	var/maxrange = 0

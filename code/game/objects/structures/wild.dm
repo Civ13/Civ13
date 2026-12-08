@@ -82,9 +82,12 @@ var/list/seed_list_jungle
 	// The saved sprite may cast a different shadow from the one New picked.
 	if (sun_tree_angles && sun_shadow_shape)
 		sun_shadow_update()
+	// The regrowth spawns died with the old world; restart one per missing branch.
+	for (var/i in 1 to max_branches - branches)
+		grow_branch()
 
 /obj/structure/wild/persistence_runtime_var(key)
-	if (key == "cutting_grass")
+	if (key == "cutting_grass" || key == "seedtimer") // the seed regrow spawn dies with a load
 		return TRUE
 	return ..()
 

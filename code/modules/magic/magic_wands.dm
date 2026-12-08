@@ -26,7 +26,7 @@
 	var/datum/spell/quick_spell_9 = null // hotkey 9 quick-select
 	var/maxcharges = 10               // max charge pool
 	var/chargetime = 60               // deciseconds per charge tick
-	var/casting = FALSE
+	var/tmp/casting = FALSE // runtime-only: a save mid-cast must not lock the wand
 	var/minimum_level = 0             // minimum magic stat to use wand at all
 	var/charges
 	var/chargetimer = 0

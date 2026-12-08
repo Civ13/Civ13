@@ -2195,6 +2195,11 @@
 	not_disassemblable = FALSE
 	flags = CONDUCT
 
+// A seal in progress does not survive a reload: show the idle canner.
+/obj/structure/canner/after_load()
+	. = ..()
+	icon_state = "canner"
+
 /obj/structure/canner/attackby(var/obj/item/W as obj, var/mob/living/human/H as mob)
 	if (istype(W, /obj/item/weapon/can))
 		var/obj/item/weapon/can/C = W

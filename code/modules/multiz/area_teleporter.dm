@@ -11,7 +11,7 @@ var/list/obj/effect/area_teleporter/AREA_TELEPORTERS = list()
 	layer = 3.5
 	w_class = ITEM_SIZE_NORMAL
 	invisibility = 0
-	var/do_once = FALSE
+	var/tmp/do_once = FALSE // runtime-only: cleared by a spawn() that does not survive a load
 
 
 /obj/structure/teleporter_controller1/attackby(obj/item/C, mob/user)
@@ -37,7 +37,7 @@ var/list/obj/effect/area_teleporter/AREA_TELEPORTERS = list()
 	layer = 3.5
 	w_class = ITEM_SIZE_NORMAL
 	invisibility = 0
-	var/do_once = FALSE
+	var/tmp/do_once = FALSE // runtime-only: cleared by a spawn() that does not survive a load
 
 /obj/structure/teleporter_controller2/attackby(obj/item/C, mob/user)
 	if (do_once == FALSE)

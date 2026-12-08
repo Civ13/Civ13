@@ -127,6 +127,14 @@
 	pixel_y = rand(0, 10)
 	chicken_count |= src
 
+// The roost pose is reset by a spawn() that a reload drops, so a hen saved mid-roost stands up again.
+/mob/living/simple_animal/chicken/after_load()
+	. = ..()
+	if (!stat && (icon_state == roosting_icon || icon_living == roosting_icon))
+		icon_state = "[body_color]hen"
+		icon_living = "[body_color]hen"
+		update_icons()
+
 /mob/living/simple_animal/chicken/death()
 
 	chicken_count -= src
@@ -179,6 +187,18 @@
 
 		if (chickenCount <= 5 && growing == FALSE) // max 5 chickens/chicks in a 5x5 area for eggs to start hatching
 			growing = TRUE
+			grow_loop = TRUE
+			grow()
+
+/obj/item/weapon/reagent_containers/food/snacks/egg
+	var/tmp/grow_loop = FALSE // a grow() chain is running in this round
+
+// the spawn(40) grow() chain does not survive a reload; restart it if the egg was incubating
+/obj/item/weapon/reagent_containers/food/snacks/egg/after_load()
+	..()
+	if (growing && !roasted && !grow_loop)
+		grow_loop = TRUE
+		spawn(40)
 			grow()
 
 /// Grows the egg over time and hatches it into a chicken when conditions allow.
@@ -620,4 +640,16 @@
 
 		if (turkeyCount <= 5 && growing == FALSE) // max 5 turkeys/chicks in a 5x5 area for eggs to start hatching
 			growing = TRUE
+			grow_loop = TRUE
+			grow()
+
+/obj/item/weapon/reagent_containers/food/snacks/turkeyegg
+	var/tmp/grow_loop = FALSE // a grow() chain is running in this round
+
+// the spawn(50) grow() chain does not survive a reload; restart it if the egg was incubating
+/obj/item/weapon/reagent_containers/food/snacks/turkeyegg/after_load()
+	..()
+	if (growing && !roasted && !grow_loop)
+		grow_loop = TRUE
+		spawn(50)
 			grow()

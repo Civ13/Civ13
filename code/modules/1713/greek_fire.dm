@@ -92,6 +92,13 @@
 /obj/item/weapon/greek_fire_pot/persistence_runtime_var(key)
 	return key == "lit" || key == "fuse_timer" || ..()
 
+// lit and the fuse timer are not saved, so drop the saved lit look.
+/obj/item/weapon/greek_fire_pot/after_load()
+	..()
+	if (!lit && icon_state == "fire_pot_lit")
+		icon_state = initial(icon_state)
+		set_light(0)
+
 /obj/item/weapon/greek_fire_pot/examine(mob/user)
 	. = ..()
 	var/held = round(reagents.get_reagent_amount("greek_fire"))

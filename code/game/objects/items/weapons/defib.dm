@@ -203,8 +203,12 @@
 	var/burn_damage_amt = 5
 
 	var/wielded = 0
-	var/cooldown = 0
-	var/busy = 0
+	var/tmp/cooldown = 0 // reset by a spawn() that a reload loses
+	var/tmp/busy = 0
+
+/obj/item/weapon/shockpaddles/after_load()
+	..()
+	update_icon()
 
 /// Puts the paddles on cooldown for delay, then restores them.
 /obj/item/weapon/shockpaddles/proc/set_cooldown(var/delay)

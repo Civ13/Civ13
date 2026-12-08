@@ -21,6 +21,17 @@ obj/structure/boiling_oil/New()
 	..()
 	dir = direction
 
+// A reload drops the heating and pour spawns: resume heating, settle the pour.
+obj/structure/boiling_oil/after_load()
+	..()
+	if (timer == 1)
+		icon_state = "oil_pot1"
+		boil()
+	else if (timer == 2)
+		icon_state = "oil_pot2"
+	else
+		icon_state = "oil_pot0"
+
 obj/structure/boiling_oil/proc/boil()
 	if (timer == 1)
 		spawn(500)

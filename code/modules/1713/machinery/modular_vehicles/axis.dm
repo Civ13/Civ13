@@ -1039,3 +1039,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 
 
 // Hand assembly, its survey and taking a vehicle apart: craft/vehicle_assembly.dm.
+
+// Driving is runtime only: the loop, its guards and the gear do not survive a
+// load, so a vehicle saved while driving reloads stopped instead of stuck moving.
+/obj/structure/vehicleparts/axis/persistence_runtime_var(key)
+	return key == "moving" || key == "currentspeed" || key == "lastmovementloop" || key == "movement_processes" || ..(key)

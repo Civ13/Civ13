@@ -249,12 +249,14 @@
 	name = "amphora of wine"
 	New()
 		..()
-		reagents.add_reagent("wine", 120)
+		if (!restoring) // a restore brings back the saved reagents
+			reagents.add_reagent("wine", 120)
 /obj/item/weapon/reagent_containers/food/drinks/drinkingglass/amphora/water
 	name = "amphora of water"
 	New()
 		..()
-		reagents.add_reagent("water", 150)
+		if (!restoring) // a restore brings back the saved reagents
+			reagents.add_reagent("water", 150)
 /obj/item/weapon/reagent_containers/food/drinks/drinkingglass/tribalpot/palmsap
 	name = "tribal pot"
 	desc = "A tribal clay pot."
@@ -263,12 +265,30 @@
 	glass_type = "pot"
 	volume = 60
 
+/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/tribalpot/palmsap
+	var/tmp/ferment_loop = FALSE // a fermentation wait is running in this round
+
 /obj/item/weapon/reagent_containers/food/drinks/drinkingglass/tribalpot/palmsap/New()
 	..()
+	if (restoring) // the saved look and reagents come back with the save
+		return
 	name = "tribal pot with sap"
 	desc = "A tribal pot filled with palm sap. Wait until it ferments to produce palm wine."
 	volume = 0
 	icon_state = "tribalpot_sap"
+	start_fermenting()
+
+// the spawn(1200) wait does not survive a reload; resume it for a pot saved with sap
+/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/tribalpot/palmsap/after_load()
+	..()
+	if (icon_state == "tribalpot_sap")
+		start_fermenting()
+
+/// Ferments the sap into palm wine after a wait. Runs once per round.
+/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/tribalpot/palmsap/proc/start_fermenting()
+	if (ferment_loop)
+		return
+	ferment_loop = TRUE
 	spawn(1200)
 		if (!src || !reagents)
 			return
