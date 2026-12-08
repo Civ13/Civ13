@@ -84,7 +84,7 @@
 		return 0
 	var/obj/item/clothing/shoes/S = H.shoes
 	. = S.offsnow_slowdown
-	if (S.land_slowdown && F && !istype(F, /turf/floor/beach/water))
+	if (S.land_slowdown && F && !is_liquid_water(F))
 		. += S.land_slowdown
 
 /// Returns H's shoe grip on ice from 0 to 1.
