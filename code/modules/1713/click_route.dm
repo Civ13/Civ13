@@ -169,13 +169,28 @@
 // there is no route. When the goal itself cannot be stood on (a wall, a
 // table, deep water) the route ends on a tile next to it.
 /// Plans a route for mob M from start to goal. Returns the path, or text saying why none exists.
-/proc/click_route_plan(mob/living/M, turf/start, turf/goal)
+// goal_storey: the storey the goal is on (0, the ground, when null). With
+// storeys near the way, storeys_out and stairs_out are filled for each tile
+// of the route (storey_routes.dm).
+/proc/click_route_plan(mob/living/M, turf/start, turf/goal, goal_storey = null, list/storeys_out = null, list/stairs_out = null)
 	if (!M || !start || !goal)
 		return "there is nowhere to go"
 	if (start.z != goal.z)
 		return "that is on another level"
 	if (max(abs(start.x - goal.x), abs(start.y - goal.y)) > CLICK_ROUTE_MAX_RANGE)
 		return "that is too far away to plan a route"
+	// Lofts, decks or holds near the way: plan over storeys and their stairs (storey_routes.dm).
+	var/start_storey = storey_of(M)
+	goal_storey = goal_storey || 0
+	if (length(loft_pieces))
+		var/sminx = max(1, min(start.x, goal.x) - CLICK_ROUTE_MARGIN)
+		var/smaxx = min(world.maxx, max(start.x, goal.x) + CLICK_ROUTE_MARGIN)
+		var/sminy = max(1, min(start.y, goal.y) - CLICK_ROUTE_MARGIN)
+		var/smaxy = min(world.maxy, max(start.y, goal.y) + CLICK_ROUTE_MARGIN)
+		if (start_storey || goal_storey || storey_routes_near(start.z, sminx, smaxx, sminy, smaxy))
+			return storey_route_plan(M, start, start_storey, goal, goal_storey, sminx, smaxx, sminy, smaxy, click_route_base_step(M), CLICK_ROUTE_MAX_EXPANSIONS, storeys_out, stairs_out)
+	else if (goal_storey)
+		return "there is no way to get there"
 	var/list/targets = list()
 	var/goal_standable = !goal.density && !click_route_hazard_turf(goal)
 	if (goal_standable)
@@ -252,6 +267,11 @@
 	var/mob/living/mover
 	var/turf/goal
 	var/list/path
+	// Across storeys (storey_routes.dm): each tile's storey, and the stairs taken onto it.
+	var/goal_storey = 0
+	var/list/storeys = null
+	var/list/stairs = null
+	var/stairs_at = null
 	var/index = 1
 	var/agent = FALSE
 	var/replans = 0
@@ -265,16 +285,47 @@
 	var/arrived = FALSE
 	var/result = ""
 
-/datum/click_route/New(mob/living/M, turf/T, list/route, is_agent = FALSE)
+/datum/click_route/New(mob/living/M, turf/T, list/route, is_agent = FALSE, to_storey = 0, list/route_storeys = null, list/route_stairs = null)
 	..()
 	mover = M
 	goal = T
 	path = route
 	agent = is_agent
+	goal_storey = to_storey
+	storeys = length(route_storeys) ? route_storeys : null
+	stairs = length(route_stairs) ? route_stairs : null
 	last_progress = world.time
 	last_check = world.time
 	last_health = M.health
 	near_hostiles = click_route_hostiles_near(M)
+
+/// Returns the storey of tile i of this route.
+/datum/click_route/proc/hop_storey(i)
+	return (storeys && i <= storeys.len) ? storeys[i] : 0
+
+/// Returns the stairs taken onto tile i of this route, or null for a plain step.
+/datum/click_route/proc/hop_stairs(i)
+	return (stairs && i <= stairs.len) ? stairs[i] : null
+
+/// Returns TRUE when the mover stands on tile i of this route, on its storey.
+/datum/click_route/proc/at_hop(i)
+	return get_turf(mover) == path[i] && storey_of(mover) == hop_storey(i)
+
+// The next tile is reached by stairs: walk to their foot (or top), then take
+// them. Returns the tile to steer to, or null when the stairs were just taken
+// or are being taken now.
+/// Takes the stairs onto tile index of this route when the mover is at them. Returns the tile to steer toward, or null.
+/datum/click_route/proc/stairs_step()
+	var/obj/structure/loft_stairs/S = hop_stairs(index)
+	var/up = hop_storey(index) == S.storey
+	var/turf/from = up ? get_turf(S) : S.top_turf()
+	if (get_turf(mover) != from || storey_of(mover) != (up ? S.from_storey : S.storey))
+		return from
+	if (isnull(stairs_at) || world.time >= stairs_at + 10)
+		stairs_at = world.time
+		if (!storey_route_take_stairs(mover, S, up))
+			replan("the stairs can't be taken")
+	return null
 
 /// Returns how many steps remain on this route.
 /datum/click_route/proc/left()
@@ -333,11 +384,15 @@
 	if (++replans > CLICK_ROUTE_MAX_REPLANS)
 		finish(why)
 		return FALSE
-	var/list/route = click_route_plan(mover, get_turf(mover), goal)
+	var/list/new_storeys = list()
+	var/list/new_stairs = list()
+	var/list/route = click_route_plan(mover, get_turf(mover), goal, goal_storey, new_storeys, new_stairs)
 	if (!islist(route))
 		finish(route)
 		return FALSE
 	path = route
+	storeys = new_storeys.len ? new_storeys : null
+	stairs = new_stairs.len ? new_stairs : null
 	index = 1
 	best_left = null
 	last_progress = world.time
@@ -367,17 +422,33 @@
 		if (W.z != M.z)
 			finish("you left the level")
 			return
+		// Stairs, a ladder or a hatch next (storey_routes.dm): to them, then take them.
+		if (hop_stairs(index))
+			if (at_hop(index))
+				index++
+				best_left = null
+				last_progress = world.time
+				continue
+			W = stairs_step()
+			if (!W)
+				M.movement_northsouth = null
+				M.movement_eastwest = null
+				owns_axes = FALSE
+				last_progress = world.time
+				return
 		var/dx = W.x * 32 - (M.x * 32 + M.step_x)
 		var/dy = W.y * 32 - (M.y * 32 + M.step_y)
-		// Pass through a waypoint loosely; settle on the last one.
-		var/close = (index == path.len) ? 3 : 8
+		// Pass through a waypoint loosely; settle on the last one and at stairs.
+		var/close = (index == path.len || hop_stairs(index) || hop_stairs(index + 1)) ? 3 : 8
 		if (abs(dx) <= close && abs(dy) <= close)
+			if (hop_stairs(index))
+				continue
 			index++
 			best_left = null
 			last_progress = world.time
 			if (index <= path.len)
 				var/turf/next = path[index]
-				if (click_route_hazard_turf(next) && !replan("the way ahead is dangerous"))
+				if (!hop_storey(index) && click_route_hazard_turf(next) && !replan("the way ahead is dangerous"))
 					return
 			continue
 		var/dist = abs(dx) + abs(dy)
@@ -416,13 +487,20 @@
 		finish(why)
 		return 0
 	var/turf/here = get_turf(M)
-	while (index <= path.len && path[index] == here)
+	while (index <= path.len && at_hop(index))
 		index++
 	if (index > path.len)
 		finish(null, TRUE)
 		return 0
 	var/turf/W = path[index]
-	if (get_dist(here, W) != 1 || W.z != here.z || click_route_hazard_turf(W))
+	// Stairs, a ladder or a hatch next (storey_routes.dm): to them, then take them.
+	if (hop_stairs(index))
+		W = stairs_step()
+		if (!W)
+			return done ? 0 : -1
+		if (W == here)
+			return -1
+	if (get_dist(here, W) != 1 || W.z != here.z || (!hop_storey(index) && click_route_hazard_turf(W)))
 		if (!replan("the way is blocked"))
 			return 0
 		W = path[1]
@@ -448,7 +526,11 @@
 	if (why)
 		to_chat(src, SPAN_WARNING("You can't walk there: [why]."))
 		return TRUE
-	var/list/route = click_route_plan(src, get_turf(src), goal)
+	// Something up on a storey is walked to on its storey (storey_routes.dm).
+	var/goal_storey = isturf(A) ? 0 : storey_of(A)
+	var/list/route_storeys = list()
+	var/list/route_stairs = list()
+	var/list/route = click_route_plan(src, get_turf(src), goal, goal_storey, route_storeys, route_stairs)
 	if (!islist(route))
 		to_chat(src, SPAN_WARNING("You can't walk there: [route]."))
 		return TRUE
@@ -459,7 +541,7 @@
 		var/mob/living/simple_animal/beast = hostiles[1]
 		to_chat(src, SPAN_WARNING("You can't walk there: \the [beast] is too close. Move by hand."))
 		return TRUE
-	click_route = new /datum/click_route(src, goal, route)
+	click_route = new /datum/click_route(src, goal, route, FALSE, goal_storey, route_storeys, route_stairs)
 	click_route.steer()
 	player_activity.feature_used(src, "click_route")
 	return TRUE

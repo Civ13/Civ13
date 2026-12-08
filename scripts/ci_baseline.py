@@ -768,6 +768,12 @@ SUITES = {
             'code/modules/multiz/loft_storeys.dm',
             'code/_helpers/game.dm',
             'code/_onclick/adjacent.dm')},
+    # Routes across storeys: Ctrl+click and walk_to plan up stairs, across lofts, through hatches.
+    'storey_routes': {'files': ('tests/storey_routes/test_sources.py',),
+        'paths': ('tests/storey_routes/', 'code/modules/multiz/storey_routes.dm'), 'shared_paths': (
+            'code/modules/1713/click_route.dm',
+            'code/modules/agent_control/agent_movement.dm',
+            'code/modules/multiz/loft_storeys.dm')},
     # Building storeys up a house: loft walls, stairs from a storey, hillside steps.
     'storey_building': {'files': ('tests/storey_building/test_sources.py',),
         'paths': ('tests/storey_building/', 'code/modules/multiz/storey_building.dm'), 'shared_paths': (

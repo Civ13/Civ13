@@ -201,13 +201,25 @@
 	var/datum/click_route/R = req["_route"]
 	if (!R)
 		var/turf/goal
+		// The storey to end on (storey_routes.dm): the target's, an explicit "storey",
+		// or the character's own when there is floor of it at x,y, else the ground.
+		var/goal_storey = 0
 		if (!isnull(req["target"]))
-			goal = get_turf(agent_resolve_target(req["target"]))
+			var/atom/target = agent_resolve_target(req["target"])
+			goal = get_turf(target)
+			if (target && !isturf(target))
+				goal_storey = storey_of(target)
 		else
 			goal = locate(round(text2num("[req["x"]]")), round(text2num("[req["y"]]")), M.z)
+			if (!isnull(req["storey"]))
+				goal_storey = round(text2num("[req["storey"]]")) || 0
+			else if (goal && storey_of(M) && storey_route_floor(goal, storey_of(M)))
+				goal_storey = storey_of(M)
 		if (!goal)
 			agent_fail("bad_args", "walk_to: no such place")
-		var/list/route = click_route_plan(M, get_turf(M), goal)
+		var/list/route_storeys = list()
+		var/list/route_stairs = list()
+		var/list/route = click_route_plan(M, get_turf(M), goal, goal_storey, route_storeys, route_stairs)
 		if (!islist(route))
 			M.click_route_last = "stopped: [route]"
 			return list("moved" = FALSE, "route_done" = TRUE, "arrived" = FALSE, "route_result" = M.click_route_last, "self" = character_state(C))
@@ -215,12 +227,16 @@
 		if (!route.len)
 			M.click_route_last = "arrived"
 			return list("moved" = FALSE, "route_done" = TRUE, "arrived" = TRUE, "route_result" = "arrived", "self" = character_state(C))
-		R = new /datum/click_route(M, goal, route, TRUE)
+		R = new /datum/click_route(M, goal, route, TRUE, goal_storey, route_storeys, route_stairs)
 		M.click_route = R
 		req["_route"] = R
 	var/d = R.agent_next_dir()
 	if (!d)
 		return list("moved" = FALSE, "route_done" = TRUE, "arrived" = R.arrived, "route_result" = R.result || "stopped", "self" = character_state(C))
+	// Taking stairs, a ladder or a hatch this step (storey_routes.dm).
+	if (d == -1)
+		C.next_action = world.time + 5
+		return list("moved" = TRUE, "stairs" = TRUE, "route_done" = FALSE, "steps_left" = R.left(), "self" = character_state(C))
 	var/list/result
 	try
 		result = agent_walk_step(A, C, d, from_queue)

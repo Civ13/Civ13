@@ -2164,6 +2164,7 @@
 #include "code\modules\multiz\storey_exterior.dm"
 #include "code\modules\multiz\storey_floor_finish.dm"
 #include "code\modules\multiz\storey_water.dm"
+#include "code\modules\multiz\storey_routes.dm"
 #include "code\modules\naval\anti_submarine.dm"
 #include "code\modules\naval\below_deck.dm"
 #include "code\modules\naval\hull_bilge.dm"
