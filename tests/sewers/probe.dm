@@ -114,6 +114,18 @@ var/sewer_runtime_error = FALSE
 	sewer_check(!W.has_nearby_fecal_waste(), "a well far from the outfall stays clean")
 	qdel(W3)
 
+	// A weather freeze/thaw changes the outlet without replacing any sewer piece.
+	sewer_check(first.find_outfall() == last, "the upstream drain remembers its working outfall")
+	locate(10, 3, 1).ChangeTurf(/turf/floor/beach/water/ice)
+	sewer_check(!last.outfall_dir() && !last.overlays.len, "a frozen bank stops being an outfall and loses the outfall sprite")
+	sewer_check(!first.find_outfall(), "freezing invalidates the upstream drain's cached outlet")
+	sewer_check(!T.flush_waste(sewer_poo(T.loc)) && sewer_count_poo(T.loc) == 1, "a toilet with only a frozen outlet backs up instead of deleting waste")
+	for (var/obj/item/weapon/reagent_containers/food/snacks/poo/P in T.loc)
+		qdel(P)
+	locate(10, 3, 1).ChangeTurf(/turf/floor/beach/water/deep)
+	sewer_check(last.outfall_dir() == EAST && last.overlays.len == 1 && first.find_outfall() == last, "a thaw restores the original outfall, sprite and upstream route")
+	sewer_check(T.flush_waste(sewer_poo(T.loc)) && !sewer_count_poo(T.loc), "the same toilet flushes again after the bank thaws")
+
 	// An open ditch carrying waste fouls a well beside it.
 	qdel(drains[2])
 	var/obj/structure/sewer_piece/drain/ditch/D = new /obj/structure/sewer_piece/drain/ditch(locate(4, 3, 1))
