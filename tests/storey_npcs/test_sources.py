@@ -37,12 +37,26 @@ class StoreyNpcSources(unittest.TestCase):
 
     def test_ai_hands_over_the_chase(self):
         attack = body(HUMAN, '/mob/living/simple_animal/hostile/human/AttackTarget()\n')
-        self.assertIn('if (storey_of(src) != storey_of(target_mob) && npc_storey_chase())', attack)
+        self.assertIn('if (storey_of(src) != storey_of(target_mob))\n\t\tif (npc_storey_fire_through())', attack)
         self.assertLess(attack.index('npc_storey_chase()'), attack.index('var/has_los'))
         move = body(HUMAN, '/mob/living/simple_animal/hostile/human/MoveToTarget()\n')
         self.assertIn('if (loft_floor && npc_storey_chase())', move)
         life = body(HUMAN, '/mob/living/simple_animal/hostile/human/Life()\n')
         self.assertIn('npc_storey_check()', life)
+
+    def test_ranged_npcs_fire_before_climbing(self):
+        attack = body(HUMAN, '/mob/living/simple_animal/hostile/human/AttackTarget()\n')
+        self.assertLess(attack.index('npc_storey_fire_through()'), attack.index('npc_storey_chase()'))
+        fire = body(NPCS, '/mob/living/simple_animal/hostile/human/proc/npc_storey_fire_through()\n')
+        self.assertIn('check_friendly_fire(target_mob)', fire)
+        self.assertIn('OpenFire(target_mob)', fire)
+
+    def test_npc_figure_overhead(self):
+        loft = read('code/modules/multiz/loft_storeys.dm')
+        self.assertIn('/mob/living/var/tmp/obj/effect/loft_tread/loft_tread = null', loft)
+        self.assertIn('var/tmp/mob/living/walker = null', loft)
+        self.assertIn('npc_loft_cues()', body(NPCS, '/mob/living/simple_animal/hostile/human/proc/npc_loft_board('))
+        self.assertIn('npc_loft_cues_clear()', body(NPCS, '/mob/living/simple_animal/hostile/human/proc/npc_loft_leave('))
 
     def test_only_hostile_humans_climb(self):
         take = body(ROUTES, '/proc/storey_route_take_stairs(mob/living/M, obj/structure/loft_stairs/S, up)\n')

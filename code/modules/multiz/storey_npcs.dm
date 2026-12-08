@@ -8,8 +8,14 @@
 //
 // Up on a storey an NPC is drawn like a person there: on the loft's layer and
 // hidden from the room below once the climb's glide ends, and it sees what
-// that storey sees (update_sight raises see_invisible from loft_floor). It
-// leaves no figure on the boards for the room below to see.
+// that storey sees (update_sight raises see_invisible from loft_floor). The
+// room below sees its figure overhead near the loft's open edge, as it does
+// a person's (/obj/effect/loft_tread).
+//
+// A ranged NPC whose target went to another storey shoots at them through the
+// floor or ceiling when their tile is in its sight and within range, and
+// climbs after them only when it can't (npc_storey_fire_through). The shot
+// crosses the boards at the target's tile (loft_shot_plan, loft_shot_cross).
 //
 // The chase plans with the storey route planner (click_route_plan) toward the
 // target's storey and steps along it in its own loop, in place of the ground
@@ -22,6 +28,8 @@
 #define NPC_STOREY_RETRY 20
 // Most steps one plan is followed for before the AI plans again.
 #define NPC_STOREY_MAX_STEPS 24
+// Tiles within which a ranged NPC shoots through a floor at someone on another storey.
+#define NPC_STOREY_FIRE_RANGE 12
 
 /mob/living/simple_animal/hostile/human/var/tmp/npc_storey_chase_gen = 0
 /mob/living/simple_animal/hostile/human/var/tmp/npc_storey_chasing = FALSE
@@ -145,6 +153,7 @@
 		npc_loft_old_layer = layer
 	layer = LOFT_WALKER_LAYER
 	appearance_flags |= KEEP_TOGETHER
+	npc_loft_cues()
 	if (was_on)
 		invisibility = L.hide_level
 	else
@@ -169,6 +178,7 @@
 	npc_loft_old_layer = null
 	appearance_flags = (appearance_flags & ~KEEP_TOGETHER) | (initial(appearance_flags) & KEEP_TOGETHER)
 	invisibility = initial(invisibility)
+	npc_loft_cues_clear()
 	if (dest && dest != loc)
 		npc_loft_glide(dest, max(LOFT_STAIRS_GLIDE, move_to_delay))
 	update_sight()
@@ -189,11 +199,55 @@
 	forceMove(dest)
 	step_x = 0
 	step_y = 0
+	if (loft_tread)
+		loft_tread.follow(dest, dx, dy, time)
 	if (!time || (!dx && !dy))
 		return
 	pixel_x = base_x + dx
 	pixel_y = base_y + dy
 	animate(src, pixel_x = base_x, pixel_y = base_y, time = time)
+
+/// Gives this NPC its figure overhead for the room below, when its storey shows walkers; takes it away when not.
+/mob/living/simple_animal/hostile/human/proc/npc_loft_cues()
+	if (!loft_floor || !loft_floor.shows_walkers)
+		npc_loft_cues_clear()
+		return
+	if (loft_tread && !QDELETED(loft_tread))
+		return
+	loft_tread = new(get_turf(src))
+	loft_tread.attach(src)
+	GLOB.destroyed_event && GLOB.destroyed_event.register(src, loft_tread, /obj/effect/loft_tread/proc/walker_gone)
+
+/// Takes away this NPC's figure overhead.
+/mob/living/simple_animal/hostile/human/proc/npc_loft_cues_clear()
+	if (!loft_tread)
+		return
+	var/obj/effect/loft_tread/tread = loft_tread
+	loft_tread = null
+	if (!QDELETED(tread))
+		qdel(tread)
+
+// Called from AttackTarget when the target is on another storey.
+/// Shoots at target_mob through the floor or ceiling between them when this ranged NPC can. Returns TRUE when it fired.
+/mob/living/simple_animal/hostile/human/proc/npc_storey_fire_through()
+	if (!ranged || !target_mob || stat != CONSCIOUS || !isturf(loc) || !isturf(target_mob.loc) || target_mob.z != z)
+		return FALSE
+	if (storey_of(src) == storey_of(target_mob) || get_dist(src, target_mob) > NPC_STOREY_FIRE_RANGE)
+		return FALSE
+	// It aims at where they stand: their tile in sight, nobody of its own side in the way.
+	var/turf/at = get_turf(target_mob)
+	if (at != loc && (!(at in view(NPC_STOREY_FIRE_RANGE, src)) || los_terrain_ray_blocked(src, at) || check_friendly_fire(target_mob)))
+		return FALSE
+	// The chase stops while it shoots.
+	npc_storey_chase_gen++
+	npc_storey_chasing = FALSE
+	walk(src, 0)
+	do_movement(loc)
+	stance = HOSTILE_STANCE_ATTACK
+	wander = FALSE
+	set_dir(get_dir(src, at))
+	OpenFire(target_mob)
+	return TRUE
 
 /// Moves this NPC one step in direct across its storey, or down stairs there. Returns TRUE if it moved.
 /mob/living/simple_animal/hostile/human/proc/npc_loft_step(direct)
@@ -229,6 +283,8 @@
 /// Keeps this NPC's storey state right, dropping it to the room below if its floor went.
 /mob/living/simple_animal/hostile/human/proc/npc_storey_check()
 	if (!loft_floor)
+		if (loft_tread)
+			npc_loft_cues_clear()
 		if (invisibility && storey_from_hide_level(invisibility))
 			invisibility = initial(invisibility)
 		if (layer == LOFT_WALKER_LAYER)
@@ -240,6 +296,15 @@
 		return
 	if (npc_subtile_pursuit)
 		npc_subtile_stop_pursuit()
+	// A lost figure gets made again; one that strayed follows.
+	if (loft_floor.shows_walkers ? (!loft_tread || QDELETED(loft_tread)) : !!loft_tread)
+		npc_loft_cues()
+	if (loft_tread)
+		if (loft_tread.loc != loc)
+			loft_tread.follow(loc)
+		else
+			loft_tread.refresh()
+			loft_tread.sight_update()
 	if (invisibility != loft_floor.hide_level && world.time >= npc_loft_moved_at + LOFT_STAIRS_GLIDE)
 		invisibility = loft_floor.hide_level
 	if (see_invisible < loft_floor.hide_level)
@@ -247,3 +312,4 @@
 
 #undef NPC_STOREY_RETRY
 #undef NPC_STOREY_MAX_STEPS
+#undef NPC_STOREY_FIRE_RANGE

@@ -308,7 +308,8 @@ var/global/loft_wall_epoch = 0
 	anchored = TRUE
 	simulated = FALSE
 	should_save = FALSE
-	var/tmp/mob/living/human/walker = null
+	// A person, or a hostile human NPC (storey_npcs.dm).
+	var/tmp/mob/living/walker = null
 	// The walker's appearance as last copied: a changed look is a new appearance.
 	var/tmp/seen_look = null
 	var/tmp/base_x = 0
@@ -342,7 +343,7 @@ var/global/loft_wall_epoch = 0
 		qdel(src)
 
 /// Gives this figure its walker and fades it in.
-/obj/effect/loft_tread/proc/attach(mob/living/human/H)
+/obj/effect/loft_tread/proc/attach(mob/living/H)
 	walker = H
 	refresh(TRUE)
 	alpha = 0
@@ -1199,7 +1200,7 @@ var/global/list/loft_treads = null
 /mob/living/human/var/tmp/loft_warned_at = 0
 // The stairs tile this person is coming onto, while the climb waits for them.
 /mob/living/human/var/tmp/turf/loft_stairs_watch = null
-/mob/living/human/var/tmp/obj/effect/loft_tread/loft_tread = null
+/mob/living/var/tmp/obj/effect/loft_tread/loft_tread = null
 /mob/living/human/var/tmp/obj/screen/loft_label/loft_label = null
 // Saved so a loft item stays up there over a save.
 /obj/item/var/loft_item = FALSE

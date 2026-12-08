@@ -173,8 +173,91 @@ var/list/room_fixture_failures = list()
 	S = player_help_surroundings(owner)
 	room_fixture_check(!S["can_see"] && !S["things"], "a blind asker gets no surroundings")
 	owner.sdisabilities &= ~BLIND
+	room_fixture_context_room(owner)
 	qdel(T)
 	qdel(porch)
+
+// The context display's ROOM page (code/modules/mfd/context_room.dm): the
+// saloon's name, its one door under the builder's name and the counter beside
+// the reader; nothing outside the room, no walls or doors as fixtures; the
+// display follows the reader in and out.
+/proc/room_fixture_context_room(mob/living/human/owner)
+	var/obj/context_room_survey/survey = new(null, owner)
+	var/list/pages = survey.mfd_pages(owner)
+	var/list/first_tiles = survey.room()
+	owner.forceMove(locate(7, 5, 1))
+	var/kept = survey.room() == first_tiles
+	owner.forceMove(locate(5, 5, 1))
+	room_fixture_check(pages && pages.len == 1 && pages[1] == "ROOM" && survey.mfd_usable(owner) && survey.mfd_title(owner) == "The Brackish Lantern" && kept, "the ROOM page is offered in the saloon and keeps its reading while the reader stays in it")
+	var/list/R = survey.mfd_reading("ROOM", owner, null)
+	var/list/exits = R["exits"]
+	var/list/door = exits && exits.len ? exits[1] : null
+	var/list/rows = list()
+	for (var/list/F in R["fixtures"])
+		rows[F["name"]] = F
+	var/list/counter = rows["bar counter"]
+	room_fixture_check(R["described"] && R["name"] == "The Brackish Lantern" && findtext(R["text"], "pine smoke") && R["size"] == 15 && exits.len == 1 && door["key"] == "6,3,1" && door["name"] == "front door" && door["dir"] == "southeast" && door["dist"] == 2, "the ROOM page reads the saloon and its front door")
+	room_fixture_check(counter && counter["dist"] == 1 && counter["count"] == 1 && !rows["porch hammock"] && !rows["soft wood wall"] && !rows["wood door"] && !rows["room description"], "the counter is a fixture; walls, the door and the porch are not")
+	var/obj/structure/bed/hammock = null
+	for (var/obj/structure/bed/B in locate(12, 4, 1))
+		hammock = B
+	room_fixture_check(istext(survey.mfd_order("ROOM", "look", "\ref[hammock]", owner, null)) && istext(survey.mfd_order("ROOM", "walk", "nothing", owner, null)) && istext(survey.mfd_order("ROOM", "exit", "1,1,1", owner, null)), "orders refuse things outside the room and invented exits")
+	var/list/details = R["details"]
+	room_fixture_check(details && ("notches" in details) && isnull(survey.mfd_order("ROOM", "detail", "notches", owner, null)), "a detail reads from the page")
+	qdel(survey)
+
+	var/datum/vehicle_mfd/context/V = new
+	V.viewer = owner
+	V.follow()
+	var/in_room = V.source == V.room && V.reading()["ctx"]["where"] == "ROOM"
+	var/token = V.token
+	owner.forceMove(locate(6, 1, 1))
+	V.follow()
+	var/outside = V.source == V.travel && V.reading()["ctx"]["where"] == "TRAVEL" && V.token == token + 1
+	owner.forceMove(locate(5, 5, 1))
+	V.follow()
+	room_fixture_check(in_room && outside && V.source == V.room && V.token == token + 2, "the context display shows the room inside and the TRAVEL page outside")
+	qdel(V)
+	room_fixture_context_travel(owner)
+
+// The context display's TRAVEL page (code/modules/mfd/context_travel.dm):
+// out on the grass it reads the heading, the ground and the sky; finds are
+// kept newest first, the same find close by replaces the older one, at most
+// twenty are kept, and they travel with the character.
+/proc/room_fixture_context_travel(mob/living/human/owner)
+	owner.forceMove(locate(6, 1, 1))
+	owner.dir = WEST
+	var/obj/context_travel_survey/survey = new(null, owner)
+	var/list/pages = survey.mfd_pages(owner)
+	var/list/R = survey.mfd_reading("TRAVEL", owner, null)
+	var/list/ground = R["ground"]
+	var/list/first = ground && ground.len ? ground[1] : null
+	var/list/sky = R["sky"]
+	room_fixture_check(pages && pages.len == 1 && pages[1] == "TRAVEL" && R["heading"] == "west" && R["here"] == owner.loc.name && first && first["count"] > 0 && istext(sky["weather"]) && isnum(sky["temp"]) && islist(R["marks"]) && islist(R["edges"]) && islist(R["finds"]), "the TRAVEL page reads the heading, the ground and the sky")
+	var/turf/T = owner.loc
+	owner.field_finds = null
+	owner.note_field_find("Foraged <b>berries</b>.", T)
+	owner.note_field_find("Oily stains seep up through the ground: there is oil below.", locate(10, 1, 1))
+	owner.note_field_find("Foraged <b>berries</b>.", locate(7, 2, 1))
+	var/list/F1 = owner.field_finds[1]
+	var/list/finds = survey.mfd_reading("TRAVEL", owner, null)["finds"]
+	var/list/shown = finds[1]
+	room_fixture_check(owner.field_finds.len == 2 && F1["t"] == "Foraged berries." && F1["x"] == 7 && shown["text"] == "Foraged berries." && shown["dist"] == 1, "finds are kept newest first, without markup, the same find close by replacing the older")
+	for (var/i in 1 to 25)
+		owner.note_field_find("Find [i].", locate(1 + (i % 14), 14, 1))
+	var/list/newest = owner.field_finds[1]
+	room_fixture_check(owner.field_finds.len == 20 && newest["t"] == "Find 25.", "a character keeps twenty finds")
+	var/list/clean = context_finds_clean(list(list("t" = "ok", "r" = "", "x" = 1, "y" = 2, "z" = 1), list("t" = 5), "junk", list("t" = "", "r" = "", "x" = 1, "y" = 1, "z" = 1)))
+	var/list/C = owner.region_travel_condition()
+	var/mob/living/human/arrival = room_fixture_human(2, 2, "Arrival")
+	arrival.region_travel_restore_condition(C)
+	var/list/carried = arrival.field_finds
+	var/list/carried_first = carried && carried.len ? carried[1] : null
+	room_fixture_check(clean && clean.len == 1 && C && islist(C["finds"]) && carried && carried.len == 20 && carried_first && carried_first["t"] == "Find 25.", "finds travel with the character and junk is dropped")
+	room_fixture_check(isnull(survey.mfd_order("TRAVEL", "forget", null, owner, null)) && isnull(owner.field_finds) && istext(survey.mfd_order("TRAVEL", "stop", null, owner, null)) && istext(survey.mfd_order("TRAVEL", "mark", "nothing", owner, null)), "finds can be forgotten; stop and mark refuse when there is nothing")
+	qdel(arrival)
+	qdel(survey)
+	owner.forceMove(locate(5, 5, 1))
 
 // The storeroom north of the saloon shares its wall at y = 7.
 /proc/room_fixture_build_storeroom()

@@ -917,7 +917,7 @@
 	var/obj/item/S = take_product_by_x_y(icon_x, icon_y, H)
 	if (S)
 		if (!H.put_in_any_hand_if_possible(S, FALSE, TRUE, TRUE, TRUE))
-			H.drop_item(S)
+			H.drop_from_inventory(S, get_turf(H))
 		H.visible_message(
 			"<span class='notice'>You can see how [H.name] removes \a [S.name] from \the [src].</span>",
 			"<span class='notice'>You remove \a [S.name] from \the [src].")

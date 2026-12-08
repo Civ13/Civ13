@@ -106,7 +106,8 @@ var/footwear_runtime_error = FALSE
 	footwear_check(!(/obj/item/clothing/shoes/weather/climbing_boots in footwear_recipe_paths("steel")), "Industrial: no mountaineering boots yet")
 	map.ordinal_age = 5
 	footwear_check(/obj/item/clothing/shoes/weather/rubber_boots in footwear_recipe_paths("plastic"), "Early modern: plastic makes rubber boots")
-	// The Alloys node is an Early modern (tier 5) subject (research_node.dm).
+	footwear_check(get_recipe_node_req("[/obj/item/clothing/shoes/weather/climbing_boots]") == "alloys", "mountaineering boots require Alloys research")
+	map.ordinal_age = 6
 	footwear_check(/obj/item/clothing/shoes/weather/climbing_boots in footwear_recipe_paths("steel"), "Alloys: steel makes mountaineering boots")
 	for (var/path in typesof(/obj/item/clothing/shoes/weather) - /obj/item/clothing/shoes/weather)
 		footwear_check(get_recipe_node_req("[path]"), "[path] has a research node")
@@ -175,6 +176,12 @@ var/footwear_runtime_error = FALSE
 	footwear_check(footwear_wet_ground(dry), "mud wets the feet")
 	dry.muddy = FALSE
 	footwear_check(footwear_ice_turf(ice) && !footwear_ice_turf(water), "ice is ice, water is not")
+	var/mob/living/human/footwear_tester/H = new(dry)
+	footwear_wear(H, /obj/item/clothing/shoes/swim_fins)
+	var/land_delay = footwear_offsnow_slowdown(H, dry)
+	footwear_check(land_delay > 0 && footwear_offsnow_slowdown(H, water) == 0, "swim fins are clumsy on dry ground, not in liquid water")
+	footwear_check(footwear_offsnow_slowdown(H, ice) == land_delay, "swim fins stay clumsy on a frozen lake")
+	qdel(H)
 
 /proc/footwear_ice_slips(path, tries)
 	var/turf/ice = locate(5, 4, 1)

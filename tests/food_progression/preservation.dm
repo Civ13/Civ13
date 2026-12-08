@@ -271,6 +271,25 @@
 	for (var/obj/item/stack/material/tobacco/leaf in T)
 		qdel(leaf)
 	qdel(bundle)
+
+/proc/check_rack_retrieval_hands(obj/structure/dehydrator/rack, mob/living/human/user)
+	var/turf/feet = get_turf(user)
+	var/obj/item/weapon/reagent_containers/food/snacks/rawcutlet/input = new(feet)
+	food_check(rack.hang_on(input), "retrieval fixture can hang a cutlet")
+	var/offset = findtext(input.name, "POS_") + 4
+	var/list/position = rack.split_size(text2num(copytext(input.name, offset, offset + 1), 16))
+	var/obj/item/tool = new /obj/item/weapon/hammer(user)
+	user.species = new /datum/species/human
+	user.r_hand = tool
+	user.hand = TRUE
+	food_check(!user.get_active_hand() && !user.has_organ_for_slot(slot_l_hand), "selected hand is missing and the other hand holds the tool")
+	rack.attack_hand(user, 9 + (position[2] - 1) * 5, 4 + (4 - position[1]) * 6)
+	food_check(user.r_hand == tool && tool.loc == user, "retrieving a cutlet does not move the held tool")
+	food_check(input.loc == feet && !findtext(input.name, "ON_DEHYDRATOR"), "with no usable free hand the cutlet lands at the player's feet")
+	food_check(!rack.storage.contents.len, "removed cutlet clears the rack")
+	user.r_hand = null
+	qdel(tool)
+
 /world/New()
 	OpenPort("none")
 	food_check(!world.port, "preservation fixture closes listener")
@@ -289,6 +308,7 @@
 	check_salted_meat(rack, user)
 	check_drying_spoilage(rack)
 	check_tobacco_drying(rack)
+	check_rack_retrieval_hands(rack, user)
 	var/obj/item/weapon/reagent_containers/food/snacks/octopus/input = new(T)
 	input.reagents.remove_reagent("nutriment", 3)
 	input.reagents.remove_reagent("protein", 0.5)
