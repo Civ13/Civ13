@@ -791,6 +791,12 @@ SUITES = {
             'code/game/objects/roof_stuff.dm',
             'code/game/mob/living/life.dm',
             'code/game/mob/living/carbon/human/human_helpers.dm')},
+    # Carpets and tiles laid as a finish on storey boards.
+    'storey_floor_finish': {'files': ('tests/storey_floor_finish/test_sources.py',),
+        'paths': ('tests/storey_floor_finish/', 'code/modules/multiz/storey_floor_finish.dm'), 'shared_paths': (
+            'code/game/objects/items/stacks/stack.dm',
+            'code/modules/multiz/storey_fittings.dm',
+            'code/modules/naval/sub_storeys.dm')},
     # Gap jumps: Jump Across, catching an edge you come up short of or walk off, hanging.
     'gap_jump': {'files': ('tests/gap_jump/test_sources.py',),
         'paths': ('tests/gap_jump/', 'code/modules/multiz/gap_jump.dm'), 'shared_paths': (
