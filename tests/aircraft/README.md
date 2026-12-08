@@ -4,6 +4,15 @@
 ./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/aircraft/probe.dm
 ```
 
+The separate cabin-roof probe runs the real image-list refresh against a
+helicopter frame that redraws while the viewer is outside. It checks boarding,
+leaving the cabin, and leaving the preload range without losing unrelated
+images:
+
+```sh
+python3 tests/ecology_spawning/run_linux.py . tests/aircraft/cabin_roofs.dm 240
+```
+
 Production sources run in the shared resource-extraction constructor fixture with ordinary game startup disabled. The fixture world has a plain ground level (z1) with a runway and an open-air level above it (z2), standing in for Gaia's surface and its standing building level.
 
 The probe covers phases 1 and 2 of modular aircraft (`code/modules/1713/machinery/modular_vehicles/aircraft/`):
