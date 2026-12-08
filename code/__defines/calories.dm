@@ -2,6 +2,7 @@
 // docs/calories.md). Shared with the life tick, movement, the HUD and travel.
 
 #define KCAL_PER_FOOD_POINT 4 // one point of food (nutriment_factor x units) in kcal; a unit of nutriment is 120 kcal
+#define KCAL_PER_STAMINA_RECOVERED 0.5 // refilling missing stamina while awake burns food (human_life.dm)
 #define CALORIE_MAX 20000 // the most energy a body can store
 #define CALORIE_START 10000 // a new character's store
 #define CALORIE_SET_POINT 15000 // above this the body absorbs less and passes the rest

@@ -25,6 +25,7 @@ REVIEWED = {
     'loft_under_keyed_at': 'declared var/tmp on humans (loft_storeys.dm), so never saved',
     'loft_wall_keyed_at': 'declared var/tmp on humans (loft_storeys.dm), so never saved',
     'edge_hang_until': 'declared var/tmp on humans (gap_jump.dm), so never saved',
+    'resource_stamina_until': 'declared var/tmp on humans (weighted_stamina.dm), so never saved',
     'npc_loft_moved_at': 'declared var/tmp on hostile human NPCs (storey_npcs.dm), so never saved',
     'npc_storey_failed_at': 'declared var/tmp on hostile human NPCs (storey_npcs.dm), so never saved',
     'civilization': 'regex hit on a comparison, not an assignment',

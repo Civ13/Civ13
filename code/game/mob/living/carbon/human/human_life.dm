@@ -100,6 +100,14 @@
 		return 0.8 // light: reading, writing, sewing, weaving, study
 	return 0.6 // awake and resting
 
+// Mining and chopping pay stamina up front, and refilling stamina burns food
+// (KCAL_PER_STAMINA_RECOVERED), so while one runs it burns at the ordinary
+// rate. Heavy work that spends no stamina, such as smithing, keeps its rate.
+/mob/living/human/proc/survival_food_workload(workload)
+	if (workload >= 3 && resource_stamina_paid > 0 && world.time <= resource_stamina_until) // weighted_stamina.dm
+		return 2
+	return workload
+
 /mob/living/human/proc/survival_work_water_m(workload)
 	if (workload >= 3)
 		return 2 // heavy labour sweats
@@ -307,7 +315,7 @@
 		// The stomach empties independently of workload (code/modules/diet/calories.dm).
 		else if (stat == CONSCIOUS)
 			var/workload = survival_current_workload()
-			burn_food((0.27) * HUNGER_THIRST_MULTIPLIER * food_m * activity_m * survival_work_food_m(workload) * survival_climate_food_m())
+			burn_food((0.27) * HUNGER_THIRST_MULTIPLIER * food_m * activity_m * survival_work_food_m(survival_food_workload(workload)) * survival_climate_food_m())
 			nutrition -= stomach_digest_drop(nutrition, max_nutrition, STOMACH_DIGEST_RATE * food_m)
 			water -= ((0.27) * HUNGER_THIRST_MULTIPLIER * water_m * activity_m * survival_work_water_m(workload) * survival_climate_water_m())
 		handle_playstyle_traits()
@@ -366,6 +374,11 @@
 		home_recover_stamina()
 		seat_recover_stamina()
 		settle_stamina_recovery(stamina_before, TRUE)
+		// Refilling missing stamina is what hard effort costs in food: Push burns
+		// more, Conserve less. Not while asleep (diet/calories.dm).
+		var/recovered = stats["stamina"][1] - stamina_before
+		if (recovered > 0 && stat == CONSCIOUS)
+			burn_calories(recovered * KCAL_PER_STAMINA_RECOVERED)
 	else if (stamina_conserve_ticks)
 		settle_stamina_recovery(stamina_before, FALSE)
 

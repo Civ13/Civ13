@@ -388,6 +388,7 @@
 		fed.set_stamina_weight("Power", "Push")
 		resource_power_delay(fed, 60, 6)
 		diet_assert(fed.stats["stamina"][1] == 88 && fed.resource_stamina_paid == 12, "Push still pays double at the start")
+		diet_assert(fed.resource_stamina_until > world.time && fed.survival_food_workload(3) == 2 && ordinary_eater.survival_food_workload(3) == 3, "paid mining burns its food through stamina recovery, not the heavy rate")
 		diet_assert(diet_close(resource_work_finished(fed), 1.2) && diet_close(fed.stats["stamina"][1], 89.2), "a finished action returns a tenth of what Push paid")
 		diet_assert(resource_work_finished(fed) == 0, "the refund is paid once")
 		resource_power_delay(fed, 60, 6)
