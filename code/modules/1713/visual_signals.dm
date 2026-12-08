@@ -285,6 +285,9 @@
 	icon_state = initial(icon_state)
 	if (!done || QDELETED(src))
 		return
+	if (!visual_signal_daylight())
+		to_chat(user, SPAN_WARNING("It got too dark for the next tower to read the message."))
+		return
 	var/list/towers = towers_in_sight()
 	for (var/obj/structure/semaphore_tower/O in towers)
 		O.receive(src, msg)
