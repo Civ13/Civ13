@@ -34,6 +34,8 @@ var/global/datum/loft_video_probe/loft_video_probe = new
 	if(config)
 		config.webhook_can_fire = FALSE
 		config.ToRban = FALSE
+	// The copied config can turn the hub on: this test world stays off it.
+	world.visibility = 0
 	started_tod = world.timeofday
 	spawn(10)
 		drive()

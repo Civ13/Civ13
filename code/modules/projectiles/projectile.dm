@@ -989,7 +989,8 @@
 
 /// Calls bullet_act on A with the projectile, unless A is the firer or the weapon.
 /obj/item/projectile/proc/do_bullet_act(var/atom/A, var/zone)
-	if (A && A != firer && A != firedfrom)
+	// Nobody on another storey of a loft or crawlspace is struck (loft_storeys.dm).
+	if (A && A != firer && A != firedfrom && (!ismovable(A) || loft_shot_reaches(A)))
 		A.pre_bullet_act(src)
 		if (zone)
 			return A.bullet_act(src, zone)

@@ -32,6 +32,10 @@
 	return TRUE
 
 var/loft_storeys_probe_checks = 0
+
+/proc/lee_placeholder_ground()
+	var/mob/living/human/loft_storeys_probe/ground = loft_storeys_probe_actor(21, 21, "Mo")
+	return ground
 var/list/loft_storeys_probe_hits = list()
 var/loft_storeys_probe_hit_damage = 0
 
@@ -261,6 +265,10 @@ var/loft_storeys_probe_hit_damage = 0
 	// Loft walls hide what is behind them from people up there.
 	var/list/hidden_by_walls = cy.loft_walls_hidden_turfs(7, 7)
 	loft_storeys_probe_assert(hidden_by_walls.Find(locate(13, 12, 1)) && !hidden_by_walls.Find(locate(12, 12, 1)) && !hidden_by_walls.Find(locate(9, 12, 1)) && !hidden_by_walls.Find(locate(10, 10, 1)), "loft_wall_hides_what_is_behind_it")
+	var/obj/structure/loft/wall/far_wall = new(locate(14, 12, 1))
+	hidden_by_walls = cy.loft_walls_hidden_turfs(7, 7)
+	loft_storeys_probe_assert(hidden_by_walls.Find(locate(14, 12, 1)) && !hidden_by_walls.Find(locate(12, 12, 1)), "wall_behind_a_wall_is_hidden")
+	qdel(far_wall)
 	// Down the stairs from the top step.
 	loft_storeys_probe_assert(cy.loft_step(SOUTH) && cy.loc == locate(10, 10, 1) && !cy.loft_floor, "down_the_stairs")
 	loft_storeys_probe_assert(cy.invisibility == initial(cy.invisibility) && cy.layer < L.layer, "back_on_the_ground")
@@ -448,6 +456,14 @@ var/loft_storeys_probe_hit_damage = 0
 	loft_storeys_probe_assert(jo.updown_loft_press(UP) && storey_of(jo) == 1 && jo.loc == locate(26, 5, 1), "up_onto_the_loft_over_the_crawlspace")
 	loft_storeys_probe_assert(kim.updown_loft_press(DOWN) && storey_of(kim) == -1 && kim.loc == locate(27, 5, 1), "down_under_the_floor_under_the_loft")
 	loft_storeys_probe_assert(jo.updown_loft_offer(DOWN) && !jo.updown_loft_offer(UP) && kim.updown_loft_offer(UP) && !kim.updown_loft_offer(DOWN), "buttons_offer_the_way_back")
+	jo.canmove = FALSE
+	loft_storeys_probe_assert(jo.updown_loft_press(DOWN) && storey_of(jo) == 1, "stunned_cannot_take_the_stairs_down")
+	jo.canmove = TRUE
+	var/obj/item/projectile/loft_storeys_probe_shot/end_shot = new(locate(20, 20, 1))
+	loft_storeys_probe_assert(!end_shot.loft_shot_reaches(kim) && !end_shot.loft_shot_reaches(jo) && end_shot.loft_shot_reaches(lee_placeholder_ground()), "spent_room_shot_spares_other_storeys")
+	end_shot.damage = 0
+	loft_storeys_probe_assert(end_shot.loft_shot_boards(both, loft_at(both, 1)) ? end_shot.damage == 0 : TRUE, "no_damage_stays_no_damage")
+	qdel(end_shot)
 	kim.loft_moved_at = 0
 	loft_storeys_probe_assert(kim.loft_step(WEST) && kim.loc == both && storey_of(kim) == -1, "crawler_under_the_loft_walker")
 	loft_storeys_probe_assert(loft_walkable(both, null, 1) == null && loft_walkable(both, kim, -1) == kim.loft_floor, "crowding_counts_per_storey")
