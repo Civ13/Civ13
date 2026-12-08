@@ -2,7 +2,12 @@
 	if (!udder)
 		return FALSE
 	var/obj/item/weapon/reagent_containers/glass/G = O
-	if (stat == CONSCIOUS && istype(G) && G.is_open_container())
+	if (stat == CONSCIOUS && istype(G))
+		if (!G.is_open_container())
+			if (user.a_intent == I_HARM)
+				return FALSE
+			to_chat(user, SPAN_WARNING("Open \the [G] before milking."))
+			return TRUE
 		if (livestock_juvenile())
 			to_chat(user, SPAN_RED("\The [src] is too young to milk."))
 			return TRUE
