@@ -125,7 +125,7 @@ class WidescreenHud(unittest.TestCase):
 
 
 
-# Frozen before-change comparison order for the vehicle image filter.
+# Comparison order for the vehicle image filter.
 VEHICLE_ROOF_ICONS = (
     'icons/obj/vehicles/vehicleparts.dmi',
     'icons/obj/vehicles/lightplane.dmi',
@@ -137,6 +137,9 @@ VEHICLE_ROOF_ICONS = (
     'icons/obj/vehicles/apcparts96x96.dmi',
     'icons/obj/vehicles/tankparts96x96_damaged.dmi',
     'icons/obj/vehicles/apcparts96x96_damaged.dmi',
+    # Helicopter airframes: a stale roof left on the client covered the cabin.
+    'icons/obj/vehicles/huey_airframe.dmi',
+    'icons/obj/vehicles/r4_airframe.dmi',
 )
 
 
@@ -194,8 +197,8 @@ class VehicleRoofImageFilter(unittest.TestCase):
         # A final-match image exercises every comparison in its original order.
         before = model_vehicle_roof_filter(VEHICLE_ROOF_ICONS[-1], 4, 5, VEHICLE_ROOF_ICONS, False)
         after = model_vehicle_roof_filter(VEHICLE_ROOF_ICONS[-1], 4, 5, self.choices, self.cached)
-        self.assertEqual(before[2], 10)
-        self.assertEqual(after[2], 1 if self.cached else 10)
+        self.assertEqual(before[2], len(VEHICLE_ROOF_ICONS))
+        self.assertEqual(after[2], 1 if self.cached else len(VEHICLE_ROOF_ICONS))
 
     def test_missing_icon_negative_control_is_detected(self):
         mutant = self.choices[:-1]

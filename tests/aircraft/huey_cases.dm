@@ -12,6 +12,14 @@
 		if (I.icon == 'icons/obj/vehicles/huey_rotor.dmi')
 			return I.icon_state
 
+// The rotor disc spans the cabin: TRUE when it would catch clicks meant for what is under it.
+/proc/huey_rotor_catches_clicks(obj/structure/vehicleparts/frame/car/aircraft/F)
+	for (var/O in F.overlays)
+		var/image/I = O
+		if (I.icon == 'icons/obj/vehicles/huey_rotor.dmi' && I.mouse_opacity)
+			return TRUE
+	return FALSE
+
 /proc/huey_lift(obj/structure/vehicleparts/axis/aircraft/helicopter/A, mob/M)
 	A.engine.on = TRUE
 	A.moving = FALSE
@@ -90,6 +98,7 @@
 	E.on = TRUE
 	E.update_icon()
 	aircraft_check(huey_rotor_state(mast) == "rotor_spin", "the rotor turns while the engine runs")
+	aircraft_check(!huey_rotor_catches_clicks(mast), "the rotor disc lets clicks through to the cabin under it")
 	var/y_before = aircraft_front_y(A)
 	A.moving = TRUE
 	A.currentspeed = 2
