@@ -29,7 +29,7 @@
 		if (do_after(user, 30, target = src))
 			playsound(loc, 'sound/items/Deconstruct.ogg', 50, TRUE)
 			for (var/i = TRUE, i <= framestackamount, i++)
-				new framestack(get_turf(src))
+				drop_table_component(framestack)
 			qdel(src)
 			return
 	if (istype(I, /obj/item/stack/material/iron))
@@ -39,7 +39,7 @@
 			return
 		to_chat(user, "<span class='notice'>You start adding [M] to [src]...</span>")
 		if (do_after(user, 20, target = src) && !QDELETED(src) && !QDELETED(M) && M.use(1))
-			new /obj/structure/table(loc)
+			new /obj/structure/table(loc, null, storey_fitting)
 			qdel(src)
 		return
 	if (istype(I, /obj/item/stack/material/glass))
@@ -49,7 +49,7 @@
 			return
 		to_chat(user, "<span class='notice'>You start adding [G] to [src]...</span>")
 		if (do_after(user, 20, target = src) && !QDELETED(src) && !QDELETED(G) && G.use(1))
-			new /obj/structure/table/glass(loc)
+			new /obj/structure/table/glass(loc, null, storey_fitting)
 			qdel(src)
 		return
 
@@ -74,6 +74,18 @@
 			return
 		to_chat(user, "<span class='notice'>You start adding [W] to [src]...</span>")
 		if (do_after(user, 20, target = src) && !QDELETED(src) && !QDELETED(W) && W.use(1))
-			new /obj/structure/table/wood(loc)
+			new /obj/structure/table/wood(loc, null, storey_fitting)
 			qdel(src)
 		return
+
+
+// Recovered table and frame parts stay on the storey where the work was done.
+/obj/structure/proc/drop_table_component(part_type)
+	if (ispath(part_type, /obj/structure/table_frame))
+		var/obj/structure/table_frame/recovered = new part_type(loc)
+		if (storey_fitting)
+			recovered.storey_fitting_put(storey_fitting)
+	else
+		var/obj/item/recovered = new part_type(get_turf(src))
+		if (storey_fitting)
+			recovered.loft_item_put_up(storey_fitting)

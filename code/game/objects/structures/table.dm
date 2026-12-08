@@ -37,11 +37,13 @@
 	mouse_drop_zone = TRUE
 	var/fixedsprite
 
-/obj/structure/table/New()
+/obj/structure/table/New(turf/site, unused_material, frame_storey = null)
 	..()
+	if (frame_storey)
+		storey_fitting_put(frame_storey)
 	if(!fixedsprite)
 		for (var/obj/structure/table/T in loc)
-			if (T != src)
+			if (T != src && T.storey_fitting == storey_fitting)
 				qdel(T)
 		update_icon()
 		update_neighbor_table_icons()
@@ -534,12 +536,12 @@
 /// Drops the table's frame or its component stacks, depending on return_frame.
 /obj/structure/table/proc/recover_table_parts(return_frame = FALSE)
 	if (return_frame)
-		new frame(loc)
+		drop_table_component(frame)
 	else
 		for (var/i = TRUE, i <= framestackamount, i++)
-			new framestack(get_turf(src))
+			drop_table_component(framestack)
 	for (var/i = TRUE, i <= buildstackamount, i++)
-		new buildstack(get_turf(src))
+		drop_table_component(buildstack)
 
 /*
  * Glass tables
