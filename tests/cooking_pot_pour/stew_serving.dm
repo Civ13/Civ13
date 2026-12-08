@@ -40,6 +40,21 @@ var/stew_serving_runtime_error = FALSE
 	pot.reagents.add_reagent("sodiumchloride", 6)
 	var/obj/item/weapon/reagent_containers/food/snacks/boiledrice/rice = new(pot)
 	rice.boiled = TRUE
+	var/obj/structure/oven/fireplace/hearth
+	var/obj/structure/pot/field_kitchen/field = pot
+	if (!istype(field))
+		hearth = new(get_turf(pot))
+		hearth.on = FALSE
+	stew_serving_check(!pot.meal_heat(), "[vessel_name]: no heat before lighting the fire")
+	pot.process()
+	stew_serving_check(pot.state == STATE_BOILING && !pot.bowls && rice.loc == pot && pot.stew_ticks == 25, "[vessel_name]: cold pot leaves ingredients and cooking progress intact")
+	if (hearth)
+		hearth.on = TRUE
+	else if (istype(field))
+		field.fuel = 1
+		field.last_burn = world.time
+		field.burning = TRUE
+	stew_serving_check(pot.meal_heat(), "[vessel_name]: a lit hearth or the built-in firebox provides heat")
 	pot.process()
 	stew_serving_check(pot.state == STATE_STEWING && pot.name == "pot of stew" && pot.bowls == 3, "[vessel_name]: normal cooking produces a named batch of three servings")
 
@@ -56,6 +71,8 @@ var/stew_serving_runtime_error = FALSE
 
 	stew_serving_check(pot.state == STATE_EMPTY && !pot.fullness && !pot.reagents.total_volume && pot.icon_state == "[STATE_EMPTY][pot.base_state]", "[vessel_name]: final serving empties the liquid and updates the icon")
 	stew_serving_check(pot.name == vessel_name, "[vessel_name]: final serving restores the empty vessel's name")
+	if (hearth)
+		qdel(hearth)
 
 // Record the actual announcements without a connected Dream Seeker.
 /obj/structure/pot/boiling_pickup_probe
