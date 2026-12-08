@@ -279,6 +279,10 @@ var/global/building_assume_founded = FALSE
 		return storey_piece_base(U, on_storey, memo, depth + 1)
 	if (!building_open_turf(U))
 		return list(0, building_ground_strength(A))
+	// An airship's deck (naval/air_hull.dm) carries what stands on it as
+	// unfounded ground does, so her decks above can be held up from it.
+	if (locate(/obj/covers/airship_deck) in U)
+		return list(0, BUILDING_UNFOUNDED_STOREYS)
 	for (var/obj/covers/C in U)
 		if (C.gc_destroyed || C.gcDestroyed)
 			continue
@@ -352,6 +356,9 @@ var/global/building_assume_founded = FALSE
 	var/turf/U = get_turf(A)
 	var/storeys = 0
 	while (U && building_open_turf(U))
+		// An airship's deck carries her supports as the ground does (building_support_base).
+		if (locate(/obj/covers/airship_deck) in U)
+			return TRUE
 		if (++storeys > BUILDING_EXTRA_LEVELS)
 			return FALSE
 		var/turf/below

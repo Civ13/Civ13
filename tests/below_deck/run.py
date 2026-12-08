@@ -1,6 +1,6 @@
 """Compile and run the below-deck cabin probe against the committed sources.
 
-Usage: python3 tests/below_deck/run.py --byond-bin <dir with DreamMaker/DreamDaemon>
+Usage: python3 tests/below_deck/run.py --byond-bin <dir with DreamMaker/DreamDaemon> [--probe airship_probe.dm]
 """
 import argparse
 import json
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WANTED = ['civ13.dme', 'code', 'icons', 'sound', 'UI', 'interface', 'config', 'tests/below_deck', 'tests/vehicle_decks/render.dm', 'tests/visible_connections']
 
 
-def isolate(stage):
+def isolate(stage, probe='probe.dm'):
     world = stage / 'code/world.dm'
     text = world.read_text(encoding='utf-8')
     start = text.index('/world/New()')
@@ -37,7 +37,7 @@ def isolate(stage):
              if not re.match(r'#include "maps[\\/].*\.dmm"', line)]
     lines.append('#include "tests\\visible_connections\\render.dm"')
     lines.append('#include "tests\\vehicle_decks\\render.dm"')
-    lines.append('#include "tests\\below_deck\\probe.dm"')
+    lines.append('#include "tests\\below_deck\\' + probe + '"')
     dme.write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
@@ -45,6 +45,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--byond-bin', required=True, type=Path)
     parser.add_argument('--keep', action='store_true')
+    parser.add_argument('--probe', default='probe.dm', help='probe file in tests/below_deck (airship_probe.dm for airship storeys)')
     args = parser.parse_args()
     work = Path(tempfile.mkdtemp(prefix='civ13-below-deck-'))
     try:
@@ -54,7 +55,7 @@ def main():
             tar.extractall(work, filter='data')
         if archive.wait() != 0:
             raise RuntimeError('git archive failed')
-        isolate(work)
+        isolate(work, args.probe)
         compiled = subprocess.run([str(args.byond_bin / 'DreamMaker'), '-max_errors', '0', 'civ13.dme'],
                                   cwd=work, capture_output=True, text=True)
         if compiled.returncode != 0 or not re.search(r'\b0 errors, 0 warnings', compiled.stdout + compiled.stderr):

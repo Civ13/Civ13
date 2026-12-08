@@ -44,6 +44,8 @@
 // Over trees under more than one in this many of her tiles she snags in the
 // canopy; under fewer, her weight flattens them.
 #define AIR_HULL_TREE_SHARE 4
+// Gas cells soaked by rain, sleet or snow: each two weigh one person more.
+#define AIR_HULL_WET_CELLS 2
 
 var/global/list/air_hull_crafts = list()
 
@@ -514,6 +516,23 @@ var/global/list/air_hull_crafts = list()
 		for (var/obj/O in T)
 			if (O.loc == T)
 				. += O.air_load()
+	. += wet_load()
+
+// The weight of rain, sleet or snow soaked into her gas cells' covers while
+// it falls on her, out on the open air.
+/// Returns what the precipitation soaking her gas cells adds to her load.
+/datum/craft_body/built/air/proc/wet_load()
+	var/list/C = cells()
+	if (!C.len)
+		return 0
+	var/cells = 0
+	for (var/turf/T in C)
+		for (var/obj/structure/airship_gas_cell/G in T)
+			if (G.loc == T)
+				cells++
+	if (!cells || !weather_precip_at(C[1]))
+		return 0
+	return round((cells + AIR_HULL_WET_CELLS - 1) / AIR_HULL_WET_CELLS)
 
 // What a thing aboard weighs against her lift, a person being 1: engines by
 // their size, tanks with their fuel, crates with what is in them, bombs in
@@ -531,6 +550,15 @@ var/global/list/air_hull_crafts = list()
 
 /obj/structure/closet/air_load()
 	return vehicle_weight_air_load(vehicle_carried_weight())
+
+// Her storeys (multiz/loft_storeys.dm): planking under her deck or over the
+// roofs above it weighs as a tile of plank deck, a steel hold floor as a tile
+// of steel deck. Walls of a storey weigh nothing more, like her own.
+/obj/structure/loft/air_load()
+	return blocks ? 0 : 1
+
+/obj/structure/loft/below_deck/hold/air_load()
+	return blocks ? 0 : 2
 
 /obj/structure/airship_bomb_hatch/air_load()
 	. = vehicle_weight_air_load(vehicle_carried_weight())
@@ -1413,3 +1441,4 @@ var/global/list/air_hull_crafts = list()
 #undef AIR_HULL_MAX_DROP
 #undef AIR_HULL_LEVEL_TIME
 #undef AIR_HULL_TREE_SHARE
+#undef AIR_HULL_WET_CELLS

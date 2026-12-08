@@ -79,6 +79,10 @@
 	var/turf/T = get_turf(src)
 	if (blocks || hull_bilge_storey(T) != storey)
 		return
+	// An airship has no bilge (air_hull.dm).
+	var/datum/craft/C = craft_holding(T)
+	if (!C || !C.ledger)
+		return
 	var/share = below_deck_flood_share(T, storey)
 	if (share >= 1)
 		to_chat(user, SPAN_DANGER("Her bilge is full of water here."))
