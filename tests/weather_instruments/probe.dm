@@ -145,6 +145,19 @@ var/wi_runtime_error = FALSE
 	qdel(under)
 	wi_check(!(under in weather_instruments()), "a gauge leaves the list when destroyed")
 
+	var/obj/structure/lean_to/shelter = new(field)
+	var/obj/structure/weather_instrument/anemometer/sheltered_cups = new(field)
+	wi_check(under_canopy(field), "the lean-to shelters the instrument tile")
+	out.weather_tick()
+	sheltered_cups.weather_tick()
+	wi_check(!out.rain_mm, "rain cannot fill a gauge under a lean-to")
+	wi_check(sheltered_cups.icon_state == "anemometer_still", "cups under a lean-to are sheltered from wind")
+	qdel(shelter)
+	out.weather_tick()
+	sheltered_cups.weather_tick()
+	wi_check(out.rain_mm > 0 && sheltered_cups.icon_state == "anemometer", "both instruments work again after removing the lean-to")
+	qdel(sheltered_cups)
+
 	// The anemometer.
 	var/obj/structure/weather_instrument/anemometer/cups = new(locate(22, 32, 1))
 	var/ane = anemometer_reading(cups)
