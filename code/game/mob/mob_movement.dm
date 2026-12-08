@@ -521,6 +521,14 @@
 		if (N.hanging == mob)
 			return
 
+	// Hanging from an edge: climb up toward it or let go (gap_jump.dm).
+	if (ishuman(mob))
+		var/mob/living/human/hanger = mob
+		if (hanger.edge_hang_from)
+			move_delay = world.time + 5
+			hanger.edge_hang_move(direct)
+			return
+
 	// Up on a loft storey: walk across it or down its stairs (loft_storeys.dm).
 	if (mob.loft_floor && ishuman(mob))
 		var/mob/living/human/loft_walker = mob

@@ -1994,6 +1994,7 @@
 #include "code\modules\multiz\hole_ladder.dm"
 #include "code\modules\multiz\lifts.dm"
 #include "code\modules\multiz\edge_climbing.dm"
+#include "code\modules\multiz\gap_jump.dm"
 #include "code\modules\multiz\ramps.dm"
 #include "code\modules\multiz\floor_buttons.dm"
 #include "code\modules\nano\_JSON.dm"
