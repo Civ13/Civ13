@@ -119,18 +119,18 @@
 	return null
 
 // A deck that stood on another level (a ship from before her decks were
-// storeys): what stood on tile from is put on her tile to, on storey. Floors
-// there go (the storey has its own), and so do ladders between the levels,
-// with their other ends on to; anyone there steps onto her deck. Returns
+// storeys): what stood on level_tile is put on her hull_tile, on storey.
+// Floors there go (the storey has its own), and so do ladders between the
+// levels, with their other ends on hull_tile; anyone there steps onto her deck. Returns
 // TRUE when a ladder was taken out, so the caller fits a way between storeys.
-/// Moves what stands on level tile from onto hull tile to as storey storey.
-/proc/hull_storey_take_level_tile(turf/from, turf/to, storey)
+/// Moves what stands on level_tile onto hull_tile as storey storey.
+/proc/hull_storey_take_level_tile(turf/level_tile, turf/hull_tile, storey)
 	. = FALSE
-	for (var/atom/movable/A in from.contents.Copy())
-		if (QDELETED(A) || A.loc != from || istype(A, /atom/movable/lighting_overlay))
+	for (var/atom/movable/A in level_tile.contents.Copy())
+		if (QDELETED(A) || A.loc != level_tile || istype(A, /atom/movable/lighting_overlay))
 			continue
 		if (istype(A, /obj/structure/multiz))
-			for (var/obj/structure/multiz/partner in to)
+			for (var/obj/structure/multiz/partner in hull_tile)
 				qdel(partner)
 			qdel(A)
 			. = TRUE
@@ -138,7 +138,7 @@
 		if (istype(A, /obj/covers) || istype(A, /obj/effect) || istype(A, /obj/roof))
 			qdel(A)
 			continue
-		A.forceMove(to)
+		A.forceMove(hull_tile)
 		if (istype(A, /obj/structure))
 			var/obj/structure/S = A
 			S.storey_fitting_put(storey)
