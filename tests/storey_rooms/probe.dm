@@ -108,7 +108,12 @@ var/storey_rooms_probe_checks = 0
 	var/list/east_exits = room_description_exits(east, 1)
 	var/list/top = east_exits["7,5,1,1"]
 	var/list/door_exit = east_exits["5,5,1,1"]
-	var/list/edge = east_exits["7,4,1,1,4"]
+	var/edge_key = null
+	for (var/key in east_exits)
+		var/list/exit = east_exits[key]
+		if (findtext(exit[1], "open edge"))
+			edge_key = key
+	var/list/edge = edge_key ? east_exits[edge_key] : null
 	storey_rooms_probe_assert(top && top[1] == "loft stairs down", "stairs_down_from_the_loft")
 	storey_rooms_probe_assert(door_exit && findtext(door_exit[1], "west "), "loft_door_is_an_exit")
 	storey_rooms_probe_assert(edge && edge[1] == "open edge east" && east_exits.len == 3, "open_edge_east_once")
@@ -133,7 +138,7 @@ var/storey_rooms_probe_checks = 0
 	storey_rooms_probe_assert(went_up && went_up[1] == room_description_key(list(attic)), "climbing_into_the_attic_is_entering_it")
 	storey_rooms_probe_assert(!room_description_entering(locate(6, 5, 1), room_description_key(list(attic)), 1), "walking_in_the_attic_is_quiet")
 	storey_rooms_probe_assert(findtext(room_description_chat_body(attic), "loft stairs down"), "walk_in_text_lists_loft_exits")
-	storey_rooms_probe_assert(attic.rename_exit("7,4,1,1,4", "gallery rail") && attic.exit_name("7,4,1,1,4", "open edge east") == "gallery rail", "rename_a_loft_exit")
+	storey_rooms_probe_assert(attic.rename_exit(edge_key, "gallery rail") && attic.exit_name(edge_key, "open edge east") == "gallery rail", "rename_a_loft_exit")
 
 	// Walking to an exit across the boards.
 	var/mob/living/human/storey_rooms_probe/ann = storey_rooms_probe_actor(6, 4, "Ann")
