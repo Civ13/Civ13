@@ -842,6 +842,8 @@ class AcquisitionProjection(Projection):
             isnull=lambda value: value is None,
             # One floor and one wall per tile: a machine takes neither slot.
             storey_build_refusal=lambda *_args: None,
+            storey_floor_finish_target=lambda *_args: None,
+            storey_floor_finish_refusal=lambda *_args: None,
             tile_build_refusal=lambda *_args: None,
             railing_build_refusal=lambda *_args: None,
             # Stairs alone may be built down through an opening (edge_climbing.dm).

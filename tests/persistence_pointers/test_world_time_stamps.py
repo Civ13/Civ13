@@ -34,6 +34,7 @@ REVIEWED = {
     'island_unwelcome_since': 'declared var/tmp on humans (island_access.dm), so never saved',
     'next_usage': 'temporary produce basket cooldown, checked against its declaration below',
     'next_cutting': 'declared var/tmp on bushes (garden_design.dm), so never saved',
+    'berry_regrow_remaining': 'saved duration, not a world.time stamp; the restart schedules a new deadline',
     'next_blow': 'declared var/tmp on whales (whaling.dm), which are never saved',
     'fired_at': 'declared var/tmp on harpoons (whaling.dm), so never saved',
     'next_warning': 'declared var/tmp on safety lamps and canary cages (mine_damp.dm), so never saved',

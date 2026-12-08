@@ -1653,8 +1653,12 @@
 		to_chat(user, SPAN_WARNING(storey_refusal))
 		secondary_refund(H)
 		return
+	// A floor laid up on a land storey is a finish on its boards, not the tile's floor (multiz/storey_floor_finish.dm).
+	var/obj/structure/loft/storey_finish = storey_floor_finish_target(user, recipe.result_type)
 	// One floor and one wall per tile (tile_occupancy.dm).
-	var/tile_refusal = tile_build_refusal(get_turf(build_loc), recipe.result_type, user)
+	var/tile_refusal = null
+	if (!storey_finish)
+		tile_refusal = tile_build_refusal(get_turf(build_loc), recipe.result_type, user)
 	// One railing along each side of a tile (railing_built.dm).
 	if (!tile_refusal)
 		tile_refusal = railing_build_refusal(get_turf(build_loc), recipe.result_type, user)
@@ -1883,7 +1887,7 @@
 		if (initial(cover_type.wall))
 			wall_build_material = type
 		else
-			building_floor_recipe = initial(cover_type.layer) < 2.1
+			building_floor_recipe = !storey_finish && initial(cover_type.layer) < 2.1
 	// Anything else is built where the builder stands now.
 	if (!stairs_down && !ship_craft)
 		build_loc = user.loc
@@ -1911,7 +1915,11 @@
 				secondary_refund(H)
 				return
 	// The tile may have gained a floor or wall during the wait.
-	tile_refusal = tile_build_refusal(get_turf(build_loc), recipe.result_type, user)
+	// (Up on a storey: the boards may have gained a finish, multiz/storey_floor_finish.dm.)
+	if (storey_finish)
+		tile_refusal = storey_floor_finish_refusal(user, recipe.result_type)
+	else
+		tile_refusal = tile_build_refusal(get_turf(build_loc), recipe.result_type, user)
 	if (!tile_refusal)
 		tile_refusal = railing_build_refusal(get_turf(build_loc), recipe.result_type, user)
 	if (tile_refusal)
@@ -1985,6 +1993,9 @@
 		craft_needs_pay(H, recipe, quantity, src, wall_materials, paid_parts)
 		// Trial and error: an early attempt at an unknown subject can fail (subject_prototypes.dm).
 		if (trial_craft_ruined(user, "[recipe.result_type]"))
+			return
+		if (storey_finish)
+			storey_finish.storey_floor_finish_lay(recipe.result_type, type, quantity * recipe.req_amount, user)
 			return
 		var/atom/O
 		if (recipe && recipe.use_material && recipe.result_type)
