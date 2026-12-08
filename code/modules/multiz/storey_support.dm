@@ -23,12 +23,11 @@
 // Only pieces built in a house are structural. A ship's decks and holds are
 // carried by her hull, and a loft an admin lays is held as laid.
 //
-// Heights: a storey is STOREY_HEIGHT_LEVELS terrain height levels, the height
+// Heights: a storey is STOREY_HEIGHT_LEVELS (code/__defines/turfs.dm) terrain height levels, the height
 // of a wall in the sight code (los_terrain.dm). atom_height() puts the ground,
 // the hills and the storeys on one scale for the systems that read it.
 // ============================================================
 
-#define STOREY_HEIGHT_LEVELS 3
 // How far below a loft's height the ground beside it may stop and still hold it, in height levels.
 #define STOREY_HILLSIDE_SLACK 0.5
 // Seconds a loft floor sags before it falls, when its support wore out.

@@ -441,6 +441,8 @@ var/global/hull_ledger_timer_off = FALSE
 	step_waterlogged_engines()
 	// Her powered pumps answer the water (hull_pumps.dm).
 	pump_bilge(seconds)
+	// Water on her storeys above her deck runs down and rises (sub_storey_water.dm).
+	step_storey_water(seconds)
 	if (depth_disabled)
 		// A dived submarine holds her trim (hull_diving.dm).
 		if (dived)
@@ -520,6 +522,8 @@ var/global/hull_ledger_timer_off = FALSE
 		var/list/air = pressure_to_list()
 		if (length(air))
 			.["pressure_air"] = air
+	if (length(storey_water))
+		.["storey_water"] = storey_water.Copy()
 
 /// Restores the hull's state from a saved list, clamping the values to sane ranges.
 /datum/hull_ledger/proc/from_list(list/state)
@@ -552,6 +556,7 @@ var/global/hull_ledger_timer_off = FALSE
 		bay_order_heading = state["bay_order_heading"]
 	bays_from_list(state["bays"])
 	pressure_from_list(depth_disabled ? state["pressure_air"] : null)
+	storey_water_from_list(state["storey_water"])
 
 // ---- The craft's side ----
 

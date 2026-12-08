@@ -151,9 +151,15 @@
 	var/list/room = key ? pressure_rooms[key] : null
 	if (!islist(room))
 		return null
-	// A storey above her deck stays dry while its room is sealed.
+	// A storey above her deck stays dry while its room is sealed, unless
+	// water let down to it fills it (sub_storey_water.dm).
 	if (storey > 0)
-		return room
+		if (storey_water_at(T, storey) < STOREY_WATER_FULL)
+			return room
+		for (var/k in room)
+			if (storey_water && isnum(storey_water[k]) && storey_water[k] >= STOREY_WATER_FULL)
+				pressure_air -= k
+		return null
 	var/bay = bay_at(T)
 	if (!bay || bay_capacity(bay) <= 0 || water_at(T) >= bay_capacity(bay) * 0.98)
 		for (var/k in room)

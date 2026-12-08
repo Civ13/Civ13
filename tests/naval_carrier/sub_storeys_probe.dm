@@ -243,6 +243,69 @@ var/sub_storeys_runtime_error = FALSE
 	why = L.surface()
 	sub_storeys_check(isnull(why) && !L.dived && B.z == 3 && loft_at(mid, 1) && loft_at(locate(6, 4, 3), -1), "she surfaces with her storeys ([why])")
 
+	// ---- Phase 3: water between storeys ----
+	// A sealed second storey over the middle of her upper deck room: one
+	// plated floor walled round in steel, a ladder up from the upper deck.
+	for (var/x = 4 to 6)
+		for (var/y = 4 to 6)
+			var/obj/structure/loft/upper_deck/P2 = new(locate(x, y, 3))
+			P2.storey = 2
+			P2.pressure_tight = TRUE
+			if (x != 5 || y != 5)
+				P2.blocks = TRUE
+			else
+				P2.overhead_sealed = TRUE
+	var/obj/structure/loft_stairs/deck_ladder/upper/up2 = new(locate(5, 6, 3))
+	up2.set_dir(SOUTH)
+	L.pressure_mapped_at = -1
+	L.pressure_scan()
+	key1 = L.pressure_key(mid, 1)
+	var/key2 = L.pressure_key(mid, 2)
+	sub_storeys_check(L.pressure_rooms[key2] && (key1 in L.pressure_rooms[key2]), "a ladder up joins her second storey to the upper deck room")
+	L.storey_water = list("[key2]" = 1)
+	L.step_storey_water(2)
+	var/w1 = L.storey_water_at(mid, 1)
+	sub_storeys_check(!L.storey_water_at(mid, 2) && abs(w1 - 1 / 9) < 0.01, "water on her second storey runs down the ladder and spreads over the room below ([json_encode(L.storey_water)])")
+	L.step_storey_water(10)
+	sub_storeys_check(abs(L.storey_water_at(mid, 1) - w1) < 0.001, "a sealed room on the surface keeps its water while the scuttle under it is dogged shut")
+	var/bilge_before = L.water
+	scuttle.sub_storey_set_lid(FALSE)
+	L.pressure_mapped_at = -1
+	L.step_storey_water(10)
+	sub_storeys_check(!L.storey_water_at(mid, 1) && L.water > bilge_before, "opened, the scuttle lets it down into her bilge ([L.water] from [bilge_before])")
+	L.remove_water(L.water)
+	scuttle.sub_storey_set_lid(TRUE)
+	// Open the upper deck room to the sea on one side, and dive.
+	var/turf/gap = locate(3, 5, 3)
+	for (var/obj/structure/hull_bulkhead/W in gap)
+		if (W.storey_fitting == 1)
+			qdel(W)
+	L.pressure_mapped_at = -1
+	why = L.dive()
+	sub_storeys_check(isnull(why) && L.dived, "with a free-flooding upper deck she still dives ([why])")
+	L.step_storey_water(5)
+	sub_storeys_check(L.storey_water_at(down_mid, 1) >= 0.5 && L.storey_water_at(down_mid, 2) >= 0.5, "dived, the free-flooding rooms above her deck fill ([json_encode(L.storey_water)])")
+	L.step_storey_water(10)
+	sub_storeys_check(L.storey_water_at(down_mid, 1) >= STOREY_WATER_FULL && storey_water_share(down_mid, 2) >= STOREY_WATER_FULL && findtext(storey_water_text(1), "ceiling"), "and fill to the deckhead")
+	sub_storeys_check(sunken_hull_pressure_breath(down_mid, FALSE, 0), "her main deck under the dogged scuttle stays dry and breathing")
+	var/obj/structure/hull_bulkhead/patch = new(locate(3, 5, 2))
+	patch.storey_fitting_put(1)
+	L.pressure_mapped_at = -1
+	sub_storeys_check(L.pressure_room_intact(down_mid, 1) && isnull(L.pressure_room_air(down_mid, 1)), "walled in again, a room full of water is sealed but holds no air")
+	qdel(patch)
+	L.pressure_mapped_at = -1
+	why = L.surface()
+	sub_storeys_check(isnull(why) && !L.dived, "she surfaces ([why])")
+	L.step_storey_water(30)
+	sub_storeys_check(!L.storey_water_at(mid, 1) && !L.storey_water_at(mid, 2), "on the surface the open rooms shed their water over the side ([json_encode(L.storey_water)])")
+	// ---- Saving storey water ----
+	L.storey_water_from_list(list("1,0,0" = 0.5, "0,0,0" = 0.3, "1,99,99" = 0.2, "2,0,0" = 2, "x,0,0" = 1))
+	sub_storeys_check(L.storey_water && L.storey_water["1,0,0"] == 0.5 && L.storey_water["2,0,0"] == 1 && L.storey_water.len == 2, "storey water loads back for storeys above her deck only, on her own tiles ([json_encode(L.storey_water)])")
+	sub_storeys_check(L.to_list()["storey_water"], "and saves with her ledger")
+	L.storey_water = null
+	// ---- Storeys on land ----
+	sub_storeys_check(!storey_water_share(locate(20, 8, 3), 1) && !storey_water_share(locate(20, 8, 3), -1) && !storey_water_share(mid, 0), "a storey with no flood under it is dry")
+
 	// ---- A hull roofed before she was commissioned ----
 	for (var/x = 12 to 14)
 		for (var/y = 3 to 5)
