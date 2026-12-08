@@ -114,6 +114,13 @@ var/diving_runtime_error = FALSE
 	var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D = locate() in door_tile
 	diving_probe_check(hatch && D && A.submerged() && A.breaches() == 0 && !A.flooded(), "a dry seabed airlock stands with its outer hatch against her shut door")
 	diving_probe_check(hull_dock_module(door_tile, collar) == A && L.pressure_docked_edge(door_tile, collar), "her door and the hatch make a docking collar")
+	// Door and hatch must stand on the same storey (sub_storeys.dm).
+	D.storey_fitting = 1
+	diving_probe_check(!hull_dock_module(door_tile, collar) && !L.pressure_docked_edge(door_tile, collar) && !L.pressure_docked_edge(door_tile, collar, 1), "a door on her upper deck makes no collar with a hatch at the seabed")
+	hatch.storey_fitting = 1
+	diving_probe_check(hull_dock_module(door_tile, collar, 1) == A && L.pressure_docked_edge(door_tile, collar, 1), "with the hatch on that storey too, they make a collar on her upper deck")
+	D.storey_fitting = 0
+	hatch.storey_fitting = 0
 	hatch.density = FALSE
 	diving_probe_check(A.breaches() == 0, "the hatch opens onto her shut door without a breach")
 	D.state = TRUE

@@ -19,16 +19,26 @@
 // The dry seabed module whose hatch on N meets the watertight door on T, or
 // null. Either may be open or shut.
 /// Returns the habitat core docked to the hull through the hatch between T and N, or null.
-/proc/hull_dock_module(turf/T, turf/N)
+/proc/hull_dock_module(turf/T, turf/N, storey = 0)
 	if (!T || !N || T.z != N.z || get_dist(T, N) != 1 || !istype(N, /turf/floor/habitat))
 		return null
 	if ((T.x != N.x) && (T.y != N.y))
 		return null
-	var/obj/structure/simple_door/habitat_hatch/H = locate() in N
-	if (!H || QDELETED(H))
+	// The door and the hatch meet on one storey (sub_storeys.dm): her door
+	// built on that deck of hers, the hatch on that storey of the module.
+	var/obj/structure/simple_door/habitat_hatch/H = null
+	for (var/obj/structure/simple_door/habitat_hatch/each in N)
+		if (!QDELETED(each) && each.storey_fitting == storey)
+			H = each
+			break
+	if (!H)
 		return null
-	var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D = locate() in T
-	if (!D || QDELETED(D) || D.loc != T)
+	var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D = null
+	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/each in T)
+		if (!QDELETED(each) && each.loc == T && each.storey_fitting == storey)
+			D = each
+			break
+	if (!D)
 		return null
 	var/turf/floor/habitat/F = N
 	var/obj/structure/habitat_core/C = F.habitat_core()
@@ -38,9 +48,9 @@
 
 // TRUE when the edge of her deck tile T onto N, outside her hull, is a
 // docking collar (hull_pressure.dm).
-/// Returns TRUE when the edge between T and N is a docked habitat hatch on a dived hull.
-/datum/hull_ledger/proc/pressure_docked_edge(turf/T, turf/N)
-	return dived && hull_dock_module(T, N) ? TRUE : FALSE
+/// Returns TRUE when the edge between T and N on storey (0: her deck) is a docked habitat hatch on a dived hull.
+/datum/hull_ledger/proc/pressure_docked_edge(turf/T, turf/N, storey = 0)
+	return dived && hull_dock_module(T, N, storey) ? TRUE : FALSE
 
 // TRUE when the hatch on ring tile T of module C opens onto a docked
 // submarine (habitat_modules.dm): her shut door, or her sealed compartment.

@@ -13,6 +13,9 @@
 // - When the storey below is full and open to the sea (her deck awash under
 //   water, or a flooded room above it), the sea rises up the hatch into the
 //   room above it, and on up while each fills.
+// - A sealed room with water in it while she is dived (a lock-out trunk with
+//   its outer door shut again) is blown dry by her air bank, which then fills
+//   it with air again (hull_diving.dm).
 //
 // A sealed room filled to its deckhead has no air to breathe left in it.
 // Her storeys are any number: the step works storey by storey, lowest first
@@ -25,6 +28,10 @@
 #define SUB_STOREY_WATER_DRAIN 0.05
 // Tiles' worth of water (one storey high) through one open hatch per second.
 #define SUB_STOREY_WATER_POUR 0.5
+// Share of a sealed room's water her air bank blows out to sea per second while she is dived.
+#define SUB_STOREY_WATER_BLOW 0.1
+// Air bank spent to blow one tile's worth of water out.
+#define SUB_STOREY_WATER_BLOW_AIR 10
 
 /datum/hull_ledger
 	// Water on her storeys above her main deck: room key "storey,x,y" -> share 0 to 1. Saved in to_list().
@@ -99,6 +106,15 @@
 				fed[i] = TRUE
 			else
 				share[i] = max(0, share[i] - SUB_STOREY_WATER_DRAIN * seconds)
+		else if (sea && share[i] > 0 && air_bank > 0)
+			// A sealed room dived (a lock-out trunk shut again) is blown dry by her air bank.
+			var/blow = min(share[i], SUB_STOREY_WATER_BLOW * seconds)
+			var/cost = -round(-blow * keys.len * SUB_STOREY_WATER_BLOW_AIR)
+			if (cost > air_bank)
+				blow *= air_bank / cost
+				cost = air_bank
+			share[i] = max(0, share[i] - blow)
+			air_bank -= cost
 		var/rising = FALSE
 		for (var/key in keys)
 			var/list/near = storey_links ? storey_links[key] : null
@@ -181,3 +197,5 @@
 #undef SUB_STOREY_WATER_FILL
 #undef SUB_STOREY_WATER_DRAIN
 #undef SUB_STOREY_WATER_POUR
+#undef SUB_STOREY_WATER_BLOW
+#undef SUB_STOREY_WATER_BLOW_AIR
