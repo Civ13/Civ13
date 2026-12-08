@@ -116,14 +116,18 @@
 	var/list/queue = list()
 	if (istype(A, /obj/structure/workshop_machine))
 		mechanical_drive_join(A, movers, parts, queue)
+	// Drive passes only between things on one storey, but for a pair of gear boxes (transmission.dm).
+	var/asker_storey = storey_of(A)
 	for (var/obj/structure/workshop_machine/W in range(MECHANICAL_DRIVE_REACH, T))
-		if (W != A)
+		if (W != A && storey_of(W) == asker_storey)
 			mechanical_drive_join(W, movers, parts, queue)
 	var/i = 1
 	while (i <= queue.len && queue.len < MECHANICAL_DRIVE_SEARCH_LIMIT)
 		var/obj/structure/workshop_machine/N = queue[i++]
+		var/n_storey = storey_of(N)
 		for (var/obj/structure/workshop_machine/W in range(1, N))
-			mechanical_drive_join(W, movers, parts, queue)
+			if (storey_of(W) == n_storey)
+				mechanical_drive_join(W, movers, parts, queue)
 		if (istype(N, /obj/structure/workshop_machine/transmission))
 			var/obj/structure/workshop_machine/transmission/P = N
 			for (var/obj/structure/workshop_machine/W in P.linked_parts())
@@ -168,7 +172,7 @@
 	var/list/counted = list()
 	for (var/obj/structure/workshop_machine/N in mechanical_drive_order(movers, parts))
 		for (var/obj/structure/S in range(MECHANICAL_DRIVE_REACH, N))
-			if (S.drive_draw > 0 && S.anchored && !(S in counted))
+			if (S.drive_draw > 0 && S.anchored && !(S in counted) && storey_of(S) == storey_of(N))
 				counted += S
 				if (best >= 1)
 					continue

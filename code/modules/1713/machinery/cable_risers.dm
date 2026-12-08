@@ -10,6 +10,11 @@
 // riser_links list (cables.dm). Like a plain connector, a riser also joins
 // every cable on its own tile.
 //
+// Storeys on one level (storey_fittings.dm) work the same way: cables and
+// connectors join only their own storey, and a riser secured on a storey
+// pairs with a secured riser on the same tile one storey up or down, joining
+// every cable of its storey on the tile to every cable of the other's.
+//
 // Nothing cross-level is saved: riser_links and the pairing are runtime
 // state, rebuilt from positions when a riser is secured or loaded.
 //
@@ -39,6 +44,13 @@
 				continue
 			if (wiring_frame ? (R.wiring_frame && R.wiring_frame.axis == wiring_frame.axis) : !R.wiring_frame)
 				partners |= R
+	// The storey over or under it on its own tile.
+	var/own_storey = storey_of(src)
+	for (var/obj/item/connector/riser/R in loc)
+		if (R == src || !R.anchored || QDELETED(R) || istype(R, /obj/item/connector/riser/coupler) || abs(storey_of(R) - own_storey) != 1)
+			continue
+		if (R.wiring_frame == wiring_frame)
+			partners |= R
 	return partners
 
 /obj/item/connector/riser/connect_cables()
@@ -49,7 +61,7 @@
 	for (var/obj/item/connector/riser/R in riser_partners())
 		for (var/obj/structure/cable/A in turflist)
 			for (var/obj/structure/cable/B in R.turflist)
-				if (QDELETED(A) || QDELETED(B) || A.loc != loc || B.loc != R.loc || !A.same_wiring_domain(B))
+				if (QDELETED(A) || QDELETED(B) || A.loc != loc || B.loc != R.loc || !A.same_wiring_domain(B, TRUE))
 					continue
 				if (!A.riser_links)
 					A.riser_links = list()
@@ -95,9 +107,9 @@
 		return
 	var/list/partners = riser_partners()
 	if (partners.len)
-		to_chat(user, "<span class='notice'>It is joined to [partners.len == 1 ? "a riser" : "[partners.len] risers"] on the next level.</span>")
+		to_chat(user, "<span class='notice'>It is joined to [partners.len == 1 ? "a riser" : "[partners.len] risers"] on the next level or storey.</span>")
 	else
-		to_chat(user, "<span class='warning'>No secured riser at this spot on the level above or below.</span>")
+		to_chat(user, "<span class='warning'>No secured riser at this spot on the level or storey above or below.</span>")
 
 // ---------------------------------------------------------------- bus tie
 

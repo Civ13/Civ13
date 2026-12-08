@@ -4,8 +4,10 @@
 // Nothing here ticks and there is no network object. mechanical_drive_load()
 // walks from the machine that asks, through the fastened parts that touch one
 // another (within one tile, diagonals included), to the movers at the far end.
-// A gear box carries drive to a gear box directly above or below it, and a rope
-// drive to the rope drive its rope is tied to.
+// A gear box carries drive to a gear box directly above or below it (on the
+// next level, or the next storey of its own tile), and a rope drive to the
+// rope drive its rope is tied to. Drive passes only between things on the
+// same storey (storey_fittings.dm) except through a pair of gear boxes.
 
 #define TRANSMISSION_ROPE_RANGE 7
 #define TRANSMISSION_WOOD_RUN 8
@@ -177,6 +179,8 @@
 /obj/structure/workshop_machine/mover/belt_pulley/proc/belt_engine()
 	var/best = 0
 	for (var/obj/structure/engine/E in range(1, src))
+		if (storey_of(E) != storey_of(src))
+			continue
 		var/power = E.belt_power_available()
 		if (power > best)
 			best = power
@@ -266,6 +270,11 @@
 			continue
 		var/turf/T = locate(here.x, here.y, z)
 		for (var/obj/structure/workshop_machine/transmission/gear_box/G in T)
+			. += G
+	// The storey over or under it on its own tile.
+	var/own_storey = storey_of(src)
+	for (var/obj/structure/workshop_machine/transmission/gear_box/G in here)
+		if (G != src && abs(storey_of(G) - own_storey) == 1)
 			. += G
 
 //////////////////////////////////////////////////////////////////////////////

@@ -247,8 +247,15 @@ var/naval_runtime_error = FALSE
 	engine.connections |= base
 	head.connections |= lamp
 	lamp.powersource = head
-	base.connections |= head
-	head.connections |= base
+	// Only a pair of cable risers joins her deck's cable to her upper deck's.
+	var/obj/item/connector/riser/deck_riser = new(source)
+	deck_riser.anchored = TRUE
+	var/obj/item/connector/riser/upper_riser = new(source)
+	upper_riser.loft_item_put_up(1)
+	upper_riser.anchored = TRUE
+	deck_riser.connect_cables()
+	upper_riser.connect_cables()
+	naval_check(!(head in base.connections) && (head in base.riser_links), "a riser pair joins the deck cable to the upper deck cable")
 	var/mob/living/human/H = new /mob/living/human/naval_probe(source)
 	engine.turn_on(H)
 	lamp.do_light()
@@ -294,7 +301,7 @@ var/naval_runtime_error = FALSE
 		else
 			new_base = K
 	naval_check(new_engine && new_engine.fueltank?.reagents?.total_volume == 61 && !new_engine.on && new_lamp && storey_of(new_lamp) == 1 && !new_lamp.draw_cable_power(), "arriving engine retains its actual fuel and must be started again, and the lamp is on her upper deck")
-	naval_check(new_head && new_base && (new_head in new_base.connections) && (new_base in new_head.connections), "both cables arrived on their own decks, still joined")
+	naval_check(new_head && new_base && (new_head in new_base.riser_links) && (new_base in new_head.riser_links), "both cables arrived on their own decks, still joined through their risers")
 	H = new /mob/living/human/naval_probe(new_source)
 	new_engine?.turn_on(H)
 	new_lamp?.do_light()

@@ -147,7 +147,7 @@
 			if (cable_sites[site])
 				return null
 			cable_sites[site] = TRUE
-		result += list(list(kind, level, tile[1], tile[2], entry))
+		result += list(list(kind, level, tile[1], tile[2], entry, storey))
 	if (result.len != nodes.len)
 		return null
 	return result
@@ -177,10 +177,12 @@
 		if (seen[key] || A[1] != "cable")
 			return FALSE
 		seen[key] = TRUE
+		// A riser link joins one tile's cables one level, or one storey, apart;
+		// any other link stays on one level and one storey.
 		if (E[3])
-			if (B[1] != "cable" || abs(A[2] - B[2]) != 1 || A[3] != B[3] || A[4] != B[4])
+			if (B[1] != "cable" || A[3] != B[3] || A[4] != B[4] || abs(A[2] - B[2]) + abs(A[6] - B[6]) != 1)
 				return FALSE
-		else if (A[2] != B[2] || abs(A[3] - B[3]) > 1 || abs(A[4] - B[4]) > 1)
+		else if (A[2] != B[2] || abs(A[3] - B[3]) > 1 || abs(A[4] - B[4]) > 1 || A[6] != B[6])
 			return FALSE
 		if (B[1] == "riser")
 			if (connected[B] || risers[A] || A[3] != B[3] || A[4] != B[4])
@@ -223,7 +225,7 @@
 	for (var/list/E in W["edges"])
 		var/obj/structure/cable/C = resolved[E[1]]
 		var/obj/D = resolved[E[2]]
-		if (E[3] && (C.x != D.x || C.y != D.y || !(D.z in list(multiz_level_above(C.z), multiz_level_below(C.z)))))
+		if (E[3] && (C.x != D.x || C.y != D.y || !((D.z in list(multiz_level_above(C.z), multiz_level_below(C.z))) || (D.z == C.z && abs(storey_of(D) - storey_of(C)) == 1))))
 			return FALSE
 		if (!E[3] && C.z != D.z)
 			return FALSE

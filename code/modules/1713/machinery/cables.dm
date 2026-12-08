@@ -263,7 +263,12 @@ By design, d1 is the smallest direction and d2 is the highest
 	var/obj/structure/vehicleparts/axis/A = wiring_frame.axis
 	return A && !QDELETED(A) && (wiring_frame in A.components) ? A : null
 
-/obj/structure/cable/proc/same_wiring_domain(obj/structure/cable/other)
+// Cables on different storeys of a tile (storey_fittings.dm) never touch:
+// only a pair of cable risers joins storeys (cable_risers.dm), so their links
+// pass across_storeys.
+/obj/structure/cable/proc/same_wiring_domain(obj/structure/cable/other, across_storeys = FALSE)
+	if (!across_storeys && storey_of(other) != storey_of(src))
+		return FALSE
 	return matches_wiring_mount(other.wiring_frame) && (!other.wiring_frame || other.mounted_axis())
 
 /obj/structure/cable/proc/matches_wiring_mount(obj/structure/vehicleparts/frame/mount)
@@ -316,7 +321,8 @@ By design, d1 is the smallest direction and d2 is the highest
 		return FALSE
 	if (power_point && power_point.powersource == C)
 		return power_point.power_point_serves(src)
-	return get_dist(src, C) <= 1
+	// A machine takes power only from a cable on its own storey.
+	return get_dist(src, C) <= 1 && storey_of(src) == storey_of(C)
 
 // Scalar identities contain no cable references. Refresh from the live graph,
 // rather than retaining cached topology across disconnects or imports.
@@ -441,7 +447,7 @@ var/global/cable_identity_sequence = 0
 		discovered[N] = TRUE
 		pending += N
 	for (var/obj/structure/cable/N in riser_links)
-		if (discovered[N] || !isturf(N.loc) || !N.riser_links || !(src in N.riser_links) || !same_wiring_domain(N))
+		if (discovered[N] || !isturf(N.loc) || !N.riser_links || !(src in N.riser_links) || !same_wiring_domain(N, TRUE))
 			continue
 		discovered[N] = TRUE
 		pending += N
@@ -524,7 +530,7 @@ var/global/cable_identity_sequence = 0
 			else
 				demand += CB.power_consumers[consumer]
 		for (var/obj/OB in CB.connections)
-			if (!isturf(OB.loc) || get_dist(CB, OB) > 1 || CB.z != OB.z || !CB.wiring_reaches(OB))
+			if (!isturf(OB.loc) || get_dist(CB, OB) > 1 || CB.z != OB.z || !CB.wiring_reaches(OB) || storey_of(OB) != storey_of(CB))
 				continue
 			if (istype(OB, /obj/structure/cable))
 				continue

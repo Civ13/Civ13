@@ -73,7 +73,7 @@
 		return
 	var/obj/structure/vehicleparts/frame/mount = modular_wiring_frame(H.loc)
 	for (var/obj/item/connector/other in H.loc)
-		if (other != src && other.anchored && other.wiring_frame == mount)
+		if (other != src && other.anchored && other.wiring_frame == mount && storey_of(other) == storey_of(H))
 			to_chat(H, "There is already a secured connector here.")
 			return
 	user.drop_from_inventory(src)
@@ -114,8 +114,10 @@
 	disconnect_cables()
 	if (!anchored || !isturf(loc))
 		return
+	// It joins the cables of its own storey only (storey_fittings.dm).
+	var/own_storey = storey_of(src)
 	for (var/obj/structure/cable/C in loc)
-		if (QDELETED(C) || C.wiring_frame != wiring_frame)
+		if (QDELETED(C) || C.wiring_frame != wiring_frame || storey_of(C) != own_storey)
 			continue
 		if (turflist.len >= 16)
 			return
@@ -176,7 +178,7 @@
 		var/obj/structure/vehicleparts/frame/mount = modular_wiring_frame(loc)
 		if (!anchored)
 			for (var/obj/item/connector/other in loc)
-				if (other != src && other.anchored && other.wiring_frame == mount)
+				if (other != src && other.anchored && other.wiring_frame == mount && storey_of(other) == storey_of(src))
 					return
 		toggle_anchor(user)
 		if (anchored)
@@ -243,15 +245,20 @@
 		dirn = dirnew
 	var/vertical = dirn == NORTH || dirn == SOUTH
 	var/obj/structure/vehicleparts/frame/mount = modular_wiring_frame(T)
+	// Laid by someone up on a storey with a floor on T, it is a fitting of
+	// that storey (storey_fittings.dm) and joins only cables there.
+	var/lay_storey = (H.loft_floor && loft_at(T, H.loft_floor.storey)) ? H.loft_floor.storey : 0
 	// Check the actual final endpoints, including the straight fallback.
-	var/list/corner = cable_corner_for(T, dirn, mount)
+	var/list/corner = cable_corner_for(T, dirn, mount, lay_storey)
 	var/end_a = corner ? corner[1] : (vertical ? NORTH : EAST)
 	var/end_b = corner ? corner[2] : (vertical ? SOUTH : WEST)
-	if (!cable_endpoints_available(T, end_a, end_b, mount))
+	if (!cable_endpoints_available(T, end_a, end_b, mount, lay_storey))
 		to_chat(user, SPAN_WARNING("There's already a cable using one of those ends!"))
 		return
 
 	var/obj/structure/cable/C = new cable_type(T)
+	if (lay_storey && C.storey_fitting != lay_storey)
+		C.storey_fitting_put(lay_storey)
 	C.wiring_frame = mount
 	C.color = color
 	C.cable_color = cable_color
@@ -264,7 +271,7 @@
 	// Crossing directions join only through a secured connector.
 	for (var/obj/item/connector/junction in T)
 		if (junction.anchored)
-			if (junction.wiring_frame != mount)
+			if (junction.wiring_frame != mount || storey_of(junction) != lay_storey)
 				continue
 			junction.connect_cables()
 			break
