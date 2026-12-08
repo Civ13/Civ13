@@ -170,7 +170,7 @@
 		O.speed_x = split[1]
 		O.speed_y = split[2]
 		O.pulse()
-		// Prototype: against a wall at an angle it slides along it (vehicle_free_steer.dm).
+		// Against a wall at an angle it slides along it (vehicle_free_steer.dm).
 		return O.blocked_dir ? !steer_slide(O, split) : FALSE
 	var/d = vehicle_offset_heading()
 	O.speed_x = (d & EAST) ? speed : ((d & WEST) ? -speed : 0)

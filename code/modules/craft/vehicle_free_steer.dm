@@ -356,17 +356,17 @@
 /// Pixels off its own row or column a vehicle may be and still ease into a gap ahead.
 #define STEER_SLIDE_REACH 12
 
-// PROTOTYPE, off by default: an admin turns it on for the whole world with
-// the debug verb "Vehicle Corner Sliding (prototype)".
-var/global/vehicle_steer_slide = FALSE
+// On for everyone; an admin can turn it off for the whole world with the
+// debug verb "Vehicle Corner Sliding".
+var/global/vehicle_steer_slide = TRUE
 
 /client/proc/toggle_vehicle_steer_slide()
 	set category = "Debug"
-	set name = "Vehicle Corner Sliding (prototype)"
+	set name = "Vehicle Corner Sliding"
 	if (!check_rights(R_DEBUG))
 		return
 	vehicle_steer_slide = !vehicle_steer_slide
-	log_and_message_admins("turned vehicle corner sliding (prototype) [vehicle_steer_slide ? "on" : "off"].")
+	log_and_message_admins("turned vehicle corner sliding [vehicle_steer_slide ? "on" : "off"].")
 	to_chat(src, SPAN_NOTICE("Vehicle corner sliding is now [vehicle_steer_slide ? "on" : "off"] for everyone."))
 
 /// After a blocked pulse: slides along the wall or eases towards a gap. Returns TRUE when it keeps rolling.
@@ -397,6 +397,20 @@ var/global/vehicle_steer_slide = FALSE
 	if (!vehicle_steer_slide || steer_facing || !steer_on() || way == dir)
 		return null
 	return steer_way_open(get_step(loc, way))
+
+/// Returns TRUE unless the vehicle, drawn part way across the next column (or row), would cut the corner of something solid ahead in dir.
+/obj/structure/vehicle/proc/steer_corner_open(datum/vehicle_offset/single/O, dir)
+	if (!O || !steer_on())
+		return TRUE
+	var/upright = (dir & (NORTH|SOUTH)) ? TRUE : FALSE
+	var/off = upright ? O.ox : O.oy
+	if (!off)
+		return TRUE
+	var/side = upright ? (off > 0 ? EAST : WEST) : (off > 0 ? NORTH : SOUTH)
+	var/turf/beside = get_step(loc, side)
+	if (!beside)
+		return FALSE
+	return steer_way_open(get_step(beside, dir))
 
 /// Returns TRUE when the vehicle could roll onto T: no wall, dense thing or grace wall. Boats and bicycles add their ground.
 /obj/structure/vehicle/proc/steer_way_open(turf/T)

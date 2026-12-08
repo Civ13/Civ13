@@ -548,7 +548,7 @@ var/list/vehicle_offset_probe_receipt = list()
 	qdel(steerer)
 	qdel(steer_rider)
 	// Prototype corner sliding: along a wall at an angle, and easing into a gap.
-	vehicle_steer_slide = TRUE
+	vehicle_offset_probe_assert(vehicle_steer_slide, "corner_sliding_on_by_default")
 	var/obj/structure/vehicle/motorcycle/m125/full/slider = new(locate(14, 26, 1))
 	var/mob/living/human/vehicle_offset_probe_rider/slide_rider = new(locate(14, 26, 1))
 	vehicle_offset_probe_seat(slider, slide_rider)
@@ -568,6 +568,14 @@ var/list/vehicle_offset_probe_receipt = list()
 	for (var/i = 1 to 40)
 		slider.vehicle_offset_tick()
 	vehicle_offset_probe_assert(slider.y == 27 && slider.x > 15 && slider.moving && slider.axis.currentspeed == 1, "slide_along_a_wall ([slider.x],[slider.y],[slider.step_x],[slider.step_y],[slider.moving])")
+	// On past the wall's end it carries on north-east, never drawn over the wall's last corner.
+	var/cut_corner = FALSE
+	for (var/i = 1 to 160)
+		slider.vehicle_offset_tick()
+		var/list/box = vehicle_offset_probe_px(slider)
+		if (box[2] + 31 >= 27 * 32 + 32 && box[1] <= 22 * 32 + 31 && box[1] + 31 >= 12 * 32)
+			cut_corner = TRUE
+	vehicle_offset_probe_assert(!cut_corner && slider.y >= 29 && slider.x > 22, "slide_rounds_the_wall_end_without_cutting_it ([slider.x],[slider.y],[slider.step_x],[slider.step_y],[cut_corner])")
 	qdel(slider)
 	qdel(slide_rider)
 	var/obj/structure/vehicle/motorcycle/m125/full/gapper = new(locate(30, 24, 1))
@@ -589,7 +597,6 @@ var/list/vehicle_offset_probe_receipt = list()
 	for (var/i = 1 to 40)
 		gapper.vehicle_offset_tick()
 	vehicle_offset_probe_assert(gapper.x == 30 && gapper.y > 26 && !gapper.step_x, "slide_eases_into_a_gap ([gapper.x],[gapper.y],[gapper.step_x],[gapper.step_y])")
-	vehicle_steer_slide = FALSE
 	qdel(gapper)
 	qdel(gap_rider)
 
