@@ -8274,6 +8274,7 @@
 "/obj/item:crafted_quality_changed": ["", "Hook: refresh whatever the item derives from crafting_quality."],
 "/obj/item:crafted_wear": ["amount", "Wear amount after the maker's quality: good work wears more slowly."],
 "/obj/item:cycle_attack_style": ["mob/user", "Moves to the next style this weapon has."],
+"/obj/item:dehydrator_claimable_by": ["obj/structure/dehydrator/rack", "Checks whether this rack can recover a staged item on its tile."],
 "/obj/item:dehydrator_marker_orphaned": ["", "Returns TRUE when the item carries a dehydrator marker but is no longer held by any rack."],
 "/obj/item:dropped": ["mob/user as mob", "apparently called whenever an item is removed from a slot, container, or anything else."],
 "/obj/item:equipped": ["var/mob/user, var/slot", "called after an item is placed in an equipment slot user is mob that equipped it slot uses the slot_X defines found in setup.dm for items that can be placed in multiple slots note this isn't called during the initial dressing of a player"],

@@ -7,6 +7,11 @@ capacity, including an overflow small enough for normal reagent pruning. Thin
 brine and concentrated brine produce usable salt piles. Plain water and dry
 salt retain their existing behavior.
 
+Run `python3 tests/ecology_spawning/run_linux.py . tests/food_progression/rack_storeys.dm 240`
+to save and reload racks sharing one map tile on different floors. Each rack keeps
+its own item, slot, and drying timer, including during a live save. Separate racks
+on ground tiles provide controls.
+
 Run `python3 tests/ecology_spawning/run_linux.py . tests/food_progression/can_expiry.dm 180`
 to check expired contents in open cans. The probe loads food through the
 normal packing action, calls the production expiration callback, and checks

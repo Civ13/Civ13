@@ -1063,6 +1063,9 @@
 			return ..(P, def_zone) //hit to dehydrator leg
 	return PROJECTILE_CONTINUE //miss
 
+// Unset in old saves. Zero explicitly identifies the ground-floor rack.
+/obj/item/var/dehydrator_save_storey
+
 /// Drops all rack items out of storage, to be restored on reinit.
 /obj/structure/dehydrator/proc/clean_drop_slots() //Drop all items out without changing names, they will be restored on reinit()
 	for (var/R=1, R<5, R++)
@@ -1071,6 +1074,11 @@
 				if (!findtext(slots[R][P],"busy"))
 					var/obj/item/dropped_item = slots[R][P]
 					storage.remove_from_storage(dropped_item)
+					dropped_item.dehydrator_save_storey = storey_fitting
+					if (storey_fitting)
+						dropped_item.loft_item_put_up(storey_fitting)
+					else
+						dropped_item.loft_item_lift()
 					// The encoded rack name must never show on hover or be clicked while it waits on the turf.
 					dropped_item.mouse_opacity = 0
 				slots[R][P] = null
@@ -1086,7 +1094,7 @@
 	clean_drop_slots()
 	//place temporary dropped or saved items back in place
 	for (var/obj/item/E in src.loc)
-		if (findtext(E.name, "ON_DEHYDRATOR"))
+		if (findtext(E.name, "ON_DEHYDRATOR") && E.dehydrator_claimable_by(src))
 			is_rotated = !!findtext(E.name, "_ROTATED_")
 			T = findtext(E.name,"POS_") + 4
 			T = text2num(copytext(E.name, T, T+1), 16)
@@ -1100,9 +1108,12 @@
 			if (!put_in_place(E, pos, sizeHV, is_rotated, TRUE))
 				E.clear_dehydrator_marker()
 				displaced += E
+				continue
+			E.dehydrator_save_storey = null
+			E.loft_item_lift()
 	if (collect_loose_food)
 		for (S in src.loc)
-			if (!(S in displaced))
+			if (!(S in displaced) && !findtext(S.name, "ON_DEHYDRATOR") && storey_of(S) == storey_fitting)
 				attackby(S, null)
 	update_icon()
 
@@ -1261,6 +1272,7 @@
 	var/decay_offset = findtext(name, "DECAY_", marker)
 	var/original_decay = decay_offset ? text2num(copytext(name, decay_offset + 6, decay_offset + 14)) : null
 	name = copytext(name, 1, marker)
+	dehydrator_save_storey = null
 	mouse_opacity = initial(mouse_opacity)
 	if (istype(src, /obj/item/weapon/reagent_containers/food))
 		var/obj/item/weapon/reagent_containers/food/D = src
@@ -1271,6 +1283,21 @@
 					D.food_decay()
 	return TRUE
 
+/// Checks whether this rack can recover a staged item on its tile.
+/obj/item/proc/dehydrator_claimable_by(obj/structure/dehydrator/rack)
+	if (!isturf(loc) || !rack || QDELETED(rack) || rack.loc != loc)
+		return FALSE
+	if (!isnull(dehydrator_save_storey))
+		return rack.storey_fitting == dehydrator_save_storey
+	var/known_storey = storey_of(src)
+	if (known_storey)
+		return rack.storey_fitting == known_storey
+	// Old staged items had no floor. Only restore when the rack is unambiguous.
+	for (var/obj/structure/dehydrator/other in loc)
+		if (other != rack && !QDELETED(other))
+			return FALSE
+	return TRUE
+
 /// Returns TRUE when the item carries a dehydrator marker but is no longer held by any rack.
 /obj/item/proc/dehydrator_marker_orphaned()
 	if (!findtext(name, "ON_DEHYDRATOR"))
@@ -1279,9 +1306,10 @@
 		var/obj/item/weapon/storage/internal/holder = loc
 		if (istype(holder.master_item, /obj/structure/dehydrator))
 			return FALSE
-	// Loose items on a rack's own turf are re-adopted by its refill.
-	if (isturf(loc) && (locate(/obj/structure/dehydrator) in loc))
-		return FALSE
+	if (isturf(loc))
+		for (var/obj/structure/dehydrator/rack in loc)
+			if (dehydrator_claimable_by(rack))
+				return FALSE
 	return TRUE
 
 /obj/item/pickup(mob/user)

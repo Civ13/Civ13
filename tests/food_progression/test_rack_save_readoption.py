@@ -37,7 +37,6 @@ class RackSaveReadoptionTests(unittest.TestCase):
         self.assertIn('dehydrator_area_free(pos, sizeHV)', refill)
         self.assertIn('E.clear_dehydrator_marker()\n\t\t\t\tdisplaced += E', refill)
         self.assertIn('if (collect_loose_food)\n\t\tfor (S in src.loc)', refill)
-        self.assertIn('if (!(S in displaced))\n\t\t\t\tattackby(S, null)', refill)
         self.assertTrue(refill.rstrip().endswith('update_icon()'))
         hand = section('/obj/structure/dehydrator/attack_hand(')
         self.assertIn('else\n\t\tupdate_icon()', hand)
@@ -52,7 +51,6 @@ class RackSaveReadoptionTests(unittest.TestCase):
             self.assertIn(hook, RACK)
         orphan = section('/obj/item/proc/dehydrator_marker_orphaned(')
         self.assertIn('istype(holder.master_item, /obj/structure/dehydrator)', orphan)
-        self.assertIn('locate(/obj/structure/dehydrator) in loc', orphan)
 
     def test_save_drop_hides_encoded_names_from_hover(self):
         drop = section('/obj/structure/dehydrator/proc/clean_drop_slots()')
