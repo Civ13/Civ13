@@ -219,6 +219,51 @@ var/list/room_fixture_failures = list()
 	room_fixture_check(in_room && outside && V.source == V.room && V.token == token + 2, "the context display shows the room inside and the TRAVEL page outside")
 	qdel(V)
 	room_fixture_context_travel(owner)
+	room_fixture_context_work(owner)
+
+// The context display's WORK page (code/modules/mfd/context_work.dm): a long
+// timed action takes the display and a short one does not; a station worked
+// shows its job and what stops it while the worker stands at it, and walking
+// away gives the display back to the room.
+/proc/room_fixture_context_work(mob/living/human/owner)
+	owner.forceMove(locate(5, 5, 1))
+	var/datum/vehicle_mfd/context/V = new
+	V.viewer = owner
+	V.follow()
+	var/was_room = V.source == V.room
+	var/obj/structure/table/modern/table/T = new(locate(4, 4, 1))
+	var/datum/progressbar/quick = new(owner, 10, T)
+	V.follow()
+	var/short_ignored = V.source == V.room && owner.context_work_bar == quick
+	qdel(quick)
+	var/datum/progressbar/long = new(owner, 100, T)
+	V.follow()
+	var/list/R = V.source == V.work ? V.work.mfd_reading("WORK", owner, null) : list()
+	var/list/action = R["action"]
+	room_fixture_check(was_room && short_ignored && isnull(owner.context_work_bar) == FALSE && V.reading()["ctx"]["where"] == "WORK" && action && action["on"] == T.name && action["left"] > 0 && action["progress"] >= 0, "a long timed action takes the display and a short one does not")
+	qdel(long)
+	V.follow()
+	var/back = V.source == V.room && isnull(owner.context_work_bar)
+	var/obj/structure/reagent_dispensers/rendering_kettle/K = new(locate(4, 5, 1))
+	var/passed_by = !owner.context_worked_station()
+	mfd_context_work_used(owner, K)
+	V.follow()
+	var/list/S = V.source == V.work ? V.work.mfd_reading("WORK", owner, null)["station"] : null
+	var/refused = V.work.mfd_order("WORK", "open", null, owner, null)
+	K.reagents.add_reagent("lard", 40)
+	var/list/J = K.mfd_job(owner)
+	room_fixture_check(back && passed_by && S && S["name"] == K.name && S["blocked"] == "Nothing in it to render." && !S["menu"] && refused == "Work it by hand." && J["blocked"] == "The firebox is empty." && findtext(J["job"], "40 lard"), "a station worked shows its job and what stops it")
+	owner.forceMove(locate(7, 5, 1))
+	V.follow()
+	room_fixture_check(V.source == V.room && isnull(owner.context_work_station), "walking away from the station gives the display back to the room")
+	var/obj/structure/research_bench/B = new(locate(8, 6, 1))
+	var/list/BJ = B.mfd_job(owner)
+	room_fixture_check(BJ && BJ["job"] == "No subject" && BJ["menu"], "the research bench says when it has no subject")
+	owner.forceMove(locate(5, 5, 1))
+	qdel(B)
+	qdel(K)
+	qdel(T)
+	qdel(V)
 
 // The context display's TRAVEL page (code/modules/mfd/context_travel.dm):
 // out on the grass it reads the heading, the ground and the sky; finds are
