@@ -41,8 +41,9 @@
 // How this person looks to whoever remembers them now: the name they go by
 // and a small front portrait (character_summary.dm). The giver's own list
 // shows it; a later change of name or clothes never changes the memory.
-/mob/living/human/proc/karma_seen()
-	. = list("name" = html_encode(copytext("[name]", 1, 65)))
+/mob/living/human/proc/karma_seen(mob/viewer)
+	// The name as this viewer knows them (recognition.dm), never one they never learned.
+	. = list("name" = html_encode(copytext(viewer ? viewer.known_name_of(src, FALSE) : "[name]", 1, 65)))
 	var/list/portrait = character_summary_portrait()
 	if (portrait)
 		.["portrait"] = portrait
@@ -78,7 +79,7 @@
 	var/mob/living/human/giver = usr
 	if (istype(giver))
 		faction = istext(giver.civilization) && giver.civilization != "none" ? giver.civilization : ""
-	var/result = karma_rate(C.ckey, target, choice == "Kindly" ? "kindly" : "poorly", note, faction, shared_cid, karma_seen())
+	var/result = karma_rate(C.ckey, target, choice == "Kindly" ? "kindly" : "poorly", note, faction, shared_cid, karma_seen(usr))
 	if (istext(result))
 		to_chat(usr, SPAN_WARNING(result))
 		return

@@ -81,6 +81,10 @@
 	// Use the words this listener actually receives, before chat adds HTML wrappers.
 	var/progressive_caption = understood && !italics && !animal && ishuman(speaker) && !(language && (language.flags & NONVERBAL))
 	var/caption = (progressive_caption || !understood) ? message : alt_message
+	// Tags such as [R3]: links in chat, plain words over the speaker's head (recognition_references.dm).
+	if (understood && speaker?.pending_references)
+		message = hear_references(message, speaker.pending_references)
+		caption = hear_references(caption, speaker.pending_references, TRUE)
 	var/sender = null
 	if (understood && !italics && !animal && speaker != src && ishuman(speaker))
 		var/mob/living/human/H = speaker

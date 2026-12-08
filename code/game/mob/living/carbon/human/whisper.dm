@@ -9,9 +9,10 @@
 		to_chat(usr, "<span class = 'red'>Speech is currently admin-disabled.</span>")
 		return
 
+	message = fill_name_shorthand(message) // recognition_speech.dm
 	message = sanitize(message)
 	message = apply_dictionary_replacements(message)
-	log_whisper("[name]/[key] : [message]")
+	log_whisper("[real_name]/[key] : [message]")
 
 	if (client)
 		if (client.prefs.muted & MUTE_IC)

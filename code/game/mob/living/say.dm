@@ -196,6 +196,8 @@ var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 	var/image/speech_bubble = image('icons/mob/talk.dmi',src,"h[speech_bubble_test]")
 	spawn(30) qdel(speech_bubble)
 
+	// Tags such as [R3] become each hearer's own link (recognition_references.dm).
+	pending_references = spoken_references(message)
 	for (var/mob/M in listening)
 		if (howl)
 			verb = "howls"
@@ -206,6 +208,7 @@ var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 		else
 			M.hear_say(message, verb, speaking, alt_name, italics, src, speech_sound, sound_vol, alt_message, animal, original_message)
 
+	pending_references = null
 	for (var/obj/O in listening_obj)
 		spawn(0)
 			if (O) //It's possible that it could be deleted in the meantime.
