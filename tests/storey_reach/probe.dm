@@ -105,8 +105,8 @@ var/list/storey_reach_probe_log = list()
 	var/mob/living/human/storey_reach_probe/V = storey_reach_probe_human(10, 10)
 	V.loft_floor = loft_at(locate(10, 10, 1), 1)
 	var/list/hidden = V.loft_walls_hidden_turfs(8, 5)
-	storey_reach_probe_check((locate(14, 10, 1) in hidden) && (locate(16, 10, 1) in hidden), "behind_wall_hidden")
-	storey_reach_probe_check(!(locate(11, 10, 1) in hidden) && !(locate(12, 10, 1) in hidden) && !(locate(10, 12, 1) in hidden), "near_side_in_sight")
+	storey_reach_probe_check(((locate(14, 10, 1)) in hidden) && ((locate(16, 10, 1)) in hidden), "behind_wall_hidden")
+	storey_reach_probe_check(!((locate(11, 10, 1)) in hidden) && !((locate(12, 10, 1)) in hidden) && !((locate(10, 12, 1)) in hidden), "near_side_in_sight")
 	// A wall on another storey hides nothing from this one.
 	W.storey = 2
 	storey_reach_probe_check(!length(V.loft_walls_hidden_turfs(8, 5)), "other_storey_wall_hides_nothing")
