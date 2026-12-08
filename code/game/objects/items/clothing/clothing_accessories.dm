@@ -43,59 +43,34 @@
 			to_chat(user, SPAN_DANGER("You cannot attach more accessories of this type to [src]."))
 		return
 
+	// A repair material used on the garment patches that garment first.
+	// An attached tie or pouch is a separate target, not a layer of the garment.
+	var/patch_value = 0
+	if (istype(I, /obj/item/stack/material/rags))
+		patch_value = 5
+	else if (istype(I, /obj/item/stack/material/cloth))
+		patch_value = 10
+	else if (istype(I, /obj/item/stack/material/woolcloth))
+		patch_value = 12
+	var/obj/item/stack/patch = I
+	if (patch_value && secondary_action && ripable && patch.amount >= 1 && health < initial(health)*4)
+		to_chat(user, "You start patching \the [src]...")
+		if (do_after(user, 100, src) && !QDELETED(src) && !QDELETED(patch) && patch.loc == user && user.Adjacent(src) && health < initial(health)*4 && patch.use(1))
+			playsound(user.loc, 'sound/items/poster_ripped.ogg', 100, TRUE)
+			to_chat(user, "You finish patching \the [src].")
+			health += patch_value
+		return
+
 	if (accessories.len)
-		// Offer the item to each attachment in turn, until one takes it.
+		// Offer other items to each attachment in turn, until one takes it.
 		for (var/obj/item/clothing/accessory/A in accessories)
 			A.attackby(I, user)
 			if (QDELETED(I) || I.loc != user)
 				break
 		return
 
-	if (istype(I, /obj/item/stack/material/rags))
-		var/obj/item/stack/material/rags/R = I
-		if (secondary_action && ripable && R.amount >= 1 && health < initial(health)*4)
-
-			to_chat(user, "You start patching \the [src]...")
-			if (do_after(user, 100, user.loc))
-				playsound(user.loc, 'sound/items/poster_ripped.ogg', 100, TRUE)
-				to_chat(user, "You finish patching \the [src].")
-				health += 5
-				if (R.amount > 1)
-					R.amount--
-				else
-					qdel(R)
-				return
-	else if (istype(I, /obj/item/stack/material/cloth))
-		var/obj/item/stack/material/cloth/R = I
-		if (secondary_action && ripable && R.amount >= 1 && health < initial(health)*4)
-
-			to_chat(user, "You start patching \the [src]...")
-			if (do_after(user, 100, user.loc))
-				playsound(user.loc, 'sound/items/poster_ripped.ogg', 100, TRUE)
-				to_chat(user, "You finish patching \the [src].")
-				health += 10
-				if (R.amount > 1)
-					R.amount--
-				else
-					qdel(R)
-				return
-	else if (istype(I, /obj/item/stack/material/woolcloth))
-		var/obj/item/stack/material/woolcloth/R = I
-		if (secondary_action && ripable && R.amount >= 1 && health < initial(health)*4)
-
-			to_chat(user, "You start patching \the [src]...")
-			if (do_after(user, 100, user.loc))
-				playsound(user.loc, 'sound/items/poster_ripped.ogg', 100, TRUE)
-				to_chat(user, "You finish patching \the [src].")
-				health += 12
-				if (R.amount > 1)
-					R.amount--
-				else
-					qdel(R)
-				return
-	else
-		return
-	..()
+	if (patch_value)
+		return ..()
 
 /obj/item/clothing/attack_hand(var/mob/user)
 	//only forward to the attached accessory if the clothing is equipped (not in a storage)
