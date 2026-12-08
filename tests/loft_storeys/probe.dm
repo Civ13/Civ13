@@ -416,7 +416,7 @@ var/loft_storeys_probe_hit_damage = 0
 	// Under the floor the room shows only through the slats over and beside you.
 	var/turf/crawl_at = get_turf(gil)
 	var/list/crawl_dark = gil.loft_walls_hidden_turfs(3, 3)
-	loft_storeys_probe_assert(!(crawl_at in crawl_dark) && !(get_step(crawl_at, NORTH) in crawl_dark) && (locate(crawl_at.x, crawl_at.y + 2, 1) in crawl_dark) && (locate(crawl_at.x + 3, crawl_at.y, 1) in crawl_dark), "crawler_sees_only_the_room_through_the_slats_nearby")
+	loft_storeys_probe_assert(!(crawl_at in crawl_dark) && !(get_step(crawl_at, NORTH) in crawl_dark) && crawl_dark.Find(locate(crawl_at.x, crawl_at.y + 2, 1)) && crawl_dark.Find(locate(crawl_at.x + 3, crawl_at.y, 1)), "crawler_sees_only_the_room_through_the_slats_nearby")
 
 	// Blood lands on the storey of whoever bleeds.
 	var/obj/effect/decal/cleanable/blood/under_blood = blood_splatter(gil, null)
