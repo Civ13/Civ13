@@ -153,7 +153,7 @@ var/acc_runtime_error = FALSE
 	// The window's sections build for an account with ready and claimed accolades.
 	var/datum/accolade_window/W = new
 	acc_check(istype(W), "the window datum builds")
-	acc_check(length(accolade_catalog()) == 26, "twenty-six accolades")
+	acc_check(length(accolade_catalog()) == 27, "twenty-seven accolades")
 
 	// Crafts count distinct output types on one character, not repeated crafts.
 	var/mob/living/human/M = new /mob/living/human(locate(6, 6, 1))

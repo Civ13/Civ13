@@ -19,6 +19,8 @@ var/global/lighting_interleave_case
 var/global/lighting_interleave_phase
 var/global/lighting_interleave_done = FALSE
 var/global/lighting_interleave_mutated = FALSE
+// The mutation runs spawned, so its failed check is kept here for the checkpoint to report.
+var/global/lighting_interleave_mutate_error = null
 var/global/lighting_interleave_omit_guard = FALSE
 var/global/atom/lighting_interleave_target
 var/global/list/lighting_interleave_seen = list()
@@ -51,6 +53,12 @@ var/global/lighting_interleave_light_calls = 0
 	lighting_interleave_events += phase
 
 /proc/lighting_interleave_mutate(map_storage/storage, level)
+	try
+		lighting_interleave_mutate_now(storage, level)
+	catch(var/exception/E)
+		lighting_interleave_mutate_error = "[E]"
+
+/proc/lighting_interleave_mutate_now(map_storage/storage, level)
 	switch(lighting_interleave_case)
 		if("qdel", "omitted_guard")
 			lighting_interleave_assert(lighting_interleave_target.light, "target has no initial light")
@@ -98,6 +106,7 @@ var/global/lighting_interleave_light_calls = 0
 	spawn(0) lighting_interleave_mutate(storage, level)
 	sleep(world.tick_lag)
 	lighting_interleave_events += "after_sleep"
+	lighting_interleave_assert(!lighting_interleave_mutate_error, "scheduled mutation failed: [lighting_interleave_mutate_error]")
 	lighting_interleave_assert(lighting_interleave_mutated, "scheduled mutation did not run during sleep")
 	return TRUE
 
@@ -109,6 +118,7 @@ var/global/lighting_interleave_light_calls = 0
 		lighting_interleave_phase = "light"
 	lighting_interleave_done = FALSE
 	lighting_interleave_mutated = FALSE
+	lighting_interleave_mutate_error = null
 	lighting_interleave_omit_guard = case_name == "omitted_guard"
 	lighting_interleave_target = null
 	lighting_interleave_seen = list()

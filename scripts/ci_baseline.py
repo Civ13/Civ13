@@ -798,6 +798,10 @@ SUITES = {
             'code/modules/mfd/mfd.dm',
             'code/modules/mfd/mfd_page.dm',
             'code/game/objects/house_plan_trace.dm')},
+    # Native probes must not lose a failed check thrown from a spawned or
+    # no-wait frame. The lint reads every probe; full runs and fallbacks include it.
+    'probe_support': {'files': ('tests/probe_support/test_late_failures.py',),
+        'paths': ('tests/probe_support/',)},
     # Cellars dug under the ground and the tunnel rules.
     'storey_cellars': {'files': ('tests/storey_cellars/test_sources.py',),
         'paths': ('tests/storey_cellars/', 'code/modules/multiz/storey_cellars.dm'), 'shared_paths': (

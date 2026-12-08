@@ -10,8 +10,11 @@
 	if (port == "none")
 		return ..()
 	return FALSE
+var/global/w26_failed = null
 /proc/w26(c, l)
 	world.log << "[c ? "PASS" : "FAIL"]: [l]"
+	if (!c && !w26_failed)
+		w26_failed = l
 /proc/w26saved(atom/A, k)
 	var/list/L = A.get_saved_vars()
 	return (k in L) && !A.persistence_runtime_var(k)
@@ -41,4 +44,5 @@
 		w26(!QDELETED(W) && !W.onfire, "logs not stuck onfire after reload")
 		w26(!QDELETED(P) && !P.onfire, "planks not stuck onfire after reload")
 		w26(!asaved, "ash_production not saved")
+		text2file(w26_failed ? "FAIL [w26_failed]" : "PASS", "result.txt")
 		shutdown()

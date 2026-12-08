@@ -1,3 +1,4 @@
+// Run: python3 tests/ecology_spawning/run_linux.py . tests/sheep_lambs/boar_growth_probe.dm 800 (about five minutes of world time).
 /world
 	hub = ""
 	hub_password = ""

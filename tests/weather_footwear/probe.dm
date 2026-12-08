@@ -103,6 +103,7 @@ var/footwear_runtime_error = FALSE
 
 	map.ordinal_age = 4
 	footwear_check(!(/obj/item/clothing/shoes/weather/rubber_boots in footwear_recipe_paths("plastic")), "Industrial: rubber boots wait for ready-made clothing")
+	footwear_check(!(/obj/item/clothing/shoes/weather/climbing_boots in footwear_recipe_paths("steel")), "Industrial: no mountaineering boots yet")
 	map.ordinal_age = 5
 	footwear_check(/obj/item/clothing/shoes/weather/rubber_boots in footwear_recipe_paths("plastic"), "Early modern: plastic makes rubber boots")
 	footwear_check(get_recipe_node_req("[/obj/item/clothing/shoes/weather/climbing_boots]") == "alloys", "mountaineering boots require Alloys research")

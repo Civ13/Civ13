@@ -97,10 +97,11 @@ var/foul_runtime_error = FALSE
 	F.foul[1] = 4.25
 	F.foul[2] = 1.5
 	var/list/state = F.snapshot()
-	foul_check(state.len == 1 + 2 * 3 + 1 + 2 && state[state.len - 1] == 4.25 && state[state.len] == 1.5, "foul load is the last block of the saved state")
+	// Layout: count, three blocks of 2 reaches, the hollows count, foul, then bed mercury (amalgam.dm).
+	foul_check(state.len == 1 + 3 * 2 + 1 + 2 + 2 && state[state.len - 3] == 4.25 && state[state.len - 2] == 1.5, "foul load is the block before bed mercury in the saved state")
 	var/datum/river_flood/G = river_flood_parse(foul_probe_text(), 6, 3, 1)
 	foul_check(G.restore(state) && G.foul[1] == 4.25 && G.foul[2] == 1.5, "foul load restores")
-	var/list/old_state = state.Copy(1, state.len - 1)
+	var/list/old_state = state.Copy(1, state.len - 3)
 	var/datum/river_flood/H = river_flood_parse(foul_probe_text(), 6, 3, 1)
 	foul_check(H.restore(old_state) && !H.foul[1] && !H.foul[2], "a state without foul load restores clean")
 

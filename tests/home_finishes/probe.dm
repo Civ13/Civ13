@@ -55,8 +55,11 @@ var/hf_runtime_error = FALSE
 	var/obj/item/weapon/reagent_containers/glass/bucket/B = new(locate(10, 10, 1))
 	var/obj/item/stack/ore/quicklime/Q = new(locate(10, 10, 1))
 	Q.amount = 3
-	Q.afterattack(B, H, TRUE)
-	hf_check(!B.reagents.has_reagent("paint", 1) && Q.amount == 3, "an empty bucket slakes nothing")
+	// A dry container takes the lime as caustic powder to pour (castle_pour.dm), not limewash.
+	var/obj/item/weapon/reagent_containers/glass/bucket/D = new(locate(10, 10, 1))
+	Q.afterattack(D, H, TRUE)
+	hf_check(!D.reagents.has_reagent("paint", 1) && D.reagents.has_reagent("quicklime_powder", 1) && Q.amount == 2, "an empty bucket slakes nothing")
+	Q.amount = 3
 	B.reagents.add_reagent("water", 50)
 	Q.afterattack(B, H, TRUE)
 	hf_check(B.reagents.get_reagent_amount("paint") == 20 && B.reagents.get_reagent_amount("water") == 30 && Q.amount == 2, "quicklime slakes 20 water into limewash")

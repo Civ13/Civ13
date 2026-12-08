@@ -117,7 +117,7 @@ var/obj/structure/piano/ip_piano = null
 	for (var/mob/instrument_probe_ear/E in ears)
 		E.heard = list()
 		E.started = world.time
-	instrument_playsong(piano)
+	instrument_playsong(piano, piano.playback_generation)
 	ip_check(near.heard.len == written.len, "written song: all [written.len] notes reach the near listener (got [near.heard.len])")
 	ip_check(ip_sorted(near.heard) ~= ip_sorted(written), "written song: right pitches at the right times: [ip_text(near.heard)]")
 	ip_check(ip_sorted(far.heard) ~= ip_sorted(written), "written song: the listener 14 tiles away hears the same notes")

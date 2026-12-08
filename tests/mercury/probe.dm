@@ -77,7 +77,7 @@ var/eco_runtime_error = FALSE
 	A.mercury_burden = 75
 	A.handle_mercury_burden()
 	var/list/lines = HB.diagnose_poisons(A)
-	eco_check(lines.len && findtext(lines[lines.len], "Mercury poisoning, heavy"), "the handbook names heavy mercury poisoning")
+	eco_check(lines.len && findtext(lines[lines.len], "heavy mercury poisoning"), "the handbook names heavy mercury poisoning")
 	var/list/ill = A.illness_summary()
 	eco_check(ill && ill["type"] == "mercury" && ill["severe"], "admin Check Illnesses lists it")
 	// The retort and the flask.

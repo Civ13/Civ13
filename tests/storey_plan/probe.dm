@@ -31,19 +31,10 @@
 /mob/living/human/storey_plan_probe/human_subtile_authority(client/owner)
 	return TRUE
 
-var/storey_plan_probe_checks = 0
-// The first failed check and whether the run reached its end: a thrown
-// exception can be lost once a proc in the run has slept, so the result never
-// rests on the throw alone.
-var/storey_plan_probe_failed = null
-var/storey_plan_probe_finished = FALSE
+#include "../probe_support/probe_guard.dm"
 
 /proc/storey_plan_probe_assert(ok, label)
-	storey_plan_probe_checks++
-	if (!ok)
-		if (!storey_plan_probe_failed)
-			storey_plan_probe_failed = label
-		throw EXCEPTION(label)
+	return probe_guard_check(ok, label)
 
 /proc/storey_plan_probe_actor(tx, ty, char_name)
 	var/mob/living/human/storey_plan_probe/H = new(locate(tx, ty, 1))
@@ -295,7 +286,7 @@ var/storey_plan_probe_finished = FALSE
 	V.viewer = null
 	V.source = null
 	qdel(survey)
-	storey_plan_probe_finished = TRUE
+	probe_guard_finish()
 
 /world/New()
 	OpenPort("none")
@@ -304,10 +295,7 @@ var/storey_plan_probe_finished = FALSE
 		storey_plan_probe_run()
 	catch (var/exception/probe_error)
 		error = "[probe_error.name] ([probe_error.file]:[probe_error.line])"
-	if (!error && storey_plan_probe_failed)
-		error = storey_plan_probe_failed
-	if (!error && !storey_plan_probe_finished)
-		error = "the run stopped after [storey_plan_probe_checks] checks"
+	error = probe_guard_verdict(error)
 	text2file(error ? "FAIL [error]" : "PASS", "result.txt")
-	text2file(json_encode(list("checks" = storey_plan_probe_checks, "error" = error, "byond_build" = byond_build)), "receipt.json")
+	text2file(json_encode(list("checks" = probe_guard_checks, "error" = error, "byond_build" = byond_build)), "receipt.json")
 	del(world)
