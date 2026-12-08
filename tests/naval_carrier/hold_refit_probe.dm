@@ -136,6 +136,56 @@ var/naval_runtime_error = FALSE
 	var/list/plan = hull_gangplank_plan(low)
 	naval_check(islist(plan) && plan.len == 2 && plan[1] == locate(35, 10, 2), "a gangway on her main deck still runs over water to a pier")
 
+	var/datum/craft/C = osprey_tiller.craft
+	naval_check(isnull(hull_run_out_gangplank(low)) && low.planks.len == 2 && C.gangplank_refusal(), "the intact pier holds the source ship")
+	qdel(pier)
+	naval_check(!C.gangplank_refusal() && !C.turning_to && !low.planks.len, "removing the pier takes in its unsupported plank and releases the ship")
+
+	// Register both planks on the main deck of the same hull. The valid one
+	// comes first and must not hide an invalid later one.
+	pier = new(locate(37, 10, 2))
+	pier.updateturf()
+	var/obj/structure/railing/built/gunwale/gangway/way = new(locate(34, 11, 2))
+	way.set_dir(EAST)
+	var/obj/covers/repairedfloor/second_pier = new(locate(37, 11, 2))
+	second_pier.updateturf()
+	naval_check(isnull(hull_run_out_gangplank(way)) && isnull(hull_run_out_gangplank(low)), "both main-deck gangways can extend to separate piers")
+	var/obj/covers/repairedfloor/rope/boarding/gangplank/lower_first = low.planks[1]
+	var/obj/covers/repairedfloor/rope/boarding/gangplank/lower_last = low.planks[2]
+	qdel(pier)
+	naval_check(C.gangplank_refusal() && C.turning_to && way.planks.len == 2, "the correctly supported plank still holds the ship")
+	naval_check(!low.planks.len && QDELETED(lower_first) && QDELETED(lower_last) && !(low in hull_gangways_out), "the unsupported plank retracts during the same check")
+	naval_check(hull_take_in_gangplank(way) && !C.gangplank_refusal() && !C.turning_to, "taking in the last valid gangplank releases the ship")
+
+	naval_check(isnull(hull_run_out_gangplank(way)), "the main-deck gangway can extend again")
+	var/obj/covers/repairedfloor/rope/boarding/gangplank/first_plank = way.planks[1]
+	var/obj/covers/repairedfloor/rope/boarding/gangplank/last_plank = way.planks[2]
+	way.forceMove(locate(34, 12, 2))
+	naval_check(get_dist(way, first_plank) == 1 && !C.gangplank_refusal() && QDELETED(first_plank) && QDELETED(last_plank), "a sideways shift retracts the formerly adjacent gangplank")
+	way.forceMove(locate(34, 11, 2))
+	naval_check(isnull(hull_run_out_gangplank(way)), "the gangway can extend again after the shift")
+	way.set_dir(NORTH)
+	naval_check(!C.gangplank_refusal() && !way.planks.len && !C.turning_to, "turning the gate away also retracts both boards")
+
+	// Use an independent, lifted quay for the open-air landing; the recent
+	// hull port puts the Osprey's upper decking on the main map level.
+	var/obj/structure/railing/built/gunwale/gangway/raised = new(locate(40, 15, 3))
+	raised.set_dir(EAST)
+	var/turf/landing = locate(43, 15, 3)
+	var/obj/covers/repairedfloor/quay = new(landing)
+	quay.updateturf()
+	naval_check(isnull(hull_run_out_gangplank(raised)) && raised.planks.len == 2, "a raised quay takes two boards over open air")
+	first_plank = raised.planks[1]
+	last_plank = raised.planks[2]
+	qdel(quay)
+	naval_check(!hull_floor_in(landing) && building_open_turf(landing) && !QDELETED(first_plank) && !QDELETED(last_plank), "removing the raised quay leaves both boards lined up over open air")
+	C.gangplank_refusal()
+	naval_check(!raised.planks.len && QDELETED(first_plank) && QDELETED(last_plank) && !(raised in hull_gangways_out), "the next check retracts both boards when the raised landing is gone")
+	quay = new(landing)
+	quay.updateturf()
+	naval_check(isnull(hull_run_out_gangplank(raised)) && raised.planks.len == 2, "restoring the quay allows a new open-air gangplank")
+	naval_check(hull_take_in_gangplank(raised), "the raised plank can be stowed normally")
+
 // Foundering a level down takes her hold, a storey of her own tiles, with her.
 /proc/hold_depth_checks()
 	for (var/x = 48 to 53)
