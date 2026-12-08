@@ -20,7 +20,7 @@ from source_adapter import block,expr
 TABLE=(ROOT/'code/game/objects/structures/table.dm').read_text()
 RACK=(ROOT/'code/game/objects/structures/table_rack.dm').read_text()
 FRAME=(ROOT/'code/game/objects/structures/table_frames.dm').read_text()
-FIELDS=('frame','framestack','buildstack','framestackamount','buildstackamount','deconstructable','loc')
+FIELDS=('frame','framestack','buildstack','framestackamount','buildstackamount','deconstructable','loc','storey_fitting')
 
 
 def defaults(text,signature):
@@ -51,7 +51,11 @@ def project(text,signature,args):
             if not m:raise AssertionError('Unreviewed loop: '+line)
             line='for i in range(1,int('+expr(m[1],FIELDS)+')+1):'
         elif line.startswith('var/'):
-            left,right=line.split(' = ',1);line=left.rsplit('/',1)[-1]+' = '+expr(right,FIELDS)
+            left,right=line.split(' = ',1)
+            constructor=re.fullmatch(r'new ([\w/]+)\((.*)\)',right)
+            value=('construct('+expr(constructor[1],FIELDS)+','+expr(constructor[2],FIELDS)+')'
+                   if constructor else expr(right,FIELDS))
+            line=left.rsplit('/',1)[-1]+' = '+value
         elif line.startswith('new '):
             m=re.fullmatch(r'new ([\w/]+)\s*\((.*)\)',line)
             if not m:raise AssertionError('Unreviewed constructor: '+line)
@@ -69,7 +73,8 @@ class RefundFixture:
         if wooden:values.update(defaults(RACK,subtype+'\n'))
         self.model=NS(**values,loc='floor',deleted=False)
         self.outputs=Counter()
-        self.env=dict(construct=lambda kind,loc:self.outputs.update([kind]),
+        self.env=dict(construct=lambda kind,loc,*args:self.outputs.update([kind]),
+                      ispath=lambda path,parent:path==parent or path.startswith(parent+'/'),
                       qdel=lambda obj:setattr(obj,'deleted',True),get_turf=lambda obj:'floor',
                       QDELETED=lambda obj:obj is None or getattr(obj,'deleted',False),
                       to_chat=lambda *args:None,playsound=lambda *args:None,do_after=lambda *a,**k:wait,
@@ -79,7 +84,13 @@ class RefundFixture:
                       istype=lambda obj,kind:obj.type==kind)
 
     def call(self,source,signature,args,*values):
-        env=dict(self.env);exec(compile(project(source,signature,args),'<production refund>', 'exec'),env)
+        env=dict(self.env)
+        if not hasattr(self.model,'storey_fitting'):
+            self.model.storey_fitting=0
+        env['drop_table_component']=lambda kind:self.call(
+            FRAME, '/obj/structure/proc/drop_table_component(', 'part_type', kind
+        )
+        exec(compile(project(source,signature,args),'<production refund>', 'exec'),env)
         return env['procedure'](self.model,*values)
 
     def destroy(self,mode):
