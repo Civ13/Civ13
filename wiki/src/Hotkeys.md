@@ -13,8 +13,8 @@ This is a list of hotkeys for when the game is on **Hotkey Mode**. Use **Tab** t
 | S / South | Move Down |
 | A / West | Move Left |
 | D / East | Move Right |
-| A/D, W, S while riding | Riding a bicycle, motorcycle, forklift, raft or canoe: **A** and **D** (or the left and right arrow keys) turn it left and right while held, **W** (up) is the throttle (pedal, start the engine and shift up, or paddle while held) and **S** (down) brakes or shifts down |
-| CTRL+Arrow key, CTRL+W/A/S/D | Face that direction without moving. Riding a bicycle, motorcycle, forklift, raft or canoe, it turns the vehicle to face straight that way, square with the tiles |
+| A/D, W, S while riding | Riding a bicycle, motorcycle, forklift, raft or canoe: **A** and **D** (or the left and right arrow keys) turn it left and right while held (driving a car, truck, bus or tank, they turn it to any angle the same way), **W** (up) is the throttle (pedal, start the engine and shift up, or paddle while held) and **S** (down) brakes or shifts down |
+| CTRL+Arrow key, CTRL+W/A/S/D | Face that direction without moving. Riding a bicycle, motorcycle, forklift, raft or canoe, or driving a car, truck, bus or tank, it turns the vehicle to face straight that way, square with the tiles |
 | ALT+Movement key | Nudge 2 pixels for exact positioning (hold to keep sliding) |
 | Q, CTRL+Q | Drop item |
 | E, CTRL+E | Quick equip |

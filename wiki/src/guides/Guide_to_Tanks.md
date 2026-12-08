@@ -62,6 +62,17 @@ together.
     blitzkrieg/encirclement skills.(You will probably run over your own
     soldiers)
 
+    Holding **A** or **D** turns the tank smoothly to any angle, and it
+    drives the way it points. A tank can turn on the spot; cars, trucks
+    and buses steer the same way but only turn while rolling. The hull is
+    drawn turned a little towards your heading, and once you turn more
+    than halfway to the next side it swings round to face that side.
+    Driving at an angle into a wall, the vehicle slides along it and on
+    round its end instead of stopping dead; only a head-on hit is a crash.
+    **Ctrl and a direction key** swings it round to face straight that
+    way and eases it back into line with the tiles, which helps in tight
+    spaces.
+
 
 ### Instrument panels
 Every crew seat puts up a small instrument panel in the top right corner
