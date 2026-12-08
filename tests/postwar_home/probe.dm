@@ -125,6 +125,19 @@ var/ph_power = TRUE
 	D.process()
 	ph_check(!D.running && !D.finish_cycle(D.cycle_epoch), "a power cut stops the wash")
 	ph_power = TRUE
+	G.reagents.add_reagent("water", 10)
+	P.blood_DNA = list("probe" = "O+")
+	ph_check(D.start_cycle(), "a loaded dishwasher starts a fresh cycle")
+	var/interrupted_epoch = D.cycle_epoch
+	// The completion callback can run before the next power-poll tick.
+	ph_power = FALSE
+	ph_check(!D.finish_cycle(interrupted_epoch), "the finish callback detects a cut before the next poll")
+	ph_check(!D.running && D.icon_state == "dishwasher" && !(D in processing_objects), "an interrupted finish leaves the dishwasher idle")
+	ph_check(G.loc == D && G.reagents.get_reagent_amount("water") == 10 && P.loc == D && P.blood_DNA, "a cut leaves the dishes and their contents unchanged")
+	ph_power = TRUE
+	ph_check(D.start_cycle(), "power restored, the player can start a new cycle")
+	ph_check(!D.finish_cycle(interrupted_epoch) && D.running && G.reagents.get_reagent_amount("water") == 10, "the old callback cannot wash the new load")
+	ph_check(D.finish_cycle(D.cycle_epoch) && !G.reagents.total_volume && !P.blood_DNA, "a fresh powered cycle washes the dishes")
 	qdel(D)
 
 /proc/ph_microwave()
