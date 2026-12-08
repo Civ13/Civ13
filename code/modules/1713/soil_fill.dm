@@ -41,6 +41,8 @@
 		return TRUE
 	soil_piles = count
 	if (soil_piles >= SOIL_PILES_CISTERN)
+		if (reagents && reagents.total_volume > 0)
+			reagents.trans_to_turf(get_turf(src), reagents.total_volume)
 		visible_message("The cistern is filled in and buried.")
 		qdel(src)
 		return TRUE
@@ -49,7 +51,8 @@
 		reagents.maximum_volume = max_capacity * (SOIL_PILES_CISTERN - soil_piles) / SOIL_PILES_CISTERN
 		var/excess = reagents.total_volume - reagents.maximum_volume
 		if (excess > 0)
-			reagents.remove_any(excess)
+			reagents.trans_to_turf(get_turf(src), excess)
+		cistern_update_icon()
 	to_chat(user, SPAN_NOTICE("The cistern is [round(soil_piles * 100 / SOIL_PILES_CISTERN)]% filled with soil."))
 	return TRUE
 
