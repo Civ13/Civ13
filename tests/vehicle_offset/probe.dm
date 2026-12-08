@@ -1243,7 +1243,7 @@ var/list/vehicle_offset_probe_receipt = list()
 	CS.driver = cs_driver
 	CS.steer_any_driver = TRUE
 	for (var/wx = 36 to 44)
-		new /obj/structure/vehicle_offset_probe_wall(locate(wx, 21, 1))
+		new /obj/structure/vehicle_offset_probe_wall(locate(wx, 19, 1))
 	CS.steer_heading = 40
 	CS.steer_float = 40
 	CS.currentspeed = 1
@@ -1266,15 +1266,15 @@ var/list/vehicle_offset_probe_receipt = list()
 			var/list/box = vehicle_offset_probe_px(F)
 			cs_top = max(cs_top, F.y)
 			cs_left = min(cs_left, F.x)
-			if (box[2] + 31 >= 21 * 32 && box[2] <= 21 * 32 + 31 && box[1] + 31 >= 36 * 32 && box[1] <= 44 * 32 + 31)
+			if (box[2] + 31 >= 19 * 32 && box[2] <= 19 * 32 + 31 && box[1] + 31 >= 36 * 32 && box[1] <= 44 * 32 + 31)
 				cs_cut = TRUE
-		if (cs_top == 20 && cs_left >= 42)
+		if (cs_top == 18 && cs_left >= 43)
 			cs_slid = TRUE
-		if (cs_top >= 23)
+		if (cs_top >= 21)
 			break
 	var/cs_report = "[CS.x],[CS.y],[CS.moving],[CS.steer_angle()],[cs_ticks]"
 	vehicle_offset_probe_assert(cs_slid, "frame_slide_along_a_wall ([cs_report])")
-	vehicle_offset_probe_assert(CS.moving && CS.currentspeed == 1 && CS.x >= 45 && CS.y >= 21 && !cs_cut, "frame_slide_rounds_the_wall_end_without_cutting_it ([cs_report],[cs_cut])")
+	vehicle_offset_probe_assert(CS.moving && CS.currentspeed == 1 && CS.x >= 45 && CS.y >= 19 && !cs_cut, "frame_slide_rounds_the_wall_end_without_cutting_it ([cs_report],[cs_cut])")
 	// Turned off, the same car stops at the wall.
 	vehicle_steer_slide = FALSE
 	CS.steer_heading = 40
