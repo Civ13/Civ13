@@ -113,15 +113,9 @@
 			update_icon()
 		return
 	if (istype(src, /obj/structure/toilet/pit_latrine))
-		if (istype(I, /obj/item/weapon/barrier))
-			var/obj/structure/toilet/pit_latrine/PT = src
-			visible_message("[user] throws the dirt into \the [src].", "You throw the dirt into \the [src].")
-			PT.filled++
-			qdel(I)
-			if (PT.filled >= 4)
-				visible_message("The pit latrine gets covered.")
-				qdel(src)
-				return
+		var/obj/structure/toilet/pit_latrine/PT = src
+		if (PT.soil_fill_latrine(I, user))
+			return TRUE
 	if (istype(I, /obj/item/weapon/grab))
 		var/obj/item/weapon/grab/G = I
 		if (isliving(G.affecting))

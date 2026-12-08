@@ -219,7 +219,7 @@ var/list/sky_drop_map = list()
 	for(var/atom/movable/AM in src.contents)
 		Entered(AM)
 
-/turf/floor/broken_floor/Entered(atom/movable/A)
+/turf/floor/broken_floor/Entered(atom/movable/A, atom/old_loc)
 	. = ..()
 	if (!A || !A.loc)
 		return
@@ -248,7 +248,7 @@ var/list/sky_drop_map = list()
 				return
 			if (ishuman(A))
 				var/mob/living/human/H = A
-				H.fall_to_lower_level(locate(x, y, z - 1), TRUE)
+				H.fall_to_lower_level(locate(x, y, z - 1), TRUE, old_loc)
 				return
 			if (!A.persistence_set_z(A.z - 1))
 				return
@@ -273,11 +273,15 @@ var/list/sky_drop_map = list()
 
 // Building sky and legacy holes share one impact at the actual landing tile.
 // Entered() can recurse through the next hole before forceMove() returns.
-/mob/living/human/proc/fall_to_lower_level(turf/destination, legacy = FALSE)
+// walked_from: where the body stepped off from, so it can catch that edge.
+/mob/living/human/proc/fall_to_lower_level(turf/destination, legacy = FALSE, turf/walked_from = null)
 	if (!destination || destination == loc || !persistence_movement_allowed(src, destination))
 		return FALSE
 	var/first = !lower_level_fall
 	var/controlled = first && jump_down_edge_target == loc
+	// Stepped off an edge by accident: try to catch it (gap_jump.dm).
+	if (first && !controlled && edge_grab_on_walk_off(walked_from))
+		return FALSE
 	if (first)
 		lower_level_fall = list(0, null)
 	var/list/fall = lower_level_fall

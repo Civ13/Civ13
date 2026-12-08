@@ -256,10 +256,10 @@ var/below_deck_probe_checks = 0
 
 	// ---- Flooding ----
 	var/datum/hull_ledger/L = tiller.craft.ledger
-	L.water = L.capacity() * 0.3
+	L.water = L.capacity() * 0.1
 	foot.storey_tick(ann)
-	below_deck_probe_assert(ann.loft_floor && !isnull(ann.below_deck_warned_at), "knee_deep_warns")
-	L.water = L.capacity() * 0.6
+	below_deck_probe_assert(ann.loft_floor && !isnull(ann.below_deck_warned_at), "knee_deep_warns_in_a_cabin_that_is_her_bilge")
+	L.water = L.capacity() * 0.3
 	var/turf/ladder = get_turf(S)
 	ann.loft_check()
 	below_deck_probe_assert(!ann.loft_floor && ann.loc == ladder && ann.probe_oxy >= 10 && ann.invisibility == initial(ann.invisibility), "full_drives_her_up_the_ladder")
@@ -366,7 +366,7 @@ var/below_deck_probe_checks = 0
 	qdel(hold_wall)
 	below_deck_probe_assert(!hull_divides(bulkhead_at), "and_parts_her_no_more_once_gone")
 
-	// ---- The bilge: storey -2 under her hold, where her water shows first ----
+	// ---- The bilge: her lowest storey, where her water shows first ----
 	var/turf/bilge_at = locate(3, 26, 1)
 	below_deck_probe_assert(findtext(tile_build_refusal(bilge_at, /obj/structure/loft/below_deck/bilge), "under a hold floor"), "bilge_boards_need_a_hold_over_them")
 	below_deck_hold_lay(bilge_at)
@@ -374,7 +374,10 @@ var/below_deck_probe_checks = 0
 	var/obj/structure/loft/below_deck/bilge/bilge = new(bilge_at)
 	new /obj/structure/loft/below_deck/bilge(hold_hatch_at)
 	below_deck_probe_assert(bilge.storey == -2 && bilge.invisibility == storey_hide_level(-2) && bilge.dark && bilge.dark.invisibility == storey_hide_level(-2) && below_deck_at(bilge_at) != bilge && hull_bilge_at(bilge_at) == bilge, "the_bilge_is_its_own_storey_under_the_hold")
-	below_deck_probe_assert(findtext(tile_build_refusal(bilge_at, /obj/structure/loft/below_deck/bilge), "already"), "one_bilge_a_tile")
+	below_deck_probe_assert(hull_bilge_storey(bilge_at) == -2 && hull_bilge_storey(locate(4, 27, 1)) == -1 && hull_bilge_storey(locate(20, 20, 1)) == 0, "the_lowest_storey_is_her_bilge")
+	var/obj/structure/loft/below_deck/bilge/deeper = new(hold_hatch_at)
+	below_deck_probe_assert(deeper.storey == -3 && deeper.invisibility == storey_hide_level(-3) && hull_bilge_storey(hold_hatch_at) == -3 && hull_bilge_at(hold_hatch_at) == deeper, "bilge_boards_go_under_the_lowest_storey_as_deep_as_wanted")
+	qdel(deeper)
 	below_deck_probe_assert(storey_fitting_type(/obj/structure/loft_stairs/below_deck/hatch/bilge) && isnull(tile_build_refusal(bilge_at, /obj/structure/loft_stairs/below_deck/hatch/bilge)), "a_bilge_hatch_goes_in_the_hold_floor")
 	var/obj/structure/loft_stairs/below_deck/hatch/bilge/bilge_hatch = new(bilge_at)
 	bilge_hatch.storey_fitting_put(-1)
@@ -391,16 +394,20 @@ var/below_deck_probe_checks = 0
 	bilge_ledger.water = bilge_ledger.capacity() * 0.1
 	cy.below_deck_warned_at = null
 	below_deck_probe_assert(!below_deck_flood_tick(cy) && !isnull(cy.below_deck_warned_at) && cy.loft_floor == bilge, "water_shows_in_the_bilge_first")
-	below_deck_probe_assert(below_deck_flood_share(bilge_at) < hold_floor.flood_wet, "while_the_hold_is_still_dry ([below_deck_flood_share(bilge_at)])")
+	below_deck_probe_assert(below_deck_flood_share(bilge_at, -1) == 0 && below_deck_flood_share(bilge_at, -2) > 0.3, "while_the_hold_over_it_is_still_dry ([below_deck_flood_share(bilge_at, -1)])")
+	below_deck_probe_assert(below_deck_flood_share(locate(4, 27, 1), -1) > 0.3, "a_hold_with_nothing_under_it_is_her_bilge_there")
 	bilge_ledger.water = bilge_ledger.capacity() * 0.3
-	below_deck_probe_assert(below_deck_flood_tick(cy) && cy.loft_floor && cy.loft_floor.storey == -1 && cy.loc == bilge_at, "a_full_bilge_drives_her_crew_up_into_the_hold")
+	below_deck_probe_assert(below_deck_flood_tick(cy) && cy.loft_floor && cy.loft_floor.storey == -1 && cy.loc == bilge_at, "a_full_bilge_drives_her_crew_up_into_the_hold ([cy.loft_floor ? cy.loft_floor.storey : "none"] [cy.x],[cy.y] [below_deck_flood_share(bilge_at, -2)] [below_deck_nearest_companionway(bilge_at, null, -2)])")
 	below_deck_probe_assert(!cy.loft_climb(bilge_hatch), "nobody_goes_down_into_a_full_bilge")
 	bilge_ledger.water = 0
 	var/obj/structure/cellar_pump/bilge_pump = new(bilge_at)
 	bilge_pump.storey_fitting_put(-2)
-	var/obj/structure/cellar_pump/hold_pump = new(locate(4, 27, 1))
+	var/obj/structure/cellar_pump/hold_pump = new(bilge_at)
 	hold_pump.storey_fitting_put(-1)
-	below_deck_probe_assert(hull_bilge_pump_lift(bilge_pump, 8) == 10 && hull_bilge_pump_lift(hold_pump, 8) == 8, "a_pump_in_the_bilge_lifts_more")
+	var/obj/structure/cellar_pump/bottom_pump = new(locate(4, 27, 1))
+	bottom_pump.storey_fitting_put(-1)
+	below_deck_probe_assert(hull_bilge_pump_lift(bilge_pump, 8) == 10 && hull_bilge_pump_lift(hold_pump, 8) == 8 && hull_bilge_pump_lift(bottom_pump, 8) == 10, "a_pump_on_her_lowest_storey_lifts_more")
+	qdel(bottom_pump)
 	qdel(bilge_pump)
 	qdel(hold_pump)
 	below_deck_probe_assert(cy.loft_climb(bilge_hatch) && cy.loft_floor == bilge, "back_down_once_she_is_dry")
