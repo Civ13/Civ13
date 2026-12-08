@@ -107,7 +107,7 @@ var/global/list/tower_crane_fuels = list("diesel", "biodiesel", "gasoline")
 	reach = 6
 	fuel_limit = 60
 	no_fuel_text = "has an empty tank. Pour in diesel, biodiesel or gasoline first."
-	var/lift_levels = 3
+	lift_levels = 3
 
 /obj/structure/workshop_machine/shear_legs/crane/steam/tower/take_fuel(obj/item/I, mob/living/human/H)
 	var/obj/item/weapon/reagent_containers/C = I
