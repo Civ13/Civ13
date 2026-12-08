@@ -244,17 +244,27 @@
 //   character faces, the wind blowing in from where it comes, an amber dashed
 //   run for a click-to-move walk and a dot on the inner ring for each mark
 //   (green a rally point, red an enemy spotted); under it the land and the
-//   ground underfoot, then the SKY: the weather, the air, the wind and the
-//   outlook, with the time of day and the season. On the right the kinds of
-//   ground in sight, most first, with where the nearest lies; the WAYS ON,
-//   the edges of this land that lead to another; the walk in progress with
-//   STOP (X) and the marks the group shares, a rally point with a WALK key
-//   and an enemy spotted in red with none; and the character's own finds,
-//   newest first, in a list that scrolls. FORGET (F) asks again as FORGET
-//   ALL? and is sent only when pressed a second time within three seconds.
-//   Orders: mark (the mark's id), stop, forget. Land names, the names on the
-//   marks and the finds are players' words: escaped, and a mark's order is
-//   found by the row's number in the reading.
+//   ground underfoot and what is CARRIED of the gear that makes the page
+//   exact (COMPASS, RADIO, THERMO: lit when carried), then the SKY: the
+//   weather, the air, the wind and the outlook, with the time of day and the
+//   season. On the right the kinds of ground in sight, most first, with where
+//   the nearest lies; the WAYS ON, the edges of this land that lead to
+//   another; the walk in progress with STOP (X) and the marks the character
+//   knows of, a rally point with a WALK key and an enemy spotted in red with
+//   none; then side by side the PLACES the character remembers and their own
+//   FINDS, newest first, in lists that scroll. A place in this land is
+//   clicked to walk to it; its FORGET asks again as SURE? and REMEMBER (R)
+//   has the game ask the name of this spot. FORGET (F) of the finds asks
+//   again as FORGET ALL?; both are sent only when pressed a second time
+//   within three seconds.
+//   The page shows only what the character can know: a distance is in tiles
+//   when the reading carries one (dist >= 0, a compass) and otherwise the
+//   reading's rough word ("close", "a way off"); the air is a temperature
+//   only when the reading has one (a thermometer), else how it feels.
+//   Orders: mark (the mark's id), stop, forget, remember, goplace and
+//   unremember (the place's number). Land names, the names on the marks, the
+//   places and the finds are players' words: escaped, and an order is found
+//   by the row's number in the reading.
 //
 // The character at work (kind "work", code/modules/mfd/context_work.dm; only
 // on the context display):
@@ -862,26 +872,42 @@ button.dis u,button.dis:hover u{color:#35626c}
 #tv_stop small,#tv_forget small{font-size:10px;margin-right:7px;color:#4f8f9a}
 #tv_stop:hover small,#tv_stop:active small,#tv_stop.hit small,#tv_forget:hover small,#tv_forget:active small,#tv_forget.hit small{color:inherit}
 #tv_stop.dis small,#tv_forget.dis small{color:#35626c}
-#tv_marks{max-height:144px;padding:0 2px 1px 6px}
+#tv_marks{max-height:96px;padding:0 2px 1px 6px}
 .tvk{flex:0 0 48px;width:48px;font-size:10px;letter-spacing:1px;color:#7be495}
 .tvl{flex:0 0 46px;width:46px;text-align:right;font-size:10px;letter-spacing:1px;color:#4f8f9a}
 .tvm .rk{flex:0 0 50px;width:50px;margin:0 0 0 10px;padding-left:0;padding-right:0;text-align:center}
 .tvm .nok{flex:0 0 60px;width:60px}
+.tvm .rdd{flex:0 0 66px;width:66px}
 .tvm .rn small{color:#4f8f9a;font-size:10px;letter-spacing:1px;margin-right:6px}
 .tvm.spot .tvk,.tvm.spot .rn,.tvm.spot .rdw,.tvm.spot .rdd{color:#ff7a66}
 .tvm.spot .ra:before{background:#ff5d4a}
 .tvm.spot .ra:after{border-bottom-color:#ff5d4a}
 .tvm.spot{border-bottom-color:#3a1a16}
 #tv_finds{padding:0 2px 0 6px}
-.tvf{display:flex;align-items:flex-start;padding:4px 0 4px 2px;border-bottom:1px solid #0e2a33}
-.tvf .w0{flex:0 0 166px;width:166px;display:flex;align-items:center;height:18px;margin-top:-1px;line-height:16px;white-space:nowrap;overflow:hidden}
-.tvf .w0 .rdw{flex:0 0 70px;width:70px}
-.tvf .w0 .rdd{flex:0 0 62px;width:62px;text-align:left}
-.tvf .far{font-size:10px;letter-spacing:1px;color:#ffc869;overflow:hidden;text-overflow:ellipsis}
-.tvf .tx{flex:1 1 0;min-width:0;line-height:16px;color:#c9f3f7;word-wrap:break-word;padding-right:6px}
-#tv_ffoot{flex:0 0 auto;display:flex;align-items:center;height:30px;box-sizing:border-box;padding:0 4px 0 8px;border-top:1px solid #0e2a33;white-space:nowrap}
-#tv_ffoot span{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:1px;color:#4f8f9a}
-#tv_forget{flex:0 0 auto;height:22px;margin:0;text-align:center;padding:0 10px}
+.tvf{padding:3px 0 4px 2px;border-bottom:1px solid #0e2a33}
+.tvf .w0,.tvp .w0{display:flex;align-items:center;height:18px;white-space:nowrap;overflow:hidden}
+.tvf .w0 .rdw,.tvp .w0 .rdw{flex:0 0 auto;width:auto;margin-right:10px}
+.tvf .w0 .rdd,.tvp .w0 .rdd{flex:0 1 auto;width:auto;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis}
+.tvf .far,.tvp .far{flex:0 1 auto;min-width:0;font-size:10px;letter-spacing:1px;color:#ffc869;overflow:hidden;text-overflow:ellipsis}
+.tvf .tx{display:block;line-height:16px;color:#c9f3f7;word-wrap:break-word;padding-right:6px}
+#tv_ffoot,#tv_pfoot{flex:0 0 auto;display:flex;align-items:center;height:30px;box-sizing:border-box;padding:0 4px 0 8px;border-top:1px solid #0e2a33;white-space:nowrap}
+#tv_ffoot span,#tv_pfoot span{flex:1 1 0;min-width:0;margin-right:8px;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:1px;color:#4f8f9a}
+#tv_forget,#tv_rem{flex:0 0 auto;height:22px;margin:0;text-align:center;padding:0 10px}
+#tv_rem small{font-size:10px;margin-right:7px;color:#4f8f9a}
+#tv_rem:hover small,#tv_rem:active small,#tv_rem.hit small{color:inherit}
+#tv_bot{flex:1 1 0;min-height:0;display:flex}
+#tv_psec{flex:1 1 0;min-width:0;margin-right:6px}
+#tv_fsec{flex:1.2 1 0;min-width:0}
+#tv_places{flex:1 1 0;min-height:0;padding:0 2px 0 6px}
+.tvp{display:flex;align-items:center;height:38px;box-sizing:border-box;border-bottom:1px solid #0e2a33;white-space:nowrap}
+.tvp .pm{flex:1 1 0;min-width:0;padding:0 4px 0 6px;border-left:2px solid #0e2a33}
+.tvp .pm.go{border-left-color:#2a7f8f;cursor:pointer}
+.tvp .pm.go:hover{border-left-color:#9fe8f0;background:#0d2630}
+.tvp .pn{display:block;height:16px;line-height:16px;overflow:hidden;text-overflow:ellipsis;color:#e6fdff}
+.tvp .rk{flex:0 0 54px;width:54px;margin:0 0 0 4px;padding-left:0;padding-right:0;text-align:center;font-size:10px}
+.tvp .rk.ask{border-color:#ff5d4a;color:#ff7a66}
+.tvg{flex:0 0 auto;font-size:10px;letter-spacing:1px;margin-right:9px;color:#35626c}
+.tvg.on{color:#7be495}
 #tv_forget.ask{border-color:#ff5d4a;color:#ff7a66}
 #tv_forget.ask small{color:#ff7a66}
 #wk_act{padding:9px 10px 8px 10px}
@@ -1216,7 +1242,8 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='col' id='tv_right'>
 <div id='tv_top'><div class='sec' id='tv_gsec'><h2>GROUND IN SIGHT <span id='tv_gn'></span></h2><div id='tv_ground'></div></div><div class='sec'><h2>WAYS ON <span id='tv_en'></span></h2><div class='scr' id='tv_edges'></div></div></div>
 <div class='sec' id='tv_msec'><h2>MARKS &amp; ROUTE <span id='tv_mn'></span></h2><div id='tv_route'><div id='tv_rt'></div><button id='tv_stop' onclick="tvStop()" title='Stop walking: X'><small>X</small>STOP</button></div><div class='scr' id='tv_marks'></div></div>
-<div class='sec secf'><h2>FINDS <span id='tv_fn'></span></h2><div class='scr' id='tv_finds' style='flex:1 1 0;min-height:0'></div><div id='tv_ffoot'><span>YOUR OWN FINDS, NEWEST FIRST</span><button id='tv_forget' onclick="tvForget()" title='Forget every find: F, then F again'><small>F</small>FORGET</button></div></div>
+<div id='tv_bot'><div class='sec secf' id='tv_psec'><h2>PLACES <span id='tv_pn'></span></h2><div class='scr' id='tv_places'></div><div id='tv_pfoot'><span>CLICK ONE TO WALK</span><button id='tv_rem' onclick="tvRemember()" title='Remember this spot under a name: R'><small>R</small>REMEMBER</button></div></div>
+<div class='sec secf' id='tv_fsec'><h2>FINDS <span id='tv_fn'></span></h2><div class='scr' id='tv_finds' style='flex:1 1 0;min-height:0'></div><div id='tv_ffoot'><span>YOUR OWN, NEWEST FIRST</span><button id='tv_forget' onclick="tvForget()" title='Forget every find: F, then F again'><small>F</small>FORGET</button></div></div></div>
 </div></div></div>
 <div class='pg' id='p_work_WORK'><div class='col'>
 <div class='sec' id='wk_asec'><h2>IN HAND <span id='wk_an'></span></h2><div id='wk_act'></div></div>
@@ -3702,8 +3729,24 @@ return (d.described?'The room you stand in, as Look Around reads it.':'Nobody ha
 }
 
 // ---- the character out on foot (context_travel.dm): TRAVEL, on the context display
-// Land names, the names on the marks and the finds are players' words: always through esc(), never into a script.
-var TVASK=0;
+// Land names, the names on the marks, the places and the finds are players' words: always through esc(), never into a script.
+var TVASK=0,TVPASK=null;
+// a distance the character can measure (a compass: dist >= 0) in tiles, else the reading's rough word; nothing for what lies here
+function tvHas(X){return typeof X.dist=='number'&&X.dist>=0;}
+function tvDd(X,w){X=X||{};if(String(w)=='here')return '<span class="rdd"></span>';if(tvHas(X))return '<span class="rdd">'+rmDist(X.dist,w)+'</span>';return '<span class="rdd"'+(X.rough?' title="Roughly: a compass gives the distance"':'')+'>'+up(X.rough||'')+'</span>';}
+// in this land (a way and a distance or a rough word to it), or the land it lies in
+function tvNear(X){return (tvHas(X)||!!X.rough)&&(X.where=='here'||own(RDIR,String(X.where))!==undefined);}
+function tvWhere(X){return tvNear(X)?rmDir(X.where)+tvDd(X,X.where):'<span class="far">'+(X.where&&X.where!='elsewhere'?'IN '+up(X.where):'ELSEWHERE')+'</span>';}
+// the remembered places: a row is found by its number in the reading and sends the place's own number
+// its FORGET asks first, like the finds': the order goes only on a second press of the same place within three seconds
+function tvPlaces(){var ps=(R.d||{}).places||[],i,h='',X,now=new Date().getTime();if(TVPASK&&now-TVPASK.t>=3000)TVPASK=null;
+for(i=0;i<ps.length;i++){X=ps[i]||{};var near=tvNear(X),ask=TVPASK&&TVPASK.i==X.i&&TVPASK.n==X.name;
+h+='<div class="tvp"><div class="pm'+(near?' go" onclick="tvPlace('+i+')" title="Walk to this place':'" title="Not in this land')+'"><span class="pn">'+esc(X.name)+'</span><span class="w0">'+tvWhere(X)+'</span></div><button class="rk'+(ask?' ask':'')+'" onclick="tvUnrem('+i+')" title="'+(ask?'Press again to forget this place':'Forget this place: press twice')+'">'+(ask?'SURE?':'FORGET')+'</button></div>';}
+put('tv_pn',ps.length?String(ps.length):'');put('tv_places',h||'<div class="rnone">NO PLACES REMEMBERED<br><span style="font-size:11px">R remembers this spot under a name, to find the way back.</span></div>');}
+function tvPlace(n){var x=((R.d||{}).places||[])[n];if(!x||!tvNear(x))return;go('goplace',x.i);}
+function tvUnrem(n){var x=((R.d||{}).places||[])[n],now=new Date().getTime();if(!x)return;if(TVPASK&&TVPASK.i==x.i&&TVPASK.n==x.name&&now-TVPASK.t<3000){TVPASK=null;go('unremember',x.i);}else{TVPASK={i:x.i,n:x.name,t:now};setTimeout(tvPlaces,3050);}tvPlaces();}
+// REMEMBER sends no name: the game asks for it
+function tvRemember(){go('remember');flash('tv_rem');}
 function tvTime(s){s=Math.max(0,Math.round(Number(s)||0));var m=Math.floor(s/60),r=s%60;return m+':'+(r<10?'0':'')+r;}
 // a walk key carries the mark's own id, looked up in the reading the row was drawn from: only a rally point is walked to
 function tvGo(i){var ms=(R.d||{}).marks,x=ms?ms[i]:null;if(!x||x.kind!='rally')return;go('mark',x.id);}
@@ -3745,36 +3788,44 @@ g.font='10px '+FONT;g.textAlign='left';g.fillStyle=wf!==undefined?C.fg:C.dim;g.f
 if(rd!==undefined){g.textAlign='right';g.fillStyle=C.amber;g.fillText('WALKING '+BRGS[rt.dir],W-6,H-5);}
 }
 function travel(d){
-var sky=d.sky||{},gr=d.ground||[],ms=d.marks||[],ed=d.edges||[],fs=d.finds||[],rt=d.route,i,h='',X,w,most=1,spots=0;
+var sky=d.sky||{},gr=d.ground||[],ms=d.marks||[],ed=d.edges||[],fs=d.finds||[],rt=d.route,G=d.gear,i,h='',X,w,most=1,spots=0;
 put('tv_hn',up(d.heading||''));tvRose(d);
-put('tv_at','<div><span class="k">LAND</span><span class="n">'+up(d.land||'')+'</span></div><div><span class="k">UNDERFOOT</span><span class="n">'+up(d.here||'')+'</span></div>');
+put('tv_at','<div><span class="k">LAND</span><span class="n">'+up(d.land||'')+'</span></div><div><span class="k">UNDERFOOT</span><span class="n">'+up(d.here||'')+'</span></div>'
+// what is carried of the gear that makes the page exact: lit when carried
++(G?'<div><span class="k">CARRIED</span>'+tvGear(G.compass,'COMPASS','distances in tiles','distances are rough')+tvGear(G.radio,'RADIO','the marks your group shares','only your own marks show')+tvGear(G.thermometer,'THERMO','the air temperature','the air is told by feel')+'</div>':''));
 // the sky
 put('tv_sn',up(sky.time||'')+(sky.time&&sky.season?' &middot; ':'')+up(sky.season||''));
 $('tv_wx').className=sky.sheltered?'un':'';put('tv_wx',sky.sheltered?'UNDER COVER':up(sky.weather||'-'));
-var t=Number(sky.temp);
-put('tv_skv','<div class="tvs"><span class="k">AIR</span><span class="n'+(t<=0?' amb':t>=35?' bad':'')+'">'+(isNaN(t)?'-':Math.round(t)+' &deg;C')+'</span></div><div class="tvs"><span class="k">WIND</span><span class="n">'+up(sky.wind||'-')+'</span></div><div class="tvs"><span class="k">FROM</span>'+(sky.wind_from?rmDir(sky.wind_from):'<span class="n dim">-</span>')+'</div>');
+// the air: a temperature only when the character can measure it, else how it feels
+var hasT=typeof sky.temp=='number',t=hasT?sky.temp:NaN,feel=String(sky.feel||'');
+put('tv_skv','<div class="tvs"><span class="k">AIR</span><span class="n'+((hasT?t<=0:feel=='bitter'||feel=='freezing')?' amb':t>=35?' bad':'')+'"'+(!hasT&&feel?' title="How it feels: a thermometer gives the temperature"':'')+'>'+(hasT?Math.round(t)+' &deg;C':feel?up(feel):'-')+'</span></div><div class="tvs"><span class="k">WIND</span><span class="n">'+up(sky.wind||'-')+'</span></div><div class="tvs"><span class="k">FROM</span>'+(sky.wind_from?rmDir(sky.wind_from):'<span class="n dim">-</span>')+'</div>');
 $('tv_out').className='scr'+(sky.outlook?'':' un');put('tv_out','<div>'+(sky.outlook?esc(sky.outlook):sky.sheltered?'No sky to read from under cover.':'No outlook to read.')+'</div>');
 // the ground in sight
 for(i=0;i<gr.length;i++)most=Math.max(most,Number((gr[i]||{}).count)||0);
 for(i=0;i<gr.length&&i<4;i++){X=gr[i]||{};h+='<div class="rf"><span class="rn">'+esc(X.name)+'</span><span class="tvb"><i style="width:'+Math.round(100*(Number(X.count)||0)/most)+'%"></i></span><span class="tvc">'+Math.round(Number(X.count)||0)+'</span>'+rmDir(X.dir)+'</div>';}
 put('tv_gn',gr.length?'TILES &middot; NEAREST':'');put('tv_ground',h||'<div class="rnone">NOTHING IN SIGHT</div>');
 // the edges of this land that lead on
-h='';for(i=0;i<ed.length;i++){X=ed[i]||{};h+='<div class="rf">'+rmDir(X.side)+'<span class="rn">'+esc(X.to)+'</span><span class="rdd">'+rmDist(X.dist,'')+'</span></div>';}
+h='';for(i=0;i<ed.length;i++){X=ed[i]||{};h+='<div class="rf">'+rmDir(X.side)+'<span class="rn">'+esc(X.to)+'</span>'+tvDd(X,'')+'</div>';}
 put('tv_en',ed.length?String(ed.length):'');put('tv_edges',h||'<div class="rnone">NO EDGE LEADS ON FROM HERE</div>');
 // the walk and the marks
 $('tv_route').className=rt?'on':'';$('tv_stop').className=rt?'stop':'dis';$('tv_stop').title=rt?'Stop walking: X':'You are not walking anywhere';
-put('tv_rt',rt?'<span class="k amb">WALKING</span>'+rmDir(rt.dir)+'<span class="rdd">'+rmDist(rt.dist,rt.dir)+'</span><span class="k">'+Math.round(Number(rt.steps)||0)+(rt.steps==1?' STEP':' STEPS')+' LEFT</span>':'<span class="k">NOT WALKING</span><span class="dim">Click the ground, or WALK to a rally point.</span>');
+put('tv_rt',rt?'<span class="k amb">WALKING</span>'+rmDir(rt.dir)+tvDd(rt,rt.dir)+'<span class="k">'+Math.round(Number(rt.steps)||0)+(rt.steps==1?' STEP':' STEPS')+' LEFT</span>':'<span class="k">NOT WALKING</span><span class="dim">Click the ground, or WALK to a rally point.</span>');
 h='';for(i=0;i<ms.length;i++){X=ms[i]||{};var rally=X.kind=='rally';if(!rally)spots++;
-h+='<div class="rf tvm'+(rally?'':' spot')+'"><span class="tvk">'+(rally?'RALLY':'ENEMY')+'</span><span class="rn">'+(X.by?'<small>BY</small>'+esc(X.by):'')+'</span>'+rmDir(X.dir)+'<span class="rdd">'+rmDist(X.dist,X.dir)+'</span><span class="tvl" title="Until it fades">'+tvTime(X.left)+'</span>'+(rally?'<button class="rk" onclick="tvGo('+i+')" title="Walk to this rally point">WALK</button>':'<span class="nok"></span>')+'</div>';}
-put('tv_mn',ms.length?(spots?'<b style="font-weight:normal;background:#04090c;color:#ff7a66;padding:0 5px">'+spots+(spots==1?' ENEMY':' ENEMIES')+'</b> ':'')+ms.length:'');put('tv_marks',h||'<div class="rnone">NONE SHARED</div>');
+h+='<div class="rf tvm'+(rally?'':' spot')+'"><span class="tvk">'+(rally?'RALLY':'ENEMY')+'</span><span class="rn">'+(X.by?'<small>BY</small>'+esc(X.by):'')+'</span>'+rmDir(X.dir)+tvDd(X,X.dir)+'<span class="tvl" title="Until it fades">'+tvTime(X.left)+'</span>'+(rally?'<button class="rk" onclick="tvGo('+i+')" title="Walk to this rally point">WALK</button>':'<span class="nok"></span>')+'</div>';}
+put('tv_mn',ms.length?(spots?'<b style="font-weight:normal;background:#04090c;color:#ff7a66;padding:0 5px">'+spots+(spots==1?' ENEMY':' ENEMIES')+'</b> ':'')+ms.length:'');put('tv_marks',h||(G&&!G.radio?'<div class="rnone">NO MARKS OF YOUR OWN<br><span style="font-size:11px">A radio brings the marks your group shares.</span></div>':'<div class="rnone">NO MARKS</div>'));
+// the remembered places
+tvPlaces();
 // the finds
-h='';for(i=0;i<fs.length;i++){X=fs[i]||{};var near=Number(X.dist)>=0&&(X.where=='here'||own(RDIR,String(X.where))!==undefined);
-h+='<div class="tvf"><span class="w0">'+(near?rmDir(X.where)+'<span class="rdd">'+rmDist(X.dist,X.where)+'</span>':'<span class="far">'+(X.where?'IN '+up(X.where):'ELSEWHERE')+'</span>')+'</span><span class="tx">'+esc(X.text)+'</span></div>';}
+h='';for(i=0;i<fs.length;i++){X=fs[i]||{};
+h+='<div class="tvf"><span class="w0">'+tvWhere(X)+'</span><span class="tx">'+esc(X.text)+'</span></div>';}
 put('tv_fn',fs.length?String(fs.length):'');put('tv_finds',h||'<div class="rnone">NO FINDS YET<br><span style="font-size:11px">What a prospector\'s kit, a survey, an oil seep or foraging tells you is kept here.</span></div>');
 tvAsk();
 }
+function tvGear(has,name,gives,without){return '<span class="tvg'+(has?' on':'')+'" title="'+(has?'Carried: gives '+gives:'Not carried: '+without)+'">'+name+'</span>';}
+// said in words too, for a reader that cannot see which tags are lit
 function travelSay(d){
-return 'Where you face and what you know of the land around you, north up on the rose.'+(d.route?' X stops your walk.':'')+' WALK goes to a rally point; an enemy spotted shows red.'+((d.finds||[]).length?' F twice forgets your finds.':'');
+var G=d.gear,m=[];if(G){if(!G.compass)m.push('compass (distances)');if(!G.radio)m.push('radio (shared marks)');if(!G.thermometer)m.push('thermometer (air)');}
+return 'The land as you know it, north up.'+(m.length?' Not carried: '+m.join(', ')+'.':G?' Compass, radio and thermometer carried.':'')+(d.route?' X stops your walk.':'')+' WALK goes to a rally point.'+' R remembers this spot'+((d.places||[]).length?'; click a place to walk there.':'.')+((d.finds||[]).length?' F twice forgets your finds.':'');
 }
 
 // ---- the character at work (context_work.dm): WORK, on the context display
@@ -3819,7 +3870,7 @@ else if(R.kind=='aircraft'&&SHOWN=='aircraft/FLIGHT'){for(i=0;i<FKEYS.length;i++
 else if(R.kind=='train'&&SHOWN=='train/TRAIN'&&(k==37||k==39)){used=true;tpage(TPG+(k==39?1:-1));}
 else if(R.kind=='building'&&SHOWN.indexOf('building/')==0){var bo=k==33||k==38?'up':k==34||k==40?'down':k==36?'here':k==84?'trace':k==68?'designer':'';if(bo){used=true;if(!e.repeat){bGo(bo);flash('bp_'+bo);}}}
 else if(R.kind=='room'&&SHOWN=='room/ROOM'&&(k==76||k==66)){used=true;if(!e.repeat)rmKey(k==76?'around':'plan');}
-else if(R.kind=='travel'&&SHOWN=='travel/TRAVEL'&&(k==88||k==70)){used=true;if(!e.repeat){if(k==88)tvStop();else tvForget();}}
+else if(R.kind=='travel'&&SHOWN=='travel/TRAVEL'&&(k==88||k==70||k==82)){used=true;if(!e.repeat){if(k==88)tvStop();else if(k==70)tvForget();else tvRemember();}}
 else if(R.kind=='work'&&SHOWN=='work/WORK'&&k==79){used=true;if(!e.repeat)wkOpen();}
 if(!used)return;
 if(e.preventDefault)e.preventDefault();return false;};

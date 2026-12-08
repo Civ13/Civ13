@@ -278,7 +278,7 @@ var/list/room_fixture_failures = list()
 	var/list/ground = R["ground"]
 	var/list/first = ground && ground.len ? ground[1] : null
 	var/list/sky = R["sky"]
-	room_fixture_check(pages && pages.len == 1 && pages[1] == "TRAVEL" && R["heading"] == "west" && R["here"] == owner.loc.name && first && first["count"] > 0 && istext(sky["weather"]) && isnum(sky["temp"]) && islist(R["marks"]) && islist(R["edges"]) && islist(R["finds"]), "the TRAVEL page reads the heading, the ground and the sky")
+	room_fixture_check(pages && pages.len == 1 && pages[1] == "TRAVEL" && R["heading"] == "west" && R["here"] == owner.loc.name && first && first["count"] > 0 && istext(sky["weather"]) && isnull(sky["temp"]) && istext(sky["feel"]) && islist(R["marks"]) && islist(R["edges"]) && islist(R["finds"]), "the TRAVEL page reads the heading, the ground and the sky")
 	var/turf/T = owner.loc
 	owner.field_finds = null
 	owner.note_field_find("Foraged <b>berries</b>.", T)
@@ -287,7 +287,7 @@ var/list/room_fixture_failures = list()
 	var/list/F1 = owner.field_finds[1]
 	var/list/finds = survey.mfd_reading("TRAVEL", owner, null)["finds"]
 	var/list/shown = finds[1]
-	room_fixture_check(owner.field_finds.len == 2 && F1["t"] == "Foraged berries." && F1["x"] == 7 && shown["text"] == "Foraged berries." && shown["dist"] == 1, "finds are kept newest first, without markup, the same find close by replacing the older")
+	room_fixture_check(owner.field_finds.len == 2 && F1["t"] == "Foraged berries." && F1["x"] == 7 && shown["text"] == "Foraged berries." && shown["dist"] == -1 && shown["rough"] == "close", "finds are kept newest first, without markup, the same find close by replacing the older")
 	for (var/i in 1 to 25)
 		owner.note_field_find("Find [i].", locate(1 + (i % 14), 14, 1))
 	var/list/newest = owner.field_finds[1]
@@ -300,6 +300,36 @@ var/list/room_fixture_failures = list()
 	var/list/carried_first = carried && carried.len ? carried[1] : null
 	room_fixture_check(clean && clean.len == 1 && C && islist(C["finds"]) && carried && carried.len == 20 && carried_first && carried_first["t"] == "Find 25.", "finds travel with the character and junk is dropped")
 	room_fixture_check(isnull(survey.mfd_order("TRAVEL", "forget", null, owner, null)) && isnull(owner.field_finds) && istext(survey.mfd_order("TRAVEL", "stop", null, owner, null)) && istext(survey.mfd_order("TRAVEL", "mark", "nothing", owner, null)), "finds can be forgotten; stop and mark refuse when there is nothing")
+	// Gear turns rough words into numbers (Val 2026-12-08: knowledge needs equipment).
+	var/datum/field_mark/own = new("spot", locate(9, 1, 1), owner, list("self"), 300)
+	field_marks += own
+	var/list/no_gear = survey.mfd_reading("TRAVEL", owner, null)
+	var/list/own_row = no_gear["marks"] && length(no_gear["marks"]) ? no_gear["marks"][1] : null
+	room_fixture_check(own_row && own_row["by"] == "you" && own_row["dist"] == -1 && own_row["rough"] == "close" && !no_gear["gear"]["compass"], "without a compass a mark reads as a rough distance")
+	var/obj/item/weapon/compass/compass = new(owner)
+	var/obj/item/weapon/thermometer/thermometer = new(owner)
+	var/list/geared = survey.mfd_reading("TRAVEL", owner, null)
+	var/list/geared_row = geared["marks"] && length(geared["marks"]) ? geared["marks"][1] : null
+	room_fixture_check(geared_row && geared_row["dist"] == 3 && isnum(geared["sky"]["temp"]) && geared["gear"]["compass"] && geared["gear"]["thermometer"] && !geared["gear"]["radio"], "a compass gives metres and a thermometer the temperature")
+	field_marks -= own
+	qdel(compass)
+	qdel(thermometer)
+	// Remembered places: named, newest first, carried, walked to and forgotten.
+	owner.remembered_places = null
+	var/home_why = survey.mfd_order("TRAVEL", "remember", "My <i>house</i>", owner, null)
+	owner.forceMove(locate(12, 1, 1))
+	survey.mfd_order("TRAVEL", "remember", "Well", owner, null)
+	var/list/places = survey.mfd_reading("TRAVEL", owner, null)["places"]
+	var/list/well = places && places.len == 2 ? places[1] : null
+	var/list/house = places && places.len == 2 ? places[2] : null
+	room_fixture_check(isnull(home_why) && well && well["name"] == "Well" && well["where"] == "here" && house && house["name"] == "My house" && house["where"] == "west" && house["dist"] == -1 && house["rough"] == "close", "a character remembers places and the way back to them")
+	room_fixture_check(istext(survey.mfd_order("TRAVEL", "remember", "  ", owner, null)) && istext(survey.mfd_order("TRAVEL", "goplace", "9", owner, null)), "a place needs a name and an unknown place refuses")
+	var/list/C2 = owner.region_travel_condition()
+	arrival.remembered_places = null
+	arrival.region_travel_restore_condition(C2)
+	room_fixture_check(arrival.remembered_places && arrival.remembered_places.len == 2 && length(context_places_clean(list(list("n" = "ok", "r" = "", "x" = 1, "y" = 1, "z" = 1), list("n" = 3)))) == 1, "remembered places travel with the character and junk is dropped")
+	room_fixture_check(isnull(survey.mfd_order("TRAVEL", "unremember", "1", owner, null)) && owner.remembered_places.len == 1, "a place can be forgotten")
+	owner.remembered_places = null
 	qdel(arrival)
 	qdel(survey)
 	owner.forceMove(locate(5, 5, 1))

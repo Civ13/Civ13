@@ -7,17 +7,24 @@
 // - heading, the land and its region, the season and time of day;
 // - the ground underfoot and the kinds of ground in sight around it;
 // - the sky as the almanac reads it (open or sheltered, the weather, the
-//   wind and where it comes from, the outlook) and the air temperature;
-// - the marks their group shares (spots and rally points, cmss13_marks.dm),
-//   their click-to-move walk in progress, and the edges of this land that
-//   lead on to another, with how far off each one is;
+//   wind and where it comes from, the outlook) and how the air feels;
+// - their own marks, and with a radio the marks their group shares (spots and
+//   rally points, cmss13_marks.dm); their click-to-move walk in progress, and
+//   the edges of this land that lead on to another;
+// - the places they chose to remember (their house, a camp), so they can find
+//   the way back;
 // - their own finds: what the prospector's kit, a seismic survey, an oil seep
 //   or foraging actually told them (field_finds below), newest first.
 //
 // It shows only what the character already knows or can see from where they
-// stand: never a field they have not sampled or ground they cannot see. The
-// finds travel with the character (region_travel_condition.dm) and are kept
-// with the body, so a new character starts with none. Nothing else is saved.
+// stand: never a field they have not sampled or ground they cannot see, and
+// never what other people know unless their gear tells them. Equipment turns
+// the rough words into numbers: a compass gives distances in metres, a
+// thermometer the air temperature, a radio the marks other people share and
+// who made them. Without them the page says "close", "a way off", "cold".
+// The finds and remembered places travel with the character
+// (region_travel_condition.dm) and are kept with the body, so a new
+// character starts with none. Nothing else is saved.
 // ============================================================
 
 #define CONTEXT_TRAVEL_SIGHT 3        // tiles around the character whose ground is counted
@@ -26,6 +33,8 @@
 #define CONTEXT_FINDS_MAX 20          // finds a character keeps
 #define CONTEXT_FIND_TEXT_MAX 160     // characters of one find's text
 #define CONTEXT_FIND_SAME 3           // tiles within which the same find replaces the older one
+#define CONTEXT_PLACES_MAX 10         // places a character remembers
+#define CONTEXT_PLACE_NAME_MAX 40     // characters of a remembered place's name
 
 // Saved with the body and carried between regions: newest first, each
 // list("t" = text, "r" = region id, "x", "y", "z").
@@ -45,6 +54,40 @@
 	field_finds.Insert(1, list(list("t" = text, "r" = region, "x" = T.x, "y" = T.y, "z" = T.z)))
 	if (field_finds.len > CONTEXT_FINDS_MAX)
 		field_finds.Cut(CONTEXT_FINDS_MAX + 1)
+
+// Saved with the body and carried between regions: newest first, each
+// list("n" = name, "r" = region id, "x", "y", "z").
+/mob/living/human/var/list/remembered_places = null
+
+/// Remembers T under name, replacing a place of the same name or one within CONTEXT_FIND_SAME tiles. Returns null or why not.
+/mob/living/human/proc/remember_place(name, turf/T)
+	if (!istype(T))
+		return "You are nowhere to remember."
+	name = istext(name) ? trim(copytext(strip_html_properly(name), 1, CONTEXT_PLACE_NAME_MAX + 1)) : ""
+	if (!length(name))
+		return "Name the place first."
+	var/region = context_travel_region_id()
+	LAZYINITLIST(remembered_places)
+	for (var/list/P in remembered_places.Copy())
+		if (P["n"] == name || (P["r"] == region && P["z"] == T.z && abs(P["x"] - T.x) <= CONTEXT_FIND_SAME && abs(P["y"] - T.y) <= CONTEXT_FIND_SAME))
+			remembered_places -= list(P)
+	remembered_places.Insert(1, list(list("n" = name, "r" = region, "x" = T.x, "y" = T.y, "z" = T.z)))
+	if (remembered_places.len > CONTEXT_PLACES_MAX)
+		remembered_places.Cut(CONTEXT_PLACES_MAX + 1)
+	return null
+
+/// Returns remembered places as they may travel: at most CONTEXT_PLACES_MAX well-formed entries, or null.
+/proc/context_places_clean(list/places)
+	if (!islist(places))
+		return null
+	var/list/out = list()
+	for (var/list/P in places)
+		if (out.len >= CONTEXT_PLACES_MAX)
+			break
+		if (!istext(P["n"]) || !length(P["n"]) || !istext(P["r"]) || !isnum(P["x"]) || !isnum(P["y"]) || !isnum(P["z"]))
+			continue
+		out += list(list("n" = copytext(P["n"], 1, CONTEXT_PLACE_NAME_MAX + 1), "r" = copytext(P["r"], 1, 41), "x" = round(P["x"]), "y" = round(P["y"]), "z" = round(P["z"])))
+	return out.len ? out : null
 
 /// Returns this world's region id, or "" off the shard group.
 /proc/context_travel_region_id()
@@ -103,6 +146,61 @@
 		return shard_group.name
 	return map && length(map.title) ? map.title : "Open land"
 
+// What the character carries decides how exact the page can be.
+/// Returns TRUE when the owner carries a thing of type path (worn, held or packed).
+/obj/context_travel_survey/proc/carries(path)
+	for (var/obj/item/I in owner.get_contents())
+		if (istype(I, path))
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when the owner carries a compass, which gives distances.
+/obj/context_travel_survey/proc/has_compass()
+	return carries(/obj/item/weapon/compass)
+
+/// Returns TRUE when the owner carries a radio, which brings other people's marks.
+/obj/context_travel_survey/proc/has_radio()
+	return carries(/obj/item/weapon/radio)
+
+/// Returns TRUE when the owner carries a filled thermometer.
+/obj/context_travel_survey/proc/has_thermometer()
+	for (var/obj/item/weapon/thermometer/I in owner.get_contents())
+		if (!istype(I, /obj/item/weapon/thermometer/empty))
+			return TRUE
+	return FALSE
+
+/// Returns the distance in tiles when the owner has a compass, else -1.
+/obj/context_travel_survey/proc/measured(dist, compass)
+	return compass ? dist : -1
+
+/// Returns how far dist tiles feels without anything to measure it.
+/proc/context_travel_rough(dist)
+	if (dist <= 0)
+		return "here"
+	if (dist <= 10)
+		return "close"
+	if (dist <= 40)
+		return "near"
+	if (dist <= 150)
+		return "a way off"
+	return "far"
+
+/// Returns how the air feels at celsius to someone with no thermometer.
+/proc/context_travel_feel(celsius)
+	if (celsius < -10)
+		return "bitter"
+	if (celsius < 1)
+		return "freezing"
+	if (celsius < 10)
+		return "cold"
+	if (celsius < 18)
+		return "cool"
+	if (celsius < 26)
+		return "mild"
+	if (celsius < 33)
+		return "warm"
+	return "hot"
+
 /// Returns the direction word from the owner to A, or "here".
 /obj/context_travel_survey/proc/way(atom/A)
 	var/turf/T = get_turf(A)
@@ -143,20 +241,33 @@
 	var/wind = weather_wind_at(T)
 	var/from = wind_from_dir()
 	var/feel = owner.outside_temperature_c(T)
+	var/celsius = round(isnum(feel) ? feel : get_temp(owner))
 	return list(
 		"sheltered" = sheltered,
 		"weather" = sheltered ? "sheltered" : farmers_almanac_weather_phrase(weather_look_at(T)),
 		"wind" = weather_wind_word(wind),
 		"wind_from" = wind > 0 && from ? dir2text(from) : "",
 		"outlook" = sheltered ? "" : weather_forecast_line(T),
-		"temp" = round(isnum(feel) ? feel : get_temp(owner)),
+		"temp" = has_thermometer() ? celsius : null,
+		"feel" = context_travel_feel(celsius),
 		"time" = "[time_of_day]",
 		"season" = farmers_almanac_season_name(season))
 
-/// Returns the marks the owner's groups share with them, nearest first.
+/// Returns the marks the owner may know of: their own, and with a radio the ones their groups share.
+/obj/context_travel_survey/proc/known_marks()
+	var/list/all = field_marks_for(owner)
+	if (has_radio())
+		return all
+	. = list()
+	for (var/datum/field_mark/M in all)
+		if (M.owner == owner)
+			. += M
+
+/// Returns the marks the owner knows of, nearest first.
 /obj/context_travel_survey/proc/marks()
 	. = list()
-	var/list/all = field_marks_for(owner)
+	var/list/all = known_marks()
+	var/compass = has_compass()
 	while (all.len && length(.) < CONTEXT_TRAVEL_MARKS)
 		var/datum/field_mark/best = null
 		for (var/datum/field_mark/M in all)
@@ -168,7 +279,8 @@
 			"kind" = best.kind,
 			"by" = best.owner == owner ? "you" : best.owner ? best.owner.real_name : "",
 			"dir" = way(best.where),
-			"dist" = get_dist(owner, best.where),
+			"dist" = measured(get_dist(owner, best.where), compass),
+			"rough" = context_travel_rough(get_dist(owner, best.where)),
 			"left" = max(0, round((best.expires - world.time) / 10))))
 
 /// Returns the owner's walk in progress, or null.
@@ -176,7 +288,8 @@
 	var/datum/click_route/R = owner.click_route
 	if (!R || !R.goal || !islist(R.path))
 		return null
-	return list("dir" = way(R.goal), "dist" = get_dist(owner, R.goal), "steps" = max(0, R.path.len - R.index + 1))
+	var/dist = get_dist(owner, R.goal)
+	return list("dir" = way(R.goal), "dist" = measured(dist, has_compass()), "rough" = context_travel_rough(dist), "steps" = max(0, R.path.len - R.index + 1))
 
 // The edges of this land that lead on, on the level crossings are walked:
 // which way, how far to the border and the land beyond.
@@ -188,6 +301,7 @@
 	if (!links || !T || !map || T.z != map.edge_crossing_z)
 		return
 	var/list/rows = list()
+	var/compass = has_compass()
 	for (var/side in list("north", "east", "south", "west"))
 		if (!links[side])
 			continue
@@ -195,7 +309,7 @@
 		for (var/id in region_edge_destinations(side))
 			if (!region_edge_span(side, id))
 				continue
-			rows += list(list("side" = side, "to" = shard_group ? "[shard_group.region_name(id)]" : "[id]", "dist" = dist))
+			rows += list(list("side" = side, "to" = shard_group ? "[shard_group.region_name(id)]" : "[id]", "dist" = dist, "shown" = measured(dist, compass), "rough" = context_travel_rough(dist)))
 	while (rows.len)
 		var/best = 1
 		for (var/i in 2 to rows.len)
@@ -203,8 +317,9 @@
 			var/list/b = rows[best]
 			if (a["dist"] < b["dist"])
 				best = i
-		. += list(rows[best])
+		var/list/row = rows[best]
 		rows.Cut(best, best + 1)
+		. += list(list("side" = row["side"], "to" = row["to"], "dist" = row["shown"], "rough" = row["rough"]))
 
 /// Returns the owner's finds as the page shows them, newest first.
 /obj/context_travel_survey/proc/finds()
@@ -213,13 +328,35 @@
 		return
 	var/turf/T = get_turf(owner)
 	var/region = context_travel_region_id()
+	var/compass = has_compass()
 	for (var/list/F in owner.field_finds)
 		var/here = F["r"] == region && T && F["z"] == T.z
 		var/turf/at = here ? locate(F["x"], F["y"], F["z"]) : null
 		. += list(list(
 			"text" = F["t"],
 			"where" = here ? (at ? way(at) : "") : (shard_group ? "[shard_group.region_name(F["r"])]" : "elsewhere"),
-			"dist" = at ? get_dist(owner, at) : -1))
+			"dist" = at ? measured(get_dist(owner, at), compass) : -1,
+			"rough" = at ? context_travel_rough(get_dist(owner, at)) : ""))
+
+/// Returns the places the owner remembers, newest first, with the way to each one in this land.
+/obj/context_travel_survey/proc/places()
+	. = list()
+	if (!owner.remembered_places)
+		return
+	var/turf/T = get_turf(owner)
+	var/region = context_travel_region_id()
+	var/compass = has_compass()
+	var/i = 0
+	for (var/list/P in owner.remembered_places)
+		i++
+		var/here = P["r"] == region && T && P["z"] == T.z
+		var/turf/at = here ? locate(P["x"], P["y"], P["z"]) : null
+		. += list(list(
+			"i" = i,
+			"name" = P["n"],
+			"where" = at ? way(at) : (P["r"] != region && shard_group ? "[shard_group.region_name(P["r"])]" : "elsewhere"),
+			"dist" = at ? measured(get_dist(owner, at), compass) : -1,
+			"rough" = at ? context_travel_rough(get_dist(owner, at)) : ""))
 
 /obj/context_travel_survey/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
 	if (page != "TRAVEL" || user != owner || !isturf(owner.loc))
@@ -234,7 +371,9 @@
 		"marks" = marks(),
 		"route" = route(),
 		"edges" = edges(),
-		"finds" = finds())
+		"finds" = finds(),
+		"places" = places(),
+		"gear" = list("compass" = has_compass(), "radio" = has_radio(), "thermometer" = has_thermometer()))
 
 /obj/context_travel_survey/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
 	if (page != "TRAVEL" || user != owner)
@@ -242,7 +381,7 @@
 	switch (order)
 		if ("mark")
 			var/datum/field_mark/M = istext(value) ? locate(value) : null
-			if (!istype(M) || M.expired() || !(M in field_marks_for(owner)))
+			if (!istype(M) || M.expired() || !(M in known_marks()))
 				return "That mark is gone."
 			owner.click_route_to(M.where)
 			return null
@@ -256,6 +395,31 @@
 				return "You have no finds to forget."
 			owner.field_finds = null
 			return null
+		if ("remember")
+			var/turf/at = get_turf(owner)
+			if (isnull(value)) // the window's REMEMBER key: ask for the name here
+				value = player_input(owner, "What do you call this place?", "Remember this place", null, "text", null, TRUE)
+				if (isnull(value) || !mfd_usable(owner))
+					return null
+			return owner.remember_place(value, at)
+		if ("goplace", "unremember")
+			var/n = text2num(value)
+			if (!owner.remembered_places || !isnum(n) || n < 1 || n > owner.remembered_places.len)
+				return "You do not remember that place."
+			var/list/P = owner.remembered_places[n]
+			if (order == "unremember")
+				owner.remembered_places.Cut(n, n + 1)
+				if (!owner.remembered_places.len)
+					owner.remembered_places = null
+				return null
+			var/turf/T = get_turf(owner)
+			if (P["r"] != context_travel_region_id() || !T || P["z"] != T.z)
+				return "That place is not in this land."
+			var/turf/goal = locate(P["x"], P["y"], P["z"])
+			if (!goal)
+				return "That place is gone."
+			owner.click_route_to(goal)
+			return null
 	return "Nothing answers."
 
 #undef CONTEXT_TRAVEL_SIGHT
@@ -264,3 +428,5 @@
 #undef CONTEXT_FINDS_MAX
 #undef CONTEXT_FIND_TEXT_MAX
 #undef CONTEXT_FIND_SAME
+#undef CONTEXT_PLACES_MAX
+#undef CONTEXT_PLACE_NAME_MAX

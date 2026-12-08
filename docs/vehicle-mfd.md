@@ -264,11 +264,19 @@ TRAVEL (kind `travel`, `code/modules/mfd/context_travel.dm`): heading, the
 land, the ground underfoot and the kinds of ground in view within 3 tiles
 (counted again only after a step), the sky as the almanac reads it
 (`weather_instrument_open()`, `weather_look_at()`, `weather_wind_at()`,
-`weather_forecast_line()`) with the air temperature, time of day and season;
-the marks the character's groups share (`field_marks_for()`), their
-click-to-move walk, and the edges of this land that lead on
-(`region_edge_links()`, on the crossing level only) with the distance to the
-border. Finds: `note_field_find(text, T)` keeps what the prospector's kit, a
+`weather_forecast_line()`) with how the air feels, time of day and season;
+the character's own marks, their click-to-move walk, and the edges of this
+land that lead on (`region_edge_links()`, on the crossing level only).
+The page shows only what the character could know (Val 2026-12-08): gear
+makes it exact. A compass gives distances (otherwise `rough`: close, near, a
+way off, far), a filled thermometer the air temperature (otherwise `feel`),
+and a radio the marks other people share and who made them
+(`known_marks()`). The reading's `gear` says which are carried. Remembered
+places: `remember_place(name, T)` keeps up to 10 named spots (their house, a
+camp) newest first, saved on the body and carried in the region travel
+condition (`context_places_clean()`); the character can always find the way
+back to one in this land. Orders `remember` (the game asks the name),
+`goplace` and `unremember` (by index). Finds: `note_field_find(text, T)` keeps what the prospector's kit, a
 seismic survey, an oil seep or foraging told the character, newest first, at
 most 20, the same find within 3 tiles replacing the older one. They are a
 saved var on the body (`field_finds`) and travel in the region travel

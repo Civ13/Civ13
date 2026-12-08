@@ -127,6 +127,9 @@
 	var/list/finds = context_finds_clean(C["finds"])
 	if (finds)
 		.["finds"] = finds
+	var/list/places = context_places_clean(C["places"])
+	if (places)
+		.["places"] = places
 
 /mob/living/human/proc/region_travel_condition()
 	var/list/C = list()
@@ -149,6 +152,7 @@
 	C["court"] = justice_travel_state()
 	C["food"] = list("calories" = calories, "malnourishment" = malnourishment, "reserves" = diet_reserves)
 	C["finds"] = field_finds
+	C["places"] = remembered_places
 	C = region_travel_condition_clean(C)
 	return C.len ? C : null
 
@@ -203,6 +207,8 @@
 		justice_travel_restore(C["court"]) // faction_death.dm
 	if (C["finds"])
 		field_finds = C["finds"]
+	if (C["places"])
+		remembered_places = C["places"]
 	var/list/food = C["food"]
 	if (food)
 		calories = food["calories"]
