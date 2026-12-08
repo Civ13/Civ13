@@ -67,7 +67,6 @@
 	// One decisecond margin also covers tick quantization at the endpoint.
 	los_camera_union_until = max(los_camera_union_until, world.time + max(0, animation_time) + 1)
 	los_dirty = TRUE
-	loft_sight_panned(target_x, target_y) // loft_storeys.dm
 
 // Players can turn the root tree compositor off: it adds several full-screen
 // render passes. Trees then use the existing per-tree fallback presentation.

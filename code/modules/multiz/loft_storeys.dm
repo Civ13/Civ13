@@ -495,19 +495,6 @@ var/global/list/loft_treads = null
 		if (tread.z == T.z && loft_in_client_view(V.client, tread))
 			tread.sight_for(V)
 
-/// Re-checks which loft figures this client's viewer can see once the camera pans to target_x/target_y pixels.
-/// Called from los_prepare_camera_pan (los_lifecycle.dm), after any view widening and before the pan lands.
-/client/proc/loft_sight_panned(target_x, target_y)
-	var/mob/living/V = mob
-	if (!loft_treads || !istype(V))
-		return
-	var/turf/T = get_turf(V)
-	if (!T)
-		return
-	for (var/obj/effect/loft_tread/tread in loft_treads)
-		if (tread.z == T.z && (loft_in_client_view(src, tread, target_x, target_y) || loft_in_client_view(src, tread)))
-			tread.sight_for(V)
-
 // Shown to the person on the loft for as long as they are up there.
 /obj/screen/loft_label
 	name = "on the loft"
