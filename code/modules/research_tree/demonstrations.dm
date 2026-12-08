@@ -574,6 +574,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 
 /obj/structure/after_load()
 	..()
+	if (storey_fitting)
+		storey_fitting_loaded() // storey_fittings.dm
 	if (experimental_node)
 		schedule_experimental_decay()
 

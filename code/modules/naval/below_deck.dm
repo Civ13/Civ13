@@ -315,17 +315,6 @@
 			return null
 	return "Lay below-deck planking where a companionway leads, or next to planking already laid."
 
-// Someone on a loft or below deck stands on the tile of the floor under the
-// storey, so anything they built from a stack would land there, on the deck or
-// in the room below, out of their reach. Building waits until they come down.
-/// Returns why user cannot build path where they stand on a storey, or null.
-/proc/storey_build_refusal(mob/user, path)
-	if (!ismob(user) || !user.loft_floor)
-		return null
-	if (istype(user.loft_floor, /obj/structure/loft/below_deck))
-		return "There is no room to build that below deck. Build it on deck."
-	return "You can't build that up here. Build it downstairs."
-
 // A lamp below deck: something lit that a person below carries, or a lit
 // thing put down below.
 /// Returns TRUE when A gives light below deck.

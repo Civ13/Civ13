@@ -569,6 +569,9 @@
 			S["items"] = S["items"] + held.len
 			// Optional fifth field: lock, code, weld, name and wear (older records have four).
 			var/list/kstate = list("name" = K.name, "locked" = K.locked ? 1 : 0, "custom_code" = isnum(K.custom_code) ? K.custom_code : 0, "welded" = K.welded ? 1 : 0, "health" = K.health)
+			// A chest built below deck as furniture stays below (storey_fittings.dm).
+			if (K.storey_fitting)
+				kstate["storey"] = K.storey_fitting
 			entries += list(list("k", "[K.type]", K.dir, held, kstate))
 			continue
 		if (istype(M, /obj/item))
@@ -1093,6 +1096,10 @@ var/global/list/sea_crossing_marked = list()
 				K.welded = kstate["welded"] ? TRUE : FALSE
 				if (isnum(kstate["health"]) && kstate["health"] > 0)
 					K.health = min(kstate["health"], initial(K.health))
+				if (kstate["storey"] == 1)
+					K.storey_fitting = 1
+					K.storey_blocks = TRUE
+					K.storey_fitting_show()
 				K.update_icon()
 			return K
 		if ("i")

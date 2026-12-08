@@ -962,6 +962,9 @@ var/global/list/loft_treads = null
 	for (var/mob/living/M in T)
 		if (M != mover && M.loft_floor && M.loc == T && M.loft_floor.storey == floor.storey)
 			return null
+	// A table or a shut chest built up there (storey_fittings.dm).
+	if (storey_fitting_blocks(T, floor.storey))
+		return null
 	return floor
 
 /// Returns TRUE when A is up on a loft storey.
@@ -994,6 +997,10 @@ var/global/list/loft_treads = null
 	if (istype(A, /obj/structure/loft))
 		var/obj/structure/loft/P = A
 		return P.storey
+	// Furniture built up there (storey_fittings.dm).
+	if (istype(A, /obj/structure))
+		var/obj/structure/F = A
+		return F.storey_fitting
 	if (istype(A, /obj/item))
 		var/obj/item/I = A
 		if (isturf(I.loc))
@@ -1344,7 +1351,8 @@ var/global/list/loft_treads = null
 // drawn on the loft floor. Picking them up brings them back to normal.
 /// Keeps this item up on the loft when user puts it down there.
 /obj/item/proc/loft_item_settle(mob/user)
-	if (user && user.loft_floor && isturf(loc) && loc == user.loc)
+	// Put down where they stand, or on a table built up there (storey_fittings.dm).
+	if (user && user.loft_floor && isturf(loc) && (loc == user.loc || storey_fitting_surface(loc, user.loft_floor.storey)))
 		loft_item = TRUE
 		invisibility = user.loft_floor.hide_level
 		layer = LOFT_ITEM_LAYER
