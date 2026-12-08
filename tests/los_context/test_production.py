@@ -393,7 +393,10 @@ class InventoryHoverName(unittest.TestCase):
             # Each read advances past the move recheck window, so every pointer
             # event here takes the full visibility check (throttling is tested
             # separately in test_same_target_moves_recheck_after_window).
-            world=AdvancingClock(),HOVER_NAME_RECHECK=2)
+            world=AdvancingClock(),HOVER_NAME_RECHECK=2,
+            # Round worlds show the visible name; per-viewer names on persistent
+            # worlds (recognition.dm) are covered by tests/recognition/probe.dm.
+            names_masked=lambda:False)
         W.hover_checked_at=-1
         helper_source=core_source or CORE.read_text()
         helper_source=re.sub(r'(, )(/obj/[\w/]+)(?=\))', lambda m:m[1]+repr(m[2]), helper_source)

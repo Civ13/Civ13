@@ -53,7 +53,12 @@
 	var/speaker_name = speaker.name
 	if (istype(speaker, /mob/living/human))
 		var/mob/living/human/H = speaker
-		if (H.special_job_title != null)
+		if (names_masked())
+			// Each hearer names the speaker as they know them (recognition.dm).
+			speaker_name = recognition_speaker_name(H)
+			if (understood)
+				H.introduction_heard(src)
+		else if (H.special_job_title != null)
 			speaker_name = H.GetVoice()
 		else
 			speaker_name = "[H.GetVoice()] (N/A)"
@@ -246,9 +251,9 @@
 					if(!isnum(RD.freq))
 						khz = "([RD.freq])"
 				if (RD)
-					full_message = "<font size = [fontsize] color=#FFAE19><b>[destination.name], <i>[khz]</i>:</font></b><font size = [fontsize]> <b>[speaker.real_name]</b> [lang_name]\"[message]\"</font>"
+					full_message = "<font size = [fontsize] color=#FFAE19><b>[destination.name], <i>[khz]</i>:</font></b><font size = [fontsize]> <b>[voice_name_of(speaker)]</b> [lang_name]\"[message]\"</font>"
 					if (track)
-						full_message = "<font size = [fontsize] color=#FFAE19><b>[destination.name], <i>[khz]</i>:</font></b><font size = [fontsize]> <b>[speaker.real_name]</b> [track] [lang_name]\"[message]\"</font>"
+						full_message = "<font size = [fontsize] color=#FFAE19><b>[destination.name], <i>[khz]</i>:</font></b><font size = [fontsize]> <b>[voice_name_of(speaker)]</b> [track] [lang_name]\"[message]\"</font>"
 			else
 				var/obj/item/weapon/radio/RD = destination
 				var/khz = "([RD.freq] kHz)"
@@ -256,13 +261,13 @@
 					if(!isnum(RD.freq))
 						khz = "([RD.freq])"
 				if (RD)
-					full_message = "<font size = [fontsize] color=#FFAE19><b>[destination.name], <i>[khz]</i>:</font></b><font size = [fontsize]> <b>[speaker.real_name]</b> [lang_name]\"[message]\"</font>"
+					full_message = "<font size = [fontsize] color=#FFAE19><b>[destination.name], <i>[khz]</i>:</font></b><font size = [fontsize]> <b>[voice_name_of(speaker)]</b> [lang_name]\"[message]\"</font>"
 					if (track)
-						full_message = "<font size = [fontsize] color=#FFAE19><b>[destination.name], <i>[khz]</i>:</font></b><font size = [fontsize]> <b>[speaker.real_name]</b> [track] [lang_name]\"[message]\"</font>"
+						full_message = "<font size = [fontsize] color=#FFAE19><b>[destination.name], <i>[khz]</i>:</font></b><font size = [fontsize]> <b>[voice_name_of(speaker)]</b> [track] [lang_name]\"[message]\"</font>"
 		else
-			full_message = "<font size = [fontsize] color=#FFAE19><b>Radio:</font></b><font size = [fontsize]> <b>[speaker.real_name]</b> [lang_name]\"[message]\"</font>"
+			full_message = "<font size = [fontsize] color=#FFAE19><b>Radio:</font></b><font size = [fontsize]> <b>[voice_name_of(speaker)]</b> [lang_name]\"[message]\"</font>"
 			if (track)
-				full_message = "<font size = [fontsize] color=#FFAE19><b>Radio:</font></b><font size = [fontsize]> <b>[speaker.real_name]</b> [track] [lang_name]\"[message]\"</font>"
+				full_message = "<font size = [fontsize] color=#FFAE19><b>Radio:</font></b><font size = [fontsize]> <b>[voice_name_of(speaker)]</b> [track] [lang_name]\"[message]\"</font>"
 
 
 		on_hear_radio(destination, full_message)
@@ -362,13 +367,13 @@
 		if (destination)
 			var/obj/structure/voyage/voicepipe/RD = destination
 			if (RD)
-				full_message = "<font size = [fontsize] color=#FFAE19><b>[destination.vp_reference]:</font></b><font size = [fontsize]> <b>[speaker.real_name]</b> [lang_name]\"[message]\"</font>"
+				full_message = "<font size = [fontsize] color=#FFAE19><b>[destination.vp_reference]:</font></b><font size = [fontsize]> <b>[voice_name_of(speaker)]</b> [lang_name]\"[message]\"</font>"
 				if (track)
-					full_message = "<font size = [fontsize] color=#FFAE19><b>[destination.vp_reference]:</font></b><font size = [fontsize]> <b>[speaker.real_name]</b> [track] [lang_name]\"[message]\"</font>"
+					full_message = "<font size = [fontsize] color=#FFAE19><b>[destination.vp_reference]:</font></b><font size = [fontsize]> <b>[voice_name_of(speaker)]</b> [track] [lang_name]\"[message]\"</font>"
 		else
-			full_message = "<font size = [fontsize] color=#FFAE19><b>Voicepipe:</font></b><font size = [fontsize]> <b>[speaker.real_name]</b> [lang_name]\"[message]\"</font>"
+			full_message = "<font size = [fontsize] color=#FFAE19><b>Voicepipe:</font></b><font size = [fontsize]> <b>[voice_name_of(speaker)]</b> [lang_name]\"[message]\"</font>"
 			if (track)
-				full_message = "<font size = [fontsize] color=#FFAE19><b>Voicepipe:</font></b><font size = [fontsize]> <b>[speaker.real_name]</b> [track] [lang_name]\"[message]\"</font>"
+				full_message = "<font size = [fontsize] color=#FFAE19><b>Voicepipe:</font></b><font size = [fontsize]> <b>[voice_name_of(speaker)]</b> [track] [lang_name]\"[message]\"</font>"
 
 
 		on_hear_radio(destination, full_message)
@@ -384,7 +389,7 @@
 		return
 
 	if(say_understands(speaker, language))
-		message = "<B>[speaker]</B> [verb], \"[message]\""
+		message = "<B>[capitalize(known_name_of(speaker))]</B> [verb], \"[message]\""
 	else
 		var/adverb
 		var/length = length(message) * pick(0.8, 0.9, 1.0, 1.1, 1.2)	//Inserts a little fuzziness.
@@ -394,7 +399,7 @@
 			if(30 to 48)	adverb = " a message"
 			if(48 to 90)	adverb = " a lengthy message"
 			else        	adverb = " a very lengthy message"
-		message = "<B>[speaker]</B> [verb][adverb]."
+		message = "<B>[capitalize(known_name_of(speaker))]</B> [verb][adverb]."
 
 	if (status_flags & PASSEMOTES)
 		for (var/mob/living/M in contents)

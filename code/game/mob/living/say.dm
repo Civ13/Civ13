@@ -213,7 +213,7 @@ var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 					verb = "howls"
 				O.hear_talk(src, message, verb, speaking)
 	if (client)
-		log_say("[name]/[key] : [message]")
+		log_say("[real_name]/[key] : [message]")
 	if (map.ID == MAP_PAPERS_PLEASE)
 		if (ishuman(src))
 			var/mob/living/human/H = src

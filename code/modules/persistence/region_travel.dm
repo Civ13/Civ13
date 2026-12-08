@@ -268,6 +268,8 @@ var/global/list/region_travel_carry_types = list(
 	var/list/tongues = region_travel_tongues()
 	if(tongues)
 		P["tongues"] = tongues
+	// The hidden identity and the people they know travel too (recognition.dm).
+	region_travel_pack_recognition(P)
 	// The sign they were born under travels too (birth_charts.dm).
 	if(birth_chart_valid(birth_chart))
 		P["chart"] = birth_chart
@@ -711,6 +713,7 @@ var/global/list/region_travel_carry_types = list(
 	if(rested_research_points_valid(P["rested_research_points"]))
 		H.rested_research_points = P["rested_research_points"]
 	H.region_travel_restore_tongues(P["tongues"])
+	H.region_travel_restore_recognition(P)
 	if(islist(P["traits"]))
 		H.traits = P["traits"].Copy()
 		H.traits_dirty = TRUE

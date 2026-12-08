@@ -1,0 +1,343 @@
+// Character recognition. On persistent worlds nobody sees a stranger's name:
+// a human's `name` is what can be seen ("old bearded man"), and each character
+// keeps their own memory of the people they met, keyed by a hidden identity
+// token that travels with the body. A name is learned in character: an
+// introduction, the [fn]/[ln]/[name] speech shorthand or the Introduce
+// Yourself verb (recognition_speech.dm). Ghosts see real names; admins get
+// the real name and account on examine.
+//
+// A memory entry is a list:
+//   "f"/"ft"  first name and when it was learned (world.realtime)
+//   "l"/"lt"  last name and when
+//   "n"/"nt"  full name and when
+//   "a"       how they looked when last seen
+//   "s"       when they were last seen close enough to be recognised
+// Every fact keeps the time it was observed, so an older record can never
+// overwrite a newer memory (recognition_merge).
+
+/// Returns TRUE when this world hides names until they are learned in character.
+/proc/names_masked()
+	return map && map.persistence
+
+/mob/living/human/var/identity_token = null
+/mob/living/human/var/list/acquaintances = null
+
+/// Returns this character's hidden identity token, making one the first time.
+/mob/living/human/proc/get_identity_token()
+	if (!recognition_token_valid(identity_token))
+		identity_token = copytext(md5("\ref[src]:[world.realtime]:[rand(1, 1000000000)]:[rand(1, 1000000000)]"), 1, 21)
+	return identity_token
+
+/proc/recognition_token_valid(token)
+	if (!istext(token) || length(token) < 8 || length(token) > RECOGNITION_TOKEN_MAX)
+		return FALSE
+	for (var/i in 1 to length(token))
+		var/c = text2ascii(token, i)
+		if (!((c >= 48 && c <= 57) || (c >= 97 && c <= 122)))
+			return FALSE
+	return TRUE
+
+// -- what can be seen ---------------------------------------------------------
+
+/// Returns TRUE when nobody can see enough of this character's face to know them.
+/mob/living/human/proc/face_hidden()
+	if (wear_mask && (wear_mask.flags_inv & HIDEFACE))
+		return TRUE
+	if (head && (head.flags_inv & HIDEFACE))
+		return TRUE
+	return werewolf && body_build && body_build.name != "Default"
+
+/// Returns the plain noun for this character: man, woman, boy, girl, person or child.
+/mob/living/human/proc/appearance_noun()
+	switch (gender)
+		if (MALE)
+			return age < 13 ? "boy" : "man"
+		if (FEMALE)
+			return age < 13 ? "girl" : "woman"
+	return age < 13 ? "child" : "person"
+
+/// Returns what others call this character before they know their name, such as "old bearded man in a leather coat".
+/mob/living/human/proc/appearance_name()
+	var/noun = appearance_noun()
+	if (species && species.name != "Human")
+		noun = "[lowertext(species.name)] [noun]"
+	if (face_hidden())
+		return "masked [noun]"
+	var/list/words = list()
+	if (age >= 60)
+		words += "old"
+	else if (age >= 13 && age < 25)
+		words += "young"
+	if (has_visible_beard())
+		words += "bearded"
+	else if ((body_build && body_build.nohair) || h_growth <= 0 || !h_style || (h_style in list("Bald", "Shaved", "Skinhead")))
+		words += "bald"
+	else
+		words += "[flavor_color_name(r_hair, g_hair, b_hair, hair_colors)]-haired"
+	. = "[jointext(words, " ")] [noun]"
+	var/obj/item/garment = wear_suit || w_uniform
+	if (garment && length(garment.name) && length(garment.name) <= 24)
+		. += " in \a [garment]"
+
+/// Returns name with this character's titles in front of it.
+/mob/living/human/proc/titled_name(name)
+	if (religious_title && religious_title != "")
+		name = "[religious_title] [name]"
+	if (title && title != "")
+		name = "[title] [name]"
+	return name
+
+// -- names as one viewer knows them -------------------------------------------
+
+/// Returns what this mob calls H. Unknown people are their appearance ("the old bearded man" with article, else without "the").
+/mob/proc/known_name_of(mob/living/human/H, article = TRUE)
+	if (!istype(H))
+		return "[H]"
+	if (!names_masked())
+		return H.get_visible_name()
+	if (H == src || isobserver(src))
+		return H.titled_name(H.real_name)
+	if (!H.face_hidden())
+		var/known = recalled_name_of(H)
+		if (known)
+			return H.titled_name(known)
+	return article ? "the [H.name]" : H.name
+
+/// Returns the name this mob remembers for H, or null when it knows none or it has faded.
+/mob/proc/recalled_name_of(mob/living/human/H)
+	return null
+
+/mob/living/human/recalled_name_of(mob/living/human/H)
+	var/list/entry = acquaintance_entry(H)
+	if (!entry || !recognition_fresh(entry))
+		return null
+	return recognition_entry_name(entry)
+
+/// Returns the name a voice is heard under: the remembered name, else "an unknown man's voice".
+/mob/proc/voice_name_of(mob/speaker)
+	if (!names_masked() || !ishuman(speaker))
+		return speaker.real_name
+	var/mob/living/human/H = speaker
+	if (H == src || isobserver(src))
+		return H.real_name
+	var/known = recalled_name_of(H)
+	if (known)
+		return known
+	switch (H.gender)
+		if (MALE)
+			return "an unknown man's voice"
+		if (FEMALE)
+			return "an unknown woman's voice"
+	return "an unknown voice"
+
+/// Returns message with the appearance names of the people in subjects swapped for the names this mob knows them by.
+/mob/proc/recognize_in(message, list/subjects)
+	if (!istext(message) || !subjects || !subjects.len)
+		return message
+	for (var/mob/living/human/H in subjects)
+		if (H == src || H.face_hidden())
+			continue
+		var/known = isobserver(src) ? H.real_name : recalled_name_of(H)
+		if (!known)
+			continue
+		known = H.titled_name(known)
+		message = replacetextEx(message, "The [H.name]", known)
+		message = replacetextEx(message, "the [H.name]", known)
+		message = replacetextEx(message, H.name, known)
+	return message
+
+/// Returns the humans among viewers whose appearance name is written in message, for recognize_in.
+/proc/recognition_subjects(message, list/viewers)
+	if (!names_masked() || !istext(message))
+		return null
+	for (var/mob/living/human/H in viewers)
+		if (length(H.name) && findtextEx(message, H.name))
+			if (!.)
+				. = list()
+			. += H
+
+// -- memory -------------------------------------------------------------------
+
+/// Returns the memory entry for H, or null.
+/mob/living/human/proc/acquaintance_entry(mob/living/human/H)
+	if (!acquaintances || !istype(H) || !recognition_token_valid(H.identity_token))
+		return null
+	var/list/entry = acquaintances[H.identity_token]
+	return islist(entry) ? entry : null
+
+/// Returns the name an entry holds: whichever is newer of the full name and the first and last names put together.
+/proc/recognition_entry_name(list/entry)
+	var/list/parts = list()
+	var/parts_time = -INFINITY
+	for (var/part in list("f", "l"))
+		if (istext(entry[part]))
+			parts += entry[part]
+			if (isnum(entry["[part]t"]))
+				parts_time = max(parts_time, entry["[part]t"])
+	if (istext(entry["n"]) && (!parts.len || (isnum(entry["nt"]) && entry["nt"] >= parts_time)))
+		return entry["n"]
+	return parts.len ? jointext(parts, " ") : null
+
+/// Returns TRUE when the entry was seen recently enough that the name is still remembered.
+/proc/recognition_fresh(list/entry)
+	return isnum(entry["s"]) && world.realtime - entry["s"] <= RECOGNITION_FADE_TIME
+
+/// Notes that this character saw H: refreshes a known face, and with create starts remembering a stranger.
+/mob/living/human/proc/note_seen(mob/living/human/H, create = FALSE)
+	if (!names_masked() || !istype(H) || H == src || H.face_hidden())
+		return null
+	var/list/entry = acquaintance_entry(H)
+	if (!entry)
+		if (!create)
+			return null
+		entry = list()
+		LAZYINITLIST(acquaintances)
+		acquaintances[H.get_identity_token()] = entry
+		prune_acquaintances()
+	entry["s"] = world.realtime
+	entry["a"] = copytext(H.name, 1, RECOGNITION_NAME_MAX + 1)
+	return entry
+
+/// Refreshes the sighting of someone whose name is still remembered; a faded name needs a closer look.
+/mob/proc/refresh_sighting(mob/living/human/H)
+	return
+
+/mob/living/human/refresh_sighting(mob/living/human/H)
+	var/list/entry = acquaintance_entry(H)
+	if (entry && recognition_fresh(entry) && !H.face_hidden())
+		entry["s"] = world.realtime
+
+/// Learns that H goes by value. part is "f" (first), "l" (last) or "n" (full). Returns TRUE when it changed anything.
+/mob/living/human/proc/learn_name(mob/living/human/H, part, value)
+	if (!names_masked() || !istype(H) || H == src || !(part in list("f", "l", "n")))
+		return FALSE
+	value = recognition_clean_name(value)
+	if (!value)
+		return FALSE
+	var/list/entry = note_seen(H, TRUE)
+	if (!entry)
+		return FALSE
+	var/before = recognition_entry_name(entry)
+	entry[part] = value
+	entry["[part]t"] = world.realtime
+	if (part == "n")
+		// A full name replaces older parts that disagree with it.
+		var/list/words = splittext(value, " ")
+		if (istext(entry["f"]) && entry["f"] != words[1])
+			entry -= list("f", "ft")
+		if (istext(entry["l"]) && entry["l"] != words[words.len])
+			entry -= list("l", "lt")
+	var/after = recognition_entry_name(entry)
+	if (after != before)
+		to_chat(src, SPAN_NOTICE("You will remember [H.titled_name(after)]."))
+		return TRUE
+	return FALSE
+
+/// Merges remembered fields into the entry for token, field by field, keeping whichever is newer. For records read from paper.
+/mob/living/human/proc/recognition_merge(token, list/fields)
+	if (!recognition_token_valid(token) || !islist(fields))
+		return FALSE
+	LAZYINITLIST(acquaintances)
+	var/list/entry = acquaintances[token]
+	if (!islist(entry))
+		entry = list()
+		acquaintances[token] = entry
+	. = FALSE
+	for (var/part in list("f", "l", "n"))
+		var/value = recognition_clean_name(fields[part])
+		var/when = fields["[part]t"]
+		if (!value || !isnum(when))
+			continue
+		if (!isnum(entry["[part]t"]) || when > entry["[part]t"])
+			entry[part] = value
+			entry["[part]t"] = when
+			. = TRUE
+	if (isnum(fields["s"]) && (!isnum(entry["s"]) || fields["s"] > entry["s"]))
+		entry["s"] = fields["s"]
+		if (istext(fields["a"]))
+			entry["a"] = copytext(fields["a"], 1, RECOGNITION_NAME_MAX + 1)
+		. = TRUE
+	prune_acquaintances()
+
+/// Forgets H entirely.
+/mob/living/human/proc/forget_acquaintance(mob/living/human/H)
+	if (acquaintances && istype(H) && H.identity_token)
+		acquaintances -= H.identity_token
+
+/// Drops the least useful entries until the memory fits: nameless strangers first, then whoever was seen longest ago.
+/mob/living/human/proc/prune_acquaintances()
+	while (acquaintances && acquaintances.len > RECOGNITION_MEMORY_MAX)
+		var/worst
+		var/worst_score = INFINITY
+		for (var/token in acquaintances)
+			var/list/entry = acquaintances[token]
+			var/score = islist(entry) && isnum(entry["s"]) ? entry["s"] : -INFINITY
+			if (islist(entry) && recognition_entry_name(entry))
+				score += RECOGNITION_FADE_TIME
+			if (score < worst_score)
+				worst = token
+				worst_score = score
+		acquaintances -= worst
+
+/// Returns value as a name part: trimmed, single line, letters and a few marks, or null.
+/proc/recognition_clean_name(value)
+	if (!istext(value))
+		return null
+	value = trim(value)
+	if (!length(value) || length(value) > RECOGNITION_NAME_MAX || findtext(value, "<") || findtext(value, ">") || findtext(value, "\n"))
+		return null
+	return value
+
+/// Returns a cleaned copy of a memory list, dropping anything malformed. Used for saves and travel.
+/proc/acquaintances_clean(list/L)
+	if (!islist(L))
+		return null
+	var/list/clean = list()
+	for (var/token in L)
+		var/list/entry = L[token]
+		if (!recognition_token_valid(token) || !islist(entry))
+			continue
+		var/list/kept = list()
+		for (var/part in list("f", "l", "n"))
+			var/value = recognition_clean_name(entry[part])
+			if (value && isnum(entry["[part]t"]))
+				kept[part] = value
+				kept["[part]t"] = entry["[part]t"]
+		if (isnum(entry["s"]))
+			kept["s"] = entry["s"]
+		var/look = recognition_clean_name(entry["a"])
+		if (look)
+			kept["a"] = look
+		if (kept.len)
+			clean[token] = kept
+		if (clean.len >= RECOGNITION_MEMORY_MAX)
+			break
+	return clean.len ? clean : null
+
+// -- travel -------------------------------------------------------------------
+
+/// Adds the identity token and memory of people to a travel payload, so both cross with the character.
+/mob/living/human/proc/region_travel_pack_recognition(list/P)
+	if (recognition_token_valid(identity_token))
+		P["identity"] = identity_token
+	var/list/memory = acquaintances_clean(acquaintances)
+	if (memory)
+		P["acquaintances"] = memory
+
+/// Restores the identity token and memory of people from a travel payload. Cleaned, never refused.
+/mob/living/human/proc/region_travel_restore_recognition(list/P)
+	if (recognition_token_valid(P["identity"]))
+		identity_token = P["identity"]
+	acquaintances = acquaintances_clean(P["acquaintances"])
+
+/// Returns how a speaker is named on a spoken line this mob hears: by face when seen, else by voice; a masked voice they know is named.
+/mob/proc/recognition_speaker_name(mob/living/human/H)
+	if (H == src || isobserver(src))
+		return H.real_name
+	if (!(H in view(src)))
+		return capitalize(voice_name_of(H))
+	. = capitalize(known_name_of(H))
+	if (H.face_hidden())
+		var/voice = recalled_name_of(H)
+		if (voice)
+			. += " (sounds like [voice])"

@@ -167,7 +167,7 @@
 /obj/structure/smart_sensor/doorbell/proc/visitors()
 	. = list()
 	for (var/mob/living/human/H in people())
-		. += H.get_visible_name()
+		. += names_masked() ? H.name : H.get_visible_name()
 
 /obj/structure/smart_sensor/doorbell/attack_hand(mob/living/human/user)
 	if (!istype(user) || user.stat != CONSCIOUS || !within_reach(user, src) || world.time < next_ring)
