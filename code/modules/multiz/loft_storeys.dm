@@ -82,6 +82,8 @@
 #define LOFT_REPEAT_DELAY 5
 // Over the loft and everyone on it, under a roof (10.1): what a loft wall hides from someone up there.
 #define LOFT_WALL_BLANK_LAYER 9.9
+// How far someone under the floorboards sees the room through the slats, in tiles.
+#define LOFT_CRAWL_SIGHT 1
 // Percent chance that boards stop a shot outright, and the share of its damage left after going through.
 #define LOFT_BOARDS_STOP_CHANCE 25
 #define LOFT_BOARDS_DAMAGE_SHARE 0.6
@@ -594,10 +596,16 @@ var/global/list/loft_treads = null
 	return FALSE
 
 /// Returns the tiles within half_x and half_y tiles of this human that loft walls on their storey hide from them.
+/// Under the floorboards, only the room through the slats over them and beside them is in sight.
 /mob/living/human/proc/loft_walls_hidden_turfs(half_x, half_y)
 	. = list()
 	var/turf/here = get_turf(src)
 	if (!loft_floor || !here)
+		return
+	if (loft_floor.storey < 0)
+		for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
+			if (get_dist(here, T) > LOFT_CRAWL_SIGHT)
+				. += T
 		return
 	var/list/walls = null
 	for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
@@ -923,10 +931,12 @@ var/global/list/loft_treads = null
 		blind = H.aim_into_floor
 	if (isliving(target))
 		aim = storey_of(target)
+	else if (blind)
+		// Aimed into the floor or ceiling: whatever the click lands on there
+		// (a laid floor, a rug, a chair) only marks the spot.
+		aim = loft_storey_beside(targloc, loft_storey, blind)
 	else if (istype(target, /obj/structure/loft) || isturf(target))
-		if (blind)
-			aim = loft_storey_beside(targloc, loft_storey, blind)
-		else if (istype(target, /obj/structure/loft))
+		if (istype(target, /obj/structure/loft))
 			var/obj/structure/loft/P = target
 			aim = P.storey
 		else if (loft_storey > 0 && !loft_at(targloc, loft_storey))
@@ -1123,6 +1133,24 @@ var/global/list/loft_treads = null
 	return M && M.loft_floor ? M.loft_floor.hide_level : LOFT_INVISIBILITY
 
 /// Returns the storey A is on: 0 the room, 1 a loft over it, -1 a crawlspace under it.
+/// Returns the storey a floor decal (blood and the like) lies on, by how hidden it is.
+/proc/decal_storey(obj/effect/decal/D)
+	switch (D.invisibility)
+		if (LOFT_INVISIBILITY)
+			return 1
+		if (LOFT_UNDER_INVISIBILITY)
+			return -1
+	return 0
+
+/// Lays decal D on storey (1 a loft, -1 a crawlspace): seen only from there. Called from blood_splatter (blood.dm).
+/proc/loft_decal_lay(obj/effect/decal/D, storey)
+	if (!D || !storey)
+		return
+	D.invisibility = storey < 0 ? LOFT_UNDER_INVISIBILITY : LOFT_INVISIBILITY
+	if (storey > 0)
+		// On the boards, under anything left up there.
+		D.layer = LOFT_FLOOR_LAYER + 0.05
+
 /proc/storey_of(atom/A)
 	if (ismob(A))
 		var/mob/M = A
@@ -1620,5 +1648,6 @@ var/global/list/loft_treads = null
 #undef LOFT_STAIRS_GLIDE
 #undef LOFT_REPEAT_DELAY
 #undef LOFT_WALL_BLANK_LAYER
+#undef LOFT_CRAWL_SIGHT
 #undef LOFT_BOARDS_STOP_CHANCE
 #undef LOFT_BOARDS_DAMAGE_SHARE
