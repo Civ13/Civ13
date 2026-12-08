@@ -271,7 +271,7 @@
 	var/goal_storey = 0
 	var/list/storeys = null
 	var/list/stairs = null
-	var/stairs_at = 0
+	var/stairs_at = null
 	var/index = 1
 	var/agent = FALSE
 	var/replans = 0
@@ -321,7 +321,7 @@
 	var/turf/from = up ? get_turf(S) : S.top_turf()
 	if (get_turf(mover) != from || storey_of(mover) != (up ? S.from_storey : S.storey))
 		return from
-	if (world.time >= stairs_at + 10)
+	if (isnull(stairs_at) || world.time >= stairs_at + 10)
 		stairs_at = world.time
 		if (!storey_route_take_stairs(mover, S, up))
 			replan("the stairs can't be taken")
