@@ -1662,10 +1662,14 @@ var/global/list/loft_treads = null
 // first overlap, from whichever side) some ticks before it stands on it, so the
 // climb waits for the body to come onto the tile and judges the way it came
 // then. A whole-tile step is on the tile at once.
+/// Returns TRUE when someone steers H: a player, or an agent character (agent_characters.dm).
+/proc/loft_walker_driven(mob/living/human/H)
+	return H.client || agent_character_for(H)
+
 /// Climbs H up loft stairs on T when they walk onto them from OL the way they climb.
 /proc/loft_stairs_step_on(mob/living/human/H, turf/T, atom/OL)
 	loft_sight_moved(H, T)
-	if (H.loft_floor || H.loft_stairs_watch == T || !H.client || H.stat || H.lying || H.buckled || !isturf(OL) || OL.z != T.z)
+	if (H.loft_floor || H.loft_stairs_watch == T || !loft_walker_driven(H) || H.stat || H.lying || H.buckled || !isturf(OL) || OL.z != T.z)
 		return
 	// Stairs from a storey up there (storey_building.dm) are not climbed from the room.
 	for (var/obj/structure/loft_stairs/S in T)
@@ -1678,7 +1682,7 @@ var/global/list/loft_treads = null
 	set waitfor = FALSE
 	H.loft_stairs_watch = T
 	sleep(0)
-	while (H && H.client && !QDELETED(S) && !H.loft_floor && H.loc != T && (T in H.locs))
+	while (H && loft_walker_driven(H) && !QDELETED(S) && !H.loft_floor && H.loc != T && (T in H.locs))
 		from = H.loc
 		sleep(world.tick_lag)
 	if (!H)
