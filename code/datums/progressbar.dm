@@ -4,6 +4,9 @@
 	var/shown = FALSE
 	var/mob/user
 	var/client/client
+	// What the bar times, for the context display's WORK page (context_work.dm).
+	var/started = 0
+	var/datum/weakref/work_target = null
 
 /datum/progressbar/New(mob/_user, goal_number, atom/target)
 	. = ..()
@@ -20,8 +23,13 @@
 	user = _user
 	if (user)
 		client = user.client
+		user.context_work_bar = src
+	started = world.time
+	work_target = WEAKREF(target)
 
 /datum/progressbar/Destroy()
+	if (user && user.context_work_bar == src)
+		user.context_work_bar = null
 	if (client)
 		client.images -= bar
 	qdel(bar)

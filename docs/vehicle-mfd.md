@@ -226,9 +226,10 @@ source's own pages:
    tank (`tank_crew_station()`), the pilot's seat or a seat aboard an aircraft,
    a train cab (`train_cab_engine()`), a tiller, helm or diving station the
    character worked and still stands at, or aboard a train;
-3. indoors, the ROOM page (`context_room.dm`);
-4. elsewhere on the ground, the TRAVEL page (`context_travel.dm`);
-5. otherwise (inside something that is no vehicle) the character's own status
+3. work in hand, the WORK page (`context_work.dm`);
+4. indoors, the ROOM page (`context_room.dm`);
+5. elsewhere on the ground, the TRAVEL page (`context_travel.dm`);
+6. otherwise (inside something that is no vehicle) the character's own status
    pages.
 
 Tillers, helms and diving stations answer `mfd_usable()` to anyone within a
@@ -276,6 +277,18 @@ page never reads the oil map or anything else the character has not found.
 Orders: `mark` (walk to a rally point), `stop` (cancel the walk), `forget`
 (clear the finds; the window asks twice). Checks:
 `room_fixture_context_travel()` in `tests/room_descriptions/probe.dm`.
+
+WORK (kind `work`, `code/modules/mfd/context_work.dm`): the character's
+timed action, when it runs at least 3 seconds (`/datum/progressbar` records
+itself on the mob as `context_work_bar`, with its start and target), and the
+work station they last worked and still stand beside. A station takes part by
+answering `/atom/proc/mfd_job(user)` with a list (`job`, `progress` 0-1,
+`left` seconds, `blocked`, `menu`); its `attack_hand` calls
+`mfd_context_work_used(H, src)`, so walking past one never takes the display.
+The research bench (`mfd_book_job()` in book mode) and the rendering kettle
+answer it so far. Orders: `open` (the station's own menu through
+`mfd_job_open()`, refused when `menu` is FALSE). Checks:
+`room_fixture_context_work()` in `tests/room_descriptions/probe.dm`.
 
 ## Tests
 

@@ -1985,6 +1985,7 @@
 #include "code\modules\mfd\context_mfd.dm"
 #include "code\modules\mfd\context_room.dm"
 #include "code\modules\mfd\context_travel.dm"
+#include "code\modules\mfd\context_work.dm"
 #include "code\modules\mfd\mfd.dm"
 #include "code\modules\mfd\mfd_page.dm"
 #include "code\modules\mfd\personal_mfd.dm"

@@ -21,7 +21,7 @@
 // when it has none: its reading as a table of names and values, lists
 // flattened, so a vehicle's new page shows before it gets art. Renderers are
 // kept by the vehicle's kind and the page (PAGES in the script: 'train/DRIVE',
-// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM', 'travel/TRAVEL'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
+// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM', 'travel/TRAVEL', 'work/WORK'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
 // of vehicle may each have a page of the same name. A page's keys and orders
 // work only under its own kind.
 //
@@ -255,6 +255,18 @@
 //   Orders: mark (the mark's id), stop, forget. Land names, the names on the
 //   marks and the finds are players' words: escaped, and a mark's order is
 //   found by the row's number in the reading.
+//
+// The character at work (kind "work", code/modules/mfd/context_work.dm; only
+// on the context display):
+//
+// - WORK: IN HAND, the timed action in progress - how far along it is, large,
+//   over a bar, the seconds left, and what is worked on and with; and STATION,
+//   the station worked while the character stands at it - its name and where
+//   it stands, its job, a bar and the time left when it has a measure, and an
+//   amber line when something stops it. OPEN (O) calls the station's own menu
+//   when it has one; one worked by hand says so and has no key. Either part
+//   may be absent; with neither the page reads NO WORK IN HAND. Order: open.
+//   Names and jobs are the game's and players' words: escaped.
 //
 // One block of data where the server puts the first reading: REF, this
 // display's ref for the links, and FIRST (mfd.dm reading()). The server calls
@@ -872,6 +884,35 @@ button.dis u,button.dis:hover u{color:#35626c}
 #tv_forget{flex:0 0 auto;height:22px;margin:0;text-align:center;padding:0 10px}
 #tv_forget.ask{border-color:#ff5d4a;color:#ff7a66}
 #tv_forget.ask small{color:#ff7a66}
+#wk_act{padding:9px 10px 8px 10px}
+#wk_ahead,#wk_shead{display:flex;align-items:baseline;white-space:nowrap}
+#wk_pct{flex:1 1 0;min-width:0;font-size:34px;line-height:38px;color:#e6fdff;letter-spacing:1px}
+#wk_pct small{font-size:11px;letter-spacing:2px;color:#4f8f9a;margin-left:10px}
+#wk_left{flex:0 0 auto;font-size:18px;color:#e6fdff;letter-spacing:1px}
+#wk_left .k,.wkt .k{margin-left:7px}
+#wk_act .bar,#wk_st .bar{margin:6px 0 9px 0}
+#wk_act .bar{height:22px}
+#wk_act .tvs .k,#wk_st .tvs .k{flex:0 0 78px;width:78px}
+#wk_st{display:flex;flex-direction:column;padding:9px 10px 8px 10px}
+#wk_name{flex:1 1 0;min-width:0;font-size:22px;line-height:26px;color:#e6fdff;letter-spacing:1px;overflow:hidden;text-overflow:ellipsis}
+#wk_shead .ra{align-self:center;margin-left:12px}
+#wk_shead .rdw{flex:0 0 auto;width:auto}
+#wk_job{flex:0 0 auto;margin:7px 0 0 0;padding-top:7px;border-top:1px solid #0e2a33}
+#wk_job .tvs{height:20px}
+#wk_job .tvs span.n{font-size:13px}
+.wkm{display:flex;align-items:center;white-space:nowrap;margin-top:4px}
+.wkm .bar{flex:1 1 0;min-width:0;margin:0!important}
+.wkt{flex:0 0 auto;margin-left:12px;color:#e6fdff;letter-spacing:1px}
+#wk_blk{flex:0 0 auto;margin-top:9px;padding:6px 8px 6px 9px;border:1px solid #6b4a14;border-left:3px solid #ffb53d;background:#1c1508;color:#ffc869;font-size:13px;line-height:17px;word-wrap:break-word}
+#wk_blk b{display:block;font-weight:normal;font-size:10px;line-height:13px;letter-spacing:2px;color:#ffb53d;margin-bottom:2px}
+#wk_gap{flex:0 0 10px;height:10px}
+#wk_foot{flex:0 0 auto;display:flex;align-items:center;white-space:nowrap}
+#wk_open{flex:0 0 190px;width:190px;margin:0;text-align:center}
+#wk_open small{color:#4f8f9a;font-size:10px;margin-right:8px}
+#wk_open:hover small,#wk_open:active small,#wk_open.hit small{color:inherit}
+#wk_foot .hint{margin:0 0 0 12px;overflow:hidden;text-overflow:ellipsis}
+#wk_foot .hint.lone{margin-left:0;font-size:11px;letter-spacing:1px}
+#wk_none{display:none;padding:22px 4px;text-align:center;color:#4f8f9a;letter-spacing:3px}
 @supports (text-box-trim:trim-both) and (height:1cap){
 #top span,#brand,.sec h2,.sk,.lamp,.nt,.big,.w,.tag,.tc,.tier,button,.cs>span{text-box-trim:trim-both;text-box-edge:cap alphabetic;line-height:normal;height:auto}
 #top{align-items:center}
@@ -1177,6 +1218,11 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec' id='tv_msec'><h2>MARKS &amp; ROUTE <span id='tv_mn'></span></h2><div id='tv_route'><div id='tv_rt'></div><button id='tv_stop' onclick="tvStop()" title='Stop walking: X'><small>X</small>STOP</button></div><div class='scr' id='tv_marks'></div></div>
 <div class='sec secf'><h2>FINDS <span id='tv_fn'></span></h2><div class='scr' id='tv_finds' style='flex:1 1 0;min-height:0'></div><div id='tv_ffoot'><span>YOUR OWN FINDS, NEWEST FIRST</span><button id='tv_forget' onclick="tvForget()" title='Forget every find: F, then F again'><small>F</small>FORGET</button></div></div>
 </div></div></div>
+<div class='pg' id='p_work_WORK'><div class='col'>
+<div class='sec' id='wk_asec'><h2>IN HAND <span id='wk_an'></span></h2><div id='wk_act'></div></div>
+<div class='sec secf' id='wk_ssec'><h2>STATION <span id='wk_sn'></span></h2><div id='wk_st'></div></div>
+<div id='wk_none'>NO WORK IN HAND</div>
+</div></div>
 <div class='pg' id='p_room_ROOM'><div style='display:flex;height:100%'>
 <div class='col' id='rm_left'>
 <div class='sec secf' style='margin-bottom:6px'><h2>THIS ROOM <span id='rm_hn'></span></h2><div class='in' id='rm_in'><div id='rm_name'></div><div id='rm_meta'></div><div class='scr' id='rm_text'></div><div id='rm_more' style='display:none'></div></div></div>
@@ -1250,6 +1296,7 @@ else if(key=='submersible/DIVE')t='The rose is the last sonar ping, north up: ea
 else if(R.kind=='building'&&key.indexOf('building/')==0)t=bSay(d);
 else if(key=='room/ROOM')t=roomSay(d);
 else if(key=='travel/TRAVEL')t=travelSay(d);
+else if(key=='work/WORK')t=workSay(d);
 else if(R.kind=='personal'&&typeof own(PSTAT,String(R.page))=='function')t=PSTAT[R.page](d);
 e.innerHTML=esc(t);
 }
@@ -3117,7 +3164,7 @@ $('vc_fuel').innerHTML=h;
 vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work};
 
 // ---- a character's own pages (personal_mfd.dm): HEALTH, NEEDS, GEAR, CONDITIONS
 // A panel is rewritten only when what it shows changes: the readings come
@@ -3730,6 +3777,34 @@ function travelSay(d){
 return 'Where you face and what you know of the land around you, north up on the rose.'+(d.route?' X stops your walk.':'')+' WALK goes to a rally point; an enemy spotted shows red.'+((d.finds||[]).length?' F twice forgets your finds.':'');
 }
 
+// ---- the character at work (context_work.dm): WORK, on the context display
+// The names of what is worked on and with, the station and its job are the game's and players' words: always through esc(), never into a script.
+function wkFrac(p){p=Number(p);return isNaN(p)?0:Math.max(0,Math.min(1,p));}
+function wkTime(s){s=Math.max(0,Number(s)||0);return s>=60?tvTime(s)+'<span class="k">LEFT</span>':(s<10&&Math.round(s*10)%10?s.toFixed(1):String(Math.round(s)))+' S<span class="k">LEFT</span>';}
+function wkOpen(){var S=(R.d||{}).station;if(!S||!S.menu)return;go('open');flash('wk_open');}
+function work(d){
+var A=d.action,S=d.station,h,p,t;
+$('wk_asec').style.display=A?'':'none';$('wk_ssec').style.display=S?'':'none';$('wk_none').style.display=A||S?'none':'block';
+if(A){p=wkFrac(A.progress);
+put('wk_an','TIMED ACTION');
+put('wk_act','<div id="wk_ahead"><span id="wk_pct">'+Math.round(p*100)+'%<small>DONE</small></span><span id="wk_left">'+wkTime(A.left)+'</span></div><div class="bar"><i style="width:'+Math.round(p*1000)/10+'%"></i></div>'
++'<div class="tvs"><span class="k">ON</span><span class="n'+(A.on?'':' dim')+'">'+(A.on?esc(A.on):'-')+'</span></div><div class="tvs"><span class="k">WITH</span><span class="n'+(A['with']?'':' dim')+'">'+(A['with']?esc(A['with']):'BARE HANDS')+'</span></div>');}
+if(S){p=Number(S.progress);t=Number(S.left);
+put('wk_sn',S.blocked?'<b style="font-weight:normal;background:#04090c;color:#ffc869;padding:0 5px">BLOCKED</b>':'');
+h='<div id="wk_shead"><span id="wk_name" title=\''+esc(S.name)+'\'>'+esc(S.name)+'</span>'+rmDir(S.dir)+'</div>';
+h+='<div id="wk_job"><div class="tvs"><span class="k">JOB</span><span class="n'+(S.job?'':' dim')+'">'+(S.job?esc(S.job):'NONE')+'</span></div>';
+if(p>=0||t>=0)h+='<div class="wkm">'+(p>=0?'<div class="bar tall"><i style="width:'+Math.round(wkFrac(p)*1000)/10+'%"></i></div><span class="wkt">'+Math.round(wkFrac(p)*100)+'%</span>':'')+(t>=0?'<span class="wkt"'+(p>=0?'':' style="margin-left:0"')+'>'+wkTime(t)+'</span>':'')+'</div>';
+h+='</div>';
+if(S.blocked)h+='<div id="wk_blk"><b>BLOCKED</b>'+esc(S.blocked)+'</div>';
+h+='<div id="wk_gap"></div><div id="wk_foot">'+(S.menu?'<button id="wk_open" onclick="wkOpen()" title="Open this station\'s own menu: O"><small>O</small>OPEN</button><div class="hint">Opens the station\'s own menu.</div>':'<div class="hint lone">WORKED BY HAND</div>')+'</div>';
+put('wk_st',h);}
+}
+function workSay(d){
+var A=d.action,S=d.station;
+if(!A&&!S)return 'No work in hand.';
+return (A?'The action in hand: how far along it is and the time left.':'')+(S?(A?' ':'')+'The station you work, its job'+(S.blocked?' and what stops it':'')+'.'+(S.menu?' O opens its menu.':' It is worked by hand.'):'');
+}
+
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;
 if(e.ctrlKey||e.altKey||e.metaKey)return;
 var k=e.keyCode,ps=R.pages||[],i,n=k>=49&&k<=57?k-48:k>=97&&k<=105?k-96:0,used=false;
@@ -3745,6 +3820,7 @@ else if(R.kind=='train'&&SHOWN=='train/TRAIN'&&(k==37||k==39)){used=true;tpage(T
 else if(R.kind=='building'&&SHOWN.indexOf('building/')==0){var bo=k==33||k==38?'up':k==34||k==40?'down':k==36?'here':k==84?'trace':k==68?'designer':'';if(bo){used=true;if(!e.repeat){bGo(bo);flash('bp_'+bo);}}}
 else if(R.kind=='room'&&SHOWN=='room/ROOM'&&(k==76||k==66)){used=true;if(!e.repeat)rmKey(k==76?'around':'plan');}
 else if(R.kind=='travel'&&SHOWN=='travel/TRAVEL'&&(k==88||k==70)){used=true;if(!e.repeat){if(k==88)tvStop();else tvForget();}}
+else if(R.kind=='work'&&SHOWN=='work/WORK'&&k==79){used=true;if(!e.repeat)wkOpen();}
 if(!used)return;
 if(e.preventDefault)e.preventDefault();return false;};
 window.onresize=function(){render();};
