@@ -67,6 +67,9 @@
 		return null
 	if (user.loft_floor.room_for_fittings && storey_fitting_type(path))
 		return null
+	// A carpet or tiles laid up there: a finish on the boards (storey_floor_finish.dm).
+	if (storey_floor_finish_type(path) && storey_floor_finish_target(user))
+		return storey_floor_finish_refusal(user, path)
 	// A storey built on from the one below: its rules are storey_land_build_refusal's (storey_building.dm).
 	if (storey_built_piece_type(path) && user.loft_floor.room_for_fittings && !istype(user.loft_floor, /obj/structure/loft/below_deck))
 		return null

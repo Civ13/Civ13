@@ -292,6 +292,9 @@
 	if (istype(W, /obj/item/stack/material/steel) && ishuman(user) && hull_storey_hull_at(get_turf(src)))
 		sub_storey_plate(W, user)
 		return TRUE
+	// A carpet or tiles over land storey boards come up first (multiz/storey_floor_finish.dm).
+	if (storey_floor_finish_attack(W, user))
+		return TRUE
 	return ..()
 
 /// Returns what plating user would lay on this piece next ("floor", "overhead" or "wall"), or a refusal text prefixed with "!".
