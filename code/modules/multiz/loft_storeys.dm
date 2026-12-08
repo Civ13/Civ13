@@ -1256,7 +1256,8 @@ var/global/list/loft_treads = null
 			return FALSE
 		loft_leave(dest)
 		return TRUE
-	var/obj/structure/loft/L = loft_walkable(dest, src, loft_floor.storey)
+	// A shut door or a railing on this storey's tile edge (storey_fittings.dm).
+	var/obj/structure/loft/L = storey_fitting_edge_blocks(here, dest, loft_floor.storey) ? null : loft_walkable(dest, src, loft_floor.storey)
 	if (L)
 		loft_floor = L
 		loft_glide_to(dest, max(1, loft_step_delay()))

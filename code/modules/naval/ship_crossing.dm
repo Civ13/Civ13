@@ -1097,9 +1097,7 @@ var/global/list/sea_crossing_marked = list()
 				if (isnum(kstate["health"]) && kstate["health"] > 0)
 					K.health = min(kstate["health"], initial(K.health))
 				if (kstate["storey"] == 1)
-					K.storey_fitting = 1
-					K.storey_blocks = TRUE
-					K.storey_fitting_show()
+					K.storey_fitting_put(1)
 				K.update_icon()
 			return K
 		if ("i")
