@@ -232,6 +232,8 @@
 					"<span class='notice'>You have loosened \the [src]. Now it can be pulled somewhere else.</span>", \
 					"You hear ratchet.")
 				anchored = FALSE
+				// A long pause may outlast both loosening and retightening.
+				playing = FALSE
 		else
 			playsound(loc, 'sound/items/Ratchet.ogg', 50, TRUE)
 			to_chat(user, "<span class='notice'>You begin to tighten \the [src] to the floor...</span>")
