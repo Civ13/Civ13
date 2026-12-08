@@ -42,14 +42,14 @@
 
 /// Returns TRUE when W is fresh, clean water the bundle lies in.
 /obj/item/flax_bundle/proc/valid_water(turf/floor/beach/water/W)
-	return istype(W) && !W.salty && W.radiation <= 0 && loc == W
+	return istype(W) && !W.salty && W.radiation <= 0 && loc == W && is_liquid_water(W)
 
 /obj/item/flax_bundle/afterattack(atom/target, mob/user, proximity)
 	if (!proximity || loc != user || !flax_worker_can_reach(user, target) || !istype(target, /turf/floor/beach/water))
 		return
 	var/turf/floor/beach/water/W = target
-	if (W.salty || W.radiation > 0)
-		to_chat(user, SPAN_WARNING("Use non-irradiated fresh water to ret flax."))
+	if (W.salty || W.radiation > 0 || !is_liquid_water(W))
+		to_chat(user, SPAN_WARNING("Use unfrozen, non-irradiated fresh water to ret flax."))
 		return
 	if (!user.drop_from_inventory(src, W) || loc != W)
 		return
