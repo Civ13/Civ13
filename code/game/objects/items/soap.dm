@@ -46,7 +46,7 @@
 	if (QDELETED(src) || QDELETED(user) || (src != user && !user.Adjacent(src)) || !is_nude())
 		return FALSE
 	var/turf/T = get_turf(src)
-	return T && (istype(user.loc, /turf/floor/beach/water) || bath_water_at(T) || (locate(/obj/structure/sink) in T.contents))
+	return T && (is_liquid_water(user.loc) || bath_water_at(T) || (locate(/obj/structure/sink) in T.contents))
 
 /mob/living/human/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (offline_sleep_refuses(user))
