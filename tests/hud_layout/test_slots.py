@@ -189,5 +189,56 @@ class OwnSpot(unittest.TestCase):
         self.assertIn('var/list/wide_locs = null', read('code/datums/hud.dm'))
 
 
+class ContextDisplayButton(unittest.TestCase):
+    """The Context Display verb as a HUD key, in every style."""
+
+    def test_every_sheet_has_the_drawn_state(self):
+        for sheet in ('1713Style.dmi', 'ConsoleStyle.dmi', 'litewebStyle.dmi', 'FoFStyle.dmi'):
+            frame = state_frame(SCREEN / sheet, 'context_display')
+            # A whole button plate with a picture on it, not a blank tile.
+            self.assertTrue(all(pixel[3] > 0 for pixel in frame[16][2:30]), sheet)
+            self.assertGreater(len({pixel for row in frame[6:26] for pixel in row[6:26]}), 3, sheet)
+
+    def test_every_style_gives_it_a_free_spot_on_both_views(self):
+        found = styles()
+        self.assertEqual(len(found), 5)
+        for style in found:
+            self.assertIn('context display', style[3], style[0])
+            for columns in (21, 15):
+                tiles = placed(style, columns)
+                for other, box in tiles.items():
+                    if other != 'context display':
+                        self.assertFalse(overlap(tiles['context display'], box), (style[0], columns, other))
+
+    def test_no_slot_or_gun_button_starts_on_its_spot(self):
+        blocks = re.split(r'^(?=/datum/hud/human)', read('code/datums/hud.dm'), flags=re.M)[1:]
+        for block in blocks:
+            name = re.search(r'name = "(\w+)"', block)[1]
+            spot = re.search(r'"context display" = \s*list\("type" = /obj/screen/context_display,\s*"loc" = "([^"]+)"\)', block)
+            self.assertIsNotNone(spot, name)
+            self.assertEqual(len(re.findall(r'"loc" = "' + re.escape(spot[1]) + '"', block)), 1, name)
+
+    def test_key_opens_the_display_and_tells_a_refusal(self):
+        source = read('code/modules/mfd/context_mfd.dm')
+        body = source[source.index('/obj/screen/context_display/Click()'):]
+        body = body[:body.index('\n#undef')]
+        self.assertIn('usr != parentmob || !ishuman(usr)', body)
+        self.assertIn('var/why = mfd_context_open(usr)', body)
+        self.assertIn('to_chat(usr, SPAN_WARNING(why))', body)
+        self.assertIn('"craft", "context display"', read('code/game/mob/living/carbon/human/species/species_hud.dm'))
+
+    def test_settings_window_has_the_open_on_login_choice(self):
+        setup = read('code/modules/client/preferencesSQLite/character_setup_ui.dm')
+        self.assertIn('"tap_step", "context_display_login"', setup)
+        self.assertIn('settings["context_display_login"] = context_display_login ? 1 : 0', setup)
+        act = setup[setup.index('if ("context_display_login")'):]
+        act = act[:act.index('return TRUE')]
+        self.assertIn('context_display_login = text2num("[value]") ? TRUE : FALSE', act)
+        self.assertIn('save_preferences()', act)
+        self.assertIn('action="context_display_login"', read('tgui/src/interfaces/CharacterSetup.tsx'))
+        self.assertIn('action:"context_display_login"', read('UI/tgui/civ13-tgui.js'))
+        self.assertIn('"hover_text_bottom", "context_display_login"', read('code/modules/client/preferencesSQLite/preferences_saving&loading&del.dm'))
+
+
 if __name__ == '__main__':
     unittest.main()

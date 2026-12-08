@@ -254,6 +254,50 @@
 	if (why)
 		to_chat(src, SPAN_WARNING(why))
 
+// ---------------------------------------------------------------- open on login
+
+// Saved with the player's preferences (preferences_saving&loading&del.dm).
+/datum/preferences/var/context_display_login = FALSE
+
+/// Opens H's context display a moment after they log in, when the player asked for it.
+/client/proc/context_display_login(mob/living/human/H)
+	if (!prefs || !prefs.context_display_login || !istype(H) || mfd_context_of(H))
+		return
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(context_display_login_open), H), 20)
+
+/// Opens the context display for H if they are still the one logged in.
+/proc/context_display_login_open(mob/living/human/H)
+	if (!istype(H) || QDELETED(H) || !H.client || H.stat == DEAD || mfd_context_of(H))
+		return
+	mfd_context_open(H)
+
+/client/verb/toggle_context_display_login()
+	set name = "Context Display On Login"
+	set category = "OOC"
+	set desc = "Open the Context Display by itself whenever you log in to a character."
+	if (!prefs)
+		return
+	prefs.context_display_login = !prefs.context_display_login
+	prefs.save_preferences()
+	to_chat(src, SPAN_NOTICE("The Context Display will [prefs.context_display_login ? "now" : "no longer"] open when you log in. Use <b>Context Display On Login</b> again to change it."))
+
+// ---------------------------------------------------------------- the HUD key
+
+// The Context Display verb as a HUD button, in every HUD style (datums/hud.dm).
+// A click opens the display; a click while it is open opens it afresh.
+/obj/screen/context_display
+	name = "context display"
+	desc = "Context Display: one display that follows what you are doing - the vehicle or station you work, your job, the room, or your own status. Click to open it."
+	icon_state = "context_display"
+
+/obj/screen/context_display/Click()
+	if (usr != parentmob || !ishuman(usr))
+		return TRUE
+	var/why = mfd_context_open(usr)
+	if (why)
+		to_chat(usr, SPAN_WARNING(why))
+	return TRUE
+
 #undef MFD_CONTEXT_SLOT
 #undef MFD_CONTEXT_STEP
 #undef MFD_CONTEXT_SIZE

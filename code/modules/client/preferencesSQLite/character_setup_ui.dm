@@ -16,7 +16,7 @@
 	return STATUS_INTERACTIVE
 
 /datum/preferences/ui_actions(ui_key)
-	return list("name", "random_name", "always_random_name", "gender", "age", "blood", "skin_tone", "hair_style", "hair_color", "facial_style", "facial_color", "eye_color", "randomize", "always_random_body", "trait_add", "trait_swap", "trait_remove", "trait_random", "trait_clear", "ui_style", "cursor", "client_fps", "reset_tutorial", "toggle_on", "toggle_off", "tap_step", "hover_text", "hover_text_scale", "hud_scale", "edit_hud_layout", "reset_hud_layout", "keybindings", "birth_chart", "martial_school", "verify_discord")
+	return list("name", "random_name", "always_random_name", "gender", "age", "blood", "skin_tone", "hair_style", "hair_color", "facial_style", "facial_color", "eye_color", "randomize", "always_random_body", "trait_add", "trait_swap", "trait_remove", "trait_random", "trait_clear", "ui_style", "cursor", "client_fps", "reset_tutorial", "toggle_on", "toggle_off", "tap_step", "context_display_login", "hover_text", "hover_text_scale", "hud_scale", "edit_hud_layout", "reset_hud_layout", "keybindings", "birth_chart", "martial_school", "verify_discord")
 
 /datum/preferences/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	if (!user || !user.client || user.client.prefs != src)
@@ -160,6 +160,7 @@
 		settings["tutorial"] = client.tutorial_status_text()
 	// Controls and HUD: the same settings as the OOC verbs.
 	settings["tap_step"] = tap_step ? 1 : 0
+	settings["context_display_login"] = context_display_login ? 1 : 0
 	settings["hover_text"] = hover_text_enabled ? (hover_text_bottom ? 2 : 1) : 0
 	var/list/scales = list()
 	settings["hud_scale"] = "100%"
@@ -433,6 +434,11 @@
 			return TRUE
 		if ("tap_step")
 			user.client.set_tap_step(value ? TRUE : FALSE)
+			return TRUE
+		if ("context_display_login")
+			// The same setting as the OOC verb "Context Display On Login" (mfd/context_mfd.dm).
+			context_display_login = text2num("[value]") ? TRUE : FALSE
+			save_preferences()
 			return TRUE
 		if ("hover_text")
 			value = text2num("[value]")

@@ -64,6 +64,8 @@
 		"allow movement" = 		list("type" = /obj/screen/gun/move,	   "loc" = "-2,7"),
 		"allow item use" = 		list("type" = /obj/screen/gun/item,	   "loc" = "-1,7"),
 		"craft" = 				list("type" = /obj/screen/craft,	   "loc" = "0,7"),
+		// Opens the Context Display (mfd/context_mfd.dm).
+		"context display" = 	list("type" = /obj/screen/context_display,	   "loc" = "-2,8"),
 		"go up" = 				list("type" = /obj/screen/updown,	   "loc" = "-1,9"),
 		"go down" = 			list("type" = /obj/screen/updown/down,	   "loc" = "-1,8"),
 		// Tap to step on or off (subtile_movement.dm).
@@ -150,6 +152,8 @@
 		"allow item use" = 		list("type" = /obj/screen/gun/item,	   "loc" = "6,2"),
 		"toggle inventory" = 	list("type" = /obj/screen/toggle_inventory,	   "loc" = "1,1"),
 		"craft" = 				list("type" = /obj/screen/craft,	   "loc" = "13,2"),
+		// Opens the Context Display (mfd/context_mfd.dm).
+		"context display" = 	list("type" = /obj/screen/context_display,	   "loc" = "11,2"),
 		// The eye button is a whole tile standing on the 14px Random label, so
 		// everything above it in the column starts 14px up as well.
 		"go up" = 				list("type" = /obj/screen/updown,	   "loc" = "15,5:14"),
@@ -244,6 +248,8 @@
 		// Clothing corner.
 		"toggle inventory" = 	list("type" = /obj/screen/toggle_inventory,	   "loc" = "WEST:2,SOUTH:2"),
 		"craft" = 				list("type" = /obj/screen/craft,	   "loc" = "WEST+2:2,SOUTH:2"),
+		// Opens the Context Display (mfd/context_mfd.dm).
+		"context display" = 	list("type" = /obj/screen/context_display,	   "loc" = "EAST-1,SOUTH+3:26"),
 		// Movement stack up the right edge, a gap above the eye button: walk /
 		// run ("m_intent", in the action corner list above), tap step, then down
 		// and up a level. Fighting stays around the body part selector.
@@ -327,6 +333,8 @@
 		"allow item use" 	 = list("type" = /obj/screen/gun/item,	   "loc" = "6,2"),
 		"toggle inventory"   = list("type" = /obj/screen/toggle_inventory,	   "loc" = "1,1"),
 		"craft" = 				list("type" = /obj/screen/craft,	   "loc" = "13,2"),
+		// Opens the Context Display (mfd/context_mfd.dm).
+		"context display" = 	list("type" = /obj/screen/context_display,	   "loc" = "11,2"),
 		// The eye button is a whole tile standing on the 9px Random label, so
 		// everything above it in the column starts 9px up as well.
 		"go up" = 				list("type" = /obj/screen/updown,	   "loc" = "15,5:9"),
@@ -407,6 +415,8 @@
 		"allow item use" 	 = list("type" = /obj/screen/gun/item,	   "loc" = "6,2"),
 		"toggle inventory"   = list("type" = /obj/screen/toggle_inventory,	   "loc" = "1,1"),
 		"craft" = 				list("type" = /obj/screen/craft,	   "loc" = "13,2"),
+		// Opens the Context Display (mfd/context_mfd.dm).
+		"context display" = 	list("type" = /obj/screen/context_display,	   "loc" = "11,2"),
 		// The eye button stands on the Random label, one pixel into the next
 		// tile, so everything above it in the column starts 1px up as well.
 		"go up" = 				list("type" = /obj/screen/updown,	   "loc" = "15,5:1"),

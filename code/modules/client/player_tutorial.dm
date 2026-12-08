@@ -446,6 +446,7 @@
 	. = ..()
 	if (client)
 		client.first_choices_login(src) // asks the first-join choices when due, then tutorial_login
+		client.context_display_login(src) // context_mfd.dm: opens the Context Display when the player asked for it
 
 /// Starts, resumes or offers the tutorial when human H logs in, depending on the saved tutorial state.
 /client/proc/tutorial_login(mob/living/human/H)
