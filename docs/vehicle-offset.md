@@ -138,6 +138,15 @@ vehicle rolls by pixels.
   that side and steers it back into line with its tiles as it rolls
   (`steer_align_target()`), then squares the heading.
 - Agents and drivers without a client keep quarter turns.
+- Corner sliding (`vehicle_steer_slide`, shared with the one-tile vehicles):
+  at an angle into a wall, the part of its motion along the wall keeps it
+  rolling (`steer_slide()` after a blocked pulse). A crossing to the side of
+  its heading that meets a wall, dense thing or person only grazes
+  (`steer_graze()`, no `do_vehicle_check()` crash); open ones still go through
+  the axis's own rules (mines, water, running people over). Drawn part way
+  across the next column it must not cut the corner ahead
+  (`steer_corner_open()`), and nearly head on it eases back onto its own tiles.
+  A graze or corner refusal that stops it does so without the crash jolt.
 ## Cars, trucks, buses and tanks (Phase 2)
 
 - `/obj/structure/vehicleparts/axis/movementloop()` is overridden in
