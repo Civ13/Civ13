@@ -230,7 +230,8 @@
 	var/count = 0
 	var/obj/structure/vehicleparts/frame/mount = modular_wiring_frame(O.loc)
 	for (var/obj/structure/cable/CB in O.loc)
-		if (QDELETED(CB) || CB.wiring_frame != mount)
+		// A cable on another storey of the tile (multiz/storey_fittings.dm) is not beneath it.
+		if (QDELETED(CB) || CB.wiring_frame != mount || storey_of(CB) != storey_of(O))
 			continue
 		if (O in CB.connections)
 			return CB
