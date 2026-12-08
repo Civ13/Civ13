@@ -227,10 +227,14 @@
 		if (refit_hold_left)
 			. += "Dig out the hold"
 		. += list("Check the refit", "Clear the refit marks")
+	// A whole storey added at once (hull_storey_upgrade.dm).
+	. += storey_upgrade_options()
 
 // TRUE when choice was a refit action.
 /// Carries out the refit menu choice chosen by H. Returns TRUE when handled.
 /obj/structure/hull_tiller/proc/refit_action(mob/living/human/H, choice)
+	if (storey_upgrade_action(H, choice))
+		return TRUE
 	switch (choice)
 		if ("Mark out a refit")
 			var/obj/item/ship_draught/S = H.get_active_hand()

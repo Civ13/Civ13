@@ -295,8 +295,9 @@ var/sub_storeys_runtime_error = FALSE
 	// ---- Phase 5: a lock-out trunk shut again is blown dry ----
 	var/bank_before = L.air_bank
 	L.step_storey_water(10)
+	sub_storeys_check(!L.storey_water_at(down_mid, 1) && bank_before - L.air_bank == 100, "her air bank blows the sealed room dry, 10 air a tile ([L.air_bank] from [bank_before], [json_encode(L.storey_water)])")
 	L.top_up_air()
-	sub_storeys_check(!L.storey_water_at(down_mid, 1) && L.air_bank < bank_before && L.pressure_room_air(down_mid, 1), "her air bank blows the sealed room dry and fills it with air again ([L.air_bank] from [bank_before], [json_encode(L.storey_water)])")
+	sub_storeys_check(L.pressure_room_air(down_mid, 1), "and the blown room is filled with air again")
 	qdel(patch)
 	L.pressure_mapped_at = -1
 	why = L.surface()
@@ -324,6 +325,30 @@ var/sub_storeys_runtime_error = FALSE
 	sub_storeys_check(isnull(why) && !L.dived, "she surfaces again ([why])")
 	qdel(scope)
 	qdel(low_scope)
+	// ---- Phase 6: adding a storey at a berth ----
+	sub_storeys_check(findtext(H.storey_upgrade_level(TRUE), "berth"), "a storey is added only at a berth ([H.storey_upgrade_level(TRUE)])")
+	sub_storeys_check(B.storey_extent(TRUE) == 2 && B.storey_extent(FALSE) == -1 && B.storey_beam() == 5 && B.storey_count() == 3, "she knows her top and bottom storeys, her beam and how many storeys she has ([B.storey_extent(TRUE)], [B.storey_extent(FALSE)], [B.storey_beam()], [B.storey_count()])")
+	var/list/up_cost = H.storey_upgrade_cost(TRUE)
+	var/list/down_cost = H.storey_upgrade_cost(FALSE)
+	sub_storeys_check(up_cost["wood"] == 8 && down_cost["steel"] == 4, "each storey she has makes the next dearer ([json_encode(up_cost)] [json_encode(down_cost)])")
+	var/list/up_tiles = H.storey_upgrade_tiles(3)
+	sub_storeys_check(up_tiles.len == 1 && (mid in up_tiles), "a storey above is laid over the floor of her top storey only")
+	var/obj/structure/loft/third_deck = H.storey_upgrade_lay(mid, 3)
+	sub_storeys_check(third_deck && third_deck.storey == 3 && third_deck.hide_level == storey_hide_level(3) && loft_at(mid, 3) == third_deck, "a third storey is laid at once")
+	var/list/down_tiles = H.storey_upgrade_tiles(-2)
+	sub_storeys_check(down_tiles.len == 2, "a storey below is laid under her lowest one ([down_tiles.len])")
+	for (var/turf/T in down_tiles)
+		H.storey_upgrade_lay(T, -2)
+	var/obj/structure/loft_stairs/bilge_way = H.storey_upgrade_join(-2)
+	sub_storeys_check(bilge_way && bilge_way.from_storey == -1 && bilge_way.storey == -2 && B.storey_extent(FALSE) == -2, "and a hatch is fitted down to it")
+	L.pressure_mapped_at = -1
+	L.pressure_scan()
+	sub_storeys_check(L.pressure_key(locate(6, 4, 3), -2) in (L.pressure_rooms + flatten_open(L.pressure_open, L)), "the new storeys are mapped into her rooms")
+	qdel(bilge_way)
+	for (var/turf/T in down_tiles)
+		qdel(loft_at(T, -2))
+	qdel(third_deck)
+
 	// ---- Saving storey water ----
 	L.storey_water_from_list(list("1,0,0" = 0.5, "0,0,0" = 0.3, "1,99,99" = 0.2, "2,0,0" = 2, "x,0,0" = 1))
 	sub_storeys_check(L.storey_water && L.storey_water["1,0,0"] == 0.5 && L.storey_water["2,0,0"] == 1 && L.storey_water.len == 2, "storey water loads back for storeys above her deck only, on her own tiles ([json_encode(L.storey_water)])")
