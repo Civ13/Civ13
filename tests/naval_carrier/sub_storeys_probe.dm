@@ -295,8 +295,9 @@ var/sub_storeys_runtime_error = FALSE
 	// ---- Phase 5: a lock-out trunk shut again is blown dry ----
 	var/bank_before = L.air_bank
 	L.step_storey_water(10)
+	sub_storeys_check(!L.storey_water_at(down_mid, 1) && bank_before - L.air_bank == 100, "her air bank blows the sealed room dry, 10 air a tile ([L.air_bank] from [bank_before], [json_encode(L.storey_water)])")
 	L.top_up_air()
-	sub_storeys_check(!L.storey_water_at(down_mid, 1) && L.air_bank < bank_before && L.pressure_room_air(down_mid, 1), "her air bank blows the sealed room dry and fills it with air again ([L.air_bank] from [bank_before], [json_encode(L.storey_water)])")
+	sub_storeys_check(L.pressure_room_air(down_mid, 1), "and the blown room is filled with air again")
 	qdel(patch)
 	L.pressure_mapped_at = -1
 	why = L.surface()
