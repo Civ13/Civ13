@@ -475,6 +475,8 @@
 /atom/proc/visible_message(var/message, var/blind_message)
 
 	var/list/see = get_mobs_or_objects_in_view(7,src, TRUE, FALSE) | viewers(get_turf(src), null)
+	// People named in the line are shown by the name each viewer knows (recognition.dm).
+	var/list/subjects = recognition_subjects(message, see)
 
 	for (var/I in see)
 		if (isobj(I))
@@ -487,7 +489,7 @@
 			// A viewer seeing past walls from high ground sees only what the
 			// height rule shows it (los_terrain.dm).
 			if (M.see_invisible >= invisibility && !los_height_message_hidden(M, src) && !storey_sight_hidden(M, src)) // Cannot view the invisible, nor through a loft floor
-				M.show_message( message, TRUE, blind_message, 2)
+				M.show_message(subjects ? M.recognize_in(message, subjects) : message, TRUE, blind_message, 2)
 			else if (blind_message)
 				M.show_message(blind_message, 2)
 

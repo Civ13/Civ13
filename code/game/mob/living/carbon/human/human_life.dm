@@ -451,7 +451,8 @@
 		return											//We go ahead and process them 5 times for HUD images and other stuff though.
 
 	//Update our name based on whether our face is obscured/disfigured
-	name = get_visible_name()
+	// On persistent worlds the shared name is only what can be seen (recognition.dm).
+	name = names_masked() ? appearance_name() : get_visible_name()
 
 // Physical grooming state. The chosen cut, cosmetic design and dye stay separate.
 /mob/living/human/var/hair_tied_back = FALSE

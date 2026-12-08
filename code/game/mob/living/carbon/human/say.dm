@@ -7,6 +7,9 @@
 
 	if (!message)
 		return
+	// Introductions and the [fn]/[ln]/[name] shorthand (recognition_speech.dm).
+	var/list/introduction = spoken_introduction(message)
+	message = fill_name_shorthand(message)
 	var/alt_name = ""
 
 	if (name != GetVoice())
@@ -40,10 +43,12 @@
 	for (var/rp in radio_prefixes)
 		if (dd_hasprefix(normal_message_without_html, rp))
 			normal_message_without_html = copytext(normal_message_without_html, length(rp)+1, length(normal_message_without_html)+1)
+	pending_introduction = animalistic ? null : introduction
 	if (wolfman && howling)
 		..(normal_message, alt_name = alt_name, alt_message = normal_message_without_html, animal = animalistic, howl = TRUE, original_message = message_without_html)
 	else
 		..(normal_message, alt_name = alt_name, alt_message = normal_message_without_html, animal = animalistic, howl = FALSE, original_message = message_without_html)
+	pending_introduction = null
 
 	for (var/mob/living/simple_animal/complex_animal/dog/D in view(7, src))
 		D.hear_command(message_without_html, src)

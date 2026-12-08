@@ -130,7 +130,8 @@
 	return TRUE
 
 /proc/justice_signal_show(mob/living/human/offender, court, list/law)
-	var/seen = offender.get_visible_name()
+	// Where names are learned in character the record keeps what was seen (recognition.dm).
+	var/seen = names_masked() ? offender.name : offender.get_visible_name()
 	var/list/witnesses = list()
 	for (var/mob/living/human/W in viewers(world.view, offender))
 		if (W == offender || !W.client || W.stat != CONSCIOUS)
@@ -138,10 +139,10 @@
 		var/account = faction_roster_account(W)
 		if (account)
 			witnesses[account] = W.real_name
-		to_chat(W, SPAN_DANGER("You see [seen] break the law of [justice_court_name(court)]: [law["text"]]."))
+		to_chat(W, SPAN_DANGER("You see [W.known_name_of(offender)] break the law of [justice_court_name(court)]: [law["text"]]."))
 	to_chat(offender, SPAN_DANGER("You break the law of [justice_court_name(court)]: [law["text"]]. Anyone who saw it may testify."))
 	if (witnesses.len)
-		var/account = seen == offender.real_name ? faction_roster_account(offender) : null
+		var/account = (names_masked() ? !offender.face_hidden() : seen == offender.real_name) ? faction_roster_account(offender) : null
 		map.justice_incident(court, account, seen, law["text"], get_turf(offender), witnesses)
 
 /obj/map_metadata/proc/justice_incident(court, account, name, law_text, turf/T, list/witnesses)

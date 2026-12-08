@@ -41,10 +41,19 @@
 		// Just in case someone VVs the gender to something strange. It'll runtime anyway when it hits usages, better to CRASH() now with a helpful message.
 		CRASH("Gender datum was null; key was '[(skipjumpsuit && skipface) ? PLURAL : gender]'")
 
-	msg += "<EM>[name]</EM>"
+	// Looking closely puts a face to memory (recognition.dm).
+	if (ishuman(user) && user != src && names_masked())
+		var/mob/living/human/looker = user
+		looker.note_seen(src, TRUE)
+	msg += "<EM>[user.known_name_of(src)]</EM>"
 	if (species.name != "Human")
 		msg += ", a <b><font color='[species.flesh_color]'>[species.name]</font></b>"
 	msg += "!\n"
+	if (names_masked() && user != src && !isobserver(user))
+		if (user.client?.holder)
+			msg += "<span class='notice'>(Admin: [real_name], [ckey ? ckey : "no account"])</span>\n"
+		if (ishuman(user) && !face_hidden() && !user.recalled_name_of(src))
+			msg += "<i>You don't know [T.his] name.</i>\n"
 
 	//uniform
 	if (w_uniform && !skipjumpsuit)
