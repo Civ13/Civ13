@@ -9,6 +9,7 @@ PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
 CAB_HUD = (ROOT / 'tests/train_platforms/cab_hud.dm').read_text(encoding='utf-8')
 ROOM = (ROOT / 'code/modules/mfd/context_room.dm').read_text(encoding='utf-8')
 TRAVEL = (ROOT / 'code/modules/mfd/context_travel.dm').read_text(encoding='utf-8')
+WORK = (ROOT / 'code/modules/mfd/context_work.dm').read_text(encoding='utf-8')
 ROOM_PROBE = (ROOT / 'tests/room_descriptions/probe.dm').read_text(encoding='utf-8')
 
 
@@ -130,6 +131,27 @@ class ContextMfdSources(unittest.TestCase):
     def test_travel_native_checks(self):
         self.assertIn('room_fixture_context_travel(owner)', ROOM_PROBE)
         self.assertIn('finds travel with the character', ROOM_PROBE)
+
+    def test_work_page_compiled_and_drawn(self):
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        self.assertIn('#include "code\\modules\\mfd\\context_work.dm"', dme)
+        self.assertIn("'work/WORK'", PAGE)
+
+    def test_work_before_room(self):
+        pick = body(CONTEXT, '/datum/vehicle_mfd/context/proc/pick_source(')
+        self.assertLess(pick.index('work.mfd_usable(viewer)'), pick.index('room.mfd_usable(viewer)'))
+
+    def test_walking_past_a_bench_is_not_working_it(self):
+        for path in ('code/modules/research_tree/research_bench.dm', 'code/modules/1713/rendering_kettle.dm'):
+            self.assertIn('mfd_context_work_used(user, src)', (ROOT / path).read_text(encoding='utf-8'))
+        self.assertIn('/datum/weakref/context_work_station', WORK)
+
+    def test_progressbar_records_the_work(self):
+        bar = (ROOT / 'code/datums/progressbar.dm').read_text(encoding='utf-8')
+        self.assertIn('user.context_work_bar = src', bar)
+
+    def test_work_native_checks(self):
+        self.assertIn('room_fixture_context_work(owner)', ROOM_PROBE)
 
 
 if __name__ == '__main__':

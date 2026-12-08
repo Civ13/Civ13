@@ -11,9 +11,11 @@
 //    the pilot's seat or a seat aboard an aircraft, the inside of a personal
 //    submersible, a train cab, a tiller, helm or diving station they have
 //    used and still stand at, or aboard a train;
-// 3. indoors, the ROOM page of the room they stand in (context_room.dm);
-// 4. elsewhere on the ground, the TRAVEL page (context_travel.dm);
-// 5. otherwise (inside something that is no vehicle) their own status pages.
+// 3. a job: a long timed action in progress, or a station they worked and
+//    stand at (the WORK page, context_work.dm);
+// 4. indoors, the ROOM page of the room they stand in (context_room.dm);
+// 5. elsewhere on the ground, the TRAVEL page (context_travel.dm);
+// 6. otherwise (inside something that is no vehicle) their own status pages.
 //
 // Walking past a tiller or a helm never takes the display: those answer
 // mfd_usable() to anyone within a tile, so the context display only counts
@@ -95,6 +97,8 @@
 	var/token = 1
 	// The source held in place of the context while it lasts; the viewer for STATUS.
 	var/atom/pinned = null
+	// The WORK page's source, made the first time the character works.
+	var/obj/context_work_survey/work = null
 	// The ROOM page's source, made the first time the character stands in a room.
 	var/obj/context_room_survey/room = null
 	// The TRAVEL page's source, made the first time the character is out on foot.
@@ -102,6 +106,7 @@
 
 /datum/vehicle_mfd/context/Destroy()
 	pinned = null
+	QDEL_NULL(work)
 	QDEL_NULL(room)
 	QDEL_NULL(travel)
 	return ..()
@@ -129,6 +134,10 @@
 		var/list/P = A.mfd_pages(viewer)
 		if (islist(P) && P.len)
 			return A
+	if (!work)
+		work = new /obj/context_work_survey(null, viewer)
+	if (work.mfd_usable(viewer))
+		return work
 	if (!room)
 		room = new /obj/context_room_survey(null, viewer)
 	if (room.mfd_usable(viewer))
@@ -169,6 +178,8 @@
 		return pinned == viewer ? "STATUS" : "PINNED"
 	if (source == viewer)
 		return "STATUS"
+	if (source == work)
+		return "WORK"
 	if (source == room)
 		return "ROOM"
 	return source == travel ? "TRAVEL" : "VEHICLE"

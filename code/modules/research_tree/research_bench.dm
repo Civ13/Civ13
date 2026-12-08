@@ -119,6 +119,7 @@ var/global/list/research_benches = list()
 /obj/structure/research_bench/attack_hand(mob/user as mob)
 	if (!ishuman(user))
 		return ..()
+	mfd_context_work_used(user, src) // context_work.dm: the context display shows the bench's job
 	// Anyone can OPEN the bench to view the tree; acting on it is gated per
 	// action (see can_manage_faction_research / try_claim below).
 	ui_interact(user)
@@ -904,3 +905,73 @@ var/global/list/research_benches = list()
 			to_chat(user, "Progress: [round((ticks / N.cost_ticks) * 100)]% ([ticks]/[N.cost_ticks]).")
 			if (N.mode == RESEARCH_MODE_PROTOTYPE)
 				to_chat(user, "A working prototype would also complete this outright.")
+
+// The WORK page of the context display (code/modules/mfd/context_work.dm).
+// The research bench: the subject it studies for its faction, how far the
+// faction has it, and the reason passive study stands still, as the bench's
+// own tick decides it (faction_analysis_tick()).
+/obj/structure/research_bench/mfd_job(mob/user)
+	if (book_mode())
+		return mfd_book_job(user)
+	if (!assigned_node)
+		return list("job" = "No subject", "progress" = -1, "left" = -1, "blocked" = "Give it a subject to study.", "menu" = TRUE)
+	var/datum/research_node/N = get_research_node(assigned_node)
+	if (!N || !map)
+		return null
+	var/list/entry = faction ? map.get_node_entry(faction, assigned_node) : null
+	var/ticks = entry ? entry[RNODE_ENTRY_TICKS] : 0
+	var/blocked = ""
+	if (!faction)
+		blocked = "No faction has claimed it."
+	else if (N.mode == RESEARCH_MODE_BOOK)
+		blocked = "This can only be learned from a book."
+	else if (bench_tier() < N.min_bench_tier)
+		blocked = "The bench is not good enough for this subject."
+	else if (map.is_node_done(faction, assigned_node))
+		blocked = "Finished."
+	else if (!map.node_prereqs_met(faction, assigned_node))
+		blocked = "Something it builds on is not known yet."
+	else if (!map.faction_has_active_researcher(faction))
+		blocked = "No researcher of the faction is here."
+	return list(
+		"job" = "Researching [N.name]",
+		"progress" = N.cost_ticks > 0 ? clamp(ticks / N.cost_ticks, 0, 1) : -1,
+		"left" = -1,
+		"blocked" = blocked,
+		"menu" = TRUE)
+
+
+// On a world that researches into books: the chapter the bench writes into the
+// book on it, and why it stands still for user, in the order the bench's own
+// tick asks (book_analysis_tick()).
+/// Returns the WORK page's job of a bench that researches into a book.
+/obj/structure/research_bench/proc/mfd_book_job(mob/user)
+	var/obj/item/weapon/book/B = placed_book()
+	if (!assigned_node)
+		return list("job" = "No subject", "progress" = -1, "left" = -1, "blocked" = "Give it a subject to study.", "menu" = TRUE)
+	var/datum/research_node/N = get_research_node(assigned_node)
+	if (!N)
+		return null
+	var/blocked = ""
+	if (!B)
+		blocked = "Put a book on it to write the research into."
+	else if (N.mode == RESEARCH_MODE_BOOK)
+		blocked = "This can only be learned from a book."
+	else if (bench_tier() < N.min_bench_tier)
+		blocked = "The bench is not good enough for this subject."
+	else if (B.has_research_chapter(assigned_node))
+		blocked = "The chapter is written."
+	else if (!research_lit())
+		blocked = "It is too dark to work here."
+	else if (ishuman(user))
+		var/mob/living/human/H = user
+		if (!H.can_research_node_at(src, assigned_node, TRUE))
+			blocked = "You cannot research this subject here."
+		else if (!has_research_instrument(assigned_node, H))
+			blocked = "It needs the right instrument."
+	return list(
+		"job" = "Writing up [N.name]",
+		"progress" = B && N.cost_ticks > 0 ? clamp(B.research_ticks(assigned_node) / N.cost_ticks, 0, 1) : -1,
+		"left" = -1,
+		"blocked" = blocked,
+		"menu" = TRUE)

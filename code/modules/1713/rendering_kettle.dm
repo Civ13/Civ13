@@ -58,6 +58,7 @@
 	to_chat(user, "<span class='notice'>Its firebox holds about [round(fuel, 0.1)] log\s, enough to render about [round(fuel / RENDER_KETTLE_FUEL_PER_TICK * RENDER_KETTLE_LARD_PER_TICK)] units of lard.</span>")
 
 /obj/structure/reagent_dispensers/rendering_kettle/attackby(obj/item/W, mob/user)
+	mfd_context_work_used(user, src) // context_work.dm: the context display shows the kettle's job
 	if (istype(W, /obj/item/weapon/reagent_containers/food/snacks/animalfat))
 		add_raw_fat(W, user)
 		return TRUE
@@ -82,6 +83,7 @@
 	return ..()
 
 /obj/structure/reagent_dispensers/rendering_kettle/attack_hand(mob/user)
+	mfd_context_work_used(user, src) // context_work.dm: the context display shows the kettle's job
 	if (on)
 		put_out()
 		visible_message("<span class='notice'>[user] rakes out the fire under \the [src].</span>")
@@ -180,6 +182,25 @@
 	var/rendered = min(lard, RENDER_KETTLE_LARD_PER_TICK)
 	reagents.remove_reagent("lard", rendered)
 	reagents.add_reagent("fat_oil", rendered / 2)
+
+// The WORK page of the context display (code/modules/mfd/context_work.dm).
+// The rendering kettle: lard boiling down to fat oil while the fire burns.
+// Its click lights or rakes out the fire, so OPEN does nothing here.
+/obj/structure/reagent_dispensers/rendering_kettle/mfd_job(mob/user)
+	var/lard = reagents ? reagents.get_reagent_amount("lard") : 0
+	var/oil = reagents ? reagents.get_reagent_amount("fat_oil") : 0
+	var/blocked = ""
+	if (lard <= 0)
+		blocked = oil > 0 ? "All rendered: draw the oil off." : "Nothing in it to render."
+	else if (!on)
+		blocked = fuel > 0 ? "The fire is not lit." : "The firebox is empty."
+	var/total = oil + lard / 2
+	return list(
+		"job" = "Rendering fat: [round(lard)] lard, [round(oil)] fat oil",
+		"progress" = total > 0 ? clamp(oil / total, 0, 1) : -1,
+		"left" = on && lard > 0 ? round(lard / RENDER_KETTLE_LARD_PER_TICK * 2) : -1, // a batch each two-second tick
+		"blocked" = blocked,
+		"menu" = FALSE)
 
 #undef RENDER_KETTLE_LARD_PER_TICK
 #undef RENDER_KETTLE_FUEL_PER_TICK
