@@ -117,6 +117,9 @@ var/list/storey_routes_probe_log = list()
 	i = stairs.Find(S)
 	storey_routes_probe_check(path[i] == locate(8, 9, 1) && storeys[i] == 0 && path[i - 1] == locate(8, 10, 1), "hop_from_top_to_foot")
 
+	U.loft_floor = null
+	qdel(U)
+
 	// A floor hatch down to a crawlspace: click-only stairs, still on the route.
 	var/obj/structure/loft_stairs/hatch/hatch = new(locate(18, 18, 1))
 	hatch.dir = SOUTH
@@ -160,7 +163,7 @@ var/list/storey_routes_probe_log = list()
 			G.loft_step(d)
 		else
 			G.Move(get_step(G, d), d)
-	storey_routes_probe_check(took_stairs && R.arrived && get_turf(G) == locate(12, 11, 1) && storey_of(G) == 1, "walker_arrives_on_loft [took_stairs] [R.arrived] [R.result] [G.x],[G.y] [storey_of(G)] [R.index]/[R.path.len]")
+	storey_routes_probe_check(took_stairs && R.arrived && get_turf(G) == locate(12, 11, 1) && storey_of(G) == 1, "walker_arrives_on_loft")
 
 	// And back down to the ground.
 	storeys = list()
