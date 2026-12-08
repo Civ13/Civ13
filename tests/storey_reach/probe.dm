@@ -79,7 +79,8 @@ var/list/storey_reach_probe_log = list()
 	storey_reach_probe_check(in_range(up, up2) && up.Adjacent(up2), "same_storey_in_reach")
 	storey_reach_probe_check(in_range(below, under) && below.Adjacent(under), "room_still_in_reach")
 	// Stairs belong to both ends; a turf is every storey's ground.
-	storey_reach_probe_check(S.Adjacent(up) && S.Adjacent(below) && in_range(S, up), "stairs_reach_both")
+	var/mob/living/human/storey_reach_probe/foot = storey_reach_probe_human(5, 3)
+	storey_reach_probe_check(S.Adjacent(up) && S.Adjacent(foot) && in_range(S, up) && in_range(S, foot), "stairs_reach_both")
 	storey_reach_probe_check(in_range(locate(5, 6, 1), up), "turf_is_every_storeys_ground")
 	// Things lying up there are reached from up there only, and held things go with their holder.
 	var/obj/item/stack/rods/up_rods = new(locate(5, 5, 1))
