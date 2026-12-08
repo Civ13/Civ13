@@ -283,6 +283,8 @@
 	var/tmp/fade_until = 0
 	// Blank override image hiding this figure from viewers who cannot see up to it.
 	var/tmp/image/sight_block = null
+	// The same for the walker, so nothing of them (not even a right-click menu entry) reaches those viewers.
+	var/tmp/image/walker_block = null
 	// Clients this figure is hidden from now.
 	var/tmp/list/hidden_from = null
 	// Whether the walker stands near enough the open edge to be seen at all.
@@ -297,6 +299,7 @@
 	seen_look = null
 	sight_unhide_all()
 	sight_block = null
+	walker_block = null
 	LAZYREMOVE(loft_treads, src)
 	return ..()
 
@@ -431,9 +434,12 @@
 	if (C in hidden_from)
 		return
 	if (!sight_block)
-		sight_block = image(null, src)
-		sight_block.override = TRUE
+		sight_block = loft_sight_blank(src)
 	C.images += sight_block
+	if (walker && !walker_block)
+		walker_block = loft_sight_blank(walker)
+	if (walker_block)
+		C.images += walker_block
 	LAZYADD(hidden_from, C)
 
 /// Shows this figure to client C again.
@@ -442,6 +448,8 @@
 		return
 	if (sight_block)
 		C.images -= sight_block
+	if (walker_block)
+		C.images -= walker_block
 	LAZYREMOVE(hidden_from, C)
 
 /// Shows this figure to everyone it was hidden from.
@@ -449,7 +457,16 @@
 	for (var/client/C in hidden_from)
 		if (sight_block)
 			C.images -= sight_block
+		if (walker_block)
+			C.images -= walker_block
 	hidden_from = null
+
+/// Returns an empty override image for A: draws nothing and leaves A out of clicks and the right-click menu.
+/proc/loft_sight_blank(atom/A)
+	var/image/blank = image(null, A)
+	blank.override = TRUE
+	blank.mouse_opacity = 0
+	return blank
 
 // Figures of people up on lofts, so the room's walkers can be checked as they move.
 var/global/list/loft_treads = null
@@ -659,8 +676,7 @@ var/global/list/loft_treads = null
 	for (var/atom/movable/A in seen)
 		if (loft_under_blanks[A])
 			continue
-		var/image/blank = image(null, A)
-		blank.override = TRUE
+		var/image/blank = loft_sight_blank(A)
 		loft_under_blanks[A] = blank
 		client.images += blank
 

@@ -200,6 +200,8 @@ var/loft_storeys_probe_hit_damage = 0
 	// A viewer 13 tiles off who pans the camera 3 tiles that way sees the figure's tile on screen.
 	loft_storeys_probe_assert(!loft_view_covers(locate(10, 11, 1), "21x15", 0, 0, locate(23, 11, 1)) && loft_view_covers(locate(10, 11, 1), "21x15", 3 * world.icon_size, 0, locate(23, 11, 1)), "panned_camera_counts_for_figure_sight")
 	loft_storeys_probe_assert(!loft_view_covers(locate(10, 11, 1), "21x15", -3 * world.icon_size, 0, locate(23, 11, 1)), "pan_away_not_counted")
+	var/image/blank = loft_sight_blank(ann)
+	loft_storeys_probe_assert(blank.loc == ann && blank.override && !blank.mouse_opacity && !blank.icon, "hidden_walker_blank_draws_nothing_and_is_out_of_the_menu")
 	qdel(eve)
 	ann.loft_step(EAST)
 	ann.loft_step(NORTH)
