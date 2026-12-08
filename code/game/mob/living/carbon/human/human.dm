@@ -1164,6 +1164,7 @@ var/list/coefflist = list()
 	if (W.loc != src && !W.forceMove(src)) return FALSE
 	if (W.loc != src) return FALSE
 	l_hand = W
+	exercise_hand_equipped()
 	W.equipped(src,slot_l_hand)
 	W.add_fingerprint(src)
 	W.on_changed_slot()
@@ -1178,6 +1179,7 @@ var/list/coefflist = list()
 	if (W.loc != src && !W.forceMove(src)) return FALSE
 	if (W.loc != src) return FALSE
 	r_hand = W
+	exercise_hand_equipped()
 	W.equipped(src,slot_r_hand)
 	W.add_fingerprint(src)
 	W.on_changed_slot()

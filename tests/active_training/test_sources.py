@@ -129,7 +129,9 @@ class TrainingGearSources(unittest.TestCase):
                     'survival_workload', 'survival_ordinary_actions', 'survival_heavy_actions', 'exercise_token'):
             self.assertIn('"%s"' % key, body)
         self.assertNotIn('"exercise_fatigue"', body)
-        self.assertIn('return (key in list("reps", "lifting", "carry_tiles", "last_hauler", "winded")) || ..()', GEAR)
+        weight_body = re.search(r'^/obj/item/weapon/lifting_weight/persistence_runtime_var\(key\)\n\t(.*)\n', GEAR, re.M)[1]
+        for key in ('reps', 'lifting', 'lift_hand_interrupted', 'carry_tiles', 'last_hauler', 'winded'):
+            self.assertIn('"%s"' % key, weight_body)
         self.assertIn('return (key in list("strides", "run_strides", "last_stride")) || ..()', COURSE)
         self.assertIn('return (key in list("skips", "skipping", "winded")) || ..()', COURSE)
 

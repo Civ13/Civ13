@@ -485,10 +485,12 @@ This saves us from having to call add_fingerprint() any time something is put in
 			update_inv_eyes(redraw_mob)
 		if (slot_l_hand)
 			l_hand = W
+			exercise_hand_equipped()
 			W.equipped(src, slot)
 			update_inv_l_hand(redraw_mob)
 		if (slot_r_hand)
 			r_hand = W
+			exercise_hand_equipped()
 			W.equipped(src, slot)
 			update_inv_r_hand(redraw_mob)
 		if (slot_belt)
