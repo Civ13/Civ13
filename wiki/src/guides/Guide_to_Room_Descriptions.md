@@ -11,6 +11,13 @@ A room is the indoor space around you, closed in by walls, windows and doors,
 with a roof over it. A roof with an open side is not a closed room. A room can
 be up to 400 tiles. Stand inside it, not in the doorway.
 
+Each storey is a room of its own. A loft, an upper storey, a cellar or a
+covered deck is a separate room from the room below it, with its own name,
+description and exits, even on the same tiles. A room up on a storey is the
+floor of that storey, closed in by loft walls and the doors and windows built
+up there. It needs a roof or the storey above over it. An upper deck open to
+the sky is not a room.
+
 ## Describing a room
 
 Use **Describe This Room** (IC tab) while standing in the room:
@@ -21,7 +28,10 @@ Use **Describe This Room** (IC tab) while standing in the room:
   look at it.
 - **Details**: up to three small things to look at closer, each with a short
   name and up to 200 letters of text.
-- **Exits**: the room's doors, ladders and stairs are listed for you. You can
+- **Exits**: the room's doors, ladders, stairs and hatches are listed for
+  you, marked up or down when they lead to another storey. Up on a storey,
+  each side where the floor stops over the room below is listed as an
+  **open edge**. You can
   give each one a name, such as *front door* or *cellar stairs*, but you can't
   add a way out that isn't there.
 
