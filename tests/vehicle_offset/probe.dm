@@ -1181,6 +1181,9 @@ var/list/vehicle_offset_probe_receipt = list()
 	var/fs_heading = FS.steer_angle()
 	vehicle_offset_probe_assert(fs_heading >= 30 && fs_heading <= 45 && FS.dir == NORTH, "frame_steer_turns_while_right_is_held ([fs_heading] in [fs_ticks] ticks, [FS.dir])")
 	vehicle_offset_probe_assert(FS.steer_tilt == round(fs_heading / 3, 1) && FS.steer_drawn && fs_front.transform.b != 0, "frame_steer_draws_the_body_turned ([FS.steer_tilt])")
+	var/obj/structure/engine/fs_engine = FS.engine
+	var/mob/living/fs_rider_body = fs_driver
+	vehicle_offset_probe_assert(fs_engine && fs_engine.transform.b != 0 && !fs_rider_body.transform.b, "frame_steer_engine_turns_with_the_floor ([fs_engine ? fs_engine.transform.b : "none"],[fs_rider_body.transform.b])")
 	fs_driver.movement_eastwest = null
 	for (var/i = 1 to 30)
 		FS.steer_last = world.time - world.tick_lag
@@ -1227,6 +1230,7 @@ var/list/vehicle_offset_probe_receipt = list()
 	vehicle_offset_probe_assert(!FS.steer_on(), "frame_steer_only_for_players")
 	FS.vehicle_offset_tick()
 	vehicle_offset_probe_assert(!isnum(FS.steer_heading) && !FS.steer_drawn, "frame_steer_squares_when_off")
+	vehicle_offset_probe_assert(!FS.engine.transform.b && FS.engine.transform.a == 1, "frame_steer_engine_squares_with_the_floor")
 	fs_driver.movement_eastwest = null
 	FS.moving = FALSE
 	FS.currentspeed = 0

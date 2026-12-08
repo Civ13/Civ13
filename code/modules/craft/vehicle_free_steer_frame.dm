@@ -44,7 +44,7 @@
 	var/tmp/steer_tilt = 0                  // The turn last drawn, in degrees.
 	var/tmp/steer_align = null              // A side asked for with Ctrl and a direction, in degrees, or null.
 	var/tmp/steer_any_driver = FALSE        // Tests: steer freely for a driver with no client.
-	var/tmp/list/steer_drawn = null         // Part = list(pixel_w, pixel_z) it is drawn off by for the turn.
+	var/tmp/list/steer_drawn = null         // Part = list(pixel_w, pixel_z[, transform before the turn]) it is drawn off by for the turn.
 	var/tmp/steer_swing_until = 0           // world.time the turning swing of a quarter turn ends.
 	var/tmp/steer_bumped = FALSE            // TRUE when the last refusal was a graze or a corner, not a crash.
 
@@ -209,6 +209,14 @@ var/global/list/steer_drawn_axes = null
 	steer_draw_body(tilt)
 
 /// Draws every part of the body turned tilt degrees clockwise about its middle. Riders stay upright.
+/// Returns TRUE for a thing aboard that is drawn turned with the floor as the body turns: objects, but not people or guns that aim by their own facing.
+/obj/structure/vehicleparts/axis/proc/steer_turns_with_floor(atom/movable/A)
+	if (!isobj(A) || istype(A, /obj/effect))
+		return FALSE
+	if (istype(A, /obj/structure/cannon) || istype(A, /obj/structure/catapult) || istype(A, /obj/item/weapon/gun/projectile/automatic/stationary))
+		return FALSE
+	return TRUE
+
 /obj/structure/vehicleparts/axis/proc/steer_draw_body(tilt)
 	var/list/now = list()
 	if (tilt)
@@ -239,6 +247,12 @@ var/global/list/steer_drawn_axes = null
 				var/sy = A.y * world.icon_size + A.step_y - py
 				now[A] = list(round(sx * cos_t + sy * sin_t - sx, 1), round(-sx * sin_t + sy * cos_t - sy, 1))
 	var/list/was = steer_drawn || list()
+	// Parts that turn with the floor keep the transform they had before the turn, to go back to.
+	for (var/atom/movable/A in now)
+		if (A.turn_swing_turns() || !steer_turns_with_floor(A))
+			continue
+		var/list/old = was[A]
+		now[A] += old && old.len >= 3 ? old[3] : A.transform
 	for (var/atom/movable/A in (was | now))
 		if (QDELETED(A))
 			continue
@@ -254,6 +268,13 @@ var/global/list/steer_drawn_axes = null
 			A.pixel_z += nz - oz
 		if (A.turn_swing_turns())
 			var/matrix/M = matrix()
+			if (next && tilt)
+				M.Turn(tilt)
+			A.transform = M
+		else if ((old && old.len >= 3) || (next && next.len >= 3))
+			// Engines, seats, tanks and cargo turn with the floor they stand on; riders stay upright.
+			var/matrix/base = next && next.len >= 3 ? next[3] : old[3]
+			var/matrix/M = matrix(base)
 			if (next && tilt)
 				M.Turn(tilt)
 			A.transform = M
