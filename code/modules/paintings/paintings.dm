@@ -739,6 +739,8 @@
 		holder.put_in_hands(original)
 		if (QDELETED(original) || original.loc == src)
 			return TRUE
+		if (storey_fitting && original.loc == get_turf(holder))
+			original.loft_item_put_up(storey_fitting)
 	holder.visible_message(SPAN_NOTICE("[holder] takes down \the [src]."), SPAN_NOTICE("You take down \the [src]."))
 	qdel(src)
 	return TRUE
@@ -751,6 +753,8 @@
 	if (T)
 		for (var/obj/item/O in contents)
 			O.forceMove(T)
+			if (storey_fitting && !QDELETED(O) && O.loc == T)
+				O.loft_item_put_up(storey_fitting)
 	return ..()
 
 /////////////////////////////// Lockets ///////////////////////////////
