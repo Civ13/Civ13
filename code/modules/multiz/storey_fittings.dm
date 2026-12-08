@@ -31,7 +31,7 @@
 
 /// Returns TRUE when path may be built as a fitting of a storey.
 /proc/storey_fitting_type(path)
-	if (ispath(path, /obj/structure/closet/deck_locker) || ispath(path, /obj/structure/closet/body_bag))
+	if (ispath(path, /obj/structure/closet/deck_locker) || ispath(path, /obj/structure/closet/body_bag) || ispath(path, /obj/structure/closet/crate/cart) || ispath(path, /obj/structure/closet/crate/sandbags))
 		return FALSE
 	return ispath(path, /obj/structure/bed) || ispath(path, /obj/structure/table) || ispath(path, /obj/structure/closet)
 
