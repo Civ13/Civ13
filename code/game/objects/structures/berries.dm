@@ -10,11 +10,58 @@
 	maxhealth = 40
 	var/berries = 0
 	var/btype = /obj/item/weapon/reagent_containers/food/snacks/grown/berries
+	var/berry_regrow_remaining
+	var/tmp/berry_regrow_due = 0
+	var/tmp/berry_regrow_timer
 
 /// Adds a berry to the bush after a delay.
 /obj/structure/wild/berrybush/proc/berryproc()
-	spawn(3000)
-		berries++
+	schedule_berry_regrowth(5 MINUTES)
+
+/obj/structure/wild/berrybush/proc/schedule_berry_regrowth(delay)
+	if (berry_regrow_timer)
+		return
+	delay = max(world.tick_lag, delay)
+	berry_regrow_due = world.time + delay
+	berry_regrow_timer = addtimer(CALLBACK(src, PROC_REF(finish_berry_regrowth)), delay, TIMER_STOPPABLE)
+
+/obj/structure/wild/berrybush/proc/finish_berry_regrowth()
+	berry_regrow_timer = null
+	berry_regrow_due = 0
+	berry_regrow_remaining = null
+	if (!berries)
+		berries = 1
+
+/obj/structure/wild/berrybush/before_save()
+	. = ..()
+	// Save time still owed, not the previous world's tick counter.
+	berry_regrow_remaining = berry_regrow_timer ? max(0, berry_regrow_due - world.time) : null
+
+/obj/structure/wild/berrybush/get_saved_vars()
+	. = ..()
+	// Wild structures use an allowlist that does not include berry stock.
+	if (berries != initial(berries))
+		. |= "berries"
+	if (isnum(berry_regrow_remaining))
+		. |= "berry_regrow_remaining"
+
+/obj/structure/wild/berrybush/after_load()
+	..()
+	if (berries)
+		return
+	if (isnum(berry_regrow_remaining))
+		schedule_berry_regrowth(clamp(berry_regrow_remaining, 0, 5 MINUTES))
+	else if (initial(berries) > 0)
+		// If an older save recorded empty stock without a countdown, restart it.
+		berryproc()
+
+/obj/structure/wild/berrybush/persistence_runtime_var(key)
+	return key == "berry_regrow_due" || key == "berry_regrow_timer" || ..()
+
+/obj/structure/wild/berrybush/Destroy()
+	deltimer(berry_regrow_timer)
+	berry_regrow_timer = null
+	return ..()
 
 /obj/structure/wild/berrybush/fire_act(temperature)
 	if (prob(55 * (temperature/500)))
