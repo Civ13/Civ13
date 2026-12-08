@@ -270,6 +270,10 @@ var/global/building_assume_founded = FALSE
 	var/turf/U = get_turf(A)
 	if (!U)
 		return null
+	// A pillar or wall built up on a loft stands on the loft's floor (storey_support.dm).
+	var/on_storey = storey_of(A)
+	if (on_storey > 0)
+		return storey_piece_base(U, on_storey, memo, depth + 1)
 	if (!building_open_turf(U))
 		return list(0, building_ground_strength(A))
 	for (var/obj/covers/C in U)
@@ -624,6 +628,8 @@ var/global/building_assume_founded = FALSE
 	if (!T)
 		return 0
 	. = 0
+	// Loft storeys over it on its own level, and on each level above (storey_support.dm).
+	. += storey_recheck_around(T, radius, storey_of(A))
 	var/z = building_upper_z(T.z)
 	var/levels = 0
 	while (z && levels++ < 32)
@@ -633,6 +639,7 @@ var/global/building_assume_founded = FALSE
 		for (var/obj/roof/R in range(radius, U))
 			R.collapse_check()
 			.++
+		. += storey_recheck_around(U, radius, 0)
 		z = building_upper_z(z)
 
 /// TRUE when removing this floor or roof opens a hole through a storey.

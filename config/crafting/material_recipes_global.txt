@@ -2808,6 +2808,8 @@ RECIPE: /material/wood/soft/,money printer,/obj/structure/money_printer,50,150,1
 //*********************| WOOD CONSTRUCTIONS |**************************
 
 RECIPE: /material/wood/,roof support,/obj/structure/roof_support,2,30,1,1,construction,0,0,0,8,null
+RECIPE: /material/wood/,loft floor,/obj/structure/loft/built,2,40,1,1,construction,0,0,0,8,null
+RECIPE: /material/wood/,loft stairs,/obj/structure/loft_stairs/built,4,50,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,wooden bollard,/obj/structure/bollard,2,40,1,1,fortifications,0,0,0,8,null
 RECIPE: /material/wood/,wooden corbel,/obj/structure/building_brace/corbel/wood,1,40,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,mine support,/obj/structure/mine_support,2,30,1,1,construction,0,0,0,8,null

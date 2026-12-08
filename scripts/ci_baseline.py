@@ -753,6 +753,13 @@ SUITES = {
             'code/modules/multiz/loft_storeys.dm',
             'code/game/objects/tile_occupancy.dm',
             'code/modules/naval/ship_crossing.dm')},
+    # Storey support: what holds a loft storey up, collapse and loft building in a house.
+    'storey_support': {'files': ('tests/storey_support/test_sources.py',),
+        'paths': ('tests/storey_support/', 'code/modules/multiz/storey_support.dm'), 'shared_paths': (
+            'code/modules/multiz/loft_storeys.dm',
+            'code/game/objects/building_levels.dm',
+            'code/game/objects/building_collapse.dm',
+            'code/game/objects/tile_occupancy.dm')},
     # Hand conditioning and the unarmed skill: recipes, research, punch hooks, skill lists.
     'hand_conditioning': {'files': ('tests/hand_conditioning/test_sources.py',),
         'paths': ('tests/hand_conditioning/', 'code/modules/1713/martial_arts/hand_conditioning.dm'),

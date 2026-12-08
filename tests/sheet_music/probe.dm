@@ -46,6 +46,37 @@
 	else
 		sheet_check(wrote && QDELETED(P) && copy?.music_title == expected && score.name == expected && copy.music_lines[1] == "C,D,E,F", "confirming the title writes [expected]")
 
+/obj/structure/piano/sheet_playback_probe
+	var/list/played = list()
+
+/obj/structure/piano/sheet_playback_probe/playnote(note)
+	played += note
+
+/proc/sheet_probe_playback()
+	var/mob/player = new(locate(15, 14, 1))
+	var/obj/structure/piano/sheet_playback_probe/piano = new(locate(15, 15, 1))
+	player.canmove = TRUE
+	piano.song = new
+	piano.song.lines = list("C,D")
+	piano.song.tempo = 10
+	instrument_topic(piano, player, list("play" = 1), "Piano", "piano", 10)
+	for (var/i in 1 to 5)
+		if (piano.played.len)
+			break
+		sleep(1)
+	sheet_check(piano.played.len == 1 && piano.played[1] == "Cn3", "the first song starts through the normal Play action")
+	instrument_topic(piano, player, list("stop" = 1), "Piano", "piano", 10)
+	piano.song = new
+	piano.song.lines = list("E,F")
+	piano.song.tempo = 15
+	instrument_topic(piano, player, list("play" = 1), "Piano", "piano", 10)
+	for (var/i in 1 to 60)
+		if (!piano.playing)
+			break
+		sleep(1)
+	sheet_check(jointext(piano.played, ",") == "Cn3,En3,Fn3", "stopping and starting a second tune never resumes the old notes or cuts off the new tune ([jointext(piano.played, ",")])")
+	sheet_check(!piano.playing, "the second tune finishes and restores Play")
+
 var/sheet_failures = 0
 var/sheet_runtime_error = FALSE
 /proc/sheet_check(condition, label)
@@ -103,6 +134,7 @@ var/sheet_runtime_error = FALSE
 		sheet_probe_write(locate(8, 8, 1), null, null)
 		sheet_probe_write(locate(10, 8, 1), "", "Untitled")
 		sheet_probe_write(locate(12, 8, 1), "Evening Tune", "Evening Tune")
+		sheet_probe_playback()
 	catch(var/exception/e)
 		sheet_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = sheet_failures, "runtime_error" = sheet_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

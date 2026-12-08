@@ -13,3 +13,6 @@ The lid fixture covers two players opening or closing the same lid at once.
 The transfer fixture checks that a cistern does not take a protected or loose item,
 normal storage and retrieval preserve the item and the other hand, and a full
 cistern leaves the item in hand.
+
+The transfer probe also verifies that hammer dismantling releases the original
+cistern items on the fixture tile.
