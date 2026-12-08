@@ -149,6 +149,8 @@
 			for (var/obj/item/I in T)
 				if (I.loft_item && storey_of(I) == storey)
 					I.loft_item_lift()
+		// What stands a storey up may have rested on this floor (storey_support.dm).
+		storey_recheck_around(T, 3, storey)
 	if (ghost)
 		var/obj/effect/loft_ghost/old = ghost
 		ghost = null
