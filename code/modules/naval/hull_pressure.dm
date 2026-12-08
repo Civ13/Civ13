@@ -2,6 +2,10 @@
 // atmosphere. Actual steel floors, paired ceilings, and closed watertight
 // walls form pockets on the main deck or in the hold. Neither a cover nor
 // a painted room is a seal. There is no underwater source of fresh room air.
+//
+// Every storey of her (naval/sub_storeys.dm) has pockets of its own: a room
+// is a set of tiles on one storey, joined to the storeys above and below by
+// the ladders and hatches between them. Room keys are "storey,x,y".
 
 #define HULL_PRESSURE_MIN_INTEGRITY 0.75
 
@@ -9,14 +13,17 @@
 	var/tmp/list/pressure_air = null
 	var/tmp/list/pressure_rooms = null
 	var/tmp/pressure_mapped_at = -1
+	// Spots (list(turf, storey)) not inside a sealed room at the last scan, or
+	// null when the last scan could not map her.
+	var/tmp/list/pressure_open = null
 
-/// Returns TRUE when turf T holds an intact bulkhead or closed watertight door.
-/proc/hull_pressure_barrier(turf/T)
+/// Returns TRUE when turf T holds an intact bulkhead or closed watertight door on storey (0: her deck).
+/proc/hull_pressure_barrier(turf/T, storey = 0)
 	for (var/obj/structure/hull_bulkhead/W in T)
-		if (!QDELETED(W) && W.loc == T && W.health >= initial(W.health) * HULL_PRESSURE_MIN_INTEGRITY)
+		if (!QDELETED(W) && W.loc == T && W.storey_fitting == storey && W.health >= initial(W.health) * HULL_PRESSURE_MIN_INTEGRITY)
 			return TRUE
 	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T)
-		if (!QDELETED(D) && D.loc == T && !D.state && D.health >= initial(D.health) * HULL_PRESSURE_MIN_INTEGRITY)
+		if (!QDELETED(D) && D.loc == T && D.storey_fitting == storey && !D.state && D.health >= initial(D.health) * HULL_PRESSURE_MIN_INTEGRITY)
 			return TRUE
 	return FALSE
 
@@ -24,6 +31,8 @@
 /proc/hull_pressure_shell(turf/T, turf/top = null)
 	var/obj/covers/steelplating/F = locate() in T
 	if (QDELETED(F) || F.loc != T || F.health < F.maxhealth * HULL_PRESSURE_MIN_INTEGRITY || istype(F, /obj/covers/steelplating/hold/breach))
+		return FALSE
+	if ((locate(/obj/structure/multiz) in T) || (locate(/obj/structure/cargo_hatch) in T))
 		return FALSE
 	var/obj/covers/C
 	if (top)
@@ -33,23 +42,29 @@
 		var/obj/roof/R = locate() in T
 		if (QDELETED(R) || R.loc != T || R.onfire || R.health < initial(R.health) * HULL_PRESSURE_MIN_INTEGRITY)
 			return FALSE
+		// Her upper deck on this roof, plated (sub_storeys.dm), is the ceiling.
+		if (storey_ceiling_sealed(T, 0))
+			return TRUE
 		C = R.building_floor()
 		// A plated upper face or a solid concrete slab, not an ordinary
 		// wood deck, awning, or glass roof. The slab belongs to this roof.
 		if (!istype(C, /obj/covers/steelplating) && !istype(R, /obj/roof/concrete))
 			return FALSE
+		// A concrete roof with no level above (her deck over it is a storey) is its own slab.
+		if (!C && istype(R, /obj/roof/concrete))
+			return TRUE
 	if (QDELETED(C) || C.health < C.maxhealth * HULL_PRESSURE_MIN_INTEGRITY || !isturf(C.loc))
 		return FALSE
-	if ((locate(/obj/structure/multiz) in T) || (locate(/obj/structure/multiz) in C.loc) || (locate(/obj/structure/cargo_hatch) in T) || (locate(/obj/structure/cargo_hatch) in C.loc))
+	if ((locate(/obj/structure/multiz) in C.loc) || (locate(/obj/structure/cargo_hatch) in C.loc))
 		return FALSE
 	return TRUE
 
-/// Returns a text key for turf T relative to the hull's origin and deck level, or null when T is not on the hull.
-/datum/hull_ledger/proc/pressure_key(turf/T)
+/// Returns a text key for turf T on storey (0: her deck) relative to the hull's origin, or null when T is not on the hull.
+/datum/hull_ledger/proc/pressure_key(turf/T, storey = 0)
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!T || !istype(B) || !B.placed() || (T.z != B.z && T.z != B.lower_z()))
 		return null
-	return "[T.z == B.z ? 0 : -1],[T.x - B.px],[T.y - B.py]"
+	return "[T.z == B.z ? storey : -1],[T.x - B.px],[T.y - B.py]"
 
 /// Rebuilds the map of sealed air pockets in the hull, at most once per tick.
 /datum/hull_ledger/proc/pressure_scan()
@@ -57,11 +72,13 @@
 		return
 	pressure_mapped_at = world.time
 	pressure_rooms = list()
+	pressure_open = null
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!istype(B) || !B.placed() || !B.offsets.len || B.offsets.len > SHIP_DRAUGHT_MAX_TILES)
 		return
+	pressure_open = list()
 	var/list/main = B.cells()
-	pressure_scan_deck(main)
+	pressure_scan_storeys(main)
 	pressure_scan_deck(B.lower_cells(main), main)
 	// Vent by cell, not by room ID: opening or splitting bulkheads cannot
 	// manufacture breaths. A remote room with all seals shut is unaffected.
@@ -184,13 +201,21 @@
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!istype(B) || !B.placed() || B.offsets.len > SHIP_DRAUGHT_MAX_TILES)
 		return
+	var/list/tiles = list()
 	for (var/list/O in B.offsets)
-		for (var/deck in list(0, -1))
-			var/key = "[deck],[O[1]],[O[2]]"
-			if (!isnum(record[key]) || record[key] < 0)
-				continue
-			LAZYINITLIST(pressure_air)
-			pressure_air[key] = clamp(round(record[key]), 0, HULL_PRESSURE_CELL_BREATHS)
+		tiles["[O[1]],[O[2]]"] = TRUE
+	// Keys are "storey,x,y": any storey of hers, on a tile of hers.
+	for (var/key in record)
+		if (!istext(key) || !isnum(record[key]) || record[key] < 0)
+			continue
+		var/list/parts = splittext(key, ",")
+		if (parts.len != 3 || !tiles["[parts[2]],[parts[3]]"])
+			continue
+		var/storey = text2num(parts[1])
+		if (!isnum(storey) || storey != round(storey))
+			continue
+		LAZYINITLIST(pressure_air)
+		pressure_air[key] = clamp(round(record[key]), 0, HULL_PRESSURE_CELL_BREATHS)
 
 // Doors can briefly open and close between life ticks. Vent while they are
 // actually open, not only when someone next breathes beside one.

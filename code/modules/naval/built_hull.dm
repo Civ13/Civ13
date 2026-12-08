@@ -91,6 +91,9 @@
 		craft.name = hull_name
 	// Her condition afloat: bilge water and what follows (hull_ledger.dm).
 	craft.fit_ledger()
+	// Decks built over her on the level above (or a hold below) before she was
+	// commissioned become storeys of her own tiles at once (hull_storeys.dm).
+	raise_old_hold()
 	return null
 
 // Strikes the hull: the floors stay where they are, nothing sails.
