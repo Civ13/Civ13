@@ -123,6 +123,12 @@
 	update_icon()
 	return TRUE
 
+/obj/structure/wheelbarrow/can_dismantle_with_hammer(mob/user)
+	if (loads())
+		to_chat(user, SPAN_WARNING("Tip the loads out of \the [src] before dismantling it."))
+		return FALSE
+	return ..()
+
 /obj/structure/wheelbarrow/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/weapon/barrier))
 		if (!has_room())

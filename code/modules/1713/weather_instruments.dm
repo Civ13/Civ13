@@ -135,7 +135,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 /proc/weather_instrument_open(atom/A)
 	var/turf/T = get_turf(A)
 	var/area/place = T ? T.loc : null
-	return istype(place) && place.location == AREA_OUTSIDE && !(locate(/obj/roof) in T)
+	return istype(place) && place.location == AREA_OUTSIDE && !(locate(/obj/roof) in T) && !under_canopy(T)
 
 // ---- the barometer, in hPa ------------------------------------
 

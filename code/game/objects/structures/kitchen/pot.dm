@@ -216,6 +216,9 @@
 
 	if (state == STATE_BOILING)
 		if (contents.len)
+			// Keep the ingredients and existing progress if the cooking fire goes out.
+			if (!meal_heat())
+				return
 			var/boiling = 0
 			for (var/obj/item/weapon/reagent_containers/food/F in contents)
 				if (!F.boiled && prob(10))
