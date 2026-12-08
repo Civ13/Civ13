@@ -157,7 +157,7 @@ var/list/storey_routes_probe_log = list()
 			G.loft_step(d)
 		else
 			G.Move(get_step(G, d), d)
-	storey_routes_probe_check(took_stairs && R.arrived && get_turf(G) == locate(12, 11, 1) && storey_of(G) == 1, "walker_arrives_on_loft")
+	storey_routes_probe_check(took_stairs && R.arrived && get_turf(G) == locate(12, 11, 1) && storey_of(G) == 1, "walker_arrives_on_loft [took_stairs] [R.arrived] [R.result] [G.x],[G.y] [storey_of(G)] [R.index]/[R.path.len]")
 
 	// And back down to the ground.
 	storeys = list()
