@@ -121,6 +121,9 @@
 
 /// Tries to jump down the edge this mob faces. Returns TRUE when it did.
 /mob/living/human/proc/try_jump_down_edge()
+	// Hanging from an edge: let go and drop with control (gap_jump.dm).
+	if (edge_hang_from)
+		return edge_hang_drop("You let go.", TRUE)
 	if (!canmove || incapacitated() || lying || restrained() || buckled || pulling || pulledby || climbed_tree || vehicle_deck || !isturf(loc) || jump_down_edge_target)
 		return FALSE
 	if (!(dir in cardinal))

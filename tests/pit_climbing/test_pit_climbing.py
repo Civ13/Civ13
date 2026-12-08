@@ -23,7 +23,7 @@ class PitClimbing(unittest.TestCase):
         self.assertEqual(source.count('user.get_active_hand() != leaves'), 2)
         self.assertIn('QDELETED(leaves)', source)
     def test_landing_refuses_hazards_and_occupancy(self):
-        source = proc('/proc/ledge_landing_clear(turf/T, allow_occupants = FALSE)')
+        source = proc('/proc/ledge_landing_clear(turf/T, allow_occupants = FALSE, past_railings = FALSE)')
         for guard in ('T.density', '/turf/floor/dirt/underground', '/turf/floor/beach/water', '/turf/floor/lava', 'A.density || isliving(A)', 'C.wall || C.incomplete', '!building_open_turf(T)', '/tunneltop/pit'):
             self.assertIn(guard, source)
     def test_climb_revalidates_geometry_after_wait(self):

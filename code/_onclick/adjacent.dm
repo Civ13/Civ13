@@ -116,6 +116,8 @@ Quick adjacency (to turf):
 /atom/movable/Adjacent(var/atom/neighbor)
 	if (neighbor == loc) return TRUE
 	if (!isturf(loc)) return FALSE
+	// Up on a loft or under the floor: only the same storey is in reach (loft_storeys.dm).
+	if (storey_out_of_reach(src, neighbor)) return FALSE
 	for (var/turf/T in locs)
 		if (isnull(T)) continue
 		if (T.Adjacent(neighbor,src)) return TRUE

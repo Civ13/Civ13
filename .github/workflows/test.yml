@@ -3004,7 +3004,9 @@ jobs:
         shell: bash
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
-          /usr/bin/python3 -B -m unittest discover -s tests/active_training -p 'test_*.py' -v
+          python3 -m venv "$RUNNER_TEMP/training-tools"
+          timeout -k 5 120 "$RUNNER_TEMP/training-tools/bin/python" -m pip install --disable-pip-version-check Pillow==11.3.0
+          "$RUNNER_TEMP/training-tools/bin/python" -B -m unittest discover -s tests/active_training -p 'test_*.py' -v
           /usr/bin/python3 tests/active_training/run.py --byond-bin "$PWD/BYOND/byond/bin"
 
       - name: Verify firearm configuration, hardware, maintenance and ownership negative control

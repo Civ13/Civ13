@@ -130,13 +130,37 @@
 // one once its saved look is back.
 /obj/structure/loft/on_runtime_spawn()
 	..()
+	loft_register()
 	loft_ghost_show()
 
 /obj/structure/loft/after_load()
 	..()
+	loft_register()
 	loft_ghost_show()
 
+// Every loft piece, and the ones that are walls, so storey checks and wall
+// sight skip all work where there are none. Null until the first one exists.
+var/global/list/loft_pieces = null
+var/global/list/loft_wall_pieces = null
+// Goes up whenever a loft wall comes or goes, so cached wall sight is redone.
+var/global/loft_wall_epoch = 0
+
+/// Lists this piece among the world's loft pieces (and walls).
+/obj/structure/loft/proc/loft_register()
+	LAZYDISTINCTADD(loft_pieces, src)
+	if (blocks)
+		LAZYDISTINCTADD(loft_wall_pieces, src)
+		loft_wall_epoch++
+
+/// Takes this piece off the world's lists of loft pieces.
+/obj/structure/loft/proc/loft_unregister()
+	LAZYREMOVE(loft_pieces, src)
+	if (loft_wall_pieces && (src in loft_wall_pieces))
+		LAZYREMOVE(loft_wall_pieces, src)
+		loft_wall_epoch++
+
 /obj/structure/loft/Destroy()
+	loft_unregister()
 	// The last floor on this tile going: loose things up here fall to the room below.
 	var/turf/T = loc
 	if (isturf(T))
@@ -409,8 +433,10 @@
 		sight_unhide_all()
 		return
 	at_edge = loft_near_open_edge(loc)
-	for (var/mob/living/V in range(LOFT_SIGHT_RANGE, loc))
-		if (V.client)
+	// Only viewers with a client matter: walk the clients, not every atom in range.
+	for (var/client/viewer in clients)
+		var/mob/living/V = viewer.mob
+		if (istype(V) && V.z == z && get_dist(V, loc) <= LOFT_SIGHT_RANGE)
 			sight_for(V)
 	// Clients that went away or out of their own view get the figure back.
 	for (var/client/C in hidden_from)
@@ -462,10 +488,18 @@ var/global/list/loft_treads = null
 
 /// Re-checks which loft figures viewer V can see after V moved to T.
 /proc/loft_sight_moved(mob/living/V, turf/T)
-	if (!loft_treads || !V.client || !T)
+	if (!length(loft_treads) || !V.client || !T)
 		return
+	// The view box once, not once per figure.
+	var/client/C = V.client
+	var/turf/from = get_turf(C.eye || C.mob)
+	if (!from || from.z != T.z)
+		return
+	var/list/size = getviewsize(C.view)
+	var/half_x = round(size[1] / 2) + 1
+	var/half_y = round(size[2] / 2) + 1
 	for (var/obj/effect/loft_tread/tread in loft_treads)
-		if (tread.z == T.z && loft_in_client_view(V.client, tread))
+		if (tread.z == from.z && abs(tread.x - from.x) <= half_x && abs(tread.y - from.y) <= half_y)
 			tread.sight_for(V)
 
 // Shown to the person on the loft for as long as they are up there.
@@ -547,6 +581,11 @@ var/global/list/loft_treads = null
 // solid. The blanks are worked out again after each step and each Life tick.
 
 /mob/living/human/var/tmp/list/loft_wall_blanks = null
+// Where, on which storey and with which walls the blanks were last worked out.
+/mob/living/human/var/tmp/loft_wall_key = null
+/mob/living/human/var/tmp/loft_wall_keyed_at = 0
+// Standing still, the blanks are worked out again at most this often (a wall on a passing ship).
+#define LOFT_WALL_SIGHT_REFRESH 50
 
 /// Returns TRUE when a loft wall in walls (an assoc list of turfs) stands between from and to.
 /proc/loft_wall_between(turf/from, turf/to_turf, list/walls)
@@ -565,25 +604,43 @@ var/global/list/loft_treads = null
 	if (!loft_floor || !here)
 		return
 	var/list/walls = null
-	for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
-		for (var/obj/structure/loft/P in T)
-			if (P.blocks && P.storey == loft_floor.storey)
-				if (!walls)
-					walls = list()
-				walls[T] = TRUE
-				break
+	// The world's loft walls, not every tile's contents in view.
+	var/nearest = INFINITY
+	for (var/obj/structure/loft/P in loft_wall_pieces)
+		if (P.z != here.z || P.storey != loft_floor.storey || QDELETED(P) || !isturf(P.loc))
+			continue
+		if (abs(P.x - here.x) > half_x || abs(P.y - here.y) > half_y)
+			continue
+		if (!walls)
+			walls = list()
+		walls[P.loc] = TRUE
+		nearest = min(nearest, get_dist(here, P))
 	if (!walls)
 		return
 	for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
+		// Nothing nearer than the nearest wall can be behind one.
+		if (get_dist(here, T) <= nearest)
+			continue
 		// A wall behind another wall is hidden too; the nearest stays in sight.
-		if (T != here && loft_wall_between(here, T, walls))
+		if (loft_wall_between(here, T, walls))
 			. += T
 
 /// Blanks out, for this human's client, the tiles that loft walls hide from them.
 /mob/living/human/proc/loft_wall_sight_update()
 	var/list/hidden = null
-	if (client && loft_floor && !QDELETED(loft_floor))
+	var/turf/here = get_turf(src)
+	if (client && loft_floor && !QDELETED(loft_floor) && here)
+		// No walls anywhere: nothing to hide, and nothing to work out.
+		if (!length(loft_wall_pieces))
+			loft_wall_sight_clear()
+			return
 		var/list/size = getviewsize(client.view)
+		// Same place, storey, view and walls as last time: the blanks still stand.
+		var/key = "[here.x],[here.y],[here.z],[loft_floor.storey],[size[1]]x[size[2]],[loft_wall_epoch]"
+		if (key == loft_wall_key && world.time < loft_wall_keyed_at + LOFT_WALL_SIGHT_REFRESH)
+			return
+		loft_wall_key = key
+		loft_wall_keyed_at = world.time
 		hidden = loft_walls_hidden_turfs(round(size[1] / 2) + 1, round(size[2] / 2) + 1)
 	if (!hidden || !hidden.len)
 		loft_wall_sight_clear()
@@ -607,6 +664,7 @@ var/global/list/loft_treads = null
 
 /// Takes away this human's loft wall blanks.
 /mob/living/human/proc/loft_wall_sight_clear()
+	loft_wall_key = null
 	if (!loft_wall_blanks)
 		return
 	if (client)
@@ -622,6 +680,11 @@ var/global/list/loft_treads = null
 // on a second deck, the deck under it. An image on a person goes where they
 // go; new ones are picked up after each step and each Life tick.
 /mob/living/human/var/tmp/list/loft_under_blanks = null
+// Where and on which storey the under blanks were last worked out.
+/mob/living/human/var/tmp/loft_under_key = null
+/mob/living/human/var/tmp/loft_under_keyed_at = 0
+// Standing still, new things on the other storeys are picked up this often.
+#define LOFT_UNDER_SIGHT_REFRESH 15
 
 // Storey levels. The living see up to 25 and observers up to 60, so every
 // storey is drawn from 30 up, never at 60 (observers' own level) and never past
@@ -673,6 +736,13 @@ var/global/list/loft_treads = null
 		return
 	var/own = loft_floor.hide_level
 	var/list/size = getviewsize(client.view)
+	// Worked out moments ago from this very spot: nothing new to blank yet.
+	var/turf/here = get_turf(src)
+	var/key = "[here?.x],[here?.y],[here?.z],[own],[size[1]]x[size[2]]"
+	if (key == loft_under_key && world.time < loft_under_keyed_at + LOFT_UNDER_SIGHT_REFRESH)
+		return
+	loft_under_key = key
+	loft_under_keyed_at = world.time
 	var/list/seen = list()
 	for (var/atom/movable/A in range(max(round(size[1] / 2), round(size[2] / 2)) + 1, src))
 		// Storeys drawn under one's own, and the faint pictures of the loft and its people that the room sees.
@@ -694,6 +764,7 @@ var/global/list/loft_treads = null
 
 /// Shows the loft storey to this human again.
 /mob/living/human/proc/loft_under_sight_clear()
+	loft_under_key = null
 	if (!loft_under_blanks)
 		return
 	if (client)
@@ -1166,6 +1237,18 @@ var/global/list/loft_treads = null
 	if (istype(A, /obj/structure/loft_stairs))
 		return FALSE
 	return storey_of(user) != storey_of(A)
+
+// The storey-aware half of in_range() and Adjacent(): TRUE when A and B are
+// on different storeys of one tile area. Stairs belong to both ends; a turf
+// is the ground of every storey (building there checks its own rules). Free
+// while the world has no loft pieces at all.
+/// Returns TRUE when A and B stand on different storeys, so neither can reach the other.
+/proc/storey_out_of_reach(atom/A, atom/B)
+	if (!length(loft_pieces) || A == B || !isatom(A) || !isatom(B) || isturf(A) || isturf(B) || isarea(A) || isarea(B))
+		return FALSE
+	if (istype(A, /obj/structure/loft_stairs) || istype(B, /obj/structure/loft_stairs))
+		return FALSE
+	return storey_of(A) != storey_of(B)
 
 /// loft_reach_blocked with a message to the user.
 /proc/loft_reach_refused(mob/user, atom/A)
@@ -1666,5 +1749,7 @@ var/global/list/loft_treads = null
 #undef LOFT_STAIRS_GLIDE
 #undef LOFT_REPEAT_DELAY
 #undef LOFT_WALL_BLANK_LAYER
+#undef LOFT_WALL_SIGHT_REFRESH
+#undef LOFT_UNDER_SIGHT_REFRESH
 #undef LOFT_BOARDS_STOP_CHANCE
 #undef LOFT_BOARDS_DAMAGE_SHARE
