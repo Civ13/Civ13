@@ -11,7 +11,7 @@
 	throw_range = 20
 	var/used = 0 //Times it have been used
 	var/mood_boost_wait = 9000 //Around 15 minutes
-	var/washing = FALSE
+	var/tmp/washing = FALSE // The wash only runs in the current process.
 	flags = FALSE
 
 /obj/item/weapon/soap/deluxe
