@@ -3528,6 +3528,8 @@ RECIPE: /material/wood/soft/,deck locker,/obj/structure/closet/deck_locker,4,40,
 RECIPE: /material/wood/soft/,companionway,/obj/structure/loft_stairs/below_deck,5,50,1,1,railings,10,0,0,8,null
 RECIPE: /material/wood/soft/,below-deck planking,/obj/structure/loft/below_deck,3,30,1,1,railings,10,0,0,8,null
 RECIPE: /material/wood/soft/,deck hatch,/obj/structure/loft_stairs/below_deck/hatch,5,50,1,1,railings,10,0,0,8,null
+RECIPE: /material/wood/soft/,bilge boards,/obj/structure/loft/below_deck/bilge,2,30,1,1,railings,10,0,0,8,null
+RECIPE: /material/wood/soft/,bilge hatch,/obj/structure/loft_stairs/below_deck/hatch/bilge,5,50,1,1,railings,10,0,0,8,null
 RECIPE: /material/wood/soft/,deck ladder,/obj/structure/loft_stairs/deck_ladder,4,40,1,1,railings,10,0,0,8,null
 RECIPE: /material/wood/soft/,upper deck ladder,/obj/structure/loft_stairs/deck_ladder/upper,4,40,1,1,railings,10,0,0,8,null
 RECIPE: /material/steel/,watertight hatch,/obj/structure/loft_stairs/below_deck/hatch/watertight,6,80,1,1,railings,62,0,0,8,null

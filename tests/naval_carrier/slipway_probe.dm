@@ -205,24 +205,21 @@ var/naval_runtime_error = FALSE
 	var/hollow = 0
 	for (var/turf/floor/plating/ship_hold/H in block(locate(1, 1, 1), locate(world.maxx, world.maxy, 1)))
 		hollow++
-	naval_check(hollow == 82, "her hold is hollowed out of the rock, nowhere else ([hollow])")
+	naval_check(!hollow, "her hold is the storey under her deck: no rock is hollowed ([hollow])")
 	var/walls = 0
 	for (var/turf/T in FB.cells())
 		if (locate(/obj/covers/metal) in T)
 			walls++
 	naval_check(walls == 9, "the wheelhouse walls are built walls on her deck ([walls])")
 	var/obj/structure/engine/internal/diesel/engine = null
-	var/obj/structure/multiz/ladder/up/up = null
-	var/obj/structure/multiz/ladder/down = null
+	var/obj/structure/loft_stairs/hatch = null
 	for (var/atom/movable/M in FB.aboard())
 		if (istype(M, /obj/structure/engine/internal/diesel))
 			engine = M
-		else if (istype(M, /obj/structure/multiz/ladder/up))
-			up = M
-		else if (M.type == /obj/structure/multiz/ladder)
-			down = M
-	naval_check(engine && engine.z == 1 && istype(engine.fueltank, /obj/item/weapon/reagent_containers/glass/barrel) && FB.carries(get_turf(engine)), "a diesel engine with its fuel barrel stands in the engine room below")
-	naval_check(up && down && down.target == up && up.target == down && up.z == 1 && down.z == 2, "the deck ladder pairs with the hold ladder")
+		else if (istype(M, /obj/structure/loft_stairs) && !istype(M, /obj/structure/cargo_hatch))
+			hatch = M
+	naval_check(engine && storey_of(engine) == -1 && istype(engine.fueltank, /obj/item/weapon/reagent_containers/glass/barrel) && FB.contains(get_turf(engine)), "a diesel engine with its fuel barrel stands in the engine room below deck")
+	naval_check(hatch && hatch.storey == -1 && FB.contains(get_turf(hatch)), "a way down leads from her deck into the hold")
 	var/bunkers_left = 0
 	for (var/obj/structure/vessel_bunker/B in world)
 		if (!QDELETED(B))
@@ -235,43 +232,28 @@ var/naval_runtime_error = FALSE
 	FC.fit_drives()
 	naval_check(FC.max_speed() == VESSEL_SPEED_FULL, "with her engine running she makes full ahead ([FC.thrust()] for [FC.mass()])")
 	engine.on = FALSE
-	// One tile ahead: the hold, its cargo and its ladder go with her.
-	var/list/hold_before = FB.lower_cells()
+	// One tile ahead: the hold, its cargo and its way down go with her.
 	var/turf/hold_spot = null
-	for (var/turf/L in hold_before)
-		if (!L.density && !(locate(/obj/structure) in L))
-			hold_spot = L
-			break
+	for (var/turf/L in FB.cells())
+		if (loft_walkable(L, null, -1) && !(locate(/obj/structure/loft_stairs) in L))
+			var/hold_fitted = FALSE
+			for (var/obj/structure/hold_piece in L)
+				if (hold_piece.storey_fitting)
+					hold_fitted = TRUE
+			if (!hold_fitted)
+				hold_spot = L
+				break
 	var/obj/structure/closet/crate/hold_cargo = new(hold_spot)
+	hold_cargo.storey_fitting_put(-1)
 	var/turf/start = FB.origin()
-	var/list/was_hollow = list()
-	for (var/turf/L in hold_before)
-		was_hollow[L] = TRUE
+	var/turf/hatch_was = get_turf(hatch)
 	naval_check(FB.move_to(start.x + 1, start.y, EAST), "she moves a tile ahead with her hold ([FB.last_refusal])")
-	naval_check(hold_cargo.loc == locate(hold_spot.x + 1, hold_spot.y, 1) && engine.z == 1 && up.target == down && down.target == up && up.x == down.x && up.y == down.y, "the hold's cargo, engine and ladder came with her")
-	var/list/hold_after = FB.lower_cells()
-	var/now_hollow = 0
-	var/closed = 0
-	var/left = 0
-	for (var/turf/L in hold_after)
-		if (istype(L, /turf/floor/plating/ship_hold))
-			now_hollow++
-		was_hollow -= L
-	for (var/turf/L in was_hollow)
-		left++
-		if (istype(L, /turf/wall/rockwall))
-			closed++
-	naval_check(now_hollow == 82 && left && closed == left, "the rock ahead is hollowed and closes behind her ([now_hollow], [closed] of [left])")
-	var/origins_ok = TRUE
-	for (var/turf/L in hold_after)
-		var/obj/covers/C = hull_hold_cover(L)
-		if (!C || hull_hold_origin_path(C.hold_origin) != /turf/wall/rockwall)
-			origins_ok = FALSE
-	naval_check(origins_ok, "every hold floor remembers the rock it hollowed")
+	naval_check(hold_cargo.loc == locate(hold_spot.x + 1, hold_spot.y, 2) && storey_of(hold_cargo) == -1 && storey_of(engine) == -1 && hatch.x == hatch_was.x + 1, "the hold's cargo, engine and way down came with her")
+	naval_check(FB.lower_tile_count() == 82, "her whole hold came along ([FB.lower_tile_count()])")
 	// She can cross the sea now, engine, hold and all (ship_crossing.dm, cargo_probe.dm).
 	var/list/freight_packed = sea_crossing_pack(FT)
 	var/list/FR = islist(freight_packed) ? freight_packed["record"] : null
-	naval_check(FR && length(FR["hold"]) == 82 && sea_crossing_record_ok(FR) && findtext(json_encode(FR), "/obj/structure/engine/internal/diesel"), "the freighter packs for a crossing with her hold and engine ([istext(freight_packed) ? freight_packed : "ok"])")
+	naval_check(FR && !length(FR["hold"]) && sea_crossing_record_ok(FR) && findtext(json_encode(FR), "/obj/structure/loft/below_deck/hold") && findtext(json_encode(FR), "/obj/structure/engine/internal/diesel"), "the freighter packs for a crossing with her hold and engine ([istext(freight_packed) ? freight_packed : "ok"])")
 
 	// A dry dock: a trench berth must be flooded before the launch.
 	var/obj/structure/slipway/dock = new(locate(5, 10, 2))
