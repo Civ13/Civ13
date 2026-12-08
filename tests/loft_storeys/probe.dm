@@ -361,7 +361,7 @@ var/loft_storeys_probe_hit_damage = 0
 	shot.firer = fay
 	shot.starting = locate(23, 26, 1)
 	loft_storeys_probe_assert(!shot.loft_shot_plan(fay, locate(23, 23, 1), locate(23, 23, 1)) && shot.loft_aim_storey == 0, "bare_floor_is_the_room_without_aiming_into_it")
-	fay.aim_into_floor = TRUE
+	fay.aim_into_floor = -1
 	loft_storeys_probe_assert(shot.loft_shot_plan(fay, locate(23, 23, 1), locate(23, 23, 1)) && shot.loft_aim_storey == -1 && shot.loft_cross_turf == locate(23, 23, 1), "aim_into_the_floor")
 	loft_storeys_probe_assert(shot.loft_shot_passes(gil.loft_floor) && !shot.loft_shot_passes(hatch), "room_shot_passes_crawlspace_pieces")
 	// Not wood: the boards stop it.
@@ -384,7 +384,7 @@ var/loft_storeys_probe_hit_damage = 0
 			through++
 			loft_storeys_probe_assert(loft_storeys_probe_hit_damage < full, "weaker_through_the_boards")
 	loft_storeys_probe_assert(through >= 15 && through < 40, "wood_lets_most_shots_through")
-	fay.aim_into_floor = FALSE
+	fay.aim_into_floor = 0
 
 	// From under the floor: a person seen through the cracks.
 	fay.forceMove(locate(23, 23, 1))
@@ -427,9 +427,82 @@ var/loft_storeys_probe_hit_damage = 0
 	down.firer = ivy
 	loft_storeys_probe_assert(down.loft_shot_plan(ivy, locate(5, 22, 1), locate(5, 22, 1)) && down.loft_aim_storey == 0, "loft_aims_at_the_room_below")
 	loft_storeys_probe_assert(!down.loft_shot_plan(ivy, loft_at(locate(5, 26, 1)), locate(5, 26, 1)) && down.loft_aim_storey == 1, "loft_boards_are_the_loft")
-	ivy.aim_into_floor = TRUE
+	ivy.aim_into_floor = -1
 	loft_storeys_probe_assert(down.loft_shot_plan(ivy, loft_at(locate(5, 26, 1)), locate(5, 26, 1)) && down.loft_aim_storey == 0, "loft_aims_into_its_floor")
 	qdel(down)
+
+	// A loft and a crawlspace on the same tiles: 26..27 x 5, stairs up at 25,5 (east), a hatch down at 28,5 (west).
+	for (var/x = 26 to 27)
+		new /obj/structure/loft(locate(x, 5, 1))
+		new /obj/structure/loft/crawlspace(locate(x, 5, 1))
+	var/obj/structure/loft_stairs/up_stairs = new(locate(25, 5, 1))
+	up_stairs.dir = EAST
+	var/obj/structure/loft_stairs/hatch/down_hatch = new(locate(28, 5, 1))
+	down_hatch.dir = WEST
+	var/turf/both = locate(26, 5, 1)
+	loft_storeys_probe_assert(loft_at(both, 1) && loft_at(both, -1) && loft_at(both, 1) != loft_at(both, -1), "both_storeys_on_one_tile")
+	var/mob/living/human/loft_storeys_probe/jo = loft_storeys_probe_actor(25, 5, "Jo")
+	var/mob/living/human/loft_storeys_probe/kim = loft_storeys_probe_actor(28, 5, "Kim")
+	loft_storeys_probe_assert(jo.loft_climb(up_stairs) && storey_of(jo) == 1 && jo.loc == locate(26, 5, 1), "up_onto_the_loft_over_the_crawlspace")
+	loft_storeys_probe_assert(kim.loft_climb(down_hatch) && storey_of(kim) == -1 && kim.loc == locate(27, 5, 1), "down_under_the_floor_under_the_loft")
+	kim.loft_moved_at = 0
+	loft_storeys_probe_assert(kim.loft_step(WEST) && kim.loc == both && storey_of(kim) == -1, "crawler_under_the_loft_walker")
+	loft_storeys_probe_assert(loft_walkable(both, null, 1) == null && loft_walkable(both, kim, -1) == kim.loft_floor, "crowding_counts_per_storey")
+	loft_storeys_probe_assert(loft_reach_blocked(jo, kim) && loft_reach_blocked(kim, jo), "loft_and_crawlspace_out_of_reach")
+	kim.update_sight()
+	jo.update_sight()
+	loft_storeys_probe_assert(kim.see_invisible >= jo.invisibility || jo.invisibility == 30, "crawler_threshold_sees_loft")
+	loft_storeys_probe_assert(jo.see_invisible < loft_at(both, -1).invisibility, "loft_walker_cannot_see_the_crawlspace")
+	// From the loft at the crawler: through the loft's boards, the room, then the room's boards.
+	jo.aim_into_floor = 0
+	var/obj/item/projectile/loft_storeys_probe_shot/deep = new(both)
+	deep.firer = jo
+	deep.starting = both
+	loft_storeys_probe_assert(deep.loft_shot_plan(jo, kim, both) && deep.loft_aim_storey == -1, "aimed_two_floors_down")
+	var/obj/structure/loft/top_boards = loft_at(both, 1)
+	var/obj/structure/loft/low_boards = loft_at(both, -1)
+	top_boards.wooden = FALSE
+	loft_storeys_probe_hits.Cut()
+	deep.loft_shot_cross(both)
+	loft_storeys_probe_assert(QDELETED(deep) && !loft_storeys_probe_hits.len, "stone_loft_floor_stops_it_first")
+	top_boards.wooden = TRUE
+	var/mob/living/human/loft_storeys_probe/lee = loft_storeys_probe_actor(26, 5, "Lee")
+	var/room_first = FALSE
+	var/kim_hit = FALSE
+	for (var/i in 1 to 40)
+		var/obj/item/projectile/loft_storeys_probe_shot/again2 = new(both)
+		again2.firer = jo
+		again2.starting = both
+		again2.loft_shot_plan(jo, kim, both)
+		loft_storeys_probe_hits.Cut()
+		again2.loft_shot_cross(both)
+		if (kim in loft_storeys_probe_hits)
+			kim_hit = TRUE
+		if (lee in loft_storeys_probe_hits)
+			room_first = TRUE
+	loft_storeys_probe_assert(room_first && !kim_hit, "room_in_between_takes_it")
+	lee.forceMove(locate(20, 20, 1))
+	for (var/i in 1 to 60)
+		var/obj/item/projectile/loft_storeys_probe_shot/again3 = new(both)
+		again3.firer = jo
+		again3.starting = both
+		again3.loft_shot_plan(jo, kim, both)
+		loft_storeys_probe_hits.Cut()
+		again3.loft_shot_cross(both)
+		if (kim in loft_storeys_probe_hits)
+			kim_hit = TRUE
+			loft_storeys_probe_assert(loft_storeys_probe_hit_damage < 40 * 0.6, "weaker_through_two_floors")
+	loft_storeys_probe_assert(kim_hit, "through_two_floors")
+	low_boards.wooden = TRUE
+	// Aim Into Floor up and down from the room.
+	var/obj/item/projectile/loft_storeys_probe_shot/blind = new(locate(26, 4, 1))
+	lee.forceMove(locate(26, 4, 1))
+	lee.aim_into_floor = 1
+	loft_storeys_probe_assert(blind.loft_shot_plan(lee, both, both) && blind.loft_aim_storey == 1, "blind_up_into_the_loft")
+	lee.aim_into_floor = -1
+	loft_storeys_probe_assert(blind.loft_shot_plan(lee, both, both) && blind.loft_aim_storey == -1, "blind_down_into_the_crawlspace")
+	loft_storeys_probe_assert(!blind.loft_shot_plan(lee, locate(26, 3, 1), locate(26, 3, 1)) && blind.loft_aim_storey == 0, "blind_at_nothing_stays_level")
+	qdel(blind)
 
 /world/New()
 	OpenPort("none")

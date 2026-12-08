@@ -140,12 +140,12 @@
 	if (isturf(T))
 		var/others = FALSE
 		for (var/obj/structure/loft/other in T)
-			if (other != src && !QDELETED(other))
+			if (other != src && !QDELETED(other) && other.storey == storey)
 				others = TRUE
 				break
 		if (!others)
 			for (var/obj/item/I in T)
-				if (I.loft_item)
+				if (I.loft_item && storey_of(I) == storey)
 					I.loft_item_lift()
 	if (ghost)
 		var/obj/effect/loft_ghost/old = ghost
@@ -381,7 +381,7 @@
 	if (V.loft_floor)
 		return TRUE
 	// Under the boards: the loft is in the way.
-	if (loft_at(from))
+	if (loft_at(from, 1))
 		return FALSE
 	return at_edge
 
@@ -390,7 +390,7 @@
 	if (!T)
 		return FALSE
 	for (var/turf/near in range(LOFT_SIGHT_EDGE, T))
-		if (!near.density && !loft_at(near))
+		if (!near.density && !loft_at(near, 1))
 			return TRUE
 	return FALSE
 
@@ -492,6 +492,8 @@ var/global/list/loft_treads = null
 	var/no_floor_text = "They lead up to nothing: there is no loft floor at the top."
 	// Walking onto them the way they climb takes you up; FALSE: only a click does.
 	var/walk_on_climbs = TRUE
+	// The storey they lead to: 1 up to a loft, -1 down under the floor.
+	var/storey = 1
 
 /// Returns why H cannot take these stairs now beyond the usual checks, or null.
 /obj/structure/loft_stairs/proc/climb_refusal(mob/living/human/H)
@@ -507,7 +509,7 @@ var/global/list/loft_treads = null
 
 /obj/structure/loft_stairs/examine(mob/user)
 	. = ..()
-	if (!loft_walkable(top_turf()))
+	if (!loft_walkable(top_turf(), null, storey))
 		to_chat(user, SPAN_NOTICE(no_floor_text))
 
 // Clicking the stairs you stand on or beside climbs them.
@@ -516,7 +518,7 @@ var/global/list/loft_treads = null
 		return ..()
 	var/mob/living/human/H = user
 	if (H.loft_floor)
-		if (get_turf(H) == top_turf())
+		if (get_turf(H) == top_turf() && H.loft_floor.storey == storey)
 			var/why = descent_refusal(H)
 			if (why)
 				to_chat(H, SPAN_WARNING(why))
@@ -599,6 +601,46 @@ var/global/list/loft_treads = null
 			client.images -= loft_wall_blanks[T]
 	loft_wall_blanks = null
 
+// Under the floor, the loft over the room is out of sight: its floor, walls,
+// the people on it and what lies up there (all at LOFT_INVISIBILITY, which a
+// crawlspace's people see past) are blanked out for them with empty override
+// images. An image on a person goes where they go; new ones are picked up
+// after each step and each Life tick.
+/mob/living/human/var/tmp/list/loft_under_blanks = null
+
+/// Hides the loft storey from this human while they are under the floor.
+/mob/living/human/proc/loft_under_sight_update()
+	if (!client || !loft_floor || QDELETED(loft_floor) || loft_floor.storey >= 0)
+		loft_under_sight_clear()
+		return
+	var/list/size = getviewsize(client.view)
+	var/list/seen = list()
+	for (var/atom/movable/A in range(max(round(size[1] / 2), round(size[2] / 2)) + 1, src))
+		if (A.invisibility == LOFT_INVISIBILITY)
+			seen[A] = TRUE
+	if (!loft_under_blanks)
+		loft_under_blanks = list()
+	for (var/atom/movable/A in loft_under_blanks)
+		if (QDELETED(A) || !seen[A] || A.invisibility != LOFT_INVISIBILITY)
+			client.images -= loft_under_blanks[A]
+			loft_under_blanks -= A
+	for (var/atom/movable/A in seen)
+		if (loft_under_blanks[A])
+			continue
+		var/image/blank = image(null, A)
+		blank.override = TRUE
+		loft_under_blanks[A] = blank
+		client.images += blank
+
+/// Shows the loft storey to this human again.
+/mob/living/human/proc/loft_under_sight_clear()
+	if (!loft_under_blanks)
+		return
+	if (client)
+		for (var/atom/movable/A in loft_under_blanks)
+			client.images -= loft_under_blanks[A]
+	loft_under_blanks = null
+
 //////// Under the floorboards ////////
 
 // A crawlspace: the storey under a room's floor. Its people lie in the dark
@@ -640,6 +682,7 @@ var/global/list/loft_treads = null
 	icon = 'icons/obj/loft_storeys.dmi'
 	icon_state = "crawl_hatch"
 	walk_on_climbs = FALSE
+	storey = -1
 	no_floor_text = "It opens onto packed earth: there is no space under the floor here."
 
 // Loft stairs that fold up into a hatch in the ceiling. Folded, nobody climbs
@@ -712,8 +755,8 @@ var/global/list/loft_treads = null
 // over the room, it carries on in the room; leaving the crawlspace, it buries
 // itself in the earth.
 
-// The person's choice to fire blind into the floor or ceiling (Aim Into Floor).
-/mob/living/human/var/tmp/aim_into_floor = FALSE
+// The person's choice to fire blind: 0 level, 1 up into the ceiling, -1 down into the floor (Aim Into Floor).
+/mob/living/human/var/tmp/aim_into_floor = 0
 // The storey the shot flies on now, the one it was aimed at, and where it changes.
 /obj/item/projectile/var/tmp/loft_storey = 0
 /obj/item/projectile/var/tmp/loft_aim_storey = 0
@@ -721,39 +764,48 @@ var/global/list/loft_treads = null
 
 /mob/living/human/verb/toggle_aim_into_floor()
 	set name = "Aim Into Floor"
-	set desc = "Fire blind into the floor or ceiling when you aim at a bare spot over a loft or crawlspace."
+	set desc = "Fire blind up into the ceiling or down into the floor when you aim at a bare spot. Use again to change: up, down, level."
 	set category = "IC"
-	aim_into_floor = !aim_into_floor
-	if (aim_into_floor)
-		to_chat(src, SPAN_NOTICE("You will fire into the floor or ceiling when you aim at a bare spot over a loft or under-floor space. People you can see are still shot where they are."))
-	else
-		to_chat(src, SPAN_NOTICE("You aim at your own storey again."))
+	switch (aim_into_floor)
+		if (0)
+			aim_into_floor = 1
+			to_chat(src, SPAN_NOTICE("You will fire up into the ceiling when you aim at a bare spot. People you can see are still shot where they are."))
+		if (1)
+			aim_into_floor = -1
+			to_chat(src, SPAN_NOTICE("You will fire down into the floor when you aim at a bare spot. People you can see are still shot where they are."))
+		else
+			aim_into_floor = 0
+			to_chat(src, SPAN_NOTICE("You aim at your own storey again."))
+
+/// Returns the storey next to from in direction way (1 up, -1 down) that exists at T, or from when there is none.
+/proc/loft_storey_beside(turf/T, from, way)
+	var/next = from + way
+	if (next == 0)
+		return 0
+	return loft_at(T, next) ? next : from
 
 /// Plans which storey this shot flies on and is aimed at. Returns TRUE when it changes storey at the target tile.
 /obj/item/projectile/proc/loft_shot_plan(mob/user, atom/target, turf/targloc)
 	loft_storey = storey_of(user)
 	loft_cross_turf = null
 	var/aim = loft_storey
-	var/blind = FALSE
+	var/blind = 0
 	if (ishuman(user))
 		var/mob/living/human/H = user
 		blind = H.aim_into_floor
 	if (isliving(target))
 		aim = storey_of(target)
-	else if (istype(target, /obj/structure/loft))
-		var/obj/structure/loft/P = target
-		aim = (blind && P.storey == loft_storey) ? 0 : P.storey
-	else if (isturf(target))
-		var/obj/structure/loft/P = loft_at(targloc)
+	else if (istype(target, /obj/structure/loft) || isturf(target))
 		if (blind)
-			aim = loft_storey ? 0 : (P ? P.storey : 0)
-		else if (loft_storey > 0 && !P)
+			aim = loft_storey_beside(targloc, loft_storey, blind)
+		else if (istype(target, /obj/structure/loft))
+			var/obj/structure/loft/P = target
+			aim = P.storey
+		else if (loft_storey > 0 && !loft_at(targloc, loft_storey))
+			// From the loft, a bare spot of the room below is the room.
 			aim = 0
 	else
 		aim = storey_of(target)
-	// A loft and a crawlspace never meet: the shot stays on its storey.
-	if (abs(aim - loft_storey) > 1)
-		aim = loft_storey
 	loft_aim_storey = aim
 	if (aim != loft_storey)
 		loft_cross_turf = targloc
@@ -766,8 +818,8 @@ var/global/list/loft_treads = null
 		return TRUE
 	if (!loft_storey || T == starting)
 		return FALSE
-	var/obj/structure/loft/P = loft_at(T)
-	if (!P || P.storey != loft_storey)
+	var/obj/structure/loft/P = loft_at(T, loft_storey)
+	if (!P)
 		if (loft_storey < 0)
 			// Out of the crawlspace: into the earth.
 			permutated += T
@@ -795,25 +847,8 @@ var/global/list/loft_treads = null
 		qdel(src)
 	return FALSE
 
-/// Takes this shot from its storey into the one it was aimed at on T, and hits whoever is there.
-/obj/item/projectile/proc/loft_shot_cross(turf/T)
-	permutated |= T
-	loft_cross_turf = null
-	var/from = loft_storey
-	var/dest = loft_aim_storey
-	var/obj/structure/loft/P = loft_at(T)
-	var/free = FALSE
-	if (from >= 0 && dest >= 0)
-		// Over the loft's open edge, or down where the loft has no floor.
-		free = !P || P.storey != 1 || (from == 0 && starting && !loft_at(starting) && loft_near_open_edge(T))
-	else if (!P || P.storey != -1)
-		// No space under the floor here: the shot goes into the boards.
-		P = null
-	if (!free && !loft_shot_boards(T, P))
-		return
-	loft_storey = dest
-	if (isturf(loc) && loc != T)
-		forceMove(T)
+/// Returns TRUE when this shot hit someone on storey on T (it is gone then).
+/obj/item/projectile/proc/loft_shot_hit_storey(turf/T, storey)
 	var/firer_dist = starting ? get_dist(starting, T) : 0
 	var/list/order = list()
 	if (isliving(original) && get_turf(original) == T)
@@ -821,7 +856,7 @@ var/global/list/loft_treads = null
 	for (var/mob/living/L in T)
 		order |= L
 	for (var/mob/living/L in order)
-		if (L == firer || L.stat == DEAD || storey_of(L) != dest)
+		if (L == firer || L.stat == DEAD || storey_of(L) != storey)
 			continue
 		L.pre_bullet_act(src)
 		if (attack_mob(L, firer_dist))
@@ -829,6 +864,41 @@ var/global/list/loft_treads = null
 			on_impact(L, FALSE)
 			if (!QDELETED(src))
 				qdel(src)
+			return TRUE
+	return FALSE
+
+// Floor by floor: from the loft down through its boards into the room, then
+// through the room's boards into the crawlspace, or back up. Anyone standing
+// on a storey the shot passes through on that tile may take it on the way.
+/// Takes this shot from its storey into the one it was aimed at on T, floor by floor, and hits whoever is there.
+/obj/item/projectile/proc/loft_shot_cross(turf/T)
+	permutated |= T
+	loft_cross_turf = null
+	var/dest = loft_aim_storey
+	if (isturf(loc) && loc != T)
+		forceMove(T)
+	var/way = dest > loft_storey ? 1 : -1
+	while (loft_storey != dest)
+		var/from = loft_storey
+		var/next = from + way
+		// The floor between from and next is the boards of the storey above.
+		var/upper = max(from, next)
+		var/obj/structure/loft/P = loft_at(T, upper == 0 ? -1 : upper)
+		var/free = FALSE
+		if (upper == 1)
+			// The loft's floor: none here, or seen over its open edge from out in the room.
+			free = !P || (from == 0 && starting && !loft_at(starting, 1) && loft_near_open_edge(T))
+		else if (!P)
+			// No space under the floor here: the shot goes into the earth.
+			permutated += T
+			on_impact(T)
+			if (!QDELETED(src))
+				qdel(src)
+			return
+		if (!free && !loft_shot_boards(T, P))
+			return
+		loft_storey = next
+		if (loft_shot_hit_storey(T, next))
 			return
 	on_impact(T)
 	if (!QDELETED(src))
@@ -858,24 +928,26 @@ var/global/list/loft_treads = null
 
 // A place on a loft is never saved: a restored person stands downstairs.
 /mob/living/human/persistence_runtime_var(key)
-	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "aim_into_floor" || ..()
+	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_under_blanks" || key == "aim_into_floor" || ..()
 
-/// Returns the loft floor or wall on T, or null.
-/proc/loft_at(turf/T)
+// A tile can hold a loft over the room and a crawlspace under it: give the
+// storey to ask about one of them (null: whichever piece comes first).
+/// Returns the loft floor or wall on T on storey (any storey when null), or null.
+/proc/loft_at(turf/T, storey = null)
 	if (!T)
 		return null
 	for (var/obj/structure/loft/L in T)
-		if (!QDELETED(L))
+		if (!QDELETED(L) && (isnull(storey) || L.storey == storey))
 			return L
 	return null
 
-/// Returns the loft floor someone may step onto at T, or null. mover is left out of the crowd check.
-/proc/loft_walkable(turf/T, mob/mover = null)
+/// Returns the loft floor someone may step onto at T on storey (any when null), or null. mover is left out of the crowd check.
+/proc/loft_walkable(turf/T, mob/mover = null, storey = null)
 	if (!T)
 		return null
 	var/obj/structure/loft/floor = null
 	for (var/obj/structure/loft/L in T)
-		if (QDELETED(L))
+		if (QDELETED(L) || (!isnull(storey) && L.storey != storey))
 			continue
 		if (L.blocks)
 			return null
@@ -883,7 +955,7 @@ var/global/list/loft_treads = null
 	if (!floor)
 		return null
 	for (var/mob/living/M in T)
-		if (M != mover && M.loft_floor && M.loc == T)
+		if (M != mover && M.loft_floor && M.loc == T && M.loft_floor.storey == floor.storey)
 			return null
 	return floor
 
@@ -922,8 +994,9 @@ var/global/list/loft_treads = null
 		if (isturf(I.loc))
 			if (!I.loft_item)
 				return 0
-			var/obj/structure/loft/under = loft_at(I.loc)
-			return under ? under.storey : 1
+			if (I.invisibility == LOFT_UNDER_INVISIBILITY)
+				return -1
+			return 1
 		var/atom/holder = I.loc
 		while (holder && !isturf(holder.loc) && !ismob(holder))
 			holder = holder.loc
@@ -947,7 +1020,7 @@ var/global/list/loft_treads = null
 	if (user.loft_floor)
 		to_chat(user, SPAN_WARNING(user.loft_floor.reach_out_text))
 	else
-		var/obj/structure/loft/L = loft_at(get_turf(A))
+		var/obj/structure/loft/L = loft_at(get_turf(A), storey_of(A))
 		to_chat(user, SPAN_WARNING(L ? L.reach_in_text : "You can't reach up there."))
 	return TRUE
 
@@ -1042,6 +1115,7 @@ var/global/list/loft_treads = null
 /mob/living/human/proc/loft_refresh_sight()
 	update_sight()
 	loft_wall_sight_update()
+	loft_under_sight_update()
 	if (looking)
 		look_into_distance(src, FALSE)
 	if (client && CIV13_GEOMETRIC_LOS_CORE)
@@ -1058,8 +1132,8 @@ var/global/list/loft_treads = null
 		return "You can't climb right now."
 	if (!isturf(loc) || get_turf(src) != get_turf(S))
 		return "Stand on the stairs to climb them."
-	if (!loft_walkable(S.top_turf(), src))
-		return loft_at(S.top_turf()) ? "Something blocks the top of the stairs." : "The stairs lead up to nothing."
+	if (!loft_walkable(S.top_turf(), src, S.storey))
+		return loft_at(S.top_turf(), S.storey) ? "Something blocks the top of the stairs." : "The stairs lead up to nothing."
 	return S.climb_refusal(src)
 
 /// Climbs this human up stairs S onto the loft. Returns TRUE on success.
@@ -1068,7 +1142,7 @@ var/global/list/loft_treads = null
 	if (why)
 		to_chat(src, SPAN_WARNING(why))
 		return FALSE
-	var/obj/structure/loft/L = loft_walkable(S.top_turf(), src)
+	var/obj/structure/loft/L = loft_walkable(S.top_turf(), src, S.storey)
 	stop_pulling()
 	if (pulledby)
 		pulledby.stop_pulling()
@@ -1159,7 +1233,7 @@ var/global/list/loft_treads = null
 	if (!dest)
 		return FALSE
 	var/obj/structure/loft_stairs/S = locate() in dest
-	if (S && S.top_turf() == here)
+	if (S && S.top_turf() == here && S.storey == loft_floor.storey)
 		var/why = S.descent_refusal(src)
 		if (why)
 			if (world.time >= loft_warned_at + 20)
@@ -1168,7 +1242,7 @@ var/global/list/loft_treads = null
 			return FALSE
 		loft_leave(dest)
 		return TRUE
-	var/obj/structure/loft/L = loft_walkable(dest, src)
+	var/obj/structure/loft/L = loft_walkable(dest, src, loft_floor.storey)
 	if (L)
 		loft_floor = L
 		loft_glide_to(dest, max(1, loft_step_delay()))
@@ -1176,11 +1250,12 @@ var/global/list/loft_treads = null
 		playsound(dest, "woodfootsteps", L.step_volume, TRUE)
 		L.storey_stepped(src)
 		loft_wall_sight_update()
+		loft_under_sight_update()
 		return TRUE
 	if (world.time >= loft_warned_at + 20)
 		loft_warned_at = world.time
 		var/obj/structure/loft/on = loft_floor
-		to_chat(src, SPAN_WARNING(loft_at(dest) ? "Something blocks the way." : on.edge_text))
+		to_chat(src, SPAN_WARNING(loft_at(dest, on.storey) ? "Something blocks the way." : on.edge_text))
 	return FALSE
 
 // Once per Life tick while on a loft.
@@ -1191,6 +1266,8 @@ var/global/list/loft_treads = null
 			loft_cues_clear()
 		if (loft_wall_blanks)
 			loft_wall_sight_clear()
+		if (loft_under_blanks)
+			loft_under_sight_clear()
 		if (invisibility == LOFT_INVISIBILITY || invisibility == LOFT_UNDER_INVISIBILITY)
 			invisibility = initial(invisibility)
 		if (layer == LOFT_WALKER_LAYER)
@@ -1223,6 +1300,7 @@ var/global/list/loft_treads = null
 			loft_tread.sight_update()
 	loft_floor.storey_tick(src)
 	loft_wall_sight_update()
+	loft_under_sight_update()
 
 // Walking onto loft stairs the way they climb takes you up, just after the
 // step that brought you there finishes. Called from turf/Entered.
