@@ -227,6 +227,15 @@ var/global/list/wild_bee_nests = list()
 /obj/item/weapon/smoke_bundle/persistence_runtime_var(key)
 	return key == "lit" || key == "burn_generation" || ..()
 
+/obj/item/weapon/smoke_bundle/after_load()
+	..()
+	// A burning bundle cools when the old process and its timer go away.
+	if (!lit)
+		if (icon_state == "smoke_bundle_lit")
+			icon_state = initial(icon_state)
+		if (name == "smouldering smoke bundle")
+			name = initial(name)
+
 /obj/item/weapon/smoke_bundle/attackby(obj/item/W, mob/user)
 	if (!lit && isflamesource(W))
 		light(user, W)
