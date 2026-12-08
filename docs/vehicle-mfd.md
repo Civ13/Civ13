@@ -176,6 +176,15 @@ personal display.
   limit) or red (sagging or held by nothing), from `storey_support_info` and,
   on a building level, `building_slab_info` of the slab under it. Supports are
   drawn with their reach.
+- SERVICES: cables, line shafts, cable risers and gear boxes, each riser and
+  gear box marked with the storey it joins (`riser_partners()`,
+  `linked_parts()`); one joined to nothing is a fault.
+- WATER: each floor by the water standing on it (`storey_water_share`, and the
+  flood depth for the ground floor), in the bands of `storey_water_text`;
+  chest-deep or worse is a fault.
+- EXITS: stairs, hatches, ladders, landings, doors and steps off onto the hill
+  beside; a storey with no way off it toward the ground in the part seen is a
+  fault. The storey strip marks the faults of the page shown (`faults_by`).
 
 The storeys are the loft storeys of the viewer's level (crawlspace or cellar,
 the room, lofts) and those of each building level above, over the same
@@ -190,7 +199,7 @@ or goes, a floor sags, supports are checked again (`storey_plan_changed()`) or
 10 seconds pass, at most every 2 seconds; the support answers share one memo
 between viewers. The rows go to the window only when they change. Orders:
 `up`, `down`, `storey` (an index), `here`, and `inspect` ("col,row": what holds
-that tile up).
+that tile up, or on the other pages what stands, runs or stands in water there).
 
 ## Tests
 

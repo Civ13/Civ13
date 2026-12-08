@@ -168,8 +168,9 @@
 //   the storeys from the top down, the shown one lit, the viewer's marked YOU
 //   and a red dot with the count where tiles are at fault (click one to show
 //   it); the keys UP, DOWN and MY STOREY (PageUp or up, PageDown or down,
-//   Home); the tile last clicked with the server's answer to what holds it
-//   up; and a key to the symbols on the storey shown.
+//   Home); the tile last clicked with the server's answer about it (what
+//   stands there; on SUPPORT what holds it up); and a key to the symbols on
+//   the storey shown.
 // - SUPPORT: the same plan with each floor tinted by how it is held (green
 //   with a storey or more to spare, amber at its limit, red sagging or held
 //   by nothing, teal held by a hull or as laid), the supports that hold the
@@ -177,9 +178,25 @@
 //   they reach between them lit where no floor is laid yet, with a line
 //   round them, and a dashed square for each pillar or beam that reaches
 //   two tiles or more.
+// - SERVICES: the plan with its walls faint and what runs through the storey
+//   bright: cables as yellow lines, line shafts as pale bars, a ring for a
+//   cable riser and a square for a gear box, each with an arrow for the
+//   storey it joins (up, down or both). One that joins nothing is red, with
+//   "!" or "?" and a red frame.
+// - WATER: each floor tinted by the water standing on it: dry neutral, then
+//   deepening blues for a few inches, knee-deep and chest-deep, and a pale
+//   hatched tile with a white frame where it is full to the ceiling. The key
+//   is the legend of the five bands.
+// - EXITS: the plan faint with the ways off the storey lit in green: ways up
+//   and down, where stairs arrive, stairs, ladders, doors and steps onto the
+//   hill beside (an arrow out of the house); folded stairs in amber. A storey
+//   with no way off it in the part seen says so in a red box in the side
+//   column and in the heading.
 //   The rows of the storeys come only when they change (R.d.storeys,
-//   R.d.supports): the window keeps the last it had. Both pages share one
-//   body, moved into the page that shows.
+//   R.d.supports): the window keeps the last it had. The five pages share
+//   one body, moved into the page that shows. The red dot of a storey in the
+//   list counts the faults of the page shown (R.d.faults_by, else R.d.faults),
+//   and a tile clicked asks the server what that page says of it.
 //
 // One block of data where the server puts the first reading: REF, this
 // display's ref for the links, and FIRST (mfd.dm reading()). The server calls
@@ -684,6 +701,8 @@ button.dis u,button.dis:hover u{color:#35626c}
 #bp_list{margin-bottom:6px}
 #bp_keys button.dimk,#bp_keys button.dimk:hover{color:#35626c;border-color:#1c4a55;cursor:default}
 #bp_keys button.dimk u{color:#35626c}
+#bp_warn{flex:0 0 auto;margin-bottom:6px;padding:5px 7px 6px 7px;border:1px solid #ff5d4a;border-left-width:3px;background:#1d0b09;color:#ff9c8e;font-size:11px;line-height:14px}
+#bp_warn b{display:block;font-weight:normal;letter-spacing:2px;color:#ff5d4a;margin-bottom:2px}
 #bp_tile{height:108px;overflow:hidden}
 .bt1{color:#e6fdff;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bt1 small{color:#4f8f9a;font-size:10px}
@@ -973,14 +992,18 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 </div></div>
 <div class='pg' id='p_building_PLAN'><div id='bp_body' style='display:flex;height:100%'>
 <div class='col' id='bp_main'>
-<div class='sec secf'><h2 id='bp_h'>PLAN</h2><div class='cvbox' id='bp_box'><canvas id='bp_cv' width='10' height='10' onclick='bClick(event)' title='Click a tile to ask what holds it up'></canvas></div></div>
+<div class='sec secf'><h2 id='bp_h'>PLAN</h2><div class='cvbox' id='bp_box'><canvas id='bp_cv' width='10' height='10' onclick='bClick(event)' title='Click a tile to ask about it'></canvas></div></div>
 </div>
 <div class='col' id='bp_side'>
 <div class='sec' id='bp_ssec'><h2>STOREYS <span id='bp_sn'></span></h2><div class='in' style='padding-bottom:1px'><div class='scr' id='bp_list'></div><div class='pad' id='bp_keys'><button id='bp_up' onclick="bGo('up')" title='Show the storey above: PageUp or the up arrow'><u>PGUP</u>UP</button><button id='bp_down' onclick="bGo('down')" title='Show the storey below: PageDown or the down arrow'><u>PGDN</u>DOWN</button><button class='wide' id='bp_here' onclick="bGo('here')" title='Back to the storey you stand on: Home'><u>HOME</u>MY STOREY</button></div></div></div>
+<div id='bp_warn' style='display:none'><b>NO WAY OFF</b>No way off this storey in the part you can see.</div>
 <div class='sec' id='bp_tsec'><h2>TILE <span id='bp_tn'></span></h2><div class='in' id='bp_tile'></div></div>
 <div class='sec fill' id='bp_ksec'><h2>KEY</h2><div class='in' id='bp_key' style='padding-top:3px;padding-bottom:0'></div></div>
 </div></div></div>
 <div class='pg' id='p_building_SUPPORT'></div>
+<div class='pg' id='p_building_SERVICES'></div>
+<div class='pg' id='p_building_WATER'></div>
+<div class='pg' id='p_building_EXITS'></div>
 <div class='pg' id='p_GEN'><div id='gen'></div></div>
 <div class='pg' id='p_NONE'><div id='none'>NO PAGE TO SHOW</div></div>
 </div><div id='status'></div></div>
@@ -1038,7 +1061,7 @@ else if(key=='airship/HELM')t=d.summary||'';
 else if(key=='airship/GAS')t='Her gas cells from above, the bow up, each where it hangs from the helm, its gas standing in it from the foot. She sinks with her lift under her load and falls with it under half.';
 else if(key=='hull/DIVE')t='She dives with her tanks trimming every tile of her hull, sealed, patched and pumped dry. Blowing her tanks to surface takes a breath of air for every tile of hull.';
 else if(key=='submersible/DIVE')t='The rose is the last sonar ping, north up: each beam runs out to the rock it met, or to the rim over open water. A hull under half its strength is rated a zone shallower.';
-else if(key=='building/PLAN'||key=='building/SUPPORT')t=bSay(d);
+else if(R.kind=='building'&&key.indexOf('building/')==0)t=bSay(d);
 else if(R.kind=='personal'&&typeof own(PSTAT,String(R.page))=='function')t=PSTAT[R.page](d);
 e.innerHTML=esc(t);
 }
@@ -2906,7 +2929,7 @@ $('vc_fuel').innerHTML=h;
 vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building};
 
 // ---- a character's own pages (personal_mfd.dm): HEALTH, NEEDS, GEAR, CONDITIONS
 // A panel is rewritten only when what it shows changes: the readings come
@@ -3088,11 +3111,11 @@ return t.join(', ')+'. The worst come first, each with what helps.';
 }
 var PSTAT={HEALTH:healthSay,NEEDS:needsSay,GEAR:gearSay,CONDITIONS:condSay};
 
-// ---- the building plan (storey_plan_mfd.dm): PLAN and SUPPORT
-// One body serves both pages: it is moved into the page that shows. The rows
+// ---- the building plan (storey_plan_mfd.dm): PLAN, SUPPORT, SERVICES, WATER and EXITS
+// One body serves the five pages: it is moved into the page that shows. The rows
 // of the storeys come only when they change, so the last ones are kept here.
 // The symbols are the house designer's (house_designer.dm), on dark glass.
-var BLD={storeys:null,supports:null,shown:0,size:'',sel:null,ask:0,said:'',geo:null,E:null};
+var BLD={storeys:null,supports:null,shown:0,size:'',sel:null,ask:0,said:'',geo:null,E:null,page:''};
 var BINK='#04090c',BLIGHT='#e7dcc0';
 var BWALL={T:'#8a5a2b',S:'#77726a',C:'#b5b2a8',X:'#5f5145',N:'#8a5a2b',M:'#77726a',D:'#c98f4e',B:'#77726a',F:'#77726a',K:'#77726a',W:'#8a5a2b'};
 var BFLOOR={n:'#14221b',w:'#4d3b22',s:'#3c4144',c:'#565a5b',e:'#33291f',k:'#261f19'};
@@ -3101,6 +3124,17 @@ var BPN={T:'timber wall',S:'stone wall',C:'concrete wall',X:'solid wall',D:'door
 var BFN={o:'open air',n:'ground',w:'boards',s:'stone floor',c:'concrete floor',e:'dug earth',k:'crawlspace'};
 // grade: the floor's tint, the colour of its words, the words
 var BGR={g:['#1d5a34',C.green,'HELD, ROOM TO SPARE'],a:['#8a6a1c',C.amber,'HELD AT ITS LIMIT'],r:['#8f2f25',C.red,'SAGGING OR HELD BY NOTHING'],n:['#1c4a55',C.fg,'HELD BY A HULL OR AS LAID']};
+// what a click asks of a tile, by page
+var BASK={PLAN:'what stands on it',SUPPORT:'what holds it up',SERVICES:'what runs through it',WATER:'how deep the water stands',EXITS:'what way off it is'};
+// services: cables and their risers, line shafts and their gear boxes
+var BSV={cable:'#ffd84a',shaft:'#c3cdd1',floor:'#12303a'};
+var BVN={c:'cable',s:'line shaft',u:'cable riser',d:'cable riser',b:'cable riser','!':'cable riser',U:'gear box',D:'gear box',B:'gear box','?':'gear box'};
+var BVJ={u:'JOINS THE STOREY ABOVE',d:'JOINS THE STOREY BELOW',b:'JOINS ABOVE AND BELOW','!':'JOINED TO NOTHING',U:'DRIVES THE STOREY ABOVE',D:'DRIVES THE STOREY BELOW',B:'DRIVES ABOVE AND BELOW','?':'MESHES WITH NOTHING'};
+var BVK={c:'CABLE',s:'LINE SHAFT',u:'RISER, JOINS ABOVE',d:'RISER, JOINS BELOW',b:'RISER, JOINS BOTH','!':'RISER, JOINS NOTHING',U:'GEAR BOX, ABOVE',D:'GEAR BOX, BELOW',B:'GEAR BOX, BOTH','?':'GEAR BOX, NO PARTNER'};
+// water: the floor's tint, the colour of its words, the words (storey_water_text's bands)
+var BWA={'0':['#20282b',C.dim,'DRY'],'1':['#143e5a','#6fbcf5','A FEW INCHES'],'2':['#1c5f9c','#6fbcf5','KNEE-DEEP'],'3':['#2f8fe6',C.red,'CHEST-DEEP'],'4':['#b4e6ff',C.red,'FULL TO THE CEILING']};
+// exits: what a way is, said under its name
+var BXW={'^':'A WAY UP',v:'A WAY DOWN',x:'A WAY TO ANOTHER STOREY',f:'FOLDED UP: PULL IT DOWN',U:'A WAY TO ANOTHER LEVEL',H:'A WAY TO ANOTHER LEVEL',D:'A WAY THROUGH THE WALL'};
 function bch(rows,c,r){var s=rows&&rows[r];if(typeof s!='string'||c<0||c>=s.length)return ' ';return s.charAt(c);}
 function bKind(p){return own(BKIND,p)||'';}
 function bWallish(p){var d=bKind(p);return d=='wall'||d=='window'||d=='door';}
@@ -3182,7 +3216,47 @@ x0=Math.max(0,s[0]-n);y0=Math.max(0,s[1]-n);x1=Math.min(w-1,s[0]+n);y1=Math.min(
 if(g.setLineDash)g.setLineDash([4,3]);g.strokeRect(q.ox+x0*k+3.5,q.oy+y0*k+3.5,(x1-x0+1)*k-7,(y1-y0+1)*k-7);if(g.setLineDash)g.setLineDash([]);
 c=q.ox+s[0]*k+k/2;r=q.oy+s[1]*k+k/2;n=Math.max(3,k*0.12);g.beginPath();g.moveTo(c,r-n);g.lineTo(c+n,r);g.lineTo(c,r+n);g.lineTo(c-n,r);g.closePath();g.fill();}
 g.restore();}
-function bDraw(d,E,G,over,sup,hs){
+function bCab(v){return v=='c'||v=='u'||v=='d'||v=='b'||v=='!';}
+function bSha(v){return v=='s'||v=='U'||v=='D'||v=='B'||v=='?';}
+// A run of cable or line shaft from x0,y0 to x1,y1 on tiles k a side: a shaft is a pale bar with a dark core.
+function bSeg(g,cab,x0,y0,x1,y1,k){var lw=cab?Math.max(2,Math.round(k/11)):Math.max(3,Math.round(k*0.2));g.save();g.lineCap='butt';
+g.strokeStyle=cab?BSV.cable:BSV.shaft;g.lineWidth=lw;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();
+if(!cab&&lw>=3){g.strokeStyle=BINK;g.lineWidth=1;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();}
+g.restore();}
+// What runs through a tile: toward each neighbour of its own sort, or a short piece of it alone.
+function bRun(g,V,c,r,px,py,k){var v=bch(V,c,r),D=[[0,-1],[1,0],[0,1],[-1,0]],i,n=0,cab=bCab(v),is=cab?bCab:bSha,cx=px+Math.round(k/2),cy=py+Math.round(k/2),lw;
+if(!cab&&!bSha(v))return;
+for(i=0;i<4;i++)if(is(bch(V,c+D[i][0],r+D[i][1]))){n++;bSeg(g,cab,cx,cy,D[i][0]?(D[i][0]>0?px+k:px):cx,D[i][1]?(D[i][1]>0?py+k:py):cy,k);}
+if(!n)bSeg(g,cab,px+Math.round(k*0.2),cy,px+k-Math.round(k*0.2),cy,k);
+if(cab){lw=Math.max(2,Math.round(k/11));g.fillStyle=BSV.cable;g.fillRect(cx-lw/2,cy-lw/2,lw,lw);}}
+function bTri(g,cx,tip,base,hw){g.beginPath();g.moveTo(cx,tip);g.lineTo(cx-hw,base);g.lineTo(cx+hw,base);g.closePath();g.fill();}
+// A cable riser (a ring) or a gear box (a square) with the storeys it joins: up, down, both, or in red none.
+function bSvSym(g,v,px,py,k){var ring=bCab(v),bad=v=='!'||v=='?',col=bad?C.red:ring?BSV.cable:BSV.shaft,cx=px+k/2,cy=py+k/2,m=Math.round(k*0.16),upw=v=='u'||v=='U'||v=='b'||v=='B',dn=v=='d'||v=='D'||v=='b'||v=='B';
+if(v=='c'||v=='s'||(!ring&&!bSha(v)))return;
+g.save();g.fillStyle=bad?'#3a0f0b':BINK;g.strokeStyle=col;g.lineWidth=Math.max(1.5,k/14);g.beginPath();
+if(ring)g.arc(cx,cy,k*0.36,0,Math.PI*2);else g.rect(px+m+0.5,py+m+0.5,k-2*m-1,k-2*m-1);
+g.fill();g.stroke();g.fillStyle=col;
+if(bad){g.font='bold '+Math.max(8,Math.round(k*0.56))+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText(v,cx,cy+Math.max(1,k*0.03));}
+else if(upw&&dn){bTri(g,cx,cy-k*0.27,cy-k*0.06,k*0.15);bTri(g,cx,cy+k*0.27,cy+k*0.06,k*0.15);}
+else if(upw)bTri(g,cx,cy-k*0.2,cy+k*0.13,k*0.19);
+else if(dn)bTri(g,cx,cy+k*0.2,cy-k*0.13,k*0.19);
+g.restore();}
+// A floor by the water standing on it: full to the ceiling is pale, hatched and framed.
+function bWater(g,a,px,py,k){var W=own(BWA,a)||BWA['0'];g.fillStyle=W[0];g.fillRect(px,py,k,k);
+if(a=='4'){g.save();g.strokeStyle='#1c5f9c';g.lineWidth=Math.max(1,k/16);bHatch(g,px,py,k,Math.max(4,Math.round(k/4)));g.strokeStyle=C.hot;g.lineWidth=2;g.strokeRect(px+1,py+1,k-2,k-2);g.restore();}}
+function bWay(p){return p=='^'||p=='v'||p=='x'||p=='f'||p=='U'||p=='H'||p=='D';}
+// The frame of a way off the storey: green, or amber for stairs still folded up.
+function bWayMark(g,p,px,py,k){g.save();g.strokeStyle=p=='f'?C.amber:C.green;g.lineWidth=2;g.strokeRect(px+1,py+1,k-2,k-2);g.restore();}
+// The way out of a tile with a hill step, [dx,dy]: toward the side with no floor.
+function bOut(F,c,r){var D=[[0,-1],[1,0],[0,1],[-1,0]],i,f;for(i=0;i<4;i++){f=bch(F,c+D[i][0],r+D[i][1]);if(f==' '||f=='o')return D[i];}return [0,-1];}
+// A step off onto the hill beside: an arrow out over the edge of the floor.
+function bStep(g,px,py,k,dir){var m=k/2;g.save();g.translate(px+m,py+m);g.rotate(Math.atan2(dir[0],-dir[1]));
+g.fillStyle='rgba(123,228,149,0.2)';g.fillRect(-m,-m,k,k);g.fillStyle=C.green;g.strokeStyle=C.green;
+g.lineWidth=Math.max(2,k/9);g.beginPath();g.moveTo(0,m-k*0.2);g.lineTo(0,-k*0.1);g.stroke();
+g.beginPath();g.moveTo(0,-m+k*0.1);g.lineTo(-k*0.24,-k*0.08);g.lineTo(k*0.24,-k*0.08);g.closePath();g.fill();
+g.lineWidth=2;g.beginPath();g.moveTo(-m+2,-m+1);g.lineTo(m-2,-m+1);g.stroke();g.restore();}
+function bDraw(d,E,G,over,pg,hs){
+var sup=pg=='SUPPORT',svc=pg=='SERVICES',wat=pg=='WATER',exi=pg=='EXITS',flat=svc||exi,a,v;
 var box=$('bp_box'),cv=$('bp_cv'),W=box.clientWidth,H=box.clientHeight,w=Number(d.w)||0,h=Number(d.h)||0,c,r,f,p,gr,px,py,gf,gp,i;
 BLD.geo=null;if(W<50||H<50)return;
 if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;}
@@ -3194,18 +3268,26 @@ BLD.geo=q;
 var held={};for(i=0;i<hs.length;i++)held[hs[i][0]+','+hs[i][1]]=1;
 for(r=0;r<h;r++)for(c=0;c<w;c++){px=ox+c*k;py=oy+r*k;f=bch(E.f,c,r);p=bch(E.p,c,r);gr=bch(E.g,c,r);
 gf=G?bch(G.f,c,r):' ';gp=G?bch(G.p,c,r):' ';
-if(f!=' '){if(sup&&f!='o'){g.fillStyle=own(BGR,gr)?BGR[gr][0]:'#0d1c24';g.fillRect(px,py,k,k);}else bFloor(g,f,px,py,k);}
-else if(gf!=' '&&gf!='o'&&!over){g.globalAlpha=sup?0.14:0.26;bFloor(g,gf,px,py,k);g.globalAlpha=1;}
+if(f!=' '){if(sup&&f!='o'){g.fillStyle=own(BGR,gr)?BGR[gr][0]:'#0d1c24';g.fillRect(px,py,k,k);}
+else if(wat&&f!='o')bWater(g,bch(E.a,c,r),px,py,k);
+else if(flat&&f!='o'){g.fillStyle=BSV.floor;g.fillRect(px,py,k,k);}
+else bFloor(g,f,px,py,k);}
+else if(gf!=' '&&gf!='o'&&!over){g.globalAlpha=flat?0.1:sup||wat?0.14:0.26;bFloor(g,gf,px,py,k);g.globalAlpha=1;}
 if(p==' '&&gp!=' '){
-if(!over&&(gp=='U'||gp=='H'||gp=='^')){g.globalAlpha=0.75;bOpening(g,px,py,k);g.globalAlpha=1;}
-else if(gp!='v'&&gp!='x'&&gp!='f'&&gp!='E')bPiece(g,gp,px,py,k,bAcross(G.p,c,r),sup&&held[c+','+r]?0.7:0.3,bFace(G.p,c,r,gp));}
-if(p!=' ')bPiece(g,p,px,py,k,bAcross(E.p,c,r),sup?0.8:0,bFace(E.p,c,r,p));}
+if(!over&&(gp=='U'||gp=='H'||gp=='^')){g.globalAlpha=svc||wat?0.3:0.75;bOpening(g,px,py,k);g.globalAlpha=1;if(exi)bWayMark(g,'v',px,py,k);}
+else if(gp!='v'&&gp!='x'&&gp!='f'&&gp!='E')bPiece(g,gp,px,py,k,bAcross(G.p,c,r),sup&&held[c+','+r]?0.7:wat||flat?0.16:0.3,bFace(G.p,c,r,gp));}
+if(p!=' ')bPiece(g,p,px,py,k,bAcross(E.p,c,r),sup?0.8:svc?0.3:wat?0.55:exi&&!bWay(p)?0.3:0,bFace(E.p,c,r,p));}
 // the grid, the sheet's edge and the tiles at fault
 g.strokeStyle='rgba(159,232,240,0.07)';g.lineWidth=1;g.beginPath();
 for(i=1;i<w;i++){g.moveTo(ox+i*k+0.5,oy);g.lineTo(ox+i*k+0.5,oy+h*k);}for(i=1;i<h;i++){g.moveTo(ox,oy+i*k+0.5);g.lineTo(ox+w*k,oy+i*k+0.5);}g.stroke();
 g.strokeStyle=C.ring;g.strokeRect(ox-0.5,oy-0.5,w*k+1,h*k+1);
 if(sup&&hs.length)bRings(g,hs,q,E.f);
-g.strokeStyle=C.red;g.lineWidth=2;for(r=0;r<h;r++)for(c=0;c<w;c++)if(bch(E.g,c,r)=='r'){px=ox+c*k;py=oy+r*k;g.strokeRect(px+2,py+2,k-4,k-4);
+if(svc){for(r=0;r<h;r++)for(c=0;c<w;c++)bRun(g,E.v,c,r,ox+c*k,oy+r*k,k);
+for(r=0;r<h;r++)for(c=0;c<w;c++){v=bch(E.v,c,r);if(v==' '||v=='c'||v=='s')continue;px=ox+c*k;py=oy+r*k;bSvSym(g,v,px,py,k);
+if(v=='!'||v=='?'){g.strokeStyle=C.red;g.lineWidth=2;g.strokeRect(px+1,py+1,k-2,k-2);}}}
+if(exi)for(r=0;r<h;r++)for(c=0;c<w;c++){px=ox+c*k;py=oy+r*k;p=bch(E.p,c,r);
+if(bch(E.x,c,r)=='h'){bStep(g,px,py,k,bOut(E.f,c,r));bWayMark(g,'h',px,py,k);}else if(bWay(p))bWayMark(g,p,px,py,k);}
+g.strokeStyle=C.red;g.lineWidth=2;if(pg=='PLAN'||sup)for(r=0;r<h;r++)for(c=0;c<w;c++)if(bch(E.g,c,r)=='r'){px=ox+c*k;py=oy+r*k;g.strokeRect(px+2,py+2,k-4,k-4);
 g.beginPath();g.moveTo(px+2,py+2);g.lineTo(px+k-2,py+k-2);g.moveTo(px+k-2,py+2);g.lineTo(px+2,py+k-2);g.globalAlpha=sup?0.55:0.4;g.stroke();g.globalAlpha=1;}
 if(d.me&&Number(d.storey)==Number(d.here)&&d.me[0]>=0&&d.me[1]>=0&&d.me[0]<w&&d.me[1]<h)bMe(g,ox+d.me[0]*k+k/2,oy+d.me[1]*k+k/2,k);
 if(BLD.sel){g.strokeStyle=C.hot;g.lineWidth=2;g.strokeRect(ox+BLD.sel[0]*k+1,oy+BLD.sel[1]*k+1,k-2,k-2);}
@@ -3213,12 +3295,17 @@ if(BLD.sel){g.strokeStyle=C.hot;g.lineWidth=2;g.strokeRect(ox+BLD.sel[0]*k+1,oy+
 g.fillStyle=C.dim;g.font='10px '+FONT;g.textAlign='center';g.textBaseline='alphabetic';if(oy>=14)g.fillText('N',ox+w*k/2,oy-4);
 }
 function bTile(){
-var s=BLD.sel,E=BLD.E,h,f,p,G;
-if(!s||!E){put('bp_tn','');put('bp_tile','<div class="hint" style="margin:0">Click a tile of the plan to ask what holds it up.</div>');return;}
-f=bch(E.f,s[0],s[1]);p=bch(E.p,s[0],s[1]);G=own(BGR,bch(E.g,s[0],s[1]));
+var s=BLD.sel,E=BLD.E,pg=BLD.page,h,f,p,G,v,t1='',t2='',c2=C.fg;
+if(!s||!E){put('bp_tn','');put('bp_tile','<div class="hint" style="margin:0">Click a tile of the plan to ask '+(own(BASK,pg)||BASK.PLAN)+'.</div>');return;}
+f=bch(E.f,s[0],s[1]);p=bch(E.p,s[0],s[1]);
 put('bp_tn',(s[0]+1)+', '+(s[1]+1));
-h='<div class="bt1">'+up(p!=' '?own(BPN,p)||'':f!=' '?own(BFN,f)||'':'nothing here')+(p!=' '&&f!=' '&&f!='o'?' <small>ON '+up(own(BFN,f)||'')+'</small>':'')+'</div>';
-if(G)h+='<div class="bt2" style="color:'+G[1]+'">'+G[2]+'</div>';
+// the first line names the tile, the second is what this page says of it
+if(pg=='SERVICES'){v=bch(E.v,s[0],s[1]);if(own(BVN,v)){t1=up(BVN[v]);if(own(BVJ,v)){t2=BVJ[v];c2=v=='!'||v=='?'?C.red:bCab(v)?BSV.cable:BSV.shaft;}}else if(f!=' ')t2='NOTHING RUNS HERE',c2=C.dim;}
+else if(pg=='WATER'){G=f!=' '&&f!='o'?own(BWA,bch(E.a,s[0],s[1])):null;if(G){t2=G[2];c2=G[1];}}
+else if(pg=='EXITS'){if(bch(E.x,s[0],s[1])=='h'){t1='STEP ONTO THE HILL';t2='A WAY OFF THIS STOREY';c2=C.green;}else if(own(BXW,p)){t2=BXW[p];c2=p=='f'?C.amber:C.green;}}
+else{G=own(BGR,bch(E.g,s[0],s[1]));if(G){t2=G[2];c2=G[1];}}
+h='<div class="bt1">'+(t1||up(p!=' '?own(BPN,p)||'':f!=' '?own(BFN,f)||'':'nothing here')+(p!=' '&&f!=' '&&f!='o'?' <small>ON '+up(own(BFN,f)||'')+'</small>':''))+'</div>';
+if(t2)h+='<div class="bt2" style="color:'+c2+'">'+t2+'</div>';
 h+='<div class="bt3">'+esc(BLD.said||'')+'</div>';
 put('bp_tile',h);
 }
@@ -3228,23 +3315,40 @@ function bClick(e){e=e||window.event;var q=BLD.geo,cv=$('bp_cv');if(!q||R.kind!=
 var b=cv.getBoundingClientRect(),c=Math.floor((e.clientX-b.left-q.ox)/q.k),r=Math.floor((e.clientY-b.top-q.oy)/q.k);
 if(c<0||r<0||c>=q.w||r>=q.h)return;
 BLD.sel=[c,r];BLD.said='';BLD.ask=new Date().getTime();go('inspect',c+','+r);render();}
-function bKey(E,G,over,sup,hs,me){
-var it=[],i,c,far=false,order='TSCXDNMRPYQBKWFUH^vxfE',fl='wscneko',h='',note='',room=Math.max(1,Math.floor(($('bp_ksec').clientHeight-22)/17));
+function bKey(E,G,over,pg,hs,me){
+var sup=pg=='SUPPORT',it=[],i,c,vs,strip=false,far=false,order='TSCXDNMRPYQBKWFUH^vxfE',fl='wscneko',h='',note='',room=Math.max(1,Math.floor(($('bp_ksec').clientHeight-22)/17));
 if(sup){it.push(['g','g','ROOM TO SPARE'],['g','a','AT ITS LIMIT'],['g','r','SAGGING, HELD BY NOTHING'],['g','n','HULL OR AS LAID']);
 for(i=0;i<hs.length;i++)if(Number(hs[i][4])>=2)far=true;
 if(hs.length)it.push(['u','','IN REACH OF A SUPPORT']);
 if(far)it.push(['d','','A PILLAR OR BEAM']);
 if(!hs.length)note=(Number(E.s)||0)<0||!(Number(E.lv)||0)&&!(Number(E.s)||0)?'The ground carries this storey.':'No support is seen under this storey.';}
+else if(pg=='SERVICES'){vs=E.v instanceof Array?E.v.join(''):'';order='csudb!UDB?';
+for(i=0;i<order.length;i++){c=order.charAt(i);if(vs.indexOf(c)>=0)it.push(['v',c,BVK[c]]);}
+if(!it.length)note='Nothing runs through this storey.';
+// a short key keeps the faults: they go first
+if(it.length>room)it.sort(function(x,y){return (y[1]=='!'||y[1]=='?'?1:0)-(x[1]=='!'||x[1]=='?'?1:0);});}
+else if(pg=='WATER'){for(i=0;i<5;i++)it.push(['a',String(i),BWA[i][2]]);
+// no room for the five bands: one row of them, shallow to deep
+if(room<5){for(i=0;i<5;i++)h+='<canvas id="bpk'+i+'" width="16" height="16" style="margin-right:'+(i<4?2:7)+'px"></canvas>';h='<div class="bl">'+h+'<span>DRY TO FULL</span></div>';room=5;strip=true;}}
+else if(pg=='EXITS'){order='^vxfUHD';vs=E.p.join('');
+if(E.x instanceof Array&&E.x.join('').indexOf('h')>=0)it.push(['h','','STEP ONTO THE HILL']);
+for(i=0;i<order.length;i++){c=order.charAt(i);if(vs.indexOf(c)>=0)it.push(['w',c,up(BPN[c])]);}
+if(!it.length)note='No way up, down or out is seen on this storey.';
+if(me)it.push(['m','','YOU']);}
 else{if(me)it.push(['m','','YOU']);
 for(i=0;i<order.length;i++){c=order.charAt(i);if(E.p.join('').indexOf(c)>=0)it.push(['p',c,up(BPN[c])]);}
 for(i=0;i<fl.length;i++){c=fl.charAt(i);if(own(BFN,c)&&E.f.join('').indexOf(c)>=0)it.push(['f',c,up(BFN[c])]);}
 if(G)it.push(['b','',over?'GROUND FLOOR, FAINT':'STOREY BELOW, FAINT']);}
 if(note)room--;if(it.length>room)it=it.slice(0,Math.max(0,room));
-for(i=0;i<it.length;i++)h+='<div class="bl"><canvas id="bpk'+i+'" width="16" height="16"></canvas><span>'+it[i][2]+'</span></div>';
+if(!strip)for(i=0;i<it.length;i++)h+='<div class="bl"><canvas id="bpk'+i+'" width="16" height="16"></canvas><span>'+it[i][2]+'</span></div>';
 if(note)h+='<div class="hint" style="margin-top:3px">'+note+'</div>';
 if(PUT.bp_key===h)return;put('bp_key',h);
-for(i=0;i<it.length;i++){var g=$('bpk'+i).getContext('2d'),t=it[i][0];c=it[i][1];g.fillStyle=t=='p'||t=='m'||t=='b'?'#0d1c24':C.bg;g.fillRect(0,0,16,16);
-if(t=='g'){g.fillStyle=BGR[c][0];g.fillRect(0,0,16,16);if(c=='r'){g.strokeStyle=C.red;g.lineWidth=2;g.strokeRect(2,2,12,12);}}
+for(i=0;i<it.length;i++){var g=$('bpk'+i).getContext('2d'),t=it[i][0];c=it[i][1];g.fillStyle=t=='p'||t=='m'||t=='b'?'#0d1c24':t=='v'||t=='w'||t=='h'?BSV.floor:C.bg;g.fillRect(0,0,16,16);
+if(t=='v'){if(c=='c'||c=='s')bSeg(g,c=='c',0,8,16,8,16);else bSvSym(g,c,0,0,16);}
+else if(t=='a')bWater(g,c,0,0,16);
+else if(t=='h'){bStep(g,0,0,16,[0,-1]);}
+else if(t=='w'){bPiece(g,c,0,0,16,true,0,[0,-1]);bWayMark(g,c,0,0,16);}
+else if(t=='g'){g.fillStyle=BGR[c][0];g.fillRect(0,0,16,16);if(c=='r'){g.strokeStyle=C.red;g.lineWidth=2;g.strokeRect(2,2,12,12);}}
 else if(t=='u'){g.fillStyle='rgba(159,232,240,0.2)';g.fillRect(0,0,16,16);g.strokeStyle=C.mid;g.lineWidth=1;g.strokeRect(0.5,0.5,15,15);}
 else if(t=='d'){g.strokeStyle=C.hot;g.lineWidth=1;if(g.setLineDash)g.setLineDash([3,2]);g.strokeRect(2.5,2.5,11,11);if(g.setLineDash)g.setLineDash([]);g.fillStyle=C.hot;g.beginPath();g.moveTo(8,5);g.lineTo(11,8);g.lineTo(8,11);g.lineTo(5,8);g.closePath();g.fill();}
 else if(t=='m')bMe(g,8,8,16);
@@ -3253,41 +3357,51 @@ else if(t=='f')bFloor(g,c,0,0,16);
 else if(t=='b')bPiece(g,'S',0,0,16,true,0.3,null);}
 }
 function building(d){
-var sup=R.page=='SUPPORT',host=$('p_building_'+(sup?'SUPPORT':'PLAN')),body=$('bp_body'),i,h='';
+var pg=own(BASK,String(R.page))?String(R.page):'PLAN',sup=pg=='SUPPORT',host=$('p_building_'+pg),body=$('bp_body'),i,h='',fn;
+if(BLD.page!=pg){BLD.page=pg;BLD.said='';BLD.ask=0;}
 if(body.parentNode!=host)host.appendChild(body);
 if(d.storeys instanceof Array){BLD.storeys=d.storeys;}
 if(d.supports instanceof Array)BLD.supports=d.supports;
-var S=BLD.storeys||[],names=d.names||[],faults=d.faults||[],n=Number(d.storey)||1,here=Number(d.here)||0,E=d.none?null:S[n-1]||null,size=d.w+'x'+d.h;
+// the faults of the page shown; a reading without them falls back to SUPPORT's
+var fby=d.faults_by&&own(d.faults_by,pg);
+var S=BLD.storeys||[],names=d.names||[],faults=fby instanceof Array?fby:d.faults||[],n=Number(d.storey)||1,here=Number(d.here)||0,E=d.none?null:S[n-1]||null,size=d.w+'x'+d.h;
 if(E&&!(E.f instanceof Array&&E.p instanceof Array))E=null;
 if(BLD.shown!=n||BLD.size!=size||!E){BLD.shown=n;BLD.size=size;BLD.sel=null;BLD.said='';BLD.ask=0;}
 BLD.E=E;
 // what shows faint under it: the storey below, or over a storey under the floor the ground floor's walls
-var G=null,over=false,bad=E?Number(faults[n-1])||0:0;
+var G=null,over=false,bad=E?(pg=='EXITS'?(E.noexit?1:0):Number(faults[n-1])||0):0;
 if(E){if((Number(E.s)||0)<0){over=true;for(i=0;i<S.length;i++)if(S[i]&&S[i].lv==E.lv&&!S[i].s)G=S[i];}
 else if((Number(E.s)||0)>0||(Number(E.lv)||0)>0)G=S[n-2]||null;}
 if(G&&!(G.f instanceof Array&&G.p instanceof Array))G=null;
 var hs=E&&sup?bHolders(E):[];
 var slim=$('bp_main').clientWidth<520;
-put('bp_h',(E?up(names[n-1]||'Storey '+n):sup?'SUPPORT':'PLAN')+(E&&sup&&!slim?' - WHAT HOLDS IT UP':'')+'<span>'+(bad?bad+(slim?'':bad==1?' TILE':' TILES')+' AT FAULT':'')+(bad&&E&&!slim?' &middot; ':'')+(E&&!(slim&&bad)?d.w+' x '+d.h+(slim?'':' TILES'):'')+'</span>');
-for(i=names.length-1;i>=0;i--)h+='<div class="bs'+(i+1==n?' on':'')+'" onclick="bGo(\'storey\','+(i+1)+')" title="'+esc(names[i])+(i+1==here?', where you are':'')+(Number(faults[i])>0?', '+Number(faults[i])+' at fault':'')+'"><span class="bn">'+up(names[i])+'</span>'+(Number(faults[i])>0?'<span class="bf"><i></i>'+Number(faults[i])+'</span>':'')+(i+1==here?'<span class="bu">YOU</span>':'')+'</div>';
-var list=$('bp_list'),ksec=$('bp_ksec'),Hs=$('bp_side').clientHeight,was=PUT.bp_list,on;
+var sub={SUPPORT:'WHAT HOLDS IT UP',SERVICES:'CABLES AND SHAFTS',WATER:'STANDING WATER',EXITS:'WAYS OFF IT'};
+var bw=!bad?'':pg=='EXITS'?'NO WAY OFF':pg=='WATER'?bad+(slim?' DEEP':bad==1?' TILE IN DEEP WATER':' TILES IN DEEP WATER'):pg=='SERVICES'?bad+(slim?' LOOSE':' JOINED TO NOTHING'):bad+(slim?'':bad==1?' TILE':' TILES')+' AT FAULT';
+put('bp_h',(E?up(names[n-1]||'Storey '+n):pg)+(E&&own(sub,pg)&&!slim?' - '+sub[pg]:'')+'<span>'+bw+(bad&&E&&!slim?' &middot; ':'')+(E&&!(slim&&bad)?d.w+' x '+d.h+(slim?'':' TILES'):'')+'</span>');
+for(i=names.length-1;i>=0;i--){fn=Number(faults[i])||0;h+='<div class="bs'+(i+1==n?' on':'')+'" onclick="bGo(\'storey\','+(i+1)+')" title="'+esc(names[i])+(i+1==here?', where you are':'')+(fn>0?pg=='EXITS'?', no way off':', '+fn+' at fault':'')+'"><span class="bn">'+up(names[i])+'</span>'+(fn>0?'<span class="bf"><i'+(pg=='EXITS'?' style="margin-right:0"':'')+'></i>'+(pg=='EXITS'?'':fn)+'</span>':'')+(i+1==here?'<span class="bu">YOU</span>':'')+'</div>';}
+var list=$('bp_list'),ksec=$('bp_ksec'),Hs=$('bp_side').clientHeight,was=PUT.bp_list,on,warn=$('bp_warn'),won=!!(E&&pg=='EXITS'&&E.noexit),cv=$('bp_cv'),ask='Click a tile to ask '+BASK[pg];
+if(warn.style.display!=(won?'':'none'))warn.style.display=won?'':'none';
+if(cv.title!=ask)cv.title=ask;
 put('bp_list',h||'<div class="hint" style="margin:0 0 4px 0">No storey to list.</div>');
 // a short window or a tall building: the tile box shrinks, then the key gives way to the list, then the list scrolls
 $('bp_tile').style.height=(Hs<400?56:108)+'px';
-var avail=Hs-($('bp_ssec').offsetHeight-list.offsetHeight+6)-($('bp_tsec').offsetHeight+6),need=Math.max(1,names.length)*23,keyOn=avail-need>=56;
+var avail=Hs-($('bp_ssec').offsetHeight-list.offsetHeight+6)-($('bp_tsec').offsetHeight+6)-(won?warn.offsetHeight+6:0),need=Math.max(1,names.length)*23,keyOn=avail-need>=56;
 ksec.style.display=keyOn?'':'none';list.style.maxHeight=Math.max(46,keyOn?need:avail)+'px';
 if(was!==h&&list.scrollHeight>list.clientHeight){on=(names.length-n)*23;if(on<list.scrollTop||on+21>list.scrollTop+list.clientHeight)list.scrollTop=Math.max(0,on-Math.floor(list.clientHeight/2)+10);}
 put('bp_sn',names.length?n+' OF '+names.length:'');
 var cls=function(id,off){var e=$(id),w=(id=='bp_here'?'wide':'')+(off?' dimk':'');if(e.className.replace(' hit','')!=w)e.className=w;};
 cls('bp_up',!E||n>=names.length);cls('bp_down',!E||n<=1);cls('bp_here',!E||n==here);
-bDraw(d,E,G,over,sup,hs);
+bDraw(d,E,G,over,pg,hs);
 bTile();
-if(E&&keyOn)bKey(E,G,over,sup,hs,n==here);else put('bp_key','');
+if(E&&keyOn)bKey(E,G,over,pg,hs,n==here);else put('bp_key','');
 }
 function bSay(d){
 if(d.none)return String(d.none);
 if(R.page=='SUPPORT')return 'Floors by how they are held: green with a storey to spare, amber at the limit, red sagging or held by nothing. Lit tiles are within reach of the supports under this storey.';
-return 'One storey as a floor plan, north up, the storey under it drawn faint. Click a tile to ask what holds it up. PageUp and PageDown change the storey, Home is your own.';
+if(R.page=='SERVICES')return 'Cables are yellow lines and line shafts pale bars. A ring is a cable riser, a square a gear box, its arrow the storey it joins. Red joins nothing.';
+if(R.page=='WATER')return 'Floors by the water standing on them, from dry through deepening blue to full to the ceiling. Click a tile to ask how deep it stands.';
+if(R.page=='EXITS')return 'The ways off this storey in green, the rest faint: ways up and down, stairs, ladders, doors and steps onto the hill beside. Folded stairs are amber.';
+return 'One storey as a floor plan, north up, the storey under it drawn faint. Click a tile to ask what stands on it. PageUp and PageDown change the storey, Home is your own.';
 }
 
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;
@@ -3300,7 +3414,7 @@ else if(R.kind=='hull'&&SHOWN=='hull/CHART'&&k==66){used=true;var bc=hasCtl('Mak
 else if(R.kind=='airship'&&SHOWN=='airship/HELM'){var ao=asKey(k);if(ao!==null){used=true;var ai=ao?hasCtl(ao):-1;if(ai>=0&&!e.repeat){go('control',ao);for(i=0;i<4;i++)if(TEL[i]==ao)flash('ast'+i);flash('ask'+ai);}}}
 else if(R.kind=='aircraft'&&SHOWN=='aircraft/FLIGHT'){for(i=0;i<FKEYS.length;i++)if(FKEYS[i][0]==k){used=true;if(R.d&&R.d.pilot&&!e.repeat){fly(FKEYS[i][1]);flash('fk_'+FKEYS[i][1]);}break;}}
 else if(R.kind=='train'&&SHOWN=='train/TRAIN'&&(k==37||k==39)){used=true;tpage(TPG+(k==39?1:-1));}
-else if(R.kind=='building'&&(SHOWN=='building/PLAN'||SHOWN=='building/SUPPORT')){var bo=k==33||k==38?'up':k==34||k==40?'down':k==36?'here':'';if(bo){used=true;if(!e.repeat){bGo(bo);flash('bp_'+bo);}}}
+else if(R.kind=='building'&&SHOWN.indexOf('building/')==0){var bo=k==33||k==38?'up':k==34||k==40?'down':k==36?'here':'';if(bo){used=true;if(!e.repeat){bGo(bo);flash('bp_'+bo);}}}
 if(!used)return;
 if(e.preventDefault)e.preventDefault();return false;};
 window.onresize=function(){render();};

@@ -149,13 +149,40 @@ var/storey_plan_probe_checks = 0
 	qdel(hatch)
 	qdel(C)
 
+	// Services, water and exits.
+	var/obj/item/connector/riser/R0 = new(locate(13, 11, 1))
+	R0.anchored = TRUE
+	var/obj/item/connector/riser/R1 = new(locate(13, 11, 1))
+	R1.anchored = TRUE
+	R1.loft_item_put_up(1)
+	storey_plan_probe_assert(storey_of(R1) == 1 && storey_of(R0) == 0, "risers_on_two_storeys")
+	var/obj/item/connector/riser/lone = new(locate(11, 12, 1))
+	lone.anchored = TRUE
+	S = storey_plan_take(ann)
+	ground = storey_plan_probe_index(S, "Ground floor")
+	loft = storey_plan_probe_index(S, "Loft 1")
+	storey_plan_probe_assert(storey_plan_probe_row(S, ground, "v", 13, 11) == "u" && storey_plan_probe_row(S, loft, "v", 13, 11) == "d", "riser_pair_up_and_down")
+	storey_plan_probe_assert(storey_plan_probe_row(S, ground, "v", 11, 12) == "!", "lone_riser_flagged")
+	var/list/by = S["faults_by"]
+	var/list/service_faults = by["SERVICES"]
+	storey_plan_probe_assert(service_faults[ground] == 1 && service_faults[loft] == 0, "service_faults_counted")
+	storey_plan_probe_assert(storey_plan_probe_row(S, loft, "a", 12, 10) == "0" && storey_plan_probe_row(S, loft, "a", 11, 11) == " ", "dry_loft")
+	var/list/loft_entry = S["storeys"][loft]
+	storey_plan_probe_assert(!loft_entry["noexit"] && loft_entry["xbad"] == 0, "loft_has_a_way_down")
+	storey_plan_probe_assert(findtext(storey_plan_inspect(S, loft, 12 - S["ox"], S["oy"] - 10, "WATER"), "dry"), "inspect_water")
+	storey_plan_probe_assert(findtext(storey_plan_inspect(S, ground, 11 - S["ox"], S["oy"] - 12, "SERVICES"), "no partner"), "inspect_lone_riser")
+	storey_plan_probe_assert(findtext(storey_plan_inspect(S, loft, 12 - S["ox"], S["oy"] - 10, "EXITS"), "arrive"), "inspect_landing")
+	qdel(lone)
+	qdel(R0)
+	qdel(R1)
+
 	// The display: rows go once, then only when the plan changes.
 	var/obj/storey_plan_survey/survey = new(null, ann)
 	var/datum/vehicle_mfd/V = new
 	V.viewer = ann
 	V.source = survey
 	V.page = "PLAN"
-	storey_plan_probe_assert(survey.mfd_kind() == "building" && ("SUPPORT" in survey.mfd_pages(ann)) && !survey.mfd_pages(bob), "pages_for_the_owner_only")
+	storey_plan_probe_assert(survey.mfd_kind() == "building" && ("SUPPORT" in survey.mfd_pages(ann)) && ("EXITS" in survey.mfd_pages(ann)) && !survey.mfd_pages(bob), "pages_for_the_owner_only")
 	storey_plan_probe_assert(survey.mfd_usable(ann) && !survey.mfd_usable(bob), "usable_by_the_owner")
 	var/list/R = survey.mfd_reading("PLAN", ann, V)
 	storey_plan_probe_assert(R["storeys"] && R["storey"] == R["here"], "first_reading_has_rows")
