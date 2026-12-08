@@ -1735,13 +1735,19 @@ var/naval_runtime_error = FALSE
 	source.storey_fitting_put(1)
 	source.connections |= engine
 	engine.connections |= source
-	source.connections |= lead
-	lead.connections |= source
+	// Only a pair of cable risers joins the bilge lead to the engine's cable a storey up.
+	var/obj/item/connector/riser/deck_riser = new(pump_site)
+	deck_riser.anchored = TRUE
+	var/obj/item/connector/riser/upper_riser = new(pump_site)
+	upper_riser.loft_item_put_up(1)
+	upper_riser.anchored = TRUE
+	deck_riser.connect_cables()
+	upper_riser.connect_cables()
 	naval_check(L.deck_holds(pump_site) && storey_of(engine) == 1 && storey_of(source) == 1, "the vessel's upper deck engine is wired to the bilge lead on her own tile")
 	engine.turn_on(H)
 	L.add_water(48, L.capacity(), aft)
 	L.add_water(12, L.capacity(), mid)
-	naval_check(engine.on && (source in lead.connections) && near(L.pump_bilge(60), 40) && near(L.water_at(aft), 8) && near(L.water_at(mid), 12) && near(L.water, 20) && P.battery == 5 && lead.power_consumers[P] == P.powerneeded, "the fueled upper deck engine runs the sump and only its sealed compartment drains")
+	naval_check(engine.on && (source in lead.riser_links) && near(L.pump_bilge(60), 40) && near(L.water_at(aft), 8) && near(L.water_at(mid), 12) && near(L.water, 20) && P.battery == 5 && lead.power_consumers[P] == P.powerneeded, "the fueled upper deck engine runs the sump and only its sealed compartment drains")
 	engine.attack_hand(H)
 	naval_check(near(L.pump_bilge(3), 2) && near(P.battery, 4.95), "engine loss uses the existing sump battery")
 	P.battery = 0
@@ -1754,7 +1760,7 @@ var/naval_runtime_error = FALSE
 	var/datum/craft_body/built/B = L.craft.body
 	var/x = B.px
 	var/y = B.py
-	naval_check(B.move_to(x + 1, y, B.dir) && P.powersource == lead && P.x == pump_site.x + 1 && (source in lead.connections) && storey_of(engine) == 1, "a normal hull move carries the same pump, cables and upper deck engine")
+	naval_check(B.move_to(x + 1, y, B.dir) && P.powersource == lead && P.x == pump_site.x + 1 && (source in lead.riser_links) && storey_of(engine) == 1, "a normal hull move carries the same pump, cables and upper deck engine")
 	naval_check(B.move_to(x, y, B.dir) && P.loc == pump_site && P.draw_bilge_power(L), "after moving back the original pump still draws from the original engine")
 	lead.cut_link(P)
 	H.forceMove(aft)
