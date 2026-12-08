@@ -409,6 +409,13 @@ var/global/list/vehicle_offset_riders = list()
 	var/obj/structure/vehicle/V = owner
 	if (!istype(V) || QDELETED(V))
 		return FALSE
+	// Drawn part way across the next column or row, it must not cut a corner there (craft/vehicle_free_steer.dm).
+	if (!V.steer_corner_open(src, dir))
+		return FALSE
+	// Corner sliding: a sideways crossing only grazes (craft/vehicle_free_steer.dm).
+	var/graze = V.steer_graze(dir)
+	if (!isnull(graze))
+		return graze && ..()
 	// Steering at an angle, it faces each way it crosses into (craft/vehicle_free_steer.dm).
 	var/faced = V.steer_face(dir)
 	var/refused = V.driver && V.driver.dir == dir && !V.do_vehicle_check()

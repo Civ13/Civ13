@@ -547,6 +547,58 @@ var/list/vehicle_offset_probe_receipt = list()
 	vehicle_offset_probe_assert(!steerer.steer_on(), "steer_only_for_players")
 	qdel(steerer)
 	qdel(steer_rider)
+	// Prototype corner sliding: along a wall at an angle, and easing into a gap.
+	vehicle_offset_probe_assert(vehicle_steer_slide, "corner_sliding_on_by_default")
+	var/obj/structure/vehicle/motorcycle/m125/full/slider = new(locate(14, 26, 1))
+	var/mob/living/human/vehicle_offset_probe_rider/slide_rider = new(locate(14, 26, 1))
+	vehicle_offset_probe_seat(slider, slide_rider)
+	slider.engine.on = TRUE
+	slider.engine.fueltank = slider.fueltank
+	slider.steer_any_driver = TRUE
+	// Heading 60 faces east: the wall to the north is grazed, not hit head on.
+	slider.dir = EAST
+	slider.steer_heading = 60
+	slide_rider.movement_northsouth = null
+	slide_rider.movement_eastwest = null
+	for (var/wx = 12 to 22)
+		new /obj/structure/vehicle_offset_probe_wall(locate(wx, 28, 1))
+	slider.axis.currentspeed = 1
+	slider.vehicle_m_delay = 3
+	slider.moving = TRUE
+	for (var/i = 1 to 40)
+		slider.vehicle_offset_tick()
+	vehicle_offset_probe_assert(slider.y == 27 && slider.x > 15 && slider.moving && slider.axis.currentspeed == 1, "slide_along_a_wall ([slider.x],[slider.y],[slider.step_x],[slider.step_y],[slider.moving])")
+	// On past the wall's end it carries on north-east, never drawn over the wall's last corner.
+	var/cut_corner = FALSE
+	for (var/i = 1 to 160)
+		slider.vehicle_offset_tick()
+		var/list/box = vehicle_offset_probe_px(slider)
+		if (box[2] + 31 >= 27 * 32 + 32 && box[1] <= 22 * 32 + 31 && box[1] + 31 >= 12 * 32)
+			cut_corner = TRUE
+	vehicle_offset_probe_assert(!cut_corner && slider.y >= 29 && slider.x > 22, "slide_rounds_the_wall_end_without_cutting_it ([slider.x],[slider.y],[slider.step_x],[slider.step_y],[cut_corner])")
+	qdel(slider)
+	qdel(slide_rider)
+	var/obj/structure/vehicle/motorcycle/m125/full/gapper = new(locate(30, 24, 1))
+	var/mob/living/human/vehicle_offset_probe_rider/gap_rider = new(locate(30, 24, 1))
+	vehicle_offset_probe_seat(gapper, gap_rider)
+	gapper.engine.on = TRUE
+	gapper.engine.fueltank = gapper.fueltank
+	gapper.steer_any_driver = TRUE
+	gapper.dir = NORTH
+	gapper.steer_heading = 0
+	gap_rider.movement_northsouth = null
+	gap_rider.movement_eastwest = null
+	gapper.vehicle_offset_mover().ox = 8
+	gapper.vehicle_offset_seat()
+	new /obj/structure/vehicle_offset_probe_wall(locate(31, 26, 1))
+	gapper.axis.currentspeed = 1
+	gapper.vehicle_m_delay = 3
+	gapper.moving = TRUE
+	for (var/i = 1 to 40)
+		gapper.vehicle_offset_tick()
+	vehicle_offset_probe_assert(gapper.x == 30 && gapper.y > 26 && !gapper.step_x, "slide_eases_into_a_gap ([gapper.x],[gapper.y],[gapper.step_x],[gapper.step_y])")
+	qdel(gapper)
+	qdel(gap_rider)
 
 	// A carriage with a horse in harness rolls by pixels the way it faces.
 	var/obj/structure/vehicle/carriage/coach = new(locate(33, 3, 1))
