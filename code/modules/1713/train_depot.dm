@@ -35,6 +35,12 @@
 /obj/structure/rail_depot/persistence_runtime_var(key)
 	return key == "busy" || ..(key)
 
+/obj/structure/rail_depot/proc/stopped_receivers(list/candidates)
+	. = list()
+	for (var/obj/structure/trains/T in candidates)
+		if (!QDELETED(T) && !T.train_rolling())
+			. += T
+
 /////////////////////////////////////////////////////////////////////////////
 // Coaling stage
 
@@ -85,13 +91,16 @@
 		var/obj/structure/trains/locomotive/coal/E = istype(TR, /obj/structure/trains/locomotive/coal) ? TR : TR.unit_engine()
 		if (istype(E))
 			engines |= E
-	return tenders + engines
+	return stopped_receivers(tenders + engines)
 
 // Fills what stands within reach. Returns the fuel that went out.
 /// Fills the nearby tenders and engines with fuel from the stage. Returns the amount given.
 /obj/structure/rail_depot/coal_stage/proc/fill_takers()
+	return fill_coal_receivers(takers())
+
+/obj/structure/rail_depot/coal_stage/proc/fill_coal_receivers(list/receivers)
 	. = 0
-	for (var/obj/structure/trains/taker in takers())
+	for (var/obj/structure/trains/taker in receivers)
 		if (fuel <= 0)
 			break
 		var/gave = 0
@@ -121,7 +130,8 @@
 /obj/structure/rail_depot/coal_stage/attack_hand(mob/living/user as mob)
 	if (!istype(user) || busy)
 		return
-	if (!takers().len)
+	var/list/starting_takers = takers()
+	if (!starting_takers.len)
 		to_chat(user, "No steam locomotive or tender stands within reach of \the [src].")
 		return
 	if (fuel <= 0)
@@ -133,12 +143,12 @@
 	busy = FALSE
 	if (!done)
 		return
-	var/gave = fill_takers()
+	var/gave = fill_coal_receivers(takers() & starting_takers)
 	if (gave > 0)
 		playsound(loc, 'sound/effects/shovelling.ogg', 80, TRUE)
 		user.visible_message("[user] coals up from \the [src].", "Fuel rattles down the chute. The heap is [round(100 * fuel / COAL_STAGE_MAX)]% of what it can hold.")
 	else
-		to_chat(user, "Everything here is full.")
+		to_chat(user, "No locomotive or tender that was stopped here can take the load now.")
 
 /////////////////////////////////////////////////////////////////////////////
 // Sand bin
@@ -175,13 +185,16 @@
 		var/obj/structure/trains/locomotive/E = istype(TR, /obj/structure/trains/locomotive) ? TR : TR.unit_engine()
 		if (istype(E))
 			found |= E
-	return found
+	return stopped_receivers(found)
 
 // Fills the sandboxes within reach. Returns the charges that went out.
 /// Fills the sandboxes of nearby locomotives from the bin. Returns the amount given.
 /obj/structure/rail_depot/sand_bin/proc/fill_takers()
+	return fill_sand_receivers(takers())
+
+/obj/structure/rail_depot/sand_bin/proc/fill_sand_receivers(list/receivers)
 	. = 0
-	for (var/obj/structure/trains/locomotive/E in takers())
+	for (var/obj/structure/trains/locomotive/E in receivers)
 		var/gave = min(sand, E.sand_room())
 		if (gave <= 0)
 			continue
@@ -203,7 +216,8 @@
 /obj/structure/rail_depot/sand_bin/attack_hand(mob/living/user as mob)
 	if (!istype(user) || busy)
 		return
-	if (!takers().len)
+	var/list/starting_takers = takers()
+	if (!starting_takers.len)
 		to_chat(user, "No locomotive stands within reach of \the [src].")
 		return
 	if (sand <= 0)
@@ -215,11 +229,11 @@
 	busy = FALSE
 	if (!done)
 		return
-	var/gave = fill_takers()
+	var/gave = fill_sand_receivers(takers() & starting_takers)
 	if (gave > 0)
 		to_chat(user, "You put [gave] charge\s of sand in. \The [src] holds [sand] more.")
 	else
-		to_chat(user, "Every sandbox here is full.")
+		to_chat(user, "No locomotive that was stopped here can take sand now.")
 
 #undef COAL_STAGE_MAX
 #undef COAL_STAGE_TIME
