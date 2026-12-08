@@ -216,6 +216,9 @@
 				if (do_after(user,35,src))
 					if (plough || stat == DEAD || QDELETED(O) || O.loc != user || QDELETED(NR) || NR.amount < 2)
 						return
+					if (NR.loc != user || (NR != user.l_hand && NR != user.r_hand))
+						to_chat(user, SPAN_WARNING("Keep the rope in your other hand while fitting the plough."))
+						return
 					// Set only on success, so a refused second attach keeps the fitted plough's material.
 					plough_material = istype(O, /obj/item/weapon/plough/iron) ? "iron" : "wood"
 					NR.amount -= 2
