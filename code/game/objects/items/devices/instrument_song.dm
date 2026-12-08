@@ -172,7 +172,10 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 		if (M.client && M.using_object == I)
 			held.attack_self(M)
 
-/proc/instrument_playsong(obj/I)
+/proc/instrument_playsong(obj/I, generation)
+	// A suspended player must not resume or clear a newer performance.
+	if (QDELETED(I) || I:playback_generation != generation || !I:playing)
+		return
 	var/datum/song/song = I:song
 	do
 		var/cur_oct[7]
@@ -209,6 +212,11 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 					sleep(song.tempo / text2num(notes[2]))
 				else
 					sleep(song.tempo)
+				if (QDELETED(I) || I:playback_generation != generation)
+					return
+				if (!I:playing || !instrument_ready(I, I.loc))
+					I:playing = FALSE
+					return
 		// Played through: the listeners enjoyed it (sheet_music.dm).
 		instrument_performance_heard(I)
 		if (I:repeat > 0)
@@ -309,8 +317,12 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 				song.tempo = TRUE
 
 		else if (href_list["play"])
+			if (I:playing || !song.lines.len)
+				return
+			var/generation = I:playback_generation + 1
+			I:playback_generation = generation
 			I:playing = TRUE
-			spawn() instrument_playsong(I)
+			spawn() instrument_playsong(I, generation)
 
 		else if (href_list["newline"])
 			var/newline = instrument_prompt_for_line(user, title, null)

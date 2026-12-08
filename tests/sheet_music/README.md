@@ -9,7 +9,7 @@ docs/sheet-music.md).
   branches, the performance hook, recipe, research and art. CI suite
   `sheet_music`.
 - `probe.dm`: native probe of blank paper, sheet contents, chord counting,
-  the performance threshold and the songbook:
+  the performance threshold, the songbook, and restarting playback:
 
 ```
 python3 tests/ecology_spawning/run_linux.py . tests/sheet_music/probe.dm 300
