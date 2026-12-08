@@ -3534,6 +3534,7 @@ RECIPE: /material/wood/soft/,deck ladder,/obj/structure/loft_stairs/deck_ladder,
 RECIPE: /material/wood/soft/,upper deck ladder,/obj/structure/loft_stairs/deck_ladder/upper,4,40,1,1,railings,10,0,0,8,null
 RECIPE: /material/steel/,watertight hatch,/obj/structure/loft_stairs/below_deck/hatch/watertight,6,80,1,1,railings,62,0,0,8,null
 RECIPE: /material/steel/,watertight scuttle,/obj/structure/loft_stairs/deck_ladder/watertight,6,80,1,1,railings,62,0,0,8,null
+RECIPE: /material/steel/,periscope,/obj/structure/hull_periscope,10,150,1,1,railings,62,0,0,8,null
 RECIPE: /material/steel/,upper watertight scuttle,/obj/structure/loft_stairs/deck_ladder/upper/watertight,6,80,1,1,railings,62,0,0,8,null
 RECIPE: /material/steel/,lifeboat davits,/obj/structure/lifeboat_davit,6,80,0,1,railings,105,0,0,8,null
 RECIPE: /material/iron/,barbwire,/obj/item/stack/material/barbwire,1,30,1,1,construction,120,0,0,8,null
