@@ -298,10 +298,13 @@ var/global/list/pottery_band_cache = list()
 	band_palette = new_palette
 	band_data = new_data
 	band_by = new_by
-	volume = pottery_shapes[shape]["volume"]
-	if (reagents)
-		reagents.maximum_volume = volume
 	update_icon()
+
+/obj/item/weapon/reagent_containers/food/drinks/clay/designed/on_reagent_change()
+	if (reagents)
+		// A cup from an older build can already be too full. Keep the liquid,
+		// but do not admit more until it has drained below the shape's capacity.
+		reagents.maximum_volume = max(volume, reagents.total_volume)
 
 /obj/item/weapon/reagent_containers/food/drinks/clay/designed/after_load()
 	..()
@@ -310,6 +313,8 @@ var/global/list/pottery_band_cache = list()
 /obj/item/weapon/reagent_containers/food/drinks/clay/designed/update_icon()
 	if (!pottery_shapes[shape])
 		shape = "jar"
+	volume = pottery_shapes[shape]["volume"]
+	on_reagent_change()
 	icon_state = shape
 	var/what = pottery_shapes[shape]["name"]
 	name = glaze ? "[glaze] [what]" : "clay [what]"
