@@ -217,8 +217,8 @@ var/global/list/steer_drawn_axes = null
 		for (var/obj/structure/vehicleparts/frame/F in components)
 			if (F.axis != src || !isturf(F.loc))
 				continue
-			px += F.x * VEHICLE_OFFSET_TILE + F.step_x
-			py += F.y * VEHICLE_OFFSET_TILE + F.step_y
+			px += F.x * world.icon_size + F.step_x
+			py += F.y * world.icon_size + F.step_y
 			n++
 		if (n)
 			px /= n
@@ -233,8 +233,8 @@ var/global/list/steer_drawn_axes = null
 			for (var/atom/movable/A in parts)
 				if (QDELETED(A) || !isturf(A.loc) || A.z != z)
 					continue
-				var/sx = A.x * VEHICLE_OFFSET_TILE + A.step_x - px
-				var/sy = A.y * VEHICLE_OFFSET_TILE + A.step_y - py
+				var/sx = A.x * world.icon_size + A.step_x - px
+				var/sy = A.y * world.icon_size + A.step_y - py
 				now[A] = list(round(sx * cos_t + sy * sin_t - sx, 1), round(-sx * sin_t + sy * cos_t - sy, 1))
 	var/list/was = steer_drawn || list()
 	for (var/atom/movable/A in (was | now))
