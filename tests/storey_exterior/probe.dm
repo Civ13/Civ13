@@ -119,7 +119,7 @@ var/storey_exterior_probe_checks = 0
 	storey_exterior_probe_assert(!storey_hill_peek(ann), "flat_map_no_peek")
 	map.terrain_height_file = "storey_exterior_probe"
 	var/text = "civ13-terrain-heights 2\nsize 30 30\nz 1\n"
-	for (var/y = 1 to 30)
+	for (var/y = 30 to 1 step -1)
 		var/row = ""
 		for (var/x = 1 to 30)
 			row += (x == 12 && y == 10) ? "3" : ((x == 12 && y == 11) ? "6" : "0")
