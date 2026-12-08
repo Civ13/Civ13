@@ -367,14 +367,14 @@ var/below_deck_probe_checks = 0
 	below_deck_probe_assert(istype(updeck) && updeck.storey == 1 && updeck.invisibility == storey_hide_level(1) && world.maxz == 1, "her_upper_deck_is_storey_one_with_no_level_added")
 	below_deck_probe_assert(findtext(hull_storey_roof_refusal(up1, 1), "decked over"), "one_upper_deck_a_tile")
 	below_deck_probe_assert(isnull(tile_build_refusal(locate(3, 29, 1), /obj/structure/loft_stairs/deck_ladder)), "a_deck_ladder_on_her_deck")
-	var/obj/structure/loft_stairs/deck_ladder/ladder = hull_storey_ladder_fit(locate(3, 29, 1), 1)
-	below_deck_probe_assert(istype(ladder) && ladder.top_turf() == up1, "it_faces_the_upper_deck")
+	var/obj/structure/loft_stairs/deck_ladder/deck_ladder_up = hull_storey_ladder_fit(locate(3, 29, 1), 1)
+	below_deck_probe_assert(istype(deck_ladder_up) && deck_ladder_up.top_turf() == up1, "it_faces_the_upper_deck")
 	var/mob/living/human/below_deck_probe/eve = below_deck_probe_actor(3, 29, "Eve")
-	below_deck_probe_assert(eve.loft_climb(ladder) && eve.loft_floor == updeck && eve.loc == up1, "up_the_ladder_onto_her_upper_deck")
+	below_deck_probe_assert(eve.loft_climb(deck_ladder_up) && eve.loft_floor == updeck && eve.loc == up1, "up_the_ladder_onto_her_upper_deck")
 	eve.loft_hide_from_below()
 	below_deck_probe_assert(eve.invisibility == storey_hide_level(1) && loft_reach_blocked(dee, eve), "up_there_out_of_reach_of_the_deck")
 	below_deck_probe_assert(eve.loft_step(EAST) && eve.loc == locate(4, 30, 1), "along_her_upper_deck")
-	// A second deck, built from the upper deck, with a ladder up from it.
+	// A second deck, built from the upper deck, with a deck_ladder_up up from it.
 	below_deck_probe_assert(hull_storey_roof_level(locate(4, 31, 1), eve) == 2 && isnull(hull_storey_roof_refusal(locate(4, 31, 1), 2)), "a_roof_built_from_the_upper_deck_floors_a_second_deck")
 	hull_storey_roof_build(locate(4, 31, 1), 2, /obj/roof/wood)
 	var/obj/structure/loft/upper_deck/second/topdeck = loft_at(locate(4, 31, 1), 2)
