@@ -152,6 +152,12 @@
 	var/flash_noun = "lamp"
 	var/tmp/busy = FALSE
 
+/obj/item/flash_signaller/after_load()
+	..()
+	// A saved sprite can show a flash even though the sending action is gone.
+	if (flash_state && icon_state == flash_state)
+		icon_state = initial(icon_state)
+
 /obj/item/flash_signaller/attack_self(mob/living/human/user)
 	if (!istype(user) || user.incapacitated() || busy)
 		return
@@ -231,6 +237,11 @@
 /obj/structure/semaphore_tower/New()
 	..()
 	LAZYADD(semaphore_towers, src)
+
+/obj/structure/semaphore_tower/after_load()
+	..()
+	if (icon_state == "semaphore_tower_signalling")
+		icon_state = initial(icon_state)
 
 /obj/structure/semaphore_tower/Destroy()
 	LAZYREMOVE(semaphore_towers, src)
