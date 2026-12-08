@@ -262,6 +262,9 @@ var/global/building_assume_founded = FALSE
 		return max(1, building_brace_reach(A))
 	if (building_is_window_support(A))
 		return 1
+	// A wall up on a storey holds the boards beside it, as a built wall does (storey_building.dm).
+	if (istype(A, /obj/structure/loft/wall))
+		return 1
 	return 0
 
 /// What support A stands on: list(storey, strength). Ground is storey 0 and

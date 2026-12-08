@@ -292,12 +292,38 @@ var/sub_storeys_runtime_error = FALSE
 	patch.storey_fitting_put(1)
 	L.pressure_mapped_at = -1
 	sub_storeys_check(L.pressure_room_intact(down_mid, 1) && isnull(L.pressure_room_air(down_mid, 1)), "walled in again, a room full of water is sealed but holds no air")
+	// ---- Phase 5: a lock-out trunk shut again is blown dry ----
+	var/bank_before = L.air_bank
+	L.step_storey_water(10)
+	L.top_up_air()
+	sub_storeys_check(!L.storey_water_at(down_mid, 1) && L.air_bank < bank_before && L.pressure_room_air(down_mid, 1), "her air bank blows the sealed room dry and fills it with air again ([L.air_bank] from [bank_before], [json_encode(L.storey_water)])")
 	qdel(patch)
 	L.pressure_mapped_at = -1
 	why = L.surface()
 	sub_storeys_check(isnull(why) && !L.dived, "she surfaces ([why])")
 	L.step_storey_water(30)
 	sub_storeys_check(!L.storey_water_at(mid, 1) && !L.storey_water_at(mid, 2), "on the surface the open rooms shed their water over the side ([json_encode(L.storey_water)])")
+	// ---- Phase 4: a periscope on her highest deck ----
+	var/obj/structure/hull_periscope/scope = new(mid)
+	scope.storey_fitting_put(2)
+	var/obj/structure/hull_periscope/low_scope = new(locate(4, 4, 3))
+	low_scope.storey_fitting_put(1)
+	sub_storeys_check(findtext(scope.scope_refusal(null), "surface"), "on the surface her periscope stays lowered ([scope.scope_refusal(null)])")
+	sub_storeys_check(findtext(low_scope.scope_refusal(null), "deck over it"), "a periscope with a deck over it cannot be raised")
+	why = L.dive()
+	sub_storeys_check(isnull(why) && L.dived, "she dives again ([why])")
+	var/turf/scope_at = get_turf(scope)
+	sub_storeys_check(isnull(scope.scope_refusal(null)) && scope.scope_view() == locate(scope_at.x, scope_at.y, 3) && scope.scope_view(NORTH) == locate(scope_at.x, scope_at.y + 3, 3), "dived, it looks at the surface straight above her, and trains ahead ([scope.scope_refusal(null)])")
+	var/mob/living/human/sub_storeys_probe/looker = new(scope_at)
+	sub_storeys_check(findtext(scope.scope_refusal(looker), "eyepiece"), "it is worked only from the deck it stands on")
+	looker.loft_floor = loft_at(scope_at, 2)
+	sub_storeys_check(isnull(scope.scope_refusal(looker)), "standing on her highest deck beside it, the crew can look ([scope.scope_refusal(looker)])")
+	looker.loft_floor = null
+	qdel(looker)
+	why = L.surface()
+	sub_storeys_check(isnull(why) && !L.dived, "she surfaces again ([why])")
+	qdel(scope)
+	qdel(low_scope)
 	// ---- Saving storey water ----
 	L.storey_water_from_list(list("1,0,0" = 0.5, "0,0,0" = 0.3, "1,99,99" = 0.2, "2,0,0" = 2, "x,0,0" = 1))
 	sub_storeys_check(L.storey_water && L.storey_water["1,0,0"] == 0.5 && L.storey_water["2,0,0"] == 1 && L.storey_water.len == 2, "storey water loads back for storeys above her deck only, on her own tiles ([json_encode(L.storey_water)])")

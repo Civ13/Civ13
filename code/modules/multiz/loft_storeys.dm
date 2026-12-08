@@ -82,6 +82,8 @@
 #define LOFT_REPEAT_DELAY 5
 // Over the loft and everyone on it, under a roof (10.1): what a loft wall hides from someone up there.
 #define LOFT_WALL_BLANK_LAYER 9.9
+// How far someone under the floorboards sees the room through the slats, in tiles.
+#define LOFT_CRAWL_SIGHT 1
 // Percent chance that boards stop a shot outright, and the share of its damage left after going through.
 #define LOFT_BOARDS_STOP_CHANCE 25
 #define LOFT_BOARDS_DAMAGE_SHARE 0.6
@@ -99,6 +101,8 @@
 	not_movable = TRUE
 	not_disassemblable = TRUE
 	// A wall up on the loft: nobody up there walks through it.
+	// Under the floorboards: how many tiles of the storey above show through the slats (null: no limit).
+	var/peek_sight = null
 	var/blocks = FALSE
 	// Which storey this piece makes: 1 above the room, -1 under its floor.
 	var/storey = 1
@@ -309,6 +313,8 @@ var/global/loft_wall_epoch = 0
 	var/tmp/fade_until = 0
 	// Blank override image hiding this figure from viewers who cannot see up to it.
 	var/tmp/image/sight_block = null
+	// The same for the walker, so nothing of them (not even a right-click menu entry) reaches those viewers.
+	var/tmp/image/walker_block = null
 	// Clients this figure is hidden from now.
 	var/tmp/list/hidden_from = null
 	// Whether the walker stands near enough the open edge to be seen at all.
@@ -323,6 +329,7 @@ var/global/loft_wall_epoch = 0
 	seen_look = null
 	sight_unhide_all()
 	sight_block = null
+	walker_block = null
 	LAZYREMOVE(loft_treads, src)
 	return ..()
 
@@ -434,9 +441,10 @@ var/global/loft_wall_epoch = 0
 		return
 	at_edge = loft_near_open_edge(loc)
 	// Only viewers with a client matter: walk the clients, not every atom in range.
+	// Someone further off counts too when they looked this way (camera panned towards it).
 	for (var/client/viewer in clients)
 		var/mob/living/V = viewer.mob
-		if (istype(V) && V.z == z && get_dist(V, loc) <= LOFT_SIGHT_RANGE)
+		if (istype(V) && V.z == z && (get_dist(V, loc) <= LOFT_SIGHT_RANGE || ((viewer.pixel_x || viewer.pixel_y) && loft_in_client_view(viewer, src))))
 			sight_for(V)
 	// Clients that went away or out of their own view get the figure back.
 	for (var/client/C in hidden_from)
@@ -454,9 +462,12 @@ var/global/loft_wall_epoch = 0
 	if (C in hidden_from)
 		return
 	if (!sight_block)
-		sight_block = image(null, src)
-		sight_block.override = TRUE
+		sight_block = loft_sight_blank(src)
 	C.images += sight_block
+	if (walker && !walker_block)
+		walker_block = loft_sight_blank(walker)
+	if (walker_block)
+		C.images += walker_block
 	LAZYADD(hidden_from, C)
 
 /// Shows this figure to client C again.
@@ -465,6 +476,8 @@ var/global/loft_wall_epoch = 0
 		return
 	if (sight_block)
 		C.images -= sight_block
+	if (walker_block)
+		C.images -= walker_block
 	LAZYREMOVE(hidden_from, C)
 
 /// Shows this figure to everyone it was hidden from.
@@ -472,19 +485,33 @@ var/global/loft_wall_epoch = 0
 	for (var/client/C in hidden_from)
 		if (sight_block)
 			C.images -= sight_block
+		if (walker_block)
+			C.images -= walker_block
 	hidden_from = null
+
+/// Returns an empty override image for A: draws nothing and leaves A out of clicks and the right-click menu.
+/proc/loft_sight_blank(atom/A)
+	var/image/blank = image(null, A)
+	blank.override = TRUE
+	blank.mouse_opacity = 0
+	return blank
 
 // Figures of people up on lofts, so the room's walkers can be checked as they move.
 var/global/list/loft_treads = null
 
-/// Returns TRUE if A is within the screen of client C (its own view size, widescreen included).
-/proc/loft_in_client_view(client/C, atom/A)
-	var/turf/from = get_turf(C.eye || C.mob)
-	var/turf/at = get_turf(A)
+/// Returns TRUE if A is within the screen of client C (its own view size, widescreen included, moved by any camera pan).
+/// pan_x/pan_y: the camera's pixel offset, if not C's own (a pan that is about to start).
+/proc/loft_in_client_view(client/C, atom/A, pan_x = null, pan_y = null)
+	return loft_view_covers(get_turf(C.eye || C.mob), C.view, isnull(pan_x) ? C.pixel_x : pan_x, isnull(pan_y) ? C.pixel_y : pan_y, get_turf(A))
+
+/// Returns TRUE if a screen of the given view size, centred on from and panned by pan_x/pan_y pixels, shows tile at (one tile of margin).
+/proc/loft_view_covers(turf/from, view, pan_x, pan_y, turf/at)
 	if (!from || !at || from.z != at.z)
 		return FALSE
-	var/list/size = getviewsize(C.view)
-	return abs(at.x - from.x) <= round(size[1] / 2) + 1 && abs(at.y - from.y) <= round(size[2] / 2) + 1
+	var/list/size = getviewsize(view)
+	var/centre_x = from.x + round(pan_x / world.icon_size)
+	var/centre_y = from.y + round(pan_y / world.icon_size)
+	return abs(at.x - centre_x) <= round(size[1] / 2) + 1 && abs(at.y - centre_y) <= round(size[2] / 2) + 1
 
 /// Re-checks which loft figures viewer V can see after V moved to T.
 /proc/loft_sight_moved(mob/living/V, turf/T)
@@ -598,10 +625,22 @@ var/global/list/loft_treads = null
 	return FALSE
 
 /// Returns the tiles within half_x and half_y tiles of this human that loft walls on their storey hide from them.
+/// Under the floorboards, only the room through the slats over them and beside them is in sight.
 /mob/living/human/proc/loft_walls_hidden_turfs(half_x, half_y)
 	. = list()
 	var/turf/here = get_turf(src)
 	if (!loft_floor || !here)
+		return
+	if (!isnull(loft_floor.peek_sight))
+		for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
+			if (get_dist(here, T) > loft_floor.peek_sight)
+				. += T
+		return
+	// Dug into the earth (storey_cellars.dm): only the storey's own tiles are open.
+	if (loft_floor.earth_bound)
+		for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
+			if (T != here && !loft_at(T, loft_floor.storey))
+				. += T
 		return
 	var/list/walls = null
 	// The world's loft walls, not every tile's contents in view.
@@ -630,10 +669,11 @@ var/global/list/loft_treads = null
 	var/list/hidden = null
 	var/turf/here = get_turf(src)
 	if (client && loft_floor && !QDELETED(loft_floor) && here)
-		// No walls anywhere: nothing to hide, and nothing to work out.
+		// No walls anywhere: nothing to hide, and nothing to work out (under the floorboards the slats still limit sight).
 		if (!length(loft_wall_pieces))
-			loft_wall_sight_clear()
-			return
+			if (isnull(loft_floor.peek_sight) && !loft_floor.earth_bound)
+				loft_wall_sight_clear()
+				return
 		var/list/size = getviewsize(client.view)
 		// Same place, storey, view and walls as last time: the blanks still stand.
 		var/key = "[here.x],[here.y],[here.z],[loft_floor.storey],[size[1]]x[size[2]],[loft_wall_epoch]"
@@ -757,8 +797,7 @@ var/global/list/loft_treads = null
 	for (var/atom/movable/A in seen)
 		if (loft_under_blanks[A])
 			continue
-		var/image/blank = image(null, A)
-		blank.override = TRUE
+		var/image/blank = loft_sight_blank(A)
 		loft_under_blanks[A] = blank
 		client.images += blank
 
@@ -794,6 +833,7 @@ var/global/list/loft_treads = null
 	step_slowdown = 2
 	step_volume = 15
 	shows_walkers = FALSE
+	peek_sight = LOFT_CRAWL_SIGHT
 	label_text = "Under the floorboards - take the hatch to climb out"
 	climb_text = "You squeeze down under the floorboards."
 	leave_text = "You climb out through the hatch."
@@ -856,7 +896,8 @@ var/global/list/loft_treads = null
 		return FALSE
 	if (fold)
 		for (var/mob/living/L in loc)
-			if (!L.loft_floor)
+			// Brushing the stairs' tile from the next one (pixel steps) is not standing on them.
+			if (!L.loft_floor && L.loc == loc)
 				if (user)
 					to_chat(user, SPAN_WARNING("[L == user ? "You are" : "Someone is"] on the stairs."))
 				return FALSE
@@ -1005,10 +1046,12 @@ var/global/list/loft_treads = null
 		blind = H.aim_into_floor
 	if (isliving(target))
 		aim = storey_of(target)
+	else if (blind)
+		// Aimed into the floor or ceiling: whatever the click lands on there
+		// (a laid floor, a rug, a chair) only marks the spot.
+		aim = loft_storey_beside(targloc, loft_storey, blind)
 	else if (istype(target, /obj/structure/loft) || isturf(target))
-		if (blind)
-			aim = loft_storey_beside(targloc, loft_storey, blind)
-		else if (istype(target, /obj/structure/loft))
+		if (istype(target, /obj/structure/loft))
 			var/obj/structure/loft/P = target
 			aim = P.storey
 		else if (loft_storey > 0 && !loft_at(targloc, loft_storey))
@@ -1205,6 +1248,19 @@ var/global/list/loft_treads = null
 	return M && M.loft_floor ? M.loft_floor.hide_level : LOFT_INVISIBILITY
 
 /// Returns the storey A is on: 0 the room, 1 a loft over it, -1 a crawlspace under it.
+/// Returns the storey a floor decal (blood and the like) lies on, by how hidden it is.
+/proc/decal_storey(obj/effect/decal/D)
+	return storey_from_hide_level(D.invisibility)
+
+/// Lays decal D on storey (1 a loft, -1 a crawlspace or hold, and so on): seen only from there. Called from blood_splatter (blood.dm).
+/proc/loft_decal_lay(obj/effect/decal/D, storey)
+	if (!D || !storey)
+		return
+	D.invisibility = storey_hide_level(storey)
+	if (storey > 0)
+		// On the boards, under anything left up there.
+		D.layer = LOFT_FLOOR_LAYER + 0.05
+
 /proc/storey_of(atom/A)
 	if (ismob(A))
 		var/mob/M = A
@@ -1379,7 +1435,14 @@ var/global/list/loft_treads = null
 	if (why)
 		to_chat(src, SPAN_WARNING(why))
 		return FALSE
-	var/obj/structure/loft/L = loft_walkable(S.top_turf(), src, S.storey)
+	return loft_board(loft_walkable(S.top_turf(), src, S.storey))
+
+// Onto storey floor L: up stairs (loft_climb), or straight across from a
+// hillside at its height (storey_building.dm).
+/// Puts this human up on loft floor L, gliding onto its tile. Returns TRUE.
+/mob/living/human/proc/loft_board(obj/structure/loft/L)
+	if (!L)
+		return FALSE
 	stop_pulling()
 	if (pulledby)
 		pulledby.stop_pulling()
@@ -1517,12 +1580,18 @@ var/global/list/loft_treads = null
 	var/obj/structure/loft/L = storey_fitting_edge_blocks(here, dest, loft_floor.storey) ? null : loft_walkable(dest, src, loft_floor.storey)
 	if (L)
 		loft_floor = L
-		loft_glide_to(dest, max(1, isnull(delay) ? loft_step_delay() : delay))
+		var/step_time = max(1, isnull(delay) ? loft_step_delay() : delay)
+		loft_glide_to(dest, step_time)
 		// Heard in the room below as well as up here.
 		playsound(dest, "woodfootsteps", L.step_volume, TRUE)
 		L.storey_stepped(src)
 		loft_wall_sight_update()
 		loft_under_sight_update()
+		// Onto built stairs up to the next storey, the way they climb (storey_building.dm).
+		storey_stairs_walked_onto(dest, direct, step_time)
+		return TRUE
+	// Off the storey's edge onto a hillside at its height (storey_building.dm).
+	if (storey_step_off_to_hill(here, dest, delay))
 		return TRUE
 	if (world.time >= loft_warned_at + 20)
 		loft_warned_at = world.time
@@ -1588,10 +1657,11 @@ var/global/list/loft_treads = null
 	loft_sight_moved(H, T)
 	if (H.loft_floor || H.loft_stairs_watch == T || !H.client || H.stat || H.lying || H.buckled || !isturf(OL) || OL.z != T.z)
 		return
-	var/obj/structure/loft_stairs/S = locate() in T
-	if (!S || !S.walk_on_climbs)
-		return
-	loft_climb_later(H, T, S, OL)
+	// Stairs from a storey up there (storey_building.dm) are not climbed from the room.
+	for (var/obj/structure/loft_stairs/S in T)
+		if (S.walk_on_climbs && !S.from_storey)
+			loft_climb_later(H, T, S, OL)
+			return
 
 /// Climbs H up loft stairs S once they stand on T, having come from the foot of the stairs.
 /proc/loft_climb_later(mob/living/human/H, turf/T, obj/structure/loft_stairs/S, turf/from)
@@ -1749,6 +1819,7 @@ var/global/list/loft_treads = null
 #undef LOFT_STAIRS_GLIDE
 #undef LOFT_REPEAT_DELAY
 #undef LOFT_WALL_BLANK_LAYER
+#undef LOFT_CRAWL_SIGHT
 #undef LOFT_WALL_SIGHT_REFRESH
 #undef LOFT_UNDER_SIGHT_REFRESH
 #undef LOFT_BOARDS_STOP_CHANCE

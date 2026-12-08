@@ -72,6 +72,10 @@ var/global/list/hull_gangways_out = list()
 		planks -= P
 	hull_take_in_gangplank(G)
 
+// A real floor can support the end of a gangplank over water or open air.
+/proc/hull_gangplank_has_landing(turf/T, aloft)
+	return T && !T.density && (hull_floor_in(T) || (!istype(T, /turf/floor/beach/water) && !(aloft && building_open_turf(T))))
+
 // Where the plank from gangway G would run: list of water (or, a level up,
 // open air) turfs to lay it over, or a refusal text.
 /// Plans a gangplank run out from gunwale G. Returns a list of turfs, or a refusal text.
@@ -90,7 +94,7 @@ var/global/list/hull_gangways_out = list()
 				return "\The [O] is in the way of the gangplank."
 		// From a gangway on her upper deck the plank runs over open air to
 		// a quay or pier built up a level, so she can be boarded from above.
-		if (hull_floor_in(T) || (!istype(T, /turf/floor/beach/water) && !(aloft && building_open_turf(T))))
+		if (hull_gangplank_has_landing(T, aloft))
 			if (!over.len)
 				return "She lies right alongside here: step across."
 			return over
@@ -127,9 +131,8 @@ var/global/list/hull_gangways_out = list()
 		log_game("[key_name(H)] ran out the gangplank of [G] at [G.x],[G.y],[G.z].")
 	return null
 
-// Takes in the gangplank of gangway G.
-/// Takes in the gangplank of gunwale G, removing its planks. Returns TRUE when something was taken in.
-/proc/hull_take_in_gangplank(obj/structure/railing/built/gunwale/G)
+// Remove the boards without reentering the global hold check.
+/proc/hull_remove_gangplank_boards(obj/structure/railing/built/gunwale/G)
 	var/list/planks = hull_gangway_planks(G)
 	hull_gangways_out -= G
 	if (!planks || !planks.len)
@@ -139,6 +142,13 @@ var/global/list/hull_gangways_out = list()
 	for (var/obj/covers/repairedfloor/rope/boarding/gangplank/P in old)
 		P.from = null
 		qdel(P)
+	return TRUE
+
+// Takes in the gangplank of gangway G.
+/// Takes in the gangplank of gunwale G, removing its planks. Returns TRUE when something was taken in.
+/proc/hull_take_in_gangplank(obj/structure/railing/built/gunwale/G)
+	if (!hull_remove_gangplank_boards(G))
+		return FALSE
 	var/datum/craft/C = craft_holding(get_turf(G))
 	if (C && C.body && !C.grapple && !C.gangplank_refusal())
 		C.body.hold(0)
@@ -147,18 +157,35 @@ var/global/list/hull_gangways_out = list()
 // Why she will not answer a sailing order while a gangplank is out, or null.
 /// Returns a refusal text when a gangplank is out and the craft may not move, otherwise null.
 /datum/craft/proc/gangplank_refusal()
-	for (var/obj/structure/railing/built/gunwale/G in hull_gangways_out)
+	if (!hull_gangways_out.len)
+		return null
+	var/list/holding_gangways = list()
+	var/list/retracted_crafts = list()
+	// Finish cleanup before refusing movement, even if a valid gangway was deployed first.
+	for (var/obj/structure/railing/built/gunwale/G in hull_gangways_out.Copy())
 		if (QDELETED(G))
 			hull_gangways_out -= G
 			continue
+		var/turf/gate_turf = get_turf(G)
 		var/list/planks = hull_gangway_planks(G)
 		var/obj/covers/first = planks && planks.len ? planks[1] : null
-		if (!first || get_dist(G, first) != 1 || G.z != first.z)
-			// She moved anyway (a crossing, a shove): the plank fell in.
-			hull_take_in_gangplank(G)
+		var/aligned = !QDELETED(first) && first.loc == get_step(gate_turf, G.dir)
+		var/obj/covers/last = aligned ? planks[planks.len] : null
+		var/turf/landing = !QDELETED(last) ? get_step(get_turf(last), G.dir) : null
+		var/datum/craft/C = craft_holding(gate_turf)
+		if (!aligned || !hull_gangplank_has_landing(landing, building_open_turf(gate_turf)))
+			if (hull_remove_gangplank_boards(G) && C)
+				retracted_crafts |= C
 			continue
-		if (craft_holding(get_turf(G)) == src)
-			return "Her gangplank is out at \the [G]. Take it in first."
+		if (C && !holding_gangways[C])
+			holding_gangways[C] = G
+	// Release only ships whose last gangway was cleared. No recursive global scan.
+	for (var/datum/craft/C in retracted_crafts)
+		if (C.body && !C.grapple && !holding_gangways[C])
+			C.body.hold(0)
+	var/obj/structure/railing/built/gunwale/G = holding_gangways[src]
+	if (G)
+		return "Her gangplank is out at \the [G]. Take it in first."
 	return null
 
 // ---- At the gangway ----

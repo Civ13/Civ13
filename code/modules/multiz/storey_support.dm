@@ -248,45 +248,5 @@ var/global/list/storey_sagging_pieces = null
 	// What stood on this floor, a storey up, may have rested on it.
 	storey_recheck_around(T, 3, my_storey)
 
-//////// Building a loft in a house ////////
-
-/// Returns why a loft floor or loft stairs cannot be built on T, or null (tile_build_refusal). Someone up on a storey is refused these already (storey_build_refusal).
-/proc/storey_land_build_refusal(turf/T, new_type)
-	if (!T || !(ispath(new_type, /obj/structure/loft/built) || ispath(new_type, /obj/structure/loft_stairs/built)))
-		return null
-	if (below_deck_hull_at(T))
-		return "On a ship, lay below-deck planking or build a roof over her deck for an upper deck."
-	if (T.density)
-		return "There is a wall in the way."
-	if (ispath(new_type, /obj/structure/loft_stairs/built))
-		if (locate(/obj/structure/loft_stairs) in T)
-			return "Something already climbs from here."
-		if (loft_at(T, 1))
-			return "There is no headroom for stairs under the loft. Build them beside it, climbing toward it."
-		return null
-	if (!(locate(/obj/roof) in T))
-		return "A loft goes under a roof: roof this tile first."
-	if (loft_at(T, 1))
-		return "There is already a loft floor over this tile."
-	if (locate(/obj/structure/loft_stairs) in T)
-		return "Lay the boards where the stairs lead, not over them."
-	var/next_to = FALSE
-	for (var/d in cardinal)
-		var/turf/N = get_step(T, d)
-		if (!N)
-			continue
-		if (loft_at(N, 1))
-			next_to = TRUE
-			break
-		for (var/obj/structure/loft_stairs/S in N)
-			if (S.storey == 1 && S.from_storey == 0 && S.top_turf() == T)
-				next_to = TRUE
-				break
-		if (next_to)
-			break
-	if (!next_to)
-		return "Lay loft boards where stairs lead up, or beside boards already laid."
-	return storey_support_error(T, 1)
-
 #undef STOREY_HILLSIDE_SLACK
 #undef STOREY_SAG_TIME
