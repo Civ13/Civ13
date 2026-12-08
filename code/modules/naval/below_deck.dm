@@ -329,12 +329,13 @@
 /obj/structure/loft_stairs/below_deck/hatch/top_turf()
 	return get_turf(src)
 
-/// Returns the below-deck planking (or hold floor) on T on storey (the space right under her deck by default; null: any storey below her deck), or null.
+// (A null argument takes the default in DM, so "any" asks for any storey.)
+/// Returns the below-deck planking (or hold floor) on T on storey (the space right under her deck by default; "any": any storey below her deck), or null.
 /proc/below_deck_at(turf/T, storey = -1)
 	if (!T)
 		return null
 	for (var/obj/structure/loft/below_deck/F in T)
-		if (!QDELETED(F) && (isnull(storey) || F.storey == storey))
+		if (!QDELETED(F) && (storey == "any" || F.storey == storey))
 			return F
 	return null
 
@@ -465,7 +466,7 @@
 
 /// Returns TRUE when T is part of the space below deck: planking or a companionway.
 /proc/below_deck_open_to(turf/T)
-	return !!(below_deck_at(T, null) || below_deck_companionway_at(T))
+	return !!(below_deck_at(T, "any") || below_deck_companionway_at(T))
 
 // The tiles within rx, ry of here that are not part of the space below, as
 // "dx,dy" = list(dx, dy) offsets from here.
@@ -543,7 +544,7 @@
 /// Drives H up out of a flooded storey below her deck by the nearest companionway or hatch.
 /proc/below_deck_flood_drive_up(mob/living/human/H)
 	var/obj/structure/loft/below_deck/L = H.loft_floor
-	var/obj/structure/loft_stairs/below_deck/S = below_deck_nearest_companionway(get_turf(H), null, L.storey)
+	var/obj/structure/loft_stairs/below_deck/S = below_deck_nearest_companionway(get_turf(H), L.storey + 1, L.storey)
 	if (S && S.from_storey && H.loft_descend(S))
 		H.adjustOxyLoss(5)
 		H.visible_message(SPAN_WARNING("[H] scrambles up out of the water below, soaked."), SPAN_DANGER("The water fills this space! You struggle up the ladder, coughing up seawater."))
@@ -552,12 +553,12 @@
 	H.adjustOxyLoss(10)
 	H.visible_message(SPAN_WARNING("[H] scrambles up from below deck, coughing up seawater."), SPAN_DANGER("The sea fills the space below deck! You struggle up onto the deck, half drowned."))
 
-/// Returns the companionway nearest T within sight that starts on storey from (her deck by default; null: any) and leads down to storey to (null: any), or null.
+/// Returns the companionway nearest T within sight that starts on storey from (her deck by default) and leads down to storey to_storey (null: any), or null.
 /proc/below_deck_nearest_companionway(turf/T, from = 0, to_storey = null)
 	var/best = null
 	var/best_dist = INFINITY
 	for (var/obj/structure/loft_stairs/below_deck/S in range(BELOW_DECK_SIGHT, T))
-		if ((!isnull(from) && S.from_storey != from) || (!isnull(to_storey) && S.storey != to_storey))
+		if (S.from_storey != from || (!isnull(to_storey) && S.storey != to_storey))
 			continue
 		var/d = get_dist(S, T)
 		if (d < best_dist)
