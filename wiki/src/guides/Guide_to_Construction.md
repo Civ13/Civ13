@@ -1069,6 +1069,17 @@ A concrete tower goes up to six storeys the same way: lay a concrete or stone fl
 
 <img src="../images/hud_up_down.png" alt="The up and down buttons, lit and greyed out">
 
+#### Lofts
+
+A loft is a raised floor inside a roofed room, such as a sleeping loft, a gallery or a storage platform. It needs no upper level: you build it under the roof you already have.
+
+- **Loft stairs** (4 wood, Primitive Construction): build them inside the room facing the way they should climb. Leave the tile they climb toward free, and don't put them under a loft floor, since there is no headroom there.
+- **Loft floor** (2 wood, Primitive Construction): stand on the tile the stairs lead to and build it over your head. Lay more boards one tile at a time, each beside boards already laid. Every loft tile needs a roof over it.
+- **Holding it up:** loft boards follow the same rules as a roof. A wall, roof support or pillar on the floor below must be close enough to hold them: a wall holds the boards next to it, a stone pillar two tiles out and a wooden roof support three. The supports also count toward the storey limit, with wood carrying two storeys and stone or clay four. A pillar built up on the loft holds what is above it, but only as strongly as the supports under the loft.
+- **Built into a hill:** where the ground just outside a loft tile rises as high as the loft, the hillside holds that tile up like a foundation.
+- **Getting up and down:** walk onto the stairs the way they climb to go up, and walk back over them from the top to come down. People in the room below see a faint figure of anyone up there and hear their steps, but nobody under the loft can see onto it.
+- **When a support goes:** losing a wall, pillar or support makes the loft boards check their support again. Boards whose support wore out sag first and give you about a minute to put a new support under them or get off. Boards whose support was knocked down creak, then give way a few seconds later. Anyone on the boards falls to the room below, anyone under them is hit, and a plank is left to salvage. Whatever was built on those boards comes down with them.
+
 #### Balconies and railings
 
 A balcony is an upper floor that reaches out past its walls: put a [corbel](#pillars-buttresses-and-corbels) under the wall's edge and the wall holds a floor one tile further out. Walking off its edge is a hard fall, so put a railing along it.
