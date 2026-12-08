@@ -21,7 +21,7 @@
 // when it has none: its reading as a table of names and values, lists
 // flattened, so a vehicle's new page shows before it gets art. Renderers are
 // kept by the vehicle's kind and the page (PAGES in the script: 'train/DRIVE',
-// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
+// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
 // of vehicle may each have a page of the same name. A page's keys and orders
 // work only under its own kind.
 //
@@ -219,6 +219,23 @@
 //   one body, moved into the page that shows. The red dot of a storey in the
 //   list counts the faults of the page shown (R.d.faults_by, else R.d.faults),
 //   and a tile clicked asks the server what that page says of it.
+//
+// The room the character stands in (kind "room", code/modules/mfd/context_room.dm;
+// only on the context display, indoors):
+//
+// - ROOM: the room as Look Around reads it. On the left its name large
+//   (UNNAMED ROOM and a word on Describe This Room when nobody described
+//   it), the storey and the tiles it covers, the description (it scrolls
+//   when it is long), an amber note when renovation left it more than one
+//   description, a key for each detail, and the keys LOOK AROUND (L) and
+//   BUILDING PLAN (B, dim when there is no plan to show). On the right the
+//   ways out, each a key that walks there, with an arrow and the word for
+//   where it lies and how far; and the fixtures, nearest first, a row a
+//   name with its count, where it stands and how far, and WALK and LOOK.
+//   Orders: exit (its key), walk and look (the fixture's id), detail (its
+//   name), around, plan. Every name and text here is a player's: it is
+//   escaped, and a row's order is found by the row's number in the reading.
+//   The panels are rewritten only when what they show changes.
 //
 // One block of data where the server puts the first reading: REF, this
 // display's ref for the links, and FIRST (mfd.dm reading()). The server calls
@@ -735,6 +752,49 @@ button.dis u,button.dis:hover u{color:#35626c}
 #bp_ksec{overflow:hidden}
 .bl{display:flex;align-items:center;height:17px;white-space:nowrap;font-size:10px;letter-spacing:1px;color:#4f8f9a;overflow:hidden}
 .bl canvas{flex:0 0 16px;width:16px;height:16px;margin-right:7px}
+#rm_left{flex:0 0 348px;width:348px}
+#rm_right{flex:1 1 0;min-width:0;margin-left:8px}
+#rm_in{display:flex;flex-direction:column;padding:8px 8px 7px 8px}
+#rm_name{flex:0 0 auto;font-size:22px;line-height:26px;max-height:52px;overflow:hidden;color:#e6fdff;letter-spacing:1px;word-wrap:break-word}
+#rm_name.un{color:#4f8f9a;letter-spacing:3px}
+#rm_name.lg{font-size:17px;line-height:22px;max-height:44px}
+#rm_keys{margin-right:0}
+#rm_keys button.last{margin-right:0}
+#rm_meta{flex:0 0 auto;margin:7px 0 9px 0;padding-bottom:7px;border-bottom:1px solid #0e2a33;white-space:nowrap;overflow:hidden;color:#e6fdff;letter-spacing:1px}
+#rm_meta .k{margin-right:6px}
+#rm_meta span.s{margin-right:18px}
+#rm_text{flex:1 1 0;min-height:0}
+#rm_text div{font-size:13px;line-height:18px;color:#c9f3f7;border-left:2px solid #2a7f8f;padding:0 6px 0 9px;word-wrap:break-word}
+#rm_text.un div{color:#4f8f9a;border-left-color:#1c4a55;font-size:12px;line-height:17px}
+#rm_text b{font-weight:normal;color:#ffc869}
+#rm_more{flex:0 0 auto;margin-top:7px;padding:4px 6px 4px 7px;border-left:3px solid #ffb53d;background:#1c1508;color:#ffc869;font-size:10px;line-height:13px;letter-spacing:1px}
+#rm_det{max-height:84px;padding:5px 2px 1px 6px}
+.rk{height:22px;font-size:11px;letter-spacing:1px}
+#rm_det .rk{max-width:100%;text-overflow:ellipsis}
+#rm_keys button small{color:#4f8f9a;font-size:10px;margin-right:8px}
+#rm_keys button:hover small,#rm_keys button:active small,#rm_keys button.hit small{color:inherit}
+#rm_keys button.dis small{color:#35626c}
+#rm_exits{max-height:115px;padding:3px 2px 1px 6px}
+#rm_fix{padding:1px 2px 0 6px}
+.rx,.rf{display:flex;align-items:center;height:24px;box-sizing:border-box;white-space:nowrap}
+.rx{padding:0 6px 0 7px;margin-bottom:2px;border:1px solid #0e2a33;border-left:3px solid #2a7f8f;cursor:pointer}
+.rx:hover{border-color:#9fe8f0;color:#e6fdff}
+.rx:active{background:#0d2630}
+.rf{padding:0 0 0 2px;border-bottom:1px solid #0e2a33}
+.rn{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#e6fdff;padding-right:8px}
+.rc{flex:0 0 34px;width:34px;color:#ffc869;font-size:11px}
+.ra{flex:0 0 14px;width:14px;height:14px;position:relative;margin-right:6px;font-size:0}
+.ra:before{content:'';position:absolute;left:6px;top:4px;width:2px;height:9px;background:#9fe8f0}
+.ra:after{content:'';position:absolute;left:3px;top:1px;border:4px solid transparent;border-top-width:0;border-bottom:5px solid #9fe8f0}
+.ra.at:before{left:4px;top:4px;width:6px;height:6px;border-radius:3px;background:#ffb53d}
+.ra.at:after{display:none}
+.rdw{flex:0 0 74px;width:74px;font-size:10px;letter-spacing:1px}
+.rdd{flex:0 0 58px;width:58px;text-align:right;font-size:10px;letter-spacing:1px;color:#4f8f9a}
+.rx .rgo{flex:0 0 auto;margin-left:12px;font-size:10px;letter-spacing:1px;color:#4f8f9a}
+.rx:hover .rgo{color:inherit}
+.rf .rk{flex:0 0 50px;width:50px;margin:0 0 0 4px;padding-left:0;padding-right:0;text-align:center}
+.rf .rk.first{margin-left:10px}
+.rnone{color:#4f8f9a;padding:6px 2px 7px 2px}
 @supports (text-box-trim:trim-both) and (height:1cap){
 #top span,#brand,.sec h2,.sk,.lamp,.nt,.big,.w,.tag,.tc,.tier,button,.cs>span{text-box-trim:trim-both;text-box-edge:cap alphabetic;line-height:normal;height:auto}
 #top{align-items:center}
@@ -748,6 +808,7 @@ button.dis u,button.dis:hover u{color:#35626c}
 .tag{padding-top:calc((14px - 1cap)/2);padding-bottom:calc((14px - 1cap)/2)}
 .tier{padding-top:calc((24px - 1cap)/2);padding-bottom:calc((24px - 1cap)/2)}
 button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:calc((28px - 1cap)/2)}
+.rk{padding-top:calc((20px - 1cap)/2);padding-bottom:calc((20px - 1cap)/2)}
 .c2>span{text-box-trim:none;padding-top:0;padding-bottom:0}
 .c2 .cl,.c2 .ct{height:16px;line-height:16px}
 .c2 .ch{height:14px;line-height:14px}
@@ -1029,6 +1090,16 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='pg' id='p_building_WATER'></div>
 <div class='pg' id='p_building_EXITS'></div>
 <div class='pg' id='p_building_SHEET'></div>
+<div class='pg' id='p_room_ROOM'><div style='display:flex;height:100%'>
+<div class='col' id='rm_left'>
+<div class='sec secf' style='margin-bottom:6px'><h2>THIS ROOM <span id='rm_hn'></span></h2><div class='in' id='rm_in'><div id='rm_name'></div><div id='rm_meta'></div><div class='scr' id='rm_text'></div><div id='rm_more' style='display:none'></div></div></div>
+<div class='sec' id='rm_dsec'><h2>DETAILS <span id='rm_dn'></span></h2><div class='scr' id='rm_det'></div></div>
+<div class='pkeys' id='rm_keys'><button id='rm_around' onclick="rmKey('around')" title='Open Look Around for this room: L'><small>L</small>LOOK AROUND</button><button class='last' id='rm_plan' onclick="rmKey('plan')" title='Open the building plan: B'><small>B</small>BUILDING PLAN</button></div>
+</div>
+<div class='col' id='rm_right'>
+<div class='sec'><h2>WAYS OUT <span id='rm_xn'></span></h2><div class='scr' id='rm_exits'></div></div>
+<div class='sec secf'><h2>FIXTURES <span id='rm_fn'></span></h2><div class='in scr' id='rm_fix'></div></div>
+</div></div></div>
 <div class='pg' id='p_GEN'><div id='gen'></div></div>
 <div class='pg' id='p_NONE'><div id='none'>NO PAGE TO SHOW</div></div>
 </div><div id='status'></div></div>
@@ -1090,6 +1161,7 @@ else if(key=='airship/GAS')t='Her gas cells from above, the bow up, each where i
 else if(key=='hull/DIVE')t='She dives with her tanks trimming every tile of her hull, sealed, patched and pumped dry. Blowing her tanks to surface takes a breath of air for every tile of hull.';
 else if(key=='submersible/DIVE')t='The rose is the last sonar ping, north up: each beam runs out to the rock it met, or to the rim over open water. A hull under half its strength is rated a zone shallower.';
 else if(R.kind=='building'&&key.indexOf('building/')==0)t=bSay(d);
+else if(key=='room/ROOM')t=roomSay(d);
 else if(R.kind=='personal'&&typeof own(PSTAT,String(R.page))=='function')t=PSTAT[R.page](d);
 e.innerHTML=esc(t);
 }
@@ -2957,7 +3029,7 @@ $('vc_fuel').innerHTML=h;
 vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room};
 
 // ---- a character's own pages (personal_mfd.dm): HEALTH, NEEDS, GEAR, CONDITIONS
 // A panel is rewritten only when what it shows changes: the readings come
@@ -3465,6 +3537,35 @@ if(R.page=='EXITS')return 'The ways off this storey in green, the rest faint: wa
 return 'One storey as a floor plan, north up, the storey under it drawn faint. Click a tile to ask what stands on it. PageUp and PageDown change the storey, Home is your own.';
 }
 
+// ---- the room the character stands in (context_room.dm): ROOM, on the context display
+// Names, descriptions, details, exits and fixtures are players' words: always through esc(), never into a script.
+var RDIR={north:0,northeast:45,east:90,southeast:135,south:180,southwest:225,west:270,northwest:315};
+function rmDir(w){var t=String(w||'');if(t=='here')return '<i class="ra at"></i><span class="rdw amb">HERE</span>';var a=own(RDIR,t);return (a===undefined?'<i class="ra" style="visibility:hidden"></i>':'<i class="ra" style="-ms-transform:rotate('+a+'deg);transform:rotate('+a+'deg)"></i>')+'<span class="rdw">'+up(t)+'</span>';}
+function rmDist(n,w){n=Math.round(Number(n)||0);return String(w)=='here'||n<=0?'':n+(n==1?' TILE':' TILES');}
+// a row's order carries the row's own key, looked up in the reading the row was drawn from
+function rmGo(o,i){var d=R.d||{},l=o=='exit'?d.exits:o=='detail'?d.details:d.fixtures,x=l?l[i]:null;if(x===undefined||x===null)return;go(o,o=='exit'?x.key:o=='detail'?x:x.id);}
+function rmKey(o){go(o);flash('rm_'+o);}
+function room(d){
+var ex=d.exits||[],fx=d.fixtures||[],dt=d.details||[],i,h='',X,in_room=!!(d.size||ex.length||fx.length),named=!!(d.name&&String(d.name).length),txt=String(d.text||''),more=Math.round(Number(d.more)||0),w;
+put('rm_hn',!in_room?'':d.described?'DESCRIBED':'NOT DESCRIBED');
+$('rm_name').className=!named?'un':String(d.name).length>22?'lg':'';put('rm_name',named?esc(d.name):!in_room?'NO ROOM HERE':'UNNAMED ROOM');
+put('rm_meta',in_room?'<span class="s"><span class="k">STOREY</span>'+up(d.storey_word||'')+'</span><span class="s"><span class="k">SIZE</span>'+Math.round(Number(d.size)||0)+(d.size==1?' TILE':' TILES')+'</span>':'<span class="dim">Stand in a closed room to read it.</span>');
+$('rm_text').className='scr'+(txt?'':' un');
+put('rm_text',!txt&&!in_room?'':'<div>'+(txt?esc(txt):d.described?'Nobody has written what this room looks like. <b>Describe This Room</b> (IC tab) can add it.':'Nobody has described this room. <b>Describe This Room</b> (IC tab) gives it a name, a sentence or two of description and details a visitor can look at.')+'</div>');
+$('rm_more').style.display=more>0?'block':'none';put('rm_more','+'+more+' MORE DESCRIPTION'+(more==1?'':'S')+' - KEEP ONE IN DESCRIBE THIS ROOM');
+for(i=0;i<dt.length;i++)h+='<button class="rk" onclick="rmGo(\'detail\','+i+')" title=\'Look at this detail: '+esc(dt[i])+'\'>'+esc(dt[i])+'</button>';
+put('rm_dn',dt.length?String(dt.length):'');put('rm_det',h||'<div class="rnone" style="padding-top:2px">'+(d.described?'No details to look at.':'None: details come with a description.')+'</div>');
+h='';for(i=0;i<ex.length;i++){X=ex[i]||{};w=rmDist(X.dist,X.dir);h+='<div class="rx" onclick="rmGo(\'exit\','+i+')" title=\'Walk to this way out: '+esc(X.name)+'\'>'+rmDir(X.dir)+'<span class="rn">'+esc(X.name)+'</span><span class="rdd">'+w+'</span><span class="rgo">WALK &gt;</span></div>';}
+put('rm_xn',ex.length?String(ex.length):'');put('rm_exits',h||'<div class="rnone">'+(in_room?'No way out of this room was found.':'-')+'</div>');
+h='';for(i=0;i<fx.length;i++){X=fx[i]||{};w=rmDist(X.dist,X.dir);h+='<div class="rf"><span class="rn" title=\''+esc(X.name)+'\'>'+esc(X.name)+'</span><span class="rc">'+(Number(X.count)>1?'x'+Math.round(Number(X.count)):'')+'</span>'+rmDir(X.dir)+'<span class="rdd">'+w+'</span><button class="rk first" onclick="rmGo(\'walk\','+i+')" title="Walk to it">WALK</button><button class="rk" onclick="rmGo(\'look\','+i+')" title="Look at it, as examining it does">LOOK</button></div>';}
+put('rm_fn',fx.length?(fx.length>=20?'NEAREST ':'')+fx.length:'');put('rm_fix',h||'<div class="rnone">'+(in_room?'Nothing stands in this room.':'-')+'</div>');
+$('rm_plan').className=d.plan?'last':'last dis';$('rm_plan').title=d.plan?'Open the building plan: B':'No building plan to show from here';
+}
+function roomSay(d){
+if(!d.size&&!(d.exits||[]).length)return 'You are not standing in a closed room.';
+return (d.described?'The room you stand in, as Look Around reads it.':'Nobody has described this room: Describe This Room (IC tab) names it.')+' A way out walks you to it; WALK goes to a fixture and LOOK examines it; a detail key reads it. L opens Look Around, B the building plan.';
+}
+
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;
 if(e.ctrlKey||e.altKey||e.metaKey)return;
 var k=e.keyCode,ps=R.pages||[],i,n=k>=49&&k<=57?k-48:k>=97&&k<=105?k-96:0,used=false;
@@ -3478,6 +3579,7 @@ else if(R.kind=='airship'&&SHOWN=='airship/HELM'){var ao=asKey(k);if(ao!==null){
 else if(R.kind=='aircraft'&&SHOWN=='aircraft/FLIGHT'){for(i=0;i<FKEYS.length;i++)if(FKEYS[i][0]==k){used=true;if(R.d&&R.d.pilot&&!e.repeat){fly(FKEYS[i][1]);flash('fk_'+FKEYS[i][1]);}break;}}
 else if(R.kind=='train'&&SHOWN=='train/TRAIN'&&(k==37||k==39)){used=true;tpage(TPG+(k==39?1:-1));}
 else if(R.kind=='building'&&SHOWN.indexOf('building/')==0){var bo=k==33||k==38?'up':k==34||k==40?'down':k==36?'here':k==84?'trace':k==68?'designer':'';if(bo){used=true;if(!e.repeat){bGo(bo);flash('bp_'+bo);}}}
+else if(R.kind=='room'&&SHOWN=='room/ROOM'&&(k==76||k==66)){used=true;if(!e.repeat)rmKey(k==76?'around':'plan');}
 if(!used)return;
 if(e.preventDefault)e.preventDefault();return false;};
 window.onresize=function(){render();};

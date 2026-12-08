@@ -226,7 +226,8 @@ source's own pages:
    tank (`tank_crew_station()`), the pilot's seat or a seat aboard an aircraft,
    a train cab (`train_cab_engine()`), a tiller, helm or diving station the
    character worked and still stands at, or aboard a train;
-3. otherwise the character's own status pages.
+3. indoors, the ROOM page (`context_room.dm`);
+4. otherwise the character's own status pages.
 
 Tillers, helms and diving stations answer `mfd_usable()` to anyone within a
 tile, so walking past one must not take the display: their `attack_hand`
@@ -241,6 +242,20 @@ vehicle never reaches the next; the frame then checks the source's
 `pinned`, `where`), and the window draws the strip as CONTEXT and two keys,
 STATUS (backquote; shows and pins the character's own pages) and PIN (P; holds
 the shown source while it lasts). `other` is refused.
+
+ROOM (kind `room`, `code/modules/mfd/context_room.dm`): the room the
+character stands in, as Look Around reads it (`room_description_tiles()`,
+`room_description_all()`, `room_description_exits()`, on any storey): its name,
+description, details, ways out under the builder's names, and its fixtures
+(structures and machines standing in the room, not its walls, doors, windows,
+storey boards or anything hidden), one row a name, nearest first, at most 20.
+The source is one `/obj/context_room_survey` per context display, kept out of
+the world; it reads the room again only when the character leaves its tiles,
+changes storey or 5 seconds pass. Orders: `exit` (walk to a way out with
+`room_description_walk_exit()`), `walk` and `look` (a fixture of this room:
+click-to-move and examine), `detail`, `around` (Look Around) and `plan`
+(Building Plan). Checks: `room_fixture_context_room()` in
+`tests/room_descriptions/probe.dm`.
 
 ## Tests
 

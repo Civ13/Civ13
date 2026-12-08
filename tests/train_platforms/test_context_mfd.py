@@ -7,6 +7,8 @@ ROOT = Path(__file__).resolve().parents[2]
 CONTEXT = (ROOT / 'code/modules/mfd/context_mfd.dm').read_text(encoding='utf-8')
 PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
 CAB_HUD = (ROOT / 'tests/train_platforms/cab_hud.dm').read_text(encoding='utf-8')
+ROOM = (ROOT / 'code/modules/mfd/context_room.dm').read_text(encoding='utf-8')
+ROOM_PROBE = (ROOT / 'tests/room_descriptions/probe.dm').read_text(encoding='utf-8')
 
 
 def body(text, head):
@@ -71,6 +73,34 @@ class ContextMfdSources(unittest.TestCase):
     def test_native_checks_registered(self):
         for label in ('cab_takes_the_display', 'old_token_dropped', 'pin_lasts_while_usable', 'worked_station_only_while_there'):
             self.assertIn('"context_mfd/%s"' % label, CAB_HUD)
+
+    def test_room_page_compiled_and_drawn(self):
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        self.assertIn('#include "code\\modules\\mfd\\context_room.dm"', dme)
+        self.assertIn("'room/ROOM'", PAGE)
+
+    def test_room_comes_after_vehicles_and_before_status(self):
+        pick = body(CONTEXT, '/datum/vehicle_mfd/context/proc/pick_source(')
+        self.assertLess(pick.index('mfd_context_source(viewer)'), pick.index('room.mfd_usable(viewer)'))
+
+    def test_room_orders_stay_in_the_room(self):
+        fixture = body(ROOM, '/obj/context_room_survey/proc/fixture(')
+        self.assertIn('tile_set[get_turf(O)]', fixture)
+        order = body(ROOM, '/obj/context_room_survey/mfd_order(')
+        for name in ('exit', 'walk', 'look', 'detail', 'around', 'plan'):
+            self.assertIn('if ("%s")' % name, order)
+        self.assertIn('room_description_walk_exit(owner, value)', order)
+        self.assertIn('owner.examinate(O)', order)
+
+    def test_room_reads_only_what_a_visitor_sees(self):
+        self.assertIn('room_description_can_look(owner)', body(ROOM, '/obj/context_room_survey/proc/room('))
+        fixture = body(ROOM, '/proc/context_room_fixture(')
+        self.assertIn('O.invisibility', fixture)
+        self.assertIn('room_storey_holds(O, s)', fixture)
+
+    def test_room_native_checks(self):
+        self.assertIn('room_fixture_context_room(owner)', ROOM_PROBE)
+        self.assertIn('the context display shows the room inside', ROOM_PROBE)
 
 
 if __name__ == '__main__':

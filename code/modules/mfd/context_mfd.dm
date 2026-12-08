@@ -11,7 +11,8 @@
 //    the pilot's seat or a seat aboard an aircraft, the inside of a personal
 //    submersible, a train cab, a tiller, helm or diving station they have
 //    used and still stand at, or aboard a train;
-// 3. otherwise the character's own status pages.
+// 3. indoors, the ROOM page of the room they stand in (context_room.dm);
+// 4. otherwise the character's own status pages.
 //
 // Walking past a tiller or a helm never takes the display: those answer
 // mfd_usable() to anyone within a tile, so the context display only counts
@@ -93,9 +94,12 @@
 	var/token = 1
 	// The source held in place of the context while it lasts; the viewer for STATUS.
 	var/atom/pinned = null
+	// The ROOM page's source, made the first time the character stands in a room.
+	var/obj/context_room_survey/room = null
 
 /datum/vehicle_mfd/context/Destroy()
 	pinned = null
+	QDEL_NULL(room)
 	return ..()
 
 /// Returns the context display M has open, or null.
@@ -121,6 +125,10 @@
 		var/list/P = A.mfd_pages(viewer)
 		if (islist(P) && P.len)
 			return A
+	if (!room)
+		room = new /obj/context_room_survey(null, viewer)
+	if (room.mfd_usable(viewer))
+		return room
 	return viewer
 
 // Follows the character: a new source gets a new token, its first page and
@@ -151,7 +159,9 @@
 /datum/vehicle_mfd/context/proc/mfd_context_word()
 	if (pinned)
 		return pinned == viewer ? "STATUS" : "PINNED"
-	return source == viewer ? "STATUS" : "VEHICLE"
+	if (source == viewer)
+		return "STATUS"
+	return source == room ? "ROOM" : "VEHICLE"
 
 /datum/vehicle_mfd/context/tick()
 	timer = null
