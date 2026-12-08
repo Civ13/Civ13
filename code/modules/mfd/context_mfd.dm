@@ -70,6 +70,11 @@
 		var/obj/structure/vehicleparts/axis/V = crew[2]
 		if (!QDELETED(V) && V.mfd_usable(H))
 			return V
+	// Clamped to an orbital pod's hull (docking_view.dm).
+	if (istype(H.buckled, /obj/structure/orbit_pod))
+		var/obj/structure/orbit_pod/P = H.buckled
+		if (!QDELETED(P) && P.mfd_usable(H))
+			return P
 	// The pilot's seat, or aboard an aircraft.
 	for (var/obj/structure/vehicleparts/frame/car/aircraft/F in H.loc)
 		var/obj/structure/vehicleparts/axis/aircraft/A = F.aircraft()
