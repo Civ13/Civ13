@@ -58,7 +58,7 @@ class LegacyProgramAuthorityTests(unittest.TestCase):
         self.assertLess(select.index("console_session_generation++"), select.index("loadedprogram.do_html(H)"))
         ready = ADAPTER.extract(OS, "/obj/structure/computer/proc/console_operator_ready")
         for term in ("!active", "H.stat", "H.restrained()", "H.can_use_hands()",
-                     "H.z != z", "get_dist(src, H) > 1", "H.client?.mob == H",
+                     "H.z != z", "!within_reach(src, H)", "H.client?.mob == H",
                      "agent_character_for(H)", "!powerneeded || draw_cable_power()"):
             self.assertIn(term, ready)
 

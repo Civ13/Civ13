@@ -91,6 +91,7 @@ class Project:
                              canonical_year=lambda x: str(int(x)) if x == int(x) else str(x),
                              locate=lambda kind: kind,
                              get_dist=lambda a, b: 0 if a.loc is b.loc else 2,
+                             within_reach=lambda a, b, d=1: (0 if a.loc is b.loc else 2) <= d,
                              usr=None,
                              TRUE=True, FALSE=False, null=None,
                              isnum=lambda value: isinstance(value, (int, float)),

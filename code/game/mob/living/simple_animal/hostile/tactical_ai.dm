@@ -470,8 +470,8 @@
 	target = null
 
 /datum/npc_subtile_pursuit/proc/perform_loop()
-	while (valid() && (!within_reach(actor, target) || actor.npc_subtile_pursuit_unsettled()))
-		if (within_reach(actor, target) && actor.npc_subtile_pursuit_unsettled())
+	while (valid() && (get_dist(actor, target) > 1 || actor.npc_subtile_pursuit_unsettled()))
+		if (get_dist(actor, target) <= 1 && actor.npc_subtile_pursuit_unsettled())
 			settle_axis()
 			continue
 		var/side_direction = pending_side

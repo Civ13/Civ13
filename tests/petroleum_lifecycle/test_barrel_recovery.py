@@ -199,7 +199,7 @@ class OilWellBarrelRecovery(unittest.TestCase):
         transfer = body.index(transfer_call)
         self.assertIn('if (QDELETED(src) || QDELETED(loader) || QDELETED(W))', body[wait:transfer])
         self.assertIn('load_barrel(FALSE)', body[wait:transfer])
-        self.assertIn('if (work_barrel || W.loc != user || user.z != z || get_dist(user, src) > 1)', body[wait:transfer])
+        self.assertIn('if (work_barrel || W.loc != user || user.z != z || !within_reach(user, src))', body[wait:transfer])
         self.assertIn('W.reagents.get_free_space() <= 0', body[wait:transfer])
         message = body.index('user.visible_message')
         self.assertIn('load_barrel(FALSE)', body[transfer:message])

@@ -171,6 +171,7 @@ class TrayDropTests(unittest.TestCase):
             'ismob': lambda atom: 'mob' in atom.dm_types,
             'istype': lambda atom, path: path in atom.dm_types,
             'get_dist': lambda _user, atom: atom.distance,
+            'within_reach': lambda _user, atom, d=1: atom.distance <= d,
         }
         self.env['can_load_mortuary_tray'] = source_adapter.project(
             fixture, declaration, 'tray, target, user', self.env.copy())

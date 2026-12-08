@@ -13,7 +13,7 @@ class LegacyDeepnetSellerTests(unittest.TestCase):
         helper = DEEPNET.split("/datum/program/deepnet/proc/deepnet_account", 1)[0]
         for control in (
             "actor != usr", "actor != user", "actor != origin.user",
-            "actor.z != origin.z", "get_dist(actor, origin) > 1",
+            "actor.z != origin.z", "!within_reach(actor, origin)",
             "var/account = deepnet_account(actor)", "order[1] != account",
             'order[5] != "deepnet"', "order[6] != id", "order[7] != 1",
             "!QDELETED(I)",

@@ -32,7 +32,7 @@
 #endif
 	if (!user || !user.may_do_after)
 		return
-	if (has_snow_cover() || busy || !grass_cutting_actor_connected(user) || QDELETED(tool) || user.stat != CONSCIOUS || tool.loc != user || !grass_cutting_blade(tool) || !within_reach(user, src))
+	if (has_snow_cover() || busy || !grass_cutting_actor_connected(user) || QDELETED(tool) || user.stat != CONSCIOUS || tool.loc != user || !grass_cutting_blade(tool) || get_dist(user, src) > 1)
 		return
 #ifdef CIV13_GAMEPLAY_BRIDGE
 	if (!isnull(gameplay_context))
@@ -51,7 +51,7 @@
 	var/completed = grass_cutting_wait(user)
 #endif
 	busy = FALSE
-	if (has_snow_cover() || !completed || !grass_cutting_actor_connected(user) || user.stat != CONSCIOUS || QDELETED(tool) || tool.loc != user || !grass_cutting_blade(tool) || !within_reach(user, src) || !istype(src, /turf/floor/grass))
+	if (has_snow_cover() || !completed || !grass_cutting_actor_connected(user) || user.stat != CONSCIOUS || QDELETED(tool) || tool.loc != user || !grass_cutting_blade(tool) || get_dist(user, src) > 1 || !istype(src, /turf/floor/grass))
 		return
 	change_the_turf()
 	new /obj/item/stack/grass_cuttings(get_turf(user), 2)
@@ -753,7 +753,7 @@
 /turf/proc/start_pickaxe_mining(mob/living/human/H, obj/item/P, from_bump = FALSE)
 	if (!istype(H) || !istype(src, /turf/floor/dirt/underground) || !is_mineable || mining_in_progress || pickaxe_mining_owner || H.pickaxe_mining_action || !H.may_do_after || !H.pickaxe_mining_ready() || !H.canClick())
 		return FALSE
-	if (!istype(P, /obj/item/weapon/material/pickaxe) || P.loc != H || (H.l_hand != P && H.r_hand != P) || z != H.z || !within_reach(H, src) || !Adjacent(H))
+	if (!istype(P, /obj/item/weapon/material/pickaxe) || P.loc != H || (H.l_hand != P && H.r_hand != P) || z != H.z || get_dist(H, src) > 1 || !Adjacent(H))
 		return FALSE
 	if (!isnum(P:usespeed) || P:usespeed <= 0 || H.getStatCoeff("strength") <= 0)
 		return FALSE

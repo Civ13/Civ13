@@ -18,7 +18,7 @@ class CamelPackRangeTest(unittest.TestCase):
         verb = block("/mob/living/simple_animal/camel/verb/remove_from_storage()")
         self.assertIn("set src in range(2)", verb)
         menu = verb.index("WWinput(usr,")
-        recheck = verb.index("get_dist(src, usr) > 2")
+        recheck = verb.index("!within_reach(src, usr, 2)")
         move = verb.index("persistence_set_loc(get_turf(usr))")
         self.assertLess(menu, recheck)
         self.assertLess(recheck, move)

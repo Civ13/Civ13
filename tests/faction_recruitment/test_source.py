@@ -266,6 +266,7 @@ class ColonyCharterSource(unittest.TestCase):
         env = dict(istype=lambda H: hasattr(H, 'civilization'), QDELETED=lambda H: H.deleted,
                    IsGuestKey=lambda key: key.startswith('guest'), isturf=lambda loc: loc == 'turf',
                    get_dist=lambda H, post: max(abs(H.x-post.x), abs(H.y-post.y)),
+                   within_reach=lambda H, post, d=1: max(abs(H.x-post.x), abs(H.y-post.y)) <= d,
                    colony_faction_id=lambda H: 'civ:mainland:' + H.civilization)
         account = adapter.project(source, tag + 'continent_founder_account', 'src,H,origin', env, method=True)
         ready = adapter.project(source, tag + 'continent_founders_ready', 'user,origin',

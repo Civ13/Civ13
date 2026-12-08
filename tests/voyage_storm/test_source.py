@@ -25,7 +25,7 @@ class VoyageStorm(unittest.TestCase):
     def test_only_valid_crew_of_exact_voyage_can_answer_sleeping_prompt(self):
         chooser = dm("voyage_provisions", "voyage_storm_can_choose")
         for guard in ("H.incapacitated()", "voyage == mine", 'mine["storm_until"] > world.time',
-                      "H.z == z", "get_dist(H, src) <= 1", "H in voyage_crew()",
+                      "H.z == z", "within_reach(H, src)", "H in voyage_crew()",
                       "craft.helm_access(H) == CRAFT_HELM_FREE", "!crossing_hold_text()",
                       "persistence_save_in_progress"):
             self.assertIn(guard, chooser)

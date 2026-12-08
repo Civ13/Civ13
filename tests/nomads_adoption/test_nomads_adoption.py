@@ -51,7 +51,7 @@ class NomadsAdoptionTests(unittest.TestCase):
         self.assertIn('set src in view(1)', body)
         prompt = body.index('WWinput(src,')
         accepted = body.index('if (answer != "Yes")')
-        recheck = body.index('get_dist(user, src) > 1')
+        recheck = body.index('!within_reach(user, src)')
         rename = body.index('adoption_rename(adoption_apply_surname(original, surname))')
         store = body.index('adoption_original_name = original')
         self.assertLess(prompt, accepted)
@@ -67,7 +67,7 @@ class NomadsAdoptionTests(unittest.TestCase):
         prompt = body.index('WWinput(src,')
         before, after = body[:prompt], body[prompt:]
         self.assertIn('user.restrained()', before)
-        recheck = next(line for line in after.splitlines() if 'get_dist(user, src) > 1' in line)
+        recheck = next(line for line in after.splitlines() if '!within_reach(user, src)' in line)
         for guard in ('user.stat', 'user.restrained()', 'adoption_can_respond()', 'adoption_original_name'):
             self.assertIn(guard, recheck)
 

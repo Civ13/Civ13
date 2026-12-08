@@ -69,6 +69,7 @@ class Fixture:
             QDELETED=lambda obj: obj is None or getattr(obj, 'deleted', False),
             isturf=lambda obj: getattr(obj, 'type', None) == '/turf',
             get_dist=lambda a,b: max(abs(turf(a).x-turf(b).x), abs(turf(a).y-turf(b).y)),
+            within_reach=lambda a,b,d=1: max(abs(turf(a).x-turf(b).x), abs(turf(a).y-turf(b).y)) <= d,
             get_turf=turf,
             persistence_save_in_progress=False, persistence_active_operation=None,
             persistence_load_recovery_required=False, qdel=delete, to_chat=lambda *args: None,

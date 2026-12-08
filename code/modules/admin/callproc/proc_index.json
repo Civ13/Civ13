@@ -20678,6 +20678,7 @@
 ":wiremod_ui_number": ["value", "Converts a value from the circuit editor to a safe number, or null."],
 ":wiremod_ui_port_ref": ["datum/port/port", "Returns the editor reference text identifying a port of a circuit component."],
 ":wiremod_unlisted_components": ["", "Returns component types left out of the catalog, each with the reason."],
+":within_reach": ["atom/A, atom/B, dist = 1", "Returns TRUE when A and B are within dist tiles of each other and on the same storey."],
 ":work_delay_per_speed": ["mob/user, time_per_speed, kind, obj/item/tool", "Returns the work delay for user from a time per unit of tool speed, for the given kind and tool."],
 ":work_stat_factor": ["mob/user, kind", "Returns the speed factor user's stats give for the given kind of work."],
 ":work_stat_weights_table": ["", "Returns the table of stat weights for each kind of work."],

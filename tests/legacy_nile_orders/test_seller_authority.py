@@ -13,7 +13,7 @@ class NileSellerTests(unittest.TestCase):
         gate = NILE.split("/datum/program/nilestore/program_action", 1)[0]
         for check in (
             "actor != usr", "actor != user", "actor != origin.user",
-            "actor.z != origin.z", "get_dist(actor, origin) > 1",
+            "actor.z != origin.z", "!within_reach(actor, origin)",
             "var/account = actor.civilization", "order[1] != account",
             'order[5] != "nile"', "order[6] != id", "order[7] != 1", "!QDELETED(I)",
         ):
