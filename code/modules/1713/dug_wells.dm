@@ -285,12 +285,20 @@
 /obj/structure/sink/proc/dug_dig_choice(mob/living/user)
 	return WWinput(user, "\The [src] is [dug_depth] spit\s deep.", "Well", "Cancel", list("Dig deeper", "Fill it in", "Cancel"))
 
+// The answer and the digging wait can both outlive the shovel in the user's hand.
+/obj/structure/sink/proc/dug_dig_ready(mob/living/user, obj/item/weapon/material/shovel/S)
+	return !QDELETED(src) && !QDELETED(user) && !QDELETED(S) && S.loc == user && user.item_is_in_hands(S) && user.Adjacent(src) && !user.incapacitated()
+
 /// Lets user choose to dig deeper or fill in the well with shovel S. Returns TRUE when handled.
 /obj/structure/sink/proc/dug_dig(mob/living/user, obj/item/weapon/material/shovel/S)
 	if (!dug_depth || !istype(user))
 		return FALSE
+	if (!dug_dig_ready(user, S))
+		return TRUE
 	var/choice = dug_dig_choice(user)
-	if ((choice != "Dig deeper" && choice != "Fill it in") || QDELETED(src) || !user.Adjacent(src))
+	if (choice != "Dig deeper" && choice != "Fill it in")
+		return TRUE
+	if (!dug_dig_ready(user, S))
 		return TRUE
 	if (choice == "Fill it in")
 		if (dug_lined())
@@ -298,7 +306,7 @@
 			return TRUE
 		user.visible_message(SPAN_WARNING("[user] starts filling in \the [src]."), SPAN_NOTICE("You start filling in \the [src]."))
 		playsound(src, 'sound/effects/shovelling.ogg', 100, TRUE)
-		if (do_after(user, dug_dig_time(user, S, dug_depth), src) && !QDELETED(src))
+		if (do_after(user, dug_dig_time(user, S, dug_depth), src) && dug_dig_ready(user, S) && !dug_lined())
 			to_chat(user, SPAN_NOTICE("You fill \the [src] in."))
 			log_game("[key_name(user)] filled in [src] at [x],[y],[z].")
 			dug_fill_in()
@@ -309,7 +317,7 @@
 		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts digging \the [src] deeper."), SPAN_NOTICE("You start digging \the [src] deeper."), SPAN_NOTICE("You hear the ground being dug nearby."))
 	playsound(src, 'sound/effects/shovelling.ogg', 100, TRUE)
-	if (!do_after(user, dug_dig_time(user, S, dug_depth + 1), src) || QDELETED(src) || dug_deepen_problem())
+	if (!do_after(user, dug_dig_time(user, S, dug_depth + 1), src) || !dug_dig_ready(user, S) || dug_deepen_problem())
 		return TRUE
 	dug_deepen()
 	to_chat(user, SPAN_NOTICE("You dig \the [src] to [dug_depth] spit\s. [well_earth_text(get_turf(src), dug_depth)]"))
