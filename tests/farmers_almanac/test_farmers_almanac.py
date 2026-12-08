@@ -124,6 +124,18 @@ class FarmersAlmanacTests(unittest.TestCase):
         self.assertIn('almanac_data(A, local_temp, T)', entry)
         self.assertIn('fixed_classic_page = TRUE', ALMANAC)
 
+    def test_both_readers_treat_overhead_cover_as_shelter(self):
+        # Outdoor-tagged tiles can have a physical roof or lean-to over them.
+        # Both readers must use the shared sky test, not only the area's tag.
+        modern = body(ALMANAC, '/obj/item/weapon/farmers_almanac/proc/almanac_data(')
+        classic = body(ALMANAC, '/obj/item/weapon/farmers_almanac/proc/almanac_text(')
+        for reader in (modern, classic):
+            self.assertIn('sky_at && !weather_instrument_open(sky_at)', reader)
+        self.assertIn('"sky" = sheltered ? "Sheltered"', modern)
+        self.assertIn('"outlook" = sheltered ? null', modern)
+        self.assertIn('sheltered ? "sheltered" : farmers_almanac_weather_phrase(sky)', classic)
+        self.assertIn('if (sky_at && !sheltered)', classic)
+
     def test_crafting_is_gated_by_farming_skill_and_registered(self):
         stack = (ROOT / 'code/game/objects/items/stacks/stack.dm').read_text(encoding='utf-8')
         gate = stack[stack.index('findtext(recipe.title, "farmer\'s almanac")'):]
