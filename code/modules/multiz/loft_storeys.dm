@@ -621,26 +621,48 @@ var/global/list/loft_treads = null
 // go; new ones are picked up after each step and each Life tick.
 /mob/living/human/var/tmp/list/loft_under_blanks = null
 
-// Storey levels: 1, 2 and 3 above the room at 30, 31 and 32; -1 and -2 under
-// it at 35 and 36. The living see up to 25, so the room never sees any.
-#define STOREY_MAX_UP 3
-#define STOREY_MAX_DOWN 2
+// Storey levels. The living see up to 25 and observers up to 60, so every
+// storey is drawn from 30 up, never at 60 (observers' own level) and never past
+// 99 (100 and 101 hide things from everyone). The first storeys keep the
+// levels they were first given, so saved floors and the things on them keep
+// their storey: 1 to 5 above the room at 30 to 34, -1 and -2 under it at 35
+// and 36. Past those the levels alternate, up then down, from 37. The core has
+// no other limit: that runs to 36 storeys up and 33 down, which is all the
+// levels BYOND has. A use that wants fewer sets its own cap (HULL_STOREY_TOP).
+#define STOREY_FIRST_LEVEL 30
+#define STOREY_OBSERVER_LEVEL 60
+#define STOREY_LAST_LEVEL 99
 
-/// Returns the invisibility the floor, people and things of storey are drawn at (0 for the room itself).
+/// Returns the invisibility the floor, people and things of storey are drawn at (0 for the room itself, or for a storey past the last level).
 /proc/storey_hide_level(storey)
-	if (storey > 0)
-		return LOFT_INVISIBILITY + min(storey, STOREY_MAX_UP) - 1
-	if (storey < 0)
-		return LOFT_UNDER_INVISIBILITY + min(-storey, STOREY_MAX_DOWN) - 1
-	return 0
+	if (!isnum(storey) || storey != round(storey) || !storey)
+		return 0
+	var/level
+	if (storey > 0 && storey <= 5)
+		level = STOREY_FIRST_LEVEL + storey - 1
+	else if (storey < 0 && storey >= -2)
+		level = 34 - storey
+	else if (storey > 0)
+		level = 37 + 2 * (storey - 6)
+	else
+		level = 38 + 2 * (-storey - 3)
+	if (level >= STOREY_OBSERVER_LEVEL)
+		level++
+	return level <= STOREY_LAST_LEVEL ? level : 0
 
 /// Returns the storey drawn at invisibility level, or 0 when it is no storey's.
 /proc/storey_from_hide_level(level)
-	if (level >= LOFT_INVISIBILITY && level < LOFT_INVISIBILITY + STOREY_MAX_UP)
-		return level - LOFT_INVISIBILITY + 1
-	if (level >= LOFT_UNDER_INVISIBILITY && level < LOFT_UNDER_INVISIBILITY + STOREY_MAX_DOWN)
-		return -(level - LOFT_UNDER_INVISIBILITY + 1)
-	return 0
+	if (!isnum(level) || level != round(level) || level < STOREY_FIRST_LEVEL || level > STOREY_LAST_LEVEL || level == STOREY_OBSERVER_LEVEL)
+		return 0
+	if (level > STOREY_OBSERVER_LEVEL)
+		level--
+	if (level <= 34)
+		return level - STOREY_FIRST_LEVEL + 1
+	if (level <= 36)
+		return 34 - level
+	if ((level - 37) % 2 == 0)
+		return 6 + (level - 37) / 2
+	return -(3 + (level - 38) / 2)
 
 /// Hides the other storeys from this human while they are on one drawn above the first loft's level.
 /mob/living/human/proc/loft_under_sight_update()
@@ -1621,8 +1643,9 @@ var/global/list/loft_treads = null
 	to_chat(src, SPAN_NOTICE("Laid a demo loft: walk north onto the stairs to go up (folding stairs to the east). A crawlspace lies south: stand on the floor hatch three tiles south and click it."))
 
 #undef LOFT_INVISIBILITY
-#undef STOREY_MAX_UP
-#undef STOREY_MAX_DOWN
+#undef STOREY_FIRST_LEVEL
+#undef STOREY_OBSERVER_LEVEL
+#undef STOREY_LAST_LEVEL
 #undef LOFT_UNDER_INVISIBILITY
 #undef LOFT_SIGHT_EDGE
 #undef LOFT_SIGHT_RANGE

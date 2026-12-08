@@ -831,7 +831,7 @@ var/global/list/sea_crossing_marked = list()
 					if (E.len != 3 || !sea_crossing_below_deck_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
 						return null
 				if ("y")
-					if (E.len != 2 || !isnum(E[2]) || !E[2] || abs(E[2]) > 3)
+					if (E.len != 2 || !storey_hide_level(E[2]))
 						return null
 				if ("g")
 					if (!sea_crossing_cargo_valid(E))
