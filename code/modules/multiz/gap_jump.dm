@@ -119,9 +119,7 @@ var/edge_grab_roll
 	var/toward = get_dir(over, edge)
 	if (toward)
 		set_dir(toward)
-	var/token = ++edge_hang_token
-	spawn (10)
-		edge_hang_watch(token)
+	addtimer(CALLBACK(src, PROC_REF(edge_hang_watch), ++edge_hang_token), 10)
 
 /// Lets go of the edge state without moving this human.
 /mob/living/human/proc/edge_hang_clear()
@@ -147,17 +145,18 @@ var/edge_grab_roll
 
 /// Once a second while hanging: holding on costs stamina, and a failed grip drops this human.
 /mob/living/human/proc/edge_hang_watch(token)
-	while (token == edge_hang_token && edge_hang_from && !QDELETED(src))
-		if (loc != edge_hang_turf)
-			edge_hang_clear() // Moved off by other means.
-			return
-		var/why = edge_hang_slip_reason()
-		if (why)
-			edge_hang_drop(why)
-			return
-		if (!edge_hang_climbing)
-			edge_spend_stamina(src, 1)
-		sleep(10)
+	if (token != edge_hang_token || !edge_hang_from || QDELETED(src))
+		return
+	if (loc != edge_hang_turf)
+		edge_hang_clear() // Moved off by other means.
+		return
+	var/why = edge_hang_slip_reason()
+	if (why)
+		edge_hang_drop(why)
+		return
+	if (!edge_hang_climbing)
+		edge_spend_stamina(src, 1)
+	addtimer(CALLBACK(src, PROC_REF(edge_hang_watch), token), 10)
 
 // Drops from the edge to the level below. controlled is a deliberate let go,
 // which lands like Jump Down.
