@@ -1,7 +1,11 @@
 /obj/structure/fitness
 	icon = 'icons/obj/objects.dmi'
 	anchored = 1
-	var/being_used = 0
+	var/tmp/being_used = 0
+
+/obj/structure/fitness/persistence_runtime_var(key)
+	// A lift lasts only as long as its running action; older saves may store it.
+	return key == "being_used" || ..()
 
 /obj/structure/fitness/punchingbag
 	name = "punching bag"
