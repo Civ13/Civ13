@@ -288,14 +288,14 @@
 	if (buckled_mob && map.check_caribbean_block(buckled_mob, newloc))
 		return FALSE
 
-	var/oloc = loc
+	var/atom/previous = loc
+	. = ..(newloc)
+	if (loc == previous)
+		return .
 
-	..(newloc)
-
-	if (oloc != loc)
-		if (world.time > next_sound)
-			playsound(get_turf(src), 'sound/effects/rollermove.ogg', 75, TRUE)
-			next_sound = world.time + 10
+	if (world.time > next_sound)
+		playsound(get_turf(src), 'sound/effects/rollermove.ogg', 75, TRUE)
+		next_sound = world.time + 10
 
 	if (buckled_mob)
 		if (buckled_mob.buckled == src)
@@ -303,7 +303,7 @@
 		else
 			buckled_mob = null
 
-	return TRUE
+	return .
 
 /obj/structure/bed/roller/post_buckle_mob(mob/living/M as mob)
 	if (M == buckled_mob)

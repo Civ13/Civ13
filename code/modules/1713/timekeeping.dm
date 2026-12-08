@@ -131,6 +131,9 @@
 		return
 	if (istype(O, /obj/item/weapon/reagent_containers))
 		var/obj/item/weapon/reagent_containers/RG = O
+		if (!RG.is_open_container())
+			to_chat(user, SPAN_WARNING("Open \the [RG] before filling the water clock."))
+			return
 		if (!RG.reagents || !RG.reagents.has_reagent("water", 1))
 			to_chat(user, SPAN_WARNING("It needs clean water."))
 			return
@@ -195,6 +198,12 @@
 
 /obj/item/hourglass/persistence_runtime_var(key)
 	return key == "running_until" || key == "turns" || ..()
+
+/obj/item/hourglass/after_load()
+	..()
+	// The countdown is runtime-only. A loaded glass has to be turned again.
+	if (!running_until)
+		icon_state = initial(icon_state)
 
 /obj/item/hourglass/attack_self(mob/user)
 	turns++

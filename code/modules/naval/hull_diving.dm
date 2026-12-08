@@ -280,6 +280,53 @@
 	if (dived)
 		. += " <b>She is dived.</b>"
 
+// The DIVE page of her helm displays (hull_mfd.dm): her trim, air bank,
+// rating and depth, and why she cannot dive or surface just now.
+/// Returns the DIVE display reading of the hull as a list.
+/datum/hull_ledger/proc/dive_reading()
+	var/datum/craft_body/built/B = craft ? craft.body : null
+	var/obj/structure/hull_dive_station/S = dive_station()
+	var/list/R = list(
+		"dived" = dived,
+		"station" = !!S,
+		"powered" = S ? S.has_power() : FALSE,
+		"ballast" = ballast(),
+		"tiles" = tiles,
+		"rating" = sea_zone_name(dive_rating),
+		"deep_rated" = dive_rating >= SEA_ZONE_DEEP,
+		"plates" = dive_plates,
+		"plates_needed" = plates_needed(),
+		"air_bank" = air_bank,
+		"air_max" = HULL_AIR_BANK_MAX,
+		"blow_cost" = blow_cost(),
+		"fill" = round(fill(), 0.01),
+		"dive_fill" = HULL_DIVE_MAX_FILL,
+		"founder_fill" = HULL_DIVE_FOUNDER_FILL,
+		"holes" = holes,
+		"lost_trim" = depth_disabled && !dived)
+	// The water under her: where she lies when dived, else straight below.
+	var/zone = 0
+	if (istype(B) && B.placed())
+		var/turf/at = depth_reference_cell(B)
+		if (at && dived)
+			zone = sea_zone_of(at)
+		else if (at && sea_layer_z())
+			zone = sea_zone_of(locate(at.x, at.y, sea_layer_z()))
+	R["zone"] = zone ? sea_zone_name(zone) : null
+	R["too_deep"] = zone > dive_rating
+	var/list/rooms = list()
+	if (dived)
+		pressure_scan()
+		for (var/key in pressure_rooms)
+			var/now = pressure_air ? pressure_air[key] : null
+			rooms += list(isnum(now) ? round(now, 0.1) : 0)
+	R["rooms"] = rooms
+	R["room_max"] = HULL_PRESSURE_CELL_BREATHS
+	var/turf/open = (istype(B) && B.placed() && !dived) ? unsealed_tile() : null
+	R["unsealed"] = open ? "[open.x],[open.y]" : null
+	R["refusal"] = dived ? surface_refusal() : dive_refusal()
+	return R
+
 // ---------------------------------------------------------------- fittings
 
 /obj/structure/hull_ballast
@@ -369,8 +416,13 @@
 	if (!L)
 		to_chat(H, SPAN_WARNING("It serves no hull here. Build it on the deck of a commissioned hull."))
 		return
-	var/choice = WWinput(H, "The [L.craft.name]:[L.dive_text()]", name, "Cancel", list(L.dived ? "Surface" : "Dive", "Cancel"))
+	var/choice = WWinput(H, "The [L.craft.name]:[L.dive_text()]", name, "Cancel", list("Diving displays", L.dived ? "Surface" : "Dive", "Cancel"))
 	if (choice == "Cancel" || get_dist(H, src) > 1 || H.stat != CONSCIOUS || ledger() != L)
+		return
+	if (choice == "Diving displays")
+		var/shown = vehicle_mfd_open(H, src)
+		if (shown)
+			to_chat(H, SPAN_WARNING(shown))
 		return
 	var/why = choice == "Dive" ? L.dive() : L.surface()
 	if (why)

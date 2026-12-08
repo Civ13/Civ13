@@ -232,12 +232,19 @@ var/global/list/gem_pocket_weights = list(
 	if (set_gem)
 		to_chat(H, SPAN_WARNING("\The [src] is already set with \a [set_gem]."))
 		return FALSE
+	var/obj/item/clothing/accessory/necklace/N = src
+	if (istype(N) && N.held_miniature())
+		to_chat(H, SPAN_WARNING("Take the miniature out of \the [src] before setting a gemstone."))
+		return FALSE
 	if (!H.may_do_after)
 		return FALSE
 	to_chat(H, SPAN_NOTICE("You start setting \a [G.singular_name] into \the [src]..."))
 	if (!do_after(H, GEM_SET_TIME, src))
 		return FALSE
 	if (QDELETED(src) || QDELETED(G) || G.amount < 1 || G.loc != H || set_gem || !is_tool(H.get_inactive_hand(), TOOL_CHISEL))
+		return FALSE
+	if (istype(N) && N.held_miniature())
+		to_chat(H, SPAN_WARNING("The miniature now occupies \the [src]'s pendant slot."))
 		return FALSE
 	var/stone_name = G.singular_name
 	var/stone_value = G.value

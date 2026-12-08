@@ -11,7 +11,7 @@
 // when it has none: its reading as a table of names and values, lists
 // flattened, so a vehicle's new page shows before it gets art. Renderers are
 // kept by the vehicle's kind and the page (PAGES in the script: 'train/DRIVE',
-// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM'), from the reading's kind (/obj/proc/mfd_kind()), so two kinds
+// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
 // of vehicle may each have a page of the same name. A page's keys and orders
 // work only under its own kind.
 //
@@ -35,6 +35,15 @@
 //   lamp for each thing the stop asks for with the fault of the first dark one
 //   under them, the places to stop at (click one to choose it) and the same
 //   control keys and keyboard as DRIVE.
+// - TRAIN: the guard's journal, only to read. The train's figures in a strip
+//   (vehicles, length, weight against the engines' pull, handbrakes, tail
+//   lamp), then what wants attention, the gravest first (seized or hot axle,
+//   wrecked, a handbrake on with an engine driving, overloaded, no tail lamp,
+//   dry axle boxes), then the train drawn front to the left, a block a
+//   vehicle as long as its tiles with the reader's own marked, and a row a
+//   vehicle. A train too long for the rows goes to two columns of shorter
+//   rows, then to leaves turned in the window alone (the keys under the rows,
+//   left and right, or a click on the drawn train): no order is sent.
 // - FLIGHT (aircraft_mfd.dm): a height tape with her own height large on it,
 //   the ground under her, the highest ground ahead beside it, the height she
 //   is set to hold and her ceiling; the flight state and the autopilot as
@@ -80,6 +89,17 @@
 //   they would take her and red when not, anything beyond the plot pinned to
 //   its edge. Beside it her position, the contacts and harbours by distance
 //   and the key that makes for a berth (B).
+// - DIVE (a diving hull, hull_diving.dm; on the tiller it only reads, at the
+//   diving station it has the key): SURFACED, DIVED or LOST TRIM, large; the
+//   sea in section from the surface to the abyss with the seabed where she
+//   lies, the mark of her rating, red across what her hull is not built for
+//   and her on the surface, in her zone or on the bottom; the air bank as a
+//   bar with the mark of what blowing her tanks takes (red when it will not
+//   bring her up); her ballast against her tiles; the bilge with the most
+//   she may carry down and the mark where she loses her trim; the air in
+//   each sealed compartment, lowest first; the deep plating; the station and
+//   its power; what stops her in a box of its own; and the Dive or Surface
+//   key. No keyboard.
 //
 // A car, truck, APC or tank (kind "vehicle",
 // code/modules/1713/machinery/modular_vehicles/vehicle_mfd.dm):
@@ -116,6 +136,27 @@
 //   Beside it the cells listed worst first, a band for the worst of her
 //   state, lift against load with what is to spare, and the warnings.
 //
+// The personal submersible (kind "submersible", code/modules/naval/submersible_mfd.dm):
+//
+// - DIVE: SURFACE, SUBMERGED or DOCKED, large; the same section of the sea
+//   with its rating; the seats with the pilot's marked; a sonar rose, north
+//   up, with a beam each way out to the rock the last ping met (amber, red
+//   within three tiles) or to the rim over open water, and the four echoes in
+//   figures; the cabin air (oxygen against a fresh cabin, CO2, temperature,
+//   a lamp for breathable) and a lamp for the lamps; battery, hull and
+//   oxygen flask; what stops a dive, a docking bay that is close and the
+//   other notices; and the keys of the seat (the pilot dives, surfaces, docks
+//   and launches; anyone aboard works the lamps and the sonar). No keyboard.
+//
+// - HEALTH, NEEDS, GEAR, CONDITIONS: a character's own display
+//   (personal_mfd.dm). HEALTH is the health doll large, every limb with what
+//   examining yourself says of it, and the body's vitals. NEEDS is food,
+//   water, the toilet, cleanliness and mood. GEAR lists what is worn and held
+//   with its condition, dirt and parts; a row looks at the item. CONDITIONS
+//   is everything wrong just now as strips, worst first. Their panels are
+//   rewritten only when what they show changes, so a click or a scrolled
+//   list is not lost to the next reading.
+//
 // One block of data where the server puts the first reading: REF, this
 // display's ref for the links, and FIRST (mfd.dm reading()). The server calls
 // mfdData(json) with each later reading and mfdSay(text) with a refusal.
@@ -132,7 +173,7 @@ body{background:#15191c;color:#9fe8f0;font-family:Consolas,'Lucida Console','Cou
 #bezel{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:0 10px;background:#1b2024;border:1px solid #2e363b;border-bottom-color:#0b0d0f;border-right-color:#0b0d0f}
 #top{flex:0 0 26px;height:26px;line-height:26px;display:flex;white-space:nowrap;color:#8d979c;letter-spacing:2px;font-size:11px}
 #slot{flex:0 0 auto;color:#c9d2d6}
-#title{flex:1 1 0;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;color:#c9d2d6;padding:0 12px}
+#title{flex:1 1 0;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;color:#c9d2d6;padding:0 12px 0 14px}
 #pname{flex:0 0 auto;color:#ffb53d}
 #screen{flex:1 1 0;min-height:0;display:flex;flex-direction:column;background:#050b0f;border:2px solid #06090b;border-radius:5px;box-shadow:0 0 0 1px #343d43;overflow:hidden}
 #view{flex:1 1 0;min-height:0;position:relative}
@@ -140,7 +181,7 @@ body{background:#15191c;color:#9fe8f0;font-family:Consolas,'Lucida Console','Cou
 #status{flex:0 0 32px;height:32px;box-sizing:border-box;border-top:1px solid #1c4a55;margin:0 8px;padding:2px 2px 0 2px;font-size:11px;line-height:14px;color:#4f8f9a;overflow:hidden}
 #status.say{color:#ff8a70}
 #keys{flex:0 0 46px;height:46px;display:flex;align-items:center}
-.sk{flex:0 0 auto;min-width:92px;height:30px;line-height:26px;box-sizing:border-box;margin-right:8px;padding:0 10px;text-align:center;background:#2a3136;border:1px solid #454f55;border-bottom-color:#0c0f11;border-right-color:#0c0f11;border-radius:3px;color:#aab4b9;font-family:inherit;font-size:12px;letter-spacing:1px;cursor:pointer;white-space:nowrap;position:relative}
+.sk{flex:0 0 auto;min-width:92px;height:30px;line-height:28px;box-sizing:border-box;margin-right:8px;padding:0 9px 0 10px;text-align:center;background:#2a3136;border:1px solid #454f55;border-bottom-color:#0c0f11;border-right-color:#0c0f11;border-radius:3px;color:#aab4b9;font-family:inherit;font-size:12px;letter-spacing:1px;cursor:pointer;white-space:nowrap;position:relative}
 .sk small{color:#6d787e;font-size:10px;margin-right:6px}
 .sk:hover{color:#ffffff;border-color:#7d8a91}
 .sk:active{background:#1c2226}
@@ -173,7 +214,7 @@ body{background:#15191c;color:#9fe8f0;font-family:Consolas,'Lucida Console','Cou
 .bar b{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#ff5d4a}
 .bar b.g2{background:#7be495}
 .lamps{display:flex;flex-wrap:wrap}
-.lamp{flex:0 0 auto;margin:0 4px 5px 0;padding:4px 6px;border:1px solid #1c4a55;color:#35626c;font-size:11px;letter-spacing:1px;white-space:nowrap}
+.lamp{flex:0 0 auto;margin:0 4px 5px 0;padding:4px 5px 4px 6px;border:1px solid #1c4a55;color:#35626c;font-size:11px;letter-spacing:1px;white-space:nowrap}
 .lamp.lit{border-color:#9fe8f0;color:#04090c;background:#9fe8f0}
 .lamp.red{border-color:#ff5d4a;color:#04090c;background:#ff5d4a}
 .lamp.amber{border-color:#ffb53d;color:#04090c;background:#ffb53d}
@@ -207,7 +248,7 @@ button.on{background:#2a7f8f;color:#04090c}
 button.stop{border-color:#ffb53d;color:#ffc869}
 button.stop.on{background:#ffb53d;color:#04090c}
 #ctl button,#sctl button,#hctl button{flex:0 0 auto;width:calc(50% - 4px);box-sizing:border-box}
-#ctl button u,#sctl button u,#hctl button u,#cctl button u{float:right;text-decoration:none;color:#4f8f9a;font-size:10px}
+#ctl button u,#sctl button u,#hctl button u,#cctl button u{float:right;margin-top:1px;text-decoration:none;color:#4f8f9a;font-size:10px}
 #ctl button:hover u,#ctl button:active u,#sctl button:hover u,#sctl button:active u,#hctl button:hover u,#hctl button:active u,#hctl button.on u,#cctl button:hover u,#cctl button:active u{color:inherit}
 #watch,.watch{color:#ffc869;padding:6px 2px;line-height:16px}
 #khelp,#skhelp,#hkhelp{color:#4f8f9a;font-size:10px;line-height:13px;margin-top:2px}
@@ -228,7 +269,7 @@ button.stop.on{background:#ffb53d;color:#04090c}
 .gt{display:flex;padding:2px 4px;border-bottom:1px solid #0e2a33;white-space:nowrap;height:15px;line-height:15px}
 .gt .gk{flex:0 0 42%;width:42%;overflow:hidden;text-overflow:ellipsis;color:#4f8f9a;letter-spacing:1px;font-size:11px}
 .gt .gv{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#e6fdff;text-align:right}
-#none{position:absolute;left:0;right:0;top:45%;text-align:center;color:#4f8f9a;letter-spacing:3px}
+#none{position:absolute;left:0;right:0;top:45%;text-align:center;color:#4f8f9a;letter-spacing:3px;text-indent:3px}
 #s_left{flex:0 0 200px;width:200px}
 #s_mid{flex:1 1 0;min-width:0;margin-left:8px}
 #s_right{flex:0 0 306px;width:306px;margin-left:8px}
@@ -262,6 +303,48 @@ button.stop.on{background:#ffb53d;color:#04090c}
 .tg.more{cursor:default;border-style:dashed;color:#4f8f9a}
 button.now{border-color:#ff5d4a;color:#ff7a66}
 #sctl button u{position:relative;background:inherit;padding-left:5px}
+#t_sum{display:flex;align-items:center}
+.ts{flex:0 0 auto;padding:0 16px;border-left:1px solid #0e2a33;white-space:nowrap}
+.ts.first{padding-left:2px;border-left:0}
+.ts.last{padding-right:2px}
+.ts .k{display:block;margin-bottom:1px}
+.ts .v{font-size:18px}
+.ts .lamp{display:inline-block;margin:2px 0 0 0;padding:3px 8px}
+#t_load{flex:1 1 0;min-width:0}
+#t_load .bar{margin:4px 0 1px 0}
+#t_iss{display:flex;flex-wrap:wrap;margin-right:-4px}
+#t_iss .w{flex:0 0 auto;width:calc(33.33% - 4px);box-sizing:border-box;margin-right:4px}
+#t_iss .w small{font-size:11px;letter-spacing:0;margin-left:8px;color:#e6fdff}
+#t_box{position:relative;height:104px;background:#03070a}
+#consist{display:block;position:absolute;left:0;top:0}
+#t_cols{display:flex}
+.tcol{flex:1 1 0;min-width:0}
+.tcol.tc2{margin-left:10px}
+.tr{display:flex;height:18px;line-height:17px;box-sizing:border-box;white-space:nowrap;border-bottom:1px solid #0e2a33;border-left:3px solid transparent;padding:0 4px 0 5px;color:#9fe8f0}
+.tr span{flex:0 0 auto;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;padding-right:8px}
+.tr.hd{color:#4f8f9a;font-size:10px;letter-spacing:1px;border-bottom-color:#1c4a55}
+.tr.r2{border-left-color:#ff5d4a;background:#1c0d0c}
+.tr.r1{border-left-color:#ffb53d}
+.tr.here{background:#0d2630}
+.tr.r2.here{background:#241512}
+.tr .xn{width:28px;text-align:right;color:#e6fdff}
+.tr .xy{width:38px;padding-right:6px}
+.tr .xv{flex:1 1 0;min-width:0;letter-spacing:1px;color:#e6fdff}
+.tr .xw{width:58px;text-align:right;padding-right:14px;color:#e6fdff}
+.tr .xe{width:104px}
+.tr .xb{width:56px}
+.tr .xa{width:66px}
+.tr .xd{width:78px}
+.tr .xl{width:136px}
+.tr .xc{width:112px;padding-right:0;color:#e6fdff}
+.tr .xo{flex:1.25 1 0;min-width:0;padding-right:0}
+.tr.hd span{color:#4f8f9a}
+.tr.hd .xn{letter-spacing:0}
+.tr small{font-size:10px;color:#4f8f9a}
+.tr u{text-decoration:none;display:inline-block;height:13px;line-height:13px;padding:0 4px;margin-right:6px;background:#e6fdff;color:#04090c;font-size:10px;letter-spacing:1px;vertical-align:1px}
+#t_pgr{display:flex;align-items:center;height:26px;margin-top:4px}
+#t_pgr button{flex:0 0 auto;height:22px;margin:0 4px 0 0;text-align:center;padding:0 10px}
+#t_pgr .dim{margin-left:8px;font-size:10px;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #h_left{flex:0 0 258px;width:258px}
 #h_mid{flex:0 0 246px;width:246px;margin-left:8px}
 #h_right{flex:1 1 0;min-width:0;margin-left:8px}
@@ -450,6 +533,137 @@ button.dis u,button.dis:hover u{color:#35626c}
 .vw .asgt{flex:0 0 16px;width:16px;margin:0 6px 0 0}
 .vw.asd .t{color:#4f8f9a;text-decoration:line-through}
 .ass .vw .t{letter-spacing:0;font-size:11px}
+#keys.tight .sk{min-width:0;padding:0 7px;margin-right:5px}
+#keys.tight #brand{display:none}
+.dvref{padding:5px 7px;margin-bottom:4px;border:1px solid #ffb53d;border-left-width:4px;color:#ffc869;background:#1f1a0a;line-height:15px;font-size:12px;overflow:hidden}
+.dvref b{display:block;font-size:10px;line-height:14px;letter-spacing:2px;font-weight:normal}
+.dvref.red{border-color:#ff5d4a;color:#ff7a66;background:#1d0b09}
+.dvb{margin-top:2px}
+.dvb b{background:#e6fdff}
+.dvb.ok i{background:#7be495}
+.dvb.amb i{background:#ffb53d}
+.dvb.low{border-color:#ff5d4a}
+.dvb.low i{background:#ff5d4a}
+.dvrm{display:flex;flex-wrap:wrap;margin-right:-4px}
+.dvrm div{flex:0 0 auto;width:calc(25% - 4px);height:22px;line-height:20px;box-sizing:border-box;margin:0 4px 4px 0;border:1px solid #2a7f8f;position:relative;text-align:center;color:#e6fdff;background:#04090c;overflow:hidden;white-space:nowrap}
+.dvrm div i{position:absolute;left:0;top:0;bottom:0;background:#1c4a55}
+.dvrm div span{position:relative}
+.dvrm div.amb{border-color:#ffb53d}
+.dvrm div.amb i{background:#5a4010}
+.dvrm div.bad{border-color:#ff5d4a}
+.dvrm div.bad i{background:#6b2018}
+.dvrm div.more{border-style:dashed;border-color:#1c4a55;color:#4f8f9a}
+.pad button.dvkey{font-size:13px;letter-spacing:2px;line-height:17px}
+.pad button.dvkey small{letter-spacing:0}
+.ft b.sbo{font-size:13px}
+.cw.sbc .cm{flex:1 1 0;max-width:none}
+.cw.sbc .cs{flex:0 0 auto}
+.dvs .band b{font-size:17px;letter-spacing:1px}
+.dvs .an b{font-size:17px;letter-spacing:1px}
+.dvs .ft{padding:4px 3px 3px 5px}
+.dvs .ft.r{margin-left:4px}
+.dvs .ft b{font-size:17px}
+.dvs .ft b.sbo{font-size:11px}
+.dvs .lamp{padding:4px 5px}
+.dvs .cw{padding:0 6px}
+.dvs .cw .vd{margin-right:6px}
+.scr{overflow-y:auto;overflow-x:hidden}
+.scr::-webkit-scrollbar{width:8px}
+.scr::-webkit-scrollbar-track{background:#07121a}
+.scr::-webkit-scrollbar-thumb{background:#2a7f8f}
+.secf{flex:1 1 0;min-height:0;display:flex;flex-direction:column;margin-bottom:0}
+.secf>.in{flex:1 1 0;min-height:0}
+.tag{display:inline-block;height:14px;line-height:14px;padding:0 4px 0 5px;margin:0 4px 3px 0;border:1px solid;font-size:10px;letter-spacing:1px;white-space:nowrap}
+.pkeys{display:flex;margin-right:-4px}
+.pkeys button{flex:1 1 0;text-align:center;margin-bottom:0}
+.hint{color:#4f8f9a;font-size:10px;line-height:13px;margin-top:5px}
+.bar.tall{height:15px}
+.mk{position:relative;height:13px;margin:-7px 0 6px 0;font-size:9px;letter-spacing:1px;color:#4f8f9a}
+.mk span{position:absolute;top:0;white-space:nowrap;-ms-transform:translateX(-50%);transform:translateX(-50%)}
+#h_left{flex:0 0 216px;width:216px}
+#h_mid{flex:1 1 0;min-width:0;margin-left:8px}
+#h_right{flex:0 0 240px;width:240px;margin-left:8px}
+#h_doll{position:relative;width:200px;height:358px;margin:8px auto 0 auto}
+.dp{position:absolute;box-sizing:border-box;line-height:0;border:2px solid #2a7f8f;background:#0b1d26;border-radius:3px;text-align:center;overflow:hidden}
+.dp.gone{border:1px dashed #4f8f9a;background:none}
+.dp b{display:inline-block;position:relative;vertical-align:top;width:12px;height:12px;margin:3px 1px 0 1px;background:#04090c;font-size:0;border-radius:6px;overflow:hidden}
+.dp b:before,.ky b:before{content:'';position:absolute;left:4px;top:4px;width:4px;height:4px;border-radius:2px;background:#ff5d4a}
+.dp b.bk,.ky b.bk{border-radius:0}
+.dp b.bk:before,.dp b.bk:after,.ky b.bk:before,.ky b.bk:after{content:'';position:absolute;left:2px;top:5px;width:8px;height:2px;border-radius:0;background:#e6fdff;-ms-transform:rotate(45deg);transform:rotate(45deg)}
+.dp b.bk:after,.ky b.bk:after{-ms-transform:rotate(-45deg);transform:rotate(-45deg)}
+.dside{position:absolute;top:0;color:#4f8f9a;font-size:10px;letter-spacing:1px}
+#h_key{margin:14px 0 0 4px;display:flex;flex-wrap:wrap}
+.ky{flex:0 0 50%;width:50%;white-space:nowrap;font-size:10px;letter-spacing:1px;color:#4f8f9a;line-height:18px}
+.ky i,.ky b{display:inline-block;width:11px;height:11px;box-sizing:border-box;border:2px solid;margin-right:6px;vertical-align:-2px}
+.ky b{position:relative;overflow:hidden;border:0;background:#04090c;font-size:0;border-radius:6px;box-shadow:0 0 0 1px #1c4a55}
+.ky b:before{left:3px;top:3px;width:5px;height:5px;border-radius:3px}
+.ky b.bk:before,.ky b.bk:after{left:1px;top:4.5px;width:9px;height:2px;border-radius:0}
+.hl{display:flex;min-height:40px;box-sizing:border-box;padding:4px 2px 0 2px;border-bottom:1px solid #0e2a33}
+.hn{flex:0 0 112px;width:112px;white-space:nowrap}
+.hname{color:#e6fdff;letter-spacing:1px}
+.hg{font-size:10px;letter-spacing:1px;margin-top:3px}
+.pip{display:inline-block;width:6px;height:8px;margin-right:2px;background:#0e2a33;vertical-align:-1px}
+.hm{flex:1 1 0;min-width:0;padding-top:1px}
+#h_temp,.stg,#n_tiers{display:flex;margin:3px 0 6px 0}
+.tc{flex:1 1 0;height:20px;line-height:20px;text-align:center;border:1px solid #1c4a55;margin-right:2px;color:#35626c;font-size:10px}
+.tc.last,.tier.last{margin-right:0}
+.tc.z{border-color:#2a7f8f}
+#n_left{flex:1 1 0;min-width:0}
+#n_right{flex:0 0 330px;width:330px;margin-left:8px}
+.tier{flex:1 1 0;height:24px;line-height:24px;text-align:center;border:1px solid #1c4a55;margin-right:4px;color:#35626c;font-size:11px;letter-spacing:1px;text-indent:1px}
+.dr{display:flex;justify-content:space-between;padding:3px 2px;border-bottom:1px solid #0e2a33;white-space:nowrap}
+#q_head,.qm{display:flex;align-items:center;white-space:nowrap}
+#q_head{padding:4px 20px 3px 8px;color:#4f8f9a;font-size:10px;letter-spacing:1px;border-bottom:1px solid #1c4a55}
+#q_head span{color:#4f8f9a!important;font-size:10px!important}
+#q_list{overflow-y:scroll;padding:0 4px 0 6px}
+.qi{border-bottom:1px solid #0e2a33;cursor:pointer;padding:0 2px}
+.qi:hover{background:#0b1d26}
+.qm{height:24px}
+.q1{flex:0 0 100px;width:100px;color:#4f8f9a;letter-spacing:1px;font-size:11px}
+.q2{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#e6fdff;padding-right:8px}
+.q3{flex:0 0 112px;width:112px}
+.q4{flex:0 0 46px;width:46px;text-align:right}
+.q5{flex:0 0 126px;width:126px;box-sizing:border-box;padding-left:10px;letter-spacing:1px;font-size:11px}
+.q6{flex:0 0 146px;width:146px;letter-spacing:1px;font-size:11px}
+.q7{flex:0 0 52px;width:52px;text-align:right}
+.q7 .tag{margin:0}
+.mb{display:inline-block;position:relative;height:8px;border:1px solid #2a7f8f;background:#04090c;vertical-align:middle}
+.mb i{position:absolute;left:0;top:0;bottom:0}
+.qs{padding:0 0 5px 100px;display:flex;flex-wrap:wrap}
+.qp{flex:0 0 auto;margin:0 18px 2px 0;white-space:nowrap;font-size:11px}
+.cs{display:flex;align-items:center;height:24px;margin-bottom:3px;padding-right:8px;border-left:4px solid;background:#0b1a22;white-space:nowrap}
+.cl{flex:0 0 76px;width:76px;box-sizing:border-box;padding-left:8px;font-size:10px;letter-spacing:2px}
+.ct{flex:0 0 auto;max-width:60%;overflow:hidden;text-overflow:ellipsis;color:#e6fdff;font-size:13px;letter-spacing:1px}
+.ch{flex:1 1 0;min-width:0;padding-left:12px;text-align:right;overflow:hidden;text-overflow:ellipsis;color:#7fb9c2;font-size:11px}
+.ccols{display:flex}
+.ccol{flex:1 1 0;min-width:0;margin-right:6px}
+.ccol.last{margin-right:0}
+.cs.c2{display:block;height:36px;box-sizing:border-box;padding:3px 8px 0 0;overflow:hidden}
+.c2 .cl,.c2 .ct{display:inline-block;vertical-align:top;height:16px;line-height:16px}
+.c2 .ct{max-width:330px}
+.c2 .cl{flex:none;width:68px}
+.c2 .ch{display:block;height:14px;line-height:14px;padding-left:68px;text-align:left}
+#c_clear{text-align:center;padding-top:140px;color:#4f8f9a;letter-spacing:2px;text-indent:2px}
+#c_clear .cbig{font-size:40px;color:#7be495;letter-spacing:8px;text-indent:8px;margin-bottom:12px}
+#c_foot{display:flex;align-items:center;margin-top:6px}
+#c_foot button{flex:0 0 200px;width:200px;text-align:center;margin:0 12px 0 0}
+@supports (text-box-trim:trim-both) and (height:1cap){
+#top span,#brand,.sec h2,.sk,.lamp,.nt,.big,.w,.tag,.tc,.tier,button,.cs>span{text-box-trim:trim-both;text-box-edge:cap alphabetic;line-height:normal;height:auto}
+#top{align-items:center}
+.sec h2 span,#ctl button u{height:0}
+#top span,.cs>span{padding-top:5px;padding-bottom:5px}
+.sec h2{padding-top:calc((16px - 1cap)/2);padding-bottom:calc((16px - 1cap)/2)}
+.sk{padding-top:calc((28px - 1cap)/2);padding-bottom:calc((28px - 1cap)/2)}
+.lamp,.nt,.tc{padding-top:calc((20px - 1cap)/2);padding-bottom:calc((20px - 1cap)/2)}
+.big{padding-top:calc((26px - 1cap)/2);padding-bottom:calc((26px - 1cap)/2)}
+.w{padding-top:calc((22px - 1cap)/2);padding-bottom:calc((22px - 1cap)/2)}
+.tag{padding-top:calc((14px - 1cap)/2);padding-bottom:calc((14px - 1cap)/2)}
+.tier{padding-top:calc((24px - 1cap)/2);padding-bottom:calc((24px - 1cap)/2)}
+button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:calc((28px - 1cap)/2)}
+.c2>span{text-box-trim:none;padding-top:0;padding-bottom:0}
+.c2 .cl,.c2 .ct{height:16px;line-height:16px}
+.c2 .ch{height:14px;line-height:14px}
+}
 </style></head><body><div id='bezel'>
 <div id='top'><span id='slot'></span><span id='title'></span><span id='pname'></span></div>
 <div id='screen'><div id='view'>
@@ -489,6 +703,11 @@ button.dis u,button.dis:hover u{color:#35626c}
 <div class='sec' style='flex:1 1 0;min-height:0;display:flex;flex-direction:column'><h2>STOP AT <span>tiles</span></h2><div class='in' id='s_targets' style='flex:1 1 0;min-height:0'></div></div>
 <div class='sec' style='margin-bottom:0'><h2>CONTROLS <span id='s_st'></span></h2><div class='in'><div id='sctl'></div><div id='skhelp'></div></div></div>
 </div></div></div>
+<div class='pg' id='p_train_TRAIN'><div class='col'>
+<div class='sec'><h2>THE TRAIN <span id='t_tail'></span></h2><div class='in'><div id='t_sum'></div></div></div>
+<div class='sec'><h2>ATTENTION <span id='t_in'></span></h2><div class='in' style='padding-bottom:1px'><div id='t_iss'></div></div></div>
+<div class='sec'><h2>CONSIST <span>the front to the left</span></h2><div id='t_box'><canvas id='consist' width='10' height='10'></canvas></div></div>
+<div class='sec fill' style='display:flex;flex-direction:column'><h2>VEHICLES <span id='t_cnt'></span></h2><div class='in' id='t_tab' style='flex:1 1 0;min-height:0;overflow:hidden;padding:3px 6px 0 6px'></div></div>
 <div class='pg' id='p_hull_HELM'><div style='display:flex;height:100%'>
 <div class='col' id='h_left'>
 <div class='sec'><h2>TELEGRAPH <span id='h_best'></span></h2><div class='in'><div id='h_tel'></div></div></div>
@@ -646,6 +865,66 @@ button.dis u,button.dis:hover u{color:#35626c}
 <div class='sec'><h2>LIFT AND LOAD <span id='asg_lw'></span></h2><div class='in' style='padding-bottom:1px' id='asg_lift'></div></div>
 <div class='sec fill' id='asg_wsec'><h2>WARNINGS <span id='asg_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='asg_warns'></div></div></div>
 </div></div></div>
+<div class='pg' id='p_hull_DIVE'><div style='display:flex;height:100%'>
+<div class='col vc first'><div class='sec fill secf'><h2>DEPTH <span id='dv_rt'></span></h2><div class='cvbox' id='dv_colbox'><canvas id='dv_col' width='10' height='10'></canvas></div></div></div>
+<div class='col vc wide'>
+<div class='band' id='dv_state'></div>
+<div class='sec'><h2>AIR BANK <span id='dv_an'></span></h2><div class='in' style='padding-bottom:1px' id='dv_air'></div></div>
+<div class='sec'><h2>BALLAST TRIM <span id='dv_bn'></span></h2><div class='in' style='padding-bottom:1px' id='dv_trim'></div></div>
+<div class='sec fill'><h2>BILGE <span id='dv_fn'></span></h2><div class='in' style='padding-bottom:1px' id='dv_bilge'></div></div>
+</div>
+<div class='col vc'>
+<div class='sec'><h2>DIVING BOARD <span id='dv_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='dv_ref'></div><div id='dv_warns'></div></div></div>
+<div class='sec'><h2>COMPARTMENTS <span id='dv_rn'></span></h2><div class='in' style='padding-bottom:2px' id='dv_rooms'></div></div>
+<div class='sec' id='dv_psec'><h2>HULL PLATING <span id='dv_pn'></span></h2><div class='in' style='padding-bottom:1px' id='dv_plate'></div></div>
+<div class='sec fill' id='dv_osec'><h2>STATION <span id='dv_sn'></span></h2><div class='in' style='padding-bottom:1px'><div class='lamps' id='dv_lamps'></div><div class='pad' id='dv_ctl'></div><div id='dv_note'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_submersible_DIVE'><div style='display:flex;height:100%'>
+<div class='col vc first'>
+<div class='anrow'><div class='an' id='sbm_state'></div></div>
+<div class='sec secf' style='flex:1 1 0;min-height:0'><h2>DEPTH <span id='sbm_rt'></span></h2><div class='cvbox' id='sbm_colbox'><canvas id='sbm_col' width='10' height='10'></canvas></div></div>
+<div class='sec' style='margin-bottom:0'><h2>SEATS <span id='sbm_cn'></span></h2><div class='in' style='padding-bottom:1px' id='sbm_crew'></div></div>
+</div>
+<div class='col vc wide'>
+<div class='sec secf' style='flex:1 1 0;min-height:0'><h2>SONAR <span id='sbm_sn'></span></h2><div class='cvbox' id='sbm_rosebox'><canvas id='sbm_rose' width='10' height='10'></canvas></div><div class='in' style='flex:0 0 auto'><div class='fts' id='sbm_echo' style='margin-top:0'></div></div></div>
+<div class='sec' style='margin-bottom:0'><h2>CABIN AIR <span id='sbm_an'></span></h2><div class='in' style='padding-bottom:0'><div id='sbm_air'></div><div class='lamps' id='sbm_lamps'></div></div></div>
+</div>
+<div class='col vc'>
+<div class='sec'><h2>GAUGES <span id='sbm_gn'></span></h2><div class='in' style='padding-bottom:0' id='sbm_gauges'></div></div>
+<div class='sec'><h2>NOTICES <span id='sbm_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='sbm_ref'></div><div id='sbm_warns'></div></div></div>
+<div class='sec fill' id='sbm_osec'><h2>CONTROLS <span id='sbm_who'></span></h2><div class='in' style='padding-bottom:1px'><div class='pad' id='sbm_ctl'></div><div id='sbm_note'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_personal_HEALTH'><div style='display:flex;height:100%'>
+<div class='col' id='h_left'>
+<div class='sec secf'><h2>BODY <span id='h_hurt'></span></h2><div class='in'><div id='h_doll'></div><div id='h_key'></div></div></div>
+</div>
+<div class='col' id='h_mid'>
+<div class='sec secf'><h2>LIMBS <span id='h_ln'></span></h2><div class='in scr' id='h_limbs' style='padding-top:1px;padding-bottom:0'></div></div>
+</div>
+<div class='col' id='h_right'>
+<div class='sec'><h2>VITALS</h2><div class='in'><div class='g' id='h_vit'></div></div></div>
+<div class='sec'><h2>STAMINA</h2><div class='in' id='h_sta' style='padding-bottom:2px'></div></div>
+<div class='sec'><h2>WARMTH</h2><div class='in' id='h_warm'></div></div>
+<div class='sec fill'><h2>LOOK YOURSELF OVER</h2><div class='in'><div class='pkeys'><button onclick="go('exam')" title='Examine yourself: what you can tell of your own body, in the chat'>EXAMINE YOURSELF</button></div><div class='hint'>Tells you in the chat what you can make out of your own body.</div></div></div>
+</div></div></div>
+<div class='pg' id='p_personal_NEEDS'><div style='display:flex;height:100%'>
+<div class='col' id='n_left'>
+<div class='sec'><h2>ENERGY <span id='n_cw'></span></h2><div class='in' id='n_cal'></div></div>
+<div class='sec'><h2>WATER AND STOMACH</h2><div class='in' id='n_ws' style='padding-bottom:0'></div></div>
+<div class='sec'><h2>NOURISHMENT <span id='n_mw'></span></h2><div class='in' id='n_mal'></div></div>
+<div class='sec fill'><h2>MOOD <span id='n_mv'></span></h2><div class='in'><div id='n_tiers'></div><div class='pkeys' style='margin-top:8px'><button onclick="go('mood')" title='Prints what is lifting and lowering your mood to the chat'>MOOD DETAILS</button><button onclick="go('body')" title='Opens the Body Status window: diet, meals and more'>BODY STATUS</button><button onclick="go('exam')" title='Examine yourself, in the chat'>EXAMINE YOURSELF</button></div><div class='hint'>Mood details and examining yourself answer in the chat. Body Status opens its own window: diet, food groups and recent meals.</div></div></div>
+</div>
+<div class='col' id='n_right'>
+<div class='sec'><h2>TOILET</h2><div class='in' id='n_toilet' style='padding-bottom:0'></div></div>
+<div class='sec secf'><h2>CLEANLINESS <span id='n_hw'></span></h2><div class='in' style='display:flex;flex-direction:column'><div id='n_hyg' style='flex:0 0 auto'></div><div class='k' style='flex:0 0 auto;margin:2px 0 3px 0'>DIRTY PARTS</div><div class='scr' id='n_dirty' style='flex:1 1 0;min-height:0'></div></div></div>
+</div></div></div>
+<div class='pg' id='p_personal_GEAR'><div class='col'>
+<div class='sec secf'><h2>WORN AND HELD <span id='q_n'></span></h2><div id='q_head'><span class='q1'>WHERE</span><span class='q2'>ITEM</span><span class='q3'>CONDITION</span><span class='q4'></span><span class='q5'></span><span class='q6'>DIRT</span><span class='q7'></span></div><div class='in scr' id='q_list'></div></div>
+</div></div>
+<div class='pg' id='p_personal_CONDITIONS'><div class='col'>
+<div class='sec secf'><h2>CONDITIONS <span id='c_n'></span></h2><div class='in scr' id='c_list' style='padding-bottom:2px'></div></div>
+<div id='c_foot'><button onclick="go('exam')" title='Examine yourself, in the chat'>EXAMINE YOURSELF</button><div class='hint' style='margin:0'>Everything wrong with you just now, the worst first, and what helps.</div></div>
+</div></div>
 <div class='pg' id='p_GEN'><div id='gen'></div></div>
 <div class='pg' id='p_NONE'><div id='none'>NO PAGE TO SHOW</div></div>
 </div><div id='status'></div></div>
@@ -667,7 +946,7 @@ function colour(c,or){return /^#[0-9a-fA-F]{3,8}$/.test(String(c))?c:or;}
 
 // ---- the frame
 function frame(){
-var ps=R.pages||[],i,h='',other=R.slot==1?2:1,sig=ps.join('|')+'#'+R.page+'#'+R.other+'#'+R.slot;
+var ps=R.pages||[],i,h='',other=R.slot==1?2:1,kb=$('keys'),sig=ps.join('|')+'#'+R.page+'#'+R.other+'#'+R.slot+'#'+kb.clientWidth;
 $('slot').innerHTML='MFD '+(R.slot||1)+'/'+(R.slots||2);
 $('title').innerHTML=esc(R.title||'').toUpperCase();
 $('pname').innerHTML=esc(R.page||'');
@@ -675,7 +954,8 @@ if(sig==keysSig)return;keysSig=sig;
 for(i=0;i<ps.length;i++)h+='<div class="sk'+(ps[i]==R.page?' cur':'')+'" onclick="turn('+i+')"><small>'+(i+1)+'</small>'+esc(ps[i])+'</div>';
 h+='<div id="kfill"></div><div id="brand">MULTI-FUNCTION DISPLAY</div>';
 if((R.slots||2)>1)h+=R.other?'<div class="sk off" style="margin-right:0">MFD '+other+' IS OPEN</div>':'<div class="sk" style="margin-right:0" onclick="go(\'other\')" title="Open a second display window">OPEN MFD '+other+'</div>';
-$('keys').innerHTML=h;
+// when they would run off the bar, as five pages do in a narrow window, the keys close up
+kb.className='';kb.innerHTML=h;if(kb.scrollWidth>kb.clientWidth)kb.className='tight';
 }
 function turn(i){var ps=R.pages||[];if(i>=0&&i<ps.length&&ps[i]!=R.page)go('page',ps[i]);}
 function status(){
@@ -686,6 +966,7 @@ var d=R.d||{},t='',key=(R.kind||'')+'/'+R.page;
 if(key=='train/DRIVE')t=d.summary||'';
 else if(key=='train/LINE')t='The track ahead the way the reverser is set, the train at the foot of the scope. The bright run from the train is where it would stop if the brake went on now.';
 else if(key=='train/STOP')t='The last tiles up to the stop chosen on the right, the train at the foot of the strip. The bright run from the train is what the brake needs if it goes on now: keep it short of the mark.';
+else if(key=='train/TRAIN')t='The train from the front, as the guard\'s journal lists it. It is only to read: nothing is worked from this page.'+(d.tail?' '+d.tail:'');
 else if(key=='hull/HELM')t=d.summary||'';
 else if(key=='hull/HULL')t='The water in her bilge against what she holds, with the mark where she goes awash. Her compartments are drawn in profile, the bow to the left, with the water standing in each.';
 else if(key=='hull/WATCH')t='Everyone aboard and where they stand. A lookout stands in her bow, clear of the helm and the oars, and calls what lies on her course.';
@@ -699,6 +980,9 @@ else if(key=='vehicle/GUN')t=!d.turret?'This seat has no turret to report on.':'
 else if(key=='vehicle/CREW')t='A lamp for each station, the vehicle from above, nose up, with the gun where it bears, and what is left to run on.';
 else if(key=='airship/HELM')t=d.summary||'';
 else if(key=='airship/GAS')t='Her gas cells from above, the bow up, each where it hangs from the helm, its gas standing in it from the foot. She sinks with her lift under her load and falls with it under half.';
+else if(key=='hull/DIVE')t='She dives with her tanks trimming every tile of her hull, sealed, patched and pumped dry. Blowing her tanks to surface takes a breath of air for every tile of hull.';
+else if(key=='submersible/DIVE')t='The rose is the last sonar ping, north up: each beam runs out to the rock it met, or to the rim over open water. A hull under half its strength is rated a zone shallower.';
+else if(R.kind=='personal'&&typeof own(PSTAT,String(R.page))=='function')t=PSTAT[R.page](d);
 e.innerHTML=esc(t);
 }
 function render(){
@@ -1107,6 +1391,160 @@ g.fillStyle=C.hot;g.beginPath();g.moveTo(cx,y0);g.lineTo(cx+tw,y0+tw+2);g.lineTo
 g.fillStyle=C.bg;g.fillRect(cx-tw+3,y0+tw+5,tw*2-6,4);
 g.font='10px '+FONT;g.textAlign='left';g.fillStyle=C.dim;g.fillText('TILES',6,12);
 g.textAlign='right';g.fillText(d.reverser>0?'RUNNING FORWARD':'RUNNING BACKWARD',W-8,H-7);
+}
+// ---- TRAIN
+var TPG=0,TPGS=1,TPER=0,THIT=[];
+function nos(a,room){var i,h='No. '+a[0],t;room=room||24;for(i=1;i<a.length;i++){t=h+', '+a[i];if(t.length+(i<a.length-1?4:0)>room)break;h=t;}if(i<a.length)h+=' +'+(a.length-i);return h;}
+// 2: wants seeing to now, 1: worth a look, 0: in order
+function carIssue(c,drv){
+if(c.axle=='seized'||c.axle=='hot'||c.wrecked||c.engine=='wrecked'||(c.brake&&drv))return 2;
+return c.axle=='dry'?1:0;
+}
+function tpage(i){if(i<0||i>=TPGS||i==TPG)return;TPG=i;if(SHOWN=='train/TRAIN')trainPage(R.d||{});}
+function tclick(e){e=e||window.event;var r=$('consist').getBoundingClientRect(),x=e.clientX-r.left,i;
+if(TPGS<2||TPER<1)return;for(i=0;i<THIT.length;i++)if(x>=THIT[i][0]&&x<THIT[i][1]){tpage(Math.floor(THIT[i][2]/TPER));return;}}
+function trow(c,drv,wide){
+var lvl=carIssue(c,drv),h='<div class="tr'+(lvl==2?' r2':lvl==1?' r1':'')+(c.here?' here':'')+'">',name=esc(String(c.name||'')).toUpperCase();
+var eng=!c.engine?'':c.engine=='wrecked'?'<b class="bad">WRECKED</b>':c.engine=='running'?'<b class="ok" style="font-weight:normal">RUNNING</b>':'STOPPED';
+if(c.engine&&c.driving)eng+=' <small>PACE</small>';
+if(c.wrecked&&c.engine!='wrecked')eng+=(eng?' ':'')+'<b class="bad">WRECKED</b>';
+var ax=c.axle=='seized'?'<b class="bad">SEIZED</b>':c.axle=='hot'?'<b class="bad">HOT</b>':c.axle=='dry'?'<b class="amb" style="font-weight:normal">DRY</b>':'';
+var load=c.load?esc(String(c.load)).toUpperCase():'',card=c.card?esc(String(c.card)):'',lk=Number(c.locked)||0;
+h+='<span class="xn'+(lvl==2?' bad':'')+'">'+esc(c.n)+'</span>';
+if(wide){h+='<span class="xy">'+(c.here?'<u>YOU</u>':'')+'</span><span class="xv" title="'+name+'">'+name+'</span><span class="xw">'+num(c.weight,1)+'</span>';
+h+='<span class="xe">'+(eng||'<i class="dim">-</i>')+'</span>';
+h+='<span class="xb">'+(c.brake?'<b class="'+(drv?'bad':'amb')+'">ON</b>':'<i class="dim">-</i>')+'</span>';
+h+='<span class="xa">'+(ax||'<i class="dim" style="font-style:normal">OILED</i>')+'</span>';
+h+='<span class="xd">'+(lk?lk+' <small>LOCKED</small>':'<i class="dim">-</i>')+'</span>';
+h+='<span class="xl" title="'+load+'">'+(load||'<i class="dim">-</i>')+'</span><span class="xc" title="'+card+'">'+(card||'<i class="dim">-</i>')+'</span>';}
+else{var ns=[];if(eng)ns.push(eng);if(c.brake)ns.push('<b class="'+(drv?'bad':'amb')+'">BRAKE ON</b>');
+if(ax)ns.push(c.axle=='seized'?'<b class="bad">AXLE SEIZED</b>':c.axle=='hot'?'<b class="bad">HOT AXLE</b>':'<b class="amb" style="font-weight:normal">AXLES DRY</b>');
+if(lk)ns.push(lk+' <small>LOCKED</small>');if(load)ns.push(load);if(card)ns.push('&quot;'+card+'&quot;');
+h+='<span class="xv" title="'+name+'">'+name+'</span><span class="xw">'+num(c.weight,1)+'</span><span class="xo" title="'+ns.join(', ').replace(/<[^>]+>/g,'')+'">'+(c.here?'<u>YOU</u>':'')+(ns.join(', ')||'<i class="dim">-</i>')+'</span>';}
+return h+'</div>';
+}
+function trainPage(d){
+var cars=d.cars||[],n=cars.length,i,c,h='',drv=false;
+var seized=[],hot=[],dry=[],wreck=[],ewreck=[],hb=[];
+for(i=0;i<n;i++)if(cars[i].driving)drv=true;
+for(i=0;i<n;i++){c=cars[i];if(c.axle=='seized')seized.push(c.n);else if(c.axle=='hot')hot.push(c.n);else if(c.axle=='dry')dry.push(c.n);
+if(c.engine=='wrecked')ewreck.push(c.n);else if(c.wrecked)wreck.push(c.n);if(c.brake)hb.push(c.n);}
+// the train's figures
+var wt=Number(d.weight)||0,pull=Number(d.pull)||0,full=Math.max(wt,pull)*1.15||1,braked=Number(d.braked)||0;
+$('t_tail').innerHTML=n?esc(d.tail||''):'';
+h='<div class="ts first"><span class="k">VEHICLES</span><span class="v">'+num(d.vehicles===undefined?n:d.vehicles)+'</span></div>';
+h+='<div class="ts"><span class="k">LENGTH</span><span class="v">'+num(d.tiles)+' <small>tiles</small></span></div>';
+h+='<div class="ts" id="t_load"><div class="gr"><span><span class="k" style="display:inline">WEIGHT</span> <span class="v'+(d.overloaded?' bad':'')+'">'+num(wt,1)+'</span></span>';
+h+='<span class="v '+(pull<=0?'amb':d.overloaded?'bad':'ok')+'" style="font-size:12px;letter-spacing:1px">'+(pull<=0?'NO WORKING ENGINE':d.overloaded?'OVERLOADED BY '+num(wt-pull,1):num(pull-wt,1)+' IN HAND')+'</span>';
+h+='<span><span class="k" style="display:inline">ENGINES PULL</span> <span class="v'+(pull<=0?' dim':'')+'">'+(pull>0?num(pull,1):'- -')+'</span></span></div>';
+h+='<div class="bar"><i style="width:'+(Math.min(1,wt/full)*100)+'%;background:'+(d.overloaded?C.red:pull>0?C.fg:C.dim)+'"></i>'+(pull>0?'<b'+(d.overloaded?'':' class="g2"')+' style="left:'+(pull/full*100)+'%"></b>':'')+'</div></div>';
+h+='<div class="ts"><span class="k">HANDBRAKES</span><span class="v'+(braked?(drv?' bad':' amb'):'')+'">'+(braked?braked+' <small>ON</small>':'OFF')+'</span></div>';
+h+='<div class="ts last"><span class="k">TAIL LAMP</span><div class="lamp '+(d.tail_lit?'green':'amber')+'" title="'+esc(d.tail||'')+'">'+(d.tail_lit?'SHOWING':'NONE')+'</div></div>';
+$('t_sum').innerHTML=n?h:'<div class="dim" style="padding:4px 2px">No train to list here.</div>';
+// what wants attention, the gravest first
+var is=[];
+function iss(t,a,l){is.push([t,nos(a,Math.floor((258-t.length*8.3)/6.7)),l]);}
+if(seized.length)iss('AXLE SEIZED',seized,2);
+if(hot.length)iss('HOT AXLE BOX',hot,2);
+if(wreck.length)iss('WRECKED',wreck,2);
+if(ewreck.length)iss('ENGINE WRECKED',ewreck,2);
+if(drv&&hb.length)iss('HANDBRAKE ON, DRIVING',hb,2);
+if(d.overloaded)is.push(['OVERLOADED','by '+num(wt-pull,1),2]);
+if(n&&!d.tail_lit)is.push(['NO TAIL LAMP','last vehicle',1]);
+if(n&&pull<=0)is.push(['NO WORKING ENGINE','',1]);
+if(dry.length)iss('AXLE BOXES DRY',dry,1);
+h='';for(i=0;i<is.length;i++){var ic=is[i][2]==2?'#ff7a66':'#ffc869';h+='<div class="w" style="color:'+ic+';border-left-color:'+ic+'" title="'+esc(is[i][0]+' '+is[i][1])+'">'+is[i][0]+(is[i][1]?'<small>'+esc(is[i][1])+'</small>':'')+'</div>';}
+$('t_in').innerHTML=is.length?String(is.length):'';
+$('t_iss').innerHTML=h||'<div class="w ok" style="border-left-color:#7be495">'+(n?'ALL IN ORDER':'NOTHING TO REPORT')+'</div>';
+// a row a vehicle: wide rows, then two columns of short ones, then leaves
+var room=$('t_tab').clientHeight-3,per=Math.max(3,Math.floor((room-18)/18)),wide=n<=per,from=0,to=n;
+TPGS=1;TPER=n;
+if(!wide&&n>per*2){per=Math.max(3,Math.floor((room-18-30)/18));TPER=per*2;TPGS=Math.ceil(n/TPER);if(TPG>=TPGS)TPG=TPGS-1;if(TPG<0)TPG=0;from=TPG*TPER;to=Math.min(n,from+TPER);}
+else TPG=0;
+var hd=wide?'<div class="tr hd"><span class="xn">NO</span><span class="xy"></span><span class="xv">VEHICLE</span><span class="xw">WEIGHT</span><span class="xe">STATE</span><span class="xb">BRAKE</span><span class="xa">AXLES</span><span class="xd">DOORS</span><span class="xl">LOAD</span><span class="xc">CARD</span></div>':'<div class="tr hd"><span class="xn">NO</span><span class="xv">VEHICLE</span><span class="xw">WEIGHT</span><span class="xo">NOTES</span></div>';
+h='<div id="t_cols"><div class="tcol">'+hd;
+for(i=from;i<to;i++){if(!wide&&i==from+per)h+='</div><div class="tcol tc2">'+hd;h+=trow(cars[i],drv,wide);}
+h+='</div>';if(!wide&&to-from<=per)h+='<div class="tcol tc2"></div>';h+='</div>';
+if(TPGS>1){h+='<div id="t_pgr">';for(i=0;i<TPGS;i++)h+='<button class="'+(i==TPG?'on':'')+'" onclick="tpage('+i+')">No. '+(i*TPER+1)+' - '+Math.min(n,(i+1)*TPER)+'</button>';
+h+='<span class="dim">LEFT AND RIGHT KEYS, OR CLICK THE TRAIN ABOVE</span></div>';}
+$('t_tab').innerHTML=n?h:'<div class="dim" style="padding:4px 2px">Stand aboard or beside a train to list it.</div>';
+$('t_cnt').innerHTML=!n?'':TPGS>1?'No. '+(from+1)+' - '+to+' OF '+n:'from the front';
+consist(d,cars,drv,from,to,TPGS>1);
+}
+function consist(d,cars,drv,from,to,paged){
+var box=$('t_box'),cv=$('consist'),W=box.clientWidth,H=box.clientHeight,i,c,n=cars.length,tiles=0;
+THIT=[];
+if(W<50||H<50)return;
+if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;}
+cv.onclick=tclick;cv.style.cursor=paged?'pointer':'default';
+var g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+g.lineJoin='miter';g.lineCap='butt';g.textBaseline='alphabetic';
+if(!n){g.fillStyle=C.dim;g.textAlign='center';g.font='12px '+FONT;g.fillText('NO TRAIN',W/2,H/2+4);return;}
+for(i=0;i<n;i++)tiles+=Math.max(1,Number(cars[i].tiles)||1);
+var pl=54,pr=74,gap=n>24?2:4,S=Math.max(2,Math.min(46,(W-pl-pr-gap*(n-1))/tiles));
+var total=0,ws=[];for(i=0;i<n;i++){ws.push(Math.max(2,Math.round(S*Math.max(1,Number(cars[i].tiles)||1))));total+=ws[i]+(i?gap:0);}
+var x0=Math.round(pl+(W-pl-pr-total)/2),x=x0,top=26,bh=30,by=top+bh,xs=[];
+// the rails
+g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.moveTo(Math.max(4,x0-48),by+10.5);g.lineTo(Math.min(W-4,x0+total+68),by+10.5);g.stroke();
+for(i=0;i<n;i++){c=cars[i];var w=ws[i],lvl=carIssue(c,drv),dead=c.wrecked||c.engine=='wrecked',oc=lvl==2?C.red:lvl==1?C.amber:C.fg,mx=x+w/2;
+xs.push(x);THIT.push([x-gap/2,x+w+gap/2,i]);
+// the body: an engine solid, a car a box with its load
+var body=c.engine&&!dead?(c.driving?C.hot:c.engine=='running'?C.fg:C.ring):'#07121a';
+g.fillStyle=body;g.fillRect(x,top,w,bh);
+if(!c.engine&&c.load){var m=/^([0-9.]+) of ([0-9.]+)/.exec(String(c.load)),sh=m&&Number(m[2])>0?Math.max(0.08,Math.min(1,Number(m[1])/Number(m[2]))):0.5,lh=Math.round((bh-2)*sh);g.fillStyle=C.bed;g.fillRect(x+1,by-1-lh,w-2,lh);g.fillStyle=C.mid;g.fillRect(x+1,by-1-lh,w-2,2);}
+if(c.engine&&!lvl&&!dead){g.strokeStyle=body;g.lineWidth=1;}else{g.strokeStyle=dead?C.red:oc;g.lineWidth=lvl?2:1;}
+var half=g.lineWidth/2;g.strokeRect(x+half,top+half,w-g.lineWidth,bh-g.lineWidth);
+if(dead){g.strokeStyle=C.red;g.lineWidth=2;g.beginPath();g.moveTo(x+1,top+1);g.lineTo(x+w-1,by-1);g.moveTo(x+w-1,top+1);g.lineTo(x+1,by-1);g.stroke();}
+if(c.engine&&w>=14){g.fillStyle=dead?C.red:c.engine=='stopped'&&!c.driving?C.fg:C.bg;g.font='bold 13px '+FONT;g.textAlign='center';g.fillText('E',mx,top+(dead?13:20));}
+if(c.locked&&w>=10&&!c.engine){g.fillStyle=C.hot;g.fillRect(mx-3,top+8,7,5);g.strokeStyle=C.hot;g.lineWidth=1.5;g.beginPath();g.arc(mx+0.5,top+8,2.2,Math.PI,0);g.stroke();}
+if(c.brake){g.fillStyle=drv?C.red:C.amber;g.fillRect(x+1,by-5,w-2,4);g.fillStyle=C.bg;g.fillRect(x+1,by-6,w-2,1);}
+// the axle boxes
+var wr=w>=14?4:w>=8?3:2,wy=by+6,wxs=w>=22?[x+6,x+w-6]:[mx],k;
+for(k=0;k<wxs.length;k++){
+if(c.axle=='seized'){g.fillStyle=C.red;g.fillRect(wxs[k]-wr,wy-wr,wr*2,wr*2);}
+else if(c.axle=='hot'){g.fillStyle=C.red;g.beginPath();g.arc(wxs[k],wy,wr,0,Math.PI*2);g.fill();}
+else{g.fillStyle=C.bg;g.strokeStyle=c.axle=='dry'?C.amber:C.dim;g.lineWidth=c.axle=='dry'?2:1.5;g.beginPath();g.arc(wxs[k],wy,wr-0.75,0,Math.PI*2);g.fill();g.stroke();}}
+// the reader's own
+if(c.here){g.strokeStyle=C.hot;g.lineWidth=1;g.strokeRect(x-2.5,top-2.5,w+5,bh+5);
+g.fillStyle=C.hot;g.beginPath();g.moveTo(mx-5,14);g.lineTo(mx+5,14);g.lineTo(mx,21);g.closePath();g.fill();
+g.font='bold 10px '+FONT;g.textAlign='center';var yw=g.measureText('YOU ARE HERE').width/2+4;g.fillText('YOU ARE HERE',Math.max(yw,Math.min(W-yw,mx)),10);}
+x+=w+gap;}
+// the ends
+g.font='10px '+FONT;g.fillStyle=C.dim;g.textAlign='right';g.fillText('FRONT',x0-9,top+19);
+var tx=x0+total+11,ty=top+bh/2;
+if(d.tail_lit){g.fillStyle=C.red;g.beginPath();g.arc(tx,ty,4.5,0,Math.PI*2);g.fill();g.strokeStyle=C.red;g.lineWidth=1;g.globalAlpha=0.5;g.beginPath();g.arc(tx,ty,7.5,0,Math.PI*2);g.stroke();g.globalAlpha=1;}
+else{g.strokeStyle=C.amber;g.lineWidth=1.5;g.beginPath();g.arc(tx,ty,5,0,Math.PI*2);g.moveTo(tx-6,ty+6);g.lineTo(tx+6,ty-6);g.stroke();}
+g.textAlign='left';g.fillStyle=d.tail_lit?C.dim:C.amber;g.fillText(d.tail_lit?'TAIL':'NO LAMP',tx+12,top+19);
+// the numbers, the ones that matter first, none over another
+var order=[],seen={},put=[],j;function want(q){if(q>=0&&q<n&&!seen[q]){seen[q]=1;order.push(q);}}
+for(i=0;i<n;i++)if(carIssue(cars[i],drv)==2)want(i);
+for(i=0;i<n;i++)if(cars[i].here)want(i);
+want(0);want(n-1);
+for(i=0;i<n;i++)if(carIssue(cars[i],drv)==1)want(i);
+for(i=4;i<n;i+=5)want(i);
+for(i=0;i<n;i++)want(i);
+g.textAlign='center';
+for(j=0;j<order.length;j++){i=order[j];c=cars[i];var lv=carIssue(c,drv),t=String(c.n===undefined?i+1:c.n);g.font=(lv==2||c.here?'bold ':'')+'10px '+FONT;
+var tw=g.measureText(t).width/2+3,cx=xs[i]+ws[i]/2,hit=false,q;for(q=0;q<put.length;q++)if(cx-tw<put[q][1]&&cx+tw>put[q][0]){hit=true;break;}
+if(hit)continue;put.push([cx-tw,cx+tw]);g.fillStyle=lv==2?C.red:lv==1?C.amber:c.here?C.hot:C.dim;g.fillText(t,cx,by+22);}
+// the rows on show below
+if(paged&&to>from){var b0=xs[from]+0.5,b1=xs[to-1]+ws[to-1]-0.5;g.strokeStyle=C.mid;g.lineWidth=1.5;g.beginPath();g.moveTo(b0,by+24);g.lineTo(b0,by+27.5);g.lineTo(b1,by+27.5);g.lineTo(b1,by+24);g.stroke();}
+// the key
+var kx=8,ky=H-6;
+function kt(t){g.font='10px '+FONT;g.textAlign='left';g.fillStyle=C.dim;g.fillText(t,kx,ky);kx+=g.measureText(t).width+7;}
+function kg(col,kind){var a=kx,b=ky-8;g.fillStyle=col;g.strokeStyle=col;g.lineWidth=1.5;
+if(kind=='f')g.fillRect(a,b,8,8);
+else if(kind=='b'){g.fillRect(a,b+4,9,4);}
+else if(kind=='o'){g.beginPath();g.arc(a+4,b+4,3.2,0,Math.PI*2);g.stroke();}
+else if(kind=='d'){g.beginPath();g.arc(a+4,b+4,4,0,Math.PI*2);g.fill();}
+else if(kind=='x'){g.lineWidth=1;g.strokeRect(a+0.5,b+0.5,8,8);g.beginPath();g.moveTo(a,b);g.lineTo(a+9,b+9);g.moveTo(a+9,b);g.lineTo(a,b+9);g.stroke();}
+else if(kind=='l'){g.fillRect(a+1,b+4,7,5);g.beginPath();g.arc(a+4.5,b+4,2.2,Math.PI,0);g.stroke();}
+else if(kind=='h'){g.lineWidth=1;g.fillStyle=C.bed;g.fillRect(a,b+4,9,5);g.fillStyle=C.mid;g.fillRect(a,b+3,9,2);g.strokeStyle=C.fg;g.strokeRect(a+0.5,b+0.5,8,8);}
+kx+=13;}
+kt('ENGINE');kg(C.hot,'f');kt('SETS THE PACE');kg(C.fg,'f');kt('RUNNING');kg(C.ring,'f');kt('STOPPED');kx+=8;
+kg(drv?C.red:C.amber,'b');kt('HANDBRAKE');kx+=8;
+kt('AXLE');kg(C.amber,'o');kt('DRY');kg(C.red,'d');kt('HOT');kg(C.red,'f');kt('SEIZED');kx+=8;
+kg(C.red,'x');kt('WRECKED');kx+=8;kg(C.hot,'l');kt('DOORS LOCKED');kx+=8;kg(C.ring,'h');kt('LOAD');
 }
 
 // ---- a ship or boat (kind hull): what the four pages share
@@ -1709,6 +2147,230 @@ if(here){var hv=dirv(d.heading);if(hv)dart(g,here[0],here[1],hv,8,C.hot);else{g.
 label(d.airborne?'HER':'HER, ON THE GROUND',here[0]+14,here[1]+16,C.hot);}
 else{g.fillStyle=C.dim;g.textAlign='center';g.font='11px '+FONT;g.fillText('HER PLACE IS NOT KNOWN',(x0+x1)/2,(yt+y0)/2);}
 }
+// ---- diving: the board of a diving hull (hull/DIVE) and the personal submersible (submersible/DIVE)
+var DVZ=['the shelf','open water','the deep','the abyss'];
+function dvZone(name){var i;for(i=0;i<DVZ.length;i++)if(DVZ[i]==name)return i;return -1;}
+function dvIn(z){return z=='the shelf'?'ON THE SHELF':'IN '+up(z);}
+function dvN(n){n=Number(n)||0;return num(n,n%1?1:0);}
+function dvOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='hull'&&R.page=='DIVE'&&i>=0&&i<cs.length)go('control',cs[i]);}
+// a narrow window sets tighter words (the dvs rules in the style sheet)
+function dvSlim(id){var e=$(id),slim=e.clientWidth<720;e.className='pg'+(slim?' dvs':'');return slim;}
+// what stops her, in a box of its own, over the other notices; as much of both as leaves the section sec inside its
+// column, after the note under the keys (its id in note) has gone to make room
+function dvBoard(pre,rb,ws,sec,note){
+var rf=$(pre+'ref'),id=pre+'warns',cnt=pre+'wn',n=ws.length,total=rb?1:0,i,over=function(){return sec.scrollHeight>sec.clientHeight+1;};
+function put(k,tight){if(k>0)asWarns(id,cnt,ws,k,tight);else $(id).innerHTML=rb?'':'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>';$(cnt).innerHTML=total?String(total):'';}
+for(i=0;i<ws.length;i++)if(ws[i][1]!=C.green)total++;
+rf.innerHTML=rb;put(n,0);
+if(note&&over())$(note).innerHTML='';
+if(n&&over())put(n,1);
+while(n>1&&over()){n--;put(n,1);}
+if(rb&&over())put(0,1);
+// still too much: the box keeps as many whole lines as fit, and its title the rest
+if(rb&&over()&&rf.firstChild){var bx=rf.firstChild,keep=bx.clientHeight-10-(sec.scrollHeight-sec.clientHeight);bx.style.paddingBottom='0';bx.style.maxHeight=(14+Math.max(1,Math.floor((keep-14)/15))*15)+'px';}
+}
+// the sea in section from the surface to the abyss: o.zone the water she lies in or over (-1 not known), o.rating the
+// deepest zone her hull is built for, o.at surface, dived, bottom or docked, o.bad too deep, o.boat sub or pod
+function dvColumn(box,cv,o){
+var g=canvasIn(box,cv);if(!g)return;
+var W=cv.width,H=cv.height,pt=36,pb=5,bh=(H-pt-pb)/4,i,x,y,zi=o.zone,ri=o.rating,gx=Math.round(W*0.7),names=['THE SHELF','OPEN WATER','THE DEEP','THE ABYSS'],shade=['#0d2a36','#0a202a','#07161e','#050e14'];
+function Y(n){return Math.round(pt+n*bh);}
+function tag(text,xr,yb,col){g.font='10px '+FONT;g.textAlign='right';var w=g.measureText(text).width;g.fillStyle=C.bg;g.fillRect(xr-w-3,yb-10,w+6,13);g.fillStyle=col;g.fillText(text,xr,yb);}
+// the zones: water down to the seabed here, the ground under it, and red across what her hull is not built for
+for(i=0;i<4;i++){var wet=zi<0||i<=zi,y0=Y(i),y1=Y(i+1);
+g.fillStyle=wet?shade[i]:'#06090b';g.fillRect(0,y0,W,y1-y0);
+g.save();g.beginPath();g.rect(0,y0,W,y1-y0);g.clip();
+if(!wet){g.strokeStyle=C.grid;g.lineWidth=1;for(x=-(y1-y0);x<W;x+=9){g.beginPath();g.moveTo(x,y1);g.lineTo(x+(y1-y0),y0);g.stroke();}}
+if(i>ri){g.strokeStyle='rgba(255,93,74,0.2)';g.lineWidth=2;for(x=-(y1-y0);x<W;x+=14){g.beginPath();g.moveTo(x,y0);g.lineTo(x+(y1-y0),y1);g.stroke();}}
+g.restore();
+if(i>0){g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.moveTo(0,y0+0.5);g.lineTo(W,y0+0.5);g.stroke();}
+g.font=(i==zi?'bold ':'')+'11px '+FONT;g.textAlign='left';g.fillStyle=i>ri?'#c9685b':i==zi?C.hot:wet?C.dim:C.mid;g.fillText(names[i],9,y0+16);
+if(i>ri&&bh>=44){g.font='10px '+FONT;g.fillText(o.beyond,9,y0+29);}}
+// the surface
+y=Y(0);g.strokeStyle=o.at=='surface'?C.hot:C.fg;g.lineWidth=1.5;g.beginPath();for(x=0;x<=W;x+=2){if(x==0)g.moveTo(x,y+Math.sin(x/5)*2);else g.lineTo(x,y+Math.sin(x/5)*2);}g.stroke();
+g.font='11px '+FONT;g.textAlign='left';g.fillStyle=o.at=='surface'?C.hot:C.dim;g.fillText('SURFACE',9,y-10);
+// the seabed here, and the mark of her rating over it
+if(zi>=0){y=Y(zi+1);g.strokeStyle=C.stub;g.lineWidth=2;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();
+if(zi<3){g.font='10px '+FONT;g.textAlign='right';g.fillStyle=C.stub;g.fillText('SEABED',W-7,y+13);}}
+if(ri>=0&&ri<3){y=Y(ri+1);g.strokeStyle=C.green;g.lineWidth=2;if(g.setLineDash)g.setLineDash([8,5]);g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();if(g.setLineDash)g.setLineDash([]);
+g.font='10px '+FONT;g.textAlign='left';var rw=g.measureText('RATED').width;g.fillStyle=C.bg;g.fillRect(6,y-15,rw+6,13);g.fillStyle=C.green;g.fillText('RATED',9,y-5);}
+// her: on the surface with a line down to what lies under her, in the zone she is dived in, or on the bottom
+var band=zi<0?0:zi,cy=o.at=='surface'?Y(0)-4:o.at=='bottom'?Y(band+1)-11:Y(band)+Math.round(bh*0.56),col=o.bad||o.at=='bottom'?C.red:C.hot,s=W<220?0.8:1;
+if(o.at=='surface'&&zi>=0){y=Y(zi+1)-3;g.strokeStyle=col;g.lineWidth=1;if(g.setLineDash)g.setLineDash([3,4]);g.beginPath();g.moveTo(gx+0.5,cy+12);g.lineTo(gx+0.5,y-7);g.stroke();if(g.setLineDash)g.setLineDash([]);
+g.fillStyle=col;g.beginPath();g.moveTo(gx+0.5,y);g.lineTo(gx-4,y-8);g.lineTo(gx+5,y-8);g.closePath();g.fill();tag(o.bad?'TOO DEEP':o.under,gx-9,y-3,col);}
+if(o.at=='surface'&&zi<0&&o.none){g.font='10px '+FONT;var nt=g.measureText(o.none[0]).width<W-16?o.none[0]:o.none[1],nw=g.measureText(nt).width;y=Y(1)+Math.round(bh*0.6)+4;
+g.fillStyle=C.bg;g.fillRect(Math.round(W/2-nw/2)-5,y-11,nw+10,15);g.textAlign='center';g.fillStyle=C.dim;g.fillText(nt,W/2,y);}
+if(o.at=='docked'){g.strokeStyle=C.amber;g.lineWidth=2;g.beginPath();g.moveTo(gx-27*s,cy+13*s);g.lineTo(gx-27*s,cy-15*s);g.lineTo(gx+27*s,cy-15*s);g.lineTo(gx+27*s,cy+13*s);g.stroke();
+g.font='10px '+FONT;g.textAlign='center';g.fillStyle=C.amber;g.fillText('BAY',gx,cy-19*s);}
+g.save();g.translate(gx,cy);if(o.at=='bottom')g.rotate(0.16);g.scale(s,s);g.fillStyle=col;g.strokeStyle=C.bg;g.lineWidth=3;
+if(o.boat=='pod'){g.beginPath();g.moveTo(-15,0);g.bezierCurveTo(-15,-12,13,-12,18,0);g.bezierCurveTo(13,12,-15,12,-15,0);g.closePath();g.stroke();g.fill();
+g.fillRect(-22,-7,5,14);g.fillStyle=C.bg;g.beginPath();g.arc(9,-1,4.5,0,Math.PI*2);g.fill();}
+else{g.beginPath();g.moveTo(-30,0);g.quadraticCurveTo(-24,-8,-8,-8);g.lineTo(14,-8);g.quadraticCurveTo(28,-7,32,0);g.quadraticCurveTo(28,7,14,8);g.lineTo(-8,8);g.quadraticCurveTo(-24,8,-30,0);g.closePath();g.stroke();g.fill();
+g.fillRect(-3,-15,12,8);g.fillRect(4,-21,2,7);g.beginPath();g.moveTo(-26,0);g.lineTo(-36,-7);g.lineTo(-36,7);g.closePath();g.fill();}
+g.restore();
+}
+// ---- DIVE (hull)
+function dvHull(d){
+var h='',i,slim=dvSlim('p_hull_DIVE'),cs=d.controls||[],dived=!!d.dived,lost=!!d.lost_trim,why=d.refusal?String(d.refusal):'',zi=dvZone(d.zone),ri=dvZone(d.rating);
+// her state, large
+var a=$('dv_state'),ac,al,ar;
+if(lost){ac='red';al='LOST TRIM';ar='ON THE BOTTOM';}
+else if(dived){al='DIVED';ac=why?'red':'lit';ar=why?'CANNOT SURFACE':d.zone?dvIn(d.zone):'';}
+else{al='SURFACED';ac=why?'amber':'green';ar=why?'CANNOT DIVE':'READY TO DIVE';}
+a.className='band '+ac;a.innerHTML='<b>'+al+'</b><span>'+ar+'</span>';
+// the air bank against what it takes to blow her tanks: red when it will not bring her up
+var bank=Number(d.air_bank)||0,amax=Math.max(1,Number(d.air_max)||0),cost=Number(d.blow_cost)||0,lowAir=bank<cost&&(dived||amax<cost),blows=cost>0?Math.floor(bank/cost):0;
+var ap=Math.max(0,Math.min(100,bank/amax*100)),mp=Math.max(0,Math.min(100,cost/amax*100));
+h='<div class="bar dvb '+(lowAir?'low':'ok')+'"><i style="width:'+ap+'%"></i><b style="left:'+mp+'%"></b></div>';
+h+='<div class="sx"><span class="'+(lowAir?'bad':'dim')+'" style="'+(mp>50?'right:'+(100-mp)+'%':'left:'+mp+'%')+'">'+(slim?'TO BLOW':'TO BLOW HER TANKS')+'</span></div>';
+var left=cell(lowAir?'SHORT BY':slim?'IN HAND':'SURFACINGS IN HAND',lowAir?dvN(cost-bank)+(slim?'':' <small>air</small>'):String(blows),lowAir?'bad':blows<2?'amb':'ok',slim?'even':'wide');
+h+='<div class="g">'+cell('BANK',dvN(bank)+' <small>/ '+dvN(amax)+'</small>',lowAir?'bad':'',slim?'wide':'odd')+cell(slim?'TO BLOW':'TO SURFACE',dvN(cost),'',slim?'odd':'even')+left+'</div>';
+$('dv_air').innerHTML=h;
+$('dv_an').innerHTML=lowAir?'TOO LOW TO SURFACE':bank>=amax?'FULL':dived?(d.powered?'REFILLING':'NOT REFILLING'):'FILLS AS SHE DIVES';
+// her ballast tanks against her tiles of hull
+var bal=Number(d.ballast)||0,tiles=Number(d.tiles)||0,trimmed=tiles>0&&bal>=tiles,unit=slim?'':' <small>tiles</small>';
+h='<div class="bar dvb '+(trimmed?'ok':'low')+'"><i style="width:'+(tiles>0?Math.min(100,bal/tiles*100):0)+'%"></i></div>';
+h+='<div class="g" style="margin-top:-5px">'+cell('TANKS',dvN(bal)+unit,trimmed?'':'bad','odd')+cell('HULL',dvN(tiles)+unit,'','even');
+h+=cell(trimmed?'TRIM':'SHORT BY',trimmed?'TRIMMED':dvN(tiles-bal)+' <small>tiles</small>',trimmed?'ok':'bad','wide')+'</div>';
+$('dv_trim').innerHTML=h;$('dv_bn').innerHTML=trimmed?'':'NOT TRIMMED';
+// the bilge, with the most she may carry down and the mark where she loses her trim
+var fill=Math.max(0,Math.min(1,Number(d.fill)||0)),df=Number(d.dive_fill)||0,ff=Number(d.founder_fill)||0,holes=Number(d.holes)||0,wet=df>0&&fill>=df,heavy=ff>0&&fill>=ff;
+h='<div class="bar dvb'+(heavy?' low':wet?' amb':'')+'"><i style="width:'+pct(fill)+'%"></i>'+(df>0?'<b class="g2" style="left:'+df*100+'%"></b>':'')+(ff>0?'<b style="left:'+ff*100+'%;background:#ff5d4a"></b>':'')+'</div>';
+h+='<div class="sx">'+(df>0?'<span class="ok" style="left:'+df*100+'%;margin-left:3px">'+(slim?'DIVE':'TO DIVE')+'</span>':'')+(ff>0?'<span class="bad" style="right:'+(100-ff*100)+'%;margin-right:3px">LOSES TRIM</span>':'')+'</div>';
+h+='<div class="g">'+cell('WATER',pct(fill)+' <small>%</small>',heavy?'bad':wet?'amb':'','odd')+cell('HOLES',String(holes),holes?'bad':'ok','even');
+h+=lost?cell('TO RAISE HER','PATCH, PUMP','bad','wide'):dived?cell('HER TRIM',heavy?'LOSING IT':'HOLDING',heavy?'bad':'ok','wide'):cell('TO DIVE',holes?'PATCH HER':wet?'PUMP HER OUT':'DRY ENOUGH',holes||wet?'bad':'ok','wide');
+$('dv_bilge').innerHTML=h+'</div>';$('dv_fn').innerHTML=pct(fill)+' %';
+// the air in her sealed compartments, the lowest first; on the surface whether she is sealed
+var rs=(d.rooms||[]).slice(0),rmax=Math.max(1,Number(d.room_max)||0);h='';
+if(dived){rs.sort(function(p,q){return (Number(p)||0)-(Number(q)||0);});
+var most=slim?8:12,show=rs.length>most?most-1:rs.length,low=0;
+for(i=0;i<rs.length;i++)if((Number(rs[i])||0)<rmax/3)low++;
+for(i=0;i<show;i++){var v=Number(rs[i])||0;h+='<div class="'+(v<rmax/3?'bad':v<rmax*2/3?'amb':'')+'" title="'+dvN(v)+' of '+dvN(rmax)+' breaths"><i style="width:'+Math.max(0,Math.min(100,v/rmax*100))+'%"></i><span>'+num(v)+'</span></div>';}
+if(show<rs.length)h+='<div class="more"><span>+'+(rs.length-show)+'</span></div>';
+h=rs.length?'<div class="dvrm">'+h+'</div><div class="gr" style="margin-bottom:2px"><span class="k">'+(slim?'BREATHS':'BREATHS, LOWEST FIRST')+'</span><span class="k">FULL AT '+dvN(rmax)+'</span></div>':'<div class="txt bad" style="padding:0 2px 3px 2px">No sealed compartment holds air.</div>';
+$('dv_rn').innerHTML=rs.length?(low?low+' LOW':rs.length+' SEALED'):'NONE';}
+else{h='<div class="g">'+cell(slim?'HULL':'HER HULL',d.unsealed?'OPEN AT '+esc(d.unsealed):'SEALED',d.unsealed?'bad':'ok','wide')+'</div>'+(slim?'':'<div class="k" style="padding:0 2px 3px 2px">THEIR AIR IS READ WHEN SHE IS DIVED</div>');
+$('dv_rn').innerHTML=d.unsealed?'NOT SEALED':'';}
+// the deep plating that rates her for the deep: a section of its own, or a line under the compartments in a narrow window
+var pl=Number(d.plates)||0,pn=Math.max(1,Number(d.plates_needed)||0);
+if(slim)h+='<div class="g">'+cell('DEEP PLATING',d.deep_rated?'FITTED':pl+' <small>/ '+pn+'</small>',d.deep_rated?'ok':'','wide')+'</div>';
+$('dv_rooms').innerHTML=h;$('dv_psec').style.display=slim?'none':'';
+if(d.deep_rated)h='<div class="g">'+cell('RATED FOR',up(d.rating),'ok','wide')+'</div>';
+else h='<div class="gr"><span class="k">'+(slim?'PLATING':'DEEP PLATING')+'</span><span class="v">'+pl+' <small>/ '+pn+(pn==1?' sheet':' sheets')+'</small></span></div><div class="bar dvb"><i style="width:'+Math.min(100,pl/pn*100)+'%"></i></div><div class="g" style="margin-top:-5px">'+cell('RATED FOR',up(d.rating),'','wide')+'</div>';
+$('dv_plate').innerHTML=h;$('dv_pn').innerHTML=d.deep_rated?'DEEP RATED':(pn-pl)+' TO THE DEEP';
+// the station, and the key that dives or surfaces her
+$('dv_lamps').innerHTML=lampH('STATION',d.station?'lit':'red')+lampH(d.powered?'POWERED':'NO POWER',d.powered?'green':d.station?'amber':'')+(slim?'':lampH('AIR REFILL',dived&&d.powered?'green':''));
+h='';
+for(i=0;i<cs.length;i++){var c=String(cs[i]),sub=c=='Dive'?'flood her ballast tanks':c=='Surface'?'blow her tanks: '+dvN(cost)+' air':'';
+h+='<button id="dvk'+i+'" class="wide tall dvkey'+(why?' stop':'')+'" onclick="dvOrd('+i+')" title="'+esc(c)+'">'+up(c)+(sub?'<small>'+sub+'</small>':'')+'</button>';}
+$('dv_ctl').innerHTML=h;$('dv_sn').innerHTML=cs.length?'AT THE BOARD':'READ ONLY';
+$('dv_note').innerHTML=cs.length?'':'<div class="watch">READ ONLY - '+(d.station?'dive and surface her at the diving station.':'she has no diving station to dive her from.')+'</div>';
+// what stops her, then whatever else the board has to say
+var rb='',ws=[];
+if(lost)rb='<div class="dvref red"><b>LOST TRIM</b>'+esc(why||'She is too heavy with water to hold her trim. Patch and pump her out to raise her.')+'</div>';
+else if(why)rb='<div class="dvref'+(dived?' red':'')+'" title="'+esc(why)+'"><b>'+(dived?'CANNOT SURFACE':'CANNOT DIVE')+'</b>'+esc(why)+'</div>';
+if(d.too_deep&&!/deeper than her hull/.test(why))ws.push(['The water '+(dived||lost?'here':'under her')+' is deeper than her hull is built for.',C.red,0,'TOO DEEP FOR HER']);
+if(holes&&!lost&&!/hole/.test(why))ws.push([holes+(holes==1?' hole':' holes')+' in her hull.',C.red,0,holes+(holes==1?' HOLE':' HOLES')]);
+if(d.unsealed&&!/not sealed/.test(why))ws.push(['Her hull is not sealed at '+d.unsealed+'.',C.amber,0,'OPEN AT '+d.unsealed]);
+if(!d.station&&!/no diving station/.test(why))ws.push(['She has no diving station.',C.amber,0,'NO DIVING STATION']);
+if(dived&&d.station&&!d.powered&&bank<amax)ws.push(['The diving station has no power: her air bank does not refill under water.',C.amber,0,'BANK NOT REFILLING']);
+if(!rb&&!ws.length)ws.push([dived?'She can surface: her bank holds the air to blow her tanks.':'She is ready to dive.',C.green,0,dived?'READY TO SURFACE':'READY TO DIVE']);
+dvBoard('dv_',rb,ws,$('dv_osec'));
+// the column last, once its box has its height
+$('dv_rt').innerHTML=d.rating?'RATED: '+up(d.rating):'';
+dvColumn($('dv_colbox'),$('dv_col'),{zone:zi,rating:ri,at:lost?'bottom':dived?'dived':'surface',bad:!!d.too_deep,boat:'sub',under:'UNDER HER',beyond:'BEYOND HER HULL',none:['NO OPEN WATER UNDER HER','NO SEA BELOW']});
+}
+// ---- DIVE (submersible)
+function sbOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='submersible'&&R.page=='DIVE'&&i>=0&&i<cs.length)go('control',cs[i]);}
+// the last ping as tiles to the echo north, east, south and west, 0 for open water, or null when it never pinged.
+// A ping that met open water all round may come as a plain list of the four words.
+function sbSonar(s){
+var out=[],i,v;if(!s||typeof s!='object')return null;
+if(s instanceof Array){if(!s.length)return null;return [0,0,0,0];}
+for(i=0;i<4;i++){v=s[CARD[i]];out.push(known(v)&&Number(v)>0?Number(v):0);}
+return out;
+}
+// the sonar rose, north up: a beam each way out to the rock it met, or to the rim over open water
+function sbRose(d,sn){
+var cv=$('sbm_rose'),g=canvasIn($('sbm_rosebox'),cv);if(!g)return;
+var W=cv.width,H=cv.height,cx=Math.round(W/2),cy=Math.round(H/2),r=Math.max(24,Math.min(W/2-20,H/2-18)),range=Math.max(1,Number(d.sonar_range)||0),S=r/range,i,p,q,ls=['N','E','S','W'],rad=Math.PI/180;
+function pt(deg,far){var t=deg*rad;return [cx+Math.sin(t)*far,cy-Math.cos(t)*far];}
+function seg(m,n){g.beginPath();g.moveTo(m[0],m[1]);g.lineTo(n[0],n[1]);g.stroke();}
+function wedge(deg,r0,r1,half){g.beginPath();g.arc(cx,cy,r1,(deg-half-90)*rad,(deg+half-90)*rad);g.arc(cx,cy,r0,(deg+half-90)*rad,(deg-half-90)*rad,true);g.closePath();}
+// beside a beam, clear of it: text for the beam at deg, far out along it and off pixels to its side
+function beside(text,deg,far,off,col,font){p=pt(deg,far);g.font=font;g.fillStyle=col;if(deg%180==0){g.textAlign='left';g.fillText(text,p[0]+off,p[1]+4);}else{g.textAlign='center';g.fillText(text,p[0],p[1]-off);}}
+g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();g.arc(cx,cy,r/2,0,Math.PI*2);g.stroke();
+g.strokeStyle=C.ring;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke();
+for(i=0;i<360;i+=15){var major=i%90==0;g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;seg(pt(i,r),pt(i,r-(major?8:i%45==0?6:3)));}
+g.font='bold 12px '+FONT;g.textAlign='center';g.textBaseline='middle';
+for(i=0;i<4;i++){p=pt(i*90,r+10);g.fillStyle=i==0?C.hot:C.dim;g.fillText(ls[i],p[0],p[1]+1);}
+g.textBaseline='alphabetic';g.font='10px '+FONT;g.fillStyle=C.dim;g.textAlign='left';
+p=pt(45,r/2);g.fillText(dvN(range/2),p[0]+4,p[1]-3);p=pt(45,r);g.fillText(dvN(range),p[0]+4,p[1]-3);
+if(sn)for(i=0;i<4;i++){var e=sn[i],deg=i*90,re=e>0?Math.min(r,e*S):r,near=e>0&&e<=3,col=e>0?(near?C.red:C.amber):C.fg;
+g.globalAlpha=0.16;g.fillStyle=C.fg;wedge(deg,0,re,9);g.fill();g.globalAlpha=1;
+g.strokeStyle=C.mid;g.lineWidth=1;seg(pt(deg,0),pt(deg,re));
+if(e>0){var half=Math.max(16,Math.min(60,Math.asin(Math.min(1,7/re))/rad)),wide=Math.sin(half*rad)*re;
+if(re<r-2){g.fillStyle=near?'#1d0b09':'#1f1a0a';wedge(deg,re,r-1,half);g.fill();}
+g.strokeStyle=col;g.lineWidth=4;g.beginPath();g.arc(cx,cy,re,(deg-half-90)*rad,(deg+half-90)*rad);g.stroke();
+beside(String(e),deg,re,wide+7,col,'bold 12px '+FONT);}
+else{p=pt(deg,r-3);q=pt(deg,r-13);var sx=Math.cos(deg*rad)*5,sy=Math.sin(deg*rad)*5;g.fillStyle=C.fg;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0]+sx,q[1]+sy);g.lineTo(q[0]-sx,q[1]-sy);g.closePath();g.fill();
+if(r>=70)beside('OPEN',deg,r-13,10,C.dim,'10px '+FONT);}}
+// her, in the middle
+g.fillStyle=C.bg;g.strokeStyle=sn?C.hot:C.dim;g.lineWidth=2;g.beginPath();g.arc(cx,cy,5,0,Math.PI*2);g.fill();g.stroke();
+g.fillStyle=sn?C.hot:C.dim;g.beginPath();g.arc(cx,cy,2,0,Math.PI*2);g.fill();
+if(!sn){g.font='11px '+FONT;g.textAlign='center';g.fillStyle=C.dim;g.fillText('NO PING YET',cx,cy+r/2+16);}
+}
+function sbDive(d){
+var h='',i,slim=dvSlim('p_submersible_DIVE'),cs=d.controls||[],st=String(d.state||'surface'),under=st=='submerged',dock=st=='docked',why=d.dive_refusal?String(d.dive_refusal):'';
+var bat=Number(d.battery)||0,hl=Number(d.hull)||0,fl=Number(d.flask)||0,foul=!d.breathable,sn=sbSonar(d.sonar),range=Number(d.sonar_range)||0,cr=d.crew||[];
+// where she is, large
+var e=$('sbm_state');e.className='an '+(d.busy||dock?'amber':under?(d.too_deep?'red':'cyan'):'green');
+e.innerHTML=(d.busy?'CHANGING DEPTH':dock?'IN '+up(d.docked_in||'a bay'):under?(d.zone?dvIn(d.zone):'UNDER WATER'):'AFLOAT')+'<b>'+(dock?'DOCKED':under?'SUBMERGED':'SURFACE')+'</b>';
+// the seats, the pilot's marked
+var seats=Math.max(Number(d.seats)||0,cr.length),pilot=false;
+for(i=0;i<seats;i++){var m=cr[i];
+if(!m){h+='<div class="cw vno"><span class="vd"></span><span class="cm dim">EMPTY SEAT</span></div>';continue;}
+if(m.pilot)pilot=true;
+h+='<div class="cw sbc'+(m.awake?(m.pilot?' key':''):' vdn')+'"><span class="vd '+(m.awake?'g':'r')+'"></span><span class="cm" title="'+esc(m.name)+'">'+up(m.name)+'</span><span class="cs '+(m.awake?(m.pilot?'':'dim'):'bad')+'">'+(m.awake?(m.pilot?'PILOT':'ABOARD'):(m.pilot?'PILOT, OUT':'OUT COLD'))+'</span></div>';}
+$('sbm_crew').innerHTML=h;$('sbm_cn').innerHTML=cr.length+' OF '+seats;
+// the last ping, in figures under the rose
+h='';
+for(i=0;i<4;i++){var t=sn?sn[i]:0;h+='<div class="ft'+(i?' r':'')+'"><span class="k">'+(slim?CARD[i].charAt(0).toUpperCase():CARD[i].toUpperCase())+'</span>'+(!sn?'<b class="dim sbo">- -</b>':t>0?'<b class="'+(t<=3?'bad':'amb')+'">'+dvN(t)+'</b>':'<b class="ok sbo">OPEN</b>')+'</div>';}
+$('sbm_echo').innerHTML=h;
+$('sbm_sn').innerHTML=!sn?'NO PING YET':(under?'':'LAST PING &middot; ')+'RANGE '+dvN(range)+(slim&&!under?'':' TILES');
+// the cabin air and the lamps
+var o2=Number(d.oxygen)||0,fresh=Math.max(1,Number(d.oxygen_fresh)||0);
+h=bar('OXYGEN',o2/fresh,num(o2,1)+' <small>/ '+dvN(fresh)+' kPa</small>');
+h+='<div class="g" style="margin-top:-5px">'+cell('CO2',num(d.co2,1)+' <small>kPa</small>','','odd')+cell(slim?'TEMP':'CABIN',num(d.cabin_temp,1)+' <small>&deg;C</small>','','even')+'</div>';
+$('sbm_air').innerHTML=h;$('sbm_an').innerHTML=foul?'FOUL':'BREATHABLE';
+$('sbm_lamps').innerHTML=lampH(foul?'AIR FOUL':'AIR GOOD',foul?'red':'green')+lampH(d.lamps?'LAMPS LIT':'LAMPS OUT',d.lamps?'lit':'');
+// battery, hull and flask: the battery warns under a fifth, the hull is rated a zone shallower under half
+$('sbm_gauges').innerHTML=bar('BATTERY',bat,pct(bat)+' <small>%</small>',[[0.2,0]],0.2)+bar('HULL',hl,pct(hl)+' <small>%</small>',[[0.5,0]],0.5)+bar('OXYGEN FLASK',fl,pct(fl)+' <small>%</small>',null,0.1);
+$('sbm_gn').innerHTML=bat<=0?'BATTERY FLAT':'';
+// the keys this seat has
+var mine=false;h='';
+for(i=0;i<cs.length;i++){var c=String(cs[i]),big=/^(Dive|Surface|Dock|Launch)$/.test(c);if(big)mine=true;
+h+='<button id="sbmk'+i+'" class="'+(big?'stop':c=='Lamps off'?'on':'')+(cs.length%2&&i==cs.length-1?' wide':'')+'" onclick="sbOrd('+i+')" title="'+esc(c)+'">'+esc(c)+'</button>';}
+$('sbm_ctl').innerHTML=h;$('sbm_who').innerHTML=!cs.length?(d.busy?'BUSY':'WATCHING'):mine?'PILOT':'CREW';
+$('sbm_note').innerHTML=cs.length?(mine?'':'<div class="watch">The pilot dives, surfaces, docks and launches her.</div>'):'<div class="watch">'+(d.busy?'She is changing depth: the keys come back when she is there.':'No key is to hand just now.')+'</div>';
+// what stops a dive, then the notices
+var rb='',ws=[];
+if(why&&!dock)rb='<div class="dvref" title="'+esc(why)+'"><b>CANNOT DIVE</b>'+esc(why)+'</div>';
+if(foul)ws.push(['The cabin air is foul.',C.red,1,'AIR FOUL']);
+if(d.too_deep)ws.push(['The water here is deeper than the hull is rated for.',C.red,0,'TOO DEEP']);
+if(bat<=0){if(!/battery is flat/.test(why)||dock)ws.push(['The battery is flat. Find a charger.',C.red,0,'BATTERY FLAT']);}
+else if(bat<0.2)ws.push(['The battery is low.',C.amber,0,'BATTERY LOW']);
+if(hl<0.5)ws.push(['The hull is battered: it is rated for '+String(d.rating||'less')+' until it is mended.',C.amber,0,'HULL BATTERED']);
+if(fl<=0)ws.push(['The oxygen flask is empty.',C.amber,0,'FLASK EMPTY']);
+if(cr.length&&!pilot)ws.push(['Nobody has the pilot\'s seat.',C.amber,0,'NO PILOT']);
+if(d.bay_near)ws.push(['A docking bay is close: '+d.bay_near+'.',C.green,0,'BAY CLOSE']);
+if(d.busy)ws.push(['She is changing depth.',C.fg,0,'CHANGING DEPTH']);
+dvBoard('sbm_',rb,ws,$('sbm_osec'),'sbm_note');
+// the canvases last, once their boxes have their size
+$('sbm_rt').innerHTML=d.rating?'RATED: '+up(d.rating):'';
+dvColumn($('sbm_colbox'),$('sbm_col'),{zone:dvZone(d.zone),rating:dvZone(d.rating),at:dock?'docked':under?'dived':'surface',bad:!!d.too_deep,boat:'pod',under:'UNDER HER',beyond:'BEYOND THE HULL',none:['HER DEPTH READS WHEN SHE IS DOWN','READS WHEN DOWN']});
+sbRose(d,sn);
+}
 // ---- an airship (kind airship): HELM and GAS
 function asOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='airship'&&R.page=='HELM'&&i>=0&&i<cs.length)go('control',cs[i]);}
 function asTel(n){asOrd(hasCtl(TEL[n]));}
@@ -2187,7 +2849,187 @@ $('vc_fuel').innerHTML=h;
 vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds};
+
+// ---- a character's own pages (personal_mfd.dm): HEALTH, NEEDS, GEAR, CONDITIONS
+// A panel is rewritten only when what it shows changes: the readings come
+// twice a second, and a click or a scrolled list must outlast them.
+var PUT={};
+function put(id,h){if(PUT[id]===h)return;PUT[id]=h;$(id).innerHTML=h;}
+function up(t){return esc(t===null||t===undefined?'':t).toUpperCase();}
+function has(a,w){for(var i=0;a&&i<a.length;i++)if(a[i]==w)return true;return false;}
+function thou(n){return String(Math.round(Number(n)||0)).replace(/\B(?=(\d{3})+$)/g,' ');}
+function own(o,k){return Object.prototype.hasOwnProperty.call(o,k)?o[k]:undefined;}
+var ORANGE='#ff9a3d';
+var GC=[C.mid,C.green,'#ffe066',ORANGE,C.red],GW=['UNHURT','LIGHT','HURT','BAD','GRAVE'];
+// the doll faces the viewer: its right side is on the left of the screen
+var DOLL={head:[78,0,44,42],chest:[62,46,76,78],groin:[62,128,76,40],r_arm:[32,46,26,84],l_arm:[142,46,26,84],r_hand:[26,134,32,28],l_hand:[142,134,32,28],r_leg:[62,172,36,100],l_leg:[102,172,36,100],r_foot:[50,276,48,22],l_foot:[102,276,48,22]};
+var FEEL={none:'ok',fine:'ok',numbed:'dim',sore:'',aching:'amb',pain:'amb','light-headed':'amb','short of breath':'amb','sick all over':'amb','severe pain':'bad',agony:'bad',faint:'bad',fading:'bad',gasping:'bad','very sick':'bad'};
+var FEELC={ok:C.green,dim:C.dim,amb:C.amber,bad:C.red};
+function feel(w){return own(FEEL,String(w))||'';}
+function markC(m){m=String(m);return /^(bleeding|broken|necrotic|useless)$/.test(m)?C.red:/^(dislocated|deep ache)/.test(m)?C.amber:m=='splinted'?C.fg:m=='bandaged'?C.green:'#8d979c';}
+function tag(t,col){return '<span class="tag" style="color:'+col+'">'+up(t)+'</span>';}
+function limbsHurt(d){var ls=d.limbs||[],i,n=0;for(i=0;i<ls.length;i++)if(ls[i].missing||ls[i].grade>0)n++;return n;}
+
+// ---- HEALTH
+function health(d){
+var ls=d.limbs||[],i,j,h='',dh='',L,g,ms,col,p,any,hurt=limbsHurt(d);
+for(i=0;i<ls.length;i++){L=ls[i];g=Math.max(0,Math.min(4,Math.round(Number(L.grade)||0)));ms=L.marks||[];col=GC[g];
+p=own(DOLL,String(L.part));
+if(p){var box='left:'+Math.round(p[0]*1.2-20)+'px;top:'+Math.round(p[1]*1.2)+'px;width:'+Math.round(p[2]*1.2-2)+'px;height:'+Math.round(p[3]*1.2-2)+'px';
+if(L.missing)dh+='<div class="dp gone" style="'+box+'" title="'+esc(L.name)+': missing"></div>';
+else dh+='<div class="dp" style="'+box+';border-color:'+col+(g?';background:'+col:'')+'" title="'+esc(L.name)+': '+GW[g].toLowerCase()+'">'+(has(ms,'bleeding')?'<b>&bull;</b>':'')+(has(ms,'broken')?'<b class="bk">&times;</b>':'')+'</div>';}
+h+='<div class="hl"><div class="hn"><div class="hname">'+up(L.name)+'</div><div class="hg" style="color:'+(L.missing?C.red:g?col:C.dim)+'">';
+if(L.missing)h+='GONE';
+else{for(j=1;j<=4;j++)h+='<i class="pip"'+(j<=g?' style="background:'+col+'"':'')+'></i>';h+=' '+GW[g];}
+h+='</div></div><div class="hm">';any=false;
+if(L.missing){h+=tag('missing',C.red);any=true;}
+else{if(L.pain){h+='<span class="tag" style="border-color:transparent;padding-left:0;color:'+(FEELC[feel(L.pain)]||C.hot)+'">'+up(L.pain)+'</span>';any=true;}
+for(j=0;j<ms.length;j++){h+=tag(ms[j],markC(ms[j]));any=true;}}
+if(!any)h+='<span class="tag" style="border-color:transparent;padding-left:0;color:#35626c">NOTHING TO NOTE</span>';
+h+='</div></div>';}
+put('h_doll','<span class="dside" style="left:0">RIGHT</span><span class="dside" style="right:0">LEFT</span>'+dh);
+if(!PUT.h_key){h_key();}
+put('h_limbs',h||'<div class="dim" style="padding:6px 2px">No limbs to read.</div>');
+put('h_hurt',hurt?hurt+' HURT':'SOUND');
+put('h_ln',d.bleeding?d.bleeding+' BLEEDING':'');
+// the body as a whole
+var bl=Number(d.bleeding)||0;
+h=cell('PAIN',up(d.pain||'-'),feel(d.pain),'wide')+cell('BLOOD',up(d.blood||'-'),feel(d.blood),'wide')+cell('BREATH',up(d.breath||'-'),feel(d.breath),'wide')+cell('SICKNESS',up(d.sick||'-'),feel(d.sick),'wide');
+h+=cell('BLEEDING',bl?bl+' <small>'+(bl>1?'PLACES':'PLACE')+'</small>':'NO',bl?'bad':'ok','wide');
+put('h_vit',h);
+var st=d.stamina;
+put('h_sta',st===undefined||st===null?'<div class="dim" style="padding-bottom:6px">No reading.</div>':bar('STAMINA',st/100,Math.round(st)+' <small>%</small>',[[0.25,0]],0.25));
+var t=Math.max(-4,Math.min(4,Math.round(Number(d.temp)||0))),a=Math.abs(t),tc=a==0?C.green:a==1?C.fg:a==2?C.amber:C.red;
+h='<div id="h_temp">';
+for(i=-4;i<=4;i++){var lit=i==t,mid=(t<0&&i>t&&i<0)||(t>0&&i<t&&i>0);
+h+='<div class="tc'+(i==0?' z':'')+(i==4?' last':'')+'" style="'+(lit?'background:'+tc+';border-color:'+tc+';color:#04090c':mid?'border-color:'+tc+';color:'+tc:'')+'">'+(i>0?'+':'')+i+'</div>';}
+h+='</div><div class="gr"><span class="k">COLD</span><span class="v" style="color:'+tc+'">'+up(d.temp_word||'')+'</span><span class="k">HOT</span></div>';
+put('h_warm',h);
+}
+function h_key(){
+var i,h='';
+for(i=0;i<5;i++)h+='<div class="ky"><i style="border-color:'+GC[i]+(i?';background:'+GC[i]:'')+'"></i>'+GW[i]+'</div>';
+h+='<div class="ky"><i style="border:1px dashed #4f8f9a"></i>GONE</div><div class="ky"><b>&bull;</b>BLEEDING</div><div class="ky"><b class="bk">&times;</b>BROKEN</div>';
+put('h_key',h);
+}
+function healthSay(d){
+var n=limbsHurt(d),bl=Number(d.bleeding)||0,t=n?n+' of '+(d.limbs||[]).length+' parts hurt':'No part of you is hurt';
+t+=bl?', '+bl+' bleeding. ':'. ';
+t+='Pain: '+(d.pain||'-')+'. ';
+if(d.stamina!==undefined&&d.stamina!==null)t+='Stamina '+Math.round(d.stamina)+'%. ';
+t+='Warmth: '+(d.temp_word||'-')+'. Blood: '+(d.blood||'-')+'. Breath: '+(d.breath||'-')+'.';
+if(d.sick&&d.sick!='fine')t+=' Feeling '+d.sick+'.';
+return t;
+}
+
+// ---- NEEDS
+function marked(share,col,marks,tall){
+var i,h='<div class="bar'+(tall?' tall':'')+'"><i style="width:'+pct(share)+'%;background:'+col+'"></i>',l='';
+for(i=0;marks&&i<marks.length;i++){h+='<b style="left:'+(marks[i][0]*100)+'%;background:'+marks[i][1]+'"></b>';if(marks[i][2])l+='<span style="left:'+(marks[i][0]*100)+'%">'+marks[i][2]+'</span>';}
+return h+'</div>'+(l?'<div class="mk">'+l+'</div>':'');
+}
+function urge(label,o){
+var s=Math.max(0,Math.min(3,Math.round(Number(o&&o.stage)||0))),w=['NO URGE','NEED TO GO','REALLY NEED TO GO','URGENT'],c=[C.green,C.fg,C.amber,C.red],i,h='<div class="gr"><span class="k">'+label+'</span><span class="v" style="color:'+c[s]+'">'+w[s]+'</span></div><div class="stg">';
+for(i=1;i<=3;i++)h+='<div class="nt'+(i==3?' last':'')+'" style="'+(i<=s?'background:'+c[s]+';border-color:'+c[s]+';color:#04090c':'')+'">'+i+'</div>';
+return h+'</div>';
+}
+function needs(d){
+var h,i,cm=Number(d.calories_max)||1,cal=Number(d.calories)||0,mk=d.calories_marks||{},ms=[];
+var cc=cal<(Number(mk.low)||0)?C.red:cal<(Number(mk.lean)||0)?C.amber:C.fg;
+var nm=[['low',C.red,'LOW'],['lean',C.amber,'LEAN'],['healthy',C.green,'HEALTHY'],['set_point',C.hot,'SET POINT']];
+for(i=0;i<nm.length;i++)if(Number(mk[nm[i][0]])>0)ms.push([Math.min(1,Number(mk[nm[i][0]])/cm),nm[i][1],nm[i][2]]);
+put('n_cw',up(d.calories_word||''));
+h='<div class="gr"><span class="k">CALORIES</span><span class="v" style="color:'+(cc==C.fg?C.hot:cc)+'">'+thou(cal)+' <small>/ '+thou(cm)+' kcal</small></span></div>'+marked(cal/cm,cc,ms,1);
+h+='<div class="gr"><span class="k">WORK IN HAND</span><span class="v">'+(d.work_hours===undefined||d.work_hours===null?'<small>- -</small>':'about '+esc(d.work_hours)+' <small>'+(d.work_hours==1?'hour':'hours')+'</small>')+'</span></div>';
+put('n_cal',h);
+// water and the stomach, which fills past full
+var wa=Number(d.water)||0,sm=Math.max(100,Number(d.stomach_max)||100),sto=Number(d.stomach)||0;
+h=bar('WATER',wa/100,Math.round(wa)+' <small>%</small>',[[0.25,0]],0.25);
+h+='<div class="gr"><span class="k">STOMACH</span><span class="v'+(d.stuffed?' amb':'')+'">'+(d.stuffed?'<small class="amb">STUFFED</small> ':'')+Math.round(sto)+' <small>%</small></span></div>'+marked(sto/sm,d.stuffed||sto>100?C.amber:C.fg,sm>100?[[100/sm,C.green,'FULL']]:null);
+put('n_ws',h);
+var mal=Number(d.malnourishment)||0,mw=d.malnourish_word,mc=!mw?C.fg:/severe/.test(String(mw))?C.red:C.amber;
+put('n_mw',mw?up(mw):'NOURISHED');
+h='<div class="gr"><span class="k">MALNOURISHMENT</span><span class="v" style="color:'+(mw?mc:C.green)+'">'+Math.round(mal)+' <small>/ 100</small></span></div>'+marked(mal/100,mc,null);
+h+='<div class="w" style="margin:-4px 0 0 0;white-space:normal;color:'+(d.scurvy?C.amber:C.dim)+';border-left-color:'+(d.scurvy?C.amber:C.ring)+'">'+(d.scurvy?esc(d.scurvy):'No scurvy.')+'</div>';
+put('n_mal',h);
+var tiers=['horrible','bad','neutral','good','excellent'],tcol=[C.red,C.amber,C.fg,C.green,C.green];
+h='';for(i=0;i<5;i++)h+='<div class="tier'+(i==4?' last':'')+'" style="'+(tiers[i]==d.mood_word?'background:'+tcol[i]+';border-color:'+tcol[i]+';color:#04090c':'')+'">'+tiers[i].toUpperCase()+'</div>';
+put('n_tiers',h);
+put('n_mv',up(d.mood_word||''));
+put('n_toilet',urge('BLADDER',d.bladder)+urge('BOWELS',d.bowels));
+// cleanliness
+var hy=Number(d.hygiene)||0,hm=d.hygiene_marks||{},hw=String(d.hygiene_word||''),hc=hw=='filthy'?C.red:hw=='a bit dirty'?C.amber:hw=='very clean'?C.green:C.fg;ms=[];
+if(Number(hm.dirty)>0)ms.push([Number(hm.dirty)/100,C.red,'DIRTY']);
+if(Number(hm.clean)>0)ms.push([Number(hm.clean)/100,C.green,'CLEAN']);
+put('n_hw',up(hw));
+h='<div class="gr"><span class="k">HYGIENE</span><span class="v" style="color:'+(hc==C.fg?C.hot:hc)+'">'+Math.round(hy)+' <small>%</small></span></div>'+marked(hy/100,hc,ms);
+h+='<div class="lamps">'+lampH(d.fleas?'FLEAS':'NO FLEAS',d.fleas?'red':'')+'</div>';
+put('n_hyg',h);
+var dp=d.dirty_parts||[];h='';
+for(i=0;i<dp.length;i++){var dt=String(dp[i].dirt||'').replace(/\s*\(covered\)/,'');
+h+='<div class="dr"><span>'+up(dp[i].name)+'</span><span class="'+(/filthy|waste|blood/.test(dt)?'bad':'amb')+'">'+up(dt)+(dp[i].covered?' <small class="dim">UNDER CLOTHES</small>':'')+'</span></div>';}
+put('n_dirty',h||'<div class="dr dim" style="border:0"><span>No part of you is dirty.</span></div>');
+}
+function needsSay(d){
+var t='Energy: '+(d.calories_word||'-')+', '+thou(d.calories)+' kcal';
+if(d.work_hours!==undefined&&d.work_hours!==null)t+=', about '+d.work_hours+(d.work_hours==1?' hour':' hours')+' of work in hand';
+t+='. Water '+Math.round(Number(d.water)||0)+'%. Stomach '+Math.round(Number(d.stomach)||0)+'%'+(d.stuffed?', stuffed':'')+'. ';
+if(d.malnourish_word)t+='You are '+d.malnourish_word+'. ';
+t+='You are '+(d.hygiene_word||'-')+(d.fleas?' and have fleas':'')+'. Mood: '+(d.mood_word||'-')+'.';
+return t;
+}
+
+// ---- GEAR
+function condC(p){return p<=30?C.red:p<=55?ORANGE:p<=75?C.amber:p<=90?C.fg:C.green;}
+function mini(p,w){p=Math.max(0,Math.min(100,Number(p)||0));return '<span class="mb" style="width:'+w+'px"><i style="width:'+p+'%;background:'+condC(p)+'"></i></span>';}
+function look(i){var it=(R.d&&R.d.items)||[];if(R.kind=='personal'&&R.page=='GEAR'&&i>=0&&i<it.length)go('look',it[i].slot);}
+function gear(d){
+var it=d.items||[],i,j,h='',I,p,ps,c,dw;
+for(i=0;i<it.length;i++){I=it[i];p=I.condition;ps=I.parts||[];dw=String(I.dirt_word||'');
+h+='<div class="qi" onclick="look('+i+')" title="Look at '+esc(I.name)+'"><div class="qm"><span class="q1">'+up(I.slot)+'</span><span class="q2">'+esc(I.name)+'</span>';
+if(p===undefined||p===null)h+='<span class="q3 dim">-</span><span class="q4"></span><span class="q5"></span>';
+else{p=Math.round(Number(p)||0);c=condC(p);h+='<span class="q3">'+mini(p,110)+'</span><span class="q4" style="color:'+c+'">'+p+'%</span><span class="q5" style="color:'+c+'">'+up(I.word||'')+'</span>';}
+h+='<span class="q6 '+(dw=='clean'?'dim':dw=='a bit dirty'?'amb':dw?'bad':'')+'">'+up(dw)+(dw&&dw!='clean'&&I.dirt!==undefined&&I.dirt!==null?' <small>'+Math.round(I.dirt)+'%</small>':'')+'</span>';
+h+='<span class="q7">'+(I.fleas?tag('fleas',C.red):'')+'</span></div>';
+if(ps.length){h+='<div class="qs">';
+for(j=0;j<ps.length;j++){var pp=Math.round(Number(ps[j].condition)||0);h+='<span class="qp"><span class="k">'+up(ps[j].name)+'</span> '+mini(pp,40)+' <span style="color:'+condC(pp)+'">'+pp+'%</span></span>';}
+h+='</div>';}
+h+='</div>';}
+put('q_n',it.length?it.length+(it.length==1?' ITEM':' ITEMS'):'');
+put('q_list',h||'<div class="dim" style="padding:8px 2px">You wear and hold nothing.</div>');
+}
+function gearSay(d){
+var it=d.items||[],i,j,w=null,wp=101,ps,fl=0,t;
+if(!it.length)return 'You wear and hold nothing.';
+for(i=0;i<it.length;i++){if(it[i].fleas)fl++;
+if(typeof it[i].condition=='number'&&it[i].condition<wp){wp=it[i].condition;w=it[i].name+' ('+(it[i].word||wp+'%')+')';}
+ps=it[i].parts||[];for(j=0;j<ps.length;j++)if(typeof ps[j].condition=='number'&&ps[j].condition<wp){wp=ps[j].condition;w='the '+String(ps[j].name).toLowerCase()+' of '+it[i].name+' ('+wp+'%)';}}
+t=it.length+(it.length==1?' item':' items')+' worn or held.';
+if(w&&wp<=75)t+=' In the worst state: '+w+'.';
+if(fl)t+=' Fleas in '+fl+(fl==1?' garment.':' garments.');
+return t+' Click a row to look at the item.';
+}
+
+// ---- CONDITIONS
+function condCount(d){var ls=d.list||[],i,n={bad:0,warn:0,note:0};for(i=0;i<ls.length;i++){if(ls[i].level=='bad')n.bad++;else if(ls[i].level=='warn')n.warn++;else n.note++;}return n;}
+function conds(d){
+var ls=d.list||[],nm=['SERIOUS','WATCH','NOTE'],cc=[C.red,C.amber,C.fg],n=condCount(d),i,k,h='',lv,two=ls.length>16,half=Math.ceil(ls.length/2),m=0;
+// a long list goes in two columns, read down the left one first
+for(k=0;k<3;k++)for(i=0;i<ls.length;i++){lv=ls[i].level=='bad'?0:ls[i].level=='warn'?1:2;if(lv!=k)continue;
+if(two&&m==half)h+='</div><div class="ccol last">';m++;
+h+='<div class="cs'+(two?' c2':'')+'" style="border-left-color:'+cc[k]+'"><span class="cl" style="color:'+cc[k]+'">'+nm[k]+'</span><span class="ct" title="'+esc(ls[i].text)+'">'+esc(ls[i].text)+'</span><span class="ch" title="'+esc(ls[i].help||'')+'">'+esc(ls[i].help||'')+'</span></div>';}
+put('c_n',ls.length?(n.bad?n.bad+' SERIOUS &middot; ':'')+(n.warn?n.warn+' TO WATCH &middot; ':'')+(n.note?n.note+(n.note==1?' NOTE':' NOTES'):'')+(n.note?'':'&nbsp;'):'');
+if(two)h='<div class="ccols"><div class="ccol">'+h+'</div></div>';
+put('c_list',h||'<div id="c_clear"><div class="cbig">ALL CLEAR</div>Nothing ails you just now.</div>');
+}
+function condSay(d){
+var n=condCount(d),t=[];
+if(!(d.list||[]).length)return 'Nothing ails you just now.';
+if(n.bad)t.push(n.bad+' serious');if(n.warn)t.push(n.warn+' to watch');if(n.note)t.push(n.note+(n.note==1?' note':' notes'));
+return t.join(', ')+'. The worst come first, each with what helps.';
+}
+var PSTAT={HEALTH:healthSay,NEEDS:needsSay,GEAR:gearSay,CONDITIONS:condSay};
 
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;
 if(e.ctrlKey||e.altKey||e.metaKey)return;
@@ -2198,6 +3040,7 @@ else if(R.kind=='hull'&&SHOWN=='hull/HELM'){var o=helmOrder(k);if(o!==null){used
 else if(R.kind=='hull'&&SHOWN=='hull/CHART'&&k==66){used=true;var bc=hasCtl('Make for a berth');if(bc>=0&&!e.repeat){go('control','Make for a berth');flash('cb_h'+bc);}}
 else if(R.kind=='airship'&&SHOWN=='airship/HELM'){var ao=asKey(k);if(ao!==null){used=true;var ai=ao?hasCtl(ao):-1;if(ai>=0&&!e.repeat){go('control',ao);for(i=0;i<4;i++)if(TEL[i]==ao)flash('ast'+i);flash('ask'+ai);}}}
 else if(R.kind=='aircraft'&&SHOWN=='aircraft/FLIGHT'){for(i=0;i<FKEYS.length;i++)if(FKEYS[i][0]==k){used=true;if(R.d&&R.d.pilot&&!e.repeat){fly(FKEYS[i][1]);flash('fk_'+FKEYS[i][1]);}break;}}
+else if(R.kind=='train'&&SHOWN=='train/TRAIN'&&(k==37||k==39)){used=true;tpage(TPG+(k==39?1:-1));}
 if(!used)return;
 if(e.preventDefault)e.preventDefault();return false;};
 window.onresize=function(){render();};

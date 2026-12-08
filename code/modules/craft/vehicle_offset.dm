@@ -40,6 +40,8 @@ var/global/list/vehicle_offset_riders = list()
 /proc/vehicle_offset_snap_all()
 	for (var/datum/vehicle_offset/O in vehicle_offsets)
 		O.snap()
+	// Frame vehicles drawn turned for free steering are drawn square (craft/vehicle_free_steer_frame.dm).
+	steer_square_all_axes()
 
 // The tiles an atom covers: its bounds, plus its step offset when with_step is set.
 /// Returns the turfs that A covers, optionally including its pixel step.
@@ -399,9 +401,17 @@ var/global/list/vehicle_offset_riders = list()
 	var/obj/structure/vehicleparts/axis/A = owner
 	if (!istype(A) || QDELETED(A))
 		return FALSE
+	// Steering at an angle, it faces each way it crosses into (craft/vehicle_free_steer_frame.dm).
+	var/faced = A.steer_face(dir)
 	if (dir != (A.reverse ? OPPOSITE_DIR(A.dir) : A.dir))
+		A.steer_unface(faced)
 		return FALSE
-	return A.do_move() ? TRUE : FALSE
+	try
+		. = A.do_move() ? TRUE : FALSE
+	catch (var/exception/E)
+		A.steer_unface(faced)
+		throw E
+	A.steer_unface(faced)
 
 // A one-object vehicle (motorcycle, boat): its own rules for the tile ahead
 // (water, crashes, grace walls) when it heads that way, then walls beside.
@@ -409,6 +419,13 @@ var/global/list/vehicle_offset_riders = list()
 	var/obj/structure/vehicle/V = owner
 	if (!istype(V) || QDELETED(V))
 		return FALSE
+	// Drawn part way across the next column or row, it must not cut a corner there (craft/vehicle_free_steer.dm).
+	if (!V.steer_corner_open(src, dir))
+		return FALSE
+	// Corner sliding: a sideways crossing only grazes (craft/vehicle_free_steer.dm).
+	var/graze = V.steer_graze(dir)
+	if (!isnull(graze))
+		return graze && ..()
 	// Steering at an angle, it faces each way it crosses into (craft/vehicle_free_steer.dm).
 	var/faced = V.steer_face(dir)
 	var/refused = V.driver && V.driver.dir == dir && !V.do_vehicle_check()

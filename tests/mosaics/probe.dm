@@ -18,6 +18,14 @@
 	return
 /area/mosaic_probe
 	climate = "temperate"
+/obj/map_metadata/mosaic_probe/New()
+	map = src
+/mob/living/human/mosaic_probe/New()
+	species = new /datum/species/human
+	body_build = new /datum/body_build
+	icon_update = FALSE
+/mob/living/human/mosaic_probe/update_icons()
+	return
 var/mosaic_failures = 0
 var/mosaic_runtime_error = FALSE
 /proc/mosaic_check(condition, label)
@@ -33,6 +41,10 @@ var/mosaic_runtime_error = FALSE
 	GLOB.moved_event = new /decl/observ/moved
 	GLOB.dir_set_event = new /decl/observ/dir_set
 	GLOB.destroyed_event = new /decl/observ/destroyed
+	GLOB.stat_set_event = new /decl/observ/stat_set
+	GLOB.name_set_event = new /decl/observ/name_set
+	movementMachine = new
+	new /obj/map_metadata/mosaic_probe
 	try
 		var/obj/item/canvas/mosaic/large/C = new(locate(2, 2, 1))
 		var/cells = C.tiles * 8
@@ -64,7 +76,24 @@ var/mosaic_runtime_error = FALSE
 		mosaic_check(stone.len == 6, "stone tesserae need no further research")
 		qdel(M)
 		mosaic_check(C.loc == locate(3, 3, 1), "breaking a mosaic leaves its tray")
+		mosaic_hand_checks()
 	catch(var/exception/e)
 		mosaic_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = mosaic_failures, "runtime_error" = mosaic_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
+
+/proc/mosaic_hand_checks()
+	var/turf/site = locate(9, 10, 1)
+	var/mob/living/human/mosaic_probe/H = new(locate(9, 9, 1))
+	var/obj/item/canvas/mosaic/tray = new(H)
+	tray.finished = TRUE
+	H.r_hand = tray
+	H.hand = 0
+	tray.nodrop = TRUE
+	mosaic_check(!mosaic_lay(H, tray, site) && tray.loc == H && H.r_hand == tray && !(locate(/obj/structure/mosaic_floor) in site), "a tray that cannot leave the hand does not create a fixture")
+	if (tray.loc != H)
+		return
+	tray.nodrop = FALSE
+	mosaic_check(mosaic_lay(H, tray, site), "releasing the same tray allows a normal retry")
+	var/obj/structure/mosaic_floor/laid = locate() in site
+	mosaic_check(laid?.held_canvas() == tray && !H.r_hand, "the placed mosaic owns the original tray and clears the hand")

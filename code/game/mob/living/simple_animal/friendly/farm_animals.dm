@@ -291,10 +291,11 @@
 		var/mob/living/simple_animal/cattle/L = O
 		var/mob/living/L2 = L.pulledby
 		var/turf/T = get_turf(src)
+		var/road_mode = plough_road
 		if (istype(T, /turf/floor/dirt/flooded) && !locate(/obj/covers/roads/dirt) in get_turf(O))
 			if(do_after(L2, plough_time, src))				//ape double code to not let it build infinite roads over the other
-				if(L.stat == CONSCIOUS)		//no memes for dead cattle  working
-					if(!plough_road)							//dirt/flooded needs to be away from other dirts because it's ploughted field
+				if (L.stat == CONSCIOUS && plough && !plough_raised && L.pulledby == L2 && plough_road == road_mode)		//no memes for dead cattle  working
+					if (!road_mode)							//dirt/flooded needs to be away from other dirts because it's ploughted field
 						T.till_into_field(/turf/floor/dirt/ploughed/flooded)	//returns a different ploughted field than the regular dirt
 					else
 						new/obj/covers/roads/dirt(O.loc)
@@ -304,8 +305,8 @@
 			return										//I hate these double checks and same looking code
 		else											//But its needed unless we rework the ploughing or turf
 			if(do_after(L2, plough_time, src))
-				if(L.stat == CONSCIOUS)
-					if(!plough_road)
+				if (L.stat == CONSCIOUS && plough && !plough_raised && L.pulledby == L2 && plough_road == road_mode)
+					if (!road_mode)
 						T.till_into_field(/turf/floor/dirt/ploughed)
 					else
 						new/obj/covers/roads/dirt(O.loc)

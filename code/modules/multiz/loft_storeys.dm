@@ -1,4 +1,4 @@
-// PROTOTYPE (branch only, not for live): a second storey with no z-level.
+// Storeys with no z-level: a loft over a room and a crawlspace under its floor.
 //
 // A loft is an upper floor built on the street's own level. Its floor and walls
 // are objects on the same tiles as the rooms under them, like the raised deck
@@ -40,11 +40,13 @@
 //   - The person up there has a label at the top of the screen for as long as
 //     they are on the loft (/obj/screen/loft_label).
 //
-// What this prototype leaves out (see the findings write-up): atmospherics,
-// fire, explosions, other sounds, light from lamps on the loft, projectiles crossing
-// storeys, throwing, pulling, animals and NPCs on lofts, saving a person's
-// place on a loft (they wake downstairs), lofts open to the sky, and more than
-// one loft over the same tile.
+// Shots keep to their storey and cross floors only where they were aimed
+// ("Shooting between storeys" below); a crawlspace is "Under the floorboards".
+//
+// Not covered yet (see the findings write-up): atmospherics, fire, explosions,
+// other sounds, light from lamps on the loft, throwing, pulling, animals and
+// NPCs on lofts, saving a person's place on a loft (they wake downstairs),
+// lofts open to the sky, and two lofts stacked over the same tile.
 
 #define LOFT_INVISIBILITY 30
 // A crawlspace under the floorboards is hidden from the loft as well as the
@@ -769,18 +771,95 @@ var/global/list/loft_treads = null
 
 /mob/living/human/verb/toggle_aim_into_floor()
 	set name = "Aim Into Floor"
-	set desc = "Fire blind up into the ceiling or down into the floor when you aim at a bare spot. Use again to change: up, down, level."
+	set desc = "Fire blind up into the ceiling or down into the floor when you aim at a bare spot. Use again to change: up, down, level. Shift+Up and Shift+Down do it with a gun in hand."
 	set category = "IC"
-	switch (aim_into_floor)
-		if (0)
-			aim_into_floor = 1
-			to_chat(src, SPAN_NOTICE("You will fire up into the ceiling when you aim at a bare spot. People you can see are still shot where they are."))
+	set_aim_into_floor(aim_into_floor == 0 ? 1 : (aim_into_floor == 1 ? -1 : 0))
+
+// Shift+Up and Shift+Down (skin.dmf): with a gun in hand, aim up into the
+// ceiling or down into the floor; the same key again levels the aim.
+/mob/living/human/verb/aim_floor_key(way as num)
+	set name = "aim-floor-key"
+	set hidden = TRUE
+	if (!istype(get_active_hand(), /obj/item/weapon/gun))
+		return
+	way = way > 0 ? 1 : -1
+	set_aim_into_floor(aim_into_floor == way ? 0 : way)
+
+// The HUD's up and down buttons (updown_buttons.dm) take loft stairs and
+// floor hatches: up the stairs or down the hatch from the room, back the other
+// way from the top of them.
+/// Returns the stairs or hatch this human could take in direction (UP or DOWN), or null.
+/mob/living/human/proc/updown_loft_stairs(direction)
+	var/turf/here = get_turf(src)
+	if (!here || !isturf(loc))
+		return null
+	if (!loft_floor)
+		for (var/obj/structure/loft_stairs/S in here)
+			if ((S.storey > 0) == (direction == UP))
+				return S
+		return null
+	// Toward the room: down from a loft, up out of a crawlspace.
+	if ((loft_floor.storey > 0) != (direction == DOWN))
+		return null
+	for (var/turf/T in orange(1, here))
+		for (var/obj/structure/loft_stairs/S in T)
+			if (S.top_turf() == here && S.storey == loft_floor.storey)
+				return S
+	return null
+
+/// Returns what the up or down button would do with loft stairs or a hatch here, or null.
+/mob/living/human/proc/updown_loft_offer(direction)
+	var/obj/structure/loft_stairs/S = updown_loft_stairs(direction)
+	if (!S)
+		return null
+	if (!loft_floor)
+		return S.storey > 0 ? "Climb [S]" : "Squeeze down through [S]"
+	return S.storey > 0 ? "Go down [S]" : "Climb out through [S]"
+
+/// Takes loft stairs or a hatch in direction (UP or DOWN). Returns TRUE if there were some to take.
+/mob/living/human/proc/updown_loft_press(direction)
+	var/obj/structure/loft_stairs/S = updown_loft_stairs(direction)
+	if (!S)
+		return FALSE
+	if (!loft_floor)
+		loft_climb(S)
+		return TRUE
+	var/why = S.descent_refusal(src)
+	if (why)
+		to_chat(src, SPAN_WARNING(why))
+		return TRUE
+	loft_leave(get_turf(S))
+	return TRUE
+
+// The HUD's up and down buttons (updown_buttons.dm) aim the same way when a
+// gun is in hand and there is no way up or down to take.
+/// Returns what the up or down button would do with a gun in hand (direction UP or DOWN), or null.
+/mob/living/human/proc/updown_aim_offer(direction)
+	if (!istype(get_active_hand(), /obj/item/weapon/gun))
+		return null
+	var/way = direction == UP ? 1 : -1
+	if (aim_into_floor == way)
+		return "Aim level again"
+	return way > 0 ? "Aim up into the ceiling" : "Aim down into the floor"
+
+/// Aims up or down (direction UP or DOWN) with a gun in hand, or levels the aim. Returns TRUE if it did.
+/mob/living/human/proc/updown_aim(direction)
+	if (!istype(get_active_hand(), /obj/item/weapon/gun))
+		return FALSE
+	var/way = direction == UP ? 1 : -1
+	set_aim_into_floor(aim_into_floor == way ? 0 : way)
+	return TRUE
+
+/// Sets where this human fires blind: 1 up, -1 down, 0 level, and says so.
+/mob/living/human/proc/set_aim_into_floor(way)
+	aim_into_floor = way
+	switch (way)
 		if (1)
-			aim_into_floor = -1
-			to_chat(src, SPAN_NOTICE("You will fire down into the floor when you aim at a bare spot. People you can see are still shot where they are."))
+			to_chat(src, SPAN_NOTICE("You aim up: aiming at a bare spot fires into the ceiling. People you can see are still shot where they are."))
+		if (-1)
+			to_chat(src, SPAN_NOTICE("You aim down: aiming at a bare spot fires into the floor. People you can see are still shot where they are."))
 		else
-			aim_into_floor = 0
-			to_chat(src, SPAN_NOTICE("You aim at your own storey again."))
+			to_chat(src, SPAN_NOTICE("You aim level again."))
 
 /// Returns the storey next to from in direction way (1 up, -1 down) that exists at T, or from when there is none.
 /proc/loft_storey_beside(turf/T, from, way)

@@ -479,6 +479,8 @@ var/global/list/hud_icon_px_cache = list()
 				bar = list(F[3], ox, F[5], oy)
 	var/k = g * size
 	var/list/V = getviewsize(client.view)
+	if (client.view_shown)
+		V = getviewsize(client.view_shown)
 	var/view_w = V[1] * 32
 	var/view_h = V[2] * 32
 	var/x0 = hud_anchor_origin(bar[1], view_w)
@@ -505,6 +507,7 @@ var/global/list/hud_icon_px_cache = list()
 		hud_pixel_scale(B, k)
 		if (client.hud_edit_mode)
 			B.color = hud_tile_locked(B) ? "#ff8a8a" : "#9cff9c"
+	client.hud_laid_out()
 
 /// Applies the player's saved HUD layout and scale to all HUD tiles.
 /mob/living/human/proc/apply_hud_layout()
@@ -514,6 +517,9 @@ var/global/list/hud_icon_px_cache = list()
 	P.sanitize_hud_scale()
 	var/g = P.hud_scale
 	var/list/V = getviewsize(client.view)
+	// The part of a larger view the player sees (mob_view.dm).
+	if (client.view_shown)
+		V = getviewsize(client.view_shown)
 	var/view_w = V[1] * 32
 	var/view_h = V[2] * 32
 	var/list/design = getviewsize(HUD_DESIGN_VIEW)
@@ -589,6 +595,7 @@ var/global/list/hud_icon_px_cache = list()
 		open_storage.orient2hud(src)
 	if (client.hud_edit_mode)
 		hud_edit_tint()
+	client.hud_laid_out()
 
 // Full-screen overlays (damage, blindness, gas mask, field of vision) are
 // 480x480 icons drawn for a 15x15 view. Centre them and scale them up evenly so
@@ -619,7 +626,7 @@ var/global/list/hud_icon_px_cache = list()
 /mob/living/human/hud_storage_shift(x0, y0, w, h)
 	if (!client || !client.prefs)
 		return list(0, 0)
-	var/list/V = getviewsize(client.view)
+	var/list/V = getviewsize(client.shown_view())
 	var/view_w = V[1] * 32
 	var/view_h = V[2] * 32
 	var/g = client.prefs.hud_scale
@@ -642,6 +649,10 @@ var/global/list/hud_icon_px_cache = list()
 	handle.hud_ox = x0 + .[1] * 32
 	handle.hud_ay = "SOUTH"
 	handle.hud_oy = y0 + .[2] * 32
+	// A storage window is placed by tile number, which counts from the edge of the whole view.
+	var/list/pad = client.shown_view_pad()
+	.[1] += pad[1] / 32
+	.[2] += pad[2] / 32
 
 /// Returns the movable handle tile for the storage window, creating it if needed.
 /mob/living/human/proc/hud_storage_tile()

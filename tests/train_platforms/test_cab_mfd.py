@@ -12,6 +12,9 @@ HUD = (ROOT / 'code/_onclick/hud/hud_trains.dm').read_text(encoding='utf-8')
 VEHICLE = (ROOT / 'code/modules/1713/machinery/modular_vehicles/vehicle_mfd.dm').read_text(encoding='utf-8')
 TANK_HUD = (ROOT / 'code/_onclick/hud/hud_tanks.dm').read_text(encoding='utf-8')
 AIRSHIP = (ROOT / 'code/modules/naval/air_hull_mfd.dm').read_text(encoding='utf-8')
+DIVING = (ROOT / 'code/modules/naval/hull_diving.dm').read_text(encoding='utf-8')
+SUBMERSIBLE = (ROOT / 'code/modules/naval/personal_submersible.dm').read_text(encoding='utf-8')
+SUBMERSIBLE_MFD = (ROOT / 'code/modules/naval/submersible_mfd.dm').read_text(encoding='utf-8')
 
 
 def page_html():
@@ -68,9 +71,13 @@ class VehicleMfdSources(unittest.TestCase):
 
     def test_every_hull_page_has_a_layout(self):
         html = page_html()
-        pages = re.search(r'return list\(("[A-Z]+"(?:, "[A-Z]+")*)\)', HULL).group(1)
+        # The tiller's own pages, and DIVE, which it adds for a hull built to dive.
+        pages = re.search(r'\. = list\(("[A-Z]+"(?:, "[A-Z]+")*)\)', HULL).group(1)
         self.assertIn('mfd_kind()\n\treturn "hull"', HULL)
-        for page in re.findall(r'"([A-Z]+)"', pages):
+        self.assertIn('. += "DIVE"', HULL)
+        offered = re.findall(r'"([A-Z]+)"', pages) + ['DIVE']
+        self.assertEqual(offered, ['HELM', 'HULL', 'WATCH', 'CHART', 'DIVE'])
+        for page in offered:
             self.assertIn("id='p_hull_%s'" % page, html)
             self.assertIn("'hull/%s':" % page, html)
 
@@ -301,6 +308,153 @@ class AirshipDisplayPages(unittest.TestCase):
         self.assertIn('.aslb.low i{background:#ff5d4a}', html)
         self.assertIn('@keyframes asfall', html)
         self.assertIn('.aslb.fall i', html)
+
+class DivingDisplayPages(unittest.TestCase):
+    """DIVE: the diving board of a diving hull (kind "hull") and the personal submersible's cockpit (kind "submersible")."""
+
+    def script(self):
+        script = page_html().split('<script>')[1]
+        mine = script[script.index('// ---- diving: the board of a diving hull'):script.index('// ---- an airship (kind airship)')]
+        return script, mine, mine[mine.index('// ---- DIVE (hull)'):mine.index('// ---- DIVE (submersible)')], mine[mine.index('// ---- DIVE (submersible)'):]
+
+    def test_both_dive_pages_have_a_layout(self):
+        html = page_html()
+        self.assertIn('/obj/structure/hull_dive_station/mfd_kind()\n\treturn "hull"', HULL)
+        self.assertIn('/obj/structure/hull_dive_station/mfd_pages(mob/user)\n\treturn ledger() ? list("DIVE") : null', HULL)
+        self.assertIn('. += "DIVE"', HULL)
+        self.assertIn('/obj/structure/submersible/mfd_kind()\n\treturn "submersible"', SUBMERSIBLE_MFD)
+        self.assertIn('/obj/structure/submersible/mfd_pages(mob/user)\n\treturn list("DIVE")', SUBMERSIBLE_MFD)
+        for kind, renderer in (('hull', 'dvHull'), ('submersible', 'sbDive')):
+            self.assertEqual(html.count("id='p_%s_DIVE'" % kind), 1)
+            self.assertIn("'%s/DIVE':%s" % (kind, renderer), html)
+            self.assertEqual(html.count('function %s(d){' % renderer), 1)
+            self.assertIn("key=='%s/DIVE'" % kind, html)
+
+    def test_diving_script_keeps_to_its_own_names(self):
+        # One script for every kind: the diving pages' functions carry the dv and sb
+        # prefixes and none is written twice; they add one table.
+        script, mine, hull, sub = self.script()
+        names = re.findall(r'(?m)^function ([A-Za-z_$][\w$]*)\(', script)
+        added = re.findall(r'(?m)^function ([A-Za-z_$][\w$]*)\(', mine)
+        own = [n for n in added if re.match(r'(dv|sb)[A-Z]', n)]
+        self.assertGreaterEqual(len(own), 10)
+        for name in own:
+            self.assertEqual(names.count(name), 1, name)
+        # Whatever else starts a line as a function is nested in one of them, named as in the other pages.
+        self.assertLessEqual(set(added) - set(own), {'put', 'Y', 'tag', 'pt', 'seg', 'wedge', 'beside'})
+        # Tables are the top-level names in capitals (W, H and the like are locals).
+        self.assertEqual(re.findall(r'(?m)^var ([A-Z_]{3,})=', mine), ['DVZ'])
+        self.assertEqual(len(re.findall(r'(?m)^var DVZ=', script)), 1)
+        # Its ids keep clear of every other page's (sb0, sb1... are the train's stop keys).
+        html = page_html()
+        ids = set(re.findall(r"id='((?:dv|sbm)_\w+)'", html))
+        self.assertGreaterEqual(len(ids), 30)
+        for ident in ids:
+            self.assertEqual(html.count("id='%s'" % ident), 1, ident)
+        self.assertNotRegex(mine, r'id="sb\'\+')
+        self.assertIn('id="sbmk\'+i+\'"', sub)
+        self.assertIn('id="dvk\'+i+\'"', hull)
+
+    def test_dive_keys_send_the_controls_the_reading_offers(self):
+        script, mine, hull, sub = self.script()
+        # A key asks for its own kind and page, and only sends what the reading's controls hold.
+        self.assertIn("function dvOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='hull'&&R.page=='DIVE'&&i>=0&&i<cs.length)go('control',cs[i]);}", mine)
+        self.assertIn("function sbOrd(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='submersible'&&R.page=='DIVE'&&i>=0&&i<cs.length)go('control',cs[i]);}", mine)
+        self.assertEqual(mine.count('go('), 2)
+        self.assertIn('onclick="dvOrd(\'+i+\')"', hull)
+        self.assertIn('onclick="sbOrd(\'+i+\')"', sub)
+        # The diving station takes Dive or Surface; the tiller offers no key and the page says where the keys are.
+        station = HULL[HULL.index('/obj/structure/hull_dive_station/mfd_reading('):]
+        self.assertIn('R["controls"] = list(L.dived ? "Surface" : "Dive")', station)
+        self.assertIn('if (order != "control")', station)
+        self.assertIn('if (value != (L.dived ? "Surface" : "Dive"))', station)
+        tiller = HULL[HULL.index('if ("DIVE")'):HULL.index('/obj/structure/hull_tiller/mfd_order(')]
+        self.assertIn('R["controls"] = list()', tiller)
+        self.assertIn('dive and surface her at the diving station', hull)
+        for word in ("c=='Dive'", "c=='Surface'"):
+            self.assertIn(word, hull)
+        # The submersible's keys, worded as its controls proc words them.
+        controls = SUBMERSIBLE_MFD[SUBMERSIBLE_MFD.index('proc/mfd_dive_controls('):SUBMERSIBLE_MFD.index('/obj/structure/submersible/mfd_order(')]
+        order = SUBMERSIBLE_MFD[SUBMERSIBLE_MFD.index('/obj/structure/submersible/mfd_order('):]
+        self.assertIn('if (order != "control")', order)
+        self.assertIn('value in mfd_dive_controls(user)', order)
+        for control in ('Dive', 'Surface', 'Dock', 'Launch', 'Lamps on', 'Lamps off', 'Sonar ping'):
+            self.assertIn('"%s"' % control, controls)
+            self.assertIn('"%s"' % control, order)
+        self.assertIn('/^(Dive|Surface|Dock|Launch)$/', sub)
+        self.assertIn("c=='Lamps off'", sub)
+
+    def test_dive_pages_take_no_keyboard(self):
+        keys = page_html().split('document.onkeydown=')[1].split('window.onresize')[0]
+        self.assertNotIn('DIVE', keys)
+        self.assertNotIn('submersible', keys)
+        self.assertNotRegex(keys, r'\b(dv|sb)[A-Z]\w*\(')
+
+    def test_hull_dive_page_reads_what_the_ledger_sends(self):
+        script, mine, hull, sub = self.script()
+        reading = DIVING[DIVING.index('proc/dive_reading()'):DIVING.index('// ---------------------------------------------------------------- fittings')]
+        for key in ('dived', 'station', 'powered', 'ballast', 'tiles', 'rating', 'deep_rated', 'plates', 'plates_needed',
+                    'air_bank', 'air_max', 'blow_cost', 'fill', 'dive_fill', 'founder_fill', 'holes', 'lost_trim',
+                    'zone', 'too_deep', 'rooms', 'room_max', 'unsealed', 'refusal'):
+            self.assertRegex(reading, r'R\["%s"\]|"%s" =' % (key, key))
+            self.assertRegex(hull, r'\bd\.%s\b' % key)
+        self.assertRegex(hull, r'\bd\.controls\b')
+        # The three states, large.
+        for word in ("al='SURFACED'", "al='DIVED'", "al='LOST TRIM'"):
+            self.assertIn(word, hull)
+        # The zones are told apart by the names the ledger sends.
+        for zone in ('the shelf', 'open water', 'the deep', 'the abyss'):
+            self.assertIn('return "%s"' % zone, (ROOT / 'code/modules/1713/machinery/modular_vehicles/ships/seabed.dm').read_text(encoding='utf-8'))
+        self.assertIn("var DVZ=['the shelf','open water','the deep','the abyss'];", mine)
+        # The bank is red when it will not bring her up; trimmed means tanks for every tile.
+        self.assertIn('lowAir=bank<cost&&(dived||amax<cost)', hull)
+        self.assertIn('trimmed=tiles>0&&bal>=tiles', hull)
+        self.assertIn('return dive_station() && ballast() >= tiles', DIVING)
+        self.assertIn('wet=df>0&&fill>=df,heavy=ff>0&&fill>=ff', hull)
+        self.assertIn('if (fill() >= HULL_DIVE_MAX_FILL)', DIVING)
+        self.assertIn('if (fill() >= HULL_DIVE_FOUNDER_FILL)', DIVING)
+        # The refusal has a box of its own, and its words are the ledger's.
+        self.assertIn('class="dvref', hull)
+        self.assertIn("'CANNOT SURFACE':'CANNOT DIVE'", hull)
+        self.assertIn('esc(why)', hull)
+        # DM sends FALSE as 0: a flag must not be tested with ===false or ===true.
+        self.assertNotRegex(mine, r'[!=]==\s*(false|true)')
+
+    def test_submersible_page_reads_what_the_submersible_sends(self):
+        script, mine, hull, sub = self.script()
+        gauges = SUBMERSIBLE[SUBMERSIBLE.index('proc/dive_gauges()'):SUBMERSIBLE.index('// ---- The charger ----')]
+        for key in ('state', 'busy', 'docked_in', 'bay_near', 'zone', 'rating', 'too_deep', 'hull', 'battery', 'lamps', 'flask',
+                    'oxygen', 'oxygen_fresh', 'co2', 'cabin_temp', 'breathable', 'crew', 'seats', 'sonar', 'sonar_range',
+                    'dive_refusal'):
+            self.assertIn('"%s" =' % key, gauges)
+            self.assertRegex(sub, r'\bd\.%s\b' % key)
+        self.assertIn('R["controls"] = mfd_dive_controls(user)', SUBMERSIBLE_MFD)
+        self.assertRegex(sub, r'\bd\.controls\b')
+        for key in ('name', 'pilot', 'awake'):
+            self.assertIn('"%s" =' % key, gauges)
+            self.assertRegex(sub, r'\bm\.%s\b' % key)
+        # The three states by the words the submersible sends.
+        self.assertIn('"state" = docked ? "docked" : (submerged() ? "submerged" : "surface")', gauges)
+        self.assertIn("under=st=='submerged',dock=st=='docked'", sub)
+        # The echoes are read by the game's own words for the four ways. Open water is 0, so a
+        # ping that met open water all round still arrives keyed by direction.
+        self.assertIn('last_sonar[dir2text(d)] = run >= SUBMERSIBLE_SONAR_RANGE ? 0 : run + 1', SUBMERSIBLE)
+        self.assertIn('known(v)&&Number(v)>0?Number(v):0', sub)
+        self.assertIn("var CARD=['north','east','south','west'];", script)
+        self.assertIn('v=s[CARD[i]]', sub)
+        self.assertIn('if(s instanceof Array){if(!s.length)return null;return [0,0,0,0];}', sub)
+        # The marks on the gauges are the game's: the battery warns under a fifth, the hull loses a zone under half.
+        self.assertIn('battery < SUBMERSIBLE_BATTERY_MAX / 5', SUBMERSIBLE)
+        self.assertIn('return health < hull_max / 2 ? SEA_ZONE_SHELF : SEA_ZONE_OPEN', SUBMERSIBLE)
+        self.assertIn("bar('BATTERY',bat,pct(bat)+' <small>%</small>',[[0.2,0]],0.2)", sub)
+        self.assertIn("bar('HULL',hl,pct(hl)+' <small>%</small>',[[0.5,0]],0.5)", sub)
+
+    def test_five_page_keys_close_up_when_the_bar_is_narrow(self):
+        html = page_html()
+        self.assertIn("kb.className='';kb.innerHTML=h;if(kb.scrollWidth>kb.clientWidth)kb.className='tight';", html)
+        self.assertIn("+'#'+kb.clientWidth;", html)
+        self.assertIn('#keys.tight .sk{min-width:0;', html)
+
 
 if __name__ == '__main__':
     unittest.main()

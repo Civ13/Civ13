@@ -179,6 +179,15 @@
 
 // --- Flower beds ------------------------------------------------------------------
 
+// Only planted beds need the existing weather tick; no scan of the map or
+// dependency on someone examining the bed while a rain front passes.
+var/global/list/weathered_flower_beds // lazy (GLOBALS RULE)
+
+/proc/flower_beds_weather_step()
+	for (var/obj/structure/flower_bed/B in weathered_flower_beds)
+		if (B.blooming() != B.bloom_on_display)
+			B.update_icon()
+
 /obj/structure/flower_bed
 	name = "flower bed"
 	desc = "A raised bed of earth in a low wooden edging. Plant flower seeds in it, then keep it watered."
@@ -194,6 +203,7 @@
 	var/bloom = null // colour name
 	var/watered_at = null // world.realtime of the last watering
 	var/planted_by = null
+	var/tmp/bloom_on_display = FALSE
 
 /obj/structure/flower_bed/New()
 	..()
@@ -205,8 +215,13 @@
 	..()
 	update_icon()
 
+/obj/structure/flower_bed/Destroy()
+	if (weathered_flower_beds)
+		weathered_flower_beds -= src
+	return ..()
+
 /obj/structure/flower_bed/persistence_runtime_var(key)
-	return key == "overlays" || ..()
+	return key == "overlays" || key == "bloom_on_display" || ..()
 
 /// Returns the colour of the flower bed's current bloom, or null.
 /obj/structure/flower_bed/proc/bloom_hex()
@@ -217,7 +232,7 @@
 /obj/structure/flower_bed/proc/rained_on()
 	var/turf/T = get_turf(src)
 	var/area/A = get_area(T)
-	if (!A || A.location != AREA_OUTSIDE)
+	if (!A || A.location != AREA_OUTSIDE || A.is_void_area || (locate(/obj/roof) in T))
 		return FALSE
 	var/falling = weather_look_at(T)
 	return findtext(falling, "rain") || falling == "monsoon"
@@ -233,9 +248,14 @@
 /obj/structure/flower_bed/update_icon()
 	overlays.Cut()
 	if (!bloom_hex())
+		LAZYREMOVE(weathered_flower_beds, src)
+		bloom_on_display = FALSE
 		name = "flower bed"
 		return
-	if (!blooming())
+	LAZYINITLIST(weathered_flower_beds)
+	weathered_flower_beds |= src
+	bloom_on_display = blooming()
+	if (!bloom_on_display)
 		overlays += image(icon, "flowerbed_wilted")
 		name = "wilted [flower] bed"
 		return

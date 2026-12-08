@@ -355,6 +355,9 @@ class InventoryHoverName(unittest.TestCase):
             defaults.update(values);return Node(**defaults)
         body=atom('/mob/living/human',see_invisible=25,HUDneed={},HUDinventory=[],slots={},s_active=None)
         C=Node(mob=body,prefs=None,screen=[],view=7,eye=body,mouse_screen_x=1,mouse_screen_y=1,mouse_screen_pixel_x=0,mouse_screen_pixel_y=0)
+        # No larger view is held (mob_view.dm): the player sees all of the view.
+        C.shown_view = lambda: C.view
+        C.shown_view_pad = lambda: {1: 0, 2: 0}
         # Pile presentation is exercised by the native pointer fixture.
         C.item_pile_images = {}
         C.item_pile_pointer_origin = None
