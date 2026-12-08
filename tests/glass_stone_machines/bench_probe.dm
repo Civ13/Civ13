@@ -60,10 +60,19 @@ var/global/list/failures = list()
 /proc/glass_bench_choices(mob/living/human/H)
 	return list("Ware" = /obj/item/ware)
 
-/proc/WWinput(mob/living/human/H, question, title, default_pick, list/choices)
+/proc/picker_option(name, desc, icon_source, list/details, disabled, value, list/swatches)
+	return list("name" = name)
+
+/proc/pick_option(mob/user, message, title, list/options, default, classic_message)
 	picks++
 	bench_event(at_picker)
 	return "Ware"
+
+/proc/storey_out_of_reach(atom/A, atom/B)
+	return FALSE // One storey in this fixture (loft_storeys.dm).
+
+/proc/machine_work_refusal(obj/M, mob/user)
+	return FALSE // No worn parts in this fixture (machine_slots.dm).
 
 /proc/do_after(mob/living/human/H, time, atom/target)
 	batches++

@@ -24,6 +24,9 @@
 	var/roasted_icon = null
 	var/roasted_icon_state = null
 	var/roasted_rotten_icon_state = null // Must be in roasted_icon.
+	// The decay chain that is current: a fresh food_decay() supersedes any
+	// chain still waiting, so a rack or reload restart never ages food twice.
+	var/tmp/decay_chain = 0
 
 /obj/item/weapon/reagent_containers/food/New()
 	..()
@@ -50,24 +53,28 @@
 
 
 /// Schedules the food to decay over time, advancing its decay timer.
-/obj/item/weapon/reagent_containers/food/proc/food_decay()
+/obj/item/weapon/reagent_containers/food/proc/food_decay(chain = null)
+	if (isnull(chain))
+		chain = ++decay_chain
 	spawn(rand(590,610)) //some spreading and randomness
+		if (chain != decay_chain)
+			return
 		if (decay == 0 || fertilizer_value > 0)
 			return
 		if (istype(loc, /obj/structure/vending))
-			food_decay()
+			food_decay(chain)
 			return
 		// Carried by a character kept away during an event (region_event.dm): its clock is stopped.
 		if (ismob(loc) && event_stash_holds(src))
-			food_decay()
+			food_decay(chain)
 			return
 		else if (istype(loc, /obj/item/weapon/can))
 			var/obj/item/weapon/can/C = loc
 			if (!C.open)
-				food_decay()
+				food_decay(chain)
 				return
 		if (civil_defence_rations_keep(loc)) // a sealed ration box (civil_defence.dm)
-			food_decay()
+			food_decay(chain)
 			return
 		//temp until I put a continuing proc somewhere else like by the potatoes but i can't figure it right now because i have other stuff to do k thx bye.
 		if(istype(src, /obj/item/weapon/reagent_containers/food/snacks/grown/potato))
@@ -102,7 +109,7 @@
 			return
 		else if (decaytimer >= decay/2 && !rotten && rots)
 			rot()
-		food_decay()
+		food_decay(chain)
 
 /// Removes food that has reached its decay limit.
 /obj/item/weapon/reagent_containers/food/proc/expire_food()

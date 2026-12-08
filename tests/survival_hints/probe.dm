@@ -40,6 +40,7 @@ var/hint_runtime_error = FALSE
 		H.stat = CONSCIOUS
 		H.bodytemperature = 310
 		H.nutrition = 300
+		H.calories = CALORIE_LEAN + 1000
 		H.water = 300
 		H.cold_wetness = 0
 		H.weakened = 0
@@ -52,10 +53,11 @@ var/hint_runtime_error = FALSE
 		H.cold_wetness = 1
 		hint_check(H.survival_hint_due(seen) == "soaked", "a soaked character is told to dry off")
 		seen += "soaked"
-		H.nutrition = 151
-		hint_check(isnull(H.survival_hint_due(seen)), "food above a quarter gives no hint")
-		H.nutrition = 150
-		hint_check(H.survival_hint_due(seen) == "starving", "food down to a quarter gives the food hint")
+		// The food hint reads the calorie store (diet/calories.dm), not nutrition.
+		H.calories = CALORIE_LEAN + 1
+		hint_check(isnull(H.survival_hint_due(seen)), "calories above the lean line give no hint")
+		H.calories = CALORIE_LEAN
+		hint_check(H.survival_hint_due(seen) == "starving", "calories down to the lean line give the food hint")
 		seen += "starving"
 		H.water = 125
 		hint_check(H.survival_hint_due(seen) == "parched", "water down to a quarter gives the water hint")

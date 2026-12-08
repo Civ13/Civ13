@@ -47,6 +47,7 @@ var/movement_check_runtime_error = FALSE
 	H.next_calculate_tally = -1
 	movement_check_probe(abs(movement_check_body_total(H) - H.movement_delay()) < 0.001, "rested body adds up ([movement_check_body_total(H)] vs [H.movement_delay()])")
 	H.nutrition = 120
+	H.calories = 1 // hunger slows by calories now (calories.dm food_slowdown)
 	H.water = 60
 	H.mood = 30
 	H.next_calculate_tally = -1
@@ -67,6 +68,7 @@ var/movement_check_runtime_error = FALSE
 	movement_check_probe(ground.len == 1 && ground[ground[1]] == 3, "shallow water costs 3 ([json_encode(ground)])")
 	H.loc = locate(5, 5, 1)
 	H.nutrition = H.max_nutrition
+	H.calories = CALORIE_START
 	H.water = H.max_water
 	H.mood = 40 // the bottom of Neutral: no low-mood slowdown
 	H.next_calculate_tally = -1

@@ -9,6 +9,8 @@ var/global/human_scale_heartbeat_running = FALSE
 var/global/human_scale_heartbeat_last = 0
 var/global/human_scale_heartbeat_max_gap = 0
 var/global/human_scale_heartbeat_count = 0
+// The heartbeat runs spawned, so a throw there would never reach the run's catch.
+var/global/human_scale_heartbeat_error = null
 var/global/human_scale_serialization_start = 0
 var/global/human_scale_serialization_end = 0
 var/global/human_scale_human_checks_start = 0
@@ -23,7 +25,9 @@ var/global/list/human_scale_geometry_metrics = null
 		sleep(1)
 		var/now = world.realtime
 		var/gap = now - human_scale_heartbeat_last
-		if(gap < 0) throw EXCEPTION("scale_heartbeat_clock_reversed")
+		if(gap < 0)
+			human_scale_heartbeat_error = "scale_heartbeat_clock_reversed"
+			return
 		human_scale_heartbeat_max_gap = max(human_scale_heartbeat_max_gap, gap)
 		human_scale_heartbeat_count++
 		human_scale_heartbeat_last = now
@@ -175,6 +179,7 @@ var/global/list/human_scale_geometry_metrics = null
 		observed["heartbeat_max_gap_deciseconds"] = human_scale_heartbeat_max_gap
 		observed["heartbeat_scope"] = "post_initialization_setup_save_or_load_and_inspection"
 		human_scale_assert(human_scale_heartbeat_count > 0, "scale_heartbeat_missing")
+		human_scale_assert(!human_scale_heartbeat_error, human_scale_heartbeat_error)
 	catch(var/exception/E)
 		error = E.name
 	human_scale_heartbeat_running = FALSE

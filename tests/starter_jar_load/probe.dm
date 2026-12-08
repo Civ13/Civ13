@@ -35,6 +35,17 @@ var/jar_runtime_error = FALSE
 	OpenPort("none")
 	spawn(1)
 		try
+			// Species and movement events for the worker below.
+			makeDatumRefLists()
+			GLOB.all_observable_events = list()
+			GLOB.global_listen_count = list()
+			GLOB.event_sources_count = list()
+			GLOB.event_listen_count = list()
+			GLOB.moved_event = new
+			GLOB.dir_set_event = new
+			GLOB.destroyed_event = new
+			GLOB.stat_set_event = new
+			GLOB.name_set_event = new
 			jar_check(!world.port, "fixture has no listening port")
 			var/obj/item/weapon/starterjar/flour = jar_loaded(1, "jarF", 0)
 			jar_check(flour.ferment_loop && flour.fermenting_timer > world.time && flour.fermenting == 1, "a saved flour jar resumes fermenting with a fresh wait")

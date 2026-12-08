@@ -44,6 +44,11 @@ python3 tests/ecology_spawning/run_linux.py . tests/<area>/probe.dm 300
 - Isolated native fixtures, ports and graphical acceptance:
   [Verification guide](../../../docs/agent-guides/verification/README.md) and
   `docs/game-verification.md`. Compile errors inside fixtures: `civ13-fixture-compile`.
+- A thrown check is caught across sleeps in the run itself, but is lost
+  from a `spawn()` block, a `set waitfor = FALSE` proc or a game callback,
+  and the run can still write PASS. Record such failures with
+  `tests/probe_support/probe_guard.dm` (or a recording `world/Error`); its
+  README has the pattern, and `test_late_failures.py` lints for it.
 - The weekly native sweep (`tests/native_sweep/manifest.json`) runs every
   `tests/**/run*.py`; a new runner that cannot run there goes in its skip list
   with a reason.

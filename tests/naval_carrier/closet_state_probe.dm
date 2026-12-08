@@ -153,7 +153,8 @@ var/naval_runtime_error = FALSE
 	naval_check(!(new /obj/structure/vehicleparts/axis/boat(locate(10,10,2))).ground_crossing_kind(), "INFO axis/boat is excluded from ground crossing")
 	naval_check(!(new /obj/structure/vehicleparts/axis/ship(locate(12,12,2))).ground_crossing_kind(), "INFO axis/ship is excluded from ground crossing")
 	var/datum/extraction_vehicle_codec/codec = new
-	naval_check(!codec.supported(/obj/structure/vehicleparts/axis/boat) && !codec.supported(/obj/structure/vehicleparts/axis/ship) && !codec.supported(/obj/structure/vehicleparts/frame/ship), "INFO codec refuses boat/ship axis and ship frames")
+	// Ship crossings (ship_crossing_cargo.dm) carry frame ships through the vehicle codec.
+	naval_check(codec.supported(/obj/structure/vehicleparts/axis/ship) && codec.supported(/obj/structure/vehicleparts/frame/ship), "INFO codec carries ship axis and ship frames for ship crossings")
 	// over-full crate refusal
 	var/obj/structure/hull_tiller/t2 = built
 	var/obj/structure/closet/crate/big = new(locate(anchorage.x, anchorage.y + 1, 2))

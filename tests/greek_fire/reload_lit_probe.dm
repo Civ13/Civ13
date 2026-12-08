@@ -25,5 +25,7 @@
 		persistence_saved_atom_construction = FALSE
 		P.icon_state = "fire_pot_lit"
 		P.after_load()
-		world.log << "[P.icon_state == "fire_pot_lit" && !P.lit ? "FAIL" : "PASS"]: pot after load icon=[P.icon_state] lit=[P.lit]"
+		var/verdict = P.icon_state == "fire_pot_lit" && !P.lit ? "FAIL" : "PASS"
+		world.log << "[verdict]: pot after load icon=[P.icon_state] lit=[P.lit]"
+		text2file(verdict == "PASS" ? "PASS" : "FAIL pot after load icon=[P.icon_state] lit=[P.lit]", "result.txt")
 		shutdown()

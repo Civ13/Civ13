@@ -72,8 +72,8 @@ var/barter_runtime_error = FALSE
 	barter_check(!M.agree(A, old_revision) && !length(M.agreed), "a stale acceptance is not recorded")
 	barter_check(!M.agree(B, M.agreement_revision) && (B in M.agreed), "one current acceptance cannot finish the trade")
 	barter_check(!M.agree(A, old_revision) && beads.loc == M, "a stale acceptance cannot finish a trade")
-	M.agree(A, M.agreement_revision)
-	barter_check(M.agree(B, M.agreement_revision), "both agreeing swaps the offers")
+	// B already agreed to this revision, so A's current acceptance completes it.
+	barter_check(M.agree(A, M.agreement_revision), "both agreeing swaps the offers")
 	barter_check(beads.loc == get_turf(B) && bone.loc == get_turf(A) && W.loc == get_turf(A), "each side gets the other's goods")
 	barter_check(!M.traders.len && !length(M.contents), "the mat is clear after a trade")
 	var/obj/item/stack/barter_beads/bone/more = new(locate(9, 10, 1))

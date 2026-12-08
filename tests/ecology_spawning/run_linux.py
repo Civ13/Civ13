@@ -2,6 +2,8 @@
 
 Usage: python3 tests/ecology_spawning/run_linux.py . tests/ecology_spawning/probe.dm
        python3 tests/ecology_spawning/run_linux.py . tests/ecology_spawning/perf_probe.dm 900
+A probe reports through result.json ({"failures": 0, ...} or {"ok": 1, ...}) or, in the
+storey_plan style, a result.txt line: PASS or FAIL <why>.
 Needs the pinned BYOND from scripts/cloud_byond_setup.sh in ~/byond-<version>.
 """
 import os, re, shutil, subprocess, sys, tempfile, uuid, json
@@ -48,8 +50,18 @@ try:
     if r.returncode:
         sys.exit(f'DreamDaemon exited with status {r.returncode}')
     print(log.read_text())
+    if not Path(tmp, 'result.json').exists() and Path(tmp, 'result.txt').exists():
+        # Probes in the storey_plan style write one line: PASS or FAIL <why>.
+        verdict = Path(tmp, 'result.txt').read_text().strip()
+        print(verdict)
+        sys.exit(0 if verdict == 'PASS' else 1)
+    if not Path(tmp, 'result.json').exists():
+        sys.exit('the probe wrote no result.json or result.txt')
     res = json.loads(Path(tmp, 'result.json').read_text())
     print(json.dumps(res))
+    if 'failures' not in res and 'ok' in res:
+        # Storey slice style: {"ok": 1, "checks": n, "error": null}.
+        sys.exit(0 if res.get('ok') and not res.get('error') else 1)
     sys.exit(0 if res.get('failures') == 0 and not res.get('runtime_error') else 1)
 finally:
     for f in created + [prefix + ext for ext in ('.dmb', '.rsc', '.int', '.dyn.rsc', '.lk')]:

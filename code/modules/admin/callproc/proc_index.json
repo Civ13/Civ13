@@ -7956,7 +7956,7 @@
 "/obj/item/weapon/reagent_containers/food/snacks:take_food_bite": ["mob/living/human/H, amount", "Has H take a bite of amount from the food and credits its nutrition and flavours."],
 "/obj/item/weapon/reagent_containers/food/snacks:water_value": ["with_water = TRUE", "Returns the watering value of the food's reagents, including water when with_water is set."],
 "/obj/item/weapon/reagent_containers/food:expire_food": ["", "Removes food that has reached its decay limit."],
-"/obj/item/weapon/reagent_containers/food:food_decay": ["", "Schedules the food to decay over time, advancing its decay timer."],
+"/obj/item/weapon/reagent_containers/food:food_decay": ["chain = null", "Schedules the food to decay over time, advancing its decay timer."],
 "/obj/item/weapon/reagent_containers/food:rodent_foul": ["", "Fouls this food with gnawing and spoilage. Returns FALSE if it was already fouled."],
 "/obj/item/weapon/reagent_containers/food:rot": ["", "Makes the food rotten, changing its name and icon and removing protein."],
 "/obj/item/weapon/reagent_containers/glass/barrel/fueltank:hole": ["", "Holes the tank once, up to VEHICLE_TANK_MAX_HOLES. Returns TRUE when a new hole was made."],

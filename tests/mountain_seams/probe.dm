@@ -34,6 +34,7 @@
 /obj/item
 /obj/item/stack
 	var/amount = 1
+	var/max_amount = 50
 /obj/item/stack/material/stone
 	name = "stone"
 /obj/item/stack/ore
@@ -59,6 +60,12 @@
 	name = "silver ore"
 /obj/item/stack/ore/gold
 	name = "gold ore"
+/obj/item/stack/ore/mercury
+	name = "cinnabar"
+/obj/item/stack/ore/gold_quartz
+	name = "gold-bearing quartz"
+/obj/item/stack/ore/silver_lode
+	name = "silver lode ore"
 /obj/item/weapon/material/pickaxe
 	var/usespeed = 1
 /atom/proc/update_icon()
@@ -98,6 +105,22 @@ var/global/list/probe_chat = list()
 	return
 /proc/do_after(mob/user, delay, atom/target)
 	return TRUE
+// Production helpers the seam code calls, reduced to what the fixture checks.
+#define WORK_MINE "mine"
+/proc/within_reach(atom/A, atom/B, dist = 1)
+	return get_dist(A, B) <= dist
+/proc/work_delay_per_speed(mob/user, time_per_speed, kind, obj/item/tool)
+	return time_per_speed
+/proc/resource_power_delay(mob/user, delay, base_cost)
+	return delay
+/mob/living/human/proc/hair_dusty_work_delay(delay)
+	return delay
+/proc/continent_seam_amount(ore_type, amount, turf/T = null)
+	return amount
+/proc/spawn_stack(path, atom/target, amount)
+	var/obj/item/stack/S = new path(target)
+	S.amount = amount
+	return S
 /proc/building_standing_ready()
 	return TRUE
 /proc/environment_sweep_pause(work)
