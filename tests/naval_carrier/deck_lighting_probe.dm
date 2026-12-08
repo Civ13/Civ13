@@ -94,7 +94,8 @@ var/naval_runtime_error = FALSE
 	naval_check(steps == 30, "she sails thirty tiles east ([steps], [B.last_refusal])")
 	naval_check(B.upper_tile_count() == 15, "her upper deck came along ([B.upper_tile_count()])")
 	naval_check(deck_unlit(B) == 0, "every tile of her upper deck is lit after the voyage ([deck_unlit(B)] unlit)")
-	naval_check(ladder.loc && ladder.loc.lighting_overlay && B.contains(ladder.loc), "the ladder she carried stands on a lit tile of hers ([ladder.x],[ladder.y])")
+	var/turf/ladder_at = get_turf(ladder)
+	naval_check(ladder_at && ladder_at.lighting_overlay && B.contains(ladder_at), "the ladder she carried stands on a lit tile of hers ([ladder.x],[ladder.y])")
 	// The open air on the level above is woken by the level-view scan of a
 	// sailor who can see it (the fixture's bare /area has no dynamic
 	// lighting, so woken is the test there).
