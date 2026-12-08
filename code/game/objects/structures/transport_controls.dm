@@ -75,8 +75,9 @@
 		return FALSE
 	if (user.stat != CONSCIOUS || user.incapacitated(INCAPACITATION_DISABLED|INCAPACITATION_RESTRAINED))
 		return FALSE
-	// Full hands fall through to the normal click, which gets off the vehicle.
-	if (!user.put_in_active_hand(dwheel))
+	// Prefer the active hand, but a free inactive hand can hold the controls too.
+	// With both hands full, keep the normal click to dismount.
+	if (!user.put_in_active_hand(dwheel) && !user.put_in_inactive_hand(dwheel))
 		return FALSE
 	if (user != driver)
 		take_driver_seat(user)
