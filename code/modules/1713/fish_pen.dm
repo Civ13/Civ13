@@ -69,6 +69,12 @@
 	. = ..()
 	update_icon()
 
+// Carried and relocated pens still need to show whether their new tile is wet.
+/obj/structure/fish_pen/forceMove(atom/destination, special_event, list/throw_hop_token = null)
+	. = ..()
+	if (.)
+		update_icon()
+
 /// Schedules the next stocking cycle of the pen.
 /obj/structure/fish_pen/proc/schedule_cycle()
 	cycle_epoch++

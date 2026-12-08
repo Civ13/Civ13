@@ -39,6 +39,7 @@ var/fp_runtime_error = FALSE
 		movementMachine = new
 		new /obj/map_metadata/fish_pen_probe
 		fish_pen_checks()
+		fp_relocation_skin_checks()
 	catch(var/exception/e)
 		fp_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = fp_failures, "runtime_error" = fp_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -217,3 +218,15 @@ var/fp_runtime_error = FALSE
 	channel.flooded = TRUE
 	P.attackby(rod, U)
 	fp_check(P.stock == 2, "fishing succeeds once the channel has fresh water again")
+
+// Vehicle and other forced relocations bypass Move(), but should redraw too.
+/proc/fp_relocation_skin_checks()
+	var/turf/dry = locate(14, 12, 1).ChangeTurf(/turf/floor/dirt, FALSE, FALSE)
+	var/turf/wet = locate(15, 12, 1).ChangeTurf(/turf/floor/beach/water, FALSE, FALSE)
+	var/obj/structure/fish_pen/P = new(dry)
+	fp_check(P.forceMove(wet) && P.in_water() && P.icon_state == "fish_pen_water", "relocating an empty pen to fresh water updates the sprite immediately")
+	P.stock = 4
+	P.update_icon()
+	fp_check(P.icon_state == "fish_pen_many", "the stocked pen uses its busy-water sprite")
+	fp_check(P.forceMove(dry) && !P.in_water() && P.icon_state == "fish_pen" && P.stock == 4, "relocating a stocked pen ashore updates the sprite without changing stock")
+	fp_check(P.forceMove(wet) && P.icon_state == "fish_pen_many" && P.stock == 4, "moving the same stock back to water restores its visible fish")
