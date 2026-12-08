@@ -50,6 +50,7 @@ var/paint_runtime_error = FALSE
 		paint_drawing_checks()
 		paint_book_use_checks()
 		paint_gallery_checks()
+		paint_frame_storey_checks()
 	catch(var/exception/e)
 		paint_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = paint_failures, "runtime_error" = paint_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -380,3 +381,25 @@ var/paint_runtime_error = FALSE
 	qdel(D)
 	qdel(O)
 	qdel(H)
+
+/proc/paint_frame_storey_checks()
+	var/turf/site = locate(18, 17, 1)
+	var/turf/stand = locate(17, 17, 1)
+	new /obj/structure/loft(site)
+	var/obj/structure/loft/standing_floor = new(stand)
+	var/mob/living/human/paint_probe/H = new(stand)
+	H.loft_floor = standing_floor
+	var/obj/item/weapon/hammer/hammer = new(H)
+	H.r_hand = hammer
+	H.l_hand = new /obj/item/weapon/pen(H)
+	var/obj/structure/painting_frame/frame = new(site)
+	frame.storey_fitting_put(1)
+	var/obj/item/canvas/removed = new(frame)
+	frame.attackby(hammer, H)
+	paint_check(QDELETED(frame) && removed.loc == stand && storey_of(removed) == 1, "with both hands full, taking down a loft painting leaves the original on the loft")
+
+	var/obj/structure/painting_frame/fragile = new(site)
+	fragile.storey_fitting_put(1)
+	var/obj/item/canvas/salvaged = new(fragile)
+	qdel(fragile)
+	paint_check(!QDELETED(salvaged) && salvaged.loc == site && storey_of(salvaged) == 1, "breaking a loft frame leaves its artwork on that floor")
