@@ -40,6 +40,7 @@ var/df_runtime_error = FALSE
 		df_checks()
 		df_darknight_checks()
 		df_charge_examine_checks()
+		df_contained_off_checks()
 	catch(var/exception/e)
 		df_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = df_failures, "runtime_error" = df_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -105,3 +106,22 @@ var/df_runtime_error = FALSE
 			empty_line = TRUE
 	df_check(empty_line, "examining an empty dynamo flashlight reports zero charge and how to recharge")
 	agent_characters -= user
+
+/proc/df_contained_off_checks()
+	var/turf/site = locate(4, 5, 1)
+	var/mob/living/human/user = new(site)
+	var/obj/structure/closet/cabinet = new(site)
+	for (var/light_type in list(/obj/item/flashlight, /obj/item/flashlight/lantern/copper))
+		var/obj/item/flashlight/L = new light_type(user)
+		L.fuel = 120
+		df_check(L.attack_self(user) && L.on && L.light_range > 0, "[L.type]: switches on while the holder stands outside")
+		user.forceMove(cabinet)
+		df_check(user.loc == cabinet, "[L.type]: the holder is inside the cabinet")
+		df_check(L.attack_self(user) && !L.on && !L.light_range, "[L.type]: switches off while the holder is inside")
+		// Independently test the lighting restriction even if the first check failed.
+		L.on = FALSE
+		L.update_icon()
+		df_check(!L.attack_self(user) && !L.on && !L.light_range, "[L.type]: still cannot be switched on from inside")
+		user.forceMove(site)
+		df_check(L.attack_self(user) && L.on && L.light_range > 0, "[L.type]: can be switched on again when outside")
+		qdel(L)
