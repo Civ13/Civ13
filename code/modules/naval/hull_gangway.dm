@@ -72,6 +72,10 @@ var/global/list/hull_gangways_out = list()
 		planks -= P
 	hull_take_in_gangplank(G)
 
+// A real floor can support the end of a gangplank over water or open air.
+/proc/hull_gangplank_has_landing(turf/T, aloft)
+	return T && !T.density && (hull_floor_in(T) || (!istype(T, /turf/floor/beach/water) && !(aloft && building_open_turf(T))))
+
 // Where the plank from gangway G would run: list of water (or, a level up,
 // open air) turfs to lay it over, or a refusal text.
 /// Plans a gangplank run out from gunwale G. Returns a list of turfs, or a refusal text.
@@ -90,7 +94,7 @@ var/global/list/hull_gangways_out = list()
 				return "\The [O] is in the way of the gangplank."
 		// From a gangway on her upper deck the plank runs over open air to
 		// a quay or pier built up a level, so she can be boarded from above.
-		if (hull_floor_in(T) || (!istype(T, /turf/floor/beach/water) && !(aloft && building_open_turf(T))))
+		if (hull_gangplank_has_landing(T, aloft))
 			if (!over.len)
 				return "She lies right alongside here: step across."
 			return over
@@ -155,6 +159,12 @@ var/global/list/hull_gangways_out = list()
 		var/obj/covers/first = planks && planks.len ? planks[1] : null
 		if (!first || QDELETED(first) || first.loc != get_step(get_turf(G), G.dir))
 			// A sideways shift or turn can leave the plank adjacent, but not facing the gate.
+			hull_take_in_gangplank(G)
+			continue
+		var/obj/covers/last = planks[planks.len]
+		var/turf/landing = !QDELETED(last) ? get_step(get_turf(last), G.dir) : null
+		if (!hull_gangplank_has_landing(landing, building_open_turf(get_turf(G))))
+			// The other hull, pier or quay no longer supports the end.
 			hull_take_in_gangplank(G)
 			continue
 		if (craft_holding(get_turf(G)) == src)

@@ -143,6 +143,15 @@ var/naval_runtime_error = FALSE
 	naval_check(isnull(hull_run_out_gangplank(way)) && way.planks.len == 2 && (locate(/obj/covers/repairedfloor/rope/boarding/gangplank) in locate(36, 11, 3)), "the gangplank runs out over the air to the quay")
 	var/held = C.gangplank_refusal()
 	naval_check(held && findtext(held, "Take it in"), "she is held while the plank to the quay is out ([held])")
+	var/obj/covers/repairedfloor/rope/boarding/gangplank/first_plank = way.planks[1]
+	var/obj/covers/repairedfloor/rope/boarding/gangplank/last_plank = way.planks[2]
+	qdel(quay)
+	naval_check(!hull_floor_in(locate(37, 11, 3)) && building_open_turf(locate(37, 11, 3)) && !QDELETED(first_plank) && !QDELETED(last_plank), "removing the raised quay leaves both boards still lined up over open air")
+	naval_check(!C.gangplank_refusal() && !C.turning_to, "a missing raised landing no longer holds the commissioned craft")
+	naval_check(!way.planks.len && QDELETED(first_plank) && QDELETED(last_plank) && !(way in hull_gangways_out), "losing the raised landing takes in both planks")
+	quay = new(locate(37, 11, 3))
+	quay.updateturf()
+	naval_check(isnull(hull_run_out_gangplank(way)) && way.planks.len == 2, "restoring the quay allows a fresh gangplank")
 	naval_check(hull_take_in_gangplank(way) && !way.planks.len && !C.gangplank_refusal(), "taken in, she may sail")
 	// A gangway on her main deck still wants water under the plank.
 	var/obj/structure/railing/built/gunwale/gangway/low = new(locate(34, 10, 2))
@@ -151,6 +160,10 @@ var/naval_runtime_error = FALSE
 	pier.updateturf()
 	plan = hull_gangplank_plan(low)
 	naval_check(islist(plan) && plan.len == 2 && plan[1] == locate(35, 10, 2), "a gangway on her main deck still runs over water to a pier")
+
+	naval_check(isnull(hull_run_out_gangplank(low)) && low.planks.len == 2 && C.gangplank_refusal(), "the intact low pier still holds the source ship")
+	qdel(pier)
+	naval_check(!C.gangplank_refusal() && !C.turning_to && !low.planks.len, "removing the water-level pier takes in the plank and releases the ship")
 
 // A genuine hold requires three linked levels: it cannot fit in a two-level
 // column or drill through the rock below a diveable shelf.
