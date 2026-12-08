@@ -87,6 +87,8 @@ var/naval_runtime_error = FALSE
 		for (var/y = 10, y <= 12, y++)
 			if (deck_roof(x, y, 2))
 				roofs++
+	var/obj/structure/roof_support/upper_pillar = new(locate(32, 11, 2))
+	upper_pillar.storey_fitting_put(1)
 	var/upper_roofs = 0
 	for (var/x = 31, x <= 33, x++)
 		for (var/y = 10, y <= 12, y++)
