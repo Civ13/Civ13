@@ -201,7 +201,8 @@
 					if (s < 0)
 						// Under her deck, her hull closes the space in.
 						continue
-					if (s > 0 || !pressure_docked_edge(T, N))
+					// A docking collar on that deck seals the edge (hull_docking.dm).
+					if (!pressure_docked_edge(T, N, s))
 						intact = FALSE
 					continue
 				if (walls[nkey])

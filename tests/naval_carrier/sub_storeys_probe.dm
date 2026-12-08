@@ -292,6 +292,11 @@ var/sub_storeys_runtime_error = FALSE
 	patch.storey_fitting_put(1)
 	L.pressure_mapped_at = -1
 	sub_storeys_check(L.pressure_room_intact(down_mid, 1) && isnull(L.pressure_room_air(down_mid, 1)), "walled in again, a room full of water is sealed but holds no air")
+	// ---- Phase 5: a lock-out trunk shut again is blown dry ----
+	var/bank_before = L.air_bank
+	L.step_storey_water(10)
+	L.top_up_air()
+	sub_storeys_check(!L.storey_water_at(down_mid, 1) && L.air_bank < bank_before && L.pressure_room_air(down_mid, 1), "her air bank blows the sealed room dry and fills it with air again ([L.air_bank] from [bank_before], [json_encode(L.storey_water)])")
 	qdel(patch)
 	L.pressure_mapped_at = -1
 	why = L.surface()
