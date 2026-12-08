@@ -159,7 +159,7 @@
 	if (!usr || !usr.client)
 		return
 	var/mob/user = usr
-	if (!istype(user) || user.stat || get_dist(src, user) > 1)
+	if (!istype(user) || user.stat || !within_reach(src, user))
 		return
 	if (!uncolored)
 		return
@@ -447,7 +447,7 @@ function startTeam(uniform_type) {
 	if (!usr || !usr.client)
 		return
 	var/mob/living/mob = usr
-	if (!istype(mob) || mob.stat || get_dist(src, mob) > 2)
+	if (!istype(mob) || mob.stat || !within_reach(src, mob, 2))
 		return
 	if (!mob.ckey)
 		return
@@ -603,7 +603,7 @@ function startTeam(uniform_type) {
 
 
 /obj/structure/basketball_hoop/attackby(obj/item/weapon/W as obj, mob/user as mob)
-	if (istype(W, /obj/item/weapon/grab) && get_dist(src,user)<2)
+	if (istype(W, /obj/item/weapon/grab) && within_reach(src, user))
 		var/obj/item/weapon/grab/G = W
 		if(G.state<2)
 			to_chat(user, "<span class='warning'>You need a better grip to do that!</span>")
@@ -613,7 +613,7 @@ function startTeam(uniform_type) {
 		visible_message("<span class='warning'>[G.assailant] dunks [G.affecting] into the [src]!</span>", 3)
 		qdel(W)
 		return
-	else if (istype(W, /obj/item) && get_dist(src,user)<2)
+	else if (istype(W, /obj/item) && within_reach(src, user))
 		user.drop_item(src.loc)
 		visible_message("<span class='notice'>[user] dunks [W] into the [src]!</span>", 3)
 		return

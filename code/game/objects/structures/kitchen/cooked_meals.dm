@@ -68,7 +68,7 @@
 
 /// Returns TRUE when the pot is ready for H to start cooking a meal.
 /obj/structure/pot/proc/meal_ready(mob/living/human/H)
-	return istype(H) && H.stat == CONSCIOUS && H.loc && get_turf(src) && H.z == z && get_dist(H, src) <= 1 && fullness == 100 && (state == STATE_WATER || state == STATE_BOILING) && !meal_portions && meal_heat() && meal_recipe()
+	return istype(H) && H.stat == CONSCIOUS && H.loc && get_turf(src) && H.z == z && within_reach(H, src) && fullness == 100 && (state == STATE_WATER || state == STATE_BOILING) && !meal_portions && meal_heat() && meal_recipe()
 
 /// Waits briefly while this human tends pot P. Returns TRUE if they were not interrupted.
 /mob/living/human/proc/meal_cooking_wait(obj/structure/pot/P)
@@ -112,7 +112,7 @@
 
 /// Serves a portion of the cooked meal into bowl I held by H. Returns TRUE when served.
 /obj/structure/pot/proc/serve_meal(obj/item/I, mob/living/human/H)
-	if (!meal_portions || meal_cooking || !H || H.stat != CONSCIOUS || H.z != z || get_dist(H, src) > 1 || !get_turf(src))
+	if (!meal_portions || meal_cooking || !H || H.stat != CONSCIOUS || H.z != z || !within_reach(H, src) || !get_turf(src))
 		return FALSE
 	if (!(istype(I, /obj/item/kitchen/wood_bowl) || istype(I, /obj/item/kitchen/snack_bowl)) || (H.l_hand != I && H.r_hand != I))
 		to_chat(H, "Hold an empty bowl to serve the meal.")

@@ -158,7 +158,7 @@ class PursuitContracts(unittest.TestCase):
         self.assertIn('try_direction(turn(direction, 180), interval)', side)
         attack = section(self.source, '/mob/living/simple_animal/proc/AttackTarget()\n',
                          '/mob/living/simple_animal/proc/AttackingTarget()')
-        self.assertLess(attack.index('if (get_dist(src, target_mob) <= 1)'),
+        self.assertLess(attack.index('if (within_reach(src, target_mob))'),
                         attack.index('npc_subtile_pursuit_unsettled()'))
 
     def test_stage_is_disabled_and_runtime_state_is_not_saved(self):

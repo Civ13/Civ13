@@ -195,7 +195,7 @@
 			choices[door_feature_name(feature)] = feature
 	choices["Something else"] = 0
 	var/choice = player_input(user, "Take which fitting off \the [src]?", "Door fittings", null, "anything", choices, TRUE)
-	if (!choice || !choices[choice] || QDELETED(src) || user.get_active_hand() != W || get_dist(user, src) > 1)
+	if (!choice || !choices[choice] || QDELETED(src) || user.get_active_hand() != W || !within_reach(user, src))
 		return choice == "Something else" ? FALSE : TRUE
 	remove_door_feature(choices[choice], W, user)
 	return TRUE
@@ -317,7 +317,7 @@
 // Whether user can look through the shut door right now.
 /// Whether user can see through the shut door, by open hatch or peephole.
 /obj/structure/simple_door/proc/door_can_look_through(mob/user)
-	if (state || !user || get_dist(user, src) > 1)
+	if (state || !user || !within_reach(user, src))
 		return FALSE
 	if (judas_open)
 		return door_side_of(user) != 0

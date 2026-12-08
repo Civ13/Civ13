@@ -685,7 +685,7 @@ var/global/list/smart_hubs = list()
 	return "[capitalize(jointext(parts, ", "))]."
 
 /obj/structure/smart_hub/attack_hand(mob/living/human/H)
-	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !within_reach(H, src))
 		return
 	var/level = access_level(H)
 	var/list/choices = list("Status", "Commands")
@@ -697,7 +697,7 @@ var/global/list/smart_hubs = list()
 		choices += list("Pair device", "Unpair device", "Rename hub", "Add resident", "Remove resident", "Share with my faction: [share_faction ? "on" : "off"]", "Power: [enabled ? "on" : "off"]")
 	choices += "Cancel"
 	var/choice = player_input(H, "Smart hub \"[hub_name]\". Drag an adjacent laid cable onto it to power it.", name, null, "anything", choices, FALSE)
-	if (!H || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1 || QDELETED(src))
+	if (!H || H.stat != CONSCIOUS || !H.can_use_hands() || !within_reach(H, src) || QDELETED(src))
 		return
 	level = access_level(H)
 	switch (choice)
@@ -727,10 +727,10 @@ var/global/list/smart_hubs = list()
 				to_chat(H, "No unpaired lights, smart locks or powered machines are on this hub's cable network within [SMART_HUB_SCAN_RANGE] tiles.")
 				return
 			var/picked = player_input(H, "Pair which device?", name, null, "anything", options, TRUE)
-			if (!picked || get_dist(H, src) > 1)
+			if (!picked || !within_reach(H, src))
 				return
 			var/label = player_input(H, "Name it, for example \"kitchen light\" or \"front door\".", name, null, "text", null, TRUE)
-			if (label && get_dist(H, src) <= 1 && access_level(H) == SMART_OWNER)
+			if (label && within_reach(H, src) && access_level(H) == SMART_OWNER)
 				to_chat(H, pair(options[picked], label))
 		if ("Unpair device")
 			if (level < SMART_OWNER)
@@ -739,14 +739,14 @@ var/global/list/smart_hubs = list()
 			for (var/obj/structure/S in devices())
 				options[S.smart_label] = S
 			var/picked = player_input(H, "Unpair which device?", name, null, "anything", options, TRUE)
-			if (picked && get_dist(H, src) <= 1 && access_level(H) == SMART_OWNER)
+			if (picked && within_reach(H, src) && access_level(H) == SMART_OWNER)
 				unpair(options[picked])
 				to_chat(H, "Unpaired [picked].")
 		if ("Rename hub")
 			if (level < SMART_OWNER)
 				return
 			var/value = smart_clean_text(player_input(H, "What should the hub answer to? One or two words.", name, hub_name, "text", null, TRUE), 20)
-			if (value && get_dist(H, src) <= 1 && access_level(H) == SMART_OWNER)
+			if (value && within_reach(H, src) && access_level(H) == SMART_OWNER)
 				hub_name = value
 				to_chat(H, "The hub now answers to \"[hub_name]\".")
 		if ("Add resident")
@@ -762,7 +762,7 @@ var/global/list/smart_hubs = list()
 					options[other.real_name] = other
 			var/picked = player_input(H, "Who lives here? They must be in sight of the hub.", name, null, "anything", options, TRUE)
 			var/mob/living/human/chosen = options[picked]
-			if (chosen && get_dist(H, src) <= 1 && access_level(H) == SMART_OWNER && chosen.smart_hub_identity())
+			if (chosen && within_reach(H, src) && access_level(H) == SMART_OWNER && chosen.smart_hub_identity())
 				residents[chosen.smart_hub_identity()] = chosen.real_name
 				to_chat(H, "[chosen.real_name] can now use the hub's devices.")
 		if ("Remove resident")
@@ -772,7 +772,7 @@ var/global/list/smart_hubs = list()
 			for (var/identity in residents)
 				options["[residents[identity]]"] = identity
 			var/picked = player_input(H, "Remove which resident?", name, null, "anything", options, TRUE)
-			if (picked && get_dist(H, src) <= 1 && access_level(H) == SMART_OWNER)
+			if (picked && within_reach(H, src) && access_level(H) == SMART_OWNER)
 				residents -= options[picked]
 				to_chat(H, "Removed [picked].")
 		if ("Cancel")

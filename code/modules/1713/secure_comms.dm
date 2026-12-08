@@ -300,7 +300,7 @@ var/global/list/listening_bugs
 
 /obj/item/listening_bug/examine(mob/user)
 	..()
-	if (get_dist(user, src) <= 1)
+	if (within_reach(user, src))
 		to_chat(user, "It sends on channel [channel].")
 
 /obj/item/bug_receiver

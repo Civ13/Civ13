@@ -159,6 +159,6 @@
 
 /mob/living/human/examine(mob/user)
 	. = ..()
-	if (user && user != src && get_dist(user, src) <= 1)
+	if (user && user != src && within_reach(user, src))
 		for (var/line in death_time_lines(user))
 			to_chat(user, "<span class='notice'>[line]</span>")

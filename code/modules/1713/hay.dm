@@ -97,7 +97,7 @@
 
 /// Spreads the held grass cuttings on turf T to dry. Returns TRUE on success.
 /obj/item/stack/grass_cuttings/proc/spread_to_dry(mob/user, turf/T)
-	if (QDELETED(src) || QDELETED(user) || loc != user || user.stat != CONSCIOUS || user.incapacitated() || !isturf(T) || get_dist(user, T) > 1 || amount < 1)
+	if (QDELETED(src) || QDELETED(user) || loc != user || user.stat != CONSCIOUS || user.incapacitated() || !isturf(T) || !within_reach(user, T) || amount < 1)
 		return FALSE
 	var/obj/structure/hay_drying/D = locate() in T
 	if (D)

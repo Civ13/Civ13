@@ -374,7 +374,7 @@ var/global/list/train_instruments = list()
 		var/why = locked_by(A)
 		rows += list(picker_option("[n]. [label]", why ? "Locked: [why]." : "", A, list("Tile [A.x], [A.y]"), value = A))
 	var/atom/choice = pick_option(user, "Which lever?", name, rows)
-	if (QDELETED(choice) || QDELETED(src) || QDELETED(user) || get_turf(src) != frame_tile || user.z != z || user.incapacitated() || get_dist(user, src) > 1)
+	if (QDELETED(choice) || QDELETED(src) || QDELETED(user) || get_turf(src) != frame_tile || user.z != z || user.incapacitated() || !within_reach(user, src))
 		return
 	if (user.client != operator || (operator && operator.mob != user))
 		return

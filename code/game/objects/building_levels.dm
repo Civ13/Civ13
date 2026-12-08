@@ -531,7 +531,7 @@ var/global/building_assume_founded = FALSE
 		return null
 	var/hull_level = hull_storey_roof_level(T, user)
 	if (hull_level)
-		if (source && (!building_item_usable(source, user) || user.z != T.z || get_dist(user, T) > 1))
+		if (source && (!building_item_usable(source, user) || user.z != T.z || !within_reach(user, T)))
 			return null
 		return hull_storey_roof_build(T, hull_level, roof_type)
 	if (building_grows_from(T.z))
@@ -541,7 +541,7 @@ var/global/building_assume_founded = FALSE
 	if (error)
 		to_chat(user, SPAN_WARNING(error))
 		return null
-	if (source && (!building_item_usable(source, user) || user.z != T.z || get_dist(user, T) > 1))
+	if (source && (!building_item_usable(source, user) || user.z != T.z || !within_reach(user, T)))
 		return null
 	var/obj/roof/R = new roof_type(T)
 	var/upper_z = building_upper_z(T.z)

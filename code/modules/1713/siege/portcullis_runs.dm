@@ -125,6 +125,8 @@
 		sections++
 	. = PORTCULLIS_WIND_BASE + PORTCULLIS_WIND_EXTRA * max(0, sections - 1)
 	for (var/mob/living/human/H in range(1, src))
+		if (storey_out_of_reach(src, H))
+			continue
 		if (H != user && H.stat == CONSCIOUS && !H.restrained() && !H.get_active_hand())
 			return round(. / 2)
 

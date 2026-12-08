@@ -78,7 +78,7 @@
 
 /obj/item/sea_treasure_map/examine(mob/user, distance = -1)
 	. = ..()
-	if (get_dist(user, src) <= 1)
+	if (within_reach(user, src))
 		to_chat(user, SPAN_NOTICE(read_text(user)))
 
 /obj/item/sea_treasure_map/attack_self(mob/living/human/H)

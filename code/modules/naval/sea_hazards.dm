@@ -185,11 +185,11 @@
 
 /// Has H haul in flotsam F after a delay. Returns TRUE when hauled.
 /proc/sea_flotsam_haul(obj/structure/flotsam/F, mob/living/human/H)
-	if (F.hauling || !isturf(H.loc) || get_dist(H, F) > 1 || H.incapacitated())
+	if (F.hauling || !isturf(H.loc) || !within_reach(H, F) || H.incapacitated())
 		return FALSE
 	F.hauling = TRUE
 	H.visible_message(SPAN_NOTICE("[H] reaches for \the [F] and starts hauling it in."), SPAN_NOTICE("You start hauling in \the [F]..."))
-	if (!hull_wait(H, SEA_FLOTSAM_HAUL_TIME, F) || QDELETED(F) || get_dist(H, F) > 1)
+	if (!hull_wait(H, SEA_FLOTSAM_HAUL_TIME, F) || QDELETED(F) || !within_reach(H, F))
 		if (!QDELETED(F))
 			F.hauling = FALSE
 		return FALSE

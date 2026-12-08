@@ -269,7 +269,7 @@
 	// The same helm laid out large in a window or two (hull_mfd.dm).
 	options.Insert(1, "Helm displays")
 	var/choice = WWinput(H, status_text(), name, "Cancel", options)
-	if (!choice || choice == "Cancel" || !craft || get_dist(H, src) > 1)
+	if (!choice || choice == "Cancel" || !craft || !within_reach(H, src))
 		return
 	if (choice == "Helm displays")
 		var/why = vehicle_mfd_open(H, src)
@@ -419,7 +419,7 @@
 			if (craft.ledger?.depth_disabled)
 				to_chat(H, SPAN_WARNING("Refloat her before striking the hull."))
 				return
-			if (WWinput(H, "Strike the [craft.name]? Her floors stay where they are, but she is no longer a ship and her papers are lost.", name, "No", list("Yes", "No")) != "Yes" || !craft || craft.ledger?.depth_disabled || get_dist(H, src) > 1)
+			if (WWinput(H, "Strike the [craft.name]? Her floors stay where they are, but she is no longer a ship and her papers are lost.", name, "No", list("Yes", "No")) != "Yes" || !craft || craft.ledger?.depth_disabled || !within_reach(H, src))
 				return
 			log_game("[key_name(H)] struck the built hull [craft.name] at [x],[y],[z].")
 			craft.crew_message(SPAN_NOTICE("[H] strikes the [craft.name]. She is a raft of planks again."))
@@ -440,15 +440,15 @@
 	var/list/found = survey
 	var/sides = hull_sides_refusal(found)
 	if (sides)
-		if (WWinput(H, sides, name, "Cancel", list("Rail her sides", "Cancel")) == "Rail her sides" && !craft && get_dist(H, src) <= 1)
+		if (WWinput(H, sides, name, "Cancel", list("Rail her sides", "Cancel")) == "Rail her sides" && !craft && within_reach(H, src))
 			rail_sides(H)
 		return
 	var/list/headings = list("Bow to the north" = NORTH, "Bow to the east" = EAST, "Bow to the south" = SOUTH, "Bow to the west" = WEST)
 	var/choice = WWinput(H, "The hull around this tiller is [found.len] tiles of floor. Commission her? Choose where her bow points.", name, "Cancel", headings + list("Cancel"))
-	if (isnull(headings[choice]) || craft || get_dist(H, src) > 1)
+	if (isnull(headings[choice]) || craft || !within_reach(H, src))
 		return
 	var/hull_name = player_input(H, "Name her.", name, "hull", "text", null, TRUE)
-	if (isnull(hull_name) || craft || get_dist(H, src) > 1)
+	if (isnull(hull_name) || craft || !within_reach(H, src))
 		return
 	hull_name = sanitize(copytext(hull_name, 1, 40))
 	if (!length(hull_name))

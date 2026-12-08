@@ -364,7 +364,7 @@
 
 /// Has user drive the animals aboard or off the car with a timed action. Returns 0 when it cannot start.
 /obj/structure/train_livestock_ramp/proc/work(mob/living/user, aboard)
-	if (busy || !istype(user) || user.incapacitated() || user.z != z || get_dist(user, src) > 1)
+	if (busy || !istype(user) || user.incapacitated() || user.z != z || !within_reach(user, src))
 		return 0
 	var/problem = ramp_problem()
 	if (problem)
@@ -378,7 +378,7 @@
 	busy = TRUE
 	var/done = do_after(user, LIVESTOCK_RAMP_TIME, src)
 	busy = FALSE
-	if (!done || QDELETED(src) || QDELETED(user) || user.incapacitated() || user.z != z || get_dist(user, src) > 1)
+	if (!done || QDELETED(src) || QDELETED(user) || user.incapacitated() || user.z != z || !within_reach(user, src))
 		return 0
 	if (user.client != operator || (operator && operator.mob != user) || get_turf(src) != origin || dir != facing || car() != target)
 		return 0
@@ -394,7 +394,7 @@
 	return moved
 
 /obj/structure/train_livestock_ramp/attack_hand(mob/living/user as mob)
-	if (!istype(user) || user.incapacitated() || busy || user.z != z || get_dist(user, src) > 1)
+	if (!istype(user) || user.incapacitated() || busy || user.z != z || !within_reach(user, src))
 		return
 	var/problem = ramp_problem()
 	if (problem)
@@ -408,7 +408,7 @@
 		picker_option("Drive the animals aboard", "Move livestock from the pen onto free places on the car.", target, value = "aboard"),
 		picker_option("Drive the animals off the car", "Bring livestock down to free places in the pen.", src, value = "off"))
 	var/choice = pick_option(user, "Animals within [LIVESTOCK_RAMP_REACH] tiles behind the ramp go aboard; animals on the car come down.", name, rows)
-	if (!choice || QDELETED(src) || QDELETED(user) || user.z != z || get_dist(user, src) > 1)
+	if (!choice || QDELETED(src) || QDELETED(user) || user.z != z || !within_reach(user, src))
 		return
 	if (user.client != operator || (operator && operator.mob != user) || get_turf(src) != origin || dir != facing || car() != target)
 		return
@@ -478,7 +478,7 @@
 	if (!istype(W, /obj/item/weapon/pen) || !istype(user))
 		return FALSE
 	var/text = player_input(user, "Where is \the [src] bound, or what is it carrying? Leave it blank to take the card out.", "Destination card", card_text(), "text", null, TRUE)
-	if (isnull(text) || QDELETED(src) || user.incapacitated() || get_dist(user, src) > 1)
+	if (isnull(text) || QDELETED(src) || user.incapacitated() || !within_reach(user, src))
 		return TRUE
 	if (set_card(text))
 		var/now = card_text()

@@ -61,6 +61,8 @@
 			npc_subtile_species_walk("random", null, 4)
 		if (prob(5))
 			for (var/mob/living/human/TG in range(1,src))
+				if (storey_out_of_reach(src, TG))
+					continue
 				if (!npc_subtile_contact_settled())
 					continue
 				visible_message("<span class = 'danger'>\The [src] bites [TG]!")

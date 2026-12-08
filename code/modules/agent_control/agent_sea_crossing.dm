@@ -326,7 +326,7 @@
 
 /obj/structure/hull_tiller/proc/reclaim_agent_approach(mob/living/human/H)
 	var/datum/agent_sea_crossing/order = craft?.agent_sea_approach
-	if (order && H && !agent_handover_in_progress(H) && !agent_character_for(H)?.owner_agent && !H.incapacitated() && get_dist(H, src) <= 1 && craft.helm_access(H) == CRAFT_HELM_FREE)
+	if (order && H && !agent_handover_in_progress(H) && !agent_character_for(H)?.owner_agent && !H.incapacitated() && within_reach(H, src) && craft.helm_access(H) == CRAFT_HELM_FREE)
 		order.controller.end_handover("cancelled: crew took back the helm")
 
 #undef AI_SEA_APPROACH_REACH

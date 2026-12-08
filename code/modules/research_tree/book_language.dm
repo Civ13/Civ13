@@ -62,7 +62,7 @@
 /obj/item/weapon/book/proc/infer_chapter_writer()
 	if (ishuman(loc))
 		return loc
-	if (ishuman(usr) && get_dist(usr, src) <= 1)
+	if (ishuman(usr) && within_reach(usr, src))
 		return usr
 	return null
 

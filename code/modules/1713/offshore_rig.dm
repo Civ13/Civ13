@@ -145,7 +145,7 @@
 
 /// Surveys the water turf T from an anchored boat and reports shelf and oil richness to H. Returns TRUE on success.
 /obj/item/weapon/offshore_survey_kit/proc/offshore_survey(turf/T, mob/H)
-	if (!T || !H || loc != H || T.z != H.z || get_dist(T, H) > 1 || !offshore_boat_stationary(H))
+	if (!T || !H || loc != H || T.z != H.z || !within_reach(T, H) || !offshore_boat_stationary(H))
 		if (H)
 			to_chat(H, SPAN_WARNING("Anchor your boat beside the water you want to survey."))
 		return FALSE

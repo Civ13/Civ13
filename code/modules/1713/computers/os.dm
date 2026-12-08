@@ -35,7 +35,7 @@
 /obj/structure/computer/proc/console_operator_ready(mob/living/human/H)
 	if (!istype(H) || QDELETED(H) || QDELETED(src) || !active || H.stat || H.lying || H.restrained() || !H.can_use_hands())
 		return FALSE
-	if (H.z != z || get_dist(src, H) > 1)
+	if (H.z != z || !within_reach(src, H))
 		return FALSE
 	// Registered agent characters use the existing server-owned browser bridge.
 	if (!(H.client?.mob == H) && !agent_character_for(H))

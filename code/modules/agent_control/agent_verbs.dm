@@ -63,7 +63,7 @@
 		if (holder == M)
 			return TRUE
 		holder = holder.loc
-	return isturf(T.loc) && get_dist(M, T) <= 1 && (T in view(1, M))
+	return isturf(T.loc) && within_reach(M, T) && (T in view(1, M))
 
 // Verbs offered by what the character holds and wears, as "item: verb".
 /// Returns the verbs available on items M holds or wears, up to limit entries.

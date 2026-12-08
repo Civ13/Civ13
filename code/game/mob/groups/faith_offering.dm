@@ -232,7 +232,7 @@ var/global/offering_switch = null            // staff kill switch: null follows 
 		return FALSE
 	if (leader.stat != CONSCIOUS || H.stat != CONSCIOUS || H.restrained() || length(H.grabbed_by))
 		return FALSE
-	if (get_turf(leader) != leader_at || get_turf(H) != offerer_at || get_dist(H, A) > 1)
+	if (get_turf(leader) != leader_at || get_turf(H) != offerer_at || !within_reach(H, A))
 		return FALSE
 	return H.offering_hurt_at == hurt_at
 
@@ -245,6 +245,8 @@ var/global/offering_switch = null            // staff kill switch: null follows 
 		return FALSE
 	var/list/choices = list()
 	for (var/mob/living/human/M in range(1, A))
+		if (storey_out_of_reach(A, M))
+			continue
 		if (M == src || !M.ckey || M.stat == DEAD)
 			continue
 		if (offering_helpless(M)) // offering_unwilling.dm
@@ -288,7 +290,7 @@ var/global/offering_switch = null            // staff kill switch: null follows 
 	if (player_alert(H, warning, "Offering of the self", list("Refuse", "Offer")) != "Offer")
 		to_chat(src, SPAN_NOTICE("[H.real_name] refuses the offering."))
 		return FALSE
-	if (offering_leader_refusal(H) || H.offering_refusal() || get_dist(H, A) > 1)
+	if (offering_leader_refusal(H) || H.offering_refusal() || !within_reach(H, A))
 		to_chat(src, SPAN_WARNING("The offering can't begin."))
 		return FALSE
 	var/mob/living/human/heir = H.offering_pick_heir(A)

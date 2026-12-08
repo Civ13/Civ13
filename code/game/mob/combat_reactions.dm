@@ -71,7 +71,7 @@ var/global/list/martial_reflex_chance = list(0, 0, 25, 45, 65)
 		return FALSE
 	if (grabbed_by.len)
 		return FALSE
-	if (get_dist(src, attacker) > 1)
+	if (!within_reach(src, attacker))
 		return FALSE
 	if (get_dir(src, attacker) & reverse_direction(dir))
 		return FALSE // never against an attack from behind
@@ -199,7 +199,7 @@ var/global/list/martial_reflex_chance = list(0, 0, 25, 45, 65)
 // without touching the reactor's own click cooldown.
 /// Makes this human strike attacker in zone as a reaction, with weapon or bare hands. Returns TRUE when a strike was made.
 /mob/living/human/proc/combat_react_strike(mob/living/attacker, zone, message, obj/item/weapon)
-	if (QDELETED(attacker) || get_dist(src, attacker) > 1)
+	if (QDELETED(attacker) || !within_reach(src, attacker))
 		return FALSE
 	if (message)
 		visible_message(SPAN_WARNING(message))

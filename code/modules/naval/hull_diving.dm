@@ -405,14 +405,14 @@
 
 /obj/structure/hull_dive_station/attack_hand(mob/user)
 	var/mob/living/human/H = user
-	if (!istype(H) || H.stat != CONSCIOUS || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat != CONSCIOUS || !within_reach(H, src))
 		return ..()
 	var/datum/hull_ledger/L = ledger()
 	if (!L)
 		to_chat(H, SPAN_WARNING("It serves no hull here. Build it on the deck of a commissioned hull."))
 		return
 	var/choice = WWinput(H, "The [L.craft.name]:[L.dive_text()]", name, "Cancel", list("Diving displays", L.dived ? "Surface" : "Dive", "Cancel"))
-	if (choice == "Cancel" || get_dist(H, src) > 1 || H.stat != CONSCIOUS || ledger() != L)
+	if (choice == "Cancel" || !within_reach(H, src) || H.stat != CONSCIOUS || ledger() != L)
 		return
 	if (choice == "Diving displays")
 		var/shown = vehicle_mfd_open(H, src)

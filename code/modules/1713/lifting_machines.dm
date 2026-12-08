@@ -176,7 +176,7 @@ var/global/list/wheeled_load_types = list(
 
 /// Returns TRUE when H is close and able enough to work the shear legs.
 /obj/structure/workshop_machine/shear_legs/proc/hauler_ready(mob/living/human/H)
-	return !QDELETED(src) && anchored && istype(H) && get_dist(src, H) <= 1 && H.z == z && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
+	return !QDELETED(src) && anchored && istype(H) && within_reach(src, H) && H.z == z && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
 
 // The nearest clear, supported turf within reach of the legs on that level.
 // With below_open_air the tile over it on the legs' own level must be open
@@ -250,7 +250,7 @@ var/global/list/wheeled_load_types = list(
 	return found
 
 /obj/structure/workshop_machine/shear_legs/MouseDrop_T(atom/movable/dropping, mob/living/human/user)
-	if (!istype(user) || !istype(dropping) || ismob(dropping) || user.incapacitated() || get_dist(src, user) > 1)
+	if (!istype(user) || !istype(dropping) || ismob(dropping) || user.incapacitated() || !within_reach(src, user))
 		return
 	if (busy)
 		to_chat(user, SPAN_WARNING("\The [src] are already hauling a load."))

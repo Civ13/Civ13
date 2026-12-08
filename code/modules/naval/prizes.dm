@@ -189,12 +189,12 @@
 				return TRUE
 			var/list/flags = colours_choices(H)
 			var/pick = WWinput(H, "What does she fly at the masthead? Ships in sight read it.", name, "Cancel", flags + list("Cancel"))
-			if (isnull(flags[pick]) || QDELETED(src) || QDELETED(at) || get_dist(H, at) > 1)
+			if (isnull(flags[pick]) || QDELETED(src) || QDELETED(at) || !within_reach(H, at))
 				return TRUE
 			set_colours(flags[pick], H)
 			return TRUE
 		if ("Strike her colours")
-			if (WWinput(H, "Strike her colours and yield? She stops, her guns fall silent and her lines cannot be cut until you hoist them again.", name, "No", list("Yes", "No")) != "Yes" || QDELETED(src) || get_dist(H, at) > 1)
+			if (WWinput(H, "Strike her colours and yield? She stops, her guns fall silent and her lines cannot be cut until you hoist them again.", name, "No", list("Yes", "No")) != "Yes" || QDELETED(src) || !within_reach(H, at))
 				return TRUE
 			if (strike_colours(TRUE, H))
 				log_game("[key_name(H)] struck the colours of the [name].")

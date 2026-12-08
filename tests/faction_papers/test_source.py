@@ -38,7 +38,7 @@ class FactionPapersSource(unittest.TestCase):
         issue = body(self.text, '/mob/living/human/proc/papers_issue_to(')
         tail = issue.split('// Everything is checked again after the prompts.', 1)[1]
         self.assertIn('map.faction_power(src, faction, "papers")', tail)
-        self.assertIn('get_dist(src, M) > 1', tail)
+        self.assertIn('!within_reach(src, M)', tail)
         self.assertIn('bill_blank_supply(src)', tail)
 
     def test_papers_count_only_for_their_holder(self):

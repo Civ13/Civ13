@@ -173,7 +173,7 @@
 /obj/item/connector/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (is_tool(W, TOOL_WRENCH))
 		var/mob/living/human/H = user
-		if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !H.item_is_in_hands(W) || H.z != z || get_dist(H,src) > 1 || !isturf(loc))
+		if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !H.item_is_in_hands(W) || H.z != z || !within_reach(H, src) || !isturf(loc))
 			return
 		var/obj/structure/vehicleparts/frame/mount = modular_wiring_frame(loc)
 		if (!anchored)
@@ -231,7 +231,7 @@
 		qdel(src)
 		return
 
-	if(T.z != user.z || get_dist(T,user) > 1) // Too far
+	if(T.z != user.z || !within_reach(T, user)) // Too far
 		to_chat(user, "<span class='warning'>You can't lay cable at a place that far away!</span>")
 		return
 

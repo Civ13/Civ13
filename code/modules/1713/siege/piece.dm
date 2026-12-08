@@ -287,7 +287,7 @@
 
 /obj/structure/cannon/interact(var/mob/M)
 	if (user)
-		if (get_dist(src, user) > 1)
+		if (!within_reach(src, user))
 			user = null
 	restart:
 	var/found_gunner = FALSE

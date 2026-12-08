@@ -131,7 +131,7 @@
 		options = list("Point it at the world", hold ? "Switch the attitude hold off" : "Switch the attitude hold on", "Shove it")
 	options += "Cancel"
 	var/choice = WWinput(user, "\The [src] faces [orbit_heading_name(orbit_heading)][pointing() ? ", pointing at the world" : ", off pointing"].", capitalize(name), "Cancel", options)
-	if (!choice || choice == "Cancel" || QDELETED(src) || get_dist(user, src) > 1 || user.incapacitated())
+	if (!choice || choice == "Cancel" || QDELETED(src) || !within_reach(user, src) || user.incapacitated())
 		return
 	switch (choice)
 		if ("Point it at the world")

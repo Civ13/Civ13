@@ -277,7 +277,7 @@ var/global/kept_hive_cycle_count = 0
 	user.visible_message(SPAN_NOTICE("[user] starts brushing the swarm down into \the [H]."), SPAN_NOTICE("You brush and shake the swarm down into \the [H]..."))
 	var/done = do_after(user, 50, src)
 	shaking = FALSE
-	if (!done || QDELETED(src) || QDELETED(H) || get_dist(H, src) > 1 || bee_swarm_home_near(src) != H)
+	if (!done || QDELETED(src) || QDELETED(H) || !within_reach(H, src) || bee_swarm_home_near(src) != H)
 		return TRUE
 	H:settle(colony_strength)
 	user.visible_message(SPAN_NOTICE("The bees march into \the [H] and settle."), SPAN_NOTICE("The bees march into \the [H], fanning their wings. They have a new home."))

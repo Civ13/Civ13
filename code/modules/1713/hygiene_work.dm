@@ -130,7 +130,7 @@
 
 /mob/living/human/examine(mob/user)
 	. = ..()
-	if (!dirty_hands || gloves || !user || get_dist(user, src) > 2)
+	if (!dirty_hands || gloves || !user || !within_reach(user, src, 2))
 		return
 	if (user == src)
 		to_chat(user, SPAN_WARNING("Your hands are filthy. Wash them before you eat."))

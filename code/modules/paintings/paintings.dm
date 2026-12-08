@@ -316,7 +316,7 @@
 		to_chat(user, "It is a finished painting called \"[title ? html_encode(title) : "Untitled"]\"[author_name ? ", painted by [html_encode(author_name)]" : ""].")
 	else
 		to_chat(user, "Someone has started painting it.")
-	if (get_dist(user, src) <= 1 || isobserver(user))
+	if (within_reach(user, src) || isobserver(user))
 		painting_show_full(user, src)
 
 /obj/item/canvas/attack_self(mob/user)
@@ -498,7 +498,7 @@
 	var/obj/item/canvas/C = held_canvas()
 	if (C)
 		to_chat(user, "It holds \a [C].")
-		if (C.paint_data && get_dist(user, src) <= 1)
+		if (C.paint_data && within_reach(user, src))
 			painting_show_full(user, C)
 
 /obj/structure/easel/Destroy()
@@ -813,5 +813,5 @@
 	var/obj/item/canvas/miniature/M = held_miniature()
 	if (M)
 		to_chat(user, "It holds a miniature locket, [M.painting_name_text()].")
-		if (get_dist(user, src) <= 1)
+		if (within_reach(user, src))
 			painting_show_full(user, M)

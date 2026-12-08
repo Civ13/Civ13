@@ -96,6 +96,18 @@ var/list/storey_reach_probe_log = list()
 	T.storey_fitting = 1
 	storey_reach_probe_check(T.Adjacent(up) && !T.Adjacent(below), "fitting_on_its_storey")
 
+	// within_reach(): the storey-aware get_dist() the range sweep uses.
+	storey_reach_probe_check(within_reach(up, up2) && within_reach(below, under) && within_reach(S, up) && within_reach(S, foot), "within_reach_same_storey")
+	storey_reach_probe_check(!within_reach(up, below) && !within_reach(below, up) && !within_reach(up, under) && !within_reach(up, below, 2), "within_reach_keeps_to_storey")
+	storey_reach_probe_check(within_reach(locate(5, 6, 1), up) && !within_reach(A, up, 2) && within_reach(below, foot, 3) && !within_reach(below, foot, 2), "within_reach_distance")
+	// Panels: an object on another storey is seen but not worked.
+	storey_reach_probe_check(below.shared_living_nano_distance(floor_rods) == STATUS_INTERACTIVE && up.shared_living_nano_distance(floor_rods) == STATUS_DISABLED, "panel_disabled_across_storeys")
+	// A converted range(1) loop: the armourer fits only people on its own storey.
+	var/obj/structure/component_workbench/armourer/bench = new(locate(5, 7, 1))
+	var/list/fit = bench.fit_candidates()
+	storey_reach_probe_check((below in fit) && !(up in fit), "armourer_fits_own_storey")
+	qdel(bench)
+
 	// Walls: listed apart, and every wall coming or going redoes cached sight.
 	var/epoch = loft_wall_epoch
 	var/obj/structure/loft/wall/W = new(locate(12, 10, 1))

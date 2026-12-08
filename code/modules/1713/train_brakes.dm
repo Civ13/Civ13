@@ -126,7 +126,7 @@
 // By hand from beside the car: only while it stands.
 /// Has user work the handbrake of this car, only while the train is standing. Returns TRUE if it was changed.
 /obj/structure/trains/proc/work_handbrake(mob/living/user)
-	if (!istype(user, /mob/living/human) || user.incapacitated() || !isturf(loc) || get_dist(user, src) > 1)
+	if (!istype(user, /mob/living/human) || user.incapacitated() || !isturf(loc) || !within_reach(user, src))
 		return FALSE
 	if (!has_handbrake())
 		to_chat(user, "\The [src] is braked from its cab.")
@@ -205,7 +205,7 @@
 	return TRUE
 
 /obj/structure/train_brake_wheel/attack_hand(mob/user)
-	if (!istype(user, /mob/living/human) || user.incapacitated() || get_dist(user, src) > 1)
+	if (!istype(user, /mob/living/human) || user.incapacitated() || !within_reach(user, src))
 		return
 	wind(user)
 

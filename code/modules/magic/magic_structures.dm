@@ -188,7 +188,7 @@
 			
 			var/choice = player_alert(H, "Do you want to save this [W.name] and replace your stored one?", "Wand Registration", list("Yes", "No"))
 			if (choice == "Yes")
-				if (get_dist(H, src) > 1 || (H.get_active_hand() != W && H.get_inactive_hand() != W))
+				if (!within_reach(H, src) || (H.get_active_hand() != W && H.get_inactive_hand() != W))
 					return
 				WB.save_wand_mob(H)
 				to_chat(H, SPAN_NOTICE("Wand registration successful. Your [W.name] has been recorded."))
@@ -423,7 +423,7 @@
 			final_dest = pick(dest_list)
 		else
 			final_dest = WWinput(user, "Where would you like to travel?", "Fireplace Portal", dest_list[1], dest_list)
-		if (!final_dest || !user || get_dist(user, src) > 1 || user.stat)
+		if (!final_dest || !user || !within_reach(user, src) || user.stat)
 			return
 
 	if (!final_dest)

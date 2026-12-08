@@ -166,7 +166,7 @@
 	for (var/obj/structure/wheelbarrow/B in range(1, user))
 		candidates |= B
 	for (var/obj/structure/wheelbarrow/B in candidates)
-		if (QDELETED(B) || get_dist(B, user) > 1)
+		if (QDELETED(B) || !within_reach(B, user))
 			continue
 		if (want_room ? B.has_room() : (kind == "sand" ? B.sand_loads > 0 : B.dirt_loads > 0))
 			return B

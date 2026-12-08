@@ -253,7 +253,7 @@
 // Examine line for a driven machine: whether it turns, and why not.
 /// Tells user how the drive reaching the driven structure S stands.
 /proc/mechanical_drive_examine(obj/structure/S, mob/user)
-	if (!S.anchored || !isturf(S.loc) || get_dist(S, user) > 2)
+	if (!S.anchored || !isturf(S.loc) || !within_reach(S, user, 2))
 		return
 	var/list/load = mechanical_drive_load(S, FALSE)
 	if (load[DRIVE_LOAD_BEST] >= 1)

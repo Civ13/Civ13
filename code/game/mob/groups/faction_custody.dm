@@ -175,6 +175,8 @@
 /mob/living/human/proc/justice_take_into_custody(faction)
 	var/list/people = list()
 	for (var/mob/living/human/M in range(1, src))
+		if (storey_out_of_reach(src, M))
+			continue
 		if (M == src || M.stat == DEAD || !(M.handcuffed || M.legcuffed))
 			continue
 		var/account = faction_roster_account(M)
@@ -187,7 +189,7 @@
 	if (!(pick in people))
 		return
 	var/mob/living/human/M = people[pick]
-	if (QDELETED(M) || get_dist(src, M) > 1 || civilization != faction || !(M.handcuffed || M.legcuffed))
+	if (QDELETED(M) || !within_reach(src, M) || civilization != faction || !(M.handcuffed || M.legcuffed))
 		return
 	if (!justice_binds(faction, get_turf(M)))
 		to_chat(src, SPAN_WARNING("The court of [faction] does not bind here. Bring [M] onto its land first."))

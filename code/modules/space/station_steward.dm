@@ -453,7 +453,7 @@
 // ---------------------------------------------------------------- console
 
 /obj/structure/smart_hub/steward/attack_hand(mob/living/human/H)
-	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !within_reach(H, src))
 		return
 	var/level = access_level(H)
 	var/list/choices = list("Air report")
@@ -490,7 +490,7 @@
 
 /// Returns TRUE when H can use the steward, being conscious, adjacent and, if crew, a resident.
 /obj/structure/smart_hub/steward/proc/steward_user_ok(mob/living/human/H, crew = FALSE)
-	if (!H || QDELETED(src) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1)
+	if (!H || QDELETED(src) || H.stat != CONSCIOUS || !H.can_use_hands() || !within_reach(H, src))
 		return FALSE
 	if (crew && (access_level(H) < SMART_RESIDENT || !operational()))
 		return FALSE

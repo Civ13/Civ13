@@ -95,7 +95,7 @@
 
 /obj/structure/catapult/interact(var/mob/m)
 	if (user)
-		if (get_dist(src, user) > 1)
+		if (!within_reach(src, user))
 			user = null
 	restart:
 	if (!anchored)

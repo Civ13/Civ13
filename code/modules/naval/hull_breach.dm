@@ -84,7 +84,7 @@
 		return "nothing to weld with"
 	if (!hull_breach_craft(B))
 		return "it is not in the hold of a ship afloat"
-	if (get_dist(H, B) > 1 || H.z != B.z)
+	if (!within_reach(H, B) || H.z != B.z)
 		return "stand beside it"
 	if (H.stat || H.lying || H.restrained())
 		return "you are in no state to weld"

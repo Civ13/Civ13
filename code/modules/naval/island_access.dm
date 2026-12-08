@@ -279,6 +279,8 @@
 	else if (choice == "Name a guest beside you")
 		var/list/near = list()
 		for (var/mob/living/human/M in range(1, src))
+			if (storey_out_of_reach(src, M))
+				continue
 			if (M != src && M.stat != DEAD && faction_roster_account(M) && !island_access_member(M, claimant))
 				near["[M.real_name]"] = M
 		if (!near.len)
@@ -286,7 +288,7 @@
 			return
 		var/pick = WWinput(src, "Name whom as a guest of your island?", "Faction Island", "Cancel", near + "Cancel")
 		var/mob/living/human/M = near[pick]
-		if (!M || get_dist(M, src) > 1 || !island_access_keeper(src))
+		if (!M || !within_reach(M, src) || !island_access_keeper(src))
 			return
 		var/account = faction_roster_account(M)
 		if (!account || M.stat == DEAD || island_access_member(M, claimant))
@@ -350,6 +352,8 @@
 	var/incarnation = island_access_incarnation(claimant)
 	var/list/near = list()
 	for (var/mob/living/human/M in range(1, src))
+		if (storey_out_of_reach(src, M))
+			continue
 		if (M != H && M.stat != DEAD && faction_roster_account(M) && !island_access_member(M, claimant))
 			var/hours = island_access_pass_hours(claimant, faction_roster_account(M))
 			near["[M.real_name][hours ? " (pass: [hours] hour\s left)" : ""]"] = M
@@ -364,7 +368,7 @@
 	if (island_access_pass_hours(claimant, faction_roster_account(M)))
 		lengths["Take the pass back"] = 0
 	var/how = WWinput(H, "For how long?", "Island visitor pass", "Cancel", lengths + "Cancel")
-	if (isnull(lengths[how]) || get_dist(M, src) > 1 || get_dist(H, src) > 1 || !island_access_keeper(H) || island_access_claim_of(H) != claimant)
+	if (isnull(lengths[how]) || !within_reach(M, src) || !within_reach(H, src) || !island_access_keeper(H) || island_access_claim_of(H) != claimant)
 		return
 	var/account = faction_roster_account(M)
 	var/actor = faction_roster_account(H)

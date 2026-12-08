@@ -13,7 +13,7 @@
 
 /obj/structure/drill/fracking/attackby(obj/item/W, mob/living/human/H)
 	if (istype(W, /obj/item/weapon/reagent_containers/glass/barrel) || istype(W, /obj/item/stack/ore/glass))
-		if (active || W.loc != H || get_dist(src, H) > 1)
+		if (active || W.loc != H || !within_reach(src, H))
 			return
 		if (contents.len >= 3)
 			to_chat(H, SPAN_WARNING("Unload the rig before adding another input."))

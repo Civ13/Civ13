@@ -135,7 +135,7 @@ var/global/list/heteromorph_kinds = null
 // One plain line for someone standing next to them (human examine.dm). The
 // guise is meant to be noticed by the attentive, never announced.
 /mob/living/human/proc/heteromorph_examine(mob/user)
-	if (!user || user == src || get_dist(user, src) > 1)
+	if (!user || user == src || !within_reach(user, src))
 		return ""
 	var/datum/heteromorph/K = heteromorph_active()
 	if (!K)

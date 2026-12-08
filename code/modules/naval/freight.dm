@@ -59,7 +59,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 		return FALSE
 	if (user.client != connection || (had_connection && (!connection || connection.mob != user)))
 		return FALSE
-	return user.z == site.z && get_dist(user, board) <= 1 && !user.incapacitated() && party_train_party_of(user) == party
+	return user.z == site.z && within_reach(user, board) && !user.incapacitated() && party_train_party_of(user) == party
 
 /// Checks that the post's administration still matches the displayed settings.
 /datum/freight_board_menu/proc/settings_current()

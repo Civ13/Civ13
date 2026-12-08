@@ -73,7 +73,7 @@
 	set category = null
 	set src in range(1)
 	var/mob/living/human/H = usr
-	if (!istype(H) || H.incapacitated() || get_dist(H, src) > 1)
+	if (!istype(H) || H.incapacitated() || !within_reach(H, src))
 		return
 	if (!set_ramp(!ramp_down(), H) && !H.incapacitated())
 		to_chat(H, SPAN_WARNING("The ramp will not move."))

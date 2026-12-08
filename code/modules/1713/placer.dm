@@ -267,7 +267,7 @@ var/global/list/pay_dirt_stock = list()
 	visible_message(SPAN_NOTICE("[H] starts washing [feed_name] in \the [src]."))
 	var/loads = 0
 	var/list/kept = list()
-	while (!QDELETED(P) && P.amount > 0 && P.loc == H && get_dist(H, src) <= 1)
+	while (!QDELETED(P) && P.amount > 0 && P.loc == H && within_reach(H, src))
 		if (!can_wash_load(H))
 			break
 		if (!station_has_water(user = H))

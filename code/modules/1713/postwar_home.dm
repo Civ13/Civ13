@@ -328,7 +328,7 @@ var/global/list/postwar_air_conditioners
 	to_chat(H, SPAN_NOTICE("You put \the [I] in \the [src]."))
 
 /obj/structure/oven/microwave/attack_hand(mob/living/human/H)
-	if (!istype(H) || get_dist(H, src) > 1)
+	if (!istype(H) || !within_reach(H, src))
 		return
 	if (on)
 		to_chat(H, SPAN_WARNING("\The [src] is running."))

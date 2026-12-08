@@ -117,7 +117,7 @@ var/global/civ_telecom_cursor = 1
 
 /// Connects this object to the cable O for H if they can reach both.
 /obj/proc/civ_attach_cable(atom/movable/O, mob/living/human/H)
-	if (!istype(O, /obj/structure/cable) || !H || H.stat != CONSCIOUS || !H.can_use_hands() || H.z != z || O.z != z || get_dist(H, src) > 1 || get_dist(H, O) > 1 || get_dist(src, O) > 1 || !anchored || !isturf(loc))
+	if (!istype(O, /obj/structure/cable) || !H || H.stat != CONSCIOUS || !H.can_use_hands() || H.z != z || O.z != z || !within_reach(H, src) || !within_reach(H, O) || get_dist(src, O) > 1 || !anchored || !isturf(loc))
 		return
 	power_point_forget_owner()
 	var/obj/structure/cable/previous = powersource
@@ -138,14 +138,14 @@ var/global/civ_telecom_cursor = 1
 		powersource.update_power(-powerneeded, 1, src)
 
 /obj/structure/telecom/attack_hand(mob/living/human/H)
-	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !within_reach(H, src))
 		return
 	var/list/controls = list("Power", "Frequency", "Program", "Announcement")
 	if (type == /obj/structure/telecom && civ_radio_music_service().has_radio_tracks)
 		controls += "Listen to music"
 	controls += "Cancel"
 	var/choice = player_input(H, "Tune or switch. Drag an adjacent laid cable onto the equipment to power it.", name, null, "anything", controls, FALSE)
-	if (!H || H.stat != CONSCIOUS || get_dist(H, src) > 1 || !H.can_use_hands())
+	if (!H || H.stat != CONSCIOUS || !within_reach(H, src) || !H.can_use_hands())
 		return
 	if (choice == "Listen to music")
 		return civ_radio_music_service().open_receiver(src, H)
@@ -153,21 +153,21 @@ var/global/civ_telecom_cursor = 1
 		toggle_equipment_power()
 	if (choice == "Frequency")
 		var/value = player_input(H, "Frequency (150-300)", name, frequency, "num", null, TRUE)
-		if (!isnull(value) && H && get_dist(H, src) <= 1 && H.stat == CONSCIOUS && H.can_use_hands())
+		if (!isnull(value) && H && within_reach(H, src) && H.stat == CONSCIOUS && H.can_use_hands())
 			var/new_frequency = sanitize_integer(value, 150, 300, 200)
 			if (new_frequency != frequency)
 				interrupt_node_reception()
 			frequency = new_frequency
 	if (choice == "Program" && istype(src, /obj/structure/telecom/station))
 		var/value = player_input(H, "Educational program", name, null, "anything", list("crafting", "farming", "medical"), FALSE)
-		if (H && get_dist(H, src) <= 1 && H.stat == CONSCIOUS && H.can_use_hands() && H.stats[value][1] >= 100)
+		if (H && within_reach(H, src) && H.stat == CONSCIOUS && H.can_use_hands() && H.stats[value][1] >= 100)
 			program = value
 			prepared = TRUE
 			program_line = 0
 			to_chat(H, "You prepare the [program] course. Check the station schedule; six lessons air ten seconds apart during its one-minute window.")
 	if (choice == "Announcement" && istype(src, /obj/structure/telecom/station))
 		var/value = player_input(H, "Station announcement (maximum 200 characters)", name, null, "text", null, TRUE)
-		if (H && get_dist(H, src) <= 1 && H.stat == CONSCIOUS && H.can_use_hands())
+		if (H && within_reach(H, src) && H.stat == CONSCIOUS && H.can_use_hands())
 			announcement = sanitize(apply_dictionary_replacements(value), 200)
 
 /obj/structure/telecom/tv
@@ -207,7 +207,7 @@ var/global/civ_telecom_cursor = 1
 
 /// Returns TRUE when H is able to present at this station.
 /obj/structure/telecom/station/proc/can_present(mob/living/human/H)
-	return istype(H) && H.broadcast_online() && H.stat == CONSCIOUS && !H.sleeping && !H.choked_by && !H.is_muzzled() && H.z == z && get_dist(H, src) <= 1 && (!H.client || !(H.client.prefs.muted & MUTE_IC))
+	return istype(H) && H.broadcast_online() && H.stat == CONSCIOUS && !H.sleeping && !H.choked_by && !H.is_muzzled() && H.z == z && within_reach(H, src) && (!H.client || !(H.client.prefs.muted & MUTE_IC))
 
 /obj/structure/telecom/station/attack_hand(mob/living/human/H)
 	if (!can_present(H) || !H.can_use_hands())

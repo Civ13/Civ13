@@ -776,7 +776,7 @@ var/global/train_solo_move = FALSE
 	..()
 
 /obj/structure/trains/storage/attack_hand(mob/user as mob)
-	if (istype(user, /mob/living/human) && (user in range(1,src)))
+	if (istype(user, /mob/living/human) && within_reach(user, src))
 		storage.open(user)
 		update_icon()
 	else
@@ -995,7 +995,7 @@ var/global/train_solo_move = FALSE
 /obj/structure/trains/locomotive/attack_hand(mob/living/user as mob)
 	// A heavy locomotive is driven from its cab (train_locomotives.dm).
 	var/atom/spot = control_spot(user)
-	if (!istype(user, /mob/living) || !spot || !(user in range(1, spot)))
+	if (!istype(user, /mob/living) || !spot || !within_reach(user, spot))
 		if (body_kind && istype(user, /mob/living))
 			to_chat(user, "The controls are in the cab.")
 		return
@@ -1012,7 +1012,7 @@ var/global/train_solo_move = FALSE
 	E.boiler_tick()
 	var/list/choices = E.station_controls(station)
 	var/choice = player_input(user, "[station_text(station)][E.control_summary()]", "[E.name]", null, "anything", choices, TRUE)
-	if (!choice || QDELETED(src) || QDELETED(E) || !(user in range(1, spot)) || cab_station(user) != station)
+	if (!choice || QDELETED(src) || QDELETED(E) || !within_reach(user, spot) || cab_station(user) != station)
 		return
 	E.work_control(choice, user)
 

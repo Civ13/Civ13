@@ -142,7 +142,7 @@ var/global/list/flood_culverts = null
 
 /obj/structure/culvert/examine(mob/user, distance = -1)
 	. = ..()
-	if (!user || get_dist(src, user) > 2)
+	if (!user || !within_reach(src, user, 2))
 		return
 	if (clogged)
 		to_chat(user, SPAN_WARNING("Silt and brush choke its mouth. Dig it clear with a shovel."))
@@ -256,7 +256,7 @@ var/global/list/flood_culverts = null
 
 /obj/structure/flood_wall/examine(mob/user, distance = -1)
 	. = ..()
-	if (user && get_dist(src, user) <= 2)
+	if (user && within_reach(src, user, 2))
 		var/c = crest()
 		to_chat(user, SPAN_NOTICE(c > 0 ? "It holds a flood back until the river rises [c] levels above the ground here." : "Its stop-logs are taken down: water and people pass."))
 

@@ -415,7 +415,7 @@ var/global/list/tree_canopy_tops = list()
 
 /obj/structure/wild/examine(mob/user, distance = -1)
 	. = ..()
-	if (user && tree_climber && tree_climber.climbed_tree == src && get_dist(user, src) <= 2)
+	if (user && tree_climber && tree_climber.climbed_tree == src && within_reach(user, src, 2))
 		to_chat(user, SPAN_NOTICE("[tree_climber] is up in its branches."))
 	flood_mark_examine(src, user)
 

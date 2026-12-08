@@ -21,7 +21,7 @@
 /// Returns TRUE when user is on parry intent and can parry this melee attack.
 /proc/default_parry_check(mob/user, mob/attacker, atom/damage_source)
 	//parry only melee attacks
-	if (istype(damage_source, /obj/item/projectile) || (attacker && get_dist(user, attacker) > 1) || user.incapacitated())
+	if (istype(damage_source, /obj/item/projectile) || (attacker && !within_reach(user, attacker)) || user.incapacitated())
 		return FALSE
 
 	if(user.defense_intent != I_PARRY)//If you're not on parry intent, you won't parry.

@@ -220,7 +220,7 @@
 	to_chat(user, SPAN_NOTICE("You start re-lacing [src] with [I]."))
 	if (!do_after(user, RELACE_TIME, src))
 		return TRUE
-	if (QDELETED(src) || QDELETED(I) || get_dist(user, src) > 1)
+	if (QDELETED(src) || QDELETED(I) || !within_reach(user, src))
 		return TRUE
 	if (commit_relace(I, user))
 		to_chat(user, SPAN_NOTICE("You re-lace [src]. Condition [round(health)]/[round(maxhealth)]."))
@@ -340,7 +340,7 @@
 		to_chat(user, SPAN_WARNING("To fit [P] to [src], [extras]."))
 		return TRUE
 	to_chat(user, SPAN_NOTICE("You start fitting [P] to [src]."))
-	if (!do_after(user, ARMOUR_REFIT_TIME, src) || QDELETED(src) || QDELETED(P) || get_dist(user, src) > 1)
+	if (!do_after(user, ARMOUR_REFIT_TIME, src) || QDELETED(src) || QDELETED(P) || !within_reach(user, src))
 		return TRUE
 	extras = refit_extras(user)
 	if (!islist(extras))

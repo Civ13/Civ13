@@ -201,7 +201,7 @@
 
 /// Tells user how deep the well is and how much water it holds.
 /obj/structure/sink/proc/dug_examine(mob/user)
-	if (!dug_depth || get_dist(src, user) > 2)
+	if (!dug_depth || !within_reach(src, user, 2))
 		return
 	dug_settle()
 	var/table = dug_table()
@@ -448,7 +448,7 @@
 	. = ..()
 	if (.)
 		dug_examine(user)
-		if (get_dist(src, user) <= 1)
+		if (within_reach(src, user))
 			examine_well_protection(user)
 			to_chat(user, SPAN_NOTICE("A hammer would take [well_fitting() ? "its fitting down" : "its lining apart"]."))
 

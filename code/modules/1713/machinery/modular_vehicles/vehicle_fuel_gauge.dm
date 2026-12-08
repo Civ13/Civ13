@@ -77,7 +77,7 @@
 	set category = null
 	set src in view(1)
 	var/mob/living/human/H = usr
-	if (!istype(H) || H.stat != CONSCIOUS || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat != CONSCIOUS || !within_reach(H, src))
 		return
 	var/obj/structure/vehicleparts/axis/A = seat_axis()
 	if (!A)
@@ -107,7 +107,7 @@
 	set category = null
 	set src in view(1)
 	var/mob/living/human/H = usr
-	if (!istype(H) || H.stat != CONSCIOUS || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat != CONSCIOUS || !within_reach(H, src))
 		return
 	if (!istype(engine, /obj/structure/engine/internal))
 		to_chat(H, SPAN_WARNING("\The [src] has no fuel engine."))

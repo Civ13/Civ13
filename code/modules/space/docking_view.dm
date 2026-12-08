@@ -422,7 +422,7 @@
 		if (viewer == pod.buckled_mob)
 			return TRUE
 		var/atom/near = anchor || pod
-		return !QDELETED(near) && near.z == viewer.z && get_dist(viewer, near) <= 1 && pod.z == near.z
+		return !QDELETED(near) && near.z == viewer.z && within_reach(viewer, near) && pod.z == near.z
 	return viewer.z == helm.z && get_dist(viewer, helm) <= 1
 
 /// Returns what the window shows now, with the scope's picture when scan is set.

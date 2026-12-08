@@ -87,7 +87,7 @@
 
 
 /obj/item/weapon/paper_bin/examine(mob/user)
-	if (get_dist(src, user) <= 1)
+	if (within_reach(src, user))
 		if (amount)
 			to_chat(user, SPAN_NOTICE("There " + (amount > 1 ? "are [amount] papers" : "is one paper") + " in the bin."))
 		else

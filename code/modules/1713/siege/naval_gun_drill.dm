@@ -23,6 +23,8 @@
 	if (!ship)
 		return
 	for (var/mob/living/human/H in range(1, C))
+		if (storey_out_of_reach(C, H))
+			continue
 		if (H.stat != CONSCIOUS || H.restrained() || !isturf(H.loc))
 			continue
 		if (broadside_ship_of(get_turf(H)) != ship)

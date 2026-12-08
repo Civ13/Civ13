@@ -108,7 +108,7 @@
 // The X-ray reads someone lying in a bed or on a table, not someone standing.
 /// Returns TRUE when H is close enough and in a bed or lying on a table for the X-ray.
 /obj/structure/late_medicine/xray/proc/patient_ok(mob/living/human/H)
-	if (!istype(H) || QDELETED(H) || H.z != z || get_dist(src, H) > 1)
+	if (!istype(H) || QDELETED(H) || H.z != z || !within_reach(src, H))
 		return FALSE
 	if (late_medicine_in_bed(H))
 		return TRUE
@@ -117,6 +117,8 @@
 /// Returns the patient in position for the X-ray, or null.
 /obj/structure/late_medicine/xray/proc/patient()
 	for (var/mob/living/human/H in range(1, src))
+		if (storey_out_of_reach(src, H))
+			continue
 		if (patient_ok(H))
 			return H
 	return null
@@ -231,11 +233,13 @@
 
 /// Returns TRUE when H is close enough and lying buckled in a bed beside the machine.
 /obj/structure/late_medicine/bedside/proc/patient_ok(mob/living/human/H)
-	return istype(H) && !QDELETED(H) && H.z == z && get_dist(src, H) <= 1 && late_medicine_in_bed(H)
+	return istype(H) && !QDELETED(H) && H.z == z && within_reach(src, H) && late_medicine_in_bed(H)
 
 /// Returns the patient lying beside the machine, or null.
 /obj/structure/late_medicine/bedside/proc/patient()
 	for (var/mob/living/human/H in range(1, src))
+		if (storey_out_of_reach(src, H))
+			continue
 		if (patient_ok(H))
 			return H
 	return null

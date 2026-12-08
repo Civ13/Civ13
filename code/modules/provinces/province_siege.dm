@@ -312,7 +312,7 @@ var/global/province_siege_timer = null
 		return
 	if (WWinput(user, "Declare a siege on the [P.names[c]] for [user.civilization]? It starts in its holder's first defence window at least [SIEGE_NOTICE_HOURS] hours from now. [SIEGE_DEPOSIT] silver in your strongbox is spent if nobody comes.", "War Banner", "Cancel", list("Declare the siege", "Cancel")) != "Declare the siege")
 		return
-	if (faction || QDELETED(src) || get_dist(user, src) > 1 || user.stat || !map.is_faction_leader(user, user.civilization) || province_siege_block(user.civilization, c))
+	if (faction || QDELETED(src) || !within_reach(user, src) || user.stat || !map.is_faction_leader(user, user.civilization) || province_siege_block(user.civilization, c))
 		return
 	faction = user.civilization
 	name = "[faction] war banner"

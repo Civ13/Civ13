@@ -115,7 +115,7 @@
 				playsound(loc, 'sound/effects/football_kick.ogg', 100, 1)
 				visible_message("[src] kicks \the [FB.name].")
 				return
-			else if (ishuman(A) && get_dist(H,A) <= 1) //if we dont have the ball, try to apply pressure and take the ball without tackling
+			else if (ishuman(A) && within_reach(H, A)) //if we dont have the ball, try to apply pressure and take the ball without tackling
 				H.football_pressure(A)
 				return
 		if (istype(H.get_active_hand(), /obj/item/weapon/flamethrower)) //TO DO TODO: move it to flamethrower.dm

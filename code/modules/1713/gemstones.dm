@@ -128,7 +128,7 @@ var/global/list/gem_pocket_weights = list(
 	var/obj/structure/lapping_wheel/lap = gem_lap_near(H, cut_type)
 	if (!do_after(H, GEM_CUT_TIME / max(0.5, H.getStatCoeff("dexterity")) / (lap ? 2 : 1), src))
 		return TRUE
-	if (QDELETED(src) || amount < 1 || W.loc != H || H.get_active_hand() != W || !(loc == H || (isturf(loc) && get_dist(src, H) <= 1)))
+	if (QDELETED(src) || amount < 1 || W.loc != H || H.get_active_hand() != W || !(loc == H || (isturf(loc) && within_reach(src, H))))
 		return TRUE
 	var/turf/T = get_turf(src)
 	var/stone_name = singular_name

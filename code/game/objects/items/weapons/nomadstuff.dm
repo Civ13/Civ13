@@ -193,7 +193,7 @@
 
 /// Returns TRUE when user may fold the tent at site, refusing if another roof is present.
 /obj/structure/tent/proc/fold_allowed(mob/user, turf/site, datum/save_epoch)
-	if (QDELETED(src) || !oldarea || loc != site || !canopy_actor_ready(user, site, save_epoch) || user.z != site.z || get_dist(user, site) > 1)
+	if (QDELETED(src) || !oldarea || loc != site || !canopy_actor_ready(user, site, save_epoch) || user.z != site.z || !within_reach(user, site))
 		return FALSE
 	// A separate roof owns its own area transition. Do not remove or overwrite it.
 	for (var/obj/roof/R in site)

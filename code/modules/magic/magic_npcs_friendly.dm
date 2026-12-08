@@ -215,7 +215,7 @@
 		return
 	var/choice = player_alert(user, "\"Need healing, does yous?\" the goblin rasps, eyeing your wounds.", "Goblin Healer", list("Yes please!", "No thanks."))
 	if (choice == "Yes please!")
-		if (!H || !src || src.stat || get_dist(H, src) > 1)
+		if (!H || !src || src.stat || !within_reach(H, src))
 			return
 		if (H.getOxyLoss() + H.getToxLoss() + H.getBurnLoss() + H.getBruteLoss() < 5)
 			src.say("You looks fine to Grub! No waste the good medicine on the healthy, yes?")
@@ -758,7 +758,7 @@ var/list/flavour_text_normies = list(
 		target_mob = null
 		return FALSE
 
-	if (get_dist(src, target_mob) <= 1)
+	if (within_reach(src, target_mob))
 		AttackingTarget()
 	else
 		var/moving_to = get_dir(src, target_mob)
@@ -943,7 +943,7 @@ var/list/flavour_text_normies = list(
 		stance = HOSTILE_STANCE_IDLE
 		target_mob = null
 		return FALSE
-	if (get_dist(src, target_mob) <= 1)
+	if (within_reach(src, target_mob))
 		AttackingTarget()
 	else
 		var/moving_to = get_dir(src, target_mob)
@@ -1029,7 +1029,7 @@ h2 { color: #ffd700; border-bottom: 2px solid #5a3a1a; padding-bottom: 8px; marg
 	if (!usr || !usr.client)
 		return
 	var/mob/living/human/H = usr
-	if (get_dist(src, H) > 2)
+	if (!within_reach(src, H, 2))
 		to_chat(H, SPAN_WARNING("You're too far away from Big Brenda!"))
 		return
 	if (href_list["buy"])

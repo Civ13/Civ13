@@ -503,7 +503,7 @@
 			return "The rocket rises through the sky over \the [src]; the tile above it on that level must be open."
 	if (S.z != column.z || get_dist(S, column) > 1)
 		return column.z == z ? "Bring \the [S] beside \the [src]." : "That section belongs on a higher storey: hoist it to a platform beside the rocket on the level above and mount it from there."
-	if (user && (user.z != column.z || get_dist(user, S) > 1 || user.incapacitated()))
+	if (user && (user.z != column.z || !within_reach(user, S) || user.incapacitated()))
 		return "Stand beside \the [S] to mount it."
 	if (S.anchored || S.pulledby && S.pulledby != user)
 		return "Someone else is holding \the [S]."
@@ -525,7 +525,7 @@
 		return reason
 	if (S.z != z || get_dist(S, src) > 1)
 		return "Bring \the [S] beside \the [src]: boosters strap on from the pad."
-	if (user && (user.z != z || get_dist(user, S) > 1 || user.incapacitated()))
+	if (user && (user.z != z || !within_reach(user, S) || user.incapacitated()))
 		return "Stand beside \the [S] to strap it on."
 	if (S.anchored || S.pulledby && S.pulledby != user)
 		return "Someone else is holding \the [S]."

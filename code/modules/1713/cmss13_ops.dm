@@ -284,7 +284,7 @@
 		// Whoever is right behind the door (not on the planter's side) is stunned;
 		// everyone else nearby just has their ears ring.
 		var/same_side = plant_dir && (get_dir(T, H) & plant_dir)
-		if (same_side || get_dist(T, H) > 1)
+		if (same_side || !within_reach(T, H))
 			H.ear_deaf = max(H.ear_deaf, 5)
 			continue
 		H.Weaken(3)

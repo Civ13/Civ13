@@ -408,7 +408,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		return TRUE
 	if (L.is_combination())
 		var/guess = player_input(user, "Enter the combination:", L.name(), null, "text", null, TRUE)
-		if (isnull(guess) || QDELETED(host) || host_lock(host) != L || get_dist(user, host) > 1)
+		if (isnull(guess) || QDELETED(host) || host_lock(host) != L || !within_reach(user, host))
 			return FALSE
 		if (uppertext("[guess]") != L.combo)
 			to_chat(user, SPAN_WARNING("The [L.name()] doesn't open."))
@@ -744,7 +744,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 /// Shows user what they can tell about the lock on host when examining it.
 /proc/lock_examine(atom/host, mob/user)
 	var/datum/lock/L = host_lock(host)
-	if (!L || !user || get_dist(user, host) > 2)
+	if (!L || !user || !within_reach(user, host, 2))
 		return
 	if (L.kind == LOCK_CATCH)
 		if (L.catch_known(user))

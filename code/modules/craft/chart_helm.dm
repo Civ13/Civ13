@@ -124,7 +124,7 @@
 		return
 	var/list/more = extra_orders(H)
 	var/choice = WWinput(H, read_text(), name, "Cancel", list("Read the chart", "Burn", "Cut the engines", "Full stop", "Lay a course") + more + list("Cancel"))
-	if (!choice || choice == "Cancel" || QDELETED(src) || get_dist(H, src) > 1 || !token)
+	if (!choice || choice == "Cancel" || QDELETED(src) || !within_reach(H, src) || !token)
 		return
 	if (choice == "Read the chart")
 		to_chat(H, read_text())
@@ -147,11 +147,11 @@
 		if ("Burn")
 			var/list/points = list("North" = 0, "Northeast" = 45, "East" = 90, "Southeast" = 135, "South" = 180, "Southwest" = 225, "West" = 270, "Northwest" = 315)
 			var/point = WWinput(H, "Burn along which heading?", name, "Cancel", points + list("Cancel"))
-			if (isnull(points[point]) || QDELETED(src) || get_dist(H, src) > 1 || !token)
+			if (isnull(points[point]) || QDELETED(src) || !within_reach(H, src) || !token)
 				return
 			var/list/burns = list("Full burn" = 1, "Half burn" = 0.5, "Quarter burn" = 0.25)
 			var/burn = WWinput(H, "How hard?", name, "Cancel", burns + list("Cancel"))
-			if (isnull(burns[burn]) || QDELETED(src) || get_dist(H, src) > 1 || !token)
+			if (isnull(burns[burn]) || QDELETED(src) || !within_reach(H, src) || !token)
 				return
 			T.set_burn(points[point], burns[burn])
 		if ("Cut the engines")
@@ -167,7 +167,7 @@
 				return
 			var/place = WWinput(H, "Lay a course for which contact? She makes for it and stops there.", name, "Cancel", places + list("Cancel"))
 			var/datum/chart_token/O = places[place]
-			if (!istype(O) || QDELETED(O) || QDELETED(src) || get_dist(H, src) > 1 || !token)
+			if (!istype(O) || QDELETED(O) || QDELETED(src) || !within_reach(H, src) || !token)
 				return
 			T.lay_course(O.x, O.y, O.contact_name())
 	if (mine)

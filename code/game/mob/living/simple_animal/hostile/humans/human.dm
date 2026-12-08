@@ -518,7 +518,7 @@ var/global/list/npc_appearance_cache = list()
 		if (tree_melee_blocked(src, target_mob))
 			LoseTarget()
 			return "lost"
-		if (get_dist(src, target_mob) <= 1)
+		if (within_reach(src, target_mob))
 			AttackingTarget()
 			return "melee"
 		else

@@ -107,7 +107,7 @@
 	..()
 	if (open)
 		to_chat(user, SPAN_WARNING("It hangs open over [over_air() ? "the level below" : "a pit"]."))
-	else if (get_dist(user, src) <= 1)
+	else if (within_reach(user, src))
 		to_chat(user, SPAN_NOTICE("A pin holds it shut. A trap lever within three tiles drops it."))
 
 // Pull the pin: everyone on it drops.

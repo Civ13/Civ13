@@ -64,7 +64,7 @@
 	var/have = length(voyage_rations())
 	if (have >= need)
 		return TRUE
-	return WWinput(H, "She carries [have] ration\s; [length(voyage_crew())] crew for [tiles] chart tile\s need [need] (one each a tile, any food). Set out on short rations? Nobody starves at sea, but her crew will land hungry.", craft.name, "Stay", list("Set out hungry", "Stay")) == "Set out hungry" && get_dist(H, src) <= 1 && craft
+	return WWinput(H, "She carries [have] ration\s; [length(voyage_crew())] crew for [tiles] chart tile\s need [need] (one each a tile, any food). Set out on short rations? Nobody starves at sea, but her crew will land hungry.", craft.name, "Stay", list("Set out hungry", "Stay")) == "Set out hungry" && within_reach(H, src) && craft
 
 // The crew eat what the voyage needed, once, as she arrives.
 /// Consumes the rations for the voyage mine once.
@@ -188,7 +188,7 @@
 /obj/structure/hull_tiller/proc/voyage_storm_can_choose(mob/living/human/H, list/mine)
 	if (QDELETED(src) || !H || QDELETED(H) || !H.client || H.incapacitated() || persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
 		return FALSE
-	return craft && mine && voyage == mine && mine["storm_until"] > world.time && H.z == z && get_dist(H, src) <= 1 && (H in voyage_crew()) && craft.helm_access(H) == CRAFT_HELM_FREE && !crossing_hold_text()
+	return craft && mine && voyage == mine && mine["storm_until"] > world.time && H.z == z && within_reach(H, src) && (H in voyage_crew()) && craft.helm_access(H) == CRAFT_HELM_FREE && !crossing_hold_text()
 
 /// Resolves the voyage hazard, pressing on or detouring. Returns FALSE when there is none.
 /obj/structure/hull_tiller/proc/voyage_storm_resolve(list/mine, press_on = FALSE)

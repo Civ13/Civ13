@@ -342,7 +342,7 @@
 // The window's buttons and forms: only a conscious member of the owning company, close by.
 /obj/structure/supplier/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	var/mob/living/human/H = user
-	if (!istype(H) || H.stat || get_dist(src, H) > 2)
+	if (!istype(H) || H.stat || !within_reach(src, H, 2))
 		return TRUE
 	if (!company_may_operate(H, owner))
 		return TRUE

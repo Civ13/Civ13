@@ -139,7 +139,7 @@
 		var/priority = 0
 		if (is_carrying_light(L))
 			priority = 2
-		else if (get_dist(src, L) <= 1)
+		else if (within_reach(src, L))
 			priority = 1
 		if (priority > best_priority)
 			best_priority = priority
@@ -156,7 +156,7 @@
 	if (stat == DEAD || stat == UNCONSCIOUS)
 		return
 	if (target_mob && stance == HOSTILE_STANCE_ATTACK)
-		if (!is_carrying_light(target_mob) && get_dist(src, target_mob) > 1)
+		if (!is_carrying_light(target_mob) && !within_reach(src, target_mob))
 			LoseTarget()
 
 	switch(stance)
@@ -465,6 +465,8 @@
 				
 	if (!target_mob)
 		for (var/mob/living/human/H in range(1, src))
+			if (storey_out_of_reach(src, H))
+				continue
 			if (H.stat != DEAD)
 				npc_set_combat_target(H)
 				stance = HOSTILE_STANCE_ATTACK

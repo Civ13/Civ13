@@ -38,7 +38,7 @@
 
 	// An adjacent fight runs every Life tick and the bite cooldown sets the
 	// pace, so walking speed no longer decides how often an animal bites.
-	if (stance == HOSTILE_STANCE_ATTACK && target_mob && uses_paced_bites() && get_dist(src, target_mob) <= 1)
+	if (stance == HOSTILE_STANCE_ATTACK && target_mob && uses_paced_bites() && within_reach(src, target_mob))
 		if (world.time >= next_melee_attack)
 			AttackTarget()
 		return

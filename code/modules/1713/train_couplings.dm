@@ -256,7 +256,7 @@
 // on harm intent to break it.
 /// Handles user working the coupling at the given end with the item in hand. Returns TRUE when handled.
 /obj/structure/trains/proc/coupler_use(mob/living/user, front)
-	if (!istype(user) || user.incapacitated() || !isturf(loc) || get_dist(user, src) > 1 || !has_coupling_end(front))
+	if (!istype(user) || user.incapacitated() || !isturf(loc) || !within_reach(user, src) || !has_coupling_end(front))
 		return FALSE
 	var/obj/item/W = user.get_active_hand()
 	// A snowplough is bolted on over the coupling (train_snow.dm).

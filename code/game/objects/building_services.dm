@@ -90,7 +90,7 @@
 /// Runs cable from coil through this wall for user, who must stand straight in front of it.
 /obj/covers/proc/fit_service_cable(obj/item/stack/cable_coil/coil, mob/living/user)
 	var/dirn = get_dir(user, src)
-	if (!(dirn in cardinal) || get_dist(user, src) > 1)
+	if (!(dirn in cardinal) || !within_reach(user, src))
 		to_chat(user, SPAN_WARNING("Stand straight in front of \the [src] to run a cable through it."))
 		return
 	if (service_cable())
@@ -110,7 +110,7 @@
 
 /// Pushes a pipe through this wall for user, who must stand straight in front of it.
 /obj/covers/proc/fit_service_pipe(mob/living/user)
-	if (get_dist(user, src) > 1 || !(get_dir(user, src) in cardinal))
+	if (!within_reach(user, src) || !(get_dir(user, src) in cardinal))
 		to_chat(user, SPAN_WARNING("Stand straight in front of \the [src] to push a pipe into it."))
 		return
 	if (service_pipe())

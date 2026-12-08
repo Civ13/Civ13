@@ -74,7 +74,7 @@
 	icon_state = (enabled && shaft_output > 0) ? "dynamo_on" : "dynamo"
 
 /obj/structure/civ_generator/dynamo/AltClick(mob/user)
-	if (!istype(user, /mob/living/human) || user.incapacitated() || get_dist(user, src) > 1)
+	if (!istype(user, /mob/living/human) || user.incapacitated() || !within_reach(user, src))
 		return
 	var/list/settings = list(1, 2, 4, 10, 20, 50)
 	var/next = settings.Find(field) + 1
@@ -146,7 +146,7 @@
 	return ..()
 
 /obj/structure/workshop_machine/mover/electric_motor/AltClick(mob/user)
-	if (!istype(user, /mob/living/human) || user.incapacitated() || get_dist(user, src) > 1)
+	if (!istype(user, /mob/living/human) || user.incapacitated() || !within_reach(user, src))
 		return
 	var/list/settings = list(1, 2, 5, 10, 20)
 	var/next = settings.Find(rating) + 1

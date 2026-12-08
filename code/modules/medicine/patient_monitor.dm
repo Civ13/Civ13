@@ -25,6 +25,8 @@
 /// Returns the human lying in a bed next to the monitor, or null.
 /obj/structure/patient_monitor/proc/patient()
 	for (var/mob/living/human/H in range(1, src))
+		if (storey_out_of_reach(src, H))
+			continue
 		if (H.buckled && H.resting_in_bed())
 			return H
 	return null

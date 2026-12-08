@@ -141,7 +141,7 @@
 	if (choices.len > 1)
 		var/pick = WWinput(user, "Draw which?", W.name, choices[1], choices)
 		id = choices[pick]
-		if (!id || get_dist(user, W) > 1 || G.loc != user)
+		if (!id || !within_reach(user, W) || G.loc != user)
 			return TRUE
 	var/moved = W.reagents.trans_id_to(G, id, min(G.amount_per_transfer_from_this, G.reagents.get_free_space()))
 	if (moved <= 0)

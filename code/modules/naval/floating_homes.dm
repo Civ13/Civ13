@@ -70,7 +70,7 @@
 		return "that water is covered"
 	if (locate(/obj/structure/buoy) in T)
 		return "a buoy is already there"
-	if (!isturf(H.loc) || get_dist(H, T) > 1)
+	if (!isturf(H.loc) || !within_reach(H, T))
 		return "stand beside the water"
 	var/turf/stand = H.loc
 	if (istype(stand, /turf/floor/beach/water/deep) && !stand.iscovered())
@@ -101,14 +101,14 @@
 
 /// Has H haul up mooring B, which only its owner may do. Returns TRUE when it was taken up.
 /proc/mooring_take_up(obj/structure/buoy/mooring/B, mob/living/human/H)
-	if (B.taking_up || !isturf(H.loc) || get_dist(H, B) > 1 || H.incapacitated())
+	if (B.taking_up || !isturf(H.loc) || !within_reach(H, B) || H.incapacitated())
 		return FALSE
 	if (B.owner_ckey && (!H.client || H.client.owner_key() != B.owner_ckey))
 		to_chat(H, SPAN_WARNING("This mooring is [B.owner_name ? "[B.owner_name]'s" : "someone else's"]."))
 		return FALSE
 	B.taking_up = TRUE
 	H.visible_message(SPAN_NOTICE("[H] starts hauling up \the [B]."), SPAN_NOTICE("You start hauling up the mooring..."))
-	if (!hull_wait(H, MOORING_TAKE_UP_TIME, B) || QDELETED(B) || get_dist(H, B) > 1)
+	if (!hull_wait(H, MOORING_TAKE_UP_TIME, B) || QDELETED(B) || !within_reach(H, B))
 		if (!QDELETED(B))
 			B.taking_up = FALSE
 		return FALSE

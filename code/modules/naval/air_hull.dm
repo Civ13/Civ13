@@ -280,7 +280,7 @@ var/global/list/air_hull_crafts = list()
 	var/turf/T = get_turf(A)
 	if (!T || !(locate(/obj/covers/airship_deck) in T))
 		return ..()
-	if (get_dist(user, T) > 1 || T.z != user.z)
+	if (!within_reach(user, T) || T.z != user.z)
 		return TRUE
 	if (locate(/obj/structure/airship_gas_cell) in T)
 		to_chat(user, SPAN_WARNING("A gas cell already hangs over that tile."))
@@ -1140,7 +1140,7 @@ var/global/list/air_hull_crafts = list()
 	return air_hull_solid_below(T)
 
 /obj/structure/airship_bomb_hatch/attack_hand(mob/living/user)
-	if (!isliving(user) || get_dist(user, src) > 1)
+	if (!isliving(user) || !within_reach(user, src))
 		return
 	var/list/held = bombs()
 	if (!held.len)
@@ -1184,7 +1184,7 @@ var/global/list/air_hull_crafts = list()
 	var/turf/T = get_turf(A)
 	if (!T || !(locate(/obj/covers/airship_deck) in T))
 		return ..()
-	if (get_dist(user, T) > 1 || T.z != user.z)
+	if (!within_reach(user, T) || T.z != user.z)
 		return TRUE
 	for (var/atom/movable/M in T)
 		if (M.density && M.loc == T)
@@ -1394,7 +1394,7 @@ var/global/list/air_hull_crafts = list()
 			if (!craft.anchored)
 				to_chat(H, SPAN_WARNING("Hold position before striking her."))
 				return
-			if (WWinput(H, "Strike the [craft.name]? Her deck stays where it is, but she no longer flies.", name, "No", list("Yes", "No")) != "Yes" || !craft || get_dist(H, src) > 1)
+			if (WWinput(H, "Strike the [craft.name]? Her deck stays where it is, but she no longer flies.", name, "No", list("Yes", "No")) != "Yes" || !craft || !within_reach(H, src))
 				return
 			log_game("[key_name(H)] struck the airship [craft.name] at [x],[y],[z].")
 			craft.crew_message(SPAN_NOTICE("[H] strikes the [craft.name]."))
@@ -1413,10 +1413,10 @@ var/global/list/air_hull_crafts = list()
 	var/list/found = survey
 	var/list/headings = list("Bow to the north" = NORTH, "Bow to the east" = EAST, "Bow to the south" = SOUTH, "Bow to the west" = WEST)
 	var/choice = WWinput(H, "The deck around this helm is [found.len] tiles. Commission her as an airship? Choose where her bow points.", name, "Cancel", headings + list("Cancel"))
-	if (isnull(headings[choice]) || craft || get_dist(H, src) > 1)
+	if (isnull(headings[choice]) || craft || !within_reach(H, src))
 		return
 	var/hull_name = player_input(H, "Name her.", name, "airship", "text", null, TRUE)
-	if (isnull(hull_name) || craft || get_dist(H, src) > 1)
+	if (isnull(hull_name) || craft || !within_reach(H, src))
 		return
 	hull_name = sanitize(copytext(hull_name, 1, 40))
 	if (!length(hull_name))

@@ -276,7 +276,7 @@
 	if (!istype(A, /obj/structure/engine/internal))
 		return ..()
 	var/obj/structure/engine/internal/E = A
-	if (!ishuman(user) || get_dist(user, src) > 1 || get_dist(E, src) > 1)
+	if (!ishuman(user) || !within_reach(user, src) || get_dist(E, src) > 1)
 		return
 	if (engine)
 		to_chat(user, SPAN_WARNING("\The [src] has an engine already."))
@@ -324,7 +324,7 @@
 	set category = "Object"
 	set src in view(1)
 	var/mob/living/human/H = usr
-	if (!istype(H) || H.stat || H.restrained() || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat || H.restrained() || !within_reach(H, src))
 		return
 	if (!mast)
 		to_chat(H, SPAN_WARNING("\The [src] carries no mast."))

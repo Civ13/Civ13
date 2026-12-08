@@ -372,7 +372,7 @@
 		to_chat(src, "[M.real_name] does not confess.")
 		return FALSE
 	var/list/acts = faith_penance_pick(M, faith_band_of(M.taboo_stain))
-	if (!acts || !M.client || get_dist(src, M) > 2)
+	if (!acts || !M.client || !within_reach(src, M, 2))
 		return FALSE
 	return M.faith_prescribe(acts, ckey, real_name)
 
@@ -385,6 +385,8 @@
 		to_chat(src, SPAN_WARNING("Hold what you will give."))
 		return FALSE
 	for (var/mob/living/human/V in orange(1, src))
+		if (storey_out_of_reach(src, V))
+			continue
 		if (V.client && V.ckey == P["victim"] && V.ckey != ckey)
 			if (WWinput(V, "[real_name] offers you \the [I] in restitution. Accept it?", "Restitution", "Yes", list("Yes", "No")) != "Yes" || QDELETED(I) || get_active_hand() != I)
 				return FALSE

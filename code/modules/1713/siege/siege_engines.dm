@@ -101,6 +101,8 @@
 /obj/structure/siege_engine/ram/proc/crew()
 	. = 0
 	for (var/mob/living/human/H in range(1, src))
+		if (storey_out_of_reach(src, H))
+			continue
 		if (H.stat || H.lying || H.restrained())
 			continue
 		.++

@@ -151,7 +151,7 @@
 
 /obj/structure/cable/subsea/attackby(obj/item/W, mob/user, params)
 	var/mob/living/human/H = user
-	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !H.item_is_in_hands(W) || H.z != z || get_dist(H, src) > 1 || !isturf(loc))
+	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !H.item_is_in_hands(W) || H.z != z || !within_reach(H, src) || !isturf(loc))
 		return
 	if (istype(W, /obj/item/stack/cable_coil/subsea))
 		var/obj/item/stack/cable_coil/subsea/S = W
@@ -307,7 +307,7 @@
 
 /obj/structure/hull_gland/attackby(obj/item/W, mob/user)
 	var/mob/living/human/H = user
-	if (!istype(H) || !is_tool(W, TOOL_WRENCH) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1 || H.z != z)
+	if (!istype(H) || !is_tool(W, TOOL_WRENCH) || H.stat != CONSCIOUS || !H.can_use_hands() || !within_reach(H, src) || H.z != z)
 		return ..()
 	var/turf/T = loc
 	to_chat(H, SPAN_NOTICE("You start unbolting the gland..."))
@@ -465,13 +465,13 @@
 	return jointext(lines, "\n")
 
 /obj/structure/cable_landing/attack_hand(mob/user)
-	if (!ishuman(user) || get_dist(user, src) > 1)
+	if (!ishuman(user) || !within_reach(user, src))
 		return ..()
 	to_chat(user, board_text())
 
 /obj/structure/cable_landing/examine(mob/user)
 	. = ..()
-	if (get_dist(user, src) <= 1)
+	if (within_reach(user, src))
 		to_chat(user, "Use it to read its board.")
 
 #undef SUBSEA_CABLE_COLOR

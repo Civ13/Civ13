@@ -756,11 +756,11 @@
 				// Puddles and dirty wells carry cholera; a clean well does not.
 				var/obj/structure/sink/SK = AM
 				row["sickness"] = (istype(SK, /obj/structure/sink/puddle) || SK.dirty) ? 1 : 0
-			if (!ismob(AM) && get_dist(M, AM) <= 1)
+			if (!ismob(AM) && within_reach(M, AM))
 				var/list/near_verbs = agent_verb_names(AM, 8)
 				if (near_verbs.len)
 					row["verbs"] = near_verbs
-			if (istype(AM, /obj/item/weapon/storage) && get_dist(M, AM) <= 1)
+			if (istype(AM, /obj/item/weapon/storage) && within_reach(M, AM))
 				row["contents"] = agent_container_contents(AM) // what opening it shows; click an item ref to take it
 			else if (ishuman(M) && istype(AM, /obj/structure))
 				// Chests, racks, open crates and parts cabinets: what this character knows is inside (agent_storage_fetch.dm).

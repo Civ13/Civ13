@@ -120,7 +120,7 @@ var/global/list/river_gauge_bells = null
 
 /obj/structure/retention_pond/examine(mob/user, distance = -1)
 	. = ..()
-	if (!user || get_dist(src, user) > 2)
+	if (!user || !within_reach(src, user, 2))
 		return
 	var/datum/river_flood/F = map && map.river_flood()
 	if (!pond_hollow(F))

@@ -504,7 +504,7 @@ var/global/list/region_edge_spans = list()
 // with its name and health, like a mount.
 /proc/region_edge_led_record(mob/living/human/H)
 	var/mob/living/simple_animal/A = H.pulling
-	if (!istype(A) || QDELETED(A) || A.pulledby != H || A.stat == DEAD || A.wild || A.rider || A == H.riding_mob || !isturf(A.loc) || get_dist(A, H) > 2)
+	if (!istype(A) || QDELETED(A) || A.pulledby != H || A.stat == DEAD || A.wild || A.rider || A == H.riding_mob || !isturf(A.loc) || !within_reach(A, H, 2))
 		return null
 	for (var/atom/movable/M in A)
 		return null
@@ -574,7 +574,7 @@ var/global/list/region_edge_spans = list()
 // when its load cannot cross, or null when H pulls no cart.
 /proc/region_edge_cart_record(mob/living/human/H, list/cargo_ids = null)
 	var/obj/structure/closet/crate/C = H.pulling
-	if (!istype(C) || QDELETED(C) || !region_edge_cart_ok(C.type) || C.pulledby != H || !isturf(C.loc) || get_dist(C, H) > 2)
+	if (!istype(C) || QDELETED(C) || !region_edge_cart_ok(C.type) || C.pulledby != H || !isturf(C.loc) || !within_reach(C, H, 2))
 		return null
 	if (isnull(cargo_ids))
 		cargo_ids = list()
@@ -656,7 +656,7 @@ var/global/list/region_edge_spans = list()
 // list(type, frame material, health) for the bicycle B standing by H with
 // nobody on it, or null.
 /proc/region_edge_bike_record(obj/structure/vehicle/bicycle/B, mob/living/human/H)
-	if (!istype(B) || QDELETED(B) || !region_edge_bike_ok(B.type) || !isturf(B.loc) || get_dist(B, H) > 1 || B.driver || B.buckled_mob || length(B.ontop))
+	if (!istype(B) || QDELETED(B) || !region_edge_bike_ok(B.type) || !isturf(B.loc) || !within_reach(B, H) || B.driver || B.buckled_mob || length(B.ontop))
 		return null
 	var/list/record = list("[B.type]", B.frame_material, clamp(round(B.health), 1, initial(B.health)))
 	// Wear on its wheels and chain rides along (craft/vehicle_upkeep.dm).

@@ -150,7 +150,7 @@ var/global/list/obsidian_volcano_cells = list()
 	if (!obsidian_outcrop || !ishuman(user))
 		return ..()
 	var/mob/living/human/H = user
-	if (H.a_intent != I_GRAB || get_dist(H, src) > 1)
+	if (H.a_intent != I_GRAB || !within_reach(H, src))
 		return ..()
 	if (!H.may_do_after)
 		return
@@ -160,7 +160,7 @@ var/global/list/obsidian_volcano_cells = list()
 		to_chat(H, SPAN_NOTICE("You have already pried loose all the glass you can reach here."))
 		return
 	to_chat(H, SPAN_NOTICE("You start prying obsidian out of the cooled lava..."))
-	if (!do_after(H, 50, src) || get_dist(H, src) > 1 || !obsidian_stock.take())
+	if (!do_after(H, 50, src) || !within_reach(H, src) || !obsidian_stock.take())
 		return
 	var/obj/item/weapon/obsidian_nodule/N = new /obj/item/weapon/obsidian_nodule(src)
 	H.put_in_hands(N)
@@ -194,7 +194,7 @@ var/global/list/obsidian_volcano_cells = list()
 /proc/obsidian_work_reachable(mob/living/human/H, obj/item/work, obj/item/tool)
 	if (!H || QDELETED(work) || QDELETED(tool) || tool.loc != H || H.get_active_hand() != tool || H.stat != CONSCIOUS || H.incapacitated())
 		return FALSE
-	return work.loc == H || (isturf(work.loc) && get_dist(work, H) <= 1)
+	return work.loc == H || (isturf(work.loc) && within_reach(work, H))
 
 /proc/obsidian_shatter(mob/living/human/H, turf/T, in_hand)
 	var/obj/item/weapon/material/shard/S = new /obj/item/weapon/material/shard(T, "volcanic glass")
@@ -366,7 +366,7 @@ var/global/list/obsidian_volcano_cells = list()
 	if (!H.may_do_after)
 		return
 	to_chat(H, SPAN_NOTICE("You start lashing \the [W] to \the [src]..."))
-	if (!do_after(H, 50, src) || QDELETED(W) || QDELETED(src) || W.loc != H || !(loc == H || (isturf(loc) && get_dist(src, H) <= 1)))
+	if (!do_after(H, 50, src) || QDELETED(W) || QDELETED(src) || W.loc != H || !(loc == H || (isturf(loc) && within_reach(src, H))))
 		return
 	var/turf/T = get_turf(src)
 	qdel(W)

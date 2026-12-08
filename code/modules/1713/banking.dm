@@ -65,7 +65,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 
 /obj/item/bank_paper/examine(mob/user, distance = -1)
 	..()
-	if (get_dist(user, src) > 1)
+	if (!within_reach(user, src))
 		return
 	var/obj/structure/closet/crate/bank_counter/B = bank_counter_by_id(bank_id)
 	to_chat(user, SPAN_NOTICE(B ? B.paper_text(src) : "It is written on [length(bank_name) ? bank_name : "a bank"], No. [serial]."))
@@ -432,7 +432,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 
 /obj/structure/closet/crate/bank_counter/examine(mob/user, distance = -1)
 	..()
-	if (get_dist(user, src) <= 2)
+	if (within_reach(user, src, 2))
 		to_chat(user, SPAN_NOTICE(books_text()))
 
 // ---- Hands ----
@@ -521,6 +521,8 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 /obj/structure/closet/crate/bank_counter/proc/lend_menu(mob/living/human/user)
 	var/list/people = list()
 	for (var/mob/living/human/H in range(1, src))
+		if (storey_out_of_reach(src, H))
+			continue
 		if (H != user && H.stat == CONSCIOUS && faction_roster_account(H))
 			people[H.real_name] = H
 	if (!people.len)

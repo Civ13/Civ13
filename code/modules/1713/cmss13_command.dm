@@ -207,6 +207,8 @@ var/global/datum/fallen_roll/fallen_roll = new
 	set desc = "Pin a medal with a short citation on a soldier of your side next to you. Citations are read out at the end of the round."
 	var/list/choices = list()
 	for (var/mob/living/human/R in oview(1, src))
+		if (storey_out_of_reach(src, R))
+			continue
 		if (R.stat != DEAD && R.faction_text == faction_text)
 			choices[round_fact_name(R)] = R
 	if (!choices.len)

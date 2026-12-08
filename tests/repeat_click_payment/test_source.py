@@ -118,7 +118,7 @@ class RepeatClickPayment(unittest.TestCase):
     def test_vehicle_and_ship_walls_pay_after_prompts(self):
         frames = 'code/modules/1713/machinery/modular_vehicles/frame_parts.dm'
         pay = proc(frames, '/obj/structure/vehicleparts/frame/proc/pay_for_wall')
-        for token in ('QDELETED(src)', 'QDELETED(S)', 'S.loc != H', 'get_dist(src, H) > 1',
+        for token in ('QDELETED(src)', 'QDELETED(S)', 'S.loc != H', '!within_reach(src, H)',
                       '!wall_side_free(side)', 'return S.use(cost)'):
             self.assertIn(token, pay)
         for path, declaration, cost in ((frames, '/obj/structure/vehicleparts/frame/attackby', 'choice2/10'),
@@ -205,7 +205,7 @@ class RepeatClickPayment(unittest.TestCase):
             with self.subTest(path=path):
                 source = read(path)
                 self.assert_order(source, 'Sell the whole stack for',
-                                  'if (exportChoice == "Yes" && !QDELETED(W) && W.loc == user && get_dist(src, user) <= 1)',
+                                  'if (exportChoice == "Yes" && !QDELETED(W) && W.loc == user && within_reach(src, user))',
                                   f'new/obj/item/stack/money/{coin}(loc, round(moneyin))', 'qdel(W)')
 
     def test_research_desk_and_bookcase(self):

@@ -73,6 +73,8 @@
 /mob/living/human/proc/sea_marque_issue_to(faction)
 	var/list/people = list()
 	for (var/mob/living/human/M in range(1, src))
+		if (storey_out_of_reach(src, M))
+			continue
 		if (M.stat != DEAD && faction_roster_account(M))
 			people["[M.real_name]"] = M
 	if (!people.len)
@@ -86,7 +88,7 @@
 		return null
 	days = min(round(days), SEA_MARQUE_DAYS_MAX)
 	var/mob/living/human/M = people[pick]
-	if (QDELETED(M) || M.stat == DEAD || get_dist(src, M) > 1 || civilization != faction || !map.faction_power(src, faction, "papers"))
+	if (QDELETED(M) || M.stat == DEAD || !within_reach(src, M) || civilization != faction || !map.faction_power(src, faction, "papers"))
 		return null
 	var/list/paper = bill_blank_supply(src)
 	if (!paper.len)
@@ -192,7 +194,7 @@
 	if (!istype(H))
 		return ..()
 	var/choice = WWinput(H, "Bounties against pirates and their ships.", name, "Cancel", list("Read the bounties", "Post a bounty", "Claim a bounty", "Withdraw your bounty", "Cancel"))
-	if (!choice || choice == "Cancel" || get_dist(H, src) > 1)
+	if (!choice || choice == "Cancel" || !within_reach(H, src))
 		return
 	switch (choice)
 		if ("Read the bounties")
@@ -206,7 +208,7 @@
 			if (!kind || kind == "Cancel")
 				return
 			var/target = player_input(H, kind == "A ship, by name" ? "The name of the ship." : "The name of the pirate.", name, "", "text", null, TRUE)
-			if (!target || get_dist(H, src) > 1 || QDELETED(M) || H.get_active_hand() != M)
+			if (!target || !within_reach(H, src) || QDELETED(M) || H.get_active_hand() != M)
 				return
 			var/why = post_bounty(H, M, kind == "A ship, by name" ? "ship" : "pirate", sanitize(copytext(target, 1, 60)))
 			if (why)
@@ -259,6 +261,8 @@
 		var/proved = FALSE
 		if (B["kind"] == "pirate")
 			for (var/mob/living/human/P in range(1, src))
+				if (storey_out_of_reach(src, P))
+					continue
 				if (P != H && P.real_name == B["target"] && P.restrained() && P.stat != DEAD)
 					proved = TRUE
 		else

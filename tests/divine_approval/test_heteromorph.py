@@ -55,7 +55,7 @@ class Heteromorph(unittest.TestCase):
             self.assertIn('\tvar/%s = ' % var, TEXT)
             self.assertNotIn('var/tmp/%s' % var, TEXT)
         clue = body(TEXT, '/mob/living/human/proc/heteromorph_examine(')
-        self.assertIn('get_dist(user, src) > 1', clue)
+        self.assertIn('!within_reach(user, src)', clue)
         self.assertIn('heteromorph_active()', clue)
         examine = (ROOT / 'code/game/mob/living/carbon/human/examine.dm').read_text()
         self.assertIn('heteromorph_examine(user)', examine)

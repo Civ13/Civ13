@@ -34,7 +34,7 @@ var/global/list/sub_physical_machines = list()
 		return FALSE
 	// Standard check: alive, adjacent, not incapacitated
 	if(user.incapacitated() || user.lying) return FALSE
-	if(get_dist(user, src) > 1) return FALSE
+	if(!within_reach(user, src)) return FALSE
 	return TRUE
 
 /obj/structure/machinery/sub_physical/attack_hand(mob/user)

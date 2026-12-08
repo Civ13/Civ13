@@ -19,7 +19,7 @@
 
 /obj/structure/dehydrator/examine(mob/user, distance = -1)
 	..()
-	if (get_dist(user, src) <= 2 && turf_in_loft(src))
+	if (within_reach(user, src, 2) && turf_in_loft(src))
 		to_chat(user, SPAN_NOTICE("Up here under the roof the air is dry, and things dry faster."))
 
 #undef LOFT_DRY_STEP

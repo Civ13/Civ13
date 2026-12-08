@@ -559,7 +559,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 		orders += "Close a sail"
 	orders += list("Steer by compass", "Heave to", "Cancel")
 	var/choice = WWinput(H, open_sea_text(), "Open sea chart", "Cancel", orders)
-	if (!choice || choice == "Cancel" || QDELETED(src) || QDELETED(at) || get_dist(H, at) > 1 || !sea_token)
+	if (!choice || choice == "Cancel" || QDELETED(src) || QDELETED(at) || !within_reach(H, at) || !sea_token)
 		return
 	if (choice == "Read the chart")
 		to_chat(H, open_sea_text())
@@ -583,7 +583,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 				return
 			var/place = WWinput(H, "Lay a course for where? She puts to sea, makes for it and anchors off it.", "Open sea chart", "Cancel", places + list("Cancel"))
 			var/datum/chart_token/sea_place/P = places[place]
-			if (!istype(P) || QDELETED(P) || QDELETED(src) || QDELETED(at) || get_dist(H, at) > 1 || !sea_token)
+			if (!istype(P) || QDELETED(P) || QDELETED(src) || QDELETED(at) || !within_reach(H, at) || !sea_token)
 				return
 			if (thrust() <= 0)
 				to_chat(H, SPAN_WARNING("Nothing drives her: she needs a sail or a running engine to make passage."))
@@ -598,7 +598,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 			var/list/sails = open_sea_sails()
 			var/sail = WWinput(H, "Make for which sail? She steers for where the other ship is now and, on coming up with her, heaves to in the same water.", "Open sea chart", "Cancel", sails + list("Cancel"))
 			var/datum/craft/other = sails[sail]
-			if (!istype(other) || QDELETED(other) || QDELETED(src) || QDELETED(at) || get_dist(H, at) > 1 || !sea_token || !other.sea_token)
+			if (!istype(other) || QDELETED(other) || QDELETED(src) || QDELETED(at) || !within_reach(H, at) || !sea_token || !other.sea_token)
 				return
 			if (thrust() <= 0)
 				to_chat(H, SPAN_WARNING("Nothing drives her: she needs a sail or a running engine to make passage."))
@@ -612,7 +612,7 @@ var/global/list/open_sea_wreck_names = list("Marigold", "Sea Otter", "Good Hope"
 		if ("Steer by compass")
 			var/list/points = list("North" = 0, "Northeast" = 45, "East" = 90, "Southeast" = 135, "South" = 180, "Southwest" = 225, "West" = 270, "Northwest" = 315)
 			var/point = WWinput(H, "Steer which way? She puts to sea and holds that heading until you heave to or lay a course.", "Open sea chart", "Cancel", points + list("Cancel"))
-			if (isnull(points[point]) || QDELETED(src) || QDELETED(at) || get_dist(H, at) > 1 || !sea_token)
+			if (isnull(points[point]) || QDELETED(src) || QDELETED(at) || !within_reach(H, at) || !sea_token)
 				return
 			if (thrust() <= 0)
 				to_chat(H, SPAN_WARNING("Nothing drives her: she needs a sail or a running engine to make passage."))

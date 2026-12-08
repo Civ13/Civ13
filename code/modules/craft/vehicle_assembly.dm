@@ -547,7 +547,7 @@ var/global/list/vehicle_assembly_colors = vehicle_assembly_colors_table()
 		if (vehicle_sheet_code)
 			options += "Unclip the sheet"
 	var/choice = WWinput(H, build_sheet(), "Vehicle assembly", "Cancel", options + list("Cancel"))
-	if (!(choice in options) || QDELETED(src) || get_dist(H, src) > 1)
+	if (!(choice in options) || QDELETED(src) || !within_reach(H, src))
 		return
 	switch (choice)
 		if ("Fit new parts")
@@ -556,7 +556,7 @@ var/global/list/vehicle_assembly_colors = vehicle_assembly_colors_table()
 		if ("Turret style")
 			var/list/styles = built_turret_styles()
 			var/style = WWinput(H, "Which turret should it carry?", "Vehicle assembly", "plain", styles + list("Cancel"))
-			if (!(style in styles) || QDELETED(src) || get_dist(H, src) > 1)
+			if (!(style in styles) || QDELETED(src) || !within_reach(H, src))
 				return
 			for (var/obj/structure/turret/built/B in built_turrets())
 				B.turret_icon = styles[style]
@@ -568,7 +568,7 @@ var/global/list/vehicle_assembly_colors = vehicle_assembly_colors_table()
 				return
 			if (WWinput(H, "Take [name] apart? Its frames and parts stay where they stand, loose.", "Vehicle assembly", "No", list("No", "Yes")) != "Yes")
 				return
-			if (QDELETED(src) || get_dist(H, src) > 1 || take_apart_refusal(H))
+			if (QDELETED(src) || !within_reach(H, src) || take_apart_refusal(H))
 				return
 			log_game("[key_name(H)] took the vehicle [name] apart at [x],[y],[z].")
 			visible_message(SPAN_NOTICE("[H] takes \the [src] apart."))
@@ -595,7 +595,7 @@ var/global/list/vehicle_assembly_colors = vehicle_assembly_colors_table()
 			if (!ship)
 				var/list/colors = assembly_colors(H)
 				paint = WWinput(H, "Choose this vehicle's color:", "Vehicle assembly", colors[1], colors)
-			if (QDELETED(src) || get_dist(H, src) > 1 || components.len)
+			if (QDELETED(src) || !within_reach(H, src) || components.len)
 				return
 			new_name = sanitize(copytext("[new_name]", 1, 40))
 			name = length(new_name) ? new_name : "[H]'s [ship ? "boat" : "vehicle"]"

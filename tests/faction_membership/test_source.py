@@ -39,7 +39,7 @@ class FactionMembershipSource(unittest.TestCase):
         prompt = RECRUIT.index('WWinput(')
         after = RECRUIT[prompt:]
         self.assertIn('map.can_recruit_for_faction(user, faction)', after)
-        self.assertIn('get_dist(user, src) > 1', after)
+        self.assertIn('!within_reach(user, src)', after)
         self.assertIn('enroll_in_faction(faction, TRUE)', after)
         self.assertNotIn('civilization = ', RECRUIT)
         self.assertNotIn('spawn(', RECRUIT)

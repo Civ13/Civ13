@@ -246,7 +246,7 @@ var/global/list/power_point_dirty_turfs
 /obj/structure/power_point/attackby(obj/item/W, mob/user)
 	var/mob/living/human/H = user
 	if (is_tool(W, TOOL_WRENCH))
-		if (!istype(H) || H.stat != CONSCIOUS || get_dist(H, src) > 1)
+		if (!istype(H) || H.stat != CONSCIOUS || !within_reach(H, src))
 			return
 		if (anchored)
 			detach_cable()
@@ -621,7 +621,7 @@ var/global/list/power_pole_span_start = list()
 /obj/structure/power_point/pole/attackby(obj/item/W, mob/user)
 	var/mob/living/human/H = user
 	if (is_tool(W, TOOL_WIRECUTTER))
-		if (!istype(H) || H.stat != CONSCIOUS || get_dist(H, src) > 1)
+		if (!istype(H) || H.stat != CONSCIOUS || !within_reach(H, src))
 			return
 		if (!span_poles.len)
 			to_chat(user, "There are no overhead wires on \the [src].")
@@ -634,7 +634,7 @@ var/global/list/power_pole_span_start = list()
 		cut_spans()
 		to_chat(user, "<span class='notice'>You take down its overhead wires first.</span>")
 	if (istype(W, /obj/item/stack/cable_coil) && in_service())
-		if (!istype(H) || H.stat != CONSCIOUS || get_dist(H, src) > 1)
+		if (!istype(H) || H.stat != CONSCIOUS || !within_reach(H, src))
 			return
 		var/obj/item/stack/cable_coil/CC = W
 		var/obj/structure/power_point/pole/start = power_pole_span_start[H]

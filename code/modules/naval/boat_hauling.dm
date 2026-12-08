@@ -52,6 +52,8 @@
 /obj/structure/vehicle/proc/haul_helpers(mob/puller)
 	. = 0
 	for (var/mob/living/human/H in range(1, src))
+		if (storey_out_of_reach(src, H))
+			continue
 		if (H != puller && !H.stat && !H.lying && !H.restrained() && !(H in ontop))
 			.++
 
@@ -159,7 +161,7 @@
 
 /// Has H pull the rollers out from under the boat.
 /obj/structure/vehicle/proc/take_out_rollers(mob/living/human/H)
-	if (!istype(H) || H.stat || H.restrained() || get_dist(H, src) > 1)
+	if (!istype(H) || H.stat || H.restrained() || !within_reach(H, src))
 		return
 	if (!on_rollers)
 		to_chat(H, SPAN_WARNING("\The [src] is not on rollers."))

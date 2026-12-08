@@ -70,7 +70,7 @@
 
 // A held or bound animal or NPC killed beside an altar is a sacrifice.
 /proc/taboo_try_sacrifice(mob/living/human/K, mob/living/L)
-	if (!istype(K) || !istype(L) || get_dist(K, L) > 1)
+	if (!istype(K) || !istype(L) || !within_reach(K, L))
 		return FALSE
 	var/held = L.buckled || K.pulling == L
 	if (!held && ishuman(L))

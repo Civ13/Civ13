@@ -314,7 +314,7 @@
 	if (voyage_storm_can_choose(H, mine))
 		choices.Insert(1, detour_order, press_order)
 	var/choice = WWinput(H, voyage_status_text(), craft.name, "Cancel", choices)
-	if (QDELETED(src) || QDELETED(H) || !craft || voyage != mine || H.z != z || get_dist(H, src) > 1)
+	if (QDELETED(src) || QDELETED(H) || !craft || voyage != mine || H.z != z || !within_reach(H, src))
 		return
 	if (choice == detour_order || choice == press_order)
 		if (voyage_storm_can_choose(H, mine))

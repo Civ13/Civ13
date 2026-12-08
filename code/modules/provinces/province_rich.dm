@@ -251,7 +251,7 @@ var/global/list/province_rich_busy = list()
 /proc/province_rich_work(mob/living/human/H, obj/item/P, turf/T)
 	var/tile_key = "[T.x],[T.y],[T.z]"
 	var/worker_key = "\ref[H]"
-	if (province_rich_busy[tile_key] || province_rich_busy[worker_key] || H.pickaxe_mining_action || !H.may_do_after || get_dist(H, T) > 1)
+	if (province_rich_busy[tile_key] || province_rich_busy[worker_key] || H.pickaxe_mining_action || !H.may_do_after || !within_reach(H, T))
 		return FALSE
 	var/datum/province_map/PM = map.province_map()
 	var/c = PM.char_at(T.x, T.y)
@@ -273,7 +273,7 @@ var/global/list/province_rich_busy = list()
 	var/done = do_after(H, time, T)
 	if (work_animation)
 		work_animation.stop()
-	if (done && P.loc == H && get_dist(H, T) <= 1 && province_rich_left(c))
+	if (done && P.loc == H && within_reach(H, T) && province_rich_left(c))
 		var/list/row = province_rich_row(c)
 		row[2]++
 		H.adaptStat("strength", 1)

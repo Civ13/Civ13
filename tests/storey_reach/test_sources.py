@@ -56,5 +56,24 @@ class StoreyReachSources(unittest.TestCase):
         self.assertEqual(moved.count('getviewsize'), 1)
 
 
+    def test_within_reach_helper(self):
+        body = GAME.split('/proc/within_reach(atom/A, atom/B, dist = 1)\n', 1)[1].split('\n/', 1)[0]
+        self.assertIn('if (get_dist(A, B) > dist)', body)
+        self.assertIn('return !storey_out_of_reach(A, B)', body)
+
+    def test_sweep_converted_reach_checks(self):
+        # Spot checks that the sweep stayed in place (see the PR for the full list).
+        for path, needle in (
+                ('code/modules/nano/interaction/default.dm', 'storey_out_of_reach(src_object, src)'),
+                ('code/modules/1713/trains.dm', 'within_reach(user, src)'),
+                ('code/game/objects/structures/blacksmithing/armourer.dm', 'if (storey_out_of_reach(src, M))'),
+                ('code/modules/research_tree/scholar_tools.dm', 'if (storey_out_of_reach(src, T))')):
+            self.assertIn(needle, read(path), path)
+
+    def test_pull_and_movement_paths_untouched(self):
+        # Pulling up stairs and step-by-step movement keep their raw distances.
+        self.assertNotIn('within_reach(src, pulling', read('code/game/mob/living/living.dm'))
+        self.assertNotIn('within_reach(mob, M)', read('code/game/mob/mob_movement.dm'))
+
 if __name__ == '__main__':
     unittest.main()

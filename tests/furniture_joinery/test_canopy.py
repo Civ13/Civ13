@@ -45,6 +45,7 @@ class World:
                         persistence_admission_identity=self.epoch,
                         get_area=lambda obj: obj.area,
                         get_turf=self.turf, get_dist=lambda a, b: max(abs(self.turf(a).x-b.x), abs(self.turf(a).y-b.y)),
+                        within_reach=lambda a, b, d=1: max(abs(self.turf(a).x-b.x), abs(self.turf(a).y-b.y)) <= d,
                         typed=lambda site, path: [obj for obj in (site.contents if hasattr(site, 'contents') else site)
                                                   if obj.type.startswith(path)],
                         range=lambda radius, site: list(self.site.contents) + list(self.neighbor.contents),

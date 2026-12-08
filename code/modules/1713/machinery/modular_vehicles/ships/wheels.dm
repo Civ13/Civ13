@@ -36,7 +36,7 @@
 
 /obj/structure/vehicleparts/shipwheel/interact(var/mob/m)
 	if (user)
-		if (get_dist(src, user) > 1)
+		if (!within_reach(src, user))
 			user = null
 	if (!anchored)
 		to_chat(user, "<span class = 'danger'>You need to fix it to the floor before using.</span>")

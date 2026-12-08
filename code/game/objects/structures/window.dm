@@ -250,7 +250,7 @@
 
 /obj/structure/window/attackby(obj/item/W as obj, mob/user as mob)
 	if (!istype(W)) return//I really wish I did not need this
-	if (istype(W, /obj/item/weapon/grab) && get_dist(src,user)<2)
+	if (istype(W, /obj/item/weapon/grab) && within_reach(src, user))
 		var/obj/item/weapon/grab/G = W
 		if (istype(G.affecting,/mob/living))
 			var/mob/living/M = G.affecting

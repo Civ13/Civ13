@@ -64,7 +64,7 @@
 
 /// Returns TRUE when H is next to the generator, in reach for heating.
 /obj/structure/civ_generator/nuclear/proc/local_heat_target(mob/living/human/H)
-	return H && isturf(H.loc) && isturf(loc) && H.z == z && get_dist(src, H) <= 1 && get_area(H) == get_area(src)
+	return H && isturf(H.loc) && isturf(loc) && H.z == z && within_reach(src, H) && get_area(H) == get_area(src)
 
 /obj/structure/civ_generator/nuclear/examine(mob/user)
 	..()

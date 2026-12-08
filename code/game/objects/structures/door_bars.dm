@@ -115,7 +115,7 @@
 	if (state || isSwitchingStates || !ishuman(user))
 		return FALSE
 	var/mob/living/human/H = user
-	if (H.stat != CONSCIOUS || H.restrained() || get_dist(H, src) > 1)
+	if (H.stat != CONSCIOUS || H.restrained() || !within_reach(H, src))
 		return FALSE
 	var/side = door_side_of(H)
 	if (!side)
@@ -208,7 +208,7 @@
 		to_chat(B.holder, SPAN_DANGER("[user] is forcing the door you're bracing!"))
 	if (!do_after(user, DOOR_BRACE_YANK_TIME, src))
 		return FALSE
-	if (QDELETED(src) || state || get_dist(user, src) > 1 || door_barred())
+	if (QDELETED(src) || state || !within_reach(user, src) || door_barred())
 		return FALSE
 	B = door_held()
 	if (!istype(B))
@@ -239,7 +239,7 @@
 		return FALSE
 	if (!held_by(holder) || holder.stat != CONSCIOUS || holder.restrained())
 		return FALSE
-	return !door.state && get_dist(holder, door) <= 1 && holder.z == door.z && door.door_side_of(holder)
+	return !door.state && within_reach(holder, door) && holder.z == door.z && door.door_side_of(holder)
 
 /obj/item/door_hold/brace/attack_self(mob/user)
 	toggle_grip(user)

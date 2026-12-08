@@ -208,6 +208,8 @@
 	if (!istype(gunner) || !isturf(loc))
 		return null
 	for (var/mob/living/human/H in range(1, src))
+		if (storey_out_of_reach(src, H))
+			continue
 		if (H == gunner || H.stat != CONSCIOUS || H.lying || H.restrained())
 			continue
 		if (mg_crew_ok(gunner, H))

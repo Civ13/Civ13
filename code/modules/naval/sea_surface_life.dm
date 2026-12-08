@@ -206,7 +206,7 @@
 	var/mob/living/human/H = prey()
 	if (!H)
 		return surface_wander()
-	if (get_dist(src, H) > 1)
+	if (!within_reach(src, H))
 		surface_step_near(get_dir(src, H))
 		return
 	if (world.time < bite_next)

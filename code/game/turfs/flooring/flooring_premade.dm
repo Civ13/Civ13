@@ -372,7 +372,7 @@
 		soil_recovery_schedule(rand(12000,12010)) // Every 20 minutes the soil will recover.
 
 /turf/floor/dirt/examine(mob/user)
-	if (get_dist(src, user) <= 1)
+	if (within_reach(src, user))
 		if (soil_nutrition >= 130)
 			to_chat(user, "<span class='notice'>The soil looks very alive and the plants will grow very easily.</span>")
 		else if (soil_nutrition >= 80)

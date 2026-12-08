@@ -58,7 +58,7 @@ var/global/list/road_roller_types = list(
 
 /// Returns TRUE when H is close enough and able to operate the machine.
 /obj/structure/workshop_machine/steam_site/proc/operator_ready(mob/living/human/H)
-	return !QDELETED(src) && isturf(loc) && istype(H) && get_dist(src, H) <= 1 && H.z == z && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
+	return !QDELETED(src) && isturf(loc) && istype(H) && within_reach(src, H) && H.z == z && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
 
 /obj/structure/workshop_machine/steam_site/attackby(obj/item/I, mob/living/human/H)
 	if (!istype(H))

@@ -212,7 +212,7 @@ var/global/aqueduct_last_flow = -600
 
 /obj/structure/aqueduct/examine(mob/user, distance = -1)
 	. = ..()
-	if (get_dist(src, user) > 2)
+	if (!within_reach(src, user, 2))
 		return
 	if (!wet)
 		to_chat(user, SPAN_NOTICE("It is dry. Water only runs downhill to it from an intake or a noria."))
@@ -508,7 +508,7 @@ var/global/aqueduct_last_flow = -600
 
 /obj/structure/aqueduct_intake/examine(mob/user, distance = -1)
 	. = ..()
-	if (get_dist(src, user) > 2)
+	if (!within_reach(src, user, 2))
 		return
 	var/why = idle_reason()
 	if (why)
@@ -716,7 +716,7 @@ var/global/aqueduct_last_flow = -600
 
 /obj/structure/sink/aqueduct_fountain/examine(mob/user, distance = -1)
 	. = ..()
-	if (get_dist(src, user) > 2)
+	if (!within_reach(src, user, 2))
 		return
 	if (volume <= 0)
 		to_chat(user, SPAN_NOTICE("It is dry. An aqueduct channel running past it fills it."))
@@ -819,7 +819,7 @@ var/global/aqueduct_last_flow = -600
 
 /obj/structure/aqueduct_bath/examine(mob/user, distance = -1)
 	. = ..()
-	if (get_dist(src, user) > 2)
+	if (!within_reach(src, user, 2))
 		return
 	if (!has_water())
 		to_chat(user, SPAN_NOTICE("It is empty. An aqueduct channel next to it fills it."))

@@ -132,7 +132,7 @@
 			to_chat(user, SPAN_WARNING("[src] declines your adoption offer."))
 		return
 	// Recheck everything that may have changed while the prompt was open.
-	if (!user || !adoption_enabled() || user.stat || user.restrained() || get_dist(user, src) > 1 || !adoption_can_respond() || adoption_original_name)
+	if (!user || !adoption_enabled() || user.stat || user.restrained() || !within_reach(user, src) || !adoption_can_respond() || adoption_original_name)
 		to_chat(src, SPAN_WARNING("The adoption could not be completed."))
 		if (user)
 			to_chat(user, SPAN_WARNING("The adoption of [src] could not be completed."))

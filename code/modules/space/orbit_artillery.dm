@@ -418,7 +418,7 @@ var/global/orbit_artillery_busy = FALSE
 /// Warns people near the strike marker that a strike is falling.
 /obj/effect/orbital_strike/proc/warn()
 	for (var/mob/M in range(ORBIT_ARTILLERY_WARN_RANGE, src))
-		to_chat(M, SPAN_DANGER("A bright streak of fire falls out of the sky toward [get_dist(M, src) <= 2 ? "you" : "a spot [dir2text(get_dir(M, src))] of you"]! It will hit in about [left] seconds."))
+		to_chat(M, SPAN_DANGER("A bright streak of fire falls out of the sky toward [within_reach(M, src, 2) ? "you" : "a spot [dir2text(get_dir(M, src))] of you"]! It will hit in about [left] seconds."))
 
 /obj/effect/orbital_strike/process()
 	left -= 2

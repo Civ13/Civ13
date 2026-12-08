@@ -114,7 +114,7 @@
 /obj/item/weapon/flint/proc/knap_reachable(mob/living/human/H, obj/item/hammer)
 	if (QDELETED(src) || QDELETED(hammer) || hammer.loc != H || H.get_active_hand() != hammer || H.stat != CONSCIOUS || H.incapacitated())
 		return FALSE
-	return loc == H || (isturf(loc) && get_dist(src, H) <= 1)
+	return loc == H || (isturf(loc) && within_reach(src, H))
 
 /obj/item/weapon/flint/attackby(obj/item/M as obj, mob/user as mob)
 	if (ishuman(user) && M != src && is_hammerstone(M))
@@ -174,7 +174,7 @@
 	if (!H.may_do_after)
 		return
 	to_chat(H, SPAN_NOTICE("You start lashing \the [W] to \the [src]..."))
-	if (!do_after(H, 50, src) || QDELETED(W) || QDELETED(src) || W.loc != H || !(loc == H || (isturf(loc) && get_dist(src, H) <= 1)))
+	if (!do_after(H, 50, src) || QDELETED(W) || QDELETED(src) || W.loc != H || !(loc == H || (isturf(loc) && within_reach(src, H))))
 		return
 	var/turf/T = get_turf(src)
 	qdel(W)
@@ -279,7 +279,7 @@
 
 /obj/item/weapon/gun/projectile/flintlock/examine(mob/user, distance = -1)
 	. = ..()
-	if (get_dist(user, src) <= 1)
+	if (within_reach(user, src))
 		to_chat(user, gunflint_left() > 0 ? "Its flint still has an edge." : SPAN_WARNING("Its flint is worn down and will misfire."))
 
 /obj/item/weapon/gun/projectile/flintlock/attackby(obj/item/I, mob/user)
@@ -293,7 +293,7 @@
 	if (!H.may_do_after)
 		return
 	to_chat(H, SPAN_NOTICE("You start fitting \the [F] into the cock of \the [src]..."))
-	if (!do_after(H, 30, src) || QDELETED(F) || F.loc != H || QDELETED(src) || !(loc == H || (isturf(loc) && get_dist(src, H) <= 1)))
+	if (!do_after(H, 30, src) || QDELETED(F) || F.loc != H || QDELETED(src) || !(loc == H || (isturf(loc) && within_reach(src, H))))
 		return
 	qdel(F)
 	gunflint_shots = rand(GUNFLINT_SHOTS_MIN, GUNFLINT_SHOTS_MAX)

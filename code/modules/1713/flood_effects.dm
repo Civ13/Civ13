@@ -147,7 +147,7 @@
 
 /// Adds flood depth or flood mark text for atom A to user's examine.
 /proc/flood_mark_examine(atom/A, mob/user)
-	if (!user || get_dist(A, user) > 2)
+	if (!user || !within_reach(A, user, 2))
 		return
 	var/text = flood_mark_text(get_turf(A))
 	if (text)

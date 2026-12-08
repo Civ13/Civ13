@@ -120,7 +120,7 @@
 
 /obj/structure/chimney/examine(mob/user, distance = -1)
 	..()
-	if (get_dist(user, src) > 2)
+	if (!within_reach(user, src, 2))
 		return
 	var/heat = chimney_heat()
 	if (heat > 0)

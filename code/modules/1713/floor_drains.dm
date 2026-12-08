@@ -43,7 +43,7 @@
 
 /obj/structure/sewer_piece/drain/floor/examine(mob/user, distance = -1)
 	. = ..()
-	if (!. || get_dist(src, user) > 2)
+	if (!. || !within_reach(src, user, 2))
 		return
 	if (clogged)
 		to_chat(user, SPAN_WARNING("It is choked with hair and scum. Pull it clear by hand."))

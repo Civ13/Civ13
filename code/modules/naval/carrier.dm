@@ -331,7 +331,7 @@
 	var/dark = own && own.running_dark
 	var/list/options = list("Chart", "Ship's papers", "Hail a ship", "Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "All stop", "Head north", "Head east", "Head south", "Head west", vessel.anchored ? "Weigh anchor" : "Drop anchor", vessel.deck_lights_on ? "Deck lights off" : "Deck lights on", dark ? "Show her lights" : "Run dark", (own && own.grapple) ? (own.grapple.thrower == own ? "Cast off the grapple" : "Cut the grapple") : "Grapple a ship", "Cancel")
 	var/choice = WWinput(H, status_text(), name, "Cancel", options)
-	if (!choice || choice == "Cancel" || !vessel || get_dist(H, src) > 1)
+	if (!choice || choice == "Cancel" || !vessel || !within_reach(H, src))
 		return
 	if (choice == "Chart")
 		to_chat(H, vessel.chart_text())
