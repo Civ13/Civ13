@@ -397,7 +397,7 @@ var/below_deck_probe_checks = 0
 	below_deck_probe_assert(below_deck_flood_share(bilge_at, -1) == 0 && below_deck_flood_share(bilge_at, -2) > 0.3, "while_the_hold_over_it_is_still_dry ([below_deck_flood_share(bilge_at, -1)])")
 	below_deck_probe_assert(below_deck_flood_share(locate(4, 27, 1), -1) > 0.3, "a_hold_with_nothing_under_it_is_her_bilge_there")
 	bilge_ledger.water = bilge_ledger.capacity() * 0.3
-	below_deck_probe_assert(below_deck_flood_tick(cy) && cy.loft_floor && cy.loft_floor.storey == -1 && cy.loc == bilge_at, "a_full_bilge_drives_her_crew_up_into_the_hold")
+	below_deck_probe_assert(below_deck_flood_tick(cy) && cy.loft_floor && cy.loft_floor.storey == -1 && cy.loc == bilge_at, "a_full_bilge_drives_her_crew_up_into_the_hold ([cy.loft_floor ? cy.loft_floor.storey : "none"] [cy.x],[cy.y] [below_deck_flood_share(bilge_at, -2)] [below_deck_nearest_companionway(bilge_at, null, -2)])")
 	below_deck_probe_assert(!cy.loft_climb(bilge_hatch), "nobody_goes_down_into_a_full_bilge")
 	bilge_ledger.water = 0
 	var/obj/structure/cellar_pump/bilge_pump = new(bilge_at)
