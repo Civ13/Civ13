@@ -212,6 +212,7 @@
 			return
 		commission_menu(H)
 		return
+	mfd_context_station_used(H, src) // context_mfd.dm: the context display follows a helm worked
 	sleep_sailing_helm_input(H)
 	reclaim_agent_approach(H)
 	craft.fit_drives()
