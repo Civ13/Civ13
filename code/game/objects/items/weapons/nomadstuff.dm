@@ -320,7 +320,7 @@
 		to_chat(user, "You tie \the [animal] with the leash.")
 	else if (S1 == animal)
 		to_chat(user, SPAN_NOTICE("The first end is already tied here. Choose another animal for the other end."))
-	else if (animal in range(3, S1))
+	else if (within_reach(S1, animal, 3))
 		S2 = animal
 		animal.npc_set_following(S1)
 		to_chat(user, "You tie \the [animal] to \the [S1] with the leash. It will now follow \the [S1].")
@@ -332,7 +332,7 @@
 	if (!has_live_first_end())
 		to_chat(user, SPAN_WARNING("Tie one end of the leash to an animal first."))
 		return FALSE
-	if (!(anchor in range(3, S1)))
+	if (!within_reach(S1, anchor, 3))
 		to_chat(user, SPAN_WARNING("\The [S1] is too far away from \the [anchor]. Bring it within three tiles."))
 		return FALSE
 	S2 = anchor

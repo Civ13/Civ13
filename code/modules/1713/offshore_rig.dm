@@ -368,7 +368,7 @@
 		return
 	var/list/options = list()
 	for (var/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/B in range(1, src))
-		if (offshore_cargo_ready(B))
+		if (offshore_cargo_ready(B) && !storey_out_of_reach(H, B))
 			options += B
 	if (!options.len)
 		to_chat(H, SPAN_WARNING("Put an offshore oil tank on an anchored ship beside the rig."))

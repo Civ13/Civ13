@@ -78,7 +78,7 @@ var/global/list/civ_tv_receivers = list()
 /// Returns TRUE when H can reach and configure the camera.
 /obj/item/tv_camera/proc/can_configure(mob/living/human/H)
 	var/turf/T = get_turf(src)
-	return T && istype(H) && (loc == H || isturf(loc)) && H.stat == CONSCIOUS && H.can_use_hands() && H.z == T.z && get_dist(H, src) <= 1
+	return T && istype(H) && (loc == H || isturf(loc)) && H.stat == CONSCIOUS && H.can_use_hands() && H.z == T.z && within_reach(H, src)
 
 /obj/item/tv_camera/attack_self(mob/living/human/H)
 	if (!can_configure(H)) return
@@ -247,7 +247,7 @@ var/global/list/civ_tv_receivers = list()
 
 /// Returns TRUE when H is close enough and able to watch this television.
 /obj/structure/telecom/tv/proc/can_watch(mob/living/human/H)
-	return H && !QDELETED(H) && H.broadcast_online() && H.stat == CONSCIOUS && !H.sleeping && !H.blinded && H.z == z && get_dist(H, src) <= 1
+	return H && !QDELETED(H) && H.broadcast_online() && H.stat == CONSCIOUS && !H.sleeping && !H.blinded && H.z == z && within_reach(H, src)
 
 /obj/structure/telecom/tv/attack_hand(mob/living/human/H)
 	if (!can_watch(H)) return

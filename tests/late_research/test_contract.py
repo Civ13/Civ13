@@ -170,7 +170,7 @@ class TeamsAndRushing(unittest.TestCase):
     def test_the_lead_is_never_their_own_helper(self):
         for path in ("/obj/structure/research_bench/proc/big_science_assistant", "/obj/structure/research_bench/proc/second_scholar"):
             self.assertIn("H != lead", proc(self.team, path))
-        self.assertIn("H == lead || !H.can_research_node_at(src, node_id)", proc(self.team, "/obj/structure/research_bench/proc/research_helpers"))
+        self.assertIn("H == lead || storey_out_of_reach(H, src) || !H.can_research_node_at(src, node_id)", proc(self.team, "/obj/structure/research_bench/proc/research_helpers"))
     def test_the_lead_may_work_near_the_bench_but_helpers_stay_at_it(self):
         book = (ROOT / "code/modules/research_tree/book_research.dm").read_text(encoding="utf-8")
         shared = (ROOT / "code/__defines/research.dm").read_text(encoding="utf-8")
@@ -193,7 +193,7 @@ class TeamsAndRushing(unittest.TestCase):
         roll = proc(self.team, "/obj/structure/research_bench/proc/roll_rush_accident")
         self.assertLess(roll.index("!rushed"), roll.index("prob("))
         toggle = proc(self.team, "/obj/structure/research_bench/proc/book_toggle_rush")
-        for guard in ("book_mode()", "H.stat != CONSCIOUS", "get_dist(H, src) > BOOK_RESEARCH_REACH"):
+        for guard in ("book_mode()", "H.stat != CONSCIOUS", "!within_reach(H, src, BOOK_RESEARCH_REACH)"):
             self.assertIn(guard, toggle)
     def test_the_bench_tick_and_estimate_use_team_and_rush_rates(self):
         tick = proc(self.research, "/obj/structure/research_bench/proc/book_analysis_tick")

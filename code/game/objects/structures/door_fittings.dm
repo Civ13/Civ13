@@ -342,7 +342,7 @@
 
 /obj/structure/simple_door/examine(mob/user, distance = -1)
 	. = ..()
-	if (!user || get_dist(user, src) > 3)
+	if (!user || !within_reach(user, src, 3))
 		return
 	if (door_closer == DOOR_CLOSER_SPRING_HINGE)
 		to_chat(user, SPAN_NOTICE("It hangs on spring hinges: it swings shut unless someone holds it open."))

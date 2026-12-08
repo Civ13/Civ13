@@ -135,9 +135,17 @@
 	if (QDELETED(src))
 		return PROCESS_KILL
 
+// Smoke rises: it fills the room and any loft over it, but the floorboards
+// keep it out of a crawlspace below (loft_storeys.dm).
+/// Returns TRUE when smoke on A's tile reaches A.
+/proc/fire_smoke_reaches(atom/A)
+	return !length(loft_pieces) || storey_of(A) >= 0
+
 /// Applies the effects of breathing smoke of the given thickness to H, unless they wear a gas mask.
 /proc/fire_smoke_breathe(mob/living/human/H, thickness)
 	if (!H || H.stat == DEAD || thickness < 2)
+		return
+	if (!fire_smoke_reaches(H))
 		return
 	if (H.wear_mask && istype(H.wear_mask, /obj/item/clothing/mask/gas))
 		return

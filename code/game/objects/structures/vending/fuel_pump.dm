@@ -183,6 +183,8 @@
 /obj/structure/fuelpump/verb/Manage()
 	set category = null
 	set src in range(1)
+	if (loft_reach_refused(usr, src))
+		return
 
 	var/mob/living/human/user
 
@@ -331,7 +333,7 @@
 	if (action != "action" || !ui || ui.src_object != src || ui.ui_key != "buy")
 		return FALSE
 	var/mob/living/human/buyer = user
-	if (!istype(buyer) || buyer.stat || get_dist(src, buyer) > 2)
+	if (!istype(buyer) || buyer.stat || !within_reach(src, buyer, 2))
 		return TRUE
 	var/datum/topic_state/default/fuel_pump_purchase/quote = ui.state
 	if (params["value"] == "buy_yes")

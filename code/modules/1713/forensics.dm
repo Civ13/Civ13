@@ -828,6 +828,8 @@ proc/is_complete_print(var/print)
 	set category = "IC"
 	set name = "Toggle Lid"
 	set src in oview(1)
+	if (loft_reach_refused(usr, src))
+		return
 
 	if(usr.stat || !isliving(usr))
 		return
@@ -843,6 +845,8 @@ proc/is_complete_print(var/print)
 	set category = "IC"
 	set name = "Eject item"
 	set src in oview(1)
+	if (loft_reach_refused(usr, src))
+		return
 
 	if(usr.stat || !isliving(usr))
 		return

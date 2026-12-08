@@ -43,7 +43,7 @@
 
 /// Returns TRUE when H and target are valid and no save or load is in progress, so data cable work may proceed.
 /proc/civ_data_lan_ready(mob/living/human/H, atom/target)
-	return !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && istype(H) && !QDELETED(H) && target && !QDELETED(target) && H.stat == CONSCIOUS && H.can_use_hands() && isturf(H.loc) && H.z == target.z && get_dist(H, target) <= 1
+	return !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && istype(H) && !QDELETED(H) && target && !QDELETED(target) && H.stat == CONSCIOUS && H.can_use_hands() && isturf(H.loc) && H.z == target.z && within_reach(H, target)
 
 /obj/item/stack/data_lan_cable
 	name = "land data cable coil"

@@ -117,7 +117,7 @@ var/global/list/arcane_warded = list()
 /mob/living/human/proc/arcane_wardables_beside()
 	. = list()
 	for (var/obj/structure/S in orange(1, src))
-		if (arcane_wardable(S))
+		if (arcane_wardable(S) && !storey_out_of_reach(src, S))
 			. += S
 
 // The vigil still keeping this Imbue: the magic user and helpers close by.

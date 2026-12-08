@@ -1063,7 +1063,7 @@ var/list/seed_list_jungle
 
 /// Returns TRUE when this grass is still at site and can be cut by user with tool.
 /obj/structure/wild/proc/grass_cutting_valid(mob/user, obj/item/tool, turf/site)
-	return !QDELETED(src) && (istype(src, /obj/structure/wild/tallgrass) || istype(src, /obj/structure/wild/tallgrass2)) && isturf(loc) && loc == site && !QDELETED(user) && grass_cutting_actor_connected(user) && user.stat == CONSCIOUS && !user.incapacitated() && isturf(user.loc) && grass_cutting_tool(tool) && tool.loc == user && user.get_active_hand() == tool && get_dist(user, src) <= 1
+	return !QDELETED(src) && (istype(src, /obj/structure/wild/tallgrass) || istype(src, /obj/structure/wild/tallgrass2)) && isturf(loc) && loc == site && !QDELETED(user) && grass_cutting_actor_connected(user) && user.stat == CONSCIOUS && !user.incapacitated() && isturf(user.loc) && grass_cutting_tool(tool) && tool.loc == user && user.get_active_hand() == tool && within_reach(user, src)
 
 /// Waits for user to finish cutting the grass. Returns the result of the delay.
 /obj/structure/wild/proc/grass_cutting_wait(mob/user)

@@ -623,6 +623,8 @@ obj/structure/altar/attack_hand(mob/living/human/H as mob)
 					return
 				var/list/closemobs = list("Cancel")
 				for (var/mob/living/human/M in range(2,loc))
+					if (storey_out_of_reach(H, M))
+						continue
 					if (M.religion != religion && !faith_barred(religion, M))
 						closemobs += M
 				var/choice3 = WWinput(H, "Who do you want to convert?", "[religion]'s Altar", "Cancel", closemobs)

@@ -177,7 +177,7 @@
 			return "There is an engine on this train. Uncouple it first."
 		if (car.draft_animal && car.draft_animal != A)
 			return "\The [car.draft_animal] already draws this train."
-	if (!isturf(A.loc) || A.z != z || get_dist(src, A) > 1)
+	if (!isturf(A.loc) || A.z != z || !within_reach(src, A))
 		return "\The [A] has to stand next to \the [src]."
 	var/load = train_draft_load(A)
 	if (load <= 0)

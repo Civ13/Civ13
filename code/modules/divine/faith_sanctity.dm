@@ -200,7 +200,7 @@
 
 /mob/living/human/proc/faith_altar_beside()
 	for (var/obj/structure/altar/A in orange(1, src))
-		if (A.religion == religion && !faith_interdicted(religion, get_turf(A)))
+		if (A.religion == religion && !storey_out_of_reach(src, A) && !faith_interdicted(religion, get_turf(A)))
 			return A
 	return null
 
@@ -351,7 +351,7 @@
 /mob/living/human/proc/faith_stained_here()
 	. = list()
 	for (var/mob/living/human/M in range(2, src))
-		if (M != src && M.religion == religion && M.client && M.taboo_stain > 0)
+		if (M != src && M.religion == religion && M.client && M.taboo_stain > 0 && !storey_out_of_reach(src, M))
 			.["[M.real_name]"] = M
 
 /mob/living/human/proc/faith_hear_confession()
@@ -463,7 +463,7 @@
 		return FALSE
 	var/list/people = list()
 	for (var/mob/living/human/M in range(2, src))
-		if (M != src && M.religion == religion && islist(M.faith_penitent) && M.faith_penitent["faith"] == religion && world.realtime >= M.faith_penitent["until"])
+		if (M != src && !storey_out_of_reach(src, M) && M.religion == religion && islist(M.faith_penitent) && M.faith_penitent["faith"] == religion && world.realtime >= M.faith_penitent["until"])
 			people["[M.real_name]"] = M
 	var/mob/living/human/M = faith_pick(people, "Whom do you reconcile?")
 	if (!M)

@@ -366,6 +366,8 @@
 	set name = "Switch Station Mode"
 	set category = null
 	set src in range(1)
+	if (loft_reach_refused(usr, src))
+		return
 	if (!isliving(usr) || locked)
 		return
 	station_fill = !station_fill
@@ -416,6 +418,8 @@
 	set name = "Set Gate Filter"
 	set category = null
 	set src in oview(1)
+	if (loft_reach_refused(usr, src))
+		return
 	var/mob/living/L = usr
 	if (!istype(L) || L.incapacitated())
 		return
@@ -430,6 +434,8 @@
 	set name = "Clear Gate Filter"
 	set category = null
 	set src in oview(1)
+	if (loft_reach_refused(usr, src))
+		return
 	filter_type = null
 	filter_reagent = null
 	to_chat(usr, SPAN_NOTICE("You clear \the [src]'s filter."))

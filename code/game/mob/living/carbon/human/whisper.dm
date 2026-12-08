@@ -109,7 +109,7 @@
 			message = replacetext(message, "u", "�")
 			message = replacetext(message, "b", "�")
 
-	var/list/listening = hearers(message_range, src)
+	var/list/listening = storey_same_floor_only(hearers(message_range, src), src)
 	listening |= src
 
 	//ghosts
@@ -131,11 +131,12 @@
 			if (O)
 				O.hear_talk(src, message, verb, speaking)
 
-	var/list/eavesdropping = hearers(eavesdropping_range, src)
+	// A whisper does not carry through a floor (storey_hearing.dm).
+	var/list/eavesdropping = storey_same_floor_only(hearers(eavesdropping_range, src), src)
 	eavesdropping -= src
 	eavesdropping -= listening
 
-	var/list/watching  = hearers(watching_range, src)
+	var/list/watching  = storey_same_floor_only(hearers(watching_range, src), src)
 	watching  -= src
 	watching  -= listening
 	watching  -= eavesdropping

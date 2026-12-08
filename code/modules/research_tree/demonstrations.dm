@@ -641,6 +641,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	switch (node_id)
 		if ("steam_power")
 			for (var/mob/living/human/M in range(1, O))
+				if (storey_out_of_reach(O, M))
+					continue
 				M.take_overall_damage(0, 8)
 			O.experimental_fall_apart("bursts in a cloud of scalding steam")
 		if ("electricity")

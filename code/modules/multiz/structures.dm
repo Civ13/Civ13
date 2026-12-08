@@ -240,7 +240,7 @@
 	desc = "A stairway leading downward. You'll have to look closer to see more."
 
 /obj/structure/multiz/ladder/ww2/Crossed(var/atom/movable/AM)
-	if (find_target() && istop)
+	if (find_target() && istop && !storey_spared_opening(AM, storey_fitting))
 		if (!AM.pulledby && isitem(AM) && !istype(AM, /obj/item/projectile))
 			var/obj/item/I = AM
 			if (I.w_class <= ITEM_SIZE_SMALL) // fixes maxim bug and probably some others - Kachnov
@@ -405,7 +405,7 @@
 			return ladder
 	return FALSE
 /obj/structure/multiz/ladder/ww2/teleporter/Crossed(var/atom/movable/AM)
-	if (target && istop)
+	if (target && istop && !storey_spared_opening(AM, storey_fitting))
 		if (!AM.pulledby && isitem(AM) && !istype(AM, /obj/item/projectile))
 			var/obj/item/I = AM
 			if (I.w_class <= 2.0) // fixes maxim bug and probably some others - Kachnov

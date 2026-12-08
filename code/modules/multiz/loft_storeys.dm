@@ -45,8 +45,7 @@
 //
 // Not covered yet (see the findings write-up): atmospherics, fire, explosions,
 // other sounds, light from lamps on the loft, throwing, pulling, animals and
-// NPCs on lofts, saving a person's place on a loft (they wake downstairs),
-// lofts open to the sky, and two lofts stacked over the same tile.
+// NPCs on lofts, lofts open to the sky, and two lofts stacked over the same tile.
 
 #define LOFT_INVISIBILITY 30
 // A crawlspace under the floorboards is hidden from the loft as well as the
@@ -397,7 +396,7 @@ var/global/loft_wall_epoch = 0
 	var/was_at_edge = at_edge
 	loc = dest
 	// Coming out to the edge with a glide: keep it hidden until it gets there.
-	if (time && (dx || dy) && !was_at_edge && loft_near_open_edge(dest))
+	if (time && (dx || dy) && !was_at_edge && loft_near_open_edge(dest, walker ? storey_of(walker) : 1))
 		at_edge = TRUE
 		addtimer(CALLBACK(src, PROC_REF(sight_update)), time)
 	else
@@ -424,17 +423,24 @@ var/global/loft_wall_epoch = 0
 	// Someone up on a loft sees the person themselves, not this figure.
 	if (V.loft_floor)
 		return TRUE
-	// Under the boards: the loft is in the way.
-	if (loft_at(from, 1))
+	// Under the boards: any floor from the first loft up to the walker's is in the way.
+	if (loft_floor_between(from, walker ? storey_of(walker) : 1))
 		return FALSE
 	return at_edge
 
-/// Returns TRUE if an open, loft-free, non-dense tile is within LOFT_SIGHT_EDGE tiles of T (for a loft tile T: near its open edge).
-/proc/loft_near_open_edge(turf/T)
+/// Returns TRUE when a floor of storey 1 up to storey (at least 1) lies over T, between the room and that storey.
+/proc/loft_floor_between(turf/T, storey = 1)
+	for (var/obj/structure/loft/L in T)
+		if (!QDELETED(L) && L.storey >= 1 && L.storey <= max(1, storey))
+			return TRUE
+	return FALSE
+
+/// Returns TRUE if an open, non-dense tile with no floor from the first loft up to storey is within LOFT_SIGHT_EDGE tiles of T (for a tile of that storey: near its open edge).
+/proc/loft_near_open_edge(turf/T, storey = 1)
 	if (!T)
 		return FALSE
 	for (var/turf/near in range(LOFT_SIGHT_EDGE, T))
-		if (!near.density && !loft_at(near, 1))
+		if (!near.density && !loft_floor_between(near, storey))
 			return TRUE
 	return FALSE
 
@@ -443,7 +449,7 @@ var/global/loft_wall_epoch = 0
 	if (!isturf(loc))
 		sight_unhide_all()
 		return
-	at_edge = loft_near_open_edge(loc)
+	at_edge = loft_near_open_edge(loc, walker ? storey_of(walker) : 1)
 	// Only viewers with a client matter: walk the clients, not every atom in range.
 	// Someone further off counts too when they looked this way (camera panned towards it).
 	for (var/client/viewer in clients)
@@ -1198,7 +1204,46 @@ var/global/list/loft_treads = null
 // Saved so a loft item stays up there over a save.
 /obj/item/var/loft_item = FALSE
 
-// A place on a loft is never saved: a restored person stands downstairs.
+// The loft state itself is never saved; loft_saved_storey keeps the storey a
+// person was on, and a restored person wakes back up there (loft_wake_on) when
+// the floor is still there and free, or downstairs otherwise.
+/mob/living/human/var/loft_saved_storey = 0
+
+/mob/living/human/before_save()
+	. = ..()
+	loft_saved_storey = loft_floor ? loft_floor.storey : 0
+
+/mob/living/human/after_load()
+	. = ..()
+	var/storey = loft_saved_storey
+	loft_saved_storey = 0
+	loft_wake_on(storey)
+
+/// Puts this human on storey (0: the ground) on their own tile at once, with no climb; clears stale loft state left by a save. Returns TRUE when they are up there.
+/mob/living/human/proc/loft_wake_on(storey)
+	// A restored drawing flag is the loft's own, not the person's.
+	if (!loft_kept_together && (appearance_flags & KEEP_TOGETHER) && !(initial(appearance_flags) & KEEP_TOGETHER) && (layer == LOFT_WALKER_LAYER || storey_from_hide_level(invisibility)))
+		loft_kept_together = TRUE
+	if (loft_floor && (QDELETED(loft_floor) || get_turf(loft_floor) != loc || loft_floor.storey != storey))
+		loft_leave(null, "moved")
+	if (loft_floor)
+		return TRUE
+	var/obj/structure/loft/L = (storey && isturf(loc)) ? loft_walkable(loc, src, storey) : null
+	if (!L)
+		loft_check()
+		return FALSE
+	loft_floor = L
+	loft_moved_at = world.time
+	if (isnull(loft_old_layer))
+		loft_old_layer = layer == LOFT_WALKER_LAYER ? initial(layer) : layer
+	layer = LOFT_WALKER_LAYER
+	invisibility = L.hide_level
+	loft_draw_together()
+	loft_cues_show()
+	loft_refresh_sight()
+	L.storey_stepped(src)
+	return TRUE
+
 /mob/living/human/persistence_runtime_var(key)
 	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_under_blanks" || key == "aim_into_floor" || ..()
 
@@ -1292,6 +1337,24 @@ var/global/list/loft_treads = null
 			holder = holder.loc
 		return holder ? storey_of(holder) : 0
 	return 0
+
+// Under the sky: a loft floor or wall overhead keeps the weather off whoever is
+// below it, even where no roof covers the tile (a loft open to the sky). The
+// people up on such a loft are out in it. A crawlspace is always covered.
+/// Returns TRUE when a storey above A's own covers it on A's tile.
+/proc/storey_covered(atom/A)
+	if (!length(loft_pieces) || !A || isturf(A) || isarea(A))
+		return FALSE
+	var/turf/T = get_turf(A)
+	if (!T)
+		return FALSE
+	var/own = storey_of(A)
+	if (own < 0)
+		return TRUE
+	for (var/obj/structure/loft/L in T)
+		if (!QDELETED(L) && L.storey > own)
+			return TRUE
+	return FALSE
 
 // TRUE when user cannot reach A because one of them is up on a loft and the
 // other is not. The stairs are reachable from both storeys.
@@ -1454,9 +1517,7 @@ var/global/list/loft_treads = null
 /mob/living/human/proc/loft_board(obj/structure/loft/L)
 	if (!L)
 		return FALSE
-	stop_pulling()
-	if (pulledby)
-		pulledby.stop_pulling()
+	loft_let_go()
 	// From one storey to the next (a ladder up from a ship's upper deck).
 	var/obj/structure/loft/was_on = loft_floor
 	if (was_on)
@@ -1476,6 +1537,46 @@ var/global/list/loft_treads = null
 	loft_refresh_sight()
 	L.storey_stepped(src)
 	to_chat(src, SPAN_NOTICE(L.climb_text))
+	return TRUE
+
+// Pulls and grabs do not cross storeys: going up, down or off a storey lets
+// go of what this person pulls or holds, and of whoever pulls or holds them.
+// The other storey is out of reach (storey_out_of_reach), so carrying someone
+// along would leave them on the wrong storey.
+/// Drops every pull and grab this human is part of, either way.
+/mob/living/human/proc/loft_let_go()
+	stop_pulling()
+	if (pulledby)
+		pulledby.stop_pulling()
+	for (var/obj/item/weapon/grab/G in list(l_hand, r_hand))
+		qdel(G)
+	for (var/obj/item/weapon/grab/G in grabbed_by)
+		qdel(G)
+
+// Walking across a storey drags what this person pulls onto the tile they
+// left, on the same storey (a person pulled gets that storey's floor), as on
+// the ground. Anything not beside them on their storey is let go.
+/// Drags AM, pulled by this human, to turf to_turf on this human's storey.
+/mob/living/human/proc/loft_drag_pulled(atom/movable/AM, turf/to_turf)
+	if (QDELETED(AM) || AM.pulledby != src || AM.anchored || !isturf(AM.loc) || AM.z != to_turf.z || get_dist(AM, to_turf) > 1 || storey_out_of_reach(src, AM))
+		stop_pulling()
+		return FALSE
+	if (AM.loc == to_turf)
+		return TRUE
+	var/mob/living/human/H = ishuman(AM) ? AM : null
+	if (ismob(AM) && !H)
+		stop_pulling()
+		return FALSE
+	if (H)
+		var/obj/structure/loft/floor = loft_walkable(to_turf, H, loft_floor.storey)
+		if (!floor || H.buckled)
+			stop_pulling()
+			return FALSE
+		H.loft_floor = floor
+	AM.forceMove(to_turf)
+	if (H)
+		H.loft_moved_at = world.time
+		H.loft_floor.storey_stepped(H)
 	return TRUE
 
 /// Hides this human from the room below once they are up on the loft.
@@ -1498,6 +1599,7 @@ var/global/list/loft_treads = null
 		to_chat(src, SPAN_WARNING("Something blocks the foot of \the [S]."))
 		return FALSE
 	var/obj/structure/loft/was_on = loft_floor
+	loft_let_go()
 	was_on.storey_left(src)
 	loft_floor = L
 	invisibility = L.hide_level
@@ -1516,6 +1618,7 @@ var/global/list/loft_treads = null
 	if (!loft_floor)
 		return
 	var/obj/structure/loft/was_on = loft_floor
+	loft_let_go()
 	loft_floor = null
 	loft_moved_at = world.time
 	layer = isnull(loft_old_layer) ? initial(layer) : loft_old_layer
@@ -1590,9 +1693,12 @@ var/global/list/loft_treads = null
 	// A shut door or a railing on this storey's tile edge (storey_fittings.dm).
 	var/obj/structure/loft/L = storey_fitting_edge_blocks(here, dest, loft_floor.storey) ? null : loft_walkable(dest, src, loft_floor.storey)
 	if (L)
+		var/atom/movable/dragged = pulling
 		loft_floor = L
 		var/step_time = max(1, isnull(delay) ? loft_step_delay() : delay)
 		loft_glide_to(dest, step_time)
+		if (dragged)
+			loft_drag_pulled(dragged, here)
 		// Heard in the room below as well as up here.
 		playsound(dest, "woodfootsteps", L.step_volume, TRUE)
 		L.storey_stepped(src)
@@ -1718,6 +1824,20 @@ var/global/list/loft_treads = null
 	var/obj/structure/loft/under = loft_at(get_turf(src), storey)
 	invisibility = under ? under.hide_level : (storey ? storey_hide_level(storey) : LOFT_INVISIBILITY)
 	layer = LOFT_ITEM_LAYER
+
+/// Thrown, an atom keeps its storey where that storey's floor runs under where
+/// it lands, and drops to the room below past the floor's edge.
+/atom/movable/proc/throw_land_storey(turf/T)
+	return
+
+/obj/item/throw_land_storey(turf/T)
+	if (!loft_item || !isturf(loc) || !T)
+		return
+	var/storey = storey_from_hide_level(invisibility) || 1
+	if (loft_at(T, storey))
+		layer = LOFT_ITEM_LAYER
+	else
+		loft_item_lift()
 
 /// Clears the loft state of this item when it is picked up.
 /obj/item/proc/loft_item_lift()

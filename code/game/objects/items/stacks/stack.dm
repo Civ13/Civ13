@@ -75,6 +75,8 @@
 	for (var/obj/item/stack/pile in landing)
 		if (pile == src || pile.loc != landing || pile.throwing || pile.throw_flight_token || !factory_movable_item(pile))
 			continue
+		if (storey_out_of_reach(src, pile)) // a pile on another storey of this tile
+			continue
 		if (pile.amount <= 0 || pile.amount >= pile.max_amount || pile.stacktype != stacktype || pile.color != color)
 			continue
 		// Quantity presets share their base stack identity; untyped stacks only match their own type.
@@ -169,6 +171,7 @@
 	if (_amount)
 		var/obj/item/stack/S = new type(src.loc, _amount, FALSE)
 		S.color = color
+		loft_item_copy_to(S) // loft_storeys.dm: split off up on a loft, it stays there
 		arcane_copy_virtue(src, S)
 		if (prob(_amount/amount * 100))
 			transfer_fingerprints_to(S)

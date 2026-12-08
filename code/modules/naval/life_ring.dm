@@ -103,7 +103,7 @@
 /// Returns TRUE when a lit heat source is within one tile of A.
 /proc/sea_still_heated(atom/A)
 	for (var/obj/structure/S in range(1, A))
-		if (pour_heat_source_lit(S))
+		if (pour_heat_source_lit(S) && !storey_out_of_reach(A, S))
 			return TRUE
 	return FALSE
 

@@ -216,7 +216,7 @@
 	if(desc) // If the description is not null.
 		to_chat(user, desc)
 
-	return distance == -1 || (get_dist(src, user) <= distance)
+	return distance == -1 || within_reach(src, user, distance)
 
 ///called to set the atom's dir and used to add behaviour to dir-changes
 /atom/proc/set_dir(new_dir)
@@ -437,6 +437,7 @@
 /atom/proc/add_vomit_floor(mob/living/human/M as mob, var/toxvomit = FALSE)
 	if ( istype(src, /turf) )
 		var/obj/effect/decal/cleanable/vomit/this = new /obj/effect/decal/cleanable/vomit(src)
+		loft_decal_lay(this, storey_of(M)) // loft_storeys.dm: on the storey it was brought up on
 
 		// Make toxins vomit look different
 		if (toxvomit)
@@ -445,7 +446,7 @@
 /// Puts bloody vomit from M on this turf.
 /atom/proc/add_vomit_floor_bloody(mob/living/human/M as mob, var/toxvomit = FALSE)
 	if ( istype(src, /turf) )
-		new /obj/effect/decal/cleanable/vomit/bloody(src)
+		loft_decal_lay(new /obj/effect/decal/cleanable/vomit/bloody(src), storey_of(M))
 
 
 /// Cleans blood and germs off this atom. Returns TRUE if it had blood.
@@ -485,7 +486,7 @@
 			var/mob/M = I
 			// A viewer seeing past walls from high ground sees only what the
 			// height rule shows it (los_terrain.dm).
-			if (M.see_invisible >= invisibility && !los_height_message_hidden(M, src)) // Cannot view the invisible
+			if (M.see_invisible >= invisibility && !los_height_message_hidden(M, src) && !storey_sight_hidden(M, src)) // Cannot view the invisible, nor through a loft floor
 				M.show_message( message, TRUE, blind_message, 2)
 			else if (blind_message)
 				M.show_message(blind_message, 2)

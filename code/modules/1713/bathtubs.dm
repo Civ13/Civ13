@@ -42,7 +42,7 @@
 /// Returns TRUE when M is within one tile of the tub.
 /obj/structure/shower/bathtub/proc/near_tub(mob/M)
 	var/turf/MT = get_turf(M)
-	if (!MT || MT.z != z)
+	if (!MT || MT.z != z || storey_out_of_reach(src, M))
 		return FALSE
 	for (var/turf/T in tub_turfs())
 		if (get_dist(T, MT) <= 1)

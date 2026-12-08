@@ -488,7 +488,7 @@ var/global/list/brick_bench_batches = list(
 	set category = null
 	set name = "Empty"
 	set src in range(1)
-	if (on)
+	if (on || loft_reach_refused(usr, src))
 		return
 	var/turf/T = get_turf(src)
 	if (!T)

@@ -989,7 +989,7 @@
 								playsound(user.loc, 'sound/weapons/magic/spell4.ogg', 100, TRUE)
 								H.visible_message(SPAN_DANGER("\The [src] lets out a horrible, ear-splitting SHRIEK!"))
 								for (var/mob/living/M in view(4, H))
-									if (M != H)
+									if (M != H && !storey_out_of_reach(H, M))
 										M.apply_effects(agony = 15)
 										to_chat(M, SPAN_WARNING("Your ears ring from the terrible shriek!"))
 
@@ -1115,7 +1115,7 @@
 			stink_timer = 0
 			holder.visible_message(SPAN_NOTICE("[holder] exudes an absolutely revolting smell from \the [src]."))
 			for (var/mob/living/M in view(2, holder))
-				if (M != holder)
+				if (M != holder && !storey_out_of_reach(holder, M))
 					M.emote("cough")
 					if (ishuman(M))
 						var/mob/living/human/H = M

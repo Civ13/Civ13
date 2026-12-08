@@ -203,11 +203,11 @@ var/global/list/valid_coordinates = list()
 	var/icon/radio
 	var/currfreq = 0
 	for (var/obj/structure/radio/R in range(1,src))
-		if (!radio)
+		if (!radio && !storey_out_of_reach(src, R))
 			radio = getFlatIcon(R)
 			currfreq = R.freq
 	for (var/obj/item/weapon/radio/R in range(1,src))
-		if (!radio)
+		if (!radio && !storey_out_of_reach(src, R))
 			radio = getFlatIcon(R)
 			currfreq = R.freq
 	if (!currfreq)

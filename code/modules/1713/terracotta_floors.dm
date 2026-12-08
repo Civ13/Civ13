@@ -54,7 +54,7 @@
 	set name = "Rotate Terracotta Border"
 	set category = null
 	set src in oview(1)
-	if (!directional_border || !isliving(usr) || usr.incapacitated() || !usr.Adjacent(src))
+	if (!directional_border || !isliving(usr) || usr.incapacitated() || !usr.Adjacent(src) || storey_out_of_reach(usr, src))
 		return
 	if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
 		return
@@ -109,7 +109,7 @@
 // a commissioned ship whose crossing record cannot carry this decoration.
 /// Returns TRUE when user may open the floor design on this tile.
 /obj/covers/stone/slab/decorative/terracotta/proc/floor_design_access(mob/user)
-	if (QDELETED(src) || !istype(user, /mob/living/human) || user.incapacitated() || !isturf(loc) || user.z != z || !user.Adjacent(src))
+	if (QDELETED(src) || !istype(user, /mob/living/human) || user.incapacitated() || !isturf(loc) || user.z != z || !user.Adjacent(src) || storey_out_of_reach(user, src))
 		return FALSE
 	if (type != /obj/covers/stone/slab/decorative/terracotta || !is_floor_cover() || incomplete || afloat || user.travel_held())
 		return FALSE

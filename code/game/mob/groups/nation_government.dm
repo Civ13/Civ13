@@ -500,7 +500,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 		return TRUE
 	if (WWinput(src, "The throne of [nation_registry[nid]["name"]] is empty. Claim it? You must hold this assembly for 30 minutes; the count pauses while another citizen stands within [ASSEMBLY_HOLD_RANGE] tiles.", "Claim the Throne", "Cancel", list("Claim it", "Cancel")) != "Claim it")
 		return TRUE
-	if (stat || get_dist(src, A) > 1 || nation_hold_busy(nid) || istext(nation_government_of(nid)["head_account"]))
+	if (stat || !within_reach(src, A) || nation_hold_busy(nid) || istext(nation_government_of(nid)["head_account"]))
 		return TRUE
 	visible_message(SPAN_DANGER("[src] claims the throne of [nation_registry[nid]["name"]]!"))
 	nation_tell_citizens(nid, "[real_name] is claiming the empty throne at the assembly of [A.faction].", src)
@@ -526,7 +526,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 		return TRUE
 	if (WWinput(src, "Lead the revolt against the government of [nation_registry[nid]["name"]]? You must hold this assembly for 30 minutes; the count pauses while a citizen who did not sign stands within [ASSEMBLY_HOLD_RANGE] tiles.", "Lead the Revolt", "Cancel", list("Lead it", "Cancel")) != "Lead it")
 		return TRUE
-	if (stat || get_dist(src, A) > 1 || nation_hold_busy(nid) || !nation_revolt_of(nid))
+	if (stat || !within_reach(src, A) || nation_hold_busy(nid) || !nation_revolt_of(nid))
 		return TRUE
 	visible_message(SPAN_DANGER("[src] raises the revolt against the government of [nation_registry[nid]["name"]]!"))
 	nation_tell_citizens(nid, "Rebels are holding the assembly of [A.faction] to overthrow the government.", src)

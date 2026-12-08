@@ -26,6 +26,8 @@ def normalise(text):
     # Tuning still accepts the same frequencies, but commits only with current access.
     text = text.replace('if (QDELETED(R) || QDELETED(user) || user.lying)', 'if (!user || user.lying)')
     text = text.replace(' || !radio_tuning_available(R, user)', '')
+    # Storey-aware reach (loft_storeys.dm) replaced the raw range check.
+    text = text.replace('if (!in_range(R, user))', 'if (!locate(user) in range(1,R))')
     # Box music invalidation is independent of the existing radio controls.
     text = text.replace('\t\t\tciv_radio_music?.box_changed(R)\n', '')
     lines = []
@@ -80,7 +82,7 @@ class RadioShared(unittest.TestCase):
     def test_both_prompt_paths_require_current_access_before_writing(self):
         helper = body(self.source, '/proc/radio_tuning_available(')
         for token in ('!QDELETED(R)', '!QDELETED(user)', '!user.lying',
-                      '(locate(user) in range(1,R))', 'user.can_use_hands()'):
+                      'in_range(R, user)', 'user.can_use_hands()'):
             self.assertIn(token, helper)
         topic = body(self.source, '/proc/radio_topic(')
         for prompt, write in (('WWinput(', 'R:freq = input'),

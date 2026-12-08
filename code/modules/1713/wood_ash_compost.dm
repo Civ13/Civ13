@@ -96,7 +96,7 @@
 
 /// Returns TRUE when H is a conscious human standing next to this bin on the same level.
 /obj/structure/compost/proc/nitrary_actor(mob/living/human/H)
-	return istype(H) && H.stat == CONSCIOUS && H.loc && get_turf(src) && H.z == z && get_dist(H, src) <= 1
+	return istype(H) && H.stat == CONSCIOUS && H.loc && get_turf(src) && H.z == z && within_reach(H, src)
 
 /obj/structure/compost/verb/use_as_nitrary()
 	set src in oview(1)

@@ -172,7 +172,7 @@ class ThrowTargetTests(unittest.TestCase):
         class Thrown:
             def __isub__(self, value):
                 return self
-        env = dict(thrown_list=Thrown(), get_turf=lambda actor: floor,
+        env = dict(thrown_list=Thrown(), throw_land_storey=lambda *args: None, get_turf=lambda actor: floor,
                    isobj=lambda actor: True, istype=lambda *args: False, isnull=lambda value: value is None, BOTTLE='bottle')
         source = read(MOVABLE).replace('/obj/item/weapon/reagent_containers/food/drinks/bottle', '/BOTTLE')
         launch_fields = ('throw_launch_source', 'throw_launch_dx', 'throw_launch_dy', 'throw_launch_x', 'throw_launch_y')

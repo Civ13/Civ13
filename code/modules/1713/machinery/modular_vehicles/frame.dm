@@ -96,7 +96,7 @@
 	..()
 	condition_examine(user)
 	if (axis)
-		if (user in range(1,src))
+		if (in_range(src, user))
 			to_chat(user, "<span class='notice'>Current Weight: <b>[axis.get_weight()]</b>.</span>")
 			// Vehicles outside the load factor describe nothing, except aircraft.
 			var/load_text = axis.load_description()

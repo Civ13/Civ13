@@ -101,6 +101,8 @@
 	set category = null
 	set name = "Turn On"
 	set src in range(1)
+	if (loft_reach_refused(usr, src))
+		return
 	if(!powersource && powerneeded)
 		to_chat(H, "<span class = 'notice'>You need to plug in the [src].</span>")
 		return

@@ -70,7 +70,7 @@ var/global/list/research_facilities = research_facilities_table()
 
 /// Returns TRUE when this human is able and close enough to assist research at bench B.
 /mob/living/human/proc/can_assist_research_at(obj/structure/research_bench/B)
-	return stat == CONSCIOUS && !incapacitated() && research_presence() && isturf(loc) && loc.z == B.z && get_dist(src, B) <= BOOK_RESEARCH_REACH
+	return stat == CONSCIOUS && !incapacitated() && research_presence() && isturf(loc) && loc.z == B.z && within_reach(src, B, BOOK_RESEARCH_REACH)
 
 // The second scholar for a big science subject, if one is at the bench.
 /// Returns a nearby helper at the bench who can assist lead with a big science node, or null.
@@ -101,7 +101,7 @@ var/global/list/research_facilities = research_facilities_table()
 /// Returns a nearby second scholar, other than lead, who can research node_id at this bench, or null.
 /obj/structure/research_bench/proc/second_scholar(node_id, mob/living/human/lead)
 	for (var/mob/living/human/H in range(BOOK_RESEARCH_REACH, src))
-		if (H != lead && H.can_research_node_at(src, node_id))
+		if (H != lead && !storey_out_of_reach(H, src) && H.can_research_node_at(src, node_id))
 			return H
 	return null
 
@@ -114,7 +114,7 @@ var/global/list/research_facilities = research_facilities_table()
 /obj/structure/research_bench/proc/research_helpers(node_id, mob/living/human/lead)
 	var/list/helpers = list()
 	for (var/mob/living/human/H in range(BOOK_RESEARCH_REACH, src))
-		if (H == lead || !H.can_research_node_at(src, node_id))
+		if (H == lead || storey_out_of_reach(H, src) || !H.can_research_node_at(src, node_id))
 			continue
 		var/pace = H.bench_pace(node_id)
 		var/at = 1
@@ -190,7 +190,7 @@ var/global/list/research_facilities = research_facilities_table()
 
 /// Toggles rush mode at the bench for H. Returns TRUE when it changed.
 /obj/structure/research_bench/proc/book_toggle_rush(mob/living/human/H)
-	if (!book_mode() || !H || H.stat != CONSCIOUS || get_dist(H, src) > BOOK_RESEARCH_REACH)
+	if (!book_mode() || !H || H.stat != CONSCIOUS || !within_reach(H, src, BOOK_RESEARCH_REACH))
 		return FALSE
 	rushed = !rushed
 	if (rushed)
@@ -244,10 +244,14 @@ var/global/list/research_facilities = research_facilities_table()
 	switch (kind)
 		if ("radiation")
 			for (var/mob/living/human/H in range(2, src))
+				if (storey_out_of_reach(H, researcher))
+					continue
 				H.apply_effect(25, IRRADIATE, blocked = 0)
 				to_chat(H, SPAN_DANGER("The rushed experiment at [src] floods the room with radiation!"))
 		if ("blast")
 			for (var/mob/living/human/H in range(1, src))
+				if (storey_out_of_reach(H, researcher))
+					continue
 				H.apply_damage(H == researcher ? rand(10, 20) : rand(5, 10), BURN)
 				to_chat(H, SPAN_DANGER("The rushed experiment at [src] goes up in a flash and a bang!"))
 		if ("poison")

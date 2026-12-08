@@ -96,7 +96,7 @@ var/global/list/wheeled_load_types = list(
 	if (!hauler || !load || !isturf(hauler.loc))
 		return null
 	for (var/mob/living/human/H in range(1, hauler) | range(1, load))
-		if (H == hauler || H == load || H.stat || H.lying || H.restrained() || H.buckled || H.z != hauler.z)
+		if (H == hauler || H == load || H.stat || H.lying || H.restrained() || H.buckled || H.z != hauler.z || storey_out_of_reach(hauler, H))
 			continue
 		return H
 	return null
@@ -281,7 +281,7 @@ var/global/list/wheeled_load_types = list(
 	if (!anchored)
 		to_chat(user, SPAN_WARNING("Fasten \the [src] down first."))
 		return
-	if (get_dist(src, dropping) > sling_reach() || dropping.z != z)
+	if (!within_reach(src, dropping, sling_reach()) || dropping.z != z)
 		to_chat(user, SPAN_WARNING(sling_reach() > 1 ? "\The [dropping] is out of \the [src]'s reach. Bring it within [sling_reach()] tiles." : "Bring \the [dropping] right beside \the [src] first."))
 		return
 	var/problem = sling_problem(dropping)
@@ -293,7 +293,7 @@ var/global/list/wheeled_load_types = list(
 		to_chat(user, SPAN_WARNING("There is nowhere to hoist \the [dropping] to. Raising needs open air above the load and a clear floor within [reach] tiles of \the [src] on the level above; lowering needs open air beside \the [src] with clear ground under it."))
 		return
 	var/choice = length(choices) == 1 ? choices[1] : player_input(user, "Where should \the [dropping] go?", "Shear legs", null, "anything", choices, TRUE)
-	if (!choice || busy || !hauler_ready(user) || sling_problem(dropping) || get_dist(src, dropping) > sling_reach() || dropping.z != z)
+	if (!choice || busy || !hauler_ready(user) || sling_problem(dropping) || !within_reach(src, dropping, sling_reach()) || dropping.z != z)
 		return
 	haul(user, dropping, choices[choice])
 

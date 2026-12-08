@@ -103,6 +103,8 @@
 	set category = null
 	set name = "Retrieve"
 	set src in range(1)
+	if (loft_reach_refused(usr, src))
+		return
 	if (usr.l_hand && usr.r_hand)
 		to_chat(usr, SPAN_WARNING("You need to have a hand free to do this."))
 		return
@@ -291,6 +293,8 @@
 	set category = null
 	set name = "Disassemble"
 	set src in range(1)
+	if (loft_reach_refused(usr, src))
+		return
 	if (usr.l_hand && usr.r_hand)
 		to_chat(usr, SPAN_WARNING("You need to have a hand free to do this."))
 		return

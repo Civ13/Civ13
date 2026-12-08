@@ -65,7 +65,7 @@
 	var/obj/item/weapon/key/which = pick_option(user, "Take out which key?", "Keychain", rows)
 	if (!istype(which) || QDELETED(which) || !(which in choices) || which.loc != src)
 		return
-	if (!(loc == user || locate(src) in get_step(user, user.dir) || locate(src) in get_turf(user)))
+	if (!(loc == user || locate(src) in get_step(user, user.dir) || locate(src) in get_turf(user)) || (loc != user && storey_out_of_reach(user, src)))
 		return
 	user.put_in_hands(which)
 	if (which.loc == src)

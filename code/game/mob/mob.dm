@@ -90,7 +90,7 @@
 			var/mob/M = I
 			if (self_message && M==src)
 				M.show_message( self_message, TRUE, blind_message, 2)
-			else if (M.see_invisible >= invisibility) // Cannot view the invisible
+			else if (M.see_invisible >= invisibility && !storey_sight_hidden(M, src)) // Cannot view the invisible, nor through a loft floor
 				M.show_message( message, TRUE, blind_message, 2)
 			else if (blind_message)
 				M.show_message(blind_message, 2)
@@ -218,7 +218,7 @@
 	set category = "IC"
 	if(!A) return
 	if (ishuman(src))
-		if(A in range(1,src))
+		if(within_reach(src, A))
 			src.ClickOn(A)
 		else
 			A.examine(src)
@@ -1114,6 +1114,8 @@ mob/proc/yank_out_object()
 	set src in view(1)
 
 	if (!isliving(usr) || !usr.canClick())
+		return
+	if (loft_reach_refused(usr, src))
 		return
 	usr.setClickCooldown(20)
 

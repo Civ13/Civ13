@@ -71,7 +71,8 @@
 	for (var/obj/item/I in get_contents())
 		candidates |= I
 	for (var/obj/O in range(1, src))
-		candidates |= O
+		if (!storey_out_of_reach(src, O))
+			candidates |= O
 	// The material being worked is never its own tool (a flint is no hammerstone for itself).
 	candidates -= worked
 	var/underscored = replacetext(text, " ", "_")

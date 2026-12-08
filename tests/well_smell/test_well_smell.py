@@ -30,7 +30,7 @@ def project(source=TEXT, **state):
         "isturf(loc)": state.get("well_on_turf", True),
         "isturf(user.loc)": state.get("actor_on_turf", True),
         "user.z == z": state.get("same_z", True),
-        "get_dist(src, user) <= 1": state.get("near", True),
+        "within_reach(src, user)": state.get("near", True),
     }
     assert set(clauses) == set(values), clauses
     return all(values[clause] for clause in clauses)
@@ -51,7 +51,7 @@ class WellSmellContract(unittest.TestCase):
     def test_mutation_removing_each_scope_guard_is_detected(self):
         start = TEXT.index("/obj/structure/sink/well/proc/has_observable_fecal_odor(")
         for clause in ("dirty && ", " && isliving(user)", " && isturf(loc)",
-                       " && isturf(user.loc)", " && user.z == z", " && get_dist(src, user) <= 1"):
+                       " && isturf(user.loc)", " && user.z == z", " && within_reach(src, user)"):
             with self.subTest(clause=clause):
                 altered = TEXT[:start] + TEXT[start:].replace(clause, "", 1)
                 self.assertNotEqual(altered, TEXT)

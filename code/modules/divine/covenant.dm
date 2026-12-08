@@ -223,17 +223,17 @@ var/global/list/divine_invocation_names = list(
 		return target == caster // repository_tiers.dm
 	switch (spell)
 		if ("mercy")
-			return get_dist(A, B) <= 1
+			return within_reach(caster, target)
 		if ("affliction")
 			return target != caster && get_dist(A, B) <= DIVINE_AFFLICTION_RANGE && (target in view(DIVINE_AFFLICTION_RANGE, caster))
 		if ("omen")
 			return target == caster
 		if ("vigil")
-			return get_dist(A, B) <= 1
+			return within_reach(caster, target)
 		if ("repository")
 			return target == caster
 		if ("absolve")
-			return get_dist(A, B) <= 1 && taboo_absolve_target(caster, target) // taboo_stain.dm
+			return within_reach(caster, target) && taboo_absolve_target(caster, target) // taboo_stain.dm
 	return FALSE
 
 // Fixed, server-made effect and cost specification shown to the god.

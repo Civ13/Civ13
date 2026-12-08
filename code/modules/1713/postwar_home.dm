@@ -79,7 +79,7 @@ var/global/list/postwar_air_conditioners
 
 /// Returns TRUE when H is conscious, has hands and stands next to the appliance.
 /obj/structure/postwar_appliance/proc/can_use(mob/living/human/H)
-	return istype(H) && H.stat == CONSCIOUS && H.can_use_hands() && get_dist(H, src) <= 1
+	return istype(H) && H.stat == CONSCIOUS && H.can_use_hands() && within_reach(H, src)
 
 /obj/structure/postwar_appliance/MouseDrop_T(atom/movable/O, mob/living/human/H)
 	if (istype(O, /obj/structure/cable))

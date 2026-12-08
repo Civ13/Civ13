@@ -145,7 +145,7 @@
 /// Returns an anchored gun bench within reach of H, or null.
 /obj/item/weapon/gun/proc/configuration_bench(mob/living/human/H)
 	for (var/obj/structure/repair/gun/B in range(1, H))
-		if (!QDELETED(B) && isturf(B.loc) && B.anchored) return B
+		if (!QDELETED(B) && isturf(B.loc) && B.anchored && !storey_out_of_reach(H, B)) return B
 	return null
 
 /// Returns whether H has the tools needed to fit part P, a bench or a screwdriver.

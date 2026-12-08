@@ -99,7 +99,7 @@
 	if (!istype(A) || QDELETED(A) || !isliving(user) || user.stat != CONSCIOUS || user.z != A.z)
 		return STATUS_CLOSE
 	var/d = get_dist(user, A)
-	if (d <= SITE_INSPECT_REACH + 1)
+	if (d <= SITE_INSPECT_REACH + 1 && !storey_out_of_reach(user, A))
 		return STATUS_INTERACTIVE
 	if (d <= SITE_INSPECT_VIEW)
 		return STATUS_UPDATE
@@ -141,7 +141,7 @@
 
 /obj/structure/landed_lander/ui_act(action, list/params, mob/viewer, datum/nanoui/ui)
 	var/mob/living/human/H = viewer
-	if (!istype(H) || get_dist(H, src) > SITE_INSPECT_REACH + 1)
+	if (!istype(H) || !within_reach(H, src, SITE_INSPECT_REACH + 1))
 		return TRUE
 	var/datum/vehicle_jobs/lander/Q = H.vehicle_jobs
 	var/list/jobs = list()
@@ -335,7 +335,7 @@
 
 /obj/structure/rocket_stand/ui_act(action, list/params, mob/viewer, datum/nanoui/ui)
 	var/mob/living/human/H = viewer
-	if (!istype(H) || get_dist(H, src) > SITE_INSPECT_REACH + 1)
+	if (!istype(H) || !within_reach(H, src, SITE_INSPECT_REACH + 1))
 		return TRUE
 	var/datum/vehicle_jobs/rocket/Q = H.vehicle_jobs
 	var/list/jobs = list()

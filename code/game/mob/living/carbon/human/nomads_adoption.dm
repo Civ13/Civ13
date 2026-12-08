@@ -101,6 +101,8 @@
 	if (user == src)
 		to_chat(user, SPAN_WARNING("You cannot adopt yourself."))
 		return
+	if (loft_reach_refused(user, src))
+		return
 	if (world.time < user.adoption_offer_next)
 		to_chat(user, SPAN_WARNING("Wait a moment before offering another adoption."))
 		return

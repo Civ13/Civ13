@@ -59,7 +59,7 @@
 	var/vigil = max(10, offering_balance_num("vigil_seconds", 60))
 	if (player_alert(src, "[V.real_name] has not consented. Offer them to [religion] against their will? Keep them helpless beside the altar for [vigil] seconds.", "Offering", list("Stop", "Begin")) != "Begin")
 		return FALSE
-	if (offering_unwilling_refusal(V) || get_dist(V, A) > 1)
+	if (offering_unwilling_refusal(V) || !within_reach(V, A))
 		return FALSE
 	var/turf/leader_at = get_turf(src)
 	A.visible_message("<span class='danger'>[real_name] begins to offer <b>[V.real_name]</b> at the altar of [religion].</span>")
@@ -67,7 +67,7 @@
 	log_game("[key_name(src)] began an unwilling offering of [key_name(V)] at [A.x],[A.y],[A.z] ([religion]).")
 	for (var/i in 1 to vigil)
 		sleep(10)
-		if (QDELETED(A) || QDELETED(V) || QDELETED(src) || stat != CONSCIOUS || get_turf(src) != leader_at || get_dist(V, A) > 1 || !offering_helpless(V))
+		if (QDELETED(A) || QDELETED(V) || QDELETED(src) || stat != CONSCIOUS || get_turf(src) != leader_at || !within_reach(V, A) || !offering_helpless(V))
 			if (!QDELETED(A))
 				A.visible_message("<span class='notice'>The offering is broken off.</span>")
 			return FALSE

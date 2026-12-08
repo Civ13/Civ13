@@ -307,6 +307,8 @@
 	set category = null
 	set name = "Rotate Left"
 	set src in range(2)
+	if (loft_reach_refused(usr, src))
+		return
 	if (anchored)
 		to_chat(user, "<span class='notice'>You need to unsecure the catapult first!</span>")
 	else
@@ -317,6 +319,8 @@
 	set category = null
 	set name = "Rotate Right"
 	set src in range(2)
+	if (loft_reach_refused(usr, src))
+		return
 	if (anchored)
 		to_chat(user, "<span class='notice'>You need to unsecure the catapult first!</span>")
 	else

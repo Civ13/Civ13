@@ -90,7 +90,7 @@
 /obj/structure/slipway/proc/haul_hands(datum/craft/C)
 	. = 0
 	for (var/mob/living/M in range(2, src))
-		if (M.stat || M.lying)
+		if (M.stat || M.lying || storey_out_of_reach(src, M))
 			continue
 		var/turf/T = get_turf(M)
 		if (C && C.body && C.body.contains(T))

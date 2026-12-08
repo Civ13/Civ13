@@ -62,7 +62,7 @@
 	if (!isturf(loc))
 		return null
 	for (var/mob/living/human/M in range(TRADE_REACH, src))
-		if (M == src || M.stat != CONSCIOUS || !isturf(M.loc) || !M.research_presence())
+		if (M == src || storey_out_of_reach(M, src) || M.stat != CONSCIOUS || !isturf(M.loc) || !M.research_presence())
 			continue
 		if (M.knows_recipe_node(node_id))
 			return M
@@ -149,7 +149,7 @@
 	if (length(kind) > 200)
 		return 0
 	for (var/mob/living/human/watcher in range(TRADE_REACH, maker))
-		if (watcher == maker || !isturf(watcher.loc) || !watcher.research_presence() || !watcher.can_learn_trade(node_id))
+		if (watcher == maker || storey_out_of_reach(watcher, maker) || !isturf(watcher.loc) || !watcher.research_presence() || !watcher.can_learn_trade(node_id))
 			continue
 		if (watcher.trade_watch_count(kind) || watcher.trade_watch_count(node_id) >= TRADE_WATCH_MAX)
 			continue

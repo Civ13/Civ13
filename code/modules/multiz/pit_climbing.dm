@@ -67,7 +67,7 @@
 	// Crossed follows existing traps' collision semantics. Never call the ladder
 	// parent, which would perform a second cross-level move for items.
 	var/mob/living/L = A
-	if (!istype(L) || !isturf(L.loc) || L.z != z || L.anchored || L.buckled || persistence_save_in_progress)
+	if (!istype(L) || !isturf(L.loc) || L.z != z || L.anchored || L.buckled || persistence_save_in_progress || storey_spared_opening(L, storey_fitting))
 		return
 	var/turf/T = landing()
 	if (!T || !persistence_movement_allowed(A, T))

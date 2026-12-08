@@ -722,7 +722,7 @@ var/global/list/npc_appearance_cache = list()
 		walk(src,0)
 		do_movement(loc)
 		spawn(70)
-			if (target_obj && src && get_dist(src,target_obj)<=1 && src.stat != DEAD && L.stat != DEAD)
+			if (target_obj && src && within_reach(src,target_obj) && src.stat != DEAD && L.stat != DEAD)
 				visible_message("[target_obj] is all bandaged.")
 				if (ishuman(target_obj))
 					var/mob/living/human/H = target_obj

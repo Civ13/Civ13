@@ -61,7 +61,7 @@
 /mob/living/human/proc/lesson_still_possible(mob/living/human/learner, datum/language/L)
 	if (QDELETED(learner) || !can_take_part_in_lesson() || !learner.can_take_part_in_lesson())
 		return FALSE
-	if (get_dist(src, learner) > 1 || z != learner.z)
+	if (!within_reach(src, learner) || z != learner.z)
 		return FALSE
 	return language_score(L) >= LANGUAGE_FLUENT && learner.language_score(L) < language_score(L)
 

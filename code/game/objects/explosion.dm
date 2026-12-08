@@ -20,7 +20,11 @@
 	if(!event && map) event = map.nomads_active_event
 	data.nomads_event = event
 	if(event) event.retain()
-	data.epicenter = epicenter
+	// A blast keeps the storey of what set it off (a grenade on a loft, a mine
+	// under the floorboards); a bare turf is the ground storey.
+	if (length(loft_pieces) && isatom(epicenter) && !isturf(epicenter))
+		data.storey = storey_of(epicenter)
+	data.epicenter = isatom(epicenter) && !isturf(epicenter) ? get_turf(epicenter) : epicenter
 	data.devastation_range = devastation_range
 	data.heavy_impact_range = heavy_impact_range
 	data.light_impact_range = light_impact_range
@@ -36,6 +40,34 @@
 	processes.callproc.queue(processes.explosion, TYPE_PROC_REF(/process/explosion, queue), list(data), 1)
 
 	return data
+
+// Storeys and blasts: a blast hits its own storey in full. Each floor between
+// it and another storey on the same tile takes the blast itself and shields
+// what is past it: boards (wooden) soften it by one severity step, as boards
+// let a shot through weakened (LOFT_BOARDS_DAMAGE_SHARE); stone or metal stops
+// it, as it stops a shot. Where no floor piece lies between (an open hall,
+// the stairs), the blast goes through in full.
+/// Returns the severity (1-3) a blast of severity on storey from deals to A on turf T, or 0 when floors stop it.
+/proc/storey_blast_severity(turf/T, severity, from, atom/A)
+	if (!length(loft_pieces) || !T || isturf(A) || istype(A, /obj/structure/loft_stairs))
+		return severity
+	var/dest = storey_of(A)
+	// A floor piece faces the blast from its nearer side.
+	if (istype(A, /obj/structure/loft))
+		var/obj/structure/loft/P = A
+		var/other = P.storey > 0 ? P.storey - 1 : P.storey + 1
+		if (abs(other - from) < abs(P.storey - from))
+			dest = other
+	while (from != dest && severity <= 3)
+		var/next = from + (dest > from ? 1 : -1)
+		// The floor between storeys from and next: an upper storey's boards, or a crawlspace's.
+		var/obj/structure/loft/L = loft_at(T, max(from, next) > 0 ? max(from, next) : min(from, next))
+		if (L)
+			if (!L.wooden)
+				return 0
+			severity++
+		from = next
+	return severity <= 3 ? severity : 0
 
 /// Sets creatures on target on fire, burning them for damage, and creates a fire lasting duration seconds.
 /proc/ignite_turf(turf/target, duration, damage)

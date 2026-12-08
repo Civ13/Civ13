@@ -769,6 +769,8 @@ var/list/coefflist = list()
 
 	if (usr.stat || usr.restrained() || !isliving(usr)) return
 
+	if (usr != src && loft_reach_refused(usr, src))
+		return
 	if (usr == src)
 		self = TRUE
 	if (!self)
@@ -785,7 +787,7 @@ var/list/coefflist = list()
 		return
 
 	to_chat(usr, "You must[self ? "" : " both"] remain still until counting is finished.")
-	if (do_after(usr, 60, src) && !QDELETED(src) && (src in view(1, usr)))
+	if (do_after(usr, 60, src) && !QDELETED(src) && (src in view(1, usr)) && !storey_out_of_reach(usr, src))
 		to_chat(usr, "<span class='notice'>[self ? "Your" : "[src]'s"] pulse is [get_pulse(GETPULSE_HAND)].</span>")
 	else
 		to_chat(usr, "<span class='warning'>You failed to check the pulse. Try again.</span>")
@@ -1087,6 +1089,9 @@ var/list/coefflist = list()
 
 	if (usr.restrained())
 		to_chat(usr, "You are restrained and cannot do that!")
+		return
+
+	if (loft_reach_refused(usr, src))
 		return
 
 	var/mob/S = src

@@ -725,6 +725,8 @@ var/global/fluid_step_serial = 0
 	set name = "Set Tank Filter"
 	set category = null
 	set src in oview(1)
+	if (loft_reach_refused(usr, src))
+		return
 	var/mob/living/L = usr
 	if (!istype(L) || L.incapacitated())
 		return

@@ -19,10 +19,10 @@
 		return FALSE
 	var/obj/structure/own = buckled
 	for (var/obj/structure/bed/B in range(SICKROOM_REACH, src))
-		if (B != own && !istype(B, /obj/structure/bed/chair))
+		if (B != own && !istype(B, /obj/structure/bed/chair) && !storey_out_of_reach(src, B))
 			return TRUE
 	for (var/obj/structure/medicalbed/B in range(SICKROOM_REACH, src))
-		if (B != own)
+		if (B != own && !storey_out_of_reach(src, B))
 			return TRUE
 	return FALSE
 
@@ -57,14 +57,16 @@
 
 // The first filth within reach of T, or null.
 /// Returns filth within reach of turf T, or null if it is clean.
-/proc/sickroom_filth_near(turf/T, reach = SICKROOM_REACH)
+/proc/sickroom_filth_near(turf/T, reach = SICKROOM_REACH, storey = 0)
 	for (var/turf/near in range(reach, T))
 		for (var/obj/effect/decal/cleanable/C in near)
+			if (length(loft_pieces) && decal_storey(C) != storey)
+				continue // filth on another storey (loft_storeys.dm)
 			if (istype(C, /obj/effect/decal/cleanable/blood) || istype(C, /obj/effect/decal/cleanable/vomit) || istype(C, /obj/effect/decal/cleanable/mucus) || istype(C, /obj/effect/decal/cleanable/urine) || istype(C, /obj/effect/decal/cleanable/dirt))
 				return C
-		var/obj/item/dung = locate(/obj/item/weapon/reagent_containers/food/snacks/poo) in near
-		if (dung)
-			return dung
+		for (var/obj/item/weapon/reagent_containers/food/snacks/poo/dung in near)
+			if (!length(loft_pieces) || storey_of(dung) == storey)
+				return dung
 	return null
 
 // Why this sickroom is not clean, or null when it is.
@@ -75,7 +77,7 @@
 		return "the bed has no sheet"
 	if (sheet.is_soiled())
 		return "the bedsheet needs washing"
-	var/atom/filth = sickroom_filth_near(loc)
+	var/atom/filth = sickroom_filth_near(loc, SICKROOM_REACH, storey_of(src))
 	if (filth)
 		return "there is [filth.name] on the floor"
 	return null

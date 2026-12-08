@@ -82,6 +82,11 @@
 	// A storey's own floor, wall or stairs takes its builder's storey (storey_building.dm).
 	if (storey_piece_settle(O, user))
 		return
+	// An item made up there is put down on its boards, not on the room below.
+	if (istype(O, /obj/item) && ismob(user) && user.loft_floor && isturf(O.loc))
+		var/obj/item/I = O
+		I.loft_item_put_up(user.loft_floor.storey)
+		return
 	if (!istype(O, /obj/structure) || !ismob(user) || !user.loft_floor)
 		return
 	var/obj/structure/S = O

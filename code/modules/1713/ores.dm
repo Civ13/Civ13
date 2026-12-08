@@ -306,7 +306,7 @@
 	var/turf/source_turf = get_turf(src)
 	var/turf/actor_turf = get_turf(H)
 	var/turf/kit_turf = get_turf(ET)
-	return source_turf && actor_turf && kit_turf && source_turf.z == actor_turf.z && source_turf.z == kit_turf.z && get_dist(source_turf, actor_turf) <= 1 && get_dist(source_turf, kit_turf) <= 1
+	return source_turf && actor_turf && kit_turf && source_turf.z == actor_turf.z && source_turf.z == kit_turf.z && get_dist(source_turf, actor_turf) <= 1 && get_dist(source_turf, kit_turf) <= 1 && !storey_out_of_reach(H, src) && !storey_out_of_reach(H, ET)
 
 /// Waits delay for H to finish a uranium extraction with ET. Returns TRUE if not interrupted.
 /obj/item/stack/ore/uranium/proc/uranium_extraction_wait(mob/living/human/H, obj/item/weapon/reagent_containers/glass/extraction_kit/ET, delay)

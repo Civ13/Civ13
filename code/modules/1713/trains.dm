@@ -188,6 +188,8 @@
 	set category = null
 	set desc = "Rotate the platform"
 	set src in oview(1)
+	if (loft_reach_refused(usr, src))
+		return
 	rotate_platform(usr, 90)
 
 /obj/structure/rails/rotate/verb/rotate_right()
@@ -195,6 +197,8 @@
 	set category = null
 	set desc = "Rotate the platform"
 	set src in oview(1)
+	if (loft_reach_refused(usr, src))
+		return
 	rotate_platform(usr, -90)
 
 /obj/structure/rails/rotate/attack_hand(mob/living/user as mob)
@@ -285,6 +289,8 @@
 
 	set src in view(1)
 
+	if (loft_reach_refused(usr, src))
+		return
 	if (!istype(usr, /mob/living/human))
 		return
 	if (train_under_power())
@@ -919,6 +925,8 @@ var/global/train_solo_move = FALSE
 
 	set src in view(1)
 
+	if (loft_reach_refused(usr, src))
+		return
 	if (!istype(usr, /mob/living))
 		return
 	for (var/obj/AM in transporting)

@@ -419,7 +419,7 @@ var/global/list/field_marks = list()
 	set name = "Turn Searchlight"
 	set category = null
 	set src in view(1)
-	if (!ishuman(usr) || usr.stat != CONSCIOUS)
+	if (!ishuman(usr) || usr.stat != CONSCIOUS || loft_reach_refused(usr, src))
 		return
 	set_dir(turn(dir, -90))
 	update_beam()

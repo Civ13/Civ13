@@ -268,7 +268,8 @@
 /// Returns a gavel block within one tile of user, or null.
 /proc/justice_court_near(mob/user)
 	for (var/obj/item/weapon/gavelblock/G in range(1, user))
-		return G
+		if (!storey_out_of_reach(user, G))
+			return G
 	return null
 
 /// Returns the lines of text listing the key records of faction's court record R.

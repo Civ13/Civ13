@@ -110,7 +110,7 @@ var/global/datum/midi_keyboards/midi_keyboards = null
 		if (hascall(I, "playnote"))
 			return I
 	for (var/obj/structure/S in range(1, M))
-		if (S.anchored && hascall(S, "playnote"))
+		if (S.anchored && hascall(S, "playnote") && !storey_out_of_reach(M, S))
 			return S
 	return null
 

@@ -13,7 +13,7 @@
 	var/progress = FALSE
 
 /obj/structure/window/barrier/snowwall/attack_hand(var/mob/user as mob)
-	if (locate(src) in range(user, 1)) // TODO: Somehow make the user face what they are dismantling.
+	if (within_reach(user, src)) // TODO: Somehow make the user face what they are dismantling.
 		if (dismantlable && user.a_intent == I_HARM)
 			visible_message("<span class='danger'>[user] starts dismantling the snow barricade.</span>", "<span class='danger'>You start dismantling the snow barricade.</span>")
 			if (do_after(user, 200, src))

@@ -111,7 +111,7 @@
 
 /obj/structure/simple_door/key_door/anyone/fire_door/examine(mob/user, distance = -1)
 	. = ..()
-	if (!user || get_dist(user, src) > 3)
+	if (!user || !within_reach(user, src, 3))
 		return
 	var/fault = fire_rating_fault()
 	if (fault)

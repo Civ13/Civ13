@@ -78,7 +78,7 @@
 /datum/hull_ledger/proc/at_helm_or_oar(mob/living/human/H, obj/structure/hull_tiller/tiller)
 	if (istype(H.buckled, /obj/structure/bed/chair/wood/rowing_bench))
 		return TRUE
-	return tiller && H.z == tiller.z && get_dist(H, tiller) <= 1
+	return tiller && H.z == tiller.z && within_reach(H, tiller)
 
 // TRUE when a hull of her size keeps a lookout at all.
 /// Returns TRUE when this hull class keeps a lookout, which small boats do not.

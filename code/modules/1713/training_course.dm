@@ -77,6 +77,8 @@
 	set name = "Turn Around"
 	set category = null
 	set src in oview(1)
+	if (loft_reach_refused(usr, src))
+		return
 	var/mob/living/human/H = usr
 	if (!istype(H) || H.stat != CONSCIOUS || H.restrained() || buckled_mob)
 		return

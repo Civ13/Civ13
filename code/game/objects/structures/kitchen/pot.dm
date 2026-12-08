@@ -320,6 +320,8 @@
 	set src in range(1)
 	set name = "Empty"
 	set category = null
+	if (loft_reach_refused(usr, src))
+		return
 	if (meal_cooking || (state == STATE_EMPTY && fullness <= 0 && reagents.total_volume <= 0))
 		return
 	visible_message("<span class = 'warning'>[usr] starts to empty the pot...</span>")

@@ -73,7 +73,7 @@
 
 /// Returns TRUE when H is standing next to the machine and able to operate it.
 /obj/structure/fax_machine/proc/fax_operator_ready(mob/living/human/H)
-	return istype(H) && !QDELETED(src) && H.client && !H.incapacitated() && H.can_use_hands() && isturf(H.loc) && H.z == z && get_dist(H, src) <= 1
+	return istype(H) && !QDELETED(src) && H.client && !H.incapacitated() && H.can_use_hands() && isturf(H.loc) && H.z == z && within_reach(H, src)
 
 /// Returns the list of anchored fax machines on the same line.
 /obj/structure/fax_machine/proc/line_machines()

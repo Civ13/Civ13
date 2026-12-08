@@ -77,7 +77,7 @@ class FragmentBurstTest(unittest.TestCase):
             self.assertIn(line, original)
             self.assertIn(line, detonate)
         self.assertIn('explosion(T,1,1,3,1,sound=explosion_sound)', original)
-        self.assertIn('explosion(T,1,1,light_range,1,sound=explosion_sound)', detonate)
+        self.assertIn('explosion(src,1,1,light_range,1,sound=explosion_sound)', detonate)
         # The ring sets the same projectile fields in the same order.
         fields = [l for l in original if l.startswith('P.')]
         self.assertEqual([l.replace('shot_from = name', 'shot_from = shot_from') for l in fields],

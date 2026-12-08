@@ -38,7 +38,8 @@ class FactionBillsSource(unittest.TestCase):
         tail = draw.split('// Everything is checked again after the prompts.', 1)[1]
         self.assertIn('holds_key(user)', tail)
         self.assertIn('bill_blank_supply(user)', tail)
-        self.assertIn('/obj/structure/printingpress', draw)
+        self.assertIn('bill_press_near(user)', draw)
+        self.assertIn('/obj/structure/printingpress', self.text.split('/proc/bill_press_near(', 1)[1])
 
     def test_bills_not_craftable(self):
         recipes = read('config/crafting/material_recipes_global.txt')

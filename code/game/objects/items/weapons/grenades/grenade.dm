@@ -129,7 +129,7 @@
 	if(!T) return
 
 	if(explosion_size)
-		explosion(T,1,1,light_range,1,sound=explosion_sound)
+		explosion(src,1,1,light_range,1,sound=explosion_sound)
 		damage_hull(T)
 	if (!ismob(loc))
 		fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name, TRUE)
@@ -267,7 +267,7 @@
 	if(!T) return
 
 	if(explosion_size)
-		explosion(T,1,1,3,1,sound=explosion_sound)
+		explosion(src,1,1,3,1,sound=explosion_sound)
 		damage_hull(T)
 		qdel(src)
 
@@ -293,7 +293,7 @@
 	if(!O) return
 
 	if(explosion_size)
-		explosion(O,1,2,3,1,sound=explosion_sound)
+		explosion(src,1,2,3,1,sound=explosion_sound)
 		qdel(src)
 
 
@@ -314,7 +314,7 @@
 	if(!O) return
 
 	if(explosion_size)
-		explosion(O,0,2,4,2,sound=explosion_sound)
+		explosion(src,0,2,4,2,sound=explosion_sound)
 		for (var/turf/floor/dirt/underground/U in range(2,src))
 			U.mining_proc()
 		qdel(src)
@@ -585,7 +585,7 @@
 	if(!T) return
 
 	if(explosion_size)
-		explosion(T,1,3,3,1,sound=explosion_sound)
+		explosion(src,1,3,3,1,sound=explosion_sound)
 		qdel(src)
 
 /obj/item/weapon/grenade/ww2
@@ -724,7 +724,7 @@
 		var/original_mobs = list()
 		var/original_objs = list()
 
-		explosion(T,2,3,3,3)
+		explosion(src,2,3,3,3)
 		for (var/mob/living/L in T.contents)
 			original_mobs += L
 			if (L.client)
@@ -1001,7 +1001,7 @@
 	var/turf/T = get_turf(src)
 	if(!T) return
 
-	explosion(T,2,2,2,2,sound=explosion_sound)
+	explosion(src,2,2,2,2,sound=explosion_sound)
 	for(var/obj/structure/vehicleparts/frame/F in range(1,T))
 		for (var/mob/M in F.axis.transporting)
 			shake_camera(M, 3, 3)
@@ -1064,7 +1064,7 @@
 		if (prob(reliability))
 			var/turf/T = get_turf(src)
 			qdel(src)
-			explosion(T, devastation_range, heavy_impact_range, light_impact_range, flash_range, sound = explosion_sound)
+			explosion(src, devastation_range, heavy_impact_range, light_impact_range, flash_range, sound = explosion_sound)
 			if (!ismob(loc))
 				fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name)
 	return

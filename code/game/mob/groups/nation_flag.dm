@@ -55,6 +55,8 @@
 		return
 	var/obj/structure/banner/faction/old = null
 	for (var/obj/structure/banner/faction/B in range(1, src))
+		if (storey_out_of_reach(src, B))
+			continue
 		if (B.faction == faction && !B.house_arms && !B.banner_mount_dir && !istype(B, /obj/structure/banner/faction/team))
 			old = B
 			break

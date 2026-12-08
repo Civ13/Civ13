@@ -385,6 +385,14 @@ var/global/weather_sample_zone_look = null
 
 /// Samples the weather at A and stores the class, look and intensity in the sample variables.
 /proc/weather_sample(atom/A)
+	// A loft overhead keeps it off (loft_storeys.dm); the tile's cached answer stays for those not under it.
+	if (storey_covered(A))
+		weather_sample_turf = null
+		weather_sample_class = WEATHER_NONE
+		weather_sample_look = ""
+		weather_sample_intensity = 0
+		weather_sample_kind = null
+		return
 	var/turf/T = get_turf(A)
 	var/area/place = T ? T.loc : null
 	// The zone's own weather is part of the key: a script may repaint it mid-tick.

@@ -87,7 +87,7 @@
 		return "\The [src] already carries a gun."
 	if (!limberable_gun(C))
 		return "Only a field gun goes on a limber."
-	if (!isturf(C.loc) || C.z != z || get_dist(C, src) > 1)
+	if (!isturf(C.loc) || C.z != z || !within_reach(C, src))
 		return "Bring \the [C] next to \the [src] first."
 	if (C.user)
 		return "Someone is manning \the [C]."
@@ -214,7 +214,7 @@
 		return
 	var/list/choices = list()
 	for (var/obj/structure/cannon/C in range(1, src))
-		if (limberable_gun(C))
+		if (limberable_gun(C) && !storey_out_of_reach(src, C))
 			choices += C
 	if (!choices.len)
 		to_chat(user, SPAN_WARNING("There is no field gun next to \the [src]."))

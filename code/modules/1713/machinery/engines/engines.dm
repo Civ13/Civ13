@@ -69,7 +69,7 @@
 	airscrew_examine(user)
 	if (waterlogged)
 		to_chat(user, SPAN_WARNING("It is waterlogged. Once it is out of the water, service it with a wrench."))
-	if (user in range(1,src))
+	if (in_range(src, user))
 		// Pulling power is the vehicle load limit (axis.dm compares weight with
 		// it). Machines on a cable grid only get maxpower, so show both.
 		var/pull = (locate(/obj/structure/vehicleparts/frame/car/aircraft) in loc) ? maxpower * 2 : vehicle_pull_power()

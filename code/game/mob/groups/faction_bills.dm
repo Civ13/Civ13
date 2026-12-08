@@ -201,7 +201,7 @@ var/global/list/faction_bill_items = list()
 	if (!choice || choice == "Cancel")
 		return
 	var/notes = choice == "Print treasury notes"
-	if (notes && !(locate(/obj/structure/printingpress) in range(1, user)))
+	if (notes && !bill_press_near(user))
 		to_chat(user, SPAN_WARNING("Treasury notes are printed. Stand beside a printing press."))
 		return
 	var/silver = player_input(user, "Silver on each [notes ? "note" : "bill"] (1 to [BILL_MAX]):", "Draw on the treasury", notes ? 1 : 10, "num", null, TRUE)
@@ -215,7 +215,7 @@ var/global/list/faction_bill_items = list()
 		count = min(round(count), BILL_NOTES_MAX)
 	silver = clamp(round(silver), 1, BILL_MAX)
 	// Everything is checked again after the prompts.
-	if (QDELETED(src) || !user.Adjacent(src) || !holds_key(user) || (notes && !(locate(/obj/structure/printingpress) in range(1, user))))
+	if (QDELETED(src) || !user.Adjacent(src) || !holds_key(user) || (notes && !bill_press_near(user)))
 		return
 	var/list/paper = bill_blank_supply(user)
 	if (paper.len < count)
@@ -275,3 +275,10 @@ var/global/list/faction_bill_items = list()
 #undef BILL_MAX
 #undef BILLS_OPEN_MAX
 #undef BILL_NOTES_MAX
+
+/// Returns TRUE when a printing press stands within one tile of user, on user's storey.
+/proc/bill_press_near(mob/user)
+	for (var/obj/structure/printingpress/P in range(1, user))
+		if (!storey_out_of_reach(user, P))
+			return TRUE
+	return FALSE

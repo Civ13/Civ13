@@ -303,7 +303,7 @@
 /// Returns a lapping wheel near H that can cut cut_type, or null.
 /proc/gem_lap_near(mob/living/human/H, cut_type)
 	for (var/obj/structure/lapping_wheel/L in range(1, H))
-		if (L.can_cut(cut_type))
+		if (L.can_cut(cut_type) && !storey_out_of_reach(H, L))
 			return L
 	return null
 

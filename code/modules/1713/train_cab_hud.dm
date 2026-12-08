@@ -52,7 +52,7 @@
 		return FALSE
 	if (body_kind)
 		return cab_holds(H)
-	return get_dist(H, src) <= 1
+	return within_reach(H, src)
 
 // The engine in whose cab H stands, or null.
 /// Returns the engine whose cab human H is standing in, or null.

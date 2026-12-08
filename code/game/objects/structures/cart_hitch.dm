@@ -337,7 +337,7 @@
 		return
 	var/list/choices = list()
 	for (var/mob/living/simple_animal/A in orange(1, src))
-		if (is_draft_animal(A) && A.stat != DEAD && !A.buckled)
+		if (is_draft_animal(A) && A.stat != DEAD && !A.buckled && !storey_out_of_reach(user, A))
 			choices += A
 	for (var/obj/structure/vehicle/carriage/C in range(3, src))
 		var/turf/T = C.hitch_turf(C.facing)
