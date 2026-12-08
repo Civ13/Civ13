@@ -509,10 +509,14 @@
 	//	to_chat(user, "<span class='notice'>The water temperature seems to be [watertemp].</span>")
 	if (is_tool(I, TOOL_WRENCH))
 		var/newtemp = WWinput(user, "What setting would you like to set the temperature valve to?", "Water Temperature Valve", WWinput_first_choice(temperature_settings), WWinput_list_or_null(temperature_settings))
+		if (!(newtemp in temperature_settings))
+			return
 		user.visible_message("<span class='notice'>[user] begins to adjust the temperature valve with \the [I].</span>", "<span class='notice'>You begin to adjust the temperature valve with \the [I].</span>", "<span class='notice'>You hear the sound of a valve being adjusted nearby.</span>")
 		playsound(loc, 'sound/items/Ratchet.ogg', 50, TRUE)
 		if (do_after(user, 50, src))
-			watertemp = newtemp
+			if (watertemp != newtemp)
+				watertemp = newtemp
+				update_icon()
 			user.visible_message("<span class='notice'>\The [user] adjusts \the [src] with \the [I].</span>", "<span class='notice'>You adjust the shower with \the [I].</span>")
 			add_fingerprint(user)
 
