@@ -70,6 +70,12 @@
 /obj/structure/oven/after_load()
 	..()
 	wood_residue_account(TRUE)
+	// Campfires have their own restart loop. A one-shot oven already burned the
+	// current interval's fuel, even when the save records none left.
+	if (on && !looping)
+		fire_epoch++
+		run_oven_cycle(TRUE)
+
 /obj/structure/furnace/after_load()
 	..()
 	wood_residue_account(TRUE)

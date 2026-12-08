@@ -116,8 +116,13 @@
 
 /// Burns fuel each cycle while the oven is lit and updates its icon.
 /obj/structure/oven/proc/fire_loop()
-	if (on && fuel > 0)
-		burn_structure_fuel(fuel_per_cycle)
+	run_oven_cycle(FALSE)
+
+// Both normal cooking and a restored, already-paid batch end here.
+/obj/structure/oven/proc/run_oven_cycle(resume_paid_cycle)
+	if (on && (fuel > 0 || resume_paid_cycle))
+		if (!resume_paid_cycle)
+			burn_structure_fuel(fuel_per_cycle)
 		update_icon()
 		if (name == "campfire" || name == "furnace")
 			set_light(5)
@@ -127,6 +132,9 @@
 			set_light(2)
 		var/epoch = fire_epoch
 		spawn (cooking_time)
+			// A recovered batch can be queued while the loader still owns the map.
+			while (resume_paid_cycle && !QDELETED(src) && on && epoch == fire_epoch && persistence_admission_blocked())
+				sleep(10)
 			if (QDELETED(src))
 				return
 			if (!on || epoch != fire_epoch)

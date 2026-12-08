@@ -74,7 +74,7 @@ def project_interleaving(source, persistence, events):
 
 def campfire_timer_contract(oven):
     """Source checks for #4217/#4218: one fire generation owns cooking and loops."""
-    loop = oven.split('/obj/structure/oven/proc/fire_loop()', 1)[1].split('\n/obj/', 1)[0]
+    loop = oven.split('/obj/structure/oven/proc/run_oven_cycle(', 1)[1].split('\n/obj/', 1)[0]
     assert 'var/epoch = fire_epoch' in loop
     assert loop.index('var/epoch = fire_epoch') < loop.index('spawn (cooking_time)') < loop.index('if (!on || epoch != fire_epoch)') < loop.index('process()')
     assert 'key == "fire_epoch" || ..()' in oven
@@ -91,7 +91,7 @@ def campfire_timer_contract(oven):
 
 def project_campfire(oven, events):
     """Projects light/extinguish/tick events through the source guards; returns (cooks, fire_chains)."""
-    loop = oven.split('/obj/structure/oven/proc/fire_loop()', 1)[1].split('\n/obj/', 1)[0]
+    loop = oven.split('/obj/structure/oven/proc/run_oven_cycle(', 1)[1].split('\n/obj/', 1)[0]
     fire = oven.split('/obj/structure/oven/fireplace/proc/keep_fire_on(', 1)[1].split('\n/obj/', 1)[0]
     hand = oven.split('/obj/structure/oven/fireplace/attack_hand', 1)[1].split('\n/obj/', 1)[0]
     light_body, out_body = hand.split('else if (on)', 1)

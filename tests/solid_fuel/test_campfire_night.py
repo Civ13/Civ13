@@ -29,7 +29,7 @@ class CampfireNight(unittest.TestCase):
         self.assertEqual(1 / rate, 8.0)  # one log burns for 8 minutes
 
     def test_fire_loop_burns_the_device_rate(self):
-        loop = OVEN.split('/obj/structure/oven/proc/fire_loop()', 1)[1].split('\n/obj/', 1)[0]
+        loop = OVEN.split('/obj/structure/oven/proc/run_oven_cycle(', 1)[1].split('\n/obj/', 1)[0]
         self.assertIn('burn_structure_fuel(fuel_per_cycle)', loop)
         self.assertIn('var/fuel_per_cycle = 1', OVEN)  # ovens and stoves keep their old rate
 
