@@ -89,7 +89,8 @@
 // dug shaft. Shallow water you can wade in, and a floor built over any water,
 // are footing.
 /// Returns TRUE when turf T is a clear place to land after climbing, optionally allowing occupants.
-/proc/ledge_landing_clear(turf/T, allow_occupants = FALSE)
+// past_railings: a railing along the tile's edge still leaves the tile to stand on.
+/proc/ledge_landing_clear(turf/T, allow_occupants = FALSE, past_railings = FALSE)
 	if (!T || T.density || istype(T, /turf/floor/dirt/underground) || istype(T, /turf/floor/lava))
 		return FALSE
 	if (locate(/obj/structure/multiz/ladder/ww2/tunneltop/pit) in T)
@@ -99,6 +100,8 @@
 	for (var/atom/movable/A in T)
 		if (allow_occupants && isliving(A))
 			continue // A victim at the bottom must not disable the pit.
+		if (past_railings && istype(A, /obj/structure/railing))
+			continue
 		if (A.density || isliving(A))
 			return FALSE
 		if (istype(A, /obj/covers))
@@ -195,6 +198,10 @@
 	set name = "Climb Up"
 	set category = "IC"
 	set desc = "Face a wall or the rim of a dug hole and climb to the floor above. Keep a hand free. On stairs, climbs the stairs."
+	// Hanging from an edge: pull up onto it (gap_jump.dm).
+	if (edge_hang_from)
+		edge_hang_climb()
+		return
 	var/obj/covers/stairs = stairs_in(get_turf(src))
 	if (stairs)
 		climb_stairs(stairs)

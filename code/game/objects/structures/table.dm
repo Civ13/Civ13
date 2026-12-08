@@ -207,7 +207,9 @@
 		else
 			layer = 2.8
 	else if(!fixedsprite)
-		spawn(2) //So it properly updates when deleting
+		spawn(2) // Wait for a removed neighbor to leave its turf.
+			if (QDELETED(src) || flipped || fixedsprite)
+				return // A newer state owns the sprite and direction.
 			var/dir_sum = FALSE
 			for (var/direction in list(1,2,4,8,5,6,9,10))
 				var/skip_sum = FALSE

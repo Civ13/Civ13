@@ -79,6 +79,11 @@
 	invisibility = 35
 	// The shade the people below see on this tile when no lamp is near.
 	var/tmp/obj/effect/below_deck_dark/dark = null
+	// How full of her water (below_deck_flood_share) this space is when the
+	// people in it are told it is rising, and when it drives them out.
+	var/flood_wet = BELOW_DECK_WET
+	var/flood_full = BELOW_DECK_FULL
+	var/wet_text = "Seawater sloshes about your knees below deck. She needs bailing, or this space will fill."
 
 /obj/structure/loft/below_deck/persistence_runtime_var(key)
 	return key == "dark" || ..()
@@ -106,6 +111,7 @@
 		dark.piece = src
 	else if (dark.loc != loc)
 		dark.loc = loc
+	dark.invisibility = hide_level
 
 /// Darkens this tile for the people below, or lifts the dark when lit is TRUE.
 /obj/structure/loft/below_deck/proc/set_lit(lit)
@@ -205,6 +211,7 @@
 	else if (view.loc != loc)
 		view.loc = loc
 	view.dir = dir
+	view.invisibility = storey_hide_level(storey)
 
 // Seen only from below, over the hatch, under the people below.
 /obj/effect/below_deck_hatch_view
@@ -235,7 +242,8 @@
 	return ..()
 
 /obj/structure/loft_stairs/below_deck/climb_refusal(mob/living/human/H)
-	if (below_deck_flood_share(get_turf(src)) >= BELOW_DECK_FULL)
+	var/obj/structure/loft/below_deck/L = loft_at(top_turf(), storey)
+	if (below_deck_flood_share(get_turf(src)) >= (istype(L) ? L.flood_full : BELOW_DECK_FULL))
 		return "The space below is full of water. Bail her out first."
 	return null
 
@@ -324,12 +332,12 @@
 /obj/structure/loft_stairs/below_deck/hatch/top_turf()
 	return get_turf(src)
 
-/// Returns the below-deck planking on T, or null.
-/proc/below_deck_at(turf/T)
+/// Returns the below-deck planking (or hold floor) on T on storey (the space right under her deck by default; null: any storey below her deck), or null.
+/proc/below_deck_at(turf/T, storey = -1)
 	if (!T)
 		return null
 	for (var/obj/structure/loft/below_deck/F in T)
-		if (!QDELETED(F))
+		if (!QDELETED(F) && (isnull(storey) || F.storey == storey))
 			return F
 	return null
 
@@ -379,6 +387,10 @@
 		return "Only a hull afloat has room below her deck for that."
 	if (!tile_floor_cover(T))
 		return "There is no deck plank here to build it in."
+	// The bilge under her hold (hull_bilge.dm).
+	var/bilge = hull_bilge_build_refusal(T, new_type)
+	if (bilge)
+		return bilge == HULL_BILGE_BUILD_OK ? null : bilge
 	if (ispath(new_type, /obj/structure/loft_stairs/below_deck))
 		if (below_deck_companionway_at(T) || (locate(/obj/structure/loft_stairs) in T))
 			return "There is already a companionway here."
@@ -447,7 +459,7 @@
 
 /// Returns TRUE when T is part of the space below deck: planking or a companionway.
 /proc/below_deck_open_to(turf/T)
-	return !!(below_deck_at(T) || below_deck_companionway_at(T))
+	return !!(below_deck_at(T, null) || below_deck_companionway_at(T))
 
 // The tiles within rx, ry of here that are not part of the space below, as
 // "dx,dy" = list(dx, dy) offsets from here.
@@ -509,22 +521,31 @@
 /proc/below_deck_flood_tick(mob/living/human/H)
 	var/turf/T = get_turf(H)
 	var/share = below_deck_flood_share(T)
-	if (share >= BELOW_DECK_FULL)
-		var/obj/structure/loft_stairs/below_deck/S = below_deck_nearest_companionway(T)
-		H.loft_leave(S ? get_turf(S) : null, "moved")
-		H.adjustOxyLoss(10)
-		H.visible_message(SPAN_WARNING("[H] scrambles up from below deck, coughing up seawater."), SPAN_DANGER("The sea fills the space below deck! You struggle up onto the deck, half drowned."))
+	var/obj/structure/loft/below_deck/L = H.loft_floor
+	if (!istype(L))
+		return FALSE
+	if (share >= L.flood_full)
+		L.flood_drive_up(H)
 		return TRUE
-	if (share >= BELOW_DECK_WET && (isnull(H.below_deck_warned_at) || world.time >= H.below_deck_warned_at + BELOW_DECK_WARN_DELAY))
+	if (share >= L.flood_wet && (isnull(H.below_deck_warned_at) || world.time >= H.below_deck_warned_at + BELOW_DECK_WARN_DELAY))
 		H.below_deck_warned_at = world.time
-		to_chat(H, SPAN_WARNING("Seawater sloshes about your knees below deck. She needs bailing, or this space will fill."))
+		to_chat(H, SPAN_WARNING(L.wet_text))
 	return FALSE
 
-/// Returns the companionway nearest T within sight, or null.
-/proc/below_deck_nearest_companionway(turf/T)
+/// Drives H, on this storey, up out of the water: onto her deck by the nearest companionway.
+/obj/structure/loft/below_deck/proc/flood_drive_up(mob/living/human/H)
+	var/obj/structure/loft_stairs/below_deck/S = below_deck_nearest_companionway(get_turf(H))
+	H.loft_leave(S ? get_turf(S) : null, "moved")
+	H.adjustOxyLoss(10)
+	H.visible_message(SPAN_WARNING("[H] scrambles up from below deck, coughing up seawater."), SPAN_DANGER("The sea fills the space below deck! You struggle up onto the deck, half drowned."))
+
+/// Returns the companionway nearest T within sight that starts on storey from (her deck by default), or null.
+/proc/below_deck_nearest_companionway(turf/T, from = 0)
 	var/best = null
 	var/best_dist = INFINITY
 	for (var/obj/structure/loft_stairs/below_deck/S in range(BELOW_DECK_SIGHT, T))
+		if (S.from_storey != from)
+			continue
 		var/d = get_dist(S, T)
 		if (d < best_dist)
 			best = S

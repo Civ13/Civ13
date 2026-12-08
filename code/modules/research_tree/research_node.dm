@@ -1587,6 +1587,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/loft_stairs/below_deck" = "cooperage",
 		"/obj/structure/loft/below_deck" = "cooperage",
 		"/obj/structure/loft_stairs/below_deck/hatch" = "cooperage",
+		"/obj/structure/loft/below_deck/bilge" = "cooperage",
+		"/obj/structure/loft_stairs/below_deck/hatch/bilge" = "cooperage",
 		"/obj/structure/loft_stairs/deck_ladder" = "cooperage",
 		"/obj/structure/loft_stairs/deck_ladder/upper" = "cooperage",
 		"/obj/structure/closet/crate/empty/large" = "cooperage",
@@ -2790,6 +2792,10 @@ var/global/list/node_grid_col_cache = null
 		// watertight compartments for built hulls (hull_compartments.dm)
 		"/obj/structure/hull_bulkhead" = "steelmaking",
 		"/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight" = "steelmaking",
+		// watertight hatches between storeys (sub_storeys.dm)
+		"/obj/structure/loft_stairs/below_deck/hatch/watertight" = "steelmaking",
+		"/obj/structure/loft_stairs/deck_ladder/watertight" = "steelmaking",
+		"/obj/structure/loft_stairs/deck_ladder/upper/watertight" = "steelmaking",
 		"/obj/item/fitted_lock/padlock" = "iron_smithing",
 		"/obj/item/weapon/key/blank" = "iron_smithing",
 		"/obj/item/weapon/key/skeleton" = "iron_smithing",

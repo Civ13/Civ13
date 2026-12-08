@@ -746,6 +746,16 @@ var/global/list/sea_crossing_marked = list()
 	for (var/key in ledger)
 		if (!istext(key))
 			return FALSE
+		if (key == "storey_water")
+			// Water on her storeys above her deck (sub_storey_water.dm): "storey,x,y" = share.
+			var/list/rooms = ledger[key]
+			if (!islist(rooms) || rooms.len > tile_count * 64)
+				return FALSE
+			for (var/room in rooms)
+				var/share = rooms[room]
+				if (!istext(room) || length(room) > 16 || !isnum(share) || isnan(share) || share < 0 || share > 1)
+					return FALSE
+			continue
 		if (key != "bays")
 			if (!isnum(ledger[key]))
 				return FALSE
@@ -835,7 +845,7 @@ var/global/list/sea_crossing_marked = list()
 					if (E.len == 4 && !(E[4] in list(1, 2, 3)))
 						return null
 				if ("y")
-					if (E.len != 2 || !isnum(E[2]) || !E[2] || abs(E[2]) > 3)
+					if (E.len != 2 || !storey_hide_level(E[2]))
 						return null
 				if ("g")
 					if (!sea_crossing_cargo_valid(E))

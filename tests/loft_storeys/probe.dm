@@ -90,6 +90,19 @@ var/loft_storeys_probe_hit_damage = 0
 			new /obj/structure/loft(locate(x, y, 1))
 	new /obj/structure/loft/wall(locate(12, 12, 1))
 	loft_storeys_probe_assert(world.maxz == 1, "no_level_added")
+	// Storey levels: no cap in the core but BYOND's own levels; the first ones keep the levels saves already hold.
+	var/list/storey_levels_seen = list()
+	var/storey_levels_ok = TRUE
+	for (var/n in -33 to 36)
+		if (!n)
+			continue
+		var/lv = storey_hide_level(n)
+		if (!lv || lv < 30 || lv > 99 || lv == 60 || storey_levels_seen["[lv]"] || storey_from_hide_level(lv) != n)
+			storey_levels_ok = FALSE
+		storey_levels_seen["[lv]"] = TRUE
+	loft_storeys_probe_assert(storey_levels_ok && storey_levels_seen.len == 69, "storeys_33_down_to_36_up_each_their_own_level")
+	loft_storeys_probe_assert(storey_hide_level(1) == 30 && storey_hide_level(2) == 31 && storey_hide_level(3) == 32 && storey_hide_level(-1) == 35 && storey_hide_level(-2) == 36, "first_storeys_keep_their_saved_levels")
+	loft_storeys_probe_assert(!storey_hide_level(37) && !storey_hide_level(-34) && !storey_hide_level(0) && !storey_hide_level(1.5) && !storey_from_hide_level(60) && !storey_from_hide_level(100) && !storey_from_hide_level(25), "past_the_last_level_is_no_storey")
 	loft_storeys_probe_assert(S.top_turf() == locate(10, 11, 1) && loft_walkable(S.top_turf()), "stairs_lead_to_the_loft")
 	loft_storeys_probe_assert(!loft_walkable(locate(12, 12, 1)) && loft_at(locate(12, 12, 1)), "wall_not_walkable")
 	loft_storeys_probe_assert(!loft_walkable(locate(10, 15, 1)), "no_loft_no_floor")

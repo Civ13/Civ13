@@ -82,20 +82,18 @@ var/naval_runtime_error = FALSE
 	for (var/atom/movable/A in list(ghost, flick, mine, box, scope, goat))
 		qdel(A)
 
-	// ---- The Petrel: 4 x 3 planks, a hold of two tiles under her bow, a ladder down ----
+	// ---- The Petrel: 4 x 3 planks, a hold of two tiles under her bow, a deck hatch down ----
+	// Her hold is the storey under her deck, on her own deck tiles.
 	for (var/x = 40, x <= 43, x++)
 		for (var/y = 30, y <= 32, y++)
 			hull_lay(x, y)
-	var/obj/covers/hold_a = hull_hold_lay(locate(43, 31, 1))
-	var/obj/covers/hold_b = hull_hold_lay(locate(43, 32, 1))
-	naval_check(hold_a && hold_b && hold_a.hold_origin == "[/turf/wall/rockwall]", "a hold of two tiles is hollowed out of the rock under her bow")
-	var/obj/structure/multiz/ladder/down = new(locate(43, 31, 2))
-	var/obj/structure/multiz/ladder/up/up = new(locate(43, 31, 1))
-	down.find_target()
-	up.find_target()
-	naval_check(down.target == up && up.target == down, "a ladder joins her deck to the hold")
 	var/obj/structure/hull_tiller/tiller = new(locate(41, 31, 2))
 	naval_check(isnull(tiller.commission("Petrel", EAST)) && tiller.craft, "the Petrel is commissioned")
+	var/obj/structure/loft/below_deck/hold/hold_a = below_deck_hold_lay(locate(43, 31, 2))
+	var/obj/structure/loft/below_deck/hold/hold_b = below_deck_hold_lay(locate(43, 32, 2))
+	naval_check(hold_a && hold_b && hold_a.storey == -1 && hold_b.storey == -1, "a hold of two tiles is laid under her bow")
+	var/obj/structure/loft_stairs/below_deck/hatch/down = below_deck_hatch_fit(locate(43, 31, 2))
+	naval_check(down && down.top_turf() == down.loc && down.storey == -1, "a deck hatch leads down into the hold")
 	var/datum/craft_body/built/B = tiller.body()
 	naval_check(B && B.tile_count() == 12 && B.lower_tile_count() == 2, "she has 12 tiles of deck and 2 of hold ([B ? B.lower_tile_count() : "none"])")
 
@@ -110,9 +108,11 @@ var/naval_runtime_error = FALSE
 	var/mob/living/simple_animal/goat/deck_goat = new(locate(40, 31, 2))
 	var/obj/item/weapon/crowbar/bar = new(locate(41, 32, 2))
 	// In the hold: a barrel of water and a sack of planks.
-	var/obj/item/weapon/reagent_containers/glass/barrel/cask = new(locate(43, 32, 1))
+	var/obj/item/weapon/reagent_containers/glass/barrel/cask = new(locate(43, 32, 2))
 	cask.reagents.add_reagent("water", 100)
-	var/obj/item/stack/material/wood/hold_planks = new(locate(43, 31, 1), 15)
+	cask.loft_item_put_up(-1)
+	var/obj/item/stack/material/wood/hold_planks = new(locate(43, 31, 2), 15)
+	hold_planks.loft_item_put_up(-1)
 	// Never aboard: a ghost and a flick animation on her deck.
 	var/mob/observer/probe_ghost/watcher = new(locate(42, 31, 2))
 	var/atom/movable/overlay/sparkle = new(locate(42, 31, 2))
@@ -121,9 +121,9 @@ var/naval_runtime_error = FALSE
 	var/turf/O = B.origin()
 	naval_check(B.move_to(O.x + 1, O.y, EAST), "she steps one tile east ([B.last_refusal])")
 	naval_check(chest.x == 41 && raft.x == 41 && cart.x == 43 && microscope.x == 43 && deck_goat.x == 41 && bar.x == 42, "the crate, raft, cart, microscope, goat and crowbar ride along")
-	naval_check(cask.x == 44 && cask.z == 1 && hold_planks.x == 44 && hold_planks.z == 1, "the hold's cask and planks ride along below the waterline")
+	naval_check(cask.x == 44 && storey_of(cask) == -1 && hold_planks.x == 44 && storey_of(hold_planks) == -1, "the hold's cask and planks ride along below deck")
 	naval_check(watcher.x == 42 && sparkle.x == 42, "the ghost and the flick overlay stay where they were")
-	naval_check(down.x == 44 && up.x == 44 && down.target == up, "her ladder and its foot ride along, still paired")
+	naval_check(down.x == 44 && hold_a.x == 44, "her hatch and hold ride along")
 	qdel(watcher)
 	qdel(sparkle)
 
@@ -131,18 +131,15 @@ var/naval_runtime_error = FALSE
 	var/list/packed = sea_crossing_pack(tiller)
 	naval_check(islist(packed), "with a hold she packs for the crossing ([istext(packed) ? packed : "ok"])")
 	var/list/R = islist(packed) ? packed["record"] : list()
-	naval_check(length(R["hold"]) == 2 && sea_crossing_record_ok(R), "the record holds her two hold tiles and is valid")
 	var/text = json_encode(R)
+	naval_check(!length(R["hold"]) && sea_crossing_record_ok(R) && findtext(text, "/obj/structure/loft/below_deck/hold") && findtext(text, "\"y\",-1"), "the record carries her hold on her own tiles, with storey marks, and is valid")
 	naval_check(findtext(text, "/obj/structure/vehicle/raft") && findtext(text, "/obj/structure/shopping_cart") && findtext(text, "/obj/machinery/microscope"), "the raft, the cart and the microscope are in it")
-	naval_check(findtext(text, "\"l\",\"/obj/structure/multiz/ladder\"") && findtext(text, "\"l\",\"/obj/structure/multiz/ladder/up\""), "so is the ladder, both ends")
-	naval_check(isnull(tiller.crossing_refusal()) || !findtext(tiller.crossing_refusal(), "hold"), "a hold no longer keeps her in port")
+	naval_check(findtext(text, "/obj/structure/loft_stairs/below_deck/hatch"), "so is the deck hatch")
+	naval_check(isnull(tiller.crossing_refusal()) || !findtext(tiller.crossing_refusal(), "hold"), "a hold does not keep her in port")
 	var/list/bad = json_decode(text)
-	bad["hold"] += list(list(9, 9, list(list("c", "/obj/covers/steelplating/hold", 2, 100))))
-	naval_check(!sea_crossing_record_ok(bad), "a hold tile under no deck tile is refused")
-	bad = json_decode(text)
-	var/list/hold_tile = bad["hold"][1]
-	hold_tile[3] += list(list("l", "/obj/structure/probe_nothing", 2))
-	naval_check(!sea_crossing_record_ok(bad), "a ladder entry that is not a ladder is refused")
+	var/list/bad_tile = bad["tiles"][1]
+	bad_tile[3] += list(list("y", 99))
+	naval_check(!sea_crossing_record_ok(bad), "a storey mark out of range is refused")
 	// A loaded cart stays until it is unloaded.
 	var/obj/item/weapon/crowbar/riding = new(cart.loc)
 	raft.ontop_o += riding
@@ -157,54 +154,37 @@ var/naval_runtime_error = FALSE
 	var/left = 0
 	for (var/x = 40, x <= 45, x++)
 		for (var/y = 30, y <= 32, y++)
-			for (var/z = 1, z <= 2, z++)
-				var/turf/T = locate(x, y, z)
-				left += count_in(T, /obj/covers) + count_in(T, /obj/structure) + count_in(T, /obj/item) + count_in(T, /obj/machinery)
-	naval_check(!left, "stripped, nothing of her is left on the water or in the hold ([left])")
-	naval_check(istype(locate(44, 31, 1), /turf/wall/rockwall) && istype(locate(44, 32, 1), /turf/wall/rockwall), "the rock closes where her hold was")
+			var/turf/T = locate(x, y, 2)
+			left += count_in(T, /obj/covers) + count_in(T, /obj/structure) + count_in(T, /obj/item) + count_in(T, /obj/machinery)
+	naval_check(!left, "stripped, nothing of her is left on the water ([left])")
 
-	// ---- The far side, with rock below ----
+	// ---- The far side: her hold needs no ground under it ----
+	for (var/x = 21, x <= world.maxx, x++)
+		for (var/y = 1, y <= 20, y++)
+			var/turf/G = locate(x, y, 1)
+			G.ChangeTurf(/turf/floor/dirt)
 	var/list/offsets = list()
 	for (var/list/tile in R["tiles"])
 		offsets += list(list(tile[1], tile[2]))
-	var/list/hold_offsets = sea_crossing_hold_offsets(R)
-	var/turf/anchorage = sea_crossing_anchorage(offsets, list(EAST), hold_offsets)
-	naval_check(anchorage && anchorage.z == 2, "an anchorage with rock under her hold is found off the east edge")
+	var/turf/anchorage = locate(50, 10, 2)
+	naval_check(sea_crossing_fits(offsets, anchorage.x, anchorage.y, anchorage.z), "open water over dirt takes her whole")
 	var/obj/structure/hull_tiller/built = sea_crossing_build(R, anchorage, "v-1")
 	var/datum/craft_body/built/NB = built ? built.body() : null
 	naval_check(NB && NB.tile_count() == 12 && NB.lower_tile_count() == 2, "she is built with her hold ([NB ? NB.lower_tile_count() : "none"])")
 	if (NB)
 		var/turf/bow = locate(anchorage.x + 2, anchorage.y, 2)
-		var/turf/bow_hold = locate(bow.x, bow.y, 1)
-		var/obj/structure/multiz/ladder/new_down = locate() in bow
-		var/obj/structure/multiz/ladder/up/new_up = locate() in bow_hold
-		naval_check(new_down && new_up && new_down.target == new_up && new_up.target == new_down, "her ladder is built again, paired with its foot in the hold")
-		naval_check(locate(/obj/item/stack/material/wood) in bow_hold, "the planks are in the hold")
-		var/obj/item/weapon/reagent_containers/glass/barrel/new_cask = locate() in locate(bow.x, bow.y + 1, 1)
-		naval_check(new_cask && new_cask.reagents.get_reagent_amount("water") == 100, "the cask is in the hold with its water")
+		var/obj/structure/loft_stairs/below_deck/hatch/new_down = locate() in bow
+		naval_check(new_down && new_down.storey == -1, "her deck hatch is built again")
+		var/obj/item/stack/material/wood/new_planks = locate() in bow
+		naval_check(new_planks && storey_of(new_planks) == -1, "the planks are in the hold")
+		var/obj/item/weapon/reagent_containers/glass/barrel/new_cask = locate() in locate(bow.x, bow.y + 1, 2)
+		naval_check(new_cask && storey_of(new_cask) == -1 && new_cask.reagents.get_reagent_amount("water") == 100, "the cask is in the hold with its water")
 		naval_check(locate(/obj/structure/vehicle/raft) in locate(anchorage.x - 1, anchorage.y + 1, 2), "the raft is on deck where it lay")
 		naval_check(locate(/obj/structure/shopping_cart) in locate(anchorage.x + 1, anchorage.y - 1, 2), "so is the cart")
 		naval_check(locate(/obj/machinery/microscope) in locate(anchorage.x + 1, anchorage.y + 1, 2), "so is the microscope")
 		naval_check(locate(/mob/living/simple_animal/goat) in locate(anchorage.x - 1, anchorage.y, 2), "and the goat")
-		// She sails on with her hold through the rock.
 		var/turf/NO = NB.origin()
 		naval_check(NB.move_to(NO.x - 1, NO.y, EAST) && NB.lower_tile_count() == 2, "the rebuilt hold sails with her ([NB.last_refusal])")
-
-	// ---- No ground for a hold: its cargo is stowed on deck ----
-	for (var/x = 21, x <= world.maxx, x++)
-		for (var/y = 1, y <= 20, y++)
-			var/turf/G = locate(x, y, 1)
-			G.ChangeTurf(/turf/floor/dirt)
-	var/turf/open = locate(50, 10, 2)
-	naval_check(sea_crossing_fits(offsets, open.x, open.y, open.z) && !sea_crossing_fits(offsets, open.x, open.y, open.z, hold_offsets), "dirt below takes her deck but not her hold")
-	var/obj/structure/hull_tiller/bare = sea_crossing_build(R, open, "v-2")
-	var/datum/craft_body/built/BB = bare ? bare.body() : null
-	naval_check(BB && BB.lower_tile_count() == 0, "she is built without a hold")
-	if (BB)
-		var/turf/bow = locate(open.x + 2, open.y, 2)
-		naval_check(locate(/obj/item/stack/material/wood) in bow, "the hold's planks are stowed on the deck above it")
-		naval_check(locate(/obj/item/weapon/reagent_containers/glass/barrel) in locate(bow.x, bow.y + 1, 2), "so is the cask")
-		naval_check(!(locate(/obj/structure/multiz) in bow) && istype(locate(bow.x, bow.y, 1), /turf/floor/dirt), "no ladder down to nothing, and the dirt is left alone")
 
 	// ---- An engine crosses with its fuel tank ----
 	for (var/x = 25, x <= 27, x++)
@@ -256,22 +236,6 @@ var/naval_runtime_error = FALSE
 	for (var/x = 55, x <= 57, x++)
 		for (var/y = 40, y <= 42, y++)
 			hull_lay(x, y)
-	new /obj/structure/roof_support(locate(56, 41, 2))
-	var/roofs = 0
-	for (var/x = 55, x <= 57, x++)
-		for (var/y = 40, y <= 42, y++)
-			if (building_construct_roof(locate(x, y, 2), /obj/roof/wood, null))
-				roofs++
-	naval_check(roofs == 9 && building_upper_z(2) == 3, "nine roofs over her deck, each with a floor on the level above ([roofs])")
-	var/obj/structure/multiz/ladder/up/k_foot = new(locate(55, 42, 2))
-	var/obj/structure/multiz/ladder/k_head = new(locate(55, 42, 3))
-	k_foot.find_target()
-	k_head.find_target()
-	var/obj/item/weapon/reagent_containers/glass/bucket/pail = new(locate(57, 42, 3))
-	var/obj/structure/closet/crate/up_crate = new(locate(57, 40, 3))
-	for (var/atom/movable/A in up_crate)
-		qdel(A)
-	new /obj/item/weapon/crowbar(up_crate)
 	// A canoe on deck with her outboard clamped on and fuel in her tank.
 	var/obj/structure/vehicle/raft/dugout/outrigger/canoe = new(locate(55, 40, 2))
 	var/obj/structure/engine/internal/diesel/outboard = new(canoe)
@@ -281,90 +245,71 @@ var/naval_runtime_error = FALSE
 	canoe.fueltank = canoe_tank
 	var/obj/structure/hull_tiller/k_tiller = new(locate(56, 40, 2))
 	naval_check(isnull(k_tiller.commission("Kestrel", EAST)), "the Kestrel is commissioned")
+	new /obj/structure/roof_support(locate(56, 41, 2))
+	var/roofs = 0
+	for (var/x = 55, x <= 57, x++)
+		for (var/y = 40, y <= 42, y++)
+			if (building_construct_roof(locate(x, y, 2), /obj/roof/wood, null))
+				roofs++
+	naval_check(roofs == 9 && loft_at(locate(56, 41, 2), 1), "nine roofs over her deck, each with upper deck planking ([roofs])")
+	var/obj/structure/loft_stairs/deck_ladder/k_ladder = new(locate(55, 42, 2))
+	k_ladder.dir = EAST
+	var/obj/item/weapon/reagent_containers/glass/bucket/pail = new(locate(57, 42, 2))
+	pail.loft_item_put_up(1)
+	var/obj/structure/closet/crate/up_crate = new(locate(57, 40, 2))
+	for (var/atom/movable/A in up_crate)
+		qdel(A)
+	new /obj/item/weapon/crowbar(up_crate)
+	up_crate.storey_fitting_put(1)
 	var/datum/craft_body/built/KB = k_tiller.body()
 	naval_check(KB && KB.upper_tile_count() == 9, "her upper deck is nine tiles ([KB ? KB.upper_tile_count() : "none"])")
 	var/k_refusal = k_tiller.crossing_refusal()
-	naval_check(!k_refusal || !findtext(k_refusal, "upper deck"), "an upper deck no longer keeps her in port")
+	naval_check(!k_refusal || !findtext(k_refusal, "upper deck"), "an upper deck does not keep her in port")
+	// A deck on her upper deck: her second deck, which crosses too.
+	naval_check(!hull_storey_roof_refusal(locate(56, 42, 2), 2) && hull_storey_roof_build(locate(56, 42, 2), 2, /obj/roof/wood) && KB.top_tile_count() == 1, "a second deck tile on her upper deck")
 	var/list/k_packed = sea_crossing_pack(k_tiller)
-	naval_check(islist(k_packed), "with an upper deck and a motor canoe she packs ([istext(k_packed) ? k_packed : "ok"])")
+	naval_check(islist(k_packed), "with her decks above and a motor canoe she packs ([istext(k_packed) ? k_packed : "ok"])")
 	var/list/KR = islist(k_packed) ? k_packed["record"] : list()
 	var/k_text = json_encode(KR)
-	naval_check(length(KR["upper"]) == 9 && sea_crossing_record_ok(KR), "the record holds her nine upper deck tiles and is valid")
-	naval_check(findtext(k_text, "\"u\",\"/obj/roof/wood\"") && findtext(k_text, "\"f\",\"/obj/covers/repairedfloor\""), "her roofs go as roofs and their upper faces as faces")
+	naval_check(!length(KR["upper"]) && !length(KR["top"]) && sea_crossing_record_ok(KR), "the record carries her decks above on her own tiles and is valid")
+	naval_check(findtext(k_text, "/obj/roof/wood") && findtext(k_text, "/obj/structure/loft/upper_deck\"") && findtext(k_text, "/obj/structure/loft/upper_deck/second") && findtext(k_text, "/obj/structure/loft_stairs/deck_ladder"), "her roofs, both decks above and her ladder are in it")
 	naval_check(findtext(k_text, "/obj/structure/engine/internal/diesel") && findtext(k_text, "/obj/structure/vehicle/raft/dugout/outrigger"), "the canoe goes with her outboard inside her")
-	var/list/k_bad = json_decode(k_text)
-	k_bad["upper"] += list(list(9, 9, list(list("c", "/obj/covers/repairedfloor", 2, 100))))
-	naval_check(!sea_crossing_record_ok(k_bad), "an upper deck tile over no deck tile is refused")
-	k_bad = json_decode(k_text)
-	var/list/k_tile = k_bad["tiles"][1]
-	k_tile[3] += list(list("u", "/obj/structure/probe_nothing", 100))
-	naval_check(!sea_crossing_record_ok(k_bad), "a roof entry that is not a roof is refused")
-	// A roof on her upper deck carries her second deck above, which crosses too.
-	var/obj/roof/wood/high = new(locate(56, 42, 3))
-	var/obj/covers/repairedfloor/high_floor = new(locate(56, 42, 4))
-	naval_check(building_link(high, high_floor), "a roof on her upper deck carries a floor on the level above")
-	high_floor.building_take_upper_face(high)
-	var/list/high_packed = sea_crossing_pack(k_tiller)
-	var/list/HR = islist(high_packed) ? high_packed["record"] : null
-	naval_check(HR && length(HR["top"]) == 1 && length(HR["upper"]) == 9 && sea_crossing_record_ok(HR), "her second deck above packs with her ([istext(high_packed) ? high_packed : "ok"])")
-	if (HR)
-		KR = HR
-	var/list/h_bad = json_decode(json_encode(KR))
-	h_bad["top"] += list(list(9, 9, list(list("c", "/obj/covers/repairedfloor", 2, 100))))
-	naval_check(!sea_crossing_record_ok(h_bad), "a second deck tile over no upper deck tile is refused")
-	h_bad = json_decode(json_encode(KR))
-	h_bad -= "upper"
-	naval_check(!sea_crossing_record_ok(h_bad), "a second deck with no upper deck is refused")
 	sea_crossing_strip(k_tiller)
 	qdel(k_tiller)
 	var/k_left = 0
 	for (var/x = 55, x <= 57, x++)
 		for (var/y = 40, y <= 42, y++)
-			for (var/z = 2, z <= 4, z++)
+			for (var/z = 2, z <= 3, z++)
 				var/turf/T = locate(x, y, z)
 				k_left += count_in(T, /obj/covers) + count_in(T, /obj/roof) + count_in(T, /obj/structure) + count_in(T, /obj/item)
-	naval_check(!k_left && QDELETED(pail) && QDELETED(outboard), "stripped, nothing of her is left on either deck ([k_left])")
+	naval_check(!k_left && QDELETED(pail) && QDELETED(outboard), "stripped, nothing of her is left on any deck ([k_left])")
 	var/list/k_offsets = list()
 	for (var/list/tile in KR["tiles"])
 		k_offsets += list(list(tile[1], tile[2]))
-	var/list/k_upper = sea_crossing_upper_offsets(KR)
-	var/turf/k_at = sea_crossing_anchorage(k_offsets, list(WEST, NORTH), list(), k_upper)
-	naval_check(k_at && k_at.z == 2, "an anchorage with open air above is found")
-	var/obj/structure/hull_tiller/kestrel = k_at ? sea_crossing_build(KR, k_at, "v-4") : null
+	// A floor on the level over the sea is no matter: her decks are her own tiles.
+	var/turf/k_at = locate(45, 50, 2)
+	new /obj/covers/repairedfloor(locate(k_at.x + 1, k_at.y + 2, 3))
+	naval_check(sea_crossing_fits(k_offsets, k_at.x, k_at.y, 2), "open water takes her whole, a floor in the air above or not")
+	var/obj/structure/hull_tiller/kestrel = sea_crossing_build(KR, k_at, "v-4")
 	var/datum/craft_body/built/NK = kestrel ? kestrel.body() : null
-	naval_check(NK && NK.upper_tile_count() == 9, "she is built with her upper deck ([NK ? NK.upper_tile_count() : "none"])")
+	naval_check(NK && NK.upper_tile_count() == 9 && NK.top_tile_count() == 1, "she is built with her upper and second decks ([NK ? "[NK.upper_tile_count()], [NK.top_tile_count()]" : "none"])")
 	if (NK)
-		var/paired = 0
+		var/roofs_back = 0
 		for (var/turf/T in NK.cells())
-			for (var/obj/roof/RF in T)
-				var/obj/covers/face = RF.building_floor()
-				if (face && face.name == "upper floor")
-					paired++
-		naval_check(paired == 9, "every roof has its upper floor again ([paired])")
-		naval_check(NK.top_tile_count() == 1, "her second deck above is built again on the roof on her upper deck ([NK.top_tile_count()])")
-		var/turf/k_bow = locate(k_at.x + 1, k_at.y + 2, 3)
-		naval_check(locate(/obj/item/weapon/reagent_containers/glass/bucket) in k_bow, "the pail is on the upper deck where it stood")
-		var/obj/structure/closet/crate/new_crate = locate() in locate(k_at.x + 1, k_at.y, 3)
-		naval_check(new_crate && (locate(/obj/item/weapon/crowbar) in new_crate), "so is the crate with its crowbar")
-		var/obj/structure/multiz/ladder/new_head = locate() in locate(k_at.x - 1, k_at.y + 2, 3)
-		var/obj/structure/multiz/ladder/up/new_foot = locate() in locate(k_at.x - 1, k_at.y + 2, 2)
-		naval_check(new_head && new_foot && new_head.target == new_foot && new_foot.target == new_head, "the ladder joins her decks again")
+			if (locate(/obj/roof) in T)
+				roofs_back++
+		naval_check(roofs_back == 9, "every roof is back ([roofs_back])")
+		var/obj/item/weapon/reagent_containers/glass/bucket/new_pail = locate() in locate(k_at.x + 1, k_at.y + 2, 2)
+		naval_check(new_pail && storey_of(new_pail) == 1, "the pail is on the upper deck where it stood")
+		var/obj/structure/closet/crate/new_crate = locate() in locate(k_at.x + 1, k_at.y, 2)
+		naval_check(new_crate && storey_of(new_crate) == 1 && (locate(/obj/item/weapon/crowbar) in new_crate), "so is the crate with its crowbar")
+		naval_check(locate(/obj/structure/loft_stairs/deck_ladder) in locate(k_at.x - 1, k_at.y + 2, 2), "the ladder stands on her deck again")
 		var/obj/structure/vehicle/raft/dugout/outrigger/new_canoe = locate() in locate(k_at.x - 1, k_at.y, 2)
 		var/obj/structure/engine/internal/diesel/new_outboard = new_canoe ? new_canoe.engine : null
 		naval_check(new_outboard && new_outboard.loc == new_canoe && !new_outboard.on && !new_outboard.fueltank, "the canoe has her outboard clamped on, stopped")
 		naval_check(new_canoe && new_canoe.fueltank && new_canoe.fueltank.loc == new_canoe && new_canoe.fueltank.reagents.get_reagent_amount("diesel") == 50, "and her tank with its diesel")
 		var/turf/KO = NK.origin()
 		naval_check(NK.move_to(KO.x + 1, KO.y, EAST) && NK.upper_tile_count() == 9, "the rebuilt upper deck sails with her ([NK.last_refusal])")
-	// ---- No open air above: the roofs stay roofs and what stood up there is on deck ----
-	var/turf/k_open = locate(45, 50, 2)
-	new /obj/covers/repairedfloor(locate(k_open.x + 1, k_open.y + 2, 3))
-	naval_check(sea_crossing_fits(k_offsets, k_open.x, k_open.y, 2) && !sea_crossing_fits(k_offsets, k_open.x, k_open.y, 2, null, k_upper), "a floor in the air takes her deck but not her upper deck")
-	var/obj/structure/hull_tiller/k_bare = sea_crossing_build(KR, k_open, "v-5")
-	var/datum/craft_body/built/KBB = k_bare ? k_bare.body() : null
-	naval_check(KBB && KBB.upper_tile_count() == 8, "she is built with the rest of her upper deck ([KBB ? KBB.upper_tile_count() : "none"])")
-	if (KBB)
-		naval_check(locate(/obj/item/weapon/reagent_containers/glass/bucket) in locate(k_open.x + 1, k_open.y + 2, 2), "the pail from the blocked tile is stowed on the deck below")
-		naval_check(locate(/obj/roof) in locate(k_open.x + 1, k_open.y + 2, 2), "and the roof there stays a roof")
 
 	// ---- A frame-built motorboat crosses with her engine ----
 	var/turf/slip = locate(62, 50, 2)

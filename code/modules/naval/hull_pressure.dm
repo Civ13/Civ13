@@ -136,20 +136,29 @@
 			for (var/key in keys)
 				pressure_rooms[key] = keys
 
-/// Returns TRUE when turf T lies in a sealed, intact room.
-/datum/hull_ledger/proc/pressure_room_intact(turf/T)
+/// Returns TRUE when turf T on storey (0: her deck) lies in a sealed, intact room.
+/datum/hull_ledger/proc/pressure_room_intact(turf/T, storey = 0)
 	pressure_scan()
-	var/key = pressure_key(T)
+	var/key = pressure_key(T, storey)
 	return key && pressure_rooms[key] ? TRUE : FALSE
 
-/// Returns the sealed room list for turf T if it still holds air on a submerged hull deck, otherwise null.
-/datum/hull_ledger/proc/pressure_room_air(turf/T)
+/// Returns the sealed room list for turf T on storey (0: her deck) if it still holds air on a submerged hull, otherwise null.
+/datum/hull_ledger/proc/pressure_room_air(turf/T, storey = 0)
 	if (!depth_disabled || !pressure_air || !pressure_air.len || !submerged_built_hull_deck(T))
 		return null
 	pressure_scan()
-	var/key = pressure_key(T)
+	var/key = pressure_key(T, storey)
 	var/list/room = key ? pressure_rooms[key] : null
 	if (!islist(room))
+		return null
+	// A storey above her deck stays dry while its room is sealed, unless
+	// water let down to it fills it (sub_storey_water.dm).
+	if (storey > 0)
+		if (storey_water_at(T, storey) < STOREY_WATER_FULL)
+			return room
+		for (var/k in room)
+			if (storey_water && isnum(storey_water[k]) && storey_water[k] >= STOREY_WATER_FULL)
+				pressure_air -= k
 		return null
 	var/bay = bay_at(T)
 	if (!bay || bay_capacity(bay) <= 0 || water_at(T) >= bay_capacity(bay) * 0.98)
@@ -158,9 +167,9 @@
 		return null
 	return room
 
-/// Returns TRUE when the room at T has breathable air left. When consume is TRUE, uses up one breath.
-/datum/hull_ledger/proc/pressure_breath(turf/T, consume = FALSE)
-	var/list/room = pressure_room_air(T)
+/// Returns TRUE when the room at T on storey has breathable air left. When consume is TRUE, uses up one breath.
+/datum/hull_ledger/proc/pressure_breath(turf/T, consume = FALSE, storey = 0)
+	var/list/room = pressure_room_air(T, storey)
 	for (var/key in room)
 		var/remaining = pressure_air[key]
 		if (remaining <= 0)
@@ -228,21 +237,21 @@
 		L.pressure_mapped_at = -1
 		L.pressure_scan()
 
-/// Returns TRUE when a sunken hull has breathable air at T. When consume is TRUE, uses up one breath.
-/proc/sunken_hull_pressure_breath(turf/T, consume = FALSE)
+/// Returns TRUE when a sunken hull has breathable air at T on storey. When consume is TRUE, uses up one breath.
+/proc/sunken_hull_pressure_breath(turf/T, consume = FALSE, storey = 0)
 	if (!submerged_built_hull_deck(T))
 		return FALSE
 	var/datum/hull_ledger/L = hull_ledger_at(T)
-	return L ? L.pressure_breath(T, consume) : FALSE
+	return L ? L.pressure_breath(T, consume, storey) : FALSE
 
 // An oxygen-depleted but still sealed pocket is not open to the surrounding
 // water. This never substitutes for a successful breath.
-/// Returns TRUE when T is inside a sunken hull room that still holds air.
-/proc/sunken_hull_pressure_sheltered(turf/T)
+/// Returns TRUE when T on storey is inside a sunken hull room that still holds air.
+/proc/sunken_hull_pressure_sheltered(turf/T, storey = 0)
 	if (!submerged_built_hull_deck(T))
 		return FALSE
 	var/datum/hull_ledger/L = hull_ledger_at(T)
-	var/list/room = L ? L.pressure_room_air(T) : null
+	var/list/room = L ? L.pressure_room_air(T, storey) : null
 	for (var/key in room)
 		if (isnum(L.pressure_air[key]))
 			return TRUE
@@ -250,15 +259,15 @@
 
 // Sheltered crew can walk only inside one connected pocket of their own
 // hull. A recorded zero breath budget is exhausted air, not seawater.
-/// Returns TRUE when from and destination are underwater in the same air-holding room of a sunken hull.
-/proc/sunken_hull_pressure_same_shelter(turf/from, turf/destination)
+/// Returns TRUE when from and destination, on storey, are underwater in the same air-holding room of a sunken hull.
+/proc/sunken_hull_pressure_same_shelter(turf/from, turf/destination, storey = 0)
 	if (!from || !destination || from.z != destination.z || !hull_depth_underwater(from) || !hull_depth_underwater(destination))
 		return FALSE
 	var/datum/hull_ledger/L = hull_ledger_at(from)
 	if (!L?.depth_disabled || !L.pressure_air || !L.deck_holds(destination))
 		return FALSE
-	var/list/room = L.pressure_room_air(from)
-	if (!room || room != L.pressure_room_air(destination))
+	var/list/room = L.pressure_room_air(from, storey)
+	if (!room || room != L.pressure_room_air(destination, storey))
 		return FALSE
 	for (var/key in room)
 		if (isnum(L.pressure_air[key]))

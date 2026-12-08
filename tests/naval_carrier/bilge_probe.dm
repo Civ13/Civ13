@@ -1715,29 +1715,33 @@ var/naval_runtime_error = FALSE
 		qdel(H)
 		return
 	naval_check(!(quay in lead.connections) && !(lead in quay.connections), "laying a bilge lead at the rail leaves the quay cable separate")
+	// Her upper deck is a storey of her own tiles: the engine up there is a
+	// fitting of it, and its cable joins the bilge lead on the same tile.
+	qdel(bottom_riser)
 	var/obj/structure/roof_support/support = new(pump_site)
 	var/obj/roof/roof = building_construct_roof(pump_site, /obj/roof/wood, null)
-	var/turf/upper = get_turf(roof?.building_floor())
-	if (!upper)
-		naval_check(FALSE, "the bilge fixture has a real upper deck")
+	if (!roof || !loft_at(pump_site, 1))
+		naval_check(FALSE, "the bilge fixture has an upper deck storey")
 		return
-	var/obj/structure/engine/internal/diesel/engine = new(upper)
+	var/obj/structure/engine/internal/diesel/engine = new(pump_site)
 	engine.anchored = TRUE
-	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank = new(upper)
+	engine.storey_fitting_put(1)
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank = new(pump_site)
 	tank.anchored = TRUE
+	tank.loft_item_put_up(1)
 	tank.reagents.add_reagent("diesel", 61, safety = TRUE)
 	engine.fueltank = tank
-	H.forceMove(upper)
-	naval_check(bilge_wire(H, engine) && L.deck_holds(upper), "the vessel's upper deck engine accepts a real cable lead")
-	var/obj/structure/cable/source = locate() in upper
-	var/obj/item/connector/riser/top_riser = new(upper)
-	top_riser.anchored = TRUE
-	bottom_riser.connect_cables()
-	top_riser.connect_cables()
+	var/obj/structure/cable/source = new(pump_site)
+	source.storey_fitting_put(1)
+	source.connections |= engine
+	engine.connections |= source
+	source.connections |= lead
+	lead.connections |= source
+	naval_check(L.deck_holds(pump_site) && storey_of(engine) == 1 && storey_of(source) == 1, "the vessel's upper deck engine is wired to the bilge lead on her own tile")
 	engine.turn_on(H)
 	L.add_water(48, L.capacity(), aft)
 	L.add_water(12, L.capacity(), mid)
-	naval_check(engine.on && (source in lead.riser_links) && near(L.pump_bilge(60), 40) && near(L.water_at(aft), 8) && near(L.water_at(mid), 12) && near(L.water, 20) && P.battery == 5 && lead.power_consumers[P] == P.powerneeded, "the fueled upper engine runs the sump across paired risers and only its sealed compartment drains")
+	naval_check(engine.on && (source in lead.connections) && near(L.pump_bilge(60), 40) && near(L.water_at(aft), 8) && near(L.water_at(mid), 12) && near(L.water, 20) && P.battery == 5 && lead.power_consumers[P] == P.powerneeded, "the fueled upper deck engine runs the sump and only its sealed compartment drains")
 	engine.attack_hand(H)
 	naval_check(near(L.pump_bilge(3), 2) && near(P.battery, 4.95), "engine loss uses the existing sump battery")
 	P.battery = 0
@@ -1750,7 +1754,7 @@ var/naval_runtime_error = FALSE
 	var/datum/craft_body/built/B = L.craft.body
 	var/x = B.px
 	var/y = B.py
-	naval_check(B.move_to(x + 1, y, B.dir) && P.powersource == lead && P.x == pump_site.x + 1 && (source in lead.riser_links), "a normal hull move carries the same pump, cable and risers")
+	naval_check(B.move_to(x + 1, y, B.dir) && P.powersource == lead && P.x == pump_site.x + 1 && (source in lead.connections) && storey_of(engine) == 1, "a normal hull move carries the same pump, cables and upper deck engine")
 	naval_check(B.move_to(x, y, B.dir) && P.loc == pump_site && P.draw_bilge_power(L), "after moving back the original pump still draws from the original engine")
 	lead.cut_link(P)
 	H.forceMove(aft)
@@ -1760,8 +1764,6 @@ var/naval_runtime_error = FALSE
 	naval_check(P.powersource == lead && !QDELETED(coil) && coil.amount == 1 && P.draw_bilge_power(L), "hooking up again reuses the existing deck cable without spending another coil")
 	qdel(H)
 	qdel(coil)
-	qdel(bottom_riser)
-	qdel(top_riser)
 	qdel(lead)
 	qdel(source)
 	qdel(P)

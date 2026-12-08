@@ -167,6 +167,21 @@ var/sub_storeys_runtime_error = FALSE
 	L.pressure_scan()
 	sub_storeys_check(L.pressure_rooms[key0] && (key1 in L.pressure_rooms[key0]), "a ladder up joins her deck and upper deck into one room")
 
+	// ---- A watertight scuttle parts the rooms it joins when dogged shut ----
+	qdel(ladder)
+	var/obj/structure/loft_stairs/deck_ladder/watertight/scuttle = new(locate(5, 4, 3))
+	scuttle.set_dir(NORTH)
+	L.pressure_mapped_at = -1
+	L.pressure_scan()
+	sub_storeys_check(scuttle.watertight && !scuttle.lid_shut && (key1 in L.pressure_rooms[key0]), "an open watertight scuttle joins her deck and upper deck")
+	var/mob/living/human/sub_storeys_probe/far = new(locate(4, 6, 3))
+	sub_storeys_check(findtext(scuttle.sub_storey_lid_refusal(far), "reach"), "its wheel is worked from beside it or from its top")
+	qdel(far)
+	sub_storeys_check(scuttle.sub_storey_set_lid(TRUE), "the scuttle is dogged shut")
+	L.pressure_scan()
+	sub_storeys_check(L.pressure_rooms[key0] && L.pressure_rooms[key1] && !(key1 in L.pressure_rooms[key0]), "dogged shut, it parts the two rooms")
+	sub_storeys_check(findtext(scuttle.climb_refusal(null), "dogged shut") && findtext(scuttle.descent_refusal(null), "dogged shut"), "and nobody climbs through it")
+
 	// ---- A hold under her deck ----
 	var/obj/structure/loft_stairs/below_deck/hatch/down = new(locate(6, 5, 3))
 	var/obj/structure/loft/below_deck/hold/hf = below_deck_hold_lay(locate(6, 5, 3))
@@ -206,8 +221,90 @@ var/sub_storeys_runtime_error = FALSE
 	var/turf/down_hold = locate(6, 4, 2)
 	sub_storeys_check(loft_at(down_mid, 1) && loft_at(down_mid, 1).pressure_tight && loft_at(down_hold, -1), "her upper deck and hold go down with her, plating and all")
 	sub_storeys_check(L.pressure_air && isnum(L.pressure_air[L.pressure_key(down_mid, 1)]) && isnum(L.pressure_air[L.pressure_key(down_hold, -1)]), "each storey's rooms start with air")
+	// ---- Each storey breathes its own room ----
+	var/mob/living/human/sub_storeys_probe/up_crew = new(down_mid)
+	up_crew.loft_floor = loft_at(down_mid, 1)
+	var/mob/living/human/sub_storeys_probe/deck_crew = new(down_mid)
+	sub_storeys_check(storey_of(up_crew) == 1 && down_mid.outside_air_breathable(up_crew) && down_mid.outside_air_breathable(deck_crew), "both decks breathe while sealed")
+	for (var/key in L.pressure_air)
+		if (text2num(splittext(key, ",")[1]) == 1)
+			L.pressure_air[key] = 0
+	sub_storeys_check(!sunken_hull_pressure_breath(down_mid, FALSE, 1) && sunken_hull_pressure_sheltered(down_mid, 1) && sunken_hull_pressure_breath(down_mid, FALSE, 0), "with the scuttle shut, her upper deck's air runs out on its own")
+	sub_storeys_check(!down_mid.outside_air_breathable(up_crew) && down_mid.outside_air_breathable(deck_crew), "the crew up there run short, the crew on deck do not")
+	var/obj/structure/loft/corner = loft_at(locate(4, 6, 2), 1)
+	corner.overhead_sealed = FALSE
+	L.pressure_mapped_at = -1
+	sub_storeys_check(!sunken_hull_pressure_sheltered(down_mid, 1) && sunken_hull_pressure_breath(down_mid, FALSE, 0), "an open deckhead floods her upper deck, but not her deck under the shut scuttle")
+	corner.overhead_sealed = TRUE
+	up_crew.loft_floor = null
+	qdel(up_crew)
+	qdel(deck_crew)
+	L.pressure_mapped_at = -1
 	why = L.surface()
 	sub_storeys_check(isnull(why) && !L.dived && B.z == 3 && loft_at(mid, 1) && loft_at(locate(6, 4, 3), -1), "she surfaces with her storeys ([why])")
+
+	// ---- Phase 3: water between storeys ----
+	// A sealed second storey over the middle of her upper deck room: one
+	// plated floor walled round in steel, a ladder up from the upper deck.
+	for (var/x = 4 to 6)
+		for (var/y = 4 to 6)
+			var/obj/structure/loft/upper_deck/P2 = new(locate(x, y, 3))
+			P2.storey = 2
+			P2.pressure_tight = TRUE
+			if (x != 5 || y != 5)
+				P2.blocks = TRUE
+			else
+				P2.overhead_sealed = TRUE
+	var/obj/structure/loft_stairs/deck_ladder/upper/up2 = new(locate(5, 6, 3))
+	up2.set_dir(SOUTH)
+	L.pressure_mapped_at = -1
+	L.pressure_scan()
+	key1 = L.pressure_key(mid, 1)
+	var/key2 = L.pressure_key(mid, 2)
+	sub_storeys_check(L.pressure_rooms[key2] && (key1 in L.pressure_rooms[key2]), "a ladder up joins her second storey to the upper deck room")
+	L.storey_water = list("[key2]" = 1)
+	L.step_storey_water(2)
+	var/w1 = L.storey_water_at(mid, 1)
+	sub_storeys_check(!L.storey_water_at(mid, 2) && abs(w1 - 1 / 9) < 0.01, "water on her second storey runs down the ladder and spreads over the room below ([json_encode(L.storey_water)])")
+	L.step_storey_water(10)
+	sub_storeys_check(abs(L.storey_water_at(mid, 1) - w1) < 0.001, "a sealed room on the surface keeps its water while the scuttle under it is dogged shut")
+	var/bilge_before = L.water
+	scuttle.sub_storey_set_lid(FALSE)
+	L.pressure_mapped_at = -1
+	L.step_storey_water(10)
+	sub_storeys_check(!L.storey_water_at(mid, 1) && L.water > bilge_before, "opened, the scuttle lets it down into her bilge ([L.water] from [bilge_before])")
+	L.remove_water(L.water)
+	scuttle.sub_storey_set_lid(TRUE)
+	// Open the upper deck room to the sea on one side, and dive.
+	var/turf/gap = locate(3, 5, 3)
+	for (var/obj/structure/hull_bulkhead/W in gap)
+		if (W.storey_fitting == 1)
+			qdel(W)
+	L.pressure_mapped_at = -1
+	why = L.dive()
+	sub_storeys_check(isnull(why) && L.dived, "with a free-flooding upper deck she still dives ([why])")
+	L.step_storey_water(5)
+	sub_storeys_check(L.storey_water_at(down_mid, 1) >= 0.5 && L.storey_water_at(down_mid, 2) >= 0.5, "dived, the free-flooding rooms above her deck fill ([json_encode(L.storey_water)])")
+	L.step_storey_water(10)
+	sub_storeys_check(L.storey_water_at(down_mid, 1) >= STOREY_WATER_FULL && storey_water_share(down_mid, 2) >= STOREY_WATER_FULL && findtext(storey_water_text(1), "ceiling"), "and fill to the deckhead")
+	sub_storeys_check(sunken_hull_pressure_breath(down_mid, FALSE, 0), "her main deck under the dogged scuttle stays dry and breathing")
+	var/obj/structure/hull_bulkhead/patch = new(locate(3, 5, 2))
+	patch.storey_fitting_put(1)
+	L.pressure_mapped_at = -1
+	sub_storeys_check(L.pressure_room_intact(down_mid, 1) && isnull(L.pressure_room_air(down_mid, 1)), "walled in again, a room full of water is sealed but holds no air")
+	qdel(patch)
+	L.pressure_mapped_at = -1
+	why = L.surface()
+	sub_storeys_check(isnull(why) && !L.dived, "she surfaces ([why])")
+	L.step_storey_water(30)
+	sub_storeys_check(!L.storey_water_at(mid, 1) && !L.storey_water_at(mid, 2), "on the surface the open rooms shed their water over the side ([json_encode(L.storey_water)])")
+	// ---- Saving storey water ----
+	L.storey_water_from_list(list("1,0,0" = 0.5, "0,0,0" = 0.3, "1,99,99" = 0.2, "2,0,0" = 2, "x,0,0" = 1))
+	sub_storeys_check(L.storey_water && L.storey_water["1,0,0"] == 0.5 && L.storey_water["2,0,0"] == 1 && L.storey_water.len == 2, "storey water loads back for storeys above her deck only, on her own tiles ([json_encode(L.storey_water)])")
+	sub_storeys_check(L.to_list()["storey_water"], "and saves with her ledger")
+	L.storey_water = null
+	// ---- Storeys on land ----
+	sub_storeys_check(!storey_water_share(locate(20, 8, 3), 1) && !storey_water_share(locate(20, 8, 3), -1) && !storey_water_share(mid, 0), "a storey with no flood under it is dry")
 
 	// ---- A hull roofed before she was commissioned ----
 	for (var/x = 12 to 14)

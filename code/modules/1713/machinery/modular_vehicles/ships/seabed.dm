@@ -142,16 +142,17 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 // ---- The water ----
 
 // Aboard a submarine the crew breathe its hull air (submarine_air.dm).
-/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/outside_air_breathable()
+// On a storey of a dived hull, breather breathes the room of their storey (naval/sub_storeys.dm).
+/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/outside_air_breathable(mob/breather = null)
 	if (!iscovered())
 		return FALSE
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = submarine_at(src)
 	if (B)
 		return B.air_breathable()
-	return !submerged_built_hull_deck(src) || sunken_hull_pressure_breath(src)
+	return !submerged_built_hull_deck(src) || sunken_hull_pressure_breath(src, FALSE, breather ? storey_of(breather) : 0)
 
-/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/outside_ambient_c()
-	if (iscovered() && (!submerged_built_hull_deck(src) || sunken_hull_pressure_sheltered(src)))
+/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/outside_ambient_c(mob/breather = null)
+	if (iscovered() && (!submerged_built_hull_deck(src) || sunken_hull_pressure_sheltered(src, breather ? storey_of(breather) : 0)))
 		return null
 	return sea_zone_temperature_c(sea_zone_of(src))
 
@@ -198,7 +199,7 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 		seabed_last_zone = 0
 		return
 	var/submerged_hull = submerged_built_hull_deck(T)
-	if (stat == DEAD || (!submerged_hull && (!sea_layer_cell(T) || T.iscovered())) || (submerged_hull && sunken_hull_pressure_sheltered(T)))
+	if (stat == DEAD || (!submerged_hull && (!sea_layer_cell(T) || T.iscovered())) || (submerged_hull && sunken_hull_pressure_sheltered(T, storey_of(src))))
 		seabed_last_zone = 0
 		return
 	var/zone = hull_depth_zone(T)

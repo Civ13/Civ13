@@ -366,6 +366,70 @@ var/below_deck_probe_checks = 0
 	qdel(hold_wall)
 	below_deck_probe_assert(!hull_divides(bulkhead_at), "and_parts_her_no_more_once_gone")
 
+	// ---- The bilge: storey -2 under her hold, where her water shows first ----
+	var/turf/bilge_at = locate(3, 26, 1)
+	below_deck_probe_assert(findtext(tile_build_refusal(bilge_at, /obj/structure/loft/below_deck/bilge), "under a hold floor"), "bilge_boards_need_a_hold_over_them")
+	below_deck_hold_lay(bilge_at)
+	below_deck_probe_assert(isnull(tile_build_refusal(bilge_at, /obj/structure/loft/below_deck/bilge)), "bilge_boards_go_under_the_hold ([tile_build_refusal(bilge_at, /obj/structure/loft/below_deck/bilge)])")
+	var/obj/structure/loft/below_deck/bilge/bilge = new(bilge_at)
+	new /obj/structure/loft/below_deck/bilge(hold_hatch_at)
+	below_deck_probe_assert(bilge.storey == -2 && bilge.invisibility == storey_hide_level(-2) && bilge.dark && bilge.dark.invisibility == storey_hide_level(-2) && below_deck_at(bilge_at) != bilge && hull_bilge_at(bilge_at) == bilge, "the_bilge_is_its_own_storey_under_the_hold")
+	below_deck_probe_assert(findtext(tile_build_refusal(bilge_at, /obj/structure/loft/below_deck/bilge), "already"), "one_bilge_a_tile")
+	below_deck_probe_assert(storey_fitting_type(/obj/structure/loft_stairs/below_deck/hatch/bilge) && isnull(tile_build_refusal(bilge_at, /obj/structure/loft_stairs/below_deck/hatch/bilge)), "a_bilge_hatch_goes_in_the_hold_floor")
+	var/obj/structure/loft_stairs/below_deck/hatch/bilge/bilge_hatch = new(bilge_at)
+	bilge_hatch.storey_fitting_put(-1)
+	below_deck_probe_assert(bilge_hatch.invisibility == storey_hide_level(-1) && bilge_hatch.view && bilge_hatch.view.invisibility == storey_hide_level(-2) && bilge_hatch.top_turf() == bilge_at, "the_hatch_is_seen_in_the_hold_and_from_the_bilge")
+	drop.attack_hand(cy)
+	below_deck_probe_assert(cy.loft_floor && cy.loft_floor.storey == -1 && cy.loft_step(SOUTH) && cy.loc == bilge_at, "into_the_hold_to_the_bilge_hatch")
+	bilge_hatch.attack_hand(cy)
+	below_deck_probe_assert(cy.loft_floor == bilge && cy.loc == bilge_at, "down_into_the_bilge")
+	cy.loft_hide_from_below()
+	below_deck_probe_assert(cy.invisibility == storey_hide_level(-2) && cy.loft_step(NORTH) && cy.loc == hold_hatch_at && storey_of(cy) == -2, "crawling_along_the_bilge")
+	below_deck_probe_assert(cy.loft_step(SOUTH) && cy.loc == bilge_at, "and_back")
+	var/datum/hull_ledger/bilge_ledger = tiller2.craft.ledger
+	bilge_ledger.bays_dirty = TRUE
+	bilge_ledger.water = bilge_ledger.capacity() * 0.1
+	cy.below_deck_warned_at = null
+	below_deck_probe_assert(!below_deck_flood_tick(cy) && !isnull(cy.below_deck_warned_at) && cy.loft_floor == bilge, "water_shows_in_the_bilge_first")
+	below_deck_probe_assert(below_deck_flood_share(bilge_at) < hold_floor.flood_wet, "while_the_hold_is_still_dry ([below_deck_flood_share(bilge_at)])")
+	bilge_ledger.water = bilge_ledger.capacity() * 0.3
+	below_deck_probe_assert(below_deck_flood_tick(cy) && cy.loft_floor && cy.loft_floor.storey == -1 && cy.loc == bilge_at, "a_full_bilge_drives_her_crew_up_into_the_hold")
+	below_deck_probe_assert(!cy.loft_climb(bilge_hatch), "nobody_goes_down_into_a_full_bilge")
+	bilge_ledger.water = 0
+	var/obj/structure/cellar_pump/bilge_pump = new(bilge_at)
+	bilge_pump.storey_fitting_put(-2)
+	var/obj/structure/cellar_pump/hold_pump = new(locate(4, 27, 1))
+	hold_pump.storey_fitting_put(-1)
+	below_deck_probe_assert(hull_bilge_pump_lift(bilge_pump, 8) == 10 && hull_bilge_pump_lift(hold_pump, 8) == 8, "a_pump_in_the_bilge_lifts_more")
+	qdel(bilge_pump)
+	qdel(hold_pump)
+	below_deck_probe_assert(cy.loft_climb(bilge_hatch) && cy.loft_floor == bilge, "back_down_once_she_is_dry")
+	// A hole in her bottom, patched from the bilge.
+	var/obj/item/stack/material/wood/patch_wood = new(bilge_at, 5)
+	below_deck_probe_assert(findtext(hull_bilge_patch_refusal(cy, patch_wood, bilge), "no hole"), "no_leak_nothing_to_patch")
+	for (var/obj/covers/plank in hold_hatch_at)
+		if (hull_floor_plank(plank, hold_hatch_at))
+			qdel(plank)
+	var/obj/structure/loft/below_deck/bilge/leaky = hull_bilge_at(hold_hatch_at)
+	var/holes_before = bilge_ledger.holes
+	below_deck_probe_assert(bilge_ledger.hole_at(hold_hatch_at) && holes_before >= 1, "her_bottom_holed_over_the_bilge ([holes_before])")
+	below_deck_probe_assert(findtext(hull_bilge_patch_refusal(cy, patch_wood, leaky), "hammer"), "a_leak_beside_her_in_the_bilge_needs_only_a_hammer ([hull_bilge_patch_refusal(cy, patch_wood, leaky)])")
+	below_deck_probe_assert(findtext(hull_bilge_patch_refusal(dee, patch_wood, leaky), "in the bilge"), "not_from_her_deck")
+	below_deck_probe_assert(istype(hull_patch_lay(tiller2.craft, patch_wood, hold_hatch_at), /obj/covers/repairedfloor/ship/patch) && bilge_ledger.holes == holes_before - 1, "the_leak_patched")
+	// The bilge and its hatch cross with her.
+	var/list/bilge_entries = sea_crossing_pack_tile(bilge_at, tiller2, list("crew" = list(), "refused" = list(), "blocking" = list(), "claimed" = list(), "items" = 0, "cargo" = 0))
+	var/packed_bilge = FALSE
+	var/packed_bilge_hatch = FALSE
+	for (var/list/E in bilge_entries)
+		if (E[1] == "d" && text2path(E[2]) == /obj/structure/loft/below_deck/bilge)
+			packed_bilge = TRUE
+		if (E[1] == "d" && text2path(E[2]) == /obj/structure/loft_stairs/below_deck/hatch/bilge)
+			packed_bilge_hatch = TRUE
+	below_deck_probe_assert(packed_bilge && packed_bilge_hatch, "her_crossing_packs_the_bilge_and_its_hatch")
+	bilge_hatch.attack_hand(cy)
+	below_deck_probe_assert(cy.loft_floor && cy.loft_floor.storey == -1, "up_out_of_the_bilge")
+	drop.attack_hand(cy)
+
 	// ---- Decks above: a roof over her deck floors her upper deck, on her own tiles ----
 	var/turf/up1 = locate(3, 30, 1)
 	below_deck_probe_assert(hull_storey_roof_level(up1) == 1 && hull_storey_roof_level(locate(20, 20, 1)) == 0, "a_roof_on_a_hull_floors_her_next_storey")
