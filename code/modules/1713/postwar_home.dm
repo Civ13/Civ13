@@ -242,15 +242,25 @@ var/global/list/postwar_air_conditioners
 	if (!running)
 		return PROCESS_KILL
 	if (!appliance_power())
-		cycle_epoch++
-		running = FALSE
-		update_icon()
-		visible_message(SPAN_WARNING("\The [src] loses power and stops."))
+		cancel_unpowered_cycle()
 		return PROCESS_KILL
+
+// Internal cancellation path: leave the dishes exactly as they are.
+/obj/structure/postwar_appliance/dishwasher/proc/cancel_unpowered_cycle()
+	cycle_epoch++
+	running = FALSE
+	processing_objects -= src
+	release_power()
+	update_icon()
+	visible_message(SPAN_WARNING("\The [src] loses power and stops."))
 
 /// Finishes the wash cycle for the given epoch, washing the contents. Returns TRUE when it finished.
 /obj/structure/postwar_appliance/dishwasher/proc/finish_cycle(epoch)
 	if (QDELETED(src) || !running || epoch != cycle_epoch)
+		return FALSE
+	// The timer can finish before the next power-poll tick.
+	if (!appliance_power())
+		cancel_unpowered_cycle()
 		return FALSE
 	for (var/obj/item/I in contents)
 		postwar_wash_dish(I)
