@@ -1,0 +1,300 @@
+// Full-source probe: below-deck cabins (code/modules/naval/below_deck.dm), a
+// loft storey (multiz/loft_storeys.dm) laid under the deck of a built hull in
+// shallow water, where no real hold can be. Building rules, going below and
+// back, nobody on deck sees the crew below, light from a lamp, sailing and
+// turning with everything below, flooding from her bilge, and what a sea
+// crossing packs. Renders the deck and the cabin when CIV13_PROBE_RENDER_DIR
+// is set (tests/vehicle_decks/render.dm).
+/world
+	hub = ""
+	visibility = 0
+	maxx = 40
+	maxy = 40
+	maxz = 1
+	fps = 20
+	turf = /turf/floor/beach/water/shallowsaltwater
+	area = /area
+
+/world/OpenPort(port)
+	if (port == "none")
+		return ..("none")
+	return FALSE
+
+/world/Topic()
+	return null
+
+/client/New()
+	del(src)
+
+/obj/map_metadata/below_deck_probe/New()
+	map = src
+
+/mob/living/human/below_deck_probe/human_subtile_authority(client/owner)
+	return TRUE
+
+// Probe bodies have no organs: count the breath lost instead.
+/mob/living/human/below_deck_probe/var/probe_oxy = 0
+/mob/living/human/below_deck_probe/adjustOxyLoss(amount)
+	probe_oxy += amount
+	return TRUE
+
+var/below_deck_probe_checks = 0
+
+/proc/below_deck_probe_assert(ok, label)
+	below_deck_probe_checks++
+	if (!ok)
+		throw EXCEPTION(label)
+
+/proc/below_deck_probe_actor(tx, ty, char_name)
+	var/mob/living/human/below_deck_probe/H = new(locate(tx, ty, 1))
+	H.canmove = TRUE
+	H.stat = CONSCIOUS
+	H.lastarea = get_area(H)
+	H.real_name = char_name
+	H.name = char_name
+	return H
+
+/proc/below_deck_probe_dress(mob/living/human/H)
+	H.h_style = "Short Hair"
+	H.equip_to_slot_or_del(new /obj/item/clothing/under/medieval(H), slot_w_uniform)
+	H.equip_to_slot_or_del(new /obj/item/clothing/shoes/medieval(H), slot_shoes)
+	H.update_hair(0)
+	H.regenerate_icons()
+
+// Ship planks over the water, the way a player lays them.
+/proc/below_deck_probe_hull(x1, y1, x2, y2)
+	for (var/x = x1 to x2)
+		for (var/y = y1 to y2)
+			var/obj/covers/repairedfloor/ship/C = new(locate(x, y, 1))
+			C.updateturf()
+
+/proc/below_deck_probe_count(turf/T, path)
+	. = 0
+	for (var/atom/movable/A in T)
+		if (istype(A, path))
+			.++
+
+// The blanks a client below deck would be shown, as below_deck_sight makes them.
+/proc/below_deck_probe_blinds(mob/living/human/H)
+	. = list()
+	var/list/offsets = below_deck_blind_offsets(H.loc, 8, 8)
+	for (var/key in offsets)
+		var/list/off = offsets[key]
+		var/turf/T = locate(H.x + off[1], H.y + off[2], H.z)
+		if (!T)
+			continue
+		var/image/I = image('icons/effects/effects.dmi', T, "white", 25, SOUTH)
+		I.color = "#000000"
+		. += I
+
+/proc/below_deck_probe_run()
+	config = new
+	config.webhook_can_fire = FALSE
+	makeDatumRefLists()
+	GLOB.all_observable_events = list()
+	GLOB.moved_event = new
+	GLOB.dir_set_event = new
+	GLOB.destroyed_event = new
+	GLOB.stat_set_event = new
+	GLOB.name_set_event = new
+	GLOB.nanomanager = new /datum/nanomanager
+	movementMachine = new
+	map = new /obj/map_metadata/below_deck_probe
+	hull_ledger_timer_off = TRUE
+	below_deck_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
+
+	// A 4 by 7 hull in the shallows, bow north, tiller at her stern corner.
+	below_deck_probe_hull(10, 10, 13, 16)
+	var/obj/structure/hull_tiller/tiller = new(locate(10, 10, 1))
+	var/why = tiller.commission("Otter", NORTH)
+	below_deck_probe_assert(isnull(why) && tiller.craft && tiller.craft.ledger, "hull_commissioned ([why])")
+	var/datum/craft_body/built/B = tiller.craft.body
+	below_deck_probe_assert(!B.lower_z(), "no_level_below_for_a_real_hold")
+
+	// ---- Building rules ----
+	var/turf/hatch_at = locate(11, 11, 1)
+	below_deck_probe_assert(findtext(below_deck_build_refusal(locate(20, 20, 1), /obj/structure/loft_stairs/below_deck), "commissioned hull"), "companionway_needs_a_hull")
+	below_deck_probe_assert(isnull(tile_build_refusal(hatch_at, /obj/structure/loft_stairs/below_deck)), "companionway_on_her_deck")
+	below_deck_probe_assert(findtext(tile_build_refusal(locate(11, 13, 1), /obj/structure/loft/below_deck), "where a companionway leads"), "planking_needs_a_way_down")
+	var/obj/structure/loft_stairs/below_deck/S = new(hatch_at)
+	S.set_dir(NORTH)
+	below_deck_probe_assert(findtext(tile_build_refusal(hatch_at, /obj/structure/loft_stairs/below_deck), "already a companionway"), "one_companionway_a_tile")
+	below_deck_probe_assert(findtext(tile_build_refusal(hatch_at, /obj/structure/loft/below_deck), "not under the hatch"), "no_planking_under_the_hatch")
+	below_deck_probe_assert(isnull(tile_build_refusal(locate(11, 12, 1), /obj/structure/loft/below_deck)), "planking_at_the_ladder_foot")
+	// The cabin: x 11-12, y 12-15, laid outwards from the foot of the ladder.
+	var/list/planks = list()
+	for (var/y = 12 to 15)
+		for (var/x = 11 to 12)
+			var/turf/T = locate(x, y, 1)
+			below_deck_probe_assert(isnull(tile_build_refusal(T, /obj/structure/loft/below_deck)), "planking_grows_from_planking [x],[y]")
+			planks += new /obj/structure/loft/below_deck(T)
+	below_deck_probe_assert(findtext(tile_build_refusal(locate(11, 12, 1), /obj/structure/loft/below_deck), "already planked"), "one_plank_a_tile")
+	var/obj/structure/loft/below_deck/foot = planks[1]
+	below_deck_probe_assert(foot.dark && foot.dark.loc == foot.loc && foot.dark.invisibility == loft_see_invisible() && !foot.ghost, "planking_has_a_dark_shade_and_no_picture_on_deck")
+	below_deck_probe_assert(foot.invisibility == loft_see_invisible(), "planking_hidden_from_the_deck")
+	below_deck_probe_assert(foot.persistence_runtime_var("dark") && foot.persistence_runtime_var("ghost"), "shade_never_saved")
+	below_deck_probe_assert(world.maxz == 1, "no_level_added")
+
+	// ---- Going below ----
+	var/mob/living/human/below_deck_probe/ann = below_deck_probe_actor(11, 11, "Ann")
+	var/mob/living/human/below_deck_probe/bob = below_deck_probe_actor(12, 13, "Bob")
+	below_deck_probe_dress(ann)
+	below_deck_probe_dress(bob)
+	below_deck_probe_assert(ann.loft_climb(S) && ann.loft_floor == foot && ann.loc == foot.loc, "down_the_companionway")
+	below_deck_probe_assert(findtext(storey_build_refusal(ann, /obj/structure/railing), "below deck") && isnull(storey_build_refusal(bob, /obj/structure/railing)), "no_building_from_below_deck")
+	below_deck_probe_assert(isnull(storey_build_refusal(ann, /obj/structure/bed)) && isnull(storey_build_refusal(ann, /obj/structure/table/wood)) && isnull(storey_build_refusal(ann, /obj/structure/closet/crate)) && storey_build_refusal(ann, /obj/structure/closet/deck_locker), "furniture_may_be_built_below_deck")
+	below_deck_probe_assert(S.view && S.view.loc == S.loc && S.view.dir == S.dir && S.view.invisibility == loft_see_invisible(), "the_hatch_seen_from_below")
+	below_deck_probe_assert(!ann.loft_tread && ann.loft_label && findtext(ann.loft_label.maptext, "Below deck"), "no_figure_on_deck_and_a_below_deck_label")
+	ann.loft_hide_from_below()
+	below_deck_probe_assert(ann.invisibility == loft_see_invisible(), "hidden_from_the_deck")
+	below_deck_probe_assert(loft_reach_blocked(bob, ann) && loft_reach_blocked(ann, bob), "no_reach_between_deck_and_below")
+	below_deck_probe_assert(!loft_reach_blocked(bob, S) && !loft_reach_blocked(ann, S), "companionway_reached_from_both")
+	ann.loft_check()
+	below_deck_probe_assert(ann.loft_floor && !ann.loft_tread, "check_keeps_no_figure")
+	below_deck_probe_assert(ann.loft_step(NORTH) && ann.loc == locate(11, 13, 1), "walk_below_deck")
+	below_deck_probe_assert(!ann.loft_step(WEST) && ann.loc == locate(11, 13, 1), "frames_close_in_at_the_edge")
+
+	// ---- Light ----
+	below_deck_light_around(ann)
+	var/obj/structure/loft/below_deck/aft = locate() in locate(12, 15, 1)
+	below_deck_probe_assert(foot.dark.alpha > 0 && aft.dark.alpha > 0, "dark_below_without_a_lamp")
+	ann.dir = SOUTH
+	bob.dir = SOUTH
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-the-deck")
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-below-dark", below_deck_probe_blinds(ann), loft_see_invisible())
+	below_deck_probe_assert(ann.loft_step(SOUTH) && ann.loc == foot.loc, "back_to_the_ladder_foot")
+	var/obj/item/lamp = new /obj/item/weapon/reagent_containers/glass/bucket(ann)
+	lamp.light_range = 3
+	below_deck_light_around(ann)
+	below_deck_probe_assert(foot.dark.alpha == 0 && aft.dark.alpha > 0, "a_lamp_lights_two_tiles_round")
+	// Sight: only the cabin and up through the companionway.
+	var/list/blind = below_deck_blind_offsets(ann.loc, 3, 5)
+	below_deck_probe_assert(!blind["0,0"] && !blind["0,-1"] && !blind["1,3"] && blind["-1,0"] && blind["2,0"] && blind["0,4"] && blind["0,-2"], "below_deck_sees_only_the_cabin_and_the_hatch")
+	below_deck_probe_assert(blind.len == 7 * 11 - 8 - 1, "every_other_tile_blanked ([blind.len])")
+	ann.dir = SOUTH
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-from-below-with-a-lamp", below_deck_probe_blinds(ann), loft_see_invisible())
+	lamp.light_range = 0
+	qdel(lamp)
+	below_deck_probe_assert(ann.loft_step(NORTH) && ann.loc == locate(11, 13, 1), "and_on_again")
+	// Something put down below stays below.
+	var/obj/item/weapon/reagent_containers/glass/bucket/pail = new(ann.loc)
+	pail.loft_item_settle(ann)
+	below_deck_probe_assert(pail.loft_item && is_on_loft(pail) && loft_reach_blocked(bob, pail), "stowed_below")
+
+	// ---- Furniture below deck (storey_fittings.dm) ----
+	var/obj/structure/bed/bunk = new(locate(12, 12, 1))
+	storey_fitting_settle(bunk, ann)
+	below_deck_probe_assert(bunk.storey_fitting == 1 && storey_of(bunk) == 1 && bunk.invisibility == loft_see_invisible() && !bunk.density, "a_bunk_built_below_is_below")
+	below_deck_probe_assert(loft_reach_blocked(bob, bunk) && !loft_reach_blocked(ann, bunk), "only_the_crew_below_reach_the_bunk")
+	var/obj/structure/table/wood/board = new(locate(12, 14, 1))
+	board.density = TRUE
+	storey_fitting_settle(board, ann)
+	below_deck_probe_assert(!board.density && board.storey_blocks && !loft_walkable(board.loc, ann) && loft_walkable(locate(11, 14, 1), ann), "a_table_below_stops_the_crew_below_only")
+	var/obj/item/weapon/reagent_containers/glass/bucket/mug = new(board.loc)
+	mug.loft_item_settle(ann)
+	below_deck_probe_assert(mug.loft_item && storey_of(mug) == 1, "put_on_the_table_below_stays_below")
+	var/obj/structure/closet/crate/chest = new(locate(11, 15, 1))
+	storey_fitting_settle(chest, ann)
+	below_deck_probe_assert(storey_of(chest) == 1 && !chest.density, "a_chest_below_is_below")
+	var/obj/item/weapon/reagent_containers/glass/bucket/deck_pail = new(chest.loc)
+	var/obj/item/weapon/reagent_containers/glass/bucket/below_pail = new(chest.loc)
+	below_pail.loft_item_put_up()
+	chest.open()
+	chest.close()
+	below_deck_probe_assert(below_pail.loc == chest && deck_pail.loc == chest.loc && !chest.density, "a_chest_below_takes_in_only_what_lies_below ([below_pail.loc] [deck_pail.loc] [chest.density] [chest.opened] [chest.store_items] [chest.keep_items])")
+	chest.open()
+	below_deck_probe_assert(below_pail.loc == chest.loc && below_pail.loft_item && storey_of(below_pail) == 1, "and_lets_it_out_below")
+	chest.close()
+	var/obj/structure/closet/crate/deck_chest = new(locate(13, 13, 1))
+	var/obj/item/weapon/reagent_containers/glass/bucket/stray = new(deck_chest.loc)
+	stray.loft_item_put_up()
+	deck_chest.open()
+	deck_chest.close()
+	below_deck_probe_assert(stray.loc != deck_chest, "a_deck_chest_leaves_what_lies_on_another_storey")
+	qdel(stray)
+	board.storey_fitting_loaded()
+	below_deck_probe_assert(!board.density && board.invisibility == loft_see_invisible(), "a_fitting_takes_its_look_back_on_load")
+	for (var/obj/structure/loft/below_deck/F in planks)
+		F.set_lit(TRUE)
+	chest.open()
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-furniture-from-below", below_deck_probe_blinds(ann), loft_see_invisible())
+	vd_render_block(9, 9, 14, 17, 1, "below-deck-furniture-from-the-deck")
+	chest.close()
+
+	// ---- Sailing and turning ----
+	var/turf/O = B.origin()
+	below_deck_probe_assert(B.move_to(O.x, O.y + 1, NORTH), "she steps north ([B.last_refusal])")
+	below_deck_probe_assert(ann.loc == locate(11, 14, 1) && get_turf(ann.loft_floor) == ann.loc && pail.loc == ann.loc && foot.loc == locate(11, 13, 1) && foot.dark.loc == foot.loc && S.loc == locate(11, 12, 1), "everything_below_sails_with_her")
+	below_deck_probe_assert(!below_deck_at(locate(11, 12, 1)) && below_deck_at(locate(11, 16, 1)), "no_plank_left_behind")
+	ann.loft_check()
+	below_deck_probe_assert(ann.loft_floor && ann.loft_floor.loc == ann.loc, "still_below_after_the_step")
+	O = B.origin()
+	below_deck_probe_assert(B.move_to(O.x, O.y, EAST), "she comes about ([B.last_refusal])")
+	ann.loft_check()
+	below_deck_probe_assert(ann.loft_floor && get_turf(ann.loft_floor) == ann.loc && pail.loc == ann.loc && foot.dark.loc == foot.loc, "turned_with_her")
+	below_deck_probe_assert(S.top_turf() == foot.loc, "ladder_still_leads_below ([S.dir])")
+	below_deck_probe_assert(S.view.loc == S.loc && S.view.dir == S.dir, "hatch_view_turned_with_her")
+	var/plank_count = 0
+	for (var/obj/structure/loft/below_deck/F in world)
+		plank_count++
+	below_deck_probe_assert(plank_count == 8, "eight_planks_after_the_turn ([plank_count])")
+
+	// ---- Flooding ----
+	var/datum/hull_ledger/L = tiller.craft.ledger
+	L.water = L.capacity() * 0.3
+	foot.storey_tick(ann)
+	below_deck_probe_assert(ann.loft_floor && !isnull(ann.below_deck_warned_at), "knee_deep_warns")
+	L.water = L.capacity() * 0.6
+	var/turf/ladder = get_turf(S)
+	ann.loft_check()
+	below_deck_probe_assert(!ann.loft_floor && ann.loc == ladder && ann.probe_oxy >= 10 && ann.invisibility == initial(ann.invisibility), "full_drives_her_up_the_ladder")
+	ann.loft_check()
+	below_deck_probe_assert(findtext(ann.loft_climb_refusal(S), "full of water"), "nobody_goes_down_until_bailed")
+	L.water = 0
+	below_deck_probe_assert(isnull(ann.loft_climb_refusal(S)) && ann.loft_climb(S), "bailed_she_goes_down_again")
+
+	// ---- Crossing the sea ----
+	var/list/T_entries = sea_crossing_pack_tile(get_turf(pail), tiller, list("crew" = list(), "refused" = list(), "blocking" = list(), "claimed" = list(), "items" = 0, "cargo" = 0))
+	var/found_d = FALSE
+	var/found_j = FALSE
+	for (var/list/E in T_entries)
+		if (E[1] == "d")
+			found_d = TRUE
+		if (E[1] == "j")
+			found_j = TRUE
+	below_deck_probe_assert(found_d && found_j, "crossing_packs_planking_and_stowed_things")
+	var/list/chest_entries = sea_crossing_pack_tile(get_turf(chest), tiller, list("crew" = list(), "refused" = list(), "blocking" = list(), "claimed" = list(), "items" = 0, "cargo" = 0))
+	var/obj/structure/closet/remade_chest = null
+	for (var/list/E in chest_entries)
+		if (E[1] == "k")
+			remade_chest = sea_crossing_make_entry(E, locate(31, 31, 1), FALSE, FALSE)
+	below_deck_probe_assert(istype(remade_chest) && remade_chest.storey_fitting == 1 && remade_chest.invisibility == loft_see_invisible() && !remade_chest.density && remade_chest.contents.len == 1, "a_chest_below_crosses_and_stays_below")
+	var/list/packed = sea_crossing_pack(tiller)
+	below_deck_probe_assert(islist(packed) && sea_crossing_record_ok(packed["record"]), "crossing_record_valid ([istext(packed) ? packed : "ok"])")
+	var/turf/far = locate(30, 30, 1)
+	var/obj/structure/loft/below_deck/remade = null
+	var/obj/item/restowed = null
+	for (var/list/E in T_entries)
+		if (E[1] == "d" && ispath(text2path(E[2]), /obj/structure/loft/below_deck))
+			remade = sea_crossing_make_entry(E, far, FALSE, FALSE)
+		if (E[1] == "j")
+			restowed = sea_crossing_make_entry(E, far, FALSE, FALSE)
+	below_deck_probe_assert(istype(remade) && remade.dark && istype(restowed) && restowed.loft_item && restowed.invisibility == loft_see_invisible(), "arrival_lays_the_cabin_and_its_stowage")
+
+	// ---- Taking it up ----
+	ann.loft_leave(get_turf(S))
+	var/obj/structure/loft/below_deck/gone = planks[8]
+	var/obj/effect/below_deck_dark/gone_dark = gone.dark
+	qdel(gone)
+	below_deck_probe_assert(QDELETED(gone_dark), "shade_goes_with_its_plank")
+
+/world/New()
+	OpenPort("none")
+	var/error = null
+	try
+		below_deck_probe_run()
+	catch (var/exception/probe_error)
+		error = "[probe_error.name] ([probe_error.file]:[probe_error.line])"
+	text2file(error ? "FAIL [error]" : "PASS", "result.txt")
+	text2file(json_encode(list("checks" = below_deck_probe_checks, "error" = error, "byond_build" = byond_build)), "receipt.json")
+	del(world)

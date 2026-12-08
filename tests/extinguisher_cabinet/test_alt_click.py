@@ -65,7 +65,7 @@ class CabinetLidTest(unittest.TestCase):
         self.contents_by_type = {'/obj': [self.stock], '/mob': []}
         dump = adapter.project(
             self.base_source, BASE_CLOSET + 'dump_contents', 'src, retained_item=None',
-            {'typed_iter': lambda cabinet, kind: self.contents_by_type[kind],
+            {'storey_fitting_drop': lambda *args: None, 'typed_iter': lambda cabinet, kind: self.contents_by_type[kind],
              'MOB_PERSPECTIVE': 'mob'},
             method=True,
         )
@@ -81,7 +81,8 @@ class CabinetLidTest(unittest.TestCase):
             source = self.base_source
         proc = adapter.project(
             source, declaration, 'src',
-            {'playsound': lambda loc, sound, *args: self.sounds.append(sound)},
+            {'playsound': lambda loc, sound, *args: self.sounds.append(sound),
+             'storey_fitting_drop': lambda *args: None},
             method=True,
         )
         result = proc(self.cabinet)

@@ -1647,6 +1647,12 @@
 		to_chat(user, SPAN_WARNING("Stay in place on the same deck to build."))
 		secondary_refund(H)
 		return
+	// On a storey with no level of its own, what is built would land on the floor under it (below_deck.dm).
+	var/storey_refusal = storey_build_refusal(user, recipe.result_type)
+	if (storey_refusal)
+		to_chat(user, SPAN_WARNING(storey_refusal))
+		secondary_refund(H)
+		return
 	// One floor and one wall per tile (tile_occupancy.dm).
 	var/tile_refusal = tile_build_refusal(get_turf(build_loc), recipe.result_type)
 	// One railing along each side of a tile (railing_built.dm).
@@ -2179,6 +2185,7 @@
 			var/obj/structure/sign/signpost/STR = O
 			STR.update_icon()
 		O.set_dir(stairs_down ? stairs_down[2] : user.dir)
+		storey_fitting_settle(O, user) // storey_fittings.dm: furniture built on a loft or below deck
 		if (stairs_down)
 			user.visible_message(SPAN_NOTICE("[user] builds \a [O] down to the level below."), SPAN_NOTICE("You build \the [O] down through the opening. They climb back up to where you stand."))
 		if (istype(O, /obj/structure/vehicleparts/frame))

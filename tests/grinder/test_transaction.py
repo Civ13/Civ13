@@ -841,6 +841,7 @@ class AcquisitionProjection(Projection):
             craft_guard_refusal=lambda *_args: None, CRAFT_GUARD_START=1, CRAFT_GUARD_FINISH=2,
             isnull=lambda value: value is None,
             # One floor and one wall per tile: a machine takes neither slot.
+            storey_build_refusal=lambda *_args: None,
             tile_build_refusal=lambda *_args: None,
             railing_build_refusal=lambda *_args: None,
             # Stairs alone may be built down through an opening (edge_climbing.dm).

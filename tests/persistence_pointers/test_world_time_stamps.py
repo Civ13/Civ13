@@ -44,6 +44,7 @@ REVIEWED = {
     'curare_resist_until': 'declared var/tmp on humans (poisons.dm), so never saved',
     'next_wipe': 'declared var/tmp on poison frogs (poisons.dm), so never saved',
     'seasick_next': 'declared var/tmp on humans (life_aboard.dm), so never saved',
+    'below_deck_warned_at': 'declared var/tmp on humans (below_deck.dm), so never saved',
     'ground_edge_refused_at': 'declared var/tmp on vehicle axes (ground_crossing.dm), so never saved',
     'bite_next': 'declared var/tmp on sharks (sea_surface_life.dm); surface sea life is never saved',
     'body_motion_until': 'declared var/tmp on humans (body_motion.dm), so never saved',

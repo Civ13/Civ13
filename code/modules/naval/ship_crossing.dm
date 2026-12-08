@@ -362,6 +362,11 @@
 /proc/sea_crossing_helm_ok(path)
 	return ispath(path, /obj/structure/hull_tiller)
 
+// A cabin below deck crosses as part of her hull, not as cargo (below_deck.dm).
+/// Returns TRUE when path is below-deck planking or a companionway.
+/proc/sea_crossing_below_deck_ok(path)
+	return ispath(path, /obj/structure/loft/below_deck) || ispath(path, /obj/structure/loft_stairs/below_deck)
+
 // Ladders that cross with her, rebuilt in pairs between her deck and hold.
 /// Returns TRUE when path is a ladder type that may cross.
 /proc/sea_crossing_ladder_ok(path)
@@ -538,6 +543,10 @@
 		if (sea_crossing_armour_ok(M.type))
 			entries += list(list("a", "[M.type]"))
 			continue
+		// The planking of a cabin below deck and its companionway (below_deck.dm).
+		if (sea_crossing_below_deck_ok(M.type))
+			entries += list(list("d", "[M.type]", M.dir))
+			continue
 		// A ladder between her deck and hold is built again in pairs.
 		if (sea_crossing_ladder_ok(M.type))
 			entries += list(list("l", "[M.type]", M.dir))
@@ -560,6 +569,9 @@
 			S["items"] = S["items"] + held.len
 			// Optional fifth field: lock, code, weld, name and wear (older records have four).
 			var/list/kstate = list("name" = K.name, "locked" = K.locked ? 1 : 0, "custom_code" = isnum(K.custom_code) ? K.custom_code : 0, "welded" = K.welded ? 1 : 0, "health" = K.health)
+			// A chest built below deck as furniture stays below (storey_fittings.dm).
+			if (K.storey_fitting)
+				kstate["storey"] = K.storey_fitting
 			entries += list(list("k", "[K.type]", K.dir, held, kstate))
 			continue
 		if (istype(M, /obj/item))
@@ -569,6 +581,11 @@
 				blocking |= M
 				continue
 			S["items"] = S["items"] + 1
+			// Put down below deck, it is laid there again ("j", below_deck.dm).
+			var/obj/item/loose_item = M
+			if (loose_item.loft_item && below_deck_at(T))
+				entries += list(list("j", entry[1], entry[2]))
+				continue
 			var/list/item = list("i", entry[1], entry[2])
 			sea_wiring_note(S, M, item)
 			entries += list(item)
@@ -790,10 +807,13 @@ var/global/list/sea_crossing_marked = list()
 						if (!islist(I) || I.len != 2 || !istext(I[1]) || !isnum(I[2]) || !region_travel_worn_valid(I[1], I[2]))
 							return null
 						items++
-				if ("i")
+				if ("i", "j")
 					if (E.len != 3 || !istext(E[2]) || !isnum(E[3]) || !region_travel_worn_valid(E[2], E[3]))
 						return null
 					items++
+				if ("d")
+					if (E.len != 3 || !sea_crossing_below_deck_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
+						return null
 				if ("g")
 					if (!sea_crossing_cargo_valid(E))
 						return null
@@ -1015,7 +1035,7 @@ var/global/list/sea_crossing_marked = list()
 
 /// Constructs one validated deck entry during arrival.
 /proc/sea_crossing_make_entry(list/E, turf/T, skip_mobs, in_hold)
-	var/path = E[1] == "i" ? null : text2path(E[2])
+	var/path = (E[1] == "i" || E[1] == "j") ? null : text2path(E[2])
 	switch (E[1])
 		if ("u")
 			var/obj/roof/RF = new path(T)
@@ -1076,12 +1096,25 @@ var/global/list/sea_crossing_marked = list()
 				K.welded = kstate["welded"] ? TRUE : FALSE
 				if (isnum(kstate["health"]) && kstate["health"] > 0)
 					K.health = min(kstate["health"], initial(K.health))
+				if (kstate["storey"] == 1)
+					K.storey_fitting = 1
+					K.storey_blocks = TRUE
+					K.storey_fitting_show()
 				K.update_icon()
 			return K
 		if ("i")
 			var/obj/item/loose = region_travel_make_worn(E[2], E[3], T)
 			if (loose)
 				return loose
+		if ("j")
+			var/obj/item/below = region_travel_make_worn(E[2], E[3], T)
+			if (below)
+				below.loft_item_put_up()
+				return below
+		if ("d")
+			var/obj/structure/D = new path(T)
+			D.set_dir(E[3])
+			return D
 		if ("g")
 			if (skip_mobs && sea_crossing_entry_mob(E))
 				return null
@@ -1123,6 +1156,8 @@ var/global/list/sea_crossing_marked = list()
 			if (E[1] == "k")
 				for (var/list/I in E[4])
 					region_travel_make_worn(I[1], I[2], T)
+			else if (E[1] == "j")
+				region_travel_make_worn(E[2], E[3], T)
 			else if (E[1] == "i")
 				if (risers[E])
 					sea_wiring_build_riser(E, T, TRUE)

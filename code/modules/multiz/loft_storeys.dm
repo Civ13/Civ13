@@ -167,6 +167,11 @@
 /obj/structure/loft/proc/storey_stepped(mob/living/human/H)
 	return
 
+// When H leaves this storey, by the stairs or any other way.
+/// Hook for a storey that clears what it drew for H. Default: nothing.
+/obj/structure/loft/proc/storey_left(mob/living/human/H)
+	return
+
 // Call again after changing how the piece looks (icon, facing, overlays).
 /// Makes or redraws the see-through picture of this piece for the room below.
 /obj/structure/loft/proc/loft_ghost_show()
@@ -1051,6 +1056,9 @@ var/global/list/loft_treads = null
 	for (var/mob/living/M in T)
 		if (M != mover && M.loft_floor && M.loc == T && M.loft_floor.storey == floor.storey)
 			return null
+	// A table or a shut chest built up there (storey_fittings.dm).
+	if (storey_fitting_blocks(T, floor.storey))
+		return null
 	return floor
 
 /// Returns TRUE when A is up on a loft storey.
@@ -1083,6 +1091,10 @@ var/global/list/loft_treads = null
 	if (istype(A, /obj/structure/loft))
 		var/obj/structure/loft/P = A
 		return P.storey
+	// Furniture built up there (storey_fittings.dm).
+	if (istype(A, /obj/structure))
+		var/obj/structure/F = A
+		return F.storey_fitting
 	if (istype(A, /obj/item))
 		var/obj/item/I = A
 		if (isturf(I.loc))
@@ -1252,6 +1264,7 @@ var/global/list/loft_treads = null
 	addtimer(CALLBACK(src, PROC_REF(loft_hide_from_below)), LOFT_STAIRS_GLIDE)
 	loft_glide_to(get_turf(L), max(LOFT_STAIRS_GLIDE, movement_delay()))
 	loft_refresh_sight()
+	L.storey_stepped(src)
 	to_chat(src, SPAN_NOTICE(L.climb_text))
 	return TRUE
 
@@ -1274,6 +1287,7 @@ var/global/list/loft_treads = null
 	loft_draw_apart()
 	invisibility = initial(invisibility)
 	loft_cues_clear()
+	was_on.storey_left(src)
 	if (dest && dest != loc)
 		loft_glide_to(dest, max(LOFT_STAIRS_GLIDE, movement_delay()))
 	loft_refresh_sight()
@@ -1432,7 +1446,8 @@ var/global/list/loft_treads = null
 // drawn on the loft floor. Picking them up brings them back to normal.
 /// Keeps this item up on the loft when user puts it down there.
 /obj/item/proc/loft_item_settle(mob/user)
-	if (user && user.loft_floor && isturf(loc) && loc == user.loc)
+	// Put down where they stand, or on a table built up there (storey_fittings.dm).
+	if (user && user.loft_floor && isturf(loc) && (loc == user.loc || storey_fitting_surface(loc, user.loft_floor.storey)))
 		loft_item = TRUE
 		invisibility = user.loft_floor.hide_level
 		layer = LOFT_ITEM_LAYER
