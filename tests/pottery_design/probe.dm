@@ -28,6 +28,7 @@ var/pd_runtime_error = FALSE
 	OpenPort("none")
 	try
 		pd_checks()
+		pd_reshaped_band_checks()
 		pd_travel_capacity_checks()
 		pd_tile_checks()
 	catch(var/exception/e)
@@ -170,3 +171,36 @@ var/pd_runtime_error = FALSE
 	L.after_load()
 	pd_check(length(L.overlays) == 1 && L.health == F.health && L.buildstack == F.buildstack, "the restored pattern is visible and keeps standard terracotta mechanics")
 	pd_check(F.can_strip_floor_design(H) && !F.can_strip_floor_design(far), "the artist may strip their design, another player cannot")
+
+/proc/pd_reshaped_band_checks()
+	var/mob/living/human/pd_painter/H = new(locate(4, 4, 1))
+	H.ckey = "potprobe"
+	H.real_name = "Potter"
+	var/obj/item/weapon/clay/vessel/V = new(H)
+	var/obj/item/pigment/charcoal/pigment = new(H)
+	pigment.pigment_uses = 4
+	V.shape = "jug"
+	V.update_icon()
+	var/obj/item/canvas/pottery_band/C = new(null)
+	C.target = V
+	V.band_canvas = C
+	// Set the same editor fields as opening a 10-by-4 jug band.
+	C.shape_at_open = V.shape
+	C.canvas_w = 10
+	C.canvas_h = 4
+	var/code = "1~40."
+	var/pal = "[C.base_colour],#1e1b19"
+	// A vase is a different shape with the same number of pixels in its band.
+	V.shape = "vase"
+	V.update_icon()
+	var/stale = C.accept_painting(H, code, pal, TRUE, "Old jug band")
+	pd_check(istext(stale) && !V.band_data && pigment.pigment_uses == 4, "a stale jug editor cannot spend pigment or paint a reshaped vase")
+	if (!QDELETED(C))
+		qdel(C)
+	var/obj/item/canvas/pottery_band/fresh = new(null)
+	fresh.target = V
+	V.band_canvas = fresh
+	fresh.shape_at_open = V.shape
+	fresh.canvas_w = 10
+	fresh.canvas_h = 4
+	pd_check(isnull(fresh.accept_painting(H, code, pal, TRUE, "New vase band")) && V.band_data && V.band_by == "Potter" && QDELETED(fresh), "a current vase editor can still finish its band")
