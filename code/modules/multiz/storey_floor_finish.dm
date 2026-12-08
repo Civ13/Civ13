@@ -13,8 +13,10 @@
 	var/finish_stack = null
 	var/finish_amount = 0
 
-/// Returns the storey floor user would lay a finish on, or null when they are not on a land storey's boards.
-/proc/storey_floor_finish_target(mob/user)
+/// Returns the storey floor user would lay a finish on (a floor of path, when given), or null when they are not on a land storey's boards.
+/proc/storey_floor_finish_target(mob/user, path = null)
+	if (path && !storey_floor_finish_type(path))
+		return null
 	if (!ismob(user) || !user.loft_floor || !isturf(user.loc))
 		return null
 	var/obj/structure/loft/L = user.loft_floor
@@ -76,7 +78,7 @@
 
 /// Pries up the floor finish of these boards when user works them with a hammer from the same storey. Returns TRUE when handled.
 /obj/structure/loft/proc/storey_floor_finish_attack(obj/item/W, mob/user)
-	if (!finish_type || !istype(W, /obj/item/weapon/hammer) || !ismob(user) || storey_of(user) != storey)
+	if (!finish_type || !is_tool(W, TOOL_HAMMER) || !ismob(user) || storey_of(user) != storey)
 		return FALSE
 	if (!do_after(user, 20, src) || QDELETED(src) || !finish_type)
 		return TRUE

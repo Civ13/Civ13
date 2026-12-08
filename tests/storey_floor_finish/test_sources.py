@@ -22,9 +22,9 @@ class StoreyFloorFinishSources(unittest.TestCase):
     def test_stack_flow(self):
         body = STACK[STACK.index('/obj/item/stack/proc/produce_recipe('):]
         target = body.index('var/obj/structure/loft/storey_finish = ')
-        first = body.index('var/tile_refusal = storey_finish ? null : tile_build_refusal(')
-        recheck = body.index('tile_refusal = storey_finish ? storey_floor_finish_refusal(user, recipe.result_type) : tile_build_refusal(')
-        lay = body.index('storey_finish.storey_floor_finish_lay(recipe.result_type, type, required, user)')
+        first = body.index('\t\ttile_refusal = tile_build_refusal(get_turf(build_loc), recipe.result_type, user)')
+        recheck = body.index('tile_refusal = storey_floor_finish_refusal(user, recipe.result_type)')
+        lay = body.index('storey_finish.storey_floor_finish_lay(recipe.result_type, type, quantity * recipe.req_amount, user)')
         pay = body.index('if (use(required,')
         self.assertLess(target, first)
         self.assertLess(first, recheck)
