@@ -27,9 +27,10 @@ SCUBA = source("code/modules/1713/machinery/modular_vehicles/ships/scuba.dm")
 
 class PressureSource(unittest.TestCase):
     def test_actual_watertight_boundaries_and_both_faces(self):
-        barrier = proc(PRESSURE, "/proc/hull_pressure_barrier(turf/T)")
+        barrier = proc(PRESSURE, "/proc/hull_pressure_barrier(turf/T, storey = 0)")
         for guard in ("/obj/structure/hull_bulkhead", "/steel/watertight", "!D.state",
-                      "D.health >= initial(D.health)", "W.health >= initial(W.health)"):
+                      "D.health >= initial(D.health)", "W.health >= initial(W.health)",
+                      "W.storey_fitting == storey", "D.storey_fitting == storey"):
             self.assertIn(guard, barrier)
         shell = proc(PRESSURE, "/proc/hull_pressure_shell(turf/T, turf/top = null)")
         for guard in ("F.health < F.maxhealth", "F.loc != T", "/steelplating/hold/breach",
@@ -45,6 +46,7 @@ class PressureSource(unittest.TestCase):
         self.assertIn("B.offsets.len > SHIP_DRAUGHT_MAX_TILES", scan)
         self.assertIn("pressure_mapped_at == world.time", scan)
         self.assertIn("pressure_scan_deck(B.lower_cells(main), main)", scan)
+        self.assertIn("pressure_scan_storeys(main)", scan)
         graph = proc(PRESSURE, "/datum/hull_ledger/proc/pressure_scan_deck(list/on_deck, list/above = null)")
         self.assertIn("!N || isnull(shell[N])", graph)
         self.assertIn("!shell[T] || wet[T]", graph)
@@ -75,7 +77,9 @@ class PressureSource(unittest.TestCase):
         self.assertEqual(PRESSURE.count("pressure_air[key] = HULL_PRESSURE_CELL_BREATHS"), 1)
         self.assertEqual(DEPTH.count("pressure_prepare_descent()"), 1)
         self.assertIn("if (!depth_disabled || !islist(record))", PRESSURE)
-        self.assertIn('var/key = "[deck],[O[1]],[O[2]]"', PRESSURE)
+        # Room keys are "storey,x,y" for any storey on a tile of hers (sub_storeys.dm).
+        self.assertIn('tiles["[O[1]],[O[2]]"] = TRUE', PRESSURE)
+        self.assertIn('if (parts.len != 3 || !tiles["[parts[2]],[parts[3]]"])', PRESSURE)
         self.assertIn("clamp(round(record[key]), 0, HULL_PRESSURE_CELL_BREATHS)", PRESSURE)
         self.assertIn("return pressure_air.Copy()", PRESSURE)
 
