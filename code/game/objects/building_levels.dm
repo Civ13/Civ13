@@ -523,7 +523,7 @@ var/global/building_assume_founded = FALSE
 	if (building_grows_from(T.z))
 		building_allocate_level(world.maxz + 1)
 	// Allocation can yield: recheck both support and occupancy before placing.
-	error = building_roof_error(T)
+	error = building_roof_error(T, user)
 	if (error)
 		to_chat(user, SPAN_WARNING(error))
 		return null
