@@ -667,8 +667,8 @@ var/global/list/loft_treads = null
 	var/list/hidden = null
 	var/turf/here = get_turf(src)
 	if (client && loft_floor && !QDELETED(loft_floor) && here)
-		// No walls anywhere: nothing to hide, and nothing to work out.
-		if (!length(loft_wall_pieces))
+		// No walls anywhere: nothing to hide, and nothing to work out (under the floorboards the slats still limit sight).
+		if (!length(loft_wall_pieces) && isnull(loft_floor.peek_sight))
 			loft_wall_sight_clear()
 			return
 		var/list/size = getviewsize(client.view)
