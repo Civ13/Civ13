@@ -120,16 +120,20 @@
 
 /obj/structure/vending/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (is_tool(W, TOOL_WRENCH))
+		var/was_anchored = anchored
 		playsound(loc, 'sound/items/Ratchet.ogg', 100, TRUE)
-		if (anchored)
+		if (was_anchored)
 			user.visible_message("[user] begins unsecuring \the [src] from the floor.", "You start unsecuring \the [src] from the floor.")
 		else
 			user.visible_message("[user] begins securing \the [src] to the floor.", "You start securing \the [src] to the floor.")
 
-		if (do_after(user, 20, src))
-			if (!src) return
-			to_chat(user, "<span class='notice'>You [anchored? "un" : ""]secured \the [src]!</span>")
-			anchored = !anchored
+		if (!do_after(user, 20, src) || QDELETED(src))
+			return
+		if (anchored != was_anchored)
+			to_chat(user, SPAN_NOTICE("Someone already [anchored ? "secured" : "unsecured"] \the [src]."))
+			return
+		anchored = !was_anchored
+		to_chat(user, SPAN_NOTICE("You [anchored ? "secured" : "unsecured"] \the [src]!"))
 		return
 
 	if (is_tool(W, TOOL_HAMMER))
