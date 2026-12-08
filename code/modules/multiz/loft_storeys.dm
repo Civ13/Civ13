@@ -781,7 +781,8 @@ var/global/list/loft_treads = null
 		return FALSE
 	if (fold)
 		for (var/mob/living/L in loc)
-			if (!L.loft_floor)
+			// Brushing the stairs' tile from the next one (pixel steps) is not standing on them.
+			if (!L.loft_floor && L.loc == loc)
 				if (user)
 					to_chat(user, SPAN_WARNING("[L == user ? "You are" : "Someone is"] on the stairs."))
 				return FALSE
