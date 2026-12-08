@@ -44,6 +44,7 @@
 		S.icon_state = "[planttype]plastic4"
 		S.desc = "A pot with a plastic leaf plant, it won't fool anybody but it looks nice."
 
+	S.anchored = anchored
 	S.filled_type = /obj/item/stack/material/plastic
 	to_chat(user, "You finish moulding the plastic.")
 	qdel(src)
@@ -194,7 +195,8 @@
 			to_chat(user, "You start removing the plant from the pot.")
 			if (do_after(user, 15, src))
 				remove_potted_plant()
-				new /obj/structure/plant_pot/clay/light(loc)
+				var/obj/structure/plant_pot/empty_pot = new /obj/structure/plant_pot/clay/light(loc)
+				empty_pot.anchored = anchored
 				qdel(src)
 				return
 
@@ -267,6 +269,7 @@
 			if (do_after(user, 15, src))
 				to_chat(user, "You finish [plantverb] the [WS.name]...")
 				var/obj/structure/plant_pot/clay/light/filled/S = new /obj/structure/plant_pot/clay/light/filled(loc)
+				S.anchored = anchored
 				S.icon_state = "[planttype][WS.plant]"
 				S.desc = "A pot with a purely decorative [WS.plant] plant."
 				S.filled_type = WS.type
@@ -306,7 +309,8 @@
 			to_chat(user, "You start removing the plant from the planter.")
 			if (do_after(user, 15, src))
 				remove_potted_plant()
-				new /obj/structure/plant_pot/medium_planter/clay/yellow(loc)
+				var/obj/structure/plant_pot/empty_pot = new /obj/structure/plant_pot/medium_planter/clay/yellow(loc)
+				empty_pot.anchored = anchored
 				qdel(src)
 				return
 
@@ -407,6 +411,7 @@
 				if (!WS.use(1))
 					return
 				var/obj/structure/plant_pot/medium_planter/clay/yellow/filled/S = new(site)
+				S.anchored = anchored
 				S.icon_state = "[planttype][plant][design == "Wavy Coconut Tree" ? "2" : ""]"
 				S.desc = "A planter with a purely decorative [plant] plant."
 				S.filled_type = seed_type
