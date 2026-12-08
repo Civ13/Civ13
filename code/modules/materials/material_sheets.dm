@@ -656,7 +656,8 @@
 	return ..()
 
 /obj/item/stack/material/wood/persistence_runtime_var(key)
-	return key == "splitting_in_progress" || ..()
+	// A burn is a spawn() that a load loses, so a reload must not keep the stack on fire.
+	return key == "splitting_in_progress" || key == "onfire" || key == "ash_production" || ..()
 
 /obj/item/stack/material/wood/proc/log_cutting_valid(obj/item/tool, mob/living/human/user, atom/source_loc, turf/site, cost)
 	return plank_making_allowed(user) && !woodwork_owner && hide_worker_can_reach(user, src) && loc == source_loc && get_turf(src) == site && !onfire && amount >= cost && !QDELETED(tool) && tool.loc == user && user.item_is_in_hands(tool) && (istype(tool, /obj/item/weapon/material/hatchet) || istype(tool, /obj/item/weapon/saw))
@@ -728,6 +729,9 @@
 				visible_message("<span class = 'red'>[user.name] sets the [src] on fire.</span>")
 				return
 	return ..()
+
+/obj/item/stack/material/woodplank/persistence_runtime_var(key)
+	return key == "onfire" || key == "ash_production" || ..()
 
 /obj/item/stack/material/woodplank/update_icon()
 	if (amount >= 200)

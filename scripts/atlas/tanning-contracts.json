@@ -3,7 +3,7 @@
   "sources": {
     "code/game/objects/items/stacks/sheets/leather.dm": "b4528e4e7f02b981f340a62461b542f9f7f0c90318d0beea90573e98d748f5db",
     "code/modules/1713/animal_harvest.dm": "f77e18a8ec0055b99aff045d8f17aed02ca0976593a6fb63842b735459b5c728",
-    "code/modules/materials/material_sheets.dm": "d2df19ca37e87e9356107341a53d7552d08aab12cd9f6bcfad6d80160b5ba22d",
+    "code/modules/materials/material_sheets.dm": "dcc09dbce40545e344f3819dbd586b648d4e095b8bd6cbc0c088fb4b8bb09104",
     "code/game/objects/structures/converters.dm": "98eb5b67f485740420afff12d07c215489868328d3367a8a7e594c817ef5fea5",
     "code/modules/materials/materials.dm": "7b274a9fcb6b0157284a3ce63f0b90d71410efce56e90fbcebcdd70e55af7736"
   },

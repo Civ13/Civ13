@@ -12,7 +12,8 @@
 	ntype = "mast"
 	var/sails_on = FALSE
 
-/obj/structure/vehicleparts/movement/sail/premade/New()
+// The saved sail comes back as saved contents; only a fresh mast gets one.
+/obj/structure/vehicleparts/movement/sail/premade/on_runtime_spawn()
 	..()
 	sails = new/obj/item/sail(src)
 	update_icon()

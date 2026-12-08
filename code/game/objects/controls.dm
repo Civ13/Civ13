@@ -206,6 +206,14 @@
 	icon_state = raise ? "gate1" : "gate0"
 	density = !raise
 
+/// A reload loses the finish timer, so settle the iron grid from its saved open flag.
+/obj/structure/gate/after_load()
+	..()
+	if (is_iron_grid_gate())
+		iron_grid_moving = FALSE
+		icon_state = open ? "gate1" : "gate0"
+		density = !open
+
 /obj/structure/gate/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (istype(W, /obj/item/weapon/siegeladder))
 		var/obj/item/weapon/siegeladder/ladder = W
@@ -264,6 +272,15 @@
 	if (isturf(T))
 		T.recalc_atom_opacity()
 		T.reconsider_lights()
+
+/// The controls change open at once but the look only after a spawn(), so rebuild it from open.
+/obj/structure/gate/blast/after_load()
+	..()
+	var/garage = istype(src, /obj/structure/gate/blast/garage)
+	icon_state = open ? (garage ? "garage_open" : "blastopen") : (garage ? "garage_closed" : "blast")
+	density = !open
+	opacity = !open
+	refresh_gate_lighting()
 
 /obj/structure/gate/blast/garage
 	name = "garage shutter"

@@ -56,6 +56,17 @@
 	processing_objects += src
 	global.blood += src
 
+// drytime is a world.time stamp; keep the fresh one New() sets on load.
+/obj/effect/decal/cleanable/blood/persistence_runtime_var(key)
+	if (key == "drytime")
+		return TRUE
+	return ..()
+
+/obj/effect/decal/cleanable/blood/after_load()
+	..()
+	if (!amount)
+		processing_objects -= src
+
 /obj/effect/decal/cleanable/blood/process()
 	if (world.time > drytime)
 		dry()

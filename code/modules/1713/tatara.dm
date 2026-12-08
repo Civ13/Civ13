@@ -417,6 +417,11 @@ var/global/list/kanna_channel_stock = list()
 	if (!QDELETED(src))
 		icon_state = "kanna_channel"
 
+/// Nobody is washing after a load, so drop a saved working icon.
+/obj/structure/kanna_channel/after_load()
+	..()
+	stop_washing()
+
 /obj/structure/kanna_channel/attack_hand(mob/living/human/H)
 	if (!istype(H) || !start_washing(H))
 		return

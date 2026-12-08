@@ -296,6 +296,12 @@ var/global/list/degaussing_coils = list()
 		return
 	H.visible_message(SPAN_NOTICE("[H] winds the cables in. \The [C.name] has been wiped."))
 
+// A reload ends any wiping in progress, so show the idle station.
+/obj/structure/wiping_station/after_load()
+	..()
+	busy = FALSE
+	icon_state = "wiping_station"
+
 // ---- Keeping the wipe across a save ----
 
 /obj/structure/vessel_helm

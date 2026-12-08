@@ -172,6 +172,10 @@ var/global/list/windmill_pumps = list()
 	..()
 	set_running(on && fuel > 0)
 
+/obj/structure/cellar_pump/steam/after_load()
+	..()
+	set_running(on && fuel > 0)
+
 /obj/structure/cellar_pump/steam/cellar_minute()
 	if (on)
 		fuel = max(0, fuel - 1)

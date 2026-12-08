@@ -417,9 +417,22 @@
 	var/rotten = FALSE
 	flags = FALSE
 
-/obj/item/weapon/chicken_carcass/New()
+/obj/item/weapon/chicken_carcass/on_runtime_spawn()
 	..()
+	start_rot()
+
+/obj/item/weapon/chicken_carcass/after_load()
+	..()
+	start_rot()
+
+/obj/item/weapon/chicken_carcass/proc/start_rot()
+	if (rotten)
+		spawn(3600)
+			qdel(src)
+		return
 	spawn(3000) //5 minutes
+		if (rotten)
+			return
 		icon_state = "rotten_[icon_state]"
 		name = "rotten [name]"
 		rotten = TRUE
@@ -821,6 +834,11 @@
 	var/input // name of the loaded item; the item itself is deleted on insertion
 	var/output_amount = 0
 	var/tmp/cranking = FALSE // one crank per batch, whoever turns it
+
+// A crank interrupted by a save does not survive the load: show the idle look for the batch.
+/obj/structure/meat_grinder/after_load()
+	..()
+	icon_state = input != null ? full_state : empty_state
 
 /obj/structure/meat_grinder/attack_hand(mob/living/human/user as mob)
 	if (input != null)

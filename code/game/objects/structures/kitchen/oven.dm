@@ -538,18 +538,32 @@
 	not_movable = TRUE
 	not_disassemblable = TRUE
 	looping = TRUE
+	var/tmp/loops_resumed = FALSE // after_load restarts the burn loops only once.
+
+/obj/structure/oven/big/persistence_runtime_var(key)
+	return key == "loops_resumed" || ..()
 
 /obj/structure/oven/big/New()
 	..()
-	fuel = 10 // 10 mins
-	on = TRUE
-	set_light(5)
-	keep_fire_on()
-	keep_sound_on()
+	// A load restores the saved fuel and lit state; after_load() resumes the loops.
+	if (!persistence_saved_atom_construction)
+		fuel = 10 // 10 mins
+		on = TRUE
+		set_light(5)
+		keep_fire_on()
+		keep_sound_on()
 	spawn(50)
 		if (map && map.ID == MAP_ANTARCTICA)
 			var/obj/map_metadata/antarctica/ANT = map
 			ANT.furnace = src
+
+/obj/structure/oven/big/after_load()
+	..()
+	if (loops_resumed)
+		return
+	loops_resumed = TRUE
+	keep_fire_on()
+	keep_sound_on()
 
 /// Keeps the oven sound looping while it is lit.
 /obj/structure/oven/big/proc/keep_sound_on()

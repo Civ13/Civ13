@@ -102,6 +102,12 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 	desc = "A match. This one has seen better days."
 	processing_objects -= src
 
+// A match saved while lit keeps burning down after a load.
+/obj/item/weapon/flame/match/after_load()
+	..()
+	if (lit)
+		processing_objects |= src
+
 //////////////////
 //FINE SMOKABLES//
 //////////////////

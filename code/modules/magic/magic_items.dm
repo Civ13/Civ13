@@ -511,7 +511,7 @@
 	w_class = ITEM_SIZE_LARGE
 	value = 120
 	var/cooldown_time = 0
-	var/active = FALSE
+	var/tmp/active = FALSE
 
 /obj/item/weapon/dead_zone_battery/attack_self(mob/user)
 	if (!ishuman(user))

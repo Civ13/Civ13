@@ -240,6 +240,11 @@ var/global/list/train_lamps = list()
 	train_lamps -= src
 	return ..()
 
+// The light source is runtime-only: rebuild it from the saved shade.
+/obj/item/train_lamp/after_load()
+	..()
+	update_icon()
+
 // Turns the shade. Returns what the lamp shows now.
 /// Sets the lamp shade to white, red or green, or none for anything else. Returns the shade.
 /obj/item/train_lamp/proc/set_shade(new_shade)

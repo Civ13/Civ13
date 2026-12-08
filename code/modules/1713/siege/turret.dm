@@ -40,7 +40,7 @@
 
 	var/list/weapons = list()
 	var/selected_weapon = 1
-	var/is_firing = FALSE
+	var/tmp/is_firing = FALSE // tmp: the fire() loop is a spawn, lost on a reload
 
 	var/broken = FALSE
 
