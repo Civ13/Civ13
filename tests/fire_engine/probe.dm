@@ -54,6 +54,7 @@ var/fire_p_runtime_error = FALSE
 		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		fire_p_checks()
+		fire_p_combined_water()
 	catch(var/exception/e)
 		fire_p_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = fire_p_failures, "runtime_error" = fire_p_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -88,3 +89,35 @@ var/fire_p_runtime_error = FALSE
 	H.update_icon()
 	fire_p_check(H.icon_state == "fire_hydrant" && !H.hydrant_water(), "shut, it gives nothing")
 	fire_p_check(H.fluid_demand("water") == H.water_capacity - H.water_store, "pumped pipes can fill a hydrant")
+
+/proc/fire_p_combined_water()
+	var/obj/structure/fire_pump/steam/engine = new(locate(23, 10, 1))
+	var/obj/structure/fire_hydrant/first = new(locate(22, 10, 1))
+	first.open = TRUE
+	first.water_store = 8
+	engine.water = 12
+	fire_p_check(engine.water_left() == 20 && engine.draw_water(20) && first.water_store == 0 && engine.water == 0, "steam engine combines a nearly empty hydrant and tub into one jet")
+	first.water_store = 8
+	engine.water = 11
+	fire_p_check(engine.water_left() == 19 && !engine.draw_water(20) && first.water_store == 8 && engine.water == 11, "steam engine keeps both supplies if they cannot together fill a jet")
+	var/obj/structure/fire_hydrant/second = new(locate(24, 10, 1))
+	second.open = TRUE
+	second.water_store = 9
+	engine.water = 6
+	fire_p_check(engine.water_left() == 23 && engine.draw_water(20) && first.water_store == 0 && second.water_store == 0 && engine.water == 3, "two small hydrants combine and the engine takes only the remainder from its tub")
+
+	var/obj/structure/fire_pump/reel/reel = new(locate(15, 24, 1))
+	var/obj/structure/fire_hydrant/hydrant = new(locate(14, 24, 1))
+	var/obj/structure/sink/sink = new(locate(16, 24, 1))
+	hydrant.open = TRUE
+	hydrant.water_store = 13
+	sink.volume = 10
+	fire_p_check(!hydrant.main_feed() && reel.water_left() == 23, "reel can reach a finite hydrant and a sink that are two tiles apart")
+	fire_p_check(reel.draw_water(20) && sink.volume == 3 && hydrant.water_store == 0, "reel pays for a jet using both the sink and the hydrant")
+	hydrant.water_store = 9
+	sink.volume = 8
+	fire_p_check(!reel.draw_water(20) && sink.volume == 8 && hydrant.water_store == 9, "reel does not consume partially available water on a failed jet")
+	var/obj/structure/fire_hydrant/full = new(locate(14, 25, 1))
+	full.open = TRUE
+	full.water_store = 25
+	fire_p_check(reel.draw_water(20) && full.water_store == 5 && hydrant.water_store == 9 && sink.volume == 8, "a single full source still supplies the whole jet while leaving smaller supplies alone")
