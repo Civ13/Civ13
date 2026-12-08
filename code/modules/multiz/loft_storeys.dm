@@ -778,6 +778,71 @@ var/global/list/loft_treads = null
 	way = way > 0 ? 1 : -1
 	set_aim_into_floor(aim_into_floor == way ? 0 : way)
 
+// The HUD's up and down buttons (updown_buttons.dm) take loft stairs and
+// floor hatches: up the stairs or down the hatch from the room, back the other
+// way from the top of them.
+/// Returns the stairs or hatch this human could take in direction (UP or DOWN), or null.
+/mob/living/human/proc/updown_loft_stairs(direction)
+	var/turf/here = get_turf(src)
+	if (!here || !isturf(loc))
+		return null
+	if (!loft_floor)
+		for (var/obj/structure/loft_stairs/S in here)
+			if ((S.storey > 0) == (direction == UP))
+				return S
+		return null
+	// Toward the room: down from a loft, up out of a crawlspace.
+	if ((loft_floor.storey > 0) != (direction == DOWN))
+		return null
+	for (var/turf/T in orange(1, here))
+		for (var/obj/structure/loft_stairs/S in T)
+			if (S.top_turf() == here && S.storey == loft_floor.storey)
+				return S
+	return null
+
+/// Returns what the up or down button would do with loft stairs or a hatch here, or null.
+/mob/living/human/proc/updown_loft_offer(direction)
+	var/obj/structure/loft_stairs/S = updown_loft_stairs(direction)
+	if (!S)
+		return null
+	if (!loft_floor)
+		return S.storey > 0 ? "Climb [S]" : "Squeeze down through [S]"
+	return S.storey > 0 ? "Go down [S]" : "Climb out through [S]"
+
+/// Takes loft stairs or a hatch in direction (UP or DOWN). Returns TRUE if there were some to take.
+/mob/living/human/proc/updown_loft_press(direction)
+	var/obj/structure/loft_stairs/S = updown_loft_stairs(direction)
+	if (!S)
+		return FALSE
+	if (!loft_floor)
+		loft_climb(S)
+		return TRUE
+	var/why = S.descent_refusal(src)
+	if (why)
+		to_chat(src, SPAN_WARNING(why))
+		return TRUE
+	loft_leave(get_turf(S))
+	return TRUE
+
+// The HUD's up and down buttons (updown_buttons.dm) aim the same way when a
+// gun is in hand and there is no way up or down to take.
+/// Returns what the up or down button would do with a gun in hand (direction UP or DOWN), or null.
+/mob/living/human/proc/updown_aim_offer(direction)
+	if (!istype(get_active_hand(), /obj/item/weapon/gun))
+		return null
+	var/way = direction == UP ? 1 : -1
+	if (aim_into_floor == way)
+		return "Aim level again"
+	return way > 0 ? "Aim up into the ceiling" : "Aim down into the floor"
+
+/// Aims up or down (direction UP or DOWN) with a gun in hand, or levels the aim. Returns TRUE if it did.
+/mob/living/human/proc/updown_aim(direction)
+	if (!istype(get_active_hand(), /obj/item/weapon/gun))
+		return FALSE
+	var/way = direction == UP ? 1 : -1
+	set_aim_into_floor(aim_into_floor == way ? 0 : way)
+	return TRUE
+
 /// Sets where this human fires blind: 1 up, -1 down, 0 level, and says so.
 /mob/living/human/proc/set_aim_into_floor(way)
 	aim_into_floor = way

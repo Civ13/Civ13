@@ -443,8 +443,11 @@ var/loft_storeys_probe_hit_damage = 0
 	loft_storeys_probe_assert(loft_at(both, 1) && loft_at(both, -1) && loft_at(both, 1) != loft_at(both, -1), "both_storeys_on_one_tile")
 	var/mob/living/human/loft_storeys_probe/jo = loft_storeys_probe_actor(25, 5, "Jo")
 	var/mob/living/human/loft_storeys_probe/kim = loft_storeys_probe_actor(28, 5, "Kim")
-	loft_storeys_probe_assert(jo.loft_climb(up_stairs) && storey_of(jo) == 1 && jo.loc == locate(26, 5, 1), "up_onto_the_loft_over_the_crawlspace")
-	loft_storeys_probe_assert(kim.loft_climb(down_hatch) && storey_of(kim) == -1 && kim.loc == locate(27, 5, 1), "down_under_the_floor_under_the_loft")
+	// The HUD's up and down buttons take the stairs and the hatch.
+	loft_storeys_probe_assert(jo.updown_loft_offer(UP) && !jo.updown_loft_offer(DOWN) && kim.updown_loft_offer(DOWN) && !kim.updown_loft_offer(UP), "buttons_offer_stairs_and_hatch")
+	loft_storeys_probe_assert(jo.updown_loft_press(UP) && storey_of(jo) == 1 && jo.loc == locate(26, 5, 1), "up_onto_the_loft_over_the_crawlspace")
+	loft_storeys_probe_assert(kim.updown_loft_press(DOWN) && storey_of(kim) == -1 && kim.loc == locate(27, 5, 1), "down_under_the_floor_under_the_loft")
+	loft_storeys_probe_assert(jo.updown_loft_offer(DOWN) && !jo.updown_loft_offer(UP) && kim.updown_loft_offer(UP) && !kim.updown_loft_offer(DOWN), "buttons_offer_the_way_back")
 	kim.loft_moved_at = 0
 	loft_storeys_probe_assert(kim.loft_step(WEST) && kim.loc == both && storey_of(kim) == -1, "crawler_under_the_loft_walker")
 	loft_storeys_probe_assert(loft_walkable(both, null, 1) == null && loft_walkable(both, kim, -1) == kim.loft_floor, "crowding_counts_per_storey")
@@ -516,6 +519,10 @@ var/loft_storeys_probe_hit_damage = 0
 		loft_storeys_probe_assert(lee.aim_into_floor == -1, "shift_down_aims_down")
 		lee.aim_floor_key(-1)
 		loft_storeys_probe_assert(lee.aim_into_floor == 0, "same_key_levels_the_aim")
+		// The HUD's up and down buttons, with no way up or down here.
+		loft_storeys_probe_assert(lee.updown_aim_offer(UP) == "Aim up into the ceiling", "up_button_offers_to_aim")
+		loft_storeys_probe_assert(lee.updown_aim(DOWN) && lee.aim_into_floor == -1 && lee.updown_aim_offer(DOWN) == "Aim level again", "down_button_aims_down")
+		loft_storeys_probe_assert(lee.updown_aim(DOWN) && lee.aim_into_floor == 0, "down_button_again_levels")
 
 /world/New()
 	OpenPort("none")
