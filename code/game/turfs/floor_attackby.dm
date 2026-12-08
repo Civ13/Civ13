@@ -134,10 +134,19 @@
 
 	if (istype(src, /turf/floor/beach/water))
 		var/turf/floor/beach/water/WT = src
+		var/source_x = x
+		var/source_y = y
+		var/source_z = z
 		if (istype(C, /obj/item/weapon/reagent_containers/glass) || istype(C, /obj/item/weapon/reagent_containers/food/drinks))
 			var/obj/item/weapon/reagent_containers/RG = C
 			if (istype(RG) && RG.is_open_container() && !(istype(RG,/obj/item/weapon/reagent_containers/glass/fire_extinguisher)))
+				if (!is_liquid_water(WT))
+					to_chat(user, SPAN_WARNING("The water is frozen. Break the ice first."))
+					return TRUE
 				if (do_after(user, 15, src, check_for_repeats = FALSE))
+					var/turf/current = locate(source_x, source_y, source_z)
+					if (current != WT || !is_liquid_water(current) || QDELETED(RG) || !RG.reagents || !RG.is_open_container())
+						return TRUE
 					var/sumex = 0
 					var/germs = WT.water_germ_level()
 					if (germs > 0)
@@ -158,13 +167,21 @@
 						drawer.arcane_drew_water(RG)
 				return
 		if (istype(C, /obj/item/clothing) && !busy)
+			if (!is_liquid_water(WT))
+				to_chat(user, SPAN_WARNING("The water is frozen. Break the ice first."))
+				return TRUE
 			var/obj/item/clothing/CL = C
 			to_chat(usr, SPAN_NOTICE("You start washing \the [C]."))
 			var/turf/location = user.loc
 
 			busy = TRUE
 			sleep(40)
+			if (QDELETED(src))
+				return
 			busy = FALSE
+			var/turf/current = locate(source_x, source_y, source_z)
+			if (current != WT || !is_liquid_water(current))
+				return
 
 			if (user.loc != location) return				//User has moved
 			if (!C) return 								//Item's been destroyed while washing
@@ -1309,15 +1326,22 @@
 	if (!ishuman(H))
 		return
 	if (H.a_intent == I_GRAB)
+		if (!is_liquid_water(src))
+			to_chat(H, SPAN_WARNING("The water is frozen. Break the ice first."))
+			return
 		if (salty)
 			to_chat(H, SPAN_WARNING("It's probably not a good idea to drink saltwater."))
 			return
 		to_chat(H, SPAN_NOTICE("You start drinking some water from the ground..."))
+		var/source_x = x
+		var/source_y = y
+		var/source_z = z
 		var/kneel = H.body_motion_kneel(src, 50, BODY_MOTION_FULL)
 		var/drank = do_after(H,50,src)
 		if (kneel)
 			H.body_motion_stop(kneel, 3)
-		if (!drank)
+		var/turf/current = locate(source_x, source_y, source_z)
+		if (!drank || current != src || !is_liquid_water(current))
 			return
 		var/watertype = "water"
 		if (radiation > 0)
