@@ -161,8 +161,7 @@ var/global/list/weather_vanes = list()
 
 /// Returns TRUE when the vane is not outside.
 /obj/structure/weather_vane/proc/sheltered()
-	var/area/place = get_area(src)
-	return !istype(place) || place.location != AREA_OUTSIDE
+	return !weather_instrument_open(src)
 
 /// Turns the vane icon to show the wind direction when it stands outside.
 /obj/structure/weather_vane/proc/turn_to_wind()
