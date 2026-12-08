@@ -1319,7 +1319,7 @@ A **pedal bicycle** is a one-person vehicle that runs on your own legs: no engin
 The bicycle parked (top) and ridden (bottom).
 
 1.  With one hand free, click-drag your character onto the bicycle. You take the **handlebars** in that hand.
-2.  **Press Z** (use the handlebars) or **W** to start pedaling, and **S** to brake. **A** and **D** (or the left and right arrow keys) turn the bicycle left and right while you hold them, and it keeps rolling the way it points, so it rides at any angle and carves a curve when you turn at speed. It glides smoothly rather than jumping from tile to tile, and you can line it up anywhere. **Ctrl and a direction key** swings it round to face straight that way, square with the tiles; stopped, it also settles back onto the middle of its tile.
+2.  **Press Z** (use the handlebars) or **W** to start pedaling, and **S** to brake. **A** and **D** (or the left and right arrow keys) turn the bicycle left and right while you hold them, and it keeps rolling the way it points, so it rides at any angle and carves a curve when you turn at speed. It glides smoothly rather than jumping from tile to tile, and you can line it up anywhere. **Ctrl and a direction key** swings it round to face straight that way, square with the tiles; stopped, it also settles back onto the middle of its tile. Riding at an angle into a wall, it slides along the wall and on round its end instead of stopping.
 3.  **Press C**, or Z again, to brake. Click the bicycle to get off.
 
 What makes it fast or slow:
@@ -1417,7 +1417,7 @@ Mount your bike by click-dragging your icon onto the bike. You can get off by cl
 handle bars in hand (this also shuts off the bike. Two clicks - shut off
 the bike, then another on to get off).You **turn on/increase speed of the
 bike by pressing Z** or **W**. You can **stop/decrease speed by pressing C** or **S**.
-The bike glides smoothly instead of jumping tile by tile. **A** and **D** (or the left and right arrow keys) turn it left and right while you hold them, and it drives the way it points, so it goes at any angle and carves a curve when you turn at speed. **Ctrl and a direction key** swings it straight again, square with the tiles; stopped, it also settles back onto the middle of its tile. Taken out of gear, it rolls on for about half a tile before it stops. A forklift steers the same way, turning a little more slowly.
+The bike glides smoothly instead of jumping tile by tile. **A** and **D** (or the left and right arrow keys) turn it left and right while you hold them, and it drives the way it points, so it goes at any angle and carves a curve when you turn at speed. **Ctrl and a direction key** swings it straight again, square with the tiles; stopped, it also settles back onto the middle of its tile. At an angle into a wall, it slides along it and on round its end instead of stopping. Taken out of gear, it rolls on for about half a tile before it stops. A forklift steers the same way, turning a little more slowly.
 Drive safe out there!
 
 ### Modular ships
