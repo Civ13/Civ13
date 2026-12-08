@@ -153,6 +153,24 @@ class ContextMfdSources(unittest.TestCase):
     def test_work_native_checks(self):
         self.assertIn('room_fixture_context_work(owner)', ROOM_PROBE)
 
+    def test_knowledge_needs_gear(self):
+        marks = body(TRAVEL, '/obj/context_travel_survey/proc/known_marks(')
+        self.assertIn('has_radio()', marks)
+        self.assertIn('M.owner == owner', marks)
+        self.assertIn('known_marks()', body(TRAVEL, '/obj/context_travel_survey/proc/marks('))
+        self.assertNotIn('field_marks_for(owner)))', TRAVEL)
+        self.assertIn('"temp" = has_thermometer() ? celsius : null', TRAVEL)
+        for proc in ('marks(', 'route(', 'edges(', 'finds(', 'places('):
+            self.assertIn('measured(', body(TRAVEL, '/obj/context_travel_survey/proc/' + proc))
+
+    def test_places_travel_and_are_bounded(self):
+        cond = (ROOT / 'code/modules/persistence/region_travel_condition.dm').read_text(encoding='utf-8')
+        self.assertIn('context_places_clean(C["places"])', cond)
+        self.assertIn('C["places"] = remembered_places', cond)
+        self.assertIn('#define CONTEXT_PLACES_MAX 10', TRAVEL)
+        self.assertIn('strip_html_properly(name)', body(TRAVEL, '/mob/living/human/proc/remember_place('))
+        self.assertIn('remembered places travel with the character', ROOM_PROBE)
+
 
 if __name__ == '__main__':
     unittest.main()
