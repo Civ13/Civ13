@@ -43,6 +43,7 @@ var/pine_tea_runtime_error = FALSE
 		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		pine_tea_strip_checks()
+		pine_tea_pickup_checks()
 		pine_tea_vessel_checks()
 		pine_tea_brew_checks()
 		pine_tea_drink_checks()
@@ -137,3 +138,14 @@ var/pine_tea_runtime_error = FALSE
 	pine_tea_check(!handbook_scurvy_lines(null, H).len, "no scurvy, no handbook line")
 	qdel(B)
 	qdel(H)
+
+/proc/pine_tea_pickup_checks()
+	var/turf/site = locate(18, 6, 1)
+	var/obj/structure/wild/tree/live_tree/pine/snow/P = new(locate(18, 7, 1))
+	var/mob/living/human/pine_tea_probe/H = new(site)
+	var/obj/item/stack/pine_needles/loose = new(site, 9)
+	H.a_intent = I_GRAB
+	pine_tea_check(pine_strip_attack_hand(P, H), "the player strips a pine beside a loose needle pile")
+	var/obj/item/stack/pine_needles/held = locate() in H
+	pine_tea_check(held && held.amount == 2 && held != loose, "the two newly gathered handfuls go to a hand")
+	pine_tea_check(loose.loc == site && loose.amount == 9, "the existing floor pile is not changed by handing over the harvest")
