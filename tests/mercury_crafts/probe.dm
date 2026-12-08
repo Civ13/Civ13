@@ -70,6 +70,24 @@ var/eco_runtime_error = FALSE
 	eco_check(F.reagents.get_reagent_amount("mercury") == 15 && A.mercury_burden == (signal_fire_open_sky(T) ? 0.5 : 1), "silvering uses 5u and the silverer breathes 1 ([A.mercury_burden])")
 	eco_check(M.item_type == /obj/item/mirror && initial(U.item_type) == /obj/item/mirror/unsilvered, "a bare mirror comes down bare, a silvered one silvered")
 
+	// Taking an intact mirror down must not lose paid materials.
+	var/obj/item/weapon/hammer/hammer = new(A)
+	var/turf/tinned_site = locate(6, 6, 1)
+	var/obj/structure/mirror/unsilvered/tinned = new(tinned_site)
+	tinned.attackby(Tin, A)
+	eco_check(tinned.tinned && Tin.amount == 1, "preparing the second mirror pays for one tin sheet")
+	tinned.attackby(hammer, A)
+	var/obj/item/stack/material/tin/refund = locate() in tinned_site
+	eco_check(QDELETED(tinned) && (locate(/obj/item/mirror/unsilvered) in tinned_site), "unfastening returns the intact unfinished mirror")
+	eco_check(refund?.amount == 1 && F.reagents.get_reagent_amount("mercury") == 15, "unfastening a tinned mirror gives back the paid tin, not any quicksilver")
+
+	var/turf/bare_site = locate(4, 6, 1)
+	var/obj/structure/mirror/unsilvered/bare = new(bare_site)
+	bare.attackby(hammer, A)
+	eco_check(QDELETED(bare) && (locate(/obj/item/mirror/unsilvered) in bare_site) && !(locate(/obj/item/stack/material/tin) in bare_site), "taking down a bare mirror does not create tin")
+	M.attackby(hammer, A)
+	eco_check(QDELETED(M) && (locate(/obj/item/mirror) in T) && !(locate(/obj/item/stack/material/tin) in T), "taking down a finished mirror keeps the backing on it")
+
 	// The instruments
 	var/obj/item/weapon/barometer/empty/B = new(locate(1, 1, 1))
 	B.attackby(F, A)
