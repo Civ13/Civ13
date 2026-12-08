@@ -11,7 +11,7 @@
 // when it has none: its reading as a table of names and values, lists
 // flattened, so a vehicle's new page shows before it gets art. Renderers are
 // kept by the vehicle's kind and the page (PAGES in the script: 'train/DRIVE',
-// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
+// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
 // of vehicle may each have a page of the same name. A page's keys and orders
 // work only under its own kind.
 //
@@ -156,6 +156,30 @@
 //   is everything wrong just now as strips, worst first. Their panels are
 //   rewritten only when what they show changes, so a click or a scrolled
 //   list is not lost to the next reading.
+//
+// The building plan (kind "building", code/modules/multiz/storey_plan_mfd.dm):
+//
+// - PLAN: one storey of the building round the viewer as a floor plan, north
+//   up, in the house designer's symbols (house_designer.dm) on dark glass:
+//   floors by what they are laid of, walls, doors, windows, pillars, braces,
+//   stairs and fittings, the storey under it drawn faint (over a storey under
+//   the floor, the ground floor's walls), a red frame on a tile at fault and
+//   the viewer as an amber mark, only on the storey they stand on. Beside it
+//   the storeys from the top down, the shown one lit, the viewer's marked YOU
+//   and a red dot with the count where tiles are at fault (click one to show
+//   it); the keys UP, DOWN and MY STOREY (PageUp or up, PageDown or down,
+//   Home); the tile last clicked with the server's answer to what holds it
+//   up; and a key to the symbols on the storey shown.
+// - SUPPORT: the same plan with each floor tinted by how it is held (green
+//   with a storey or more to spare, amber at its limit, red sagging or held
+//   by nothing, teal held by a hull or as laid), the supports that hold the
+//   storey drawn brighter than the rest of the storey under it, the tiles
+//   they reach between them lit where no floor is laid yet, with a line
+//   round them, and a dashed square for each pillar or beam that reaches
+//   two tiles or more.
+//   The rows of the storeys come only when they change (R.d.storeys,
+//   R.d.supports): the window keeps the last it had. Both pages share one
+//   body, moved into the page that shows.
 //
 // One block of data where the server puts the first reading: REF, this
 // display's ref for the links, and FIRST (mfd.dm reading()). The server calls
@@ -647,6 +671,27 @@ button.dis u,button.dis:hover u{color:#35626c}
 #c_clear .cbig{font-size:40px;color:#7be495;letter-spacing:8px;text-indent:8px;margin-bottom:12px}
 #c_foot{display:flex;align-items:center;margin-top:6px}
 #c_foot button{flex:0 0 200px;width:200px;text-align:center;margin:0 12px 0 0}
+#bp_main{flex:1 1 0;min-width:0}
+#bp_side{flex:0 0 204px;width:204px;margin-left:8px}
+#bp_cv{cursor:pointer}
+.bs{display:flex;align-items:center;height:21px;box-sizing:border-box;padding:0 6px;margin-bottom:2px;border:1px solid #0e2a33;border-left:3px solid #1c4a55;white-space:nowrap;cursor:pointer}
+.bs:hover{border-color:#9fe8f0}
+.bs.on{background:#0d2630;border-color:#2a7f8f;border-left-color:#9fe8f0;color:#e6fdff;cursor:default}
+.bs .bn{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:1px}
+.bs .bu{flex:0 0 auto;margin-left:6px;font-size:10px;letter-spacing:1px;color:#ffb53d}
+.bs .bf{flex:0 0 auto;margin-left:6px;font-size:10px;color:#ff7a66}
+.bs .bf i{display:inline-block;width:7px;height:7px;border-radius:4px;background:#ff5d4a;margin-right:4px}
+#bp_list{margin-bottom:6px}
+#bp_keys button.dimk,#bp_keys button.dimk:hover{color:#35626c;border-color:#1c4a55;cursor:default}
+#bp_keys button.dimk u{color:#35626c}
+#bp_tile{height:108px;overflow:hidden}
+.bt1{color:#e6fdff;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt1 small{color:#4f8f9a;font-size:10px}
+.bt2{font-size:10px;letter-spacing:1px;margin-top:2px;white-space:nowrap;overflow:hidden}
+.bt3{font-size:11px;line-height:13px;margin-top:4px;color:#9fe8f0}
+#bp_ksec{overflow:hidden}
+.bl{display:flex;align-items:center;height:17px;white-space:nowrap;font-size:10px;letter-spacing:1px;color:#4f8f9a;overflow:hidden}
+.bl canvas{flex:0 0 16px;width:16px;height:16px;margin-right:7px}
 @supports (text-box-trim:trim-both) and (height:1cap){
 #top span,#brand,.sec h2,.sk,.lamp,.nt,.big,.w,.tag,.tc,.tier,button,.cs>span{text-box-trim:trim-both;text-box-edge:cap alphabetic;line-height:normal;height:auto}
 #top{align-items:center}
@@ -708,6 +753,7 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec'><h2>ATTENTION <span id='t_in'></span></h2><div class='in' style='padding-bottom:1px'><div id='t_iss'></div></div></div>
 <div class='sec'><h2>CONSIST <span>the front to the left</span></h2><div id='t_box'><canvas id='consist' width='10' height='10'></canvas></div></div>
 <div class='sec fill' style='display:flex;flex-direction:column'><h2>VEHICLES <span id='t_cnt'></span></h2><div class='in' id='t_tab' style='flex:1 1 0;min-height:0;overflow:hidden;padding:3px 6px 0 6px'></div></div>
+</div></div>
 <div class='pg' id='p_hull_HELM'><div style='display:flex;height:100%'>
 <div class='col' id='h_left'>
 <div class='sec'><h2>TELEGRAPH <span id='h_best'></span></h2><div class='in'><div id='h_tel'></div></div></div>
@@ -925,6 +971,16 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec secf'><h2>CONDITIONS <span id='c_n'></span></h2><div class='in scr' id='c_list' style='padding-bottom:2px'></div></div>
 <div id='c_foot'><button onclick="go('exam')" title='Examine yourself, in the chat'>EXAMINE YOURSELF</button><div class='hint' style='margin:0'>Everything wrong with you just now, the worst first, and what helps.</div></div>
 </div></div>
+<div class='pg' id='p_building_PLAN'><div id='bp_body' style='display:flex;height:100%'>
+<div class='col' id='bp_main'>
+<div class='sec secf'><h2 id='bp_h'>PLAN</h2><div class='cvbox' id='bp_box'><canvas id='bp_cv' width='10' height='10' onclick='bClick(event)' title='Click a tile to ask what holds it up'></canvas></div></div>
+</div>
+<div class='col' id='bp_side'>
+<div class='sec' id='bp_ssec'><h2>STOREYS <span id='bp_sn'></span></h2><div class='in' style='padding-bottom:1px'><div class='scr' id='bp_list'></div><div class='pad' id='bp_keys'><button id='bp_up' onclick="bGo('up')" title='Show the storey above: PageUp or the up arrow'><u>PGUP</u>UP</button><button id='bp_down' onclick="bGo('down')" title='Show the storey below: PageDown or the down arrow'><u>PGDN</u>DOWN</button><button class='wide' id='bp_here' onclick="bGo('here')" title='Back to the storey you stand on: Home'><u>HOME</u>MY STOREY</button></div></div></div>
+<div class='sec' id='bp_tsec'><h2>TILE <span id='bp_tn'></span></h2><div class='in' id='bp_tile'></div></div>
+<div class='sec fill' id='bp_ksec'><h2>KEY</h2><div class='in' id='bp_key' style='padding-top:3px;padding-bottom:0'></div></div>
+</div></div></div>
+<div class='pg' id='p_building_SUPPORT'></div>
 <div class='pg' id='p_GEN'><div id='gen'></div></div>
 <div class='pg' id='p_NONE'><div id='none'>NO PAGE TO SHOW</div></div>
 </div><div id='status'></div></div>
@@ -940,7 +996,7 @@ function num(n,d){n=Number(n);if(isNaN(n))return '-';return n.toFixed(d||0);}
 function pct(n){return Math.round(Math.max(0,Math.min(1,Number(n)||0))*100);}
 function go(order,v){location.href='byond://?src='+REF+';mfd='+order+';p='+encodeURIComponent(R.page||'')+(v===undefined||v===null||v===''?'':';v='+encodeURIComponent(v));}
 function mfdData(j){try{R=JSON.parse(j)||{};}catch(e){return;}render();}
-function mfdSay(t){SAID=String(t||'');saidAt=new Date().getTime();status();}
+function mfdSay(t){SAID=String(t||'');saidAt=new Date().getTime();bSaid(SAID);status();}
 function flash(id){var e=$(id);if(!e)return;e.className+=' hit';setTimeout(function(){e.className=e.className.replace(' hit','');},120);}
 function colour(c,or){return /^#[0-9a-fA-F]{3,8}$/.test(String(c))?c:or;}
 
@@ -982,6 +1038,7 @@ else if(key=='airship/HELM')t=d.summary||'';
 else if(key=='airship/GAS')t='Her gas cells from above, the bow up, each where it hangs from the helm, its gas standing in it from the foot. She sinks with her lift under her load and falls with it under half.';
 else if(key=='hull/DIVE')t='She dives with her tanks trimming every tile of her hull, sealed, patched and pumped dry. Blowing her tanks to surface takes a breath of air for every tile of hull.';
 else if(key=='submersible/DIVE')t='The rose is the last sonar ping, north up: each beam runs out to the rock it met, or to the rim over open water. A hull under half its strength is rated a zone shallower.';
+else if(key=='building/PLAN'||key=='building/SUPPORT')t=bSay(d);
 else if(R.kind=='personal'&&typeof own(PSTAT,String(R.page))=='function')t=PSTAT[R.page](d);
 e.innerHTML=esc(t);
 }
@@ -2849,7 +2906,7 @@ $('vc_fuel').innerHTML=h;
 vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building};
 
 // ---- a character's own pages (personal_mfd.dm): HEALTH, NEEDS, GEAR, CONDITIONS
 // A panel is rewritten only when what it shows changes: the readings come
@@ -3031,6 +3088,208 @@ return t.join(', ')+'. The worst come first, each with what helps.';
 }
 var PSTAT={HEALTH:healthSay,NEEDS:needsSay,GEAR:gearSay,CONDITIONS:condSay};
 
+// ---- the building plan (storey_plan_mfd.dm): PLAN and SUPPORT
+// One body serves both pages: it is moved into the page that shows. The rows
+// of the storeys come only when they change, so the last ones are kept here.
+// The symbols are the house designer's (house_designer.dm), on dark glass.
+var BLD={storeys:null,supports:null,shown:0,size:'',sel:null,ask:0,said:'',geo:null,E:null};
+var BINK='#04090c',BLIGHT='#e7dcc0';
+var BWALL={T:'#8a5a2b',S:'#77726a',C:'#b5b2a8',X:'#5f5145',N:'#8a5a2b',M:'#77726a',D:'#c98f4e',B:'#77726a',F:'#77726a',K:'#77726a',W:'#8a5a2b'};
+var BFLOOR={n:'#14221b',w:'#4d3b22',s:'#3c4144',c:'#565a5b',e:'#33291f',k:'#261f19'};
+var BKIND={T:'wall',S:'wall',C:'wall',X:'wall',D:'door',N:'window',M:'window',R:'pillar',P:'pillar',Y:'pillar',Q:'pillar',B:'brace',K:'brace',W:'brace',F:'brace',U:'stairs','^':'stairs',f:'stairs',H:'ladder',v:'down',x:'land',E:'fit'};
+var BPN={T:'timber wall',S:'stone wall',C:'concrete wall',X:'solid wall',D:'door',N:'timber window',M:'stone window',R:'roof support',P:'stone pillar',Y:'wooden prop',Q:'concrete pillar',B:'buttress',K:'stone corbel',W:'wooden corbel',F:'flying buttress',U:'stairs',H:'ladder','^':'way up',v:'way down',x:'stairs arrive',f:'folded stairs',E:'fitting'};
+var BFN={o:'open air',n:'ground',w:'boards',s:'stone floor',c:'concrete floor',e:'dug earth',k:'crawlspace'};
+// grade: the floor's tint, the colour of its words, the words
+var BGR={g:['#1d5a34',C.green,'HELD, ROOM TO SPARE'],a:['#8a6a1c',C.amber,'HELD AT ITS LIMIT'],r:['#8f2f25',C.red,'SAGGING OR HELD BY NOTHING'],n:['#1c4a55',C.fg,'HELD BY A HULL OR AS LAID']};
+function bch(rows,c,r){var s=rows&&rows[r];if(typeof s!='string'||c<0||c>=s.length)return ' ';return s.charAt(c);}
+function bKind(p){return own(BKIND,p)||'';}
+function bWallish(p){var d=bKind(p);return d=='wall'||d=='window'||d=='door';}
+function bGo(o,v){BLD.ask=0;go(o,v);}
+// Whether a door or window runs west to east: a wall stands beside it there.
+function bAcross(P,c,r){return bWallish(bch(P,c-1,r))||bWallish(bch(P,c+1,r))||!(bWallish(bch(P,c,r-1))||bWallish(bch(P,c,r+1)));}
+// The way from a brace to the wall it serves, [dx,dy]: a flying buttress stands two tiles out.
+function bFace(P,c,r,p){var D=[[0,-1],[0,1],[1,0],[-1,0]],i,n=p=='F'?2:1;if(bKind(p)!='brace')return null;
+for(i=0;i<4;i++)if(bKind(bch(P,c+D[i][0]*n,r+D[i][1]*n))=='wall')return D[i];return [0,-1];}
+function bHatch(g,px,py,k,st){var i;g.save();g.beginPath();g.rect(px,py,k,k);g.clip();g.beginPath();for(i=-k;i<k;i+=st){g.moveTo(px+i+0.5,py+k);g.lineTo(px+i+k+0.5,py);}g.stroke();g.restore();}
+function bFloor(g,f,px,py,k){var i,n;
+if(f=='o'){g.fillStyle='#0a1318';g.fillRect(px,py,k,k);g.fillStyle=C.ring;g.fillRect(px+Math.round(k/2)-1,py+Math.round(k/2)-1,2,2);return;}
+g.fillStyle=own(BFLOOR,f)||C.bed;g.fillRect(px,py,k,k);g.strokeStyle='rgba(0,0,0,0.42)';g.lineWidth=1;
+if(f=='k'){bHatch(g,px,py,k,Math.max(4,Math.round(k/4)));return;}
+g.beginPath();
+if(f=='w'){n=Math.max(2,Math.round(k/8));for(i=1;i<n;i++){g.moveTo(px,py+Math.round(i*k/n)+0.5);g.lineTo(px+k,py+Math.round(i*k/n)+0.5);}}
+else if(f=='s'){g.moveTo(px,py+Math.round(k/2)+0.5);g.lineTo(px+k,py+Math.round(k/2)+0.5);g.moveTo(px+Math.round(k/3)+0.5,py);g.lineTo(px+Math.round(k/3)+0.5,py+k/2);g.moveTo(px+Math.round(2*k/3)+0.5,py+k/2);g.lineTo(px+Math.round(2*k/3)+0.5,py+k);}
+g.stroke();
+if(f=='e'||f=='n'){g.fillStyle=f=='e'?'rgba(0,0,0,0.45)':'rgba(123,228,149,0.2)';g.fillRect(px+Math.round(k*0.24),py+Math.round(k*0.3),2,2);g.fillRect(px+Math.round(k*0.64),py+Math.round(k*0.62),2,2);g.fillRect(px+Math.round(k*0.4),py+Math.round(k*0.8),1,1);}
+}
+// One piece on a tile k pixels a side. across: a door or window runs west to east; face: the way a brace looks to its wall.
+function bPiece(g,p,px,py,k,across,faint,face){var d=bKind(p),col=own(BWALL,p)||BLIGHT,m,i,t;g.save();if(faint)g.globalAlpha=g.globalAlpha*faint;g.lineWidth=1;g.strokeStyle=BINK;
+if(d=='wall'){g.fillStyle=col;g.fillRect(px,py,k,k);
+if(p=='X'){g.strokeStyle='rgba(0,0,0,0.4)';bHatch(g,px,py,k,Math.max(4,Math.round(k/4)));g.strokeStyle=BINK;}
+g.strokeRect(px+0.5,py+0.5,k-1,k-1);g.strokeStyle='rgba(0,0,0,0.45)';g.beginPath();
+if(p=='T'){g.moveTo(px+1,py+Math.round(k/2)+0.5);g.lineTo(px+k-1,py+Math.round(k/2)+0.5);}
+if(p=='S'){g.moveTo(px+1,py+Math.round(k/2)+0.5);g.lineTo(px+k-1,py+Math.round(k/2)+0.5);g.moveTo(px+Math.round(k/2)+0.5,py+1);g.lineTo(px+Math.round(k/2)+0.5,py+k/2);}
+g.stroke();}
+else if(d=='window'){t=Math.max(4,Math.round(k/3));m=Math.round((k-t)/2);g.fillStyle=col;
+if(across){g.fillRect(px,py+m,k,t);g.strokeRect(px+0.5,py+m+0.5,k-1,t-1);g.fillStyle='#bfe3f2';g.fillRect(px+3,py+m+2,k-6,t-4);}
+else{g.fillRect(px+m,py,t,k);g.strokeRect(px+m+0.5,py+0.5,t-1,k-1);g.fillStyle='#bfe3f2';g.fillRect(px+m+2,py+3,t-4,k-6);}}
+else if(d=='door'){t=Math.max(3,Math.round(k/6));g.fillStyle=col;g.strokeStyle=col;g.lineWidth=Math.max(1.5,k/14);g.beginPath();
+if(across){g.fillRect(px,py+k/2-t/2,t,t);g.fillRect(px+k-t,py+k/2-t/2,t,t);g.moveTo(px+t,py+k/2);g.lineTo(px+t,py+2);g.stroke();g.lineWidth=1;g.beginPath();g.arc(px+t,py+k/2,k/2-2,-Math.PI/2,0);g.stroke();}
+else{g.fillRect(px+k/2-t/2,py,t,t);g.fillRect(px+k/2-t/2,py+k-t,t,t);g.moveTo(px+k/2,py+t);g.lineTo(px+k-2,py+t);g.stroke();g.lineWidth=1;g.beginPath();g.arc(px+k/2,py+t,k/2-2,0,Math.PI/2);g.stroke();}}
+else if(d=='pillar'){g.strokeStyle=BLIGHT;
+if(p=='R'){m=Math.round(k*0.26);g.fillStyle='#8a5a2b';g.fillRect(px+m,py+m,k-2*m,k-2*m);g.strokeRect(px+m+0.5,py+m+0.5,k-2*m-1,k-2*m-1);g.beginPath();g.moveTo(px+m,py+m);g.lineTo(px+k-m,py+k-m);g.moveTo(px+k-m,py+m);g.lineTo(px+m,py+k-m);g.stroke();}
+else if(p=='Y'){m=Math.round(k*0.14);t=Math.max(3,Math.round(k*0.2));g.fillStyle='#8a5a2b';g.beginPath();g.rect(px+m+0.5,py+m+0.5,k-2*m-1,t);g.rect(px+Math.round(k/2-t/2)+0.5,py+m+t+0.5,t,k-2*m-t-1);g.fill();g.stroke();g.beginPath();g.moveTo(px+m+2,py+m+t+1);g.lineTo(px+Math.round(k/2-t/2),py+k*0.6);g.moveTo(px+k-m-2,py+m+t+1);g.lineTo(px+Math.round(k/2-t/2)+t+1,py+k*0.6);g.stroke();}
+else{g.fillStyle=p=='Q'?'#b5b2a8':'#77726a';g.beginPath();g.arc(px+k/2,py+k/2,k*0.32,0,Math.PI*2);g.fill();g.stroke();if(p=='Q'){g.strokeStyle=BINK;g.beginPath();g.arc(px+k/2,py+k/2,k*0.14,0,Math.PI*2);g.stroke();}}}
+else if(d=='stairs'){g.strokeStyle=p=='f'?BLIGHT:BINK;
+if(p=='f'){if(g.setLineDash)g.setLineDash([3,2]);}else{g.fillStyle=BLIGHT;g.fillRect(px+2,py+2,k-4,k-4);}
+g.strokeRect(px+2.5,py+2.5,k-5,k-5);if(g.setLineDash)g.setLineDash([]);g.beginPath();for(i=1;i<5;i++){m=Math.round(2+i*(k-4)/5)+0.5;g.moveTo(px+2,py+m);g.lineTo(px+k-2,py+m);}g.stroke();
+g.fillStyle=p=='f'?BLIGHT:BINK;g.beginPath();g.moveTo(px+k/2,py+3);g.lineTo(px+k/2-k*0.16,py+3+k*0.22);g.lineTo(px+k/2+k*0.16,py+3+k*0.22);g.closePath();g.fill();}
+else if(d=='ladder'){m=Math.round(k*0.3);g.lineWidth=Math.max(1.5,k/13);g.strokeStyle='#c98f4e';g.beginPath();g.moveTo(px+m,py+2);g.lineTo(px+m,py+k-2);g.moveTo(px+k-m,py+2);g.lineTo(px+k-m,py+k-2);
+for(i=1;i<5;i++){t=Math.round(i*k/5)+0.5;g.moveTo(px+m,py+t);g.lineTo(px+k-m,py+t);}g.stroke();}
+else if(d=='brace'){m=k/2;g.translate(px+m,py+m);if(face)g.rotate(Math.atan2(face[0],-face[1]));g.fillStyle=col;g.strokeStyle=BLIGHT;g.beginPath();
+// Drawn with the wall side up: a pier and its arch, a wedge, or a bracket.
+if(p=='F'){i=k*0.2;g.moveTo(-i,m-2-2*i);g.lineTo(-k*0.07,-m);g.lineTo(k*0.07,-m);g.lineTo(i,m-2-2*i);g.closePath();g.rect(-i,m-2-2*i,2*i,2*i);}
+else if(p=='B'){g.moveTo(-k*0.38,-m);g.lineTo(k*0.38,-m);g.lineTo(k*0.15,m-2);g.lineTo(-k*0.15,m-2);g.closePath();}
+else{g.moveTo(-k*0.3,-m);g.lineTo(k*0.3,-m);g.lineTo(k*0.1,-m+k*0.36);g.lineTo(-k*0.1,-m+k*0.36);g.closePath();}
+g.fill();g.stroke();}
+else if(d=='down')bOpening(g,px,py,k);
+else if(d=='land'){g.strokeStyle=BLIGHT;if(g.setLineDash)g.setLineDash([3,2]);g.strokeRect(px+2.5,py+2.5,k-5,k-5);if(g.setLineDash)g.setLineDash([]);m=Math.max(2,Math.round(k*0.14));g.fillStyle=BLIGHT;g.fillRect(px+Math.round(k/2)-m,py+Math.round(k/2)-m,2*m,2*m);}
+else if(d=='fit'){m=Math.round(k*0.22);g.fillStyle=C.ring;g.fillRect(px+m,py+m,k-2*m,k-2*m);g.strokeStyle=C.stub;g.strokeRect(px+m+0.5,py+m+0.5,k-2*m-1,k-2*m-1);}
+g.restore();}
+// A way down: the opening over stairs or a ladder of the storey below.
+function bOpening(g,px,py,k){g.save();g.strokeStyle=BLIGHT;g.lineWidth=1;if(g.setLineDash)g.setLineDash([3,2]);g.strokeRect(px+2.5,py+2.5,k-5,k-5);if(g.setLineDash)g.setLineDash([]);
+g.fillStyle=BLIGHT;g.beginPath();g.moveTo(px+k/2,py+k-4);g.lineTo(px+k/2-k*0.16,py+k-4-k*0.22);g.lineTo(px+k/2+k*0.16,py+k-4-k*0.22);g.closePath();g.fill();g.beginPath();g.moveTo(px+k/2,py+5);g.lineTo(px+k/2,py+k-8);g.stroke();g.restore();}
+function bMe(g,cx,cy,k){g.save();g.fillStyle=C.amber;g.strokeStyle=BINK;g.lineWidth=Math.max(1.5,k/14);g.beginPath();g.arc(cx,cy,k*0.24,0,Math.PI*2);g.fill();g.stroke();g.strokeStyle=C.amber;g.lineWidth=1.5;g.beginPath();g.arc(cx,cy,k*0.4,0,Math.PI*2);g.stroke();g.restore();}
+// The supports that hold the floor of entry E: those of the storey under it on its level, and under an upper level's own floor those of the level below.
+function bHolders(E){var a=BLD.supports||[],o=[],i,q,s=Number(E.s)||0,lv=Number(E.lv)||0;
+for(i=0;i<a.length;i++){q=a[i];if(!q||q.length<5)continue;
+if(s?(q[2]==lv&&q[3]==s-1):(lv>0&&q[2]==lv-1&&q[3]==0))o.push(q);}
+return o;}
+function bRings(g,hs,q,F){var w=q.w,h=q.h,k=q.k,m=[],i,c,r,s,n,x0,y0,x1,y1;
+for(i=0;i<hs.length;i++){s=hs[i];n=Math.max(0,Number(s[4])||0);for(r=Math.max(0,s[1]-n);r<=Math.min(h-1,s[1]+n);r++)for(c=Math.max(0,s[0]-n);c<=Math.min(w-1,s[0]+n);c++)m[r*w+c]=1;}
+function at(c,r){return c>=0&&r>=0&&c<w&&r<h&&m[r*w+c];}
+// everything they reach between them: lit where no floor is laid yet, and its edge
+g.save();g.fillStyle='rgba(159,232,240,0.13)';
+for(r=0;r<h;r++)for(c=0;c<w;c++)if(at(c,r)&&(bch(F,c,r)==' '||bch(F,c,r)=='o'))g.fillRect(q.ox+c*k,q.oy+r*k,k,k);
+g.strokeStyle=C.mid;g.lineWidth=1;g.beginPath();
+for(r=0;r<h;r++)for(c=0;c<w;c++){if(!at(c,r))continue;x0=q.ox+c*k;y0=q.oy+r*k;x1=x0+k;y1=y0+k;
+if(!at(c,r-1)){g.moveTo(x0,y0);g.lineTo(x1,y0);}if(!at(c,r+1)){g.moveTo(x0,y1);g.lineTo(x1,y1);}
+if(!at(c-1,r)){g.moveTo(x0,y0);g.lineTo(x0,y1);}if(!at(c+1,r)){g.moveTo(x1,y0);g.lineTo(x1,y1);}}
+g.stroke();
+// a pillar or beam reaches further than a wall: its own square
+g.strokeStyle=C.hot;g.fillStyle=C.hot;g.lineWidth=1;
+for(i=0;i<hs.length;i++){s=hs[i];n=Number(s[4])||0;if(n<2)continue;
+x0=Math.max(0,s[0]-n);y0=Math.max(0,s[1]-n);x1=Math.min(w-1,s[0]+n);y1=Math.min(h-1,s[1]+n);
+if(g.setLineDash)g.setLineDash([4,3]);g.strokeRect(q.ox+x0*k+3.5,q.oy+y0*k+3.5,(x1-x0+1)*k-7,(y1-y0+1)*k-7);if(g.setLineDash)g.setLineDash([]);
+c=q.ox+s[0]*k+k/2;r=q.oy+s[1]*k+k/2;n=Math.max(3,k*0.12);g.beginPath();g.moveTo(c,r-n);g.lineTo(c+n,r);g.lineTo(c,r+n);g.lineTo(c-n,r);g.closePath();g.fill();}
+g.restore();}
+function bDraw(d,E,G,over,sup,hs){
+var box=$('bp_box'),cv=$('bp_cv'),W=box.clientWidth,H=box.clientHeight,w=Number(d.w)||0,h=Number(d.h)||0,c,r,f,p,gr,px,py,gf,gp,i;
+BLD.geo=null;if(W<50||H<50)return;
+if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;}
+var g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+g.lineJoin='miter';g.lineCap='butt';if(g.setLineDash)g.setLineDash([]);
+if(!E||w<1||h<1){g.fillStyle=C.dim;g.textAlign='center';g.textBaseline='middle';g.font='13px '+FONT;g.fillText(String(d.none||'Reading the building...').toUpperCase(),W/2,H/2);return;}
+var k=Math.max(6,Math.min(46,Math.floor((W-16)/w),Math.floor((H-16)/h))),ox=Math.round((W-k*w)/2),oy=Math.round((H-k*h)/2),q={ox:ox,oy:oy,k:k,w:w,h:h};
+BLD.geo=q;
+var held={};for(i=0;i<hs.length;i++)held[hs[i][0]+','+hs[i][1]]=1;
+for(r=0;r<h;r++)for(c=0;c<w;c++){px=ox+c*k;py=oy+r*k;f=bch(E.f,c,r);p=bch(E.p,c,r);gr=bch(E.g,c,r);
+gf=G?bch(G.f,c,r):' ';gp=G?bch(G.p,c,r):' ';
+if(f!=' '){if(sup&&f!='o'){g.fillStyle=own(BGR,gr)?BGR[gr][0]:'#0d1c24';g.fillRect(px,py,k,k);}else bFloor(g,f,px,py,k);}
+else if(gf!=' '&&gf!='o'&&!over){g.globalAlpha=sup?0.14:0.26;bFloor(g,gf,px,py,k);g.globalAlpha=1;}
+if(p==' '&&gp!=' '){
+if(!over&&(gp=='U'||gp=='H'||gp=='^')){g.globalAlpha=0.75;bOpening(g,px,py,k);g.globalAlpha=1;}
+else if(gp!='v'&&gp!='x'&&gp!='f'&&gp!='E')bPiece(g,gp,px,py,k,bAcross(G.p,c,r),sup&&held[c+','+r]?0.7:0.3,bFace(G.p,c,r,gp));}
+if(p!=' ')bPiece(g,p,px,py,k,bAcross(E.p,c,r),sup?0.8:0,bFace(E.p,c,r,p));}
+// the grid, the sheet's edge and the tiles at fault
+g.strokeStyle='rgba(159,232,240,0.07)';g.lineWidth=1;g.beginPath();
+for(i=1;i<w;i++){g.moveTo(ox+i*k+0.5,oy);g.lineTo(ox+i*k+0.5,oy+h*k);}for(i=1;i<h;i++){g.moveTo(ox,oy+i*k+0.5);g.lineTo(ox+w*k,oy+i*k+0.5);}g.stroke();
+g.strokeStyle=C.ring;g.strokeRect(ox-0.5,oy-0.5,w*k+1,h*k+1);
+if(sup&&hs.length)bRings(g,hs,q,E.f);
+g.strokeStyle=C.red;g.lineWidth=2;for(r=0;r<h;r++)for(c=0;c<w;c++)if(bch(E.g,c,r)=='r'){px=ox+c*k;py=oy+r*k;g.strokeRect(px+2,py+2,k-4,k-4);
+g.beginPath();g.moveTo(px+2,py+2);g.lineTo(px+k-2,py+k-2);g.moveTo(px+k-2,py+2);g.lineTo(px+2,py+k-2);g.globalAlpha=sup?0.55:0.4;g.stroke();g.globalAlpha=1;}
+if(d.me&&Number(d.storey)==Number(d.here)&&d.me[0]>=0&&d.me[1]>=0&&d.me[0]<w&&d.me[1]<h)bMe(g,ox+d.me[0]*k+k/2,oy+d.me[1]*k+k/2,k);
+if(BLD.sel){g.strokeStyle=C.hot;g.lineWidth=2;g.strokeRect(ox+BLD.sel[0]*k+1,oy+BLD.sel[1]*k+1,k-2,k-2);}
+// north
+g.fillStyle=C.dim;g.font='10px '+FONT;g.textAlign='center';g.textBaseline='alphabetic';if(oy>=14)g.fillText('N',ox+w*k/2,oy-4);
+}
+function bTile(){
+var s=BLD.sel,E=BLD.E,h,f,p,G;
+if(!s||!E){put('bp_tn','');put('bp_tile','<div class="hint" style="margin:0">Click a tile of the plan to ask what holds it up.</div>');return;}
+f=bch(E.f,s[0],s[1]);p=bch(E.p,s[0],s[1]);G=own(BGR,bch(E.g,s[0],s[1]));
+put('bp_tn',(s[0]+1)+', '+(s[1]+1));
+h='<div class="bt1">'+up(p!=' '?own(BPN,p)||'':f!=' '?own(BFN,f)||'':'nothing here')+(p!=' '&&f!=' '&&f!='o'?' <small>ON '+up(own(BFN,f)||'')+'</small>':'')+'</div>';
+if(G)h+='<div class="bt2" style="color:'+G[1]+'">'+G[2]+'</div>';
+h+='<div class="bt3">'+esc(BLD.said||'')+'</div>';
+put('bp_tile',h);
+}
+// The answer to a tile asked about stays in the TILE box after the status line lets it go.
+function bSaid(t){if(R.kind!='building'||!BLD.ask||!t)return;if(new Date().getTime()-BLD.ask<4000){BLD.said=String(t);bTile();}BLD.ask=0;}
+function bClick(e){e=e||window.event;var q=BLD.geo,cv=$('bp_cv');if(!q||R.kind!='building')return;
+var b=cv.getBoundingClientRect(),c=Math.floor((e.clientX-b.left-q.ox)/q.k),r=Math.floor((e.clientY-b.top-q.oy)/q.k);
+if(c<0||r<0||c>=q.w||r>=q.h)return;
+BLD.sel=[c,r];BLD.said='';BLD.ask=new Date().getTime();go('inspect',c+','+r);render();}
+function bKey(E,G,over,sup,hs,me){
+var it=[],i,c,far=false,order='TSCXDNMRPYQBKWFUH^vxfE',fl='wscneko',h='',note='',room=Math.max(1,Math.floor(($('bp_ksec').clientHeight-22)/17));
+if(sup){it.push(['g','g','ROOM TO SPARE'],['g','a','AT ITS LIMIT'],['g','r','SAGGING, HELD BY NOTHING'],['g','n','HULL OR AS LAID']);
+for(i=0;i<hs.length;i++)if(Number(hs[i][4])>=2)far=true;
+if(hs.length)it.push(['u','','IN REACH OF A SUPPORT']);
+if(far)it.push(['d','','A PILLAR OR BEAM']);
+if(!hs.length)note=(Number(E.s)||0)<0||!(Number(E.lv)||0)&&!(Number(E.s)||0)?'The ground carries this storey.':'No support is seen under this storey.';}
+else{if(me)it.push(['m','','YOU']);
+for(i=0;i<order.length;i++){c=order.charAt(i);if(E.p.join('').indexOf(c)>=0)it.push(['p',c,up(BPN[c])]);}
+for(i=0;i<fl.length;i++){c=fl.charAt(i);if(own(BFN,c)&&E.f.join('').indexOf(c)>=0)it.push(['f',c,up(BFN[c])]);}
+if(G)it.push(['b','',over?'GROUND FLOOR, FAINT':'STOREY BELOW, FAINT']);}
+if(note)room--;if(it.length>room)it=it.slice(0,Math.max(0,room));
+for(i=0;i<it.length;i++)h+='<div class="bl"><canvas id="bpk'+i+'" width="16" height="16"></canvas><span>'+it[i][2]+'</span></div>';
+if(note)h+='<div class="hint" style="margin-top:3px">'+note+'</div>';
+if(PUT.bp_key===h)return;put('bp_key',h);
+for(i=0;i<it.length;i++){var g=$('bpk'+i).getContext('2d'),t=it[i][0];c=it[i][1];g.fillStyle=t=='p'||t=='m'||t=='b'?'#0d1c24':C.bg;g.fillRect(0,0,16,16);
+if(t=='g'){g.fillStyle=BGR[c][0];g.fillRect(0,0,16,16);if(c=='r'){g.strokeStyle=C.red;g.lineWidth=2;g.strokeRect(2,2,12,12);}}
+else if(t=='u'){g.fillStyle='rgba(159,232,240,0.2)';g.fillRect(0,0,16,16);g.strokeStyle=C.mid;g.lineWidth=1;g.strokeRect(0.5,0.5,15,15);}
+else if(t=='d'){g.strokeStyle=C.hot;g.lineWidth=1;if(g.setLineDash)g.setLineDash([3,2]);g.strokeRect(2.5,2.5,11,11);if(g.setLineDash)g.setLineDash([]);g.fillStyle=C.hot;g.beginPath();g.moveTo(8,5);g.lineTo(11,8);g.lineTo(8,11);g.lineTo(5,8);g.closePath();g.fill();}
+else if(t=='m')bMe(g,8,8,16);
+else if(t=='p')bPiece(g,c,0,0,16,true,0,[0,-1]);
+else if(t=='f')bFloor(g,c,0,0,16);
+else if(t=='b')bPiece(g,'S',0,0,16,true,0.3,null);}
+}
+function building(d){
+var sup=R.page=='SUPPORT',host=$('p_building_'+(sup?'SUPPORT':'PLAN')),body=$('bp_body'),i,h='';
+if(body.parentNode!=host)host.appendChild(body);
+if(d.storeys instanceof Array){BLD.storeys=d.storeys;}
+if(d.supports instanceof Array)BLD.supports=d.supports;
+var S=BLD.storeys||[],names=d.names||[],faults=d.faults||[],n=Number(d.storey)||1,here=Number(d.here)||0,E=d.none?null:S[n-1]||null,size=d.w+'x'+d.h;
+if(E&&!(E.f instanceof Array&&E.p instanceof Array))E=null;
+if(BLD.shown!=n||BLD.size!=size||!E){BLD.shown=n;BLD.size=size;BLD.sel=null;BLD.said='';BLD.ask=0;}
+BLD.E=E;
+// what shows faint under it: the storey below, or over a storey under the floor the ground floor's walls
+var G=null,over=false,bad=E?Number(faults[n-1])||0:0;
+if(E){if((Number(E.s)||0)<0){over=true;for(i=0;i<S.length;i++)if(S[i]&&S[i].lv==E.lv&&!S[i].s)G=S[i];}
+else if((Number(E.s)||0)>0||(Number(E.lv)||0)>0)G=S[n-2]||null;}
+if(G&&!(G.f instanceof Array&&G.p instanceof Array))G=null;
+var hs=E&&sup?bHolders(E):[];
+var slim=$('bp_main').clientWidth<520;
+put('bp_h',(E?up(names[n-1]||'Storey '+n):sup?'SUPPORT':'PLAN')+(E&&sup&&!slim?' - WHAT HOLDS IT UP':'')+'<span>'+(bad?bad+(slim?'':bad==1?' TILE':' TILES')+' AT FAULT':'')+(bad&&E&&!slim?' &middot; ':'')+(E&&!(slim&&bad)?d.w+' x '+d.h+(slim?'':' TILES'):'')+'</span>');
+for(i=names.length-1;i>=0;i--)h+='<div class="bs'+(i+1==n?' on':'')+'" onclick="bGo(\'storey\','+(i+1)+')" title="'+esc(names[i])+(i+1==here?', where you are':'')+(Number(faults[i])>0?', '+Number(faults[i])+' at fault':'')+'"><span class="bn">'+up(names[i])+'</span>'+(Number(faults[i])>0?'<span class="bf"><i></i>'+Number(faults[i])+'</span>':'')+(i+1==here?'<span class="bu">YOU</span>':'')+'</div>';
+var list=$('bp_list'),ksec=$('bp_ksec'),Hs=$('bp_side').clientHeight,was=PUT.bp_list,on;
+put('bp_list',h||'<div class="hint" style="margin:0 0 4px 0">No storey to list.</div>');
+// a short window or a tall building: the tile box shrinks, then the key gives way to the list, then the list scrolls
+$('bp_tile').style.height=(Hs<400?56:108)+'px';
+var avail=Hs-($('bp_ssec').offsetHeight-list.offsetHeight+6)-($('bp_tsec').offsetHeight+6),need=Math.max(1,names.length)*23,keyOn=avail-need>=56;
+ksec.style.display=keyOn?'':'none';list.style.maxHeight=Math.max(46,keyOn?need:avail)+'px';
+if(was!==h&&list.scrollHeight>list.clientHeight){on=(names.length-n)*23;if(on<list.scrollTop||on+21>list.scrollTop+list.clientHeight)list.scrollTop=Math.max(0,on-Math.floor(list.clientHeight/2)+10);}
+put('bp_sn',names.length?n+' OF '+names.length:'');
+var cls=function(id,off){var e=$(id),w=(id=='bp_here'?'wide':'')+(off?' dimk':'');if(e.className.replace(' hit','')!=w)e.className=w;};
+cls('bp_up',!E||n>=names.length);cls('bp_down',!E||n<=1);cls('bp_here',!E||n==here);
+bDraw(d,E,G,over,sup,hs);
+bTile();
+if(E&&keyOn)bKey(E,G,over,sup,hs,n==here);else put('bp_key','');
+}
+function bSay(d){
+if(d.none)return String(d.none);
+if(R.page=='SUPPORT')return 'Floors by how they are held: green with a storey to spare, amber at the limit, red sagging or held by nothing. Lit tiles are within reach of the supports under this storey.';
+return 'One storey as a floor plan, north up, the storey under it drawn faint. Click a tile to ask what holds it up. PageUp and PageDown change the storey, Home is your own.';
+}
+
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;
 if(e.ctrlKey||e.altKey||e.metaKey)return;
 var k=e.keyCode,ps=R.pages||[],i,n=k>=49&&k<=57?k-48:k>=97&&k<=105?k-96:0,used=false;
@@ -3041,6 +3300,7 @@ else if(R.kind=='hull'&&SHOWN=='hull/CHART'&&k==66){used=true;var bc=hasCtl('Mak
 else if(R.kind=='airship'&&SHOWN=='airship/HELM'){var ao=asKey(k);if(ao!==null){used=true;var ai=ao?hasCtl(ao):-1;if(ai>=0&&!e.repeat){go('control',ao);for(i=0;i<4;i++)if(TEL[i]==ao)flash('ast'+i);flash('ask'+ai);}}}
 else if(R.kind=='aircraft'&&SHOWN=='aircraft/FLIGHT'){for(i=0;i<FKEYS.length;i++)if(FKEYS[i][0]==k){used=true;if(R.d&&R.d.pilot&&!e.repeat){fly(FKEYS[i][1]);flash('fk_'+FKEYS[i][1]);}break;}}
 else if(R.kind=='train'&&SHOWN=='train/TRAIN'&&(k==37||k==39)){used=true;tpage(TPG+(k==39?1:-1));}
+else if(R.kind=='building'&&(SHOWN=='building/PLAN'||SHOWN=='building/SUPPORT')){var bo=k==33||k==38?'up':k==34||k==40?'down':k==36?'here':'';if(bo){used=true;if(!e.repeat){bGo(bo);flash('bp_'+bo);}}}
 if(!used)return;
 if(e.preventDefault)e.preventDefault();return false;};
 window.onresize=function(){render();};

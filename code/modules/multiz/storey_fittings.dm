@@ -103,6 +103,7 @@
 /// Makes this structure a fitting of storey on its tile.
 /obj/structure/proc/storey_fitting_put(storey)
 	storey_fitting = storey
+	storey_plan_changed()
 	storey_fitting_show()
 
 /// Draws this fitting on its storey: hidden from the other storeys, over the storey's floor.

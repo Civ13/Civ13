@@ -162,6 +162,36 @@ It reads only what the character could already find out: never an illness's
 name, stage or other hidden state. Orders: `exam` (examine yourself), `body`
 (Body Status window), `mood` (mood details) and `look` (examine a GEAR row).
 
+## Building plan
+
+`code/modules/multiz/storey_plan_mfd.dm`. The IC verb **Building Plan** opens a
+display of kind `building` of the building the player stands in, one storey at
+a time. The source is a `/obj/storey_plan_survey` kept out of the world and held
+only by the player's displays, since the character is already the source of the
+personal display.
+
+- PLAN: the shown storey as a floor plan in the house planner's symbols, the
+  storey under it drawn faint, and the viewer's own tile.
+- SUPPORT: each floor tile green (a storey or more to spare), amber (at its
+  limit) or red (sagging or held by nothing), from `storey_support_info` and,
+  on a building level, `building_slab_info` of the slab under it. Supports are
+  drawn with their reach.
+
+The storeys are the loft storeys of the viewer's level (crawlspace or cellar,
+the room, lofts) and those of each building level above, over the same
+footprint, bottom up. The footprint is the trace rule of the house planner
+(`house_trace_seen`): what the viewer can walk to on their storey and what
+stands beside it, capped at 24 by 24 tiles. A shut door stops it, it shows
+nobody but the viewer, and a storey under the floor is listed only to someone
+down there or where a way down to it is in the footprint.
+
+Nothing runs per tick. The plan is a snapshot taken when a storey piece comes
+or goes, a floor sags, supports are checked again (`storey_plan_changed()`) or
+10 seconds pass, at most every 2 seconds; the support answers share one memo
+between viewers. The rows go to the window only when they change. Orders:
+`up`, `down`, `storey` (an index), `here`, and `inspect` ("col,row": what holds
+that tile up).
+
 ## Tests
 
 `tests/train_platforms/test_cab_mfd.py` (sources and the page) and the
@@ -177,3 +207,5 @@ the airship class in `tests/train_platforms/test_cab_mfd.py` and
 submersible) carry the display checks. The personal display:
 `tests/train_platforms/test_personal_mfd.py` and the `personal_mfd/*` checks in
 `tests/train_platforms/cab_hud.dm`.
+The building plan: `tests/storey_plan/test_sources.py` and the native probe
+`tests/storey_plan/run.py`.

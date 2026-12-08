@@ -152,6 +152,7 @@ var/global/loft_wall_epoch = 0
 /// Lists this piece among the world's loft pieces (and walls).
 /obj/structure/loft/proc/loft_register()
 	LAZYDISTINCTADD(loft_pieces, src)
+	storey_plan_changed()
 	// A storey more makes a taller house: a longer shadow outside (storey_exterior.dm).
 	if (storey > 0 && isturf(loc))
 		storey_shadow_refresh(loc)
@@ -162,6 +163,7 @@ var/global/loft_wall_epoch = 0
 /// Takes this piece off the world's lists of loft pieces.
 /obj/structure/loft/proc/loft_unregister()
 	LAZYREMOVE(loft_pieces, src)
+	storey_plan_changed()
 	if (storey > 0 && isturf(loc))
 		storey_shadow_refresh(loc)
 	if (loft_wall_pieces && (src in loft_wall_pieces))

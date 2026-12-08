@@ -46,6 +46,7 @@ var/global/list/storey_sagging_pieces = null
 
 /// Marks this loft floor sagging or not.
 /obj/structure/loft/proc/storey_set_sagging(on)
+	storey_plan_changed()
 	if (on)
 		LAZYINITLIST(storey_sagging_pieces)
 		storey_sagging_pieces[src] = TRUE
@@ -177,6 +178,7 @@ var/global/list/storey_sagging_pieces = null
 	. = 0
 	if (!T)
 		return
+	storey_plan_changed()
 	for (var/obj/structure/loft/P in range(radius, T))
 		if (P.structural && P.storey > storey && !QDELETED(P))
 			P.storey_collapse_check()
