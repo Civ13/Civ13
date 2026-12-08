@@ -78,10 +78,26 @@
 	if (is_tool(I, TOOL_HAMMER) && !istype(src, /obj/structure/toilet/pit_latrine))
 		user.visible_message("<span class='warning'>[user] starts to deconstruct \the [src].</span>", "<span class='warning'>You start to deconstruct \the [src].</span>", "<span class='warning'>You hear the sound of some ratchetting nearby.</span>")
 		playsound(src, 'sound/items/Ratchet.ogg', 100, TRUE)
-		if (do_after(user,50,src))
-			user.visible_message("<span class='warning'>[user] deconstructs \the [src].</span>", "<span class='warning'>You deconstruct \the [src].</span>", "<span class='warning'>You hear the sound of some ratchetting nearby.</span>")
-			qdel(src)
+		if (!do_after(user, 50, src) || QDELETED(src))
 			return
+		var/turf/site = get_turf(src)
+		if (!site)
+			return
+		if (locate(/mob) in contents)
+			to_chat(user, SPAN_NOTICE("Someone is still inside. Let them out first."))
+			return
+		// Cistern contents are ordinary stored items, not part of the fixture.
+		for (var/obj/item/stored in contents.Copy())
+			if (QDELETED(stored) || stored.loc != src)
+				continue
+			var/size = stored.w_class
+			if (!stored.forceMove(site) && stored.loc == src)
+				to_chat(user, SPAN_NOTICE("Empty the cistern before dismantling the fixture."))
+				return
+			w_items = max(0, w_items - size)
+		user.visible_message("<span class='warning'>[user] deconstructs \the [src].</span>", "<span class='warning'>You deconstruct \the [src].</span>", "<span class='warning'>You hear the sound of some ratchetting nearby.</span>")
+		qdel(src)
+		return
 	if (is_tool(I, TOOL_KNIFE))
 		var/is_outhouse = istype(src, /obj/structure/toilet/outhouse)
 		if (is_outhouse && !open)
