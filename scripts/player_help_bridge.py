@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '3024b16b6d23c3fd13f2a503d208f59c50eebd12'
+WIKI_REVIEWED_REVISION = '0a1a6ffa0e0cf5e0fce8e0ae46a382fe779b163e'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -128,7 +128,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Laws_and_Courts.md': ('21af1b0b33241a30812f44dceaa828168947f039d8676b417dc0d896a6662063', 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness'),
     'guides/Guide_to_Criminal_Investigation.md': ('d1389bcb9fddd077be2172c1b3de5872a085c9e0bab107ec6cc88def0ea63b10', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('6fd0e1fe09497cffdba1a233d7c91785192c7be2f6606a8caac159fbc2e63f0a', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
-    'guides/Guide_to_Construction.md': ('ab76a2590b676178236b3f31f26890044e7390348d274e98979af1f478418941', 'construction build building walls roof floor'),
+    'guides/Guide_to_Construction.md': ('17575dfc31b3fd703c0f19be548ceb7ac1a56c37bc783fb251cf2cfa790f3ac0', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('7eb556242d833ebbfeea4e39b8ddd1494dc3ff85401b36d3d46fa33b004ac3b7', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
     'guides/Guide_to_Cooking.md': ('655a20e52c4ed1edaed6fe7bd733e68b76a761005f6cd7f92cc804b1ad2a61c5', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
@@ -137,7 +137,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Room_Descriptions.md': ('4a0b14296c96eb7fea7bf06b8d30a3d91623f557129b683c23d8f2535fdce359', 'room rooms describe description look around flavor flavour name detail details'),
     'guides/Guide_to_Ship_Damage_Control.md': ('2693d6b232e66f93836c08400f7d433c56007605e77c9f4f375cbe815e2085a6', 'ship damage control leak hull holed flooding bilge pump bail caulk patch watertight doors tiller'),
     'guides/Guide_to_Smart_Homes.md': ('1a50a368692f8a16e016555362d283ba70736f8108bf594994e6242e470dc167', 'smart home hub speaker lights plugs locks sensors steward voice automation'),
-    'guides/Guide_to_Mechanical_Power.md': ('4c6e3fe3a41ba41b1564fcddeebd08dfd95a481f0db67c872d5614ce9ae8e881', 'mechanical power torque shaft shafts line shaft mill wheel windmill treadwheel horse gin belt pulley dynamo electric motor stall stalled gauge bucket elevator canvas belt geared arm newton metres'),
+    'guides/Guide_to_Mechanical_Power.md': ('ec1c20159e5dad9a34c7a2cfd276f6cfc6e6fbb7f2d54e9b223fbff1c68a6f2f', 'mechanical power torque shaft shafts line shaft mill wheel windmill treadwheel horse gin belt pulley dynamo electric motor stall stalled gauge bucket elevator canvas belt geared arm newton metres'),
     'guides/Guide_to_Factory_Automation.md': ('a39b55cedaeeacf0a890a3a3ea05b3ba3ea972d7db93d21164a874b55a000d49', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
     'guides/Guide_to_Breeding_and_Genetics.md': ('ec7bc6981c2b7a39393fb50d5b276b2dae486f7a7f01820c028f85be3fec9208', 'breeding genetics strain strains seed hybrid gmo gene lab blight herd book insemination mutation'),
     'guides/Guide_to_Farming.md': ('dc7447152d7658cab631b6ce44a4dcc493a5a1871751f54ed3e4ee33c0ad8abc', 'farming farm plant crops soil water frost mulch cloche'),
@@ -147,7 +147,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Medical.md': ('3fc89f330a5839b7b0ac182142c2e94b4b79581a230e883c43ff5ee98e107bdb', 'medical heal injury wound surgery'),
     'guides/Guide_to_Treatments.md': ('35748974676a06a15df90e90f5f1f4bf97ba364addf6176d83d5afd9bd34ff71', 'treatment treatments ailment illness cure remedy first aid'),
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
-    'guides/Guide_to_Power.md': ('ea52ded0a5ec8875d44e15d59f759d416997e0909993fb99242ba1d708c73712', 'power battery batteries electricity generator'),
+    'guides/Guide_to_Power.md': ('cef278b46724607a8199f748bf13d49a1359853358b04a530d30bff3789d72b6', 'power battery batteries electricity generator'),
     'guides/Guide_to_Steam_and_Nuclear_Power.md': ('1359b1b80edb10488e0d34cccad131dc8bf97c32ff2bf0794ccf03571335f0d4', 'steam boiler boilers feedwater condenser cooling tower turbine turbo-alternator geothermal beam engine atmospheric engine nuclear reactor reactors graphite pile uranium yellowcake fuel slug control rods scram meltdown spent fuel pool dry cask heavy water enrichment centrifuge naval reactor sealed core isotope'),
     'guides/Guide_to_Radiation.md': ('b175329e2bc64644a7213d78d399c25364417db38097472e9fef297d57c9df5d', 'radiation radioactive exposure'),
     'guides/Guide_to_Ranching.md': ('7f8ce126f7c9737ae6f24d1349ec2bb2ea842d0318e5e987d98a9b8c4b21519e', 'ranching livestock animal breeding'),
@@ -183,7 +183,7 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('c421e7dbfcccfa38c2ad35558e37969ce339f3645babbb04b774cd287a601e32', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
+    'guides/Guide_to_Boats.md': ('42550d919053e3bd67130d738c204754fcdac53bc2431a7054e2c65d5004dea2', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
     'guides/Guide_to_Aircraft.md': ('9d1f9a48a7dcfd9be02faf59f0e974262130b0ad71803dc7852608d700269f19', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
@@ -223,7 +223,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Ore_Dressing.md': ('22bbdb4c6b2d1300bb30e923ced1faa92d3e07cbe185ad732a12fbe597f4b8bf', 'ore dressing crushing washing sorting jig buddle concentrate gangue'),
     'guides/Guide_to_Painting.md': ('c50d1e208074ab64ec4ea9be5fec4baf901506a80829f905cbbf68c3e244a8b3', 'painting paintings paint picture pictures pigment pigments ochre easel canvas brush miniature locket art colours colors'),
     'guides/Guide_to_Placer_Mining.md': ('a667fd0c066a2d8368de2ee8f260393a2c24c5314dcd89acf443395de54bdcf0', 'placer mining pan panning gold tin pay dirt river bank gravel sluice rocker wash'),
-    'guides/Guide_to_Pottery_and_Lime.md': ('baf38af4d313b682f3daeb9edc3e179a07f4e81bc12f5c498f1f4c229ee08bb9', 'pottery potter wheel brick bricks mould bench lime kiln quicklime bellows glassblowing glass mason saw line shaft gear box clutch steam engine hopper'),
+    'guides/Guide_to_Pottery_and_Lime.md': ('d2a6d3a7f3a27d20862528dfbbb8184ef889d84d5d4cc304cf9c6526605cb365', 'pottery potter wheel brick bricks mould bench lime kiln quicklime bellows glassblowing glass mason saw line shaft gear box clutch steam engine hopper'),
     'guides/Guide_to_Quicksilver_Crafts.md': ('a00df82d17e266c222ab1dfb3a28d8523a975ff41af7285ae0d0d9a395f5b6ba', 'quicksilver mercury barometer thermometer mirror silvering felt hat'),
     'guides/Guide_to_Resins_and_Fabrics.md': ('c53bb2ddb96ca835f5169abd6ce82bd1544782585b489e5a66db7af94d8693e7', 'resin resins pitch tar turpentine rubber latex silk silkworm fabric fabrics waxed cloth oilcloth laminate'),
     'guides/Guide_to_Space_Stations.md': ('85b9e2d51e83174ba06b13ab5931ea3d452539b7cfe670f39615763b8c42201b', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),

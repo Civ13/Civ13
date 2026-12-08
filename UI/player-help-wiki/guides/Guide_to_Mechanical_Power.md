@@ -61,6 +61,8 @@ A treadwheel alone turns a potter's wheel and a saw, but not a rolling mill. Put
 
 [Line shafts, gear boxes, clutches and rope drives](Guide_to_Pottery_and_Lime.md#line-shafts-gear-boxes-and-clutches) carry the drive to machines further away. Each kind of part carries only so much torque. When the movers give more torque than the weakest part of the run carries, the run slips and passes no more than that part's limit.
 
+Shafts and machines join only parts on their own floor, and on a loft or a ship's decks, hold and bilge, only parts on their own storey. A pair of [gear boxes](Guide_to_Pottery_and_Lime.md#line-shafts-gear-boxes-and-clutches) on the same tile, one floor or storey apart, carries the drive between them, so an engine in a ship's hold can drive a machine on her deck.
+
 | | Part | Made from | Research | Carries up to | Longest run |
 | --- | --- | --- | --- | --- | --- |
 | <img src="../images/Line_shaft.png"> | Wooden line shaft, clutch, gear box | wood | Watermills | 2,500 Nm | 8 lengths |
