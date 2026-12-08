@@ -187,7 +187,7 @@ var/land_runtime_error = FALSE
 	catch (var/exception/e)
 		land_failures++
 		world.log << "FAIL: exception [e] [e.file]:[e.line]"
-	land_check(!land_runtime_error, "no runtime errors")
+	land_check(!land_runtime_error, "the fixture ran without engine faults")
 	world.log << "land oil probe failures: [land_failures]"
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = land_failures, "runtime_error" = land_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
