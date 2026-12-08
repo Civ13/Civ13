@@ -68,7 +68,7 @@
 
 /// Returns the text describing what time the sundial shadow shows, or why it cannot be read.
 /obj/structure/sundial/proc/reading()
-	if (!signal_fire_open_sky(src))
+	if (!weather_instrument_open(src))
 		return "No sun reaches it under a roof."
 	if (!(time_of_day in list("Morning", "Midday", "Afternoon")))
 		return "There is no shadow on it now."
