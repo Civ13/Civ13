@@ -800,6 +800,8 @@ class DistanceCamera(unittest.TestCase):
                  get_dir=get_dir,get_step=get_step,typed_iter=typed_iter,isturf=isturf,isnull=lambda a:a is None,
                  istype=lambda a,t=None:False,dm_list=lambda *a:list(a),ON_BORDER=512)
         env['list']=env['dm_list']
+        # One storey here: lofts are not modelled (loft_storeys.dm storey_out_of_reach).
+        env['storey_out_of_reach']=lambda a,b:False
         bare=lambda text,names:re.sub(r'(?<![\w.])('+'|'.join(names)+r')\b(?!\s*=[^=])',r'src.\1',text)
         T_adj=bare(one_liners(P.fragment(adjacent,'/turf/Adjacent(')),['x','y','z']).replace('src.ClickCross','ClickCross')
         T_adj=re.sub(r'(?<![\w.])ClickCross\(','src.ClickCross(',T_adj)
