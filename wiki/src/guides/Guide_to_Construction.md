@@ -1080,8 +1080,19 @@ A loft is a raised floor inside a roofed room, such as a sleeping loft, a galler
 - **Loft walls** (3 wood, Primitive Construction) and **stone loft walls** (4 stone, Stone Masonry): stand up on the loft and build them where you stand, then step out of the way. Nobody up there walks through them, and they hold up a floor laid over them the way a wall downstairs does: wood carries two storeys and stone four.
 - **Higher storeys:** build loft stairs while standing on the loft to climb to the next storey, then lay its floor where the stairs lead, one tile at a time beside boards already laid. Each storey needs supports on the storey below it that are strong enough for the height.
 - **Walking in from a hill:** where a loft is level with the hill beside it, walk straight off the hill onto the loft, and off the loft's edge back onto the hill.
+- **Seen from outside:** a house with storeys casts a longer shadow on the ground south of its roof, one tile for each storey above the ground floor, and examining the roof tells you how many storeys it has. Standing on a hill level with a storey, you can see into that storey.
 - **Getting up and down:** walk onto the stairs the way they climb to go up, and walk back over them from the top to come down. Stairs on a loft work the same way between storeys. People in the room below see a faint figure of anyone up there and hear their steps, but nobody under the loft can see onto it.
 - **When a support goes:** losing a wall, pillar or support makes the loft boards check their support again. Boards whose support wore out sag first and give you about a minute to put a new support under them or get off. Boards whose support was knocked down creak, then give way a few seconds later. Anyone on the boards falls to the room below, anyone under them is hit, and a plank is left to salvage. Whatever was built on those boards comes down with them.
+
+#### Cellars
+
+A cellar is a room dug into the earth under the ground, with no separate underground level.
+
+- **Cellar Steps** (shovel): stand where the steps should start, face the way they should go down, and use the shovel. The steps are cut where you stand and the earth ahead is hollowed out one storey down. Walk onto the steps the way they go down to enter the cellar, and walk back over them to climb out.
+- **Widen Cellar** (shovel): standing in the cellar, face the earth you want to dig out and use the shovel to hollow out that tile.
+- **Deeper cellars:** dig Cellar Steps again from the cellar floor to dig a cellar one storey deeper.
+- **Inside:** you see only the cellar itself; the earth around it is dark. Nobody above can see into it. The dirt you dig out is heaped on the cellar floor.
+- **Tunnels:** a tunnel down to the levels below can only be dug from the lowest storey of a tile, so over a cellar you dig it from the cellar floor. You can't dig a cellar on a tile with a tunnel through it; fill the tunnel in first. A tunnel dug up from below into a tile with a cellar comes out in the cellar.
 
 #### Balconies and railings
 
