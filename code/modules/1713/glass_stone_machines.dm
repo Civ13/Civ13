@@ -52,6 +52,12 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 	icon = 'icons/obj/glass_stone_machines.dmi'
 	icon_state = "glass_bench"
 
+/obj/structure/workshop_machine/glass_bench/after_load()
+	..()
+	// The hand-work timer does not survive the save.
+	if (icon_state == "glass_bench_on")
+		icon_state = initial(icon_state)
+
 // The fuelled furnace beside the bench the gather is reheated in, or null.
 /// Returns a fuelled furnace next to the bench, or null.
 /obj/structure/workshop_machine/glass_bench/proc/glory_hole()
@@ -150,6 +156,12 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 	desc = "A frame saw over a pair of trestles. Use stone, marble or sandstone blocks on it to saw them into bricks: two bricks from each stone or marble block, or from every three sandstone. It keeps cutting the held stack until it runs out or you step away."
 	icon = 'icons/obj/glass_stone_machines.dmi'
 	icon_state = "masons_saw"
+
+/obj/structure/workshop_machine/masons_saw/after_load()
+	..()
+	// The hand-work timer does not survive the save.
+	if (icon_state == "masons_saw_on")
+		icon_state = initial(icon_state)
 
 /obj/structure/workshop_machine/masons_saw/attackby(obj/item/I, mob/living/human/H)
 	if (!istype(H))

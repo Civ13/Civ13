@@ -56,6 +56,7 @@ var/saw_probe_runtime_error = FALSE
 		saw_probe_cut(7, /obj/item/stack/material/marble, /obj/item/stack/material/marblebrick, 1, 5, 2)
 		saw_probe_cut(9, /obj/item/stack/material/sandstone, /obj/item/stack/material/stonebrick, 3, 49, 2)
 		saw_probe_cut(8, /obj/item/stack/material/stone, /obj/item/stack/material/stonebrick, 2, 49, 4)
+		workshop_probe_reload()
 	catch(var/exception/e)
 		saw_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = saw_probe_failures, "runtime_error" = saw_probe_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -86,3 +87,63 @@ var/saw_probe_runtime_error = FALSE
 				names_match = FALSE
 	saw_probe_check(total == existing + expected && within_limits, "[label] leaves [existing + expected] bricks in valid stacks (found [total])")
 	saw_probe_check(names_match, "the piles from [label] show singular or plural names for their actual counts")
+
+/proc/workshop_reload_mid_batch(obj/structure/workshop_machine/station, mob/living/human/worker, obj/item/stack/material/feed, ware, active_state)
+	var/turf/site = get_turf(station)
+	var/idle_state = station.icon_state
+	var/label = station.name
+	var/stock = feed.amount
+	spawn(0)
+		if (istype(station, /obj/structure/workshop_machine/masons_saw))
+			var/obj/structure/workshop_machine/masons_saw/saw = station
+			saw.saw_blocks(worker, feed)
+		else
+			var/obj/structure/workshop_machine/glass_bench/bench = station
+			bench.blow_wares(worker, feed, ware, "beakers", persistence_admission_identity)
+	sleep(2)
+	saw_probe_check(station.busy && station.icon_state == active_state, "[label] shows work in progress before the save")
+	var/savefile/F = new("workshop-reload.sav")
+	F["/format_version"] << 2
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = 1
+	var/ref = map_storage.BuildVarDirectory(F, station, 1)
+	F.Flush()
+	del(F)
+	worker.forceMove(locate(10, 10, 1))
+	sleep(3)
+	saw_probe_check(feed.amount == stock && !station.busy && station.icon_state == idle_state, "cancelled [label] work does not spend stock")
+	qdel(station)
+	F = new("workshop-reload.sav")
+	map_storage.clear_bookkeeping()
+	var/obj/structure/workshop_machine/restored = map_storage.Load_Entry(F, ref, starting_loc = site)
+	restored?.after_load()
+	saw_probe_check(restored && !restored.busy && restored.anchored && restored.icon_state == idle_state, "restored [label] is anchored and displays idle with no worker")
+	del(F)
+	if (!restored)
+		return
+	worker.forceMove(locate(site.x - 1, site.y, site.z))
+	var/made = 0
+	if (istype(restored, /obj/structure/workshop_machine/masons_saw))
+		var/obj/structure/workshop_machine/masons_saw/saw = restored
+		made = saw.saw_blocks(worker, feed)
+	else
+		var/obj/structure/workshop_machine/glass_bench/bench = restored
+		made = bench.blow_wares(worker, feed, ware, "beakers", persistence_admission_identity)
+	saw_probe_check(made == 2 && QDELETED(feed) && !restored.busy && restored.icon_state == idle_state, "restored workshop machine completes its next batch normally")
+
+/proc/workshop_probe_reload()
+	var/obj/structure/workshop_machine/masons_saw/saw = new(locate(6, 2, 1))
+	var/mob/living/human/mason = new(locate(5, 2, 1))
+	var/obj/item/stack/material/stone/stone = new(mason.loc, 1, FALSE)
+	sleep(2)
+	saw_probe_check(mason.put_in_active_hand(stone), "mason holds the stone feed")
+	workshop_reload_mid_batch(saw, mason, stone, /obj/item/stack/material/stonebrick, "masons_saw_on")
+
+	var/obj/structure/workshop_machine/glass_bench/bench = new(locate(6, 4, 1))
+	var/obj/structure/furnace/kiln/fire = new(locate(7, 4, 1))
+	fire.fuel = 5
+	var/mob/living/human/blower = new(locate(5, 4, 1))
+	var/obj/item/stack/material/glass/glass = new(blower.loc, 2, FALSE)
+	sleep(2)
+	saw_probe_check(blower.put_in_active_hand(glass), "glassblower holds the glass feed")
+	workshop_reload_mid_batch(bench, blower, glass, /obj/item/weapon/reagent_containers/glass/beaker, "glass_bench_on")
