@@ -227,7 +227,9 @@ source's own pages:
    a train cab (`train_cab_engine()`), a tiller, helm or diving station the
    character worked and still stands at, or aboard a train;
 3. indoors, the ROOM page (`context_room.dm`);
-4. otherwise the character's own status pages.
+4. elsewhere on the ground, the TRAVEL page (`context_travel.dm`);
+5. otherwise (inside something that is no vehicle) the character's own status
+   pages.
 
 Tillers, helms and diving stations answer `mfd_usable()` to anyone within a
 tile, so walking past one must not take the display: their `attack_hand`
@@ -256,6 +258,24 @@ changes storey or 5 seconds pass. Orders: `exit` (walk to a way out with
 click-to-move and examine), `detail`, `around` (Look Around) and `plan`
 (Building Plan). Checks: `room_fixture_context_room()` in
 `tests/room_descriptions/probe.dm`.
+
+TRAVEL (kind `travel`, `code/modules/mfd/context_travel.dm`): heading, the
+land, the ground underfoot and the kinds of ground in view within 3 tiles
+(counted again only after a step), the sky as the almanac reads it
+(`weather_instrument_open()`, `weather_look_at()`, `weather_wind_at()`,
+`weather_forecast_line()`) with the air temperature, time of day and season;
+the marks the character's groups share (`field_marks_for()`), their
+click-to-move walk, and the edges of this land that lead on
+(`region_edge_links()`, on the crossing level only) with the distance to the
+border. Finds: `note_field_find(text, T)` keeps what the prospector's kit, a
+seismic survey, an oil seep or foraging told the character, newest first, at
+most 20, the same find within 3 tiles replacing the older one. They are a
+saved var on the body (`field_finds`) and travel in the region travel
+condition (`context_finds_clean()`), so a new character starts with none. The
+page never reads the oil map or anything else the character has not found.
+Orders: `mark` (walk to a rally point), `stop` (cancel the walk), `forget`
+(clear the finds; the window asks twice). Checks:
+`room_fixture_context_travel()` in `tests/room_descriptions/probe.dm`.
 
 ## Tests
 

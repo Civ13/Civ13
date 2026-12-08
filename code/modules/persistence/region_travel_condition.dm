@@ -123,6 +123,10 @@
 	var/list/court = justice_travel_clean(C["court"])
 	if (court.len)
 		.["court"] = court
+	// What the character found in the field (context_travel.dm).
+	var/list/finds = context_finds_clean(C["finds"])
+	if (finds)
+		.["finds"] = finds
 
 /mob/living/human/proc/region_travel_condition()
 	var/list/C = list()
@@ -144,6 +148,7 @@
 	C["sea"] = list("legs" = sea_legs_now(), "scurvy" = scurvy, "piracy" = piracy, "piracy_last" = piracy_last, "tally" = sea_tally)
 	C["court"] = justice_travel_state()
 	C["food"] = list("calories" = calories, "malnourishment" = malnourishment, "reserves" = diet_reserves)
+	C["finds"] = field_finds
 	C = region_travel_condition_clean(C)
 	return C.len ? C : null
 
@@ -196,6 +201,8 @@
 			piracy_last = sea["piracy_last"]
 	if (C["court"])
 		justice_travel_restore(C["court"]) // faction_death.dm
+	if (C["finds"])
+		field_finds = C["finds"]
 	var/list/food = C["food"]
 	if (food)
 		calories = food["calories"]

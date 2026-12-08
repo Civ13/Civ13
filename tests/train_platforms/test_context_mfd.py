@@ -8,6 +8,7 @@ CONTEXT = (ROOT / 'code/modules/mfd/context_mfd.dm').read_text(encoding='utf-8')
 PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
 CAB_HUD = (ROOT / 'tests/train_platforms/cab_hud.dm').read_text(encoding='utf-8')
 ROOM = (ROOT / 'code/modules/mfd/context_room.dm').read_text(encoding='utf-8')
+TRAVEL = (ROOT / 'code/modules/mfd/context_travel.dm').read_text(encoding='utf-8')
 ROOM_PROBE = (ROOT / 'tests/room_descriptions/probe.dm').read_text(encoding='utf-8')
 
 
@@ -101,6 +102,34 @@ class ContextMfdSources(unittest.TestCase):
     def test_room_native_checks(self):
         self.assertIn('room_fixture_context_room(owner)', ROOM_PROBE)
         self.assertIn('the context display shows the room inside', ROOM_PROBE)
+
+    def test_travel_page_compiled_and_drawn(self):
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        self.assertIn('#include "code\\modules\\mfd\\context_travel.dm"', dme)
+        self.assertIn("'travel/TRAVEL'", PAGE)
+
+    def test_travel_after_room(self):
+        pick = body(CONTEXT, '/datum/vehicle_mfd/context/proc/pick_source(')
+        self.assertLess(pick.index('room.mfd_usable(viewer)'), pick.index('travel.mfd_usable(viewer)'))
+
+    def test_finds_come_only_from_what_the_character_did(self):
+        for path, call in (('code/modules/1713/prospecting.dm', 'finder.note_field_find(report, T)'),
+                           ('code/modules/ecology/foraging.dm', 'note_field_find("Foraged [initial(found.name)].", T)')):
+            self.assertIn(call, (ROOT / path).read_text(encoding='utf-8'))
+        # The page never asks the oil map anything itself.
+        for secret in ('land_oil_richness_at', 'land_oil_cell_richness', 'prospect_report(', 'seismic_survey_report('):
+            self.assertNotIn(secret, TRAVEL)
+
+    def test_finds_travel_and_are_bounded(self):
+        cond = (ROOT / 'code/modules/persistence/region_travel_condition.dm').read_text(encoding='utf-8')
+        self.assertIn('context_finds_clean(C["finds"])', cond)
+        self.assertIn('C["finds"] = field_finds', cond)
+        self.assertIn('#define CONTEXT_FINDS_MAX 20', TRAVEL)
+        self.assertIn('strip_html_properly(text)', body(TRAVEL, '/mob/living/human/proc/note_field_find('))
+
+    def test_travel_native_checks(self):
+        self.assertIn('room_fixture_context_travel(owner)', ROOM_PROBE)
+        self.assertIn('finds travel with the character', ROOM_PROBE)
 
 
 if __name__ == '__main__':

@@ -31,6 +31,9 @@
 /proc/land_oil_seep_examine(turf/T, mob/user)
 	if (user && within_reach(T, user, 2) && land_oil_seep_at(T))
 		to_chat(user, SPAN_NOTICE("Dark, oily stains seep up through the ground here. There is oil below."))
+		if (ishuman(user))
+			var/mob/living/human/finder = user
+			finder.note_field_find("Oily stains seep up through the ground: there is oil below.", T) // context_travel.dm
 
 /obj/item/weapon/prospector_kit
 	name = "prospector's kit"
@@ -66,7 +69,11 @@
 	prospecting = FALSE
 	if (!done || loc != H)
 		return FALSE
-	to_chat(H, SPAN_NOTICE(prospect_report(T)))
+	var/report = prospect_report(T)
+	to_chat(H, SPAN_NOTICE(report))
+	if (ishuman(H))
+		var/mob/living/human/finder = H
+		finder.note_field_find(report, T) // context_travel.dm
 	return TRUE
 
 /// Returns the survey report for the ground at T.
@@ -127,7 +134,11 @@
 	surveying = FALSE
 	if (!done || loc != H)
 		return
-	to_chat(H, SPAN_NOTICE(seismic_survey_report(T)))
+	var/report = seismic_survey_report(T)
+	to_chat(H, SPAN_NOTICE(report))
+	if (ishuman(H))
+		var/mob/living/human/finder = H
+		finder.note_field_find(report, T) // context_travel.dm
 
 /// Returns the seismic survey report of every field within range of T, richest and nearest first.
 /proc/seismic_survey_report(turf/T)

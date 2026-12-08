@@ -1,0 +1,266 @@
+// ============================================================
+// The context display's TRAVEL page (docs/vehicle-mfd.md "Context display")
+// ------------------------------------------------------------
+// On foot and not in a closed room, the context display (context_mfd.dm)
+// shows where the character is going and what is around them:
+//
+// - heading, the land and its region, the season and time of day;
+// - the ground underfoot and the kinds of ground in sight around it;
+// - the sky as the almanac reads it (open or sheltered, the weather, the
+//   wind and where it comes from, the outlook) and the air temperature;
+// - the marks their group shares (spots and rally points, cmss13_marks.dm),
+//   their click-to-move walk in progress, and the edges of this land that
+//   lead on to another, with how far off each one is;
+// - their own finds: what the prospector's kit, a seismic survey, an oil seep
+//   or foraging actually told them (field_finds below), newest first.
+//
+// It shows only what the character already knows or can see from where they
+// stand: never a field they have not sampled or ground they cannot see. The
+// finds travel with the character (region_travel_condition.dm) and are kept
+// with the body, so a new character starts with none. Nothing else is saved.
+// ============================================================
+
+#define CONTEXT_TRAVEL_SIGHT 3        // tiles around the character whose ground is counted
+#define CONTEXT_TRAVEL_GROUND_ROWS 4  // kinds of ground the page lists
+#define CONTEXT_TRAVEL_MARKS 6        // marks the page lists, nearest first
+#define CONTEXT_FINDS_MAX 20          // finds a character keeps
+#define CONTEXT_FIND_TEXT_MAX 160     // characters of one find's text
+#define CONTEXT_FIND_SAME 3           // tiles within which the same find replaces the older one
+
+// Saved with the body and carried between regions: newest first, each
+// list("t" = text, "r" = region id, "x", "y", "z").
+/mob/living/human/var/list/field_finds = null
+
+// A find in region id, or this region when none is given.
+/// Notes a find the character made at T, newest first, replacing the same find made close by.
+/mob/living/human/proc/note_field_find(text, turf/T)
+	if (!istext(text) || !length(text) || !istype(T))
+		return
+	text = copytext(strip_html_properly(text), 1, CONTEXT_FIND_TEXT_MAX + 1)
+	var/region = context_travel_region_id()
+	LAZYINITLIST(field_finds)
+	for (var/list/F in field_finds.Copy())
+		if (F["t"] == text && F["r"] == region && F["z"] == T.z && abs(F["x"] - T.x) <= CONTEXT_FIND_SAME && abs(F["y"] - T.y) <= CONTEXT_FIND_SAME)
+			field_finds -= list(F)
+	field_finds.Insert(1, list(list("t" = text, "r" = region, "x" = T.x, "y" = T.y, "z" = T.z)))
+	if (field_finds.len > CONTEXT_FINDS_MAX)
+		field_finds.Cut(CONTEXT_FINDS_MAX + 1)
+
+/// Returns this world's region id, or "" off the shard group.
+/proc/context_travel_region_id()
+	return shard_group && shard_group.enabled && istext(shard_group.region) ? shard_group.region : ""
+
+/// Returns finds as they may travel: at most CONTEXT_FINDS_MAX well-formed entries, or null.
+/proc/context_finds_clean(list/finds)
+	if (!islist(finds))
+		return null
+	var/list/out = list()
+	for (var/list/F in finds)
+		if (out.len >= CONTEXT_FINDS_MAX)
+			break
+		if (!istext(F["t"]) || !length(F["t"]) || !istext(F["r"]) || !isnum(F["x"]) || !isnum(F["y"]) || !isnum(F["z"]))
+			continue
+		out += list(list("t" = copytext(F["t"], 1, CONTEXT_FIND_TEXT_MAX + 1), "r" = copytext(F["r"], 1, 41), "x" = round(F["x"]), "y" = round(F["y"]), "z" = round(F["z"])))
+	return out.len ? out : null
+
+// ---------------------------------------------------------------- the source
+
+/obj/context_travel_survey
+	name = "travel"
+	anchored = TRUE
+	simulated = FALSE
+	should_save = FALSE
+	var/mob/living/human/owner = null
+	// The ground rows as last counted, and where.
+	var/turf/ground_at = null
+	var/list/ground_rows = null
+
+/obj/context_travel_survey/New(loc, mob/living/human/H)
+	..()
+	owner = H
+
+/obj/context_travel_survey/Destroy()
+	owner = null
+	ground_at = null
+	ground_rows = null
+	return ..()
+
+/obj/context_travel_survey/mfd_kind()
+	return "travel"
+
+/obj/context_travel_survey/mfd_usable(mob/user)
+	return user == owner && !QDELETED(owner) && isturf(owner.loc)
+
+/obj/context_travel_survey/mfd_pages(mob/user)
+	return mfd_usable(user) ? list("TRAVEL") : null
+
+/obj/context_travel_survey/mfd_title(mob/user)
+	return "[context_travel_land_name()]"
+
+/// Returns the name of this land.
+/proc/context_travel_land_name()
+	if (shard_group && shard_group.enabled && length(shard_group.name))
+		return shard_group.name
+	return map && length(map.title) ? map.title : "Open land"
+
+/// Returns the direction word from the owner to A, or "here".
+/obj/context_travel_survey/proc/way(atom/A)
+	var/turf/T = get_turf(A)
+	return T == get_turf(owner) ? "here" : dir2text(get_dir(owner, T))
+
+// The kinds of ground in sight around the owner, most first: list(name,
+// count, direction of the nearest), counted again only when they move.
+/// Returns the ground rows around the owner.
+/obj/context_travel_survey/proc/ground()
+	var/turf/T = get_turf(owner)
+	if (T == ground_at && ground_rows)
+		return ground_rows
+	ground_at = T
+	var/list/count = list()
+	var/list/nearest = list()
+	for (var/turf/R in view(CONTEXT_TRAVEL_SIGHT, owner))
+		if (R == T || !length(R.name))
+			continue
+		count[R.name] = (count[R.name] || 0) + 1
+		var/turf/N = nearest[R.name]
+		if (!N || get_dist(T, R) < get_dist(T, N))
+			nearest[R.name] = R
+	ground_rows = list()
+	while (count.len && ground_rows.len < CONTEXT_TRAVEL_GROUND_ROWS)
+		var/best = null
+		for (var/name in count)
+			if (!best || count[name] > count[best])
+				best = name
+		ground_rows += list(list("name" = best, "count" = count[best], "dir" = way(nearest[best])))
+		count -= best
+	return ground_rows
+
+/// Returns the sky over the owner as the almanac reads it.
+/obj/context_travel_survey/proc/sky()
+	var/turf/T = get_turf(owner)
+	var/area/A = get_area(T)
+	var/sheltered = !A || A.location == AREA_INSIDE || !weather_instrument_open(T)
+	var/wind = weather_wind_at(T)
+	var/from = wind_from_dir()
+	var/feel = owner.outside_temperature_c(T)
+	return list(
+		"sheltered" = sheltered,
+		"weather" = sheltered ? "sheltered" : farmers_almanac_weather_phrase(weather_look_at(T)),
+		"wind" = weather_wind_word(wind),
+		"wind_from" = wind > 0 && from ? dir2text(from) : "",
+		"outlook" = sheltered ? "" : weather_forecast_line(T),
+		"temp" = round(isnum(feel) ? feel : get_temp(owner)),
+		"time" = "[time_of_day]",
+		"season" = farmers_almanac_season_name(season))
+
+/// Returns the marks the owner's groups share with them, nearest first.
+/obj/context_travel_survey/proc/marks()
+	. = list()
+	var/list/all = field_marks_for(owner)
+	while (all.len && length(.) < CONTEXT_TRAVEL_MARKS)
+		var/datum/field_mark/best = null
+		for (var/datum/field_mark/M in all)
+			if (!best || get_dist(owner, M.where) < get_dist(owner, best.where))
+				best = M
+		all -= best
+		. += list(list(
+			"id" = "\ref[best]",
+			"kind" = best.kind,
+			"by" = best.owner == owner ? "you" : best.owner ? best.owner.real_name : "",
+			"dir" = way(best.where),
+			"dist" = get_dist(owner, best.where),
+			"left" = max(0, round((best.expires - world.time) / 10))))
+
+/// Returns the owner's walk in progress, or null.
+/obj/context_travel_survey/proc/route()
+	var/datum/click_route/R = owner.click_route
+	if (!R || !R.goal || !islist(R.path))
+		return null
+	return list("dir" = way(R.goal), "dist" = get_dist(owner, R.goal), "steps" = max(0, R.path.len - R.index + 1))
+
+// The edges of this land that lead on, on the level crossings are walked:
+// which way, how far to the border and the land beyond.
+/// Returns the edges of this land that lead on to another, nearest first.
+/obj/context_travel_survey/proc/edges()
+	. = list()
+	var/turf/T = get_turf(owner)
+	var/list/links = region_edge_links()
+	if (!links || !T || !map || T.z != map.edge_crossing_z)
+		return
+	var/list/rows = list()
+	for (var/side in list("north", "east", "south", "west"))
+		if (!links[side])
+			continue
+		var/dist = side == "north" ? world.maxy - T.y : side == "south" ? T.y - 1 : side == "east" ? world.maxx - T.x : T.x - 1
+		for (var/id in region_edge_destinations(side))
+			if (!region_edge_span(side, id))
+				continue
+			rows += list(list("side" = side, "to" = shard_group ? "[shard_group.region_name(id)]" : "[id]", "dist" = dist))
+	while (rows.len)
+		var/best = 1
+		for (var/i in 2 to rows.len)
+			var/list/a = rows[i]
+			var/list/b = rows[best]
+			if (a["dist"] < b["dist"])
+				best = i
+		. += list(rows[best])
+		rows.Cut(best, best + 1)
+
+/// Returns the owner's finds as the page shows them, newest first.
+/obj/context_travel_survey/proc/finds()
+	. = list()
+	if (!owner.field_finds)
+		return
+	var/turf/T = get_turf(owner)
+	var/region = context_travel_region_id()
+	for (var/list/F in owner.field_finds)
+		var/here = F["r"] == region && T && F["z"] == T.z
+		var/turf/at = here ? locate(F["x"], F["y"], F["z"]) : null
+		. += list(list(
+			"text" = F["t"],
+			"where" = here ? (at ? way(at) : "") : (shard_group ? "[shard_group.region_name(F["r"])]" : "elsewhere"),
+			"dist" = at ? get_dist(owner, at) : -1))
+
+/obj/context_travel_survey/mfd_reading(page, mob/user, datum/vehicle_mfd/view)
+	if (page != "TRAVEL" || user != owner || !isturf(owner.loc))
+		return list()
+	var/turf/T = owner.loc
+	return list(
+		"heading" = dir2text(owner.dir),
+		"land" = context_travel_land_name(),
+		"here" = "[T.name]",
+		"ground" = ground(),
+		"sky" = sky(),
+		"marks" = marks(),
+		"route" = route(),
+		"edges" = edges(),
+		"finds" = finds())
+
+/obj/context_travel_survey/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
+	if (page != "TRAVEL" || user != owner)
+		return "Nothing answers."
+	switch (order)
+		if ("mark")
+			var/datum/field_mark/M = istext(value) ? locate(value) : null
+			if (!istype(M) || M.expired() || !(M in field_marks_for(owner)))
+				return "That mark is gone."
+			owner.click_route_to(M.where)
+			return null
+		if ("stop")
+			if (!owner.click_route)
+				return "You are not walking anywhere."
+			owner.click_route_cancel()
+			return null
+		if ("forget")
+			if (!owner.field_finds)
+				return "You have no finds to forget."
+			owner.field_finds = null
+			return null
+	return "Nothing answers."
+
+#undef CONTEXT_TRAVEL_SIGHT
+#undef CONTEXT_TRAVEL_GROUND_ROWS
+#undef CONTEXT_TRAVEL_MARKS
+#undef CONTEXT_FINDS_MAX
+#undef CONTEXT_FIND_TEXT_MAX
+#undef CONTEXT_FIND_SAME

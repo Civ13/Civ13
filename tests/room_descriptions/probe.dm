@@ -213,11 +213,51 @@ var/list/room_fixture_failures = list()
 	var/token = V.token
 	owner.forceMove(locate(6, 1, 1))
 	V.follow()
-	var/outside = V.source == owner && V.token == token + 1
+	var/outside = V.source == V.travel && V.reading()["ctx"]["where"] == "TRAVEL" && V.token == token + 1
 	owner.forceMove(locate(5, 5, 1))
 	V.follow()
-	room_fixture_check(in_room && outside && V.source == V.room && V.token == token + 2, "the context display shows the room inside and the reader's status outside")
+	room_fixture_check(in_room && outside && V.source == V.room && V.token == token + 2, "the context display shows the room inside and the TRAVEL page outside")
 	qdel(V)
+	room_fixture_context_travel(owner)
+
+// The context display's TRAVEL page (code/modules/mfd/context_travel.dm):
+// out on the grass it reads the heading, the ground and the sky; finds are
+// kept newest first, the same find close by replaces the older one, at most
+// twenty are kept, and they travel with the character.
+/proc/room_fixture_context_travel(mob/living/human/owner)
+	owner.forceMove(locate(6, 1, 1))
+	owner.dir = WEST
+	var/obj/context_travel_survey/survey = new(null, owner)
+	var/list/pages = survey.mfd_pages(owner)
+	var/list/R = survey.mfd_reading("TRAVEL", owner, null)
+	var/list/ground = R["ground"]
+	var/list/first = ground && ground.len ? ground[1] : null
+	var/list/sky = R["sky"]
+	room_fixture_check(pages && pages.len == 1 && pages[1] == "TRAVEL" && R["heading"] == "west" && R["here"] == owner.loc.name && first && first["count"] > 0 && istext(sky["weather"]) && isnum(sky["temp"]) && islist(R["marks"]) && islist(R["edges"]) && islist(R["finds"]), "the TRAVEL page reads the heading, the ground and the sky")
+	var/turf/T = owner.loc
+	owner.field_finds = null
+	owner.note_field_find("Foraged <b>berries</b>.", T)
+	owner.note_field_find("Oily stains seep up through the ground: there is oil below.", locate(10, 1, 1))
+	owner.note_field_find("Foraged <b>berries</b>.", locate(7, 2, 1))
+	var/list/F1 = owner.field_finds[1]
+	var/list/finds = survey.mfd_reading("TRAVEL", owner, null)["finds"]
+	var/list/shown = finds[1]
+	room_fixture_check(owner.field_finds.len == 2 && F1["t"] == "Foraged berries." && F1["x"] == 7 && shown["text"] == "Foraged berries." && shown["dist"] == 1, "finds are kept newest first, without markup, the same find close by replacing the older")
+	for (var/i in 1 to 25)
+		owner.note_field_find("Find [i].", locate(1 + (i % 14), 14, 1))
+	var/list/newest = owner.field_finds[1]
+	room_fixture_check(owner.field_finds.len == 20 && newest["t"] == "Find 25.", "a character keeps twenty finds")
+	var/list/clean = context_finds_clean(list(list("t" = "ok", "r" = "", "x" = 1, "y" = 2, "z" = 1), list("t" = 5), "junk", list("t" = "", "r" = "", "x" = 1, "y" = 1, "z" = 1)))
+	var/list/C = owner.region_travel_condition()
+	var/mob/living/human/arrival = room_fixture_human(2, 2, "Arrival")
+	arrival.region_travel_restore_condition(C)
+	var/list/carried = arrival.field_finds
+	var/list/carried_first = carried && carried.len ? carried[1] : null
+	room_fixture_check(clean && clean.len == 1 && C && islist(C["finds"]) && carried && carried.len == 20 && carried_first && carried_first["t"] == "Find 25.", "finds travel with the character and junk is dropped")
+	room_fixture_check(isnull(survey.mfd_order("TRAVEL", "forget", null, owner, null)) && isnull(owner.field_finds) && istext(survey.mfd_order("TRAVEL", "stop", null, owner, null)) && istext(survey.mfd_order("TRAVEL", "mark", "nothing", owner, null)), "finds can be forgotten; stop and mark refuse when there is nothing")
+	qdel(arrival)
+	qdel(survey)
+	owner.forceMove(locate(5, 5, 1))
 
 // The storeroom north of the saloon shares its wall at y = 7.
 /proc/room_fixture_build_storeroom()
