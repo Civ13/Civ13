@@ -70,9 +70,9 @@ class PressureSource(unittest.TestCase):
         self.assertEqual(step.count("pressure_scan()"), 1)
 
     def test_budget_spent_by_active_breath_not_ambient_query_or_reclosing(self):
-        breathe = proc(PRESSURE, "/datum/hull_ledger/proc/pressure_breath(turf/T, consume = FALSE)")
+        breathe = proc(PRESSURE, "/datum/hull_ledger/proc/pressure_breath(turf/T, consume = FALSE, storey = 0)")
         self.assertIn("if (consume)\n\t\t\tpressure_air[key] = remaining - 1", breathe)
-        current_room = proc(PRESSURE, "/datum/hull_ledger/proc/pressure_room_air(turf/T)")
+        current_room = proc(PRESSURE, "/datum/hull_ledger/proc/pressure_room_air(turf/T, storey = 0)")
         self.assertIn("water_at(T) >= bay_capacity(bay) * 0.98", current_room)
         self.assertEqual(PRESSURE.count("pressure_air[key] = HULL_PRESSURE_CELL_BREATHS"), 1)
         self.assertEqual(DEPTH.count("pressure_prepare_descent()"), 1)
@@ -84,19 +84,19 @@ class PressureSource(unittest.TestCase):
         self.assertIn("return pressure_air.Copy()", PRESSURE)
 
     def test_existing_submarine_air_precedes_ordinary_ship_pressure_lookup(self):
-        air = proc(SEABED, "/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/outside_air_breathable()")
-        self.assertLess(air.index("return B.air_breathable()"), air.index("sunken_hull_pressure_breath(src)"))
+        air = proc(SEABED, "/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/outside_air_breathable(mob/breather = null)")
+        self.assertLess(air.index("return B.air_breathable()"), air.index("sunken_hull_pressure_breath(src, FALSE, breather ? storey_of(breather) : 0)"))
         drowning = proc(HELPERS, "/mob/living/human/proc/handle_drowning()")
-        self.assertIn("on_sunken_deck && stat != DEAD && !seabed_diving_rating() && sunken_hull_pressure_breath(T, TRUE)", drowning)
+        self.assertIn("on_sunken_deck && stat != DEAD && !seabed_diving_rating() && sunken_hull_pressure_breath(T, TRUE, storey_of(src))", drowning)
         self.assertIn("var/exposed_seabed = on_sunken_deck || (sea_layer_cell(T) && !T.iscovered())", drowning)
 
     def test_dry_walking_belongs_to_one_connected_hull_pocket(self):
         sea_pass = proc(SEA_LAYER, "/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/CanPass(atom/movable/mover)")
-        self.assertIn("if (stepping && iscovered() && from.iscovered() && sunken_hull_pressure_same_shelter(from, src))\n\t\treturn ..()", sea_pass)
+        self.assertIn("if (stepping && iscovered() && from.iscovered() && sunken_hull_pressure_same_shelter(from, src, storey_of(M)))\n\t\treturn ..()", sea_pass)
         self.assertLess(sea_pass.index("sunken_hull_pressure_same_shelter"), sea_pass.index("M.can_walk_seabed()"))
-        same = proc(PRESSURE, "/proc/sunken_hull_pressure_same_shelter(turf/from, turf/destination)")
+        same = proc(PRESSURE, "/proc/sunken_hull_pressure_same_shelter(turf/from, turf/destination, storey = 0)")
         self.assertIn("!L.deck_holds(destination)", same)
-        self.assertIn("room != L.pressure_room_air(destination)", same)
+        self.assertIn("room != L.pressure_room_air(destination, storey)", same)
         self.assertIn("isnum(L.pressure_air[key])", same)
 
     def test_underwater_hold_counts_for_cold_depth_and_scuba_but_not_ascent_through_deck(self):
@@ -105,7 +105,7 @@ class PressureSource(unittest.TestCase):
         self.assertIn("sea_zone_temperature_c(hull_depth_zone(src))", hold)
         pressure = proc(SEABED, "/mob/living/human/proc/seabed_exposure_step(turf/T)")
         self.assertIn("var/zone = hull_depth_zone(T)", pressure)
-        self.assertIn("submerged_hull && sunken_hull_pressure_sheltered(T)", pressure)
+        self.assertIn("submerged_hull && sunken_hull_pressure_sheltered(T, storey_of(src))", pressure)
         self.assertIn("if (hull_depth_zone(T) >= SEA_ZONE_OPEN)", SCUBA)
         ascend = proc(DIVES, "/mob/living/human/proc/swim_to_surface(forced, after_safety_stop = FALSE)")
         self.assertIn("if (free_diving && submerged_built_hull_deck(T) && !sea_layer_cell(T))", ascend)
