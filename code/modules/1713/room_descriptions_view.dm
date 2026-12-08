@@ -97,7 +97,7 @@
 	if (!refusal)
 		sections += list(panel_section("Keep one for the whole room", notes = list("Keeping one erases the other[markers.len > 2 ? "s" : ""]. The room can be edited again once it has a single description."), items = choices))
 
-	var/list/exits = room_description_exits(tiles)
+	var/list/exits = room_description_exits(tiles, storey_of(viewer))
 	var/list/leave = list()
 	for (var/key in exits)
 		var/list/exit = exits[key]
@@ -128,7 +128,7 @@
 	var/list/sections = list()
 	var/described = D && D.has_text()
 	var/list/names = D ? D.detail_names() : list()
-	var/list/exits = room_description_exits(tiles)
+	var/list/exits = room_description_exits(tiles, storey_of(viewer))
 
 	if (editing && !refusal)
 		var/list/basics = list(
@@ -269,7 +269,7 @@
 		for (var/detail in names)
 			looks += room_description_detail_link(D, detail, detail)
 		lines += "<small>Look closer at: [jointext(looks, ", ")].</small>"
-	var/list/exits = with_exits ? room_description_exits(D.room_tiles) : null
+	var/list/exits = with_exits ? room_description_exits(D.room_tiles, D.room_storey) : null
 	if (length(exits))
 		if (!name_from)
 			name_from = list(D)
