@@ -539,6 +539,8 @@
 		client.images |= added
 	client.turret_images_shown = want.len ? want : null
 
+/client/var/tmp/list/vehicle_roof_images_shown
+
 /// Updates which vehicle roofs are hidden from this human's client.
 /mob/living/human/proc/process_vehicle_roofs()
 	if (!client)
@@ -564,32 +566,33 @@
 
 	var/view_loc = locate(x + view_x_offset, y + view_y_offset, z)
 
-	var/obj/structure/vehicleparts/frame/found = null
+	client.vehicle_roof_images_shown = sync_vehicle_roofs(client.images, client.vehicle_roof_images_shown, view_loc, view_dist)
 
-	for (var/image/tmpimg in client.images)
-		var/image_icon = tmpimg.icon
-		if (image_icon == 'icons/obj/vehicles/vehicleparts.dmi' || image_icon == 'icons/obj/vehicles/lightplane.dmi' || image_icon == 'icons/obj/vehicles/vehicles96x96.dmi' || image_icon == 'icons/obj/vehicles/vehicles128x128.dmi' || image_icon == 'icons/obj/vehicles/apcparts.dmi' || image_icon == 'icons/obj/vehicles/tankparts.dmi' || image_icon == 'icons/obj/vehicles/tankparts96x96.dmi' || image_icon == 'icons/obj/vehicles/apcparts96x96.dmi'  || image_icon == 'icons/obj/vehicles/tankparts96x96_damaged.dmi' || image_icon == 'icons/obj/vehicles/apcparts96x96_damaged.dmi' || image_icon == 'icons/obj/vehicles/huey_airframe.dmi' || image_icon == 'icons/obj/vehicles/r4_airframe.dmi')
-			if(get_dist(tmpimg, view_loc) < view_dist)
-				client.images.Remove(tmpimg)
-	for (var/obj/structure/vehicleparts/frame/FRL in loc)
-		found = FRL
-	for (var/obj/structure/vehicleparts/frame/FR in range(view_dist, view_loc))
-		// A covered upper deck's roof (vehicle_decks.dm) shows and hides with the roof under it.
-		var/image/cover = FR.deck_cover_image()
-		if (found)
-			if ((FR.axis != found.axis && FR != found) || (buckled && looking))
-				client.images += FR.roof
-				if (cover)
-					client.images += cover
-			else
-				client.images -= FR.roof
-				if (cover)
-					client.images -= cover
-		else
-			if (locate(FR) in range(view_dist, view_loc))
-				client.images += FR.roof
-				if (cover)
-					client.images += cover
+// Track the exact images this view added. A frame may replace its roof image
+// during a redraw, and an older image can still cover the cabin after boarding.
+/mob/living/human/proc/sync_vehicle_roofs(list/images, list/previous, turf/view_loc, view_dist)
+	var/list/want = list()
+	if (view_loc)
+		var/obj/structure/vehicleparts/frame/found
+		for (var/obj/structure/vehicleparts/frame/FRL in loc)
+			found = FRL
+		for (var/obj/structure/vehicleparts/frame/FR in range(view_dist, view_loc))
+			if (found && (FR.axis == found.axis || FR == found) && !(buckled && looking))
+				continue
+			if (FR.roof)
+				want[FR.roof] = TRUE
+			var/image/cover = FR.deck_cover_image()
+			if (cover)
+				want[cover] = TRUE
+	var/list/added = want
+	if (previous)
+		var/list/removed = previous - want
+		if (removed.len)
+			images -= removed
+		added = want - previous
+	if (added.len)
+		images |= added
+	return want.len ? want : null
 
 // Called from Life() and on every change of tile (Move, forceMove and the
 // subtile re-filing), so stepping under a roof updates the view on that step.
