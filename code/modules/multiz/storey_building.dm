@@ -115,6 +115,7 @@
 	P.hide_level = storey_hide_level(P.storey)
 	P.invisibility = P.hide_level
 	P.loft_ghost_show()
+	storey_shadow_refresh(get_turf(P)) // storey_exterior.dm
 	return TRUE
 
 // Built stairs from the storey someone walks on climb to the next storey when

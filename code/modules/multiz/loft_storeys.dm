@@ -152,6 +152,9 @@ var/global/loft_wall_epoch = 0
 /// Lists this piece among the world's loft pieces (and walls).
 /obj/structure/loft/proc/loft_register()
 	LAZYDISTINCTADD(loft_pieces, src)
+	// A storey more makes a taller house: a longer shadow outside (storey_exterior.dm).
+	if (storey > 0 && isturf(loc))
+		storey_shadow_refresh(loc)
 	if (blocks)
 		LAZYDISTINCTADD(loft_wall_pieces, src)
 		loft_wall_epoch++
@@ -159,6 +162,8 @@ var/global/loft_wall_epoch = 0
 /// Takes this piece off the world's lists of loft pieces.
 /obj/structure/loft/proc/loft_unregister()
 	LAZYREMOVE(loft_pieces, src)
+	if (storey > 0 && isturf(loc))
+		storey_shadow_refresh(loc)
 	if (loft_wall_pieces && (src in loft_wall_pieces))
 		LAZYREMOVE(loft_wall_pieces, src)
 		loft_wall_epoch++
@@ -771,10 +776,15 @@ var/global/list/loft_treads = null
 
 /// Hides the other storeys from this human while they are on one drawn above the first loft's level.
 /mob/living/human/proc/loft_under_sight_update()
-	if (!client || !loft_floor || QDELETED(loft_floor) || loft_floor.hide_level <= LOFT_INVISIBILITY)
+	// Up on a storey, or looking into one from a hill level with it (storey_exterior.dm).
+	var/own = 0
+	if (loft_floor)
+		own = QDELETED(loft_floor) ? 0 : loft_floor.hide_level
+	else if (storey_hill_peek_storey > 0)
+		own = storey_hide_level(storey_hill_peek_storey)
+	if (!client || own <= LOFT_INVISIBILITY)
 		loft_under_sight_clear()
 		return
-	var/own = loft_floor.hide_level
 	var/list/size = getviewsize(client.view)
 	// Worked out moments ago from this very spot: nothing new to blank yet.
 	var/turf/here = get_turf(src)
@@ -1607,7 +1617,7 @@ var/global/list/loft_treads = null
 			loft_cues_clear()
 		if (loft_wall_blanks)
 			loft_wall_sight_clear()
-		if (loft_under_blanks)
+		if (loft_under_blanks && !storey_hill_peek_storey)
 			loft_under_sight_clear()
 		if (storey_from_hide_level(invisibility))
 			invisibility = initial(invisibility)
