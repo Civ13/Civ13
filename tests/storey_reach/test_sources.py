@@ -75,5 +75,16 @@ class StoreyReachSources(unittest.TestCase):
         self.assertNotIn('within_reach(src, pulling', read('code/game/mob/living/living.dm'))
         self.assertNotIn('within_reach(mob, M)', read('code/game/mob/mob_movement.dm'))
 
+    def test_npc_routes_and_agents_on_storeys(self):
+        route = read('code/pathfinding.dm').split('/proc/checkTurfPassable(turf/T)\n', 1)[1].split('\n/', 1)[0]
+        self.assertEqual(route.count('O.density && !storey_apart(O, null)'), 2)
+        walk = read('code/modules/agent_control/agent_movement.dm')
+        self.assertIn('var/loft_moved = loft_walker.loft_step(d, loft_delay)', walk)
+        self.assertLess(walk.index('loft_walker.loft_step(d'), walk.index('var/why = agent_walk_refusal(M, d, n)'))
+        self.assertIn('return H.client || agent_character_for(H)', LOFT)
+        step_on = LOFT.split('/proc/loft_stairs_step_on(mob/living/human/H, turf/T, atom/OL)\n', 1)[1].split('\n/', 1)[0]
+        self.assertIn('!loft_walker_driven(H)', step_on)
+        self.assertNotIn('!H.client', step_on)
+
 if __name__ == '__main__':
     unittest.main()

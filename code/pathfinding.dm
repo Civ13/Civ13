@@ -133,12 +133,14 @@
 					if(clear)
 						. += T
 
+// NPC routes keep to the ground storey: a dense fitting built up on a loft or
+// below a deck (storey_fittings.dm) stands in nobody's way down here.
 /proc/checkTurfPassable(turf/T)
 	if(!T || T.density)
 		return FALSE
 	if(T.iscovered())
 		for(var/obj/O in T)
-			if(O.density)
+			if(O.density && !storey_apart(O, null))
 				if(istype(O, /obj/structure/simple_door))
 					var/obj/structure/simple_door/D = O
 					if(!D.door_route_passable(null))
@@ -157,7 +159,7 @@
 	if(istype(T, /turf/floor/beach/water/deep))
 		return FALSE
 	for(var/obj/O in T)
-		if(O.density)
+		if(O.density && !storey_apart(O, null))
 			if(istype(O, /obj/structure/simple_door))
 				var/obj/structure/simple_door/D = O
 				if(D.locked)

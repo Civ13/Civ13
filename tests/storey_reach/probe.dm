@@ -95,6 +95,14 @@ var/list/storey_reach_probe_log = list()
 	var/obj/structure/table/T = new(locate(6, 5, 1))
 	T.storey_fitting = 1
 	storey_reach_probe_check(T.Adjacent(up) && !T.Adjacent(below), "fitting_on_its_storey")
+	// NPC routes keep to the ground: a dense fitting up on the loft blocks nobody down here.
+	T.density = TRUE
+	storey_reach_probe_check(checkTurfPassable(locate(6, 5, 1)), "router_skips_loft_fitting")
+	T.storey_fitting = 0
+	storey_reach_probe_check(!checkTurfPassable(locate(6, 5, 1)), "router_still_blocked_by_ground_table")
+	T.storey_fitting = 1
+	// Without a player or an agent steering, walking onto stairs climbs nothing.
+	storey_reach_probe_check(!loft_walker_driven(below), "unsteered_human_not_driven")
 
 	// within_reach(): the storey-aware get_dist() the range sweep uses.
 	storey_reach_probe_check(within_reach(up, up2) && within_reach(below, under) && within_reach(S, up) && within_reach(S, foot), "within_reach_same_storey")
