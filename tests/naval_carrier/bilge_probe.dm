@@ -1728,7 +1728,7 @@ var/naval_runtime_error = FALSE
 	engine.storey_fitting_put(1)
 	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank = new(pump_site)
 	tank.anchored = TRUE
-	tank.storey_fitting_put(1)
+	tank.loft_item_put_up(1)
 	tank.reagents.add_reagent("diesel", 61, safety = TRUE)
 	engine.fueltank = tank
 	var/obj/structure/cable/source = new(pump_site)
