@@ -19,9 +19,9 @@ class RoomDescriptionSource(unittest.TestCase):
         human = read("code/game/mob/living/carbon/human/human.dm")
         self.assertIn("room_description_step() // room_descriptions.dm", human)
         step = self.core.split("/mob/living/human/proc/room_description_step()", 1)[1].split("\n/", 1)[0]
-        self.assertIn("room_description_entering(loc, last)", step)
+        self.assertIn("room_description_entering(loc, last, storey_of(src))", step)
         self.assertNotIn("room_description_tiles(", step)
-        entering = self.core.split("/proc/room_description_entering(turf/T, last)", 1)[1].split("\n/", 1)[0]
+        entering = self.core.split("/proc/room_description_entering(turf/T, last, storey = 0)", 1)[1].split("\n/", 1)[0]
         # A step inside the same room is one index lookup; the room is only
         # re-read on walking into a different one.
         in_room = entering.index("var/obj/structure/room_description/D = markers[1]")
@@ -32,7 +32,7 @@ class RoomDescriptionSource(unittest.TestCase):
         self.assertIn("world.time - D.room_tiles_at >= 10 SECONDS", retry)
 
     def test_joined_rooms_keep_every_description(self):
-        self.assertIn("room_description_index[T] = markers", self.core)
+        self.assertIn("room_description_index[room_place_key(T, room_storey)] = markers", self.core)
         self.assertIn("/proc/room_description_keep(", self.core)
         self.assertIn("room_description_same_tiles(before_tiles, shown_tiles)", self.core)
         self.assertIn("/proc/room_description_chat_lines(list/markers)", self.view)
@@ -54,7 +54,7 @@ class RoomDescriptionSource(unittest.TestCase):
         self.assertIn('key == "room_tiles" || key == "room_tiles_at"', self.core)
 
     def test_exits_come_from_real_doors_and_climbs(self):
-        exits = self.core.split("/proc/room_description_exits(list/tiles)", 1)[1].split("\n/", 1)[0]
+        exits = self.core.split("/proc/room_description_exits(list/tiles, storey = 0)", 1)[1].split("\n/", 1)[0]
         self.assertIn("/obj/structure/simple_door", exits)
         self.assertIn("/obj/structure/multiz", exits)
         self.assertIn("H.click_route_to(T)", self.core)
