@@ -43,11 +43,11 @@ var/naval_runtime_error = FALSE
 /proc/deck_roof(x, y)
 	return building_construct_roof(locate(x, y, 2), /obj/roof/wood, null)
 
-// Upper deck cells of hers that have no lighting (they draw black).
+// Tiles of her upper deck (a storey of her own tiles) that have no lighting (they draw black).
 /proc/deck_unlit(datum/craft_body/built/B)
 	. = 0
-	for (var/turf/U in B.upper_cells())
-		if (!U.lighting_overlay)
+	for (var/turf/U in B.cells())
+		if (loft_at(U, 1) && !U.lighting_overlay)
 			.++
 
 /proc/naval_checks()
@@ -67,25 +67,24 @@ var/naval_runtime_error = FALSE
 	for (var/x = 10, x <= 14, x++)
 		for (var/y = 10, y <= 12, y++)
 			hull_lay(x, y)
+	var/obj/structure/hull_tiller/tiller = new(locate(10, 11, 2))
+	naval_check(isnull(tiller.commission("Heron", EAST)) && tiller.craft, "her hull is commissioned")
 	new /obj/structure/roof_support(locate(12, 11, 2))
 	var/roofs = 0
 	for (var/x = 10, x <= 14, x++)
 		for (var/y = 10, y <= 12, y++)
 			if (deck_roof(x, y))
 				roofs++
-	var/obj/structure/multiz/ladder/up/foot = new(locate(11, 12, 2))
-	var/obj/structure/multiz/ladder/head = new(locate(11, 12, 3))
-	foot.find_target()
-	head.find_target()
-	var/obj/structure/hull_tiller/tiller = new(locate(10, 11, 2))
-	naval_check(roofs == 15 && isnull(tiller.commission("Heron", EAST)) && tiller.craft, "a roofed hull is commissioned ([roofs])")
+	var/obj/structure/loft_stairs/deck_ladder/ladder = new(locate(11, 12, 2))
+	ladder.dir = EAST
 	var/datum/craft/C = tiller.craft
 	var/datum/craft_body/built/B = C.body
-	naval_check(B.upper_tile_count() == 15, "her upper deck is fifteen tiles ([B.upper_tile_count()])")
-	sleep(10) // floors wake the cells around them a moment after they are laid
+	naval_check(roofs == 15 && B.upper_tile_count() == 15, "her upper deck is fifteen tiles ([roofs], [B.upper_tile_count()])")
+	naval_check(building_cell_asleep(locate(12, 11, 3)), "and it wakes nothing on the level above: it is on her own tiles")
+	sleep(10)
 	naval_check(deck_unlit(B) == 0, "her upper deck is lit where she was built ([deck_unlit(B)] unlit)")
 
-	// Sail well past the cells her building woke.
+	// Sail well past where she was built.
 	var/steps = 0
 	for (var/i = 1, i <= 30, i++)
 		var/turf/O = B.origin()
@@ -95,15 +94,14 @@ var/naval_runtime_error = FALSE
 	naval_check(steps == 30, "she sails thirty tiles east ([steps], [B.last_refusal])")
 	naval_check(B.upper_tile_count() == 15, "her upper deck came along ([B.upper_tile_count()])")
 	naval_check(deck_unlit(B) == 0, "every tile of her upper deck is lit after the voyage ([deck_unlit(B)] unlit)")
-	var/turf/U = locate(head.x, head.y, 3)
-	naval_check(head.loc == U && U.lighting_overlay, "the ladder top she carried stands on a lit tile ([head.x],[head.y])")
-	// The open air past her side is woken by the level-view scan of a sailor
-	// standing there (the fixture's bare /area has no dynamic lighting, so
-	// woken is the test there).
-	var/turf/side = locate(head.x, head.y + 2, 3)
-	naval_check(building_cell_asleep(side), "the open air past her side is still asleep")
-	open_air_view_link_around(3, head.x, head.y, 3, 3)
-	naval_check(!building_cell_asleep(side), "a sailor's scan wakes the open air past her side")
+	naval_check(ladder.loc && ladder.loc.lighting_overlay && B.contains(ladder.loc), "the ladder she carried stands on a lit tile of hers ([ladder.x],[ladder.y])")
+	// The open air on the level above is woken by the level-view scan of a
+	// sailor who can see it (the fixture's bare /area has no dynamic
+	// lighting, so woken is the test there).
+	var/turf/side = locate(ladder.x, ladder.y + 2, 3)
+	naval_check(building_cell_asleep(side), "the open air above her side is still asleep")
+	open_air_view_link_around(3, ladder.x, ladder.y, 3, 3)
+	naval_check(!building_cell_asleep(side), "a sailor's scan wakes the open air above her side")
 
 	// A floor set down without a lighting update (as a load or a carry can)
 	// is still woken by the scan of someone who can see it.
