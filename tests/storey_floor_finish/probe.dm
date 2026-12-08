@@ -80,8 +80,7 @@ var/storey_floor_finish_probe_checks = 0
 	storey_floor_finish_probe_assert(B.finish_type == carpet && B.icon == initial(C.icon) && B.icon_state == initial(C.icon_state) && B.name == initial(C.name), "boards_wear_the_carpet")
 	storey_floor_finish_probe_assert(B.ghost && B.ghost.icon_state == B.icon_state, "room_below_sees_it")
 	storey_floor_finish_probe_assert(findtext(storey_build_refusal(ann, carpet), "already"), "one_finish_per_board")
-	storey_floor_finish_probe_assert(B.storey_supported() || !B.structural || TRUE, "still_a_floor")
-	storey_floor_finish_probe_assert(loft_walkable(locate(10, 10, 1), null, 1) == B, "still_walkable")
+	storey_floor_finish_probe_assert(loft_walkable(locate(10, 10, 1), ann, 1) == B, "still_walkable")
 
 	storey_floor_finish_probe_assert(B.storey_floor_finish_strip(ann), "pried_up")
 	var/obj/item/stack/material/cloth/back = locate() in locate(10, 10, 1)
