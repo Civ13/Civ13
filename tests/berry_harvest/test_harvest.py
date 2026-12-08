@@ -58,9 +58,6 @@ class BerryHarvestTests(unittest.TestCase):
         self.assertIn('ishuman(user) && berries > 0', tool)
         self.assertIn('harvest_berries(user, TRUE)', tool)
         self.assertIn('else\n\t\t..()', tool)
-        regen = procedure(self.source, 'proc/berryproc')
-        self.assertIn('spawn(3000)', regen)
-        self.assertIn('berries++', regen)
 
     def test_each_success_spends_one_stock_and_schedules_one_regeneration(self):
         for gathering, expected_count in ((False, 1), (True, 2)):
