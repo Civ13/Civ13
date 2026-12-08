@@ -367,6 +367,13 @@ var/global/list/felt_hat_types = list(
 		return FALSE
 	return ..()
 
+// Recover the tin backing when the unfinished mirror is removed intact.
+/obj/structure/mirror/unsilvered/release_unfastened_parts(obj/item/mirror/removed)
+	if (!tinned || !removed?.loc)
+		return
+	tinned = FALSE
+	new /obj/item/stack/material/tin(removed.loc, MIRROR_TIN)
+
 #undef GILDING_VAPOUR
 #undef GILDING_TIME
 #undef MIRROR_TIN

@@ -51,6 +51,7 @@
 /obj/structure/mirror/attackby(obj/item/I as obj, mob/user as mob)
 	if ((is_tool(I, TOOL_HAMMER)) && (!shattered))
 		var/obj/item/mirror/S = new item_type(loc)
+		release_unfastened_parts(S)
 		to_chat(user, "You unfasten \the [S] with your [I].")
 		qdel(src)
 		return
@@ -73,6 +74,10 @@
 		playsound(loc, 'sound/effects/Glasshit.ogg', 70, TRUE)
 
 	user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
+
+// Subtypes can recover materials that are not part of the portable mirror.
+/obj/structure/mirror/proc/release_unfastened_parts(obj/item/mirror/removed)
+	return
 
 /obj/structure/mirror/attack_generic(var/mob/user, var/damage)
 	attack_animation(user)

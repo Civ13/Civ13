@@ -18,4 +18,5 @@ native probe `tests/mercury_crafts/probe.dm`. Art: `tests/sprites/create_mercury
 
 Gilding reuses the electroplating coat (`plating = "gold"`, gold tint, +30 value),
 so a gilt piece cannot be plated again and vice versa. Already-placed mirrors
-and barometers count as silvered and filled.
+and barometers count as silvered and filled. Taking down an intact unfinished
+mirror returns any tin sheet already applied to it.
