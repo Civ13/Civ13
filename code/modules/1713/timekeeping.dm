@@ -113,6 +113,12 @@
 	if (water > 0)
 		start_dripping()
 
+/obj/structure/water_clock/after_load()
+	..()
+	update_icon()
+	if (water > 0)
+		start_dripping()
+
 /obj/structure/water_clock/Destroy()
 	processing_objects -= src
 	return ..()
@@ -246,6 +252,11 @@
 	return (key in list("tick_seconds", "last_tick", "last_hour")) || ..()
 
 /obj/structure/tower_clock/on_runtime_spawn()
+	..()
+	if (wound > 0)
+		start_running()
+
+/obj/structure/tower_clock/after_load()
 	..()
 	if (wound > 0)
 		start_running()
