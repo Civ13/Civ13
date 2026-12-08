@@ -34,11 +34,13 @@
 
 	if (istype(O,/obj/item/weapon/paper))
 		if (held)
-			to_chat(usr, "\The [src] already has something inside it.")
-		else
-			to_chat(usr, "You slip [O] into [src].")
-			user.drop_item()
-			O.loc = src
-			held = O
+			to_chat(user, "\The [src] already has something inside it.")
+			return
+		var/mob/living/holder = user
+		if (!istype(holder) || !holder.transfer_held_item_to(O, src))
+			to_chat(user, "You can't put [O] in \the [src].")
+			return
+		held = O
+		to_chat(user, "You slip [O] into [src].")
 		return
 	..()
