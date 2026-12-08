@@ -177,7 +177,15 @@ var/sub_storeys_runtime_error = FALSE
 	var/mob/living/human/sub_storeys_probe/far = new(locate(4, 6, 3))
 	sub_storeys_check(findtext(scuttle.sub_storey_lid_refusal(far), "reach"), "its wheel is worked from beside it or from its top")
 	qdel(far)
+	sub_storeys_check(scuttle.icon_state == "wt_scuttle", "an open scuttle is drawn open")
 	sub_storeys_check(scuttle.sub_storey_set_lid(TRUE), "the scuttle is dogged shut")
+	sub_storeys_check(scuttle.icon_state == "wt_scuttle_shut", "and is drawn shut")
+	var/obj/structure/loft_stairs/below_deck/hatch/watertight/wt = new(locate(9, 9, 3))
+	wt.hatch_view_show()
+	wt.lid_shut = TRUE
+	wt.sub_storey_lid_icon()
+	sub_storeys_check(wt.icon_state == "wt_hatch_shut" && wt.view && wt.view.icon_state == "wt_hatch_below_shut", "a shut deck hatch is drawn shut from above and below")
+	qdel(wt)
 	L.pressure_scan()
 	sub_storeys_check(L.pressure_rooms[key0] && L.pressure_rooms[key1] && !(key1 in L.pressure_rooms[key0]), "dogged shut, it parts the two rooms")
 	sub_storeys_check(findtext(scuttle.climb_refusal(null), "dogged shut") && findtext(scuttle.descent_refusal(null), "dogged shut"), "and nobody climbs through it")
@@ -306,6 +314,7 @@ var/sub_storeys_runtime_error = FALSE
 	sub_storeys_check(!L.storey_water_at(mid, 1) && !L.storey_water_at(mid, 2), "on the surface the open rooms shed their water over the side ([json_encode(L.storey_water)])")
 	// ---- Phase 4: a periscope on her highest deck ----
 	var/obj/structure/hull_periscope/scope = new(mid)
+	sub_storeys_check(scope.icon_state == "periscope", "a periscope stands lowered")
 	scope.storey_fitting_put(2)
 	var/obj/structure/hull_periscope/low_scope = new(locate(4, 4, 3))
 	low_scope.storey_fitting_put(1)

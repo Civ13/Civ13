@@ -19,8 +19,8 @@
 /obj/structure/hull_periscope
 	name = "periscope"
 	desc = "A steel periscope tube with its eyepiece and training handles. Built on a submarine's highest deck, it shows the surface over her while she is dived."
-	icon = 'icons/obj/computers.dmi'
-	icon_state = "sonar_screen"
+	icon = 'icons/obj/sub_fittings.dmi'
+	icon_state = "periscope"
 	anchored = TRUE
 	density = TRUE
 	not_movable = TRUE
@@ -105,8 +105,12 @@
 /datum/squad_camera/periscope/New(mob/living/human/H, obj/structure/hull_periscope/P)
 	scope = P
 	..(H)
+	if (scope && !QDELETED(scope))
+		scope.icon_state = "periscope_up"
 
 /datum/squad_camera/periscope/Destroy()
+	if (scope && !QDELETED(scope))
+		scope.icon_state = "periscope"
 	scope = null
 	return ..()
 
