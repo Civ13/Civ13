@@ -39,6 +39,9 @@
 		return null
 	if (!istype(T, /turf/floor/beach/water/ice) || (locate(/obj/structure/ice_hole) in T))
 		return null
+	if (T.iscovered())
+		to_chat(H, SPAN_WARNING("Something was built over the ice while you were cutting."))
+		return null
 	var/obj/structure/ice_hole/hole = new(T)
 	H.visible_message(SPAN_NOTICE("[H] breaks through to the water under the ice."), SPAN_NOTICE("You break through to dark water. A line will go down it."))
 	return hole
