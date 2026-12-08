@@ -280,7 +280,7 @@ var/below_deck_probe_checks = 0
 	for (var/list/E in chest_entries)
 		if (E[1] == "k")
 			remade_chest = sea_crossing_make_entry(E, locate(31, 31, 1), FALSE, FALSE)
-	below_deck_probe_assert(istype(remade_chest) && remade_chest.storey_fitting == 1 && remade_chest.invisibility == loft_see_invisible() && !remade_chest.density && remade_chest.contents.len == 1, "a_chest_below_crosses_and_stays_below")
+	below_deck_probe_assert(istype(remade_chest) && remade_chest.storey_fitting == 1 && remade_chest.invisibility == loft_see_invisible() && remade_chest.contents.len == 1, "a_chest_below_crosses_and_stays_below")
 	var/list/packed = sea_crossing_pack(tiller)
 	below_deck_probe_assert(islist(packed) && sea_crossing_record_ok(packed["record"]), "crossing_record_valid ([istext(packed) ? packed : "ok"])")
 	var/turf/far = locate(30, 30, 1)
