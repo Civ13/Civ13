@@ -59,6 +59,7 @@ Write down what you know about someone so others can learn it. Hold a blank shee
 - **Reading.** Use a record in hand to read it and remember what it says. Each fact keeps the time it was learned, so an older record never overwrites something you learned more recently.
 - **Updating.** Use a pen on a record to add anything newer you know, or a short note.
 - **Copying.** Hold a record and a blank sheet and use Write Person Record to copy it by hand. The copy keeps the original dates.
+- **Your own record.** Everyone knows themselves: you are always the first row on the People page, and you can write a record about yourself to hand to others.
 - **Witness statements.** You can write a record about a stranger. It holds their description and where they were seen, without a name.
 
 For fingerprints on records, see [Criminal Investigation](Guide_to_Criminal_Investigation.md).
