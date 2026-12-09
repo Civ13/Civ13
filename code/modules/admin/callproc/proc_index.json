@@ -13402,6 +13402,7 @@
 "/obj/structure/vehicleparts/axis/aircraft:reachable_by": ["obj/item/projectile/P", "Returns TRUE when projectile P can hit the airborne aircraft."],
 "/obj/structure/vehicleparts/axis/aircraft:refresh_airframe_icons": ["", "Redraws every section, for a change of worn look."],
 "/obj/structure/vehicleparts/axis/aircraft:release_flares": ["mob/living/user", "Releases flares from the aircraft for user. Returns a refusal message when it cannot."],
+"/obj/structure/vehicleparts/axis/aircraft:retire_shadow": ["obj/effect/aircraft_shadow/S", "Detaches a silhouette from the ground before deleting it."],
 "/obj/structure/vehicleparts/axis/aircraft:rocket_pods": ["", "Returns the loaded rocket pods hung on the aircraft's hardpoints."],
 "/obj/structure/vehicleparts/axis/aircraft:rough_ground_below": ["target_z", "Returns TRUE when any frame has rough ground below it at the given level."],
 "/obj/structure/vehicleparts/axis/aircraft:rough_landing": ["down", "Lands the aircraft roughly on the level down, adding airframe damage. Returns FALSE if it could not move there."],
