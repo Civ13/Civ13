@@ -36,12 +36,13 @@ world.maxz and saves. --dry does it all in memory and reports.
 """
 import json
 import os
+import secrets
 import shutil
 import subprocess
 import time
 from pathlib import Path
 
-from gaia_host import Refused, copy_save
+from gaia_host import Refused, copy_save, release_lock, write_lock
 
 MIGRATION_DIR = '.migration'
 MIGRATION_TIMEOUT_SECONDS = 3 * 3600  # Gaia: load, migrate and save, on a slow disk
@@ -166,11 +167,33 @@ def migrate(this, group, host, region_id, run=run_world, now=time.time, kind='un
     """The whole migration for one stopped region. Returns its report.
 
     dry (storeys and drop_levels only): migrate a copy in memory and report; nothing is saved or swapped.
+
+    The region's action lock is held throughout, so the launcher (or a watchdog or
+    traveller start) cannot start the region in the middle: Gaia, 2026-12-09, was
+    started while its level removal ran and the swap was refused.
     """
     spec = KINDS[kind]
     if dry and kind not in DRY_KINDS:
         raise Refused('only the storey migration and the level removal have a dry run')
     check_stopped(host)
+    operation = secrets.token_hex(16)
+    host.state_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        write_lock(host.lock, operation, host.state_dir)
+    except FileExistsError:
+        raise Refused('the region is busy; wait for its operation to finish')
+    try:
+        status = host.status()
+        if status.get('state') not in ('stopped', 'cold') or status.get('listening'):
+            raise Refused('Save and stop the region first (it is %s)' % status.get('state'))
+        return migrate_held(this, group, host, region_id, run, now, kind, dry)
+    finally:
+        release_lock(host.lock, operation)
+
+
+def migrate_held(this, group, host, region_id, run, now, kind, dry):
+    """migrate() with the region's action lock held."""
+    spec = KINDS[kind]
     folder = Path(group['root']) / MIGRATION_DIR / region_id
     generation, dmb = prepare(this, group, region_id, folder)
     report = {'region': region_id, 'from_generation': generation, 'kind': kind}

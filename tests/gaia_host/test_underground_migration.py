@@ -30,6 +30,7 @@ class FakeHost:
     def __init__(self, base):
         self.state_dir = base / 'state'
         self.stage_lock = base / 'stage.lock'
+        self.lock = base / 'state' / 'action.lock'
         self.platform = FakePlatform()
         self.state = 'stopped'
         self.busy = False
@@ -241,6 +242,22 @@ class MigrateUndergroundTests(unittest.TestCase):
             self.migrate()
         self.assertEqual([], self.runs)
         self.assertEqual('old cave', (self.saves / '1.sav').read_text())
+
+    def test_the_region_is_held_while_it_migrates(self):
+        held = []
+        inner = self.world()
+
+        def run(argv, folder, timeout):
+            held.append(self.host.lock.exists())
+            return inner(argv, folder, timeout)
+        migration.migrate(shard_group, self.group, self.host, 'gaia', run=run, now=lambda: 0, kind='drop_levels')
+        self.assertTrue(held and all(held))
+        self.assertFalse(self.host.lock.exists())
+        # Held by another action: refused before anything runs.
+        self.host.lock.write_text('{}')
+        with self.assertRaisesRegex(shard_group.Refused, 'busy'):
+            migration.migrate(shard_group, self.group, self.host, 'gaia', run=run, now=lambda: 0, kind='drop_levels', dry=True)
+        self.assertTrue(self.host.lock.exists())
 
     def test_the_action_is_offered(self):
         self.assertIn('drop-upper-levels', shard_group.GROUP_ACTIONS)
