@@ -1,6 +1,6 @@
 # Aircraft
 
-Light planes are the first things in Civ13 that leave the ground. There are nine hangar models: the two-seat **light plane**, the four-seat **cabin plane**, the small two-seat **trainer**, the **cargo plane**, the bigger **twin-engine plane**, the **airliner**, the **jet fighter**, the **helicopter** and the two-seat **early helicopter**, and planes can also be built by hand or from a vehicle sheet. Every plane takes off and lands best on a **runway** and flies on the air level above the map. Flying is only possible on maps that have an air level: at the moment that is [North and South America](../maps/The_Americas.md) and [Gaia](../maps/Gaia.md), the persistent lands. Elsewhere the plane rolls along but never lifts off, and the pilot is told that there is no airspace.
+Light planes are the first things in Civ13 that leave the ground. There are nine hangar models: the two-seat **light plane**, the four-seat **cabin plane**, the small two-seat **trainer**, the **cargo plane**, the bigger **twin-engine plane**, the **airliner**, the **jet fighter**, the **helicopter** and the two-seat **early helicopter**, and planes can also be built by hand or from a vehicle sheet. Every plane takes off and lands best on a **runway**. Airborne, it flies high over the land it took off from: people, trees and low walls on the ground pass under it, its shadow falls on the ground below, and only what was aboard when it lifted off flies with it. Nobody on the ground can reach anyone or anything aboard, and the crew can walk about the plane but cannot step off it in the air.
 
 ![Two light planes on a tarmac runway laid across grass, one parked and one with its propeller spinning](../images/civ13-light-plane-sprites.png)
 
@@ -345,26 +345,26 @@ A **barrage balloon** has no basket: use it from the ground to send it up or win
 
 ## Crewed airships
 
-An airship is a deck you build yourself, on the ground or in the open air, held up by gas cells and steered from a helm. A crew walks around on it while it flies. It flies in the open air above the ground, so only where planes can fly. The planks, gas cells and helm are crafted in the **vehicle parts** category. In tech-tree games, research **Lighter-than-Air Flight** from the Early Modern (1903) age after **Wagons & Ships** and **Utilities**. A faction that already knows **Powered Flight** can also make the basic wooden kit. Lighter-than-Air Flight does not unlock powered aircraft, metal airship frames or the bomb hatch.
+An airship is a deck you build yourself on the ground, held up by gas cells and steered from a helm. A crew walks around on it while it flies high over the land, as a plane does. The planks, gas cells and helm are crafted in the **vehicle parts** category. In tech-tree games, research **Lighter-than-Air Flight** from the Early Modern (1903) age after **Wagons & Ships** and **Utilities**. A faction that already knows **Powered Flight** can also make the basic wooden kit. Lighter-than-Air Flight does not unlock powered aircraft, metal airship frames or the bomb hatch.
 
 ![An airship deck of wooden planks with a helm at the stern and two gas cells over it](../images/civ13-airship-deck.png)
 
-1. Use **airship planks** on clear, dry, level ground beside you, with nothing built or standing on it. Each bundle lays one tile of deck. Keep laying planks edge to edge from the deck you already have. A deck can be up to 60 tiles. You can also start the deck in the air from the top of a **wooden ladder** stood on the ground under open air.
+1. Use **airship planks** on clear, dry, level ground beside you, with nothing built or standing on it. Each bundle lays one tile of deck. Keep laying planks edge to edge from the deck you already have. A deck can be up to 60 tiles.
 2. Use **gas cells** on the deck to hang them, one per tile. A cell hangs empty: fill it with hydrogen or helium (see [Lifting gas](#lifting-gas)). A full cell holds up 12: every tile of wooden deck counts as 1 and so does every person aboard (see [Airship materials](#airship-materials) for lighter and stronger parts).
 3. Set up the **airship helm** on the deck, facing the way you want the bow to point, and use it to commission the deck as an airship and name her.
-4. On the ground, choose **Lift off** at the helm. She needs enough gas cells and open sky over every tile of her deck, so walk her out from under any roof first: on the ground she creeps along over clear ground only.
+4. Get the crew aboard, then on the ground choose **Lift off** at the helm. Everyone and everything standing on her deck rises with her; the ground under her stays where it is. She needs enough gas cells and open sky over every tile of her deck, so walk her out from under any roof first: on the ground she creeps along over clear ground only.
 5. At the helm, choose **Cast off**, pick a speed and steer north, east, south or west. Choose **Hold position** to stop her where she is.
-6. To come down, hold position and choose **Land**. Every tile under her must be clear, level ground with no tree, building or water. She sinks gently a level at a time.
+6. To come down, hold position and choose **Land**. Every tile under her must be clear, level ground with no tree, building or water. She settles onto it, and her crew and cargo are back on the ground.
 
 | Condition | Effect |
 | --- | --- |
 | Not enough gas cells | She cannot cast off or move until more cells are hung or fewer people are aboard |
 | No engine | She drifts along at slow ahead |
 | A running [engine](Guide_to_Crafting.md) on the deck | Half or full ahead, depending on its power against her size. It burns its fuel as she goes, and a bigger engine burns more without making her any faster than full ahead, so fit the smallest engine that gives the speed you want. Sails and oars do nothing up here |
-| Upper floors, ladders and the map edge | She stops in front of them |
-| The edge of the deck | Step off and you fall to the ground |
+| Roofs, upper storeys, ladders, cliffs and rock walls, a balloon's cable, another airship or a plane, and the map edge | She stops in front of them. People, trees and low walls pass under her |
+| The edge of the deck | The crew cannot step off in the air: bring her down to get off |
 
-She can also fly higher: build a floor in the open air, stand a ladder on it up to the open air above, and lay her deck from the top of that ladder. However high she flies, the crew sees the ground around her (or any floor or roof built in between), and her shadow falls there. From the deck you can shoot, throw and drop things onto the ground below by aiming at it through the open air, as from a [pedal airship](Guide_to_Crafting.md#fighting-from-the-basket). Board her from a ladder stood up beside her deck. To add planks or take a gas cell down with a wrench, hold position first, then use **Refit the deck** at the helm. **Strike the airship** turns her back into a deck that stays where it is. An airship saved in flight comes back holding her position.
+Up there the crew sees the ground around her, and her shadow falls on it. Nobody on the ground can reach the crew or anything aboard, and the crew cannot reach down by hand, but from the deck you can shoot, throw and drop things onto the ground below by aiming at it, as from a [pedal airship](Guide_to_Crafting.md#fighting-from-the-basket). Whatever the crew sets down or builds on her deck stays aboard. Nobody can build on her from the ground while she flies. To add planks or take a gas cell down with a wrench, hold position first, then use **Refit the deck** at the helm. **Strike the airship** turns her back into a deck that stays where it is. An airship saved in flight comes back holding her position.
 
 **Helm displays** at the top of the helm's menu opens a bigger window of her instruments that you can drag onto a second monitor. Open it again for a second window on the other page.
 
@@ -419,12 +419,12 @@ Gas works, gas holders and compressors join [factory pipe networks](Guide_to_Fac
 
 | Event | Effect |
 | --- | --- |
-| Shot from the ground under her deck | About half of shots passing under her strike her when she flies one level up, and half as many for each level higher. A floor or roof between the shooter and her deck shields her. Some hit whoever stands on that tile; most hole the gas cell over it, and each hole costs a quarter of its lift |
+| Shot from the ground under her deck | About half of shots passing under her strike her. Some hit whoever stands on that tile; most hole the gas cell over it, and each hole costs a quarter of its lift |
 | Fire arrow, fire bolt or incendiary shot | The cell bursts into flame, lifts nothing more, and sets anyone under it alight |
-| Less lift than she needs | She stops and sinks a level at a time until cells are patched or replaced, people get off, or she comes to rest on the ground, a floor or a roof |
+| Less lift than she needs | She stops and sinks a level at a time until cells are patched or replaced, people get off, or she comes to rest on the ground |
 | Sinking onto a few trees | Her weight flattens trees under up to a quarter of her deck, but the branches tear the gas cells over them |
 | Sinking onto a forest | Trees under more than a quarter of her deck catch her in the canopy and tear her cells; she hangs there, and breaks up if that leaves her under half her lift |
-| Less than half the lift she needs | She breaks up and falls. Everyone and everything aboard drops to the ground, or to a floor in between, and is hurt, worse from higher up, and the deck, cells and helm are wrecked. Anyone falling onto a tree comes down beside its trunk a little less hurt |
+| Less than half the lift she needs | She breaks up and falls. Everyone and everything aboard drops to the ground under her and is hurt, and the deck, cells and helm are wrecked. Anyone falling onto a tree comes down beside its trunk a little less hurt |
 
 Use **cloth** on a holed gas cell to patch one hole; this works in flight. A burnt cell must be cut away with a wrench and replaced. Your own crew's shots go down, never up into your cells.
 

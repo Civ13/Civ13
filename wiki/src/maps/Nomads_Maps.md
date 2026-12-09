@@ -37,7 +37,7 @@ Full-resolution layers: <a href="https://github.com/civ13/civ13-wiki/releases/do
   - You may encounter mice, bears, goats, snakes, frogs, leeches,
     horses, camels, and alligators.
   - The round always starts in the Wet Season.
-  - On the persistent Desert land, roofs carry up to four floors and planes fly on the air level above. The Desert land has no rivers.
+  - On the persistent Desert land, roofs carry up to four floors and planes fly over the land. The Desert land has no rivers.
   - The persistent Desert land has a sea coast along its north edge: open sea, a few tiles of shallows and a beach, where ships can land.
 
 <figure>
@@ -65,7 +65,7 @@ stay, and a swarm can strip a foot or leg off someone who lingers in open
 water. Wading near the bank is safer, jumping over a narrow river avoids
 them entirely, and a bridge, boat or raft keeps you out of reach.
 
-On the persistent Jungle land, roofs carry up to four floors and planes fly on the air level above. Its west edge is a sea coast: open sea, a few tiles of shallows and a beach, where ships can land.
+On the persistent Jungle land, roofs carry up to four floors and planes fly over the land. Its west edge is a sea coast: open sea, a few tiles of shallows and a beach, where ships can land.
 
 <figure>
 <img class="pixelated" style="image-rendering: pixelated; height: auto" src="../images/maps/coasts/jungle_west_coast.png" width="900" height="900" loading="lazy" alt="Part of the Jungle land's west edge: a strip of deep sea, shallows and beach beside jungle, rivers, lakes and rocky hills">
@@ -176,7 +176,7 @@ Large rivers cover the continent and 7x7 water ways for bridges(tanks and cars) 
 
 Europe has hills: slopes are shaded, climbing is slower and descending quicker, and built floors level the ground. They work as on [North and South America](The_Americas.md#hills).
 
-Europe is a persistent land. Roofs carry up to four floors and planes fly on the air level above.
+Europe is a persistent land. Roofs carry up to four floors and planes fly over the land.
 
 Under Europe lies solid rock. Use a shovel to dig a tunnel down and the rock opens up as you dig, with open pockets and veins of hard rock; a tunnel dug up from below comes out on the surface (see [Digging down](../guides/Guide_to_Resource_Extraction.md#digging-down)).
 
@@ -225,7 +225,7 @@ Full-resolution layers: <a href="https://github.com/civ13/civ13-wiki/releases/do
 </figcaption>
 </figure>
 
-Asia is a persistent land. Roofs carry up to four floors, planes fly on the air level above, and mined-out mountain floor keeps giving stone and regrowing ore seams, as on [North and South America](The_Americas.md). Crops, mushrooms and wild seeds follow climate and season, as on Gaia and Europe. Like Europe, Asia starts with only the surface: the first time someone uses a shovel to dig a tunnel down, a cave level forms underneath the whole land, and later tunnels lead into the same caves.
+Asia is a persistent land. Roofs carry up to four floors, planes fly over the land, and mined-out mountain floor keeps giving stone and regrowing ore seams, as on [North and South America](The_Americas.md). Crops, mushrooms and wild seeds follow climate and season, as on Gaia and Europe. Like Europe, Asia starts with only the surface: the first time someone uses a shovel to dig a tunnel down, a cave level forms underneath the whole land, and later tunnels lead into the same caves.
 
 Asia has hills: slopes are shaded, climbing is slower and descending quicker, and built floors level the ground. They work as on [North and South America](The_Americas.md#hills).
 

@@ -1043,7 +1043,10 @@ How many storeys a land allows:
 
 | Land | Storeys |
 | --- | --- |
-| Every land, including [Gaia](../maps/Gaia.md) and [North and South America](../maps/The_Americas.md) | up to ten levels above the ground, as high as the supports carry (see below) |
+| [Gaia](../maps/Gaia.md) | storeys of the ground level only, as high as the supports carry (see below) |
+| Every other land, including [North and South America](../maps/The_Americas.md) | up to ten levels above the ground, as high as the supports carry (see below) |
+
+**On Gaia, houses go up in storeys** of the ground level instead of upper floors on a level above. A roof no longer adds an upper floor: it lays a **rooftop** over it, one storey above the highest floor under it, where people can walk. Build upward with [loft stairs and loft floors](#lofts): a loft floor laid where a rooftop is takes its place, and the rooftop moves up a storey. A wooden ladder stood against a storey is a ladder up to it, and **Climb Up** on a wall climbs onto the storey over it. A roof that comes down takes its rooftop with it. Stairs that would climb to a level above are refused there: build loft stairs instead.
 
 #### Building a second storey, step by step
 
