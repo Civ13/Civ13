@@ -35,16 +35,22 @@
 				if (B.title && B.title != B.name)
 					details += "Title: [B.title]"
 			rows += list(picker_option("[rows.len + 1]. [I.name]", null, I, details, null, I))
-		var/obj/item/choice = pick_option(user, "Which book would you like to remove from the shelf?", "Bookcase", rows)
+		var/obj/item/choice = choose_book(user, rows)
 		if (istype(choice) && !QDELETED(choice) && choice.loc == src)
-			if (!usr.canmove || usr.stat || usr.restrained() || !in_range(loc, usr))
+			// The picker may outlast a move. Check reach to the shelf, not its turf.
+			if (QDELETED(src) || QDELETED(user) || !user.canmove || user.stat || user.restrained() || !Adjacent(user))
 				return
 			if (ishuman(user))
-				if (!user.get_active_hand())
-					user.put_in_hands(choice)
+				if (!user.put_in_active_hand(choice) && !user.put_in_inactive_hand(choice))
+					to_chat(user, SPAN_NOTICE("You need a free hand to take the book."))
+					return
 			else
 				choice.loc = get_turf(src)
 			update_icon()
+
+/// Shows the shelf's picker and returns the player's selected item.
+/obj/structure/bookcase/proc/choose_book(mob/user, list/rows)
+	return pick_option(user, "Which book would you like to remove from the shelf?", "Bookcase", rows)
 
 /obj/structure/bookcase/ex_act(severity)
 	switch(severity)
