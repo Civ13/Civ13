@@ -248,6 +248,11 @@
 		return TRUE
 	if (aloft_in)
 		aloft_unmark(src)
+	// Let go over the side: it falls a storey onto whoever stands below (castle_pour.dm).
+	var/turf/T = loc
+	falling_item_strike(src, T)
+	if (!QDELETED(src) && loc == T)
+		landed_from_fall(T)
 	return FALSE
 
 // The crew aboard an aircraft in the sky walk across its frames; the step that

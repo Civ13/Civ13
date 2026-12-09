@@ -125,12 +125,13 @@ class HighFlight(unittest.TestCase):
 
     def test_views_and_wreck_reach_the_first_solid_level(self):
         views = extract(SOURCE, '/datum/craft/air/proc/update_views')
-        self.assertIn('air_hull_solid_below(locate(min_x, min_y, B.z))', views)
+        self.assertIn('B.sky ? locate(min_x, min_y, B.z) : air_hull_solid_below(locate(min_x, min_y, B.z))', views)
         # The crew see the ground through the open-air view; no ground turf
         # goes in vis_contents (it was washed out and resent every tick).
         self.assertNotIn('ground_view', SOURCE)
         crash = extract(SOURCE, '/datum/craft/air/proc/crash')
-        self.assertIn('var/turf/G = air_hull_solid_below(D)', crash)
+        # Up in the sky storey she falls onto the ground under her (air_hull_sky.dm).
+        self.assertIn('var/turf/G = sky ? D : air_hull_solid_below(D)', crash)
         self.assertIn('15 * (levels - 1)', crash)
 
     def test_deck_shots_aim_through_open_air(self):

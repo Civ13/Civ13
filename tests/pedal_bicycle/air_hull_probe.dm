@@ -8,8 +8,10 @@
 // from the ground and patched, drops a bomb through the hatch, and is wrecked
 // when both cells burn. A second airship is built two levels up, over an
 // open level, and flies, sees, shoots, is shot, bombs and falls from there.
-// A third is built on the ground, creeps, lifts off, lands, and sinks onto a
-// floor, a lone tree and a stand of trees; a pedal airship snags in a forest.
+// A third is built on the ground, creeps, lifts off into the sky storey of
+// her own level, flies over the ground and its people there, lands, and sinks
+// onto a floor, a lone tree and a stand of trees; a pedal airship snags in a
+// forest.
 // Aluminium, steel and wooden deck tiles and rubberised and skin cells are
 // weighed, holed, patched and set alight. Gas works fill cells with hydrogen
 // and helium, and give oxygen. Production code runs unchanged.
@@ -17,6 +19,10 @@ var/global/datum/air_hull_probe/air_hull_probe = new
 
 /mob/living/human/air_hull_actor/ssd_check()
 	return FALSE
+
+// A roof with no building behind it: it stands where the probe puts it.
+/obj/roof/air_hull_probe_roof/New()
+	return
 
 /datum/air_hull_probe
 	var/list/notes = list()
@@ -515,12 +521,19 @@ var/global/datum/air_hull_probe/air_hull_probe = new
 	qdel(ahead)
 	C.set_anchor(TRUE)
 	// Deck now +2..+4; cell at +3,+1, helm at +3,+0, builder at +2,+1.
-	var/obj/covers/repairedfloor/over = new(sky(g, 3, 0, sky_z))
-	expect(!C.lift_off() && findtext(C.last_refusal, "overhead"), "lifted off under a floor: [C.last_refusal]")
+	// She rises into the sky storey of her own level (air_hull_sky.dm): a roof
+	// over her deck holds her down, a floor on the level above does not.
+	var/obj/roof/over = new /obj/roof/air_hull_probe_roof(sky(g, 3, 0, g.z))
+	var/obj/covers/repairedfloor/upstairs = new(sky(g, 3, 0, sky_z))
+	expect(!C.lift_off() && findtext(C.last_refusal, "overhead"), "lifted off under a roof: [C.last_refusal]")
 	over.loc = null
 	expect(C.lift_off(), "lift off refused: [C.last_refusal]")
-	expect(body.z == sky_z && !body.landed() && B.z == sky_z, "lift off left her on z [body.z], builder on z [B.z]")
-	expect(C.shadow_anchor && C.shadow_anchor.z == g.z, "no shadow on the ground after lift off")
+	upstairs.loc = null
+	expect(body.z == g.z && body.sky && !body.landed() && C.in_sky_storey() && (C in sky_air_hulls), "lift off: z [body.z], sky [body.sky], landed [body.landed()]")
+	expect(B.z == g.z && B.aloft_in == C && aloft_aboard(B) && storey_of(B) == AIRCRAFT_SKY_STOREY, "builder not aboard in the sky storey")
+	expect(G.aloft_in == C && H.aloft_in == C && G.plane == ROOF_PLANE, "her cell and helm not aboard")
+	expect(C.shadow_anchor && C.shadow_anchor == sky(g, 2, 0, g.z), "no shadow on the ground under her corner")
+	sky_storey_leg(C, B, H, G, g)
 	// Landing: refused over a tree, gentle on clear ground.
 	var/obj/structure/wild/tree/anchored/under = new(sky(g, 4, 1, g.z))
 	expect(!C.land() && findtext(C.last_refusal, "tree"), "landed over a tree: [C.last_refusal]")
@@ -528,7 +541,8 @@ var/global/datum/air_hull_probe/air_hull_probe = new
 	var/brute = B.getBruteLoss()
 	expect(C.land(), "landing refused: [C.last_refusal]")
 	sleep(45)
-	expect(body.landed() && body.z == g.z && B.z == g.z && B.getBruteLoss() == brute, "landing: landed [body.landed()], z [body.z], builder z [B.z]")
+	expect(body.landed() && !body.sky && body.z == g.z && !B.aloft_in && !G.aloft_in && B.getBruteLoss() == brute, "landing: landed [body.landed()], sky [body.sky], builder aboard [!!B.aloft_in]")
+	expect(!(C in sky_air_hulls) && G.plane == initial(G.plane), "landed but still drawn in the sky")
 	// Holed in the air, she sinks and rests on what is below.
 	expect(C.lift_off(), "second lift off refused: [C.last_refusal]")
 	var/obj/covers/repairedfloor/rest = new(sky(g, 4, 0, g.z))
@@ -536,29 +550,31 @@ var/global/datum/air_hull_probe/air_hull_probe = new
 	G.update_icon()
 	C.check_lift()
 	sleep(45)
-	expect(body.z == sky_z && !C.changing_level, "she did not rest on a floor below: z [body.z]")
+	expect(body.sky && !C.changing_level, "she did not rest on a floor below: sky [body.sky]")
 	rest.loc = null
 	// A lone tree under one of six tiles: she flattens it and lands.
 	var/obj/structure/wild/tree/anchored/lone = new(sky(g, 4, 0, g.z))
 	C.check_lift()
 	sleep(45)
 	expect(QDELETED(lone), "a lone tree under her was not flattened")
-	expect(body.landed() && B.z == g.z, "she did not settle after flattening a tree: z [body.z]")
+	expect(body.landed() && !B.aloft_in, "she did not settle after flattening a tree: sky [body.sky]")
 	notes["flatten_cell_holes"] = G.holes
 	// Two trees under six tiles: she snags in them and hangs there.
 	G.holes = 0
 	G.update_icon()
 	expect(C.lift_off(), "third lift off refused: [C.last_refusal]")
-	var/obj/structure/wild/tree/anchored/t1 = new(sky(g, 2, 0, g.z))
-	var/obj/structure/wild/tree/anchored/t2 = new(sky(g, 4, 0, g.z))
+	// Deck now +3..+5 (she flew a tile east up there); helm at +4,+0.
+	var/obj/structure/wild/tree/anchored/t1 = new(sky(g, 3, 0, g.z))
+	var/obj/structure/wild/tree/anchored/t2 = new(sky(g, 5, 0, g.z))
 	G.holes = 2
 	G.update_icon()
 	C.check_lift()
 	sleep(45)
-	expect(body.z == sky_z && !QDELETED(t1) && !QDELETED(t2) && t1.health < t1.maxhealth, "she did not snag in two trees: z [body.z]")
+	expect(body.sky && !QDELETED(t1) && !QDELETED(t2) && t1.health < t1.maxhealth, "she did not snag in two trees: sky [body.sky]")
 	notes["snag_tree_health"] = t1.health
 	// Wrecked over a tree, the builder lands beside its trunk, cushioned.
-	B.forceMove(sky(g, 4, 0, sky_z))
+	B.forceMove(sky(g, 5, 0, g.z))
+	expect(aloft_aboard(B), "builder walked off her over the tree")
 	brute = B.getBruteLoss()
 	var/tree_health = t2.health
 	G.holes = 4
@@ -566,14 +582,130 @@ var/global/datum/air_hull_probe/air_hull_probe = new
 	C.check_lift()
 	sleep(5)
 	notes["tree_crash_brute"] = B.getBruteLoss() - brute
-	expect(QDELETED(C), "the wrecked airship did not break up")
-	expect(B.z == g.z && get_turf(B) != get_turf(t2) && get_dist(B, t2) <= 1, "builder not beside the trunk: [B.x],[B.y],[B.z]")
+	expect(QDELETED(C) && !(C in sky_air_hulls), "the wrecked airship did not break up")
+	expect(!B.aloft_in && get_turf(B) != get_turf(t2) && get_dist(B, t2) <= 1, "builder not beside the trunk: [B.x],[B.y],[B.z]")
 	expect(B.getBruteLoss() - brute >= 5 && B.getBruteLoss() - brute <= 25, "tree fall brute [B.getBruteLoss() - brute]")
 	expect(QDELETED(t2) || t2.health < tree_health, "the tree was not battered by the fall")
 	for(var/obj/structure/wild/W in list(t1, t2))
 		if(!QDELETED(W))
 			qdel(W)
 	B.loc = null
+
+// Up in the sky storey (air_hull_sky.dm): people on the ground pass under her
+// and are not carried, she passes over trees and stops at a roof, her crew
+// walk her deck but cannot step off it, nobody reaches across, fire from the
+// ground under her deck holes her cells, a bomb from her hatch bursts on the
+// ground without touching her, and a save restored puts her back aloft.
+/datum/air_hull_probe/proc/sky_storey_leg(datum/craft/air/C, mob/living/human/air_hull_actor/B, obj/structure/airship_helm/H, obj/structure/airship_gas_cell/G, turf/g)
+	var/datum/craft_body/built/air/body = C.body
+	// Someone on the ground under her deck, beside the builder.
+	var/mob/living/human/air_hull_actor/W = new(sky(g, 2, 0, g.z))
+	sleep(2)
+	expect(!aloft_aboard(W) && storey_of(W) == 0, "a walker under her counts as aboard")
+	expect(!B.Adjacent(W) && !W.Adjacent(B) && !within_reach(W, H), "reached across between the ground and her deck")
+	expect(!(W in body.aboard()) && body.cargo_rides(B) && !body.cargo_rides(W), "the walker under her is counted aboard")
+	// She flies a tile east over a tree; the walker stays where he is.
+	var/obj/structure/wild/tree/anchored/passed = new(sky(g, 5, 0, g.z))
+	C.set_anchor(FALSE)
+	C.speed = VESSEL_SPEED_SLOW
+	C.stop_sailing()
+	var/turf/was = body.origin()
+	expect(C.sail_hop(), "sky hop refused: [C.last_refusal]")
+	var/turf/now = body.origin()
+	expect(now.x == was.x + 1 && now.z == g.z && body.sky, "sky hop went to [now.x],[now.y],[now.z]")
+	expect(get_turf(W) == sky(g, 2, 0, g.z) && !aloft_aboard(W), "the walker under her was carried along")
+	expect(get_turf(B) == sky(g, 3, 1, g.z) && aloft_aboard(B), "the builder was left behind: [B.x],[B.y]")
+	expect(!QDELETED(passed) && passed.loc == sky(g, 5, 0, g.z), "the tree she passed over moved or broke")
+	expect(C.shadow_anchor == sky(g, 3, 0, g.z), "her shadow did not follow her")
+	qdel(passed)
+	// A roof ahead stops her. Deck now +3..+5.
+	var/obj/roof/ahead = new /obj/roof/air_hull_probe_roof(sky(g, 6, 0, g.z))
+	expect(!C.sail_hop() && findtext(C.last_refusal, "roof"), "a roof ahead did not stop her: [C.last_refusal]")
+	ahead.loc = null
+	var/obj/structure/loft/built/storey_ahead = new(sky(g, 6, 1, g.z))
+	storey_ahead.storey = 1
+	expect(!C.sail_hop() && findtext(C.last_refusal, "storey"), "an upper storey ahead did not stop her: [C.last_refusal]")
+	storey_ahead.loc = null
+	C.set_anchor(TRUE)
+	// Her crew walk her deck, never off it.
+	expect(!B.air_sky_step(WEST) && get_turf(B) == sky(g, 3, 1, g.z), "the builder stepped off her deck in the air")
+	expect(B.air_sky_step(SOUTH) && get_turf(B) == sky(g, 3, 0, g.z) && aloft_aboard(B), "the builder could not walk her deck")
+	B.air_sky_step(NORTH)
+	// Planks are not laid from up here, nor onto her from the ground.
+	expect(air_deck_lay_refusal(sky(g, 2, 1, g.z), B), "a plank laid off her deck in the air")
+	W.forceMove(sky(g, 2, 1, g.z))
+	expect(air_sky_build_refusal(W, sky(g, 3, 1, g.z)), "built onto her from the ground")
+	// Something set down on her deck by the crew stays aboard.
+	var/obj/item/weapon/wrench/tool = new(B)
+	B.put_in_active_hand(tool)
+	B.drop_from_inventory(tool)
+	tool.aloft_item_settle(B)
+	expect(tool.aloft_in == C, "a tool put down on her deck is not aboard")
+	// Fire from the ground along the row under her cell (now at +4,+1).
+	var/mob/living/human/air_hull_actor/S = new(sky(g, 0, 1, g.z))
+	var/mob/living/human/air_hull_actor/mark = new(sky(g, 8, 1, g.z))
+	S.a_intent = I_HARM
+	var/obj/item/weapon/gun/projectile/revolver/nagant_revolver/gun = new(S)
+	S.put_in_active_hand(gun)
+	gun.safetyon = FALSE
+	var/shots = 0
+	while(!G.holes && shots < 12)
+		for(var/obj/item/ammo_casing/spent in gun.loaded)
+			spent.loc = null
+		gun.loaded = list(new gun.ammo_type(gun))
+		S.last_movement = world.time - 100
+		gun.Fire(mark, S)
+		shots++
+		sleep(10)
+	notes["sky_shots_to_hole"] = shots
+	expect(G.holes > 0, "[shots] shots from the ground under her never holed her cell")
+	expect(!QDELETED(C) && body.sky, "ground fire brought her down")
+	G.holes = 0
+	G.update_icon()
+	for(var/atom/movable/A in list(S, mark, gun))
+		A.loc = null
+	// Her crew aim straight down: a shot starts on the ground under the deck.
+	expect(airborne_ground_under(B) == get_turf(B) && airborne_launch_turf(B, W) == get_turf(B), "a shot from her deck does not start on the ground under it")
+	// A bomb from her hatch bursts on the ground and leaves her be.
+	var/obj/structure/airship_bomb_hatch/hatch = new(sky(g, 3, 0, g.z))
+	hatch.storey_fitting_from_builder(B)
+	expect(hatch.aloft_in == C, "a hatch set up from her deck is not aboard")
+	var/obj/item/weapon/aircraft_bomb/bomb = new(B)
+	bomb.filled = TRUE
+	B.put_in_active_hand(bomb)
+	hatch.attackby(bomb, B)
+	W.forceMove(sky(g, 3, 0, g.z))
+	sleep(2)
+	var/builder_brute = B.getBruteLoss()
+	hatch.attack_hand(B)
+	sleep(10)
+	notes["sky_bomb_victim_brute"] = QDELETED(W) ? "gone" : W.getBruteLoss()
+	expect(!length(hatch.bombs()), "the bomb stayed in the cradle")
+	expect(QDELETED(W) || W.getBruteLoss() > 0 || W.stat == DEAD, "the bomb hurt no one under her")
+	expect(!QDELETED(C) && !QDELETED(hatch) && body.sky && (locate(/obj/covers/airship_deck) in sky(g, 3, 0, g.z)), "the bomb blast broke her up")
+	expect(B.getBruteLoss() == builder_brute && aloft_aboard(B), "the bomb blast under her hurt her crew")
+	if(!QDELETED(W))
+		W.loc = null
+	hatch.loc = null
+	// A save restored puts her back aloft with what stood on her deck.
+	H.before_save()
+	expect(findtext(H.hull_state, "\"sky\""), "her save does not say she flies in the sky storey")
+	var/datum/craft/air/old = H.craft
+	H.craft = null
+	old.sky_disembark()
+	H.after_load()
+	var/datum/craft/air/R = H.craft
+	sleep(3)
+	expect(R && R != old && R.in_sky_storey() && B.aloft_in == R && G.aloft_in == R, "a restored save did not put her back aloft")
+	// Back to the old craft, as the rest of the leg drives it.
+	if(R)
+		R.sky_disembark()
+		R.clear_views()
+		air_hull_crafts -= R
+		R.body = null
+	H.craft = old
+	old.sky_board()
+	tool.loc = null
 
 // A pedal airship forced down over a forest snags in the tree below, throws
 // its rider out beside the trunk and falls when the tree comes down.
@@ -590,7 +722,7 @@ var/global/datum/air_hull_probe/air_hull_probe = new
 		return
 	V.ascend(R)
 	sleep(5)
-	expect(V.aloft && V.z == sky_z, "pedal airship did not rise: z [V.z]")
+	expect(V.aloft && V.aloft_on_surface(), "pedal airship did not rise into the sky storey: z [V.z]")
 	if(!V.aloft)
 		return
 	var/list/trees = list()
