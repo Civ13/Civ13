@@ -231,7 +231,8 @@
 	)
 	return L
 
-// The island on the open-air level: a 5x3 superstructure on the starboard
+// The island on the open-air level, or a storey of the flight deck where
+// there is none (vessel_storeys.dm): a 5x3 superstructure on the starboard
 // side amidships with the helm, the radar set and two searchlights, reached
 // by the flight deck ladder.
 /// Returns the layout of the carrier island level.
@@ -622,7 +623,8 @@
 	var/obj/structure/vehicleparts/axis/aircraft/A
 	for (var/turf/T in tiles)
 		for (var/obj/structure/vehicleparts/frame/F in T)
-			if (istype(F.axis, /obj/structure/vehicleparts/axis/aircraft))
+			// A plane just thrown off flies over the track in the sky storey.
+			if (istype(F.axis, /obj/structure/vehicleparts/axis/aircraft) && !(F.aloft_in && aloft_carrier_up(F.aloft_in)))
 				A = F.axis
 				break
 		if (A)
@@ -638,16 +640,16 @@
 		return "[A.name] must point its nose to the bow ([dir2text(V.dir)])."
 	if (!A.check_engine())
 		return "[A.name]'s engine is not running."
-	var/turf/here = get_turf(A)
-	var/up = multiz_level_above(here.z)
+	// Planes fly in the sky over the deck (aircraft_surface_flight.dm).
+	var/up = A.takeoff_level()
 	if (!up)
 		return "There is no open sky above to launch into."
-	var/hit = A.clear_at_level(up)
+	var/hit = up == A.flight_z() ? null : A.clear_at_level(up)
 	if (hit)
 		return "[hit] is in the way above the catapult."
 	busy = TRUE
 	A.visible_message(SPAN_WARNING("The catapult fires and hurls \the [A] off the bow!"))
-	if (!A.aircraft_shift(up))
+	if (!A.aircraft_move_to_level(up))
 		busy = FALSE
 		return "The catapult jammed."
 	A.runway_roll = 0

@@ -135,7 +135,7 @@ var/naval_runtime_error = FALSE
 	naval_check(istype(A) && A.frames().len == 12 && A.on_runway(), "a light plane built on the deck stands on runway")
 	naval_fuel(A)
 	var/rolled = naval_roll(A, A.takeoff_roll + 2)
-	naval_check(A.airborne() && A.flight_state == AIRCRAFT_LOW && rolled == A.takeoff_roll && naval_frames_in(A, 3, 11, 14, 32, 35), "a full-throttle roll of [A.takeoff_roll] deck tiles lifts it into the air above the ship")
+	naval_check(A.airborne() && A.flight_state == AIRCRAFT_LOW && rolled == A.takeoff_roll && naval_frames_in(A, 2, 11, 14, 32, 35) && A.aloft_on_surface(), "a full-throttle roll of [A.takeoff_roll] deck tiles lifts it into the sky over the ship")
 
 	// A parked plane and a crate ride a hop; the plane in the air does not.
 	var/obj/structure/vehicleparts/axis/aircraft/P = build_light_plane(locate(11, 20, 2))
@@ -147,7 +147,7 @@ var/naval_runtime_error = FALSE
 	naval_check(C.sail_tick() && C.ox == 10 && C.oy == 12, "a hop at slow ahead moves the ship two tiles north ([C.ox],[C.oy])")
 	naval_check(naval_frames_in(P, 2, 11, 14, 22, 25) && P.loc && istype(P.loc, /obj/structure/vehicleparts/frame) && naval_frames_on(P, /turf/floor/plating/carrier_deck), "the parked plane rides the hop whole and still stands on the deck")
 	naval_check(crate.loc == locate(12, 14, 2) && istype(locate(12, 18, 2), /turf/floor/plating/carrier_deck/wires) && istype(locate(12, 16, 2), /turf/floor/plating/carrier_deck) && !istype(locate(12, 16, 2), /turf/floor/plating/carrier_deck/wires), "the crate and the wires move with the deck")
-	naval_check(naval_frames_in(A, 3, 11, 14, 32, 35), "the plane in the air stays where it flies")
+	naval_check(naval_frames_in(A, 2, 11, 14, 32, 35) && A.aloft_on_surface(), "the plane in the air stays where it flies: the ship sails on under it")
 	naval_check(P.on_runway() && !P.airborne(), "the parked plane is still on runway after the hop")
 	naval_check(C.relocate(10, 10, NORTH) && naval_frames_in(P, 2, 11, 14, 20, 23) && crate.loc == locate(12, 12, 2), "moving the ship back brings the plane and crate back")
 	C.set_speed(VESSEL_SPEED_STOP)

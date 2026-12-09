@@ -236,7 +236,8 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		return
 	for (var/obj/structure/vehicleparts/axis/aircraft/A in airborne_aircraft)
 		var/turf/T = get_turf(A)
-		if (!T || multiz_level_below(T.z) != surface.z)
+		// Flying in the sky storey over the surface (aircraft_surface_flight.dm), or over an open-air level above it.
+		if (!T || (multiz_level_below(T.z) != surface.z && !(T.z == surface.z && A.aloft_on_surface())))
 			continue
 		var/turf/below = locate(T.x, T.y, surface.z)
 		if (!below || get_dist(below, surface) > reach || !sea_same_waters(surface, below))

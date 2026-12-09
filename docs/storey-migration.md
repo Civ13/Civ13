@@ -95,6 +95,15 @@ the two upper levels (z 3 and 4), so the caves come down first:
    record of where players have been. A removed level points at the surface;
 5. `world.maxz` drops to the new top and the world saves.
 
+An aircraft carrier's island (`naval/vessel_storeys.dm`) is a storey of its
+flight deck on such a map, or wherever there is no level above: island deck
+floors, the helm, radar and searchlights as fittings of storey 1, and one
+ladder up from the flight deck, all carried with the ship. A carrier laid down
+earlier with its island on an upper level stops the removal (its island deck
+turfs are listed under `left_on_upper_levels`); the storey migration leaves
+carrier decks alone. The catapult throws planes into the sky storey and the
+radar and sea chart see planes flying there.
+
 A map with `storeys_replace_levels` no longer adds a standing upper level at
 startup (`standing_building_level.dm`), so the levels do not come back.
 
