@@ -219,6 +219,7 @@ RECIPE: /material/leaf/fern/,long leaf skirt,/obj/item/clothing/under/leaves_ski
 RECIPE: /material/clay/,unfired clay roofing,/obj/item/weapon/clay/roofing,0.5,25,0,1,none,0,0,0,8,null
 RECIPE: /material/clay/,clay seal,/obj/item/fitted_lock/seal,1,20,0,1,construction,0,0,0,8,null
 RECIPE: /material/clay/,clay hive,/obj/structure/kept_hive/clay,6,160,1,1,tools,0,0,0,8,null
+RECIPE: /material/clay/,earth tube,/obj/structure/earth_tube,8,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/clay/,unfired blue clay roofing,/obj/item/weapon/clay/roofing/blue,0.5,25,0,1,none,18,0,0,8,null
 RECIPE: /material/clay/,unfired black clay roofing,/obj/item/weapon/clay/roofing/black,0.5,25,0,1,none,18,0,0,8,null
 RECIPE: /material/clay/,unfired black kerawa roofing,/obj/item/weapon/clay/roofing/kerawa,0.5,25,0,1,none,0,0,0,8,null
@@ -3961,6 +3962,7 @@ RECIPE: /material/steel/,greenhouse climate controller,/obj/structure/lamp/grow_
 
 // Postwar home appliances and music (postwar_home.dm)
 RECIPE: /material/steel/,air conditioner,/obj/structure/postwar_appliance/air_conditioner,10,150,1,1,electrical,130,0,0,8,null
+RECIPE: /material/steel/,ground-source heat pump,/obj/structure/ground_heat_pump,20,300,1,1,electrical,130,0,0,8,null
 RECIPE: /material/steel/,dishwasher,/obj/structure/postwar_appliance/dishwasher,8,150,1,1,electrical,130,0,0,8,null
 RECIPE: /material/electronics/,microwave oven,/obj/structure/oven/microwave,6,120,1,1,electrical,160,0,0,8,null
 RECIPE: /material/steel/,vacuum cleaner,/obj/item/vacuum_cleaner,4,100,0,1,electrical,125,0,0,8,null

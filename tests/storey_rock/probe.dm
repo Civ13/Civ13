@@ -265,6 +265,29 @@ var/storey_rock_probe_checks = 0
 	storey_rock_probe_assert(findtext(rock_storey_dig_refusal(walled, -3), "Walls"), "no_digging_under_walls")
 	walled.opacity = FALSE
 
+	// Ground heat: earth tubes pull a room to the ground's temperature, heat pumps hold it at 21.
+	var/datum/building_room/room = new
+	storey_rock_probe_assert(ground_heat_room_temperature(room, 30, "temperate") == 30, "no_fittings_no_change")
+	room.ground_draw = 0.7
+	storey_rock_probe_assert(ground_heat_room_temperature(room, 30, "temperate") == 15 && ground_heat_room_temperature(room, -20, "temperate") == 0, "earth_tubes_even_out_the_room")
+	room.ground_draw = 0
+	room.pump_draw = 1
+	storey_rock_probe_assert(ground_heat_room_temperature(room, -25, "tundra") == 21 && ground_heat_room_temperature(room, 38, "desert") == 21, "heat_pump_holds_21")
+	var/turf/tube_turf = locate(25, 25, 1)
+	room.pump_draw = 0
+	room.turfs = list(tube_turf)
+	var/obj/structure/earth_tube/tube = new(tube_turf)
+	building_room_ground_survey(room)
+	storey_rock_probe_assert(room.ground_draw == 0.7 && room.pump_draw == 0, "tube_counted_in_its_room")
+	tube.storey_fitting = 1
+	building_room_ground_survey(room)
+	storey_rock_probe_assert(room.ground_draw == 0 && !tube.earth_tube_reaches_ground(), "tube_on_a_loft_reaches_no_earth")
+	var/obj/structure/ground_heat_pump/pump = new(tube_turf)
+	storey_rock_probe_assert(!pump.pumping() && pump.icon_state == "heat_pump", "unpowered_pump_does_nothing")
+	room.ground_draw = 0.7
+	storey_rock_probe_assert(findtext(building_room_ground_text(room), "earth tubes"), "judge_this_room_names_the_tubes")
+	storey_rock_probe_assert(get_recipe_node_req("/obj/structure/ground_heat_pump") == "automation" || !length(recipe_node_requirements), "pump_needs_automation")
+
 /world/New()
 	OpenPort("none")
 	var/error = null

@@ -467,6 +467,8 @@
 					if (loc_temp < 19)
 						loc_temp = 19
 						break
+		// Earth tubes and heat pumps even the room out (ground_heat.dm).
+		loc_temp = ground_heat_room_temperature(room, loc_temp, mob_area.climate)
 	if (loc_temp < 22)
 		// A fire in the room warms it as far as the room can hold the heat.
 		if (room && room.heat > 0)
