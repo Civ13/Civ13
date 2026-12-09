@@ -39,7 +39,7 @@
 	var/cy = round((T.y - 1) / SALT_CELL)
 	var/turf/M = locate(min(world.maxx, 1 + cx * SALT_CELL + SALT_CELL / 2), min(world.maxy, 1 + cy * SALT_CELL + SALT_CELL / 2), underground_surface_z())
 	var/area/A = M ? get_area(M) : null
-	var/h = offshore_field_hash(dug_underground_seed() + SALT_GROUND_SALT, cx, cy, 0) // offshore_rig.dm
+	var/h = offshore_field_hash(land_oil_seed() + SALT_GROUND_SALT, cx, cy, 0) // offshore_rig.dm
 	return (h % 100) < salt_ground_odds(A ? A.climate : null)
 
 /// Returns TRUE when this sink draws brine: a dug well deep enough over a salt bed.
