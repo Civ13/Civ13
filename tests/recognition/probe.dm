@@ -240,6 +240,12 @@ var/recognition_probe_runtime_error = FALSE
 	var/obj/item/weapon/forensics/sample/print/scene_card = new /obj/item/weapon/forensics/sample/print(locate(4, 4, 1))
 	scene_card.evidence["0123456789abcdef0123456789abcdef"] = "01234***89abcdef****************"
 	recognition_probe_check(findtext(person_record_match_report(scene_card, null, record), "could belong to Robert Hart"), "the microscope names a nearby record that matches")
+	// A record and a remembered thing carried to another land arrive the same.
+	var/obj/item/weapon/person_record/carried_record = region_travel_make_generic(region_travel_generic_kind(record), locate(5, 5, 1))
+	recognition_probe_check(istype(carried_record) && carried_record.subject_token == record.subject_token && carried_record.facts["n"] == "Robert Hart" && carried_record.facts["nt"] == record.facts["nt"] && carried_record.prints && carried_record.prints.len == 1, "a person record travels whole, times and prints included")
+	ann.note_thing(rifle, "Grandpa's rifle")
+	var/obj/item/weapon/carried_rifle = region_travel_make_generic(region_travel_generic_kind(rifle), locate(5, 5, 1))
+	recognition_probe_check(istype(carried_rifle) && carried_rifle.memory_id == rifle.memory_id && ann.remembers_thing(carried_rifle), "a remembered thing is still known after it travels")
 	var/obj/item/weapon/paper/blank = new /obj/item/weapon/paper(locate(4, 4, 1))
 	recognition_probe_check(person_record_blank_paper(blank) && !person_record_blank_paper(record), "only a blank sheet takes a new record")
 
@@ -257,7 +263,7 @@ var/recognition_probe_runtime_error = FALSE
 	board_traveller.region_travel_restore_recognition(json_decode(json_encode(board_trip)))
 	recognition_probe_check(islist(board_traveller.case_board) && length(board_traveller.case_board["links"]) == 1, "the case board travels")
 	recognition_probe_check(isnull(case_board_clean(list("pins" = list(list("k" = "x", "id" = "<bad>"))))), "a junk case board is cleaned")
-	recognition_probe_check(length(ann.evidence_people()["people"]) >= 1 && board_view["pins"][2]["label"] == "something forgotten", "the people page lists who is remembered; a forgotten thing reads as forgotten")
+	recognition_probe_check(length(ann.evidence_people()["people"]) >= 1 && board_view["pins"][2]["label"] == "Grandpa's rifle", "the people page lists who is remembered; a pinned thing reads by its label")
 	ann.case_unpin(bob.get_identity_token())
 	recognition_probe_check(!ann.case_find_pin(bob.get_identity_token()) && !length(ann.case_board["links"]), "unpinning drops its strings")
 	var/obj/evidence_board/board = new /obj/evidence_board(null, ann)

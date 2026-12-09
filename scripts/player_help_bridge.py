@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '911c5724a502ee3a567bd70e76e0551fa053b51a'
+WIKI_REVIEWED_REVISION = '5a119ae196fd3e7589e213bd2df06f32c9567c7f'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -126,7 +126,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Poisons.md': ('ba7a1544a303e0e3040583331c757824ad8b593f6224ca6573e3bc56f229bdc3', 'poison poisons poisoned venom antivenom hemlock wolfsbane aconite nightshade foxglove death cap curare strychnine arsenic cyanide rat coating coated blade arrow dart antidote swab residue spores snake hook snake box milk milking terrarium frog frogs castor ricin'),
     'guides/Guide_to_Combat.md': ('4fe7d7d22e45e6b565d66a6bcfbf0c42f10e1a9deced596a18359c6fa8c42fd1', 'combat fight fighting intent aim shoot melee grenade cover stance arrest stamina effort'),
     'guides/Guide_to_Laws_and_Courts.md': ('21af1b0b33241a30812f44dceaa828168947f039d8676b417dc0d896a6662063', 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness'),
-    'guides/Guide_to_Criminal_Investigation.md': ('d1389bcb9fddd077be2172c1b3de5872a085c9e0bab107ec6cc88def0ea63b10', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
+    'guides/Guide_to_Knowing_People.md': ('7b9c78c71c2914c4566ea65e2149a6be6563bdbba84fe712336de179eca948d2', 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record'),
+    'guides/Guide_to_Criminal_Investigation.md': ('b7f0c32c2471a6140ecae69eb9abf053250c03e64443833c5e4d6f94d2e3c18c', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('6fd0e1fe09497cffdba1a233d7c91785192c7be2f6606a8caac159fbc2e63f0a', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
     'guides/Guide_to_Construction.md': ('3ade948b3c3963fd3d0f7a8adfa981f1b7581c5ab327ed7140bab47ba8547348', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('7eb556242d833ebbfeea4e39b8ddd1494dc3ff85401b36d3d46fa33b004ac3b7', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
@@ -200,7 +201,7 @@ WIKI_REVIEWED_GUIDES = {
     'maps/Nomads_Maps.md': ('679cef92412118192e9790a2020227e15e5c2dea317bcd13b5a6cfd06ed367e0', 'nomads maps map terrain biome biomes'),
     'gamemodes/Voyage.md': ('9922f438d0253c6b4d812bc852422a54c37f428b4c3221b2a732397ef245ddfe', 'voyage expedition ship mode'),
     'gamemodes/Events.md': ('de6e6133e735e5da8a03a290f45e599b82cee216d9b150d25c583e3c34606336', 'events event special rounds'),
-    'guides_overview.md': ('583b1c1c3b70968d39fcc996fa34f4e99ad9fd1d63171db8e51616c1210c2835', 'guides overview list of guides index'),
+    'guides_overview.md': ('7669b8deec4f09d1fdae2b7760b120d872adcd2b191591d3413af2e41431d768', 'guides overview list of guides index'),
     'guides/Guide_to_Accolades_and_Characters.md': ('62fdb22de7e8d46b6a2f11e1d39e36f4707257ed3856f89f7a6ec2a711404c86', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
     'guides/Guide_to_Armor.md': ('8f6fb68511510b1e505770d5dba2539f1e714bc30a679a577d8eb4376b2ec7ab', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
