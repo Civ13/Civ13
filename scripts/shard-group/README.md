@@ -808,13 +808,16 @@ without stopping it for the load:
    and `build.json` records the live slot.
 
 Automatic handovers additionally require the running world's
-`handover_empty_guard` capability. The save request reserves only an empty
-world; if anyone connects before release (even if they disconnect before the
-standby finishes loading), the host cancels the cutover, keeps the current
-world up and may retry later. New arrivals after a successful automatic
-release must reconnect. Older running builds need one operator-initiated
-update to gain this capability. Manual handovers retain their existing
-warning and player behavior.
+`handover_empty_guard` capability, and start only once a region is empty and
+saved. Players who join after that do not stop the handover (Val, 2026-12-08):
+anyone on when the save starts gets the usual players' warning and is saved with
+the world; anyone who connects while the world is moving is held still (look and
+chat only) until the release, so nothing they do is lost, and then reconnects to
+the new world with everyone else. A world that stops being ready (busy, restarted
+or no longer advertising the capability) before the save still defers the update
+for a later retry. Hosts from before 2026-12-09 sent `only_if_empty`; worlds
+still accept the field but no longer refuse or cancel for arriving players.
+Manual handovers behave the same way.
 
 A failure before step 4 (the standby does not boot, the save fails, the load is
 rejected or times out after `load_timeout_seconds`, default 1800) stops the

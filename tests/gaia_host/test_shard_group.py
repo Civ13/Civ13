@@ -3934,8 +3934,8 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
         names = [action for _, action, _ in self.actions if action != 'status']
         self.assertEqual(names, ['handover_save', 'standby_load', 'handover_release', 'standby_open'])
-        self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
-                         [{'only_if_empty': '1'}])
+        # Val (2026-12-08): never asked to stop for arriving players.
+        self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'], [None])
 
     def unplayed_live_world(self, played=0):
         self.empty_live_world()
@@ -3957,7 +3957,7 @@ class HandoverTests(unittest.TestCase):
         host.work('auto-handover', host.request('auto-handover')['operation'])
         self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
         self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
-                         [{'only_if_empty': '1', 'skip_save_if_unplayed': '1'}])
+                         [{'skip_save_if_unplayed': '1'}])
 
     def test_unplayed_world_still_saves_while_it_holds_a_level_open(self):
         # Gaia, 2026-12-04: the running world kept 2.sav open from its load, so moving the
@@ -3975,8 +3975,7 @@ class HandoverTests(unittest.TestCase):
         self.machine.query = releasing
         host.work('auto-handover', host.request('auto-handover')['operation'])
         self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
-        self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
-                         [{'only_if_empty': '1'}])
+        self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'], [None])
 
     def test_played_world_still_waits_for_its_save(self):
         group, host = self.staged()
@@ -3996,38 +3995,6 @@ class HandoverTests(unittest.TestCase):
         self.assertFalse(unplayed({'unplayed_handover': 1}))
         self.assertFalse(unplayed({'played_since_load': None, 'unplayed_handover': 1}))
         self.assertFalse(unplayed(None))
-
-    def test_automatic_handover_late_save_refusal_defers(self):
-        self.check_automatic_occupancy_refusal('handover_save')
-
-    def test_automatic_handover_late_release_refusal_defers(self):
-        self.check_automatic_occupancy_refusal('handover_release')
-
-    def check_automatic_occupancy_refusal(self, refused_action):
-        group, host = self.staged()
-        self.empty_live_world()
-        query = self.machine.query
-
-        def late_arrival(port, token, action='status', operation=None, session=None, extra=None):
-            if action == refused_action:
-                if action == 'handover_save':
-                    self.assertEqual(extra, {'only_if_empty': '1'})
-                self.actions.append((port, action, extra))
-                raise shard_group.gaia_host.LifecycleRefused('handover_players_arrived')
-            return query(port, token, action, operation, session, extra)
-
-        self.machine.query = late_arrival
-        host.work('auto-handover', host.request('auto-handover')['operation'])
-        state = host.read_state()
-        self.assertEqual(state['phase'], 'failed', state)
-        self.assertTrue(state.get('retryable'), state)
-        self.assertFalse(host.failed_staged_handover())
-        self.assertIn(self.LIVE, self.machine.up)
-        self.assertNotIn(self.STANDBY, self.machine.up)
-        names = [action for _, action, _ in self.actions if action != 'status']
-        expected = ['handover_save', 'handover_cancel'] if refused_action == 'handover_save' else [
-            'handover_save', 'standby_load', 'handover_release', 'handover_cancel']
-        self.assertEqual(names, expected)
 
     def test_automatic_handover_failed_load_keeps_old_world(self):
         group, host = self.staged(load_error='invalid save')
@@ -4183,15 +4150,39 @@ class HandoverTests(unittest.TestCase):
             host.work('start-current', accepted['operation'])
         self.assertTrue(self.host(group, 'gaia').failed_staged_handover())
 
-    def test_automatic_handover_defers_if_player_arrives_during_standby_boot(self):
+    def test_automatic_handover_finishes_when_players_join_during_standby_boot(self):
+        # Val (2026-12-08): "Handoffs should succeed even when players join." Gaia's update
+        # stopped twice on 2026-12-08 with handover_players_arrived; now a player who joins
+        # after the update started is warned, saved with the world and reconnected to it.
         group, host = self.staged()
         query = self.machine.query
         def joining(port, token, action='status', operation=None, session=None, extra=None):
             answer = query(port, token, action, operation, session, extra)
-            if port == self.LIVE and action == 'status' and self.STANDBY not in self.machine.up:
-                answer['clients'] = 0
+            if port == self.LIVE and action == 'status':
+                answer['clients'] = 2 if self.STANDBY in self.machine.up else 0
+                answer['shutdown_warning'] = 1
             return answer
         self.machine.query = joining
+        host.work('auto-handover', host.request('auto-handover')['operation'])
+        state = host.read_state()
+        self.assertEqual(state['phase'], 'done', state)
+        self.assertEqual(state.get('players_joined'), 2, state)
+        names = [action for _, action, _ in self.actions if action != 'status']
+        self.assertEqual(names, ['handover_save', 'standby_load', 'handover_release', 'standby_open'])
+        self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
+                         [{'warn': str(host.shutdown_warning())}])
+
+    def test_automatic_handover_defers_when_the_world_stops_being_ready(self):
+        group, host = self.staged()
+        query = self.machine.query
+        def busy(port, token, action='status', operation=None, session=None, extra=None):
+            answer = query(port, token, action, operation, session, extra)
+            if port == self.LIVE and action == 'status':
+                answer['clients'] = 0
+                if self.STANDBY in self.machine.up:
+                    answer['busy'] = 1
+            return answer
+        self.machine.query = busy
         host.work('auto-handover', host.request('auto-handover')['operation'])
         self.assertEqual(host.read_state()['phase'], 'failed')
         self.assertTrue(host.read_state()['retryable'])

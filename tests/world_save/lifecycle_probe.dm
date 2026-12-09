@@ -92,37 +92,24 @@ var/lifecycle_reclaim_ok = TRUE
 		I["only_if_empty"] = "0"
 		R = lifecycle_reply(L, I)
 		check(!R["ok"] && !L.busy && !L.used_operations.len, "malformed empty guard reserved an operation")
-		I["only_if_empty"] = "1"
-		clients += "fixture-client"
-		R = lifecycle_reply(L, I)
-		check(!R["ok"] && R["error"] == "handover_players_arrived" && !L.busy && !L.used_operations.len, "late arrival reserved an automatic save")
-		clients.Cut()
 
-		// Simulate the saved state to exercise the actual Topic release without
-		// entering wait_for_handover or invoking a shutdown.
+		// Val (2026-12-08): players joining partway never stop a handover. Simulate the
+		// saved state to exercise the actual Topic release without entering
+		// wait_for_handover or invoking a shutdown.
 		L.busy = TRUE
 		L.operation = md5("guarded-handover")
-		L.handover_empty_only = TRUE
 		T.handover_state = "saved"
 		I = lifecycle_request(L, "handover_release")
 		I["operation"] = L.operation
-		check(L.admit_client() && L.handover_client_arrived, "arrival during import was not recorded")
+		clients += "fixture-client"
+		check(L.admit_client(), "arrival during the move was refused before the release")
 		R = lifecycle_reply(L, I)
-		check(!R["ok"] && R["error"] == "handover_players_arrived" && T.handover_state == "saved", "join and disconnect did not veto automatic release")
+		check(R["ok"] && T.handover_state == "released" && !L.admit_client(), "an arrival stopped the release or admission stayed open after it")
+		clients.Cut()
+		T.handover_state = "saved"
 		I["action"] = "handover_cancel"
 		R = lifecycle_reply(L, I)
 		check(R["ok"] && T.handover_state == "cancelled" && L.admit_client(), "failed cutover did not leave admission open")
-
-		T.handover_state = "saved"
-		L.handover_client_arrived = FALSE
-		I["action"] = "handover_release"
-		R = lifecycle_reply(L, I)
-		check(R["ok"] && T.handover_state == "released" && !L.admit_client(), "uninterrupted empty cutover did not lock admission")
-		T.handover_state = "saved"
-		L.handover_empty_only = FALSE
-		clients += "fixture-client"
-		R = lifecycle_reply(L, I)
-		check(R["ok"] && T.handover_state == "released" && L.admit_client(), "manual handover did not preserve admission")
 		clients.Cut()
 		T = new_transaction()
 		L = new

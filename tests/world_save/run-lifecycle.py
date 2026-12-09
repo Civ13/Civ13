@@ -35,6 +35,13 @@ ENDPOINT_ADAPTERS = """var/list/epoch_names = list("Stone Age")
 /obj/map_metadata/proc/mine_empty_report()
 	return null
 var/persistence_played_since_load = FALSE
+/datum/nomads_lifecycle_control/proc/sleeper_seen_seconds()
+	return null
+/client/proc/agent_human_input()
+	return
+var/datum/orbit_map_turn_fixture/orbit_map_turn = null
+/datum/orbit_map_turn_fixture/proc/click(object, params)
+	return null
 """
 
 

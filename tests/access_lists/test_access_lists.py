@@ -272,7 +272,7 @@ class GatewayReader(unittest.TestCase):
         self.assertEqual(self.h.state.approved_list, [])
         source = (ROOT / 'code/modules/client/client_procs.dm').read_text(encoding='utf-8-sig')
         connect = source.split('/client/New(TopicData)', 1)[1].split('/client/Del(', 1)[0]
-        self.assertLess(connect.index('if(!nomads_lifecycle.admit_client())'),
+        self.assertLess(connect.index('if(!nomads_lifecycle.admit_client(src))'),
                         connect.index('if (gateway_access_enabled())'))
         self.assertLess(connect.index('reload_gateway_verified_access(TRUE)'),
                         connect.index('. = ..()'))

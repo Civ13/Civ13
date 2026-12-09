@@ -17,9 +17,7 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 	var/session
 	var/operation
 	var/operation_is_maintenance = FALSE
-	var/handover_empty_only = FALSE
 	var/handover_skip_unplayed_save = FALSE
-	var/handover_client_arrived = FALSE
 	var/expected_persistence
 	// Seconds of warning the host asked players to get (save_shutdown/handover_save "warn").
 	var/warn_seconds
@@ -32,14 +30,15 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 	// A standby world's load, bound to the host's handover operation (standby_load / standby_open).
 	var/standby_operation
 
-// The Topic release and this admission hook have no yield between checking and
-// changing their state. A connection after reservation invalidates the saved
-// snapshot for an unattended cutover even if that client disconnects again.
-/datum/nomads_lifecycle_control/proc/admit_client()
-	if(handover_empty_only && persistence_restart.handover_state == "released")
+// Val (2026-12-08): a handover finishes even when players join partway; it no longer
+// stops for them. Whoever connects once the world is moving is held still until the
+// move finishes (persistence_note_handover_arrival), so nothing they do is lost, and
+// after the release a connection is refused so the client retries on the new world.
+// The Topic release and this hook have no yield between checking and changing state.
+/datum/nomads_lifecycle_control/proc/admit_client(client/C)
+	if(persistence_restart.handover_state == "released")
 		return FALSE
-	if(handover_empty_only)
-		handover_client_arrived = TRUE
+	persistence_note_handover_arrival(C)
 	return TRUE
 
 /datum/nomads_lifecycle_control/proc/request_maintenance()
@@ -226,8 +225,6 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 		if(!busy || input["operation"] != operation || persistence_restart.handover_state != "saved")
 			return json_encode(snapshot(FALSE, "handover_not_waiting"))
 		if(action == "handover_release")
-			if(handover_empty_only && (clients.len || handover_client_arrived))
-				return json_encode(snapshot(FALSE, "handover_players_arrived"))
 			persistence_restart.handover_release()
 		else persistence_restart.handover_cancel()
 		return json_encode(snapshot())
@@ -285,17 +282,13 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 	if(busy || persistence_save_in_progress || persistence_restart.busy || persistence_restart.startup_hold || persistence_restart.exists() || building_allocating_z || map_storage.dimension_recovery_required || !persistence_restart.supported())
 		return json_encode(snapshot(FALSE, "save_or_recovery_unavailable"))
 	var/handover = action == "handover_save"
-	var/empty_only = ("only_if_empty" in input)
-	if(empty_only)
-		if(input["only_if_empty"] != "1")
-			return json_encode(snapshot(FALSE, "malformed_request"))
-		if(clients.len)
-			return json_encode(snapshot(FALSE, "handover_players_arrived"))
+	// Sent by hosts from before 2026-12-09 for an automatic update; players who are on now
+	// get the same warning and save as in any handover instead of stopping it.
+	if(("only_if_empty" in input) && input["only_if_empty"] != "1")
+		return json_encode(snapshot(FALSE, "malformed_request"))
 	if(("skip_save_if_unplayed" in input) && input["skip_save_if_unplayed"] != "1")
 		return json_encode(snapshot(FALSE, "malformed_request"))
-	handover_empty_only = empty_only
 	handover_skip_unplayed_save = handover && ("skip_save_if_unplayed" in input)
-	handover_client_arrived = FALSE
 	operation = input["operation"]
 	expected_persistence = ("expected_persistence" in input) ? text2num(input["expected_persistence"]) : null
 	operation_is_maintenance = action == "maintenance_save_shutdown"
@@ -368,9 +361,7 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 		last_error = "[e]"
 	busy = FALSE
 	expected_persistence = null
-	handover_empty_only = FALSE
 	handover_skip_unplayed_save = FALSE
-	handover_client_arrived = FALSE
 	warn_seconds = null
 
 // The standby's load: the restart-intent restore a held boot would run from setup.dm, started

@@ -143,8 +143,8 @@
 			del(src)
 			return
 
-	// Once an empty-world cutover has been released, retry on the new world.
-	if(!nomads_lifecycle.admit_client())
+	// Once a handover has been released, retry on the new world; during one, held until it finishes.
+	if(!nomads_lifecycle.admit_client(src))
 		return null
 	agent_control?.player_reconnected(ckey)
 	// Anyone connecting means the next update saves first (unplayed_since_load.dm).

@@ -1429,7 +1429,8 @@ internal sealed partial class LauncherWindow : Form {
             Text = "When the last player leaves a region and it has saved, the host service checks for new commits (every few minutes). " +
                 "If there are any, it builds them beside the running world, then hands the region over: the save is backed up, the new " +
                 "build loads it beside the old world, and only a load that succeeds takes over. A save the new code cannot read leaves the " +
-                "old world running. The host checks again for players after the standby starts and defers if the region is occupied. " +
+                "old world running. Players who join once the update has started do not stop it: they are warned, saved with the world " +
+                "and reconnected to the new build. " +
                 "The mainland keeps its existing build while asleep or recovering and updates only through a standby handover. " +
                 "Mainlands without save or handover support defer automatic updates. " +
                 "It never wipes a world. A TDM group, which does not save, updates between rounds: the battle takes the update with " +

@@ -2851,20 +2851,23 @@ class RegionHost(Host):
         backup = None
         try:
             if automatic:
+                # Val (2026-12-08): handovers succeed even when players join. Once an empty
+                # world's automatic update has started, players who arrive meanwhile get the
+                # usual warning, are saved with the world and reconnect to the new one; only a
+                # world that is no longer ready (or was restarted under us) defers.
                 before = self.world()
-                if (not before or before.get('busy') or not before.get('ready') or before.get('clients') != 0
-                        or before.get('session') != session or not guards_empty_handover(before)
-                        or not (self.saved_since_last_client() or gaia_host.world_unplayed(before))):
+                if (not before or before.get('busy') or not before.get('ready')
+                        or before.get('session') != session or not guards_empty_handover(before)):
                     self.record(retryable=True)
-                    raise RuntimeError('the world is no longer confirmed empty and ready; automatic update deferred')
+                    raise RuntimeError('the world is no longer ready; automatic update deferred')
+                if before.get('clients'):
+                    self.record(players_joined=before.get('clients'))
             warning = self.shutdown_warning()
             if before.get('clients') and warning and before.get('shutdown_warning'):
                 self.record(phase='warning players (%d s), then saving' % warning, clients=before.get('clients'))
             else:
                 self.record(phase='saving', clients=before.get('clients'))
             fields = gaia_host.warning_fields(before, warning)
-            if automatic:
-                fields = {**(fields or {}), 'only_if_empty': '1'}
             held = [item.name for item in self.save_locks()]
             if gaia_host.world_unplayed(before) and held:
                 # Gaia, 2026-12-04: the running world still held 2.sav open from its load, and
@@ -2909,8 +2912,6 @@ class RegionHost(Host):
         except Exception as error:
             if isinstance(error, (MainlandUpdateDeferred, OceanUpdateDeferred)):
                 self.record(retryable=True)
-            if automatic and isinstance(error, gaia_host.LifecycleRefused) and error.code == 'handover_players_arrived':
-                self.record(retryable=True)
             if backup is not None:
                 backup.join()  # never leave a copy running into the next handover
             # The old world is still running: stop the standby and release the freeze.
@@ -2933,8 +2934,6 @@ class RegionHost(Host):
                            taken=lambda s: s.get('handover') == 'released', untaken=lambda s: s.get('handover') == 'saved',
                            gone_is_taken=True)
         except Exception as error:
-            if automatic and isinstance(error, gaia_host.LifecycleRefused) and error.code == 'handover_players_arrived':
-                self.record(retryable=True)
             # Not released: the old world stays the region, so the loaded standby must not keep
             # its port (the next handover would be refused with the standby port in use).
             self.stop_standby(spare_port, standby_pid)
