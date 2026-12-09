@@ -19,9 +19,16 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 
 /datum/storey_migration_probe/New()
 	var/mode = islist(world.params) ? world.params["storey_probe"] : null
-	if (mode == "seed" || mode == "verify")
+	if (mode == "seed" || mode == "verify" || mode == "drop_seed" || mode == "drop_verify")
 		spawn(10)
 			drive(mode)
+	// The desert keeps building upper levels; the level removal (drop_upper_levels)
+	// and its check run it as a map whose houses go up in storeys, like Gaia.
+	if (mode == "flag" || mode == "drop_verify")
+		spawn(0)
+			while (!map)
+				sleep(1)
+			map.storeys_replace_levels = TRUE
 
 /datum/storey_migration_probe/proc/check(condition, message)
 	checks += message
@@ -212,6 +219,117 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	check(!stairs_in(X), "the old stairs are gone")
 	check(flight && piece(flight.top_turf(), /obj/structure/loft/built/roof_top, 1), "a rooftop is at the top of the stairs")
 
+// drop_seed  a fresh world with two upper levels and two dug cave levels over
+//            them (as on Gaia: z 3 and 4 open air, z 5 and 6 caves): a roofed
+//            room up there, and in the caves formed rock, a shovel, a ruin map marking its X down there and a ladder up to the first
+//            cave; then it saves.
+// drop_verify the save after drop_upper_levels=1: no upper level is left, the
+//            caves are z 3 and 4 with all of it, the room is a storey.
+/datum/storey_migration_probe/proc/drop_seed()
+	while (ticker.current_state != GAME_STATE_PLAYING)
+		sleep(10)
+	for (var/i = 1 to 120)
+		if (building_standing_present())
+			break
+		sleep(10)
+	var/list/levels = storey_migration_levels()
+	if (levels.len < 1)
+		throw EXCEPTION("No standing upper level")
+	if (levels.len < 2 && !building_allocate_level(world.maxz + 1))
+		throw EXCEPTION("No second upper level: [world_z_budget.last_error]")
+	var/surface = building_base_maxz()
+	var/z1 = text2num(storey_migration_levels()[1])
+	if (!underground_create(2) || !underground_create(3))
+		throw EXCEPTION("No deep caves: [world_z_budget.last_error]")
+	var/deep2 = underground_z_at(2)
+	var/deep3 = underground_z_at(3)
+	result["seed_levels"] = list("upper" = storey_migration_levels(), "caves" = underground_levels(), "maxz" = world.maxz)
+	var/turf/A = open_cell(surface, list())
+	if (!A)
+		throw EXCEPTION("No open cell")
+	result["cells"] = list("[A.x],[A.y]")
+	new /obj/structure/roof_support/admin(A)
+	var/obj/roof/R = new /obj/roof/wood(A)
+	var/obj/covers/repairedfloor/F = new(up(A, z1))
+	building_link(R, F)
+	new /obj/structure/roof_support/admin(up(A, z1))
+	// The caves: a 3 x 3 opening around (100, 100) on depth 2, one cell on depth 3.
+	var/list/formed = list()
+	for (var/turf/T in block(locate(99, 99, deep2), locate(101, 101, deep2)))
+		var/turf/W = dug_underground_form(T)
+		formed["[W.x],[W.y]"] = "[W.type]"
+	var/turf/W3 = dug_underground_form(locate(100, 100, deep3))
+	formed["deep3"] = "[W3.type]"
+	result["formed"] = formed
+	var/turf/C = locate(100, 100, deep2)
+	if (C.density)
+		C = C.ChangeTurf(/turf/floor/dirt)
+	var/obj/item/weapon/material/shovel/S = new(C)
+	S.name = "drop seed shovel"
+	var/obj/item/sea_treasure_map/ruin/M = new(C)
+	M.name = "drop seed map"
+	M.mark_x = C.x
+	M.mark_y = C.y
+	M.mark_z = deep2
+	var/obj/structure/multiz/ladder/up/foot = new(C)
+	var/obj/structure/multiz/ladder/head = new(locate(C.x, C.y, 1))
+	foot.target = head
+	head.target = foot
+	var/turf/D3 = locate(100, 100, deep3)
+	if (D3.density)
+		D3 = D3.ChangeTurf(/turf/floor/dirt)
+	var/obj/item/weapon/material/shovel/S3 = new(D3)
+	S3.name = "drop seed deep shovel"
+	result["cave_cell"] = list("turf" = "[C.type]", "deep3" = "[D3.type]")
+	building_collapse_fast.Cut()
+	building_collapse_final.Cut()
+	building_collapse_slow.Cut()
+	var/saved = FALSE
+	for (var/attempt = 1 to 60)
+		saved = ticker.savemap()
+		if (saved || !findtext("[map_storage.last_error]", "transitioning"))
+			break
+		sleep(20)
+	if (!saved)
+		throw EXCEPTION("Seed save failed: [map_storage.last_error]")
+
+/datum/storey_migration_probe/proc/drop_verify()
+	var/seen_pending = FALSE
+	while (TRUE)
+		if (persistence_startup_recovery_status == "pending")
+			seen_pending = TRUE
+		else if (seen_pending || persistence_startup_recovery_status == "unresolved")
+			break
+		sleep(10)
+	check(isnull(persistence_startup_recovery_status), "the save without upper levels restored ([persistence_startup_recovery_status])")
+	// Long enough for a standing level to have been added, which must not happen.
+	sleep(100)
+	result["maxz"] = world.maxz
+	result["caves"] = underground_levels()
+	check(world.maxz == 4, "the world has 4 levels: cave, surface and the two deep caves ([world.maxz])")
+	check(!length(storey_migration_levels()), "no upper level is left ([json_encode(storey_migration_levels())])")
+	var/list/caves = underground_levels()
+	check(caves.len == 3 && caves[1] == 1 && caves[2] == 3 && caves[3] == 4, "the deep caves are z 3 and 4, in depth order ([json_encode(caves)])")
+	check(istype(locate(1, 1, 3), /turf/wall/rockwall/bedrock) && istype(locate(1, 1, 4), /turf/wall/rockwall/bedrock), "both deep caves keep their bedrock marker")
+	var/turf/C = locate(100, 100, 3)
+	var/obj/item/weapon/material/shovel/S = locate() in C
+	check(S && S.name == "drop seed shovel", "the shovel is in the cave at depth 2, now z 3")
+	var/obj/item/sea_treasure_map/ruin/M = locate() in C
+	check(M && M.mark_z == 3, "the ruin map's X follows its cave ([M ? M.mark_z : "missing"])")
+	var/obj/structure/multiz/ladder/up/foot = locate() in C
+	var/obj/structure/multiz/ladder/head = locate(/obj/structure/multiz/ladder) in locate(100, 100, 1)
+	check(foot && head && foot.target == head && head.target == foot, "the ladder from the first cave still reaches the cave below")
+	check(istype(C.loc, /area/caribbean/void/caves), "the cave cell is in the caves zone ([C.loc.type])")
+	check(!C.density, "the opened cave cell is still open ([C.type])")
+	var/turf/D3 = locate(100, 100, 4)
+	var/obj/item/weapon/material/shovel/S3 = locate() in D3
+	check(S3 && S3.name == "drop seed deep shovel", "the deeper cave's shovel is on z 4")
+	check(dug_underground_unformed(locate(world.maxx - 5, world.maxy - 5, 3)), "rock nobody reached stays unformed")
+	var/list/xy = splittext(splittext(world.params["cells"], "_")[1], ",")
+	var/turf/A = locate(text2num(xy[1]), text2num(xy[2]), building_base_maxz())
+	var/obj/structure/loft/room = piece(A, /obj/structure/loft/built, 1)
+	check(room, "the room upstairs is a loft floor on storey 1")
+
 /datum/storey_migration_probe/proc/drive(mode)
 	var/failure
 	try
@@ -225,6 +343,14 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 				if (ticker.pregame_timeleft > 1)
 					ticker.pregame_timeleft = 1
 			seed()
+		else if (mode == "drop_seed")
+			if (ticker.current_state < GAME_STATE_PLAYING)
+				ticker.admin_started = TRUE
+				if (ticker.pregame_timeleft > 1)
+					ticker.pregame_timeleft = 1
+			drop_seed()
+		else if (mode == "drop_verify")
+			drop_verify()
 		else
 			verify()
 		result["map"] = map.ID

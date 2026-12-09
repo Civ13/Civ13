@@ -107,7 +107,7 @@ class BuildingStoreyTests(unittest.TestCase):
         # Levels climb in column order, not z order: the underground is appended.
         self.assertIn('if (z != practice_room_z && !(z in caves))', dug)
         standing = read('code/modules/multiz/standing_building_level.dm')
-        self.assertIn('return map && map.building_level_standing && map.building_levels\n', standing)
+        self.assertIn('return map && map.building_level_standing && map.building_levels && !map.storeys_replace_levels\n', standing)
         self.assertIn('return building_levels_built() > 0', standing)
 
     def test_a_roof_grows_only_from_the_highest_level(self):

@@ -81,6 +81,14 @@ class MigrateUndergroundTests(unittest.TestCase):
                 (saves / 'save_complete.txt').write_text(NEW + '\n')
                 (folder / 'storey_migration.json').write_text(json.dumps({'ok': 1, 'result': {'floors': 4}}))
                 return 0
+            if 'drop_upper_levels=dry' in argv:
+                (folder / 'storey_level_drop.json').write_text(json.dumps({'ok': 1, 'dry': 1, 'result': {'maxz_after': 5}}))
+                return 0
+            if 'drop_upper_levels=1' in argv:
+                (saves / '3.sav').write_text('first deep cave')
+                (saves / 'save_complete.txt').write_text(NEW + '\n')
+                (folder / 'storey_level_drop.json').write_text(json.dumps({'ok': 1, 'result': {'maxz_after': 5}}))
+                return 0
             if 'migrate_underground=1' in argv:
                 self.assertFalse((folder / 'config' / 'lifecycle-token.txt').exists())
                 if migrate_ok:
@@ -181,10 +189,31 @@ class MigrateUndergroundTests(unittest.TestCase):
         self.assertEqual('upper level', (self.saves / '3.sav').read_text())
         self.assertFalse((self.host.state_dir / 'storey-migration').exists())
         self.assertFalse((self.base / 'regions' / '.migration' / 'gaia').exists())
-        with self.assertRaisesRegex(shard_group.Refused, 'only the storey migration'):
+        with self.assertRaisesRegex(shard_group.Refused, 'only the storey migration and the level removal'):
             migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0, dry=True)
 
+    def test_the_level_removal_swaps_its_save_in(self):
+        (self.saves / '3.sav').write_text('upper level')
+        report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
+                                   kind='drop_levels')
+        self.assertTrue(report['ok'])
+        self.assertEqual(5, report['migration']['result']['maxz_after'])
+        self.assertEqual('first deep cave', (self.saves / '3.sav').read_text())
+        self.assertIn('level-drop', report['backup'])
+        self.assertEqual('upper level', (Path(report['backup']) / '3.sav').read_text())
+        self.assertFalse((self.region / 'map_saves.pre-drop-levels').exists())
+
+    def test_a_dry_level_removal_reports_and_changes_nothing(self):
+        (self.saves / '3.sav').write_text('upper level')
+        report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
+                                   kind='drop_levels', dry=True)
+        self.assertTrue(report['dry'])
+        self.assertIn('drop_upper_levels=dry', self.runs[0][0])
+        self.assertEqual('upper level', (self.saves / '3.sav').read_text())
+        self.assertFalse((self.host.state_dir / 'level-drop').exists())
+
     def test_the_action_is_offered(self):
+        self.assertIn('drop-upper-levels', shard_group.GROUP_ACTIONS)
         self.assertIn('migrate-storeys', shard_group.GROUP_ACTIONS)
         self.assertIn('migrate-underground', shard_group.GROUP_ACTIONS)
         argv = migration.migration_argv(shard_group, self.group, 'region.dmb', 'migrate_underground=1')

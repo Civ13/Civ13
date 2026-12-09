@@ -21,6 +21,11 @@ afterwards as usual.
 migration (code/modules/multiz/storey_upper_migration.dm): the world moves what
 stands on the upper building levels down onto storeys of the surface. Add --dry to
 migrate a copy in memory and report without saving or touching the region.
+
+`shard_group.py drop-upper-levels --region ID` removes the upper building levels
+once storeys replace them (code/modules/multiz/storey_level_drop.dm): the world runs
+the storey migration, moves the cave levels above the upper levels down, lowers
+world.maxz and saves. --dry does it all in memory and reports.
 """
 import json
 import os
@@ -41,7 +46,11 @@ KINDS = {
                     'backup': 'underground-migration', 'name': 'underground'},
     'storeys': {'param': 'migrate_storeys=1', 'report': 'storey_migration.json',
                 'backup': 'storey-migration', 'name': 'storeys'},
+    'drop_levels': {'param': 'drop_upper_levels=1', 'report': 'storey_level_drop.json',
+                    'backup': 'level-drop', 'name': 'drop-levels'},
 }
+# The kinds that can migrate a copy in memory and only report.
+DRY_KINDS = ('storeys', 'drop_levels')
 
 
 def migration_argv(this, group, dmb, params):
@@ -126,11 +135,11 @@ def swap_in(saves, migrated, generation, kind='underground'):
 def migrate(this, group, host, region_id, run=run_world, now=time.time, kind='underground', dry=False):
     """The whole migration for one stopped region. Returns its report.
 
-    dry (storeys only): migrate a copy in memory and report; nothing is saved or swapped.
+    dry (storeys and drop_levels only): migrate a copy in memory and report; nothing is saved or swapped.
     """
     spec = KINDS[kind]
-    if dry and kind != 'storeys':
-        raise Refused('only the storey migration has a dry run')
+    if dry and kind not in DRY_KINDS:
+        raise Refused('only the storey migration and the level removal have a dry run')
     check_stopped(host)
     folder = Path(group['root']) / MIGRATION_DIR / region_id
     generation, dmb = prepare(this, group, region_id, folder)
