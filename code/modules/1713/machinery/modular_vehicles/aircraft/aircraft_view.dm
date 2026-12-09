@@ -83,7 +83,18 @@
 		shadow_turfs = list()
 	var/offset = clamp(AIRCRAFT_SHADOW_OFFSET_MIN + clearance(), AIRCRAFT_SHADOW_OFFSET_MIN, AIRCRAFT_SHADOW_OFFSET_MAX)
 	var/list/current = frames()
-	for (var/obj/structure/vehicleparts/frame/gone in shadows)
+	// Final deletion can erase the frame key before the next draw, while
+	// the silhouette is still attached to the ground. Reconcile that case
+	// using the independent ground registry; normal movement needs no scan.
+	if (shadow_turfs.len != shadows.len || (null in shadows))
+		shadows -= null
+		var/list/retained = list()
+		for (var/obj/structure/vehicleparts/frame/F in shadows)
+			retained += shadows[F]
+		for (var/obj/effect/aircraft_shadow/S in shadow_turfs.Copy())
+			if (!(S in retained))
+				retire_shadow(S)
+	for (var/obj/structure/vehicleparts/frame/gone in shadows.Copy())
 		if (!(gone in current))
 			drop_shadow(gone)
 	for (var/obj/structure/vehicleparts/frame/F in current)
@@ -114,6 +125,10 @@
 /obj/structure/vehicleparts/axis/aircraft/proc/drop_shadow(obj/structure/vehicleparts/frame/F)
 	var/obj/effect/aircraft_shadow/S = shadows[F]
 	shadows -= F
+	retire_shadow(S)
+
+/// Detaches a silhouette from the ground before deleting it.
+/obj/structure/vehicleparts/axis/aircraft/proc/retire_shadow(obj/effect/aircraft_shadow/S)
 	if (!S)
 		return
 	var/turf/old = shadow_turfs[S]
@@ -124,10 +139,9 @@
 
 /// Removes every shadow the aircraft currently casts.
 /obj/structure/vehicleparts/axis/aircraft/proc/clear_shadows()
-	if (!shadows)
-		return
-	for (var/obj/structure/vehicleparts/frame/F in shadows.Copy())
-		drop_shadow(F)
+	if (shadow_turfs)
+		for (var/obj/effect/aircraft_shadow/S in shadow_turfs.Copy())
+			retire_shadow(S)
 	shadows = null
 	shadow_turfs = null
 

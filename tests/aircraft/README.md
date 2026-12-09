@@ -13,6 +13,15 @@ images:
 python3 tests/ecology_spawning/run_linux.py . tests/aircraft/cabin_roofs.dm 240
 ```
 
+The shadow-lifetime probe checks ground-tile replacement and detachment of
+the visual links when an airborne frame has been fully deleted before the
+next redraw or before the aircraft itself is removed. This verifies the
+server's render graph, not what Dream Seeker draws:
+
+```sh
+python3 tests/ecology_spawning/run_linux.py . tests/aircraft/shadow_lifetime.dm 240
+```
+
 Production sources run in the shared resource-extraction constructor fixture with ordinary game startup disabled. The fixture world has a plain ground level (z1) with a runway and an open-air level above it (z2), standing in for Gaia's surface and its standing building level.
 
 The probe covers phases 1 and 2 of modular aircraft (`code/modules/1713/machinery/modular_vehicles/aircraft/`):
