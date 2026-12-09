@@ -8,3 +8,8 @@ python3 tests/ecology_spawning/run_linux.py . tests/signal_fires/probe.dm 300
 ```
 
 Sprites: `python3 tests/sprites/create_signal_smoke.py [--preview sheet.png]` rewrites `icons/effects/signal_smoke.dmi`.
+
+The native probe checks that a loft over an otherwise outdoor fire prevents
+signalling without consuming cloth, and that observers on the loft can see
+what observers sheltered beneath it cannot. Stub observers are registered as
+agent-controlled bodies to exercise normal recipient selection without a client.
