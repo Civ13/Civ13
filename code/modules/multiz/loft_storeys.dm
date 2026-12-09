@@ -647,10 +647,12 @@ var/global/list/loft_treads = null
 			if (get_dist(here, T) > loft_floor.peek_sight)
 				. += T
 		return
-	// Dug into the earth (storey_cellars.dm): only the storey's own tiles are open.
+	// Dug into the earth (storey_cellars.dm): only the storey's own tiles are
+	// open, and the rock faces round a gallery (storey_rock.dm) stay in sight.
 	if (loft_floor.earth_bound)
+		var/rock = rock_storey(loft_floor.storey)
 		for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
-			if (T != here && !loft_at(T, loft_floor.storey))
+			if (T != here && !loft_at(T, loft_floor.storey) && !(rock && rock_face_at(T, loft_floor.storey)))
 				. += T
 		return
 	var/list/walls = null
@@ -677,6 +679,7 @@ var/global/list/loft_treads = null
 
 /// Blanks out, for this human's client, the tiles that loft walls hide from them.
 /mob/living/human/proc/loft_wall_sight_update()
+	rock_storey_sight_update() // storey_rock_sight.dm: the dark of a rock storey
 	var/list/hidden = null
 	var/turf/here = get_turf(src)
 	if (client && loft_floor && !QDELETED(loft_floor) && here)
@@ -1759,6 +1762,7 @@ var/global/list/loft_treads = null
 			loft_cues_clear()
 		if (loft_wall_blanks)
 			loft_wall_sight_clear()
+		rock_storey_sight_update() // storey_rock_sight.dm: clears the dark of a rock storey
 		if (loft_under_blanks && !storey_hill_peek_storey)
 			loft_under_sight_clear()
 		if (storey_from_hide_level(invisibility))

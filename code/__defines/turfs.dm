@@ -23,6 +23,8 @@
 
 // Height of one storey, in terrain height levels (storey_support.dm, storey_water.dm).
 #define STOREY_HEIGHT_LEVELS 3
+// The highest storey that lies in the rock under the cellars' earth (storey_rock.dm).
+#define ROCK_STOREY_TOP -3
 // Layer of people up on a storey, and deciseconds of the glide up or down its stairs (loft_storeys.dm, storey_npcs.dm).
 #define LOFT_WALKER_LAYER 9.5
 #define LOFT_STAIRS_GLIDE 4

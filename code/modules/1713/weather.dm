@@ -429,9 +429,10 @@
 	loc_temp = climate_air_temperature(A, mob_area)
 
 	// Underground the earth holds a steady cool temperature: no weather
-	// reaches it, and the season only moves it a little.
+	// reaches it, and the season only moves it a little. On an earth storey
+	// it holds the land's average year (cool_cellars.dm).
 	if (turf_in_cool_cellar(A))
-		loc_temp = cool_cellar_temperature(loc_temp)
+		loc_temp = cool_cellar_temperature(loc_temp, A)
 		var/datum/building_room/cellar_room = building_room_at(get_turf(A))
 		if (cellar_room && cellar_room.heat > 0)
 			loc_temp = round(loc_temp + (22 - loc_temp) * cellar_room.heat)

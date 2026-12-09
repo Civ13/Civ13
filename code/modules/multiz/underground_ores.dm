@@ -52,11 +52,14 @@
 	return depth
 
 // What resource's chance is multiplied by at turf T for its depth.
-/// Returns the factor applied to resource at turf T, based on its underground depth.
-/proc/underground_ore_factor(resource, turf/T)
-	if (!T)
-		return 1
-	var/depth = underground_depth_of(T.z)
+// A rock storey (storey_rock.dm) passes the depth of its band, as it lies under
+// its surface turf rather than on a level of its own.
+/// Returns the factor applied to resource at turf T, based on its underground depth (or depth when given).
+/proc/underground_ore_factor(resource, turf/T, depth = null)
+	if (isnull(depth))
+		if (!T)
+			return 1
+		depth = underground_depth_of(T.z)
 	if (depth && map)
 		depth = map.underground_true_depth(depth)
 	if (depth < 2)

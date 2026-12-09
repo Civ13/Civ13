@@ -150,13 +150,9 @@ var/storey_cellars_probe_checks = 0
 	storey_cellars_probe_assert(ann.loft_step(NORTH) && ann.loft_floor == C1, "back_up_to_the_cellar")
 	storey_cellars_probe_assert(ann.loft_step(WEST) && !ann.loft_floor && ann.loc == A, "out_up_the_steps")
 
-	// How deep: only as far as storeys can be drawn apart.
-	var/deepest = -1
-	while (storey_hide_level(deepest - 1))
-		deepest--
-	storey_cellars_probe_assert(deepest <= -3, "many_storeys_down")
-	storey_cellars_probe_assert(findtext(storey_cellar_dig_refusal(locate(5, 5, 1), deepest - 1), "deeper"), "bottom_of_the_drawable_storeys")
-	storey_cellars_probe_assert(isnull(storey_cellar_dig_refusal(locate(5, 5, 1), deepest)), "deepest_drawable_may_be_dug")
+	// How deep: earth two storeys down, then rock that a pickaxe cuts (tests/storey_rock).
+	storey_cellars_probe_assert(isnull(storey_cellar_dig_refusal(locate(5, 5, 1), -2)), "earth_two_storeys_down")
+	storey_cellars_probe_assert(findtext(storey_cellar_dig_refusal(locate(5, 5, 1), -3), "pickaxe"), "rock_under_the_earth")
 
 	// Never from a loft, and no tunnel from up there either.
 	var/obj/structure/loft/high = new(locate(6, 6, 1))

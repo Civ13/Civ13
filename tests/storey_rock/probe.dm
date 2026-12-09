@@ -1,0 +1,277 @@
+// Full-source probe: rock storeys under the cellars (storey_rock.dm). Depth
+// bands, steps cut down into the rock, rock faces made only beside dug tiles,
+// seeded veins that stay the same, opening the rock, drops kept on their
+// storey, sight in the rock, the rock floor index, what refuses a dig, and the
+// dark of the rock: which lights count and how dark each tile is.
+/world
+	hub = ""
+	visibility = 0
+	maxx = 30
+	maxy = 30
+	maxz = 1
+	fps = 20
+	turf = /turf/floor/plating/storey_rock_probe
+	area = /area
+
+/world/OpenPort(port)
+	if (port == "none")
+		return ..("none")
+	return FALSE
+
+/world/Topic()
+	return null
+
+/client/New()
+	del(src)
+
+/obj/map_metadata/storey_rock_probe/New()
+	map = src
+
+/turf/floor/plating/storey_rock_probe
+	is_diggable = TRUE
+
+/mob/living/human/storey_rock_probe/human_subtile_authority(client/owner)
+	return TRUE
+
+var/storey_rock_probe_checks = 0
+
+/proc/storey_rock_probe_assert(ok, label)
+	storey_rock_probe_checks++
+	if (!ok)
+		throw EXCEPTION(label)
+
+/proc/storey_rock_probe_actor(tx, ty, char_name)
+	var/mob/living/human/storey_rock_probe/H = new(locate(tx, ty, 1))
+	H.canmove = TRUE
+	H.stat = CONSCIOUS
+	H.lastarea = get_area(H)
+	H.real_name = char_name
+	H.name = char_name
+	return H
+
+/proc/storey_rock_probe_faces(storey)
+	. = 0
+	for (var/obj/structure/rock_face/F in world)
+		if (F.storey_fitting == storey && !QDELETED(F) && isturf(F.loc))
+			.++
+
+/proc/storey_rock_probe_run()
+	config = new
+	config.webhook_can_fire = FALSE
+	makeDatumRefLists()
+	GLOB.all_observable_events = list()
+	GLOB.global_listen_count = list()
+	GLOB.event_sources_count = list()
+	GLOB.event_listen_count = list()
+	GLOB.moved_event = new
+	GLOB.dir_set_event = new
+	GLOB.destroyed_event = new
+	GLOB.stat_set_event = new
+	GLOB.name_set_event = new
+	movementMachine = new
+	map = new /obj/map_metadata/storey_rock_probe
+	storey_rock_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
+
+	// Depth bands.
+	storey_rock_probe_assert(!rock_storey(-2) && rock_storey(-3) && !rock_storey(0) && !rock_storey(2), "rock_starts_under_the_cellars")
+	storey_rock_probe_assert(rock_storey_depth(-2) == 0 && rock_storey_depth(-3) == 1 && rock_storey_depth(-8) == 1, "depth_one_band")
+	storey_rock_probe_assert(rock_storey_depth(-9) == 2 && rock_storey_depth(-16) == 2 && rock_storey_depth(-17) == 3 && rock_storey_depth(-25) == 4 && rock_storey_depth(-33) == 4, "deeper_bands")
+	storey_rock_probe_assert(!length(loft_pieces), "no_storeys_yet")
+
+	// A cellar two storeys down, then the rock under it.
+	var/turf/A = locate(10, 10, 1)
+	var/turf/B = locate(11, 10, 1)
+	var/obj/structure/loft/cellar/floor2 = storey_cellar_lay(A, -2)
+	var/mob/living/human/storey_rock_probe/ann = storey_rock_probe_actor(10, 10, "Ann")
+	ann.loft_board(floor2)
+	storey_rock_probe_assert(ann.loft_floor == floor2 && storey_of(ann) == -2, "ann_in_the_cellar")
+	ann.dir = EAST
+	storey_rock_probe_assert(findtext(storey_cellar_steps_refusal(ann), "pickaxe"), "shovel_meets_rock")
+	storey_rock_probe_assert(findtext(storey_cellar_dig_refusal(B, -3), "pickaxe"), "no_cellar_in_the_rock")
+	storey_rock_probe_assert(isnull(rock_steps_refusal(ann)), "rock_steps_may_be_cut")
+	storey_rock_probe_assert(storey_rock_probe_faces(-3) == 0, "no_rock_before_digging")
+	var/obj/structure/loft_stairs/cellar/rock/S = rock_steps_make(A, EAST, -2)
+	var/obj/structure/loft/cellar/rock/R1 = loft_at(B, -3)
+	storey_rock_probe_assert(istype(R1) && R1.storey == -3 && R1.earth_bound && R1.invisibility == storey_hide_level(-3), "gallery_floor_laid")
+	storey_rock_probe_assert(S.from_storey == -2 && S.storey == -3 && S.storey_fitting == -2 && S.top_turf() == B, "steps_on_the_cellar_floor")
+	storey_rock_probe_assert(findtext(rock_steps_refusal(ann), "already"), "one_flight_here")
+
+	// Faces only round the dug tile, made on demand.
+	storey_rock_probe_assert(storey_rock_probe_faces(-3) == 8, "faces_round_the_first_tile")
+	var/turf/east = locate(12, 10, 1)
+	var/obj/structure/rock_face/F = rock_face_at(east, -3)
+	storey_rock_probe_assert(F && F.density && !F.opacity && F.invisibility == storey_hide_level(-3) && storey_of(F) == -3, "face_on_its_storey")
+	storey_rock_probe_assert(isnull(rock_face_at(east, -4)) && isnull(rock_face_at(locate(13, 10, 1), -3)), "nothing_past_the_ring")
+	storey_rock_probe_assert(F.vein == rock_face_vein_at(east, -3), "vein_from_the_seed")
+	var/rolled = F.vein
+	qdel(F)
+	F = rock_face_make(east, -3)
+	storey_rock_probe_assert(F.vein == rolled, "same_rock_same_vein")
+	storey_rock_probe_assert(rock_face_make(east, -3) == F, "one_face_per_tile")
+
+	// The same tile, deeper or elsewhere, rolls its own rock.
+	var/list/differs = list()
+	for (var/x in 2 to 28)
+		differs["[rock_face_roll(x, 5, -3)]"] = TRUE
+	storey_rock_probe_assert(differs.len > 20 && rock_face_roll(5, 5, -3) != rock_face_roll(5, 5, -20), "rolls_vary_by_tile_and_storey")
+	var/list/shallow = rock_face_vein_chances(east, 1)
+	var/list/deep = rock_face_vein_chances(east, 3)
+	storey_rock_probe_assert(shallow["copper"] > 0 && deep["silver"] > shallow["silver"] && deep["bauxite"] <= shallow["bauxite"], "depth_changes_the_odds")
+
+	// Down the steps into the rock: faces stop her, and hide what lies past them.
+	storey_rock_probe_assert(ann.loft_climb(S) && ann.loft_floor == R1 && ann.loc == B, "ann_down_into_the_rock")
+	storey_rock_probe_assert(!ann.loft_step(EAST) && ann.loc == B, "rock_stops_her")
+	storey_rock_probe_assert(findtext(storey_cellar_widen_refusal(ann), "pickaxe"), "no_shovel_in_the_rock")
+	var/list/hidden = ann.loft_walls_hidden_turfs(4, 4)
+	var/turf/past = locate(13, 10, 1)
+	var/turf/far_side = locate(11, 13, 1)
+	storey_rock_probe_assert(!(east in hidden) && !(B in hidden) && (past in hidden) && (far_side in hidden), "faces_seen_past_them_hidden")
+
+	// Opening the rock: the face goes, floor comes, and new faces form past it.
+	storey_rock_probe_assert(isnull(rock_storey_dig_refusal(east, -3)), "face_may_be_broken")
+	var/obj/item/stack/material/stone/surface_stone = new(east, 5, FALSE)
+	rock_storey_open(east, -3)
+	storey_rock_probe_assert(QDELETED(F) && istype(loft_at(east, -3), /obj/structure/loft/cellar/rock), "rock_opened")
+	storey_rock_probe_assert(rock_face_at(locate(13, 10, 1), -3) && storey_rock_probe_faces(-3) == 10, "ring_grows")
+	var/obj/item/stack/material/stone/quarried/got = rock_storey_drop(east, -3, /obj/item/stack/material/stone/quarried, 9)
+	storey_rock_probe_assert(got && got.amount == 9 && got.loft_item && storey_of(got) == -3, "stone_on_the_gallery_floor")
+	storey_rock_probe_assert(surface_stone.amount == 5 && !surface_stone.loft_item, "surface_stone_untouched")
+	storey_rock_probe_assert(ann.loft_step(EAST) && ann.loc == east, "walk_the_gallery")
+
+	// The rock floor index.
+	storey_rock_probe_assert(rock_floor_count == 2 && length(loft_pieces) && (rock_floor_marker in loft_pieces), "floors_counted")
+	storey_rock_probe_assert(rock_floor_near(1, 9, 13, 9, 11) && !rock_floor_near(1, 20, 28, 20, 28), "floors_found_by_cell")
+	storey_rock_probe_assert(storey_routes_near(1, 9, 13, 9, 11), "routes_mind_the_gallery")
+	var/turf/lone = locate(25, 25, 1)
+	var/obj/structure/loft/cellar/rock/R3 = rock_storey_open(lone, -12)
+	storey_rock_probe_assert(rock_floor_count == 3 && R3.invisibility == storey_hide_level(-12) && rock_face_at(locate(26, 26, 1), -12), "deep_gallery")
+	qdel(R3)
+	storey_rock_probe_assert(rock_floor_count == 2 && !rock_floor_near(1, 24, 26, 24, 26), "floor_taken_off_the_index")
+
+	// What refuses a dig.
+	var/obj/structure/rock_face/edge = rock_face_make(locate(1, 5, 1), -3)
+	storey_rock_probe_assert(edge.bedrock && findtext(rock_storey_dig_refusal(locate(1, 5, 1), -3), "bedrock"), "bedrock_at_the_edge")
+	var/obj/structure/multiz/ladder/ww2/tunneltop/pit/mouth = new(locate(20, 5, 1))
+	storey_rock_probe_assert(findtext(rock_storey_dig_refusal(locate(20, 5, 1), -3), "tunnel"), "no_gallery_through_a_shaft")
+	storey_rock_probe_assert(mouth && findtext(rock_storey_dig_refusal(east, -3), "already"), "already_dug")
+	var/deepest = -3
+	while (storey_hide_level(deepest - 1))
+		deepest--
+	storey_rock_probe_assert(isnull(rock_storey_dig_refusal(locate(5, 20, 1), deepest)) && findtext(rock_storey_dig_refusal(locate(5, 20, 1), deepest - 1), "deeper"), "as_deep_as_storeys_go")
+	var/turf/wet = locate(15, 20, 1)
+	wet = wet.ChangeTurf(/turf/floor/beach/water)
+	storey_rock_probe_assert(findtext(rock_storey_dig_refusal(wet, -5), "Water"), "no_digging_under_water")
+
+	// The dark of the rock (storey_rock_sight.dm). Ann stands in the gallery at 12,10 with no light.
+	var/list/no_lights = list()
+	var/pitch = rock_dark_alpha_of(0)
+	storey_rock_probe_assert(pitch >= 230 && pitch < 255 && rock_dark_alpha_of(1) == 0 && rock_dark_alpha_of(5) == 0, "pitch_dark_is_near_black")
+	storey_rock_probe_assert(rock_dark_alpha(locate(14, 10, 1), east, -3, no_lights) == 255 && rock_dark_alpha(far_side, east, -3, no_lights) == 255, "rock_is_solid_black")
+	storey_rock_probe_assert(rock_dark_alpha(B, east, -3, no_lights) == pitch && rock_dark_alpha(past, east, -3, no_lights) == pitch, "gallery_and_faces_pitch_dark")
+	var/own = rock_dark_alpha(east, east, -3, no_lights)
+	storey_rock_probe_assert(own < pitch && own > 128, "own_tile_just_seen")
+	storey_rock_probe_assert(rock_dark_alpha(B, east, -4, no_lights) == 255 && rock_dark_alpha(east, east, -4, no_lights) == own, "another_storeys_rock")
+
+	// A longer gallery, 11,10 to 15,10, and a lamp on its floor at the west end.
+	for (var/gx in 13 to 15)
+		rock_storey_open(locate(gx, 10, 1), -3)
+	var/obj/item/flashlight/lamp = new(B)
+	lamp.loft_item_put_up(-3)
+	lamp.set_light(4, 1)
+	storey_rock_probe_assert(storey_of(lamp) == -3 && lamp.light, "lamp_on_the_gallery_floor")
+	var/list/lights = rock_sight_lights(east, -3, 12)
+	var/list/first = length(lights) ? lights[1] : null
+	storey_rock_probe_assert(lights.len == 1 && first[1] == B && first[2] == 4 && first[3] == 1, "the_lamp_is_found")
+	storey_rock_probe_assert(!length(rock_sight_lights(east, -2, 12)) && !length(rock_sight_lights(east, 0, 12)) && !length(rock_sight_lights(locate(28, 28, 1), -3, 5)), "only_from_its_storey_and_near")
+	var/near = rock_dark_alpha(B, east, -3, lights)
+	var/mid = rock_dark_alpha(locate(14, 10, 1), east, -3, lights)
+	var/far = rock_dark_alpha(locate(15, 10, 1), east, -3, lights)
+	var/end_face = rock_dark_alpha(locate(16, 10, 1), east, -3, lights)
+	storey_rock_probe_assert(near == 0 && near < mid && mid < far && far < end_face && end_face == pitch, "darker_away_from_the_lamp")
+	storey_rock_probe_assert(rock_dark_alpha(locate(11, 11, 1), east, -3, lights) < pitch, "faces_lit_beside_the_lamp")
+	storey_rock_probe_assert(rock_dark_alpha(locate(17, 10, 1), east, -3, lights) == 255 && rock_dark_alpha(locate(11, 12, 1), east, -3, lights) == 255, "rock_stays_black_by_lamplight")
+	var/list/alphas = ann.rock_storey_dark_alphas(4, 4, lights)
+	storey_rock_probe_assert(alphas.len == 81 && alphas[east] == 0 && alphas[B] == 0 && alphas[locate(15, 10, 1)] == far && alphas[far_side] == 255, "her_view_worked_out")
+	storey_rock_probe_assert(rock_sight_lights_text(lights) == "11,10,4,1;" && rock_sight_lights_text(no_lights) == "", "lights_named")
+
+	// The same lamp on the land, or on the cellar storey, lights nothing down here.
+	lamp.loft_item_put_up(-2)
+	storey_rock_probe_assert(!length(rock_sight_lights(east, -3, 12)), "cellar_lamp_gives_nothing")
+	lamp.loft_item_lift()
+	storey_rock_probe_assert(storey_of(lamp) == 0 && !length(rock_sight_lights(east, -3, 12)), "surface_lamp_gives_nothing")
+
+	// A torch carried by someone on the storey counts; one carried over their heads does not.
+	lamp.forceMove(ann)
+	lamp.set_light(3, 1)
+	lights = rock_sight_lights(B, -3, 12)
+	first = length(lights) ? lights[1] : null
+	storey_rock_probe_assert(lights.len == 1 && first[1] == east && first[2] == 3, "carried_torch_counts")
+	storey_rock_probe_assert(rock_dark_alpha(B, B, -3, lights) == 0, "lit_by_her_torch")
+	var/mob/living/human/storey_rock_probe/bob = storey_rock_probe_actor(13, 10, "Bob")
+	lamp.forceMove(bob)
+	lamp.set_light(3, 1)
+	storey_rock_probe_assert(storey_of(bob) == 0 && !length(rock_sight_lights(east, -3, 12)), "torch_on_the_land_gives_nothing")
+
+	// Light does not shine through rock: a pocket three tiles north of the gallery.
+	var/turf/pocket = locate(12, 13, 1)
+	rock_storey_open(pocket, -3)
+	lamp.forceMove(pocket)
+	lamp.loft_item_put_up(-3)
+	lamp.set_light(6, 2)
+	lights = rock_sight_lights(east, -3, 12)
+	storey_rock_probe_assert(lights.len == 1 && !rock_light_reaches(pocket, east, -3) && rock_light_reaches(B, locate(16, 10, 1), -3), "rock_in_the_way")
+	storey_rock_probe_assert(rock_dark_alpha(B, east, -3, lights) == pitch && rock_dark_alpha(east, east, -3, lights) == own && rock_dark_alpha(pocket, east, -3, lights) == 255 && rock_dark_alpha(pocket, pocket, -3, lights) == 0, "no_sight_or_light_through_rock")
+
+	// No client: nothing is drawn, and nothing is left behind.
+	ann.rock_storey_sight_update()
+	ann.loft_wall_sight_update()
+	storey_rock_probe_assert(!ann.rock_storey_sight_wanted() && isnull(ann.rock_dark_images) && isnull(ann.rock_weather_hidden) && isnull(ann.rock_roofs_lifted), "nothing_drawn_without_a_client")
+
+	// A lamp in the rock keeps its reach; in a cellar it is cut as under any floorboards.
+	lamp.forceMove(B)
+	lamp.loft_item_put_up(-3)
+	lamp.set_light(5, 1)
+	lamp.light.check()
+	storey_rock_probe_assert(lamp.light.light_storey == -3 && lamp.light.light_range == 5 && lamp.light.light_power == 1, "rock_lamp_at_full_reach")
+	lamp.loft_item_put_up(-1)
+	lamp.light.check()
+	storey_rock_probe_assert(lamp.light.light_storey == -1 && lamp.light.light_range == 2 && lamp.light.light_power == 0.5, "cellar_lamp_still_cut")
+	lamp.loft_item_put_up(-9)
+	lamp.light.check()
+	storey_rock_probe_assert(lamp.light.light_range == 5 && lamp.light.light_power == 1, "deep_lamp_at_full_reach")
+
+	// Ground temperature: the land's average year from the second storey down, warmer deep.
+	storey_rock_probe_assert(climate_annual_mean("temperate") == 9 && climate_annual_mean("tundra") == -10 && climate_annual_mean("nowhere") == 20, "annual_means")
+	storey_rock_probe_assert(ground_storey_temperature("temperate", -1, 30) == 12 && ground_storey_temperature("temperate", -1, -20) == 5, "first_storey_feels_a_little_season")
+	storey_rock_probe_assert(ground_storey_temperature("temperate", -2, 35) == 9 && ground_storey_temperature("temperate", -5, -30) == 9 && ground_storey_temperature("tundra", -3, 15) == -10, "steady_from_the_second_storey")
+	storey_rock_probe_assert(ground_storey_temperature("semiarid", -4, 0) == 16, "rounded_to_the_nearest_degree")
+	storey_rock_probe_assert(ground_storey_temperature("temperate", -9, 0) == 11 && ground_storey_temperature("temperate", -33, 0) == 23, "warmer_with_depth")
+	var/mob/living/human/storey_rock_probe/cal = storey_rock_probe_actor(11, 10, "Cal")
+	cal.loft_board(R1)
+	var/mob/living/human/storey_rock_probe/dot = storey_rock_probe_actor(15, 15, "Dot")
+	storey_rock_probe_assert(ground_storey_of(cal) == -3 && ground_storey_of(dot) == 0, "who_is_under_the_ground")
+	storey_rock_probe_assert(turf_in_cool_cellar(cal) && !turf_in_cool_cellar(dot), "gallery_is_a_cellar")
+	var/obj/item/stack/material/stone/crate = new(A)
+	crate.loft_item_put_up(-2)
+	storey_rock_probe_assert(ground_storey_of(crate) == -2 && turf_in_cool_cellar(crate), "things_in_the_cellar_keep_cool")
+	var/area/cal_area = get_area(cal)
+	storey_rock_probe_assert(get_temp(cal) == ground_storey_temperature(cal_area.climate, -3, 40), "gallery_air_is_the_annual_mean ([get_temp(cal)])")
+
+	// Vein weights over 100 are scaled so the last vein still comes up.
+	storey_rock_probe_assert(rock_face_vein_pick(list("a" = 60, "b" = 60, "c" = 30), 0.95) == "c" && rock_face_vein_pick(list("a" = 60, "b" = 60, "c" = 30), 0.1) == "a", "rich_ground_keeps_every_vein")
+	storey_rock_probe_assert(isnull(rock_face_vein_pick(list("a" = 10), 0.5)) && rock_face_vein_pick(list("a" = 10), 0.05) == "a", "thin_ground_leaves_bare_rock")
+	var/turf/walled = locate(20, 20, 1)
+	walled.opacity = TRUE
+	storey_rock_probe_assert(findtext(rock_storey_dig_refusal(walled, -3), "Walls"), "no_digging_under_walls")
+	walled.opacity = FALSE
+
+/world/New()
+	OpenPort("none")
+	var/error = null
+	try
+		storey_rock_probe_run()
+	catch (var/exception/probe_error)
+		error = "[probe_error.name] ([probe_error.file]:[probe_error.line])"
+	text2file(error ? "FAIL [error]" : "PASS", "result.txt")
+	text2file(json_encode(list("checks" = storey_rock_probe_checks, "error" = error, "byond_build" = byond_build)), "receipt.json")
+	del(world)

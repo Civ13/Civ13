@@ -134,9 +134,9 @@
 	return isnull(away[resource]) ? 1 : away[resource]
 
 // What a chance or an amount of resource is multiplied by when mined here now.
-/// Returns the combined continent and underground ore factor for resource, optionally at turf T.
-/proc/continent_ore_factor(resource, turf/T = null)
-	return continent_phased(continent_rate(resource, T)) * underground_ore_factor(resource, T) // underground_ores.dm
+/// Returns the combined continent and underground ore factor for resource, optionally at turf T (depth: an underground depth to use in place of T's own).
+/proc/continent_ore_factor(resource, turf/T = null, depth = null)
+	return continent_phased(continent_rate(resource, T)) * underground_ore_factor(resource, T, depth) // underground_ores.dm
 
 // The resource an ore type counts as, or null for one the continents leave alone.
 /// Returns the resource name an ore type counts as, or null.

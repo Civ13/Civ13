@@ -24,6 +24,7 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 REVIEWED = {
     'loft_under_keyed_at': 'declared var/tmp on humans (loft_storeys.dm), so never saved',
     'loft_wall_keyed_at': 'declared var/tmp on humans (loft_storeys.dm), so never saved',
+    'rock_dark_keyed_at': 'declared var/tmp on humans (storey_rock_sight.dm), so never saved',
     'edge_hang_until': 'declared var/tmp on humans (gap_jump.dm), so never saved',
     'resource_stamina_until': 'declared var/tmp on humans (weighted_stamina.dm), so never saved',
     'npc_loft_moved_at': 'declared var/tmp on hostile human NPCs (storey_npcs.dm), so never saved',
