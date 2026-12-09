@@ -240,6 +240,22 @@ var/storey_rock_probe_checks = 0
 	lamp.light.check()
 	storey_rock_probe_assert(lamp.light.light_range == 5 && lamp.light.light_power == 1, "deep_lamp_at_full_reach")
 
+	// Ground temperature: the land's average year from the second storey down, warmer deep.
+	storey_rock_probe_assert(climate_annual_mean("temperate") == 9 && climate_annual_mean("tundra") == -10 && climate_annual_mean("nowhere") == 20, "annual_means")
+	storey_rock_probe_assert(ground_storey_temperature("temperate", -1, 30) == 12 && ground_storey_temperature("temperate", -1, -20) == 5, "first_storey_feels_a_little_season")
+	storey_rock_probe_assert(ground_storey_temperature("temperate", -2, 35) == 9 && ground_storey_temperature("temperate", -5, -30) == 9 && ground_storey_temperature("tundra", -3, 15) == -10, "steady_from_the_second_storey")
+	storey_rock_probe_assert(ground_storey_temperature("temperate", -9, 0) == 11 && ground_storey_temperature("temperate", -33, 0) == 23, "warmer_with_depth")
+	var/mob/living/human/storey_rock_probe/cal = storey_rock_probe_actor(11, 10, "Cal")
+	cal.loft_board(R1)
+	var/mob/living/human/storey_rock_probe/dot = storey_rock_probe_actor(15, 15, "Dot")
+	storey_rock_probe_assert(ground_storey_of(cal) == -3 && ground_storey_of(dot) == 0, "who_is_under_the_ground")
+	storey_rock_probe_assert(turf_in_cool_cellar(cal) && !turf_in_cool_cellar(dot), "gallery_is_a_cellar")
+	var/obj/item/stack/material/stone/crate = new(A)
+	crate.loft_item_put_up(-2)
+	storey_rock_probe_assert(ground_storey_of(crate) == -2 && turf_in_cool_cellar(crate), "things_in_the_cellar_keep_cool")
+	var/area/cal_area = get_area(cal)
+	storey_rock_probe_assert(get_temp(cal) == round(climate_annual_mean(cal_area.climate)), "gallery_air_is_the_annual_mean ([get_temp(cal)])")
+
 /world/New()
 	OpenPort("none")
 	var/error = null

@@ -70,9 +70,23 @@ the land's roofs.
 - A lamp in the rock lights at its full range (a lamp in a cellar or
   crawlspace is still cut down, as before).
 
+## Ground temperature
+
+Weather never reaches a storey under the ground, and the earth holds its
+temperature (`code/modules/1713/cool_cellars.dm`, `get_temp` in weather.dm):
+
+- Storey -1 sits near the land's average annual air temperature and still
+  feels 15% of the surface's swing.
+- Storeys -2 to -5 (about 3 to 15 m) hold the land's average annual air
+  temperature (`climate_annual_mean`), day and night, in every season.
+- Below -5 the rock warms by half a degree per storey (-33 is 14 degrees warmer).
+- A fire or heater in the room still warms it, and food keeps as in a cellar.
+- A ship's bilge is below its deck, not under the ground, so it is not counted.
+- Cave z-levels keep the old fixed cellar temperature until they are migrated.
+
 ## Not built yet
 
-Cave climate, natural caverns, water, gas, animals, the
+Ground heat machinery (heat pumps, earth tubes), natural caverns, water, gas, animals, the
 benchmark against cave levels, and the migration of existing caves (Gaia
 first, with every build and sleeping character carried over).
 

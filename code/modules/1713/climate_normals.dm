@@ -91,6 +91,15 @@ var/global/list/climate_daily_wave = list(
 /proc/climate_season_mean(climate, season_name)
 	return round(climate_mean_at(climate, season_name, 0.5))
 
+// The year's average air: halfway between the cold-season and warm-season
+// means. The ground a few metres down holds this all year (cool_cellars.dm).
+/// Returns the annual mean air temperature of climate in degrees C.
+/proc/climate_annual_mean(climate)
+	var/list/normal = climate_normals[climate]
+	if (!normal)
+		return CLIMATE_UNKNOWN_MEAN
+	return (normal[1] + normal[2]) / 2
+
 /// Returns the daily temperature swing for climate.
 /proc/climate_daily_swing(climate)
 	var/list/normal = climate_normals[climate]

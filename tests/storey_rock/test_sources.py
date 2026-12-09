@@ -135,6 +135,14 @@ class RockStoreySources(unittest.TestCase):
         self.assertIn('\tif (light_storey < 0 && !rock_storey(light_storey))\n\t\tstorey_light_cut()', LIGHTS)
         self.assertEqual(LIGHTS.count('storey_light_cut()'), 2)
 
+    def test_ground_temperature_hooks(self):
+        cellars = read('code/modules/1713/cool_cellars.dm')
+        self.assertIn('if (ground_storey_of(A))', cellars)
+        self.assertIn('return ground_storey_temperature(', cellars)
+        self.assertIn('!floor.earth_bound', cellars)
+        self.assertIn('/proc/climate_annual_mean(climate)', read('code/modules/1713/climate_normals.dm'))
+        self.assertIn('loc_temp = cool_cellar_temperature(loc_temp, A)', read('code/modules/1713/weather.dm'))
+
 
 if __name__ == '__main__':
     unittest.main()
