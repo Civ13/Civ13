@@ -65,6 +65,7 @@
 /proc/storey_level_drop_leftovers(list/levels)
 	var/list/turfs = list()
 	var/list/things = list()
+	var/list/where = list()
 	for (var/key in levels)
 		var/z = text2num(key)
 		for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
@@ -73,12 +74,15 @@
 			for (var/atom/movable/AM in T)
 				if (!storey_migration_ignored(AM))
 					things["[AM.type]"] = (things["[AM.type]"] || 0) + 1
+					if (where.len < 20)
+						where += "[T.x],[T.y],[T.z] [AM.type]"
 			TICK_CHECK
 	var/list/left = list()
 	if (turfs.len)
 		left["turfs"] = turfs
 	if (things.len)
 		left["things"] = things
+		left["where"] = where
 	return left
 
 // Turf fields never copied: where it is and what it holds.

@@ -25,7 +25,8 @@
 // Airships and aircraft up there come down with everything aboard them into
 // the sky storey of the surface (air_hull_sky.dm, aircraft_surface_flight.dm),
 // flying on as they were; a parked aircraft comes down onto the ground. Loose
-// vehicle frames with no aircraft up there come down onto the ground too.
+// vehicle frames with no aircraft up there come down onto the ground too, and
+// so does any loose item left on a tile the moves skipped.
 // Nothing else is dropped: whatever the migration cannot place is left where
 // it was and named in the report.
 //
@@ -337,6 +338,23 @@ var/global/storey_migration_holding = FALSE
 		if (P.z == surface && P.structural && P.storey > 0 && !P.storey_supported())
 			report["unsupported"]++
 	report["vehicle_tiles"] = vehicle_tiles
+	// Loose items still up there, on a tile the moves above skipped, come down to the
+	// surface tile under them: onto its floor of that storey when it has one, else the ground.
+	report["loose_items_brought_down"] = 0
+	for (var/key in levels)
+		var/z = text2num(key)
+		var/storey = levels[key]
+		for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
+			for (var/obj/item/I in T)
+				if (QDELETED(I) || I.loc != T || storey_migration_ignored(I))
+					continue
+				var/turf/G = locate(T.x, T.y, surface)
+				I.forceMove(G)
+				if (storey_structural_at(G, storey))
+					I.loft_item_put_up(storey)
+				report["loose_items_brought_down"]++
+				storey_migration_count(report, "loose_items_at", "[T.x],[T.y],[T.z] [I.type]")
+			TICK_CHECK
 	// A roof taken away gives its tile back to the zone it had before it was
 	// roofed. On a restored world that zone may have been retired (a restore
 	// retires zones left with no tiles), and a retired zone cannot be saved: the
