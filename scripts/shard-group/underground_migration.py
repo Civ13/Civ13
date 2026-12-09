@@ -14,6 +14,13 @@ stopped region's save over to the new level:
 5. only when both report ok, swap the migrated save (with its validated.json) into the
    region. The old save stays in the backup.
 
+A region saved and stopped through the launcher keeps the stop's restart intent
+(map_saves/restart_intent.json) for its next boot. When that intent names the
+completed save, the region counts as saved: the migration works on that save, and the
+swap retires the intent with it (its hashes name the old files), so the next start
+loads the migrated save as after any cold stop. An intent for another generation
+means a save or handover is still pending, and the migration refuses.
+
 Run it after Update has built the region on the latest master, and start the region
 afterwards as usual.
 
@@ -82,11 +89,34 @@ def check_stopped(host):
         raise Refused('the handover standby is still running')
 
 
+def stopped_generation(this, saves):
+    """The completed generation of a stopped region's save, or None.
+
+    Like save_generation, but a restart intent left by the launcher's save-and-stop
+    is accepted when it names that same completed generation.
+    """
+    generation = this.save_generation(saves)
+    if generation:
+        return generation
+    intent_path = Path(saves) / 'restart_intent.json'
+    marker = Path(saves) / 'save_complete.txt'
+    if not intent_path.is_file() or not marker.is_file():
+        return None
+    try:
+        intent = json.loads(intent_path.read_text(encoding='utf-8-sig'))
+        generation = marker.read_text(encoding='utf-8-sig').strip()
+    except (OSError, ValueError):
+        return None
+    if not generation or not isinstance(intent, dict) or intent.get('generation') != generation:
+        return None
+    return generation
+
+
 def prepare(this, group, region_id, folder):
     """Copy region_id's save, build and config into folder. Returns (generation, dmb)."""
     path = this.region_dir(group, region_id)
     saves = path / 'map_saves'
-    generation = this.save_generation(saves)
+    generation = stopped_generation(this, saves)
     if not generation:
         raise Refused('the region has no completed save to migrate')
     region = next(r for r in group['regions'] if r['id'] == region_id)
@@ -177,7 +207,7 @@ def migrate(this, group, host, region_id, run=run_world, now=time.time, kind='un
                       % (result.get('error') or 'no full record'))
 
     saves = this.region_dir(group, region_id) / 'map_saves'
-    if this.save_generation(saves) != generation:
+    if stopped_generation(this, saves) != generation:
         raise Refused('the region saved again during the migration; run it again')
     # The migration world runs without the transfer agent. A migrated save that
     # dropped or changed the transfer state would load as a rollback and put

@@ -212,6 +212,36 @@ class MigrateUndergroundTests(unittest.TestCase):
         self.assertEqual('upper level', (self.saves / '3.sav').read_text())
         self.assertFalse((self.host.state_dir / 'level-drop').exists())
 
+    def stop_intent(self, generation=OLD):
+        (self.saves / 'restart_intent.json').write_text(json.dumps(
+            {'version': 1, 'generation': generation, 'metadata': 'm', 'round': 'r',
+             'lifecycle_operation': 'ab', 'lifecycle_session': 'cd'}))
+
+    def test_a_region_stopped_through_the_launcher_migrates_and_its_intent_is_retired(self):
+        (self.saves / '3.sav').write_text('upper level')
+        self.stop_intent()
+        dry = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
+                                kind='drop_levels', dry=True)
+        self.assertTrue(dry['ok'])
+        self.assertEqual(OLD, dry['from_generation'])
+        self.assertTrue((self.saves / 'restart_intent.json').exists())
+        self.assertFalse((self.base / 'regions' / '.migration' / 'gaia' / 'map_saves' / 'restart_intent.json').exists())
+        report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
+                                   kind='drop_levels')
+        self.assertTrue(report['ok'])
+        self.assertEqual(NEW, report['generation'])
+        self.assertEqual('first deep cave', (self.saves / '3.sav').read_text())
+        # The intent named the old files; it goes with them and the next boot is a cold start.
+        self.assertFalse((self.saves / 'restart_intent.json').exists())
+        self.assertEqual(NEW, shard_group.save_generation(self.saves))
+
+    def test_an_intent_for_another_generation_still_refuses(self):
+        self.stop_intent(NEW)
+        with self.assertRaisesRegex(shard_group.Refused, 'no completed save'):
+            self.migrate()
+        self.assertEqual([], self.runs)
+        self.assertEqual('old cave', (self.saves / '1.sav').read_text())
+
     def test_the_action_is_offered(self):
         self.assertIn('drop-upper-levels', shard_group.GROUP_ACTIONS)
         self.assertIn('migrate-storeys', shard_group.GROUP_ACTIONS)
