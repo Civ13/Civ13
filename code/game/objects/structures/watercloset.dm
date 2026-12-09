@@ -813,7 +813,10 @@
 			return
 		if (H.a_intent == I_GRAB)
 			H.visible_message("[H] starts drinking some water from \the [src]...", "You start drinking some water from \the [src]...", "You hear the sound of something being consumed nearby.")
-			if (do_after(H,50,src) && well_open_mouth(user))
+			if (do_after(H,50,src) && !QDELETED(src) && Adjacent(H) && well_open_mouth(user))
+				if (heat_dried() || volume <= 0)
+					to_chat(H, SPAN_WARNING("\The [src] ran dry before you finished drinking."))
+					return
 				var/watertype = "water"
 				if (radiation>0)
 					watertype = "irradiated_water"
