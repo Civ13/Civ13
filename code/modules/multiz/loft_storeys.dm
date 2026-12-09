@@ -1317,6 +1317,11 @@ var/global/list/loft_treads = null
 		D.layer = LOFT_FLOOR_LAYER + 0.05
 
 /proc/storey_of(atom/A)
+	// Aboard an aircraft in the sky (aircraft_surface_flight.dm).
+	if (ismovable(A))
+		var/atom/movable/AM = A
+		if (AM.aloft_in && aloft_aboard(AM))
+			return AIRCRAFT_SKY_STOREY
 	if (ismob(A))
 		var/mob/M = A
 		return M.loft_floor ? M.loft_floor.storey : 0
@@ -1373,7 +1378,7 @@ var/global/list/loft_treads = null
 // while the world has no loft pieces at all.
 /// Returns TRUE when A and B stand on different storeys, so neither can reach the other.
 /proc/storey_out_of_reach(atom/A, atom/B)
-	if (!length(loft_pieces) || A == B || !isatom(A) || !isatom(B) || isturf(A) || isturf(B) || isarea(A) || isarea(B))
+	if ((!length(loft_pieces) && !length(airborne_aircraft)) || A == B || !isatom(A) || !isatom(B) || isturf(A) || isturf(B) || isarea(A) || isarea(B))
 		return FALSE
 	if (istype(A, /obj/structure/loft_stairs) || istype(B, /obj/structure/loft_stairs))
 		return FALSE
@@ -1810,6 +1815,9 @@ var/global/list/loft_treads = null
 // drawn on the loft floor. Picking them up brings them back to normal.
 /// Keeps this item up on the loft when user puts it down there.
 /obj/item/proc/loft_item_settle(mob/user)
+	// Put down aboard an aircraft in the sky (aircraft_surface_flight.dm).
+	if (aloft_item_settle(user))
+		return
 	// Put down where they stand, or on a table built up there (storey_fittings.dm).
 	if (user && user.loft_floor && isturf(loc) && (loc == user.loc || storey_fitting_surface(loc, user.loft_floor.storey)))
 		loft_item = TRUE
@@ -1849,6 +1857,8 @@ var/global/list/loft_treads = null
 
 /// Clears the loft state of this item when it is picked up.
 /obj/item/proc/loft_item_lift()
+	if (aloft_in)
+		aloft_unmark(src)
 	if (!loft_item)
 		return
 	loft_item = FALSE

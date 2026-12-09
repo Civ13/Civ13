@@ -161,6 +161,9 @@
 // its way, and a mover up there is not stopped by what stands below it.
 /// Returns TRUE when O and mover are on different storeys and O is a fitting.
 /proc/storey_apart(atom/movable/O, atom/movable/mover)
+	// One aboard an aircraft in the sky, the other not (aircraft_surface_flight.dm).
+	if (aloft_apart(O, mover))
+		return TRUE
 	if (!istype(O, /obj/structure))
 		return FALSE
 	var/obj/structure/S = O

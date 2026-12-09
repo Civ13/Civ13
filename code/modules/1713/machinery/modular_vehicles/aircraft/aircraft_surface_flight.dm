@@ -1,0 +1,228 @@
+// Flight on the surface level (z-level retirement, step 4; docs/storey-migration.md).
+//
+// On every map an aircraft no longer climbs to the level above to fly: it
+// stays on the level it took off from, and its altitude alone says how high
+// it is (aircraft_altitude.dm). Airborne there, it is a storey of the sky
+// (AIRCRAFT_SKY_STOREY):
+//   - only what was aboard when it lifted off, and what its crew put down on
+//     its frames, flies with it; the ground under it is never carried along;
+//   - people and things on the ground pass under its frames (storey_apart),
+//     and nobody on the ground reaches anyone or anything aboard, nor the
+//     other way round (storey_out_of_reach);
+//   - its crew walk about the airframe but cannot step off it in the air:
+//     Bail Out is the way down (aircraft_bailout.dm);
+//   - it is drawn over the roofs it flies above, and its shadow falls on the
+//     ground under it (aircraft_view.dm);
+//   - what it flies into is the ground's height: hills, trees, walls and the
+//     storeys built on them, STOREY_HEIGHT_LEVELS a storey.
+// Landing, crash-landing or breaking up puts everything aboard back on the
+// ground storey. An aircraft already up on a retired upper building level
+// (storey_levels_retired.dm) keeps flying there until it lands below.
+
+/atom/movable/var/tmp/obj/structure/vehicleparts/axis/aircraft/aloft_in = null
+
+/obj/structure/vehicleparts/axis/aircraft
+	// Everything marked aboard at liftoff or put down aboard since, to clear on landing.
+	var/tmp/list/aloft_aboard
+	// Set while boarding at liftoff, when everything on the frames still counts as aboard.
+	var/tmp/aloft_boarding = FALSE
+
+/obj/structure/vehicleparts/axis/aircraft/persistence_runtime_var(key)
+	return key == "aloft_aboard" || key == "aloft_boarding" || ..(key)
+
+/// Returns TRUE when aircraft on level z fly on it rather than on a level above it:
+/// every level but a retired upper building level, where one still aloft there
+/// from before flies on until it lands on the level below.
+/proc/flight_on_surface(z)
+	return z && !storey_retired_level(z)
+
+/// Returns TRUE when this aircraft flies on its own level: a surface level, and not
+/// sitting over the open air of an old upper level (restored from before; it comes down).
+/obj/structure/vehicleparts/axis/aircraft/proc/flies_on_own_level()
+	if (!flight_on_surface(flight_z()))
+		return FALSE
+	return !istype(get_turf(src), /turf/sky/building)
+
+/// Returns TRUE when this aircraft is airborne on the surface level, a storey of the sky.
+/obj/structure/vehicleparts/axis/aircraft/proc/aloft_on_surface()
+	return airborne() && flies_on_own_level()
+
+/// Returns the level this aircraft flies on once it lifts off: its own on the surface, else the one above.
+/obj/structure/vehicleparts/axis/aircraft/proc/takeoff_level()
+	var/z = flight_z()
+	return flies_on_own_level() ? z : multiz_level_above(z)
+
+/// Returns the level this aircraft comes down to: its own on the surface, else the one below.
+/obj/structure/vehicleparts/axis/aircraft/proc/landing_level()
+	var/z = flight_z()
+	return flies_on_own_level() ? z : multiz_level_below(z)
+
+/// Moves the aircraft to target_z shifted by dx, dy; on its own level with no shift there is nothing to move.
+/obj/structure/vehicleparts/axis/aircraft/proc/aircraft_move_to_level(target_z, dx = 0, dy = 0)
+	if (target_z == flight_z() && !dx && !dy)
+		return TRUE
+	return aircraft_shift(target_z, dx, dy)
+
+/// Returns TRUE when M is aboard an airborne aircraft on the surface level, standing on one of its frames.
+/proc/aloft_aboard(atom/movable/M)
+	if (!M || !M.aloft_in)
+		return FALSE
+	if (QDELETED(M.aloft_in) || !M.aloft_in.aloft_on_surface())
+		aloft_unmark(M)
+		return FALSE
+	// Not unmarked here: mid-step the frames and what they carry move one by one.
+	return aloft_on_frame(M, M.aloft_in)
+
+/// Returns TRUE when M stands on a frame of aircraft A (a frame stands on itself).
+/proc/aloft_on_frame(atom/movable/M, obj/structure/vehicleparts/axis/aircraft/A)
+	if (!isturf(M.loc))
+		return FALSE
+	if (istype(M, /obj/structure/vehicleparts/frame))
+		var/obj/structure/vehicleparts/frame/MF = M
+		if (MF.axis == A)
+			return TRUE
+	for (var/obj/structure/vehicleparts/frame/F in M.loc)
+		if (F.axis == A)
+			return TRUE
+	return FALSE
+
+/// Draws M as aboard an aircraft in the sky: on the roof plane, so house roofs and
+/// tree tops never hide it (as air_support_jet.dm). Layers stay as they are, so the
+/// airframe's own walls and cabin roof still cover the crew inside.
+/proc/aloft_draw(atom/movable/M)
+	M.plane = ROOF_PLANE
+
+/// Marks M as aboard aircraft A in the sky.
+/proc/aloft_mark(atom/movable/M, obj/structure/vehicleparts/axis/aircraft/A)
+	if (!M || !A)
+		return
+	M.aloft_in = A
+	LAZYDISTINCTADD(A.aloft_aboard, M)
+	aloft_draw(M)
+
+/// Clears M's mark: back on the ground storey, drawn as it normally is.
+/proc/aloft_unmark(atom/movable/M)
+	if (!M || !M.aloft_in)
+		return
+	var/obj/structure/vehicleparts/axis/aircraft/A = M.aloft_in
+	M.aloft_in = null
+	if (A && A.aloft_aboard)
+		A.aloft_aboard -= M
+	M.plane = initial(M.plane)
+
+/// At liftoff on the surface: marks everything aboard as flying with the aircraft.
+/obj/structure/vehicleparts/axis/aircraft/proc/aloft_board()
+	aloft_boarding = TRUE
+	add_transporting(FALSE)
+	aloft_boarding = FALSE
+	for (var/atom/movable/M in (transporting | components))
+		if (!QDELETED(M) && isturf(M.loc))
+			aloft_mark(M, src)
+	// Up off the ground the airframe redraws (a rotor over its mast spins up).
+	for (var/obj/structure/vehicleparts/frame/F in frames())
+		F.update_icon()
+
+/// On landing, a crash or breaking up: everything aboard is back on the ground storey.
+/obj/structure/vehicleparts/axis/aircraft/proc/aloft_disembark()
+	if (!aloft_aboard)
+		return
+	for (var/atom/movable/M in aloft_aboard.Copy())
+		if (!QDELETED(M) && M.aloft_in == src)
+			aloft_unmark(M)
+	aloft_aboard = null
+
+/// Called with the flight state set: boards everything at liftoff on the surface, and lets it all off on landing.
+/obj/structure/vehicleparts/axis/aircraft/proc/aloft_state_changed(was_airborne)
+	if (airborne() && !was_airborne && flies_on_own_level())
+		aloft_board()
+	else if (!airborne() && was_airborne)
+		aloft_disembark()
+
+/// After a step: keeps what is aboard drawn over the roofs (picked up and dropped things reset their plane), and lets off what was left behind.
+/obj/structure/vehicleparts/axis/aircraft/proc/aloft_redraw()
+	if (!aloft_aboard)
+		return
+	for (var/atom/movable/M in aloft_aboard.Copy())
+		if (QDELETED(M) || M.aloft_in != src)
+			aloft_aboard -= M
+		else if (aloft_on_frame(M, src))
+			aloft_draw(M)
+		else
+			aloft_unmark(M)
+
+// axis.dm add_transporting: in the sky only what is aboard rides along.
+/obj/structure/vehicleparts/axis/aircraft/cargo_aboard_ok(atom/movable/M)
+	if (aloft_boarding || !aloft_on_surface())
+		return TRUE
+	return M.aloft_in == src
+
+/// The storey of M aboard an aircraft in the sky, or null when it is not aboard one (loft_storeys.dm storey_of).
+/proc/aloft_storey_of(atom/movable/M)
+	return aloft_aboard(M) ? AIRCRAFT_SKY_STOREY : null
+
+/// Returns TRUE when O and mover are one aboard an aircraft in the sky and the other not (storey_apart).
+/proc/aloft_apart(atom/movable/O, atom/movable/mover)
+	if (!airborne_aircraft.len)
+		return FALSE
+	var/obj/structure/vehicleparts/axis/aircraft/up_o = aloft_aboard(O) ? O.aloft_in : null
+	var/obj/structure/vehicleparts/axis/aircraft/up_m = aloft_aboard(mover) ? mover.aloft_in : null
+	return up_o != up_m
+
+// Items: put down by someone aboard on one of the aircraft's frames, an item
+// stays aboard; picked up, it goes with whoever holds it.
+/// Keeps this item aboard when user, aboard an aircraft in the sky, puts it down on its frames. Returns TRUE when it did.
+/obj/item/proc/aloft_item_settle(mob/user)
+	if (!user || !aloft_aboard(user) || !isturf(loc))
+		if (aloft_in)
+			aloft_unmark(src)
+		return FALSE
+	var/obj/structure/vehicleparts/axis/aircraft/A = user.aloft_in
+	for (var/obj/structure/vehicleparts/frame/F in loc)
+		if (F.axis == A)
+			aloft_mark(src, A)
+			return TRUE
+	if (aloft_in)
+		aloft_unmark(src)
+	return FALSE
+
+// The crew aboard an aircraft in the sky walk across its frames; the step that
+// would take them off it is refused (mob_movement.dm).
+/// Steps this human aboard an aircraft in the sky one tile in direct across its frames. Returns TRUE when they moved.
+/mob/living/human/proc/aloft_step(direct)
+	var/obj/structure/vehicleparts/axis/aircraft/A = aloft_in
+	var/turf/here = get_turf(src)
+	var/turf/dest = get_step(here, direct)
+	dir = direct
+	if (!A || !dest)
+		return FALSE
+	var/obj/structure/vehicleparts/frame/to_frame = null
+	for (var/obj/structure/vehicleparts/frame/F in dest)
+		if (F.axis == A)
+			to_frame = F
+			break
+	if (!to_frame)
+		to_chat(src, SPAN_WARNING("It's a long way down. Bail out to leave \the [A] in the air."))
+		return FALSE
+	for (var/obj/structure/vehicleparts/frame/F in here)
+		if (F.axis == A && !F.CheckExit(src, dest))
+			return FALSE
+	if (!to_frame.CanPass(src, here))
+		return FALSE
+	for (var/atom/movable/O in dest)
+		if (O != to_frame && O.density && O.aloft_in == A && !O.CanPass(src, here))
+			return FALSE
+	forceMove(dest)
+	step_x = 0
+	step_y = 0
+	aloft_draw(src)
+	return TRUE
+
+// The ground under the aircraft, as tall as what stands on it: storeys built
+// there reach STOREY_HEIGHT_LEVELS a storey up, walls up there another storey.
+/// Returns how far above its terrain the storeys built on turf G reach.
+/proc/aircraft_storey_height(turf/G)
+	. = 0
+	for (var/obj/structure/loft/P in G)
+		if (QDELETED(P) || P.storey <= 0)
+			continue
+		. = max(., (P.storey + (P.blocks ? 1 : 0)) * STOREY_HEIGHT_LEVELS)

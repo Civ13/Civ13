@@ -37,13 +37,13 @@
 	var/mob/living/human/pilot = aircraft_bailout_human(get_turf(cockpit))
 	aircraft_check(findtext(cockpit.bailout_refusal(pilot), "on the ground"), "on the ground nobody bails out")
 	aircraft_roll(A, A.takeoff_roll + 2)
-	aircraft_check(A.airborne() && pilot.z == 2, "she takes off with her pilot")
+	aircraft_check(A.airborne() && pilot.aloft_in == A, "she takes off with her pilot")
 	var/mob/living/human/stranger = aircraft_bailout_human(locate(1, 1, 1))
 	aircraft_check(cockpit.bailout_refusal(stranger), "nobody bails out of an aircraft they are not aboard")
 	// With a parachute: the canopy goes and the pilot drifts down.
 	pilot.back = new /obj/item/weapon/storage/backpack/paratrooper(pilot)
 	var/turf/landed = cockpit.bail_out(pilot, TRUE)
-	aircraft_check(landed && pilot.loc == landed && landed.z == 1 && landed.x == cockpit.x && landed.y == cockpit.y, "the pilot comes down on the ground straight below")
+	aircraft_check(landed && pilot.loc == landed && landed.z == 1 && landed.x == cockpit.x && landed.y == cockpit.y && !pilot.aloft_in, "the pilot comes down on the ground straight below")
 	aircraft_check(cockpit.canopy_gone, "a plane with no door jettisons her canopy")
 	aircraft_check(aircraft_bailout_landing(pilot, 10) == "parachute" && pilot.getBruteLoss() == 0, "a parachute lands softly")
 	// Without one: legs break, worse from above the hills.

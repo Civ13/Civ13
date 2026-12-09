@@ -122,6 +122,8 @@
 	var/height = A.altitude
 	var/turf/T = bailout_landing(H)
 	H.forceMove(T)
+	// Off an aircraft in the sky, back on the ground storey (aircraft_surface_flight.dm).
+	aloft_unmark(H)
 	aircraft_bailout_landing(H, height, seat)
 	log_game("[key_name(H)] bailed out of [A] at altitude [height], landing at [T.x],[T.y],[T.z].")
 	return T

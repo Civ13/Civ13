@@ -5,8 +5,8 @@
 // of hangar bays, along roads and taxiways, without ever lifting off. Only a
 // takeoff roll leaves the ground: at full throttle on runway tiles, or on open
 // ground once the pilot has pressed Climb to line up for a field takeoff. Then
-// the whole vehicle moves up to the level above the surface
-// (multiz_level_above), which on Gaia is the standing open-air building level.
+// it is airborne on the level it took off from, a storey of the sky over the
+// ground (aircraft_surface_flight.dm).
 // Its altitude is counted on the ground's hill height scale (aircraft_altitude.dm):
 // up to the top of that scale it is in low flight, among the hills, trees and
 // walls below and the upper storeys around it; above it, it cruises over them.
@@ -307,6 +307,8 @@ var/global/list/airborne_aircraft = list()
 		ils_disconnect()
 		altitude = 0
 		target_altitude = 0
+	// On the surface level the airframe is a storey of the sky (aircraft_surface_flight.dm).
+	aloft_state_changed(was_airborne)
 	update_flight_visuals()
 
 /// Tries to take off, refusing with a message to the pilot when something prevents it.
@@ -328,18 +330,18 @@ var/global/list/airborne_aircraft = list()
 		pilot_message(SPAN_WARNING(why))
 		runway_roll = 0
 		return FALSE
-	var/up = multiz_level_above(flight_z())
+	var/up = takeoff_level()
 	if (!up)
 		if (!no_airspace_warned)
 			no_airspace_warned = TRUE
 			pilot_message(SPAN_WARNING("There is no open sky above this place to fly into."))
 		return FALSE
-	var/hit = clear_at_level(up)
+	var/hit = up == flight_z() ? null : clear_at_level(up)
 	if (hit)
 		pilot_message(SPAN_WARNING("Something above blocks the climb: [hit]."))
 		runway_roll = 0
 		return FALSE
-	if (!aircraft_shift(up))
+	if (!aircraft_move_to_level(up))
 		return FALSE
 	runway_roll = 0
 	set_flight_state(AIRCRAFT_LOW)
@@ -410,7 +412,7 @@ var/global/list/airborne_aircraft = list()
 		target_altitude = new_target
 		to_chat(user, SPAN_NOTICE("You ease the nose down toward height [target_altitude][target_altitude <= ground + 1 ? ", just above the ground" : ""]."))
 		return TRUE
-	var/down = multiz_level_below(flight_z())
+	var/down = landing_level()
 	if (!down)
 		to_chat(user, SPAN_WARNING("There is no ground below to land on."))
 		return FALSE
@@ -424,7 +426,7 @@ var/global/list/airborne_aircraft = list()
 		to_chat(user, SPAN_WARNING("Too fast to land: slow to gear [landing_gear] or lower first."))
 		return FALSE
 	if ((runway || field) && !hit && currentspeed <= landing_gear)
-		if (!aircraft_shift(down))
+		if (!aircraft_move_to_level(down))
 			return FALSE
 		set_flight_state(AIRCRAFT_GROUND)
 		// Each landing wears the gear (aircraft_maintenance.dm).
@@ -456,12 +458,12 @@ var/global/list/airborne_aircraft = list()
 /obj/structure/vehicleparts/axis/aircraft/proc/crash_land(reason = "a crash")
 	if (!airborne())
 		return FALSE
-	var/down = multiz_level_below(flight_z())
+	var/down = landing_level()
 	var/list/offset = down ? clear_footprint_offset(down) : null
 	if (down && !offset)
 		return wreck(reason)
 	if (down)
-		aircraft_shift(down, offset[1], offset[2])
+		aircraft_move_to_level(down, offset[1], offset[2])
 	set_flight_state(AIRCRAFT_GROUND)
 	moving = FALSE
 	currentspeed = 0
@@ -485,7 +487,7 @@ var/global/list/airborne_aircraft = list()
 // is FALSE when the plane already spent its blow flying into one.
 /// Wrecks the aircraft for the given reason, optionally onto buildings below.
 /obj/structure/vehicleparts/axis/aircraft/proc/wreck(reason = "a crash", onto_buildings = TRUE)
-	var/down = multiz_level_below(flight_z())
+	var/down = landing_level()
 	if (onto_buildings)
 		wreck_onto_buildings(down)
 	add_transporting(FALSE)
@@ -507,7 +509,7 @@ var/global/list/airborne_aircraft = list()
 			to_chat(L, SPAN_DANGER("\The [src] breaks up in [reason] and you fall!"))
 	for (var/obj/structure/vehicleparts/frame/FR in F)
 		var/turf/T = down ? locate(FR.x, FR.y, down) : null
-		if (T && !T.density && !(locate(/obj/structure) in T))
+		if (T && !T.density && !wreck_tile_taken(T))
 			new /obj/structure/barricade/debris(T)
 	set_flight_state(AIRCRAFT_GROUND)
 	moving = FALSE
@@ -517,6 +519,14 @@ var/global/list/airborne_aircraft = list()
 			qdel(C)
 	qdel(src)
 	return TRUE
+
+/// Returns TRUE when a structure other than this aircraft's own parts stands on T.
+/obj/structure/vehicleparts/axis/aircraft/proc/wreck_tile_taken(turf/T)
+	for (var/obj/structure/S in T)
+		if (S == src || (S in components))
+			continue
+		return TRUE
+	return FALSE
 
 // While airborne: no lift for a few seconds means a stall and a crash. One
 // addtimer step per second; flight fuel burns here too.
@@ -671,7 +681,8 @@ var/global/list/airborne_aircraft = list()
 				pilot_message(SPAN_WARNING("You are at the edge of the world. Turn back or you will stall."))
 			edge_blocked = TRUE
 			return FALSE
-		if (flight_state == AIRCRAFT_CRUISE)
+		// On the surface level the ground's height is what it can fly into (below).
+		if (flight_state == AIRCRAFT_CRUISE || aloft_on_surface())
 			continue
 		var/hit = obstacle_at(T)
 		if (hit)
@@ -741,6 +752,7 @@ var/global/list/airborne_aircraft = list()
 		update_altitude()
 		if (airborne())
 			update_flight_visuals()
+			aloft_redraw()
 		return
 	if (currentspeed >= speeds && !reverse)
 		runway_roll++

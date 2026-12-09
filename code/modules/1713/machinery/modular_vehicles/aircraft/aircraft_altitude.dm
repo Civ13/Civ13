@@ -2,11 +2,11 @@
 //
 // An airborne aircraft has an altitude on the terrain height scale of the
 // ground below it (0-15, code/modules/1713/terrain_height.dm). The airframe
-// itself rides on the open-air level above the ground, so nothing on the ground
-// walks into it or is carried off by it, but up to AIRCRAFT_SURFACE_CEILING it
-// flies among the ground's hills: a ridge, tree or wall that reaches its
-// altitude is flown into. Only once it climbs past the top of that scale does
-// it count as cruising, above the upper storeys of the level it rides on.
+// itself is a storey of the sky over the ground (aircraft_surface_flight.dm),
+// so nothing on the ground walks into it or is carried off by it, but up to
+// AIRCRAFT_SURFACE_CEILING it flies among the ground's hills: a ridge, tree,
+// wall or storey that reaches its altitude is flown into. Only once it climbs
+// past the top of that scale does it count as cruising, above them all.
 //
 // Climb and Descend set a target altitude; the aircraft climbs toward it by
 // aircraft_climb_rate() levels for every tile it flies (one to three, by its
@@ -50,7 +50,8 @@
 	if (.)
 		return
 	for (var/obj/O in G)
-		if (!O.density)
+		// What flies over it is not standing on it (aircraft_surface_flight.dm).
+		if (!O.density || O.aloft_in)
 			continue
 		if (istype(O, /obj/structure/wild/tree) || istype(O, /obj/covers))
 			return AIRCRAFT_TALL_OBSTACLE
@@ -62,7 +63,8 @@
 /proc/aircraft_ground_top(turf/G)
 	if (!G)
 		return 0
-	return terrain_height_at(G) + aircraft_obstacle_height(G)
+	// Storeys built on it stand taller than its walls (aircraft_surface_flight.dm).
+	return terrain_height_at(G) + max(aircraft_obstacle_height(G), aircraft_storey_height(G))
 
 // What the aircraft would fly into at ground tile G: the hillside itself or
 // the thing standing on it.
@@ -73,7 +75,7 @@
 	if (G.density)
 		return istype(G, /turf/wall/rockwall) ? "the hillside" : "\the [G]"
 	for (var/obj/O in G)
-		if (O.density && (istype(O, /obj/structure) || istype(O, /obj/covers)))
+		if (O.density && !O.aloft_in && (istype(O, /obj/structure) || istype(O, /obj/covers)))
 			return "\the [O]"
 	return "the hillside"
 
@@ -198,7 +200,8 @@
 // storey on its own level, or ground that reaches the top of the scale.
 /// Returns what blocks low flight at the current spot, or null when it is clear.
 /obj/structure/vehicleparts/axis/aircraft/proc/low_flight_blocked()
-	var/hit = clear_at_level(flight_z())
+	// On the surface level only the ground's height counts (below).
+	var/hit = aloft_on_surface() ? null : clear_at_level(flight_z())
 	if (hit)
 		return hit
 	for (var/turf/G in ground_under_footprint())

@@ -50,6 +50,9 @@
 /// Returns the z level of the ground below the aircraft, or 0 if there is none.
 /obj/structure/vehicleparts/axis/aircraft/proc/ground_z()
 	var/z = flight_z()
+	// On the surface level it flies over its own level's ground (aircraft_surface_flight.dm).
+	if (flies_on_own_level())
+		return z
 	return z ? multiz_level_below(z) : 0
 
 // The tile at the middle of the airframe (the frames' bounding box); the axis
@@ -90,7 +93,8 @@
 		// A frame over an upper floor (cruise above a storey) throws no shadow
 		// on the ground: the ground under it is under a roof.
 		var/turf/here = get_turf(F)
-		if (!istype(here, /turf/sky/building) || (locate(/obj/covers) in here))
+		// On the surface level a roof under it takes the shadow instead.
+		if ((ground == here.z) ? (locate(/obj/roof) in here) : (!istype(here, /turf/sky/building) || (locate(/obj/covers) in here)))
 			if (shadows[F])
 				drop_shadow(F)
 			continue
@@ -150,6 +154,9 @@
 
 /// Returns TRUE when any frame of the aircraft sits over open sky with no cover.
 /obj/structure/vehicleparts/axis/aircraft/proc/aloft_over_open_air()
+	// Saved in flight on the surface level (aircraft_surface_flight.dm).
+	if (airborne() && flies_on_own_level())
+		return TRUE
 	for (var/obj/structure/vehicleparts/frame/F in frames())
 		var/turf/T = get_turf(F)
 		if (istype(T, /turf/sky/building) && !(locate(/obj/covers) in T))
@@ -174,7 +181,7 @@
 	if (engine)
 		engine.on = FALSE
 		engine.update_icon()
-	if (!aircraft_shift(down, offset[1], offset[2]))
+	if (!aircraft_move_to_level(down, offset[1], offset[2]))
 		return FALSE
 	set_flight_state(AIRCRAFT_GROUND)
 	if (hard)

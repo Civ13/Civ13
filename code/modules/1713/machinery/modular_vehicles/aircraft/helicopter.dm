@@ -1,13 +1,13 @@
 // Helicopters: the UH-1 "Huey".
 //
 // A helicopter is a modular aircraft (aircraft.dm) that needs no runway. It
-// shares the planes' sky: aloft it rides on the open-air level above the
-// ground (multiz_level_above), with the same altitude scale, low flight and
+// shares the planes' sky: aloft it is a storey of the sky over the ground
+// (aircraft_surface_flight.dm), with the same altitude scale, low flight and
 // cruise, shadows, ground view and fire from the ground. What differs:
 //
 // - Vertical takeoff. It sits on skids and can't taxi. With the engine
 //   running, raising the collective (Climb) spools the rotor up for a few
-//   seconds and then lifts the whole airframe straight up to the level above,
+//   seconds and then lifts the whole airframe straight up into the air,
 //   like the pedal airship (pedal_airship.dm) rising on the spot.
 // - Flight controls (helicopter_controls.dm): the collective sets the climb
 //   or sink rate, five notches from a fast sink through hover to a fast
@@ -91,7 +91,7 @@
 	if (why)
 		to_chat(user, SPAN_WARNING(why))
 		return FALSE
-	if (!multiz_level_above(flight_z()))
+	if (!takeoff_level())
 		to_chat(user, SPAN_WARNING("There is no open sky above this place to fly into."))
 		return FALSE
 	spooling = TRUE
@@ -133,7 +133,7 @@
 		return ..()
 	if (flight_state != AIRCRAFT_LOW || altitude - ground_level() > AIRCRAFT_LANDING_CLEARANCE)
 		return set_collective(collective - 1, user)
-	var/down = multiz_level_below(flight_z())
+	var/down = landing_level()
 	if (!down || clear_at_level(down) || !rough_ground_below(down))
 		return ..()
 	if (moving && currentspeed > landing_gear)
@@ -147,7 +147,7 @@
 	if (!check_engine())
 		visible_message(SPAN_WARNING("\The [src] flares and drops onto its skids."))
 		return rough_landing(down)
-	if (!aircraft_shift(down))
+	if (!aircraft_move_to_level(down))
 		return FALSE
 	set_flight_state(AIRCRAFT_GROUND)
 	moving = FALSE
@@ -224,7 +224,7 @@
 	update_flight_visuals()
 	if (altitude > ground)
 		return FALSE
-	var/down = multiz_level_below(flight_z())
+	var/down = landing_level()
 	if (down && rotor_rpm >= HELICOPTER_ROTOR_MIN_LAND && !clear_at_level(down) && rough_ground_below(down) && moving && currentspeed >= landing_gear && rough_landing(down))
 		collective = 0
 		visible_message(SPAN_WARNING("\The [src] autorotates down and lands hard on its skids."))

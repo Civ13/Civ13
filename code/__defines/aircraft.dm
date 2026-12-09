@@ -43,3 +43,8 @@
 #define ILS_APPROACH_SPREAD 3
 /// The autopilot captures an approach's course within this many tiles of its centreline.
 #define ILS_CAPTURE_WIDTH 6
+
+// Flight on the surface level (aircraft/aircraft_surface_flight.dm).
+/// The storey of everything aboard an airborne aircraft flying on the surface
+/// level: above every storey a building can have (storey_out_of_reach).
+#define AIRCRAFT_SKY_STOREY 1000

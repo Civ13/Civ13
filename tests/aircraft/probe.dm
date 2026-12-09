@@ -1,5 +1,6 @@
-// Modular aircraft phase 1: runway takeoff, flight on the level above,
-// cruise, landing, crashes, stalls and passengers over open air.
+// Modular aircraft phase 1: runway takeoff, flight on the surface level as a
+// storey of the sky (aircraft_surface_flight.dm), cruise, landing, crashes,
+// stalls and what rides aboard.
 /world
 	hub = ""
 	hub_password = ""
@@ -21,6 +22,9 @@
 	name = "probe wall"
 	density = TRUE
 	anchored = TRUE
+// A roof without its area and climate work: the fixture has plain /area.
+/obj/roof/aircraft_probe_roof/New()
+	return
 var/aircraft_failures = 0
 var/aircraft_runtime_error = FALSE
 /proc/aircraft_check(condition, label)
@@ -36,6 +40,29 @@ var/aircraft_runtime_error = FALSE
 		if (F.z != z)
 			return FALSE
 	return TRUE
+
+// Airborne on the surface level: every frame stays on z1, marked aboard in the sky storey.
+/proc/aircraft_aloft(obj/structure/vehicleparts/axis/aircraft/A)
+	if (!A.aloft_on_surface() || !aircraft_frames_z(A, 1))
+		return FALSE
+	for (var/obj/structure/vehicleparts/frame/F in A.frames())
+		if (F.aloft_in != A || storey_of(F) != AIRCRAFT_SKY_STOREY)
+			return FALSE
+	return TRUE
+
+// Every frame of A draws on the roof plane, over house roofs.
+/proc/nose_plane_ok(obj/structure/vehicleparts/axis/aircraft/A)
+	for (var/obj/structure/vehicleparts/frame/F in A.frames())
+		if (F.plane != ROOF_PLANE)
+			return FALSE
+	return TRUE
+
+// A loft piece standing storey storeys up on T, a wall up there when blocks.
+/proc/aircraft_probe_storey(turf/T, storey, blocks = FALSE)
+	var/obj/structure/loft/L = new(T)
+	L.storey = storey
+	L.blocks = blocks
+	return L
 
 /proc/aircraft_front_y(obj/structure/vehicleparts/axis/aircraft/A)
 	. = 1000
@@ -180,8 +207,8 @@ var/aircraft_runtime_error = FALSE
 	// Full throttle along the runway lifts it to the level above.
 	var/rolled = aircraft_roll(A, A.takeoff_roll + 2)
 	aircraft_check(A.airborne() && A.flight_state == AIRCRAFT_LOW && rolled == A.takeoff_roll, "a full-throttle roll of [A.takeoff_roll] runway tiles takes off")
-	aircraft_check(aircraft_frames_z(A, 2) && A.flight_z() == 2 && E.z == 2, "the whole airframe moves to the level above")
-	aircraft_check(M.z == 2 && cargo.z == 2, "the passenger and the cargo ride along instead of falling")
+	aircraft_check(aircraft_aloft(A) && A.flight_z() == 1 && E.aloft_in == A, "the whole airframe stays on the surface level, up in the sky storey")
+	aircraft_check(M.aloft_in == A && cargo.aloft_in == A && storey_of(M) == AIRCRAFT_SKY_STOREY && M.plane == ROOF_PLANE && nose_plane_ok(A), "the passenger and the cargo ride along up in the sky, drawn over the roofs")
 	aircraft_check(A in airborne_aircraft, "the aircraft is listed as airborne")
 	aircraft_check(aircraft_shadows_below(A, 1), "each frame casts a shadow on the ground below it")
 	var/obj/structure/vehicleparts/frame/nose = A.corners[2]
@@ -191,23 +218,30 @@ var/aircraft_runtime_error = FALSE
 	aircraft_check(A.altitude == 2 && A.target_altitude == 6 && A.clearance() == 2, "the wheels leave the ground two levels up, climbing on toward six")
 	aircraft_check(A.shadows[nose]:pixel_x == 6, "low flight close to the ground casts a close shadow")
 
-	// Over open air: aboard is held, overboard falls.
-	var/obj/structure/vehicleparts/frame/side = locate(/obj/structure/vehicleparts/frame) in locate(3, aircraft_front_y(A), 2)
+	// In the sky: aboard is held, the ground passes under.
+	var/obj/structure/vehicleparts/frame/side = locate(/obj/structure/vehicleparts/frame) in locate(3, aircraft_front_y(A), 1)
 	var/obj/item/dropped = new /obj/item(locate(8, 30, 1))
 	dropped.forceMove(locate(8, 30, 2))
 	aircraft_check(dropped.z == 1, "an item dropped onto open air away from the aircraft falls")
 	var/obj/item/held = new /obj/item(locate(8, 31, 1))
 	if (side)
 		held.forceMove(side.loc)
-	aircraft_check(side && held.z == 2, "an item put down on an airborne frame stays aboard")
-	aircraft_check(walker.z == 2, "a second passenger rides along")
-	walker.forceMove(locate(1, aircraft_front_y(A), 2))
-	aircraft_check(walker.z == 1, "a passenger who steps off an airborne aircraft falls")
+		held.aloft_item_settle(M)
+	aircraft_check(side && held.aloft_in == A, "an item put down on an airborne frame stays aboard")
+	aircraft_check(walker.aloft_in == A, "a second passenger rides along")
+	var/mob/living/aircraft_probe/bystander = new(side ? side.loc : locate(3, 40, 1))
+	aircraft_check(!bystander.aloft_in && storey_out_of_reach(bystander, M) && storey_apart(side, bystander), "someone on the ground under the plane is apart from it and out of reach of the crew")
+	var/turf/walker_off = locate(1, aircraft_front_y(A), 1)
+	walker.forceMove(walker_off)
+	aircraft_check(!aloft_aboard(walker), "a passenger put off the airframe in the air is no longer aboard")
 
 	// Low flight moves with everything aboard.
 	var/y_before = aircraft_front_y(A)
 	A.currentspeed = A.speeds
-	aircraft_check(aircraft_step(A) && aircraft_front_y(A) == y_before - 1 && M.z == 2 && aircraft_frames_z(A, 2), "low flight moves the aircraft one tile and keeps the passenger aboard")
+	var/turf/bystander_at = get_turf(bystander)
+	aircraft_check(aircraft_step(A) && aircraft_front_y(A) == y_before - 1 && M.aloft_in == A && aircraft_aloft(A), "low flight moves the aircraft one tile and keeps the passenger aboard")
+	aircraft_check(get_turf(bystander) == bystander_at && get_turf(walker) == walker_off && !walker.aloft_in, "the ground passes under: nobody left below is carried along")
+	qdel(bystander)
 	aircraft_check(A.altitude == 4, "each tile flown climbs two levels toward the target")
 	aircraft_check(aircraft_shadows_below(A, 1) && !(locate(/obj/effect/aircraft_shadow) in locate(nose.x, nose.y + 4, 1).vis_contents), "the shadows follow the aircraft and leave the tiles behind it")
 
@@ -271,20 +305,22 @@ var/aircraft_runtime_error = FALSE
 	qdel(aa)
 	qdel(aa_round)
 	aircraft_check(A.shadows[nose]:pixel_x == 20, "cruise casts a farther shadow")
-	var/obj/structure/aircraft_probe_wall/W = new(locate(4, aircraft_front_y(A) - 1, 2))
-	aircraft_check(aircraft_step(A) && A.flight_state == AIRCRAFT_CRUISE, "cruise flies over an upper storey")
+	// A fourth storey with walls up there reaches the top of the height scale.
+	var/obj/structure/loft/W = aircraft_probe_storey(locate(4, aircraft_front_y(A) - 1, 1), 4, TRUE)
+	aircraft_check(aircraft_ground_top(get_turf(W)) == 15, "four storeys and their walls stand fifteen levels tall")
+	aircraft_check(aircraft_step(A) && A.flight_state == AIRCRAFT_CRUISE, "cruise flies over a tall house")
 	var/obj/structure/vehicleparts/frame/wing = locate(/obj/structure/vehicleparts/frame/car/aircraft/wing) in A.components
-	var/obj/covers/storey_floor = new /obj/covers/wood(get_turf(wing))
+	var/obj/roof/storey_roof = new /obj/roof/aircraft_probe_roof(get_turf(wing))
 	A.update_flight_visuals()
-	aircraft_check(wing && !A.shadows[wing] && A.shadows.len == A.frames().len - 1, "a frame over an upper floor throws no shadow on the ground below")
-	// Off the map at once: the fixture has no garbage collector to clear it later.
-	storey_floor.loc = null
-	qdel(storey_floor)
+	aircraft_check(wing && !A.shadows[wing] && A.shadows.len == A.frames().len - 1, "a frame over a roof throws no shadow on the ground under it")
+	// Off the map, never destroyed: the probe roof has no area to give back.
+	storey_roof.loc = null
 	A.update_flight_visuals()
-	aircraft_check(A.shadows[wing], "the shadow returns over open air")
-	aircraft_check(!A.descend(M) && A.flight_state == AIRCRAFT_CRUISE, "descending onto an upper storey is refused")
+	aircraft_check(A.shadows[wing], "the shadow returns over open ground")
+	aircraft_check(!A.descend(M) && A.flight_state == AIRCRAFT_CRUISE, "descending onto a tall house is refused")
 	for (var/i = 1, i <= 4, i++)
 		aircraft_step(A)
+	W.loc = null
 	qdel(W)
 	aircraft_check(A.altitude == AIRCRAFT_MAX_ALTITUDE && A.descend(M) && A.descend(M) && A.target_altitude == 10, "past it, two presses of Descend aim below the top of the height scale")
 	for (var/i = 1, i <= 5 && A.flight_state == AIRCRAFT_CRUISE, i++)
@@ -312,10 +348,11 @@ var/aircraft_runtime_error = FALSE
 	for (var/obj/structure/vehicleparts/frame/F in landing_frames)
 		var/turf/air = get_turf(F)
 		var/turf/ground_turf = locate(F.x, F.y, 1)
+		// On the surface level only a roof takes a frame's shadow.
 		var/obj/effect/aircraft_shadow/S = A.shadows?[F]
 		var/turf/registered_turf = S ? A.shadow_turfs?[S] : null
 		landing_footprint |= ground_turf
-		if (istype(air, /turf/sky/building) && !(locate(/obj/covers) in air))
+		if (!(locate(/obj/roof) in air))
 			expected_shadows++
 			var/visible_below = !!(ground_turf && S && (S in ground_turf.vis_contents))
 			if (!visible_below || registered_turf != ground_turf)
@@ -326,7 +363,7 @@ var/aircraft_runtime_error = FALSE
 	aircraft_check(shadows_match, "the twelve frames cast exactly the shadows allowed by the landing footprint ([landing_frames.len] frames, [length(A.shadows)] shadows, [length(A.shadow_turfs)] mapped, [expected_shadows] expected)")
 	for (var/issue in shadow_issues)
 		world.log << "Aircraft landing footprint: [issue]"
-	aircraft_check(A.descend(M) && !A.airborne() && aircraft_frames_z(A, 1) && M.z == 1, "a slow descent over the runway lands with the passenger")
+	aircraft_check(A.descend(M) && !A.airborne() && aircraft_frames_z(A, 1) && get_turf(M) && !M.aloft_in && !held.aloft_in && !length(A.aloft_aboard) && M.plane == initial(M.plane), "a slow descent over the runway lands with the passenger, back on the ground storey")
 	aircraft_check(aircraft_visuals_gone(A, landing_footprint), "a landed aircraft leaves no shadow behind")
 	aircraft_check(!(A in airborne_aircraft) && A.currentspeed == 1 && A.vehicle_m_delay == A.speedlist[1], "a landed aircraft leaves the airborne list and slows to first gear's taxi pace")
 	aircraft_check(!A.descend(M), "descending on the ground is refused")
@@ -340,9 +377,9 @@ var/aircraft_runtime_error = FALSE
 	var/obj/structure/engine/internal/fuel_engine = A.engine
 	var/burn_per_second = fuel_engine.fuelefficiency * 2 * 2.5
 	aircraft_check(A.engine.fueltank.reagents.maximum_volume / burn_per_second >= 180, "a full tank keeps the plane in low flight for at least three minutes ([A.engine.fueltank.reagents.maximum_volume] u at [burn_per_second] u/s)")
-	var/obj/structure/aircraft_probe_wall/W2 = new(locate(4, aircraft_front_y(A) - 1, 2))
+	var/obj/structure/loft/W2 = aircraft_probe_storey(locate(4, aircraft_front_y(A) - 1, 1), 2)
 	A.currentspeed = A.speeds
-	aircraft_check(!aircraft_step(A) && !A.airborne() && aircraft_frames_z(A, 1), "flying into an upper storey in low flight crashes to the ground")
+	aircraft_check(A.altitude < 6 && !aircraft_step(A) && !A.airborne() && aircraft_frames_z(A, 1), "flying into a house's upper storey in low flight crashes to the ground")
 	var/all_broken = TRUE
 	for (var/obj/structure/vehicleparts/movement/WH in A.wheels)
 		all_broken = all_broken && WH.broken
@@ -354,6 +391,7 @@ var/aircraft_runtime_error = FALSE
 	aircraft_check(!A.landing_gear_broken(), "mending the landing gear fixes every wheel at once")
 	for (var/obj/structure/vehicleparts/movement/WH in A.wheels)
 		WH.broken = TRUE
+	W2.loc = null
 	qdel(W2)
 
 	// Losing lift in the air stalls it.
@@ -470,11 +508,11 @@ var/aircraft_runtime_error = FALSE
 	qdel(ground_wall)
 
 	// With no clear ground within reach the airframe breaks up.
-	var/obj/structure/vehicleparts/axis/aircraft/X = build_light_plane(locate(13, 44, 2))
+	var/obj/structure/vehicleparts/axis/aircraft/X = build_light_plane(locate(13, 44, 1))
 	var/obj/structure/engine/internal/XE = X.engine
 	XE.fueltank.reagents.add_reagent(XE.fuels[1], 100, safety = TRUE)
 	XE.on = TRUE
-	var/mob/living/aircraft_probe/doomed = new(locate(14, 45, 2))
+	var/mob/living/aircraft_probe/doomed = new(locate(14, 45, 1))
 	X.set_flight_state(AIRCRAFT_LOW)
 	var/list/rubble_tiles = list()
 	for (var/turf/T in block(locate(5, 36, 1), locate(20, 59, 1)))
@@ -489,14 +527,14 @@ var/aircraft_runtime_error = FALSE
 	aircraft_check(!X.clear_footprint_offset(1), "no clear footprint is found among the walls")
 	var/hurt_before = doomed.getBruteLoss()
 	aircraft_check(X.crash_land("the probe") && QDELETED(X), "the aircraft breaks up instead of landing in the walls")
-	aircraft_check(doomed.z == 1 && doomed.getBruteLoss() > hurt_before, "the crew fall to the ground, hurt")
+	aircraft_check(!doomed.aloft_in && doomed.getBruteLoss() > hurt_before, "the crew fall to the ground, hurt")
 	aircraft_check(locate(/obj/structure/barricade/debris) in locate(14, 45, 1), "debris lands on the clear tile under the footprint")
 	for (var/obj/structure/aircraft_probe_wall/PW in world)
 		if (PW.z == 1 && PW.y >= 36)
 			qdel(PW)
 
 	// Holding at the edge of the world counts as losing lift.
-	var/obj/structure/vehicleparts/axis/aircraft/edge = build_light_plane(locate(6, 1, 2))
+	var/obj/structure/vehicleparts/axis/aircraft/edge = build_light_plane(locate(6, 1, 1))
 	var/obj/structure/engine/internal/EE = edge.engine
 	EE.fueltank.reagents.add_reagent(EE.fuels[1], 100, safety = TRUE)
 	EE.on = TRUE
@@ -533,7 +571,7 @@ var/aircraft_runtime_error = FALSE
 	S.engine.fueltank.reagents.add_reagent(S.engine:fuels[1], 100, safety = TRUE)
 	S.engine.on = TRUE
 	aircraft_roll(S, S.takeoff_roll)
-	aircraft_check(S.airborne() && S.flight_z() == 2, "the plane takes off from the spawned airstrip")
+	aircraft_check(S.airborne() && aircraft_aloft(S), "the plane takes off from the spawned airstrip")
 	S.currentspeed = S.landing_gear
 	aircraft_check(S.descend(null) && !S.airborne(), "and lands back on it")
 	var/obj/structure/vehicleparts/axis/aircraft/P = build_light_plane(locate(11, 30, 1))
@@ -558,9 +596,9 @@ var/aircraft_runtime_error = FALSE
 	aircraft_check(B.climb(null) && B.takeoff_armed && B.runway_roll == 0 && !B.airborne(), "climb on the ground lines the plane up for takeoff")
 	aircraft_check(findtext(B.takeoff_hint(), "[B.rough_takeoff_roll] more tiles of open ground"), "lined up at full throttle, the hint counts the tiles left")
 	rough_rolled = aircraft_roll(B, B.rough_takeoff_roll)
-	aircraft_check(B.airborne() && B.flight_z() == 2 && rough_rolled == B.rough_takeoff_roll && !B.takeoff_armed, "lined up, a full-throttle roll of [B.rough_takeoff_roll] tiles of open ground takes off")
+	aircraft_check(B.airborne() && aircraft_aloft(B) && rough_rolled == B.rough_takeoff_roll && !B.takeoff_armed, "lined up, a full-throttle roll of [B.rough_takeoff_roll] tiles of open ground takes off")
 	var/obj/structure/vehicleparts/axis/aircraft/C = build_light_plane(locate(16, 50, 2))
-	aircraft_check(!C.try_takeoff() && C.flight_z() == 2 && !C.airborne(), "with no level above there is nowhere to climb")
+	aircraft_check(C.takeoff_level() == 2 && C.landing_level() == 2, "on an upper level's floor a plane flies on that level too, never the one above")
 	aircraft_check(!A.climb(M), "climb on the ground is refused")
 	S.engine.on = TRUE
 	S.currentspeed = 1
@@ -584,7 +622,7 @@ var/aircraft_runtime_error = FALSE
 	while (hill_steps < 6 && aircraft_step(B))
 		hill_steps++
 	aircraft_check(!B.airborne() && aircraft_frames_z(B, 1) && hill_steps == 2 && B.landing_gear_broken(), "flying into a ridge higher than the plane crashes it")
-	var/obj/structure/vehicleparts/axis/aircraft/H = build_light_plane(locate(1, 24, 2))
+	var/obj/structure/vehicleparts/axis/aircraft/H = build_light_plane(locate(1, 24, 1))
 	var/obj/structure/engine/internal/HE = H.engine
 	HE.fueltank.reagents.add_reagent(HE.fuels[1], 100, safety = TRUE)
 	HE.on = TRUE
@@ -844,10 +882,6 @@ var/aircraft_runtime_error = FALSE
 
 	// Enough hits break the airframe up: the plane comes down where it is.
 	if (istype(built))
-		for (var/bx = 15, bx <= 18, bx++)
-			for (var/by = 3, by <= 6, by++)
-				new /turf/sky/building(locate(bx, by, 2))
-		built.aircraft_shift(2)
 		built.set_flight_state(AIRCRAFT_LOW)
 		var/obj/structure/vehicleparts/frame/built_nose = locate(/obj/structure/vehicleparts/frame/car/aircraft/nose/center) in built.components
 		aircraft_check(built.airborne() && built.frame_over(locate(built_nose.x, built_nose.y, 1)) == built_nose, "a plane lifted into low flight casts a shadow for gunners to aim at")

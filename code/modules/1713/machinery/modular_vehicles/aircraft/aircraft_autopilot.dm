@@ -154,7 +154,7 @@
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_flare_step(list/R)
 	autopilot_set_gear(landing_gear)
 	autopilot_set_height(ground_level() + 1)
-	var/down = multiz_level_below(flight_z())
+	var/down = landing_level()
 	if (down && clearance() <= AIRCRAFT_LANDING_CLEARANCE && runway_share(down) >= 0.5 && !clear_at_level(down))
 		var/datum/ils_approach/P = ils_tuned_approach()
 		var/mob/pilot = driver

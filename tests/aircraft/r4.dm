@@ -28,7 +28,7 @@
 	var/obj/structure/engine/internal/E = A.engine
 	E.fueltank.reagents.add_reagent(E.fuels[1], 100, safety = TRUE)
 	var/mob/living/aircraft_probe/M = new(locate(13, 42, 1))
-	aircraft_check(huey_lift(A, M) && A.airborne() && huey_frames_z(A, 2), "it spools up and lifts straight off")
+	aircraft_check(huey_lift(A, M) && A.airborne() && aircraft_aloft(A), "it spools up and lifts straight off")
 	var/spinning = FALSE
 	for (var/O in mast.overlays)
 		var/image/I = O

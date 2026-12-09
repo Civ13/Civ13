@@ -243,7 +243,7 @@ var/early_runtime_error = FALSE
 		if (!early_air_step(tug))
 			break
 		rolled++
-	early_check(tug.airborne() && G.airborne() && G.flight_z() == 2, "the tug takes off with the glider on its line and both fly on the level above ([rolled] tiles, tug [tug.flight_state], glider [G.flight_state])")
+	early_check(tug.airborne() && G.airborne() && G.aloft_on_surface() && tug.aloft_on_surface() && G.flight_z() == 1, "the tug takes off with the glider on its line and both fly up in the sky storey ([rolled] tiles, tug [tug.flight_state], glider [G.flight_state])")
 	early_check(G.tow_in && G.altitude == tug.altitude, "the glider flies at the tug's height on the tow")
 	var/glider_y = early_front_y(G)
 	for (var/i = 1, i <= 3, i++)
