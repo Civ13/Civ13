@@ -196,7 +196,7 @@ When a field is pumped dry, its springs stop and a well over it stops. Oil doesn
 ### Finding oil
 
 - **Seeps:** examine open ground. Over good and rich fields some tiles show dark, oily stains seeping up through the ground. A seep always marks a real field.
-- **Prospector's kit** (Steam Power; 2 iron, a shaft and leather): use it in hand on open natural ground. After about 20 seconds of augering it tells you how rich the field under you is, how much oil it has left, and which way the best field within about 24 tiles lies.
+- **Prospector's kit** (Steam Power; 2 iron, a shaft and leather): use it in hand on open natural ground. After about 20 seconds of augering it tells you how rich the field under you is, how much oil it has left, and which way the best field within about 24 tiles lies. It also tells you how many spits down the water lies there, how plentiful the ground water is and how far it has been drawn down.
 - **Seismic survey set** (Electricity; 3 steel, 2 copper and two springs, wrench): use it in hand on open natural ground. After about 30 seconds of recording it lists up to eight fields within about 24 tiles, richest and nearest first, with the direction to each and a tile near its centre.
 
 ### Drilling a new well
