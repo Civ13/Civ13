@@ -1,0 +1,76 @@
+# Moving the upper building levels to storeys
+
+The persistent maps used to grow houses upward through open-air levels added
+over the surface (`code/game/objects/building_levels.dm`): a roof on the
+surface made a walkable floor on the level above, and people built rooms,
+walls, stairs and roofs up there. Storeys (`code/modules/multiz/loft_storeys.dm`,
+`storey_building.dm`, `storey_support.dm`) do the same on the surface itself,
+so those levels are being retired. This is the first step: a one-off migration
+of a region's save that moves what stands on the upper levels down onto
+storeys. Later steps point the remaining ways up (roof climbing, lifts,
+cranes) at storeys, stop roofs from making upper floors, move flight onto the
+surface and finally remove the empty levels.
+
+## What moves where
+
+`code/modules/multiz/storey_upper_migration.dm` counts the levels over the
+surface in climbing order (`multiz_column()`, skipping dug caves and the
+practice level): the first is storey 1, the next storey 2.
+
+| On an upper level | Becomes, on the surface tile under it |
+| --- | --- |
+| A floor under a roof of the same level | A loft floor of that storey (`/obj/structure/loft/built`), with the floor's look. The room below sees it faintly overhead. |
+| A floor with no roof over it (the walkable top of the roof under it) | A rooftop (`/obj/structure/loft/built/roof_top`): a storey open to the sky, which the room below does not see. |
+| A wall | A loft wall on a floor of that storey: stone (`/obj/structure/loft/wall/built/stone`) for stone, brick, clay, concrete and metal, wood otherwise. |
+| Stairs or a full ramp (on the surface or a level) that climb to the level above | Built loft stairs (`/obj/structure/loft_stairs/built`) with their look, facing a floor of the storey above where one is beside them. |
+| A ladder or stair pair between two levels | A ladder between the two storeys on the same tile (`/obj/structure/loft_stairs/upper_ladder`, click to climb), with a floor at its top. |
+| Any other structure | A fitting of that storey (`storey_fittings.dm`). |
+| An item, a blood stain | On that storey's floor. |
+| A person (or a body) | Standing on that storey; saved and restored there (`loft_saved_storey`). |
+| An animal | On the ground of the room under it: animals keep to the ground. |
+| A roof | The surface tile keeps its own roof. A tile that had none gets the roof from up the column. Floor-and-roof pairs are taken apart. |
+
+Tiles holding a vehicle (an airship's deck, an aircraft, a pedal airship) are
+left where they are: they are flying, and move to the surface with flight.
+Anything the migration cannot place stays where it was and is listed under
+`left_behind` in the report. Supports are not rechecked during the move, so
+nothing collapses because of it; the report counts storey floors that their
+supports would not hold (`unsupported`), which sag and fall only once
+something near them changes.
+
+## Running it
+
+On the Windows host, after `update.bat` has built the region on a master that
+has the migration, and with the region saved and stopped:
+
+```
+migrate-storeys.bat gaia dry
+```
+
+migrates a private copy in memory and prints the report without saving or
+changing anything. Then
+
+```
+migrate-storeys.bat gaia
+```
+
+backs the save up to `data\shard-host\storey-migration\<time>`, migrates a
+private copy and saves it, validates it with the outside save validator, and
+swaps it in only when both succeed (`scripts/shard-group/underground_migration.py`,
+`shard_group.py migrate-storeys --region gaia [--dry]`). Start the region
+afterwards as usual. The upper levels stay allocated, empty, until they are
+removed.
+
+## Tests
+
+- `tests/gaia_host/test_underground_migration.py`: the host command, offline.
+- `tests/storey_migration/migration.py`: the whole path on a real map with the
+  pinned BYOND build: seed a save with rooms, a wall, a rooftop with a body, a
+  ladder and a flying airship deck on the upper levels; migrate it; validate
+  it; load it again and check every piece is on its storey.
+
+```
+source <byond>/bin/byondsetup
+python3 -B tests/storey_migration/migration.py --byond-bin <byond>/bin \
+    --map maps/nomads/nomads_desert.dmm --output <fresh dir>
+```

@@ -73,6 +73,14 @@ class MigrateUndergroundTests(unittest.TestCase):
         def run(argv, folder, timeout):
             self.runs.append((argv, folder))
             saves = folder / 'map_saves'
+            if 'migrate_storeys=dry' in argv:
+                (folder / 'storey_migration.json').write_text(json.dumps({'ok': 1, 'dry': 1, 'result': {'floors': 4}}))
+                return 0
+            if 'migrate_storeys=1' in argv:
+                (saves / '3.sav').write_text('empty sky')
+                (saves / 'save_complete.txt').write_text(NEW + '\n')
+                (folder / 'storey_migration.json').write_text(json.dumps({'ok': 1, 'result': {'floors': 4}}))
+                return 0
             if 'migrate_underground=1' in argv:
                 self.assertFalse((folder / 'config' / 'lifecycle-token.txt').exists())
                 if migrate_ok:
@@ -151,7 +159,33 @@ class MigrateUndergroundTests(unittest.TestCase):
             self.migrate()
         self.assertEqual([], self.runs)
 
+    def test_the_storey_migration_swaps_its_save_in(self):
+        (self.saves / '3.sav').write_text('upper level')
+        report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
+                                   kind='storeys')
+        self.assertTrue(report['ok'])
+        self.assertEqual(4, report['migration']['result']['floors'])
+        self.assertEqual('empty sky', (self.saves / '3.sav').read_text())
+        self.assertIn('storey-migration', report['backup'])
+        self.assertEqual('upper level', (Path(report['backup']) / '3.sav').read_text())
+        self.assertFalse((self.region / 'map_saves.pre-storeys').exists())
+
+    def test_a_dry_storey_run_reports_and_changes_nothing(self):
+        (self.saves / '3.sav').write_text('upper level')
+        report = migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0,
+                                   kind='storeys', dry=True)
+        self.assertTrue(report['dry'])
+        self.assertEqual(4, report['migration']['result']['floors'])
+        self.assertEqual(1, len(self.runs))
+        self.assertIn('migrate_storeys=dry', self.runs[0][0])
+        self.assertEqual('upper level', (self.saves / '3.sav').read_text())
+        self.assertFalse((self.host.state_dir / 'storey-migration').exists())
+        self.assertFalse((self.base / 'regions' / '.migration' / 'gaia').exists())
+        with self.assertRaisesRegex(shard_group.Refused, 'only the storey migration'):
+            migration.migrate(shard_group, self.group, self.host, 'gaia', run=self.world(), now=lambda: 0, dry=True)
+
     def test_the_action_is_offered(self):
+        self.assertIn('migrate-storeys', shard_group.GROUP_ACTIONS)
         self.assertIn('migrate-underground', shard_group.GROUP_ACTIONS)
         argv = migration.migration_argv(shard_group, self.group, 'region.dmb', 'migrate_underground=1')
         self.assertIn('migrate_underground=1', argv)

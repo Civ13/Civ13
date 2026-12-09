@@ -55,9 +55,10 @@ var/global/building_collapse_running = FALSE
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(building_collapse_pass)), BUILDING_COLLAPSE_PASS_DELAY)
 
 /// One pass over the due heads of the queues. Saves wait: a roof never falls
-/// while the world is being written.
+/// while the world is being written, nor while the storey migration moves it
+/// (storey_upper_migration.dm).
 /proc/building_collapse_pass()
-	if (!persistence_save_in_progress)
+	if (!persistence_save_in_progress && !storey_migration_holding)
 		var/budget = BUILDING_COLLAPSE_PER_PASS
 		budget -= building_collapse_run(building_collapse_final, budget, "final")
 		budget -= building_collapse_run(building_collapse_fast, budget, "fast")
