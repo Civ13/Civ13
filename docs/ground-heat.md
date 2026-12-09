@@ -5,7 +5,7 @@ land's average yearly air temperature all year (`ground_storey_temperature` in
 `code/modules/1713/cool_cellars.dm`). Two fittings use it to even out a room
 (`code/modules/1713/ground_heat.dm`):
 
-- **Earth tube** (clay, 8; no research). A fired-clay pipe run through the earth
+- **Earth tube** (clay, 8; Irrigation node). A fired-clay pipe run through the earth
   under the floor. Each one serves about 20 tiles of room and pulls the room up
   to 70% of the way towards the ground's temperature: cooler in summer, warmer in
   winter, no fuel or power.
