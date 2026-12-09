@@ -335,6 +335,27 @@ var/storey_rock_probe_checks = 0
 				sealed = FALSE
 	storey_rock_probe_assert(sealed, "cavern_closed_in_by_faces")
 	storey_rock_probe_assert(!rock_cavern_cell(cave, cave_storey), "opened_cavern_is_not_hollow_again")
+	// Cave animals appear around someone standing in the cavern, on its storey, and go when nobody is there.
+	var/datum/on_demand_population/cave_fauna/fauna = on_demand_population(/datum/on_demand_population/cave_fauna)
+	var/placed = fauna.cycle(list(list(cave, cave_storey)))
+	var/fauna_ok = placed > 0
+	var/fauna_count = 0
+	for (var/mob/living/simple_animal/beast in living_mob_list)
+		if (!beast.cave_fauna)
+			continue
+		fauna_count++
+		if (storey_of(beast) != cave_storey || !istype(beast.loft_floor, /obj/structure/loft/cellar/rock/cavern) || beast.should_save || beast.invisibility != beast.loft_floor.hide_level || get_dist(beast, cave) < 3)
+			fauna_ok = FALSE
+		if (istype(beast, /mob/living/simple_animal/hostile/bear) && rock_storey_depth(cave_storey) > 1)
+			fauna_ok = FALSE
+	storey_rock_probe_assert(fauna_ok && fauna_count == placed && placed <= 5, "cave_animals_appear_on_the_cavern_floor ([placed] [fauna.last_report])")
+	storey_rock_probe_assert(!ecology_wild_animal(locate(/mob/living/simple_animal/blackbat/cave) in world), "cave_animals_not_counted_as_surface_wildlife")
+	fauna.cycle(list())
+	var/left_behind = 0
+	for (var/mob/living/simple_animal/beast in living_mob_list)
+		if (beast.cave_fauna && !QDELETED(beast))
+			left_behind++
+	storey_rock_probe_assert(!left_behind, "cave_animals_go_when_nobody_is_there")
 	var/seen_pool = FALSE
 	var/seen_lava = FALSE
 	for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
@@ -374,3 +395,4 @@ var/storey_rock_probe_checks = 0
 	text2file(error ? "FAIL [error]" : "PASS", "result.txt")
 	text2file(json_encode(list("checks" = storey_rock_probe_checks, "error" = error, "byond_build" = byond_build)), "receipt.json")
 	del(world)
+

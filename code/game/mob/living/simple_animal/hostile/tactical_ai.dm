@@ -304,6 +304,8 @@
 				target_faction = SA.faction
 
 			if (!target_faction) continue
+			// Only what is on its own storey: the floor between is in the way (storey_npcs.dm).
+			if (storey_of(L) != storey_of(src)) continue
 
 			if (target_faction == faction)
 				continue
@@ -548,6 +550,9 @@
 		return
 	if (!npc_subtile_enabled && npc_subtile_pursuit)
 		npc_subtile_stop_pursuit()
+	// On a storey, the way there follows its floor and stairs (storey_npcs.dm).
+	if (loft_floor && npc_storey_chase())
+		return
 	if (npc_subtile_enabled && npc_subtile_pursuit_enabled)
 		// Match the legacy AI-tick stuck observation and random side choice.
 		// Physical execution remains serialized with the active pulse.
@@ -607,6 +612,11 @@
 		return FALSE
 	if (!target_mob || !SA_attackable(target_mob) || !can_reach_tree_climber(target_mob))
 		LoseTarget()
+		return FALSE
+	// Gone up or down the stairs: follow them, or give up (storey_npcs.dm).
+	if (storey_of(src) != storey_of(target_mob))
+		if (!npc_storey_chase())
+			LoseTarget()
 		return FALSE
 	// A fed predator lets a person who never hurt it back away.
 	if (ishuman(target_mob) && !predator_will_hunt(target_mob) && get_dist(src, target_mob) > predator_chase_range)

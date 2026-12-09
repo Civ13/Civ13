@@ -194,6 +194,8 @@
 		spawn(10)
 			if (loc == null)
 				qdel(src)
+	// On a storey: keep its state right, dropping it if its floor went (storey_npcs.dm).
+	npc_storey_check()
 	//Health
 	if (stat == DEAD)
 		if (health > 0)
