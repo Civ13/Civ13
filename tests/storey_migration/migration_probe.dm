@@ -69,7 +69,7 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	result["levels"] = levels
 	var/list/used = list()
 	var/list/cells = list()
-	for (var/i = 1 to 6)
+	for (var/i = 1 to 7)
 		var/turf/T = open_cell(surface, used)
 		if (!T)
 			throw EXCEPTION("No open cell [i]")
@@ -117,6 +117,15 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	// 6: an airship's deck, flying.
 	var/turf/V = used[6]
 	new /obj/covers/airship_deck(up(V, z1))
+	// 7: stairs on the ground climbing east onto a floor a level up.
+	var/turf/X = used[7]
+	var/turf/Y = get_step(X, EAST)
+	var/obj/covers/sandstone/stairs/flight = new(X)
+	flight.dir = EAST
+	new /obj/structure/roof_support/admin(Y)
+	var/obj/roof/RY = new /obj/roof/wood(Y)
+	var/obj/covers/repairedfloor/FY = new(up(Y, z1))
+	building_link(RY, FY)
 	// Nothing holds the roof on tile 5 up, which only an old save can have; it must not fall before the save.
 	building_collapse_fast.Cut()
 	building_collapse_final.Cut()
@@ -193,6 +202,11 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	var/turf/E = cell(5)
 	check(locate(/obj/roof) in E, "the roof came down onto the tile that had none")
 	check(piece(E, /obj/structure/loft/built, 1), "the floor under that roof is a loft floor")
+	var/turf/X = cell(7)
+	var/obj/structure/loft_stairs/built/flight = locate() in X
+	check(flight && flight.from_storey == 0 && flight.storey == 1 && flight.dir == EAST, "the stairs climb east from the ground to storey 1")
+	check(!stairs_in(X), "the old stairs are gone")
+	check(flight && piece(flight.top_turf(), /obj/structure/loft/built/roof_top, 1), "a rooftop is at the top of the stairs")
 
 /datum/storey_migration_probe/proc/drive(mode)
 	var/failure

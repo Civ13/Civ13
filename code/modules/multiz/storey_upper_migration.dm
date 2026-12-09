@@ -129,6 +129,14 @@ var/global/storey_migration_holding = FALSE
 		report[key] = counts
 	counts[name] = (counts[name] || 0) + 1
 
+/// Returns TRUE when cover C climbs to the level above: stairs, or the top section of a full ramp (ramps.dm).
+/proc/storey_migration_stairs(obj/covers/C)
+	return C.stairs || (C.ramp_sections && ramp_top_in(get_turf(C)) == C)
+
+/// Records stairs or a ramp top C, on storey from, to become loft stairs on surface tile G.
+/proc/storey_migration_stair_climb(list/stairs, turf/G, from, obj/covers/C)
+	stairs += list(list(G, from, C.dir, C.icon, C.icon_state, C.name))
+
 /// Records what a climb between two storeys looked like: list(icon, icon_state, stairs).
 /proc/storey_migration_climb_look(obj/structure/multiz/M)
 	return list(M.icon, M.icon_state, istype(M, /obj/structure/multiz/stairs) || istype(M, /obj/structure/multiz/stairs_wood))
@@ -150,11 +158,17 @@ var/global/storey_migration_holding = FALSE
 			if (R.z == surface)
 				report["roofs_kept"]++
 			storey_migration_unpair_roof(R)
+	// Stairs and ramps on the surface that climb to the first level become loft stairs.
+	var/first_z = text2num(levels[1])
+	var/climbs_up = multiz_level_above(surface) == first_z
+	var/list/stairs = list()
 	for (var/obj/covers/C in world)
 		if (C.building_pair_id && levels["[C.z]"])
 			storey_migration_unpair_cover(C)
+		else if (climbs_up && C.z == surface && storey_migration_stairs(C) && edge_open_air(locate(C.x, C.y, first_z)))
+			storey_migration_stair_climb(stairs, get_turf(C), 0, C)
+			qdel(C)
 	// Ladders and stairs from the surface up to the first level, by tile and the storey they start from.
-	var/first_z = text2num(levels[1])
 	var/list/climbs = list()
 	var/list/surface_climbs = list()
 	for (var/obj/structure/multiz/M in world)
@@ -177,6 +191,7 @@ var/global/storey_migration_holding = FALSE
 			var/list/walls = list()
 			var/list/roofs = list()
 			var/list/rest = list()
+			var/list/flights = list()
 			for (var/atom/movable/AM in T)
 				if (storey_migration_ignored(AM))
 					continue
@@ -184,13 +199,15 @@ var/global/storey_migration_holding = FALSE
 					var/obj/covers/C = AM
 					if (C.wall)
 						walls += C
+					else if (storey_migration_stairs(C))
+						flights += C
 					else
 						floors += C
 				else if (istype(AM, /obj/roof))
 					roofs += AM
 				else
 					rest += AM
-			if (!floors.len && !walls.len && !roofs.len && !rest.len)
+			if (!floors.len && !walls.len && !roofs.len && !rest.len && !flights.len)
 				continue
 			// The floor of this storey, with the look of the floor that was up there.
 			var/had_floor = storey_structural_at(G, storey)
@@ -258,7 +275,9 @@ var/global/storey_migration_holding = FALSE
 					report["roofs_removed"]++
 				qdel(R)
 				unroofed |= T
-			for (var/obj/covers/C in floors + walls)
+			for (var/obj/covers/C in flights)
+				storey_migration_stair_climb(stairs, G, storey, C)
+			for (var/obj/covers/C in floors + walls + flights)
 				qdel(C)
 			TICK_CHECK
 	// Every climb between two storeys becomes a ladder on its tile.
@@ -282,6 +301,28 @@ var/global/storey_migration_holding = FALSE
 			storey_migration_piece(G, /obj/structure/loft/built, from + 1)
 			report["floors"]++
 		report["ladders"]++
+	// Stairs and ramps become loft stairs climbing toward a floor of the storey above.
+	for (var/list/flight in stairs)
+		var/turf/G = flight[1]
+		var/from = flight[2]
+		var/obj/structure/loft_stairs/built/S = new(G)
+		S.from_storey = from
+		S.storey = from + 1
+		S.icon = flight[4]
+		S.icon_state = flight[5]
+		S.name = flight[6]
+		var/way = flight[3]
+		if (!(way in cardinal) || !storey_structural_at(get_step(G, way), from + 1))
+			for (var/d in cardinal)
+				if (storey_structural_at(get_step(G, d), from + 1))
+					way = d
+					break
+		S.dir = (way in cardinal) ? way : NORTH
+		if (from > 0)
+			S.storey_fitting_put(from)
+		if (!storey_structural_at(S.top_turf(), from + 1))
+			report["stairs_to_nothing"] = (report["stairs_to_nothing"] || 0) + 1
+		report["stairs"] = (report["stairs"] || 0) + 1
 	for (var/obj/structure/multiz/M in surface_climbs)
 		if (!QDELETED(M))
 			M.target = null
