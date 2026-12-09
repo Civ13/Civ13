@@ -1339,14 +1339,14 @@ Pedaling stops when you run out of stamina, let go of the handlebars, or meet so
 
 <hr>
 
-A **pedal airship** is a one-person gas bag over a basket, with a propeller you turn with your own legs. Build it from **30 cloth** in the "vehicle parts" category. It needs the **Factories** node of the [tech tree](Guide_to_Research.md) ([legacy research](../gamemodes/Civilizations_and_Nomads.md#research): Industrial 95). It only flies where [aircraft](Guide_to_Aircraft.md) can; anywhere else it stays on the ground.
+A **pedal airship** is a one-person gas bag over a basket, with a propeller you turn with your own legs. Build it from **30 cloth** in the "vehicle parts" category. It needs the **Factories** node of the [tech tree](Guide_to_Research.md) ([legacy research](../gamemodes/Civilizations_and_Nomads.md#research): Industrial 95). It flies high over the land like the [aircraft](Guide_to_Aircraft.md): people and trees pass under it, and nobody on the ground can reach you.
 
 ![The pedal airship on grass, landed and ridden, facing each direction](../images/civ13-pedal-airship-sprites.png)
 
 The airship landed (top) and ridden (bottom).
 
 1.  With one hand free, click-drag your character onto the airship. You take the **tiller** in that hand.
-2.  **Press C** to rise. It takes a few seconds and a little stamina, and needs open sky straight above: no roof or upper floor.
+2.  **Press C** to rise. It takes a few seconds and a little stamina, and needs open sky straight above: no roof, upper storey or ladder.
 3.  **Press Z** (use the tiller) to start pedaling, and steer with the direction keys. The propeller does nothing on the ground.
 4.  **Press C**, or Z again, to stop. The airship hangs where it is. Aloft it glides smoothly as you pedal, and it settles squarely over a tile when it rises or sinks.
 5.  Stopped in the air, **press C** to sink. You need dry, clear ground straight below: not water, a trench, a wall or another person.
@@ -1357,7 +1357,7 @@ The airship landed (top) and ridden (bottom).
 | Pace | About half the bicycle's best pace, and the same over water, walls, forest and hills |
 | Carried weight | The more you wear and carry, bags included, the slower it flies and the more stamina each tile costs. At your full carrying capacity it takes twice as long per tile |
 | Too much weight | It cannot lift more than you could carry on foot. Drop something and try again |
-| Upper floors and the map edge | It stops in front of them, unharmed |
+| Roofs, upper storeys, ladders, cliffs and rock walls, other airships and planes, and the map edge | It stops in front of them, unharmed |
 | Out of stamina | You stop pedaling and hover until you have rested |
 
 If you are pulled from the seat or killed in the air, or the airship is destroyed, it drifts down to the nearest clear ground and nobody is hurt by the landing. Over a forest with no clear ground near, it snags in the tree below instead: the gas bag tears on the branches, the rider is thrown down beside the trunk and hurt, and the airship hangs there until the tree is cut down. Things you drop from it do fall. You need both legs and feet, and you cannot pedal while cuffed.
