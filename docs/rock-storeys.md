@@ -102,9 +102,29 @@ always holds the same caverns and nothing exists until it is reached.
   dense, unbreakable, and it lights the cavern.
 - A map can turn caverns off with `rock_caverns = FALSE` on its metadata.
 
+## Cave animals
+
+`storey_cave_fauna.dm`. Bats (`/mob/living/simple_animal/blackbat/cave`) roost
+in every cavern; cave bears (`.../bear/boar/brown/cave`) den in some caverns of
+depth band 1 (storey -3 to -8), the same caverns every time (seeded by cell
+and storey). They follow the on-demand rule for costly animals:
+
+- Each ecology cycle `/datum/on_demand_population/cave_fauna` tops up to 5
+  animals around each player standing on a cavern floor, on a free cavern
+  floor of that player's storey 3 to 14 tiles away, at most 60 on the map.
+- An animal with no living player on its storey within 32 tiles is removed.
+- They are boarded onto the cavern floor (`npc_loft_board`) and hidden from
+  the surface at once, never saved (`should_save = FALSE`, `cave_fauna` tmp),
+  and not counted as surface wildlife (`ecology_wild_animal`).
+
+Every simple animal can now walk storeys (`storey_npcs.dm`): it takes stairs
+and steps but not ladders or hatches, its wandering stays on its floor, it
+follows a target up or down the stairs, and it only picks targets on its own
+storey. Sub-tile movement is off while it is on a storey.
+
 ## Not built yet
 
-Cave animals, groundwater basins and the other resources of phase 2c, gas, the
+Groundwater basins and the other resources of phase 2c, gas, the
 benchmark against cave levels, and the migration of existing caves (Gaia
 first, with every build and sleeping character carried over).
 

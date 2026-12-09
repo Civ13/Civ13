@@ -189,8 +189,10 @@ class DisabledPursuitFallback(unittest.TestCase):
             npc_subtile_pulse=None, npc_subtile_offset_owned=False, step_x=0, step_y=0,
             move_gen=3, moving=False, found_path=[], target_obj=None, target_mob=self.target,
             stance="idle", loc=self.location, last_loc=object(), stuck_ticks=0,
-            aggro_vision_range=7, idle_vision_range=7, move_to_delay=3, destroy_surroundings=False)
+            aggro_vision_range=7, idle_vision_range=7, move_to_delay=3, destroy_surroundings=False,
+            loft_floor=None)
         a = self.actor
+        a.npc_storey_chase = lambda: self.calls.append("storey_chase") or False
         a.npc_subtile_shape = lambda: True
         a.npc_subtile_release_glide = lambda: self.calls.append("release_glide")
         def cancel_pending(kind):
@@ -232,7 +234,7 @@ class DisabledPursuitFallback(unittest.TestCase):
             "npc_subtile_release_generation", "move_gen", "moving", "found_path", "target_obj", "ai_step", "Move",
             "move_to_delay", "target_mob", "SA_attackable", "stance", "last_loc", "stuck_ticks",
             "aggro_vision_range", "idle_vision_range", "destroy_surroundings", "DestroySurroundings",
-            "actor", "target")
+            "loft_floor", "npc_storey_chase", "actor", "target")
         with patch.object(self.adapter, "FIELDS", self.adapter.FIELDS + fields):
             self.stop = self.adapter.project(TACTICAL.read_text(),
                 "/mob/living/simple_animal/proc/npc_subtile_stop_pursuit", "src, cancel_pending=True", env, method=True)
