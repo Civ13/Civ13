@@ -47,6 +47,7 @@ var/signal_runtime_error = FALSE
 		signal_bearing_checks()
 		signal_watcher_checks()
 		signal_use_checks()
+		signal_loft_cover_checks()
 	catch(var/exception/e)
 		signal_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = signal_failures, "runtime_error" = signal_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -77,6 +78,9 @@ var/signal_runtime_error = FALSE
 /proc/signal_tester(x, y, z = 1)
 	var/mob/living/human/H = new /mob/living/human/signal_tester(locate(x, y, z))
 	human_mob_list |= H // The stub New() skips the normal registration.
+	var/datum/agent_character/receiver = new
+	receiver.body = H
+	agent_characters[H] = receiver // Receive the real message without a connected client.
 	return H
 
 /proc/signal_watcher_checks()
@@ -151,3 +155,25 @@ var/signal_runtime_error = FALSE
 	P.on = TRUE
 	P.attackby(C2, H)
 	signal_check(C2.amount == 1, "a fire pit signals too")
+
+
+/proc/signal_loft_cover_checks()
+	var/turf/fire_turf = locate(25, 25, 1)
+	var/obj/structure/oven/fireplace/fire = new(fire_turf)
+	fire.on = TRUE
+	var/mob/living/human/signaller = signal_tester(26, 25)
+	var/mob/living/human/witness = signal_tester(28, 25)
+	var/obj/item/stack/material/cloth/swatches = new(null, 3, FALSE)
+	var/obj/structure/loft/over_fire = new(fire_turf)
+	signal_check(!(witness in fire.signal_fire_watchers(signaller)), "a fire covered by a loft has no outdoor witness")
+	fire.attackby(swatches, signaller)
+	signal_check(swatches.amount == 3 && fire.next_signal == 0, "a loft-covered fire refuses without spending cloth or entering cooldown")
+	qdel(over_fire)
+	fire.next_signal = 0 // Allow the outdoor control even on the old code.
+	var/obj/structure/loft/over_witness = new(get_turf(witness))
+	signal_check(!(witness in fire.signal_fire_watchers(signaller)), "someone under a loft does not see the signal")
+	witness.loft_floor = over_witness
+	signal_check(witness in fire.signal_fire_watchers(signaller), "someone on top of the exposed loft can see the signal")
+	var/before = swatches.amount
+	fire.attackby(swatches, signaller)
+	signal_check(swatches.amount == before - 1 && fire.next_signal > world.time, "uncovering the fire restores ordinary signalling")

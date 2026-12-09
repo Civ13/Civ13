@@ -31,7 +31,8 @@
 	if (!T)
 		return FALSE
 	var/area/AR = get_area(T)
-	return AR && AR.location == AREA_OUTSIDE
+	// A floor can shelter an actor or fixture on a tile still marked outdoors.
+	return AR && AR.location == AREA_OUTSIDE && !storey_covered(A)
 
 // A fire on a roof, a storey or more above the ground, is seen further and
 // from the ground below too.
@@ -106,7 +107,7 @@
 /obj/structure/oven/fireplace/proc/signal_fire_watchers(mob/signaller)
 	. = list()
 	var/turf/T = get_turf(src)
-	if (!T || !signal_fire_open_sky(T))
+	if (!T || !signal_fire_open_sky(src))
 		return
 	// The whole human list, not range(): a turf scan this wide would be slow.
 	for (var/mob/living/human/H in human_mob_list)
