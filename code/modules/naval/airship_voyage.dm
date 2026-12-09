@@ -125,7 +125,8 @@
 	var/list/crew = list(pilot)
 	for (var/turf/T in deck)
 		for (var/mob/living/human/H in T)
-			crew |= H
+			if (B.cargo_rides(H))
+				crew |= H
 	if (crew.len > AIRSHIP_VOYAGE_MAX_CREW)
 		return "Too many people are aboard to fly to another land together."
 	// Detect unsupported cargo before waking anything. The gate packs again
@@ -211,7 +212,7 @@
 
 /obj/structure/region_gate/airship_voyage/departure_member_near(mob/living/human/H)
 	var/datum/craft_body/built/air/B = QDELETED(helm) ? null : helm.body()
-	return !QDELETED(H) && B && isturf(H.loc) && B.contains(H.loc)
+	return !QDELETED(H) && B && isturf(H.loc) && B.contains(H.loc) && B.cargo_rides(H)
 
 /obj/structure/region_gate/airship_voyage/departure_prepare_party(list/ready)
 	if (QDELETED(helm))
@@ -268,7 +269,8 @@
 		var/list/storeys = list()
 		var/obj/covers/airship_deck/floor = null
 		for (var/atom/movable/M in T)
-			if (M.loc != T || QDELETED(M) || M == src || !M.craft_cargo() || region_travel_ignorable(M))
+			// Up in the sky storey the ground under her stays (air_hull_sky.dm).
+			if (M.loc != T || QDELETED(M) || M == src || !M.craft_cargo() || region_travel_ignorable(M) || !B.cargo_rides(M))
 				continue
 			if (ishuman(M))
 				var/mob/living/human/H = M
@@ -603,6 +605,15 @@
 /proc/airship_voyage_clear(list/R, turf/pivot)
 	if (!istype(pivot))
 		return FALSE
+	// Over the ground she arrives in its sky storey: the ground under her
+	// stays, and only what stands up there is in the way (air_hull_sky.dm).
+	if (!istype(pivot, /turf/sky))
+		if (!sky_storey_level(pivot.z))
+			return FALSE
+		for (var/list/tile in R["tiles"])
+			if (air_sky_obstacle(locate(pivot.x + tile[1], pivot.y + tile[2], pivot.z), null))
+				return FALSE
+		return TRUE
 	for (var/list/tile in R["tiles"])
 		var/turf/T = locate(pivot.x + tile[1], pivot.y + tile[2], pivot.z)
 		if (!air_deck_open(T))
@@ -632,7 +643,15 @@
 	var/start = isnum(along) ? 1 + round(along * (length - 1)) : clamp(horizontal ? origin[1] : origin[2], 1, length)
 	// Search from the lowest eligible flight levels first. Keep the candidate
 	// budget bounded on tall maps and prefer a little room from the edge.
-	for (var/z = 2, z <= min(world.maxz, 9), z++)
+	// Where airships fly in the sky storey, she arrives over the surface.
+	var/flight_z = air_crossing_flight_z()
+	var/list/levels = list()
+	if (flight_z && !istype(locate(1, 1, flight_z), /turf/sky))
+		levels += flight_z
+	else
+		for (var/z = 2, z <= min(world.maxz, 9), z++)
+			levels += z
+	for (var/z in levels)
 		for (var/pass = 1 to 2)
 			var/first = pass == 1 ? min(AIRSHIP_VOYAGE_EDGE, depth_max) : 1
 			var/last = pass == 1 ? min(depth_max, AIRSHIP_VOYAGE_OFFSET + 1) : min(depth_max, AIRSHIP_VOYAGE_EDGE - 1)
@@ -765,6 +784,9 @@
 				engine.update_icon()
 				engine.running()
 	airship_voyage_apply_wear(R["wear"], pivot, made)
+	// Over the ground she arrives in its sky storey with only what she carried (air_hull_sky.dm).
+	if (!istype(pivot, /turf/sky))
+		helm.craft.sky_board_only(made + helm)
 	helm.craft.fit_drives()
 	helm.craft.update_views()
 	if (isnum(R["speed"]))
@@ -815,7 +837,12 @@
 /proc/airship_voyage_arrived(mob/living/human/H, list/P, incoming)
 	if (!P["airship_flight"])
 		return
-	if (airship_voyage_find(P["airship_flight"]))
+	var/obj/structure/airship_helm/helm = airship_voyage_find(P["airship_flight"])
+	if (helm)
+		// Her crew come aboard her up in the sky storey (air_hull_sky.dm).
+		var/datum/craft/air/C = helm.craft
+		if (C && C.in_sky_storey() && isturf(H.loc) && C.body.contains(H.loc))
+			aloft_mark(H, C)
 		to_chat(H, SPAN_NOTICE(incoming ? "The airship holds position over the far coast." : "The voyage was turned back. The airship is holding position here."))
 	else
 		to_chat(H, SPAN_WARNING("There was not enough clear sky. Your airship and cargo are packed at the arrival point. The pilot can redeploy them."))
@@ -857,10 +884,13 @@
 	if (!airship_voyage_record_ok(R) || persistence_save_active())
 		return
 	var/turf/T = airship_voyage_anchorage(R, redeploy_incoming)
-	if (!T || !airship_voyage_build(R, T, null))
+	var/obj/structure/airship_helm/built = T ? airship_voyage_build(R, T, null) : null
+	if (!built)
 		to_chat(H, SPAN_WARNING("There is still not enough clear sky for the whole airship."))
 		return
 	H.forceMove(T)
+	if (built.craft && built.craft.in_sky_storey())
+		aloft_mark(H, built.craft)
 	qdel(src)
 	to_chat(H, SPAN_NOTICE("The airship is back in the sky and holding position."))
 

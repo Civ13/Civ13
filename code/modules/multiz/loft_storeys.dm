@@ -948,7 +948,7 @@ var/global/list/loft_treads = null
 // The storey the shot flies on now, the one it was aimed at, and where it changes.
 /obj/item/projectile/var/tmp/loft_storey = 0
 // The aircraft in the sky storey this shot was fired from, which it never hits.
-/obj/item/projectile/var/tmp/obj/structure/vehicleparts/axis/aircraft/aloft_from = null
+/obj/item/projectile/var/tmp/aloft_from = null
 /obj/item/projectile/var/tmp/loft_aim_storey = 0
 /obj/item/projectile/var/tmp/turf/loft_cross_turf = null
 
@@ -1394,7 +1394,7 @@ var/global/list/loft_treads = null
 // while the world has no loft pieces at all.
 /// Returns TRUE when A and B stand on different storeys, so neither can reach the other.
 /proc/storey_out_of_reach(atom/A, atom/B)
-	if ((!length(loft_pieces) && !length(airborne_aircraft)) || A == B || !isatom(A) || !isatom(B) || isturf(A) || isturf(B) || isarea(A) || isarea(B))
+	if ((!length(loft_pieces) && !aloft_any()) || A == B || !isatom(A) || !isatom(B) || isturf(A) || isturf(B) || isarea(A) || isarea(B))
 		return FALSE
 	if (istype(A, /obj/structure/loft_stairs) || istype(B, /obj/structure/loft_stairs))
 		return FALSE

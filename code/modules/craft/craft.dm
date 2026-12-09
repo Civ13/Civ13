@@ -251,9 +251,16 @@ var/global/list/crafts = list()
 		for (var/atom/movable/M in T)
 			if (M.loc != T || QDELETED(M))
 				continue
-			if (!M.craft_cargo())
+			if (!M.craft_cargo() || !cargo_rides(M))
 				continue
 			. += M
+
+// TRUE when M, standing on one of her tiles, rides with her: everything does,
+// but an airship up in the sky storey carries only what is aboard her and
+// passes over the ground under her (naval/air_hull_sky.dm).
+/// Returns TRUE when M on one of this body's tiles is carried with it.
+/datum/craft_body/proc/cargo_rides(atom/movable/M)
+	return TRUE
 
 // A turf-built vessel (naval/vessel.dm) as a body. The vessel keeps every
 // rule it has; this only forwards.

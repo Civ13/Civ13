@@ -537,8 +537,9 @@
 		loft_walker.loft_step(direct, loft_delay)
 		return
 
-	// Aboard an aircraft in the sky: walk across its frames (aircraft_surface_flight.dm).
-	if (mob.aloft_in && ishuman(mob) && aloft_aboard(mob))
+	// Aboard an aircraft or airship in the sky: walk across its frames or deck
+	// (aircraft_surface_flight.dm). A pedal airship's rider steers it instead.
+	if (mob.aloft_in && ishuman(mob) && !istype(mob.aloft_in, /obj/structure/vehicle/bicycle/airship) && aloft_aboard(mob))
 		var/mob/living/human/aloft_walker = mob
 		move_delay = world.time + mob.movement_delay()
 		aloft_walker.aloft_step(direct)
