@@ -240,4 +240,5 @@
 - [Contributing to the Wiki](Contributing_to_the_Wiki.md)
 - [Games & Inspirations](Games.md)
 - [Civ13 Mapping Guide](developers/Mapping.md)
+- [Converting Z-Level Maps to Storeys](developers/Storeys_Conversion.md)
 - [Civ13 MCP for Developers](developers/Civ13_MCP.md)
