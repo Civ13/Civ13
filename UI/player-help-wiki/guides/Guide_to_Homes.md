@@ -40,7 +40,7 @@ Stand in a room and use **Judge This Room** (IC tab) to see how it would rate an
 
 Each floor of a house is good for something:
 
-- **The cellar.** A room dug out underground stays cool all year, around 12 degrees, whatever the weather. Food keeps longer there, and it is the coolest place to rest in summer. An ice house built there melts more slowly too. See [Food storage](Guide_to_Cooking.md#food-storage).
+- **The cellar.** A room dug out underground keeps a steady temperature whatever the weather: a dug cellar stays near the land's average temperature for the year, and the caves around 12 degrees. Food keeps longer there, and it is the coolest place to rest in summer. An ice house built there melts more slowly too. See [Food storage](Guide_to_Cooking.md#food-storage).
 - **The ground floor.** Keep the kitchen and the workshop here. Floods reach the ground floor and the cellar, and grain, seed and flour left on the floor are spoiled by them. Mice only nest on the ground floor.
 - **The rooms upstairs.** Mice never nest upstairs, and floods don't reach it, so it's the safe place for grain and stores. A bed up there, away from stoves and workbenches, makes a quiet bedroom. A chimney built over the hearth below carries its warmth up (see [Keeping a building warm](Guide_to_Construction.md#keeping-a-building-warm)).
 - **The loft.** A dehydrator in a roofed room upstairs dries food half again as fast.
