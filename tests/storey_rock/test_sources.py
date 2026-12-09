@@ -151,6 +151,20 @@ class RockStoreySources(unittest.TestCase):
         self.assertIn('return isnull(rock_storey_dig_refusal(T, storey))', caverns)
         self.assertIn('/obj/map_metadata/var/rock_caverns = TRUE', caverns)
 
+    def test_flooded_passages(self):
+        floods = read('code/modules/multiz/storey_rock_floods.dm')
+        caverns = read('code/modules/multiz/storey_rock_caverns.dm')
+        self.assertIn('#include "code\\modules\\multiz\\storey_rock_floods.dm"', read('civ13.dme'))
+        self.assertIn('rock_flood_lay(T, storey, rock_cavern_passage, rock_cavern_flood_share)', caverns)
+        self.assertIn('var/flooded = rock_flood_share(T, storey)', read('code/modules/multiz/storey_water.dm'))
+        self.assertIn('rock_flood_share(get_turf(H), storey) >= STOREY_WATER_WET', ROCK)
+        self.assertIn('rock_flood_seeps(get_turf(src), storey_fitting)', ROCK)
+        # Runtime registry stays lazy: no eager global list.
+        self.assertIn('var/global/list/rock_flood_passages\n', floods)
+        self.assertIn('LAZYINITLIST(rock_flood_passages)', floods)
+        for define in ('ROCK_FLOOD_NOISE', 'ROCK_FLOOD_TILE', 'ROCK_FLOOD_MINUTE', 'ROCK_FLOOD_LIFT_LEVER', 'ROCK_FLOOD_LIFT_STEAM', 'ROCK_FLOOD_LIFT_SUMP'):
+            self.assertIn('#undef ' + define, floods)
+
 
 if __name__ == '__main__':
     unittest.main()
