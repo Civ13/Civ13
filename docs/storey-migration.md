@@ -144,7 +144,7 @@ python3 -B tests/storey_migration/migration.py --byond-bin <byond>/bin \
 
 ## After the migration (storeys_replace_levels)
 
-A map with `storeys_replace_levels` (Gaia) builds up in storeys of the surface
+A map with `storeys_replace_levels` (every Nomads land and the tutorial) builds up in storeys of the surface
 only (`code/modules/multiz/storey_levels_retired.dm`):
 
 - a new roof lays a rooftop (`/obj/structure/loft/built/roof_top`) one storey over

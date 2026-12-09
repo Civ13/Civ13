@@ -58,7 +58,7 @@ def main():
     cells = '_'.join(outcome['result']['cells'])
 
     dry = zone.stage(output, 'dry', None, seed / 'map_saves')
-    summary['dry'] = plain_run(byond, dry, 'drop_upper_levels=dry&storey_probe=flag', args.deadline)
+    summary['dry'] = plain_run(byond, dry, 'drop_upper_levels=dry', args.deadline)
     summary['dry']['report'] = report_of(dry)
     record()
     if not summary['dry']['report'].get('ok'):
@@ -67,7 +67,7 @@ def main():
         summary['failures'].append('dry: the dry run saved')
 
     case = zone.stage(output, 'drop', None, seed / 'map_saves')
-    summary['drop'] = plain_run(byond, case, 'drop_upper_levels=1&storey_probe=flag', args.deadline)
+    summary['drop'] = plain_run(byond, case, 'drop_upper_levels=1', args.deadline)
     report = report_of(case)
     summary['drop']['report'] = report
     record()
