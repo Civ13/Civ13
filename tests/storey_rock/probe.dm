@@ -70,6 +70,8 @@ var/storey_rock_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/storey_rock_probe
+	// The fixed checks below dig where the seed might hide a cavern; caverns have their own checks at the end.
+	map.rock_caverns = FALSE
 	storey_rock_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 
 	// Depth bands.
@@ -287,6 +289,64 @@ var/storey_rock_probe_checks = 0
 	room.ground_draw = 0.7
 	storey_rock_probe_assert(findtext(building_room_ground_text(room), "earth tubes"), "judge_this_room_names_the_tubes")
 	storey_rock_probe_assert(get_recipe_node_req("/obj/structure/ground_heat_pump") == "automation" || !length(recipe_node_requirements), "pump_needs_automation")
+
+	// Natural caverns open whole when reached, closed in by faces.
+	map.rock_caverns = TRUE
+	var/turf/cave = null
+	var/turf/beside = null
+	var/cave_storey = -4
+	for (var/s in -4 to -20 step -1)
+		for (var/turf/T in block(locate(4, 4, 1), locate(27, 27, 1)))
+			if (!rock_cavern_cell(T, s))
+				continue
+			for (var/turf/N in orange(1, T))
+				if (N.x > 2 && N.y > 2 && N.x < 29 && N.y < 29 && !rock_cavern_cell(N, s) && !loft_at(N, s))
+					beside = N
+					break
+			if (beside)
+				cave = T
+				cave_storey = s
+				break
+		if (cave)
+			break
+	storey_rock_probe_assert(cave && beside, "a_cavern_in_the_seed")
+	rock_cavern_opened = 0
+	rock_storey_open(beside, cave_storey)
+	var/obj/structure/loft/cellar/rock/cavern/cave_floor = loft_at(cave, cave_storey)
+	storey_rock_probe_assert(istype(cave_floor) && rock_cavern_opened >= 1 && cave_floor.storey == cave_storey, "cavern_opens_on_break_in")
+	var/sealed = TRUE
+	for (var/obj/structure/loft/cellar/rock/cavern/C in world)
+		if (C.storey != cave_storey || QDELETED(C))
+			continue
+		for (var/turf/N in orange(1, get_turf(C)))
+			if (!loft_at(N, cave_storey) && !rock_face_at(N, cave_storey))
+				sealed = FALSE
+	storey_rock_probe_assert(sealed, "cavern_closed_in_by_faces")
+	storey_rock_probe_assert(!rock_cavern_cell(cave, cave_storey), "opened_cavern_is_not_hollow_again")
+	var/seen_pool = FALSE
+	var/seen_lava = FALSE
+	for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
+		for (var/s in list(-5, -9, -26, -30))
+			var/feature = rock_cavern_feature(T, s)
+			if (feature == "pool")
+				seen_pool = TRUE
+			if (feature == "lava")
+				storey_rock_probe_assert(s <= -25, "lava_only_in_the_deepest_rock")
+				seen_lava = TRUE
+	storey_rock_probe_assert(seen_pool && seen_lava, "pools_and_lava_in_the_seed")
+	var/turf/pool_turf = locate(28, 3, 1)
+	var/obj/structure/sink/puddle/nomosquitoes/cave/pool = new(pool_turf)
+	pool.storey_fitting_put(-6)
+	storey_rock_probe_assert(storey_of(pool) == -6 && pool.volume == 1000, "pool_on_its_storey")
+	var/obj/structure/cave_lava/lava = new(pool_turf)
+	lava.storey_fitting_put(-26)
+	storey_rock_probe_assert(lava.density && storey_of(lava) == -26 && lava.light_range == 3, "lava_blocks_and_glows")
+	map.rock_caverns = FALSE
+	var/hollow = 0
+	for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
+		if (rock_cavern_cell(T, -7))
+			hollow++
+	storey_rock_probe_assert(!hollow, "caverns_can_be_turned_off")
 
 /world/New()
 	OpenPort("none")

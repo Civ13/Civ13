@@ -341,8 +341,12 @@ var/global/datum/rock_floor_marker = null
 	if (!T)
 		return
 	for (var/turf/N in orange(1, T))
-		if (!loft_at(N, storey))
-			rock_face_make(N, storey)
+		if (loft_at(N, storey))
+			continue
+		// A natural cavern opens whole when it is reached (storey_rock_caverns.dm).
+		if (!rock_cavern_opening && rock_cavern_open(N, storey))
+			continue
+		rock_face_make(N, storey)
 
 //////// Digging ////////
 
@@ -427,7 +431,10 @@ var/global/datum/rock_floor_marker = null
 	var/held = vein
 	H.adaptStat("strength", 1)
 	resource_work_finished(H)
+	rock_cavern_opened = 0
 	rock_storey_open(T, storey)
+	if (rock_cavern_opened)
+		H.visible_message(SPAN_NOTICE("The rock gives way into a natural cavern!"), SPAN_NOTICE("The rock gives way into a natural cavern!"))
 	var/list/kind = rock_face_vein_kinds()[held]
 	if (kind)
 		rock_storey_drop(T, storey, kind[1], rand(kind[2], kind[3]))
