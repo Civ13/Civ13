@@ -31,6 +31,11 @@ var/global/list/naval_vessels = list()
 	var/list/legend = list()   // char -> list("turf" = type, "spawn" = list of types)
 	var/list/originals = list() // "x,y" -> the turf type found before the ship arrived.
 	var/list/allowed = list()  // Turf types the ship may move onto.
+	// A deck above the surface laid as a storey of the surface deck
+	// (vessel_storeys.dm) where there is no level above to put it on: its
+	// floor and fittings are things on the surface cells under it. 0 for a
+	// deck on a level of its own.
+	var/storey = 0
 
 /// Returns the cell spec at column u, row v of this level, or null outside the plan.
 /datum/vessel_level/proc/spec_at(u, v)
@@ -161,7 +166,7 @@ var/global/list/naval_vessels = list()
 /// Returns the vessel level on world level z, or null.
 /datum/vessel/proc/level_for_z(z)
 	for (var/datum/vessel_level/L in levels)
-		if (L.z == z)
+		if (L.z == z && !L.storey)
 			return L
 	return null
 
@@ -186,6 +191,8 @@ var/global/list/naval_vessels = list()
 	if (!placed)
 		return
 	for (var/datum/vessel_level/L in levels)
+		if (L.storey)
+			continue
 		for (var/v = 0, v < beam, v++)
 			for (var/u = 0, u < length, u++)
 				if (!L.spec_at(u, v))
@@ -231,6 +238,11 @@ var/global/list/naval_vessels = list()
 /datum/vessel/proc/assign_levels(z)
 	base_z = z
 	for (var/datum/vessel_level/L in levels)
+		L.storey = 0
+		if (L.dz > 0 && vessel_storey_decks(z))
+			L.z = z
+			L.storey = L.dz
+			continue
 		var/lz = L.dz ? (L.dz > 0 ? multiz_level_above(z) : multiz_level_below(z)) : z
 		if (!lz)
 			last_refusal = "no level [L.dz > 0 ? "above" : "below"] the surface for deck [L.dz]"
@@ -260,6 +272,7 @@ var/global/list/naval_vessels = list()
 	var/list/old_cells = cells()
 	for (var/turf/floor/sub_deck/T in old_cells)
 		flooding.unregister_turf(T)
+	clear_storey_decks()
 	placed = FALSE
 	var/old_bulk = wall_bulk_placement
 	wall_bulk_placement = TRUE
@@ -285,6 +298,8 @@ var/global/list/naval_vessels = list()
 			last_refusal = overhang
 			return FALSE
 	for (var/datum/vessel_level/L in levels)
+		if (L.storey)
+			continue
 		for (var/v = 0, v < beam, v++)
 			for (var/u = 0, u < length, u++)
 				var/list/spec = L.spec_at(u, v)
@@ -363,6 +378,9 @@ var/global/list/naval_vessels = list()
 					continue
 				if (!M.craft_cargo())
 					continue
+				// A plane or airship flying over her deck is not aboard (aircraft_surface_flight.dm).
+				if (M.aloft_in && aloft_carrier_up(M.aloft_in))
+					continue
 				aboard += M
 			cargo[S] = aboard
 		// What lay under the ship before, per level, and what lies under the
@@ -370,6 +388,8 @@ var/global/list/naval_vessels = list()
 		var/list/prior = list()
 		var/list/next = list()
 		for (var/datum/vessel_level/L in levels)
+			if (L.storey)
+				continue
 			prior[L] = L.originals
 			next[L] = list()
 		for (var/turf/D in dest_turfs)
@@ -386,7 +406,8 @@ var/global/list/naval_vessels = list()
 		dir = heading
 		placed = TRUE
 		for (var/datum/vessel_level/L in levels)
-			L.originals = next[L]
+			if (!L.storey)
+				L.originals = next[L]
 		// Write the decks.
 		var/list/moved_to = list()
 		for (var/turf/D in dest_turfs)
@@ -406,6 +427,9 @@ var/global/list/naval_vessels = list()
 		// cargo lists were taken before any turf changed.
 		// Wiring aboard keeps its links while she carries it
 		// (craft/rigid_move.dm).
+		// A new ship lays the floors and fittings of her storey decks.
+		if (!old_cells.len)
+			lay_storey_decks()
 		var/list/everything = list()
 		for (var/turf/S in cargo)
 			everything += cargo[S]
@@ -879,7 +903,7 @@ var/global/list/naval_vessels = list()
 		var/list/originals = list()
 		for (var/key in L.originals)
 			originals[key] = "[L.originals[key]]"
-		decks += list(list("dz" = L.dz, "originals" = originals))
+		decks += list(list("dz" = L.dz, "storey" = L.storey, "originals" = originals))
 	state["decks"] = decks
 	return json_encode(state)
 
@@ -908,10 +932,14 @@ var/global/list/naval_vessels = list()
 	var/list/decks = state["decks"]
 	for (var/datum/vessel_level/L in V.levels)
 		L.z = V.base_z + L.dz
+		L.storey = 0
 		L.originals = list()
 		for (var/list/deck in decks)
 			if (deck["dz"] != L.dz)
 				continue
+			if (deck["storey"])
+				L.z = V.base_z
+				L.storey = deck["storey"]
 			var/list/originals = deck["originals"]
 			for (var/key in originals)
 				var/original = text2path(originals[key])

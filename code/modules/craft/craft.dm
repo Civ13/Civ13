@@ -260,7 +260,8 @@ var/global/list/crafts = list()
 // passes over the ground under her (naval/air_hull_sky.dm).
 /// Returns TRUE when M on one of this body's tiles is carried with it.
 /datum/craft_body/proc/cargo_rides(atom/movable/M)
-	return TRUE
+	// What flies over her in the sky storey (aircraft_surface_flight.dm) is not on her deck.
+	return !M.aloft_in || !aloft_carrier_up(M.aloft_in)
 
 // A turf-built vessel (naval/vessel.dm) as a body. The vessel keeps every
 // rule it has; this only forwards.

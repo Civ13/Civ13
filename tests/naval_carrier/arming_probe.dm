@@ -215,7 +215,7 @@ var/process/explosion/naval_explosions
 	// Up and over the deck.
 	naval_fuel(A)
 	var/rolled = naval_roll(A, A.takeoff_roll + 2)
-	naval_check(A.airborne() && rolled == A.takeoff_roll && naval_frames_in(A, 3, 12, 14, 22, 25), "a deck roll lifts the plane into the air over the stern")
+	naval_check(A.airborne() && rolled == A.takeoff_roll && naval_frames_in(A, 2, 12, 14, 22, 25) && A.aloft_on_surface(), "a deck roll lifts the plane into the sky over the stern")
 	var/turf/centre = A.footprint_centre()
 	var/turf/floor/plating/carrier_deck/under = locate(centre.x, centre.y, 2)
 	naval_check(istype(under) && !under.cratered && under.aircraft_runway(), "the deck under the plane is sound")

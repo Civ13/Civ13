@@ -48,7 +48,8 @@ var/global/datum/air_hull_probe/air_hull_probe = new
 	return ticker && ticker.current_state == GAME_STATE_PLAYING
 
 /datum/air_hull_probe/proc/sky_ready()
-	return building_standing_present()
+	// A map whose houses go up in storeys keeps no standing upper level.
+	return building_standing_present() || !building_standing_wanted()
 
 /datum/air_hull_probe/proc/wait_for(proc_name, limit)
 	var/until = world.time + limit
@@ -948,6 +949,10 @@ var/global/datum/air_hull_probe/air_hull_probe = new
 			ticker.pregame_timeleft = 1
 		wait_for("playing", 3000)
 		wait_for("sky_ready", 600)
+		// A map that keeps no standing level (storeys_replace_levels) gets one
+		// here, so the legs over an old open-air level still have one.
+		if(!building_standing_present())
+			building_allocate_level(world.maxz + 1)
 		var/turf/start = null
 		var/sky_z = 0
 		for(var/level = 1 to world.maxz)

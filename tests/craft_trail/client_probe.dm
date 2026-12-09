@@ -71,7 +71,8 @@ var/global/datum/air_client_probe/air_client_probe = new
 	return ticker && processScheduler && processes && ticker.current_state >= GAME_STATE_PREGAME
 
 /datum/air_client_probe/proc/sky_ready()
-	return building_standing_present()
+	// A map whose houses go up in storeys keeps no standing upper level.
+	return building_standing_present() || !building_standing_wanted()
 
 /datum/air_client_probe/proc/lighting_settled()
 	return created_lighting_corners_and_overlays && !processes.time_of_day_change.updating_lighting

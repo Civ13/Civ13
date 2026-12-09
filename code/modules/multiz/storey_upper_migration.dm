@@ -69,6 +69,9 @@ var/global/storey_migration_holding = FALSE
 
 /// Returns TRUE when T, on an upper level, holds a vehicle: a flying airship, aircraft or pedal airship.
 /proc/storey_migration_vehicle_tile(turf/T)
+	// An aircraft carrier's island (naval/vessel_storeys.dm) belongs to its ship.
+	if (istype(T, /turf/floor/plating/carrier_deck))
+		return TRUE
 	if (locate(/obj/covers/airship_deck) in T)
 		return TRUE
 	for (var/obj/structure/S in T)
