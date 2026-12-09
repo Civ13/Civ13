@@ -1128,6 +1128,7 @@ Cellars go two storeys down. Under them lies solid rock, and you dig it with a *
 - **What stops you:** water or lava on the land above, a wall standing on the tile above, a ship, a tunnel shaft and the edge of the map are all rock you can't dig through.
 - **Dark:** a gallery is dark. You see only the tiles your lamps, torches and lanterns light down there. Light doesn't pass through rock, and you can't see past undug rock. Lights on the land above or in a cellar don't reach into the rock. Bring your own light.
 - **Temperature:** down to about the fifth storey under the ground, the rock holds the land's yearly average temperature. Deeper down it grows slowly warmer.
+- **Natural caverns:** now and then a face you break gives way into a natural cavern. The whole cavern opens at once, with its own rock faces all around it. Some caverns hold an **underground pool** you can drink and fill containers from. The water isn't clean, so boil it first. A pool slowly seeps back up after you take from it. Very deep down, a cavern may hold **lava** instead: it lights the cavern but blocks the way, and you can't dig through it.
 
 #### Balconies and railings
 
@@ -1355,6 +1356,10 @@ A roof keeps off the rain, but on its own it only breaks the wind, a few degrees
 **Fires.** A lit brazier, heat source, fireplace, big oven or running engine heats the room it stands in. A small, well-built room is warmed by one hearth; a large or draughty hall needs several fires, and a brazier in a barn with open doors does little. Out in the open, a fire only warms people within two tiles of it.
 
 **Chimneys.** A **chimney** (6 stone, Primitive Construction) carries a fire's warmth up to the storeys above. Build it on the upper floor straight over a fireplace, oven or brazier. It warms the room it stands in with half the heat of the fire below, and a second chimney on the floor above that carries half again. The top of the stack smokes while the fire below burns. Examine a chimney to see whether it is drawing heat.
+
+**Earth tubes.** An **earth tube** (8 clay, Irrigation) is the mouth of a fired-clay pipe laid through the earth under the floor. The air it draws up takes on the ground's steady temperature, so it cools a room in summer and warms it in winter, with no fire and no power. One tube serves about twenty tiles of room. It must stand on the ground floor or in a cellar, and it only works for the storey it stands on. Examine it to see how warm the air in its pipe is.
+
+**Heat pumps.** A **ground-source heat pump** (20 steel, Automation) runs a loop of pipe through the same steady earth and holds a room at about 21 C in any season. It needs power: drag an adjacent laid cable onto it, and click it to switch it on or off. One pump serves about forty tiles of a well-insulated room; a draughty or poorly walled room needs more. Like an earth tube, it must stand on the ground floor or in a cellar, and only works for its own storey. **Judge This Room** tells you how much the room's tubes and pumps are doing.
 
 Thick walls work the other way in hot lands: a closed earth or stone room stays cooler than the open in a desert summer.
 
