@@ -108,6 +108,9 @@
 		text += " Nothing better lies within about [PROSPECT_RANGE * 8] tiles."
 	// The auger also finds the water table (groundwater_basins.dm).
 	text += " Water lies about [round(well_water_table(T), 0.5)] spit\s down. [groundwater_text(T)]"
+	// Salt crusts in the samples: brine or rock salt may lie below (salt_ground.dm).
+	if (salt_ground_at(T))
+		text += " Salt crusts show in the samples: the ground here lies over a salt bed."
 	return text
 
 // Seismic survey set (Electricity; plan PR 5): geophones and a recorder map

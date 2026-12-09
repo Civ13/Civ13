@@ -252,6 +252,7 @@ var/global/datum/rock_floor_marker = null
 		"gold" = list(/obj/item/stack/ore/gold, 4, 4, "gold ore"),
 		"diamond" = list(/obj/item/stack/ore/diamond, 4, 4, "raw diamonds"),
 		"bauxite" = list(/obj/item/stack/ore/bauxite, 24, 36, "bauxite"),
+		"rocksalt" = list(/obj/item/weapon/reagent_containers/food/condiment/saltpile/rock, 2, 4, "lumps of rock salt"),
 	)
 
 // The chance, in percent, of each vein in the rock of depth under surface.
@@ -290,6 +291,7 @@ var/global/datum/rock_floor_marker = null
 	.["gold"] = gold_chance * continent_ore_factor("gold", surface, depth)
 	.["diamond"] = diamond_chance * continent_ore_factor("diamond", surface, depth)
 	.["bauxite"] = mining_bauxite_chance(area_above) * continent_ore_factor("bauxite", surface, depth)
+	.["rocksalt"] = salt_rock_chance(surface, depth) // salt_ground.dm
 
 /// Returns a repeatable value from 0 to 1 for the rock of storey at x, y.
 /proc/rock_face_roll(x, y, storey)
@@ -391,6 +393,13 @@ var/global/datum/rock_floor_marker = null
 /proc/rock_storey_drop(turf/T, storey, path, amount)
 	if (!T || !path || amount <= 0)
 		return null
+	// Things that are not stacks (lumps of rock salt) come out one by one.
+	if (!ispath(path, /obj/item/stack))
+		var/obj/item/O = null
+		for (var/i = 1 to amount)
+			O = new path(T)
+			O.loft_item_put_up(storey)
+		return O
 	var/obj/item/stack/S = new path(T, amount, FALSE)
 	if (!QDELETED(S))
 		S.amount = amount

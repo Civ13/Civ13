@@ -906,9 +906,12 @@
 				contaminant = accepted["amount"]
 				RG.note_food_toxin(dirty ? "unboiled water from a dirty [name] (fecal waste nearby) at ([x],[y],[z])" : "unboiled puddle water (15% fill roll) at ([x],[y],[z])")
 		accepted["amount"] = 0
+		var/brine_salt = 0
 		if (!QDELETED(RG) && RG.reagents)
-			RG.reagents.add_reagent(watertype, dose - contaminant, accepted_amount = accepted)
-		var/transferred = contaminant + accepted["amount"]
+			// A deep well over a salt bed draws brine (salt_ground.dm).
+			brine_salt = brine_fill(RG, dose - contaminant)
+			RG.reagents.add_reagent(watertype, dose - contaminant - brine_salt, accepted_amount = accepted)
+		var/transferred = contaminant + brine_salt + accepted["amount"]
 		if (transferred <= 0)
 			return
 		volume = max(0, volume - transferred)
