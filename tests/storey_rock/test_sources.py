@@ -40,7 +40,7 @@ class RockStoreySources(unittest.TestCase):
     def test_rock_never_stored_until_dug(self):
         # Faces come only from rock_faces_around, which runs when a tile opens.
         self.assertEqual(ROCK.count('rock_faces_around('), 2)
-        self.assertIn('rock_faces_around(T, storey)\n\treturn R', ROCK)
+        self.assertIn('rock_faces_around(T, storey)\n\t// New faces round the gallery', ROCK)
         self.assertIn('md5("[dug_underground_seed()]:rock:[storey]:[x]:[y]")', ROCK)
 
     def test_faces_never_opaque_and_on_their_storey(self):
