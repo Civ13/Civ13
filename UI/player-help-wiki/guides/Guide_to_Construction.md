@@ -1043,9 +1043,14 @@ How many storeys a land allows:
 
 | Land | Storeys |
 | --- | --- |
-| Every land, including [Gaia](../maps/Gaia.md) and [North and South America](../maps/The_Americas.md) | up to ten levels above the ground, as high as the supports carry (see below) |
+| [Gaia](../maps/Gaia.md) | storeys of the ground level only, as high as the supports carry (see below) |
+| Every other land, including [North and South America](../maps/The_Americas.md) | up to ten levels above the ground, as high as the supports carry (see below) |
+
+**On Gaia, houses go up in storeys** of the ground level instead of upper floors on a level above. A roof no longer adds an upper floor: it lays a **rooftop** over it, one storey above the highest floor under it, where people can walk. Build upward with [loft stairs and loft floors](#lofts): a loft floor laid where a rooftop is takes its place, and the rooftop moves up a storey. A wooden ladder stood against a storey is a ladder up to it, and **Climb Up** on a wall climbs onto the storey over it. A roof that comes down takes its rooftop with it. Stairs that would climb to a level above are refused there: build loft stairs instead.
 
 #### Building a second storey, step by step
+
+On Gaia, the roof from step 3 lays a rooftop instead of an upper floor. Climb onto it with a ladder or loft stairs and lay [loft floors](#lofts) over it: each one is the second storey's floor, and the rooftop moves up onto it, so there is no second roof to build in step 6. Steps 1, 2, 3 and 5 are the same.
 
 1. **Plan the foundation now** if you might ever want a third storey: lay a stone, brick or concrete floor wherever a ground-floor wall or pillar will stand (see Foundations below). You cannot add it under a wall later without taking the wall down.
 2. Build the ground-floor walls or pillars. Walls hold the roof tiles right next to them; a stone pillar reaches 2 tiles and a wooden roof support 3.
