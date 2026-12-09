@@ -43,6 +43,7 @@ var/butter_runtime_error = FALSE
 		butter_churn_checks()
 		butter_salt_checks()
 		butter_spread_checks()
+		butter_spread_loft_checks()
 		butter_pot_checks()
 	catch(var/exception/e)
 		butter_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -150,6 +151,34 @@ var/butter_wait_calls = 0
 	for (var/obj/item/I in stand)
 		qdel(I)
 	qdel(H)
+
+/proc/butter_spread_loft_checks()
+	var/turf/stand = locate(14, 14, 1)
+	var/turf/next_tile = locate(15, 14, 1)
+	var/obj/structure/loft/standing_floor = new(stand)
+	var/obj/structure/loft/next_floor = new(next_tile)
+	standing_floor.storey = 2
+	next_floor.storey = 2
+	standing_floor.hide_level = storey_hide_level(2)
+	next_floor.hide_level = storey_hide_level(2)
+	var/mob/living/human/butter_probe/H = new(stand)
+	H.loft_floor = standing_floor
+	var/obj/item/weapon/reagent_containers/food/snacks/butter/pat = new(stand)
+	H.put_in_hands(pat)
+	var/obj/item/weapon/reagent_containers/food/snacks/breadslice/slice = new(next_tile)
+	slice.loft_item_put_up(next_floor.storey)
+	butter_check(pat.loc == H && H.Adjacent(slice) && storey_of(slice) == 2, "the butter and loose upstairs bread are reachable")
+	var/handled = pat.resolve_attackby(slice, H)
+	var/obj/item/weapon/reagent_containers/food/snacks/buttered_bread/serving = locate() in next_tile
+	butter_check(handled && QDELETED(slice) && serving && serving.reagents.get_reagent_amount("butter") == 5, "the normal action butters the loose slice")
+	butter_check(serving && storey_of(serving) == 2 && H.Adjacent(serving), "the finished slice stays on the source loft and in reach")
+	qdel(H)
+	qdel(standing_floor)
+	qdel(next_floor)
+	if (serving)
+		qdel(serving)
+	if (pat)
+		qdel(pat)
 
 /proc/butter_pot_checks()
 	var/turf/stand = locate(20, 20, 1)

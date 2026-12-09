@@ -216,6 +216,8 @@
 	var/turf/T = get_turf(S)
 	var/held = (S.loc == user)
 	var/obj/item/weapon/reagent_containers/food/snacks/buttered_bread/BB = new(T)
+	if (!held)
+		S.loft_item_copy_to(BB)
 	// Butter is a topping, not a way to preserve the bread.
 	if (S.decay > 0)
 		BB.decaytimer = max(0, BB.decay - (S.decay - S.decaytimer))
