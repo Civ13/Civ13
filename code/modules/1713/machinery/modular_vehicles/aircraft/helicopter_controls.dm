@@ -110,7 +110,7 @@
 		return FALSE
 	if (moving && currentspeed > landing_gear)
 		return FALSE
-	var/down = multiz_level_below(flight_z())
+	var/down = landing_level()
 	if (!down)
 		return FALSE
 	var/hit = clear_at_level(down)
@@ -155,7 +155,8 @@
 	var/dx = (d & EAST) ? 1 : ((d & WEST) ? -1 : 0)
 	var/dy = (d & NORTH) ? 1 : ((d & SOUTH) ? -1 : 0)
 	var/z = flight_z()
-	var/hit = clear_at_level(z, dx, dy)
+	// On the surface level only the ground's height is in her way (below).
+	var/hit = aloft_on_surface() ? null : clear_at_level(z, dx, dy)
 	if (!hit && flight_state == AIRCRAFT_LOW)
 		var/ground = ground_z()
 		for (var/obj/structure/vehicleparts/frame/F in frames())

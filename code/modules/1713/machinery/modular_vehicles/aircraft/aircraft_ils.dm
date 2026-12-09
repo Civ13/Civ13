@@ -527,7 +527,8 @@ var/global/list/ils_stations
 		if (WEST)
 			dy = side
 	var/z = flight_z()
-	if (clear_at_level(z, dx, dy))
+	// On the surface level only the ground's height is in her way (below).
+	if (!aloft_on_surface() && clear_at_level(z, dx, dy))
 		return FALSE
 	if (flight_state == AIRCRAFT_LOW)
 		var/ground = ground_z()

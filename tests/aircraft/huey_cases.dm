@@ -108,7 +108,7 @@
 	aircraft_check(A.climb(M) && A.spooling && !A.airborne(), "Climb with the engine running spools the rotor up first")
 	aircraft_check(!A.climb(M), "a second Climb while spooling is refused")
 	aircraft_check(A.finish_spool() && A.airborne() && A.flight_state == AIRCRAFT_LOW && !A.spooling, "once spooled up it lifts off without a takeoff roll")
-	aircraft_check(huey_frames_z(A, 2) && E.z == 2 && M.z == 2 && aircraft_front_y(A) == y_before, "the airframe, its engine and the passenger rise straight up to the level above")
+	aircraft_check(aircraft_aloft(A) && E.aloft_in == A && M.aloft_in == A && aircraft_front_y(A) == y_before, "the airframe, its engine and the passenger lift straight up into the sky storey")
 	aircraft_check(A.altitude == 2 && A.collective == 1 && A.rotor_reading() == HELICOPTER_ROTOR_FLIGHT, "the skids leave the ground two levels up with the collective raised a notch and the rotor at flying speed")
 
 	// The collective: a notch up climbs a level a second, full up the load's rate, the middle holds a hover.
@@ -139,7 +139,7 @@
 	var/sx = mast.x
 	var/sy = mast.y
 	var/right = TURN_RIGHT(A.dir)
-	aircraft_check(A.cyclic_slide(1, M) && mast.x == sx + ((right & EAST) ? 1 : ((right & WEST) ? -1 : 0)) && mast.y == sy + ((right & NORTH) ? 1 : ((right & SOUTH) ? -1 : 0)) && huey_frames_z(A, 2), "the cyclic slips her a tile to her right without turning")
+	aircraft_check(A.cyclic_slide(1, M) && mast.x == sx + ((right & EAST) ? 1 : ((right & WEST) ? -1 : 0)) && mast.y == sy + ((right & NORTH) ? 1 : ((right & SOUTH) ? -1 : 0)) && aircraft_aloft(A), "the cyclic slips her a tile to her right without turning")
 	aircraft_check(!A.cyclic_slide(-1, M), "one side-slip a second")
 	A.slide_ready_at = 0
 	aircraft_check(A.cyclic_slide(-1, M) && mast.x == sx && mast.y == sy, "and back a tile to her left")
@@ -159,7 +159,7 @@
 	var/obj/item/vehicleparts/wheel/modular/aircraft/helicopter/cyclic = A.wheel
 	cyclic.lastdirchange = -1
 	var/old_dir = A.dir
-	aircraft_check(cyclic.turndir(null, "left") && A.dir != old_dir && !A.moving && A.currentspeed == 0 && huey_frames_z(A, 2), "a hovering helicopter turns on the spot and keeps hovering")
+	aircraft_check(cyclic.turndir(null, "left") && A.dir != old_dir && !A.moving && A.currentspeed == 0 && aircraft_aloft(A), "a hovering helicopter turns on the spot and keeps hovering")
 
 	// The secondary action at a standstill does not cut the engine in the air.
 	cyclic.secondary_attack_self(M)
@@ -172,7 +172,7 @@
 	aircraft_check(!A.descend(M) && A.airborne(), "setting down too fast is refused")
 	A.moving = FALSE
 	A.currentspeed = 0
-	aircraft_check(A.descend(M) && !A.airborne() && huey_frames_z(A, 1) && M.z == 1 && A.airframe_damage == 0 && !A.landing_gear_broken(), "at a hover it sets down gently on plain ground with the passenger")
+	aircraft_check(A.descend(M) && !A.airborne() && huey_frames_z(A, 1) && !M.aloft_in && A.airframe_damage == 0 && !A.landing_gear_broken(), "at a hover it sets down gently on plain ground with the passenger")
 	aircraft_check(!(A in airborne_aircraft), "it leaves the airborne list on landing")
 
 	// The panel on the ground: the rotor idles, then spools up.

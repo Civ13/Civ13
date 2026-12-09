@@ -45,8 +45,8 @@
 	if (!istype(G) || G.airborne())
 		return FALSE
 	var/up = flight_z()
-	var/hit = G.clear_at_level(up)
-	if (hit || !G.aircraft_shift(up))
+	var/hit = up == G.flight_z() ? null : G.clear_at_level(up)
+	if (hit || !G.aircraft_move_to_level(up))
 		tow_out.part("The tow line to \the [G] snaps as \the [src] lifts off!")
 		return FALSE
 	G.set_flight_state(AIRCRAFT_LOW)
@@ -245,15 +245,15 @@
 /obj/structure/vehicleparts/axis/aircraft/glider/proc/lift_off(new_altitude, message)
 	if (airborne())
 		return FALSE
-	var/up = multiz_level_above(flight_z())
+	var/up = takeoff_level()
 	if (!up)
 		pilot_message(SPAN_WARNING("There is no open sky above this place to fly into."))
 		return FALSE
-	var/hit = clear_at_level(up)
+	var/hit = up == flight_z() ? null : clear_at_level(up)
 	if (hit)
 		pilot_message(SPAN_WARNING("Something above blocks the climb: [hit]."))
 		return FALSE
-	if (!aircraft_shift(up))
+	if (!aircraft_move_to_level(up))
 		return FALSE
 	set_flight_state(AIRCRAFT_LOW)
 	altitude = new_altitude

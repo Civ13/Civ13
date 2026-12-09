@@ -177,7 +177,7 @@
 // on a broken landing gear, which a weld mends.
 /// Lands the aircraft roughly on the level down, adding airframe damage. Returns FALSE if it could not move there.
 /obj/structure/vehicleparts/axis/aircraft/proc/rough_landing(down)
-	if (!aircraft_shift(down))
+	if (!aircraft_move_to_level(down))
 		return FALSE
 	set_flight_state(AIRCRAFT_GROUND)
 	// Worn landing gear buckles too (aircraft_maintenance.dm).

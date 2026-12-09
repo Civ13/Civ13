@@ -32,6 +32,12 @@ practice level): the first is storey 1, the next storey 2.
 
 Tiles holding a vehicle (an airship's deck, an aircraft, a pedal airship) are
 left where they are: they are flying, and move to the surface with flight.
+
+Since step 4 (`aircraft_surface_flight.dm`), aircraft on every map fly on the
+level they take off from: airborne, the airframe and what was aboard at liftoff
+are a storey of the sky (`AIRCRAFT_SKY_STOREY`), drawn on the roof plane, and
+houses count as tall as their storeys. An aircraft found aloft over the open air
+of an old upper level comes down to the level below as before.
 Anything the migration cannot place stays where it was and is listed under
 `left_behind` in the report. Supports are not rechecked during the move, so
 nothing collapses because of it; the report counts storey floors that their

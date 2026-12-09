@@ -532,6 +532,10 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				qdel(PV)
 
 /// Rebuilds the list of things carried by the vehicle, optionally triggering mines.
+/// Returns FALSE when M on one of the frames is not aboard (an aircraft in the sky, aircraft_surface_flight.dm).
+/obj/structure/vehicleparts/axis/proc/cargo_aboard_ok(atom/movable/M)
+	return TRUE
+
 /obj/structure/vehicleparts/axis/proc/add_transporting(var/trigger_mines=TRUE)
 	transporting = list()
 	prune_turning_placeholders()
@@ -543,7 +547,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			continue
 		var/turf/T = get_turf(F)
 		for (var/atom/movable/M in T)
-			if (M.loc != T || QDELETED(M) || !M.craft_cargo() || !M.modular_cargo_on(F))
+			if (M.loc != T || QDELETED(M) || !M.craft_cargo() || !M.modular_cargo_on(F) || !cargo_aboard_ok(M))
 				continue
 			if (istype(M, /obj/item/weapon/grenade))
 				var/obj/item/weapon/grenade/G = M

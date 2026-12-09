@@ -537,6 +537,13 @@
 		loft_walker.loft_step(direct, loft_delay)
 		return
 
+	// Aboard an aircraft in the sky: walk across its frames (aircraft_surface_flight.dm).
+	if (mob.aloft_in && ishuman(mob) && aloft_aboard(mob))
+		var/mob/living/human/aloft_walker = mob
+		move_delay = world.time + mob.movement_delay()
+		aloft_walker.aloft_step(direct)
+		return
+
 	// On top of a vehicle: walk across its roof or jump off (vehicle_decks.dm).
 	if (mob.vehicle_deck && ishuman(mob))
 		var/mob/living/human/deck_rider = mob
