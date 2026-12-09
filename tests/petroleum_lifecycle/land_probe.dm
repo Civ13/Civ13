@@ -178,6 +178,32 @@ var/land_runtime_error = FALSE
 		land_check(RR.stroke_gain == 3 * D.stroke_gain && RR.gusher_risk(), "the rotary rig bores three times as fast and an uncased bore can gush")
 		RR.cased = TRUE
 		land_check(!RR.gusher_risk(), "a cased bore does not gush")
+		// Reservoirs at depth: richer fields lie deeper; a derrick reaches 12 storeys, a rotary rig 33.
+		var/depths_ok = TRUE
+		for (var/list/L in live + rich_cells)
+			var/r = land_oil_cell_richness(L[1], L[2])
+			var/d = land_oil_cell_depth(L[1], L[2])
+			if ((r == 1 && (d < 4 || d > 12)) || (r == 2 && (d < 8 || d > 20)) || (r == 3 && (d < 14 || d > 30)))
+				depths_ok = FALSE
+		var/list/dc = dry_cells[1]
+		land_check(depths_ok && !land_oil_cell_depth(dc[1], dc[2]), "fields lie at seeded depths by richness, none under dry ground")
+		var/turf/deep = locate(1 + c[1] * 8 + 6, 1 + c[2] * 8 + 6, 1)
+		var/deep_depth = land_oil_depth_at(deep)
+		var/obj/structure/oil_derrick/D4 = new(deep)
+		D4.bore_aim()
+		land_check(D4.bore_depth == 12 && D4.bore_needed == 1800, "a derrick over a deep field bores as far as it reaches")
+		D4.finish_bore()
+		land_check(!(locate(/obj/structure/oil_spring) in deep), "a derrick that can't reach the reservoir strikes nothing")
+		qdel(D4)
+		var/obj/structure/oil_derrick/rotary/RR2 = new(deep)
+		RR2.bore_aim()
+		land_check(RR2.bore_depth == deep_depth && RR2.bore_needed == deep_depth * 150, "a rotary rig bores down to the reservoir ([deep_depth])")
+		RR2.cased = TRUE
+		RR2.finish_bore()
+		land_check(locate(/obj/structure/oil_spring/wellhead) in deep, "the rotary rig strikes the deep reservoir")
+		qdel(RR2)
+		land_check(land_oil_reservoir_storey(deep, -deep_depth) && !land_oil_reservoir_storey(deep, -(deep_depth + 3)) && !land_oil_reservoir_storey(deep, 0), "oil seeps from the rock at the reservoir's depth only")
+		land_check(findtext(seismic_survey_report(deep), "storeys down"), "the seismic survey reads the depth")
 		var/obj/structure/oilwell/pump_jack/PJ = new(locate(1 + c[1] * 8 + 1, 1 + c[2] * 8 + 1, 1))
 		var/obj/item/weapon/reagent_containers/glass/barrel/PB = new(PJ)
 		PJ.work_barrel = PB

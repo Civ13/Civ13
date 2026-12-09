@@ -167,7 +167,9 @@
 		var/fx = 1 + best[3] * 8 + 3
 		var/fy = 1 + best[4] * 8 + 3
 		var/dir = (best[3] > cx ? EAST : (best[3] < cx ? WEST : 0)) | (best[4] > cy ? NORTH : (best[4] < cy ? SOUTH : 0))
-		lines += "a [land_oil_richness_word(best[1])] field [dir ? "about [best[2] * 8] tiles [dir2text(dir)], " : "under you, "]near [fx], [fy]"
+		// Reservoirs lie at depth (land_oil_fields.dm): the survey reads it.
+		var/depth = land_oil_cell_depth(best[3], best[4])
+		lines += "a [land_oil_richness_word(best[1])] field [dir ? "about [best[2] * 8] tiles [dir2text(dir)], " : "under you, "]near [fx], [fy], about [depth] storeys down"
 	return "Survey at [T.x], [T.y]: [english_list(lines, and_text = "; ", comma_text = "; ")]."
 
 #undef PROSPECT_TIME

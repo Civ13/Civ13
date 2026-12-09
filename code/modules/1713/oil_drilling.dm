@@ -14,7 +14,8 @@
 // workshop machine. Progress is saved; nothing ticks while nobody works.
 
 #define DERRICK_STROKE 50 // a stroke of the spring pole, in deciseconds
-#define DERRICK_BORE 1800 // seconds of hand work to strike oil
+#define DERRICK_BORE 1800 // seconds of hand work to strike oil (old bores begun before reservoirs had depth)
+#define DERRICK_BORE_PER_STOREY 150 // seconds of hand work to bore one storey deeper
 #define GUSHER_TIME 600
 #define GUSHER_LOSS 1000
 
@@ -31,6 +32,8 @@
 	var/bore = 0 // seconds of work done
 	var/bore_needed = DERRICK_BORE
 	var/stroke_gain = 5 // seconds of bore per stroke at hand speed
+	var/reach = 12 // storeys down this rig can bore (land_oil_cell_depth)
+	var/bore_depth = 0 // storeys down this bore aims for, set at its first stroke; 0 on old bores
 	var/working_state = "cable_derrick_working"
 	var/tmp/working = FALSE
 
@@ -38,8 +41,11 @@
 	. = ..()
 	if (bore >= bore_needed)
 		to_chat(user, SPAN_NOTICE("The bore is finished. Take the derrick down and set it up elsewhere."))
+	else if (bore_depth)
+		to_chat(user, SPAN_NOTICE("The bore is about [round(bore / DERRICK_BORE_PER_STOREY, 1)] storeys down."))
 	else
 		to_chat(user, SPAN_NOTICE("The bore is about [round(bore * 100 / bore_needed)]% of the way down."))
+	to_chat(user, SPAN_NOTICE("It can bore about [reach] storeys down."))
 
 // Why the derrick cannot bore here, or null.
 /// Returns the reason the derrick cannot bore at its tile, or null when it can.
@@ -70,6 +76,8 @@
 	working = TRUE
 	icon_state = working_state
 	H.visible_message(SPAN_NOTICE("[H] starts working \the [src]."), SPAN_NOTICE("You start working \the [src]. Keep at it to bore deeper."))
+	if (!bore)
+		bore_aim()
 	while (do_after(H, DERRICK_STROKE, src))
 		if (QDELETED(src) || bore_refusal())
 			break
@@ -81,6 +89,14 @@
 	if (!QDELETED(src))
 		icon_state = initial(icon_state)
 
+// A new bore goes down to the field under it, or as deep as the rig reaches
+// when there is none or it lies deeper (land_oil_fields.dm).
+/// Sets how deep this bore goes and the work that takes.
+/obj/structure/oil_derrick/proc/bore_aim()
+	var/depth = isturf(loc) ? land_oil_depth_at(loc) : 0
+	bore_depth = depth ? min(depth, reach) : reach
+	bore_needed = bore_depth * DERRICK_BORE_PER_STOREY
+
 /// Ends the bore: strikes oil and leaves a wellhead, or reports a dry hole.
 /obj/structure/oil_derrick/proc/finish_bore(mob/H)
 	bore = bore_needed
@@ -88,6 +104,9 @@
 	var/richness = land_oil_richness_at(T)
 	if (!richness)
 		visible_message(SPAN_WARNING("\The [src]'s bit comes up dry. There is no oil under this ground."))
+		return
+	if (bore_depth && land_oil_depth_at(T) > bore_depth)
+		visible_message(SPAN_WARNING("\The [src]'s bit comes up dry from [bore_depth] storeys down, as deep as it can bore, but the cuttings smell of oil. Something lies deeper: a rig that bores deeper may reach it."))
 		return
 	var/obj/structure/oil_spring/wellhead/W = new(T)
 	visible_message(SPAN_NOTICE("\The [src] strikes oil! A wellhead now caps the bore. Take the derrick down and build an oil well on it."))
@@ -151,6 +170,7 @@
 
 #undef DERRICK_STROKE
 #undef DERRICK_BORE
+#undef DERRICK_BORE_PER_STOREY
 #undef GUSHER_TIME
 #undef GUSHER_LOSS
 
@@ -164,6 +184,7 @@
 	working_state = "rotary_rig_working"
 	flammable = FALSE
 	stroke_gain = 15
+	reach = 33
 	var/cased = FALSE
 
 /obj/structure/oil_derrick/rotary/gusher_risk()
