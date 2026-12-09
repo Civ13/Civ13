@@ -285,7 +285,7 @@
 		if (T in moving)
 			continue
 		for (var/atom/movable/AM in T)
-			if (AM == src)
+			if (AM == src || storey_out_of_reach(AM, src))
 				continue
 			if (isliving(AM))
 				return "[AM] is standing in the pit."
@@ -324,7 +324,7 @@
 	var/list/cargo = list()
 	for (var/turf/T in moving_tiles(cars))
 		for (var/atom/movable/AM in T)
-			if (AM.loc == T && AM != src && train_platform_carries(AM))
+			if (AM.loc == T && AM != src && !storey_out_of_reach(AM, src) && train_platform_carries(AM))
 				cargo[AM] = rotated(T, angle)
 	for (var/obj/structure/rails/turntable/R in bridge_rails())
 		R.loc = rotated(R.loc, angle)
@@ -357,6 +357,8 @@
 // Whether user stands on the bridge or next to it.
 /// Returns TRUE when user is next to the bridge.
 /obj/structure/train_turntable/proc/in_reach(mob/user)
+	if (!ismob(user) || !isturf(user.loc) || user.z != z || storey_out_of_reach(user, src))
+		return FALSE
 	for (var/turf/T in bridge_tiles())
 		if (get_dist(user, T) <= 1)
 			return TRUE
