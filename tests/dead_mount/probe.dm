@@ -58,3 +58,22 @@ var/dm_runtime_error = FALSE
 	corpse.MouseDrop_T(B, B)
 	sleep(1)
 	dm_check(isnull(corpse.rider) && isnull(B.riding_mob), "dragging yourself onto a corpse does not mount it")
+
+
+	var/mob/living/simple_animal/horse/second = new(locate(6, 5, 1))
+	A.canmove = TRUE
+	A.stat = CONSCIOUS
+	A.lying = FALSE
+	A.prone = FALSE
+	var/turf/origin = get_turf(A)
+	dm_check(second.Adjacent(A) && A.riding && A.riding_mob == live, "a second horse is within reach of an already mounted rider")
+	second.MouseDrop_T(A, A)
+	var/kept_first = live.rider == A && live.ride && A.riding && A.riding_mob == live && !second.rider && !second.ride && A.loc == origin
+	dm_check(kept_first, "trying to mount a second horse leaves the first saddle intact")
+	if (!kept_first)
+		return
+	dm_check(!second.take_rider(A) && A.riding_mob == live && live.rider == A && !second.rider, "the final mounting step also refuses a rider claimed by another horse")
+	live.attack_hand(A)
+	dm_check(!A.riding && !A.riding_mob && !live.rider, "ordinary dismount releases the first saddle")
+	second.MouseDrop_T(A, A)
+	dm_check(A.riding && A.riding_mob == second && second.rider == A && !live.rider, "the other horse can be mounted after dismounting")

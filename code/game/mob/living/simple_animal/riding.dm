@@ -28,6 +28,9 @@
 			overlays -= cover_overlay
 
 /mob/living/simple_animal/MouseDrop_T(mob/living/M, mob/living/human/user)
+	if (can_ride && M == user && user && user.riding_mob != src && !QDELETED(user.riding_mob) && user.riding_mob.rider == user)
+		to_chat(user, SPAN_WARNING("Dismount before trying to ride another animal."))
+		return
 	if (can_ride && stat != DEAD && isnull(rider) && M == user && !user.lying && !user.prone && (!user.werewolf || user.body_build.name == "Default"))
 		var/mob/living/human/MM = M
 		M.visible_message("<span class='notice'>[M] starts trying to get on \the [src]'s back...</span>","<span class='notice'>You start trying to get on \the [src]'s back...</span>")
@@ -44,6 +47,11 @@
 // Puts H in the saddle at once (the end of a successful mount).
 /mob/living/simple_animal/proc/take_rider(mob/living/human/H)
 	if (!can_ride || stat == DEAD || !istype(H) || !isnull(rider))
+		return FALSE
+	// Only a reciprocal live claim blocks a new mount. An old, unmatched
+	// pointer on the human is not the same as being in another saddle.
+	var/mob/living/simple_animal/current_mount = H.riding_mob
+	if (!QDELETED(current_mount) && current_mount.rider == H)
 		return FALSE
 	// Animals stay on the ground storey: no mounting from a loft or crawlspace (storey_npcs.dm).
 	if (storey_out_of_reach(src, H))
