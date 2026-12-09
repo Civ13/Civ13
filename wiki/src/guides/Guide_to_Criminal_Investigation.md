@@ -24,7 +24,7 @@ Use fingerprint powder on a surface, such as a door, a weapon or a table. The pr
 
 ## Taking a person's prints
 
-Use a blank card on a person to press their fingers onto it. They have to take off their gloves, and a person who is not restrained can refuse unless they are on help intent or lying down. A card taken from a person carries their name. Cards lifted at a scene and cards taken from people cannot be combined.
+Use a blank card on a person to press their fingers onto it. They have to take off their gloves, and a person who is not restrained can refuse unless they are on help intent or lying down. A card taken from a person carries the name you know them by, or their description if you don't know their name (see [Knowing People](Guide_to_Knowing_People.md)). Cards lifted at a scene and cards taken from people cannot be combined.
 
 ## The fingerprint register
 
@@ -34,8 +34,14 @@ Use a blank card on a person to press their fingers onto it. They have to take o
 
 The register only knows the people whose cards have been filed, so take and file prints often.
 
+## Person records
+
+A [person record](Guide_to_Knowing_People.md#person-records) is a sheet of notes about one person. Use a fingerprint card taken from that person on the record to clip it on. Cards lifted at a scene can't be clipped.
+
+When you read a lifted card under the forensic microscope, the report also compares it with every person record you carry or that lies within a step of the microscope, including records in a folder or cabinet there. It says which record a print matches, or which records a smudged print could belong to. Keep the records of known people next to the microscope as a print file.
+
 ## Poison residue
 
 Use a swab kit on a weapon, cup or dish that held poison and choose **Poison Residue**. Put the swab on a slide and read it under the forensic microscope. The report names the poison, whether it came from a coated blade, arrow or dart or from a poisoned drink or meal. See the [Guide to Poisons](Guide_to_Poisons.md).
 
-See also: [Paperwork](Guide_to_Paperwork.md), [Factions, Provinces & Nations](Guide_to_Factions.md).
+See also: [Knowing People](Guide_to_Knowing_People.md), [Paperwork](Guide_to_Paperwork.md), [Factions, Provinces & Nations](Guide_to_Factions.md).
