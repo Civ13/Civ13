@@ -179,5 +179,43 @@ class LookUp(unittest.TestCase):
         self.assertIn('direction == UP && params && params2list(params)["alt"]', click)
 
 
+class OpenAirReferenceSafety(unittest.TestCase):
+    """Gaia crashed on 2026-12-08 with heap corruption reported from the proxy
+    check. Proxies, their Look Up masks and the clients holding them must not
+    keep references to each other once one side goes away."""
+
+    look_up = (ROOT / 'code/modules/multiz/look_up.dm').read_text(encoding='utf-8-sig')
+
+    def test_no_client_references_on_map_cells(self):
+        for text in (SOURCE, self.look_up):
+            self.assertNotIn('look_up_occluded_viewers', text)
+        self.assertIn('var/global/list/look_up_mask_clients\n', self.look_up)
+        self.assertNotIn('var/global/list/look_up_mask_clients =', self.look_up)
+
+    def test_deleted_proxy_drops_every_mask(self):
+        destroy = proc('/obj/effect/open_air_proxy/Destroy()')
+        self.assertLess(destroy.index('look_up_masks_drop(src)'), destroy.index('vis_contents.Cut()'))
+        conceal = proc('/client/proc/set_look_up_mask(atom/A, conceal)', self.look_up)
+        self.assertLess(conceal.index('if (QDELETED(A))'), conceal.index('look_up_projection_mask(A)'))
+        self.assertIn('mask.loc = null', conceal)
+        self.assertIn('LAZYREMOVE(look_up_mask_clients, src)', conceal)
+
+    def test_departing_client_drops_its_masks(self):
+        client = (ROOT / 'code/modules/client/client_procs.dm').read_text(encoding='utf-8-sig')
+        self.assertIn('clear_look_up_masks()', proc('/client/Del()', client))
+        self.assertIn('LAZYREMOVE(look_up_mask_clients, src)', proc('/client/proc/clear_look_up_masks()', self.look_up))
+
+    def test_proxy_never_follows_a_deleted_thing(self):
+        self.assertIn('if (QDELETED(A))\n\t\treturn null', proc('/proc/open_air_proxy_cell(atom/movable/A)'))
+        update = proc('/proc/open_air_proxy_update(atom/movable/A)')
+        self.assertIn('A.open_air_proxy = null\n\t\t\tqdel(P)', update)
+        self.assertIn('look_up_masks_follow(P, cell)', update)
+
+    def test_view_sync_never_edits_vis_contents_while_walking_it(self):
+        sync = proc('/obj/effect/open_air_view/proc/open_air_view_sync()')
+        self.assertIn('for (var/thing in vis_contents.Copy())', sync)
+        self.assertNotIn('for (var/thing in vis_contents)\n', sync)
+
+
 if __name__ == '__main__':
     unittest.main()

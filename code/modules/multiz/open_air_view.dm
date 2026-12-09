@@ -168,6 +168,11 @@ var/global/open_air_view_any = FALSE
 var/global/list/open_air_proxies = list()
 
 /obj/effect/open_air_proxy/Destroy()
+	// Nothing may keep a deleted proxy: a Look Up mask image sits on it and a
+	// client's mask list is keyed by it, and a proxy left to the collector's
+	// hard delete while it still shows something in vis_contents corrupted
+	// Gaia's reference counts (2026-12-08 crash).
+	look_up_masks_drop(src)
 	if (shows && shows.open_air_proxy == src)
 		shows.open_air_proxy = null
 	shows = null
@@ -178,6 +183,8 @@ var/global/list/open_air_proxies = list()
 // The open-air cell that shows the turf A stands on, or null.
 /// Returns the open air cell showing movable A, or null.
 /proc/open_air_proxy_cell(atom/movable/A)
+	if (QDELETED(A))
+		return null
 	var/turf/T = A.loc
 	if (!isturf(T) || !T.open_air_shown_by || !open_air_view_shows_movable(A) || istype(A, /obj/effect/open_air_proxy))
 		return null
@@ -194,6 +201,7 @@ var/global/list/open_air_proxies = list()
 	var/obj/effect/open_air_proxy/P = A.open_air_proxy
 	if (!cell)
 		if (P)
+			A.open_air_proxy = null
 			qdel(P)
 		return
 	if (!P || QDELETED(P))
@@ -212,15 +220,9 @@ var/global/list/open_air_proxies = list()
 	P.glide_size = A.glide_size
 	// A raw loc change: no Enter/Entered, so nothing falls through open air.
 	if (P.loc != cell)
-		var/turf/sky/building/previous = P.loc
 		P.loc = cell
 		// Proxies can enter a concealed projection before the next view refresh.
-		// Only the clients masking either cell need to reconsider this proxy.
-		for (var/client/viewer in previous?.look_up_occluded_viewers)
-			if (!(viewer in cell.look_up_occluded_viewers))
-				viewer.set_look_up_mask(P, FALSE)
-		for (var/client/viewer in cell.look_up_occluded_viewers)
-			viewer.set_look_up_mask(P, TRUE)
+		look_up_masks_follow(P, cell)
 	if (P.step_x != A.step_x)
 		P.step_x = A.step_x
 	if (P.step_y != A.step_y)
@@ -285,7 +287,7 @@ var/global/list/open_air_proxies = list()
 	// A turf's contents also list movables that only overlap it (a body
 	// stepping between tiles): each is shown once, by the view of its loc.
 	for (var/atom/movable/A in below)
-		if (A.loc == below && open_air_view_shows_movable(A))
+		if (A.loc == below && !QDELETED(A) && open_air_view_shows_movable(A))
 			if (open_air_view_proxies(A))
 				open_air_proxy_update(A)
 			else
@@ -293,7 +295,8 @@ var/global/list/open_air_proxies = list()
 	var/turf/sky/building/next = below
 	if (istype(next) && next.open_air_view)
 		want += next.open_air_view
-	for (var/thing in vis_contents)
+	// Never change vis_contents while walking it.
+	for (var/thing in vis_contents.Copy())
 		if (!(thing in want))
 			vis_contents -= thing
 	for (var/thing in want)

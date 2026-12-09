@@ -394,6 +394,9 @@
 		autofire = null
 	human_subtile_release_visuals()
 	clear_hover_name()
+	// Logout may not see the client on a disconnect, so drop the Look Up
+	// masks here too: no global list may keep a deleted client.
+	clear_look_up_masks()
 	webhook_send_logout(ckey)
 	player_activity.session_end(src)
 
