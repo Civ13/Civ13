@@ -102,6 +102,8 @@ AGENT_OBSERVE_MANUAL_NATIVE = frozenset({'tests/agent_observe/action_contract_pr
 AGENT_CI_DIGEST_OFFLINE_TESTS = frozenset({'tests/agent_ci_digest/test_ci_digest.py'})
 LOCAL_CI_OFFLINE_TESTS = frozenset({'tests/local_ci/test_local_ci.py'})
 FARMERS_ALMANAC_OFFLINE_TESTS = frozenset({'tests/farmers_almanac/test_farmers_almanac.py'})
+# Run by hand with the isolated ecology fixture runner; not admitted to hosted execution.
+FARMERS_ALMANAC_MANUAL_NATIVE = frozenset({'tests/farmers_almanac/shelter_probe.dm'})
 CROSSROADS_MALL_OFFLINE_TESTS = frozenset({'tests/crossroads_mall/test_crossroads_mall.py',
                                            'tests/crossroads_mall/build.py'})
 AMERICAS_MAPS_OFFLINE_TESTS = frozenset({'tests/americas_maps/test_americas_maps.py',
@@ -471,7 +473,7 @@ def introduced_tests(base, head, event):
             raise RuntimeError('Unregistered gaia-host executable test requires explicit CI review')
         if path.startswith('tests/showcase_rooms/') and PurePosixPath(path).suffix.lower() in {'.py', '.ps1', '.dm', '.sh'}:
             raise RuntimeError('Unregistered showcase-room executable test requires explicit CI review')
-        if path in FARMERS_ALMANAC_OFFLINE_TESTS:
+        if path in FARMERS_ALMANAC_OFFLINE_TESTS or path in FARMERS_ALMANAC_MANUAL_NATIVE:
             continue
         if path in CROSSROADS_MALL_OFFLINE_TESTS:
             continue
