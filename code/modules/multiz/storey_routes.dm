@@ -20,7 +20,8 @@
 	for (var/obj/structure/loft/P in loft_pieces)
 		if (P.z == z && P.x >= minx && P.x <= maxx && P.y >= miny && P.y <= maxy)
 			return TRUE
-	return FALSE
+	// Rock galleries are filed by map cell (storey_rock.dm).
+	return rock_floor_near(z, minx, maxx, miny, maxy)
 
 /// Returns the floor of storey on T someone could stand on (people there aside), or null.
 /proc/storey_route_floor(turf/T, storey)

@@ -74,6 +74,9 @@
 /proc/storey_cellar_dig_refusal(turf/T, storey)
 	if (!T || storey >= 0)
 		return "There is nothing to dig there."
+	// Under the earth lies rock: a pickaxe cuts steps into it (storey_rock.dm).
+	if (rock_storey(storey))
+		return "Solid rock lies under the earth here. Cut steps down into it with a pickaxe (use it in hand)."
 	if (!storey_hide_level(storey))
 		return "The cellar can't go any deeper here."
 	if (below_deck_hull_at(T))
@@ -116,6 +119,8 @@
 /proc/storey_cellar_widen_refusal(mob/living/human/user)
 	if (!istype(user) || !user.loft_floor || !user.loft_floor.earth_bound)
 		return "Dig cellar steps down first; then dig the cellar out wider from inside it."
+	if (rock_storey(user.loft_floor.storey))
+		return "This is solid rock. Break the rock face with a pickaxe."
 	if (!(user.dir in cardinal))
 		return "Face the earth you want to dig out."
 	return storey_cellar_dig_refusal(get_step(user, user.dir), user.loft_floor.storey)

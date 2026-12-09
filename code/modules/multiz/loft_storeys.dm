@@ -647,10 +647,12 @@ var/global/list/loft_treads = null
 			if (get_dist(here, T) > loft_floor.peek_sight)
 				. += T
 		return
-	// Dug into the earth (storey_cellars.dm): only the storey's own tiles are open.
+	// Dug into the earth (storey_cellars.dm): only the storey's own tiles are
+	// open, and the rock faces round a gallery (storey_rock.dm) stay in sight.
 	if (loft_floor.earth_bound)
+		var/rock = rock_storey(loft_floor.storey)
 		for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
-			if (T != here && !loft_at(T, loft_floor.storey))
+			if (T != here && !loft_at(T, loft_floor.storey) && !(rock && rock_face_at(T, loft_floor.storey)))
 				. += T
 		return
 	var/list/walls = null

@@ -1,0 +1,504 @@
+// Rock storeys: the solid rock under a land, dug storey by storey with no
+// z-level (docs/rock-storeys.md, phase 1 of the underground storeys plan).
+//
+// Under the earth of the cellar storeys (-1 and -2, storey_cellars.dm) lies
+// rock, from storey -3 down to the deepest storey there is (storey_hide_level).
+// Undug rock is not there at all: nothing exists for it, and it costs nothing.
+// It shows up only where it is needed:
+//
+// - a rock face (/obj/structure/rock_face) is made on an undug tile beside a
+//   dug one, on that storey, the moment its neighbour is dug out;
+// - what the face holds is rolled then from the land's seed for its tile and
+//   storey, so the same rock always holds the same thing, and a dug-out tile
+//   never fills in again;
+// - breaking a face with a pickaxe gives its stone and ore, turns it into the
+//   gallery's floor and makes faces on its own undug neighbours.
+//
+// So a gallery is its floor tiles and the ring of faces around them. A face is
+// a fitting of its storey (storey_fittings.dm): drawn and solid only there, and
+// never opaque, since an opaque object would blind every storey of its tile.
+// Someone down in the rock sees only the gallery and its faces; every tile past
+// them is blanked out for them alone (loft_walls_hidden_turfs, loft_storeys.dm).
+//
+// Unlike a cellar, rock is dug under anything: a road, a house, a field. Only
+// water or lava over the tile stops it (the sea and lakes go down storeys of
+// their own in a later phase), and a tunnel to the levels below (no gallery
+// through a shaft; tunnels start from a tile's lowest storey as before).
+//
+// How deep a storey lies sets what its rock holds, in four bands that stand in
+// for the four underground levels (underground_ores.dm): storeys -3 to -8 are
+// depth 1, -9 to -16 depth 2, -17 to -24 depth 3, and -25 and deeper depth 4.
+//
+// Rock floors never move, so they are filed by map cell (rock_floor_cells)
+// instead of on the world's list of loft pieces, which stays short for the
+// checks that walk it. While any rock floor exists, one marker stands for them
+// all on that list, so every check that asks whether the world has storeys
+// (length(loft_pieces)) still says yes.
+//
+// tests/storey_rock/probe.dm checks the faces, the seeded veins, the mining and
+// the steps down.
+
+#define ROCK_FACE_MINE_TIME 240 // a pickaxe on a cave rock tile, before the worker and tool
+#define ROCK_STEPS_TIME 400
+#define ROCK_FACE_STONE_MIN 8
+#define ROCK_FACE_STONE_MAX 12
+#define ROCK_BARREN_STONE_MIN 12
+#define ROCK_BARREN_STONE_MAX 18
+#define ROCK_STEPS_STONE 6
+#define ROCK_FLOOR_CELL 16 // tiles on a side of one cell of the rock floor index
+
+/// Returns TRUE when storey lies in the rock, under the earth of the cellars.
+/proc/rock_storey(storey)
+	return isnum(storey) && storey <= ROCK_STOREY_TOP
+
+/// Returns the underground depth (1 to 4) whose ores the rock of storey holds, or 0 above the rock.
+/proc/rock_storey_depth(storey)
+	if (!rock_storey(storey))
+		return 0
+	var/down = -storey
+	if (down <= 8)
+		return 1
+	if (down <= 16)
+		return 2
+	if (down <= 24)
+		return 3
+	return 4
+
+//////// The rock floor index ////////
+
+// Map cell key = the rock floors in it. Null until the first one is laid.
+var/global/list/rock_floor_cells = null
+var/global/rock_floor_count = null
+// What stands for every rock floor on the list of loft pieces (not a loft piece itself).
+var/global/datum/rock_floor_marker = null
+
+/// Returns the rock floor index key of the cell holding x, y on z.
+/proc/rock_floor_cell_key(z, x, y)
+	return "[z]:[round((x - 1) / ROCK_FLOOR_CELL)]:[round((y - 1) / ROCK_FLOOR_CELL)]"
+
+/// Files this rock floor in the index of its cell.
+/proc/rock_floor_index_add(obj/structure/loft/cellar/rock/R)
+	if (!R || !isturf(R.loc) || R.indexed_at)
+		return
+	if (!rock_floor_cells)
+		rock_floor_cells = list()
+	var/key = rock_floor_cell_key(R.z, R.x, R.y)
+	var/list/cell = rock_floor_cells[key]
+	if (!cell)
+		cell = list()
+		rock_floor_cells[key] = cell
+	cell += R
+	R.indexed_at = key
+	rock_floor_count = (rock_floor_count || 0) + 1
+	if (!rock_floor_marker)
+		rock_floor_marker = new /datum
+	LAZYDISTINCTADD(loft_pieces, rock_floor_marker)
+
+/// Takes this rock floor out of the index.
+/proc/rock_floor_index_remove(obj/structure/loft/cellar/rock/R)
+	if (!R || !R.indexed_at || !rock_floor_cells)
+		return
+	var/list/cell = rock_floor_cells[R.indexed_at]
+	if (cell)
+		cell -= R
+		if (!cell.len)
+			rock_floor_cells -= R.indexed_at
+	R.indexed_at = null
+	rock_floor_count = max(0, (rock_floor_count || 0) - 1)
+	if (!rock_floor_count && rock_floor_marker)
+		LAZYREMOVE(loft_pieces, rock_floor_marker)
+
+/// Returns TRUE when a rock floor lies on z within the box.
+/proc/rock_floor_near(z, minx, maxx, miny, maxy)
+	if (!rock_floor_count || !rock_floor_cells)
+		return FALSE
+	for (var/cx in round((minx - 1) / ROCK_FLOOR_CELL) to round((maxx - 1) / ROCK_FLOOR_CELL))
+		for (var/cy in round((miny - 1) / ROCK_FLOOR_CELL) to round((maxy - 1) / ROCK_FLOOR_CELL))
+			var/list/cell = rock_floor_cells["[z]:[cx]:[cy]"]
+			if (!cell)
+				continue
+			for (var/obj/structure/loft/cellar/rock/R in cell)
+				if (R.x >= minx && R.x <= maxx && R.y >= miny && R.y <= maxy)
+					return TRUE
+	return FALSE
+
+//////// The gallery floor ////////
+
+/obj/structure/loft/cellar/rock
+	name = "gallery floor"
+	desc = "Bare rock, cut level by the miners who dug this gallery."
+	color = "#7d756d"
+	step_volume = 25
+	label_text = "In the rock - take the steps to climb out"
+	climb_text = "You go down the steps into the rock."
+	edge_text = "Solid rock. Break the face with a pickaxe."
+	reach_out_text = "You can't reach up there from down in the rock."
+	reach_in_text = "You can't reach down into the rock."
+	var/tmp/indexed_at = null
+
+/obj/structure/loft/cellar/rock/persistence_runtime_var(key)
+	return key == "indexed_at" || ..()
+
+/obj/structure/loft/cellar/rock/loft_register()
+	rock_floor_index_add(src)
+	storey_plan_changed()
+
+/obj/structure/loft/cellar/rock/loft_unregister()
+	rock_floor_index_remove(src)
+	storey_plan_changed()
+
+/obj/structure/loft/cellar/rock/examine(mob/user)
+	. = ..()
+	to_chat(user, SPAN_NOTICE("[rock_storey_depth_text(storey)]"))
+
+/// Returns a line saying how deep storey lies.
+/proc/rock_storey_depth_text(storey)
+	return "This is [-storey] storeys under the ground."
+
+// Steps cut down into the rock.
+/obj/structure/loft_stairs/cellar/rock
+	name = "rock steps"
+	desc = "Steps cut down into the rock. Walk onto them the way they go down."
+	no_floor_text = "They lead down into solid rock."
+
+//////// Rock faces ////////
+
+/obj/structure/rock_face
+	name = "rock"
+	desc = "Solid rock."
+	icon = 'icons/turf/walls.dmi'
+	icon_state = "rock"
+	anchored = TRUE
+	density = TRUE
+	opacity = FALSE
+	not_movable = TRUE
+	not_disassemblable = TRUE
+	// The resource its vein holds ("copper", "coal"...), or null for bare stone.
+	var/vein = null
+	// The map's edge: nothing digs past it.
+	var/bedrock = FALSE
+	var/tmp/mining = FALSE
+
+/obj/structure/rock_face/persistence_runtime_var(key)
+	return key == "mining" || ..()
+
+/obj/structure/rock_face/after_load()
+	..()
+	rock_face_look()
+
+/// Draws this face: bare rock, bedrock or a vein showing in it.
+/obj/structure/rock_face/proc/rock_face_look()
+	overlays.Cut()
+	if (bedrock)
+		name = "bedrock"
+		desc = "Solid bedrock. Nothing can dig through it."
+		return
+	var/list/kind = rock_face_vein_kinds()[vein]
+	if (!kind)
+		name = "rock"
+		desc = "Solid rock."
+		return
+	var/obj/item/ore = kind[1]
+	name = "rock with [kind[4]]"
+	desc = "Solid rock with [kind[4]] showing in it."
+	var/image/streak = image(initial(ore.icon), initial(ore.icon_state))
+	streak.appearance_flags = RESET_COLOR
+	overlays += streak
+
+/obj/structure/rock_face/examine(mob/user)
+	. = ..()
+	to_chat(user, SPAN_NOTICE("[rock_storey_depth_text(storey_fitting)]"))
+
+/obj/structure/rock_face/attackby(obj/item/W, mob/user)
+	if (is_tool(W, TOOL_PICKAXE) && ishuman(user))
+		rock_face_mine(user, W)
+		return TRUE
+	if (is_tool(W, TOOL_SHOVEL))
+		to_chat(user, SPAN_WARNING("This is solid rock: break it with a pickaxe."))
+		return TRUE
+	return ..()
+
+/obj/structure/rock_face/ex_act(severity)
+	return
+
+/// Returns the rock face on storey at T, or null.
+/proc/rock_face_at(turf/T, storey)
+	if (!T)
+		return null
+	for (var/obj/structure/rock_face/F in T)
+		if (!QDELETED(F) && F.storey_fitting == storey)
+			return F
+	return null
+
+// Resource = ore type, least and most it gives, and what the face shows.
+/// Returns the table of veins a rock face may hold.
+/proc/rock_face_vein_kinds()
+	var/static/list/kinds = rock_face_vein_kinds_table()
+	return kinds
+
+/// Builds the table of veins a rock face may hold.
+/proc/rock_face_vein_kinds_table()
+	return list(
+		"copper" = list(/obj/item/stack/ore/copper, 12, 24, "copper ore"),
+		"tin" = list(/obj/item/stack/ore/tin, 12, 24, "tin ore"),
+		"iron" = list(/obj/item/stack/ore/iron, 12, 24, "iron ore"),
+		"zinc" = list(/obj/item/stack/ore/zinc, 12, 24, "calamine"),
+		"coal" = list(/obj/item/stack/ore/coal, 24, 32, "a coal seam"),
+		"saltpeter" = list(/obj/item/stack/ore/saltpeter, 8, 8, "saltpeter"),
+		"sulphur" = list(/obj/item/stack/ore/sulphur, 8, 8, "sulphur"),
+		"lead" = list(/obj/item/stack/ore/lead, 8, 8, "lead ore"),
+		"uranium" = list(/obj/item/stack/ore/uranium, 1, 1, "pitchblende"),
+		"silver" = list(/obj/item/stack/ore/silver, 4, 4, "silver ore"),
+		"gold" = list(/obj/item/stack/ore/gold, 4, 4, "gold ore"),
+		"diamond" = list(/obj/item/stack/ore/diamond, 4, 4, "raw diamonds"),
+		"bauxite" = list(/obj/item/stack/ore/bauxite, 24, 36, "bauxite"),
+	)
+
+// The chance, in percent, of each vein in the rock of depth under surface.
+// These are the rates a pickaxe finds breaking cave rock (mining_proc in
+// floor_attackby.dm), with the land's era gates and continent rates and the
+// ore factors of the depth: change both together.
+/// Returns each vein's percent chance in the rock under surface at depth.
+/proc/rock_face_vein_chances(turf/surface, depth)
+	. = list()
+	if (!surface || !map)
+		return
+	var/area/area_above = get_area(surface)
+	var/iron_chance = map.ordinal_age >= 1 ? 32 : 0
+	var/zinc_chance = map.ordinal_age >= 1 ? 6 : 0
+	var/fuel_chance = map.ordinal_age >= 2 && map.ID != MAP_ANTARCTICA ? 3 : 0
+	var/legacy_remaining = 80 - iron_chance
+	if (fuel_chance)
+		legacy_remaining *= 0.75
+	var/uranium_chance = map.ordinal_age >= 8 ? legacy_remaining * 0.05 : 0
+	legacy_remaining -= uranium_chance
+	var/silver_chance = legacy_remaining * 0.05
+	legacy_remaining -= silver_chance
+	var/gold_chance = legacy_remaining * 0.02
+	legacy_remaining -= gold_chance
+	var/diamond_chance = legacy_remaining * 0.01
+	.["copper"] = 12 * continent_ore_factor("copper", surface, depth)
+	.["tin"] = 8 * continent_ore_factor("tin", surface, depth)
+	.["iron"] = iron_chance * continent_ore_factor("iron", surface, depth)
+	.["zinc"] = zinc_chance * continent_ore_factor("zinc", surface, depth)
+	.["coal"] = 2 * fuel_chance * continent_ore_factor("coal", surface, depth)
+	.["saltpeter"] = fuel_chance * continent_ore_factor("saltpeter", surface, depth)
+	.["sulphur"] = fuel_chance * continent_ore_factor("sulphur", surface, depth)
+	.["lead"] = fuel_chance * continent_ore_factor("lead", surface, depth)
+	.["uranium"] = uranium_chance * continent_ore_factor("uranium", surface, depth)
+	.["silver"] = silver_chance * continent_ore_factor("silver", surface, depth)
+	.["gold"] = gold_chance * continent_ore_factor("gold", surface, depth)
+	.["diamond"] = diamond_chance * continent_ore_factor("diamond", surface, depth)
+	.["bauxite"] = mining_bauxite_chance(area_above) * continent_ore_factor("bauxite", surface, depth)
+
+/// Returns a repeatable value from 0 to 1 for the rock of storey at x, y.
+/proc/rock_face_roll(x, y, storey)
+	var/hash = md5("[dug_underground_seed()]:rock:[storey]:[x]:[y]")
+	return text2num(copytext(hash, 1, 7), 16) / 16777216
+
+// One roll per face, against the chances laid end to end: the same rock always
+// holds the same vein, and a face holds one vein at most.
+/// Returns the vein the rock of storey at T holds, or null for bare stone.
+/proc/rock_face_vein_at(turf/T, storey)
+	if (!T)
+		return null
+	var/list/chances = rock_face_vein_chances(T, rock_storey_depth(storey))
+	var/roll = rock_face_roll(T.x, T.y, storey) * 100
+	var/total = 0
+	for (var/resource in chances)
+		total += chances[resource]
+		if (roll < total)
+			return resource
+	return null
+
+/// Makes the rock face of storey on T, if it has none. Returns it.
+/proc/rock_face_make(turf/T, storey)
+	if (!T || !rock_storey(storey))
+		return null
+	var/obj/structure/rock_face/F = rock_face_at(T, storey)
+	if (F)
+		return F
+	F = new(T)
+	if (T.x <= 1 || T.y <= 1 || T.x >= world.maxx || T.y >= world.maxy)
+		F.bedrock = TRUE
+	else
+		F.vein = rock_face_vein_at(T, storey)
+	F.storey_fitting_put(storey)
+	F.rock_face_look()
+	return F
+
+/// Makes rock faces on storey round T wherever the rock there is not dug.
+/proc/rock_faces_around(turf/T, storey)
+	if (!T)
+		return
+	for (var/turf/N in orange(1, T))
+		if (!loft_at(N, storey))
+			rock_face_make(N, storey)
+
+//////// Digging ////////
+
+/// Returns why the rock of storey on T can't be dug out, or null.
+/proc/rock_storey_dig_refusal(turf/T, storey)
+	if (!T || !rock_storey(storey))
+		return "There is nothing to dig there."
+	if (!storey_hide_level(storey))
+		return "The rock can't be dug any deeper here."
+	if (T.x <= 1 || T.y <= 1 || T.x >= world.maxx || T.y >= world.maxy)
+		return "That is bedrock. Nothing digs through it."
+	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/lava))
+		return "Water seeps through the rock there. It can't be dug."
+	if (below_deck_hull_at(T))
+		return "You can't dig into a ship."
+	if (storey_tunnel_at(T))
+		return "A tunnel shaft goes down there. Fill it in first."
+	if (loft_at(T, storey))
+		return "That is already dug out."
+	return null
+
+/// Opens the rock of storey on T into gallery: lays its floor, takes its face away and makes faces round it. Returns the floor.
+/proc/rock_storey_open(turf/T, storey)
+	var/obj/structure/rock_face/F = rock_face_at(T, storey)
+	if (F)
+		qdel(F)
+	var/obj/structure/loft/cellar/rock/R = loft_at(T, storey)
+	if (!istype(R))
+		R = new(T)
+		R.storey = storey
+		R.hide_level = storey_hide_level(storey)
+		R.invisibility = R.hide_level
+	rock_faces_around(T, storey)
+	return R
+
+/// Puts a new stack of path, amount, on storey at T (never merged into what lies on another storey).
+/proc/rock_storey_drop(turf/T, storey, path, amount)
+	if (!T || !path || amount <= 0)
+		return null
+	var/obj/item/stack/S = new path(T, amount, FALSE)
+	if (!QDELETED(S))
+		S.amount = amount
+		S.update_icon()
+		S.loft_item_put_up(storey)
+	return S
+
+/// Breaks this face with pickaxe P: user gets its stone and any ore, and the gallery opens onto it. Returns TRUE when broken.
+/obj/structure/rock_face/proc/rock_face_mine(mob/living/human/H, obj/item/P)
+	var/storey = storey_fitting
+	var/turf/T = get_turf(src)
+	if (bedrock)
+		to_chat(H, SPAN_WARNING("This is bedrock. Nothing digs through it."))
+		return FALSE
+	var/why = rock_storey_dig_refusal(T, storey)
+	if (why)
+		to_chat(H, SPAN_WARNING(why))
+		return FALSE
+	if (storey_of(H) != storey)
+		to_chat(H, SPAN_WARNING("You can't reach that rock from here."))
+		return FALSE
+	if (mining)
+		to_chat(H, SPAN_WARNING("Someone is already breaking this rock."))
+		return FALSE
+	mining = TRUE
+	H.visible_message(SPAN_NOTICE("[H] starts to break the rock with \the [P]."), SPAN_NOTICE("You start to break the rock with \the [P]."))
+	playsound(T, 'sound/effects/pickaxe.ogg', 100, TRUE)
+	var/delay = resource_power_delay(H, work_delay(H, ROCK_FACE_MINE_TIME, WORK_MINE, P), 6)
+	if (!do_after(H, delay, src) || QDELETED(src))
+		mining = FALSE
+		return FALSE
+	mining = FALSE
+	why = rock_storey_dig_refusal(T, storey)
+	if (why || storey_of(H) != storey)
+		if (why)
+			to_chat(H, SPAN_WARNING(why))
+		return FALSE
+	var/held = vein
+	H.adaptStat("strength", 1)
+	resource_work_finished(H)
+	rock_storey_open(T, storey)
+	var/list/kind = rock_face_vein_kinds()[held]
+	if (kind)
+		rock_storey_drop(T, storey, kind[1], rand(kind[2], kind[3]))
+		rock_storey_drop(T, storey, /obj/item/stack/material/stone/quarried, rand(ROCK_FACE_STONE_MIN, ROCK_FACE_STONE_MAX))
+		note_field_work(H, "mining") // Natural Science field work (natural_science_work.dm).
+		to_chat(H, SPAN_GREEN_BOLD("You break out [kind[4]] with the stone!"))
+	else
+		rock_storey_drop(T, storey, /obj/item/stack/material/stone/quarried, rand(ROCK_BARREN_STONE_MIN, ROCK_BARREN_STONE_MAX))
+		to_chat(H, SPAN_NOTICE("You break the rock out into usable stone."))
+	return TRUE
+
+//////// Steps down into the rock ////////
+
+/// Returns why user cannot cut rock steps down from where they stand, facing the way they face, or null.
+/proc/rock_steps_refusal(mob/living/human/user)
+	if (!istype(user) || !isturf(user.loc))
+		return "You can't dig here."
+	var/from = storey_of(user)
+	if (!rock_storey(from - 1))
+		return "There is no rock under you yet: dig cellar steps down with a shovel first."
+	if (!user.loft_floor || !user.loft_floor.earth_bound)
+		return "Cut steps down from the floor of a cellar or a gallery."
+	var/turf/here = user.loc
+	var/turf/ahead = get_step(here, user.dir)
+	if (!ahead || !(user.dir in cardinal))
+		return "Face the way the steps should go down."
+	if (storey_tunnel_at(here))
+		return "A tunnel goes down here. Fill it in first."
+	for (var/obj/structure/loft_stairs/S in here)
+		if (S.from_storey == from || S.storey == from)
+			return "There are already steps here."
+	if (loft_at(ahead, from - 1))
+		return storey_tunnel_at(ahead) ? "A tunnel goes down there. Fill it in first." : null
+	return rock_storey_dig_refusal(ahead, from - 1)
+
+/// Cuts steps down into the rock from where user stands, toward the way they face. Returns TRUE when cut.
+/proc/rock_steps_cut(mob/living/human/user, obj/item/P)
+	var/why = rock_steps_refusal(user)
+	if (why)
+		to_chat(user, SPAN_WARNING(why))
+		return FALSE
+	var/turf/here = user.loc
+	var/face = user.dir
+	var/from = storey_of(user)
+	user.visible_message(SPAN_NOTICE("[user] starts cutting steps down into the rock."), SPAN_NOTICE("You start cutting steps down into the rock."))
+	playsound(here, 'sound/effects/pickaxe.ogg', 100, TRUE)
+	var/delay = resource_power_delay(user, work_delay(user, ROCK_STEPS_TIME, WORK_MINE, P), 6)
+	if (!do_after(user, delay, here) || user.loc != here || user.dir != face)
+		return FALSE
+	why = rock_steps_refusal(user)
+	if (why)
+		to_chat(user, SPAN_WARNING(why))
+		return FALSE
+	rock_steps_make(here, face, from)
+	user.adaptStat("strength", 1)
+	resource_work_finished(user)
+	rock_storey_drop(here, from, /obj/item/stack/material/stone/quarried, ROCK_STEPS_STONE)
+	to_chat(user, SPAN_NOTICE("You finish the steps down into the rock."))
+	return TRUE
+
+/// Cuts rock steps on here from storey from down toward face, opening the rock of the storey under the tile ahead. Returns the steps.
+/proc/rock_steps_make(turf/here, face, from)
+	var/turf/ahead = get_step(here, face)
+	rock_storey_open(ahead, from - 1)
+	var/obj/structure/loft_stairs/cellar/rock/S = new(here)
+	S.dir = face
+	S.from_storey = from
+	S.storey = from - 1
+	if (from < 0)
+		S.storey_fitting_put(from)
+	return S
+
+// A pickaxe used in hand down in a cellar or gallery offers to cut steps down.
+/obj/item/weapon/material/pickaxe/attack_self(mob/user)
+	if (ishuman(user) && user.loft_floor && user.loft_floor.earth_bound && rock_storey(storey_of(user) - 1))
+		if (WWinput(user, "Cut steps down into the rock, toward the way you face?", "Rock steps", "Cut", list("Cut", "Cancel")) == "Cut")
+			rock_steps_cut(user, src)
+		return
+	return ..()
+
+#undef ROCK_FACE_MINE_TIME
+#undef ROCK_STEPS_TIME
+#undef ROCK_FACE_STONE_MIN
+#undef ROCK_FACE_STONE_MAX
+#undef ROCK_BARREN_STONE_MIN
+#undef ROCK_BARREN_STONE_MAX
+#undef ROCK_STEPS_STONE
+#undef ROCK_FLOOR_CELL
