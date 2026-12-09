@@ -332,7 +332,7 @@
 				electrical_parts[E] = M
 			entries += list(E)
 			// Built or put down on one of her storeys (storey_fittings.dm).
-			var/on_storey = storey_of(M)
+			var/on_storey = storey_of_own(M)
 			if (on_storey)
 				entries += list(list("y", on_storey))
 			if (entries.len > AIRSHIP_VOYAGE_TILE_ENTRIES)
@@ -602,13 +602,13 @@
 
 // The receiving world reserves the whole footprint, never a lone pivot.
 /// Returns TRUE when the airship in record R can be laid out clear around pivot.
-/proc/airship_voyage_clear(list/R, turf/pivot)
+/proc/airship_voyage_clear(list/R, turf/pivot, sky_storey = FALSE)
 	if (!istype(pivot))
 		return FALSE
 	// Over the ground she arrives in its sky storey: the ground under her
 	// stays, and only what stands up there is in the way (air_hull_sky.dm).
-	if (!istype(pivot, /turf/sky))
-		if (!sky_storey_level(pivot.z))
+	if (sky_storey)
+		if (istype(pivot, /turf/sky) || !sky_storey_level(pivot.z))
 			return FALSE
 		for (var/list/tile in R["tiles"])
 			if (air_sky_obstacle(locate(pivot.x + tile[1], pivot.y + tile[2], pivot.z), null))
@@ -623,12 +623,22 @@
 				return FALSE
 	return TRUE
 
+/// Returns the level whose sky storey airships arrive in, or 0 where they still arrive on an open-air level.
+/proc/airship_sky_storey_z()
+	var/z = air_crossing_flight_z()
+	if (!z)
+		return 0
+	var/turf/middle = locate(max(1, round(world.maxx / 2)), max(1, round(world.maxy / 2)), z)
+	return (middle && !istype(middle, /turf/sky)) ? z : 0
+
 /// Finds a clear anchorage for the airship in record R, for an incoming or returning voyage. Returns a turf or null.
 /proc/airship_voyage_anchorage(list/R, incoming)
 	var/list/origin = R["origin"]
+	// Where airships fly in the sky storey, she arrives over the surface.
+	var/sky_z = airship_sky_storey_z()
 	if (!incoming)
 		var/turf/back = locate(origin[1], origin[2], origin[3])
-		if (airship_voyage_clear(R, back))
+		if (airship_voyage_clear(R, back, back && back.z == sky_z && !istype(back, /turf/sky)))
 			return back
 	var/side = R["side"]
 	if (!incoming)
@@ -643,11 +653,9 @@
 	var/start = isnum(along) ? 1 + round(along * (length - 1)) : clamp(horizontal ? origin[1] : origin[2], 1, length)
 	// Search from the lowest eligible flight levels first. Keep the candidate
 	// budget bounded on tall maps and prefer a little room from the edge.
-	// Where airships fly in the sky storey, she arrives over the surface.
-	var/flight_z = air_crossing_flight_z()
 	var/list/levels = list()
-	if (flight_z && !istype(locate(1, 1, flight_z), /turf/sky))
-		levels += flight_z
+	if (sky_z)
+		levels += sky_z
 	else
 		for (var/z = 2, z <= min(world.maxz, 9), z++)
 			levels += z
@@ -669,7 +677,7 @@
 							if (SOUTH) T = locate(at, depth, z)
 							if (EAST) T = locate(world.maxx + 1 - depth, at, z)
 							if (WEST) T = locate(depth, at, z)
-						if (airship_voyage_clear(R, T))
+						if (airship_voyage_clear(R, T, !!sky_z))
 							return T
 	return null
 
@@ -722,7 +730,7 @@
 
 /// Rebuilds the airship in record R around pivot for the given flight. Returns the new helm, or null.
 /proc/airship_voyage_build(list/R, turf/pivot, flight)
-	if (!airship_voyage_record_ok(R) || !airship_voyage_clear(R, pivot))
+	if (!airship_voyage_record_ok(R) || !airship_voyage_clear(R, pivot, !istype(pivot, /turf/sky)))
 		return null
 	var/list/view
 	var/list/electrical

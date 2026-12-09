@@ -1338,6 +1338,12 @@ var/global/list/loft_treads = null
 		var/atom/movable/AM = A
 		if (AM.aloft_in && aloft_aboard(AM))
 			return AIRCRAFT_SKY_STOREY
+	return storey_of_own(A)
+
+// The storey A stands on within whatever carries it, the sky storey aside: a
+// voyage packs an airship's upper deck by it (airship_voyage.dm).
+/// Returns the storey A stands on, not counting the sky storey of an aircraft or airship it is aboard.
+/proc/storey_of_own(atom/A)
 	if (ismob(A))
 		var/mob/M = A
 		return M.loft_floor ? M.loft_floor.storey : 0

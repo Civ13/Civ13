@@ -624,6 +624,10 @@ var/global/datum/air_hull_probe/air_hull_probe = new
 	ahead.loc = null
 	var/obj/structure/loft/built/storey_ahead = new(sky(g, 6, 1, g.z))
 	storey_ahead.storey = 1
+	// The refused hop stopped her: under way again.
+	C.last_refusal = null
+	C.set_anchor(FALSE)
+	C.speed = VESSEL_SPEED_SLOW
 	expect(!C.sail_hop() && findtext(C.last_refusal, "storey"), "an upper storey ahead did not stop her: [C.last_refusal]")
 	storey_ahead.loc = null
 	C.set_anchor(TRUE)
