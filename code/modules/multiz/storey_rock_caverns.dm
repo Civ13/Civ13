@@ -32,6 +32,9 @@
 var/global/rock_cavern_opening = FALSE
 // Cavern tiles opened since it was last cleared (rock_face_mine reads it).
 var/global/rock_cavern_opened = 0
+// The flooded passage the opening cavern's water joins, and how full it starts (storey_rock_floods.dm).
+var/global/rock_cavern_passage = null
+var/global/rock_cavern_flood_share = 1
 
 /// Returns a repeatable value from 0 to 1 for salt on the rock of storey at x, y.
 /proc/rock_cavern_jitter(salt, x, y, storey)
@@ -63,6 +66,8 @@ var/global/rock_cavern_opened = 0
 	if (rock_cavern_opening || !rock_cavern_cell(start, storey))
 		return 0
 	rock_cavern_opening = TRUE
+	rock_cavern_passage = "[start.x],[start.y],[storey]"
+	rock_cavern_flood_share = rock_flood_start_share(start, storey)
 	var/opened = 0
 	try
 		var/list/queue = list(start)
@@ -99,7 +104,12 @@ var/global/rock_cavern_opened = 0
 	R.storey = storey
 	R.hide_level = storey_hide_level(storey)
 	R.invisibility = R.hide_level
-	switch (rock_cavern_feature(T, storey))
+	var/feature = rock_cavern_feature(T, storey)
+	// Part of some caverns is under water (storey_rock_floods.dm).
+	if (feature != "lava" && rock_flood_cell(T, storey))
+		rock_flood_lay(T, storey, rock_cavern_passage, rock_cavern_flood_share)
+		return R
+	switch (feature)
 		if ("lava")
 			var/obj/structure/cave_lava/L = new(T)
 			L.storey_fitting_put(storey)

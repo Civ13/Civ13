@@ -208,6 +208,9 @@ var/global/datum/rock_floor_marker = null
 /obj/structure/rock_face/examine(mob/user)
 	. = ..()
 	to_chat(user, SPAN_NOTICE("[rock_storey_depth_text(storey_fitting)]"))
+	// The sign of a flooded passage behind it (storey_rock_floods.dm).
+	if (!bedrock && rock_flood_seeps(get_turf(src), storey_fitting))
+		to_chat(user, SPAN_WARNING("Water weeps from cracks in this rock: there is standing water behind it."))
 
 /obj/structure/rock_face/attackby(obj/item/W, mob/user)
 	if (is_tool(W, TOOL_PICKAXE) && ishuman(user))
@@ -420,6 +423,10 @@ var/global/datum/rock_floor_marker = null
 		return FALSE
 	if (storey_of(H) != storey)
 		to_chat(H, SPAN_WARNING("You can't reach that rock from here."))
+		return FALSE
+	// No one swings a pick under water (storey_rock_floods.dm).
+	if (rock_flood_share(get_turf(H), storey) >= STOREY_WATER_WET)
+		to_chat(H, SPAN_WARNING("You can't swing a pick under water. Drain the passage first."))
 		return FALSE
 	if (mining)
 		to_chat(H, SPAN_WARNING("Someone is already breaking this rock."))
