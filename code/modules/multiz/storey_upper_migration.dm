@@ -121,7 +121,7 @@ var/global/storey_migration_holding = FALSE
 	C.building_pair_id = null
 	C.building_roof_z = 0
 
-/// Adds one to report[key][name], making the inner list when needed.
+/// Adds one to `report[key][name]`, making the inner list when needed.
 /proc/storey_migration_count(list/report, key, name)
 	var/list/counts = report[key]
 	if (!counts)
