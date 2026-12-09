@@ -140,8 +140,8 @@ class PlumbedToiletContract(unittest.TestCase):
         self.assertIn('var/dose = min(requested, volume)', fill)
         self.assertIn('min(1, dose), accepted_amount = accepted', fill)
         self.assertIn('dose * 0.05, accepted_amount = accepted', fill)
-        self.assertIn('add_reagent(watertype, dose - contaminant, accepted_amount = accepted)', fill)
-        self.assertIn('var/transferred = contaminant + accepted["amount"]', fill)
+        self.assertIn('add_reagent(watertype, dose - contaminant - brine_salt, accepted_amount = accepted)', fill)
+        self.assertIn('var/transferred = contaminant + brine_salt + accepted["amount"]', fill)
         self.assertIn('volume = max(0, volume - transferred)', fill)
         self.assertNotIn('volume -= min(RG.volume - RG.reagents.total_volume', fill)
 
