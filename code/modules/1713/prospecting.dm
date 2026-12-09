@@ -106,6 +106,8 @@
 		text += " The rock layers suggest [land_oil_richness_word(best) == "rich" ? "rich" : "better"] oil [best_dist <= 1 ? "close by" : "some way off"] to the [direction ? dir2text(direction) : "north"]."
 	else
 		text += " Nothing better lies within about [PROSPECT_RANGE * 8] tiles."
+	// The auger also finds the water table (groundwater_basins.dm).
+	text += " Water lies about [round(well_water_table(T), 0.5)] spit\s down. [groundwater_text(T)]"
 	return text
 
 // Seismic survey set (Electricity; plan PR 5): geophones and a recorder map

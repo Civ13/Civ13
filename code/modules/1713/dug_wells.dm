@@ -75,6 +75,8 @@
 				. += 0.5
 			if ("jungle")
 				. -= 0.5
+	// A drawn-down groundwater basin sinks the table under all of it (groundwater_basins.dm).
+	. += groundwater_drawdown_at(T)
 	. = max(WELL_TABLE_MIN, .)
 
 // What a digger can tell about the water from the earth at a given depth.
@@ -182,7 +184,10 @@
 	max_volume = round(min(WELL_VOLUME_MAX, column * WELL_VOLUME_PER_LEVEL))
 	var/minutes = dug_settled_at ? max(0, world.time - dug_settled_at) / 600 : 0
 	dug_settled_at = world.time
-	volume += minutes * min(column, WELL_RECHARGE_LEVELS) * WELL_RECHARGE_PER_LEVEL * dug_recharge_factor()
+	var/seeped = minutes * min(column, WELL_RECHARGE_LEVELS) * WELL_RECHARGE_PER_LEVEL * dug_recharge_factor()
+	seeped = min(seeped, max(0, max_volume - volume))
+	// What seeps in comes out of the groundwater basin (groundwater_basins.dm).
+	volume += groundwater_draw(get_turf(src), seeped)
 	volume = clamp(volume, 0, max_volume)
 
 /// Returns TRUE when the well should not recharge. Never by default.
@@ -201,7 +206,10 @@
 
 /// Tells user how deep the well is and how much water it holds.
 /obj/structure/sink/proc/dug_examine(mob/user)
-	if (!dug_depth || !within_reach(src, user, 2))
+	if (!within_reach(src, user, 2))
+		return
+	if (!dug_depth)
+		groundwater_spring_examine(user) // groundwater_basins.dm
 		return
 	dug_settle()
 	var/table = dug_table()

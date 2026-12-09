@@ -832,6 +832,12 @@ SUITES = {
             'code/modules/multiz/structures.dm',
             'code/modules/1713/tools.dm',
             'code/modules/1713/underground_excavation.dm')},
+    # Groundwater basins: wells and springs share a seeded supply (phase 2c).
+    'groundwater': {'files': ('tests/groundwater/test_sources.py',),
+        'paths': ('tests/groundwater/', 'code/modules/1713/groundwater_basins.dm', 'docs/groundwater.md'), 'shared_paths': (
+            'code/modules/1713/dug_wells.dm',
+            'code/modules/1713/prospecting.dm',
+            'code/game/objects/structures/watercloset.dm')},
     # Rock storeys under the cellars: faces on demand, seeded veins, the floor index.
     'storey_rock': {'files': ('tests/storey_rock/test_sources.py', 'tests/storey_rock/test_ground_heat.py'),
         'paths': ('tests/storey_rock/', 'code/modules/multiz/storey_rock.dm', 'code/modules/multiz/storey_rock_caverns.dm', 'code/modules/multiz/storey_cave_fauna.dm',
