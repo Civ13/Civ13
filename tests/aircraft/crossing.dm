@@ -122,6 +122,34 @@
 	qdel(passenger)
 	qdel(B)
 
+	// ---- Arriving over the surface (aircraft_surface_flight.dm) ----
+	// Where the surface is not open sky she flies in as a storey of the sky over
+	// the ground: the people and things under her stay on the ground.
+	var/turf/ground_pivot = locate(12, 20, 1)
+	var/mob/living/aircraft_probe/under = new(ground_pivot)
+	var/obj/item/litter = new /obj/item(ground_pivot)
+	aircraft_check(air_crossing_clear(record, ground_pivot), "open ground with people on it is clear to fly in over")
+	var/obj/structure/aircraft_probe_wall/tall = new(locate(13, 20, 1))
+	aircraft_check(air_crossing_clear(record, ground_pivot), "a wall low under her is no bar either")
+	qdel(tall)
+	var/obj/structure/vehicleparts/axis/aircraft/SB = air_crossing_build(plane, ground_pivot, "gaia-1-3")
+	aircraft_check(istype(SB) && SB.flight_state == AIRCRAFT_CRUISE && aircraft_aloft(SB), "she is built flying on the surface, up in the sky storey ([SB ? "state [SB.flight_state] z [SB.flight_z()] own [SB.flies_on_own_level()] frames1 [aircraft_frames_z(SB, 1)]" : "not built"])")
+	aircraft_check(SB && !under.aloft_in && !litter.aloft_in && !(under in SB.transporting) && !(litter in SB.transporting), "nobody and nothing on the ground under her is taken aboard")
+	aircraft_check(SB && !air_crossing_clear(record, ground_pivot), "where she flies no second plane comes in")
+	var/mob/living/human/arriving = aircraft_bailout_human(get_turf(SB))
+	var/list/arrival = list("flight" = "gaia-1-3", "pilot" = 0)
+	air_crossing_arrived(arriving, arrival, TRUE)
+	aircraft_check(SB && arriving.aloft_in == SB && (arriving in SB.transporting), "her crew arrive aboard her, not on the ground under her")
+	qdel(arriving)
+	qdel(under)
+	qdel(litter)
+	if (SB)
+		air_crossing_planes -= SB
+		for (var/atom/movable/part in SB.components.Copy())
+			if (part != SB)
+				qdel(part)
+		qdel(SB)
+
 	// ---- Over linked edges (aircraft_edge.dm) ----
 	var/list/R = air_edge_route("europe", "east", 0.5)
 	aircraft_check(islist(R) && R[1] == "asia" && R[2] == "west" && R[3] == 0.5 && R[4] == 1, "off Europe's east edge she flies straight into Asia, one leg ([islist(R) ? jointext(R, ",") : R])")

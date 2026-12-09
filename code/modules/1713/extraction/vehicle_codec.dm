@@ -42,6 +42,8 @@
 	var/ignore_ground = FALSE
 	// A plane flying in from another land (aircraft_crossing.dm) is built in open sky.
 	var/allow_sky = FALSE
+	// Built up in the sky storey over the ground (aircraft_surface_flight.dm): any open tile, whatever stands on it.
+	var/aloft = FALSE
 	var/list/objects
 	var/list/index
 	// Everything the last decode() built, so a caller can mark it for saving.
@@ -463,6 +465,10 @@
 		for (var/list/N in nodes)
 			if (N["parent"]) continue
 			var/turf/T = locate(destination.x + N["dx"], destination.y + N["dy"], destination.z)
+			if (aloft)
+				if (!T || T.density) return null
+				targets |= T
+				continue
 			if (!(istype(T, /turf/floor) || (allow_sky && istype(T, /turf/sky/building))) || T.density) return null
 			if (!(T in targets))
 				for (var/atom/movable/O in T)

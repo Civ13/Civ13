@@ -42,7 +42,8 @@
 	// Aboard an aircraft: anyone on one of her frames while she is off the ground.
 	for (var/obj/structure/vehicleparts/frame/F in T)
 		var/obj/structure/vehicleparts/axis/aircraft/A = F.axis
-		if (istype(A) && A.airborne())
+		// In the sky storey only those aboard her, not the ground under her (aircraft_surface_flight.dm).
+		if (istype(A) && A.airborne() && (aloft_in == A || !A.aloft_on_surface()))
 			return A.flight_state == AIRCRAFT_CRUISE ? FLIGHT_VIEW_STAGES_HIGH : FLIGHT_VIEW_STAGES_LOW
 	// On the deck of a built airship that is off the ground.
 	var/datum/craft/air/C = craft_at(T)
