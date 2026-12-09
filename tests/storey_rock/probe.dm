@@ -244,6 +244,7 @@ var/storey_rock_probe_checks = 0
 	storey_rock_probe_assert(climate_annual_mean("temperate") == 9 && climate_annual_mean("tundra") == -10 && climate_annual_mean("nowhere") == 20, "annual_means")
 	storey_rock_probe_assert(ground_storey_temperature("temperate", -1, 30) == 12 && ground_storey_temperature("temperate", -1, -20) == 5, "first_storey_feels_a_little_season")
 	storey_rock_probe_assert(ground_storey_temperature("temperate", -2, 35) == 9 && ground_storey_temperature("temperate", -5, -30) == 9 && ground_storey_temperature("tundra", -3, 15) == -10, "steady_from_the_second_storey")
+	storey_rock_probe_assert(ground_storey_temperature("semiarid", -4, 0) == 16, "rounded_to_the_nearest_degree")
 	storey_rock_probe_assert(ground_storey_temperature("temperate", -9, 0) == 11 && ground_storey_temperature("temperate", -33, 0) == 23, "warmer_with_depth")
 	var/mob/living/human/storey_rock_probe/cal = storey_rock_probe_actor(11, 10, "Cal")
 	cal.loft_board(R1)
@@ -254,7 +255,7 @@ var/storey_rock_probe_checks = 0
 	crate.loft_item_put_up(-2)
 	storey_rock_probe_assert(ground_storey_of(crate) == -2 && turf_in_cool_cellar(crate), "things_in_the_cellar_keep_cool")
 	var/area/cal_area = get_area(cal)
-	storey_rock_probe_assert(get_temp(cal) == round(climate_annual_mean(cal_area.climate)), "gallery_air_is_the_annual_mean ([get_temp(cal)])")
+	storey_rock_probe_assert(get_temp(cal) == ground_storey_temperature(cal_area.climate, -3, 40), "gallery_air_is_the_annual_mean ([get_temp(cal)])")
 
 /world/New()
 	OpenPort("none")

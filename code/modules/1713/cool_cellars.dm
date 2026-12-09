@@ -68,10 +68,10 @@
 /proc/ground_storey_temperature(climate, storey, season_temp)
 	var/mean = climate_annual_mean(climate)
 	if (storey >= -1)
-		return round(mean + (season_temp - mean) * GROUND_SHALLOW_SEASON_SHARE)
+		return round(mean + (season_temp - mean) * GROUND_SHALLOW_SEASON_SHARE, 1)
 	if (storey >= GROUND_STEADY_DEEPEST)
-		return round(mean)
-	return round(mean + (GROUND_STEADY_DEEPEST - storey) * GROUND_WARMING_PER_STOREY)
+		return round(mean, 1)
+	return round(mean + (GROUND_STEADY_DEEPEST - storey) * GROUND_WARMING_PER_STOREY, 1)
 
 // One food decay step, slowed when the food sits in a cellar. Steps that are
 // already as slow as a freezer stay as they are.
