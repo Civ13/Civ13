@@ -16,6 +16,11 @@ stopped region's save over to the new level:
 
 Run it after Update has built the region on the latest master, and start the region
 afterwards as usual.
+
+`shard_group.py migrate-storeys --region ID` runs the same steps for the storey
+migration (code/modules/multiz/storey_upper_migration.dm): the world moves what
+stands on the upper building levels down onto storeys of the surface. Add --dry to
+migrate a copy in memory and report without saving or touching the region.
 """
 import json
 import os
@@ -28,6 +33,15 @@ from gaia_host import Refused, copy_save
 
 MIGRATION_DIR = '.migration'
 MIGRATION_TIMEOUT_SECONDS = 3 * 3600  # Gaia: load, migrate and save, on a slow disk
+
+# What each kind of migration passes the world, the report it writes and where the
+# region's save is kept while the migrated one is swapped in.
+KINDS = {
+    'underground': {'param': 'migrate_underground=1', 'report': 'underground_migration.json',
+                    'backup': 'underground-migration', 'name': 'underground'},
+    'storeys': {'param': 'migrate_storeys=1', 'report': 'storey_migration.json',
+                'backup': 'storey-migration', 'name': 'storeys'},
+}
 
 
 def migration_argv(this, group, dmb, params):
@@ -95,12 +109,12 @@ def transfer_state(saves):
     return state.get('transfer') if isinstance(state, dict) else None
 
 
-def swap_in(saves, migrated, generation):
+def swap_in(saves, migrated, generation, kind='underground'):
     """Replace saves with migrated, keeping the old files beside it until the swap is done."""
-    old = saves.with_name('map_saves.pre-underground')
+    old = saves.with_name('map_saves.pre-' + KINDS[kind]['name'])
     if old.exists():
         shutil.rmtree(old)
-    staged = saves.with_name('map_saves.underground')
+    staged = saves.with_name('map_saves.' + KINDS[kind]['name'])
     if staged.exists():
         shutil.rmtree(staged)
     shutil.copytree(migrated, staged)
@@ -109,18 +123,35 @@ def swap_in(saves, migrated, generation):
     shutil.rmtree(old)
 
 
-def migrate(this, group, host, region_id, run=run_world, now=time.time):
-    """The whole migration for one stopped region. Returns its report."""
+def migrate(this, group, host, region_id, run=run_world, now=time.time, kind='underground', dry=False):
+    """The whole migration for one stopped region. Returns its report.
+
+    dry (storeys only): migrate a copy in memory and report; nothing is saved or swapped.
+    """
+    spec = KINDS[kind]
+    if dry and kind != 'storeys':
+        raise Refused('only the storey migration has a dry run')
     check_stopped(host)
     folder = Path(group['root']) / MIGRATION_DIR / region_id
     generation, dmb = prepare(this, group, region_id, folder)
+    report = {'region': region_id, 'from_generation': generation, 'kind': kind}
+    if dry:
+        run(migration_argv(this, group, dmb, spec['param'].replace('=1', '=dry')), folder, MIGRATION_TIMEOUT_SECONDS)
+        migrated = this.read_record(folder / spec['report'])
+        report['migration'] = migrated
+        shutil.rmtree(folder, ignore_errors=True)
+        if not migrated.get('ok'):
+            raise Refused('dry run failed: %s' % (migrated.get('error') or 'no report'))
+        report['ok'] = True
+        report['dry'] = True
+        return report
     stamp = time.strftime('%Y%m%d-%H%M%S', time.gmtime(now()))
-    backup = host.state_dir / 'underground-migration' / stamp
+    backup = host.state_dir / spec['backup'] / stamp
     copy_save(this.region_dir(group, region_id) / 'map_saves', backup)
-    report = {'region': region_id, 'from_generation': generation, 'backup': str(backup)}
+    report['backup'] = str(backup)
 
-    run(migration_argv(this, group, dmb, 'migrate_underground=1'), folder, MIGRATION_TIMEOUT_SECONDS)
-    migrated = this.read_record(folder / 'underground_migration.json')
+    run(migration_argv(this, group, dmb, spec['param']), folder, MIGRATION_TIMEOUT_SECONDS)
+    migrated = this.read_record(folder / spec['report'])
     report['migration'] = migrated
     if not migrated.get('ok'):
         raise Refused('migration failed, region left as it was: %s' % (migrated.get('error') or 'no report'))
@@ -144,7 +175,7 @@ def migrate(this, group, host, region_id, run=run_world, now=time.time):
     # the region's travel on hold.
     if transfer_state(folder / 'map_saves') != transfer_state(saves):
         raise Refused('the migrated save lost the transfer ledger, region left as it was')
-    swap_in(saves, folder / 'map_saves', generation)
+    swap_in(saves, folder / 'map_saves', generation, kind)
     report['generation'] = new_generation
     report['ok'] = True
     shutil.rmtree(folder, ignore_errors=True)

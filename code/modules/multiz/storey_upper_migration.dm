@@ -1,0 +1,385 @@
+// One-off migration of a map's upper building levels to storeys.
+//
+// Houses on the persistent maps used to grow upward through added open-air
+// levels (building_levels.dm): a roof on the surface made a floor on the level
+// above it, and people built rooms, walls, stairs and roofs up there. Storeys
+// do the same on the surface itself (loft_storeys.dm, storey_building.dm), so
+// the upper levels can go. This moves what stands on them down onto the
+// surface, storey by storey:
+//
+//   - the first level above the surface is storey 1, the next storey 2;
+//   - a floor up there becomes a loft floor of its storey on the surface tile
+//     under it, with the floor's look. Where that level has its own roof over
+//     the floor, it is a room (a loft floor, which the room below sees faintly
+//     overhead); where it has none, it is the top of the roof under it (a
+//     rooftop, open to the sky, that the room below does not see);
+//   - a wall up there becomes a loft wall (stone for stone, brick, clay,
+//     concrete and metal walls) standing on a floor of its storey;
+//   - a ladder or stairs between two levels becomes a ladder between the two
+//     storeys on the same tile (/obj/structure/loft_stairs/upper_ladder);
+//   - every other structure becomes a fitting of its storey
+//     (storey_fittings.dm), items lie on its floor, people stand on it;
+//   - the surface tile keeps one roof: the one it had, or the highest roof of
+//     its column when it had none. The paired floor-and-roof links go.
+//
+// Vehicles are left alone: an airship, aircraft or pedal airship up there is
+// flying, and moves to the surface with flight itself. Nothing else is
+// dropped: whatever the migration cannot place is left where it was and named
+// in the report.
+//
+// The host runs it on a copy of a stopped region (shard_group.py
+// migrate-storeys): the world restores the save with -params
+// migrate_storeys=1, migrates, saves, writes storey_migration.json and ends;
+// the copy is validated before it replaces the region's save. With
+// migrate_storeys=dry it migrates in memory, reports and ends without saving.
+// The levels themselves stay allocated (empty) until they are removed.
+
+// TRUE while the migration runs: no roof or floor falls in the middle of it (building_collapse.dm).
+var/global/storey_migration_holding = FALSE
+
+/// Returns "1" or "dry" when the world was started with the storey migration option, or null.
+/proc/storey_migration_requested()
+	if (!islist(world.params))
+		return null
+	var/mode = world.params["migrate_storeys"]
+	return (mode == "1" || mode == "dry") ? mode : null
+
+/// Startup hook that runs the storey migration when it was requested.
+/hook/startup/proc/storey_upper_migration()
+	var/mode = storey_migration_requested()
+	if (mode)
+		storey_migration_run(mode == "dry")
+	return TRUE
+
+/// Returns the map's upper building levels, lowest first: list(z = storey).
+/proc/storey_migration_levels()
+	var/list/levels = list()
+	var/surface = building_base_maxz()
+	var/list/column = multiz_column()
+	var/at = column.Find(surface)
+	if (!at)
+		return levels
+	var/storey = 0
+	for (var/i = at + 1 to column.len)
+		var/z = column[i]
+		if (underground_depth_of(z) || (practice_room_z && z == practice_room_z))
+			continue
+		levels["[z]"] = ++storey
+	return levels
+
+/// Returns TRUE when T, on an upper level, holds a vehicle: a flying airship, aircraft or pedal airship.
+/proc/storey_migration_vehicle_tile(turf/T)
+	if (locate(/obj/covers/airship_deck) in T)
+		return TRUE
+	for (var/obj/structure/S in T)
+		if (istype(S, /obj/structure/vehicleparts) || istype(S, /obj/structure/vehicle) || istype(S, /obj/structure/airship_gas_cell) || istype(S, /obj/structure/airship_helm) || istype(S, /obj/structure/airship_bomb_hatch))
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when AM is not part of what the migration moves: lighting, observers and the like.
+/proc/storey_migration_ignored(atom/movable/AM)
+	return istype(AM, /atom/movable/lighting_overlay) || istype(AM, /atom/movable/lighting_fullbright) || isobserver(AM) || istype(AM, /mob/new_player) || istype(AM, /obj/map_metadata) || istype(AM, /obj/effect/loft_ghost) || istype(AM, /obj/effect/loft_tread)
+
+/// Returns TRUE when cover C is a stone, brick, clay, concrete or metal wall (a stone loft wall).
+/proc/storey_migration_hard(obj/covers/C)
+	return !(lowertext(C.material) in list("wood", "")) || istype(C, /obj/covers/cement_wall)
+
+/// Gives loft piece P the look of what it replaces.
+/proc/storey_migration_copy_look(obj/structure/loft/P, atom/from)
+	if (!P || !from)
+		return
+	P.icon = from.icon
+	P.icon_state = from.icon_state
+	P.color = from.color
+	P.dir = from.dir
+
+/// Lays a loft piece of type kind on storey on surface tile G. Returns it.
+/proc/storey_migration_piece(turf/G, kind, storey, atom/look_from = null)
+	var/obj/structure/loft/P = new kind(G)
+	P.storey = storey
+	P.hide_level = storey_hide_level(storey)
+	P.invisibility = P.hide_level
+	storey_migration_copy_look(P, look_from)
+	P.loft_ghost_show()
+	storey_shadow_refresh(G) // storey_exterior.dm
+	return P
+
+/// Returns the floor of storey on surface tile G, laying a rooftop or loft floor there first when there is none.
+/proc/storey_migration_floor(turf/G, storey, roofed, atom/look_from = null)
+	var/obj/structure/loft/F = storey_structural_at(G, storey)
+	if (F)
+		return F
+	return storey_migration_piece(G, roofed ? /obj/structure/loft/built : /obj/structure/loft/built/roof_top, storey, look_from)
+
+/// Unpairs roof R from the floor over it, so that taking either face away leaves the other.
+/proc/storey_migration_unpair_roof(obj/roof/R)
+	R.building_pair_id = null
+	R.building_floor_z = 0
+
+/// Unpairs cover C from the roof under it.
+/proc/storey_migration_unpair_cover(obj/covers/C)
+	C.building_pair_id = null
+	C.building_roof_z = 0
+
+/// Adds one to report[key][name], making the inner list when needed.
+/proc/storey_migration_count(list/report, key, name)
+	var/list/counts = report[key]
+	if (!counts)
+		counts = list()
+		report[key] = counts
+	counts[name] = (counts[name] || 0) + 1
+
+/// Records what a climb between two storeys looked like: list(icon, icon_state, stairs).
+/proc/storey_migration_climb_look(obj/structure/multiz/M)
+	return list(M.icon, M.icon_state, istype(M, /obj/structure/multiz/stairs) || istype(M, /obj/structure/multiz/stairs_wood))
+
+/// Moves everything on the upper building levels down onto storeys of the surface. Returns the report.
+/proc/storey_migration_migrate()
+	var/list/report = list("floors" = 0, "rooftops" = 0, "walls" = 0, "ladders" = 0, "fittings" = 0, "items" = 0, "decals" = 0, "roofs_kept" = 0, "roofs_moved_down" = 0, "roofs_removed" = 0, "people" = list(), "bodies" = 0, "animals" = 0, "vehicle_tiles" = 0, "unsupported" = 0)
+	var/list/levels = storey_migration_levels()
+	report["levels"] = levels.Copy()
+	var/surface = building_base_maxz()
+	report["surface_z"] = surface
+	if (!levels.len)
+		return report
+	// What already waits to collapse; anything the moves below queue is not a real collapse.
+	var/list/queued_before = building_collapse_fast + building_collapse_final + building_collapse_slow
+	// Every floor-and-roof pair is taken apart first, so that no face takes its pair with it.
+	for (var/obj/roof/R in world)
+		if (R.building_pair_id && (R.z == surface || levels["[R.z]"]))
+			if (R.z == surface)
+				report["roofs_kept"]++
+			storey_migration_unpair_roof(R)
+	for (var/obj/covers/C in world)
+		if (C.building_pair_id && levels["[C.z]"])
+			storey_migration_unpair_cover(C)
+	// Ladders and stairs from the surface up to the first level, by tile and the storey they start from.
+	var/first_z = text2num(levels[1])
+	var/list/climbs = list()
+	var/list/surface_climbs = list()
+	for (var/obj/structure/multiz/M in world)
+		if (M.z == surface && !M.istop && multiz_level_above(surface) == first_z)
+			climbs["[M.x],[M.y],0"] = storey_migration_climb_look(M)
+			surface_climbs += M
+	var/vehicle_tiles = 0
+	var/list/unroofed = list()
+	for (var/key in levels)
+		var/z = text2num(key)
+		var/storey = levels[key]
+		for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
+			if (!T.contents.len)
+				continue
+			if (storey_migration_vehicle_tile(T))
+				vehicle_tiles++
+				continue
+			var/turf/G = locate(T.x, T.y, surface)
+			var/list/floors = list()
+			var/list/walls = list()
+			var/list/roofs = list()
+			var/list/rest = list()
+			for (var/atom/movable/AM in T)
+				if (storey_migration_ignored(AM))
+					continue
+				if (istype(AM, /obj/covers))
+					var/obj/covers/C = AM
+					if (C.wall)
+						walls += C
+					else
+						floors += C
+				else if (istype(AM, /obj/roof))
+					roofs += AM
+				else
+					rest += AM
+			if (!floors.len && !walls.len && !roofs.len && !rest.len)
+				continue
+			// The floor of this storey, with the look of the floor that was up there.
+			var/had_floor = storey_structural_at(G, storey)
+			var/obj/structure/loft/F = storey_migration_floor(G, storey, roofs.len > 0, floors.len ? floors[1] : null)
+			if (!had_floor)
+				report[istype(F, /obj/structure/loft/built/roof_top) ? "rooftops" : "floors"]++
+			for (var/obj/covers/C in walls)
+				var/obj/structure/loft/W = storey_migration_piece(G, storey_migration_hard(C) ? /obj/structure/loft/wall/built/stone : /obj/structure/loft/wall/built, storey, C)
+				W.name = C.name
+				report["walls"]++
+			// What stood up there comes down first: a wall taken away takes the cables and pipes in it.
+			for (var/atom/movable/AM in rest)
+				if (QDELETED(AM))
+					continue
+				if (istype(AM, /obj/structure/multiz))
+					var/obj/structure/multiz/M = AM
+					// The top of a climb from the storey below, or the foot of one to the storey above.
+					var/climb = "[T.x],[T.y],[M.istop ? storey - 1 : storey]"
+					if (!climbs[climb] || !M.istop)
+						climbs[climb] = storey_migration_climb_look(M)
+					M.target = null
+					qdel(M)
+					continue
+				if (istype(AM, /obj/structure))
+					var/obj/structure/S = AM
+					S.forceMove(G)
+					S.storey_fitting_put(storey)
+					report["fittings"]++
+					storey_migration_count(report, "fitting_types", "[S.type]")
+					continue
+				if (istype(AM, /obj/item))
+					var/obj/item/I = AM
+					I.forceMove(G)
+					I.loft_item_put_up(storey)
+					report["items"]++
+					continue
+				if (istype(AM, /obj/effect/decal))
+					AM.forceMove(G)
+					loft_decal_lay(AM, storey)
+					report["decals"]++
+					continue
+				if (ishuman(AM))
+					var/mob/living/human/H = AM
+					H.forceMove(G)
+					H.loft_wake_on(storey)
+					if (H.ckey)
+						var/list/people = report["people"]
+						people += H.ckey
+					else
+						report["bodies"]++
+					continue
+				if (isliving(AM))
+					// Animals keep to the ground (storey_npcs.dm): the room under the roof they stood on.
+					AM.forceMove(G)
+					report["animals"]++
+					continue
+				storey_migration_count(report, "left_behind", "[AM.type]")
+			// The surface tile keeps one roof: its own, or the highest one up the column.
+			for (var/obj/roof/R in roofs)
+				if (!(locate(/obj/roof) in G))
+					var/obj/roof/down = new R.type(G)
+					down.health = R.health
+					report["roofs_moved_down"]++
+				else
+					report["roofs_removed"]++
+				qdel(R)
+				unroofed |= T
+			for (var/obj/covers/C in floors + walls)
+				qdel(C)
+			TICK_CHECK
+	// Every climb between two storeys becomes a ladder on its tile.
+	for (var/climb in climbs)
+		var/list/parts = splittext(climb, ",")
+		var/turf/G = locate(text2num(parts[1]), text2num(parts[2]), surface)
+		var/from = text2num(parts[3])
+		var/list/look = climbs[climb]
+		var/obj/structure/loft_stairs/upper_ladder/L = new(G)
+		L.from_storey = from
+		L.storey = from + 1
+		L.icon = look[1]
+		L.icon_state = look[2]
+		if (look[3])
+			L.name = "stairs"
+			L.desc = "Stairs up to the storey above. Stand on them and click them to climb."
+		if (from > 0)
+			L.storey_fitting_put(from)
+		// The top of a climb needs a floor to step onto.
+		if (!storey_structural_at(G, from + 1))
+			storey_migration_piece(G, /obj/structure/loft/built, from + 1)
+			report["floors"]++
+		report["ladders"]++
+	for (var/obj/structure/multiz/M in surface_climbs)
+		if (!QDELETED(M))
+			M.target = null
+			qdel(M)
+	for (var/obj/structure/loft/P in loft_pieces)
+		if (P.z == surface && P.structural && P.storey > 0 && !P.storey_supported())
+			report["unsupported"]++
+	report["vehicle_tiles"] = vehicle_tiles
+	// A roof taken away gives its tile back to the zone it had before it was
+	// roofed. On a restored world that zone may have been retired (a restore
+	// retires zones left with no tiles), and a retired zone cannot be saved: the
+	// tile joins the open air of its level instead.
+	var/list/homes = list()
+	for (var/turf/T in unroofed)
+		var/area/A = T.loc
+		if (!A.gc_destroyed && !A.gcDestroyed)
+			continue
+		var/area/home = homes["[T.z]"]
+		if (!home)
+			for (var/turf/O in block(locate(1, 1, T.z), locate(world.maxx, world.maxy, T.z)))
+				var/area/candidate = O.loc
+				if (istype(O, /turf/sky) && !(O in unroofed) && !candidate.gc_destroyed && !candidate.gcDestroyed)
+					home = candidate
+					break
+			homes["[T.z]"] = home
+		if (home)
+			home.contents += T
+	// A tile left in a zone that was retired would stop the save; name any.
+	for (var/area/A in world)
+		if (A.gc_destroyed || A.gcDestroyed)
+			for (var/turf/T in A)
+				storey_migration_count(report, "retired_zone_tiles", "[T.x],[T.y],[T.z] [A.type]")
+	// The moves above asked roofs and floors to check their supports; nothing lost one.
+	for (var/list/queue in list(building_collapse_fast, building_collapse_final, building_collapse_slow))
+		for (var/obj/O in queue.Copy())
+			if (!(O in queued_before))
+				queue -= O
+	return report
+
+/// Runs the storey migration on a restored world, saves it unless dry, records a report and ends the world.
+/proc/storey_migration_run(dry = FALSE)
+	set waitfor = FALSE
+	var/list/report = list("version" = 1, "ok" = FALSE, "dry" = dry)
+	try
+		// The startup import restores the save; a world without one has nothing to move.
+		while (!ticker || !map || persistence_startup_recovery_status == "pending" || (persistence_restart && persistence_restart.startup_hold))
+			sleep(10)
+		config.webhook_can_fire = FALSE
+		world.visibility = 0
+		report["map"] = map.ID
+		if (persistence_startup_recovery_status)
+			throw EXCEPTION("The save did not restore: [persistence_startup_recovery_status] ([map_storage.last_error])")
+		report["restored"] = !!map_storage.round_restored
+		storey_migration_holding = TRUE
+		try
+			report["result"] = storey_migration_migrate()
+		catch (var/exception/inner)
+			storey_migration_holding = FALSE
+			throw inner
+		storey_migration_holding = FALSE
+		if (!dry)
+			var/started = world.timeofday
+			if (!ticker.savemap())
+				throw EXCEPTION("The migrated world did not save: [map_storage.last_error]")
+			report["save_seconds"] = round((world.timeofday - started) / 10, 0.1)
+			report["generation"] = fexists("map_saves/save_complete.txt") ? trim(file2text("map_saves/save_complete.txt")) : null
+		report["ok"] = TRUE
+	catch (var/exception/e)
+		report["error"] = "[e] at [e.file]:[e.line]"
+	world.log << "Storey migration: [json_encode(report)]"
+	if (fexists("storey_migration.json"))
+		fdel("storey_migration.json")
+	text2file(json_encode(report), "storey_migration.json")
+	sleep(5)
+	del(world)
+
+// The top of a roof that the old upper levels let people walk on: a storey
+// open to the sky. The room below has the roof over it and sees nothing of
+// what is up here.
+/obj/structure/loft/built/roof_top
+	name = "rooftop"
+	desc = "The top of the roof below, where people can walk. Walls, beams or pillars within reach must hold it up."
+	label_text = "On the rooftop - take the ladder down"
+	edge_text = "The roof ends here."
+
+/obj/structure/loft/built/roof_top/loft_ghost_show()
+	return
+
+// A ladder or stairs between two storeys on the one tile, from the old levels:
+// stand on it and click it to climb, and click it from up there to go down.
+/obj/structure/loft_stairs/upper_ladder
+	name = "ladder"
+	desc = "A ladder up to the storey above. Stand on it and click it to climb."
+	icon = 'icons/obj/stairs.dmi'
+	icon_state = "ladderup"
+	walk_on_climbs = FALSE
+	not_disassemblable = FALSE
+	no_floor_text = "It leads up to nothing: there is no floor above it."
+
+/obj/structure/loft_stairs/upper_ladder/top_turf()
+	return get_turf(src)
