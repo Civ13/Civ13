@@ -169,6 +169,12 @@
     "guides/Guide_to_Hunting.md": "How wild animals behave, hunting them safely, predators, piranhas and stings.",
     "guides/Guide_to_Smart_Homes.md": "Smart hubs, sensors, routines and the station steward.",
     "guides/Guide_to_the_Discord_Bot.md": "Check your characters, work boards and letters from Discord.",
-    "guides/Guide_to_Knowing_People.md": "Names, faces and masks, introductions, pointing things out and the evidence display."
+    "guides/Guide_to_Knowing_People.md": "Names, faces and masks, introductions, pointing things out and the evidence display.",
+    "Mission_and_Community_Standards.md": "What Civ13 is for and how players are expected to treat each other.",
+    "Contributing_to_the_Wiki.md": "How to fix or add a wiki page, from the GitHub web editor to a local build.",
+    "Games.md": "Games with similar mechanics or settings that inspired Civ13.",
+    "developers/Mapping.md": "For map makers: areas, z-levels, roofs, arrivals and save compatibility.",
+    "developers/Storeys_Conversion.md": "For map makers: draw upper floors as z-levels, then fold them into storeys with the converter.",
+    "developers/Civ13_MCP.md": "For developers: the local MCP server for reading and searching the Civ13 source."
   }
 }
