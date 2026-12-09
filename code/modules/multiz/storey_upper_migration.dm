@@ -231,8 +231,8 @@ var/global/storey_migration_holding = FALSE
 					M.target = null
 					qdel(M)
 					continue
-				if (istype(AM, /obj/structure))
-					var/obj/structure/S = AM
+				if (istype(AM, /obj/structure) || istype(AM, /obj/machinery))
+					var/obj/S = AM
 					S.forceMove(G)
 					S.storey_fitting_put(storey)
 					report["fittings"]++

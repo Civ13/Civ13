@@ -24,7 +24,7 @@ practice level): the first is storey 1, the next storey 2.
 | A wall | A loft wall on a floor of that storey: stone (`/obj/structure/loft/wall/built/stone`) for stone, brick, clay, concrete and metal, wood otherwise. |
 | Stairs or a full ramp (on the surface or a level) that climb to the level above | Built loft stairs (`/obj/structure/loft_stairs/built`) with their look, facing a floor of the storey above where one is beside them. |
 | A ladder or stair pair between two levels | A ladder between the two storeys on the same tile (`/obj/structure/loft_stairs/upper_ladder`, click to climb), with a floor at its top. |
-| Any other structure | A fitting of that storey (`storey_fittings.dm`). |
+| Any other structure, or a machine | A fitting of that storey (`storey_fittings.dm`). |
 | An item, a blood stain | On that storey's floor. |
 | A person (or a body) | Standing on that storey; saved and restored there (`loft_saved_storey`). |
 | An animal | On the ground of the room under it: animals keep to the ground. |

@@ -1328,9 +1328,9 @@ var/global/list/loft_treads = null
 	if (istype(A, /obj/structure/loft))
 		var/obj/structure/loft/P = A
 		return P.storey
-	// Furniture built up there (storey_fittings.dm).
-	if (istype(A, /obj/structure))
-		var/obj/structure/F = A
+	// Furniture and machines built up there (storey_fittings.dm).
+	if (istype(A, /obj/structure) || istype(A, /obj/machinery))
+		var/obj/F = A
 		return F.storey_fitting
 	if (istype(A, /obj/item))
 		var/obj/item/I = A

@@ -225,6 +225,16 @@ var/global/list/storey_sagging_pieces = null
 	var/weight = wooden ? 1 : 2
 	playsound(T, 'sound/effects/rocksfalling.ogg', 70, 0, 5)
 	visible_message(SPAN_DANGER("\The [src] gives way and crashes down!"))
+	// Built up there, on this tile: it falls with the floor, to the next floor down
+	// or the ground. A heavy machine crushes whoever it lands on (storey_fittings.dm).
+	var/list/falling = list()
+	for (var/obj/O in T)
+		if (O != src && O.storey_fitting == storey && !QDELETED(O) && (istype(O, /obj/structure) || istype(O, /obj/machinery)))
+			falling += O
+	var/landing = storey_fall_landing(T, storey)
+	for (var/obj/O in falling)
+		if (O.storey_fall_heavy())
+			storey_fall_crush(O, T, landing)
 	for (var/mob/living/M in T)
 		var/s = storey_of(M)
 		if (s == storey && ishuman(M))
@@ -235,10 +245,9 @@ var/global/list/storey_sagging_pieces = null
 			M.adjustBruteLoss(round(rand(8, 15) * weight))
 			M.Weaken(4)
 			to_chat(M, SPAN_DANGER("\The [src] comes crashing down on you!"))
-	// Built up there, on this tile: it falls with the floor.
-	for (var/obj/structure/S in T)
-		if (S != src && S.storey_fitting == storey && !QDELETED(S))
-			S.storey_fitting_put(storey - 1 > 0 ? storey - 1 : 0)
+	for (var/obj/O in falling)
+		if (!QDELETED(O))
+			O.storey_fitting_put(landing)
 	building_collapse_dust(T)
 	var/my_storey = storey
 	var/was_wooden = wooden
@@ -249,6 +258,33 @@ var/global/list/storey_sagging_pieces = null
 		new /obj/item/stack/material/wood(T, 1)
 	// What stood on this floor, a storey up, may have rested on it.
 	storey_recheck_around(T, 3, my_storey)
+
+/// Returns the storey something falling from storey on T comes to rest on: the next floor down, or the ground (0).
+/proc/storey_fall_landing(turf/T, storey)
+	for (var/s = storey - 1, s > 0, s--)
+		for (var/obj/structure/loft/L in T)
+			if (!QDELETED(L) && L.storey == s && !L.blocks)
+				return s
+	return 0
+
+/// Returns TRUE when this, falling through a broken floor, is heavy enough to crush whoever it lands on.
+/obj/proc/storey_fall_heavy()
+	return FALSE
+
+// Heavy machinery: a washing machine, a lathe, a generator.
+/obj/machinery/storey_fall_heavy()
+	return anchored || density
+
+/obj/structure/engine/storey_fall_heavy()
+	return TRUE
+
+/// O, heavy, falls through T's floor to storey landing: whoever stands under it there is crushed.
+/proc/storey_fall_crush(obj/O, turf/T, landing)
+	for (var/mob/living/M in T)
+		if (QDELETED(M) || storey_of(M) != landing)
+			continue
+		M.visible_message(SPAN_DANGER("\The [O] crashes down through the floor onto [M]!"), SPAN_DANGER("\The [O] crashes down through the ceiling onto you!"))
+		M.gib()
 
 #undef STOREY_HILLSIDE_SLACK
 #undef STOREY_SAG_TIME

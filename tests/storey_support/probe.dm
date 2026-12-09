@@ -28,6 +28,11 @@
 
 /turf/floor/plating/storey_support_probe
 
+/obj/machinery/storey_support_probe_machine
+	name = "probe washing machine"
+	anchored = TRUE
+	density = TRUE
+
 /mob/living/human/storey_support_probe/human_subtile_authority(client/owner)
 	return TRUE
 
@@ -172,6 +177,38 @@ var/storey_support_probe_checks = 0
 	F2.building_collapse_step("final")
 	storey_support_probe_assert(QDELETED(F2) && bob.getBruteLoss() > bob_before, "falls_on_whoever_is_under_it")
 	storey_support_probe_assert(!QDELETED(upper_beam) && upper_beam.storey_fitting == 0, "beam_on_it_came_down")
+
+	// Machines stand on storeys too, and a heavy one falls through a broken floor
+	// onto whoever is under it.
+	storey_support_probe_assert(storey_fitting_type(/obj/machinery/washing_machine), "machines_are_fittings")
+	var/turf/MT = locate(20, 20, 1)
+	var/obj/structure/loft/ML1 = new(MT)
+	var/obj/structure/loft/ML2 = new(MT)
+	ML2.storey = 2
+	ML2.hide_level = storey_hide_level(2)
+	var/obj/machinery/storey_support_probe_machine/washer = new(MT)
+	washer.storey_fitting_put(2)
+	storey_support_probe_assert(storey_of(washer) == 2 && washer.invisibility == storey_hide_level(2), "machine_on_storey_two")
+	var/obj/structure/bed/chair/stool = new(MT)
+	stool.storey_fitting_put(2)
+	var/mob/living/human/storey_support_probe/upstairs = storey_support_probe_actor(20, 20, "Cy")
+	upstairs.loft_wake_on(1)
+	var/mob/living/human/storey_support_probe/ground = storey_support_probe_actor(20, 20, "Di")
+	storey_support_probe_assert(storey_of(upstairs) == 1 && storey_of(ground) == 0, "one_on_each_storey_under_it")
+	storey_support_probe_assert(storey_fall_landing(MT, 2) == 1 && storey_fall_landing(MT, 1) == 0, "lands_on_the_next_floor_down")
+	ML2.storey_fall()
+	storey_support_probe_assert(washer.storey_fitting == 1 && stool.storey_fitting == 1 && washer.invisibility == storey_hide_level(1), "machine_and_stool_fell_one_storey")
+	storey_support_probe_assert((QDELETED(upstairs) || upstairs.stat == DEAD) && !QDELETED(ground) && ground.stat != DEAD, "machine_crushed_whoever_it_landed_on")
+	ML1.storey_fall()
+	storey_support_probe_assert(washer.storey_fitting == 0 && washer.invisibility == initial(washer.invisibility) && washer.layer == initial(washer.layer), "machine_down_on_the_ground")
+	storey_support_probe_assert(QDELETED(ground) || ground.stat == DEAD, "crushed_on_the_ground_too")
+	var/turf/LT = locate(22, 20, 1)
+	var/obj/structure/loft/LL = new(LT)
+	var/obj/structure/bed/chair/light = new(LT)
+	light.storey_fitting_put(1)
+	var/mob/living/human/storey_support_probe/sitter = storey_support_probe_actor(22, 20, "Ed")
+	LL.storey_fall()
+	storey_support_probe_assert(light.storey_fitting == 0 && !QDELETED(sitter) && sitter.stat != DEAD, "light_furniture_only_falls")
 
 /world/New()
 	OpenPort("none")
