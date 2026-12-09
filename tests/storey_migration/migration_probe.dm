@@ -24,13 +24,13 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	if (mode == "seed" || mode == "verify" || mode == "drop_seed" || mode == "drop_verify")
 		spawn(10)
 			drive(mode)
-	// The desert keeps building upper levels; the level removal (drop_upper_levels)
-	// and its check run it as a map whose houses go up in storeys, like Gaia.
-	if (mode == "flag" || mode == "drop_verify")
+	// Every land now goes up in storeys. The seeds stand in for a save made
+	// before that, so they run the desert as a map that still builds upper levels.
+	if (mode == "seed" || mode == "drop_seed")
 		spawn(0)
 			while (!map)
 				sleep(1)
-			map.storeys_replace_levels = TRUE
+			map.storeys_replace_levels = FALSE
 
 /datum/storey_migration_probe/proc/check(condition, message)
 	checks += message

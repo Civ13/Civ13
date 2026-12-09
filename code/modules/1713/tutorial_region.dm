@@ -28,6 +28,7 @@
 	is_singlefaction = TRUE
 	gamemode_vote = FALSE
 	gamemode = "Tutorial"
+	storeys_replace_levels = TRUE
 	no_time_of_day_cycle = TRUE
 	valid_weather_types = list(WEATHER_NONE)
 	has_hunger = FALSE

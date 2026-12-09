@@ -9,6 +9,8 @@
 	//there isn't really an invisible wall on nomads but still
 	caribbean_blocking_area_types = list(/area/caribbean/no_mans_land/invisible_wall/)
 	respawn_delay = 6000 // 10 minutes!
+	// Every land builds up in storeys of its surface (storey_levels_retired.dm).
+	storeys_replace_levels = TRUE
 
 	faction1 = CIVILIAN
 	availablefactions = list("Nomad")
