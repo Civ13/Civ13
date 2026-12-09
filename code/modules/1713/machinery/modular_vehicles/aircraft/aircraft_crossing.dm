@@ -282,10 +282,13 @@ var/global/list/air_crossing_planes = list()
 	var/list/decks = list()
 	for (var/mob/living/human/H in transporting)
 		aboard |= H
-	for (var/obj/O in components)
-		var/turf/T = get_turf(O)
-		if (T && !(T in decks))
-			decks += T
+	// Up in the sky storey her decks are not the ground under her: people
+	// there may walk on under her while she waits (aircraft_surface_flight.dm).
+	if (!aloft_on_surface())
+		for (var/obj/O in components)
+			var/turf/T = get_turf(O)
+			if (T && !(T in decks))
+				decks += T
 	var/datum/travel_hold/held = travel_hold_begin(aboard, peer["name"], components.Copy(), decks, preserve_pull = TRUE)
 	air_departure_hold = held
 	var/list/held_engines = wing_engines()
@@ -370,10 +373,15 @@ var/global/list/air_crossing_planes = list()
 			to_chat(H, SPAN_WARNING("You stay aboard: [stayed[H]]"))
 	return reason || "Nobody could make the flight."
 
-// The open-air level planes fly on here: the lowest level of open sky with
-// ground under it, or null.
+// The level planes fly in on here: the surface, where they fly as a storey of
+// the sky (aircraft_surface_flight.dm); on a map whose top level is open sky,
+// the lowest level of open sky with ground under it. Null when none.
 /// Returns the level used for flights between continents, or null if none is free.
 /proc/air_crossing_flight_z()
+	var/surface = building_base_maxz()
+	var/turf/middle = locate(max(1, round(world.maxx / 2)), max(1, round(world.maxy / 2)), surface)
+	if (middle && !istype(middle, /turf/sky/building) && flight_on_surface(surface))
+		return surface
 	// A few points, so a building standing at one of them does not hide the level.
 	for (var/z = 2, z <= world.maxz, z++)
 		for (var/list/at in list(list(0.5, 0.5), list(0.1, 0.1), list(0.9, 0.9), list(0.1, 0.9), list(0.9, 0.1)))
@@ -429,9 +437,12 @@ var/global/list/air_crossing_planes = list()
 /proc/air_crossing_build(list/plane, turf/pivot, flight)
 	if (!istype(pivot))
 		return null
+	// On the surface she flies in over the ground as a storey of the sky (aircraft_surface_flight.dm).
+	var/on_surface = !istype(pivot, /turf/sky/building) && flight_on_surface(pivot.z)
 	var/datum/extraction_vehicle_codec/codec = new
 	codec.ignore_ground = TRUE
 	codec.allow_sky = TRUE
+	codec.aloft = on_surface
 	var/obj/structure/vehicleparts/axis/aircraft/A = codec.decode(plane["record"], pivot, include_wiring = TRUE)
 	if (!istype(A))
 		if (A)
@@ -441,7 +452,11 @@ var/global/list/air_crossing_planes = list()
 	for (var/obj/O in vehicle_storage_objects(codec.built))
 		O.should_save = initial(O.should_save)
 	A.should_save = initial(A.should_save)
-	A.add_transporting(FALSE)
+	// On the surface she boards only what she brought: not whatever stands on the ground under her.
+	if (on_surface)
+		A.aloft_board_only = codec.built
+	else
+		A.add_transporting(FALSE)
 	A.air_crossing = flight
 	A.air_crossing_hold = world.time + AIR_CROSSING_HOLD
 	if (islist(plane["plan"]))
@@ -449,6 +464,7 @@ var/global/list/air_crossing_planes = list()
 		A.autopilot_dir = null
 		A.autopilot_height = null
 	A.set_flight_state(plane["state"])
+	A.aloft_board_only = null
 	// An experimental plane keeps counting its use here (demonstrations.dm).
 	if (A.experimental_node)
 		A.experimental_use_watch()
@@ -486,13 +502,21 @@ var/global/list/air_crossing_planes = list()
 				return T
 	return null
 
-// TRUE when every root part of the record would stand on empty open sky.
+// TRUE when every root part of the record would stand on empty open sky, or on
+// the surface, over ground low enough to fly in over with no other plane up there.
 /// Returns TRUE when the tiles a stored plane record needs around pivot are free.
 /proc/air_crossing_clear(list/record, turf/pivot)
+	var/on_surface = !istype(pivot, /turf/sky/building) && flight_on_surface(pivot.z)
 	for (var/list/N in record["nodes"])
 		if (N["parent"])
 			continue
 		var/turf/T = locate(pivot.x + N["dx"], pivot.y + N["dy"], pivot.z)
+		if (on_surface)
+			if (!T || T.density || aircraft_ground_top(T) >= AIRCRAFT_SURFACE_CEILING)
+				return FALSE
+			for (var/obj/structure/vehicleparts/frame/F in T)
+				return FALSE
+			continue
 		if (!istype(T, /turf/sky/building))
 			return FALSE
 		for (var/atom/movable/O in T)
@@ -538,6 +562,9 @@ var/global/list/air_crossing_planes = list()
 	if (!A || get_dist(H, A) > 6)
 		to_chat(H, SPAN_WARNING("There was no clear sky to bring the plane in. You were set down here."))
 		return
+	// Aboard her in the sky storey, not on the ground under her (aircraft_surface_flight.dm).
+	if (A.aloft_on_surface())
+		aloft_mark(H, A)
 	A.add_transporting(FALSE)
 	// The pilot carries her and takes the controls; if the pilot could not
 	// come, whoever brought her does.

@@ -26,9 +26,11 @@
 	var/tmp/list/aloft_aboard
 	// Set while boarding at liftoff, when everything on the frames still counts as aboard.
 	var/tmp/aloft_boarding = FALSE
+	// Set by a plane flying in from another land (aircraft_crossing.dm): only these board, not the ground under her.
+	var/tmp/list/aloft_board_only = null
 
 /obj/structure/vehicleparts/axis/aircraft/persistence_runtime_var(key)
-	return key == "aloft_aboard" || key == "aloft_boarding" || ..(key)
+	return key == "aloft_aboard" || key == "aloft_boarding" || key == "aloft_board_only" || ..(key)
 
 /// Returns TRUE when aircraft on level z fly on it rather than on a level above it:
 /// every level but a retired upper building level, where one still aloft there
@@ -112,10 +114,13 @@
 
 /// At liftoff on the surface: marks everything aboard as flying with the aircraft.
 /obj/structure/vehicleparts/axis/aircraft/proc/aloft_board()
-	aloft_boarding = TRUE
-	add_transporting(FALSE)
-	aloft_boarding = FALSE
-	for (var/atom/movable/M in (transporting | components))
+	var/list/boarding = aloft_board_only
+	if (!boarding)
+		aloft_boarding = TRUE
+		add_transporting(FALSE)
+		aloft_boarding = FALSE
+		boarding = transporting
+	for (var/atom/movable/M in (boarding | components))
 		if (!QDELETED(M) && isturf(M.loc))
 			aloft_mark(M, src)
 	// Up off the ground the airframe redraws (a rotor over its mast spins up).
