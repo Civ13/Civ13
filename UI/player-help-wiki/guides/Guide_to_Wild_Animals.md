@@ -166,6 +166,15 @@ Fish are caught rather than hunted: see [Fishing](Guide_to_Fishing.md). Under th
 
 On some maps, bears and wolves live in **dens**. A den sends out an animal now and then, and its animals breed inside it until the den is crowded. A den with no animals left inside is blocked up. Examine a den to get an idea of how many live there.
 
+Natural caverns deep under the ground have animals of their own (see [Galleries in the rock](Guide_to_Construction.md#galleries-in-the-rock)). **Cave bats** roost in them, and a few of the shallower caverns hide a **cave bear's** den. You only meet them when you are down in a cavern yourself.
+
+| Animal | Temper | Health | Notes |
+| --- | --- | --- | --- |
+| Cave bat | Peaceful | 10 | Every cavern |
+| Cave bear | Predator | 160 | Some caverns down to about the eighth storey under the ground |
+
+Animals use stairs and steps as people do. A bear can follow you up to a loft or down into a cellar, but no animal climbs a ladder or a hatch. An animal only goes after someone on its own storey.
+
 ## What animals give
 
 Butcher a dead animal with any sharp tool on **Harm intent**, or skin and butcher it on **Grab intent** to keep the whole hide or pelt. The full rules and yields are in [Harvesting dead animals](Guide_to_Ranching.md#harvesting-dead-animals); in short:

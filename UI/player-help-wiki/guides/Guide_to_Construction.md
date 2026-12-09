@@ -1129,6 +1129,7 @@ Cellars go two storeys down. Under them lies solid rock, and you dig it with a *
 - **Dark:** a gallery is dark. You see only the tiles your lamps, torches and lanterns light down there. Light doesn't pass through rock, and you can't see past undug rock. Lights on the land above or in a cellar don't reach into the rock. Bring your own light.
 - **Temperature:** down to about the fifth storey under the ground, the rock holds the land's yearly average temperature. Deeper down it grows slowly warmer.
 - **Natural caverns:** now and then a face you break gives way into a natural cavern. The whole cavern opens at once, with its own rock faces all around it. Some caverns hold an **underground pool** you can drink and fill containers from. The water isn't clean, so boil it first. A pool slowly seeps back up after you take from it. Very deep down, a cavern may hold **lava** instead: it lights the cavern but blocks the way, and you can't dig through it.
+- **Cave animals:** bats roost in caverns, and some shallow caverns hide a bear's den. See [Caves and dens](Guide_to_Wild_Animals.md#caves-and-dens).
 
 #### Balconies and railings
 
