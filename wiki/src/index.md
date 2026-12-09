@@ -163,7 +163,7 @@ Read our [Mission and Community Standards](Mission_and_Community_Standards.md) f
 <section class="wiki-link-card"><h3><a href="Hotkeys.md">Hotkeys</a></h3><p>Keyboard shortcuts for movement, intents and the crafting menu.</p></section>
 <section class="wiki-link-card"><h3><a href="Crafting_Skill_Level_Requirements.md">Skill requirements</a></h3><p>Which crafting skill level each recipe and workbench needs.</p></section>
 <section class="wiki-link-card"><h3><a href="Food_Decay_Times.md">Food decay times</a></h3><p>How long food keeps before it rots.</p></section>
-<section class="wiki-link-card"><h3><a href="developers/Civ13_MCP.md">Developers</a></h3><p>Civ13 MCP setup for local source inspection, the <a href="developers/Mapping.md">mapping guide</a> and the <a href="https://civ13.github.io/Civ13/">developer API reference</a>.</p></section>
+<section class="wiki-link-card"><h3><a href="developers/Civ13_MCP.md">Developers</a></h3><p>Civ13 MCP setup for local source inspection, the <a href="developers/Mapping.md">mapping guide</a>, <a href="developers/Storeys_Conversion.md">converting z-level maps to storeys</a> and the <a href="https://civ13.github.io/Civ13/">developer API reference</a>.</p></section>
 <section class="wiki-link-card"><h3><a href="Contributing_to_the_Wiki.md">Contributing</a></h3><p>How to fix a page or write a new guide.</p></section>
 <section class="wiki-link-card"><h3><a href="Games.md">Games and inspirations</a></h3><p>Similar games and the projects Civ13 draws on.</p></section>
 </div>

@@ -119,7 +119,11 @@ subtype in [multiz structures](https://github.com/Civ13/Civ13/blob/fa363b8a01ed7
 and record both endpoints, direction and expected return route. Keep destinations
 clear and inspect special movement restrictions before calling a connection ready.
 
-Building roof floors use a separate coordinate/pair-ID contract in
+Upper floors of buildings are storeys of the surface, not extra z-levels. Draw
+them on z-levels above the surface if that is easier, then fold them into storeys
+with the converter: see [Converting z-level maps to storeys](Storeys_Conversion.md).
+
+Older maps' building roof floors use a separate coordinate/pair-ID contract in
 [building levels](https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/game/objects/building_levels.dm).
 Runtime level growth also passes a world-grid budget. A small roof does not mean a
 small new level: allocation covers a full plane. With an unmeasured production
