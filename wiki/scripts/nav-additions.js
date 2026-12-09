@@ -70,6 +70,24 @@ window.addEventListener("load", () => {
 		});
 	}
 
+	/* Part titles in the sidebar (Guides, Game Modes & Maps, About) are plain
+	   labels in mdBook. Link each to its overview page so they can be clicked. */
+	var partPages = {
+		"Guides": "guides_overview.html",
+		"Game Modes & Maps": "gamemodes/Game_Modes.html",
+		"About": "topics/About.html",
+	};
+	var root = typeof path_to_root === "string" ? path_to_root : "";
+	document.querySelectorAll("#sidebar li.part-title").forEach((title) => {
+		var target = partPages[title.textContent.trim()];
+		if (!target || title.querySelector("a")) return;
+		var link = document.createElement("a");
+		link.href = root + target;
+		link.textContent = title.textContent.trim();
+		title.textContent = "";
+		title.appendChild(link);
+	});
+
 	/* A visible way into search, at the top of the sidebar. Added on load
 	   because the sidebar fills itself in after this script first runs. */
 	var scrollbox = document.querySelector("#sidebar .sidebar-scrollbox");

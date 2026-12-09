@@ -118,6 +118,15 @@ code, kbd, pre, .hljs {
   text-transform: uppercase;
 }
 
+.sidebar .part-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.sidebar .part-title a:hover {
+  text-decoration: underline;
+}
+
 .chapter > .chapter-item:first-child {
   padding-left: 12px;
   font-size: 1.05rem;
