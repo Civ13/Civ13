@@ -213,6 +213,11 @@
 	return ..()
 
 /obj/structure/multiz/ladder/ww2/tunneltop/pit/attack_hand(mob/user)
+	// On a lift, clicking the shaft mouth operates the platform instead.
+	if (user && user.loc == loc && !storey_spared_opening(user, storey_fitting))
+		var/obj/structure/lift_platform/platform = lift_platform_on_storey(loc, storey_fitting)
+		if (platform)
+			return platform.attack_hand(user)
 	if (!has_ladder || leaf_covered)
 		return ..()
 	if (!isliving(user) || !isturf(user.loc) || !Adjacent(user) || user.stat || user.restrained())
@@ -229,8 +234,8 @@
 	if (finish_pit_ladder_climb(user, T))
 		to_chat(user, SPAN_NOTICE("You climb down into the hole."))
 
-// A fitted ladder gives a foothold: walking onto the hole no longer drops you in.
+// A fitted ladder or a lift at this stop gives a foothold over the hole.
 /obj/structure/multiz/ladder/ww2/tunneltop/pit/Crossed(atom/movable/A)
-	if (has_ladder || trapdoor_shut_at(loc))
+	if (has_ladder || trapdoor_shut_at(loc) || lift_platform_on_storey(loc, storey_fitting))
 		return
 	return ..()

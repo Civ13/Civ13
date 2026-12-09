@@ -68,17 +68,42 @@
 // it (the platform rides through), or the ground at the bottom of the shaft.
 /// Returns TRUE when turf T is open enough for a lift to stop at.
 /proc/lift_stop_open(turf/T)
-	if (!T || T.density)
+	if (!T || T.density || trapdoor_shut_at(T))
 		return FALSE
-	if (building_open_turf(T))
-		if (locate(/obj/covers) in T)
-			return FALSE
-		if (trapdoor_at(T) || (locate(/obj/structure/castle_trapdoor) in T))
-			return FALSE
+	if (building_open_turf(T) && ((locate(/obj/covers) in T) || (locate(/obj/structure/castle_trapdoor) in T)))
+		return FALSE
 	for (var/atom/movable/A in T)
 		if (A.density && !ismob(A))
 			return FALSE
 	return TRUE
+
+// A dirt tile can have a real shaft mouth without becoming an open-air turf.
+/// Returns TRUE when the shaft can pass from T to the physical level below.
+/proc/lift_shaft_open(turf/T)
+	if (!T || T.density || trapdoor_shut_at(T) || (locate(/obj/covers) in T) || (locate(/obj/structure/castle_trapdoor) in T))
+		return FALSE
+	if (building_open_turf(T))
+		return TRUE
+	var/obj/structure/multiz/ladder/ww2/tunneltop/pit/hole = locate() in T
+	if (QDELETED(hole) || hole.leaf_covered || hole.storey_fitting)
+		return FALSE
+	var/turf/below = lift_turf_on(T, multiz_level_below(T.z))
+	if (!below || below.density || (locate(/obj/roof) in below) || multiz_level_above(below.z) != T.z)
+		return FALSE
+	// Fixed obstructions block the mouth; loose cargo may leave on the lift.
+	for (var/atom/movable/A in T)
+		if (A.anchored && A.density && !ismob(A))
+			return FALSE
+	return TRUE
+
+/// Finds the lift platform that can cover a hole on the specified storey.
+/proc/lift_platform_on_storey(turf/T, storey)
+	if (!T)
+		return null
+	for (var/obj/structure/lift_platform/P in T)
+		if (!QDELETED(P) && P.storey_fitting == storey)
+			return P
+	return null
 
 // The levels this platform can stop at, bottom first: up through open air and
 // down to the ground under it. Every stop between keeps the shaft clear.
@@ -91,8 +116,8 @@
 	var/list/below = list()
 	var/turf/T = here
 	var/z = multiz_level_below(T.z)
-	// Down: while the cell we stand in is open air, the level below is reachable.
-	while (z && below.len < LIFT_MAX_STOREYS && building_open_turf(T))
+	// Down: each opening leads from the current cell to the stop below it.
+	while (z && below.len < LIFT_MAX_STOREYS && lift_shaft_open(T))
 		var/turf/B = lift_turf_on(here, z)
 		if (!lift_stop_open(B))
 			break
@@ -105,7 +130,7 @@
 	var/count = 0
 	while (z && count < LIFT_MAX_STOREYS)
 		var/turf/U = lift_turf_on(here, z)
-		if (!U || !building_open_turf(U) || !lift_stop_open(U))
+		if (!lift_shaft_open(U) || !lift_stop_open(U))
 			break
 		. += z
 		count++
@@ -404,7 +429,7 @@
 		return
 	var/list/levels = shaft_levels()
 	if (levels.len < 2)
-		to_chat(user, SPAN_WARNING("There is no open shaft above or below \the [src]. Leave the floors over it open."))
+		to_chat(user, SPAN_WARNING("There is no open shaft above or below \the [src]. Keep the shaft clear and open any floor hatches."))
 		return
 	var/list/choices = list()
 	for (var/z in levels)
