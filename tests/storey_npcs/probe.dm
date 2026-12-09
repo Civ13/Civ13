@@ -1,8 +1,10 @@
 // Full-source probe: hostile human NPCs on storeys (storey_npcs.dm).
 // A hostile human climbs stairs onto a loft, walks its boards but not off its
 // edge, comes down by stepping onto the stairs, chases someone up the stairs
-// and back down, keeps off folded stairs, drops to the room when its floor
-// goes, and an animal never takes the stairs at all.
+// and back down, keeps off folded stairs and drops to the room when its floor
+// goes. Animals take stairs but not ladders, walk a storey's floor without
+// stepping off it, follow someone up the stairs, and only pick targets on
+// their own storey.
 /world
 	hub = ""
 	visibility = 0
@@ -41,6 +43,15 @@
 	fired_at = target
 
 /mob/living/simple_animal/storey_npcs_probe_animal
+	npc_subtile_enabled = FALSE
+	npc_subtile_pursuit_enabled = FALSE
+	move_to_delay = 1
+
+/mob/living/simple_animal/hostile/storey_npcs_probe_beast
+	npc_subtile_enabled = FALSE
+	npc_subtile_pursuit_enabled = FALSE
+	move_to_delay = 1
+	faction = "storey_npcs_probe_beasts"
 
 var/list/storey_npcs_probe_log = list()
 
@@ -73,7 +84,7 @@ var/list/storey_npcs_probe_log = list()
 	H.invisibility = L.hide_level
 
 // Waits until the chase walk has stopped, up to limit deciseconds.
-/proc/storey_npcs_probe_wait(mob/living/simple_animal/hostile/human/N, limit = 120)
+/proc/storey_npcs_probe_wait(mob/living/simple_animal/N, limit = 120)
 	var/until = world.time + limit
 	sleep(1)
 	while (N.npc_storey_chasing && world.time < until)
@@ -181,9 +192,45 @@ var/list/storey_npcs_probe_log = list()
 	N.npc_storey_check()
 	storey_npcs_probe_check(!N.loft_floor && !N.invisibility && get_turf(N) == locate(19, 18, 1), "npc_falls_when_floor_goes")
 
-	// Animals stay on the ground.
+	// Animals take stairs, walk the boards, and keep off the edge.
 	var/mob/living/simple_animal/storey_npcs_probe_animal/A = new(locate(8, 9, 1))
-	storey_npcs_probe_check(!storey_route_take_stairs(A, S, TRUE) && !A.loft_floor, "animals_never_climb")
+	A.canmove = TRUE
+	A.stat = CONSCIOUS
+	storey_npcs_probe_check(storey_route_take_stairs(A, S, TRUE) && storey_of(A) == 1 && get_turf(A) == locate(8, 10, 1), "animal_climbs_stairs")
+	storey_npcs_probe_check(!A.npc_subtile_ready(), "animal_steps_tile_by_tile_up_there")
+	storey_npcs_probe_check(step(A, EAST) && get_turf(A) == locate(9, 10, 1) && storey_of(A) == 1, "animal_walks_the_boards")
+	A.forceMove(locate(13, 12, 1))
+	A.loft_floor = loft_at(locate(13, 12, 1), 1)
+	for (var/n = 1 to 8)
+		step(A, pick(NORTH, EAST, NORTHEAST))
+	storey_npcs_probe_check(get_turf(A) == locate(13, 12, 1) && storey_of(A) == 1, "wandering_animal_keeps_off_the_edge")
+	A.forceMove(locate(8, 10, 1))
+	A.loft_floor = loft_at(locate(8, 10, 1), 1)
+	storey_npcs_probe_check(step(A, SOUTH) && !A.loft_floor && get_turf(A) == locate(8, 9, 1), "animal_steps_down_the_stairs")
+	var/obj/structure/loft_stairs/hatch/ladder = new(locate(3, 20, 1))
+	storey_npcs_probe_check(!A.npc_storey_take_stairs(ladder, TRUE) && !A.npc_storey_can_take(F) && N.npc_storey_can_take(ladder), "animals_never_climb_ladders")
+	A.npc_loft_board(loft_at(locate(18, 18, 1), 1))
+	qdel(loft_at(locate(18, 18, 1), 1))
+	A.npc_storey_check()
+	storey_npcs_probe_check(!A.loft_floor && !A.invisibility, "animal_falls_when_floor_goes")
+
+	// A beast follows its quarry up the stairs, and picks only targets on its own storey.
+	var/mob/living/simple_animal/hostile/storey_npcs_probe_beast/B = new(locate(5, 5, 1))
+	B.canmove = TRUE
+	B.stat = CONSCIOUS
+	H.forceMove(locate(12, 11, 1))
+	storey_npcs_probe_put_up(H, 12, 11)
+	B.target_mob = H
+	B.AttackTarget()
+	storey_npcs_probe_check(B.npc_storey_chasing, "beast_starts_the_storey_chase")
+	storey_npcs_probe_wait(B)
+	storey_npcs_probe_check(storey_of(B) == 1 && within_reach(B, H), "beast_chases_up_the_stairs")
+	B.npc_loft_leave(locate(5, 12, 1))
+	B.target_mob = null
+	B.stance = HOSTILE_STANCE_IDLE
+	B.behaviour = "hostile"
+	var/found = B.FindTarget()
+	storey_npcs_probe_check(found != H, "beast_ignores_targets_on_another_storey")
 
 /world/New()
 	OpenPort("none")

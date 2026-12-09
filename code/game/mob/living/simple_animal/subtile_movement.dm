@@ -86,7 +86,8 @@
 
 /// Returns TRUE when this animal is both eligible and correctly shaped for sub-tile movement.
 /mob/living/simple_animal/proc/npc_subtile_ready()
-	return npc_subtile_authority_ready() && npc_subtile_shape()
+	// Up on a storey it steps tile by tile across the floor (storey_npcs.dm).
+	return !loft_floor && npc_subtile_authority_ready() && npc_subtile_shape()
 
 /// Turns sub-tile movement on or off for this animal. Returns FALSE when it cannot change right now.
 /mob/living/simple_animal/proc/set_npc_subtile(enabled)

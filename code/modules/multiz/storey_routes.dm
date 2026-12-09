@@ -247,9 +247,9 @@
 // Takes stairs S on a route: up when up is TRUE, else down. Returns TRUE when it went.
 /// Has M take stairs S up or down as a route's hop. Returns TRUE when M went.
 /proc/storey_route_take_stairs(mob/living/M, obj/structure/loft_stairs/S, up)
-	// Hostile human NPCs climb as people do; animals never (storey_npcs.dm).
-	if (istype(M, /mob/living/simple_animal/hostile/human))
-		var/mob/living/simple_animal/hostile/human/N = M
+	// NPCs and animals climb as people do; animals take stairs, not ladders (storey_npcs.dm).
+	if (istype(M, /mob/living/simple_animal))
+		var/mob/living/simple_animal/N = M
 		return N.npc_storey_take_stairs(S, up)
 	if (!ishuman(M) || QDELETED(S))
 		return FALSE

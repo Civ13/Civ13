@@ -249,8 +249,6 @@ var/global/list/npc_appearance_cache = list()
 	return T
 /mob/living/simple_animal/hostile/human/Life()
 	..()
-	// Up on a storey: keep its state right (storey_npcs.dm).
-	npc_storey_check()
 	do_human_behaviour()
 	if (role == "medic" && !action_running)
 		help_patient()
