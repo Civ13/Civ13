@@ -81,7 +81,7 @@
 			return FALSE
 	return TRUE
 
-/// Returns text with [fn], [ln] and [name] replaced by this character's own name.
+/// Returns text with `[fn]`, `[ln]` and `[name]` replaced by this character's own name.
 /mob/living/human/proc/fill_name_shorthand(text)
 	if (!istext(text) || !findtext(text, "\["))
 		return text
