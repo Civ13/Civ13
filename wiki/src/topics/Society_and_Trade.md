@@ -22,6 +22,7 @@ Living with other people: talking to them, belonging to a people and a faith, tr
     - **[Colony Medic](../Colony_Medic.md)**: Diagnose and treat colonists and run the clinic.
     - **[Blacksmith](../Blacksmith.md)**: Forge weapons, armor and tools for the colony.
 - **[the Discord Bot](../guides/Guide_to_the_Discord_Bot.md)**: Check your characters, work boards and letters from Discord.
+- **[Knowing People](../guides/Guide_to_Knowing_People.md)**: Names, faces and masks, introductions, pointing things out and the evidence display.
 <!-- /nav -->
 
 Related: [Civilizations & Nomads](../gamemodes/Civilizations_and_Nomads.md) for factions, [Chat Window & Tabs](../guides/Guide_to_Chat.md) and [Colony Building](../gamemodes/Colony_Building.md).
