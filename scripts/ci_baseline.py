@@ -830,9 +830,13 @@ SUITES = {
             'code/modules/1713/tools.dm',
             'code/modules/1713/underground_excavation.dm')},
     # Rock storeys under the cellars: faces on demand, seeded veins, the floor index.
-    'storey_rock': {'files': ('tests/storey_rock/test_sources.py',),
-        'paths': ('tests/storey_rock/', 'code/modules/multiz/storey_rock.dm',
-                  'code/modules/multiz/storey_rock_sight.dm', 'docs/rock-storeys.md'), 'shared_paths': (
+    'storey_rock': {'files': ('tests/storey_rock/test_sources.py', 'tests/storey_rock/test_ground_heat.py'),
+        'paths': ('tests/storey_rock/', 'code/modules/multiz/storey_rock.dm', 'code/modules/multiz/storey_rock_caverns.dm',
+                  'code/modules/multiz/storey_rock_sight.dm', 'docs/rock-storeys.md',
+                  'code/modules/1713/ground_heat.dm', 'docs/ground-heat.md',
+                  'icons/obj/ground_heat.dmi', 'tests/sprites/create_ground_heat.py'), 'shared_paths': (
+            'code/game/objects/building_insulation.dm',
+            'code/modules/1713/weather.dm',
             'code/modules/multiz/storey_cellars.dm',
             'code/modules/lighting/lighting_source.dm',
             'code/modules/visibility/root_tree_presenter.dm',

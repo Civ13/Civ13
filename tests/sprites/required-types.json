@@ -190,5 +190,7 @@
   "/obj/structure/orbit_satellite",
   "/obj/structure/orbit_rcs_jets",
   "/obj/structure/orbit_gyroscope",
-  "/obj/item/clothing/shoes/magboots"
+  "/obj/item/clothing/shoes/magboots",
+  "/obj/structure/earth_tube",
+  "/obj/structure/ground_heat_pump"
 ]

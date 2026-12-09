@@ -84,9 +84,27 @@ temperature (`code/modules/1713/cool_cellars.dm`, `get_temp` in weather.dm):
 - A ship's bilge is below its deck, not under the ground, so it is not counted.
 - Cave z-levels keep the old fixed cellar temperature until they are migrated.
 
+## Natural caverns
+
+Some rock is hollow (`code/modules/multiz/storey_rock_caverns.dm`). Each tile
+of each rock storey is a cavern tile or not by the land's seed
+(`rock_cavern_cell`: noise above 0.8 with a ragged edge), so the same rock
+always holds the same caverns and nothing exists until it is reached.
+
+- When digging opens a tile beside a cavern tile, the cavern opens whole
+  (`rock_cavern_open`, a flood fill): cave floors are laid and rock faces close
+  it in. One break-in opens at most 200 tiles; the rest of a bigger cavern waits
+  behind faces and opens when someone breaks through again. The miner is told
+  "The rock gives way into a natural cavern!".
+- Some cavern tiles hold an underground pool (a puddle-type water source that
+  fills containers, refills 25 units a minute, and should be boiled).
+- In the deepest rock (depth 4, storey -25 and down) some hold molten rock:
+  dense, unbreakable, and it lights the cavern.
+- A map can turn caverns off with `rock_caverns = FALSE` on its metadata.
+
 ## Not built yet
 
-Ground heat machinery (heat pumps, earth tubes), natural caverns, water, gas, animals, the
+Cave animals, groundwater basins and the other resources of phase 2c, gas, the
 benchmark against cave levels, and the migration of existing caves (Gaia
 first, with every build and sleeping character carried over).
 

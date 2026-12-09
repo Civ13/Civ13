@@ -143,6 +143,14 @@ class RockStoreySources(unittest.TestCase):
         self.assertIn('/proc/climate_annual_mean(climate)', read('code/modules/1713/climate_normals.dm'))
         self.assertIn('loc_temp = cool_cellar_temperature(loc_temp, A)', read('code/modules/1713/weather.dm'))
 
+    def test_caverns_open_when_reached(self):
+        caverns = read('code/modules/multiz/storey_rock_caverns.dm')
+        self.assertIn('if (!rock_cavern_opening && rock_cavern_open(N, storey))', ROCK)
+        self.assertIn('rock_cavern_opened = 0\n\trock_storey_open(T, storey)', ROCK)
+        self.assertIn('#include "code\\modules\\multiz\\storey_rock_caverns.dm"', read('civ13.dme'))
+        self.assertIn('return isnull(rock_storey_dig_refusal(T, storey))', caverns)
+        self.assertIn('/obj/map_metadata/var/rock_caverns = TRUE', caverns)
+
 
 if __name__ == '__main__':
     unittest.main()
