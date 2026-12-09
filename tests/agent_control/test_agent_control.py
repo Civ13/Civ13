@@ -582,7 +582,7 @@ class HumanControlInputTests(unittest.TestCase):
                 "/client/Click(": "hud_edit_human()",
             },
             "code/modules/persistence/restart_transaction.dm": {
-                "/client/Click(": "if (persistence_frozen_levels.len)",
+                "/client/Click(": "if (persistence_frozen_levels.len || persistence_handover_arrivals)",
             },
         }
         for path, procs in paths.items():

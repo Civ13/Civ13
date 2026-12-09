@@ -27,7 +27,7 @@ class UnplayedHandoverSource(unittest.TestCase):
 
     def test_every_connection_and_every_agent_write_marks_the_world_played(self):
         client = read('code/modules/client/client_procs.dm')
-        admit = client.index('if(!nomads_lifecycle.admit_client())')
+        admit = client.index('if(!nomads_lifecycle.admit_client(src))')
         mark = client.index('persistence_note_played("[ckey] connected")')
         self.assertGreater(mark, admit)
         self.assertNotIn('persistence_host_key', client)  # the host could build while on

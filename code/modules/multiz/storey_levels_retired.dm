@@ -171,7 +171,7 @@
 	var/obj/structure/loft/built/roof_top/R = storey_roof_top_at(T)
 	return !R || from < R.storey
 
-/// Returns list(storey from, lean direction) for a ladder user would stand on T, or null with why[1] naming the reason.
+/// Returns list(storey from, lean direction) for a ladder user would stand on T, or null with `why[1]` naming the reason.
 /proc/storey_ladder_spot(turf/T, mob/user, list/why)
 	var/problem
 	var/from = user ? max(0, storey_of(user)) : 0
@@ -209,7 +209,7 @@
 		return null
 	return list(from, lean)
 
-/// Returns TRUE when a ladder between levels at spot (list(lower, upper)) would reach a retired level; why[1] then says so.
+/// Returns TRUE when a ladder between levels at spot (list(lower, upper)) would reach a retired level; `why[1]` then says so.
 /proc/storey_placed_ladder_refused(list/spot, list/why)
 	if (!spot || spot.len < 2 || !storeys_replace_levels())
 		return FALSE
@@ -271,7 +271,7 @@
 
 // Climb Up on a wall: onto the storey over it, from the ground or a storey
 // under it, with open sky over the climber.
-/// Returns the floor H would reach by climbing the wall in direction onto the storey above, or null with why[1] naming the reason.
+/// Returns the floor H would reach by climbing the wall in direction onto the storey above, or null with `why[1]` naming the reason.
 /proc/storey_ledge_destination(mob/living/human/H, direction, list/why)
 	var/problem = ledge_climber_problem(H)
 	var/obj/structure/loft/landing

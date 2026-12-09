@@ -16,3 +16,12 @@ sleepers and in finished track, parallel lines, gap-closing curves, crossings,
 unfinished track not counting as rail, step-by-step deconstruction, wagons
 blocking it, and switches returning iron. The `do_after` wrappers, item use and
 messages are not driven.
+
+Turntable floor regression, including the normal timed push:
+
+```sh
+python3 tests/ecology_spawning/run_linux.py . tests/track_laying/turntable_storeys.dm 180
+```
+
+The bridge carries its own cargo but leaves a loft, a person and a tool on
+the floor above it. Each floor shares the same underlying map coordinates.

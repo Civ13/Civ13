@@ -423,7 +423,7 @@
 	human_subtile_chain_time = null
 
 	// This mob's level is being saved (restart_transaction.dm).
-	if (persistence_frozen_levels.len && persistence_input_frozen(src))
+	if ((persistence_frozen_levels.len || persistence_handover_arrivals) && persistence_input_frozen(src))
 		return
 	// Leaving for another land (travel_hold.dm).
 	if (travel_hold_input(mob))

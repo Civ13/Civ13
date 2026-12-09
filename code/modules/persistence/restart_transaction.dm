@@ -15,12 +15,28 @@ var/global/datum/persistence_restart_transaction/persistence_restart = new
 // players are warned that what they do from then on will not carry over.
 var/global/world_moving = FALSE
 
+// Ckeys that connected while the world was moving ("ckey" = TRUE). Val (2026-12-08): a handover
+// goes ahead when players join partway, so whoever connects after the save began is held still
+// (look and chat only) until the move finishes and they reconnect to the updated world, where
+// their character is as the save left it. Null while nobody is held; never an eager list.
+var/global/list/persistence_handover_arrivals = null
+
+/proc/persistence_note_handover_arrival(client/C)
+	if(!world_moving || !C || !C.ckey) return
+	if(!persistence_handover_arrivals) persistence_handover_arrivals = list()
+	persistence_handover_arrivals[C.ckey] = TRUE
+
+/proc/persistence_handover_arrival_held(client/C)
+	return world_moving && persistence_handover_arrivals && C && C.ckey && persistence_handover_arrivals[C.ckey] && C.mob && !isobserver(C.mob) && get_turf(C.mob)
+
 // Levels whose players are frozen ("[z]" = TRUE): each level only while it is captured.
 // Crossing between levels stays blocked for the whole save (persistence_save_in_progress).
 var/global/list/persistence_frozen_levels = list()
 
 /proc/set_world_moving(moving)
 	world_moving = moving ? TRUE : FALSE
+	// A called-off move lets late arrivals play on; they hear so with everyone released below.
+	if(!world_moving) persistence_handover_arrivals = null
 	if(!world_moving) persistence_release_all_levels()
 
 /proc/persistence_clients_on_level(z)
@@ -48,7 +64,7 @@ var/global/list/persistence_freeze_notified = list()
 /proc/persistence_freeze_notice(client/C)
 	if(!C || !C.ckey || persistence_freeze_notified[C.ckey] || !persistence_input_frozen(C)) return
 	persistence_freeze_notified[C.ckey] = TRUE
-	to_chat(C, "<span class='warning'>Your level is being saved. You can look around and chat, but not act, until it finishes in a moment.</span>")
+	to_chat(C, "<span class='warning'>[persistence_input_frozen(C)]</span>")
 
 // Tells each told player who is no longer held that they can act again. When
 // the save is over, anyone told who has since left is forgotten too.
@@ -56,6 +72,8 @@ var/global/list/persistence_freeze_notified = list()
 	if(!persistence_freeze_notified.len) return
 	for(var/client/C in clients)
 		if(!C.ckey || !persistence_freeze_notified[C.ckey]) continue
+		// Held until the move finishes, whatever happens to the levels.
+		if(persistence_handover_arrival_held(C)) continue
 		if(!save_over && persistence_input_frozen(C)) continue
 		persistence_freeze_notified -= C.ckey
 		if(save_over)
@@ -78,6 +96,8 @@ var/global/list/persistence_freeze_notified = list()
 
 // Null when the client may act, else the reason shown to them.
 /proc/persistence_input_frozen(client/C)
+	if(persistence_handover_arrivals && persistence_handover_arrival_held(C))
+		return "The world is moving to the updated server. You arrived during the move, so you can look around and chat, but not act, until the move finishes. You will be reconnected in a moment and find your character as the save left it."
 	if(!persistence_frozen_levels.len || !C || !C.mob || isobserver(C.mob)) return null
 	var/turf/T = get_turf(C.mob)
 	if(!T || !persistence_frozen_levels["[T.z]"]) return null
@@ -86,7 +106,7 @@ var/global/list/persistence_freeze_notified = list()
 /client/Click(atom/object, location, control, params, human_input = TRUE)
 	if (human_input)
 		agent_human_input()
-	if (persistence_frozen_levels.len)
+	if (persistence_frozen_levels.len || persistence_handover_arrivals)
 		var/reason = persistence_input_frozen(src)
 		if (reason)
 			if (mob && world.time >= mob.next_click)
