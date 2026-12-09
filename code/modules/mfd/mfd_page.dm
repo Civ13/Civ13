@@ -300,7 +300,9 @@
 //   that scrolls and keeps its place: a row a person, the name they know
 //   with how the person looked beside it, or only the look for a stranger,
 //   when and where they were last seen, and tags (STRANGER, FADING, MASKED,
-//   PINNED). The row picked (a click, or up and down) is read out on the
+//   PINNED). The row with self set is the character themselves: tagged YOU,
+//   no last seen or where ("This is you." on the right), its names without
+//   when they were learned, and FORGET dim. The row picked (a click, or up and down) is read out on the
 //   right: the name large, the look, last seen and where, each name known
 //   with when it was learned, an amber box when the memory is fading and a
 //   word when they were seen to mask; under it PIN TO CASE (P), WRITE
@@ -1032,6 +1034,7 @@ button.dis u,button.dis:hover u{color:#35626c}
 .evr{display:flex;align-items:center;height:42px;box-sizing:border-box;margin-top:2px;padding:0 6px 0 8px;border:1px solid #0e2a33;border-left:3px solid #2a7f8f;cursor:pointer;white-space:nowrap}
 .evr:hover{border-color:#2a7f8f;background:#0b1d26}
 .evr.un{border-left-color:#35626c}
+.evr.me{border-left-color:#b3a4e8}
 .evr.sel,.evr.sel:hover{background:#0d2630;border-color:#9fe8f0;border-left-color:#e6fdff}
 .evm{flex:1 1 0;min-width:0}
 .evm>span{display:block;height:17px;line-height:17px;overflow:hidden;text-overflow:ellipsis}
@@ -1053,6 +1056,7 @@ button.dis u,button.dis:hover u{color:#35626c}
 .evk{display:flex;align-items:baseline;min-height:19px;line-height:19px;white-space:nowrap}
 .evk .k{flex:0 0 84px;width:84px}
 .evk .v{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#e6fdff;font-size:13px}
+.evme{color:#b3a4e8;font-size:13px;line-height:19px}
 .evk .t{flex:0 0 auto;margin-left:8px;font-size:10px;letter-spacing:1px;color:#4f8f9a}
 .evb{margin:8px 0 0 0;padding-top:7px;border-top:1px solid #0e2a33}
 .evh{display:block;margin-bottom:3px;color:#2a7f8f}
@@ -4124,7 +4128,7 @@ return (d.kind=='pod'?'The pod':'The spacecraft')+', only to read: propellant, s
 // order is found by the row's number in the reading. What is selected (EV.p the person,
 // EV.cs the pins, at most two, in the order picked) outlasts the readings and is dropped
 // when its id is gone; EV.ask is the order that waits for its second press.
-var EV={p:null,cs:[],ask:null,sig:''};
+var EV={p:null,cs:[],ask:null,sig:''},EVME='#b3a4e8';
 function evDec(t){return String(t===null||t===undefined?'':t).replace(/&(amp|lt|gt|quot|apos|#\d{1,6});/g,function(m,w){return w=='amp'?'&':w=='lt'?'<':w=='gt'?'>':w=='quot'?'"':w=='apos'?'\'':String.fromCharCode(Number(w.slice(1))||32);});}
 function evT(t){return esc(evDec(t));}
 function evOn(p){return R.kind=='evidence'&&R.page==p&&!!R.d;}
@@ -4142,34 +4146,36 @@ function evStep(by){var ps=(R.d||{}).people||[],i,e,b=$('ev_plist');if(!evOn('PE
 e=$('evp'+i);if(!e)return;if(e.offsetTop<b.scrollTop)b.scrollTop=e.offsetTop-2;else if(e.offsetTop+e.offsetHeight>b.scrollTop+b.clientHeight)b.scrollTop=e.offsetTop+e.offsetHeight-b.clientHeight+2;}
 function evPin(){var i=evPerson();if(!evOn('PEOPLE')||i<0||R.d.people[i].pinned)return;go('pin',R.d.people[i].id);flash('ev_ppin');}
 function evRec(){var i=evPerson();if(!evOn('PEOPLE')||i<0)return;if(!R.d.paper){mfdSay('Hold a blank sheet of paper to write a record.');return;}go('record',R.d.people[i].id);flash('ev_prec');}
-function evForget(){var i=evPerson();if(!evOn('PEOPLE')||i<0)return;if(evAsk('p'+R.d.people[i].id)){go('forget',R.d.people[i].id);flash('ev_pfor');}}
+function evForget(){var i=evPerson();if(!evOn('PEOPLE')||i<0)return;if(R.d.people[i].self){mfdSay("You can't forget yourself.");return;}if(evAsk('p'+R.d.people[i].id)){go('forget',R.d.people[i].id);flash('ev_pfor');}}
 function evPeople(d){
 var ps=d.people||[],i,X,h='',g,sel=evPerson(),nm,ask;
 if(sel<0){EV.p=ps.length&&ps[0]?ps[0].id:null;sel=EV.p===null?-1:0;}
 for(i=0;i<ps.length;i++){X=ps[i]||{};
-g=(X.name?'':tag('stranger',C.dim))+(X.faded?tag('fading',C.amber):'')+(X.masked?tag('masked',C.fg):'')+(X.pinned?tag('pinned',C.green):'');
-h+='<div class="evr'+(X.name?'':' un')+'" id="evp'+i+'" onclick="evSel('+i+')"><div class="evm"><span class="evn">'+(X.name?evT(X.name)+(X.look?'<em>'+evT(X.look)+'</em>':''):evT(cap(evDec(X.look||'someone'))))+'</span><span class="evs">'+(X.seen?'<span class="k">SEEN</span>'+evT(X.seen):'<span class="k">NOT SEEN</span>')+(X.where?'<span class="k at">AT</span>'+evT(X.where):'')+'</span></div><div class="evg">'+g+'</div></div>';}
+g=(X.self?tag('you',EVME):X.name?'':tag('stranger',C.dim))+(X.faded?tag('fading',C.amber):'')+(X.masked?tag('masked',C.fg):'')+(X.pinned?tag('pinned',C.green):'');
+h+='<div class="evr" id="evp'+i+'" onclick="evSel('+i+')"><div class="evm"><span class="evn">'+(X.name?evT(X.name)+(X.look?'<em>'+evT(X.look)+'</em>':''):evT(cap(evDec(X.look||(X.self?'yourself':'someone')))))+'</span><span class="evs">'+(X.self?'<span class="k">YOURSELF</span>':X.seen?'<span class="k">SEEN</span>'+evT(X.seen):'<span class="k">NOT SEEN</span>')+(X.where?'<span class="k at">AT</span>'+evT(X.where):'')+'</span></div><div class="evg">'+g+'</div></div>';}
 put('ev_pn',ps.length?ps.length+(d.max?' / '+Math.round(Number(d.max)||0):''):'');
 evPut('ev_plist',h||'<div class="evnone">NOBODY REMEMBERED<small>The people you take note of and those whose names you learn are kept here.</small></div>');
-for(i=0;i<ps.length;i++)evCls('evp'+i,'evr'+(ps[i]&&ps[i].name?'':' un')+(i==sel?' sel':''));
+for(i=0;i<ps.length;i++)evCls('evp'+i,'evr'+(ps[i]&&ps[i].self?' me':ps[i]&&ps[i].name?'':' un')+(i==sel?' sel':''));
 X=sel>=0?ps[sel]||{}:null;h='';
 if(X){nm=X.names||[];
-h='<div id="ev_pname"'+(X.name?'':' class="un"')+'>'+(X.name?evT(X.name):'STRANGER')+'</div>';
+h='<div id="ev_pname"'+(X.name?'':' class="un"')+'>'+(X.name?evT(X.name):X.self?'YOU':'STRANGER')+'</div>';
 if(X.look)h+='<div id="ev_plook">'+evT(cap(evDec(X.look)))+'</div>';
-h+='<div class="evb"><div class="evk"><span class="k">LAST SEEN</span><span class="v">'+(X.seen?evT(X.seen):'-')+'</span></div><div class="evk"><span class="k">WHERE</span><span class="v">'+(X.where?evT(X.where):'-')+'</span></div></div>';
+if(X.self)h+='<div class="evb"><div class="evme">This is you.</div></div>';
+else h+='<div class="evb"><div class="evk"><span class="k">LAST SEEN</span><span class="v">'+(X.seen?evT(X.seen):'-')+'</span></div><div class="evk"><span class="k">WHERE</span><span class="v">'+(X.where?evT(X.where):'-')+'</span></div></div>';
 h+='<div class="evb"><span class="k evh">NAMES YOU KNOW</span>';
-for(i=0;i<nm.length;i++)h+='<div class="evk"><span class="k">'+up(evDec((nm[i]||{}).k))+'</span><span class="v">'+evT((nm[i]||{}).v)+'</span><span class="t">'+up(evDec((nm[i]||{}).t))+'</span></div>';
-if(!nm.length)h+='<div class="dim">'+(X.name?'-':'You have not learned their name.')+'</div>';
+for(i=0;i<nm.length;i++)h+='<div class="evk"><span class="k">'+up(evDec((nm[i]||{}).k))+'</span><span class="v">'+evT((nm[i]||{}).v)+'</span>'+(X.self?'':'<span class="t">'+up(evDec((nm[i]||{}).t))+'</span>')+'</div>';
+if(!nm.length)h+='<div class="dim">'+(X.name||X.self?'-':'You have not learned their name.')+'</div>';
 h+='</div>';
-if(X.faded)h+='<div class="evw"><b>FADING</b>Your memory of them is fading: it takes a close look to know them.</div>';
+if(X.faded&&!X.self)h+='<div class="evw"><b>FADING</b>Your memory of them is fading: it takes a close look to know them.</div>';
 if(X.masked)h+='<div class="evw cy"><b>MASKED</b>You saw them put on a mask.</div>';}
 else h='<div class="evnone">NOBODY PICKED</div>';
 put('ev_pd',h);put('ev_pk',X?(X.pinned?'ON THE CASE BOARD':''):'');
 ask=!!X&&evAsking('p'+X.id);
-evCls('ev_ppin',!X||X.pinned?'dis':'');put('ev_ppin','<small>P</small>'+(X&&X.pinned?'PINNED':'PIN TO CASE'));$('ev_ppin').title=X&&X.pinned?'Already on your case board':'Pin them to your case board: P';
-evCls('ev_prec','last'+(!X||!d.paper?' dis':''));$('ev_prec').title=d.paper?'Write what you know of them on the blank sheet you hold: R':'Hold a blank sheet of paper to write a record';
-evCls('ev_pfor','last'+(!X?' dis':ask?' ask':''));put('ev_pfor','<small>F</small>'+(ask?'SURE? PRESS AGAIN TO FORGET':'FORGET'));$('ev_pfor').title='Forget them, with every name you know: F, then F again';
-put('ev_phint',!X?'':d.paper?'A blank sheet is in your hand: WRITE RECORD sets down what you know of them.':'Hold a blank sheet of paper to write a record.');
+evCls('ev_ppin',!X||X.pinned?'dis':'');put('ev_ppin','<small>P</small>'+(X&&X.pinned?'PINNED':'PIN TO CASE'));$('ev_ppin').title=X&&X.pinned?'Already on your case board':X&&X.self?'Pin yourself to your case board: P':'Pin them to your case board: P';
+evCls('ev_prec','last'+(!X||!d.paper?' dis':''));$('ev_prec').title=d.paper?'Write what you know of '+(X&&X.self?'yourself':'them')+' on the blank sheet you hold: R':'Hold a blank sheet of paper to write a record';
+ask=ask&&!X.self;
+evCls('ev_pfor','last'+(!X||X.self?' dis':ask?' ask':''));put('ev_pfor','<small>F</small>'+(ask?'SURE? PRESS AGAIN TO FORGET':'FORGET'));$('ev_pfor').title=X&&X.self?'You cannot forget yourself':'Forget them, with every name you know: F, then F again';
+put('ev_phint',!X?'':d.paper?'A blank sheet is in your hand: WRITE RECORD sets down what you know of '+(X.self?'yourself':'them')+'.':'Hold a blank sheet of paper to write a record.');
 }
 
 // THINGS: a row a thing, with its own keys
