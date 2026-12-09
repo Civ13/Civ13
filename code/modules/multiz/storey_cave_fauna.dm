@@ -12,7 +12,7 @@
 #define CAVE_FAUNA_SHARE 5      // cave animals kept around each player in a cavern
 #define CAVE_FAUNA_LOCAL 16     // tiles within which they count toward that share
 #define CAVE_FAUNA_KEEP 32      // farther than this from every player on their storey, they go
-#define CAVE_FAUNA_NEAREST 5    // new animals appear at least this far from the player...
+#define CAVE_FAUNA_NEAREST 3    // new animals appear at least this far from the player...
 #define CAVE_FAUNA_FARTHEST 14  // ...and no farther
 #define CAVE_FAUNA_CAP 60       // most cave animals alive at once on the map
 #define CAVE_BEAR_BAND 1        // deepest depth band (rock_storey_depth) a bear dens in
@@ -35,7 +35,6 @@
 	local_range = CAVE_FAUNA_LOCAL
 	local_share = CAVE_FAUNA_SHARE
 	budget = 10
-	attempts = 24
 
 /datum/on_demand_population/cave_fauna/ready()
 	return map && map.rock_caverns
@@ -97,9 +96,9 @@
 
 /// A cavern floor on storey a little way from V with nobody standing on it, or null.
 /datum/on_demand_population/cave_fauna/proc/cavern_site(turf/V, storey)
-	for (var/i = 1, i <= attempts, i++)
-		var/turf/T = locate(V.x + rand(-CAVE_FAUNA_FARTHEST, CAVE_FAUNA_FARTHEST), V.y + rand(-CAVE_FAUNA_FARTHEST, CAVE_FAUNA_FARTHEST), V.z)
-		if (!T || get_dist(T, V) < CAVE_FAUNA_NEAREST)
+	var/list/sites = list()
+	for (var/turf/T in block(locate(max(1, V.x - CAVE_FAUNA_FARTHEST), max(1, V.y - CAVE_FAUNA_FARTHEST), V.z), locate(min(world.maxx, V.x + CAVE_FAUNA_FARTHEST), min(world.maxy, V.y + CAVE_FAUNA_FARTHEST), V.z)))
+		if (get_dist(T, V) < CAVE_FAUNA_NEAREST)
 			continue
 		var/obj/structure/loft/cellar/rock/cavern/C = loft_at(T, storey)
 		if (!istype(C) || !loft_walkable(T, null, storey))
@@ -110,8 +109,8 @@
 				taken = TRUE
 				break
 		if (!taken)
-			return C
-	return null
+			sites += C
+	return length(sites) ? pick(sites) : null
 
 /// Makes an animal of kind K standing on cavern floor C. Returns it.
 /datum/on_demand_population/cave_fauna/proc/make_on(datum/on_demand_kind/K, obj/structure/loft/C)
