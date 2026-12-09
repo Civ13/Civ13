@@ -7,9 +7,11 @@
 //         the surface: a roofed room (floor, roof, a table and an item, with the
 //         top of its roof walkable a level higher), a brick wall, a rooftop with a
 //         body on it, a ladder up from the surface, a floor whose surface tile has
-//         no roof, and an airship deck; then it saves.
-// verify  the migrated save: all of it is on storeys of the surface, and the
-//         upper levels hold nothing but the airship deck.
+//         no roof, a commissioned airship flying there with planks on her
+//         deck, and a loose aircraft frame; then it saves.
+// verify  the migrated save: all of it is on storeys of the surface, the
+//         airship flies in the sky storey of the surface with her planks
+//         aboard, the frame is on the ground, and the upper levels are empty.
 var/global/datum/storey_migration_probe/storey_migration_probe = new
 
 /datum/storey_migration_probe
@@ -76,7 +78,7 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	result["levels"] = levels
 	var/list/used = list()
 	var/list/cells = list()
-	for (var/i = 1 to 7)
+	for (var/i = 1 to 8)
 		var/turf/T = open_cell(surface, used)
 		if (!T)
 			throw EXCEPTION("No open cell [i]")
@@ -123,9 +125,23 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	var/turf/E = used[5]
 	new /obj/covers/repairedfloor(up(E, z1))
 	new /obj/roof/wood(up(E, z1))
-	// 6: an airship's deck, flying.
+	// 6: an airship flying there: a 2x2 deck, a gas cell, a helm and planks on deck.
 	var/turf/V = used[6]
-	new /obj/covers/airship_deck(up(V, z1))
+	for (var/dx = 0 to 1)
+		for (var/dy = 0 to 1)
+			new /obj/covers/airship_deck(locate(V.x + dx, V.y + dy, z1))
+	new /obj/structure/airship_gas_cell(locate(V.x + 1, V.y, z1))
+	var/obj/structure/airship_helm/helm = new(up(V, z1))
+	helm.dir = EAST
+	var/problem = helm.commission("storey seed airship", EAST)
+	if (problem)
+		throw EXCEPTION("Seed airship not commissioned: [problem]")
+	var/obj/item/stack/material/woodplank/planks = new(locate(V.x, V.y + 1, z1))
+	planks.name = "storey seed planks"
+	// 8: a loose aircraft frame with no aircraft, on the open air.
+	var/turf/W = used[8]
+	var/obj/structure/vehicleparts/frame/car/aircraft/nose/right/frame = new(up(W, z1))
+	frame.name = "storey seed frame"
 	// 7: stairs on the ground climbing east onto a floor a level up.
 	var/turf/X = used[7]
 	var/turf/Y = get_step(X, EAST)
@@ -170,19 +186,26 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	var/list/levels = storey_migration_levels()
 	result["levels"] = levels
 	var/left = 0
-	var/decks = 0
 	for (var/key in levels)
 		var/z = text2num(key)
 		for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
 			for (var/atom/movable/AM in T)
-				if (istype(AM, /obj/covers/airship_deck))
-					decks++
-				else if (!storey_migration_ignored(AM))
+				if (!storey_migration_ignored(AM))
 					left++
 					world.log << "left on [z]: [AM.type] at [T.x],[T.y]"
 			TICK_CHECK
-	check(!left, "nothing but the airship is left on the upper levels ([left])")
-	check(decks == 1, "the flying airship's deck stayed up ([decks])")
+	check(!left, "nothing is left on the upper levels ([left])")
+	var/surface = building_base_maxz()
+	var/turf/V = cell(6)
+	var/obj/structure/airship_helm/helm = locate() in V
+	var/datum/craft/air/ship = helm ? helm.craft : null
+	var/datum/craft_body/built/air/hull = ship ? ship.body : null
+	check(hull && ship.in_sky_storey() && hull.z == surface, "the airship flies in the sky storey of the surface ([hull ? "z [hull.z], sky [ship.in_sky_storey()]" : "no craft"])")
+	check(locate(/obj/covers/airship_deck) in locate(V.x + 1, V.y + 1, surface), "her deck came down with her")
+	var/obj/item/stack/material/woodplank/planks = locate() in locate(V.x, V.y + 1, surface)
+	check(planks && ship && planks.aloft_in == ship, "the planks on her deck are aboard her ([planks ? "aloft_in [planks.aloft_in]" : "missing"])")
+	var/obj/structure/vehicleparts/frame/frame = locate() in cell(8)
+	check(frame && frame.name == "storey seed frame" && !frame.aloft_in, "the loose aircraft frame is on the ground")
 	var/turf/A = cell(1)
 	var/obj/structure/loft/room = piece(A, /obj/structure/loft/built, 1)
 	check(room && !istype(room, /obj/structure/loft/built/roof_top), "the roofed room is a loft floor on storey 1")
