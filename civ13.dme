@@ -1171,6 +1171,7 @@
 #include "code\modules\1713\oil_fires.dm"
 #include "code\modules\1713\land_oil_fields.dm"
 #include "code\modules\1713\prospecting.dm"
+#include "code\modules\1713\groundwater_basins.dm"
 #include "code\modules\1713\oil_drilling.dm"
 #include "code\modules\1713\ores.dm"
 #include "code\modules\1713\resource_sifting.dm"

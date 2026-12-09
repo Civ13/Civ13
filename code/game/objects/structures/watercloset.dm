@@ -762,7 +762,8 @@
 /obj/structure/sink/proc/refill()
 	if (!well_pauses_recharge() && volume < max_volume)
 		if (volume < max_volume)
-			volume += 10
+			// A natural spring runs from its groundwater basin (groundwater_basins.dm).
+			volume += ground_spring_flow(10)
 		if (volume > max_volume)
 			volume = max_volume
 	spawn(60)
