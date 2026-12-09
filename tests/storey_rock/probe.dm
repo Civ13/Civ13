@@ -220,7 +220,7 @@ var/storey_rock_probe_checks = 0
 	lamp.set_light(6, 2)
 	lights = rock_sight_lights(east, -3, 12)
 	storey_rock_probe_assert(lights.len == 1 && !rock_light_reaches(pocket, east, -3) && rock_light_reaches(B, locate(16, 10, 1), -3), "rock_in_the_way")
-	storey_rock_probe_assert(rock_dark_alpha(B, east, -3, lights) == pitch && rock_dark_alpha(east, east, -3, lights) == own && rock_dark_alpha(pocket, east, -3, lights) == 0, "no_light_through_rock")
+	storey_rock_probe_assert(rock_dark_alpha(B, east, -3, lights) == pitch && rock_dark_alpha(east, east, -3, lights) == own && rock_dark_alpha(pocket, east, -3, lights) == 255 && rock_dark_alpha(pocket, pocket, -3, lights) == 0, "no_sight_or_light_through_rock")
 
 	// No client: nothing is drawn, and nothing is left behind.
 	ann.rock_storey_sight_update()
@@ -256,6 +256,14 @@ var/storey_rock_probe_checks = 0
 	storey_rock_probe_assert(ground_storey_of(crate) == -2 && turf_in_cool_cellar(crate), "things_in_the_cellar_keep_cool")
 	var/area/cal_area = get_area(cal)
 	storey_rock_probe_assert(get_temp(cal) == ground_storey_temperature(cal_area.climate, -3, 40), "gallery_air_is_the_annual_mean ([get_temp(cal)])")
+
+	// Vein weights over 100 are scaled so the last vein still comes up.
+	storey_rock_probe_assert(rock_face_vein_pick(list("a" = 60, "b" = 60, "c" = 30), 0.95) == "c" && rock_face_vein_pick(list("a" = 60, "b" = 60, "c" = 30), 0.1) == "a", "rich_ground_keeps_every_vein")
+	storey_rock_probe_assert(isnull(rock_face_vein_pick(list("a" = 10), 0.5)) && rock_face_vein_pick(list("a" = 10), 0.05) == "a", "thin_ground_leaves_bare_rock")
+	var/turf/walled = locate(20, 20, 1)
+	walled.opacity = TRUE
+	storey_rock_probe_assert(findtext(rock_storey_dig_refusal(walled, -3), "Walls"), "no_digging_under_walls")
+	walled.opacity = FALSE
 
 /world/New()
 	OpenPort("none")

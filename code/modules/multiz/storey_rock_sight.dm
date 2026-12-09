@@ -131,6 +131,9 @@
 /proc/rock_dark_alpha(turf/T, turf/here, storey, list/lights)
 	if (T != here && !loft_at(T, storey) && !rock_face_at(T, storey))
 		return 255
+	// Nothing past the rock: only what a straight dug line from here reaches.
+	if (T != here && !rock_light_reaches(here, T, storey))
+		return 255
 	var/lit = rock_dark_lit(T, storey, lights)
 	if (T == here)
 		lit = max(lit, ROCK_DARK_SELF)

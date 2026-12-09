@@ -258,7 +258,7 @@ var/global/datum/rock_floor_marker = null
 // These are the rates a pickaxe finds breaking cave rock (mining_proc in
 // floor_attackby.dm), with the land's era gates and continent rates and the
 // ore factors of the depth: change both together.
-/// Returns each vein's percent chance in the rock under surface at depth.
+/// Returns each vein's weight (out of 100, scaled down when they add to more) in the rock under surface at depth.
 /proc/rock_face_vein_chances(turf/surface, depth)
 	. = list()
 	if (!surface || !map)
@@ -303,10 +303,19 @@ var/global/datum/rock_floor_marker = null
 	if (!T)
 		return null
 	var/list/chances = rock_face_vein_chances(T, rock_storey_depth(storey))
-	var/roll = rock_face_roll(T.x, T.y, storey) * 100
+	return rock_face_vein_pick(chances, rock_face_roll(T.x, T.y, storey))
+
+// The chances are weights: under 100 in all, the rest is bare rock; over 100
+// (rich ground at depth) they are scaled down so every vein can still come up.
+/// Returns the vein that roll (0 to 1) picks from chances (resource = weight), or null for bare rock.
+/proc/rock_face_vein_pick(list/chances, roll)
+	var/sum = 0
+	for (var/resource in chances)
+		sum += max(0, chances[resource])
+	roll *= max(100, sum)
 	var/total = 0
 	for (var/resource in chances)
-		total += chances[resource]
+		total += max(0, chances[resource])
 		if (roll < total)
 			return resource
 	return null
@@ -345,6 +354,9 @@ var/global/datum/rock_floor_marker = null
 		return "The rock can't be dug any deeper here."
 	if (T.x <= 1 || T.y <= 1 || T.x >= world.maxx || T.y >= world.maxy)
 		return "That is bedrock. Nothing digs through it."
+	// Sight in the rock can't yet see past a wall standing on the land above.
+	if (T.opacity)
+		return "Walls stand over that rock. Dig where the land above is open."
 	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/lava))
 		return "Water seeps through the rock there. It can't be dug."
 	if (below_deck_hull_at(T))
@@ -367,6 +379,8 @@ var/global/datum/rock_floor_marker = null
 		R.hide_level = storey_hide_level(storey)
 		R.invisibility = R.hide_level
 	rock_faces_around(T, storey)
+	// New faces round the gallery: sight caches keyed on the wall epoch redraw.
+	loft_wall_epoch++
 	return R
 
 /// Puts a new stack of path, amount, on storey at T (never merged into what lies on another storey).

@@ -120,6 +120,8 @@
 	if (!istype(user) || !user.loft_floor || !user.loft_floor.earth_bound)
 		return "Dig cellar steps down first; then dig the cellar out wider from inside it."
 	if (rock_storey(user.loft_floor.storey))
+		// A cellar dug this deep before the rock was there gets its faces now.
+		rock_faces_around(get_turf(user), user.loft_floor.storey)
 		return "This is solid rock. Break the rock face with a pickaxe."
 	if (!(user.dir in cardinal))
 		return "Face the earth you want to dig out."
