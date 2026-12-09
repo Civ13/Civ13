@@ -111,16 +111,25 @@
 // Opening it under someone would drop them, so it stays shut while anyone
 // stands on it.
 /obj/structure/simple_door/key_door/anyone/trapdoor/canOpen(mob/user)
-	if (!state && (locate(/mob/living) in loc))
+	if (!state && (locate(/mob/living) in loc) && trapdoor_stood_on(src))
 		if (user)
 			to_chat(user, SPAN_WARNING((user.loc == loc) ? "You are standing on \the [src]. Step off it first." : "Someone is standing on \the [src]."))
 		return FALSE
 	return ..()
 
+/// Returns TRUE when someone stands on trapdoor D: on its tile, and on its storey when it is laid over stairs between storeys.
+/proc/trapdoor_stood_on(obj/structure/simple_door/D)
+	for (var/mob/living/M in D.loc)
+		if (!D.storey_fitting || storey_of(M) == D.storey_fitting)
+			return TRUE
+	return FALSE
+
 // ---- above and below ---------------------------------------------------------------
 
 // UP for anyone on its own level, DOWN for anyone on the level below.
 /obj/structure/simple_door/key_door/anyone/trapdoor/door_side_of(atom/A)
+	if (storey_fitting > 0) // over stairs between storeys (multiz/storey_trapdoors.dm)
+		return storey_trapdoor_side(src, A)
 	return trapdoor_side_from_turfs(get_turf(A), get_turf(src))
 
 /// Returns UP or DOWN for which side of the trapdoor turf T is on relative to turf D, or 0 if neither.
@@ -348,6 +357,9 @@
 
 /obj/item/trapdoor_kit/resolve_attackby(atom/A, mob/user, icon_x, icon_y)
 	var/turf/T = get_turf(A)
+	// Up on a storey: over the top of loft stairs or a ladder (multiz/storey_trapdoors.dm).
+	if (T && storey_of(user) > 0 && (isturf(A) || istype(A, /obj/structure/loft_stairs) || istype(A, /obj/structure/loft)))
+		return storey_trapdoor_fit(src, T, user)
 	if (!ishuman(user) || !T || (!isturf(A) && !istype(A, /obj/structure/multiz)))
 		return ..()
 	var/refusal = trapdoor_fit_refusal(T, user)

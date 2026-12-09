@@ -799,6 +799,15 @@ SUITES = {
             'code/modules/multiz/pit_climbing.dm',
             'code/modules/multiz/edge_climbing.dm',
             'code/game/objects/map_metadata/nomads/nomads_gaia.dm')},
+    # Hoists and trapdoors between storeys: shear legs, cranes, trapdoors over loft stairs.
+    'storey_hoists': {'files': ('tests/storey_hoists/test_sources.py',),
+        'paths': ('tests/storey_hoists/', 'code/modules/multiz/storey_hoists.dm', 'code/modules/multiz/storey_trapdoors.dm'), 'shared_paths': (
+            'code/modules/1713/lifting_machines.dm',
+            'code/modules/1713/power_cranes.dm',
+            'code/game/objects/structures/trapdoors.dm',
+            'code/modules/multiz/loft_storeys.dm',
+            'code/modules/multiz/storey_routes.dm',
+            'code/modules/multiz/storey_npcs.dm')},
     # The building plan display: storeys, footprint, support grades, stale hooks.
     'storey_plan': {'files': ('tests/storey_plan/test_sources.py',),
         'paths': ('tests/storey_plan/', 'code/modules/multiz/storey_plan_mfd.dm'), 'shared_paths': (

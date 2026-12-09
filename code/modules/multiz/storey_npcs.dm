@@ -124,14 +124,14 @@
 	if (!S || QDELETED(S) || stat != CONSCIOUS || buckled || !isturf(loc))
 		return FALSE
 	if (up)
-		if (storey_of(src) != S.from_storey || get_turf(src) != get_turf(S) || S.climb_refusal(src))
+		if (storey_of(src) != S.from_storey || get_turf(src) != get_turf(S) || storey_trapdoor_lid_refusal(S, TRUE) || S.climb_refusal(src))
 			return FALSE
 		var/obj/structure/loft/L = loft_walkable(S.top_turf(), src, S.storey)
 		if (!L)
 			return FALSE
 		npc_loft_board(L)
 		return TRUE
-	if (!loft_floor || storey_of(src) != S.storey || get_turf(src) != S.top_turf() || S.descent_refusal(src))
+	if (!loft_floor || storey_of(src) != S.storey || get_turf(src) != S.top_turf() || storey_trapdoor_lid_refusal(S, FALSE) || S.descent_refusal(src))
 		return FALSE
 	if (!S.from_storey)
 		npc_loft_leave(get_turf(S))

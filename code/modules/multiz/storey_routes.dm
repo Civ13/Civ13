@@ -161,11 +161,11 @@
 		var/list/hops = list()
 		var/obj/structure/loft_stairs/must = forced[key]
 		for (var/obj/structure/loft_stairs/S in (must ? list(must) : T.contents))
-			if (S.from_storey == s && !QDELETED(S) && storey_route_stairs_end(S, TRUE) && !S.climb_refusal(M))
+			if (S.from_storey == s && !QDELETED(S) && storey_route_stairs_end(S, TRUE) && !storey_trapdoor_lid_refusal(S, TRUE) && !S.climb_refusal(M))
 				hops[S] = TRUE
 		if (!must)
 			for (var/obj/structure/loft_stairs/S in range(1, T))
-				if (S.storey == s && S.top_turf() == T && !QDELETED(S) && storey_route_stairs_end(S, FALSE) && !S.descent_refusal(M))
+				if (S.storey == s && S.top_turf() == T && !QDELETED(S) && storey_route_stairs_end(S, FALSE) && !storey_trapdoor_lid_refusal(S, FALSE) && !S.descent_refusal(M))
 					hops[S] = FALSE
 		for (var/obj/structure/loft_stairs/S in hops)
 			var/up = hops[S]
@@ -259,7 +259,7 @@
 		return H.loft_climb(S)
 	if (storey_of(H) == S.from_storey && get_turf(H) == get_turf(S))
 		return TRUE
-	var/why = S.descent_refusal(H)
+	var/why = storey_trapdoor_lid_refusal(S, FALSE) || S.descent_refusal(H)
 	if (why)
 		to_chat(H, SPAN_WARNING(why))
 		return FALSE

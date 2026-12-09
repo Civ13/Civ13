@@ -136,10 +136,16 @@ var/global/list/tower_crane_fuels = list("diesel", "biodiesel", "gasoline")
 // of open air within reach to the first clear ground on each level.
 /obj/structure/workshop_machine/shear_legs/crane/steam/tower/haul_choices(atom/movable/load)
 	var/list/choices = list()
+	// Between storeys of this level (multiz/storey_hoists.dm): label = list(turf, storey).
+	storey_haul_choices(load, choices)
+	if (storey_of(src) || storey_of(load))
+		return choices
 	var/level = z
 	for (var/i = 1 to lift_levels)
 		level = multiz_level_above(level)
 		if (!level || !edge_open_air(locate(load.x, load.y, level)))
+			break
+		if (!storey_level_allowed(level))
 			break
 		var/turf/top = landing_on(level)
 		if (top)
