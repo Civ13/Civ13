@@ -14,8 +14,8 @@
 //   - a wooden ladder stood against a storey is a ladder up to it
 //     (/obj/structure/loft_stairs/upper_ladder), and Climb Up on a wall climbs
 //     onto the storey over it.
-// The levels themselves stay, empty, until flight leaves them and they are
-// removed. Aircraft still fly on them until then.
+// The levels themselves stay, empty, until drop_upper_levels removes them
+// (storey_level_drop.dm); aircraft fly in the sky storey of the surface.
 
 /obj/map_metadata/var/storeys_replace_levels = FALSE
 

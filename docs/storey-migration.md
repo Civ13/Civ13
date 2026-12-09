@@ -75,6 +75,40 @@ swaps it in only when both succeed (`scripts/shard-group/underground_migration.p
 afterwards as usual. The upper levels stay allocated, empty, until they are
 removed.
 
+## Removing the upper levels
+
+Once storeys replace the upper levels (`storeys_replace_levels`), the levels
+themselves go (`code/modules/multiz/storey_level_drop.dm`). BYOND only takes
+levels away from the top, and on Gaia the deep caves (z 5 to 7) were dug after
+the two upper levels (z 3 and 4), so the caves come down first:
+
+1. the storey migration above runs first, in the same world;
+2. the upper levels must then hold nothing but open air (or a floor that broke
+   away). A vehicle or anything else still up there stops the removal, and the
+   report names it under `left_on_upper_levels`;
+3. every level above them moves down by the number of upper levels under it,
+   cell by cell: the turf and its saved fields and zone, then everything on it.
+   Unformed rock stays unformed, and the bedrock corner that marks a cave level
+   moves with it, so the caves keep their depth order;
+4. what remembers a level follows it: saved `..._z` fields and tiles kept in
+   fields of objects (a ruin map's X, a depot job's spot), death records and the
+   record of where players have been. A removed level points at the surface;
+5. `world.maxz` drops to the new top and the world saves.
+
+A map with `storeys_replace_levels` no longer adds a standing upper level at
+startup (`standing_building_level.dm`), so the levels do not come back.
+
+```
+drop-upper-levels.bat gaia dry
+drop-upper-levels.bat gaia
+```
+
+work like `migrate-storeys.bat` (`shard_group.py drop-upper-levels --region gaia
+[--dry]`, report `storey_level_drop.json`, backup in
+`data\shard-host\level-drop\<time>`). Run it at a planned restart with the
+region saved and stopped; it replaces `migrate-storeys.bat`, which it runs
+first.
+
 ## Tests
 
 - `tests/gaia_host/test_underground_migration.py`: the host command, offline.
@@ -82,6 +116,11 @@ removed.
   pinned BYOND build: seed a save with rooms, a wall, a rooftop with a body, a
   ladder and a flying airship deck on the upper levels; migrate it; validate
   it; load it again and check every piece is on its storey.
+
+- `tests/storey_migration/level_drop.py`: the level removal on a real map: seed
+  a save with two upper levels and two dug caves over them, run it dry and for
+  real, validate, load it again and check the caves moved down with everything
+  in them.
 
 ```
 source <byond>/bin/byondsetup

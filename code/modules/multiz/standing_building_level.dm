@@ -15,8 +15,10 @@
 var/global/building_standing_watch = FALSE
 
 /// Returns TRUE when this map wants a standing building level.
+// A map whose houses go up in storeys (storey_levels_retired.dm) flies in the
+// sky storey of its surface and has no upper level to keep standing.
 /proc/building_standing_wanted()
-	return map && map.building_level_standing && map.building_levels
+	return map && map.building_level_standing && map.building_levels && !map.storeys_replace_levels
 
 // TRUE once the level exists; FALSE while waiting or after a refusal. A dug
 // cave or an open practice level above the surface is not the standing level.
