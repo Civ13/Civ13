@@ -348,7 +348,7 @@ var/storey_rock_probe_checks = 0
 			fauna_ok = FALSE
 		if (istype(beast, /mob/living/simple_animal/hostile/bear) && rock_storey_depth(cave_storey) > 1)
 			fauna_ok = FALSE
-	storey_rock_probe_assert(fauna_ok && fauna_count == placed && placed <= 5, "cave_animals_appear_on_the_cavern_floor ([placed])")
+	storey_rock_probe_assert(fauna_ok && fauna_count == placed && placed <= 5, "cave_animals_appear_on_the_cavern_floor ([placed] [fauna.last_report] floors [fauna_dbg_floors(cave, cave_storey)])")
 	storey_rock_probe_assert(!ecology_wild_animal(locate(/mob/living/simple_animal/blackbat/cave) in world), "cave_animals_not_counted_as_surface_wildlife")
 	fauna.cycle(list())
 	var/left_behind = 0
@@ -395,3 +395,16 @@ var/storey_rock_probe_checks = 0
 	text2file(error ? "FAIL [error]" : "PASS", "result.txt")
 	text2file(json_encode(list("checks" = storey_rock_probe_checks, "error" = error, "byond_build" = byond_build)), "receipt.json")
 	del(world)
+
+/proc/fauna_dbg_floors(turf/cave, storey)
+	var/n = 0
+	var/far = 0
+	var/walk = 0
+	for (var/obj/structure/loft/cellar/rock/cavern/C in world)
+		if (C.storey != storey)
+			continue
+		n++
+		far = max(far, get_dist(C, cave))
+		if (loft_walkable(get_turf(C), null, storey))
+			walk++
+	return "[n] far [far] walk [walk]"
