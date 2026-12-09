@@ -22,7 +22,11 @@
 	if (!A || A.location != AREA_OUTSIDE)
 		return FALSE
 	for (var/obj/O in T)
-		if (!QDELETED(O) && O.density)
+		if (QDELETED(O))
+			continue
+		var/obj/structure/loft/L = O
+		// Upper floors cover the ground even on tiles still marked outdoors.
+		if (O.density || (istype(L) && L.storey > 0))
 			return FALSE
 	return TRUE
 
