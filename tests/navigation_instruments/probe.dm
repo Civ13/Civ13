@@ -104,4 +104,28 @@ var/navigation_instruments_runtime_error = FALSE
 		sleep(1)
 	navigation_instruments_check(H.may_do_after && !navigation_sight_probe_has(capture, "Your noon sight puts you"), "nightfall prevents an in-progress sight from giving coordinates")
 	navigation_instruments_check(navigation_sight_probe_has(capture, "You need the sun"), "nightfall explains why the sight failed")
+
+	capture.messages.Cut()
+	time_of_day = "Midday"
+	var/turf/site = get_turf(H)
+	navigation_sight_probe_start(S, H)
+	navigation_instruments_check(!H.may_do_after, "the daytime sight starts before a lean-to covers it")
+	var/obj/structure/lean_to/shelter = new(site)
+	deadline = world.time + 100
+	while (!H.may_do_after && world.time < deadline)
+		sleep(1)
+	navigation_instruments_check(H.may_do_after && !navigation_sight_probe_has(capture, "Your noon sight puts you"), "a new lean-to interrupts a daylight sight")
+	navigation_instruments_check(navigation_sight_probe_has(capture, "You need the open sky"), "a lean-to refusal explains the missing view")
+	qdel(shelter)
+
+	capture.messages.Cut()
+	var/obj/structure/loft/boards = new(site)
+	S.attack_self(H)
+	navigation_instruments_check(!navigation_sight_probe_has(capture, "Your noon sight puts you") && navigation_sight_probe_has(capture, "You need the open sky"), "a sight beneath loft boards is refused")
+	capture.messages.Cut()
+	H.loft_floor = boards
+	S.attack_self(H)
+	navigation_instruments_check(navigation_sight_probe_has(capture, "12 degrees north, 30 degrees west"), "the same tile on top of the open loft still permits a sight")
+	H.loft_floor = null
+	qdel(boards)
 	agent_characters -= H

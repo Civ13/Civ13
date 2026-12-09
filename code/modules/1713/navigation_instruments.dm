@@ -76,9 +76,7 @@
 // Why user cannot take a sight here and now, or null.
 /// Returns the reason user cannot take a sun sight right now, or null when they can.
 /proc/navigation_sight_problem(mob/user)
-	var/turf/T = get_turf(user)
-	var/area/A = T ? get_area(T) : null
-	if (!A || A.location != AREA_OUTSIDE || (locate(/obj/roof) in T))
+	if (!weather_instrument_open(user))
 		return "You need the open sky to take a sight."
 	if (!map || !isnum(map.sun_latitude))
 		return "There is no telling the sun's height in this land."
