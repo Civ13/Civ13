@@ -679,6 +679,7 @@ var/global/list/loft_treads = null
 
 /// Blanks out, for this human's client, the tiles that loft walls hide from them.
 /mob/living/human/proc/loft_wall_sight_update()
+	rock_storey_sight_update() // storey_rock_sight.dm: the dark of a rock storey
 	var/list/hidden = null
 	var/turf/here = get_turf(src)
 	if (client && loft_floor && !QDELETED(loft_floor) && here)
@@ -1761,6 +1762,7 @@ var/global/list/loft_treads = null
 			loft_cues_clear()
 		if (loft_wall_blanks)
 			loft_wall_sight_clear()
+		rock_storey_sight_update() // storey_rock_sight.dm: clears the dark of a rock storey
 		if (loft_under_blanks && !storey_hill_peek_storey)
 			loft_under_sight_clear()
 		if (storey_from_hide_level(invisibility))

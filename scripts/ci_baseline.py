@@ -831,8 +831,12 @@ SUITES = {
             'code/modules/1713/underground_excavation.dm')},
     # Rock storeys under the cellars: faces on demand, seeded veins, the floor index.
     'storey_rock': {'files': ('tests/storey_rock/test_sources.py',),
-        'paths': ('tests/storey_rock/', 'code/modules/multiz/storey_rock.dm', 'docs/rock-storeys.md'), 'shared_paths': (
+        'paths': ('tests/storey_rock/', 'code/modules/multiz/storey_rock.dm',
+                  'code/modules/multiz/storey_rock_sight.dm', 'docs/rock-storeys.md'), 'shared_paths': (
             'code/modules/multiz/storey_cellars.dm',
+            'code/modules/lighting/lighting_source.dm',
+            'code/modules/visibility/root_tree_presenter.dm',
+            'code/game/objects/roof_stuff.dm',
             'code/modules/multiz/loft_storeys.dm',
             'code/modules/multiz/storey_routes.dm',
             'code/modules/multiz/underground_ores.dm',

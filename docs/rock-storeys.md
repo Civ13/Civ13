@@ -52,10 +52,27 @@ marker datum stands for all of them on that list, so checks that ask whether
 the world has storeys still see them. Route planning looks them up by cell
 (`rock_floor_near`).
 
+## Dark and light
+
+A rock storey shares its tiles' lighting with the land over it. Someone on one
+gets their own dark instead (`code/modules/multiz/storey_rock_sight.dm`): a
+black picture on every tile of their view, only for their client, drawn over
+the land's roofs.
+
+- Rock (not dug, not a face, not their own tile) is solid black.
+- The gallery and its faces are lit only by lights on that storey: a lamp on
+  its floor, a fitting built there, a torch carried by someone there. A light
+  does not shine through rock, and nothing on the land or in a cellar lights
+  the rock. With no light a gallery is near black; one's own tile stays just
+  visible.
+- Roofs over the gallery and the weather are hidden from them, and come back
+  when they climb out.
+- A lamp in the rock lights at its full range (a lamp in a cellar or
+  crawlspace is still cut down, as before).
+
 ## Not built yet
 
-Own darkness and lamps on rock storeys, hiding surface roofs and weather from
-someone underground, cave climate, natural caverns, water, gas, animals, the
+Cave climate, natural caverns, water, gas, animals, the
 benchmark against cave levels, and the migration of existing caves (Gaia
 first, with every build and sleeping character carried over).
 

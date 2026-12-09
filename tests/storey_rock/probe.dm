@@ -1,7 +1,8 @@
 // Full-source probe: rock storeys under the cellars (storey_rock.dm). Depth
 // bands, steps cut down into the rock, rock faces made only beside dug tiles,
 // seeded veins that stay the same, opening the rock, drops kept on their
-// storey, sight in the rock, the rock floor index, and what refuses a dig.
+// storey, sight in the rock, the rock floor index, what refuses a dig, and the
+// dark of the rock: which lights count and how dark each tile is.
 /world
 	hub = ""
 	visibility = 0
@@ -160,6 +161,84 @@ var/storey_rock_probe_checks = 0
 	var/turf/wet = locate(15, 20, 1)
 	wet = wet.ChangeTurf(/turf/floor/beach/water)
 	storey_rock_probe_assert(findtext(rock_storey_dig_refusal(wet, -5), "Water"), "no_digging_under_water")
+
+	// The dark of the rock (storey_rock_sight.dm). Ann stands in the gallery at 12,10 with no light.
+	var/list/no_lights = list()
+	var/pitch = rock_dark_alpha_of(0)
+	storey_rock_probe_assert(pitch >= 230 && pitch < 255 && rock_dark_alpha_of(1) == 0 && rock_dark_alpha_of(5) == 0, "pitch_dark_is_near_black")
+	storey_rock_probe_assert(rock_dark_alpha(locate(14, 10, 1), east, -3, no_lights) == 255 && rock_dark_alpha(far_side, east, -3, no_lights) == 255, "rock_is_solid_black")
+	storey_rock_probe_assert(rock_dark_alpha(B, east, -3, no_lights) == pitch && rock_dark_alpha(past, east, -3, no_lights) == pitch, "gallery_and_faces_pitch_dark")
+	var/own = rock_dark_alpha(east, east, -3, no_lights)
+	storey_rock_probe_assert(own < pitch && own > 128, "own_tile_just_seen")
+	storey_rock_probe_assert(rock_dark_alpha(B, east, -4, no_lights) == 255 && rock_dark_alpha(east, east, -4, no_lights) == own, "another_storeys_rock")
+
+	// A longer gallery, 11,10 to 15,10, and a lamp on its floor at the west end.
+	for (var/gx in 13 to 15)
+		rock_storey_open(locate(gx, 10, 1), -3)
+	var/obj/item/flashlight/lamp = new(B)
+	lamp.loft_item_put_up(-3)
+	lamp.set_light(4, 1)
+	storey_rock_probe_assert(storey_of(lamp) == -3 && lamp.light, "lamp_on_the_gallery_floor")
+	var/list/lights = rock_sight_lights(east, -3, 12)
+	var/list/first = length(lights) ? lights[1] : null
+	storey_rock_probe_assert(lights.len == 1 && first[1] == B && first[2] == 4 && first[3] == 1, "the_lamp_is_found")
+	storey_rock_probe_assert(!length(rock_sight_lights(east, -2, 12)) && !length(rock_sight_lights(east, 0, 12)) && !length(rock_sight_lights(locate(28, 28, 1), -3, 5)), "only_from_its_storey_and_near")
+	var/near = rock_dark_alpha(B, east, -3, lights)
+	var/mid = rock_dark_alpha(locate(14, 10, 1), east, -3, lights)
+	var/far = rock_dark_alpha(locate(15, 10, 1), east, -3, lights)
+	var/end_face = rock_dark_alpha(locate(16, 10, 1), east, -3, lights)
+	storey_rock_probe_assert(near == 0 && near < mid && mid < far && far < end_face && end_face == pitch, "darker_away_from_the_lamp")
+	storey_rock_probe_assert(rock_dark_alpha(locate(11, 11, 1), east, -3, lights) < pitch, "faces_lit_beside_the_lamp")
+	storey_rock_probe_assert(rock_dark_alpha(locate(17, 10, 1), east, -3, lights) == 255 && rock_dark_alpha(locate(11, 12, 1), east, -3, lights) == 255, "rock_stays_black_by_lamplight")
+	var/list/alphas = ann.rock_storey_dark_alphas(4, 4, lights)
+	storey_rock_probe_assert(alphas.len == 81 && alphas[east] == 0 && alphas[B] == 0 && alphas[locate(15, 10, 1)] == far && alphas[far_side] == 255, "her_view_worked_out")
+	storey_rock_probe_assert(rock_sight_lights_text(lights) == "11,10,4,1;" && rock_sight_lights_text(no_lights) == "", "lights_named")
+
+	// The same lamp on the land, or on the cellar storey, lights nothing down here.
+	lamp.loft_item_put_up(-2)
+	storey_rock_probe_assert(!length(rock_sight_lights(east, -3, 12)), "cellar_lamp_gives_nothing")
+	lamp.loft_item_lift()
+	storey_rock_probe_assert(storey_of(lamp) == 0 && !length(rock_sight_lights(east, -3, 12)), "surface_lamp_gives_nothing")
+
+	// A torch carried by someone on the storey counts; one carried over their heads does not.
+	lamp.forceMove(ann)
+	lamp.set_light(3, 1)
+	lights = rock_sight_lights(B, -3, 12)
+	first = length(lights) ? lights[1] : null
+	storey_rock_probe_assert(lights.len == 1 && first[1] == east && first[2] == 3, "carried_torch_counts")
+	storey_rock_probe_assert(rock_dark_alpha(B, B, -3, lights) == 0, "lit_by_her_torch")
+	var/mob/living/human/storey_rock_probe/bob = storey_rock_probe_actor(13, 10, "Bob")
+	lamp.forceMove(bob)
+	lamp.set_light(3, 1)
+	storey_rock_probe_assert(storey_of(bob) == 0 && !length(rock_sight_lights(east, -3, 12)), "torch_on_the_land_gives_nothing")
+
+	// Light does not shine through rock: a pocket three tiles north of the gallery.
+	var/turf/pocket = locate(12, 13, 1)
+	rock_storey_open(pocket, -3)
+	lamp.forceMove(pocket)
+	lamp.loft_item_put_up(-3)
+	lamp.set_light(6, 2)
+	lights = rock_sight_lights(east, -3, 12)
+	storey_rock_probe_assert(lights.len == 1 && !rock_light_reaches(pocket, east, -3) && rock_light_reaches(B, locate(16, 10, 1), -3), "rock_in_the_way")
+	storey_rock_probe_assert(rock_dark_alpha(B, east, -3, lights) == pitch && rock_dark_alpha(east, east, -3, lights) == own && rock_dark_alpha(pocket, east, -3, lights) == 0, "no_light_through_rock")
+
+	// No client: nothing is drawn, and nothing is left behind.
+	ann.rock_storey_sight_update()
+	ann.loft_wall_sight_update()
+	storey_rock_probe_assert(!ann.rock_storey_sight_wanted() && isnull(ann.rock_dark_images) && isnull(ann.rock_weather_hidden) && isnull(ann.rock_roofs_lifted), "nothing_drawn_without_a_client")
+
+	// A lamp in the rock keeps its reach; in a cellar it is cut as under any floorboards.
+	lamp.forceMove(B)
+	lamp.loft_item_put_up(-3)
+	lamp.set_light(5, 1)
+	lamp.light.check()
+	storey_rock_probe_assert(lamp.light.light_storey == -3 && lamp.light.light_range == 5 && lamp.light.light_power == 1, "rock_lamp_at_full_reach")
+	lamp.loft_item_put_up(-1)
+	lamp.light.check()
+	storey_rock_probe_assert(lamp.light.light_storey == -1 && lamp.light.light_range == 2 && lamp.light.light_power == 0.5, "cellar_lamp_still_cut")
+	lamp.loft_item_put_up(-9)
+	lamp.light.check()
+	storey_rock_probe_assert(lamp.light.light_range == 5 && lamp.light.light_power == 1, "deep_lamp_at_full_reach")
 
 /world/New()
 	OpenPort("none")

@@ -176,7 +176,7 @@
 
 	light_range = raw_range
 	light_power = raw_power
-	if (light_storey < 0)
+	if (light_storey < 0 && !rock_storey(light_storey))
 		storey_light_cut()
 
 	if (light_range && light_power && !applied)
@@ -191,6 +191,8 @@
 // tiles it reaches. Under the floorboards it reaches the room above only
 // through the cracks: dimmed and short. A lamp on a loft lights the loft and,
 // through its open edges and boards, the room below, as before.
+// A lamp down in the rock (storey_rock.dm) keeps its full reach: the people
+// there see by it alone (storey_rock_sight.dm).
 /// Cuts the applied range and power of a light shining from under the floorboards.
 /datum/light_source/proc/storey_light_cut()
 	light_range = min(light_range, LIGHT_CRAWL_RANGE)
