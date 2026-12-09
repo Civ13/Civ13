@@ -204,8 +204,12 @@ var/global/list/wheeled_load_types = list(
 /// Returns the destinations the given load can be hauled to.
 /obj/structure/workshop_machine/shear_legs/proc/haul_choices(atom/movable/load)
 	var/list/choices = list()
+	// Between storeys of this level (multiz/storey_hoists.dm): label = list(turf, storey).
+	storey_haul_choices(load, choices)
+	if (storey_of(src) || storey_of(load))
+		return choices
 	var/up = multiz_level_above(z)
-	if (up && edge_open_air(locate(load.x, load.y, up)))
+	if (storey_level_allowed(up) && edge_open_air(locate(load.x, load.y, up)))
 		var/turf/top = landing_on(up)
 		if (top)
 			choices["Raise it to the level above"] = top
@@ -295,6 +299,10 @@ var/global/list/wheeled_load_types = list(
 	var/choice = length(choices) == 1 ? choices[1] : player_input(user, "Where should \the [dropping] go?", "Shear legs", null, "anything", choices, TRUE)
 	if (!choice || busy || !hauler_ready(user) || sling_problem(dropping) || !within_reach(src, dropping, sling_reach()) || dropping.z != z)
 		return
+	var/list/to_storey = choices[choice]
+	if (islist(to_storey)) // a storey of this level (multiz/storey_hoists.dm)
+		haul(user, dropping, to_storey[1], to_storey[2])
+		return
 	haul(user, dropping, choices[choice])
 
 /obj/structure/workshop_machine/shear_legs/attack_hand(mob/living/human/H)
@@ -305,6 +313,9 @@ var/global/list/wheeled_load_types = list(
 		return
 	if (!anchored)
 		to_chat(H, SPAN_WARNING("Fasten \the [src] down first."))
+		return
+	// Up on a storey: haul from the storey below (multiz/storey_hoists.dm).
+	if (storey_attack_hand(H))
 		return
 	var/list/loads = loads_below()
 	if (!length(loads))
@@ -332,8 +343,9 @@ var/global/list/wheeled_load_types = list(
 
 // One haul: the load leaves its tile only when the whole wait succeeds.
 /// Hauls load to the destination turf for H. Returns TRUE on success.
-/obj/structure/workshop_machine/shear_legs/proc/haul(mob/living/human/H, obj/load, turf/destination)
-	if (busy || !hauler_ready(H) || !destination || !haul_route_valid(load, destination) || !persistence_movement_allowed(load, destination))
+// to_storey: the storey of this level the load goes to (multiz/storey_hoists.dm), or null between levels.
+/obj/structure/workshop_machine/shear_legs/proc/haul(mob/living/human/H, obj/load, turf/destination, to_storey = null)
+	if (busy || !hauler_ready(H) || !destination || !(isnull(to_storey) ? haul_route_valid(load, destination) : storey_route_valid(load, destination, to_storey)) || !persistence_movement_allowed(load, destination))
 		return FALSE
 	var/turf/start = load.loc
 	busy = TRUE
@@ -345,7 +357,7 @@ var/global/list/wheeled_load_types = list(
 	if (QDELETED(src))
 		return FALSE
 	icon_state = base_state
-	if (!done || !hauler_ready(H) || QDELETED(load) || load.loc != start || sling_problem(load) || !haul_route_valid(load, destination) || !ledge_landing_clear(destination))
+	if (!done || !hauler_ready(H) || QDELETED(load) || load.loc != start || sling_problem(load) || !(isnull(to_storey) ? haul_route_valid(load, destination) : storey_route_valid(load, destination, to_storey)) || (isnull(to_storey) && !ledge_landing_clear(destination)))
 		to_chat(H, SPAN_WARNING("The load settles back where it was."))
 		return FALSE
 	if (load.pulledby)
@@ -353,6 +365,8 @@ var/global/list/wheeled_load_types = list(
 	if (!load.persistence_set_loc(destination))
 		to_chat(H, SPAN_WARNING("The load settles back where it was."))
 		return FALSE
+	if (!isnull(to_storey))
+		storey_load_set(load, to_storey)
 	playsound(destination, 'sound/effects/drop_wood.ogg', 60, TRUE)
 	visible_message(SPAN_NOTICE("[H] hoists \the [load] [destination.z == z ? "up beside \the [src]" : "away on \the [src]"]."))
 	load.visible_message(SPAN_NOTICE("\The [load] is set down from a hoist."))

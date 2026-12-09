@@ -602,7 +602,7 @@ var/global/list/loft_treads = null
 		return ..()
 	var/mob/living/human/H = user
 	if (H.loft_floor && get_turf(H) == top_turf() && H.loft_floor.storey == storey)
-		var/why = descent_refusal(H)
+		var/why = storey_trapdoor_lid_refusal(src, FALSE) || descent_refusal(H)
 		if (why)
 			to_chat(H, SPAN_WARNING(why))
 			return
@@ -1007,7 +1007,7 @@ var/global/list/loft_treads = null
 	// Stunned or held down: no going down the stairs, as no step either.
 	if (!canmove)
 		return TRUE
-	var/why = S.descent_refusal(src)
+	var/why = storey_trapdoor_lid_refusal(S, FALSE) || S.descent_refusal(src)
 	if (why)
 		to_chat(src, SPAN_WARNING(why))
 		return TRUE
@@ -1377,6 +1377,9 @@ var/global/list/loft_treads = null
 		return FALSE
 	if (istype(A, /obj/structure/loft_stairs) || istype(B, /obj/structure/loft_stairs))
 		return FALSE
+	// A trapdoor over stairs is in reach of whoever stands on them (storey_trapdoors.dm).
+	if (storey_trapdoor_reach(A, B) || storey_trapdoor_reach(B, A))
+		return FALSE
 	return storey_of(A) != storey_of(B)
 
 /// loft_reach_blocked with a message to the user.
@@ -1502,6 +1505,10 @@ var/global/list/loft_treads = null
 		return "Stand on the stairs to climb them."
 	if (!loft_walkable(S.top_turf(), src, S.storey))
 		return loft_at(S.top_turf(), S.storey) ? "Something blocks the top of the stairs." : "The stairs lead up to nothing."
+	// A shut trapdoor over them (storey_trapdoors.dm).
+	var/lid = storey_trapdoor_lid_refusal(S, TRUE)
+	if (lid)
+		return lid
 	return S.climb_refusal(src)
 
 /// Climbs this human up stairs S onto the loft. Returns TRUE on success.
@@ -1684,7 +1691,7 @@ var/global/list/loft_treads = null
 	for (var/obj/structure/loft_stairs/S in dest)
 		if (S.top_turf() != here || S.storey != loft_floor.storey)
 			continue
-		var/why = S.descent_refusal(src)
+		var/why = storey_trapdoor_lid_refusal(S, FALSE) || S.descent_refusal(src)
 		if (why)
 			if (world.time >= loft_warned_at + 20)
 				loft_warned_at = world.time
