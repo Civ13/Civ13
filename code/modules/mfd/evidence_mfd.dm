@@ -95,6 +95,8 @@
 		return "That is not your display."
 	switch (order)
 		if ("forget")
+			if (page == "PEOPLE" && value == H.get_identity_token())
+				return "You can't forget yourself."
 			if (page == "PEOPLE" && H.acquaintances && islist(H.acquaintances[value]))
 				H.acquaintances -= value
 				H.case_unpin(value)
@@ -105,13 +107,13 @@
 				return "Forgotten."
 			return "You don't remember that."
 		if ("pin")
-			if (page == "PEOPLE" && H.acquaintances && islist(H.acquaintances[value]))
+			if (page == "PEOPLE" && H.person_entry(value))
 				return H.case_pin("p", value)
 			if (page == "THINGS" && H.remembered_things && islist(H.remembered_things[value]))
 				return H.case_pin("t", value)
 			return "You don't remember that."
 		if ("record")
-			if (page != "PEOPLE" || !H.acquaintances || !islist(H.acquaintances[value]))
+			if (page != "PEOPLE" || !H.person_entry(value))
 				return "You don't remember them."
 			var/obj/item/weapon/paper/P = H.evidence_blank_paper()
 			if (!P)
@@ -167,8 +169,12 @@
 /mob/living/human/proc/evidence_people()
 	var/list/rows = list()
 	var/now = recognition_now()
-	for (var/token in acquaintances)
-		var/list/entry = acquaintances[token]
+	var/me = get_identity_token()
+	var/list/tokens = list(me)
+	if (acquaintances)
+		tokens += acquaintances
+	for (var/token in tokens)
+		var/list/entry = person_entry(token)
 		if (!islist(entry))
 			continue
 		var/list/names = list()
@@ -180,15 +186,23 @@
 			"id" = token,
 			"name" = recognition_entry_name(entry),
 			"look" = istext(entry["a"]) ? entry["a"] : null,
-			"seen" = isnum(entry["s"]) ? person_record_age(entry["s"]) : null,
-			"ago" = isnum(entry["s"]) ? now - entry["s"] : null,
-			"where" = istext(entry["w"]) ? entry["w"] : null,
-			"faded" = !recognition_fresh(entry),
+			"seen" = token == me ? null : (isnum(entry["s"]) ? person_record_age(entry["s"]) : null),
+			"ago" = token == me ? -1 : (isnum(entry["s"]) ? now - entry["s"] : null),
+			"where" = token == me ? null : (istext(entry["w"]) ? entry["w"] : null),
+			"faded" = token == me ? FALSE : !recognition_fresh(entry),
+			"self" = token == me,
 			"masked" = istext(entry["m"]),
 			"pinned" = !!case_find_pin(token),
 			"names" = names))
 	rows = sortTim(rows, /proc/evidence_sort_recent)
-	return list("people" = rows, "count" = rows.len, "max" = RECOGNITION_MEMORY_MAX, "paper" = !!evidence_blank_paper(), "masked_world" = names_masked())
+	// You always come first.
+	for (var/i in 1 to rows.len)
+		var/list/row = rows[i]
+		if (row["self"] && i != 1)
+			rows.Cut(i, i + 1)
+			rows.Insert(1, list(row))
+			break
+	return list("people" = rows, "count" = max(0, rows.len - 1), "max" = RECOGNITION_MEMORY_MAX, "paper" = !!evidence_blank_paper(), "masked_world" = names_masked())
 
 /// Sorts evidence rows by how long ago they were seen, most recent first.
 /proc/evidence_sort_recent(list/a, list/b)
@@ -256,7 +270,7 @@
 /// Returns how a pin reads now: the known name or look for a person, the label for a thing.
 /mob/living/human/proc/case_pin_label(list/pin)
 	if (pin["k"] == "p")
-		var/list/entry = acquaintances ? acquaintances[pin["id"]] : null
+		var/list/entry = person_entry(pin["id"])
 		if (!islist(entry))
 			return "someone forgotten"
 		var/named = recognition_entry_name(entry)

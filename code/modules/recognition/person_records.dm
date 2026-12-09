@@ -70,7 +70,9 @@
 	if (!do_reading(H, PERSON_RECORD_READ_TIME, src) || loc != H)
 		return
 	to_chat(H, person_record_text(src))
-	if (H.recognition_merge(subject_token, facts))
+	if (subject_token == H.get_identity_token())
+		to_chat(H, SPAN_NOTICE("It is about you."))
+	else if (H.recognition_merge(subject_token, facts))
 		to_chat(H, SPAN_NOTICE("You commit what it says to memory."))
 	else
 		to_chat(H, SPAN_NOTICE("Nothing in it is newer than what you already know."))
@@ -157,6 +159,22 @@
 			target -= "w"
 		. = TRUE
 
+/// Returns what this character knows of themselves as a memory entry: their own name and looks, known for certain right now.
+/mob/living/human/proc/self_entry()
+	var/now = recognition_now()
+	var/list/entry = list("n" = real_name, "nt" = now, "a" = copytext(appearance_name(), 1, RECOGNITION_NAME_MAX + 1), "s" = now)
+	recognition_note_place(entry, src)
+	return entry
+
+/// Returns the memory entry for token: this character's own record when it is their token, else who they remember, or null.
+/mob/living/human/proc/person_entry(token)
+	if (!istext(token))
+		return null
+	if (token == get_identity_token())
+		return self_entry()
+	var/list/entry = acquaintances ? acquaintances[token] : null
+	return islist(entry) ? entry : null
+
 /// Returns a pen this human holds or carries, or null.
 /mob/living/human/proc/person_record_pen()
 	for (var/obj/item/I in list(get_active_hand(), get_inactive_hand()))
@@ -181,7 +199,7 @@
 
 /// Returns the people this human could write a record about: label -> token.
 /mob/living/human/proc/person_record_choices()
-	var/list/choices = list()
+	var/list/choices = list("Yourself ([real_name])" = get_identity_token())
 	for (var/token in acquaintances)
 		var/list/entry = acquaintances[token]
 		if (!islist(entry))
@@ -198,7 +216,7 @@
 
 /// Writes what this human remembers about token onto a blank sheet. Returns the new record, or null.
 /mob/living/human/proc/write_person_record(token, obj/item/weapon/paper/P)
-	var/list/entry = acquaintances ? acquaintances[token] : null
+	var/list/entry = person_entry(token)
 	if (!islist(entry) || !person_record_blank_paper(P))
 		return null
 	if (!person_record_pen())
@@ -227,7 +245,7 @@
 	if (!paper_knows_written_language(src, R.language_id))
 		to_chat(src, SPAN_WARNING("You can't write in the language \the [R] is written in."))
 		return FALSE
-	var/list/entry = acquaintances ? acquaintances[R.subject_token] : null
+	var/list/entry = person_entry(R.subject_token)
 	if (!islist(entry))
 		to_chat(src, SPAN_NOTICE("You don't know anything about [R.subject_label()] to add."))
 		return FALSE

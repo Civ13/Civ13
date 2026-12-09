@@ -275,6 +275,16 @@ var/recognition_probe_runtime_error = FALSE
 	ann.point_out(bob)
 	recognition_probe_check(onlooker.recalled_name_of(bob) == "Robert Hart", "pointing someone out teaches those who see them")
 
+	// Everyone knows their own record.
+	var/list/self_choices = ann.person_record_choices()
+	recognition_probe_check(self_choices["Yourself ([ann.real_name])"] == ann.get_identity_token(), "you can write a record about yourself")
+	var/list/own = person_record_facts(ann.person_entry(ann.get_identity_token()))
+	recognition_probe_check(own["n"] == ann.real_name && istext(own["a"]), "your own record holds your real name and looks")
+	var/list/people_rows = ann.evidence_people()["people"]
+	recognition_probe_check(people_rows[1]["self"] && people_rows[1]["name"] == ann.real_name, "you are the first row on the people page")
+	var/obj/evidence_board/self_board = new /obj/evidence_board(null, ann)
+	recognition_probe_check(self_board.mfd_order("PEOPLE", "forget", ann.get_identity_token(), ann, null) == "You can't forget yourself.", "you can't forget yourself")
+
 	// Forgetting.
 	ann.forget_acquaintance(bob)
 	recognition_probe_check(isnull(ann.acquaintance_entry(bob)) && ann.known_name_of(bob) == "the [bob.name]", "forgetting removes the person")
