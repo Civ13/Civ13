@@ -28,10 +28,27 @@
 
 #define STOREY_FITTING_LAYER 9.15
 
-/obj/structure
-	// The storey this was built on as a fitting: 0 for the ordinary world,
-	// 1 for a loft or a ship's upper deck, -1 below a ship's deck.
+/obj
+	// The storey this structure or machine was built on as a fitting: 0 for the
+	// ordinary world, 1 for a loft or a ship's upper deck, -1 below a ship's deck.
 	var/storey_fitting = 0
+
+// A machine set up, or restored from a save, on a storey (as /obj/structure's in
+// power_points.dm and demonstrations.dm).
+/obj/machinery/on_runtime_spawn()
+	..()
+	storey_fitting_from_builder(usr)
+
+/obj/machinery/after_load()
+	..()
+	if (storey_fitting)
+		storey_fitting_loaded()
+
+// A machine saves only its type's listed fields (get_saved_vars): its storey too.
+/obj/machinery/get_saved_vars()
+	. = ..()
+	if (storey_fitting)
+		. |= "storey_fitting"
 
 /obj/structure/loft
 	// Whether people on this storey can build structures on it.
@@ -43,6 +60,9 @@
 
 /// Returns TRUE when path may be built as a fitting of a storey.
 /proc/storey_fitting_type(path)
+	// Machines stand on storeys too: a washing machine, a lathe, a generator.
+	if (ispath(path, /obj/machinery))
+		return TRUE
 	if (!ispath(path, /obj/structure))
 		return FALSE
 	// A ladder from a ship's upper deck up to her second deck stands on the upper deck.
@@ -87,9 +107,9 @@
 		var/obj/item/I = O
 		I.loft_item_put_up(user.loft_floor.storey)
 		return
-	if (!istype(O, /obj/structure) || !ismob(user) || !user.loft_floor)
+	if (!(istype(O, /obj/structure) || istype(O, /obj/machinery)) || !ismob(user) || !user.loft_floor)
 		return
-	var/obj/structure/S = O
+	var/obj/S = O
 	S.storey_fitting_put(user.loft_floor.storey)
 
 // Built any other way than from a stack (a cable laid from a coil, a kit
@@ -97,7 +117,7 @@
 // of their storey too. /obj/structure/on_runtime_spawn (power_points.dm) calls it.
 
 /// Makes this new structure a fitting of the storey that builder, beside it, stands on.
-/obj/structure/proc/storey_fitting_from_builder(mob/builder)
+/obj/proc/storey_fitting_from_builder(mob/builder)
 	if (storey_fitting || !ismob(builder) || !builder.loft_floor || !builder.loft_floor.room_for_fittings)
 		return
 	var/turf/T = get_turf(src)
@@ -105,14 +125,22 @@
 		return
 	storey_fitting_put(builder.loft_floor.storey)
 
-/// Makes this structure a fitting of storey on its tile.
-/obj/structure/proc/storey_fitting_put(storey)
+/// Makes this structure or machine a fitting of storey on its tile; storey 0 puts it back on the ground.
+/obj/proc/storey_fitting_put(storey)
+	var/was = storey_fitting
 	storey_fitting = storey
 	storey_plan_changed()
+	if (!storey && was)
+		// Down on the ground: seen by everyone, drawn as it normally is.
+		invisibility = initial(invisibility)
+		layer = initial(layer)
+		if (initial(opacity))
+			set_opacity(TRUE)
+		return
 	storey_fitting_show()
 
 /// Draws this fitting on its storey: hidden from the other storeys, over the storey's floor.
-/obj/structure/proc/storey_fitting_show()
+/obj/proc/storey_fitting_show()
 	if (!storey_fitting)
 		return
 	var/obj/structure/loft/L = loft_at(get_turf(src), storey_fitting)
@@ -123,7 +151,7 @@
 		set_opacity(FALSE)
 
 /// Takes this fitting's look back after a load or a crossing.
-/obj/structure/proc/storey_fitting_loaded()
+/obj/proc/storey_fitting_loaded()
 	storey_fitting_show()
 
 // A chest on a storey lets its things out onto that storey.
@@ -137,7 +165,7 @@
 /proc/storey_fitting_blocks(turf/T, storey)
 	if (!T)
 		return FALSE
-	for (var/obj/structure/S in T)
+	for (var/obj/S in T)
 		if (S.storey_fitting && S.storey_fitting == storey && S.density && !(S.flags & ON_BORDER))
 			return TRUE
 	return FALSE
@@ -148,12 +176,12 @@
 	if (!here || !dest)
 		return FALSE
 	var/way = get_dir(here, dest)
-	for (var/obj/structure/S in here)
-		if (S.storey_fitting == storey && S.density && (S.flags & ON_BORDER) && (S.dir & way))
+	for (var/obj/S in here)
+		if (S.storey_fitting && S.storey_fitting == storey && S.density && (S.flags & ON_BORDER) && (S.dir & way))
 			return TRUE
 	var/back = get_dir(dest, here)
-	for (var/obj/structure/S in dest)
-		if (S.storey_fitting == storey && S.density && (S.flags & ON_BORDER) && (S.dir & back))
+	for (var/obj/S in dest)
+		if (S.storey_fitting && S.storey_fitting == storey && S.density && (S.flags & ON_BORDER) && (S.dir & back))
 			return TRUE
 	return FALSE
 
@@ -164,9 +192,9 @@
 	// One aboard an aircraft in the sky, the other not (aircraft_surface_flight.dm).
 	if (aloft_apart(O, mover))
 		return TRUE
-	if (!istype(O, /obj/structure))
+	if (!isobj(O))
 		return FALSE
-	var/obj/structure/S = O
+	var/obj/S = O
 	if (!S.storey_fitting)
 		return FALSE
 	return storey_of(mover) != S.storey_fitting

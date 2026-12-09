@@ -92,6 +92,8 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	table.name = "storey seed table"
 	var/obj/item/weapon/material/shovel/S = new(up(A, z1))
 	S.name = "storey seed shovel"
+	var/obj/machinery/washing_machine/washer = new(up(A, z1))
+	washer.name = "storey seed washer"
 	// 2: a brick wall up there.
 	var/turf/B = used[2]
 	new /obj/roof/wood(B)
@@ -186,6 +188,8 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	check(roofs == 1, "one roof on the room's tile ([roofs])")
 	var/obj/structure/table/wood/table = locate() in A
 	check(table && table.storey_fitting == 1, "the table is a fitting of storey 1")
+	var/obj/machinery/washing_machine/washer = locate() in A
+	check(washer && washer.storey_fitting == 1 && storey_of(washer) == 1 && washer.invisibility == storey_hide_level(1), "the washing machine is carried up as a fitting of storey 1 ([washer ? "fitting [washer.storey_fitting], storey [storey_of(washer)], invisibility [washer.invisibility], layer [washer.layer]" : "missing"])")
 	var/obj/item/weapon/material/shovel/S = locate() in A
 	check(S && S.loft_item && storey_of(S) == 1, "the item lies on storey 1")
 	var/turf/B = cell(2)
