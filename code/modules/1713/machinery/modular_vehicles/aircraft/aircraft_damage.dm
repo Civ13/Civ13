@@ -57,7 +57,8 @@
 	if (!airborne_aircraft.len || !P || !T)
 		return FALSE
 	for (var/obj/structure/vehicleparts/axis/aircraft/A in airborne_aircraft)
-		if (QDELETED(A))
+		// Never the aircraft it was fired from (loft_storeys.dm loft_shot_plan).
+		if (QDELETED(A) || A == P.aloft_from)
 			continue
 		var/obj/structure/vehicleparts/frame/F = A.frame_over(T)
 		if (!F)

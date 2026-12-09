@@ -907,6 +907,7 @@ var/aircraft_runtime_error = FALSE
 #include "air_defence.dm"
 #include "crossing_recovery.dm"
 #include "crossing_models.dm"
+#include "sky_combat.dm"
 
 /proc/aircraft_run()
 	try
@@ -927,6 +928,7 @@ var/aircraft_runtime_error = FALSE
 		aircraft_air_defence_checks()
 		aircraft_crossing_recovery_checks()
 		aircraft_crossing_models_checks()
+		aircraft_sky_combat_checks()
 	catch(var/exception/e)
 		aircraft_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = aircraft_failures, "runtime_error" = aircraft_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

@@ -947,6 +947,8 @@ var/global/list/loft_treads = null
 /mob/living/human/var/tmp/aim_into_floor = 0
 // The storey the shot flies on now, the one it was aimed at, and where it changes.
 /obj/item/projectile/var/tmp/loft_storey = 0
+// The aircraft in the sky storey this shot was fired from, which it never hits.
+/obj/item/projectile/var/tmp/obj/structure/vehicleparts/axis/aircraft/aloft_from = null
 /obj/item/projectile/var/tmp/loft_aim_storey = 0
 /obj/item/projectile/var/tmp/turf/loft_cross_turf = null
 
@@ -1054,6 +1056,12 @@ var/global/list/loft_treads = null
 /// Plans which storey this shot flies on and is aimed at. Returns TRUE when it changes storey at the target tile.
 /obj/item/projectile/proc/loft_shot_plan(mob/user, atom/target, turf/targloc)
 	loft_storey = storey_of(user)
+	// Fired from aboard an aircraft in the sky storey: the shot flies over the
+	// ground's storey, past her own crew and frames (aircraft_surface_flight.dm).
+	aloft_from = null
+	if (loft_storey == AIRCRAFT_SKY_STOREY)
+		aloft_from = user.aloft_in
+		loft_storey = 0
 	loft_cross_turf = null
 	var/aim = loft_storey
 	var/blind = 0
@@ -1062,6 +1070,9 @@ var/global/list/loft_treads = null
 		blind = H.aim_into_floor
 	if (isliving(target))
 		aim = storey_of(target)
+		// A plane in the sky is hit through her shadow (aircraft_damage.dm), not by crossing storeys.
+		if (aim == AIRCRAFT_SKY_STOREY)
+			aim = loft_storey
 	else if (blind)
 		// Aimed into the floor or ceiling: whatever the click lands on there
 		// (a laid floor, a rug, a chair) only marks the spot.
@@ -1075,6 +1086,8 @@ var/global/list/loft_treads = null
 			aim = 0
 	else
 		aim = storey_of(target)
+		if (aim == AIRCRAFT_SKY_STOREY)
+			aim = loft_storey
 	loft_aim_storey = aim
 	if (aim != loft_storey)
 		loft_cross_turf = targloc
@@ -1176,6 +1189,9 @@ var/global/list/loft_treads = null
 
 /// Returns TRUE when this shot can strike AM where it ends: FALSE for people and things on another storey.
 /obj/item/projectile/proc/loft_shot_reaches(atom/movable/AM)
+	// Up in the sky storey only her shadow is hit, by chance (aircraft_damage.dm).
+	if (AM.aloft_in && aloft_aboard(AM))
+		return FALSE
 	if (isliving(AM))
 		var/mob/living/L = AM
 		return !(loft_storey || L.loft_floor) || storey_of(L) == loft_storey

@@ -24,6 +24,10 @@
 	// under the floorboards); a bare turf is the ground storey.
 	if (length(loft_pieces) && isatom(epicenter) && !isturf(epicenter))
 		data.storey = storey_of(epicenter)
+	// Set off aboard an aircraft in the sky storey (aircraft_surface_flight.dm).
+	if (airborne_aircraft.len && ismovable(epicenter) && aloft_aboard(epicenter))
+		var/atom/movable/up = epicenter
+		data.aloft = up.aloft_in
 	data.epicenter = isatom(epicenter) && !isturf(epicenter) ? get_turf(epicenter) : epicenter
 	data.devastation_range = devastation_range
 	data.heavy_impact_range = heavy_impact_range
