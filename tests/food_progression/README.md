@@ -35,7 +35,8 @@ eight source/data hashes and bounded text evidence are retained by selected CI.
 storage. It covers all seven frozen input types and original yields/delays,
 live food ownership, continued age/rot, salt/reagent preservation, poisonous and
 already-minced subtype refusal, two preparers, interrupted/replaced/tool-lost/
-save-crossed work, scraping and a real board-plus-food-child save round trip.
+save-crossed work, scraping, a real board-plus-food-child save round trip, and
+portion placement above and below a loft.
 Its board subtype and generated food source bound waits to 2 ds while
 retaining production age charges; preparation delays are independently checked.
 It supplies actors, food and knives and does not establish player bootstrap,
@@ -44,9 +45,8 @@ Frozen trace controls use real holder pruning at/around 0.01: unsafe two-output
 splits are refused intact; successful splits and one-output controls retain the
 stored cyanide/nutrition totals. A direct holder negative control demonstrates
 the loss without the board guard. Traces added during a wait are revalidated.
-Use `--expected-byond-version 516.1688` for the current
-compiler. `--compile-only` launches no world and explicitly reports runtime not
-run. `--evidence-dir <new-directory>` retains logs/metadata/results without
+Use the compiler pinned in `tools/byond/version.json`; the runner defaults to that
+version. `--compile-only` launches no world and explicitly reports runtime not run. `--evidence-dir <new-directory>` retains logs/metadata/results without
 overwriting prior evidence; selected CI uploads its bounded text evidence.
 
 Salted meat provisionally consumes one unit of table salt: fresh meat and

@@ -156,8 +156,11 @@
 		icon_state = "cutting_board_dirty"
 		var/output_type = recipe["output"]
 		var/list/effects = cutting_board_food_effects(paid_input)
+		var/output_storey = storey_of(src)
 		for (var/i = 1, i <= recipe["count"], i++)
 			var/obj/item/weapon/reagent_containers/food/snacks/output = new output_type(site)
+			if (output_storey)
+				output.loft_item_put_up(output_storey)
 			cutting_board_transfer_food(paid_input, output, recipe["count"] - i + 1, effects, recipe["count"])
 		qdel(paid_input)
 		return
