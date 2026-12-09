@@ -4636,7 +4636,7 @@
 "/mob/living/human:feels_like_wind_resist": ["", "Returns the fraction of wind that passes through the human's clothing."],
 "/mob/living/human:field_music_carried": ["", "Returns the carried field music item with the longest order reach, or null."],
 "/mob/living/human:field_work_amount": ["activity", "Returns how much field work this mob has done in activity."],
-"/mob/living/human:fill_name_shorthand": ["text", "Returns text with [fn], [ln] and [name] replaced by this character's own name."],
+"/mob/living/human:fill_name_shorthand": ["text", "Returns text with `[fn]`, `[ln]` and `[name]` replaced by this character's own name."],
 "/mob/living/human:find_hvt": ["", "Verb that tells the player how far away and in which direction the high value target is.", "Locate HVT"],
 "/mob/living/human:find_nco": ["", "Verb that tells the player where their squad leader is.", "Find Squad Leader"],
 "/mob/living/human:find_tutor": ["node_id", "Returns an adjacent conscious human who knows node_id and can tutor this one, or null."],
