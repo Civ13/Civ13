@@ -102,6 +102,29 @@ always holds the same caverns and nothing exists until it is reached.
   dense, unbreakable, and it lights the cavern.
 - A map can turn caverns off with `rock_caverns = FALSE` on its metadata.
 
+## Flooded passages
+
+`storey_rock_floods.dm`. Part of some caverns is under water: the cavern tiles
+where the seeded flood noise (`rock_flood_cell`, `rockflood[storey]`) is above
+0.62. Before anyone breaks in, a rock face beside unopened flooded rock or
+standing water says on examine that water weeps from its cracks.
+
+- When the cavern opens, each flooded tile gets standing water
+  (`/obj/structure/cave_floodwater`, a storey fitting) instead of a pool. All
+  tiles opened in one break-in are one passage (`passage` id) and stand at one
+  level, seeded from 0.6 to 1 of the ceiling (400 units fill a tile).
+- The water is bounded: it never spreads into the galleries and never refills.
+  `storey_water_share` reads it, so wading and choking work as on any storey.
+- No one swings a pick while standing knee-deep or deeper, so the faces round
+  a flooded passage stay shut until it is drained.
+- Draining: once a minute (`rock_flood_minute`, a timer that runs only while a
+  passage exists) every cellar pump fitted on a rock storey with passage water
+  within its reach lifts water out, split across the passages it reaches: a
+  hand pump 300 units while its lever is worked, a steam pump 1200 while it has
+  fuel (burning a minute of it), a sump pump 600 on power or battery. A bucket
+  bails a container's worth at a time. The level falls evenly across the
+  passage; tiles below 1 unit are dry and removed.
+
 ## Cave animals
 
 `storey_cave_fauna.dm`. Bats (`/mob/living/simple_animal/blackbat/cave`) roost
@@ -124,7 +147,7 @@ storey. Sub-tile movement is off while it is on a storey.
 
 ## Not built yet
 
-Groundwater basins and the other resources of phase 2c, gas, the
+Oil reservoirs at depth, gas, the
 benchmark against cave levels, and the migration of existing caves (Gaia
 first, with every build and sleeping character carried over).
 

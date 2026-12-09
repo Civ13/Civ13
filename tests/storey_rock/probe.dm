@@ -378,6 +378,59 @@ var/storey_rock_probe_checks = 0
 	var/obj/structure/cave_lava/lava = new(pool_turf)
 	lava.storey_fitting_put(-26)
 	storey_rock_probe_assert(lava.density && storey_of(lava) == -26 && lava.light_range == 3, "lava_blocks_and_glows")
+	// Flooded passages: part of some caverns is under water, seen first as weeping faces.
+	var/flooded_cells = 0
+	var/turf/flood_seed_turf = null
+	var/flood_seed_storey = 0
+	for (var/s in -5 to -20 step -1)
+		for (var/turf/T in block(locate(3, 3, 1), locate(28, 28, 1)))
+			if (rock_cavern_cell(T, s) && rock_flood_cell(T, s))
+				flooded_cells++
+				if (!flood_seed_turf && rock_cavern_feature(T, s) != "lava")
+					flood_seed_turf = T
+					flood_seed_storey = s
+	storey_rock_probe_assert(flooded_cells > 0 && flood_seed_turf, "flooded_caverns_in_the_seed")
+	rock_cavern_passage = "seed"
+	rock_cavern_flood_share = rock_flood_start_share(flood_seed_turf, flood_seed_storey)
+	rock_cavern_lay(flood_seed_turf, flood_seed_storey)
+	var/obj/structure/cave_floodwater/seed_water = rock_flood_at(flood_seed_turf, flood_seed_storey)
+	storey_rock_probe_assert(seed_water && !locate(/obj/structure/sink/puddle/nomosquitoes/cave) in flood_seed_turf && storey_of(seed_water) == flood_seed_storey && rock_flood_share(flood_seed_turf, flood_seed_storey) >= 0.6, "flooded_cavern_tile_gets_standing_water")
+	qdel(seed_water)
+	map.rock_caverns = FALSE
+	var/list/flood_turfs = list(locate(20, 20, 1), locate(21, 20, 1), locate(22, 20, 1))
+	for (var/turf/T in flood_turfs)
+		rock_storey_open(T, -31)
+	rock_storey_open(locate(23, 20, 1), -31)
+	for (var/turf/T in flood_turfs)
+		rock_flood_lay(T, -31, "probe", 1)
+	storey_rock_probe_assert(rock_flood_tiles("probe").len == 3, "passage_holds_its_tiles")
+	storey_rock_probe_assert(storey_water_share(locate(21, 20, 1), -31) >= STOREY_WATER_FULL && !storey_water_share(locate(23, 20, 1), -31), "passage_full_to_the_ceiling_and_bounded")
+	storey_rock_probe_assert(!storey_water_share(locate(21, 20, 1), -30), "water_only_on_its_storey")
+	var/obj/structure/cave_floodwater/W1 = rock_flood_at(locate(21, 20, 1), -31)
+	storey_rock_probe_assert(W1.icon_state == "flood4" && W1.invisibility == storey_hide_level(-31), "flood_drawn_on_its_storey")
+	storey_rock_probe_assert(rock_flood_seeps(locate(21, 21, 1), -31) && !rock_flood_seeps(locate(26, 26, 1), -31), "faces_beside_water_weep")
+	var/mob/living/human/storey_rock_probe/eve = storey_rock_probe_actor(21, 20, "Eve")
+	eve.loft_board(loft_at(locate(21, 20, 1), -31))
+	var/obj/structure/rock_face/wet_face = rock_face_at(locate(21, 21, 1), -31)
+	storey_rock_probe_assert(storey_of(eve) == -31 && wet_face && !wet_face.rock_face_mine(eve, null), "no_pick_under_water")
+	storey_rock_probe_assert(rock_flood_take("probe", 300) == 300 && W1.volume == 300 && rock_flood_at(locate(20, 20, 1), -31).volume == 300, "level_falls_evenly")
+	var/obj/structure/cellar_pump/lever/hand_pump = new(locate(23, 20, 1))
+	hand_pump.storey_fitting_put(-31)
+	storey_rock_probe_assert(rock_flood_passages_near(hand_pump) ~= list("probe"), "pump_reaches_the_passage")
+	hand_pump.pumped_until = world.time + 3000
+	rock_flood_minute()
+	storey_rock_probe_assert(W1.volume == 200, "worked_hand_pump_lifts_a_minute ([W1.volume])")
+	hand_pump.pumped_until = 0
+	rock_flood_minute()
+	storey_rock_probe_assert(W1.volume == 200, "idle_pump_lifts_nothing")
+	var/obj/structure/cellar_pump/steam/mine_pump = new(locate(23, 20, 1))
+	mine_pump.fuel = 2
+	mine_pump.on = TRUE
+	storey_rock_probe_assert(mine_pump.rock_flood_lift() > 0 && mine_pump.fuel == 1, "steam_pump_burns_fuel_as_it_lifts")
+	qdel(mine_pump)
+	rock_flood_take("probe", 10000)
+	storey_rock_probe_assert(!rock_flood_tiles("probe").len && !rock_flood_at(locate(21, 20, 1), -31) && !storey_water_share(locate(21, 20, 1), -31), "drained_passage_is_dry")
+	map.rock_caverns = TRUE
 	map.rock_caverns = FALSE
 	var/hollow = 0
 	for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))

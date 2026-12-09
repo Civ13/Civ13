@@ -29,6 +29,11 @@
 /proc/storey_water_share(turf/T, storey)
 	if (!T || !storey)
 		return 0
+	// A flooded passage in the rock (storey_rock_floods.dm).
+	if (rock_flood_passages && rock_storey(storey))
+		var/flooded = rock_flood_share(T, storey)
+		if (flooded > 0)
+			return flooded
 	var/datum/hull_ledger/L = hull_ledgers.len ? hull_ledger_at(T) : null
 	if (L)
 		if (storey < 0)
