@@ -213,6 +213,62 @@ var/recognition_probe_runtime_error = FALSE
 	ann.remembered_things -= rifle.memory_id
 	recognition_probe_check(!ann.remembers_thing(rifle), "a thing can be forgotten")
 
+	// Person records on paper: facts keep their times, the newest wins, prints match.
+	var/list/written = person_record_facts(ann.acquaintance_entry(bob))
+	recognition_probe_check(written["n"] == "Robert Hart" && written["nt"] == now + 1440, "a record keeps each fact's own time")
+	var/obj/item/weapon/person_record/record = new /obj/item/weapon/person_record(locate(4, 4, 1))
+	record.subject_token = bob.get_identity_token()
+	record.facts = written
+	record.update_label()
+	recognition_probe_check(record.name == "person record (Robert Hart)", "a record is labelled with the newest name: [record.name]")
+	var/list/stale = list("n" = "Old Name", "nt" = now - 10)
+	recognition_probe_check(!person_record_merge_facts(record.facts, stale) && record.facts["n"] == "Robert Hart", "an older fact never overwrites a record")
+	var/mob/living/human/reader = new /mob/living/human(locate(10, 5, 1))
+	recognition_probe_check(reader.recognition_merge(record.subject_token, record.facts) && reader.recalled_name_of(bob) == "Robert Hart", "reading a record teaches who they are")
+	recognition_probe_check(!reader.recognition_merge(record.subject_token, list("n" = "Old Name", "nt" = now - 10)) && reader.recalled_name_of(bob) == "Robert Hart", "an older record does not overwrite what the reader knows")
+	var/obj/item/weapon/forensics/sample/print/lifted_card = new /obj/item/weapon/forensics/sample/print(locate(4, 4, 1))
+	lifted_card.evidence["0123456789abcdef0123456789abcdef"] = "0123456789abcdef0123456789abcdef"
+	record.clip_card(lifted_card, ann)
+	recognition_probe_check(!record.prints, "prints lifted from a surface are not clipped to a record")
+	lifted_card.subject_token = record.subject_token
+	record.clip_card(lifted_card, ann)
+	recognition_probe_check(record.prints && record.prints["0123456789abcdef0123456789abcdef"], "a card taken from a person clips to the record")
+	recognition_probe_check(person_record_print_match("0123456789abcdef0123456789abcdef", "0123456789abcdef0123456789abcdef") == 2, "an exact print matches")
+	recognition_probe_check(person_record_print_match("01234***89abcdef****************", "0123456789abcdef0123456789abcdef") == 1, "a smudged print whose ridges agree could match")
+	recognition_probe_check(person_record_print_match("01234***89abcdeX****************", "0123456789abcdef0123456789abcdef") == 0, "a smudged print that disagrees does not match")
+	recognition_probe_check(person_record_print_match("0*******************************", "0123456789abcdef0123456789abcdef") == 0, "too little of a print never matches")
+	var/obj/item/weapon/forensics/sample/print/scene_card = new /obj/item/weapon/forensics/sample/print(locate(4, 4, 1))
+	scene_card.evidence["0123456789abcdef0123456789abcdef"] = "01234***89abcdef****************"
+	recognition_probe_check(findtext(person_record_match_report(scene_card, null, record), "could belong to Robert Hart"), "the microscope names a nearby record that matches")
+	var/obj/item/weapon/paper/blank = new /obj/item/weapon/paper(locate(4, 4, 1))
+	recognition_probe_check(person_record_blank_paper(blank) && !person_record_blank_paper(record), "only a blank sheet takes a new record")
+
+	// Sightings keep the place; the case board pins, links, cleans and travels.
+	recognition_probe_check(istext(ann.acquaintance_entry(bob)["w"]), "a sighting keeps where they were seen")
+	recognition_probe_check(ann.case_pin("p", bob.get_identity_token()) == "Pinned to the case." && ann.case_pin("t", rifle.memory_id) == "Pinned to the case.", "people and things pin to the case board")
+	recognition_probe_check(ann.case_pin("p", bob.get_identity_token()) == "It is already on the board.", "a pin is not doubled")
+	var/list/case_links = ann.case_board["links"]
+	case_links += list(list("a" = bob.get_identity_token(), "b" = rifle.memory_id, "n" = "owns it"))
+	var/list/board_view = ann.evidence_case()
+	recognition_probe_check(length(board_view["pins"]) == 2 && length(board_view["links"]) == 1 && board_view["pins"][1]["label"] == "Robert Hart", "the case page reads pins by the names known now")
+	var/list/board_trip = list()
+	ann.region_travel_pack_recognition(board_trip)
+	var/mob/living/human/board_traveller = new /mob/living/human(locate(11, 6, 1))
+	board_traveller.region_travel_restore_recognition(json_decode(json_encode(board_trip)))
+	recognition_probe_check(islist(board_traveller.case_board) && length(board_traveller.case_board["links"]) == 1, "the case board travels")
+	recognition_probe_check(isnull(case_board_clean(list("pins" = list(list("k" = "x", "id" = "<bad>"))))), "a junk case board is cleaned")
+	recognition_probe_check(length(ann.evidence_people()["people"]) >= 1 && board_view["pins"][2]["label"] == "something forgotten", "the people page lists who is remembered; a forgotten thing reads as forgotten")
+	ann.case_unpin(bob.get_identity_token())
+	recognition_probe_check(!ann.case_find_pin(bob.get_identity_token()) && !length(ann.case_board["links"]), "unpinning drops its strings")
+	var/obj/evidence_board/board = new /obj/evidence_board(null, ann)
+	recognition_probe_check(board.mfd_pages(ann) && !board.mfd_pages(bob) && !board.mfd_usable(bob), "only the owner can open their evidence display")
+
+	// Pointing someone out teaches viewers the name.
+	var/mob/living/human/onlooker = new /mob/living/human(locate(6, 6, 1))
+	sleep(2)
+	ann.point_out(bob)
+	recognition_probe_check(onlooker.recalled_name_of(bob) == "Robert Hart", "pointing someone out teaches those who see them")
+
 	// Forgetting.
 	ann.forget_acquaintance(bob)
 	recognition_probe_check(isnull(ann.acquaintance_entry(bob)) && ann.known_name_of(bob) == "the [bob.name]", "forgetting removes the person")

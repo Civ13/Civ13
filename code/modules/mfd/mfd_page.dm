@@ -21,7 +21,7 @@
 // when it has none: its reading as a table of names and values, lists
 // flattened, so a vehicle's new page shows before it gets art. Renderers are
 // kept by the vehicle's kind and the page (PAGES in the script: 'train/DRIVE',
-// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM', 'travel/TRAVEL', 'work/WORK', 'spacecraft/DOCK'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
+// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM', 'travel/TRAVEL', 'work/WORK', 'spacecraft/DOCK', 'evidence/PEOPLE'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
 // of vehicle may each have a page of the same name. A page's keys and orders
 // work only under its own kind.
 //
@@ -292,6 +292,49 @@
 //   opens the docking view when the reading allows it (can_open). The page
 //   only reads: she is flown from the docking view. Order: open.
 //   Names, lamps and warnings are the game's and players' words: escaped.
+//
+// The investigator's notebook (kind "evidence", code/modules/mfd/evidence_mfd.dm;
+// a display of its own, opened by the Evidence Display verb):
+//
+// - PEOPLE: everyone the character remembers, the last seen first, in a list
+//   that scrolls and keeps its place: a row a person, the name they know
+//   with how the person looked beside it, or only the look for a stranger,
+//   when and where they were last seen, and tags (STRANGER, FADING, MASKED,
+//   PINNED). The row picked (a click, or up and down) is read out on the
+//   right: the name large, the look, last seen and where, each name known
+//   with when it was learned, an amber box when the memory is fading and a
+//   word when they were seen to mask; under it PIN TO CASE (P), WRITE
+//   RECORD (R, dim without a blank sheet in hand, with the hint to hold one)
+//   and FORGET (F), which asks again and goes only on a second press within
+//   three seconds.
+// - THINGS: the objects they chose to remember, a row a thing with where and
+//   when it was last seen and its own PIN (PINNED and dim once on the board)
+//   and FORGET (SURE? first).
+// - RECORDS: the person records carried or within reach, a row a record:
+//   who it is about (CANNOT READ in amber when it is in a language they do
+//   not know), when it was written, the fingerprint cards clipped to it,
+//   whether it has notes, CARRIED or IN REACH, whether they remember the
+//   person, and READ and COPY (dim without a blank sheet; the foot says so).
+// - CASE: the case board. The pins are cards hung round the edge of the
+//   board in the order pinned, clockwise from the top left (a dot for a
+//   person, a hollow square for a thing, the note under the label), and
+//   the links are strings drawn across the middle on a canvas under them,
+//   each with its label; a string between two pins of one side sags inward.
+//   A click picks a pin and a second pairs them (a third lets the oldest
+//   go, a click on a picked pin or on the board lets go, Esc lets all go);
+//   the strings of a picked pin are lit, and two picked pins not yet tied
+//   are joined by a dashed line. On the right SELECTED reads the pin picked
+//   (label, note, strings) or the pair and what ties them, with LINK (L, two
+//   pins: the server asks the label), NOTE (N, one pin: the server asks
+//   the note) and UNPIN (U, one pin); STRINGS lists the links, a click picking the two
+//   pins and CUT removing the string; CLEAR BOARD asks again as SURE?.
+//   Orders: forget, pin, record (the person's or thing's id), read, copy (the
+//   record's ref), unpin, note (the pin's id), link ("idA|idB"), unlink (the
+//   link's number), clear. Every name, look, label, note and place is a
+//   player's word and may arrive html-encoded: it is decoded, then escaped,
+//   and never goes into a script (the canvas draws labels as text). What is
+//   picked is kept in the window across readings and dropped when its id is
+//   gone; the lists are rewritten only when they change and keep their scroll.
 //
 // One block of data where the server puts the first reading: REF, this
 // display's ref for the links, and FIRST (mfd.dm reading()). The server calls
@@ -983,6 +1026,115 @@ button.dis u,button.dis:hover u{color:#35626c}
 #dk_open:hover small,#dk_open:active small,#dk_open.hit small{color:inherit}
 #dk_open.dis small{color:#35626c}
 #dk_foot .hint{margin:0 0 0 12px;overflow:hidden;text-overflow:ellipsis}
+#ev_pl,#ev_cb{flex:1 1 0;min-width:0}
+#ev_pr,#ev_cs{flex:0 0 292px;width:292px;margin-left:8px}
+#ev_plist,#ev_tlist,#ev_rlist{overflow-y:scroll;padding:0 4px 0 6px;position:relative}
+.evr{display:flex;align-items:center;height:42px;box-sizing:border-box;margin-top:2px;padding:0 6px 0 8px;border:1px solid #0e2a33;border-left:3px solid #2a7f8f;cursor:pointer;white-space:nowrap}
+.evr:hover{border-color:#2a7f8f;background:#0b1d26}
+.evr.un{border-left-color:#35626c}
+.evr.sel,.evr.sel:hover{background:#0d2630;border-color:#9fe8f0;border-left-color:#e6fdff}
+.evm{flex:1 1 0;min-width:0}
+.evm>span{display:block;height:17px;line-height:17px;overflow:hidden;text-overflow:ellipsis}
+.evn{color:#e6fdff;font-size:13px}
+.evn em{font-style:normal;font-size:12px;color:#7fbfc9;margin-left:10px}
+.evr.un .evn{color:#c9f3f7}
+.evs{font-size:11px;color:#9fe8f0}
+.evs .k{margin-right:5px}
+.evs .k.at{margin-left:12px}
+.evg{flex:0 0 auto;margin-left:8px}
+.evg .tag{margin:0 0 0 4px;vertical-align:middle}
+.evnone{padding:26px 10px;text-align:center;color:#4f8f9a;letter-spacing:3px}
+.evnone small{display:block;margin-top:8px;font-size:11px;line-height:15px;letter-spacing:0}
+#ev_pbody{display:flex;flex-direction:column;padding:8px 8px 7px 8px}
+#ev_pd{flex:1 1 0;min-height:0;overflow:hidden}
+#ev_pname{font-size:20px;line-height:24px;max-height:48px;overflow:hidden;color:#e6fdff;letter-spacing:1px;word-wrap:break-word}
+#ev_pname.un{color:#4f8f9a;letter-spacing:3px}
+#ev_plook{margin:6px 0 0 0;font-size:13px;line-height:17px;max-height:51px;overflow:hidden;color:#c9f3f7;border-left:2px solid #2a7f8f;padding:0 6px 0 9px;word-wrap:break-word}
+.evk{display:flex;align-items:baseline;min-height:19px;line-height:19px;white-space:nowrap}
+.evk .k{flex:0 0 84px;width:84px}
+.evk .v{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#e6fdff;font-size:13px}
+.evk .t{flex:0 0 auto;margin-left:8px;font-size:10px;letter-spacing:1px;color:#4f8f9a}
+.evb{margin:8px 0 0 0;padding-top:7px;border-top:1px solid #0e2a33}
+.evh{display:block;margin-bottom:3px;color:#2a7f8f}
+.evw{margin-top:7px;padding:4px 7px 5px 8px;border:1px solid #6b4a14;border-left:3px solid #ffb53d;background:#1c1508;color:#ffc869;font-size:11px;line-height:14px;word-wrap:break-word}
+.evw b{display:block;font-weight:normal;font-size:10px;line-height:13px;letter-spacing:2px;color:#ffb53d}
+.evw.cy{border-color:#1c4a55;border-left-color:#9fe8f0;background:#0b1a22;color:#9fe8f0}
+.evw.cy b{color:#e6fdff}
+#ev_pkeys{flex:0 0 auto;margin-top:8px}
+#ev_pkeys .pkeys{margin:0 0 4px 0}
+#ev_pkeys button{margin-right:4px}
+#ev_pkeys button.last{margin-right:0}
+#ev_pkeys button small,#ev_ckeys button small,#ev_clear small{color:#4f8f9a;font-size:10px;margin-right:7px}
+#ev_pkeys button:hover small,#ev_pkeys button:active small,#ev_pkeys button.hit small,#ev_ckeys button:hover small,#ev_ckeys button:active small,#ev_ckeys button.hit small{color:inherit}
+#ev_pkeys button.dis small,#ev_ckeys button.dis small{color:#35626c}
+#ev_pkeys button.ask,.evt .rk.ask,#ev_clear.ask{border-color:#ff5d4a;color:#ff7a66}
+#ev_pkeys button.ask small{color:#ff7a66}
+#ev_phint{min-height:26px;margin-top:2px}
+.evhd,.evt{display:flex;align-items:center;white-space:nowrap}
+.evhd{flex:0 0 auto;overflow-y:scroll;padding:4px 4px 3px 8px;color:#4f8f9a;font-size:10px;letter-spacing:1px;border-bottom:1px solid #1c4a55}
+.evt{height:28px;box-sizing:border-box;padding:0 0 0 2px;border-bottom:1px solid #0e2a33}
+.evt:hover{background:#0b1d26}
+.evhd span,.evt>span{overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;padding-right:8px}
+.evt .e1,.evhd .e1{flex:1 1 0;min-width:0}
+.evt .e1{color:#e6fdff}
+.evt .e1 .tag{margin:0 8px 0 0;vertical-align:middle}
+.e2{flex:0 0 230px;width:230px}
+.e3{flex:0 0 132px;width:132px}
+.e4{flex:0 0 132px;width:132px}
+.e5{flex:0 0 82px;width:82px}
+.e6{flex:0 0 62px;width:62px}
+.e7{flex:0 0 96px;width:96px}
+.e8{flex:0 0 62px;width:62px}
+.evt .e2,.evt .e3,.evt .e4,.evt .e5,.evt .e6,.evt .e7,.evt .e8{font-size:11px}
+.evt .e3,.evt .e4{color:#7fbfc9}
+.evhd .e9{flex:0 0 136px;width:136px;padding:0}
+.evt .rk{flex:0 0 64px;width:64px;margin:0 0 0 4px;padding-left:0;padding-right:0;text-align:center}
+.evt.nr .e1{color:#7fbfc9}
+.evfoot{flex:0 0 auto;display:flex;align-items:center;height:30px;box-sizing:border-box;padding:0 6px 0 8px;border-top:1px solid #0e2a33;white-space:nowrap}
+.evfoot .tvg{font-size:10px;margin-right:12px}
+.evfoot .hint{flex:1 1 0;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis}
+#ev_box{overflow:hidden;cursor:default}
+#ev_pins{position:absolute;left:0;top:0;width:0;height:0}
+.evc{position:absolute;box-sizing:border-box;height:40px;padding:3px 6px 0 7px;background:#07121a;border:1px solid #2a7f8f;cursor:pointer;white-space:nowrap}
+.evc:hover{border-color:#9fe8f0;background:#0b1d26}
+.evc span{display:block;height:16px;line-height:16px;overflow:hidden;text-overflow:ellipsis}
+.evc .a{color:#e6fdff}
+.evc .b{font-size:11px;color:#7fbfc9}
+.evc .b.no{font-size:10px;letter-spacing:1px;color:#35626c}
+.evc i,.evsl i{display:inline-block;width:7px;height:7px;margin-right:6px;box-sizing:border-box;border:1px solid #9fe8f0;background:#9fe8f0;vertical-align:baseline}
+.evc i.p,.evsl i.p{border-radius:4px}
+.evc i.t,.evsl i.t{background:none;border-color:#ffc869}
+.evc.s,.evc.s:hover{background:#0d2630;border-color:#e6fdff;box-shadow:0 0 0 1px #e6fdff}
+.evc b{position:absolute;right:-1px;top:-9px;width:15px;height:15px;line-height:15px;text-align:center;font-size:10px;font-weight:normal;background:#e6fdff;color:#04090c}
+#ev_empty{position:absolute;left:0;right:0;top:38%;display:none}
+#ev_sel{height:128px;box-sizing:border-box;padding:7px 8px 0 8px;overflow:hidden}
+#ev_sel .evnone{padding:20px 4px 0 4px}
+.evsl{display:flex;align-items:baseline;white-space:nowrap}
+.evsl .n{flex:0 0 auto;width:15px;height:15px;line-height:15px;margin-right:7px;text-align:center;font-size:10px;background:#e6fdff;color:#04090c}
+.evsl .l{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#e6fdff;font-size:14px;line-height:20px}
+.evsl .k{flex:0 0 auto;margin-left:8px}
+#ev_snote{margin-top:5px;height:51px;line-height:17px;overflow:hidden;color:#c9f3f7;border-left:2px solid #2a7f8f;padding:0 6px 0 9px;word-wrap:break-word}
+#ev_snote.no{color:#4f8f9a;border-left-color:#1c4a55;font-size:11px}
+#ev_sfoot{margin-top:6px;font-size:10px;letter-spacing:1px;color:#4f8f9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ev_spair{margin-top:7px;padding-top:6px;border-top:1px solid #0e2a33;line-height:17px;max-height:51px;overflow:hidden;word-wrap:break-word;color:#c9f3f7}
+#ev_spair .k{margin-right:7px}
+#ev_ckeys{margin:6px 4px 6px 8px}
+#ev_ckeys button.last{margin-right:0}
+#ev_links{flex:1 1 0;min-height:0;padding:0 2px 0 6px}
+.evl{display:flex;align-items:center;height:40px;box-sizing:border-box;border-bottom:1px solid #0e2a33;white-space:nowrap}
+.evl .pm{flex:1 1 0;min-width:0;padding:0 4px 0 6px;border-left:2px solid #0e2a33;cursor:pointer}
+.evl .pm:hover{background:#0d2630;border-left-color:#9fe8f0}
+.evl.tch .pm{border-left-color:#9fe8f0}
+.evl.sel .pm{border-left-color:#e6fdff;background:#0d2630}
+.evl .pn,.evl .pl{display:block;height:17px;line-height:17px;overflow:hidden;text-overflow:ellipsis}
+.evl .pn{color:#e6fdff}
+.evl .pn u{text-decoration:none;color:#2a7f8f;margin:0 6px}
+.evl .pl{font-size:11px;color:#9fe8f0}
+.evl .pl.no{font-size:10px;letter-spacing:1px;color:#35626c}
+.evl .rk{flex:0 0 44px;width:44px;margin:0 0 0 4px;padding-left:0;padding-right:0;text-align:center;font-size:10px}
+#ev_cfoot{flex:0 0 auto;display:flex;align-items:center;height:30px;box-sizing:border-box;padding:0 4px 0 8px;border-top:1px solid #0e2a33;white-space:nowrap}
+#ev_cft{flex:1 1 0;min-width:0;margin-right:8px;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:1px;color:#4f8f9a}
+#ev_clear{flex:0 0 auto;height:22px;margin:0;text-align:center;padding:0 10px}
 @supports (text-box-trim:trim-both) and (height:1cap){
 #top span,#brand,.sec h2,.sk,.lamp,.nt,.big,.w,.tag,.tc,.tier,button,.cs>span{text-box-trim:trim-both;text-box-edge:cap alphabetic;line-height:normal;height:auto}
 #top{align-items:center}
@@ -1310,6 +1462,25 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec'><h2>WAYS OUT <span id='rm_xn'></span></h2><div class='scr' id='rm_exits'></div></div>
 <div class='sec secf'><h2>FIXTURES <span id='rm_fn'></span></h2><div class='in scr' id='rm_fix'></div></div>
 </div></div></div>
+<div class='pg' id='p_evidence_PEOPLE'><div style='display:flex;height:100%'>
+<div class='col' id='ev_pl'>
+<div class='sec secf'><h2>PEOPLE YOU REMEMBER <span id='ev_pn'></span></h2><div class='in scr' id='ev_plist'></div></div>
+</div>
+<div class='col' id='ev_pr'>
+<div class='sec secf'><h2>PERSON <span id='ev_pk'></span></h2><div class='in' id='ev_pbody'><div id='ev_pd'></div><div id='ev_pkeys'><div class='pkeys'><button id='ev_ppin' onclick="evPin()"><small>P</small>PIN TO CASE</button><button class='last' id='ev_prec' onclick="evRec()"><small>R</small>WRITE RECORD</button></div><div class='pkeys'><button class='last' id='ev_pfor' onclick="evForget()"><small>F</small>FORGET</button></div><div class='hint' id='ev_phint'></div></div></div></div>
+</div></div></div>
+<div class='pg' id='p_evidence_THINGS'><div class='col'>
+<div class='sec secf'><h2>THINGS YOU REMEMBER <span id='ev_tn'></span></h2><div class='evhd scr'><span class='e1'>THING</span><span class='e2'>WHERE</span><span class='e3'>LAST SEEN</span><span class='e9'></span></div><div class='in scr' id='ev_tlist'></div><div class='evfoot'><div class='hint'>PIN puts a thing on your case board. FORGET asks again as SURE? before it lets it go.</div></div></div>
+</div></div>
+<div class='pg' id='p_evidence_RECORDS'><div class='col'>
+<div class='sec secf'><h2>PERSON RECORDS AT HAND <span id='ev_rn'></span></h2><div class='evhd scr'><span class='e1'>SUBJECT</span><span class='e4'>WRITTEN</span><span class='e5'>PRINTS</span><span class='e6'>NOTES</span><span class='e7'>WHERE</span><span class='e8'>KNOWN</span><span class='e9'></span></div><div class='in scr' id='ev_rlist'></div><div class='evfoot' id='ev_rfoot'></div></div>
+</div></div>
+<div class='pg' id='p_evidence_CASE'><div style='display:flex;height:100%'>
+<div class='col' id='ev_cb'><div class='sec fill secf'><h2>CASE BOARD <span id='ev_cn'></span></h2><div class='cvbox' id='ev_box'><canvas id='ev_cv' width='10' height='10' onclick='evNone()'></canvas><div id='ev_pins'></div><div class='evnone' id='ev_empty'>NOTHING PINNED<small>PIN a person on PEOPLE or a thing on THINGS to start a case.</small></div></div></div></div>
+<div class='col' id='ev_cs'>
+<div class='sec'><h2>SELECTED <span id='ev_sn'></span></h2><div id='ev_sel'></div><div class='pkeys' id='ev_ckeys'><button id='ev_klink' onclick="evLink()"><small>L</small>LINK</button><button id='ev_knote' onclick="evNote()"><small>N</small>NOTE</button><button class='last' id='ev_kunpin' onclick="evUnpin()"><small>U</small>UNPIN</button></div></div>
+<div class='sec secf'><h2>STRINGS <span id='ev_ln'></span></h2><div class='scr' id='ev_links'></div><div id='ev_cfoot'><span id='ev_cft'></span><button id='ev_clear' onclick="evClear()">CLEAR BOARD</button></div></div>
+</div></div></div>
 <div class='pg' id='p_GEN'><div id='gen'></div></div>
 <div class='pg' id='p_NONE'><div id='none'>NO PAGE TO SHOW</div></div>
 </div><div id='status'></div></div>
@@ -1375,6 +1546,7 @@ else if(key=='room/ROOM')t=roomSay(d);
 else if(key=='travel/TRAVEL')t=travelSay(d);
 else if(key=='work/WORK')t=workSay(d);
 else if(key=='spacecraft/DOCK')t=dockSay(d);
+else if(R.kind=='evidence'&&key.indexOf('evidence/')==0)t=evSay(d);
 else if(R.kind=='personal'&&typeof own(PSTAT,String(R.page))=='function')t=PSTAT[R.page](d);
 e.innerHTML=esc(t);
 }
@@ -3242,7 +3414,7 @@ $('vc_fuel').innerHTML=h;
 vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock};
+var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock,'evidence/PEOPLE':evPeople,'evidence/THINGS':evThings,'evidence/RECORDS':evRecords,'evidence/CASE':evCase};
 
 // ---- a character's own pages (personal_mfd.dm): HEALTH, NEEDS, GEAR, CONDITIONS
 // A panel is rewritten only when what it shows changes: the readings come
@@ -3946,6 +4118,183 @@ for(i=0;i<ls.length;i++)if(!ls[i][1])dark.push(ls[i][0]);
 return (d.kind=='pod'?'The pod':'The spacecraft')+', only to read: propellant, speed'+(t?', the range and closing speed to '+t.name:'')+'.'+(d.lanes?' Nothing near to dock with.':'')+(dark.length?' Dark lamps: '+dark.join(', ')+'.':t&&ls.length?' Every lamp is lit.':'')+(d.dead?' '+d.dead:'')+(d.can_open?' O opens the docking view, where she is flown.':'');
 }
 
+// ---- the evidence display (evidence_mfd.dm): PEOPLE, THINGS, RECORDS, CASE
+// Names, looks, labels, notes and places are players' words, and some arrive html-encoded
+// already: evT() decodes and escapes them again, and they never go into a script. A row's
+// order is found by the row's number in the reading. What is selected (EV.p the person,
+// EV.cs the pins, at most two, in the order picked) outlasts the readings and is dropped
+// when its id is gone; EV.ask is the order that waits for its second press.
+var EV={p:null,cs:[],ask:null,sig:''};
+function evDec(t){return String(t===null||t===undefined?'':t).replace(/&(amp|lt|gt|quot|apos|#\d{1,6});/g,function(m,w){return w=='amp'?'&':w=='lt'?'<':w=='gt'?'>':w=='quot'?'"':w=='apos'?'\'':String.fromCharCode(Number(w.slice(1))||32);});}
+function evT(t){return esc(evDec(t));}
+function evOn(p){return R.kind=='evidence'&&R.page==p&&!!R.d;}
+// a list keeps its place when it is rewritten
+function evPut(id,h){if(PUT[id]===h)return;var e=$(id),s=e.scrollTop;PUT[id]=h;e.innerHTML=h;if(s)e.scrollTop=s;}
+function evCls(id,c){var e=$(id);if(e&&e.className!=c&&e.className!=c+' hit')e.className=c;}
+// an order that asks first: it goes only on a second press of the same key within three seconds
+function evAsking(k){if(EV.ask&&new Date().getTime()-EV.ask.t>=3000)EV.ask=null;return !!EV.ask&&EV.ask.k==k;}
+function evAsk(k){if(evAsking(k)){EV.ask=null;return true;}EV.ask={k:k,t:new Date().getTime()};setTimeout(function(){if(SHOWN.indexOf('evidence/')==0)render();},3050);render();return false;}
+
+// PEOPLE: the list on the left, the person picked on the right with the keys
+function evPerson(){var ps=(R.d||{}).people||[],i;for(i=0;i<ps.length;i++)if(ps[i]&&ps[i].id===EV.p)return i;return -1;}
+function evSel(i){var ps=(R.d||{}).people||[];if(!evOn('PEOPLE')||!ps[i])return;EV.p=ps[i].id;evPeople(R.d);}
+function evStep(by){var ps=(R.d||{}).people||[],i,e,b=$('ev_plist');if(!evOn('PEOPLE')||!ps.length)return;i=Math.max(0,Math.min(ps.length-1,evPerson()+by));if(!ps[i])return;EV.p=ps[i].id;evPeople(R.d);
+e=$('evp'+i);if(!e)return;if(e.offsetTop<b.scrollTop)b.scrollTop=e.offsetTop-2;else if(e.offsetTop+e.offsetHeight>b.scrollTop+b.clientHeight)b.scrollTop=e.offsetTop+e.offsetHeight-b.clientHeight+2;}
+function evPin(){var i=evPerson();if(!evOn('PEOPLE')||i<0||R.d.people[i].pinned)return;go('pin',R.d.people[i].id);flash('ev_ppin');}
+function evRec(){var i=evPerson();if(!evOn('PEOPLE')||i<0)return;if(!R.d.paper){mfdSay('Hold a blank sheet of paper to write a record.');return;}go('record',R.d.people[i].id);flash('ev_prec');}
+function evForget(){var i=evPerson();if(!evOn('PEOPLE')||i<0)return;if(evAsk('p'+R.d.people[i].id)){go('forget',R.d.people[i].id);flash('ev_pfor');}}
+function evPeople(d){
+var ps=d.people||[],i,X,h='',g,sel=evPerson(),nm,ask;
+if(sel<0){EV.p=ps.length&&ps[0]?ps[0].id:null;sel=EV.p===null?-1:0;}
+for(i=0;i<ps.length;i++){X=ps[i]||{};
+g=(X.name?'':tag('stranger',C.dim))+(X.faded?tag('fading',C.amber):'')+(X.masked?tag('masked',C.fg):'')+(X.pinned?tag('pinned',C.green):'');
+h+='<div class="evr'+(X.name?'':' un')+'" id="evp'+i+'" onclick="evSel('+i+')"><div class="evm"><span class="evn">'+(X.name?evT(X.name)+(X.look?'<em>'+evT(X.look)+'</em>':''):evT(cap(evDec(X.look||'someone'))))+'</span><span class="evs">'+(X.seen?'<span class="k">SEEN</span>'+evT(X.seen):'<span class="k">NOT SEEN</span>')+(X.where?'<span class="k at">AT</span>'+evT(X.where):'')+'</span></div><div class="evg">'+g+'</div></div>';}
+put('ev_pn',ps.length?ps.length+(d.max?' / '+Math.round(Number(d.max)||0):''):'');
+evPut('ev_plist',h||'<div class="evnone">NOBODY REMEMBERED<small>The people you take note of and those whose names you learn are kept here.</small></div>');
+for(i=0;i<ps.length;i++)evCls('evp'+i,'evr'+(ps[i]&&ps[i].name?'':' un')+(i==sel?' sel':''));
+X=sel>=0?ps[sel]||{}:null;h='';
+if(X){nm=X.names||[];
+h='<div id="ev_pname"'+(X.name?'':' class="un"')+'>'+(X.name?evT(X.name):'STRANGER')+'</div>';
+if(X.look)h+='<div id="ev_plook">'+evT(cap(evDec(X.look)))+'</div>';
+h+='<div class="evb"><div class="evk"><span class="k">LAST SEEN</span><span class="v">'+(X.seen?evT(X.seen):'-')+'</span></div><div class="evk"><span class="k">WHERE</span><span class="v">'+(X.where?evT(X.where):'-')+'</span></div></div>';
+h+='<div class="evb"><span class="k evh">NAMES YOU KNOW</span>';
+for(i=0;i<nm.length;i++)h+='<div class="evk"><span class="k">'+up(evDec((nm[i]||{}).k))+'</span><span class="v">'+evT((nm[i]||{}).v)+'</span><span class="t">'+up(evDec((nm[i]||{}).t))+'</span></div>';
+if(!nm.length)h+='<div class="dim">'+(X.name?'-':'You have not learned their name.')+'</div>';
+h+='</div>';
+if(X.faded)h+='<div class="evw"><b>FADING</b>Your memory of them is fading: it takes a close look to know them.</div>';
+if(X.masked)h+='<div class="evw cy"><b>MASKED</b>You saw them put on a mask.</div>';}
+else h='<div class="evnone">NOBODY PICKED</div>';
+put('ev_pd',h);put('ev_pk',X?(X.pinned?'ON THE CASE BOARD':''):'');
+ask=!!X&&evAsking('p'+X.id);
+evCls('ev_ppin',!X||X.pinned?'dis':'');put('ev_ppin','<small>P</small>'+(X&&X.pinned?'PINNED':'PIN TO CASE'));$('ev_ppin').title=X&&X.pinned?'Already on your case board':'Pin them to your case board: P';
+evCls('ev_prec','last'+(!X||!d.paper?' dis':''));$('ev_prec').title=d.paper?'Write what you know of them on the blank sheet you hold: R':'Hold a blank sheet of paper to write a record';
+evCls('ev_pfor','last'+(!X?' dis':ask?' ask':''));put('ev_pfor','<small>F</small>'+(ask?'SURE? PRESS AGAIN TO FORGET':'FORGET'));$('ev_pfor').title='Forget them, with every name you know: F, then F again';
+put('ev_phint',!X?'':d.paper?'A blank sheet is in your hand: WRITE RECORD sets down what you know of them.':'Hold a blank sheet of paper to write a record.');
+}
+
+// THINGS: a row a thing, with its own keys
+function evThing(i){return evOn('THINGS')?(R.d.things||[])[i]:null;}
+function evTPin(i){var X=evThing(i);if(X&&!X.pinned)go('pin',X.id);}
+function evTForget(i){var X=evThing(i);if(X&&evAsk('t'+X.id))go('forget',X.id);}
+function evThings(d){
+var ts=d.things||[],i,X,h='',ask;
+for(i=0;i<ts.length;i++){X=ts[i]||{};ask=evAsking('t'+X.id);
+h+='<div class="evt"><span class="e1" title=\''+evT(X.label)+'\'>'+evT(X.label)+'</span><span class="e2">'+(X.where?evT(X.where):'-')+'</span><span class="e3">'+(X.seen?evT(X.seen):'-')+'</span><button class="rk'+(X.pinned?' dis':'')+'" onclick="evTPin('+i+')" title="'+(X.pinned?'Already on your case board':'Pin it to your case board')+'">'+(X.pinned?'PINNED':'PIN')+'</button><button class="rk'+(ask?' ask':'')+'" onclick="evTForget('+i+')" title="'+(ask?'Press again to forget it':'Forget it: press twice')+'">'+(ask?'SURE?':'FORGET')+'</button></div>';}
+put('ev_tn',ts.length?String(ts.length):'');
+evPut('ev_tlist',h||'<div class="evnone">NOTHING REMEMBERED<small>The things you choose to remember are kept here.</small></div>');
+}
+
+// RECORDS: the person records carried or within reach
+function evRecord(i){return evOn('RECORDS')?(R.d.records||[])[i]:null;}
+function evRead(i){var X=evRecord(i);if(X)go('read',X.ref);}
+function evCopy(i){var X=evRecord(i);if(!X)return;if(!R.d.paper){mfdSay('Hold a blank sheet of paper to copy a record.');return;}go('copy',X.ref);}
+function evRecords(d){
+var rs=d.records||[],i,X,h='',n;
+for(i=0;i<rs.length;i++){X=rs[i]||{};n=Math.round(Number(X.prints)||0);
+h+='<div class="evt'+(X.readable?'':' nr')+'"><span class="e1" title=\''+evT(X.name)+'\'>'+(X.readable?'':tag('cannot read',C.amber))+evT(X.name)+'</span><span class="e4">'+(X.written?evT(X.written):'-')+'</span><span class="e5'+(n?'':' dim')+'">'+(n?n+(n==1?' CARD':' CARDS'):'-')+'</span><span class="e6'+(X.notes?'':' dim')+'">'+(X.notes?'YES':'-')+'</span><span class="e7'+(X.carried?'':' dim')+'">'+(X.carried?'CARRIED':'IN REACH')+'</span><span class="e8 '+(X.known?'ok':'dim')+'">'+(X.known?'YES':'NO')+'</span><button class="rk" onclick="evRead('+i+')" title="'+(X.readable?'Take it in hand and read it':'It is written in a language you do not know')+'">READ</button><button class="rk'+(d.paper?'':' dis')+'" onclick="evCopy('+i+')" title="'+(d.paper?'Copy it onto the blank sheet you hold':'Hold a blank sheet of paper to copy a record')+'">COPY</button></div>';}
+put('ev_rn',rs.length?String(rs.length):'');
+evPut('ev_rlist',h||'<div class="evnone">NO RECORDS AT HAND<small>The person records you carry or that lie within reach are listed here.</small></div>');
+put('ev_rfoot','<span class="tvg'+(d.paper?' on':'')+'">'+(d.paper?'BLANK SHEET IN HAND':'NO BLANK SHEET IN HAND')+'</span><div class="hint">'+(d.paper?'COPY writes a record out again on the sheet you hold.':'Hold a blank sheet of paper to copy a record.')+' KNOWN: you remember the person it is about.</div>');
+}
+
+// CASE: the board. The pins hang round its edge in the order pinned, clockwise from the
+// top left, so the strings cross the open middle; a string between two pins of one side sags inward.
+function evPinAt(id){var ps=evOn('CASE')?R.d.pins||[]:[],i;for(i=0;i<ps.length;i++)if(ps[i]&&ps[i].id===id)return i;return -1;}
+function evLinkOf(a,b){var ls=(R.d||{}).links||[],i,L;for(i=0;i<ls.length;i++){L=ls[i]||{};if((L.a===a&&L.b===b)||(L.a===b&&L.b===a))return L;}return null;}
+function evPick(i){var X=evOn('CASE')?(R.d.pins||[])[i]:null,j;if(!X)return;for(j=0;j<EV.cs.length;j++)if(EV.cs[j]===X.id){EV.cs.splice(j,1);evCase(R.d);return;}EV.cs.push(X.id);if(EV.cs.length>2)EV.cs.shift();evCase(R.d);}
+function evNone(){if(!EV.cs.length)return;EV.cs=[];if(evOn('CASE'))evCase(R.d);}
+function evLinkSel(i){var L=evOn('CASE')?(R.d.links||[])[i]:null;if(!L||evPinAt(L.a)<0||evPinAt(L.b)<0)return;EV.cs=[L.a,L.b];evCase(R.d);}
+function evLink(){var s=EV.cs,v;if(!evOn('CASE')||s.length!=2||evLinkOf(s[0],s[1]))return;v=s[0]+'|'+s[1];if(v.length>60){mfdSay('Those two pins cannot be linked from this display.');return;}go('link',v);flash('ev_klink');}
+function evNote(){if(!evOn('CASE')||EV.cs.length!=1)return;go('note',EV.cs[0]);flash('ev_knote');}
+function evUnpin(){if(!evOn('CASE')||EV.cs.length!=1)return;go('unpin',EV.cs[0]);flash('ev_kunpin');}
+function evCut(i){var L=evOn('CASE')?(R.d.links||[])[i]:null;if(L)go('unlink',L.i);}
+function evClear(){if(!evOn('CASE')||!(R.d.pins||[]).length)return;if(evAsk('clear')){EV.cs=[];go('clear');flash('ev_clear');}}
+function evLay(n,W,H){
+var out=[],pad=12,ch=40,gx=8,gy=10,room=Math.max(0,H-2*pad-2*(ch+gy*2)),maxRow=Math.max(1,Math.floor((W-2*pad+gx)/(104+gx))),maxSide=Math.max(1,Math.floor((room+gy)/(ch+gy))),rows,sides,top,bot,rgt,lft,cw,y0=pad+ch+gy*2,y1=H-pad-ch-gy*2,i,x,y;
+if(!n)return out;
+rows=n==1||n==3?1:n==2?0:Math.round(n*W/(W+room));rows=Math.min(rows,2*maxRow);sides=n-rows;
+if(sides>2*maxSide){sides=2*maxSide;rows=n-sides;}
+top=Math.ceil(rows/2);bot=rows-top;rgt=Math.ceil(sides/2);lft=sides-rgt;
+cw=Math.max(40,Math.floor(Math.min(172,W*0.3,(W-2*pad-(Math.max(top,1)-1)*gx)/Math.max(top,1))));
+for(i=0;i<top;i++){x=Math.round(pad+(i+0.5)*(W-2*pad)/top-cw/2);out.push({x:x,y:pad,w:cw,ax:x+cw/2,ay:pad+ch+7,s:0});}
+for(i=0;i<rgt;i++){y=Math.round(y0+(i+0.5)*(y1-y0)/rgt-ch/2);out.push({x:W-pad-cw,y:y,w:cw,ax:W-pad-cw-7,ay:y+ch/2,s:1});}
+for(i=0;i<bot;i++){x=Math.round(W-pad-(i+0.5)*(W-2*pad)/bot-cw/2);out.push({x:x,y:H-pad-ch,w:cw,ax:x+cw/2,ay:H-pad-ch-7,s:2});}
+for(i=0;i<lft;i++){y=Math.round(y1-(i+0.5)*(y1-y0)/lft-ch/2);out.push({x:pad,y:y,w:cw,ax:pad+cw+7,ay:y+ch/2,s:3});}
+return out;
+}
+function evCase(d){
+var ps=d.pins||[],ls=d.links||[],n=ps.length,i,X,L,P,o,th,h='',s=[],box=$('ev_box'),W=box.clientWidth,H=box.clientHeight,lay=evLay(n,W,H),a,b,pair,ask,mp=Math.round(Number(d.max_pins)||0),ml=Math.round(Number(d.max_links)||0);
+for(i=0;i<EV.cs.length;i++)if(evPinAt(EV.cs[i])>=0)s.push(EV.cs[i]);EV.cs=s;
+for(i=0;i<n;i++){X=ps[i]||{};P=lay[i];o=s[0]===X.id?1:s[1]===X.id?2:0;th=X.kind=='thing';
+h+='<div class="evc'+(o?' s':'')+'" style="left:'+P.x+'px;top:'+P.y+'px;width:'+P.w+'px" onclick="evPick('+i+')" title=\''+evT(X.label)+(X.note?': '+evT(X.note):'')+'\'><span class="a"><i class="'+(th?'t':'p')+'"></i>'+evT(X.label)+'</span><span class="b'+(X.note?'':' no')+'">'+(X.note?evT(X.note):th?'THING':'PERSON')+'</span>'+(o&&s.length>1?'<b>'+o+'</b>':'')+'</div>';}
+put('ev_pins',h);$('ev_empty').style.display=n?'none':'block';
+put('ev_cn',n+(mp?' / '+mp:'')+(n==1?' PIN':' PINS'));
+a=s.length?ps[evPinAt(s[0])]:null;b=s.length>1?ps[evPinAt(s[1])]:null;pair=b?evLinkOf(a.id,b.id):null;h='';
+if(b){h='<div class="evsl"><span class="n">1</span><span class="l">'+evT(a.label)+'</span></div><div class="evsl"><span class="n">2</span><span class="l">'+evT(b.label)+'</span></div><div id="ev_spair">'+(pair?'<span class="k">TIED BY</span>'+(pair.label?evT(pair.label):'<span class="dim">a string with no label</span>'):'<span class="k">NOT TIED</span><span class="dim">LINK ties a string between them and asks what links them.</span>')+'</div>';}
+else if(a){o=0;for(i=0;i<ls.length;i++)if(ls[i]&&(ls[i].a===a.id||ls[i].b===a.id))o++;
+h='<div class="evsl"><i class="'+(a.kind=='thing'?'t':'p')+'"></i><span class="l">'+evT(a.label)+'</span><span class="k">'+(a.kind=='thing'?'THING':'PERSON')+'</span></div><div id="ev_snote"'+(a.note?'':' class="no"')+'>'+(a.note?evT(a.note):'No note. NOTE writes a few words under this pin.')+'</div><div id="ev_sfoot">'+(o?o+(o==1?' STRING':' STRINGS')+' TIED TO IT':'NO STRING TIED TO IT')+'</div>';}
+else h='<div class="evnone">'+(n?'NO PIN PICKED<small>Click a pin to pick it. Pick two and LINK ties a string between them.</small>':'-')+'</div>';
+put('ev_sel',h);put('ev_sn',b?'2 PINS':a?'1 PIN':'');
+evCls('ev_klink',b&&!pair&&(!ml||ls.length<ml)?'':'dis');$('ev_klink').title=pair?'These two are tied already':b?'Tie a string between the two pins: L':'Pick two pins to link them';
+evCls('ev_knote',a&&!b?'':'dis');$('ev_knote').title='Write a short note under the pin picked: N';
+evCls('ev_kunpin','last'+(a&&!b?'':' dis'));$('ev_kunpin').title='Take the pin picked off the board, with its strings: U';
+h='';for(i=0;i<ls.length;i++){L=ls[i]||{};o=evPinAt(L.a);th=evPinAt(L.b);P=(s[0]===L.a||s[1]===L.a?1:0)+(s[0]===L.b||s[1]===L.b?1:0);
+h+='<div class="evl'+(P==2?' sel':P?' tch':'')+'"><div class="pm" onclick="evLinkSel('+i+')" title="Pick the two pins of this string"><span class="pn">'+evT(o>=0?ps[o].label:'?')+'<u>-</u>'+evT(th>=0?ps[th].label:'?')+'</span><span class="pl'+(L.label?'':' no')+'">'+(L.label?evT(L.label):'NO LABEL')+'</span></div><button class="rk" onclick="evCut('+i+')" title="Cut this string">CUT</button></div>';}
+put('ev_ln',ls.length+(ml?' / '+ml:''));
+evPut('ev_links',h||'<div class="rnone">NO STRINGS TIED<br><span style="font-size:11px">Pick two pins and press LINK.</span></div>');
+ask=n>0&&evAsking('clear');
+put('ev_cft',ask?'PRESS AGAIN TO TAKE IT ALL DOWN':ls.length?'A ROW PICKS ITS PINS':'');
+evCls('ev_clear',!n?'dis':ask?'ask':'');put('ev_clear',ask?'SURE?':'CLEAR BOARD');$('ev_clear').title='Take every pin and string off the board: press twice';
+evBoard(ps,ls,lay,s,W,H,!!pair);
+}
+function evBoard(ps,ls,lay,s,W,H,tied){
+var cv=$('ev_cv'),dp=Math.max(1,Math.min(3,Math.round(window.devicePixelRatio||1))),sig,g,i,j,k,L,a,b,A,B,mx,my,q,geo=[],taken=[],x,y,w,t,T=[0.5,0.42,0.58,0.34,0.66,0.26,0.74,0.2,0.8,0.14,0.86],hit,lv,p,cx=W/2,cy=H/2;
+if(W<50||H<50)return;
+for(i=0;i<ls.length;i++){L=ls[i]||{};a=evPinAt(L.a);b=evPinAt(L.b);if(a<0||b<0||a==b||!lay[a]||!lay[b])continue;A=lay[a];B=lay[b];
+mx=(A.ax+B.ax)/2;my=(A.ay+B.ay)/2;k=A.s==B.s?0.5:0.1;
+lv=(s[0]===L.a||s[1]===L.a?1:0)+(s[0]===L.b||s[1]===L.b?1:0);
+geo.push({A:A,B:B,qx:mx+(cx-mx)*k,qy:my+(cy-my)*k,lv:lv,t:evDec(L.label||'')});}
+sig=JSON.stringify([W,H,dp,lay,geo,s,tied]);if(sig===EV.sig&&cv.width==W*dp)return;EV.sig=sig;
+if(cv.width!=W*dp||cv.height!=H*dp){cv.width=W*dp;cv.height=H*dp;}
+cv.style.width=W+'px';cv.style.height=H+'px';
+g=cv.getContext('2d');g.setTransform(dp,0,0,dp,0,0);g.globalAlpha=1;if(g.setLineDash)g.setLineDash([]);
+g.fillStyle=C.bg;g.fillRect(0,0,W,H);g.lineCap='round';g.lineJoin='round';g.textBaseline='alphabetic';g.textAlign='center';
+g.fillStyle=C.grid;for(y=15;y<H;y+=24)for(x=15;x<W;x+=24)g.fillRect(x,y,1,1);
+var col=[s.length?C.ring:C.mid,C.fg,C.hot],wid=[1.25,1.5,2.25];
+for(lv=0;lv<3;lv++)for(i=0;i<geo.length;i++){q=geo[i];if(q.lv!=lv)continue;g.strokeStyle=col[lv];g.lineWidth=wid[lv];g.beginPath();g.moveTo(q.A.ax,q.A.ay);g.quadraticCurveTo(q.qx,q.qy,q.B.ax,q.B.ay);g.stroke();}
+// the two picked, not tied yet: where the string would run
+if(s.length==2&&!tied){A=lay[evPinAt(s[0])];B=lay[evPinAt(s[1])];if(A&&B){g.strokeStyle=C.hot;g.lineWidth=1.5;if(g.setLineDash)g.setLineDash([5,5]);g.beginPath();g.moveTo(A.ax,A.ay);g.lineTo(B.ax,B.ay);g.stroke();if(g.setLineDash)g.setLineDash([]);}}
+// the labels: the lit strings choose their place first, and each keeps clear of the pins and of the labels set down
+g.font='11px '+FONT;
+for(i=0;i<lay.length;i++)taken.push([lay[i].x-3,lay[i].y-3,lay[i].x+lay[i].w+3,lay[i].y+43]);
+for(lv=2;lv>=0;lv--)for(i=0;i<geo.length;i++){q=geo[i];if(q.lv!=lv||!q.t)continue;t=q.t;
+while(t.length>4&&g.measureText(t).width>Math.min(190,W*0.36))t=t.slice(0,-3)+'..';
+w=Math.ceil(g.measureText(t).width)+12;p=null;
+for(j=0;j<T.length;j++){k=T[j];x=(1-k)*(1-k)*q.A.ax+2*k*(1-k)*q.qx+k*k*q.B.ax;y=(1-k)*(1-k)*q.A.ay+2*k*(1-k)*q.qy+k*k*q.B.ay;
+x=Math.max(w/2+3,Math.min(W-w/2-3,x));hit=false;
+for(a=0;a<taken.length;a++)if(x-w/2<taken[a][2]&&x+w/2>taken[a][0]&&y-9<taken[a][3]&&y+9>taken[a][1]){hit=true;break;}
+if(!p||!hit)p=[x,y];if(!hit)break;}
+taken.push([p[0]-w/2-2,p[1]-10,p[0]+w/2+2,p[1]+10]);q.p=p;q.w=w;q.s=t;}
+for(lv=0;lv<3;lv++)for(i=0;i<geo.length;i++){q=geo[i];if(q.lv!=lv||!q.p)continue;x=Math.round(q.p[0]-q.w/2)+0.5;y=Math.round(q.p[1]-8)+0.5;
+g.fillStyle=lv?'#0d2630':C.bg;g.fillRect(x,y,q.w,16);g.strokeStyle=lv==2?C.hot:lv?C.fg:s.length?C.ring:C.mid;g.lineWidth=1;g.strokeRect(x,y,q.w,16);
+g.fillStyle=lv?C.hot:s.length?C.stub:C.fg;g.fillText(q.s,x+q.w/2,y+12);}
+// the pin each card hangs by, where its strings are tied
+for(i=0;i<lay.length;i++){p=ps[i]&&(s[0]===ps[i].id||s[1]===ps[i].id);g.beginPath();g.arc(lay[i].ax,lay[i].ay,p?4.5:3.5,0,Math.PI*2);g.fillStyle=p?C.hot:C.fg;g.fill();g.lineWidth=1.5;g.strokeStyle=C.bg;g.stroke();}
+}
+function evSay(d){
+if(R.page=='PEOPLE')return (d.masked_world===false?'Names are not hidden in this land. ':'')+'Everyone you remember, the last seen first. Click a row for what you know of them; up and down move along the list. P pins them to the case, R writes a record on a blank sheet in hand, F forgets them.';
+if(R.page=='THINGS')return 'The things you chose to remember, the last seen first. PIN puts one on the case board; FORGET asks again before it lets it go.';
+if(R.page=='RECORDS')return 'The person records you carry or that lie within reach. READ takes one in hand and opens it; COPY writes it out again on a blank sheet you hold.';
+if(R.page=='CASE')return 'Your case board. Click a pin to pick it and a second to pair them: L ties a string between the two and asks what links them, N writes a note under one pin, U takes it down, Esc lets go.';
+return '';
+}
+function evKey(k,rep){
+if(SHOWN=='evidence/PEOPLE'){if(k==38||k==40){evStep(k==40?1:-1);return true;}
+if(k==80||k==82||k==70){if(!rep){if(k==80)evPin();else if(k==82)evRec();else evForget();}return true;}}
+else if(SHOWN=='evidence/CASE'&&(k==76||k==78||k==85||k==27)){if(!rep){if(k==76)evLink();else if(k==78)evNote();else if(k==85)evUnpin();else evNone();}return true;}
+return false;
+}
+
 document.onkeydown=function(e){e=e||window.event;var t=e.target||e.srcElement;if(t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'))return;
 if(e.ctrlKey||e.altKey||e.metaKey)return;
 var k=e.keyCode,ps=R.pages||[],i,n=k>=49&&k<=57?k-48:k>=97&&k<=105?k-96:0,used=false;
@@ -3963,6 +4312,7 @@ else if(R.kind=='room'&&SHOWN=='room/ROOM'&&(k==76||k==66)){used=true;if(!e.repe
 else if(R.kind=='travel'&&SHOWN=='travel/TRAVEL'&&(k==88||k==70||k==82)){used=true;if(!e.repeat){if(k==88)tvStop();else if(k==70)tvForget();else tvRemember();}}
 else if(R.kind=='work'&&SHOWN=='work/WORK'&&k==79){used=true;if(!e.repeat)wkOpen();}
 else if(R.kind=='spacecraft'&&SHOWN=='spacecraft/DOCK'&&k==79){used=true;if(!e.repeat)dkOpen();}
+else if(R.kind=='evidence'&&SHOWN.indexOf('evidence/')==0){if(evKey(k,!!e.repeat))used=true;}
 if(!used)return;
 if(e.preventDefault)e.preventDefault();return false;};
 window.onresize=function(){render();};

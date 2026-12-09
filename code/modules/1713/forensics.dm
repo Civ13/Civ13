@@ -259,6 +259,7 @@ proc/is_complete_print(var/print)
 	icon_state = "fingerprint0"
 	item_state = "paper"
 	var/subject = null // who the prints were taken from; null for prints lifted at a scene
+	var/subject_token = null // identity token of that person, so the card can be clipped to a person record (person_records.dm)
 
 /obj/item/weapon/forensics/sample/print/attack_self(var/mob/user)
 	if (evidence && evidence.len)
@@ -273,8 +274,9 @@ proc/is_complete_print(var/print)
 	to_chat(user, SPAN_NOTICE("You firmly press your fingertips onto the card."))
 	var/fullprint = H.get_full_print()
 	evidence[fullprint] = fullprint
-	subject = H.name
-	name = "[initial(name)] (\the [H])"
+	subject = H.real_name // your own card: you know your own name
+	subject_token = H.get_identity_token()
+	name = "[initial(name)] ([subject])"
 	icon_state = "fingerprint1"
 
 /obj/item/weapon/forensics/sample/print/attack(var/mob/living/M, var/mob/user)
@@ -315,8 +317,9 @@ proc/is_complete_print(var/print)
 	HU.visible_message("[HU] takes a copy of \the [H]'s fingerprints.")
 	var/fullprint = H.get_full_print()
 	evidence[fullprint] = fullprint
-	subject = H.name
-	name = "[initial(name)] (\the [H])"
+	subject = HU.known_name_of(H, FALSE) // filed under the name the one taking them knows (recognition.dm)
+	subject_token = H.get_identity_token()
+	name = "[initial(name)] ([subject])"
 	icon_state = "fingerprint1"
 	return 1
 
@@ -691,6 +694,7 @@ proc/is_complete_print(var/print)
 				report.info += SPAN_NOTICE("Fingerprint string: ")
 				report.info += is_complete_print(lifted) ? "[lifted]" : "[lifted] (INCOMPLETE PRINT)"
 				report.info += "<br>"
+			report.info += person_record_match_report(card, user, src) // person_records.dm
 		else
 			report.info += "No information available."
 
