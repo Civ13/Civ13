@@ -308,6 +308,27 @@ the docking view (`docking_view_open()`); flying stays there. Pods and orbital
 helms call `mfd_context_station_used()` from `attack_hand`. Checks: the
 context display section of `tests/orbit_world/docking_view_probe.dm`.
 
+## Evidence display
+
+`code/modules/mfd/evidence_mfd.dm`, kind `evidence`. The IC verb **Evidence
+Display** opens what a character knows as an investigator. The source is one
+`/obj/evidence_board` per character, kept out of the world, holding its owner
+by weakref.
+
+- PEOPLE: everyone the character remembers (`code/modules/recognition`): the
+  name they know or how the person looked, each name with when it was learned,
+  when and where they were last seen. Orders `forget`, `pin`, `record` (write a
+  person record on a blank sheet held in hand).
+- THINGS: objects kept with Remember This. Orders `forget`, `pin`.
+- RECORDS: person records (`person_records.dm`) carried or within one tile.
+  Orders `read`, `copy` (by `\ref`).
+- CASE: the case board, saved with the character and carried by region
+  travel (`case_board`, cleaned by `case_board_clean()`): up to 20 pins with
+  notes and 40 labelled links. Orders `unpin`, `note`, `link` (`idA|idB`),
+  `unlink`, `clear`.
+
+It never shows a real name the character has not learned.
+
 ## Tests
 
 `tests/train_platforms/test_cab_mfd.py` (sources and the page) and the
@@ -327,3 +348,5 @@ The building plan: `tests/storey_plan/test_sources.py` and the native probe
 `tests/storey_plan/run.py`.
 The context display: `tests/train_platforms/test_context_mfd.py` and the
 `context_mfd/*` checks in `tests/train_platforms/cab_hud.dm`.
+The evidence display: `tests/train_platforms/test_evidence_mfd.py` and the
+case board checks in `tests/recognition/probe.dm`.

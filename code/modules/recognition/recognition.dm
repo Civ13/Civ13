@@ -228,7 +228,14 @@
 		prune_acquaintances()
 	entry["s"] = recognition_now()
 	entry["a"] = copytext(H.name, 1, RECOGNITION_NAME_MAX + 1)
+	recognition_note_place(entry, H)
 	return entry
+
+/// Keeps where H was seen on a memory entry, as the area's name.
+/proc/recognition_note_place(list/entry, atom/H)
+	var/area/where = get_area(H)
+	if (where)
+		entry["w"] = copytext(html_encode(where.name), 1, RECOGNITION_NAME_MAX + 1)
 
 /// Refreshes the sighting of someone whose name is still remembered; a faded name needs a closer look.
 /mob/proc/refresh_sighting(mob/living/human/H)
@@ -238,6 +245,7 @@
 	var/list/entry = acquaintance_entry(H)
 	if (entry && recognition_fresh(entry) && !H.face_hidden())
 		entry["s"] = recognition_now()
+		recognition_note_place(entry, H)
 
 /// Learns that H goes by value. part is "f" (first), "l" (last) or "n" (full). Returns TRUE when it changed anything.
 /mob/living/human/proc/learn_name(mob/living/human/H, part, value)
@@ -288,6 +296,10 @@
 		entry["s"] = fields["s"]
 		if (istext(fields["a"]))
 			entry["a"] = copytext(fields["a"], 1, RECOGNITION_NAME_MAX + 1)
+		if (istext(fields["w"]))
+			entry["w"] = copytext(fields["w"], 1, RECOGNITION_NAME_MAX * 6 + 1)
+		else
+			entry -= "w"
 		. = TRUE
 	prune_acquaintances()
 
@@ -342,6 +354,8 @@
 		var/look = recognition_clean_name(entry["a"])
 		if (look)
 			kept["a"] = look
+		if (istext(entry["w"]) && length(entry["w"]) <= RECOGNITION_NAME_MAX * 6 && !findtext(entry["w"], "<"))
+			kept["w"] = entry["w"]
 		if (kept.len)
 			clean[token] = kept
 		if (clean.len >= RECOGNITION_MEMORY_MAX)
@@ -363,6 +377,9 @@
 	var/list/things = remembered_things_clean(remembered_things)
 	if (things)
 		P["remembered_things"] = things
+	var/list/board = case_board_clean(case_board)
+	if (board)
+		P["case_board"] = board
 
 /// Restores the identity token and memory of people from a travel payload. Cleaned, never refused.
 /mob/living/human/proc/region_travel_restore_recognition(list/P)
@@ -373,6 +390,7 @@
 		face_was_hidden = P["face_was_hidden"] ? TRUE : FALSE
 	acquaintances = acquaintances_clean(P["acquaintances"])
 	remembered_things = remembered_things_clean(P["remembered_things"])
+	case_board = case_board_clean(P["case_board"]) // evidence_mfd.dm
 
 /// Returns how a speaker is named on a spoken line this mob hears: by face when seen, else by voice; a masked voice they know is named.
 /mob/proc/recognition_speaker_name(mob/living/human/H)

@@ -53,7 +53,10 @@ class CriminalInvestigationTest(unittest.TestCase):
         self.assertIn('prefilled = FALSE', body(FORENSICS, '/obj/item/weapon/storage/briefcase/crimekit/empty\n'))
 
     def test_person_cards_carry_a_subject_and_never_merge_with_scene_cards(self):
-        self.assertEqual(FORENSICS.count('subject = H.name'), 2)
+        # Your own card carries your name; a card taken from someone else carries the name the taker knows them by.
+        self.assertIn('subject = H.real_name', body(FORENSICS, '/obj/item/weapon/forensics/sample/print/attack_self('))
+        self.assertIn('subject = HU.known_name_of(H, FALSE)', body(FORENSICS, '/obj/item/weapon/forensics/sample/print/attack('))
+        self.assertEqual(FORENSICS.count('subject_token = H.get_identity_token()'), 2)
         merge = body(FORENSICS, '/obj/item/weapon/forensics/sample/print/merge_evidence(')
         self.assertIn('if (subject != other.subject)', merge)
 
