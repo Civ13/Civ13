@@ -26,6 +26,22 @@ a few map spots. Code: `code/modules/1713/land_oil_fields.dm`.
   well in its cell. A wooden well pumps 600 units an hour, so a good field lasts
   about 33 hours of one well.
 
+## Depth
+
+Phase 2c of the underground storeys plan: each live field lies some storeys
+under the ground (`land_oil_cell_depth`), seeded per cell and field generation.
+Richer fields lie deeper: thin 4-12 storeys down, good 8-20, rich 14-30.
+
+- A new bore aims for the field's depth, or the rig's reach when there is no
+  field or it lies deeper (`bore_aim`). Each storey is 150 seconds of hand work
+  (a rotary rig's strokes count three times). A cable-tool derrick reaches 12
+  storeys, a rotary rig 33, so rich fields need a rotary rig.
+- A bore that stops short of the field comes up dry but says the cuttings smell
+  of oil. Bores begun before depth existed (`bore_depth` 0) finish as before.
+- The seismic survey gives each field's depth. The prospector's kit does not.
+- In the rock storeys (`storey_rock.dm`), a rock face within a storey of a live
+  field's depth over that field seeps oil on examine.
+
 ## The loop
 
 - When a field is pumped out its cell is spent. A new field of the same

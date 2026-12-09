@@ -26,6 +26,7 @@
 #define LAND_OIL_MIGRATE_MAX 12
 #define LAND_OIL_MIGRATE_TRIES 32
 #define LAND_OIL_SALT 4099
+#define LAND_OIL_DEPTH_SALT 7621
 
 /// Returns TRUE when this land uses land oil fields (the continents).
 /proc/land_oil_enabled()
@@ -281,6 +282,38 @@
 		return N
 	return null
 
+// Reservoirs at depth (phase 2c of the underground storeys plan): each field
+// lies some storeys under the ground, seeded per cell and generation. Richer
+// fields lie deeper: thin 4-12 storeys down, good 8-20, rich 14-30. A rig must
+// bore that deep to strike it (oil_drilling.dm), the seismic survey reads the
+// depth, and rock faces at that depth over the field seep oil (storey_rock.dm).
+/// Returns how many storeys under the ground the live field of cell cx, cy lies, or 0 with no field.
+/proc/land_oil_cell_depth(cx, cy)
+	var/richness = land_oil_cell_richness(cx, cy)
+	if (!richness)
+		return 0
+	var/obj/structure/land_oil_field/F = land_oil_record(cx, cy)
+	var/h = offshore_field_hash(land_oil_seed() + LAND_OIL_DEPTH_SALT, cx, cy, F ? F.generation : 0)
+	switch (richness)
+		if (1)
+			return 4 + h % 9
+		if (2)
+			return 8 + h % 13
+	return 14 + h % 17
+
+/// Returns how many storeys under turf T its live field lies, or 0 with no field.
+/proc/land_oil_depth_at(turf/T)
+	if (!T)
+		return 0
+	return land_oil_cell_depth(land_oil_cell(T.x), land_oil_cell(T.y))
+
+/// TRUE when the rock of storey at T lies in a live field's reservoir: oil seeps from it.
+/proc/land_oil_reservoir_storey(turf/T, storey)
+	if (!T || storey >= 0 || !land_oil_enabled())
+		return FALSE
+	var/depth = land_oil_depth_at(T)
+	return depth && abs(-storey - depth) <= 1
+
 /// Returns a word such as thin, good or rich for a land field richness.
 /proc/land_oil_richness_word(richness)
 	switch (richness)
@@ -315,3 +348,4 @@
 #undef LAND_OIL_MIGRATE_MAX
 #undef LAND_OIL_MIGRATE_TRIES
 #undef LAND_OIL_SALT
+#undef LAND_OIL_DEPTH_SALT

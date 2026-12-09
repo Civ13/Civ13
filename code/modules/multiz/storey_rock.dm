@@ -211,6 +211,9 @@ var/global/datum/rock_floor_marker = null
 	// The sign of a flooded passage behind it (storey_rock_floods.dm).
 	if (!bedrock && rock_flood_seeps(get_turf(src), storey_fitting))
 		to_chat(user, SPAN_WARNING("Water weeps from cracks in this rock: there is standing water behind it."))
+	// Oil seeps from the rock of a reservoir's depth (land_oil_fields.dm).
+	if (!bedrock && land_oil_reservoir_storey(get_turf(src), storey_fitting))
+		to_chat(user, SPAN_NOTICE("Dark oil seeps from the rock here. An oil field lies at about this depth under this ground: bore for it from the surface."))
 
 /obj/structure/rock_face/attackby(obj/item/W, mob/user)
 	if (is_tool(W, TOOL_PICKAXE) && ishuman(user))
