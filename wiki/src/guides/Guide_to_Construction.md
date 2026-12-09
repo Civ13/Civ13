@@ -1050,7 +1050,7 @@ How many storeys a land allows:
 
 #### Building a second storey, step by step
 
-On Gaia, the roof from step 3 lays a rooftop instead of an upper floor. Climb onto it with a ladder or loft stairs and lay [loft floors](#lofts) over it: each one is the second storey's floor, and the rooftop moves up onto it, so there is no second roof to build in step 6. Steps 1, 2, 3 and 5 are the same.
+On Gaia, steps 1 to 3 are the same, but the roof lays a rooftop instead of an upper floor. For step 4, build [loft stairs](#lofts) inside the room and lay loft floors from them, one tile at a time beside boards already laid: each board takes the rooftop's place, and the rooftop moves up a storey over it. For step 5, stand on the loft and build loft walls or stone loft walls, since ordinary walls can't be built up there. There is no second roof to build in step 6.
 
 1. **Plan the foundation now** if you might ever want a third storey: lay a stone, brick or concrete floor wherever a ground-floor wall or pillar will stand (see Foundations below). You cannot add it under a wall later without taking the wall down.
 2. Build the ground-floor walls or pillars. Walls hold the roof tiles right next to them; a stone pillar reaches 2 tiles and a wooden roof support 3.
