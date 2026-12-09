@@ -19946,6 +19946,7 @@
 ":storey_load_set": ["atom/movable/load, s", "Puts load, just hoisted onto T, on storey s: on its floor, or back on the ground."],
 ":storey_loft_under_roof_top": ["turf/T, storey", "Returns the loft piece on T on storey that a build there must not overlap: any but a rooftop, which goes up over it. Or null."],
 ":storey_lowest_at": ["turf/T", "Returns the lowest storey on T: 0 its ground, or the deepest cellar or crawlspace under it."],
+":storey_migration_bring_down_craft": ["list/levels, surface, list/report", "Brings the airships and aircraft on the upper levels down to the surface with what is aboard: flying, into its sky storey; parked, onto the ground. Loose frames with no aircraft come down onto the ground. Counts them in report."],
 ":storey_migration_climb_look": ["obj/structure/multiz/M", "Records what a climb between two storeys looked like: list(icon, icon_state, stairs)."],
 ":storey_migration_copy_look": ["obj/structure/loft/P, atom/from", "Gives loft piece P the look of what it replaces."],
 ":storey_migration_count": ["list/report, key, name", "Adds one to `report[key][name]`, making the inner list when needed."],

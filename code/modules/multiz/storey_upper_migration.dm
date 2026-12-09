@@ -22,10 +22,12 @@
 //   - the surface tile keeps one roof: the one it had, or the highest roof of
 //     its column when it had none. The paired floor-and-roof links go.
 //
-// Vehicles are left alone: an airship, aircraft or pedal airship up there is
-// flying, and moves to the surface with flight itself. Nothing else is
-// dropped: whatever the migration cannot place is left where it was and named
-// in the report.
+// Airships and aircraft up there come down with everything aboard them into
+// the sky storey of the surface (air_hull_sky.dm, aircraft_surface_flight.dm),
+// flying on as they were; a parked aircraft comes down onto the ground. Loose
+// vehicle frames with no aircraft up there come down onto the ground too.
+// Nothing else is dropped: whatever the migration cannot place is left where
+// it was and named in the report.
 //
 // The host runs it on a copy of a stopped region (shard_group.py
 // migrate-storeys): the world restores the save with -params
@@ -178,6 +180,7 @@ var/global/storey_migration_holding = FALSE
 		if (M.z == surface && !M.istop && multiz_level_above(surface) == first_z)
 			climbs["[M.x],[M.y],0"] = storey_migration_climb_look(M)
 			surface_climbs += M
+	storey_migration_bring_down_craft(levels, surface, report)
 	var/vehicle_tiles = 0
 	var/list/unroofed = list()
 	for (var/key in levels)
@@ -364,6 +367,61 @@ var/global/storey_migration_holding = FALSE
 			if (!(O in queued_before))
 				queue -= O
 	return report
+
+/// Brings the airships and aircraft on the upper levels down to the surface with
+/// what is aboard: flying, into its sky storey; parked, onto the ground. Loose
+/// frames with no aircraft come down onto the ground. Counts them in report.
+/proc/storey_migration_bring_down_craft(list/levels, surface, list/report)
+	report["airships_brought_down"] = 0
+	report["aircraft_brought_down"] = 0
+	report["loose_frames_brought_down"] = 0
+	for (var/datum/craft/air/C in air_hull_crafts.Copy())
+		var/datum/craft_body/built/air/B = C.body
+		if (QDELETED(C) || !istype(B) || !B.placed() || !levels["[B.z]"])
+			continue
+		var/list/aboard = list()
+		for (var/turf/T in B.cells())
+			for (var/atom/movable/M in T)
+				if (M.loc == T && !QDELETED(M) && M.craft_cargo() && !storey_migration_ignored(M))
+					aboard += M
+		var/turf/at = B.origin()
+		if (!B.shift_level(surface))
+			storey_migration_count(report, "craft_left_up", "[C.name] at [at.x],[at.y],[at.z]")
+			continue
+		C.sky_board_only(aboard)
+		for (var/turf/D in B.cells())
+			if (B.sky_tile_refusal(D))
+				storey_migration_count(report, "airship_over_obstacles", "[C.name] at [D.x],[D.y]")
+				break
+		C.sky_redraw()
+		C.update_views()
+		report["airships_brought_down"]++
+	for (var/obj/structure/vehicleparts/axis/aircraft/A in world)
+		if (QDELETED(A) || !levels["[A.z]"])
+			continue
+		var/flying = A.airborne()
+		A.add_transporting(FALSE)
+		var/list/aboard = A.transporting | A.components
+		var/turf/at = get_turf(A)
+		if (!A.aircraft_shift(surface))
+			storey_migration_count(report, "craft_left_up", "[A.name] at [at.x],[at.y],[at.z]")
+			continue
+		if (flying)
+			A.aloft_board_only = aboard
+			A.aloft_board()
+			A.aloft_board_only = null
+		report["aircraft_brought_down"]++
+	for (var/obj/structure/vehicleparts/frame/F in world)
+		if (QDELETED(F) || !levels["[F.z]"] || (F.axis && !QDELETED(F.axis) && levels["[F.axis.z]"]))
+			continue
+		var/turf/G = locate(F.x, F.y, surface)
+		var/list/riders = list()
+		for (var/obj/item/I in F.loc)
+			riders += I
+		F.forceMove(G)
+		for (var/obj/item/I in riders)
+			I.forceMove(G)
+		report["loose_frames_brought_down"]++
 
 /// Runs the storey migration on a restored world, saves it unless dry, records a report and ends the world.
 /proc/storey_migration_run(dry = FALSE)

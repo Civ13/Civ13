@@ -30,8 +30,12 @@ practice level): the first is storey 1, the next storey 2.
 | An animal | On the ground of the room under it: animals keep to the ground. |
 | A roof | The surface tile keeps its own roof. A tile that had none gets the roof from up the column. Floor-and-roof pairs are taken apart. |
 
-Tiles holding a vehicle (an airship's deck, an aircraft, a pedal airship) are
-left where they are: they are flying, and move to the surface with flight.
+An airship or aircraft up there comes down to the surface first, with
+everything aboard: flying, it goes on flying in the sky storey of the surface
+(`airships_brought_down`, `aircraft_brought_down`); a parked aircraft lands on
+the ground. A loose vehicle frame with no aircraft up there comes down onto the
+ground (`loose_frames_brought_down`). Anything else on a vehicle's tiles (a
+pedal airship) is left where it is and counted in `vehicle_tiles`.
 
 Since step 4 (`aircraft_surface_flight.dm`), aircraft on every map fly on the
 level they take off from: airborne, the airframe and what was aboard at liftoff
@@ -84,7 +88,8 @@ the two upper levels (z 3 and 4), so the caves come down first:
 
 1. the storey migration above runs first, in the same world;
 2. the upper levels must then hold nothing but open air (or a floor that broke
-   away). A vehicle or anything else still up there stops the removal, and the
+   away). Anything still up there (a pedal airship, or a craft that could not
+   come down: `craft_left_up`) stops the removal, and the
    report names it under `left_on_upper_levels`;
 3. every level above them moves down by the number of upper levels under it,
    cell by cell: the turf and its saved fields and zone, then everything on it.
