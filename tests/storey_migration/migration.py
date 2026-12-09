@@ -72,7 +72,7 @@ def main():
     zone.need(report.get('ok'), 'migration failed: %s' % report.get('error'))
     moved = report.get('result') or {}
     for key, least in (('floors', 2), ('rooftops', 2), ('walls', 1), ('ladders', 1), ('stairs', 1), ('fittings', 1), ('items', 1),
-                       ('bodies', 1), ('roofs_moved_down', 1), ('roofs_removed', 1), ('airships_brought_down', 1), ('loose_frames_brought_down', 1)):
+                       ('bodies', 1), ('roofs_moved_down', 1), ('roofs_removed', 1), ('airships_brought_down', 1), ('loose_frames_brought_down', 1), ('loose_items_brought_down', 1)):
         if (moved.get(key) or 0) < least:
             summary['failures'].append('migrate: expected %s >= %d, got %s' % (key, least, moved.get(key)))
     if moved.get('stairs_to_nothing'):

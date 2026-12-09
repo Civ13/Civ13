@@ -78,7 +78,7 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	result["levels"] = levels
 	var/list/used = list()
 	var/list/cells = list()
-	for (var/i = 1 to 8)
+	for (var/i = 1 to 9)
 		var/turf/T = open_cell(surface, used)
 		if (!T)
 			throw EXCEPTION("No open cell [i]")
@@ -142,6 +142,11 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	var/turf/W = used[8]
 	var/obj/structure/vehicleparts/frame/car/aircraft/nose/right/frame = new(up(W, z1))
 	frame.name = "storey seed frame"
+	// 9: planks on a tile the moves skip (a vehicle's tile), with no vehicle left to carry them.
+	var/turf/K = up(used[9], z1)
+	K = K.ChangeTurf(/turf/floor/plating/carrier_deck)
+	var/obj/item/stack/material/woodplank/lost = new(K)
+	lost.name = "storey seed lost planks"
 	// 7: stairs on the ground climbing east onto a floor a level up.
 	var/turf/X = used[7]
 	var/turf/Y = get_step(X, EAST)
@@ -206,6 +211,8 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	check(planks && ship && planks.aloft_in == ship, "the planks on her deck are aboard her ([planks ? "aloft_in [planks.aloft_in]" : "missing"])")
 	var/obj/structure/vehicleparts/frame/frame = locate() in cell(8)
 	check(frame && frame.name == "storey seed frame" && !frame.aloft_in, "the loose aircraft frame is on the ground")
+	var/obj/item/stack/material/woodplank/lost = locate() in cell(9)
+	check(lost && lost.name == "storey seed lost planks", "planks left on a skipped tile came down to the surface")
 	var/turf/A = cell(1)
 	var/obj/structure/loft/room = piece(A, /obj/structure/loft/built, 1)
 	check(room && !istype(room, /obj/structure/loft/built/roof_top), "the roofed room is a loft floor on storey 1")
