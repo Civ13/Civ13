@@ -1116,6 +1116,18 @@ A cellar is a room dug into the earth under the ground, with no separate undergr
 - **Deeper cellars:** dig Cellar Steps again from the cellar floor to dig a cellar one storey deeper.
 - **Inside:** you see only the cellar itself; the earth around it is dark. Nobody above can see into it. The dirt you dig out is heaped on the cellar floor.
 - **Tunnels:** a tunnel down to the levels below can only be dug from the lowest storey of a tile, so over a cellar you dig it from the cellar floor. You can't dig a cellar on a tile with a tunnel through it; fill the tunnel in first. A tunnel dug up from below into a tile with a cellar comes out in the cellar.
+- **Temperature:** weather never reaches a cellar. The first storey down sits near the land's average temperature for the year, a little colder in winter and a little warmer in summer. From the second storey down, the earth holds the land's yearly average day and night, all year round. A fire or heater still warms the room.
+
+#### Galleries in the rock
+
+Cellars go two storeys down. Under them lies solid rock, and you dig it with a **pickaxe** instead of a shovel.
+
+- **Rock steps** (pickaxe): stand on the floor of your deepest cellar, face the way the steps should go down, and use the pickaxe in hand. Choose **Cut** and the steps are cut where you stand, with the rock ahead hollowed out one storey down. Cut more steps from a gallery floor to go deeper still.
+- **Rock faces:** the rock around a gallery shows as rock faces. Hit a face with a pickaxe to break it out. You get stone, plus ore if a vein shows in the face, and the gallery opens onto that tile. New faces then appear around it.
+- **Veins:** the same rock always holds the same vein. Deeper storeys hold veins like the deeper caves do, and which ores show depends on your land and its era.
+- **What stops you:** water or lava on the land above, a wall standing on the tile above, a ship, a tunnel shaft and the edge of the map are all rock you can't dig through.
+- **Dark:** a gallery is dark. You see only the tiles your lamps, torches and lanterns light down there. Light doesn't pass through rock, and you can't see past undug rock. Lights on the land above or in a cellar don't reach into the rock. Bring your own light.
+- **Temperature:** down to about the fifth storey under the ground, the rock holds the land's yearly average temperature. Deeper down it grows slowly warmer.
 
 #### Balconies and railings
 
