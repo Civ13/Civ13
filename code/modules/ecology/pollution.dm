@@ -95,7 +95,8 @@ var/global/pollution_cleaned_total = 0
 /turf/proc/pollution_take_over(amount, index)
 	pollution_index = index
 	pollution_decay_tick = world.time
-	for (var/obj/effect/pollution_stain/S in vis_contents)
+	// The engine render list is updated below; enumerate an independent snapshot.
+	for (var/obj/effect/pollution_stain/S in vis_contents.Copy())
 		vis_contents -= S
 	pollution_stain = 0
 	pollution_set(amount)

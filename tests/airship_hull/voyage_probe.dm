@@ -72,6 +72,27 @@ var/voyage_probe_runtime = FALSE
 	G.holes = 1
 	G.health = 95
 	G.update_icon()
+	var/datum/craft/air/flying = helm.craft
+	flying.update_views()
+	var/obj/effect/air_hull_shadow/first_shadow = flying.shadow
+	var/turf/first_anchor = flying.shadow_anchor
+	voyage_probe_check(first_shadow && first_anchor && (first_shadow in first_anchor.vis_contents), "the ground shows one linked shadow")
+	voyage_probe_check(first_shadow && !length(first_shadow.vis_contents) && !(first_shadow in W.vis_locs) && !(first_shadow in T.vis_locs) && !(first_shadow in E.vis_locs), "the shadow does not display or hold live deck turfs")
+	voyage_probe_check(first_shadow && length(first_shadow.overlays) == 4, "all three deck tiles and the gas cell have isolated shadow sprites")
+	var/list/deck_positions = list()
+	for (var/P in first_shadow?.overlays)
+		if (P:pixel_y == 0)
+			deck_positions |= P:pixel_x
+	voyage_probe_check(length(deck_positions) == 3 && (0 in deck_positions) && (world.icon_size in deck_positions) && ((2 * world.icon_size) in deck_positions), "the shadow sprites preserve the three tiles' positions")
+	flying.clear_views()
+	voyage_probe_check(!flying.shadow && !flying.shadow_anchor && !(first_shadow in first_anchor.vis_contents) && !length(first_shadow.overlays) && !length(first_shadow.vis_contents), "clearing a shadow releases its anchor and its sprites")
+	flying.update_views()
+	voyage_probe_check(flying.shadow && flying.shadow != first_shadow && (flying.shadow in first_anchor.vis_contents), "recreating the shadow does not leave the retired shadow attached")
+	var/obj/effect/air_hull_shadow/retired = flying.shadow
+	qdel(retired)
+	voyage_probe_check(!(retired in first_anchor.vis_contents), "directly retiring a shadow detaches it from the ground")
+	flying.update_views()
+	voyage_probe_check(flying.shadow != retired && (flying.shadow in first_anchor.vis_contents), "the next refresh replaces a retired shadow on the same ground tile")
 	var/obj/structure/closet/crate/chest = new(E)
 	var/obj/item/stack/material/rope/rope = new(chest, 3)
 	var/obj/item/weapon/reagent_containers/glass/barrel/tank = new(E)

@@ -129,6 +129,16 @@ var/pollution_probe_checks = 0
 	field = locate(4, 4, 1)
 	field.pollution_set(70)
 	var/index = field.pollution_index
+	// Keep another visual on this tile while several stale stain variants are cleared.
+	var/obj/effect/pollution_stain/old_light = pollution_stain_object(1, 0)
+	var/obj/effect/pollution_stain/old_medium = pollution_stain_object(2, 0)
+	var/obj/effect/pollution_stain/current = pollution_stain_object(3, (field.x + field.y * 3) % 4)
+	var/obj/effect/other_visual = new(null)
+	field.vis_contents += list(old_light, other_visual, old_medium)
+	field.pollution_take_over(70, index)
+	pollution_probe_assert((current in field.vis_contents) && (other_visual in field.vis_contents) && !(old_light in field.vis_contents) && !(old_medium in field.vis_contents), "takeover_replaces_stale_stains_only")
+	field.vis_contents -= other_visual
+	qdel(other_visual)
 	field.ChangeTurf(/turf/floor/dirt/ploughed)
 	field = locate(4, 4, 1)
 	pollution_probe_assert(istype(field, /turf/floor/dirt/ploughed) && field.pollution == 70 && field.pollution_index == index, "change_turf_keeps")

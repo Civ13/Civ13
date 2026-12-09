@@ -648,7 +648,7 @@ var/global/list/air_hull_crafts = list()
 	var/datum/craft_body/built/air/B = body
 	return (istype(B) && B.placed() && !B.landed()) ? multiz_level_below(B.z) : 0
 
-// The silhouette of her deck, gas cells and crew on the ground below.
+// The silhouette of her deck and gas cells on the ground below.
 /obj/effect/air_hull_shadow
 	name = "shadow"
 	mouse_opacity = 0
@@ -659,6 +659,14 @@ var/global/list/air_hull_crafts = list()
 	layer = TURF_LAYER + 0.05
 	pixel_x = 12
 	pixel_y = -12
+
+/obj/effect/air_hull_shadow/Destroy()
+	// Also release the ground tile if the visual is retired outside clear_views().
+	for (var/turf/T in vis_locs.Copy())
+		T.vis_contents -= src
+	vis_contents.Cut()
+	overlays.Cut()
+	return ..()
 
 /// Updates the shadow view of the airship cast on the ground below.
 /datum/craft/air/proc/update_views()
@@ -674,28 +682,43 @@ var/global/list/air_hull_crafts = list()
 	var/list/box = B.box(B.offsets)
 	var/min_x = B.px + box[1]
 	var/min_y = B.py + box[2]
-	// Her shadow, laid out from the corner of her box on the ground.
-	if (!shadow)
-		shadow = new
-		shadow.loc = null
+	// Link only the shadow to the ground, never the real deck turfs back to it.
 	var/turf/corner = air_hull_solid_below(locate(min_x, min_y, B.z))
-	if (shadow_anchor != corner)
-		if (shadow_anchor)
-			shadow_anchor.vis_contents -= shadow
-		shadow_anchor = corner
-		if (corner)
-			corner.vis_contents += shadow
-	shadow.vis_contents = deck
+	if (!corner)
+		clear_views()
+		return
+	if (QDELETED(shadow))
+		shadow = new(null)
+	if (shadow_anchor && shadow_anchor != corner)
+		shadow_anchor.vis_contents -= shadow
+	shadow_anchor = corner
+	if (!(shadow in corner.vis_contents))
+		corner.vis_contents += shadow
+
+	var/list/silhouette = list()
+	for (var/turf/T in deck)
+		var/dx = (T.x - min_x) * world.icon_size
+		var/dy = (T.y - min_y) * world.icon_size
+		for (var/atom/movable/M in T)
+			if (M.loc != T || QDELETED(M) || !M.icon || M.invisibility)
+				continue
+			if (!istype(M, /obj/covers/airship_deck) && !istype(M, /obj/structure/airship_gas_cell))
+				continue
+			// Copy the sprite, not the deck, its occupants or its open-air view.
+			var/image/I = image(M.icon, icon_state = M.icon_state, dir = M.dir, layer = FLOAT_LAYER)
+			I.plane = FLOAT_PLANE
+			I.pixel_x = dx + M.pixel_x
+			I.pixel_y = dy + M.pixel_y
+			I.mouse_opacity = 0
+			silhouette += I
+	shadow.overlays = silhouette
 
 /// Removes the ground shadow view of the airship.
 /datum/craft/air/proc/clear_views()
-	if (shadow_anchor && shadow)
-		shadow_anchor.vis_contents -= shadow
-	shadow_anchor = null
-	if (shadow)
-		shadow.vis_contents = list()
-		qdel(shadow)
+	var/obj/effect/air_hull_shadow/old = shadow
 	shadow = null
+	shadow_anchor = null
+	qdel(old)
 
 // ---- Seeing, dropping and shooting through open air ----
 
