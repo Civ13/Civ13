@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'e27d51364af6b0258af35e3d60b46a282a2b0799'
+WIKI_REVIEWED_REVISION = '9ccfd62a35f1e163aafb4fd111aeb90a861845b6'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -159,7 +159,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Religion.md': ('913d3c62c2de4178398631d2657b2cd11e4f9dbce30a69d01d8f284045e09510', 'religion worship clergy shrine'),
     'guides/Guide_to_Epochs.md': ('d16b8560fe9a4d7bdcf2d9390b7ade0817af4b011166a7088ff215979e74dca8', 'epoch epochs age ages era eras capstone bill demonstration stone bronze classical medieval imperial industrial early modern ww1 ww2 cold war digital next age era loss'),
     'guides/Guide_to_Research.md': ('89bec8a8c1f5102e9b053bb839942ed3b5fdc7f49fa3725aae0183f862edef3f', 'research unlock study technology research bench'),
-    'guides/Guide_to_Resource_Extraction.md': ('9fe245f1875113a0cccba8348ac3a5668a5b4b7cd35c8edb64223425449c42cf', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
+    'guides/Guide_to_Resource_Extraction.md': ('1bc0424e019e88207539bfa748fd41be70783e0c795de16b5d1d4817425778d2', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('9f1e07cc1fbc8995c32d3b5256935a22ca5b2e34b2ace6c9c7e83ed0073387c9', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods'),
     'guides/Guide_to_Tanks.md': ('da89c6d4754ce555cb88c43181c687cf66fa8f0089ca2ac26d0bbfbc3d8a92c4', 'tank driving crew ammunition'),
     'guides/Guide_to_Trains.md': ('cda6307839a5931d8291108396c3e0b2ea945deadcc9fc3f373368da644311c2', 'train trains railway track locomotive station switcher rails wagon'),
