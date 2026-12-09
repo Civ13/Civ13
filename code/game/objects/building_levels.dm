@@ -433,6 +433,8 @@ var/global/building_assume_founded = FALSE
 	var/hull_level = hull_storey_roof_level(T, user)
 	if (hull_level)
 		return hull_storey_roof_refusal(T, hull_level)
+	if (T && storeys_replace_levels() && storey_retired_level(T.z))
+		return "Houses go up in storeys now. Build the roof from the ground."
 	if (!T || building_allocating_z || persistence_save_in_progress)
 		return "The upper building level is not ready. Try again shortly."
 	if (istype(get_area(T), /area/caribbean/no_mans_land))
@@ -444,6 +446,10 @@ var/global/building_assume_founded = FALSE
 		return design_error
 	// A roof does not require a new plane. Admission for optional upper-floor
 	// growth stays in building_allocate_level; existing upper turfs must be clear.
+	// Where storeys replace the upper levels a roof lays a rooftop storey
+	// instead (storey_levels_retired.dm), whatever is left above.
+	if (storeys_replace_levels())
+		return null
 	var/upper_z = building_upper_z(T.z)
 	if (upper_z)
 		var/turf/above = locate(T.x, T.y, upper_z)
@@ -471,6 +477,8 @@ var/global/building_assume_founded = FALSE
 /proc/building_floor_above_error(turf/T)
 	if (!T)
 		return "There is no level above this spot."
+	if (storeys_replace_levels())
+		return storey_roof_top_level(T) && storey_hide_level(storey_roof_top_level(T)) ? null : "This house is as tall as it can go, so the roof will have no rooftop to walk on."
 	if (building_upper_z(T.z))
 		return null
 	if (!map || !map.building_levels)
@@ -534,6 +542,12 @@ var/global/building_assume_founded = FALSE
 		if (source && (!building_item_usable(source, user) || user.z != T.z || !within_reach(user, T)))
 			return null
 		return hull_storey_roof_build(T, hull_level, roof_type)
+	if (storeys_replace_levels())
+		if (source && (!building_item_usable(source, user) || user.z != T.z || !within_reach(user, T)))
+			return null
+		var/obj/roof/top = new roof_type(T)
+		storey_roof_top_lay(T)
+		return top
 	if (building_grows_from(T.z))
 		building_allocate_level(world.maxz + 1)
 	// Allocation can yield: recheck both support and occupancy before placing.

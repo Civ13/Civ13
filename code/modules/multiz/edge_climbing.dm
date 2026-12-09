@@ -288,14 +288,22 @@
 	// Only open air beside you, or ground and floors, take a standing ladder.
 	if (!isturf(A))
 		var/obj/covers/C = A
+		var/obj/structure/loft/F = A
+		if (istype(F) && !F.blocks)
+			return storey_ladder_stand(src, T, user) // multiz/storey_levels_retired.dm
 		if (!istype(C) || C.wall)
 			return FALSE
 	var/obj/structure/multiz/ladder/ww2/tunneltop/pit/P = dug_pit_above_ladder_site(T)
 	if (P)
 		P.fit_ladder(src, user, T)
 		return TRUE
+	// Up to a storey, where storeys replace the upper levels.
+	if (storey_ladder_stand(src, T, user))
+		return TRUE
 	var/list/why = list()
 	var/list/spot = placed_ladder_spot(T, user, why)
+	if (storey_placed_ladder_refused(spot, why))
+		spot = null
 	if (!spot)
 		// Ground with no level above is an ordinary click, not a ladder attempt.
 		if (!edge_open_air(T) && !multiz_level_above(T.z))
@@ -308,6 +316,8 @@
 	if (QDELETED(src) || user.get_active_hand() != src || get_dist(get_turf(user), T) > 1)
 		return TRUE
 	spot = placed_ladder_spot(T, user, why)
+	if (storey_placed_ladder_refused(spot, why))
+		spot = null
 	if (!spot)
 		to_chat(user, SPAN_WARNING(why.len && why[1] ? why[1] : "You can't stand a ladder there."))
 		return TRUE

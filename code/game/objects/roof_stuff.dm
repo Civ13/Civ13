@@ -319,6 +319,8 @@
 			H.client.images -= roof_overlay
 	..()
 	if (isturf(site))
+		if (!(locate(/obj/roof) in site))
+			storey_roof_top_drop(site) // multiz/storey_levels_retired.dm: its rooftop comes down with it
 		sun_wall_geometry_changed(site)
 		storey_shadow_refresh_around(site) // multiz/storey_exterior.dm
 

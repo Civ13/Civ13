@@ -789,6 +789,16 @@ SUITES = {
             'code/game/objects/tile_occupancy.dm',
             'code/game/turfs/turf.dm',
             'config/crafting/material_recipes_global.txt')},
+    # Storeys in place of the upper building levels: rooftops, refusals, ladders, Climb Up.
+    'storey_levels_retired': {'files': ('tests/storey_levels_retired/test_sources.py',),
+        'paths': ('tests/storey_levels_retired/', 'code/modules/multiz/storey_levels_retired.dm'), 'shared_paths': (
+            'code/game/objects/building_levels.dm',
+            'code/game/objects/tile_occupancy.dm',
+            'code/game/objects/roof_stuff.dm',
+            'code/modules/multiz/storey_building.dm',
+            'code/modules/multiz/pit_climbing.dm',
+            'code/modules/multiz/edge_climbing.dm',
+            'code/game/objects/map_metadata/nomads/nomads_gaia.dm')},
     # The building plan display: storeys, footprint, support grades, stale hooks.
     'storey_plan': {'files': ('tests/storey_plan/test_sources.py',),
         'paths': ('tests/storey_plan/', 'code/modules/multiz/storey_plan_mfd.dm'), 'shared_paths': (

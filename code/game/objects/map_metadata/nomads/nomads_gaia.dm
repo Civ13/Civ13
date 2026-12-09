@@ -15,6 +15,8 @@
 	// Roofs may add up to four open-air levels: buildings of up to four storeys.
 	building_levels = 10
 	building_level_standing = TRUE
+	// Houses go up in storeys of the surface, not new levels (multiz/storey_levels_retired.dm).
+	storeys_replace_levels = TRUE
 	// The rock under Gaia's deep ocean (level 1) opens to the sea for submarines.
 	sea_layer_surface_z = 2
 	// Hills: per-tile heights for the surface (docs/terrain-height.md).

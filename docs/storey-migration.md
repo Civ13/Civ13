@@ -74,3 +74,21 @@ source <byond>/bin/byondsetup
 python3 -B tests/storey_migration/migration.py --byond-bin <byond>/bin \
     --map maps/nomads/nomads_desert.dmm --output <fresh dir>
 ```
+
+## After the migration (storeys_replace_levels)
+
+A map with `storeys_replace_levels` (Gaia) builds up in storeys of the surface
+only (`code/modules/multiz/storey_levels_retired.dm`):
+
+- a new roof lays a rooftop (`/obj/structure/loft/built/roof_top`) one storey over
+  the highest floor and stairs under it, and makes nothing on the level above;
+- loft floors and stairs built under a rooftop lift it; stairs or boards built on
+  top of a rooftop make it an ordinary floor and lay a new rooftop over them;
+- a roof that comes down drops its rooftop, and whoever stands on it falls;
+- nothing is built on the upper levels, cover stairs that would climb to them are
+  refused, and placed ladders up to them are refused;
+- a wooden ladder stands against a storey as `/obj/structure/loft_stairs/upper_ladder`
+  (in place under a floor, or leaning onto the floor or rooftop beside it, never
+  through a roof), and Climb Up on a wall lands on the storey over it.
+
+Probe: `python3 tests/storey_levels_retired/run.py --byond-bin <byond>/bin`.
