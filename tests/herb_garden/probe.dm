@@ -45,6 +45,7 @@ var/garden_runtime_error = FALSE
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		garden_crop_checks()
 		garden_harvest_checks()
+		garden_sunflower_floor_checks()
 		garden_steeping_checks()
 		garden_tea_checks()
 		garden_wild_checks()
@@ -60,7 +61,7 @@ var/garden_runtime_error = FALSE
 		if (istype(I, path))
 			.++
 
-/proc/garden_clear(turf/T)
+/proc/garden_probe_clear(turf/T)
 	for (var/obj/O in T)
 		qdel(O)
 
@@ -80,12 +81,12 @@ var/garden_runtime_error = FALSE
 	D.plant_nutrition = 0
 	D.spawn_produce(0)
 	garden_check(garden_count(T, /obj/item/weapon/reagent_containers/food/snacks/grown/dandelion) == 1 && garden_count(T, /obj/item/weapon/reagent_containers/food/snacks/grown/dandelion_root) == 1, "a dandelion harvest gives greens and a root")
-	garden_clear(T)
+	garden_probe_clear(T)
 	var/obj/structure/farming/plant/rose/R = new(T)
 	R.plant_nutrition = 0
 	R.spawn_produce(0)
 	garden_check(garden_count(T, /obj/item/weapon/reagent_containers/food/snacks/grown/rosehips) == 1 && garden_count(T, /obj/item/weapon/reagent_containers/food/snacks/grown/rose_petals) == 1, "a rose harvest gives hips and petals")
-	garden_clear(T)
+	garden_probe_clear(T)
 	var/obj/structure/farming/plant/sunflower/S = new(T)
 	S.plant_nutrition = 0
 	S.spawn_produce(0)
@@ -94,7 +95,7 @@ var/garden_runtime_error = FALSE
 	var/mob/living/human/garden_probe/H = new(T)
 	head.attack_self(H)
 	garden_check(QDELETED(head) && garden_count(T, /obj/item/weapon/reagent_containers/food/snacks/grown/sunflower_seeds) == 3, "a head shells into three handfuls of seeds")
-	garden_clear(T)
+	garden_probe_clear(T)
 	qdel(H)
 	// Drying targets.
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/chamomile/C = new(T)
@@ -102,7 +103,32 @@ var/garden_runtime_error = FALSE
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/mint/M = new(T)
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/rose_petals/RP = new(T)
 	garden_check(C.dried_type && DR.dried_type && M.dried_type && RP.dried_type, "chamomile, root, mint and petals dry on a dehydrator")
-	garden_clear(T)
+	garden_probe_clear(T)
+
+// Two lofts may share a turf with the ground and one another.
+/proc/garden_sunflower_floor_checks()
+	var/turf/T = locate(7, 7, 1)
+	var/obj/structure/loft/lower = new(T)
+	var/obj/structure/loft/upper = new(T)
+	upper.storey = 2
+	upper.hide_level = storey_hide_level(upper.storey)
+	var/mob/living/human/garden_probe/H = new(T)
+	H.loft_floor = upper
+	var/obj/item/weapon/reagent_containers/food/snacks/grown/sunflower/head = new(T)
+	H.put_in_hands(head)
+	garden_check(head.loc == H, "the upstairs player holds the sunflower")
+	head.attack_self(H)
+	var/total = 0
+	var/upstairs = 0
+	for (var/obj/item/weapon/reagent_containers/food/snacks/grown/sunflower_seeds/S in T)
+		total++
+		if (storey_of(S) == upper.storey && !storey_out_of_reach(H, S))
+			upstairs++
+	garden_check(QDELETED(head) && total == 3 && upstairs == 3, "all three handfuls land on the player's upper loft, not on the ground below")
+	qdel(H)
+	qdel(upper)
+	qdel(lower)
+	garden_probe_clear(T)
 
 /proc/garden_steeping_checks()
 	var/turf/stand = locate(10, 10, 1)
@@ -119,7 +145,7 @@ var/garden_runtime_error = FALSE
 	garden_check(!hips.steep_herb(B, H) && !QDELETED(hips), "five water is not enough for rose hips")
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/dandelion/greens = new(stand)
 	garden_check(!greens.steep_reagent, "greens are food, not tea")
-	garden_clear(stand)
+	garden_probe_clear(stand)
 	qdel(B)
 	qdel(H)
 
@@ -161,5 +187,5 @@ var/garden_runtime_error = FALSE
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/dandelion/D = new(T)
 	garden_check(!mortar_grind_result(D), "greens do not grind")
 	garden_check(chemical_reagents_list["sunflower_oil"] && chemical_reagents_list["linseed_oil"], "plant oils are registered")
-	garden_clear(T)
+	garden_probe_clear(T)
 	qdel(H)

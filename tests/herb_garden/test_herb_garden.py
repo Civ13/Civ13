@@ -87,7 +87,8 @@ class HerbGardenSourceTests(unittest.TestCase):
         self.assertLess(guard, create)
         self.assertIn('return', shelling[guard:create])
         self.assertNotIn('qdel(src)', shelling[:create])
-        self.assertIn('new /obj/item/weapon/reagent_containers/food/snacks/grown/sunflower_seeds(T)', shelling[create:])
+        path = re.escape('/obj/item/weapon/reagent_containers/food/snacks/grown/sunflower_seeds')
+        self.assertRegex(shelling[create:], rf'(?:new {path}|var{path}/\w+ = new)\(T\)')
         self.assertIn('qdel(src)', shelling[create:])
 
     def test_every_tea_is_defined(self):
