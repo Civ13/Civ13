@@ -330,6 +330,13 @@ var/global/list/windmill_pumps = list()
 	windmill_pumps -= src
 	return ..()
 
+/obj/structure/water_lift/windmill/after_load()
+	..()
+	// The saved sprite can show old wind before the first drainage tick.
+	turning = FALSE
+	lift = 0
+	icon_state = initial(icon_state)
+
 // Once a minute with the hollows: lifts what the wind gives. With its sails
 // still (calm or braked), a mill wheel, horse gin, engine or line shaft next to
 // it turns the scoop wheel as a moderate wind would (mechanical_power.dm).

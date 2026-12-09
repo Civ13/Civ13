@@ -27,6 +27,9 @@ var/sewer_runtime_error = FALSE
 /world/New()
 	OpenPort("none")
 	try
+		config = new
+		config.webhook_can_fire = FALSE
+		makeDatumRefLists()
 		GLOB.all_observable_events = list()
 		GLOB.moved_event = new
 		GLOB.dir_set_event = new
@@ -181,4 +184,26 @@ var/sewer_runtime_error = FALSE
 	W.braked = FALSE
 	F.drain_hollows()
 	sewer_check(abs(F.hollow_volume[1] - 3.6) < 0.001, "a gale lifts 1.6 a minute ([F.hollow_volume[1]])")
+	sewer_check(W.turning && W.icon_state == "windmill_pump_on", "the saved windmill is visibly turning")
+	var/turf/site = get_turf(W)
+	var/savefile/state = new("windmill-reload.sav")
+	state["/format_version"] << 2
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = 1
+	var/ref = map_storage.BuildVarDirectory(state, W, 1)
+	state.Flush()
+	del(state)
 	qdel(W)
+	map.windspeedvar = 0
+	state = new("windmill-reload.sav")
+	map_storage.clear_bookkeeping()
+	var/obj/structure/water_lift/windmill/restored = map_storage.Load_Entry(state, ref, starting_loc = site)
+	restored?.after_load()
+	del(state)
+	sewer_check(restored && !restored.turning && restored.icon_state == "windmill_pump", "reloading in a calm does not show the stale spinning icon")
+	sewer_check(abs(F.hollow_volume[1] - 3.6) < 0.001, "loading the windmill does not pump any water")
+	if (restored)
+		map.windspeedvar = 2
+		F.drain_hollows()
+		sewer_check(restored.turning && restored.icon_state == "windmill_pump_on" && abs(F.hollow_volume[1] - 2.8) < 0.001, "the next normal windy tick turns the restored sails and drains water")
+		qdel(restored)
