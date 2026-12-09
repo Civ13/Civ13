@@ -118,6 +118,10 @@
 
 /// Makes this new structure a fitting of the storey that builder, beside it, stands on.
 /obj/proc/storey_fitting_from_builder(mob/builder)
+	// Set up by someone aboard an aircraft or airship in the sky storey, on her:
+	// it flies with her (aircraft_surface_flight.dm).
+	if (ismob(builder) && builder.aloft_in && isturf(loc) && get_dist(loc, builder) <= 1 && aloft_aboard(builder) && aloft_carrier_holds(builder.aloft_in, src))
+		aloft_mark(src, builder.aloft_in)
 	if (storey_fitting || !ismob(builder) || !builder.loft_floor || !builder.loft_floor.room_for_fittings)
 		return
 	var/turf/T = get_turf(src)

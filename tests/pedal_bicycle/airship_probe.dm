@@ -1,8 +1,9 @@
 // Headless full-game pedal airship regression. ride.py --probe airship_probe.dm
 // appends it to a temporary copy of civ13.dme. A rider boards a landed
-// airship, finds the propeller useless on the ground, rises, pedals across the
-// open air, hovers, is refused a dismount and a descent onto water, sinks back
-// to dry ground and gets off. Further legs cover the lift limit, an upper
+// airship, finds the propeller useless on the ground, rises into the sky
+// storey of the level it stands on (aircraft_surface_flight.dm), pedals
+// across it over the ground, hovers, is refused a dismount and a descent onto
+// water, sinks back to dry ground and gets off. Further legs cover the lift limit, an upper
 // storey in the way, loose things on its tile, a forced set-down, and ground
 // fire holing, sinking and burning it (pedal_airship_combat.dm).
 // Production code runs unchanged; this file only drives it and records.
@@ -10,6 +11,10 @@ var/global/datum/pedal_airship_probe/pedal_airship_probe = new
 
 /mob/living/human/pedal_airship_actor/ssd_check()
 	return FALSE
+
+// A roof with no building behind it: it stands where the probe puts it.
+/obj/roof/pedal_airship_probe_roof/New()
+	return
 
 /datum/pedal_airship_probe
 	var/list/notes = list()
@@ -48,21 +53,18 @@ var/global/datum/pedal_airship_probe/pedal_airship_probe = new
 	if(!condition)
 		problems += text
 
-// Clear grass below and clear open air above.
+// Clear grass to fly over. The sky storey is the same level (sky_z is centre.z).
 /datum/pedal_airship_probe/proc/prepare(turf/centre, sky_z)
 	for(var/dx = -14 to 14)
 		for(var/dy = -14 to 14)
-			for(var/level in list(centre.z, sky_z))
-				var/turf/T = locate(centre.x + dx, centre.y + dy, level)
-				if(!T)
-					return FALSE
-				for(var/atom/movable/A in T)
-					if(A.density || ismob(A) || istype(A, /obj/structure) || istype(A, /obj/covers) || istype(A, /obj/roof))
-						A.loc = null // Fixture ground only; immediate, unlike queued qdel.
-				if(level == centre.z && T.type != /turf/floor/grass)
-					T = new /turf/floor/grass(T)
-				if(level == sky_z && T.type != /turf/sky/building)
-					T = new /turf/sky/building(T)
+			var/turf/T = locate(centre.x + dx, centre.y + dy, centre.z)
+			if(!T)
+				return FALSE
+			for(var/atom/movable/A in T)
+				if(A.density || ismob(A) || istype(A, /obj/structure) || istype(A, /obj/covers) || istype(A, /obj/roof))
+					A.loc = null // Fixture ground only; immediate, unlike queued qdel.
+			if(T.type != /turf/floor/grass)
+				T = new /turf/floor/grass(T)
 	sleep(10)
 	return TRUE
 
@@ -109,8 +111,14 @@ var/global/datum/pedal_airship_probe/pedal_airship_probe = new
 	expect(!V.aloft && V.z == start.z, "rose while exhausted")
 	R.stats["stamina"][1] = rested
 	tiller.secondary_attack_self(R)
-	expect(V.aloft && V.z == sky_z && V.x == start.x && V.y == start.y, "did not rise: aloft [V.aloft] at [V.x],[V.y],[V.z]")
+	expect(V.aloft && V.aloft_on_surface() && V.loc == start, "did not rise: aloft [V.aloft] at [V.x],[V.y],[V.z]")
 	expect(R.loc == V.loc && R.buckled == V && V.driver == R, "rider not carried up")
+	expect(V.aloft_in == V && aloft_aboard(R) && storey_of(R) == AIRCRAFT_SKY_STOREY && V.plane == ROOF_PLANE, "it and its rider are not in the sky storey")
+	// Someone on the ground under it neither reaches the rider nor is reached.
+	var/mob/living/human/pedal_airship_actor/walker = new(locate(start.x, start.y + 1, start.z))
+	sleep(2)
+	expect(!walker.Adjacent(R) && !R.Adjacent(walker), "reached between the ground and the gondola")
+	walker.loc = null
 	expect(R.getBruteLoss() == 0, "rider hurt rising")
 	expect(V in aloft_pedal_airships, "not listed aloft")
 	expect(V.shadow_turf == start && (V.shadow in start.vis_contents), "no shadow below")
@@ -124,7 +132,7 @@ var/global/datum/pedal_airship_probe/pedal_airship_probe = new
 					turf_views++
 	expect(!turf_views, "[turf_views] ground turfs drawn through vis_contents; the open-air view shows the ground")
 	sleep(10)
-	expect(V.z == sky_z && R.z == sky_z, "fell while hovering")
+	expect(V.aloft && aloft_aboard(R), "fell while hovering")
 	// Fly east.
 	tiller.attack_self(R)
 	expect(V.moving, "pedaling did not start aloft")
@@ -142,7 +150,7 @@ var/global/datum/pedal_airship_probe/pedal_airship_probe = new
 			if(isnull(first_arrival))
 				first_arrival = world.time
 			last_arrival = world.time
-			if(R.loc != V.loc || R.z != sky_z || R.glide_size != V.glide_size)
+			if(R.loc != V.loc || !aloft_aboard(R) || R.glide_size != V.glide_size)
 				together = FALSE
 	var/interval = arrivals > 1 ? (last_arrival - first_arrival) / (arrivals - 1) : null
 	notes["interval"] = interval
@@ -161,22 +169,23 @@ var/global/datum/pedal_airship_probe/pedal_airship_probe = new
 	// No getting off up here.
 	V.attack_hand(R)
 	sleep(5)
-	expect(V.driver == R && R.buckled == V && R.z == sky_z, "got off in the air")
-	// Loose things on its tile are not held; nor is the open air beside it.
+	expect(V.driver == R && R.buckled == V && aloft_aboard(R), "got off in the air")
+	// Loose things on its tile are not held: what the rider lets go falls.
 	var/obj/item/weapon/wrench/dropped = new(null)
 	dropped.forceMove(V.loc)
-	expect(dropped.z == start.z, "a dropped item hung in the air")
+	expect(!aloft_aboard(dropped), "a loose item hung in the air")
 	dropped.loc = null
 	// Water below: no settling.
 	var/under_type = under.type
 	under = new /turf/floor/beach/water(under)
 	tiller.secondary_attack_self(R)
-	expect(V.aloft && V.z == sky_z, "sank onto water")
+	expect(V.aloft && aloft_aboard(R), "sank onto water")
 	under = new under_type(under)
 	// Dry ground: sink, then get off.
 	V.update_flight_visuals()
 	tiller.secondary_attack_self(R)
 	expect(!V.aloft && V.loc == under && R.loc == under && V.driver == R, "did not sink to the ground: aloft [V.aloft] z [V.z]")
+	expect(!V.aloft_in && !R.aloft_in && V.plane == initial(V.plane), "landed but still in the sky storey")
 	expect(R.getBruteLoss() == 0 && V.health >= 100, "landing did damage")
 	expect(!(V in aloft_pedal_airships) && !V.shadow_turf && !V.shadow, "flight visuals left behind after landing")
 	V.attack_hand(R)
@@ -209,21 +218,25 @@ var/global/datum/pedal_airship_probe/pedal_airship_probe = new
 	var/obj/structure/vehicle/bicycle/airship/V = board(start)
 	var/mob/living/human/R = V.driver
 	var/obj/item/vehicleparts/wheel/handle/bicycle/airship/tiller = R.get_active_hand()
-	// An upper storey three tiles ahead.
-	var/obj/covers/floor = new(locate(start.x + 3, start.y, sky_z))
+	// A roof three tiles ahead; someone on the ground passes under.
+	var/obj/roof/floor = new /obj/roof/pedal_airship_probe_roof(locate(start.x + 3, start.y, sky_z))
+	var/mob/living/human/pedal_airship_actor/under = new(locate(start.x + 1, start.y, start.z))
+	sleep(2)
 	tiller.secondary_attack_self(R)
 	tiller.attack_self(R)
 	sleep(60)
-	expect(V.aloft && V.x == start.x + 2 && !V.moving && R.getBruteLoss() == 0, "upper storey: at +[V.x - start.x], moving [V.moving]")
+	expect(V.aloft && V.x == start.x + 2 && !V.moving && R.getBruteLoss() == 0, "roof ahead: at +[V.x - start.x], moving [V.moving]")
+	expect(under.loc == locate(start.x + 1, start.y, start.z) && !aloft_aboard(under), "the person it flew over moved or went aboard")
+	under.loc = null
 	// A roof overhead stops the rise.
 	floor.loc = null
 	discard(V)
 	V = board(start)
 	R = V.driver
 	tiller = R.get_active_hand()
-	floor = new(locate(start.x, start.y, sky_z))
+	floor = new /obj/roof/pedal_airship_probe_roof(locate(start.x, start.y, sky_z))
 	tiller.secondary_attack_self(R)
-	expect(!V.aloft && V.z == start.z, "rose through a floor")
+	expect(!V.aloft && V.z == start.z, "rose through a roof")
 	floor.loc = null
 	discard(V)
 
@@ -336,8 +349,7 @@ var/global/datum/pedal_airship_probe/pedal_airship_probe = new
 	expect(V.aloft, "gondola: did not rise")
 	var/turf/G = V.ground_turf()
 	var/turf/aim = locate(G.x + 2, G.y, G.z)
-	expect(airborne_launch_turf(R, aim) == G, "a shot at the ground does not start under the gondola")
-	expect(!airborne_launch_turf(R, locate(G.x + 2, G.y, sky_z)), "a shot across the open air starts on the ground")
+	expect(G == V.loc && airborne_launch_turf(R, aim) == G, "a shot at the ground does not start under the gondola")
 	// A gun fired at someone below hits them.
 	var/mob/living/human/pedal_airship_actor/T = new(aim)
 	sleep(5)
@@ -366,10 +378,13 @@ var/global/datum/pedal_airship_probe/pedal_airship_probe = new
 	expect(stone.z == G.z && get_dist(stone, aim) <= 1, "the throw landed at [stone.x],[stone.y],[stone.z]")
 	stone.loc = null
 	R.swap_hand()
-	// A glass bottle dropped over the side bursts on the ground.
-	var/obj/item/weapon/reagent_containers/food/drinks/bottle/B = new /obj/item/weapon/reagent_containers/food/drinks/bottle/molotov/vodka(null)
-	B.forceMove(V.loc)
+	// A glass bottle dropped over the side bursts on the ground, not on the rider.
+	var/obj/item/weapon/reagent_containers/food/drinks/bottle/B = new /obj/item/weapon/reagent_containers/food/drinks/bottle/molotov/vodka(R)
+	R.put_in_inactive_hand(B)
+	var/rider_brute = R.getBruteLoss()
+	R.drop_from_inventory(B)
 	sleep(5)
+	expect(R.getBruteLoss() == rider_brute, "the dropped bottle hit its own rider")
 	expect(QDELETED(B) || B.loc != G, "a dropped bottle did not burst on the ground")
 	expect(locate(/obj/item/weapon/broken_bottle) in G, "no broken bottle where it landed")
 	discard(V)
@@ -384,16 +399,17 @@ var/global/datum/pedal_airship_probe/pedal_airship_probe = new
 		wait_for("playing", 3000)
 		// The standing open-air level is added shortly after the round starts.
 		wait_for("sky_ready", 600)
+		// It flies in the sky storey of the ground it rises from.
 		var/turf/start = null
 		var/sky_z = 0
 		for(var/level = 1 to world.maxz)
 			var/up = multiz_level_above(level)
 			if(up && istype(locate(1, 1, up), /turf/sky))
 				start = locate(round(world.maxx / 2), round(world.maxy / 2), level)
-				sky_z = up
+				sky_z = level
 				break
 		if(!start || !prepare(start, sky_z))
-			throw EXCEPTION("no ground with open sky above found")
+			throw EXCEPTION("no ground found")
 		notes["start"] = "[start.x],[start.y],[start.z] under [sky_z]"
 		flight(start, sky_z)
 		overloaded(start, sky_z)

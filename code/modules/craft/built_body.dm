@@ -343,7 +343,7 @@
 			return null
 		if (!mine_set[D])
 			var/why = tile_refusal(D, turn_barrels)
-			if (!why)
+			if (!why && !sky_storey())
 				why = ice_refusal(D, mine_set) // ice_breaking.dm
 			if (why)
 				last_refusal = why + lifted_floor_hint(index)
@@ -353,7 +353,7 @@
 		// standing at the level of the water it opens to.
 		var/list/S = offsets[index]
 		var/turf/from = locate(px + S[1], py + S[2], z)
-		if (canal_step_blocked(from, D))
+		if (!sky_storey() && canal_step_blocked(from, D))
 			last_refusal = "a step in the canal at [D.x],[D.y]: work a pound lock to the level of her water"
 			return null
 		dest += D
@@ -477,6 +477,13 @@
 /datum/craft_body/built/proc/plan_key(x, y, heading)
 	return "[x],[y],[heading],[px],[py],[z],[dir],[offsets.len],[world.time]"
 
+// TRUE while she flies in the sky storey over the ground of her level, an
+// airship (naval/air_hull_sky.dm): the ground's water, ice, canals and areas
+// under her are none of hers.
+/// Returns TRUE when this hull flies over the ground of its level rather than standing on it.
+/datum/craft_body/built/proc/sky_storey()
+	return FALSE
+
 // The water level a tile has under whatever floors stand on it.
 /// Returns the highest water level at turf T, including covers built over it.
 /datum/craft_body/built/proc/true_water_level(turf/T)
@@ -507,8 +514,12 @@
 	var/list/old = list()
 	for (var/list/O in offsets)
 		old += locate(px + O[1], py + O[2], z)
+	// Up in the sky storey she passes over the ground: its water, ice and
+	// areas stay as they are (naval/air_hull_sky.dm).
+	var/sky = sky_storey()
 	// Thin ice her armoured bow is cleared to enter breaks first (ice_breaking.dm).
-	break_ice_ahead(P[4], old)
+	if (!sky)
+		break_ice_ahead(P[4], old)
 	var/list/dest = P[4]
 	var/list/dest_set = list()
 	for (var/turf/D in dest)
@@ -535,7 +546,7 @@
 					continue
 				if (turn_barrels && istype(M, /obj/item/weapon/reagent_containers/glass/barrel) && turn_barrels[M] != S)
 					continue
-				if (!M.craft_cargo())
+				if (!M.craft_cargo() || !cargo_rides(M))
 					continue
 				// Floors first, so nobody reaches a tile before the floor
 				// under them does (an airship's deck hangs over open air).
@@ -585,12 +596,12 @@
 		// A roof aboard makes the tiles under it indoors (roof_stuff.dm): the
 		// areas of her tiles sail with her, and the sea's come back behind.
 		// A roof on her upper deck does the same for the tiles of it.
-		var/list/areas = built_hull_areas_before(cargo, old, dest)
-		var/list/upper_areas = built_hull_areas_before(upper_cargo, upper_old, upper_new)
+		var/list/areas = sky ? null : built_hull_areas_before(cargo, old, dest)
+		var/list/upper_areas = sky ? null : built_hull_areas_before(upper_cargo, upper_old, upper_new)
 		// The tiles she arrives on are dry before anyone steps onto them.
 		for (var/i = 1, i <= dest.len, i++)
 			var/turf/D = dest[i]
-			if (locate(/obj/covers) in cargo[i])
+			if (!sky && (locate(/obj/covers) in cargo[i]))
 				D.water_level = 0
 				D.move_delay = 0
 		// Wiring aboard keeps its links while she carries it (rigid_move.dm).
@@ -624,11 +635,11 @@
 					continue
 				if (S != D && M.loc == S)
 					craft_step_move(M, D, D.x - S.x, D.y - S.y, gliding)
-				if (istype(M, /obj/covers))
+				if (!sky && istype(M, /obj/covers))
 					var/obj/covers/C = M
 					C.origin_water_level = water[D]
 					floored = TRUE
-			if (!floored)
+			if (!floored && !sky)
 				D.water_level = water[D]
 		// The upper deck: floors and ladder tops first, so nobody standing up
 		// there ever reaches a tile of open air with no floor under them.
@@ -665,7 +676,7 @@
 		glide_keep(gliding ? everything : null)
 		// The water closes where she was.
 		for (var/turf/S in old)
-			if (dest_set[S])
+			if (dest_set[S] || sky)
 				continue
 			S.water_level = water[S]
 			S.move_delay = initial(S.move_delay)

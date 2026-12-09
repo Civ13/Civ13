@@ -1,9 +1,12 @@
 // Pedal airship: a one-person gas bag with a pedal-driven propeller. It shares
 // the bicycle's seat, load and stamina rules (bicycle.dm) and the planes' sky:
-// aloft it rides on the open-air level above the ground (multiz_level_above),
-// so it only flies where a map has one. It is buoyant, not winged: it rises and
-// sinks on the spot, hovers when the rider stops or tires, and drifts down by
-// itself if it ever loses its rider. No engine, fuel or crash damage.
+// aloft it rides in the sky storey of the level it rose from, as the planes do
+// (aircraft_surface_flight.dm), over the people, trees and low walls on the
+// ground and stopped by roofs, upper storeys and cliffs. One already up on an
+// open-air level from before rides on there until it comes down. It is
+// buoyant, not winged: it rises and sinks on the spot, hovers when the rider
+// stops or tires, and drifts down by itself if it ever loses its rider. No
+// engine, fuel or crash damage.
 
 // Carried load, as a share of carrying capacity, above which it cannot lift.
 #define PEDAL_AIRSHIP_LIFT_LIMIT 1
@@ -49,9 +52,25 @@ var/global/list/aloft_pedal_airships = list()
 	var/tmp/changing_height = FALSE
 	var/tmp/obj/effect/aircraft_shadow/shadow
 	var/tmp/turf/shadow_turf
+	// It and its rider, marked aboard it in the sky storey (aircraft_surface_flight.dm).
+	var/tmp/list/aloft_aboard
 
 /obj/structure/vehicle/bicycle/airship/persistence_runtime_var(key)
-	return (key in list("aloft", "changing_height", "shadow", "shadow_turf")) || ..()
+	return (key in list("aloft", "changing_height", "shadow", "shadow_turf", "aloft_aboard")) || ..()
+
+/// Returns TRUE when it is aloft in the sky storey of its own level rather than over an open-air level.
+/obj/structure/vehicle/bicycle/airship/proc/aloft_on_surface()
+	return aloft && isturf(loc) && !istype(loc, /turf/sky)
+
+// Why it cannot rise from or float onto T in the sky storey, or null: a roof,
+// an upper storey, a ladder, a cliff or wall, or something else up there.
+/// Returns a name for what blocks the sky storey at T for this airship, or null.
+/obj/structure/vehicle/bicycle/airship/proc/sky_block(turf/T)
+	if (!T)
+		return "the edge of the world"
+	if (locate(/obj/roof) in T)
+		return "a roof"
+	return air_sky_obstacle(T, src)
 
 /obj/structure/vehicle/bicycle/airship/mount_hint()
 	return "Use the tiller's secondary action to rise, the tiller to pedal, and click the airship to get off once it is back on the ground."
@@ -74,15 +93,17 @@ var/global/list/aloft_pedal_airships = list()
 	if (!istype(G, /turf/floor) || G.density || istype(G, /turf/floor/broken_floor) || !G.aircraft_rough_ground())
 		return "\the [G]"
 	for (var/obj/O in G)
-		if (O.density && O != src)
+		if (O.density && O != src && O.aloft_in != src)
 			return "\the [O]"
 	for (var/mob/living/L in G)
 		if (L.density && !(L in ontop))
 			return "[L]"
 	return null
 
-/// Returns the turf on the level below the airship, or null.
+/// Returns the turf on the level below the airship, or the ground under it in the sky storey, or null.
 /obj/structure/vehicle/bicycle/airship/proc/ground_turf()
+	if (aloft_on_surface())
+		return loc
 	var/below = multiz_level_below(z)
 	return below ? locate(x, y, below) : null
 
@@ -91,8 +112,17 @@ var/global/list/aloft_pedal_airships = list()
 	aloft = state
 	if (state)
 		aloft_pedal_airships |= src
+		// In the sky storey it and its rider are aboard (aircraft_surface_flight.dm).
+		if (aloft_on_surface())
+			aloft_mark(src, src)
+			for (var/mob/living/M in ontop)
+				aloft_mark(M, src)
 	else
 		aloft_pedal_airships -= src
+		for (var/atom/movable/M in (aloft_aboard ? aloft_aboard.Copy() : list()))
+			if (M.aloft_in == src)
+				aloft_unmark(M)
+		aloft_aboard = null
 
 // Moves the airship and whoever sits in it to T. Rising and sinking are whole
 // tiles: one pedalled along by pixels squares on its tile first.
@@ -121,6 +151,9 @@ var/global/list/aloft_pedal_airships = list()
 /obj/structure/vehicle/bicycle/airship/proc/ascend(mob/living/human/H)
 	if (changing_height || aloft || !rider_ready())
 		return FALSE
+	// It rises into the sky storey of its own level (aircraft_surface_flight.dm).
+	if (flight_on_surface(z) && !istype(loc, /turf/sky))
+		return ascend_to_sky_storey(H)
 	var/up = multiz_level_above(z)
 	var/turf/sky = up ? locate(x, y, up) : null
 	if (!sky || !istype(sky, /turf/sky/building))
@@ -151,6 +184,43 @@ var/global/list/aloft_pedal_airships = list()
 	visible_message(SPAN_NOTICE("\The [src] floats up and away."))
 	set_aloft(TRUE)
 	float_to(sky)
+	to_chat(H, SPAN_NOTICE("You are aloft. Use the tiller to pedal; stop and use its secondary action to sink back down."))
+	return TRUE
+
+/// Checks whether rider H can lift it now, telling H why not. Returns TRUE when it can.
+/obj/structure/vehicle/bicycle/airship/proc/rise_ready(mob/living/human/H)
+	var/hit = sky_block(loc)
+	if (hit)
+		to_chat(H, SPAN_WARNING("Something overhead is in the way: [hit]. Rise from open ground."))
+		return FALSE
+	if (bag_too_holed())
+		to_chat(H, SPAN_WARNING("The gas bag is too badly holed to lift anything. Patch it with cloth."))
+		return FALSE
+	if (!pedal_airship_can_lift(bicycle_load_ratio(bicycle_carried_weight(H), H.getStatCoeff("strength")) / max(0.01, bag_lift())))
+		to_chat(H, SPAN_WARNING("The airship strains but cannot lift you. Carry less[bag_holes ? ", or patch the gas bag" : ""]."))
+		return FALSE
+	if (H.getStat("stamina") < PEDAL_AIRSHIP_RISE_COST)
+		to_chat(H, SPAN_WARNING("You are too tired to pedal it off the ground."))
+		return FALSE
+	return TRUE
+
+/// Lifts the airship with rider H into the sky storey over where it stands. Returns FALSE when it cannot.
+/obj/structure/vehicle/bicycle/airship/proc/ascend_to_sky_storey(mob/living/human/H)
+	if (!rise_ready(H))
+		return FALSE
+	var/turf/from = loc
+	changing_height = TRUE
+	H.visible_message(SPAN_NOTICE("[H] pedals hard and \the [src] starts to lift."), SPAN_NOTICE("You pedal hard and \the [src] starts to lift."))
+	var/done = do_after(H, PEDAL_AIRSHIP_RISE_TIME, src)
+	changing_height = FALSE
+	// The rider, the load and the sky may all have changed during the climb.
+	if (!done || aloft || !rider_ready() || loc != from || !rise_ready(H))
+		return FALSE
+	H.stats["stamina"][1] = max(0, H.stats["stamina"][1] - PEDAL_AIRSHIP_RISE_COST)
+	visible_message(SPAN_NOTICE("\The [src] floats up and away."))
+	set_aloft(TRUE)
+	update_flight_visuals()
+	update_icon()
 	to_chat(H, SPAN_NOTICE("You are aloft. Use the tiller to pedal; stop and use its secondary action to sink back down."))
 	return TRUE
 
@@ -203,10 +273,11 @@ var/global/list/aloft_pedal_airships = list()
 	if (!best)
 		clear_flight_visuals()
 		return FALSE
-	// Anyone left on its tile comes down with it rather than hanging in the air.
+	// Anyone left on its tile comes down with it rather than hanging in the air
+	// (in the sky storey whoever stands there is already on the ground).
 	var/list/stranded = list()
 	for (var/mob/living/M in loc)
-		if (!(M in ontop))
+		if (!(M in ontop) && istype(loc, /turf/sky))
 			stranded += M
 	float_to(best)
 	for (var/mob/living/M in stranded)
@@ -228,6 +299,10 @@ var/global/list/aloft_pedal_airships = list()
 	if (!rider_ready() || changing_height || !aloft)
 		return FALSE
 	var/turf/T = get_step(src, driver.dir)
+	// In the sky storey it floats over the ground; roofs, upper storeys, cliffs
+	// and the map edge stop it.
+	if (aloft_on_surface())
+		return T && !sky_block(T)
 	// It floats over open air only; upper storeys and the map edge stop it.
 	return T && pedal_airship_open_air(T)
 
@@ -242,6 +317,9 @@ var/global/list/aloft_pedal_airships = list()
 	. = ..()
 	if (aloft)
 		update_flight_visuals()
+		// What is aboard stays drawn over the roofs (aircraft_surface_flight.dm).
+		for (var/atom/movable/M in aloft_aboard)
+			aloft_draw(M)
 
 /obj/structure/vehicle/bicycle/airship/attack_hand(mob/living/human/user)
 	if (aloft && (user in ontop))
@@ -261,7 +339,11 @@ var/global/list/aloft_pedal_airships = list()
 // Losing its rider in the air, however that happens, brings it down first.
 /obj/structure/vehicle/bicycle/airship/unbuckle_mob()
 	set_down()
-	return ..()
+	. = ..()
+	// Whoever got off (thrown out over a tree) is no longer aboard it.
+	for (var/atom/movable/M in (aloft_aboard ? aloft_aboard.Copy() : list()))
+		if (M != src && M.aloft_in == src && !(M in ontop))
+			aloft_unmark(M)
 
 /obj/structure/vehicle/bicycle/airship/driver_died(mob/living/human/H)
 	if (H == driver)
@@ -293,7 +375,7 @@ var/global/list/aloft_pedal_airships = list()
 /obj/structure/vehicle/bicycle/airship/proc/update_flight_visuals()
 	var/turf/here = get_turf(src)
 	var/turf/below = aloft ? ground_turf() : null
-	if (!here || !below || !istype(here, /turf/sky/building))
+	if (!here || !below || (!istype(here, /turf/sky/building) && !aloft_on_surface()))
 		clear_flight_visuals()
 		return
 	if (!shadow)

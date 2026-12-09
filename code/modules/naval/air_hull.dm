@@ -11,6 +11,11 @@
 // Engines running aboard drive her faster (naval/hull_drives.dm); sails and
 // oars do nothing up here.
 //
+// Built on the ground she lifts off into the sky storey of her own level, as
+// the planes do, and flies there over the ground's hills, trees and people
+// (air_hull_sky.dm). One already up on an open-air level (built from a
+// ladder top, or restored from before) flies on there as below.
+//
 // She can fly on any open-air level, however high. The crew sees the first
 // solid level under the open air around her (the ground, or a roof or floor
 // built in between), and that level sees her shadow. Both views live in nullspace and are drawn through
@@ -125,11 +130,12 @@ var/global/list/air_hull_crafts = list()
 // Ground an airship can be built on, creep over or land on: dry, level, solid
 // floor with nothing built or standing on it.
 /// Returns TRUE when T is clear level ground where airship planks can be laid.
-/proc/air_ground_open(turf/T)
+/proc/air_ground_open(turf/T, datum/craft/air/own = null)
 	if (!istype(T, /turf/floor) || istype(T, /turf/sky) || istype(T, /turf/floor/broken_floor) || !T.aircraft_rough_ground())
 		return FALSE
 	for (var/atom/movable/A in T)
-		if (A.loc != T)
+		// Her own deck over it, up in the sky storey, is not in her way (air_hull_sky.dm).
+		if (A.loc != T || (own && A.aloft_in == own))
 			continue
 		if (istype(A, /obj/covers) || istype(A, /obj/roof) || istype(A, /obj/structure/multiz) || (A.density && !istype(A, /atom/movable/lighting_overlay)))
 			return FALSE
@@ -170,6 +176,9 @@ var/global/list/air_hull_crafts = list()
 	var/turf/here = get_turf(user)
 	if (!T || !here || T.z != here.z || get_dist(here, T) > 1)
 		return "Lay the planks right beside you."
+	var/sky_why = air_sky_build_refusal(user, T)
+	if (sky_why)
+		return sky_why
 	var/aloft = istype(T, /turf/sky)
 	if (aloft ? !air_deck_open(T) : !air_ground_open(T))
 		return aloft ? "Airship planks are laid on clear open air." : "Airship planks are laid on clear, dry, level ground with nothing on it."
@@ -179,7 +188,9 @@ var/global/list/air_hull_crafts = list()
 		var/turf/N = get_step(T, d)
 		if (!N)
 			continue
-		if (locate(/obj/covers/airship_deck) in N)
+		var/obj/covers/airship_deck/joined = locate() in N
+		// An airship up in the sky storey is no deck to grow from (air_hull_sky.dm).
+		if (joined && !joined.aloft_in)
 			var/datum/craft/C = craft_at(N)
 			if (C && !C.anchored)
 				return "Hold the airship in place at her helm before adding to her deck."
@@ -281,6 +292,10 @@ var/global/list/air_hull_crafts = list()
 	if (!T || !(locate(/obj/covers/airship_deck) in T))
 		return ..()
 	if (!within_reach(user, T) || T.z != user.z)
+		return TRUE
+	var/sky_why = air_sky_build_refusal(user, T)
+	if (sky_why)
+		to_chat(user, SPAN_WARNING(sky_why))
 		return TRUE
 	if (locate(/obj/structure/airship_gas_cell) in T)
 		to_chat(user, SPAN_WARNING("A gas cell already hangs over that tile."))
@@ -446,13 +461,15 @@ var/global/list/air_hull_crafts = list()
 	if (!placed())
 		return FALSE
 	var/list/C = cells()
-	return C.len && !istype(C[1], /turf/sky)
+	return C.len && !sky && !istype(C[1], /turf/sky)
 
 /datum/craft_body/built/air/tile_refusal(turf/D)
 	if (landed())
 		if (air_ground_open(D))
 			return null
 		return "[air_hull_tree(D) ? "a tree" : "rough ground or something in the way"] at [D.x],[D.y]: she can only creep over clear, level ground"
+	if (sky)
+		return sky_tile_refusal(D)
 	if (!air_deck_open(D))
 		for (var/obj/covers/C in D)
 			if (C.loc == D)
@@ -501,20 +518,22 @@ var/global/list/air_hull_crafts = list()
 	. = 0
 	for (var/turf/T in cells())
 		for (var/obj/structure/airship_gas_cell/G in T)
-			. += G.lift()
+			if (cargo_rides(G))
+				. += G.lift()
 
 /// Returns the airship's load: deck weight, the living mobs aboard and what she carries.
 /datum/craft_body/built/air/proc/load()
 	. = 0
 	for (var/turf/T in cells())
-		var/obj/covers/airship_deck/K = locate() in T
-		if (K)
-			. += K.air_weight
+		for (var/obj/covers/airship_deck/K in T)
+			if (cargo_rides(K))
+				. += K.air_weight
+				break
 		for (var/mob/living/L in T)
-			if (L.loc == T)
+			if (L.loc == T && cargo_rides(L))
 				.++
 		for (var/obj/O in T)
-			if (O.loc == T)
+			if (O.loc == T && cargo_rides(O))
 				. += O.air_load()
 	. += wet_load()
 
@@ -528,7 +547,7 @@ var/global/list/air_hull_crafts = list()
 	var/cells = 0
 	for (var/turf/T in C)
 		for (var/obj/structure/airship_gas_cell/G in T)
-			if (G.loc == T)
+			if (G.loc == T && cargo_rides(G))
 				cells++
 	if (!cells || !weather_precip_at(C[1]))
 		return 0
@@ -617,6 +636,8 @@ var/global/list/air_hull_crafts = list()
 
 /datum/craft/air/Destroy()
 	air_hull_crafts -= src
+	// Whatever was still aboard her in the sky storey is back on the ground (air_hull_sky.dm).
+	sky_disembark()
 	clear_views()
 	return ..()
 
@@ -637,6 +658,7 @@ var/global/list/air_hull_crafts = list()
 
 /datum/craft/air/on_hop(turf/old_origin)
 	..()
+	sky_redraw()
 	update_views()
 
 /datum/craft/air/on_turn(angle)
@@ -646,7 +668,10 @@ var/global/list/air_hull_crafts = list()
 /// Returns the z level of the ground below the flying airship, or 0 if it is not flying.
 /datum/craft/air/proc/ground_z()
 	var/datum/craft_body/built/air/B = body
-	return (istype(B) && B.placed() && !B.landed()) ? multiz_level_below(B.z) : 0
+	if (!istype(B) || !B.placed() || B.landed())
+		return 0
+	// In the sky storey the ground is her own level (air_hull_sky.dm).
+	return B.sky ? B.z : multiz_level_below(B.z)
 
 // The silhouette of her deck and gas cells on the ground below.
 /obj/effect/air_hull_shadow
@@ -683,7 +708,7 @@ var/global/list/air_hull_crafts = list()
 	var/min_x = B.px + box[1]
 	var/min_y = B.py + box[2]
 	// Link only the shadow to the ground, never the real deck turfs back to it.
-	var/turf/corner = air_hull_solid_below(locate(min_x, min_y, B.z))
+	var/turf/corner = B.sky ? locate(min_x, min_y, B.z) : air_hull_solid_below(locate(min_x, min_y, B.z))
 	if (!corner)
 		clear_views()
 		return
@@ -700,7 +725,7 @@ var/global/list/air_hull_crafts = list()
 		var/dx = (T.x - min_x) * world.icon_size
 		var/dy = (T.y - min_y) * world.icon_size
 		for (var/atom/movable/M in T)
-			if (M.loc != T || QDELETED(M) || !M.icon || M.invisibility)
+			if (M.loc != T || QDELETED(M) || !M.icon || M.invisibility || !B.cargo_rides(M))
 				continue
 			if (!istype(M, /obj/covers/airship_deck) && !istype(M, /obj/structure/airship_gas_cell))
 				continue
@@ -774,7 +799,20 @@ var/global/list/air_hull_crafts = list()
 		return null
 	for (var/datum/craft/air/C in air_hull_crafts)
 		var/datum/craft_body/built/air/B = C.body
-		if (!istype(B) || !B.placed() || T.z == B.z)
+		if (!istype(B) || !B.placed())
+			continue
+		if (B.sky)
+			// Up in the sky storey: fire crossing the ground under her deck (air_hull_sky.dm).
+			if (T.z != B.z || !B.contains(T) || P.aloft_from == C)
+				continue
+			if (ismovable(P.firer))
+				var/atom/movable/shooter = P.firer
+				if (shooter.aloft_in == C)
+					continue
+			if (!prob(AIR_HULL_HIT_CHANCE))
+				continue
+			return C.struck_by(P, T, T)
+		if (T.z == B.z)
 			continue
 		var/turf/D = locate(T.x, T.y, B.z)
 		if (!D || !B.contains(D))
@@ -789,9 +827,10 @@ var/global/list/air_hull_crafts = list()
 
 /// Handles projectile P striking the airship deck at D, hitting crew or a gas cell. Returns what was hit.
 /datum/craft/air/proc/struck_by(obj/item/projectile/P, turf/D, turf/T)
+	var/datum/craft_body/built/air/B = body
 	var/list/people = list()
 	for (var/mob/living/L in D)
-		if (L.loc == D)
+		if (L.loc == D && B.cargo_rides(L))
 			people += L
 	if (people.len && prob(air_deck_crew_hit_chance(D, AIR_HULL_CREW_HIT_CHANCE)))
 		var/mob/living/L = pick(people)
@@ -799,7 +838,11 @@ var/global/list/air_hull_crafts = list()
 		P.def_zone = pickweight(list("l_leg" = 3, "r_leg" = 3, "groin" = 2, "chest" = 1))
 		P.attack_mob(L, 1)
 		return L
-	var/obj/structure/airship_gas_cell/G = locate() in D
+	var/obj/structure/airship_gas_cell/G = null
+	for (var/obj/structure/airship_gas_cell/cell in D)
+		if (B.cargo_rides(cell))
+			G = cell
+			break
 	if (G && !G.burnt)
 		if (projectile_ignites_gas(P) && G.flammable_gas())
 			G.ignite()
@@ -874,9 +917,12 @@ var/global/list/air_hull_crafts = list()
 /// Lowers the airship one level if the ground below allows it. Returns FALSE if it cannot.
 /datum/craft/air/proc/sink_step()
 	var/datum/craft_body/built/air/B = body
-	var/next = multiz_level_below(B.z)
+	// In the sky storey she sinks onto the ground of her own level (air_hull_sky.dm).
+	var/sky = B.sky
+	var/next = sky ? B.z : multiz_level_below(B.z)
 	if (!next)
 		return FALSE
+	var/datum/craft/air/own = sky ? src : null
 	var/list/deck = B.cells()
 	var/list/trees = list()
 	var/turf/blocked = null
@@ -885,14 +931,14 @@ var/global/list/air_hull_crafts = list()
 		if (!N)
 			blocked = D
 			break
-		if (istype(N, /turf/sky))
+		if (!sky && istype(N, /turf/sky))
 			if (!air_deck_open(N))
 				blocked = N
 			continue
 		var/obj/structure/wild/W = air_hull_tree(N)
 		if (W)
 			trees[W] = D
-		else if (!air_ground_open(N))
+		else if (!air_ground_open(N, own))
 			blocked = N
 	if (blocked)
 		crew_message(SPAN_WARNING("The [name] comes to rest against what lies below her at [blocked.x],[blocked.y]. She stays there until her cells hold her up again."))
@@ -920,10 +966,13 @@ var/global/list/air_hull_crafts = list()
 			return FALSE
 		for (var/turf/D in deck)
 			var/turf/N = locate(D.x, D.y, next)
-			if (!air_ground_open(N))
+			if (!air_ground_open(N, own))
 				crew_message(SPAN_WARNING("The [name] comes to rest on the broken trees."))
 				return FALSE
-	B.shift_level(next)
+	if (sky)
+		sky_settle()
+	else
+		B.shift_level(next)
 	update_views()
 	if (B.landed())
 		crew_message(SPAN_NOTICE("The [name] settles onto the ground."))
@@ -967,6 +1016,9 @@ var/global/list/air_hull_crafts = list()
 	short = B.holed_deck_refusal()
 	if (short)
 		return short
+	// She rises into the sky storey of her own level (air_hull_sky.dm).
+	if (sky_storey_level(B.z))
+		return sky_lift_refusal()
 	var/up = multiz_level_above(B.z)
 	if (!up)
 		return "there is no open sky above this place"
@@ -984,7 +1036,10 @@ var/global/list/air_hull_crafts = list()
 		last_refusal = why
 		return FALSE
 	var/datum/craft_body/built/air/B = body
-	B.shift_level(multiz_level_above(B.z))
+	if (sky_storey_level(B.z))
+		sky_board()
+	else
+		B.shift_level(multiz_level_above(B.z))
 	update_views()
 	crew_message(SPAN_NOTICE("The [name] lifts off the ground and hangs in the open air."))
 	return TRUE
@@ -1000,6 +1055,8 @@ var/global/list/air_hull_crafts = list()
 		return "she is already rising or sinking"
 	if (!anchored)
 		return "hold position first"
+	if (B.sky)
+		return sky_land_refusal()
 	var/ground = 0
 	for (var/turf/D in B.cells())
 		var/turf/G = air_hull_solid_below(D)
@@ -1043,7 +1100,10 @@ var/global/list/air_hull_crafts = list()
 		if (why)
 			crew_message(SPAN_WARNING("The [name] stops her descent: [why]."))
 			break
-		B.shift_level(multiz_level_below(B.z))
+		if (B.sky)
+			sky_settle()
+		else
+			B.shift_level(multiz_level_below(B.z))
 		update_views()
 		if (B.landed())
 			crew_message(SPAN_NOTICE("The [name] settles gently onto the ground."))
@@ -1062,11 +1122,15 @@ var/global/list/air_hull_crafts = list()
 	crew_message(SPAN_DANGER("The [name] breaks up and falls!"))
 	stop_sailing()
 	clear_views()
+	// Up in the sky storey she falls a storey onto the ground under her
+	// (air_hull_sky.dm): only what was aboard her falls.
+	var/sky = B.sky
+	var/list/fell = sky ? sky_disembark() : null
 	var/list/wreck = list()
 	for (var/turf/D in deck)
-		var/turf/G = air_hull_solid_below(D)
+		var/turf/G = sky ? D : air_hull_solid_below(D)
 		// A longer fall hurts more.
-		var/levels = max(1, air_hull_levels_between(G, D))
+		var/levels = sky ? 1 : max(1, air_hull_levels_between(G, D))
 		// Whoever falls onto a tree comes down beside its trunk, the branches
 		// breaking the fall a little, and the tree is battered.
 		var/obj/structure/wild/tree = air_hull_tree(G)
@@ -1077,14 +1141,15 @@ var/global/list/air_hull_crafts = list()
 			tree.health -= 20
 			tree.try_destroy()
 		for (var/atom/movable/M in D.contents.Copy())
-			if (M.loc != D || QDELETED(M) || !M.craft_cargo())
+			if (M.loc != D || QDELETED(M) || !M.craft_cargo() || (sky && !fell[M]))
 				continue
 			if (istype(M, /obj/covers/airship_deck) || istype(M, /obj/structure/airship_gas_cell) || istype(M, /obj/structure/airship_helm) || istype(M, /obj/structure/airship_bomb_hatch))
 				wreck += M
 				continue
 			if (!G)
 				continue
-			M.forceMove(G)
+			if (M.loc != G)
+				M.forceMove(G)
 			if (isliving(M))
 				var/mob/living/L = M
 				to_chat(L, SPAN_DANGER("The deck breaks up beneath you and you fall!"))
@@ -1158,6 +1223,9 @@ var/global/list/air_hull_crafts = list()
 /// Returns the solid turf below the hatch where a bomb would land, or null if the hatch is not over open sky.
 /obj/structure/airship_bomb_hatch/proc/drop_turf()
 	var/turf/T = get_turf(src)
+	// Up in the sky storey the ground lies straight under her (air_hull_sky.dm).
+	if (aloft_in && aloft_aboard(src))
+		return T
 	if (!istype(T, /turf/sky/building))
 		return null
 	return air_hull_solid_below(T)
@@ -1185,6 +1253,9 @@ var/global/list/air_hull_crafts = list()
 /proc/air_hull_under(mob/user)
 	if (!user || !air_hull_crafts.len)
 		return null
+	// Aboard her up in the sky storey (air_hull_sky.dm).
+	if (istype(user.aloft_in, /datum/craft/air) && aloft_aboard(user))
+		return user.aloft_in
 	var/turf/T = get_turf(user)
 	if (!istype(T, /turf/sky/building))
 		return null
@@ -1209,8 +1280,12 @@ var/global/list/air_hull_crafts = list()
 		return ..()
 	if (!within_reach(user, T) || T.z != user.z)
 		return TRUE
+	var/sky_why = air_sky_build_refusal(user, T)
+	if (sky_why)
+		to_chat(user, SPAN_WARNING(sky_why))
+		return TRUE
 	for (var/atom/movable/M in T)
-		if (M.density && M.loc == T)
+		if (M.density && M.loc == T && !storey_apart(M, user))
 			to_chat(user, SPAN_WARNING("\The [M] is in the way."))
 			return TRUE
 	if (!do_after(user, AIR_HULL_CELL_TIME, T) || QDELETED(src) || user.get_active_hand() != src || !(locate(/obj/covers/airship_deck) in T))
@@ -1314,8 +1389,13 @@ var/global/list/air_hull_crafts = list()
 		voyage_hull_id = md5("[shard_group.region]|legacy-airship|[x],[y],[z]|[hull_state]")
 	craft = new /datum/craft/air(B)
 	craft.name = B.hull_name
-	// A save restored in mid flight holds her where she is.
+	// A save restored in mid flight holds her where she is. Up in the sky
+	// storey, what stands on her deck goes back aboard once the save is in
+	// (air_hull_sky.dm).
 	craft.anchored = TRUE
+	if (B.sky)
+		B.sky = FALSE
+		addtimer(CALLBACK(craft, TYPE_PROC_REF(/datum/craft/air, sky_board)), 1)
 	craft.update_views()
 
 /// Returns a text status line for the airship: deck size, lift, speed, heading and engines.

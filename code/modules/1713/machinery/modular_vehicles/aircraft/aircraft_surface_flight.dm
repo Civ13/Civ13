@@ -18,8 +18,64 @@
 // Landing, crash-landing or breaking up puts everything aboard back on the
 // ground storey. An aircraft already up on a retired upper building level
 // (storey_levels_retired.dm) keeps flying there until it lands below.
+//
+// Crewed airships (naval/air_hull_sky.dm) and pedal airships (pedal_airship.dm)
+// fly in the same sky storey. What carries something aboard there is its
+// carrier: an aircraft's axis, an airship's craft or a pedal airship. The
+// aloft_carrier_* procs below answer for each kind.
 
-/atom/movable/var/tmp/obj/structure/vehicleparts/axis/aircraft/aloft_in = null
+// The carrier M is aboard in the sky storey, or null.
+/atom/movable/var/tmp/aloft_in = null
+
+/// Returns TRUE when anything at all flies in the sky storey or over the open air, so storey checks cannot be skipped.
+/proc/aloft_any()
+	return length(airborne_aircraft) || length(sky_air_hulls) || length(aloft_pedal_airships)
+
+/// Returns TRUE when carrier C is up in the sky storey on the surface level.
+/proc/aloft_carrier_up(C)
+	if (istype(C, /obj/structure/vehicleparts/axis/aircraft))
+		var/obj/structure/vehicleparts/axis/aircraft/A = C
+		return A.aloft_on_surface()
+	if (istype(C, /datum/craft/air))
+		var/datum/craft/air/AC = C
+		return AC.in_sky_storey()
+	if (istype(C, /obj/structure/vehicle/bicycle/airship))
+		var/obj/structure/vehicle/bicycle/airship/S = C
+		return S.aloft_on_surface()
+	return FALSE
+
+/// Returns TRUE when M stands where carrier C holds it up: on an aircraft's frames, an airship's deck tiles, or in a pedal airship's gondola.
+/proc/aloft_carrier_holds(C, atom/movable/M)
+	if (!M || !isturf(M.loc))
+		return FALSE
+	if (istype(C, /obj/structure/vehicleparts/axis/aircraft))
+		return aloft_on_frame(M, C)
+	if (istype(C, /datum/craft/air))
+		var/datum/craft/air/AC = C
+		return AC.body && AC.body.contains(M.loc)
+	if (istype(C, /obj/structure/vehicle/bicycle/airship))
+		var/obj/structure/vehicle/bicycle/airship/S = C
+		return M.loc == S.loc && (M == S || (M in S.ontop))
+	return FALSE
+
+/// Returns the list of what carrier C has marked aboard, made when make is set.
+/proc/aloft_carrier_list(C, make = FALSE)
+	if (istype(C, /obj/structure/vehicleparts/axis/aircraft))
+		var/obj/structure/vehicleparts/axis/aircraft/A = C
+		if (make && !A.aloft_aboard)
+			A.aloft_aboard = list()
+		return A.aloft_aboard
+	if (istype(C, /datum/craft/air))
+		var/datum/craft/air/AC = C
+		if (make && !AC.aloft_aboard)
+			AC.aloft_aboard = list()
+		return AC.aloft_aboard
+	if (istype(C, /obj/structure/vehicle/bicycle/airship))
+		var/obj/structure/vehicle/bicycle/airship/S = C
+		if (make && !S.aloft_aboard)
+			S.aloft_aboard = list()
+		return S.aloft_aboard
+	return null
 
 /obj/structure/vehicleparts/axis/aircraft
 	// Everything marked aboard at liftoff or put down aboard since, to clear on landing.
@@ -69,11 +125,12 @@
 /proc/aloft_aboard(atom/movable/M)
 	if (!M || !M.aloft_in)
 		return FALSE
-	if (QDELETED(M.aloft_in) || !M.aloft_in.aloft_on_surface())
+	var/datum/carrier = M.aloft_in
+	if (QDELETED(carrier) || !aloft_carrier_up(carrier))
 		aloft_unmark(M)
 		return FALSE
 	// Not unmarked here: mid-step the frames and what they carry move one by one.
-	return aloft_on_frame(M, M.aloft_in)
+	return aloft_carrier_holds(M.aloft_in, M)
 
 /// Returns TRUE when M stands on a frame of aircraft A (a frame stands on itself).
 /proc/aloft_on_frame(atom/movable/M, obj/structure/vehicleparts/axis/aircraft/A)
@@ -94,22 +151,25 @@
 /proc/aloft_draw(atom/movable/M)
 	M.plane = ROOF_PLANE
 
-/// Marks M as aboard aircraft A in the sky.
-/proc/aloft_mark(atom/movable/M, obj/structure/vehicleparts/axis/aircraft/A)
+/// Marks M as aboard carrier A (an aircraft, airship or pedal airship) in the sky.
+/proc/aloft_mark(atom/movable/M, A)
 	if (!M || !A)
 		return
+	if (M.aloft_in && M.aloft_in != A)
+		aloft_unmark(M)
 	M.aloft_in = A
-	LAZYDISTINCTADD(A.aloft_aboard, M)
+	var/list/aboard = aloft_carrier_list(A, TRUE)
+	aboard |= M
 	aloft_draw(M)
 
 /// Clears M's mark: back on the ground storey, drawn as it normally is.
 /proc/aloft_unmark(atom/movable/M)
 	if (!M || !M.aloft_in)
 		return
-	var/obj/structure/vehicleparts/axis/aircraft/A = M.aloft_in
+	var/list/aboard = aloft_carrier_list(M.aloft_in)
 	M.aloft_in = null
-	if (A && A.aloft_aboard)
-		A.aloft_aboard -= M
+	if (aboard)
+		aboard -= M
 	M.plane = initial(M.plane)
 
 /// At liftoff on the surface: marks everything aboard as flying with the aircraft.
@@ -167,10 +227,10 @@
 
 /// Returns TRUE when O and mover are one aboard an aircraft in the sky and the other not (storey_apart).
 /proc/aloft_apart(atom/movable/O, atom/movable/mover)
-	if (!airborne_aircraft.len)
+	if (!aloft_any())
 		return FALSE
-	var/obj/structure/vehicleparts/axis/aircraft/up_o = aloft_aboard(O) ? O.aloft_in : null
-	var/obj/structure/vehicleparts/axis/aircraft/up_m = aloft_aboard(mover) ? mover.aloft_in : null
+	var/up_o = aloft_aboard(O) ? O.aloft_in : null
+	var/up_m = aloft_aboard(mover) ? mover.aloft_in : null
 	return up_o != up_m
 
 // Items: put down by someone aboard on one of the aircraft's frames, an item
@@ -181,19 +241,26 @@
 		if (aloft_in)
 			aloft_unmark(src)
 		return FALSE
-	var/obj/structure/vehicleparts/axis/aircraft/A = user.aloft_in
-	for (var/obj/structure/vehicleparts/frame/F in loc)
-		if (F.axis == A)
-			aloft_mark(src, A)
-			return TRUE
+	var/A = user.aloft_in
+	// A pedal airship's gondola holds only its rider: what is put down falls.
+	if (!istype(A, /obj/structure/vehicle/bicycle/airship) && aloft_carrier_holds(A, src))
+		aloft_mark(src, A)
+		return TRUE
 	if (aloft_in)
 		aloft_unmark(src)
+	// Let go over the side: it falls a storey onto whoever stands below (castle_pour.dm).
+	var/turf/T = loc
+	falling_item_strike(src, T)
+	if (!QDELETED(src) && loc == T)
+		landed_from_fall(T)
 	return FALSE
 
 // The crew aboard an aircraft in the sky walk across its frames; the step that
 // would take them off it is refused (mob_movement.dm).
 /// Steps this human aboard an aircraft in the sky one tile in direct across its frames. Returns TRUE when they moved.
 /mob/living/human/proc/aloft_step(direct)
+	if (istype(aloft_in, /datum/craft/air))
+		return air_sky_step(direct)
 	var/obj/structure/vehicleparts/axis/aircraft/A = aloft_in
 	var/turf/here = get_turf(src)
 	var/turf/dest = get_step(here, direct)

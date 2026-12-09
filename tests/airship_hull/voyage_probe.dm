@@ -56,6 +56,8 @@ var/voyage_probe_runtime = FALSE
 		for (var/y = 1 to world.maxy)
 			new /turf/floor/dirt(locate(x, y, 1))
 			new /turf/sky/building(locate(x, y, 2))
+			// Open air on the top level too: the open-air search, not the sky storey (air_hull_sky.dm).
+			new /turf/sky/building(locate(x, y, 3))
 	voyage_probe_wiring()
 	var/turf/T = locate(5, 20, 2)
 	var/turf/W = get_step(T, WEST)
@@ -175,16 +177,44 @@ var/voyage_probe_runtime = FALSE
 	voyage_probe_check(airship_voyage_anchorage(wire, TRUE) == locate(9, 21, 2), "a berth in between the preferred old depth steps is found")
 	// The next level remains usable after the lower berth is filled.
 	new /turf/floor/dirt(locate(9, 21, 2))
-	for (var/x = 1 to world.maxx)
-		for (var/y = 1 to world.maxy)
-			new /turf/sky/building(locate(x, y, 3))
 	var/turf/high = airship_voyage_anchorage(wire, TRUE)
 	voyage_probe_check(high && high.z == 3, "a clear higher berth works when all lower ones are blocked")
-	// No summit or sky on the whole test map: do not lose the credited ship.
+	// No open-air level: she arrives in the sky storey of the surface, over
+	// whatever stands on the ground, aboard with only what she carried.
 	for (var/x = 1 to world.maxx)
 		for (var/y = 1 to world.maxy)
 			new /turf/floor/dirt(locate(x, y, 2))
 			new /turf/floor/dirt(locate(x, y, 3))
+	var/turf/surface = airship_voyage_anchorage(wire, TRUE)
+	voyage_probe_check(surface && surface.z == 3 && surface.x == 8, "with no open air she arrives in the surface's sky storey ([surface?.x],[surface?.z])")
+	if (surface)
+		var/obj/item/stack/material/rope/ground_rope = new(surface)
+		var/obj/structure/airship_helm/sky_helm = airship_voyage_build(wire, surface, md5("voyage sky probe"))
+		var/datum/craft/air/sky_craft = sky_helm?.craft
+		voyage_probe_check(sky_craft && sky_craft.in_sky_storey() && sky_helm.aloft_in == sky_craft, "she is built aboard in the sky storey")
+		voyage_probe_check(!ground_rope.aloft_in && !(ground_rope in sky_craft?.body?.aboard()), "the ground under her is not taken aboard")
+		var/obj/structure/airship_gas_cell/sky_cell = locate() in get_step(surface, WEST)
+		voyage_probe_check(sky_cell && sky_cell.aloft_in == sky_craft, "her gas cell is aboard")
+		var/mob/living/sky_crew = new(get_step(surface, EAST))
+		var/list/sky_payload = list("airship_flight" = md5("voyage sky probe"), "airship_seat" = list(1, 0))
+		airship_voyage_arrived(sky_crew, sky_payload, TRUE)
+		voyage_probe_check(sky_crew.aloft_in == sky_craft && aloft_aboard(sky_crew), "her arriving crew come aboard in the sky storey")
+		sky_crew.loc = null
+		ground_rope.loc = null
+		if (sky_helm)
+			var/list/sky_parts = list()
+			for (var/turf/sky_tile in sky_craft.body.cells())
+				for (var/atom/movable/M in sky_tile)
+					if (M.aloft_in == sky_craft)
+						sky_parts += M
+			sky_helm.decommission()
+			for (var/atom/movable/M in sky_parts)
+				if (!QDELETED(M))
+					M.loc = null
+	// A cliff over the whole surface: do not lose the credited ship.
+	for (var/x = 1 to world.maxx)
+		for (var/y = 1 to world.maxy)
+			new /turf/wall/rockwall(locate(x, y, 3))
 	P["airship_flight"] = md5("voyage reserve probe")
 	var/turf/fallback = locate(10, 10, 1)
 	voyage_probe_check(airship_voyage_arrival(P, TRUE, fallback) == fallback, "without sky crew arrive on solid ground")

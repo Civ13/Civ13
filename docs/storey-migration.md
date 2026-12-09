@@ -38,6 +38,14 @@ level they take off from: airborne, the airframe and what was aboard at liftoff
 are a storey of the sky (`AIRCRAFT_SKY_STOREY`), drawn on the roof plane, and
 houses count as tall as their storeys. An aircraft found aloft over the open air
 of an old upper level comes down to the level below as before.
+Crewed airships (`naval/air_hull_sky.dm`) and pedal airships
+(`pedal_airship.dm`) lift off into the same sky storey: what stood on the deck
+or in the gondola at liftoff, and what the crew set up or put down aboard
+since, is marked aboard (`aloft_in` names the carrier: an aircraft's axis, an
+airship's craft or a pedal airship). The ground under them stays where it is;
+roofs, upper storeys, ladders, cliffs and other aircraft up there stop them; a
+voyage from another land arrives in the sky storey of the surface. One already
+flying over the open air of an upper level flies on there until it comes down.
 Anything the migration cannot place stays where it was and is listed under
 `left_behind` in the report. Supports are not rechecked during the move, so
 nothing collapses because of it; the report counts storey floors that their

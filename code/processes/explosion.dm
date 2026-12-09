@@ -135,7 +135,7 @@
 		else								continue
 		// Rechecked per turf: an earlier turf's ex_act can destroy the epicenter frame.
 		// A plane up in the sky storey is not a vehicle standing on these tiles.
-		var/sky = airborne_aircraft.len > 0
+		var/sky = aloft_any()
 		var/found_epicenter = sky ? explosion_ground_frame(epicenter) : ((locate(/obj/structure/vehicleparts/frame) in epicenter) ? TRUE : FALSE)
 		var/found_target = sky ? explosion_ground_frame(T) : ((locate(/obj/structure/vehicleparts/frame) in T) ? TRUE : FALSE)
 		if (data.aloft || found_target == found_epicenter)
@@ -282,5 +282,5 @@
 	var/create_smoke = TRUE
 	// The storey the blast went off on (storey_blast_severity).
 	var/storey = 0
-	// Set off aboard an aircraft in the sky storey: only what is aboard her takes it (aircraft_surface_flight.dm).
-	var/obj/structure/vehicleparts/axis/aircraft/aloft = null
+	// Set off aboard an aircraft or airship in the sky storey: only what is aboard her takes it (aircraft_surface_flight.dm).
+	var/aloft = null

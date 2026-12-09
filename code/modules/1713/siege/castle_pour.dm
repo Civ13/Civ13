@@ -307,7 +307,8 @@
 	var/obj/effect/castle_falling_stone/F = new(T)
 	F.icon_state = "falling_stone"
 	for (var/mob/living/L in T)
-		if (L.lying)
+		// Not whoever rides overhead in the sky storey (aircraft_surface_flight.dm).
+		if (L.lying || (L.aloft_in && aloft_aboard(L)))
 			continue
 		var/damage = falling_item_damage(I)
 		if (!damage)
