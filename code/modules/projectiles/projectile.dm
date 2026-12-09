@@ -673,6 +673,9 @@
 			// Only people on the shot's own storey (loft_storeys.dm).
 			if ((loft_storey || L.loft_floor) && storey_of(L) != loft_storey)
 				continue
+			// Nor anyone up in the sky storey: a plane is hit through her shadow (aircraft_damage.dm).
+			if (L.aloft_in && aloft_aboard(L))
+				continue
 			// Bullet drop: aimed too high for the range, or held over too far.
 			if (L == original && height_misses(L))
 				continue
@@ -719,6 +722,8 @@
 		else if (isobj(AM) && AM != firedfrom)
 			var/obj/O = AM
 			if ((loft_storey || O.invisibility) && loft_shot_passes(O))
+				continue
+			if (O.aloft_in && aloft_aboard(O))
 				continue
 			if (O != original && !istype(O, /obj/structure/vehicleparts/frame) && height_passes_over(los_target_top(O)))
 				continue

@@ -16331,6 +16331,7 @@
 ":expedition_settle_refusal": ["", "Returns a message saying why the land cannot be settled, or null when it can."],
 ":explosion": ["turf/epicenter, devastation_range, heavy_impact_range, light_impact_range, flash_range, adminlog = TRUE, z_transfer = UP|DOWN, is_rec = config.use_recursive_explosions, sound = \"explosion\", create_smoke = TRUE, datum/durable_nomads_event/event = null", "Creates an explosion at epicenter with the given devastation, heavy, light and flash ranges, optionally logging it for admins and spreading to other levels."],
 ":explosion_damage_hull_panel": ["obj/structure/vehicleparts/frame/F, atom/hit_origin, atom/message_origin, heavy_armor_penetration", "Applies explosion damage to the hull panel F on the side hit from hit_origin and shows a message from message_origin."],
+":explosion_ground_frame": ["turf/T", "Returns TRUE when a vehicle frame stands on T on the ground, not up in the sky storey."],
 ":extract_json_message": ["var/text_string", "Returns the message text from a JSON wrapped chat string, or the input unchanged when it is not wrapped."],
 ":extraction_container_key_catalog": ["", "Returns the list of key types that open locked extraction containers."],
 ":extraction_container_key_type": ["map_id, container_id", "Returns the key type that opens container_id on map_id, or null."],

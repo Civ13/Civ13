@@ -134,9 +134,11 @@
 		else if (dist < light_impact_range)	dist = 3
 		else								continue
 		// Rechecked per turf: an earlier turf's ex_act can destroy the epicenter frame.
-		var/found_epicenter = (locate(/obj/structure/vehicleparts/frame) in epicenter) ? TRUE : FALSE
-		var/found_target = (locate(/obj/structure/vehicleparts/frame) in T) ? TRUE : FALSE
-		if (found_target == found_epicenter)
+		// A plane up in the sky storey is not a vehicle standing on these tiles.
+		var/sky = airborne_aircraft.len > 0
+		var/found_epicenter = sky ? explosion_ground_frame(epicenter) : ((locate(/obj/structure/vehicleparts/frame) in epicenter) ? TRUE : FALSE)
+		var/found_target = sky ? explosion_ground_frame(T) : ((locate(/obj/structure/vehicleparts/frame) in T) ? TRUE : FALSE)
+		if (data.aloft || found_target == found_epicenter)
 			// The ground storey's floor is shielded from a blast upstairs; walls stand through every storey.
 			var/turf_dist = (data.storey && !T.density) ? storey_blast_severity(T, dist, data.storey, null) : dist
 			// Which floors shield what is decided before anything breaks, so the order of T's contents does not matter.
@@ -145,12 +147,15 @@
 				storey_dists = list()
 				for (var/atom/movable/S in T)
 					storey_dists[S] = storey_blast_severity(T, dist, data.storey, S)
-			if (turf_dist)
+			if (turf_dist && !data.aloft)
 				T.ex_act(turf_dist)
 			if (T && !data.objects_with_immunity.Find(T))
 				for (var/something in T.contents)	//bypass type checking since only atom/movable can be contained by turfs anyway
 					var/atom/movable/AM = something
 					if (data.objects_with_immunity.Find(AM))
+						continue
+					// The ground and the sky storey over it take each other's blasts only by falling debris.
+					if (sky && (aloft_aboard(AM) ? AM.aloft_in : null) != data.aloft)
 						continue
 					var/am_dist = (storey_dists && (AM in storey_dists)) ? storey_dists[AM] : dist
 					if (!am_dist)
@@ -254,6 +259,13 @@
 /process/explosion/htmlProcess()
 	return ..() + "[work_queue.len] datums in explosion queue"
 
+/// Returns TRUE when a vehicle frame stands on T on the ground, not up in the sky storey.
+/proc/explosion_ground_frame(turf/T)
+	for (var/obj/structure/vehicleparts/frame/F in T)
+		if (!aloft_aboard(F))
+			return TRUE
+	return FALSE
+
 /datum/explosiondata
 	var/datum/durable_nomads_event/nomads_event
 	var/turf/epicenter
@@ -270,3 +282,5 @@
 	var/create_smoke = TRUE
 	// The storey the blast went off on (storey_blast_severity).
 	var/storey = 0
+	// Set off aboard an aircraft in the sky storey: only what is aboard her takes it (aircraft_surface_flight.dm).
+	var/obj/structure/vehicleparts/axis/aircraft/aloft = null
