@@ -434,6 +434,8 @@
 	if (turf_in_cool_cellar(A))
 		loc_temp = cool_cellar_temperature(loc_temp, A)
 		var/datum/building_room/cellar_room = building_room_at(get_turf(A))
+		// Earth tubes and heat pumps on this storey (ground_heat.dm).
+		loc_temp = ground_heat_room_temperature(cellar_room, loc_temp, mob_area.climate, storey_of_own(A))
 		if (cellar_room && cellar_room.heat > 0)
 			loc_temp = round(loc_temp + (22 - loc_temp) * cellar_room.heat)
 		var/mob/living/human/cellar_human = A

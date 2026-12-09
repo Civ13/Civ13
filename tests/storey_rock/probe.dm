@@ -284,6 +284,18 @@ var/storey_rock_probe_checks = 0
 	tube.storey_fitting = 1
 	building_room_ground_survey(room)
 	storey_rock_probe_assert(room.ground_draw == 0 && !tube.earth_tube_reaches_ground(), "tube_on_a_loft_reaches_no_earth")
+	tube.storey_fitting = -1
+	building_room_ground_survey(room)
+	storey_rock_probe_assert(room.ground_draw == 0 && ground_heat_room_temperature(room, 30, "temperate") == 30 && ground_heat_room_temperature(room, 30, "temperate", -1) == 15, "cellar_tube_cools_only_its_cellar")
+	tube.storey_fitting = 0
+	building_room_ground_survey(room)
+	storey_rock_probe_assert(!room.below_draws && ground_heat_room_temperature(room, 30, "temperate", -1) == 30, "surface_tube_leaves_the_cellar")
+	tube.storey_fitting = 1
+	room.expires = world.time + 100
+	building_room_of[tube_turf] = room
+	ground_heat_room_changed(tube_turf)
+	storey_rock_probe_assert(room.expires == 0, "switching_a_pump_resurveys_the_room")
+	building_room_of -= tube_turf
 	var/obj/structure/ground_heat_pump/pump = new(tube_turf)
 	storey_rock_probe_assert(!pump.pumping() && pump.icon_state == "heat_pump", "unpowered_pump_does_nothing")
 	room.ground_draw = 0.7

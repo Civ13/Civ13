@@ -22,40 +22,84 @@
 #define HEAT_PUMP_TARGET 21   // degrees C a heat pump holds a room at
 
 /datum/building_room
-	/// How far the room's earth tubes pull it towards the ground's temperature, 0 to EARTH_TUBE_MOST.
+	/// How far the room's ground-floor earth tubes pull it towards the ground's temperature, 0 to EARTH_TUBE_MOST.
 	var/ground_draw = 0
-	/// How far the room's heat pumps hold it at HEAT_PUMP_TARGET, 0 to 1.
+	/// How far the room's ground-floor heat pumps hold it at HEAT_PUMP_TARGET, 0 to 1.
 	var/pump_draw = 0
+	/// The same two draws for the storeys below the room, "storey" = list(ground_draw, pump_draw); null when it has none.
+	var/list/below_draws = null
 
-/// Counts the working earth tubes and heat pumps in R and sets how far they move it.
+/// Counts the working earth tubes and heat pumps in R, storey by storey, and sets how far they move it.
+/// A fitting only warms or cools its own storey: rooms are surveyed per tile, so a cellar's fittings
+/// are kept apart from the room above. Asking a heat pump whether it is pumping reserves its cable power.
 /proc/building_room_ground_survey(datum/building_room/R)
-	if (!R || !length(R.turfs))
+	if (!R)
 		return
-	var/tubes = 0
-	var/pumps = 0
+	R.ground_draw = 0
+	R.pump_draw = 0
+	R.below_draws = null
+	if (!length(R.turfs))
+		return
+	var/list/tubes = list()
+	var/list/pumps = list()
 	for (var/turf/T in R.turfs)
 		for (var/obj/structure/S in T)
+			var/storey = "[S.storey_fitting]"
 			if (istype(S, /obj/structure/earth_tube))
 				var/obj/structure/earth_tube/ET = S
 				if (ET.earth_tube_reaches_ground())
-					tubes++
+					tubes[storey] = (tubes[storey] || 0) + 1
 			else if (istype(S, /obj/structure/ground_heat_pump))
 				var/obj/structure/ground_heat_pump/HP = S
 				if (HP.pumping())
-					pumps++
-	var/size = max(1, R.turfs.len)
-	R.ground_draw = tubes ? min(EARTH_TUBE_MOST, EARTH_TUBE_MOST * tubes * EARTH_TUBE_TILES / size) : 0
-	R.pump_draw = pumps ? min(1, pumps * HEAT_PUMP_TILES * max(0.25, R.effective_insulation()) / size) : 0
+					pumps[storey] = (pumps[storey] || 0) + 1
+	if (!tubes.len && !pumps.len)
+		return
+	var/insulation = max(0.25, R.effective_insulation())
+	for (var/storey in (tubes | pumps))
+		var/level = text2num(storey)
+		var/size = 0
+		if (level == 0)
+			size = R.turfs.len
+		else
+			for (var/turf/T in R.turfs)
+				if (loft_at(T, level))
+					size++
+		size = max(1, size)
+		var/t = tubes[storey] || 0
+		var/p = pumps[storey] || 0
+		var/g_draw = t ? min(EARTH_TUBE_MOST, EARTH_TUBE_MOST * t * EARTH_TUBE_TILES / size) : 0
+		var/p_draw = p ? min(1, p * HEAT_PUMP_TILES * insulation / size) : 0
+		if (level == 0)
+			R.ground_draw = g_draw
+			R.pump_draw = p_draw
+		else
+			LAZYINITLIST(R.below_draws)
+			R.below_draws[storey] = list(g_draw, p_draw)
 
-/// Returns temp moved by room R's earth tubes and heat pumps, under a land of climate.
-/proc/ground_heat_room_temperature(datum/building_room/R, temp, climate)
-	if (!R || (!R.ground_draw && !R.pump_draw))
+/// Returns temp moved by room R's earth tubes and heat pumps on storey, under a land of climate.
+/proc/ground_heat_room_temperature(datum/building_room/R, temp, climate, storey = 0)
+	if (!R)
 		return temp
-	if (R.ground_draw)
-		temp += (ground_storey_temperature(climate, -2, temp) - temp) * R.ground_draw
-	if (R.pump_draw)
-		temp += (HEAT_PUMP_TARGET - temp) * R.pump_draw
+	var/g_draw = R.ground_draw
+	var/p_draw = R.pump_draw
+	if (storey)
+		var/list/draws = R.below_draws ? R.below_draws["[storey]"] : null
+		g_draw = draws ? draws[1] : 0
+		p_draw = draws ? draws[2] : 0
+	if (!g_draw && !p_draw)
+		return temp
+	if (g_draw)
+		temp += (ground_storey_temperature(climate, -2, temp) - temp) * g_draw
+	if (p_draw)
+		temp += (HEAT_PUMP_TARGET - temp) * p_draw
 	return round(temp, 1)
+
+/// Makes the room around T count its earth tubes and heat pumps again the next time it is asked.
+/proc/ground_heat_room_changed(turf/T)
+	var/datum/building_room/R = T ? building_room_of[T] : null
+	if (R)
+		R.expires = 0
 
 /// A few words on R's earth tubes and heat pumps, for Judge This Room, or "".
 /proc/building_room_ground_text(datum/building_room/R)
@@ -71,7 +115,7 @@
 	else if (R.ground_draw > 0)
 		. += " Its earth tubes even out its temperature a little."
 
-/// TRUE when O stands where a pipe can reach the earth: on a tile, on the ground floor or below.
+/// TRUE when O is anchored on a tile, on the ground floor or below, and not on water or lava: where a pipe can reach the earth.
 /proc/ground_heat_reaches_earth(obj/O)
 	if (!O || !isturf(O.loc) || !O.anchored)
 		return FALSE
@@ -134,9 +178,10 @@
 	if (!on && powersource)
 		powersource.update_power(-powerneeded, 1, src)
 	pumping()
+	ground_heat_room_changed(get_turf(src))
 	to_chat(user, "You switch \the [src] [on ? "on" : "off"].")
 
-/// TRUE when the pump is on, powered and its loop reaches the earth; keeps its lamp in step.
+/// TRUE when the pump is on, its loop reaches the earth and it draws cable power (this reserves the power); keeps its lamp in step.
 /obj/structure/ground_heat_pump/proc/pumping()
 	. = on && ground_heat_reaches_earth(src) && draw_cable_power()
 	var/want = . ? "heat_pump_on" : "heat_pump"
