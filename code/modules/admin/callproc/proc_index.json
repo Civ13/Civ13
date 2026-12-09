@@ -17654,6 +17654,8 @@
 ":longline_hook_chance": ["turf/T, datum/fishing_ground/G, baited, soak", "Returns the percent chance a longline hooks something at T, from bait, ground and soak time."],
 ":longline_refusal": ["mob/living/human/H, turf/T", "Returns the reason H cannot set a longline at T, or null when allowed."],
 ":longline_set": ["obj/item/weapon/longline/W, mob/living/human/H, turf/T", "Has H set longline W at turf T after a delay. Returns TRUE when set."],
+":look_up_masks_drop": ["atom/A", "Takes A out of every client's Look Up masks (A is going away)."],
+":look_up_masks_follow": ["atom/movable/P, turf/cell", "Moves a proxy's masks to the cell it is on now: a client masking the new cell masks the proxy, any other client unmasks it."],
 ":loose_pile_spawn": ["path, atom/where, count = 1", "Spawns count items of path at where, merging into loose piles where the type allows it. Returns the last item."],
 ":los_in_roof_hatch": ["mob/M", "Returns TRUE when mob M stands up through a vehicle's roof hatch."],
 ":machine_click_maintain": ["obj/item/I, atom/A, mob/user", "Click hook from /obj/item/proc/resolve_attackby: TRUE when I was a machine part fitted to A or grease worked into it."],
