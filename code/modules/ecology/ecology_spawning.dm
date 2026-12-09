@@ -96,6 +96,9 @@ var/global/ecology_admin_disabled = FALSE
 		return FALSE
 	if (length(A.friends) || A.rider || A.following_mob)
 		return FALSE
+	// Cave animals keep their own count (storey_cave_fauna.dm).
+	if (A.cave_fauna)
+		return FALSE
 	// A tamed wildcat keeps its type but no longer counts as wild.
 	if (istype(A, /mob/living/simple_animal/pet/cat) && !A.wild)
 		return FALSE

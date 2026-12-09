@@ -774,12 +774,15 @@ SUITES = {
             'code/modules/1713/click_route.dm',
             'code/modules/agent_control/agent_movement.dm',
             'code/modules/multiz/loft_storeys.dm')},
-    # Hostile human NPCs on storeys: climb stairs, walk lofts, chase across storeys.
+    # NPCs and animals on storeys: climb stairs, walk lofts, chase across storeys.
     'storey_npcs': {'files': ('tests/storey_npcs/test_sources.py',),
         'paths': ('tests/storey_npcs/', 'code/modules/multiz/storey_npcs.dm'), 'shared_paths': (
             'code/modules/multiz/storey_routes.dm',
             'code/modules/multiz/loft_storeys.dm',
             'code/game/mob/living/simple_animal/hostile/humans/human.dm',
+            'code/game/mob/living/simple_animal/simple_animal.dm',
+            'code/game/mob/living/simple_animal/hostile/tactical_ai.dm',
+            'code/game/mob/living/simple_animal/subtile_movement.dm',
             'code/__defines/turfs.dm')},
     # Building storeys up a house: loft walls, stairs from a storey, hillside steps.
     'storey_building': {'files': ('tests/storey_building/test_sources.py',),
@@ -831,7 +834,7 @@ SUITES = {
             'code/modules/1713/underground_excavation.dm')},
     # Rock storeys under the cellars: faces on demand, seeded veins, the floor index.
     'storey_rock': {'files': ('tests/storey_rock/test_sources.py', 'tests/storey_rock/test_ground_heat.py'),
-        'paths': ('tests/storey_rock/', 'code/modules/multiz/storey_rock.dm', 'code/modules/multiz/storey_rock_caverns.dm',
+        'paths': ('tests/storey_rock/', 'code/modules/multiz/storey_rock.dm', 'code/modules/multiz/storey_rock_caverns.dm', 'code/modules/multiz/storey_cave_fauna.dm',
                   'code/modules/multiz/storey_rock_sight.dm', 'docs/rock-storeys.md',
                   'code/modules/1713/ground_heat.dm', 'docs/ground-heat.md',
                   'icons/obj/ground_heat.dmi', 'tests/sprites/create_ground_heat.py'), 'shared_paths': (
