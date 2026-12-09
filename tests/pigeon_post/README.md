@@ -7,7 +7,7 @@ python3 tests/ecology_spawning/run_linux.py . tests/pigeon_post/probe.dm 240
 ```
 
 The native fixture verifies exact-home routing from the far edge of the region, the level limit,
-blocked and missing lofts, retraining, and payload admission. It also round-trips
+blocked and missing roosts, open sky at arrival and departure, retraining, and payload admission. A cellar beneath the roost does not block delivery. It also round-trips
 a trained pigeon and its loft through the production object exporter and loader
 in an unvisited chunk, with an untrained wild pigeon as a control. For client acceptance, craft an outdoor pigeon loft from soft wood,
 pull a live pigeon beside it, and select **Train Homing Pigeon**. Lead the bird

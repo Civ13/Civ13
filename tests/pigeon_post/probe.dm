@@ -76,6 +76,14 @@ var/post_probe_runtime = FALSE
 	post_probe_check(!P.pigeon_post_destination(), "blocked home cannot receive a bird")
 	barrier.density = FALSE
 	post_probe_check(P.pigeon_post_destination() == L, "clearing the loft restores the route")
+	var/obj/structure/loft/over_home = new(home)
+	post_probe_check(!P.pigeon_post_destination(), "an upper floor over the roost blocks arrivals")
+	qdel(over_home)
+	post_probe_check(P.pigeon_post_destination() == L, "removing the upper floor reopens arrivals")
+	var/obj/structure/loft/lower_floor = new(home)
+	lower_floor.storey = -1
+	post_probe_check(P.pigeon_post_destination() == L, "a floor beneath the ground is not an obstruction")
+	qdel(lower_floor)
 	qdel(L)
 	var/obj/structure/pigeon_loft/replacement = new(home)
 	post_probe_check(!P.pigeon_post_destination(), "replacement at the same coordinates does not inherit the old route")
@@ -113,6 +121,17 @@ var/post_probe_runtime = FALSE
 	letter.nodrop = TRUE
 	post_probe_check(!P.pigeon_post_deliver(H, letter, replacement) && letter.loc == H && P.loc == origin, "unreleasable paper stays in hand without moving the bird")
 	letter.nodrop = FALSE
+	var/obj/structure/loft/over_release = new(origin)
+	var/sent_under_cover = P.pigeon_post_deliver(H, letter, replacement)
+	post_probe_check(!sent_under_cover && P.loc == origin && letter.loc == H && H.item_is_in_hands(letter) && H.pulling == P, "release under an upper floor leaves the bird and letter with the sender")
+	qdel(over_release)
+	// Reset only the old mistake so the final open-air control still runs.
+	if (sent_under_cover)
+		P.forceMove(origin)
+		letter.forceMove(H)
+		H.r_hand = letter
+		H.pulling = P
+		P.pulledby = H
 	post_probe_check(get_dist(P, home) == 799 && P.pigeon_post_deliver(H, letter, replacement) && P.loc == home && letter.loc == home && !H.item_is_in_hands(letter) && !H.pulling && !P.pulledby, "delivery from 799 tiles away moves the original bird and sheet and clears the sender's hand and pull")
 
 	post_probe_save_roundtrip(home, origin, P, replacement)
