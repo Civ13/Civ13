@@ -128,6 +128,9 @@
 	var/decks = hull_storey_build_refusal(T, new_type) // naval/hull_storeys.dm
 	if (decks)
 		return decks
+	var/retired = storey_retired_level_build_refusal(T, new_type) // multiz/storey_levels_retired.dm
+	if (retired)
+		return retired
 	var/loft = storey_land_build_refusal(T, new_type, user) // multiz/storey_building.dm
 	if (loft)
 		return loft

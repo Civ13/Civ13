@@ -421,6 +421,8 @@ var/global/storey_migration_holding = FALSE
 	walk_on_climbs = FALSE
 	not_disassemblable = FALSE
 	no_floor_text = "It leads up to nothing: there is no floor above it."
+	// The way to the floor it leans onto (storey_levels_retired.dm); 0 when that floor is over the ladder itself.
+	var/lean_dir = 0
 
 /obj/structure/loft_stairs/upper_ladder/top_turf()
-	return get_turf(src)
+	return lean_dir ? get_step(src, lean_dir) : get_turf(src)

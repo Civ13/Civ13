@@ -69,12 +69,12 @@
 		for (var/obj/structure/loft_stairs/S in T)
 			if (S.from_storey == from)
 				return "Something already climbs from here."
-		if (loft_at(T, up))
+		if (storey_loft_under_roof_top(T, up)) // storey_levels_retired.dm: a rooftop goes up over them
 			return "There is no headroom for stairs under the loft. Build them beside it, climbing toward it."
 		return null
 	if (!(locate(/obj/roof) in T))
 		return "A loft goes under a roof: roof this tile first."
-	if (loft_at(T, up))
+	if (storey_loft_under_roof_top(T, up))
 		return up == 1 ? "There is already a loft floor over this tile." : "There is already a floor over this tile."
 	for (var/obj/structure/loft_stairs/S in T)
 		if (S.from_storey == from)
@@ -109,6 +109,7 @@
 		// Stairs from a storey stand on its floor, hidden from the storeys under it.
 		if (from > 0)
 			S.storey_fitting_put(from)
+		storey_roof_top_fit(get_turf(S)) // storey_levels_retired.dm
 		return TRUE
 	var/obj/structure/loft/P = O
 	P.storey = P.blocks ? max(1, from) : from + 1
@@ -116,6 +117,7 @@
 	P.invisibility = P.hide_level
 	P.loft_ghost_show()
 	storey_shadow_refresh(get_turf(P)) // storey_exterior.dm
+	storey_roof_top_fit(get_turf(P)) // storey_levels_retired.dm
 	return TRUE
 
 // Built stairs from the storey someone walks on climb to the next storey when

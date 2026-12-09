@@ -207,6 +207,14 @@
 		climb_stairs(stairs)
 		return
 	var/list/directions = ledge_climb_directions(dir)
+	// Onto the storey over a wall (multiz/storey_levels_retired.dm).
+	if (storey_ledge_climb_applies(src))
+		for (var/direction in directions)
+			if (storey_ledge_destination(src, direction))
+				storey_wall_climb(direction)
+				return
+		storey_wall_climb(directions.len ? directions[1] : dir)
+		return
 	for (var/direction in directions)
 		if (ledge_climb_destination(src, direction))
 			climb_ledge(direction)
@@ -247,13 +255,20 @@
 	if (a_intent != I_GRAB || get_active_hand())
 		return FALSE
 	var/turf/target = get_turf(A)
-	if (!target || (A != target && !istype(A, /obj/covers)))
+	if (!target || (A != target && !istype(A, /obj/covers) && !istype(A, /obj/structure/loft)))
 		return FALSE
 	var/turf/here = get_turf(src)
 	if (!here || target.z != here.z)
 		return FALSE
 	var/direction = get_dir(here, target)
 	if (!(direction in list(NORTH, SOUTH, EAST, WEST)) || get_step(here, direction) != target)
+		return FALSE
+	if (storey_ledge_climb_applies(src)) // multiz/storey_levels_retired.dm
+		if (!storey_ledge_destination(src, direction))
+			return FALSE
+		storey_wall_climb(direction)
+		return TRUE
+	if (istype(A, /obj/structure/loft))
 		return FALSE
 	if (!ledge_climb_destination(src, direction) && !ledge_under_shaft(src))
 		return FALSE // Not climbable and not in a hole: an ordinary wall click.
