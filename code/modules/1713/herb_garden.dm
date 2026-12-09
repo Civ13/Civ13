@@ -241,7 +241,8 @@
 	if (!T)
 		return
 	for (var/i = 1, i <= 3, i++)
-		new /obj/item/weapon/reagent_containers/food/snacks/grown/sunflower_seeds(T)
+		var/obj/item/weapon/reagent_containers/food/snacks/grown/sunflower_seeds/seeds = new(T)
+		seeds.loft_item_settle(user)
 	to_chat(user, SPAN_NOTICE("You shell \the [src] into three handfuls of sunflower seeds."))
 	qdel(src)
 
