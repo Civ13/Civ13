@@ -196,19 +196,20 @@ When a field is pumped dry, its springs stop and a well over it stops. Oil doesn
 ### Finding oil
 
 - **Seeps:** examine open ground. Over good and rich fields some tiles show dark, oily stains seeping up through the ground. A seep always marks a real field.
+- **Depth:** every field lies some storeys under the ground, and richer fields lie deeper: thin fields about 4 to 12 storeys down, good fields 8 to 20, rich fields 14 to 30. If you dig galleries in the rock (see [Galleries in the rock](Guide_to_Construction.md#galleries-in-the-rock)), the rock at a field's depth seeps oil when you examine it.
 - **Prospector's kit** (Steam Power; 2 iron, a shaft and leather): use it in hand on open natural ground. After about 20 seconds of augering it tells you how rich the field under you is, how much oil it has left, and which way the best field within about 24 tiles lies. It also tells you how many spits down the water lies there, how plentiful the ground water is and how far it has been drawn down.
-- **Seismic survey set** (Electricity; 3 steel, 2 copper and two springs, wrench): use it in hand on open natural ground. After about 30 seconds of recording it lists up to eight fields within about 24 tiles, richest and nearest first, with the direction to each and a tile near its centre.
+- **Seismic survey set** (Electricity; 3 steel, 2 copper and two springs, wrench): use it in hand on open natural ground. After about 30 seconds of recording it lists up to eight fields within about 24 tiles, richest and nearest first, with the direction to each, a tile near its centre and about how many storeys down it lies.
 
 ### Drilling a new well
 
 1. Build a **cable-tool derrick** (Steam Power; 30 soft wood planks, a drive belt and a shaft, hammer) on open natural ground over a field.
-2. Work its spring pole by hand. Each stroke takes five seconds, and a full bore takes about 30 minutes of strokes. A prime mover driving the derrick bores faster. Progress is kept if you stop.
-3. When the bore is done over a field, it leaves a **wellhead**. Wells and buckets use a wellhead just like a spring. If there is no field below, you get a dry hole.
+2. Work its spring pole by hand. Each stroke takes five seconds, and each storey down takes about two and a half minutes of strokes. The derrick bores down to the field, or as deep as it reaches (12 storeys), so a bore takes up to about 30 minutes. Examine it to see how far down it is. A prime mover driving the derrick bores faster. Progress is kept if you stop.
+3. When the bore is done over a field, it leaves a **wellhead**. Wells and buckets use a wellhead just like a spring. If there is no field below, you get a dry hole. If the field lies deeper than the derrick can reach, the bit comes up dry but the cuttings smell of oil: bring a rotary rig.
 4. Take the derrick down with a hammer and build a wooden oil well or pump jack on the wellhead.
 
 Striking a **rich** field with an uncased bore causes a **gusher**: oil sprays for about a minute, 1,000 units of the field are lost, oil covers the tiles around it, and a flame within two tiles sets it alight. Keep fire away from a drilling site.
 
-- **Rotary drilling rig** (Combustion; 20 steel, a gear set, a shaft and two bearings, all metal, wrench): bores three times as fast as the derrick. Use 5 steel sheets on it to run casing down the bore, so a rich strike does not gush.
+- **Rotary drilling rig** (Combustion; 20 steel, a gear set, a shaft and two bearings, all metal, wrench): bores three times as fast as the derrick and reaches 33 storeys down, deep enough for any field. Use 5 steel sheets on it to run casing down the bore, so a rich strike does not gush.
 - **Pump jack** (Combustion; 15 steel, a gear set, a shaft and a bearing, all metal, wrench): a well for a wellhead or spring that pumps 30 units a batch (about 900 an hour). It needs 2 cable power and pumps nothing without it. Examine it to see whether it has power. Take it down with a hammer for steel.
 
 ## Offshore drilling rigs
