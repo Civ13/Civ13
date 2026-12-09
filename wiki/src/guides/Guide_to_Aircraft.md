@@ -419,9 +419,9 @@ Gas works, gas holders and compressors join [factory pipe networks](Guide_to_Fac
 
 | Event | Effect |
 | --- | --- |
-| Shot from the ground under her deck | About half of shots passing under her strike her. Some hit whoever stands on that tile; most hole the gas cell over it, and each hole costs a quarter of its lift |
+| Shot from the ground under her deck | About half of shots passing under her strike her. Some hit whoever stands on that tile; most hole the gas cell over it, and each hole costs a quarter of its lift. An airship flying a whole level up (one lifted off from the top of a ladder on a land with levels above the ground) is harder to hit: half as often again for each level further down the shooter stands, and anything solid between them stops the shot |
 | Fire arrow, fire bolt or incendiary shot | The cell bursts into flame, lifts nothing more, and sets anyone under it alight |
-| Less lift than she needs | She stops and sinks a level at a time until cells are patched or replaced, people get off, or she comes to rest on the ground |
+| Less lift than she needs | She stops and sinks (a level at a time, if she flies a level up) until cells are patched or replaced, people get off, or she comes to rest on the ground |
 | Sinking onto a few trees | Her weight flattens trees under up to a quarter of her deck, but the branches tear the gas cells over them |
 | Sinking onto a forest | Trees under more than a quarter of her deck catch her in the canopy and tear her cells; she hangs there, and breaks up if that leaves her under half her lift |
 | Less than half the lift she needs | She breaks up and falls. Everyone and everything aboard drops to the ground under her and is hurt, and the deck, cells and helm are wrecked. Anyone falling onto a tree comes down beside its trunk a little less hurt |
