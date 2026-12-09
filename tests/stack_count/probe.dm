@@ -126,10 +126,15 @@ var/stackcount_runtime_error = FALSE
 	half.merge(A)
 	stackcount_check(A.amount == 20 && A.slot_count_badge == stack_count_badge(20, FALSE), "merged back shows 20")
 
-	// A deleted stack lets go of its badge.
+	// A deleted stack releases its badge before crossing into the garbage queue.
 	var/atom/movable/stack_count_badge/kept = A.slot_count_badge
+	var/obj/item/stack/material/stone/other = new(here, 20, FALSE)
+	other.forceMove(bag)
+	other.update_slot_count()
+	stackcount_check(other.slot_count_badge == kept && (kept in A.vis_contents) && (kept in other.vis_contents), "the two live stacks display the same cached badge")
 	qdel(A)
-	stackcount_check(!QDELETED(kept), "deleting a stack keeps the shared badge")
+	stackcount_check(!QDELETED(kept) && other.slot_count_badge == kept && (kept in other.vis_contents), "deleting one stack keeps the other stack's shared badge")
+	stackcount_check(!A.slot_count_badge && !(kept in A.vis_contents) && !(A in kept.vis_locs), "the queued stack and the globally cached badge have released both visual links")
 
 /proc/stackcount_sweep_checks()
 	var/turf/here = locate(2, 2, 1)

@@ -102,6 +102,10 @@
 		M.r_hand.update_held_icon()
 
 /obj/item/Destroy()
+	// Shared inventory badges must not retain a queued item through vis_locs.
+	if (slot_count_badge)
+		vis_contents -= slot_count_badge
+		slot_count_badge = null
 	if (extraction_surface_source?.service) extraction_surface_source.service.observe_disposal(src)
 	unregister_abandoned_item()
 	arcane_enchant_forget() // arcane_enchant.dm
