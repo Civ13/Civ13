@@ -68,6 +68,7 @@ class Food(NS):
     def __eq__(self, other): return self is other
     def __ne__(self, other): return self is not other
     def forceMove(self, loc): self.loc = loc
+    def loft_item_put_up(self, storey): self.storey = storey
     def mark_salted_meat(self):
         multiplier = 4 if path_is(self.type, FOOD + 'driedmeat') else 2
         self.salted_meat = True; self.decay *= multiplier; self.decaytimer *= multiplier
@@ -84,7 +85,7 @@ class Food(NS):
 class Fixture:
     def __init__(self):
         self.site = NS(type='/turf', x=1, y=1, z=1)
-        self.actor = NS(type='/mob/living/human', loc=self.site, z=1, hands=[], disabled=False, can_drop=True)
+        self.actor = NS(type='/mob/living/human', loc=self.site, z=1, hands=[], disabled=False, can_drop=True, storey=0)
         self.actor.incapacitated = lambda: self.actor.disabled
         self.actor.item_is_in_hands = lambda item: any(obj is item for obj in self.actor.hands)
         self.actor.canUnEquip = lambda item: self.actor.can_drop
@@ -92,9 +93,9 @@ class Fixture:
             self.actor.hands[:] = [obj for obj in self.actor.hands if obj is not item]
             item.loc = self.actor.loc
         self.actor.remove_from_mob = remove
-        self.board = NS(type=BOARD, loc=self.site, input=None, icon_state='cutting_board', deleted=False)
+        self.board = NS(type=BOARD, loc=self.site, input=None, icon_state='cutting_board', deleted=False, storey=0)
         self.touch_blocked = False
-        self.board.Adjacent = lambda user: not self.touch_blocked and user.z == self.board.loc.z and max(
+        self.board.Adjacent = lambda user: not self.touch_blocked and user.storey == self.board.storey and user.z == self.board.loc.z and max(
             abs(user.loc.x - self.board.loc.x), abs(user.loc.y - self.board.loc.y)) <= 1
         self.outputs, self.food_outputs, self.delays, self.parents = [], [], [], []
         self.after = lambda: True
@@ -108,7 +109,7 @@ class Fixture:
             QDELETED=lambda obj: obj is None or getattr(obj, 'deleted', False),
             isturf=lambda obj: getattr(obj, 'type', '') == '/turf',
             get_turf=lambda obj: obj.loc, get_dist=lambda user, site: max(abs(user.loc.x-site.x), abs(user.loc.y-site.y)),
-            persistence_admission_identity=self.epoch, persistence_save_in_progress=False,
+            storey_of=lambda atom: atom.storey, persistence_admission_identity=self.epoch, persistence_save_in_progress=False,
             persistence_active_operation=None, persistence_load_recovery_required=False,
             to_chat=lambda *args: None, playsound=lambda *args: None,
             parent_call=lambda: self.parents.append(True), qdel=delete, construct=self.construct,
@@ -135,7 +136,7 @@ class Fixture:
 
     def food(self, name, loc=None):
         return Food(type=FOOD + name, loc=loc, deleted=False, contents=[],
-                    rotten=False, decay=150000 if name.startswith('driedmeat') else 12000,
+                    storey=0, rotten=False, decay=150000 if name.startswith('driedmeat') else 12000,
                     decaytimer=0, rots=not name.startswith('driedmeat'), salted_meat=False,
                     raw=True, roasted=False, boiled=False, disgusting=False, satisfaction=-3,
                     non_vegetarian=True, radiation=0, bitesize=BITESIZE.get(name), biteamount=None,
@@ -192,6 +193,16 @@ class CuttingBoard(unittest.TestCase):
                 self.assertEqual(f.delays, [row['delay']] if row['delay'] else [])
                 self.assertAlmostEqual(sum(o.reagents.total_volume for o in f.food_outputs), 5)
                 f.cut(); self.assertEqual(len(f.outputs), row['count'])
+
+    def test_portions_remain_on_the_board_floor(self):
+        for storey in (0, 1):
+            with self.subTest(storey=storey):
+                f = Fixture()
+                f.actor.storey = f.board.storey = storey
+                f.load('meat')
+                f.cut()
+                self.assertEqual([(o.loc, o.storey) for o in f.food_outputs],
+                                 [(f.site, storey), (f.site, storey)])
 
     def test_occupied_unsupported_and_nonremovable_food_is_not_consumed(self):
         f = Fixture(); paid = f.load('meat'); refused = f.load('rawcutlet')

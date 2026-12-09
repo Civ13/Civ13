@@ -91,6 +91,33 @@
 	H.remove_from_mob(K); qdel(K)
 	cutting_clear(site)
 
+/proc/cutting_storey_probe(mob/living/human/H, turf/site, knife_path)
+	var/obj/structure/loft/floor = new(site)
+	for (var/upstairs in list(FALSE, TRUE))
+		var/obj/structure/cutting_board/food_fixture/B = new(site)
+		var/obj/item/weapon/reagent_containers/food/snacks/meat/food = new(H)
+		if (upstairs)
+			B.storey_fitting_put(floor.storey)
+			H.loft_floor = floor
+		cutting_check(H.put_in_active_hand(food), "same-storey worker holds food")
+		B.attackby(food, H)
+		cutting_check(B.input == food && food.loc == B, "board on the worker's storey accepts food")
+		var/obj/item/weapon/knife = new knife_path(H)
+		cutting_check(H.put_in_active_hand(knife), "same-storey worker holds knife")
+		B.attackby(knife, H)
+		var/cuts_here = 0
+		for (var/obj/item/weapon/reagent_containers/food/snacks/mince/output in site)
+			if (!QDELETED(output) && storey_of(output) == storey_of(B))
+				cuts_here++
+		cutting_check(!B.input && cutting_count(site, /obj/item/weapon/reagent_containers/food/snacks/mince) == 2 && cuts_here == 2, "prepared portions stay on the cutting board's storey ([upstairs ? "loft" : "ground"])")
+		H.remove_from_mob(knife)
+		qdel(knife)
+		qdel(B)
+		for (var/obj/item/weapon/reagent_containers/food/snacks/mince/output in site)
+			qdel(output)
+	H.loft_floor = null
+	qdel(floor)
+
 /world
 	hub = ""
 	hub_password = ""
@@ -285,5 +312,8 @@
 	cutting_check(abs(protein - paid_protein) < 0.001 && abs(cyanide - 2) < 0.001 && abs(food_poison - paid_food_poison) < 0.001, "output shares preserve total paid protein and poison without constructor nutrition")
 	cutting_check(paid_effects["radiation"] > 0 && abs(radiation_eaten - paid_effects["radiation"]) < 0.001, "outputs split the input's radiation instead of copying it ([radiation_eaten] vs [paid_effects["radiation"]])")
 	cutting_check(paid_effects["satisfaction"] < 0 && mood_eaten >= paid_effects["satisfaction"], "outputs split the input's mood instead of multiplying it ([mood_eaten] vs [paid_effects["satisfaction"]])")
-	text2file("PASS: cutting-board trace conservation/refusal, live food, original yields, elapsed age, salt/reagents, subtype refusal, concurrency, rejections and actual child save/load", "food_result.txt")
+	H.remove_from_mob(K); qdel(K)
+	cutting_clear(site)
+	cutting_storey_probe(H, site, knife_path)
+	text2file("PASS: cutting-board trace conservation/refusal, live food, original yields, elapsed age, salt/reagents, subtype refusal, concurrency, rejections, same-storey output and actual child save/load", "food_result.txt")
 	del(world)
