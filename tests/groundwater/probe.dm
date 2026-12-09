@@ -3,6 +3,8 @@
 // python3 tests/ecology_spawning/run_linux.py . tests/groundwater/probe.dm
 // Off a continent nothing changes; on Gaia wells and springs draw on a shared
 // basin that sinks the water table, stops springs, and refills with time.
+// Over salt beds (salt_ground.dm) deep wells draw brine and the rock holds
+// rock salt.
 /world
 	hub = ""
 	hub_password = ""
@@ -100,3 +102,34 @@ var/gw_runtime_error = FALSE
 	B.stored = B.capacity * 0.5
 	var/report = prospect_report(T)
 	gw_check(findtext(report, "Water lies about") && findtext(report, "Ground water hereabouts is") && findtext(report, "drawn down"), "auger_reads_the_ground_water")
+
+	// Salt ground: a deep well over a salt bed draws brine; the ground shows it.
+	var/area/world_area = get_area(T)
+	world_area.climate = "desert"
+	var/turf/salty = null
+	var/turf/fresh = null
+	for (var/turf/S in block(locate(1, 1, 1), locate(80, 80, 1)))
+		if (!salty && salt_ground_at(S))
+			salty = S
+		if (!fresh && !salt_ground_at(S))
+			fresh = S
+	gw_check(salty && fresh, "salt_beds_in_the_seed")
+	gw_check(salt_ground_at(salty) == salt_ground_at(locate(salty.x - (salty.x - 1) % 8, salty.y - (salty.y - 1) % 8, 1)), "salt_bed_covers_its_cell")
+	var/obj/structure/sink/well/deep = new(salty)
+	deep.dug_depth = 4
+	var/obj/item/weapon/reagent_containers/glass/bucket/pail = new(salty)
+	var/salt = deep.brine_fill(pail, 100)
+	gw_check(salt == 8 && pail.reagents.get_reagent_amount("sodiumchloride") == 8, "deep_well_on_a_salt_bed_draws_brine ([salt])")
+	deep.dug_depth = 2
+	gw_check(!deep.brine_fill(pail, 100), "shallow_well_stays_fresh")
+	var/obj/structure/sink/well/plain = new(fresh)
+	plain.dug_depth = 6
+	gw_check(!plain.brine_fill(pail, 100), "no_brine_off_salt_beds")
+	gw_check(findtext(well_earth_text(salty, 1), "smells of salt") && !findtext(well_earth_text(fresh, 1), "salt"), "digger_smells_the_salt")
+	gw_check(findtext(prospect_report(salty), "Salt crusts") && !findtext(prospect_report(fresh), "Salt crusts"), "auger_finds_salt_crusts")
+	gw_check(salt_rock_chance(salty, 1) == 30 && !salt_rock_chance(salty, 2) && !salt_rock_chance(fresh, 1), "rock_salt_in_shallow_rock_of_salt_beds")
+	var/obj/item/weapon/reagent_containers/food/condiment/saltpile/rock/lump = rock_storey_drop(salty, -3, /obj/item/weapon/reagent_containers/food/condiment/saltpile/rock, 3)
+	var/lumps = 0
+	for (var/obj/item/weapon/reagent_containers/food/condiment/saltpile/rock/L in salty)
+		lumps++
+	gw_check(istype(lump) && lumps == 3 && lump.reagents.get_reagent_amount("sodiumchloride") == 40, "rock_salt_breaks_out_in_lumps")

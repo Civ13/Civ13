@@ -82,6 +82,13 @@
 // What a digger can tell about the water from the earth at a given depth.
 /// Returns text describing how wet the earth at the bottom of a dig at turf T is, given its depth.
 /proc/well_earth_text(turf/T, depth)
+	. = well_earth_wet_text(T, depth)
+	// A salt bed shows in the earth (salt_ground.dm).
+	if (salt_ground_at(T))
+		. += " The earth smells of salt."
+
+/// Returns how wet the earth at the bottom of a dig at turf T is, given its depth.
+/proc/well_earth_wet_text(turf/T, depth)
 	var/gap = well_water_table(T) - depth
 	if (gap < 0)
 		return "Water seeps into the bottom."
@@ -208,6 +215,7 @@
 /obj/structure/sink/proc/dug_examine(mob/user)
 	if (!within_reach(src, user, 2))
 		return
+	salt_ground_examine(user) // salt_ground.dm
 	if (!dug_depth)
 		groundwater_spring_examine(user) // groundwater_basins.dm
 		return
@@ -1120,13 +1128,15 @@
 	if (W.dirty && watertype == "water" && istype(src, /obj/structure/well_fitting/pump) && W.civic_well_available())
 		treated = clamp(W.civic_filter_remaining, 0, amount)
 		W.civic_filter_remaining -= treated
+	// A deep well over a salt bed draws brine (salt_ground.dm).
+	var/brine_salt = W.brine_fill(RG, amount)
 	if (W.dirty)
 		var/germs = (amount - treated) * 0.05 + treated * 0.01
 		RG.reagents.add_reagent("cholera", germs)
 		RG.note_food_toxin("unboiled water from a dirty [W.name] (fecal waste nearby) at ([W.x],[W.y],[W.z])")
-		RG.reagents.add_reagent(watertype, amount - germs)
+		RG.reagents.add_reagent(watertype, amount - germs - brine_salt)
 	else
-		RG.reagents.add_reagent(watertype, amount)
+		RG.reagents.add_reagent(watertype, amount - brine_salt)
 	W.volume -= amount
 	W.update_icon()
 	if (treated > 0 && operator)

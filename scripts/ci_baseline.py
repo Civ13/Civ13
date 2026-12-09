@@ -832,9 +832,10 @@ SUITES = {
             'code/modules/multiz/structures.dm',
             'code/modules/1713/tools.dm',
             'code/modules/1713/underground_excavation.dm')},
-    # Groundwater basins: wells and springs share a seeded supply (phase 2c).
+    # Groundwater basins and salt ground: wells and springs share a seeded supply, brine and rock salt (phase 2c).
     'groundwater': {'files': ('tests/groundwater/test_sources.py',),
-        'paths': ('tests/groundwater/', 'code/modules/1713/groundwater_basins.dm', 'docs/groundwater.md'), 'shared_paths': (
+        'paths': ('tests/groundwater/', 'code/modules/1713/groundwater_basins.dm', 'docs/groundwater.md', 'code/modules/1713/salt_ground.dm', 'docs/salt-ground.md'), 'shared_paths': (
+            'code/modules/multiz/storey_rock.dm',
             'code/modules/1713/dug_wells.dm',
             'code/modules/1713/prospecting.dm',
             'code/game/objects/structures/watercloset.dm')},
