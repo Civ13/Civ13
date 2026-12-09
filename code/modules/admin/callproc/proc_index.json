@@ -17547,6 +17547,8 @@
 ":level_change_load_problem": ["atom/movable/A, ladder = FALSE, carries = 0, mob/living/hauler = null", "Returns text explaining why load A cannot be moved between levels, or null if it can."],
 ":level_report_counts": ["z", "Returns the counts of formed and open cells on level z for the level report."],
 ":level_report_name": ["z", "Returns the name used for level z in the level report."],
+":lift_platform_on_storey": ["turf/T, storey", "Finds the lift platform that can cover a hole on the specified storey."],
+":lift_shaft_open": ["turf/T", "Returns TRUE when the shaft can pass from T to the physical level below."],
 ":lift_stop_open": ["turf/T", "Returns TRUE when turf T is open enough for a lift to stop at."],
 ":lift_turf_on": ["turf/T, z", "Returns the turf at the same x and y as T on level z, or null."],
 ":light_fuel_fat_used": ["obj/item/weapon/reagent_containers/food/snacks/animalfat/F", "Consumes animal fat F after it has been used as light fuel."],

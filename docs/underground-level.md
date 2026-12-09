@@ -57,6 +57,14 @@ see its underground before the cells load, counts every one the map may add.
 `BUILDING_EXTRA_LEVELS` is 15: ten open-air levels and four underground ones
 over a single-level map. Tools needed to go deeper are later work.
 
+## Lifts in dug shafts
+
+A lift can travel between the surface and a cave, or between cave levels,
+through dug openings lined up in the same column. Leave each opening clear
+and open any floor hatches before moving the lift. Closed hatches, flooring,
+and fixed obstructions still block the shaft. The platform holds riders at
+the hole only while it is at that stop. Use an iron lift car for heavy cargo.
+
 ## What each depth holds
 
 Every depth has its own ore table (`underground_ores.dm`). Its factor
