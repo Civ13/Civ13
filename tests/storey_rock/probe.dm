@@ -338,6 +338,10 @@ var/storey_rock_probe_checks = 0
 	var/obj/structure/sink/puddle/nomosquitoes/cave/pool = new(pool_turf)
 	pool.storey_fitting_put(-6)
 	storey_rock_probe_assert(storey_of(pool) == -6 && pool.volume == 1000, "pool_on_its_storey")
+	pool.volume = 500
+	pool.seeped_at = world.time - 1200
+	pool.refill()
+	storey_rock_probe_assert(pool.volume == 550, "pool_seeps_back_25_a_minute ([pool.volume])")
 	var/obj/structure/cave_lava/lava = new(pool_turf)
 	lava.storey_fitting_put(-26)
 	storey_rock_probe_assert(lava.density && storey_of(lava) == -26 && lava.light_range == 3, "lava_blocks_and_glows")

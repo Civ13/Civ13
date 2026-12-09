@@ -124,12 +124,25 @@ var/global/rock_cavern_opened = 0
 	max_volume = 1000
 	volume = 1000
 
-// Seeps back from the rock slowly: once a minute, not every six seconds.
+// When it last seeped back; runtime only.
+/obj/structure/sink/puddle/nomosquitoes/cave/var/tmp/seeped_at = 0
+
+// Seeps back from the rock slowly, 25 units a minute, worked out when someone
+// next uses it instead of on a timer.
 /obj/structure/sink/puddle/nomosquitoes/cave/refill()
-	if (!well_pauses_recharge() && volume < max_volume)
-		volume = min(max_volume, volume + 25)
-	spawn(600)
-		refill()
+	var/minutes = seeped_at ? round((world.time - seeped_at) / 600) : 0
+	if (!seeped_at || minutes > 0)
+		seeped_at = seeped_at ? seeped_at + minutes * 600 : world.time
+	if (minutes > 0 && volume < max_volume && !well_pauses_recharge())
+		volume = min(max_volume, volume + minutes * 25)
+
+/obj/structure/sink/puddle/nomosquitoes/cave/attackby(obj/item/O, mob/user)
+	refill()
+	return ..()
+
+/obj/structure/sink/puddle/nomosquitoes/cave/attack_hand(mob/user)
+	refill()
+	return ..()
 
 //////// Molten rock ////////
 
