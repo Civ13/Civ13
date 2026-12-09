@@ -709,7 +709,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 			to_chat(user, SPAN_WARNING(why))
 			return
 		user.visible_message(SPAN_NOTICE("[user] starts putting [SA] in harness..."), SPAN_NOTICE("You start putting [SA] in harness..."))
-		if (!do_after(user, 30, src) || hitch_refusal(SA) || !Adjacent(SA))
+		if (!do_after(user, 30, src) || !can_handle(user) || !user.Adjacent(SA) || !Adjacent(SA) || hitch_refusal(SA))
 			return
 		if (!can_fit_lane(SA))
 			to_chat(user, SPAN_WARNING("There is no room ahead of \the [src] for another animal."))
@@ -731,7 +731,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 			if (L.buckled || L.anchored)
 				return
 		user.visible_message(SPAN_NOTICE("[user] starts putting [M] on \the [src]..."), SPAN_NOTICE("You start putting [M] on \the [src]..."))
-		if (!do_after(user, 30, src) || is_aboard(M) || !Adjacent(M))
+		if (!do_after(user, 30, src) || !can_handle(user) || !user.Adjacent(M) || !Adjacent(M) || is_aboard(M))
 			return
 		if (complete_load(M, user))
 			user.visible_message(SPAN_NOTICE("[user] puts [M] on \the [src]."), SPAN_NOTICE("You put [M] on \the [src]."))

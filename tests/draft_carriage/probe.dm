@@ -434,6 +434,7 @@ var/carriage_owners_about = FALSE
 		carriage_cart_checks()
 		carriage_hitch_checks()
 		carriage_hitched_load_checks()
+		carriage_moving_load_reach_checks()
 		carriage_boarding_hands_checks()
 	catch(var/exception/e)
 		carriage_check(FALSE, "exception [e] [e.file]:[e.line]")
