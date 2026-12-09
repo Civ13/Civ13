@@ -7631,7 +7631,7 @@
 "/obj/item/weapon/doctor_handbook:pick_severity_by_percent": ["var/percent", "Returns the severity index for a damage percent."],
 "/obj/item/weapon/doctor_handbook:write_medical_record": ["mob/living/human/user, mob/living/human/H", "Writes H's medical record onto a blank paper in user's other hand. Returns the paper, or null."],
 "/obj/item/weapon/dogtag:self_name": ["", "Sets the dog tag name and description from its tag name and faction."],
-"/obj/item/weapon/farmers_almanac:almanac_text": ["area/A, local_temp, turf/sky_at", "Builds the almanac page text for area A, local temperature and sky conditions at sky_at."],
+"/obj/item/weapon/farmers_almanac:almanac_text": ["area/A, local_temp, atom/sky_at", "Builds the almanac page text for area A, local temperature and sky conditions at sky_at."],
 "/obj/item/weapon/fire_beater:beat_fire": ["obj/effect/fire/F, mob/user", "Swings the beater at fire F. Returns TRUE when the swing was made."],
 "/obj/item/weapon/fire_beater:beat_mob": ["mob/living/L, mob/user", "Beats flames off burning mob L. Returns TRUE when the swing was made."],
 "/obj/item/weapon/fire_beater:ready_to_beat": ["mob/user", "Returns TRUE and starts the cooldown when the beater may be swung now."],

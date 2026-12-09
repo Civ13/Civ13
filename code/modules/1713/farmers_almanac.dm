@@ -274,9 +274,9 @@ var/global/list/farmers_almanac_harvest_cache = null
 		var/datum/topic_state/reader/farmers_almanac/reader_state = new(src, user)
 		ui = new /datum/nanoui/tgui/snapshot/farmers_almanac(user, src, ui_key, "farmers_almanac.tmpl", "Farmer's Almanac", 620, 640, _state = reader_state)
 		ui.use_on_close_logic(FALSE)
-	ui.legacy_snapshot = almanac_text(A, local_temp, T)
+	ui.legacy_snapshot = almanac_text(A, local_temp, user)
 	ui.plain_page = ui.plain_page || user.client.modern_ui_failed
-	ui.set_initial_data(ui.plain_page ? list() : almanac_data(A, local_temp, T))
+	ui.set_initial_data(ui.plain_page ? list() : almanac_data(A, local_temp, user))
 	ui.open()
 
 /datum/nanoui/tgui/snapshot/farmers_almanac
@@ -295,7 +295,7 @@ var/global/list/farmers_almanac_harvest_cache = null
 /datum/topic_state/reader/farmers_almanac/bound_to(datum/expected_subject, mob/expected_reader)
 	return ..() && expected_reader && expected_reader.client == reader_client
 
-/obj/item/weapon/farmers_almanac/proc/almanac_data(area/A, local_temp, turf/sky_at)
+/obj/item/weapon/farmers_almanac/proc/almanac_data(area/A, local_temp, atom/sky_at)
 	var/climate = A.climate
 	var/sheltered = A.location == AREA_INSIDE || (sky_at && !weather_instrument_open(sky_at))
 	var/list/season_ids = list(SEASON_SPRING, SEASON_SUMMER, SEASON_FALL, SEASON_WINTER, SEASON_WET, SEASON_DRY)
@@ -323,7 +323,7 @@ var/global/list/farmers_almanac_harvest_cache = null
 		"crops" = farmers_almanac_rows(climate, !!map, farmers_almanac_climate_matters()))
 
 /// Builds the almanac page text for area A, local temperature and sky conditions at sky_at.
-/obj/item/weapon/farmers_almanac/proc/almanac_text(area/A, local_temp, turf/sky_at)
+/obj/item/weapon/farmers_almanac/proc/almanac_text(area/A, local_temp, atom/sky_at)
 	var/climate = A.climate
 	var/inside = (A.location == AREA_INSIDE)
 	var/sheltered = inside || (sky_at && !weather_instrument_open(sky_at))
@@ -335,7 +335,7 @@ var/global/list/farmers_almanac_harvest_cache = null
 	dat += "<h2>Farmer's Almanac</h2>"
 	dat += "<p>Region: <b>[table ? farmers_almanac_climate_name(climate) : "Unrecorded lands"]</b>[sheltered ? " (sheltered)" : ""]<br>"
 	dat += "Season: <b>[farmers_almanac_season_name(season)]</b><br>"
-	// The weather over the reader's own tile: a storm covers part of a zone.
+	// Read the sky from the reader's position, including their storey.
 	var/sky = sky_at ? weather_look_at(sky_at) : replacetext(A.icon_state, "rad_", "")
 	dat += "Sky: <b>[sheltered ? "sheltered" : farmers_almanac_weather_phrase(sky)]</b><br>"
 	if (sky_at && !sheltered)

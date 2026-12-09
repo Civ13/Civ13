@@ -119,9 +119,9 @@ class FarmersAlmanacTests(unittest.TestCase):
     def test_in_hand_opens_a_bound_snapshot_with_classic_fallback(self):
         entry = body(ALMANAC, '/obj/item/weapon/farmers_almanac/attack_self(mob/user)')
         self.assertLess(entry.index('if (!A)'), entry.index('open_reader_ui(user, src'))
-        self.assertIn('ui.legacy_snapshot = almanac_text(A, local_temp, T)', entry)
+        self.assertIn('ui.legacy_snapshot = almanac_text(A, local_temp, user)', entry)
         self.assertIn('user.client.modern_ui_failed', entry)
-        self.assertIn('almanac_data(A, local_temp, T)', entry)
+        self.assertIn('almanac_data(A, local_temp, user)', entry)
         self.assertIn('fixed_classic_page = TRUE', ALMANAC)
 
     def test_both_readers_treat_overhead_cover_as_shelter(self):
