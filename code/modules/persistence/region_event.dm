@@ -30,6 +30,8 @@ var/global/list/event_stash_registry = list()
 	var/origins_loaded = FALSE
 	// In-memory identity for each trip, including older slot-less arrivals.
 	var/list/arrival_notes = list()
+	// One offered link per account. Its home takes effect when the client follows it.
+	var/list/offered_arrivals = list()
 
 /datum/region_event/proc/configure()
 	configured = TRUE
@@ -283,7 +285,8 @@ var/global/list/event_stash_registry = list()
 				refused += "[C.key] [why]"
 				to_chat(H, SPAN_WARNING("You could not be sent to the event: you [why]. Ask an admin to try again."))
 				continue
-			if(!event_stash_character(H, C.owner_key(), event_id, mode))
+			// Until the client link opens, reclaim should put the body back where it stood.
+			if(!event_stash_character(H, C.owner_key(), event_id))
 				refused += "[C.key] could not be kept safe"
 				continue
 			slot = owner_key_slot(H.persistence_owner_ckey)
@@ -303,7 +306,7 @@ var/global/list/event_stash_registry = list()
 	for(var/client/C in sending)
 		if(!C) continue
 		to_chat(C, SPAN_NOTICE("You are going to [html_encode(region_event_name(event_id))] for an event. Your character here is kept safe and unchanged until you come back."))
-		region_event_link(C, event_id, null, ckeys[C.ckey])
+		region_event_link(C, event_id, mode, ckeys[C.ckey])
 
 // A route or a peer reply can arrive after a retry has replaced the departure.
 /proc/event_same_departure(mob/current_body, mob/departing_body, obj/structure/event_stash/stash, slot)
@@ -319,12 +322,17 @@ var/global/list/event_stash_registry = list()
 	var/datum/arrival = region_event.arrival_notes[ckey]
 	var/url = shard_group.prepare_player_link(C, id, TRUE)
 	if(C && url && !isnull(departure_slot))
-		if(!event_same_departure(C?.mob, departing_body, S, departure_slot)) return
-		var/list/traveler = list()
-		traveler[ckey] = departure_slot
-		if(!region_event.tell(id, "event_arrive", list("origin" = shard_group.region, "ckeys" = json_encode(traveler))))
-			log_game("Event: [id] did not take [ckey]'s arrival note; it will ask the world directory instead.")
-		if(!event_same_departure(C?.mob, departing_body, S, departure_slot)) return
+		if(event_same_departure(C?.mob, departing_body, S, departure_slot))
+			var/list/traveler = list()
+			traveler[ckey] = departure_slot
+			var/list/reply = region_event.tell(id, "event_arrive", list("origin" = shard_group.region, "ckeys" = json_encode(traveler), "offer" = 1))
+			if(!reply)
+				log_game("Event: [id] did not take [ckey]'s arrival note; it will ask the world directory instead.")
+			else if(istext(reply["ticket"]))
+				var/separator = findtext(url, "?") ? "&" : "?"
+				url += "[separator]event_arrival=[url_encode(reply["ticket"])]"
+		if(!event_same_departure(C?.mob, departing_body, S, departure_slot))
+			url = null
 	else if(C && url && region_event_world())
 		if(arrival != region_event.arrival_notes[ckey]) return
 		var/list/record = region_event.origins[ckey]
@@ -335,6 +343,8 @@ var/global/list/event_stash_registry = list()
 				log_game("Event: [id] did not take [ckey]'s return note; their departure choice applies.")
 			if(arrival != region_event.arrival_notes[ckey]) return
 	if(shard_group.open_player_link(C, url))
+		if(departure_slot && mode == EVENT_RETURN_BED && !QDELETED(S) && S.body() == departing_body)
+			S.return_mode = mode
 		if(region_event_world() && (ckey in region_event.origins) && arrival == region_event.arrival_notes[ckey])
 			region_event.origins -= ckey
 			region_event.arrival_notes -= ckey
@@ -354,14 +364,30 @@ var/global/list/event_stash_registry = list()
 // Event world: sending players home.
 
 // Slot-less arrivals can still go home with their original return setting.
-/datum/region_event/proc/remember_origin(account, home, slot)
+/datum/region_event/proc/arrival_record(account, home, slot)
 	if(!istext(account) || !length(account) || length(account) > 64 || account != ckey(account)) return
 	if(!istext(home) || !(home in shard_group.peers) || region_event_peer(home)) return
-	arrival_notes[account] = new /datum
 	if(isnum(slot) && slot == round(slot) && slot >= 1 && slot <= character_slots_max)
-		origins[account] = list("home" = home, "slot" = slot)
-	else
-		origins[account] = home
+		return list("home" = home, "slot" = slot)
+	return home
+
+/datum/region_event/proc/remember_origin(account, home, slot)
+	var/record = arrival_record(account, home, slot)
+	if(!record) return
+	offered_arrivals -= account
+	arrival_notes[account] = new /datum
+	origins[account] = record
+
+// Called on the event world at login. The client supplies only the offered
+// ticket; its account, home and character slot come from the two worlds.
+/datum/region_event/proc/accept_arrival(account, ticket)
+	if(!region_event_world() || !istext(ticket) || length(ticket) != 32) return FALSE
+	load_origins()
+	var/list/offer = offered_arrivals[account]
+	if(!offer || offer["ticket"] != ticket) return FALSE
+	remember_origin(account, offer["home"], offer["slot"])
+	save_origins()
+	return TRUE
 
 /datum/region_event/proc/load_origins()
 	if(origins_loaded) return
@@ -378,12 +404,21 @@ var/global/list/event_stash_registry = list()
 		var/record = saved[account]
 		if(islist(record))
 			remember_origin(account, record["home"], record["slot"])
+			var/list/offer = record["offer"]
+			if(islist(offer) && istext(offer["ticket"]) && length(offer["ticket"]) == 32 && arrival_record(account, offer["home"], offer["slot"]))
+				offered_arrivals[account] = offer
 		else
 			remember_origin(account, record, null)
 
 /datum/region_event/proc/save_origins()
 	if(fexists(EVENT_ORIGINS_FILE)) fdel(EVENT_ORIGINS_FILE)
-	if(origins.len) text2file(json_encode(origins), EVENT_ORIGINS_FILE)
+	var/list/saved = origins.Copy()
+	for(var/account in offered_arrivals)
+		var/list/record = origins[account]
+		var/list/entry = islist(record) ? record.Copy() : list("home" = origins[account])
+		entry["offer"] = offered_arrivals[account]
+		saved[account] = entry
+	if(saved.len) text2file(json_encode(saved), EVENT_ORIGINS_FILE)
 
 // The land a player at this event goes home to.
 /datum/region_event/proc/origin_of(ckey)
@@ -450,6 +485,16 @@ var/global/list/event_stash_registry = list()
 	if(!islist(ckeys) || ckeys.len > 500)
 		return list("ok" = 0)
 	region_event.load_origins()
+	// Older sources send an immediate arrival. A source requesting an offer
+	// can carry the ticket to the event without replacing an earlier trip.
+	if(input["offer"] && ckeys.len == 1)
+		var/account = ckeys[1]
+		var/slot = ckeys[account]
+		if(!region_event.arrival_record(account, origin, slot)) return list("ok" = 0)
+		var/ticket = md5("[account]|[world.realtime]|[world.time]|[rand(1, 1000000000)]|\ref[src]")
+		region_event.offered_arrivals[account] = list("ticket" = ticket, "home" = origin, "slot" = slot)
+		region_event.save_origins()
+		return list("ok" = 1, "ticket" = ticket)
 	for(var/account in ckeys)
 		if(istext(account))
 			region_event.remember_origin(account, origin, ckeys[account])

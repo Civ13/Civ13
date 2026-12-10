@@ -226,7 +226,17 @@ var/event_regions_probe_checks = 0
 	open_link(url)
 		if(!..()) return FALSE
 		mode_at_link = return_stash?.return_mode
-		linked_to = url
+		var/separator = findtext(url, "?")
+		linked_to = separator ? copytext(url, 1, separator) : url
+		if(separator)
+			var/list/options = params2list(copytext(url, separator + 1))
+			var/home = shard_group.region
+			var/kind = shard_group.kind
+			shard_group.region = linked_to
+			shard_group.kind = shard_group.peers[linked_to]["kind"]
+			event_regions_probe_assert(region_event.accept_arrival(ckey, options["event_arrival"]), "connected_with_matching_offer")
+			shard_group.region = home
+			shard_group.kind = kind
 		return TRUE
 
 var/global/probe_delay_arrival_reply = FALSE
@@ -234,6 +244,7 @@ var/global/probe_delay_arrival_reply = FALSE
 // Only client I/O and the transport are substituted. Both worlds' ordinary
 // message handlers consume the fields produced by their peers' send loops.
 /proc/probe_event_deliver(destination, action, list/fields)
+	if(!region_event.ready()) return null
 	fields["token"] = region_event.token
 	var/home = shard_group.region
 	var/kind = shard_group.kind
@@ -246,7 +257,7 @@ var/global/probe_delay_arrival_reply = FALSE
 	if(probe_delay_arrival_reply && action == "event_arrive")
 		probe_delay_arrival_reply = FALSE
 		sleep(2)
-	return result["ok"]
+	return result["ok"] ? result : null
 
 /proc/probe_event_refused_bed_return()
 	var/datum/event_trip_client/C = new
@@ -357,7 +368,7 @@ var/global/probe_delay_arrival_reply = FALSE
 	event_regions_probe_assert(bed.valid_character_bed(H) && bed.loc != departure, "disconnected_refusal_has_distinct_bed")
 	probe_region_event_send(null, list(C), "fair", "bed")
 	var/obj/structure/event_stash/S = event_stash_of(H.persistence_owner_ckey)
-	event_regions_probe_assert(S && S.body() == H && S.return_mode == "bed", "queued_departure_keeps_bed_choice")
+	event_regions_probe_assert(S && S.body() == H && S.return_mode == "spot", "unopened_departure_keeps_original_tile")
 	C.mob = null
 	sleep(3)
 	event_regions_probe_assert(!C.linked_to && C.attempted == "fair" && S.body() == H && item.loc == H, "disconnected_refusal_keeps_body_until_reclaim")
@@ -366,6 +377,60 @@ var/global/probe_delay_arrival_reply = FALSE
 	var/list/bodies = map_storage.local_character_bodies(H.persistence_owner_ckey)
 	event_regions_probe_assert(bodies.len == 1 && bodies[1] == H && !event_stash_of(H.persistence_owner_ckey) && item.loc == H, "refused_disconnected_character_keeps_identity_and_item")
 
+/proc/probe_disconnect_after_arrival_note()
+	var/datum/event_trip_client/trip = new
+	trip.ckey = "moss"
+	trip.slot = 2
+	var/mob/living/human/H = event_regions_probe_actor(12, 16, trip.owner_key())
+	trip.mob = H
+	var/turf/spot = H.loc
+	var/obj/structure/bed/bed = new(locate(13, 16, 1))
+	bed.persistence_bed_owner_ckey = H.persistence_owner_ckey
+	var/obj/item/weapon/hammer/item = new(H)
+	var/datum/event_trip_client/peer = new
+	peer.ckey = "sedge"
+	peer.mob = event_regions_probe_actor(16, 15, peer.owner_key())
+	var/datum/transfer_bridge/previous_bridge = transfer_bridge
+	var/datum/transfer_bridge/event_probe_directory/directory = new
+	transfer_bridge = directory
+	shard_group.region = "land"
+	shard_group.kind = "LAND"
+	shard_group.peers["north"] = list("kind" = "LAND", "state" = "UP")
+	probe_delay_arrival_reply = TRUE
+	probe_region_event_send(null, list(trip, peer), "fair", "bed")
+	var/obj/structure/event_stash/stash = event_stash_of(H.persistence_owner_ckey)
+	event_regions_probe_assert(stash?.body() == H && item.loc == H && !trip.linked_to && trip.attempted == "fair" && region_event.offered_arrivals[trip.ckey] && !(trip.ckey in region_event.origins), "peer_offered_arrival_before_client_link")
+	event_regions_probe_assert(peer.linked_to == "fair" && event_stash_of(peer.owner_key()).return_mode == "bed", "other_traveler_link_opened_with_bed_return")
+	trip.mob = null
+	sleep(3)
+	event_regions_probe_assert(!trip.linked_to && stash?.body() == H, "detached_before_client_link")
+	event_regions_probe_assert(stash.release() && item.loc == H, "reclaimed_same_character_and_item")
+	event_regions_probe_assert(H.loc == spot && H.loc != bed.loc, "unopened_trip_reclaims_at_departure")
+	directory.home = "north"
+	shard_group.region = "fair"
+	shard_group.kind = "EVENT"
+	region_event = new
+	event_regions_probe_assert(region_event.configure() && region_event.origin_of(peer.ckey) == "land", "successful_peer_kept_home_after_restart")
+	var/datum/event_trip_client/independent = new
+	independent.ckey = trip.ckey
+	probe_region_event_send_home(null, list(independent), null)
+	event_regions_probe_assert(independent.linked_to == "north", "unopened_trip_uses_current_directory_home")
+	// A delayed login with the old ticket cannot consume a new trip for the
+	// same account, even when the new offer has the same home and slot.
+	var/old_ticket = region_event.offered_arrivals[trip.ckey]["ticket"]
+	var/list/later = probe_event_deliver("fair", "event_arrive", list("origin" = "land", "ckeys" = json_encode(list("moss" = 2)), "offer" = 1))
+	region_event = new
+	event_regions_probe_assert(!region_event.accept_arrival(trip.ckey, old_ticket) && !region_event.accept_arrival(peer.ckey, later["ticket"]), "old_or_other_account_cannot_claim_offer")
+	event_regions_probe_assert(region_event.accept_arrival(trip.ckey, later["ticket"]) && !region_event.accept_arrival(trip.ckey, later["ticket"]), "matching_trip_consumed_once_after_reload")
+	region_event = new
+	event_regions_probe_assert(region_event.origin_of(trip.ckey) == "land" && region_event.origins[trip.ckey]["slot"] == 2, "completed_trip_keeps_slot_after_reload")
+	var/list/unused = probe_event_deliver("fair", "event_arrive", list("origin" = "north", "ckeys" = json_encode(list("moss" = 1)), "offer" = 1))
+	region_event = new
+	event_regions_probe_assert(region_event.origin_of(trip.ckey) == "land" && region_event.origins[trip.ckey]["slot"] == 2, "unopened_later_offer_keeps_previous_trip")
+	probe_event_deliver("fair", "event_arrive", list("origin" = "north", "ckeys" = json_encode(list("moss" = 1))))
+	event_regions_probe_assert(!region_event.accept_arrival(trip.ckey, unused["ticket"]) && region_event.origin_of(trip.ckey) == "north" && region_event.origins[trip.ckey]["slot"] == 1, "newer_legacy_trip_supersedes_offer")
+	transfer_bridge = previous_bridge
+
 /proc/probe_event_trip_origins()
 	shard_group.enabled = TRUE
 	shard_group.peers = list("land" = list("kind" = "LAND", "state" = "UP"), "fair" = list("kind" = "EVENT", "state" = "UP"))
@@ -373,6 +438,7 @@ var/global/probe_delay_arrival_reply = FALSE
 	event_regions_probe_assert(region_event.configure(), "event_configured")
 	probe_event_refused_bed_return()
 	probe_event_refused_departure()
+	probe_disconnect_after_arrival_note()
 	probe_disconnected_event_refusal()
 	var/datum/event_trip_client/C = new
 	for(var/slot in 1 to 2)
