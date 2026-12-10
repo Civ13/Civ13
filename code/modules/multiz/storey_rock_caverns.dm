@@ -116,6 +116,8 @@ var/global/rock_cavern_flood_share = 1
 		if ("pool")
 			var/obj/structure/sink/puddle/nomosquitoes/cave/P = new(T)
 			P.storey_fitting_put(storey)
+		else
+			cave_life_lay(T, storey) // guano and mushrooms (storey_cave_life.dm)
 	return R
 
 //////// Cavern floor ////////
@@ -148,6 +150,9 @@ var/global/rock_cavern_flood_share = 1
 
 /obj/structure/sink/puddle/nomosquitoes/cave/attackby(obj/item/O, mob/user)
 	refill()
+	// Blind fish in the pool (storey_cave_life.dm).
+	if (istype(O, /obj/item/weapon/fishing) && isliving(user))
+		return cave_fish(O, user)
 	return ..()
 
 /obj/structure/sink/puddle/nomosquitoes/cave/attack_hand(mob/user)
