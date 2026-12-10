@@ -14,7 +14,7 @@
 // seamounts and trenches. Deep lakes and rivers go down one to three storeys.
 //
 // Gaia's sea layer (sea_layer.dm) keeps working beside this until migration
-// moves what lies on it onto these storeys (/mnt plan oceans-2b, slice 5).
+// moves what lies on it onto these storeys (phase 2b, slice 5).
 
 // Storeys of the seabed at the near and far edge of each zone.
 #define SEA_SHELF_TOP -2
