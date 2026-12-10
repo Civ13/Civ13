@@ -473,7 +473,7 @@ var/global/los_eye_offsets_paused = FALSE
 // The target's absolute top for seeing over blockers, or null when the rule
 // does not apply (flat ground, nothing low enough, or the target is indoors).
 /proc/los_height_query_top(datum/los_snapshot/S, atom/target)
-	if (!S || !S.see_over || !target)
+	if (!S?.see_over || !target)
 		return null
 	var/turf/T = get_turf(target)
 	if (!T || los_turf_roofed(T))
