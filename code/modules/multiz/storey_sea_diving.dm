@@ -219,6 +219,10 @@
 	var/obj/structure/loft/sea_water/on = sea_storey_under(src)
 	if (!on)
 		return FALSE
+	// Up through a submarine's moon pool over them (naval/hull_moon_pool.dm).
+	var/obj/structure/hull_sub_bay/moon_pool/pool = sea_moon_pool_over(get_turf(src), on.storey)
+	if (pool)
+		return pool.diver_in(src)
 	if (on.storey >= -1)
 		return sea_storey_surface()
 	var/turf/T = get_turf(src)

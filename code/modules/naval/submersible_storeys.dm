@@ -121,6 +121,10 @@
 
 /// Returns the storey a submersible docks in bay at: a dived submarine's storey, else 0.
 /proc/sea_storey_bay_storey(obj/bay)
+	// A moon pool opens under her lowest deck (hull_moon_pool.dm).
+	if (istype(bay, /obj/structure/hull_sub_bay/moon_pool))
+		var/obj/structure/hull_sub_bay/moon_pool/P = bay
+		return P.opens_on_storeys() ? P.pool_storey() : 0
 	if (istype(bay, /obj/structure/hull_sub_bay))
 		var/obj/structure/hull_sub_bay/B = bay
 		var/datum/hull_ledger/L = B.ledger()

@@ -113,6 +113,7 @@
 	"BT" = list("name" = "ballast tank", "path" = /obj/structure/hull_ballast, "cost" = list("steel" = 20), "load" = 0.5, "node" = "sealed_habitats"),
 	"DV" = list("name" = "diving station", "path" = /obj/structure/hull_dive_station, "cost" = list("electronics" = 30), "load" = 0.5, "turns" = TRUE, "node" = "sealed_habitats"),
 	"SB" = list("name" = "submersible bay", "path" = /obj/structure/hull_sub_bay, "cost" = list("steel" = 30), "load" = 0.1, "node" = "sealed_habitats"),
+	"MP" = list("name" = "moon pool", "path" = /obj/structure/hull_sub_bay/moon_pool, "cost" = list("steel" = 30), "load" = 0.1, "node" = "sealed_habitats"),
 	"CR" = list("name" = "cable drum", "path" = /obj/structure/subsea_cable_drum, "cost" = list("steel" = 25), "load" = 0.5, "turns" = TRUE, "node" = "sealed_habitats"),
 	// Engines that burn liquid fuel from a barrel coupled to them
 	// (internal_combustion.dm), as the engine maker makes them: "engine" is

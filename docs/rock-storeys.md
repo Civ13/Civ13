@@ -383,6 +383,14 @@ sealed compartments) dives down the water storeys and stays on her level.
   ice is nothing to her. Her sonar, depth zone and hull air read her storey.
   Lock-out hatches still open only onto the sea layer.
 
+- The moon pool (`code/modules/naval/hull_moon_pool.dm`, draught part `MP`,
+  steel 30, Sealed Habitats) is an open well in a built hull's lowest deck. It
+  is a submersible bay (`hull_sub_bay`) that opens onto the water storey under
+  her lowest deck (`pool_storey`), dived or afloat: a personal submersible
+  docks up into it from that storey and launches down out of it, someone aboard
+  drops through it into the water, and a diver under it climbs back in. On the
+  sea layer it works as a submersible bay.
+
 Probe: `tests/naval_carrier/sea_storey_dive_probe.dm`.
 
 Gaia's sea layer keeps working beside this until migration. Slices:

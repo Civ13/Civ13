@@ -357,6 +357,8 @@ SPRITES = {
     # /obj/structure/hull_sub_bay: the cradle's grating fills its tile, and
     # is grey on grey over steel floor, so it is inked round its edge
     'piece_SB': {'layers': [('icons/obj/machines/submarine.dmi', 'steel_grid', None)], 'frame': True},
+    # /obj/structure/hull_sub_bay/moon_pool: the open well and its frame
+    'piece_MP': {'layers': [('icons/obj/machines/submarine.dmi', 'catwalk_below', None)], 'frame': True},
     # /obj/structure/subsea_cable_drum, as it faces in the game
     'piece_CR': {'layers': [('icons/obj/strait_booms.dmi', 'winch', None)], 'turns': True, 'outline': True},
     # Fuel tanks for her engines (glass.dm), as the vehicle sheet shows them.

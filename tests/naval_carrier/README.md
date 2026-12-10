@@ -651,6 +651,8 @@ Slice 3b: a personal submersible dives a storey down as a fitting of that storey
 
 A Scout built on the open sea dives to periscope depth on her own level. Her frames, ballast station and crew go aboard, hidden from the surface; nobody swims onto the water over her, and her crew breathe her hull air in her storey's zone. The ballast station trims her down a storey and her sonar reads along it. Under way she makes way under ice and passes under a crate floating there without hitting it. She surfaces only from periscope depth, ice over her keeps her down, and once it is gone she surfaces with everything back on the surface.
 
+Moon pool: a built hull's moon pool opens onto the water storey under her lowest deck. A personal submersible on that storey docks up into it and drops back out under her, and a crewman drops through it into the water and climbs back in from below.
+
 ## Multi-storey submarines (`sub_storeys_probe.dm`)
 
 ```bash

@@ -2245,6 +2245,7 @@
 #include "code\modules\naval\hull_docking.dm"
 #include "code\modules\naval\hull_storm.dm"
 #include "code\modules\naval\hull_sub_bay.dm"
+#include "code\modules\naval\hull_moon_pool.dm"
 #include "code\modules\naval\hull_roll.dm"
 #include "code\modules\naval\hull_pressure.dm"
 #include "code\modules\naval\hull_mfd.dm"
