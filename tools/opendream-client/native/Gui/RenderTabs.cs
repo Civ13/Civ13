@@ -187,6 +187,25 @@ internal sealed partial class LauncherWindow {
             throw new InvalidOperationException("Gateway did not retry after five seconds or changed the selected join.");
     }
 
+    private async Task VerifyTranslatorRefresh(HostControl control) {
+        await translatorRefresh;
+        var delayed = new TaskCompletionSource<TranslatorStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var running = LocalTranslator.ParseStatus(0, """{"ok":true,"configured":true,"running":true,"answering":true,"pid":77,"port":55581}""");
+        var stopped = LocalTranslator.ParseStatus(0, """{"ok":true,"configured":true,"running":false,"stopped":true}""");
+        var checks = 0;
+        Task<TranslatorStatus> Read() => ++checks == 1 ? delayed.Task : Task.FromResult(stopped);
+        var first = RefreshTranslator(control, Read);
+        try {
+            var tick = RefreshTranslator(control, Read);
+            if (checks != 1 || !tick.IsCompletedSuccessfully)
+                throw new InvalidOperationException("Translator started a second status check while the first was pending.");
+        } finally { delayed.TrySetResult(running); }
+        await first;
+        await RefreshTranslator(control, Read);
+        if (checks != 2 || translatorStatus is not { Stopped: true, Running: false })
+            throw new InvalidOperationException("Translator did not apply the next status after its pending check completed.");
+    }
+
     private async Task RenderTabsTo(string output) {
         var console = Console.Out;
         try {
@@ -249,6 +268,7 @@ internal sealed partial class LauncherWindow {
             }
             VerifyPlayRefresh();
             await VerifyPlayPendingReselection();
+            if (host.Control is { Group: not null } translatorControl) await VerifyTranslatorRefresh(translatorControl);
             Console.SetOut(console);
             Console.WriteLine("Play Refresh routing verified.");
             Console.WriteLine("Play pending Join reselection verified.");

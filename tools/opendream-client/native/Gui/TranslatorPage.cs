@@ -15,6 +15,7 @@ internal sealed partial class LauncherWindow {
     private Button? translatorStart, translatorStop;
     private TranslatorStatus? translatorStatus;
     private bool translatorBusy;
+    private Task translatorRefresh = Task.CompletedTask;
 
     private TabPage BuildTranslatorPage(HostControl control) {
         var page = new TabPage("Translator") { Padding = new Padding(10) };
@@ -56,12 +57,20 @@ internal sealed partial class LauncherWindow {
         return page;
     }
 
-    private async Task RefreshTranslator(HostControl control) {
+    private Task RefreshTranslator(HostControl control, Func<Task<TranslatorStatus>>? read = null) {
+        if (translatorBusy || !translatorRefresh.IsCompleted) return Task.CompletedTask;
+        return translatorRefresh = ReadTranslatorStatus(control, read);
+    }
+
+    private async Task ReadTranslatorStatus(HostControl control, Func<Task<TranslatorStatus>>? read) {
         if (translatorState == null) return;
         TranslatorStatus status;
         try {
-            var (exit, output) = await Task.Run(() => LocalHosting.RunCaptured(LocalHosting.GroupStep(control, "translator-status")));
-            status = LocalTranslator.ParseStatus(exit, output);
+            if (read != null) status = await read();
+            else {
+                var (exit, output) = await Task.Run(() => LocalHosting.RunCaptured(LocalHosting.GroupStep(control, "translator-status")));
+                status = LocalTranslator.ParseStatus(exit, output);
+            }
         } catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException) {
             status = new TranslatorStatus(false, false, false, false, false, null, null, null, null, null, null, null, e.Message);
         }
@@ -107,7 +116,9 @@ internal sealed partial class LauncherWindow {
             line = LocalTranslator.DescribeAction(action, exit, output);
         } catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException) { line = "Chat translator: " + e.Message; }
         Console.WriteLine(line);
-        translatorBusy = false;
+        // Discard an earlier poll's display while the action is still busy, then ask for fresh status.
+        try { await translatorRefresh; }
+        finally { translatorBusy = false; }
         await RefreshTranslator(control);
         translatorState.SetDetail(line + Environment.NewLine + translatorState.Detail);
         RefreshTranslatorLog(true);
