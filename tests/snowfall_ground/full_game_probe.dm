@@ -249,7 +249,7 @@ var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 		T.snowfall_ground_check()
 		T.snowfall_ground_check()
 		require(T.weather_snow == SNOWFALL_MAX_UNITS, "Could not re-accumulate before [kind]")
-		var/reach = kind == /obj/structure/oven/fireplace ? 1 : 3
+		var/reach = kind == /obj/structure/oven/fireplace ? 1 : 2
 		var/turf/place = locate(T.x + reach, T.y, T.z)
 		var/obj/structure/heater = new kind(place)
 		heater:on = FALSE

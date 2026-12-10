@@ -112,6 +112,24 @@ def runtime_errors(output):
     return rows
 
 
+def acceptance_summary(result, errors, daemon_exit):
+    passed = [row['check'] for row in result.get('checks', []) if row.get('passed')]
+    missing = [name for name in REQUIRED_CHECKS if name not in passed]
+    snow_errors = {key: count for key, count in errors.items() if any(name in key for name in SNOW_SOURCES)}
+    failure = result.get('failure')
+    if daemon_exit and not failure:
+        failure = f'DreamDaemon exited with status {daemon_exit}'
+    return {
+        'passed': daemon_exit == 0 and bool(result.get('passed')) and not missing and not snow_errors,
+        'failure': failure,
+        'failed_phase': result.get('failed_phase'),
+        'missing_checks': missing,
+        'snow_runtime_errors': snow_errors,
+        'other_runtime_error_sites': len(errors) - len(snow_errors),
+        'daemon_exit': daemon_exit,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', type=Path, required=True)
@@ -159,13 +177,8 @@ def main():
         if not (output / 'result.json').exists():
             raise RuntimeError(f'No result.json (daemon exit {code}); see {output}')
         result = json.loads((output / 'result.json').read_text())
-        passed = [row['check'] for row in result.get('checks', []) if row.get('passed')]
-        missing = [name for name in REQUIRED_CHECKS if name not in passed]
-        snow_errors = {key: count for key, count in errors.items() if any(name in key for name in SNOW_SOURCES)}
-        summary = {'passed': bool(result.get('passed')) and not missing and not snow_errors, 'failure': result.get('failure'),
-                   'failed_phase': result.get('failed_phase'), 'missing_checks': missing, 'snow_runtime_errors': snow_errors,
-                   'other_runtime_error_sites': len(errors) - len(snow_errors), 'wall_seconds': round(wall), 'daemon_exit': code,
-                   'tested_commit': head, 'output': str(output)}
+        summary = acceptance_summary(result, errors, code)
+        summary.update(wall_seconds=round(wall), tested_commit=head, output=str(output))
         (output / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
         print(json.dumps(summary, indent=2))
         if not summary['passed']:
