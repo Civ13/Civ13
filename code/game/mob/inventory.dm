@@ -172,6 +172,9 @@ var/list/slot_equipment_priority = list( \
 	if (W.loc != get_turf(src) && !W.forceMove(get_turf(src))) return FALSE
 	W.layer = initial(W.layer)
 	W.dropped()
+	// The fallback dropped the item on the same frame as its recipient.
+	if (!QDELETED(W) && W.loc == loc && aloft_aboard(src) && aloft_carrier_holds(aloft_in, W))
+		aloft_mark(W, aloft_in)
 	return FALSE
 
 ///Checks if mob has one or more empty hands, depending on input param:

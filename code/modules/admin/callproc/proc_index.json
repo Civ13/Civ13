@@ -8402,7 +8402,7 @@
 "/obj/item:landed_from_fall": ["turf/T", "Hook called when a falling item lands on turf T. Does nothing by default."],
 "/obj/item:laundry_resist": ["", "Returns the dirt resistance percent this item gives when used in laundry. Zero by default."],
 "/obj/item:laundry_ticks": ["", "Returns how many soilings the laundry treatment from this item lasts. Zero by default."],
-"/obj/item:loft_item_copy_to": ["obj/item/rest", "Gives rest, split off this item's heap, the same storey as this item."],
+"/obj/item:loft_item_copy_to": ["obj/item/rest", "Keeps a piece split off this item on the same storey, including aboard an airborne craft."],
 "/obj/item:loft_item_lift": ["", "Clears the loft state of this item when it is picked up."],
 "/obj/item:loft_item_put_up": ["storey = null", "Puts this item up on storey (the first loft piece's on its tile when null), as if put down there."],
 "/obj/item:loft_item_settle": ["mob/user", "Keeps this item up on the loft when user puts it down there."],
