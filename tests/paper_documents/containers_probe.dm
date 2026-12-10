@@ -76,6 +76,7 @@ var/containers_probe_runtime = FALSE
 		GLOB.destroyed_event = new
 		containers_probe_checks()
 		containers_bundle_label_checks()
+		empty_bundle_checks()
 	catch(var/exception/e)
 		containers_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = containers_probe_failures, "runtime_error" = containers_probe_runtime, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -190,4 +191,37 @@ var/containers_probe_runtime = FALSE
 		containers_probe_check(reader.l_hand == bundle && bundle.pages[1] == first && bundle.pages[2] == second && first.loc == bundle && second.loc == bundle, "the held bundle preserves both sheets in original order")
 		reader.drop_from_inventory(bundle)
 		qdel(bundle)
+	usr = null
+
+/proc/empty_bundle_checks()
+	var/mob/living/human/reader = new(locate(5, 5, 1))
+	var/datum/agent_character/record = new
+	record.body = reader
+	agent_characters[reader] = record
+	var/obj/item/weapon/paper_bundle/bundle = new(reader)
+	reader.l_hand = bundle
+	usr = reader
+	bundle.attack_self(reader)
+	var/empty_notice = FALSE
+	for (var/list/message in record.messages)
+		if (findtext(message["text"], "The bundle is empty."))
+			empty_notice = TRUE
+	containers_probe_check(empty_notice && !bundle.pages.len, "using an empty bundle tells the reader it is empty")
+	var/obj/item/weapon/paper/first = new(reader)
+	reader.r_hand = first
+	bundle.attackby(first, reader)
+	containers_probe_check(bundle.pages.len == 1 && first.loc == bundle, "the first clipped sheet is inside the bundle")
+	containers_probe_check(bundle.held_bundle_page() == first, "the first clipped sheet is the current page")
+	var/obj/item/weapon/paper/second = new(reader)
+	reader.r_hand = second
+	bundle.attackby(second, reader)
+	containers_probe_check(bundle.pages.len == 2 && bundle.pages[1] == first && bundle.pages[2] == second, "appending a second sheet preserves the two sheets in order")
+	containers_probe_check(bundle.held_bundle_page() == first, "appending a second sheet keeps the first page selected")
+	if (bundle.held_bundle_page() == first)
+		bundle.Topic(null, list("next_page" = 1))
+	containers_probe_check(bundle.held_bundle_page() == second, "Next Page selects the second sheet")
+	// Bundles left by the old insertion bug can start one page past the end.
+	bundle.page = bundle.pages.len + 1
+	bundle.attack_self(reader)
+	containers_probe_check(bundle.held_bundle_page() == first, "reopening a previously unreadable bundle selects its first sheet")
 	usr = null
