@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'cc63b2e7eeb00441b1c05c78c8d3fd3f758e3efe'
+WIKI_REVIEWED_REVISION = 'a6d0bd0740e6c4813befc77a25a43f544d134e73'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -184,7 +184,7 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('956b371e78400187a4258215d4e0c8e4d2f638380a2769abdd02115d4dcbdbd8', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
+    'guides/Guide_to_Boats.md': ('db76e47e648c2a10dc93fd23a7f9b2cc4eacba2a69352e6bf8193f811baac619', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
     'guides/Guide_to_Aircraft.md': ('328166d10fe84c7985a3240d11c47ee5c8fcc54fd459ef7e31df892f855ad7a7', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
@@ -195,7 +195,7 @@ WIKI_REVIEWED_GUIDES = {
     'Crafting_Skill_Level_Requirements.md': ('2fca6dcd694c88a8c7c06dc16738beb7e84ba71a38dfecbed62110e7c48b81ea', 'crafting skill level levels requirement requirements unlock'),
     'Food_Decay_Times.md': ('f5c43032ed26fac5c67b066093ee584f00a3bf0046a459c063bcf483cda44e22', 'food decay rot spoil spoils spoiled expire expires lasts preserve storage'),
     'Miscellaneous_Crafting.md': ('cddb3e9f787ae59b394fc6cfdb77fdb3b43293cf5467c86ce4ba391c2ceefae7', 'miscellaneous crafting misc items dress dresses dressmaking tailoring tailor tailored sew sewing pattern patterns design clothes shirt gown cloak sleeves collar dye dyes wool linen fabric book hat hats headwear beret veil gloves boots shoes belt sash backpack satchel quiver bandolier restyle alteration alter candle candles'),
-    'maps/The_Americas.md': ('3ccbcaa5327bda54bb5bd24a8a6eb5d43b1056720f94c92d46f50d0fd2c55a76', 'americas america north south isthmus mainland persistent map world hills tamping grading rammer'),
+    'maps/The_Americas.md': ('299dd63f8556b8ae1604537e79302affc80f2097d3cf8fb7e21ba773def3d91e', 'americas america north south isthmus mainland persistent map world hills tamping grading rammer'),
     'regions/Regions.md': ('6953a908c15ea268c9c3d0a83718be1ecf2570adaa504dd63be165e6f7ac5391', 'regions region lands land worlds world europe africa asia oceania greenland antarctica continents travel climate peoples'),
     'maps/Gaia.md': ('2a6589b6c6eb802941b7218d02eade8f2945c99afc0610590c1dabc7c70016b1', 'gaia map world underground'),
     'maps/Nomads_Maps.md': ('c147d3814f69108cea4ba1a4bfdfc30ff1c7493b4c3ac7ddd83f62f46a737536', 'nomads maps map terrain biome biomes'),
@@ -247,12 +247,12 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/TDM_Barracks.md': ('08489cbf7492237715a48c87eb7411d405e97a54e733559948043c4695e439d0', 'tdm barracks loadout class classes kit unlock team deathmatch'),
     'gamemodes/The_Art_of_the_Deal.md': ('bb737680691d936f1ce0aab3c4e19e8e7ccfe352319b8d7096a30482a5844957', 'art of the deal business corporation corporations disks money mode'),
     'gamemodes/subcom.md': ('3392591190a1714b9e2930194c127349382cf1f07ab0146dd08556e88c78aeee', 'subcom subcom13 submarine command mode'),
-    'regions/Europe.md': ('3d537cead39927c5de7097c90369c46b98079495cb0fc5aa4554d713357c591b', 'europe european land region continent climate resources coal calamine'),
-    'regions/Africa.md': ('69403e0a66370229e7621242d93c0f083c31c08e9060ad64f525eac0da29e689', 'africa african land region continent climate resources desert savanna'),
-    'regions/Asia.md': ('0e4ecaaee3c6a2abf65a3ba6b974e7e3f3396f8006c714b0961603f8ce6cffde', 'asia asian land region continent climate resources steppe'),
-    'regions/Oceania.md': ('3a19a7841eefc7adc1ca804b9dd1fc9688b9585c0edc9bdf8440260c56de768f', 'oceania australia islands pacific land region climate resources'),
-    'regions/Greenland.md': ('8e06f1f914a4ecafd1b6de468f43bbd2888519b5bcf9e309013d1601adcb0286', 'greenland arctic ice land region climate resources'),
-    'regions/Antarctica.md': ('243138c25bec2baa1bb66a639dfd845b7bf696f60dbd66c9f2d0b8327ce92059', 'antarctica antarctic ice south pole land region climate resources'),
+    'regions/Europe.md': ('12a774faf93887ae139c3669f556769c542d839c61a2d97b23dc9252c2378cbc', 'europe european land region continent climate resources coal calamine'),
+    'regions/Africa.md': ('ed9f0587e6766103e877d931eef204605baf9de3e34b89958dcbd41928c930ee', 'africa african land region continent climate resources desert savanna'),
+    'regions/Asia.md': ('283802a90ea2df3899485eac7fd2525291c3158ef2ca5886ff8100208ea6459e', 'asia asian land region continent climate resources steppe'),
+    'regions/Oceania.md': ('38702d470b8b340a0cedd753e86700b0b5879c026955f7cf10f38af5fd54ba81', 'oceania australia islands pacific land region climate resources'),
+    'regions/Greenland.md': ('6c09bc1990a9bb18c48e8e9647f38eafc1fec27b565c5f5b3d919854db0c597f', 'greenland arctic ice land region climate resources'),
+    'regions/Antarctica.md': ('620557aa612441cb655d1ec021a8349ee8f9e3501247519a89a90101376ebd72', 'antarctica antarctic ice south pole land region climate resources'),
     'guides/Guide_to_Pouches_and_Gemstones.md': ('7e142561f68318474ee766dc8adfe07ac1bed831a0eebf8b026894fb9c67cb46', 'pouch pouches belt belts lanyard necklace gem gems gemstone gemstones jewel jewellery jewelry cut polish marble'),
 }
 # Pages left out on purpose; `agent_preflight.py wiki-pins` does not list them as unpinned.
