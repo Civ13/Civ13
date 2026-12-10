@@ -299,6 +299,8 @@
 	var/held = (B.loc == user)
 	reagents.remove_reagent("jam", JAM_PER_TOAST)
 	var/obj/item/weapon/reagent_containers/food/snacks/jelliedtoast/J = new(T)
+	if (!held)
+		B.loft_item_copy_to(J)
 	// A topping cannot extend the bread's remaining shelf life.
 	if (B.decay > 0)
 		J.decaytimer = max(0, J.decay - (B.decay - B.decaytimer))
