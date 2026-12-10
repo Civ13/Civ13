@@ -2,6 +2,11 @@
 // Test-only: full_game.py appends it to a temporary copy of civ13.dme with the
 // Gaia map. Production snow, weather, season, action, lifecycle and persistence
 // code runs unchanged; the probe only drives it and records what happened.
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+
 var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 
 /datum/snowfall_game_probe
@@ -68,6 +73,7 @@ var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 	var/failure = null
 	var/failed_phase = null
 	try
+		require(!world.port && !world.visibility && !clients.len && !world.OpenPort(0), "Expected isolated Gaia fixture")
 		mark("startup")
 		wait_for(src, "scheduler_ready", 9000, "Scheduler/ticker never became ready")
 		ticker.admin_started = TRUE

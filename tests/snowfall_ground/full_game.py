@@ -152,7 +152,7 @@ def main():
                     'map': 'maps/nomads/nomads_gaia.dmm',
                     'source_sha256': {name: hashlib.sha256((repo / name).read_bytes()).hexdigest() for name in SNOW_SOURCES + ('maps/nomads/nomads_gaia.dmm',)},
                     'adapters': ['Gaia map include (swapped in when not already the default)', 'probe appended', 'Linux global_init initialisers completed by the probe before world/New',
-                                 'webhooks/ToRban off', 'round started via admin_started', 'weather process disabled; explicit production change_weather calls drive area weather', 'natural season timer cancelled after the forced WINTER; seasons are forced by the probe',
+                                 'temporary HUB NO, closed port; webhooks/ToRban off', 'round started via admin_started', 'weather process disabled; explicit production change_weather calls drive area weather', 'natural season timer cancelled after the forced WINTER; seasons are forced by the probe',
                                  'z-connection bit set only inside one connected-level check and restored']}
         (output / 'manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
         compiler = args.byond_bin / 'DreamMaker'
@@ -168,6 +168,9 @@ def main():
             dest = output / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(repo / path, dest)
+        # The ordinary Gaia configuration enables the hub, which can reopen the port.
+        with (output / 'config/config.txt').open('a', encoding='utf-8') as config:
+            config.write('\nHUB NO\n')
         command = [str(daemon), 'probe.dmb', 'none', '-invisible', '-trusted', '-params', 'tested_commit=' + head + ('&skip_persistence=1' if args.skip_persistence else ''), '-log', 'startup.log']
         code, wall, samples = run(command, output, args.deadline)
         (output / 'phase-summary.json').write_text(json.dumps(phase_summary(samples), indent=2), encoding='utf-8')
