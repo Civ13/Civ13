@@ -209,8 +209,8 @@
 	name = "dik-dik doe"
 	icon_state = "dikdik_female"
 	icon_living = "dikdik_female"
-	icon_dead = "reindeer_f_dead"
-	icon_gib = "reindeer_f_dead"
+	icon_dead = "dikdik_dead"
+	icon_gib = "dikdik_dead"
 	mob_size = MOB_SMALL
 	female = TRUE
 
