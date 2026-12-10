@@ -35,16 +35,17 @@ def isolate(stage):
     # Exercise the same link code with a headless client and a controlled relay result.
     event = stage / 'code/modules/persistence/region_event.dm'
     source = event.read_text(encoding='utf-8')
-    declaration = '/proc/region_event_link(client/C, id, mode = null)'
+    declaration = '/proc/region_event_link(client/C, id, mode = null, departure_slot = null)'
     boundaries = {
         'shard_group.prepare_player_link(C, id, TRUE)': 'C.prepare_link(id)',
         'shard_group.open_player_link(C, url)': 'C.open_link(url)',
-        'region_event.tell(': 'probe_event_deliver(',
+        'region_event.tell(id, "event_return",': 'probe_event_deliver(id, "event_return",',
+        'region_event.tell(id, "event_arrive",': 'probe_event_deliver(id, "event_arrive",',
     }
     start = source.index(declaration + '\n')
     end = source.index('\n//', start)
     link = source[start:end]
-    link = link.replace(declaration, '/proc/probe_event_link(datum/event_link_probe_client/C, id, mode = null)')
+    link = link.replace(declaration, '/proc/probe_event_link(datum/event_link_probe_client/C, id, mode = null, departure_slot = null)')
     for original, replacement in boundaries.items():
         if link.count(original) != 1:
             raise RuntimeError(f'Event link boundary changed: {original}')

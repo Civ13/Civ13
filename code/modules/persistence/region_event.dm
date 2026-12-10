@@ -296,9 +296,6 @@ var/global/list/event_stash_registry = list()
 	message_admins("[key_name_admin(requester)] sent [sending.len] player\s to [region_event_name(event_id)].")
 	// The stashes are saved with the next world save; ask for it soon.
 	shard_group.request_save_soon()
-	// Tell the event world where these players came from (it wakes if asleep).
-	if(!region_event.tell(event_id, "event_arrive", list("origin" = shard_group.region, "ckeys" = json_encode(ckeys))))
-		log_game("Event: [event_id] did not take the arrival note for [ckeys.len] player\s; it will ask the world directory instead.")
 	// The requester goes last, so the whole list is sent.
 	sending -= requester ? requester.client : null
 	if(requester && requester.client && (requester.client.ckey in ckeys))
@@ -306,17 +303,25 @@ var/global/list/event_stash_registry = list()
 	for(var/client/C in sending)
 		if(!C) continue
 		to_chat(C, SPAN_NOTICE("You are going to [html_encode(region_event_name(event_id))] for an event. Your character here is kept safe and unchanged until you come back."))
-		region_event_link(C, event_id)
+		region_event_link(C, event_id, null, ckeys[C.ckey])
 
 // Links one player to region id; puts their character back if the link fails.
-/proc/region_event_link(client/C, id, mode = null)
+/proc/region_event_link(client/C, id, mode = null, departure_slot = null)
 	set waitfor = FALSE
 	var/ckey = C.ckey
 	// Keep this slot's stash across the relay wait. A retry can create another.
 	var/obj/structure/event_stash/S = event_stash_of(C.owner_key())
+	var/mob/departing_body = C.mob
 	var/datum/arrival = region_event.arrival_notes[ckey]
 	var/url = shard_group.prepare_player_link(C, id, TRUE)
-	if(C && url && region_event_world())
+	if(C && url && !isnull(departure_slot))
+		// A late route for a replaced body or stash must not announce a new arrival.
+		if(C.mob != departing_body || (departure_slot && (QDELETED(S) || S.body() != departing_body))) return
+		var/list/traveler = list()
+		traveler[ckey] = departure_slot
+		if(!region_event.tell(id, "event_arrive", list("origin" = shard_group.region, "ckeys" = json_encode(traveler))))
+			log_game("Event: [id] did not take [ckey]'s arrival note; it will ask the world directory instead.")
+	else if(C && url && region_event_world())
 		if(arrival != region_event.arrival_notes[ckey]) return
 		var/list/record = region_event.origins[ckey]
 		if(mode && islist(record) && record["home"] == id)

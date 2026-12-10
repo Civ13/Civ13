@@ -268,12 +268,64 @@ var/event_regions_probe_checks = 0
 	probe_region_event_send_home(null, list(C), null)
 	event_regions_probe_assert(C.linked_to == "land" && chosen.release() && H.loc == departure && item.loc == H, "leave_after_refused_bed_returns_to_spot")
 
+/datum/transfer_bridge/event_probe_directory
+	var/home = "land"
+	enabled()
+		return TRUE
+	request(path, list/body, list/http_meta)
+		if(path == "/account" && body["op"] == "claim")
+			return list("ok" = TRUE, "result" = list("home" = home))
+
+/proc/probe_event_refused_departure()
+	var/datum/event_trip_client/refused = new
+	refused.ckey = "ash"
+	refused.accept = FALSE
+	refused.mob = event_regions_probe_actor(14, 16, refused.owner_key())
+	var/turf/spot = refused.mob.loc
+	var/obj/item/weapon/hammer/item = new(refused.mob)
+	var/datum/event_trip_client/accepted = new
+	accepted.ckey = "spruce"
+	accepted.slot = 2
+	accepted.mob = event_regions_probe_actor(15, 16, accepted.owner_key())
+	shard_group.region = "land"
+	shard_group.kind = "LAND"
+	shard_group.peers["north"] = list("kind" = "LAND", "state" = "UP")
+	var/datum/transfer_bridge/previous_bridge = transfer_bridge
+	var/datum/transfer_bridge/event_probe_directory/directory = new
+	transfer_bridge = directory
+	probe_region_event_send(null, list(refused, accepted), "fair", "spot")
+	event_regions_probe_assert(!refused.linked_to && refused.attempted == "fair" && refused.mob.loc == spot && item.loc == refused.mob && !event_stash_of(refused.owner_key()), "refused_departure_keeps_body_and_inventory")
+	event_regions_probe_assert(accepted.linked_to == "fair" && event_stash_of(accepted.owner_key()), "group_peer_arrived")
+
+	shard_group.region = "fair"
+	shard_group.kind = "EVENT"
+	region_event = new
+	event_regions_probe_assert(region_event.configure() && region_event.origin_of(accepted.ckey) == "land" && region_event.origins[accepted.ckey]["slot"] == 2, "accepted_arrival_survives_restart")
+	// The refused traveler later joins independently after their directory home changed.
+	directory.home = "north"
+	refused.accept = TRUE
+	probe_region_event_send_home(null, list(refused), null)
+	event_regions_probe_assert(refused.linked_to == "north", "independent_join_uses_current_directory_home")
+
+	// A refused attempt also leaves an existing arrival from another land alone.
+	region_event.remember_origin(refused.ckey, "north", 2)
+	region_event.save_origins()
+	shard_group.region = "land"
+	shard_group.kind = "LAND"
+	refused.accept = FALSE
+	probe_region_event_send(null, list(refused), "fair", "spot")
+	region_event = new
+	event_regions_probe_assert(region_event.configure() && region_event.origin_of(refused.ckey) == "north" && region_event.origins[refused.ckey]["slot"] == 2, "refusal_preserves_existing_origin_and_slot")
+	event_regions_probe_assert(region_event.origin_of(accepted.ckey) == "land" && region_event.origins[accepted.ckey]["slot"] == 2, "refusal_preserves_peer_origin_and_slot")
+	transfer_bridge = previous_bridge
+
 /proc/probe_event_trip_origins()
 	shard_group.enabled = TRUE
 	shard_group.peers = list("land" = list("kind" = "LAND", "state" = "UP"), "fair" = list("kind" = "EVENT", "state" = "UP"))
 	text2file("disposable-event-fixture", "config/event-token.txt")
 	event_regions_probe_assert(region_event.configure(), "event_configured")
 	probe_event_refused_bed_return()
+	probe_event_refused_departure()
 	var/datum/event_trip_client/C = new
 	for(var/slot in 1 to 2)
 		shard_group.region = "land"
