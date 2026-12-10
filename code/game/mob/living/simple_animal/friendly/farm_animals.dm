@@ -43,23 +43,21 @@
 
 /mob/living/simple_animal/cattle/New()
 	..()
-	var/mob/living/simple_animal/cattle/cow/NC
-	var/mob/living/simple_animal/cattle/bull/NB
+	if (type != /mob/living/simple_animal/cattle)
+		return
+	// Only the generic map spawner picks a random animal.
 	spawn(5)
-		if (name!="cow")
-			if (name!="bull")
-				if (prob(55))
-					NC = new/mob/living/simple_animal/cattle/cow(loc)
-					if (prob(20))
-						NC.calf = TRUE
-					else
-						if (prob(10))
-							NC.pregnant = TRUE
-				else
-					NB = new/mob/living/simple_animal/cattle/bull(loc)
-					if (prob(20))
-						NB.calf = TRUE
-				qdel(src)
+		if (prob(55))
+			var/mob/living/simple_animal/cattle/cow/C = new(loc)
+			if (prob(20))
+				C.calf = TRUE
+			else if (prob(10))
+				C.pregnant = TRUE
+		else
+			var/mob/living/simple_animal/cattle/bull/B = new(loc)
+			if (prob(20))
+				B.calf = TRUE
+		qdel(src)
 
 /mob/living/simple_animal/cattle/cow
 	name = "cow"
