@@ -253,14 +253,14 @@
 		return FALSE
 	return TRUE
 
-// A tile an animal can be put on: open, with no animal and nothing solid but
-// the car itself and its sides.
+// A tile an animal can stand on. Train edges block crossing the border,
+// while a solid body occupies the tile itself.
 /// Returns TRUE when turf T has room for livestock.
 /proc/train_livestock_room(turf/T)
 	if (!T || T.density)
 		return FALSE
 	for (var/atom/movable/AM in T)
-		if (isliving(AM) || (AM.density && !istype(AM, /obj/structure/train_part) && !istype(AM, /obj/structure/trains)))
+		if (isliving(AM) || (AM.density && !istype(AM, /obj/structure/train_part/edge)))
 			return FALSE
 	return TRUE
 
