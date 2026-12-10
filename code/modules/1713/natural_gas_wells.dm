@@ -102,11 +102,13 @@
 	reserve = max(0, reserve - 2000)
 	if (gas_blowout_flame_near(src))
 		gas_blowout_fire(get_turf(src))
-	spawn(GAS_BLOWOUT_TIME)
-		if (!QDELETED(src))
-			blowing = FALSE
-			update_icon()
-			visible_message(SPAN_NOTICE("The roar from \the [src] dies down as the pressure settles."))
+	addtimer(CALLBACK(src, PROC_REF(blow_out_end)), GAS_BLOWOUT_TIME)
+
+/// Ends a blowout once the pressure settles.
+/obj/structure/gas_works/gas_wellhead/proc/blow_out_end()
+	blowing = FALSE
+	update_icon()
+	visible_message(SPAN_NOTICE("The roar from \the [src] dies down as the pressure settles."))
 
 /obj/structure/gas_works/gas_wellhead/get_saved_vars()
 	var/list/saved = ..()
