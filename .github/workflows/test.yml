@@ -2633,7 +2633,7 @@ jobs:
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
           python3 tests/season_transition/test_harness.py
-          python3 tests/season_transition/run.py --byond-bin "$PWD/BYOND/byond/bin" --mode baseline --output "$RUNNER_TEMP/season-transition/baseline.json"
+          python3 tests/season_transition/run.py --byond-bin "$PWD/BYOND/byond/bin" --mode baseline --current-rules --output "$RUNNER_TEMP/season-transition/baseline.json"
           python3 tests/season_transition/run.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/season-transition/candidate.json"
           python3 tests/season_transition/compare.py --baseline "$RUNNER_TEMP/season-transition/baseline.json" --candidate "$RUNNER_TEMP/season-transition/candidate.json" --max-gap-ds 10
       - name: Verify seasonal requests and mutation controls
@@ -2650,7 +2650,7 @@ jobs:
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
           status=0
-          python3 tests/season_transition/run.py --byond-bin "$PWD/BYOND/byond/bin" --mode baseline --size largest --negative-control legacy-loop --output "$RUNNER_TEMP/season-transition/large-baseline.json" || status=1
+          python3 tests/season_transition/run.py --byond-bin "$PWD/BYOND/byond/bin" --mode baseline --current-rules --size largest --negative-control legacy-loop --output "$RUNNER_TEMP/season-transition/large-baseline.json" || status=1
           python3 tests/season_transition/run.py --byond-bin "$PWD/BYOND/byond/bin" --size largest --output "$RUNNER_TEMP/season-transition/large-candidate.json" || status=1
           if [[ -f "$RUNNER_TEMP/season-transition/large-baseline.json" && -f "$RUNNER_TEMP/season-transition/large-candidate.json" ]]; then
             python3 tests/season_transition/compare.py --baseline "$RUNNER_TEMP/season-transition/large-baseline.json" --candidate "$RUNNER_TEMP/season-transition/large-candidate.json" --allow-legacy-loop-baseline --max-gap-ds 10 || status=1
@@ -2665,7 +2665,7 @@ jobs:
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
           status=0
-          python3 tests/season_transition/run.py --byond-bin "$PWD/BYOND/byond/bin" --mode baseline --size largest --profile --negative-control legacy-loop --output "$RUNNER_TEMP/season-transition/profile-baseline.json" || status=1
+          python3 tests/season_transition/run.py --byond-bin "$PWD/BYOND/byond/bin" --mode baseline --current-rules --size largest --profile --negative-control legacy-loop --output "$RUNNER_TEMP/season-transition/profile-baseline.json" || status=1
           python3 tests/season_transition/run.py --byond-bin "$PWD/BYOND/byond/bin" --size largest --profile --output "$RUNNER_TEMP/season-transition/profile-candidate.json" || status=1
           if [[ -f "$RUNNER_TEMP/season-transition/profile-baseline.json" && -f "$RUNNER_TEMP/season-transition/profile-candidate.json" ]]; then
             python3 tests/season_transition/compare.py --baseline "$RUNNER_TEMP/season-transition/profile-baseline.json" --candidate "$RUNNER_TEMP/season-transition/profile-candidate.json" --allow-legacy-loop-baseline --max-gap-ds 10 || status=1

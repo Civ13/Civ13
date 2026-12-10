@@ -34,9 +34,10 @@
       "/map_storage/proc/character_return_pending": "16dda9021c738bfb89b1981d1bec668ffd1b2735f1762781b9868e42b9ad6f27",
       "/map_storage/proc/return_player_eligible": "d1b59176a9d364907147b5f84f242271fc13bccb9f3044d481509111fc48ca0a",
       "/map_storage/proc/finish_character_return": "b086cf7f2c928a0f10c5eb66d498f8345d14eb34e51163477b109287d8ae455c",
-      "/map_storage/proc/character_return_turf": "6623e202a4cc833ff2adb745ec20d7e48d916bf4357ed53aba4da7bf173ec4e2",
+      "/map_storage/proc/character_return_turf": "a46fa431dae88aeea8746db7e3ed8a9444f070a716ed422eca4298e949fafaac",
       "/map_storage/proc/character_recovery_unready": "ad3acc9efa31ae0d786fa2a3f7992168cd6abf33a96f954e5a0ec51ef80b3d10",
-      "/map_storage/proc/allow_new_character": "c33c7b9ae10e8b803c212ae6054623083c25b012324d478c7af0a8429bbd1ba8"
+      "/map_storage/proc/allow_new_character": "c33c7b9ae10e8b803c212ae6054623083c25b012324d478c7af0a8429bbd1ba8",
+      "/proc/persistence_assigned_return_bed": "218db2d1ba29eaf8c4ce5c8432e4e36632adb1f766fc0591c5199e86a37343cf"
     },
     "code/modules/persistence/region_gateway.dm": {
       "/proc/region_gateway_expected_slot_ok": "a45a37296fa1a79fa2bac588c0901de5804460ec338589b6d745f389dbf2b576"

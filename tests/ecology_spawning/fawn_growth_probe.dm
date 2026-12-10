@@ -30,7 +30,9 @@ var/fawn_runtime_error = FALSE
 		GLOB.moved_event = new
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
+		GLOB.stat_set_event = new
 		map = new /obj/map_metadata/fawn_probe
+		adult_deer_death_checks()
 		fawn_checks()
 	catch(var/exception/e)
 		fawn_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -64,3 +66,17 @@ var/fawn_runtime_error = FALSE
 		var/expected_portions = istype(child, /mob/living/simple_animal/deer/dikdik) ? 3 : 5
 		fawn_check(child.butcher_yield() == expected_portions, "[child.type] keeps its adult base butcher portion count")
 		fawn_check(child.meat_amount == initial(child.meat_amount), "[child.type] restores its adult meat_amount")
+
+/proc/adult_deer_death_checks()
+	var/list/corpse_states = list(
+		/mob/living/simple_animal/deer/dikdik/female = "dikdik_dead",
+		/mob/living/simple_animal/deer/dikdik/male = "dikdik_dead",
+		/mob/living/simple_animal/deer/reindeer/female = "reindeer_f_dead")
+	for (var/deer_type in corpse_states)
+		var/mob/living/simple_animal/deer/adult = new deer_type(locate(24, 4, 1))
+		adult.death()
+		adult.update_canmove()
+		adult.update_icons()
+		var/expected = corpse_states[deer_type]
+		fawn_check(adult.stat == DEAD && adult.icon_state == expected && (expected in icon_states(adult.icon)), "[deer_type] corpse uses [expected] (got [adult.icon_state])")
+		fawn_check(adult.icon_gib == expected, "[deer_type] uses its own species' gib state (got [adult.icon_gib])")

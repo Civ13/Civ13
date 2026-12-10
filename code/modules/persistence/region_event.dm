@@ -144,7 +144,7 @@ var/global/list/event_stash_registry = list()
 /obj/structure/event_stash/proc/return_turf(mob/living/human/H, mode)
 	var/turf/spot = get_turf(src)
 	if(mode == EVENT_RETURN_BED)
-		var/obj/structure/bed/B = region_home_bed(owner_ckey)
+		var/obj/structure/bed/B = persistence_assigned_return_bed(owner_ckey)
 		if(B && B.valid_character_bed(H))
 			return get_turf(B)
 	if(!spot) return null
@@ -309,13 +309,23 @@ var/global/list/event_stash_registry = list()
 		region_event_link(C, event_id)
 
 // Links one player to region id; puts their character back if the link fails.
-/proc/region_event_link(client/C, id)
+/proc/region_event_link(client/C, id, mode = null)
 	set waitfor = FALSE
 	var/ckey = C.ckey
 	// Keep this slot's stash across the relay wait. A retry can create another.
 	var/obj/structure/event_stash/S = event_stash_of(C.owner_key())
 	var/datum/arrival = region_event.arrival_notes[ckey]
-	if(shard_group.send_player(C, id, TRUE))
+	var/url = shard_group.prepare_player_link(C, id, TRUE)
+	if(C && url && region_event_world())
+		if(arrival != region_event.arrival_notes[ckey]) return
+		var/list/record = region_event.origins[ckey]
+		if(mode && islist(record) && record["home"] == id)
+			var/owner = owner_key_for(ckey, record["slot"])
+			// The route was accepted. Tell home before the client can arrive and reclaim.
+			if(!region_event.tell(id, "event_return", list("mode" = mode, "event" = shard_group.region, "ckeys" = json_encode(list(owner)))))
+				log_game("Event: [id] did not take [ckey]'s return note; their departure choice applies.")
+			if(arrival != region_event.arrival_notes[ckey]) return
+	if(shard_group.open_player_link(C, url))
 		if(region_event_world() && (ckey in region_event.origins) && arrival == region_event.arrival_notes[ckey])
 			region_event.origins -= ckey
 			region_event.arrival_notes -= ckey
@@ -380,31 +390,15 @@ var/global/list/event_stash_registry = list()
 /proc/region_event_send_home(mob/requester, list/picked, mode)
 	set waitfor = FALSE
 	region_event.load_origins()
-	var/list/by_home = list()
 	for(var/client/C in picked)
 		var/datum/arrival = region_event.arrival_notes[C.ckey]
 		var/home = region_event.origin_of(C.ckey)
+		if(!C || arrival != region_event.arrival_notes[C.ckey]) continue
 		if(!home)
 			to_chat(C, SPAN_WARNING("Nobody knows where your home is. Ask an admin."))
 			continue
-		if(!by_home[home]) by_home[home] = list()
-		var/list/group = by_home[home]
-		group[C] = arrival
-	for(var/home in by_home)
-		var/list/group = by_home[home]
-		var/list/owners = list()
-		for(var/client/C in group)
-			var/list/record = region_event.origins[C.ckey]
-			if(group[C] == region_event.arrival_notes[C.ckey] && islist(record) && record["home"] == home)
-				owners += owner_key_for(C.ckey, record["slot"])
-		// The home world learns the return mode first (it wakes if asleep).
-		// A null mode (Leave Event) keeps what was chosen when they left.
-		if(mode && owners.len && !region_event.tell(home, "event_return", list("mode" = mode, "event" = shard_group.region, "ckeys" = json_encode(owners))))
-			log_game("Event: [home] did not take the return note; those characters return as chosen when they left.")
-		for(var/client/C in group)
-			if(!C || group[C] != region_event.arrival_notes[C.ckey]) continue
-			to_chat(C, SPAN_NOTICE("The event is over for you. Back to [html_encode(region_event_name(home))]!"))
-			region_event_link(C, home)
+		to_chat(C, SPAN_NOTICE("The event is over for you. Back to [html_encode(region_event_name(home))]!"))
+		region_event_link(C, home, mode)
 	if(requester)
 		log_admin("[key_name(requester)] sent [picked.len] player\s home from the event ([mode]).")
 		message_admins("[key_name_admin(requester)] sent [picked.len] player\s home from the event.")

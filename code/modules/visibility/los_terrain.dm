@@ -452,7 +452,7 @@ var/global/los_eye_offsets_paused = FALSE
 // Absolute top of a blocker standing on T, height levels tall; null when it
 // blocks from any height (roofed, or outside the terrain answer).
 /proc/los_blocker_top(datum/los_snapshot/S, turf/T, height)
-	if (!S || !S.terrain || !T || los_turf_roofed(T))
+	if (!S?.terrain || !T || los_turf_roofed(T))
 		return null
 	var/i = T.x - S.terrain_tile_x
 	var/j = T.y - S.terrain_tile_y

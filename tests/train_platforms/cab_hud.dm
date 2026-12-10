@@ -327,12 +327,12 @@
 	var/list/ctx = R["ctx"]
 	platform_check("context_mfd/cab_takes_the_display", train_cab_engine(driver) == E && mfd_context_source(driver) == E && V.source == E && R["page"] == "DRIVE" && ctx["where"] == "VEHICLE" && !ctx["status"] && R["slot"] == "CTX" && mfd_context_of(driver) == V)
 
-	// Out of the cab: the character's own status, under a new token; an order
-	// carrying the old token does nothing, one with the new token goes through.
+	// The display follows the character on foot under a new token. The old
+	// cab token cannot pin Status; the new Travel token can.
 	var/old_token = V.token
 	driver.loc = away
 	var/changed = V.follow()
-	var/on_foot = isnull(mfd_context_source(driver)) && V.source == driver && V.token == old_token + 1 && changed && !V.follow()
+	var/on_foot = isnull(mfd_context_source(driver)) && V.source == V.travel && V.reading()["ctx"]["where"] == "TRAVEL" && V.token == old_token + 1 && changed && !V.follow()
 	usr = driver
 	V.Topic("", list("mfd" = "status", "t" = "[old_token]"))
 	var/stale_ignored = isnull(V.pinned)
@@ -350,7 +350,7 @@
 	var/held = V.pinned == E && V.source == E && V.reading()["ctx"]["where"] == "PINNED"
 	driver.loc = away
 	V.follow()
-	platform_check("context_mfd/pin_lasts_while_usable", held && isnull(V.pinned) && V.source == driver)
+	platform_check("context_mfd/pin_lasts_while_usable", held && isnull(V.pinned) && V.source == V.travel && V.reading()["ctx"]["where"] == "TRAVEL")
 
 	// A worked station counts only while the character stands at it.
 	driver.loc = cab

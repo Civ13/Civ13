@@ -65,7 +65,7 @@
 			food_decay(chain)
 			return
 		// Carried by a character kept away during an event (region_event.dm): its clock is stopped.
-		if (ismob(loc) && event_stash_holds(src))
+		if (!isturf(loc) && event_stash_holds(src))
 			food_decay(chain)
 			return
 		else if (istype(loc, /obj/item/weapon/can))

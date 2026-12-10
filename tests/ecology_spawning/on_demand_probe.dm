@@ -131,6 +131,22 @@ var/land_od_runtime_error = FALSE
 	P.cycle(list())
 	land_od_check(!land_od_temporary().len, "with nobody about, no temporary animals remain")
 
+	// A herd centred at the outer edge can scatter a member farther from the visitor.
+	var/outer_offset = P.ring_max + P.herd_range
+	var/mob/living/simple_animal/deer/land_od_probe/outer_deer
+	for (var/offset in list(P.ring_max - 1, P.ring_max, outer_offset))
+		outer_deer = new(locate(V.x + offset, V.y, V.z))
+		outer_deer.on_demand_transient = TRUE
+	placed = P.cycle(list(V))
+	land_od_check(!placed && land_od_temporary().len == deer.herd_max, "the full herd at the spawn boundary needs no replacements ([placed] added)")
+
+	outer_deer.forceMove(locate(V.x + outer_offset + 1, V.y, V.z))
+	placed = 0
+	for (var/i = 1, i <= 8 && !placed, i++)
+		placed += P.cycle(list(V))
+	land_od_check(placed == 1, "a deer beyond the spawn boundary leaves room for one replacement ([placed] added)")
+	P.cycle(list())
+
 	// Taming trust, a lead and a pull all count as a stake.
 	var/mob/living/simple_animal/deer/land_od_probe/fed = new(locate(100, 50, 1))
 	fed.on_demand_transient = TRUE

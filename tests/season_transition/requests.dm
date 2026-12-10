@@ -1,3 +1,8 @@
+// The continental constructor schedules fish placement. This fixture has no river turfs.
+/proc/seed_piranhas(list/turfs, count)
+	if (length(turfs))
+		CRASH("Unexpected river turfs in the season transition fixture")
+
 // Concurrent public callers exercise real pending request ownership. Generated only.
 /proc/probe_wait_idle(obj/map_metadata/M)
 	var/deadline = world.time + 100000
@@ -64,6 +69,7 @@ var/list/request_checkpoint_results = list()
 	results["looping_false_scheduled"] = map.vars["season_loop_scheduled"]
 	// Replace the global owner from its actual active-worker checkpoint.
 	var/obj/map_metadata/retired = map
+	retired.season = "FALL" // Enter a phase with immediate worker checkpoints.
 	request_checkpoint_mode = "map_replace"
 	request_checkpoint_results = list()
 	retired.seasons(FALSE, FALSE)
@@ -148,12 +154,19 @@ var/list/timer_fires = list()
 /proc/probe_timer_fired(obj/map_metadata/M)
 	if(M != map || M.vars["season_retired"]) return
 	timer_fires += list(list("owner"="\ref[M]", "time"=world.time))
+// A winter transition mutates flooded dirt even on maps without seasonal ground snow.
+/proc/probe_prepare_winter_mutation_batch()
+	for (var/turf/T in block(locate(1,1,1), locate(16,16,1)))
+		new /turf/floor/dirt/flooded(T)
+
 /proc/probe_checkpoint_requests()
 	var/failures = 0
 	var/list/checkpoints = list()
 	for(var/stage in list("discovery", "mutation", "delayed"))
 		map = new(locate(1,1,1))
 		map.season = stage == "delayed" ? "WINTER" : "FALL"
+		if (stage == "mutation")
+			probe_prepare_winter_mutation_batch()
 		checkpoint_mode = stage
 		checkpoint_seen = 0
 		var/start_clock = clock
@@ -168,6 +181,7 @@ var/list/timer_fires = list()
 	// Replace the exact current candidate after its real mutation pause.
 	map = new(locate(1,1,1))
 	map.season = "FALL"
+	probe_prepare_winter_mutation_batch()
 	checkpoint_mode = "replacement"
 	checkpoint_seen = 0
 	map.seasons(FALSE, FALSE)

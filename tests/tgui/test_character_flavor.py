@@ -24,8 +24,11 @@ class CharacterFlavorContract(unittest.TestCase):
   self.assertIn('!hascall(src, "present_character_flavor_ui") || !call(src, "present_character_flavor_ui")(usr, legacy_snapshot)',current)
  def test_editor_cancel_and_preview_face_filter_are_not_reimplemented(self):
   editor=proc(MOB,'/mob/proc/update_flavor_text()')
-  self.assertIn('sanitize(player_input(usr,',editor);self.assertIn('"message", null, TRUE)',editor);self.assertIn('extra = FALSE)',editor)
-  self.assertIn('if (msg != null)\n\t\tflavor_text = msg',editor)
+  prompt=editor.index('var/response = player_input(usr,')
+  cancel=editor.index('if (isnull(response))\n\t\treturn',prompt)
+  clean=editor.index('sanitize(response, extra = FALSE)',cancel)
+  self.assertIn('"message", null, TRUE)',editor[prompt:cancel])
+  self.assertIn('flavor_text = msg',editor[clean:])
   self.assertNotIn('flavor_change',SOURCE);self.assertNotIn('flavor_text =',SOURCE)
   human=(ROOT/'code/game/mob/living/carbon/human/human.dm').read_text(encoding='utf-8')
   self.assertIn('if (C.body_parts_covered & FACE)',proc(human,'/mob/living/human/print_flavor_text(var/shrink = TRUE)'))

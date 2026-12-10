@@ -122,7 +122,7 @@ class RelayedRegionSendsOnTest(unittest.TestCase):
     def test_send_player_keeps_loopback_and_prefers_the_relayed_address(self):
         route_ip = self.proc_body('/proc/region_relay_route_ip(')
         self.assertIn('!region_relay_ip_loopback(public)', route_ip)
-        send = self.proc_body('/datum/shard_group/proc/send_player(')
+        send = self.proc_body('/datum/shard_group/proc/prepare_player_link(')
         self.assertIn('region_relay_route_ip(public, world.internet_address)', send)
         self.assertNotIn('public = world.internet_address', send)
         address = self.proc_body('/client/proc/public_address(')
@@ -131,16 +131,23 @@ class RelayedRegionSendsOnTest(unittest.TestCase):
         self.assertIn('region_relay_ip_loopback(address)', login)
 
 
+    def test_send_player_opens_only_a_prepared_link(self):
+        send = self.proc_body('/datum/shard_group/proc/send_player(')
+        self.assertIn('var/url = prepare_player_link(C, id, wake, expected_slot)', send)
+        self.assertIn('return open_player_link(C, url)', send)
+        dispatch = self.proc_body('/datum/shard_group/proc/open_player_link(')
+        self.assertLess(dispatch.index('if(!C || !url) return FALSE'), dispatch.index('C << link(url)'))
+
     def test_send_player_links_the_host_straight_to_loopback(self):
         # The host joining the gateway from 127.0.0.1 is never routed out
         # through the public relay address (Val, 2026-12-02).
-        send = self.proc_body('/datum/shard_group/proc/send_player(')
+        send = self.proc_body('/datum/shard_group/proc/prepare_player_link(')
         self.assertIn('var/host_direct = C.local_connection()', send)
         self.assertIn('if(!public && !host_direct)', send)
         direct = send.index('if(host_direct)')
         self.assertLess(send.index('wake_peer(id, C.mob)'), direct)
         self.assertLess(direct, send.index('ask_relay(route)'))
-        self.assertIn('link("byond://127.0.0.1:[port][slot_check]")', send)
+        self.assertIn('return "byond://127.0.0.1:[port][slot_check]"', send)
 
 class ControlTest(unittest.TestCase):
     def setUp(self):
