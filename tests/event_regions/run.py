@@ -59,7 +59,7 @@ def isolate(stage):
         sender = source[start:end].replace(f'/proc/{name}(', f'/proc/probe_{name}(')
         sender = sender.replace('var/client/C in ', 'var/datum/event_trip_client/C in ')
         sender = sender.replace('region_event.tell(', 'probe_event_deliver(')
-        sender = sender.replace('region_event_link(C, ', 'C.link_to(')
+        sender = sender.replace('region_event_link(C, ', 'probe_event_link(C, ')
         source = source[:end] + '\n\n' + sender + source[end:]
     event.write_text(source, encoding='utf-8')
 
