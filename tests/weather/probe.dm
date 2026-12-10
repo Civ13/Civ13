@@ -7,11 +7,13 @@ var/weather_runtime_error = FALSE
 	weather_runtime_error = TRUE
 	text2file("WEATHER FAIL runtime: [error]", "weather-result.txt")
 	world.log << "WEATHER FAIL runtime: [error]"
+#ifndef WEATHER_BASELINE
 // A temperate winter evening at 4,300 m reproduces the probe's original
 // -29 C exposure through the production elevation lapse and climate normals.
 /obj/map_metadata/weather_probe
 	elevation_default_metres = 4300
 	elevation_lapse_c_per_km = 6.5
+#endif
 /obj/map_metadata/weather_probe/New()
 	return
 /mob/living/human/weather_probe
@@ -57,7 +59,7 @@ var/weather_runtime_error = FALSE
 /world/New()
 	world.OpenPort(0)
 	text2file("started", "weather-start.txt")
-	text2file("commit=[world.params["tested_commit"]] BYOND=[world.byond_version].[world.byond_build] nominal_step_seconds=1", "metadata.txt")
+	text2file("commit=[world.params["tested_commit"]] source=[world.params["source_commit"]] BYOND=[world.byond_version].[world.byond_build] nominal_step_seconds=1", "metadata.txt")
 	world.log << "WEATHER START"
 	try
 		weather_assert("[world.byond_version].[world.byond_build]" == world.params["byond_pin"], "Pinned runtime required")

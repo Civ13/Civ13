@@ -37,8 +37,11 @@ insulation intersects physical coverage and any declared thermal mask.
 This separates coverage
 math from catalog ratings without granting equipment to live players.
 
-The `--baseline` mode loads the three original thermal/clothing sources from
-`e4967a4e0`. Before tuning, naked first damage was 27 nominal calls, coat/uniform
+The `--baseline` mode extracts the complete frozen game at
+`e4967a4e0d5c430cf7b54095b67205ecca7a4f05` from Git into temporary storage.
+The current probe and pinned compiler run against that revision. The result
+records the fixture checkout and game source revisions in `metadata.txt`.
+With the historical climate and clothing model, naked first damage was 27 nominal calls, coat/uniform
 42, overlapping layers also 42, and full coverage had zero damage over 3,600.
 The current probe uses the production 6.5 °C/km lapse rate at 4,300 m to
 expose the dry temperate subjects to the original −29 °C challenge under
