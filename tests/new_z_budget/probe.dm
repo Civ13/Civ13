@@ -1,6 +1,7 @@
 // Actual production controller, allocator, roofbuilder and config parser.
 // Large-map arithmetic is exercised without allocating those native grids.
 /world
+	visibility = 0
 	maxx = 10
 	maxy = 10
 	maxz = 1
