@@ -200,6 +200,8 @@
 /obj/structure/sign/map_board/New()
 	..()
 	switch (map.ID)
+		if (MAP_VADSO_CITY)
+			img = image(icon = 'icons/vadso_city_chart.png')
 		if (MAP_KANDAHAR)
 			img = image(icon = 'icons/minimaps.dmi', icon_state = "sovafghan_map")
 		if (MAP_OPERATION_FALCON)
