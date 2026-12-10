@@ -83,6 +83,10 @@
 	if (S)
 		to_chat(user, SPAN_NOTICE("\The [S] sits in the cradle."))
 	else
-		to_chat(user, SPAN_NOTICE(L.dived ? "The cradle is empty. A submersible close by can dock." : "The cradle is empty. A submersible can dock while she is dived."))
+		to_chat(user, SPAN_NOTICE(empty_text(L)))
+
+/// Returns what examining the empty cradle tells, for hull ledger L.
+/obj/structure/hull_sub_bay/proc/empty_text(datum/hull_ledger/L)
+	return L.dived ? "The cradle is empty. A submersible close by can dock." : "The cradle is empty. A submersible can dock while she is dived."
 
 #undef HULL_SUB_BAY_LAUNCH_RANGE

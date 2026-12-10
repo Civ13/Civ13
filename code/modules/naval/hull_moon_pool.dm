@@ -1,21 +1,26 @@
 // ============================================================
-// The moon pool of a built submarine (ocean depths slice 3b;
+// The moon pool of a built hull (ocean depths slice 3b;
 // docs/rock-storeys.md, "Submarines on the water storeys")
 // ------------------------------------------------------------
-// An open well in her lowest deck, fitted like the submersible bay
-// (hull_sub_bay.dm). On a land with no sea layer (sea_storey_diving_on) it
-// opens onto the water storey under her lowest deck, dived or on the surface:
+// An open well through a hull's lowest deck to the sea under her, fitted like
+// the submersible bay (hull_sub_bay.dm). Like a real one it belongs on a ship
+// riding on the surface: it is open to the sea, so it works only while she is
+// afloat and not dived, and a hull fitted with one cannot dive at all
+// (moon_pool_refusal, called by dive_refusal). A dived submarine docks a
+// submersible in a submersible bay instead.
 //
+// On a land with no sea layer (sea_storey_diving_on) it opens onto the water
+// storey under her lowest deck:
 // - A personal submersible on that storey close by docks up into it and rides
 //   with her; launched, it drops out under her onto that storey.
 // - Someone aboard drops through it into the water, as a dive from the surface
 //   (storey_sea_diving.dm), and a diver swimming up under it climbs back in.
-// On the sea layer (Gaia) it serves as a submersible bay.
+// On the sea layer (Gaia) it serves as a submersible bay while she is afloat.
 // ============================================================
 
 /obj/structure/hull_sub_bay/moon_pool
 	name = "moon pool"
-	desc = "An open well through a submarine's lowest deck to the water under her, with a cradle frame round it. A personal submersible docks up into it, and a diver can drop through it into the sea or climb back in from below."
+	desc = "An open well through a ship's lowest deck to the sea under her, with a cradle frame round it. While she rides on the surface a personal submersible docks up into it, and a diver can drop through it into the sea or climb back in from below. A hull with an open well in her cannot dive."
 	icon_state = "catwalk_below"
 
 /// Returns the water storey the moon pool opens onto: the one under her lowest deck.
@@ -23,13 +28,37 @@
 	var/datum/hull_ledger/L = ledger()
 	if (!L)
 		return 0
-	return (L.dive_storey < 0 ? L.dive_storey : 0) + L.sea_lowest_deck() - 1
+	return L.sea_lowest_deck() - 1
 
-/// Returns TRUE when the moon pool opens onto the water storeys here.
+/// Returns TRUE when the moon pool opens onto the water storeys here: on a storey land, with her afloat and not dived.
 /obj/structure/hull_sub_bay/moon_pool/proc/opens_on_storeys()
-	return sea_storey_diving_on() && ledger()
+	var/datum/hull_ledger/L = ledger()
+	return sea_storey_diving_on() && L && !L.dived && !L.dive_storey
+
+// Open to the sea, so nothing docks while she is dived.
+/obj/structure/hull_sub_bay/moon_pool/submersible_dock_site()
+	var/datum/hull_ledger/L = ledger()
+	if (!L || L.dived || L.dive_storey)
+		return null
+	return ..()
+
+/obj/structure/hull_sub_bay/moon_pool/empty_text(datum/hull_ledger/L)
+	return (L.dived || L.dive_storey) ? "The well is empty and open to the sea. Nothing docks while she is under." : "The well is empty. A submersible close by can dock up into it while she rides on the surface."
+
+/// Returns why the hull cannot dive with a moon pool open in her, or null.
+/datum/hull_ledger/proc/moon_pool_refusal()
+	var/datum/craft_body/built/B = craft ? craft.body : null
+	if (!istype(B))
+		return null
+	for (var/turf/T in B.cells())
+		for (var/obj/structure/hull_sub_bay/moon_pool/P in T)
+			return "Her moon pool is open to the sea. A submarine cannot dive with one: take it out, or carry a submersible in a submersible bay."
+	return null
 
 /obj/structure/hull_sub_bay/moon_pool/submersible_launch_site()
+	var/datum/hull_ledger/L = ledger()
+	if (!L || L.dived || L.dive_storey)
+		return null
 	if (!opens_on_storeys())
 		return ..()
 	var/turf/T = get_turf(src)
@@ -89,9 +118,6 @@
 	H.loft_leave(null, "moved")
 	H.free_diving = FALSE
 	H.scuba_surfaced()
-	var/datum/hull_ledger/L = ledger()
-	if (L && L.craft && L.craft.sea_dived())
-		aloft_mark(H, L.craft)
 	H.visible_message(SPAN_NOTICE("[H] climbs up out of \the [src], streaming water."), SPAN_NOTICE("You climb up out of \the [src]."))
 	return TRUE
 

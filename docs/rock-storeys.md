@@ -384,12 +384,14 @@ sealed compartments) dives down the water storeys and stays on her level.
   Lock-out hatches still open only onto the sea layer.
 
 - The moon pool (`code/modules/naval/hull_moon_pool.dm`, draught part `MP`,
-  steel 30, Sealed Habitats) is an open well in a built hull's lowest deck. It
-  is a submersible bay (`hull_sub_bay`) that opens onto the water storey under
-  her lowest deck (`pool_storey`), dived or afloat: a personal submersible
-  docks up into it from that storey and launches down out of it, someone aboard
-  drops through it into the water, and a diver under it climbs back in. On the
-  sea layer it works as a submersible bay.
+  steel 30, Sealed Habitats) is an open well in a built hull's lowest deck. As
+  on real ships it is open to the sea, so it works only while she is afloat and
+  not dived, and a hull fitted with one cannot dive (`moon_pool_refusal`, from
+  `dive_refusal`); a dived submarine uses a submersible bay. On the surface it
+  opens onto the water storey under her lowest deck (`pool_storey`): a personal
+  submersible docks up into it from that storey and launches down out of it,
+  someone aboard drops through it into the water, and a diver under it climbs
+  back in. On the sea layer it works as a submersible bay while she is afloat.
 
 Probe: `tests/naval_carrier/sea_storey_dive_probe.dm`.
 

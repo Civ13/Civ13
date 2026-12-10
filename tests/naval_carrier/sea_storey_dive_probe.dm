@@ -194,29 +194,11 @@ var/sea_storey_dive_runtime_error = FALSE
 	aloft_unmark(bay)
 	qdel(bay)
 
-	// ---- Her moon pool (hull_moon_pool.dm) ----
+	// ---- A moon pool is open to the sea (hull_moon_pool.dm) ----
 	var/obj/structure/hull_sub_bay/moon_pool/pool = new(locate(34, 5, 1))
 	aloft_mark(pool, C)
-	sea_storey_dive_check(pool.opens_on_storeys() && pool.pool_storey() == -3 && pool.submersible_launch_site() == get_turf(pool), "her moon pool opens onto the storey under her")
-	var/obj/structure/submersible/S2 = new(locate(30, 5, 1))
-	var/mob/living/human/sea_storey_dive_probe/pilot2 = new(S2)
-	S2.pilot = pilot2
-	S2.dive(pilot2)
-	S2.sea_storey_sub_deeper(pilot2)
-	S2.sea_storey_sub_deeper(pilot2)
-	sea_storey_dive_check(S2.storey_fitting == -3 && S2.bay_near() == pool && S2.dock_into(pool) && S2.aloft_in == C, "a submersible under her docks up into the moon pool ([S2.storey_fitting])")
-	sea_storey_dive_check(S2.undock() && S2.storey_fitting == -3 && get_turf(S2) == get_turf(pool) && S2.submerged(), "it drops out through the moon pool under her")
-	pilot2.loc = null
-	qdel(S2)
-	crew.forceMove(get_turf(pool))
-	aloft_draw(crew)
-	// The probe's people have no species: keep their pace fixed.
-	crew.next_calculate_tally = world.time + 100000
-	why = pool.diver_out(crew)
-	sea_storey_dive_check(isnull(why) && storey_of(crew) == -3 && !crew.aloft_in && sea_storey_under(crew) && crew.free_diving, "a crewman drops through the moon pool into the water ([why])")
-	sea_storey_dive_check(crew.sea_storey_rise() && !crew.loft_floor && crew.aloft_in == C && !crew.free_diving && storey_of(crew) == SEA_DIVED_STOREY, "and climbs back in from below")
+	sea_storey_dive_check(!pool.opens_on_storeys() && !pool.submersible_dock_site() && !pool.submersible_launch_site(), "her moon pool takes nothing while she is under")
 	aloft_unmark(pool)
-	qdel(pool)
 
 	// ---- Saved ----
 	L.step_ledger(30)
@@ -256,6 +238,26 @@ var/sea_storey_dive_runtime_error = FALSE
 	why = L.surface()
 	sea_storey_dive_check(isnull(why) && !L.dived && !L.depth_disabled && !L.dive_storey && !C.sea_dived() && !length(sea_dived_hulls), "she blows her tanks and breaks the surface ([why])")
 	sea_storey_dive_check(!crew.aloft_in && !crate.aloft_in && crew.invisibility == 0 && storey_of(crew) == 0 && !sea_dived_blocks(inside, swimmer), "what was aboard is back on the surface")
+
+	// ---- The moon pool works on the surface ----
+	sea_storey_dive_check(pool.opens_on_storeys() && pool.pool_storey() == -1 && pool.submersible_launch_site() == get_turf(pool), "on the surface her moon pool opens onto the storey under her")
+	sea_storey_dive_check(findtext(L.dive_refusal(), "moon pool"), "she cannot dive with a moon pool fitted ([L.dive_refusal()])")
+	var/obj/structure/submersible/S2 = new(locate(30, 5, 1))
+	var/mob/living/human/sea_storey_dive_probe/pilot2 = new(S2)
+	S2.pilot = pilot2
+	S2.dive(pilot2)
+	sea_storey_dive_check(S2.storey_fitting == -1 && S2.bay_near() == pool && S2.dock_into(pool) && S2.docked == pool && !S2.aloft_in, "a submersible under her docks up into the moon pool ([S2.storey_fitting])")
+	sea_storey_dive_check(S2.undock() && S2.storey_fitting == -1 && get_turf(S2) == get_turf(pool) && S2.submerged(), "it drops out through the moon pool under her")
+	pilot2.loc = null
+	qdel(S2)
+	crew.forceMove(get_turf(pool))
+	// The probe's people have no species: keep their pace fixed.
+	crew.next_calculate_tally = world.time + 100000
+	why = pool.diver_out(crew)
+	sea_storey_dive_check(isnull(why) && storey_of(crew) == -1 && sea_storey_under(crew) && crew.free_diving, "a crewman drops through the moon pool into the water ([why])")
+	sea_storey_dive_check(crew.sea_storey_rise() && !crew.loft_floor && !crew.free_diving && storey_of(crew) == 0, "and climbs back in from below")
+	qdel(pool)
+	sea_storey_dive_check(isnull(L.moon_pool_refusal()), "without it she may dive again")
 
 // A frame-built Scout (ships/submarine_storeys.dm) down the water storeys.
 /proc/sea_storey_dive_frame_sub()

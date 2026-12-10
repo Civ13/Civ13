@@ -123,6 +123,9 @@
 	var/list/main = B.cells()
 	for (var/turf/L in B.lower_cells(main))
 		return "A submarine has no hold. Refit her without one."
+	. = moon_pool_refusal() // hull_moon_pool.dm: an open well floods her
+	if (.)
+		return
 	if (sea_storey_diving_on())
 		. = sea_storey_dive_refusal(main) // hull_sea_storeys.dm: down the water storeys
 		if (!.)
