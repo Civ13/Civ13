@@ -13273,7 +13273,7 @@
 "/obj/structure/vehicleparts/axis/aircraft/glider:release_tow": ["mob/user, reason = null", "Releases the glider from its tow line, telling user. Returns TRUE on success."],
 "/obj/structure/vehicleparts/axis/aircraft/glider:standing_height": ["", "Returns the highest terrain height under the glider."],
 "/obj/structure/vehicleparts/axis/aircraft/glider:touch_down": ["", "Brings the glider down to land. Returns TRUE on success."],
-"/obj/structure/vehicleparts/axis/aircraft/glider:tow_launch": ["", "Launches the glider behind its tug once the takeoff roll is done. Returns TRUE on success."],
+"/obj/structure/vehicleparts/axis/aircraft/glider:tow_launch": ["datum/vehicle_tow/line", "Launches from a completed ground tow if the same line and tug are still ready."],
 "/obj/structure/vehicleparts/axis/aircraft/helicopter:apply_collective": ["", "Sets the target altitude from the current altitude and collective rate."],
 "/obj/structure/vehicleparts/axis/aircraft/helicopter:autorotate": ["", "Runs one second of engine-out autorotation, adjusting rotor speed and sinking the helicopter."],
 "/obj/structure/vehicleparts/axis/aircraft/helicopter:cap_reverse_speed": ["", "Limits the current speed to the reverse gear limit. Returns TRUE if it had to slow the helicopter."],
