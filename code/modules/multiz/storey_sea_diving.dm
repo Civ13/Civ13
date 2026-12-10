@@ -335,6 +335,10 @@
 // Under the water there is nothing to breathe, and the cold is the water's
 // (open deep water, or the ice that froze over it).
 /turf/floor/beach/water/outside_air_breathable(mob/breather = null)
+	// On the floor of a habitat module down the water storeys: its air (storey_sea_habitats.dm).
+	var/obj/structure/habitat_core/module = habitat_storey_core_under(breather)
+	if (module)
+		return module.air().breathable() && !module.flooded()
 	var/obj/structure/loft/sea_water/on = sea_storey_under(breather)
 	if (on && get_turf(on) == src)
 		return FALSE
@@ -349,6 +353,9 @@
 	return ..()
 
 /turf/floor/beach/water/outside_ambient_c(mob/breather = null)
+	var/obj/structure/habitat_core/module = habitat_storey_core_under(breather)
+	if (module)
+		return module.flooded() ? module.outside_c() : module.air().temperature
 	var/obj/structure/loft/sea_water/on = sea_storey_under(breather)
 	if (on && get_turf(on) == src)
 		return sea_storey_water_c(src, on.storey)

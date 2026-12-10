@@ -17,7 +17,8 @@
 // - The cable drum pays out onto the bottom storey under her, and a dropped
 //   anchor or a dragged trawl snags cable lying there.
 // - A marker buoy's line runs down to the bottom of its own tile: a diver in
-//   a sealed suit beside it climbs down to the bottom storey there.
+//   a sealed suit beside it climbs down to the bottom storey there, or, with
+//   a base built there, into the water at the base's storey beside it.
 // - Cargo washed overboard, and anything else that sinks in deep water,
 //   comes to rest on the bottom storey of its tile instead of being lost.
 //   What already lies down the storeys (cable on the bottom, a dropped tool)
@@ -99,7 +100,30 @@
 	var/seabed = sea_seabed_storey(get_turf(src))
 	return "It marks [sea_zone_name(sea_zone_for_storey(seabed))] below; its line runs [-seabed] storey\s down to the bottom."
 
-/// Returns why user can't climb down the buoy's line to the bottom of its tile, or null.
+// Most tiles from the foot of the line a diver lands, as seabed_works.dm's line reach.
+#define SEA_STOREY_LINE_REACH 4
+
+/// Returns where the buoy's line lands a diver: list(tile, storey), on the bottom under it or, past a base built there, in the water at the base's storey nearby. Null when the water there is blocked.
+/obj/structure/buoy/marker/proc/line_landing()
+	var/turf/T = get_turf(src)
+	var/seabed = sea_seabed_storey(T)
+	if (!T || !seabed)
+		return null
+	// Beside a base first, at its storey; else the bottom.
+	var/list/storeys = list()
+	for (var/obj/structure/habitat_core/C in range(SEA_STOREY_LINE_REACH + 4, T))
+		if (!QDELETED(C) && C.storey_fitting < 0)
+			storeys |= C.storey_fitting
+	storeys |= seabed
+	for (var/storey in storeys)
+		for (var/r = 0 to SEA_STOREY_LINE_REACH)
+			for (var/turf/S in block(locate(max(1, T.x - r), max(1, T.y - r), T.z), locate(min(world.maxx, T.x + r), min(world.maxy, T.y + r), T.z)))
+				// get_dist() reads -1 for a tile and itself, so measure the ring by hand.
+				if (max(abs(S.x - T.x), abs(S.y - T.y)) == r && sea_storey_piece(S, storey))
+					return list(S, storey)
+	return null
+
+/// Returns why user can't climb down the buoy's line, or null.
 /obj/structure/buoy/marker/proc/line_down_refusal(mob/living/human/user)
 	var/turf/T = get_turf(src)
 	if (!T || !istype(user) || !in_range(src, user))
@@ -108,7 +132,10 @@
 		return "Take hold of the line from the surface."
 	if (!user.can_walk_seabed())
 		return "You need a sealed diving suit with air to go down the line."
-	return user.sea_storey_dive_refusal(T, sea_seabed_storey(T))
+	var/list/landing = line_landing()
+	if (!landing)
+		return "The water at the foot of the line is blocked."
+	return user.sea_storey_dive_refusal(landing[1], landing[2])
 
 /// Climbs user down the buoy's line, taking time, to the bottom of its tile. Returns TRUE once there.
 /obj/structure/buoy/marker/proc/line_down_storeys(mob/living/human/user, time)
@@ -125,8 +152,9 @@
 /obj/structure/buoy/marker/proc/line_down_finish(mob/living/human/user)
 	if (line_down_refusal(user))
 		return FALSE
-	var/turf/T = get_turf(src)
-	var/obj/structure/loft/sea_water/W = sea_storey_piece(T, sea_seabed_storey(T))
+	var/list/landing = line_landing()
+	var/turf/T = landing[1]
+	var/obj/structure/loft/sea_water/W = sea_storey_piece(T, landing[2])
 	if (!W)
 		return FALSE
 	user.forceMove(T)
@@ -134,3 +162,5 @@
 	user.free_diving = FALSE
 	user.sea_storey_depth_news()
 	return TRUE
+
+#undef SEA_STOREY_LINE_REACH

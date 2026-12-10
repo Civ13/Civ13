@@ -202,8 +202,11 @@ var/global/list/habitat_cores = list()
 	var/turf/far = locate(x + ((dx > 0) - (dx < 0)) * HABITAT_MODULE_SPACING, y + ((dy > 0) - (dy < 0)) * HABITAT_MODULE_SPACING, z)
 	if (!far)
 		return null
-	var/obj/structure/habitat_core/N = locate() in far
-	return (N && !QDELETED(N)) ? N : null
+	// A module on a water storey docks only to one on the same storey (storey_sea_habitats.dm).
+	for (var/obj/structure/habitat_core/N in far)
+		if (!QDELETED(N) && N.storey_fitting == storey_fitting)
+			return N
+	return null
 
 // Open holes to the outside: ring tiles that are neither hull nor a closed
 // hatch, except an open hatch into a docked module (that one mixes instead).
@@ -214,9 +217,9 @@ var/global/list/habitat_cores = list()
 	if (!C || length(ring()) < 16)
 		return 16
 	for (var/turf/T in ring())
-		if (istype(T, /turf/wall/habitat_shell))
+		if (ring_hull_at(T))
 			continue
-		var/obj/structure/simple_door/habitat_hatch/H = locate() in T
+		var/obj/structure/simple_door/habitat_hatch/H = hatch_at(T)
 		if (H && !QDELETED(H))
 			if (!H.is_open() || neighbour_through(T) || habitat_hatch_on_capsule(T, src) || habitat_hatch_docked_hull(T, src) || spacecraft_collar_core(T, src))
 				continue
@@ -238,7 +241,7 @@ var/global/list/habitat_cores = list()
 /obj/structure/habitat_core/proc/open_neighbours()
 	var/list/found = list()
 	for (var/turf/T in ring())
-		var/obj/structure/simple_door/habitat_hatch/H = locate() in T
+		var/obj/structure/simple_door/habitat_hatch/H = hatch_at(T)
 		if (!H || QDELETED(H) || !H.is_open())
 			continue
 		var/obj/structure/habitat_core/N = neighbour_through(T)
@@ -249,12 +252,28 @@ var/global/list/habitat_cores = list()
 			found += N
 	return found
 
+/// Returns TRUE when ring tile T is hull: a shell wall, or on a water storey a hull wall piece of the module's storey (storey_sea_habitats.dm).
+/obj/structure/habitat_core/proc/ring_hull_at(turf/T)
+	if (storey_fitting)
+		return !!habitat_storey_wall_at(T, storey_fitting)
+	return istype(T, /turf/wall/habitat_shell)
+
+/// Returns the hatch on ring tile T, on the module's own storey, or null.
+/obj/structure/habitat_core/proc/hatch_at(turf/T)
+	if (storey_fitting)
+		return habitat_storey_hatch_at(T, storey_fitting)
+	return locate(/obj/structure/simple_door/habitat_hatch) in T
+
+/// Returns TRUE when A is in the module: on its storey when it stands on a water storey.
+/obj/structure/habitat_core/proc/on_module(atom/A)
+	return !storey_fitting || storey_of(A) == storey_fitting
+
 /// Returns the number of living people inside the module.
 /obj/structure/habitat_core/proc/breathers()
 	. = 0
 	for (var/turf/T in interior())
 		for (var/mob/living/human/H in T)
-			if (H.stat != DEAD)
+			if (H.stat != DEAD && on_module(H))
 				.++
 
 /obj/structure/habitat_core/process()
@@ -277,11 +296,11 @@ var/global/list/habitat_cores = list()
 	flood_step(holes, dt)
 	for (var/turf/T in interior())
 		for (var/obj/structure/hydroponics_tray/P in T)
-			if (P.crop && P.stage > 0)
+			if (P.crop && P.stage > 0 && on_module(P))
 				var/turned = L.scrub_co2(HABITAT_PLANT_PER_SECOND * dt)
 				L.add_gas(turned)
 		for (var/obj/structure/life_support/M in T)
-			if (M.work(L, dt))
+			if (on_module(M) && M.work(L, dt))
 				orbit_machine_heat(L, M, dt)
 	orbit_module_heat(L, dt)
 	for (var/obj/structure/habitat_core/N in open_neighbours())
@@ -486,6 +505,10 @@ var/global/list/habitat_cores = list()
 		return
 	// In orbit it may go out as a pod instead (orbit_pods.dm).
 	if (orbit_kit_offer_pod(src, user))
+		return
+	// On the bottom of the water storeys it unfolds as storey pieces (storey_sea_habitats.dm).
+	if (habitat_storey_kit_here(user))
+		storey_unfold(user)
 		return
 	var/turf/centre = habitat_module_site(get_turf(user))
 	var/kit_refusal = tutorial_station_kit_refusal(user, src, centre, HABITAT_MODULE_SPACING, HABITAT_MODULE_RADIUS)
