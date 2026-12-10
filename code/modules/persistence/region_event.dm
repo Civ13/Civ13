@@ -110,6 +110,11 @@ var/global/list/event_stash_registry = list()
 	var/event_region = null
 	var/return_mode = EVENT_RETURN_SPOT
 	var/sent_realtime = 0
+	// Saved with this stash. A proposed mode becomes active only on the matching return.
+	var/trip_ticket = null
+	var/return_ticket = null
+	var/return_sequence = 0
+	var/offered_return_mode = null
 
 /obj/structure/event_stash/New()
 	..()
@@ -243,11 +248,19 @@ var/global/list/event_stash_registry = list()
 	log_game("Event: [S.owner_ckey]'s character [H.real_name] is kept at [S.x],[S.y],[S.z] while they are at [event_id].")
 	return S
 
+/client/var/tmp/pending_event_return = null
+
+/client/proc/apply_pending_event_return()
+	region_event.accept_return(ckey, pending_event_return)
+	pending_event_return = null
+
 // A player coming back to their land: the character steps out before the
 // ordinary reclaim hands it over (bed_return.dm prepare_character_return needs
 // it on a tile). Only once the world could hand it over at all.
 /map_storage/reclaim_saved_player(mob/new_player/lobby)
 	if(lobby && lobby.client && region_gateway_expected_slot_ok(lobby.client) && !character_recovery_unready() && !player_restoration_blocked())
+		if(lobby.client.pending_event_return)
+			lobby.client.apply_pending_event_return()
 		var/obj/structure/event_stash/S = event_stash_of(lobby.client.owner_key())
 		if(S && S.release())
 			to_chat(lobby, SPAN_NOTICE("Welcome back from the event. Your character is as you left it."))
@@ -312,6 +325,9 @@ var/global/list/event_stash_registry = list()
 /proc/event_same_departure(mob/current_body, mob/departing_body, obj/structure/event_stash/stash, slot)
 	return current_body == departing_body && (!slot || (!QDELETED(stash) && stash.body() == departing_body))
 
+/proc/event_link_ticket(account)
+	return md5("[shard_group.region]|[account]|[world.realtime]|[world.time]|[rand(1, 1000000000)]|[rand(1, 1000000000)]")
+
 // Links one player to region id; puts their character back if the link fails.
 /proc/region_event_link(client/C, id, mode = null, departure_slot = null)
 	set waitfor = FALSE
@@ -326,9 +342,14 @@ var/global/list/event_stash_registry = list()
 			var/list/traveler = list()
 			traveler[ckey] = departure_slot
 			// Carry the same ticket even if the event saved the offer but its reply was lost.
-			var/ticket = md5("[shard_group.region]|[ckey]|[world.realtime]|[world.time]|[rand(1, 1000000000)]|\ref[C]")
-			if(!region_event.tell(id, "event_arrive", list("origin" = shard_group.region, "ckeys" = json_encode(traveler), "offer" = ticket)))
+			var/ticket = event_link_ticket(ckey)
+			if(departure_slot) S.trip_ticket = ticket
+			var/list/reply = region_event.tell(id, "event_arrive", list("origin" = shard_group.region, "ckeys" = json_encode(traveler), "offer" = ticket))
+			if(!reply)
 				log_game("Event: [id] did not confirm [ckey]'s arrival note.")
+			else if(reply["trip"] != ticket && !QDELETED(S) && S.trip_ticket == ticket)
+				// An older event will send its slot-aware return without a trip ID.
+				S.trip_ticket = null
 			var/separator = findtext(url, "?") ? "&" : "?"
 			url += "[separator]event_arrival=[ticket]"
 		if(!event_same_departure(C?.mob, departing_body, S, departure_slot))
@@ -338,10 +359,17 @@ var/global/list/event_stash_registry = list()
 		var/list/record = region_event.origins[ckey]
 		if(mode && islist(record) && record["home"] == id)
 			var/owner = owner_key_for(ckey, record["slot"])
-			// The route was accepted. Tell home before the client can arrive and reclaim.
-			if(!region_event.tell(id, "event_return", list("mode" = mode, "event" = shard_group.region, "ckeys" = json_encode(list(owner)))))
-				log_game("Event: [id] did not take [ckey]'s return note; their departure choice applies.")
-			if(arrival != region_event.arrival_notes[ckey]) return
+			var/ticket = event_link_ticket(ckey)
+			var/attempt = isnum(record["return_sequence"]) ? record["return_sequence"] + 1 : 1
+			record["return_sequence"] = attempt
+			region_event.save_origins()
+			var/list/fields = list("attempt" = attempt, "mode" = mode, "event" = shard_group.region, "ckeys" = json_encode(list(owner)), "offer" = ticket)
+			if(record["trip"]) fields["trip"] = record["trip"]
+			if(!region_event.tell(id, "event_return", fields))
+				log_game("Event: [id] did not confirm [ckey]'s return note.")
+			var/separator = findtext(url, "?") ? "&" : "?"
+			url += "[separator]event_return_ticket=[ticket]"
+			if(arrival != region_event.arrival_notes[ckey] || record["return_sequence"] != attempt) return
 	if(shard_group.open_player_link(C, url))
 		if(departure_slot && mode == EVENT_RETURN_BED && !QDELETED(S) && S.body() == departing_body)
 			S.return_mode = mode
@@ -371,9 +399,13 @@ var/global/list/event_stash_registry = list()
 		return list("home" = home, "slot" = slot)
 	return home
 
-/datum/region_event/proc/remember_origin(account, home, slot)
+/datum/region_event/proc/remember_origin(account, home, slot, trip = null, return_sequence = 0)
 	var/record = arrival_record(account, home, slot)
 	if(!record) return
+	if(islist(record))
+		if(istext(trip) && length(trip) == 32) record["trip"] = trip
+		if(isnum(return_sequence) && return_sequence > 0 && return_sequence == round(return_sequence))
+			record["return_sequence"] = return_sequence
 	offered_arrivals -= account
 	arrival_notes[account] = new /datum
 	origins[account] = record
@@ -385,9 +417,22 @@ var/global/list/event_stash_registry = list()
 	load_origins()
 	var/list/offer = offered_arrivals[account]
 	if(!offer || offer["ticket"] != ticket) return FALSE
-	remember_origin(account, offer["home"], offer["slot"])
+	remember_origin(account, offer["home"], offer["slot"], ticket)
 	save_origins()
 	return TRUE
+
+// The event cannot choose a different home character through the link. Only
+// the stash that accepted its proposal can apply it, once, for the arriving account.
+/datum/region_event/proc/accept_return(account, ticket)
+	if(region_event_world() || !istext(ticket) || length(ticket) != 32) return FALSE
+	for(var/obj/structure/event_stash/S in event_stash_registry)
+		if(QDELETED(S) || S.return_ticket != ticket || owner_key_account(S.owner_ckey) != account) continue
+		if(!(S.offered_return_mode in list(EVENT_RETURN_BED, EVENT_RETURN_SPOT))) return FALSE
+		S.return_mode = S.offered_return_mode
+		S.return_ticket = null
+		S.offered_return_mode = null
+		return TRUE
+	return FALSE
 
 /datum/region_event/proc/load_origins()
 	if(origins_loaded) return
@@ -403,7 +448,7 @@ var/global/list/event_stash_registry = list()
 		if(!istext(account)) continue
 		var/record = saved[account]
 		if(islist(record))
-			remember_origin(account, record["home"], record["slot"])
+			remember_origin(account, record["home"], record["slot"], record["trip"], record["return_sequence"])
 			var/list/offer = record["offer"]
 			if(islist(offer) && istext(offer["ticket"]) && length(offer["ticket"]) == 32 && arrival_record(account, offer["home"], offer["slot"]))
 				offered_arrivals[account] = offer
@@ -496,7 +541,7 @@ var/global/list/event_stash_registry = list()
 		if(!record) return list("ok" = 0)
 		region_event.offered_arrivals[account] = list("ticket" = ticket, "home" = origin, "slot" = islist(record) ? record["slot"] : null)
 		region_event.save_origins()
-		return list("ok" = 1)
+		return list("ok" = 1, "trip" = ticket)
 	for(var/account in ckeys)
 		if(istext(account))
 			region_event.remember_origin(account, origin, ckeys[account])
@@ -522,12 +567,28 @@ var/global/list/event_stash_registry = list()
 	// Older event worlds sent account names only. They can link the player home,
 	// but cannot identify which character should receive a new return setting.
 	var/event = input["event"]
+	var/ticket = input["offer"]
+	if(!isnull(ticket) && (!istext(ticket) || length(ticket) != 32 || ckeys.len != 1)) return list("ok" = 0)
+	var/attempt = input["attempt"]
+	if(istext(attempt)) attempt = text2num(attempt)
+	if(ticket && (!isnum(attempt) || attempt < 1 || attempt != round(attempt))) return list("ok" = 0)
 	var/list/found = list()
 	for(var/account in ckeys)
 		var/obj/structure/event_stash/S = istext(account) ? event_stash_of(account) : null
-		if(istext(event) && S && S.event_region == event)
+		if(!istext(event) || !S || S.event_region != event || S.trip_ticket != input["trip"]) continue
+		if(ticket)
+			// A delayed note cannot supersede a later choice or re-arm a used ticket.
+			if(attempt <= S.return_sequence) continue
+			S.return_sequence = attempt
+			S.return_ticket = ticket
+			S.offered_return_mode = mode
+		else
+			// Legacy peers can still set the mode of a matching legacy stash.
+			if(S.return_sequence) continue
 			S.return_mode = mode
-			found += account
+			S.return_ticket = null
+			S.offered_return_mode = null
+		found += account
 	return list("ok" = 1, "found" = found)
 
 /hook/startup/proc/region_event_startup()
