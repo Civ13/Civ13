@@ -49,7 +49,11 @@
 /mob/living/human/proc/sickroom_bedding()
 	if (!isturf(loc))
 		return null
-	return locate(/obj/item/weapon/bedsheet) in loc
+	var/floor = storey_of(src)
+	for (var/obj/item/weapon/bedsheet/sheet in loc)
+		if (!QDELETED(sheet) && storey_of(sheet) == floor)
+			return sheet
+	return null
 
 /// Returns TRUE when the bedsheet is stained with blood or waste.
 /obj/item/weapon/bedsheet/proc/is_soiled()

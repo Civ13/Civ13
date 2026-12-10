@@ -31,5 +31,6 @@ See [docs/era-medicine.md](../../docs/era-medicine.md).
   once the wound is clean.
 - Phase 3d: with Sanitation, a sickroom with a washed sheet on the bed and
   no filth within two tiles cares faster; vomit or a bloodied sheet spoils it.
+  A sheet on another storey does not count toward sanitation.
 - Phase 6e: the handbook on a bag, box or open crate, with blank paper in
   the other hand, writes a supply manifest of dressings and doses inside.

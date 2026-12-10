@@ -574,7 +574,12 @@ var/medicine_runtime_error = FALSE
 	P.sickroom_care()
 	var/plain = P.disease_treatment
 	medicine_check(P.sickroom_unclean_reason() == "the bed has no sheet", "a bare bed is not a clean sickroom")
+	var/obj/item/weapon/bedsheet/loft_sheet = new(locate(4, 16, 1))
+	loft_sheet.loft_item_put_up(1)
+	medicine_check(P.sickroom_unclean_reason() == "the bed has no sheet", "an upstairs sheet does not cover a bare bed downstairs")
 	var/obj/item/weapon/bedsheet/sheet = new(locate(4, 16, 1))
+	medicine_check(P.sickroom_bedding() == sheet, "the patient uses the downstairs sheet, not the one upstairs")
+	qdel(loft_sheet)
 	medicine_check(isnull(P.sickroom_unclean_reason()), "a sheet on the bed and a clean floor make a clean sickroom")
 	P.disease_treatment = 0
 	P.sickroom_care()
