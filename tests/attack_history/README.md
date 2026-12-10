@@ -33,14 +33,16 @@ Pure checks (no compiler, daemon, network or production data):
 ```
 
 `check_writers.py` rejects direct mutation outside the explicit initialization,
-shared-ghost assignment and central helper. It compares all migrated expression
-fingerprints and multiplicities with `writer-migration.json`. This lexical guard
+shared-ghost assignment and central helper. It checks the 62 surviving original writers and the three reagent writers against
+`writer-migration.json` and `reagent-writers.json`. The original inventory also
+keeps the 24 writers removed with four retired martial arts files in #6596.
+Restoring one of those paths reactivates its fingerprint checks. This lexical guard
 does not prove arbitrary dynamically named aliases cannot mutate a list.
 `migrate_writers.py` reproduces the one-time source transformation from the
 recorded baseline and rejects another inventory before writing anything.
 
 The native fixture compiles the real production helper and shared ghost
-assignment under pinned BYOND 516.1681. It replaces only the write boundary and
+assignment using the BYOND build pinned in `tools/byond/version.json`. It replaces only the write boundary and
 warning sink; successful writes still use a real temporary file. There is no
 normal game startup, production configuration, save, outbound hook or listening
 port. Every name and history row is synthetic.

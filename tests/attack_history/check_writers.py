@@ -21,7 +21,28 @@ MUTATION = re.compile(r'\battack_log\s*(?:\+=|-=|\|=|&=|=(?!=)|\[[^\n]*\]\s*=|\.
 APPEND = re.compile(r'^\s*((?:\w+\.)?)append_attack_log\((.*)\)\s*$')
 
 
-def inspect_sources(sources, inventory):
+# PR 6596 deleted these implementations. If one returns, its original writers
+# must satisfy the same fingerprint checks again.
+RETIRED_FILES = {
+    'code/modules/1713/martial_arts/boxing.dm',
+    'code/modules/1713/martial_arts/kravmaga.dm',
+    'code/modules/1713/martial_arts/sleepingcarp.dm',
+    'code/modules/1713/martial_arts/wrestling.dm',
+}
+
+
+def load_writers(root):
+    writers = []
+    for name in ('writer-migration.json', 'reagent-writers.json'):
+        writers.extend(json.loads((root / 'tests/attack_history' / name).read_text())['writers'])
+    return writers
+
+
+def required_writers(sources, writers):
+    return [row for row in writers if row['path'] not in RETIRED_FILES or row['path'] in sources]
+
+
+def inspect_sources(sources, writers):
     violations = []
     migrated = []
     allowed_counts = Counter()
@@ -38,7 +59,7 @@ def inspect_sources(sources, inventory):
                 owner, expression = match.groups()
                 migrated.append((path, owner, hashlib.sha256(expression.encode()).hexdigest()))
     expected = Counter((row['path'], row['owner'], row['expression_sha256'])
-                       for row in inventory['writers'])
+                       for row in required_writers(sources, writers))
     # Every migrated writer must remain; writers added later through the helper are fine.
     if expected - Counter(migrated):
         violations.append('Migrated writer expressions or multiplicities changed')
@@ -53,11 +74,12 @@ def inspect_sources(sources, inventory):
 def check(root=ROOT):
     sources = {path.relative_to(root).as_posix(): path.read_text(encoding='utf-8')
                for path in (root / 'code').rglob('*.dm')}
-    inventory = json.loads((root / 'tests/attack_history/writer-migration.json').read_text())
-    violations = inspect_sources(sources, inventory)
+    writers = load_writers(root)
+    violations = inspect_sources(sources, writers)
     if violations:
         raise ValueError('\n'.join(violations))
-    return len(inventory['writers']), len({row['path'] for row in inventory['writers']})
+    required = required_writers(sources, writers)
+    return len(required), len({row['path'] for row in required})
 
 
 if __name__ == '__main__':
