@@ -212,13 +212,17 @@
 	var/mob/user = usr
 	if (!user)
 		return
-	if (src in user.contents)
-		user.set_using_object(src)
-		if (href_list["remove"])
+	var/carried = (src in user.contents)
+	var/turn_in_folder = (href_list["next_page"] || href_list["prev_page"]) && \
+		paper_document_held_folder(loc) && loc.loc == user && !user.stat && !user.restrained()
+	if (carried || turn_in_folder)
+		if (carried)
+			user.set_using_object(src)
+		if (carried && href_list["remove"])
 			browser_remove_page(user, locate(href_list["remove"]))
-		else if (href_list["insert_before"])
+		else if (carried && href_list["insert_before"])
 			browser_insert_page(user, locate(href_list["insert_before"]), FALSE)
-		else if (href_list["insert_after"])
+		else if (carried && href_list["insert_after"])
 			browser_insert_page(user, locate(href_list["insert_after"]), TRUE)
 		else if (href_list["next_page"])
 			if (page != pages.len)
