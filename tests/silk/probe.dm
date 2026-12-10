@@ -1,8 +1,7 @@
 // Silk (code/modules/1713/silk.dm): picking mulberry leaves and silkworm eggs
 // in the silk lands, rearing silkworms in a tray, reeling cocoons in hot water,
-// weaving silk thread at the loom, and silk as a material. The production procs
-// run; only the do_after waits, the egg roll and the probe mob's hands are
-// stood in for.
+// weaving silk thread at the loom, and silk as a material. Some do_after waits,
+// the egg roll and placing output in hands are stubbed.
 /world
 	hub = ""
 	hub_password = ""
@@ -40,7 +39,7 @@ var/obj/item/weapon/reagent_containers/silk_probe_cooling_vessel
 	return silk_wait_ok
 /obj/structure/wild/tree/live_tree/silk_egg_roll()
 	return silk_eggs_roll
-/obj/item/stack/silk_cocoons/silk_reel_wait(mob/living/human/H)
+/obj/item/stack/silk_cocoons/silk_fixture/silk_reel_wait(mob/living/human/H)
 	if (silk_probe_cooling_vessel)
 		silk_probe_cooling_vessel.heated_until = world.time
 	return silk_wait_ok
@@ -100,7 +99,7 @@ var/obj/item/weapon/reagent_containers/silk_probe_cooling_vessel
 	S.attack_hand(H)
 	silk_check(!S.eggs && silk_count(T, /obj/item/silkworm_eggs) == 1, "the eggs can be taken out again")
 	// Reeling.
-	var/obj/item/stack/silk_cocoons/C = locate() in T
+	var/obj/item/stack/silk_cocoons/silk_fixture/C = new(T, 6)
 	var/obj/item/weapon/reagent_containers/glass/bucket/B = new(H)
 	B.reagents.add_reagent("water", 20)
 	C.attackby(B, H)
@@ -124,6 +123,30 @@ var/obj/item/weapon/reagent_containers/silk_probe_cooling_vessel
 	var/obj/item/stack/material/silk/cloth = new(T, 2)
 	silk_check(get_material_by_name("silk") && cloth.material && cloth.material.name == "silk", "silk is a material")
 
+/proc/silk_reel_lid_checks()
+	var/turf/stand = locate(8, 8, 1)
+	var/turf/target = locate(9, 8, 1)
+	var/mob/living/human/silk_probe/H = new(stand)
+	var/obj/item/weapon/reagent_containers/glass/bucket/B = new(stand)
+	B.reagents.add_reagent("water", 20)
+	B.heated_until = world.time + 600
+	var/obj/item/stack/silk_cocoons/C = new(target, 6)
+	silk_check(H.put_in_active_hand(B) && H.Adjacent(C) && B.is_open_container(), "the player holds an open bucket of hot water near the cocoons")
+	B.attack_self(H)
+	C.attackby(B, H)
+	silk_check(!B.is_open_container() && C.amount == 6 && !silk_count(stand, /obj/item/stack/silk_thread), "a bucket closed before reeling gets no thread")
+	B.attack_self(H)
+	spawn(3)
+		B.attack_self(H)
+	C.attackby(B, H)
+	silk_check(!B.is_open_container() && B.is_hot() && B.reagents.get_reagent_amount("water") == 20, "the player closes the bucket during the real wait and its water stays hot")
+	silk_check(C.amount == 6 && !silk_count(stand, /obj/item/stack/silk_thread), "closing the bucket during work keeps all cocoons and creates no thread")
+	var/thread_before = silk_count(stand, /obj/item/stack/silk_thread)
+	C = new(target, 6)
+	B.attack_self(H)
+	C.attackby(B, H)
+	silk_check(B.is_open_container() && C.amount == 1 && silk_count(stand, /obj/item/stack/silk_thread) - thread_before == 5, "leaving the bucket open during a real wait reels five cocoons")
+
 /world/New()
 	OpenPort("none")
 	try
@@ -139,6 +162,7 @@ var/obj/item/weapon/reagent_containers/silk_probe_cooling_vessel
 		var/mob/living/human/silk_probe/H = new(locate(5, 6, 1))
 		silk_check(!world.port, "fixture has no listening port")
 		silk_checks(H, T)
+		silk_reel_lid_checks()
 	catch(var/exception/e)
 		silk_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = silk_failures, "runtime_error" = silk_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

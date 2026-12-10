@@ -150,8 +150,8 @@
 	H.bloodstr.add_reagent(id, dose)
 	var/line = "[dose] units of [id] from a coated [I]"
 	if (user && ismob(user))
-		user.attack_log += "\[[time_stamp()]\] <font color='red'>Poisoned [H.name] ([H.ckey]) with [line]</font>"
-	H.attack_log += "\[[time_stamp()]\] <font color='orange'>Poisoned with [line] by [user ? "[user.name] ([user.ckey])" : "unknown"]</font>"
+		user.append_attack_log("\[[time_stamp()]\] <font color='red'>Poisoned [H.name] ([H.ckey]) with [line]</font>")
+	H.append_attack_log("\[[time_stamp()]\] <font color='orange'>Poisoned with [line] by [user ? "[user.name] ([user.ckey])" : "unknown"]</font>")
 	log_attack("[user ? key_name(user) : "unknown"] poisoned [key_name(H)] with [line]")
 	return TRUE
 

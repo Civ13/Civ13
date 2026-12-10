@@ -1,0 +1,20 @@
+{
+  "source_commit": "97a06bc9a3d7f71fe82d7ae31c508f3d733c4f92",
+  "writers": [
+    {
+      "path": "code/modules/reagents/poison_coatings.dm",
+      "owner": "user.",
+      "expression_sha256": "4d0a082ddf1900563323d552bee5e42817c83c055bc10a8b149673633d8433f0"
+    },
+    {
+      "path": "code/modules/reagents/poison_coatings.dm",
+      "owner": "H.",
+      "expression_sha256": "3220533e650709507642335fe7dc5689d738be408002bd39cae0e7953224044d"
+    },
+    {
+      "path": "code/modules/reagents/poisons.dm",
+      "owner": "user.",
+      "expression_sha256": "e68038ddd7d81b807d86d99ba6ce519207270993d22153598c0628dc317ef770"
+    }
+  ]
+}

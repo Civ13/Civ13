@@ -172,14 +172,18 @@
 /obj/structure/workshop_machine/shear_legs/crane/goods/sling_reach()
 	return reach
 
-/obj/structure/workshop_machine/shear_legs/crane/goods/haul_choices(atom/movable/load)
-	return train_crane_swings(src, load, ..(), null)
+/obj/structure/workshop_machine/shear_legs/crane/goods/haul_choices(atom/movable/load, list/destination_checks = null)
+	return train_crane_swings(src, load, ..(), null, destination_checks)
+
+/// Returns TRUE while the selected deck tile is still on its original stationary car section.
+/proc/train_crane_deck_ready(turf/T, obj/structure/trains/platform/P)
+	return !QDELETED(P) && train_deck_at(T) == P && !P.train_rolling()
 
 // On top of what a hoist does anyway: the nearest clear deck of a car, and
 // the nearest clear ground off the track, both within the crane's reach. A
 // rail crane never swings a load onto its own car (own_car).
 /// Returns the places the crane can swing load to from its position.
-/proc/train_crane_swings(obj/structure/workshop_machine/shear_legs/crane, atom/movable/load, list/choices, own_car)
+/proc/train_crane_swings(obj/structure/workshop_machine/shear_legs/crane, atom/movable/load, list/choices, own_car, list/destination_checks = null)
 	var/turf/here = get_turf(crane)
 	var/turf/from = get_turf(load)
 	if (!here || !from)
@@ -188,7 +192,7 @@
 	var/turf/ground = null
 	var/deck_dist = 0
 	var/ground_dist = 0
-	var/deck_name = null
+	var/obj/structure/trains/platform/deck_section = null
 	var/obj/structure/trains/platform/on = train_deck_at(from)
 	for (var/turf/T in range(crane.reach, here))
 		if (T == from || !ledge_landing_clear(T))
@@ -201,12 +205,15 @@
 			if (!deck || d < deck_dist)
 				deck = T
 				deck_dist = d
-				deck_name = P.name
+				deck_section = P
 		else if (!rail_at(T) && (!ground || d < ground_dist))
 			ground = T
 			ground_dist = d
 	if (deck)
-		choices["Swing it onto the [deck_name]"] = deck
+		var/label = "Swing it onto the [deck_section.name]"
+		choices[label] = deck
+		if (islist(destination_checks))
+			destination_checks[label] = CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(train_crane_deck_ready), deck, deck_section)
 	if (ground)
 		choices["Set it down beside the track"] = ground
 	return choices

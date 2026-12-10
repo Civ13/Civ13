@@ -43,7 +43,7 @@
 	if (!user)
 		return
 	var/line = "prepared [what][where ? " at [where] ([where.x],[where.y],[where.z])" : ""]"
-	user.attack_log += "\[[time_stamp()]\] <font color='orange'>[line]</font>"
+	user.append_attack_log("\[[time_stamp()]\] <font color='orange'>[line]</font>")
 	log_game("POISON: [key_name(user)] [line]")
 
 /////////////////////////////// Poison reagents ///////////////////////////////

@@ -39,6 +39,31 @@ def isolate(stage):
     dme.write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
+def probe_passed(work, daemon_exit):
+    result_file = work / 'result.txt'
+    result = result_file.read_text(encoding='utf-8').strip() if result_file.exists() else 'FAIL no result'
+    try:
+        receipt = json.loads((work / 'receipt.json').read_text(encoding='utf-8'))
+    except (FileNotFoundError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        print(f'FAIL invalid receipt.json: {error}, marker={result!r}, DreamDaemon exit={daemon_exit}')
+        return False
+    if daemon_exit:
+        print(f'FAIL DreamDaemon exited with status {daemon_exit}, marker={result!r}, receipt={receipt!r}')
+        return False
+    if result != 'PASS':
+        print(result, json.dumps(receipt))
+        return False
+    build = int(json.loads((ROOT / 'tools/byond/version.json').read_text())['version'].split('.')[1])
+    # All 46 assertions in tree_climbing_probe_run must have completed.
+    expected = {'checks': 46, 'byond_build': build, 'error': None}
+    if not isinstance(receipt, dict) or any(key not in receipt or receipt[key] != value
+                                            for key, value in expected.items()):
+        print(f'FAIL expected {expected!r} in tree climbing receipt, got {receipt!r}')
+        return False
+    print(result, json.dumps(receipt))
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--byond-bin', required=True, type=Path)
@@ -58,12 +83,9 @@ def main():
         if compiled.returncode != 0 or not re.search(r'\b0 errors, 0 warnings', compiled.stdout + compiled.stderr):
             print(compiled.stdout[-4000:], compiled.stderr[-4000:])
             return 1
-        subprocess.run([str(args.byond_bin / 'DreamDaemon'), 'civ13.dmb', '-trusted', '-invisible'],
-                       cwd=work, capture_output=True, timeout=300)
-        result = (work / 'result.txt').read_text(encoding='utf-8').strip() if (work / 'result.txt').exists() else 'FAIL no result'
-        receipt = json.loads((work / 'receipt.json').read_text(encoding='utf-8')) if (work / 'receipt.json').exists() else {}
-        print(result, json.dumps(receipt))
-        return 0 if result == 'PASS' else 1
+        daemon = subprocess.run([str(args.byond_bin / 'DreamDaemon'), 'civ13.dmb', 'none', '-trusted', '-invisible'],
+                                cwd=work, capture_output=True, timeout=300)
+        return 0 if probe_passed(work, daemon.returncode) else 1
     finally:
         if args.keep:
             print(f'Kept {work}')
