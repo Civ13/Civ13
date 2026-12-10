@@ -120,9 +120,13 @@ internal static class ServerDiscoveryTests {
         return assertions;
     }
 }
-internal sealed class DiscoveryFixture(Func<string, Task<ServerSnapshot>> fetch, Func<GameServer, Task<VerifiedGameServer>> check) : IServerDiscovery {
+internal sealed class DiscoveryFixture(Func<string, Task<ServerSnapshot>> fetch, Func<GameServer, Task<VerifiedGameServer>> check,
+    Func<DormantServer, Task<VerifiedGameServer>>? wake = null) : IServerDiscovery {
     public Task<ServerSnapshot> Fetch(string provider) => fetch(provider);
     public Task<VerifiedGameServer> Recheck(GameServer selected) => check(selected);
+    public Task<VerifiedGameServer> WakeAndVerify(DormantServer server, Action<string> progress,
+        CancellationToken token = default, Func<Task>? prepareJoin = null) =>
+        wake?.Invoke(server) ?? throw new IOException("This server list cannot wake servers.");
 }
 internal sealed class BlockingStream : MemoryStream {
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) {

@@ -103,6 +103,7 @@
 	aircraft_check(!early.len && late.len == 1 && late[1] == "Aviation & Rocketry", "without Aviation & Rocketry the twin-engine plane is held back ([english_list(late)])")
 	var/list/options = hangar.project_options()
 	aircraft_check(("Start a Twin-engine plane piece by piece" in options) && ("Start a Light plane piece by piece" in options), "the full model list is unchanged when no builder is named")
+	aircraft_fresh_roll_check(A)
 
 	for (var/atom/movable/part in A.components.Copy())
 		if (part != A)
@@ -113,3 +114,32 @@
 				qdel(M)
 	qdel(A)
 	qdel(hangar)
+
+/proc/aircraft_fresh_roll_check(obj/structure/vehicleparts/axis/aircraft/A)
+	A.aircraft_load(TRUE)
+	var/light_roll = A.takeoff_distance(FALSE)
+	var/list/cargo = list()
+	var/heavy_load = aircraft_weight_load(A, 1.3, cargo)
+	var/heavy_roll = A.takeoff_distance(FALSE)
+	var/packing = cargo.len
+	aircraft_weight_unload(cargo)
+	A.aircraft_load(TRUE)
+	var/list/frames = A.frames()
+	for (var/i in 1 to packing)
+		var/obj/structure/vehicleparts/frame/F = frames[(i % frames.len) + 1]
+		var/obj/item/I = new /obj/item(get_turf(F))
+		I.w_class = 5
+		cargo += I
+	aircraft_check(heavy_load > 1.3 && heavy_load < 1.8 && heavy_roll > light_roll && A.takeoff_distance(FALSE) == light_roll && !A.on_runway(), "cargo extends the fresh takeoff distance while the cache still holds the light roll")
+
+	A.takeoff_armed = TRUE
+	A.currentspeed = A.speeds
+	A.runway_roll = light_roll - 1
+	A.after_aircraft_move()
+	var/kept_rolling = !A.airborne() && A.runway_roll == light_roll
+	aircraft_check(kept_rolling, "the plane keeps rolling when the cached light roll has ended but the fresh loaded roll has not")
+	if (kept_rolling)
+		A.runway_roll = heavy_roll - 1
+		A.after_aircraft_move()
+		aircraft_check(A.airborne(), "the loaded plane lifts off at the freshly measured takeoff distance")
+	aircraft_weight_unload(cargo)

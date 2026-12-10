@@ -78,18 +78,17 @@
 		qdel(I)
 		return
 
-	if (istype(I, /obj/item/weapon/wrench) || (istype(I, /obj/item/weapon/hammer)))
-		if (istype(I, /obj/item/weapon/wrench))
-			if (timed_toggle_anchor(H))
-				return
-		else if (istype(I, /obj/item/weapon/hammer))
-			visible_message("<span class='warning'>[H] starts to deconstruct \the [src].</span>")
-			playsound(src, 'sound/items/Ratchet.ogg', 100, TRUE)
-			if (do_after(H,50,src))
-				visible_message("<span class='warning'>[H] deconstructs \the [src].</span>")
-				empty()
-				qdel(src)
-				return
+	if (istype(I, /obj/item/weapon/wrench))
+		timed_toggle_anchor(H)
+		return
+	if (istype(I, /obj/item/weapon/hammer))
+		visible_message("<span class='warning'>[H] starts to deconstruct \the [src].</span>")
+		playsound(src, 'sound/items/Ratchet.ogg', 100, TRUE)
+		if (do_after(H,50,src))
+			visible_message("<span class='warning'>[H] deconstructs \the [src].</span>")
+			empty()
+			qdel(src)
+		return
 
 	var/space = max_space + turnspit_space() // clockwork_kitchen.dm
 	for (var/obj/item/II in contents)

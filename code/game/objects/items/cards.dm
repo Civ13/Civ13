@@ -124,7 +124,13 @@
 
 /// Deals the top card of the deck face down toward target on behalf of user.
 /obj/item/weapon/deck/proc/deal_at(mob/user, mob/target)
-	var/obj/item/weapon/hand/H = new(get_step(user, user.dir))
+	var/turf/start = get_step(user, user.dir)
+	var/turf/destination = get_step(target, target.dir)
+	if (!start || !destination)
+		to_chat(user, SPAN_WARNING("There is nowhere to deal the card in that direction."))
+		return
+
+	var/obj/item/weapon/hand/H = new(start)
 
 	H.cards += cards[1]
 	cards -= cards[1]
@@ -135,7 +141,7 @@
 	else
 		user.visible_message("\The [user] deals a card to \the [target].")
 		leisure_card_game(user, target)
-	H.throw_at(get_step(target,target.dir),10,1,H)
+	H.throw_at(destination, 10, 1, H)
 
 /obj/item/weapon/hand/attackby(obj/O as obj, mob/user as mob)
 	if (istype(O,/obj/item/weapon/hand))
@@ -224,14 +230,18 @@
 
 	var/datum/playingcard/card = to_discard[discarding]
 
-	var/obj/item/weapon/hand/H = new(loc)
+	var/turf/destination = get_step(usr, usr.dir)
+	if (!destination)
+		to_chat(usr, SPAN_WARNING("There is nowhere to place a card in that direction."))
+		return
+
+	var/obj/item/weapon/hand/H = new(destination)
 	H.cards += card
 	cards -= card
 	H.concealed = FALSE
 	H.update_icon()
 	update_icon()
 	usr.visible_message("\The [usr] plays \the [discarding].")
-	H.loc = get_step(usr,usr.dir)
 
 	if (!cards.len)
 		qdel(src)

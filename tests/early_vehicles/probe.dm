@@ -304,8 +304,16 @@ var/early_runtime_error = FALSE
 			if (early_drive(truck))
 				pulled++
 		early_check(W.runway_roll >= W.takeoff_distance(FALSE), "the truck pulls it [pulled] tiles at speed ([W.runway_roll] of [W.takeoff_distance(FALSE)])")
-		// The launch waits for the tow step to finish (an addtimer the fixture runs by hand).
-		W.tow_launch()
+		// The tug can stop while the scheduled launch is still waiting for the tow step.
+		var/datum/vehicle_tow/line = W.tow_in
+		truck.currentspeed = 0
+		early_check(!W.tow_launch(line) && !W.airborne() && W.tow_in == line && !W.runway_roll, "a queued glider launch aborts and keeps the tow when the tug brakes")
+		if (!W.airborne())
+			truck.currentspeed = 3
+			early_check(!W.tow_launch(line) && W.tow_in == line, "restoring tow speed still needs a new takeoff roll")
+			for (var/i = 1, i <= W.takeoff_distance(FALSE) + 2 && W.runway_roll < W.takeoff_distance(FALSE), i++)
+				early_drive(truck)
+			W.tow_launch(line)
 		early_check(W.airborne() && !W.tow_in && W.altitude >= 6 && W.moving, "it lifts off the tow, the line drops away and it glides ([W.altitude])")
 		for (var/atom/movable/C in W.components.Copy())
 			if (C != W)
