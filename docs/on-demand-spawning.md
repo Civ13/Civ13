@@ -58,7 +58,9 @@ at the edge of the ring, each capped at the species' habitat-sized target and
 the map's `ecology_wildlife_cap`. Visitors are living players and Ada
 characters off the seabed and out of practice rooms. Sites follow the usual
 habitat rules, stay out of busy (settled) heatmap cells and away from crowds.
-Ranges: share 12 within 32 tiles, ring 18-30, removal past 48.
+Herds start 18-30 tiles from a visitor, and additional members can scatter up to
+three tiles farther. The visitor's share of 12 counts animals within 33 tiles.
+Animals are removed past 48 tiles.
 
 Owned animals never vanish. Its `mob_root` is every simple animal, so `owns()`
 narrows it to animals marked `on_demand_transient`: the ones it spawned, wild
