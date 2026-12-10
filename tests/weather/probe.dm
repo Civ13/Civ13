@@ -7,10 +7,16 @@ var/weather_runtime_error = FALSE
 	weather_runtime_error = TRUE
 	text2file("WEATHER FAIL runtime: [error]", "weather-result.txt")
 	world.log << "WEATHER FAIL runtime: [error]"
+// A temperate winter evening at 4,300 m reproduces the probe's original
+// -29 C exposure through the production elevation lapse and climate normals.
+/obj/map_metadata/weather_probe
+	elevation_default_metres = 4300
+	elevation_lapse_c_per_km = 6.5
 /obj/map_metadata/weather_probe/New()
 	return
 /mob/living/human/weather_probe
 	var/probe_damage = 0
+	var/one_minute_temperature
 /mob/living/human/weather_probe/find_trait(trait)
 	return FALSE
 /mob/living/human/weather_probe/adjustBurnLoss(amount)
@@ -42,9 +48,11 @@ var/weather_runtime_error = FALSE
 	for(var/second in 1 to seconds)
 		H.handle_environment()
 		H.stabilize_body_temperature()
+		if(second == 60)
+			H.one_minute_temperature = H.bodytemperature
 		if(!first_damage && H.probe_damage > 0)
 			first_damage = second
-	text2file("[label],[seconds],[first_damage],[H.bodytemperature],[H.probe_damage]", "weather.csv")
+	text2file("[label],[seconds],[first_damage],[H.bodytemperature],[H.probe_damage],[H.one_minute_temperature]", "weather.csv")
 	return H
 /world/New()
 	world.OpenPort(0)
@@ -61,7 +69,9 @@ var/weather_runtime_error = FALSE
 		A.climate = "temperate"
 		A.location = AREA_OUTSIDE
 		A.weather = WEATHER_NONE
-		text2file("case,seconds,first_damage,body_kelvin,damage", "weather.csv")
+		var/ambient = get_temp(locate(1,1,1))
+		weather_assert(ambient >= -30 && ambient <= -28, "Dry winter case needs the reference cold exposure (got [ambient] C)")
+		text2file("case,seconds,first_damage,body_kelvin,damage,body_kelvin_at_60", "weather.csv")
 		var/mob/living/human/weather_probe/naked = weather_case("naked", 600)
 		var/mob/living/human/weather_probe/uniform = weather_case("uniform", 600, TRUE)
 		var/mob/living/human/weather_probe/coat = weather_case("coat", 600, FALSE, TRUE)
@@ -74,7 +84,9 @@ var/weather_runtime_error = FALSE
 #else
 		weather_assert(naked.probe_damage < 500, "Ten-minute cold harm must leave a response window")
 		weather_assert(naked.probe_damage > layers.probe_damage, "Layers must reduce harm")
-		weather_assert(layers.bodytemperature > coat.bodytemperature && layers.bodytemperature > uniform.bodytemperature, "Overlapping layers must help")
+		// Compare cooling before shivering holds all three subjects close to 260 K.
+		weather_assert(layers.one_minute_temperature > coat.one_minute_temperature && layers.one_minute_temperature > uniform.one_minute_temperature, "Overlapping layers must slow initial cooling")
+		weather_assert(layers.probe_damage < coat.probe_damage && layers.probe_damage < uniform.probe_damage, "Overlapping layers must reduce ten-minute harm")
 		weather_assert(full.probe_damage > 0, "Complete clothing must not give indefinite immunity")
 		for(var/obj/item/clothing/rated_item in list(full.head, full.wear_suit, full.w_uniform, full.shoes, full.gloves))
 			rated_item.min_cold_protection_temperature = 300
@@ -111,10 +123,10 @@ var/weather_runtime_error = FALSE
 		weather_assert(arctic.probe_damage > 0, "Arctic clothing protection must remain finite")
 		A.weather = WEATHER_EXTREME
 		A.icon_state = "snow_storm"
-		var/mob/living/human/weather_probe/blizzard = weather_case("blizzard_full", 600, TRUE, TRUE, TRUE)
-		weather_assert(blizzard.bodytemperature < full.bodytemperature && blizzard.probe_damage > 0, "Blizzard must overwhelm mild clothing")
+		var/mob/living/human/weather_probe/blizzard = weather_case("blizzard_full", 2400, TRUE, TRUE, TRUE)
+		weather_assert(blizzard.one_minute_temperature < arctic.one_minute_temperature && blizzard.probe_damage > arctic.probe_damage, "Blizzard must cool and harm the same clothed subject more than clear tundra")
 		A.location = AREA_INSIDE
-		var/mob/living/human/weather_probe/storm_shelter = weather_case("storm_shelter", 600, TRUE, TRUE)
+		var/mob/living/human/weather_probe/storm_shelter = weather_case("storm_shelter", 2400, TRUE, TRUE, TRUE)
 		weather_assert(storm_shelter.probe_damage < blizzard.probe_damage, "Shelter must mitigate the same blizzard")
 		A.location = AREA_OUTSIDE
 		A.climate = "temperate"
@@ -123,7 +135,12 @@ var/weather_runtime_error = FALSE
 #endif
 		A.location = AREA_INSIDE
 		var/mob/living/human/weather_probe/sheltered = weather_case("sheltered", 600, TRUE, TRUE)
+#ifdef WEATHER_BASELINE
 		weather_assert(sheltered.bodytemperature > layers.bodytemperature, "Shelter must improve cold survival")
+#else
+		weather_assert(sheltered.one_minute_temperature > layers.one_minute_temperature, "Shelter must slow initial cooling")
+		weather_assert(sheltered.probe_damage < layers.probe_damage, "Shelter must reduce ten-minute cold harm")
+#endif
 		var/obj/structure/brazier/B = new(locate(1,1,1))
 		B.on = TRUE
 		var/mob/living/human/weather_probe/heated = weather_case("heated", 600)
