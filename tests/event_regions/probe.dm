@@ -207,6 +207,8 @@ var/event_regions_probe_checks = 0
 	var/key = "Elm"
 	var/linked_to
 	var/attempted
+	var/obj/structure/event_stash/return_stash
+	var/mode_at_link
 	var/wait_for_relay = FALSE
 	prepare_link(id)
 		attempted = id
@@ -214,6 +216,7 @@ var/event_regions_probe_checks = 0
 		return ..()
 	open_link(url)
 		if(!..()) return FALSE
+		mode_at_link = return_stash?.return_mode
 		linked_to = url
 		return TRUE
 
@@ -279,8 +282,9 @@ var/event_regions_probe_checks = 0
 		C.slot = 3 - slot // The fresh event character can use a different slot.
 		region_event = new // Reload the arrival file as an event world would after restart.
 		event_regions_probe_assert(region_event.configure() && region_event.origin_of(C.ckey) == "land", "slot_[slot]_route_reloaded")
+		C.return_stash = chosen
 		probe_region_event_send_home(null, list(C), "bed")
-		event_regions_probe_assert(C.linked_to == "land" && chosen.return_mode == "bed" && neighbor.return_mode == "spot", "slot_[slot]_only_departing_character_gets_bed")
+		event_regions_probe_assert(C.linked_to == "land" && C.mode_at_link == "bed" && chosen.return_mode == "bed" && neighbor.return_mode == "spot", "slot_[slot]_only_departing_character_gets_bed")
 		event_regions_probe_assert(chosen.body() == H && neighbor.body() == other, "slot_[slot]_bodies_preserved")
 		chosen.release("spot")
 		neighbor.release("spot")
