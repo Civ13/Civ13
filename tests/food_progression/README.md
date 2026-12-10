@@ -145,3 +145,8 @@ The production dirt turf save allowlist must restore nondefault soil nutrition.
 `--soil-negative-control` removes only that allowlist addition in a generated
 source and requires this nutrition assertion to fail. This additional control is an explicit local check; CI
 runs the normal probe (including soil restoration) and existing seed control. Recovery tokens are excluded from the dirt allowlist.
+
+`python3 tests/ecology_spawning/run_linux.py . tests/food_progression/sausage_stuffing.dm 120`
+uses the production casing-and-mince wait to verify the stuffed sausage’s
+ingredients and age. It covers fresh mince, partly eaten mince, spoilage during
+the wait, and movement cancellation.

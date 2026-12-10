@@ -43,7 +43,7 @@ class SausageCasingWaitTest(unittest.TestCase):
     def test_stuffing_waits_on_the_casing_and_rechecks_before_paying(self):
         body = block(PRODUCTION.read_text(encoding='utf-8'), '/obj/item/stack/sausagecasing/attackby(')
         self.assertIn('do_after(user, 10, src)', body)
-        guard = body.index('if (QDELETED(src) || QDELETED(W) || W.loc != user || (loc != user && !user.Adjacent(src)))')
+        guard = body.index('if (QDELETED(src) || QDELETED(mince) || mince.loc != user || (loc != user && !user.Adjacent(src)) || !mince.reagents?.total_volume)')
         pay = body.index('if (!use(1))')
         output = body.index('new /obj/item/weapon/reagent_containers/food/snacks/sausage(user.loc)')
         self.assertLess(guard, pay)
