@@ -193,14 +193,18 @@ var/global/datum/rock_floor_marker = null
 		name = "bedrock"
 		desc = "Solid bedrock. Nothing can dig through it."
 		return
+	// The bed it lies in (storey_rock_strata.dm) names and tints it.
+	var/list/bed = rock_strata_kind(get_turf(src), storey_fitting)
+	var/stone = bed ? bed[1] : "rock"
+	color = bed ? bed[2] : null
 	var/list/kind = rock_face_vein_kinds()[vein]
 	if (!kind)
-		name = "rock"
-		desc = "Solid rock."
+		name = stone
+		desc = "Solid [stone]."
 		return
 	var/obj/item/ore = kind[1]
-	name = "rock with [kind[4]]"
-	desc = "Solid rock with [kind[4]] showing in it."
+	name = "[stone] with [kind[4]]"
+	desc = "Solid [stone] with [kind[4]] showing in it."
 	var/image/streak = image(initial(ore.icon), initial(ore.icon_state))
 	streak.appearance_flags = RESET_COLOR
 	overlays += streak
@@ -266,6 +270,7 @@ var/global/datum/rock_floor_marker = null
 		"diamond" = list(/obj/item/stack/ore/diamond, 4, 4, "raw diamonds"),
 		"bauxite" = list(/obj/item/stack/ore/bauxite, 24, 36, "bauxite"),
 		"rocksalt" = list(/obj/item/weapon/reagent_containers/food/condiment/saltpile/rock, 2, 4, "lumps of rock salt"),
+		"obsidian" = list(/obj/item/stack/ore/obsidian, 4, 8, "obsidian"),
 	)
 
 // The chance, in percent, of each vein in the rock of depth under surface.
@@ -318,6 +323,7 @@ var/global/datum/rock_floor_marker = null
 	if (!T)
 		return null
 	var/list/chances = rock_face_vein_chances(T, rock_storey_depth(storey))
+	rock_strata_vein_factors(chances, rock_strata_at(T, storey)) // storey_rock_strata.dm
 	return rock_face_vein_pick(chances, rock_face_roll(T.x, T.y, storey))
 
 // The chances are weights: under 100 in all, the rest is bare rock; over 100
@@ -444,7 +450,8 @@ var/global/datum/rock_floor_marker = null
 	mining = TRUE
 	H.visible_message(SPAN_NOTICE("[H] starts to break the rock with \the [P]."), SPAN_NOTICE("You start to break the rock with \the [P]."))
 	playsound(T, 'sound/effects/pickaxe.ogg', 100, TRUE)
-	var/delay = resource_power_delay(H, work_delay(H, ROCK_FACE_MINE_TIME, WORK_MINE, P), 6)
+	var/list/bed = rock_strata_kind(T, storey) // storey_rock_strata.dm: soft beds break faster, hard ones slower
+	var/delay = resource_power_delay(H, work_delay(H, ROCK_FACE_MINE_TIME * (bed ? bed[4] : 1), WORK_MINE, P), 6)
 	if (!do_after(H, delay, src) || QDELETED(src))
 		mining = FALSE
 		return FALSE
@@ -465,12 +472,12 @@ var/global/datum/rock_floor_marker = null
 	var/list/kind = rock_face_vein_kinds()[held]
 	if (kind)
 		rock_storey_drop(T, storey, kind[1], rand(kind[2], kind[3]))
-		rock_storey_drop(T, storey, /obj/item/stack/material/stone/quarried, rand(ROCK_FACE_STONE_MIN, ROCK_FACE_STONE_MAX))
+		rock_storey_drop(T, storey, (bed && bed[3]) || /obj/item/stack/material/stone/quarried, rand(ROCK_FACE_STONE_MIN, ROCK_FACE_STONE_MAX))
 		note_field_work(H, "mining") // Natural Science field work (natural_science_work.dm).
 		to_chat(H, SPAN_GREEN_BOLD("You break out [kind[4]] with the stone!"))
 	else
-		rock_storey_drop(T, storey, /obj/item/stack/material/stone/quarried, rand(ROCK_BARREN_STONE_MIN, ROCK_BARREN_STONE_MAX))
-		to_chat(H, SPAN_NOTICE("You break the rock out into usable stone."))
+		rock_storey_drop(T, storey, (bed && bed[3]) || /obj/item/stack/material/stone/quarried, rand(ROCK_BARREN_STONE_MIN, ROCK_BARREN_STONE_MAX))
+		to_chat(H, SPAN_NOTICE("You break the [bed ? bed[1] : "rock"] out into usable [bed && bed[3] ? bed[1] : "stone"]."))
 	return TRUE
 
 //////// Steps down into the rock ////////

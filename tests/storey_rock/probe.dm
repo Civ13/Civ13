@@ -484,6 +484,28 @@ var/storey_rock_probe_checks = 0
 	storey_rock_probe_assert(gas_well.fluid_supplies("methane") && gas_lamp_fuel(gas_well.reagents) == "methane", "natural_gas_pipes_and_burns_in_lamps")
 	storey_rock_probe_assert(gas_pocket_reserve(gas_turf, gas_depth) == gas_pocket_reserve(gas_turf, gas_depth) && gas_pocket_reserve(gas_turf, gas_depth) >= 20000, "pocket_reserves_come_from_the_seed")
 	qdel(gas_well)
+	// Strata beds: seeded layers, a crystalline basement, and what a bed changes.
+	var/turf/strata_turf = locate(15, 15, 1)
+	var/top_bed = rock_strata_at(strata_turf, -3)
+	var/bottom_bed = rock_strata_at(strata_turf, -33)
+	storey_rock_probe_assert(top_bed && top_bed == rock_strata_at(strata_turf, -3) && (top_bed in rock_strata_kinds()), "every_rock_storey_lies_in_a_seeded_bed")
+	storey_rock_probe_assert(!rock_strata_at(strata_turf, -2), "the_cellars_hold_no_bed")
+	storey_rock_probe_assert(bottom_bed == "granite" || bottom_bed == "basalt", "the_deep_rock_is_a_crystalline_basement")
+	var/list/strata_column = rock_strata_column(0, 0)
+	var/basement_seen = FALSE
+	var/sedimentary_under_basement = FALSE
+	for (var/d = 3 to strata_column.len)
+		if (strata_column[d] == "granite" || strata_column[d] == "basalt")
+			basement_seen = TRUE
+		else if (basement_seen)
+			sedimentary_under_basement = TRUE
+	storey_rock_probe_assert(basement_seen && !sedimentary_under_basement, "beds_lie_over_the_basement_never_under")
+	var/list/shale_chances = rock_strata_vein_factors(list("coal" = 2, "copper" = 10), "shale")
+	var/list/basalt_chances = rock_strata_vein_factors(list("coal" = 2, "copper" = 10), "basalt")
+	storey_rock_probe_assert(shale_chances["coal"] == 6 && basalt_chances["coal"] == 0 && basalt_chances["obsidian"] > 0, "beds_change_what_veins_the_rock_holds")
+	storey_rock_probe_assert(findtext(rock_strata_log(strata_turf), "from storey -3"), "the_survey_logs_the_beds_from_the_top")
+	var/obj/structure/rock_face/bed_face = rock_face_make(locate(16, 15, 1), -3)
+	storey_rock_probe_assert(bed_face && findtext(bed_face.name, rock_strata_kinds()[rock_strata_at(bed_face.loc, -3)][1]) == 1, "a_face_is_named_for_its_bed")
 	map.rock_caverns = TRUE
 	map.rock_caverns = FALSE
 	var/hollow = 0

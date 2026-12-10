@@ -164,6 +164,26 @@ derrick or rotary rig (`oil_drilling.dm`).
 - Gas lamps burn natural gas as well as town gas (`gas_lamp_fuel`), and a
   helium separator works beside a gas wellhead with gas left.
 
+## Strata beds
+
+`storey_rock_strata.dm`. Under every 48-tile patch of land the seed lays a
+column of beds (`rock_strata_column`, cached), indexed by storeys down:
+
+- sedimentary beds from storey -3: clay (only in the top three rock storeys),
+  sandstone, limestone and shale, 2-6 storeys each, never the same bed twice
+  in a row; marble may follow limestone in the three storeys above the
+  basement;
+- a crystalline basement from 12-28 storeys down: granite, or basalt where the
+  patch lies over hot ground (`geothermal_heat_at` >= 2).
+
+A face's bed (`rock_strata_at`) names and tints it, scales its mining time
+(clay 0.6 to granite 1.5), sets the stone it breaks into (clay, sandstone,
+marble or quarried stone) and scales its vein weights before the roll
+(`rock_strata_vein_factors`: shale coal x3, limestone lead and zinc x1.5,
+granite metals x1.5 and no coal, rock salt only in sedimentary beds, obsidian
+only in basalt). The seismic survey report logs the beds under the user
+(`rock_strata_log`); the prospector's report names the first bed.
+
 ## Cave animals
 
 `storey_cave_fauna.dm`. Bats (`/mob/living/simple_animal/blackbat/cave`) roost
