@@ -67,6 +67,10 @@
 	invisibility = hide_level
 
 // Nobody above sees the water a diver swims in.
+// Water is taken up when nobody swims in it: what lies on the bottom stays there.
+/obj/structure/loft/sea_water/drops_items_when_gone()
+	return FALSE
+
 /obj/structure/loft/sea_water/loft_ghost_show()
 	return
 
@@ -171,6 +175,11 @@
 	if (!do_after(src, SEA_STOREY_DIVE_TIME, src))
 		return FALSE
 	if (get_turf(src) != T || sea_storey_under(src) != on || stat)
+		return FALSE
+	// The set may have run dry on the way down.
+	why = sea_storey_dive_refusal(T, to_storey)
+	if (why)
+		to_chat(src, SPAN_WARNING(why))
 		return FALSE
 	var/obj/structure/loft/sea_water/W = sea_storey_piece(T, to_storey)
 	if (!W)
@@ -367,3 +376,35 @@
 #undef SEA_STOREY_PIECE_LINGER
 #undef SEA_STOREY_SPENT_OXYLOSS
 #undef SEA_STOREY_CRUSH_WEAR
+
+//////// Diving bells down the water storeys (diving_bell.dm) ////////
+
+/// Returns why bell B can't be lowered down the water storeys from where it floats, or null.
+/proc/sea_storey_bell_lower_refusal(obj/structure/diving_bell/B)
+	var/turf/T = get_turf(B)
+	var/seabed = sea_seabed_storey(T)
+	if (!seabed || !istype(T, /turf/floor/beach/water/deep) || T.iscovered() || !sea_storey_is_water(T, seabed))
+		return "it must float on open deep water"
+	if (sea_zone_for_storey(seabed) > SEA_ZONE_OPEN)
+		return "the seabed here is too deep for a bell's line"
+	return null
+
+/// Lowers bell B to the bottom storey of its tile, carrying down the conscious, unbuckled, unsuited swimmers on its tile. Returns TRUE once down.
+/proc/sea_storey_bell_lower(obj/structure/diving_bell/B)
+	var/turf/T = get_turf(B)
+	var/seabed = sea_seabed_storey(T)
+	if (sea_storey_bell_lower_refusal(B))
+		return FALSE
+	// The bottom water must be open: a rock face dug beside it closes it.
+	var/obj/structure/loft/sea_water/W = sea_storey_piece(T, seabed)
+	if (!W)
+		return FALSE
+	B.storey_fitting_put(seabed)
+	for (var/mob/living/human/H in T)
+		if (H.stat || H.buckled || H.loft_floor || H.seabed_diving_rating())
+			continue
+		H.loft_board(W)
+		H.free_diving = TRUE
+		H.swim_breath = H.swim_breath_max()
+		to_chat(H, SPAN_NOTICE("You ride the bell down to the seabed. Breathe in it; work near it."))
+	return TRUE
