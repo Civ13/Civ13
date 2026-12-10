@@ -269,17 +269,64 @@ z-level with its lighting. Receipt of 2026-12-10: `receipt-2026-12-10.json`.
   at 150k. It runs on every step someone takes on a rock storey and partly
   every second standing still. `rock_sight_lights` walks `range(16)`, which
   holds every storey's floors and faces, so it grows with digging.
-- Gate result: memory, routes and per-tile loops pass; sight does not. A person
-  walking in the rock costs about 40 ms of server time a second where a cave
-  level costs none. Fix before phase 4/5: index lights by cell, look dug tiles
-  up by index instead of `loft_at` in the view loops, share dark results per
-  cell and storey, bump sight epochs per cell instead of world-wide on each dig,
-  and stop saving faces (they are seeded; only fallen rock needs saving). Then
-  run this benchmark again.
+- Gate result (first run): memory, routes and per-tile loops pass; sight did
+  not, at about 40 ms of server time a second for a person walking in the rock.
+
+### Phase 3b: faster sight
+
+`code/modules/multiz/storey_rock_index.dm` keeps, per turf, a bit per rock
+storey for dug and one for a face (`rock_dug`, `rock_face_here`; view loops
+read the bits straight off the turf with `rock_index_hi` / `rock_index_mask`),
+files light sources by 16-tile cell as the lighting system checks them
+(`rock_light_file`), and keeps a sight epoch per cell (`rock_sight_bump`), so a
+dig redraws only the people near it instead of everyone on any storey. Receipt:
+`receipt-2026-12-10-3b.json`.
+
+| Per step in the rock, 150k tiles | Before | After |
+| --- | --- | --- |
+| Blanks (`loft_walls_hidden_turfs`) | 1.5 ms | 0.14 ms |
+| Lights in reach (a carried torch and a floor lamp, both found) | 4.3 ms | 0.034 ms |
+| Dark, torch + lamp | 4.6 ms | 1.8 ms |
+| Total | 10.4 ms | ~2.0 ms, flat from 10k to 150k |
+
+What is left is the straight-line check from the viewer and each light to each
+open tile. A person walking four steps a second now costs about 8 ms of server
+time a second (under 1% of a core), and the cost no longer grows with digging.
+Memory and the save are unchanged. Not saving rock faces (they are seeded; only
+fallen rock needs saving) would shrink the save and is left for its own change,
+since it touches the live save.
+
+## Ocean depths
+
+`code/modules/multiz/storey_sea_columns.dm` (phase 2b, slice 1). Under deep
+water every storey from -1 down to the tile's seabed storey is open water; the
+seabed storey is the bottom and the rock storeys go on below it. Nothing is
+laid: `sea_seabed_storey(T)` works the bottom out when first asked and keeps it
+on the turf (`sea_seabed_cache`, runtime only).
+
+- Deep salt water goes by 4-way distance to the nearest tile that is not deep
+  water (ice counts as water, so freezing never moves the bottom), on the same
+  rings as the sea layer's zones (`SEA_ZONE_*_MAX`): shelf -2 to -4,
+  open water -5 to -12, the deep -13 to -24, the abyss -25 to -33 (bottoming out
+  48 tiles from land). The land's seeded noise moves the bottom up to 2 storeys
+  either way for banks, seamounts and trenches; never shallower than -2.
+- Deep lakes and rivers go down 1 to 3 storeys.
+- `sea_storey_is_water(T, storey)` and `sea_zone_for_storey(seabed)` answer for
+  the later slices (divers, submarines, seabed works).
+- Rock under deep water can now be dug below its bottom; the water storeys
+  refuse ("Breaking through would let it in"), and a face holding the water back
+  weeps on examine. Rock under shallow water still refuses. A storey with a
+  gallery dug in it is never water, and a miner in a gallery under deep water is
+  dry (`handle_drowning` skips swimming on earth-bound floors).
+
+Gaia's sea layer keeps working beside this until migration. Slices:
+the 2b plan (divers, submarines, seabed works, then migration).
 
 ## Not built yet
 
-Subsidence of the land above, ocean depths, the deep shaft, and the migration of existing caves (Gaia
-first, with every build and sleeping character carried over).
+Subsidence of the land above; for the oceans, divers, submarines and seabed
+works on the water storeys; the deep shaft; and the migration of existing caves
+and the sea layer (Gaia first, with every build and sleeping character carried
+over).
 
 Test: `python3 tests/storey_rock/run.py --byond-bin <BYOND bin>`.

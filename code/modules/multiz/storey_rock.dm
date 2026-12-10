@@ -141,11 +141,25 @@ var/global/datum/rock_floor_marker = null
 
 /obj/structure/loft/cellar/rock/loft_register()
 	rock_floor_index_add(src)
+	if (isturf(loc))
+		rock_index_dug(loc, storey, TRUE)
 	storey_plan_changed()
 
 /obj/structure/loft/cellar/rock/loft_unregister()
 	rock_floor_index_remove(src)
+	if (isturf(loc))
+		rock_index_dug(loc, storey, FALSE)
 	storey_plan_changed()
+
+/// Puts this new gallery floor on storey: drawn for that storey only, and marked dug for sight (storey_rock_index.dm).
+/obj/structure/loft/cellar/rock/proc/rock_floor_on(new_storey)
+	if (isturf(loc) && storey != new_storey)
+		rock_index_dug(loc, storey, FALSE)
+	storey = new_storey
+	hide_level = storey_hide_level(storey)
+	invisibility = hide_level
+	if (isturf(loc))
+		rock_index_dug(loc, storey, TRUE)
 
 /obj/structure/loft/cellar/rock/examine(mob/user)
 	. = ..()
@@ -184,7 +198,21 @@ var/global/datum/rock_floor_marker = null
 
 /obj/structure/rock_face/after_load()
 	..()
+	if (isturf(loc))
+		rock_index_face(loc, storey_fitting, TRUE)
 	rock_face_look()
+
+/obj/structure/rock_face/storey_fitting_put(storey)
+	if (isturf(loc) && storey_fitting)
+		rock_index_face(loc, storey_fitting, FALSE)
+	..()
+	if (isturf(loc))
+		rock_index_face(loc, storey_fitting, TRUE)
+
+/obj/structure/rock_face/Destroy()
+	if (isturf(loc))
+		rock_index_face(loc, storey_fitting, FALSE)
+	return ..()
 
 /// Draws this face: bare rock, bedrock or a vein showing in it.
 /obj/structure/rock_face/proc/rock_face_look()
@@ -222,6 +250,9 @@ var/global/datum/rock_floor_marker = null
 	var/heat_word = bedrock ? null : geothermal_heat_word(geothermal_heat_at(get_turf(src)))
 	if (heat_word)
 		to_chat(user, SPAN_NOTICE("The rock is [heat_word] to the touch."))
+	// The sea or a lake behind it (storey_sea_columns.dm).
+	if (!bedrock && sea_face_weeps(get_turf(src), storey_fitting))
+		to_chat(user, SPAN_WARNING(sea_column_salt(get_turf(src)) ? "Cold salt water weeps through this rock. The open sea lies behind it." : "Cold water weeps through this rock. A lake or river lies behind it."))
 	// The sign of a flooded passage behind it (storey_rock_floods.dm).
 	if (!bedrock && rock_flood_seeps(get_turf(src), storey_fitting))
 		to_chat(user, SPAN_WARNING("Water weeps from cracks in this rock: there is standing water behind it."))
@@ -251,6 +282,9 @@ var/global/datum/rock_floor_marker = null
 /// Returns the rock face on storey at T, or null.
 /proc/rock_face_at(turf/T, storey)
 	if (!T)
+		return null
+	// No face bit: no face, without walking the tile (storey_rock_index.dm).
+	if (!rock_face_here(T, storey))
 		return null
 	for (var/obj/structure/rock_face/F in T)
 		if (!QDELETED(F) && F.storey_fitting == storey)
@@ -392,7 +426,12 @@ var/global/datum/rock_floor_marker = null
 	// Sight in the rock can't yet see past a wall standing on the land above.
 	if (T.opacity)
 		return "Walls stand over that rock. Dig where the land above is open."
-	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/lava))
+	if (istype(T, /turf/floor/lava))
+		return "Molten rock wells up there. It can't be dug."
+	// Under deep water the rock starts below the bottom (storey_sea_columns.dm).
+	if (sea_storey_is_water(T, storey))
+		return sea_column_salt(T) ? "That is the open sea beyond the rock. Breaking through would let it in." : "Water stands beyond the rock there. Breaking through would let it in."
+	if (istype(T, /turf/floor/beach/water) && !sea_seabed_storey(T))
 		return "Water seeps through the rock there. It can't be dug."
 	if (below_deck_hull_at(T))
 		return "You can't dig into a ship."
@@ -410,12 +449,10 @@ var/global/datum/rock_floor_marker = null
 	var/obj/structure/loft/cellar/rock/R = loft_at(T, storey)
 	if (!istype(R))
 		R = new(T)
-		R.storey = storey
-		R.hide_level = storey_hide_level(storey)
-		R.invisibility = R.hide_level
+		R.rock_floor_on(storey)
 	rock_faces_around(T, storey)
-	// New faces round the gallery: sight caches keyed on the wall epoch redraw.
-	loft_wall_epoch++
+	// New faces round the gallery: sight near it is worked out again.
+	rock_sight_bump(T)
 	return R
 
 /// Puts a new stack of path, amount, on storey at T (never merged into what lies on another storey).

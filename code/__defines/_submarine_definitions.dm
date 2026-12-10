@@ -119,6 +119,10 @@
 #define SEA_ZONE_OPEN 2
 #define SEA_ZONE_DEEP 3
 #define SEA_ZONE_ABYSS 4
+// The farthest distance from rock (or land), in tiles, of each zone shallower than the abyss.
+#define SEA_ZONE_SHELF_MAX 6
+#define SEA_ZONE_OPEN_MAX 16
+#define SEA_ZONE_DEEP_MAX 32
 
 /// Lock-out air cost (submarine_air.dm)
 /// Bank air spent blowing the lock-out chamber dry.

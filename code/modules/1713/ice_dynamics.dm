@@ -29,12 +29,16 @@
 // Ice that froze over deep water, so it melts deep again.
 /turf/floor/beach/water/ice/deep
 /turf/floor/beach/water/ice/salty/deep
+// Ice that froze over shallows, so it melts shallow again even beside deep water,
+// after its thin-ice marker is gone.
+/turf/floor/beach/water/ice/shallow
+/turf/floor/beach/water/ice/salty/shallow
 
 /// Returns the ice turf type for the given saltiness and depth.
 /proc/ice_type_for(salty, shallow)
 	if (salty)
-		return shallow ? /turf/floor/beach/water/ice/salty : /turf/floor/beach/water/ice/salty/deep
-	return shallow ? /turf/floor/beach/water/ice : /turf/floor/beach/water/ice/deep
+		return shallow ? /turf/floor/beach/water/ice/salty/shallow : /turf/floor/beach/water/ice/salty/deep
+	return shallow ? /turf/floor/beach/water/ice/shallow : /turf/floor/beach/water/ice/deep
 
 // TRUE where the weather moves the ice: persistent maps, except the Ice Age
 // map, whose sea freezes and thaws with its own seasons (durable_nomads.dm).
