@@ -229,6 +229,8 @@ var/event_regions_probe_checks = 0
 		linked_to = url
 		return TRUE
 
+var/global/probe_delay_arrival_reply = FALSE
+
 // Only client I/O and the transport are substituted. Both worlds' ordinary
 // message handlers consume the fields produced by their peers' send loops.
 /proc/probe_event_deliver(destination, action, list/fields)
@@ -241,6 +243,9 @@ var/event_regions_probe_checks = 0
 	var/list/result = handler.Run(fields)
 	shard_group.region = home
 	shard_group.kind = kind
+	if(probe_delay_arrival_reply && action == "event_arrive")
+		probe_delay_arrival_reply = FALSE
+		sleep(2)
 	return result["ok"]
 
 /proc/probe_event_refused_bed_return()
@@ -317,6 +322,22 @@ var/event_regions_probe_checks = 0
 	region_event = new
 	event_regions_probe_assert(region_event.configure() && region_event.origin_of(refused.ckey) == "north" && region_event.origins[refused.ckey]["slot"] == 2, "refusal_preserves_existing_origin_and_slot")
 	event_regions_probe_assert(region_event.origin_of(accepted.ckey) == "land" && region_event.origins[accepted.ckey]["slot"] == 2, "refusal_preserves_peer_origin_and_slot")
+
+	// The peer accepted the first departure, but a new trip starts before its reply.
+	refused.accept = TRUE
+	refused.linked_to = null
+	probe_delay_arrival_reply = TRUE
+	probe_region_event_send(null, list(refused), "fair", "spot")
+	var/obj/structure/event_stash/old_stash = event_stash_of(refused.owner_key())
+	event_regions_probe_assert(old_stash && old_stash.release("spot"), "departed_while_waiting_for_arrival_reply")
+	var/obj/structure/event_stash/replacement = event_stash_character(refused.mob, refused.owner_key(), "fair", "bed")
+	region_event.remember_origin(refused.ckey, "north", 2)
+	region_event.save_origins()
+	sleep(3)
+	event_regions_probe_assert(!refused.linked_to && replacement && replacement.body() == refused.mob && item.loc == refused.mob, "late_reply_keeps_replacement_trip_and_inventory")
+	region_event = new
+	event_regions_probe_assert(region_event.configure() && region_event.origin_of(refused.ckey) == "north" && region_event.origins[refused.ckey]["slot"] == 2, "late_reply_keeps_newer_origin")
+	replacement.release("spot")
 	transfer_bridge = previous_bridge
 
 /proc/probe_event_trip_origins()

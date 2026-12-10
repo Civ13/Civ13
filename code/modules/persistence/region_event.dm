@@ -305,6 +305,10 @@ var/global/list/event_stash_registry = list()
 		to_chat(C, SPAN_NOTICE("You are going to [html_encode(region_event_name(event_id))] for an event. Your character here is kept safe and unchanged until you come back."))
 		region_event_link(C, event_id, null, ckeys[C.ckey])
 
+// A route or a peer reply can arrive after a retry has replaced the departure.
+/proc/event_same_departure(mob/current_body, mob/departing_body, obj/structure/event_stash/stash, slot)
+	return current_body == departing_body && (!slot || (!QDELETED(stash) && stash.body() == departing_body))
+
 // Links one player to region id; puts their character back if the link fails.
 /proc/region_event_link(client/C, id, mode = null, departure_slot = null)
 	set waitfor = FALSE
@@ -315,12 +319,12 @@ var/global/list/event_stash_registry = list()
 	var/datum/arrival = region_event.arrival_notes[ckey]
 	var/url = shard_group.prepare_player_link(C, id, TRUE)
 	if(C && url && !isnull(departure_slot))
-		// A late route for a replaced body or stash must not announce a new arrival.
-		if(C.mob != departing_body || (departure_slot && (QDELETED(S) || S.body() != departing_body))) return
+		if(!event_same_departure(C?.mob, departing_body, S, departure_slot)) return
 		var/list/traveler = list()
 		traveler[ckey] = departure_slot
 		if(!region_event.tell(id, "event_arrive", list("origin" = shard_group.region, "ckeys" = json_encode(traveler))))
 			log_game("Event: [id] did not take [ckey]'s arrival note; it will ask the world directory instead.")
+		if(!event_same_departure(C?.mob, departing_body, S, departure_slot)) return
 	else if(C && url && region_event_world())
 		if(arrival != region_event.arrival_notes[ckey]) return
 		var/list/record = region_event.origins[ckey]
