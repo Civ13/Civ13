@@ -188,8 +188,7 @@ var/global/list/region_travel_carry_types = list(
 	for(var/slot_name in items)
 		var/obj/item/I = items[slot_name]
 		var/kind = region_travel_worn_kind(I, leave_behind)
-		if(I.bag_style && copytext(kind, 1, 5) == "bag:" && bag_style_kind(I))
-			bag_styles[slot_name] = I.bag_style
+		region_travel_record_bag_style(bag_styles, slot_name, I, kind)
 		if(kind == "type")
 			carried += list(list(slot_name, "[I.type]", 1))
 		else if(copytext(kind, 1, 6) == "node:" || copytext(kind, 1, 12) == "compendium:" || copytext(kind, 1, 6) == "gear:" || copytext(kind, 1, 7) == "round:" || copytext(kind, 1, 5) == "bag:" || copytext(kind, 1, 6) == "item:")
@@ -332,7 +331,7 @@ var/global/list/region_travel_carry_types = list(
 			P["faction_leader"] = 1
 	// A crewed flight (space/lander.dm) says which lander and where it lands.
 	for(var/key in extra)
-		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id", "cart_id", "cart_cargo_ids", "rail_trip", "rail_seat", "train", "rail_journey", "ground_trip", "ground_driver", "vehicle", "sea_berth", "boat_cargo", "boat_id", "boat_state", "motorbike", "motorbike_id"))
+		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id", "cart_id", "cart_cargo_ids", "cart_bag_styles", "rail_trip", "rail_seat", "train", "rail_journey", "ground_trip", "ground_driver", "vehicle", "sea_berth", "boat_cargo", "boat_id", "boat_state", "motorbike", "motorbike_id"))
 			P[key] = extra[key]
 		// The mine a trip goes down into or comes up from (mine_heads.dm).
 		else if(key == "mine")
@@ -802,12 +801,7 @@ var/global/list/region_travel_carry_types = list(
 	for(var/list/entry in dressing)
 		var/obj/item/I = region_travel_make_worn(entry[2], entry[3], T)
 		if(!I) continue
-		if(islist(bag_styles) && copytext(entry[2], 1, 5) == "bag:" && bag_style_kind(I))
-			var/style = bag_styles[entry[1]]
-			// At most three #rrggbb zones separated by vertical bars.
-			if(istext(style) && length(style) <= 23)
-				I.bag_style = bag_style_text(bag_style_colors(I, style))
-				I.bag_style_refresh()
+		region_travel_restore_bag_style(bag_styles, entry[1], I, entry[2])
 		if(!H.equip_to_slot_if_possible(I, region_travel_slots[entry[1]], FALSE, TRUE))
 			later[I] = region_travel_slots[entry[1]]
 	for(var/obj/item/I in later)
