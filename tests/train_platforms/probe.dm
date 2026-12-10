@@ -2197,6 +2197,12 @@ var/global/platform_probe_runtime_error = FALSE
 	if (istype(DL))
 		DL.fuel = 0
 	var/fuelled = istype(DL) && car.tank_run_out(valve) == 300 && DL.fuel == 300 && store.tank_amount == 200 && car.tank_run_out(valve) == 0
+	DL.fuel = 0
+	DL.rail_speed = 0.25
+	var/skipped_rolling = !car.train_rolling() && DL.train_rolling() && car.tank_run_out(valve) == 0 && DL.fuel == 0 && store.tank_amount == 200
+	DL.rail_speed = 0
+	var/delivered_stopped = !DL.train_rolling() && car.tank_run_out(valve) == 200 && DL.fuel == 200 && store.tank_amount == 0
+	platform_check("tank/valve_only_fuels_a_stopped_diesel", skipped_rolling && delivered_stopped)
 	var/obj/structure/trains/locomotive/coal/steam = new(platform_turf(229, 23))
 	var/list/sheet = icon_states('icons/obj/vehicles/train_loads.dmi')
 	var/list/states = icon_states('icons/obj/vehicles/train_platforms.dmi')
