@@ -14,33 +14,13 @@
 /obj/item/weapon/clipboard/New()
 	update_icon()
 
-/obj/item/weapon/clipboard/MouseDrop(obj/over_object as obj) //Quick clipboard fix. -Agouri
-	if (ishuman(usr))
-		var/mob/M = usr
-		if (!(istype(over_object, /obj/screen) ))
-			return ..()
-
-		if (!M.restrained() && !M.stat && istype(over_object, /obj/screen/inventory/hand))
-			var/obj/screen/inventory/hand/H = over_object
-			switch(H.slot_id)
-				if (slot_r_hand)
-					M.u_equip(src)
-					M.put_in_r_hand(src)
-				if (slot_l_hand)
-					M.u_equip(src)
-					M.put_in_l_hand(src)
-/*			switch(over_object.name)
-				if ("r_hand")
-					M.u_equip(src)
-					M.put_in_r_hand(src)
-				if ("l_hand")
-					M.u_equip(src)
-					M.put_in_l_hand(src)*/
-
-
-
-			add_fingerprint(usr)
-			return
+/obj/item/weapon/clipboard/MouseDrop(obj/over_object as obj)
+	if (!ishuman(usr))
+		return
+	if (!istype(over_object, /obj/screen))
+		return ..()
+	if (istype(over_object, /obj/screen/inventory/hand))
+		inventory_drag_transfer(over_object, usr)
 
 /// Returns the paper currently on top of the clipboard, repairing the selection if it is stale.
 /obj/item/weapon/clipboard/proc/contained_top_paper()

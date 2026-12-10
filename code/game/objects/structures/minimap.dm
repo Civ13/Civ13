@@ -146,8 +146,10 @@
 	..()
 	img.overlays.Cut()
 	var/turf/T = get_turf(src)
-	playerloc.pixel_x = min(600,ceil(T.x*2.72))
-	playerloc.pixel_y = min(600,ceil(T.y*2.72))
+	// The 5x5 location marker must fit inside the 600x600 chart.
+	var/const/max_marker_offset = 600 - 5
+	playerloc.pixel_x = min(max_marker_offset, ceil(T.x * 2.72))
+	playerloc.pixel_y = min(max_marker_offset, ceil(T.y * 2.72))
 	img.overlays += playerloc
 
 /obj/item/weapon/map/attack_self(mob/user)
@@ -200,6 +202,8 @@
 /obj/structure/sign/map_board/New()
 	..()
 	switch (map.ID)
+		if (MAP_VADSO_CITY)
+			img = image(icon = 'icons/vadso_city_chart.png')
 		if (MAP_KANDAHAR)
 			img = image(icon = 'icons/minimaps.dmi', icon_state = "sovafghan_map")
 		if (MAP_OPERATION_FALCON)

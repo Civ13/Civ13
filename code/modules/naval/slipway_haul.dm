@@ -216,7 +216,7 @@
 			var/turf/D = locate(T.x + W[1] * step, T.y + W[2] * step, z)
 			if (!D || mine[D])
 				continue
-			if (slipway_dense_in(D) || (istype(D, /turf/floor/trench) && !istype(D, /turf/floor/trench/flooded)))
+			if (slipway_launch_blocked(D))
 				return "[capitalize(D.name)] at [D.x],[D.y] is in the way down the ways."
 	var/list/box = B.box(B.offsets)
 	B.slide_time = glide_dock_time(k)

@@ -2900,7 +2900,13 @@ var/global/platform_probe_runtime_error = FALSE
 	E.automovement = TRUE
 	var/moving = T.turn_problem()
 	E.automovement = FALSE
-	platform_check("turntable/pit_clear_and_train_whole", findtext(stood, "standing in the pit") && findtext(coupled, "not on the table") && findtext(moving, "Stop") && !T.swing(45) && !T.turn_problem())
+	var/turf/tower_tile = platform_turf(313, 10)
+	var/obj/structure/rail_water/tower/fixed_tower = new(tower_tile)
+	var/blocked_by_tower = !T.swing(-90) && T.upright() && E.loc == platform_turf(312, 12) && fixed_tower.loc == tower_tile
+	qdel(fixed_tower)
+	if (!T.upright())
+		T.swing(90)
+	platform_check("turntable/pit_clear_and_train_whole", findtext(stood, "standing in the pit") && findtext(coupled, "not on the table") && findtext(moving, "Stop") && blocked_by_tower && !T.swing(45) && !T.turn_problem())
 
 	// A quarter to the right: the engine faces east, its load with it.
 	var/quarter = T.swing(-90)
@@ -3059,6 +3065,39 @@ var/global/platform_probe_runtime_error = FALSE
 	platform_check("trackwear/driving_wears_the_line", L.y >= 21 && passed && passed.wear > 0)
 
 // Freight handling (train_goods.dm): columns 326 and 330.
+/proc/platform_crane_keeps_load_for_departed_deck()
+	for (var/ty in 2 to 24)
+		platform_track(391, ty, NORTH)
+	var/obj/structure/trains/platform/flat = platform_car("flatbed", 391, 10, NORTH)
+	var/obj/structure/workshop_machine/shear_legs/crane/goods/crane = new(platform_turf(393, 8))
+	crane.anchored = TRUE
+	var/turf/source = platform_turf(394, 8)
+	var/obj/structure/closet/crate/load = new(source)
+	load.anchored = FALSE
+	var/mob/living/human/platform_rider/operator = new(platform_turf(393, 9))
+	var/list/destination_checks = list()
+	var/list/choices = crane.haul_choices(load, destination_checks)
+	var/turf/deck
+	var/datum/callback/check
+	for (var/label in choices)
+		if (findtext(label, "Swing it onto"))
+			deck = choices[label]
+			check = destination_checks[label]
+	var/obj/structure/trains/platform/expected = train_deck_at(deck)
+	if (!flat || !expected || expected.car_id != flat.car_id || !check)
+		return FALSE
+	if (!crane.haul(operator, load, deck, null, check) || load.loc != deck || !load.persistence_set_loc(source))
+		return FALSE
+	var/list/motion = list(FALSE)
+	spawn(4)
+		if (crane.busy && flat.start_rolling(2.5, NORTH))
+			for (var/step in 1 to 8)
+				flat.roll_step()
+			flat.stop_rolling()
+			motion[1] = !train_deck_at(deck)
+	var/hauled = crane.haul(operator, load, deck, null, check)
+	return motion[1] && !hauled && load.loc == source
+
 /proc/platform_goods_run()
 	for (var/tx in list(326, 330))
 		for (var/ty in 2 to 25)
@@ -3141,7 +3180,7 @@ var/global/platform_probe_runtime_error = FALSE
 			down = choices[label]
 		if (findtext(label, "Swing it onto"))
 			again = TRUE
-	platform_check("goods/crane_sets_a_load_down", aboard && down && !train_deck_at(down) && !(locate(/obj/structure/rails) in down) && get_dist(down, crane) <= 3 && !again)
+	platform_check("goods/crane_sets_a_load_down", aboard && down && !train_deck_at(down) && !(locate(/obj/structure/rails) in down) && get_dist(down, crane) <= 3 && !again && platform_crane_keeps_load_for_departed_deck())
 
 	// The livestock ramp: it wants a car at its head and the door open.
 	var/obj/structure/trains/platform/stock = platform_car("stock_car", 326, 25, NORTH)
@@ -3189,6 +3228,32 @@ var/global/platform_probe_runtime_error = FALSE
 	var/long = wagon.set_card("A very long destination that runs right off the edge of any card") && length(wagon.card_text()) <= 40
 	var/wiped = wagon.set_card("") && isnull(tail.card_text()) && isnull(flat.card_text())
 	platform_check("goods/destination_cards", blank && carded && listed && long && wiped)
+
+/proc/platform_livestock_space_run()
+	for (var/ty in 2 to 21)
+		platform_track(455, ty, NORTH)
+	var/obj/structure/trains/platform/tank = platform_car("tank_car", 455, 18, NORTH)
+	var/obj/structure/train_livestock_ramp/ramp = new(platform_turf(457, 18))
+	ramp.set_dir(WEST)
+	var/list/pen = ramp.pen_tiles()
+	var/list/animals = list()
+	for (var/turf/T in pen)
+		if (T == ramp.loc)
+			continue
+		animals += new /mob/living/simple_animal/train_probe_dummy(T)
+		if (animals.len == 18)
+			break
+	var/boarded = ramp.drive_aboard()
+	var/inside_tank = 0
+	var/still_penned = 0
+	for (var/mob/living/simple_animal/train_probe_dummy/A in animals)
+		var/obj/structure/trains/platform/section = locate() in A.loc
+		if (section && section.density)
+			inside_tank++
+		if (A.loc in pen)
+			still_penned++
+		qdel(A)
+	platform_check("goods/ramp_avoids_solid_train_body", tank && animals.len == 18 && boarded == 14 && !inside_tank && still_penned == 4)
 
 // Early rails (train_early.dm): columns 338 and 341.
 /proc/platform_early_run()
@@ -4269,6 +4334,7 @@ var/global/platform_offset_watched = FALSE
 		platform_turntable_run()
 		platform_trackwear_run()
 		platform_goods_run()
+		platform_livestock_space_run()
 		platform_early_run()
 		platform_handcar_restart_run()
 		platform_electric_run()

@@ -956,9 +956,39 @@ var/naval_runtime_error = FALSE
 		if (!QDELETED(F))
 			.++
 
+/proc/slipway_blocked_first_launch()
+	var/datum/ship_draught/D = draught_box(3, 4, "Launch skiff")
+	var/obj/structure/slipway/ways = new(locate(10, 56, 2))
+	ways.dir = EAST
+	ways.lay_draught(D)
+	var/guard = 0
+	while (ways.next_piece() && guard++ < 30)
+		var/list/needed = ways.still_needed()
+		var/obj/item/stack/material/wood/stack = new(ways.loc)
+		stack.amount = needed["wood"]
+		ways.pay(stack)
+	naval_check(ways.finished(), "the launch skiff is finished")
+	for (var/x in 21 to 22)
+		for (var/y in 54 to 55)
+			draught_lay(x, y)
+	var/obj/structure/hull_tiller/blocker = new(locate(21, 54, 2))
+	naval_check(isnull(blocker.commission("Crossing Sloop", NORTH)), "the crossing sloop is commissioned")
+	var/turf/crossing_deck = locate(21, 55, 2)
+	var/list/blocker_deck = blocker.craft.body.cells()
+	var/k = ways.draught_landing(ways.draught_berth(D), draught_length(D))
+	var/problem = ways.launch()
+	naval_check(craft_at(crossing_deck) == blocker.craft && !slipway_dense_in(crossing_deck) && k > 10 && istext(problem) && findtext(problem, "in the way") && ways.finished(), "a floating hull on the launch path blocks the first launch")
+	qdel(blocker)
+	for (var/turf/T in blocker_deck)
+		for (var/obj/covers/repairedfloor/ship/plank in T)
+			qdel(plank)
+	var/obj/structure/hull_tiller/launched = ways.launch()
+	naval_check(istype(launched) && launched.craft, "the launch skiff floats when the ways are clear")
+
 /proc/naval_run()
 	try
 		naval_checks()
+		slipway_blocked_first_launch()
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = naval_failures, "runtime_error" = naval_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

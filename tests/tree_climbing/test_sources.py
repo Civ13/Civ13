@@ -5,7 +5,12 @@ climbing from the next tile, sight from the canopy, animals that cannot follow,
 climbing down to the starting spot and falling when the tree goes away. These
 checks keep the hooks that the probe cannot reach in place.
 """
+from contextlib import redirect_stdout
+from io import StringIO
+import json
 from pathlib import Path
+import runpy
+import tempfile
 import re
 import unittest
 
@@ -36,6 +41,33 @@ def proc(text, name):
     start = text.index(name)
     end = re.search(r'\n(?=/|#define|\Z)', text[start + 1:])
     return text[start:start + 1 + end.start()] if end else text[start:]
+
+
+
+class ReceiptTests(unittest.TestCase):
+    def test_marker_requires_complete_receipt_and_clean_exit(self):
+        validate = runpy.run_path(str(ROOT / 'tests/tree_climbing/run.py'))['probe_passed']
+        build = int(json.loads(read('tools/byond/version.json'))['version'].split('.')[1])
+        good = {'checks': 46, 'byond_build': build, 'error': None}
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(StringIO()) as output:
+            work = Path(temp)
+            marker = work / 'result.txt'
+            receipt = work / 'receipt.json'
+            marker.write_text('PASS')
+            self.assertFalse(validate(work, 0))
+            receipt.write_text('{"checks":')
+            self.assertFalse(validate(work, 0))
+            for invalid in ([], {}, dict(good, checks=45), dict(good, byond_build=build - 1),
+                            dict(good, error='stun_falls'), {k: v for k, v in good.items() if k != 'error'}):
+                with self.subTest(receipt=invalid):
+                    receipt.write_text(json.dumps(invalid))
+                    self.assertFalse(validate(work, 0))
+            receipt.write_text(json.dumps(good))
+            self.assertFalse(validate(work, 23))
+            self.assertTrue(all(line.startswith('FAIL') for line in output.getvalue().splitlines()))
+            self.assertTrue(validate(work, 0))
+            marker.write_text('FAIL stun_falls')
+            self.assertFalse(validate(work, 0))
 
 
 class TreeClimbingSources(unittest.TestCase):

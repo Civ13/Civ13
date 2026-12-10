@@ -32,7 +32,7 @@ var/message_calls = 0
 	var/gc_destroyed = FALSE
 	var/gcDestroyed = FALSE
 /obj/item
-	var/blood_overlay
+	var/image/blood_overlay
 	var/shit_overlay
 	var/piss_overlay
 	var/health = 17
@@ -126,7 +126,13 @@ var/message_calls = 0
 			I.loc = bag
 		var/atom/old_loc = I.loc
 		var/obj/item/child = new(I)
-		I.blood_overlay = image(icon = null, icon_state = "blood")
+		var/icon/mask = icon()
+		mask.DrawBox("#800000", 1, 1, 4, 4)
+		I.blood_overlay = image(icon = mask)
+		var/image/badge = image(icon = null, icon_state = "badge")
+		I.overlays += badge
+		I.overlays += I.blood_overlay
+		I.blood_overlay.color = "#880000"
 		I.shit_overlay = image(icon = null, icon_state = "shit")
 		I.piss_overlay = image(icon = null, icon_state = "piss")
 		I.overlays += I.blood_overlay
@@ -136,7 +142,8 @@ var/message_calls = 0
 		A.cmd_admin_clean_item(I)
 		check(!I.blood_DNA && !I.germ_level && !I.fluorescent && !I.gunshot_residue, "[mode] forensic washing")
 		check(!I.dirtyness && !I.fleas && !I.radiation, "[mode] clothing washing")
-		check(!I.overlays.len && !I.shit_overlay && !I.piss_overlay && I.icon_calls == 1, "[mode] item appearance")
+		var/image/remaining = I.overlays.len == 1 ? I.overlays[1] : null
+		check(remaining && remaining.icon_state == badge.icon_state && !I.shit_overlay && !I.piss_overlay && I.icon_calls == 1, "[mode] item appearance")
 		check(carrier.refreshes == ((mode == "held" || mode == "worn") ? 1 : 0), "[mode] refresh")
 		check(I.loc == old_loc && child.loc == I && child.germ_level == 100, "[mode] contents and ownership")
 		check(I.health == 17 && I.owner == "original owner" && I.reagent_volume == 23, "[mode] durability and reagents")

@@ -487,13 +487,14 @@ class FabricDyeAdmission(unittest.TestCase):
             ('/obj/structure/curtain/attackby(', False),
         )
         cases = (
-            # Colour, adjacent, holding cloth, cloth amount, padding present.
-            ('#ffffff', True, True, 1, True),
-            (None, True, True, 1, True),
-            ('#ffffff', False, True, 1, True),
-            ('#ffffff', True, False, 1, True),
-            ('#ffffff', True, True, 0, True),
-            ('#ffffff', True, True, 1, False),
+            # Colour, adjacent, holding cloth, cloth amount, padding material.
+            ('#ffffff', True, True, 1, 'cloth'),
+            (None, True, True, 1, 'cloth'),
+            ('#ffffff', False, True, 1, 'cloth'),
+            ('#ffffff', True, False, 1, 'cloth'),
+            ('#ffffff', True, True, 0, 'cloth'),
+            ('#ffffff', True, True, 1, None),
+            ('#ffffff', True, True, 1, 'leather'),
         )
         for caller, requires_padding in callers:
             lines = block(source, caller).splitlines()
@@ -507,12 +508,12 @@ class FabricDyeAdmission(unittest.TestCase):
             for colour, adjacent, holding, amount, padding in cases:
                 with self.subTest(caller=caller, colour=colour, adjacent=adjacent,
                                   holding=holding, amount=amount, padding=padding):
-                    target = NS(padding_material=object() if padding else None)
+                    target = NS(padding_material=NS(name=padding) if padding else None)
                     user = NS(Adjacent=lambda other: adjacent and other is target)
                     sheet = material_stack(amount=amount)
                     sheet.loc = user if holding else None
                     spends = bool(colour and adjacent and holding and amount
-                                  and (padding or not requires_padding))
+                                  and (padding == 'cloth' or not requires_padding))
                     self.assertIs(apply_dye(target, user, sheet, colour), True)
                     self.assertEqual(sheet.amount, amount - spends)
 

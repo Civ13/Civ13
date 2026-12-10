@@ -183,10 +183,13 @@ var/global/list/region_travel_carry_types = list(
 	for(var/stat in stats)
 		var/list/pair = stats[stat]
 		if(islist(pair) && pair.len == 2) skills[stat] = pair.Copy()
+	var/list/bag_styles = list()
 	var/list/carried = list()
 	for(var/slot_name in items)
 		var/obj/item/I = items[slot_name]
 		var/kind = region_travel_worn_kind(I, leave_behind)
+		if(I.bag_style && copytext(kind, 1, 5) == "bag:" && bag_style_kind(I))
+			bag_styles[slot_name] = I.bag_style
 		if(kind == "type")
 			carried += list(list(slot_name, "[I.type]", 1))
 		else if(copytext(kind, 1, 6) == "node:" || copytext(kind, 1, 12) == "compendium:" || copytext(kind, 1, 6) == "gear:" || copytext(kind, 1, 7) == "round:" || copytext(kind, 1, 5) == "bag:" || copytext(kind, 1, 6) == "item:")
@@ -199,6 +202,8 @@ var/global/list/region_travel_carry_types = list(
 	var/list/P = list("v" = 1, "kind" = "character", "owner" = persistence_owner_ckey, "name" = real_name,
 		"gender" = gender, "age" = age, "look" = look, "skills" = skills,
 		"nutrition" = clamp(round(nutrition), 0, 1000), "water" = clamp(round(water), 0, 1000), "items" = carried)
+	// Keep dyes beside the compact inventory. Older peers can still unpack the bag.
+	if(bag_styles.len) P["bag_styles"] = bag_styles
 	if(agent_memory_owner(persistence_owner_ckey) && agent_memory_incarnation_valid(agent_memory_incarnation))
 		P["agent_memory_incarnation"] = agent_memory_incarnation
 	// Leave the retired reserve field at zero so older destinations can still decode the record.
@@ -792,10 +797,17 @@ var/global/list/region_travel_carry_types = list(
 			dressing.Insert(1, list(entry))
 		else
 			dressing += list(entry)
+	var/list/bag_styles = P["bag_styles"]
 	var/list/later = list()
 	for(var/list/entry in dressing)
 		var/obj/item/I = region_travel_make_worn(entry[2], entry[3], T)
 		if(!I) continue
+		if(islist(bag_styles) && copytext(entry[2], 1, 5) == "bag:" && bag_style_kind(I))
+			var/style = bag_styles[entry[1]]
+			// At most three #rrggbb zones separated by vertical bars.
+			if(istext(style) && length(style) <= 23)
+				I.bag_style = bag_style_text(bag_style_colors(I, style))
+				I.bag_style_refresh()
 		if(!H.equip_to_slot_if_possible(I, region_travel_slots[entry[1]], FALSE, TRUE))
 			later[I] = region_travel_slots[entry[1]]
 	for(var/obj/item/I in later)

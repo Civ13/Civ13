@@ -279,13 +279,20 @@
 		if (ahead && !(ahead in cars))
 			return "\The [TR] is coupled to \the [ahead], which is not on the table: uncouple it, or bring it all on."
 	var/list/moving = moving_tiles(cars)
+	var/list/turning = bridge_rails() + cars
+	for (var/obj/structure/trains/platform/P in cars)
+		turning += P.deck_parts
+	for (var/obj/structure/trains/locomotive/E in cars)
+		turning += E.body_parts
 	for (var/turf/T in pit)
 		if (T.density)
 			return "\The [T] is in the way of the bridge."
-		if (T in moving)
-			continue
+		var/carries_cargo = (T in moving)
 		for (var/atom/movable/AM in T)
 			if (AM == src || storey_out_of_reach(AM, src))
+				continue
+			// Fixed fixtures within the deck footprint still obstruct the swing.
+			if ((AM in turning) || (carries_cargo && train_platform_carries(AM)))
 				continue
 			if (isliving(AM))
 				return "[AM] is standing in the pit."

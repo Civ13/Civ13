@@ -64,6 +64,7 @@ var/pipe_runtime_error = FALSE
 				pipe_floor(x, y)
 		pipe_check(!world.port, "fixture has no listening port")
 		bottler_checks()
+		bottler_anchor_checks()
 		press_checks()
 		tier_checks()
 		packaging_save_checks()
@@ -118,6 +119,35 @@ var/pipe_runtime_error = FALSE
 	qdel(B)
 	pipe_check(half.loc == locate(6, 3, 1), "a removed bottler drops its container")
 	for (var/obj/O in pipes + list(T, P, empty, oily, closed, pill, half) + power)
+		if (!QDELETED(O))
+			qdel(O)
+	fluid_mark_dirty()
+
+/proc/bottler_anchor_checks()
+	var/turf/feed = pipe_floor(11, 4)
+	var/turf/swing = pipe_floor(12, 4)
+	var/turf/site = pipe_floor(13, 4)
+	var/obj/structure/fluid_bottler/B = new(site)
+	B.filter_reagent = "water"
+	B.anchored = FALSE
+	var/obj/structure/factory_arm/A = new(swing)
+	A.dir = EAST
+	var/list/power = pipe_power(A, 12, 4)
+	A.on = TRUE
+	var/obj/item/weapon/reagent_containers/glass/beaker/empty = new(feed)
+	A.arm_step()
+	pipe_check(A.powered && empty.loc == feed && !B.held_container(), "a powered feeder leaves the empty container at the source when the bottler is unfastened")
+	// Restore the source container if the unfixed arm accepted it.
+	if (empty.loc != feed)
+		empty.forceMove(feed)
+	B.anchored = TRUE
+	A.next_swing = 0
+	A.arm_step()
+	pipe_check(B.held_container() == empty && empty.loc == B, "the powered feeder delivers the container after the bottler is fastened")
+	B.anchored = FALSE
+	B.attack_hand(null)
+	pipe_check(!B.held_container() && empty.loc == site, "unfastening still lets the operator retrieve the held container by hand")
+	for (var/obj/O in power + list(A, B, empty))
 		if (!QDELETED(O))
 			qdel(O)
 	fluid_mark_dirty()
