@@ -125,6 +125,23 @@ standing water says on examine that water weeps from its cracks.
   bails a container's worth at a time. The level falls evenly across the
   passage; tiles below 1 unit are dry and removed.
 
+## Gas in the rock
+
+`storey_rock_gas.dm`. Some rock holds natural gas (`rock_gas_cell`): seeded
+pockets (noise `rockgas[storey]` above 0.86 in depth band 1, 0.8 deeper) and
+a gas cap in the rock two or three storeys over a live land oil field's
+reservoir (about a third of it, by jitter).
+
+- Sign: examining a face over a pocket says gas hisses from its cracks.
+- Breaking any face calls `rock_gas_release`: a pocket always lets firedamp
+  out over the open gallery within 2 tiles; other rock lets damp out like the
+  cave levels (3% firedamp, 8% at a coal seam, 2% blackdamp, from the Early
+  Modern age). A mine fan fitted on that storey within reach stops it.
+- Damps (`mine_damp.dm`) now carry a `storey`: they only choke, sense flames,
+  show to safety lamps and canaries, and are swept by fans on their own storey.
+- Firedamp set off on a rock storey does not explode the tile: `rock_gas_blast`
+  burns (up to 36) and knocks down everyone within 3 tiles on that storey.
+
 ## Cave animals
 
 `storey_cave_fauna.dm`. Bats (`/mob/living/simple_animal/blackbat/cave`) roost

@@ -166,5 +166,19 @@ class RockStoreySources(unittest.TestCase):
             self.assertIn('#undef ' + define, floods)
 
 
+    def test_gas_in_the_rock(self):
+        gas = read('code/modules/multiz/storey_rock_gas.dm')
+        damp = read('code/modules/1713/mine_damp.dm')
+        self.assertIn('#include "code\\modules\\multiz\\storey_rock_gas.dm"', read('civ13.dme'))
+        self.assertIn('rock_gas_release(T, storey, H, held == "coal") // storey_rock_gas.dm', ROCK)
+        self.assertIn('rock_gas_cell(get_turf(src), storey_fitting)', ROCK)
+        # Damp on a storey never shakes the land above.
+        self.assertIn('rock_gas_blast(T, blast_storey)', damp)
+        self.assertIn('if (D.z != T.z || D.storey != storey)', damp)
+        self.assertIn('if (storey_of(A) != storey)', damp)
+        for define in ('ROCK_GAS_NOISE', 'ROCK_GAS_NOISE_SHALLOW', 'ROCK_GAS_CAP_JITTER', 'ROCK_GAS_SPREAD', 'ROCK_GAS_BLAST_REACH'):
+            self.assertIn('#undef ' + define, gas)
+
+
 if __name__ == '__main__':
     unittest.main()
