@@ -566,9 +566,13 @@
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when a tile holds another ship or its deck.
+/proc/slipway_hull_in(turf/T)
+	return hull_floor_in(T) || vessel_at(T) || craft_at(T)
+
 /// Returns TRUE when a tile outside the ship's berth obstructs its launch.
 /proc/slipway_launch_blocked(turf/T)
-	return slipway_dense_in(T) || (istype(T, /turf/floor/trench) && !istype(T, /turf/floor/trench/flooded)) || hull_floor_in(T) || vessel_at(T) || craft_at(T)
+	return slipway_dense_in(T) || (istype(T, /turf/floor/trench) && !istype(T, /turf/floor/trench/flooded)) || slipway_hull_in(T)
 
 // Launches the finished draught. Returns her tiller, or the reason she stayed.
 /// Launches the finished drawn ship. Returns an error string when it cannot.
