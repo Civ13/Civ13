@@ -220,8 +220,9 @@
 	var/half_y = round(size[2] / 2) + 1
 	var/list/lights = rock_sight_lights(here, storey, max(half_x, half_y) + ROCK_LIGHT_REACH)
 	// Same place, rock and lights as last time: the pictures still stand.
-	// The rock dug near (storey_rock_index.dm), not all over the world.
-	var/epochs = rock_sight_epochs_text(here.z, here.x - half_x, here.x + half_x, here.y - half_y, here.y + half_y)
+	// The rock dug near (storey_rock_index.dm), not all over the world: the view and
+	// as far again as a light in reach of it shines, so a face opened on a light's path counts.
+	var/epochs = rock_sight_epochs_text(here.z, here.x - half_x - ROCK_LIGHT_REACH, here.x + half_x + ROCK_LIGHT_REACH, here.y - half_y - ROCK_LIGHT_REACH, here.y + half_y + ROCK_LIGHT_REACH)
 	var/made_from = "[key],[epochs],[round(world.time / ROCK_SIGHT_FULL)],[rock_sight_lights_text(lights)]"
 	if (made_from == rock_dark_made_from && rock_dark_images)
 		rock_roofs_lift(null)

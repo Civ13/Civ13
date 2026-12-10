@@ -33,6 +33,11 @@ var/global/list/underground_live_levels = list()
 	var/old_terrain_grade = terrain_grade
 	var/old_pollution = pollution
 	var/old_pollution_index = pollution_index
+	// The rock index (storey_rock_index.dm) is about the rock under the tile, not its surface.
+	var/old_rock_dug_lo = rock_dug_lo
+	var/old_rock_dug_hi = rock_dug_hi
+	var/old_rock_face_lo = rock_face_lo
+	var/old_rock_face_hi = rock_face_hi
 	var/turf/W
 	if(nomads_event && ispath(path, /turf/floor/lava))
 		W = new path(src, null, nomads_event)
@@ -42,6 +47,10 @@ var/global/list/underground_live_levels = list()
 	W.levelupdate()
 	// Graded ground stays at its height when the turf on it changes.
 	W.terrain_grade = old_terrain_grade
+	W.rock_dug_lo = old_rock_dug_lo
+	W.rock_dug_hi = old_rock_dug_hi
+	W.rock_face_lo = old_rock_face_lo
+	W.rock_face_hi = old_rock_face_hi
 	// Ground pollution stays too (ploughing or flooring does not clean it).
 	if (old_pollution || old_pollution_index)
 		W.pollution_take_over(old_pollution, old_pollution_index)

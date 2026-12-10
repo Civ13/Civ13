@@ -73,9 +73,15 @@ var/global/rock_cavern_flood_share = 1
 		var/list/queue = list(start)
 		var/list/seen = list()
 		seen[start] = TRUE
+		// Every cell the cavern opens or closes in: sight there is worked out again, once per cell.
+		var/list/bumped = list()
 		var/i = 1
 		while (i <= queue.len)
 			var/turf/T = queue[i++]
+			var/cell = rock_index_cell_key(T.z, T.x, T.y)
+			if (!bumped[cell])
+				bumped[cell] = TRUE
+				rock_sight_bump(T)
 			if (opened >= ROCK_CAVERN_LIMIT || !rock_cavern_cell(T, storey))
 				if (!loft_at(T, storey))
 					rock_face_make(T, storey)

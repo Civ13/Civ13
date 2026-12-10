@@ -72,6 +72,7 @@ var/storey_bench_dug = 0
 // The densest spot (a base dug deep under one place) for the per-call costs.
 var/turf/storey_bench_hot = null
 var/storey_bench_hot_storey = -3
+var/storey_bench_lamps_done = FALSE
 
 /// Digs one room: a gallery 2 wide and 6-14 long, then a chamber 5x5 to 9x9 at its end.
 /proc/storey_bench_room()
@@ -168,11 +169,23 @@ var/storey_bench_hot_storey = -3
 		H.rock_storey_dark_alphas(9, 8, lights)
 
 /proc/storey_bench_job_dark_lit(mob/living/human/H, n)
-	var/turf/T = get_turf(H)
-	// A torch in hand and a lamp three tiles off.
-	var/list/lights = list(list(T, 5, 1), list(locate(T.x + 3, T.y, T.z), 4, 1))
+	// The torch in hand and the lamp three tiles off (storey_bench_lamps_put), as the index finds them.
+	var/list/lights = rock_sight_lights(get_turf(H), storey_bench_hot_storey, 9 + 7)
 	for (var/i in 1 to n)
 		H.rock_storey_dark_alphas(9, 8, lights)
+
+/// Puts a lit torch in H's hand and a lamp on the gallery floor three tiles east of T, once: real lights filed in the index.
+/proc/storey_bench_lamps_put(mob/living/human/H, turf/T)
+	if (storey_bench_lamps_done)
+		return
+	storey_bench_lamps_done = TRUE
+	var/obj/item/flashlight/torch = new(T)
+	torch.loft_item_put_up(storey_bench_hot_storey)
+	H.put_in_hands(torch)
+	torch.set_light(5, 1)
+	var/obj/item/flashlight/lamp = new(locate(T.x + 3, T.y, T.z))
+	lamp.loft_item_put_up(storey_bench_hot_storey)
+	lamp.set_light(4, 1)
 
 /proc/storey_bench_job_routes(turf/T, n)
 	for (var/i in 1 to n)
@@ -253,6 +266,10 @@ var/storey_bench_hot_storey = -3
 	var/obj/structure/loft/cellar/rock/R = loft_at(T, storey_bench_hot_storey)
 	H.forceMove(T)
 	H.loft_floor = R
+	storey_bench_lamps_put(H, T)
+	tier["lights_found"] = length(rock_sight_lights(T, storey_bench_hot_storey, 9 + 7))
+	if (tier["lights_found"] != 2)
+		CRASH("the index found [tier["lights_found"]] lights, not the torch and the lamp")
 	world.Profile(PROFILE_CLEAR)
 	world.Profile(PROFILE_START)
 	storey_bench_job_blanks(H, 200)

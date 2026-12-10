@@ -148,6 +148,9 @@ var/global/loft_wall_epoch = 0
 /// Lists this piece among the world's loft pieces (and walls).
 /obj/structure/loft/proc/loft_register()
 	LAZYDISTINCTADD(loft_pieces, src)
+	// An old cellar dug into the rock before there was rock there counts as dug for sight too.
+	if (earth_bound && isturf(loc))
+		rock_index_dug(loc, storey, TRUE)
 	storey_plan_changed()
 	// A storey more makes a taller house: a longer shadow outside (storey_exterior.dm).
 	if (storey > 0 && isturf(loc))
@@ -159,6 +162,8 @@ var/global/loft_wall_epoch = 0
 /// Takes this piece off the world's lists of loft pieces.
 /obj/structure/loft/proc/loft_unregister()
 	LAZYREMOVE(loft_pieces, src)
+	if (earth_bound && isturf(loc))
+		rock_index_dug(loc, storey, FALSE)
 	storey_plan_changed()
 	if (storey > 0 && isturf(loc))
 		storey_shadow_refresh(loc)

@@ -326,6 +326,12 @@ var/storey_rock_probe_checks = 0
 	rock_storey_open(beside, cave_storey)
 	var/obj/structure/loft/cellar/rock/cavern/cave_floor = loft_at(cave, cave_storey)
 	storey_rock_probe_assert(istype(cave_floor) && rock_cavern_opened >= 1 && cave_floor.storey == cave_storey, "cavern_opens_on_break_in")
+	var/cells_unbumped = 0
+	for (var/obj/structure/loft/cellar/rock/cavern/C in world)
+		var/turf/CT = get_turf(C)
+		if (CT && C.storey == cave_storey && !QDELETED(C) && !(rock_sight_epochs && rock_sight_epochs[rock_index_cell_key(CT.z, CT.x, CT.y)]))
+			cells_unbumped++
+	storey_rock_probe_assert(!cells_unbumped, "cavern_cells_bumped")
 	var/sealed = TRUE
 	for (var/obj/structure/loft/cellar/rock/cavern/C in world)
 		if (C.storey != cave_storey || QDELETED(C))
@@ -591,6 +597,16 @@ var/storey_rock_probe_checks = 0
 	var/before_epochs = rock_sight_epochs_text(1, 1, 30, 1, 30)
 	rock_sight_bump(locate(5, 5, 1))
 	storey_rock_probe_assert(rock_sight_epochs_text(1, 1, 30, 1, 30) != before_epochs && rock_sight_epochs_text(1, 100, 130, 100, 130) == "", "sight_epochs_per_cell")
+	// An old cellar floor restored this deep counts as dug; changing the ground on top keeps the index.
+	var/turf/old_cellar_tile = locate(22, 22, 1)
+	var/obj/structure/loft/cellar/old_cellar = new(old_cellar_tile)
+	old_cellar.storey = -3
+	old_cellar.after_load()
+	storey_rock_probe_assert(rock_dug(old_cellar_tile, -3), "old_deep_cellar_indexed")
+	var/turf/changed = old_cellar_tile.ChangeTurf(old_cellar_tile.type)
+	storey_rock_probe_assert(rock_dug(changed, -3), "index_survives_turf_change")
+	qdel(old_cellar)
+	storey_rock_probe_assert(!rock_dug(changed, -3), "old_deep_cellar_unindexed")
 
 /world/New()
 	OpenPort("none")
