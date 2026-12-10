@@ -193,6 +193,12 @@ var/global/datum/rock_floor_marker = null
 		name = "bedrock"
 		desc = "Solid bedrock. Nothing can dig through it."
 		return
+	// Fallen in from an unpropped roof (storey_rock_props.dm).
+	if (rubble)
+		name = "fallen rock"
+		desc = "Rock that fell from the roof. It breaks out quickly."
+		color = null
+		return
 	// The bed it lies in (storey_rock_strata.dm) names and tints it.
 	var/list/bed = rock_strata_kind(get_turf(src), storey_fitting)
 	var/stone = bed ? bed[1] : "rock"
@@ -219,6 +225,10 @@ var/global/datum/rock_floor_marker = null
 	// The sign of a flooded passage behind it (storey_rock_floods.dm).
 	if (!bedrock && rock_flood_seeps(get_turf(src), storey_fitting))
 		to_chat(user, SPAN_WARNING("Water weeps from cracks in this rock: there is standing water behind it."))
+	// A soft bed warns of roof falls (storey_rock_props.dm).
+	var/roof_warning = bedrock || rubble ? null : rock_roof_warning(get_turf(src), storey_fitting)
+	if (roof_warning)
+		to_chat(user, SPAN_NOTICE(roof_warning))
 	// Gas hisses from a pocket behind it (storey_rock_gas.dm).
 	if (!bedrock && rock_gas_cell(get_turf(src), storey_fitting))
 		to_chat(user, SPAN_WARNING("A faint hiss of gas leaks from cracks in this rock. Keep open flames away when you break it."))
@@ -451,7 +461,7 @@ var/global/datum/rock_floor_marker = null
 	H.visible_message(SPAN_NOTICE("[H] starts to break the rock with \the [P]."), SPAN_NOTICE("You start to break the rock with \the [P]."))
 	playsound(T, 'sound/effects/pickaxe.ogg', 100, TRUE)
 	var/list/bed = rock_strata_kind(T, storey) // storey_rock_strata.dm: soft beds break faster, hard ones slower
-	var/delay = resource_power_delay(H, work_delay(H, ROCK_FACE_MINE_TIME * (bed ? bed[4] : 1), WORK_MINE, P), 6)
+	var/delay = resource_power_delay(H, work_delay(H, ROCK_FACE_MINE_TIME * (rubble ? 0.3 : (bed ? bed[4] : 1)), WORK_MINE, P), 6)
 	if (!do_after(H, delay, src) || QDELETED(src))
 		mining = FALSE
 		return FALSE
@@ -462,6 +472,7 @@ var/global/datum/rock_floor_marker = null
 			to_chat(H, SPAN_WARNING(why))
 		return FALSE
 	var/held = vein
+	var/was_rubble = rubble
 	H.adaptStat("strength", 1)
 	resource_work_finished(H)
 	rock_cavern_opened = 0
@@ -469,6 +480,9 @@ var/global/datum/rock_floor_marker = null
 	rock_gas_release(T, storey, H, held == "coal") // storey_rock_gas.dm
 	if (rock_cavern_opened)
 		H.visible_message(SPAN_NOTICE("The rock gives way into a natural cavern!"), SPAN_NOTICE("The rock gives way into a natural cavern!"))
+	// An unpropped roof in a soft bed may come down (storey_rock_props.dm); what broke out lands at the miner's feet.
+	else if (!was_rubble && rock_roof_fall(T, storey, H))
+		T = get_turf(H)
 	var/list/kind = rock_face_vein_kinds()[held]
 	if (kind)
 		rock_storey_drop(T, storey, kind[1], rand(kind[2], kind[3]))

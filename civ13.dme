@@ -2184,6 +2184,7 @@
 #include "code\modules\multiz\storey_rock_strata.dm"
 #include "code\modules\multiz\storey_rock_caverns.dm"
 #include "code\modules\multiz\storey_rock_floods.dm"
+#include "code\modules\multiz\storey_rock_props.dm"
 #include "code\modules\multiz\storey_rock_gas.dm"
 #include "code\modules\multiz\storey_cave_fauna.dm"
 #include "code\modules\multiz\storey_upper_migration.dm"

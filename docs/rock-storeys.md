@@ -184,6 +184,24 @@ granite metals x1.5 and no coal, rock salt only in sedimentary beds, obsidian
 only in basalt). The seismic survey report logs the beds under the user
 (`rock_strata_log`); the prospector's report names the first bed.
 
+## Props and roof falls
+
+`storey_rock_props.dm`. Clay, shale and sandstone beds need propping; the
+hard beds (limestone, marble, granite, basalt) stand unpropped.
+
+- `rock_gallery_held(T, storey)`: held when the bed is hard, a mine support or
+  stone pillar fitted on that storey stands within 2 tiles, or at least 5 of
+  the 8 tiles round it are still undug (a tunnel).
+- `rock_face_mine` rolls `rock_roof_fall` on every unheld tile it opens (not
+  on a cavern break-in or on fallen rock): clay 40%, shale 25%, sandstone
+  15%. A fall hurts and knocks down everyone within a tile on that storey
+  (9-21 brute, Weaken 12) and, unless someone stands on the tile, fills it
+  back in (`rock_storey_fill`) with a `rubble` face: "fallen rock", no vein,
+  breaks in 0.3 of the time. The stone and ore broken out land at the miner's
+  feet.
+- Soft-bed faces warn on examine (`rock_roof_warning`).
+- Subsidence of the land above is not built yet.
+
 ## Cave animals
 
 `storey_cave_fauna.dm`. Bats (`/mob/living/simple_animal/blackbat/cave`) roost
