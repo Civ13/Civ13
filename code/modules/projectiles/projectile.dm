@@ -288,9 +288,10 @@
 	return FALSE
 
 /// Launches the projectile as shrapnel toward target.
-/obj/item/projectile/proc/launch_fragment(atom/target)
+/obj/item/projectile/proc/launch_fragment(atom/target, source_storey = 0)
 
 	is_shrapnel = TRUE
+	loft_storey = source_storey
 	name = "shrapnel"
 
 	var/turf/curloc = loc
@@ -369,6 +370,9 @@
 			return
 
 	if (is_shrapnel)
+		// Source-tile hits also come here, without the projectile movement filter.
+		if (!target_mob || !loft_shot_reaches(target_mob))
+			return FALSE
 		var/hit_zone = "head"
 
 		if (prob(50))
@@ -580,7 +584,7 @@
 
 	// Fire aimed at an aircraft's or airship's shadow may hit it instead
 	// (aircraft_damage.dm, pedal_airship_combat.dm).
-	if ((airborne_aircraft.len || aloft_pedal_airships.len || air_hull_crafts.len) && T != starting)
+	if (!is_shrapnel && (airborne_aircraft.len || aloft_pedal_airships.len || air_hull_crafts.len) && T != starting)
 		var/atom/overhead = airborne_overhead_hit(src, T)
 		if (overhead)
 			on_impact(overhead)
@@ -603,7 +607,7 @@
 
 	var/T_density = T.density
 	for (var/atom/movable/AM in projectile_tile_order(T))
-		if (untouchable.Find(AM))
+		if (untouchable.Find(AM) || (is_shrapnel && !loft_shot_reaches(AM)))
 			continue
 
 		if (istype(AM, /obj/structure/vehicleparts/frame))

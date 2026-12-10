@@ -406,7 +406,7 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return
-	fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name)
+	fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name, source_storey = storey_of(src))
 	spawn(9)
 		if (src)
 			qdel(src)

@@ -40,21 +40,21 @@ def errors(grenade, mines):
     if burst is None:
         return found + ['fragment_burst missing']
     for line in ('var/obj/item/projectile/bullet/pellet/fragment/P = new fragment_type(T)', 'P.damage = fragment_damage',
-                 'P.pellets = fragments_per_projectile', 'P.range_step = damage_step', 'P.launch_fragment(TT)',
+                 'P.pellets = fragments_per_projectile', 'P.range_step = damage_step', 'P.launch_fragment(TT, source_storey)',
                  'var/fragments_per_projectile = max(1, round(num_fragments/shots))', 'P.attack_mob(L, 0, 0)',
                  'if (num_fragments > 0 && num_fragments < shots)', 'shots = num_fragments'):
         if line not in burst:
             found.append(f'fragment_burst lost: {line}')
     detonate = proc_body(grenade, '/obj/item/weapon/grenade/proc/frag_detonate(')
-    if detonate is None or 'fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name, TRUE)' not in detonate:
+    if detonate is None or 'fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name, TRUE, storey_of(src))' not in detonate:
         found.append('frag_detonate must fire one ring that hits mobs on the source turf')
     for source, label in ((grenade, 'grenade.dm'), (mines, 'mines.dm')):
         copies = source.count('round(num_fragments/shots)')
         if copies != (1 if label == 'grenade.dm' else 0):
             found.append(f'{label} has {copies} copies of the fragment loop')
-    if 'fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name)' not in mines:
+    if 'fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name, source_storey = storey_of(src))' not in mines:
         found.append('mines must use fragment_burst')
-    if 'fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name)' not in proc_body(grenade, '/obj/structure/payload/proc/explode()'):
+    if 'fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name, source_storey = storey_of(src))' not in proc_body(grenade, '/obj/structure/payload/proc/explode()'):
         found.append('payloads must use fragment_burst')
     return found
 
@@ -80,7 +80,7 @@ class FragmentBurstTest(unittest.TestCase):
         self.assertIn('explosion(src,1,1,light_range,1,sound=explosion_sound)', detonate)
         # The ring sets the same projectile fields in the same order.
         fields = [l for l in original if l.startswith('P.')]
-        self.assertEqual([l.replace('shot_from = name', 'shot_from = shot_from') for l in fields],
+        self.assertEqual([l.replace('shot_from = name', 'shot_from = shot_from').replace('launch_fragment(TT)', 'launch_fragment(TT, source_storey)') for l in fields],
                          [l for l in burst if l.startswith('P.')])
 
     def test_detects_reintroduced_copy(self):

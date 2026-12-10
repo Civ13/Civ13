@@ -47,16 +47,16 @@
 		if(!O) return
 
 		if(explosion_size)
-			on_explosion(O)
+			on_explosion()
 
-		src.fragmentate(O, num_fragments, spread_range, fragment_types)
+		src.fragmentate(O, num_fragments, spread_range, fragment_types, storey_of(src))
 
 		spawn(5)
 			qdel(src)
 
 
 /// Throws fragment_number fragments from T out to spreading_range using fragtypes.
-/obj/proc/fragmentate(var/turf/T, var/fragment_number = 30, var/spreading_range = 5, var/list/fragtypes=list(/obj/item/projectile/bullet/pellet/fragment/short_range = 1))
+/obj/proc/fragmentate(var/turf/T, var/fragment_number = 30, var/spreading_range = 5, var/list/fragtypes=list(/obj/item/projectile/bullet/pellet/fragment/short_range = 1), source_storey = 0)
 	set waitfor = 0
 
 	if(!T) return
@@ -71,7 +71,7 @@
 		P.pellets = fragments_per_projectile
 		P.shot_from = src.name
 
-		P.launch_fragment(TT)
+		P.launch_fragment(TT, source_storey)
 
 		//Make sure to hit any mobs in the source turf
 		for(var/mob/living/M in T)
@@ -86,10 +86,10 @@
 
 
 
-/// Causes the grenade's explosion at O when it goes off.
-/obj/item/weapon/grenade/frag/proc/on_explosion(var/turf/O)
+/// Causes the grenade's explosion on its own storey.
+/obj/item/weapon/grenade/frag/proc/on_explosion()
 	if(explosion_size)
-		explosion(O, -1, -1, explosion_size, round(explosion_size/2), 0)
+		explosion(src, -1, -1, explosion_size, round(explosion_size/2), 0)
 
 /obj/item/weapon/grenade/frag/shell
 	name = "fragmentation grenade"
@@ -111,9 +111,9 @@
 	num_fragments = 200  //total number of fragments produced by the grenade
 	explosion_size = 3
 
-/obj/item/weapon/grenade/frag/high_yield/on_explosion(var/turf/O)
+/obj/item/weapon/grenade/frag/high_yield/on_explosion()
 	if(explosion_size)
-		explosion(O, 0, 2, explosion_size, 2) //has a chance to blow a hole in the floor
+		explosion(src, 0, 2, explosion_size, 2) //has a chance to blow a hole in the floor
 
 
 /obj/item/weapon/grenade/frag/ugl/shell40mm
