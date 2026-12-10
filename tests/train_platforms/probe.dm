@@ -3196,6 +3196,32 @@ var/global/platform_probe_runtime_error = FALSE
 	var/wiped = wagon.set_card("") && isnull(tail.card_text()) && isnull(flat.card_text())
 	platform_check("goods/destination_cards", blank && carded && listed && long && wiped)
 
+/proc/platform_livestock_space_run()
+	for (var/ty in 2 to 21)
+		platform_track(455, ty, NORTH)
+	var/obj/structure/trains/platform/tank = platform_car("tank_car", 455, 18, NORTH)
+	var/obj/structure/train_livestock_ramp/ramp = new(platform_turf(457, 18))
+	ramp.set_dir(WEST)
+	var/list/pen = ramp.pen_tiles()
+	var/list/animals = list()
+	for (var/turf/T in pen)
+		if (T == ramp.loc)
+			continue
+		animals += new /mob/living/simple_animal/train_probe_dummy(T)
+		if (animals.len == 18)
+			break
+	var/boarded = ramp.drive_aboard()
+	var/inside_tank = 0
+	var/still_penned = 0
+	for (var/mob/living/simple_animal/train_probe_dummy/A in animals)
+		var/obj/structure/trains/platform/section = locate() in A.loc
+		if (section && section.density)
+			inside_tank++
+		if (A.loc in pen)
+			still_penned++
+		qdel(A)
+	platform_check("goods/ramp_avoids_solid_train_body", tank && animals.len == 18 && boarded == 14 && !inside_tank && still_penned == 4)
+
 // Early rails (train_early.dm): columns 338 and 341.
 /proc/platform_early_run()
 	for (var/ty in 2 to 25)
@@ -4275,6 +4301,7 @@ var/global/platform_offset_watched = FALSE
 		platform_turntable_run()
 		platform_trackwear_run()
 		platform_goods_run()
+		platform_livestock_space_run()
 		platform_early_run()
 		platform_handcar_restart_run()
 		platform_electric_run()
