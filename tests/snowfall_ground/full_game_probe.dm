@@ -55,13 +55,14 @@ var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 			throw EXCEPTION(message)
 		sleep(5)
 
-// Gaia's own round-start season timer would otherwise turn WINTER into SPRING
-// part-way through accumulation. The probe forces each season it needs; the
-// season workers themselves still run unchanged.
+// The durable loop and the shared calendar can each request a natural change.
+// Keep the test in the chosen season until it explicitly forces the next one.
 /datum/snowfall_game_probe/proc/hold_natural_seasons()
 	if(map.uses_durable_metadata())
 		map.durable_timer_queue().cancel("season_loop")
 	map.season_loop_scheduled = TRUE
+	if(world_calendar_seasons_on())
+		world_calendar_season_hold = INFINITY
 
 /datum/snowfall_game_probe/proc/game_playing()
 	return ticker && ticker.current_state == GAME_STATE_PLAYING
@@ -90,7 +91,6 @@ var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 		check_registry("startup")
 		mark("seasons_to_winter")
 		reach_season("WINTER")
-		hold_natural_seasons()
 		// Controlled single-tile checks call the production check directly; the
 		// scheduled worker is paused until the scale phase re-enables it.
 		processes.snowfall_ground.disable()
@@ -155,6 +155,7 @@ var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 			require(world.time < until, "Forced season change from [from] stalled")
 			sleep(5)
 		path += "[from]->[season]"
+	hold_natural_seasons()
 	pass("season_[target]", list("path" = path, "season" = season))
 
 /datum/snowfall_game_probe/proc/snow_icon(area/A)
@@ -286,20 +287,30 @@ var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 	require(!snow_icon(clear_area) || clear.weather_snow == 1, "Storm weather did not accumulate")
 	pass("weather_transitions", list("dry_kept_units" = T.weather_snow, "storm_precipitation" = clear_area.icon_state, "storm_temp" = storm_temp, "storm_units" = clear.weather_snow))
 	change_weather(WEATHER_WET, TRUE)
-	// A real roof switches the tile into a roofed (inside) area: no exposure,
-	// insulated temperature, and cover under it melts or never starts.
+	// A supported roof blocks new snowfall. Existing snow follows the real
+	// sheltered temperature, which can stay below the melt threshold.
 	var/turf/floor/roofed = picked[3]
 	roofed.snowfall_ground_check()
 	require(roofed.weather_snow == 1, "Roof site did not accumulate before roofing")
+	new /obj/structure/roof_support(get_step(roofed, WEST))
 	var/obj/roof/R = new /obj/roof(roofed)
+	require(!QDELETED(R) && (R in roofed) && R.is_supported() && !roofed.snowfall_ground_exposed(), "Expected a supported roof blocking snow")
 	var/area/RA = get_area(roofed)
 	var/roof_temp = get_temp(roofed)
+	var/expected_units = roof_temp > SNOWFALL_MELT_C ? 0 : 1
 	roofed.snowfall_ground_check()
-	var/roof_present = !QDELETED(R) && (R in roofed)
-	require(!roof_present || (!roofed.snowfall_ground_exposed() && roofed.weather_snow == 0), "Roofed tile kept or gained generated snow")
 	roofed.snowfall_ground_check()
-	require(!roof_present || roofed.weather_snow == 0, "Roofed tile accumulated")
-	pass("real_roof_exposure", list("roof_present" = roof_present, "area" = "[RA.type]", "location" = RA.location, "temp" = roof_temp))
+	require(roofed.weather_snow == expected_units, "Roof at [roof_temp] C left [roofed.weather_snow] units, expected [expected_units]")
+	var/obj/structure/brazier/roof_heat = new(get_step(roofed, EAST))
+	roof_heat.on = TRUE
+	var/warm_temp = get_temp(roofed)
+	roofed.snowfall_ground_check()
+	require(warm_temp > SNOWFALL_MELT_C && !roofed.weather_snow, "Heated covered tile retained snow at [warm_temp] C")
+	roof_heat.on = FALSE
+	qdel(roof_heat)
+	roofed.snowfall_ground_check()
+	require(!roofed.weather_snow && !roofed.snowfall_ground_exposed(), "Covered ground gathered fresh snow")
+	pass("real_roof_exposure", list("roof_present" = TRUE, "area" = "[RA.type]", "location" = RA.location, "temp" = roof_temp, "sheltered_units" = expected_units, "heated_temp" = warm_temp))
 	// Production z-connection: Gaia's two levels are not connected, so the other
 	// level is never a ceiling. A temporarily connected pair then uses the real
 	// GetAbove path for an outdoor candidate on the lower level, if there is one.
