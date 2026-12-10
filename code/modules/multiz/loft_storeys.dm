@@ -1762,6 +1762,9 @@ var/global/list/loft_treads = null
 				to_chat(src, SPAN_WARNING(why))
 			return FALSE
 		return loft_descend(S)
+	// Under the water, the water ahead is laid as it is reached (storey_sea_diving.dm).
+	if (istype(loft_floor, /obj/structure/loft/sea_water))
+		sea_storey_piece(dest, loft_floor.storey)
 	// A shut door or a railing on this storey's tile edge (storey_fittings.dm).
 	var/obj/structure/loft/L = storey_fitting_edge_blocks(here, dest, loft_floor.storey) ? null : loft_walkable(dest, src, loft_floor.storey)
 	if (L)
@@ -1883,6 +1886,9 @@ var/global/list/loft_treads = null
 		loft_item = TRUE
 		invisibility = user.loft_floor.hide_level
 		layer = LOFT_ITEM_LAYER
+		// Let go of under the water, it sinks to the bottom (storey_sea_diving.dm).
+		if (istype(user.loft_floor, /obj/structure/loft/sea_water))
+			sea_storey_item_sink(src)
 	else if (loft_item)
 		loft_item_lift()
 

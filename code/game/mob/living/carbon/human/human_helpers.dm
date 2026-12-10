@@ -673,7 +673,7 @@
 		swim_rest()
 		life_water_refresh()
 		return
-	var/exposed_seabed = on_sunken_deck || (sea_layer_cell(T) && !T.iscovered())
+	var/exposed_seabed = on_sunken_deck || (sea_layer_cell(T) && !T.iscovered()) || sea_storey_under(src)
 	if (on_sunken_deck && !free_diving && !seabed_diving_rating() && stat != DEAD)
 		free_diving = TRUE
 		if (swim_breath < 0)

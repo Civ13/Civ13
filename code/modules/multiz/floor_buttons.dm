@@ -74,6 +74,8 @@
 			return surface_from_seabed()
 		if ("Dive")
 			return free_dive()
+		if ("Swim up")
+			return sea_storey_rise()
 	if (direction == UP)
 		if (vehicle_deck || climbed_tree)
 			to_chat(src, SPAN_WARNING("There is no way further up from here."))

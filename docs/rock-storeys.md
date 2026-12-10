@@ -319,6 +319,26 @@ on the turf (`sea_seabed_cache`, runtime only).
   gallery dug in it is never water, and a miner in a gallery under deep water is
   dry (`handle_drowning` skips swimming on earth-bound floors).
 
+### Divers on the water storeys
+
+`code/modules/multiz/storey_sea_diving.dm` (slice 2), on maps without a sea
+layer (`sea_storey_diving_on`: `map.storey_diving` and no `sea_layer_surface_z`).
+
+- Dive (verb or HUD down) from deep water takes a swimmer one storey down at a
+  time; Swim Up (HUD up) one storey up; Surface all the way.
+- The water is a storey floor (`/obj/structure/loft/sea_water`, `seabed` at the
+  bottom) laid only under a diver and on the tile they swim to
+  (`sea_storey_piece`, hooked in `loft_step`), taken up 30 s after it is empty,
+  never saved (`should_save = FALSE`). Sight through the water is `peek_sight`:
+  5 tiles to -2, 3 to -6, 2 deeper. Rock sight stays for earth-bound floors only.
+- Breath, scuba, diving bells and sealed suits reuse the sea-layer code
+  (`free_diving`, `swim_to_surface`, `handle_drowning`); the zone is the diver's
+  own storey (`sea_zone_for_storey`), so free divers reach -4 (shelf) or -12
+  with skill 200, scuba or a bell, and only sealed suits go deeper, wearing past
+  their rating. Nothing to breathe and the water's cold come from the deep-water
+  turf's `outside_air_breathable` / `outside_ambient_c` for a diver on it.
+- Things let go of under the water sink to the bottom storey.
+
 Gaia's sea layer keeps working beside this until migration. Slices:
 the 2b plan (divers, submarines, seabed works, then migration).
 
