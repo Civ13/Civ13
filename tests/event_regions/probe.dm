@@ -321,11 +321,35 @@ var/event_regions_probe_checks = 0
 	region_event = new
 	event_regions_probe_assert(region_event.origin_of("elm") == "land" && region_event.origins["elm"]["slot"] == 2, "late_success_preserves_new_trip")
 
+/proc/event_regions_probe_packed_food()
+	var/mob/living/human/H = event_regions_probe_actor(10, 10, "packer")
+	var/obj/item/weapon/storage/backpack/pack = new(H.loc)
+	H.equip_to_slot_or_del(pack, slot_back)
+	var/obj/item/weapon/storage/backpack/outside_pack = new(H.loc)
+	var/obj/item/weapon/reagent_containers/food/snacks/meat/held = new(H.loc)
+	H.put_in_r_hand(held)
+	var/obj/item/weapon/reagent_containers/food/snacks/meat/packed = new(pack)
+	var/obj/item/weapon/reagent_containers/food/snacks/meat/outside = new(outside_pack)
+	for(var/obj/item/weapon/reagent_containers/food/snacks/meat/M in list(held, packed, outside))
+		M.decaytimer = M.decay - 1
+	var/obj/structure/event_stash/S = event_stash_character(H, "packer", "fair", "spot")
+	event_regions_probe_assert(S && H.loc == S && H.back == pack && H.r_hand == held, "stashed_with_worn_pack_and_held_food")
+
+	// Wait past the maximum delay of one real food decay tick.
+	sleep(630)
+	event_regions_probe_assert(QDELETED(outside), "food_in_unattended_pack_expired")
+	event_regions_probe_assert(!QDELETED(held) && held.loc == H && held.decaytimer == held.decay - 1, "held_food_clock_paused")
+	event_regions_probe_assert(!QDELETED(packed) && packed.loc == pack && packed.decaytimer == packed.decay - 1, "packed_food_clock_paused")
+	event_regions_probe_assert(S.release("spot") && H.back == pack && H.r_hand == held && packed.loc == pack, "returned_with_same_food_and_pack")
+	sleep(630)
+	event_regions_probe_assert(QDELETED(held) && QDELETED(packed), "held_and_packed_food_resume_decay")
+
 /world/New()
 	OpenPort("none")
 	var/error = null
 	try
 		event_regions_probe_run()
+		event_regions_probe_packed_food()
 	catch (var/exception/probe_error)
 		error = "[probe_error.name] ([probe_error.file]:[probe_error.line])"
 	text2file(error ? "FAIL [error]" : "PASS", "result.txt")
