@@ -125,14 +125,14 @@ class LightFuelTests(unittest.TestCase):
         cases = re.findall(r'(?ms)^\t\tif \(([123])\)\n(.*?)(?=^\t\tif \(|\Z)', body)
         self.assertEqual([number for number, _ in cases], ['1', '2', '3'])
         expected = {
-            '1': ('1.5', '2.5', '#ad2005', 'red_state', 'red', ('message', 'icon')),
-            '2': ('1.5', '2.5', '#17ad2a', 'green_state', 'green', ('icon', 'message')),
-            '3': ('5', '5', '#fcffd6', 'clear_state', 'remove', ('message', 'icon')),
+            '1': ('1.5', '#ad2005', 'red_state', 'red', ('message', 'icon')),
+            '2': ('1.5', '#17ad2a', 'green_state', 'green', ('icon', 'message')),
+            '3': ('5', '#fcffd6', 'clear_state', 'remove', ('message', 'icon')),
         }
         for number, case in cases:
-            light_range, brightness, color, sprite, message, order = expected[number]
-            self.assertIn('light_range = ' + light_range + '\n', case)
-            self.assertIn('brightness_on = ' + brightness + '\n', case)
+            light_range, color, sprite, message, order = expected[number]
+            self.assertNotRegex(case, r'(?m)^\s*light_range\s*=')
+            self.assertIn('brightness_on = ' + light_range + '\n', case)
             self.assertIn('light_color = "' + color + '"\n', case)
             self.assertIn('on_state = ' + sprite + '\n', case)
             self.assertIn('lens = ' + number + '\n', case)

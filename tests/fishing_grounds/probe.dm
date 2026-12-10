@@ -580,7 +580,7 @@ var/fg_runtime_error = FALSE
 	var/turf/land = locate(60, 60, 1)
 	map.persistence = TRUE
 	fg_check(ice_dynamics_on(), "the weather moves the ice on a persistent map")
-	fg_check(ice_type_for(FALSE, TRUE) == /turf/floor/beach/water/ice && ice_type_for(FALSE, FALSE) == /turf/floor/beach/water/ice/deep && ice_type_for(TRUE, TRUE) == /turf/floor/beach/water/ice/salty && ice_type_for(TRUE, FALSE) == /turf/floor/beach/water/ice/salty/deep, "ice remembers fresh or salt and deep or shallow water")
+	fg_check(ice_type_for(FALSE, TRUE) == /turf/floor/beach/water/ice/shallow && ice_type_for(FALSE, FALSE) == /turf/floor/beach/water/ice/deep && ice_type_for(TRUE, TRUE) == /turf/floor/beach/water/ice/salty/shallow && ice_type_for(TRUE, FALSE) == /turf/floor/beach/water/ice/salty/deep, "ice remembers fresh or salt and deep or shallow water")
 	var/turf/deep_ice = fg_water(30, 5, /turf/floor/beach/water/ice/deep)
 	var/turf/deep_sea_ice = fg_water(32, 5, /turf/floor/beach/water/ice/salty/deep)
 	fg_check(ice_open_water_type(deep_ice) == /turf/floor/beach/water/deep && ice_open_water_type(deep_sea_ice) == /turf/floor/beach/water/deep/saltwater, "and opens deep where it froze over deep water")
