@@ -14,6 +14,7 @@ var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 	var/list/metrics = list()
 	var/list/sites = list()
 	var/phase = "startup"
+	var/finished = FALSE
 	var/started_tod = 0
 	var/list/scale_expected
 	var/list/scale_terrain
@@ -36,6 +37,8 @@ var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 		drive()
 
 /datum/snowfall_game_probe/proc/mark(name)
+	if(finished && name != "finished")
+		return
 	phase = name
 	text2file(json_encode(list("phase" = name, "world_time" = world.time, "wall_ds" = world.timeofday - started_tod)), "phase.json")
 	fdel("phase.json")
@@ -46,13 +49,13 @@ var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 
 /datum/snowfall_game_probe/proc/require(condition, message)
 	if(!condition)
-		throw EXCEPTION(message)
+		finish(message)
 
 /datum/snowfall_game_probe/proc/wait_for(datum/target, proc_name, deadline_ds, message)
 	var/until = world.time + deadline_ds
 	while(!call(target, proc_name)())
 		if(world.time > until)
-			throw EXCEPTION(message)
+			return finish(message)
 		sleep(5)
 
 // The durable loop and the shared calendar can each request a natural change.
@@ -72,7 +75,6 @@ var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 
 /datum/snowfall_game_probe/proc/drive()
 	var/failure = null
-	var/failed_phase = null
 	try
 		require(!world.port && !world.visibility && !clients.len && !world.OpenPort(0), "Expected isolated Gaia fixture")
 		mark("startup")
@@ -111,7 +113,15 @@ var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 		check_registry("final")
 	catch(var/exception/e)
 		failure = "[e.name]"
-		failed_phase = phase
+	finish(failure)
+
+// A failed check may run in a yielding child proc. Write the first result at
+// the failure site so a later phase cannot replace it or continue the run.
+/datum/snowfall_game_probe/proc/finish(failure)
+	if(finished)
+		return
+	finished = TRUE
+	var/failed_phase = isnull(failure) ? null : phase
 	mark("finished")
 	var/list/result = list("passed" = isnull(failure), "failure" = failure, "failed_phase" = failed_phase, "checks" = checks, "metrics" = metrics, "wall_ds" = world.timeofday - started_tod)
 	text2file(json_encode(result), "result.json")
@@ -215,7 +225,7 @@ var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 						why["blocked_nearby"]++
 			if(i % 2000 == 0)
 				sleep(world.tick_lag)
-		throw EXCEPTION("Only [found.len] clear snowing sites found: [json_encode(why)] season=[season] weather=[weather]")
+		return finish("Only [found.len] clear snowing sites found: [json_encode(why)] season=[season] weather=[weather]")
 	return found
 
 /datum/snowfall_game_probe/proc/overlay_count(turf/T)
@@ -272,20 +282,24 @@ var/global/datum/snowfall_game_probe/snowfall_game_probe = new
 		qdel(heater)
 		heat_rows += list(list("source" = "[kind]", "range" = reach, "unlit_temp" = cold, "lit_temp" = hot))
 	pass("real_heat_sources_melt", list("sources" = heat_rows))
-	// Dry weather keeps frozen cover and never starts new cover.
+	// Dry weather cannot start new cover. Existing cover can still melt.
 	T.snowfall_ground_check()
+	require(T.weather_snow == 1, "Wet ground did not accumulate one unit before the dry weather check")
 	change_weather(WEATHER_NONE, TRUE)
+	var/dry_temp = get_temp(T)
+	var/expected_dry_units = dry_temp > SNOWFALL_MELT_C ? 0 : 1
 	var/turf/floor/clear = picked[2]
 	clear.snowfall_ground_check()
 	T.snowfall_ground_check()
-	require(A.weather == WEATHER_NONE && T.weather_snow == 1 && clear.weather_snow == 0, "Dry weather changed cover")
+	var/dry_units = T.weather_snow
+	require(A.weather == WEATHER_NONE && dry_units == expected_dry_units && clear.weather_snow == 0, "Dry weather at [dry_temp] C left [dry_units] units on snowy ground and [clear.weather_snow] on bare ground")
 	// Production storm path and its -82C storm temperature.
 	change_weather(WEATHER_EXTREME, TRUE)
 	var/area/clear_area = get_area(clear)
 	clear.snowfall_ground_check()
 	var/storm_temp = get_temp(clear)
 	require(!snow_icon(clear_area) || clear.weather_snow == 1, "Storm weather did not accumulate")
-	pass("weather_transitions", list("dry_kept_units" = T.weather_snow, "storm_precipitation" = clear_area.icon_state, "storm_temp" = storm_temp, "storm_units" = clear.weather_snow))
+	pass("weather_transitions", list("dry_temp" = dry_temp, "dry_kept_units" = dry_units, "storm_precipitation" = clear_area.icon_state, "storm_temp" = storm_temp, "storm_units" = clear.weather_snow))
 	change_weather(WEATHER_WET, TRUE)
 	// A supported roof blocks new snowfall. Existing snow follows the real
 	// sheltered temperature, which can stay below the melt threshold.
