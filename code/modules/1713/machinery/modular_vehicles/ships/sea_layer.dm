@@ -41,7 +41,7 @@
 	var/stepping = from && from != src
 	// Crew in trapped air are walking inside the same sealed compartment,
 	// not swimming through its hull. Normal turf/object collision still applies.
-	if (stepping && iscovered() && from.iscovered() && sunken_hull_pressure_same_shelter(from, src, storey_of(M)))
+	if (stepping && iscovered() && from.iscovered() && sunken_hull_pressure_same_shelter(from, src, storey_of_own(M)))
 		return ..()
 	// Aboard from a seabed base through a docking collar (naval/hull_docking.dm).
 	if (stepping && iscovered() && hull_docked_step(from, src))

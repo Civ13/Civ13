@@ -662,7 +662,7 @@
 	// down with it can swim clear on their remaining breath, including after
 	// loading a saved hull. Never refill an active breath budget here.
 	var/on_sunken_deck = submerged_built_hull_deck(T)
-	if (on_sunken_deck && stat != DEAD && !seabed_diving_rating() && sunken_hull_pressure_breath(T, TRUE, storey_of(src)))
+	if (on_sunken_deck && stat != DEAD && !seabed_diving_rating() && sunken_hull_pressure_breath(T, TRUE, storey_of_own(src)))
 		free_diving = FALSE
 		drowning = FALSE
 		water_overlay = FALSE

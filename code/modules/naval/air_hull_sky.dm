@@ -28,9 +28,6 @@ var/global/list/sky_air_hulls
 	// Up in the sky storey of the level she stands on.
 	var/sky = FALSE
 
-/datum/craft/air
-	// Everything marked aboard her in the sky storey, to let down when she lands.
-	var/tmp/list/aloft_aboard
 
 /// Returns TRUE when an airship on the ground of level z rises into the sky storey of z rather than to the open-air level above.
 /proc/sky_storey_level(z)

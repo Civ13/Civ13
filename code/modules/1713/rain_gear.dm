@@ -544,7 +544,7 @@
 	if (!T || seabed_diving_rating())
 		return FALSE
 	var/floor = storey_of(src)
-	if (floor == AIRCRAFT_SKY_STOREY)
+	if (floor == AIRCRAFT_SKY_STOREY || floor == SEA_DIVED_STOREY)
 		return FALSE
 	if (floor)
 		// Only water on this floor can soak someone standing on it.

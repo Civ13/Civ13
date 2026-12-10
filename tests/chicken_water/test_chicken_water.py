@@ -86,6 +86,8 @@ class Harness:
                          dict(iscovered=turf.iscovered, parent=lambda: not turf.density,
                               # Fords need a flood sidecar; none here (works_probe.dm covers them).
                               src=turf, river_ford_at=lambda value: False,
+                              # No submarine dived on the water storeys here (hull_sea_storeys.dm).
+                              length=len, sea_dived_hulls=[], sea_dived_blocks=lambda turf, mover: False,
                               ishuman=lambda value: istype(value, '/mob/living/human')), mover)
 
     def step(self, animal, turf, interval):

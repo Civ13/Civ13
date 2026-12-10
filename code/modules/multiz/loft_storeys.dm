@@ -613,7 +613,7 @@ var/global/list/loft_treads = null
 			return
 		H.loft_descend(src)
 		return
-	if (storey_of(H) == from_storey)
+	if (storey_of_own(H) == from_storey)
 		H.loft_climb(src)
 
 //////// What someone on a loft can see ////////
@@ -994,7 +994,7 @@ var/global/list/loft_treads = null
 	var/turf/here = get_turf(src)
 	if (!here || !isturf(loc))
 		return null
-	var/mine = storey_of(src)
+	var/mine = storey_of_own(src)
 	// Stairs that start here on this storey, going the way asked.
 	for (var/obj/structure/loft_stairs/S in here)
 		if (S.from_storey == mine && S.storey != mine && ((S.storey > mine) == (direction == UP)))
@@ -1011,7 +1011,7 @@ var/global/list/loft_treads = null
 	var/obj/structure/loft_stairs/S = updown_loft_stairs(direction)
 	if (!S)
 		return null
-	var/mine = storey_of(src)
+	var/mine = storey_of_own(src)
 	if (S.from_storey == mine)
 		return S.storey > mine ? "Climb [S]" : "Squeeze down through [S]"
 	return S.from_storey < mine ? "Go down [S]" : "Climb out through [S]"
@@ -1021,7 +1021,7 @@ var/global/list/loft_treads = null
 	var/obj/structure/loft_stairs/S = updown_loft_stairs(direction)
 	if (!S)
 		return FALSE
-	if (S.from_storey == storey_of(src))
+	if (S.from_storey == storey_of_own(src))
 		loft_climb(S)
 		return TRUE
 	// Stunned or held down: no going down the stairs, as no step either.
@@ -1339,7 +1339,10 @@ var/global/list/loft_treads = null
 
 /// What the living see on M's storey; used by update_sight.
 /proc/loft_see_invisible(mob/M)
-	return M && M.loft_floor ? M.loft_floor.hide_level : LOFT_INVISIBILITY
+	. = M && M.loft_floor ? M.loft_floor.hide_level : LOFT_INVISIBILITY
+	// Aboard a dived submarine: her decks are hidden from the surface, not from her crew (naval/hull_sea_storeys.dm).
+	if (M && M.aloft_in && length(sea_dived_hulls))
+		. = max(., sea_dived_see_level(M))
 
 /// Returns the storey A is on: 0 the room, 1 a loft over it, -1 a crawlspace under it.
 /// Returns the storey a floor decal (blood and the like) lies on, by how hidden it is.
@@ -1360,7 +1363,7 @@ var/global/list/loft_treads = null
 	if (ismovable(A))
 		var/atom/movable/AM = A
 		if (AM.aloft_in && aloft_aboard(AM))
-			return AIRCRAFT_SKY_STOREY
+			return aloft_carrier_storey(AM.aloft_in)
 	return storey_of_own(A)
 
 // The storey A stands on within whatever carries it, the sky storey aside: a
@@ -1394,7 +1397,7 @@ var/global/list/loft_treads = null
 	var/floor = storey_of(A)
 	if (floor != storey_of(B))
 		return FALSE
-	if (floor != AIRCRAFT_SKY_STOREY)
+	if (floor != AIRCRAFT_SKY_STOREY && floor != SEA_DIVED_STOREY)
 		return TRUE
 	// A held or stored item stands on its holder's deck, not on a deck of its own.
 	while (isitem(A) && ismovable(A.loc))
@@ -1559,7 +1562,7 @@ var/global/list/loft_treads = null
 
 /// Returns why this human cannot climb stairs S now, or null.
 /mob/living/human/proc/loft_climb_refusal(obj/structure/loft_stairs/S)
-	if (storey_of(src) != S.from_storey)
+	if (storey_of_own(src) != S.from_storey)
 		return loft_floor ? "You are already up on the loft." : "These start higher up."
 	if (climbed_tree || vehicle_deck)
 		return "Get down first."
@@ -1802,7 +1805,7 @@ var/global/list/loft_treads = null
 		rock_storey_sight_update() // storey_rock_sight.dm: clears the dark of a rock storey
 		if (loft_under_blanks && !storey_hill_peek_storey)
 			loft_under_sight_clear()
-		if (storey_from_hide_level(invisibility))
+		if (storey_from_hide_level(invisibility) && !sea_dived_hidden(src))
 			invisibility = initial(invisibility)
 		if (layer == LOFT_WALKER_LAYER)
 			layer = isnull(loft_old_layer) ? initial(layer) : loft_old_layer

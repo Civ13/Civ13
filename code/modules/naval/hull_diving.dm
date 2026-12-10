@@ -123,6 +123,13 @@
 	var/list/main = B.cells()
 	for (var/turf/L in B.lower_cells(main))
 		return "A submarine has no hold. Refit her without one."
+	if (sea_storey_diving_on())
+		. = sea_storey_dive_refusal(main) // hull_sea_storeys.dm: down the water storeys
+		if (!.)
+			var/list/open = unsealed_spot()
+			if (open)
+				return "Her hull is not sealed at [sub_storey_spot_text(open)]: every tile of her main deck and the decks under it must be inside a plated, roofed compartment with its watertight doors shut. Plate the deck over her main deck with steel."
+		return
 	var/z = sea_layer_z()
 	if (!z || B.z != map.sea_layer_surface_z)
 		return "She can dive only on the open sea."
@@ -145,6 +152,8 @@
 	var/why = dive_refusal()
 	if (why)
 		return why
+	if (sea_storey_diving_on())
+		return sea_storey_dive() // hull_sea_storeys.dm
 	var/datum/craft_body/built/B = craft.body
 	// On the surface her compressors fill the bank before she goes down.
 	air_bank = HULL_AIR_BANK_MAX
@@ -176,6 +185,8 @@
 		return "The world is being saved. Try again in a moment."
 	if (air_bank < blow_cost())
 		return "Her air bank holds [air_bank] of the [blow_cost()] it takes to blow her tanks. Power the diving station to refill it."
+	if (dive_storey)
+		return sea_surface_room() // hull_sea_storeys.dm
 	return null
 
 // Surfaces her. Returns null when she is up, else why not.
@@ -184,6 +195,8 @@
 	var/why = surface_refusal()
 	if (why)
 		return why
+	if (dive_storey)
+		return sea_storey_surface() // hull_sea_storeys.dm
 	var/datum/craft_body/built/B = craft.body
 	var/speed = craft.speed
 	craft.set_speed(VESSEL_SPEED_STOP)
@@ -201,6 +214,8 @@
 // One ledger step while she is dived (hull_ledger.dm).
 /// Advances a dived hull by the given seconds: checks it is still submerged, and handles flooding and air.
 /datum/hull_ledger/proc/step_dive(seconds)
+	if (dive_storey)
+		return sea_step_dive(seconds) // hull_sea_storeys.dm
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!istype(B) || !B.placed())
 		return
@@ -241,6 +256,8 @@
 // Why a dived hull cannot take seabed tile D (craft/built_body.dm), or null.
 /// Returns the reason tile D is unfit for a dived hull, such as water too deep, or null.
 /datum/hull_ledger/proc/dived_tile_refusal(turf/D)
+	if (dive_storey)
+		return sea_dived_tile_refusal(D) // hull_sea_storeys.dm
 	if (!dived || !sea_layer_cell(D))
 		return null
 	if (sea_zone_of(D) > dive_rating)
@@ -263,6 +280,25 @@
 			return "[M.name] in the way of her upper deck at [D.x],[D.y]"
 	return null
 
+/// Returns the keys of her diving board: Dive or Surface, and down the water storeys (hull_sea_storeys.dm) Deeper and Rise too.
+/datum/hull_ledger/proc/dive_controls()
+	if (dive_storey)
+		return list("Deeper", "Rise", "Surface")
+	return list(dived ? "Surface" : "Dive")
+
+/// Works key value of her diving board. Returns why it did nothing, or null.
+/datum/hull_ledger/proc/dive_order(value)
+	switch (value)
+		if ("Dive")
+			return dive()
+		if ("Deeper")
+			return sea_deeper()
+		if ("Rise")
+			return sea_rise()
+		if ("Surface")
+			return surface()
+	return "That valve is not to hand just now."
+
 /// Returns text describing the hull's ballast, depth rating, dive plating and air bank.
 /datum/hull_ledger/proc/dive_text()
 	if (!dive_station() && !ballast())
@@ -272,7 +308,11 @@
 	if (dive_rating < SEA_ZONE_DEEP)
 		. += " [dive_plates] of the [plates_needed()] sheets of deep hull plating that rate her for the deep are fitted."
 	. += " Her air bank holds [air_bank] of [HULL_AIR_BANK_MAX]."
-	if (dived)
+	if (dive_storey)
+		. += " <b>She is [-dive_storey] storey\s under the surface, in [sea_zone_name(sea_zone_for_storey(dive_storey))].</b>"
+		if (!dived)
+			. += " <b>She lies on the bottom.</b>"
+	else if (dived)
 		. += " <b>She is dived.</b>"
 
 // The DIVE page of her helm displays (hull_mfd.dm): her trim, air bank,
@@ -303,11 +343,14 @@
 	var/zone = 0
 	if (istype(B) && B.placed())
 		var/turf/at = depth_reference_cell(B)
-		if (at && dived)
+		if (dive_storey) // hull_sea_storeys.dm: her storey's water
+			zone = sea_zone_for_storey(dive_storey)
+		else if (at && dived)
 			zone = sea_zone_of(at)
 		else if (at && sea_layer_z())
 			zone = sea_zone_of(locate(at.x, at.y, sea_layer_z()))
 	R["zone"] = zone ? sea_zone_name(zone) : null
+	R["storey"] = dive_storey
 	R["too_deep"] = zone > dive_rating
 	var/list/rooms = list()
 	if (dived)
@@ -412,7 +455,7 @@
 		to_chat(H, SPAN_WARNING("It serves no hull here. Build it on the deck of a commissioned hull."))
 		return
 	mfd_context_station_used(H, src) // context_mfd.dm: the context display follows a station worked
-	var/choice = WWinput(H, "The [L.craft.name]:[L.dive_text()]", name, "Cancel", list("Diving displays", L.dived ? "Surface" : "Dive", "Cancel"))
+	var/choice = WWinput(H, "The [L.craft.name]:[L.dive_text()]", name, "Cancel", list("Diving displays") + L.dive_controls() + "Cancel")
 	if (choice == "Cancel" || !within_reach(H, src) || H.stat != CONSCIOUS || ledger() != L)
 		return
 	if (choice == "Diving displays")
@@ -420,7 +463,7 @@
 		if (shown)
 			to_chat(H, SPAN_WARNING(shown))
 		return
-	var/why = choice == "Dive" ? L.dive() : L.surface()
+	var/why = (choice in L.dive_controls()) ? L.dive_order(choice) : null
 	if (why)
 		to_chat(H, SPAN_WARNING(why))
 

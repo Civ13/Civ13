@@ -358,7 +358,7 @@
         {
           "owner": "",
           "declaration": "/turf/floor/beach/water/deep/CanPass(atom/movable/mover)",
-          "sha256_body": "64d494c200ddadab9b5d4211d8f9a616d10c24912426567795c70ee9860e05de"
+          "sha256_body": "39ec8fc39656c631b878997e483276b86f6ba859542297dad2447e6e1e9b8a80"
         }
       ]
     },
@@ -493,7 +493,7 @@
         {
           "owner": "",
           "declaration": "/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/CanPass(atom/movable/mover)",
-          "sha256_body": "a3ac0a5432534efbd75e909efd9d38a12aa9784f724e5346a8675b5cffa0a7f2"
+          "sha256_body": "39f0300f03c6e54bf9d643f7c142f393b0ef1a99b0bf5aad882e7de914c5fa33"
         }
       ]
     },

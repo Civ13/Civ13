@@ -1,0 +1,215 @@
+// Submarines down the water storeys (code/modules/naval/hull_sea_storeys.dm,
+// ocean depths slice 3a): on a land with no sea layer a commissioned hull
+// built to dive goes down the storeys of the sea under her, on her own level.
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 40
+	maxy = 10
+	maxz = 2
+	turf = /turf
+	visibility = 0
+	sleep_offline = FALSE
+
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+
+/world/Topic()
+	return null
+
+/client/New()
+	del(src)
+
+/mob/living/human/sea_storey_dive_probe/New()
+	return
+
+/obj/map_metadata/sea_storey_dive_probe_fixture
+	sea_layer_surface_z = 0
+	building_levels = TRUE
+/obj/map_metadata/sea_storey_dive_probe_fixture/New()
+	return
+
+var/sea_storey_dive_failures = 0
+var/sea_storey_dive_runtime_error = FALSE
+/proc/sea_storey_dive_check(condition, label)
+	if (!condition)
+		sea_storey_dive_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	sea_storey_dive_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+
+/proc/sea_storey_dive_world()
+	config = new
+	config.webhook_can_fire = FALSE
+	config.ToRban = FALSE
+	makeDatumRefLists()
+	GLOB.all_observable_events = list()
+	GLOB.moved_event = new /decl/observ/moved
+	GLOB.dir_set_event = new /decl/observ/dir_set
+	GLOB.name_set_event = new /decl/observ/name_set
+	GLOB.stat_set_event = new /decl/observ/stat_set
+	GLOB.nanomanager = new /datum/nanomanager
+	job_master = new /datum/controller/occupations()
+	ticker = new
+	ticker.current_state = GAME_STATE_PLAYING
+	processes.time_of_day = new
+	processes.weather = new
+	movementMachine = new
+	map = new /obj/map_metadata/sea_storey_dive_probe_fixture
+	map.ID = MAP_NOMADS_CONTINENTAL
+	map.persistence = TRUE
+	map.times_of_day = list("Morning", "Evening")
+	times_of_day = map.times_of_day
+	season = "SUMMER"
+	time_of_day = "Evening"
+	game_id = "synthetic-sea-storey-dive"
+	var/area/caribbean/nomads/semiarid/base = new
+	// Land along the west edge, the sea out to the east; open air above.
+	for (var/turf/T in world)
+		base.contents += T
+		T.ChangeTurf(T.z == 2 ? /turf/sky/building : (T.x == 1 ? /turf/floor/plating : /turf/floor/beach/water/deep/saltwater), FALSE, FALSE)
+	initialize_persistence_zones()
+	map_storage.record_compiled_dimensions()
+	hull_ledger_timer_off = TRUE
+	sea_storey_dive_check(sea_storey_diving_on() && !sea_layer_z(), "no sea layer: hulls dive down the water storeys")
+
+// A 5x5 steel hull far out (x 30-34): every tile plated and under a concrete
+// slab, the rim watertight bulkheads round a 3x3 compartment.
+/proc/sea_storey_dive_hull()
+	for (var/x = 30 to 34)
+		for (var/y = 3 to 7)
+			var/turf/T = locate(x, y, 1)
+			var/obj/covers/steelplating/F = new(T)
+			F.updateturf()
+	for (var/x = 30 to 34)
+		for (var/y = 3 to 7)
+			var/turf/T = locate(x, y, 1)
+			if (building_design_error(T))
+				var/obj/structure/roof_support/S = new(T)
+				S.density = FALSE
+			building_construct_roof(T, /obj/roof/concrete, null)
+			if (x == 34 && y == 5)
+				new /obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight(T)
+			else if (x == 30 || x == 34 || y == 3 || y == 7)
+				new /obj/structure/hull_bulkhead(T)
+	var/obj/structure/hull_tiller/H = new(locate(32, 5, 1))
+	sea_storey_dive_check(isnull(H.commission("Storey diver", NORTH)) && H.craft && H.craft.ledger, "a sealed steel hull commissions")
+	return H
+
+/proc/sea_storey_dive_probe()
+	sea_storey_dive_world()
+	var/obj/structure/hull_tiller/H = sea_storey_dive_hull()
+	var/datum/craft/C = H.craft
+	var/datum/craft_body/built/B = C.body
+	var/datum/hull_ledger/L = C.ledger
+	var/obj/structure/hull_dive_station/station = new(locate(31, 4, 1))
+	new /obj/structure/hull_ballast(locate(33, 6, 1))
+	sea_storey_dive_check(station.ledger() == L && L.submersible() && isnull(L.unsealed_tile()), "station, ballast and sealed compartments")
+	var/turf/inside = locate(32, 4, 1)
+	var/mob/living/human/sea_storey_dive_probe/crew = new(inside)
+	var/mob/living/human/sea_storey_dive_probe/swimmer = new(locate(37, 5, 1))
+	var/obj/item/stack/material/wood/crate = new(locate(33, 4, 1))
+	var/seabed = 0
+	for (var/turf/T in B.cells())
+		var/bed = sea_seabed_storey(T)
+		seabed = seabed ? max(seabed, bed) : bed
+	sea_storey_dive_check(seabed <= -5, "deep water under her ([seabed])")
+
+	// ---- Diving ----
+	var/why = L.dive_refusal()
+	sea_storey_dive_check(isnull(why), "a sealed, trimmed hull in deep water may dive ([why])")
+	why = L.dive()
+	sea_storey_dive_check(isnull(why) && L.dived && L.depth_disabled && L.dive_storey == -1 && C.sea_dived() && B.z == 1, "she dives to periscope depth on her own level ([why])")
+	sea_storey_dive_check(crew.aloft_in == C && crate.aloft_in == C && storey_of(crew) == SEA_DIVED_STOREY && storey_of_own(crew) == 0, "what is on her decks goes down aboard")
+	sea_storey_dive_check(crew.invisibility >= storey_hide_level(-1) && crate.invisibility >= storey_hide_level(-1) && sea_dived_see_level(crew) == storey_hide_level(-1), "she is hidden from the surface, not from her crew")
+	sea_storey_dive_check(!storey_same_actual_floor(crew, swimmer) && storey_apart(crew, swimmer), "crew and swimmer are apart")
+	sea_storey_dive_check(sea_dived_blocks(inside, swimmer) && !sea_dived_blocks(inside, crew) && !sea_dived_blocks(locate(36, 5, 1), swimmer) && !inside.CanPass(swimmer, locate(35, 4, 1)), "nobody swims onto the water over her")
+	sea_storey_dive_check(hull_depth_underwater(inside) && submerged_built_hull_deck(inside) && hull_depth_zone(inside) == sea_zone_for_storey(-1), "her deck is under the water, in her storey's zone")
+	sea_storey_dive_check(inside.outside_air_breathable(crew) && isnull(inside.outside_ambient_c(crew)), "her crew breathe her compartment's air")
+	sea_storey_dive_check(isnull(sea_storey_piece(inside, -1)) && istype(sea_storey_piece(inside, -2), /obj/structure/loft/sea_water), "a diver cannot swim into her storey, only under it")
+
+	var/list/DR = station.mfd_reading("DIVE", null, null)
+	sea_storey_dive_check(DR["storey"] == -1 && DR["zone"] == sea_zone_name(sea_zone_for_storey(-1)) && json_encode(DR["controls"]) == json_encode(list("Deeper", "Rise", "Surface")), "her DIVE page reads her storey and offers Deeper, Rise and Surface ([json_encode(DR)])")
+	// ---- Deeper and up ----
+	why = L.dive_order("Deeper")
+	sea_storey_dive_check(isnull(why) && L.dive_storey == -2 && crew.invisibility >= storey_hide_level(-2), "she trims down a storey ([why])")
+	sea_storey_dive_check(findtext(L.sea_storey_room(-14), "deeper than her hull"), "her rating stops her ([L.sea_storey_room(-14)])")
+	var/rating = L.dive_rating
+	L.dive_rating = SEA_ZONE_ABYSS
+	sea_storey_dive_check(findtext(L.sea_storey_room(seabed - 1), "bottom"), "the bottom stops her ([L.sea_storey_room(seabed - 1)])")
+	L.dive_rating = rating
+	why = L.sea_rise()
+	sea_storey_dive_check(isnull(why) && L.dive_storey == -1, "she trims up a storey ([why])")
+	L.sea_deeper()
+	sea_storey_dive_check(findtext(L.dive_text(), "2 storeys under"), "her board reads her storey ([L.dive_text()])")
+
+	// ---- Making way ----
+	var/turf/o = B.origin()
+	var/old_px = B.px
+	swimmer.forceMove(locate(35, 5, 1))
+	sea_storey_dive_check(!B.can_move_to(o.x + 1, o.y, B.dir) && findtext(B.last_refusal, "in the water"), "a swimmer over her path is in her way ([B.last_refusal])")
+	swimmer.forceMove(locate(38, 5, 1))
+	for (var/y = 3 to 7)
+		var/turf/W = locate(35, y, 1)
+		W.ChangeTurf(/turf/floor/beach/water/ice/salty/deep)
+	sea_storey_dive_check(B.move_to(o.x + 1, o.y, B.dir) && B.px == old_px + 1, "she makes way under the ice ([B.last_refusal])")
+	sea_storey_dive_check(crew.loc == locate(33, 4, 1) && crew.aloft_in == C && crate.loc == locate(34, 4, 1) && crew.invisibility >= storey_hide_level(-2), "what is aboard rides with her and stays hidden")
+	sea_storey_dive_check(crew.sea_dived_step(SOUTH) && crew.loc == locate(33, 3, 1) && crew.aloft_in == C, "her crew walk her decks")
+	sea_storey_dive_check(!crew.sea_dived_step(SOUTH) && crew.loc == locate(33, 3, 1), "the sea presses on her hull: nobody steps off")
+	crew.sea_dived_step(NORTH)
+	seabed = 0
+	for (var/turf/T in B.cells())
+		var/bed = sea_seabed_storey(T)
+		seabed = seabed ? max(seabed, bed) : bed
+
+	// ---- Saved ----
+	L.step_ledger(30)
+	sea_storey_dive_check(L.dived && L.dive_storey == -2, "a ledger step keeps her trim")
+	var/list/saved = L.to_list()
+	sea_storey_dive_check(saved["dive_storey"] == -2 && saved["dived"] == 1, "she saves with her storey")
+	L.dive_storey = 0
+	L.from_list(saved)
+	sea_storey_dive_check(L.dive_storey == -2 && L.dived, "and loads at it")
+	saved["depth_disabled"] = 0
+	var/list/surface_record = saved.Copy()
+	L.from_list(surface_record)
+	sea_storey_dive_check(!L.dive_storey, "a record not under water never loads down the storeys")
+	L.from_list(L.to_list() + list("depth_disabled" = 1, "dived" = 1, "dive_storey" = -2))
+
+	// ---- Settling and surfacing ----
+	L.add_water(L.capacity() * 0.85, L.capacity())
+	L.step_dive(30)
+	sea_storey_dive_check(!L.dived && L.dive_storey <= -2 && L.dive_storey == max(seabed, -33) && C.sea_dived(), "too much water and she settles on the bottom ([L.dive_storey])")
+	sea_storey_dive_check(findtext(L.surface_refusal(), "not dived"), "lying there she cannot blow her tanks")
+	L.water = 0
+	L.step_hull_depth()
+	sea_storey_dive_check(L.dived, "pumped out she holds her trim again")
+	while (L.dive_storey < -1)
+		why = L.sea_rise()
+		if (why)
+			break
+	sea_storey_dive_check(L.dive_storey == -1, "she rises to periscope depth ([why])")
+	for (var/y = 3 to 7)
+		var/turf/W = locate(35, y, 1)
+		W.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
+	var/turf/iced = locate(32, 5, 1)
+	iced = iced.ChangeTurf(/turf/floor/beach/water/ice/salty/deep)
+	sea_storey_dive_check(findtext(L.surface_refusal(), "Ice"), "ice over her keeps her down ([L.surface_refusal()])")
+	iced = iced.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
+	L.air_bank = HULL_AIR_BANK_MAX
+	why = L.surface()
+	sea_storey_dive_check(isnull(why) && !L.dived && !L.depth_disabled && !L.dive_storey && !C.sea_dived() && !length(sea_dived_hulls), "she blows her tanks and breaks the surface ([why])")
+	sea_storey_dive_check(!crew.aloft_in && !crate.aloft_in && crew.invisibility == 0 && storey_of(crew) == 0 && !sea_dived_blocks(inside, swimmer), "what was aboard is back on the surface")
+
+/world/New()
+	OpenPort("none")
+	try
+		sea_storey_dive_check(!world.port, "fixture has no listening port")
+		sea_storey_dive_probe()
+	catch (var/exception/e)
+		sea_storey_dive_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = sea_storey_dive_failures, "runtime_error" = sea_storey_dive_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)

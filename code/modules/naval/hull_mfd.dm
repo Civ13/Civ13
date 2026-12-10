@@ -347,7 +347,7 @@
 	if (page != "DIVE" || !L)
 		return list()
 	var/list/R = L.dive_reading()
-	R["controls"] = list(L.dived ? "Surface" : "Dive")
+	R["controls"] = L.dive_controls()
 	return R
 
 /obj/structure/hull_dive_station/mfd_order(page, order, value, mob/user, datum/vehicle_mfd/view)
@@ -359,9 +359,9 @@
 	var/datum/hull_ledger/L = ledger()
 	if (page != "DIVE" || !L)
 		return null
-	if (value != (L.dived ? "Surface" : "Dive"))
+	if (!(value in L.dive_controls()))
 		return "That valve is not to hand just now."
-	var/why = value == "Dive" ? L.dive() : L.surface()
+	var/why = L.dive_order(value)
 	if (why)
 		to_chat(H, SPAN_WARNING(why))
 	return why

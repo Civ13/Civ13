@@ -408,7 +408,7 @@
 		return "It has no lid."
 	if (user.incapacitated() || user.restrained())
 		return "You can't work the wheel like this."
-	var/s = storey_of(user)
+	var/s = storey_of_own(user)
 	var/turf/at = get_turf(user)
 	// From its foot, beside it on its own storey, or from its top.
 	if (s == from_storey && get_dist(at, src) <= 1)

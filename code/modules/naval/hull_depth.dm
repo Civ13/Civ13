@@ -26,6 +26,8 @@
 
 /// Steps a foundering hull through the sea layers, sinking or rising with its water and holes. Returns FALSE if nothing happened.
 /datum/hull_ledger/proc/step_hull_depth()
+	if (dive_storey)
+		return sea_step_sunk() // hull_sea_storeys.dm: she lies on the bottom of the water storeys
 	if (!depth_disabled || !craft || persistence_save_active() || persistence_active_operation || persistence_load_recovery_required)
 		return FALSE
 	var/datum/craft_body/built/B = craft.body
@@ -292,7 +294,9 @@
 	if (sea_layer_cell(T))
 		return TRUE
 	var/obj/covers/C = hull_hold_cover(T)
-	return C && hull_depth_sea_path(hull_hold_origin_path(C.hold_origin))
+	if (C && hull_depth_sea_path(hull_hold_origin_path(C.hold_origin)))
+		return TRUE
+	return !!sea_dived_ledger_at(T) // hull_sea_storeys.dm: the deck of a submarine down the water storeys
 
 /// Returns the sea zone of T, or 0 if it is not under the sea.
 /proc/hull_depth_zone(turf/T)
@@ -301,7 +305,8 @@
 	var/obj/covers/C = hull_hold_cover(T)
 	if (C && hull_depth_sea_path(hull_hold_origin_path(C.hold_origin)))
 		return C.hold_sea_zone || SEA_ZONE_SHELF
-	return 0
+	var/datum/hull_ledger/L = sea_dived_ledger_at(T) // hull_sea_storeys.dm
+	return L ? sea_zone_for_storey(L.dive_storey) : 0
 
 // A cover over submerged water doesn't make a surface ship a pressure hull.
 /// Returns TRUE when T is the deck of a built hull that has sunk below the surface.

@@ -83,6 +83,9 @@
 	// A rock face of a gallery dug beside the water holds it back (storey_sea_columns.dm, sea_face_weeps).
 	if (rock_face_at(T, storey))
 		return null
+	// The hull of a submarine down the water storeys fills it (hull_sea_storeys.dm).
+	if (sea_dived_holds_storey(T, storey))
+		return null
 	var/path = storey == sea_seabed_storey(T) ? /obj/structure/loft/sea_water/seabed : /obj/structure/loft/sea_water
 	var/obj/structure/loft/sea_water/W = new path(T)
 	W.storey = storey
@@ -331,12 +334,19 @@
 	var/obj/structure/loft/sea_water/on = sea_storey_under(breather)
 	if (on && get_turf(on) == src)
 		return FALSE
+	// The deck of a submarine down the water storeys: her rooms' air (hull_sea_storeys.dm).
+	if (length(sea_dived_hulls) && iscovered() && submerged_built_hull_deck(src))
+		return sunken_hull_pressure_breath(src, FALSE, breather ? storey_of_own(breather) : 0)
 	return ..()
 
 /turf/floor/beach/water/outside_ambient_c(mob/breather = null)
 	var/obj/structure/loft/sea_water/on = sea_storey_under(breather)
 	if (on && get_turf(on) == src)
 		return sea_storey_water_c(src, on.storey)
+	if (length(sea_dived_hulls) && iscovered())
+		var/datum/hull_ledger/L = sea_dived_ledger_at(src)
+		if (L)
+			return sunken_hull_pressure_sheltered(src, breather ? storey_of_own(breather) : 0) ? null : sea_storey_water_c(src, L.dive_storey)
 	return ..()
 
 #undef SEA_STOREY_DIVE_TIME

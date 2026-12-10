@@ -29,7 +29,7 @@
 
 /// Returns TRUE when anything at all flies in the sky storey or over the open air, so storey checks cannot be skipped.
 /proc/aloft_any()
-	return length(airborne_aircraft) || length(sky_air_hulls) || length(aloft_pedal_airships)
+	return length(airborne_aircraft) || length(sky_air_hulls) || length(aloft_pedal_airships) || length(sea_dived_hulls)
 
 /// Returns TRUE when carrier C is up in the sky storey on the surface level.
 /proc/aloft_carrier_up(C)
@@ -39,6 +39,10 @@
 	if (istype(C, /datum/craft/air))
 		var/datum/craft/air/AC = C
 		return AC.in_sky_storey()
+	// A submarine dived on the water storeys (naval/hull_sea_storeys.dm).
+	if (istype(C, /datum/craft))
+		var/datum/craft/K = C
+		return K.sea_dived()
 	if (istype(C, /obj/structure/vehicle/bicycle/airship))
 		var/obj/structure/vehicle/bicycle/airship/S = C
 		return S.aloft_on_surface()
@@ -50,8 +54,8 @@
 		return FALSE
 	if (istype(C, /obj/structure/vehicleparts/axis/aircraft))
 		return aloft_on_frame(M, C)
-	if (istype(C, /datum/craft/air))
-		var/datum/craft/air/AC = C
+	if (istype(C, /datum/craft))
+		var/datum/craft/AC = C
 		return AC.body && AC.body.contains(M.loc)
 	if (istype(C, /obj/structure/vehicle/bicycle/airship))
 		var/obj/structure/vehicle/bicycle/airship/S = C
@@ -65,8 +69,8 @@
 		if (make && !A.aloft_aboard)
 			A.aloft_aboard = list()
 		return A.aloft_aboard
-	if (istype(C, /datum/craft/air))
-		var/datum/craft/air/AC = C
+	if (istype(C, /datum/craft))
+		var/datum/craft/AC = C
 		if (make && !AC.aloft_aboard)
 			AC.aloft_aboard = list()
 		return AC.aloft_aboard
@@ -149,6 +153,9 @@
 /// tree tops never hide it (as air_support_jet.dm). Layers stay as they are, so the
 /// airframe's own walls and cabin roof still cover the crew inside.
 /proc/aloft_draw(atom/movable/M)
+	if (sea_dived_carrier(M.aloft_in))
+		sea_dived_draw(M)
+		return
 	M.plane = ROOF_PLANE
 
 /// Marks M as aboard carrier A (an aircraft, airship or pedal airship) in the sky.
@@ -167,9 +174,13 @@
 	if (!M || !M.aloft_in)
 		return
 	var/list/aboard = aloft_carrier_list(M.aloft_in)
+	var/was_sea = sea_dived_carrier(M.aloft_in)
 	M.aloft_in = null
 	if (aboard)
 		aboard -= M
+	if (was_sea)
+		sea_dived_undraw(M)
+		return
 	M.plane = initial(M.plane)
 
 /// At liftoff on the surface: marks everything aboard as flying with the aircraft.
@@ -223,7 +234,11 @@
 
 /// The storey of M aboard an aircraft in the sky, or null when it is not aboard one (loft_storeys.dm storey_of).
 /proc/aloft_storey_of(atom/movable/M)
-	return aloft_aboard(M) ? AIRCRAFT_SKY_STOREY : null
+	return aloft_aboard(M) ? aloft_carrier_storey(M.aloft_in) : null
+
+/// Returns the storey of what carrier C holds apart: the sky storey, or under the water for a dived submarine.
+/proc/aloft_carrier_storey(C)
+	return sea_dived_carrier(C) ? SEA_DIVED_STOREY : AIRCRAFT_SKY_STOREY
 
 /// Returns TRUE when O and mover are one aboard an aircraft in the sky and the other not (storey_apart).
 /proc/aloft_apart(atom/movable/O, atom/movable/mover)
@@ -261,6 +276,8 @@
 /mob/living/human/proc/aloft_step(direct)
 	if (istype(aloft_in, /datum/craft/air))
 		return air_sky_step(direct)
+	if (istype(aloft_in, /datum/craft))
+		return sea_dived_step(direct)
 	var/obj/structure/vehicleparts/axis/aircraft/A = aloft_in
 	var/turf/here = get_turf(src)
 	var/turf/dest = get_step(here, direct)

@@ -57,7 +57,7 @@
 	if (!L)
 		return "It serves no hull here. Build it on the deck of a commissioned submarine."
 	if (user)
-		if (user.stat != CONSCIOUS || !within_reach(user, src) || storey_of(user) != scope_storey())
+		if (user.stat != CONSCIOUS || !within_reach(user, src) || storey_of_own(user) != scope_storey())
 			return "You are not at the eyepiece."
 	if (storey_deck_piece(get_turf(src), scope_storey() + 1))
 		return "There is a deck over it: build it on her highest deck."

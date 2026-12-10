@@ -339,13 +339,40 @@ layer (`sea_storey_diving_on`: `map.storey_diving` and no `sea_layer_surface_z`)
   turf's `outside_air_breathable` / `outside_ambient_c` for a diver on it.
 - Things let go of under the water sink to the bottom storey.
 
+### Submarines on the water storeys
+
+`code/modules/naval/hull_sea_storeys.dm` (slice 3a), on the same maps. A
+commissioned hull built to dive (`hull_diving.dm`: diving station, ballast,
+sealed compartments) dives down the water storeys and stays on her level.
+
+- `dive()` takes her to periscope depth (`dive_storey` -1) from deep water clear
+  of shallows and ice. The diving station's keys (`dive_controls`) are then
+  Deeper, Rise and Surface; she goes no deeper than her rating, and her lowest
+  deck keeps off the bottom of every tile under her.
+- Everything on her decks is marked aboard (`aloft_in`, the carrier code of
+  `aircraft_surface_flight.dm`) and stands on `SEA_DIVED_STOREY`, apart from
+  swimmers, divers and surface ships. It is drawn at her storey's hide level,
+  so the surface does not see her and her crew see each other.
+- She makes way on her motors under ice; ice, canal and ice-breaking checks are
+  skipped. A swimmer or ship over her path, or a diver at her depth, is in her
+  way, and nobody swims onto the water over her deck (`sea_dived_blocks` in deep
+  water's `CanPass`). Her crew walk her decks; the step off is refused.
+- `hull_depth_underwater` / `hull_depth_zone` count her deck, so breathing,
+  compartment air, wet engines and cold use her storey's zone.
+- Flooded past 80% she settles onto the shallowest bottom under her; pumped
+  below 40% she holds her trim again. Ice over her stops her surfacing.
+- She saves `dive_storey` with her ledger; what is on her decks goes back aboard
+  after load.
+
+Probe: `tests/naval_carrier/sea_storey_dive_probe.dm`.
+
 Gaia's sea layer keeps working beside this until migration. Slices:
 the 2b plan (divers, submarines, seabed works, then migration).
 
 ## Not built yet
 
-Subsidence of the land above; for the oceans, divers, submarines and seabed
-works on the water storeys; the deep shaft; and the migration of existing caves
+Subsidence of the land above; for the oceans, modular submarines, the
+personal submersible and seabed works on the water storeys; the deep shaft; and the migration of existing caves
 and the sea layer (Gaia first, with every build and sleeping character carried
 over).
 

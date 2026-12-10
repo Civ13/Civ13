@@ -236,6 +236,9 @@
 		// On a hill level with a storey beside them: they see into it (storey_exterior.dm).
 		else if (storey_hill_peek_storey > 0)
 			see_invisible = max(see_invisible, storey_hide_level(storey_hill_peek_storey))
+		// Aboard a submarine down the water storeys: her decks (naval/hull_sea_storeys.dm).
+		else if (aloft_in && length(sea_dived_hulls))
+			see_invisible = max(see_invisible, sea_dived_see_level(src))
 
 /mob/living/proc/update_dead_sight()
 	sight |= SEE_TURFS
