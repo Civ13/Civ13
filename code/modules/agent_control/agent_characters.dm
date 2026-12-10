@@ -638,6 +638,9 @@
 	if (!map || !research_nodes.len)
 		return
 	out["recipe_gates"] = list("digging_stick" = crafting_recipe_allowed(H, "/obj/item/weapon/plough/digging_stick") ? TRUE : FALSE, "sharpen_flint" = crafting_recipe_allowed(H, "/obj/item/weapon/flint/sharpened") ? TRUE : FALSE)
+	out["recipe_gates"]["pickaxe"] = crafting_recipe_allowed(H, "/obj/item/weapon/material/pickaxe") ? TRUE : FALSE
+	out["recipe_gates"]["pickaxe_head"] = crafting_recipe_allowed(H, "/obj/item/weapon/material/part/pickaxe") ? TRUE : FALSE
+	out["recipe_gates"]["tool_handle"] = crafting_recipe_allowed(H, "/obj/item/weapon/material/handle") ? TRUE : FALSE
 	if (!map.recipe_knowledge_enabled())
 		return
 	var/list/known = clean_recipe_node_ids(H.known_recipe_nodes)
@@ -1796,7 +1799,7 @@
 /proc/agent_item_detail(obj/item/I)
 	if (!istype(I))
 		return list()
-	var/list/row = list("name" = I.name)
+	var/list/row = list("name" = I.name, "type" = "[I.type]")
 	if (istype(I, /obj/item/stack))
 		var/obj/item/stack/ST = I
 		row["amount"] = ST.amount

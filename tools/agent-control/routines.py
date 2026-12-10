@@ -30,7 +30,7 @@ WORK_DOS = ("build_next", "leather_next", "explore", "boil_water")
 SELF_SKILLS = ("twist_twine", "eat", "treat", "dig_down")
 DIRS = ("north", "south", "east", "west")
 READY_WORDS = ("roasted", "cooked", "berr", "fruit", "bread", "apple")
-MILESTONES = ("flint", "campfire", "basic_toolmaking")
+MILESTONES = ("flint", "campfire", "basic_toolmaking", "pickaxe")
 SURVIVAL_NEEDS = ("safety", "health", "thirst", "hunger", "warmth", "energy")
 STALL_LIMIT = 3  # attempts without a new milestone checkpoint or effective emergency response
 RETRY_COOLDOWN = 6  # observed turns before trying a stalled routine again
@@ -246,6 +246,8 @@ def plan_seek_shade(sit):
 
 def milestone_step(sit, goal):
     """Return the observed checkpoint and the next ordinary player step."""
+    if goal == "pickaxe":
+        return scripts.pickaxe_step(sit)
     if goal == "basic_toolmaking":
         research = prerequisites.fields(sit.me, "research")
         if prerequisites.flag(research.get("basic_tools_known")):
@@ -430,6 +432,7 @@ class Routines:
         self.cooldown = {}
         self.progress_streak = 0
         self.can_study_basic_tools = False
+        self.can_prepare_pickaxe = False
         self.state = {}
         self.need_attempt = None
         self.interrupts = self.stalls = self.completed = 0
@@ -631,6 +634,7 @@ class Routines:
         self.state = sit.box.setdefault("progression", {})
         self.state["turn"] = self.state.get("turn", 0) + 1
         self.can_study_basic_tools = bool(prerequisites.basic_toolmaking(sit))
+        self.can_prepare_pickaxe = isinstance(scripts.pickaxe_step(sit)[1], list)
         if self.need_attempt:
             name, need, (before_level, before_prep), failed = self.need_attempt
             level, prep = need_evidence(sit, name, need)
@@ -663,7 +667,8 @@ class Routines:
     def milestone_options(self):
         retry = self.state.get("retry", {})
         return [goal for goal in MILESTONES if goal not in self.state.get("done", []) and retry.get(goal, 0) <= self.state["turn"]
-                and (goal != "basic_toolmaking" or self.can_study_basic_tools)]
+                and (goal != "basic_toolmaking" or self.can_study_basic_tools)
+                and (goal != "pickaxe" or self.can_prepare_pickaxe)]
 
     def set_milestone(self, answer):
         try:
