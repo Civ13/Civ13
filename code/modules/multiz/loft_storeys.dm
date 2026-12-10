@@ -1766,8 +1766,9 @@ var/global/list/loft_treads = null
 				to_chat(src, SPAN_WARNING(why))
 			return FALSE
 		return loft_descend(S)
-	// Under the water, the water ahead is laid as it is reached (storey_sea_diving.dm).
-	if (istype(loft_floor, /obj/structure/loft/sea_water))
+	// Under the water, the water ahead is laid as it is reached (storey_sea_diving.dm),
+	// also stepping out of a rock gallery that opens onto it.
+	if (loft_floor.storey < 0 && (istype(loft_floor, /obj/structure/loft/sea_water) || loft_floor.earth_bound))
 		sea_storey_piece(dest, loft_floor.storey)
 	// A shut door or a railing on this storey's tile edge (storey_fittings.dm).
 	var/obj/structure/loft/L = storey_fitting_edge_blocks(here, dest, loft_floor.storey) ? null : loft_walkable(dest, src, loft_floor.storey)

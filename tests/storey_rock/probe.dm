@@ -716,6 +716,8 @@ var/storey_rock_probe_checks = 0
 	var/turf/iced_over = get_turf(diver)
 	iced_over = iced_over.ChangeTurf(/turf/floor/beach/water/ice/salty/deep)
 	storey_rock_probe_assert(sea_storey_under(diver) && !iced_over.outside_air_breathable(diver) && !diver.swim_to_surface(TRUE) && storey_of(diver) == -2, "ice_closes_the_surface")
+	diver.free_diving = TRUE
+	storey_rock_probe_assert(!diver.scuba_slow_ascent() && storey_of(diver) == -2, "ascend_slowly_sees_the_ice")
 	new /obj/structure/ice_hole(iced_over)
 	var/oxy_before = diver.getOxyLoss()
 	storey_rock_probe_assert(diver.swim_to_surface(TRUE) && !diver.loft_floor && !diver.free_diving && diver.getOxyLoss() > oxy_before && storey_of(diver) == 0, "breath_runs_out_surface")

@@ -368,19 +368,20 @@
 		return "the seabed here is too deep for a bell's line"
 	return null
 
-/// Lowers bell B to the bottom storey of its tile, with the swimmers beside it. Returns TRUE once down.
+/// Lowers bell B to the bottom storey of its tile, carrying down the conscious, unbuckled, unsuited swimmers on its tile. Returns TRUE once down.
 /proc/sea_storey_bell_lower(obj/structure/diving_bell/B)
 	var/turf/T = get_turf(B)
 	var/seabed = sea_seabed_storey(T)
 	if (sea_storey_bell_lower_refusal(B))
 		return FALSE
+	// The bottom water must be open: a rock face dug beside it closes it.
+	var/obj/structure/loft/sea_water/W = sea_storey_piece(T, seabed)
+	if (!W)
+		return FALSE
 	B.storey_fitting_put(seabed)
 	for (var/mob/living/human/H in T)
 		if (H.stat || H.buckled || H.loft_floor || H.seabed_diving_rating())
 			continue
-		var/obj/structure/loft/sea_water/W = sea_storey_piece(T, seabed)
-		if (!W)
-			break
 		H.loft_board(W)
 		H.free_diving = TRUE
 		H.swim_breath = H.swim_breath_max()

@@ -97,7 +97,7 @@
 // Nitrogen builds in open water and leaves again on the shelf.
 // Only breathing compressed air in open water adds nitrogen; a held breath
 // adds none, while the shelf still releases the load.
-/// Returns the sea zone this diver is in at turf T: their water storey's, or the sea layer's.
+/// Returns the sea zone this diver is in: their water storey's when they swim down the water storeys (T is then ignored), else turf T's on the sea layer.
 /mob/living/human/proc/dive_zone(turf/T)
 	var/obj/structure/loft/sea_water/W = sea_storey_under(src)
 	return W ? sea_zone_for_storey(W.storey) : hull_depth_zone(T)
@@ -132,10 +132,16 @@
 		return FALSE
 	var/seconds = clamp(round(nitrogen_load / 5 * 100 / swimming_skill()), SCUBA_SLOW_ASCENT_MIN, SCUBA_SLOW_ASCENT_MAX)
 	var/turf/T = get_turf(src)
-	var/turf/up = locate(T.x, T.y, multiz_level_above(T.z))
-	if (!sea_layer_open_surface(up) || up.iscovered())
-		to_chat(src, SPAN_WARNING("Something floats on the water above you. Swim clear of it first."))
-		return FALSE
+	if (sea_storey_under(src))
+		// Down the water storeys the surface is this tile's own top (storey_sea_diving.dm).
+		if (sea_storey_iced_over(T) || T.iscovered())
+			to_chat(src, SPAN_WARNING("Ice or something floating closes the water above you. Swim clear of it first."))
+			return FALSE
+	else
+		var/turf/up = locate(T.x, T.y, multiz_level_above(T.z))
+		if (!sea_layer_open_surface(up) || up.iscovered())
+			to_chat(src, SPAN_WARNING("Something floats on the water above you. Swim clear of it first."))
+			return FALSE
 	visible_message(SPAN_NOTICE("[src] starts a slow ascent, breathing steadily."))
 	to_chat(src, SPAN_NOTICE("You rise slowly, stopping to let your body clear: about [seconds] seconds."))
 	if (!do_after(src, seconds SECONDS, src))
