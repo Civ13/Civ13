@@ -40,13 +40,39 @@
 		throw EXCEPTION(label)
 	world.log << "PASS: [label]"
 
-/proc/flavor_preview_examine(mob/living/human/subject, mob/agent_proxy/viewer, text)
+/proc/flavor_preview_examine(mob/living/human/subject, mob/agent_proxy/viewer, text = null)
 	viewer.agent_output.Cut()
-	subject.flavor_text = html_encode(text)
+	if (!isnull(text))
+		subject.flavor_text = html_encode(text)
 	usr = viewer
 	subject.examine(viewer)
 	usr = null
 	return jointext(viewer.agent_output, "\n")
+
+/datum/agent_character/flavor_editor_fixture
+	var/response
+
+/datum/agent_character/flavor_editor_fixture/answer_prompt(message, title, default, kind, list/choices, can_cancel)
+	if (title == "Flavour Text" && kind == "message" && can_cancel)
+		return response
+	return ..()
+
+/proc/flavor_editor_checks(mob/living/human/subject, mob/agent_proxy/viewer)
+	var/datum/agent_character/flavor_editor_fixture/A = new
+	agent_characters[subject] = A
+	var/custom = "Ink & chalk."
+	usr = subject
+	A.response = custom
+	subject.set_flavour_text()
+	flavor_preview_check(subject.flavor_text == html_encode(custom), "confirming a custom description stores the encoded text")
+	A.response = null
+	subject.set_flavour_text()
+	flavor_preview_check(subject.flavor_text == html_encode(custom), "Cancel preserves the custom description")
+	A.response = ""
+	subject.set_flavour_text()
+	agent_characters -= subject
+	var/msg = flavor_preview_examine(subject, viewer)
+	flavor_preview_check(!subject.flavor_text && findtext(msg, "He has a bald head") && !findtext(msg, html_encode(custom)), "confirming an empty description restores the default in Examine")
 
 var/flavor_preview_runtime_error = FALSE
 /world/Error(exception/e)
@@ -83,6 +109,7 @@ var/flavor_preview_runtime_error = FALSE
 		H.r_hair = 79; H.g_hair = 59; H.b_hair = 46; H.r_eyes = 94; H.g_eyes = 164; H.b_eyes = 231
 		msg = flavor_preview_examine(H, P, "\[His] hair is \[hair colour]; \[his] eyes are \[Eye Color]. \[unknown] stays.")
 		flavor_preview_check(findtext(msg, "His hair is brown; his eyes are Blue. \[unknown] stays."), "placeholders fill from the current look")
+		flavor_editor_checks(H, P)
 		H.head = new /obj/item/clothing/head/flavor_preview_fixture(H)
 		msg = flavor_preview_examine(H, P, short)
 		flavor_preview_check(!findtext(msg, html_encode(short)) && !findtext(msg, "flavor_more=1"), "Examine still hides flavor when the face is covered")
