@@ -48,7 +48,7 @@ class EventRegionSeams(unittest.TestCase):
     def test_stashed_characters_do_not_live(self):
         # Needs, wounds and carried food stay as they were while away.
         self.assertIn('!(ishuman(M) && event_stash_holds(M))', MOB)
-        self.assertRegex(FOOD, r'if \(ismob\(loc\) && event_stash_holds\(src\)\)\s*\n\s*food_decay\(chain\)\s*\n\s*return')
+        self.assertRegex(FOOD, r'if \(!isturf\(loc\) && event_stash_holds\(src\)\)\s*\n\s*food_decay\(chain\)\s*\n\s*return')
 
     def test_rejoining_takes_the_character_out_first(self):
         # prepare_character_return refuses a restored body that is not on a tile,
