@@ -36,7 +36,8 @@ public static class LocalHosting {
         if (!File.Exists(path)) return null;
         using var document = JsonDocument.Parse(File.ReadAllText(path));
         var json = document.RootElement;
-        if (json.ValueKind != JsonValueKind.Object || !json.TryGetProperty("schema", out var schema) || schema.ValueKind != JsonValueKind.Number || schema.GetInt32() != 1)
+        if (json.ValueKind != JsonValueKind.Object || !json.TryGetProperty("schema", out var schema)
+                || schema.ValueKind != JsonValueKind.Number || !schema.TryGetInt32(out var format) || format != 1)
             throw new InvalidDataException("host.json requires schema 1.");
         var game = AbsoluteDirectory(Text(json, "game_directory"), "game_directory");
         var world = Text(json, "world");
@@ -940,10 +941,12 @@ public static class LocalHosting {
     }
 
     private static string Text(JsonElement json, string name) =>
-        json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } text
+        json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out var value)
+            && value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } text
             ? text : throw new InvalidDataException($"host.json requires {name}.");
     private static int Port(JsonElement json, string name) =>
-        json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var port) && port is >= 1 and <= 65535
+        json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out var value)
+            && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var port) && port is >= 1 and <= 65535
             ? port : throw new InvalidDataException($"{name} must be a port from 1 to 65535.");
     private static string AbsoluteDirectory(string path, string name) =>
         Path.IsPathFullyQualified(path) && Directory.Exists(path) ? Path.GetFullPath(path) : throw new InvalidDataException($"host.json {name} must be an existing absolute folder.");

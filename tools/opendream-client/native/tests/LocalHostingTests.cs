@@ -960,6 +960,10 @@ static class LocalHostingTests {
             && single.Message.StartsWith("Updating without saving"), "update-unsaved answer");
 
         Reject(() => { Write(new { schema = 2, game_directory = game, world = "civ13.dmb", port = 1714 }); LocalHosting.Load(launcher); }, "future schema");
+        Reject(() => { Write(new { schema = 1.5, game_directory = game, world = "civ13.dmb", port = 1714 }); LocalHosting.Load(launcher); }, "fractional schema");
+        Reject(() => { Write(new { schema = long.MaxValue, game_directory = game, world = "civ13.dmb", port = 1714 }); LocalHosting.Load(launcher); }, "schema outside the integer range");
+        Reject(() => { Write(new { schema = 1, game_directory = game, world = "civ13.dmb", port = 1714, control = Array.Empty<object>() }); LocalHosting.Load(launcher); }, "control array instead of an object");
+        Reject(() => { Write(new { schema = 1, game_directory = game, world = "civ13.dmb", port = 1714, update = false }); LocalHosting.Load(launcher); }, "update flag instead of an object");
         Reject(() => { Write(new { schema = 1, game_directory = "relative", world = "civ13.dmb", port = 1714 }); LocalHosting.Load(launcher); }, "relative game folder");
         Reject(() => { Write(new { schema = 1, game_directory = game, world = @"..\civ13.dmb", port = 1714 }); LocalHosting.Load(launcher); }, "world outside the game folder");
         Reject(() => { Write(new { schema = 1, game_directory = game, world = "missing.dmb", port = 1714 }); LocalHosting.Load(launcher); }, "missing world");
@@ -967,6 +971,8 @@ static class LocalHostingTests {
         Reject(() => { Write(new { schema = 1, game_directory = game, world = "civ13.dmb", port = 1714, bot = new { php, root = game, profile } }); LocalHosting.Load(launcher); }, "bot root without control.php");
         File.WriteAllText(profile, "{}");
         Reject(() => { Write(new { schema = 1, game_directory = game, world = "civ13.dmb", port = 1714, bot = new { php, root = bot, profile } }); LocalHosting.Load(launcher); }, "bot profile without http_port");
+        File.WriteAllText(profile, "[]");
+        Reject(() => LocalHosting.Load(launcher), "bot profile array instead of an object");
         Console.WriteLine($"PASS local hosting: {assertions} assertions; opt-in host.json, menu visibility, DreamDaemon/bot supervisor starts only when absent, strict profile validation, fast-forward update and 0-warning rebuild before start, shared control script.");
         return assertions;
     }
