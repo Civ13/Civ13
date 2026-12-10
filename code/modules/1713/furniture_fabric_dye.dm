@@ -78,7 +78,7 @@
 	if (!C)
 		return FALSE
 	var/colour = furniture_choose_dye(user, "\the [src]'s padding", padding_color)
-	if (!fabric_dye_can_apply(src, user, C, colour) || !padding_material)
+	if (!fabric_dye_can_apply(src, user, C, colour) || !padding_material || padding_material.name != "cloth")
 		return TRUE
 	C.use(1)
 	padding_color = lowertext(colour) == FABRIC_UNDYED ? null : colour
@@ -94,7 +94,7 @@
 	if (!C)
 		return FALSE
 	var/colour = furniture_choose_dye(user, "\the [src]'s padding", padding_color)
-	if (!fabric_dye_can_apply(src, user, C, colour) || !padding_material)
+	if (!fabric_dye_can_apply(src, user, C, colour) || !padding_material || padding_material.name != "cloth")
 		return TRUE
 	C.use(1)
 	padding_color = lowertext(colour) == FABRIC_UNDYED ? null : colour
