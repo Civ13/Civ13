@@ -33,11 +33,11 @@
 		return M
 	return null
 
-/// How many units a cave growth of max holds now, having had left at since: one back per CAVE_LIFE_REGROW.
-/proc/cave_life_regrown(left, since, max)
+/// How many units a cave growth of max holds at now, having had left at since (0 = never used): one back per CAVE_LIFE_REGROW.
+/proc/cave_life_regrown(left, since, max, now = world.time)
 	if (!since)
 		return max
-	return min(max, left + round((world.time - since) / CAVE_LIFE_REGROW))
+	return clamp(left + round(max(0, now - since) / CAVE_LIFE_REGROW), 0, max)
 
 //////// Guano ////////
 

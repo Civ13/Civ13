@@ -547,7 +547,7 @@ var/storey_rock_probe_checks = 0
 	storey_rock_probe_assert(guano_heaps && mushroom_clumps, "caverns_hold_guano_and_mushrooms")
 	var/obj/structure/cave_guano/heap = locate() in life_made
 	storey_rock_probe_assert(heap && heap.storey_fitting == -11 && (rock_cavern_jitter("caveguano", heap.x, heap.y, -11) < 0.03), "cave_life_follows_the_seed_on_its_storey")
-	storey_rock_probe_assert(cave_life_regrown(0, world.time, 3) == 0 && cave_life_regrown(0, world.time - 125 MINUTES, 3) == 2 && cave_life_regrown(1, world.time - 600 MINUTES, 3) == 3 && cave_life_regrown(2, 0, 3) == 3, "cave_life_comes_back_an_hour_at_a_time")
+	storey_rock_probe_assert(cave_life_regrown(0, 1000, 3, 1000) == 0 && cave_life_regrown(0, 1000, 3, 1000 + 125 MINUTES) == 2 && cave_life_regrown(1, 1000, 3, 1000 + 600 MINUTES) == 3 && cave_life_regrown(2, 0, 3) == 3, "cave_life_comes_back_an_hour_at_a_time")
 	var/obj/structure/sink/puddle/nomosquitoes/cave/fish_pool = new(locate(3, 3, 1))
 	storey_rock_probe_assert(fish_pool.fish_left == 3 && ispath(/obj/item/weapon/reagent_containers/food/snacks/rawfish/cave, /obj/item/weapon/reagent_containers/food/snacks/rawfish), "pools_hold_blind_fish")
 	qdel(fish_pool)
