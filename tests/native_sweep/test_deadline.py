@@ -1,5 +1,6 @@
 """A sweep deadline covers a runner's compiler or daemon on POSIX hosts."""
 import importlib.util
+import locale
 import os
 from pathlib import Path
 import tempfile
@@ -26,7 +27,8 @@ class DeadlineTests(unittest.TestCase):
                 with self.subTest(code=code):
                     result = self.run_fixture(Path(tmp), source + f'sys.exit({code})', 5)
                     self.assertEqual(result['status'], expected)
-                    self.assertEqual(result['tail'], 'one\ntwo\n\ufffd')
+                    expected_tail = 'one\ntwo\n' + b'\xff'.decode(locale.getpreferredencoding(False), errors='replace')
+                    self.assertEqual(result['tail'], expected_tail)
 
     @unittest.skipUnless(os.name == 'posix', 'POSIX runner process groups')
     def test_deadline_releases_child_resources(self):
