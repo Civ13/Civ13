@@ -49,10 +49,10 @@ var/land_od_runtime_error = FALSE
 		if (D.stat != DEAD && !QDELETED(D))
 			. += D
 
-/proc/land_od_temporary()
+/proc/land_od_temporary(turf/visitor = null, radius = 0)
 	. = list()
 	for (var/mob/living/simple_animal/deer/land_od_probe/D in land_od_deer())
-		if (D.on_demand_transient)
+		if (D.on_demand_transient && (!visitor || get_dist(D, visitor) <= radius))
 			. += D
 
 /proc/land_od_checks()
@@ -90,6 +90,10 @@ var/land_od_runtime_error = FALSE
 	land_od_check(P.adopted && legacy.on_demand_transient && !named.on_demand_transient && !legacy_friend.on_demand_transient, "plain wild animals are adopted once; named and befriended ones are not")
 	land_od_check(QDELETED(legacy), "an adopted deer far from every visitor is removed")
 	land_od_check(!QDELETED(named) && !QDELETED(legacy_friend), "animals with a stake in them are never removed")
+	land_od_check(placed > 0, "the first cycle places deer near the visitor")
+	// Herd offsets can land on occupied turf or off the map. Later cycles fill the gap.
+	for (var/i = 1, i < 8 && placed < deer.herd_min, i++)
+		placed += P.cycle(list(V))
 	var/list/temporary = land_od_temporary()
 	land_od_check(placed >= 2 && placed <= 3 && temporary.len == placed, "a herd appears around the visitor ([placed])")
 	var/ring_ok = TRUE
@@ -102,14 +106,16 @@ var/land_od_runtime_error = FALSE
 
 	// A second visitor far away gets its own herd; the species ceiling still holds.
 	var/turf/V2 = locate(140, 30, 1)
-	land_od_check(P.cycle(list(V, V2)) >= 2, "a second visitor gets animals of their own")
+	var/list/visitors = list(V, V2)
+	var/list/near_second = list()
+	for (var/i = 1, i <= 8 && near_second.len < deer.herd_min, i++)
+		P.cycle(visitors)
+		near_second = land_od_temporary(V2, P.keep_range)
+	land_od_check(near_second.len >= deer.herd_min, "a second visitor gets animals of their own ([near_second.len])")
 	land_od_check(land_od_temporary().len <= deer.target, "the species ceiling caps the total")
 
 	// Leaving: the first visitor goes; their animals go, the second's stay.
-	var/list/near_first = list()
-	for (var/mob/living/simple_animal/deer/land_od_probe/D in land_od_temporary())
-		if (get_dist(D, V) <= P.keep_range)
-			near_first += D
+	var/list/near_first = land_od_temporary(V, P.keep_range)
 	var/mob/living/simple_animal/deer/land_od_probe/claimed = near_first[1]
 	claimed.friends += "tamer"
 	var/mob/living/simple_animal/deer/land_od_probe/carcass = near_first[2]
