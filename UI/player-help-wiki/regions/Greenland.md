@@ -31,7 +31,7 @@ Greenland is an island: no walk leads there.
 - **The southern fjords and Iceland** are the greenest places, with patches of taiga.
 - **Mountains** line the east coast. Mined-out mountain floor keeps giving stone and regrowing ore seams (see [Old mountain floor and ore seams](../guides/Guide_to_Resource_Extraction.md#old-mountain-floor-and-ore-seams)).
 - **Farming is hard.** Most of the farmable ground lies under snow on the tundra coasts; clear it with a spade before you plant, and expect short seasons (see [Farming](../guides/Guide_to_Farming.md)). Fishing and hunting feed most people here.
-- **No diving.** There is no seabed level under the sea, so submarines stay on the surface, and aircraft carriers and freighters with a hold below the waterline need [Gaia](../maps/Gaia.md).
+- **Diving.** There is no seabed level under the sea: divers go down through the water itself (see [Diving off other lands](../guides/Guide_to_Boats.md#diving-off-other-lands)). Submarines stay on the surface, and aircraft carriers and freighters with a hold below the waterline need [Gaia](../maps/Gaia.md).
 
 ## Resources
 
