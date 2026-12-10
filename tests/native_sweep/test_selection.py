@@ -32,9 +32,15 @@ class SelectionTests(unittest.TestCase):
                 self.assertIn('process_replacment', result.stderr)
                 self.assertEqual(result.stdout, '')
 
+    def test_repeated_options_keep_the_earlier_filter(self):
+        result = self.list_runners('--only', 'process_replacment', '--only', 'process_replacement')
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('process_replacment', result.stderr)
+        self.assertEqual(result.stdout, '')
+
     def test_matching_filters_list_their_union_once(self):
         result = self.list_runners('--only', 'process_replacement', 'replacement/run.py',
-                                   'tests/process_snapshot_ownership/run.py')
+                                   '--only', 'tests/process_snapshot_ownership/run.py')
         self.assertEqual(result.returncode, 0, result.stderr)
         names = [line.split()[0] for line in result.stdout.splitlines()]
         self.assertEqual(names, ['tests/process_replacement/run.py',
