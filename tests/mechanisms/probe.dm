@@ -456,6 +456,23 @@ var/mechanisms_runtime = null
 	mechanisms_assert(!bloomery.bellows_blowing(), "loose_bellows_do_not_blow")
 	blower.anchored = TRUE
 	mechanisms_assert(blower.driven() && bloomery.bellows_blowing(), "driven_bellows_blow")
+	// Same map coordinates at different building heights are not neighbours.
+	bloomery.storey_fitting_put(1)
+	mechanisms_assert(!(bloomery in blower.furnaces_in_reach()) && !bloomery.bellows_blowing(), "bellows_cannot_blow_through_loft_floor")
+	blower.storey_fitting_put(1)
+	mechanisms_assert(bloomery in blower.furnaces_in_reach(), "bellows_can_reach_furnace_on_same_loft")
+	bloomery.storey_fitting_put(0)
+	blower.storey_fitting_put(0)
+	mechanisms_assert(bloomery.bellows_blowing(), "driven_bellows_still_blow_at_ground_level")
+
+	var/turf/pier_water = locate(14, 14, 2)
+	var/obj/structure/workshop_machine/pile_driver/pier_driver = new(locate(14, 13, 2))
+	pier_driver.anchored = TRUE
+	pier_driver.storey_fitting_put(1)
+	mechanisms_assert(!pile_driver_for(pier_water), "loft_pile_driver_cannot_drive_ground_piles")
+	pier_driver.storey_fitting_put(0)
+	mechanisms_assert(pile_driver_for(pier_water) == pier_driver, "ground_pile_driver_supports_pier")
+	qdel(pier_driver)
 	qdel(stamps)
 	// The bellows (300 Nm) and the loom (500 Nm) together want more than the
 	// treadwheel's 600 Nm, so take the bellows away before weaving.

@@ -172,6 +172,9 @@ var/global/list/cement_mixer_charge = cement_mixer_charge_table()
 	if (!T)
 		return null
 	for (var/obj/structure/workshop_machine/pile_driver/D in range(PILE_DRIVER_REACH, T))
+		// Timber pier spans are built into ground-level water, not onto lofts.
+		if (storey_of(D))
+			continue
 		var/turf/footing = get_turf(D)
 		if (!D.anchored || D.busy || !footing)
 			continue
