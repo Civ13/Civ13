@@ -412,6 +412,9 @@ var/global/list/sea_dived_hulls
 		// Through a docking collar into a seabed base (multiz/storey_sea_habitats.dm).
 		if (habitat_storey_dock_cross(here, dest))
 			return TRUE
+		// Out of a hull lying on the bottom into the water (storey_sea_works.dm).
+		if (sea_wreck_cross(here, dest))
+			return TRUE
 		to_chat(src, SPAN_WARNING("The sea presses on her hull all round. Surface her to go out on deck."))
 		return FALSE
 	for (var/atom/movable/O in here)

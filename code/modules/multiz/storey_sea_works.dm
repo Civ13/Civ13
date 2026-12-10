@@ -201,4 +201,57 @@
 		return "something floats on the water above it"
 	return null
 
+//////// Divers in wrecks (naval/hull_sea_storeys.dm) ////////
+
+// A hull lying on the bottom (foundered, or a submarine settled there) is
+// open to divers at her main deck's storey: a sealed diver in the water
+// beside her climbs aboard over any edge of her deck that nothing dense
+// stands on, an open door or a smashed bulkhead, and anyone aboard swims
+// out the same way.
+
+/// Returns TRUE when nothing aboard craft C stands dense on her deck tile D, so a diver passes between it and the water.
+/proc/sea_wreck_way_open(datum/craft/C, turf/D)
+	for (var/atom/movable/O in D)
+		if (O.loc == D && O.density && !ismob(O) && O.aloft_in == C)
+			return FALSE
+	return TRUE
+
+/// Returns the ledger of a hull lying on the bottom whose main deck holds T, at storey; else null.
+/proc/sea_wreck_ledger_at(turf/T, storey)
+	var/datum/hull_ledger/L = sea_dived_ledger_at(T)
+	if (!L || L.dived || L.dive_storey != storey)
+		return null
+	return L
+
+/// Steps this human from the water onto the deck of a hull lying on the bottom at their storey, or off it back into the water. Returns TRUE once across.
+/mob/living/human/proc/sea_wreck_cross(turf/here, turf/dest)
+	if (!here || !dest || !sea_storey_diving_on())
+		return FALSE
+	// From the water onto her deck: sealed divers only.
+	if (istype(loft_floor, /obj/structure/loft/sea_water) && !aloft_in)
+		var/datum/hull_ledger/L = sea_wreck_ledger_at(dest, loft_floor.storey)
+		if (!L || !can_walk_seabed() || !sea_wreck_way_open(L.craft, dest))
+			return FALSE
+		loft_leave(null, "moved")
+		forceMove(dest)
+		aloft_mark(src, L.craft)
+		free_diving = FALSE
+		to_chat(src, SPAN_NOTICE("You pull yourself aboard the [L.craft.name] where she lies on the bottom."))
+		return TRUE
+	// Off her deck into the water.
+	var/datum/craft/K = aloft_in
+	if (loft_floor || !istype(K) || !K.ledger || !K.sea_dived() || !K.body.contains(here) || K.body.contains(dest))
+		return FALSE
+	if (!sea_wreck_ledger_at(here, K.ledger.dive_storey) || !sea_wreck_way_open(K, here))
+		return FALSE
+	var/obj/structure/loft/sea_water/W = sea_storey_piece(dest, K.ledger.dive_storey)
+	if (!W)
+		return FALSE
+	aloft_unmark(src)
+	forceMove(dest)
+	loft_board(W)
+	free_diving = !seabed_diving_rating()
+	to_chat(src, SPAN_NOTICE("You swim out of the [K.name] into the water."))
+	return TRUE
+
 #undef SEA_STOREY_LINE_REACH

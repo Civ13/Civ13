@@ -503,6 +503,13 @@ up where nothing floats or freezes over it, and fills with air again. Air
 pumps reach divers and bells down the water storeys within their usual
 reach across, since everything stays on one level.
 
+A hull lying on the bottom (foundered, or a submarine settled there) is open
+to divers at her main deck's storey. A sealed diver in the water beside her
+climbs aboard over any edge of her deck that nothing dense stands on, such
+as an open door or a smashed bulkhead, and anyone aboard swims out the same
+way (`sea_wreck_cross` in `storey_sea_works.dm`, from `loft_step` and
+`sea_dived_step`). A swimmer without a sealed suit cannot climb aboard.
+
 Offshore rigs keep their shelf test (distance from real shore, the same
 distances as the seabed's shelf band). Data cable risers and the seabed works
 office's bases are slice 4b.
