@@ -25,18 +25,45 @@ def extract(text):
     end = text.index('//loads faction-specific recipes', start)
     return text[start:end]
 
-def prepare(repo, mode, size, negative, requests_enabled=False, profile=False):
+def current_rules_reference(seasons):
+    # Backport only PRs #3300 and #4952 onto the frozen eager traversal.
+    if digest(seasons) != 'ceaa95c5b537ddb5bcb0bb5bb99d2cb4a9f4032e8483ece9b639cd417d89061a':
+        raise ValueError('Unexpected eager season source before applying the gameplay changes')
+    patch = Path(__file__).resolve().with_name('current_rules.patch')
+    with tempfile.TemporaryDirectory(prefix='season-eager-reference-') as directory:
+        source = Path(directory) / 'seasons.dm'
+        source.write_bytes(seasons.encode())
+        subprocess.run(['git', 'apply', '--unidiff-zero', str(patch)], cwd=directory, check=True)
+        return source.read_text()
+
+
+def prepare(repo, mode, size, negative, requests_enabled=False, profile=False, current_rules=False):
     def read(path):
         if mode == 'baseline':
             return subprocess.check_output(['git', 'show', BASELINE + ':' + path], cwd=repo, text=True)
         return (repo / path).read_text()
     meta = read(META)
     seasons = extract(meta)
+    if current_rules:
+        if mode != 'baseline':
+            raise ValueError('Current rules reference applies only to baseline mode')
+        seasons = current_rules_reference(seasons)
     helper = re.search(r'^/proc/get_area_turfs\([\s\S]*?(?=^/proc/pick_area_turf)', read(HELPER), re.M).group()
     originals = seasons + helper
     asia = ''
     constructors = ''
+    calendar = ''
     if mode == 'candidate':
+        calendar = read('code/__defines/seasons.dm') + '\n'
+        calendar_source = read('code/modules/1713/world_calendar.dm')
+        # Use the production eligibility checks for this map without a longitude.
+        for name in ('world_calendar_synced', 'world_calendar_seasons_on'):
+            guard = re.search(r'^/proc/' + name + r'\(\)\n(?:(?:\t[^\n]*)?\n)+',
+                              calendar_source, re.M)
+            if not guard:
+                raise ValueError(f'Missing production calendar guard: {name}')
+            calendar += guard.group()
+        originals += calendar
         asia_source = (repo / 'code/game/objects/map_metadata/nomads/nomads_asia.dm').read_text()
         asia = asia_source[asia_source.index('/obj/map_metadata/nomads/asia/season_transition_complete('):]
         originals += asia
@@ -97,13 +124,29 @@ def prepare(repo, mode, size, negative, requests_enabled=False, profile=False):
     # Only generated sources use deterministic RNG and accelerated delayed effects.
     seasons = re.sub(r'\bprob\(', 'probe_prob(', seasons)
     # Recurring timers keep the separate 210-ds adapter used by cadence assertions.
-    # Phase delays retain ten times the former spacing: Fall's 900/100-ds
-    # callbacks now have an 80-ds margin instead of 8 ds around yielded main work.
+    # The fall tree timer starts before a yielding map scan. The first fall
+    # storm timer starts after it. Keep their production delays for parity:
+    # compressing their separation without compressing the work can reverse them.
+    keep_fall_delays = not requests_enabled and (mode == 'candidate' or current_rules)
+    eager_fall = seasons.index('else if (season == "SUMMER")') if current_rules else len(seasons)
     phase_delay_divisor = 100 if requests_enabled else 10
+
     def generated_delay(delay):
         return 210 if delay == 18000 else 30 + delay // phase_delay_divisor
-    seasons = re.sub(r'spawn\((\d+)\)', lambda m: 'spawn(' + str(generated_delay(int(m[1]))) + ')', seasons)
-    seasons = re.sub(r'season_schedule_phase\((\d+),', lambda m: 'season_schedule_phase(' + str(generated_delay(int(m[1]))) + ',', seasons)
+
+    def spawn_delay(match):
+        delay = int(match[1])
+        if keep_fall_delays and match.start() >= eager_fall and delay in (900, 100):
+            return match[0]
+        return 'spawn(' + str(generated_delay(delay)) + ')'
+
+    def scheduled_delay(match):
+        if keep_fall_delays and match[2] in ('season_phase_6', 'season_phase_7'):
+            return match[0]
+        return match[0].replace('(' + match[1] + ',', '(' + str(generated_delay(int(match[1]))) + ',', 1)
+
+    seasons = re.sub(r'spawn\((\d+)\)', spawn_delay, seasons)
+    seasons = re.sub(r'season_schedule_phase\((\d+),(?: "(\w+)")?', scheduled_delay, seasons)
     if negative == 'yield':
         seasons = re.sub(r'\bsleep\([^\n]*?\)', 'sleep(0)', seasons)
         helper = re.sub(r'\bsleep\([^\n]*?\)', 'sleep(0)', helper)
@@ -150,7 +193,7 @@ def prepare(repo, mode, size, negative, requests_enabled=False, profile=False):
 /obj/map_metadata/proc/durable_nomads_fail(reason)
 	return
 ''' if mode != 'baseline' else ''
-    production = types + '\n/obj/map_metadata\n' + declarations + '\n' + seasons + helper + asia + constructors + durable
+    production = calendar + types + '\n/obj/map_metadata\n' + declarations + '\n' + seasons + helper + asia + constructors + durable
     production += (repo / 'code/_helpers/functional.dm').read_text()
     probe = Path(__file__).with_name('probe.dm').read_text()
     requests = Path(__file__).with_name('requests.dm').read_text()
@@ -179,7 +222,7 @@ def prepare(repo, mode, size, negative, requests_enabled=False, profile=False):
 #include "production.dm"
 #include "requests.dm"
 '''
-    return {'probe.dm': probe, 'production.dm': production, 'requests.dm': requests, 'probe.dme': dme}, {'source_sha256': digest(originals), 'generated_sha256': digest(production), 'dimensions': [width, height, 1], 'mode': mode, 'request_scenarios': requests_enabled, 'negative_control': negative, 'baseline_sha': BASELINE, 'phase_delay_adapter': {'offset_ds': 30, 'divisor': phase_delay_divisor, 'recurring_delay_ds': 210}, 'daemon_timeout_seconds': 900, 'budget_adapter': 'actual tick usage during parity; forced 20 percent only post-parity direct service call and request batch checkpoints', 'process_metric_scope': 'whole child includes candidate post-parity service witness (up to two ticks); requests excluded from benchmark comparisons'}
+    return {'probe.dm': probe, 'production.dm': production, 'requests.dm': requests, 'probe.dme': dme}, {'source_sha256': digest(originals), 'generated_sha256': digest(production), 'dimensions': [width, height, 1], 'mode': mode, 'request_scenarios': requests_enabled, 'negative_control': negative, 'baseline_sha': BASELINE, 'phase_delay_adapter': {'offset_ds': 30, 'divisor': phase_delay_divisor, 'recurring_delay_ds': 210, 'production_fall_tree_and_first_storm_delays': keep_fall_delays}, 'daemon_timeout_seconds': 900, 'budget_adapter': 'actual tick usage during parity; forced 20 percent only post-parity direct service call and request batch checkpoints', 'process_metric_scope': 'whole child includes candidate post-parity service witness (up to two ticks); requests excluded from benchmark comparisons'}
 
 DIAGNOSTICS = re.compile(r'runtime error|Bad ref|Bad loc|Cannot read null|Cannot execute null|Infinite loop suspected|switching proc to background|PORT_OPEN|ASSERTION', re.I)
 LEGACY_GUARD = re.compile(
@@ -241,6 +284,7 @@ def main():
     parser.add_argument('--byond-bin', type=Path)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--mode', choices=('candidate', 'baseline'), default='candidate')
+    parser.add_argument('--current-rules', action='store_true', help='Run the eager baseline with the snowfall and moving-weather changes from PRs 3300 and 4952')
     parser.add_argument('--requests', action='store_true', help='Run additional candidate request scenarios separately from comparable parity benchmarks')
     parser.add_argument('--profile', action='store_true', help='Retain native proc profiling for the four parity cycles; compare only with equally profiled evidence')
     parser.add_argument('--size', choices=('small', 'largest'), default='small')
@@ -254,7 +298,12 @@ def main():
     except ValueError as error:
         parser.error(str(error))
     repo = Path(__file__).resolve().parents[2]
-    files, metadata = prepare(repo, args.mode, args.size, args.negative_control, args.requests, args.profile)
+    if args.current_rules and args.mode != 'baseline':
+        parser.error('--current-rules requires --mode baseline')
+    files, metadata = prepare(repo, args.mode, args.size, args.negative_control, args.requests, args.profile, args.current_rules)
+    metadata['season_rules'] = 'snowfall-and-moving-weather' if args.mode == 'candidate' or args.current_rules else 'historical'
+    if args.current_rules:
+        metadata['reference_scope'] = 'eager season traversal with the accepted snowfall and moving-weather rules'
     metadata['profiling_enabled'] = args.profile
     metadata['profiling_scope'] = 'Four parity cycles including worker/phase waits, heartbeat and terrain snapshots; excludes setup, identity checks, service witness and request scenarios' if args.profile else None
     metadata['head_sha'] = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip()
@@ -296,7 +345,11 @@ def main():
         (logs / 'telemetry.json').write_text(json.dumps(telemetry, indent=2))
         if (root / 'result.json').exists():
             (logs / 'raw-result.json').write_text((root / 'result.json').read_text())
-        metadata['reference_scope'] = 'immutable legacy guarded reference; no clean paired CPU/wall equivalence' if args.negative_control == 'legacy-loop' else 'strict clean native diagnostics'
+        if args.negative_control == 'legacy-loop':
+            label = 'current-rules eager' if args.current_rules else 'immutable legacy'
+            metadata['reference_scope'] = label + ' guarded reference; no clean paired CPU/wall equivalence'
+        else:
+            metadata.setdefault('reference_scope', 'strict clean native diagnostics')
         (logs / 'source-manifest.json').write_text(json.dumps(metadata, indent=2))
         # Retain profile evidence before rejecting a native diagnostic.
         if args.profile and (root / 'profile.json').exists():

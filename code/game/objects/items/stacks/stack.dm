@@ -1954,6 +1954,7 @@
 		to_chat(user, SPAN_WARNING("You no longer have permission to build for that company."))
 		secondary_refund(H)
 		return
+	var/roman_door_stock = recipe.result_type == /obj/structure/simple_door/key_door/anyone/roman ? type : null
 	var/kiln_stone_type = recipe.result_type == /obj/structure/furnace/kiln/stone && istype(src, /obj/item/stack/material/stone) ? type : null
 	var/kiln_stone_before = kiln_stone_type ? amount : 0
 	var/kiln_sandstone_type = recipe.result_type == /obj/structure/furnace/kiln/sandstone && istype(src, /obj/item/stack/material/sandstone) ? type : null
@@ -2030,6 +2031,11 @@
 		if (wall_materials)
 			var/obj/covers/W = O
 			W.wall_build_materials = wall_materials
+
+		if (roman_door_stock)
+			var/obj/structure/simple_door/key_door/anyone/roman/roman_door = O
+			roman_door.construction_stock_type = roman_door_stock
+			roman_door.construction_stock_units = required
 
 		if (kiln_stone_type)
 			var/obj/structure/furnace/kiln/stone/K = O

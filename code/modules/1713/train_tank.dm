@@ -98,7 +98,7 @@
 	var/obj/structure/trains/platform/S = tank_store()
 	if (!S)
 		return null
-	var/how = "Pour an open vessel of one liquid in at the tank, or hold an empty one to it to draw off. The valve on its end platform runs water into a water tower and fuel into a heavy diesel locomotive."
+	var/how = "Pour an open vessel of one liquid in at the tank, or hold an empty one to it to draw off. The valve on its end platform runs water into a water tower and fuel into a stopped heavy diesel locomotive."
 	if (S.tank_amount <= 0)
 		return "Its tank holds up to [tank_max()] units of one liquid and is empty. [how]"
 	return "Its tank holds [round(S.tank_amount)] of [tank_max()] units of [train_tank_name(S.tank_reagent)]. [how]"
@@ -198,7 +198,7 @@
 			continue
 		done += E
 		var/list/ids = E.tank_fuel_ids()
-		if (!ids || !(S.tank_reagent in ids))
+		if (!ids || !(S.tank_reagent in ids) || E.train_rolling())
 			continue
 		var/gave = tank_draw(max(0, E.max_fuel - E.fuel))
 		E.fuel += gave
@@ -223,7 +223,7 @@
 	var/kind = train_tank_name(S.tank_reagent)
 	var/out = tank_run_out(from)
 	if (out <= 0)
-		to_chat(user, "Nothing within reach takes [kind]. Water runs into a water tower within [TANK_VALVE_REACH] tiles, fuel into a heavy diesel locomotive. Hold an open vessel to the valve to draw off by hand.")
+		to_chat(user, "Nothing within reach takes [kind]. Water runs into a water tower within [TANK_VALVE_REACH] tiles, fuel into a stopped heavy diesel locomotive. Hold an open vessel to the valve to draw off by hand.")
 		return FALSE
 	playsound(loc, 'sound/effects/watersplash.ogg', 80, TRUE)
 	user.visible_message("[user] runs [kind] out of \the [src].", "[round(out)] units of [kind] run out. [S.tank_amount > 0 ? "[round(S.tank_amount)] stay in the tank." : "The tank is empty."]")

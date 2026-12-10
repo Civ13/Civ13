@@ -1045,6 +1045,7 @@ var/global/train_solo_move = FALSE
 	if (train_transfer_busy || !(choice in station_controls(cab_station(user))))
 		return
 	boiler_tick()
+	var/old_throttle = throttle
 	if (choice == start_text)
 		choice = "Start the engine"
 	else if (choice == stop_text)
@@ -1112,6 +1113,8 @@ var/global/train_solo_move = FALSE
 		else
 			if (!handle_control(choice, user))
 				return
+	if (driving && linked?.len > 1 && throttle != old_throttle)
+		refresh_consist()
 	playsound(loc, 'sound/effects/lever.ogg', 60, TRUE)
 	update_icon()
 	locomotive()
@@ -1165,10 +1168,17 @@ var/global/train_solo_move = FALSE
 /obj/structure/trains/locomotive/proc/no_power_text()
 	return "There is not enough steam yet. Wait for the pressure to rise."
 
-// The drive loop has ended and the train stands (train_electric.dm).
-/// Hook called when driving ends. Does nothing by default.
-/obj/structure/trains/locomotive/proc/drive_ended()
+/// Updates the engine's external traction supply, if it uses one.
+/obj/structure/trains/locomotive/proc/refresh_traction_power()
 	return
+
+/// Refreshes the power draw once the cab no longer controls the linked engines.
+/obj/structure/trains/locomotive/proc/drive_ended()
+	refresh_traction_power()
+	for (var/id in linked)
+		var/obj/structure/trains/locomotive/L = linked[id]
+		if (L != src && !QDELETED(L))
+			L.refresh_traction_power()
 
 /// Hook for using steam over tiles of travel. Does nothing by default.
 /obj/structure/trains/locomotive/proc/steam_use(notch, weight, tiles = 1)
@@ -1257,7 +1267,15 @@ var/global/train_solo_move = FALSE
 	drive_tail = cars.len ? cars[cars.len] : src
 	// In the dark with no light ahead it runs blind (train_stations.dm).
 	lead_factor = leading_factor(cars) * night_factor()
+	var/list/previous_units = linked
 	linked = linked_units(cars)
+	// A detached helper no longer takes its power setting from this cab.
+	for (var/id in previous_units)
+		var/obj/structure/trains/locomotive/L = previous_units[id]
+		if (L != src && !QDELETED(L) && linked?[id] != L)
+			L.refresh_traction_power()
+	// Reserve the driving engine's power before tallying the helpers' pull.
+	refresh_traction_power()
 	consist_weight = 0
 	consist_power = 0
 	consist_engines = 0
@@ -1405,7 +1423,8 @@ var/global/train_solo_move = FALSE
 				refresh_consist(since)
 				since = 0
 				// Nobody in the cab (train_diesel.dm).
-				deadman_watch()
+				if (deadman_watch() && linked?.len > 1)
+					refresh_consist()
 				// Signals and section boards (train_signals.dm).
 				lineside_watch()
 			boiler_tick()

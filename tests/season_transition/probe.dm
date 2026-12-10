@@ -21,6 +21,15 @@ var/peak_gap_ds = 0
 var/heartbeat_running = TRUE
 var/heartbeat_ready = FALSE
 var/measure_gap = FALSE
+#if CANDIDATE
+// This map has no world longitude. Only the local recurring season timer applies.
+/obj/map_metadata/var/world_longitude = null
+var/global/world_calendar_season_hold = 0
+/proc/world_calendar_season(hemisphere = null)
+	CRASH("Unexpected shared-calendar season lookup on a local-calendar fixture")
+/proc/world_calendar_season_due()
+	CRASH("Unexpected shared-calendar transition on a local-calendar fixture")
+#endif
 /datum/probe_config
 	var/seasons_on = TRUE
 /area

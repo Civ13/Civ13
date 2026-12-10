@@ -58,12 +58,15 @@ var/event_regions_probe_checks = 0
 /datum/event_link_probe_client/proc/owner_key()
 	return owner_key_for(ckey, slot)
 
-/datum/event_link_probe_client/proc/send_player(id, wake)
+/datum/event_link_probe_client/proc/prepare_link(id)
 	if(delay_failure)
 		delay_failure = FALSE
 		sleep(2)
 		return FALSE
-	return accept
+	return accept ? id : null
+
+/datum/event_link_probe_client/proc/open_link(url)
+	return !!url
 
 /proc/event_regions_probe_failed_links()
 	var/datum/event_link_probe_client/C = new
@@ -161,6 +164,15 @@ var/event_regions_probe_checks = 0
 	event_regions_probe_assert(H.loc == locate(5, 5, 1) && QDELETED(S) && isnull(event_stash_of("alice")), "back_where_it_stood")
 	event_regions_probe_assert(H.r_hand == F && H.getBruteLoss() == brute && H.nutrition == 321 && !event_stash_holds(H), "unchanged_after_return")
 
+	// Older saves can contain two beds claiming the same character.
+	var/obj/structure/bed/duplicate = new(locate(13, 12, 1))
+	duplicate.persistence_bed_owner_ckey = "alice"
+	S = event_stash_character(H, "alice", "fair", "bed")
+	event_regions_probe_assert(S && S.release() && H.loc == locate(5, 5, 1), "ambiguous_bed_returns_to_departure_spot")
+	event_regions_probe_assert(H.r_hand == F && map_storage.character_return_turf(H) == H.loc, "ambiguous_bed_keeps_inventory_and_location")
+
+	// The other character slot's assignment leaves this one's bed unique.
+	duplicate.persistence_bed_owner_ckey = "@2alice"
 	// Back beside its assigned bed when asked.
 	S = event_stash_character(H, "alice", "fair", "spot")
 	event_regions_probe_assert(S && H.loc == S, "stashed_again")
@@ -197,15 +209,25 @@ var/event_regions_probe_checks = 0
 	probe_event_trip_origins()
 
 /datum/event_trip_client
+	parent_type = /datum/event_link_probe_client
+	ckey = "elm"
+	slot = 1
+	accept = TRUE
 	var/key = "Elm"
-	var/ckey = "elm"
-	var/slot = 1
-	var/mob/mob
 	var/linked_to
-	proc/owner_key()
-		return owner_key_for(ckey, slot)
-	proc/link_to(region)
-		linked_to = region
+	var/attempted
+	var/obj/structure/event_stash/return_stash
+	var/mode_at_link
+	var/wait_for_relay = FALSE
+	prepare_link(id)
+		attempted = id
+		if(wait_for_relay) sleep(2)
+		return ..()
+	open_link(url)
+		if(!..()) return FALSE
+		mode_at_link = return_stash?.return_mode
+		linked_to = url
+		return TRUE
 
 // Only client I/O and the transport are substituted. Both worlds' ordinary
 // message handlers consume the fields produced by their peers' send loops.
@@ -221,11 +243,37 @@ var/event_regions_probe_checks = 0
 	shard_group.kind = kind
 	return result["ok"]
 
+/proc/probe_event_refused_bed_return()
+	var/datum/event_trip_client/C = new
+	C.ckey = "cedar"
+	var/mob/living/human/H = event_regions_probe_actor(14, 14, C.owner_key())
+	var/turf/departure = H.loc
+	var/obj/structure/bed/bed = new(locate(15, 15, 1))
+	bed.persistence_bed_owner_ckey = H.persistence_owner_ckey
+	var/obj/item/weapon/hammer/item = new(H)
+	C.mob = H
+	shard_group.region = "land"
+	shard_group.kind = "LAND"
+	probe_region_event_send(null, list(C), "fair", "spot")
+	var/obj/structure/event_stash/chosen = event_stash_of(H.persistence_owner_ckey)
+	event_regions_probe_assert(C.linked_to == "fair" && chosen?.body() == H && chosen.return_mode == "spot", "sent_with_spot_selected")
+	event_regions_probe_assert(bed.valid_character_bed(H) && persistence_character_turf_safe(departure, H), "both_return_tiles_usable")
+	shard_group.region = "fair"
+	shard_group.kind = "EVENT"
+	C.accept = FALSE
+	C.linked_to = null
+	probe_region_event_send_home(null, list(C), "bed")
+	event_regions_probe_assert(!C.linked_to && C.attempted == "land" && chosen.body() == H, "admin_bed_link_refused")
+	C.accept = TRUE
+	probe_region_event_send_home(null, list(C), null)
+	event_regions_probe_assert(C.linked_to == "land" && chosen.release() && H.loc == departure && item.loc == H, "leave_after_refused_bed_returns_to_spot")
+
 /proc/probe_event_trip_origins()
 	shard_group.enabled = TRUE
 	shard_group.peers = list("land" = list("kind" = "LAND", "state" = "UP"), "fair" = list("kind" = "EVENT", "state" = "UP"))
 	text2file("disposable-event-fixture", "config/event-token.txt")
 	event_regions_probe_assert(region_event.configure(), "event_configured")
+	probe_event_refused_bed_return()
 	var/datum/event_trip_client/C = new
 	for(var/slot in 1 to 2)
 		shard_group.region = "land"
@@ -243,8 +291,9 @@ var/event_regions_probe_checks = 0
 		C.slot = 3 - slot // The fresh event character can use a different slot.
 		region_event = new // Reload the arrival file as an event world would after restart.
 		event_regions_probe_assert(region_event.configure() && region_event.origin_of(C.ckey) == "land", "slot_[slot]_route_reloaded")
+		C.return_stash = chosen
 		probe_region_event_send_home(null, list(C), "bed")
-		event_regions_probe_assert(C.linked_to == "land" && chosen.return_mode == "bed" && neighbor.return_mode == "spot", "slot_[slot]_only_departing_character_gets_bed")
+		event_regions_probe_assert(C.linked_to == "land" && C.mode_at_link == "bed" && chosen.return_mode == "bed" && neighbor.return_mode == "spot", "slot_[slot]_only_departing_character_gets_bed")
 		event_regions_probe_assert(chosen.body() == H && neighbor.body() == other, "slot_[slot]_bodies_preserved")
 		chosen.release("spot")
 		neighbor.release("spot")
@@ -285,11 +334,66 @@ var/event_regions_probe_checks = 0
 		probe_region_event_send_home(null, list(C), "bed")
 		event_regions_probe_assert(C.linked_to == "land" && first.return_mode == "spot" && second.return_mode == "spot", "unknown_slot_cannot_reuse_previous_trip")
 
+	// A refused return survives an event restart even when the directory is unavailable.
+	transfer_bridge = null
+	shard_group.start_region = "defaultland"
+	shard_group.peers["defaultland"] = list("kind" = "LAND", "state" = "UP")
+	region_event.remember_origin("elm", "land", null)
+	region_event.remember_origin("birch", "land", 2)
+	region_event.save_origins()
+	var/datum/event_trip_client/peer = new
+	peer.ckey = "birch"
+	C.accept = FALSE
+	C.linked_to = null
+	probe_region_event_send_home(null, list(C, peer), null)
+	event_regions_probe_assert(!C.linked_to && C.attempted == "land" && peer.linked_to == "land", "independent_group_returns")
+	region_event = new
+	event_regions_probe_assert(region_event.origin_of("elm") == "land" && !("birch" in region_event.origins), "refused_origin_survives_reload")
+	C.accept = TRUE
+	probe_region_event_send_home(null, list(C), null)
+	event_regions_probe_assert(C.linked_to == "land", "retry_reaches_original_land")
+	region_event = new
+	event_regions_probe_assert(region_event.origin_of("elm") == "defaultland" && !("elm" in region_event.origins), "successful_retry_cleared_on_disk")
+
+	// A delayed success may belong to an earlier trip from the very same home.
+	region_event.remember_origin("elm", "land", 1)
+	C.wait_for_relay = TRUE
+	probe_region_event_send_home(null, list(C), null)
+	region_event.remember_origin("elm", "land", 2)
+	region_event.save_origins()
+	sleep(3)
+	region_event = new
+	event_regions_probe_assert(region_event.origin_of("elm") == "land" && region_event.origins["elm"]["slot"] == 2, "late_success_preserves_new_trip")
+
+/proc/event_regions_probe_packed_food()
+	var/mob/living/human/H = event_regions_probe_actor(10, 10, "packer")
+	var/obj/item/weapon/storage/backpack/pack = new(H.loc)
+	H.equip_to_slot_or_del(pack, slot_back)
+	var/obj/item/weapon/storage/backpack/outside_pack = new(H.loc)
+	var/obj/item/weapon/reagent_containers/food/snacks/meat/held = new(H.loc)
+	H.put_in_r_hand(held)
+	var/obj/item/weapon/reagent_containers/food/snacks/meat/packed = new(pack)
+	var/obj/item/weapon/reagent_containers/food/snacks/meat/outside = new(outside_pack)
+	for(var/obj/item/weapon/reagent_containers/food/snacks/meat/M in list(held, packed, outside))
+		M.decaytimer = M.decay - 1
+	var/obj/structure/event_stash/S = event_stash_character(H, "packer", "fair", "spot")
+	event_regions_probe_assert(S && H.loc == S && H.back == pack && H.r_hand == held, "stashed_with_worn_pack_and_held_food")
+
+	// Wait past the maximum delay of one real food decay tick.
+	sleep(630)
+	event_regions_probe_assert(QDELETED(outside), "food_in_unattended_pack_expired")
+	event_regions_probe_assert(!QDELETED(held) && held.loc == H && held.decaytimer == held.decay - 1, "held_food_clock_paused")
+	event_regions_probe_assert(!QDELETED(packed) && packed.loc == pack && packed.decaytimer == packed.decay - 1, "packed_food_clock_paused")
+	event_regions_probe_assert(S.release("spot") && H.back == pack && H.r_hand == held && packed.loc == pack, "returned_with_same_food_and_pack")
+	sleep(630)
+	event_regions_probe_assert(QDELETED(held) && QDELETED(packed), "held_and_packed_food_resume_decay")
+
 /world/New()
 	OpenPort("none")
 	var/error = null
 	try
 		event_regions_probe_run()
+		event_regions_probe_packed_food()
 	catch (var/exception/probe_error)
 		error = "[probe_error.name] ([probe_error.file]:[probe_error.line])"
 	text2file(error ? "FAIL [error]" : "PASS", "result.txt")

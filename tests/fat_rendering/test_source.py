@@ -41,9 +41,10 @@ class FatRenderingSource(unittest.TestCase):
 
     def test_rendered_fat_dips_tallow_candles_first(self):
         glass = read('code/modules/reagents/reagent_containers/glass.dm')
-        rope = glass.split('else if(istype(W, /obj/item/stack/material/rope))', 1)[1]
+        rope = glass.split('/proc/dip_candle(', 1)[1].split('/proc/barrel_powder_reagent', 1)[0]
         self.assertLess(rope.index('get_reagent_amount("fat_oil") >= 5'), rope.index('get_reagent_amount("lard") >= 5'))
-        self.assertIn('new/obj/item/weapon/flame/candle/lard/tallow(user.loc)', rope)
+        self.assertIn('candle_type = /obj/item/weapon/flame/candle/lard/tallow', rope)
+        self.assertIn('candle_type = /obj/item/weapon/flame/candle/lard\n', rope)
 
     def test_tallow_soap_reaction(self):
         recipes = read('code/modules/reagents/Chemistry-Recipes.dm')

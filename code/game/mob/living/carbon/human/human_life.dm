@@ -437,12 +437,12 @@
 
 		if (original_job && base_faction)
 			faction_hud_users |= src
-			process_faction_hud(src)
 
 		if (!client)
 			species.handle_npc(src)
 	else if (stat == DEAD)
 		handle_defib_timer()
+	process_faction_hud(src)
 	process_turret_roofs()
 	process_vehicle_roofs()
 	process_train_roofs()

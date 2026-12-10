@@ -290,8 +290,8 @@
 							return
 						else
 							U.title = inp
-							U.name = "[U.title] [U.name]"
-							to_chat(src, "[src] is now a [U.title].")
+							U.name = U.get_visible_name()
+							to_chat(src, "[U] is now a [U.title].")
 							return
 	else if (map.ID == MAP_VOYAGE)
 		var/list/closemobs = list("Cancel")
@@ -353,9 +353,9 @@
 					else
 						U = choice2
 						if (U && U.title != "")
-							U.fully_replace_character_name(U.real_name,replacetext(U.real_name,"[U.title] ",""))
-							to_chat(usr, "[src]'s title of [U.title] has been removed by [usr].")
+							to_chat(usr, "[U]'s title of [U.title] has been removed by [usr].")
 							U.title = ""
+							U.name = U.get_visible_name()
 							return
 						else
 							to_chat(usr, "[src] has no title.")

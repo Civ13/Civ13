@@ -895,6 +895,7 @@ var/global/list/sea_crossing_marked = list()
 	else if (!sea_crossing_fits(offsets, pivot.x, pivot.y, pivot.z))
 		return null
 	var/list/made = list()
+	var/list/engines = list()
 	for (var/list/tile in R["tiles"])
 		var/turf/T = locate(pivot.x + tile[1], pivot.y + tile[2], pivot.z)
 		if (!T)
@@ -918,7 +919,7 @@ var/global/list/sea_crossing_marked = list()
 					var/obj/item/I = last_made
 					I.loft_item_put_up(E[2])
 				continue
-			var/atom/movable/thing = sea_crossing_build_entry(E, T, skip_mobs, electrical = electrical)
+			var/atom/movable/thing = sea_crossing_build_entry(E, T, skip_mobs, electrical = electrical, engines = engines)
 			last_made = thing
 			if (thing)
 				made += thing
@@ -934,7 +935,7 @@ var/global/list/sea_crossing_marked = list()
 		for (var/list/E in tile[3])
 			if (!in_hold && (E[1] == "c" || E[1] == "l"))
 				continue
-			var/atom/movable/thing = sea_crossing_build_entry(E, in_hold ? L : T, skip_mobs, in_hold, electrical)
+			var/atom/movable/thing = sea_crossing_build_entry(E, in_hold ? L : T, skip_mobs, in_hold, electrical, engines)
 			if (thing)
 				hold_made += thing
 	if (R["hold"] && !hollowed.len)
@@ -954,7 +955,7 @@ var/global/list/sea_crossing_marked = list()
 		for (var/list/E in tile[3])
 			if (!room && (E[1] == "c" || E[1] == "f" || E[1] == "l"))
 				continue
-			var/atom/movable/thing = sea_crossing_build_entry(E, room ? U : T, skip_mobs, electrical = electrical)
+			var/atom/movable/thing = sea_crossing_build_entry(E, room ? U : T, skip_mobs, electrical = electrical, engines = engines)
 			if (!thing)
 				continue
 			upper_made += thing
@@ -985,7 +986,7 @@ var/global/list/sea_crossing_marked = list()
 		for (var/list/E in tile[3])
 			if (!room && (E[1] == "c" || E[1] == "f" || E[1] == "l"))
 				continue
-			var/atom/movable/thing = sea_crossing_build_entry(E, room ? A : T, skip_mobs, electrical = electrical)
+			var/atom/movable/thing = sea_crossing_build_entry(E, room ? A : T, skip_mobs, electrical = electrical, engines = engines)
 			if (!thing)
 				continue
 			upper_made += thing
@@ -1000,7 +1001,7 @@ var/global/list/sea_crossing_marked = list()
 		log_game("Sea crossing: no open air two levels above the [R["name"]] at [pivot.x],[pivot.y],[pivot.z]; her second deck cargo is stowed on deck.")
 	// Her vehicles are parked again once her deck is down.
 	made += sea_crossing_build_vehicles(R, pivot)
-	sea_crossing_couple_tanks(R, made + hold_made + upper_made, pivot)
+	sea_crossing_couple_tanks(R, made + hold_made + upper_made, pivot, engines)
 	// Each ladder finds its other end; one with none (its hold could not be
 	// hollowed or its upper deck built here) is taken down.
 	for (var/obj/structure/multiz/ladder/LD in made + hold_made + upper_made)
@@ -1070,17 +1071,18 @@ var/global/list/sea_crossing_marked = list()
 // Builds one deck entry E at T. in_hold: T is a tile of her hold, and a floor
 // hollows it first. Returns what was made, or null.
 /// Builds the object or mob for one saved entry E on turf T and returns it.
-/proc/sea_crossing_build_entry(list/E, turf/T, skip_mobs = FALSE, in_hold = FALSE, list/electrical = null)
-	if (!electrical?[E])
-		return sea_crossing_make_entry(E, T, skip_mobs, in_hold)
+/proc/sea_crossing_build_entry(list/E, turf/T, skip_mobs = FALSE, in_hold = FALSE, list/electrical = null, list/engines = null)
 	var/atom/movable/part
-	if (E[1] == "i")
+	if (electrical?[E] && E[1] == "i")
 		// A standard riser normally searches its new surroundings in after_load.
 		// A crossing restores only the connections recorded aboard this hull.
 		part = sea_wiring_build_riser(E, T)
 	else
 		part = sea_crossing_make_entry(E, T, skip_mobs, in_hold)
-	electrical[E] = part
+	if (electrical?[E])
+		electrical[E] = part
+	if (engines && E[1] == "e" && part)
+		engines[E] = part
 	return part
 
 /// Constructs one validated deck entry during arrival.

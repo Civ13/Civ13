@@ -72,18 +72,12 @@
 			spawn(3000)
 				if (stat == DEAD) // a corpse keeps its sprite
 					return
-				if (female)
-					babydeer = FALSE
-					icon_state = "deer_f"
-					icon_living = "deer_f"
-					icon_dead = "deer_f_dead"
-					mob_size = MOB_LARGE
-				else
-					babydeer = FALSE
-					icon_state = "deer_m"
-					icon_living = "deer_m"
-					icon_dead = "deer_m_dead"
-					mob_size = MOB_LARGE
+				babydeer = FALSE
+				icon_state = initial(icon_state)
+				icon_living = initial(icon_living)
+				icon_dead = initial(icon_dead)
+				mob_size = initial(mob_size)
+				meat_amount = initial(meat_amount)
 
 
 /mob/living/simple_animal/deer/Life()
@@ -215,8 +209,8 @@
 	name = "dik-dik doe"
 	icon_state = "dikdik_female"
 	icon_living = "dikdik_female"
-	icon_dead = "reindeer_f_dead"
-	icon_gib = "reindeer_f_dead"
+	icon_dead = "dikdik_dead"
+	icon_gib = "dikdik_dead"
 	mob_size = MOB_SMALL
 	female = TRUE
 

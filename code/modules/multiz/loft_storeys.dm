@@ -171,6 +171,10 @@ var/global/loft_wall_epoch = 0
 		LAZYREMOVE(loft_wall_pieces, src)
 		loft_wall_epoch++
 
+/// Returns TRUE when loose things on this floor fall once the last floor of its storey on the tile goes.
+/obj/structure/loft/proc/drops_items_when_gone()
+	return TRUE
+
 /obj/structure/loft/Destroy()
 	loft_unregister()
 	// The last floor on this tile going: loose things up here fall to the room below.
@@ -181,7 +185,7 @@ var/global/loft_wall_epoch = 0
 			if (other != src && !QDELETED(other) && other.storey == storey)
 				others = TRUE
 				break
-		if (!others)
+		if (!others && drops_items_when_gone())
 			for (var/obj/item/I in T)
 				if (I.loft_item && storey_of(I) == storey)
 					I.loft_item_lift()
@@ -1765,8 +1769,9 @@ var/global/list/loft_treads = null
 				to_chat(src, SPAN_WARNING(why))
 			return FALSE
 		return loft_descend(S)
-	// Under the water, the water ahead is laid as it is reached (storey_sea_diving.dm).
-	if (istype(loft_floor, /obj/structure/loft/sea_water))
+	// Under the water, the water ahead is laid as it is reached (storey_sea_diving.dm),
+	// also stepping out of a rock gallery that opens onto it.
+	if (loft_floor.storey < 0 && (istype(loft_floor, /obj/structure/loft/sea_water) || loft_floor.earth_bound))
 		sea_storey_piece(dest, loft_floor.storey)
 	// A shut door or a railing on this storey's tile edge (storey_fittings.dm).
 	var/obj/structure/loft/L = storey_fitting_edge_blocks(here, dest, loft_floor.storey) ? null : loft_walkable(dest, src, loft_floor.storey)

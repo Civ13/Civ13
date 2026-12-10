@@ -54,6 +54,6 @@ class HullDepth(unittest.TestCase):
         self.assertIn('iscovered() && !submerged_built_hull_deck(src)', layer)
         self.assertIn('from.iscovered() && !submerged_built_hull_deck(from)', layer)
         drowning = (ROOT / 'code/game/mob/living/carbon/human/human_helpers.dm').read_text()
-        self.assertIn('on_sunken_deck && !free_diving && !seabed_diving_rating()', drowning)
+        self.assertIn('(on_sunken_deck || sea_storey_under(src)) && !free_diving && !seabed_diving_rating()', drowning)
         self.assertIn('if (exposed_seabed && !seabed_diving_rating())', drowning)
         self.assertIn('var/datum/craft/C = craft_holding(T)', depth)

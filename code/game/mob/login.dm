@@ -51,6 +51,7 @@
 		client.images = null				//remove the images such as AIs being unable to see runes
 		client.turret_images_shown = null
 		client.vehicle_roof_images_shown = null
+		client.faction_hud_images_shown = null
 		if (s_active)
 			s_active.close(src)
 		client.view = client.default_view()

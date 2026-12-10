@@ -103,7 +103,8 @@ var/probe_runtime_error = FALSE
 	var/mob/living/human/B = probe_body(4, "Bea")
 	B.SetWeakened(8)
 	spawn(5)
-		B.Weaken(12)
+		// Even when strength divides the duration by three, nine exceeds the original eight.
+		B.Weaken(27)
 	probe_check(!B.try_get_up() && B.weakened, "a fresh knockdown during the attempt ends it")
 
 /proc/pressure_checks()
@@ -119,6 +120,7 @@ var/probe_runtime_error = FALSE
 	probe_check(C.try_self_pressure("r_arm") && RA.applied_pressure == C && C.self_pressure_l == RA, "the other hand holds a second bleed")
 	probe_check(LL.applied_pressure == C, "both bleeds stay held, one per hand")
 	var/obj/item/organ/external/CH = probe_bleed(C, "chest")
+	probe_check(!C.self_grab("r_arm") && C.self_pressure_l == RA && RA.applied_pressure == C && !CH.applied_pressure && LL.applied_pressure == C, "aiming again at the held wound keeps both hands in place despite a third bleed")
 	probe_check(C.try_self_pressure("chest") && CH.applied_pressure == C && !RA.applied_pressure && C.self_pressure_l == CH, "pressing elsewhere moves that hand")
 	probe_check(C.check_pressure(C, "l_leg", "r_hand"), "an empty hand keeps holding")
 	var/obj/item/weapon/flint/rock = new(C)
@@ -211,7 +213,10 @@ var/probe_runtime_error = FALSE
 	F.hand = 1
 	probe_check(F.try_self_pressure("r_arm") && F.self_brace_l == RA && F.self_brace_r == CH, "the other hand holds the broken arm")
 	LL.fracture()
+	probe_check(!F.self_grab("r_arm") && F.self_brace_l == RA && F.self_brace_r == CH && LL.is_broken(), "clicking the braced arm again keeps both hands in place despite another loose fracture")
+	F.try_self_pressure("r_arm")
 	LL.status |= ORGAN_BLEEDING
+	probe_check(!F.self_grab("r_arm") && F.self_brace_l == RA && F.self_brace_r == CH && !LL.applied_pressure, "a bleed elsewhere does not move the hand from the selected fracture")
 	probe_check(F.try_self_pressure("l_leg") && LL.applied_pressure == F && !F.self_brace_l && !LL.is_broken(), "pressing on a bleeding break also holds the bone")
 	LL.status &= ~ORGAN_BLEEDING
 	F.check_pressure(F, "l_leg", "l_hand")

@@ -30,33 +30,45 @@ public static class HostSettings {
     // Rewrites the group config with the new value, keeping every other setting.
     public static void SetShutdownWarningSeconds(HostGroup group, int seconds) {
         if (seconds is < 0 or > MaxShutdownWarningSeconds) throw new InvalidDataException("The players' warning must be 0 to 3600 seconds.");
-        if (JsonNode.Parse(File.ReadAllText(group.Config)) is not JsonObject root) throw new InvalidDataException(group.Config + " is not a JSON object.");
+        var (root, original) = ReadGroup(group);
         root["shutdown_warning_seconds"] = seconds;
-        WriteGroup(group, root);
+        WriteGroup(group, root, original);
     }
+
+    private static (JsonObject Root, string Original) ReadGroup(HostGroup group) {
+        var original = File.ReadAllText(group.Config);
+        if (JsonNode.Parse(original) is not JsonObject root)
+            throw new InvalidDataException(group.Config + " is not a JSON object.");
+        return (root, original);
+    }
+
     // The group config is replaced whole, and the host service and every host script read it: Windows refuses
     // the replace while one of them has it open, which lost the setting with an access-denied error. Tried again
     // for a second, as gaia_host.py replace_file does for the status files.
-    internal static void WriteGroup(HostGroup group, JsonObject root) {
-        // Taken right after the caller's read: a retry must never install that read over a newer file.
-        var read = File.GetLastWriteTimeUtc(group.Config);
-        var temporary = group.Config + ".tmp";
-        File.WriteAllText(temporary, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
-        ReplaceFile(temporary, group.Config, () => File.GetLastWriteTimeUtc(group.Config) == read);
+    private static void WriteGroup(HostGroup group, JsonObject root, string original) {
+        var temporary = group.Config + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try {
+            File.WriteAllText(temporary, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+            ReplaceFile(temporary, group.Config, () => File.ReadAllText(group.Config) == original);
+        } finally {
+            try { File.Delete(temporary); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
     }
 
-    // unchanged: asked before each further attempt; false means someone else (a port change, another setting)
-    // wrote the file while this write waited, so it is given up instead of undoing theirs.
+    // Check the original contents before the first move and each retry.
     internal static void ReplaceFile(string temporary, string path, Func<bool>? unchanged = null, int attempts = 20) {
         for (var attempt = 1; ; attempt++) {
-            try { File.Move(temporary, path, true); return; }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < attempts && File.Exists(temporary)) {
-                Thread.Sleep(50);
-                if (unchanged != null && !unchanged()) {
-                    try { File.Delete(temporary); } catch (Exception inner) when (inner is IOException or UnauthorizedAccessException) { }
-                    throw new IOException(Path.GetFileName(path) + " was changed by something else while saving. Nothing was saved; try again.");
+            try {
+                if (unchanged == null || unchanged()) {
+                    File.Move(temporary, path, true);
+                    return;
                 }
             }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < attempts && File.Exists(temporary)) {
+                Thread.Sleep(50);
+                continue;
+            }
+            throw new IOException(Path.GetFileName(path) + " was changed by something else while saving. Nothing was saved; try again.");
         }
     }
 
@@ -77,7 +89,7 @@ public static class HostSettings {
 
     // Returns true when turning it on also set "fetch": "origin" and "revision": "origin/master".
     public static bool SetUpdateWhenEmpty(HostGroup group, bool on) {
-        if (JsonNode.Parse(File.ReadAllText(group.Config)) is not JsonObject root) throw new InvalidDataException(group.Config + " is not a JSON object.");
+        var (root, original) = ReadGroup(group);
         root["update_when_empty"] = on;
         var followed = false;
         if (on && !(root["fetch"] is JsonValue fetch && fetch.TryGetValue<string>(out var remote) && remote.Length > 0)) {
@@ -85,7 +97,7 @@ public static class HostSettings {
             root["revision"] = "origin/master";
             followed = true;
         }
-        WriteGroup(group, root);
+        WriteGroup(group, root, original);
         return followed;
     }
 
@@ -116,12 +128,12 @@ public static class HostSettings {
     public static void SetDailyMaintenance(HostGroup group, bool enabled, string time, int warningMinutes) {
         if (!MaintenanceTime.IsMatch(time)) throw new InvalidDataException("The maintenance time must be HH:MM (24-hour).");
         if (warningMinutes is < 0 or > MaxMaintenanceWarningMinutes) throw new InvalidDataException("The players' countdown must be 0 to 60 minutes.");
-        if (JsonNode.Parse(File.ReadAllText(group.Config)) is not JsonObject root) throw new InvalidDataException(group.Config + " is not a JSON object.");
+        var (root, original) = ReadGroup(group);
         if (root["maintenance"] is not JsonObject settings) root["maintenance"] = settings = new JsonObject();
         settings["enabled"] = enabled;
         settings["time"] = time;
         settings["warning_minutes"] = warningMinutes;
-        WriteGroup(group, root);
+        WriteGroup(group, root, original);
     }
 
     // Start region: where new characters start, and fallen ones whose bed does not keep their home (the group
@@ -133,8 +145,11 @@ public static class HostSettings {
 
     // The mainland, the current start region (the mainland unless start_region names another) and every region
     // a new character may start in, in the group's order.
-    public static (string Mainland, string Current, IReadOnlyList<StartChoice> Choices) StartRegion(HostGroup group) {
-        if (JsonNode.Parse(File.ReadAllText(group.Config)) is not JsonObject root || root["regions"] is not JsonArray regions)
+    public static (string Mainland, string Current, IReadOnlyList<StartChoice> Choices) StartRegion(HostGroup group) =>
+        StartRegion(JsonNode.Parse(File.ReadAllText(group.Config)) as JsonObject);
+
+    private static (string Mainland, string Current, IReadOnlyList<StartChoice> Choices) StartRegion(JsonObject? root) {
+        if (root?["regions"] is not JsonArray regions)
             throw new InvalidDataException("The group config lists no regions.");
         var choices = new List<StartChoice>();
         string? first = null;
@@ -153,12 +168,12 @@ public static class HostSettings {
     // Rewrites the group config with the new start region, keeping every other setting. Choosing the mainland
     // removes the key, so the start follows the mainland again if it ever moves.
     public static void SetStartRegion(HostGroup group, string id) {
-        var (mainland, _, choices) = StartRegion(group);
+        var (root, original) = ReadGroup(group);
+        var (mainland, _, choices) = StartRegion(root);
         if (!choices.Any(choice => choice.Id == id)) throw new InvalidDataException(id + " is not a region new characters can start in.");
-        if (JsonNode.Parse(File.ReadAllText(group.Config)) is not JsonObject root) throw new InvalidDataException(group.Config + " is not a JSON object.");
         if (id == mainland) root.Remove("start_region");
         else root["start_region"] = id;
-        WriteGroup(group, root);
+        WriteGroup(group, root, original);
     }
 
     // Travel starts: a traveller bound for a land that is not running starts it, the way one bound for a sleeping
@@ -183,14 +198,15 @@ public static class HostSettings {
     // Rewrites the group config with keep_down set on the named regions and removed from the rest, keeping every
     // other setting.
     public static void SetKeptDown(HostGroup group, IReadOnlyCollection<string> keptDown) {
-        if (JsonNode.Parse(File.ReadAllText(group.Config)) is not JsonObject root || root["regions"] is not JsonArray regions)
+        var (root, original) = ReadGroup(group);
+        if (root["regions"] is not JsonArray regions)
             throw new InvalidDataException(group.Config + " lists no regions.");
         foreach (var node in regions) {
             if (node is not JsonObject region || Text(region["id"]) is not { } id) continue;
             if (keptDown.Contains(id) && Text(region["kind"]) != "GATEWAY") region["keep_down"] = true;
             else region.Remove("keep_down");
         }
-        WriteGroup(group, root);
+        WriteGroup(group, root, original);
     }
 
     // Ready lands (group config ready_neighbours, default on, and cold_after_minutes, default 15; Val, 2026-11-22): a land
@@ -210,10 +226,10 @@ public static class HostSettings {
 
     public static void SetReadiness(HostGroup group, bool on, int coldAfterMinutes) {
         if (coldAfterMinutes is < 0 or > MaxColdAfterMinutes) throw new InvalidDataException("Cold storage must be 0 to 1440 minutes.");
-        if (JsonNode.Parse(File.ReadAllText(group.Config)) is not JsonObject root) throw new InvalidDataException(group.Config + " is not a JSON object.");
+        var (root, original) = ReadGroup(group);
         root["ready_neighbours"] = on;
         root["cold_after_minutes"] = coldAfterMinutes;
-        WriteGroup(group, root);
+        WriteGroup(group, root, original);
     }
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;

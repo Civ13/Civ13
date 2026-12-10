@@ -35,15 +35,20 @@ def isolate(stage):
     # Exercise the same link code with a headless client and a controlled relay result.
     event = stage / 'code/modules/persistence/region_event.dm'
     source = event.read_text(encoding='utf-8')
-    declaration = '/proc/region_event_link(client/C, id)'
-    transport = 'shard_group.send_player(C, id, TRUE)'
+    declaration = '/proc/region_event_link(client/C, id, mode = null)'
+    boundaries = {
+        'shard_group.prepare_player_link(C, id, TRUE)': 'C.prepare_link(id)',
+        'shard_group.open_player_link(C, url)': 'C.open_link(url)',
+        'region_event.tell(': 'probe_event_deliver(',
+    }
     start = source.index(declaration + '\n')
     end = source.index('\n//', start)
     link = source[start:end]
-    if link.count(transport) != 1:
-        raise RuntimeError('Event link transport boundary changed')
-    link = link.replace(declaration, '/proc/probe_event_link(datum/event_link_probe_client/C, id)')
-    link = link.replace(transport, 'C.send_player(id, TRUE)')
+    link = link.replace(declaration, '/proc/probe_event_link(datum/event_link_probe_client/C, id, mode = null)')
+    for original, replacement in boundaries.items():
+        if link.count(original) != 1:
+            raise RuntimeError(f'Event link boundary changed: {original}')
+        link = link.replace(original, replacement)
     event.write_text(source[:end] + '\n' + link + source[end:], encoding='utf-8')
     dme = stage / 'civ13.dme'
     lines = [line for line in dme.read_text(encoding='utf-8').splitlines()
@@ -59,7 +64,7 @@ def isolate(stage):
         sender = source[start:end].replace(f'/proc/{name}(', f'/proc/probe_{name}(')
         sender = sender.replace('var/client/C in ', 'var/datum/event_trip_client/C in ')
         sender = sender.replace('region_event.tell(', 'probe_event_deliver(')
-        sender = sender.replace('region_event_link(C, ', 'C.link_to(')
+        sender = sender.replace('region_event_link(C, ', 'probe_event_link(C, ')
         source = source[:end] + '\n\n' + sender + source[end:]
     event.write_text(source, encoding='utf-8')
 

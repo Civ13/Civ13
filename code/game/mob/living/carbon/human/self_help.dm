@@ -146,8 +146,9 @@
 /mob/living/human/proc/self_pressure_zone(target_zone, pressing_hand)
 	var/list/blocked = self_pressure_blocked_limbs(pressing_hand)
 	var/obj/item/organ/external/aimed = get_organ(target_zone)
-	if (aimed && (aimed.status & ORGAN_BLEEDING) && !(aimed.limb_name in blocked) && !aimed.applied_pressure)
-		return aimed.limb_name
+	if (aimed && (aimed.status & ORGAN_BLEEDING) && !(aimed.limb_name in blocked))
+		if (!aimed.applied_pressure || self_pressure_hand_limb(pressing_hand) == aimed)
+			return aimed.limb_name
 	var/best_zone = null
 	var/best_damage = -1
 	for (var/obj/item/organ/external/E in organs)
@@ -181,7 +182,7 @@
 		return FALSE
 	// Aimed at a broken bone that isn't bleeding: hold it still instead.
 	var/obj/item/organ/external/aimed_bone = get_organ(target_zone)
-	if (aimed_bone && !(aimed_bone.status & ORGAN_BLEEDING) && self_brace_reachable(aimed_bone, pressing_hand))
+	if (aimed_bone && !(aimed_bone.status & ORGAN_BLEEDING) && self_brace_reachable(aimed_bone, pressing_hand, TRUE))
 		return self_brace(aimed_bone, pressing_hand)
 	// Each hand holds one bleed: pressing elsewhere moves this hand there.
 	var/obj/item/organ/external/held = self_pressure_hand_limb(pressing_hand)
@@ -268,13 +269,13 @@
 
 // Holding a broken bone still with a free hand: a temporary splint. It lasts
 // while the hand stays empty and the bone is still broken and unsplinted.
-/// Returns TRUE when E is a broken, unsplinted limb that which_hand can brace.
-/mob/living/human/proc/self_brace_reachable(obj/item/organ/external/E, which_hand)
+/// Returns TRUE when this hand can brace the unsplinted fracture. include_current also accepts this hand's existing brace.
+/mob/living/human/proc/self_brace_reachable(obj/item/organ/external/E, which_hand, include_current = FALSE)
 	if (!E || E.owner != src || !(E.status & ORGAN_BROKEN) || (E.status & ORGAN_SPLINTED))
 		return FALSE
 	if (E.limb_name in self_pressure_blocked_limbs(which_hand))
 		return FALSE
-	return !E.hand_braced()
+	return !E.hand_braced() || (include_current && self_brace_hand_limb(which_hand) == E)
 
 // The aimed broken limb, otherwise the worst loose break this hand can reach.
 /// Returns the limb to brace with which_hand, preferring the one aimed at in target_zone.

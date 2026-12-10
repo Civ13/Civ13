@@ -674,7 +674,8 @@
 		life_water_refresh()
 		return
 	var/exposed_seabed = on_sunken_deck || (sea_layer_cell(T) && !T.iscovered()) || sea_storey_under(src)
-	if (on_sunken_deck && !free_diving && !seabed_diving_rating() && stat != DEAD)
+	// A sunken deck, or a sealed suit failing down the water storeys: hold your breath.
+	if ((on_sunken_deck || sea_storey_under(src)) && !free_diving && !seabed_diving_rating() && stat != DEAD)
 		free_diving = TRUE
 		if (swim_breath < 0)
 			swim_breath = max(1, round(swim_breath_max() / 2))

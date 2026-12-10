@@ -120,6 +120,20 @@ assert(text(fuel.get('obtain')).includes('load it with 2 to 20 more logs'));
 assert(text(fuel.get('obtain')).includes('let it burn until its fuel runs out'));
 fuel.run('resource("/obj/item/clothing/accessory/storage/belt_pouch/fire_pouch")');
 assert(text(fuel.get('obtain')).includes('use the held item on that garment'));
+const fibers=boot(catalog);
+fibers.run('resource("/material/rettedfabric")');
+const fabricRoute=name=>fibers.get('obtain').children.find(n=>text(n).includes(name));
+const lintRoute='Twist textile lint into retted fabric';
+const troughRoute=fabricRoute('Soak fibre in a retting trough');
+assert(fabricRoute(lintRoute) && troughRoute,'retted fabric shows two distinct acquisition routes');
+for(const phrase of ['30 units of water','25 seconds','Resource Processing','Weaving'])
+  assert(text(troughRoute).includes(phrase), 'trough route describes '+phrase);
+troughRoute.children.find(n=>n.textContent==='Needs: retting trough').onclick();
+assert.equal(fibers.get('search').value,'/obj/structure/converter/retting_trough');
+fibers.run('resource("/material/rettedfabric")');
+fabricRoute(lintRoute).children.find(n=>n.textContent==='Needs: textile lint').onclick();
+assert.equal(fibers.get('search').value,'/obj/item/stack/textile_lint');
+assert(text(fibers.get('obtain')).includes('work it by hand three times'));
 const ironSmelting=boot(catalog);
 for(const [query,resourceId,phrases] of [
   ['iron sponge','/obj/item/stack/ore/iron_sponge',['2 fuel plus 1 per iron ore','charcoal gives 2.5','12 logs or 5 charcoal','0.5 per iron sand']],

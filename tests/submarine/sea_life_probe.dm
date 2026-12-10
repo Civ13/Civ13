@@ -201,9 +201,11 @@ var/sea_life_runtime_error = FALSE
 	var/turf/visitor = locate(5, 5, 1)
 	var/list/visitors = list(visitor)
 	var/placed = 0
-	for (var/i = 1, i <= 8, i++)
+	// Site searches sample the ring and can miss a valid eel crevice for several cycles.
+	for (var/i = 1, i <= 128 && placed < 6, i++)
 		placed += sea_life_cycle(visitors)
 	var/total = 0
+	var/list/kind_counts = list()
 	var/good = TRUE
 	var/near = TRUE
 	var/list/bad = list()
@@ -211,6 +213,7 @@ var/sea_life_runtime_error = FALSE
 		if (S.stat == DEAD || !S.loc)
 			continue
 		total++
+		kind_counts[S.type] += 1
 		var/zone = sea_zone_of(get_turf(S))
 		if (!sea_life_in_water(S) || zone < S.zone_min || zone > S.zone_max)
 			good = FALSE
@@ -221,6 +224,7 @@ var/sea_life_runtime_error = FALSE
 		if (get_dist(S, visitor) > 24 || get_dist(S, visitor) < 11)
 			near = FALSE
 	sea_life_check(placed == total && total == 6, "a diver gets a small share of each kind around them ([total] placed): [sea_life_last_report]")
+	sea_life_check(kind_counts[/mob/living/simple_animal/sea/shoal] == 3 && kind_counts[/mob/living/simple_animal/sea/reef_eel] == 1 && kind_counts[/mob/living/simple_animal/sea/kelp_turtle] == 2, "the share contains three shoal fish, one reef eel and two kelp turtles")
 	sea_life_check(near, "they appear in a ring just out of the diver's sight")
 	sea_life_check(good, "every animal spawns in open water of its own zones, eels against rock [jointext(bad, "; ")]")
 	sea_life_check(sea_life_cycle(visitors) == 0, "a full share spawns nothing more")

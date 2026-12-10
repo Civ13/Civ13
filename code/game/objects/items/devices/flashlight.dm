@@ -304,7 +304,8 @@
 			H.throw_mode_on()
 		var/call_in_time_offset = rand(-30,30)
 		sleep((call_in_time + call_in_time_offset))
-		activate_signal()
+		if(on)
+			activate_signal()
 
 /// Returns the aircraft name for the faction of H calling the strike.
 /obj/item/flashlight/flare/signal/proc/get_faction_aircraft(var/mob/living/human/H)
