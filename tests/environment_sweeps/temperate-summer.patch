@@ -1,0 +1,10 @@
+--- a/weather.dm
++++ b/weather.dm
+@@ -270 +270 @@
+-						if ("Dry Season", "FALL", "SPRING")
++						if ("Dry Season", "FALL", "SPRING", "SUMMER")
+@@ -284,4 +283,0 @@
+-						if ("SUMMER")
+-							A.icon_state = ""
+-							A.weather = WEATHER_NONE
+-							A.weather_intensity = weather_intensity
