@@ -2097,6 +2097,8 @@ var/naval_runtime_error = FALSE
 		GLOB.destroyed_event = new
 		movementMachine = new
 		map = new /obj/map_metadata/naval_probe
+		// This fixture models Gaia's sea layer; the water storeys have their own probes (sea_storey_dive_probe.dm).
+		map.storey_diving = FALSE
 		naval_check(!world.port, "fixture has no listening port")
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
