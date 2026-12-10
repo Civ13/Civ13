@@ -224,14 +224,18 @@
 
 	var/datum/playingcard/card = to_discard[discarding]
 
-	var/obj/item/weapon/hand/H = new(loc)
+	var/turf/destination = get_step(usr, usr.dir)
+	if (!destination)
+		to_chat(usr, SPAN_WARNING("There is nowhere to place a card in that direction."))
+		return
+
+	var/obj/item/weapon/hand/H = new(destination)
 	H.cards += card
 	cards -= card
 	H.concealed = FALSE
 	H.update_icon()
 	update_icon()
 	usr.visible_message("\The [usr] plays \the [discarding].")
-	H.loc = get_step(usr,usr.dir)
 
 	if (!cards.len)
 		qdel(src)

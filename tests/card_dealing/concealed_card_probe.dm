@@ -50,6 +50,7 @@ var/card_probe_runtime = FALSE
 		new /obj/map_metadata/concealed_card_probe
 		card_probe_check(!world.port, "the probe closed its listening port")
 		card_probe_labels()
+		card_probe_discard()
 	catch(var/exception/e)
 		card_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = card_probe_checks, "failures" = card_probe_failures, "runtime_error" = card_probe_runtime, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -97,3 +98,31 @@ var/card_probe_runtime = FALSE
 	card_probe_check(!findtext(restored.name, queen.name) && restored.desc != queen.desc, "a legacy save no longer exposes the face-down card's identity")
 	restored.attack_self(player)
 	card_probe_check(restored.name == queen.name && restored.desc == queen.desc, "revealing the loaded card restores its original identity")
+
+/proc/card_probe_discard()
+	var/turf/edge = locate(world.maxx, 3, 1)
+	var/mob/living/human/concealed_card_probe/player = new(edge)
+	var/obj/item/weapon/hand/held = new(player)
+	var/datum/playingcard/selected = new
+	selected.name = "Ace of hearts"
+	var/datum/playingcard/other = new
+	other.name = "Joker"
+	held.cards += selected
+	held.cards += other
+	var/datum/agent_character/choices = new
+	agent_characters[player] = choices
+	usr = player
+	player.dir = EAST
+	choices.pending_choice_until = world.time + 120
+	choices.pending_choice = selected.name
+	held.discard()
+	card_probe_check(held.cards.len == 2 && (selected in held.cards) && (other in held.cards), "outward Discard preserves the hand at the map edge")
+	player.dir = WEST
+	choices.pending_choice = selected.name
+	held.discard()
+	usr = null
+	var/turf/destination = get_step(player, WEST)
+	var/obj/item/weapon/hand/played = locate() in destination
+	card_probe_check(held.cards.len == 1 && (other in held.cards), "a valid Discard removes only the chosen card")
+	card_probe_check(played && !played.concealed && played.cards.len == 1 && (selected in played.cards), "the chosen card lands face up in front of the player")
+	agent_characters -= player
