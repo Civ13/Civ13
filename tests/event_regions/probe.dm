@@ -58,12 +58,15 @@ var/event_regions_probe_checks = 0
 /datum/event_link_probe_client/proc/owner_key()
 	return owner_key_for(ckey, slot)
 
-/datum/event_link_probe_client/proc/send_player(id, wake)
+/datum/event_link_probe_client/proc/prepare_link(id)
 	if(delay_failure)
 		delay_failure = FALSE
 		sleep(2)
 		return FALSE
-	return accept
+	return accept ? id : null
+
+/datum/event_link_probe_client/proc/open_link(url)
+	return !!url
 
 /proc/event_regions_probe_failed_links()
 	var/datum/event_link_probe_client/C = new
@@ -205,11 +208,13 @@ var/event_regions_probe_checks = 0
 	var/linked_to
 	var/attempted
 	var/wait_for_relay = FALSE
-	send_player(id, wake)
+	prepare_link(id)
 		attempted = id
 		if(wait_for_relay) sleep(2)
+		return ..()
+	open_link(url)
 		if(!..()) return FALSE
-		linked_to = id
+		linked_to = url
 		return TRUE
 
 // Only client I/O and the transport are substituted. Both worlds' ordinary
@@ -226,11 +231,37 @@ var/event_regions_probe_checks = 0
 	shard_group.kind = kind
 	return result["ok"]
 
+/proc/probe_event_refused_bed_return()
+	var/datum/event_trip_client/C = new
+	C.ckey = "cedar"
+	var/mob/living/human/H = event_regions_probe_actor(14, 14, C.owner_key())
+	var/turf/departure = H.loc
+	var/obj/structure/bed/bed = new(locate(15, 15, 1))
+	bed.persistence_bed_owner_ckey = H.persistence_owner_ckey
+	var/obj/item/weapon/hammer/item = new(H)
+	C.mob = H
+	shard_group.region = "land"
+	shard_group.kind = "LAND"
+	probe_region_event_send(null, list(C), "fair", "spot")
+	var/obj/structure/event_stash/chosen = event_stash_of(H.persistence_owner_ckey)
+	event_regions_probe_assert(C.linked_to == "fair" && chosen?.body() == H && chosen.return_mode == "spot", "sent_with_spot_selected")
+	event_regions_probe_assert(bed.valid_character_bed(H) && persistence_character_turf_safe(departure, H), "both_return_tiles_usable")
+	shard_group.region = "fair"
+	shard_group.kind = "EVENT"
+	C.accept = FALSE
+	C.linked_to = null
+	probe_region_event_send_home(null, list(C), "bed")
+	event_regions_probe_assert(!C.linked_to && C.attempted == "land" && chosen.body() == H, "admin_bed_link_refused")
+	C.accept = TRUE
+	probe_region_event_send_home(null, list(C), null)
+	event_regions_probe_assert(C.linked_to == "land" && chosen.release() && H.loc == departure && item.loc == H, "leave_after_refused_bed_returns_to_spot")
+
 /proc/probe_event_trip_origins()
 	shard_group.enabled = TRUE
 	shard_group.peers = list("land" = list("kind" = "LAND", "state" = "UP"), "fair" = list("kind" = "EVENT", "state" = "UP"))
 	text2file("disposable-event-fixture", "config/event-token.txt")
 	event_regions_probe_assert(region_event.configure(), "event_configured")
+	probe_event_refused_bed_return()
 	var/datum/event_trip_client/C = new
 	for(var/slot in 1 to 2)
 		shard_group.region = "land"

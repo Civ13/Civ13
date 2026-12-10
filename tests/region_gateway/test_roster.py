@@ -94,7 +94,7 @@ class GatewayRosterTests(unittest.TestCase):
         self.assertNotIn("shard_group.peers[shard_group.start_region]", address)
 
     def test_expected_slot_is_only_a_negative_gate(self):
-        send = proc(RELAY, "/datum/shard_group/proc/send_player(")
+        send = proc(RELAY, "/datum/shard_group/proc/prepare_player_link(")
         self.assertIn('character_expected_slot=[expected_slot]', send)
         self.assertIn('byond://[peer["address"]][slot_check]', send)
         self.assertIn('byond://[relay][slot_check]', send)
