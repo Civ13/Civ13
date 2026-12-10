@@ -25,7 +25,7 @@
 /mob/living/human/proc/free_dive_zone_limit()
 	if (scuba_ready())
 		return SEA_ZONE_OPEN // breathing from a scuba set (scuba.dm)
-	if (diving_bell_near(get_turf(src)))
+	if (diving_bell_near(get_turf(src), storey_of(src)))
 		return SEA_ZONE_OPEN // working from a diving bell (diving_bell.dm)
 	return swimming_skill() >= FREE_DIVE_OPEN_SKILL ? SEA_ZONE_OPEN : SEA_ZONE_SHELF
 
@@ -181,7 +181,7 @@
 	if (nitrogen_load > 0)
 		scuba_nitrogen_step(T, FALSE)
 	// Standing in a diving bell: breathe its air (diving_bell.dm).
-	var/obj/structure/diving_bell/bell = diving_bell_at(T)
+	var/obj/structure/diving_bell/bell = diving_bell_at(T, storey_of(src))
 	if (bell && bell.breathe())
 		swim_refill_breath()
 		swim_train(T, sea_zone_of(T) >= SEA_ZONE_OPEN ? FREE_DIVE_OPEN_TRAIN : 1)

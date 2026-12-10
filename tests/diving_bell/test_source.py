@@ -31,10 +31,10 @@ class DivingBellSource(unittest.TestCase):
     def test_free_diving_hooks(self):
         free = read(FREE)
         limit = free.split('/mob/living/human/proc/free_dive_zone_limit()', 1)[1].split('\n/', 1)[0]
-        self.assertIn('diving_bell_near(get_turf(src))', limit)
+        self.assertIn('diving_bell_near(get_turf(src), storey_of(src))', limit)
         tick = free.split('/mob/living/human/proc/free_dive_tick(', 1)[1].split('\n/', 1)[0]
-        self.assertIn('diving_bell_at(T)', tick)
-        self.assertLess(tick.index('diving_bell_at(T)'), tick.index('swim_breath = max(0, swim_breath - 1)'))
+        self.assertIn('diving_bell_at(T, storey_of(src))', tick)
+        self.assertLess(tick.index('diving_bell_at(T, storey_of(src))'), tick.index('swim_breath = max(0, swim_breath - 1)'))
 
     def test_lazy_list_and_unsaved_couplings(self):
         text = read('code/modules/1713/diving_bell.dm')

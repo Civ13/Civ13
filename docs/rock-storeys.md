@@ -494,6 +494,15 @@ dived submarine's bay.
 Probes: `tests/naval_carrier/sea_storey_habitat_probe.dm`; hull docking in
 `tests/naval_carrier/sea_storey_dive_probe.dm`.
 
+A diving bell floating on open deep water over the shelf or open water is
+lowered to the bottom storey of its tile as a fitting of that storey, and the
+swimmers beside it ride it down (`sea_storey_bell_lower` in
+`storey_sea_works.dm`). Divers on its storey breathe in it and work from it
+(`diving_bell_at` and `diving_bell_near` take the diver's storey). It comes
+up where nothing floats or freezes over it, and fills with air again. Air
+pumps reach divers and bells down the water storeys within their usual
+reach across, since everything stays on one level.
+
 Offshore rigs keep their shelf test (distance from real shore, the same
 distances as the seabed's shelf band). Data cable risers and the seabed works
 office's bases are slice 4b.

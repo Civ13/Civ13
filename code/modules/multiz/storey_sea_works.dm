@@ -163,4 +163,42 @@
 	user.sea_storey_depth_news()
 	return TRUE
 
+//////// The diving bell down the water storeys (1713/diving_bell.dm) ////////
+
+/// Returns why bell B can't be lowered from where it floats down the water storeys, or null.
+/proc/sea_storey_bell_lower_refusal(obj/structure/diving_bell/B)
+	var/turf/T = get_turf(B)
+	var/seabed = sea_seabed_storey(T)
+	if (!seabed || B.storey_fitting || !istype(T, /turf/floor/beach/water/deep) || T.iscovered())
+		return "it must float on the open sea, over deep water"
+	if (sea_zone_for_storey(seabed) > SEA_ZONE_OPEN)
+		return "the seabed here is too deep for a bell's line"
+	if (!sea_storey_piece(T, seabed))
+		return "something lies on the seabed under it"
+	return null
+
+/// Lowers bell B to the bottom storey of its tile, with the swimmers beside it. Returns TRUE once down.
+/proc/sea_storey_bell_lower(obj/structure/diving_bell/B)
+	var/turf/T = get_turf(B)
+	var/seabed = sea_seabed_storey(T)
+	var/obj/structure/loft/sea_water/W = sea_storey_piece(T, seabed)
+	if (!W)
+		return FALSE
+	B.storey_fitting_put(seabed)
+	for (var/mob/living/human/H in T)
+		if (H.stat || H.buckled || H.loft_floor || H.aloft_in || H.seabed_diving_rating())
+			continue
+		H.loft_board(W)
+		H.free_diving = TRUE
+		H.swim_breath = H.swim_breath_max()
+		to_chat(H, SPAN_NOTICE("You ride the bell down to the seabed. Breathe in it; work near it."))
+	return TRUE
+
+/// Returns why bell B can't be hauled up from the bottom storey of its tile, or null.
+/proc/sea_storey_bell_raise_refusal(obj/structure/diving_bell/B)
+	var/turf/T = get_turf(B)
+	if (!istype(T, /turf/floor/beach/water/deep) || T.iscovered() || vessel_at(T) || craft_holding(T))
+		return "something floats on the water above it"
+	return null
+
 #undef SEA_STOREY_LINE_REACH

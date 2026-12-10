@@ -29,3 +29,5 @@ From the 1713-1899 gap audit: before Submarines (1903) the only diving was one h
   air to every coupled hose within 10 tiles across, on the pump's level or the one below, and to any
   bell on the seabed in that reach. A hose further away pulls taut and gets nothing.
 - Couplings are not saved: couple the hose again after a restart.
+
+On lands with no sea layer the bell goes down the water storeys to the bottom storey of its tile instead (see `docs/rock-storeys.md`).

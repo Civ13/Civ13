@@ -230,12 +230,41 @@ var/sea_storey_hab_runtime_error = FALSE
 	var/turf/land_at = landing ? landing[1] : null
 	sea_storey_hab_check(landing && landing[2] == storey && !habitat_storey_core_for(land_at, storey) && B.line_down_finish(line_diver) && sea_storey_under(line_diver), "the buoy's line lands a diver in the water by the base ([land_at ? "[land_at.x],[land_at.y] [landing[2]]" : "none"])")
 
+// A diving bell goes down to the bottom storey of its tile (multiz/storey_sea_works.dm).
+/proc/sea_storey_hab_bell()
+	var/turf/T = locate(4, 30, 1)
+	var/bed = sea_seabed_storey(T)
+	sea_storey_hab_check(bed < 0 && sea_zone_for_storey(bed) <= SEA_ZONE_OPEN, "shallow water near the shore for a bell ([bed])")
+	var/obj/structure/diving_bell/B = new(T)
+	var/mob/living/human/sea_storey_hab_probe/rider = new(T)
+	rider.next_calculate_tally = world.time + 100000
+	sea_storey_hab_check(!B.on_seabed() && isnull(B.lower_refusal()), "a bell floating over the shelf may be lowered ([B.lower_refusal()])")
+	sea_storey_hab_check(B.lower() && B.on_seabed() && B.storey_fitting == bed && B.invisibility == storey_hide_level(bed), "it goes down to the bottom storey of its tile")
+	sea_storey_hab_check(storey_of(rider) == bed && rider.free_diving && istype(sea_storey_under(rider), /obj/structure/loft/sea_water/seabed), "a swimmer beside it rides it down")
+	sea_storey_hab_check(diving_bell_at(T, bed) == B && !diving_bell_at(T, 0) && diving_bell_near(locate(5, 30, 1), bed) == B && !diving_bell_near(locate(5, 30, 1), bed + 1), "divers at its storey work from it, nobody above")
+	sea_storey_hab_check(rider.free_dive_zone_limit() == SEA_ZONE_OPEN, "working near it a diver may go as deep as open water")
+	var/full = B.air
+	sea_storey_hab_check(B.breathe() && B.air == full - 1, "it gives a diver in it air")
+	T.ChangeTurf(/turf/floor/beach/water/ice/salty/deep)
+	sea_storey_hab_check(findtext(B.raise_refusal(), "floats"), "ice over it keeps it down ([B.raise_refusal()])")
+	T.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
+	B.air = 5
+	sea_storey_hab_check(isnull(B.raise_refusal()) && B.raise() && !B.on_seabed() && !B.storey_fitting && B.invisibility == 0 && B.air > 5, "hauled up it fills with air again ([B.air])")
+	var/turf/far = locate(39, 16, 1)
+	var/far_bed = sea_seabed_storey(far)
+	var/obj/structure/diving_bell/D = new(far)
+	if (sea_zone_for_storey(far_bed) > SEA_ZONE_OPEN)
+		sea_storey_hab_check(findtext(D.lower_refusal(), "too deep"), "a bell's line does not reach the deep ([D.lower_refusal()])")
+	far.ChangeTurf(/turf/floor/beach/water/ice/salty/deep)
+	sea_storey_hab_check(findtext(D.lower_refusal(), "open sea"), "nor through ice ([D.lower_refusal()])")
+
 /world/New()
 	OpenPort("none")
 	try
 		sea_storey_hab_check(!world.port, "fixture has no listening port")
 		sea_storey_hab_probe()
 		sea_storey_hab_seabase()
+		sea_storey_hab_bell()
 	catch (var/exception/e)
 		sea_storey_hab_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = sea_storey_hab_failures, "runtime_error" = sea_storey_hab_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
