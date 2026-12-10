@@ -181,7 +181,7 @@
 	if (nitrogen_load > 0)
 		scuba_nitrogen_step(T, FALSE)
 	// Standing in a diving bell: breathe its air (diving_bell.dm).
-	var/obj/structure/diving_bell/bell = diving_bell_at(T)
+	var/obj/structure/diving_bell/bell = diving_bell_at(T, sea_storey_under(src) ? storey_of(src) : null)
 	if (bell && bell.breathe())
 		swim_refill_breath()
 		swim_train(T, sea_zone_of(T) >= SEA_ZONE_OPEN ? FREE_DIVE_OPEN_TRAIN : 1)

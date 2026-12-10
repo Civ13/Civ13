@@ -171,6 +171,10 @@ var/global/loft_wall_epoch = 0
 		LAZYREMOVE(loft_wall_pieces, src)
 		loft_wall_epoch++
 
+/// Returns TRUE when loose things on this floor fall once the last floor of its storey on the tile goes.
+/obj/structure/loft/proc/drops_items_when_gone()
+	return TRUE
+
 /obj/structure/loft/Destroy()
 	loft_unregister()
 	// The last floor on this tile going: loose things up here fall to the room below.
@@ -181,7 +185,7 @@ var/global/loft_wall_epoch = 0
 			if (other != src && !QDELETED(other) && other.storey == storey)
 				others = TRUE
 				break
-		if (!others)
+		if (!others && drops_items_when_gone())
 			for (var/obj/item/I in T)
 				if (I.loft_item && storey_of(I) == storey)
 					I.loft_item_lift()

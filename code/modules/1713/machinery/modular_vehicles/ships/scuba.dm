@@ -97,10 +97,15 @@
 // Nitrogen builds in open water and leaves again on the shelf.
 // Only breathing compressed air in open water adds nitrogen; a held breath
 // adds none, while the shelf still releases the load.
+/// Returns the sea zone this diver is in at turf T: their water storey's, or the sea layer's.
+/mob/living/human/proc/dive_zone(turf/T)
+	var/obj/structure/loft/sea_water/W = sea_storey_under(src)
+	return W ? sea_zone_for_storey(W.storey) : hull_depth_zone(T)
+
 /// Updates this human's nitrogen load for one step at turf T.
 /mob/living/human/proc/scuba_nitrogen_step(turf/T, breathing = TRUE)
 	var/before = nitrogen_load
-	if (hull_depth_zone(T) >= SEA_ZONE_OPEN)
+	if (dive_zone(T) >= SEA_ZONE_OPEN)
 		if (!breathing)
 			return
 		nitrogen_load = min(SCUBA_NITROGEN_MAX, nitrogen_load + SCUBA_NITROGEN_OPEN)

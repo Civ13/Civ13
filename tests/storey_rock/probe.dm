@@ -698,6 +698,19 @@ var/storey_rock_probe_checks = 0
 	var/obj/item/stack/material/wood/dropped_log = new(get_turf(diver))
 	dropped_log.loft_item_settle(diver)
 	storey_rock_probe_assert(storey_of(dropped_log) == sea_seabed_storey(get_turf(diver)), "let_go_sinks_to_the_bottom")
+	var/obj/structure/loft/sea_water/log_bed = sea_storey_piece(get_turf(diver), sea_seabed_storey(get_turf(diver)))
+	qdel(log_bed)
+	storey_rock_probe_assert(storey_of(dropped_log) == sea_seabed_storey(get_turf(diver)) && dropped_log.loft_item, "water_taken_up_leaves_the_bottom_alone")
+	storey_rock_probe_assert(diver.dive_zone(get_turf(diver)) == sea_zone_for_storey(-2), "scuba_reads_the_storey_zone")
+	diver.free_diving = FALSE
+	diver.handle_drowning()
+	storey_rock_probe_assert(diver.free_diving && diver.swim_breath > 0, "unsealed_in_the_water_holds_breath")
+	var/obj/structure/diving_bell/bell = new(dive_at)
+	var/bell_why = bell.lower_refusal()
+	storey_rock_probe_assert(isnull(bell_why) && bell.lower() && bell.storey_fitting == dive_bed && bell.on_seabed() && diving_bell_at(dive_at, dive_bed) == bell && !diving_bell_at(dive_at, -1), "bell_lowers_down_the_storeys [bell_why]")
+	bell.air = 10
+	storey_rock_probe_assert(isnull(bell.raise_refusal()) && bell.raise() && !bell.storey_fitting && !bell.on_seabed() && bell.air > 10, "bell_hauls_up_and_fills")
+	qdel(bell)
 	storey_rock_probe_assert(sea_storey_water_c(sea_far, -20) == 4 && sea_storey_water_c(sea_lake, -1) == 10, "water_temperatures")
 	// Ice over the column: still nothing to breathe, and no way up until a hole is cut.
 	var/turf/iced_over = get_turf(diver)
