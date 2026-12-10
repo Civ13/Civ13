@@ -38,9 +38,10 @@ var/containers_probe_runtime = FALSE
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
 		containers_probe_checks()
+		containers_bundle_label_checks()
 	catch(var/exception/e)
 		containers_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
-	text2file(json_encode(list("failures" = containers_probe_failures, "runtime_error" = containers_probe_runtime, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = containers_probe_failures, "runtime_error" = containers_probe_runtime, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
 
 /proc/containers_probe_checks()
@@ -106,3 +107,49 @@ var/containers_probe_runtime = FALSE
 	containers_probe_check(!C.anchored && !C.wall_mount_dir && C.density && !C.pixel_y, "wrench unfastens the cabinet after it is taken down")
 	C.attackby(W, H)
 	containers_probe_check(C.anchored && Z.loc == C && Y.loc == C, "wrench can refasten the cabinet without disturbing filed papers")
+
+/datum/agent_character/bundle_label_probe
+	var/label_answer
+	var/prompted = 0
+
+/datum/agent_character/bundle_label_probe/answer_prompt(message, title, default, kind, list/choices, can_cancel)
+	if (title == "Bundle Labelling")
+		prompted++
+		return label_answer
+	return ..()
+
+/proc/containers_bundle_label_checks()
+	var/turf/spot = locate(3, 3, 1)
+	var/mob/living/human/reader = new(spot)
+	var/datum/agent_character/bundle_label_probe/answers = new
+	answers.body = reader
+	agent_characters[reader] = answers
+	for (var/list/test in list(
+		list("sheet of paper", "sheet of paper", "paper bundle"),
+		list("sheet of paper", "Minutes", "Minutes"),
+		list("Docket", "Minutes", "Docket"),
+		list("paper", "Minutes", "Minutes"),
+		list("paper", "paper", "paper bundle")))
+		var/obj/item/weapon/paper/first = new(reader)
+		var/obj/item/weapon/paper/second = new(reader)
+		first.name = test[1]
+		second.name = test[2]
+		reader.l_hand = first
+		reader.r_hand = second
+		usr = reader
+		first.attackby(second, reader)
+		var/obj/item/weapon/paper_bundle/bundle = reader.l_hand
+		containers_probe_check(istype(bundle) && bundle.pages.len == 2 && bundle.name == test[3], "clipping [test[1]] to [test[2]] gives [test[3]] (actual [bundle?.name])")
+		if (!istype(bundle))
+			return
+		if (test[1] == "sheet of paper" && test[2] == "sheet of paper")
+			answers.label_answer = "Field notes"
+			bundle.rename()
+			containers_probe_check(answers.prompted == 1 && bundle.name == "Field notes", "Rename bundle applies its label")
+			answers.label_answer = ""
+			bundle.rename()
+			containers_probe_check(answers.prompted == 2 && bundle.name == "paper bundle", "clearing the label restores its bundle name (actual [bundle.name])")
+		containers_probe_check(reader.l_hand == bundle && bundle.pages[1] == first && bundle.pages[2] == second && first.loc == bundle && second.loc == bundle, "the held bundle preserves both sheets in original order")
+		reader.drop_from_inventory(bundle)
+		qdel(bundle)
+	usr = null
