@@ -25,6 +25,11 @@
 			table[path] = 2500
 	return table
 
+/proc/stone_crush_weights(obj/item/stack/material/stone/stone, powered)
+	if (istype(stone, /obj/item/stack/material/stone/quarried))
+		return list(/obj/item/stack/ore/glass = powered ? 2500 : 2000)
+	return legacy_gaia_stone_crushing_table(map ? map.ordinal_age : 0, powered)
+
 // Accounted quarry stone can recover sand, never ore. Rubble has a fixed mineral
 // payload from the source tile. Lode ore keeps its own downstream washing route.
 /proc/stone_crush_result(obj/item/stack/S, powered = FALSE, roll = null)
@@ -38,9 +43,7 @@
 		return null
 	if (isnull(roll))
 		roll = rand(1, 10000)
-	if (istype(S, /obj/item/stack/material/stone/quarried))
-		return roll <= (powered ? 2500 : 2000) ? /obj/item/stack/ore/glass : null
-	var/list/table = legacy_gaia_stone_crushing_table(map ? map.ordinal_age : 0, powered)
+	var/list/table = stone_crush_weights(S, powered)
 	for (var/path in table)
 		roll -= table[path]
 		if (roll <= 0)
@@ -56,6 +59,56 @@
 		var/obj/item/stack/quarry_rubble/R = I
 		return !!initial(R.ore_type)
 	return is_crushable_stone(I) || lode_crushed_type(I)
+
+/proc/stone_prospect_yields(obj/item/stack/material/stone/stone, powered)
+	var/list/weights = stone_crush_weights(stone, powered)
+	var/list/outcomes = list()
+	var/remaining = 10000
+	for (var/path in weights)
+		var/weight = min(weights[path], remaining)
+		if (weight <= 0)
+			continue
+		var/obj/item/output = path
+		outcomes += "[initial(output.name)] ([weight / 100]%)"
+		remaining -= weight
+	if (remaining)
+		outcomes += "nothing ([remaining / 100]%)"
+	return english_list(outcomes, and_text = " or ")
+
+/proc/stone_prospect(obj/item/stack/stone, mob/user)
+	if (QDELETED(stone) || !user || stone.loc != user || stone.amount < 1)
+		return FALSE
+	if (is_crushable_stone(stone))
+		to_chat(user, SPAN_NOTICE("Possible yields per block.<br><b>Hand crusher</b> [stone_prospect_yields(stone, FALSE)]<br><b>Stamp mill</b> [stone_prospect_yields(stone, TRUE)]"))
+		return TRUE
+	if (istype(stone, /obj/item/stack/quarry_rubble))
+		// Named rubble has a fixed outcome in both machines and makes no roll.
+		var/obj/item/output = stone_crush_result(stone, FALSE, 1)
+		to_chat(user, SPAN_NOTICE(output ? "Each chunk yields one [initial(output.name)] when crushed." : "This rubble yields nothing when crushed."))
+		return TRUE
+	return FALSE
+
+/obj/item/stack/material/stone/verb/prospect()
+	set name = "Prospect"
+	set category = null
+	set src in usr
+	stone_prospect(src, usr)
+
+/obj/item/stack/quarry_rubble/verb/prospect()
+	set name = "Prospect"
+	set category = null
+	set src in usr
+	stone_prospect(src, usr)
+
+/obj/item/stack/material/stone/examine(mob/user)
+	. = ..()
+	if (loc == user || Adjacent(user))
+		to_chat(user, SPAN_NOTICE("Hold this stack and select Prospect to see what crushing it can yield."))
+
+/obj/item/stack/quarry_rubble/examine(mob/user)
+	. = ..()
+	if (loc == user || Adjacent(user))
+		to_chat(user, SPAN_NOTICE("Hold this stack and select Prospect to see what crushing it can yield."))
 
 // Hand-worked edge-runner mill. Several people may work it at once.
 /obj/structure/stone_crusher
