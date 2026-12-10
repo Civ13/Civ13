@@ -82,3 +82,15 @@ var/wring_probe_runtime = FALSE
 	F.stage[1] = 0
 	H.wring_out_clothes()
 	wring_probe_check(abs(H.cold_wetness - 0.3) < 0.001, "the player can wring their clothes again once the flood recedes")
+
+	// Same map tile, but the loft stays dry until the water reaches it.
+	var/obj/structure/loft/upper = new(site)
+	H.loft_floor = upper
+	F.stage[1] = 1
+	wring_probe_check(!H.in_soaking_water(), "waist-deep water below does not soak clothes on the dry loft")
+	H.cold_wetness = 0.8
+	H.wring_out_clothes()
+	wring_probe_check(abs(H.cold_wetness - 0.3) < 0.001, "the player can wring on the dry loft while the ground is flooded")
+	F.stage[1] = STOREY_HEIGHT_LEVELS * 2
+	wring_probe_check(H.in_soaking_water(), "clothes soak when floodwater reaches the loft itself")
+	H.loft_floor = null

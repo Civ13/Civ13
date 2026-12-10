@@ -10508,6 +10508,7 @@
 "/obj/structure/gas_lamp:put_out": ["", "Puts out the lamp and cancels its burn timer."],
 "/obj/structure/gas_works/brine_cell:pour_brine": ["obj/item/weapon/reagent_containers/C, mob/user", "Pours salt and water from container C into the brine cell for user. Returns TRUE when something was taken."],
 "/obj/structure/gas_works/gas_wellhead:blow_out": ["", "Gas roars from the open bore for a while; a flame nearby sets it alight."],
+"/obj/structure/gas_works/gas_wellhead:blow_out_end": ["", "Ends a blowout once the pressure settles."],
 "/obj/structure/gas_works/gas_wellhead:flow": ["", "Units this wellhead gives a step at its pocket's pressure now."],
 "/obj/structure/gas_works/helium_separator:well": ["", "Returns the oil well adjacent to the separator that has a source, or null."],
 "/obj/structure/gas_works:make": ["id, amount", "Adds up to amount of reagent id to the works, limited by free space."],
