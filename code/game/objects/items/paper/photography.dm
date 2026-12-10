@@ -383,6 +383,6 @@ proc/generate_image(var/tx as num, var/ty as num, var/tz as num, var/range as nu
 					img.BecomeLying()
 				var/xoff = (A.x - tx) * 32
 				var/yoff = (A.y - ty) * 32
-				cap.Blend(img, blendMode2iconMode(A.blend_mode),  A.pixel_x + xoff, A.pixel_y + yoff)
+				cap.Blend(img, blendMode2iconMode(A.blend_mode), A.pixel_x + xoff + 1, A.pixel_y + yoff + 1)
 
 	return cap
