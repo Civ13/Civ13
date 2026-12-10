@@ -77,6 +77,14 @@
       "ancestors": [
         "/obj/item/stack/proc/produce_recipe(datum/stack_recipe/recipe, var/quantity, mob/user, list/options = null, recheck_source = FALSE)",
         "if (use(required, (joinery || carving) ? null : H))",
+        "if (roman_door_stock)"
+      ],
+      "statement": "roman_door.construction_stock_units = required"
+    },
+    {
+      "ancestors": [
+        "/obj/item/stack/proc/produce_recipe(datum/stack_recipe/recipe, var/quantity, mob/user, list/options = null, recheck_source = FALSE)",
+        "if (use(required, (joinery || carving) ? null : H))",
         "else if (istype(O, /obj/structure/research_bench))",
         "if (owner_faction)",
         "if (map.count_faction_benches(owner_faction) >= map.get_bench_cap(owner_faction))"

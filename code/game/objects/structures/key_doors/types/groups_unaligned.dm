@@ -44,6 +44,18 @@
 	icon_state = "roman"
 	override_material = TRUE
 	health = 200
+	var/construction_stock_type
+	var/construction_stock_units = 0
+
+/obj/structure/simple_door/key_door/anyone/roman/door_material_sheets()
+	if (construction_stock_units > 0 && ispath(construction_stock_type, /obj/item/stack/material))
+		return construction_stock_units
+	return ..()
+
+/obj/structure/simple_door/key_door/anyone/roman/drop_dismantled_door_material(turf/site, material/M, units)
+	if (construction_stock_units > 0 && ispath(construction_stock_type, /obj/item/stack/material))
+		return spawn_stack(construction_stock_type, site, units)
+	return ..()
 
 /obj/structure/simple_door/key_door/anyone/blast
 	material = "steel"
