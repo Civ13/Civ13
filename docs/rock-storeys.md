@@ -285,9 +285,9 @@ dig redraws only the people near it instead of everyone on any storey. Receipt:
 | Per step in the rock, 150k tiles | Before | After |
 | --- | --- | --- |
 | Blanks (`loft_walls_hidden_turfs`) | 1.5 ms | 0.14 ms |
-| Lights in reach | 4.3 ms | 0.001 ms |
+| Lights in reach (a carried torch and a floor lamp, both found) | 4.3 ms | 0.034 ms |
 | Dark, torch + lamp | 4.6 ms | 1.8 ms |
-| Total | 10.4 ms | ~1.9 ms, flat from 10k to 150k |
+| Total | 10.4 ms | ~2.0 ms, flat from 10k to 150k |
 
 What is left is the straight-line check from the viewer and each light to each
 open tile. A person walking four steps a second now costs about 8 ms of server
