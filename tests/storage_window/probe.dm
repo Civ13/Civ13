@@ -49,6 +49,7 @@ var/storwin_runtime_error = FALSE
 		storwin_window_checks()
 		storwin_carried_move_checks()
 		storwin_carried_hand_checks()
+		storwin_clipboard_hand_checks()
 		storwin_inventory_drag_checks()
 		storwin_search_checks()
 		storwin_closet_checks()
@@ -227,6 +228,26 @@ var/storwin_runtime_error = FALSE
 		if ("slot")
 			H.shoulder = null
 			H.back = I
+
+/proc/storwin_clipboard_hand_checks()
+	var/mob/living/human/storwin_probe/user = new(locate(6, 3, 1))
+	user.organs_by_name = list("l_hand" = new /obj/item/organ/external/storwin_hand, "r_hand" = new /obj/item/organ/external/storwin_hand)
+	var/obj/screen/inventory/hand/left = new("left hand", "6,7", slot_l_hand, null, null, user)
+	var/obj/screen/inventory/hand/right = new("right hand", "7,7", slot_r_hand, null, null, user)
+	var/obj/item/weapon/clipboard/board = new(user)
+	var/obj/item/weapon/paper/sheet = new(board)
+	var/obj/item/blocker = new(user)
+	user.l_hand = board
+	usr = user
+	board.MouseDrop(right)
+	storwin_check(user.r_hand == board && !user.l_hand, "clipboard moves into the empty right hand")
+	user.l_hand = blocker
+	board.MouseDrop(left)
+	storwin_check(user.r_hand == board && user.l_hand == blocker && board.loc == user, "occupied destination preserves the clipboard in its source hand")
+	storwin_check(sheet.loc == board, "the clipped sheet stays with the board")
+	usr = null
+	qdel(left)
+	qdel(right)
 
 /proc/storwin_inventory_drag_checks()
 	var/turf/start = locate(7, 1, 1)
