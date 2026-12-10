@@ -11334,6 +11334,7 @@
 "/obj/structure/placer_washer:wash": ["obj/item/stack/P, mob/living/human/H", "Lets H wash the pay dirt stack P in the washer, load by load, keeping the yield."],
 "/obj/structure/placer_washer:wash_load": ["obj/item/stack/P", "Washes one unit from pay dirt stack P and returns the yield."],
 "/obj/structure/plane:fly": ["", "Animates the plane flying in its facing direction and moves it to the end point."],
+"/obj/structure/plant_pot:commit_potted_seed": ["obj/item/stack/farming/seeds/seed, mob/user, turf/site, decorated_type, container_name, design_suffix = \"\"", "Spends one held seed on a decorative plant and records its strain for trowel removal."],
 "/obj/structure/plant_pot:finish_plastic_plant": ["obj/item/W, mob/user, obj/structure/plant_pot/S", "Asks user which plastic plant to make and finishes pot S with the chosen look."],
 "/obj/structure/plant_pot:plant_cinchona": ["obj/item/W, mob/user", "Plants a cinchona W from user into the pot. Returns TRUE when handled."],
 "/obj/structure/plant_pot:record_potted_cinchona": ["obj/item/weapon/reagent_containers/food/snacks/grown/cinchona/C", "Records the quinine and bite state of cinchona C planted in the pot."],
