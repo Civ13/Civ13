@@ -60,6 +60,11 @@
 		return /turf/floor/beach/water/deep/saltwater
 	if (istype(T, /turf/floor/beach/water/ice/deep))
 		return /turf/floor/beach/water/deep
+	// Ice that froze over shallows thaws back into shallows, so a shore never deepens over the seasons.
+	if (istype(T, /turf/floor/beach/water/ice/salty/shallow))
+		return /turf/floor/beach/water/shallowsaltwater
+	if (istype(T, /turf/floor/beach/water/ice/shallow))
+		return /turf/floor/beach/water
 	for (var/dir in cardinal)
 		var/turf/N = get_step(T, dir)
 		if (!istype(N, /turf/floor/beach/water/deep) || istype(N, /turf/floor/beach/water/deep/saltwater/underwater))

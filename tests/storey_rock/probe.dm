@@ -608,6 +608,68 @@ var/storey_rock_probe_checks = 0
 	qdel(old_cellar)
 	storey_rock_probe_assert(!rock_dug(changed, -3), "old_deep_cellar_unindexed")
 
+	// Water columns (storey_sea_columns.dm): the whole map goes under the sea, land along the west edge.
+	for (var/turf/T in block(locate(1, 1, 1), locate(world.maxx, world.maxy, 1)))
+		T.ChangeTurf(T.x == 1 ? /turf/floor/plating/storey_rock_probe : /turf/floor/beach/water/deep/saltwater)
+	var/turf/sea_lake = locate(2, 15, 1)
+	sea_lake = sea_lake.ChangeTurf(/turf/floor/beach/water/deep)
+	var/turf/sea_ford = locate(2, 20, 1)
+	sea_ford = sea_ford.ChangeTurf(/turf/floor/beach/water)
+	var/turf/sea_shore = locate(1, 10, 1)
+	var/turf/sea_near = locate(2, 10, 1)
+	var/turf/sea_far = locate(29, 10, 1)
+	var/near_bed = sea_seabed_storey(sea_near)
+	var/far_bed = sea_seabed_storey(sea_far)
+	storey_rock_probe_assert(!sea_seabed_storey(sea_shore) && !sea_seabed_storey(sea_ford), "no_column_on_land_or_shallows")
+	storey_rock_probe_assert(near_bed <= -2 && near_bed >= -4, "shelf_by_the_coast [near_bed]")
+	storey_rock_probe_assert(far_bed <= -13 && far_bed >= -26, "deep_far_out [far_bed]")
+	storey_rock_probe_assert(sea_land_distance(sea_near) == 1 && sea_land_distance(sea_far) == 28, "distance_from_land")
+	storey_rock_probe_assert(sea_seabed_storey(sea_lake) == -1 && sea_storey_is_water(sea_lake, -1) && !sea_storey_is_water(sea_lake, -2), "lake_column")
+	storey_rock_probe_assert(sea_storey_is_water(sea_near, -1) && sea_storey_is_water(sea_near, near_bed) && !sea_storey_is_water(sea_near, near_bed - 1) && !sea_storey_is_water(sea_near, 0), "water_down_to_the_seabed")
+	storey_rock_probe_assert(sea_zone_for_storey(-3) == SEA_ZONE_SHELF && sea_zone_for_storey(-10) == SEA_ZONE_OPEN && sea_zone_for_storey(-20) == SEA_ZONE_DEEP && sea_zone_for_storey(-30) == SEA_ZONE_ABYSS && !sea_zone_for_storey(0), "zones_by_storey")
+	var/sea_refusal = rock_storey_dig_refusal(sea_far, -5)
+	storey_rock_probe_assert(findtext(sea_refusal, "open sea") && isnull(rock_storey_dig_refusal(sea_far, far_bed - 1)), "rock_under_the_seabed_only [sea_refusal]")
+	storey_rock_probe_assert(findtext(rock_storey_dig_refusal(sea_ford, -5), "seeps") && isnull(rock_storey_dig_refusal(sea_lake, -3)), "shallows_refuse_lakes_allow_below")
+	storey_rock_probe_assert(sea_face_weeps(sea_far, -5) && !sea_face_weeps(sea_far, far_bed - 1) && !sea_face_weeps(sea_shore, -5), "faces_weep_by_the_sea")
+	storey_rock_probe_assert(sea_seabed_storey(sea_far) == far_bed && sea_far.sea_seabed_cache == far_bed && sea_shore.sea_seabed_cache == 1, "seabed_cached")
+	storey_rock_probe_assert(findtext(sea_depth_text(sea_far), "storeys down") && !sea_depth_text(sea_shore), "depth_text")
+	// 4-way rings: a tile 3 across and 3 up from the land's corner is 6 steps out.
+	var/turf/sea_corner_land = locate(15, 25, 1)
+	sea_corner_land = sea_corner_land.ChangeTurf(/turf/floor/plating/storey_rock_probe)
+	storey_rock_probe_assert(sea_land_distance(locate(18, 28, 1)) == 6, "four_way_distance [sea_land_distance(locate(18, 28, 1))]")
+	var/turf/sea_iced = locate(16, 25, 1)
+	sea_iced = sea_iced.ChangeTurf(/turf/floor/beach/water/ice/salty/deep)
+	storey_rock_probe_assert(sea_land_distance(locate(17, 25, 1)) == 2, "deep_ice_counts_as_water")
+	// Ice over shallows is land, as the open shallows were: freezing and thawing them moves nothing.
+	var/turf/sea_shallow = locate(17, 24, 1)
+	sea_shallow = sea_shallow.ChangeTurf(/turf/floor/beach/water/shallowsaltwater)
+	var/shallow_open = sea_land_distance(locate(18, 24, 1))
+	// The weather's own freeze and thaw, beside deep salt water: the shallows come back as shallows.
+	sea_shallow = ice_front_freeze(sea_shallow)
+	var/shallow_frozen = sea_land_distance(locate(18, 24, 1))
+	// Thickening drops the thin-ice marker; the shallows must still come back.
+	for (var/obj/structure/broken_ice/thin_mark in sea_shallow)
+		qdel(thin_mark)
+		thin_mark.loc = null
+	sea_shallow = ice_front_melt(sea_shallow)
+	storey_rock_probe_assert(istype(sea_shallow, /turf/floor/beach/water/shallowsaltwater) && shallow_open == 1 && shallow_frozen == 1 && sea_land_distance(locate(18, 24, 1)) == 1, "shallow_ice_freeze_thaw_stable [sea_shallow?.type] [shallow_open] [shallow_frozen]")
+	sea_shallow = sea_shallow.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
+	// A gallery dug under the water's bottom stays dry, whatever the bottom works out to later.
+	rock_index_dug(sea_far, far_bed + 1, TRUE)
+	storey_rock_probe_assert(!sea_storey_is_water(sea_far, far_bed + 1) && sea_storey_is_water(sea_far, far_bed), "dug_storey_stays_dry")
+	rock_index_dug(sea_far, far_bed + 1, FALSE)
+	// Frozen over, the column keeps its bottom and stays the sea.
+	sea_far = sea_far.ChangeTurf(/turf/floor/beach/water/ice/salty/deep)
+	sea_far.sea_seabed_cache = 0
+	storey_rock_probe_assert(sea_seabed_storey(sea_far) == far_bed && findtext(rock_storey_dig_refusal(sea_far, -5), "open sea") && isnull(rock_storey_dig_refusal(sea_far, far_bed - 1)) && sea_face_weeps(sea_far, -5), "deep_ice_keeps_its_column")
+	sea_far = sea_far.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
+	sea_far.sea_seabed_cache = 0
+	var/mob/living/human/storey_rock_probe/sea_miner = storey_rock_probe_actor(28, 12, "Moss")
+	var/obj/structure/loft/cellar/rock/sea_miner_floor = rock_storey_open(locate(28, 12, 1), -30)
+	sea_miner.loft_board(sea_miner_floor)
+	sea_miner.handle_drowning()
+	storey_rock_probe_assert(!sea_miner.drowning && !sea_miner.water_overlay && sea_miner.swim_tiredness == 0, "miner_under_the_sea_stays_dry")
+
 /world/New()
 	OpenPort("none")
 	var/error = null
