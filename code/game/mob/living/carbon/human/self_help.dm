@@ -146,8 +146,9 @@
 /mob/living/human/proc/self_pressure_zone(target_zone, pressing_hand)
 	var/list/blocked = self_pressure_blocked_limbs(pressing_hand)
 	var/obj/item/organ/external/aimed = get_organ(target_zone)
-	if (aimed && (aimed.status & ORGAN_BLEEDING) && !(aimed.limb_name in blocked) && !aimed.applied_pressure)
-		return aimed.limb_name
+	if (aimed && (aimed.status & ORGAN_BLEEDING) && !(aimed.limb_name in blocked))
+		if (!aimed.applied_pressure || self_pressure_hand_limb(pressing_hand) == aimed)
+			return aimed.limb_name
 	var/best_zone = null
 	var/best_damage = -1
 	for (var/obj/item/organ/external/E in organs)
