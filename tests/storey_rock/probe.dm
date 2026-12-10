@@ -504,6 +504,34 @@ var/storey_rock_probe_checks = 0
 	var/list/basalt_chances = rock_strata_vein_factors(list("coal" = 2, "copper" = 10), "basalt")
 	storey_rock_probe_assert(shale_chances["coal"] == 6 && basalt_chances["coal"] == 0 && basalt_chances["obsidian"] > 0, "beds_change_what_veins_the_rock_holds")
 	storey_rock_probe_assert(findtext(rock_strata_log(strata_turf), "from storey -3"), "the_survey_logs_the_beds_from_the_top")
+	// Props and roof falls: soft beds need propping once a gallery is wider than a tunnel.
+	map.rock_caverns = FALSE
+	var/soft_storey = 0
+	var/hard_storey = 0
+	var/turf/prop_turf = locate(23, 7, 1)
+	for (var/s in -3 to -33 step -1)
+		var/b = rock_strata_at(prop_turf, s)
+		if (!soft_storey && rock_roof_fall_bed_chance(b))
+			soft_storey = s
+		if (!hard_storey && !rock_roof_fall_bed_chance(b))
+			hard_storey = s
+	storey_rock_probe_assert(soft_storey && hard_storey, "soft_and_hard_beds_in_the_column")
+	rock_storey_open(locate(22, 7, 1), soft_storey)
+	rock_storey_open(prop_turf, soft_storey)
+	storey_rock_probe_assert(rock_gallery_held(prop_turf, soft_storey), "a_narrow_tunnel_holds_its_roof")
+	for (var/turf/N in block(locate(22, 6, 1), locate(24, 8, 1)))
+		if (N != prop_turf)
+			rock_storey_open(N, soft_storey)
+	storey_rock_probe_assert(!rock_gallery_held(prop_turf, soft_storey) && rock_roof_warning(prop_turf, soft_storey), "a_wide_soft_gallery_needs_props")
+	var/obj/structure/mine_support/prop = new(locate(24, 8, 1))
+	prop.storey_fitting_put(soft_storey)
+	storey_rock_probe_assert(rock_gallery_held(prop_turf, soft_storey) && !rock_prop_near(prop_turf, soft_storey - 1), "a_prop_on_the_storey_holds_it")
+	qdel(prop)
+	for (var/turf/N in block(locate(22, 6, 1), locate(24, 8, 1)))
+		rock_storey_open(N, hard_storey)
+	storey_rock_probe_assert(rock_gallery_held(prop_turf, hard_storey) && !rock_roof_warning(prop_turf, hard_storey), "hard_rock_stands_unpropped")
+	var/obj/structure/rock_face/fallen = rock_storey_fill(prop_turf, soft_storey)
+	storey_rock_probe_assert(fallen && fallen.rubble && !fallen.vein && !loft_at(prop_turf, soft_storey) && fallen.name == "fallen rock", "a_roof_fall_fills_the_tile_with_fallen_rock")
 	var/obj/structure/rock_face/bed_face = rock_face_make(locate(16, 15, 1), -3)
 	storey_rock_probe_assert(bed_face && findtext(bed_face.name, rock_strata_kinds()[rock_strata_at(bed_face.loc, -3)][1]) == 1, "a_face_is_named_for_its_bed")
 	map.rock_caverns = TRUE
