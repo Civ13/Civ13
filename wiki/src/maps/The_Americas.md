@@ -21,7 +21,7 @@ Each land is one surface level, with rock below it and open sky above it.
 
 - **Caves below.** Dig a tunnel down with a shovel to reach the rock under the land (see [Digging down](../guides/Guide_to_Resource_Extraction.md#digging-down)). What you find depends on the surface above: lakes and rivers flood a tunnel dug under them.
 - **Up to four floors.** Roofs carry up to four floors, and [planes](../guides/Guide_to_Aircraft.md) fly on the air level over the land.
-- **No diving.** There is no seabed level under the sea, so submarines stay on the surface, and aircraft carriers and freighters cannot be built here. Those need [Gaia](Gaia.md).
+- **Diving.** There is no seabed level under the sea: divers go down through the water itself (see [Diving off other lands](../guides/Guide_to_Boats.md#diving-off-other-lands)). Submarines stay on the surface, and aircraft carriers and freighters cannot be built here. Those need [Gaia](Gaia.md).
 - **Wild plants and animals** grow from each area's climate, so the jungle, the taiga and the desert each have their own trees, bushes, crops and wildlife. In the savanna and the desert, the fertile banks along the rivers can be ploughed, and desert scrub bushes give desert seeds.
 - **Ores.** Both lands are rich in their own ores, which turn up twice as often, and both hold twice as much cinnabar as other lands. Other ores are scarcer than usual, except iron (see [Each continent's ores](../guides/Guide_to_Resource_Extraction.md#each-continents-ores)).
 - **Oil.** Springs on land run dry here, but the Americas are the only lands where [fracking](../guides/Guide_to_Resource_Extraction.md#hydraulic-fracturing) works.
