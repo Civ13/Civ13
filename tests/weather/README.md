@@ -72,8 +72,9 @@ not a timer or retained reference. No timestamp needs custom-save exclusion.
 
 The negative control restores the old divisor only in a generated copy while
 retaining the new maximum cooling rate. It must fail the ten-minute cold-damage
-response-window assertion. CI runs the normal and negative-control probes on
-every game-selected build; other extensive suites remain opt-in.
+response-window assertion. The main CI workflow runs both modes during extensive
+testing or when its newly introduced suite list includes `tests/weather`. The
+weekly native runner sweep exercises the default mode.
 
 No sprites or rendering assets change. Source review and runtime checks cover
 this arithmetic change; graphical capture is unnecessary unless new interaction
