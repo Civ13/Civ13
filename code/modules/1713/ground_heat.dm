@@ -90,7 +90,7 @@
 	if (!g_draw && !p_draw)
 		return temp
 	if (g_draw)
-		temp += (ground_storey_temperature(climate, -2, temp) - temp) * g_draw
+		temp += (ground_storey_temperature(climate, -2, temp, length(R.turfs) ? R.turfs[1] : null) - temp) * g_draw
 	if (p_draw)
 		temp += (HEAT_PUMP_TARGET - temp) * p_draw
 	return round(temp, 1)
@@ -149,7 +149,7 @@
 		to_chat(user, SPAN_WARNING("Its pipe doesn't reach the earth here: set it on the ground floor or lower."))
 		return
 	var/area/A = get_area(src)
-	to_chat(user, SPAN_NOTICE("The air in its pipe is about [ground_storey_temperature(A ? A.climate : null, -2, 0)] C."))
+	to_chat(user, SPAN_NOTICE("The air in its pipe is about [ground_storey_temperature(A ? A.climate : null, -2, 0, get_turf(src))] C."))
 
 //////// Ground-source heat pump ////////
 

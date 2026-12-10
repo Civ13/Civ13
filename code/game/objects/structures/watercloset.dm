@@ -865,6 +865,7 @@
 		busy = user
 		WH.wash_on_after_hands(src) // body_washing.dm
 		busy = FALSE
+		geothermal_wash(WH) // geothermal_ground.dm
 
 /obj/structure/sink/attackby(obj/item/O as obj, mob/living/user as mob)
 	if (busy && busy != user)

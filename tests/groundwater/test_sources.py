@@ -66,5 +66,24 @@ class SaltGroundSources(unittest.TestCase):
         self.assertIsNone(re.search(r'(?<![_\w])spawn\(', self.SALT))
 
 
+
+class GeothermalGroundSources(unittest.TestCase):
+    GEO = read('code/modules/1713/geothermal_ground.dm')
+
+    def test_included_and_lazy(self):
+        self.assertIn('#include "code\\modules\\1713\\geothermal_ground.dm"', read('civ13.dme'))
+        self.assertIn('var/global/list/geothermal_heat_cache\n', self.GEO)
+        self.assertIn('LAZYINITLIST(geothermal_heat_cache)', self.GEO)
+        for define in ('GEOTHERMAL_CELL', 'GEOTHERMAL_SALT', 'GEOTHERMAL_STOREY_WARMTH', 'GEOTHERMAL_BATH_WARMTH'):
+            self.assertIn('#undef ' + define, self.GEO)
+
+    def test_hooks(self):
+        self.assertIn('geothermal_wash(WH) // geothermal_ground.dm', read('code/game/objects/structures/watercloset.dm'))
+        self.assertIn('var/hot = T ? geothermal_storey_warmth(T, storey) : 0', read('code/modules/1713/cool_cellars.dm'))
+        self.assertIn('if (geothermal_heat_at(T) >= 2)', read('code/modules/1713/machinery/steam_stations.dm'))
+        self.assertIn('geothermal_examine(user) // geothermal_ground.dm', WELLS)
+        self.assertIn('length(R.turfs) ? R.turfs[1] : null', read('code/modules/1713/ground_heat.dm'))
+
+
 if __name__ == '__main__':
     unittest.main()
