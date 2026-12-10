@@ -250,6 +250,9 @@ var/global/datum/rock_floor_marker = null
 	var/heat_word = bedrock ? null : geothermal_heat_word(geothermal_heat_at(get_turf(src)))
 	if (heat_word)
 		to_chat(user, SPAN_NOTICE("The rock is [heat_word] to the touch."))
+	// The sea or a lake behind it (storey_sea_columns.dm).
+	if (!bedrock && sea_face_weeps(get_turf(src), storey_fitting))
+		to_chat(user, SPAN_WARNING(istype(get_turf(src), /turf/floor/beach/water/deep/saltwater) ? "Cold salt water weeps through this rock. The open sea lies behind it." : "Cold water weeps through this rock. A lake or river lies behind it."))
 	// The sign of a flooded passage behind it (storey_rock_floods.dm).
 	if (!bedrock && rock_flood_seeps(get_turf(src), storey_fitting))
 		to_chat(user, SPAN_WARNING("Water weeps from cracks in this rock: there is standing water behind it."))
@@ -423,7 +426,12 @@ var/global/datum/rock_floor_marker = null
 	// Sight in the rock can't yet see past a wall standing on the land above.
 	if (T.opacity)
 		return "Walls stand over that rock. Dig where the land above is open."
-	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/lava))
+	if (istype(T, /turf/floor/lava))
+		return "Water seeps through the rock there. It can't be dug."
+	// Under deep water the rock starts below the bottom (storey_sea_columns.dm).
+	if (sea_storey_is_water(T, storey))
+		return istype(T, /turf/floor/beach/water/deep/saltwater) ? "That is the open sea beyond the rock. Breaking through would let it in." : "Water stands beyond the rock there. Breaking through would let it in."
+	if (istype(T, /turf/floor/beach/water) && !sea_seabed_storey(T))
 		return "Water seeps through the rock there. It can't be dug."
 	if (below_deck_hull_at(T))
 		return "You can't dig into a ship."

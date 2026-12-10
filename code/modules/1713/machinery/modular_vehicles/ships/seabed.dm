@@ -27,10 +27,8 @@
 // (docs/vessel-entries.md).
 
 // Sea zones: code/__defines/_submarine_definitions.dm
-// The farthest distance from rock, in tiles, of each zone shallower than the abyss.
-#define SEA_ZONE_SHELF_MAX 6
-#define SEA_ZONE_OPEN_MAX 16
-#define SEA_ZONE_DEEP_MAX 32
+// The farthest distance from rock of each zone (SEA_ZONE_*_MAX) is there too:
+// water columns (storey_sea_columns.dm) use it as well.
 // Suit integrity lost per life tick for each zone deeper than its rating.
 #define SEABED_CRUSH_WEAR 4
 #define SEABED_LOCKOUT_TIME (5 SECONDS)
@@ -511,9 +509,6 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	to_chat(user, SPAN_NOTICE("The chamber [blow ? "blows" : "pumps"] dry and you climb back aboard."))
 	return TRUE
 
-#undef SEA_ZONE_SHELF_MAX
-#undef SEA_ZONE_OPEN_MAX
-#undef SEA_ZONE_DEEP_MAX
 #undef SEABED_CRUSH_WEAR
 #undef SEABED_LOCKOUT_TIME
 #undef SEABED_ASCENT_TIME
