@@ -36,7 +36,9 @@ hook in `cmss13_gear.dm`:
   shuts and opens a hopper gate; a belt fills the hopper, an arm finds its
   products and an outgoing belt carries them off; a cord raises and lowers a
   sluice gate;
-- driven bellows make a furnace beside them blow, but not through a loft
+- driven bellows make a furnace beside them blow; neither bellows nor nearby
+  shaft power connects through the different decks of a flying airship.
+  Bellows do not blow through a loft
   floor; a loft-mounted pile driver cannot drive ground-level pier piles; a power loom weaves
   cotton and silk; a dry Archimedes screw waits;
 - bridges: a relay opened or closed by a cord cuts or restores the device on

@@ -464,6 +464,32 @@ var/mechanisms_runtime = null
 	bloomery.storey_fitting_put(0)
 	blower.storey_fitting_put(0)
 	mechanisms_assert(bloomery.bellows_blowing(), "driven_bellows_still_blow_at_ground_level")
+	// The craft is above the map, but each deck is still a separate work site.
+	var/datum/craft_body/built/air/workshop_body = new
+	workshop_body.z = blower.z
+	workshop_body.px = blower.x
+	workshop_body.py = blower.y
+	workshop_body.set_offsets(list(list(0, 0), list(0, 1), list(1, -1)))
+	workshop_body.sky = TRUE
+	var/datum/craft/air/workshop_airship = new(workshop_body)
+	aloft_mark(bloomery, workshop_airship)
+	aloft_mark(blower, workshop_airship)
+	aloft_mark(mill_tread, workshop_airship)
+	mechanisms_assert(storey_of(blower) == AIRCRAFT_SKY_STOREY && storey_of(bloomery) == AIRCRAFT_SKY_STOREY && storey_of(mill_tread) == AIRCRAFT_SKY_STOREY, "forge_and_drive_are_aboard")
+	bloomery.storey_fitting_put(1)
+	var/cross_deck_bellows = (bloomery in blower.furnaces_in_reach()) || bloomery.bellows_blowing()
+	mill_tread.storey_fitting_put(1)
+	var/cross_deck_drive = blower.driven()
+	mechanisms_assert(!cross_deck_bellows && !cross_deck_drive, "airborne_decks_do_not_share_bellows_or_drive")
+	blower.storey_fitting_put(1)
+	mechanisms_assert(blower.driven() && bloomery.bellows_blowing() && (bloomery in blower.furnaces_in_reach()), "same_airborne_deck_can_drive_and_blow")
+	aloft_unmark(bloomery)
+	aloft_unmark(blower)
+	aloft_unmark(mill_tread)
+	for (var/obj/F in list(bloomery, blower, mill_tread))
+		F.storey_fitting_put(0)
+	workshop_body.sky = FALSE
+	qdel(workshop_airship)
 
 	var/turf/pier_water = locate(14, 14, 2)
 	var/obj/structure/workshop_machine/pile_driver/pier_driver = new(locate(14, 13, 2))
