@@ -50,6 +50,7 @@ var/office_p_runtime_error = FALSE
 		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		office_p_checks()
+		office_p_title_checks()
 	catch(var/exception/e)
 		office_p_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = office_p_failures, "runtime_error" = office_p_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -173,3 +174,43 @@ var/office_p_runtime_error = FALSE
 	map.office_rename("Eagles", "Hawks")
 	office_p_check(islist(map.office_state()["Hawks"]) && !map.office_state()["Eagles"], "offices follow a faction rename")
 	office_p_check(office_name_clean("leader") == "" && office_name_clean("Tax | Collector") == "Tax / Collector", "no office may be called Leader, and names are cleaned")
+
+/datum/agent_character/office_title_probe
+	var/title_response
+
+/datum/agent_character/office_title_probe/answer_prompt(message, title, default, kind, list/choices, can_cancel)
+	if (message == "Choose a title to give:" && kind == "text" && can_cancel)
+		return title_response
+	return ..()
+
+/proc/office_p_title_checks()
+	map.civilizations = TRUE
+	var/mob/living/human/officer = office_p_member("Pat", "titleofficer", 20)
+	var/mob/living/human/member = office_p_member("Steward Morgan", "titlemember", 21)
+	member.religious_title = "Initiate"
+	member.name = member.get_visible_name()
+	officer.faction_perms = list(0, 0, 1)
+	var/datum/agent_character/office_title_probe/A = new
+	agent_characters[officer] = A
+	usr = officer
+	for (var/answer in list("Speaker", null, "Steward"))
+		A.pending_choice = member
+		A.pending_choice_until = world.time + 30
+		A.title_response = answer
+		officer.Add_Title()
+		var/expected = isnull(answer) ? "Speaker" : answer
+		office_p_check(member.title == expected && member.name == "[expected] Initiate Steward Morgan", "title assignment, cancellation and replacement use the current title: [expected]")
+	A.pending_choice = member
+	A.pending_choice_until = world.time + 30
+	officer.Remove_Title()
+	office_p_check(!member.title && member.real_name == "Steward Morgan" && member.name == "Initiate Steward Morgan", "removing a title preserves both the birth name and religious title")
+	var/obj/item/clothing/mask/mask = new
+	mask.flags_inv |= HIDEFACE
+	member.wear_mask = mask
+	member.name = member.get_visible_name()
+	A.pending_choice = member
+	A.pending_choice_until = world.time + 30
+	A.title_response = "Scribe"
+	officer.Add_Title()
+	office_p_check(member.title == "Scribe" && member.name == "Unknown", "assigning a title keeps an obscured face unknown")
+	agent_characters -= officer
