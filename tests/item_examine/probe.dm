@@ -56,11 +56,14 @@ var/list/examine_failed_types
 // and maps open a window, wands, keychains, paper bins and photos print their
 // own text. Subtypes are covered too.
 /proc/examine_probe_own_text()
-	return list(/obj/item/weapon/book/research, /obj/item/weapon/book/holybook, /obj/item/weapon/material/magic/wand, /obj/item/weapon/storage/belt/keychain, /obj/item/weapon/paper_bin, /obj/item/weapon/photo, /obj/item/weapon/map, /obj/item/weapon/map_tdm, /obj/item/weapon/compass/modern/tacmap)
+	return list(/obj/item/weapon/book/research, /obj/item/weapon/book/holybook, /obj/item/weapon/material/magic/wand, /obj/item/weapon/storage/belt/keychain, /obj/item/weapon/paper_bin, /obj/item/weapon/photo, /obj/item/weapon/map, /obj/item/weapon/map_tdm)
 
-/proc/examine_probe_exempt(path)
+/proc/examine_probe_exempt(obj/item/I)
+	if (istype(I, /obj/item/weapon/compass/modern/tacmap))
+		var/obj/item/weapon/compass/modern/tacmap/tablet = I
+		return !isnull(tablet.img)
 	for (var/base in examine_probe_own_text())
-		if (ispath(path, base))
+		if (istype(I, base))
 			return TRUE
 	return FALSE
 
@@ -112,7 +115,7 @@ var/list/examine_failed_types
 					has_percent = TRUE
 			if (has_percent && !held)
 				percent++
-			if (!named && !examine_probe_exempt(path))
+			if (!named && !examine_probe_exempt(I))
 				silent["[path][held ? " (held)" : ""]"] = TRUE
 			if (path in must)
 				seen_must[path] = TRUE

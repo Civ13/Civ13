@@ -846,9 +846,10 @@ Shinobi's unfinished welder stuff - siro*/
 			img = image(icon = 'icons/minimaps.dmi', icon_state = "operation_falcon_map")
 
 /obj/item/weapon/compass/modern/tacmap/examine(mob/user)
-	if (img)
-		var/icon/flat = new /icon(img.icon, img.icon_state)
-		show_browse(user, flat, "window=popup;size=630x630")
+	if (!img)
+		return ..()
+	var/icon/flat = new /icon(img.icon, img.icon_state)
+	show_browse(user, flat, "window=popup;size=630x630")
 
 //////////////////////////////////////////LOCKPICK/////////////////////////////////////////////////////////////////////////////
 /obj/item/weapon/lockpick
