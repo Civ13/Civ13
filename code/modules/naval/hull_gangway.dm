@@ -134,9 +134,11 @@ var/global/list/hull_gangways_out = list()
 // Remove the boards without reentering the global hold check.
 /proc/hull_remove_gangplank_boards(obj/structure/railing/built/gunwale/G)
 	var/list/planks = hull_gangway_planks(G)
+	// The last board's destruction may have already emptied the list.
+	var/was_out = (G in hull_gangways_out)
 	hull_gangways_out -= G
 	if (!planks || !planks.len)
-		return FALSE
+		return was_out
 	var/list/old = planks.Copy()
 	planks.Cut()
 	for (var/obj/covers/repairedfloor/rope/boarding/gangplank/P in old)

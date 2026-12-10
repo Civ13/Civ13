@@ -186,6 +186,16 @@ var/naval_runtime_error = FALSE
 	naval_check(isnull(hull_run_out_gangplank(raised)) && raised.planks.len == 2, "restoring the quay allows a new open-air gangplank")
 	naval_check(hull_take_in_gangplank(raised), "the raised plank can be stowed normally")
 
+	// Losing the only board has to let the hull answer movement again.
+	var/obj/covers/repairedfloor/close_pier = new(locate(36, 11, 2))
+	close_pier.updateturf()
+	way.set_dir(EAST)
+	naval_check(isnull(hull_run_out_gangplank(way)) && way.planks.len == 1 && C.turning_to, "a single board spanning the gap to a close pier holds the ship")
+	var/obj/covers/repairedfloor/rope/boarding/gangplank/only_board = way.planks[1]
+	qdel(only_board)
+	naval_check(!way.planks.len && !(way in hull_gangways_out) && !C.gangplank_refusal() && C.order_turn(C.body.heading()), "destroying the only gangplank board releases the ship")
+	qdel(close_pier)
+
 // Foundering a level down takes her hold, a storey of her own tiles, with her.
 /proc/hold_depth_checks()
 	for (var/x = 48 to 53)
