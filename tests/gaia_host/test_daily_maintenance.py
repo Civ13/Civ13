@@ -195,6 +195,27 @@ class DailyMaintenanceTests(unittest.TestCase):
         off = self.load(maintenance={'enabled': False})
         self.assertIsNone(daily_maintenance.due(off, at(3, 0)))
 
+    def test_zero_late_minutes_allows_the_scheduled_minute_only(self):
+        group = self.load(maintenance={'enabled': True, 'time': '03:00', 'late_minutes': 0})
+        start_of_minute = datetime.datetime(2026, 11, 23, 3).timestamp()
+        during = start_of_minute + 25
+        after = start_of_minute + 60
+        idle = types.SimpleNamespace(process_alive=lambda pid: False)
+
+        self.assertIsNone(daily_maintenance.due(group, start_of_minute - 1))
+        self.assertEqual('2026-11-23', daily_maintenance.due(group, during))
+        self.assertEqual('2026-11-23 03:00', daily_maintenance.next_run(group, during))
+        self.assertIn('03:00', daily_maintenance.holds_empty_updates(idle, group, during))
+        self.assertIsNone(daily_maintenance.due(group, after))
+        self.assertEqual('2026-11-24 03:00', daily_maintenance.next_run(group, after))
+        self.assertIsNone(daily_maintenance.holds_empty_updates(idle, group, after))
+
+        started = []
+        self.assertEqual('2026-11-23', daily_maintenance.ensure(idle, group, lambda *args: started.append(args), during))
+        self.assertIsNone(daily_maintenance.ensure(idle, group, lambda *args: started.append(args), during + 15))
+        self.assertEqual(1, len(started))
+        self.assertIn('--scheduled', started[0][0])
+
     def test_empty_world_updates_hold_off_around_the_daily_slot(self):
         # 2026-12-07: an empty-world update began at 2:51, was called off when a player joined,
         # and kept the mainland busy while the 3:00 run waited on it.
