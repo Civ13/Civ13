@@ -340,6 +340,32 @@ var/global/probe_delay_arrival_reply = FALSE
 	replacement.release("spot")
 	transfer_bridge = previous_bridge
 
+/proc/probe_disconnected_event_refusal()
+	var/datum/event_trip_client/C = new
+	C.ckey = "grove"
+	C.slot = 2
+	C.accept = FALSE
+	C.wait_for_relay = TRUE
+	var/mob/living/human/H = event_regions_probe_actor(10, 15, C.owner_key())
+	var/turf/departure = H.loc
+	var/obj/structure/bed/bed = new(locate(18, 17, 1))
+	bed.persistence_bed_owner_ckey = H.persistence_owner_ckey
+	var/obj/item/weapon/hammer/item = new(H)
+	C.mob = H
+	shard_group.region = "land"
+	shard_group.kind = "LAND"
+	event_regions_probe_assert(bed.valid_character_bed(H) && bed.loc != departure, "disconnected_refusal_has_distinct_bed")
+	probe_region_event_send(null, list(C), "fair", "bed")
+	var/obj/structure/event_stash/S = event_stash_of(H.persistence_owner_ckey)
+	event_regions_probe_assert(S && S.body() == H && S.return_mode == "bed", "queued_departure_keeps_bed_choice")
+	C.mob = null
+	sleep(3)
+	event_regions_probe_assert(!C.linked_to && C.attempted == "fair" && S.body() == H && item.loc == H, "disconnected_refusal_keeps_body_until_reclaim")
+	// The home reclaim entry releases the stash with its stored choice.
+	event_regions_probe_assert(S.release() && H.loc == departure && map_storage.character_return_turf(H) == departure, "refused_disconnected_character_reclaims_on_departure_tile")
+	var/list/bodies = map_storage.local_character_bodies(H.persistence_owner_ckey)
+	event_regions_probe_assert(bodies.len == 1 && bodies[1] == H && !event_stash_of(H.persistence_owner_ckey) && item.loc == H, "refused_disconnected_character_keeps_identity_and_item")
+
 /proc/probe_event_trip_origins()
 	shard_group.enabled = TRUE
 	shard_group.peers = list("land" = list("kind" = "LAND", "state" = "UP"), "fair" = list("kind" = "EVENT", "state" = "UP"))
@@ -347,6 +373,7 @@ var/global/probe_delay_arrival_reply = FALSE
 	event_regions_probe_assert(region_event.configure(), "event_configured")
 	probe_event_refused_bed_return()
 	probe_event_refused_departure()
+	probe_disconnected_event_refusal()
 	var/datum/event_trip_client/C = new
 	for(var/slot in 1 to 2)
 		shard_group.region = "land"
