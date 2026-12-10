@@ -296,9 +296,34 @@ Memory and the save are unchanged. Not saving rock faces (they are seeded; only
 fallen rock needs saving) would shrink the save and is left for its own change,
 since it touches the live save.
 
+## Ocean depths
+
+`code/modules/multiz/storey_sea_columns.dm` (phase 2b, slice 1). Under deep
+water every storey from -1 down to the tile's seabed storey is open water; the
+seabed storey is the bottom and the rock storeys go on below it. Nothing is
+laid: `sea_seabed_storey(T)` works the bottom out when first asked and keeps it
+on the turf (`sea_seabed_cache`, runtime only).
+
+- Deep salt water goes by distance to the nearest tile that is not deep water,
+  on the same rings as the sea layer's zones (`SEA_ZONE_*_MAX`): shelf -2 to -4,
+  open water -5 to -12, the deep -13 to -24, the abyss -25 to -33 (bottoming out
+  48 tiles from land). The land's seeded noise moves the bottom up to 2 storeys
+  either way for banks, seamounts and trenches; never shallower than -2.
+- Deep lakes and rivers go down 1 to 3 storeys.
+- `sea_storey_is_water(T, storey)` and `sea_zone_for_storey(seabed)` answer for
+  the later slices (divers, submarines, seabed works).
+- Rock under deep water can now be dug below its bottom; the water storeys
+  refuse ("Breaking through would let it in"), and a face holding the water back
+  weeps on examine. Rock under shallow water still refuses.
+
+Gaia's sea layer keeps working beside this until migration. Slices:
+the 2b plan (divers, submarines, seabed works, then migration).
+
 ## Not built yet
 
-Subsidence of the land above, ocean depths, the deep shaft, and the migration of existing caves (Gaia
-first, with every build and sleeping character carried over).
+Subsidence of the land above; for the oceans, divers, submarines and seabed
+works on the water storeys; the deep shaft; and the migration of existing caves
+and the sea layer (Gaia first, with every build and sleeping character carried
+over).
 
 Test: `python3 tests/storey_rock/run.py --byond-bin <BYOND bin>`.
