@@ -644,10 +644,11 @@ var/storey_rock_probe_checks = 0
 	var/turf/sea_shallow = locate(17, 24, 1)
 	sea_shallow = sea_shallow.ChangeTurf(/turf/floor/beach/water/shallowsaltwater)
 	var/shallow_open = sea_land_distance(locate(18, 24, 1))
-	sea_shallow = sea_shallow.ChangeTurf(/turf/floor/beach/water/ice/salty)
+	// The weather's own freeze and thaw, beside deep salt water: the shallows come back as shallows.
+	sea_shallow = ice_front_freeze(sea_shallow)
 	var/shallow_frozen = sea_land_distance(locate(18, 24, 1))
-	sea_shallow = sea_shallow.ChangeTurf(/turf/floor/beach/water/shallowsaltwater)
-	storey_rock_probe_assert(shallow_open == 1 && shallow_frozen == 1 && sea_land_distance(locate(18, 24, 1)) == 1, "shallow_ice_freeze_thaw_stable [shallow_open] [shallow_frozen]")
+	sea_shallow = ice_front_melt(sea_shallow)
+	storey_rock_probe_assert(istype(sea_shallow, /turf/floor/beach/water/shallowsaltwater) && shallow_open == 1 && shallow_frozen == 1 && sea_land_distance(locate(18, 24, 1)) == 1, "shallow_ice_freeze_thaw_stable [sea_shallow?.type] [shallow_open] [shallow_frozen]")
 	sea_shallow = sea_shallow.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
 	// A gallery dug under the water's bottom stays dry, whatever the bottom works out to later.
 	rock_index_dug(sea_far, far_bed + 1, TRUE)
