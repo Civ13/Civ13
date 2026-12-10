@@ -5341,6 +5341,38 @@ class ChatTranslatorTests(unittest.TestCase):
             started = shard_group.supervise(group, lambda argv, cwd, log: 1)
         self.assertIn('npm ci failed', started['chat_translator_error'])
 
+    def test_refused_translator_stop_keeps_the_running_worker_tracked(self):
+        group = self.load()
+        folder = shard_group.translator_dir(group)
+        folder.mkdir(parents=True)
+        pid_file = folder / 'service.pid'
+        pid_file.write_text('77\n')
+        self.alive.add(77)
+
+        refused_kill = mock.Mock(side_effect=shard_group.Unverified('process inspection unavailable'))
+        stop = shard_group.translator_stop(group, kill=refused_kill)
+        self.assertIn('process inspection unavailable', stop['not_ended'])
+        self.assertTrue(shard_group.translator_stop_file(group).exists())
+        with mock.patch.object(shard_group, 'translator_health', return_value=None):
+            status = shard_group.translator_status(group)
+
+        start = mock.Mock(return_value=88)
+        install = mock.Mock(return_value=folder / 'app')
+        self.assertEqual({'started': False}, shard_group.translator_start(group, start=start, install=install))
+        self.assertTrue(status['running'])
+        self.assertTrue(status['stopped'])
+        self.assertEqual(77, status['pid'])
+        self.assertEqual('77\n', pid_file.read_text())
+        start.assert_not_called()
+        install.assert_not_called()
+
+        def stop_worker(pid, expect=None):
+            self.alive.remove(pid)
+        self.assertEqual({'stopped': True}, shard_group.translator_stop(group, kill=stop_worker))
+        self.assertFalse(pid_file.exists())
+        self.assertEqual({'started': True}, shard_group.translator_start(group, start=start, install=install))
+        self.assertEqual('88\n', pid_file.read_text())
+
     def test_status(self):
         group = self.load()
         self.assertEqual({'configured': False}, shard_group.translator_status(dict(group, chat_translator=None)))
