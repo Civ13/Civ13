@@ -240,6 +240,8 @@
 /client/New(TopicData)
 	if(istext(TopicData) && length(TopicData) <= 4096)
 		var/list/options = params2list(TopicData)
+		if("event_arrival" in options)
+			region_event.accept_arrival(ckey, options["event_arrival"])
 		if(region_gateway_here())
 			gateway_character_lobby = options["character_lobby"] == "1"
 			gateway_public_overview = options["world_overview"] == "1" && region_gateway_overview_allowed(src)
