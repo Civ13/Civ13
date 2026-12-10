@@ -576,7 +576,7 @@ var/global/list/satellite_stations = list()
 	icon_state = "tracking"
 	w_class = ITEM_SIZE_SMALL
 	flammable = FALSE
-	// "name" = "x,y,z"
+	// "name" = "x,y,z,storey". Earlier receivers saved just the three coordinates.
 	var/list/waypoints = list()
 
 /obj/item/gps_receiver/attack_self(mob/user)
@@ -592,13 +592,15 @@ var/global/list/satellite_stations = list()
 	if (length(waypoints))
 		options += list("Steer to waypoint", "Forget waypoint")
 	options += "Cancel"
-	var/choice = WWinput(user, "Fix: [T.x], [T.y], level [T.z].", "GPS receiver", "Cancel", options)
+	var/choice = WWinput(user, "Fix: [T.x], [T.y], level [T.z], [gps_storey_text(storey_of(user))].", "GPS receiver", "Cancel", options)
 	if (QDELETED(src) || loc != user)
 		return
 	T = get_turf(src)
+	if (!T)
+		return
 	switch (choice)
 		if ("Where am I")
-			to_chat(user, SPAN_NOTICE("You are at [T.x], [T.y], level [T.z]."))
+			to_chat(user, SPAN_NOTICE("You are at [T.x], [T.y], level [T.z], [gps_storey_text(storey_of(user))]."))
 		if ("Save waypoint")
 			var/number = 1
 			while ("Waypoint [number]" in waypoints)
@@ -610,29 +612,40 @@ var/global/list/satellite_stations = list()
 			if (label == suggestion && (label in waypoints))
 				to_chat(user, SPAN_WARNING("Another waypoint was saved with that name. Choose Save waypoint again."))
 				return
-			waypoints[label] = "[T.x],[T.y],[T.z]"
-			to_chat(user, SPAN_NOTICE("Saved [label] at [T.x], [T.y]."))
+			T = get_turf(user)
+			if (!T)
+				return
+			var/storey = storey_of(user)
+			waypoints[label] = "[T.x],[T.y],[T.z],[storey]"
+			to_chat(user, SPAN_NOTICE("Saved [label] at [T.x], [T.y], level [T.z], [gps_storey_text(storey)]."))
 		if ("Steer to waypoint")
 			var/label = player_input(user, "Steer to which waypoint?", "GPS receiver", null, "anything", waypoints, TRUE)
 			if (!label || QDELETED(src) || loc != user)
 				return
-			to_chat(user, SPAN_NOTICE(gps_bearing(get_turf(src), waypoints[label], label)))
+			to_chat(user, SPAN_NOTICE(gps_bearing(user, waypoints[label], label)))
 		if ("Forget waypoint")
 			var/label = player_input(user, "Forget which waypoint?", "GPS receiver", null, "anything", waypoints, TRUE)
 			if (label)
 				waypoints -= label
 
-// A line steering from T to a saved "x,y,z".
-/// Returns text giving the bearing and distance from turf T to the waypoint spot named label.
-/proc/gps_bearing(turf/T, spot, label)
+/// Describes a logical storey in a GPS fix.
+/proc/gps_storey_text(storey)
+	if (storey == AIRCRAFT_SKY_STOREY)
+		return "in the sky"
+	return storey ? "storey [storey]" : "ground floor"
+
+/// Gives the bearing from the receiver's user to a saved waypoint, including its storey when recorded.
+/proc/gps_bearing(atom/from, spot, label)
+	var/turf/T = get_turf(from)
 	var/list/parts = splittext("[spot]", ",")
-	if (!T || parts.len != 3)
+	if (!T || (parts.len != 3 && parts.len != 4))
 		return "The waypoint is unreadable."
 	var/wx = text2num(parts[1])
 	var/wy = text2num(parts[2])
 	var/wz = text2num(parts[3])
-	if (wx == T.x && wy == T.y && wz == T.z)
-		return "You are at [label]."
+	var/saved_storey = parts.len == 4 ? text2num(parts[4]) : null
+	if (!isnum(wx) || !isnum(wy) || !isnum(wz) || (parts.len == 4 && !isnum(saved_storey)))
+		return "The waypoint is unreadable."
 	var/dx = wx - T.x
 	var/dy = wy - T.y
 	var/dir = 0
@@ -645,8 +658,23 @@ var/global/list/satellite_stations = list()
 	else if (dx < 0)
 		dir |= WEST
 	var/distance = max(abs(dx), abs(dy))
-	var/level = wz == T.z ? "" : (wz > T.z ? " It is [wz - T.z] level\s up." : " It is [T.z - wz] level\s down.")
-	return distance ? "[label] is [distance] tile\s [dir2text(dir)].[level]" : "[label] is right here.[level]"
+	var/horizontal = distance ? "[label] is [distance] tile\s [dir2text(dir)]." : "[label] is at these coordinates."
+	if (wz != T.z)
+		var/levels = abs(wz - T.z)
+		var/target_floor = isnull(saved_storey) ? "" : " Destination: [gps_storey_text(saved_storey)]."
+		return "[horizontal] It is [levels] level\s [wz > T.z ? "up" : "down"].[target_floor]"
+	if (isnull(saved_storey))
+		return distance ? horizontal : "[horizontal] Its storey was not recorded."
+	var/from_storey = storey_of(from)
+	if (saved_storey == from_storey)
+		if (saved_storey == AIRCRAFT_SKY_STOREY)
+			return "[horizontal] The waypoint is in the sky."
+		return distance ? horizontal : "You are at [label]."
+	if (saved_storey == AIRCRAFT_SKY_STOREY || from_storey == AIRCRAFT_SKY_STOREY)
+		return "[horizontal] Destination: [gps_storey_text(saved_storey)]."
+	var/storeys = abs(saved_storey - from_storey)
+	var/vertical = "[storeys] storey\s [saved_storey > from_storey ? "up" : "down"]"
+	return distance ? "[horizontal] It is [vertical]." : "[label] is [vertical]."
 
 #undef SATELLITE_LAUNCH_PROPELLANT
 #undef SATELLITE_STATION_RANGE
