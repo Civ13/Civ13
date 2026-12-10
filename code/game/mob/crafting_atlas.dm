@@ -428,6 +428,16 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 			return inline_reference(description, "charcoal", "/obj/item/stack/ore/charcoal")
 		if ("/obj/item/stack/ore/charcoal")
 			return inline_reference(description, "charcoal clamp", "/obj/structure/charcoal_clamp")
+		if ("/obj/item/stack/crude_twine")
+			return inline_reference(description, "grass cuttings", "/obj/item/stack/grass_cuttings")
+		if ("/obj/item/stack/rotten_flax")
+			return inline_reference(description, "flax comb", "/obj/structure/flax_comb")
+		if ("/obj/structure/flax_comb")
+			return inline_reference(description, "rotted flax", "/obj/item/stack/rotten_flax")
+		if ("/obj/item/stack/flax_tow")
+			return inline_reference(description, "ordinary rope", "/material/rope")
+		if ("/obj/item/stack/textile_lint", "/obj/structure/converter/retting_trough", "/obj/structure/loom")
+			return inline_reference(description, "retted fabric", "/material/rettedfabric")
 	return null
 
 /datum/crafting_atlas_reference/Topic(href, list/href_list, state)

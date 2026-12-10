@@ -3399,9 +3399,17 @@ var/global/platform_probe_runtime_error = FALSE
 	platform_check("electric/runs_without_fuel", ran == 3 && E.y == 12 && E.fuel == 1 && E.on && E.line_check(TRUE) && train_catenary_over(E.loc) == M2 && E.fuel_per_tile(3, 10) == 0)
 
 	// Off the end of the wire it has no power and lets go of the grid.
-	ran = platform_step(E, 8)
-	var/lost = !E.line_check(TRUE) && E.steam_factor() == 0 && E.cruise_speed() == 0 && E.on
-	platform_check("electric/coasts_off_the_wire", ran == 8 && E.y == 20 && lost && C.currentflow == 1 && findtext(E.start_problem(), "no overhead line") && findtext(E.no_power_text(), "overhead line"))
+	ran = platform_step(E, 7)
+	var/live_at_edge = E.line_check(TRUE)
+	ran += platform_step(E, 1)
+	var/lost = E.steam_factor() == 0 && E.cruise_speed() == 0 && E.on
+	platform_check("electric/coasts_off_the_wire", ran == 8 && E.y == 20 && live_at_edge && lost && C.currentflow == 1 && findtext(E.start_problem(), "no overhead line") && findtext(E.no_power_text(), "overhead line"))
+
+	// Prime the powerless result independently, then coast back under the wire.
+	var/dead_at_edge = !E.line_check(TRUE)
+	E.automovement = TRUE
+	var/back_under_wire = E.process_rail_reverse() && E.y == 19
+	platform_check("electric/regains_power_on_return_to_wire", dead_at_edge && back_under_wire && E.steam_factor() == 1 && E.cruise_speed() > 0 && C.currentflow == 156)
 	E.on = FALSE
 	E.throttle = 0
 	E.stopped(driver)
