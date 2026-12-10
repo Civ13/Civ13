@@ -34,7 +34,7 @@ A **cooling tower** (Electricity, 30 concrete) does the same job away from water
 | Beam engine | Blast Furnaces & Coke | 20 iron | A heavy, slow shaft engine: 5000 N·m. A condenser beside it cuts its fuel to a third. |
 | Turbo-alternator | Electricity | 25 steel | Turns steam into cable power, up to 200 kW. It gets the full worth of the steam with a condenser on the line, and 60% without one. |
 | Steam turbine | Electricity | 20 steel | A fast shaft mover: 900 N·m, 12 kW of steam a second. |
-| Geothermal well head | Electricity | 15 steel | A heat source of 40 kW on hot underground ground, or within 3 tiles of lava. |
+| Geothermal well head | Electricity | 15 steel | A heat source of 40 kW on hot or scalding ground (where springs and wells run hot and steam), on hot underground ground, or within 3 tiles of lava. |
 
 ## Nuclear reactors
 
