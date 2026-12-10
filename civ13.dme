@@ -2347,6 +2347,7 @@
 #include "code\modules\naval\hull_storey_upgrade.dm"
 #include "code\modules\naval\sub_torpedo_tubes.dm"
 #include "code\modules\naval\torpedoes.dm"
+#include "code\modules\naval\torpedo_storeys.dm"
 #include "code\modules\naval\vessel.dm"
 #include "code\modules\naval\vessel_storeys.dm"
 #include "code\modules\projectiles\__projectiles.dm"

@@ -108,8 +108,8 @@
 	if (!T)
 		sink("sinks")
 		return FALSE
-	var/datum/craft/C = torpedo_craft_at(T)
-	if (!C && !torpedo_water(T))
+	var/datum/craft/C = torpedo_craft_on(T, run_storey) // torpedo_storeys.dm
+	if (!C && !torpedo_water_on(T, run_storey))
 		sink("runs into the shallows and sinks")
 		return FALSE
 	run_left--
@@ -126,14 +126,14 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return FALSE
-	var/datum/craft/C = torpedo_craft_at(T)
+	var/datum/craft/C = torpedo_craft_on(T, run_storey)
 	if (C && !ignores(C))
 		detonate(C)
 		return TRUE
 	if (!magnetic)
 		return FALSE
 	for (var/datum/craft/N in crafts_near(T, reach))
-		if (ignores(N) || !N.body)
+		if (ignores(N) || !N.body || !torpedo_craft_level(N, run_storey))
 			continue
 		var/list/B = N.body.mine_box()
 		if (!B || B[5] != z)
@@ -254,6 +254,7 @@
 	visible_message(SPAN_WARNING("\The [src] fires with a hiss of air and a splash!"))
 	var/obj/structure/naval_mine/torpedo/R = new run_type(T)
 	R.dir = fire_dir()
+	R.run_from_sub(sub_boat()) // torpedo_storeys.dm: at a dived submarine's storey
 	R.start(C)
 	return R
 

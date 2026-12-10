@@ -388,6 +388,18 @@ sealed compartments) dives down the water storeys and stays on her level.
   `storey_lock_in`, `storey_escape_refusal` in `submarine_storeys.dm`).
   Torpedo-tube lock-out still uses the sea layer only.
 
+- Torpedoes and anti-submarine gear (`code/modules/naval/torpedo_storeys.dm`,
+  slice 3c). A torpedo fired from a frame-built submarine dived deeper than
+  periscope depth runs at her storey (`run_storey`, hidden there). It strikes
+  only a hull lying at that storey (`torpedo_craft_on`), and its burst stays
+  under the water. One fired from periscope depth or the surface runs just
+  under the surface and passes over a submarine deeper than periscope depth.
+  A depth charge can go over the side above a dived submarine. It bursts down
+  the water column against every frame-built boat or built hull dived within
+  reach on its level (`depth_charge_storey_burst`), and nothing on the surface
+  is caught in it. A hydrophone hears submarines dived on its own level
+  (`hydrophone_storey_lines`).
+
 - The moon pool (`code/modules/naval/hull_moon_pool.dm`, draught part `MP`,
   steel 30, Sealed Habitats) is an open well in a built hull's lowest deck. As
   on real ships it is open to the sea, so it works only while she is afloat and

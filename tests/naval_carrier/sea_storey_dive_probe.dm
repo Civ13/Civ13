@@ -334,6 +334,28 @@ var/sea_storey_dive_runtime_error = FALSE
 		aloft_unmark(suited)
 		suited.loc = null
 		qdel(suited)
+	// Torpedoes and anti-submarine gear at her storey (torpedo_storeys.dm).
+	var/datum/craft/sub_craft = craft_of_axis(S)
+	var/turf/sub_turf = null
+	for (var/obj/structure/vehicleparts/frame/F in S.frames())
+		var/turf/FT = get_turf(F)
+		if (FT && is_liquid_water(FT) && !istype(FT, /turf/floor/beach/water/ice))
+			sub_turf = FT
+			break
+	sea_storey_dive_check(sub_craft && !torpedo_craft_on(sub_turf, 0) && torpedo_craft_on(sub_turf, S.dive_storey) == sub_craft && !torpedo_craft_on(sub_turf, S.dive_storey - 1), "a torpedo just under the surface runs over her; one at her storey strikes her")
+	sea_storey_dive_check(isnull(depth_charge_drop_problem(sub_turf)), "a depth charge can go over the side above her ([depth_charge_drop_problem(sub_turf)])")
+	var/obj/structure/hydrophone/phone = new(locate(F1.x, F1.y + 6, 1))
+	phone.anchored = TRUE
+	var/list/heard = phone.hydrophone_lines()
+	sea_storey_dive_check(length(heard) == 1 && findtext(heard[1], "boat"), "a hydrophone on her level hears her ([json_encode(heard)])")
+	qdel(phone)
+	var/obj/structure/naval_mine/torpedo/fish = new(sub_turf)
+	fish.run_by_timer = FALSE
+	fish.run_from_sub(S)
+	sea_storey_dive_check(fish.run_storey == S.dive_storey && fish.storey_fitting == S.dive_storey, "a torpedo fired at her depth runs at her storey")
+	sea_storey_dive_check(fish.strike_here() && QDELETED(fish), "and strikes a hull at that storey")
+	var/obj/effect/depth_charge_sinking/charge = depth_charge_sink(sub_turf, FALSE)
+	sea_storey_dive_check(charge && charge.burst() == 1, "a depth charge bursts against her down the water column")
 	why = S.depth_refusal(FALSE)
 	sea_storey_dive_check(findtext(why, "periscope depth"), "she surfaces from periscope depth ([why])")
 	S.storey_trim(crew, 1)

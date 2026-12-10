@@ -653,6 +653,8 @@ A Scout built on the open sea dives to periscope depth on her own level. Her fra
 
 Her lock-out hatch opens onto open water at her storey. A sealed diver locks out into the water beside her, reaches the outer hatch from the water and locks back in aboard her. From shallow water her crew can make a free ascent, and ice over the hatch stops it.
 
+A torpedo just under the surface runs over her, and one at her storey strikes her. A depth charge can go over the side above her and bursts against her down the water column. A hydrophone on her level hears her.
+
 Moon pool: while she is dived a built hull's moon pool takes nothing. Back on the surface it opens onto the water storey under her lowest deck and she refuses to dive with it fitted. A personal submersible on that storey docks up into it and drops back out under her, a crewman drops through it into the water and climbs back in from below, and once it is gone she may dive again.
 
 ## Multi-storey submarines (`sub_storeys_probe.dm`)
