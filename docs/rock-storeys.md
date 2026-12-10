@@ -269,13 +269,32 @@ z-level with its lighting. Receipt of 2026-12-10: `receipt-2026-12-10.json`.
   at 150k. It runs on every step someone takes on a rock storey and partly
   every second standing still. `rock_sight_lights` walks `range(16)`, which
   holds every storey's floors and faces, so it grows with digging.
-- Gate result: memory, routes and per-tile loops pass; sight does not. A person
-  walking in the rock costs about 40 ms of server time a second where a cave
-  level costs none. Fix before phase 4/5: index lights by cell, look dug tiles
-  up by index instead of `loft_at` in the view loops, share dark results per
-  cell and storey, bump sight epochs per cell instead of world-wide on each dig,
-  and stop saving faces (they are seeded; only fallen rock needs saving). Then
-  run this benchmark again.
+- Gate result (first run): memory, routes and per-tile loops pass; sight did
+  not, at about 40 ms of server time a second for a person walking in the rock.
+
+### Phase 3b: faster sight
+
+`code/modules/multiz/storey_rock_index.dm` keeps, per turf, a bit per rock
+storey for dug and one for a face (`rock_dug`, `rock_face_here`; view loops
+read the bits straight off the turf with `rock_index_hi` / `rock_index_mask`),
+files light sources by 16-tile cell as the lighting system checks them
+(`rock_light_file`), and keeps a sight epoch per cell (`rock_sight_bump`), so a
+dig redraws only the people near it instead of everyone on any storey. Receipt:
+`receipt-2026-12-10-3b.json`.
+
+| Per step in the rock, 150k tiles | Before | After |
+| --- | --- | --- |
+| Blanks (`loft_walls_hidden_turfs`) | 1.5 ms | 0.14 ms |
+| Lights in reach | 4.3 ms | 0.001 ms |
+| Dark, torch + lamp | 4.6 ms | 1.8 ms |
+| Total | 10.4 ms | ~1.9 ms, flat from 10k to 150k |
+
+What is left is the straight-line check from the viewer and each light to each
+open tile. A person walking four steps a second now costs about 8 ms of server
+time a second (under 1% of a core), and the cost no longer grows with digging.
+Memory and the save are unchanged. Not saving rock faces (they are seeded; only
+fallen rock needs saving) would shrink the save and is left for its own change,
+since it touches the live save.
 
 ## Not built yet
 

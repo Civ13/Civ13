@@ -101,9 +101,7 @@ var/global/rock_cavern_flood_share = 1
 	if (F)
 		qdel(F)
 	var/obj/structure/loft/cellar/rock/cavern/R = new(T)
-	R.storey = storey
-	R.hide_level = storey_hide_level(storey)
-	R.invisibility = R.hide_level
+	R.rock_floor_on(storey)
 	var/feature = rock_cavern_feature(T, storey)
 	// Part of some caverns is under water (storey_rock_floods.dm).
 	if (feature != "lava" && rock_flood_cell(T, storey))

@@ -55,6 +55,8 @@
 #define ROCK_SIGHT_REFRESH 10
 // Roofs built since are picked up at least this often.
 #define ROCK_SIGHT_FULL 50
+// The cell size lights are filed by (ROCK_INDEX_CELL in storey_rock_index.dm).
+#define ROCK_LIGHT_CELL 16
 
 // Turf = the dark picture on it.
 /mob/living/human/var/tmp/list/rock_dark_images = null
@@ -74,22 +76,34 @@
 /// Returns the lights on storey within reach tiles of here, each as list(turf, range, power).
 /proc/rock_sight_lights(turf/here, storey, reach)
 	. = list()
-	if (!here)
+	if (!here || !rock_light_cells)
 		return
-	for (var/atom/movable/A in range(reach, here))
-		// A lamp's own light, and the lights of what a person carries, are filed on the thing standing on the tile.
-		if (!A.light_sources)
-			continue
-		var/on_storey = null
-		for (var/datum/light_source/L in A.light_sources)
-			var/atom/from = L.source_atom
-			if (L.top_atom != A || !from || !from.light_range || !from.light_power)
+	// Lights are filed by cell where their holder last stood (storey_rock_index.dm).
+	// A holder moved since is looked at where it is now, so one cell more is searched.
+	var/margin = reach + ROCK_LIGHT_CELL
+	var/list/seen = null
+	for (var/cx in round((max(1, here.x - margin) - 1) / ROCK_LIGHT_CELL) to round((min(world.maxx, here.x + margin) - 1) / ROCK_LIGHT_CELL))
+		for (var/cy in round((max(1, here.y - margin) - 1) / ROCK_LIGHT_CELL) to round((min(world.maxy, here.y + margin) - 1) / ROCK_LIGHT_CELL))
+			var/list/cell = rock_light_cells["[here.z]:[cx]:[cy]"]
+			if (!cell)
 				continue
-			if (isnull(on_storey))
-				on_storey = storey_of(A) == storey
-			if (!on_storey)
-				break
-			. += list(list(A.loc, from.light_range, from.light_power))
+			for (var/datum/light_source/L in cell)
+				// A lamp's own light, and the lights of what a person carries, count from the thing standing on the tile.
+				var/atom/movable/A = L.top_atom
+				var/atom/from = L.source_atom
+				if (L.destroyed || !ismovable(A) || !isturf(A.loc) || !from || !from.light_range || !from.light_power)
+					continue
+				var/turf/at = A.loc
+				if (at.z != here.z || abs(at.x - here.x) > reach || abs(at.y - here.y) > reach)
+					continue
+				if (storey_of(A) != storey)
+					continue
+				if (!seen)
+					seen = list()
+				if (seen[L])
+					continue
+				seen[L] = TRUE
+				. += list(list(at, from.light_range, from.light_power))
 
 /// Returns a line naming lights (as rock_sight_lights gives them), to tell when they change.
 /proc/rock_sight_lights_text(list/lights)
@@ -99,25 +113,41 @@
 		. += "[at.x],[at.y],[light[2]],[light[3]];"
 
 /// Returns TRUE when the straight line from from_turf to T is dug on storey all the way (T itself may be a face).
-/proc/rock_light_reaches(turf/from_turf, turf/T, storey)
+/// hi and mask (rock_index_hi, rock_index_mask) may be given by a caller that works out many lines.
+/proc/rock_light_reaches(turf/from_turf, turf/T, storey, hi = null, mask = null)
+	if (isnull(mask))
+		var/bit = rock_index_bit(storey)
+		hi = rock_index_hi(bit)
+		mask = rock_index_mask(bit)
 	var/turf/at = from_turf
 	var/steps = 0
 	while (at && at != T && steps++ < 64)
 		at = get_step_towards(at, T)
-		if (at != T && !loft_at(at, storey))
+		// The dug bit of the storey (storey_rock_index.dm), read straight off the turf.
+		if (at != T && !((hi ? at.rock_dug_hi : at.rock_dug_lo) & mask))
 			return FALSE
 	return at == T
 
 /// Returns how lit (0 to 1) lights (as rock_sight_lights gives them) leave T on storey.
-/proc/rock_dark_lit(turf/T, storey, list/lights)
+/proc/rock_dark_lit(turf/T, storey, list/lights, hi = null, mask = null)
 	. = 0
+	if (!length(lights))
+		return
+	if (isnull(mask))
+		var/bit = rock_index_bit(storey)
+		hi = rock_index_hi(bit)
+		mask = rock_index_mask(bit)
 	for (var/list/light in lights)
 		var/turf/at = light[1]
 		var/reach = light[2]
 		if (!at || at.z != T.z)
 			continue
-		var/dist = sqrt((at.x - T.x) ** 2 + (at.y - T.y) ** 2)
-		if (dist > reach || !rock_light_reaches(at, T, storey))
+		var/dx = at.x - T.x
+		var/dy = at.y - T.y
+		if (abs(dx) > reach || abs(dy) > reach)
+			continue
+		var/dist = sqrt(dx * dx + dy * dy)
+		if (dist > reach || !rock_light_reaches(at, T, storey, hi, mask))
 			continue
 		. += ROCK_LIGHT_GAIN * light[3] * (1 - dist / (reach + 1))
 		if (. >= 1)
@@ -128,13 +158,18 @@
 	return round(ROCK_DARK_MAX * (1 - min(1, max(0, lit))))
 
 /// Returns the alpha (0 clear, 255 solid rock) of the dark someone standing at here on storey has over T, given lights.
-/proc/rock_dark_alpha(turf/T, turf/here, storey, list/lights)
-	if (T != here && !loft_at(T, storey) && !rock_face_at(T, storey))
+/// hi and mask (rock_index_hi, rock_index_mask) may be given by a caller that works out a whole view.
+/proc/rock_dark_alpha(turf/T, turf/here, storey, list/lights, hi = null, mask = null)
+	if (isnull(mask))
+		var/bit = rock_index_bit(storey)
+		hi = rock_index_hi(bit)
+		mask = rock_index_mask(bit)
+	if (T != here && !((hi ? (T.rock_dug_hi | T.rock_face_hi) : (T.rock_dug_lo | T.rock_face_lo)) & mask))
 		return 255
 	// Nothing past the rock: only what a straight dug line from here reaches.
-	if (T != here && !rock_light_reaches(here, T, storey))
+	if (T != here && !rock_light_reaches(here, T, storey, hi, mask))
 		return 255
-	var/lit = rock_dark_lit(T, storey, lights)
+	var/lit = rock_dark_lit(T, storey, lights, hi, mask)
 	if (T == here)
 		lit = max(lit, ROCK_DARK_SELF)
 	return rock_dark_alpha_of(lit)
@@ -146,8 +181,15 @@
 	if (!here || !loft_floor)
 		return
 	var/storey = loft_floor.storey
+	var/bit = rock_index_bit(storey)
+	var/hi = rock_index_hi(bit)
+	var/mask = rock_index_mask(bit)
 	for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
-		.[T] = rock_dark_alpha(T, here, storey, lights)
+		// Rock (neither dug nor a face) is solid black without more work.
+		if (T != here && !((hi ? (T.rock_dug_hi | T.rock_face_hi) : (T.rock_dug_lo | T.rock_face_lo)) & mask))
+			.[T] = 255
+		else
+			.[T] = rock_dark_alpha(T, here, storey, lights, hi, mask)
 
 //////// The viewer ////////
 
@@ -178,7 +220,9 @@
 	var/half_y = round(size[2] / 2) + 1
 	var/list/lights = rock_sight_lights(here, storey, max(half_x, half_y) + ROCK_LIGHT_REACH)
 	// Same place, rock and lights as last time: the pictures still stand.
-	var/made_from = "[key],[rock_floor_count],[round(world.time / ROCK_SIGHT_FULL)],[rock_sight_lights_text(lights)]"
+	// The rock dug near (storey_rock_index.dm), not all over the world.
+	var/epochs = rock_sight_epochs_text(here.z, here.x - half_x, here.x + half_x, here.y - half_y, here.y + half_y)
+	var/made_from = "[key],[epochs],[round(world.time / ROCK_SIGHT_FULL)],[rock_sight_lights_text(lights)]"
 	if (made_from == rock_dark_made_from && rock_dark_images)
 		rock_roofs_lift(null)
 		return
@@ -293,3 +337,4 @@
 #undef ROCK_LIGHT_REACH
 #undef ROCK_SIGHT_REFRESH
 #undef ROCK_SIGHT_FULL
+#undef ROCK_LIGHT_CELL

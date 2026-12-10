@@ -651,8 +651,15 @@ var/global/list/loft_treads = null
 	// open, and the rock faces round a gallery (storey_rock.dm) stay in sight.
 	if (loft_floor.earth_bound)
 		var/rock = rock_storey(loft_floor.storey)
+		var/storey = loft_floor.storey
+		// In the rock, the dug and face bits answer without walking the tile (storey_rock_index.dm).
+		var/bit = rock ? rock_index_bit(storey) : -1
+		var/hi = rock_index_hi(bit)
+		var/mask = rock_index_mask(bit)
 		for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
-			if (T != here && !loft_at(T, loft_floor.storey) && !(rock && rock_face_at(T, loft_floor.storey)))
+			if (T == here)
+				continue
+			if (rock ? !((hi ? (T.rock_dug_hi | T.rock_face_hi) : (T.rock_dug_lo | T.rock_face_lo)) & mask) : !loft_at(T, storey))
 				. += T
 		return
 	var/list/walls = null
@@ -691,6 +698,9 @@ var/global/list/loft_treads = null
 		var/list/size = getviewsize(client.view)
 		// Same place, storey, view and walls as last time: the blanks still stand.
 		var/key = "[here.x],[here.y],[here.z],[loft_floor.storey],[size[1]]x[size[2]],[loft_wall_epoch]"
+		// In the rock, digs near count instead of the world's walls (storey_rock_index.dm).
+		if (loft_floor.earth_bound && rock_storey(loft_floor.storey))
+			key += ",[rock_sight_epochs_text(here.z, here.x - size[1], here.x + size[1], here.y - size[2], here.y + size[2])]"
 		if (key == loft_wall_key && world.time < loft_wall_keyed_at + LOFT_WALL_SIGHT_REFRESH)
 			return
 		loft_wall_key = key

@@ -67,6 +67,7 @@
 	affecting_turfs = list()
 
 	update()
+	rock_light_file() // storey_rock_index.dm: lights near someone in the rock
 
 	return ..()
 
@@ -74,6 +75,7 @@
 /// Destroys this light source, detaching it from its atom and removing its light.
 /datum/light_source/proc/destroy()
 	destroyed = TRUE
+	rock_light_file() // storey_rock_index.dm
 	force_update()
 	if (source_atom && source_atom.light_sources)
 		source_atom.light_sources -= src
@@ -168,6 +170,8 @@
 		raw_range = source_atom.light_range
 		. = TRUE
 
+	// Filed by where its holder stands, for sight in the rock (storey_rock_index.dm).
+	rock_light_file()
 	// Storeys (loft_storeys.dm): nothing to look up while the world has no loft pieces.
 	var/storey = length(loft_pieces) ? storey_of(top_atom) : 0
 	if (storey != light_storey)

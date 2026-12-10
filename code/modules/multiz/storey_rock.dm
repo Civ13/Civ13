@@ -141,11 +141,25 @@ var/global/datum/rock_floor_marker = null
 
 /obj/structure/loft/cellar/rock/loft_register()
 	rock_floor_index_add(src)
+	if (isturf(loc))
+		rock_index_dug(loc, storey, TRUE)
 	storey_plan_changed()
 
 /obj/structure/loft/cellar/rock/loft_unregister()
 	rock_floor_index_remove(src)
+	if (isturf(loc))
+		rock_index_dug(loc, storey, FALSE)
 	storey_plan_changed()
+
+/// Puts this new gallery floor on storey: drawn for that storey only, and marked dug for sight (storey_rock_index.dm).
+/obj/structure/loft/cellar/rock/proc/rock_floor_on(new_storey)
+	if (isturf(loc) && storey != new_storey)
+		rock_index_dug(loc, storey, FALSE)
+	storey = new_storey
+	hide_level = storey_hide_level(storey)
+	invisibility = hide_level
+	if (isturf(loc))
+		rock_index_dug(loc, storey, TRUE)
 
 /obj/structure/loft/cellar/rock/examine(mob/user)
 	. = ..()
@@ -184,7 +198,21 @@ var/global/datum/rock_floor_marker = null
 
 /obj/structure/rock_face/after_load()
 	..()
+	if (isturf(loc))
+		rock_index_face(loc, storey_fitting, TRUE)
 	rock_face_look()
+
+/obj/structure/rock_face/storey_fitting_put(storey)
+	if (isturf(loc) && storey_fitting)
+		rock_index_face(loc, storey_fitting, FALSE)
+	..()
+	if (isturf(loc))
+		rock_index_face(loc, storey_fitting, TRUE)
+
+/obj/structure/rock_face/Destroy()
+	if (isturf(loc))
+		rock_index_face(loc, storey_fitting, FALSE)
+	return ..()
 
 /// Draws this face: bare rock, bedrock or a vein showing in it.
 /obj/structure/rock_face/proc/rock_face_look()
@@ -251,6 +279,9 @@ var/global/datum/rock_floor_marker = null
 /// Returns the rock face on storey at T, or null.
 /proc/rock_face_at(turf/T, storey)
 	if (!T)
+		return null
+	// No face bit: no face, without walking the tile (storey_rock_index.dm).
+	if (!rock_face_here(T, storey))
 		return null
 	for (var/obj/structure/rock_face/F in T)
 		if (!QDELETED(F) && F.storey_fitting == storey)
@@ -410,12 +441,10 @@ var/global/datum/rock_floor_marker = null
 	var/obj/structure/loft/cellar/rock/R = loft_at(T, storey)
 	if (!istype(R))
 		R = new(T)
-		R.storey = storey
-		R.hide_level = storey_hide_level(storey)
-		R.invisibility = R.hide_level
+		R.rock_floor_on(storey)
 	rock_faces_around(T, storey)
-	// New faces round the gallery: sight caches keyed on the wall epoch redraw.
-	loft_wall_epoch++
+	// New faces round the gallery: sight near it is worked out again.
+	rock_sight_bump(T)
 	return R
 
 /// Puts a new stack of path, amount, on storey at T (never merged into what lies on another storey).
