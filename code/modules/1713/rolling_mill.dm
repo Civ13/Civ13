@@ -92,9 +92,24 @@ var/global/list/rolling_mill_products = rolling_mill_products_table()
 	if (!length(choices))
 		to_chat(H, SPAN_WARNING("You do not know how to roll anything from that yet."))
 		return
-	var/choice = length(choices) == 1 ? choices[1] : player_input(H, "What should \the [src] roll?", "Rolling mill", null, "anything", choices, TRUE)
-	if (!choice || !(choice in choices))
-		return
+	var/choice = choices[1]
+	if (length(choices) > 1)
+		var/obj/item/stack/material/stock = I
+		var/material_name = stock.material?.display_name || "metal"
+		var/list/options = list()
+		for (var/label in choices)
+			var/list/row = rolling_mill_products[label]
+			var/output = row[3] == /obj/item/stack/rail_lengths ? "[row[4]] pair\s of rails" : "[row[4]] armour plate\s"
+			var/list/details = list("Uses [row[2]] [material_name]", "Makes [output]")
+			options += list(picker_option(label, "", row[3], details, stock.amount < row[2] ? "You need [row[2]] [material_name]" : null))
+		var/client/session = H.client
+		var/turf/site = loc
+		var/datum/admission = persistence_admission_identity
+		choice = pick_option(H, "What should \the [src] roll? It repeats the chosen product while there is enough stock.", "Rolling mill", options)
+		if (!choice || H.client != session || loc != site || persistence_admission_changed(admission) || !worker_ready(H, stock))
+			return
+		if (!crafting_recipe_allowed(H, "[type]") || !(choice in roll_choices(H, stock)) || machine_broken_slot(src))
+			return
 	roll_stock(H, I, choice)
 
 // Roll the stack in hand into product on the mill's tile. Returns the pieces made.

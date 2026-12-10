@@ -232,6 +232,13 @@ var/naval_runtime_error = FALSE
 	naval_check(!refusal && hull && roof && loft_at(source, 1) && hull.upper_tile_count() == 1, "the wired hull has an upper deck, a storey of her own tile ([refusal])")
 	if (refusal || !roof)
 		return
+	// A spare barrel and an unconnected engine occupy the upper deck, not
+	// the fuel port at the same coordinates on the main deck.
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/spare = new(source)
+	spare.loft_item_put_up(1)
+	var/obj/structure/engine/internal/diesel/spare_engine = new(source)
+	spare_engine.anchored = TRUE
+	spare_engine.storey_fitting_put(1)
 	var/obj/structure/engine/internal/diesel/engine = new(source)
 	engine.anchored = TRUE
 	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank = new(source)
@@ -291,7 +298,13 @@ var/naval_runtime_error = FALSE
 	if (!new_helm)
 		return
 	var/turf/new_source = locate(new_helm.x - 1, new_helm.y - 1, new_helm.z)
-	var/obj/structure/engine/internal/diesel/new_engine = locate() in new_source
+	var/obj/structure/engine/internal/diesel/new_engine
+	var/obj/structure/engine/internal/diesel/new_spare_engine
+	for (var/obj/structure/engine/internal/diesel/E in new_source)
+		if (storey_of(E) == 1)
+			new_spare_engine = E
+		else
+			new_engine = E
 	var/obj/structure/lamp/lamp_small/new_lamp = locate() in new_source
 	var/obj/structure/cable/new_base = null
 	var/obj/structure/cable/new_head = null
@@ -301,6 +314,12 @@ var/naval_runtime_error = FALSE
 		else
 			new_base = K
 	naval_check(new_engine && new_engine.fueltank?.reagents?.total_volume == 61 && !new_engine.on && new_lamp && storey_of(new_lamp) == 1 && !new_lamp.draw_cable_power(), "arriving engine retains its actual fuel and must be started again, and the lamp is on her upper deck")
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/new_spare
+	for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/B in new_source)
+		if (storey_of(B) == 1)
+			new_spare = B
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/new_tank = new_engine?.fueltank
+	naval_check(new_spare_engine && !new_spare_engine.fueltank && new_spare && !new_spare.anchored && new_tank && storey_of(new_tank) == 0 && new_tank.reagents.total_volume == 61, "arrival couples only the recorded engine to the tank on its own storey")
 	naval_check(new_head && new_base && (new_head in new_base.riser_links) && (new_base in new_head.riser_links), "both cables arrived on their own decks, still joined through their risers")
 	H = new /mob/living/human/naval_probe(new_source)
 	new_engine?.turn_on(H)

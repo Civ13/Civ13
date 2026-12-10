@@ -59,7 +59,11 @@
 		var/x_dist = 0
 		var/y_dist = 0
 		var/c_location = WWinput(user,"Where do you want to place it (column)?","Location","Cancel",list("Cancel","A","B","C","D","E","F","G","H","I","J"))
+		if (!c_location || c_location == "Cancel")
+			return
 		var/c_location2 = WWinput(user,"Where do you want to place it (line)?","Location","Cancel",list("Cancel","1","2","3","4","5","6","7","8","9","10"))
+		if (!c_location2 || c_location2 == "Cancel")
+			return
 		y_dist = 600-(text2num(c_location2)*60)
 		switch(c_location)
 			if ("A")

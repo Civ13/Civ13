@@ -25,6 +25,7 @@ def main():
     assert not old['request_scenarios'] and not new['request_scenarios'], 'Benchmark workloads must be equal'
     assert old['dimensions'] == new['dimensions']
     assert old['baseline_sha'] == new['baseline_sha']
+    assert old.get('season_rules') == new.get('season_rules'), 'Season gameplay rules differ between workloads'
     assert old['phase_delay_adapter'] == new['phase_delay_adapter'], 'Phase adapters differ'
     assert old['daemon_timeout_seconds'] == new['daemon_timeout_seconds']
     assert old['budget_adapter'] == new['budget_adapter'], 'Budget adapter scopes differ'

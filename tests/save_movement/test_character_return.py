@@ -206,6 +206,7 @@ class ReturnFixture:
         self.env['persistence_deck_over_water'] = self.proc('/proc/persistence_deck_over_water', 'T')
         self.env['persistence_character_floor_usable'] = self.proc('/proc/persistence_character_floor_usable', 'T')
         self.env['persistence_character_turf_safe'] = self.proc('/proc/persistence_character_turf_safe', 'T, H')
+        self.env['persistence_assigned_return_bed'] = self.proc('/proc/persistence_assigned_return_bed', 'owner')
         self.wire_bed(self.bed)
         self.store = NS(dimension_recovery_required=False, dimension_budget_hold=False,
                         player_restoration_blocked=lambda: self.blocked,

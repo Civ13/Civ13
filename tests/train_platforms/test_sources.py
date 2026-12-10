@@ -622,7 +622,7 @@ class TrainPlatformSourceTests(unittest.TestCase):
         self.assertIn('(linked && car.car_id && linked[car.car_id])', TRAINS)
         loop = TRAINS[TRAINS.index('/obj/structure/trains/locomotive/proc/drive()'):]
         self.assertIn('\t\t\t\trefresh_consist(since)\n\t\t\t\tsince = 0\n', loop)
-        self.assertIn('\t\t\t\tdeadman_watch()\n', loop)
+        self.assertIn('\t\t\t\tif (deadman_watch() && linked?.len > 1)\n\t\t\t\t\trefresh_consist()\n', loop)
         self.assertIn('var/obj/structure/trains/locomotive/E = linked_driver()', TRAINS)
         self.assertIn('if (H.stat == CONSCIOUS && !H.incapacitated())', diesel)
         states = set(re.findall(r'state = "([^"]+)"', dmi_description(ROOT / 'icons/obj/vehicles/train_platforms.dmi')))

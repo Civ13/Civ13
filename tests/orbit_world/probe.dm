@@ -1877,6 +1877,101 @@ var/global/orbit_failures = 0
 	L.propellant = 150
 	return S
 
+/datum/agent_character/gps_waypoint_probe
+	var/obj/item/gps_receiver/receiver
+	var/custom_label
+	var/save_during_prompt = FALSE
+	var/obj/structure/loft/move_to_loft
+
+/datum/agent_character/gps_waypoint_probe/proc/choose(action)
+	pending_choice = action
+	pending_choice_until = world.time + 30
+	receiver.attack_self(receiver.loc)
+
+/datum/agent_character/gps_waypoint_probe/answer_prompt(message, title, default, kind, list/choices, can_cancel)
+	if (title == "GPS receiver")
+		if (kind == "text")
+			if (save_during_prompt)
+				save_during_prompt = FALSE
+				var/mob/user = receiver.loc
+				user.loc = locate(5, 1, 1)
+				choose("Save waypoint")
+			if (move_to_loft)
+				var/mob/user = receiver.loc
+				user.forceMove(get_turf(move_to_loft))
+				user.loft_floor = move_to_loft
+				move_to_loft = null
+			return isnull(custom_label) ? default : custom_label
+		if (message == "Steer to which waypoint?")
+			return custom_label
+		if (message == "Forget which waypoint?")
+			return "Waypoint 2"
+	return ..()
+
+/proc/orbit_gps_waypoint_checks()
+	var/mob/user = new /mob/orbit_tester(locate(1, 1, 1))
+	var/datum/agent_character/gps_waypoint_probe/A = new
+	var/obj/item/gps_receiver/receiver = new(user)
+	A.receiver = receiver
+	agent_characters[user] = A
+	for (var/i in 1 to 3)
+		user.loc = locate(i, 1, 1)
+		A.choose("Save waypoint")
+	orbit_check("accepting GPS defaults saves three destinations", length(receiver.waypoints), 3)
+	A.choose("Forget waypoint")
+	orbit_check("forgetting a waypoint frees its label", ("Waypoint 2" in receiver.waypoints), FALSE)
+	user.loc = locate(4, 1, 1)
+	A.choose("Save waypoint")
+	orbit_check("the third waypoint keeps its original coordinates", receiver.waypoints["Waypoint 3"], "3,1,1,0")
+	orbit_check("the new waypoint uses the vacated label", receiver.waypoints["Waypoint 2"], "4,1,1,0")
+	A.custom_label = "Waypoint 3"
+	A.choose("Save waypoint")
+	orbit_check("typing an existing name updates that waypoint", receiver.waypoints["Waypoint 3"], "4,1,1,0")
+
+	// Both open dialogs offer the same free label; the second save completes first.
+	receiver.waypoints.Cut()
+	A.custom_label = null
+	A.save_during_prompt = TRUE
+	A.choose("Save waypoint")
+	orbit_check("a stale suggestion cannot overwrite a completed save", receiver.waypoints["Waypoint 1"], "5,1,1,0")
+	receiver.waypoints.Cut()
+	var/turf/ground = locate(7, 1, 1)
+	var/obj/structure/loft/boards = new(ground)
+	user.forceMove(ground)
+	A.custom_label = "Ground"
+	A.choose("Save waypoint")
+	user.loft_floor = boards
+	A.choose("Steer to waypoint")
+	orbit_check("steering from the loft distinguishes the ground waypoint directly below", A.messages[A.messages.len]["text"], "Ground is 1 storey down.")
+	user.loft_floor = null
+	A.choose("Steer to waypoint")
+	orbit_check("steering from the saved ground point reports arrival", A.messages[A.messages.len]["text"], "You are at Ground.")
+
+	user.forceMove(locate(6, 1, 1))
+	A.custom_label = "Loft after moving"
+	A.move_to_loft = boards
+	A.choose("Save waypoint")
+	orbit_check("a unique name entered after moving saves the new turf and storey", receiver.waypoints[A.custom_label], "7,1,1,1")
+	A.choose("Where am I")
+	orbit_check("the receiver reports the current loft in its fix", A.messages[A.messages.len]["text"], "You are at 7, 1, level 1, storey 1.")
+	A.choose("Steer to waypoint")
+	orbit_check("steering from the newly saved loft reports arrival", A.messages[A.messages.len]["text"], "You are at Loft after moving.")
+	user.loft_floor = null
+	A.choose("Steer to waypoint")
+	orbit_check("steering from the ground distinguishes the loft above", A.messages[A.messages.len]["text"], "Loft after moving is 1 storey up.")
+	receiver.waypoints["Old cabin"] = "7,1,1"
+	A.custom_label = "Old cabin"
+	A.choose("Steer to waypoint")
+	orbit_check("a three-field save gives its position without claiming a storey", A.messages[A.messages.len]["text"], "Old cabin is at these coordinates. Its storey was not recorded.")
+	user.loft_floor = boards
+	A.choose("Steer to waypoint")
+	orbit_check("old waypoints remain usable unchanged on a loft", receiver.waypoints["Old cabin"] == "7,1,1" && A.messages[A.messages.len]["text"] == "Old cabin is at these coordinates. Its storey was not recorded.", TRUE)
+	user.loft_floor = null
+	qdel(boards)
+	agent_characters -= user
+	qdel(receiver)
+	qdel(user)
+
 /proc/orbit_satellite_checks()
 	var/obj/map_metadata/orbit_map = map
 	shard_group.region = "gaia"
@@ -1919,8 +2014,12 @@ var/global/orbit_failures = 0
 	orbit_check("navigation satellite goes up", "[L.launch_satellite(null)]", "")
 	orbit_check("GPS fix with a navigation satellite", satellite_service("navigation") ? 1 : 0, 1)
 	orbit_check("GPS bearing", gps_bearing(locate(5, 5, 1), "9,2,1", "Home"), "Home is 4 tiles southeast.")
-	orbit_check("GPS bearing across levels", gps_bearing(locate(5, 5, 1), "5,5,2", "Deck"), "Deck is right here. It is 1 level up.")
-	orbit_check("GPS at the waypoint", gps_bearing(locate(5, 5, 1), "5,5,1", "Camp"), "You are at Camp.")
+	orbit_check("GPS bearing across levels", gps_bearing(locate(5, 5, 1), "5,5,2", "Deck"), "Deck is at these coordinates. It is 1 level up.")
+	orbit_check("GPS at a legacy waypoint has no storey", gps_bearing(locate(5, 5, 1), "5,5,1", "Camp"), "Camp is at these coordinates. Its storey was not recorded.")
+	orbit_check("GPS bearing includes a different logical storey along a diagonal", gps_bearing(locate(5, 5, 1), "9,2,1,-2", "Cellar"), "Cellar is 4 tiles southeast. It is 2 storeys down.")
+	orbit_check("GPS bearing across engine levels keeps the destination storey", gps_bearing(locate(5, 5, 1), "5,5,2,1", "Loft"), "Loft is at these coordinates. It is 1 level up. Destination: storey 1.")
+	orbit_check("GPS distinguishes the sky from numbered storeys", gps_bearing(locate(5, 5, 1), "5,5,1,[AIRCRAFT_SKY_STOREY]", "Air"), "Air is at these coordinates. Destination: in the sky.")
+	orbit_gps_waypoint_checks()
 	// Raids: a station belongs to the party that launches to it, and another
 	// party can take it over or cut a satellite's link.
 	var/obj/structure/satellite_station/G2 = new(locate(30, 10, 1))

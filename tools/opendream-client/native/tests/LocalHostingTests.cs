@@ -583,6 +583,25 @@ static class LocalHostingTests {
             && !File.ReadAllText(groupConfig).Contains("\"keep_down\": false") && HostSettings.ShutdownWarningSeconds(host.Control!.Group!) == 60, "gaia kept down, the gateway never");
         HostSettings.SetKeptDown(host.Control!.Group!, Array.Empty<string>());
         Require(!File.ReadAllText(groupConfig).Contains("keep_down"), "nothing kept down");
+        var configTime = File.GetLastWriteTimeUtc(groupConfig);
+        var sawConflict = false;
+        try {
+            HostSettings.SetKeptDown(host.Control!.Group!, new RegionsChangedDuringSave(() => {
+                HostSettings.SetShutdownWarningSeconds(host.Control!.Group!, 180);
+                File.SetLastWriteTimeUtc(groupConfig, configTime);
+            }));
+        } catch (IOException e) when (e.Message.Contains("changed by something else while saving")) {
+            sawConflict = true;
+        }
+        Require(sawConflict && HostSettings.ShutdownWarningSeconds(host.Control!.Group!) == 180
+            && !HostSettings.TravelStarts(host.Control!.Group!).Any(region => region.KeptDown),
+            "travel-start save refuses to overwrite a newer group file, even with the same timestamp");
+        HostSettings.SetKeptDown(host.Control!.Group!, ["gaia"]);
+        Require(HostSettings.TravelStarts(host.Control!.Group!).Single(region => region.Id == "gaia").KeptDown
+            && HostSettings.ShutdownWarningSeconds(host.Control!.Group!) == 180,
+            "retry uses the current file and preserves the other setting");
+        HostSettings.SetKeptDown(host.Control!.Group!, []);
+        HostSettings.SetShutdownWarningSeconds(host.Control!.Group!, 60);
         // Ready lands: on with 15 minutes by default; saved values read back, other settings kept.
         Require(HostSettings.Readiness(host.Control!.Group!) == (true, 15), "ready lands on, 15 minutes by default");
         HostSettings.SetReadiness(host.Control!.Group!, false, 30);
@@ -950,5 +969,19 @@ static class LocalHostingTests {
         Reject(() => { Write(new { schema = 1, game_directory = game, world = "civ13.dmb", port = 1714, bot = new { php, root = bot, profile } }); LocalHosting.Load(launcher); }, "bot profile without http_port");
         Console.WriteLine($"PASS local hosting: {assertions} assertions; opt-in host.json, menu visibility, DreamDaemon/bot supervisor starts only when absent, strict profile validation, fast-forward update and 0-warning rebuild before start, shared control script.");
         return assertions;
+    }
+
+    // The input is read after SetKeptDown parses its group snapshot.
+    private sealed class RegionsChangedDuringSave(Action change) : IReadOnlyCollection<string> {
+        private bool changed;
+        public int Count => 1;
+        public IEnumerator<string> GetEnumerator() {
+            if (!changed) {
+                changed = true;
+                change();
+            }
+            yield return "gaia";
+        }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

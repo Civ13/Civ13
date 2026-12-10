@@ -136,8 +136,8 @@
 
 // Couples each engine built from record R to the barrel standing where its
 // tank stood. made: everything the build put down.
-/// Reconnects fuel tanks to the engines in made after a ship is rebuilt around pivot.
-/proc/sea_crossing_couple_tanks(list/R, list/made, turf/pivot)
+/// Reconnects fuel tanks after a crossing. Built hulls supply the engine made for each record entry.
+/proc/sea_crossing_couple_tanks(list/R, list/made, turf/pivot, list/engines = null)
 	var/list/coupled = list()
 	for (var/obj/structure/engine/M in made)
 		if (M.fueltank)
@@ -149,18 +149,21 @@
 		for (var/list/E in tile[3])
 			if (E[1] != "e" || E.len != 4)
 				continue
-			// The engine this entry made: the first uncoupled one of its type on its tile.
-			var/list/G = region_travel_generic_record(E[2], TRUE)
-			var/path = G ? text2path(G["t"]) : null
-			var/obj/structure/engine/engine = null
-			for (var/obj/structure/engine/M in made)
-				if (M.type == path && !M.fueltank && M.x == pivot.x + tile[1] && M.y == pivot.y + tile[2])
-					engine = M
-					break
+			var/obj/structure/engine/engine = engines?[E]
+			if (isnull(engines))
+				// Airship records still match the first uncoupled engine of this type on the tile.
+				var/list/G = region_travel_generic_record(E[2], TRUE)
+				var/path = G ? text2path(G["t"]) : null
+				for (var/obj/structure/engine/M in made)
+					if (M.type == path && !M.fueltank && M.x == pivot.x + tile[1] && M.y == pivot.y + tile[2])
+						engine = M
+						break
 			if (!engine)
 				continue
 			var/turf/at = locate(engine.x + E[3], engine.y + E[4], engine.z)
 			for (var/obj/item/weapon/reagent_containers/glass/barrel/B in at)
+				if (engines && (!(B in made) || storey_of(B) != storey_of(engine)))
+					continue
 				if (!coupled[B])
 					engine.fueltank = B
 					B.anchored = TRUE

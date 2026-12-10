@@ -67,7 +67,8 @@
 		if (amount <= 0)
 			continue
 		reagents.add_reagent(D.id, amount, D.data)
-		I.reagents.remove_reagent(D.id, amount)
+		// Debit the same dissolved entry that was added to the pot.
+		I.reagents.remove_reagent(D.id, amount, exact = TRUE)
 		if (D.id == "sodiumchloride")
 			salt_water = TRUE
 

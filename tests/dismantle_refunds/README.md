@@ -26,3 +26,14 @@ without either source of material information yield no refund.
 The probe uses the crafting and hammer handlers, checks the surrounding joins
 and corner, and exercises cancellation, competing dismantles, damage, staged
 cement building and a production save-entry round trip for a straw wall.
+
+## Roman door salvage
+
+```sh
+python3 tests/ecology_spawning/run_linux.py . tests/dismantle_refunds/roman_probe.dm 220
+```
+
+The probe builds Roman doors from the configured stone and marble recipes
+and then saves, reloads and dismantles them with the ordinary hammer action.
+It checks matching stack types and quantities, partial-health salvage,
+cancellation, legacy doors and rubble from damage.

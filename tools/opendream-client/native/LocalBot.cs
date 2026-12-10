@@ -141,9 +141,15 @@ public static class LocalBot {
     public static string Tail(string path, int maxBytes = 64 * 1024) {
         if (!File.Exists(path)) return "";
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var start = Math.Max(0, stream.Length - maxBytes);
+        var end = stream.Length;
+        var start = Math.Max(0, end - maxBytes);
+        var startsInsideLine = false;
+        if (start > 0) {
+            stream.Seek(start - 1, SeekOrigin.Begin);
+            startsInsideLine = stream.ReadByte() != '\n';
+        }
         stream.Seek(start, SeekOrigin.Begin);
-        var buffer = new byte[stream.Length - start];
+        var buffer = new byte[end - start];
         var read = 0;
         while (read < buffer.Length) {
             var got = stream.Read(buffer, read, buffer.Length - read);
@@ -151,7 +157,7 @@ public static class LocalBot {
             read += got;
         }
         var text = Encoding.UTF8.GetString(buffer, 0, read);
-        if (start > 0 && text.IndexOf('\n') is var cut and >= 0) text = text[(cut + 1)..];
+        if (startsInsideLine && text.IndexOf('\n') is var cut and >= 0) text = text[(cut + 1)..];
         return text.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
     }
 

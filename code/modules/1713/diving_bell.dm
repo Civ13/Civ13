@@ -30,11 +30,12 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 
 // A bell with air on the seabed at T itself, or null.
 /// Returns a working diving bell on the seabed at turf T that still has air, or null.
-/proc/diving_bell_at(turf/T)
+/// On the water storeys (storey_sea_diving.dm) pass the diver's storey: only a bell on that storey counts.
+/proc/diving_bell_at(turf/T, storey = null)
 	if (!T)
 		return null
 	for (var/obj/structure/diving_bell/B in T)
-		if (B.on_seabed() && B.air > 0)
+		if (B.on_seabed() && B.air > 0 && (isnull(storey) || B.storey_fitting == storey))
 			return B
 	return null
 
@@ -93,6 +94,8 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 
 /// Returns TRUE when the bell is on the seabed.
 /obj/structure/diving_bell/proc/on_seabed()
+	if (storey_fitting < 0)
+		return TRUE // down the water storeys, on the bottom storey (storey_sea_diving.dm)
 	return sea_layer_cell(get_turf(src)) ? TRUE : FALSE
 
 /// Returns text describing how much air the bell holds.
@@ -116,6 +119,8 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 /obj/structure/diving_bell/proc/lower_refusal()
 	if (on_seabed())
 		return "it is already on the seabed"
+	if (sea_storey_diving_on())
+		return sea_storey_bell_lower_refusal(src) // storey_sea_diving.dm
 	var/turf/B = free_dive_target(get_turf(src))
 	if (!B)
 		return "it must float on the open sea, over a seabed with nothing on it"
@@ -128,6 +133,8 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 /obj/structure/diving_bell/proc/lower()
 	if (lower_refusal())
 		return FALSE
+	if (sea_storey_diving_on())
+		return sea_storey_bell_lower(src) // storey_sea_diving.dm
 	var/turf/T = get_turf(src)
 	var/turf/B = free_dive_target(T)
 	// A save can refuse a cross-level move after the lowering action starts.
@@ -148,6 +155,8 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 	if (!on_seabed())
 		return "it is not on the seabed"
 	var/turf/T = get_turf(src)
+	if (storey_fitting < 0)
+		return T.iscovered() ? "something floats on the water above it" : null
 	var/turf/up = locate(T.x, T.y, multiz_level_above(T.z))
 	if (!sea_layer_open_surface(up) || up.iscovered())
 		return "something floats on the water above it"
@@ -158,6 +167,10 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 /obj/structure/diving_bell/proc/raise()
 	if (raise_refusal())
 		return FALSE
+	if (storey_fitting < 0)
+		storey_fitting_put(0)
+		air = BELL_AIR_MAX
+		return TRUE
 	var/turf/T = get_turf(src)
 	var/turf/destination = locate(T.x, T.y, multiz_level_above(T.z))
 	if (!destination || !forceMove(destination) || loc != destination)

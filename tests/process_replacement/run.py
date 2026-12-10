@@ -4,7 +4,13 @@ from pathlib import Path
 # Compile checks follow the canonical compiler pin.
 PINNED_BYOND = __import__('json').loads((__import__('pathlib').Path(__file__).resolve().parents[2] / 'tools/byond/version.json').read_text(encoding='utf-8'))['version']
 BASELINE = "112e80ba4bc0f5af417b46532a4718aba9601ca5"
-PATHS = ["code/processes/__processScheduler.dm", "code/processes/_process.dm", "code/processes/chemistry.dm", "code/processes/___defines.dm"]
+PATHS = [
+    "code/processes/__processScheduler.dm",
+    "code/processes/_process.dm",
+    "code/processes/chemistry.dm",
+    "code/processes/___defines.dm",
+    "code/__defines/subsystem.dm",
+]
 def proc(source, header):
     match = re.search(r"^" + re.escape(header) + r"[^\n]*\n[\s\S]*?(?=^/[^/]|\Z)", source, re.M)
     if not match: raise RuntimeError("Missing production procedure: " + header)
@@ -26,7 +32,8 @@ def prepare(repo, baseline=False, control=None):
         combined = re.sub(re.escape(begin)+r"[\s\S]*?"+re.escape(end), "", combined, count=1)
     else: combined = scheduler+process+chemistry
     defines = "\n".join(line for line in raw[3].splitlines() if line.startswith("#define"))
-    return raw,defines,combined
+    defines = raw[4] + "\n" + defines
+    return raw, defines, combined
 
 def main():
     p=argparse.ArgumentParser()

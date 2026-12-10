@@ -33,3 +33,11 @@ It verifies that a held candle frees the hand and leaves one matching stub on
 the ground, and that a placed candle still leaves its own stub.
 
 Not established: the click path in a real client.
+
+The rope-on-glass dipping probe uses the production wait for lard and tallow
+candles. It checks both normal recipes, the tallow preference, closed and moved
+vessels and bags, dropped wicks, player movement, and two players sharing a dose.
+
+```sh
+python3 tests/ecology_spawning/run_linux.py . tests/candle_lighting/dipping_probe.dm 180
+```

@@ -423,7 +423,7 @@ var/global/los_eye_offsets_paused = FALSE
 
 // Height-aware sight for one target against a snapshot's terrain answer.
 /proc/los_terrain_target_visible(datum/los_snapshot/S, atom/target)
-	if (!S || !S.terrain || !target)
+	if (!S?.terrain || !target)
 		return TRUE
 	return S.terrain.visible(target.x - S.terrain_tile_x, target.y - S.terrain_tile_y, los_target_top(target))
 
@@ -452,7 +452,7 @@ var/global/los_eye_offsets_paused = FALSE
 // Absolute top of a blocker standing on T, height levels tall; null when it
 // blocks from any height (roofed, or outside the terrain answer).
 /proc/los_blocker_top(datum/los_snapshot/S, turf/T, height)
-	if (!S || !S.terrain || !T || los_turf_roofed(T))
+	if (!S?.terrain || !T || los_turf_roofed(T))
 		return null
 	var/i = T.x - S.terrain_tile_x
 	var/j = T.y - S.terrain_tile_y
@@ -473,7 +473,7 @@ var/global/los_eye_offsets_paused = FALSE
 // The target's absolute top for seeing over blockers, or null when the rule
 // does not apply (flat ground, nothing low enough, or the target is indoors).
 /proc/los_height_query_top(datum/los_snapshot/S, atom/target)
-	if (!S || !S.see_over || !target)
+	if (!S?.see_over || !target)
 		return null
 	var/turf/T = get_turf(target)
 	if (!T || los_turf_roofed(T))

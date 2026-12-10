@@ -86,7 +86,7 @@
 /datum/on_demand_population/land_wildlife
 	name = "wild land animals"
 	mob_root = /mob/living/simple_animal
-	local_range = 32
+	local_range = 33 // Count herd members scattered up to three tiles beyond the 30-tile ring.
 	local_share = 12
 	ring_min = 18
 	ring_max = 30

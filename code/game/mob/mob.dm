@@ -449,14 +449,16 @@
 		to_chat(usr, "No.")
 		return
 	var/current = flavor_text ? html_decode(flavor_text) : default_flavor_text()
-	var/msg = sanitize(player_input(usr, "Set the flavour text people see when they examine you. Placeholders fill in from your current look: \[hair], \[hair color], \[hair style], \[beard], \[eye color], \[skin], \[age], \[age years], and \[he], \[his], \[him], \[is], \[has] (capitalise the first letter for a capital). Leave it empty to show the default description.", "Flavour Text", current, "message", null, TRUE), extra = FALSE)
+	var/response = player_input(usr, "Set the flavour text people see when they examine you. Placeholders fill in from your current look: \[hair], \[hair color], \[hair style], \[beard], \[eye color], \[skin], \[age], \[age years], and \[he], \[his], \[him], \[is], \[has] (capitalise the first letter for a capital). Leave it empty to show the default description.", "Flavour Text", current, "message", null, TRUE)
+	if (isnull(response))
+		return
+	var/msg = sanitize(response, extra = FALSE) || ""
 
 	// Saving the unchanged default keeps following the default as it is improved.
 	if (msg == html_encode(default_flavor_text()))
 		msg = ""
-	if (msg != null)
-		flavor_text = msg
-		to_chat(usr, SPAN_NOTICE("Flavour text set. Others now see: [shown_flavor_text() || "nothing"]"))
+	flavor_text = msg
+	to_chat(usr, SPAN_NOTICE("Flavour text set. Others now see: [shown_flavor_text() || "nothing"]"))
 
 /// Verb that opens the flavour text editor for the player's own character.
 /mob/living/human/verb/set_flavour_text()

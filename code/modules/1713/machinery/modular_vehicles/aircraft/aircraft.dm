@@ -311,8 +311,8 @@ var/global/list/airborne_aircraft = list()
 	aloft_state_changed(was_airborne)
 	update_flight_visuals()
 
-/// Tries to take off, refusing with a message to the pilot when something prevents it.
-/obj/structure/vehicleparts/axis/aircraft/proc/try_takeoff()
+/// Tries to take off, optionally checking the completed ground roll against the fresh load.
+/obj/structure/vehicleparts/axis/aircraft/proc/try_takeoff(require_roll = FALSE)
 	// A tow line keeps it on the ground; the roll starts over, so the
 	// warning repeats once per takeoff distance, not every tile. A glider on
 	// the line lifts off with its tug (aircraft_glider.dm).
@@ -323,6 +323,9 @@ var/global/list/airborne_aircraft = list()
 	if (too_heavy_to_fly(TRUE))
 		pilot_message(SPAN_WARNING("The plane is too heavy to lift off. Unload some cargo or passengers."))
 		runway_roll = 0
+		return FALSE
+	// The cached load may have made the taxi loop start this check early.
+	if (require_roll && runway_roll < takeoff_distance())
 		return FALSE
 	// Broken blades or torn-through wings (aircraft_maintenance.dm).
 	var/why = flight_part_refusal()
@@ -758,7 +761,7 @@ var/global/list/airborne_aircraft = list()
 		runway_roll++
 		if (runway_roll >= takeoff_distance())
 			if (takeoff_armed || on_runway())
-				try_takeoff()
+				try_takeoff(TRUE)
 			else if (!field_hint_given)
 				field_hint_given = TRUE
 				pilot_message(SPAN_NOTICE("The plane is only taxiing. Press Climb to line up for a takeoff from open ground."))

@@ -108,6 +108,7 @@ public static class ServerBrowser {
                         output.WriteLine("Choose a listed server, R or B.");
                         continue;
                     }
+                    pending = null;
                     if (number <= snapshot.Servers.Count) selected = snapshot.Servers[number - 1];
                     else sleeping = dormant[number - snapshot.Servers.Count - 1];
                 }

@@ -595,7 +595,7 @@ way a tender carries its water: no reagent holder rides the train.
   the first section. Used by hand it runs the tank out in 4 seconds
   (`tank_run_out()`): water into the water towers within 3 tiles, a fuel a
   locomotive lists in `tank_fuel_ids()` (the heavy diesel: diesel and
-  biodiesel) into the engines within 3 tiles.
+  biodiesel) into stopped engines within 3 tiles.
 - A water tower or crane counts a tank car that is empty or holds water
   among its `takers()` and fills it with `tank_fill()`.
 
