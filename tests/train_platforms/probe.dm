@@ -2900,7 +2900,13 @@ var/global/platform_probe_runtime_error = FALSE
 	E.automovement = TRUE
 	var/moving = T.turn_problem()
 	E.automovement = FALSE
-	platform_check("turntable/pit_clear_and_train_whole", findtext(stood, "standing in the pit") && findtext(coupled, "not on the table") && findtext(moving, "Stop") && !T.swing(45) && !T.turn_problem())
+	var/turf/tower_tile = platform_turf(313, 10)
+	var/obj/structure/rail_water/tower/fixed_tower = new(tower_tile)
+	var/blocked_by_tower = !T.swing(-90) && T.upright() && E.loc == platform_turf(312, 12) && fixed_tower.loc == tower_tile
+	qdel(fixed_tower)
+	if (!T.upright())
+		T.swing(90)
+	platform_check("turntable/pit_clear_and_train_whole", findtext(stood, "standing in the pit") && findtext(coupled, "not on the table") && findtext(moving, "Stop") && blocked_by_tower && !T.swing(45) && !T.turn_problem())
 
 	// A quarter to the right: the engine faces east, its load with it.
 	var/quarter = T.swing(-90)
