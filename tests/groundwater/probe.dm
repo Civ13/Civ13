@@ -133,3 +133,19 @@ var/gw_runtime_error = FALSE
 	for (var/obj/item/weapon/reagent_containers/food/condiment/saltpile/rock/L in salty)
 		lumps++
 	gw_check(istype(lump) && lumps == 3 && lump.reagents.get_reagent_amount("sodiumchloride") == 40, "rock_salt_breaks_out_in_lumps")
+	// Hot ground (geothermal_ground.dm): warmer storeys below, well heads work on it.
+	var/obj/map_metadata/kept_map = map
+	map = null
+	gw_check(!geothermal_heat_at(T), "no_hot_ground_off_the_continents")
+	map = kept_map
+	var/seeded_heat = geothermal_heat_at(T)
+	gw_check(seeded_heat >= 0 && seeded_heat <= 3 && geothermal_heat_at(locate(30, 30, 1)) == seeded_heat, "hot_ground_is_seeded_per_32_tiles ([seeded_heat])")
+	geothermal_heat_cache["0,0"] = 2
+	geothermal_heat_cache["1,1"] = 0
+	gw_check(ground_storey_temperature(null, -3, 20, T) == ground_storey_temperature(null, -3, 20) + 12 && ground_storey_temperature(null, -1, 20, T) == ground_storey_temperature(null, -1, 20) + 6, "hot_ground_warms_the_storeys_below")
+	gw_check(ground_storey_temperature(null, -3, 20, far) == ground_storey_temperature(null, -3, 20), "cold_ground_adds_nothing")
+	var/obj/structure/geothermal_well/head = new(T)
+	var/obj/structure/geothermal_well/cold_head = new(far)
+	gw_check(head.hot_ground() && !cold_head.hot_ground(), "well_head_works_on_hot_ground")
+	geothermal_heat_cache["0,0"] = 1
+	gw_check(!head.hot_ground() && geothermal_heat_word(1) == "warm" && geothermal_heat_word(3) == "scalding", "warm_ground_is_too_cool_for_a_well_head")

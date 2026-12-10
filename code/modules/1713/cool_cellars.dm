@@ -39,7 +39,7 @@
 	var/storey = A ? ground_storey_of(A) : 0
 	if (storey)
 		var/area/where = get_area(A)
-		return ground_storey_temperature(where ? where.climate : null, storey, season_temp)
+		return ground_storey_temperature(where ? where.climate : null, storey, season_temp, get_turf(A))
 	return min(CELLAR_WARMEST, round(CELLAR_TEMPERATURE + (season_temp - CELLAR_TEMPERATURE) * CELLAR_SEASON_SHARE))
 
 // The storey A is on when that is an earth storey under the ground (a dug
@@ -65,13 +65,15 @@
 // The ground temperature on an earth storey under a land of this climate.
 // season_temp is the surface air now; only the first storey down feels it.
 /// Returns the temperature in degrees C on ground storey storey under a land of climate.
-/proc/ground_storey_temperature(climate, storey, season_temp)
+/// Under hot ground at T (geothermal_ground.dm) it is warmer.
+/proc/ground_storey_temperature(climate, storey, season_temp, turf/T = null)
 	var/mean = climate_annual_mean(climate)
+	var/hot = T ? geothermal_storey_warmth(T, storey) : 0
 	if (storey >= -1)
-		return round(mean + (season_temp - mean) * GROUND_SHALLOW_SEASON_SHARE, 1)
+		return round(mean + (season_temp - mean) * GROUND_SHALLOW_SEASON_SHARE + hot, 1)
 	if (storey >= GROUND_STEADY_DEEPEST)
-		return round(mean, 1)
-	return round(mean + (GROUND_STEADY_DEEPEST - storey) * GROUND_WARMING_PER_STOREY, 1)
+		return round(mean + hot, 1)
+	return round(mean + (GROUND_STEADY_DEEPEST - storey) * GROUND_WARMING_PER_STOREY + hot, 1)
 
 // One food decay step, slowed when the food sits in a cellar. Steps that are
 // already as slow as a freezer stay as they are.

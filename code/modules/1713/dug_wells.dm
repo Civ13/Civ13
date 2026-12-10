@@ -216,6 +216,8 @@
 	if (!within_reach(src, user, 2))
 		return
 	salt_ground_examine(user) // salt_ground.dm
+	if (!istype(src, /obj/structure/sink/puddle))
+		geothermal_examine(user) // geothermal_ground.dm (puddles show it themselves)
 	if (!dug_depth)
 		groundwater_spring_examine(user) // groundwater_basins.dm
 		return

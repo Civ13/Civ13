@@ -161,7 +161,7 @@
 
 /obj/structure/geothermal_well
 	name = "geothermal well head"
-	desc = "A cased bore with a valve head, sunk into hot rock. On hot deep ground, or near lava, it brings up steam and scalding water that heat a boiler beside it, with no fuel at all."
+	desc = "A cased bore with a valve head, sunk into hot rock. On hot ground, hot deep ground or near lava, it brings up steam and scalding water that heat a boiler beside it, with no fuel at all."
 	icon = 'icons/obj/steam_power.dmi'
 	icon_state = "geothermal_well"
 	anchored = TRUE
@@ -178,6 +178,9 @@
 		return FALSE
 	if (istype(T, /turf/floor/dirt/underground/hot))
 		return TRUE
+	// Hot or scalding ground on the continents (geothermal_ground.dm).
+	if (geothermal_heat_at(T) >= 2)
+		return TRUE
 	for (var/turf/floor/lava/L in range(GEOTHERMAL_LAVA_REACH, T))
 		return TRUE
 	return FALSE
@@ -187,7 +190,7 @@
 
 /obj/structure/geothermal_well/examine(mob/user, distance)
 	..(user, distance)
-	to_chat(user, hot_ground() ? SPAN_NOTICE("Steam hisses at its valve: the rock below is hot.") : SPAN_WARNING("The rock below is cold. It needs hot deep ground or lava nearby."))
+	to_chat(user, hot_ground() ? SPAN_NOTICE("Steam hisses at its valve: the rock below is hot.") : SPAN_WARNING("The rock below is cold. It needs hot ground, hot deep ground or lava nearby."))
 
 /obj/structure/geothermal_well/update_icon()
 	icon_state = (anchored && hot_ground()) ? "geothermal_well_on" : "geothermal_well"

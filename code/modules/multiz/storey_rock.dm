@@ -208,6 +208,10 @@ var/global/datum/rock_floor_marker = null
 /obj/structure/rock_face/examine(mob/user)
 	. = ..()
 	to_chat(user, SPAN_NOTICE("[rock_storey_depth_text(storey_fitting)]"))
+	// Hot ground below (geothermal_ground.dm).
+	var/heat_word = bedrock ? null : geothermal_heat_word(geothermal_heat_at(get_turf(src)))
+	if (heat_word)
+		to_chat(user, SPAN_NOTICE("The rock is [heat_word] to the touch."))
 	// The sign of a flooded passage behind it (storey_rock_floods.dm).
 	if (!bedrock && rock_flood_seeps(get_turf(src), storey_fitting))
 		to_chat(user, SPAN_WARNING("Water weeps from cracks in this rock: there is standing water behind it."))
