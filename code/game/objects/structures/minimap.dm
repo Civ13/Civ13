@@ -45,7 +45,7 @@
 				c_icon = "map_x"
 			if ("Arrow")
 				c_icon = "map_arrow"
-				ico_dir = WWinput(user,"Choose a direction:","Number","Cancel",list("Cancel","North","South","East","West","Northeast","Northwest","Southeast","Southwest"))
+				ico_dir = WWinput(user,"Choose a direction:","Direction","Cancel",list("Cancel","North","South","East","West","Northeast","Northwest","Southeast","Southwest"))
 				if (ico_dir == "Cancel")
 					return
 				else
