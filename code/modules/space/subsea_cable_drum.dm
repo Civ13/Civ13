@@ -41,6 +41,9 @@
 /// Returns the seabed turf below the drum on the sea layer, or null if there is none.
 /obj/structure/subsea_cable_drum/proc/seabed_below()
 	var/turf/T = get_turf(src)
+	// On the water storeys the bottom lies under the same tile (storey_sea_works.dm).
+	if (sea_storey_diving_on())
+		return sea_storey_seabed_cell(T)
 	var/z = sea_layer_z()
 	if (!T || !z || T.z != map.sea_layer_surface_z)
 		return null
@@ -90,15 +93,26 @@
 // One piece of subsea cable on seabed tile N with ends a and b, or null.
 /// Lays one subsea cable piece on turf N between end_a and end_b, using stored cable. Returns the piece, or null.
 /obj/structure/subsea_cable_drum/proc/lay_piece(turf/N, end_a, end_b)
-	if (stored < 1 || !cable_endpoints_available(N, end_a, end_b))
+	var/storey = lay_storey(N)
+	if (stored < 1 || !cable_endpoints_available(N, end_a, end_b, null, storey))
 		return null
 	var/obj/structure/cable/subsea/C = new(N)
+	if (storey)
+		C.storey_fitting_put(storey)
 	C.set_cable_shape(end_a, end_b)
 	stored--
 	C.link_end_neighbors()
 	C.rebuild_supply()
 	C.cable_laid(null)
 	return C
+
+/// Returns the storey a piece of the run lies on at N: the bottom storey on the water storeys, 0 on the sea layer.
+/obj/structure/subsea_cable_drum/proc/lay_storey(turf/N)
+	return sea_storey_diving_on() ? sea_seabed_storey(N) : 0
+
+/// Returns TRUE when N is open seabed the run may cross.
+/obj/structure/subsea_cable_drum/proc/seabed_cell(turf/N)
+	return sea_storey_diving_on() ? !!sea_storey_seabed_cell(N) : sea_layer_cell(N)
 
 // Points the run's newest piece along d, laying the run's first piece if
 // there is none yet. FALSE when the run cannot go that way.
@@ -108,7 +122,7 @@
 		// The first piece continues a loose end beside it, if there is one.
 		var/from = cable_reverse_dir(d)
 		for (var/side in list(cable_reverse_dir(d), turn(d, 90), turn(d, -90)))
-			if (cable_loose_end_toward(run_start, side))
+			if (cable_loose_end_toward(run_start, side, null, lay_storey(run_start)))
 				from = side
 				break
 		tail = lay_piece(run_start, from, d)
@@ -124,7 +138,7 @@
 	if (!back || d == back)
 		return FALSE
 	for (var/obj/structure/cable/other in tail.loc)
-		if (other != tail && !QDELETED(other) && (d in other.cable_ends()))
+		if (other != tail && !QDELETED(other) && storey_of(other) == storey_of(tail) && (d in other.cable_ends()))
 			return FALSE
 	// The old forward end lay loose; anything that met it is let go.
 	var/turf/ahead = get_step(tail, tail_dir)
@@ -170,7 +184,7 @@
 			else
 				d = B.y > P.y ? NORTH : SOUTH
 		var/turf/N = get_step(P, d)
-		if (!sea_layer_cell(N))
+		if (!seabed_cell(N))
 			stop_paying("The seabed ahead is not open sea. The run ends here.")
 			return
 		if (!bend_tail(d))

@@ -106,6 +106,8 @@
 	for (var/atom/movable/A in F)
 		if (down)
 			A.forceMove(down)
+			if (down == T && !sea_storey_lay_on_bottom(A, down))
+				qdel(A)
 		else
 			qdel(A)
 	qdel(F)
@@ -140,7 +142,10 @@
 		return
 	var/turf/at = B.origin()
 	// Only where she can go down to a seabed.
-	if (!at || !sea_layer_z() || !map || at.z != map.sea_layer_surface_z)
+	if (!at)
+		return
+	// Down the water storeys, over deep water (storey_sea_works.dm).
+	if (sea_storey_diving_on() ? !sea_storey_seabed_cell(at) : (!sea_layer_z() || !map || at.z != map.sea_layer_surface_z))
 		return
 	var/list/loose = list()
 	var/hold = B.lower_z()

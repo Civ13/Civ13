@@ -414,13 +414,55 @@ sealed compartments) dives down the water storeys and stays on her level.
 
 Probe: `tests/naval_carrier/sea_storey_dive_probe.dm`.
 
+### Seabed lines on the water storeys
+
+Slice 4a (`code/modules/multiz/storey_sea_works.dm`) puts the works that the
+sea layer keeps one level down on the bottom storey of each tile
+(`sea_seabed_storey`):
+
+- What lies in the water storeys under a ship is not her cargo
+  (`storey_in_open_water`, from `craft_cargo`): divers, the water pieces,
+  things on the bottom and cable laid there stay put as she sails over them.
+  Only what stands on her own decks rides along.
+- Bare cable in the water shorts out (`cable_shorted`, used by `conducts`, the
+  cable's examine text and the landing station's survey). A diver lays cable
+  only on the bottom (`sea_storey_cable_refusal`). Cables on the bottom of
+  neighbouring tiles meet even where the bottom drops a storey between them
+  (`seabed_storeys_meet`, from `same_wiring_domain` and
+  `cable_loose_end_toward`).
+- A subsea cable laid on the surface of deep water feeds the subsea cable on
+  the bottom of the same tile (`feed_tile`, `sea_storey_feed_pair`).
+- The cable drum pays its run out onto the bottom storey under her
+  (`seabed_below`, `lay_storey`, `seabed_cell`). A dropped anchor or a dragged
+  trawl snags only cable lying on the bottom (`subsea_seabed_under`,
+  `subsea_cable_snag`).
+- Anything that sinks in deep water comes to rest on the bottom of its tile
+  instead of being lost (`sea_storey_sinks_to_bottom`, from `check_sinking`):
+  items as storey items, structures and machines as fittings of the bottom
+  storey. Cargo washed off a foundering ship sinks there too
+  (`release_cargo`, `sea_cargo_sink`).
+- A ship that founders on the surface over deep water goes down the water
+  storeys with everything aboard and lies on the bottom as a wreck
+  (`sea_storey_founder`, from `step_hull_depth`), the way a flooded submarine
+  settles. Patched and pumped out, a wreck with no ballast to trim on lifts a
+  storey at a time and breaks the surface where the water over her is open
+  (`sea_wreck_rise`). A submarine still holds her trim and blows her tanks.
+- A marker buoy over deep water marks the bottom below it. A diver in a
+  sealed suit beside it climbs down its line to the bottom of its own tile
+  (`line_down_storeys`).
+
+Offshore rigs keep their shelf test (distance from real shore, the same
+distances as the seabed's shelf band). Data cable risers and the seabed works
+office's bases are slice 4b.
+
 Gaia's sea layer keeps working beside this until migration. Slices:
 the 2b plan (divers, submarines, seabed works, then migration).
 
 ## Not built yet
 
-Subsidence of the land above; for the oceans, lock-out hatches, periscope
-views, torpedoes and seabed works on the water storeys; the deep shaft; and the migration of existing caves
+Subsidence of the land above; for the oceans, divers boarding a wreck on the
+bottom, data cable risers and underwater bases on the water storeys; the deep
+shaft; and the migration of existing caves
 and the sea layer (Gaia first, with every build and sleeping character carried
 over).
 

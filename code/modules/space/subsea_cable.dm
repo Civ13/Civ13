@@ -38,6 +38,12 @@
 /proc/cable_shorted_at(turf/T)
 	return istype(T, /turf/floor/beach/water/deep/saltwater/underwater/sea_layer) && !T.iscovered()
 
+/// Returns TRUE when cable C shorts out where it lies: bare cable on the sea layer's open seabed or in the water storeys (storey_sea_works.dm). Subsea cable never does.
+/proc/cable_shorted(obj/structure/cable/C)
+	if (istype(C, /obj/structure/cable/subsea))
+		return FALSE
+	return cable_shorted_at(C.loc) || storey_in_open_water(C)
+
 // Called once a coil has laid C (cables_types.dm). A landing station on the
 // tile takes it into its junction.
 /// Called after a cable is laid. Joins cables at a landing or interconnector station on the tile.
@@ -91,7 +97,12 @@
 // and the seabed, or null.
 /// Returns the turf where this cable feeds the data riser, or null when not on a turf.
 /obj/structure/cable/subsea/proc/feed_tile()
-	return isturf(loc) ? civ_data_lan_riser_tile(loc) : null
+	if (!isturf(loc))
+		return null
+	// On the water storeys the surface and the bottom are the same tile (storey_sea_works.dm).
+	if (sea_storey_diving_on())
+		return sea_storey_seabed_cell(loc)
+	return civ_data_lan_riser_tile(loc)
 
 // Joins this cable to the subsea cable on its feed tile, both ways.
 /// Links this cable to other subsea cables on its riser tile. Returns TRUE when it joined any.
@@ -102,6 +113,8 @@
 	var/joined = FALSE
 	for (var/obj/structure/cable/subsea/N in T)
 		if (N == src || QDELETED(N))
+			continue
+		if (T == loc && !sea_storey_feed_pair(src, N))
 			continue
 		if (!riser_links)
 			riser_links = list()
@@ -205,7 +218,11 @@
 	. = 0
 	if (!B)
 		return
+	// On the water storeys only cable lying on the bottom is snagged.
+	var/bottom = sea_storey_diving_on() ? sea_seabed_storey(B) : null
 	for (var/obj/structure/cable/subsea/C in B)
+		if (bottom && storey_of(C) != bottom)
+			continue
 		if (C.sever())
 			C.last_cause = cause
 			.++
@@ -213,6 +230,9 @@
 // The seabed tile under open sea at surface tile T, or null.
 /// Returns the seabed turf under surface turf T, or null when T is not open sea surface.
 /proc/subsea_seabed_under(turf/T)
+	// On the water storeys the bottom lies under the same tile (storey_sea_works.dm).
+	if (sea_storey_diving_on())
+		return sea_storey_seabed_cell(T)
 	var/z = sea_layer_z()
 	if (!T || !z || !map || T.z != map.sea_layer_surface_z || !sea_layer_open_surface(T))
 		return null
@@ -427,7 +447,7 @@
 				breaks += S
 			else if (edge_reach > 0 && !edge && (S.x <= edge_reach || S.y <= edge_reach || S.x > world.maxx - edge_reach || S.y > world.maxy - edge_reach))
 				edge = TRUE
-		else if (cable_shorted_at(C.loc))
+		else if (cable_shorted(C))
 			shorted++
 		for (var/obj/structure/cable/N in C.connections | (C.riser_links || list()))
 			if (seen[N] || QDELETED(N) || !isturf(N.loc))

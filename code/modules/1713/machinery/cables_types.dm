@@ -248,6 +248,14 @@
 	// Laid by someone up on a storey with a floor on T, it is a fitting of
 	// that storey (storey_fittings.dm) and joins only cables there.
 	var/lay_storey = (H.loft_floor && loft_at(T, H.loft_floor.storey)) ? H.loft_floor.storey : 0
+	// Under the water it goes only on the bottom (storey_sea_works.dm).
+	var/obj/structure/loft/sea_water/swim = sea_storey_under(H)
+	if (swim)
+		var/why = sea_storey_cable_refusal(T, swim.storey)
+		if (why)
+			to_chat(user, SPAN_WARNING(why))
+			return
+		lay_storey = swim.storey
 	// Check the actual final endpoints, including the straight fallback.
 	var/list/corner = cable_corner_for(T, dirn, mount, lay_storey)
 	var/end_a = corner ? corner[1] : (vertical ? NORTH : EAST)

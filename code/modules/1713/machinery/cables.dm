@@ -127,13 +127,13 @@ By design, d1 is the smallest direction and d2 is the highest
 	. = ..()
 	rebuild_supply()
 	to_chat(user, "Supply capacity: [power_text(powerflow)]. Reserved demand: [power_text(currentflow)]. Connected cables: [component_size].")
-	if (!istype(src, /obj/structure/cable/subsea) && cable_shorted_at(loc))
+	if (cable_shorted(src))
 		to_chat(user, "<span class='warning'>Bare cable on the open seabed shorts out in the sea and carries nothing. Lay subsea cable here.</span>")
 
 // FALSE while the cable carries nothing (subsea_cable.dm).
 /// Returns TRUE when the cable is not shorted out and so carries power.
 /obj/structure/cable/proc/conducts()
-	return (!wiring_frame || mounted_axis()) && !cable_shorted_at(loc)
+	return (!wiring_frame || mounted_axis()) && !cable_shorted(src)
 
 
 ///////////////////////////////////
@@ -267,7 +267,8 @@ By design, d1 is the smallest direction and d2 is the highest
 // only a pair of cable risers joins storeys (cable_risers.dm), so their links
 // pass across_storeys.
 /obj/structure/cable/proc/same_wiring_domain(obj/structure/cable/other, across_storeys = FALSE)
-	if (!across_storeys && storey_of(other) != storey_of(src))
+	// Cables on the bottom of neighbouring tiles meet where it drops a storey (storey_sea_works.dm).
+	if (!across_storeys && storey_of(other) != storey_of(src) && !seabed_storeys_meet(loc, storey_of(src), other.loc, storey_of(other)))
 		return FALSE
 	return matches_wiring_mount(other.wiring_frame) && (!other.wiring_frame || other.mounted_axis())
 

@@ -265,6 +265,21 @@ var/sea_storey_dive_runtime_error = FALSE
 	qdel(pool)
 	sea_storey_dive_check(isnull(L.moon_pool_refusal()), "without it she may dive again")
 
+	// Foundering on the surface she goes down as a wreck (hull_sea_storeys.dm).
+	for (var/turf/T in B.cells())
+		for (var/obj/structure/hull_ballast/ballast in T)
+			qdel(ballast)
+	sea_storey_dive_check(!L.submersible() && !L.dive_storey, "with her ballast gone she is a plain hull on the surface")
+	L.depth_disabled = TRUE
+	sea_storey_dive_check(L.sea_storey_founder() && C.sea_dived() && !L.dived && L.dive_storey < -1 && crew.aloft_in == C && crew.invisibility >= storey_hide_level(L.dive_storey), "foundering over deep water she settles on the bottom with her crew aboard ([L.dive_storey])")
+	var/wreck_storey = L.dive_storey
+	sea_storey_dive_check(L.sea_step_sunk() && L.dive_storey == wreck_storey + 1, "pumped out, she lifts a storey from the bottom")
+	for (var/i = 1 to 40)
+		if (!L.dive_storey)
+			break
+		L.sea_step_sunk()
+	sea_storey_dive_check(!L.dive_storey && !L.depth_disabled && !C.sea_dived() && !crew.aloft_in && storey_of(crew) == 0, "and breaks the surface with everything back on it")
+
 // A frame-built Scout (ships/submarine_storeys.dm) down the water storeys.
 /proc/sea_storey_dive_frame_sub()
 	var/obj/structure/vehicleparts/axis/ship/submarine/S = build_submarine(locate(8, 3, 1), "storey boat")
@@ -360,7 +375,7 @@ var/sea_storey_dive_runtime_error = FALSE
 	var/turf/bow = null
 	for (var/obj/structure/vehicleparts/frame/F in S.frames())
 		var/turf/ahead_of = get_step(F, S.dir)
-		if (ahead_of && submarine_at(ahead_of) != S && is_liquid_water(get_turf(F)) && !istype(get_turf(F), /turf/floor/beach/water/ice))
+		if (ahead_of && submarine_at(ahead_of) != S && sea_column_water(get_turf(F)))
 			bow = get_turf(F)
 			break
 	sea_storey_dive_check(bow, "she has a bow section")
@@ -396,12 +411,99 @@ var/sea_storey_dive_runtime_error = FALSE
 	why = S.change_depth(FALSE)
 	sea_storey_dive_check(isnull(why) && !S.submerged && !S.dive_storey && !crew.aloft_in && !F1.aloft_in && crew.invisibility == 0 && !sea_frame_sub_at(get_turf(F1)), "she surfaces with everything back on the surface ([why])")
 
+// Lines on the seabed storey (multiz/storey_sea_works.dm, slice 4a).
+/proc/sea_storey_dive_seabed_works()
+	// Two neighbouring tiles where the bottom drops a storey.
+	var/turf/near = null
+	var/turf/far = null
+	for (var/x = 3 to 25)
+		var/turf/A = locate(x, 9, 1)
+		var/turf/N = locate(x + 1, 9, 1)
+		if (sea_seabed_storey(A) && sea_seabed_storey(N) && sea_seabed_storey(A) != sea_seabed_storey(N))
+			near = A
+			far = N
+			break
+	sea_storey_dive_check(near && far, "the bottom drops a storey somewhere along the row")
+	if (!near)
+		return
+	var/near_bed = sea_seabed_storey(near)
+	var/far_bed = sea_seabed_storey(far)
+	// What lies in the water storeys stays put under a ship.
+	var/mob/living/human/sea_storey_dive_probe/diver = new(near)
+	diver.next_calculate_tally = world.time + 100000
+	diver.loft_board(sea_storey_piece(near, near_bed))
+	sea_storey_dive_check(storey_of(diver) == near_bed && storey_in_open_water(diver) && !diver.craft_cargo(), "a diver on the bottom is not carried by a ship over him")
+	var/obj/item/stack/material/wood/plank = new(near)
+	plank.loft_item_put_up(near_bed)
+	var/obj/item/stack/material/wood/deck_plank = new(near)
+	sea_storey_dive_check(!plank.craft_cargo() && deck_plank.craft_cargo(), "nor is a thing on the bottom; a thing on the surface is")
+	// Laying cable from under the water.
+	sea_storey_dive_check(findtext(sea_storey_cable_refusal(near, -1), "drifts") && isnull(sea_storey_cable_refusal(near, near_bed)), "cable goes only on the bottom")
+	var/obj/structure/cable/bare = new(near)
+	bare.storey_fitting_put(near_bed)
+	sea_storey_dive_check(cable_shorted(bare) && !bare.conducts(), "bare cable on the bottom shorts out")
+	qdel(bare)
+	var/obj/structure/cable/subsea/west = new(near)
+	west.storey_fitting_put(near_bed)
+	west.set_cable_shape(WEST, EAST)
+	var/obj/structure/cable/subsea/east = new(far)
+	east.storey_fitting_put(far_bed)
+	east.set_cable_shape(WEST, EAST)
+	east.link_end_neighbors()
+	sea_storey_dive_check(!cable_shorted(west) && (west in east.connections) && (east in west.connections), "subsea cable on the bottom meets across a drop ([near_bed] to [far_bed])")
+	sea_storey_dive_check(!west.craft_cargo(), "and a ship sailing over it leaves it there")
+	// The surface piece feeds the bottom piece on the same tile.
+	var/obj/structure/cable/subsea/top = new(near)
+	top.set_cable_shape(NORTH, SOUTH)
+	top.cable_laid(null)
+	sea_storey_dive_check((west in top.riser_links) && (top in west.riser_links), "subsea cable on the surface feeds the bottom under it")
+	// A trawl snags only the bottom.
+	sea_storey_dive_check(subsea_seabed_under(near) == near && subsea_cable_trawled(near) == 1 && west.severed && !top.severed, "a trawl snags the cable on the bottom, not the one at the surface")
+	// The drum pays out onto the bottom.
+	var/turf/drum_at = locate(near.x, 8, 1)
+	var/obj/structure/subsea_cable_drum/drum = new(drum_at)
+	drum.stored = 10
+	drum.paying = TRUE
+	drum.run_start = drum.seabed_below()
+	var/turf/drum_to = locate(near.x + 3, 8, 1)
+	var/laid = drum.lay_to(drum_to)
+	var/on_bottom = 0
+	for (var/x = near.x + 1 to near.x + 3)
+		var/turf/T = locate(x, 8, 1)
+		for (var/obj/structure/cable/subsea/C in T)
+			if (C.storey_fitting == sea_seabed_storey(T))
+				on_bottom++
+	sea_storey_dive_check(drum.run_start == drum_at && laid == 3 && on_bottom == 3, "the drum pays its run out along the bottom ([laid], [on_bottom])")
+	// Cargo washed overboard sinks to the bottom of its tile.
+	var/obj/structure/flotsam/cargo/F = new(far)
+	var/obj/item/stack/material/wood/lost = new(F)
+	sea_cargo_sink(F)
+	var/obj/structure/flotsam/cargo/F2 = new(near)
+	var/obj/structure/closet/crate/box = new(F2)
+	sea_cargo_sink(F2)
+	sea_storey_dive_check(lost.loc == far && lost.loft_item && lost.invisibility == storey_hide_level(far_bed) && box.loc == near && box.storey_fitting == near_bed, "cargo washed overboard lies on the bottom")
+	// Anything else that sinks comes to rest there too; what is down there stays.
+	var/obj/item/weapon/wrench/dropped = new(far)
+	sea_storey_dive_check(sea_storey_sinks_to_bottom(dropped, far) && dropped.invisibility == storey_hide_level(far_bed) && sea_storey_sinks_to_bottom(east, far) && east.storey_fitting == far_bed, "a thing dropped in deep water sinks to the bottom; cable on the bottom stays")
+	// A marker buoy's line runs down to the bottom of its tile.
+	var/turf/buoy_at = locate(far.x, 6, 1)
+	var/obj/structure/buoy/marker/buoy = new(buoy_at)
+	var/mob/living/human/sea_storey_dive_probe/suited/line_diver = new(locate(far.x - 1, 6, 1))
+	line_diver.next_calculate_tally = world.time + 100000
+	var/mob/living/human/sea_storey_dive_probe/unsuited = new(locate(far.x + 1, 6, 1))
+	unsuited.next_calculate_tally = world.time + 100000
+	var/buoy_bed = sea_seabed_storey(buoy_at)
+	sea_storey_dive_check(buoy.over_seabed() && findtext(buoy.line_storeys_text(), "[-buoy_bed] storey"), "a marker buoy over deep water marks the bottom below ([buoy.line_storeys_text()])")
+	sea_storey_dive_check(findtext(buoy.line_down_refusal(unsuited), "sealed diving suit") && isnull(buoy.line_down_refusal(line_diver)), "only a sealed diver goes down its line ([buoy.line_down_refusal(line_diver)])")
+	sea_storey_dive_check(buoy.line_down_finish(line_diver) && line_diver.loc == buoy_at && storey_of(line_diver) == buoy_bed && istype(sea_storey_under(line_diver), /obj/structure/loft/sea_water/seabed) && !line_diver.free_diving, "and reaches the bottom at the foot of the line")
+
 /world/New()
 	OpenPort("none")
 	try
 		sea_storey_dive_check(!world.port, "fixture has no listening port")
 		sea_storey_dive_probe()
 		sea_storey_dive_frame_sub()
+		sea_storey_dive_seabed_works()
 	catch (var/exception/e)
 		sea_storey_dive_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = sea_storey_dive_failures, "runtime_error" = sea_storey_dive_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

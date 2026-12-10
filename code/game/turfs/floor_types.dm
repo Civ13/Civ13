@@ -358,6 +358,9 @@
 					return
 				var/turf/TF = A.loc
 				if (istype(TF,/turf/floor/beach/water/deep) && !TF.iscovered())
+					// Down the water storeys it lies on the bottom instead (storey_sea_works.dm).
+					if (sea_storey_sinks_to_bottom(O, TF))
+						return
 					qdel(A)
 		if(istype(A, /mob/living))
 			var/mob/living/ML = A

@@ -655,6 +655,10 @@ Her lock-out hatch opens onto open water at her storey. A sealed diver locks out
 
 A torpedo just under the surface runs over her, and one at her storey strikes her. A depth charge can go over the side above her and bursts against her down the water column. A hydrophone on her level hears her. A sealed diver locks out through a torpedo tube in her bow into the water at her storey and back in.
 
+Wreck (slice 4a): with her ballast gone she is a plain hull. Foundering over deep water she goes down the water storeys and settles on the bottom with her crew aboard; pumped out she lifts a storey at a time and breaks the surface with everything back on it.
+
+Seabed lines (slice 4a, `code/modules/multiz/storey_sea_works.dm`): along a row where the bottom drops a storey, a diver on the bottom and a stack lying there are not carried by a ship over them, while a stack on the surface is. Cable goes only on the bottom; bare cable there shorts out. Subsea cables on the bottom of neighbouring tiles meet across the drop, a ship sailing over them leaves them there, and a subsea cable on the surface feeds the bottom one under it. A trawl snags the bottom cable, not the surface one. A cable drum pays its run out along the bottom. Cargo washed overboard (a stack and a crate) lies on the bottom; a wrench dropped in deep water sinks to the bottom and cable already there stays. A marker buoy over deep water marks the bottom below, only a sealed diver goes down its line, and they reach the bottom at its foot.
+
 Moon pool: while she is dived a built hull's moon pool takes nothing. Back on the surface it opens onto the water storey under her lowest deck and she refuses to dive with it fitted. A personal submersible on that storey docks up into it and drops back out under her, a crewman drops through it into the water and climbs back in from below, and once it is gone she may dive again.
 
 ## Multi-storey submarines (`sub_storeys_probe.dm`)

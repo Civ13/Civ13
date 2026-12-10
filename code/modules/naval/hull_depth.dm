@@ -44,6 +44,9 @@
 		depth_blocked = FALSE
 		craft.crew_message(SPAN_NOTICE("The [craft.name] floats again. Check the machinery before making way."))
 		return TRUE
+	// With no sea layer she goes down the water storeys (hull_sea_storeys.dm).
+	if (!rising && sea_storey_founder())
+		return TRUE
 	var/target = rising ? multiz_level_above(B.z) : multiz_level_below(B.z)
 	if (!target || !B.shift_foundering_level(target, rising))
 		if (!depth_blocked && is_liquid_water(at) && !sea_layer_cell(at))

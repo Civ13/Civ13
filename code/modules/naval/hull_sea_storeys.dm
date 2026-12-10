@@ -25,6 +25,10 @@
 //   dived hull; the water's depth zone is her storey's (sea_zone_for_storey).
 // - Too much water in her and she settles on the bottom; pumped out, she holds
 //   her trim again where she lies.
+// - A ship that founders on the surface over deep water goes down the same
+//   way with everything aboard and lies on the bottom as a wreck. Patched and
+//   pumped out, a wreck with no ballast to trim on lifts a storey at a time and
+//   breaks the surface where the water over her is open.
 // - She is saved with her storey, and what is on her decks goes back aboard
 //   once the save is in.
 // ============================================================
@@ -295,7 +299,11 @@ var/global/list/sea_dived_hulls
 /datum/hull_ledger/proc/sea_settle()
 	dived = FALSE
 	craft.set_speed(VESSEL_SPEED_STOP)
-	// She goes down until the shallowest bottom under her stops her.
+	sea_settle_down()
+	craft.crew_message(SPAN_DANGER("The [craft.name] is too heavy with water to hold her trim and settles on the bottom. Patch and pump her out to trim her again."))
+
+/// Takes her down the water storeys until the shallowest bottom under her stops her.
+/datum/hull_ledger/proc/sea_settle_down()
 	var/rest = null
 	var/lowest = sea_lowest_deck()
 	for (var/turf/T in craft.body.cells())
@@ -305,7 +313,42 @@ var/global/list/sea_dived_hulls
 	if (!isnull(rest) && rest < dive_storey)
 		dive_storey = max(rest, -33)
 	craft.sea_dived_redraw()
-	craft.crew_message(SPAN_DANGER("The [craft.name] is too heavy with water to hold her trim and settles on the bottom. Patch and pump her out to trim her again."))
+
+// A ship on the surface that founders over deep water (hull_depth.dm step_hull_depth).
+/// Sends a foundering hull down the water storeys to lie on the bottom as a wreck, with everything aboard. Returns TRUE when she went down.
+/datum/hull_ledger/proc/sea_storey_founder()
+	if (!sea_storey_diving_on() || dive_storey || !craft || !craft.body)
+		return FALSE
+	// Over the shallows or the ice she stays waterlogged where she is.
+	for (var/turf/T in craft.body.cells())
+		if (!istype(T, /turf/floor/beach/water/deep) || !sea_column_water(T))
+			return FALSE
+	dived = FALSE
+	dive_storey = -1
+	craft.set_speed(VESSEL_SPEED_STOP)
+	pressure_prepare_descent()
+	craft.sea_dive_board()
+	sea_settle_down()
+	step_waterlogged_engines()
+	craft.crew_message(SPAN_DANGER("The [craft.name] goes down with everything still aboard and settles on the bottom, [-dive_storey] storey\s down."))
+	return TRUE
+
+/// Lifts a wreck that is pumped out a storey toward the surface, and lets her break it where the water over her is open. Returns TRUE.
+/datum/hull_ledger/proc/sea_wreck_rise()
+	if (dive_storey < -1)
+		dive_storey++
+		craft.sea_dived_redraw()
+		craft.crew_message(SPAN_NOTICE("The [craft.name] lifts from the bottom. She is [-dive_storey] storey\s under the surface."))
+		return TRUE
+	if (sea_surface_room())
+		return TRUE
+	craft.sea_dive_disembark()
+	dive_storey = 0
+	dived = FALSE
+	depth_disabled = FALSE
+	pressure_clear()
+	craft.crew_message(SPAN_NOTICE("The [craft.name] breaks the surface. Check her machinery before making way."))
+	return TRUE
 
 // A foundered submarine on the water storeys (hull_depth.dm step_hull_depth).
 /// Advances a submarine lying on the bottom of the water storeys: pumped out, she holds her trim again. Returns TRUE when this handled her.
@@ -315,6 +358,9 @@ var/global/list/sea_dived_hulls
 	if (!craft.sea_dived())
 		return TRUE
 	if (!holes && fill() < HULL_REFLOAT_FILL_SEA)
+		// A wreck with no ballast to trim on comes up as she is pumped out.
+		if (!submersible())
+			return sea_wreck_rise()
 		dived = TRUE
 		craft.crew_message(SPAN_NOTICE("The [craft.name] is light enough to hold her trim again. Blow her tanks to surface."))
 	return TRUE
