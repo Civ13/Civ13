@@ -183,25 +183,38 @@ the HUD updates properly! */
 
 // faction HUDs processing and stuff
 
+/client/var/tmp/list/faction_hud_images_shown
+
 /// Updates the faction HUD images that M sees, with Alt as the viewpoint when given.
 /proc/process_faction_hud(var/mob/M, var/mob/Alt)
-
-	if (!can_process_hud(M))
-		return
 	if (!ishuman(M))
 		return
-
 	var/mob/living/human/viewer = M
-	if (!viewer.original_job)
+	var/client/viewer_client = viewer.client
+	if (!viewer_client)
 		return
+	var/list/previous = viewer_client.faction_hud_images_shown
+	var/list/want
+	if (can_process_hud(viewer) && viewer.original_job && viewer.base_faction)
+		want = faction_hud_visible_images(viewer, Alt)
+	if (previous)
+		var/list/removed = want ? previous - want : previous
+		if (removed.len)
+			viewer_client.images -= removed
+	var/list/added = previous && want ? want - previous : want
+	if (length(added))
+		viewer_client.images |= added
+	viewer_client.faction_hud_images_shown = length(want) ? want : null
 
+/proc/faction_hud_visible_images(mob/living/human/viewer, mob/Alt)
 	#ifdef PROCESS_FACTION_HUD_DEBUG
 	to_chat(world, "[viewer] processing faction huds.")
 	#endif
 
 	var/list/hud_users = faction_hud_users
-	hud_users |= M
-	var/client/viewer_client = M.client
+	hud_users |= viewer
+	var/list/want = list()
+	var/mob/M = viewer
 	var/mob/hud_observer = Alt ? Alt : M
 	var/turf/view_turf = get_turf(hud_observer)
 	for (var/mob/living/human/perp in hud_observer.in_view(view_turf))
@@ -211,6 +224,7 @@ the HUD updates properly! */
 		if (!perp.original_job)
 			continue
 
+		var/image/badge
 		var/shared_job_check = FALSE
 
 		if (viewer == perp)
@@ -230,9 +244,9 @@ the HUD updates properly! */
 				else
 					shared_job_check = FALSE
 			if (shared_job_check)
-				viewer_client.images += perp.hud_list[BASE_FACTION]
+				badge = perp.hud_list[BASE_FACTION]
 			else
-				viewer_client.images += perp.hud_list[FACTION_TO_ENEMIES]
+				badge = perp.hud_list[FACTION_TO_ENEMIES]
 		else
 			var/image/holderf = perp.hud_list[BASE_FACTION]
 			holderf.icon = 'icons/mob/hud_1713.dmi'
@@ -251,11 +265,15 @@ the HUD updates properly! */
 					holderf.icon_state = "" //other factions are red
 				perp.hud_list[BASE_FACTION] = holderf
 				if (perp.civilization == viewer.civilization && viewer.civilization != "none" && perp.leader == FALSE)
-					viewer_client.images += perp.hud_list[BASE_FACTION]
+					badge = perp.hud_list[BASE_FACTION]
 				else if (perp.civilization == viewer.civilization && viewer.civilization != "none" && perp.leader == TRUE)
-					viewer_client.images += perp.hud_list[BASE_FACTION]
+					badge = perp.hud_list[BASE_FACTION]
 				else
-					viewer_client.images += perp.hud_list[FACTION_TO_ENEMIES]
+					badge = perp.hud_list[FACTION_TO_ENEMIES]
+		if (badge)
+			want[badge] = TRUE
+	return want
+
 /datum/arranged_hud_process
 	var/client/Client
 	var/mob/Mob

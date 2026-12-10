@@ -82,7 +82,7 @@ class PotKeepsDissolvedReagentsTest(PotSourceTest):
         self.assertIn('if (D.id == water_id)', take)
         self.assertIn('D.volume * fraction', take)
         self.assertIn('reagents.maximum_volume - reagents.total_volume', take)
-        self.assertIn('I.reagents.remove_reagent(D.id, amount)', take)
+        self.assertIn('I.reagents.remove_reagent(D.id, amount, exact = TRUE)', take)
 
     def test_stew_kills_germs_and_keeps_salt(self):
         stew = self.pot[self.pot.index('// Boiling kills germs from the water'):]

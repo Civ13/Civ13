@@ -737,6 +737,10 @@
 	var/health_share = initial_health > 0 ? clamp(health / initial_health, 0, 1) : 1
 	return max(1, round(door_material_sheets() * 0.75 * health_share))
 
+/obj/structure/simple_door/proc/drop_dismantled_door_material(turf/site, material/M, units)
+	for (var/i in 1 to units)
+		M.place_sheet(site)
+
 /// user takes the door down with W from its inside, refunding material and returning its fittings.
 /obj/structure/simple_door/proc/take_down_door(obj/item/W, mob/living/human/user)
 	if (!door_workable())
@@ -757,8 +761,7 @@
 		return TRUE
 	var/turf/T = get_turf(src)
 	var/sheets = door_take_down_refund()
-	for (var/i in 1 to sheets)
-		M.place_sheet(T)
+	drop_dismantled_door_material(T, M, sheets)
 	if (door_closer)
 		var/fitting_type = door_fitting_item_type(door_closer)
 		if (fitting_type)

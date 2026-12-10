@@ -244,6 +244,27 @@ internal static class HostStatusTests {
         Require(text.Contains("2: " + gaia.Name + " | Asleep") && text.Contains("Last seen: 3 players | Map: Gaia") && text.Contains("7m ago"),
             "Console menu did not list the asleep server: " + text);
         Require(launched?.Status.Target == gaia && queried.SequenceEqual(new[] { targets[1], gaia }), "Console Wake and join did not verify then launch");
+
+        var awake = await Direct(peer);
+        var rechecks = 0;
+        var wakes = 0;
+        var switches = new DiscoveryFixture(
+            _ => Task.FromResult(new ServerSnapshot([awake.Status], 0, Dormant: [sleeping])),
+            _ => {
+                if (++rechecks == 1) throw new TopicWaitException(TimeSpan.FromSeconds(5));
+                return Task.FromResult(awake);
+            },
+            server => {
+                Require(server == sleeping, "Console did not switch to the sleeping world");
+                wakes++;
+                throw new TopicWaitException(TimeSpan.FromSeconds(10));
+            });
+        using var switchedMenu = new StringWriter();
+        launched = null;
+        await ServerBrowser.Run("ValZarGaming", switches, new StringReader("1\n2\nJ\nB\n"), switchedMenu,
+            game => { launched = game; return Task.CompletedTask; });
+        Require(wakes == 1 && rechecks == 1 && launched == null && switchedMenu.ToString().Contains("then R to refresh"),
+            "Console kept the previous world's pending join after choosing a sleeping world");
         Console.WriteLine($"PASS: {assertions} host doorman status, wake and dormant discovery controls.");
         return assertions;
     }

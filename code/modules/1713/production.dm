@@ -194,7 +194,7 @@
 ////////////////////////////////////////////////////////////////////////
 /obj/structure/loom
 	name = "loom"
-	desc = "A loom, used to transform cotton into cloth."
+	desc = "Use cotton or retted fabric on the anchored loom to weave cloth. The loom also handles wool, yarn and other prepared fibres."
 	icon = 'icons/obj/structures.dmi'
 	icon_state = "loom"
 	anchored = TRUE

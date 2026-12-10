@@ -301,8 +301,7 @@
 
 	switch (lens)
 		if (1)
-			light_range = 1.5
-			brightness_on = 2.5
+			brightness_on = 1.5
 			light_color = "#ad2005"
 			on_state = red_state
 			lens = 1
@@ -310,8 +309,7 @@
 			update_icon()
 			return
 		if (2)
-			light_range = 1.5
-			brightness_on = 2.5
+			brightness_on = 1.5
 			light_color = "#17ad2a"
 			on_state = green_state
 			lens = 2
@@ -319,7 +317,6 @@
 			to_chat(user, "<span class='notice'>You put on a <b><font color=#006400>green</font color></b> lens on your flashlight.</span>")
 			return
 		if (3)
-			light_range = 5
 			brightness_on = 5
 			light_color = "#fcffd6"
 			on_state = clear_state

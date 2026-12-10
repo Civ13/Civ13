@@ -218,9 +218,9 @@ class KarmaGiving(unittest.TestCase):
 
     def test_a_memory_keeps_the_person_as_the_giver_saw_them(self):
         remember = self.proc('karma_remember')
-        self.assertIn('shared_cid, karma_seen())', remember)
+        self.assertIn('shared_cid, karma_seen(usr))', remember)
         seen = self.proc('karma_seen')
-        self.assertIn('html_encode(copytext("[name]", 1, 65))', seen)
+        self.assertIn('html_encode(copytext(viewer ? viewer.known_name_of(src, FALSE) : "[name]", 1, 65))', seen)
         self.assertIn('character_summary_portrait()', seen)
         # Changing the kind or the note carries the first name and portrait over.
         self.assertIn('body["faction"], body["shared_cid"], body)', self.proc('change'))

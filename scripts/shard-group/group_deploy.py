@@ -274,9 +274,14 @@ class Deploy:
             except RuntimeError as error:
                 regions[name] = {'phase': 'refused', 'error': str(error)[:300]}
                 continue
-            answer = (data.get('accepted') or {}).get(name) if data.get('ok') else None
+            accepted = data.get('accepted')
+            answer = accepted.get(name) if data.get('ok') and isinstance(accepted, dict) else None
             if isinstance(answer, dict) and answer.get('accepted') is True:
-                regions[name] = {'phase': 'accepted', 'operation': answer.get('operation')}
+                operation = answer.get('operation')
+                if isinstance(operation, str) and operation.strip():
+                    regions[name] = {'phase': 'accepted', 'operation': operation}
+                else:
+                    regions[name] = {'phase': 'unknown', 'error': 'restart was accepted without an operation ID'}
             else:
                 refused = data.get('refused')
                 if isinstance(refused, dict):

@@ -32,6 +32,37 @@ class HarnessTests(unittest.TestCase):
             with self.subTest(log=log):
                 self.assertFalse(runner.classify_runtime(log, True)['valid'])
 
+    def test_current_rules_reference_is_independent_of_candidate_sources(self):
+        repo = HERE.parents[1]
+        frozen = runner.extract(subprocess.check_output(
+            ['git', 'show', f'{runner.BASELINE}:{runner.META}'], cwd=repo, text=True))
+        current = runner.current_rules_reference(frozen)
+        # Independently checked against the 16 retired traversal bodies in #3300
+        # and the two fall weather calls in #4952.
+        self.assertEqual(runner.digest(current),
+                         '59ee98393fe82a85ea370973fb20c00ef444bb886f0a8c604e44884e32c23265')
+        self.assertEqual(frozen.count('change_weather(WEATHER_WET)'), 2)
+        self.assertEqual(current.count('weather_roll(WEATHER_WET)'), 2)
+        with self.assertRaises(ValueError):
+            runner.current_rules_reference(current)
+
+    def test_fall_parity_preserves_deadlines_on_opposite_sides_of_the_scan(self):
+        repo = HERE.parents[1]
+        eager, eager_meta = runner.prepare(repo, 'baseline', 'small', 'none', current_rules=True)
+        candidate, new_meta = runner.prepare(repo, 'candidate', 'small', 'none')
+        self.assertEqual(eager_meta['phase_delay_adapter'], new_meta['phase_delay_adapter'])
+        fall = eager['production.dm'].split('else if (season == "SUMMER")', 1)[1]
+        self.assertIn('spawn(900)', fall)
+        self.assertIn('spawn(100)', fall)
+        self.assertIn('season_schedule_phase(900, "season_phase_6"', candidate['production.dm'])
+        self.assertIn('season_schedule_phase(100, "season_phase_7"', candidate['production.dm'])
+        self.assertIn('season_schedule_phase(120, "season_phase_3"', candidate['production.dm'])
+        historical, historical_meta = runner.prepare(repo, 'baseline', 'small', 'none')
+        legacy_fall = historical['production.dm'].split('else if (season == "SUMMER")', 1)[1]
+        self.assertIn('spawn(120)', legacy_fall)
+        self.assertIn('spawn(40)', legacy_fall)
+        self.assertFalse(historical_meta['phase_delay_adapter']['production_fall_tree_and_first_storm_delays'])
+
     def evidence(self):
         rows = [{'cycle': i, 'season': str(i), 'terrain_md5': str(i),
                  'rng_calls': i, 'clock': i, 'elapsed_ticks': 1,
@@ -70,10 +101,11 @@ class HarnessTests(unittest.TestCase):
             self.assertIsNone(output['candidate_baseline_ratios'])
             self.assertFalse(output['clean_paired_performance_equivalence'])
             self.assertNotEqual(compare(new, False).returncode, 0)
-            for name in ('candidate_guard', 'ordered_parity', 'missing_telemetry', 'partial_cycles'):
+            for name in ('candidate_guard', 'ordered_parity', 'missing_telemetry', 'partial_cycles', 'different_rules'):
                 bad = copy.deepcopy(new)
                 if name == 'candidate_guard': bad['runtime_diagnostics'] = runner.classify_runtime(GUARD)
                 elif name == 'ordered_parity': bad['events'] = ['changed']
+                elif name == 'different_rules': bad['season_rules'] = 'snowfall-and-moving-weather'
                 elif name == 'missing_telemetry': bad['process_cpu_seconds'] = None
                 else: bad['samples'].pop()
                 with self.subTest(name=name):

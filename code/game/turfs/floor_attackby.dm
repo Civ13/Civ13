@@ -57,22 +57,29 @@
 	new /obj/item/stack/grass_cuttings(get_turf(user), 2)
 	to_chat(user, SPAN_NOTICE("You gather two portions of grass cuttings."))
 
-// Read-only: whether an opened tile here stays up (a mine support within 2, a wall
-// or open sky next to it; undug rock round it holds nothing). collapse_check and agent
-// characters' observations share it. Defined on every floor because a mined
-// tile has already become an ordinary floor when collapse_check asks.
+// An opened tile stays up with a mine support or load-bearing buttress within
+// two tiles, or a wall or open sky next to it. Undug rock does not hold it up.
+// Mining, Examine and agent observations share this check. By the time a
+// collapse is checked, the mined rock has already become an ordinary floor.
 /turf/floor/proc/mine_supported()
 	for (var/obj/structure/mine_support/RS in range(2, src))
 		return TRUE
+	for (var/obj/structure/building_brace/brace in range(2, src))
+		if (brace.anchored && brace.brace_tier && brace.brace_works() && brace.building_brace_wall()?.building_support_tier())
+			return TRUE
 	for (var/turf/wall/W in range(1, src))
 		return TRUE
 	for (var/turf/TT in range(1, src))
 		var/area/AA = get_area(TT)
 		if (AA.location == AREA_OUTSIDE)
 			return TRUE
-	// Undug rock round a tile does not hold it up: underground, only a mine
-	// support, a wall or the open air beside it does.
 	return FALSE
+
+/turf/floor/dirt/underground/examine(mob/user)
+	. = ..()
+	var/area/cave = get_area(src)
+	if (density && is_mineable && cave && cave.location == AREA_INSIDE && !mine_supported())
+		to_chat(user, SPAN_WARNING("It looks unstable! Mining here could cause a cave-in."))
 
 /turf/floor/dirt/underground/collapse_check()
 	spawn(50)

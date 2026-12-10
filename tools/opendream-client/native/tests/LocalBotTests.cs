@@ -93,6 +93,11 @@ static class LocalBotTests {
             Require(lines.Length > 0 && lines.All(line => line.StartsWith("line ")) && lines[^1] == "line 199", "tail did not start on a whole line: " + tail);
             Require(LocalBot.Tail(log).Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Length == 200, "short log not read whole");
         }
+        const string lastLine = "latest café\n";
+        File.WriteAllText(log, "older event\r\n" + lastLine);
+        var lineBytes = System.Text.Encoding.UTF8.GetByteCount(lastLine);
+        Require(LocalBot.Tail(log, lineBytes) == "latest café" + Environment.NewLine,
+            "tail dropped a complete line at the byte boundary");
         // Forced stop matches only this bot's supervisor and bot.php, by command line, whatever the slashes or case.
         Require(LocalBot.MatchesBot(bot, "\"C:\\php\\php.exe\" scripts/windows/control.php start " + bot.Profile.Replace("\\", "/")), "supervisor");
         Require(LocalBot.MatchesBot(bot, "\"C:\\php\\php.exe\" \"" + Path.Combine(bot.Root, "BOT.php").Replace("\\", "/") + "\""), "bot.php, any case");

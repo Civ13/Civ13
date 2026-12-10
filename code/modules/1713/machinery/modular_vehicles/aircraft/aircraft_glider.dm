@@ -276,18 +276,23 @@
 	runway_roll++
 	// The tow line is mid-step here: launch once the step is done.
 	if (runway_roll >= takeoff_distance(FALSE))
-		addtimer(CALLBACK(src, PROC_REF(tow_launch)), 1)
+		addtimer(CALLBACK(src, PROC_REF(tow_launch), tow_in), 1)
 
-/// Launches the glider behind its tug once the takeoff roll is done. Returns TRUE on success.
-/obj/structure/vehicleparts/axis/aircraft/glider/proc/tow_launch()
-	if (QDELETED(src) || airborne() || !tow_in || !takeoff_armed)
+/// Launches from a completed ground tow if the same line and tug are still ready.
+/obj/structure/vehicleparts/axis/aircraft/glider/proc/tow_launch(datum/vehicle_tow/line)
+	if (QDELETED(src) || airborne() || QDELETED(line) || line != tow_in || !takeoff_armed)
+		return FALSE
+	var/obj/structure/vehicleparts/axis/tug = line.tug
+	if (QDELETED(tug) || istype(tug, /obj/structure/vehicleparts/axis/aircraft) || tug.currentspeed < GLIDER_LAUNCH_GEAR || tug.reverse)
+		runway_roll = 0
 		return FALSE
 	if (too_heavy_to_fly(TRUE))
 		pilot_message(SPAN_WARNING("The glider is too heavy to lift off. Unload some cargo or passengers."))
 		runway_roll = 0
 		return FALSE
+	if (runway_roll < takeoff_distance(FALSE))
+		return FALSE
 	var/height = standing_height() + GLIDER_LAUNCH_HEIGHT
-	var/datum/vehicle_tow/line = tow_in
 	line.part("The tow line drops away as \the [src] lifts off.")
 	return lift_off(height, "\The [src] lifts off the tow and climbs away.")
 

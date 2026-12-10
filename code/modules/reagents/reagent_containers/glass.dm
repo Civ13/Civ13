@@ -309,30 +309,53 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 		reagents.add_reagent("cornoil", 5)
 		qdel(W)
 		return
-	else if(istype(W, /obj/item/stack/material/rope)) //Tallow and lard candle making
-		// Rendered fat oil (tallow) dips a cleaner, longer candle than raw lard; it is used first.
-		if (reagents.get_reagent_amount("fat_oil") >= 5)
-			var/obj/item/stack/material/rope/TR = W
-			user.visible_message("<span class='warning'>[user] starts to dip the <span class='notice'>[TR.name]</span> into the <span class='notice'>[src.name]</span>, shaping a tallow candle.</span>", "<span class='notice'>You start to dip the <span class='notice'>[TR.name]</span> into the rendered fat in <span class='notice'>[src.name]</span>, shaping a tallow candle.</span>", "<span class='notice'>You hear the sound of something shaping.</span>")
-			if(do_after(user, 40, user) && !QDELETED(TR) && reagents.get_reagent_amount("fat_oil") >= 5)
-				reagents.remove_reagent("fat_oil", 5)
-				new/obj/item/weapon/flame/candle/lard/tallow(user.loc)
-				if(TR.amount == 1)
-					qdel(TR)
-				else
-					TR.amount -= 1
-			return
-		if (reagents.get_reagent_amount("lard") >= 5)
-			var/obj/item/stack/material/rope/R = W
-			user.visible_message("<span class='warning'>[user] starts to dip the <span class='notice'>[R.name]</span> into the <span class='notice'>[src.name]</span>, shaping a candle.</span>", "<span class='notice'>You start to dip the <span class='notice'>[R.name]</span> into the <span class='notice'>[src.name]</span>, shaping a candle.</span>", "<span class='notice'>You hear the sound of something shaping.</span>")
-			if(do_after(user, 40, user))
-				reagents.remove_reagent("lard", 5)
-				new/obj/item/weapon/flame/candle/lard(user.loc)
-				if(R.amount == 1)
-					qdel(R)
-				else
-					R.amount -= 1
-				return
+	else if (istype(W, /obj/item/stack/material/rope))
+		dip_candle(W, user)
+		return
+
+/obj/item/weapon/reagent_containers/glass/proc/candle_wick_ready(obj/item/stack/material/rope/wick, mob/living/user)
+	if (QDELETED(src) || !istype(user) || QDELETED(user) || QDELETED(wick) || user.incapacitated())
+		return FALSE
+	if (wick.loc != user || !user.item_is_in_hands(wick) || !user.canUnEquip(wick) || !wick.can_use(1))
+		return FALSE
+	// Match the inventory and nearby storage paths in ClickOn.
+	var/depth = storage_depth(user)
+	if (depth != -1 && depth <= 1)
+		return TRUE
+	if (!isturf(user.loc))
+		return FALSE
+	depth = storage_depth_turf()
+	return (isturf(loc) || (depth != -1 && depth <= 1)) && Adjacent(user)
+
+/obj/item/weapon/reagent_containers/glass/proc/dip_candle(obj/item/stack/material/rope/wick, mob/living/user)
+	if (!candle_wick_ready(wick, user) || persistence_admission_blocked())
+		return
+	if (!is_open_container())
+		to_chat(user, SPAN_NOTICE("Open \the [src] before dipping a candle."))
+		return
+	var/datum/reagents/holder = reagents
+	if (QDELETED(holder))
+		return
+	var/fat
+	var/obj/item/weapon/flame/candle/lard/candle_type
+	if (holder.get_reagent_amount("fat_oil") >= 5)
+		fat = "fat_oil"
+		candle_type = /obj/item/weapon/flame/candle/lard/tallow
+	else if (holder.get_reagent_amount("lard") >= 5)
+		fat = "lard"
+		candle_type = /obj/item/weapon/flame/candle/lard
+	else
+		return
+	var/datum/admission = persistence_admission_identity
+	var/candle_name = initial(candle_type.name)
+	user.visible_message(SPAN_NOTICE("[user] starts dipping \the [wick] into \the [src]."), SPAN_NOTICE("You start dipping \the [wick] to make a [candle_name]."))
+	if (!do_after(user, 40, src) || persistence_admission_changed(admission))
+		return
+	if (!candle_wick_ready(wick, user) || !is_open_container() || QDELETED(holder) || reagents != holder || holder.get_reagent_amount(fat) < 5)
+		return
+	if (!wick.use(1) || !holder.remove_reagent(fat, 5))
+		return
+	new candle_type(user.loc)
 
 /proc/barrel_powder_reagent(obj/item/I)
 	if (istype(I, /obj/item/stack/ore/sulphur))

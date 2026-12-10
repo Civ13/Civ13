@@ -93,6 +93,7 @@ var/crush_runtime_error = FALSE
 		crush_quarry_rubble_checks()
 		crush_quarry_sprite_checks()
 		crush_catalog_checks()
+		crush_prospect_checks()
 	catch(var/exception/e)
 		crush_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = crush_failures, "runtime_error" = crush_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -370,3 +371,45 @@ var/crush_runtime_error = FALSE
 			if (crush_has_recipe(category.recipes, result_type))
 				return TRUE
 	return FALSE
+
+/proc/crush_prospect_last_message(datum/agent_character/reader)
+	var/list/entry = reader.messages.len ? reader.messages[reader.messages.len] : null
+	return entry?["text"]
+
+/proc/crush_prospect_checks()
+	var/turf/site = locate(4, 4, 1)
+	var/mob/living/human/crush_probe/miner = new(site)
+	var/datum/agent_character/reader = new
+	reader.body = miner
+	agent_characters[miner] = reader
+	var/obj/item/stack/material/stone/plain = new(miner, 4, FALSE)
+	var/obj/item/stack/material/stone/quarried/spent = new(miner, 4, FALSE)
+	var/obj/item/stack/quarry_rubble/bauxite/rubble = new(miner, 2, FALSE)
+	var/obj/item/stack/quarry_rubble/empty = new(miner, 1, FALSE)
+
+	plain.examine(miner)
+	crush_check(findtext(crush_prospect_last_message(reader), "select Prospect"), "examining a stone stack shows how to prospect")
+	map.ordinal_age = 0
+	map.ID = MAP_NOMADS_EARTH_OCEANIA
+	rand_seed(173)
+	var/next_roll = rand(1, 10000)
+	rand_seed(173)
+	var/read = stone_prospect(plain, miner)
+	crush_check(read && rand(1, 10000) == next_roll && plain.amount == 4, "prospecting reports a held stack without drawing RNG or consuming a block")
+	var/report = crush_prospect_last_message(reader)
+	crush_check(findtext(report, "copper ore (6%)") && !findtext(report, "iron ore") && findtext(report, "nothing"), "legacy Stone Age blocks report the actual Gaia profile outside Gaia")
+	map.ordinal_age = 2
+	stone_prospect(plain, miner)
+	crush_check(findtext(crush_prospect_last_message(reader), "iron ore (3%)"), "prospecting reflects the crusher's current age gates")
+	stone_prospect(spent, miner)
+	report = crush_prospect_last_message(reader)
+	crush_check(findtext(report, "sand (20%) or nothing (80%)") && findtext(report, "sand (25%) or nothing (75%)") && !findtext(report, "copper ore"), "quarried blocks show both sand chances and the chance of no yield")
+	stone_prospect(rubble, miner)
+	var/obj/item/mineral = stone_crush_result(rubble)
+	crush_check(mineral == /obj/item/stack/ore/bauxite && findtext(crush_prospect_last_message(reader), "one [initial(mineral.name)]"), "named rubble reports the exact ore produced by the crusher")
+	stone_prospect(empty, miner)
+	crush_check(findtext(crush_prospect_last_message(reader), "yields nothing") && !is_mill_feed(empty), "rubble without a deposit has no crusher yield")
+	reader.messages.Cut()
+	spent.loc = site
+	crush_check(!stone_prospect(spent, miner) && !reader.messages.len, "prospecting requires possession of the stack")
+	agent_characters -= miner
