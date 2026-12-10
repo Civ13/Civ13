@@ -1,4 +1,5 @@
-// Oven loading and refueling must complete a held-item transfer.
+// Oven loading, refueling and tool actions must preserve held inventory.
+// Run: python3 tests/ecology_spawning/run_linux.py . tests/clockwork_kitchen/oven_load_probe.dm 180
 /world
 	hub = ""
 	hub_password = ""
@@ -82,6 +83,10 @@ var/oven_load_probe_runtime_error = FALSE
 
 	oven_load_fuel_cases(H, O)
 	turnspit_roast_probe_cases(H)
+	oven_tool_probe_case(/obj/item/weapon/wrench, FALSE)
+	oven_tool_probe_case(/obj/item/weapon/hammer, FALSE)
+	oven_tool_probe_case(/obj/item/weapon/wrench, TRUE)
+	oven_tool_probe_case(/obj/item/weapon/hammer, TRUE)
 
 /proc/oven_load_fuel_cases(mob/living/human/H, obj/structure/oven/O)
 	var/obj/item/stack/material/wood/logs = new(get_turf(H))
@@ -138,3 +143,26 @@ var/oven_load_probe_runtime_error = FALSE
 	fire.process()
 	oven_load_probe_check(T.turns_left == before_roast - 1, "one batch of roast food uses exactly one turn")
 	oven_load_probe_check(A.loc == site && B.loc == site && findtext(A.name, "spit-roasted") && findtext(B.name, "spit-roasted"), "both pieces in the batch are spit-roasted and delivered")
+
+/proc/oven_tool_probe_case(tool_type, interrupted)
+	var/obj/structure/oven/woodstove/oven = new(locate(4, 6, 1))
+	var/mob/living/human/cook = new(locate(4, 5, 1))
+	var/obj/item/tool = new tool_type(get_turf(cook))
+	if (!cook.put_in_active_hand(tool))
+		oven_load_probe_check(FALSE, "holds the [tool.name] for an oven tool action")
+		return
+	var/anchored_before = oven.anchored
+	if (interrupted)
+		spawn(3)
+			cook.forceMove(locate(2, 5, 1))
+	oven.attackby(tool, cook)
+	var/held = cook.get_active_hand() == tool && tool.loc == cook
+	if (interrupted)
+		oven_load_probe_check(!QDELETED(oven) && oven.anchored == anchored_before && held && !(tool in oven.contents), "an interrupted [tool.name] action leaves the tool in hand")
+	else if (istype(tool, /obj/item/weapon/wrench))
+		oven_load_probe_check(!QDELETED(oven) && oven.anchored != anchored_before && held, "the successful wrench action toggles the oven's anchor")
+	else
+		oven_load_probe_check(QDELETED(oven) && held, "the successful hammer action dismantles the oven and keeps the hammer")
+	if (!QDELETED(oven))
+		qdel(oven)
+	qdel(cook)
