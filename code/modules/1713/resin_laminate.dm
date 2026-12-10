@@ -271,6 +271,9 @@
 		return ..()
 	var/mob/living/human/H = user
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents && (W.reagents.has_reagent("phenolic_resin") || W.reagents.has_reagent("resin")))
+		if (!W.is_open_container())
+			to_chat(H, SPAN_WARNING("Open \the [W] first."))
+			return TRUE
 		var/poured = 0
 		for (var/id in list("phenolic_resin", "resin"))
 			var/units = min(W.reagents.get_reagent_amount(id), reagents.get_free_space())

@@ -18,5 +18,6 @@ It checks the following:
 - **Nylon:** the nylon setting spins two skeins of nylon thread per step, the Remove verb hands them out, the setting waits for WW2, and nylon is a material.
 - **Photopolymer:** the Digital Age photopolymer setting fills two bottles per step, handed out by the Remove verb.
 - **Hot press:** no resin and three sheets press nothing, an interrupted pressing uses nothing, phenolic resin presses four cloth into two sheets and four silk into three, plain pine resin gives half, and oilcloth is refused.
+- **Refill:** using the lid on a held beaker controls whether it can pour into the press. A closed beaker keeps both resins. An open beaker only transfers resin that fits, with phenolic resin first.
 - **Material:** resin laminate is a material.
 - **Synthetic rubber:** set to synthetic rubber (a WW2 setting with a solid product) the bakelizer refuses alcohol under any other setting, takes ethanol as a batch's feed (ten units a sheet; five are not enough), also makes a sheet from five units of petroleum, and the Remove verb hands out ordinary rubber sheets.

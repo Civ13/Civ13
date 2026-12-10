@@ -38,6 +38,33 @@ var/laminate_wait_ok = TRUE
 	for (var/obj/item/stack/material/resin_laminate/L in T)
 		. += L.amount
 
+/proc/laminate_refill_check(mob/living/human/laminate_probe/H)
+	var/obj/structure/hot_press/P = new(locate(6, 6, 1))
+	var/obj/item/weapon/reagent_containers/glass/beaker/B = new(get_turf(H))
+	B.reagents.add_reagent("phenolic_resin", 6)
+	B.reagents.add_reagent("resin", 5)
+	B.reagents.add_reagent("water", 2)
+	laminate_check(H.put_in_r_hand(B) && B.is_open_container(), "the player starts with an open beaker of both resins")
+	B.attack_self(H)
+	laminate_check(!B.is_open_container(), "using the beaker in hand closes its lid")
+	P.attackby(B, H)
+	laminate_check(P.reagents.total_volume == 0, "a closed beaker does not fill the press")
+	laminate_check(B.reagents.get_reagent_amount("phenolic_resin") == 6 && B.reagents.get_reagent_amount("resin") == 5 && B.reagents.get_reagent_amount("water") == 2, "all liquid remains in the closed beaker")
+	// Reset these holders so the open and full controls also run on an unfixed build.
+	B.reagents.clear_reagents()
+	B.reagents.add_reagent("phenolic_resin", 6)
+	B.reagents.add_reagent("resin", 5)
+	B.reagents.add_reagent("water", 2)
+	P.reagents.clear_reagents()
+	P.reagents.add_reagent("resin", 53)
+	B.attack_self(H)
+	laminate_check(B.is_open_container(), "using the beaker again opens its lid")
+	P.attackby(B, H)
+	laminate_check(P.reagents.get_reagent_amount("phenolic_resin") == 6 && P.reagents.get_reagent_amount("resin") == 54 && P.reagents.total_volume == 60, "an open beaker fills the free capacity with phenolic resin first")
+	laminate_check(B.reagents.get_reagent_amount("phenolic_resin") == 0 && B.reagents.get_reagent_amount("resin") == 4 && B.reagents.get_reagent_amount("water") == 2, "only the transferred resin is paid from the open beaker")
+	P.attackby(B, H)
+	laminate_check(P.reagents.total_volume == 60 && B.reagents.get_reagent_amount("resin") == 4 && H.r_hand == B, "a full press takes no more resin or the player's beaker")
+
 /proc/laminate_checks(mob/living/human/laminate_probe/H, turf/T)
 	H.a_intent = I_HELP
 	// Bakelizer.
@@ -144,6 +171,7 @@ var/laminate_wait_ok = TRUE
 		var/mob/living/human/laminate_probe/H = new(locate(5, 6, 1))
 		laminate_check(!world.port, "fixture has no listening port")
 		laminate_checks(H, T)
+		laminate_refill_check(H)
 	catch(var/exception/e)
 		laminate_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = laminate_failures, "runtime_error" = laminate_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
