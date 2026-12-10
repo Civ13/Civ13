@@ -202,6 +202,21 @@ hard beds (limestone, marble, granite, basalt) stand unpropped.
 - Soft-bed faces warn on examine (`rock_roof_warning`).
 - Subsidence of the land above is not built yet.
 
+## Cave life
+
+`storey_cave_life.dm`. `rock_cavern_lay` calls `cave_life_lay` on each dry
+cavern floor tile (not pools, lava or flooded tiles). By the land's seed
+(`rock_cavern_jitter`), 3% get a guano heap and 4% a clump of cave mushrooms,
+both storey fittings.
+
+- Guano heap: a shovel (5 s) digs 3-5 bat guano (a dung stack, fertilizer 40)
+  and 1-2 saltpeter ore; it holds 3 digs.
+- Cave mushrooms: picked by hand for one bunch of mushrooms; 2 pickings.
+- Underground pools: a rod or net (not a trawl) fishes for 10 s, a 60% bite
+  for a raw blind cave fish; 3 fish a pool.
+- Each comes back one unit an hour (`cave_life_regrown`), worked out on use.
+  The stamps are var/tmp, so a restart refills them.
+
 ## Cave animals
 
 `storey_cave_fauna.dm`. Bats (`/mob/living/simple_animal/blackbat/cave`) roost
