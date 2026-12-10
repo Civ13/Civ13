@@ -3476,6 +3476,43 @@ var/global/platform_probe_runtime_error = FALSE
 	qdel(M1)
 	platform_check("electric/mast_comes_down", down && !(M1 in train_catenary) && !(M1 in T.served) && !(M1 in C.connections) && !train_catenary_over(platform_turf(350, 6)))
 
+/proc/platform_linked_electric_demand_run()
+	for (var/y in 2 to 24)
+		platform_track(346, y, NORTH)
+	release_cable_autolink()
+	var/obj/structure/cable/C = new(platform_turf(342, 10))
+	var/obj/structure/engine/train_probe_engine/G = new(platform_turf(342, 10))
+	C.connections |= G
+	G.connections |= C
+	var/obj/structure/power_point/transformer/feed = new(platform_turf(342, 10))
+	feed.anchored = TRUE
+	feed.attach_cable()
+	var/obj/structure/train_catenary/M = new(platform_turf(344, 10))
+	var/obj/structure/train_catenary/N = new(platform_turf(344, 19))
+	var/wired = M.put_up() && N.put_up() && M.network() == N.network()
+	var/obj/structure/trains/locomotive/electric/A = platform_car("loco_electric", 346, 17, NORTH)
+	var/obj/structure/trains/locomotive/electric/B = platform_car("loco_electric", 346, 13, NORTH)
+	var/mob/living/human/platform_rider/driver = new(platform_turf(346, 17))
+	B.hitch_front(driver)
+	A.work_control(A.start_text, driver)
+	var/list/units = A.linked_units()
+	platform_check("linked_electric/one_cab_starts_both", wired && units.len == 2 && B.train_head() == A && A.on && B.on)
+
+	A.work_control("Throttle up", driver)
+	platform_check("linked_electric/helper_uses_the_cabs_notch", B.linked_driver() == A && !B.throttle && B.line_asked == 55 && B.line_live && C.currentflow == 111)
+	A.work_control("Throttle up", driver)
+	A.work_control("Throttle up", driver)
+	platform_check("linked_electric/limited_grid_keeps_the_driver_only", A.throttle == 3 && A.line_live && B.line_asked == 155 && !B.line_live && A.consist_power == A.haul && C.currentflow == 156)
+
+	G.maxpower = 350
+	A.work_control("Throttle down", driver)
+	A.work_control("Throttle up", driver)
+	platform_check("linked_electric/spare_power_restores_helper_pull", A.throttle == 3 && A.line_live && B.line_live && A.consist_power == A.haul + B.haul && C.currentflow == 311)
+	A.work_control("Brake", driver)
+	platform_check("linked_electric/braking_returns_both_to_idle", A.braking && A.line_asked == A.line_idle && B.line_asked == B.line_idle && C.currentflow == 11)
+	A.work_control(A.stop_text, driver)
+	platform_check("linked_electric/lowering_collectors_releases_the_draw", !A.on && !B.on && !A.line_live && !B.line_live && C.currentflow == 1)
+
 /proc/platform_steam_whistle_run()
 	var/turf/vent = platform_turf(286, 24)
 	var/obj/structure/trains/locomotive/coal/E = new(vent)
@@ -4229,6 +4266,7 @@ var/global/platform_offset_watched = FALSE
 		platform_early_run()
 		platform_handcar_restart_run()
 		platform_electric_run()
+		platform_linked_electric_demand_run()
 		platform_entomb_run()
 		platform_dismantle_run()
 		platform_bends_run()
