@@ -375,7 +375,10 @@ var/global/train_catenary_serial = 0
 // What the engine wants from the line just now.
 /// Returns the power the electric locomotive asks of the overhead line.
 /obj/structure/trains/locomotive/electric/proc/line_demand()
-	return (on && !engine_disabled()) ? line_idle + line_draw * throttle_share() : 0
+	if (!on || engine_disabled())
+		return 0
+	var/obj/structure/trains/locomotive/driver = linked_driver()
+	return line_idle + line_draw * driver.throttle_share()
 
 // Recheck coverage when the locomotive or the wire moves. Once a collector
 // stays on the same network at the same demand, poll the supply once a second.
@@ -392,6 +395,15 @@ var/global/train_catenary_serial = 0
 	line_checked_serial = train_catenary_serial
 	if (!recheck && line_net == N)
 		return line_live
+	// When the cab changes the shared notch, clear its helpers' old draws
+	// before the driver asks again. Helpers then ask in consist order.
+	if (driving && want != line_asked)
+		for (var/id in linked)
+			var/obj/structure/trains/locomotive/electric/helper = linked[id]
+			if (helper != src && istype(helper) && !QDELETED(helper) && helper.line_live)
+				helper.line_net.release(helper)
+				helper.line_live = FALSE
+				helper.line_asked = -1
 	line_checked = world.time
 	line_asked = want
 	var/was = line_live
@@ -439,8 +451,8 @@ var/global/train_catenary_serial = 0
 	if (line_asked > 0 && line_demand() <= 0)
 		line_check(TRUE)
 
-/obj/structure/trains/locomotive/electric/drive_ended()
-	line_check(TRUE)
+/obj/structure/trains/locomotive/electric/refresh_traction_power()
+	line_check()
 
 /obj/structure/trains/locomotive/electric/state_text()
 	if (!on)
