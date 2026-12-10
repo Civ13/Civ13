@@ -152,7 +152,7 @@ var/global/list/hull_gangways_out = list()
 	if (!hull_remove_gangplank_boards(G))
 		return FALSE
 	var/datum/craft/C = craft_holding(get_turf(G))
-	if (C && C.body && !C.grapple && !C.gangplank_refusal())
+	if (C && C.body && !C.grapple && !C.gangplank_refusal() && !C.docking)
 		C.body.hold(0)
 	return TRUE
 
@@ -183,7 +183,7 @@ var/global/list/hull_gangways_out = list()
 			holding_gangways[C] = G
 	// Release only ships whose last gangway was cleared. No recursive global scan.
 	for (var/datum/craft/C in retracted_crafts)
-		if (C.body && !C.grapple && !holding_gangways[C])
+		if (C.body && !C.docking && !C.grapple && !holding_gangways[C])
 			C.body.hold(0)
 	var/obj/structure/railing/built/gunwale/G = holding_gangways[src]
 	if (G)
