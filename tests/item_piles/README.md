@@ -17,7 +17,8 @@ the top item away (forceMove or a raw `persistence_set_loc`) reveals the next,
 that a picked-up item is always clickable, and that items with different names
 stay separate. For roofing it checks piling, the pile cap, different roofing
 staying apart, building using one piece, dropping onto a pile, and kiln firing
-adding to a pile. For bricks it checks piling and the count in the name, fired,
+adding to a pile. Drops combine only on the same storey, even if the loft and
+ground use the same map tile. For bricks it checks piling and the count in the name, fired,
 unfired and cement bricks staying apart, building using one brick, the brick
 bench and crates putting out piles (and non-pile items still coming out one by
 one), kiln firing a pile into a pile (clay blocks still yield two each), dropping

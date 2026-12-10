@@ -20156,6 +20156,7 @@
 ":storey_route_take_stairs": ["mob/living/M, obj/structure/loft_stairs/S, up", "Has M take stairs S up or down as a route's hop. Returns TRUE when M went."],
 ":storey_route_walk_on_stairs": ["turf/T, storey, d", "Returns walk-on stairs on T that someone on storey takes up when stepping onto T in direction d, or null."],
 ":storey_routes_near": ["z, minx, maxx, miny, maxy", "Returns TRUE when a loft piece lies on z within the box, so a route there must mind storeys."],
+":storey_same_actual_floor": ["atom/movable/A, atom/movable/B", "Returns whether two objects occupy the same gameplay floor, including the deck within a flying craft."],
 ":storey_same_floor_only": ["list/L, atom/speaker", "Removes from L everyone on another storey than speaker; returns L."],
 ":storey_shadow_refresh": ["turf/T", "Draws again the shadow that the roofed tile T casts on the ground south of it."],
 ":storey_shadow_refresh_around": ["turf/T", "Draws again the shadows of T and of the roofed tiles north of it whose shadows may reach T."],
