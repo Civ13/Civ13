@@ -318,7 +318,7 @@
 	for (var/atom/movable/A in T)
 		if (A == src || isobserver(A) || istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright) || istype(A, /obj/effect))
 			continue
-		if (A.anchored && !ismob(A))
+		if ((A.anchored && !ismob(A)) || !storey_same_actual_floor(src, A))
 			continue
 		. += A
 	// Keep a rider with their seat. Fixed furniture isn't part of the load.
@@ -348,6 +348,12 @@
 		return FALSE
 	if (isnull(carried))
 		carried = riders()
+	else
+		// Do not move a stale or caller-supplied rider from a different floor.
+		carried = carried.Copy()
+		for (var/atom/movable/A in carried.Copy())
+			if (QDELETED(A) || A.loc != here || !storey_same_actual_floor(src, A))
+				carried -= A
 	if (!persistence_set_loc(there))
 		return FALSE
 	var/list/seated = list()
@@ -370,7 +376,7 @@
 // Rides to level z, worked by user (the rider, or whoever called it).
 /// Starts a trip of the platform to level z for user. Returns FALSE if it cannot go.
 /obj/structure/lift_platform/proc/travel(mob/living/user, z, rider = TRUE)
-	if (moving || !z || z == src.z)
+	if (moving || !z || z == src.z || (rider && (get_turf(user) != get_turf(src) || !storey_same_actual_floor(src, user))))
 		return FALSE
 	var/list/levels = shaft_levels()
 	if (!(z in levels))
@@ -401,7 +407,7 @@
 	moving = FALSE
 	if (QDELETED(src) || !done || get_turf(src) != start)
 		return FALSE
-	if (rider && get_turf(user) != start)
+	if (rider && (get_turf(user) != start || !storey_same_actual_floor(src, user)))
 		return FALSE
 	return finish_travel(user, z, levels)
 
@@ -422,7 +428,7 @@
 /obj/structure/lift_platform/attack_hand(mob/living/user)
 	if (!isliving(user) || user.incapacitated())
 		return
-	if (get_turf(user) != get_turf(src))
+	if (get_turf(user) != get_turf(src) || !storey_same_actual_floor(src, user))
 		to_chat(user, SPAN_NOTICE("Stand on \the [src] to ride it."))
 		return
 	if (moving)
