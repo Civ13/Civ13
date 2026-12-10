@@ -304,8 +304,9 @@ seabed storey is the bottom and the rock storeys go on below it. Nothing is
 laid: `sea_seabed_storey(T)` works the bottom out when first asked and keeps it
 on the turf (`sea_seabed_cache`, runtime only).
 
-- Deep salt water goes by distance to the nearest tile that is not deep water,
-  on the same rings as the sea layer's zones (`SEA_ZONE_*_MAX`): shelf -2 to -4,
+- Deep salt water goes by 4-way distance to the nearest tile that is not deep
+  water (ice counts as water, so freezing never moves the bottom), on the same
+  rings as the sea layer's zones (`SEA_ZONE_*_MAX`): shelf -2 to -4,
   open water -5 to -12, the deep -13 to -24, the abyss -25 to -33 (bottoming out
   48 tiles from land). The land's seeded noise moves the bottom up to 2 storeys
   either way for banks, seamounts and trenches; never shallower than -2.
@@ -314,7 +315,9 @@ on the turf (`sea_seabed_cache`, runtime only).
   the later slices (divers, submarines, seabed works).
 - Rock under deep water can now be dug below its bottom; the water storeys
   refuse ("Breaking through would let it in"), and a face holding the water back
-  weeps on examine. Rock under shallow water still refuses.
+  weeps on examine. Rock under shallow water still refuses. A storey with a
+  gallery dug in it is never water, and a miner in a gallery under deep water is
+  dry (`handle_drowning` skips swimming on earth-bound floors).
 
 Gaia's sea layer keeps working beside this until migration. Slices:
 the 2b plan (divers, submarines, seabed works, then migration).
