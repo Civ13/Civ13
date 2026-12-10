@@ -37,6 +37,7 @@ var/pile_runtime_error = FALSE
 		pile_count_checks()
 		roofing_pile_checks()
 		brick_pile_checks()
+		loose_pile_storey_checks()
 	catch(var/exception/e)
 		pile_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = pile_failures, "runtime_error" = pile_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -234,6 +235,23 @@ var/pile_runtime_error = FALSE
 	R.loose_pile_update()
 	var/used = R.loose_pile_use(2)
 	pile_check(used == 2 && R.amount == 8, "a repair takes only the bricks it needs")
+
+/proc/loose_pile_storey_checks()
+	var/turf/T = locate(16, 16, 1)
+	var/obj/item/weapon/clay/advclaybricks/fired/ground = new(T)
+	var/obj/item/weapon/clay/advclaybricks/fired/upper = new(T)
+	upper.loft_item_put_up(1)
+	upper.loose_pile_join_here()
+	pile_check(!QDELETED(upper) && ground.amount == 1, "a loft brick cannot merge into the pile under it")
+
+	var/obj/item/weapon/clay/advclaybricks/fired/loft_mate = new(T)
+	loft_mate.loft_item_put_up(1)
+	loft_mate.loose_pile_join_here()
+	pile_check(QDELETED(loft_mate) && !QDELETED(upper) && upper.amount == 2 && ground.amount == 1, "bricks on that loft still combine")
+
+	var/obj/item/weapon/clay/advclaybricks/fired/ground_mate = new(T)
+	ground_mate.loose_pile_join_here()
+	pile_check(QDELETED(ground_mate) && ground.amount == 2 && !QDELETED(upper) && upper.amount == 2, "the ground pile still collects ground pieces")
 
 /mob/living/human/pile_reader/New()
 	return
