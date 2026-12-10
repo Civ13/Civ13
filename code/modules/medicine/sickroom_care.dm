@@ -49,9 +49,8 @@
 /mob/living/human/proc/sickroom_bedding()
 	if (!isturf(loc))
 		return null
-	var/floor = storey_of(src)
 	for (var/obj/item/weapon/bedsheet/sheet in loc)
-		if (!QDELETED(sheet) && storey_of(sheet) == floor)
+		if (!QDELETED(sheet) && storey_same_actual_floor(src, sheet))
 			return sheet
 	return null
 

@@ -579,6 +579,26 @@ var/medicine_runtime_error = FALSE
 	medicine_check(P.sickroom_unclean_reason() == "the bed has no sheet", "an upstairs sheet does not cover a bare bed downstairs")
 	var/obj/item/weapon/bedsheet/sheet = new(locate(4, 16, 1))
 	medicine_check(P.sickroom_bedding() == sheet, "the patient uses the downstairs sheet, not the one upstairs")
+	// The sky storey is shared across decks but only the patient's own deck counts.
+	var/turf/cabin = get_turf(P)
+	var/datum/craft_body/built/air/B = new
+	B.z = cabin.z
+	B.px = cabin.x
+	B.py = cabin.y
+	B.set_offsets(list(list(0, 0)))
+	B.sky = TRUE
+	var/datum/craft/air/airship = new(B)
+	aloft_mark(P, airship)
+	aloft_mark(loft_sheet, airship)
+	aloft_mark(sheet, airship)
+	medicine_check(storey_of(P) == AIRCRAFT_SKY_STOREY && storey_of(loft_sheet) == AIRCRAFT_SKY_STOREY && storey_of_own(loft_sheet) == 1, "both decks are aboard the same flying airship")
+	medicine_check(P.sickroom_bedding() == sheet, "a flying patient uses bedding on their own deck, not upstairs")
+	aloft_unmark(sheet)
+	medicine_check(!P.sickroom_bedding(), "bedding on the ground under the airship does not count")
+	aloft_unmark(P)
+	aloft_unmark(loft_sheet)
+	B.sky = FALSE
+	qdel(airship)
 	qdel(loft_sheet)
 	medicine_check(isnull(P.sickroom_unclean_reason()), "a sheet on the bed and a clean floor make a clean sickroom")
 	P.disease_treatment = 0
