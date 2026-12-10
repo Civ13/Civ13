@@ -40,6 +40,19 @@ class ArrivalCheck(unittest.TestCase):
         # A target that moves while the walker is still travelling gets no glide allowance.
         self.assertTrue(run.check([row(0, 28.0, LEGACY + [25.2, 28.0], 3, 10), row(1, 31.2, LEGACY + [28.4, 31.2], 3, 10)]))
 
+    def test_full_run_requires_one_pair_for_every_case(self):
+        rows = [row(mode, 22.4, LEGACY, lag, moved)
+                for lag in (1, 2, 3, 3.5, 4, 5) for moved in (-1, 10) for mode in (0, 1)]
+        self.assertEqual([], run.check(rows, full_run=True))
+        for incomplete in (rows[:-1], rows[:-2], rows[:-1] + [rows[0]], rows + [rows[0]]):
+            with self.subTest(cases=len(incomplete)):
+                self.assertTrue(run.check(incomplete, full_run=True))
+        self.assertTrue(run.check([rows[0]]))
+
+    def test_arrival_without_a_measured_route_fails(self):
+        self.assertTrue(run.check([row(0, 22.4, []), row(1, 22.4, [])]))
+        self.assertTrue(run.check([row(0, 22.4, LEGACY[:1]), row(1, 22.4, LEGACY)]))
+
     def test_extra_step_fails(self):
         self.assertTrue(run.check([row(0, 22.4, LEGACY), row(1, 22.4, LEGACY + [25.2])]))
 
