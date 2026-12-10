@@ -649,6 +649,8 @@ Ocean depths slice 3a (`code/modules/naval/hull_sea_storeys.dm`). A one-level ma
 
 Slice 3b: a personal submersible dives a storey down as a fitting of that storey, its crew see that storey and its water is that storey's. It passes over the dived hull a storey above her, its rating stops it, and it docks only at her depth. Trimmed down to her depth her hull is in its way, its keys are Deeper, Rise, Surface and Dock, and its sonar pings along its storey. It docks in her bay and rides aboard her still hidden, launches back onto open water at her storey, trims up, is kept down by ice over it, and surfaces where the water is open.
 
+A Scout built on the open sea dives to periscope depth on her own level. Her frames, ballast station and crew go aboard, hidden from the surface; nobody swims onto the water over her, and her crew breathe her hull air in her storey's zone. The ballast station trims her down a storey and her sonar reads along it. Under way she makes way under ice and passes under a crate floating there without hitting it. She surfaces only from periscope depth, ice over her keeps her down, and once it is gone she surfaces with everything back on the surface.
+
 ## Multi-storey submarines (`sub_storeys_probe.dm`)
 
 ```bash

@@ -63,7 +63,7 @@ var/global/list/submarine_stripe_paints = list(
 	var/tmp/periscope_check_queued = FALSE
 
 /obj/structure/vehicleparts/axis/ship/submarine/persistence_runtime_var(key)
-	return (key in list("periscope_watchers", "periscope_check_queued")) || ..(key)
+	return (key in list("periscope_watchers", "periscope_check_queued", "aloft_aboard")) || ..(key)
 
 /obj/structure/vehicleparts/axis/ship/submarine/New()
 	..()
@@ -126,6 +126,9 @@ var/global/list/submarine_stripe_paints = list(
 	var/turf/here = boat_turf()
 	if (!here)
 		return "The boat is not in the water."
+	// No sea layer here: down the water storeys under her (submarine_storeys.dm).
+	if (diving ? sea_storey_diving_on() : dive_storey < 0)
+		return storey_depth_refusal(diving)
 	var/target = diving ? multiz_level_below(here.z) : multiz_level_above(here.z)
 	if (!target || (diving && target != sea_layer_z()))
 		return diving ? "There is no deep sea to dive into here." : "There is no surface above."
@@ -144,7 +147,9 @@ var/global/list/submarine_stripe_paints = list(
 	var/target = diving ? multiz_level_below(here.z) : multiz_level_above(here.z)
 	// Square on her tiles first: the level change moves whole tiles.
 	vehicle_offset_settle()
-	if (!shift_level(target))
+	if (diving ? sea_storey_diving_on() : dive_storey < 0)
+		storey_change_depth(diving) // submarine_storeys.dm: she stays on her level
+	else if (!shift_level(target))
 		return "The ballast tanks jam. Try again."
 	submerged = diving
 	update_boat_lights()
@@ -183,7 +188,7 @@ var/global/list/submarine_stripe_paints = list(
 		var/m_dir = reverse ? OPPOSITE_DIR(dir) : dir
 		for (var/obj/structure/vehicleparts/frame/F in frames())
 			var/turf/T = get_step(get_turf(F), m_dir)
-			if (!sea_layer_cell(T))
+			if (dive_storey < 0 ? storey_step_refusal(T) : !sea_layer_cell(T))
 				visible_message(SPAN_WARNING("\The [src]'s sonar pings off the seabed rising ahead. It stops."))
 				moving = FALSE
 				stopmovementloop()
@@ -211,7 +216,7 @@ var/global/list/submarine_stripe_paints = list(
 	var/turf/here = boat_turf()
 	if (!here)
 		return null
-	if (!submerged)
+	if (!submerged || dive_storey < 0) // on the water storeys the surface is her own level
 		return here
 	var/up = multiz_level_above(here.z)
 	return up ? locate(here.x, here.y, up) : null
@@ -434,7 +439,10 @@ var/global/list/ship_axes = list()
 	if (!B)
 		to_chat(user, SPAN_WARNING("The station is not fitted to a submarine."))
 		return
-	var/list/options = list(B.submerged ? "Surface" : "Dive", "Contacts", "Status", B.floodlights ? "Floodlights off" : "Floodlights on")
+	var/list/options = list(B.submerged ? "Surface" : "Dive")
+	if (B.dive_storey < 0) // down the water storeys (submarine_storeys.dm)
+		options += list("Deeper", "Rise")
+	options += list("Contacts", "Status", B.floodlights ? "Floodlights off" : "Floodlights on")
 	if (B.submerged)
 		options += "Sonar ping"
 	if (B.submerged)
@@ -452,6 +460,10 @@ var/global/list/ship_axes = list()
 			B.order_depth(user, TRUE)
 		if ("Surface")
 			B.order_depth(user, FALSE)
+		if ("Deeper")
+			B.storey_trim(user, -1)
+		if ("Rise")
+			B.storey_trim(user, 1)
 		if ("Contacts")
 			B.report_contacts(user)
 		if ("Status")

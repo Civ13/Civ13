@@ -50,14 +50,22 @@ var/global/list/sea_dived_hulls
 
 /// Returns TRUE when carrier C is a submarine dived on the water storeys (not an airship or aircraft).
 /proc/sea_dived_carrier(C)
+	// A frame-built submarine (ships/submarine_storeys.dm).
+	if (istype(C, /obj/structure/vehicleparts/axis/ship/submarine))
+		var/obj/structure/vehicleparts/axis/ship/submarine/B = C
+		return B.storey_dived()
 	if (!istype(C, /datum/craft) || istype(C, /datum/craft/air))
 		return FALSE
 	var/datum/craft/K = C
 	return K.sea_dived()
 
 /// Returns the hide level what is aboard submarine C is drawn at: her storey's.
-/proc/sea_dived_hide_level(datum/craft/C)
-	return (C && C.ledger) ? storey_hide_level(C.ledger.dive_storey) : 0
+/proc/sea_dived_hide_level(C)
+	if (istype(C, /obj/structure/vehicleparts/axis/ship/submarine))
+		var/obj/structure/vehicleparts/axis/ship/submarine/B = C
+		return B.dive_storey < 0 ? storey_hide_level(B.dive_storey) : 0
+	var/datum/craft/K = C
+	return (istype(K) && K.ledger) ? storey_hide_level(K.ledger.dive_storey) : 0
 
 /// Returns TRUE when M is aboard a submarine dived on the water storeys.
 /proc/sea_dived_hidden(atom/movable/M)
@@ -78,6 +86,9 @@ var/global/list/sea_dived_hulls
 
 /// Returns TRUE when a dived submarine fills storey on T: from her main deck's storey down to her lowest deck's.
 /proc/sea_dived_holds_storey(turf/T, storey)
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = sea_frame_sub_at(T)
+	if (B && B.dive_storey == storey)
+		return TRUE
 	var/datum/hull_ledger/L = sea_dived_ledger_at(T)
 	if (!L)
 		return FALSE
@@ -172,7 +183,10 @@ var/global/list/sea_dived_hulls
 	return null
 
 /// Returns TRUE when another dived submarine fills storey on T.
-/proc/sea_dived_holds_other(turf/T, storey, datum/craft/own)
+/proc/sea_dived_holds_other(turf/T, storey, own)
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = sea_frame_sub_at(T)
+	if (B && B != own && B.dive_storey == storey)
+		return TRUE
 	for (var/datum/craft/C in sea_dived_hulls)
 		if (C != own && C.sea_dived() && C.body.contains(T) && storey <= C.ledger.dive_storey && storey >= C.ledger.dive_storey + C.ledger.sea_lowest_deck())
 			return TRUE
@@ -330,6 +344,9 @@ var/global/list/sea_dived_hulls
 /proc/sea_dived_blocks(turf/T, atom/movable/mover)
 	if (!length(sea_dived_hulls) || !mover || istype(mover, /obj/item/projectile) || (!ismob(mover) && !mover.density))
 		return FALSE
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = sea_frame_sub_at(T)
+	if (B)
+		return mover.aloft_in != B && storey_of(mover) >= B.dive_storey
 	var/datum/hull_ledger/L = sea_dived_ledger_at(T)
 	return L && mover.aloft_in != L.craft && storey_of(mover) >= L.dive_storey + L.sea_lowest_deck()
 

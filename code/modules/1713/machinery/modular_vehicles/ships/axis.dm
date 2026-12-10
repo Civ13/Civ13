@@ -119,6 +119,10 @@
 				moving = FALSE
 				stopmovementloop()
 				return FALSE
+		// Apart from the ground under her (a submarine down the water storeys,
+		// submarine_storeys.dm), her own check has looked at the way ahead.
+		if (moves_apart())
+			return TRUE
 		for(var/obj/structure/vehicleparts/frame/FR in components)
 			var/turf/T = get_turf(get_step(FR.loc,dir))
 			var/area/A = get_area(T)

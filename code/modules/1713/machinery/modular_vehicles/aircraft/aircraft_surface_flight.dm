@@ -46,13 +46,17 @@
 	if (istype(C, /obj/structure/vehicle/bicycle/airship))
 		var/obj/structure/vehicle/bicycle/airship/S = C
 		return S.aloft_on_surface()
+	// A frame-built submarine dived on the water storeys (ships/submarine_storeys.dm).
+	if (istype(C, /obj/structure/vehicleparts/axis/ship/submarine))
+		var/obj/structure/vehicleparts/axis/ship/submarine/B = C
+		return B.storey_dived()
 	return FALSE
 
 /// Returns TRUE when M stands where carrier C holds it up: on an aircraft's frames, an airship's deck tiles, or in a pedal airship's gondola.
 /proc/aloft_carrier_holds(C, atom/movable/M)
 	if (!M || !isturf(M.loc))
 		return FALSE
-	if (istype(C, /obj/structure/vehicleparts/axis/aircraft))
+	if (istype(C, /obj/structure/vehicleparts/axis))
 		return aloft_on_frame(M, C)
 	if (istype(C, /datum/craft))
 		var/datum/craft/AC = C
@@ -69,6 +73,11 @@
 		if (make && !A.aloft_aboard)
 			A.aloft_aboard = list()
 		return A.aloft_aboard
+	if (istype(C, /obj/structure/vehicleparts/axis/ship/submarine))
+		var/obj/structure/vehicleparts/axis/ship/submarine/B = C
+		if (make && !B.aloft_aboard)
+			B.aloft_aboard = list()
+		return B.aloft_aboard
 	if (istype(C, /datum/craft))
 		var/datum/craft/AC = C
 		if (make && !AC.aloft_aboard)
@@ -137,7 +146,7 @@
 	return aloft_carrier_holds(M.aloft_in, M)
 
 /// Returns TRUE when M stands on a frame of aircraft A (a frame stands on itself).
-/proc/aloft_on_frame(atom/movable/M, obj/structure/vehicleparts/axis/aircraft/A)
+/proc/aloft_on_frame(atom/movable/M, obj/structure/vehicleparts/axis/A)
 	if (!isturf(M.loc))
 		return FALSE
 	if (istype(M, /obj/structure/vehicleparts/frame))
@@ -278,11 +287,12 @@
 		return air_sky_step(direct)
 	if (istype(aloft_in, /datum/craft))
 		return sea_dived_step(direct)
-	var/obj/structure/vehicleparts/axis/aircraft/A = aloft_in
+	// An aircraft's frames, or a frame-built submarine's down the water storeys (ships/submarine_storeys.dm).
+	var/obj/structure/vehicleparts/axis/A = aloft_in
 	var/turf/here = get_turf(src)
 	var/turf/dest = get_step(here, direct)
 	dir = direct
-	if (!A || !dest)
+	if (!istype(A) || !dest)
 		return FALSE
 	var/obj/structure/vehicleparts/frame/to_frame = null
 	for (var/obj/structure/vehicleparts/frame/F in dest)
@@ -290,7 +300,7 @@
 			to_frame = F
 			break
 	if (!to_frame)
-		to_chat(src, SPAN_WARNING("It's a long way down. Bail out to leave \the [A] in the air."))
+		to_chat(src, SPAN_WARNING(istype(A, /obj/structure/vehicleparts/axis/aircraft) ? "It's a long way down. Bail out to leave \the [A] in the air." : "The sea presses on her hull all round. Surface her to go out on deck."))
 		return FALSE
 	for (var/obj/structure/vehicleparts/frame/F in here)
 		if (F.axis == A && !F.CheckExit(src, dest))

@@ -233,11 +233,73 @@ var/sea_storey_dive_runtime_error = FALSE
 	sea_storey_dive_check(isnull(why) && !L.dived && !L.depth_disabled && !L.dive_storey && !C.sea_dived() && !length(sea_dived_hulls), "she blows her tanks and breaks the surface ([why])")
 	sea_storey_dive_check(!crew.aloft_in && !crate.aloft_in && crew.invisibility == 0 && storey_of(crew) == 0 && !sea_dived_blocks(inside, swimmer), "what was aboard is back on the surface")
 
+// A frame-built Scout (ships/submarine_storeys.dm) down the water storeys.
+/proc/sea_storey_dive_frame_sub()
+	var/obj/structure/vehicleparts/axis/ship/submarine/S = build_submarine(locate(8, 3, 1), "storey boat")
+	sea_storey_dive_check(istype(S) && length(S.frames()) == 15 && !S.submerged, "a Scout builds on the open sea")
+	if (!istype(S))
+		return
+	var/obj/structure/vehicleparts/sub_station/station = null
+	for (var/obj/structure/vehicleparts/sub_station/ST in world)
+		if (ST.boat() == S)
+			station = ST
+	var/turf/deck = get_turf(station)
+	var/mob/living/human/sea_storey_dive_probe/crew = new(deck)
+	var/mob/living/human/sea_storey_dive_probe/swimmer = new(locate(20, 5, 1))
+	var/obj/structure/vehicleparts/frame/F1 = S.frames()[1]
+	var/turf/frame_turf = get_turf(F1)
+	var/why = S.depth_refusal(TRUE)
+	sea_storey_dive_check(isnull(why), "a stopped Scout over deep water may dive ([why])")
+	why = S.change_depth(TRUE)
+	sea_storey_dive_check(isnull(why) && S.submerged && S.dive_storey == -1 && S.storey_dived() && F1.z == 1, "she dives to periscope depth on her own level ([why])")
+	sea_storey_dive_check(crew.aloft_in == S && F1.aloft_in == S && station.aloft_in == S && storey_of(crew) == SEA_DIVED_STOREY && crew.invisibility >= storey_hide_level(-1) && F1.invisibility >= storey_hide_level(-1), "her frames and crew go aboard, hidden from the surface")
+	sea_storey_dive_check(sea_dived_blocks(frame_turf, swimmer) && !sea_dived_blocks(frame_turf, crew) && sea_frame_sub_at(frame_turf) == S, "nobody swims onto the water over her")
+	sea_storey_dive_check(deck.outside_air_breathable(crew) == S.air_breathable() && isnull(deck.outside_ambient_c(crew)) && S.boat_zone() == sea_zone_for_storey(-1), "her crew breathe her hull air in her storey's zone")
+	sea_storey_dive_check(S.storey_trim(crew, -1) && S.dive_storey == -2 && crew.invisibility >= storey_hide_level(-2), "the ballast station trims her down a storey")
+	var/list/lines = S.sonar_lines()
+	sea_storey_dive_check(length(lines) >= 2, "her sonar reads along her storey")
+	// Under way: ice ahead is nothing to her; what is on the surface ahead is not hit.
+	var/obj/structure/engine/internal/E = S.engine
+	E.fueltank.reagents.add_reagent(E.fuels[1], 100, safety = TRUE)
+	E.on = TRUE
+	S.anchor = FALSE
+	S.moving = TRUE
+	S.currentspeed = 1
+	var/front = 100
+	for (var/obj/structure/vehicleparts/frame/F in S.frames())
+		front = min(front, F.y)
+	var/turf/ahead = locate(F1.x, front - 1, 1)
+	for (var/obj/structure/vehicleparts/frame/F in S.frames())
+		var/turf/A = locate(F.x, front - 1, 1)
+		A.ChangeTurf(/turf/floor/beach/water/ice/salty/deep)
+	var/obj/structure/closet/crate/floating = new(ahead)
+	floating.density = TRUE
+	sea_storey_dive_check(S.do_vehicle_check() && S.do_move(), "she makes way under the ice")
+	var/new_front = 100
+	for (var/obj/structure/vehicleparts/frame/F in S.frames())
+		new_front = min(new_front, F.y)
+	sea_storey_dive_check(new_front == front - 1 && crew.aloft_in == S && get_turf(crew) != deck && !QDELETED(floating) && floating.loc == ahead && !floating.aloft_in, "she moves a tile with her crew and passes under what floats there")
+	S.moving = FALSE
+	E.on = FALSE
+	why = S.depth_refusal(FALSE)
+	sea_storey_dive_check(findtext(why, "periscope depth"), "she surfaces from periscope depth ([why])")
+	S.storey_trim(crew, 1)
+	why = S.depth_refusal(FALSE)
+	sea_storey_dive_check(findtext(why, "ice") || findtext(why, "above"), "ice or something over her keeps her down ([why])")
+	qdel(floating)
+	for (var/obj/structure/vehicleparts/frame/F in S.frames())
+		var/turf/A = get_turf(F)
+		if (istype(A, /turf/floor/beach/water/ice))
+			A.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
+	why = S.change_depth(FALSE)
+	sea_storey_dive_check(isnull(why) && !S.submerged && !S.dive_storey && !crew.aloft_in && !F1.aloft_in && crew.invisibility == 0 && !sea_frame_sub_at(get_turf(F1)), "she surfaces with everything back on the surface ([why])")
+
 /world/New()
 	OpenPort("none")
 	try
 		sea_storey_dive_check(!world.port, "fixture has no listening port")
 		sea_storey_dive_probe()
+		sea_storey_dive_frame_sub()
 	catch (var/exception/e)
 		sea_storey_dive_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = sea_storey_dive_failures, "runtime_error" = sea_storey_dive_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

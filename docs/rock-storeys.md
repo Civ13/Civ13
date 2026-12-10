@@ -373,6 +373,16 @@ sealed compartments) dives down the water storeys and stays on her level.
   submarine's bay at her storey, rides aboard her and launches back onto her
   storey; its sonar runs along its storey (`sonar_clear_run`).
 
+- Frame-built Scout and Explorer submarines
+  (`code/modules/1713/machinery/modular_vehicles/ships/submarine_storeys.dm`,
+  slice 3b) dive to periscope depth on their level (`dive_storey`, saved).
+  The ballast station adds Deeper and Rise. Her frames and everything on them
+  are marked aboard her (the axis is now an aloft carrier), hidden at her
+  storey, and her crew walk her frames (`aloft_step`). Under way she moves apart
+  (`moves_apart`): nothing on the tiles under her is hit, crushed or carried, and
+  ice is nothing to her. Her sonar, depth zone and hull air read her storey.
+  Lock-out hatches still open only onto the sea layer.
+
 Probe: `tests/naval_carrier/sea_storey_dive_probe.dm`.
 
 Gaia's sea layer keeps working beside this until migration. Slices:
@@ -380,8 +390,8 @@ the 2b plan (divers, submarines, seabed works, then migration).
 
 ## Not built yet
 
-Subsidence of the land above; for the oceans, frame-built (Scout and
-Explorer) submarines and seabed works on the water storeys; the deep shaft; and the migration of existing caves
+Subsidence of the land above; for the oceans, lock-out hatches, periscope
+views, torpedoes and seabed works on the water storeys; the deep shaft; and the migration of existing caves
 and the sea layer (Gaia first, with every build and sleeping character carried
 over).
 

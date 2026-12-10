@@ -104,6 +104,8 @@
 // The depth zone the boat lies in now (0 on the surface).
 /// Returns the sea depth zone the boat is in, or 0 on the surface.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/boat_zone()
+	if (submerged && dive_storey < 0) // down the water storeys (submarine_storeys.dm)
+		return sea_zone_for_storey(dive_storey)
 	return submerged ? sea_zone_of(boat_turf()) : 0
 
 /// Applies hull pressure stress for seconds if the boat is deeper than its hull rating, possibly springing a leak.
@@ -173,7 +175,7 @@
 	. += "Depth: [sea_zone_name(boat_zone())]. Hull rated for [sea_zone_name(hull_rating)]."
 	var/list/rock = list()
 	for (var/d in alldirs)
-		var/run = sonar_clear_run(here, d, SUB_SONAR_RANGE)
+		var/run = sonar_clear_run(here, d, SUB_SONAR_RANGE, min(dive_storey, 0))
 		if (run < SUB_SONAR_RANGE)
 			rock += "[dir2text(d)] [run + 1]"
 	. += rock.len ? "Rock: [jointext(rock, ", ")] tiles." : "Open water all around."

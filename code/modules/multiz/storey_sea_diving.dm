@@ -334,6 +334,11 @@
 	var/obj/structure/loft/sea_water/on = sea_storey_under(breather)
 	if (on && get_turf(on) == src)
 		return FALSE
+	// Aboard a frame-built submarine down the water storeys: her hull air (ships/submarine_storeys.dm).
+	if (length(sea_dived_hulls) && breather && breather.aloft_in)
+		var/obj/structure/vehicleparts/axis/ship/submarine/B = sea_frame_sub_at(src)
+		if (B && breather.aloft_in == B)
+			return B.air_breathable()
 	// The deck of a submarine down the water storeys: her rooms' air (hull_sea_storeys.dm).
 	if (length(sea_dived_hulls) && iscovered() && submerged_built_hull_deck(src))
 		return sunken_hull_pressure_breath(src, FALSE, breather ? storey_of_own(breather) : 0)
@@ -343,6 +348,8 @@
 	var/obj/structure/loft/sea_water/on = sea_storey_under(breather)
 	if (on && get_turf(on) == src)
 		return sea_storey_water_c(src, on.storey)
+	if (length(sea_dived_hulls) && breather && breather.aloft_in && breather.aloft_in == sea_frame_sub_at(src))
+		return null // inside her hull (ships/submarine_storeys.dm)
 	if (length(sea_dived_hulls) && iscovered())
 		var/datum/hull_ledger/L = sea_dived_ledger_at(src)
 		if (L)
