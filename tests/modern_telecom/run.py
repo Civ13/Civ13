@@ -75,7 +75,7 @@ def main(argv=None):
         for extension in ('.dmb', '.rsc'):
             shutil.copy(ROOT / (prefix + extension), temporary / ('probe' + extension))
         shutil.copytree(ROOT / 'config', temporary / 'config')
-        argv_daemon = [str(daemon), 'probe.dmb', '0', '-invisible', '-close', '-trusted', '-params',
+        argv_daemon = [str(daemon), 'probe.dmb', 'none', '-invisible', '-close', '-trusted', '-params',
                        'tested_commit=' + commit, '-log', 'runtime.log']
         try:
             subprocess.run(argv_daemon, cwd=temporary, timeout=args.timeout, env=byond_env(bin_dir))
