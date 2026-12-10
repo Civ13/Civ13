@@ -600,8 +600,15 @@ var/global/list/satellite_stations = list()
 		if ("Where am I")
 			to_chat(user, SPAN_NOTICE("You are at [T.x], [T.y], level [T.z]."))
 		if ("Save waypoint")
-			var/label = sanitize(player_input(user, "Name the waypoint", "GPS receiver", "Waypoint [length(waypoints) + 1]", "text", null, TRUE), 24)
+			var/number = 1
+			while ("Waypoint [number]" in waypoints)
+				number++
+			var/suggestion = "Waypoint [number]"
+			var/label = sanitize(player_input(user, "Name the waypoint", "GPS receiver", suggestion, "text", null, TRUE), 24)
 			if (!label || QDELETED(src) || loc != user || length(waypoints) >= SATELLITE_WAYPOINTS)
+				return
+			if (label == suggestion && (label in waypoints))
+				to_chat(user, SPAN_WARNING("Another waypoint was saved with that name. Choose Save waypoint again."))
 				return
 			waypoints[label] = "[T.x],[T.y],[T.z]"
 			to_chat(user, SPAN_NOTICE("Saved [label] at [T.x], [T.y]."))
