@@ -306,6 +306,13 @@
 		carrier.indirect_overlay = overlay
 		durable_world_check(!original_source.should_save && !corner.should_save, "derived lighting datums are exportable")
 		durable_world_check(!overlay.should_save, "derived overlay is exportable")
+		var/obj/structure/floodlight/on/original_floodlight = new(locate(2,1,1))
+		var/obj/structure/floodlight/on/lit_floodlight = new(locate(3,1,1))
+		var/mob/living/human/persistence_fire_drill_operator/floodlight_operator = new(locate(2,2,1))
+		durable_world_check(original_floodlight.floodlighton && original_floodlight.light && original_floodlight.light_range == 8 && original_floodlight.icon_state == "floodlight_on", "map-start floodlight did not start lit")
+		original_floodlight.attack_hand(floodlight_operator)
+		floodlight_operator.loc = null
+		durable_world_check(!original_floodlight.floodlighton && !original_floodlight.light && !original_floodlight.light_range && original_floodlight.icon_state == "floodlight", "map-start floodlight did not switch off by hand")
 		lighting_probe_drain()
 		var/list/saved_graph = lighting_graph_snapshot(lamp.light, default_lamp.light)
 		text2file(json_encode(saved_graph), "lighting-graph-before.json")
@@ -360,6 +367,11 @@
 		// Objects recover with startup daylight, before the round restores its saved phase.
 		time_of_day = "Morning"
 		durable_world_check(map_storage.Load_World(), "legacy lighting graph prevented import")
+		var/obj/structure/floodlight/on/restored_floodlight = locate(/obj/structure/floodlight/on) in locate(2,1,1)
+		durable_world_check(restored_floodlight && restored_floodlight != original_floodlight, "switched-off map floodlight did not round trip")
+		durable_world_check(!restored_floodlight.floodlighton && !restored_floodlight.light && !restored_floodlight.light_range && restored_floodlight.icon_state == "floodlight", "switched-off map floodlight relit after reload (on=[restored_floodlight.floodlighton], light range=[restored_floodlight.light_range], sprite=[restored_floodlight.icon_state])")
+		var/obj/structure/floodlight/on/restored_lit_floodlight = locate(/obj/structure/floodlight/on) in locate(3,1,1)
+		durable_world_check(restored_lit_floodlight && restored_lit_floodlight != lit_floodlight && restored_lit_floodlight.floodlighton && restored_lit_floodlight.light?.source_atom == restored_lit_floodlight && restored_lit_floodlight.light_range == 8 && restored_lit_floodlight.icon_state == "floodlight_on", "lit map floodlight lost its light after reload")
 		var/obj/structure/brazier/loaded/restored_brazier = locate(/obj/structure/brazier/loaded) in locate(2,7,1)
 		durable_world_check(restored_brazier && restored_brazier != original_brazier, "extinguished map brazier did not round trip")
 		durable_world_check(!restored_brazier.on && !restored_brazier.light && !restored_brazier.light_range && restored_brazier.icon_state == "brazier0", "extinguished map brazier reignited after reload (on=[restored_brazier.on], light range=[restored_brazier.light_range], sprite=[restored_brazier.icon_state])")
@@ -423,6 +435,10 @@
 		var/list/restored_graph = lighting_graph_snapshot(lamp.light, default_lamp.light)
 		text2file(json_encode(restored_graph), "lighting-graph-after.json")
 		lighting_graph_parity(saved_graph, restored_graph)
+		var/mob/living/human/persistence_fire_drill_operator/restored_floodlight_operator = new(locate(2,2,1))
+		restored_floodlight.attack_hand(restored_floodlight_operator)
+		restored_floodlight_operator.loc = null
+		durable_world_check(restored_floodlight.floodlighton && restored_floodlight.light?.source_atom == restored_floodlight && restored_floodlight.light_range == 8 && restored_floodlight.icon_state == "floodlight_on", "restored map floodlight could not be relit by hand")
 		var/obj/item/persistence_light_container/new_carrier = new(locate(5,3,1))
 		// Use the production movement API, which dispatches Entered/Exited hooks.
 		durable_world_check(lamp.forceMove(new_carrier), "restored light movement refused")
