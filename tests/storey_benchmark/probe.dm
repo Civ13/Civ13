@@ -66,6 +66,8 @@ var/storey_bench_seed = 1789
 	return -25 - round(storey_bench_rand("s4", n) * 9)
 
 var/storey_bench_rooms = 0
+// Profiled digging seconds so far, the deep base included.
+var/storey_bench_dig_total = 0
 var/storey_bench_dug = 0
 // The densest spot (a base dug deep under one place) for the per-call costs.
 var/turf/storey_bench_hot = null
@@ -194,10 +196,14 @@ var/storey_bench_hot_storey = -3
 /proc/storey_bench_job_level()
 	world.maxz++
 
+/// Lights a new level as startup does (create_lighting): corners first, then overlays, then the corners go active.
 /proc/storey_bench_job_level_lighting(z)
 	set background = TRUE
+	var/list/fresh = create_lighting_corners_zlevel(z, TRUE)
 	create_lighting_overlays_zlevel(z)
-	create_lighting_corners_zlevel(z)
+	for (var/datum/lighting_corner/C in fresh)
+		C.update_active(TRUE)
+	return length(fresh)
 
 /// Seconds the profiler gave proc name (its total, callees included).
 /proc/storey_bench_profiled(list/rows, name)
@@ -220,7 +226,9 @@ var/storey_bench_hot_storey = -3
 	var/list/rows = storey_bench_profile_rows()
 	tier["dug_tiles"] = storey_bench_dug
 	tier["rooms"] = storey_bench_rooms
-	tier["dig_seconds"] = storey_bench_profiled(rows, "/proc/storey_bench_job_dig")
+	tier["dig_seconds_since_last_tier"] = storey_bench_profiled(rows, "/proc/storey_bench_job_dig")
+	storey_bench_dig_total += tier["dig_seconds_since_last_tier"]
+	tier["dig_seconds_total"] = round(storey_bench_dig_total, 0.01)
 	tier["faces_dug_away_uncollected"] = storey_bench_collect()
 	tier["rss_kb"] = storey_bench_rss()
 	tier["floors"] = storey_bench_count(/obj/structure/loft/cellar/rock)
@@ -286,10 +294,14 @@ var/storey_bench_hot_storey = -3
 	var/mob/living/human/storey_bench_probe/H = new(locate(10, 10, 1))
 	H.canmove = TRUE
 	H.stat = CONSCIOUS
-	storey_bench_deep_base()
-	storey_bench_collect()
-	receipt["deep_base_tiles"] = storey_bench_dug
+	// The baseline for every memory figure: before any rock is dug, the deep base included.
 	receipt["rss_kb_before_digging"] = storey_bench_rss()
+	world.Profile(PROFILE_CLEAR)
+	world.Profile(PROFILE_START)
+	storey_bench_deep_base()
+	storey_bench_dig_total = storey_bench_profiled(storey_bench_profile_rows(), "/proc/storey_bench_deep_base")
+	receipt["deep_base_tiles"] = storey_bench_dug
+	receipt["deep_base_seconds"] = storey_bench_dig_total
 	storey_bench_measure(receipt, "storeys_10k", 10000, H)
 	storey_bench_measure(receipt, "storeys_50k", 50000, H)
 	storey_bench_measure(receipt, "storeys_150k", 150000, H)
@@ -304,15 +316,13 @@ var/storey_bench_hot_storey = -3
 	var/after_level = storey_bench_rss()
 	receipt["plane_level_seconds"] = storey_bench_profiled(rows, "/proc/storey_bench_job_level")
 	receipt["plane_level_rss_kb"] = after_level - before
-	try
-		world.Profile(PROFILE_CLEAR)
-		world.Profile(PROFILE_START)
-		storey_bench_job_level_lighting(world.maxz)
-		rows = storey_bench_profile_rows()
-		receipt["plane_lighting_seconds"] = storey_bench_profiled(rows, "/proc/storey_bench_job_level_lighting")
-		receipt["plane_lighting_rss_kb"] = storey_bench_rss() - after_level
-	catch (var/exception/e)
-		receipt["plane_lighting_error"] = "[e]"
+	// A failure here throws: the run fails rather than pass without the comparison.
+	world.Profile(PROFILE_CLEAR)
+	world.Profile(PROFILE_START)
+	receipt["plane_lighting_corners"] = storey_bench_job_level_lighting(world.maxz)
+	rows = storey_bench_profile_rows()
+	receipt["plane_lighting_seconds"] = storey_bench_profiled(rows, "/proc/storey_bench_job_level_lighting")
+	receipt["plane_lighting_rss_kb"] = storey_bench_rss() - after_level
 	receipt["rss_kb_end"] = storey_bench_rss()
 	return receipt
 
