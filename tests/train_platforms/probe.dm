@@ -3065,6 +3065,39 @@ var/global/platform_probe_runtime_error = FALSE
 	platform_check("trackwear/driving_wears_the_line", L.y >= 21 && passed && passed.wear > 0)
 
 // Freight handling (train_goods.dm): columns 326 and 330.
+/proc/platform_crane_keeps_load_for_departed_deck()
+	for (var/ty in 2 to 24)
+		platform_track(391, ty, NORTH)
+	var/obj/structure/trains/platform/flat = platform_car("flatbed", 391, 10, NORTH)
+	var/obj/structure/workshop_machine/shear_legs/crane/goods/crane = new(platform_turf(393, 8))
+	crane.anchored = TRUE
+	var/turf/source = platform_turf(394, 8)
+	var/obj/structure/closet/crate/load = new(source)
+	load.anchored = FALSE
+	var/mob/living/human/platform_rider/operator = new(platform_turf(393, 9))
+	var/list/destination_checks = list()
+	var/list/choices = crane.haul_choices(load, destination_checks)
+	var/turf/deck
+	var/datum/callback/check
+	for (var/label in choices)
+		if (findtext(label, "Swing it onto"))
+			deck = choices[label]
+			check = destination_checks[label]
+	var/obj/structure/trains/platform/expected = train_deck_at(deck)
+	if (!flat || !expected || expected.car_id != flat.car_id || !check)
+		return FALSE
+	if (!crane.haul(operator, load, deck, null, check) || load.loc != deck || !load.persistence_set_loc(source))
+		return FALSE
+	var/list/motion = list(FALSE)
+	spawn(4)
+		if (crane.busy && flat.start_rolling(2.5, NORTH))
+			for (var/step in 1 to 8)
+				flat.roll_step()
+			flat.stop_rolling()
+			motion[1] = !train_deck_at(deck)
+	var/hauled = crane.haul(operator, load, deck, null, check)
+	return motion[1] && !hauled && load.loc == source
+
 /proc/platform_goods_run()
 	for (var/tx in list(326, 330))
 		for (var/ty in 2 to 25)
@@ -3147,7 +3180,7 @@ var/global/platform_probe_runtime_error = FALSE
 			down = choices[label]
 		if (findtext(label, "Swing it onto"))
 			again = TRUE
-	platform_check("goods/crane_sets_a_load_down", aboard && down && !train_deck_at(down) && !(locate(/obj/structure/rails) in down) && get_dist(down, crane) <= 3 && !again)
+	platform_check("goods/crane_sets_a_load_down", aboard && down && !train_deck_at(down) && !(locate(/obj/structure/rails) in down) && get_dist(down, crane) <= 3 && !again && platform_crane_keeps_load_for_departed_deck())
 
 	// The livestock ramp: it wants a car at its head and the door open.
 	var/obj/structure/trains/platform/stock = platform_car("stock_car", 326, 25, NORTH)

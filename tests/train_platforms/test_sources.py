@@ -590,7 +590,7 @@ class TrainPlatformSourceTests(unittest.TestCase):
         self.assertEqual(lifting.count('!within_reach(src, dropping, sling_reach())'), 2)
         self.assertIn(rail + '/sling_reach()\n\treturn reach', crane)
         goods = (ROOT / 'code/modules/1713/train_goods.dm').read_text(encoding='utf-8')
-        self.assertIn('return train_crane_swings(src, load, choices, mine.car_id)', crane)
+        self.assertIn('return train_crane_swings(src, load, choices, mine.car_id, destination_checks)', crane)
         self.assertIn('if ((own_car && P.car_id == own_car) || P.density || (on && on.car_id == P.car_id))', goods)
         self.assertIsNone(re.search(r'(?<!\w)(spawn|addtimer|sleep) ?\(', crane))
         self.assertIn('RECIPE: /material/iron/,crane car kit,/obj/structure/train_car_kit/crane_car,40,', RECIPES)
@@ -786,8 +786,8 @@ class TrainPlatformSourceTests(unittest.TestCase):
         self.assertIn('card_line()', (ROOT / 'code/modules/1713/train_couplings.dm').read_text(encoding='utf-8'))
         self.assertIn('car.card_text()', (ROOT / 'code/modules/1713/train_conductor.dm').read_text(encoding='utf-8'))
         # both cranes share one set of swings
-        self.assertIn('train_crane_swings(src, load, ..(), null)', goods)
-        self.assertIn('train_crane_swings(src, load, choices, mine.car_id)', crane)
+        self.assertIn('train_crane_swings(src, load, ..(), null, destination_checks)', goods)
+        self.assertIn('train_crane_swings(src, load, choices, mine.car_id, destination_checks)', crane)
         # yard fixtures stay put under a train
         self.assertIn('/obj/structure/train_livestock_ramp', PLATFORMS)
         # nothing runs on a timer and nothing is bought or sold
