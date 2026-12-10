@@ -230,12 +230,49 @@ var/sea_storey_hab_runtime_error = FALSE
 	var/turf/land_at = landing ? landing[1] : null
 	sea_storey_hab_check(landing && landing[2] == storey && !habitat_storey_core_for(land_at, storey) && B.line_down_finish(line_diver) && sea_storey_under(line_diver), "the buoy's line lands a diver in the water by the base ([land_at ? "[land_at.x],[land_at.y] [landing[2]]" : "none"])")
 
+// Data cable on the storeys and the data riser (multiz/storey_data_lan.dm).
+/proc/sea_storey_hab_data()
+	var/turf/T = locate(10, 29, 1)
+	var/turf/E = locate(11, 29, 1)
+	var/seabed = sea_seabed_storey(T)
+	var/east_bed = sea_seabed_storey(E)
+	sea_storey_hab_check(seabed < -1 && east_bed < 0, "deep water for a data riser ([seabed], [east_bed])")
+	var/mob/living/human/bottom_diver = sea_storey_hab_diver(T, seabed)
+	var/mob/living/human/mid_diver = sea_storey_hab_diver(T, -1)
+	sea_storey_hab_check(civ_data_lan_lay_storey(bottom_diver, T) == seabed, "a diver on the bottom lays data cable there")
+	sea_storey_hab_check(isnull(civ_data_lan_lay_storey(mid_diver, T)), "but not in open water above it")
+	sea_storey_hab_check(civ_data_lan_site_at(T, TRUE, seabed) && !civ_data_lan_site_at(T, FALSE, seabed) && !civ_data_lan_site_at(T, TRUE, -1), "only sealed cable lies on the bottom, and only there")
+	var/obj/structure/data_lan_cable/sealed/top = new(T)
+	top.port_mask = NORTH|SOUTH
+	var/obj/structure/data_lan_cable/sealed/low = new(T)
+	low.storey_fitting_put(seabed)
+	var/obj/structure/data_lan_cable/sealed/east_low = new(E)
+	east_low.storey_fitting_put(east_bed)
+	var/obj/structure/data_lan_cable/sealed/east_top = new(E)
+	sea_storey_hab_check(civ_data_lan_at(T, 0) == top && civ_data_lan_at(T, seabed) == low && top.valid_segment() && low.valid_segment(), "the surface and the bottom each hold their own piece")
+	var/list/net = civ_data_lan_component(low)
+	sea_storey_hab_check(net && net[east_low] && !net[east_top] && !net[top], "bottom pieces meet across the step, not the surface ([net ? net.len : -1])")
+	sea_storey_hab_check(top.data_riser_site() && low.data_riser_site(), "both ends can take a feedthrough")
+	top.vertical_feed = TRUE
+	sea_storey_hab_check(!top.data_riser_neighbor(), "one open feedthrough is not a riser")
+	low.vertical_feed = TRUE
+	net = civ_data_lan_component(top)
+	sea_storey_hab_check(top.data_riser_neighbor() == low && low.data_riser_neighbor() == top && net && net[low] && net[east_low] && !net[east_top], "the riser joins the surface to the bottom below it")
+	var/obj/structure/telecom/terminal/data_lan/D = new(T)
+	D.storey_fitting_put(seabed)
+	sea_storey_hab_check(D.data_endpoint() == low && D.data_address() == "10.29.1.[seabed]", "a terminal on the bottom plugs into the bottom piece ([D.data_address()])")
+	var/obj/structure/loft/habitat/F = null
+	for (var/obj/structure/loft/habitat/H in locate(22, 6, 1))
+		F = H
+	sea_storey_hab_check(F && civ_data_lan_dry_at(F.loc, F.storey) && !civ_data_lan_dry_at(F.loc, F.storey - 1), "a habitat floor is dry floor for land data cable ([F ? F.storey : "none"])")
+
 /world/New()
 	OpenPort("none")
 	try
 		sea_storey_hab_check(!world.port, "fixture has no listening port")
 		sea_storey_hab_probe()
 		sea_storey_hab_seabase()
+		sea_storey_hab_data()
 	catch (var/exception/e)
 		sea_storey_hab_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = sea_storey_hab_failures, "runtime_error" = sea_storey_hab_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

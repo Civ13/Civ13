@@ -56,8 +56,8 @@ def graph(*segments):
     # adapter executes the remaining production control flow without mock edges.
     source = SOURCE.replace('var/list/seen = list()', 'var/list/seen = DMMap()')
     source = source.replace('pending[cursor++]', 'pending[cursor]\n\t\tcursor += 1')
-    source = source.replace(
-        'locate(/obj/structure/data_lan_cable) in T', 'T.segment')
+    # Same storey (multiz/storey_data_lan.dm): every fake segment is on the ground.
+    source = source.replace('civ_data_lan_next(C, T)', 'T.segment')
     source = source.replace('for (var/side in sides)', 'for (side in sides)')
     source = source.replace('while (cursor <= pending.len)', 'while (cursor <= pending.len):')
     # Read the configured traversal bound from source, not from the fixture.
@@ -126,7 +126,7 @@ class PhysicalLANTests(unittest.TestCase):
         self.assertTrue(graph(shore, sea, far)(shore)[far])
         self.assertFalse(graph(shore, far)(shore).get(far))
         terminal = adapter.extract(SOURCE, '/obj/structure/telecom/terminal/data_lan/operational')
-        self.assertIn('civ_data_lan_land(loc) && ..()', terminal)
+        self.assertIn('civ_data_lan_dry_at(loc, storey_fitting) && ..()', terminal)
         path = '/obj/item/stack/data_lan_cable/sealed'
         costs = json.loads((ROOT / 'config/craft_needs.json').read_text())
         self.assertEqual(costs[path]['inputs']['/obj/item/stack/material/plastic'], 1)
@@ -181,7 +181,8 @@ class PhysicalLANTests(unittest.TestCase):
         near.loc = SimpleNamespace(partner=SimpleNamespace(segment=far))
         neighbor = adapter.project(
             transformed, '/obj/structure/data_lan_cable/proc/data_riser_neighbor',
-            'src', {'civ_data_lan_riser_tile': lambda t: t.partner})
+            'src', {'civ_data_lan_riser_tile': lambda t: t.partner,
+                    'sea_storey_diving_on': lambda: False})
         self.assertIs(neighbor(near), far)
         for part, key in ((near, 'vertical_feed'), (far, 'vertical_feed'),
                           (near, 'sealed'), (far, 'sealed'), (far, 'live')):

@@ -37,12 +37,12 @@
 
 /// Returns the data cable on the router's own tile, or null.
 /obj/structure/data_router/proc/cable_a()
-	return isturf(loc) ? locate(/obj/structure/data_lan_cable) in loc : null
+	return civ_data_lan_under(src)
 
 /// Returns the data cable on the tile the router faces, or null.
 /obj/structure/data_router/proc/cable_b()
 	var/turf/T = isturf(loc) ? get_step(src, dir) : null
-	return T ? locate(/obj/structure/data_lan_cable) in T : null
+	return T ? civ_data_lan_at(T, storey_fitting) : null
 
 /// Returns TRUE when the router is anchored, joined to both cables and powered.
 /obj/structure/data_router/proc/working()

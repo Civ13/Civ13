@@ -95,6 +95,11 @@
 		return seabed_zones_ready && z && sea_zone_of(locate(T.x, T.y, z)) == SEA_ZONE_SHELF
 	if (map.sea_layer_surface_z)
 		return FALSE
+	// On the water storeys the platform's piles and the drill go down to the
+	// bottom storey under it: the shelf is where that bottom lies shallow
+	// (multiz/storey_sea_columns.dm).
+	if (sea_storey_diving_on())
+		return sea_zone_for_storey(sea_seabed_storey(T)) == SEA_ZONE_SHELF
 	// Ocean maps without seabed simulation can still have a coastal shelf.
 	// Look only within the same surface radius; map edges are not land.
 	for (var/dx = -OFFSHORE_COAST_SEARCH, dx <= OFFSHORE_COAST_SEARCH, dx++)
@@ -152,6 +157,11 @@
 	var/richness = offshore_oil_richness(T)
 	var/obj/structure/offshore_field_reserve/F = offshore_field_reserve(T)
 	to_chat(H, SPAN_NOTICE("[T.x], [T.y]: [offshore_on_shelf(T) ? "shelf" : "not buildable shelf"]; [F && F.petroleum_remaining <= 0 ? "depleted" : offshore_richness_text(richness)] oil field."))
+	// On the water storeys the sounding line reads the depth too.
+	if (sea_storey_diving_on())
+		var/depth = sea_depth_text(T)
+		if (depth)
+			to_chat(H, SPAN_NOTICE(depth))
 	return TRUE
 
 /obj/covers/bridge/offshore

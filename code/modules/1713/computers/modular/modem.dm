@@ -94,7 +94,7 @@
 
 /// Returns TRUE when the modem is fastened on data cable and powered.
 /obj/structure/data_modem/proc/working()
-	return anchored && isturf(loc) && (locate(/obj/structure/data_lan_cable) in loc) && draw_cable_power()
+	return anchored && civ_data_lan_under(src) && draw_cable_power()
 
 /// Returns a nearby phone line pole, or null.
 /obj/structure/data_modem/proc/pole()
@@ -114,9 +114,9 @@
 // The network across the call from N, or null.
 /// Returns the network on the far side of the call for network N, or null.
 /obj/structure/data_modem/proc/other_side(datum/data_network/N)
-	if (!linked() || computer_lan_network_at(loc) != N)
+	if (!linked() || computer_lan_network_at(loc, storey_fitting) != N)
 		return null
-	var/datum/data_network/M = computer_lan_network_at(peer.loc)
+	var/datum/data_network/M = computer_lan_network_at(peer.loc, peer.storey_fitting)
 	return M != N ? M : null
 
 /obj/structure/data_modem/update_icon()

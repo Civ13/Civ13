@@ -73,8 +73,12 @@
 	var/mob/living/human/H = user
 	if (!proximity_flag || !civ_data_lan_ready(H, T) || !H.item_is_in_hands(src) || !civ_telecom_era_allowed(/obj/structure/telecom/terminal/data_lan))
 		return
-	var/obj/structure/data_lan_cable/existing = locate(/obj/structure/data_lan_cable) in T
-	if (!civ_data_lan_site(T, sealed) || existing)
+	// On a storey, below deck or on the bottom under the water (multiz/storey_data_lan.dm).
+	var/lay_storey = civ_data_lan_lay_storey(H, T)
+	if (isnull(lay_storey))
+		return
+	var/obj/structure/data_lan_cable/existing = civ_data_lan_at(T, lay_storey)
+	if (!civ_data_lan_site_at(T, sealed, lay_storey) || existing)
 		to_chat(H, "That tile cannot take this cable. Use sealed cable in water, and only one segment per tile.")
 		return
 	if (!civ_data_lan_reach_seabed(H, T))
@@ -83,6 +87,9 @@
 	if (!use(1))
 		return
 	var/obj/structure/data_lan_cable/C = new segment_type(T)
+	if (C.storey_fitting != lay_storey)
+		C.storey_fitting_put(lay_storey)
+		computer_lan_changed()
 	C.add_fingerprint(H)
 	to_chat(H, "You lay a data cable junction. Wrench it to change its open ports.")
 
@@ -122,16 +129,21 @@
 
 /// Returns TRUE when this data cable is placed on a valid site with a valid port layout.
 /obj/structure/data_lan_cable/proc/valid_segment()
-	return !QDELETED(src) && anchored && isturf(loc) && civ_data_lan_site(loc, sealed) && (port_mask in list(15, 3, 12, 5, 9, 6, 10))
+	return !QDELETED(src) && anchored && isturf(loc) && civ_data_lan_site_at(loc, sealed, storey_fitting) && (port_mask in list(15, 3, 12, 5, 9, 6, 10))
 
 /// Returns the sealed data cable in the riser tile linked to this one by a vertical feed, or null.
 /obj/structure/data_lan_cable/proc/data_riser_neighbor()
 	if (!istype(src, /obj/structure/data_lan_cable/sealed) || !vertical_feed || !valid_segment())
 		return null
-	var/turf/T = civ_data_lan_riser_tile(loc)
-	if (!T)
-		return null
-	var/obj/structure/data_lan_cable/sealed/N = locate(/obj/structure/data_lan_cable/sealed) in T
+	var/obj/structure/data_lan_cable/sealed/N = null
+	// On the water storeys the surface and the bottom share a tile (multiz/storey_data_lan.dm).
+	if (sea_storey_diving_on())
+		N = data_storey_riser_partner()
+	else
+		var/turf/T = civ_data_lan_riser_tile(loc)
+		if (!T)
+			return null
+		N = locate(/obj/structure/data_lan_cable/sealed) in T
 	if (!N || !N.vertical_feed || !N.valid_segment())
 		return null
 	return N
@@ -147,7 +159,7 @@
 	if (istype(src, /obj/structure/data_lan_cable/sealed))
 		if (vertical_feed)
 			to_chat(user, "Seabed feedthrough: [data_riser_neighbor() ? "connected" : "enabled, not connected"].")
-		else if (civ_data_lan_riser_tile(loc))
+		else if (data_riser_site())
 			to_chat(user, "Seabed feedthrough: off. Use a screwdriver on each end to connect.")
 
 /obj/structure/data_lan_cable/update_icon()
@@ -173,8 +185,8 @@
 	if (!civ_data_lan_ready(H, src) || !H.item_is_in_hands(W) || !isturf(loc) || !civ_data_lan_reach_seabed(H, loc))
 		return
 	if (istype(src, /obj/structure/data_lan_cable/sealed) && is_tool(W, TOOL_SCREWDRIVER))
-		if (!vertical_feed && !civ_data_lan_riser_tile(loc))
-			to_chat(H, "A feedthrough needs open deep saltwater above a matching seabed tile.")
+		if (!vertical_feed && !data_riser_site())
+			to_chat(H, "A feedthrough needs open deep saltwater above a matching seabed tile: one piece on the surface, one on the bottom below it.")
 			return
 		vertical_feed = !vertical_feed
 		computer_lan_changed()
@@ -215,7 +227,7 @@
 			var/turf/T = get_step(C, side)
 			if (!T || T.z != C.z)
 				continue
-			var/obj/structure/data_lan_cable/N = locate(/obj/structure/data_lan_cable) in T
+			var/obj/structure/data_lan_cable/N = civ_data_lan_next(C, T)
 			if (!N || seen[N] || !N.valid_segment() || !(N.port_mask & turn(side, 180)))
 				continue
 			if (pending.len >= limit)
@@ -237,18 +249,16 @@
 
 /obj/structure/telecom/terminal/data_lan/operational()
 	// Wet cable is passive. No general permission to power equipment underwater.
-	return isturf(loc) && civ_data_lan_land(loc) && ..()
+	return isturf(loc) && civ_data_lan_dry_at(loc, storey_fitting) && ..()
 
 /// Returns this terminal's data address, built from its coordinates.
 /obj/structure/telecom/terminal/data_lan/proc/data_address()
-	return "[x].[y].[z]"
+	// A terminal up on a storey adds the storey, so two on one tile differ.
+	return storey_fitting ? "[x].[y].[z].[storey_fitting]" : "[x].[y].[z]"
 
 /// Returns the data cable on this terminal's tile, or null.
 /obj/structure/telecom/terminal/data_lan/proc/data_endpoint()
-	if (!isturf(loc))
-		return null
-	var/obj/structure/data_lan_cable/C = locate(/obj/structure/data_lan_cable) in loc
-	return C
+	return civ_data_lan_under(src)
 
 /// Returns TRUE when H may send a data message from this terminal under the given admission.
 /obj/structure/telecom/terminal/data_lan/proc/data_can_send(mob/living/human/H, datum/admission)
@@ -322,7 +332,7 @@
 		return FALSE
 	// A prompt can outlive a moved or newly placed duplicate terminal.
 	for (var/obj/structure/telecom/terminal/data_lan/T in civ_telecom_devices)
-		if (T != src && T != target && (T.loc == loc || T.loc == target.loc))
+		if (T != src && T != target && ((T.loc == loc && T.storey_fitting == storey_fitting) || (T.loc == target.loc && T.storey_fitting == target.storey_fitting)))
 			return FALSE
 	last_message = world.time
 	var/count = 0

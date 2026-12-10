@@ -74,10 +74,10 @@
 	var/obj/item/computer_module/network_card/card = network_card()
 	if (card && card.wireless)
 		var/obj/structure/radio = wireless_link()
-		return radio ? computer_lan_network_at(radio.loc) : null
+		return radio ? computer_lan_network_at(radio.loc, storey_of_own(radio)) : null
 	if (!card || !anchored || !isturf(loc))
 		return null
-	return computer_lan_network(locate(/obj/structure/data_lan_cable) in loc)
+	return computer_lan_network(civ_data_lan_under(src))
 
 // Why this machine is off the network, or "".
 /// Returns text explaining why the computer cannot reach its network, or an empty string.
@@ -87,7 +87,7 @@
 		return "It has no network card."
 	if (card.wireless)
 		return wireless_fault()
-	if (!isturf(loc) || !(locate(/obj/structure/data_lan_cable) in loc))
+	if (!civ_data_lan_under(src))
 		return "It is not standing on data cable."
 	var/datum/data_network/N = lan()
 	if (!N)
@@ -303,6 +303,8 @@
 	var/rows_left = 40
 	for (var/obj/structure/data_lan_cable/C in N.segments)
 		for (var/obj/structure/factory_monitor/F in C.loc)
+			if (F.storey_fitting != C.storey_fitting)
+				continue
 			var/list/rows = list()
 			for (var/list/row in F.report_rows())
 				if (rows_left-- <= 0)
