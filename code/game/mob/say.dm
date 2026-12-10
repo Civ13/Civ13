@@ -129,10 +129,14 @@
    for it but just ignore it.
 */
 
+/// Returns the final character of spoken text, ignoring its display markup.
+/proc/speech_final_character(message)
+	return copytext_char(strip_html_properly(message), -1)
+
 /// Returns the speech verb for message, such as asks or exclaims, chosen by its final punctuation.
 /mob/proc/say_quote(var/message, var/datum/language/speaking = null)
 		var/verb = "says"
-		var/ending = copytext(message, length_char(message))
+		var/ending = speech_final_character(message)
 		if (ending=="!")
 				verb=pick("exclaims","shouts","yells")
 		else if (ending=="?")
@@ -159,7 +163,7 @@
 /mob/proc/say_test(var/text)
 	if (!text || !length_char(text))
 		return "0"
-	var/ending = copytext(text, length_char(text))
+	var/ending = speech_final_character(text)
 	if (ending == "?")
 		return "1"
 	else if (ending == "!")
