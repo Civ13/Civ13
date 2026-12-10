@@ -658,6 +658,12 @@ var/storey_rock_probe_checks = 0
 	rock_index_dug(sea_far, far_bed + 1, TRUE)
 	storey_rock_probe_assert(!sea_storey_is_water(sea_far, far_bed + 1) && sea_storey_is_water(sea_far, far_bed), "dug_storey_stays_dry")
 	rock_index_dug(sea_far, far_bed + 1, FALSE)
+	// Frozen over, the column keeps its bottom and stays the sea.
+	sea_far = sea_far.ChangeTurf(/turf/floor/beach/water/ice/salty/deep)
+	sea_far.sea_seabed_cache = 0
+	storey_rock_probe_assert(sea_seabed_storey(sea_far) == far_bed && findtext(rock_storey_dig_refusal(sea_far, -5), "open sea") && isnull(rock_storey_dig_refusal(sea_far, far_bed - 1)) && sea_face_weeps(sea_far, -5), "deep_ice_keeps_its_column")
+	sea_far = sea_far.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
+	sea_far.sea_seabed_cache = 0
 	var/mob/living/human/storey_rock_probe/sea_miner = storey_rock_probe_actor(28, 12, "Moss")
 	var/obj/structure/loft/cellar/rock/sea_miner_floor = rock_storey_open(locate(28, 12, 1), -30)
 	sea_miner.loft_board(sea_miner_floor)

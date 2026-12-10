@@ -39,11 +39,17 @@
 
 /// Returns TRUE when T is deep water on the surface that has a water column under it (not the sea layer's own water).
 /proc/sea_column_water(turf/T)
+	if (istype(T, /turf/floor/beach/water/ice/deep) || istype(T, /turf/floor/beach/water/ice/salty/deep))
+		return TRUE // frozen over, but the column under the ice is the same
 	return istype(T, /turf/floor/beach/water/deep) && !istype(T, /turf/floor/beach/water/deep/saltwater/underwater)
+
+/// Returns TRUE when T's water column is salt (the sea), open or frozen over.
+/proc/sea_column_salt(turf/T)
+	return istype(T, /turf/floor/beach/water/deep/saltwater) || istype(T, /turf/floor/beach/water/ice/salty/deep)
 
 /// Returns TRUE when T counts as water, not land, for how far the land is: deep water, or ice that froze over deep water (so the bottom stays put as the sea freezes and thaws). Ice over shallows counts as land, as the shallows do.
 /proc/sea_distance_water(turf/T)
-	return sea_column_water(T) || istype(T, /turf/floor/beach/water/ice/deep) || istype(T, /turf/floor/beach/water/ice/salty/deep)
+	return sea_column_water(T)
 
 /// Returns how many 4-way steps T lies from the nearest tile on its level that is not water (sea_distance_water), up to SEA_ABYSS_FAR. The same rings as the sea layer's zones (seabed_zone_pass).
 /proc/sea_land_distance(turf/T)
@@ -91,7 +97,7 @@
 	if (!sea_column_water(T))
 		return 0
 	var/distance = sea_land_distance(T)
-	var/salt = istype(T, /turf/floor/beach/water/deep/saltwater)
+	var/salt = sea_column_salt(T)
 	if (!salt)
 		return sea_band_lerp(-1, SEA_LAKE_BOTTOM, distance, 1, SEA_LAKE_FAR)
 	var/seabed = sea_seabed_for_distance(distance)
@@ -124,7 +130,7 @@
 	var/seabed = sea_seabed_storey(T)
 	if (!seabed)
 		return null
-	if (!istype(T, /turf/floor/beach/water/deep/saltwater))
+	if (!sea_column_salt(T))
 		return "The bottom lies [-seabed] storey\s down."
 	return "The seabed lies [-seabed] storeys down: [sea_zone_name(sea_zone_for_storey(seabed))]."
 
