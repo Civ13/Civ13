@@ -31,7 +31,7 @@ Oceania is a land of the persistent worlds drawn after the island continent of t
 - **The east** has a long mountain range near the coast, with the wettest, greenest land between it and the sea.
 - **The south-east and the islands beyond it** are temperate and mild.
 - **Flat country.** Oceania is the flattest of the lands, so travel overland is easy, but there are fewer mountains to mine.
-- **No diving.** There is no seabed level under the sea, so submarines stay on the surface, and aircraft carriers and freighters with a hold below the waterline need [Gaia](../maps/Gaia.md).
+- **Diving.** There is no seabed level under the sea: divers go down through the water itself (see [Diving off other lands](../guides/Guide_to_Boats.md#diving-off-other-lands)). Submarines stay on the surface, and aircraft carriers and freighters with a hold below the waterline need [Gaia](../maps/Gaia.md).
 
 ## Resources
 
