@@ -65,14 +65,14 @@ class RockStoreySources(unittest.TestCase):
         self.assertIn('if (rock_storey(user.loft_floor.storey))', CELLARS)
 
     def test_sight_and_routes(self):
-        self.assertIn('!(rock && rock_face_at(T, loft_floor.storey))', LOFT)
+        self.assertIn('if (rock ? !((hi ? (T.rock_dug_hi | T.rock_face_hi) : (T.rock_dug_lo | T.rock_face_lo)) & mask) : !loft_at(T, storey))', LOFT)
         self.assertIn('return rock_floor_near(z, minx, maxx, miny, maxy)', ROUTES)
         self.assertIn('LAZYDISTINCTADD(loft_pieces, rock_floor_marker)', ROCK)
         self.assertIn('LAZYREMOVE(loft_pieces, rock_floor_marker)', ROCK)
 
     def test_dark_included_and_hooked(self):
         dme = read('civ13.dme')
-        self.assertIn('#include "code\\modules\\multiz\\storey_rock.dm"\n#include "code\\modules\\multiz\\storey_rock_sight.dm"\n', dme)
+        self.assertIn('#include "code\\modules\\multiz\\storey_rock.dm"\n#include "code\\modules\\multiz\\storey_rock_index.dm"\n#include "code\\modules\\multiz\\storey_rock_sight.dm"\n', dme)
         update = LOFT.split('/mob/living/human/proc/loft_wall_sight_update()\n', 1)[1].split('\n/', 1)[0]
         self.assertTrue(update.startswith('\trock_storey_sight_update()'))
         check = LOFT.split('/mob/living/human/proc/loft_check()\n', 1)[1].split('\n/', 1)[0]
@@ -101,7 +101,8 @@ class RockStoreySources(unittest.TestCase):
         # Still cheap: nothing is worked out again inside the refresh, nor while the lights and rock stand.
         self.assertIn('if (key == rock_dark_key && world.time < rock_dark_keyed_at + ROCK_SIGHT_REFRESH)\n\t\treturn', update)
         self.assertIn('if (made_from == rock_dark_made_from && rock_dark_images)', update)
-        self.assertIn('[rock_floor_count]', update)
+        self.assertIn('[epochs]', update)
+        self.assertIn('rock_sight_epochs_text(here.z', update)
         self.assertIn('rock_sight_lights_text(lights)', update)
         for name in ('rock_dark_images', 'rock_dark_client', 'rock_dark_key', 'rock_dark_keyed_at',
                      'rock_dark_made_from', 'rock_weather_hidden', 'rock_roofs_lifted'):
@@ -109,11 +110,12 @@ class RockStoreySources(unittest.TestCase):
 
     def test_dark_only_from_the_storeys_own_lights(self):
         lights = SIGHT.split('/proc/rock_sight_lights(turf/here, storey, reach)\n', 1)[1].split('\n/', 1)[0]
-        self.assertIn('L.top_atom != A', lights)
-        self.assertIn('on_storey = storey_of(A) == storey', lights)
-        alpha = SIGHT.split('/proc/rock_dark_alpha(turf/T, turf/here, storey, list/lights)\n', 1)[1].split('\n/', 1)[0]
-        self.assertIn('if (T != here && !loft_at(T, storey) && !rock_face_at(T, storey))\n\t\treturn 255', alpha)
-        self.assertIn('!rock_light_reaches(at, T, storey)', SIGHT)
+        self.assertIn('rock_light_cells["[here.z]:[cx]:[cy]"]', lights)
+        self.assertIn('if (storey_of(A) != storey)', lights)
+        self.assertNotIn('range(', lights)
+        alpha = SIGHT.split('/proc/rock_dark_alpha(turf/T, turf/here, storey, list/lights, hi = null, mask = null)\n', 1)[1].split('\n/', 1)[0]
+        self.assertIn('if (T != here && !((hi ? (T.rock_dug_hi | T.rock_face_hi) : (T.rock_dug_lo | T.rock_face_lo)) & mask))\n\t\treturn 255', alpha)
+        self.assertIn('!rock_light_reaches(at, T, storey, hi, mask)', SIGHT)
 
     def test_weather_hidden_and_given_back(self):
         hide = SIGHT.split('/mob/living/human/proc/rock_weather_hide()\n', 1)[1].split('\n/', 1)[0]

@@ -326,6 +326,12 @@ var/storey_rock_probe_checks = 0
 	rock_storey_open(beside, cave_storey)
 	var/obj/structure/loft/cellar/rock/cavern/cave_floor = loft_at(cave, cave_storey)
 	storey_rock_probe_assert(istype(cave_floor) && rock_cavern_opened >= 1 && cave_floor.storey == cave_storey, "cavern_opens_on_break_in")
+	var/cells_unbumped = 0
+	for (var/obj/structure/loft/cellar/rock/cavern/C in world)
+		var/turf/CT = get_turf(C)
+		if (CT && C.storey == cave_storey && !QDELETED(C) && !(rock_sight_epochs && rock_sight_epochs[rock_index_cell_key(CT.z, CT.x, CT.y)]))
+			cells_unbumped++
+	storey_rock_probe_assert(!cells_unbumped, "cavern_cells_bumped")
 	var/sealed = TRUE
 	for (var/obj/structure/loft/cellar/rock/cavern/C in world)
 		if (C.storey != cave_storey || QDELETED(C))
@@ -562,6 +568,45 @@ var/storey_rock_probe_checks = 0
 		if (rock_cavern_cell(T, -7))
 			hollow++
 	storey_rock_probe_assert(!hollow, "caverns_can_be_turned_off")
+
+	// The fast lookups for sight (storey_rock_index.dm) agree with the floors and faces on every tile and storey.
+	var/index_wrong = 0
+	var/index_dug = 0
+	var/index_example = null
+	for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
+		for (var/s in -3 to -33 step -1)
+			var/obj/structure/loft/cellar/rock/floor_here = loft_at(T, s)
+			var/dug_here = istype(floor_here) ? TRUE : FALSE
+			var/face_found = FALSE
+			for (var/obj/structure/rock_face/RF in T)
+				if (!QDELETED(RF) && RF.storey_fitting == s)
+					face_found = TRUE
+			if (dug_here != rock_dug(T, s) || face_found != rock_face_here(T, s))
+				index_wrong++
+				if (!index_example)
+					index_example = "[T.x],[T.y] storey [s]: floor [dug_here] bit [rock_dug(T, s)], face [face_found] bit [rock_face_here(T, s)]"
+			if (dug_here)
+				index_dug++
+	storey_rock_probe_assert(index_dug && !index_wrong, "sight_index_matches_the_rock [index_wrong] [index_example]")
+	storey_rock_probe_assert(rock_index_bit(-3) == 0 && rock_index_bit(-26) == 23 && rock_index_bit(-27) == 24 && rock_index_bit(-2) == -1, "sight_index_bits")
+	var/turf/deep_tile = locate(20, 20, 1)
+	rock_index_dug(deep_tile, -30, TRUE)
+	storey_rock_probe_assert(rock_dug(deep_tile, -30) && !rock_dug(deep_tile, -29) && !rock_dug(deep_tile, -7), "sight_index_high_word")
+	rock_index_dug(deep_tile, -30, FALSE)
+	storey_rock_probe_assert(!rock_dug(deep_tile, -30), "sight_index_clears")
+	var/before_epochs = rock_sight_epochs_text(1, 1, 30, 1, 30)
+	rock_sight_bump(locate(5, 5, 1))
+	storey_rock_probe_assert(rock_sight_epochs_text(1, 1, 30, 1, 30) != before_epochs && rock_sight_epochs_text(1, 100, 130, 100, 130) == "", "sight_epochs_per_cell")
+	// An old cellar floor restored this deep counts as dug; changing the ground on top keeps the index.
+	var/turf/old_cellar_tile = locate(22, 22, 1)
+	var/obj/structure/loft/cellar/old_cellar = new(old_cellar_tile)
+	old_cellar.storey = -3
+	old_cellar.after_load()
+	storey_rock_probe_assert(rock_dug(old_cellar_tile, -3), "old_deep_cellar_indexed")
+	var/turf/changed = old_cellar_tile.ChangeTurf(old_cellar_tile.type)
+	storey_rock_probe_assert(rock_dug(changed, -3), "index_survives_turf_change")
+	qdel(old_cellar)
+	storey_rock_probe_assert(!rock_dug(changed, -3), "old_deep_cellar_unindexed")
 
 /world/New()
 	OpenPort("none")

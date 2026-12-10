@@ -86,7 +86,7 @@
 	F.vein = null
 	F.rubble = TRUE
 	F.rock_face_look()
-	loft_wall_epoch++
+	rock_sight_bump(T)
 	return F
 
 /// The warning a soft bed's face gives when examined, or null.
