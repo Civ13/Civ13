@@ -11,15 +11,30 @@ PATH = 'code/game/objects/items/devices/flashlight.dm'
 FLARE = '/obj/item/flashlight/flare'
 
 
-def run(source, variant, *, wait_ok=True, extinguish_during_wait=False):
+def run(source, variant, *, wait_ok=True, extinguish_during_wait=False,
+        starts_lit=True, snuff_during_call=False):
     events = []
-    flare = SimpleNamespace(on=True, fuel=1, in_throw_mode=True, turn_on_sound='sound')
+    flare = SimpleNamespace(on=starts_lit, fuel=1, in_throw_mode=True, turn_on_sound='sound')
     user = SimpleNamespace(in_throw_mode=True)
     user.visible_message = lambda *args: events.append('message')
     user.adjustBurnLoss = lambda amount: events.append(('burn', amount))
     user.throw_mode_on = lambda: events.append('throw')
-    flare.burn_out = lambda: events.append('burn_out')
-    flare.turn_on = lambda: events.append('activate')
+    def burn_out():
+        flare.on = False
+        flare.fuel = 0
+        events.append('burn_out')
+
+    def turn_on():
+        flare.on = True
+        events.append('activate')
+
+    def sleep(delay):
+        events.append('sleep')
+        if snuff_during_call:
+            attack(flare, user)
+
+    flare.burn_out = burn_out
+    flare.turn_on = turn_on
     flare.activate_signal = lambda: events.append('signal')
 
     def do_after(actor, delay, target):
@@ -32,7 +47,7 @@ def run(source, variant, *, wait_ok=True, extinguish_during_wait=False):
            'SPAN_NOTICE': lambda text: text, 'ishuman': lambda actor: True,
            'istype': lambda actor: True, 'to_chat': lambda *args: events.append('chat'),
            'playsound': lambda *args: events.append('sound'),
-           'rand': lambda *args: 0, 'sleep': lambda *args: events.append('sleep')}
+           'rand': lambda *args: 0, 'sleep': sleep}
     helper_body = source_adapter.extract(source, FLARE + '/proc/snuff_out')
     assert helper_body.count('2 SECONDS') == 1
     helper_source = FLARE + '/proc/snuff_out(mob/living/user)\n' + helper_body.replace('2 SECONDS', '20')
@@ -69,6 +84,23 @@ class FlareSnuff(unittest.TestCase):
             with self.subTest(variant=variant):
                 self.assertEqual(run(source_adapter.read(PATH), variant),
                                  [('wait', True, 20, True), 'message', ('burn', 7), 'burn_out'])
+
+    def test_signal_flare_snuffed_during_call_delay_does_not_signal(self):
+        self.assertEqual(run(source_adapter.read(PATH), 'signal', starts_lit=False,
+                             snuff_during_call=True),
+                         ['message', 'sound', 'activate', 'sleep',
+                          ('wait', True, 20, True), 'message', ('burn', 7), 'burn_out'])
+
+    def test_signal_flare_still_lit_after_call_delay_signals_once(self):
+        source = source_adapter.read(PATH)
+        cases = (
+            (False, ['message', 'sound', 'activate', 'sleep', 'signal']),
+            (True, ['message', 'sound', 'activate', 'sleep', ('wait', True, 20, True), 'signal']),
+        )
+        for snuff_during_call, expected in cases:
+            with self.subTest(snuff_during_call=snuff_during_call):
+                self.assertEqual(run(source, 'signal', starts_lit=False, wait_ok=False,
+                                     snuff_during_call=snuff_during_call), expected)
 
     def test_controls_detect_missing_recheck_and_caller_return(self):
         source = source_adapter.read(PATH)
