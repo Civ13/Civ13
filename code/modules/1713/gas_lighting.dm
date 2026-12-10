@@ -2,7 +2,7 @@
 // century, before electric street lights (Utilities).
 //
 // A gas lamp (Factories) burns town gas, the hydrogen a water-gas retort
-// makes, drawn through the mains from the nearest gas holder within
+// makes, or natural gas from a gas wellhead (natural_gas_wells.dm), drawn through the mains from the nearest gas holder within
 // GAS_LAMP_MAINS tiles. A lamplighter lights it with a flame and puts it out
 // by hand. Lit, it burns GAS_LAMP_DRAW units of the holder's gas every
 // GAS_LAMP_INTERVAL and goes out when the holder runs dry.
@@ -13,7 +13,7 @@
 
 /obj/structure/gas_lamp
 	name = "gas lamp"
-	desc = "A cast-iron street lamp with a glass lantern, fed with town gas from a gas holder through the mains. Light it with a flame; an empty hand puts it out."
+	desc = "A cast-iron street lamp with a glass lantern, fed with town gas or natural gas from a gas holder through the mains. Light it with a flame; an empty hand puts it out."
 	icon = 'icons/obj/gas_lamp.dmi'
 	icon_state = "gas_lamp"
 	anchored = TRUE
@@ -48,12 +48,21 @@
 	to_chat(user, lit ? "It is burning." : "It is out.")
 	to_chat(user, H ? "Its mains run to a gas holder [get_dist(src, H)] tiles away." : "No gas holder with gas stands within [GAS_LAMP_MAINS] tiles.")
 
-// The nearest gas holder within reach of the mains holding hydrogen, or null.
+// The gas a lamp burns, held in R, or null: town gas (hydrogen) or natural gas.
+/proc/gas_lamp_fuel(datum/reagents/R)
+	if (!R)
+		return null
+	for (var/id in list("hydrogen", "methane"))
+		if (R.get_reagent_amount(id) >= GAS_LAMP_DRAW)
+			return id
+	return null
+
+// The nearest gas holder within reach of the mains holding a gas it burns, or null.
 /// Returns the nearest gas holder in range with enough gas for the lamp, or null.
 /obj/structure/gas_lamp/proc/mains_holder()
 	var/obj/structure/gas_holder/best = null
 	for (var/obj/structure/gas_holder/H in range(GAS_LAMP_MAINS, src))
-		if (QDELETED(H) || !H.reagents || H.reagents.get_reagent_amount("hydrogen") < GAS_LAMP_DRAW)
+		if (QDELETED(H) || !gas_lamp_fuel(H.reagents))
 			continue
 		if (!best || get_dist(src, H) < get_dist(src, best))
 			best = H
@@ -65,7 +74,7 @@
 			to_chat(user, SPAN_NOTICE("\The [src] is already burning."))
 			return TRUE
 		if (!light_up())
-			to_chat(user, SPAN_WARNING("No gas comes: \the [src] needs a gas holder holding town gas within [GAS_LAMP_MAINS] tiles."))
+			to_chat(user, SPAN_WARNING("No gas comes: \the [src] needs a gas holder holding town gas or natural gas within [GAS_LAMP_MAINS] tiles."))
 			return TRUE
 		user.visible_message(SPAN_NOTICE("[user] lights \the [src]."), SPAN_NOTICE("You turn the cock and light \the [src]."))
 		return TRUE
@@ -112,7 +121,7 @@
 	var/obj/structure/gas_holder/H = mains_holder()
 	if (!H)
 		return FALSE
-	H.reagents.remove_reagent("hydrogen", GAS_LAMP_DRAW)
+	H.reagents.remove_reagent(gas_lamp_fuel(H.reagents), GAS_LAMP_DRAW)
 	H.update_icon()
 	return TRUE
 

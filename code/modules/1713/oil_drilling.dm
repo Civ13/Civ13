@@ -57,7 +57,7 @@
 		return "The springs of this land never run dry. There is no need to drill."
 	if (land_oil_ground_class(T) <= 0)
 		return "The derrick needs open natural ground under it."
-	if (locate(/obj/structure/oil_spring) in T)
+	if ((locate(/obj/structure/oil_spring) in T) || (locate(/obj/structure/gas_works/gas_wellhead) in T))
 		return "There is already a spring or wellhead here."
 	if (bore >= bore_needed)
 		return "The bore is finished. Take the derrick down and set it up elsewhere."
@@ -90,10 +90,15 @@
 		icon_state = initial(icon_state)
 
 // A new bore goes down to the field under it, or as deep as the rig reaches
-// when there is none or it lies deeper (land_oil_fields.dm).
+// when there is none or it lies deeper (land_oil_fields.dm). With no field in
+// reach it goes down to the shallowest gas pocket instead (natural_gas_wells.dm).
 /// Sets how deep this bore goes and the work that takes.
 /obj/structure/oil_derrick/proc/bore_aim()
 	var/depth = isturf(loc) ? land_oil_depth_at(loc) : 0
+	if ((!depth || depth > reach) && isturf(loc))
+		var/gas = rock_gas_depth_at(loc, reach)
+		if (gas)
+			depth = gas
 	bore_depth = depth ? min(depth, reach) : reach
 	bore_needed = bore_depth * DERRICK_BORE_PER_STOREY
 
@@ -103,9 +108,12 @@
 	var/turf/T = loc
 	var/richness = land_oil_richness_at(T)
 	if (!richness)
-		visible_message(SPAN_WARNING("\The [src]'s bit comes up dry. There is no oil under this ground."))
+		if (!strike_gas())
+			visible_message(SPAN_WARNING("\The [src]'s bit comes up dry. There is no oil under this ground."))
 		return
 	if (bore_depth && land_oil_depth_at(T) > bore_depth)
+		if (strike_gas())
+			return
 		visible_message(SPAN_WARNING("\The [src]'s bit comes up dry from [bore_depth] storeys down, as deep as it can bore, but the cuttings smell of oil. Something lies deeper: a rig that bores deeper may reach it."))
 		return
 	var/obj/structure/oil_spring/wellhead/W = new(T)
