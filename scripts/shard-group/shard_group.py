@@ -5141,7 +5141,8 @@ def translator_stop(group, kill=None):
             (kill or Platform().kill_tree)(pid, expect=process_safety.node_expect(born_before=born))
         except Unverified as error:
             result['not_ended'] = str(error)
-        pid_file.unlink(missing_ok=True)
+        else:
+            pid_file.unlink(missing_ok=True)
     return result
 
 
