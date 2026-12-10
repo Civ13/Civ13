@@ -3961,15 +3961,16 @@ var TVASK=0,TVPASK=null;
 // a distance the character can measure (a compass: dist >= 0) in tiles, else the reading's rough word; nothing for what lies here
 function tvHas(X){return typeof X.dist=='number'&&X.dist>=0;}
 function tvDd(X,w){X=X||{};if(String(w)=='here')return '<span class="rdd"></span>';if(tvHas(X))return '<span class="rdd">'+rmDist(X.dist,w)+'</span>';return '<span class="rdd"'+(X.rough?' title="Roughly: a compass gives the distance"':'')+'>'+up(X.rough||'')+'</span>';}
+// A local bearing includes the floor when the destination is above or below the walker.
+function tvBearing(X,w){var flat=rmDir(w)+tvDd(X,w);if(!X.floor)return flat;return (w=='here'?'':flat+' ')+'<span class="rdw">'+up(X.floor)+'</span>';}
 // in this land (a way and a distance or a rough word to it), or the land it lies in
 function tvNear(X){return (tvHas(X)||!!X.rough)&&(X.where=='here'||own(RDIR,String(X.where))!==undefined);}
-function tvWhere(X){return tvNear(X)?rmDir(X.where)+tvDd(X,X.where):'<span class="far">'+(X.where&&X.where!='elsewhere'?'IN '+up(X.where):'ELSEWHERE')+'</span>';}
+function tvWhere(X){return tvNear(X)?tvBearing(X,X.where):'<span class="far">'+(X.where&&X.where!='elsewhere'?'IN '+up(X.where):'ELSEWHERE')+'</span>';}
 // the remembered places: a row is found by its number in the reading and sends the place's own number
 // its FORGET asks first, like the finds': the order goes only on a second press of the same place within three seconds
-function tvPlaceWhere(X){if(!X.floor)return tvWhere(X);return (X.where=='here'?'':tvWhere(X)+' ')+'<span class="rdw">'+up(X.floor)+'</span>';}
 function tvPlaces(){var ps=(R.d||{}).places||[],i,h='',X,now=new Date().getTime();if(TVPASK&&now-TVPASK.t>=3000)TVPASK=null;
 for(i=0;i<ps.length;i++){X=ps[i]||{};var near=tvNear(X),ask=TVPASK&&TVPASK.i==X.i&&TVPASK.n==X.name;
-h+='<div class="tvp"><div class="pm'+(near?' go" onclick="tvPlace('+i+')" title="Walk to this place':'" title="Not in this land')+'"><span class="pn">'+esc(X.name)+'</span><span class="w0">'+tvPlaceWhere(X)+'</span></div><button class="rk'+(ask?' ask':'')+'" onclick="tvUnrem('+i+')" title="'+(ask?'Press again to forget this place':'Forget this place: press twice')+'">'+(ask?'SURE?':'FORGET')+'</button></div>';}
+h+='<div class="tvp"><div class="pm'+(near?' go" onclick="tvPlace('+i+')" title="Walk to this place':'" title="Not in this land')+'"><span class="pn">'+esc(X.name)+'</span><span class="w0">'+tvWhere(X)+'</span></div><button class="rk'+(ask?' ask':'')+'" onclick="tvUnrem('+i+')" title="'+(ask?'Press again to forget this place':'Forget this place: press twice')+'">'+(ask?'SURE?':'FORGET')+'</button></div>';}
 put('tv_pn',ps.length?String(ps.length):'');put('tv_places',h||'<div class="rnone">NO PLACES REMEMBERED<br><span style="font-size:11px">R remembers this spot under a name, to find the way back.</span></div>');}
 function tvPlace(n){var x=((R.d||{}).places||[])[n];if(!x||!tvNear(x))return;go('goplace',x.i);}
 function tvUnrem(n){var x=((R.d||{}).places||[])[n],now=new Date().getTime();if(!x)return;if(TVPASK&&TVPASK.i==x.i&&TVPASK.n==x.name&&now-TVPASK.t<3000){TVPASK=null;go('unremember',x.i);}else{TVPASK={i:x.i,n:x.name,t:now};setTimeout(tvPlaces,3050);}tvPlaces();}
@@ -4037,7 +4038,7 @@ h='';for(i=0;i<ed.length;i++){X=ed[i]||{};h+='<div class="rf">'+rmDir(X.side)+'<
 put('tv_en',ed.length?String(ed.length):'');put('tv_edges',h||'<div class="rnone">NO EDGE LEADS ON FROM HERE</div>');
 // the walk and the marks
 $('tv_route').className=rt?'on':'';$('tv_stop').className=rt?'stop':'dis';$('tv_stop').title=rt?'Stop walking: X':'You are not walking anywhere';
-put('tv_rt',rt?'<span class="k amb">WALKING</span>'+rmDir(rt.dir)+tvDd(rt,rt.dir)+'<span class="k">'+Math.round(Number(rt.steps)||0)+(rt.steps==1?' STEP':' STEPS')+' LEFT</span>':'<span class="k">NOT WALKING</span><span class="dim">Click the ground, or WALK to a rally point.</span>');
+put('tv_rt',rt?'<span class="k amb">WALKING</span>'+tvBearing(rt,rt.dir)+'<span class="k">'+Math.round(Number(rt.steps)||0)+(rt.steps==1?' STEP':' STEPS')+' LEFT</span>':'<span class="k">NOT WALKING</span><span class="dim">Click the ground, or WALK to a rally point.</span>');
 h='';for(i=0;i<ms.length;i++){X=ms[i]||{};var rally=X.kind=='rally';if(!rally)spots++;
 h+='<div class="rf tvm'+(rally?'':' spot')+'"><span class="tvk">'+(rally?'RALLY':'ENEMY')+'</span><span class="rn">'+(X.by?'<small>BY</small>'+esc(X.by):'')+'</span>'+rmDir(X.dir)+tvDd(X,X.dir)+'<span class="tvl" title="Until it fades">'+tvTime(X.left)+'</span>'+(rally?'<button class="rk" onclick="tvGo('+i+')" title="Walk to this rally point">WALK</button>':'<span class="nok"></span>')+'</div>';}
 put('tv_mn',ms.length?(spots?'<b style="font-weight:normal;background:#04090c;color:#ff7a66;padding:0 5px">'+spots+(spots==1?' ENEMY':' ENEMIES')+'</b> ':'')+ms.length:'');put('tv_marks',h||(G&&!G.radio?'<div class="rnone">NO MARKS OF YOUR OWN<br><span style="font-size:11px">A radio brings the marks your group shares.</span></div>':'<div class="rnone">NO MARKS</div>'));
