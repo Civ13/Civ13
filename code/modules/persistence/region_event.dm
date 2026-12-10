@@ -325,12 +325,12 @@ var/global/list/event_stash_registry = list()
 		if(event_same_departure(C?.mob, departing_body, S, departure_slot))
 			var/list/traveler = list()
 			traveler[ckey] = departure_slot
-			var/list/reply = region_event.tell(id, "event_arrive", list("origin" = shard_group.region, "ckeys" = json_encode(traveler), "offer" = 1))
-			if(!reply)
-				log_game("Event: [id] did not take [ckey]'s arrival note; it will ask the world directory instead.")
-			else if(istext(reply["ticket"]))
-				var/separator = findtext(url, "?") ? "&" : "?"
-				url += "[separator]event_arrival=[url_encode(reply["ticket"])]"
+			// Carry the same ticket even if the event saved the offer but its reply was lost.
+			var/ticket = md5("[shard_group.region]|[ckey]|[world.realtime]|[world.time]|[rand(1, 1000000000)]|\ref[C]")
+			if(!region_event.tell(id, "event_arrive", list("origin" = shard_group.region, "ckeys" = json_encode(traveler), "offer" = ticket)))
+				log_game("Event: [id] did not confirm [ckey]'s arrival note.")
+			var/separator = findtext(url, "?") ? "&" : "?"
+			url += "[separator]event_arrival=[ticket]"
 		if(!event_same_departure(C?.mob, departing_body, S, departure_slot))
 			url = null
 	else if(C && url && region_event_world())
@@ -487,14 +487,16 @@ var/global/list/event_stash_registry = list()
 	region_event.load_origins()
 	// Older sources send an immediate arrival. A source requesting an offer
 	// can carry the ticket to the event without replacing an earlier trip.
-	if(input["offer"] && ckeys.len == 1)
+	var/ticket = input["offer"]
+	if(!isnull(ticket))
+		if(!istext(ticket) || length(ticket) != 32 || ckeys.len != 1) return list("ok" = 0)
 		var/account = ckeys[1]
 		var/slot = ckeys[account]
-		if(!region_event.arrival_record(account, origin, slot)) return list("ok" = 0)
-		var/ticket = md5("[account]|[world.realtime]|[world.time]|[rand(1, 1000000000)]|\ref[src]")
-		region_event.offered_arrivals[account] = list("ticket" = ticket, "home" = origin, "slot" = slot)
+		var/record = region_event.arrival_record(account, origin, slot)
+		if(!record) return list("ok" = 0)
+		region_event.offered_arrivals[account] = list("ticket" = ticket, "home" = origin, "slot" = islist(record) ? record["slot"] : null)
 		region_event.save_origins()
-		return list("ok" = 1, "ticket" = ticket)
+		return list("ok" = 1)
 	for(var/account in ckeys)
 		if(istext(account))
 			region_event.remember_origin(account, origin, ckeys[account])
