@@ -74,6 +74,13 @@ class FactionHudTest(unittest.TestCase):
 
 
 class FactionHudViewerChecks(unittest.TestCase):
+    def test_life_refreshes_after_loss_of_eligibility_and_login_resets_image_ownership(self):
+        life = LIFE.read_text(encoding='utf-8')
+        self.assertIn('\telse if (stat == DEAD)\n\t\thandle_defib_timer()\n\tprocess_faction_hud(src)', life)
+        login = (ROOT / 'code/game/mob/login.dm').read_text(encoding='utf-8')
+        self.assertRegex(login, r'client\.images = null[^\n]*\n(?:\t\tclient\.\w+_shown = null\n)*'
+                                r'\t\tclient\.faction_hud_images_shown = null\n')
+
     def test_admission_and_faction_decisions_match_original(self):
         spec = importlib.util.spec_from_file_location('hud_adapter', ROOT / 'tests/save_movement/source_adapter.py')
         adapter = importlib.util.module_from_spec(spec)
