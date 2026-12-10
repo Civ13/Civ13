@@ -57,7 +57,7 @@
 	return C && C.reagents && C.reagents.get_free_space() <= 0.01
 
 /obj/structure/fluid_bottler/factory_accepts(obj/item/I, from_dir = 0)
-	if (!filter_reagent || !isturf(loc) || held_container())
+	if (!anchored || !filter_reagent || !isturf(loc) || held_container())
 		return 0
 	return fillable(I) ? 1 : 0
 
