@@ -58,6 +58,8 @@ A mine cannot be opened again until its entrance store is empty. If a mine will 
 
 From the Early Modern age (1713), breaking rock underground can release a pocket of bad air over the open floor around you. Pockets cannot be seen and clear by themselves after about 15 minutes.
 
+The same goes for galleries dug in the rock under a settlement, and some rock there holds gas pockets in any age; see [Galleries in the rock](Guide_to_Construction.md#galleries-in-the-rock).
+
 - **Firedamp** is more common when digging coal. Any open flame in it, on the floor or in someone's hand, sets the whole pocket off as an explosion.
 - **Blackdamp** has no oxygen. Anyone in it suffocates unless they wear a gas mask.
 
