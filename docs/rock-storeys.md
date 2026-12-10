@@ -237,10 +237,49 @@ and steps but not ladders or hatches, its wandering stays on its floor, it
 follows a target up or down the stairs, and it only picks targets on its own
 storey. Sub-tile movement is off while it is on a storey.
 
+## Benchmark against cave levels (phase 3)
+
+`python3 tests/storey_benchmark/run.py --byond-bin <BYOND bin>` (Linux,
+developer evidence, not CI) digs seeded galleries and chambers on a Gaia-sized
+map (500 x 350), most of them shallow, plus one base dug 18 storeys deep under
+one place, and measures at 10k, 50k and 150k dug tiles. Then it adds one cave
+z-level with its lighting. Receipt of 2026-12-10: `receipt-2026-12-10.json`.
+
+| | 10k tiles | 50k | 150k | One cave level |
+| --- | --- | --- | --- | --- |
+| Memory (live objects) | ~10 MB | ~38 MB | ~104 MB | up to 101 MB (13 level + 88 lighting) |
+| Objects (floors + faces) | 17k | 87k | 257k | 176k lighting corners |
+| Save estimate | ~12 MB | ~59 MB | ~176 MB | not measured |
+| Digging time, all so far | 5.6 s | 28 s | 89 s | 20 s to build (4.5 + 15.4) |
+| Sight refresh, torch + lamp | 7.4 ms | 8.9 ms | 10.4 ms | none in DM |
+| Route check / loft_at | 0.006 / 0.011 ms | 0.018 / 0.011 | 0.020 / 0.011 | - |
+
+- Tile counts include the deep base (1,458 tiles). Memory is the RSS rise from
+  before any digging, spread over every object made, with the faces dug away
+  (the probe runs no collector) taken out.
+- The cave level is lit as startup lights it (corners, overlays, then the
+  corners go active). The probe's level is open floor everywhere, so this is
+  the most a level costs: unformed rock gets no corners. Live Gaia has four
+  levels under the surface since the upper levels were dropped (maxz 5); a
+  land that has not dug deeper has fewer, as deeper levels are made the first
+  time someone digs into them.
+- The save estimate writes the fields `get_saved_vars` picks to a native
+  savefile (about 640 bytes a floor, 760 a face): not the save format.
+- Sight refresh is blanks (1.5 ms) + lights in reach (4.3 ms) + dark (4.6 ms)
+  at 150k. It runs on every step someone takes on a rock storey and partly
+  every second standing still. `rock_sight_lights` walks `range(16)`, which
+  holds every storey's floors and faces, so it grows with digging.
+- Gate result: memory, routes and per-tile loops pass; sight does not. A person
+  walking in the rock costs about 40 ms of server time a second where a cave
+  level costs none. Fix before phase 4/5: index lights by cell, look dug tiles
+  up by index instead of `loft_at` in the view loops, share dark results per
+  cell and storey, bump sight epochs per cell instead of world-wide on each dig,
+  and stop saving faces (they are seeded; only fallen rock needs saving). Then
+  run this benchmark again.
+
 ## Not built yet
 
-Oil reservoirs at depth, gas, the
-benchmark against cave levels, and the migration of existing caves (Gaia
+Subsidence of the land above, ocean depths, the deep shaft, and the migration of existing caves (Gaia
 first, with every build and sleeping character carried over).
 
 Test: `python3 tests/storey_rock/run.py --byond-bin <BYOND bin>`.
