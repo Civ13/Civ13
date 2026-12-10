@@ -1374,6 +1374,20 @@ var/global/list/loft_treads = null
 		return holder ? storey_of(holder) : 0
 	return 0
 
+/// Returns whether two objects occupy the same gameplay floor, including the deck within a flying craft.
+/proc/storey_same_actual_floor(atom/movable/A, atom/movable/B)
+	var/floor = storey_of(A)
+	if (floor != storey_of(B))
+		return FALSE
+	if (floor != AIRCRAFT_SKY_STOREY)
+		return TRUE
+	// A held or stored item stands on its holder's deck, not on a deck of its own.
+	while (isitem(A) && ismovable(A.loc))
+		A = A.loc
+	while (isitem(B) && ismovable(B.loc))
+		B = B.loc
+	return A.aloft_in == B.aloft_in && storey_of_own(A) == storey_of_own(B)
+
 // Under the sky: a loft floor or wall overhead keeps the weather off whoever is
 // below it, even where no roof covers the tile (a loft open to the sky). The
 // people up on such a loft are out in it. A crawlspace is always covered.

@@ -328,9 +328,8 @@ var/global/list/brick_bench_batches = list(
 /obj/structure/furnace/proc/bellows_blowing()
 	if (world.time < bellows_until)
 		return TRUE
-	var/floor = storey_of(src)
 	for (var/obj/structure/workshop_machine/bellows/B in range(1, src))
-		if (storey_of(B) != floor)
+		if (!storey_same_actual_floor(src, B))
 			continue
 		if (B.driven())
 			return TRUE
@@ -359,9 +358,8 @@ var/global/list/brick_bench_batches = list(
 /// Returns the furnaces next to the bellows.
 /obj/structure/workshop_machine/bellows/proc/furnaces_in_reach()
 	var/list/found = list()
-	var/floor = storey_of(src)
 	for (var/obj/structure/furnace/F in range(1, src))
-		if (storey_of(F) == floor)
+		if (storey_same_actual_floor(src, F))
 			found += F
 	return found
 
