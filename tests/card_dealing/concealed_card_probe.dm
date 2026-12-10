@@ -51,6 +51,7 @@ var/card_probe_runtime = FALSE
 		card_probe_check(!world.port, "the probe closed its listening port")
 		card_probe_labels()
 		card_probe_discard()
+		card_probe_deal()
 	catch(var/exception/e)
 		card_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = card_probe_checks, "failures" = card_probe_failures, "runtime_error" = card_probe_runtime, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -126,3 +127,40 @@ var/card_probe_runtime = FALSE
 	card_probe_check(held.cards.len == 1 && (other in held.cards), "a valid Discard removes only the chosen card")
 	card_probe_check(played && !played.concealed && played.cards.len == 1 && (selected in played.cards), "the chosen card lands face up in front of the player")
 	agent_characters -= player
+
+/proc/card_probe_deal()
+	var/turf/edge = locate(world.maxx, 6, 1)
+	var/turf/inner = get_step(edge, WEST)
+	var/mob/living/human/concealed_card_probe/dealer = new(edge)
+	var/mob/living/human/concealed_card_probe/recipient = new(inner)
+	var/obj/item/weapon/deck/deck = new(edge)
+	var/datum/playingcard/card = new
+	deck.cards += card
+	var/datum/agent_character/choices = new
+	agent_characters[dealer] = choices
+	usr = dealer
+	dealer.dir = EAST
+	choices.pending_choice = dealer
+	choices.pending_choice_until = world.time + 100
+	deck.deal_card()
+	card_probe_check(deck.cards.len == 1 && deck.cards[1] == card, "outward self-deal keeps the top card in the deck")
+	recipient.dir = NORTH
+	deck.MouseDrop(recipient)
+	card_probe_check(deck.cards.len == 1 && deck.cards[1] == card, "missing launch tile preserves a drag deal")
+	dealer.loc = inner
+	deck.loc = inner
+	dealer.dir = NORTH
+	recipient.loc = edge
+	recipient.dir = EAST
+	deck.MouseDrop(recipient)
+	card_probe_check(deck.cards.len == 1 && deck.cards[1] == card, "missing landing tile preserves a drag deal")
+	recipient.dir = WEST
+	deck.MouseDrop(recipient)
+	usr = null
+	sleep(8)
+	var/obj/item/weapon/hand/dealt
+	for (var/obj/item/weapon/hand/hand in world)
+		if (card in hand.cards)
+			dealt = hand
+	card_probe_check(!deck.cards.len && dealt && dealt.concealed && get_turf(dealt), "a valid deal still places one face-down card")
+	agent_characters -= dealer
