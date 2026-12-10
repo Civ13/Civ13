@@ -49,7 +49,7 @@ class ReceiptTests(unittest.TestCase):
         validate = runpy.run_path(str(ROOT / 'tests/tree_climbing/run.py'))['probe_passed']
         build = int(json.loads(read('tools/byond/version.json'))['version'].split('.')[1])
         good = {'checks': 46, 'byond_build': build, 'error': None}
-        with tempfile.TemporaryDirectory() as temp, redirect_stdout(StringIO()):
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(StringIO()) as output:
             work = Path(temp)
             marker = work / 'result.txt'
             receipt = work / 'receipt.json'
@@ -64,6 +64,7 @@ class ReceiptTests(unittest.TestCase):
                     self.assertFalse(validate(work, 0))
             receipt.write_text(json.dumps(good))
             self.assertFalse(validate(work, 23))
+            self.assertTrue(all(line.startswith('FAIL') for line in output.getvalue().splitlines()))
             self.assertTrue(validate(work, 0))
             marker.write_text('FAIL stun_falls')
             self.assertFalse(validate(work, 0))

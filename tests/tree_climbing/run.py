@@ -45,20 +45,23 @@ def probe_passed(work, daemon_exit):
     try:
         receipt = json.loads((work / 'receipt.json').read_text(encoding='utf-8'))
     except (FileNotFoundError, UnicodeDecodeError, json.JSONDecodeError) as error:
-        print(result, f'Invalid receipt.json: {error} (DreamDaemon exit {daemon_exit})')
+        print(f'FAIL invalid receipt.json: {error}, marker={result!r}, DreamDaemon exit={daemon_exit}')
         return False
-    print(result, json.dumps(receipt))
     if daemon_exit:
-        print(f'DreamDaemon exited with status {daemon_exit}')
+        print(f'FAIL DreamDaemon exited with status {daemon_exit}, marker={result!r}, receipt={receipt!r}')
+        return False
+    if result != 'PASS':
+        print(result, json.dumps(receipt))
         return False
     build = int(json.loads((ROOT / 'tools/byond/version.json').read_text())['version'].split('.')[1])
     # All 46 assertions in tree_climbing_probe_run must have completed.
     expected = {'checks': 46, 'byond_build': build, 'error': None}
     if not isinstance(receipt, dict) or any(key not in receipt or receipt[key] != value
                                             for key, value in expected.items()):
-        print('Tree climbing receipt must record 46 completed checks, the pinned build, and a null error')
+        print(f'FAIL expected {expected!r} in tree climbing receipt, got {receipt!r}')
         return False
-    return result == 'PASS'
+    print(result, json.dumps(receipt))
+    return True
 
 
 def main():
