@@ -696,15 +696,6 @@
 			life_water_refresh()
 			return
 		free_diving = FALSE
-	// A lifejacket or covered tile cannot provide air in a roof-high tunnel.
-	if (flood_airless(T) && !seabed_diving_rating())
-		drowning = TRUE
-		water_overlay = TRUE
-		if (!tunnel_hold_breath())
-			to_chat(src, SPAN_DANGER("<font size='2'>You are drowning in the flooded tunnel!</font>"))
-			adjustOxyLoss(10)
-		life_water_refresh()
-		return
 	// Dug into the rock under deep water (storey_sea_columns.dm): the gallery is dry.
 	if (loft_floor && loft_floor.earth_bound && istype(T, /turf/floor/beach/water/deep))
 		drowning = FALSE
@@ -715,6 +706,15 @@
 			if (!on_fire)
 				overlays_standing[25] = null
 		swim_rest()
+		life_water_refresh()
+		return
+	// A lifejacket or covered tile cannot provide air in a roof-high tunnel.
+	if (flood_airless(T) && !seabed_diving_rating())
+		drowning = TRUE
+		water_overlay = TRUE
+		if (!tunnel_hold_breath())
+			to_chat(src, SPAN_DANGER("<font size='2'>You are drowning in the flooded tunnel!</font>"))
+			adjustOxyLoss(10)
 		life_water_refresh()
 		return
 	// Floating: a lifejacket, a life ring held (naval/life_ring.dm), or a
