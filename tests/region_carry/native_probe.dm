@@ -92,6 +92,47 @@ var/global/datum/region_carry_probe/region_carry_probe = new
 		require(flint.loc == bag && crowbar.loc == bag, "[test_case]: capturing the backpack moved an item")
 	pass("tailored_backpack")
 
+/datum/region_carry_probe/proc/tailored_cart_cargo(turf/site, cart_type)
+	var/mob/living/human/traveler = new(site)
+	traveler.persistence_owner_ckey = cart_type == /obj/structure/closet/crate/travois ? "travoisdyer" : "cartdyer"
+	var/obj/structure/closet/crate/cart = new cart_type(site)
+	var/obj/item/weapon/storage/backpack/bag = new(cart)
+	var/obj/item/weapon/storage/backpack/plain = new(cart)
+	new /obj/item/weapon/flint(bag)
+	new /obj/item/weapon/crowbar(plain)
+	bag.bag_style = bag_style_text(list("#3e5a86", null, "#d6c050"))
+	bag.bag_style_refresh()
+	traveler.pulling = cart
+	cart.pulledby = traveler
+	var/obj/structure/region_gate/land_edge/gate = new(site)
+	gate.crossing = list("east", 0.5, "beta")
+	var/list/packed = gate.travel_extra(traveler)
+	var/list/payload = region_travel_decode(traveler.region_travel_payload(list(), extra = packed))
+	require(payload && payload["cart"] && length(payload["cart_cargo_ids"]) == 2 && cart.loc == gate, "crossing did not take the loaded cart")
+	var/list/styles = payload["cart_bag_styles"]
+	require(islist(styles) && styles.len == 1 && styles[bag.region_cart_cargo_id] == bag.bag_style, "dyes must belong only to the tailored cargo bag")
+	var/turf/destination = locate(31, 31, 1)
+	var/mob/living/human/arrived = region_travel_build(payload, destination)
+	require(istype(arrived), "cart traveler did not arrive")
+	region_edge_arrived(arrived, payload, TRUE)
+	var/obj/structure/closet/crate/restored
+	for(var/obj/structure/closet/crate/C in range(1, arrived))
+		if(C.region_cart_id == payload["cart_id"]) restored = C
+	require(istype(restored, cart_type) && restored != cart && restored.contents.len == 2, "wrong cart or cargo count at arrival")
+	var/obj/item/weapon/storage/backpack/dyed_back
+	var/obj/item/weapon/storage/backpack/plain_back
+	for(var/obj/item/weapon/storage/backpack/B in restored)
+		if(B.region_cart_cargo_id == bag.region_cart_cargo_id) dyed_back = B
+		if(B.region_cart_cargo_id == plain.region_cart_cargo_id) plain_back = B
+	require(istype(dyed_back) && istype(plain_back) && dyed_back.contents.len == 1 && (locate(/obj/item/weapon/flint) in dyed_back) && plain_back.contents.len == 1 && (locate(/obj/item/weapon/crowbar) in plain_back), "packed items or identities lost")
+	require(!plain_back.bag_style && !length(plain_back.bag_style_overlays), "plain control gained dyes")
+	require(dyed_back.bag_style == bag.bag_style && length(dyed_back.bag_style_overlays) == 2, "cart bag arrived with style '[dyed_back.bag_style]' and [length(dyed_back.bag_style_overlays)] layers, expected [bag.bag_style] and 2 layers")
+
+	var/obj/structure/closet/crate/legacy = region_edge_cart_build(payload["cart"], locate(34, 34, 1), payload["cart_id"], payload["cart_cargo_ids"])
+	require(istype(legacy) && legacy.contents.len == 2, "legacy cart did not restore both bags")
+	for(var/obj/item/weapon/storage/backpack/B in legacy)
+		require(!B.bag_style && length(B.contents) == 1, "legacy cargo gained dye or lost its contents")
+
 /datum/region_carry_probe/proc/drive()
 	var/failure = null
 	var/failed_phase = null
@@ -106,6 +147,10 @@ var/global/datum/region_carry_probe/region_carry_probe = new
 
 		mark("tailored backpack")
 		tailored_backpack(T)
+		mark("tailored_cart_cargo")
+		for(var/cart_type in list(/obj/structure/closet/crate/cart, /obj/structure/closet/crate/travois))
+			tailored_cart_cargo(T, cart_type)
+		pass("tailored_cart_cargo")
 
 		mark("kinds")
 		var/obj/item/weapon/reagent_containers/food/drinks/can/cola/cola = new(T)

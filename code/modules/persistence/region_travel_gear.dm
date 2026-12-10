@@ -228,6 +228,20 @@
 	B.update_icon()
 	return B
 
+// Compact bags keep their existing wire format. A character slot or cargo ID
+// associates an optional set of dyes with the bag that actually crossed.
+/proc/region_travel_record_bag_style(list/styles, key, obj/item/I, kind)
+	if(islist(styles) && I.bag_style && copytext(kind, 1, 5) == "bag:" && bag_style_kind(I))
+		styles[key] = I.bag_style
+
+/proc/region_travel_restore_bag_style(list/styles, key, obj/item/I, kind)
+	if(!islist(styles) || copytext(kind, 1, 5) != "bag:" || !bag_style_kind(I)) return
+	var/style = styles[key]
+	// At most three #rrggbb zones separated by vertical bars.
+	if(istext(style) && length(style) <= 23)
+		I.bag_style = bag_style_text(bag_style_colors(I, style))
+		I.bag_style_refresh()
+
 // list(kind, amount) for one item as a worn entry writes it, or null when it
 // cannot travel. For loads that travel beside the traveller (a pulled cart).
 /proc/region_travel_worn_entry(obj/item/I)
