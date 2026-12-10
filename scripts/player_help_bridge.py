@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'd411ffc62cbc7e0ca255cf00321f5993626bbce2'
+WIKI_REVIEWED_REVISION = '5b21954c93201ecf8f6a1bbfef7cad8a0627cc41'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -129,7 +129,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Knowing_People.md': ('64d10a570b98a8f2d874806a0d7e618106aa6e9e04a9de29c3ff3752464f0cff', 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record'),
     'guides/Guide_to_Criminal_Investigation.md': ('b7f0c32c2471a6140ecae69eb9abf053250c03e64443833c5e4d6f94d2e3c18c', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('6fd0e1fe09497cffdba1a233d7c91785192c7be2f6606a8caac159fbc2e63f0a', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
-    'guides/Guide_to_Construction.md': ('8d244b9c8cb57b08a75bf90be5d02b1c08119148dcd0558af8790fc3fbdf6784', 'construction build building walls roof floor'),
+    'guides/Guide_to_Construction.md': ('66733074eecd2f861216eba6b49efeedd1c4450f2a0a91ad8fea00003e6b3dc2', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('3a57a2e63a23c2f52ee24ec9d668a49b7b921198c893784c263838d63937fc2a', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
     'guides/Guide_to_Cooking.md': ('d52a5dbb7c66e67cef1392f8f5847befc5a90690928cc80f587e6e0d4ab153eb', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
@@ -152,7 +152,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Steam_and_Nuclear_Power.md': ('c540060ebdf8c5115e1e5a8ab65c5012a014a8adccb9f3fee23189396091de71', 'steam boiler boilers feedwater condenser cooling tower turbine turbo-alternator geothermal beam engine atmospheric engine nuclear reactor reactors graphite pile uranium yellowcake fuel slug control rods scram meltdown spent fuel pool dry cask heavy water enrichment centrifuge naval reactor sealed core isotope'),
     'guides/Guide_to_Radiation.md': ('b175329e2bc64644a7213d78d399c25364417db38097472e9fef297d57c9df5d', 'radiation radioactive exposure'),
     'guides/Guide_to_Ranching.md': ('7f8ce126f7c9737ae6f24d1349ec2bb2ea842d0318e5e987d98a9b8c4b21519e', 'ranching livestock animal breeding'),
-    'guides/Guide_to_Wild_Animals.md': ('d825cfa6a20bb0f68cb193ff8c705c2cc05e4cb06fe58618ddb573178f5b1eaa', 'wild animals wildlife animal deer elk reindeer rabbit hare boar bison buffalo camel wolf bear polar fox arctic lion panther jaguar alligator gorilla monkey snake cobra python boa crab penguin habitat climate pelt pelts hide fat bone'),
+    'guides/Guide_to_Wild_Animals.md': ('3f571a74157bd7e242e86f0b46dbebcfc0304bd116402dae9d6b2cdfeba2bbf1', 'wild animals wildlife animal deer elk reindeer rabbit hare boar bison buffalo camel wolf bear polar fox arctic lion panther jaguar alligator gorilla monkey snake cobra python boa crab penguin habitat climate pelt pelts hide fat bone'),
     'guides/Guide_to_Hunting.md': ('504771ada20e72003224d512577d21f692bbcefaf219f328d6fcefda72e8c767', 'hunting hunt hunter prey predator predators chase flee bite bites whale whales whaling seal seals harpoon blubber wolf bear lion snake venom constrictor piranha piranhas mosquito mosquitoes malaria swatter bees sting butcher skin taming tame herd'),
     'guides/Guide_to_Beekeeping.md': ('b977db7511ce86997466d4f929d03099d7f7f8e03c7336356534f5d6c5e7c8f6', 'bees bee beekeeping hive hives honey honeycomb beeswax wax candle swarm sting stings smoker extractor pollination mead sealing veil'),
     'guides/Guide_to_Mice.md': ('f458302a6b440e2d63417b553f75446470dcf256920a0f216f03ad5263fd3584', 'mice mouse nest nests rats pests vermin mousetrap poison bait fleas plague cats wildcat'),
