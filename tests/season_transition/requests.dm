@@ -1,3 +1,8 @@
+// The continental constructor schedules fish placement. This fixture has no river turfs.
+/proc/seed_piranhas(list/turfs, count)
+	if (length(turfs))
+		CRASH("Unexpected river turfs in the season transition fixture")
+
 // Concurrent public callers exercise real pending request ownership. Generated only.
 /proc/probe_wait_idle(obj/map_metadata/M)
 	var/deadline = world.time + 100000
