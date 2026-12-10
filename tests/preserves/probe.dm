@@ -47,6 +47,7 @@ var/preserve_runtime_error = FALSE
 		preserve_pickle_checks()
 		preserve_jam_checks()
 		preserve_jam_bread_freshness_checks()
+		preserve_jam_storey_checks()
 		preserve_sandwich_checks()
 		preserve_sandwich_filling_checks()
 		preserve_reseal_checks()
@@ -148,6 +149,36 @@ var/preserve_runtime_error = FALSE
 	for (var/obj/item/I in stand)
 		qdel(I)
 	qdel(H)
+
+/proc/preserve_jam_storey_checks()
+	var/turf/stand = locate(15, 15, 1)
+	var/turf/next_tile = locate(16, 15, 1)
+	var/obj/structure/loft/standing_floor = new(stand)
+	var/obj/structure/loft/next_floor = new(next_tile)
+	standing_floor.storey = 2
+	next_floor.storey = 2
+	standing_floor.hide_level = storey_hide_level(2)
+	next_floor.hide_level = storey_hide_level(2)
+	var/mob/living/human/preserve_probe/H = new(stand)
+	H.loft_floor = standing_floor
+	var/obj/item/weapon/reagent_containers/glass/preserve_jar/J = new(stand)
+	J.reagents.add_reagent("jam", 10)
+	H.put_in_active_hand(J)
+	var/obj/item/weapon/reagent_containers/food/snacks/breadslice/loose = new(next_tile)
+	loose.loft_item_put_up(next_floor.storey)
+	preserve_check(J.loc == H && H.Adjacent(loose) && storey_of(loose) == 2, "the player holds jam and can reach a loose upstairs slice")
+	var/handled = J.resolve_attackby(loose, H)
+	var/obj/item/weapon/reagent_containers/food/snacks/jelliedtoast/serving = locate() in next_tile
+	preserve_check(handled && QDELETED(loose) && serving && J.reagents.get_reagent_amount("jam") == 5, "using the held jam jar makes exactly one serving from the upstairs slice")
+	preserve_check(serving && storey_of(serving) == 2 && H.Adjacent(serving), "the jam toast stays on the same loft and within reach")
+	var/obj/item/weapon/reagent_containers/food/snacks/breadslice/held = new(stand)
+	H.put_in_inactive_hand(held)
+	handled = J.resolve_attackby(held, H)
+	var/obj/item/weapon/reagent_containers/food/snacks/jelliedtoast/hand_serving = H.get_inactive_hand()
+	preserve_check(handled && QDELETED(held) && istype(hand_serving) && hand_serving.loc == H && !J.reagents.get_reagent_amount("jam"), "bread held in the other hand returns as toast and pays the last serving")
+	qdel(H)
+	qdel(standing_floor)
+	qdel(next_floor)
 
 // Spreading jam forms a new item, but it does not cook or preserve the bread.
 /proc/preserve_jam_bread_freshness_checks()
