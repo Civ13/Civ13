@@ -197,7 +197,7 @@
 
 /obj/structure/converter/retting_trough
 	name = "retting trough"
-	desc = "Soaks fibrous plants over time into retted fabric. Requires at least two separate hemp or flax at a time."
+	desc = "Use a stack of at least two raw flax or two hemp on the empty trough. A batch uses 30 water and produces one retted fabric after 25 seconds. Weaving must be available."
 	icon = 'icons/obj/structures.dmi'
 	icon_state = "retting_trough"
 	idlesprite = "retting_trough"

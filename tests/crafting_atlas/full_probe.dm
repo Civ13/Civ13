@@ -13,6 +13,12 @@
 	check_atlas(findtext(assembly_page, "flint-loaded mechanism") && findtext(assembly_page, "pistol stock with barrel"), "stateful prerequisites render")
 	var/twine_guidance = crafting_atlas_reference.acquisition_html("/obj/item/stack/crude_twine")
 	check_atlas(findtext(twine_guidance, "Twist crude twine") && findtext(twine_guidance, "grass_cuttings"), "full catalog acquisition processing chain")
+	var/list/loom_facts = crafting_atlas_reference.resources["/obj/structure/loom"]
+	var/list/loom_reference = crafting_atlas_reference.description_reference("/obj/structure/loom", loom_facts["desc"])
+	check_atlas(loom_reference?["id"] == "/material/rettedfabric", "loom description links to the canonical retted fabric")
+	check_atlas(!crafting_atlas_reference.description_reference("/obj/structure/loom", "Use prepared fibres on the loom."), "description without a reviewed mention has no link")
+	var/fabric_guidance = crafting_atlas_reference.acquisition_html("/material/rettedfabric")
+	check_atlas(findtext(fabric_guidance, "textile lint") && findtext(fabric_guidance, "30 units of water") && findtext(fabric_guidance, "Weaving"), "retted fabric shows the separate lint and trough routes")
 	var/list/bench = crafting_atlas_reference.resources["/obj/structure/research_bench"]
 	var/list/bench_reference = crafting_atlas_reference.description_reference("/obj/structure/research_bench", bench["desc"])
 	check_atlas(bench_reference?["id"] == "/material/wood/soft" && bench_reference?["label"] == "finished planks", "research bench links to the canonical finished-plank page")

@@ -12278,8 +12278,8 @@
     {
       "name": "Loom processing",
       "file": "code/modules/1713/production.dm",
-      "line": 325,
-      "source_commit": "d3b3ab657d6bd34e50ca61d1084b44ca077300e1",
+      "line": 336,
+      "source_commit": "0399dd0618dbe859396a0751856ab15dde27fda6",
       "inputs": [
         "/obj/item/stack/material/rettedfabric"
       ],
@@ -12287,11 +12287,15 @@
         "/obj/item/stack/material/cloth"
       ],
       "tools": [
-        "/obj/structure/Loom"
+        "/obj/structure/loom"
       ],
       "steps": [
-        "Secure the Loom in place, then use the listed raw ingredient on it. Complete the work to collect the processed product."
+        "Use a held stack of retted fabric on an anchored loom. Finish weaving to collect ordinary cloth."
       ],
+      "step_reference": {
+        "label": "retted fabric",
+        "id": "/material/rettedfabric"
+      },
       "conditions": "Anchored machine; worker mood, stamina, skill and wait conditions apply.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
       "era": "No additional era restriction established by this procedure.",
@@ -14357,8 +14361,8 @@
     {
       "name": "Twist crude twine",
       "file": "code/modules/1713/animal_harvest.dm",
-      "line": 77,
-      "source_commit": "d3b3ab657d6bd34e50ca61d1084b44ca077300e1",
+      "line": 140,
+      "source_commit": "0399dd0618dbe859396a0751856ab15dde27fda6",
       "inputs": [
         "/obj/item/stack/grass_cuttings"
       ],
@@ -14367,8 +14371,13 @@
       ],
       "tools": [],
       "steps": [
-        "Use a held stack containing at least two grass cuttings. Two portions become one crude twine binding."
+        "Use a held stack of at least two grass cuttings to twist one binding.",
+        "A matching bundle in your other hand takes the new binding if it has room."
       ],
+      "step_reference": {
+        "label": "grass cuttings",
+        "id": "/obj/item/stack/grass_cuttings"
+      },
       "conditions": "Held stack must contain two portions.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
       "era": "No additional era restriction established by this procedure.",
@@ -16557,8 +16566,8 @@
     {
       "name": "Twist textile lint into retted fabric",
       "file": "code/modules/1713/flax_processing.dm",
-      "line": 230,
-      "source_commit": "0301cd5f7ad8b348116d05771f1fbba8bce9f27e",
+      "line": 256,
+      "source_commit": "0399dd0618dbe859396a0751856ab15dde27fda6",
       "inputs": [
         "/obj/item/stack/textile_lint"
       ],
@@ -16569,16 +16578,45 @@
       "steps": [
         "Hold at least two pieces of textile lint and use them in your hand. Two lint make one retted fabric."
       ],
+      "step_reference": {
+        "label": "textile lint",
+        "id": "/obj/item/stack/textile_lint"
+      },
       "conditions": "Uses two lint per fabric.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
       "era": "No additional era restriction established by this procedure.",
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
     },
     {
+      "name": "Soak fibre in a retting trough",
+      "file": "code/modules/1713/station_water.dm",
+      "line": 206,
+      "source_commit": "0399dd0618dbe859396a0751856ab15dde27fda6",
+      "guidance_only": true,
+      "inputs": [
+        "/obj/structure/converter/retting_trough"
+      ],
+      "outputs": [
+        "/material/rettedfabric"
+      ],
+      "steps": [
+        "Supply 30 units of water per batch. Pour from an open container or use a working water feed.",
+        "Use a stack of at least two raw flax or two hemp on an empty retting trough.",
+        "After 25 seconds, collect one bundle of retted fabric from the trough's tile."
+      ],
+      "step_reference": {
+        "label": "retting trough",
+        "id": "/obj/structure/converter/retting_trough"
+      },
+      "conditions": "One batch at a time. Load two portions of a single fibre from one stack.",
+      "era": "Building the trough requires Resource Processing. Loading fibre requires access to Weaving.",
+      "status": "source-reviewed conditional route; gameplay/map reachability unverified"
+    },
+    {
       "name": "Comb flax for tow",
       "file": "code/modules/1713/flax_processing.dm",
-      "line": 159,
-      "source_commit": "0301cd5f7ad8b348116d05771f1fbba8bce9f27e",
+      "line": 179,
+      "source_commit": "0399dd0618dbe859396a0751856ab15dde27fda6",
       "inputs": [
         "/obj/item/stack/rotten_flax"
       ],
@@ -16589,12 +16627,16 @@
         "flax comb"
       ],
       "steps": [
-        "Load up to ten rotted flax into a flax comb and work it by hand.",
+        "Use a held stack of rotted flax on an empty flax comb to load up to ten portions, then work it by hand.",
         "The first pass leaves straw. The second pass leaves flax tow, one per unit of flax."
       ],
-      "conditions": "Each pass is a ten second action at the comb.",
+      "step_reference": {
+        "label": "flax comb",
+        "id": "/obj/structure/flax_comb"
+      },
+      "conditions": "Each pass takes ten seconds. Use two portions of tow in hand to make one coil of ordinary rope.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
-      "era": "No additional era restriction established by this procedure.",
+      "era": "Building the comb requires Resource Processing.",
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
     },
     {
@@ -17568,10 +17610,31 @@
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
     },
     {
+      "name": "Tie a flax bundle",
+      "file": "code/modules/1713/flax_processing.dm",
+      "line": 19,
+      "source_commit": "0399dd0618dbe859396a0751856ab15dde27fda6",
+      "guidance_only": true,
+      "inputs": [
+        "/material/flax"
+      ],
+      "outputs": [
+        "/obj/item/flax_bundle"
+      ],
+      "steps": [
+        "Hold a stack of at least two raw flax and choose Tie Flax Bundle from the item's menu. It uses two portions of flax."
+      ],
+      "step_reference": {
+        "label": "raw flax",
+        "id": "/material/flax"
+      },
+      "status": "source-reviewed conditional route; gameplay/map reachability unverified"
+    },
+    {
       "name": "Ret flax in water",
       "file": "code/modules/1713/flax_processing.dm",
-      "line": 72,
-      "source_commit": "0301cd5f7ad8b348116d05771f1fbba8bce9f27e",
+      "line": 66,
+      "source_commit": "0399dd0618dbe859396a0751856ab15dde27fda6",
       "inputs": [
         "/material/flax"
       ],
@@ -17580,10 +17643,14 @@
       ],
       "tools": [],
       "steps": [
-        "Tie harvested flax into a bundle and put the bundle in water.",
-        "Work the bundle by hand through three soaking stages. It leaves two portions of rotted flax in the water."
+        "Use a tied flax bundle on nearby fresh water.",
+        "Let it soak through three ten-second stages. If interrupted, click the submerged bundle by hand to resume. Collect two portions of rotted flax."
       ],
-      "conditions": "Each soaking stage is a ten second action; the bundle must stay in suitable water.",
+      "step_reference": {
+        "label": "tied flax bundle",
+        "id": "/obj/item/flax_bundle"
+      },
+      "conditions": "Use unfrozen, non-irradiated fresh water and stay within reach.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
       "era": "No additional era restriction established by this procedure.",
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
@@ -17591,8 +17658,8 @@
     {
       "name": "Comb flax for lint",
       "file": "code/modules/1713/flax_processing.dm",
-      "line": 161,
-      "source_commit": "0301cd5f7ad8b348116d05771f1fbba8bce9f27e",
+      "line": 179,
+      "source_commit": "0399dd0618dbe859396a0751856ab15dde27fda6",
       "inputs": [
         "/obj/item/stack/rotten_flax"
       ],
@@ -17603,12 +17670,16 @@
         "flax comb"
       ],
       "steps": [
-        "Load up to ten rotted flax into a flax comb and work it by hand three times.",
+        "Use a held stack of rotted flax on an empty flax comb to load up to ten portions, then work it by hand three times.",
         "The first pass leaves straw, the second flax tow and the third textile lint, one per unit of flax."
       ],
-      "conditions": "Each pass is a ten second action at the comb.",
+      "step_reference": {
+        "label": "flax comb",
+        "id": "/obj/structure/flax_comb"
+      },
+      "conditions": "Each pass takes ten seconds. Drag the comb onto yourself to recover unfinished work.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
-      "era": "No additional era restriction established by this procedure.",
+      "era": "Building the comb requires Resource Processing.",
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
     },
     {

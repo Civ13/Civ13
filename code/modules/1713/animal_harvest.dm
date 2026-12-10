@@ -156,7 +156,7 @@
 // Weak binding is deliberately separate from general-purpose rope recipes.
 /obj/item/stack/crude_twine
 	name = "crude twine"
-	desc = "Twisted grass fibres. Can bind a flint axe, but the binding wears out quickly."
+	desc = "Use two grass cuttings in hand to twist a weak binding for tool heads such as a flint axe."
 	icon = 'icons/obj/materials.dmi'
 	icon_state = "rope"
 	color = "#A59A61"
