@@ -78,13 +78,16 @@ def main(argv=None):
         argv_daemon = [str(daemon), 'probe.dmb', 'none', '-invisible', '-close', '-trusted', '-params',
                        'tested_commit=' + commit, '-log', 'runtime.log']
         try:
-            subprocess.run(argv_daemon, cwd=temporary, timeout=args.timeout, env=byond_env(bin_dir))
+            daemon_run = subprocess.run(argv_daemon, cwd=temporary, timeout=args.timeout, env=byond_env(bin_dir))
         except subprocess.TimeoutExpired:
             print('FAIL: modern telecom fixture timed out')
             return 1
         log_path = temporary / 'runtime.log'
         log = log_path.read_text(encoding='utf-8', errors='replace') if log_path.exists() else ''
         print(log)
+        if daemon_run.returncode:
+            print(f'FAIL: DreamDaemon exited with status {daemon_run.returncode}')
+            return 1
         result_path = temporary / 'result.json'
         if not result_path.exists():
             print('FAIL: no result.json')
