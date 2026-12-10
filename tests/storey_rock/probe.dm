@@ -647,6 +647,10 @@ var/storey_rock_probe_checks = 0
 	// The weather's own freeze and thaw, beside deep salt water: the shallows come back as shallows.
 	sea_shallow = ice_front_freeze(sea_shallow)
 	var/shallow_frozen = sea_land_distance(locate(18, 24, 1))
+	// Thickening drops the thin-ice marker; the shallows must still come back.
+	for (var/obj/structure/broken_ice/thin_mark in sea_shallow)
+		qdel(thin_mark)
+		thin_mark.loc = null
 	sea_shallow = ice_front_melt(sea_shallow)
 	storey_rock_probe_assert(istype(sea_shallow, /turf/floor/beach/water/shallowsaltwater) && shallow_open == 1 && shallow_frozen == 1 && sea_land_distance(locate(18, 24, 1)) == 1, "shallow_ice_freeze_thaw_stable [sea_shallow?.type] [shallow_open] [shallow_frozen]")
 	sea_shallow = sea_shallow.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
