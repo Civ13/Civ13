@@ -386,7 +386,9 @@ sealed compartments) dives down the water storeys and stays on her level.
   can make a free ascent from shelf or open-water depth where the water over
   the hatch is open (`storey_lockout_exit`, `storey_lock_out`,
   `storey_lock_in`, `storey_escape_refusal` in `submarine_storeys.dm`).
-  Torpedo-tube lock-out still uses the sea layer only.
+  A sealed diver also locks out through a torpedo tube into the water ahead
+  of her bow at her storey, and back in (`tube_storey_exit`,
+  `tube_storey_lock_out`, `tube_storey_lock_in` in `torpedo_storeys.dm`).
 
 - Torpedoes and anti-submarine gear (`code/modules/naval/torpedo_storeys.dm`,
   slice 3c). A torpedo fired from a frame-built submarine dived deeper than

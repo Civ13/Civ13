@@ -356,6 +356,33 @@ var/sea_storey_dive_runtime_error = FALSE
 	sea_storey_dive_check(fish.strike_here() && QDELETED(fish), "and strikes a hull at that storey")
 	var/obj/effect/depth_charge_sinking/charge = depth_charge_sink(sub_turf, FALSE)
 	sea_storey_dive_check(charge && charge.burst() == 1, "a depth charge bursts against her down the water column")
+	// Locking out through a torpedo tube in her bow.
+	var/turf/bow = null
+	for (var/obj/structure/vehicleparts/frame/F in S.frames())
+		var/turf/ahead_of = get_step(F, S.dir)
+		if (ahead_of && submarine_at(ahead_of) != S && is_liquid_water(get_turf(F)) && !istype(get_turf(F), /turf/floor/beach/water/ice))
+			bow = get_turf(F)
+			break
+	sea_storey_dive_check(bow, "she has a bow section")
+	if (bow)
+		var/obj/structure/torpedo_tube/tube = new(bow)
+		tube.anchored = TRUE
+		aloft_mark(tube, S)
+		var/turf/tube_out = tube.tube_exit()
+		sea_storey_dive_check(tube_out && sea_storey_is_water(tube_out, S.dive_storey), "her tube opens onto the water ahead of her bow at her storey")
+		var/mob/living/human/sea_storey_dive_probe/suited/swimmer2 = new(bow)
+		swimmer2.next_calculate_tally = world.time + 100000
+		aloft_mark(swimmer2, S)
+		sea_storey_dive_check(tube_out && tube.tube_storey_lock_out(swimmer2, S, tube_out) && !swimmer2.aloft_in && storey_of(swimmer2) == S.dive_storey && sea_storey_under(swimmer2), "a sealed diver locks out through the tube")
+		sea_storey_dive_check(tube.tube_lock_in_reach(swimmer2, S), "and reaches its breech from the water")
+		tube.tube_storey_lock_in(swimmer2, S)
+		swimmer2.forceMove(bow)
+		sea_storey_dive_check(swimmer2.aloft_in == S && !swimmer2.loft_floor && storey_of(swimmer2) == SEA_DIVED_STOREY, "and locks back in through it")
+		aloft_unmark(swimmer2)
+		swimmer2.loc = null
+		qdel(swimmer2)
+		aloft_unmark(tube)
+		qdel(tube)
 	why = S.depth_refusal(FALSE)
 	sea_storey_dive_check(findtext(why, "periscope depth"), "she surfaces from periscope depth ([why])")
 	S.storey_trim(crew, 1)

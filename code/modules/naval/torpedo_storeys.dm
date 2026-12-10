@@ -15,6 +15,8 @@
 //   submarine dived on its tile's level within reach: frame-built boats and
 //   built hulls alike. The burst stays under the water.
 // - A hydrophone hears submarines dived on its own level.
+// - A sealed diver locks out of a torpedo tube into the water ahead of her
+//   bow at her storey, and back in from there.
 // ============================================================
 
 /obj/structure/naval_mine/torpedo
@@ -159,3 +161,46 @@
 		playsound(hit, 'sound/effects/explosionfar.ogg', 80, TRUE)
 		return
 	return ..()
+
+//////// Locking out through a torpedo tube (sub_torpedo_tubes.dm) ////////
+
+/// Returns the open water at submarine B's storey at T, ahead of her bow, or null.
+/obj/structure/torpedo_tube/proc/tube_storey_exit(obj/structure/vehicleparts/axis/ship/submarine/B, turf/T)
+	var/storey = B.dive_storey
+	if (!sea_storey_is_water(T, storey) || sea_frame_sub_at(T) || sea_dived_holds_storey(T, storey))
+		return null
+	for (var/atom/movable/A in T)
+		if (A.density && storey_of(A) == storey)
+			return null
+	return T
+
+/// Puts sealed diver H out of the tube into the water at submarine B's storey at exit. Returns TRUE once out.
+/obj/structure/torpedo_tube/proc/tube_storey_lock_out(mob/living/human/H, obj/structure/vehicleparts/axis/ship/submarine/B, turf/exit)
+	var/obj/structure/loft/sea_water/W = sea_storey_piece(exit, B.dive_storey)
+	if (!W)
+		return FALSE
+	if (H.aloft_in)
+		aloft_unmark(H)
+	H.forceMove(exit)
+	H.loft_board(W)
+	H.free_diving = FALSE
+	to_chat(H, SPAN_NOTICE("The tube floods, the outer door swings open and you pull yourself out into the dark water ahead of her bow."))
+	H.sea_storey_depth_news()
+	return TRUE
+
+/// Returns TRUE when H can reach the tube's breech from where they are: aboard beside it, or swimming at her storey by her bow.
+/obj/structure/torpedo_tube/proc/tube_lock_in_reach(mob/living/human/H, obj/structure/vehicleparts/axis/ship/submarine/B)
+	if (B && B.storey_dived())
+		var/obj/structure/loft/sea_water/W = sea_storey_under(H)
+		if (W)
+			return W.storey == B.dive_storey && get_dist(H, src) <= 1
+	return Adjacent(H)
+
+/// Takes H off the water storey and marks them aboard submarine B.
+/obj/structure/torpedo_tube/proc/tube_storey_lock_in(mob/living/human/H, obj/structure/vehicleparts/axis/ship/submarine/B)
+	if (!sea_storey_under(H))
+		return
+	H.loft_leave(null, "moved")
+	H.free_diving = FALSE
+	H.scuba_surfaced()
+	aloft_mark(H, B)

@@ -109,6 +109,8 @@
 /obj/structure/torpedo_tube/proc/tube_exit()
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = sub_boat()
 	var/turf/T = B ? sub_bow_cell(B) : null
+	if (T && B.storey_dived())
+		return tube_storey_exit(B, T) // torpedo_storeys.dm: open water at her storey
 	if (!T || !sea_layer_cell(T) || T.iscovered() || T.density)
 		return null
 	for (var/atom/movable/A in T)
@@ -143,6 +145,8 @@
 	var/turf/exit = tube_exit()
 	if (!ok || QDELETED(src) || !B || !B.submerged || !exit || loaded || H.travel_held() || !H.can_walk_seabed())
 		return FALSE
+	if (B.storey_dived())
+		return tube_storey_lock_out(H, B, exit) // torpedo_storeys.dm
 	H.forceMove(exit)
 	to_chat(H, SPAN_NOTICE("The tube floods, the outer door swings open and you pull yourself out onto the seabed."))
 	return TRUE
@@ -162,10 +166,12 @@
 	var/ok = do_after(H, blow ? SUB_TUBE_LOCK_TIME : SUB_TUBE_PUMP_TIME, src)
 	diver_in_tube = FALSE
 	B = sub_boat()
-	if (!ok || QDELETED(src) || !B || !B.submerged || !Adjacent(H) || loaded || H.travel_held())
+	if (!ok || QDELETED(src) || !B || !B.submerged || !tube_lock_in_reach(H, B) || loaded || H.travel_held())
 		return FALSE
 	if (blow)
 		B.blow_chamber()
+	if (B.storey_dived())
+		tube_storey_lock_in(H, B) // torpedo_storeys.dm: off the water storey and aboard
 	set_outer_open(FALSE)
 	H.forceMove(get_turf(src))
 	B.crew_message(SPAN_NOTICE("[H] crawls out of the breech of \the [src]."))
