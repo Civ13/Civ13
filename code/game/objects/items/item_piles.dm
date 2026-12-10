@@ -397,7 +397,7 @@ var/global/item_pile_flush_pending = FALSE
 
 /// Returns TRUE when other is the same type and this pile has room for it.
 /obj/item/proc/loose_pile_can_join(obj/item/other)
-	return loose_pile_max && istype(other) && other != src && other.type == type && !QDELETED(src) && !QDELETED(other) && amount < loose_pile_max && storey_of(src) == storey_of(other)
+	return loose_pile_max && istype(other) && other != src && other.type == type && !QDELETED(src) && !QDELETED(other) && amount < loose_pile_max && storey_same_actual_floor(src, other)
 
 // Moves as much of other into this pile as fits; returns the number moved.
 /// Moves as many items as fit from other into this pile. Returns the amount moved.

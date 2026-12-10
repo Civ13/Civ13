@@ -38,6 +38,7 @@ var/pile_runtime_error = FALSE
 		roofing_pile_checks()
 		brick_pile_checks()
 		loose_pile_storey_checks()
+		loose_pile_airship_checks()
 	catch(var/exception/e)
 		pile_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = pile_failures, "runtime_error" = pile_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -252,6 +253,34 @@ var/pile_runtime_error = FALSE
 	var/obj/item/weapon/clay/advclaybricks/fired/ground_mate = new(T)
 	ground_mate.loose_pile_join_here()
 	pile_check(QDELETED(ground_mate) && ground.amount == 2 && !QDELETED(upper) && upper.amount == 2, "the ground pile still collects ground pieces")
+
+/proc/loose_pile_airship_checks()
+	var/turf/T = locate(16, 17, 1)
+	var/datum/craft_body/built/air/B = new
+	B.z = T.z
+	B.px = T.x
+	B.py = T.y
+	B.set_offsets(list(list(0, 0)))
+	B.sky = TRUE
+	var/datum/craft/air/airship = new(B)
+	var/obj/structure/loft/floor = new(T)
+	var/mob/living/human/pile_reader/H = new(T)
+	H.loft_floor = floor
+	aloft_mark(H, airship)
+	var/obj/item/weapon/clay/advclaybricks/fired/main_deck = new(T)
+	var/obj/item/weapon/clay/advclaybricks/fired/upper_deck = new(T)
+	var/obj/item/weapon/clay/advclaybricks/fired/held = new(H)
+	upper_deck.loft_item_put_up(1)
+	aloft_mark(main_deck, airship)
+	aloft_mark(upper_deck, airship)
+	pile_check(storey_of(main_deck) == AIRCRAFT_SKY_STOREY && storey_of(upper_deck) == AIRCRAFT_SKY_STOREY && storey_of_own(upper_deck) == 1, "both brick piles are aboard the same flying airship")
+	pile_check(!main_deck.loose_pile_can_join(upper_deck), "the airborne decks keep separate ground piles")
+	pile_check(held.loose_pile_can_join(upper_deck) && !held.loose_pile_can_join(main_deck), "a held pile can join only bricks on the holder's airborne deck")
+	aloft_unmark(H)
+	aloft_unmark(main_deck)
+	aloft_unmark(upper_deck)
+	B.sky = FALSE
+	qdel(airship)
 
 /mob/living/human/pile_reader/New()
 	return
