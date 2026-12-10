@@ -165,6 +165,13 @@ def slot_for(settings, now):
     return local, local.replace(hour=hour, minute=minute, second=0, microsecond=0)
 
 
+def slot_expired(settings, seconds_after_slot):
+    grace_minutes = settings.get('late_minutes', DEFAULT_LATE_MINUTES)
+    if grace_minutes == 0:
+        return seconds_after_slot >= 60  # A zero grace period still includes the scheduled minute.
+    return seconds_after_slot > grace_minutes * 60
+
+
 def scheduled_today(group, day):
     """Whether the supervisor launched a worker or a worker already recorded the daily run."""
     directory = folder(group)
@@ -180,7 +187,7 @@ def due(group, now=None):
         return None
     now = time.time() if now is None else now
     local, slot = slot_for(settings, now)
-    if local < slot or (local - slot).total_seconds() > settings.get('late_minutes', DEFAULT_LATE_MINUTES) * 60:
+    if local < slot or slot_expired(settings, (local - slot).total_seconds()):
         return None
     day = slot.strftime('%Y-%m-%d')
     if scheduled_today(group, day):
@@ -204,8 +211,7 @@ def holds_empty_updates(this, group, now=None):
     if scheduled_today(group, slot.strftime('%Y-%m-%d')):
         return None
     before = (slot - local).total_seconds()
-    late = settings.get('late_minutes', DEFAULT_LATE_MINUTES) * 60
-    if -late <= before <= EMPTY_UPDATE_HOLD_MINUTES * 60:
+    if before <= EMPTY_UPDATE_HOLD_MINUTES * 60 and not slot_expired(settings, -before):
         return 'daily maintenance starts at %s' % settings['time']
     return None
 
@@ -218,7 +224,7 @@ def next_run(group, now=None):
     now = time.time() if now is None else now
     local, slot = slot_for(settings, now)
     if local >= slot and (scheduled_today(group, slot.strftime('%Y-%m-%d'))
-                          or (local - slot).total_seconds() > settings.get('late_minutes', DEFAULT_LATE_MINUTES) * 60):
+                          or slot_expired(settings, (local - slot).total_seconds())):
         slot += datetime.timedelta(days=1)
     return slot.strftime('%Y-%m-%d %H:%M')
 

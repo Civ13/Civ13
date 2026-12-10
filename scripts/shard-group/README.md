@@ -645,7 +645,8 @@ time (the quietest hours on the Earth host were 1-5 AM Eastern). It is on by
 default only for the live group (`live: true`) that saves and fetches a remote,
 and off for TDM groups, which update between rounds. The host service starts one
 detached run per day at the time (`maintenance --scheduled`), or up to
-`late_minutes` later if the host was off or busy. A scheduled run that finds
+`late_minutes` later if the host was off or busy. Setting `late_minutes` to zero
+allows the run to start during the scheduled minute only. A scheduled run that finds
 the mainland busy (an empty-world handover or a save under way) waits up to an
 hour for it to settle rather than giving up the day. A region's handover that
 fails because the mainland could not confirm its build (it was saving or
