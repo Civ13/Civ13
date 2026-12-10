@@ -43,6 +43,7 @@ var/tame_runtime_error = FALSE
 		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		tame_named_cattle_reload()
+		tame_juvenile_corpse_reload()
 		tame_flag_checks()
 		tame_feeding_checks()
 		tame_refusal_checks()
@@ -103,6 +104,36 @@ var/tame_runtime_error = FALSE
 		if (!QDELETED(A) && (A.type == /mob/living/simple_animal/cattle/cow || A.type == /mob/living/simple_animal/cattle/bull))
 			count++
 	tame_check(QDELETED(placeholder) && count == 1, "the generic cattle spawner still produces one cow or bull")
+
+/proc/tame_juvenile_corpse_reload()
+	var/list/ages = list(
+		/mob/living/simple_animal/cattle/cow = "calf", /mob/living/simple_animal/cattle/bull = "calf",
+		/mob/living/simple_animal/pig_gilt = "piglet", /mob/living/simple_animal/pig_boar = "piglet",
+		/mob/living/simple_animal/boar_gilt = "piglet", /mob/living/simple_animal/goat = "lamb",
+		/mob/living/simple_animal/goat/female = "lamb", /mob/living/simple_animal/sheep = "lamb",
+		/mob/living/simple_animal/sheep/female = "lamb")
+	var/turf/site = locate(5, 15, 1)
+	for (var/path in ages)
+		var/mob/living/simple_animal/A = new path(site)
+		A.vars[ages[path]] = TRUE
+		sleep(3)
+		var/dead_sprite = A.icon_dead
+		tame_check(A.stat == CONSCIOUS && A.icon_state == A.icon_living && A.icon_living != dead_sprite && A.mob_size == MOB_SMALL, "live juvenile [path] has the young animal sprite and size")
+		A.death()
+		tame_check(A.stat == DEAD && A.icon_state == dead_sprite, "[path] shows its juvenile corpse before the save")
+		var/savefile/F = new
+		F["/format_version"] << 2
+		map_storage.clear_bookkeeping()
+		map_storage.saving_z = 1
+		var/ref = map_storage.BuildVarDirectory(F, A, 1)
+		qdel(A)
+		map_storage.clear_bookkeeping()
+		var/mob/living/simple_animal/restored = map_storage.Load_Entry(F, ref, starting_loc = site)
+		restored.after_load()
+		sleep(3)
+		tame_check(restored.stat == DEAD && restored.vars[ages[path]] && restored.icon_state == dead_sprite, "restored juvenile [path] keeps its corpse sprite after initialization (got [restored.icon_state], expected [dead_sprite])")
+		qdel(restored)
+	map_storage.clear_bookkeeping()
 
 /proc/tame_flag_checks()
 	var/mob/living/simple_animal/goat/female/G = new(locate(3, 3, 1))

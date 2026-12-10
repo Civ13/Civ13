@@ -5925,6 +5925,7 @@
 "/mob/living/simple_animal:remove_leash": ["", "Remove a leash from this animal.", "Remove leash"],
 "/mob/living/simple_animal:ride_delay": ["", "Returns the movement delay while riding this animal."],
 "/mob/living/simple_animal:seek_wild_forage": ["range = 6", "Steps toward the nearest wild food within range. Returns TRUE when it moved toward some."],
+"/mob/living/simple_animal:set_juvenile_sprites": ["living_state, dead_state", "Applies the young animal's living and dead sprites when its delayed age setup runs."],
 "/mob/living/simple_animal:set_npc_subtile": ["enabled", "Turns sub-tile movement on or off for this animal. Returns FALSE when it cannot change right now."],
 "/mob/living/simple_animal:startle_from": ["mob/living/human/M", "Makes a skittish herbivore flee from M. Returns TRUE if it started to run."],
 "/mob/living/simple_animal:stop_startled_walk": ["", "Stops the movement started by being startled."],
