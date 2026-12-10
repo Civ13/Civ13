@@ -58,7 +58,7 @@
 
 	pages.Insert(index, sheet)
 
-	if (index <= page)
+	if (pages.len > 1 && index <= page)
 		page++
 
 /// Tries to set the bundle alight with flame source P held by user, or fails with a message.
@@ -99,6 +99,12 @@
 /// Shows user the current page of the bundle in a browser window.
 /obj/item/weapon/paper_bundle/proc/show_content(mob/user as mob)
 	var/dat
+	if (!pages.len)
+		to_chat(user, SPAN_NOTICE("The bundle is empty."))
+		return
+	// Older bundles can have the cursor one past the last sheet after clipping.
+	if (page == pages.len + 1)
+		page = 1
 	var/obj/item/weapon/W
 	if (page <= pages.len && pages[page])
 		W = pages[page]
@@ -268,7 +274,7 @@
 		qdel(src)
 
 /obj/item/weapon/paper_bundle/update_icon()
-	if (pages[1])
+	if (pages.len && pages[1])
 		var/obj/item/weapon/paper/P = pages[1]
 		icon_state = P.icon_state
 		overlays = P.overlays
