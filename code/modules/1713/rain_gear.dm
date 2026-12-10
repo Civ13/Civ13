@@ -541,8 +541,15 @@
 /// Returns TRUE when this mob stands in water that soaks their clothes.
 /mob/living/human/proc/in_soaking_water()
 	var/turf/T = get_turf(src)
-	if (seabed_diving_rating())
+	if (!T || seabed_diving_rating())
 		return FALSE
+	var/floor = storey_of(src)
+	if (floor == AIRCRAFT_SKY_STOREY)
+		return FALSE
+	if (floor)
+		// Only water on this floor can soak someone standing on it.
+		// Half full is between knee- and chest-deep in storey_water_text().
+		return storey_water_share(T, floor) >= 0.5
 	return (is_liquid_water(T) && !T.iscovered()) || flood_soaks(T)
 
 /// Verb that wrings the water out of the player's clothes, reducing wetness.
