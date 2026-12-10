@@ -3,8 +3,7 @@
 Builds a temporary copy of civ13.dme with the Gaia map and
 tests/snowfall_ground/full_game_probe.dm, runs it once in DreamDaemon from a
 fresh evidence directory, samples the daemon's own CPU/RSS per probe phase and
-validates result.json. No client, no live server files, no ports opened to
-anything but the local daemon. Generated sources are removed afterwards.
+validates result.json. No client or live server files. The daemon starts with its port closed. Generated sources are removed afterwards.
 """
 import argparse
 import hashlib
@@ -169,7 +168,7 @@ def main():
             dest = output / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(repo / path, dest)
-        command = [str(daemon), 'probe.dmb', '-trusted', '-ip', '127.0.0.1', '-params', 'tested_commit=' + head + ('&skip_persistence=1' if args.skip_persistence else ''), '-log', 'startup.log']
+        command = [str(daemon), 'probe.dmb', 'none', '-invisible', '-trusted', '-params', 'tested_commit=' + head + ('&skip_persistence=1' if args.skip_persistence else ''), '-log', 'startup.log']
         code, wall, samples = run(command, output, args.deadline)
         (output / 'phase-summary.json').write_text(json.dumps(phase_summary(samples), indent=2), encoding='utf-8')
         errors = runtime_errors(output)
