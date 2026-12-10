@@ -235,7 +235,7 @@
 
 	var/n_name = sanitizeSafe(player_input(usr, "What would you like to label the bundle?", "Bundle Labelling", null, "text", null, FALSE), MAX_NAME_LEN)
 	if ((loc == usr || loc.loc && loc.loc == usr) && usr.stat == FALSE)
-		name = "[(n_name ? text("[n_name]") : "paper")]"
+		name = n_name ? n_name : initial(name)
 	add_fingerprint(usr)
 	return
 

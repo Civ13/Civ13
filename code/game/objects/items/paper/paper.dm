@@ -585,9 +585,10 @@
 	..()
 	if (istype(P, /obj/item/weapon/paper))
 		var/obj/item/weapon/paper_bundle/B = new(loc)
-		if (name != "paper")
+		var/list/plain_names = list("paper", "sheet of paper")
+		if (!(name in plain_names))
 			B.name = name
-		else if (P.name != "paper" && P.name != "photo")
+		else if (!(P.name in plain_names) && P.name != "photo")
 			B.name = P.name
 		user.drop_from_inventory(P)
 		if (istype(user, /mob/living/human))
