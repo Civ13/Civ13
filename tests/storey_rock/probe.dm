@@ -431,6 +431,39 @@ var/storey_rock_probe_checks = 0
 	rock_flood_take("probe", 10000)
 	storey_rock_probe_assert(!rock_flood_tiles("probe").len && !rock_flood_at(locate(21, 20, 1), -31) && !storey_water_share(locate(21, 20, 1), -31), "drained_passage_is_dry")
 	map.rock_caverns = TRUE
+	// Gas in the rock: seeded pockets let firedamp out on their own storey only.
+	map.rock_caverns = FALSE
+	var/turf/gas_turf = null
+	var/gas_storey = 0
+	for (var/s in -9 to -20 step -1)
+		for (var/turf/T in block(locate(4, 4, 1), locate(27, 27, 1)))
+			if (!loft_at(T, s) && rock_gas_cell(T, s))
+				gas_turf = T
+				gas_storey = s
+				break
+		if (gas_turf)
+			break
+	storey_rock_probe_assert(gas_turf, "gas_pockets_in_the_seed")
+	rock_storey_open(gas_turf, gas_storey)
+	storey_rock_probe_assert(rock_gas_release(gas_turf, gas_storey, null) == "firedamp", "breaking_a_pocket_lets_firedamp_out")
+	var/obj/effect/mine_damp/gas = rock_gas_damp_at(gas_turf, gas_storey)
+	storey_rock_probe_assert(gas && gas.storey == gas_storey && !rock_gas_damp_at(gas_turf, 0), "firedamp_on_its_storey_only")
+	var/obj/item/weapon/flame/candle/surface_candle = new(gas_turf)
+	surface_candle.lit = TRUE
+	storey_rock_probe_assert(!gas.flame_here(), "a_flame_on_the_land_above_does_not_set_it_off")
+	var/mob/living/human/storey_rock_probe/miner = storey_rock_probe_actor(gas_turf.x, gas_turf.y, "Miner")
+	miner.loft_board(loft_at(gas_turf, gas_storey))
+	var/mob/living/human/storey_rock_probe/walker = storey_rock_probe_actor(gas_turf.x, gas_turf.y, "Walker")
+	storey_rock_probe_assert(mine_damp_near(miner, 4)["firedamp"] == 0 && isnull(mine_damp_near(walker, 4)["firedamp"]), "lamps_sense_gas_on_their_own_storey")
+	var/obj/item/weapon/flame/candle/gallery_candle = new(gas_turf)
+	gallery_candle.lit = TRUE
+	gallery_candle.loft_item_put_up(gas_storey)
+	storey_rock_probe_assert(gas.flame_here(), "a_flame_in_the_gallery_sets_it_off")
+	var/miner_burn = miner.getBurnLoss()
+	var/walker_burn = walker.getBurnLoss()
+	gas.ignite()
+	storey_rock_probe_assert(miner.getBurnLoss() > miner_burn && walker.getBurnLoss() == walker_burn && QDELETED(gas), "the_blast_burns_only_the_gallery")
+	map.rock_caverns = TRUE
 	map.rock_caverns = FALSE
 	var/hollow = 0
 	for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))

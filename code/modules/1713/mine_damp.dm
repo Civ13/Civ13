@@ -33,10 +33,10 @@
 var/global/list/mine_damps = null // every pocket tile, for lamps, cages and fans
 var/global/list/mine_fans = null
 
-/// Returns TRUE when an anchored mine fan on the same level is close enough to clear the air at T.
-/proc/mine_damp_fan_near(turf/T)
+/// Returns TRUE when an anchored mine fan on the same level (and storey) is close enough to clear the air at T.
+/proc/mine_damp_fan_near(turf/T, storey = 0)
 	for (var/obj/structure/mine_fan/F in mine_fans)
-		if (F.z == T.z && F.anchored && get_dist(F, T) <= DAMP_FAN_REACH)
+		if (F.z == T.z && F.anchored && F.storey_fitting == storey && get_dist(F, T) <= DAMP_FAN_REACH)
 			return TRUE
 	return FALSE
 
@@ -69,12 +69,15 @@ var/global/list/mine_fans = null
 	mouse_opacity = FALSE
 	should_save = FALSE
 	var/kind = "firedamp"
+	// The storey of its tile it fills: 0 for cave levels, below 0 in a rock gallery (storey_rock_gas.dm).
+	var/storey = 0
 	var/tmp/expires = 0
 
-/obj/effect/mine_damp/New(loc, new_kind)
+/obj/effect/mine_damp/New(loc, new_kind, new_storey = 0)
 	..(loc)
 	if (new_kind)
 		kind = new_kind
+	storey = new_storey
 	name = kind
 	expires = world.time + DAMP_LIFETIME
 	LAZYADD(mine_damps, src)
@@ -94,7 +97,7 @@ var/global/list/mine_fans = null
 			ignite()
 		return
 	for (var/mob/living/human/H in loc)
-		if (H.stat == DEAD || istype(H.wear_mask, /obj/item/clothing/mask/gas))
+		if (H.stat == DEAD || istype(H.wear_mask, /obj/item/clothing/mask/gas) || storey_of(H) != storey)
 			continue
 		H.adjustOxyLoss(DAMP_SUFFOCATE)
 		if (prob(25))
@@ -105,6 +108,9 @@ var/global/list/mine_fans = null
 /obj/effect/mine_damp/proc/flame_here()
 	for (var/atom/movable/A in loc)
 		if (A == src)
+			continue
+		// Only what is on the damp's own storey of the tile.
+		if (storey_of(A) != storey)
 			continue
 		if (isflamesource(A))
 			return TRUE
@@ -119,10 +125,15 @@ var/global/list/mine_fans = null
 /obj/effect/mine_damp/proc/ignite()
 	var/turf/T = get_turf(src)
 	for (var/obj/effect/mine_damp/D in range(DAMP_SPREAD * 2 + 1, T))
-		if (D.kind == "firedamp" && D != src)
+		if (D.kind == "firedamp" && D != src && D.storey == storey)
 			qdel(D)
-	T.visible_message(SPAN_DANGER("<b>The air itself catches fire with a roar!</b>"))
+	var/blast_storey = storey
 	qdel(src)
+	// Down in a rock gallery the blast stays on its storey (storey_rock_gas.dm).
+	if (blast_storey)
+		rock_gas_blast(T, blast_storey)
+		return
+	T.visible_message(SPAN_DANGER("<b>The air itself catches fire with a roar!</b>"))
 	explosion(T, -1, 1, 3, 4)
 
 // The nearest pocket of each kind to A within reach, as list(kind = distance).
@@ -132,8 +143,9 @@ var/global/list/mine_fans = null
 	var/turf/T = get_turf(A)
 	if (!T || !LAZYLEN(mine_damps))
 		return
+	var/storey = storey_of(A)
 	for (var/obj/effect/mine_damp/D in mine_damps)
-		if (D.z != T.z)
+		if (D.z != T.z || D.storey != storey)
 			continue
 		var/dist = get_dist(D, T)
 		if (dist <= reach && (isnull(.[D.kind]) || dist < .[D.kind]))
@@ -259,7 +271,7 @@ var/global/list/mine_fans = null
 	if (!anchored || !LAZYLEN(mine_damps))
 		return
 	for (var/obj/effect/mine_damp/D in mine_damps)
-		if (D.z == z && get_dist(D, src) <= DAMP_FAN_REACH)
+		if (D.z == z && D.storey == storey_fitting && get_dist(D, src) <= DAMP_FAN_REACH)
 			qdel(D)
 
 /obj/structure/mine_fan/attackby(obj/item/W, mob/user)

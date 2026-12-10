@@ -215,6 +215,9 @@ var/global/datum/rock_floor_marker = null
 	// The sign of a flooded passage behind it (storey_rock_floods.dm).
 	if (!bedrock && rock_flood_seeps(get_turf(src), storey_fitting))
 		to_chat(user, SPAN_WARNING("Water weeps from cracks in this rock: there is standing water behind it."))
+	// Gas hisses from a pocket behind it (storey_rock_gas.dm).
+	if (!bedrock && rock_gas_cell(get_turf(src), storey_fitting))
+		to_chat(user, SPAN_WARNING("A faint hiss of gas leaks from cracks in this rock. Keep open flames away when you break it."))
 	// Oil seeps from the rock of a reservoir's depth (land_oil_fields.dm).
 	if (!bedrock && land_oil_reservoir_storey(get_turf(src), storey_fitting))
 		to_chat(user, SPAN_NOTICE("Dark oil seeps from the rock here. An oil field lies at about this depth under this ground: bore for it from the surface."))
@@ -456,6 +459,7 @@ var/global/datum/rock_floor_marker = null
 	resource_work_finished(H)
 	rock_cavern_opened = 0
 	rock_storey_open(T, storey)
+	rock_gas_release(T, storey, H, held == "coal") // storey_rock_gas.dm
 	if (rock_cavern_opened)
 		H.visible_message(SPAN_NOTICE("The rock gives way into a natural cavern!"), SPAN_NOTICE("The rock gives way into a natural cavern!"))
 	var/list/kind = rock_face_vein_kinds()[held]
