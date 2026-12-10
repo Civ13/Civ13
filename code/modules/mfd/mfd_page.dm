@@ -3966,9 +3966,10 @@ function tvNear(X){return (tvHas(X)||!!X.rough)&&(X.where=='here'||own(RDIR,Stri
 function tvWhere(X){return tvNear(X)?rmDir(X.where)+tvDd(X,X.where):'<span class="far">'+(X.where&&X.where!='elsewhere'?'IN '+up(X.where):'ELSEWHERE')+'</span>';}
 // the remembered places: a row is found by its number in the reading and sends the place's own number
 // its FORGET asks first, like the finds': the order goes only on a second press of the same place within three seconds
+function tvPlaceWhere(X){if(!X.floor)return tvWhere(X);return (X.where=='here'?'':tvWhere(X)+' ')+'<span class="rdw">'+up(X.floor)+'</span>';}
 function tvPlaces(){var ps=(R.d||{}).places||[],i,h='',X,now=new Date().getTime();if(TVPASK&&now-TVPASK.t>=3000)TVPASK=null;
 for(i=0;i<ps.length;i++){X=ps[i]||{};var near=tvNear(X),ask=TVPASK&&TVPASK.i==X.i&&TVPASK.n==X.name;
-h+='<div class="tvp"><div class="pm'+(near?' go" onclick="tvPlace('+i+')" title="Walk to this place':'" title="Not in this land')+'"><span class="pn">'+esc(X.name)+'</span><span class="w0">'+tvWhere(X)+'</span></div><button class="rk'+(ask?' ask':'')+'" onclick="tvUnrem('+i+')" title="'+(ask?'Press again to forget this place':'Forget this place: press twice')+'">'+(ask?'SURE?':'FORGET')+'</button></div>';}
+h+='<div class="tvp"><div class="pm'+(near?' go" onclick="tvPlace('+i+')" title="Walk to this place':'" title="Not in this land')+'"><span class="pn">'+esc(X.name)+'</span><span class="w0">'+tvPlaceWhere(X)+'</span></div><button class="rk'+(ask?' ask':'')+'" onclick="tvUnrem('+i+')" title="'+(ask?'Press again to forget this place':'Forget this place: press twice')+'">'+(ask?'SURE?':'FORGET')+'</button></div>';}
 put('tv_pn',ps.length?String(ps.length):'');put('tv_places',h||'<div class="rnone">NO PLACES REMEMBERED<br><span style="font-size:11px">R remembers this spot under a name, to find the way back.</span></div>');}
 function tvPlace(n){var x=((R.d||{}).places||[])[n];if(!x||!tvNear(x))return;go('goplace',x.i);}
 function tvUnrem(n){var x=((R.d||{}).places||[])[n],now=new Date().getTime();if(!x)return;if(TVPASK&&TVPASK.i==x.i&&TVPASK.n==x.name&&now-TVPASK.t<3000){TVPASK=null;go('unremember',x.i);}else{TVPASK={i:x.i,n:x.name,t:now};setTimeout(tvPlaces,3050);}tvPlaces();}
