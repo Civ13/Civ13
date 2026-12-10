@@ -611,9 +611,9 @@ var/storey_rock_probe_checks = 0
 	// Water columns (storey_sea_columns.dm): the whole map goes under the sea, land along the west edge.
 	for (var/turf/T in block(locate(1, 1, 1), locate(world.maxx, world.maxy, 1)))
 		T.ChangeTurf(T.x == 1 ? /turf/floor/plating/storey_rock_probe : /turf/floor/beach/water/deep/saltwater)
-	var/turf/sea_lake = locate(1, 15, 1)
+	var/turf/sea_lake = locate(2, 15, 1)
 	sea_lake = sea_lake.ChangeTurf(/turf/floor/beach/water/deep)
-	var/turf/sea_ford = locate(1, 20, 1)
+	var/turf/sea_ford = locate(2, 20, 1)
 	sea_ford = sea_ford.ChangeTurf(/turf/floor/beach/water)
 	var/turf/sea_shore = locate(1, 10, 1)
 	var/turf/sea_near = locate(2, 10, 1)
