@@ -2190,6 +2190,7 @@
 #include "code\modules\multiz\storey_cave_fauna.dm"
 #include "code\modules\multiz\storey_cave_life.dm"
 #include "code\modules\multiz\storey_sea_columns.dm"
+#include "code\modules\multiz\storey_sea_diving.dm"
 #include "code\modules\multiz\storey_upper_migration.dm"
 #include "code\modules\multiz\storey_levels_retired.dm"
 #include "code\modules\multiz\storey_level_drop.dm"

@@ -195,7 +195,7 @@
 
 /// Returns TRUE when this human is down on a rock storey with a client to show it to.
 /mob/living/human/proc/rock_storey_sight_wanted()
-	return client && loft_floor && !QDELETED(loft_floor) && isturf(loc) && rock_storey(loft_floor.storey)
+	return client && loft_floor && !QDELETED(loft_floor) && loft_floor.earth_bound && isturf(loc) && rock_storey(loft_floor.storey)
 
 /// Darkens the rock storey this human is on for their client, by the lights on it; clears it when they are not on one.
 /mob/living/human/proc/rock_storey_sight_update()

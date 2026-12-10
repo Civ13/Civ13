@@ -193,6 +193,10 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 // One life tick out on the seabed: depth news and the squeeze on a suit
 // that is not built for this deep.
 /mob/living/human/proc/seabed_exposure_step(turf/T)
+	// Down the water storeys instead of on the sea layer (storey_sea_diving.dm).
+	if (sea_storey_under(src))
+		sea_storey_exposure_step()
+		return
 	if (sheltering_cabin())
 		seabed_last_zone = 0
 		return

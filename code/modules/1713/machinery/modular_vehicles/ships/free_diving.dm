@@ -41,7 +41,7 @@
 
 // Breathing down here is the held breath (handle_drowning), not the open air.
 /mob/living/human/outside_exposure_step(turf/T)
-	if ((submerged_built_hull_deck(T) || (free_diving && sea_layer_cell(T) && !T.iscovered())) && !pressure_suit_sealed())
+	if ((submerged_built_hull_deck(T) || (free_diving && ((sea_layer_cell(T) && !T.iscovered()) || sea_storey_under(src)))) && !pressure_suit_sealed())
 		return FALSE
 	return ..()
 
@@ -64,6 +64,9 @@
 	var/turf/T = get_turf(src)
 	if (stat || restrained() || buckled)
 		return FALSE
+	// Down the water storeys where there is no sea layer (storey_sea_diving.dm).
+	if (sea_storey_under(src) || (sea_storey_diving_on() && !free_dive_target(T)))
+		return sea_storey_dive()
 	if (free_diving)
 		to_chat(src, SPAN_WARNING("You are already under the water."))
 		return FALSE
@@ -112,6 +115,8 @@
 
 // Both ascent paths commit breathing and decompression only after moving.
 /mob/living/human/proc/swim_to_surface(forced, after_safety_stop = FALSE)
+	if (sea_storey_under(src))
+		return sea_storey_surface(forced, after_safety_stop)
 	var/turf/T = get_turf(src)
 	if (free_diving && submerged_built_hull_deck(T) && !sea_layer_cell(T))
 		if (!forced)
@@ -176,7 +181,7 @@
 	if (nitrogen_load > 0)
 		scuba_nitrogen_step(T, FALSE)
 	// Standing in a diving bell: breathe its air (diving_bell.dm).
-	var/obj/structure/diving_bell/bell = diving_bell_at(T)
+	var/obj/structure/diving_bell/bell = diving_bell_at(T, sea_storey_under(src) ? storey_of(src) : null)
 	if (bell && bell.breathe())
 		swim_refill_breath()
 		swim_train(T, sea_zone_of(T) >= SEA_ZONE_OPEN ? FREE_DIVE_OPEN_TRAIN : 1)
@@ -212,6 +217,8 @@
 // Surface verb and the HUD up button (multiz/floor_buttons.dm).
 /// Swims this human up from the seabed, unless a hull deck blocks the way.
 /mob/living/human/proc/surface_from_seabed()
+	if (sea_storey_under(src))
+		return sea_storey_surface()
 	if (!free_diving)
 		var/turf/T = get_turf(src)
 		if (submerged_built_hull_deck(T) && !sea_layer_cell(T))
@@ -228,6 +235,9 @@
 // tired swimmer still sees Dive lit and pressing it says why not.
 /// Returns the up or down action text offered to this human for the given direction.
 /mob/living/human/proc/sea_updown_offer(direction)
+	var/storey_offer = sea_storey_updown_offer(direction)
+	if (storey_offer)
+		return storey_offer
 	var/turf/T = get_turf(src)
 	if (direction == UP)
 		if (free_diving || ((sea_layer_cell(T) || submerged_built_hull_deck(T)) && seabed_diving_rating()))
