@@ -1,10 +1,18 @@
 /world
+	visibility = 0
+	hub = ""
+	hub_password = ""
 	maxx = 4
 	maxy = 4
 	maxz = 1
 	turf = /turf/environment_probe
 	area = /area/caribbean/environment_probe
 	fps = 20
+
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
 
 // Skip ordinary startup callbacks; all measured sweep/overlay code is production.
 /turf/environment_probe/New()
@@ -105,7 +113,10 @@ var/environment_max_weather_workers = 0
 
 /world/New()
 	try
+		environment_assert(!world.port && !world.visibility && !world.OpenPort(0), "closed environment fixture")
 		config = new
+		config.webhook_can_fire = FALSE
+		config.ToRban = FALSE
 		var/obj/map_metadata/environment_probe/meta = new
 		meta.valid_weather_types = list(WEATHER_NONE, WEATHER_WET, WEATHER_EXTREME, WEATHER_SMOG)
 		world.maxx = text2num(world.params["size"])

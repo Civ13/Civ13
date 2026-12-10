@@ -12,16 +12,16 @@ For discarded rubbish and unrecoverable spent casings, see [abandoned item decay
 
 ## Repeatable isolated verification
 
-Use BYOND **516.1681** and a verified Python interpreter:
+Use the BYOND build pinned in `tools/byond/version.json` and a verified Python interpreter:
 
 ```text
-python-path tests/environment_sweeps/run.py --byond-bin byond-bin --baseline --size 128 --areas 256 --output-metadata baseline.json
+python-path tests/environment_sweeps/run.py --byond-bin byond-bin --baseline --current-rules --size 128 --areas 256 --output-metadata baseline.json
 python-path tests/environment_sweeps/run.py --byond-bin byond-bin --size 128 --areas 256 --compare-metadata baseline.json
 python-path tests/environment_sweeps/run.py --byond-bin byond-bin --size 128 --areas 256 --negative-control yield
 python-path tests/environment_sweeps/run.py --byond-bin byond-bin --size 128 --areas 256 --negative-control overlap
 ```
 
-The baseline is pinned to commit `9ea42a6c5269d4970672655460ca96a3a7ec07f6`. Git history must contain it. `--size 256 --areas 4096` exercises 131,072 turfs and actual shared lighting corners/color matrices, plus 4,096 synthetic areas across eight climates. These are representative workloads, not a clone of a particular map.
+The baseline replays `/process/time_of_day_change/fire`, `/proc/update_lighting` and `/proc/change_weather` from commit `9ea42a6c5269d4970672655460ca96a3a7ec07f6`. Git history must contain it. The paired comparison applies the temperate summer rain rule from [#6670](https://github.com/Civ13/Civ13/pull/6670) to the historical weather worker. Omit `--current-rules` to reproduce the original climate rules. Both builds use the current lighting initialization and game interfaces. `--size 256 --areas 4096` exercises 131,072 turfs and actual shared lighting corners/color matrices, plus 4,096 synthetic areas across eight climates. These are representative workloads, not a clone of a particular map.
 
 Normal world startup, map loading and outbound game systems are disabled. The fixture measures production sweep bodies and lighting calculations, verifies final colors/TOD, area/z exclusions and radiation behavior, latest-request behavior, released single workers and Wasteland effects through an injected spawner adapter. It compares complete outdoor/indoor weather state digests with the original source. Mutations remove yielding or the worker guard and must fail their respective contracts. Compilation alone is insufficient.
 
