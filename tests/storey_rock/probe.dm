@@ -532,6 +532,27 @@ var/storey_rock_probe_checks = 0
 	storey_rock_probe_assert(rock_gallery_held(prop_turf, hard_storey) && !rock_roof_warning(prop_turf, hard_storey), "hard_rock_stands_unpropped")
 	var/obj/structure/rock_face/fallen = rock_storey_fill(prop_turf, soft_storey)
 	storey_rock_probe_assert(fallen && fallen.rubble && !fallen.vein && !loft_at(prop_turf, soft_storey) && fallen.name == "fallen rock", "a_roof_fall_fills_the_tile_with_fallen_rock")
+	// Cave life: seeded guano heaps and mushrooms on cavern floors, coming back slowly.
+	var/guano_heaps = 0
+	var/mushroom_clumps = 0
+	var/list/life_made = list()
+	for (var/turf/T in block(locate(2, 2, 1), locate(29, 29, 1)))
+		var/obj/life = cave_life_lay(T, -11)
+		if (istype(life, /obj/structure/cave_guano))
+			guano_heaps++
+		else if (istype(life, /obj/structure/cave_mushrooms))
+			mushroom_clumps++
+		if (life)
+			life_made += life
+	storey_rock_probe_assert(guano_heaps && mushroom_clumps, "caverns_hold_guano_and_mushrooms")
+	var/obj/structure/cave_guano/heap = locate() in life_made
+	storey_rock_probe_assert(heap && heap.storey_fitting == -11 && (rock_cavern_jitter("caveguano", heap.x, heap.y, -11) < 0.03), "cave_life_follows_the_seed_on_its_storey")
+	storey_rock_probe_assert(cave_life_regrown(0, 1000, 3, 1000) == 0 && cave_life_regrown(0, 1000, 3, 1000 + 125 MINUTES) == 2 && cave_life_regrown(1, 1000, 3, 1000 + 600 MINUTES) == 3 && cave_life_regrown(2, 0, 3) == 3, "cave_life_comes_back_an_hour_at_a_time")
+	var/obj/structure/sink/puddle/nomosquitoes/cave/fish_pool = new(locate(3, 3, 1))
+	storey_rock_probe_assert(fish_pool.fish_left == 3 && ispath(/obj/item/weapon/reagent_containers/food/snacks/rawfish/cave, /obj/item/weapon/reagent_containers/food/snacks/rawfish), "pools_hold_blind_fish")
+	qdel(fish_pool)
+	for (var/obj/O in life_made)
+		qdel(O)
 	var/obj/structure/rock_face/bed_face = rock_face_make(locate(16, 15, 1), -3)
 	storey_rock_probe_assert(bed_face && findtext(bed_face.name, rock_strata_kinds()[rock_strata_at(bed_face.loc, -3)][1]) == 1, "a_face_is_named_for_its_bed")
 	map.rock_caverns = TRUE
