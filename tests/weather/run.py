@@ -5,8 +5,25 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import uuid
+
+
+BASELINE = 'e4967a4e0d5c430cf7b54095b67205ecca7a4f05'
+
+
+def extract_baseline(repo, stage):
+    # Keep the frozen thermal model and the rest of its game at the same revision.
+    with subprocess.Popen(['git', 'archive', '--format=tar', BASELINE], cwd=repo,
+                          stdout=subprocess.PIPE) as archive:
+        with archive.stdout as stream, tarfile.open(fileobj=stream, mode='r|') as tar:
+            tar.extractall(stage, filter='data')
+        if archive.wait():
+            raise RuntimeError('Could not extract the frozen weather game')
+    probe = Path('tests/weather/probe.dm')
+    (stage / probe.parent).mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(repo / probe, stage / probe)
 
 
 def main():
@@ -20,8 +37,19 @@ def main():
     root = Path(__file__).resolve().parents[2]
     (root / 'data').mkdir(exist_ok=True)
     logs = Path(tempfile.mkdtemp(prefix='weather-', dir=root / 'data'))
+    args.byond_bin = args.byond_bin.resolve()
+    if args.baseline:
+        with tempfile.TemporaryDirectory(prefix='civ13-weather-baseline-') as folder:
+            stage = Path(folder)
+            extract_baseline(root, stage)
+            run_probe(args, root, stage, logs)
+    else:
+        run_probe(args, root, root, logs)
+
+
+def run_probe(args, repo, root, logs):
     prefix = '.weather_' + uuid.uuid4().hex
-    generated = [root / (prefix + suffix) for suffix in ('.dme', '_world.dm', '.dmb', '.rsc', '_globals.dm', '_life.dm', '_species.dm', '_clothing.dm')]
+    generated = [root / (prefix + suffix) for suffix in ('.dme', '_world.dm', '.dmb', '.rsc', '_globals.dm', '_life.dm')]
     if any(path.exists() for path in generated):
         raise RuntimeError('Existing probe files must be preserved')
     flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
@@ -44,14 +72,7 @@ def main():
             'gvars_datum_in_built_vars = list()\n\tfor(var/key in exclude_these.vars)\n\t\tgvars_datum_in_built_vars += key\n\tgvars_datum_in_built_vars += list(')
         generated[4].write_text(globals_source, encoding='utf-8')
         source = source.replace('code\\controllers\\mc\\globals.dm', prefix + '_globals.dm')
-        if args.baseline:
-            for index, relative in ((5, 'code/game/mob/living/carbon/human/human_life.dm'),
-                                    (6, 'code/game/mob/living/carbon/human/species/species.dm'),
-                                    (7, 'code/game/objects/items/clothing/clothing.dm')):
-                baseline = subprocess.check_output(['git', 'show', 'e4967a4e0:' + relative], cwd=root, text=True)
-                generated[index].write_text(baseline, encoding='utf-8')
-                source = source.replace(relative.replace('/', '\\'), generated[index].name)
-        elif args.negative_control:
+        if args.negative_control:
             life = (root / 'code/game/mob/living/carbon/human/human_life.dm').read_text(encoding='utf-8')
             target = '/ 240) * (1 + cold_wetness)'
             if life.count(target) != 1:
@@ -62,9 +83,10 @@ def main():
         if args.baseline:
             source = '#define WEATHER_BASELINE\n' + source
         generated[0].write_text(source, encoding='utf-8')
-        commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
-        (logs / 'tested.patch').write_text(subprocess.check_output(['git', 'diff'], cwd=root, text=True), encoding='utf-8')
-        pin = json.loads((root / 'tools/byond/version.json').read_text(encoding='utf-8'))['version']
+        commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip()
+        source_commit = BASELINE if args.baseline else commit
+        (logs / 'tested.patch').write_text(subprocess.check_output(['git', 'diff'], cwd=repo, text=True), encoding='utf-8')
+        pin = json.loads((repo / 'tools/byond/version.json').read_text(encoding='utf-8'))['version']
         compiler = args.byond_bin / ('dm.exe' if os.name == 'nt' else 'DreamMaker')
         daemon = args.byond_bin / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')
         build = subprocess.run([str(compiler), '-max_errors', '0', str(generated[0])], cwd=root,
@@ -79,7 +101,7 @@ def main():
         shutil.copytree(root / 'config', logs / 'config')
         result = subprocess.run([str(daemon), str(logs / generated[2].name),
                                  *(['-invisible', '-close'] if os.name == 'nt' else []),
-                                 '-trusted', '-params', f'tested_commit={commit}&byond_pin={pin}', '-log', 'runtime.log'], cwd=logs,
+                                 '-trusted', '-params', f'tested_commit={commit}&source_commit={source_commit}&byond_pin={pin}', '-log', 'runtime.log'], cwd=logs,
                                 capture_output=True, text=True, timeout=int(os.environ.get("WEATHER_TIMEOUT", "300")), creationflags=flags)
         runtime = (logs / 'runtime.log').read_text(encoding='utf-8', errors='replace')
         print(f'Daemon exit={result.returncode}; stdout={result.stdout}; stderr={result.stderr}', flush=True)
