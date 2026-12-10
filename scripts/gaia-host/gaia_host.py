@@ -840,6 +840,8 @@ def check_save(saves):
         marker = (saves / 'save_complete.txt').read_text(encoding='utf-8-sig').strip()
     except (OSError, ValueError):
         raise Refused('the save has no readable round.json and save_complete.txt')
+    if not isinstance(state, dict):
+        raise Refused('round.json is not a JSON object')
     match = MARKER.match(marker)
     if not match or state.get('generation') != marker or str(state.get('version')) != match.group(1):
         raise Refused('the save marker does not match round.json')
@@ -860,6 +862,8 @@ def check_save(saves):
             intent = json.loads(intent_path.read_text(encoding='utf-8-sig'))
         except ValueError:
             raise Refused('restart_intent.json is unreadable')
+        if not isinstance(intent, dict):
+            raise Refused('restart_intent.json is not a JSON object')
         if intent.get('generation') != marker:
             raise Refused('restart_intent.json belongs to another save')
     return marker

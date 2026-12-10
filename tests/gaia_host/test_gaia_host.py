@@ -1544,6 +1544,17 @@ class ForcedStopTests(GaiaHostTests):
         self.assertIn('save_refused', self.host.unlock())
         self.assertIn('last_refusal', json.loads(self.host.watchdog_file.read_text()))
 
+    def test_unlock_reports_save_metadata_that_is_not_a_json_object(self):
+        saves = self.repo / 'map_saves'
+        for name in ('round.json', 'restart_intent.json'):
+            for content in ('[]', 'null', '"unexpected"'):
+                with self.subTest(name=name, content=content):
+                    write_save(saves, intent=MARKER)
+                    (saves / name).write_text(content, encoding='utf-8')
+                    answer = self.host.unlock()
+                    self.assertEqual(name + ' is not a JSON object', answer['save_refused'])
+                    self.assertNotIn('save', answer)
+
     def test_unlock_refuses_a_running_server_unless_forced(self):
         saves = self.repo / 'map_saves'
         write_save(saves)
