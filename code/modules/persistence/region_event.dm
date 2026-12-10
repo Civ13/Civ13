@@ -341,7 +341,11 @@ var/global/list/event_stash_registry = list()
 			region_event.save_origins()
 		return
 	if(region_event_world()) return
-	if(!QDELETED(S) && C && C.mob && C.mob == S.body())
+	if(QDELETED(S) || !departing_body || S.body() != departing_body) return
+	if(!C || !C.mob)
+		// Reclaim releases this body later. The refused trip never left its tile.
+		S.return_mode = EVENT_RETURN_SPOT
+	else if(C.mob == departing_body)
 		S.release(EVENT_RETURN_SPOT)
 		to_chat(C, SPAN_WARNING("The way to the event is closed, so you stay here."))
 		message_admins("Event: [ckey] could not be linked to [id]; their character stays here.")
