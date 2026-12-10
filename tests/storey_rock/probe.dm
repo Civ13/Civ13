@@ -463,6 +463,27 @@ var/storey_rock_probe_checks = 0
 	var/walker_burn = walker.getBurnLoss()
 	gas.ignite()
 	storey_rock_probe_assert(miner.getBurnLoss() > miner_burn && walker.getBurnLoss() == walker_burn && QDELETED(gas), "the_blast_burns_only_the_gallery")
+	// Tapping gas: a bore finds the shallowest pocket; a gas wellhead draws a finite reserve.
+	var/gas_depth = rock_gas_depth_at(gas_turf, 33)
+	var/shallower = FALSE
+	for (var/d = 3 to gas_depth - 1)
+		if (rock_gas_cell(gas_turf, -d))
+			shallower = TRUE
+	storey_rock_probe_assert(gas_depth >= 3 && gas_depth <= -gas_storey && rock_gas_cell(gas_turf, -gas_depth) && !shallower, "bores_find_the_shallowest_pocket")
+	storey_rock_probe_assert(!rock_gas_depth_at(gas_turf, gas_depth - 1), "a_short_rig_misses_a_deeper_pocket")
+	var/turf/well_turf = locate(28, 28, 1)
+	var/obj/structure/gas_works/gas_wellhead/gas_well = new(well_turf)
+	gas_well.reserve = 100
+	gas_well.reserve_max = 100
+	storey_rock_probe_assert(gas_well.work() && gas_well.reagents.get_reagent_amount("methane") == 3 && gas_well.reserve == 97, "a_wellhead_fills_with_natural_gas")
+	gas_well.reserve = 10
+	storey_rock_probe_assert(gas_well.flow() == 1, "pressure_falls_as_the_pocket_empties")
+	gas_well.reserve = 0
+	storey_rock_probe_assert(!gas_well.work(), "a_spent_pocket_gives_nothing")
+	storey_rock_probe_assert(gas_wellhead_near(locate(24, 28, 1)) == gas_well && !gas_wellhead_near(locate(10, 10, 1)), "one_wellhead_drains_a_pocket")
+	storey_rock_probe_assert(gas_well.fluid_supplies("methane") && gas_lamp_fuel(gas_well.reagents) == "methane", "natural_gas_pipes_and_burns_in_lamps")
+	storey_rock_probe_assert(gas_pocket_reserve(gas_turf, gas_depth) == gas_pocket_reserve(gas_turf, gas_depth) && gas_pocket_reserve(gas_turf, gas_depth) >= 20000, "pocket_reserves_come_from_the_seed")
+	qdel(gas_well)
 	map.rock_caverns = TRUE
 	map.rock_caverns = FALSE
 	var/hollow = 0

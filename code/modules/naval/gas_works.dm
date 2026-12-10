@@ -26,7 +26,7 @@
 #define GAS_OXYGEN_DOSE 10
 
 var/global/list/gas_works = list()
-var/global/list/stored_gases = list("hydrogen", "helium", "oxygen")
+var/global/list/stored_gases = list("hydrogen", "helium", "oxygen", "methane")
 var/global/list/lifting_gases = list("hydrogen", "helium")
 
 /// Returns the lowercase name of the gas with the given reagent id.
@@ -354,7 +354,7 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 // Helium drawn from the natural gas of an oil well.
 /obj/structure/gas_works/helium_separator
 	name = "helium separator"
-	desc = "A tall cold column. Set beside a working oil well and cabled to power, it draws off the well's natural gas and freezes out everything but a trickle of helium."
+	desc = "A tall cold column. Set beside a working oil well or a gas wellhead and cabled to power, it draws off the well's natural gas and freezes out everything but a trickle of helium."
 	base_state = "helium_separator"
 	icon_state = "helium_separator"
 	shows_work = FALSE
@@ -365,6 +365,9 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 	for (var/obj/structure/oilwell/W in range(1, src))
 		if (W.has_source())
 			return W
+	for (var/obj/structure/gas_works/gas_wellhead/G in range(1, src))
+		if (G.reserve > 0)
+			return G
 	return null
 
 /obj/structure/gas_works/helium_separator/work()
@@ -376,7 +379,7 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 /obj/structure/gas_works/helium_separator/examine(mob/user, distance)
 	..(user, distance)
 	if (!well())
-		to_chat(user, SPAN_WARNING("No working oil well stands beside it."))
+		to_chat(user, SPAN_WARNING("No working oil well or gas wellhead stands beside it."))
 
 // ---- The gas holder ----
 

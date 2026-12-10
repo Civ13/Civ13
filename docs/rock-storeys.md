@@ -142,6 +142,28 @@ reservoir (about a third of it, by jitter).
 - Firedamp set off on a rock storey does not explode the tile: `rock_gas_blast`
   burns (up to 36) and knocks down everyone within 3 tiles on that storey.
 
+## Tapping gas
+
+`natural_gas_wells.dm`. Gas pockets are tapped from the land with the oil
+derrick or rotary rig (`oil_drilling.dm`).
+
+- `bore_aim`: with no oil field within the rig's reach, the bore aims for the
+  shallowest pocket under it (`rock_gas_depth_at(T, reach)`, storeys -3 down).
+- `finish_bore` calls `strike_gas` when no oil was reached. It leaves a
+  `gas_wellhead`, or says the cuttings smell of gas when a pocket lies deeper
+  than the rig reaches (down to 33), or gives no strike when a gas wellhead
+  within 8 tiles already drains the pocket.
+- The gas wellhead is gas works: each pipe step it fills its store with
+  `methane` (natural gas) from a saved `reserve` (20000-40000 units plus 1000
+  per storey of depth, from the land's seed). Flow is 3 units at full
+  pressure, falling with the reserve to 1. Gasbags, hoses and pipes take it,
+  since `methane` is now one of the `stored_gases`.
+- A cable-tool derrick's strike blows out for a minute, losing 2000 units, and
+  burns the tiles round the bore if a flame is within 2 tiles. A rotary rig's
+  casing holds it.
+- Gas lamps burn natural gas as well as town gas (`gas_lamp_fuel`), and a
+  helium separator works beside a gas wellhead with gas left.
+
 ## Cave animals
 
 `storey_cave_fauna.dm`. Bats (`/mob/living/simple_animal/blackbat/cave`) roost
