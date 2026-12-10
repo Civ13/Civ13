@@ -301,7 +301,7 @@
 			return
 		if (choice != "Title" || QDELETED(src) || !user.Adjacent(src))
 			return
-		var/title = player_input(user, "What should this map be called?", "Title the map", name, "text", null, TRUE)
+		var/title = player_input(user, "What should this map be called?", "Title the map", html_decode(name), "text", null, TRUE)
 		title = sanitize(title, MAX_NAME_LEN)
 		if (!title || QDELETED(src) || !user.Adjacent(src))
 			return
@@ -339,10 +339,11 @@
 		py = CEILING(T.y / chart_cell, 1)
 		here = "The red mark is where you stand."
 	var/scale = map_scale()
-	var/list/html = list("<html><head><meta charset='utf-8'><title>[html_encode(name)]</title><style>")
+	var/display_title = html_encode(html_decode(name))
+	var/list/html = list("<html><head><meta charset='utf-8'><title>[display_title]</title><style>")
 	html += "body{background:#3b2f22;color:#e8dcc0;font-family:Georgia,serif;margin:12px}canvas{border:3px solid #6b4f2e;image-rendering:pixelated;display:block}"
 	html += ".k{display:inline-block;width:10px;height:10px;margin:0 3px 0 8px;border:1px solid #222}</style></head><body>"
-	html += "<b>[html_encode(name)]</b> - [html_encode(chart_label)], [explored_percent()]% drawn. [here] North is up.<br><br>"
+	html += "<b>[display_title]</b> - [html_encode(chart_label)], [explored_percent()]% drawn. [here] North is up.<br><br>"
 	if (editing)
 		html += map_toolbar_html()
 	html += "<canvas id='m' width='[chart_cols * scale]' height='[chart_rows * scale]'></canvas><div style='margin-top:8px;font-size:12px'>"
