@@ -126,11 +126,21 @@
 /proc/craft_storage_take_to_hand(mob/living/human/H, obj/item/I)
 	if (QDELETED(H) || QDELETED(I) || (H.get_active_hand() && H.get_inactive_hand()))
 		return FALSE
+	var/atom/S = I.loc
+	var/original_layer = I.layer
+	var/original_plane = I.plane
 	if (!craft_storage_take_out(I, H))
 		return FALSE
 	I.pickup(H)
 	if (H.put_in_active_hand(I) || H.put_in_inactive_hand(I))
 		return TRUE
+	// The item never entered a hand. Return it directly to its original holder.
+	if (!QDELETED(I) && I.loc == H && !QDELETED(S) && I.forceMove(S) && !QDELETED(I) && I.loc == S)
+		I.layer = original_layer
+		I.plane = original_plane
+		if (istype(S, /obj/item/weapon/storage))
+			I.on_enter_storage(S)
+		craft_storage_refresh(S)
 	if (!QDELETED(I) && I.loc == H)
 		I.forceMove(get_turf(H))
 	return FALSE
