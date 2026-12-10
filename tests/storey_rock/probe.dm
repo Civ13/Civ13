@@ -633,6 +633,22 @@ var/storey_rock_probe_checks = 0
 	storey_rock_probe_assert(sea_face_weeps(sea_far, -5) && !sea_face_weeps(sea_far, far_bed - 1) && !sea_face_weeps(sea_shore, -5), "faces_weep_by_the_sea")
 	storey_rock_probe_assert(sea_seabed_storey(sea_far) == far_bed && sea_far.sea_seabed_cache == far_bed && sea_shore.sea_seabed_cache == 1, "seabed_cached")
 	storey_rock_probe_assert(findtext(sea_depth_text(sea_far), "storeys down") && !sea_depth_text(sea_shore), "depth_text")
+	// 4-way rings: a tile 3 across and 3 up from the land's corner is 6 steps out.
+	var/turf/sea_corner_land = locate(15, 25, 1)
+	sea_corner_land = sea_corner_land.ChangeTurf(/turf/floor/plating/storey_rock_probe)
+	storey_rock_probe_assert(sea_land_distance(locate(18, 28, 1)) == 6, "four_way_distance [sea_land_distance(locate(18, 28, 1))]")
+	var/turf/sea_iced = locate(16, 25, 1)
+	sea_iced = sea_iced.ChangeTurf(/turf/floor/beach/water/ice)
+	storey_rock_probe_assert(sea_land_distance(locate(17, 25, 1)) == 2, "ice_counts_as_water")
+	// A gallery dug under the water's bottom stays dry, whatever the bottom works out to later.
+	rock_index_dug(sea_far, far_bed + 1, TRUE)
+	storey_rock_probe_assert(!sea_storey_is_water(sea_far, far_bed + 1) && sea_storey_is_water(sea_far, far_bed), "dug_storey_stays_dry")
+	rock_index_dug(sea_far, far_bed + 1, FALSE)
+	var/mob/living/human/storey_rock_probe/miner = storey_rock_probe_actor(28, 12, "Moss")
+	var/obj/structure/loft/cellar/rock/miner_floor = rock_storey_open(locate(28, 12, 1), -30)
+	miner.loft_board(miner_floor)
+	miner.handle_drowning()
+	storey_rock_probe_assert(!miner.drowning && !miner.water_overlay && miner.swim_tiredness == 0, "miner_under_the_sea_stays_dry")
 
 /world/New()
 	OpenPort("none")

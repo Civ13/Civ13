@@ -41,22 +41,21 @@
 /proc/sea_column_water(turf/T)
 	return istype(T, /turf/floor/beach/water/deep) && !istype(T, /turf/floor/beach/water/deep/saltwater/underwater)
 
-/// Returns how many tiles T lies from the nearest tile on its level that is not deep water, up to SEA_ABYSS_FAR.
+/// Returns TRUE when T counts as water, not land, for how far the land is: deep water, or ice over it (so the bottom stays put as the sea freezes and thaws).
+/proc/sea_distance_water(turf/T)
+	return sea_column_water(T) || istype(T, /turf/floor/beach/water/ice)
+
+/// Returns how many 4-way steps T lies from the nearest tile on its level that is not water (sea_distance_water), up to SEA_ABYSS_FAR. The same rings as the sea layer's zones (seabed_zone_pass).
 /proc/sea_land_distance(turf/T)
 	for (var/r in 1 to SEA_ABYSS_FAR)
-		var/minx = T.x - r
-		var/maxx = T.x + r
-		var/miny = T.y - r
-		var/maxy = T.y + r
-		for (var/x in max(1, minx) to min(world.maxx, maxx))
-			if (miny >= 1 && !sea_column_water(locate(x, miny, T.z)))
+		for (var/dx in -r to r)
+			var/x = T.x + dx
+			if (x < 1 || x > world.maxx)
+				continue
+			var/dy = r - abs(dx)
+			if (T.y + dy <= world.maxy && !sea_distance_water(locate(x, T.y + dy, T.z)))
 				return r
-			if (maxy <= world.maxy && !sea_column_water(locate(x, maxy, T.z)))
-				return r
-		for (var/y in max(1, miny + 1) to min(world.maxy, maxy - 1))
-			if (minx >= 1 && !sea_column_water(locate(minx, y, T.z)))
-				return r
-			if (maxx <= world.maxx && !sea_column_water(locate(maxx, y, T.z)))
+			if (dy && T.y - dy >= 1 && !sea_distance_water(locate(x, T.y - dy, T.z)))
 				return r
 	return SEA_ABYSS_FAR
 
@@ -101,9 +100,9 @@
 	seabed += round((noise - 0.5) * 2 * SEA_NOISE_STOREYS, 1)
 	return clamp(seabed, SEA_ABYSS_BOTTOM, SEA_SHELF_TOP)
 
-/// Returns TRUE when storey under T is open water: from -1 down to the seabed storey.
+/// Returns TRUE when storey under T is open water: from -1 down to the seabed storey. A gallery dug there stays dry whatever the bottom works out to later.
 /proc/sea_storey_is_water(turf/T, storey)
-	if (!isnum(storey) || storey >= 0)
+	if (!isnum(storey) || storey >= 0 || rock_dug(T, storey))
 		return FALSE
 	var/seabed = sea_seabed_storey(T)
 	return seabed && storey >= seabed

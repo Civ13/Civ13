@@ -705,6 +705,18 @@
 			adjustOxyLoss(10)
 		life_water_refresh()
 		return
+	// Dug into the rock under deep water (storey_sea_columns.dm): the gallery is dry.
+	if (loft_floor && loft_floor.earth_bound && istype(T, /turf/floor/beach/water/deep))
+		drowning = FALSE
+		if (water_overlay)
+			water_overlay = FALSE
+			if (plane == FLOOR_PLANE)
+				plane = GAME_PLANE
+			if (!on_fire)
+				overlays_standing[25] = null
+		swim_rest()
+		life_water_refresh()
+		return
 	// Floating: a lifejacket, a life ring held (naval/life_ring.dm), or a
 	// sealed diving suit with its weights dropped.
 	if ((istype(wear_suit, /obj/item/clothing/suit/lifejacket) || holds_life_ring() || seabed_diving_rating()) && istype(T, /turf/floor/beach/water/deep) && !T.iscovered())
