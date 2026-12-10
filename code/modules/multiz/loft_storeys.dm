@@ -1112,6 +1112,9 @@ var/global/list/loft_treads = null
 			if (!QDELETED(src))
 				qdel(src)
 			return TRUE
+		// Fragments stay at the height where the burst started.
+		if (is_shrapnel)
+			return FALSE
 		// Off the loft's floor, out over the room.
 		loft_storey = 0
 		return FALSE
@@ -1198,6 +1201,8 @@ var/global/list/loft_treads = null
 	if (isliving(AM))
 		var/mob/living/L = AM
 		return !(loft_storey || L.loft_floor) || storey_of(L) == loft_storey
+	if (isobj(AM) && is_shrapnel)
+		return !istype(AM, /obj/structure/loft) && storey_of(AM) == loft_storey
 	if (isobj(AM) && (loft_storey || AM.invisibility))
 		return !loft_shot_passes(AM)
 	return TRUE

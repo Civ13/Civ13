@@ -132,7 +132,7 @@
 		explosion(src,1,1,light_range,1,sound=explosion_sound)
 		damage_hull(T)
 	if (!ismob(loc))
-		fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name, TRUE)
+		fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name, TRUE, storey_of(src))
 
 	spawn (5)
 		qdel(src)
@@ -155,7 +155,7 @@
 // turfs than fragments, fire one projectile per fragment at evenly spaced
 // ring turfs instead; the ring still covers every direction.
 /// Fires num_fragments fragments of fragment_type outward from T in a ring of spread_range.
-/proc/fragment_burst(turf/T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, shot_from, hit_source_mobs = FALSE)
+/proc/fragment_burst(turf/T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, shot_from, hit_source_mobs = FALSE, source_storey = 0)
 	// getcircle repeats the turfs where its octants meet, and off-map points are null.
 	var/list/target_turfs = list()
 	for (var/turf/ring in getcircle(T, spread_range))
@@ -182,7 +182,7 @@
 		P.pellets = fragments_per_projectile
 		P.range_step = damage_step
 		P.shot_from = shot_from
-		P.launch_fragment(TT)
+		P.launch_fragment(TT, source_storey)
 		if (hit_source_mobs)
 			for (var/mob/living/L in T)
 				P.attack_mob(L, 0, 0)
@@ -873,7 +873,7 @@
 	if(!T) return
 
 	if (active)
-		explosion(T,3,3,3,3)
+		explosion(src,3,3,3,3)
 		for(var/obj/structure/vehicleparts/frame/F in range(1,T))
 			for (var/mob/M in F.axis.transporting)
 				shake_camera(M, 3, 3)
@@ -1063,10 +1063,10 @@
 	spawn(explosion_timer)
 		if (prob(reliability))
 			var/turf/T = get_turf(src)
-			qdel(src)
 			explosion(src, devastation_range, heavy_impact_range, light_impact_range, flash_range, sound = explosion_sound)
 			if (!ismob(loc))
-				fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name)
+				fragment_burst(T, fragment_type, num_fragments, fragment_damage, damage_step, spread_range, name, source_storey = storey_of(src))
+			qdel(src)
 	return
 
 /obj/structure/payload/attackby(obj/item/W as obj, mob/user as mob)

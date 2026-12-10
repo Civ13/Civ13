@@ -18,8 +18,12 @@
 /mob/living/human/sf_fixture
 	m_intent = "stealth"
 	var/mood_gain = 0
+	var/fragment_hits = 0
 /mob/living/human/sf_fixture/New()
 	return
+/mob/living/human/sf_fixture/bullet_act(obj/item/projectile/P, def_zone)
+	fragment_hits++
+	return FALSE
 /mob/living/human/sf_fixture/adaptStat(stat, amount)
 	return
 /mob/living/human/sf_fixture/update_body(update_icons = 1, forced = FALSE)
@@ -102,3 +106,22 @@ var/sf_runtime_error = FALSE
 	var/obj/structure/se_crate/b3 = new(T)
 	se_blast(T, T, 2, 0, 2)
 	sf_check(QDELETED(b3), "a ground blast still destroys the room")
+
+	// Exercise the actual fragment launch and immediate hit path. People sharing
+	// map coordinates must only be hit by fragments on their own storey.
+	var/turf/origin = locate(3, 3, 1)
+	var/turf/gap = locate(4, 3, 1)
+	var/obj/structure/loft/upper_floor = new(origin)
+	upper_floor.loft_register()
+	var/mob/living/human/sf_fixture/upper_person = new(origin)
+	upper_person.loft_floor = upper_floor
+	var/mob/living/human/sf_fixture/ground_person = new(origin)
+	fragment_burst(origin, /obj/item/projectile/bullet/pellet/fragment, 1, 10, 1, 2, "fixture", TRUE, storey_of(upper_person))
+	sf_check(upper_person.fragment_hits > 0 && ground_person.fragment_hits == 0, "loft fragments hit the loft occupant, not the ground occupant on the same tile")
+	var/upper_hits = upper_person.fragment_hits
+	var/obj/item/projectile/bullet/pellet/fragment/fragment = new(origin)
+	fragment.launch_fragment(gap, storey_of(upper_person))
+	fragment.loft_shot_enter(gap)
+	sf_check(fragment.loft_storey == 1 && !fragment.loft_shot_reaches(ground_person), "fragments keep their storey over an open loft edge")
+	fragment_burst(origin, /obj/item/projectile/bullet/pellet/fragment, 1, 10, 1, 2, "fixture", TRUE)
+	sf_check(upper_person.fragment_hits == upper_hits && ground_person.fragment_hits > 0, "ground fragments hit the ground occupant, not the loft occupant")
