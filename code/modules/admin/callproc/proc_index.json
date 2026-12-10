@@ -19461,6 +19461,7 @@
 ":sea_chart": ["z", "Returns the sea chart for level z, creating it if needed, or null if z is not a valid level."],
 ":sea_chart_record_valid": ["list/R", "Returns TRUE when R is a valid saved sea chart record."],
 ":sea_chart_restore": ["list/R, atom/where", "Recreates a saved sea chart item at where from record R."],
+":sea_column_salt": ["turf/T", "Returns TRUE when T's water column is salt (the sea), open or frozen over."],
 ":sea_column_water": ["turf/T", "Returns TRUE when T is deep water on the surface that has a water column under it (not the sea layer's own water)."],
 ":sea_contact_name": ["obj/structure/vehicleparts/axis/A, party = null", "Returns the display name of the boat or ship at axis A, marking it as ours when it belongs to the given party."],
 ":sea_crafts_in": ["n", "Returns the list of crafts whose origin lies in cell n."],
