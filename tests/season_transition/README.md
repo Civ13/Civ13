@@ -21,20 +21,25 @@ After native launches are authorized, run equal-workload parity pairs, separate
 adversarial request scenarios, and both required negative controls:
 
 ```
-<PYTHON> tests/season_transition/run.py --byond-bin <516.1681-bin> --mode baseline --output <fresh-baseline.json>
+<PYTHON> tests/season_transition/run.py --byond-bin <516.1681-bin> --mode baseline --current-rules --output <fresh-baseline.json>
 <PYTHON> tests/season_transition/run.py --byond-bin <516.1681-bin> --mode candidate --output <fresh-candidate.json>
 <PYTHON> tests/season_transition/compare.py <baseline.json> <candidate.json> --max-gap-ds 10
 <PYTHON> tests/season_transition/run.py --byond-bin <516.1681-bin> --requests --output <fresh-requests.json>
 <PYTHON> tests/season_transition/run.py --byond-bin <516.1681-bin> --negative-control yield --output <fresh-yield.json>
 <PYTHON> tests/season_transition/run.py --byond-bin <516.1681-bin> --negative-control clock --output <fresh-clock.json>
-<PYTHON> tests/season_transition/run.py --byond-bin <516.1681-bin> --mode baseline --size largest --negative-control legacy-loop --output <fresh-largest-baseline.json>
+<PYTHON> tests/season_transition/run.py --byond-bin <516.1681-bin> --mode baseline --current-rules --size largest --negative-control legacy-loop --output <fresh-largest-baseline.json>
 <PYTHON> tests/season_transition/run.py --byond-bin <516.1681-bin> --mode candidate --size largest --output <fresh-largest-candidate.json>
 <PYTHON> tests/season_transition/compare.py <largest-baseline.json> <largest-candidate.json> --allow-legacy-loop-baseline --max-gap-ds 10
 ```
 
 Largest geometry is 660 x 550 x 1 (363,000 turfs), with 20,000 inert objects and
-80 inert mobs. Four sequential natural seasons compare against immutable baseline
-`e3c8d02f31f1a23c1320eaec949fb4af56e964f3`. The executable comparator rejects
+80 inert mobs. For comparisons against today's game, use `--mode baseline
+--current-rules`. The independent eager traversal starts with `e3c8d02f31f1a23c1320eaec949fb4af56e964f3`. The fixture applies `current_rules.patch` to that frozen source. The patch
+removes the 16 snow terrain loops retired by [#3300](https://github.com/Civ13/Civ13/pull/3300)
+and updates the two fall wet-weather calls changed by [#4952](https://github.com/Civ13/Civ13/pull/4952).
+The area helper and metadata fields still come from the original revision.
+The original eager workload remains available with `--mode baseline` alone.
+Receipts identify the rules used by each workload. The executable comparator rejects
 final ordered per-season terrain hashes, RNG threshold order/count, weather/tree/
 announcement traces or clocks that differ. Small fixtures additionally compare every
 ordered terrain replacement (coordinates and old/new type), icon update and probability
@@ -48,7 +53,13 @@ its observed positive/zero pauses and completion times.
 That ceiling is a fixture acceptance bound, not a production server SLO.
 
 Parity pairs use generated phase waits of `30 + original / 10` deciseconds,
-with identical scaling on both sizes and modes. Separate request runs use divisor 100 to shorten dormant waits and do not establish
+on both sizes, except for the two fall deadlines on opposite sides of a yielding
+terrain scan. Current-rules comparisons preserve those delays from production:
+the tree callback is scheduled for 900 ds before starting the scan, and the
+first wet-weather callback is scheduled for 100 ds after completing it. Applying
+the general adapter would cut the 800-ds separation to 80 ds while leaving the
+scan at full cost. The original historical-only mode retains its former adapter.
+Separate request runs use divisor 100 to shorten dormant waits and do not establish
 ordered phase parity. Negative controls retain divisor 10. Recurring timers use a distinct 210-decisecond adapter. Each result
 records these adapters and the 900-second daemon deadline. The comparator keeps
 strict callback order checks; it must reject an acceleration-induced mismatch.
@@ -71,7 +82,7 @@ readiness and a pre-cycle tick establish the timestamp before each measured wind
 identify original/generated sources, HEAD and tracked patch. Metrics describe this
 synthetic fixture and cannot establish full-server performance or memory improvements.
 
-The immutable largest baseline triggers BYOND's native loop guard in `seasons`.
+The historical largest baseline triggers BYOND's native loop guard in `seasons`.
 `--negative-control legacy-loop` explicitly requires that complete recognized guard,
 the exact `seasons(0, 0, 1)` startup call stack, no other diagnostics and complete
 four-cycle evidence. It is limited to baseline + largest without request scenarios.
