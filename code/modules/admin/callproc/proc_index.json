@@ -13488,7 +13488,7 @@
 "/obj/structure/vehicleparts/axis/aircraft:terrain_warning": ["", "Warns the pilot of high terrain ahead, with a cooldown. Returns TRUE when a warning was given."],
 "/obj/structure/vehicleparts/axis/aircraft:too_heavy_to_fly": ["force = FALSE", "Returns TRUE when the load is above what the aircraft can fly with."],
 "/obj/structure/vehicleparts/axis/aircraft:towed_flight_tick": ["", "Hook run each flight tick for a towed aircraft. Does nothing by default."],
-"/obj/structure/vehicleparts/axis/aircraft:try_takeoff": ["", "Tries to take off, refusing with a message to the pilot when something prevents it."],
+"/obj/structure/vehicleparts/axis/aircraft:try_takeoff": ["require_roll = FALSE", "Tries to take off, optionally checking the completed ground roll against the fresh load."],
 "/obj/structure/vehicleparts/axis/aircraft:update_altitude": ["", "Updates the aircraft's altitude and flight state for the current tick."],
 "/obj/structure/vehicleparts/axis/aircraft:update_flight_visuals": ["", "Refreshes the visual effects of flight, currently the ground shadows."],
 "/obj/structure/vehicleparts/axis/aircraft:update_shadows": ["", "Creates, moves or removes the ground shadows of the aircraft's frames depending on altitude."],
