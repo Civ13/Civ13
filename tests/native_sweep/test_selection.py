@@ -37,8 +37,8 @@ class SelectionTests(unittest.TestCase):
                                    'tests/process_snapshot_ownership/run.py')
         self.assertEqual(result.returncode, 0, result.stderr)
         names = [line.split()[0] for line in result.stdout.splitlines()]
-        self.assertIn('tests/process_snapshot_ownership/run.py', names)
-        self.assertEqual(names.count('tests/process_replacement/run.py'), 1)
+        self.assertEqual(names, ['tests/process_replacement/run.py',
+                                 'tests/process_snapshot_ownership/run.py'])
 
 
 if __name__ == '__main__':
