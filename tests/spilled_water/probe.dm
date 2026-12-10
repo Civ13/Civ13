@@ -6,12 +6,36 @@
 var/list/cardinal = list(NORTH, SOUTH, EAST, WEST)
 var/list/failed_labels = list()
 var/checks = 0
+// The fixture advances evaporation on demand. The callback and its target
+// are production code. All five-by-five world tiles are free of drains.
+var/list/pending_dry_ticks = list()
+
+/proc/addtimer(datum/callback/C, delay, flags)
+	if(flags != TIMER_STOPPABLE)
+		CRASH("Expected stoppable puddle timer")
+	pending_dry_ticks[C] = delay
+	return C
+
+/proc/deltimer(datum/callback/C)
+	pending_dry_ticks -= C
+
+/proc/fire_dry_tick(datum/callback/C)
+	if(C && (C in pending_dry_ticks))
+		pending_dry_ticks -= C
+		C.Invoke()
+
+/proc/floor_drain_take_puddle(obj/effect/flooding/F)
+	return FALSE
 
 /world
+	visibility = 0
 	maxx = 5
 	maxy = 5
 	maxz = 1
 	turf = /turf/fixture_dirt
+
+/world/OpenPort(port)
+	return FALSE
 
 /turf/fixture_dirt
 	icon = 'icons/turf/beach.dmi'
@@ -61,6 +85,7 @@ var/checks = 0
 		run_probe()
 
 /proc/run_probe()
+	check("fixture is closed", !world.port && !world.visibility)
 	var/turf/C = locate(3, 3, 1)
 	var/turf/E = locate(4, 3, 1)
 	var/turf/W = locate(2, 3, 1)
@@ -98,10 +123,16 @@ var/checks = 0
 
 	// Scooped up or dried: the neighbour regains its edge, the turf is clean.
 	qdel(Q)
+	check("removed neighbour and merged spill canceled their timers", pending_dry_ticks.len == 1 && (P.evaporation_timer in pending_dry_ticks))
 	check("drying puddle leaves the tile", !puddle_on(E))
 	check("neighbour regains its edge", P.overlays.len == 5)
 	check("dried tile keeps only its own overlay", only_own_overlay(E))
-	qdel(P)
+	var/datum/callback/dry_tick = P.evaporation_timer
+	check("evaporation scheduled for ten minutes", pending_dry_ticks[dry_tick] == 6000)
+	fire_dry_tick(dry_tick)
+	check("first dry tick leaves one drawn layer", P.flood_level == 1 && P.overlays.len == 5 && only_own_overlay(C))
+	check("next dry tick replaced the previous timer", P.evaporation_timer != dry_tick && pending_dry_ticks.len == 1 && pending_dry_ticks[P.evaporation_timer] == 6000)
+	fire_dry_tick(P.evaporation_timer)
 	check("last puddle gone", !puddle_on(C))
 	check("dry dirt shows no water", only_own_overlay(C))
 	check("grass beside it never changed", W.overlays.len == 0)
