@@ -1877,6 +1877,59 @@ var/global/orbit_failures = 0
 	L.propellant = 150
 	return S
 
+/datum/agent_character/gps_waypoint_probe
+	var/obj/item/gps_receiver/receiver
+	var/custom_label
+	var/save_during_prompt = FALSE
+
+/datum/agent_character/gps_waypoint_probe/proc/choose(action)
+	pending_choice = action
+	pending_choice_until = world.time + 30
+	receiver.attack_self(receiver.loc)
+
+/datum/agent_character/gps_waypoint_probe/answer_prompt(message, title, default, kind, list/choices, can_cancel)
+	if (title == "GPS receiver")
+		if (kind == "text")
+			if (save_during_prompt)
+				save_during_prompt = FALSE
+				var/mob/user = receiver.loc
+				user.loc = locate(5, 1, 1)
+				choose("Save waypoint")
+			return isnull(custom_label) ? default : custom_label
+		if (message == "Forget which waypoint?")
+			return "Waypoint 2"
+	return ..()
+
+/proc/orbit_gps_waypoint_checks()
+	var/mob/user = new /mob/orbit_tester(locate(1, 1, 1))
+	var/datum/agent_character/gps_waypoint_probe/A = new
+	var/obj/item/gps_receiver/receiver = new(user)
+	A.receiver = receiver
+	agent_characters[user] = A
+	for (var/i in 1 to 3)
+		user.loc = locate(i, 1, 1)
+		A.choose("Save waypoint")
+	orbit_check("accepting GPS defaults saves three destinations", length(receiver.waypoints), 3)
+	A.choose("Forget waypoint")
+	orbit_check("forgetting a waypoint frees its label", ("Waypoint 2" in receiver.waypoints), FALSE)
+	user.loc = locate(4, 1, 1)
+	A.choose("Save waypoint")
+	orbit_check("the third waypoint keeps its original coordinates", receiver.waypoints["Waypoint 3"], "3,1,1")
+	orbit_check("the new waypoint uses the vacated label", receiver.waypoints["Waypoint 2"], "4,1,1")
+	A.custom_label = "Waypoint 3"
+	A.choose("Save waypoint")
+	orbit_check("typing an existing name updates that waypoint", receiver.waypoints["Waypoint 3"], "4,1,1")
+
+	// Both open dialogs offer the same free label; the second save completes first.
+	receiver.waypoints.Cut()
+	A.custom_label = null
+	A.save_during_prompt = TRUE
+	A.choose("Save waypoint")
+	orbit_check("a stale suggestion cannot overwrite a completed save", receiver.waypoints["Waypoint 1"], "5,1,1")
+	agent_characters -= user
+	qdel(receiver)
+	qdel(user)
+
 /proc/orbit_satellite_checks()
 	var/obj/map_metadata/orbit_map = map
 	shard_group.region = "gaia"
@@ -1921,6 +1974,7 @@ var/global/orbit_failures = 0
 	orbit_check("GPS bearing", gps_bearing(locate(5, 5, 1), "9,2,1", "Home"), "Home is 4 tiles southeast.")
 	orbit_check("GPS bearing across levels", gps_bearing(locate(5, 5, 1), "5,5,2", "Deck"), "Deck is right here. It is 1 level up.")
 	orbit_check("GPS at the waypoint", gps_bearing(locate(5, 5, 1), "5,5,1", "Camp"), "You are at Camp.")
+	orbit_gps_waypoint_checks()
 	// Raids: a station belongs to the party that launches to it, and another
 	// party can take it over or cut a satellite's link.
 	var/obj/structure/satellite_station/G2 = new(locate(30, 10, 1))
