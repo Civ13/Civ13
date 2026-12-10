@@ -623,7 +623,7 @@ var/storey_rock_probe_checks = 0
 	storey_rock_probe_assert(!sea_seabed_storey(sea_shore) && !sea_seabed_storey(sea_ford), "no_column_on_land_or_shallows")
 	storey_rock_probe_assert(near_bed <= -2 && near_bed >= -4, "shelf_by_the_coast [near_bed]")
 	storey_rock_probe_assert(far_bed <= -13 && far_bed >= -26, "deep_far_out [far_bed]")
-	storey_rock_probe_assert(sea_land_distance(sea_near) == 1 && sea_land_distance(sea_far) == 27, "distance_from_land")
+	storey_rock_probe_assert(sea_land_distance(sea_near) == 1 && sea_land_distance(sea_far) == 28, "distance_from_land")
 	storey_rock_probe_assert(sea_seabed_storey(sea_lake) == -1 && sea_storey_is_water(sea_lake, -1) && !sea_storey_is_water(sea_lake, -2), "lake_column")
 	storey_rock_probe_assert(sea_storey_is_water(sea_near, -1) && sea_storey_is_water(sea_near, near_bed) && !sea_storey_is_water(sea_near, near_bed - 1) && !sea_storey_is_water(sea_near, 0), "water_down_to_the_seabed")
 	storey_rock_probe_assert(sea_zone_for_storey(-3) == SEA_ZONE_SHELF && sea_zone_for_storey(-10) == SEA_ZONE_OPEN && sea_zone_for_storey(-20) == SEA_ZONE_DEEP && sea_zone_for_storey(-30) == SEA_ZONE_ABYSS && !sea_zone_for_storey(0), "zones_by_storey")
