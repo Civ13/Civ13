@@ -50,6 +50,7 @@ var/storwin_runtime_error = FALSE
 		storwin_carried_move_checks()
 		storwin_carried_hand_checks()
 		storwin_inventory_drag_checks()
+		storwin_album_hand_checks()
 		storwin_search_checks()
 		storwin_closet_checks()
 		storwin_fire_checks()
@@ -269,6 +270,29 @@ var/storwin_runtime_error = FALSE
 	storwin_check(world.time == started && H.l_hand == I && !H.r_hand, "moving a timed item between hands remains immediate")
 	qdel(R)
 	qdel(L)
+
+/proc/storwin_album_hand_checks()
+	var/turf/spot = locate(6, 3, 1)
+	var/mob/living/human/storwin_probe/user = new(spot)
+	user.organs_by_name = list("l_hand" = new /obj/item/organ/external/storwin_hand, "r_hand" = new /obj/item/organ/external/storwin_hand)
+	var/obj/screen/inventory/hand/left = new("left hand", "6,7", slot_l_hand, null, null, user)
+	var/obj/screen/inventory/hand/right = new("right hand", "7,7", slot_r_hand, null, null, user)
+	var/obj/item/weapon/storage/photo_album/album = new(user)
+	var/obj/item/weapon/photo/photo = new(album)
+	user.l_hand = album
+	usr = user
+	album.MouseDrop(right)
+	storwin_check(user.r_hand == album && !user.l_hand && album.loc == user, "photo album moves to the clicked right hand")
+	album.MouseDrop(left)
+	storwin_check(user.l_hand == album && !user.r_hand, "photo album moves back to the clicked left hand")
+	var/obj/item/blocker = storwin_item(user, ITEM_SIZE_TINY, "occupied hand")
+	user.r_hand = blocker
+	album.MouseDrop(right)
+	storwin_check(user.l_hand == album && user.r_hand == blocker, "occupied destination preserves both held items")
+	storwin_check(photo.loc == album, "the original photo stays clipped in the album")
+	usr = null
+	qdel(left)
+	qdel(right)
 
 /proc/storwin_search_checks()
 	var/turf/here = locate(8, 8, 1)
