@@ -404,7 +404,7 @@ For a first wooden airship, use the **water-gas retort** unlocked by **Factories
 | Hydrogen generator (wood) | Pour in sulphuric or hydrochloric acid and drop in iron or zinc. It gives off hydrogen until one runs out |
 | Electrolysis tank (steel) | Cable it to power and give it water: pour it in, pipe it in, or set it beside running water. It splits the water into hydrogen and half as much oxygen |
 | Water-gas retort (steel) | Stoke it with coal or charcoal and give it water. It gives off hydrogen |
-| Helium separator (steel) | Set it beside a working oil well and cable it to power. It slowly draws off helium |
+| Helium separator (steel) | Set it beside a working oil well or a [gas wellhead](Guide_to_Resource_Extraction.md#striking-gas) and cable it to power. It slowly draws off helium |
 
 | Storage | How it works |
 | --- | --- |

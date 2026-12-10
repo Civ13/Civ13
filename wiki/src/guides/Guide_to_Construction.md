@@ -2280,7 +2280,7 @@ Remember to restart the engine to power newly connected lights to the existing p
 
 ### Gas lamps
 
-Before electric street lights, towns burned gas. A **gas lamp** (6 iron, **Factories** research, in the construction menu) burns town gas from the nearest **gas holder** within 12 tiles. Make the gas in a [water-gas retort](Guide_to_Aircraft.md) and store it in the gas holder.
+Before electric street lights, towns burned gas. A **gas lamp** (6 iron, **Factories** research, in the construction menu) burns town gas or natural gas from the nearest **gas holder** within 12 tiles. Make town gas in a [water-gas retort](Guide_to_Aircraft.md), or draw natural gas from a [gas wellhead](Guide_to_Resource_Extraction.md#striking-gas), and store it in the gas holder.
 
 - Light a gas lamp with any flame; use it with an empty hand to put it out.
 - A lit lamp burns 1 unit of gas every 2 minutes and goes out when the holder runs dry.
