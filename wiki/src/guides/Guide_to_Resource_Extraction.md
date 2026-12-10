@@ -204,13 +204,23 @@ When a field is pumped dry, its springs stop and a well over it stops. Oil doesn
 
 1. Build a **cable-tool derrick** (Steam Power; 30 soft wood planks, a drive belt and a shaft, hammer) on open natural ground over a field.
 2. Work its spring pole by hand. Each stroke takes five seconds, and each storey down takes about two and a half minutes of strokes. The derrick bores down to the field, or as deep as it reaches (12 storeys), so a bore takes up to about 30 minutes. Examine it to see how far down it is. A prime mover driving the derrick bores faster. Progress is kept if you stop.
-3. When the bore is done over a field, it leaves a **wellhead**. Wells and buckets use a wellhead just like a spring. If there is no field below, you get a dry hole. If the field lies deeper than the derrick can reach, the bit comes up dry but the cuttings smell of oil: bring a rotary rig.
+3. When the bore is done over a field, it leaves a **wellhead**. Wells and buckets use a wellhead just like a spring. If there is no field below, you get a dry hole, unless the bore [strikes gas](#striking-gas). If the field lies deeper than the derrick can reach, the bit comes up dry but the cuttings smell of oil: bring a rotary rig.
 4. Take the derrick down with a hammer and build a wooden oil well or pump jack on the wellhead.
 
 Striking a **rich** field with an uncased bore causes a **gusher**: oil sprays for about a minute, 1,000 units of the field are lost, oil covers the tiles around it, and a flame within two tiles sets it alight. Keep fire away from a drilling site.
 
 - **Rotary drilling rig** (Combustion; 20 steel, a gear set, a shaft and two bearings, all metal, wrench): bores three times as fast as the derrick and reaches 33 storeys down, deep enough for any field. Use 5 steel sheets on it to run casing down the bore, so a rich strike does not gush.
 - **Pump jack** (Combustion; 15 steel, a gear set, a shaft and a bearing, all metal, wrench): a well for a wellhead or spring that pumps 30 units a batch (about 900 an hour). It needs 2 cable power and pumps nothing without it. Examine it to see whether it has power. Take it down with a hammer for steel.
+
+### Striking gas
+
+Some rock deep under the ground holds pockets of natural gas (see [Galleries in the rock](Guide_to_Construction.md#galleries-in-the-rock), where a rock face over one hisses). If there is no oil field within a rig's reach, the derrick or rotary rig bores down to the nearest gas pocket under it instead.
+
+- Striking a pocket leaves a **gas wellhead**. It fills with natural gas under its own pressure: fill a gasbag at it, run a gas hose from a gas holder, or pipe it away. Natural gas burns in [gas lamps](Guide_to_Construction.md#gas-lamps), and a helium separator works beside a gas wellhead.
+- A pocket holds a lot of gas, but not without end. Examine the wellhead to see its pressure. The flow slows as the pocket empties, and stops when it is spent.
+- One wellhead drains the whole pocket around it. A second bore within about 8 tiles only gets a weak breath of gas from the same pocket.
+- If a pocket lies deeper than the rig can reach, the cuttings smell faintly of gas.
+- A cable-tool derrick's open bore **blows out** when it strikes gas: gas roars out for about a minute and some of the pocket is lost. A flame within two tiles sets it alight and burns the tiles around the bore. A rotary rig's casing holds it.
 
 ## Offshore drilling rigs
 
