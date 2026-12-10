@@ -647,6 +647,8 @@ python3 tests/ecology_spawning/run_linux.py . tests/naval_carrier/sea_storey_div
 
 Ocean depths slice 3a (`code/modules/naval/hull_sea_storeys.dm`). A one-level map with no sea layer: land on the west edge, deep salt water out to the east. A sealed 5x5 steel hull with a diving station and ballast dives to periscope depth on her own level; her crew and a stack on her deck go aboard, hidden at storey -1 and apart from a swimmer, who cannot swim onto the water over her. Her deck counts as under water in her storey's zone and her crew breathe her compartment's air; a diver cannot take her storey but can swim under it. Her DIVE page reads her storey and offers Deeper, Rise and Surface; her rating and the bottom stop her going deeper. A swimmer in her path stops her; she makes way under ice with what is aboard, and her crew walk her deck but not off it. She saves and loads at her storey; a record not under water never loads down the storeys. Flooded, she settles onto the bottom and cannot blow her tanks; pumped out she holds her trim, rises to periscope depth, is kept down by ice over her, and surfaces with everything back on the surface.
 
+Slice 3b: a personal submersible dives a storey down as a fitting of that storey, its crew see that storey and its water is that storey's. It passes over the dived hull a storey above her, its rating stops it, and it docks only at her depth. Trimmed down to her depth her hull is in its way, its keys are Deeper, Rise, Surface and Dock, and its sonar pings along its storey. It docks in her bay and rides aboard her still hidden, launches back onto open water at her storey, trims up, is kept down by ice over it, and surfaces where the water is open.
+
 ## Multi-storey submarines (`sub_storeys_probe.dm`)
 
 ```bash

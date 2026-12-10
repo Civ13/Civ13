@@ -165,6 +165,35 @@ var/sea_storey_dive_runtime_error = FALSE
 		var/bed = sea_seabed_storey(T)
 		seabed = seabed ? max(seabed, bed) : bed
 
+	// ---- The personal submersible (submersible_storeys.dm) ----
+	var/obj/structure/hull_sub_bay/bay = new(locate(32, 6, 1))
+	aloft_mark(bay, C)
+	var/obj/structure/submersible/S = new(locate(28, 5, 1))
+	var/mob/living/human/sea_storey_dive_probe/pilot = new(S)
+	S.pilot = pilot
+	sea_storey_dive_check(!S.submerged() && isnull(S.dive_refusal()), "the submersible may dive from open deep water ([S.dive_refusal()])")
+	sea_storey_dive_check(S.dive(pilot) && S.submerged() && S.storey_fitting == -1 && storey_of(S) == -1 && S.invisibility == storey_hide_level(-1) && S.z == 1, "it dives a storey down on its own level")
+	sea_storey_dive_check(sea_container_see_level(pilot) == storey_hide_level(-1) && S.water_zone() == sea_zone_for_storey(-1), "its crew see its storey; its water is that storey's")
+	sea_storey_dive_check(S.sea_storey_sub_can_enter(locate(33, 5, 1)) && S.can_enter(locate(27, 5, 1)), "it passes over her hull a storey above her")
+	sea_storey_dive_check(findtext(S.sea_storey_sub_room(-13), "too deep"), "its rating stops it ([S.sea_storey_sub_room(-13)])")
+	sea_storey_dive_check(findtext(S.dock_refusal(bay), "depth"), "it docks only at her depth ([S.dock_refusal(bay)])")
+	sea_storey_dive_check(isnull(S.sea_storey_sub_deeper(pilot)) && S.storey_fitting == -2 && json_encode(S.mfd_dive_controls(pilot)) == json_encode(list("Deeper", "Rise", "Surface", "Dock", "Lamps on", "Sonar ping")), "it trims down to her depth and finds her bay ([json_encode(S.mfd_dive_controls(pilot))])")
+	sea_storey_dive_check(!S.sea_storey_sub_can_enter(locate(33, 5, 1)), "at her depth her hull is in its way")
+	sea_storey_dive_check(S.ping(pilot) && length(S.last_sonar) == 4, "its sonar pings along its storey")
+	sea_storey_dive_check(S.dock_into(bay) && S.docked == bay && S.aloft_in == C && S.storey_fitting == 0 && !S.submerged() && S.invisibility >= storey_hide_level(-2), "it docks in her bay and rides aboard her, still hidden")
+	var/turf/launch = bay.submersible_launch_site()
+	sea_storey_dive_check(launch && sea_storey_is_water(launch, -2) && !B.contains(launch), "her bay launches onto open water at her storey")
+	sea_storey_dive_check(S.undock() && !S.docked && !S.aloft_in && S.storey_fitting == -2 && S.submerged(), "it launches back out at her storey")
+	sea_storey_dive_check(isnull(S.sea_storey_sub_rise(pilot)) && S.storey_fitting == -1, "it trims up a storey")
+	var/turf/sub_at = S.loc
+	sub_at = sub_at.ChangeTurf(/turf/floor/beach/water/ice/salty/deep)
+	sea_storey_dive_check(!S.surface(pilot) && S.storey_fitting == -1, "ice over it keeps it down")
+	sub_at = sub_at.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
+	sea_storey_dive_check(S.surface(pilot) && !S.submerged() && !S.storey_fitting && S.invisibility == 0 && !sea_container_see_level(pilot), "it surfaces where the water over it is open")
+	qdel(S)
+	aloft_unmark(bay)
+	qdel(bay)
+
 	// ---- Saved ----
 	L.step_ledger(30)
 	sea_storey_dive_check(L.dived && L.dive_storey == -2, "a ledger step keeps her trim")

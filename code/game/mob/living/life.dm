@@ -239,6 +239,9 @@
 		// Aboard a submarine down the water storeys: her decks (naval/hull_sea_storeys.dm).
 		else if (aloft_in && length(sea_dived_hulls))
 			see_invisible = max(see_invisible, sea_dived_see_level(src))
+		// Inside a submersible down the water storeys (naval/submersible_storeys.dm).
+		else if (ismovable(loc))
+			see_invisible = max(see_invisible, sea_container_see_level(src))
 
 /mob/living/proc/update_dead_sight()
 	sight |= SEE_TURFS

@@ -113,7 +113,13 @@
 /// Returns TRUE when the submersible is under water and not docked.
 /obj/structure/submersible/proc/submerged()
 	var/turf/T = loc
-	return istype(T) && sea_layer_cell(T) && !docked
+	// Down the water storeys it keeps its storey (submersible_storeys.dm).
+	return istype(T) && !docked && (storey_fitting < 0 || sea_layer_cell(T))
+
+// The sea zone of the water it is in: its storey's down the water storeys, else its tile's.
+/// Returns the sea zone of the water the submersible is in.
+/obj/structure/submersible/proc/water_zone()
+	return storey_fitting < 0 ? sea_zone_for_storey(storey_fitting) : sea_zone_of(loc)
 
 // The deepest sea zone the hull is built for; a battered hull only the shelf.
 /// Returns the deepest sea zone the hull can take, shallower when damaged.
@@ -192,7 +198,7 @@
 		L.temperature = 18
 		return
 	var/list/C = crew()
-	L.advance(seconds, C.len, 0, sea_zone_temperature_c(sea_zone_of(loc)))
+	L.advance(seconds, C.len, 0, sea_zone_temperature_c(water_zone()))
 	if (!C.len || !battery_draw(SUBMERSIBLE_SCRUB_COST * seconds))
 		return
 	var/give = min(max(0, SUBMERSIBLE_CABIN_O2 - L.oxygen), oxygen_flask)
@@ -322,9 +328,13 @@
 /obj/structure/submersible/proc/can_enter(turf/T)
 	if (!T || T.density || T.z != z)
 		return FALSE
+	// Only what is on its own storey is in its way (submersible_storeys.dm).
+	var/own = storey_of(src)
 	for (var/atom/movable/A in T)
-		if (A.density && A != src)
+		if (A.density && A != src && storey_of(A) == own)
 			return FALSE
+	if (storey_fitting < 0)
+		return sea_storey_sub_can_enter(T)
 	if (submerged())
 		return sea_layer_cell(T) && !T.iscovered() && sea_zone_of(T) <= depth_rating()
 	return istype(T, /turf/floor/beach/water) && !sea_layer_cell(T) && !T.iscovered()
@@ -359,6 +369,12 @@
 		return "Launch from the bay first."
 	if (submerged())
 		return "It is already down."
+	// No sea layer here: down the water storeys under it (submersible_storeys.dm).
+	if (sea_storey_diving_on())
+		. = sea_storey_sub_room(-1, TRUE)
+		if (!. && battery <= 0)
+			. = "The battery is flat."
+		return
 	var/turf/B = free_dive_target(loc)
 	if (!B || B.iscovered())
 		return "The water is not deep and open enough here."
@@ -385,6 +401,10 @@
 	if (why)
 		to_chat(user, SPAN_WARNING(why))
 		return FALSE
+	if (sea_storey_diving_on())
+		sea_storey_sub_set(-1)
+		crew_message(SPAN_NOTICE("\The [src] slips under."))
+		return TRUE
 	var/turf/down = free_dive_target(loc)
 	if (!down || !forceMove(down) || loc != down)
 		to_chat(user, SPAN_WARNING("The dive was interrupted. Try again."))
@@ -399,6 +419,8 @@
 	var/turf/T = loc
 	if (!submerged())
 		return null
+	if (storey_fitting < 0)
+		return sea_storey_sub_surface_turf()
 	var/turf/up = locate(T.x, T.y, multiz_level_above(T.z))
 	if (!sea_layer_open_surface(up) || up.iscovered())
 		return null
@@ -423,7 +445,9 @@
 	if (!up)
 		to_chat(user, SPAN_WARNING("Something moved overhead."))
 		return FALSE
-	if (!forceMove(up) || loc != up)
+	if (storey_fitting < 0)
+		sea_storey_sub_set(0)
+	else if (!forceMove(up) || loc != up)
 		to_chat(user, SPAN_WARNING("The ascent was interrupted. Try again."))
 		return FALSE
 	update_icon()
@@ -464,15 +488,22 @@
 		return "That bay cannot take it now."
 	if (submersible_in_bay(bay))
 		return "The bay already holds a submersible."
+	if (storey_fitting < 0)
+		return sea_storey_sub_dock_refusal(bay) // submersible_storeys.dm
 	return null
 
 /// Docks the submersible into bay. Returns TRUE on success.
 /obj/structure/submersible/proc/dock_into(obj/bay)
 	if (dock_refusal(bay))
 		return FALSE
+	var/from_storey = storey_fitting
 	docked = bay
 	anchored = TRUE
+	if (from_storey < 0)
+		sea_storey_sub_set(0)
 	forceMove(submersible_bay_site(bay))
+	if (from_storey < 0)
+		sea_storey_sub_docked(bay) // submersible_storeys.dm: aboard the submarine she docked in
 	update_icon()
 	crew_message(SPAN_NOTICE("\The [src] rises into \the [bay] and the cradle takes her weight. The hatch can open."))
 	return TRUE
@@ -490,7 +521,12 @@
 	var/obj/bay = docked
 	docked = null
 	anchored = FALSE
+	var/out_storey = sea_storey_bay_storey(bay) // submersible_storeys.dm
+	if (aloft_in)
+		aloft_unmark(src)
 	forceMove(out)
+	if (out_storey < 0)
+		sea_storey_sub_set(out_storey)
 	update_icon()
 	crew_message(SPAN_NOTICE("\The [src] drops out of \the [bay] into the sea."))
 	return TRUE
@@ -525,10 +561,10 @@
 		to_chat(user, SPAN_WARNING("The battery is too low for a ping."))
 		return FALSE
 	sea_noise(loc, SUBMERSIBLE_SONAR_RANGE)
-	crew_message(SPAN_NOTICE("<b>PING.</b> [sea_zone_name(sea_zone_of(loc))]."))
+	crew_message(SPAN_NOTICE("<b>PING.</b> [sea_zone_name(water_zone())]."))
 	last_sonar = list()
 	for (var/d in cardinal)
-		var/run = sonar_clear_run(loc, d, SUBMERSIBLE_SONAR_RANGE)
+		var/run = sonar_clear_run(loc, d, SUBMERSIBLE_SONAR_RANGE, min(storey_fitting, 0))
 		last_sonar[dir2text(d)] = run >= SUBMERSIBLE_SONAR_RANGE ? 0 : run + 1
 		crew_message(SPAN_NOTICE("[dir2text(d)]: [run >= SUBMERSIBLE_SONAR_RANGE ? "open water" : "rock at [run + 1] tiles"]."))
 	return TRUE
@@ -540,7 +576,7 @@
 	crew_message(SPAN_DANGER("Something huge slams into \the [src]! The canopy creaks. (Hull [round(health * 100 / hull_max)]%)"))
 	for (var/mob/M in crew())
 		shake_camera(M, 4, 3)
-	if (submerged() && sea_zone_of(loc) > depth_rating())
+	if (submerged() && water_zone() > depth_rating())
 		crew_message(SPAN_DANGER("The battered hull cannot take this depth. Get shallower!"))
 
 // ---- Running ----
@@ -632,14 +668,14 @@
 	if (!crew_verb_ok(usr))
 		return
 	var/datum/habitat_ledger/L = cabin()
-	to_chat(usr, SPAN_NOTICE("Battery [round(battery * 100 / SUBMERSIBLE_BATTERY_MAX)]%. Hull [round(health * 100 / hull_max)]%, rated for [sea_zone_name(depth_rating())]. Oxygen flask [round(oxygen_flask * 100 / SUBMERSIBLE_FLASK)]%. Cabin air [L.breathable() ? "good" : "foul"].[submerged() ? " Depth: [sea_zone_name(sea_zone_of(loc))]." : ""]"))
+	to_chat(usr, SPAN_NOTICE("Battery [round(battery * 100 / SUBMERSIBLE_BATTERY_MAX)]%. Hull [round(health * 100 / hull_max)]%, rated for [sea_zone_name(depth_rating())]. Oxygen flask [round(oxygen_flask * 100 / SUBMERSIBLE_FLASK)]%. Cabin air [L.breathable() ? "good" : "foul"].[submerged() ? " Depth: [sea_zone_name(water_zone())][storey_fitting < 0 ? ", [-storey_fitting] storey\s down" : ""]." : ""]"))
 
 // ---- Gauges for the DIVE display (submersible_mfd.dm) ----
 
 /// Returns the submersible's DIVE display reading as a list.
 /obj/structure/submersible/proc/dive_gauges()
 	var/datum/habitat_ledger/L = cabin()
-	var/zone = submerged() ? sea_zone_of(loc) : 0
+	var/zone = submerged() ? water_zone() : 0
 	var/obj/bay = submerged() ? bay_near() : null
 	var/list/crew_names = list()
 	for (var/mob/living/M in crew())
@@ -665,6 +701,7 @@
 		"seats" = SUBMERSIBLE_SEATS,
 		"sonar" = last_sonar,
 		"sonar_range" = SUBMERSIBLE_SONAR_RANGE,
+		"storey" = storey_fitting < 0 ? storey_fitting : 0,
 		"dive_refusal" = submerged() ? null : dive_refusal())
 
 // ---- The charger ----

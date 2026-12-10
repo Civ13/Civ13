@@ -364,6 +364,15 @@ sealed compartments) dives down the water storeys and stays on her level.
 - She saves `dive_storey` with her ledger; what is on her decks goes back aboard
   after load.
 
+- The personal submersible (`code/modules/naval/submersible_storeys.dm`,
+  slice 3b) dives a storey down as a fitting of that storey (`storey_fitting`,
+  saved): Deeper and Rise a storey at a time (verbs and DIVE keys), Surface
+  where the water over it is open or holed through the ice. Its rating and the
+  bottom stop it; a dived submarine's hull on its storey is in its way. Its
+  crew see its storey (`sea_container_see_level`). It docks in a dived
+  submarine's bay at her storey, rides aboard her and launches back onto her
+  storey; its sonar runs along its storey (`sonar_clear_run`).
+
 Probe: `tests/naval_carrier/sea_storey_dive_probe.dm`.
 
 Gaia's sea layer keeps working beside this until migration. Slices:
@@ -371,8 +380,8 @@ the 2b plan (divers, submarines, seabed works, then migration).
 
 ## Not built yet
 
-Subsidence of the land above; for the oceans, modular submarines, the
-personal submersible and seabed works on the water storeys; the deep shaft; and the migration of existing caves
+Subsidence of the land above; for the oceans, frame-built (Scout and
+Explorer) submarines and seabed works on the water storeys; the deep shaft; and the migration of existing caves
 and the sea layer (Gaia first, with every build and sleeping character carried
 over).
 

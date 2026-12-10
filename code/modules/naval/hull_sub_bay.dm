@@ -44,10 +44,16 @@
 /obj/structure/hull_sub_bay/proc/launch_clear(turf/T, dived)
 	if (!T || T.density || T.iscovered() || craft_at(T))
 		return FALSE
-	if (dived ? !sea_layer_cell(T) : (!istype(T, /turf/floor/beach/water) || sea_layer_cell(T)))
+	// Down the water storeys: open water at her storey (naval/submersible_storeys.dm).
+	var/datum/hull_ledger/L = ledger()
+	var/storey = (L && L.dive_storey < 0) ? L.dive_storey : 0
+	if (storey)
+		if (!sea_storey_is_water(T, storey) || sea_dived_holds_storey(T, storey))
+			return FALSE
+	else if (dived ? !sea_layer_cell(T) : (!istype(T, /turf/floor/beach/water) || sea_layer_cell(T)))
 		return FALSE
 	for (var/atom/movable/A in T)
-		if (A.density)
+		if (A.density && storey_of(A) == storey)
 			return FALSE
 	return TRUE
 

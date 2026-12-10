@@ -156,12 +156,13 @@
 
 // Tiles of open sea from T in direction d before rock, up to range.
 /// Returns how many clear tiles a sonar ping travels from T in direction d, up to range.
-/proc/sonar_clear_run(turf/T, d, range)
+/proc/sonar_clear_run(turf/T, d, range, storey = 0)
 	. = 0
 	var/turf/at = T
 	while (. < range)
 		at = get_step(at, d)
-		if (!sea_layer_cell(at))
+		// Down the water storeys, open water at that storey (storey_sea_columns.dm).
+		if (storey < 0 ? !sea_storey_is_water(at, storey) : !sea_layer_cell(at))
 			return
 		.++
 
