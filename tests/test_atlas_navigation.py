@@ -170,7 +170,12 @@ class AtlasNavigationTests(unittest.TestCase):
             if route['name'] != 'Sawmill processing':
                 self.assertEqual(route['conditions'], 'Anchored machine; worker mood, stamina, skill and wait conditions apply.')
                 self.assertTrue(unrelated_conditions_are_clean(route))
-                self.assertEqual(route['source_commit'], 'd3b3ab657d6bd34e50ca61d1084b44ca077300e1')
+                if route['inputs'] == ['/obj/item/stack/material/rettedfabric']:
+                    self.assertEqual(route['source_commit'], '0399dd0618dbe859396a0751856ab15dde27fda6')
+                    self.assertEqual(route['line'], 336)
+                    self.assertEqual(route['step_reference'], {'label': 'retted fabric', 'id': '/material/rettedfabric'})
+                else:
+                    self.assertEqual(route['source_commit'], 'd3b3ab657d6bd34e50ca61d1084b44ca077300e1')
                 self.assertFalse(unrelated_conditions_are_clean(route | {'conditions': route['conditions'] + ' flint blade'}))
             else:
                 self.assertIn('sharpened flint', route['conditions'])
