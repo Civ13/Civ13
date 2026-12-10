@@ -1148,7 +1148,10 @@ var/global/obj/structure/region_gate/space_poll_repoint = null
 	stray_return["return"] = 1
 	space_check(!space_flight_payload_ok(space_flight_payload(bad_return)) && !space_flight_payload_ok(space_flight_payload(landing_home)) && !space_flight_payload_ok(stray_return), "malformed flights home are refused")
 	var/before = landed_landers.len
-	space_check(isnull(space_flight_arrival_turf(space_flight_payload(home), TRUE)) && landed_landers.len == before, "a flight home builds no lander and arrives like any traveller")
+	// Landing beside a launch pad has its own probe (home_pad_probe.dm).
+	for (var/obj/structure/region_gate/trail_marker/launch_pad/stray in region_gates.Copy())
+		qdel(stray)
+	space_check(isnull(space_flight_arrival_turf(space_flight_payload(home), TRUE)) && landed_landers.len == before, "a flight home builds no lander and, with no launch pad, arrives like any traveller")
 	var/mob/living/human/space_probe_crew/pilot = new(D)
 	var/list/sent = json_decode(pilot.region_travel_payload(list(), null, FALSE, home))
 	space_check(sent["return"] == 1 && sent["lander"] == "barren-1-1234" && isnull(sent["landing"]), "the travel payload carries the flight home")

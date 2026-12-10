@@ -43,6 +43,8 @@
 #define LANDER_ROUGH_BRUTE 15
 // One survey cell covers this many tiles each way (tools/procedural_maps/survey.py).
 #define LANDER_CELL_TILES 5
+// Flights home remembered at once, so one flight's crew land together.
+#define LANDER_HOME_LANDINGS_MAX 50
 
 // ---------------------------------------------------------------- propellant
 
@@ -540,8 +542,9 @@ var/global/list/space_cargo_stacks = list(
 		return
 	var/obj/structure/region_gate/trail_marker/launch_pad/pad = find_pad()
 	var/region = pad.destination
-	// A flight home lands at the mainland's usual arrival point, and a flight
-	// to orbit at its capsule (orbital_flight.dm).
+	// A flight home lands beside a launch pad on the mainland, or at its usual
+	// arrival point when no pad is clear, and a flight to orbit at its capsule
+	// (orbital_flight.dm).
 	var/orbital = space_flight_orbit_ok(region)
 	if (orbital)
 		orbit_launch_prompt(H, pad, region)
@@ -1132,12 +1135,16 @@ var/global/list/landed_landers = list()
 	return TRUE
 
 // Where an arriving crew member of a flight appears: their flight's lander,
-// built by the first arrival. Null for any other traveller, and for a flight
-// refused back at its source (it comes back at the pad).
+// built by the first arrival, or beside a launch pad for a flight home. Null
+// for any other traveller, and for a flight refused back at its source (it
+// comes back at the pad).
 /// Returns the turf where an incoming flight with payload P arrives, creating the landed lander if needed, or null.
 /proc/space_flight_arrival_turf(list/P, incoming)
-	if (!incoming || !islist(P) || !istext(P["lander"]) || P["return"])
+	if (!incoming || !islist(P) || !istext(P["lander"]))
 		return null
+	// A flight home sets down beside a launch pad here, when one is clear.
+	if (P["return"])
+		return space_flight_home_turf(P)
 	if (P["orbit"])
 		return orbit_capsule_arrival_turf(P)
 	var/obj/structure/landed_lander/L = space_landed_lander(P["lander"])
@@ -1155,13 +1162,81 @@ var/global/list/landed_landers = list()
 		log_game("Crewed flight: lander [L.lander_id] set down at [T.x],[T.y],[T.z] (survey cell [cell[1]],[cell[2]]).")
 	return get_turf(L)
 
-// The hold is unpacked beside whoever carried it (in the landed lander, at
-// the mainland's arrival point, or back at the pad for a refused flight),
+// ---------------------------------------------------------------- landing home
+
+// A flight home (a capsule's deorbit, a lander's lift-off or a launch from a
+// pad set for the mainland) sets down beside a launch pad on the mainland:
+// first a pad set to fly back to the world the crew came from, then any other
+// pad. The first arrival picks the spot and the rest of the crew join it.
+// With no pad, or every pad hemmed in, the crew arrive at the usual arrival
+// point as before.
+
+// Flights home that have set down, as lander id = turf, made at first use.
+// Runtime only: a flight's crew arrive together, never across a restart.
+var/global/list/space_home_landings
+
+/// Returns the turf beside a launch pad where the flight home with payload P sets down, or null to use the usual arrival point.
+/proc/space_flight_home_turf(list/P)
+	if (!islist(P) || P["return"] != 1 || !istext(P["lander"]))
+		return null
+	var/id = P["lander"]
+	var/turf/T = LAZYACCESS(space_home_landings, id)
+	if (isturf(T) && !T.density)
+		return T
+	LAZYREMOVE(space_home_landings, id)
+	for (var/obj/structure/region_gate/trail_marker/launch_pad/pad in space_flight_home_pads(P["from"]))
+		T = space_flight_pad_spot(pad)
+		if (T)
+			LAZYSET(space_home_landings, id, T)
+			if (length(space_home_landings) > LANDER_HOME_LANDINGS_MAX)
+				space_home_landings.Cut(1, 2)
+			log_game("Crewed flight: [id] set down beside the launch pad at [pad.x],[pad.y],[pad.z].")
+			return T
+	return null
+
+// Pads on this world in the order a flight home tries them.
+/// Returns the launch pads here, those set to fly back to region from first.
+/proc/space_flight_home_pads(from)
+	var/list/first = list()
+	var/list/rest = list()
+	for (var/obj/structure/region_gate/trail_marker/launch_pad/pad in region_gates)
+		if (QDELETED(pad) || !isturf(pad.loc))
+			continue
+		if (istext(from) && pad.approved && pad.destination == from)
+			first += pad
+		else
+			rest += pad
+	return first + rest
+
+// A clear tile beside the pad, never the pad's own tile, so the crew stand
+// off the apron. Null when the pad is hemmed in.
+/// Returns a clear turf next to launch pad pad, or null when every tile around it is blocked.
+/proc/space_flight_pad_spot(obj/structure/region_gate/trail_marker/launch_pad/pad)
+	var/turf/center = get_turf(pad)
+	if (!center)
+		return null
+	for (var/turf/T in orange(1, center))
+		if (T.density || istype(T, /turf/floor/space))
+			continue
+		var/blocked = FALSE
+		for (var/atom/movable/A in T)
+			if (A.density)
+				blocked = TRUE
+				break
+		if (!blocked)
+			return T
+	return null
+
+// The hold is unpacked beside whoever carried it (in the landed lander,
+// beside the mainland's launch pad or at its arrival point, or back at the
+// pad for a refused flight),
 // and a rough landing shakes up the crew.
 /// Handles H arriving by flight with payload P: unpacks cargo and applies rough landing damage.
 /proc/space_flight_arrived(mob/living/human/H, list/P, incoming)
 	if (!istype(H) || !islist(P) || !istext(P["lander"]))
 		return
+	if (incoming && P["return"] && istext(P["lander"]) && LAZYACCESS(space_home_landings, P["lander"]) == get_turf(H))
+		to_chat(H, SPAN_NOTICE("You come down beside the launch pad."))
 	if (length(P["cargo"]))
 		space_cargo_unpack(P["cargo"], get_turf(H))
 	if (incoming && P["rough"])
