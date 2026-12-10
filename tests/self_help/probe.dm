@@ -119,6 +119,7 @@ var/probe_runtime_error = FALSE
 	probe_check(C.try_self_pressure("r_arm") && RA.applied_pressure == C && C.self_pressure_l == RA, "the other hand holds a second bleed")
 	probe_check(LL.applied_pressure == C, "both bleeds stay held, one per hand")
 	var/obj/item/organ/external/CH = probe_bleed(C, "chest")
+	probe_check(!C.self_grab("r_arm") && C.self_pressure_l == RA && RA.applied_pressure == C && !CH.applied_pressure && LL.applied_pressure == C, "aiming again at the held wound keeps both hands in place despite a third bleed")
 	probe_check(C.try_self_pressure("chest") && CH.applied_pressure == C && !RA.applied_pressure && C.self_pressure_l == CH, "pressing elsewhere moves that hand")
 	probe_check(C.check_pressure(C, "l_leg", "r_hand"), "an empty hand keeps holding")
 	var/obj/item/weapon/flint/rock = new(C)
