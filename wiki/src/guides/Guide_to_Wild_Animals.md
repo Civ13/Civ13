@@ -168,6 +168,8 @@ On some maps, bears and wolves live in **dens**. A den sends out an animal now a
 
 Natural caverns deep under the ground have animals of their own (see [Galleries in the rock](Guide_to_Construction.md#galleries-in-the-rock)). **Cave bats** roost in them, and a few of the shallower caverns hide a **cave bear's** den. You only meet them when you are down in a cavern yourself.
 
+Caverns also hold bat guano, cave mushrooms and blind cave fish (see [Galleries in the rock](Guide_to_Construction.md#galleries-in-the-rock)).
+
 | Animal | Temper | Health | Notes |
 | --- | --- | --- | --- |
 | Cave bat | Peaceful | 10 | Every cavern |
