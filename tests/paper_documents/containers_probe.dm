@@ -21,6 +21,43 @@ var/containers_probe_runtime = FALSE
 /world/Error(exception/e)
 	containers_probe_runtime = TRUE
 	world.log << "runtime error [e] [e.file]:[e.line]"
+/proc/containers_merge_order_check()
+	var/mob/living/human/reader = new(locate(5, 5, 1))
+	var/datum/agent_character/record = new
+	record.body = reader
+	agent_characters[reader] = record
+	var/obj/item/weapon/paper/first = new(reader)
+	var/obj/item/weapon/paper/last = new(reader)
+	reader.l_hand = first
+	reader.r_hand = last
+	usr = reader
+	first.attackby(last, reader)
+	var/obj/item/weapon/paper_bundle/inserted = reader.l_hand
+	var/obj/item/weapon/paper/preface = new(reader)
+	reader.r_hand = preface
+	reader.hand = 0
+	inserted.Topic(null, list("insert_before" = ref(first)))
+	containers_probe_check(inserted.pages.len == 3 && inserted.pages[1] == preface && inserted.pages[2] == first && inserted.pages[3] == last, "Insert before puts a newly clipped sheet first")
+	containers_probe_check(inserted.contents.Find(preface) > inserted.contents.Find(last), "the inserted sheet was physically added last")
+	var/obj/item/weapon/paper_bundle/receiving = new(reader)
+	var/obj/item/weapon/paper/cover = new(receiving)
+	receiving.pages = list(cover)
+	reader.r_hand = receiving
+	receiving.attackby(inserted, reader)
+	containers_probe_check(receiving.pages.len == 4 && receiving.pages[1] == cover && receiving.pages[2] == preface && receiving.pages[3] == first && receiving.pages[4] == last, "bundle merge appends all source pages in their reading order")
+	containers_probe_check(cover.loc == receiving && preface.loc == receiving && first.loc == receiving && last.loc == receiving, "all four original sheets remain clipped in the receiving bundle")
+
+	var/obj/item/weapon/paper_bundle/older = new(reader)
+	reader.l_hand = older
+	var/obj/item/weapon/paper/indexed = new(older)
+	var/obj/item/weapon/paper/unindexed = new(older)
+	var/obj/item/weapon/paper/detached = new(get_turf(reader))
+	older.pages = list(detached, indexed, indexed)
+	receiving.attackby(older, reader)
+	containers_probe_check(receiving.pages.len == 6 && receiving.pages[5] == indexed && receiving.pages[6] == unindexed, "older bundle indices preserve unlisted sheets and append each sheet once")
+	containers_probe_check(detached.loc == get_turf(reader) && !(detached in receiving.pages), "a detached sheet stays outside the merged bundle")
+	usr = null
+
 /world/New()
 	OpenPort("none")
 	try
@@ -45,6 +82,7 @@ var/containers_probe_runtime = FALSE
 	del(world)
 
 /proc/containers_probe_checks()
+	containers_merge_order_check()
 	var/turf/T = locate(2, 2, 1)
 	var/obj/item/weapon/paper/A = new(T)
 	var/obj/item/weapon/paper/B = new(T)

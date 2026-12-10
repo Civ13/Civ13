@@ -28,8 +28,14 @@
 
 	// merging bundles
 	else if (istype(W, /obj/item/weapon/paper_bundle))
-		user.drop_from_inventory(W)
-		for (var/obj/O in W)
+		var/obj/item/weapon/paper_bundle/source = W
+		user.drop_from_inventory(source)
+		// Browse order can differ from contents after Insert before or Insert after.
+		var/list/ordered = islist(source.pages) ? source.pages.Copy() : list()
+		ordered |= source.contents
+		for (var/obj/O in ordered)
+			if (O.loc != source)
+				continue
 			O.loc = src
 			O.add_fingerprint(usr)
 			pages.Add(O)
