@@ -54,6 +54,44 @@ var/global/datum/region_carry_probe/region_carry_probe = new
 	if (islist(G.loaded))
 		G.loaded.Cut()
 
+/datum/region_carry_probe/proc/tailored_backpack(turf/site)
+	for(var/test_case in list("plain", "styled", "leave_behind", "legacy"))
+		var/mob/living/human/traveler = new(site)
+		traveler.persistence_owner_ckey = "bagprobe[ckey(test_case)]"
+		var/obj/item/weapon/storage/backpack/bag = new(site)
+		traveler.equip_to_slot_or_del(bag, slot_back)
+		var/obj/item/weapon/flint/flint = new(bag)
+		var/obj/item/weapon/crowbar/crowbar = new(bag)
+		var/list/left = test_case == "leave_behind" ? list(crowbar) : null
+		if(left) new /obj/false_bottom(bag)
+		bag.bag_style = test_case == "plain" ? null : bag_style_text(list("#3e5a86", null, "#d6c050"))
+		bag.bag_style_refresh()
+		var/obj/item/weapon/storage/backpack/satchel/held
+		if(test_case == "styled")
+			held = new(site)
+			held.bag_style = bag_style_text(list(null, "#a8342c", null))
+			held.bag_style_refresh()
+			traveler.put_in_l_hand(held)
+		var/list/carried = traveler.region_travel_items(left)
+		require(islist(carried) && carried["back"] == bag, "[test_case]: backpack missing from departure")
+		var/list/payload = region_travel_decode(traveler.region_travel_payload(carried, null, FALSE, null, left))
+		require(payload, "[test_case]: backpack payload refused")
+		if(test_case == "plain") require(!("bag_styles" in payload), "a plain bag changed the legacy payload")
+		if(test_case == "legacy") payload.Remove("bag_styles")
+		var/expected_style = test_case == "legacy" ? null : bag.bag_style
+		var/mob/living/human/arrived = region_travel_build(payload, locate(24, 24, 1))
+		var/obj/item/weapon/storage/backpack/restored = arrived?.back
+		require(restored && restored.type == bag.type && restored != bag, "[test_case]: wrong backpack at arrival")
+		require(restored.contents.len == (left ? 1 : 2) && (locate(/obj/item/weapon/flint) in restored) && (!!(locate(/obj/item/weapon/crowbar) in restored) == !left), "[test_case]: backpack contents changed")
+		require(restored.bag_style == expected_style, "[test_case]: arrived with style '[restored.bag_style]', expected '[expected_style]'")
+		var/layers = expected_style ? 2 : 0
+		require(length(restored.bag_style_overlays) == layers && length(bag_style_layers(restored, TRUE)) == layers, "[test_case]: loose or worn dye layers changed")
+		if(held)
+			var/obj/item/weapon/storage/backpack/satchel/restored_hand = arrived.l_hand
+			require(istype(restored_hand) && restored_hand.bag_style == held.bag_style && length(restored_hand.bag_style_overlays) == 1, "the held satchel lost its own strap colour")
+		require(flint.loc == bag && crowbar.loc == bag, "[test_case]: capturing the backpack moved an item")
+	pass("tailored_backpack")
+
 /datum/region_carry_probe/proc/drive()
 	var/failure = null
 	var/failed_phase = null
@@ -65,6 +103,9 @@ var/global/datum/region_carry_probe/region_carry_probe = new
 			ticker.pregame_timeleft = 1
 		wait_for(src, "game_playing", 3000, "Round did not reach PLAYING")
 		var/turf/T = locate(10, 10, 1)
+
+		mark("tailored backpack")
+		tailored_backpack(T)
 
 		mark("kinds")
 		var/obj/item/weapon/reagent_containers/food/drinks/can/cola/cola = new(T)
