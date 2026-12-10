@@ -303,8 +303,8 @@ class RegionWakeTests(unittest.TestCase):
         # Preserve the normal front-door redirect; an explicit roster
         # handoff must re-open its chooser rather than auto-forwarding.
         self.assertIn('var/roster = slot_check ? "?character_lobby=1" : ""', send)
-        self.assertIn('C << link("byond://[gate_address()][roster]")', send)
-        self.assertNotIn('C << link("byond://[gate_address()][slot_check]")', send)
+        self.assertIn('return "byond://[gate_address()][roster]"', send)
+        self.assertNotIn('return "byond://[gate_address()][slot_check]"', send)
         gateway = read('code/modules/persistence/region_gateway.dm')
         loop = proc(gateway, '/proc/region_gateway_status_loop')
         self.assertIn('region_gateway_tell_relay()', loop)

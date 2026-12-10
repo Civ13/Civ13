@@ -121,6 +121,16 @@
 // address; a local client (the host) is linked to the region's port directly.
 // Sleeps (the relay and, with wake, the doorman are asked). TRUE when linked.
 /datum/shard_group/proc/send_player(client/C, id, wake = TRUE, expected_slot = 0)
+	var/url = prepare_player_link(C, id, wake, expected_slot)
+	return open_player_link(C, url)
+
+/datum/shard_group/proc/open_player_link(client/C, url)
+	if(!C || !url) return FALSE
+	C << link(url)
+	return TRUE
+
+// Resolve the route before an event return changes the character waiting at home.
+/datum/shard_group/proc/prepare_player_link(client/C, id, wake = TRUE, expected_slot = 0)
 	var/list/peer = peers[id]
 	if(!C || !peer || !peer["address"])
 		return FALSE
@@ -128,15 +138,13 @@
 	var/slot_check = region_gateway_roster_enabled(C) && isnum(expected_slot) && expected_slot == round(expected_slot) && expected_slot >= 1 && expected_slot <= character_slots_max ? "?character_expected_slot=[expected_slot]" : ""
 	var/public = C.public_address()
 	if(!relay_on())
-		C << link("byond://[peer["address"]][slot_check]")
-		return TRUE
+		return "byond://[peer["address"]][slot_check]"
 	// The gate's own port is public and players join it directly; going
 	// through the relay there left players from a relayed region waiting for a
 	// manual reconnect (North America to Gaia after Gaia became the gate,
 	// 2026-11-16). The gate checks their home again at login.
 	if(id == gate)
-		C << link("byond://[peer["address"]]")
-		return TRUE
+		return "byond://[peer["address"]]"
 	// The relay sent the gateway a login it had no route for (a player who
 	// rejoined the relay's port straight from BYOND's reconnect or recent servers
 	// list, 2026-11-23). No route ever names the gateway, so a non-local player
@@ -147,8 +155,7 @@
 	if(kind == "GATEWAY" && gate == region && (!C.address || region_relay_ip_loopback(C.address)) && !C.local_connection() && gate_address())
 		to_chat(C, SPAN_NOTICE("Reconnecting you through the front door..."))
 		var/roster = slot_check ? "?character_lobby=1" : ""
-		C << link("byond://[gate_address()][roster]")
-		return TRUE
+		return "byond://[gate_address()][roster]"
 	// Region ports are closed to the internet behind a relay; only a true
 	// local connection (the host) can use one directly. The host is never
 	// sent out to the relay: their loopback route never matches the public
@@ -176,8 +183,7 @@
 	// Peer addresses name the public host, whose region ports the router does
 	// not forward; the host reaches them on loopback, as the relay does.
 	if(host_direct)
-		C << link("byond://127.0.0.1:[port][slot_check]")
-		return TRUE
+		return "byond://127.0.0.1:[port][slot_check]"
 	// A player on the host's own network reached this world from a LAN address,
 	// but their link to the relay goes out through the router and comes back
 	// from its public address (Val, Join to Gaia, 2026-11-15): route that one.
@@ -198,8 +204,7 @@
 		return FALSE
 	if(!C)
 		return FALSE
-	C << link("byond://[relay][slot_check]")
-	return TRUE
+	return "byond://[relay][slot_check]"
 
 // send_player without waking, without holding up the caller (a departure or reset).
 /datum/shard_group/proc/send_player_soon(client/C, id)
