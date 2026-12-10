@@ -2181,6 +2181,7 @@
 #include "code\modules\multiz\storey_routes.dm"
 #include "code\modules\multiz\storey_rock.dm"
 #include "code\modules\multiz\storey_rock_sight.dm"
+#include "code\modules\multiz\storey_rock_strata.dm"
 #include "code\modules\multiz\storey_rock_caverns.dm"
 #include "code\modules\multiz\storey_rock_floods.dm"
 #include "code\modules\multiz\storey_rock_gas.dm"

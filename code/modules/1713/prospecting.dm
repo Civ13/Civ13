@@ -111,6 +111,10 @@
 	// Salt crusts in the samples: brine or rock salt may lie below (salt_ground.dm).
 	if (salt_ground_at(T))
 		text += " Salt crusts show in the samples: the ground here lies over a salt bed."
+	// The bottom of the auger brings up the first bed of rock (storey_rock_strata.dm).
+	var/list/bed = rock_strata_kind(T, ROCK_STOREY_TOP)
+	if (bed)
+		text += " The deepest samples are [bed[1]]: the rock under the cellars begins with it."
 	return text
 
 // Seismic survey set (Electricity; plan PR 5): geophones and a recorder map
@@ -156,7 +160,7 @@
 			if (r)
 				found += list(list(r, max(abs(dx), abs(dy)), cx + dx, cy + dy))
 	if (!found.len)
-		return "Survey at [T.x], [T.y]: no oil fields within about [PROSPECT_RANGE * 8] tiles."
+		return "Survey at [T.x], [T.y]: no oil fields within about [PROSPECT_RANGE * 8] tiles. [seismic_strata_text(T)]"
 	var/list/lines = list()
 	while (found.len && lines.len < 8)
 		var/list/best = null
@@ -170,7 +174,11 @@
 		// Reservoirs lie at depth (land_oil_fields.dm): the survey reads it.
 		var/depth = land_oil_cell_depth(best[3], best[4])
 		lines += "a [land_oil_richness_word(best[1])] field [dir ? "about [best[2] * 8] tiles [dir2text(dir)], " : "under you, "]near [fx], [fy], about [depth] storeys down"
-	return "Survey at [T.x], [T.y]: [english_list(lines, and_text = "; ", comma_text = "; ")]."
+	return "Survey at [T.x], [T.y]: [english_list(lines, and_text = "; ", comma_text = "; ")]. [seismic_strata_text(T)]"
+
+/// The beds under T as the recorder's echoes show them (storey_rock_strata.dm).
+/proc/seismic_strata_text(turf/T)
+	return "The echoes show the rock under you: [rock_strata_log(T)]."
 
 #undef PROSPECT_TIME
 #undef PROSPECT_RANGE
