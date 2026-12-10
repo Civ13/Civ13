@@ -258,8 +258,15 @@ public static class Program {
         return game;
     }
 
-    public static void StartByondPager(string byond) =>
-        Process.Start(new ProcessStartInfo(Path.Combine(byond, "byond.exe")) { UseShellExecute = false, WorkingDirectory = byond });
+    public static void StartByondPager(string byond) {
+        try {
+            using var pager = Process.Start(new ProcessStartInfo(Path.Combine(byond, "byond.exe")) {
+                UseShellExecute = false, WorkingDirectory = byond
+            }) ?? throw new IOException("The Pager did not start.");
+        } catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) {
+            Console.WriteLine("Could not open the BYOND Pager: " + e.Message);
+        }
+    }
 
     private static void StartUpdateHelper(string candidate, Channel manifest, string root) {
         var target = Environment.ProcessPath ?? throw new IOException("Launcher path unavailable.");
