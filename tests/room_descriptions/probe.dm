@@ -366,6 +366,7 @@ var/list/room_fixture_failures = list()
 	var/list/path = click_route_plan(H, get_turf(H), get_turf(H.ordered_goal), storey_of(H.ordered_goal), levels, stairs)
 	room_fixture_check(islist(path) && length(path) && path[path.len] == T && levels[levels.len] == 1 && (stair in stairs), "the normal planner reaches the remembered loft using its stairs")
 	H.forceMove(T)
+	room_fixture_active_route(H, S, boards, stair)
 	qdel(stair)
 	H.loft_floor = boards
 	S.mfd_order("TRAVEL", "remember", "Upper camp", H, null)
@@ -383,6 +384,36 @@ var/list/room_fixture_failures = list()
 	room_fixture_check(rows.len == 2 && rows[2]["floor"] == "storey unknown" && isnull(H.remembered_places[2]["s"]), "a legacy place stays readable and keeps its unknown storey beside a new one")
 	qdel(S)
 	qdel(H)
+
+// Read the Travel page before the first step of a real planned walk.
+/proc/room_fixture_active_route(mob/living/human/H, obj/context_travel_survey/S, obj/structure/loft/boards, obj/structure/loft_stairs/stair)
+	var/turf/start = get_turf(H)
+	var/list/levels = list()
+	var/list/stairs = list()
+	var/list/path = click_route_plan(H, start, get_turf(boards), storey_of(boards), levels, stairs)
+	room_fixture_check(islist(path) && length(path) && (stair in stairs), "the walk to the loft directly overhead has steps left before movement")
+	if (!islist(path) || !length(path))
+		return
+	H.click_route = new /datum/click_route(H, get_turf(boards), path, TRUE, storey_of(boards), levels, stairs)
+	var/list/active = S.mfd_reading("TRAVEL", H, null)["route"]
+	room_fixture_check(active && active["floor"] == "1 storey up" && active["steps"] == path.len, "active Travel shows the storey above before taking a step")
+	H.forceMove(get_turf(stair))
+	active = S.mfd_reading("TRAVEL", H, null)["route"]
+	room_fixture_check(active && active["dir"] == "south" && active["floor"] == "1 storey up", "a displaced walker sees both the horizontal bearing and the storey")
+	S.mfd_order("TRAVEL", "stop", null, H, null)
+	room_fixture_check(isnull(S.mfd_reading("TRAVEL", H, null)["route"]), "a canceled walk clears the active Travel reading")
+
+	path = click_route_plan(H, get_turf(H), start)
+	room_fixture_check(islist(path) && length(path) == 1, "a neighboring ground destination has one step")
+	if (islist(path) && length(path) == 1)
+		var/datum/click_route/flat = new(H, start, path, TRUE)
+		H.click_route = flat
+		active = S.mfd_reading("TRAVEL", H, null)["route"]
+		room_fixture_check(active && active["dir"] == "south" && !active["floor"] && active["steps"] == 1, "horizontal walks keep their original bearing and step count")
+		H.forceMove(start)
+		flat.agent_next_dir()
+		room_fixture_check(flat.arrived && isnull(S.mfd_reading("TRAVEL", H, null)["route"]), "arrival clears the active Travel reading")
+	H.forceMove(start)
 
 // The storeroom north of the saloon shares its wall at y = 7.
 /proc/room_fixture_build_storeroom()

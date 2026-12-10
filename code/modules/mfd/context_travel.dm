@@ -294,7 +294,8 @@
 	if (!R || !R.goal || !islist(R.path))
 		return null
 	var/dist = get_dist(owner, R.goal)
-	return list("dir" = way(R.goal), "dist" = measured(dist, has_compass()), "rough" = context_travel_rough(dist), "steps" = max(0, R.path.len - R.index + 1))
+	return list("dir" = way(R.goal), "floor" = context_place_floor(storey_of(owner), R.goal_storey),
+		"dist" = measured(dist, has_compass()), "rough" = context_travel_rough(dist), "steps" = R.left())
 
 // The edges of this land that lead on, on the level crossings are walked:
 // which way, how far to the border and the land beyond.
