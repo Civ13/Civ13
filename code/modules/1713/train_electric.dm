@@ -355,6 +355,8 @@ var/global/train_catenary_serial = 0
 	var/tmp/line_live = FALSE
 	var/tmp/line_checked = -100
 	var/tmp/line_asked = -1
+	var/tmp/turf/line_checked_turf = null
+	var/tmp/line_checked_serial = 0
 	var/tmp/datum/catenary_net/line_net = null
 
 /obj/structure/trains/locomotive/electric/Destroy()
@@ -365,7 +367,7 @@ var/global/train_catenary_serial = 0
 
 // What it has from the line is found again by asking; none of it is saved.
 /obj/structure/trains/locomotive/electric/persistence_runtime_var(key)
-	return (key in list("line_live", "line_checked", "line_asked", "line_net")) || ..()
+	return (key in list("line_live", "line_checked", "line_asked", "line_checked_turf", "line_checked_serial", "line_net")) || ..()
 
 /obj/structure/trains/locomotive/electric/fuel_per_tile(notch, weight)
 	return 0
@@ -375,18 +377,24 @@ var/global/train_catenary_serial = 0
 /obj/structure/trains/locomotive/electric/proc/line_demand()
 	return (on && !engine_disabled()) ? line_idle + line_draw * throttle_share() : 0
 
-// Asks the line for power, at most once a second while nothing changes.
-// Returns TRUE while the engine has it.
+// Recheck coverage when the locomotive or the wire moves. Once a collector
+// stays on the same network at the same demand, poll the supply once a second.
 /// Checks the overhead line for power the locomotive needs and updates whether the line is live.
 /obj/structure/trains/locomotive/electric/proc/line_check(force = FALSE)
 	var/want = line_demand()
-	if (!force && want == line_asked && world.time - line_checked < 10)
+	var/turf/T = isturf(loc) ? loc : null
+	var/recheck = force || want != line_asked || world.time - line_checked >= 10
+	if (!recheck && T == line_checked_turf && line_checked_serial == train_catenary_serial)
+		return line_live
+	var/obj/structure/train_catenary/M = train_catenary_over(T)
+	var/datum/catenary_net/N = M ? M.network() : null
+	line_checked_turf = T
+	line_checked_serial = train_catenary_serial
+	if (!recheck && line_net == N)
 		return line_live
 	line_checked = world.time
 	line_asked = want
 	var/was = line_live
-	var/obj/structure/train_catenary/M = isturf(loc) ? train_catenary_over(loc) : null
-	var/datum/catenary_net/N = M ? M.network() : null
 	if (line_net && line_net != N)
 		line_net.release(src)
 	line_net = N
