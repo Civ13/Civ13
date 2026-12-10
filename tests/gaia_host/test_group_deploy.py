@@ -154,6 +154,30 @@ class DeployTests(unittest.TestCase):
         self.assertEqual(1, self.run_worker(deploy))
         self.assertIn('barracks', deploy.status()['error'])
 
+    def test_restart_without_operation_id_cannot_claim_a_completed_deploy(self):
+        machine = FakeMachine()
+
+        def run(argv, timeout):
+            code, output = machine(argv, timeout)
+            if argv[-2:] == ['restart', '--region=battle']:
+                data = json.loads(output)
+                del data['accepted']['battle']['operation']
+                return code, json.dumps(data)
+            if argv[-2:] == ['status', '--region=battle']:
+                data = json.loads(output)
+                del data['regions']['battle']['operation']['operation']
+                return code, json.dumps(data)
+            return code, output
+
+        deploy = self.deploy(run)
+        self.assertEqual(1, self.run_worker(deploy))
+        status = deploy.status()
+        self.assertEqual('failed', status['phase'])
+        self.assertEqual('done', status['regions']['barracks']['phase'])
+        self.assertEqual('unknown', status['regions']['battle']['phase'])
+        self.assertIn('operation ID', status['regions']['battle']['error'])
+        self.assertFalse(any(call[-2:] == ['status', '--region=battle'] for call in machine.calls))
+
     def test_second_deploy_is_refused_while_one_runs(self):
         deploy = self.deploy(FakeMachine())
         group_deploy.write_json(deploy.lock_file, {'id': 'other', 'pid': os.getpid()})
