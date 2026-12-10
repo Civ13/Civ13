@@ -103,7 +103,8 @@ var/probe_runtime_error = FALSE
 	var/mob/living/human/B = probe_body(4, "Bea")
 	B.SetWeakened(8)
 	spawn(5)
-		B.Weaken(12)
+		// Even when strength divides the duration by three, nine exceeds the original eight.
+		B.Weaken(27)
 	probe_check(!B.try_get_up() && B.weakened, "a fresh knockdown during the attempt ends it")
 
 /proc/pressure_checks()
