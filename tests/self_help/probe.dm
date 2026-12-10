@@ -211,7 +211,10 @@ var/probe_runtime_error = FALSE
 	F.hand = 1
 	probe_check(F.try_self_pressure("r_arm") && F.self_brace_l == RA && F.self_brace_r == CH, "the other hand holds the broken arm")
 	LL.fracture()
+	probe_check(!F.self_grab("r_arm") && F.self_brace_l == RA && F.self_brace_r == CH && LL.is_broken(), "clicking the braced arm again keeps both hands in place despite another loose fracture")
+	F.try_self_pressure("r_arm")
 	LL.status |= ORGAN_BLEEDING
+	probe_check(!F.self_grab("r_arm") && F.self_brace_l == RA && F.self_brace_r == CH && !LL.applied_pressure, "a bleed elsewhere does not move the hand from the selected fracture")
 	probe_check(F.try_self_pressure("l_leg") && LL.applied_pressure == F && !F.self_brace_l && !LL.is_broken(), "pressing on a bleeding break also holds the bone")
 	LL.status &= ~ORGAN_BLEEDING
 	F.check_pressure(F, "l_leg", "l_hand")

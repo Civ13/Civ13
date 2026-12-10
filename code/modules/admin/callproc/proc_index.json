@@ -5446,7 +5446,7 @@
 "/mob/living/human:seat_recover_stamina": ["", "Adds the extra stamina recovery for sitting in a seat."],
 "/mob/living/human:self_brace": ["obj/item/organ/external/E, which_hand", "Starts holding limb E still with which_hand. Returns TRUE when it began."],
 "/mob/living/human:self_brace_hand_limb": ["which_hand", "Returns the limb that which_hand is bracing, or null."],
-"/mob/living/human:self_brace_reachable": ["obj/item/organ/external/E, which_hand", "Returns TRUE when E is a broken, unsplinted limb that which_hand can brace."],
+"/mob/living/human:self_brace_reachable": ["obj/item/organ/external/E, which_hand, include_current = FALSE", "Returns TRUE when this hand can brace the unsplinted fracture. include_current also accepts this hand's existing brace."],
 "/mob/living/human:self_brace_target": ["target_zone, which_hand", "Returns the limb to brace with which_hand, preferring the one aimed at in target_zone."],
 "/mob/living/human:self_entry": ["", "Returns what this character knows of themselves as a memory entry: their own name and looks, known for certain right now."],
 "/mob/living/human:self_grab": ["target_zone", "Handles a self grab on target_zone, holding it in or pressing on a wound. Returns TRUE when it did something."],
