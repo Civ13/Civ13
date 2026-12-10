@@ -14,6 +14,37 @@
 	return FALSE
 var/containers_probe_failures = 0
 var/containers_probe_runtime = FALSE
+/proc/folder_bundle_turns()
+	var/mob/living/human/reader = new(locate(5, 5, 1))
+	var/datum/agent_character/record = new
+	record.body = reader
+	agent_characters[reader] = record
+	usr = reader
+	var/obj/item/weapon/paper/first = new(reader)
+	var/obj/item/weapon/paper/second = new(reader)
+	reader.l_hand = first
+	reader.r_hand = second
+	first.attackby(second, reader)
+	var/obj/item/weapon/paper_bundle/bundle = reader.l_hand
+	var/obj/item/weapon/folder/folder = new(reader)
+	reader.r_hand = folder
+	reader.hand = 1
+	folder.attackby(bundle, reader)
+	containers_probe_check(bundle.loc == folder && folder.loc == reader, "putting the two-sheet bundle in the held folder succeeds")
+	folder.Topic(null, list("browse" = ref(bundle)))
+	containers_probe_check(bundle.held_bundle_page() == first, "Browse in the folder starts on the first sheet")
+	bundle.Topic(null, list("next_page" = 1))
+	containers_probe_check(bundle.held_bundle_page() == second, "Next Page selects the second sheet while the bundle is in the folder")
+	bundle.page = 2 // Independently test the reverse turn.
+	bundle.Topic(null, list("prev_page" = 1))
+	containers_probe_check(bundle.held_bundle_page() == first && bundle.loc == folder, "Previous Page returns to the first without taking the bundle out")
+	containers_probe_check(first.loc == bundle && second.loc == bundle && bundle.pages.len == 2 && !bundle.can_change_held_bundle(reader), "both sheets stay clipped and the folder reader remains read-only")
+	var/before_drop = bundle.page
+	reader.drop_from_inventory(folder)
+	bundle.Topic(null, list("next_page" = 1))
+	containers_probe_check(bundle.page == before_drop && folder.loc == get_turf(reader) && bundle.loc == folder, "a page turn stops after the reader puts the folder down")
+	usr = null
+
 /proc/containers_probe_check(condition, label)
 	if (!condition)
 		containers_probe_failures++
@@ -74,6 +105,8 @@ var/containers_probe_runtime = FALSE
 		GLOB.moved_event = new
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
+		GLOB.nanomanager = new
+		folder_bundle_turns()
 		containers_probe_checks()
 		containers_bundle_label_checks()
 		empty_bundle_checks()
