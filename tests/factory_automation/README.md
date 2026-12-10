@@ -116,6 +116,7 @@ Letting catalysts leave the vessel makes two checks fail; letting heated recipes
 `packaging_probe.dm` (chemistry phase 3) checks:
 
 - Bottler: with no reagent set it takes nothing; it takes only open containers holding nothing but its reagent, one at a time, and offers nothing while filling; it fills from the pipes, offers the container once full and draws no more; an arm can take it; a removed bottler drops its container.
+- Bottler fastening: a powered feeder can deliver a bottle once the bottler is fastened. The operator can still recover a held bottle by hand after unfastening it.
 - Automatic tablet press: it buffers calcium carbonate and aspirin in tablet ratio and nothing else, filled through pipes; unpowered it presses nothing; powered it presses an aspirin tablet of one carbonate and four aspirin paid from the buffer; it stops when the buffer runs out and waits once twelve items lie on its tile; before the tablet era it presses and draws nothing.
 - Vessel tiers: the fast and industrial vessels hold 400 and 1,000 units and react a full batch on the first powered step.
 - Saving and catalog: the bottler's reagent is saved and press power is not; a reloaded press rejoins the press list; the press buffer is inert; research gates, recipes and reused sprites.
