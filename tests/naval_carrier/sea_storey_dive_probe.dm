@@ -166,6 +166,38 @@ var/sea_storey_dive_runtime_error = FALSE
 	sea_storey_dive_check(crew.sea_dived_step(SOUTH) && crew.loc == locate(33, 3, 1) && crew.aloft_in == C, "her crew walk her decks")
 	sea_storey_dive_check(!crew.sea_dived_step(SOUTH) && crew.loc == locate(33, 3, 1), "the sea presses on her hull: nobody steps off")
 	crew.sea_dived_step(NORTH)
+
+	// ---- Docking to a seabed module at her storey (multiz/storey_sea_habitats.dm) ----
+	var/turf/door_at = locate(35, 5, 1)
+	var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/WD = locate() in door_at
+	var/turf/hatch_at = locate(36, 5, 1)
+	var/obj/structure/habitat_core/M = habitat_storey_unfold(locate(38, 5, 1), L.dive_storey, "quarters", /obj/structure/habitat_core, SOUTH, FALSE)
+	habitat_storey_place_hatch(hatch_at, L.dive_storey)
+	var/obj/structure/simple_door/habitat_hatch/HH = habitat_storey_hatch_at(hatch_at, L.dive_storey)
+	sea_storey_dive_check(WD && M && HH && hull_dock_module(door_at, hatch_at) == M && L.pressure_docked_edge(door_at, hatch_at), "her watertight door meets a module's hatch at her storey: docked")
+	sea_storey_dive_check(isnull(hull_dock_module(door_at, hatch_at, -1)), "a deck of hers off the module's storey does not meet it")
+	crew.next_calculate_tally = world.time + 100000
+	crew.forceMove(door_at)
+	sea_storey_dive_check(!crew.sea_dived_step(EAST) && crew.loc == door_at && crew.aloft_in == C, "with the collar shut nobody steps through")
+	WD.density = FALSE
+	WD.state = TRUE
+	HH.density = FALSE
+	HH.state = TRUE
+	sea_storey_dive_check(crew.sea_dived_step(EAST) && crew.loc == hatch_at && !crew.aloft_in && istype(crew.loft_floor, /obj/structure/loft/habitat) && storey_of(crew) == L.dive_storey && habitat_core_of(crew) == M, "with door and hatch open her crew step through into the module")
+	sea_storey_dive_check(crew.loft_step(WEST) && crew.loc == door_at && crew.aloft_in == C && !crew.loft_floor && storey_of_own(crew) == 0, "and back aboard her")
+	L.pressure_mapped_at = -1
+	sea_storey_dive_check(habitat_hatch_docked_hull(hatch_at, M), "the module's open hatch is no breach while she is docked")
+	sea_storey_dive_check(!B.can_move_to(B.origin().x + 1, B.origin().y, B.dir) && findtext(B.last_refusal, "seabed base"), "the module is in her way ([B.last_refusal])")
+	crew.forceMove(locate(33, 4, 1))
+	for (var/turf/T in block(locate(36, 3, 1), locate(40, 7, 1)))
+		for (var/obj/structure/loft/P in T)
+			if (P.storey == L.dive_storey)
+				qdel(P)
+		for (var/obj/O in T)
+			if (!istype(O, /obj/structure/loft) && O.storey_fitting == L.dive_storey)
+				qdel(O)
+	WD.density = TRUE
+	WD.state = FALSE
 	seabed = 0
 	for (var/turf/T in B.cells())
 		var/bed = sea_seabed_storey(T)

@@ -1785,6 +1785,9 @@ var/global/list/loft_treads = null
 		// Onto built stairs up to the next storey, the way they climb (storey_building.dm).
 		storey_stairs_walked_onto(dest, direct, step_time)
 		return TRUE
+	// Through a docking collar onto a dived submarine (storey_sea_habitats.dm).
+	if (habitat_storey_dock_cross(here, dest))
+		return TRUE
 	// Off the storey's edge onto a hillside at its height (storey_building.dm).
 	if (storey_step_off_to_hill(here, dest, delay))
 		return TRUE

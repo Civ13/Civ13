@@ -475,10 +475,24 @@ in. People on its floor breathe its air and feel its warmth
 nobody swims or drowns there (`handle_drowning`), and a flooded module slows
 them on its floor. A moon pool module lets a sealed diver out into the water
 beside it at its storey, and a diver beside its hull comes back up through
-the pool. Founding from the seabed works office and docking submarines are
-slices 4b-2 and 4b-3.
+the pool. Founding from the seabed works office is slice 4b-2.
 
-Probe: `tests/naval_carrier/sea_storey_habitat_probe.dm`.
+Slice 4b-3 docks craft to a module. A submarine dived on the water storeys
+docks where a watertight door on the edge of her main deck stands against a
+module's hatch, with her main deck on the module's storey
+(`hull_dock_module_storey`, reached from `hull_dock_module` in
+`naval/hull_docking.dm`). The collar is sealed as on the sea layer: her
+compartment and the module's open hatch hold. Her crew step through while
+the door and the hatch are both open (`habitat_storey_dock_cross`, from
+`sea_dived_step` and `loft_step`). Lower decks don't dock. A module is in
+her way (`habitat_storey_in_way` in `sea_dived_tile_refusal`). A personal
+submersible at a moon pool module's storey docks in its pool and stays on
+that storey (`sea_storey_bay_storey`). It launches back out into the water
+there. A submersible on the surface is refused, and so is one docking in a
+dived submarine's bay.
+
+Probes: `tests/naval_carrier/sea_storey_habitat_probe.dm`; hull docking in
+`tests/naval_carrier/sea_storey_dive_probe.dm`.
 
 Offshore rigs keep their shelf test (distance from real shore, the same
 distances as the seabed's shelf band). Data cable risers and the seabed works

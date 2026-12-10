@@ -166,6 +166,23 @@ var/sea_storey_hab_runtime_error = FALSE
 			break
 	sea_storey_hab_check(beside && habitat_storey_pool_beside(beside, swimmer) == P, "and finds its hull beside them")
 	sea_storey_hab_check(habitat_storey_swim_in(P, swimmer) && istype(swimmer.loft_floor, /obj/structure/loft/habitat) && habitat_core_of(swimmer) == P, "and comes back up through its pool")
+	// A personal submersible at its storey docks in its pool (naval/submersible_storeys.dm).
+	var/obj/structure/submersible/S = new(out)
+	var/mob/living/human/sea_storey_hab_probe/pilot = new(S)
+	S.pilot = pilot
+	S.sea_storey_sub_set(storey)
+	var/obj/structure/submersible/S2 = new(out)
+	var/mob/living/human/sea_storey_hab_probe/pilot2 = new(S2)
+	S2.pilot = pilot2
+	sea_storey_hab_check(findtext(S2.dock_refusal(P), "depth"), "a submersible on the surface does not dock in it ([S2.dock_refusal(P)])")
+	sea_storey_hab_check(S.submerged() && S.bay_near() == P && isnull(S.dock_refusal(P)), "a submersible at its storey finds its moon pool ([S.dock_refusal(P)])")
+	sea_storey_hab_check(S.dock_into(P) && S.docked == P && S.storey_fitting == storey && get_turf(S) == get_turf(P) && !S.aloft_in && S.invisibility == storey_hide_level(storey), "and docks in it, down on the module's storey")
+	sea_storey_hab_check(S.undock() && !S.docked && S.storey_fitting == storey && S.submerged() && get_turf(S) != get_turf(P), "and drops back out into the water at its storey")
+	sea_storey_hab_check(!S.sea_storey_sub_can_enter(locate(P.x + 2, P.y, 1)), "the module's hull is in its way")
+	pilot.loc = null
+	pilot2.loc = null
+	qdel(S)
+	qdel(S2)
 
 // The seabed works office founds a base on the bottom storey under its buoy (slice 4b-2).
 /proc/sea_storey_hab_seabase()

@@ -488,7 +488,7 @@
 		return "That bay cannot take it now."
 	if (submersible_in_bay(bay))
 		return "The bay already holds a submersible."
-	if (storey_fitting < 0)
+	if (storey_fitting < 0 || sea_storey_bay_storey(bay) < 0)
 		return sea_storey_sub_dock_refusal(bay) // submersible_storeys.dm
 	return null
 
@@ -499,8 +499,10 @@
 	var/from_storey = storey_fitting
 	docked = bay
 	anchored = TRUE
-	if (from_storey < 0)
-		sea_storey_sub_set(0)
+	// In a module's moon pool down the water storeys she stays on its storey (submersible_storeys.dm).
+	var/bay_storey = istype(bay, /obj/structure/habitat_core) ? sea_storey_bay_storey(bay) : 0
+	if (from_storey < 0 || bay_storey)
+		sea_storey_sub_set(bay_storey)
 	forceMove(submersible_bay_site(bay))
 	if (from_storey < 0)
 		sea_storey_sub_docked(bay) // submersible_storeys.dm: aboard the submarine she docked in
@@ -516,7 +518,7 @@
 	var/obj/structure/habitat_core/moon_pool/pool = docked
 	if (!out)
 		out = istype(pool) ? pool.find_dive_exit(depth_rating()) : docked.submersible_launch_site()
-	if (!out || (istype(pool) && sea_zone_of(out) > depth_rating()))
+	if (!out || (istype(pool) && (pool.storey_fitting ? sea_zone_for_storey(pool.storey_fitting) : sea_zone_of(out)) > depth_rating()))
 		return FALSE
 	var/obj/bay = docked
 	docked = null

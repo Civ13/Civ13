@@ -18,7 +18,10 @@
 // - People on its floor breathe its air and feel its warmth; when it floods
 //   its floor slows them as wading does.
 // - A moon pool module lets a sealed diver out into the water beside it at
-//   its storey, and a diver beside its hull back in.
+//   its storey, and a diver beside its hull back in. A personal submersible
+//   at its storey docks in the pool.
+// - A dived submarine with her main deck on its storey docks where her
+//   watertight door meets its hatch; her crew step through the collar.
 // ============================================================
 
 // Mirrors of habitat_modules.dm's file-local sizes.
@@ -455,6 +458,82 @@
 		return
 	if (habitat_storey_pool_beside(src, H) == P)
 		habitat_storey_swim_in(P, H)
+
+//////// Docking a dived submarine ////////
+
+// A submarine dived on the water storeys (naval/hull_sea_storeys.dm) docks
+// where a watertight door on the edge of her main deck stands against a
+// module's hatch, with her main deck on the module's storey. The collar is
+// sealed as on the sea layer (naval/hull_docking.dm), and her crew step
+// through it while the door and the hatch are both open.
+
+/// Returns the module down the water storeys whose hatch on N meets the watertight door of her own storey on T, while she lies dived with that deck on the module's storey; else null.
+/proc/hull_dock_module_storey(turf/T, turf/N, storey = 0)
+	var/datum/hull_ledger/L = sea_dived_ledger_at(T)
+	if (!L || !N || L.craft.body.contains(N))
+		return null
+	var/S = L.dive_storey + storey
+	if (!habitat_storey_hatch_at(N, S))
+		return null
+	var/found = FALSE
+	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T)
+		if (!QDELETED(D) && D.loc == T && D.storey_fitting == storey)
+			found = TRUE
+			break
+	if (!found)
+		return null
+	var/obj/structure/habitat_core/C = habitat_storey_core_for(N, S)
+	if (!C || QDELETED(C) || !C.submerged() || C.flooded())
+		return null
+	return C
+
+/// Returns the open door and hatch of the collar between her deck tile T and the module's hatch tile N on storey S: list(door, hatch), or null when either is shut or missing.
+/proc/habitat_storey_collar_open(turf/T, turf/N, S)
+	var/obj/structure/simple_door/habitat_hatch/H = habitat_storey_hatch_at(N, S)
+	if (!H || H.density)
+		return null
+	for (var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D in T)
+		if (!QDELETED(D) && D.loc == T && !D.storey_fitting)
+			return D.density ? null : list(D, H)
+	return null
+
+/// Steps this human through a docking collar from here to dest: off a module's hatch onto a dived submarine's main deck, or back. Returns TRUE once across.
+/mob/living/human/proc/habitat_storey_dock_cross(turf/here, turf/dest)
+	if (!here || !dest || !sea_storey_diving_on())
+		return FALSE
+	// From the module's hatch onto her deck.
+	if (istype(loft_floor, /obj/structure/loft/habitat) && !aloft_in)
+		var/S = loft_floor.storey
+		var/datum/hull_ledger/L = sea_dived_ledger_at(dest)
+		if (!L || L.dive_storey != S || !hull_dock_module_storey(dest, here, 0) || !habitat_storey_collar_open(dest, here, S))
+			return FALSE
+		loft_leave(null, "moved")
+		forceMove(dest)
+		aloft_mark(src, L.craft)
+		to_chat(src, SPAN_NOTICE("You step through the docking collar aboard the [L.craft.name]."))
+		return TRUE
+	// Off her main deck into the module.
+	var/datum/craft/K = aloft_in
+	if (loft_floor || !istype(K) || !K.ledger || !K.sea_dived() || !K.body.contains(here) || K.body.contains(dest))
+		return FALSE
+	var/S = K.ledger.dive_storey
+	if (!hull_dock_module_storey(here, dest, 0) || !habitat_storey_collar_open(here, dest, S))
+		return FALSE
+	var/obj/structure/loft/habitat/F = habitat_storey_floor_at(dest, S)
+	if (!F)
+		return FALSE
+	aloft_unmark(src)
+	forceMove(dest)
+	loft_board(F)
+	to_chat(src, SPAN_NOTICE("You step through the docking collar into the module."))
+	return TRUE
+
+/// Returns TRUE when a piece of a seabed base stands on T on a storey from top down to bottom: a submarine there would run into it.
+/proc/habitat_storey_in_way(turf/T, top, bottom)
+	for (var/obj/structure/loft/L in T)
+		if (!QDELETED(L) && L.storey <= top && L.storey >= bottom && (istype(L, /obj/structure/loft/habitat) || istype(L, /obj/structure/loft/wall/habitat)))
+			return TRUE
+	return FALSE
 
 #undef HABITAT_STOREY_RADIUS
 #undef HABITAT_STOREY_DOCK_RANGE
