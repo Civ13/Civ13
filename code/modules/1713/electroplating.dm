@@ -122,6 +122,15 @@ var/global/list/plating_base_materials = list("iron", "steel", "bronze", "brass"
 	fluid_mark_dirty()
 	update_icon()
 
+/obj/structure/plating_bath/anchor_changed()
+	..()
+	if (anchored && isturf(loc) && workpiece())
+		processing_objects |= src
+	else
+		processing_objects -= src
+		plating_release_power()
+	update_icon()
+
 /obj/structure/plating_bath/update_icon()
 	if (workpiece())
 		icon_state = powered ? "centrifuge_active" : "centrifuge_powered"

@@ -136,6 +136,7 @@ Offering a bottler's container before it is full fails two checks; letting the p
 `plating_probe.dm` (electroplating) calls the plating bath's process directly and checks:
 
 - Refusals: stacks, non-metal material weapons and already plated items are refused; a bath without an anode sheet or five units of sulphuric acid will not start.
+- Fastening: real wrench actions pause a loaded bath, then return it to processing once it is fastened again. Connecting power completes the original coat.
 - Coating: an uncabled bath makes no progress; a cabled bath reserves power, finishes after five powered steps, renames, tints and adds value (gold +30, less than the sheet's 40), uses the anode and five units of acid, then releases its power. A coat in progress restarts after a load, and progress and power are not saved.
 - Wear: tin halves and copper takes a quarter off the health a weapon, tool or shield loses; gold and silver do not.
 - Automation: pipes fill only sulphuric acid; arms hang one sheet, lower an item in and take the coated item out.
