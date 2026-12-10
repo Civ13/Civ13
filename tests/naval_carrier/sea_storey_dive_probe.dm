@@ -25,6 +25,12 @@
 /mob/living/human/sea_storey_dive_probe/New()
 	return
 
+// A diver sealed in a suit good for open water.
+/mob/living/human/sea_storey_dive_probe/suited/can_walk_seabed()
+	return TRUE
+/mob/living/human/sea_storey_dive_probe/suited/seabed_diving_rating()
+	return SEA_ZONE_OPEN
+
 /obj/map_metadata/sea_storey_dive_probe_fixture
 	sea_layer_surface_z = 0
 	building_levels = TRUE
@@ -307,6 +313,27 @@ var/sea_storey_dive_runtime_error = FALSE
 	sea_storey_dive_check(new_front == front - 1 && crew.aloft_in == S && get_turf(crew) != deck && !QDELETED(floating) && floating.loc == ahead && !floating.aloft_in, "she moves a tile with her crew and passes under what floats there")
 	S.moving = FALSE
 	E.on = FALSE
+	// Her lock-out hatch onto her water storey (seabed.dm, submarine_storeys.dm).
+	var/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/hatch = locate() in S.frames()
+	sea_storey_dive_check(istype(hatch), "she has a lock-out hatch")
+	if (istype(hatch))
+		var/mob/living/human/sea_storey_dive_probe/suited/suited = new(get_turf(hatch))
+		suited.next_calculate_tally = world.time + 100000
+		aloft_mark(suited, S)
+		var/turf/exit = hatch.lockout_exit()
+		sea_storey_dive_check(exit && sea_storey_is_water(exit, S.dive_storey) && !sea_frame_sub_at(exit), "the outer hatch opens onto open water at her storey")
+		sea_storey_dive_check(exit && hatch.storey_lock_out(suited, exit) && !suited.aloft_in && storey_of(suited) == S.dive_storey && sea_storey_under(suited) && !suited.free_diving, "a sealed diver locks out into the water beside her")
+		sea_storey_dive_check(hatch.lock_in_reach(suited) && isnull(hatch.lock_in_refusal()), "and can reach the outer hatch from the water")
+		hatch.storey_lock_in(suited)
+		suited.forceMove(get_turf(hatch))
+		sea_storey_dive_check(suited.aloft_in == S && !suited.loft_floor && storey_of(suited) == SEA_DIVED_STOREY, "and locks back in aboard her")
+		sea_storey_dive_check(isnull(hatch.escape_refusal()) && hatch.escape_surface() == exit && hatch.escape_zone() == sea_zone_for_storey(S.dive_storey), "from shallow water her crew can make a free ascent ([hatch.escape_refusal()])")
+		exit.ChangeTurf(/turf/floor/beach/water/ice/salty/deep)
+		sea_storey_dive_check(findtext(hatch.escape_refusal(), "Ice"), "ice over the hatch stops a free ascent")
+		exit.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
+		aloft_unmark(suited)
+		suited.loc = null
+		qdel(suited)
 	why = S.depth_refusal(FALSE)
 	sea_storey_dive_check(findtext(why, "periscope depth"), "she surfaces from periscope depth ([why])")
 	S.storey_trim(crew, 1)

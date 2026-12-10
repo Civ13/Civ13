@@ -651,6 +651,8 @@ Slice 3b: a personal submersible dives a storey down as a fitting of that storey
 
 A Scout built on the open sea dives to periscope depth on her own level. Her frames, ballast station and crew go aboard, hidden from the surface; nobody swims onto the water over her, and her crew breathe her hull air in her storey's zone. The ballast station trims her down a storey and her sonar reads along it. Under way she makes way under ice and passes under a crate floating there without hitting it. She surfaces only from periscope depth, ice over her keeps her down, and once it is gone she surfaces with everything back on the surface.
 
+Her lock-out hatch opens onto open water at her storey. A sealed diver locks out into the water beside her, reaches the outer hatch from the water and locks back in aboard her. From shallow water her crew can make a free ascent, and ice over the hatch stops it.
+
 Moon pool: while she is dived a built hull's moon pool takes nothing. Back on the surface it opens onto the water storey under her lowest deck and she refuses to dive with it fitted. A personal submersible on that storey docks up into it and drops back out under her, a crewman drops through it into the water and climbs back in from below, and once it is gone she may dive again.
 
 ## Multi-storey submarines (`sub_storeys_probe.dm`)

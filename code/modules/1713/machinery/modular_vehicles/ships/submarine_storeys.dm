@@ -177,3 +177,65 @@
 			dive_storey = 0
 		else
 			addtimer(CALLBACK(src, PROC_REF(storey_board)), 1)
+
+//////// Her lock-out hatch onto her water storey (seabed.dm) ////////
+
+/// Returns the open water beside the hatch at her storey, or null.
+/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/storey_lockout_exit()
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
+	var/turf/here = get_turf(src)
+	if (!B || !here)
+		return null
+	var/storey = B.dive_storey
+	for (var/d in cardinal)
+		var/turf/N = get_step(here, d)
+		if (!N || !sea_storey_is_water(N, storey) || sea_frame_sub_at(N) || sea_dived_holds_storey(N, storey))
+			continue
+		var/blocked = FALSE
+		for (var/atom/movable/A in N)
+			if (A.density && storey_of(A) == storey)
+				blocked = TRUE
+				break
+		if (!blocked)
+			return N
+	return null
+
+/// Returns why a free ascent from her storey is impossible at exit, or null.
+/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/storey_escape_refusal(turf/exit)
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
+	if (sea_zone_for_storey(B.dive_storey) > SEA_ZONE_OPEN)
+		return "The boat lies too deep for a free ascent: the sea would kill you on the way up. Wait for rescue, or go out in a suit built for this depth."
+	if (sea_storey_iced_over(exit))
+		return "Ice closes the water over the hatch."
+	if (exit.iscovered())
+		return "Something floats on the water above the hatch."
+	return null
+
+/// Puts sealed diver user out of the hatch onto her storey at exit. Returns TRUE once out.
+/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/storey_lock_out(mob/living/human/user, turf/exit)
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
+	var/obj/structure/loft/sea_water/W = sea_storey_piece(exit, B.dive_storey)
+	if (!W)
+		return FALSE
+	if (user.aloft_in)
+		aloft_unmark(user)
+	user.forceMove(exit)
+	user.loft_board(W)
+	user.free_diving = FALSE
+	to_chat(user, SPAN_NOTICE("The outer hatch swings open and you swim out into the dark water beside her."))
+	user.sea_storey_depth_news()
+	return TRUE
+
+/// Returns TRUE when user swims beside the hatch at her storey.
+/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/storey_lock_in_reach(mob/living/human/user)
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
+	var/obj/structure/loft/sea_water/W = sea_storey_under(user)
+	return B && W && W.storey == B.dive_storey && get_dist(user, src) <= 1
+
+/// Takes user off her water storey and marks them aboard her, ready to step in through the hatch.
+/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/storey_lock_in(mob/living/human/user)
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
+	user.loft_leave(null, "moved")
+	user.free_diving = FALSE
+	user.scuba_surfaced()
+	aloft_mark(user, B)

@@ -381,7 +381,12 @@ sealed compartments) dives down the water storeys and stays on her level.
   storey, and her crew walk her frames (`aloft_step`). Under way she moves apart
   (`moves_apart`): nothing on the tiles under her is hit, crushed or carried, and
   ice is nothing to her. Her sonar, depth zone and hull air read her storey.
-  Lock-out hatches still open only onto the sea layer.
+  Her lock-out hatch (slice 3c) opens onto open water beside her at her
+  storey: a sealed diver locks out into it and back in from it, and her crew
+  can make a free ascent from shelf or open-water depth where the water over
+  the hatch is open (`storey_lockout_exit`, `storey_lock_out`,
+  `storey_lock_in`, `storey_escape_refusal` in `submarine_storeys.dm`).
+  Torpedo-tube lock-out still uses the sea layer only.
 
 - The moon pool (`code/modules/naval/hull_moon_pool.dm`, draught part `MP`,
   steel 30, Sealed Habitats) is an open well in a built hull's lowest deck. As

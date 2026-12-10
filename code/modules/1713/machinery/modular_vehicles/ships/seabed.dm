@@ -333,6 +333,9 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	var/turf/here = get_turf(src)
 	if (!here)
 		return null
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
+	if (B && B.storey_dived())
+		return storey_lockout_exit() // submarine_storeys.dm: onto her water storey
 	for (var/d in cardinal)
 		var/turf/N = get_step(here, d)
 		if (!sea_layer_cell(N) || N.iscovered() || N.density)
@@ -350,10 +353,15 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
 	if (!ishuman(user) || !B || !B.submerged)
 		return ..()
-	if (!Adjacent(user) || user.travel_held())
+	if ((!Adjacent(user) && !(B.storey_dived() && storey_lock_in_reach(user))) || user.travel_held())
 		return
 	var/turf/here = get_turf(user)
-	if (here && here.iscovered())
+	if (B.storey_dived() && sea_storey_under(user))
+		if (outer_dogged)
+			knock(user)
+		else
+			lock_in(user)
+	else if (here && here.iscovered())
 		inside_menu(user)
 	else if (outer_dogged)
 		knock(user)
@@ -365,6 +373,20 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
 	if (B && B.submerged)
 		to_chat(user, SPAN_NOTICE("Its outer hatch is [outer_dogged ? "dogged shut from inside" : "free to open from the seabed"]."))
+
+/// Returns the sea zone a free ascent through the hatch starts from.
+/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/escape_zone()
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
+	if (B && B.storey_dived())
+		return sea_zone_for_storey(B.dive_storey)
+	return sea_zone_of(lockout_exit())
+
+/// Returns TRUE when user outside can reach the outer hatch: beside it, or swimming beside it at her storey.
+/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/lock_in_reach(mob/living/human/user)
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
+	if (B && B.storey_dived())
+		return storey_lock_in_reach(user)
+	return Adjacent(user)
 
 // What the crew can do with the hatch from inside a submerged boat.
 /// Shows user the lock-out chamber menu and runs the chosen action.
@@ -425,6 +447,9 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	var/turf/exit = lockout_exit()
 	if (!exit)
 		return "Rock or wreckage presses against the outer hatch."
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
+	if (B && B.storey_dived())
+		return storey_escape_refusal(exit) // submarine_storeys.dm
 	if (sea_zone_of(exit) > SEA_ZONE_OPEN)
 		return "The boat lies too deep for a free ascent: the sea would kill you on the way up. Wait for rescue, or go out in a suit built for this depth."
 	var/turf/up = locate(exit.x, exit.y, multiz_level_above(exit.z))
@@ -436,6 +461,9 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 /// Returns the surface turf above the hatch exit, or null.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/escape_surface()
 	var/turf/exit = lockout_exit()
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = boat()
+	if (B && B.storey_dived())
+		return exit // the same tile, at the top of the water
 	return exit ? locate(exit.x, exit.y, multiz_level_above(exit.z)) : null
 
 // The escape trunk: floods the chamber and lets a crew member without a suit
@@ -446,7 +474,7 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	if (problem)
 		to_chat(user, SPAN_WARNING(problem))
 		return FALSE
-	var/deep = sea_zone_of(lockout_exit()) == SEA_ZONE_OPEN
+	var/deep = escape_zone() == SEA_ZONE_OPEN
 	user.visible_message(SPAN_WARNING("[user] climbs into the escape trunk and floods it."), SPAN_WARNING("You climb into the escape trunk and open the flood valve. The cold water rises past your chest[deep ? ". It is a long way up from here" : ""]..."))
 	if (!do_after(user, SEABED_LOCKOUT_TIME, src))
 		return FALSE
@@ -456,6 +484,8 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	var/turf/up = escape_surface()
 	if (outer_dogged)
 		set_dogged(FALSE)
+	if (user.aloft_in)
+		aloft_unmark(user) // out of a submarine down the water storeys
 	user.forceMove(up)
 	if (deep)
 		user.adjustOxyLoss(SEABED_ESCAPE_OXYLOSS_OPEN)
@@ -484,6 +514,8 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 		return FALSE
 	if (outer_dogged)
 		set_dogged(FALSE)
+	if (B.storey_dived())
+		return storey_lock_out(user, exit) // submarine_storeys.dm: into her water storey
 	user.forceMove(exit)
 	to_chat(user, SPAN_NOTICE("The outer hatch swings open and you step out onto the seabed."))
 	return TRUE
@@ -505,10 +537,12 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	if (!do_after(user, blow ? SEABED_LOCKOUT_TIME : SEABED_HAND_PUMP_TIME, src))
 		return FALSE
 	B = boat()
-	if (QDELETED(src) || !B || !B.submerged || !Adjacent(user) || user.travel_held() || lock_in_refusal())
+	if (QDELETED(src) || !B || !B.submerged || !lock_in_reach(user) || user.travel_held() || lock_in_refusal())
 		return FALSE
 	if (blow)
 		B.blow_chamber()
+	if (B.storey_dived())
+		storey_lock_in(user) // submarine_storeys.dm: off her water storey and aboard
 	user.forceMove(get_turf(src))
 	to_chat(user, SPAN_NOTICE("The chamber [blow ? "blows" : "pumps"] dry and you climb back aboard."))
 	return TRUE
