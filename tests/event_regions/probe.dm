@@ -197,15 +197,20 @@ var/event_regions_probe_checks = 0
 	probe_event_trip_origins()
 
 /datum/event_trip_client
+	parent_type = /datum/event_link_probe_client
+	ckey = "elm"
+	slot = 1
+	accept = TRUE
 	var/key = "Elm"
-	var/ckey = "elm"
-	var/slot = 1
-	var/mob/mob
 	var/linked_to
-	proc/owner_key()
-		return owner_key_for(ckey, slot)
-	proc/link_to(region)
-		linked_to = region
+	var/attempted
+	var/wait_for_relay = FALSE
+	send_player(id, wake)
+		attempted = id
+		if(wait_for_relay) sleep(2)
+		if(!..()) return FALSE
+		linked_to = id
+		return TRUE
 
 // Only client I/O and the transport are substituted. Both worlds' ordinary
 // message handlers consume the fields produced by their peers' send loops.
@@ -284,6 +289,37 @@ var/event_regions_probe_checks = 0
 		C.linked_to = null
 		probe_region_event_send_home(null, list(C), "bed")
 		event_regions_probe_assert(C.linked_to == "land" && first.return_mode == "spot" && second.return_mode == "spot", "unknown_slot_cannot_reuse_previous_trip")
+
+	// A refused return survives an event restart even when the directory is unavailable.
+	transfer_bridge = null
+	shard_group.start_region = "defaultland"
+	shard_group.peers["defaultland"] = list("kind" = "LAND", "state" = "UP")
+	region_event.remember_origin("elm", "land", null)
+	region_event.remember_origin("birch", "land", 2)
+	region_event.save_origins()
+	var/datum/event_trip_client/peer = new
+	peer.ckey = "birch"
+	C.accept = FALSE
+	C.linked_to = null
+	probe_region_event_send_home(null, list(C, peer), null)
+	event_regions_probe_assert(!C.linked_to && C.attempted == "land" && peer.linked_to == "land", "independent_group_returns")
+	region_event = new
+	event_regions_probe_assert(region_event.origin_of("elm") == "land" && !("birch" in region_event.origins), "refused_origin_survives_reload")
+	C.accept = TRUE
+	probe_region_event_send_home(null, list(C), null)
+	event_regions_probe_assert(C.linked_to == "land", "retry_reaches_original_land")
+	region_event = new
+	event_regions_probe_assert(region_event.origin_of("elm") == "defaultland" && !("elm" in region_event.origins), "successful_retry_cleared_on_disk")
+
+	// A delayed success may belong to an earlier trip from the very same home.
+	region_event.remember_origin("elm", "land", 1)
+	C.wait_for_relay = TRUE
+	probe_region_event_send_home(null, list(C), null)
+	region_event.remember_origin("elm", "land", 2)
+	region_event.save_origins()
+	sleep(3)
+	region_event = new
+	event_regions_probe_assert(region_event.origin_of("elm") == "land" && region_event.origins["elm"]["slot"] == 2, "late_success_preserves_new_trip")
 
 /world/New()
 	OpenPort("none")

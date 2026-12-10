@@ -134,3 +134,18 @@ var/cstore_runtime_error = FALSE
 	var/obj/structure/component_workbench/joiner/J = new(locate(7, 5, 1))
 	var/mob/living/human/cstore_probe/W = new(locate(8, 5, 1))
 	cstore_check(!(cab.storage in craft_storage_holders(W)) && (cab.storage in craft_storage_holders(W, J)), "a bench reaches the storage beside it")
+
+	// The workbench must leave items alone when the worker's free hook cannot grip them.
+	var/obj/item/organ/external/hook = W.prosthesis_free_stump("r_hand")
+	hook.prosthesis = TRUE
+	hook.prosthesis_type = "hook"
+	var/obj/item/held = new /obj/item(get_turf(W))
+	cstore_check(W.put_in_l_hand(held) && W.prosthetic_grip("r_hand") == "hook", "the worker has only a right hook free")
+	var/obj/structure/storage_container/basket/bench_basket = new(locate(8, 6, 1))
+	var/obj/item/weapon/pen/pen = new(get_turf(bench_basket))
+	bench_basket.storage.handle_item_insertion(pen, TRUE)
+	storage_mark_seen(pen, W)
+	cstore_check(craft_storage_holder_of(W, pen, J) == bench_basket.storage, "the workbench sees the pen in the basket")
+	cstore_check(J.load_from_storage(W) == 1 && dowels.loc == J && dowels.amount == 3, "the hook loads the cabinet's dowels with their count intact")
+	cstore_check(pen.loc == bench_basket.storage, "a pen the hook cannot grip stays in its basket (on the floor: [isturf(pen.loc)])")
+	cstore_check(W.l_hand == held && !W.r_hand, "loading does not disturb the worker's held item")

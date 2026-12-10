@@ -181,6 +181,9 @@
 	icon_state = initial(icon_state)
 	if (!done || QDELETED(src) || !(src in user))
 		return
+	if (needs_sun && !visual_signal_daylight())
+		to_chat(user, SPAN_WARNING("It got too dark to finish flashing the message."))
+		return
 	visual_signal_report(user, visual_signal_send(user, user, "a flashing [flash_noun] spells: \"[msg]\"", signal_range))
 	player_activity.feature_used(user, "[initial(name)]")
 

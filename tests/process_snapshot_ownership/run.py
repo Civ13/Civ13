@@ -39,8 +39,12 @@ reset_path = 'code/processes/mob.dm'
 reset_source = subprocess.check_output(['git','show',BASELINE+':'+reset_path],cwd=repo,text=True) if args.baseline else (repo/reset_path).read_text()
 reset = re.search(r'/process/mob/reset_current_list\(\)[\s\S]*?(?=/process/mob/statProcess)',reset_source).group()
 source += '\n' + reset.replace('\n\tPROCESS_USE_FASTEST_LIST', '\n\tresets++\n\tPROCESS_USE_FASTEST_LIST')
-defines_path = 'code/processes/___defines.dm'
-defines = subprocess.check_output(['git','show',BASELINE+':'+defines_path],cwd=repo,text=True) if args.baseline else (repo/defines_path).read_text()
+define_paths = ('code/__defines/subsystem.dm', 'code/processes/___defines.dm')
+defines = '\n'.join(
+    subprocess.check_output(['git', 'show', f'{BASELINE}:{path}'], cwd=repo, text=True)
+    if args.baseline else (repo / path).read_text()
+    for path in define_paths
+)
 
 if args.baseline:
     source = '#define BASELINE_CONTROL\n' + source

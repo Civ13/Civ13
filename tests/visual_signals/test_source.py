@@ -43,6 +43,18 @@ class VisualSignalsTest(unittest.TestCase):
         self.assertNotIn('needs_sun', body('/obj/item/flash_signaller/signal_lamp\n'))
         self.assertIn('needs_sun && !visual_signal_daylight()', body('/obj/item/flash_signaller/attack_self('))
 
+    def test_heliograph_rechecks_daylight_before_delivering(self):
+        attack = body('/obj/item/flash_signaller/attack_self(')
+        _, wait, finish = attack.partition('var/done = do_after(')
+        self.assertTrue(wait, 'The flash should finish before delivery.')
+        before_delivery, delivery, _ = finish.partition('	visual_signal_report(')
+        self.assertTrue(delivery, 'A completed flash should report delivery.')
+        self.assertRegex(
+            before_delivery,
+            r'(?m)^\tif \(needs_sun && !visual_signal_daylight\(\)\)\n'
+            r'\t\tto_chat\(.*\)\n\t\treturn$',
+        )
+
     def test_tower_reads_only_towers_in_sight_by_day(self):
         sight = body('/obj/structure/semaphore_tower/proc/towers_in_sight(')
         self.assertIn('O.z != T.z', sight)

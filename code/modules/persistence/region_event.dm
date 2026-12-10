@@ -28,6 +28,8 @@ var/global/list/event_stash_registry = list()
 	// Event arrivals by account: a home region and departure slot, or just the home in older records.
 	var/list/origins = list()
 	var/origins_loaded = FALSE
+	// In-memory identity for each trip, including older slot-less arrivals.
+	var/list/arrival_notes = list()
 
 /datum/region_event/proc/configure()
 	configured = TRUE
@@ -312,7 +314,13 @@ var/global/list/event_stash_registry = list()
 	var/ckey = C.ckey
 	// Keep this slot's stash across the relay wait. A retry can create another.
 	var/obj/structure/event_stash/S = event_stash_of(C.owner_key())
-	if(shard_group.send_player(C, id, TRUE)) return
+	var/datum/arrival = region_event.arrival_notes[ckey]
+	if(shard_group.send_player(C, id, TRUE))
+		if(region_event_world() && (ckey in region_event.origins) && arrival == region_event.arrival_notes[ckey])
+			region_event.origins -= ckey
+			region_event.arrival_notes -= ckey
+			region_event.save_origins()
+		return
 	if(region_event_world()) return
 	if(!QDELETED(S) && C && C.mob && C.mob == S.body())
 		S.release(EVENT_RETURN_SPOT)
@@ -326,6 +334,7 @@ var/global/list/event_stash_registry = list()
 /datum/region_event/proc/remember_origin(account, home, slot)
 	if(!istext(account) || !length(account) || length(account) > 64 || account != ckey(account)) return
 	if(!istext(home) || !(home in shard_group.peers) || region_event_peer(home)) return
+	arrival_notes[account] = new /datum
 	if(isnum(slot) && slot == round(slot) && slot >= 1 && slot <= character_slots_max)
 		origins[account] = list("home" = home, "slot" = slot)
 	else
@@ -370,32 +379,32 @@ var/global/list/event_stash_registry = list()
 
 /proc/region_event_send_home(mob/requester, list/picked, mode)
 	set waitfor = FALSE
+	region_event.load_origins()
 	var/list/by_home = list()
 	for(var/client/C in picked)
+		var/datum/arrival = region_event.arrival_notes[C.ckey]
 		var/home = region_event.origin_of(C.ckey)
 		if(!home)
 			to_chat(C, SPAN_WARNING("Nobody knows where your home is. Ask an admin."))
 			continue
 		if(!by_home[home]) by_home[home] = list()
 		var/list/group = by_home[home]
-		group += C
+		group[C] = arrival
 	for(var/home in by_home)
 		var/list/group = by_home[home]
 		var/list/owners = list()
 		for(var/client/C in group)
 			var/list/record = region_event.origins[C.ckey]
-			if(islist(record) && record["home"] == home)
+			if(group[C] == region_event.arrival_notes[C.ckey] && islist(record) && record["home"] == home)
 				owners += owner_key_for(C.ckey, record["slot"])
 		// The home world learns the return mode first (it wakes if asleep).
 		// A null mode (Leave Event) keeps what was chosen when they left.
 		if(mode && owners.len && !region_event.tell(home, "event_return", list("mode" = mode, "event" = shard_group.region, "ckeys" = json_encode(owners))))
 			log_game("Event: [home] did not take the return note; those characters return as chosen when they left.")
 		for(var/client/C in group)
-			if(!C) continue
-			region_event.origins -= C.ckey
+			if(!C || group[C] != region_event.arrival_notes[C.ckey]) continue
 			to_chat(C, SPAN_NOTICE("The event is over for you. Back to [html_encode(region_event_name(home))]!"))
 			region_event_link(C, home)
-	region_event.save_origins()
 	if(requester)
 		log_admin("[key_name(requester)] sent [picked.len] player\s home from the event ([mode]).")
 		message_admins("[key_name_admin(requester)] sent [picked.len] player\s home from the event.")
