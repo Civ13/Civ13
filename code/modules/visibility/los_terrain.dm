@@ -423,7 +423,7 @@ var/global/los_eye_offsets_paused = FALSE
 
 // Height-aware sight for one target against a snapshot's terrain answer.
 /proc/los_terrain_target_visible(datum/los_snapshot/S, atom/target)
-	if (!S || !S.terrain || !target)
+	if (!S?.terrain || !target)
 		return TRUE
 	return S.terrain.visible(target.x - S.terrain_tile_x, target.y - S.terrain_tile_y, los_target_top(target))
 
