@@ -68,6 +68,7 @@ var/machine_runtime_error = FALSE
 		machine_fabricator_checks()
 		machine_fabricator_lifecycle_checks()
 		machine_plastics_checks()
+		machine_blocked_power_checks()
 		machine_reagent_input_checks()
 		machine_stack_arm_checks()
 	catch(var/exception/e)
@@ -85,6 +86,41 @@ var/machine_runtime_error = FALSE
 	O.powersource = C
 	return list(C, E)
 
+
+/proc/machine_blocked_power_checks()
+	var/turf/site = locate(14, 11, 1)
+	var/obj/structure/factory_fabricator/plastic_molder/M = new(site)
+	var/list/grid = machine_power(M, 14, 12)
+	var/obj/structure/cable/C = grid[1]
+	var/obj/structure/engine/E = grid[2]
+	E.maxpower = M.powerneeded
+	var/obj/structure/factory_fabricator/load = new(locate(15, 12, 1))
+	load.powerneeded = M.powerneeded
+	load.powersource = C
+	C.connections |= load
+	var/obj/item/stack/polymer_pellets/feedstock = new(locate(13, 11, 1), 2, FALSE)
+	machine_check(M.set_recipe("Injection - plastic tool handle") && M.factory_insert(feedstock) == 2, "the operator loads a plastic handle batch")
+	M.fab_step()
+	var/progress_before = M.progress
+	machine_check(progress_before > 0 && M.powered && C.power_consumers[M] == M.powerneeded, "the running molder reserves the grid capacity")
+	var/list/blockers = list()
+	for (var/i in 1 to 14)
+		blockers += new /obj/item/stack/material/woodplank(site, 1, FALSE)
+	M.fab_step()
+	machine_check(M.fab_status == "blocked" && M.fab_active && M.progress == progress_before && M.buffered(/obj/item/stack/polymer_pellets) == 2, "a blocked output pauses the original batch without spending feedstock")
+	machine_check(!M.powered && !C.power_consumers[M] && M.icon_state == M.base_state, "a blocked fabricator releases its grid draw and shows its idle sprite")
+	machine_check(load.draw_cable_power(), "another machine can draw the released power")
+	C.update_power(-load.powerneeded, 1, load)
+	for (var/obj/item/I in blockers)
+		qdel(I)
+	for (var/i in 1 to 8)
+		M.fab_step()
+		if (M.factory_offer())
+			break
+	var/obj/item/weapon/material/handle/molded/H = M.factory_offer()
+	machine_check(istype(H) && !M.buffered(/obj/item/stack/polymer_pellets), "clearing the output lets the original batch finish once")
+	for (var/obj/O in grid + list(M, load))
+		qdel(O)
 
 /proc/machine_recipe_checks()
 	var/list/recipes = factory_load_recipes()

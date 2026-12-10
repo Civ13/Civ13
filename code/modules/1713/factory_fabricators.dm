@@ -255,7 +255,9 @@ var/global/list/factory_active_fabricators = list()
 	to_chat(user, SPAN_NOTICE("It makes [R.output_amount] [initial(O.name)] from [english_list(needs)] every [cycle_time(R) / 10] seconds of power."))
 	if (R.reagent_inputs.len)
 		to_chat(user, SPAN_NOTICE("Its tank fills from a pumped pipe network or from a container poured into it."))
-	if (fab_active && !powered)
+	if (fab_active && fab_status == "blocked")
+		to_chat(user, SPAN_WARNING("Its output tile is full. Clear some space to resume."))
+	else if (fab_active && !powered)
 		to_chat(user, SPAN_WARNING("It is waiting for power."))
 
 // Menu group for a recipe: gun parts and receivers by family, the rest "General".
@@ -530,6 +532,11 @@ var/global/list/factory_active_fabricators = list()
 	var/turf/T = get_turf(src)
 	if (factory_loose_items(T) >= FACTORY_FAB_OUTPUT_LIMIT)
 		fab_status = "blocked"
+		if (powered || (powersource && powersource.power_consumers[src]))
+			if (powersource)
+				powersource.update_power(-powerneeded, 1, src)
+			powered = FALSE
+			update_icon()
 		return
 	var/was_powered = powered
 	powered = draw_cable_power() ? TRUE : FALSE
