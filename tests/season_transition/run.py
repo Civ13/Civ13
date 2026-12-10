@@ -36,7 +36,18 @@ def prepare(repo, mode, size, negative, requests_enabled=False, profile=False):
     originals = seasons + helper
     asia = ''
     constructors = ''
+    calendar = ''
     if mode == 'candidate':
+        calendar = read('code/__defines/seasons.dm') + '\n'
+        calendar_source = read('code/modules/1713/world_calendar.dm')
+        # Use the production eligibility checks for this map without a longitude.
+        for name in ('world_calendar_synced', 'world_calendar_seasons_on'):
+            guard = re.search(r'^/proc/' + name + r'\(\)\n(?:(?:\t[^\n]*)?\n)+',
+                              calendar_source, re.M)
+            if not guard:
+                raise ValueError(f'Missing production calendar guard: {name}')
+            calendar += guard.group()
+        originals += calendar
         asia_source = (repo / 'code/game/objects/map_metadata/nomads/nomads_asia.dm').read_text()
         asia = asia_source[asia_source.index('/obj/map_metadata/nomads/asia/season_transition_complete('):]
         originals += asia
@@ -150,7 +161,7 @@ def prepare(repo, mode, size, negative, requests_enabled=False, profile=False):
 /obj/map_metadata/proc/durable_nomads_fail(reason)
 	return
 ''' if mode != 'baseline' else ''
-    production = types + '\n/obj/map_metadata\n' + declarations + '\n' + seasons + helper + asia + constructors + durable
+    production = calendar + types + '\n/obj/map_metadata\n' + declarations + '\n' + seasons + helper + asia + constructors + durable
     production += (repo / 'code/_helpers/functional.dm').read_text()
     probe = Path(__file__).with_name('probe.dm').read_text()
     requests = Path(__file__).with_name('requests.dm').read_text()
