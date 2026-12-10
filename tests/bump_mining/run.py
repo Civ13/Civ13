@@ -97,7 +97,7 @@ def main():
     (a.output / 'compiler.log').write_text(log)
     print(log)
     if C.returncode or 'DM compiler version ' + PINNED_BYOND not in log or not re.search(r'\b0 errors,\s*0 warnings\b', log): raise RuntimeError('pinned compilation failed')
-    R = subprocess.run([str(binaries / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')), 'probe.dmb', '59478', '-ip', '127.0.0.1', '-invisible', '-close', '-trusted', '-params', 'tested_commit=' + M['head'], '-log', 'runtime.log'], cwd=a.output, capture_output=True, timeout=100, creationflags=flags)
+    R = subprocess.run([str(binaries / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')), 'probe.dmb', 'none', '-invisible', '-close', '-trusted', '-params', 'tested_commit=' + M['head'], '-log', 'runtime.log'], cwd=a.output, capture_output=True, timeout=100, creationflags=flags)
     log = (a.output / 'runtime.log').read_text(errors='replace') + (R.stdout + R.stderr).decode(errors='replace')
     (a.output / 'complete-runtime.log').write_text(log)
     result = json.loads((a.output / 'result.json').read_text())
@@ -106,7 +106,7 @@ def main():
     if errors.exists() and errors.stat().st_size: raise RuntimeError('fixture error handler fired')
     if R.returncode or re.search(r'BUG:|##\s*error|runtime error|bad ref|bad loc|cannot (?:read|execute) null', log, re.I): raise RuntimeError('unexpected native diagnostic')
     if result['head'] != M['head'] or result['build'] != int(PINNED_BYOND.split('.')[1]): raise RuntimeError('native identity mismatch')
-    if result['checks'] != (35 if a.bridge_enabled else 32): raise RuntimeError('incomplete named oracle coverage')
+    if result['checks'] != (38 if a.bridge_enabled else 35): raise RuntimeError('incomplete named oracle coverage')
     failures = result['failures']
     if M['expected_failure']:
         if M['expected_failure'] not in failures: raise RuntimeError('named negative control escaped')

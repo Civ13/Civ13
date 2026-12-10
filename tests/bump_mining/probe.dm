@@ -13,6 +13,7 @@ var/checks = 0
 /world/New()
 	OpenPort("none")
 	spawn(0)
+		check(!world.port && !world.visibility, "closed_fixture")
 		var/mob/living/human/probe/H = new(locate(3,3,1))
 		var/turf/floor/dirt/underground/T = new(locate(4,3,1))
 		var/turf/floor/dirt/underground/U = new(locate(3,4,1))
@@ -50,6 +51,7 @@ var/checks = 0
 		check(H.pickaxe_mining_action && H.pickaxe_mining_action.tool == P && H.hand, "right_inactive_no_switch")
 		settle(H)
 		check(T.effects == 4, "right_inactive_completes")
+		check(H.finished_mining == 4, "four_successes_report_four_completions")
 		H.l_hand = Q
 		H.r_hand = null
 		for (var/mode in list("movement", "offset", "tool", "incapacity", "wall"))
@@ -72,6 +74,7 @@ var/checks = 0
 		H.next_click = -1
 		H.Bump(T, TRUE)
 		check(!H.pickaxe_mining_action, "click_cooldown_preserved")
+		check(H.finished_mining == 4, "interrupted_mining_reports_no_completion")
 		H.next_move = -1
 		var/obj/structure/vehicleparts/frame/F = new(H.loc)
 		H.Bump(T, TRUE)
