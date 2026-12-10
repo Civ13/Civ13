@@ -219,16 +219,21 @@
 	if(bed && bed.loc == loc && persistence_round_active())
 		persistence_retire_starter_kit(owner, bed)
 
+// A restored character's assigned bed is usable only if exactly one bed claims its owner.
+/proc/persistence_assigned_return_bed(owner)
+	if(!owner) return null
+	var/obj/structure/bed/bed
+	for(var/obj/structure/bed/B in world)
+		if(B.persistence_bed_owner_ckey != owner) continue
+		if(bed) return null
+		bed = B
+	return bed
+
 /map_storage/proc/character_return_turf(mob/living/human/H)
 	var/turf/fallback = get_turf(H)
 	if(H.event_return_spot_pending && persistence_character_turf_safe(fallback, H)) return fallback
-	var/obj/structure/bed/bed
-	var/ambiguous = FALSE
-	for(var/obj/structure/bed/B in world)
-		if(B.persistence_bed_owner_ckey != H.persistence_owner_ckey) continue
-		if(bed) ambiguous = TRUE
-		bed = B
-	if(!ambiguous && bed && bed.valid_character_bed(H)) return get_turf(bed)
+	var/obj/structure/bed/bed = persistence_assigned_return_bed(H.persistence_owner_ckey)
+	if(bed && bed.valid_character_bed(H)) return get_turf(bed)
 	if(persistence_character_turf_safe(fallback, H)) return fallback
 	// Old sleep-zone residents retain their existing, validated return position.
 	if(H.inducedSSD)

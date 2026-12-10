@@ -144,7 +144,7 @@ var/global/list/event_stash_registry = list()
 /obj/structure/event_stash/proc/return_turf(mob/living/human/H, mode)
 	var/turf/spot = get_turf(src)
 	if(mode == EVENT_RETURN_BED)
-		var/obj/structure/bed/B = region_home_bed(owner_ckey)
+		var/obj/structure/bed/B = persistence_assigned_return_bed(owner_ckey)
 		if(B && B.valid_character_bed(H))
 			return get_turf(B)
 	if(!spot) return null

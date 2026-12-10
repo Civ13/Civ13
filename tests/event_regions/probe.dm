@@ -161,6 +161,15 @@ var/event_regions_probe_checks = 0
 	event_regions_probe_assert(H.loc == locate(5, 5, 1) && QDELETED(S) && isnull(event_stash_of("alice")), "back_where_it_stood")
 	event_regions_probe_assert(H.r_hand == F && H.getBruteLoss() == brute && H.nutrition == 321 && !event_stash_holds(H), "unchanged_after_return")
 
+	// Older saves can contain two beds claiming the same character.
+	var/obj/structure/bed/duplicate = new(locate(13, 12, 1))
+	duplicate.persistence_bed_owner_ckey = "alice"
+	S = event_stash_character(H, "alice", "fair", "bed")
+	event_regions_probe_assert(S && S.release() && H.loc == locate(5, 5, 1), "ambiguous_bed_returns_to_departure_spot")
+	event_regions_probe_assert(H.r_hand == F && map_storage.character_return_turf(H) == H.loc, "ambiguous_bed_keeps_inventory_and_location")
+
+	// The other character slot's assignment leaves this one's bed unique.
+	duplicate.persistence_bed_owner_ckey = "@2alice"
 	// Back beside its assigned bed when asked.
 	S = event_stash_character(H, "alice", "fair", "spot")
 	event_regions_probe_assert(S && H.loc == S, "stashed_again")
