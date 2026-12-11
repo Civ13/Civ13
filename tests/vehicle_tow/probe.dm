@@ -205,11 +205,53 @@ var/naval_runtime_error = FALSE
 	naval_check(isnull(plane.hitch_tow()) && findtext(plane.tow_refusal, "in the air"), "a plane in the air cannot take a tow line")
 	plane.flight_state = AIRCRAFT_GROUND
 
+/proc/tow_independent_steering_checks()
+	var/obj/structure/vehicleparts/axis/tug = tow_car(46, 44)
+	var/obj/structure/vehicleparts/axis/towed = tow_car(46, 48)
+	var/datum/vehicle_tow/line = towed.hitch_tow()
+	naval_check(line && tug.tow_out == line && towed.tow_in == line, "a new aligned towing pair stands on clear ground")
+	if (!line)
+		return
+	var/heading = towed.dir
+	var/turned = towed.do_matrix(heading, turn(heading, 90), "left")
+	var/turf/rear_after_turn = get_turf(towed)
+	naval_check(turned && towed.dir != heading && !tug.tow_out && !towed.tow_in && QDELETED(line), "the rear driver can turn independently and the incoming tow detaches")
+	naval_check(locate(/obj/item/stack/material/rope) in rear_after_turn, "independent steering leaves the recovered rope beside the rear vehicle")
+	naval_check(tug.do_move() && get_turf(towed) == rear_after_turn, "the former tug cannot pull the now independent car sideways")
+
+	tug = tow_car(8, 50)
+	towed = tow_car(8, 54)
+	line = towed.hitch_tow()
+	naval_check(line && tug.tow_out == line && towed.tow_in == line, "a second aligned pair takes a tow line")
+	if (!line)
+		return
+	var/turf/reverse_target = get_step(towed, NORTH)
+	towed.reverse = TRUE
+	naval_check(towed.do_move() && get_turf(towed) == reverse_target && !towed.tow_in && !tug.tow_out && QDELETED(line), "the rear driver can back away without retaining the tow")
+	naval_check(locate(/obj/item/stack/material/rope) in reverse_target, "independent backing leaves the recovered rope beside the rear vehicle")
+
+	var/obj/structure/vehicleparts/axis/front = tow_car(30, 44)
+	var/obj/structure/vehicleparts/axis/middle = tow_car(30, 48)
+	var/obj/structure/vehicleparts/axis/rear = tow_car(30, 52)
+	var/datum/vehicle_tow/front_line = middle.hitch_tow()
+	var/datum/vehicle_tow/rear_line = rear.hitch_tow()
+	naval_check(front_line && rear_line && middle.tow_in == front_line && middle.tow_out == rear_line, "three aligned cars make a chain of two tows")
+	if (!front_line || !rear_line)
+		return
+	var/turf/middle_destination = get_step(middle, SOUTH)
+	var/turf/rear_destination = get_step(rear, SOUTH)
+	naval_check(front.do_move() && get_turf(middle) == middle_destination && get_turf(rear) == rear_destination && front.tow_out == front_line && middle.tow_out == rear_line, "the front driver pulls both followers without parting either tow")
+
+	middle_destination = get_step(middle, SOUTH)
+	rear_destination = get_step(rear, SOUTH)
+	naval_check(middle.do_move() && get_turf(middle) == middle_destination && get_turf(rear) == rear_destination && !middle.tow_in && !front.tow_out && middle.tow_out == rear_line && rear.tow_in == rear_line, "the middle driver releases only the incoming rope and still tows the rear car")
+
 /proc/naval_run()
 	try
 		naval_checks()
 		tow_click_checks()
 		tow_plane_checks()
+		tow_independent_steering_checks()
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = naval_failures, "runtime_error" = naval_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
