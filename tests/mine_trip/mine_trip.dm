@@ -12,11 +12,17 @@
 // spill and reports itself empty. The runner then collapses it into the
 // entrance store; the land checks both miners came up at the head, the store
 // holds what was left, takes everything out and the mine may open again.
+// With "flavor": "deep" in mine_trip.json, the land opens a gallery 25 storeys
+// down and sinks a deep shaft from it instead, and the miners must come back
+// up onto that gallery; the store gives its things back on the same storey.
 // Each side writes result-<role>.json and keeps running until the runner stops it.
 var/global/datum/mine_trip_test/mine_trip_test = new
 
 /datum/mine_trip_test
 	var/role = null
+	var/flavor = "pit"
+	// Where the head is sunk: 0 for the ground, a rock storey for a deep shaft.
+	var/storey = 0
 	var/phase = "startup"
 	var/list/checks = list()
 	var/list/miner_keys = list("minerone", "minertwo")
@@ -29,6 +35,9 @@ var/global/datum/mine_trip_test/mine_trip_test = new
 		return
 	var/list/S = json_decode(file2text("mine_trip.json"))
 	role = S["role"]
+	if (S["flavor"] == "deep")
+		flavor = "deep"
+		storey = -25
 	started_at = world.timeofday
 	spawn(50)
 		drive()
@@ -132,13 +141,17 @@ var/global/datum/mine_trip_test/mine_trip_test = new
 		if (T.density || !istype(T, /turf/floor/grass))
 			T.ChangeTurf(/turf/floor/grass)
 	var/turf/site = locate(cx, cy, z)
-	require(mine_head_flavor_at(site) == "pit", "the surface offers [mine_head_flavor_at(site)], not a pit mine")
-	var/problem = mine_head_site_problem(site, "pit")
+	if (storey)
+		// A gallery dug out round the shaft, as miners would have cut it.
+		for (var/turf/T in block(locate(cx - 1, cy - 1, z), locate(cx + 1, cy + 1, z)))
+			rock_storey_open(T, storey)
+	require(mine_head_flavor_at(site, storey) == flavor, "the site offers [mine_head_flavor_at(site, storey)], not a [flavor] mine")
+	var/problem = mine_head_site_problem(site, flavor, storey)
 	require(!problem, "the site is refused: [problem]")
 	// mine_head_dig_offer() waits on a player's do_after; the test builds what it leaves.
-	head = new(site)
-	head.set_flavor("pit")
-	pass("head_dug", list("x" = site.x, "y" = site.y, "z" = site.z))
+	head = mine_head_sink(site, flavor, storey)
+	require(head.storey_fitting == storey, "the head stands on storey [head.storey_fitting], not [storey]")
+	pass("head_dug", list("x" = site.x, "y" = site.y, "z" = site.z, "storey" = storey, "flavor" = flavor))
 
 	phase = "miners"
 	var/list/miners = list()
@@ -148,14 +161,19 @@ var/global/datum/mine_trip_test/mine_trip_test = new
 		H.ckey = key
 		H.real_name = "Test miner [key]"
 		H.name = H.real_name
+		if (storey)
+			H.loft_wake_on(storey)
+			require(storey_of(H) == storey, "[key] is on storey [storey_of(H)], not [storey]")
 		miners += H
 	var/mob/living/human/lead = miners[1]
 
 	phase = "dig"
 	// open_mine() asks the player first; the test sends the same ask.
-	var/depth = mine_head_depth(site)
-	var/list/outcome = mine_heads_ask(list("op" = "dig", "actor" = lead.ckey, "flavor" = "pit",
-		"head" = list("x" = site.x, "y" = site.y, "depth" = depth), "top_depth" = max(depth, 1), "origin_map" = map.ID))
+	var/list/ask = head.dig_request(lead, site)
+	if (storey)
+		var/list/head_at = ask["head"]
+		require(head_at["storey"] == storey && head_at["depth"] == 4, "the dig names [json_encode(head_at)]")
+	var/list/outcome = mine_heads_ask(ask)
 	require(islist(outcome), "no answer to the dig: [outcome]")
 	require(istext(outcome[1]) && !outcome[2], "the dig was refused: [outcome[2]]")
 	head.mine_id = outcome[1]
@@ -171,6 +189,8 @@ var/global/datum/mine_trip_test/mine_trip_test = new
 		var/result = null
 		for (var/attempt in 1 to 30)
 			H.forceMove(get_turf(head))
+			if (storey && storey_of(H) != storey)
+				H.loft_wake_on(storey)
 			result = head.depart(H)
 			if (result == "departed")
 				break
@@ -182,7 +202,8 @@ var/global/datum/mine_trip_test/mine_trip_test = new
 	wait_until("both_up", 12000, "the miners never came back up")
 	for (var/mob/living/human/H in miners())
 		require(get_dist(H, head) <= 7 && H.z == head.z, "[H.persistence_owner_ckey] came up at [H.x],[H.y],[H.z], not at the head")
-	pass("came_up_at_head")
+		require(storey_of(H) == storey, "[H.persistence_owner_ckey] came up on storey [storey_of(H)], not [storey]")
+	pass("came_up_at_head", list("storey" = storey))
 
 	phase = "store"
 	wait_until("store_arrived", 12000, "the entrance store never filled")
@@ -199,13 +220,15 @@ var/global/datum/mine_trip_test/mine_trip_test = new
 	var/coal = 0
 	var/wood = 0
 	for (var/obj/item/stack/S in at)
+		if (storey_of(S) != storey)
+			continue
 		if (istype(S, /obj/item/stack/ore/coal))
 			coal += S.amount
 		else if (istype(S, /obj/item/stack/material/wood))
 			wood += S.amount
 	require(coal == 10 && wood == 5, "the store gave back [coal] coal and [wood] planks, not 10 and 5")
 	require(!head.store_count(), "the store still holds [head.store_count()] things")
-	pass("store_taken", list("coal" = coal, "wood" = wood))
+	pass("store_taken", list("coal" = coal, "wood" = wood, "storey" = storey))
 
 	phase = "reopen"
 	var/list/entry = head.mine_entry(TRUE)

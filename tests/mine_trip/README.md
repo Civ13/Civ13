@@ -27,8 +27,13 @@ python3 tests/mine_trip/native_mine.py --byond-bin ~/byond-516.1689/byond/bin \
   what was left, taking everything out must give back 10 coal and 5 planks,
   and the mine must ask to be opened again.
 
+With `--flavor deep` the land opens a gallery at storey -25 instead and sinks
+a deep shaft from it (docs/rock-storeys.md, "Deep shaft"). The dig names that
+storey, the mine formed is a deep shaft, both miners must come back up onto
+the gallery on the same storey, and the store gives its things back there.
+
 Each side writes `result-<role>.json`; the runner writes `summary.json` and
 fails on a failed or missing check or a runtime error. Linux needs the i686
 `librust_g.so` of rust-g 7.1.0. The whole run takes a little over 2 minutes.
 Not covered: real player clients, guests, carts, the 6-hour timed collapse,
-and the deep and drift flavors.
+a deep shaft dug from a cave level, and drifts.
