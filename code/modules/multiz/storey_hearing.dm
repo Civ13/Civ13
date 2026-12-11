@@ -4,8 +4,9 @@
 //   - Sounds carry through the floor: a sound made by something on another
 //     storey is heard, at half volume (kept on purpose as sensory leakage).
 //     Over a connector (open loft floor, stairs) nothing is between them, as
-//     with open_space between z-levels, so it plays at full volume. A sound played at a turf (footsteps on
-//     the boards) is every storey's and plays as it is.
+//     so it plays at full volume. A generic sound played at a turf is every
+//     storey's. Footsteps carry their actual storey and become diffuse thuds
+//     through boards, quieter for each closed floor.
 //   - Speech carries through the floor muffled: someone on another storey
 //     hears the words starred, as an eavesdropper would. A whisper does not
 //     carry through the floor at all. Over a connector speech and whispers
@@ -37,6 +38,38 @@
 	if (storey_blocks(listener, source))
 		return vol * STOREY_SOUND_THROUGH_FLOOR
 	return vol
+
+/// Returns the fewest closed floors in a footstep's path, or -1 between unrelated airborne or submerged storeys.
+/proc/storey_footstep_barriers(turf/source, from_storey, turf/listener, to_storey)
+	if (!source || !listener || source.z != listener.z || from_storey == to_storey)
+		return 0
+	// These are separate locations carried by vehicles, not a thousand floors.
+	if (from_storey == AIRCRAFT_SKY_STOREY || from_storey == SEA_DIVED_STOREY || to_storey == AIRCRAFT_SKY_STOREY || to_storey == SEA_DIVED_STOREY)
+		return -1
+	var/low = min(from_storey, to_storey)
+	var/high = max(from_storey, to_storey)
+	var/source_floors = 0
+	var/listener_floors = 0
+	for (var/s = low to high - 1)
+		if (storey_footstep_floor_closed(source, s))
+			source_floors++
+		if (listener != source && storey_footstep_floor_closed(listener, s))
+			listener_floors++
+	return listener == source ? source_floors : min(source_floors, listener_floors)
+
+/// Returns whether a floor or a shut stair lid blocks a footstep at this column.
+/proc/storey_footstep_floor_closed(turf/T, storey)
+	if (!storey_open_above(T, storey))
+		return TRUE
+	if (storey < 0)
+		return FALSE
+	var/obj/structure/loft_stairs/S = storey_stairs_to(T, storey + 1)
+	var/obj/structure/simple_door/lid = storey_trapdoor_of(S)
+	return lid && !lid.state
+
+/// Returns muffled footstep loudness without positional audio: each barrier and horizontal distance reduce it.
+/proc/storey_footstep_volume(volume, distance, floors)
+	return round(volume * (STOREY_SOUND_THROUGH_FLOOR ** floors) / (1 + distance / 4))
 
 /// Returns message as listener hears speaker say it: muffled through a floor.
 /proc/storey_heard_words(atom/listener, atom/speaker, message)

@@ -1835,8 +1835,9 @@ var/global/list/loft_treads = null
 		loft_glide_to(dest, step_time)
 		if (dragged)
 			loft_drag_pulled(dragged, here)
-		// Heard in the room below as well as up here.
-		playsound(dest, "woodfootsteps", L.step_volume, TRUE)
+		// Their step can be heard faintly through boards, without revealing its tile.
+		if (m_intent != "stealth" && m_intent != "proning" && !carried_by_vehicle())
+			playsound(dest, "woodfootsteps", L.step_volume, TRUE, footstep_storey = L.storey)
 		L.storey_stepped(src)
 		loft_wall_sight_update()
 		loft_under_sight_update()

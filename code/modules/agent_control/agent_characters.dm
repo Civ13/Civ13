@@ -136,7 +136,7 @@
 
 // Called by playsound() after it reached the clients in range.
 /// Lets every agent character in range of source hear a sound, unless deaf or excluded.
-/proc/agent_hear_sound(turf/source, requested, soundin, vol, extrarange, list/excluded)
+/proc/agent_hear_sound(turf/source, requested, soundin, vol, extrarange, list/excluded, footstep_storey = null)
 	if (!source || !vol || vol <= 0)
 		return
 	var/label = agent_sound_label(requested, soundin)
@@ -146,6 +146,9 @@
 			continue
 		var/turf/T = get_turf(M)
 		if (!T || T.z != source.z || get_dist(T, source) > (7 * 3) + extrarange)
+			continue
+		// Never put a through-floor footstep's exact tile into the agent event list.
+		if (!isnull(footstep_storey) && (length(loft_pieces) || aloft_any()) && storey_footstep_barriers(source, footstep_storey, T, storey_of(M)))
 			continue
 		var/datum/agent_character/C = agent_characters[M]
 		C.hear_sound(source, label, vol, kind)

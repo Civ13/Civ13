@@ -425,13 +425,14 @@ var/const/enterloopsanity = 100
 					footstepsound = "erikafootsteps"
 					break
 
-			if (H.m_intent != "stealth" && H.m_intent != "proning")
+			// The virtual floor emits its own step, not the terrain beneath it.
+			if (!H.loft_floor && H.m_intent != "stealth" && H.m_intent != "proning")
 				var/fsvol = 60
 				if (istype(H.shoes, /obj/item/clothing/shoes))
 					fsvol = 100 //shoes make more noise than bare feet
 				// Riders and passengers are carried, not walking (vehicle_offset_ride.dm).
 				if (movementMachine.ticks >= H.next_footstep_sound_at_movement_tick && !H.carried_by_vehicle())
-					playsound(src, footstepsound, fsvol, TRUE)
+					playsound(src, footstepsound, fsvol, TRUE, footstep_storey = storey_of(H))
 					switch (H.m_intent)
 						if ("run")
 							H.next_footstep_sound_at_movement_tick = movementMachine.ticks + (movementMachine.interval*(H.is_sprinting() ? 30 : 40)*(0.3/movementMachine.interval))
