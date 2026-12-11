@@ -136,6 +136,13 @@ class HiddenContentStaysOut(unittest.TestCase):
 
     def test_research_nodes_hold_nothing_hidden(self):
         nodes = read('code/modules/research_tree/research_node.dm').lower()
+        faith_sites = read('code/game/mob/groups/faith_holy_sites.dm').lower()
+        # The ordinary faith sites can appear as recipe keys, even though hidden content also uses the word shrine.
+        shrine_type = r'^(/obj/structure/altar/holy_site/shrine(?:/[a-z0-9_]+)*)$'
+        ordinary_shrines = set(re.findall(shrine_type, faith_sites, re.M)) - self.hidden_types()
+        for path in ordinary_shrines:
+            recipe_key = r'(?m)^([ \t]*)"' + re.escape(path) + r'"(?=[ \t]*=)'
+            nodes = re.sub(recipe_key, r'\1""', nodes)
         for word in ('magic', 'spell', 'wand', 'shrine', 'divine'):
             self.assertNotIn(word, nodes)
         for folder in self.HIDDEN:
