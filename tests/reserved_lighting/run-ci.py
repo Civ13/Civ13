@@ -118,7 +118,7 @@ def main():
         validate_compiler(result.returncode, combined_output(result))
         validate_runtime_files(runtime, work, exact=True)
         verify_runtime(args.byond_bin.absolute(), args.byond_archive.absolute(), identity)
-        result = runner.run_logged([str(daemon), 'probe.dmb', '-close', '-trusted', '-log', 'runtime.log',
+        result = runner.run_logged([str(daemon), 'probe.dmb', 'none', '-invisible', '-close', '-trusted', '-log', 'runtime.log',
                                    '-params', 'reserved=' + ('0' if name == 'baseline' else '1')],
                                   work, 'daemon.log', 180, flags)
         verify_runtime(args.byond_bin.absolute(), args.byond_archive.absolute(), identity)
