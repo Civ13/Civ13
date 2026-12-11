@@ -114,6 +114,20 @@ var/sign_probe_runtime_error = FALSE
 		var/obj/structure/sign/pole = locate() in pole_site
 		var/image/logo = pole?.overlays.len ? pole.overlays[1] : null
 		sign_check(logo && logo.icon_state == "mcd" && logo.pixel_y == 32, "refastening keeps the restaurant logo one tile above the pole")
+		var/turf/flag_site = locate(2, 2, 1)
+		builder.forceMove(flag_site)
+		var/obj/structure/sign/flag/custom/flag = new(flag_site)
+		var/code = "C13FLAG/1/f_blue/-/-/f1_red/-/-/-/-/e_star1"
+		sign_check(flag.apply_design(flagmaker_parse(code)), "custom flag starts with a valid two-layer design")
+		tool.resolve_attackby(flag, builder)
+		var/obj/item/sign/loose_flag = locate() in flag_site
+		sign_check(loose_flag && loose_flag.overlays.len == 2, "loose custom flag keeps both design layers")
+		if (loose_flag)
+			prompt.pending_choice = "East"
+			prompt.pending_choice_until = world.time + 100
+			tool.resolve_attackby(loose_flag, builder)
+			var/obj/structure/sign/flag/custom/raised = locate() in flag_site
+			sign_check(raised && raised.design_code == code && raised.overlays.len == 2 && raised.pixel_x == 32, "refastened flag retains its code and design on the chosen wall")
 		agent_characters -= builder
 	catch(var/exception/e)
 		sign_check(FALSE, "exception [e] [e.file]:[e.line]")

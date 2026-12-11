@@ -59,11 +59,12 @@ class SignIcons(unittest.TestCase):
         replacement = proc('/obj/item/sign/attackby(')
         renderer = proc('/obj/structure/sign/signpost/update_icon()')
         self.assertIn('S.desc = desc', removal)
+        self.assertIn('make_mounted_sign(user.loc)', replacement)
         self.assertRegex(
-            replacement,
+            proc('/obj/item/sign/proc/make_mounted_sign('),
             r'if \(sign_state == "signpost_pole"\)\s+'
-            r'S = new /obj/structure/sign/signpost\(user.loc\)\s+'
-            r'else\s+S = new\(user.loc\)',
+            r'return new /obj/structure/sign/signpost\(site\)\s+'
+            r'return new /obj/structure/sign\(site\)',
         )
         self.assertRegex(
             replacement,
@@ -82,13 +83,13 @@ class SignIcons(unittest.TestCase):
 
     def test_refastening_a_four_way_signpost_preserves_its_board_style(self):
         removal = proc('/obj/structure/sign/attackby(')
-        replacement = proc('/obj/item/sign/attackby(')
+        factory = proc('/obj/item/sign/proc/make_mounted_sign(')
         renderer = proc('/obj/structure/sign/signpost/everywhere/update_icon()')
         self.assertIn('S.signpost_all_directions = istype(src, /obj/structure/sign/signpost/everywhere)', removal)
         self.assertRegex(
-            replacement,
+            factory,
             r'if \(sign_state == "signpost_pole" && signpost_all_directions\)\s+'
-            r'S = new /obj/structure/sign/signpost/everywhere\(user.loc\)',
+            r'return new /obj/structure/sign/signpost/everywhere\(site\)',
         )
         self.assertLess(renderer.index('overlays.Cut()'), renderer.index('overlays += icon('))
         self.assertCountEqual(re.findall(r'overlays \+= icon\(icon, "signpost_(\w+)"\)', renderer),
