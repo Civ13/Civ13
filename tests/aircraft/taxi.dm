@@ -62,6 +62,8 @@
 	A.reverse = FALSE
 	aircraft_check(rolled == 2 && !A.airborne() && A.runway_roll == 0, "reversing at full throttle never builds a takeoff roll")
 
+	aircraft_empty_runway_roll_checks()
+
 	for (var/atom/movable/part in A.components.Copy())
 		if (part != A)
 			qdel(part)
@@ -71,3 +73,35 @@
 				qdel(M)
 	qdel(A)
 	qdel(hangar)
+
+/proc/aircraft_empty_runway_roll_checks()
+	for (var/x in list(11, 16))
+		var/short_fuel = x == 11
+		var/obj/structure/vehicleparts/axis/aircraft/A = build_light_plane(locate(x, 24, 1))
+		if (!istype(A))
+			aircraft_check(FALSE, "a light plane builds for a runway takeoff")
+			continue
+		aircraft_lay_runway(A)
+		var/obj/structure/engine/internal/E = A.engine
+		var/datum/reagents/tank = E.fueltank.reagents
+		var/distance = A.takeoff_distance(TRUE)
+		var/last_tile_fuel = A.drive_fuel_per_tile()
+		tank.clear_reagents()
+		// The tank reaches the reagent minimum as it pays for the last tile.
+		tank.add_reagent(E.fuels[1], short_fuel ? MINIMUM_CHEMICAL_VOLUME + (distance - 0.5) * last_tile_fuel : 10, safety = TRUE)
+		E.on = TRUE
+		aircraft_check(A.on_runway(), "a light plane starts on the runway with its engine running")
+		var/rolled = aircraft_roll(A, distance - 1)
+		aircraft_check(rolled == distance - 1 && A.runway_roll == distance - 1 && !A.airborne() && E.on && tank.total_volume > 0, "the powered aircraft reaches one tile short of its required roll")
+		var/y_before = aircraft_front_y(A)
+		A.movementloop()
+		aircraft_check(aircraft_front_y(A) == y_before - 1, "the main movement loop takes the final forward tile")
+		if (short_fuel)
+			aircraft_check(tank.total_volume == 0, "the last tile leaves the fuel tank empty")
+			aircraft_check(!A.airborne() && A.runway_roll == 0, "the empty-tank plane stays on the ground and its takeoff roll ends")
+		else
+			aircraft_check(A.airborne() && E.on && tank.total_volume > 0, "a fueled aircraft still takes off on the final runway tile")
+		for (var/atom/movable/part in A.components.Copy())
+			if (part != A)
+				qdel(part)
+		qdel(A)
