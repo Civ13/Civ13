@@ -378,6 +378,7 @@ var/smart_failures = 0
 		smart_check(steward.port_refusal(port, resident) == "That port stands on no station." && findtext(steward.altitude_report(), "not in orbit"), "ports and altitude off orbit are refused")
 		qdel(port)
 		qdel(thruster)
+		smart_storey_checks()
 		var/steward_hub_id = steward.hub_id
 		hub.run_command(resident, "heating 18")
 		hub.run_command(resident, "arm alarm")
@@ -411,3 +412,65 @@ var/smart_failures = 0
 		smart_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = smart_failures, "byond_build" = world.byond_build)), "result.json")
 	del(world)
+
+// A fixed scan list lets the real routine/armed-alarm code run without changing
+// the separate power graph fixture or assuming a cable passes through boards.
+/obj/structure/smart_hub/storey_fixture
+	var/obj/structure/simple_door/fixture_door
+	var/fixture_opens = 0
+
+/obj/structure/smart_hub/storey_fixture/operational()
+	return TRUE
+
+/obj/structure/smart_hub/storey_fixture/devices()
+	return list(fixture_door)
+
+/obj/structure/smart_hub/storey_fixture/fire_routines(event, target, message)
+	if (event == "opens")
+		fixture_opens++
+	return ..()
+
+/proc/smart_storey_checks()
+	var/turf/site = locate(38, 5, 1)
+	var/turf/neighbour = locate(37, 5, 1)
+	var/obj/structure/loft/boards = new(site)
+	var/obj/structure/loft/upper_neighbour = new(neighbour)
+	var/obj/structure/smart_hub/storey_fixture/hub = new(site)
+	var/obj/structure/simple_door/door = new(site)
+	var/obj/structure/smart_sensor/doorbell/camera = new(site)
+	var/obj/structure/smart_sensor/sensor = new(site)
+	door.smart_lock_fitted = TRUE
+	door.smart_label = "loft door"
+	for (var/obj/O in list(hub, door, camera, sensor))
+		O.storey_fitting_put(1)
+	var/mob/living/human/smart_fixture/resident = smart_fixture_person(37, "loft_resident", "Loft Resident")
+	resident.loft_floor = upper_neighbour
+	var/mob/living/human/smart_fixture/stranger = smart_fixture_person(38, "loft_stranger", "Loft Stranger")
+	hub.residents["loft_resident"] = "Loft Resident"
+	hub.fixture_door = door
+	hub.armed = TRUE
+	hub.next_alarm = 0
+	var/list/detected = sensor.people()
+	var/list/names = camera.visitors()
+	smart_check((resident in detected) && !(stranger in detected), "loft sensor sees the same floor but not through closed boards")
+	smart_check(("Loft Resident" in names) && !("Loft Stranger" in names) && names.len == 1, "doorbell visitor list excludes downstairs names")
+	door.state = FALSE
+	hub.routine_step()
+	door.state = TRUE
+	hub.routine_step()
+	smart_check(hub.fixture_opens == 1 && !hub.next_alarm, "resident by the loft door runs its open routine without a downstairs false alarm")
+	door.state = FALSE
+	hub.routine_step()
+	stranger.loft_floor = boards
+	door.state = TRUE
+	hub.routine_step()
+	smart_check(hub.fixture_opens == 2 && hub.next_alarm > world.time, "a stranger on the door's own floor still triggers the alarm and routine")
+	stranger.loft_floor = null
+	stranger.loc = locate(39, 5, 1)
+	detected = sensor.people()
+	smart_check(stranger in detected, "motion around an open loft edge is still visible")
+	stranger.loc = locate(38, 5, 2)
+	detected = sensor.people()
+	smart_check(!(stranger in detected), "an unrelated physical z-level remains separate")
+	for (var/atom/movable/A in list(resident, stranger, hub, door, camera, sensor, upper_neighbour, boards))
+		qdel(A)
