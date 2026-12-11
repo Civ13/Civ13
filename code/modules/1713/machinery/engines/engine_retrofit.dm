@@ -141,7 +141,10 @@
 /// Replaces E with a fresh engine of type target on the same block: its size,
 /// place and worn parts carry over. Returns the new engine.
 /proc/engine_retrofit_build(obj/structure/engine/internal/E, target)
+	var/storey = storey_of_own(E)
 	var/obj/structure/engine/internal/N = new target(get_turf(E))
+	if (storey_of_own(N) != storey)
+		N.storey_fitting_put(storey)
 	var/obj/structure/engine/internal/T = target
 	N.enginesize = E.enginesize
 	N.weight = 20 * (N.enginesize / 1000)
