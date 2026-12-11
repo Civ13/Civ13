@@ -535,6 +535,44 @@ var/list/room_fixture_failures = list()
 	L.touch()
 	return L
 
+/proc/room_fixture_landmarks_storeys(mob/living/human/ground_owner, mob/living/human/upper_owner, savefile/F)
+	var/turf/T = locate(6, 15, 1)
+	var/turf/near = locate(7, 14, 1)
+	var/obj/structure/place_landmark/ground = place_landmark_at(T)
+	var/obj/structure/loft/boards = new(T)
+	upper_owner.forceMove(T)
+	upper_owner.loft_floor = boards
+	var/refusal = place_landmark_refusal(upper_owner, T, null)
+	room_fixture_check(!refusal, "a loft can be named even directly above a ground landmark")
+	var/obj/structure/place_landmark/upper = place_landmark_create(upper_owner, T)
+	upper.place_name = "Loft outlook"
+	room_fixture_check(upper.storey_fitting == 1 && upper.invisibility >= INVISIBILITY_MAXIMUM, "the new landmark belongs to the loft and stays hidden")
+	var/list/above = place_landmarks_near(upper_owner, 2)
+	var/list/below = place_landmarks_near(T, 2)
+	room_fixture_check((upper in above) && !(ground in above) && (ground in below) && !(upper in below), "nearby landmarks are confined to each floor")
+	ground_owner.forceMove(near)
+	room_fixture_check(!place_landmark_walkable(upper_owner, ground) && !place_landmark_walkable(ground_owner, upper), "an adjacent landmark on the wrong floor cannot start a route")
+	room_fixture_check(place_landmark_at(T) == ground && place_landmark_at(T, 1) == upper, "exact-tile lookup distinguishes a loft and the floor beneath it")
+	room_fixture_check(place_landmark_reach[place_landmark_reach_key(near, 0)] == ground && place_landmark_reach[place_landmark_reach_key(near, 1)] == upper, "each floor independently indexes the same approach tile")
+	room_fixture_check(place_landmark_recheck(upper_owner, T, upper, 1), "naming recheck accepts the original loft")
+	upper_owner.loft_floor = null
+	room_fixture_check(!place_landmark_recheck(upper_owner, T, upper, 1), "dropping to ground on the same tile cancels the pending loft edit")
+	var/obj/structure/loft/near_boards = new(near)
+	var/mob/living/human/room_place_walker/walker = new(near)
+	walker.loft_floor = near_boards
+	room_fixture_check(place_landmark_walk(walker, upper) && walker.ordered_goal == upper, "same-storey landmark Walk targets the loft marker")
+	var/obj/structure/noticeboard/board = new(near)
+	board.storey_fitting = 1
+	var/list/board_near = board.noticeboard_landmarks()
+	room_fixture_check((upper in board_near) && !(ground in board_near), "a notice board lists only landmarks on its storey")
+	qdel(board)
+	qdel(walker)
+	qdel(near_boards)
+	F["/fixture_landmark_upper"] << map_storage.BuildVarDirectory(F, upper, 1)
+	upper_owner.loft_floor = null
+	qdel(boards)
+	qdel(upper)
+
 /proc/room_fixture_landmarks_create(mob/living/human/owner, mob/living/human/stranger, savefile/F)
 	var/turf/back = owner.loc
 	var/list/spots = room_fixture_landmark_spots()
@@ -550,7 +588,7 @@ var/list/room_fixture_failures = list()
 	var/cap = place_landmark_refusal(owner, spots[7], null)
 	room_fixture_check(findtext(cap, "already named 6 places"), "a seventh place on unregistered land is refused ([cap])")
 	room_fixture_check(!place_landmark_refusal(stranger, spots[7], null), "the cap counts per house")
-	room_fixture_check(place_landmark_reach && place_landmark_reach[locate(8, 13, 1)] == oak && !place_landmark_reach[locate(9, 13, 1)], "walking within two paces finds the landmark, three paces does not")
+	room_fixture_check(place_landmark_reach && place_landmark_reach[place_landmark_reach_key(locate(8, 13, 1), 0)] == oak && !place_landmark_reach[place_landmark_reach_key(locate(9, 13, 1), 0)], "walking within two paces finds the landmark, three paces does not")
 	var/list/near = place_landmarks_near(locate(6, 13, 1), 40)
 	room_fixture_check(near.len == 6 && near[1] == oak, "nearby landmarks list nearest first")
 	room_fixture_check(place_landmark_bearing(locate(1, 15, 1), oak) == "5 paces east" && place_landmark_bearing(spots[6], oak) == "here", "bearings read in paces and compass words")
@@ -590,8 +628,9 @@ var/list/room_fixture_failures = list()
 	var/obj/structure/place_landmark/replacement = new(spots[2])
 	room_fixture_check(owner.place_landmark_approach(replacement) == replacement, "a replacement marker at the same location is not suppressed")
 	qdel(replacement)
-	room_fixture_check(!place_landmark_at(spots[2]) && !place_landmark_reach[spots[2]] && place_landmark_house_count(faction_house_key(owner)) == 5, "clearing a landmark frees its reach and the house's count")
+	room_fixture_check(!place_landmark_at(spots[2]) && !place_landmark_reach[place_landmark_reach_key(spots[2], 0)] && place_landmark_house_count(faction_house_key(owner)) == 5, "clearing a landmark frees its reach and the house's count")
 	F["/fixture_landmark"] << map_storage.BuildVarDirectory(F, oak, 1)
+	room_fixture_landmarks_storeys(owner, stranger, F)
 	owner.forceMove(back)
 
 /proc/room_fixture_landmarks_restore(mob/living/human/owner, mob/living/human/stranger, savefile/F)
@@ -599,14 +638,19 @@ var/list/room_fixture_failures = list()
 	F["/fixture_landmark"] >> landmark_id
 	map_storage.clear_bookkeeping()
 	var/obj/structure/place_landmark/oak = map_storage.Load_Entry(F, landmark_id, starting_loc = locate(6, 15, 1))
+	var/upper_id
+	F["/fixture_landmark_upper"] >> upper_id
+	var/obj/structure/place_landmark/upper = map_storage.Load_Entry(F, upper_id, starting_loc = locate(6, 15, 1))
 	for (var/datum/entry in map_storage.all_loaded)
 		entry.after_load()
 		entry.persistence_restore_finished()
 	room_fixture_check(istype(oak) && oak.place_name == "The Hanging Oak" && findtext(oak.place_text, "rope scar"), "the landmark's name and line survive the restart")
 	if (!istype(oak))
 		return
-	room_fixture_check(place_landmark_reach && place_landmark_reach[locate(7, 14, 1)] == oak && (oak in place_landmarks), "the loaded landmark is indexed again")
+	room_fixture_check(place_landmark_reach && place_landmark_reach[place_landmark_reach_key(locate(7, 14, 1), 0)] == oak && (oak in place_landmarks), "the loaded landmark is indexed again")
 	room_fixture_check(!place_landmark_refusal(owner, oak.loc, oak) && place_landmark_refusal(stranger, oak.loc, oak), "the naming house survives the restart")
+	room_fixture_check(istype(upper) && upper.place_name == "Loft outlook" && upper.storey_fitting == 1 && upper.invisibility >= INVISIBILITY_MAXIMUM, "the loft marker reloads on its original floor and stays hidden")
+	room_fixture_check(place_landmark_reach[place_landmark_reach_key(locate(7, 14, 1), 1)] == upper, "reload rebuilds the upper approach index separately")
 
 /world/New()
 	try

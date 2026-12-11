@@ -27,7 +27,7 @@
 // Lazy runtime indexes (never an eager global list, see civ13-global-init-limit).
 /// Every landmark in the world.
 var/global/list/place_landmarks = null
-/// Tile -> the landmark whose reach covers it (reaches never overlap, see spacing).
+/// Tile and storey -> the landmark whose reach covers that position.
 var/global/list/place_landmark_reach = null
 /// The last notice this body saw during its current approach; never saved.
 /mob/living/human/var/tmp/datum/weakref/place_landmark_last_seen
@@ -49,11 +49,14 @@ var/global/list/place_landmark_reach = null
 	var/author_house = null
 	var/author_name = null
 	var/edited_at = 0
-	/// The tiles indexed to this landmark in place_landmark_reach.
+	/// The runtime reach keys indexed to this landmark.
 	var/list/reach_tiles = null
 
 /obj/structure/place_landmark/persistence_runtime_var(key)
 	return key == "reach_tiles" || ..()
+
+/obj/structure/place_landmark/storey_fitting_show()
+	return
 
 /obj/structure/place_landmark/New()
 	..()
@@ -106,16 +109,17 @@ var/global/list/place_landmark_reach = null
 	LAZYINITLIST(place_landmark_reach)
 	reach_tiles = list()
 	for (var/turf/T in range(PLACE_LANDMARK_REACH, loc))
-		if (!place_landmark_reach[T])
-			place_landmark_reach[T] = src
-			reach_tiles += T
+		var/key = place_landmark_reach_key(T, storey_fitting)
+		if (!place_landmark_reach[key])
+			place_landmark_reach[key] = src
+			reach_tiles += key
 
 /// Removes this landmark's reach from the tile index.
 /obj/structure/place_landmark/proc/place_landmark_unindex()
 	if (place_landmark_reach && islist(reach_tiles))
-		for (var/turf/T in reach_tiles)
-			if (place_landmark_reach[T] == src)
-				place_landmark_reach -= T
+		for (var/key in reach_tiles)
+			if (place_landmark_reach[key] == src)
+				place_landmark_reach -= key
 	reach_tiles = null
 
 /// Marks the landmark as changed now.
@@ -124,15 +128,21 @@ var/global/list/place_landmark_reach = null
 
 // --- Finding landmarks -------------------------------------------------------------
 
-/// Returns the landmarks within range tiles of atom A on its level, nearest first.
-/proc/place_landmarks_near(atom/A, range)
+/// Returns the indexed reach key for this turf and storey.
+/proc/place_landmark_reach_key(turf/T, storey)
+	return "\ref[T]:[storey]"
+
+/// Returns the landmarks within range tiles of atom A on its physical level and storey, nearest first.
+/proc/place_landmarks_near(atom/A, range, storey = null)
 	. = list()
 	var/turf/here = get_turf(A)
 	if (!here || !length(place_landmarks))
 		return
+	if (isnull(storey))
+		storey = storey_of(A)
 	var/list/dist = list()
 	for (var/obj/structure/place_landmark/L in place_landmarks)
-		if (QDELETED(L) || L.z != here.z || !length(L.place_name))
+		if (QDELETED(L) || L.z != here.z || L.storey_fitting != storey || !length(L.place_name))
 			continue
 		var/d = get_dist(here, L)
 		if (d <= range)
@@ -145,14 +155,18 @@ var/global/list/place_landmark_reach = null
 		. += best
 		dist -= best
 
-/// Returns the landmark standing on turf T, or null.
-/proc/place_landmark_at(turf/T)
-	return isturf(T) ? locate(/obj/structure/place_landmark) in T : null
+/// Returns the landmark standing on the requested storey of turf T, or null.
+/proc/place_landmark_at(turf/T, storey = 0)
+	if (!isturf(T))
+		return null
+	for (var/obj/structure/place_landmark/L in T)
+		if (!QDELETED(L) && L.storey_fitting == storey)
+			return L
 
 /// Returns where landmark L lies from atom A in words, such as "12 paces northeast", or "here".
 /proc/place_landmark_bearing(atom/A, obj/structure/place_landmark/L)
 	var/turf/from = get_turf(A)
-	if (!from || QDELETED(L))
+	if (!from || QDELETED(L) || from.z != L.z || storey_of(A) != L.storey_fitting)
 		return ""
 	var/d = get_dist(from, L)
 	if (d < 1)
@@ -161,18 +175,21 @@ var/global/list/place_landmark_reach = null
 
 /// Returns TRUE when H could ask click-to-move to walk to landmark L now.
 /proc/place_landmark_walkable(mob/living/human/H, obj/structure/place_landmark/L)
-	return istype(H) && !QDELETED(L) && isturf(H.loc) && L.z == H.z && get_dist(H, L) <= PLACE_LANDMARK_WALK_RANGE
+	return istype(H) && !QDELETED(L) && isturf(H.loc) && L.z == H.z && storey_of(H) == L.storey_fitting && get_dist(H, L) <= PLACE_LANDMARK_WALK_RANGE
 
 /// Starts click-to-move for H to landmark L. Returns TRUE when a route was asked for.
 /proc/place_landmark_walk(mob/living/human/H, obj/structure/place_landmark/L)
 	if (!istype(H) || QDELETED(L) || !room_description_can_look(H))
+		return FALSE
+	if (L.z != H.z || storey_of(H) != L.storey_fitting)
+		to_chat(H, SPAN_WARNING("[L.place_name] is on another floor."))
 		return FALSE
 	if (!place_landmark_walkable(H, L))
 		to_chat(H, SPAN_WARNING("[L.place_name] is too far to walk to in one go. Head [dir2text(get_dir(H, L))]."))
 		return FALSE
 	if (get_turf(L) == get_turf(H))
 		return TRUE
-	return H.click_route_to(get_turf(L))
+	return H.click_route_to(L)
 
 // --- Who may name a place ------------------------------------------------------
 
@@ -192,8 +209,11 @@ var/global/list/place_landmark_reach = null
 		return "You are in no state to do that."
 	if (!isturf(T))
 		return "Stand on the spot you want to name."
+	var/storey = storey_of(H)
+	if (storey == AIRCRAFT_SKY_STOREY || storey == SEA_DIVED_STOREY)
+		return "Stand on land to name a place here."
 	if (!L)
-		for (var/obj/structure/place_landmark/other in place_landmarks_near(T, PLACE_LANDMARK_SPACING - 1))
+		for (var/obj/structure/place_landmark/other in place_landmarks_near(T, PLACE_LANDMARK_SPACING - 1, storey))
 			return "[other.place_name] is only [get_dist(T, other)] pace[get_dist(T, other) == 1 ? "" : "s"] away. Name a spot at least [PLACE_LANDMARK_SPACING] paces from any other landmark."
 	var/list/plot = map.land_plot_at(T)
 	if (plot)
@@ -230,7 +250,8 @@ var/global/list/place_landmark_reach = null
 	if (!istype(H) || !H.client && !agent_character_for(H))
 		return FALSE
 	var/turf/T = get_turf(H)
-	var/obj/structure/place_landmark/L = place_landmark_at(T)
+	var/storey = storey_of(H)
+	var/obj/structure/place_landmark/L = place_landmark_at(T, storey)
 	var/refusal = place_landmark_refusal(H, T, L)
 	if (refusal)
 		to_chat(H, SPAN_WARNING(refusal))
@@ -241,7 +262,7 @@ var/global/list/place_landmark_reach = null
 		if (H.client != asker || !choice || choice == "Cancel")
 			return FALSE
 		if (choice == "Clear the name")
-			if (!place_landmark_recheck(H, T, L))
+			if (!place_landmark_recheck(H, T, L, storey))
 				return FALSE
 			to_chat(H, SPAN_NOTICE("[L.place_name] is no longer a landmark."))
 			qdel(L)
@@ -259,7 +280,7 @@ var/global/list/place_landmark_reach = null
 	var/clean_text = room_description_clean(typed_text, PLACE_LANDMARK_TEXT_MAX)
 	if (isnull(clean_text))
 		clean_text = ""
-	if (!place_landmark_recheck(H, T, L))
+	if (!place_landmark_recheck(H, T, L, storey))
 		return FALSE
 	if (!L)
 		L = place_landmark_create(H, T)
@@ -270,8 +291,8 @@ var/global/list/place_landmark_reach = null
 	return TRUE
 
 /// Returns TRUE when H may still change the spot T (whose landmark was L) after a prompt; tells H why not.
-/proc/place_landmark_recheck(mob/living/human/H, turf/T, obj/structure/place_landmark/L)
-	if (get_turf(H) != T || place_landmark_at(T) != L || (L && QDELETED(L)))
+/proc/place_landmark_recheck(mob/living/human/H, turf/T, obj/structure/place_landmark/L, storey)
+	if (get_turf(H) != T || storey_of(H) != storey || place_landmark_at(T, storey) != L || (L && QDELETED(L)))
 		to_chat(H, SPAN_WARNING("You moved, or the place changed, so nothing was saved."))
 		return FALSE
 	var/refusal = place_landmark_refusal(H, T, L)
@@ -286,6 +307,8 @@ var/global/list/place_landmark_reach = null
 /// Makes a new landmark at T named by H, owned by H's house off registered land. Returns it.
 /proc/place_landmark_create(mob/living/human/H, turf/T)
 	var/obj/structure/place_landmark/L = new(T)
+	// The marker is invisible on every floor; do not apply the fitting sprite layer.
+	L.storey_fitting = storey_of(H)
 	if (!map.land_plot_at(T))
 		L.author_house = faction_house_key(H)
 	L.author_name = H.real_name
@@ -300,7 +323,7 @@ var/global/list/place_landmark_reach = null
 /mob/living/human/proc/place_landmark_step()
 	if (!place_landmark_reach || !ckey || !client)
 		return
-	var/obj/structure/place_landmark/L = place_landmark_approach(place_landmark_reach[loc])
+	var/obj/structure/place_landmark/L = place_landmark_approach(place_landmark_reach[place_landmark_reach_key(get_turf(src), storey_of(src))])
 	if (L)
 		to_chat(src, place_landmark_chat_line(L)) // room_descriptions_view.dm
 
