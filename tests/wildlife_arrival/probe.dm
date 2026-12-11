@@ -97,6 +97,8 @@ var/global/datum/wildlife_arrival_probe/wildlife_arrival_probe = new
 /datum/wildlife_arrival_probe/proc/drive()
 	var/list/results = list()
 	try
+		if(world.port)
+			throw EXCEPTION("Wildlife trials require a closed port")
 		while(!ticker || !processes)
 			sleep(10)
 		sleep(50)

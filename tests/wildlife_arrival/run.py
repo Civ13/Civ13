@@ -99,7 +99,7 @@ def main():
             config.write('\nHUB NO\n')
         with (output / 'stdout.log').open('w') as out:
             daemon = subprocess.run(
-                [str(args.byond_bin / 'DreamDaemon'), 'probe.dmb', 'none', '-invisible', '-close', '-trusted', '-log', 'startup.log'],
+                [str(args.byond_bin / 'DreamDaemon'), 'probe.dmb', 'none', '-ip', '127.0.0.1', '-invisible', '-close', '-trusted', '-log', 'startup.log'],
                 cwd=output, stdout=out, stderr=subprocess.STDOUT, timeout=args.deadline)
     finally:
         for path in created:
