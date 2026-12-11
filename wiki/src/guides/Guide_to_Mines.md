@@ -9,10 +9,10 @@ Lands across the sea have no mines.
 | Mine | Where you dig its head | Floors | Floor size |
 | --- | --- | --- | --- |
 | **Pit mine** | Open ground on the surface | 2 | 64 x 64 |
-| **Deep shaft** | The land's deepest underground level | 4 | 96 x 96 |
+| **Deep shaft** | A gallery in the rock 25 or more storeys under the ground, or the land's deepest underground level | 4 | 96 x 96 |
 | **Drift** | Inside another mine, beside the bedrock wall around one of its floors | 1 | 128 x 128 |
 
-Ore is richer the deeper a floor lies below the surface, so a deep shaft dug on a land's fourth underground level reaches deeper and richer rock than any cave. A mine has the same ores as the land it was dug from, at the same era, so depth makes an ore richer but never finds it earlier. A drift lies at the depth of the floor it was dug from.
+Ore is richer the deeper a floor lies below the surface, so a deep shaft, dug from a gallery 25 or more storeys down or on a land's fourth underground level, reaches deeper and richer rock than any cave. A mine has the same ores as the land it was dug from, at the same era, so depth makes an ore richer but never finds it earlier. A drift lies at the depth of the floor it was dug from.
 
 ## Digging a mine head
 
@@ -20,7 +20,9 @@ Ore is richer the deeper a floor lies below the surface, so a deep shaft dug on 
 2. Stand where the kind of mine you want is allowed, on ground you can dig with nothing standing on it.
 3. Use the shovel and pick **Tunnel**, then **Mine head**.
 
-The dig takes about a minute (faster with strength and crafting skill). A pit mine head must be at least 15 tiles from any other pit, and any other kind must be at least 30 tiles from any other mine head on the same level. A mine head cannot burn or be blown up.
+For a deep shaft in the rock, dig [galleries in the rock](Guide_to_Construction.md#galleries-in-the-rock) down to 25 storeys under the ground or deeper. Stand on a gallery floor with nothing built on it and no water standing there, hold **10 wood planks** in one hand and use a **pickaxe** in the other, then pick **Mine head** instead of **Cut steps**. The head stands on that storey, and only someone on that storey can use it.
+
+The dig takes about a minute (faster with strength and crafting skill). A pit mine head must be at least 15 tiles from any other pit, and any other kind must be at least 30 tiles from any other mine head on the same level. A deep shaft in the rock must be 30 tiles from any other deep shaft head in the rock; a pit head on the ground above does not count. A mine head cannot burn or be blown up.
 
 ## Opening the mine
 
@@ -34,7 +36,7 @@ Once the mine is open, using the head takes you down like any trip between lands
 
 Inside, dig as you would underground: pick **Tunnel**, then **Down**, to open the next floor, down to the mine's last one. See [Resource Extraction](Guide_to_Resource_Extraction.md) for digging and the rock you find.
 
-The **way up** in the landing chamber is the only way out. It takes you back to the mine head, or to the nearest clear floor beside it if something was built over it. It works even when you are hurt, and nothing can destroy it. If you die in a mine, your home goes back to the land the mine was dug from.
+The **way up** in the landing chamber is the only way out. It takes you back to the mine head, or to the nearest clear floor beside it if something was built over it. From a deep shaft dug in the rock you come out on its gallery, on the same storey. It works even when you are hurt, and nothing can destroy it. If you die in a mine, your home goes back to the land the mine was dug from.
 
 ## When a mine falls in
 
