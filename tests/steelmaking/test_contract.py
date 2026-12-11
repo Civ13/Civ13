@@ -283,10 +283,22 @@ class LateAlloys(unittest.TestCase):
     def test_arc_furnace_makes_maraging_then_inconel(self):
         out = proc(ALLOYS, '/obj/structure/steel_works/arc_furnace/alloy_output(')
         self.assertLess(out.index('maraging_soft'), out.index('/obj/item/stack/inconel'))
-        self.assertIn('map.ordinal_age >= MARAGING_AGE', out)
+        self.assertIn('map.persistence || map.ordinal_age >= MARAGING_AGE', out)
         self.assertIn('#define MARAGING_AGE 7', ALLOYS)
         self.assertIn('var/alloyed = alloy_output(T, made)', proc(WORKS, '/obj/structure/steel_works/proc/produce('))
         self.assertIn('alloy_output_types()', proc(WORKS, '/obj/structure/steel_works/factory_offer('))
+
+    def test_arc_furnace_examine_shares_the_maraging_loading_gate(self):
+        examine = proc(WORKS, '/obj/structure/steel_works/arc_furnace/examine(')
+        self.assertIn('addition_refusal("cobalt", user)', examine)
+        self.assertIn('SPAN_NOTICE(refusal)', examine)
+        gate = proc(ALLOYS, '/obj/structure/steel_works/arc_furnace/addition_refusal(')
+        self.assertIn('map.ordinal_age < MARAGING_AGE', gate)
+        self.assertIn('crafting_node_allowed(H, "alloys")', gate)
+        self.assertIn('addition_refusal(addition)', proc(WORKS, '/obj/structure/steel_works/factory_accepts('))
+        self.assertIn('Cold War era', gate)
+        load = proc(ALLOYS, '/obj/structure/steel_works/proc/load_addition(')
+        self.assertLess(load.index('if (refusal)'), load.index('S.use(units)'))
 
     def test_maraging_ages_in_a_kiln(self):
         self.assertIn('if (accept_aging_steel(I, H))', REFINING)

@@ -12367,7 +12367,7 @@
 "/obj/structure/steel_works:accepts_charge": ["obj/item/I", "Returns TRUE when item I is the kind of charge this works accepts."],
 "/obj/structure/steel_works:addition_key": ["obj/item/I", "Returns the addition key that item I counts as, or null. Overridden by subtypes."],
 "/obj/structure/steel_works:addition_path": ["key", "Returns the ore type that the addition key stands for."],
-"/obj/structure/steel_works:addition_refusal": ["key", "Returns a message explaining why the addition key is refused, or null. Overridden by subtypes."],
+"/obj/structure/steel_works:addition_refusal": ["key, mob/living/human/H = null", "Returns a message explaining why the addition key is refused, or null. Overridden by subtypes."],
 "/obj/structure/steel_works:addition_room": ["", "Returns how many more units of additions the works can take."],
 "/obj/structure/steel_works:additions_text": ["", "Returns a readable list of the loaded additions, or null when empty."],
 "/obj/structure/steel_works:additions_total": ["", "Returns the total units of additions currently loaded."],

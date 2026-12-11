@@ -243,12 +243,21 @@
 
 // Why this works won't take an addition now, or null.
 /// Returns a message explaining why the addition key is refused, or null. Overridden by subtypes.
-/obj/structure/steel_works/proc/addition_refusal(key)
+/obj/structure/steel_works/proc/addition_refusal(key, mob/living/human/H = null)
 	return null
 
-/obj/structure/steel_works/arc_furnace/addition_refusal(key)
-	if (key == "cobalt" && (!map || map.ordinal_age < MARAGING_AGE))
-		return "Nobody knows yet how to make steel of nickel and cobalt. Maraging steel comes in the Cold War age."
+/obj/structure/steel_works/arc_furnace/addition_refusal(key, mob/living/human/H = null)
+	if (key != "cobalt")
+		return null
+	if (map && map.persistence)
+		// Authorization happens while loading recipe-specific ore. A queued
+		// firing can finish without its operator present or after an era change.
+		if (!H)
+			return "An operator who knows Alloys must load cobalt for maraging steel."
+		if (!crafting_node_allowed(H, "alloys"))
+			return "Learn Alloys before loading cobalt for maraging steel."
+	else if (!map || map.ordinal_age < MARAGING_AGE)
+		return "Maraging steel unlocks in the Cold War era on this map."
 	return null
 
 /// Returns the total units of additions currently loaded.
@@ -269,7 +278,7 @@
 /// Loads additions from stack S into the works for H, within the remaining room.
 /obj/structure/steel_works/proc/load_addition(obj/item/stack/S, mob/living/human/H)
 	var/key = addition_key(S)
-	var/refusal = addition_refusal(key)
+	var/refusal = addition_refusal(key, H)
 	if (refusal)
 		to_chat(H, SPAN_WARNING(refusal))
 		return
@@ -326,7 +335,7 @@
 		return
 	var/nickel = additions["nickel"] || 0
 	var/cobalt = additions["cobalt"] || 0
-	if (nickel > 0 && cobalt > 0 && map && map.ordinal_age >= MARAGING_AGE)
+	if (nickel > 0 && cobalt > 0 && map && (map.persistence || map.ordinal_age >= MARAGING_AGE))
 		var/pairs = min(nickel, cobalt, CEILING(made / MARAGING_PER_PAIR, 1))
 		var/maraging = min(made, pairs * MARAGING_PER_PAIR)
 		use_addition("nickel", pairs)
