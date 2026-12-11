@@ -211,14 +211,18 @@
 
 /obj/structure/train_brake_wheel/attackby(obj/item/W as obj, mob/user as mob)
 	if (is_tool(W, TOOL_WRENCH))
-		var/obj/structure/trains/platform/P = brake_car()
-		if (P && P.handbrake)
+		if (brake_car()?.handbrake)
 			to_chat(user, SPAN_WARNING("Wind the brake off first."))
 			return
+		var/was_anchored = anchored
 		user.visible_message("[user] starts [anchored ? "unbolting" : "bolting down"] \the [src]...", "You start [anchored ? "unbolting" : "bolting down"] \the [src]...")
-		if (!do_after(user, 30, src))
+		if (!do_after(user, 30, src) || QDELETED(src) || anchored != was_anchored)
 			return
-		anchored = !anchored
+		// Another guard can wind the brake while the bolts are being loosened.
+		if (brake_car()?.handbrake)
+			to_chat(user, SPAN_WARNING("Wind the brake off first."))
+			return
+		anchored = !was_anchored
 		update_icon()
 		to_chat(user, anchored ? "You bolt \the [src] down." : "You unbolt \the [src]. It can be dragged off the car.")
 		return
