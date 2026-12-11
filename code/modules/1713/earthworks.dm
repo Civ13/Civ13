@@ -113,7 +113,7 @@ var/global/list/road_roller_types = list(
 		if (!storey_floor_finish_type(road_type) || L.finish_type)
 			return "that storey already has a finish or cannot take this paving"
 		for (var/atom/movable/A in T)
-			if (A != src && A.density && storey_of(A) == floor)
+			if (A != src && A.density && !(A.flags & ON_BORDER) && storey_of(A) == floor)
 				return "\the [A] is in the way"
 		return null
 	if (!T || T.density || building_open_turf(T))

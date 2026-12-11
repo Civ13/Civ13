@@ -64,7 +64,13 @@ var/earthworks_storey_runtime = FALSE
 	R.fuel = 2
 	R.stone = 3
 	var/road_type = /obj/covers/roads/cobble
+	var/obj/structure/railing/built/rail = new(loft_next)
+	rail.storey_fitting_put(1)
+	rail.set_dir(WEST)
+	earthworks_storey_check(length(R.run_tiles(EAST, road_type)) == 1, "railing directly across the route stops the paving run")
+	rail.set_dir(NORTH)
 	var/laid = R.pave(H, EAST, road_type)
+	earthworks_storey_check(rail.loc == loft_next && rail.dir == NORTH, "paving can run alongside a parallel railing without moving it")
 	earthworks_storey_check(laid == 2 && floor.finish_type == road_type && next_floor.finish_type == road_type, "roller ignores a dense object below and paves both upper floors")
 	earthworks_storey_check(!(locate(/obj/covers/roads) in loft_site) && !(locate(/obj/covers/roads) in loft_next), "the road downstairs is not paved")
 	earthworks_storey_check(R.loc == loft_next && storey_of(R) == 1 && R.stone == 1 && R.fuel == 1, "roller stops where upstairs footing ends and charges for two tiles")
