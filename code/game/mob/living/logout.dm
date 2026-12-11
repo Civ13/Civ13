@@ -14,6 +14,7 @@
 	if (human_subtile_visual_owner && human_subtile_visual_owner.human_subtile_visual_actor == src)
 		human_subtile_visual_owner.human_subtile_release_visuals()
 	human_subtile_release_glide()
+	retire_train_designer()
 	human_clients_mob_list -= src
 	note_played_now() // sleeper_suspend.dm: when this body's player was last here
 	. = ..()
