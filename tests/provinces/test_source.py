@@ -291,6 +291,17 @@ class LandOil(unittest.TestCase):
         self.assertIn('do_after(H, PROSPECT_TIME * 1.5, T)', text)
         self.assertIn('"/obj/item/weapon/seismic_survey_set" = "electricity"', (ROOT / 'code/modules/research_tree/research_node.dm').read_text(encoding='utf-8'))
 
+    def test_prospecting_checks_actual_surface_at_start_and_finish(self):
+        text = (ROOT / 'code/modules/1713/prospecting.dm').read_text(encoding='utf-8')
+        self.assertIn('here.z == T.z && T.z == underground_surface_z() && !storey_of(user)', text)
+        self.assertIn('land_oil_surface_reachable(T, user, 2) && land_oil_seep_at(T)', text)
+        for proc, call in (('/obj/item/weapon/prospector_kit/proc/prospect(', 'land_oil_surface_reachable(T, H)'),
+                           ('/obj/item/weapon/seismic_survey_set/attack_self(', 'land_oil_surface_reachable(T, H, 0)')):
+            body = text.split(proc, 1)[1].split('\n/', 1)[0]
+            start, finish = body.split('var/done = do_after', 1)
+            self.assertIn(call, start)
+            self.assertIn(call, finish.split('var/report', 1)[0])
+
     def test_drilling(self):
         text = (ROOT / 'code/modules/1713/oil_drilling.dm').read_text(encoding='utf-8')
         self.assertIn('/obj/structure/oil_spring/wellhead', text)

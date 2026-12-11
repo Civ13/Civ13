@@ -120,6 +120,18 @@ var/land_runtime_error = FALSE
 		var/obj/item/weapon/seismic_survey_set/SS = new(P)
 		land_check(SS.icon_state == "seismic_survey_set" && ("seismic_survey_set" in icon_states(SS.icon)), "the seismic set has its sprite")
 
+		var/mob/surveyor = new(P)
+		var/turf/near = get_step(P, EAST)
+		land_check(land_oil_surface_reachable(P, surveyor, 0) && land_oil_surface_reachable(near, surveyor), "surface ground at and beside the surveyor is reachable")
+		land_check(!land_oil_surface_reachable(get_step(near, EAST), surveyor), "kit cannot sample beyond its reach")
+		var/obj/structure/loft/boards = new(P)
+		surveyor.loft_floor = boards
+		land_check(!land_oil_surface_reachable(P, surveyor, 0) && !land_oil_surface_reachable(near, surveyor), "loft cannot sample the surface below it")
+		surveyor.loft_floor = null
+		land_check(land_oil_surface_reachable(P, surveyor, 0), "returning to ground restores access to the same tile")
+		qdel(boards)
+		qdel(surveyor)
+
 		// Only changed fields are saved, so give every field a value first.
 		F.spent_at = 1
 		F.richness = 2
