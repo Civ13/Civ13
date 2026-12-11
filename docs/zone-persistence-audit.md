@@ -114,6 +114,16 @@ this separate from client rendering and oversized-sprite
 
 ### Z5: partial batch relocation
 
+**Area teleporter resolved (2026-12-11); vehicle `do_move` still open.**
+`/obj/effect/area_teleporter` now checks every member's destination and the
+save guard before moving anyone, so a missing level or a save in progress moves
+nobody and the shuttle can be retried. A member refused part-way (a save started
+by a move's callbacks) is retried every 5 seconds for about a minute instead of
+leaving the area split. The shuttle's up/down now records where it is, so it can
+no longer step down repeatedly. Offline coverage is in
+`tests/save_movement/test_guard.py`. The notes below are the original finding.
+
+
 **Control-flow property confirmed; harmful gameplay result needs reproduction.**
 [`area_teleporter.dm:75-110`](https://github.com/Civ13/Civ13/blob/58404f5bd16e3fed80f1d9844c5db3edd144942c/code/modules/multiz/area_teleporter.dm#L75)
 delays and calls guarded z setters separately for area members. A missing
