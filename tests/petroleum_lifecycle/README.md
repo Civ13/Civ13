@@ -1,6 +1,6 @@
 # Petroleum lifecycle regression
 
-Run with the BYOND pin in `tools/byond/version.json` (currently 516.1688):
+Run with the BYOND pin in `tools/byond/version.json`:
 
 ```powershell
 ./tests/resource_extraction/run.ps1 -ByondBin '<BYOND bin directory>' -Probe tests/petroleum_lifecycle/probe.dm
@@ -49,5 +49,6 @@ The fixture does not establish player-facing placement or cargo acceptance.
 (`python3 tests/ecology_spawning/run_linux.py . tests/petroleum_lifecycle/land_probe.dm`).
 On an all-desert world it checks the field layout, the shared cell reserve,
 spending, migration of a new field 4 to 12 cells away, recovery after the wait,
-the one-time spring claim and the saved record fields. It does not exercise a
+the one-time spring claim and the saved record fields. It compares prospecting reach
+on open surface ground and on the loft directly above it. It does not exercise a
 continent map, provinces or a disk round trip.

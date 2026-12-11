@@ -17765,6 +17765,7 @@
 ":land_oil_seep_at": ["turf/T", "Returns TRUE when turf T shows an oil seep."],
 ":land_oil_seep_examine": ["turf/T, mob/user", "Tells user about an oil seep on turf T."],
 ":land_oil_spend": ["obj/structure/land_oil_field/F, cx, cy", "Marks record F of cell cx, cy spent and forms a new field elsewhere."],
+":land_oil_surface_reachable": ["turf/T, mob/user, distance = 1", "Returns whether the observer stands on the natural surface within reach of T."],
 ":land_origin_for": ["map_id, climate", "Returns the origin for a land and climate, or null when none is defined."],
 ":land_origin_tables": ["", "Returns the table of which origin each climate gives in each land, built on first use."],
 ":land_peoples": ["map_id", "Returns the peoples that can be born in the land with the given map_id."],

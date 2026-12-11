@@ -26,10 +26,15 @@
 	var/h = offshore_field_hash(land_oil_seed(), T.x, T.y, 99) // offshore_rig.dm
 	return !(h % (richness == 3 ? 4 : 10))
 
+/// Returns whether the observer stands on the natural surface within reach of T.
+/proc/land_oil_surface_reachable(turf/T, mob/user, distance = 1)
+	var/turf/here = get_turf(user)
+	return T && here && here.z == T.z && T.z == underground_surface_z() && !storey_of(user) && within_reach(T, user, distance)
+
 // Called from the floor examine (ecology/pollution.dm).
 /// Tells user about an oil seep on turf T.
 /proc/land_oil_seep_examine(turf/T, mob/user)
-	if (user && within_reach(T, user, 2) && land_oil_seep_at(T))
+	if (land_oil_surface_reachable(T, user, 2) && land_oil_seep_at(T))
 		to_chat(user, SPAN_NOTICE("Dark, oily stains seep up through the ground here. There is oil below."))
 		if (ishuman(user))
 			var/mob/living/human/finder = user
@@ -60,14 +65,14 @@
 	if (!land_oil_enabled())
 		to_chat(H, SPAN_NOTICE("The springs of this land never run dry. There is nothing to prospect for."))
 		return FALSE
-	if (land_oil_ground_class(T) <= 0 || T.density)
+	if (!land_oil_surface_reachable(T, H) || land_oil_ground_class(T) <= 0 || T.density)
 		to_chat(H, SPAN_WARNING("You need open natural ground to drive the auger into."))
 		return FALSE
 	H.visible_message(SPAN_NOTICE("[H] starts driving an auger into the ground and bottling samples."), SPAN_NOTICE("You start augering and taking samples."))
 	prospecting = TRUE
 	var/done = do_after(H, PROSPECT_TIME, T)
 	prospecting = FALSE
-	if (!done || loc != H)
+	if (!done || loc != H || !land_oil_surface_reachable(T, H) || land_oil_ground_class(T) <= 0 || T.density)
 		return FALSE
 	var/report = prospect_report(T)
 	to_chat(H, SPAN_NOTICE(report))
@@ -134,14 +139,14 @@
 	if (!land_oil_enabled())
 		to_chat(H, SPAN_NOTICE("The springs of this land never run dry. There is nothing to survey for."))
 		return
-	if (land_oil_ground_class(T) <= 0)
+	if (!land_oil_surface_reachable(T, H, 0) || land_oil_ground_class(T) <= 0 || T.density)
 		to_chat(H, SPAN_WARNING("You need open natural ground to plant the geophones."))
 		return
 	H.visible_message(SPAN_NOTICE("[H] plants geophones and starts a seismic survey."), SPAN_NOTICE("You plant the geophones and start recording."))
 	surveying = TRUE
 	var/done = do_after(H, PROSPECT_TIME * 1.5, T)
 	surveying = FALSE
-	if (!done || loc != H)
+	if (!done || loc != H || !land_oil_surface_reachable(T, H, 0) || land_oil_ground_class(T) <= 0 || T.density)
 		return
 	var/report = seismic_survey_report(T)
 	to_chat(H, SPAN_NOTICE(report))
