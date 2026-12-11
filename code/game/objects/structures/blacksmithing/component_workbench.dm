@@ -69,8 +69,21 @@
 /obj/structure/component_workbench/proc/retrieve(mob/living/human/H)
 	if (!can_use(H)) return FALSE
 	cancelled = TRUE
-	for (var/obj/item/I in contents.Copy()) I.forceMove(get_turf(src))
+	return_contents_to_floor()
 	return TRUE
+
+/// Returns stored items to the bench's floor, even when another floor shares its turf.
+/obj/structure/component_workbench/proc/return_contents_to_floor()
+	var/turf/T = get_turf(src)
+	if (!T)
+		return
+	var/floor = storey_fitting
+	for (var/obj/item/I in contents.Copy())
+		if (QDELETED(I) || I.loc != src)
+			continue
+		I.forceMove(T)
+		if (floor && !QDELETED(I) && I.loc == T)
+			I.loft_item_put_up(floor)
 
 // Retargeting returns everything stored (inputs or a finished item) to the
 // floor, then switches. Refused while work is in progress.
@@ -264,7 +277,7 @@
 /obj/structure/component_workbench/Destroy()
 	cancelled = TRUE
 	assembler = null
-	for (var/obj/item/I in contents.Copy()) I.forceMove(get_turf(src))
+	return_contents_to_floor()
 	return ..()
 
 /obj/structure/component_workbench/proc/recipe_manual_hint(mob/living/human/H, choice)

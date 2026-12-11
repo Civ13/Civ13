@@ -10038,6 +10038,7 @@
 "/obj/structure/component_workbench/armor:requirement_text": ["choice", "Returns the inputs of recipe choice as text, such as \"6 resin laminate sheets, 14 steel\"."],
 "/obj/structure/component_workbench/armourer:fit_candidates": ["", "People standing beside the bench who can be fitted."],
 "/obj/structure/component_workbench:load_from_storage": ["mob/living/human/H", "Loads this bench from containers within reach of H or the bench. Returns how many things were loaded."],
+"/obj/structure/component_workbench:return_contents_to_floor": ["", "Returns stored items to the bench's floor, even when another floor shares its turf."],
 "/obj/structure/compost:add": ["obj/item/W, mob/living/human/H, amount_to_add, legacy_marker = FALSE", "Adds amount_to_add of item W from H to the compost bin and consumes the item."],
 "/obj/structure/compost:add_compost_stack": ["obj/item/stack/S, mob/living/human/H, units_per_compost", "Composts as much of stack S as fits in the bin, at units_per_compost units per credit."],
 "/obj/structure/compost:auto_load": ["var/mob/living/human/H", "Loads compostable items on the bin's tile into it, warning H when it is full."],
