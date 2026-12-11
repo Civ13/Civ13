@@ -72,3 +72,24 @@ The tower crane overrides `haul_choices()` only. Raising stops at the first
 level where the tile over the load is not open air. Lowering follows the
 columns of open air within reach on the crane's level and offers the nearest
 clear ground on each level those columns still reach.
+
+## Freight lifts for mining carts
+
+Use an iron lift car, not a wooden platform. Run a straight approach track up
+to the shaft, and align the finished rails at each landing along the same
+axis. The lift car brings its own short moving rail, so do not put stationary
+track in the shaft. Stop and uncouple the mining cart, let off its brake, and
+hand-push it onto the platform. The mine cart and the load inside it travel
+together. An operator can wind the loaded car from the adjacent landing or
+from the platform. At the next stop, use **Roll Off Freight Lift** on the cart
+from beside it to select an aligned, unoccupied landing. You do not need to
+reach the far side of the shaft to push it back out.
+
+On a map with physical cave levels, use the existing open lift shaft. On
+shared-grid storeys, the iron car uses an aligned shaft ladder or guide on
+its own tile. To add a guide to an excavated floor immediately below the lift,
+use a pair of iron rails on the car. Work your way down one storey at a time.
+Covering the shaft or obstructing a stop prevents the trip. Ground remains
+storey 0; there is no change to ordinary lifts on flat maps without freight
+equipment. A train cannot route through the travelling deck as if it were
+fixed railway track.

@@ -387,7 +387,7 @@
 		return TRUE
 	var/way = ahead ? train_heading() : OPPOSITE_DIR(train_heading())
 	for (var/obj/structure/trains/TR in get_step(src, way))
-		if (TR == src || (TR.dir != dir && TR.dir != OPPOSITE_DIR(dir)))
+		if (TR == src || !storey_same_actual_floor(src, TR) || (TR.dir != dir && TR.dir != OPPOSITE_DIR(dir)))
 			continue
 		// The end of TR that faces this car, and whether it is free.
 		var/their_front = (TR.train_heading() == OPPOSITE_DIR(way))
@@ -416,6 +416,8 @@
 // counted from its other end. FALSE when both are being driven.
 /// Joins this train to the train TR at the given ends, turning one round when needed. Returns FALSE when both are driving.
 /obj/structure/trains/proc/join_trains(ahead, obj/structure/trains/TR, their_front)
+	if (!TR || !storey_same_actual_floor(src, TR))
+		return FALSE
 	var/mine_front = ahead
 	if (their_front == mine_front)
 		var/obj/structure/trains/turned = train_is_driving() ? TR : src
@@ -477,7 +479,8 @@
 		if (ML.mob_size < MOB_MEDIUM || (ML.dir != dir && ML.dir != OPPOSITE_DIR(dir)))
 			return FALSE
 		for (var/obj/structure/trains/TR in tgt)
-			return FALSE
+			if (storey_same_actual_floor(src, TR))
+				return FALSE
 	if (rail_canmove(AM.dir))
 		return src.Move(tgt)
 // fdir: the way the car heads after the step (train_heading()).
@@ -513,7 +516,8 @@
 		else
 			buckled_mob = null
 	for (var/mob/living/L in oldloc)
-		L.train_glide_set_loc(loc)
+		if (storey_same_actual_floor(src, L))
+			L.train_glide_set_loc(loc)
 	for (var/obj/O in oldloc)
 		if (O.anchored && (O in transporting))
 			O.train_glide_set_loc(loc)
@@ -540,6 +544,8 @@ var/global/train_solo_move = FALSE
 		return null
 	var/obj/structure/rails/found = null
 	for (var/obj/structure/rails/R in T)
+		if (R.storey_fitting || QDELETED(R))
+			continue
 		if (istype(R, /obj/structure/rails/split/switcher))
 			return R
 		if (!found || istype(R, /obj/structure/rails/turn) || istype(R, /obj/structure/rails/arc))
@@ -581,7 +587,7 @@ var/global/train_solo_move = FALSE
 		if (!leave || !tgtt)
 			return null
 		for (var/obj/structure/rails/R in tgtt)
-			if (R.accepts(leave))
+			if (!R.storey_fitting && R.accepts(leave))
 				return list(tgtt, rail_arc_facing(tgtt, leave))
 		return null
 	else if (istype(RT, /obj/structure/rails/turn) && RT.turn_dir)
@@ -595,7 +601,7 @@ var/global/train_solo_move = FALSE
 	if (!tgtt)
 		return null
 	for (var/obj/structure/rails/R in tgtt)
-		if (R.accepts(fdir))
+		if (!R.storey_fitting && R.accepts(fdir))
 			return list(tgtt, rail_arc_facing(tgtt, fdir))
 	return null
 
@@ -616,6 +622,8 @@ var/global/train_solo_move = FALSE
 	if (isnull(impact))
 		impact = collision_impact()
 	for (var/obj/structure/trains/TF in tgtt)
+		if (!storey_same_actual_floor(src, TF))
+			continue
 		automovement = FALSE
 		// Cars that nothing holds roll away from the blow (train_rolling.dm).
 		var/list/strike = (TF.train_head() != train_head()) ? train_motion() : null
@@ -634,6 +642,8 @@ var/global/train_solo_move = FALSE
 		TF.shoved(strike, fdir)
 		return TRUE
 	for (var/obj/O in tgtt)
+		if (!storey_same_actual_floor(src, O))
+			continue
 		// Deck and body tiles are the clearance check's business (train_consist_obstacle):
 		// on a curve the leading car's own side tile lies on the track ahead.
 		if (O.density && !istype(O, /obj/structure/trains) && !istype(O, /obj/structure/rails) && !istype(O, /obj/structure/train_part))
@@ -675,6 +685,8 @@ var/global/train_solo_move = FALSE
 				health -= round(15 * O.w_class * impact)
 			return TRUE
 	for (var/mob/living/L in tgtt)
+		if (!storey_same_actual_floor(src, L))
+			continue
 		// A crawl shoves a person off the line; speed hurts in proportion.
 		if (impact < 0.5)
 			visible_message("<span class = 'warning'>\The [src] shoves \the [L] off the track!</span>")
@@ -759,7 +771,7 @@ var/global/train_solo_move = FALSE
 	if (!tgtt)
 		return FALSE
 	for (var/obj/structure/rails/R in tgtt)
-		if (R.accepts(mdir))
+		if (R.storey_fitting == storey_fitting && R.accepts(mdir))
 			return TRUE
 	return FALSE
 //////////////////////////////////////////////////////////////////////////
@@ -801,6 +813,12 @@ var/global/train_solo_move = FALSE
 
 /obj/structure/trains/storage/car_load_weight()
 	return ..() + storage.contents.len * 0.05
+
+/obj/structure/trains/storage/miningcart/Bumped(atom/AM)
+	var/freight = freight_lift_push(AM, AM?.dir)
+	if (!isnull(freight))
+		return freight
+	return ..()
 
 /obj/structure/trains/storage/miningcart
 	name = "mining cart"
@@ -1210,10 +1228,10 @@ var/global/train_solo_move = FALSE
 /obj/structure/trains/proc/lead_car()
 	for (var/d in cardinal)
 		for (var/obj/structure/trains/TR in get_step(src, d))
-			if (TR.connected == src)
+			if (TR.connected == src && storey_same_actual_floor(src, TR))
 				return TR
 	for (var/obj/structure/trains/TR in range(2, src))
-		if (TR.connected == src)
+		if (TR.connected == src && storey_same_actual_floor(src, TR))
 			return TR
 	return null
 

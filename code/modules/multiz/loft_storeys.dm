@@ -1827,7 +1827,13 @@ var/global/list/loft_treads = null
 	if (loft_floor.storey < 0 && (istype(loft_floor, /obj/structure/loft/sea_water) || loft_floor.earth_bound))
 		sea_storey_piece(dest, loft_floor.storey)
 	// A shut door or a railing on this storey's tile edge (storey_fittings.dm).
-	var/obj/structure/loft/L = storey_fitting_edge_blocks(here, dest, loft_floor.storey) ? null : loft_walkable(dest, src, loft_floor.storey)
+	var/edge_blocked = storey_fitting_edge_blocks(here, dest, loft_floor.storey)
+	var/obj/structure/loft/L = edge_blocked ? null : loft_walkable(dest, src, loft_floor.storey)
+	// A cart blocks foot traffic but can be hand-pushed along this floor's rails.
+	if (!L && !edge_blocked)
+		for (var/obj/structure/trains/storage/miningcart/C in dest)
+			if (!QDELETED(C) && storey_same_actual_floor(src, C) && C.freight_lift_push(src, direct))
+				return FALSE
 	if (L)
 		var/atom/movable/dragged = pulling
 		loft_floor = L

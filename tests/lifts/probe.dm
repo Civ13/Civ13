@@ -59,6 +59,8 @@ var/lf_runtime_error = FALSE
 		map = new /obj/map_metadata/lf_probe
 		lf_checks()
 		lf_check_dug_shaft()
+		lf_check_native_freight()
+		lf_check_shared_freight()
 	catch(var/exception/e)
 		lf_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = lf_failures, "runtime_error" = lf_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -221,3 +223,109 @@ var/lf_runtime_error = FALSE
 	lf_check(!(air.z in lift.shaft_levels()), "a closed trapdoor still blocks an ordinary open-air shaft")
 	sky_hatch.state = 1
 	lf_check(air.z in lift.shaft_levels(), "an open trapdoor clears an ordinary open-air shaft")
+
+/obj/structure/trains/storage/miningcart/lf_refuses
+	var/turf/refuses_target
+
+/obj/structure/trains/storage/miningcart/lf_refuses/persistence_set_loc(atom/destination)
+	if (refuses_target && destination == refuses_target)
+		return FALSE
+	return ..()
+
+// Actual pushing, ordinary travel completion and legacy rail lookups.
+/proc/lf_check_native_freight()
+	var/turf/ship = locate(3, 6, 1)
+	var/turf/above = locate(3, 6, 2)
+	new /turf/sky/building(above)
+	above = locate(3, 6, 2)
+	var/turf/start = locate(2, 6, 1)
+	var/turf/landing = locate(4, 6, 2)
+	track_make_rail(start, EAST, FALSE)
+	track_make_rail(landing, EAST, FALSE)
+	var/obj/structure/lift_platform/iron/P = new(ship)
+	var/obj/structure/trains/storage/miningcart/lf_refuses/C = new(start)
+	C.set_dir(EAST)
+	var/obj/item/stack/ore/iron/load = new(C.storage, 6)
+	var/mob/living/human/lf_fixture/H = new(locate(1, 6, 1))
+	H.dir = EAST
+	P.moving = TRUE
+	lf_check(!C.Bumped(H) && C.loc == start, "a moving deck cannot accept a cart")
+	P.moving = FALSE
+	lf_check(C.Bumped(H) && C.loc == ship && !rail_at(ship), "hand push rolls cart onto native deck without fake network rail")
+	H.persistence_set_loc(start)
+	lf_check(P.freight_operator(H), "operator may wind loaded freight from the landing")
+	var/obj/structure/trains/wagon = new(above)
+	lf_check(!P.finish_travel(H, 2, P.shaft_levels()) && P.loc == ship && C.loc == ship, "occupied physical landing blocks lift and load before any movement")
+	qdel(wagon)
+	var/obj/item/stack/rods/loose_freight = new(ship)
+	C.refuses_target = above
+	lf_check(!P.finish_travel(H, 2, P.shaft_levels()) && P.loc == ship && C.loc == ship && loose_freight.loc == ship, "injected cart movement refusal leaves every part of the load at departure")
+	C.refuses_target = null
+	lf_check(P.finish_travel(H, 2, P.shaft_levels()) && C.loc == above && load.loc == C.storage && load.amount == 6, "physical freight ride preserves cart and ore count")
+	H.persistence_set_loc(locate(3, 7, 2))
+	lf_check(C.freight_lift_push(H, EAST, TRUE) && C.loc == landing && load.loc == C.storage, "cart rolls back onto unchanged landing track")
+	lf_check(!(C in P.riders()) && !rail_at(above), "empty lift carries no stale cart or fixed rails")
+
+/proc/lf_check_shared_freight()
+	var/turf/shaft = locate(9, 4, 1)
+	var/turf/west = locate(8, 4, 1)
+	var/turf/east = locate(10, 4, 1)
+	var/turf/side = locate(9, 5, 1)
+	storey_cellar_lay(shaft, -1)
+	storey_cellar_lay(east, -1)
+	storey_cellar_lay(side, -1)
+	var/obj/structure/rails/ground_rail = track_make_rail(east, NORTH, FALSE)
+	var/obj/structure/rail_bed/B = track_place_bed(east, EAST, -1)
+	B.place_rails()
+	var/obj/structure/rails/lower_rail = B.spike()
+	lf_check(lower_rail.storey_fitting == -1 && rail_at(east) == ground_rail && rail_at(east, -1) == lower_rail, "finished freight rails remain separate from rails upstairs")
+	track_make_rail(west, EAST, FALSE)
+	var/obj/structure/lift_platform/iron/P = new(shaft)
+	var/obj/structure/trains/storage/miningcart/C = new(west)
+	C.set_dir(EAST)
+	var/obj/item/stack/ore/iron/load = new(C.storage, 6)
+	var/mob/living/human/lf_fixture/H = new(locate(7, 4, 1))
+	H.dir = EAST
+	lf_check(C.Bumped(H), "cart hand-push enters the shared shaft car from ground rail")
+	lf_check(!P.freight_storey_arrive(-1) && C.storey_fitting == 0, "overlapping excavated floor without a shaft guide does not admit freight")
+	H.persistence_set_loc(west)
+	H.hand = FALSE
+	H.may_do_after = TRUE
+	var/obj/item/stack/rail_lengths/guide = new(H, 2)
+	H.r_hand = guide
+	P.attackby(guide, H)
+	lf_check(guide.amount == 1 && P.freight_shaft_link(-1, 0), "installer uses exactly one held iron rail pair to fit a shaft guide")
+	P.attackby(guide, H)
+	lf_check(guide.amount == 1, "fitting the same shaft guide again does not consume rails")
+	H.r_hand = null
+	lf_check(P.freight_operator(H) && (-1 in P.freight_stops()) && !P.freight_stops().Find(-2), "real shaft guide exposes only the excavated shared stop")
+	var/obj/structure/trains/storage/miningcart/blocker = new(shaft)
+	blocker.storey_fitting_put(-1)
+	lf_check(!P.freight_storey_arrive(-1) && C.loc == shaft && !C.storey_fitting && !P.storey_fitting, "same XY on occupied receiving floor is refused before any storey changes")
+	qdel(blocker)
+	C.connected = new /obj/structure/trains(west)
+	lf_check(!P.freight_storey_arrive(-1) && !C.storey_fitting, "coupled cart cannot operate the shared lift")
+	qdel(C.connected)
+	C.connected = null
+	H.may_do_after = TRUE
+	lf_check(P.freight_storey_travel(H, -1) && P.storey_fitting == -1 && C.storey_fitting == -1 && C.z == 1 && load.loc == C.storage && load.amount == 6, "shared freight ride changes storey without changing z or unloading")
+	lf_check(!C.freight_lift_push(H, EAST, TRUE), "upstairs operator cannot roll a cart downstairs")
+	H.persistence_set_loc(side)
+	H.loft_wake_on(-1)
+	lower_rail.storey_fitting_put(1)
+	lf_check(!C.freight_lift_push(H, EAST, TRUE) && C.loc == shaft && C.storey_fitting == -1 && load.loc == C.storage, "wrong-floor exit rails at the same XY cannot unload a cart")
+	lower_rail.storey_fitting_put(-1)
+	lf_check(C.freight_lift_push(H, EAST, TRUE) && C.loc == east && storey_of(C) == -1 && load.loc == C.storage, "cart rolls off onto an existing underground rail")
+	lf_check(rail_at(east, -1) == lower_rail && rail_at(east) == ground_rail, "unloading leaves both rail networks in place")
+	var/obj/structure/trains/ordinary = new(west)
+	lf_check(!ordinary.rail_hit(east, EAST, 0.1) && C.loc == east, "an ordinary train above does not hit a mine cart below")
+	var/mob/living/human/lf_fixture/deep_worker = new(locate(8, 4, 1))
+	storey_cellar_lay(deep_worker.loc, -1)
+	track_make_rail(deep_worker.loc, EAST, FALSE, -1)
+	deep_worker.loft_wake_on(-1)
+	var/obj/structure/trains/storage/miningcart/return_cart = new(shaft)
+	return_cart.storey_fitting_put(-1)
+	return_cart.set_dir(EAST)
+	qdel(C)
+	deep_worker.loft_step(EAST, 1)
+	lf_check(return_cart.loc == east && storey_of(return_cart) == -1, "actual cellar walk bumps the cart off the freight deck along landing rails")
