@@ -145,7 +145,7 @@
 /obj/structure/smart_sensor/proc/people()
 	. = list()
 	for (var/mob/living/human/H in hearers(sensor_range, src))
-		if (H.stat != DEAD)
+		if (H.stat != DEAD && !storey_sight_hidden(src, H))
 			. += H
 
 // The doorbell camera: a sensor with a short range and a bell push.
@@ -655,8 +655,9 @@
 			var/open = D.state ? TRUE : FALSE
 			if (!isnull(D.smart_was_open) && open && !D.smart_was_open)
 				var/list/near = list()
+				// The opening routine still runs; people on other floors cannot be the opener.
 				for (var/mob/living/human/H in range(1, D))
-					if (H.stat != DEAD)
+					if (H.stat != DEAD && !storey_out_of_reach(D, H))
 						near += H
 				sensor_event(D, "opens", near)
 			D.smart_was_open = open
