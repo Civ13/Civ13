@@ -592,9 +592,14 @@ var/global/datum/rock_floor_marker = null
 		S.storey_fitting_put(from)
 	return S
 
-// A pickaxe used in hand down in a cellar or gallery offers to cut steps down.
+// A pickaxe used in hand down in a cellar or gallery offers to cut steps down;
+// in the deepest rock, to sink the head of a deep shaft instead (mine_heads.dm).
 /obj/item/weapon/material/pickaxe/attack_self(mob/user)
 	if (ishuman(user) && user.loft_floor && user.loft_floor.earth_bound && rock_storey(storey_of(user) - 1))
+		if (mine_head_offer_here(user))
+			if (!mine_head_dig_offer(user, "Cut steps"))
+				rock_steps_cut(user, src)
+			return
 		if (WWinput(user, "Cut steps down into the rock, toward the way you face?", "Rock steps", "Cut", list("Cut", "Cancel")) == "Cut")
 			rock_steps_cut(user, src)
 		return

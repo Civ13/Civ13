@@ -57,8 +57,8 @@ class MineHeads(unittest.TestCase):
         dig = proc(self.heads, '/proc/mine_head_dig_offer(')
         self.assertIn('do_after(user, dug_underground_dig_time(user, MINE_HEAD_DIG_TIME), here)', dig)
         # Checked again after the wait, then the timber is used.
-        self.assertLess(dig.index('do_after('), dig.rindex('mine_head_site_problem(here, flavor)'))
-        self.assertLess(dig.rindex('mine_head_site_problem(here, flavor)'), dig.index('W.use(MINE_HEAD_TIMBER)'))
+        self.assertLess(dig.index('do_after('), dig.rindex('mine_head_site_problem(here, flavor, storey)'))
+        self.assertLess(dig.rindex('mine_head_site_problem(here, flavor, storey)'), dig.index('W.use(MINE_HEAD_TIMBER)'))
         site = proc(self.heads, '/proc/mine_head_site_problem(')
         self.assertIn('flavor == "pit" ? MINE_HEAD_SPACING_PIT : MINE_HEAD_SPACING', site)
         self.assertIn('#define MINE_HEAD_SPACING_PIT 15', self.heads)
@@ -108,12 +108,26 @@ class MineHeads(unittest.TestCase):
     def test_coming_up_arrives_at_the_head_or_near_it(self):
         arrive = proc(self.travel, '/proc/region_travel_arrive(')
         self.assertIn('var/turf/at = mine_trip_arrival_turf(P, incoming) ||', arrive)
-        turf = proc(self.heads, '/proc/mine_trip_arrival_turf(')
+        self.assertIn('return spot ? spot[1] : null', proc(self.heads, '/proc/mine_trip_arrival_turf('))
+        turf = proc(self.heads, '/proc/mine_trip_arrival(')
         self.assertIn('M[2] != "up"', turf)
-        self.assertIn('region_admin_send_near(head.loc)', turf)
+        self.assertIn('return mine_head_arrival_spot(head.loc, head.storey_fitting)', turf)
         self.assertIn('ids += M[3]', turf)
+        self.assertIn('list(region_admin_send_near(T), 0)', proc(self.heads, '/proc/mine_head_arrival_spot('))
         # Arrivals in general never come out at a mine head.
         self.assertIn('return FALSE', proc(self.heads, '/obj/structure/region_gate/mine_head/accepts_arrivals()'))
+
+    def test_a_deep_shaft_is_sunk_from_the_deepest_rock(self):
+        # Storey -25 and deeper (rock depth band 4), as a fitting of that storey;
+        # the round trip is probed in tests/storey_mine_shaft.
+        flavor = proc(self.heads, '/proc/mine_head_flavor_at(')
+        self.assertIn('return !depth && rock_storey_depth(storey) == 4 ? "deep" : null', flavor)
+        site = proc(self.heads, '/proc/mine_head_site_problem(')
+        self.assertIn('istype(loft_at(T, storey), /obj/structure/loft/cellar/rock)', site)
+        self.assertIn('head.storey_fitting_put(storey)', proc(self.heads, '/proc/mine_head_sink('))
+        self.assertIn('mine_head_dig_offer(user, "Cut steps")', read('code/modules/multiz/storey_rock.dm'))
+        self.assertIn('mine_trip_arrived(H, P, incoming)', proc(self.travel, '/proc/region_travel_arrive('))
+        self.assertIn('keep_on_storey(user)', proc(self.heads, '/obj/structure/region_gate/mine_head/attack_hand('))
 
     def test_a_death_in_a_mine_sends_the_home_back_to_its_land(self):
         home = proc(read('code/modules/persistence/region_home.dm'), '/proc/region_home_death(')

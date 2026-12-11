@@ -44,6 +44,35 @@ faces; every tile past them is blanked for them alone
 - Rock is dug under anything except water or lava on the surface tile, a tunnel
   shaft to the levels below, a ship, or the map's edge.
 
+## Deep shaft
+
+In the deepest rock, storey -25 and deeper (depth band 4), a miner can sink the
+head of a deep shaft (`code/modules/persistence/mine_heads.dm`) when the land's
+group runs mines (`shard_group.mines`). Use a pickaxe in hand on a gallery
+floor there and pick **Mine head** instead of **Cut steps**; a shovel's Dig >
+Tunnel offers it too while the land still has cave levels.
+
+- **Site:** a gallery floor with no tunnel down, no standing water and nothing
+  built on that storey, at least 30 tiles from any other deep head (spacing
+  goes by depth, so a pit head on the ground over it does not count).
+- **Cost:** 10 wood planks in hand and a minute's dig, as on a cave level.
+- **The head** is a fitting of its storey: drawn and reached only there, and it
+  keeps its storey through a save.
+- **The mine:** the head counts as depth 4, so the shaft's floors are depths 5
+  to 8, the same mine world a deep shaft dug on a cave level leads to. The
+  coordinator's records are unchanged (`x`, `y`, `depth`).
+- **Coming back:** a miner coming up the shaft, a drift dug from it, or a trip
+  down that was turned back comes out on the gallery by the head, on the same
+  storey. With no gallery floor free near it, they come out on the ground over
+  it. If the head is gone, the mine's record (its place and depth 4) finds the
+  nearest gallery of band 4 there.
+- No pit mine is dug from a cellar or gallery; pits stay on the open ground.
+
+The old deep shaft from the land's lowest cave level keeps working until the
+levels are migrated.
+
+Test: `python3 tests/storey_mine_shaft/run.py --byond-bin <BYOND bin>`.
+
 ## Cost
 
 Rock floors never move, so they are filed by 16x16 map cell
@@ -525,8 +554,7 @@ the 2b plan (divers, submarines, seabed works, then migration).
 
 ## Not built yet
 
-Subsidence of the land above; the deep
-shaft; and the migration of existing caves
+Subsidence of the land above; and the migration of existing caves
 and the sea layer (Gaia first, with every build and sleeping character carried
 over).
 
