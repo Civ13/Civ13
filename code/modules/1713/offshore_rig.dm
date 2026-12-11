@@ -90,11 +90,10 @@
 /proc/offshore_on_shelf(turf/T)
 	if (!offshore_sea_turf(T) || !map)
 		return FALSE
-	if (map.sea_layer_surface_z == T.z)
-		var/z = sea_layer_z()
-		return seabed_zones_ready && z && sea_zone_of(locate(T.x, T.y, z)) == SEA_ZONE_SHELF
-	if (map.sea_layer_surface_z)
-		return FALSE
+	// A sea layer that was closed (storey_sea_migration.dm) leaves the water storeys.
+	var/sea_z = sea_layer_z()
+	if (sea_z)
+		return map.sea_layer_surface_z == T.z && seabed_zones_ready && sea_zone_of(locate(T.x, T.y, sea_z)) == SEA_ZONE_SHELF
 	// On the water storeys the platform's piles and the drill go down to the
 	// bottom storey under it: the shelf is where that bottom lies shallow
 	// (multiz/storey_sea_columns.dm).
