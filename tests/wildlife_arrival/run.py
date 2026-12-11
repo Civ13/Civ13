@@ -1,7 +1,7 @@
 """Native wildlife arrival-timing acceptance (#3509).
 
 Builds a temporary copy of civ13.dme with tests/wildlife_arrival/probe.dm,
-runs it once in DreamDaemon from a fresh directory (no client, localhost only)
+runs it once in DreamDaemon from a fresh directory (no client, closed port)
 and checks that the sub-tile walker reaches a target no later than one server
 tick after the legacy native walk_towards() at every tested lag, and keeps the
 same average step period. Generated sources are removed afterwards.
@@ -95,22 +95,27 @@ def main():
         shutil.copy2(source.with_suffix('.dmb'), output / 'probe.dmb')
         shutil.copy2(source.with_suffix('.rsc'), output / 'probe.rsc')
         shutil.copytree(REPO / 'config', output / 'config')
+        with (output / 'config/config.txt').open('a', encoding='utf-8') as config:
+            config.write('\nHUB NO\n')
         with (output / 'stdout.log').open('w') as out:
-            subprocess.run([str(args.byond_bin / 'DreamDaemon'), 'probe.dmb', '-trusted', '-ip', '127.0.0.1', '-log', 'startup.log'],
-                           cwd=output, stdout=out, stderr=subprocess.STDOUT, timeout=args.deadline)
+            daemon = subprocess.run(
+                [str(args.byond_bin / 'DreamDaemon'), 'probe.dmb', 'none', '-invisible', '-close', '-trusted', '-log', 'startup.log'],
+                cwd=output, stdout=out, stderr=subprocess.STDOUT, timeout=args.deadline)
     finally:
         for path in created:
             if path.exists():
                 path.unlink()
     result = output / 'result.json'
     if not result.exists():
-        raise SystemExit('No result.json; see ' + str(output))
+        raise SystemExit(f'No result.json (DreamDaemon exit {daemon.returncode}); see {output}')
     rows = json.loads(result.read_text())
     for row in rows:
         if 'error' not in row:
             print(('subtile' if row['subtile'] else 'legacy '), 'lag', row['lag'], 'target moved' if row['move_target_at'] >= 0 else 'still target',
                   'arrived', round(row['arrived'], 2))
     failures = check(rows, full_run=True)
+    if daemon.returncode:
+        failures.append(f'DreamDaemon exited with status {daemon.returncode}')
     for failure in failures:
         print('FAIL', failure)
     print('PASS' if not failures else 'FAILED', '-', output)
