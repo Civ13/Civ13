@@ -373,6 +373,9 @@
 	..()
 
 /client/Del()
+	var/mob/living/human/designer = mob
+	if (istype(designer))
+		designer.retire_train_designer()
 	if (CIV13_GEOMETRIC_LOS_CORE && los_context)
 		los_context.retire()
 	if(CIV13_ROOT_TREE_PRESENTATION && root_tree_presenter)

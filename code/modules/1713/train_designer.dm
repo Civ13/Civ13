@@ -45,13 +45,6 @@
 #define TRAIN_DESIGNER_WINDOW "train_designer"
 #define TRAIN_DESIGNER_PREVIEW_GAP 3 // deciseconds between summaries per drawer
 
-/// Returns the list of open train designer sessions.
-/proc/train_designers()
-	var/static/list/open
-	if (!open)
-		open = list()
-	return open
-
 // Picture name -> picture, sent to the window as "traind_<name>.png". Cut
 // from the game's DMIs by scripts/build_train_designer_icons.py, every one a
 // car heading up the page. The pieces of one thing share a picture and the
@@ -123,17 +116,37 @@
 		)
 	return table
 
+/mob/living/human/var/tmp/datum/train_designer/train_designer_session
+
+/// Replaces this body's open train designer without owning its sheet.
+/mob/living/human/proc/begin_train_designer(obj/item/ship_draught/sheet)
+	retire_train_designer()
+	var/datum/train_designer/session = new
+	session.drawer_ref = WEAKREF(src)
+	session.sheet_ref = WEAKREF(sheet)
+	train_designer_session = session
+	return session
+
+/// Ends the active train designer; a late close is only for its own session.
+/mob/living/human/proc/retire_train_designer(datum/train_designer/expected = null)
+	var/datum/train_designer/session = train_designer_session
+	if (!session || (expected && session != expected))
+		return
+	train_designer_session = null
+	qdel(session)
+
 /datum/train_designer
-	var/mob/living/human/drawer = null
-	var/obj/item/ship_draught/sheet = null
+	var/datum/weakref/drawer_ref
+	var/datum/weakref/sheet_ref
 	var/last_preview = null
 
 /datum/train_designer/Destroy()
-	var/list/open = train_designers()
-	if (drawer && open[drawer] == src)
-		open -= drawer
-	drawer = null
-	sheet = null
+	var/mob/living/human/drawer = drawer_ref?.resolve()
+	if (drawer && drawer.train_designer_session == src)
+		drawer.train_designer_session = null
+	// WEAKREF handles may also be used by unrelated observers.
+	drawer_ref = null
+	sheet_ref = null
 	return ..()
 
 /// Opens the train designer on this sheet for H, replacing any designer they already have open.
@@ -141,14 +154,7 @@
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
 		return
-	var/list/open = train_designers()
-	var/datum/train_designer/old = open[H]
-	if (old)
-		qdel(old)
-	var/datum/train_designer/A = new
-	A.drawer = H
-	A.sheet = src
-	open[H] = A
+	var/datum/train_designer/A = H.begin_train_designer(src)
 	var/datum/train_draught/D = train_draught()
 	if (!D)
 		var/list/examples = train_draught_examples()
@@ -253,12 +259,14 @@
 
 /datum/train_designer/Topic(href, list/href_list)
 	var/mob/living/human/H = usr
+	if (!H || drawer_ref?.resolve() != H || H.train_designer_session != src)
+		return
 	if (href_list["close"])
-		if (H == drawer)
-			qdel(src)
+		H.retire_train_designer(src)
 		return
-	if (!href_list["train"] || H != drawer || train_designers()[H] != src)
+	if (!href_list["train"])
 		return
+	var/obj/item/ship_draught/sheet = sheet_ref?.resolve()
 	if (!ship_designer_can_draw(H, sheet))
 		train_designer_status(H, "Hold the sheet and a pen or pencil to draw on it.")
 		return
