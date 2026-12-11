@@ -5,7 +5,7 @@
 	hub_password = ""
 	maxx = 6
 	maxy = 3
-	maxz = 1
+	maxz = 2
 	turf = /turf
 	area = /area
 	visibility = 0
@@ -97,6 +97,7 @@ var/flood_runtime_error = FALSE
 	drifter.Move(locate(2, 3, 1))
 	flood_items_at(locate(2, 3, 1), FLOOD_BAND_WAIST)
 	flood_check(drifter.loc == locate(2, 3, 1), "each tile is visited once per river tick")
+	flood_storey_item_checks(F)
 	var/revision = flood_draw_revision
 	var/s1 = F.stage[1]
 	var/s2 = F.stage[2]
@@ -149,3 +150,45 @@ var/flood_runtime_error = FALSE
 	next_river_flood_tick = 0
 	river_flood_step()
 	flood_check(F.snow[2] < 77 && F.snow[2] > 70 && map.river_flood_state == F.published, "a loaded save's water is taken up on the next tick")
+
+
+/proc/flood_storey_item_checks(datum/river_flood/F)
+	var/turf/bank = locate(1, 3, 1)
+	var/old_stage = F.stage[1]
+	F.stage[1] = 0.7
+	F.stages_changed()
+	flood_check(flood_band_at(bank) == FLOOD_BAND_ANKLE && !storey_water_share(bank, 1), "shallow flood leaves the first loft dry")
+
+	var/obj/item/stack/farming/seeds/ground_seed = new(bank)
+	var/obj/item/stack/farming/seeds/loft_seed = new(bank)
+	loft_seed.loft_item_put_up(1)
+	var/obj/item/stack/farming/seeds/other_z_seed = new(locate(1, 3, 2))
+	flood_check(storey_of(loft_seed) == 1 && storey_of(ground_seed) == 0 && get_turf(loft_seed) == bank, "seeds share a map tile on different floors")
+	flood_items_at(bank, flood_band_at(bank))
+	flood_check(QDELETED(ground_seed), "surface flood rots ground seeds")
+	flood_check(!QDELETED(loft_seed), "surface flood leaves seeds on a dry loft alone")
+	flood_check(!QDELETED(other_z_seed), "surface flood leaves seeds on another physical z-level alone")
+
+	flood_draw_revision++
+	var/obj/structure/table/loft_table = new(bank, null, 1)
+	var/obj/item/stack/farming/seeds/under_loft_table = new(bank)
+	flood_check(storey_of(loft_table) == 1, "table really belongs to the loft")
+	flood_items_at(bank, flood_band_at(bank))
+	flood_check(QDELETED(under_loft_table), "loft table does not shield the ground floor")
+	qdel(loft_table)
+
+	flood_draw_revision++
+	var/obj/structure/table/ground_table = new(bank)
+	var/obj/item/stack/farming/seeds/near_ground_table = new(bank)
+	var/obj/item/stack/farming/seeds/crawlspace_seed = new(bank)
+	crawlspace_seed.loft_item_put_up(-1)
+	flood_check(storey_of(crawlspace_seed) == -1 && storey_water_share(bank, -1) > 0, "the same shallow flood reaches the crawlspace")
+	flood_items_at(bank, flood_band_at(bank))
+	flood_check(!QDELETED(near_ground_table), "ground table still protects loose seeds in shallow floodwater")
+	flood_check(QDELETED(crawlspace_seed), "seeds in a genuinely flooded crawlspace still rot under a ground table")
+	qdel(ground_table)
+	qdel(near_ground_table)
+	qdel(loft_seed)
+	qdel(other_z_seed)
+	F.stage[1] = old_stage
+	F.stages_changed()
