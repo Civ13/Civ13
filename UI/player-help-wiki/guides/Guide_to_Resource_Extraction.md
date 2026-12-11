@@ -235,7 +235,7 @@ Some rock deep under the ground holds pockets of natural gas (see [Galleries in 
 The **offshore drilling rig** itself costs **45 steel**.
 
 1. **Survey.** Stop and anchor your boat, then use the survey kit on the water beside you (or use it in hand to check the tile you face). The report says how rich the oil field is, whether the tile is on the buildable shelf, and whether the field has already been pumped dry. Seabed fields are thin, good or rich; not every stretch of sea holds oil.
-2. **Lower the platform.** From the same anchored boat, use the platform kit on a shelf tile that has oil. Platforms only go on the continental shelf near land, not in the deep ocean.
+2. **Lower the platform.** From the same anchored boat, use the platform kit on a shelf tile that has oil. Platforms only go on the continental shelf near land, not in the deep ocean. On lands other than Gaia the shelf is where the bottom lies two to four storeys down, and the survey report also says how deep the bottom is.
 3. **Build the rig.** Step onto the platform and build the rig there. Run a cable to it, then load a clean barrel or an offshore oil tank. A rig on a platform holds **4 power** on its grid while it pumps.
 4. **Pump.** A thin field gives **10 petroleum**, a good one **20** and a rich one **30** every two minutes. Each field holds **10,000 units per level of richness** and does not refill. Rigs on the same field share it, so more rigs drain it faster. Examine a rig to see how much oil is left and why it has stopped: no platform, no power, a full or dirty tank, a dry field, or severe weather. Storms only pause a rig; it starts again when the weather clears.
 
