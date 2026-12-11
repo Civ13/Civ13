@@ -46,6 +46,10 @@ var/list/examine_failed_types
 		GLOB.destroyed_event = new
 		movementMachine = new
 		new /obj/map_metadata/examine_probe
+		var/inscription = "Garden beds {A, B}"
+		examine_check(extract_json_message(inscription) == inscription, "plain sign descriptions keep their closing brace in chat")
+		var/wrapped = json_encode(list("message" = inscription))
+		examine_check(extract_json_message(wrapped) == json_encode(inscription), "a wrapped chat line strips only the envelope")
 		examine_all_items()
 	catch(var/exception/e)
 		examine_check(FALSE, "exception [e] [e.file]:[e.line]")
