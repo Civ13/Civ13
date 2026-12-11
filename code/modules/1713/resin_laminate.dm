@@ -161,9 +161,13 @@
 	to_chat(user, SPAN_NOTICE("You draw [drawn] units off \the [src] into \the [C]."))
 	return TRUE
 
+/// Returns TRUE when the map permits this bakelizer setting's epoch.
+/proc/bakelizer_epoch_allows(id)
+	return !map || (map.persistence && id == "polymer_pellets") || map.ordinal_age >= bakelizer_setting_age(id)
+
 /// Returns TRUE when H may use setting id on the bakelizer given the map age and research.
 /obj/structure/bakelizer/proc/bakelizer_setting_allowed(id, mob/living/human/H)
-	return (!map || map.ordinal_age >= bakelizer_setting_age(id)) && (id != "polymer_pellets" || crafting_node_allowed(H, "industrial_plastics"))
+	return bakelizer_epoch_allows(id) && (id != "polymer_pellets" || crafting_node_allowed(H, "industrial_plastics"))
 
 /obj/structure/bakelizer/verb/change_setting()
 	set category = null
