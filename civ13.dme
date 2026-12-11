@@ -2192,6 +2192,7 @@
 #include "code\modules\multiz\storey_rock_gas.dm"
 #include "code\modules\multiz\storey_cave_fauna.dm"
 #include "code\modules\multiz\storey_cave_life.dm"
+#include "code\modules\multiz\storey_cave_migration.dm"
 #include "code\modules\multiz\storey_sea_columns.dm"
 #include "code\modules\multiz\storey_sea_diving.dm"
 #include "code\modules\multiz\storey_sea_habitats.dm"
