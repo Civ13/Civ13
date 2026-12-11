@@ -283,9 +283,19 @@ class TanningSourceContracts(unittest.TestCase):
         self.assertEqual(predicate(text, '/obj/proc/tanning_liquid_accessible'), 'is_open_container()')
         self.assertEqual(predicate(text, '/obj/structure/reagent_dispensers/tanning_liquid_accessible'), '!locked')
         self.assertEqual(predicate(text, '/obj/structure/pot/tanning_liquid_accessible'), 'is_open_container() && !meal_cooking && !meal_portions')
+        click_target = predicate(text, '/proc/tanning_liquid_click_target')
+        for kind, has_reagents, expected in (
+            ('/obj/arbitrary_future_container', True, True),
+            ('/obj/arbitrary_future_container', False, False),
+            ('/obj/structure/tanning_drum', True, False),
+            ('/turf/floor', True, False),
+        ):
+            target = NS(type=kind, reagents=has_reagents)
+            context = {'target': target, 'isobj': lambda obj: obj.type.startswith('/obj/')}
+            self.assertEqual(bool(gate(click_target, context)), expected, kind)
         for stage in ('/obj/item/stack/bark', '/obj/item/stack/material/hairlesshide', '/obj/item/stack/material/dryhide'):
             dispatch = block(text, stage + '/resolve_attackby')
-            self.assertIn('isobj(A) && A.reagents', dispatch)
+            self.assertIn('tanning_liquid_click_target(A)', dispatch)
             self.assertIn('return attackby(A, user)', dispatch)
 
     def test_rack_accepts_only_wet_hide_not_inherited_lead_or_prepared_hide(self):

@@ -20560,6 +20560,7 @@
 ":tank_names_usa_table": ["", "Returns the list of American tank names."],
 ":tanning_drum_hide_type": ["path", "Returns TRUE when path is any hide a tanning drum can process."],
 ":tanning_drum_needs_wash": ["path", "Returns TRUE when a hide of this path must be washed in a tanning drum first."],
+":tanning_liquid_click_target": ["atom/target", "Returns whether a held tanning material should use the target as a hand-work vessel."],
 ":tape_heard_text": ["mob/M, text, language_name", "Returns the text mob M hears from a tape in the named language, scrambled if they do not understand it."],
 ":tape_recorders_hear": ["mob/living/speaker, text, verb, datum/language/speaking, list/heard", "Passes speech by speaker to every recording tape recorder that can hear it."],
 ":tape_time_text": ["ds", "Converts a time in deciseconds into minutes and seconds text."],
