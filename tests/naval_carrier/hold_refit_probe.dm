@@ -186,6 +186,32 @@ var/naval_runtime_error = FALSE
 	naval_check(isnull(hull_run_out_gangplank(raised)) && raised.planks.len == 2, "restoring the quay allows a new open-air gangplank")
 	naval_check(hull_take_in_gangplank(raised), "the raised plank can be stowed normally")
 
+	// Losing the only board has to let the hull answer movement again.
+	var/obj/covers/repairedfloor/close_pier = new(locate(36, 11, 2))
+	close_pier.updateturf()
+	way.set_dir(EAST)
+	naval_check(isnull(hull_run_out_gangplank(way)) && way.planks.len == 1 && C.turning_to, "a single board spanning the gap to a close pier holds the ship")
+	var/obj/covers/repairedfloor/rope/boarding/gangplank/only_board = way.planks[1]
+	qdel(only_board)
+	naval_check(!way.planks.len && !(way in hull_gangways_out) && !C.gangplank_refusal() && C.order_turn(C.body.heading()), "destroying the only gangplank board releases the ship")
+	qdel(close_pier)
+
+	// Retracting the gangplank must leave an active docking manoeuvre held.
+	var/obj/structure/berth/quay/landing_quay = new(locate(20, 11, 2))
+	var/obj/covers/repairedfloor/docking_pier = new(locate(36, 11, 2))
+	docking_pier.updateturf()
+	var/ordered_dock = C.order_dock(landing_quay)
+	naval_check(ordered_dock && C.docking && C.turning_to, "the ship has an active docking hold")
+	naval_check(isnull(hull_run_out_gangplank(way)) && way.planks.len == 1, "a one-board gangplank is out while the berth is reserved")
+	var/obj/covers/repairedfloor/rope/boarding/gangplank/docking_board = way.planks[1]
+	qdel(docking_board)
+	naval_check(!way.planks.len && C.docking && C.turning_to && !C.order_turn(C.body.heading()), "losing the board preserves the docking hold")
+
+	naval_check(isnull(hull_run_out_gangplank(way)) && way.planks.len == 1, "the gangplank can extend again beside the same pier")
+	qdel(docking_pier)
+	naval_check(!C.gangplank_refusal() && !way.planks.len && C.docking && C.turning_to && !C.order_turn(C.body.heading()), "losing the landing preserves the docking hold")
+	naval_check(C.finish_dock() && C.berth == landing_quay && !C.docking && !C.turning_to, "arrival releases the docking hold")
+
 // Foundering a level down takes her hold, a storey of her own tiles, with her.
 /proc/hold_depth_checks()
 	for (var/x = 48 to 53)
