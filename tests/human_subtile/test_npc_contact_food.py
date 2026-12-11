@@ -47,7 +47,7 @@ class ContactAndFood(unittest.TestCase):
     def test_contact_guards_leave_life_decisions_and_rng_in_place(self):
         for name in ('cat', 'dogs'):
             source = (ROOT / f'code/game/mob/living/simple_animal/friendly/{name}.dm').read_text(encoding='utf-8')
-            self.assertLess(source.index('if (!M.stat && npc_subtile_contact_settled(M))'), source.index('M.splat()'))
+            self.assertLess(source.index('if (!M.stat && npc_subtile_contact_settled(M) && storey_same_actual_floor(src, M))'), source.index('M.splat()'))
         lizard = (ROOT / 'code/game/mob/living/simple_animal/friendly/lizard.dm').read_text(encoding='utf-8')
         self.assertEqual(lizard.count('if (!npc_subtile_contact_settled('), 5)
         for name, chance in (('mosquitoes', 'prob(10)'), ('vampirebat', 'prob(5)')):

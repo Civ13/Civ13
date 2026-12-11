@@ -42,12 +42,12 @@ var/sign_probe_runtime_error = FALSE
 	sign_probe_runtime_error = TRUE
 	world.log << "runtime error [e] [e.file]:[e.line]"
 
-/proc/sign_refasten_check(path, description, expected_boards, turf/site, mob/living/human/builder, obj/item/weapon/hammer/tool, datum/agent_character/prompt)
+/proc/sign_refasten_check(path, description, expected_overlays, turf/site, mob/living/human/builder, obj/item/weapon/hammer/tool, datum/agent_character/prompt)
 	builder.forceMove(site)
 	var/obj/structure/sign/original = new path(site)
 	original.desc = description
 	sleep(2)
-	sign_check(original.overlays.len == expected_boards, "the original signpost shows [expected_boards] boards")
+	sign_check(original.overlays.len == expected_overlays, "the original [original.name] shows [expected_overlays] overlays")
 	tool.resolve_attackby(original, builder)
 	var/obj/item/sign/loose = locate() in site
 	sign_check(QDELETED(original) && loose && loose.desc == description, "the hammer takes the sign down and retains its directions")
@@ -58,9 +58,9 @@ var/sign_probe_runtime_error = FALSE
 	tool.resolve_attackby(loose, builder)
 	var/obj/structure/sign/remounted = locate() in site
 	sign_check(QDELETED(loose) && remounted && remounted.desc == description && remounted.pixel_y == 32, "the hammer refastens the same notice on the selected side")
-	sign_check(remounted && remounted.overlays.len == expected_boards, "the refastened signpost immediately shows [expected_boards] boards (found [remounted ? remounted.overlays.len : 0])")
+	sign_check(remounted && remounted.overlays.len == expected_overlays, "the refastened [description] immediately shows [expected_overlays] overlays (found [remounted ? remounted.overlays.len : 0])")
 	sleep(2)
-	sign_check(remounted && remounted.overlays.len == expected_boards, "the next appearance refresh keeps [expected_boards] boards (found [remounted ? remounted.overlays.len : 0])")
+	sign_check(remounted && remounted.overlays.len == expected_overlays, "the next appearance refresh keeps [expected_overlays] overlays (found [remounted ? remounted.overlays.len : 0])")
 
 /world/New()
 	OpenPort("none")
@@ -109,6 +109,11 @@ var/sign_probe_runtime_error = FALSE
 			tool.resolve_attackby(loose, builder)
 			var/obj/structure/sign/retried = locate() in last_site
 			sign_check(QDELETED(loose) && retried && retried.pixel_x == 32 && retried.icon_state == "bank", "choosing East with the hammer active mounts the same sign")
+		var/turf/pole_site = locate(6, 3, 1)
+		sign_refasten_check(/obj/structure/sign/mcd/pole, "Restaurant sign", 1, pole_site, builder, tool, prompt)
+		var/obj/structure/sign/pole = locate() in pole_site
+		var/image/logo = pole?.overlays.len ? pole.overlays[1] : null
+		sign_check(logo && logo.icon_state == "mcd" && logo.pixel_y == 32, "refastening keeps the restaurant logo one tile above the pole")
 		agent_characters -= builder
 	catch(var/exception/e)
 		sign_check(FALSE, "exception [e] [e.file]:[e.line]")

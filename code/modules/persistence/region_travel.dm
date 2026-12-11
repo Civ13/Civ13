@@ -184,11 +184,15 @@ var/global/list/region_travel_carry_types = list(
 		var/list/pair = stats[stat]
 		if(islist(pair) && pair.len == 2) skills[stat] = pair.Copy()
 	var/list/bag_styles = list()
+	var/list/bag_craft = list()
 	var/list/carried = list()
 	for(var/slot_name in items)
 		var/obj/item/I = items[slot_name]
 		var/kind = region_travel_worn_kind(I, leave_behind)
 		region_travel_record_bag_style(bag_styles, slot_name, I, kind)
+		if(copytext(kind, 1, 5) == "bag:" && (I.crafted_by || I.masterwork || I.maker_quality != initial(I.maker_quality) || I.crafting_quality != initial(I.crafting_quality)))
+			bag_craft[slot_name] = list("crafted_by" = I.crafted_by, "masterwork" = I.masterwork,
+				"maker_quality" = I.maker_quality, "crafting_quality" = I.crafting_quality)
 		if(kind == "type")
 			carried += list(list(slot_name, "[I.type]", 1))
 		else if(copytext(kind, 1, 6) == "node:" || copytext(kind, 1, 12) == "compendium:" || copytext(kind, 1, 6) == "gear:" || copytext(kind, 1, 7) == "round:" || copytext(kind, 1, 5) == "bag:" || copytext(kind, 1, 6) == "item:")
@@ -201,8 +205,9 @@ var/global/list/region_travel_carry_types = list(
 	var/list/P = list("v" = 1, "kind" = "character", "owner" = persistence_owner_ckey, "name" = real_name,
 		"gender" = gender, "age" = age, "look" = look, "skills" = skills,
 		"nutrition" = clamp(round(nutrition), 0, 1000), "water" = clamp(round(water), 0, 1000), "items" = carried)
-	// Keep dyes beside the compact inventory. Older peers can still unpack the bag.
+	// Keep bag details beside the compact inventory. Older peers can still unpack the bag.
 	if(bag_styles.len) P["bag_styles"] = bag_styles
+	if(bag_craft.len) P["bag_craft"] = bag_craft
 	if(agent_memory_owner(persistence_owner_ckey) && agent_memory_incarnation_valid(agent_memory_incarnation))
 		P["agent_memory_incarnation"] = agent_memory_incarnation
 	// Leave the retired reserve field at zero so older destinations can still decode the record.
@@ -797,11 +802,14 @@ var/global/list/region_travel_carry_types = list(
 		else
 			dressing += list(entry)
 	var/list/bag_styles = P["bag_styles"]
+	var/list/bag_craft = P["bag_craft"]
 	var/list/later = list()
 	for(var/list/entry in dressing)
 		var/obj/item/I = region_travel_make_worn(entry[2], entry[3], T)
 		if(!I) continue
 		region_travel_restore_bag_style(bag_styles, entry[1], I, entry[2])
+		if(islist(bag_craft) && copytext(entry[2], 1, 5) == "bag:")
+			region_travel_restore_bag_craft(I, bag_craft[entry[1]])
 		if(!H.equip_to_slot_if_possible(I, region_travel_slots[entry[1]], FALSE, TRUE))
 			later[I] = region_travel_slots[entry[1]]
 	for(var/obj/item/I in later)

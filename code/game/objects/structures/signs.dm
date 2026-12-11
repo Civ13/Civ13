@@ -54,7 +54,9 @@
 				return TRUE
 			var/obj/structure/sign/S
 			// Loose signposts already store the pole state, including in older saves.
-			if (sign_state == "signpost_pole" && signpost_all_directions)
+			if (sign_state == "mcd-pole" && icon == 'icons/obj/decals.dmi')
+				S = new /obj/structure/sign/mcd/pole(user.loc)
+			else if (sign_state == "signpost_pole" && signpost_all_directions)
 				S = new /obj/structure/sign/signpost/everywhere(user.loc)
 			else if (sign_state == "signpost_pole")
 				S = new /obj/structure/sign/signpost(user.loc)
@@ -210,7 +212,7 @@
 /obj/structure/sign/abashiri/solitary
 	name = "Kodoku"
 	desc = "Kodoku (Solitary)."
-	icon_state = "wing3"
+	icon_state = "solitary"
 
 /obj/structure/sign/japsign
 	name = "street sign"

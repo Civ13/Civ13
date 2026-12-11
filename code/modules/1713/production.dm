@@ -2530,7 +2530,13 @@
 	qdel(W)
 
 /obj/structure/compost/attackby(var/obj/item/W as obj, var/mob/living/human/H as mob)
-	if (nitrary_mode && !is_tool(W, TOOL_WRENCH) && !is_tool(W, TOOL_HAMMER))
+	if (is_tool(W, TOOL_WRENCH))
+		wrench_action(H)
+		return TRUE
+	if (is_tool(W, TOOL_HAMMER))
+		hammer_action(H, W, 150, list("/obj/item/stack/material/woodplank"), list(7))
+		return TRUE
+	if (nitrary_mode)
 		nitrary_feed(W, H)
 		return TRUE
 	if (current>=10)
@@ -2539,12 +2545,6 @@
 	if (istype(W, /obj/item/weapon/reagent_containers/food) || istype(W, /obj/item/stack/dung) || compost_stack_units_per_credit(W))
 		H.drop_item(src.loc)
 		auto_load(H)
-		return TRUE
-	if (is_tool(W, TOOL_WRENCH))
-		wrench_action(H)
-		return TRUE
-	if (is_tool(W, TOOL_HAMMER))
-		hammer_action(H, W, 150, list("/obj/item/stack/material/woodplank"), list(7))
 		return TRUE
 	to_chat(H, "<span class='warning'>\the [W] is not suitable for compost.</span>")
 
