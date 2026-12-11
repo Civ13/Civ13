@@ -11,9 +11,22 @@ var/global/list/civ_generators = list()
 		return initial(G.min_age)
 	return 8
 
-/// Returns TRUE when the map age allows building this generation type.
+// These ordinary renewables already have specific crafting research. Match exact
+// types so special variants do not inherit the Persistence exception.
+/proc/civ_generation_research_only(result_type)
+	if (!map || !map.persistence)
+		return FALSE
+	switch (result_type)
+		if (/obj/structure/civ_generator/wind/charger, /obj/structure/civ_generator/wind/turbine, /obj/structure/civ_generator/waterwheel, /obj/structure/civ_generator/hydro_turbine, /obj/structure/civ_generator/solar, /obj/structure/civ_generator/solar/panel)
+			return TRUE
+	return FALSE
+
+/obj/structure/civ_generator/proc/operating_era_allowed()
+	return map && (map.ordinal_age >= min_age || civ_generation_research_only(type))
+
+/// Returns TRUE when this generation type is available under the map's progression rules.
 /proc/civ_generation_era(result_type)
-	return !(ispath(result_type, /obj/structure/civ_generator) || ispath(result_type, /obj/structure/reactor_fuel_processor)) || (map && map.ordinal_age >= civ_generation_min_age(result_type))
+	return !(ispath(result_type, /obj/structure/civ_generator) || ispath(result_type, /obj/structure/reactor_fuel_processor)) || civ_generation_research_only(result_type) || (map && map.ordinal_age >= civ_generation_min_age(result_type))
 
 /// Returns TRUE when H may build the generation structure result_type.
 /proc/civ_generation_can_build(mob/living/human/H, result_type)
@@ -124,7 +137,7 @@ var/global/list/civ_generators = list()
 	to_chat(user, "Generator: [enabled ? "enabled" : "off"]. Available output: [power_text(available_output())]. Maximum: [power_text(rated_output())].")
 
 /obj/structure/civ_generator/attack_hand(mob/user)
-	if (!registered || !connected() || !map || map.ordinal_age < min_age)
+	if (!registered || !connected() || !operating_era_allowed())
 		to_chat(user, "Secure and cable this generator first. The shared registry supports at most 128 generators.")
 		return
 	if (enabled)
@@ -169,7 +182,7 @@ var/global/list/civ_generators = list()
 	charge_power = 0
 	output_power = 0
 	output_until = 0
-	if (!enabled || !connected() || !map || map.ordinal_age < min_age)
+	if (!enabled || !connected() || !operating_era_allowed())
 		return
 	output_power = max(0, rated_output())
 	// A delayed scheduler expires output rather than backfilling missed energy.
@@ -178,7 +191,7 @@ var/global/list/civ_generators = list()
 
 /// Returns the output still available this second, or 0 when it cannot supply.
 /obj/structure/civ_generator/proc/available_output()
-	if (!enabled || !connected() || !map || map.ordinal_age < min_age || world.time >= output_until)
+	if (!enabled || !connected() || !operating_era_allowed() || world.time >= output_until)
 		return 0
 	return max(0, output_power - charge_power)
 
