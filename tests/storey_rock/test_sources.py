@@ -38,8 +38,10 @@ class RockStoreySources(unittest.TestCase):
         self.assertNotIn('spawn(', ROCK)
 
     def test_rock_never_stored_until_dug(self):
-        # Faces come only from rock_faces_around, which runs when a tile opens.
-        self.assertEqual(ROCK.count('rock_faces_around('), 2)
+        # Faces come only from rock_faces_around, which runs when a tile opens
+        # and, after a load, round each dug tile (rock_faces_restore).
+        self.assertEqual(ROCK.count('rock_faces_around('), 3)
+        self.assertIn('rock_faces_around(L.loc, L.storey)', ROCK.split('/proc/rock_faces_restore(z)', 1)[1])
         self.assertIn('rock_faces_around(T, storey)\n\t// New faces round the gallery', ROCK)
         self.assertIn('md5("[dug_underground_seed()]:rock:[storey]:[x]:[y]")', ROCK)
 

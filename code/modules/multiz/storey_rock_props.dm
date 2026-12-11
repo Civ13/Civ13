@@ -86,6 +86,7 @@
 	F.vein = null
 	F.rubble = TRUE
 	F.rock_face_look()
+	F.rock_face_kept_update() // fallen rock is not what the seed makes: the save keeps it
 	rock_sight_bump(T)
 	return F
 
