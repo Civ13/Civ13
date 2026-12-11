@@ -140,7 +140,7 @@
 		else
 			speaking = null
 	var/verb = "says"
-	var/ending = copytext(message, length(message))
+	var/ending = speech_final_character(message)
 
 	if (speaking)
 		verb = speaking.get_spoken_verb(ending)
