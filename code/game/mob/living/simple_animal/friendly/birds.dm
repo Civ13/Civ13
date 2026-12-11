@@ -63,10 +63,8 @@
 	chicken_count |= src
 
 /mob/living/simple_animal/chick/Life()
-	. =..()
-	if (!.)
-		return
-	if (!stat)
+	. = ..()
+	if (stat == CONSCIOUS)
 		amount_grown += 1
 		if (amount_grown >= 250)
 			livestock_copy_line(src, new /mob/living/simple_animal/chicken(loc))
@@ -144,10 +142,8 @@
 	chicken_count -= src
 	..()
 /mob/living/simple_animal/chicken/Life()
-	. =..()
-	if (!.)
-		return
-	if (!stat)
+	. = ..()
+	if (stat == CONSCIOUS)
 		egg_timer += 1
 		if (egg_timer >= livestock_lay_interval(120)) // a hen's line (livestock_genetics.dm)
 			// Hungry birds lay half as often and starving birds stop (husbandry_feeding.dm).
@@ -534,10 +530,8 @@
 	turkey_count |= src
 
 /mob/living/simple_animal/turkeychick/Life()
-	. =..()
-	if (!.)
-		return
-	if (!stat)
+	. = ..()
+	if (stat == CONSCIOUS)
 		amount_grown += 1
 		if (amount_grown >= 250)
 			if (prob(50))
@@ -579,10 +573,8 @@
 	turkey_count -= src
 	..()
 /mob/living/simple_animal/turkey_f/Life()
-	. =..()
-	if (!.)
-		return
-	if (!stat)
+	. = ..()
+	if (stat == CONSCIOUS)
 		egg_timer += 1
 		if (egg_timer >= 120)
 			// Hungry birds lay half as often and starving birds stop (husbandry_feeding.dm).
