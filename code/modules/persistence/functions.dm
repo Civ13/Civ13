@@ -1493,6 +1493,7 @@ var/global/world_save_notice_started = null
 		storage.restore_round_state(src, saved_round)
 		storage.restore_zone_spawns()
 		storage.restore_dug_levels_after_load()
+		storage.restore_rock_faces_after_load()
 		load_phase_started = persistence_load_phase_log("metadata, durable world and round state", load_phase_started)
 		if(attempt_owned)
 			phase = "release"
@@ -1637,6 +1638,19 @@ var/global/world_save_notice_started = null
 		restore_dug_levels()
 	catch(var/exception/cave_error)
 		world.log << "Dug underground lighting was not rebuilt: [cave_error]"
+
+// Rock faces are rolled from the seed and not saved (storey_rock.dm): make them
+// again round the dug rock once the era that gates their veins is restored. A
+// failed rebuild leaves galleries without their faces but never refuses the
+// loaded world: a gallery with no face beside it still has no floor to step on.
+/map_storage/proc/restore_rock_faces_after_load()
+	var/started = world.timeofday
+	try
+		var/made = rock_faces_restore_all()
+		if(made)
+			log_startup_progress("\tMade [made] rock faces round the dug rock in [round((world.timeofday - started) / 10, 0.1)]s.")
+	catch(var/exception/rock_error)
+		world.log << "Rock faces were not rebuilt: [rock_error]"
 
 // Effect ids one save may list (transfer_bridge.dm keeps new effects to half,
 // leaving room for a load's replay).

@@ -17,6 +17,9 @@
 // So a gallery is its floor tiles and the ring of faces around them. A face is
 // a fitting of its storey (storey_fittings.dm): drawn and solid only there, and
 // never opaque, since an opaque object would blind every storey of its tile.
+// A face is rolled from the seed, so a save keeps only the faces that differ
+// from what the seed makes (fallen rock, rock_face_kept); after the world
+// loads, rock_faces_restore_all makes the rest again round every dug tile.
 // Someone down in the rock sees only the gallery and its faces; every tile past
 // them is blanked out for them alone (loft_walls_hidden_turfs, loft_storeys.dm).
 //
@@ -177,6 +180,11 @@ var/global/datum/rock_floor_marker = null
 
 //////// Rock faces ////////
 
+// How many faces rock_face_make has made (rock_faces_restore counts with it).
+var/global/rock_faces_made = null
+// Faces read back from a save, until rock_faces_restore_all checks whether each still needs saving.
+var/global/list/rock_faces_loaded = null
+
 /obj/structure/rock_face
 	name = "rock"
 	desc = "Solid rock."
@@ -187,20 +195,41 @@ var/global/datum/rock_floor_marker = null
 	opacity = FALSE
 	not_movable = TRUE
 	not_disassemblable = TRUE
+	// A face as the seed makes it is not saved: it is made again after load
+	// (rock_faces_restore). rock_face_kept_update turns this on for a face that differs.
+	should_save = FALSE
 	// The resource its vein holds ("copper", "coal"...), or null for bare stone.
 	var/vein = null
 	// The map's edge: nothing digs past it.
 	var/bedrock = FALSE
 	var/tmp/mining = FALSE
 
+// Its look (and the ore streak, whose picture would carry the whole icon file
+// into the save) is drawn again by rock_face_look on load.
 /obj/structure/rock_face/persistence_runtime_var(key)
-	return key == "mining" || ..()
+	return key == "mining" || key == "overlays" || ..()
 
 /obj/structure/rock_face/after_load()
 	..()
 	if (isturf(loc))
 		rock_index_face(loc, storey_fitting, TRUE)
 	rock_face_look()
+	// Whether it still needs saving is worked out once the land's era is restored (rock_faces_restore_all).
+	LAZYADD(rock_faces_loaded, src)
+
+/// TRUE when this face is not what the land's seed makes there now (fallen rock, or a vein the rock no longer rolls), so a save must keep it.
+/obj/structure/rock_face/proc/rock_face_kept()
+	var/turf/T = get_turf(src)
+	if (!T || rubble)
+		return TRUE
+	var/edge = T.x <= 1 || T.y <= 1 || T.x >= world.maxx || T.y >= world.maxy
+	if (bedrock != edge)
+		return TRUE
+	return !bedrock && vein != rock_face_vein_at(T, storey_fitting)
+
+/// Saves this face only when it differs from what the seed makes (rock_face_kept). Call after changing its vein, bedrock or rubble.
+/obj/structure/rock_face/proc/rock_face_kept_update()
+	should_save = rock_face_kept()
 
 /obj/structure/rock_face/storey_fitting_put(storey)
 	if (isturf(loc) && storey_fitting)
@@ -399,6 +428,7 @@ var/global/datum/rock_floor_marker = null
 		F.vein = rock_face_vein_at(T, storey)
 	F.storey_fitting_put(storey)
 	F.rock_face_look()
+	rock_faces_made = (rock_faces_made || 0) + 1
 	return F
 
 /// Makes rock faces on storey round T wherever the rock there is not dug.
@@ -412,6 +442,54 @@ var/global/datum/rock_floor_marker = null
 		if (!rock_cavern_opening && rock_cavern_open(N, storey))
 			continue
 		rock_face_make(N, storey)
+
+// Faces the seed makes are not saved, so after the world loads they are made
+// again round every dug tile of the rock storeys: gallery and cavern floors,
+// and old cellars dug down into the rock. A face the save kept (fallen rock) is
+// already there and is left as it is. Caverns stay shut: their faces close them
+// in as before, and they open when someone breaks in for real. It runs once the
+// land's era is restored (ticker.loadmap), since the era gates the veins.
+
+/// After the world loads: sorts the faces the save held and makes the rest again on every level. Returns the faces made.
+/proc/rock_faces_restore_all()
+	// A save from before faces were left out holds every face: the ones the seed makes again stop being saved.
+	var/list/loaded = rock_faces_loaded
+	rock_faces_loaded = null
+	for (var/obj/structure/rock_face/F in loaded)
+		if (!QDELETED(F))
+			F.rock_face_kept_update()
+	. = 0
+	for (var/z in 1 to world.maxz)
+		. += rock_faces_restore(z)
+
+/// Makes again the rock faces round every dug tile of the rock storeys on z. Returns the faces made.
+/proc/rock_faces_restore(z)
+	. = 0
+	var/list/dug = list()
+	if (rock_floor_cells)
+		var/prefix = "[z]:"
+		for (var/key in rock_floor_cells)
+			if (copytext(key, 1, length(prefix) + 1) != prefix)
+				continue
+			for (var/obj/structure/loft/cellar/rock/R in rock_floor_cells[key])
+				dug += R
+	for (var/obj/structure/loft/L in loft_pieces)
+		if (L.earth_bound && L.z == z && rock_storey(L.storey) && !istype(L, /obj/structure/loft/cellar/rock))
+			dug += L
+	for (var/obj/structure/loft/L in dug)
+		if (QDELETED(L) || !isturf(L.loc))
+			continue
+		var/was_opening = rock_cavern_opening
+		var/before = rock_faces_made || 0
+		rock_cavern_opening = TRUE
+		try
+			rock_faces_around(L.loc, L.storey)
+		catch (var/exception/e)
+			rock_cavern_opening = was_opening
+			throw e
+		rock_cavern_opening = was_opening
+		. += (rock_faces_made || 0) - before
+		TICK_CHECK
 
 //////// Digging ////////
 
