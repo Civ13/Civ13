@@ -1,8 +1,7 @@
 # Admin item Clean
 
-The runner below is a historical BYOND 516.1681 fixture, not current-pin native
-acceptance. It has not been rerun for the cosmetic HUD-refresh change.
-Use an explicit verified Python executable:
+The runner compiles the extracted game code against the repository's pinned BYOND
+version. Use an explicit verified Python executable:
 
 ```powershell
 & $PythonPath tests/admin_clean/run.py --byond-bin $ByondBin --output $FreshEvidenceDirectory
@@ -18,11 +17,11 @@ The 43 native checks cover missing/other staff rights, rights loss and deadmin,
 direct calls, null/non-item/deleted/queued/detached targets, ordinary and clothing
 cleaning, audit calls, ground/contained/held/worn refresh routing, repeat use,
 and preservation of nested items, location, ownership, health and reagent volume.
-The runner extracts the production command, rights helper and inherited
-`clean_blood` bodies. A one-tile world closes its port, refuses reopening and
-rejects clients; no production startup, configuration, saves or external hooks run.
-The native engine can bind loopback briefly before `world/New`; this fixture
-does not claim an OS-level zero-listener census.
+The runner extracts the production command, rights helper, inherited
+`clean_blood` bodies and the generated-mask removal helper. Each appearance
+case adds two copies of the same mask with different colours and an unrelated
+badge. Only the badge should remain. The one-tile world starts with port
+`none`, refuses reopening and rejects clients.
 
 Client identity is adapted to a plain datum; native clients need a connection.
 Logging is counted at its existing sinks. Carrier regeneration is a counted

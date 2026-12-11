@@ -36,6 +36,7 @@ import fetch  # noqa: E402
 import senses  # noqa: E402
 import needs  # noqa: E402
 import routines  # noqa: E402
+import scripts as scripted_tasks  # noqa: E402
 import prerequisites  # noqa: E402
 from action_contract import QueueClient, DecisionSlot, ModelWorker, targets_current  # noqa: E402
 from memory import CharacterMemory, observation_scope  # noqa: E402
@@ -59,6 +60,7 @@ SKILLS = {
     "cook": ("raw food", "help", 1),
     "light_fire": ("empty", "help", 1),
     "mine": ("pickaxe", "help", 1),
+    "fit_pickaxe": ("handle", "help", 1),
     "dig_down": ("shovel", "help", 0),
     "treat": ("medicine", "help", 0),
     "chop": ("axe", "harm", 1),
@@ -134,7 +136,7 @@ You are the director of your character. Between your decisions her body runs rou
 when NEEDS run low it drinks, eats, cooks, warms up, treats wounds, chews healing herbs, relieves itself and catches its
 breath, and otherwise it carries out your standing ROUTINE. You are asked when something needs judgement (talk, danger,
 a question, a routine that failed or finished, nothing left to do) and every few turns to review. Routines:
-"routine": {"script": "flint"|"spear"|"axe"|"wood"|"campfire"|"water"|"hunt"|"traps"} runs a whole chain until it is made (sharpened
+"routine": {"script": "flint"|"spear"|"axe"|"pickaxe"|"wood"|"campfire"|"water"|"hunt"|"traps"} runs a whole chain until it is made (sharpened
 flint; a spear from a branch; a flint axe from spear, flint and twine; "logs": n wood logs; a campfire; a mug of boiled water; raw meat from a hunt;
 traps: crafts snares (2 rope) or deadfalls (2 stone), sets them nearby and tends them),
 making what it needs first. {"skill": "<skill>", "times": 1-40, "word": "<a word in the target's name>"} repeats a skill on
@@ -151,6 +153,7 @@ Prefer a skill: {"do": skill, "target": number}. A skill sets the right intent a
  sharpen_stick (a stick: sharpen it with sharpened flint), cut_grass (tall grass or a grass tile: cut grass cuttings with sharpened flint),
  twist_twine (target 0: twist two grass cuttings you carry into crude twine),
  bind_axe (a sharpened stick you hold or stand on: bind your sharpened flint to it with twine or sinew, making a flint axe),
+ fit_pickaxe (target 0: fit a held handle to a pickaxe head you carry, with binding),
  butcher (a dead animal: butcher it with sharpened flint for meat and, from goat-sized or bigger animals, sinew),
  chop (a tree: chop it with an axe or hatchet), drink (a water tile: drink), pick_up (a loose item: pick it up),
  attack (a creature or person attacking you, or an animal you hunt: hit it on harm intent with what you hold),
@@ -725,7 +728,7 @@ def current_goal(observation):
         return 'make a leather backpack (6 leather): {"do": "leather_next", "make": "backpack"}', "then arm yourself"
     if not _has(me, lambda n: "armor" in n or "armour" in n) or not _has(me, lambda n: "bow" in n or "sword" in n or "mace" in n):
         return "arm yourself: prepare hides into leather for leather armor (equip it), and make a longbow (12 planks) or better weapons", "then mine and smelt"
-    if not _has(me, lambda n: "pickaxe" in n):
+    if not _has(me, lambda n: scripted_tasks.finished_tool(n, "pickaxe")):
         return "make a pickaxe: craft a bone or stone pickaxe head (2 bones or 2 stone), then fit a held wood handle to it while carrying sinew or twine", "then mine ore"
     if not _has(me, lambda n: "ore" in n.split() or "ingot" in n or "bar" in n.split()):
         return _mining_goal(observation, me), "then smelt it"
@@ -756,9 +759,9 @@ def _mining_goal(observation, me):
         return "mine ore: mine the underground rock next to you with your pickaxe (build a mine support every few tiles)"
     if "cave_supported" in here or "underground" in str(here.get("type", "")).lower():
         return "mine ore: walk along the tunnel to a rock wall and mine it with your pickaxe; build mine supports as you go"
-    if _has(me, lambda n: "shovel" in n):
+    if _has(me, lambda n: scripted_tasks.finished_tool(n, "shovel")):
         return 'mine ore: you have a shovel, so dig down right here ({"skill": "dig_down", "target": 0}), climb down the ladder and mine the rock walls'
-    return "mine ore: craft a bone shovel (2 bones) and dig_down to reach the underground, or find rocky mountains"
+    return "mine ore: fit a bone shovel head to a wood handle with binding, then dig_down, or find rocky mountains"
 
 
 def is_predator(row):
@@ -1426,6 +1429,8 @@ def parse_plan(text, refs):
 
 def _holds(name, need):
     name = str(name or "").lower()
+    if need in ("pickaxe", "shovel"):
+        return scripted_tasks.finished_tool(name, need)
     if need == "flint":
         return "flint" in name and "sharpened" not in name
     if need == "axe":
@@ -1652,6 +1657,38 @@ def adjacent(row):
         return False
 
 
+def _fit_pickaxe(me):
+    """Prepare the validated parts, then click the exact head with the handle."""
+    path = scripted_tasks.item_type
+    head_type, handle_type = scripted_tasks.PICKAXE_HEAD, scripted_tasks.TOOL_HANDLE
+    left, right = me.get("left_hand"), me.get("right_hand")
+    active, other = (left, right) if me.get("active_hand") == "left" else (right, left)
+    items = [left, right] + list(me.get("items") or [])
+    if prerequisites.gate(me, "pickaxe") is False:
+        return [], "fitting a pickaxe requires Basic Toolmaking here"
+    if not scripted_tasks.tool_binding(items):
+        return [], "carry sinew, rope, or crude twine to fit the pickaxe"
+    for hand, opposite in ((active, other), (other, active)):
+        if path(hand, head_type) and hand.get("ref") and path(opposite, handle_type):
+            prepare = [{"do": "swap_hand"}] if hand is active else []
+            if me.get("intent") != "help":
+                prepare.append({"do": "intent", "intent": "help"})
+            return prepare + [{"do": "click", "target": hand["ref"]}], ""
+    for kind in (handle_type, head_type):
+        if path(active, kind) or path(other, kind):
+            continue
+        carried = next((item for item in items if path(item, kind) and item.get("name")), None)
+        if not carried:
+            return [], "carry both a pickaxe head and a tool handle"
+        if _name(active) == "empty":
+            return [{"do": "take", "item": carried["name"]}], ""
+        if _name(other) == "empty":
+            return [{"do": "swap_hand"}, {"do": "take", "item": carried["name"]}], ""
+        prepare = [{"do": "swap_hand"}] if any(path(active, part) for part in (head_type, handle_type)) else []
+        return prepare + [{"do": "equip"}], ""
+    return [], "the held head is missing its current observation reference"
+
+
 def expand_skill(step, self_state, rows=None):
     """Turn a skill into steps that walk there and set the hand and intent first. Returns (steps, error)."""
     need, intent, clicks = SKILLS[step["skill"]]
@@ -1663,6 +1700,10 @@ def expand_skill(step, self_state, rows=None):
     steps = []
     if step["skill"] == "twist_twine":
         return _expand_twist(active, other, self_state)
+    if step["skill"] == "fit_pickaxe":
+        if step.get("target") != self_state.get("ref"):
+            return [], "fit_pickaxe targets yourself (0) and uses your own carried parts"
+        return _fit_pickaxe(self_state)
     if step["skill"] == "eat":
         return _expand_eat(active, other, self_state)
     if step["skill"] == "treat":
@@ -1672,10 +1713,17 @@ def expand_skill(step, self_state, rows=None):
             return [], f"treat needs yourself (0) or a hurt person, not the {row.get('name')}"
         return treat_plan(self_state)
     if step["skill"] == "dig_down":
-        held = _expand_craft({"do": "use", "choose": "Tunnel", "material": "shovel"}, self_state)
-        if held[-1].get("do") == "use" and not any("shovel" in str(name).lower() for name in [active, other] + _stowed(self_state)):
-            return [], "dig_down needs a shovel: craft a bone shovel from 2 bones"
-        return held, ""
+        if _holds(active, "shovel"):
+            return [{"do": "use", "choose": "Tunnel"}], ""
+        if _holds(other, "shovel"):
+            return [{"do": "swap_hand"}, {"do": "use", "choose": "Tunnel"}], ""
+        shovel = next((item for item in _stowed(self_state) if _holds(item, "shovel")), None)
+        if not shovel:
+            return [], "dig_down needs an assembled shovel: fit a bone shovel head to a handle with binding"
+        steps = []
+        if active != "empty":
+            steps = _free_active(active, other) if other != "empty" else [{"do": "swap_hand"}]
+        return steps + [{"do": "take", "item": shovel}, {"do": "use", "choose": "Tunnel"}], ""
     if step["skill"] == "bind_axe":
         if not _binding_at_hand(self_state, rows):
             return [], "bind_axe needs crude twine, sinew or rope in a pocket, a hand or under you: cut_grass twice, then twist_twine"
@@ -2081,7 +2129,7 @@ def walk(client, character, queue_since, direction=None, away_from=None, moves=6
 COLLECT_AFTER = {"pick_leaves": "leaf", "make_stick": "stick", "cut_grass": "grass", "butcher": "sinew", "mine": "stone", "chop": "log"}
 
 
-def collect(client, character, queue_since, word):
+def collect(client, character, queue_since, word="", *, new_part=None, before=()):
     """Pick up the item a skill dropped next to the character (leaves, a stick, logs). Returns (detail, queue_since).
 
     With both hands full the spare item is stowed (or dropped) first, the same way a skill frees a hand, so
@@ -2092,7 +2140,19 @@ def collect(client, character, queue_since, word):
         return "", queue_since
     observation = reply["result"]
     me = observation.get("self", {})
-    found = [row for row in observation.get("nearby", []) if row.get("item") and word in str(row.get("name", "")).lower() and "sharpened" not in str(row.get("name", "")).lower() and adjacent(row)]
+    nearby = observation.get("nearby", [])
+    if new_part == scripted_tasks.PICKAXE and any(
+            scripted_tasks.item_type(me.get(hand), part)
+            for hand in ("left_hand", "right_hand") for part in (scripted_tasks.PICKAXE_HEAD, scripted_tasks.TOOL_HANDLE)):
+        return "", queue_since
+    if new_part:
+        found = [row for row in nearby if row.get("item") and row.get("ref") and row["ref"] not in before
+                 and _underfoot(row) and scripted_tasks.item_type(row, new_part)]
+        if len(found) != 1:
+            return "", queue_since
+    else:
+        found = [row for row in nearby if row.get("item") and word in str(row.get("name", "")).lower()
+                 and "sharpened" not in str(row.get("name", "")).lower() and adjacent(row)]
     if not found:
         return "", queue_since
     left, right = _name(me.get("left_hand")), _name(me.get("right_hand"))
@@ -2101,6 +2161,8 @@ def collect(client, character, queue_since, word):
     if _same_stack(active, found[0].get("name")) or _same_stack(other, found[0].get("name")):
         if not _same_stack(active, found[0].get("name")):
             steps.append({"do": "swap_hand"})  # the piles merge into the stack already in hand
+    elif new_part and active != "empty" and other != "empty":
+        steps.append({"do": "equip"})  # stop on a full inventory, without dropping anything
     elif active != "empty":
         steps += _free_active(active, other) if other != "empty" else [{"do": "swap_hand"}]
     if me.get("intent") != "help":
@@ -3342,6 +3404,15 @@ def _play(client, args, character, token, model_pool, voice=None):
                 picked, queue_since = collect(client, character, queue_since, word)
                 if picked:
                     summary += f"; {picked}"
+            if "failed" not in summary and "refused" not in summary:
+                part = next((scripted_tasks.PICKAXE_PART_RECIPES[item["recipe"]] for item in plan
+                             if item.get("do") == "craft" and item.get("recipe") in scripted_tasks.PICKAXE_PART_RECIPES), None)
+                if any(item.get("skill") == "fit_pickaxe" for item in plan) and any(action.get("do") == "click" for action in steps):
+                    part = scripted_tasks.PICKAXE
+                if part:
+                    picked, queue_since = collect(client, character, queue_since, new_part=part, before=rows_now)
+                    if picked:
+                        summary += f"; {picked}"
             print(f"step {step}: {json.dumps(plan)} -> {summary}" + (f" | note: {note}" if note else ""))
             feedback = f"\nYou did: {summary}" + (f"\n{feedback_extra}" if feedback_extra else "")
             problem = plan_problem(answer, refs)

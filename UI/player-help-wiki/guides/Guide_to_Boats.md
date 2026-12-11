@@ -550,6 +550,18 @@ Wear the mask and a scuba set with air in it, then **Dive** from the open sea as
 
 Short dives and dives on the shelf never give you the bends.
 
+### Diving off other lands
+
+Only Gaia has a seabed level under its sea. On every other land the sea itself goes down storey by storey to its bottom, and you dive down through the water:
+
+- **Dive** (IC tab or the HUD down arrow) from deep water takes you one storey down. **Swim Up** (the HUD up arrow) takes you one storey up, and **Surface** brings you all the way up.
+- The farther from shore, the deeper the bottom. Near land it is two to four storeys down (the shelf); farther out it is open water down to about twelve storeys, then the deep and the abyss. Lakes are only a storey or three deep.
+- Free divers reach the shelf. Open water needs a swimming skill of 200, a scuba set or a diving bell, as on Gaia. Below that only sealed suits go, and they wear past their rating.
+- You see only a few tiles through the water: about five near the surface and less the deeper you go.
+- Anything you let go of under the water sinks to the bottom of its tile.
+- Ice closes the surface. Cut a hole in it to come up through.
+- A diving bell lowered from the open sea goes down to the bottom of its tile, and only divers down there breathe from it.
+
 ### Sea life
 
 The seabed has its own animals. They turn up around divers and submarine crews and drift off again once nobody is down there. They live only in the water and keep to their own depths. None of them can get into a boat.

@@ -1,4 +1,4 @@
-// Sawmill Examine text must agree with the normal player action on a two-log batch.
+// Sawmill yields, Examine text and stack limits through the normal player action.
 // Run: python3 tests/ecology_spawning/run_linux.py . tests/sawmill/probe.dm 180
 /world
 	hub = ""
@@ -50,6 +50,7 @@ var/mill_runtime_error = FALSE
 		map = new /obj/map_metadata/mill_probe
 		map.ordinal_age = 8
 		mill_manual_feedback()
+		mill_bulk_checks()
 	catch (var/exception/e)
 		mill_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = mill_failures, "runtime_error" = mill_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -96,3 +97,43 @@ var/mill_runtime_error = FALSE
 	var/produced = istype(output) ? output.amount : 0
 	mill_check(QDELETED(logs) && produced == 2 * planks_per_log, "[M.name] turns two logs into [2 * planks_per_log] planks through the normal action (got [produced])")
 	mill_check(findtext(description, "[planks_per_log] planks per log"), "[M.name] advertises its actual yield in Examine ([description])")
+
+/proc/mill_bulk_checks()
+	var/obj/structure/sawmill/large/large_mill = new(locate(7, 5, 1))
+	mill_check_bulk_yield(large_mill, 25, 10, 2, upper_floor = TRUE)
+	var/obj/structure/sawmill/powered/powered_mill = new(locate(11, 5, 1))
+	mill_probe_power(powered_mill, 11, 6)
+	mill_check_bulk_yield(powered_mill, 50, 12, 3)
+
+/proc/mill_check_bulk_yield(obj/structure/sawmill/mill, log_count, planks_per_log, expected_stacks, upper_floor = FALSE)
+	var/turf/standing = get_step(mill, SOUTH)
+	var/mob/living/human/mill_probe/worker = new(standing)
+	worker.civilization = "none"
+	worker.stat = CONSCIOUS
+	worker.hand = TRUE
+	if (upper_floor)
+		var/obj/structure/loft/mill_floor = new(get_turf(mill))
+		mill_floor.storey = 2
+		mill_floor.hide_level = storey_hide_level(2)
+		var/obj/structure/loft/standing_floor = new(standing)
+		standing_floor.storey = mill_floor.storey
+		standing_floor.hide_level = mill_floor.hide_level
+		mill.storey_fitting_put(mill_floor.storey)
+		worker.loft_floor = standing_floor
+	var/obj/item/stack/material/wood/logs = new(standing, log_count, FALSE)
+	mill_check(worker.put_in_l_hand(logs) && worker.get_active_hand() == logs && worker.Adjacent(mill) && crafting_recipe_allowed(worker, "[mill.type]"), "the worker holds [log_count] ordinary logs and knows [mill.name]")
+	mill.attackby(logs, worker)
+	var/obj/item/stack/material/woodplank/held = worker.get_active_hand()
+	var/total = 0
+	var/list/piles = list()
+	if (istype(held))
+		piles += held
+	for (var/obj/item/stack/material/woodplank/pile in standing)
+		piles += pile
+	var/all_fit = TRUE
+	for (var/obj/item/stack/material/woodplank/pile in piles)
+		total += pile.amount
+		if (pile.amount > pile.max_amount || !worker.Adjacent(pile))
+			all_fit = FALSE
+	mill_check(QDELETED(logs) && !mill.current_work && total == log_count * planks_per_log, "[mill.name] completes the bulk action and gives exactly [log_count * planks_per_log] planks")
+	mill_check(piles.len == expected_stacks && all_fit && istype(held) && held.amount == held.max_amount, "[mill.name] leaves [expected_stacks] legal stacks in reach, with the first held (found [piles.len])")

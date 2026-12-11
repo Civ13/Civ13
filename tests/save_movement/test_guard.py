@@ -482,19 +482,62 @@ class GuardTests(unittest.TestCase):
         cover.is_cover = True
         events = []
         cover.updateturf = lambda: events.append('cover-update')
-        teleporter = NS(movement_location='DOWN', scope=[cover, human])
-        f.env.update(get_area=lambda source: source.scope, deferred=lambda ticks: True)
-        callback = project(read('code/modules/multiz/area_teleporter.dm'), '/obj/effect/area_teleporter/proc/Simple_Up', 'src', f.env, True)
+        teleporter, callback = self.area_teleporter(f, [cover, human])
         operation = f.begin(f.store, 'save')
         callback(teleporter)
         self.assertEqual(events, [])
         self.assertIs(cover.loc, f.home)
         self.assertIs(human.loc, f.home)
+        self.assertEqual(teleporter.movement_location, 'DOWN')
         operation.finish(True)
         callback(teleporter)
         self.assertEqual(events, ['cover-update'])
         self.assertIs(cover.loc, f.other)
         self.assertIs(human.loc, f.other)
+        # Up is spent until the area comes back down.
+        self.assertEqual(teleporter.movement_location, 'UP')
+        callback(teleporter)
+        self.assertIs(human.loc, f.other)
+
+    def area_teleporter(self, f, scope):
+        source = read('code/modules/multiz/area_teleporter.dm')
+        f.env.update(get_area=lambda source: source.scope, deferred=lambda ticks: True,
+                     CALLBACK=lambda *args: args, PROC_REF=lambda name: name,
+                     retry_area_members='retry_area_members')
+        teleporter = NS(movement_location='DOWN', scope=scope, timers=[])
+        f.env['addtimer'] = lambda callback, delay: teleporter.timers.append((callback, delay))
+        for name, args in (('move_area_members', 'src, target_z, dz, keep_teleporters'),
+                           ('area_member_can_move', 'src, member, target_z, dz'),
+                           ('area_member_move', 'src, member, target_z, dz'),
+                           ('area_member_destination', 'src, member, target_z, dz')):
+            setattr(teleporter, name, MethodType(project(source, '/obj/effect/area_teleporter/proc/' + name, args, f.env, True), teleporter))
+        return teleporter, project(source, '/obj/effect/area_teleporter/proc/Simple_Up', 'src', f.env, True)
+
+    def test_area_missing_destination_moves_nobody(self):
+        f = Fixture()
+        cover, human = f.actor(human=False), f.actor(f.same)
+        teleporter, callback = self.area_teleporter(f, [cover, human])
+        # f.other sits above f.home; nothing is above f.same, so the whole batch is refused.
+        callback(teleporter)
+        self.assertIs(cover.loc, f.home)
+        self.assertIs(human.loc, f.same)
+        self.assertEqual(teleporter.movement_location, 'DOWN')
+        self.assertEqual(teleporter.timers, [])
+
+    def test_area_member_refused_part_way_is_retried(self):
+        f = Fixture()
+        cover, human = f.actor(human=False), f.actor()
+        cover.is_cover = False
+        human.persistence_set_loc = lambda destination: False
+        teleporter, callback = self.area_teleporter(f, [cover, human])
+        callback(teleporter)
+        self.assertIs(cover.loc, f.other)
+        self.assertIs(human.loc, f.home)
+        self.assertEqual(teleporter.movement_location, 'UP')
+        self.assertEqual(len(teleporter.timers), 1)
+        (_, proc, left, target_z, dz, attempt), delay = teleporter.timers[0]
+        self.assertEqual((proc, tuple(left), target_z, dz, attempt, delay),
+                         ('retry_area_members', (human,), None, 1, 1, 50))
 
     def test_old_sleep_zone_no_longer_forces_sleep(self):
         f = Fixture()

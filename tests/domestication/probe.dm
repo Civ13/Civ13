@@ -42,6 +42,8 @@ var/tame_runtime_error = FALSE
 		new /obj/map_metadata/tame_probe
 		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
+		tame_named_cattle_reload()
+		tame_juvenile_corpse_reload()
 		tame_flag_checks()
 		tame_feeding_checks()
 		tame_refusal_checks()
@@ -52,6 +54,107 @@ var/tame_runtime_error = FALSE
 		tame_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = tame_checks, "failures" = tame_failures, "runtime_error" = tame_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
+
+/datum/agent_character/tame_cattle_namer
+	var/pet_label
+
+/datum/agent_character/tame_cattle_namer/answer_prompt(message, title, default, kind, list/choices, can_cancel)
+	if (kind == "anything" && ("Yes" in choices))
+		return "Yes"
+	if (message == "What name?")
+		return pet_label
+	return ..()
+
+/proc/tame_named_cattle_reload()
+	var/turf/site = locate(3, 15, 1)
+	var/mob/living/human/tame_probe/H = new(locate(3, 14, 1))
+	var/datum/agent_character/tame_cattle_namer/namer = new
+	agent_characters[H] = namer
+	var/mob/living/simple_animal/goat/goat = new(site)
+	usr = H
+	namer.pet_label = "   "
+	goat.name_pet()
+	tame_check(goat.name == initial(goat.name), "blank input preserves an unnamed goat's original name")
+	namer.pet_label = "  Hazel  "
+	goat.name_pet()
+	tame_check(goat.name == "Hazel", "the goat can still be named after a blank attempt")
+	namer.pet_label = "Maple"
+	goat.name_pet()
+	tame_check(goat.name == "Hazel", "a named goat retains its one-time name")
+	qdel(goat)
+	var/mob/living/simple_animal/complex_animal/dog/german_shepherd/dog = new(site)
+	dog.owner = H
+	namer.pet_label = "Fennel"
+	dog.name_pet()
+	tame_check(dog.name == "Fennel", "an owner can give the dog a name")
+	namer.pet_label = ""
+	dog.name_pet()
+	tame_check(dog.name == "Fennel", "an empty response preserves the dog's current name")
+	qdel(dog)
+	for (var/path in list(/mob/living/simple_animal/cattle/cow, /mob/living/simple_animal/cattle/bull))
+		var/mob/living/simple_animal/cattle/C = new path(site)
+		sleep(7)
+		namer.pet_label = "[initial(C.name)] of Clover Field"
+		usr = H
+		C.name_pet()
+		tame_check(C.name == namer.pet_label, "the animal Name action names the [initial(C.name)]")
+		C.tame_trust = 2
+		var/savefile/F = new
+		F["/format_version"] << 2
+		map_storage.clear_bookkeeping()
+		map_storage.saving_z = 1
+		var/ref = map_storage.BuildVarDirectory(F, C, 1)
+		C.forceMove(locate(7, 15, 1))
+		map_storage.clear_bookkeeping()
+		var/mob/living/simple_animal/cattle/restored = map_storage.Load_Entry(F, ref, starting_loc = site)
+		restored.after_load()
+		tame_check(restored.type == path && restored.name == namer.pet_label && restored.tame_trust == 2, "world load restores the named [initial(C.name)] and its training")
+		sleep(8)
+		tame_check(!QDELETED(restored) && restored.loc == site && restored.name == namer.pet_label && restored.tame_trust == 2, "the restored [initial(C.name)] keeps its identity and training after initialization")
+		for (var/mob/living/simple_animal/cattle/animal in site)
+			qdel(animal)
+		qdel(C)
+	map_storage.clear_bookkeeping()
+	agent_characters -= H
+	qdel(namer)
+	qdel(H)
+	var/mob/living/simple_animal/cattle/placeholder = new(site)
+	sleep(8)
+	var/count = 0
+	for (var/mob/living/simple_animal/cattle/A in site)
+		if (!QDELETED(A) && (A.type == /mob/living/simple_animal/cattle/cow || A.type == /mob/living/simple_animal/cattle/bull))
+			count++
+	tame_check(QDELETED(placeholder) && count == 1, "the generic cattle spawner still produces one cow or bull")
+
+/proc/tame_juvenile_corpse_reload()
+	var/list/ages = list(
+		/mob/living/simple_animal/cattle/cow = "calf", /mob/living/simple_animal/cattle/bull = "calf",
+		/mob/living/simple_animal/pig_gilt = "piglet", /mob/living/simple_animal/pig_boar = "piglet",
+		/mob/living/simple_animal/boar_gilt = "piglet", /mob/living/simple_animal/goat = "lamb",
+		/mob/living/simple_animal/goat/female = "lamb", /mob/living/simple_animal/sheep = "lamb",
+		/mob/living/simple_animal/sheep/female = "lamb")
+	var/turf/site = locate(5, 15, 1)
+	for (var/path in ages)
+		var/mob/living/simple_animal/A = new path(site)
+		A.vars[ages[path]] = TRUE
+		sleep(3)
+		var/dead_sprite = A.icon_dead
+		tame_check(A.stat == CONSCIOUS && A.icon_state == A.icon_living && A.icon_living != dead_sprite && A.mob_size == MOB_SMALL, "live juvenile [path] has the young animal sprite and size")
+		A.death()
+		tame_check(A.stat == DEAD && A.icon_state == dead_sprite, "[path] shows its juvenile corpse before the save")
+		var/savefile/F = new
+		F["/format_version"] << 2
+		map_storage.clear_bookkeeping()
+		map_storage.saving_z = 1
+		var/ref = map_storage.BuildVarDirectory(F, A, 1)
+		qdel(A)
+		map_storage.clear_bookkeeping()
+		var/mob/living/simple_animal/restored = map_storage.Load_Entry(F, ref, starting_loc = site)
+		restored.after_load()
+		sleep(3)
+		tame_check(restored.stat == DEAD && restored.vars[ages[path]] && restored.icon_state == dead_sprite, "restored juvenile [path] keeps its corpse sprite after initialization (got [restored.icon_state], expected [dead_sprite])")
+		qdel(restored)
+	map_storage.clear_bookkeeping()
 
 /proc/tame_flag_checks()
 	var/mob/living/simple_animal/goat/female/G = new(locate(3, 3, 1))

@@ -93,8 +93,9 @@
 		if (CA.owner || (mob_factions == faction))
 			var/yn = player_input(usr, "Name this [src]?", null, null, "anything", list("Yes", "No"), FALSE)
 			if (yn == "Yes")
-				var/_name = player_input(usr, "What name?", null, null, "text", null, FALSE)
-				name = sanitize(_name, 50)
+				var/new_name = sanitize(player_input(usr, "What name?", null, null, "text", null, FALSE), 50)
+				if (length(new_name))
+					name = new_name
 				return
 		else
 			to_chat(usr, "You can't name this [src], as it does not belong to you or your faction.")
@@ -103,8 +104,9 @@
 		if (name == initial(name) && !istype(src, /mob/living/simple_animal/hostile) && !istype(src, /mob/living/simple_animal/mosquito))
 			var/yn = player_input(usr, "Name this [src]?", null, null, "anything", list("Yes", "No"), FALSE)
 			if (yn == "Yes")
-				var/_name = player_input(usr, "What name?", null, null, "text", null, FALSE)
-				name = sanitize(_name, 50)
+				var/new_name = sanitize(player_input(usr, "What name?", null, null, "text", null, FALSE), 50)
+				if (length(new_name))
+					name = new_name
 				return
 	return
 /mob/living/simple_animal/complex_animal/dog/proc/check_can_command(var/list/ranks, var/mob/living/human/H)

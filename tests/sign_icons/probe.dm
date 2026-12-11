@@ -17,6 +17,9 @@
 /mob/living/human/sign_probe/New()
 	return
 
+/obj/structure/sign/exit/east_probe
+	dir = EAST
+
 /datum/agent_character/sign_probe
 	var/switch_hands_at_prompt = FALSE
 
@@ -39,12 +42,12 @@ var/sign_probe_runtime_error = FALSE
 	sign_probe_runtime_error = TRUE
 	world.log << "runtime error [e] [e.file]:[e.line]"
 
-/proc/sign_refasten_check(path, description, expected_boards, turf/site, mob/living/human/builder, obj/item/weapon/hammer/tool, datum/agent_character/prompt)
+/proc/sign_refasten_check(path, description, expected_overlays, turf/site, mob/living/human/builder, obj/item/weapon/hammer/tool, datum/agent_character/prompt)
 	builder.forceMove(site)
 	var/obj/structure/sign/original = new path(site)
 	original.desc = description
 	sleep(2)
-	sign_check(original.overlays.len == expected_boards, "the original signpost shows [expected_boards] boards")
+	sign_check(original.overlays.len == expected_overlays, "the original [original.name] shows [expected_overlays] overlays")
 	tool.resolve_attackby(original, builder)
 	var/obj/item/sign/loose = locate() in site
 	sign_check(QDELETED(original) && loose && loose.desc == description, "the hammer takes the sign down and retains its directions")
@@ -55,9 +58,9 @@ var/sign_probe_runtime_error = FALSE
 	tool.resolve_attackby(loose, builder)
 	var/obj/structure/sign/remounted = locate() in site
 	sign_check(QDELETED(loose) && remounted && remounted.desc == description && remounted.pixel_y == 32, "the hammer refastens the same notice on the selected side")
-	sign_check(remounted && remounted.overlays.len == expected_boards, "the refastened signpost immediately shows [expected_boards] boards (found [remounted ? remounted.overlays.len : 0])")
+	sign_check(remounted && remounted.overlays.len == expected_overlays, "the refastened [description] immediately shows [expected_overlays] overlays (found [remounted ? remounted.overlays.len : 0])")
 	sleep(2)
-	sign_check(remounted && remounted.overlays.len == expected_boards, "the next appearance refresh keeps [expected_boards] boards (found [remounted ? remounted.overlays.len : 0])")
+	sign_check(remounted && remounted.overlays.len == expected_overlays, "the next appearance refresh keeps [expected_overlays] overlays (found [remounted ? remounted.overlays.len : 0])")
 
 /world/New()
 	OpenPort("none")
@@ -77,6 +80,19 @@ var/sign_probe_runtime_error = FALSE
 		agent_characters[builder] = prompt
 		sign_refasten_check(/obj/structure/sign/signpost/everywhere, "A signpost pointing to the nearby towns.", 4, site, builder, tool, prompt)
 		sign_refasten_check(/obj/structure/sign/signpost, "<b>East:</b> Market", 1, locate(6, 6, 1), builder, tool, prompt)
+		var/turf/exit_site = locate(5, 5, 1)
+		builder.forceMove(exit_site)
+		var/obj/structure/sign/exit/east_probe/exit = new(exit_site)
+		tool.resolve_attackby(exit, builder)
+		var/obj/item/sign/loose_exit = locate() in exit_site
+		sign_check(loose_exit && loose_exit.dir == EAST, "the loose exit sign retains its east arrow")
+		if (loose_exit)
+			loose_exit.Move(get_step(exit_site, SOUTH), SOUTH)
+			prompt.pending_choice = "North"
+			prompt.pending_choice_until = world.time + 100
+			tool.resolve_attackby(loose_exit, builder)
+			var/obj/structure/sign/mounted_exit = locate() in exit_site
+			sign_check(mounted_exit && mounted_exit.dir == EAST && mounted_exit.pixel_y == 32 && mounted_exit.desc == "Exit to the right.", "the moved exit sign still points east when mounted on the north wall")
 		var/turf/last_site = locate(3, 6, 1)
 		builder.forceMove(last_site)
 		var/obj/item/sign/loose = new(last_site)
@@ -93,6 +109,11 @@ var/sign_probe_runtime_error = FALSE
 			tool.resolve_attackby(loose, builder)
 			var/obj/structure/sign/retried = locate() in last_site
 			sign_check(QDELETED(loose) && retried && retried.pixel_x == 32 && retried.icon_state == "bank", "choosing East with the hammer active mounts the same sign")
+		var/turf/pole_site = locate(6, 3, 1)
+		sign_refasten_check(/obj/structure/sign/mcd/pole, "Restaurant sign", 1, pole_site, builder, tool, prompt)
+		var/obj/structure/sign/pole = locate() in pole_site
+		var/image/logo = pole?.overlays.len ? pole.overlays[1] : null
+		sign_check(logo && logo.icon_state == "mcd" && logo.pixel_y == 32, "refastening keeps the restaurant logo one tile above the pole")
 		agent_characters -= builder
 	catch(var/exception/e)
 		sign_check(FALSE, "exception [e] [e.file]:[e.line]")

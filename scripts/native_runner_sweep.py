@@ -17,6 +17,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -68,6 +69,24 @@ def standard_args(runner, extra, scratch):
     return args
 
 
+def run_with_deadline(args, env, timeout):
+    options = dict(cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                   text=True, errors='replace')
+    if os.name != 'posix':
+        return subprocess.run(args, timeout=timeout, **options)
+    with subprocess.Popen(args, start_new_session=True, **options) as process:
+        try:
+            stdout, stderr = process.communicate(timeout=timeout)
+        except BaseException:
+            # A timed-out or interrupted runner may still own a compiler or daemon.
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            raise
+        return subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
+
+
 def run_one(runner, byond_bin, settings, scratch):
     extra = settings.get('args', [])
     args = [sys.executable, '-B', runner, '--byond-bin', str(byond_bin), *standard_args(runner, extra, scratch), *extra]
@@ -75,8 +94,7 @@ def run_one(runner, byond_bin, settings, scratch):
     started = time.monotonic()
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1')
     try:
-        result = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, errors='replace',
-                                timeout=timeout, env=env, check=False)
+        result = run_with_deadline(args, env, timeout)
         status = 'pass' if result.returncode == 0 else 'fail'
         output = result.stdout + result.stderr
     except subprocess.TimeoutExpired as error:
@@ -96,7 +114,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--byond-bin', type=Path, required=True)
     parser.add_argument('--jobs', type=int, default=1)
-    parser.add_argument('--only', nargs='*', help='run only runners whose path contains one of these')
+    parser.add_argument('--only', action='extend', nargs='+', help='run only runners whose path contains one of these')
     parser.add_argument('--output', type=Path, help='write the full JSON report here')
     parser.add_argument('--list', action='store_true', help='list runners and their settings, run nothing')
     args = parser.parse_args()
@@ -106,6 +124,9 @@ def main():
     if stale:
         raise SystemExit('Manifest names runners that no longer exist: ' + ', '.join(stale))
     if args.only:
+        for part in args.only:
+            if not part.strip() or not any(part in runner for runner in runners):
+                parser.error(f'--only filter matches no native runner: {part!r}')
         runners = [r for r in runners if any(part in r for part in args.only)]
     if args.list:
         for runner in runners:

@@ -145,7 +145,10 @@ static class LocalHostingTests {
         host = LocalHosting.Load(launcher)!;
         Require(host.Update is { Branch: "master" } && host.Update.Git == git, "update section not read");
         var ran = new List<ProcessStartInfo>();
-        (int, string) Ok(ProcessStartInfo step) { ran.Add(step); return (0, step.FileName.EndsWith("dm.exe") ? "civ13.dmb - 0 errors, 0 warnings" : ""); }
+        (int, string) Ok(ProcessStartInfo step) {
+            ran.Add(step);
+            return (0, step.FileName.EndsWith("dm.exe") ? "civ13.dmb - 0 errors, 0 warnings (12/10/26 10:09 pm)\r\nTotal time: 0:00" : "");
+        }
         started.Clear();
         lines = LocalHosting.Run(host, @"C:\BYOND\bin", _ => false, started.Add, Ok);
         Require(ran.Count == 3 && ran.All(step => step.WorkingDirectory == host.GameDirectory && step.RedirectStandardOutput && !step.UseShellExecute), "update steps not run in the game folder");
@@ -153,7 +156,11 @@ static class LocalHostingTests {
         Require(ran[1].ArgumentList.SequenceEqual(new[] { "merge", "--ff-only", "FETCH_HEAD" }), "update is not fast-forward only");
         Require(ran[2].FileName == Path.Combine(@"C:\BYOND\bin", "dm.exe") && ran[2].ArgumentList.SequenceEqual(new[] { "-max_errors", "0", "civ13.dme" }), "compile step changed");
         Require(started.Count == 1 && lines[0].StartsWith("Updated to origin/master"), "server not started after a successful update");
-        foreach (var (failAt, output, label) in new[] { (1, "fatal: Not possible to fast-forward", "diverged merge"), (2, "civ13.dmb - 0 errors, 3 warnings", "compile warnings") }) {
+        foreach (var (failAt, output, label) in new[] {
+            (1, "fatal: Not possible to fast-forward", "diverged merge"),
+            (2, "civ13.dmb - 0 errors, 3 warnings", "compile warnings"),
+            (2, "civ13.dmb - 10 errors, 0 warnings", "compile errors"),
+        }) {
             ran.Clear(); started.Clear();
             lines = LocalHosting.Run(host, @"C:\BYOND\bin", _ => false, started.Add, step => {
                 ran.Add(step);
@@ -960,6 +967,10 @@ static class LocalHostingTests {
             && single.Message.StartsWith("Updating without saving"), "update-unsaved answer");
 
         Reject(() => { Write(new { schema = 2, game_directory = game, world = "civ13.dmb", port = 1714 }); LocalHosting.Load(launcher); }, "future schema");
+        Reject(() => { Write(new { schema = 1.5, game_directory = game, world = "civ13.dmb", port = 1714 }); LocalHosting.Load(launcher); }, "fractional schema");
+        Reject(() => { Write(new { schema = long.MaxValue, game_directory = game, world = "civ13.dmb", port = 1714 }); LocalHosting.Load(launcher); }, "schema outside the integer range");
+        Reject(() => { Write(new { schema = 1, game_directory = game, world = "civ13.dmb", port = 1714, control = Array.Empty<object>() }); LocalHosting.Load(launcher); }, "control array instead of an object");
+        Reject(() => { Write(new { schema = 1, game_directory = game, world = "civ13.dmb", port = 1714, update = false }); LocalHosting.Load(launcher); }, "update flag instead of an object");
         Reject(() => { Write(new { schema = 1, game_directory = "relative", world = "civ13.dmb", port = 1714 }); LocalHosting.Load(launcher); }, "relative game folder");
         Reject(() => { Write(new { schema = 1, game_directory = game, world = @"..\civ13.dmb", port = 1714 }); LocalHosting.Load(launcher); }, "world outside the game folder");
         Reject(() => { Write(new { schema = 1, game_directory = game, world = "missing.dmb", port = 1714 }); LocalHosting.Load(launcher); }, "missing world");
@@ -967,6 +978,8 @@ static class LocalHostingTests {
         Reject(() => { Write(new { schema = 1, game_directory = game, world = "civ13.dmb", port = 1714, bot = new { php, root = game, profile } }); LocalHosting.Load(launcher); }, "bot root without control.php");
         File.WriteAllText(profile, "{}");
         Reject(() => { Write(new { schema = 1, game_directory = game, world = "civ13.dmb", port = 1714, bot = new { php, root = bot, profile } }); LocalHosting.Load(launcher); }, "bot profile without http_port");
+        File.WriteAllText(profile, "[]");
+        Reject(() => LocalHosting.Load(launcher), "bot profile array instead of an object");
         Console.WriteLine($"PASS local hosting: {assertions} assertions; opt-in host.json, menu visibility, DreamDaemon/bot supervisor starts only when absent, strict profile validation, fast-forward update and 0-warning rebuild before start, shared control script.");
         return assertions;
     }

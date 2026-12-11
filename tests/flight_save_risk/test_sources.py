@@ -51,7 +51,7 @@ class FlightRiskSources(unittest.TestCase):
                       "get_dist(seat, helm) > 1", "!B.contains(seat)"):
             self.assertIn(guard, body)
         self.assertIn("return have < need && have * 2 >= need", body)
-        self.assertIn("var/tmp/mob/living/human/last_helm_operator", RISK)
+        self.assertIn("var/tmp/datum/weakref/last_helm_operator", RISK)
         self.assertIn("var/tmp/last_helm_operator_until", RISK)
         self.assertIn("last_helm_operator_until = world.time + FLIGHT_HELM_ACTIVITY", RISK)
 

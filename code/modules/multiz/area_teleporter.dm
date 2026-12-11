@@ -78,14 +78,10 @@ var/list/obj/effect/area_teleporter/AREA_TELEPORTERS = list()
 		//user.loc = loc	//Stop at teleporter location, there is nowhere to teleport to.
 		return
 	spawn(20)
-		for (var/obj/effect/area_teleporter/BT)
+		for (var/obj/effect/area_teleporter/BT in AREA_TELEPORTERS)
 			if (BT.id == id_target)
-				for(var/obj/O in get_area(src))
-					if (!O.is_teleporter)
-						if (O.persistence_set_z(BT.z) && O.is_cover == TRUE)
-							O.updateturf()
-				for(var/mob/M in get_area(src))
-					M.persistence_set_z(BT.z)
+				move_area_members(BT.z, 0, FALSE)
+				break
 
 /// Moves everything in this area up one level after a short delay, unless the area is already at its top.
 /obj/effect/area_teleporter/proc/Simple_Up()
@@ -93,11 +89,8 @@ var/list/obj/effect/area_teleporter/AREA_TELEPORTERS = list()
 		return
 	else
 		spawn(20)
-			for(var/obj/O in get_area(src))
-				if (O.persistence_set_z(O.z+1) && O.is_cover == TRUE)
-					O.updateturf()
-			for(var/mob/M in get_area(src))
-				M.persistence_set_z(M.z+1)
+			if (move_area_members(null, 1, TRUE))
+				movement_location = "UP"
 		return
 
 /// Moves everything in this area down one level after a short delay, unless the area is already at its bottom.
@@ -106,9 +99,81 @@ var/list/obj/effect/area_teleporter/AREA_TELEPORTERS = list()
 		return
 	else
 		spawn(20)
-			for(var/obj/O in get_area(src))
-				if (O.persistence_set_z(O.z-1) && O.is_cover == TRUE)
-					O.updateturf()
-			for(var/mob/M in get_area(src))
-				M.persistence_set_z(M.z-1)
+			if (move_area_members(null, -1, TRUE))
+				movement_location = "DOWN"
 		return
+
+/// Moves this area's members to level target_z, or by dz levels when target_z is null.
+/// keep_teleporters moves the area's teleporters along too, as the ship shuttle's up/down does.
+/// Every destination is checked first, so a missing level or a save in progress moves nobody.
+/// A member refused part-way (a save started by a move's callbacks) is retried shortly after,
+/// so the area never stays split. Returns TRUE when the batch started, FALSE when refused.
+/obj/effect/area_teleporter/proc/move_area_members(target_z, dz, keep_teleporters)
+	for (var/obj/O in get_area(src))
+		if (keep_teleporters || !O.is_teleporter)
+			if (!area_member_can_move(O, target_z, dz))
+				return FALSE
+	for (var/mob/M in get_area(src))
+		if (!area_member_can_move(M, target_z, dz))
+			return FALSE
+	var/list/left = list()
+	var/failed = 0
+	for (var/obj/O in get_area(src))
+		if (keep_teleporters || !O.is_teleporter)
+			if (area_member_move(O, target_z, dz))
+				if (O.is_cover == TRUE)
+					O.updateturf()
+			else
+				left += list(O)
+				failed++
+	for (var/mob/M in get_area(src))
+		if (!area_member_move(M, target_z, dz))
+			left += list(M)
+			failed++
+	if (failed)
+		addtimer(CALLBACK(src, PROC_REF(retry_area_members), left, target_z, dz, 1), 50) // 5 seconds
+	return TRUE
+
+/// Returns the turf member would land on for target_z or dz, or null when that level has none.
+/obj/effect/area_teleporter/proc/area_member_destination(atom/movable/member, target_z, dz)
+	var/turf/T = get_turf(member)
+	if (!T)
+		return null
+	var/new_z = target_z
+	if (isnull(new_z))
+		new_z = T.z + dz
+	return locate(T.x, T.y, new_z)
+
+/// Returns TRUE when member has a destination and the save guard lets it move there now.
+/obj/effect/area_teleporter/proc/area_member_can_move(atom/movable/member, target_z, dz)
+	var/turf/D = area_member_destination(member, target_z, dz)
+	if (!D)
+		return FALSE
+	return persistence_movement_allowed(member, D)
+
+/// Moves member to its destination. Returns TRUE when it moved.
+/obj/effect/area_teleporter/proc/area_member_move(atom/movable/member, target_z, dz)
+	var/turf/D = area_member_destination(member, target_z, dz)
+	if (!D)
+		return FALSE
+	return member.persistence_set_loc(D)
+
+/// Finishes a batch whose members were refused part-way, retrying every few seconds for about a minute.
+/obj/effect/area_teleporter/proc/retry_area_members(list/left, target_z, dz, attempt)
+	var/list/still_left = list()
+	for (var/atom/movable/member in left)
+		if (QDELETED(member))
+			continue
+		if (area_member_move(member, target_z, dz))
+			if (isobj(member))
+				var/obj/O = member
+				if (O.is_cover == TRUE)
+					O.updateturf()
+		else
+			still_left += member
+	if (!still_left.len)
+		return
+	if (attempt >= 12)
+		log_debug("Area teleporter [id] left [still_left.len] member(s) behind after [attempt] retries.")
+		return
+	addtimer(CALLBACK(src, PROC_REF(retry_area_members), still_left, target_z, dz, attempt + 1), 5 SECONDS)

@@ -228,6 +228,37 @@
 	B.update_icon()
 	return B
 
+// Compact bags keep their existing wire format. A character slot or cargo ID
+// associates an optional set of dyes with the bag that actually crossed.
+/proc/region_travel_record_bag_style(list/styles, key, obj/item/I, kind)
+	if(islist(styles) && I.bag_style && copytext(kind, 1, 5) == "bag:" && bag_style_kind(I))
+		styles[key] = I.bag_style
+
+/proc/region_travel_restore_bag_style(list/styles, key, obj/item/I, kind)
+	if(!islist(styles) || copytext(kind, 1, 5) != "bag:" || !bag_style_kind(I)) return
+	var/style = styles[key]
+	// At most three #rrggbb zones separated by vertical bars.
+	if(istext(style) && length(style) <= 23)
+		I.bag_style = bag_style_text(bag_style_colors(I, style))
+		I.bag_style_refresh()
+
+// A missing or invalid maker record leaves the reconstructed bag at its defaults.
+/proc/region_travel_restore_bag_craft(obj/item/I, list/record)
+	if(!islist(record) || record.len != 4 || !("crafted_by" in record)) return
+	var/maker = record["crafted_by"]
+	var/masterwork = record["masterwork"]
+	var/maker_quality = record["maker_quality"]
+	var/crafting_quality = record["crafting_quality"]
+	if(!isnull(maker) && (!istext(maker) || length(maker) > 63)) return
+	if(!isnum(masterwork) || !(masterwork in list(FALSE, TRUE))) return
+	if(!isnum(maker_quality) || maker_quality < 0.5 || maker_quality > 2) return
+	if(!isnum(crafting_quality) || crafting_quality < 0.5 || crafting_quality > 2) return
+	I.crafted_by = maker
+	I.masterwork = masterwork
+	I.maker_quality = maker_quality
+	I.crafting_quality = crafting_quality
+	I.crafted_quality_changed()
+
 // list(kind, amount) for one item as a worn entry writes it, or null when it
 // cannot travel. For loads that travel beside the traveller (a pulled cart).
 /proc/region_travel_worn_entry(obj/item/I)

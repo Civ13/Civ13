@@ -36,7 +36,7 @@ jobs:
       - name: Compare original and bounded production sweep behavior
         run: |
           source "$RUNNER_TEMP/environment-byond/byond/bin/byondsetup"
-          python3 tests/environment_sweeps/run.py --byond-bin "$RUNNER_TEMP/environment-byond/byond/bin" --baseline --size 128 --areas 256 --output-metadata "$RUNNER_TEMP/environment-baseline.json"
+          python3 tests/environment_sweeps/run.py --byond-bin "$RUNNER_TEMP/environment-byond/byond/bin" --baseline --current-rules --size 128 --areas 256 --output-metadata "$RUNNER_TEMP/environment-baseline.json"
           python3 tests/environment_sweeps/run.py --byond-bin "$RUNNER_TEMP/environment-byond/byond/bin" --size 128 --areas 256 --compare-metadata "$RUNNER_TEMP/environment-baseline.json"
           python3 tests/environment_sweeps/run.py --byond-bin "$RUNNER_TEMP/environment-byond/byond/bin" --size 128 --areas 256 --negative-control yield
           python3 tests/environment_sweeps/run.py --byond-bin "$RUNNER_TEMP/environment-byond/byond/bin" --size 128 --areas 256 --negative-control overlap

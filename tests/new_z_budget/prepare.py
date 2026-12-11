@@ -45,8 +45,10 @@ def contracts():
     branch = admin.index('else if (href_list["modify_world_var"])')
     assert admin.index('if (new_z_dimension_variable(somevar))', branch) < admin.index('if (world.vars.Find(somevar))', branch)
     builder = (ROOT / 'code/game/objects/roof_stuff.dm').read_text(encoding='utf-8')
-    branch = builder.index('/obj/item/weapon/roofbuilder/attack_self')
-    assert builder.index('building_construct_roof(', branch) < builder.index('qdel(src)', branch)
+    attack = builder.split('/obj/item/weapon/roofbuilder/attack_self(mob/user)\n', 1)[1].split('\n/', 1)[0]
+    constructed = attack.index('var/obj/roof/R = building_construct_roof(')
+    failed = attack.index('\n\tif (!R)\n\t\tdone = FALSE\n\t\treturn\n', constructed)
+    assert attack.count('use_one_roofing(user)') == 1 and failed < attack.index('use_one_roofing(user)')
     config = (ROOT / 'code/datums/configuration.dm').read_text(encoding='utf-8')
     assert 'if (world_z_budget.configure(name, value))' in config
     assert 'fixture_admission' not in (ROOT / 'civ13.dme').read_text(encoding='utf-8')

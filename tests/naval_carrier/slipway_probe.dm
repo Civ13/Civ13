@@ -152,6 +152,22 @@ var/naval_runtime_error = FALSE
 		qdel(V)
 	qdel(wreck)
 
+	// A bare part of a floating deck still blocks the template launch.
+	var/list/blocking_floors = list()
+	for (var/x in 21 to 22)
+		for (var/y in 31 to 33)
+			var/obj/covers/repairedfloor/ship/obstruction = new(locate(x, y, 2))
+			obstruction.updateturf()
+			blocking_floors += obstruction
+	var/obj/structure/hull_tiller/blocker = new(locate(21, 33, 2))
+	naval_check(isnull(blocker.commission("Crossing Sloop", NORTH)), "the crossing sloop is commissioned")
+	var/turf/crossing_deck = locate(21, 31, 2)
+	var/blocked_launch = post.launch()
+	naval_check(craft_at(crossing_deck) == blocker.craft && !slipway_dense_in(crossing_deck) && istext(blocked_launch) && findtext(blocked_launch, "in the way down the ways") && post.finished(), "a floating hull on the template launch path blocks the launch")
+	qdel(blocker)
+	for (var/obj/covers/floor_to_remove in blocking_floors)
+		qdel(floor_to_remove)
+
 	// Launch: she slides 15 tiles to float clear of the shore, crew aboard.
 	var/mob/living/human/naval_probe/sailor = new(locate(10, 30, 2))
 	var/obj/structure/closet/crate/cargo = new(locate(12, 31, 2))

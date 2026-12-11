@@ -62,7 +62,7 @@ class ClockTests(unittest.TestCase):
             (60, 'Midday', (12, 0, 'PM')),
             (60, 'Night', (12, 0, 'AM')),
             (35, 'Afternoon', (3, 35, 'PM')),
-            (0, 'Dark Night', (0, 0, 'AM')),
+            (0, 'Dark Night', (12, 0, 'AM')),
             (2.5, 'Morning', (7, 2, '5 AM')),
         ):
             with self.subTest(minutes=minutes, phase=phase):

@@ -68,12 +68,12 @@
 // On top of the steam crane's raise and lower: the nearest clear deck of
 // another car, and the nearest clear ground off the track, both within reach
 // (train_crane_swings(), train_goods.dm).
-/obj/structure/workshop_machine/shear_legs/crane/steam/rail/haul_choices(atom/movable/load)
+/obj/structure/workshop_machine/shear_legs/crane/steam/rail/haul_choices(atom/movable/load, list/destination_checks = null)
 	var/list/choices = ..()
 	var/obj/structure/trains/platform/mine = train_deck_at(get_turf(src))
 	if (!mine)
 		return choices
-	return train_crane_swings(src, load, choices, mine.car_id)
+	return train_crane_swings(src, load, choices, mine.car_id, destination_checks)
 
 /obj/structure/workshop_machine/shear_legs/crane/steam/rail/examine(mob/user, distance)
 	..(user, distance)

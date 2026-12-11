@@ -2530,7 +2530,13 @@
 	qdel(W)
 
 /obj/structure/compost/attackby(var/obj/item/W as obj, var/mob/living/human/H as mob)
-	if (nitrary_mode && !is_tool(W, TOOL_WRENCH) && !is_tool(W, TOOL_HAMMER))
+	if (is_tool(W, TOOL_WRENCH))
+		wrench_action(H)
+		return TRUE
+	if (is_tool(W, TOOL_HAMMER))
+		hammer_action(H, W, 150, list("/obj/item/stack/material/woodplank"), list(7))
+		return TRUE
+	if (nitrary_mode)
 		nitrary_feed(W, H)
 		return TRUE
 	if (current>=10)
@@ -2539,12 +2545,6 @@
 	if (istype(W, /obj/item/weapon/reagent_containers/food) || istype(W, /obj/item/stack/dung) || compost_stack_units_per_credit(W))
 		H.drop_item(src.loc)
 		auto_load(H)
-		return TRUE
-	if (is_tool(W, TOOL_WRENCH))
-		wrench_action(H)
-		return TRUE
-	if (is_tool(W, TOOL_HAMMER))
-		hammer_action(H, W, 150, list("/obj/item/stack/material/woodplank"), list(7))
 		return TRUE
 	to_chat(H, "<span class='warning'>\the [W] is not suitable for compost.</span>")
 
@@ -2821,14 +2821,20 @@
 			icon_state = "primitive_sawmill"
 		sawmill_sawdust(current_material) // particle_board.dm
 		qdel(current_material)
-		var/obj/item/stack/this_production = new current_work.type(null, current_work.amount, FALSE) //deleting and creating for sterilization effect (we need really new object)
-		current_user.put_in_active_hand(this_production)
-		qdel(current_work)
+		var/plank_amount = current_work.amount
 		if (current_user.give_exp(list("crafting","dexterity"), list(67,33), work_time_amount) == -2)
-			var/newamount = clamp(ceil(this_production.amount/2+rand(1,ceil(this_production.amount/2))),ceil(this_production.amount/2),this_production.amount)
-			if (newamount < this_production.amount)
-				to_chat(current_user, "<span class='bad'>You produced [this_production.amount - newamount] less [this_production.name] due epic fail.</span>")
-				this_production.amount = newamount
+			var/half = ceil(plank_amount / 2)
+			var/reduced_amount = clamp(half + rand(1, half), half, plank_amount)
+			if (reduced_amount < plank_amount)
+				to_chat(current_user, "<span class='bad'>You produced [plank_amount - reduced_amount] less [current_work.name] due epic fail.</span>")
+				plank_amount = reduced_amount
+		var/turf/output_site = get_turf(current_user)
+		var/stack_limit = current_work.max_amount
+		for (var/remaining = plank_amount; remaining > 0; remaining -= stack_limit)
+			var/obj/item/stack/pile = new current_work.type(output_site, min(remaining, stack_limit), FALSE)
+			if (remaining != plank_amount || !current_user.put_in_active_hand(pile))
+				pile.loft_item_settle(current_user)
+		qdel(current_work)
 		current_user.adjust_mood(-(work_time_amount*MOOD_LOSS_PER_DECISECOND_OF_MENTAL_WORK*0.67), "hard work")
 		current_user.adjust_mood(-(work_time_amount*MOOD_LOSS_PER_DECISECOND_OF_PHYSICAL_WORK*0.33), "hard work")
 		current_user.stats["stamina"][1] -= work_time_amount*STAMINA_LOSS_BASE_PER_DECISECOND_SDS_OF_WORK*0.33

@@ -240,6 +240,11 @@
 /client/New(TopicData)
 	if(istext(TopicData) && length(TopicData) <= 4096)
 		var/list/options = params2list(TopicData)
+		var/return_ticket = options["event_return_ticket"]
+		if(istext(return_ticket) && length(return_ticket) == 32 && !region_event_world())
+			pending_event_return = return_ticket
+		if("event_arrival" in options)
+			region_event.accept_arrival(ckey, options["event_arrival"])
 		if(region_gateway_here())
 			gateway_character_lobby = options["character_lobby"] == "1"
 			gateway_public_overview = options["world_overview"] == "1" && region_gateway_overview_allowed(src)
@@ -252,7 +257,9 @@
 	if((!address || region_relay_ip_loopback(address)) && shard_group.relay_on())
 		relay_address = shard_group.relay_lookup(src)
 	relay_checked = TRUE
-	return ..()
+	. = ..()
+	if(src && mob && pending_event_return && !map_storage.character_recovery_unready())
+		apply_pending_event_return()
 
 // Join, Go there and Refresh links of the Regions panel and the home notice.
 /client/Topic(href, href_list, hsrc)

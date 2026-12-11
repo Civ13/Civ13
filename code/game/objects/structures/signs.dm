@@ -30,6 +30,8 @@
 		//var/icon/I = icon('icons/obj/decals.dmi', icon_state)
 		//S.icon = I.Scale(24, 24)
 		S.sign_state = icon_state
+		S.mounted_dir = dir
+		S.set_dir(dir)
 		S.signpost_all_directions = istype(src, /obj/structure/sign/signpost/everywhere)
 		to_chat(user, "You unfasten \the [S] with your [tool].")
 		qdel(src)
@@ -41,6 +43,7 @@
 	icon = 'icons/obj/decals.dmi'
 	w_class = ITEM_SIZE_NORMAL		//big
 	var/sign_state = ""
+	var/mounted_dir = SOUTH // The sign face keeps its direction when the loose item moves.
 	var/signpost_all_directions = FALSE
 	value = 0
 /obj/item/sign/attackby(obj/item/tool as obj, mob/user as mob)	//construction
@@ -51,7 +54,9 @@
 				return TRUE
 			var/obj/structure/sign/S
 			// Loose signposts already store the pole state, including in older saves.
-			if (sign_state == "signpost_pole" && signpost_all_directions)
+			if (sign_state == "mcd-pole" && icon == 'icons/obj/decals.dmi')
+				S = new /obj/structure/sign/mcd/pole(user.loc)
+			else if (sign_state == "signpost_pole" && signpost_all_directions)
 				S = new /obj/structure/sign/signpost/everywhere(user.loc)
 			else if (sign_state == "signpost_pole")
 				S = new /obj/structure/sign/signpost(user.loc)
@@ -67,6 +72,7 @@
 				if ("West")
 					S.pixel_x = -32
 				else return
+			S.set_dir(mounted_dir)
 			S.name = name
 			S.desc = desc
 			S.icon = icon
@@ -206,7 +212,7 @@
 /obj/structure/sign/abashiri/solitary
 	name = "Kodoku"
 	desc = "Kodoku (Solitary)."
-	icon_state = "wing3"
+	icon_state = "solitary"
 
 /obj/structure/sign/japsign
 	name = "street sign"

@@ -4,6 +4,7 @@
 #define OPPOSITE_DIR(D) turn(D,180)
 #define ON_BORDER 1
 /world
+	visibility = 0
 	maxx = 8
 	maxy = 8
 	maxz = 1
@@ -169,3 +170,13 @@
 // Stamina outcomes are covered by the full-world weighted stamina probe.
 /proc/resource_power_delay(mob/user, delay, base_cost)
 	return delay
+
+// The fixture miner has no loose hair penalty and works on a single storey.
+/mob/living/human/proc/hair_dusty_work_delay(delay)
+	return delay
+/proc/storey_out_of_reach(atom/A, atom/B)
+	return FALSE
+
+/mob/living/human/var/finished_mining = 0
+/proc/resource_work_finished(mob/living/human/miner)
+	miner.finished_mining++

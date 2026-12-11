@@ -29,6 +29,8 @@ var/mouse_runtime_error = FALSE
 	OpenPort("none")
 	try
 		GLOB.all_observable_events = list()
+		GLOB.event_sources_count = list()
+		GLOB.event_listen_count = list()
 		GLOB.moved_event = new
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
@@ -45,6 +47,8 @@ var/mouse_runtime_error = FALSE
 		mouse_burrow_target_checks()
 		mouse_food_checks()
 		mouse_cat_checks()
+		mouse_pet_storey_checks()
+		mouse_litter_cap_checks()
 		mouse_trap_checks()
 		mouse_bait_flea_checks()
 	catch(var/exception/e)
@@ -284,6 +288,64 @@ var/mouse_runtime_error = FALSE
 	qdel(feeder)
 	qdel(H)
 	qdel(B)
+
+// A loft and its room below share one BYOND turf.
+/proc/mouse_pet_storey_checks()
+	var/turf/site = locate(18, 4, 1)
+	var/obj/structure/loft/loft = new(site)
+	for (var/pet_type in list(/mob/living/simple_animal/pet/cat, /mob/living/simple_animal/pet/dog))
+		for (var/pet_up in 0 to 1)
+			for (var/mouse_up in 0 to 1)
+				var/mob/living/simple_animal/pet/P = new pet_type(site)
+				var/mob/living/simple_animal/mouse/M = new(site)
+				if (pet_up)
+					P.npc_loft_board(loft)
+				if (mouse_up)
+					M.npc_loft_board(loft)
+				mouse_check(P.loc == M.loc && storey_of(P) == pet_up && storey_of(M) == mouse_up, "[P] on floor [pet_up] and mouse on floor [mouse_up] share a turf")
+				P.Life()
+				if (pet_up == mouse_up)
+					mouse_check(M.stat == DEAD, "[P] catches a mouse on its own floor [pet_up]")
+				else
+					mouse_check(M.stat == CONSCIOUS, "[P] on floor [pet_up] leaves the mouse on floor [mouse_up] unharmed")
+				qdel(P)
+				qdel(M)
+	qdel(loft)
+
+// Keep the normal one-percent litter roll deterministic when Life reaches it.
+/mob/living/simple_animal/pet/cat/litter_probe
+	var/litter_seed
+
+/mob/living/simple_animal/pet/cat/litter_probe/mouser_try_litter(now = trap_now_minutes())
+	rand_seed(litter_seed)
+	return ..(now)
+
+/proc/mouse_litter_cap_checks()
+	var/turf/site = locate(2, 2, 1)
+	var/mob/living/simple_animal/pet/cat/litter_probe/parent = new(site)
+	var/mob/living/simple_animal/pet/cat/mate = new(locate(3, 2, 1))
+	for (var/seed in 1 to 1000)
+		rand_seed(seed)
+		if (prob(1))
+			parent.litter_seed = seed
+			break
+	mouse_check(parent.litter_seed, "a repeatable successful litter roll is available")
+	var/mob/living/simple_animal/pet/cat/kitten/last_kitten
+	for (var/i in 1 to 10)
+		last_kitten = new(locate(19, 19, 1))
+	parent.Life()
+	mouse_check(isnull(parent.last_litter) && !locate(/mob/living/simple_animal/pet/cat/kitten) in site, "twelve living cats prevent a litter even on a successful roll")
+	last_kitten.death()
+	mouse_check(last_kitten.stat == DEAD && isturf(last_kitten.loc), "the twelfth cat leaves a corpse in the world")
+	parent.Life()
+	var/mob/living/simple_animal/pet/cat/kitten/newborn = locate() in site
+	mouse_check(newborn && newborn.stat == CONSCIOUS && parent.last_litter && parent.last_litter == mate.last_litter, "eleven living cats and one corpse allow a kitten and start both parents' cooldowns")
+	if (newborn)
+		qdel(newborn)
+		parent.Life()
+		mouse_check(!locate(/mob/living/simple_animal/pet/cat/kitten) in site, "reopening the slot during the litter cooldown does not produce another kitten")
+	for (var/mob/living/simple_animal/pet/cat/C in mouser_cat_list.Copy())
+		qdel(C)
 
 /proc/mouse_trap_checks()
 	mouse_clear(1, 1, 20, 20)

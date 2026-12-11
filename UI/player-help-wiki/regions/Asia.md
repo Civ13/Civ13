@@ -33,7 +33,7 @@ Asia's west edge joins two lands: its northern part leads to Europe and its sout
 - **The east** is temperate and well watered, with long rivers running down to the sea and islands off the coast.
 - **The south and south-east** are hot savanna and monsoon jungle, broken into peninsulas and island chains.
 - **Mountains** are everywhere in the middle. Mined-out mountain floor keeps giving stone and regrowing ore seams (see [Old mountain floor and ore seams](../guides/Guide_to_Resource_Extraction.md#old-mountain-floor-and-ore-seams)).
-- **No diving.** There is no seabed level under the sea, so submarines stay on the surface, and aircraft carriers and freighters with a hold below the waterline need [Gaia](../maps/Gaia.md).
+- **Diving.** There is no seabed level under the sea: divers go down through the water itself (see [Diving off other lands](../guides/Guide_to_Boats.md#diving-off-other-lands)). Submarines stay on the surface, and aircraft carriers and freighters with a hold below the waterline need [Gaia](../maps/Gaia.md).
 
 ## Resources
 

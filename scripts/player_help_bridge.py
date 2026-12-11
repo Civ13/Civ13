@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'cc63b2e7eeb00441b1c05c78c8d3fd3f758e3efe'
+WIKI_REVIEWED_REVISION = 'bc682582fa8c691038a53aeb04a389ca771e09d6'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -129,7 +129,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Knowing_People.md': ('64d10a570b98a8f2d874806a0d7e618106aa6e9e04a9de29c3ff3752464f0cff', 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record'),
     'guides/Guide_to_Criminal_Investigation.md': ('b7f0c32c2471a6140ecae69eb9abf053250c03e64443833c5e4d6f94d2e3c18c', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('6fd0e1fe09497cffdba1a233d7c91785192c7be2f6606a8caac159fbc2e63f0a', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
-    'guides/Guide_to_Construction.md': ('fc22fdc6c828e2d2d16b18a5a3da6b0d7bac7af3a1bc6b33da273af8542ceec6', 'construction build building walls roof floor'),
+    'guides/Guide_to_Construction.md': ('adb6775cb3e2b3973c8cc67ac116c6d5b4d5e69ad9201b8c75147b5bfaa22591', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('3a57a2e63a23c2f52ee24ec9d668a49b7b921198c893784c263838d63937fc2a', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
     'guides/Guide_to_Cooking.md': ('d52a5dbb7c66e67cef1392f8f5847befc5a90690928cc80f587e6e0d4ab153eb', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
@@ -184,7 +184,7 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('956b371e78400187a4258215d4e0c8e4d2f638380a2769abdd02115d4dcbdbd8', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
+    'guides/Guide_to_Boats.md': ('db76e47e648c2a10dc93fd23a7f9b2cc4eacba2a69352e6bf8193f811baac619', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
     'guides/Guide_to_Aircraft.md': ('328166d10fe84c7985a3240d11c47ee5c8fcc54fd459ef7e31df892f855ad7a7', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
@@ -195,7 +195,7 @@ WIKI_REVIEWED_GUIDES = {
     'Crafting_Skill_Level_Requirements.md': ('2fca6dcd694c88a8c7c06dc16738beb7e84ba71a38dfecbed62110e7c48b81ea', 'crafting skill level levels requirement requirements unlock'),
     'Food_Decay_Times.md': ('f5c43032ed26fac5c67b066093ee584f00a3bf0046a459c063bcf483cda44e22', 'food decay rot spoil spoils spoiled expire expires lasts preserve storage'),
     'Miscellaneous_Crafting.md': ('cddb3e9f787ae59b394fc6cfdb77fdb3b43293cf5467c86ce4ba391c2ceefae7', 'miscellaneous crafting misc items dress dresses dressmaking tailoring tailor tailored sew sewing pattern patterns design clothes shirt gown cloak sleeves collar dye dyes wool linen fabric book hat hats headwear beret veil gloves boots shoes belt sash backpack satchel quiver bandolier restyle alteration alter candle candles'),
-    'maps/The_Americas.md': ('3ccbcaa5327bda54bb5bd24a8a6eb5d43b1056720f94c92d46f50d0fd2c55a76', 'americas america north south isthmus mainland persistent map world hills tamping grading rammer'),
+    'maps/The_Americas.md': ('299dd63f8556b8ae1604537e79302affc80f2097d3cf8fb7e21ba773def3d91e', 'americas america north south isthmus mainland persistent map world hills tamping grading rammer'),
     'regions/Regions.md': ('6953a908c15ea268c9c3d0a83718be1ecf2570adaa504dd63be165e6f7ac5391', 'regions region lands land worlds world europe africa asia oceania greenland antarctica continents travel climate peoples'),
     'maps/Gaia.md': ('2a6589b6c6eb802941b7218d02eade8f2945c99afc0610590c1dabc7c70016b1', 'gaia map world underground'),
     'maps/Nomads_Maps.md': ('c147d3814f69108cea4ba1a4bfdfc30ff1c7493b4c3ac7ddd83f62f46a737536', 'nomads maps map terrain biome biomes'),
@@ -227,7 +227,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Pottery_and_Lime.md': ('d2a6d3a7f3a27d20862528dfbbb8184ef889d84d5d4cc304cf9c6526605cb365', 'pottery potter wheel brick bricks mould bench lime kiln quicklime bellows glassblowing glass mason saw line shaft gear box clutch steam engine hopper'),
     'guides/Guide_to_Quicksilver_Crafts.md': ('a00df82d17e266c222ab1dfb3a28d8523a975ff41af7285ae0d0d9a395f5b6ba', 'quicksilver mercury barometer thermometer mirror silvering felt hat'),
     'guides/Guide_to_Resins_and_Fabrics.md': ('c53bb2ddb96ca835f5169abd6ce82bd1544782585b489e5a66db7af94d8693e7', 'resin resins pitch tar turpentine rubber latex silk silkworm fabric fabrics waxed cloth oilcloth laminate'),
-    'guides/Guide_to_Space_Stations.md': ('85b9e2d51e83174ba06b13ab5931ea3d452539b7cfe670f39615763b8c42201b', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
+    'guides/Guide_to_Space_Stations.md': ('705dc357bbbad38a17c6c0672d40691eab29c643d7b398ed3041a622cd386f38', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
     'guides/Guide_to_Underwater_Bases.md': ('099f7b05693e16008ab5ceaa750df12311b04dc568fa52f8106f78a91e1a79b6', 'underwater base bases seabed habitat moon pool bilge pump flooding flood marker buoy seabed works subsea cable gland landing station'),
     'guides/Guide_to_Rockets.md': ('b43a7f08ad4a310143992cd07b571d3381e6839ed32540bce32eb0c5d87e17c4', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
     'guides/Guide_to_Vehicle_Maintenance.md': ('4a74c030aab794245fc4e498dac07c2c132b969905c31e30426b2dd29b4f782f', 'vehicle maintenance repair repairs fix mend worn wear broken wheel wheels tyre tire tyres track tracks jack jacks battery crank headlight headlights car door window windshield panel fuel leak snow chains mud tyre run-flat grousers armour plate turret gun mount inspect vehicle inspect airship inspect train inspect ship inspect spacecraft inspect lander landing gear propeller rotor canopy airscrew bicycle motorcycle carriage thrusters lander legs engine bell'),
@@ -236,7 +236,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Trapping.md': ('fc6cef498c71f3f42acbab1129fb66817fbb6e7c6c022f14244ed993d343839a', 'trapping trap traps snare snares deadfall fish weir pit trap rabbit fox catch'),
     'guides/Guide_to_Travel.md': ('59f802e8ad6afbf0a4c0f44f36433015a6b255772234607414370753aafe15f9', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
     'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
-    'guides/Guide_to_the_Moon.md': ('6b8dfeb3478e6a081c8b2a0e37a2a59475518c2ac28629e2b824a65b2ee31e05', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
+    'guides/Guide_to_the_Moon.md': ('231fda8b1b15c2dc7b0bc1bde322b4752003c7482653a24916f3eab99addcfd1', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
     'guides/Guide_to_Crafting.md': ('5c96d25dcc0216311cc3fa6f6238ee70043a6c28232f32216ac2fa7c5fa1e58b', 'crafting craft recipes workbench materials items make build vehicle designer'),
     'guides/Guide_to_Metallurgy.md': ('6506259891889f7993e53953c429a60a6613403d3552729352910d58bb6076fd', 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge'),
     'Starter_Guide.md': ('6dcfc951f4f703f11a353828067eb840eea80527cb1b3a18350537612e540918', 'starter guide beginner basics first steps controls interface intents'),
@@ -247,12 +247,12 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/TDM_Barracks.md': ('08489cbf7492237715a48c87eb7411d405e97a54e733559948043c4695e439d0', 'tdm barracks loadout class classes kit unlock team deathmatch'),
     'gamemodes/The_Art_of_the_Deal.md': ('bb737680691d936f1ce0aab3c4e19e8e7ccfe352319b8d7096a30482a5844957', 'art of the deal business corporation corporations disks money mode'),
     'gamemodes/subcom.md': ('3392591190a1714b9e2930194c127349382cf1f07ab0146dd08556e88c78aeee', 'subcom subcom13 submarine command mode'),
-    'regions/Europe.md': ('3d537cead39927c5de7097c90369c46b98079495cb0fc5aa4554d713357c591b', 'europe european land region continent climate resources coal calamine'),
-    'regions/Africa.md': ('69403e0a66370229e7621242d93c0f083c31c08e9060ad64f525eac0da29e689', 'africa african land region continent climate resources desert savanna'),
-    'regions/Asia.md': ('0e4ecaaee3c6a2abf65a3ba6b974e7e3f3396f8006c714b0961603f8ce6cffde', 'asia asian land region continent climate resources steppe'),
-    'regions/Oceania.md': ('3a19a7841eefc7adc1ca804b9dd1fc9688b9585c0edc9bdf8440260c56de768f', 'oceania australia islands pacific land region climate resources'),
-    'regions/Greenland.md': ('8e06f1f914a4ecafd1b6de468f43bbd2888519b5bcf9e309013d1601adcb0286', 'greenland arctic ice land region climate resources'),
-    'regions/Antarctica.md': ('243138c25bec2baa1bb66a639dfd845b7bf696f60dbd66c9f2d0b8327ce92059', 'antarctica antarctic ice south pole land region climate resources'),
+    'regions/Europe.md': ('12a774faf93887ae139c3669f556769c542d839c61a2d97b23dc9252c2378cbc', 'europe european land region continent climate resources coal calamine'),
+    'regions/Africa.md': ('ed9f0587e6766103e877d931eef204605baf9de3e34b89958dcbd41928c930ee', 'africa african land region continent climate resources desert savanna'),
+    'regions/Asia.md': ('283802a90ea2df3899485eac7fd2525291c3158ef2ca5886ff8100208ea6459e', 'asia asian land region continent climate resources steppe'),
+    'regions/Oceania.md': ('38702d470b8b340a0cedd753e86700b0b5879c026955f7cf10f38af5fd54ba81', 'oceania australia islands pacific land region climate resources'),
+    'regions/Greenland.md': ('6c09bc1990a9bb18c48e8e9647f38eafc1fec27b565c5f5b3d919854db0c597f', 'greenland arctic ice land region climate resources'),
+    'regions/Antarctica.md': ('620557aa612441cb655d1ec021a8349ee8f9e3501247519a89a90101376ebd72', 'antarctica antarctic ice south pole land region climate resources'),
     'guides/Guide_to_Pouches_and_Gemstones.md': ('7e142561f68318474ee766dc8adfe07ac1bed831a0eebf8b026894fb9c67cb46', 'pouch pouches belt belts lanyard necklace gem gems gemstone gemstones jewel jewellery jewelry cut polish marble'),
 }
 # Pages left out on purpose; `agent_preflight.py wiki-pins` does not list them as unpinned.

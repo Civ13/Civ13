@@ -118,6 +118,8 @@ var/TOD_loop_started = FALSE
 				ampm = "AM"
 			if (hr>12)
 				hr -= 12
+	if (!hr)
+		hr = 12
 	var/str_min = "[min]"
 	var/str_hr = "[hr]"
 	if (min < 10)

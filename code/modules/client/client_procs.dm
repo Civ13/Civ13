@@ -377,6 +377,9 @@
 		los_context.retire()
 	if(CIV13_ROOT_TREE_PRESENTATION && root_tree_presenter)
 		root_tree_presenter.retire()
+	var/mob/living/human/designer = mob
+	if (istype(designer))
+		designer.retire_train_designer()
 	begin_agent_disconnect_protection()
 	if (mob)
 		var/datum/subtile_pull_pair/paired_move = subtile_pull_ownership.owners[mob]

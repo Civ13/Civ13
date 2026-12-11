@@ -1042,7 +1042,11 @@
 	powerneeded = 0
 	var/on = TRUE
 
-	New()
+	on_runtime_spawn()
+		..()
+		update_power_look()
+
+	after_load()
 		..()
 		update_power_look()
 

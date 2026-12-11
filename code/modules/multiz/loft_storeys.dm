@@ -1906,9 +1906,13 @@ var/global/list/loft_treads = null
 	else if (loft_item)
 		loft_item_lift()
 
-/// Gives rest, split off this item's heap, the same storey as this item.
+/// Keeps a piece split off this item on the same storey, including aboard an airborne craft.
 /obj/item/proc/loft_item_copy_to(obj/item/rest)
-	if (!loft_item || !rest)
+	if (!rest)
+		return
+	if (aloft_aboard(src) && aloft_carrier_holds(aloft_in, rest))
+		aloft_mark(rest, aloft_in)
+	if (!loft_item)
 		return
 	rest.loft_item = TRUE
 	rest.invisibility = invisibility

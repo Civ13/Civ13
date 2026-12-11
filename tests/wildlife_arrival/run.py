@@ -1,12 +1,13 @@
 """Native wildlife arrival-timing acceptance (#3509).
 
 Builds a temporary copy of civ13.dme with tests/wildlife_arrival/probe.dm,
-runs it once in DreamDaemon from a fresh directory (no client, localhost only)
+runs it once in DreamDaemon from a fresh directory (no client, closed port)
 and checks that the sub-tile walker reaches a target no later than one server
 tick after the legacy native walk_towards() at every tested lag, and keeps the
 same average step period. Generated sources are removed afterwards.
 """
 import argparse
+from collections import Counter
 import json
 from pathlib import Path
 import shutil
@@ -18,10 +19,20 @@ REPO = Path(__file__).resolve().parents[2]
 PROBE = '\n#include "tests\\wildlife_arrival\\probe.dm"\n'
 
 
-def check(rows):
+def check(rows, *, full_run=False):
     """Return failure strings for probe rows; empty means pass."""
-    if not rows or 'error' in rows[0]:
-        return ['probe error: ' + (rows[0].get('error', 'no rows') if rows else 'no rows')]
+    if not rows:
+        return ['probe error: no rows']
+    errors = [f"probe error: {row['error']}" for row in rows if 'error' in row]
+    if errors:
+        return errors
+    cases = {(r['lag'], r['move_target_at']) for r in rows}
+    if full_run:
+        cases = {(lag, moved) for lag in (1, 2, 3, 3.5, 4, 5) for moved in (-1, 10)}
+    expected = Counter((lag, moved, mode) for lag, moved in cases for mode in (0, 1))
+    observed = Counter((r['lag'], r['move_target_at'], r['subtile']) for r in rows)
+    if observed != expected:
+        return [f'incomplete or duplicate walk comparison: missing {dict(expected - observed)}, extra {dict(observed - expected)}']
     failures = []
     legacy = {(r['lag'], r['move_target_at']): r for r in rows if not r['subtile']}
     for row in (r for r in rows if r['subtile']):
@@ -49,13 +60,14 @@ def check(rows):
         if len(row['entries']) != len(base['entries']):
             failures.append(f'{key}: {len(row["entries"])} turf entries vs legacy {len(base["entries"])}')
         steps = row['entries'][:8]
-        if len(steps) > 1:
-            # Mean cadence over the first eight tiles, before any reaction.
-            period = (steps[-1] - steps[0]) / (len(steps) - 1)
-            legacy_steps = base['entries'][:8]
-            legacy_period = (legacy_steps[-1] - legacy_steps[0]) / (len(legacy_steps) - 1)
-            if period > legacy_period + 0.01:
-                failures.append(f'{key}: mean step {period:.3f} ds slower than legacy {legacy_period:.3f} ds')
+        legacy_steps = base['entries'][:8]
+        if len(steps) < 8 or len(legacy_steps) < 8:
+            failures.append(f'{key}: too few turf entries to measure the first eight steps')
+            continue
+        period = (steps[-1] - steps[0]) / (len(steps) - 1)
+        legacy_period = (legacy_steps[-1] - legacy_steps[0]) / (len(legacy_steps) - 1)
+        if period > legacy_period + 0.01:
+            failures.append(f'{key}: mean step {period:.3f} ds slower than legacy {legacy_period:.3f} ds')
     return failures
 
 
@@ -83,22 +95,27 @@ def main():
         shutil.copy2(source.with_suffix('.dmb'), output / 'probe.dmb')
         shutil.copy2(source.with_suffix('.rsc'), output / 'probe.rsc')
         shutil.copytree(REPO / 'config', output / 'config')
+        with (output / 'config/config.txt').open('a', encoding='utf-8') as config:
+            config.write('\nHUB NO\n')
         with (output / 'stdout.log').open('w') as out:
-            subprocess.run([str(args.byond_bin / 'DreamDaemon'), 'probe.dmb', '-trusted', '-ip', '127.0.0.1', '-log', 'startup.log'],
-                           cwd=output, stdout=out, stderr=subprocess.STDOUT, timeout=args.deadline)
+            daemon = subprocess.run(
+                [str(args.byond_bin / 'DreamDaemon'), 'probe.dmb', 'none', '-ip', '127.0.0.1', '-invisible', '-close', '-trusted', '-log', 'startup.log'],
+                cwd=output, stdout=out, stderr=subprocess.STDOUT, timeout=args.deadline)
     finally:
         for path in created:
             if path.exists():
                 path.unlink()
     result = output / 'result.json'
     if not result.exists():
-        raise SystemExit('No result.json; see ' + str(output))
+        raise SystemExit(f'No result.json (DreamDaemon exit {daemon.returncode}); see {output}')
     rows = json.loads(result.read_text())
     for row in rows:
         if 'error' not in row:
             print(('subtile' if row['subtile'] else 'legacy '), 'lag', row['lag'], 'target moved' if row['move_target_at'] >= 0 else 'still target',
                   'arrived', round(row['arrived'], 2))
-    failures = check(rows)
+    failures = check(rows, full_run=True)
+    if daemon.returncode:
+        failures.append(f'DreamDaemon exited with status {daemon.returncode}')
     for failure in failures:
         print('FAIL', failure)
     print('PASS' if not failures else 'FAILED', '-', output)
