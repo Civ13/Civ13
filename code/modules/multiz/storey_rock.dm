@@ -227,7 +227,7 @@ var/global/list/rock_faces_loaded = null
 		return TRUE
 	return !bedrock && vein != rock_face_vein_at(T, storey_fitting)
 
-/// Saves this face only when it differs from what the seed makes (rock_face_kept). Call after changing its vein, bedrock or rubble.
+/// Marks this face for the next world save (should_save) only when it differs from what the seed makes (rock_face_kept); saves nothing itself. Call after changing its vein, bedrock or rubble.
 /obj/structure/rock_face/proc/rock_face_kept_update()
 	should_save = rock_face_kept()
 

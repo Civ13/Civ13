@@ -1648,7 +1648,9 @@ var/global/world_save_notice_started = null
 	try
 		var/made = rock_faces_restore_all()
 		if(made)
-			log_startup_progress("\tMade [made] rock faces round the dug rock in [round((world.timeofday - started) / 10, 0.1)]s.")
+			var/elapsed = world.timeofday - started
+			if(elapsed < 0) elapsed += 864000 // midnight wrap
+			log_startup_progress("\tMade [made] rock faces round the dug rock in [round(elapsed / 10, 0.1)]s.")
 	catch(var/exception/rock_error)
 		world.log << "Rock faces were not rebuilt: [rock_error]"
 

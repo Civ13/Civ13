@@ -11805,7 +11805,7 @@
 "/obj/structure/rock_art:place": ["", "Positions the rock art on its wall according to its direction."],
 "/obj/structure/rock_drop:release": ["", "Drops the stones on whoever stands below. Returns FALSE if it is not loaded."],
 "/obj/structure/rock_face:rock_face_kept": ["", "TRUE when this face is not what the land's seed makes there now (fallen rock, or a vein the rock no longer rolls), so a save must keep it."],
-"/obj/structure/rock_face:rock_face_kept_update": ["", "Saves this face only when it differs from what the seed makes (rock_face_kept). Call after changing its vein, bedrock or rubble."],
+"/obj/structure/rock_face:rock_face_kept_update": ["", "Marks this face for the next world save (should_save) only when it differs from what the seed makes (rock_face_kept); saves nothing itself. Call after changing its vein, bedrock or rubble."],
 "/obj/structure/rock_face:rock_face_look": ["", "Draws this face: bare rock, bedrock or a vein showing in it."],
 "/obj/structure/rock_face:rock_face_mine": ["mob/living/human/H, obj/item/P", "Breaks this face with pickaxe P: user gets its stone and any ore, and the gallery opens onto it. Returns TRUE when broken."],
 "/obj/structure/rocket_section:engine": ["", "Returns TRUE when this section is an engine piece."],
