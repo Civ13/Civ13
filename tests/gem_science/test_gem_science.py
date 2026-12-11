@@ -43,7 +43,7 @@ class GemScienceTest(unittest.TestCase):
             text = (ROOT / path).read_text(encoding='utf-8')
             self.assertIn('watch_reading(src)', text)
             self.assertNotIn('It is now [clock_time()]', text)
-        self.assertIn('min = round(min / 15) * 15', self.text)
+        self.assertIn('min = round(min / 15 + 0.5) * 15', self.text)
 
     def test_diamond_grit_and_lap(self):
         gems = (ROOT / 'code/modules/1713/gemstones.dm').read_text(encoding='utf-8')

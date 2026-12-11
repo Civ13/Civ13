@@ -59,12 +59,50 @@ var/tk_runtime_error = FALSE
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
 		map = new /obj/map_metadata/tk_probe
+		tk_watch_checks()
 		tk_checks()
 		tk_clock_reload_checks()
 	catch(var/exception/e)
 		tk_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = tk_checks_run, "failures" = tk_failures, "runtime_error" = tk_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
+
+/proc/tk_watch_checks()
+	var/mob/living/human/tk_fixture/reader = new(locate(2, 2, 1))
+	var/datum/agent_character/record = new
+	record.body = reader
+	agent_characters[reader] = record
+	var/obj/item/weapon/watch/pocket/watch = new(reader)
+	reader.r_hand = watch
+	for (var/list/case in list(
+		list("Afternoon", 7, "03:00 PM"), list("Afternoon", 8, "03:15 PM"),
+		list("Afternoon", 29, "03:30 PM"), list("Afternoon", 45, "03:45 PM"),
+		list("Midday", 58, "12:00 PM"), list("Night", 58, "12:00 AM"),
+		list("Midday", 118, "01:00 PM"), list("Night", 118, "01:00 AM")))
+		time_of_day = case[1]
+		game_hour = case[2]
+		record.messages.Cut()
+		watch.attack_self(reader)
+		var/list/notice = record.messages.len ? record.messages[record.messages.len] : null
+		tk_check(findtext(notice?["text"], "It is about [case[3]]."), "plain pocket watch at [clock_time()] reads about [case[3]] (got [notice?["text"]])")
+	time_of_day = "Midday"
+	game_hour = 58
+	for (var/movement in list("jewelled", "quartz"))
+		watch.jewelled = movement == "jewelled"
+		watch.quartz_movement = movement == "quartz"
+		record.messages.Cut()
+		watch.attack_self(reader)
+		var/list/notice = record.messages.len ? record.messages[record.messages.len] : null
+		tk_check(findtext(notice?["text"], "It is now 11:58 AM."), "[movement] pocket watch keeps the exact minute")
+	var/obj/item/clothing/gloves/watch/watch/wrist = new(reader)
+	reader.gloves = wrist
+	record.messages.Cut()
+	wrist.examine(reader)
+	var/saw_time = FALSE
+	for (var/list/message in record.messages)
+		if (findtext(message["text"], "It is about 12:00 PM."))
+			saw_time = TRUE
+	tk_check(saw_time, "examining a plain wristwatch gives the same rounded noon reading")
 
 /proc/tk_checks()
 	// Rough clock readings.
