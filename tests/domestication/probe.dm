@@ -70,6 +70,27 @@ var/tame_runtime_error = FALSE
 	var/mob/living/human/tame_probe/H = new(locate(3, 14, 1))
 	var/datum/agent_character/tame_cattle_namer/namer = new
 	agent_characters[H] = namer
+	var/mob/living/simple_animal/goat/goat = new(site)
+	usr = H
+	namer.pet_label = "   "
+	goat.name_pet()
+	tame_check(goat.name == initial(goat.name), "blank input preserves an unnamed goat's original name")
+	namer.pet_label = "  Hazel  "
+	goat.name_pet()
+	tame_check(goat.name == "Hazel", "the goat can still be named after a blank attempt")
+	namer.pet_label = "Maple"
+	goat.name_pet()
+	tame_check(goat.name == "Hazel", "a named goat retains its one-time name")
+	qdel(goat)
+	var/mob/living/simple_animal/complex_animal/dog/german_shepherd/dog = new(site)
+	dog.owner = H
+	namer.pet_label = "Fennel"
+	dog.name_pet()
+	tame_check(dog.name == "Fennel", "an owner can give the dog a name")
+	namer.pet_label = ""
+	dog.name_pet()
+	tame_check(dog.name == "Fennel", "an empty response preserves the dog's current name")
+	qdel(dog)
 	for (var/path in list(/mob/living/simple_animal/cattle/cow, /mob/living/simple_animal/cattle/bull))
 		var/mob/living/simple_animal/cattle/C = new path(site)
 		sleep(7)
