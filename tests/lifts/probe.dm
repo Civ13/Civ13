@@ -34,6 +34,13 @@
 /mob/living/human/lf_fixture/adjustBruteLoss(amount)
 	return
 
+/obj/structure/lf_refuse_storey
+	anchored = FALSE
+
+/obj/structure/lf_refuse_storey/storey_fitting_put(storey)
+	if (storey != -1)
+		return ..()
+
 /obj/structure/lift_platform/iron/lf_probe
 	var/requests = 0
 
@@ -284,6 +291,7 @@ var/lf_runtime_error = FALSE
 	var/obj/structure/trains/storage/miningcart/C = new(west)
 	C.set_dir(EAST)
 	var/obj/item/stack/ore/iron/load = new(C.storage, 6)
+	var/obj/item/stack/rods/loose = new(shaft, 2)
 	var/mob/living/human/lf_fixture/H = new(locate(7, 4, 1))
 	H.dir = EAST
 	lf_check(C.Bumped(H), "cart hand-push enters the shared shaft car from ground rail")
@@ -303,12 +311,43 @@ var/lf_runtime_error = FALSE
 	blocker.storey_fitting_put(-1)
 	lf_check(!P.freight_storey_arrive(-1) && C.loc == shaft && !C.storey_fitting && !P.storey_fitting, "same XY on occupied receiving floor is refused before any storey changes")
 	qdel(blocker)
+	var/obj/structure/lf_refuse_storey/refusing = new(shaft)
+	lf_check(!P.freight_storey_arrive(-1) && !P.storey_fitting && !C.storey_fitting && !storey_of(loose) && load.loc == C.storage, "a refused shared-floor fitting restores the lift, cart and loose load to their original floors")
+	qdel(refusing)
 	C.connected = new /obj/structure/trains(west)
 	lf_check(!P.freight_storey_arrive(-1) && !C.storey_fitting, "coupled cart cannot operate the shared lift")
 	qdel(C.connected)
 	C.connected = null
 	H.may_do_after = TRUE
 	lf_check(P.freight_storey_travel(H, -1) && P.storey_fitting == -1 && C.storey_fitting == -1 && C.z == 1 && load.loc == C.storage && load.amount == 6, "shared freight ride changes storey without changing z or unloading")
+	lf_check(loose.loc == shaft && storey_of(loose) == -1 && loose.amount == 2, "loose deck cargo travels in addition to the cart's nested cargo")
+	// Write the lowered car, cart, and loose cargo with the ordinary native save
+	// serializer. Destroy the originals before loading, so stale pointers cannot pass.
+	var/savefile/F = new("freight-ended-run.sav")
+	F["/format_version"] << 2
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = 1
+	var/car_ref = map_storage.BuildVarDirectory(F, P, 1)
+	var/cart_ref = map_storage.BuildVarDirectory(F, C, 1)
+	var/loose_ref = map_storage.BuildVarDirectory(F, loose, 1)
+	map_storage.clear_bookkeeping()
+	qdel(P)
+	qdel(C)
+	qdel(loose)
+	P = map_storage.Load_Entry(F, car_ref, null, shaft)
+	C = map_storage.Load_Entry(F, cart_ref, null, shaft)
+	loose = map_storage.Load_Entry(F, loose_ref, null, shaft)
+	P?.after_load()
+	P?.persistence_restore_finished()
+	C?.after_load()
+	C?.persistence_restore_finished()
+	loose?.after_load()
+	loose?.persistence_restore_finished()
+	load = locate(/obj/item/stack/ore/iron) in C?.storage
+	lf_check(P && C && P.storey_fitting == -1 && C.storey_fitting == -1 && C.dir == EAST && C.storage.loc == C && load && load.amount == 6 && !P.moving, "cold save entries restore stopped lift, same cart floor and facing, and nested cargo")
+	lf_check(loose && loose.loc == shaft && storey_of(loose) == -1 && loose.amount == 2, "cold save entries restore the loose cargo on the lowered deck")
+	if (!P || !C || !load || !loose)
+		return
 	lf_check(!C.freight_lift_push(H, EAST, TRUE), "upstairs operator cannot roll a cart downstairs")
 	H.persistence_set_loc(side)
 	H.loft_wake_on(-1)

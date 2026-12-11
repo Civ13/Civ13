@@ -467,32 +467,10 @@
 	var/list/carried = riders()
 	if (!(floor in freight_stops()) || load_refusal(carried) || persistence_save_in_progress)
 		return FALSE
-	// Only humans have the full shared-floor boarding/appearance path. A
-	// nonhuman or a buckled passenger may use the existing physical-z lift.
-	for (var/mob/M in carried)
-		if (!ishuman(M) || M.buckled)
-			return FALSE
-	var/turf/T = get_turf(src)
-	var/obj/structure/loft/L = floor ? loft_at(T, floor) : null
-	storey_fitting_put(floor)
-	for (var/atom/movable/A in carried)
-		if (QDELETED(A) || A.loc != T)
-			continue
-		if (ishuman(A))
-			var/mob/living/human/H = A
-			if (L)
-				H.loft_board(L)
-			else
-				H.loft_leave(null, "moved")
-		else if (isitem(A))
-			var/obj/item/I = A
-			if (floor)
-				I.loft_item_put_up(floor)
-			else
-				I.loft_item_lift()
-		else if (isobj(A))
-			var/obj/O = A
-			O.storey_fitting_put(floor)
+	// The platform establishes the floor before the load follows it.
+	var/list/ordered = list(src) + carried
+	if (!storey_load_transfer(ordered, get_turf(src), storey_fitting, floor))
+		return FALSE
 	playsound(src, 'sound/effects/ladder.ogg', 40, TRUE)
 	return TRUE
 
@@ -566,17 +544,16 @@
 			return "\The [A] is too heavy for \the [src]. An iron lift car or a hoist could take it."
 	return null
 
-// A loaded freight car is one move: check every rider before starting,
-// move portable seats before their occupants, and undo earlier moves if one
-// of the participants refuses. No rollback bypasses the persistence guard.
-/// Moves loaded freight and its riders together between physical levels.
-/obj/structure/lift_platform/proc/freight_native_arrive(turf/here, turf/there, list/carried)
-	for (var/mob/living/M in there)
-		if (storey_same_actual_floor(src, M))
-			return FALSE
+// Seats precede their occupants; the platform moves after its load. The shared
+// transfer admits every participant before touching anything on the platform.
+/// Moves a lift and its load together to a checked physical level, or restores them on failure.
+/obj/structure/lift_platform/proc/native_load_arrive(turf/here, turf/there, list/carried)
 	var/list/ordered = list()
 	var/list/seated = list()
+	var/list/destinations = list()
 	for (var/atom/movable/A in carried)
+		if (QDELETED(A) || A.loc != here)
+			return FALSE
 		var/mob/living/M = A
 		if (istype(M) && M.buckled)
 			if (!(M.buckled in carried))
@@ -584,31 +561,21 @@
 			seated += M
 		else
 			ordered += A
+		destinations[A] = there
 	ordered += seated
 	ordered += src
-	for (var/atom/movable/A in ordered)
-		if (QDELETED(A) || A.loc != here || !persistence_movement_allowed(A, there))
-			return FALSE
-	var/list/moved = list()
-	for (var/atom/movable/A in ordered)
-		if (!QDELETED(A) && A.loc == here && A.persistence_set_loc(there) && A.loc == there)
-			moved += A
-			continue
-		if (!QDELETED(A) && A.loc == there)
-			moved += A
-		for (var/atom/movable/B in moved)
-			if (!QDELETED(B) && B.loc == there && !B.persistence_set_loc(here))
-				log_debug("Freight lift rollback could not return [B] to its departure stop.")
+	destinations[src] = there
+	if (!level_load_transfer(ordered, destinations))
 		return FALSE
 	playsound(there, 'sound/effects/ladder.ogg', 40, TRUE)
 	return TRUE
 
 // Moves the platform and its riders to level z. TRUE when it got there.
-/// Moves the platform and its load to level z. Returns FALSE if the stop is blocked.
+/// Moves the platform and its load to level z. Returns FALSE when any part cannot arrive.
 /obj/structure/lift_platform/proc/arrive(z, list/carried = null)
 	var/turf/here = get_turf(src)
 	var/turf/there = lift_turf_on(here, z)
-	if (!there || !lift_stop_open(there))
+	if (!there || here == there || !lift_stop_open(there))
 		return FALSE
 	if (isnull(carried))
 		carried = riders()
@@ -621,25 +588,11 @@
 	if (load_refusal(carried))
 		return FALSE
 	for (var/obj/structure/trains/storage/miningcart/C in carried)
-		return freight_native_arrive(here, there, carried)
-	if (!persistence_set_loc(there))
-		return FALSE
-	var/list/seated = list()
-	for (var/atom/movable/A in carried)
-		if (QDELETED(A) || A.loc != here)
-			continue
-		if (isliving(A))
-			var/mob/living/M = A
-			if (M.buckled)
-				seated += M
-				continue
-		A.persistence_set_loc(there)
-	// Test the actual seat destination rather than relying on rider order.
-	for (var/mob/living/M in seated)
-		if (!QDELETED(M) && M.loc == here && M.buckled && (M.buckled in carried) && M.buckled.loc == there)
-			M.persistence_set_loc(there)
-	playsound(there, 'sound/effects/ladder.ogg', 40, TRUE)
-	return TRUE
+		for (var/mob/living/M in there)
+			if (storey_same_actual_floor(src, M))
+				return FALSE
+		break
+	return native_load_arrive(here, there, carried)
 
 // Rides to level z, worked by user (the rider, or whoever called it).
 /// Starts a trip of the platform to level z for user. Returns FALSE if it cannot go.

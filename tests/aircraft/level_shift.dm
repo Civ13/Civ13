@@ -12,6 +12,7 @@ var/datum/level_shift_probe/level_shift_state
 	var/list/expected_tiles = list()
 	var/collections = 0
 	var/atom/movable/fail_mover
+	var/atom/movable/refuse_mover
 	var/atom/movable/retire_on_frame
 	var/exception/injected
 
@@ -28,11 +29,14 @@ var/datum/level_shift_probe/level_shift_state
 	aircraft_check(!controller.shift_vehicle_level(destination.z) && collections == collections_before, "reentrant shift is rejected before collection")
 	if (M == fail_mover)
 		throw injected
+	if (M == refuse_mover)
+		return FALSE
 	events += M
 	M.loc = destination
 	if (istype(M, /obj/structure/vehicleparts/frame) && retire_on_frame)
 		// Model a queued-deleted object still retained in the snapshot.
 		retire_on_frame.gc_destroyed = GC_QUEUED_FOR_QUEUING
+	return TRUE
 
 /datum/level_shift_probe/proc/icon_effect(obj/O)
 	aircraft_check(!controller.transforming_vehicle && !controller.transform_tiles, "icons refresh only after guard release")
@@ -62,22 +66,19 @@ var/datum/level_shift_probe/level_shift_state
 /obj/structure/vehicleparts/frame/level_shift_probe/New()
 	return
 /obj/structure/vehicleparts/frame/level_shift_probe/forceMove(atom/destination, special_event, list/throw_hop_token = null)
-	level_shift_state.move(src, destination)
-	return TRUE
+	return level_shift_state.move(src, destination)
 /obj/structure/vehicleparts/frame/level_shift_probe/update_icon()
 	level_shift_state.icon_effect(src)
 /obj/level_shift_probe/New()
 	return
 /obj/level_shift_probe/forceMove(atom/destination, special_event, list/throw_hop_token = null)
-	level_shift_state.move(src, destination)
-	return TRUE
+	return level_shift_state.move(src, destination)
 /obj/level_shift_probe/update_icon()
 	level_shift_state.icon_effect(src)
 /mob/living/level_shift_probe/New()
 	return
 /mob/living/level_shift_probe/forceMove(atom/destination, special_event, list/throw_hop_token = null)
-	level_shift_state.move(src, destination)
-	return TRUE
+	return level_shift_state.move(src, destination)
 /mob/living/level_shift_probe/update_vision_cone()
 	aircraft_check(!level_shift_state.controller.transforming_vehicle, "passenger vision refreshes after guard release")
 	level_shift_state.events += "vision"
@@ -138,28 +139,31 @@ var/datum/level_shift_probe/level_shift_state
 		aircraft_check(!level_shift_call(A, 1, 0, -F.y) && !S.events.len, "y-edge failure moves nothing")
 	S.clean()
 
-	// A frame callback retires a retained cargo before the nonframe pass.
+	// Once admitted, a retired or refusing load cannot count as a successful trip.
 	S.retire_on_frame = cargo
 	S.expected_tiles = list(F.loc, G.loc, locate(F.x, F.y, 1), locate(G.x, G.y, 1))
-	aircraft_check(level_shift_call(A, 1) && F.z == 1 && G.z == 1 && passenger.z == 1 && cargo.z == 2, "nonframe deleted during the frame pass is not moved")
+	aircraft_check(!level_shift_call(A, 1) && F.z == 2 && G.z == 2 && passenger.z == 2 && cargo.z == 2, "cargo removed by a movement hook fails transfer and surviving frames return")
 	S.clean()
 	S.retire_on_frame = null
 	cargo.gc_destroyed = null
+	S.refuse_mover = passenger
+	aircraft_check(!level_shift_call(A, 1) && F.z == 2 && G.z == 2 && cargo.z == 2 && passenger.z == 2 && nested.loc == cargo, "a normal move refusal keeps the original cabin, passenger and nested cargo together")
+	S.clean()
+	S.refuse_mover = null
 
 	// Throw after both frames and cargo have moved, before the passenger.
 	S.events.Cut()
 	S.collected = list(cargo, passenger, F, G)
 	S.fail_mover = passenger
 	S.injected = new /exception("level shift injected forceMove failure")
-	S.expected_tiles = list(F.loc, G.loc, cargo.loc, locate(F.x, F.y, 2), locate(G.x, G.y, 2))
 	var/caught_same = FALSE
 	try
-		level_shift_call(A, 2)
+		level_shift_call(A, 1)
 	catch (var/exception/shift_error)
 		caught_same = shift_error == S.injected
 	aircraft_check(caught_same, "forceMove exception is rethrown unchanged")
-	aircraft_check(F.z == 2 && G.z == 2 && cargo.z == 2 && passenger.z == 1, "exception cleanup does not claim rollback of completed moves")
-	aircraft_check(S.events.len == 3 && S.events[1] == F && S.events[2] == G && S.events[3] == cargo, "failed transfer does not run post-transfer icons or vision")
+	aircraft_check(F.z == 2 && G.z == 2 && cargo.z == 2 && passenger.z == 2, "exception restores the surviving load before its original error propagates")
+	aircraft_check(S.events.len == 6 && S.events[1] == F && S.events[2] == G && S.events[3] == cargo && S.events[4] == F && S.events[5] == G && S.events[6] == cargo, "failed transfer does not run post-transfer icons or vision")
 	S.clean()
 	S.dispose()
 	level_shift_state = null
