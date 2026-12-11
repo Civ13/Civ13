@@ -285,8 +285,9 @@
 	var/obj/item/stack/S = I
 	if (accepts_charge(S))
 		return max(0, min(S.amount, charge_limit - charge))
-	if (addition_key(S))
-		return min(S.amount, addition_room())
+	var/addition = addition_key(S)
+	if (addition)
+		return addition_refusal(addition) ? 0 : min(S.amount, addition_room())
 	var/value = solid_fuel_unit_value(S, fuel_rates())
 	if (value <= 0)
 		return 0
@@ -603,6 +604,14 @@
 	output_ratio = 0.95
 	powerneeded = 200
 	var/tmp/warned_unpowered = FALSE
+
+/obj/structure/steel_works/arc_furnace/examine(mob/user, distance)
+	..(user, distance)
+	var/refusal = addition_refusal("cobalt", user)
+	if (refusal)
+		to_chat(user, SPAN_NOTICE(refusal))
+	else
+		to_chat(user, SPAN_NOTICE("This furnace produces maraging steel unaged; finish it in a kiln."))
 
 /obj/structure/steel_works/arc_furnace/fuel_rates()
 	return list()

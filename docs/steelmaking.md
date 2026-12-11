@@ -125,12 +125,13 @@ additions stay for the next firing.
 | Alloy | Made in | Addition | Forged quality | Armour (blows / bullets and arrows) |
 | --- | --- | --- | --- | --- |
 | Nickel steel | open hearth | 1 nickel ore per 4 steel tapped | x1.15 | x1.1 / x1.25 |
-| Maraging steel | arc furnace, Cold War age (7) on | 1 nickel + 1 cobalt per 2 bars; comes out unaged (grade 1), aged in any kiln firing (up to 20 bars) | x1.25 | x1.2 / x1.35 |
+| Maraging steel | arc furnace; Alloys on Persistence, Cold War (7) on other maps | 1 nickel + 1 cobalt per 2 bars; comes out unaged (grade 1), aged in any kiln firing (up to 20 bars) | x1.25 | x1.2 / x1.35 |
 | Inconel | arc furnace | 3 nickel + 1 chromite per bar | not forged | - |
 
+On Persistence, an operator who knows Alloys loads the cobalt by hand; a conveyor can still feed the other materials and the furnace can finish unattended. On other maps, the Cold War era still gates maraging steel. Examine the furnace to see whether you can charge it with cobalt. A refused load does not consume ore.
+
 The arc furnace makes maraging steel first, then Inconel, each bar taking
-one unit of the melt; the rest is fine steel. Cobalt is refused before the
-Cold War age. **Inconel** (`/obj/item/stack/inconel`) is a heat part: a
+one unit of the melt; the rest is fine steel. **Inconel** (`/obj/item/stack/inconel`) is a heat part: a
 locomotive overhauled with 5 Inconel instead of 10 iron or steel sets
 `inconel_parts`, and its `mileage` then grows at half rate until the next
 overhaul (`train_servicing.dm`).
