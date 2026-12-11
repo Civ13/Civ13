@@ -58,7 +58,7 @@ var/global/list/road_roller_types = list(
 
 /// Returns TRUE when H is close enough and able to operate the machine.
 /obj/structure/workshop_machine/steam_site/proc/operator_ready(mob/living/human/H)
-	return !QDELETED(src) && isturf(loc) && istype(H) && within_reach(src, H) && H.z == z && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
+	return !QDELETED(src) && isturf(loc) && istype(H) && within_reach(src, H) && H.z == z && storey_same_actual_floor(src, H) && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
 
 /obj/structure/workshop_machine/steam_site/attackby(obj/item/I, mob/living/human/H)
 	if (!istype(H))
@@ -105,12 +105,23 @@ var/global/list/road_roller_types = list(
 // Why a road of this type cannot go on this tile, or null when it can.
 /// Returns the reason turf T cannot be paved with road_type, or null when it can.
 /obj/structure/workshop_machine/steam_site/road_roller/proc/tile_problem(turf/T, road_type)
+	var/floor = storey_of(src)
+	if (floor)
+		var/obj/structure/loft/L = loft_at(T, floor)
+		if (floor < 1 || aloft_aboard(src) || !L || L.blocks || L.earth_bound || !L.room_for_fittings || below_deck_hull_at(T))
+			return "there is no supported roadbed on this storey"
+		if (!storey_floor_finish_type(road_type) || L.finish_type)
+			return "that storey already has a finish or cannot take this paving"
+		for (var/atom/movable/A in T)
+			if (A != src && A.density && !(A.flags & ON_BORDER) && storey_of(A) == floor)
+				return "\the [A] is in the way"
+		return null
 	if (!T || T.density || building_open_turf(T))
 		return "there is no ground"
 	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/lava))
 		return "the ground is not solid"
 	for (var/atom/movable/A in T)
-		if (A != src && A.density)
+		if (A != src && A.density && !storey_of(A))
 			return "\the [A] is in the way"
 	return tile_build_refusal(T, road_type)
 
@@ -119,14 +130,19 @@ var/global/list/road_roller_types = list(
 /obj/structure/workshop_machine/steam_site/road_roller/proc/run_tiles(direction, road_type, list/why)
 	var/list/run = list()
 	var/turf/T = get_turf(src)
+	var/turf/previous
+	var/floor = storey_of(src)
 	var/limit = min(ROLLER_MAX_RUN, stone)
 	while (T && run.len < limit)
 		var/problem = tile_problem(T, road_type)
+		if (!problem && previous && floor && storey_fitting_edge_blocks(previous, T, floor))
+			problem = "an edge of that roadbed is blocked"
 		if (problem)
 			if (why)
 				why += problem
 			break
 		run += T
+		previous = T
 		T = get_step(T, direction)
 	return run
 
@@ -165,6 +181,8 @@ var/global/list/road_roller_types = list(
 /obj/structure/workshop_machine/steam_site/road_roller/proc/pave(mob/living/human/H, direction, road_type)
 	if (busy || anchored || fuel < 1 || !operator_ready(H))
 		return 0
+	var/turf/origin = get_turf(src)
+	var/floor = storey_of(src)
 	var/list/why = list()
 	var/list/run = run_tiles(direction, road_type, why)
 	if (!length(run))
@@ -179,7 +197,7 @@ var/global/list/road_roller_types = list(
 	if (QDELETED(src))
 		return 0
 	icon_state = initial(icon_state)
-	if (!done || anchored || !operator_ready(H))
+	if (!done || anchored || !operator_ready(H) || get_turf(src) != origin || storey_of(src) != floor)
 		to_chat(H, SPAN_WARNING("\The [src] stops; no road is laid."))
 		return 0
 	var/laid = 0
@@ -187,10 +205,20 @@ var/global/list/road_roller_types = list(
 	for (var/turf/T in run)
 		if (stone <= 0 || tile_problem(T, road_type) || !persistence_movement_allowed(src, T))
 			break
-		var/obj/covers/roads/R = new road_type(T)
-		R.vertical = (direction == NORTH || direction == SOUTH) ? TRUE : FALSE
-		R.dir = R.vertical ? 1 : 4
-		R.icon_state = "[R.roadtype][R.vertical ? "vr" : "hr"]"
+		var/vertical = direction == NORTH || direction == SOUTH
+		if (floor)
+			if (last && storey_fitting_edge_blocks(last, T, floor))
+				break
+			var/obj/structure/loft/L = loft_at(T, floor)
+			var/obj/covers/roads/road = road_type
+			L.storey_floor_finish_lay(road_type, /obj/item/stack/material/stone/quarried, 1, null)
+			L.icon_state = "[initial(road.roadtype)][vertical ? "vr" : "hr"]"
+			L.loft_ghost_show()
+		else
+			var/obj/covers/roads/R = new road_type(T)
+			R.vertical = vertical
+			R.dir = vertical ? NORTH : EAST
+			R.icon_state = "[R.roadtype][vertical ? "vr" : "hr"]"
 		stone -= 1
 		laid += 1
 		last = T
@@ -198,6 +226,8 @@ var/global/list/road_roller_types = list(
 		if (pulledby)
 			pulledby.stop_pulling()
 		persistence_set_loc(last)
+		if (floor)
+			storey_fitting_show()
 	if (laid)
 		visible_message(SPAN_NOTICE("\The [src] has laid [laid] tile\s of road."))
 	else
@@ -217,6 +247,8 @@ var/global/list/road_roller_types = list(
 /// Returns the turfs within reach that the shovel could cut down.
 /obj/structure/workshop_machine/steam_site/steam_shovel/proc/cuttings()
 	. = list()
+	if (storey_of(src))
+		return
 	var/turf/here = get_turf(src)
 	for (var/turf/floor/T in range(reach, here))
 		if (length(.) >= SHOVEL_MAX_LOAD)
@@ -248,6 +280,8 @@ var/global/list/road_roller_types = list(
 /// Returns the turfs within reach that can be dug, with the amount for each.
 /obj/structure/workshop_machine/steam_site/steam_shovel/proc/diggings()
 	var/list/found = list()
+	if (storey_of(src))
+		return found
 	var/left = SHOVEL_MAX_LOAD
 	for (var/turf/floor/T in range(reach, get_turf(src)))
 		if (left <= 0)
@@ -267,6 +301,9 @@ var/global/list/road_roller_types = list(
 
 /obj/structure/workshop_machine/steam_site/steam_shovel/attack_hand(mob/living/human/H)
 	if (!istype(H))
+		return
+	if (storey_of(src))
+		to_chat(H, SPAN_WARNING("Bring \the [src] down to natural ground before digging."))
 		return
 	if (busy)
 		to_chat(H, SPAN_WARNING("\The [src] is already digging."))
