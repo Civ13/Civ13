@@ -486,3 +486,8 @@ var/datum/agent_control/agent_control = new
 
 /proc/invalidate_persistence_area_snapshots()
 	return
+
+// This persistence fixture does not include the rock-storey system.
+// The full-source storey_rock_save probe tests actual face regeneration.
+/proc/rock_faces_restore_all()
+	return 0
