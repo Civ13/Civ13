@@ -172,7 +172,6 @@ var/cave_migration_probe_checks = 0
 	cave_migration_probe_assert(rock_face_at(locate(4, 10, 2), -3) && rock_face_at(locate(7, 11, 2), -3) && !rock_face_at(locate(5, 10, 2), -3), "faces_round_the_tunnel")
 	cave_migration_probe_assert(rock_face_at(locate(13, 12, 2), -6) && rock_face_at(locate(12, 13, 2), -9), "faces_round_the_shaft")
 	cave_migration_probe_assert(!rock_face_at(locate(4, 10, 2), -1), "no_faces_in_the_earth")
-	cave_migration_probe_assert(report["faces"] > 0, "faces_counted")
 
 	// The cell under the wall above: named, and its item taken to the tunnel.
 	var/list/stuck = report["stuck"]

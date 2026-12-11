@@ -215,7 +215,7 @@
 
 /// Moves everything on the cave levels onto rock storeys of the surface. Returns the report.
 /proc/cave_migration_migrate()
-	var/list/report = list("floors" = 0, "floors_already_dug" = 0, "pools" = 0, "lava" = 0, "walls" = 0, "fittings" = 0, "items" = 0, "decals" = 0, "people" = list(), "bodies" = 0, "animals" = 0, "roofs_removed" = 0, "shafts" = 0, "shaft_floors" = 0, "shaft_ladders" = 0, "faces" = 0, "vehicle_tiles" = 0, "stuck_cells" = 0, "stuck_moved_near" = 0, "stuck_moved_up" = 0, "sea_layer_cells" = 0, "sea_layer_things" = 0)
+	var/list/report = list("floors" = 0, "floors_already_dug" = 0, "pools" = 0, "lava" = 0, "walls" = 0, "fittings" = 0, "items" = 0, "decals" = 0, "people" = list(), "bodies" = 0, "animals" = 0, "roofs_removed" = 0, "shafts" = 0, "shaft_floors" = 0, "shaft_ladders" = 0, "vehicle_tiles" = 0, "stuck_cells" = 0, "stuck_moved_near" = 0, "stuck_moved_up" = 0, "sea_layer_cells" = 0, "sea_layer_things" = 0)
 	var/list/caves = underground_levels()
 	var/surface = underground_surface_z()
 	report["surface_z"] = surface
@@ -350,20 +350,12 @@
 	// Rock faces close in every gallery; caverns stay shut until someone breaks in for real.
 	var/was_opening = rock_cavern_opening
 	rock_cavern_opening = TRUE
-	var/faces_before = 0
-	for (var/obj/structure/rock_face/F in world)
-		faces_before++
 	for (var/key in galleries)
 		var/turf/G = galleries[key]
 		var/list/parts = splittext(key, ",")
 		rock_faces_around(G, text2num(parts[3]))
 		TICK_CHECK
 	rock_cavern_opening = was_opening
-	var/faces_after = 0
-	for (var/obj/structure/rock_face/F in world)
-		if (!QDELETED(F))
-			faces_after++
-	report["faces"] = faces_after - faces_before
 	for (var/key in galleries)
 		rock_sight_bump(galleries[key])
 	// The moves asked nothing to fall.

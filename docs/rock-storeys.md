@@ -523,11 +523,39 @@ same tile once a screwdriver opens the feedthrough on both
 Gaia's sea layer keeps working beside this until migration. Slices:
 the 2b plan (divers, submarines, seabed works, then migration).
 
+## Moving the caves (migration slice 5a)
+
+`storey_cave_migration.dm` moves what stands on the cave levels onto rock
+storeys of the surface, on a stopped copy of a region (`-params
+migrate_caves=1`, or `dry` to report without saving; report in
+`cave_migration.json`). Each underground level goes to the top storey of its
+rock band: depth 1 to storey -3, 2 to -9, 3 to -17, 4 to -25
+(`cave_migration_storey`).
+
+- Every open cave cell becomes a gallery floor of that storey on the surface
+  tile over it. A floor laid on it keeps its look; cave water becomes an
+  underground pool, lava molten rock.
+- Built walls become storey walls, structures and machines fittings; items lie
+  on the floor, people and bodies wake on it, animals walk it.
+- A ladder, stairs or tunnel between the surface and a cave, or between two
+  caves, becomes a shaft on its tile: a floor on every storey between (cellar
+  floors in the earth, gallery floors in the rock) and a shaft ladder from each
+  storey to the next, taken with the up and down buttons.
+- Rock faces close in every gallery and shaft. Caverns stay shut until someone
+  breaks in. Undug rock is not moved: the seed makes it again.
+- A cell that can't move (under a wall of the land above, in the water column
+  of a sea or lake, too deep) is counted under `stuck`; people, items and
+  crates on it go to the nearest moved cell of its level within 15 tiles, or up
+  to clear ground. Vehicles stay and are named. Gaia's sea layer is skipped
+  (slice 5b).
+
+The levels stay until the level drop removes them (slice 5c).
+
+Test: `python3 tests/storey_cave_migration/run.py --byond-bin <BYOND bin>`.
+
 ## Not built yet
 
-Subsidence of the land above; the deep
-shaft; and the migration of existing caves
-and the sea layer (Gaia first, with every build and sleeping character carried
-over).
+Subsidence of the land above; the deep shaft; moving the sea layer onto the
+water storeys and dropping the cave levels (migration slices 5b and 5c).
 
 Test: `python3 tests/storey_rock/run.py --byond-bin <BYOND bin>`.
