@@ -54,6 +54,7 @@
 
 var/training_probe_checks = 0
 var/training_probe_waits = 0
+var/training_probe_native_skips = 0
 var/training_probe_fumble = 0
 // When training_probe_waits falls to training_probe_stop_at, the player does
 // training_probe_action mid-session: "verb" (Stop Exercise), "use" (uses the
@@ -95,6 +96,19 @@ var/training_probe_overlap = null
 	return ..() ? training_probe_fumble : 0
 
 /obj/item/weapon/skipping_rope/skip_wait(mob/living/human/H, duration)
+	if (training_probe_native_skips)
+		training_probe_native_skips--
+		if (!training_probe_native_skips && training_probe_action != "clear_hands")
+			var/list/receipt = list()
+			spawn(2)
+				var/obj/item/kitchen/snack_bowl/cup = new
+				receipt["filled"] = H.put_in_inactive_hand(cup)
+				if (training_probe_action == "fill_and_clear_hand")
+					H.drop_from_inventory(cup)
+			. = ..()
+			training_probe_assert(receipt["filled"], "other_hand_filled_during_native_skip")
+			return .
+		return ..()
 	return training_probe_tick(H, src)
 
 /proc/training_probe_interrupt(waits, stop_at, action)
@@ -484,6 +498,22 @@ var/training_probe_overlap = null
 	R.put_in_inactive_hand(small)
 	training_probe_assert(findtext(rope.skip_refusal(R), "both hands"), "rope_needs_both_hands")
 	R.drop_from_inventory(small)
+	for (var/action in list("load_other_hand", "fill_and_clear_hand", "clear_hands"))
+		R.exercise_fatigue = 0
+		R.exercise_carry = null
+		R.stats["dexterity"] = list(60, 60)
+		R.stats["stamina"] = list(60, 60)
+		training_probe_action = action
+		training_probe_waits = 0
+		training_probe_native_skips = 3
+		rope.attack_self(R)
+		if (action == "clear_hands")
+			training_probe_assert(R.exercise_fatigue == 1 && R.stats["dexterity"][1] > 60, "three_uninterrupted_native_skips_pay_a_set")
+		else
+			training_probe_assert(abs(R.stats["stamina"][1] - (60 - 2 * R.training_stamina_cost(20))) < 0.001 && R.exercise_fatigue == 0 && R.stats["dexterity"][1] == 60, "[action]_during_third_skip_preserves_first_two_reps_only")
+			if (R.get_inactive_hand())
+				R.drop_from_inventory(R.get_inactive_hand())
+		training_probe_assert(!R.exercise_equipment && !rope.skipping && rope.skips == 0, "[action]_leaves_rope_ready_for_next_set")
 	R.drop_from_inventory(rope)
 	training_probe_assert(rope.persistence_runtime_var("skips") && !rope.persistence_runtime_var("name"), "rope_runtime_fields_unsaved")
 
