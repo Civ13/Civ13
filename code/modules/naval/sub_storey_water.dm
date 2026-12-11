@@ -32,6 +32,8 @@
 #define SUB_STOREY_WATER_BLOW 0.1
 // Air bank spent to blow one tile's worth of water out.
 #define SUB_STOREY_WATER_BLOW_AIR 10
+// The main deck already announces ankle-depth bilge water at one tenth full.
+#define SUB_STOREY_DRIP_BILGE_MAX 0.1
 
 /datum/hull_ledger
 	// Water on her storeys above her main deck: room key "storey,x,y" -> share 0 to 1. Saved in to_list().
@@ -45,6 +47,93 @@
 	var/tmp/list/storey_links = null
 	var/tmp/list/storey_nodes = null
 	var/tmp/list/storey_wet = null
+
+/datum/hull_ledger/var/tmp/list/storey_drip_patches
+
+/// Cosmetic attachment kept off the map and out of the floor's copied appearance.
+/obj/effect/storey_drip_patch
+	name = "wet patch"
+	icon = 'icons/obj/watercloset.dmi'
+	icon_state = "puddle"
+	alpha = 145
+	mouse_opacity = 0
+	vis_flags = VIS_INHERIT_PLANE | VIS_INHERIT_LAYER
+	should_save = FALSE
+	simulated = FALSE
+
+/// Returns the receiving floor object, so its patch follows the hull and stays on that floor.
+/datum/hull_ledger/proc/storey_drip_floor(turf/T, storey)
+	if (!T)
+		return null
+	if (storey > 0)
+		var/obj/structure/loft/F = loft_at(T, storey)
+		return F && !F.blocks ? F : null
+	for (var/obj/covers/C in T)
+		if (hull_floor_plank(C, T))
+			return C
+	return null
+
+/// Returns the receiving room's flood share without changing it.
+/datum/hull_ledger/proc/storey_drip_water(turf/T, storey)
+	if (storey > 0)
+		return storey_water_at(T, storey)
+	var/b = bay_at(T)
+	return water_at(T) / max(1, b && bay_water.len > 1 ? bay_capacity(b) : capacity())
+
+/// Clears early leak marks when the receiving floor dries, floods, or is removed.
+/datum/hull_ledger/proc/storey_drip_clear(destroying = FALSE)
+	if (!storey_drip_patches)
+		return
+	for (var/obj/F in storey_drip_patches)
+		var/list/entry = storey_drip_patches[F]
+		var/storey = entry[1]
+		var/obj/effect/storey_drip_patch/patch = entry[2]
+		var/turf/T = get_turf(F)
+		if (!QDELETED(F) && !destroying && T && deck_holds(T) && storey_drip_floor(T, storey) == F)
+			var/share = storey_drip_water(T, storey)
+			if (share > 0 && share < (storey ? STOREY_WATER_WET : SUB_STOREY_DRIP_BILGE_MAX))
+				patch.invisibility = F.invisibility
+				continue
+		if (!QDELETED(F))
+			F.vis_contents -= patch
+		qdel(patch)
+		storey_drip_patches -= F
+	if (!length(storey_drip_patches))
+		storey_drip_patches = null
+
+/// Marks a newly wet receiving floor and plays a single local drip per wet episode.
+/datum/hull_ledger/proc/storey_drip_show(turf/T, storey)
+	if (!T)
+		return FALSE
+	var/share = storey_drip_water(T, storey)
+	if (share <= 0 || share >= (storey ? STOREY_WATER_WET : SUB_STOREY_DRIP_BILGE_MAX))
+		return FALSE
+	var/obj/F = storey_drip_floor(T, storey)
+	// Storey 0 is a valid marker; membership, not value, is the deduplication key.
+	if (!F || (storey_drip_patches && (F in storey_drip_patches)))
+		return FALSE
+	LAZYINITLIST(storey_drip_patches)
+	var/obj/effect/storey_drip_patch/patch = new(null)
+	patch.invisibility = F.invisibility
+	storey_drip_patches[F] = list(storey, patch)
+	F.vis_contents |= patch
+	var/datum/craft_body/B = craft ? craft.body : null
+	if (!B)
+		return TRUE
+	for (var/mob/living/M in B.aboard())
+		if (M.client && storey_drip_listener(T, storey, M))
+			M.playsound_local(T, 'sound/machines/submarine/water_drip.ogg', 26, TRUE)
+	return TRUE
+
+/// Only nearby listeners in the receiving room and on its physical/deck level hear a drip.
+/datum/hull_ledger/proc/storey_drip_listener(turf/T, storey, mob/living/M)
+	var/turf/there = get_turf(M)
+	if (!T || !there || there.z != T.z || storey_of_own(M) != storey || get_dist(T, there) > 4)
+		return FALSE
+	if (storey == 0)
+		return bay_at(T) == bay_at(there)
+	var/room = storey_seg_of?[pressure_key(T, storey)]
+	return room && room == storey_seg_of[pressure_key(there, storey)]
 
 /// Returns the share (0 to 1) of water in the room at T on storey above her main deck.
 /datum/hull_ledger/proc/storey_water_at(turf/T, storey)
@@ -66,14 +155,19 @@
 
 /// Moves the water on her storeys above her main deck by seconds: fills, sheds, runs down and rises.
 /datum/hull_ledger/proc/step_storey_water(seconds)
-	if (seconds <= 0 || (!length(storey_water) && !storey_has_upper()))
+	if (seconds <= 0)
+		return
+	if (!length(storey_water) && !storey_has_upper())
+		storey_drip_clear()
 		return
 	pressure_scan()
 	if (!pressure_open || !length(storey_segs))
 		storey_water = null
+		storey_drip_clear()
 		return
 	var/sea = depth_disabled && dived
 	if (!sea && !length(storey_water))
+		storey_drip_clear()
 		return
 	var/n = storey_segs.len
 	var/list/share = new /list(n)
@@ -129,6 +223,7 @@
 		if (rising && share[i] >= STOREY_WATER_FULL)
 			fed[i] = TRUE
 	// Down the open hatches, highest storey first.
+	var/list/drip_sites
 	var/per_tile = capacity() / max(1, tiles)
 	for (var/j = order.len, j >= 1, j--)
 		var/i = order[j]
@@ -150,8 +245,12 @@
 				if (node[2] == 0)
 					if (storey_wet[nkey])
 						continue
+					var/before = water
 					add_water(flow * per_tile, capacity(), node[1])
 					moved = flow
+					if (water > before)
+						LAZYINITLIST(drip_sites)
+						drip_sites[nkey] = node
 				else
 					var/k = storey_seg_of[nkey]
 					if (!k)
@@ -160,6 +259,9 @@
 					var/list/low_keys = low[1]
 					moved = min(flow, (1 - share[k]) * low_keys.len)
 					share[k] += moved / max(1, low_keys.len)
+					if (moved > 0)
+						LAZYINITLIST(drip_sites)
+						drip_sites[nkey] = node
 				if (!fed[i])
 					share[i] = max(0, share[i] - moved / max(1, keys.len))
 	storey_water = null
@@ -170,9 +272,14 @@
 		for (var/key in seg[1])
 			LAZYINITLIST(storey_water)
 			storey_water[key] = round(share[i], 0.001)
+	storey_drip_clear()
+	for (var/key in drip_sites)
+		var/list/node = drip_sites[key]
+		storey_drip_show(node[1], node[2])
 
 /// Restores the water on her storeys from a saved record, dropping keys off her tiles or not above her deck.
 /datum/hull_ledger/proc/storey_water_from_list(list/record)
+	storey_drip_clear(TRUE)
 	storey_water = null
 	if (!islist(record))
 		return
@@ -199,3 +306,5 @@
 #undef SUB_STOREY_WATER_POUR
 #undef SUB_STOREY_WATER_BLOW
 #undef SUB_STOREY_WATER_BLOW_AIR
+
+#undef SUB_STOREY_DRIP_BILGE_MAX
