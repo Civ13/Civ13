@@ -484,8 +484,8 @@ var/global/item_pile_flush_pending = FALSE
 
 // Puts count new items of path at where, filling piles already there first.
 // Returns the last pile touched.
-/// Spawns count items of path at where, merging into loose piles where the type allows it. Returns the last item.
-/proc/loose_pile_spawn(path, atom/where, count = 1)
+/// Spawns count items of path at where, merging loose piles where the type allows it. With floor_source, only that floor is used.
+/proc/loose_pile_spawn(path, atom/where, count = 1, atom/movable/floor_source)
 	if (!ispath(path, /obj/item) || count <= 0)
 		return null
 	var/obj/item/proto = path
@@ -494,12 +494,14 @@ var/global/item_pile_flush_pending = FALSE
 		var/obj/item/last
 		for (var/i in 1 to count)
 			last = new path(where)
+			if (floor_source)
+				last.loose_pile_set_floor(floor_source)
 		return last
 	. = null
 	for (var/obj/item/I in where)
 		if (count <= 0)
 			break
-		if (I.type != path || QDELETED(I) || I.amount >= max)
+		if (I.type != path || QDELETED(I) || I.amount >= max || (floor_source && !storey_same_actual_floor(I, floor_source)))
 			continue
 		var/add = min(count, max - I.amount)
 		I.amount += add
@@ -508,7 +510,17 @@ var/global/item_pile_flush_pending = FALSE
 		. = I
 	while (count > 0)
 		var/obj/item/P = new path(where)
+		if (floor_source)
+			P.loose_pile_set_floor(floor_source)
 		P.amount = min(count, max)
 		P.loose_pile_update()
 		count -= P.amount
 		. = P
+
+/// Places a new loose item on the source's floor, including a deck aboard a flying craft.
+/obj/item/proc/loose_pile_set_floor(atom/movable/source)
+	var/storey = storey_of_own(source)
+	if (storey)
+		loft_item_put_up(storey)
+	if (aloft_aboard(source))
+		aloft_mark(src, source.aloft_in)

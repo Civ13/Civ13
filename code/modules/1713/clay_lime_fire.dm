@@ -186,7 +186,7 @@ var/global/list/brick_bench_batches = list(
 			break
 		var/last = S.amount <= cost[1]
 		S.use(cost[1])
-		new ware(get_turf(src))
+		loose_pile_spawn(ware, get_turf(src), 1, src)
 		made++
 		if (last)
 			break
@@ -300,7 +300,7 @@ var/global/list/brick_bench_batches = list(
 		var/last = S.amount <= cost[1]
 		S.use(cost[1])
 		lime -= cost[2]
-		loose_pile_spawn(brick, get_turf(src), BRICK_BENCH_BATCH)
+		loose_pile_spawn(brick, get_turf(src), BRICK_BENCH_BATCH, src)
 		batches++
 		if (last)
 			break
