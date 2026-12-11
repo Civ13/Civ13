@@ -75,10 +75,16 @@ class CIAdmission(unittest.TestCase):
             work = Path(temp)/'fixture'
             work.mkdir()
             runner.bind_resources(runner.ROOT, work)
-            for relative in runner.RESOURCE_DIRECTORIES:
+            for relative in runner.COMPILE_RESOURCES:
                 self.assertEqual((work/relative).resolve(), (runner.ROOT/relative).resolve())
             self.assertTrue((work/'icons/chattags.dmi').is_file())
             self.assertTrue((work/'code/js/view_variables.js').is_file())
+            for relative in ('code/modules/admin/callproc/proc_index.json',
+                             'code/modules/admin/callproc/proc_browser.html',
+                             'code/modules/admin/game_panel.html',
+                             'code/modules/medicine/treatment_matrix.json'):
+                self.assertTrue((work/relative).is_file(), relative)
+            self.assertFalse((work/'code/modules/admin/admin.dm').exists())
             self.assertFalse((work/'config').exists())
             self.assertFalse((work/'map_saves').exists())
 

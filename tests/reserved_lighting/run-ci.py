@@ -21,7 +21,13 @@ DIAGNOSTIC = re.compile(r'##\s*ERROR|File not found|runtime error|Runtime in|BUG
 
 # Resource literals in included DM files resolve relative to the generated DME,
 # not the original included source. Bind only immutable checkout resources.
-RESOURCE_DIRECTORIES = ('icons', 'sound', 'UI', 'interface', 'code/js')
+COMPILE_RESOURCES = (
+    'icons', 'sound', 'UI', 'interface', 'code/js',
+    'code/modules/admin/callproc/proc_index.json',
+    'code/modules/admin/callproc/proc_browser.html',
+    'code/modules/admin/game_panel.html',
+    'code/modules/medicine/treatment_matrix.json',
+)
 VERSION = '516.1689'
 
 
@@ -64,11 +70,11 @@ def validate_runtime_banner(log):
 
 
 def bind_resources(repo, work):
-    for relative in RESOURCE_DIRECTORIES:
+    for relative in COMPILE_RESOURCES:
         source = (repo/relative).resolve(strict=True)
         target = work/relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.symlink_to(source, target_is_directory=True)
+        target.symlink_to(source, target_is_directory=source.is_dir())
 
 
 def validate_runtime(result, work, name):
