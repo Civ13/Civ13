@@ -15343,6 +15343,7 @@
 ":backrooms_integer": ["value, low, high", "Returns TRUE when value is a whole number between low and high inclusive."],
 ":backrooms_keys": ["list/value, list/keys", "Returns TRUE when list value has exactly the given keys and no others."],
 ":bailey_gap": ["turf/T, d", "Scans from T in direction d for a bridgeable stretch of water. Returns the list of water turfs, or a text reason it is not possible."],
+":bakelizer_epoch_allows": ["id", "Returns TRUE when the map permits this bakelizer setting's epoch."],
 ":ballistic_bruise_share": ["family", "Backface trauma: the share of a stopped round's damage that still bruises."],
 ":ballistic_factor": ["family, kind", "How much a ballistic family's gun rating counts against one bullet kind."],
 ":balloon_alert_lifetime": ["text", "Returns how long a balloon alert with the given text stays up, longer for longer text."],

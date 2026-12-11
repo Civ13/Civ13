@@ -774,7 +774,7 @@
 		to_chat(H, SPAN_NOTICE(bakelizer_feed_hint()))
 		return
 	if (!bakelizer_setting_allowed(setting, H))
-		to_chat(H, SPAN_WARNING("You don't have the research or era for this setting."))
+		to_chat(H, SPAN_WARNING(map && map.persistence && setting == "polymer_pellets" ? "Learn Industrial Plastics before making thermoplastic pellets." : "You don't have the research or era for this setting."))
 		return
 	if (!isturf(loc) || !draw_cable_power())
 		to_chat(H, SPAN_WARNING("There is not enough cable power to start the [src]."))
@@ -797,7 +797,7 @@
 
 /// Refines one batch for the bakelizer's current setting. Returns TRUE if it made something.
 /obj/structure/bakelizer/proc/bakelizer_refine_batch()
-	if (!bakelizer_batch_ready() || !(setting in bakelizer_settings()) || (map && map.ordinal_age < bakelizer_setting_age(setting)) || persistence_admission_blocked())
+	if (!bakelizer_batch_ready() || !(setting in bakelizer_settings()) || !bakelizer_epoch_allows(setting) || persistence_admission_blocked())
 		return FALSE
 	// Buna rubber can be made from alcohol instead (synthetic_rubber.dm).
 	if (!bakelizer_use_alcohol())
