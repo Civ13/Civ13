@@ -3137,8 +3137,7 @@ class RegionHost(Host):
         return self.configured_revision(group)
 
     def check_update(self):
-        """Like Host.check_update, for this region: its worktree's HEAD against the
-        group's revision, after fetching the group's remote."""
+        """Compare this region's build with the group's desired revision."""
         group = self.config.get('_group') or load_group(self.config['group_config'])
         if self.bounded_by_mainland(group):
             current = self.built_revision()
@@ -3155,7 +3154,8 @@ class RegionHost(Host):
         else:
             fetch_remote(group, self.platform)
             available = self.configured_revision(group)
-            current = self.git_text(['rev-parse', 'HEAD'], self.repo)
+            # The checkout can move before an update successfully compiles the region.
+            current = self.built_revision() or self.git_text(['rev-parse', 'HEAD'], self.repo)
         answer = self.update_answer(current, available, group['repository'])
         return dict(answer, region=self.config['region'])
 

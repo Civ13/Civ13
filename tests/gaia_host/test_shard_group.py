@@ -2137,6 +2137,37 @@ class ShardGroupTests(unittest.TestCase):
         self.assertEqual((False, 'stop the server before updating'), (answer['can_update'], answer['reason']))
 
 
+    def test_check_update_prefers_the_installed_build_for_mainland(self):
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        host = self.host(group, 'gaia')
+        old = 'e' * 40
+        stamp_build(host, old)
+        run = self.machine.run
+
+        def run_git(argv, cwd=None, timeout=1800):
+            if argv[1:3] == ['rev-list', '--count']:
+                return 0, '2\n' if argv[3] == old + '..' + REVISION else '0\n'
+            return run(argv, cwd, timeout)
+
+        self.machine.run = run_git
+
+        def check():
+            return shard_group.group_check_update(group, 'gaia', platform=self.machine)
+
+        behind = check()
+        self.assertEqual((old, REVISION, 2, True, None),
+                         (behind['current'], behind['available'], behind['behind'], behind['can_update'], behind['reason']))
+        self.machine.up.add(1720)
+        running = check()
+        self.assertFalse(running['can_update'])
+        self.assertEqual('stop the server before updating', running['reason'])
+        stamp_build(host, REVISION)
+        self.assertEqual('up to date', check()['reason'])
+        host.build_file().unlink()
+        legacy = check()
+        self.assertEqual((REVISION, 0, 'up to date'), (legacy['current'], legacy['behind'], legacy['reason']))
+
     def test_check_update_does_not_call_an_unverified_mainland_up_to_date(self):
         group = self.write_group()
         shard_group.setup(group, self.machine)
