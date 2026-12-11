@@ -290,6 +290,18 @@ class MineAgentTests(unittest.TestCase):
         self.assertIn('not long ago', result['text'])
 
 
+    def test_rock_shaft_keeps_exact_storey_in_return_record(self):
+        head = {'x': 50, 'y': 60, 'depth': 4, 'storey': -28}
+        request = dig(flavor='deep', head=head, top_depth=5)
+        for bad in (-24, -34, '-28', True):
+            refused = dict(request, head=dict(head, storey=bad))
+            self.assertFalse(call(self.urls['alpha'], TOKENS['alpha'], '/mine/request', refused)['ok'])
+        self.ask('alpha', '/mine/request', request)
+        self.coordinator.homes_once()
+        self.assertEqual(head, self.ask('alpha', '/mines')['mines']['mine-1']['head'])
+        self.assertEqual(head, records.read(self.exp, 'mine-1')['head'])
+
+
     def test_a_collapsed_mines_store_reaches_its_land_whole_and_goes_once_emptied(self):
         self.ask('alpha', '/mine/request', dig())
         self.coordinator.homes_once()

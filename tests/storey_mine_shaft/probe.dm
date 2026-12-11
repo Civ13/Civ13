@@ -130,7 +130,7 @@ var/storey_mine_shaft_probe_checks = 0
 	// The first descent asks for a deep shaft of depths 5 to 8, headed at depth 4.
 	var/list/dig = head.dig_request(miner, shaft_at)
 	var/list/at = dig["head"]
-	storey_mine_shaft_probe_assert(dig["flavor"] == "deep" && dig["top_depth"] == 5 && at["depth"] == 4 && at["x"] == 10 && at["y"] == 10 && length(at) == 3 && dig["origin_map"] == "NOMADS_PROBE", "dig_request_depth_four [json_encode(dig)]")
+	storey_mine_shaft_probe_assert(dig["flavor"] == "deep" && dig["top_depth"] == 5 && at["depth"] == 4 && at["x"] == 10 && at["y"] == 10 && at["storey"] == -25 && length(at) == 4 && dig["origin_map"] == "NOMADS_PROBE", "dig_request_depth_four [json_encode(dig)]")
 	head.mine_id = "mine-7"
 	var/list/extra = head.travel_extra(miner)
 	storey_mine_shaft_probe_assert(json_encode(extra) == json_encode(list("mine" = list("mine-7", "down"))), "trip_down_carries_the_mine")
@@ -177,6 +177,22 @@ var/storey_mine_shaft_probe_checks = 0
 	mine_heads_read_at = world.time
 	spot = mine_trip_arrival(list("mine" = list("mine-11", "up")), TRUE)
 	storey_mine_shaft_probe_assert(spot && spot[2] == -25 && loft_at(spot[1], -25), "record_finds_the_gallery [json_encode(spot)]")
+
+	// Two galleries in the same depth band share a backing tile. Only the
+	// recorded storey may recover the return when the shaft was removed.
+	var/turf/removed_shaft = locate(12, 10, 1)
+	rock_storey_open(removed_shaft, -28)
+	mine_heads_known["mines"]["mine-12"] = list("head" = list("x" = 12, "y" = 10, "depth" = 4, "storey" = -28))
+	spot = mine_trip_arrival(list("mine" = list("mine-12", "up")), TRUE)
+	storey_mine_shaft_probe_assert(spot && spot[1] == removed_shaft && spot[2] == -28, "missing_head_returns_to_the_recorded_gallery")
+
+	// A matching stack on the surface must not claim recovered gallery stock.
+	var/list/entry = list("kind" = "stack:iron", "amount" = 3)
+	var/surface_type = region_travel_item_path(entry["kind"], entry["amount"])
+	var/obj/item/stack/surface = new surface_type(removed_shaft, 5, FALSE)
+	var/obj/item/stack/recovered = mine_store_make(entry, removed_shaft, -28)
+	storey_mine_shaft_probe_assert(recovered && !QDELETED(recovered) && recovered.loc == removed_shaft && recovered.amount == 3 && storey_of(recovered) == -28, "recovered_iron_stays_on_its_gallery")
+	storey_mine_shaft_probe_assert(!QDELETED(surface) && surface.amount == 5 && storey_of(surface) == 0, "surface_iron_is_untouched")
 
 	// Mines off again: the offer goes.
 	shard_group.mines = FALSE

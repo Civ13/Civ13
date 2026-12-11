@@ -88,7 +88,7 @@ class MineRecordTests(Fixture):
             self.issue(head={'x': 0, 'y': 5, 'depth': 0})
         with self.assertRaisesRegex(Refused, 'whole number'):
             self.issue(head={'x': 1.5, 'y': 5, 'depth': 0})
-        with self.assertRaisesRegex(Refused, 'exactly x, y and depth'):
+        with self.assertRaisesRegex(Refused, 'has x, y and depth'):
             self.issue(head={'x': 1, 'y': 5})
         self.assertFalse((self.folder / 'mines' / 'mine-1.json').exists(), 'a refusal writes no record')
 

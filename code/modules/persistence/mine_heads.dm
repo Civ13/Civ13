@@ -415,10 +415,20 @@ var/global/mine_heads_read_at = 0
 	return isnum(amount) && amount > 1 ? "[initial(A.name)] ([amount])" : "[initial(A.name)]"
 
 // Builds one stored thing at T. Returns it, or null when it cannot be made.
-/proc/mine_store_make(list/item, turf/T)
+/proc/mine_store_make(list/item, turf/T, storey = 0)
 	if(!islist(item) || !region_travel_worn_valid(item["kind"], item["amount"]))
 		return null
-	return region_travel_make_worn(item["kind"], item["amount"], T)
+	if(!storey)
+		return region_travel_make_worn(item["kind"], item["amount"], T)
+	// A stack made directly on the backing turf can merge with surface stock in New().
+	var/obj/item/I = region_travel_make_worn(item["kind"], item["amount"], null)
+	if(!I)
+		return null
+	I.loft_item_put_up(storey)
+	if(!I.forceMove(T))
+		qdel(I)
+		return null
+	return I
 
 // The store's menu. TRUE when the user dealt with it (took something or left),
 // FALSE to go on to the shaft.
@@ -466,10 +476,11 @@ var/global/mine_heads_read_at = 0
 		to_chat(user, SPAN_WARNING("Somebody else took that."))
 		return
 	items.Cut(pick[2], pick[2] + 1)
-	var/obj/item/I = mine_store_make(pick[3], get_turf(user))
+	var/obj/item/I = mine_store_make(pick[3], get_turf(user), storey_fitting)
 	keep_stores(held)
 	if(I)
-		user.put_in_hands(I)
+		if(!user.put_in_hands(I) && storey_fitting && !QDELETED(I) && isturf(I.loc))
+			I.loft_item_put_up(storey_fitting)
 		to_chat(user, SPAN_NOTICE("You take [I] out of the entrance store."))
 	else
 		log_game("Mine heads: [key_name(user)] found a stored thing of [pick[1]] that cannot be made here: [json_encode(pick[3])].")
@@ -486,12 +497,9 @@ var/global/mine_heads_read_at = 0
 		var/list/items = islist(store) ? store["items"] : null
 		held[id] = list("generation" = store["generation"], "items" = list())
 		for(var/list/item in items)
-			var/obj/item/I = mine_store_make(item, T)
+			var/obj/item/I = mine_store_make(item, T, storey_fitting)
 			if(I)
 				made++
-				// Out onto the gallery of a head in the rock, not the ground over it.
-				if(storey_fitting && isturf(I.loc))
-					I.loft_item_put_up(storey_fitting)
 			else
 				log_game("Mine heads: a stored thing of [id] cannot be made here: [json_encode(item)].")
 			CHECK_TICK
@@ -529,6 +537,9 @@ var/global/mine_heads_read_at = 0
 	var/depth = mine_head_depth(T, storey_fitting)
 	. = list("op" = "dig", "actor" = user.ckey, "flavor" = flavor, "head" = list("x" = T.x, "y" = T.y, "depth" = depth),
 		"top_depth" = flavor == "deep" ? depth + 1 : max(depth, 1))
+	if(storey_fitting)
+		var/list/head_location = .["head"]
+		head_location["storey"] = storey_fitting
 	if(flavor == "drift")
 		var/list/info = mine_world()
 		.["parent"] = info ? info["mine"] : null
@@ -611,6 +622,13 @@ var/global/mine_heads_read_at = 0
 		var/list/entry = mines[id]
 		var/list/at = islist(entry) ? entry["head"] : null
 		if(!islist(at) || !isnum(at["x"]) || !isnum(at["y"]))
+			continue
+		// Rock storeys and legacy map levels can share a depth number.
+		var/recorded_storey = at["storey"]
+		if(rock_storey(recorded_storey) && storey_hide_level(recorded_storey) && rock_storey_depth(recorded_storey) == at["depth"])
+			var/turf/site = locate(at["x"], at["y"], underground_surface_z())
+			if(site)
+				return mine_head_arrival_spot(site, recorded_storey)
 			continue
 		for(var/z = 1 to world.maxz)
 			if(mine_head_depth(locate(1, 1, z)) == at["depth"] && (at["depth"] || z == underground_surface_z()))

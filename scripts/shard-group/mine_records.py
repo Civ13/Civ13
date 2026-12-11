@@ -118,11 +118,15 @@ def check(record, mine_id=None):
     if not isinstance(record['origin_map'], str) or not MAP_ID.match(record['origin_map']):
         raise Refused('mine record origin_map must be a map id such as NOMADS_GAIA')
     head = record['head']
-    if not isinstance(head, dict) or sorted(head) != sorted(HEAD_FIELDS):
-        raise Refused('a mine head is exactly x, y and depth')
+    if not isinstance(head, dict) or set(head) not in (set(HEAD_FIELDS), set(HEAD_FIELDS) | {'storey'}):
+        raise Refused('a mine head has x, y and depth, and optionally a rock storey')
     _integer(head['x'], 1, MAX_COORD, 'head x')
     _integer(head['y'], 1, MAX_COORD, 'head y')
     _integer(head['depth'], 0, MAX_DEPTH, 'head depth')
+    if 'storey' in head:
+        _integer(head['storey'], -33, -25, 'head rock storey')
+        if record['flavor'] != 'deep' or head['depth'] != 4:
+            raise Refused('only a depth-four deep shaft may name a rock storey')
     top = _integer(record['top_depth'], 1, MAX_DEPTH, 'top depth')
     if record['floors'] != flavor['floors'] or record['side'] != flavor['side']:
         raise Refused('a %s mine has %d floors of %d tiles' % (record['flavor'], flavor['floors'], flavor['side']))
@@ -202,6 +206,7 @@ def issue(group, slots_folder, origin, flavor, head, top_depth, parent=None, now
     stands in (a drift's is its parent's). origin_map: that land's map id, which
     sets the continent rates the mine mines at (a drift's is its parent's).
     head: {"x", "y", "depth"} on that land, or in the parent mine for a drift.
+    A deep shaft in a rock gallery also records its exact "storey".
     epoch: for a buried ruin only, the land's epoch ordinal when its map was found.
     Returns the record."""
     regions = {r['id']: r for r in group['regions']}
