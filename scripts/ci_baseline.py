@@ -1000,8 +1000,9 @@ SUITES = {
     # Send Player to Region: admins and the launcher send players or a ship to another region.
     # Small mines: mine heads, the trips down and up, the group switch (source checks).
     'mine_heads': {'files': ('tests/mine_heads/test_source.py',),
-        'paths': ('tests/mine_heads/', 'code/modules/persistence/mine_heads.dm'),
+        'paths': ('tests/mine_heads/', 'tests/storey_mine_shaft/', 'code/modules/persistence/mine_heads.dm'),
         'shared_paths': ('civ13.dme', 'code/modules/persistence/mine_world.dm', 'code/modules/persistence/region_travel.dm',
+            'code/modules/multiz/storey_rock.dm',
             'code/modules/persistence/region_home.dm', 'code/modules/persistence/shard_group.dm',
             'code/modules/multiz/dug_underground.dm', 'tools/procedural_maps/mine.py', 'scripts/shard-group/shard_group.py')},
     # Buried Ruins: treasure maps, the stair, the ruin world and its generator (offline checks).

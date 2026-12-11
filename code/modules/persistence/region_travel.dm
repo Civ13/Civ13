@@ -618,6 +618,7 @@ var/global/list/region_travel_carry_types = list(
 		train_edge_arrived(H, P, incoming)
 		ground_crossing_arrived(H, P, incoming)
 		region_admin_send_arrived(H, P, incoming, get_turf(H) || at)
+		mine_trip_arrived(H, P, incoming) // onto the gallery of a deep shaft dug in the rock (mine_heads.dm)
 		// A recorded trip (or a refused one coming back) makes this land the home.
 		// A journal replay after a reload already told the coordinator once;
 		// saying it again could pull the home back from a later trip.

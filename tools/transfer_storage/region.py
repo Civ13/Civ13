@@ -131,7 +131,11 @@ def mine_request_valid(request):
         head = request.get('head')
         if set(request) - {'op', 'actor', 'flavor', 'head', 'top_depth', 'origin_map', 'parent', 'epoch'} \
                 or request.get('flavor') not in MINE_FLAVORS + RUIN_FLAVORS or type(head) is not dict \
-                or sorted(head) != ['depth', 'x', 'y'] or not all(type(head[k]) is int and 0 <= head[k] <= 4096 for k in head):
+                or set(head) not in ({'depth', 'x', 'y'}, {'depth', 'x', 'y', 'storey'}) \
+                or not all(type(head[k]) is int and 0 <= head[k] <= 4096 for k in ('depth', 'x', 'y')):
+            return False
+        if 'storey' in head and (type(head['storey']) is not int or not -33 <= head['storey'] <= -25
+                                or request['flavor'] != 'deep' or head['depth'] != 4):
             return False
         if type(request.get('top_depth')) is not int or not 1 <= request['top_depth'] <= 8:
             return False

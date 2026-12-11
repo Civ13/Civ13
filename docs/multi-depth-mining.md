@@ -81,7 +81,7 @@ mine has, how big they are and which depths they count as.
 | Flavor | Entrance dug on | Floors | Depths | Floor size | Dig |
 | --- | --- | --- | --- | --- | --- |
 | Pit mine | Open surface ground of any land, outside buildings and roads | 2 | 1 to 2 | 64 x 64 | Short; Stone Age tools and timber |
-| Deep shaft | The land's lowest level only: its deepest underground level, or the surface of a land with none (the Americas) | 4 | the next four below that level | 96 x 96 | Long; a shaft head with a winding cage |
+| Deep shaft | A gallery floor in the deepest rock storeys (storey -25 and deeper); or, while a land still has cave levels, its lowest level: its deepest underground level, or the surface of a land with none (the Americas) | 4 | the next four below that level | 96 x 96 | Long; a shaft head with a winding cage |
 | Drift mine | Inside another mine only: dug sideways through the bedrock rim of one of its floors | 1 | the same depth as that floor | 128 x 128 | Medium; timber for the frame |
 
 - **A pit mine** is the cheap, early flavor: it lets a group work
@@ -93,6 +93,9 @@ mine has, how big they are and which depths they count as.
   on the fourth underground level and its floors are depths 5 to 8. On the
   Americas, whose lowest level is the surface, it gives depths 1 to 4. It can
   never be dug where the land still has a level of its own below.
+  In the rock storeys (docs/rock-storeys.md, "Deep shaft") it is sunk from a
+  gallery at storey -25 or deeper, counts as depth 4 and gives depths 5 to 8;
+  its head is a fitting of that storey, and miners come back up onto it.
 - **A drift mine** opens a side gallery from inside another mine (Val,
   2026-11-29): a mine floor's bedrock rim cannot be mined, so a drift dug
   through it leads to a new mine world at the same depth, with its own ore.
@@ -336,7 +339,9 @@ while the regions run; each world reads it when it next starts. Then (`code/modu
 - **Digging a head.** Dig > Tunnel with a shovel offers "Mine head" where a
   flavor allows: a pit mine on the open surface, a deep shaft on the land's
   lowest dug level (its floors must end by depth 8), and in a mine world a
-  drift beside the bedrock rim of a floor. Lands across the sea hold none. It
+  drift beside the bedrock rim of a floor. In the rock storeys a pickaxe in
+  hand on a gallery floor at storey -25 or deeper offers a deep shaft instead
+  of cutting steps (spacing there counts only heads of the same depth). Lands across the sea hold none. It
   takes 10 wood planks in hand and a minute's dig (strength and crafting
   shorten it), a clear diggable floor, and at least 30 tiles from any other
   head on the level (15 between pits). The head is a region gate that never

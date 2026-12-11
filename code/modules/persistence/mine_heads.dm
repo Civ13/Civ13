@@ -4,7 +4,10 @@
 // A head is dug with a shovel (Dig > Tunnel) where its flavor allows:
 //
 // - pit mine head: on the open surface; its floors are depths 1 and 2.
-// - deep shaft head: on the land's lowest underground level; the next four depths.
+// - deep shaft head: the next four depths. Dug with a pickaxe (or a shovel)
+//   from a gallery floor in the deepest rock, storey -25 and deeper (rock depth
+//   band 4, storey_rock.dm), where it stands as a fitting of that storey; or,
+//   while a land still has its cave levels, on its lowest underground level.
 // - drift mouth: in a mine world, beside its bedrock rim; that floor's depth.
 //
 // The first descent asks the coordinator for the mine (tools/transfer_storage/
@@ -22,6 +25,7 @@
 #define MINE_ASK_WAIT 40 // the coordinator's answer is waited for this many seconds
 #define MINE_READ_EVERY 50 // a world rereads its mines at most this often (deciseconds)
 #define MINE_STORE_LISTED 40 // things one look into the store lists
+#define MINE_HEAD_ARRIVAL_RANGE 7 // how far from a head in the rock its travellers may come out
 
 var/global/list/mine_heads_known = null // the agent's /mines result, decoded
 var/global/mine_heads_read_at = 0
@@ -71,16 +75,24 @@ var/global/mine_heads_read_at = 0
 
 // The level a head stands on, counted the way the mine records count it: 0
 // for the surface, 1 for the first level under it... In a mine world, its
-// true depth below the land's surface.
-/proc/mine_head_depth(turf/T)
+// true depth below the land's surface. A head in the rock under the land
+// (storey, storey_rock.dm) stands at the depth its band's ores stand for.
+/proc/mine_head_depth(turf/T, storey = 0)
+	if(rock_storey(storey))
+		return rock_storey_depth(storey)
 	var/floor = underground_depth_of(T.z)
 	return map ? map.underground_true_depth(floor) : floor
 
-// The flavor of mine head that may be dug at T, or null.
-/proc/mine_head_flavor_at(turf/T)
+/obj/structure/region_gate/mine_head/proc/head_depth()
+	return mine_head_depth(get_turf(src), storey_fitting)
+
+// The flavor of mine head that may be dug at T on storey (0: the ground), or null.
+/proc/mine_head_flavor_at(turf/T, storey = 0)
 	if(!isturf(T) || !map || !shard_group.enabled)
 		return null
 	if(istype(map, /obj/map_metadata/nomads/mine))
+		if(storey)
+			return null
 		// A buried ruin is no mine: no drift leaves it (ruin_world.dm).
 		if(istype(map, /obj/map_metadata/nomads/mine/ruin) || !mine_world() || !underground_depth_of(T.z))
 			return null
@@ -91,9 +103,17 @@ var/global/mine_heads_read_at = 0
 	if(shard_group.kind == "EXPEDITION")
 		return null
 	var/depth = underground_depth_of(T.z)
+	// Off the ground: only a deep shaft, from a gallery in the deepest rock
+	// under the land itself (not under a cave level). Never a pit from a cellar.
+	if(storey)
+		return !depth && rock_storey_depth(storey) == 4 ? "deep" : null
 	if(!depth)
 		return T.z == underground_surface_z() ? "pit" : null
 	return depth == underground_depth_limit() && depth + 4 <= 8 ? "deep" : null
+
+// TRUE when user could sink a mine head where they stand now.
+/proc/mine_head_offer_here(mob/living/human/user)
+	return istype(user) && mines_enabled() && !!mine_head_flavor_at(get_turf(user), storey_of(user))
 
 /proc/mine_head_flavor_name(flavor)
 	switch(flavor)
@@ -104,20 +124,39 @@ var/global/mine_heads_read_at = 0
 		return "buried ruin"
 	return "mine"
 
-// Why a head cannot be dug at T, or null.
-/proc/mine_head_site_problem(turf/T, flavor)
-	if(!istype(T, /turf/floor) || !T.is_diggable || T.density)
-		return "You cannot dig a mine head here."
-	for(var/obj/O in T)
-		if(O.density || istype(O, /obj/structure))
-			return "There is something in the way here."
+// Why a head cannot be dug at T on storey (0: the ground), or null.
+/proc/mine_head_site_problem(turf/T, flavor, storey = 0)
+	if(storey)
+		// In the rock: on the gallery's own floor, dry and clear on that storey.
+		// The land over it does not matter (storey_rock.dm).
+		if(!istype(loft_at(T, storey), /obj/structure/loft/cellar/rock))
+			return "Sink the shaft from the floor of a gallery."
+		if(storey_tunnel_at(T))
+			return "A tunnel goes down here. Fill it in first."
+		if(rock_flood_share(T, storey) >= STOREY_WATER_WET)
+			return "Water stands here. Drain the gallery first."
+		for(var/obj/O in T)
+			if(O.storey_fitting == storey && (O.density || istype(O, /obj/structure)))
+				return "There is something in the way here."
+	else
+		if(!istype(T, /turf/floor) || !T.is_diggable || T.density)
+			return "You cannot dig a mine head here."
+		for(var/obj/O in T)
+			// A gallery dug in the rock far under the tile, or what stands in it, is not in the way up here.
+			if(rock_storey(O.storey_fitting) || istype(O, /obj/structure/loft/cellar/rock))
+				continue
+			if(O.density || istype(O, /obj/structure))
+				return "There is something in the way here."
 	if(istype(get_area(T), /area/caribbean/no_mans_land))
 		return "You cannot dig a mine head here."
+	// Heads at the same depth of this land keep apart, as the coordinator wants
+	// (mine_service.py); a head in the rock and one on the ground do not meet.
 	var/spacing = flavor == "pit" ? MINE_HEAD_SPACING_PIT : MINE_HEAD_SPACING
+	var/depth = mine_head_depth(T, storey)
 	for(var/obj/structure/region_gate/mine_head/other in region_gates)
-		if(QDELETED(other) || other.z != T.z)
+		if(QDELETED(other) || other.z != T.z || other.head_depth() != depth)
 			continue
-		if(get_dist(other, T) < max(spacing, other.flavor == "pit" ? MINE_HEAD_SPACING_PIT : MINE_HEAD_SPACING))
+		if(max(abs(other.x - T.x), abs(other.y - T.y)) < max(spacing, other.flavor == "pit" ? MINE_HEAD_SPACING_PIT : MINE_HEAD_SPACING))
 			return "Another mine head stands too close. Dig at least [spacing] paces from it."
 	return null
 
@@ -127,42 +166,52 @@ var/global/mine_heads_read_at = 0
 			return W
 	return null
 
-// Offered first when somebody digs a tunnel (dug_underground_tunnel) where a
-// mine head may be dug. TRUE when it took the dig, FALSE to dig a tunnel.
-/proc/mine_head_dig_offer(mob/living/human/user)
+// Offered first when somebody digs a tunnel (dug_underground_tunnel) or cuts
+// steps down in the rock (the pickaxe, storey_rock.dm) where a mine head may be
+// dug; instead names what they set out to dig. TRUE when it took the dig,
+// FALSE to go on with that.
+/proc/mine_head_dig_offer(mob/living/human/user, instead = "Tunnel")
 	if(!mines_enabled())
 		return FALSE
 	var/turf/here = get_turf(user)
-	var/flavor = mine_head_flavor_at(here)
+	var/storey = storey_of(user)
+	var/flavor = mine_head_flavor_at(here, storey)
 	if(!flavor)
 		return FALSE
 	var/kind = mine_head_flavor_name(flavor)
-	var/choice = WWinput(user, "Dig a tunnel, or sink the head of a [kind]? A mine head takes [MINE_HEAD_TIMBER] wood planks for its timbering; the mine is its own small world, formed afresh each time it is opened.", "Digging", "Tunnel", list("Tunnel", "Mine head", "Cancel"))
-	if(choice == "Tunnel")
+	var/choice = WWinput(user, "[instead], or sink the head of a [kind]? A mine head takes [MINE_HEAD_TIMBER] wood planks for its timbering; the mine is its own small world, formed afresh each time it is opened.", "Digging", instead, list(instead, "Mine head", "Cancel"))
+	if(choice == instead)
 		return FALSE
-	if(choice != "Mine head" || get_turf(user) != here)
+	if(choice != "Mine head" || get_turf(user) != here || storey_of(user) != storey)
 		return TRUE
-	var/problem = mine_head_site_problem(here, flavor)
+	var/problem = mine_head_site_problem(here, flavor, storey)
 	if(!problem && !mine_head_timber(user))
 		problem = "You need [MINE_HEAD_TIMBER] wood planks in hand to timber the shaft."
 	if(problem)
 		to_chat(user, SPAN_WARNING(problem))
 		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts sinking a timbered shaft."), SPAN_NOTICE("You start sinking the head of a [kind]."))
-	if(!do_after(user, dug_underground_dig_time(user, MINE_HEAD_DIG_TIME), here) || get_turf(user) != here)
+	if(!do_after(user, dug_underground_dig_time(user, MINE_HEAD_DIG_TIME), here) || get_turf(user) != here || storey_of(user) != storey)
 		return TRUE
 	var/obj/item/stack/material/wood/W = mine_head_timber(user)
-	problem = mine_head_site_problem(here, flavor) || (W ? null : "You need [MINE_HEAD_TIMBER] wood planks in hand to timber the shaft.")
+	problem = mine_head_site_problem(here, flavor, storey) || (W ? null : "You need [MINE_HEAD_TIMBER] wood planks in hand to timber the shaft.")
 	if(problem)
 		to_chat(user, SPAN_WARNING(problem))
 		return TRUE
 	W.use(MINE_HEAD_TIMBER)
-	var/obj/structure/region_gate/mine_head/head = new(here)
-	head.set_flavor(flavor)
+	mine_head_sink(here, flavor, storey)
 	user.visible_message(SPAN_NOTICE("[user] finishes the head of a [kind]."), SPAN_NOTICE("You finish the head of a [kind]. Climb down to open the mine."))
-	log_game("Mine heads: [key_name(user)] dug a [flavor] head at [here.x],[here.y],[here.z].")
+	log_game("Mine heads: [key_name(user)] dug a [flavor] head at [here.x],[here.y],[here.z][storey ? " on storey [storey]" : ""].")
 	dug_underground_finish(user)
 	return TRUE
+
+// Puts a new head of flavor on T: in the rock, a fitting of its storey. Returns it.
+/proc/mine_head_sink(turf/T, flavor, storey = 0)
+	var/obj/structure/region_gate/mine_head/head = new(T)
+	head.set_flavor(flavor)
+	if(storey)
+		head.storey_fitting_put(storey)
+	return head
 
 /obj/structure/region_gate/mine_head
 	name = "mine head"
@@ -269,6 +318,14 @@ var/global/mine_heads_read_at = 0
 		to_chat(user, SPAN_NOTICE(reason))
 		return
 	travel(user)
+	// A trip that did not go leaves them where they stood: in the rock, on its gallery.
+	keep_on_storey(user)
+
+// A head in the rock: someone held at it, or turned back from it, stays on its storey.
+/obj/structure/region_gate/mine_head/proc/keep_on_storey(mob/living/human/H)
+	if(!storey_fitting || !istype(H) || QDELETED(H) || !isturf(H.loc) || storey_of(H) == storey_fitting || get_dist(H, src) > 1)
+		return
+	H.loft_wake_on(storey_fitting)
 
 // -- the entrance store (docs/multi-depth-mining.md) -------------------------
 
@@ -358,10 +415,20 @@ var/global/mine_heads_read_at = 0
 	return isnum(amount) && amount > 1 ? "[initial(A.name)] ([amount])" : "[initial(A.name)]"
 
 // Builds one stored thing at T. Returns it, or null when it cannot be made.
-/proc/mine_store_make(list/item, turf/T)
+/proc/mine_store_make(list/item, turf/T, storey = 0)
 	if(!islist(item) || !region_travel_worn_valid(item["kind"], item["amount"]))
 		return null
-	return region_travel_make_worn(item["kind"], item["amount"], T)
+	if(!storey)
+		return region_travel_make_worn(item["kind"], item["amount"], T)
+	// A stack made directly on the backing turf can merge with surface stock in New().
+	var/obj/item/I = region_travel_make_worn(item["kind"], item["amount"], null)
+	if(!I)
+		return null
+	I.loft_item_put_up(storey)
+	if(!I.forceMove(T))
+		qdel(I)
+		return null
+	return I
 
 // The store's menu. TRUE when the user dealt with it (took something or left),
 // FALSE to go on to the shaft.
@@ -409,10 +476,11 @@ var/global/mine_heads_read_at = 0
 		to_chat(user, SPAN_WARNING("Somebody else took that."))
 		return
 	items.Cut(pick[2], pick[2] + 1)
-	var/obj/item/I = mine_store_make(pick[3], get_turf(user))
+	var/obj/item/I = mine_store_make(pick[3], get_turf(user), storey_fitting)
 	keep_stores(held)
 	if(I)
-		user.put_in_hands(I)
+		if(!user.put_in_hands(I) && storey_fitting && !QDELETED(I) && isturf(I.loc))
+			I.loft_item_put_up(storey_fitting)
 		to_chat(user, SPAN_NOTICE("You take [I] out of the entrance store."))
 	else
 		log_game("Mine heads: [key_name(user)] found a stored thing of [pick[1]] that cannot be made here: [json_encode(pick[3])].")
@@ -429,7 +497,8 @@ var/global/mine_heads_read_at = 0
 		var/list/items = islist(store) ? store["items"] : null
 		held[id] = list("generation" = store["generation"], "items" = list())
 		for(var/list/item in items)
-			if(mine_store_make(item, T))
+			var/obj/item/I = mine_store_make(item, T, storey_fitting)
+			if(I)
 				made++
 			else
 				log_game("Mine heads: a stored thing of [id] cannot be made here: [json_encode(item)].")
@@ -465,9 +534,12 @@ var/global/mine_heads_read_at = 0
 
 // What the first descent asks the coordinator for (op dig), standing at T.
 /obj/structure/region_gate/mine_head/proc/dig_request(mob/living/human/user, turf/T)
-	var/depth = mine_head_depth(T)
+	var/depth = mine_head_depth(T, storey_fitting)
 	. = list("op" = "dig", "actor" = user.ckey, "flavor" = flavor, "head" = list("x" = T.x, "y" = T.y, "depth" = depth),
 		"top_depth" = flavor == "deep" ? depth + 1 : max(depth, 1))
+	if(storey_fitting)
+		var/list/head_location = .["head"]
+		head_location["storey"] = storey_fitting
 	if(flavor == "drift")
 		var/list/info = mine_world()
 		.["parent"] = info ? info["mine"] : null
@@ -517,8 +589,25 @@ var/global/mine_heads_read_at = 0
 // A traveller coming up from a mine comes out at its head, or the nearest
 // safe floor within reach of where it stood. Null for every other trip.
 /proc/mine_trip_arrival_turf(list/P, incoming)
+	var/list/spot = mine_trip_arrival(P, incoming)
+	return spot ? spot[1] : null
+
+// Where a traveller coming up from a mine comes out, as list(turf, storey):
+// at its head, or near where it stood. A head in the rock (mine_head_sink)
+// brings them out on its gallery, and so does a trip down it that the mine
+// turned back. Null for every other trip.
+/proc/mine_trip_arrival(list/P, incoming)
 	var/list/M = islist(P) ? P["mine"] : null
-	if(!incoming || !islist(M) || !(M.len in list(2, 3)) || M[2] != "up")
+	if(!islist(M) || !(M.len in list(2, 3)))
+		return null
+	if(!incoming)
+		if(M[2] != "down" || !istext(M[1]))
+			return null
+		for(var/obj/structure/region_gate/mine_head/head in region_gates)
+			if(head.mine_id == M[1] && head.storey_fitting && !QDELETED(head) && isturf(head.loc))
+				return mine_head_arrival_spot(head.loc, head.storey_fitting)
+		return null
+	if(M[2] != "up")
 		return null
 	var/list/ids = list(M[1])
 	if(M.len == 3)
@@ -528,18 +617,68 @@ var/global/mine_heads_read_at = 0
 			continue
 		for(var/obj/structure/region_gate/mine_head/head in region_gates)
 			if(head.mine_id == id && !QDELETED(head) && isturf(head.loc))
-				return region_admin_send_near(head.loc)
+				return mine_head_arrival_spot(head.loc, head.storey_fitting)
 		var/list/mines = mine_heads_mines()
 		var/list/entry = mines[id]
 		var/list/at = islist(entry) ? entry["head"] : null
 		if(!islist(at) || !isnum(at["x"]) || !isnum(at["y"]))
 			continue
+		// Rock storeys and legacy map levels can share a depth number.
+		var/recorded_storey = at["storey"]
+		if(rock_storey(recorded_storey) && storey_hide_level(recorded_storey) && rock_storey_depth(recorded_storey) == at["depth"])
+			var/turf/site = locate(at["x"], at["y"], underground_surface_z())
+			if(site)
+				return mine_head_arrival_spot(site, recorded_storey)
+			continue
 		for(var/z = 1 to world.maxz)
 			if(mine_head_depth(locate(1, 1, z)) == at["depth"] && (at["depth"] || z == underground_surface_z()))
 				var/turf/near = region_admin_send_near(locate(at["x"], at["y"], z))
 				if(near)
-					return near
+					return list(near, 0)
+		// No level that deep: a deep shaft's gallery in the rock of that depth's band.
+		var/turf/over = locate(at["x"], at["y"], underground_surface_z())
+		if(over && isnum(at["depth"]) && at["depth"] >= 1)
+			for(var/storey = ROCK_STOREY_TOP to -64 step -1)
+				if(!storey_hide_level(storey))
+					break
+				if(rock_storey_depth(storey) != at["depth"])
+					continue
+				var/turf/near = mine_head_rock_near(over, storey)
+				if(near)
+					return list(near, storey)
 	return null
+
+// Puts a traveller just come out at a head in the rock on its gallery.
+/proc/mine_trip_arrived(mob/living/human/H, list/P, incoming)
+	if(!istype(H) || !isturf(H.loc))
+		return
+	var/list/spot = mine_trip_arrival(P, incoming)
+	if(spot && spot[2])
+		H.loft_wake_on(spot[2])
+
+// Where a traveller comes out by T on storey (0: the ground): list(turf, storey).
+// From a gallery with no room left, the ground over it.
+/proc/mine_head_arrival_spot(turf/T, storey)
+	var/turf/near = storey ? mine_head_rock_near(T, storey) : null
+	return near ? list(near, storey) : list(region_admin_send_near(T), 0)
+
+// The nearest free gallery floor of storey by T, or null.
+/proc/mine_head_rock_near(turf/T, storey)
+	if(!isturf(T))
+		return null
+	if(istype(loft_walkable(T, null, storey), /obj/structure/loft/cellar/rock))
+		return T
+	var/turf/nearest
+	var/nearest_distance
+	for(var/turf/O in orange(MINE_HEAD_ARRIVAL_RANGE, T))
+		var/distance = get_dist(T, O)
+		if(nearest && distance >= nearest_distance)
+			continue
+		if(!istype(loft_walkable(O, null, storey), /obj/structure/loft/cellar/rock))
+			continue
+		nearest = O
+		nearest_distance = distance
+	return nearest
 
 #undef MINE_HEAD_TIMBER
 #undef MINE_HEAD_DIG_TIME
@@ -548,3 +687,4 @@ var/global/mine_heads_read_at = 0
 #undef MINE_ASK_WAIT
 #undef MINE_READ_EVERY
 #undef MINE_STORE_LISTED
+#undef MINE_HEAD_ARRIVAL_RANGE
