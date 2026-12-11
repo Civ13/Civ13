@@ -369,6 +369,8 @@ SUITES = {
     'barricade_projectile': {'files': ('tests/barricade_projectile/test_canpass.py',),
         'paths': ('tests/barricade_projectile/', 'code/game/objects/structures/barricades.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py',)},
+    'window_fittings': {'files': ('tests/window_fittings/test_result.py',),
+        'paths': ('tests/window_fittings/', 'code/game/objects/structures/window_fittings.dm')},
     'window_frames': {'files': ('tests/window_frames/test_window_frames.py',),
         'paths': ('tests/window_frames/', 'code/game/objects/structures/window.dm', 'icons/obj/windows.dmi'),
         'shared_paths': ('tests/save_movement/source_adapter.py', 'tools/dmi/')},
