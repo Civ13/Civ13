@@ -139,7 +139,7 @@
 	door_feature_side = side
 	user.drop_from_inventory(F)
 	qdel(F)
-	playsound(get_turf(src), 'sound/items/Screwdriver.ogg', 60, TRUE)
+	playsound(src, 'sound/items/Screwdriver.ogg', 60, TRUE)
 	to_chat(user, SPAN_NOTICE("You fit the [door_feature_name(F.feature)]. [door_feature_hint(F.feature)]"))
 	update_fitting_overlays()
 	return TRUE
@@ -180,7 +180,7 @@
 		door_feature_side = 0
 	var/item_type = door_feature_item_type(feature)
 	user.put_in_hands(new item_type(get_turf(user)))
-	playsound(get_turf(src), 'sound/items/Screwdriver.ogg', 60, TRUE)
+	playsound(src, 'sound/items/Screwdriver.ogg', 60, TRUE)
 	update_fitting_overlays()
 	return TRUE
 
@@ -235,7 +235,7 @@
 		I.forceMove(receiver)
 	else
 		I.forceMove(drop)
-	playsound(get_turf(src), 'sound/machines/click.ogg', 30, TRUE)
+	playsound(src, 'sound/machines/click.ogg', 30, TRUE)
 	user.visible_message(SPAN_NOTICE("[user] posts \the [I] through \the [src]."), SPAN_NOTICE("You push \the [I] through the mail slot."))
 	return TRUE
 
@@ -276,7 +276,7 @@
 		to_chat(user, SPAN_WARNING("The door is open; there is no need for the hatch."))
 		return FALSE
 	set_judas_open(!judas_open)
-	playsound(get_turf(src), 'sound/machines/click.ogg', 40, TRUE)
+	playsound(src, 'sound/machines/click.ogg', 40, TRUE)
 	user.visible_message(SPAN_NOTICE("[user] slides the hatch in \the [src] [judas_open ? "open" : "shut"]."), SPAN_NOTICE("You slide the hatch [judas_open ? "open" : "shut"]."))
 	return TRUE
 
@@ -307,7 +307,7 @@
 		to_chat(user, SPAN_WARNING("The pet door's catch is on the other side."))
 		return FALSE
 	pet_door_locked = !pet_door_locked
-	playsound(get_turf(src), 'sound/machines/click.ogg', 30, TRUE)
+	playsound(src, 'sound/machines/click.ogg', 30, TRUE)
 	to_chat(user, SPAN_NOTICE("You [pet_door_locked ? "lock" : "unlock"] the pet door."))
 	update_fitting_overlays()
 	return TRUE

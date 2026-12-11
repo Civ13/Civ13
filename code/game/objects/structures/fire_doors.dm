@@ -248,7 +248,7 @@
 		locked = FALSE
 		. = TRUE
 	if (.)
-		playsound(get_turf(src), 'sound/effects/door_lock_unlock.ogg', 60)
+		playsound(src, 'sound/effects/door_lock_unlock.ogg', 60)
 		user.visible_message(SPAN_NOTICE("[user] pushes the panic bar of \the [src]."), SPAN_NOTICE("You push the panic bar and the door unlatches."))
 		update_fitting_overlays()
 
@@ -272,7 +272,7 @@
 	panic_bar_side = side
 	user.drop_from_inventory(P)
 	qdel(P)
-	playsound(get_turf(src), 'sound/items/Screwdriver.ogg', 60, TRUE)
+	playsound(src, 'sound/items/Screwdriver.ogg', 60, TRUE)
 	user.visible_message(SPAN_NOTICE("[user] fits a panic bar to \the [src]."), SPAN_NOTICE("You fit the panic bar. From your side, pushing it opens the door even when it is locked."))
 	update_fitting_overlays()
 	return TRUE

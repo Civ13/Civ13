@@ -138,5 +138,15 @@ class BarracksAmbienceTests(unittest.TestCase):
         self.assertIn('sound(null, channel = SOUND_CHANNEL_AMBIENCE)', adapter.extract(area, '/proc/stop_ambience'))
 
 
+class FixtureSoundOriginTest(unittest.TestCase):
+    def test_doors_and_fireplaces_keep_their_object_as_sound_origin(self):
+        root = Path(__file__).resolve().parents[2] / "code/game/objects/structures"
+        for path in ("door.dm", "door_bars.dm", "door_features.dm", "fire_doors.dm", "kitchen/oven.dm"):
+            with self.subTest(path=path):
+                source = (root / path).read_text(encoding="utf-8")
+                self.assertIn("playsound(src,", source)
+                self.assertNotIn("playsound(get_turf(src),", source)
+
+
 if __name__ == '__main__':
     unittest.main()

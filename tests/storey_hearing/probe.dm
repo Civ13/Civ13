@@ -93,6 +93,14 @@ var/storey_hearing_probe_failures = 0
 
 	storey_hearing_probe_check(storey_sound_volume(under, up, 40) == 20 && storey_sound_volume(mate, up, 40) == 40, "sound_through_floor_quieter")
 	storey_hearing_probe_check(storey_sound_volume(under, get_turf(up), 30) == 30, "footsteps_at_turf_full")
+	var/obj/structure/simple_door/cabin_door = new(locate(7, 5, 1))
+	var/obj/structure/oven/fireplace/fireplace = new(locate(7, 5, 1))
+	cabin_door.storey_fitting_put(1)
+	fireplace.storey_fitting_put(1)
+	storey_hearing_probe_check(storey_sound_volume(under, cabin_door, 40) == 20 && storey_sound_volume(mate, cabin_door, 40) == 40, "loft_door_clear_upstairs_muffled_downstairs")
+	storey_hearing_probe_check(storey_sound_volume(under, fireplace, 40) == 20 && storey_sound_volume(mate, fireplace, 40) == 40, "loft_fire_clear_upstairs_muffled_downstairs")
+	storey_hearing_probe_check(storey_sound_volume(edge, cabin_door, 40) == 40, "loft_door_clear_through_open_edge")
+
 	storey_hearing_probe_check(storey_heard_words(mate, up, "hello there") == "hello there", "same_storey_words_clear")
 	var/muffled = FALSE
 	for (var/i = 1 to 10)
