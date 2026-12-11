@@ -54,8 +54,12 @@ var/global/datum/region_carry_probe/region_carry_probe = new
 	if (islist(G.loaded))
 		G.loaded.Cut()
 
+/datum/region_carry_probe/proc/require_bag_craft(obj/item/restored, obj/item/source_bag, label)
+	require(restored.crafted_by == source_bag.crafted_by && restored.masterwork == source_bag.masterwork, "[label]: arriving bag lost its maker or masterwork mark")
+	require(abs(restored.maker_quality - source_bag.maker_quality) < 0.0001 && abs(restored.crafting_quality - source_bag.crafting_quality) < 0.0001, "[label]: arriving bag's quality changed")
+
 /datum/region_carry_probe/proc/tailored_backpack(turf/site)
-	for(var/test_case in list("plain", "styled", "leave_behind", "legacy"))
+	for(var/test_case in list("plain", "styled", "leave_behind", "legacy", "invalid_quality"))
 		var/mob/living/human/traveler = new(site)
 		traveler.persistence_owner_ckey = "bagprobe[ckey(test_case)]"
 		var/obj/item/weapon/storage/backpack/bag = new(site)
@@ -66,29 +70,39 @@ var/global/datum/region_carry_probe/region_carry_probe = new
 		if(left) new /obj/false_bottom(bag)
 		bag.bag_style = test_case == "plain" ? null : bag_style_text(list("#3e5a86", null, "#d6c050"))
 		bag.bag_style_refresh()
+		if(test_case != "plain") bag.set_crafted_quality(1.12, TRUE, "Mira Flax", 1.08)
 		var/obj/item/weapon/storage/backpack/satchel/held
 		if(test_case == "styled")
 			held = new(site)
 			held.bag_style = bag_style_text(list(null, "#a8342c", null))
 			held.bag_style_refresh()
+			held.set_crafted_quality(0.87, FALSE, "Tess Reed", 0.94)
 			traveler.put_in_l_hand(held)
 		var/list/carried = traveler.region_travel_items(left)
 		require(islist(carried) && carried["back"] == bag, "[test_case]: backpack missing from departure")
 		var/list/payload = region_travel_decode(traveler.region_travel_payload(carried, null, FALSE, null, left))
 		require(payload, "[test_case]: backpack payload refused")
-		if(test_case == "plain") require(!("bag_styles" in payload), "a plain bag changed the legacy payload")
-		if(test_case == "legacy") payload.Remove("bag_styles")
+		if(test_case == "plain") require(!("bag_styles" in payload) && !("bag_craft" in payload), "a plain bag changed the legacy payload")
+		if(test_case == "legacy")
+			payload.Remove("bag_styles", "bag_craft")
+		if(test_case == "invalid_quality")
+			payload["bag_craft"]["back"]["maker_quality"] = 3
 		var/expected_style = test_case == "legacy" ? null : bag.bag_style
 		var/mob/living/human/arrived = region_travel_build(payload, locate(24, 24, 1))
 		var/obj/item/weapon/storage/backpack/restored = arrived?.back
 		require(restored && restored.type == bag.type && restored != bag, "[test_case]: wrong backpack at arrival")
 		require(restored.contents.len == (left ? 1 : 2) && (locate(/obj/item/weapon/flint) in restored) && (!!(locate(/obj/item/weapon/crowbar) in restored) == !left), "[test_case]: backpack contents changed")
+		if(test_case in list("legacy", "invalid_quality"))
+			require(isnull(restored.crafted_by) && !restored.masterwork && restored.maker_quality == 1 && restored.crafting_quality == 1, "[test_case]: backpack did not keep its default quality")
+		else
+			require_bag_craft(restored, bag, test_case)
 		require(restored.bag_style == expected_style, "[test_case]: arrived with style '[restored.bag_style]', expected '[expected_style]'")
 		var/layers = expected_style ? 2 : 0
 		require(length(restored.bag_style_overlays) == layers && length(bag_style_layers(restored, TRUE)) == layers, "[test_case]: loose or worn dye layers changed")
 		if(held)
 			var/obj/item/weapon/storage/backpack/satchel/restored_hand = arrived.l_hand
 			require(istype(restored_hand) && restored_hand.bag_style == held.bag_style && length(restored_hand.bag_style_overlays) == 1, "the held satchel lost its own strap colour")
+			require_bag_craft(restored_hand, held, "held satchel")
 		require(flint.loc == bag && crowbar.loc == bag, "[test_case]: capturing the backpack moved an item")
 	pass("tailored_backpack")
 
