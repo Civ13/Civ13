@@ -18,9 +18,9 @@
 /proc/exercise_gear(result_type)
 	return ispath(result_type, /obj/item/weapon/lifting_weight) || ispath(result_type, /obj/structure/treadwheel) || ispath(result_type, /obj/item/weapon/skipping_rope)
 
-/// Returns TRUE when the current map era allows building the exercise item result_type.
+/// Returns TRUE when the map permits this exercise item, including current non-Persistence era limits.
 /proc/exercise_recipe_era(result_type)
-	return !exercise_modern_gear(result_type) || (map && map.ordinal_age >= 8)
+	return !exercise_modern_gear(result_type) || (map && (map.persistence || map.ordinal_age >= 8))
 
 // Crafting skill a piece of training gear asks of its builder.
 /// Returns the crafting skill needed to build the exercise item result_type.
@@ -201,6 +201,11 @@
 
 /datum/craft_guard/skill_gate/exercise/allowed(mob/living/human/H, result_type)
 	return exercise_can_build(H, result_type)
+
+/datum/craft_guard/skill_gate/exercise/refusal(mob/living/human/H, datum/stack_recipe/R, phase)
+	. = ..()
+	if (. && map && map.persistence)
+		return "This training gear requires its research and crafting skill."
 
 // Fixtures placed before the redesign (click-and-wait weights and the square
 // course marker) turn into the new gear where they stand.
