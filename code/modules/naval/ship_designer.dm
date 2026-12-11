@@ -114,6 +114,7 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 	"shipd_piece_DV_4.png" = 'icons/ship_designer/piece_DV_4.png',
 	"shipd_piece_DV_8.png" = 'icons/ship_designer/piece_DV_8.png',
 	"shipd_piece_SB.png" = 'icons/ship_designer/piece_SB.png',
+	"shipd_piece_MP.png" = 'icons/ship_designer/piece_MP.png',
 	"shipd_piece_CR_1.png" = 'icons/ship_designer/piece_CR_1.png',
 	"shipd_piece_CR_2.png" = 'icons/ship_designer/piece_CR_2.png',
 	"shipd_piece_CR_4.png" = 'icons/ship_designer/piece_CR_4.png',
@@ -343,7 +344,7 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 	"Cabin" = list("W", "D", "G", "V", "I", "WB", "WT"),
 	"Sides" = list("Y", "GP", "GS", "LD", "F"),
 	"Between decks" = list("S", "X", "CH"),
-	"Diving" = list("BT", "DV", "SB"),
+	"Diving" = list("BT", "DV", "SB", "MP"),
 )
 
 /// Returns the palette group name of the piece key.

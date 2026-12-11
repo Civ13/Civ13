@@ -35,6 +35,9 @@
 		if (docked)
 			. += "Launch"
 		else if (submerged())
+			if (storey_fitting < 0) // down the water storeys (submersible_storeys.dm)
+				. += "Deeper"
+				. += "Rise"
 			. += "Surface"
 			if (bay_near())
 				. += "Dock"
@@ -60,6 +63,10 @@
 		if ("Surface")
 			spawn(0)
 				surface(user)
+		if ("Deeper")
+			return sea_storey_sub_deeper(user)
+		if ("Rise")
+			return sea_storey_sub_rise(user)
 		if ("Dock")
 			var/obj/bay = bay_near()
 			if (!bay || !dock_into(bay))

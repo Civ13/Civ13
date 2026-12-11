@@ -85,14 +85,14 @@ class PressureSource(unittest.TestCase):
 
     def test_existing_submarine_air_precedes_ordinary_ship_pressure_lookup(self):
         air = proc(SEABED, "/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/outside_air_breathable(mob/breather = null)")
-        self.assertLess(air.index("return B.air_breathable()"), air.index("sunken_hull_pressure_breath(src, FALSE, breather ? storey_of(breather) : 0)"))
+        self.assertLess(air.index("return B.air_breathable()"), air.index("sunken_hull_pressure_breath(src, FALSE, breather ? storey_of_own(breather) : 0)"))
         drowning = proc(HELPERS, "/mob/living/human/proc/handle_drowning()")
-        self.assertIn("on_sunken_deck && stat != DEAD && !seabed_diving_rating() && sunken_hull_pressure_breath(T, TRUE, storey_of(src))", drowning)
+        self.assertIn("on_sunken_deck && stat != DEAD && !seabed_diving_rating() && sunken_hull_pressure_breath(T, TRUE, storey_of_own(src))", drowning)
         self.assertIn("var/exposed_seabed = on_sunken_deck || (sea_layer_cell(T) && !T.iscovered())", drowning)
 
     def test_dry_walking_belongs_to_one_connected_hull_pocket(self):
         sea_pass = proc(SEA_LAYER, "/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/CanPass(atom/movable/mover)")
-        self.assertIn("if (stepping && iscovered() && from.iscovered() && sunken_hull_pressure_same_shelter(from, src, storey_of(M)))\n\t\treturn ..()", sea_pass)
+        self.assertIn("if (stepping && iscovered() && from.iscovered() && sunken_hull_pressure_same_shelter(from, src, storey_of_own(M)))\n\t\treturn ..()", sea_pass)
         self.assertLess(sea_pass.index("sunken_hull_pressure_same_shelter"), sea_pass.index("M.can_walk_seabed()"))
         same = proc(PRESSURE, "/proc/sunken_hull_pressure_same_shelter(turf/from, turf/destination, storey = 0)")
         self.assertIn("!L.deck_holds(destination)", same)
@@ -105,7 +105,7 @@ class PressureSource(unittest.TestCase):
         self.assertIn("sea_zone_temperature_c(hull_depth_zone(src))", hold)
         pressure = proc(SEABED, "/mob/living/human/proc/seabed_exposure_step(turf/T)")
         self.assertIn("var/zone = hull_depth_zone(T)", pressure)
-        self.assertIn("submerged_hull && sunken_hull_pressure_sheltered(T, storey_of(src))", pressure)
+        self.assertIn("submerged_hull && sunken_hull_pressure_sheltered(T, storey_of_own(src))", pressure)
         self.assertIn("if (dive_zone(T) >= SEA_ZONE_OPEN)", SCUBA)
         self.assertIn("return W ? sea_zone_for_storey(W.storey) : hull_depth_zone(T)", SCUBA)
         ascend = proc(DIVES, "/mob/living/human/proc/swim_to_surface(forced, after_safety_stop = FALSE)")

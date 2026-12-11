@@ -101,7 +101,7 @@
 		return FALSE
 	var/back = cable_reverse_dir(dir)
 	for (var/obj/structure/cable/C in N)
-		if (C.matches_wiring_mount(mount) && storey_of(C) == storey && (back in C.cable_ends()) && !C.end_linked(back))
+		if (C.matches_wiring_mount(mount) && (storey_of(C) == storey || seabed_storeys_meet(T, storey, N, storey_of(C))) && (back in C.cable_ends()) && !C.end_linked(back))
 			return TRUE
 	return FALSE
 

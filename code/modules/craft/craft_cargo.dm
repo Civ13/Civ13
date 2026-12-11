@@ -15,7 +15,8 @@
 // TRUE when a craft moving under this thing carries it along.
 /// Returns TRUE when this thing counts as cargo of a craft, meaning it is not left behind by it.
 /atom/movable/proc/craft_cargo()
-	return !craft_left_behind()
+	// What lies in the water storeys under her stays put (storey_sea_works.dm).
+	return !craft_left_behind() && !storey_in_open_water(src)
 
 /atom/movable/lighting_overlay/craft_cargo()
 	return FALSE

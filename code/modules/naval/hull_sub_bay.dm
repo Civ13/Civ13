@@ -44,10 +44,16 @@
 /obj/structure/hull_sub_bay/proc/launch_clear(turf/T, dived)
 	if (!T || T.density || T.iscovered() || craft_at(T))
 		return FALSE
-	if (dived ? !sea_layer_cell(T) : (!istype(T, /turf/floor/beach/water) || sea_layer_cell(T)))
+	// Down the water storeys: open water at her storey (naval/submersible_storeys.dm).
+	var/datum/hull_ledger/L = ledger()
+	var/storey = (L && L.dive_storey < 0) ? L.dive_storey : 0
+	if (storey)
+		if (!sea_storey_is_water(T, storey) || sea_dived_holds_storey(T, storey))
+			return FALSE
+	else if (dived ? !sea_layer_cell(T) : (!istype(T, /turf/floor/beach/water) || sea_layer_cell(T)))
 		return FALSE
 	for (var/atom/movable/A in T)
-		if (A.density)
+		if (A.density && storey_of(A) == storey)
 			return FALSE
 	return TRUE
 
@@ -77,6 +83,10 @@
 	if (S)
 		to_chat(user, SPAN_NOTICE("\The [S] sits in the cradle."))
 	else
-		to_chat(user, SPAN_NOTICE(L.dived ? "The cradle is empty. A submersible close by can dock." : "The cradle is empty. A submersible can dock while she is dived."))
+		to_chat(user, SPAN_NOTICE(empty_text(L)))
+
+/// Returns what examining the empty cradle tells, for hull ledger L.
+/obj/structure/hull_sub_bay/proc/empty_text(datum/hull_ledger/L)
+	return L.dived ? "The cradle is empty. A submersible close by can dock." : "The cradle is empty. A submersible can dock while she is dived."
 
 #undef HULL_SUB_BAY_LAUNCH_RANGE

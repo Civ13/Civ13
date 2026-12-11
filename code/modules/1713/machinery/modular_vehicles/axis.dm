@@ -129,6 +129,12 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	return current_weight
 
 /// Returns TRUE when the vehicle may move: it has a working engine and enough unbroken wheels.
+// TRUE while she moves apart from what stands on the tiles under her (a
+// submarine down the water storeys): nothing there is hit, crushed or carried.
+/// Returns TRUE when the vehicle moves apart from the ground and what stands on it.
+/obj/structure/vehicleparts/axis/proc/moves_apart()
+	return FALSE
+
 /obj/structure/vehicleparts/axis/proc/do_vehicle_check()
 	if (ground_edge_asking)
 		return FALSE

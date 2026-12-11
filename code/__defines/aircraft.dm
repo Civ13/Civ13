@@ -48,3 +48,6 @@
 /// The storey of everything aboard an airborne aircraft flying on the surface
 /// level: above every storey a building can have (storey_out_of_reach).
 #define AIRCRAFT_SKY_STOREY 1000
+/// The storey of everything aboard a submarine dived on the water storeys
+/// (naval/hull_sea_storeys.dm): apart from every storey, swimmers and divers.
+#define SEA_DIVED_STOREY -1000

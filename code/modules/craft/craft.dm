@@ -26,6 +26,9 @@ var/global/list/crafts = list()
 	var/datum/berth_ticket/ticket        // A docking in progress.
 	var/datum/craft/carrier              // The craft carrying this one, if any.
 	var/list/carried = list()            // Crafts berthed aboard this one.
+	// Everything marked aboard her apart from the ground: up in the sky storey
+	// (naval/air_hull_sky.dm) or dived on the water storeys (naval/hull_sea_storeys.dm).
+	var/tmp/list/aloft_aboard
 
 /datum/craft/New(datum/craft_body/new_body)
 	..()
@@ -153,6 +156,9 @@ var/global/list/crafts = list()
 	// What she carries in her cradles came with her (deck_berth.dm).
 	if (carried.len)
 		tell_carried()
+	// Dived on the water storeys, what is aboard stays hidden from the surface (naval/hull_sea_storeys.dm).
+	if (aloft_aboard && !istype(src, /datum/craft/air))
+		sea_dived_redraw()
 
 /// Called when the craft turns by angle: casts it off its berth and affects its sails.
 /datum/craft/proc/on_turn(angle)

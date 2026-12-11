@@ -87,6 +87,9 @@
 	// A rock face of a gallery dug beside the water holds it back (storey_sea_columns.dm, sea_face_weeps).
 	if (rock_face_at(T, storey))
 		return null
+	// The hull of a submarine down the water storeys fills it (hull_sea_storeys.dm).
+	if (sea_dived_holds_storey(T, storey))
+		return null
 	var/path = storey == sea_seabed_storey(T) ? /obj/structure/loft/sea_water/seabed : /obj/structure/loft/sea_water
 	var/obj/structure/loft/sea_water/W = new path(T)
 	W.storey = storey
@@ -225,6 +228,10 @@
 	var/obj/structure/loft/sea_water/on = sea_storey_under(src)
 	if (!on)
 		return FALSE
+	// Up through a submarine's moon pool over them (naval/hull_moon_pool.dm).
+	var/obj/structure/hull_sub_bay/moon_pool/pool = sea_moon_pool_over(get_turf(src), on.storey)
+	if (pool)
+		return pool.diver_in(src)
 	if (on.storey >= -1)
 		return sea_storey_surface()
 	var/turf/T = get_turf(src)
@@ -340,12 +347,26 @@
 	var/obj/structure/loft/sea_water/on = sea_storey_under(breather)
 	if (on && get_turf(on) == src)
 		return FALSE
+	// Aboard a frame-built submarine down the water storeys: her hull air (ships/submarine_storeys.dm).
+	if (length(sea_dived_hulls) && breather && breather.aloft_in)
+		var/obj/structure/vehicleparts/axis/ship/submarine/B = sea_frame_sub_at(src)
+		if (B && breather.aloft_in == B)
+			return B.air_breathable()
+	// The deck of a submarine down the water storeys: her rooms' air (hull_sea_storeys.dm).
+	if (length(sea_dived_hulls) && iscovered() && submerged_built_hull_deck(src))
+		return sunken_hull_pressure_breath(src, FALSE, breather ? storey_of_own(breather) : 0)
 	return ..()
 
 /turf/floor/beach/water/outside_ambient_c(mob/breather = null)
 	var/obj/structure/loft/sea_water/on = sea_storey_under(breather)
 	if (on && get_turf(on) == src)
 		return sea_storey_water_c(src, on.storey)
+	if (length(sea_dived_hulls) && breather && breather.aloft_in && breather.aloft_in == sea_frame_sub_at(src))
+		return null // inside her hull (ships/submarine_storeys.dm)
+	if (length(sea_dived_hulls) && iscovered())
+		var/datum/hull_ledger/L = sea_dived_ledger_at(src)
+		if (L)
+			return sunken_hull_pressure_sheltered(src, breather ? storey_of_own(breather) : 0) ? null : sea_storey_water_c(src, L.dive_storey)
 	return ..()
 
 #undef SEA_STOREY_DIVE_TIME

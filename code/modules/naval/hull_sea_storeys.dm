@@ -1,0 +1,439 @@
+// ============================================================
+// Submarines on the water storeys (ocean depths slice 3a;
+// docs/rock-storeys.md, "Submarines on the water storeys")
+// ------------------------------------------------------------
+// On a land without the sea layer (sea_storey_diving_on, storey_sea_diving.dm)
+// a commissioned hull built to dive (hull_diving.dm) goes down the water
+// storeys of the sea under her (storey_sea_columns.dm) instead of moving onto
+// a sea layer level. She stays on her level, as an airship stays on hers in
+// the sky storey (air_hull_sky.dm):
+//
+// - Diving takes her to periscope depth, one storey down. From the diving
+//   station she goes deeper a storey at a time, rises, or surfaces. She goes
+//   no deeper than her hull is rated for, and her lowest deck keeps off the
+//   bottom of every tile under her.
+// - Everything on her decks is marked aboard (aloft_in, as aboard an aircraft
+//   or airship) and stands on SEA_DIVED_STOREY: apart from swimmers, divers
+//   and ships on the surface, out of their reach and they out of hers.
+// - What is aboard is drawn at the hide level of her storey: nobody on the
+//   surface sees her, her crew see all of her, and a diver down at her depth
+//   sees her go by.
+// - She makes way under the surface on her motors, as on the sea layer, under
+//   ice and past nobody: a ship over her, or anyone in the water over her
+//   deck, is in her way, and nobody swims onto the water over her.
+// - Her compartments, air bank, breathing and wet engines keep the rules of a
+//   dived hull; the water's depth zone is her storey's (sea_zone_for_storey).
+// - Too much water in her and she settles on the bottom; pumped out, she holds
+//   her trim again where she lies.
+// - A ship that founders on the surface over deep water goes down the same
+//   way with everything aboard and lies on the bottom as a wreck. Patched and
+//   pumped out, a wreck with no ballast to trim on lifts a storey at a time and
+//   breaks the surface where the water over her is open.
+// - She is saved with her storey, and what is on her decks goes back aboard
+//   once the save is in.
+// ============================================================
+
+// Mirrors of hull_diving.dm's file-local tunings.
+#define HULL_DIVE_FOUNDER_FILL_SEA 0.80
+#define HULL_AIR_BANK_POWERED_SEA 10
+#define HULL_REFLOAT_FILL_SEA 0.40
+
+// Submarines dived on the water storeys (made when the first dives).
+var/global/list/sea_dived_hulls
+
+// Her storey while dived on the water storeys: 0 on the surface, -1 at
+// periscope depth, deeper below.
+/datum/hull_ledger/var/dive_storey = 0
+
+// What M was drawn at before it went down aboard a submarine.
+/atom/movable/var/tmp/sea_old_invisibility = null
+
+/// Returns TRUE when this craft is a submarine dived on the water storeys.
+/datum/craft/proc/sea_dived()
+	return ledger && ledger.dive_storey < 0 && body && body.placed()
+
+/// Returns TRUE when carrier C is a submarine dived on the water storeys (not an airship or aircraft).
+/proc/sea_dived_carrier(C)
+	// A frame-built submarine (ships/submarine_storeys.dm).
+	if (istype(C, /obj/structure/vehicleparts/axis/ship/submarine))
+		var/obj/structure/vehicleparts/axis/ship/submarine/B = C
+		return B.storey_dived()
+	if (!istype(C, /datum/craft) || istype(C, /datum/craft/air))
+		return FALSE
+	var/datum/craft/K = C
+	return K.sea_dived()
+
+/// Returns the hide level what is aboard submarine C is drawn at: her storey's.
+/proc/sea_dived_hide_level(C)
+	if (istype(C, /obj/structure/vehicleparts/axis/ship/submarine))
+		var/obj/structure/vehicleparts/axis/ship/submarine/B = C
+		return B.dive_storey < 0 ? storey_hide_level(B.dive_storey) : 0
+	var/datum/craft/K = C
+	return (istype(K) && K.ledger) ? storey_hide_level(K.ledger.dive_storey) : 0
+
+/// Returns TRUE when M is aboard a submarine dived on the water storeys.
+/proc/sea_dived_hidden(atom/movable/M)
+	return M && M.aloft_in && sea_dived_carrier(M.aloft_in) && aloft_aboard(M)
+
+/// Returns the level mob M sees aboard a dived submarine, or 0 when it is not aboard one.
+/proc/sea_dived_see_level(mob/M)
+	return sea_dived_hidden(M) ? sea_dived_hide_level(M.aloft_in) : 0
+
+/// Returns the ledger of the submarine dived on the water storeys whose deck holds T, or null.
+/proc/sea_dived_ledger_at(turf/T)
+	if (!T || !length(sea_dived_hulls))
+		return null
+	for (var/datum/craft/C in sea_dived_hulls)
+		if (C.sea_dived() && C.body.contains(T))
+			return C.ledger
+	return null
+
+/// Returns TRUE when a dived submarine fills storey on T: from her main deck's storey down to her lowest deck's.
+/proc/sea_dived_holds_storey(turf/T, storey)
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = sea_frame_sub_at(T)
+	if (B && B.dive_storey == storey)
+		return TRUE
+	var/datum/hull_ledger/L = sea_dived_ledger_at(T)
+	if (!L)
+		return FALSE
+	return storey <= L.dive_storey && storey >= L.dive_storey + L.sea_lowest_deck()
+
+// ---- Drawing ----
+
+/// Draws M, aboard a dived submarine, at the hide level of her storey.
+/proc/sea_dived_draw(atom/movable/M)
+	var/level = sea_dived_hide_level(M.aloft_in)
+	if (isnull(M.sea_old_invisibility))
+		M.sea_old_invisibility = M.invisibility
+	M.invisibility = max(M.sea_old_invisibility, level)
+	if (isliving(M))
+		var/mob/living/W = M
+		if (W.client && W.see_invisible < level)
+			W.update_sight()
+
+/// Draws M as it was before it went down aboard a submarine.
+/proc/sea_dived_undraw(atom/movable/M)
+	if (!isnull(M.sea_old_invisibility))
+		M.invisibility = M.sea_old_invisibility
+		M.sea_old_invisibility = null
+	if (isliving(M))
+		var/mob/living/W = M
+		if (W.client)
+			W.update_sight()
+
+/// Keeps what is aboard her drawn at her storey, and lets off what is no longer on her deck.
+/datum/craft/proc/sea_dived_redraw()
+	if (!aloft_aboard)
+		return
+	if (!sea_dived())
+		return
+	for (var/atom/movable/M in aloft_aboard.Copy())
+		if (QDELETED(M) || M.aloft_in != src)
+			aloft_aboard -= M
+		else if (aloft_carrier_holds(src, M))
+			sea_dived_draw(M)
+		else
+			aloft_unmark(M)
+
+// ---- Going down and coming up ----
+
+/// Marks everything on her decks aboard as she leaves the surface.
+/datum/craft/proc/sea_dive_board()
+	if (!sea_dived())
+		return
+	LAZYDISTINCTADD(sea_dived_hulls, src)
+	for (var/turf/T in body.cells())
+		for (var/atom/movable/M in T)
+			if (M.loc == T && !QDELETED(M) && M.craft_cargo() && !istype(M, /atom/movable/lighting_overlay))
+				aloft_mark(M, src)
+
+/// Lets everything aboard back onto the surface as she breaks it.
+/datum/craft/proc/sea_dive_disembark()
+	LAZYREMOVE(sea_dived_hulls, src)
+	if (!aloft_aboard)
+		return
+	for (var/atom/movable/M in aloft_aboard.Copy())
+		if (!QDELETED(M) && M.aloft_in == src)
+			aloft_unmark(M)
+	aloft_aboard = null
+
+/// Returns her lowest deck under her main deck, as a storey of her own (0 when she has none).
+/datum/hull_ledger/proc/sea_lowest_deck()
+	. = 0
+	var/datum/craft_body/built/B = craft ? craft.body : null
+	if (!istype(B) || !B.placed())
+		return
+	for (var/turf/T in B.cells())
+		for (var/obj/structure/loft/P in T)
+			if (P.loc == T && !QDELETED(P) && P.storey < . && !istype(P, /obj/structure/loft/sea_water))
+				. = P.storey
+
+/// Returns why she cannot lie with her main deck on storey target, or null: a tile under her with no deep water, the bottom too near, or water deeper than her rating.
+/datum/hull_ledger/proc/sea_storey_room(target)
+	var/datum/craft_body/built/B = craft ? craft.body : null
+	if (!istype(B) || !B.placed())
+		return "She is not afloat."
+	if (sea_zone_for_storey(target) > dive_rating)
+		return "That is deeper than her hull is built for. She is rated for [sea_zone_name(dive_rating)] at most."
+	var/lowest = target + sea_lowest_deck()
+	for (var/turf/T in B.cells())
+		var/seabed = sea_seabed_storey(T)
+		if (!seabed)
+			return "There is no deep water under her at [T.x],[T.y]."
+		if (seabed > lowest)
+			return "The bottom lies [-seabed] storey\s down at [T.x],[T.y]: too near for her to go [-target] storey\s down."
+		if (target < -1 && sea_dived_holds_other(T, target, craft))
+			return "Something lies in the water at [T.x],[T.y]."
+	return null
+
+/// Returns TRUE when another dived submarine fills storey on T.
+/proc/sea_dived_holds_other(turf/T, storey, own)
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = sea_frame_sub_at(T)
+	if (B && B != own && B.dive_storey == storey)
+		return TRUE
+	for (var/datum/craft/C in sea_dived_hulls)
+		if (C != own && C.sea_dived() && C.body.contains(T) && storey <= C.ledger.dive_storey && storey >= C.ledger.dive_storey + C.ledger.sea_lowest_deck())
+			return TRUE
+	return FALSE
+
+/// Returns why she cannot dive from where she lies on the surface, or null (sea_storey_diving_on lands).
+/datum/hull_ledger/proc/sea_storey_dive_refusal(list/main)
+	for (var/turf/T in main)
+		if (!istype(T, /turf/floor/beach/water/deep) || !sea_column_water(T))
+			return "She can dive only in open deep water, clear of the shallows and the ice."
+	return sea_storey_room(-1)
+
+/// Takes her down to periscope depth, one storey under the surface. Returns null when she is down, else why not.
+/datum/hull_ledger/proc/sea_storey_dive()
+	// On the surface her compressors fill the bank before she goes down.
+	air_bank = HULL_AIR_BANK_MAX
+	craft.set_speed(VESSEL_SPEED_STOP)
+	dive_storey = -1
+	depth_disabled = TRUE
+	dived = TRUE
+	pressure_prepare_descent()
+	craft.sea_dive_board()
+	craft.crew_message(SPAN_NOTICE("The [craft.name] floods her ballast tanks and slips under to periscope depth. Ring ahead to make way on her motors."))
+	return null
+
+/// Returns why she cannot go a storey deeper, or null.
+/datum/hull_ledger/proc/sea_deeper_refusal()
+	if (!dived || !dive_storey)
+		return "She is not dived."
+	if (persistence_save_active() || persistence_active_operation || persistence_load_recovery_required)
+		return "The world is being saved. Try again in a moment."
+	return sea_storey_room(dive_storey - 1)
+
+/// Takes her a storey deeper. Returns null when she is down, else why not.
+/datum/hull_ledger/proc/sea_deeper()
+	var/why = sea_deeper_refusal()
+	if (why)
+		return why
+	dive_storey--
+	craft.sea_dived_redraw()
+	craft.crew_message(SPAN_NOTICE("The [craft.name] trims down. She is [-dive_storey] storey\s under the surface, in [sea_zone_name(sea_zone_for_storey(dive_storey))]."))
+	return null
+
+/// Brings her a storey up, or surfaces her from periscope depth. Returns null when she rose, else why not.
+/datum/hull_ledger/proc/sea_rise()
+	if (!dived || !dive_storey)
+		return "She is not dived."
+	if (dive_storey >= -1)
+		return surface()
+	if (persistence_save_active() || persistence_active_operation || persistence_load_recovery_required)
+		return "The world is being saved. Try again in a moment."
+	if (sea_dived_holds_other_any(dive_storey + 1))
+		return "Something lies in the water over her."
+	dive_storey++
+	craft.sea_dived_redraw()
+	craft.crew_message(SPAN_NOTICE("The [craft.name] trims up. She is [-dive_storey] storey\s under the surface."))
+	return null
+
+/// Returns TRUE when another dived submarine fills storey over any tile of her.
+/datum/hull_ledger/proc/sea_dived_holds_other_any(storey)
+	for (var/turf/T in craft.body.cells())
+		if (sea_dived_holds_other(T, storey, craft))
+			return TRUE
+	return FALSE
+
+/// Returns why she cannot break the surface where she lies, or null: ice, or a ship over her.
+/datum/hull_ledger/proc/sea_surface_room()
+	for (var/turf/T in craft.body.cells())
+		if (istype(T, /turf/floor/beach/water/ice))
+			return "Ice covers the water over her at [T.x],[T.y]."
+		for (var/obj/covers/C in T)
+			if (C.loc == T && C.aloft_in != craft)
+				return "Something floats over her at [T.x],[T.y]."
+		if (vessel_at(T))
+			return "A ship lies over her at [T.x],[T.y]."
+		for (var/atom/movable/M in T)
+			if (M.loc == T && M.density && M.aloft_in != craft && !istype(M, /atom/movable/lighting_overlay))
+				return "\The [M] is in the water over her at [T.x],[T.y]."
+	return null
+
+/// Brings her up from the water storeys onto the surface: everything aboard is back on the surface.
+/datum/hull_ledger/proc/sea_storey_surface()
+	air_bank -= blow_cost()
+	craft.sea_dive_disembark()
+	dive_storey = 0
+	dived = FALSE
+	depth_disabled = FALSE
+	pressure_clear()
+	craft.crew_message(SPAN_NOTICE("The [craft.name] blows her tanks and breaks the surface."))
+	return null
+
+// One ledger step while she is down on the water storeys (hull_diving.dm step_dive).
+/// Advances a submarine dived on the water storeys: flooding settles her on the bottom; power refills her air bank.
+/datum/hull_ledger/proc/sea_step_dive(seconds)
+	if (!craft.sea_dived())
+		return
+	if (fill() >= HULL_DIVE_FOUNDER_FILL_SEA)
+		sea_settle()
+		return
+	var/obj/structure/hull_dive_station/S = dive_station()
+	if (S && S.has_power())
+		air_bank = min(HULL_AIR_BANK_MAX, air_bank + HULL_AIR_BANK_POWERED_SEA)
+	top_up_air()
+
+/// Settles her on the bottom: too heavy with water to hold her trim.
+/datum/hull_ledger/proc/sea_settle()
+	dived = FALSE
+	craft.set_speed(VESSEL_SPEED_STOP)
+	sea_settle_down()
+	craft.crew_message(SPAN_DANGER("The [craft.name] is too heavy with water to hold her trim and settles on the bottom. Patch and pump her out to trim her again."))
+
+/// Takes her down the water storeys until the shallowest bottom under her stops her.
+/datum/hull_ledger/proc/sea_settle_down()
+	var/rest = null
+	var/lowest = sea_lowest_deck()
+	for (var/turf/T in craft.body.cells())
+		var/seabed = sea_seabed_storey(T)
+		if (seabed)
+			rest = isnull(rest) ? seabed - lowest : max(rest, seabed - lowest)
+	if (!isnull(rest) && rest < dive_storey)
+		dive_storey = max(rest, -33)
+	craft.sea_dived_redraw()
+
+// A ship on the surface that founders over deep water (hull_depth.dm step_hull_depth).
+/// Sends a foundering hull down the water storeys to lie on the bottom as a wreck, with everything aboard. Returns TRUE when she went down.
+/datum/hull_ledger/proc/sea_storey_founder()
+	if (!sea_storey_diving_on() || dive_storey || !craft || !craft.body)
+		return FALSE
+	// Over the shallows or the ice she stays waterlogged where she is.
+	for (var/turf/T in craft.body.cells())
+		if (!istype(T, /turf/floor/beach/water/deep) || !sea_column_water(T))
+			return FALSE
+	dived = FALSE
+	dive_storey = -1
+	craft.set_speed(VESSEL_SPEED_STOP)
+	pressure_prepare_descent()
+	craft.sea_dive_board()
+	sea_settle_down()
+	step_waterlogged_engines()
+	craft.crew_message(SPAN_DANGER("The [craft.name] goes down with everything still aboard and settles on the bottom, [-dive_storey] storey\s down."))
+	return TRUE
+
+/// Lifts a wreck that is pumped out a storey toward the surface, and lets her break it where the water over her is open. Returns TRUE.
+/datum/hull_ledger/proc/sea_wreck_rise()
+	if (dive_storey < -1)
+		dive_storey++
+		craft.sea_dived_redraw()
+		craft.crew_message(SPAN_NOTICE("The [craft.name] lifts from the bottom. She is [-dive_storey] storey\s under the surface."))
+		return TRUE
+	if (sea_surface_room())
+		return TRUE
+	craft.sea_dive_disembark()
+	dive_storey = 0
+	dived = FALSE
+	depth_disabled = FALSE
+	pressure_clear()
+	craft.crew_message(SPAN_NOTICE("The [craft.name] breaks the surface. Check her machinery before making way."))
+	return TRUE
+
+// A foundered submarine on the water storeys (hull_depth.dm step_hull_depth).
+/// Advances a submarine lying on the bottom of the water storeys: pumped out, she holds her trim again. Returns TRUE when this handled her.
+/datum/hull_ledger/proc/sea_step_sunk()
+	if (!dive_storey)
+		return FALSE
+	if (!craft.sea_dived())
+		return TRUE
+	if (!holes && fill() < HULL_REFLOAT_FILL_SEA)
+		// A wreck with no ballast to trim on comes up as she is pumped out.
+		if (!submersible())
+			return sea_wreck_rise()
+		dived = TRUE
+		craft.crew_message(SPAN_NOTICE("The [craft.name] is light enough to hold her trim again. Blow her tanks to surface."))
+	return TRUE
+
+// ---- Making way ----
+
+// Why a submarine on the water storeys cannot take tile D, or null (craft/built_body.dm tile_refusal).
+/// Returns the reason tile D cannot take her under the water, or null.
+/datum/hull_ledger/proc/sea_dived_tile_refusal(turf/D)
+	var/seabed = sea_seabed_storey(D)
+	if (!seabed)
+		return "no deep water for her at [D.x],[D.y]"
+	if (seabed > dive_storey + sea_lowest_deck())
+		return "the bottom rising under her at [D.x],[D.y]"
+	if (sea_dived_holds_other(D, dive_storey, craft))
+		return "something in the water at [D.x],[D.y]"
+	if (vessel_at(D) || (craft_holding(D) && craft_holding(D) != craft))
+		return "a ship over her at [D.x],[D.y]"
+	// Swimmers over her and divers down at her depth are in her way.
+	var/lowest = dive_storey + sea_lowest_deck()
+	for (var/atom/movable/M in D)
+		if (M.loc == D && M.density && M.aloft_in != craft && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D) && storey_of(M) >= lowest)
+			return "[M.name] in the water at [D.x],[D.y]"
+	return null
+
+/// Returns TRUE when mover may not come onto water tile T: the deck of a dived submarine lies under it, and mover swims at her depth or over her.
+/proc/sea_dived_blocks(turf/T, atom/movable/mover)
+	if (!length(sea_dived_hulls) || !mover || istype(mover, /obj/item/projectile) || (!ismob(mover) && !mover.density))
+		return FALSE
+	var/obj/structure/vehicleparts/axis/ship/submarine/B = sea_frame_sub_at(T)
+	if (B)
+		return mover.aloft_in != B && storey_of(mover) >= B.dive_storey
+	var/datum/hull_ledger/L = sea_dived_ledger_at(T)
+	return L && mover.aloft_in != L.craft && storey_of(mover) >= L.dive_storey + L.sea_lowest_deck()
+
+// The crew walk about her decks; the step that would take them off is refused
+// (mob_movement.dm, aloft_step).
+/// Steps this human aboard a dived submarine one tile in direct across her deck. Returns TRUE when they moved.
+/mob/living/human/proc/sea_dived_step(direct)
+	var/datum/craft/C = aloft_in
+	var/turf/here = get_turf(src)
+	var/turf/dest = get_step(here, direct)
+	dir = direct
+	if (!istype(C) || !C.body || !dest)
+		return FALSE
+	if (!C.body.contains(dest))
+		to_chat(src, SPAN_WARNING("The sea presses on her hull all round. Surface her to go out on deck."))
+		return FALSE
+	for (var/atom/movable/O in here)
+		if (O != src && O.aloft_in == C && (O.flags & ON_BORDER) && !O.CheckExit(src, dest))
+			return FALSE
+	for (var/atom/movable/O in dest)
+		if (O != src && O.density && O.aloft_in == C && !O.CanPass(src, here))
+			return FALSE
+	forceMove(dest)
+	step_x = 0
+	step_y = 0
+	aloft_draw(src)
+	return TRUE
+
+// ---- Saved ----
+
+/// Adds her storey on the water storeys to the saved ledger list L.
+/datum/hull_ledger/proc/sea_dive_to_list(list/L)
+	if (dive_storey)
+		L["dive_storey"] = dive_storey
+
+/// Restores her storey on the water storeys from a saved ledger, and puts what is on her decks back aboard once the save is in.
+/datum/hull_ledger/proc/sea_dive_from_list(list/state)
+	dive_storey = (depth_disabled && isnum(state["dive_storey"])) ? clamp(round(state["dive_storey"]), -33, -1) : 0
+	if (dive_storey && craft)
+		addtimer(CALLBACK(craft, TYPE_PROC_REF(/datum/craft, sea_dive_board)), 1)
+
+#undef HULL_DIVE_FOUNDER_FILL_SEA
+#undef HULL_AIR_BANK_POWERED_SEA
+#undef HULL_REFLOAT_FILL_SEA

@@ -339,13 +339,130 @@ layer (`sea_storey_diving_on`: `map.storey_diving` and no `sea_layer_surface_z`)
   turf's `outside_air_breathable` / `outside_ambient_c` for a diver on it.
 - Things let go of under the water sink to the bottom storey.
 
+### Submarines on the water storeys
+
+`code/modules/naval/hull_sea_storeys.dm` (slice 3a), on the same maps. A
+commissioned hull built to dive (`hull_diving.dm`: diving station, ballast,
+sealed compartments) dives down the water storeys and stays on her level.
+
+- `dive()` takes her to periscope depth (`dive_storey` -1) from deep water clear
+  of shallows and ice. The diving station's keys (`dive_controls`) are then
+  Deeper, Rise and Surface; she goes no deeper than her rating, and her lowest
+  deck keeps off the bottom of every tile under her.
+- Everything on her decks is marked aboard (`aloft_in`, the carrier code of
+  `aircraft_surface_flight.dm`) and stands on `SEA_DIVED_STOREY`, apart from
+  swimmers, divers and surface ships. It is drawn at her storey's hide level,
+  so the surface does not see her and her crew see each other.
+- She makes way on her motors under ice; ice, canal and ice-breaking checks are
+  skipped. A swimmer or ship over her path, or a diver at her depth, is in her
+  way, and nobody swims onto the water over her deck (`sea_dived_blocks` in deep
+  water's `CanPass`). Her crew walk her decks; the step off is refused.
+- `hull_depth_underwater` / `hull_depth_zone` count her deck, so breathing,
+  compartment air, wet engines and cold use her storey's zone.
+- Flooded past 80% she settles onto the shallowest bottom under her; pumped
+  below 40% she holds her trim again. Ice over her stops her surfacing.
+- She saves `dive_storey` with her ledger; what is on her decks goes back aboard
+  after load.
+
+- The personal submersible (`code/modules/naval/submersible_storeys.dm`,
+  slice 3b) dives a storey down as a fitting of that storey (`storey_fitting`,
+  saved): Deeper and Rise a storey at a time (verbs and DIVE keys), Surface
+  where the water over it is open or holed through the ice. Its rating and the
+  bottom stop it; a dived submarine's hull on its storey is in its way. Its
+  crew see its storey (`sea_container_see_level`). It docks in a dived
+  submarine's bay at her storey, rides aboard her and launches back onto her
+  storey; its sonar runs along its storey (`sonar_clear_run`).
+
+- Frame-built Scout and Explorer submarines
+  (`code/modules/1713/machinery/modular_vehicles/ships/submarine_storeys.dm`,
+  slice 3b) dive to periscope depth on their level (`dive_storey`, saved).
+  The ballast station adds Deeper and Rise. Her frames and everything on them
+  are marked aboard her (the axis is now an aloft carrier), hidden at her
+  storey, and her crew walk her frames (`aloft_step`). Under way she moves apart
+  (`moves_apart`): nothing on the tiles under her is hit, crushed or carried, and
+  ice is nothing to her. Her sonar, depth zone and hull air read her storey.
+  Her lock-out hatch (slice 3c) opens onto open water beside her at her
+  storey: a sealed diver locks out into it and back in from it, and her crew
+  can make a free ascent from shelf or open-water depth where the water over
+  the hatch is open (`storey_lockout_exit`, `storey_lock_out`,
+  `storey_lock_in`, `storey_escape_refusal` in `submarine_storeys.dm`).
+  A sealed diver also locks out through a torpedo tube into the water ahead
+  of her bow at her storey, and back in (`tube_storey_exit`,
+  `tube_storey_lock_out`, `tube_storey_lock_in` in `torpedo_storeys.dm`).
+
+- Torpedoes and anti-submarine gear (`code/modules/naval/torpedo_storeys.dm`,
+  slice 3c). A torpedo fired from a frame-built submarine dived deeper than
+  periscope depth runs at her storey (`run_storey`, hidden there). It strikes
+  only a hull lying at that storey (`torpedo_craft_on`), and its burst stays
+  under the water. One fired from periscope depth or the surface runs just
+  under the surface and passes over a submarine deeper than periscope depth.
+  A depth charge can go over the side above a dived submarine. It bursts down
+  the water column against every frame-built boat or built hull dived within
+  reach on its level (`depth_charge_storey_burst`), and nothing on the surface
+  is caught in it. A hydrophone hears submarines dived on its own level
+  (`hydrophone_storey_lines`).
+
+- The moon pool (`code/modules/naval/hull_moon_pool.dm`, draught part `MP`,
+  steel 30, Sealed Habitats) is an open well in a built hull's lowest deck. As
+  on real ships it is open to the sea, so it works only while she is afloat and
+  not dived, and a hull fitted with one cannot dive (`moon_pool_refusal`, from
+  `dive_refusal`); a dived submarine uses a submersible bay. On the surface it
+  opens onto the water storey under her lowest deck (`pool_storey`): a personal
+  submersible docks up into it from that storey and launches down out of it,
+  someone aboard drops through it into the water, and a diver under it climbs
+  back in. On the sea layer it works as a submersible bay while she is afloat.
+
+Probe: `tests/naval_carrier/sea_storey_dive_probe.dm`.
+
+### Seabed lines on the water storeys
+
+Slice 4a (`code/modules/multiz/storey_sea_works.dm`) puts the works that the
+sea layer keeps one level down on the bottom storey of each tile
+(`sea_seabed_storey`):
+
+- What lies in the water storeys under a ship is not her cargo
+  (`storey_in_open_water`, from `craft_cargo`): divers, the water pieces,
+  things on the bottom and cable laid there stay put as she sails over them.
+  Only what stands on her own decks rides along.
+- Bare cable in the water shorts out (`cable_shorted`, used by `conducts`, the
+  cable's examine text and the landing station's survey). A diver lays cable
+  only on the bottom (`sea_storey_cable_refusal`). Cables on the bottom of
+  neighbouring tiles meet even where the bottom drops a storey between them
+  (`seabed_storeys_meet`, from `same_wiring_domain` and
+  `cable_loose_end_toward`).
+- A subsea cable laid on the surface of deep water feeds the subsea cable on
+  the bottom of the same tile (`feed_tile`, `sea_storey_feed_pair`).
+- The cable drum pays its run out onto the bottom storey under her
+  (`seabed_below`, `lay_storey`, `seabed_cell`). A dropped anchor or a dragged
+  trawl snags only cable lying on the bottom (`subsea_seabed_under`,
+  `subsea_cable_snag`).
+- Anything that sinks in deep water comes to rest on the bottom of its tile
+  instead of being lost (`sea_storey_sinks_to_bottom`, from `check_sinking`):
+  items as storey items, structures and machines as fittings of the bottom
+  storey. Cargo washed off a foundering ship sinks there too
+  (`release_cargo`, `sea_cargo_sink`).
+- A ship that founders on the surface over deep water goes down the water
+  storeys with everything aboard and lies on the bottom as a wreck
+  (`sea_storey_founder`, from `step_hull_depth`), the way a flooded submarine
+  settles. Patched and pumped out, a wreck with no ballast to trim on lifts a
+  storey at a time and breaks the surface where the water over her is open
+  (`sea_wreck_rise`). A submarine still holds her trim and blows her tanks.
+- A marker buoy over deep water marks the bottom below it. A diver in a
+  sealed suit beside it climbs down its line to the bottom of its own tile
+  (`line_down_storeys`).
+
+Offshore rigs keep their shelf test (distance from real shore, the same
+distances as the seabed's shelf band). Data cable risers and the seabed works
+office's bases are slice 4b.
+
 Gaia's sea layer keeps working beside this until migration. Slices:
 the 2b plan (divers, submarines, seabed works, then migration).
 
 ## Not built yet
 
-Subsidence of the land above; for the oceans, divers, submarines and seabed
-works on the water storeys; the deep shaft; and the migration of existing caves
+Subsidence of the land above; for the oceans, divers boarding a wreck on the
+bottom, data cable risers and underwater bases on the water storeys; the deep
+shaft; and the migration of existing caves
 and the sea layer (Gaia first, with every build and sleeping character carried
 over).
 

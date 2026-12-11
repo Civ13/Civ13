@@ -48,6 +48,9 @@
 /// Returns TRUE when the buoy floats over open seabed or a base marked by it.
 /obj/structure/buoy/marker/proc/over_seabed()
 	var/turf/T = get_turf(src)
+	// Down the water storeys, over deep water (storey_sea_works.dm).
+	if (sea_storey_diving_on())
+		return !!sea_storey_seabed_cell(T)
 	if (!T || !sea_layer_open_surface(T))
 		return FALSE
 	var/z = sea_layer_z()
@@ -60,7 +63,9 @@
 /obj/structure/buoy/marker/examine(mob/user)
 	..()
 	var/turf/T = get_turf(src)
-	if (over_seabed())
+	if (over_seabed() && sea_storey_diving_on())
+		to_chat(user, SPAN_NOTICE(line_storeys_text()))
+	else if (over_seabed())
 		var/turf/below = locate(T.x, T.y, sea_layer_z())
 		to_chat(user, SPAN_NOTICE(sea_layer_cell(below) ? "It marks [sea_zone_name(sea_zone_of(below))] below." : "Its line runs down to a base on the seabed."))
 	else
@@ -92,6 +97,10 @@
 		return ..()
 	if (!user.can_walk_seabed())
 		to_chat(user, SPAN_WARNING("You need a sealed diving suit with air to go down the line."))
+		return
+	// Down the water storeys to the bottom of its own tile (storey_sea_works.dm).
+	if (sea_storey_diving_on())
+		line_down_storeys(user, SEABED_WORKS_LINE_TIME)
 		return
 	var/turf/foot = line_foot()
 	if (!foot)

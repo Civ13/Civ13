@@ -358,6 +358,9 @@
 					return
 				var/turf/TF = A.loc
 				if (istype(TF,/turf/floor/beach/water/deep) && !TF.iscovered())
+					// Down the water storeys it lies on the bottom instead (storey_sea_works.dm).
+					if (sea_storey_sinks_to_bottom(O, TF))
+						return
 					qdel(A)
 		if(istype(A, /mob/living))
 			var/mob/living/ML = A
@@ -404,6 +407,9 @@
 		return TRUE
 	else if (istype(mover, /obj/item/projectile))
 		return TRUE
+	// The deck of a submarine down the water storeys lies under it (naval/hull_sea_storeys.dm).
+	else if (length(sea_dived_hulls) && sea_dived_blocks(src, mover))
+		return FALSE
 	else if (istype(mover, /mob) && !iscovered())
 		// People can wade a low-water ford (flood_fords.dm); animals keep their own rule.
 		if (!istype(mover, /mob/living/simple_animal) && river_ford_at(src))

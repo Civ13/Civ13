@@ -165,7 +165,7 @@
 		return "there is no hole in her bottom here"
 	if (hull_bilge_storey(T) != B.storey)
 		return "patch it from her bilge, the lowest storey there"
-	if (storey_of(H) != B.storey || !within_reach(H, B) || H.z != B.z)
+	if (storey_of_own(H) != B.storey || !within_reach(H, B) || H.z != B.z)
 		return "crawl beside it in the bilge"
 	if (H.stat || H.restrained())
 		return "you are in no state to patch her"

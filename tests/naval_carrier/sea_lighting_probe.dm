@@ -81,7 +81,8 @@ var/naval_runtime_error = FALSE
 		if (!T.lighting_overlay || QDELETED(T.lighting_overlay))
 			lost++
 	naval_check(!lost, "no sea tile lost its overlay ([lost])")
-	naval_check(QDELETED(A), "a dropped anchor still sinks")
+	// With no sea layer it comes to rest on the bottom storey (storey_sea_works.dm).
+	naval_check(sea_storey_diving_on() ? (!QDELETED(A) && storey_of_own(A) == sea_seabed_storey(drop)) : QDELETED(A), "a dropped anchor still sinks")
 	qdel(V)
 
 /proc/naval_run()

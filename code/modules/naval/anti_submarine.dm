@@ -52,10 +52,10 @@
 		return "There is nothing there."
 	if (!is_liquid_water(T))
 		return "A depth charge can only go over the side onto open water."
-	if (torpedo_craft_at(T))
+	if (torpedo_craft_on(T, 0))
 		return "There is a hull there."
 	for (var/atom/movable/M in T)
-		if (istype(M, /obj/covers) || istype(M, /obj/structure/vehicleparts/frame))
+		if ((istype(M, /obj/covers) || istype(M, /obj/structure/vehicleparts/frame)) && !M.aloft_in)
 			return "There is a hull there."
 	return null
 
@@ -134,6 +134,9 @@
 		return
 	T.visible_message(SPAN_DANGER("The sea heaves and a great dome of white water bursts up!"))
 	playsound(T, 'sound/effects/explosionfar.ogg', 80, TRUE)
+	// Down the water storeys: it bursts in the water column under T (torpedo_storeys.dm).
+	if (sea_storey_diving_on())
+		return depth_charge_storey_burst(T, DEPTH_CHARGE_REACH)
 	var/turf/B = depth_charge_depth_turf(T)
 	if (!B)
 		return
@@ -311,6 +314,9 @@
 	var/turf/here = get_turf(src)
 	if (!here)
 		return
+	// Down the water storeys: boats dived on this level (torpedo_storeys.dm).
+	if (sea_storey_diving_on())
+		return hydrophone_storey_lines(here, HYDROPHONE_RANGE, HYDROPHONE_QUIET_RANGE)
 	var/below_z = multiz_level_below(here.z)
 	if (!below_z)
 		return

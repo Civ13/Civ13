@@ -524,6 +524,7 @@ var/global/hull_ledger_timer_off = FALSE
 			.["pressure_air"] = air
 	if (length(storey_water))
 		.["storey_water"] = storey_water.Copy()
+	sea_dive_to_list(.) // hull_sea_storeys.dm
 
 /// Restores the hull's state from a saved list, clamping the values to sane ranges.
 /datum/hull_ledger/proc/from_list(list/state)
@@ -557,6 +558,7 @@ var/global/hull_ledger_timer_off = FALSE
 	bays_from_list(state["bays"])
 	pressure_from_list(depth_disabled ? state["pressure_air"] : null)
 	storey_water_from_list(state["storey_water"])
+	sea_dive_from_list(state) // hull_sea_storeys.dm
 
 // ---- The craft's side ----
 

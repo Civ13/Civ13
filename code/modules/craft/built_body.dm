@@ -271,7 +271,8 @@
 	// A flooded trench is a canal (canals.dm): she floats in it as a boat
 	// does, and plan() keeps her to its levels.
 	var/deep = craft?.ledger?.dived_tile_refusal(D)
-	if (deep)
+	// Down the water storeys only the water at her depth matters (hull_sea_storeys.dm).
+	if (deep || craft?.sea_dived())
 		return deep
 	if (!istype(D, /turf/floor/beach/water) && !istype(D, /turf/floor/trench/flooded) && !(ways_tiles && ways_tiles[D]) && !dock_floats(D))
 		return "[D.name] ahead at [D.x],[D.y]"
@@ -343,7 +344,7 @@
 			return null
 		if (!mine_set[D])
 			var/why = tile_refusal(D, turn_barrels)
-			if (!why && !sky_storey())
+			if (!why && !sky_storey() && !craft?.sea_dived()) // under the ice when dived (hull_sea_storeys.dm)
 				why = ice_refusal(D, mine_set) // ice_breaking.dm
 			if (why)
 				last_refusal = why + lifted_floor_hint(index)
@@ -353,7 +354,7 @@
 		// standing at the level of the water it opens to.
 		var/list/S = offsets[index]
 		var/turf/from = locate(px + S[1], py + S[2], z)
-		if (!sky_storey() && canal_step_blocked(from, D))
+		if (!sky_storey() && !craft?.sea_dived() && canal_step_blocked(from, D))
 			last_refusal = "a step in the canal at [D.x],[D.y]: work a pound lock to the level of her water"
 			return null
 		dest += D
@@ -484,6 +485,13 @@
 /datum/craft_body/built/proc/sky_storey()
 	return FALSE
 
+// Down the water storeys (naval/hull_sea_storeys.dm) she carries only what is
+// aboard her: a diver deeper down under her deck stays where they are.
+/datum/craft_body/built/cargo_rides(atom/movable/M)
+	if (craft?.sea_dived())
+		return M && M.aloft_in == craft
+	return ..()
+
 // The water level a tile has under whatever floors stand on it.
 /// Returns the highest water level at turf T, including covers built over it.
 /datum/craft_body/built/proc/true_water_level(turf/T)
@@ -518,7 +526,7 @@
 	// areas stay as they are (naval/air_hull_sky.dm).
 	var/sky = sky_storey()
 	// Thin ice her armoured bow is cleared to enter breaks first (ice_breaking.dm).
-	if (!sky)
+	if (!sky && !craft?.sea_dived())
 		break_ice_ahead(P[4], old)
 	var/list/dest = P[4]
 	var/list/dest_set = list()
