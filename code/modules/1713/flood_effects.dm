@@ -40,6 +40,8 @@
 /proc/standing_water_delay(turf/floor/F)
 	. = 0
 	for (var/obj/effect/flooding/FLD in F)
+		if (FLD.storey_fitting)
+			continue
 		switch (FLD.flood_level)
 			if (1)
 				. = max(., 2)

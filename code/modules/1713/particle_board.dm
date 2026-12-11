@@ -47,15 +47,16 @@ var/global/particle_board_timer_off
 
 // TRUE when water reaches what lies on T: floodwater, a puddle, a flooded
 // deck, open water, or rain falling on an open tile.
-/proc/particle_board_wet_at(turf/T)
+/proc/particle_board_wet_at(turf/T, storey = 0)
 	if (!T)
 		return FALSE
 	if (istype(T, /turf/floor/beach/water))
 		return TRUE
 	if (flood_depth_at(T) > 0)
 		return TRUE
-	if (locate(/obj/effect/flooding) in T)
-		return TRUE
+	for (var/obj/effect/flooding/F in T)
+		if (F.storey_fitting == storey)
+			return TRUE
 	if (istype(T, /turf/floor/sub_deck))
 		var/turf/floor/sub_deck/SD = T
 		if (SD.water_depth > 0)
@@ -77,7 +78,7 @@ var/global/particle_board_timer_off
 		if (QDELETED(O))
 			particle_board_things -= O
 			continue
-		if (!isturf(O.loc) || !particle_board_wet_at(O.loc))
+		if (!isturf(O.loc) || !particle_board_wet_at(O.loc, storey_of(O)))
 			continue
 		O.particle_board_soak()
 

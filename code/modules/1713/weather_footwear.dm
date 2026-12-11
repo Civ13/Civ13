@@ -141,7 +141,8 @@
 	if (istype(F) && F.muddy)
 		return TRUE
 	for (var/obj/effect/flooding/FLD in T)
-		return TRUE
+		if (!FLD.storey_fitting)
+			return TRUE
 	return flood_depth_at(T) > 0
 
 // Called for each running step: on ice, poorly gripping footwear can slip.

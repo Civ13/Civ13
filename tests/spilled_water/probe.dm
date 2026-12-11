@@ -24,6 +24,8 @@ var/list/pending_dry_ticks = list()
 		pending_dry_ticks -= C
 		C.Invoke()
 
+/obj/var/storey_fitting = 0
+
 /proc/floor_drain_take_puddle(obj/effect/flooding/F)
 	return FALSE
 

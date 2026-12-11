@@ -1625,6 +1625,10 @@
 					secondary_refund(H)
 					return
 
+	// Vertically paired sleeves and their sewer pieces may overlap in x/y
+	// on different built storeys, but remain unique on the builder's floor.
+	var/sewer_stack_piece = sewer_stack_recipe_piece(recipe.result_type)
+
 	if (!can_use(required))
 		if (produced>1)
 			to_chat(user, "<span class='warning'>You haven't got enough [src] to build \the [produced] [recipe.title]\s!</span>")
@@ -1633,7 +1637,7 @@
 		secondary_refund(H)
 		return
 
-	if (!ship_craft && recipe.one_per_turf && (locate(recipe.result_type) in user.loc) && !well_relining(recipe.result_type, user.loc))
+	if (!ship_craft && recipe.one_per_turf && ((sewer_stack_piece && sewer_stack_piece_already_here(H, recipe.result_type)) || (!sewer_stack_piece && (locate(recipe.result_type) in user.loc))) && !well_relining(recipe.result_type, user.loc))
 		to_chat(user, "<span class='warning'>There is another [recipe.title] here!</span>")
 		secondary_refund(H)
 		return
@@ -1762,6 +1766,11 @@
 			return
 		if (recheck_source && !crafting_stack_accessible(H))
 			to_chat(user, SPAN_WARNING("The material you started with is no longer within reach."))
+			secondary_refund(H)
+			return
+
+		if (!ship_craft && sewer_stack_piece && recipe.one_per_turf && sewer_stack_piece_already_here(H, recipe.result_type))
+			to_chat(user, SPAN_WARNING("There is another [recipe.title] on this floor!"))
 			secondary_refund(H)
 			return
 

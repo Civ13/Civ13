@@ -181,7 +181,7 @@
 
 /obj/structure/floor_sleeve
 	name = "floor sleeve"
-	desc = "A short lined shaft through the floor. Set one here and another at the same spot on the level above or below, and the pipes on both tiles join: factory pipes both ways, water pipes and drains only downwards."
+	desc = "A short lined shaft through the floor. Set another directly above or below to make a pipe connection. Sewer drains on built storeys need a sleeve at both ends and flow down only. On separate map levels, factory pipes join both ways and water pipes and drains only downwards."
 	icon = 'icons/obj/floor_sleeves.dmi'
 	icon_state = "sleeve"
 	anchored = TRUE
@@ -205,29 +205,52 @@
 	. = ..()
 	floor_sleeve_changed(T)
 
+/obj/structure/floor_sleeve/storey_fitting_put(storey)
+	var/previous = storey_fitting
+	. = ..()
+	if (previous != storey_fitting)
+		floor_sleeve_changed(get_turf(src))
+
+// On a built floor, keep the clay collar below the grate or pipe that sits
+// across its middle, just as the normal ground layers do.
+/obj/structure/floor_sleeve/storey_fitting_show()
+	..()
+	if (storey_fitting)
+		layer -= 0.01
+
 /obj/structure/floor_sleeve/examine(mob/user)
 	..()
 	var/turf/T = get_turf(src)
 	var/list/ends = list()
-	if (floor_sleeve_link(T, TRUE))
+	if (floor_sleeve_storey_partner(src, TRUE) || (!storey_fitting && floor_sleeve_link(T, TRUE)))
 		ends += "the level above"
-	if (floor_sleeve_link(T, FALSE))
+	if (floor_sleeve_storey_partner(src, FALSE) || (!storey_fitting && floor_sleeve_link(T, FALSE)))
 		ends += "the level below"
 	if (ends.len)
-		to_chat(user, SPAN_NOTICE("It meets a sleeve on [english_list(ends)]."))
+		to_chat(user, SPAN_NOTICE("It meets a sleeve on [english_list(ends)]. A sewer stack needs a grate, drain or cesspit at each end."))
 	else
 		to_chat(user, SPAN_WARNING("No sleeve meets it on the level above or below."))
 
-/// Returns the floor sleeve on turf T, or null when there is none.
-/proc/floor_sleeve_at(turf/T)
+/// Returns a floor sleeve on turf T on the specified storey, defaulting to ground.
+/proc/floor_sleeve_at(turf/T, storey = 0)
 	if (!T)
 		return null
 	for (var/obj/structure/floor_sleeve/S in T)
-		if (!QDELETED(S))
+		if (!QDELETED(S) && S.storey_fitting == storey && !aloft_aboard(S))
 			return S
 	return null
 
-/// The turf a sleeve on T joins, on the level above (up) or below, or null.
+/// Returns the other end of a sleeve pair on two adjacent built storeys of this tile.
+/proc/floor_sleeve_storey_partner(obj/structure/floor_sleeve/S, up)
+	if (!S || QDELETED(S) || aloft_aboard(S))
+		return null
+	var/turf/T = get_turf(S)
+	var/other_storey = S.storey_fitting + (up ? 1 : -1)
+	if (!T || (S.storey_fitting && !loft_at(T, S.storey_fitting)) || (other_storey && !loft_at(T, other_storey)))
+		return null
+	return floor_sleeve_at(T, other_storey)
+
+/// The turf a ground-storey sleeve joins on a separate native z-level, or null.
 /proc/floor_sleeve_link(turf/T, up)
 	if (!floor_sleeve_at(T))
 		return null
