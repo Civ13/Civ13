@@ -146,6 +146,9 @@
 	var/obj/item/weapon/lifting_weight/W = exercise_equipment
 	if (istype(W) && W.lifting && W.both_hands && W.in_hand_of(src) && W.other_hand_occupied(src))
 		W.lift_hand_interrupted = TRUE
+	else if (istype(exercise_equipment, /obj/item/weapon/skipping_rope) && l_hand && r_hand)
+		cancel_exercise()
+		to_chat(src, SPAN_NOTICE("You stop skipping to take the item in your free hand."))
 
 /// Sets the held sprite to raised or lowered and updates the hand sprites of the holder.
 /obj/item/weapon/lifting_weight/proc/lift_state(raised)
