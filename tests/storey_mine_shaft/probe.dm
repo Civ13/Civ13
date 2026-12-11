@@ -10,7 +10,7 @@
 	visibility = 0
 	maxx = 30
 	maxy = 30
-	maxz = 1
+	maxz = 2
 	fps = 20
 	turf = /turf/floor/plating/storey_mine_shaft_probe
 	area = /area
@@ -39,6 +39,10 @@
 	return TRUE
 
 var/storey_mine_shaft_probe_checks = 0
+
+// A head on a fourth cave level, which this probe's world has no levels for.
+/obj/structure/region_gate/mine_head/storey_mine_shaft_probe_cave/head_depth()
+	return 4
 
 /proc/storey_mine_shaft_probe_assert(ok, label)
 	storey_mine_shaft_probe_checks++
@@ -112,6 +116,13 @@ var/storey_mine_shaft_probe_checks = 0
 	table.storey_fitting_put(-25)
 	storey_mine_shaft_probe_assert(findtext(mine_head_site_problem(locate(11, 10, 1), "deep", -25), "in the way"), "fitting_on_the_storey_in_the_way")
 	qdel(table)
+
+	// A deep head on a fourth cave level is at the same depth, whatever its level.
+	rock_storey_open(locate(26, 10, 1), -25)
+	var/obj/structure/region_gate/mine_head/storey_mine_shaft_probe_cave/cave_head = new(locate(25, 10, 2))
+	cave_head.set_flavor("deep")
+	storey_mine_shaft_probe_assert(findtext(mine_head_site_problem(locate(26, 10, 1), "deep", -25), "too close") && isnull(mine_head_site_problem(locate(26, 10, 1), "pit", 0)), "deep_heads_keep_apart_across_levels")
+	qdel(cave_head)
 
 	// Sinking it: a fitting of storey -25.
 	var/obj/structure/region_gate/mine_head/head = mine_head_sink(shaft_at, "deep", -25)

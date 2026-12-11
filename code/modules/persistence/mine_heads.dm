@@ -150,11 +150,13 @@ var/global/mine_heads_read_at = 0
 	if(istype(get_area(T), /area/caribbean/no_mans_land))
 		return "You cannot dig a mine head here."
 	// Heads at the same depth of this land keep apart, as the coordinator wants
-	// (mine_service.py); a head in the rock and one on the ground do not meet.
+	// (mine_service.py), whatever level they stand on: a head in the rock at
+	// depth 4 meets one on a fourth cave level. A head in the rock and one on
+	// the ground do not meet.
 	var/spacing = flavor == "pit" ? MINE_HEAD_SPACING_PIT : MINE_HEAD_SPACING
 	var/depth = mine_head_depth(T, storey)
 	for(var/obj/structure/region_gate/mine_head/other in region_gates)
-		if(QDELETED(other) || other.z != T.z || other.head_depth() != depth)
+		if(QDELETED(other) || !isturf(other.loc) || other.head_depth() != depth)
 			continue
 		if(max(abs(other.x - T.x), abs(other.y - T.y)) < max(spacing, other.flavor == "pit" ? MINE_HEAD_SPACING_PIT : MINE_HEAD_SPACING))
 			return "Another mine head stands too close. Dig at least [spacing] paces from it."
