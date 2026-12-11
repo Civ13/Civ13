@@ -388,8 +388,9 @@
     });
     if (str(region.activity)) fact(facts, 'Activity', str(region.activity));
     var saved = parseDate(region.lastSave);
-    if (saved) fact(facts, 'Last save', function (cell) {
-      cell.appendChild(timeNode(saved, dayTime(saved)));
+    fact(facts, 'Last successful save', function (cell) {
+      if (!saved) { cell.textContent = 'Unavailable'; return; }
+      cell.appendChild(timeNode(saved, saved.toISOString().slice(0, 16).replace('T', ' ') + ' UTC'));
       cell.appendChild(el('span', 'sub', ago(saved)));
     });
     if (str(region.clock)) fact(facts, 'Clock', str(region.clock));
