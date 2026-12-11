@@ -3,15 +3,18 @@
 Usage: python3 tests/door_bars/run.py --byond-bin <dir with DreamMaker/DreamDaemon>
 """
 import argparse
-import json
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from door_probe import run_door_probe
+
 WANTED = ['civ13.dme', 'code', 'icons', 'sound', 'UI', 'interface', 'config', 'tests/door_bars']
 
 
@@ -58,12 +61,7 @@ def main():
         if compiled.returncode != 0 or not re.search(r'\b0 errors, 0 warnings', compiled.stdout + compiled.stderr):
             print(compiled.stdout[-4000:], compiled.stderr[-4000:])
             return 1
-        subprocess.run([str(args.byond_bin / 'DreamDaemon'), 'civ13.dmb', '-trusted', '-invisible'],
-                       cwd=work, capture_output=True, timeout=300)
-        result = (work / 'result.txt').read_text(encoding='utf-8').strip() if (work / 'result.txt').exists() else 'FAIL no result'
-        receipt = json.loads((work / 'receipt.json').read_text(encoding='utf-8')) if (work / 'receipt.json').exists() else {}
-        print(result, json.dumps(receipt))
-        return 0 if result == 'PASS' else 1
+        return run_door_probe(args.byond_bin / 'DreamDaemon', work, expected_checks=30)
     finally:
         if args.keep:
             print(f'Kept {work}')
