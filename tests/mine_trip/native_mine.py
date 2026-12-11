@@ -80,6 +80,8 @@ def main():
     parser.add_argument('--byond-bin', type=Path, required=True)
     parser.add_argument('--rust-g', type=Path, required=True, help='rust-g 7.1.0 librust_g.so')
     parser.add_argument('--output', type=Path, required=True, help='fresh evidence directory')
+    parser.add_argument('--flavor', choices=('pit', 'deep'), default='pit',
+                        help='pit: a pit head on the ground; deep: a deep shaft sunk from a gallery at storey -25')
     parser.add_argument('--deadline', type=int, default=2400, help='seconds the test may run')
     args = parser.parse_args()
     bin_dir = args.byond_bin.expanduser().resolve()
@@ -118,7 +120,7 @@ def main():
              'peers': [other for other in WORLDS if other != role]}), encoding='utf-8')
         (folder / 'config' / 'shard_region.json').write_text(json.dumps(
             {'group': GROUP, 'region': role, 'mainland': 'gaia', 'regions': regions, 'mines': True}), encoding='utf-8')
-        (folder / 'mine_trip.json').write_text(json.dumps({'role': role}), encoding='utf-8')
+        (folder / 'mine_trip.json').write_text(json.dumps({'role': role, 'flavor': args.flavor}), encoding='utf-8')
         return folder
 
     def start(role, folder):
@@ -249,7 +251,7 @@ def main():
         for role, rows in mine_errors.items():
             for key in rows:
                 failures.append('%s runtime: %s' % (role, key))
-        summary = {'passed': not failures, 'failures': failures, 'wall_seconds': round(time.monotonic() - started),
+        summary = {'passed': not failures, 'flavor': args.flavor, 'failures': failures, 'wall_seconds': round(time.monotonic() - started),
                    'checks': {r: [(c['check'], c.get('at'), c.get('details')) for c in res['checks']]
                               for r, res in results.items() if res},
                    'host': host_log, 'coordinator_errors': coordinator_errors[-10:],
