@@ -6,7 +6,6 @@
 			mind.active = FALSE	//This is to stop say, a mind.transfer_to call on a corpse causing a ghost to re-enter its body.
 
 /mob/living/human/Logout()
-	retire_train_designer()
 	var/datum/subtile_pull_pair/paired_move = subtile_pull_ownership.owners[src]
 	if (paired_move)
 		paired_move.lifecycle_stop("controller_left", TRUE)
@@ -14,6 +13,7 @@
 	if (human_subtile_visual_owner && human_subtile_visual_owner.human_subtile_visual_actor == src)
 		human_subtile_visual_owner.human_subtile_release_visuals()
 	human_subtile_release_glide()
+	retire_train_designer()
 	human_clients_mob_list -= src
 	note_played_now() // sleeper_suspend.dm: when this body's player was last here
 	. = ..()
