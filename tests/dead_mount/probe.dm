@@ -38,6 +38,7 @@ var/dm_runtime_error = FALSE
 		movementMachine = new
 		map = new /obj/map_metadata/dm_probe
 		dm_checks()
+		dm_pull_checks()
 	catch(var/exception/e)
 		dm_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = dm_failures, "runtime_error" = dm_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -77,3 +78,32 @@ var/dm_runtime_error = FALSE
 	dm_check(!A.riding && !A.riding_mob && !live.rider, "ordinary dismount releases the first saddle")
 	second.MouseDrop_T(A, A)
 	dm_check(A.riding && A.riding_mob == second && second.rider == A && !live.rider, "the other horse can be mounted after dismounting")
+
+/proc/dm_pull_checks()
+	var/turf/site = locate(9, 3, 1)
+	var/mob/living/simple_animal/horse/horse = new(site)
+	new /obj/item/animal_tack/saddle(horse)
+	var/mob/living/human/puller = new(locate(9, 2, 1))
+	var/mob/living/human/first = new(site)
+	var/mob/living/human/next_rider = new(site)
+	var/mob/living/human/current = new(site)
+	horse.take_rider(current)
+	horse.attack_hand(puller)
+	dm_check(!horse.ride && !horse.rider && !current.riding && !current.riding_mob && current.loc == get_step(site, EAST) && current.weakened, "an uninterrupted pull unseats the current rider normally")
+	for (var/refill in 0 to 1)
+		dm_check(horse.take_rider(first), "the original rider is seated before the pull")
+		// The saddled rider dismounts in 20 ticks. The pull starts five ticks
+		// later and takes 40, leaving time for someone else to climb aboard.
+		spawn(5)
+			horse.attack_hand(puller)
+		horse.attack_hand(first)
+		dm_check(!first.riding_mob && !horse.rider && !puller.may_do_after, "the first rider gets off during the pull")
+		if (refill)
+			horse.MouseDrop_T(next_rider, next_rider)
+			dm_check(horse.rider == next_rider && !puller.may_do_after, "the next rider mounts before the old pull finishes")
+		sleep(45)
+		dm_check(!first.riding && !first.riding_mob && first.loc == site && !first.weakened, "the rider who got off is unharmed")
+		if (refill)
+			dm_check(horse.ride && horse.rider == next_rider && next_rider.riding && next_rider.riding_mob == horse && next_rider.loc == site && !next_rider.weakened, "a pull aimed at a previous rider leaves the replacement seated")
+		else
+			dm_check(!horse.ride && !horse.rider && puller.may_do_after, "a pull that finishes with an empty saddle leaves it empty")

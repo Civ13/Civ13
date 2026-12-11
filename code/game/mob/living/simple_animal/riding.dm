@@ -86,8 +86,12 @@
 				stop_automated_movement = FALSE
 				return
 		else
+			var/mob/living/human/original_rider = rider
 			M.visible_message("<span class='danger'>[M] tries to pull [rider] off from \the [src]!</span>","<span class='danger'>You try to pull [rider] off from \the [src]!</span>")
 			if (do_after(M, 40, src))
+				if (QDELETED(original_rider) || rider != original_rider || original_rider.riding_mob != src || !ride)
+					to_chat(M, SPAN_NOTICE("That rider is no longer in the saddle."))
+					return
 				M.visible_message("<span class='danger'>[M] pulls [rider] off from \the [src]!</span>","<span class='danger'>You pull [rider] off from \the [src]!</span>")
 				npc_subtile_pending_intent = null
 				rider.riding = FALSE
