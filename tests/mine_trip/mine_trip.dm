@@ -155,8 +155,10 @@ var/global/datum/mine_trip_test/mine_trip_test = new
 
 	phase = "miners"
 	var/list/miners = list()
+	var/standing = 0
 	for (var/key in miner_keys)
-		var/mob/living/human/H = new(locate(cx + 1, cy, z))
+		// On a gallery each walker needs a tile of its own: beside the head, either side.
+		var/mob/living/human/H = new(locate(storey && standing++ ? cx - 1 : cx + 1, cy, z))
 		H.persistence_owner_ckey = key
 		H.ckey = key
 		H.real_name = "Test miner [key]"
