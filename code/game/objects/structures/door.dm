@@ -153,7 +153,7 @@
 /obj/structure/simple_door/proc/door_hand_locked(mob/user)
 	if (locked && smart_lock_admits(user))
 		locked = FALSE
-		playsound(get_turf(src), 'sound/machines/click.ogg', 40, TRUE)
+		playsound(src, 'sound/machines/click.ogg', 40, TRUE)
 	return locked
 
 // Shared cooldown so rattling, knocking and kicking can't be spammed.
@@ -172,7 +172,7 @@
 	if (!door_noise_ready())
 		return FALSE
 	user.visible_message(SPAN_NOTICE("[user] tries to open the door, but it's locked."), SPAN_WARNING("You try to open the door, but it's locked."))
-	playsound(get_turf(src), 'sound/machines/door_locked.ogg', 75, TRUE)
+	playsound(src, 'sound/machines/door_locked.ogg', 75, TRUE)
 	return TRUE
 
 /// user knocks; mobs nearby who cannot see user are told they hear a knock. Rate limited.
@@ -183,7 +183,7 @@
 	for (var/mob/living/L in view(7, src))
 		if (L != user && !viewers(7, L).Find(user))
 			to_chat(L, SPAN_NOTICE("You hear a knock at the door."))
-	playsound(get_turf(src), "doorknock", 75, TRUE)
+	playsound(src, "doorknock", 75, TRUE)
 	return TRUE
 
 /// user kicks the door, with a hit sound by material. Cosmetic only; rate limited.
@@ -192,11 +192,11 @@
 		return FALSE
 	user.visible_message(SPAN_DANGER("[user] kicks the door!"), SPAN_DANGER("You kick the door!"))
 	if (istype(material, /material/wood))
-		playsound(get_turf(src), 'sound/effects/wooddoorhit.ogg', 100)
+		playsound(src, 'sound/effects/wooddoorhit.ogg', 100)
 	else if (istype(material, /material/paper))
-		playsound(get_turf(src), 'sound/effects/cardboardpunch.ogg', 100)
+		playsound(src, 'sound/effects/cardboardpunch.ogg', 100)
 	else
-		playsound(get_turf(src), 'sound/effects/grillehit.ogg', 100)
+		playsound(src, 'sound/effects/grillehit.ogg', 100)
 	return TRUE
 
 /obj/structure/simple_door/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)

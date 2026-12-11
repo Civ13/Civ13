@@ -1769,12 +1769,14 @@ var/global/list/loft_treads = null
 
 // Loft boards are plain flooring: no snow, hills or terrain from the room below.
 /// Returns the time one loft step takes, paced by walk, run or stealth as on the ground.
-/mob/living/human/proc/loft_step_delay()
+/mob/living/human/proc/loft_step_delay(quote_only = FALSE)
 	. = movement_delay()
 	switch (m_intent)
 		if ("run")
 			// Running up here costs stamina as on the ground; spent, it is a walk.
 			if (getStat("stamina") <= 0)
+				if (quote_only)
+					return . + get_walk_delay() + (loft_floor?.step_slowdown || 0)
 				to_chat(src, SPAN_WARNING("You're too tired to keep running."))
 				m_intent = "walk"
 				if (HUDneed.Find("m_intent"))
@@ -1782,7 +1784,7 @@ var/global/list/loft_treads = null
 					I.update_icon()
 				. += get_walk_delay()
 			else
-				. += get_run_delay() / pay_running_effort(1)
+				. += get_run_delay() / (quote_only ? running_effort_quote(1) : pay_running_effort(1))
 		if ("walk")
 			. += get_walk_delay()
 		if ("stealth")

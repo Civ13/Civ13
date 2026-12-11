@@ -83,6 +83,8 @@ def campfire_timer_contract(oven):
         assert 'epoch != fire_epoch' in body, proc
         assert body.index('epoch != fire_epoch') < body.index(recur), proc
         assert proc + '(epoch)' in body.split(recur, 1)[1], proc
+    sound = oven.split('/obj/structure/oven/fireplace/proc/keep_sound_on(', 1)[1].split('\n/obj/', 1)[0]
+    assert 'playsound(src,' in sound and 'playsound(get_turf(src),' not in sound
     hand = oven.split('/obj/structure/oven/fireplace/attack_hand', 1)[1].split('\n/obj/', 1)[0]
     light, extinguish = hand.split('else if (on)', 1)
     assert 'var/epoch = ++fire_epoch' in light and 'keep_fire_on(epoch)' in light and 'keep_sound_on(epoch)' in light

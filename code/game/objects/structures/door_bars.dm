@@ -87,7 +87,7 @@
 			amount -= taken
 			if (hp <= 0)
 				visible_message(SPAN_DANGER("The [door_bar_name(door_bar_kind[key])] across \the [src] snaps!"))
-				playsound(get_turf(src), 'sound/effects/wooddoorhit.ogg', 100)
+				playsound(src, 'sound/effects/wooddoorhit.ogg', 100)
 				door_bar_kind -= key
 				door_bar_health -= key
 			else
@@ -125,14 +125,14 @@
 			return lift_door_bar(H, side)
 		if (door_bolt_side == side && door_bolt_shot)
 			door_bolt_shot = FALSE
-			playsound(get_turf(src), 'sound/effects/door_lock_unlock.ogg', 50)
+			playsound(src, 'sound/effects/door_lock_unlock.ogg', 50)
 			H.visible_message(SPAN_NOTICE("[H] draws the bolt of \the [src]."), SPAN_NOTICE("You draw the bolt."))
 			update_fitting_overlays()
 			return TRUE
 		if (door_barred())
 			if (door_noise_ready())
 				H.visible_message(SPAN_NOTICE("[H] pushes on \the [src], but it won't budge."), SPAN_WARNING("It won't budge. It's barred from the other side."))
-				playsound(get_turf(src), 'sound/effects/wooddoorhit.ogg', 40)
+				playsound(src, 'sound/effects/wooddoorhit.ogg', 40)
 			return TRUE
 		if (door_braced_against(H))
 			yank_braced_door(H)
@@ -141,7 +141,7 @@
 	if (H.a_intent == I_GRAB)
 		if (door_bolt_side == side && !door_bolt_shot)
 			door_bolt_shot = TRUE
-			playsound(get_turf(src), 'sound/effects/door_lock_unlock.ogg', 60)
+			playsound(src, 'sound/effects/door_lock_unlock.ogg', 60)
 			H.visible_message(SPAN_NOTICE("[H] shoots the bolt of \the [src]."), SPAN_NOTICE("You shoot the bolt."))
 			update_fitting_overlays()
 			return TRUE
@@ -169,7 +169,7 @@
 		door_bar_kind = null
 		door_bar_health = null
 	user.put_in_hands(B)
-	playsound(get_turf(src), 'sound/effects/wooddoorhit.ogg', 30)
+	playsound(src, 'sound/effects/wooddoorhit.ogg', 30)
 	user.visible_message(SPAN_NOTICE("[user] lifts the bar off \the [src]."), SPAN_NOTICE("You lift the bar out of its brackets."))
 	update_fitting_overlays()
 	return TRUE
@@ -221,7 +221,7 @@
 		user.visible_message(SPAN_DANGER("[user] forces \the [src] open!"), SPAN_NOTICE("You force the door open!"))
 		return TryToSwitchState(user)
 	B.add_strain()
-	playsound(get_turf(src), 'sound/effects/wooddoorhit.ogg', 50)
+	playsound(src, 'sound/effects/wooddoorhit.ogg', 50)
 	user.visible_message(SPAN_WARNING("[holder] holds \the [src] shut against [user]!"), SPAN_WARNING("The door won't give; someone is holding it shut."))
 	to_chat(holder, SPAN_NOTICE("You hold the door shut, but you're tiring."))
 	return FALSE
@@ -313,7 +313,7 @@
 	var/obj/item/door_hold/hold = door_held()
 	if (hold)
 		hold.release(TRUE)
-	playsound(get_turf(src), 'sound/effects/wooddoorhit.ogg', 60)
+	playsound(src, 'sound/effects/wooddoorhit.ogg', 60)
 	user.visible_message(SPAN_NOTICE("[user] bars \the [src]."), SPAN_NOTICE("You bar the door. Only someone on your side can lift the bar."))
 	update_fitting_overlays()
 	return TRUE
@@ -352,7 +352,7 @@
 		door_brackets += side
 	user.drop_from_inventory(W)
 	qdel(W)
-	playsound(get_turf(src), 'sound/items/Ratchet.ogg', 50, TRUE)
+	playsound(src, 'sound/items/Ratchet.ogg', 50, TRUE)
 	user.visible_message(SPAN_NOTICE("[user] fits [is_bolt ? "a bolt" : "bar brackets"] to \the [src]."), SPAN_NOTICE(is_bolt ? "You fit the bolt. Use grab intent on the shut door to shoot it, and an empty hand to draw it." : "You fit the brackets. Drop a bar into them with the door shut to bar it."))
 	update_fitting_overlays()
 	return TRUE

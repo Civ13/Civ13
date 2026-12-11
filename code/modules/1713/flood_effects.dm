@@ -68,7 +68,9 @@
 
 /// Returns TRUE when the floodwater at atom A is deep enough to douse it.
 /proc/flood_douses(atom/A)
-	return flood_depth_at(get_turf(A)) > 0
+	var/turf/T = get_turf(A)
+	var/storey = storey_of(A)
+	return storey ? storey_water_share(T, storey) > 0 : flood_depth_at(T) > 0
 
 // ---- crops ---------------------------------------------------
 // A crop under knee-deep water or more drowns: after 6 growth minutes at the

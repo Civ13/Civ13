@@ -343,7 +343,7 @@
 	if (QDELETED(src) || epoch != fire_epoch)
 		return
 	if (on && looping && fuel > 0)
-		playsound(get_turf(src), "sound/effects/fireplace-[rand(1, 6)].ogg", 75, TRUE, -1)
+		playsound(src, "sound/effects/fireplace-[rand(1, 6)].ogg", 75, TRUE, -1)
 		spawn(50) // 6 seconds
 			keep_sound_on(epoch)
 
@@ -569,7 +569,7 @@
 /// Keeps the oven sound looping while it is lit.
 /obj/structure/oven/big/proc/keep_sound_on()
 	if (on && looping && fuel > 0)
-		playsound(get_turf(src), "sound/effects/fireplace-[rand(1, 6)].ogg", 75, TRUE, -1)
+		playsound(src, "sound/effects/fireplace-[rand(1, 6)].ogg", 75, TRUE, -1)
 		spawn(50) // 6 seconds
 			keep_sound_on()
 

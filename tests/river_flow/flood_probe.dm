@@ -98,6 +98,7 @@ var/flood_runtime_error = FALSE
 	flood_items_at(locate(2, 3, 1), FLOOD_BAND_WAIST)
 	flood_check(drifter.loc == locate(2, 3, 1), "each tile is visited once per river tick")
 	flood_storey_item_checks(F)
+	flood_storey_fireplace_checks(F)
 	var/revision = flood_draw_revision
 	var/s1 = F.stage[1]
 	var/s2 = F.stage[2]
@@ -190,5 +191,30 @@ var/flood_runtime_error = FALSE
 	qdel(near_ground_table)
 	qdel(loft_seed)
 	qdel(other_z_seed)
+	F.stage[1] = old_stage
+	F.stages_changed()
+
+/proc/flood_storey_fireplace_checks(datum/river_flood/F)
+	var/turf/bank = locate(1, 3, 1)
+	var/old_stage = F.stage[1]
+	F.stage[1] = 0.7
+	F.stages_changed()
+	var/obj/structure/oven/fireplace/ground = new(bank)
+	var/obj/structure/oven/fireplace/loft = new(bank)
+	var/obj/structure/oven/fireplace/dry_z = new(locate(1, 3, 2))
+	loft.storey_fitting_put(1)
+	flood_check(flood_douses(ground) && !flood_douses(loft) && !flood_douses(dry_z), "only the wet ground fireplace is blocked at lighting")
+	ground.on = TRUE
+	loft.on = TRUE
+	dry_z.on = TRUE
+	ground.keep_fire_on(ground.fire_epoch, TRUE)
+	loft.keep_fire_on(loft.fire_epoch, TRUE)
+	dry_z.keep_fire_on(dry_z.fire_epoch, TRUE)
+	flood_check(!ground.on && loft.on && dry_z.on, "shallow flood only extinguishes the fire standing in water")
+	F.stage[1] = 0.75 + STOREY_HEIGHT_LEVELS
+	F.stages_changed()
+	flood_check(storey_water_share(bank, 1) > 0, "raised flood now reaches the loft")
+	loft.keep_fire_on(loft.fire_epoch, TRUE)
+	flood_check(!loft.on, "real floodwater on the loft extinguishes its fireplace")
 	F.stage[1] = old_stage
 	F.stages_changed()
