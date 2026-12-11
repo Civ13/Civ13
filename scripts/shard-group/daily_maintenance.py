@@ -229,11 +229,18 @@ def next_run(group, now=None):
     return slot.strftime('%Y-%m-%d %H:%M')
 
 
-def running(this, group):
+def running(this, group, platform=None):
     """The pid of a live maintenance run, or None."""
     lock = read_json(folder(group) / 'run.json')
     pid = lock.get('pid')
-    return pid if type(pid) is int and this.process_alive(pid) else None
+    if type(pid) is not int or pid <= 0 or not this.process_alive(pid):
+        return None
+    started = lock.get('started')
+    if type(started) in (int, float):
+        boot = getattr(platform or this.Platform(), 'boot_time', lambda: None)()
+        if boot is not None and boot > started + 60:
+            return None
+    return pid
 
 
 def worker_argv(group, scheduled, match_mainland=False):
@@ -304,8 +311,8 @@ class Run:
         try:
             descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except FileExistsError:
-            held = read_json(lock).get('pid')
-            if type(held) is int and self.this.process_alive(held):
+            held = running(self.this, self.group, self.platform)
+            if held is not None:
                 raise Refused('maintenance is already running (pid %d)' % held)
             os.remove(lock)  # left by a run that died
             descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
