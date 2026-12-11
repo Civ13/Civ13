@@ -377,6 +377,8 @@ var/global/list/sea_dived_hulls
 		return "the bottom rising under her at [D.x],[D.y]"
 	if (sea_dived_holds_other(D, dive_storey, craft))
 		return "something in the water at [D.x],[D.y]"
+	if (habitat_storey_in_way(D, dive_storey, dive_storey + sea_lowest_deck()))
+		return "a seabed base at [D.x],[D.y]"
 	if (vessel_at(D) || (craft_holding(D) && craft_holding(D) != craft))
 		return "a ship over her at [D.x],[D.y]"
 	// Swimmers over her and divers down at her depth are in her way.
@@ -407,6 +409,9 @@ var/global/list/sea_dived_hulls
 	if (!istype(C) || !C.body || !dest)
 		return FALSE
 	if (!C.body.contains(dest))
+		// Through a docking collar into a seabed base (multiz/storey_sea_habitats.dm).
+		if (habitat_storey_dock_cross(here, dest))
+			return TRUE
 		to_chat(src, SPAN_WARNING("The sea presses on her hull all round. Surface her to go out on deck."))
 		return FALSE
 	for (var/atom/movable/O in here)

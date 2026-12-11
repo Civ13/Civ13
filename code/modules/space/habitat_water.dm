@@ -141,6 +141,10 @@
 	if (wading == wading_applied)
 		return
 	wading_applied = wading
+	// On a water storey its floor pieces slow people down instead (storey_sea_habitats.dm).
+	if (storey_fitting)
+		habitat_storey_wading(src, wading)
+		return
 	for (var/turf/floor/habitat/T in interior())
 		T.move_delay = wading ? initial(T.move_delay) + HABITAT_WADING_DELAY : initial(T.move_delay)
 
@@ -162,7 +166,8 @@
 	level = moon_pool_step(level, dt)
 	for (var/turf/T in interior())
 		for (var/obj/structure/life_support/bilge_pump/P in T)
-			level -= P.drain(dt)
+			if (on_module(P))
+				level -= P.drain(dt)
 	set_water(level)
 	return TRUE
 
@@ -217,6 +222,8 @@
 // Craft can restrict the search without changing the first clear exit for swimmers.
 /obj/structure/habitat_core/moon_pool/proc/find_dive_exit(max_depth = null)
 	var/r = HABITAT_WATER_EXIT_RANGE
+	if (storey_fitting)
+		return habitat_storey_dive_exit(src, r)
 	for (var/turf/T in block(locate(max(1, x - r), max(1, y - r), z), locate(min(world.maxx, x + r), min(world.maxy, y + r), z)))
 		if (max(abs(T.x - x), abs(T.y - y)) != r || !sea_layer_cell(T) || T.density)
 			continue
@@ -234,6 +241,8 @@
 // A free floor tile inside, for a diver coming up through the pool.
 /// Returns a free interior floor turf for a diver entering the moon pool, or null.
 /obj/structure/habitat_core/moon_pool/proc/dive_entry()
+	if (storey_fitting)
+		return habitat_storey_dive_entry(src)
 	for (var/turf/floor/habitat/T in interior())
 		if (T == get_turf(src))
 			continue
@@ -262,6 +271,9 @@
 		return
 	out = dive_exit()
 	if (!out || !H.can_walk_seabed() || !in_range(src, H))
+		return
+	if (storey_fitting)
+		habitat_storey_swim_out(src, H, out)
 		return
 	H.forceMove(out)
 	H.visible_message(SPAN_NOTICE("[H] swims out from under the module."))
@@ -321,8 +333,7 @@
 
 /// Returns the module this bilge pump sits in, or null.
 /obj/structure/life_support/bilge_pump/proc/core()
-	var/turf/floor/habitat/T = get_turf(src)
-	return istype(T) ? T.habitat_core() : null
+	return habitat_core_of(src)
 
 // Water this pump takes out in one powered step (tiles), or 0.
 /// Returns how much water the bilge pump drains over seconds, or 0 without power or water.
@@ -357,10 +368,7 @@
 // Under water an electrolyser draws the sea it stands in.
 /// Returns TRUE when atom A stands in a habitat module that is flooded with seawater.
 /proc/habitat_seawater_at(atom/A)
-	var/turf/floor/habitat/T = get_turf(A)
-	if (!istype(T))
-		return FALSE
-	var/obj/structure/habitat_core/C = T.habitat_core()
+	var/obj/structure/habitat_core/C = habitat_core_of(A)
 	return C && C.submerged()
 
 #undef HABITAT_WATER_MAX_STEP

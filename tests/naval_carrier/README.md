@@ -661,6 +661,14 @@ Seabed lines (slice 4a, `code/modules/multiz/storey_sea_works.dm`): along a row 
 
 Moon pool: while she is dived a built hull's moon pool takes nothing. Back on the surface it opens onto the water storey under her lowest deck and she refuses to dive with it fitted. A personal submersible on that storey docks up into it and drops back out under her, a crewman drops through it into the water and climbs back in from below, and once it is gone she may dive again.
 
+## Habitat modules on the water storeys (`sea_storey_habitat_probe.dm`)
+
+```bash
+python3 tests/ecology_spawning/run_linux.py . tests/naval_carrier/sea_storey_habitat_probe.dm 300
+```
+
+Ocean depths slice 4b-1 (`code/modules/multiz/storey_sea_habitats.dm`), on the same one-level map with no sea layer. A sealed diver in the water at the shallowest bottom storey of the site may unfold a kit there; another diver where its hull goes is in the way. The module unfolds as 9 floor and 16 hull pieces on that storey with no breach, the diver stands on its floor, the water is shut out and its bunks stand on its storey. People on its floor are in it, breathe its air, feel its warmth and neither swim nor drown. A kit unfolded beside it snaps to dock, the two share a hull with a hatch, and an open hatch joins them. A hull piece gone is a breach and the sea comes in. A moon pool module lets a diver out into the water beside it at its storey, the diver finds its hull from the water and comes back up through the pool.
+
 ## Multi-storey submarines (`sub_storeys_probe.dm`)
 
 ```bash

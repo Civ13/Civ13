@@ -20,10 +20,13 @@
 // null. Either may be open or shut.
 /// Returns the habitat core docked to the hull through the hatch between T and N, or null.
 /proc/hull_dock_module(turf/T, turf/N, storey = 0)
-	if (!T || !N || T.z != N.z || get_dist(T, N) != 1 || !istype(N, /turf/floor/habitat))
+	if (!T || !N || T.z != N.z || get_dist(T, N) != 1)
 		return null
 	if ((T.x != N.x) && (T.y != N.y))
 		return null
+	// A module down the water storeys (multiz/storey_sea_habitats.dm).
+	if (!istype(N, /turf/floor/habitat))
+		return sea_storey_diving_on() ? hull_dock_module_storey(T, N, storey) : null
 	// The door and the hatch meet on one storey (sub_storeys.dm): her door
 	// built on that deck of hers, the hatch on that storey of the module.
 	var/obj/structure/simple_door/habitat_hatch/H = null
@@ -63,7 +66,16 @@
 	if (dx && dy)
 		return FALSE
 	var/turf/beyond = locate(T.x + ((dx > 0) - (dx < 0)), T.y + ((dy > 0) - (dy < 0)), T.z)
-	if (!beyond || hull_dock_module(beyond, T) != C)
+	if (!beyond)
+		return FALSE
+	// A module down the water storeys meets her main deck on its storey.
+	var/own = 0
+	if (C.storey_fitting)
+		var/datum/hull_ledger/D = sea_dived_ledger_at(beyond)
+		if (!D)
+			return FALSE
+		own = C.storey_fitting - D.dive_storey
+	if (hull_dock_module(beyond, T, own) != C)
 		return FALSE
 	var/datum/hull_ledger/L = hull_ledger_at(beyond)
 	if (!L || !L.dived)

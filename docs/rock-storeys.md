@@ -451,6 +451,49 @@ sea layer keeps one level down on the bottom storey of each tile
   sealed suit beside it climbs down its line to the bottom of its own tile
   (`line_down_storeys`).
 
+### Habitat modules on the water storeys
+
+Slice 4b-1 (`code/modules/multiz/storey_sea_habitats.dm`). A diver in the
+water on a land with no sea layer uses a habitat module kit where they swim
+(`habitat_storey_kit_here`, from the kit's `attack_self`). The module unfolds
+on that storey as storey pieces, not turf changes
+(`habitat_storey_unfold`): habitat floor pieces (`/obj/structure/loft/habitat`)
+on the 3x3 floor, hull wall pieces (`/obj/structure/loft/wall/habitat`) on the
+ring, and the core, hatches and furniture as fittings of that storey. Every
+tile must be open water at that storey, clear of other pieces and of anyone
+but the diver (`habitat_storey_refusal`). The water pieces there go, and none
+is laid where a module piece stands. A kit unfolded near a module on the same
+storey snaps to dock to it (`habitat_storey_site`), with a hatch in the shared
+wall.
+
+The core keeps its ledger as on the sea layer. Its ring, hatches, breathers,
+machines and pumps are the pieces and fittings of its storey (`ring_hull_at`,
+`hatch_at`, `on_module` in `habitat_modules.dm`), and it docks only to a
+module on the same storey. A missing hull piece is a breach and lets the sea
+in. People on its floor breathe its air and feel its warmth
+(`habitat_storey_core_under`, from deep water's `outside_air_breathable`),
+nobody swims or drowns there (`handle_drowning`), and a flooded module slows
+them on its floor. A moon pool module lets a sealed diver out into the water
+beside it at its storey, and a diver beside its hull comes back up through
+the pool. Founding from the seabed works office is slice 4b-2.
+
+Slice 4b-3 docks craft to a module. A submarine dived on the water storeys
+docks where a watertight door on the edge of her main deck stands against a
+module's hatch, with her main deck on the module's storey
+(`hull_dock_module_storey`, reached from `hull_dock_module` in
+`naval/hull_docking.dm`). The collar is sealed as on the sea layer: her
+compartment and the module's open hatch hold. Her crew step through while
+the door and the hatch are both open (`habitat_storey_dock_cross`, from
+`sea_dived_step` and `loft_step`). Lower decks don't dock. A module is in
+her way (`habitat_storey_in_way` in `sea_dived_tile_refusal`). A personal
+submersible at a moon pool module's storey docks in its pool and stays on
+that storey (`sea_storey_bay_storey`). It launches back out into the water
+there. A submersible on the surface is refused, and so is one docking in a
+dived submarine's bay.
+
+Probes: `tests/naval_carrier/sea_storey_habitat_probe.dm`; hull docking in
+`tests/naval_carrier/sea_storey_dive_probe.dm`.
+
 Offshore rigs keep their shelf test (distance from real shore, the same
 distances as the seabed's shelf band). Data cable risers and the seabed works
 office's bases are slice 4b.
@@ -461,7 +504,8 @@ the 2b plan (divers, submarines, seabed works, then migration).
 ## Not built yet
 
 Subsidence of the land above; for the oceans, divers boarding a wreck on the
-bottom, data cable risers and underwater bases on the water storeys; the deep
+bottom, data cable risers, the seabed works office founding bases and docking at
+bases on the water storeys; the deep
 shaft; and the migration of existing caves
 and the sea layer (Gaia first, with every build and sleeping character carried
 over).

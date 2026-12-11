@@ -697,8 +697,9 @@
 			life_water_refresh()
 			return
 		free_diving = FALSE
-	// Dug into the rock under deep water (storey_sea_columns.dm): the gallery is dry.
-	if (loft_floor && loft_floor.earth_bound && istype(T, /turf/floor/beach/water/deep))
+	// Dug into the rock under deep water (storey_sea_columns.dm), or in a habitat
+	// module down the water storeys (storey_sea_habitats.dm): the floor is dry.
+	if (loft_floor && (loft_floor.earth_bound || istype(loft_floor, /obj/structure/loft/habitat)) && istype(T, /turf/floor/beach/water/deep))
 		drowning = FALSE
 		if (water_overlay)
 			water_overlay = FALSE

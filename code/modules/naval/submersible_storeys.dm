@@ -17,7 +17,8 @@
 //   water or a hole in the ice.
 // - Its crew see its storey from inside it (sea_container_see_level).
 // - It docks in a dived submarine's bay at her storey, rides aboard her, and
-//   launches back out onto her storey.
+//   launches back out onto her storey. It docks in a seabed module's moon
+//   pool on the module's storey and stays there (storey_sea_habitats.dm).
 // ============================================================
 
 // Battery it takes to trim a storey deeper.
@@ -102,7 +103,7 @@
 
 /// Returns TRUE when the submersible down the water storeys may move onto T.
 /obj/structure/submersible/proc/sea_storey_sub_can_enter(turf/T)
-	return sea_storey_is_water(T, storey_fitting) && sea_zone_for_storey(storey_fitting) <= depth_rating() && !sea_dived_holds_storey(T, storey_fitting)
+	return sea_storey_is_water(T, storey_fitting) && sea_zone_for_storey(storey_fitting) <= depth_rating() && !sea_dived_holds_storey(T, storey_fitting) && !habitat_storey_in_way(T, storey_fitting, storey_fitting)
 
 /// Returns why the submersible down the water storeys cannot dock in bay, or null.
 /obj/structure/submersible/proc/sea_storey_sub_dock_refusal(obj/bay)
@@ -121,6 +122,10 @@
 
 /// Returns the storey a submersible docks in bay at: a dived submarine's storey, else 0.
 /proc/sea_storey_bay_storey(obj/bay)
+	// A module's moon pool down the water storeys (multiz/storey_sea_habitats.dm).
+	if (istype(bay, /obj/structure/habitat_core))
+		var/obj/structure/habitat_core/C = bay
+		return C.storey_fitting < 0 ? C.storey_fitting : 0
 	// A moon pool opens under her lowest deck (hull_moon_pool.dm).
 	if (istype(bay, /obj/structure/hull_sub_bay/moon_pool))
 		var/obj/structure/hull_sub_bay/moon_pool/P = bay

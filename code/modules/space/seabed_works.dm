@@ -222,7 +222,7 @@
 /obj/structure/seabed_works/proc/start_refusal(mob/living/human/user, new_party)
 	if (!map || map.ordinal_age < ORBIT_MIN_AGE)
 		return "Underwater bases can be built from 1969."
-	if (!sea_layer_z())
+	if (!sea_layer_z() && !sea_storey_diving_on())
 		return "This land has no seabed to build on."
 	if (!new_party)
 		return "You have no party to build for."
@@ -349,7 +349,8 @@
 		return null
 	var/datum/seabase_plan/D = plan()
 	var/turf/T = get_turf(B)
-	var/result = seabase_found(D, locate(T.x, T.y, sea_layer_z()), user)
+	// Down the water storeys the base is founded on the bottom under the buoy (storey_sea_habitats.dm).
+	var/result = sea_storey_diving_on() ? seabase_storey_found(D, T, user) : seabase_found(D, locate(T.x, T.y, sea_layer_z()), user)
 	qdel(D)
 	if (istext(result))
 		to_chat(user, SPAN_WARNING(result))
