@@ -459,7 +459,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 
 // Move a modular vehicle within this world; flight/depth policy stays in callers.
 // Validate the complete destination set before moving, then carry frames first.
-// Cleanup releases movement guards after an exception; it does not roll back moves.
+// A failed move restores relocated participants where possible before releasing the guards.
 /// Shifts the whole vehicle to target_z, offset by dx and dy. Returns FALSE if it cannot.
 /obj/structure/vehicleparts/axis/proc/shift_vehicle_level(target_z, dx = 0, dy = 0)
 	if (!target_z || transforming_vehicle)
@@ -472,31 +472,35 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		if (QDELETED(M) || !isturf(M.loc))
 			continue
 		var/turf/D = locate(M.x + dx, M.y + dy, target_z)
-		if (!D)
+		var/turf/origin = M.loc
+		if (!D || origin.vehicle_transforming || D.vehicle_transforming)
 			return FALSE
 		movers += M
 		destinations[M] = D
 		tiles |= M.loc
 		tiles |= D
+	var/list/ordered = list()
+	for (var/obj/structure/vehicleparts/frame/F in movers)
+		ordered += F
+	for (var/atom/movable/M in movers)
+		if (!istype(M, /obj/structure/vehicleparts/frame))
+			ordered += M
 	transforming_vehicle = TRUE
 	transform_tiles = tiles
 	for (var/turf/T in tiles)
 		T.vehicle_transforming = src
 	var/list/wiring_carry = craft_rigid_begin(movers)
+	var/done = FALSE
 	try
-		// Frames first, so whatever stands on them arrives on a floor.
-		for (var/obj/structure/vehicleparts/frame/F in movers)
-			F.forceMove(destinations[F])
-		for (var/atom/movable/M in movers)
-			if (istype(M, /obj/structure/vehicleparts/frame) || QDELETED(M))
-				continue
-			M.forceMove(destinations[M])
+		done = level_load_transfer(ordered, destinations, TRUE)
 	catch (var/exception/e)
 		release_transform_tiles(tiles)
 		craft_rigid_settle(wiring_carry)
 		throw e
 	release_transform_tiles(tiles)
 	craft_rigid_settle(wiring_carry)
+	if (!done)
+		return FALSE
 	for (var/obj/O in movers)
 		O.update_icon()
 	refresh_passenger_vision()

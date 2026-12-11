@@ -6,26 +6,26 @@ Run the offline suite:
 python3 scripts/ci_baseline.py unit --suite vehicle_level_shift --output /tmp/vehicle-level-shift.json
 ```
 
-`test_shift.py` executes complete source-projected bodies of the shared axis
-helper, both public wrappers, tile-guard cleanup and passenger-vision refresh.
-The fake boundaries model only the list operations, typed iteration, coordinates,
-movement effects and deletion states needed by these procedures. They are not
-native BYOND behavior. `legacy_shifts.dm` freezes the two original procedures
-from master `6f8adb761` for differential checks without a Git-history dependency.
+`test_shift.py` projects the shared native load-transfer utility, the axis
+wrapper, its aircraft and submarine callers, and guard cleanup into a small
+movement model. A frozen original provides differential checks for successful
+boundary and offset cases; the new tests deliberately differ when a move
+refuses, a movement hook retires an admitted participant, or an exception
+interrupts the move. These checks are not native BYOND evidence.
 
-Coverage includes horizontal offsets, same-level movement, missing/out-of-map
-destinations, initial and reentrant guards, duplicate movers, frame-first order,
-passengers and cargo, contained controllers/wheels/items, stale and callback-deleted
-movers, exception identity, guard cleanup, replacement tile owners and refresh
-order. Negative controls remove offsets, deduplication, frame movement, exception
-cleanup and vision refresh. The suite also records existing behavior for an empty
-mover set and a false `forceMove` return, rather than changing those contracts.
+The machine supplies its own ordered list of top-level riders, parts, and
+cargo and the destination of each. Containers move without detaching their
+contents. A successful transfer is reported only if the whole load still
+occupies its planned destinations. On failure the helper tries to return
+relocated survivors under the existing persistence and movement guards; it
+cannot resurrect objects removed by engine hooks or guarantee rollback when
+a guard itself disallows it. Aircraft flight policy and submarine depth and
+ballast policy remain in their respective callers. Setup and bookkeeping are
+never persisted as part of the helper.
 
-The shared operation validates destinations before moving but is not a rollback
-transaction. An exception can leave already-moved atoms at their destinations;
-cleanup releases this operation's guards and propagates the original exception.
-Flight/depth admission and state changes remain outside the shared helper.
-
-Native probes use the existing aircraft fixture, including
-`tests/aircraft/level_shift.dm`; see `tests/aircraft/README.md`. Full client gameplay,
-rendering and persistence round trips are separate verification.
+Native coverage runs through the aircraft fixture
+(`tests/aircraft/level_shift.dm`) and the lift fixture (`tests/lifts/probe.dm`).
+The lift fixture also exercises checked placement between shared-grid floors
+and reloading a parked freight lift, loaded cart, and loose cargo from actual
+save entries. A connected client and a production-world save are separate
+verification.

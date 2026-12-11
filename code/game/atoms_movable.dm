@@ -241,6 +241,54 @@
 		open_air_view_moved(src, origin)
 	return TRUE
 
+/// Moves one participant using the same callbacks its machine normally uses.
+/proc/level_load_move(atom/movable/M, turf/T, call_movement_hooks)
+	if (M.loc == T)
+		return TRUE
+	if (call_movement_hooks)
+		return M.forceMove(T)
+	return M.persistence_set_loc(T)
+
+/// Attempts to restore participants in structural order, without bypassing save guards.
+/proc/level_load_restore(list/ordered, list/origins, list/destinations, call_movement_hooks)
+	for (var/atom/movable/M in ordered)
+		if (QDELETED(M) || M.loc == origins[M])
+			continue
+		if (M.loc != destinations[M])
+			log_debug("Level load rollback found [M] outside both stops.")
+			continue
+		try
+			if (!level_load_move(M, origins[M], call_movement_hooks) || M.loc != origins[M])
+				log_debug("Level load rollback could not return [M] to its departure tile.")
+		catch(var/exception/e)
+			log_debug("Level load rollback could not return [M]: [e.name]")
+
+/// Moves a machine's ordered, top-level participants together. Nested contents stay in their containers.
+/proc/level_load_transfer(list/ordered, list/destinations, call_movement_hooks = FALSE)
+	var/list/origins = list()
+	for (var/atom/movable/M in ordered)
+		var/turf/D = destinations[M]
+		if (QDELETED(M) || !isturf(M.loc) || !isturf(D) || !persistence_movement_allowed(M, D))
+			return FALSE
+		origins[M] = M.loc
+	try
+		for (var/atom/movable/M in ordered)
+			if (QDELETED(M) || (M.loc != origins[M] && M.loc != destinations[M]))
+				level_load_restore(ordered, origins, destinations, call_movement_hooks)
+				return FALSE
+			if (!level_load_move(M, destinations[M], call_movement_hooks) || QDELETED(M) || M.loc != destinations[M])
+				level_load_restore(ordered, origins, destinations, call_movement_hooks)
+				return FALSE
+		// A later movement hook can displace an earlier participant.
+		for (var/atom/movable/M in ordered)
+			if (QDELETED(M) || M.loc != destinations[M])
+				level_load_restore(ordered, origins, destinations, call_movement_hooks)
+				return FALSE
+	catch(var/exception/e)
+		level_load_restore(ordered, origins, destinations, call_movement_hooks)
+		throw e
+	return TRUE
+
 /// Moves the atom to the same x and y on level target_z. Returns TRUE when it moved.
 /atom/movable/proc/persistence_set_z(target_z)
 	var/turf/T = get_turf(src)

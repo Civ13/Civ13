@@ -109,24 +109,68 @@
 		return storey_hoist_column_open(source, from, s)
 	return storey_hoist_column_open(destination, s, from)
 
-/// Puts load, just hoisted onto T, on storey s: on its floor, or back on the ground.
+/// Puts a load on the requested floor of its current tile, keeping contents inside it.
 /proc/storey_load_set(atom/movable/load, s)
-	if (istype(load, /obj/item))
+	if (QDELETED(load) || !isturf(load.loc))
+		return FALSE
+	var/turf/T = load.loc
+	if (ishuman(load))
+		var/mob/living/human/H = load
+		if (H.buckled)
+			return FALSE
+		if (s)
+			var/obj/structure/loft/L = loft_at(T, s)
+			if (!L || L.blocks || !H.loft_board(L))
+				return FALSE
+		else
+			H.loft_leave(null, "moved")
+	else if (isitem(load))
 		var/obj/item/I = load
-		if (s > 0)
+		if (s)
 			I.loft_item_put_up(s)
 		else
 			I.loft_item_lift()
-		return
-	if (istype(load, /obj/structure))
-		var/obj/structure/S = load
-		if (s > 0)
-			S.storey_fitting_put(s)
-		else if (S.storey_fitting)
-			S.storey_fitting = 0
-			S.invisibility = initial(S.invisibility)
-			S.layer = initial(S.layer)
-			storey_plan_changed()
+	else if (isobj(load))
+		var/obj/O = load
+		O.storey_fitting_put(s)
+	else
+		return FALSE
+	return !QDELETED(load) && load.loc == T && storey_of_own(load) == s
+
+/// Attempts to restore the surviving parts of a shared-storey load on their departure floor.
+/proc/storey_load_restore(list/ordered, turf/T, floor, failed_floor)
+	for (var/atom/movable/A in ordered)
+		if (QDELETED(A) || A.loc != T || storey_of_own(A) != failed_floor)
+			continue
+		try
+			if (!storey_load_set(A, floor))
+				log_debug("Storey load rollback could not return [A] to its departure floor.")
+		catch (var/exception/e)
+			log_debug("Storey load rollback could not return [A]: [e.name]")
+
+/// Transfers an ordered load to another floor of the same tile or restores the surviving load.
+/proc/storey_load_transfer(list/ordered, turf/T, from_floor, to_floor)
+	if (!T || from_floor == to_floor)
+		return FALSE
+	for (var/atom/movable/A in ordered)
+		if (QDELETED(A) || A.loc != T || storey_of(A) != from_floor || !(isobj(A) || ishuman(A)))
+			return FALSE
+		var/mob/living/human/H = A
+		if (istype(H) && H.buckled)
+			return FALSE
+	try
+		for (var/atom/movable/A in ordered)
+			if (QDELETED(A) || A.loc != T || (storey_of(A) != to_floor && (storey_of(A) != from_floor || !storey_load_set(A, to_floor))))
+				storey_load_restore(ordered, T, from_floor, to_floor)
+				return FALSE
+		for (var/atom/movable/A in ordered)
+			if (QDELETED(A) || A.loc != T || storey_of(A) != to_floor)
+				storey_load_restore(ordered, T, from_floor, to_floor)
+				return FALSE
+	catch (var/exception/e)
+		storey_load_restore(ordered, T, from_floor, to_floor)
+		throw e
+	return TRUE
 
 /// Loads on the storey under this hoist, under open air within reach: name = load.
 /obj/structure/workshop_machine/shear_legs/proc/storey_loads_below()

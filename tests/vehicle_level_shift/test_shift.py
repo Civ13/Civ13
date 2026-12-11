@@ -24,15 +24,6 @@ FIELDS = ('transforming_vehicle', 'add_transporting', 'transporting', 'component
 LEGACY = Path(__file__).with_name('legacy_shifts.dm').read_text()
 
 
-def expected_wired_shift(legacy):
-    """The new carry wraps the old move, including its failed-move exit."""
-    return (legacy.replace('\ttry\n', '\tvar/list/wiring_carry = craft_rigid_begin(movers)\n\ttry\n')
-            .replace('\t\trelease_transform_tiles(tiles)\n',
-                     '\t\trelease_transform_tiles(tiles)\n\t\tcraft_rigid_settle(wiring_carry)\n')
-            .replace('\n\trelease_transform_tiles(tiles)\n',
-                     '\n\trelease_transform_tiles(tiles)\n\tcraft_rigid_settle(wiring_carry)\n'))
-
-
 class DMList(list):
     """Only the ordered union, append and associative lookup used by the procs."""
     def __init__(self, values=()):
@@ -146,7 +137,7 @@ TYPES = {'/atom/movable': Movable, '/obj': Obj, '/turf': Turf,
          '/obj/structure/vehicleparts/frame': Frame, '/mob/living': Mob}
 
 
-def projected(source, declaration, arguments, scene):
+def projected(source, declaration, arguments, scene, **helpers):
     body = extract(source, declaration)
     # Qualify only unqualified axis fields, preserving local names and types.
     for field in FIELDS:
@@ -155,7 +146,8 @@ def projected(source, declaration, arguments, scene):
     env = {'list': DMList, 'locate': scene.locate, 'get_turf': get_turf,
            'QDELETED': lambda atom: atom is None or atom.deleted or atom.destroyed,
            'isturf': lambda atom: isinstance(atom, Turf), 'FRAME': Frame,
-           'istype': isinstance,
+           'istype': isinstance, 'persistence_movement_allowed': lambda obj, turf: True,
+           'log_debug': lambda message: None, **helpers,
            'craft_rigid_begin': scene.begin_wiring, 'craft_rigid_settle': scene.settle_wiring,
            'typed_iter': lambda items, path: (item for item in (items or ())
                                             if isinstance(item, TYPES[path])
@@ -187,7 +179,16 @@ class Scene:
                                         self.nested, self.deleted, self.offworld])
         self.axis.components = DMList([self.frame1, self.frame2, self.cargo, self.axis, self.wheel])
         axis_source = read(BASE + 'axis.dm')
-        shift = projected(helper_source or axis_source, SHIFT, 'src, target_z, dx=0, dy=0', self)
+        moving = read('code/game/atoms_movable.dm')
+        move = projected(moving, '/proc/level_load_move', 'M, T, call_movement_hooks', self)
+        restore = projected(moving, '/proc/level_load_restore',
+                            'ordered, origins, destinations, call_movement_hooks', self,
+                            level_load_move=move)
+        transfer = projected(moving, '/proc/level_load_transfer',
+                             'ordered, destinations, call_movement_hooks=False', self,
+                             level_load_move=move, level_load_restore=restore)
+        shift = projected(helper_source or axis_source, SHIFT, 'src, target_z, dx=0, dy=0', self,
+                          level_load_transfer=transfer)
         release = projected(axis_source, RELEASE, 'src, tiles', self)
         vision = projected(axis_source, VISION, 'src', self)
         self.axis.shift_vehicle_level = lambda target_z, dx=0, dy=0: shift(self.axis, target_z, dx, dy)
@@ -226,11 +227,11 @@ class LevelShift(unittest.TestCase):
         self.assertFalse(any(t.vehicle_transforming for t in scene.tiles.values()))
         self.assertIsNone(scene.wiring)
 
-    def test_frozen_extraction_preserves_complete_executable_body(self):
-        shared = extract(read(BASE + 'axis.dm'), SHIFT).strip()
-        self.assertEqual(shared, expected_wired_shift(extract(LEGACY, AIR)).strip())
-        self.assertEqual(shared.replace('M.x + dx, M.y + dy', 'M.x, M.y'),
-                         expected_wired_shift(extract(LEGACY, SUB)).strip())
+    def test_shared_transfer_keeps_axis_specific_hooks(self):
+        shared = extract(read(BASE + 'axis.dm'), SHIFT)
+        self.assertIn('level_load_transfer(ordered, destinations, TRUE)', shared)
+        self.assertLess(shared.index('ordered += F'), shared.index('ordered += M'))
+        self.assertLess(shared.index('if (!done)'), shared.index('refresh_passenger_vision()'))
 
     def test_offsets_levels_and_boundaries_match_both_old_callers(self):
         for caller in ('air', 'sub'):
@@ -241,7 +242,10 @@ class LevelShift(unittest.TestCase):
                         old, new = Scene(legacy=True), Scene()
                         args = (target, dx, dy) if caller == 'air' else (target,)
                         self.assertEqual(getattr(old, caller)(*args), getattr(new, caller)(*args))
-                        self.assertEqual(old.snapshot(), new.snapshot())
+                        if target != 1 or (caller == 'air' and (dx or dy)):
+                            self.assertEqual(old.snapshot(), new.snapshot())
+                        else:
+                            self.assertEqual(old.snapshot()[1:], new.snapshot()[1:])
 
     def test_frames_first_union_once_nested_cargo_and_refresh_after_cleanup(self):
         s = Scene()
@@ -284,32 +288,31 @@ class LevelShift(unittest.TestCase):
         self.assertEqual([e for e in s.events if e[0] == 'collect'], [('collect', False)])
         self.assert_clean(s)
 
-    def test_stale_and_callback_deleted_nonframes_are_skipped(self):
+    def test_admitted_cargo_retired_by_move_hook_fails_and_restores_other_parts(self):
         s = Scene()
         def delete_cargo(obj, destination):
             s.cargo.deleted = True
-            s.passenger.destroyed = True
         s.frame2.before_move = delete_cargo
-        self.assertTrue(s.air(2))
-        self.assertEqual([e[1] for e in s.events if e[0] == 'move'], ['frame2', 'frame1'])
+        self.assertFalse(s.air(2))
+        self.assertEqual(coords(get_turf(s.axis)), (2, 2, 1))
+        self.assertEqual(coords(s.passenger.loc), (2, 2, 1))
         self.assertFalse(any(e[0] == 'vision' for e in s.events))
         self.assert_clean(s)
 
-    def test_exceptions_release_guards_rethrow_identity_and_do_not_roll_back(self):
+    def test_exceptions_restore_earlier_moves_and_rethrow_identity(self):
         for failing in ('frame1', 'cargo', 'passenger'):
-            old, new = Scene(legacy=True), Scene()
-            for s in (old, new):
-                def fail(obj, destination, s=s):
-                    raise s.error
-                getattr(s, failing).before_move = fail
-                with self.assertRaises(RuntimeError) as raised:
-                    s.air(2)
-                self.assertIs(raised.exception, s.error)
-                self.assert_clean(s)
-                self.assertEqual(coords(get_turf(s.frame2)), (3, 2, 2))
-                self.assertFalse(any(e[0] in ('icon', 'vision') for e in s.events))
-            self.assertEqual(old.snapshot(), new.snapshot())
-            self.assertEqual(new.settled_wiring, [('cargo', 'passenger', 'frame2', 'frame1')])
+            s = Scene()
+            previous = s.snapshot()[1]
+            def fail(obj, destination):
+                raise s.error
+            getattr(s, failing).before_move = fail
+            with self.assertRaises(RuntimeError) as raised:
+                s.air(2)
+            self.assertIs(raised.exception, s.error)
+            self.assert_clean(s)
+            self.assertEqual(previous, s.snapshot()[1])
+            self.assertFalse(any(e[0] in ('icon', 'vision') for e in s.events))
+            self.assertEqual(s.settled_wiring, [('cargo', 'passenger', 'frame2', 'frame1')])
 
     def test_collection_and_refresh_errors_keep_original_propagation(self):
         for field in ('collect_error', 'icon_error', 'vision_error'):
@@ -337,30 +340,45 @@ class LevelShift(unittest.TestCase):
         self.assertIsNone(s.axis.transform_tiles)
         self.assertEqual(sum(t.vehicle_transforming is not None for t in s.tiles.values()), 1)
 
-    def test_empty_set_and_false_force_move_return_preserve_legacy_contract(self):
-        for empty in (False, True):
-            old, new = Scene(legacy=True), Scene()
-            for s in (old, new):
-                if empty:
-                    s.axis.transporting = DMList()
-                    s.axis.components = DMList()
-                else:
-                    s.cargo.refuse_move = True
-                self.assertTrue(s.sub(2))
+    def test_load_moved_by_a_hook_is_checked_and_rolled_back_with_its_group(self):
+        for refuse in (False, True):
+            with self.subTest(refuse=refuse):
+                s = Scene()
+                origin = s.passenger.loc
+                target = s.locate(origin.x, origin.y, 2)
+                def move_rider_with_frame(obj, destination):
+                    if destination.z == 2:
+                        s.passenger.loc = target
+                s.frame2.before_move = move_rider_with_frame
+                s.cargo.refuse_move = refuse
+                self.assertEqual(s.sub(2), not refuse)
+                self.assertIs(s.passenger.loc, origin if refuse else target)
                 self.assert_clean(s)
-            self.assertEqual(old.snapshot(), new.snapshot())
+
+    def test_empty_move_is_valid_but_refused_cargo_is_not_success(self):
+        empty = Scene()
+        empty.axis.transporting = DMList()
+        empty.axis.components = DMList()
+        self.assertTrue(empty.sub(2))
+        self.assert_clean(empty)
+        s = Scene()
+        previous = s.snapshot()[1]
+        s.cargo.refuse_move = True
+        self.assertFalse(s.sub(2))
+        self.assertEqual(previous, s.snapshot()[1])
+        self.assert_clean(s)
 
     def test_negative_controls_detect_lost_offsets_union_order_cleanup_and_refresh(self):
         source = read(BASE + 'axis.dm')
         mutations = (
             ('M.x + dx, M.y + dy, target_z', 'M.x, M.y, target_z'),
             ('(transporting | components)', '(transporting + components)'),
-            ('\t\t\tF.forceMove(destinations[F])', '\t\t\tcontinue'),
+            ('\t\tordered += F', '\t\tcontinue'),
             ('\t\trelease_transform_tiles(tiles)\n\t\tcraft_rigid_settle(wiring_carry)\n\t\tthrow e',
              '\t\tthrow e'),
             ('\t\tcraft_rigid_settle(wiring_carry)\n\t\tthrow e', '\t\tthrow e'),
-            ('\tcraft_rigid_settle(wiring_carry)\n\tfor (var/obj/O in movers)',
-             '\tfor (var/obj/O in movers)'),
+            ('\tcraft_rigid_settle(wiring_carry)\n\tif (!done)',
+             '\tif (!done)'),
             ('\trefresh_passenger_vision()\n\treturn TRUE\n\n/obj/structure/vehicleparts/axis/Destroy',
              '\treturn TRUE\n\n/obj/structure/vehicleparts/axis/Destroy'),
         )

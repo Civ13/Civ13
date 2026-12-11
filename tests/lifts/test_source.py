@@ -44,10 +44,10 @@ class LiftsSource(unittest.TestCase):
     def test_buckled_riders_follow_only_their_carried_seat(self):
         source = read('code/modules/multiz/lifts.dm')
         selection = source.split('/proc/riders()', 1)[1].split('/proc/load_refusal', 1)[0]
-        arrival = source.split('/proc/arrive(', 1)[1].split('/proc/travel(', 1)[0]
+        arrival = source.split('/proc/native_load_arrive(', 1)[1].split('/proc/arrive(', 1)[0]
         self.assertIn('if (M.buckled && !(M.buckled in carried))', selection)
-        self.assertLess(arrival.index('A.persistence_set_loc(there)'),
-                        arrival.index('M.buckled.loc == there'))
+        self.assertLess(arrival.index('ordered += A'), arrival.index('ordered += seated'))
+        self.assertLess(arrival.index('ordered += seated'), arrival.index('level_load_transfer(ordered, destinations)'))
 
     def test_call_checks_both_directions_for_reachable_lifts(self):
         call = read('code/modules/multiz/lifts.dm').split('/proc/find_platform()', 1)[1]
