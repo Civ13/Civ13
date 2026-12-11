@@ -861,6 +861,14 @@ SUITES = {
             'code/modules/provinces/continent_resources.dm',
             'code/game/turfs/floor_attackby.dm',
             'code/__defines/turfs.dm')},
+    # Subsidence of the land over wide unpropped shallow workings.
+    'storey_subsidence': {'files': ('tests/storey_subsidence/test_sources.py',),
+        'paths': ('tests/storey_subsidence/', 'code/modules/multiz/storey_rock_subsidence.dm'), 'shared_paths': (
+            'code/modules/multiz/storey_rock.dm',
+            'code/modules/multiz/storey_rock_props.dm',
+            'docs/rock-storeys.md',
+            'code/game/objects/building_collapse.dm',
+            'code/game/objects/covers.dm')},
     # Storeys seen from outside: roof shadows and looking in from a hill.
     'storey_exterior': {'files': ('tests/storey_exterior/test_sources.py',),
         'paths': ('tests/storey_exterior/', 'code/modules/multiz/storey_exterior.dm'), 'shared_paths': (
