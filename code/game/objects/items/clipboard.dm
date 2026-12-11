@@ -46,7 +46,9 @@
 		GLOB.nanomanager.update_uis(src)
 	overlays.Cut()
 	if (toppaper)
-		overlays += toppaper.icon_state
+		var/image/sheet = image(icon = toppaper.icon, icon_state = toppaper.icon_state, dir = toppaper.dir)
+		sheet.color = toppaper.color
+		overlays += sheet
 		overlays += toppaper.overlays
 	if (haspen)
 		overlays += "clipboard_pen"
