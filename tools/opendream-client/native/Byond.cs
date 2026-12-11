@@ -68,10 +68,18 @@ public static class Byond {
             File.Move(installer, installer + ".bad-" + Guid.NewGuid().ToString("N"));
         if (!File.Exists(installer)) {
             var partial = installer + "." + Guid.NewGuid().ToString("N") + ".part";
-            await transport.Download(requirement.Url, partial);
-            Updater.CheckHash(partial, requirement.Sha256);
-            desktop.ValidateInstaller(partial, requirement);
-            File.Move(partial, installer);
+            try {
+                await transport.Download(requirement.Url, partial);
+                Updater.CheckHash(partial, requirement.Sha256);
+                desktop.ValidateInstaller(partial, requirement);
+                File.Move(partial, installer);
+            } catch {
+                // Keep one diagnostic for this installer across failed attempts.
+                try {
+                    if (File.Exists(partial)) File.Move(partial, installer + ".last-failed.part", overwrite: true);
+                } catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
+                throw;
+            }
         }
         Updater.CheckHash(installer, requirement.Sha256);
         desktop.ValidateInstaller(installer, requirement);
