@@ -3,6 +3,14 @@
 // probe mosquito 8 tiles towards a still or once-moved target with the legacy
 // native walk_towards() and with the opted-in sub-tile walker, then records
 // each turf entry and the arrival time. run.py compares the two.
+/world
+	visibility = 0
+	hub = ""
+	hub_password = ""
+
+/world/OpenPort(port)
+	return port == "none" ? ..() : FALSE
+
 var/global/datum/wildlife_arrival_probe/wildlife_arrival_probe = new
 
 /mob/living/simple_animal/mosquito/arrival_probe
@@ -35,7 +43,7 @@ var/global/datum/wildlife_arrival_probe/wildlife_arrival_probe = new
 			var/ok = TRUE
 			for(var/i in 0 to length)
 				var/turf/T = locate(x + i, y, z)
-				if(!T || T.density || istype(T, /turf/floor/beach/water) || istype(T, /turf/wall))
+				if(!istype(T, /turf/floor) || T.density || istype(T, /turf/floor/beach/water))
 					ok = FALSE
 					break
 				for(var/atom/movable/A in T)
@@ -48,12 +56,10 @@ var/global/datum/wildlife_arrival_probe/wildlife_arrival_probe = new
 	return null
 
 /datum/wildlife_arrival_probe/proc/trial(subtile, distance, lag, move_target_at = -1)
-	var/turf/start = clear_row(1, distance + 2)
+	var/surface_z = underground_surface_z()
+	var/turf/start = clear_row(surface_z, distance + 2)
 	if(!start)
-		for(var/z in 2 to world.maxz)
-			start = clear_row(z, distance + 2)
-			if(start)
-				break
+		throw EXCEPTION("No clear floor lane on surface level [surface_z]")
 	var/mob/living/simple_animal/mosquito/arrival_probe/M = new(start)
 	var/mob/living/simple_animal/cow/arrival_target/C = new(locate(start.x + distance, start.y, start.z))
 	C.density = FALSE
@@ -81,7 +87,7 @@ var/global/datum/wildlife_arrival_probe/wildlife_arrival_probe = new
 		if(now == get_turf(C) && (!subtile || !(M.step_x || M.step_y)) && (move_target_at < 0 || moved))
 			arrived = world.time - t0
 			break
-	var/list/out = list("subtile" = subtile, "distance" = distance, "lag" = lag, "move_target_at" = move_target_at, "arrived" = arrived, "entries" = entries, "tick_lag" = world.tick_lag)
+	var/list/out = list("subtile" = subtile, "distance" = distance, "start_z" = start.z, "start_type" = "[start.type]", "lag" = lag, "move_target_at" = move_target_at, "arrived" = arrived, "entries" = entries, "tick_lag" = world.tick_lag)
 	walk(M, 0)
 	M.npc_subtile_stop_wild_walk()
 	qdel(M)
@@ -91,6 +97,8 @@ var/global/datum/wildlife_arrival_probe/wildlife_arrival_probe = new
 /datum/wildlife_arrival_probe/proc/drive()
 	var/list/results = list()
 	try
+		if(world.port)
+			throw EXCEPTION("Wildlife trials require a closed port")
 		while(!ticker || !processes)
 			sleep(10)
 		sleep(50)
