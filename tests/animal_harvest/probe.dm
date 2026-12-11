@@ -21,6 +21,9 @@
 
 /mob/living/simple_animal/cattle/cow/harvest_tester
 	var/test_action = "complete"
+	// Neutral stock traits: a rolled stock line would add random meat and break exact yields.
+	stock_productivity = 50
+	stock_constitution = 50
 
 var/global/harvest_duplicate_result = null
 
