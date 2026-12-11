@@ -38,6 +38,24 @@ class PublicCLITests(unittest.TestCase):
             self.assertEqual(2,code);self.assertIn('UNBOUND_MANIFEST_REQUIRES_CATALOG_VERSION',str(r))
             code,r=self.invoke('export','--ir',bundle/'map.ir.json','--manifest',old_manifest,'--out',root/'explicit','--catalog-version','civ13-static-layout/4')
             self.assertEqual(0,code,r)
+    def test_relief_preset_matches_python_and_generates(self):
+        from tools.procedural_maps.configuration import relief_preset,validate_config
+        with tempfile.TemporaryDirectory(prefix='procedural-relief-') as tmp:
+            root=Path(tmp)
+            cases=[(('--seed','r-0','--width',96,'--height',96),relief_preset('r-0',96,96)),
+                   (('--seed','r-1','--width',96,'--height',96,'--sea-sides','e,S','--coast','S'),relief_preset('r-1',96,96,sea_sides=('E','S'))),
+                   (('--seed','r-2','--width',120,'--height',120,'--islands','2,3'),relief_preset('r-2',120,120,islands=[2,3]))]
+            for i,(flags,want) in enumerate(cases):
+                out=root/f'r{i}.json';code,r=self.invoke('preset','--relief',*flags,'--out',out)
+                self.assertEqual(0,code,r);got=read_json(out);self.assertEqual(want,got);validate_config(got)
+            code,r=self.invoke('generate','--config',root/'r0.json','--out',root/'bundle');self.assertEqual(0,code,r)
+            self.assertEqual(0,self.invoke('verify',root/'bundle')[0])
+            for flags in (('--profile','OCEANIC'),('--legacy',),('--barren',),('--river-graph',),('--sea-sides','S,S'),('--sea-sides','Q'),
+                          ('--islands','5,2'),('--islands','0,1'),('--islands','2,3','--coast','S'),('--sea-sides','E','--coast','S')):
+                code,r=self.invoke('preset','--relief',*flags,'--out',root/'bad.json')
+                self.assertNotEqual(0,code,flags);self.assertFalse((root/'bad.json').exists())
+            for flags in (('--sea-sides','S'),('--islands','2,3')):
+                self.assertNotEqual(0,self.invoke('preset',*flags,'--out',root/'bad.json')[0])
     def test_existing_output_is_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);config=root/'config.json';bundle=root/'existing';bundle.mkdir();(bundle/'keep.txt').write_text('player edits')

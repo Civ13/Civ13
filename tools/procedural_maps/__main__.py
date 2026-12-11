@@ -4,12 +4,30 @@ import json
 from pathlib import Path
 import sys
 from .bundle import write_bundle,verify_bundle
-from .configuration import preset,port_surface_preset,oceanic_preset,barren_surface_preset,validate_config
+from .configuration import preset,port_surface_preset,oceanic_preset,barren_surface_preset,relief_preset,validate_config
 from .io import read_json,new_output,json_text
 from .river_graph import river_graph_preset
 from .source_audit import audit
 from .generator import generate
 from .validator import validate,unchanged
+
+
+def _sea_sides(text,coast):
+    if text is None:return (coast or 'S',)
+    sides=[s.strip().upper() for s in text.split(',')]
+    if not sides or any(s not in ('N','S','E','W') for s in sides) or len(set(sides))!=len(sides):
+        raise ValueError('--sea-sides takes distinct edges from N, S, E and W, separated by commas')
+    if coast is not None and coast not in sides:raise ValueError('--coast must be one of --sea-sides')
+    return tuple(sides)
+
+
+def _islands(text):
+    if text is None:return None
+    parts=text.split(',')
+    if len(parts)!=2 or not all(p.strip().isdigit() for p in parts):raise ValueError('--islands takes LO,HI, for example 3,5')
+    lo,hi=(int(p) for p in parts)
+    if not 1<=lo<=hi<=24:raise ValueError('--islands needs 1 <= LO <= HI <= 24')
+    return [lo,hi]
 
 
 def main(argv=None):
@@ -21,6 +39,9 @@ def main(argv=None):
     p.add_argument('--barren',action='store_true',help='SURFACE only: dry, cold, bare variant for playable --skin barren')
     p.add_argument('--river-graph',action='store_true',help='SURFACE only: declared two-network river graph (south coast)')
     p.add_argument('--lake-rivers',action='store_true',help='OCEANIC only: some island lakes drain to the sea by a river')
+    p.add_argument('--relief',action='store_true',help='SURFACE only: a relief land (schema 4) whose coasts, ranges, rivers and lakes scale with its size')
+    p.add_argument('--sea-sides',help='--relief only: the edges facing open sea, e.g. S or E,S (default: --coast, or S)')
+    p.add_argument('--islands',help='--relief only: an archipelago of LO,HI islands (1..24) instead of a mainland')
     p.add_argument('--seed',default='ports-0');p.add_argument('--width',type=int,default=64);p.add_argument('--height',type=int,default=80)
     p.add_argument('--out',required=True,type=Path)
     p=commands.add_parser('generate',help='one candidate, with DMM and sidecar; rejects explicitly')
@@ -62,9 +83,13 @@ def main(argv=None):
             if a.barren and (a.profile!='SURFACE' or a.legacy):raise ValueError('--barren is a non-legacy SURFACE-only control')
             if a.river_graph and (a.profile!='SURFACE' or a.legacy or a.barren or a.coast not in (None,'S')):raise ValueError('--river-graph is a non-legacy south-coast SURFACE control')
             if a.lake_rivers and (a.profile!='OCEANIC' or a.legacy):raise ValueError('--lake-rivers is a non-legacy OCEANIC-only control')
+            if a.relief and (a.profile!='SURFACE' or a.legacy or a.barren or a.river_graph):raise ValueError('--relief is a non-legacy SURFACE control, without --barren or --river-graph')
+            if (a.sea_sides is not None or a.islands is not None) and not a.relief:raise ValueError('--sea-sides and --islands are --relief controls')
+            if a.islands is not None and (a.sea_sides is not None or a.coast is not None):raise ValueError('--islands faces every edge to the sea; leave out --sea-sides and --coast')
             c=port_surface_preset(a.seed,a.width,a.height,sea_side=a.coast or 'S') if a.profile=='SURFACE' and not a.legacy else preset(a.profile,a.seed)
             if a.barren:c=barren_surface_preset(a.seed,a.width,a.height,sea_side=a.coast or 'S')
             if a.river_graph:c=river_graph_preset(a.seed,a.width,a.height)
+            if a.relief:c=relief_preset(a.seed,a.width,a.height,sea_sides=_sea_sides(a.sea_sides,a.coast),islands=_islands(a.islands))
             if a.profile=='OCEANIC' and not a.legacy:c=oceanic_preset(a.seed,a.width,a.height,lake_rivers=a.lake_rivers)
             if a.profile!='SURFACE' or a.legacy:c['dimensions'].update(width=a.width,height=a.height)
             errors=validate_config(c)

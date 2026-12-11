@@ -372,9 +372,21 @@ lands use it ([expedition lands](expedition-lands.md)).
 
 Rivers in IR schema 4 rise at a `SPRING` or a lake and end in the sea, a lake
 or a larger river; they need no map-edge port. All arithmetic is on integers,
-so a seed gives the same land on every machine. There is no CLI preset for it
-yet: build a configuration with `relief_preset()` in
-`tools/procedural_maps/configuration.py`, or use `land`.
+so a seed gives the same land on every machine. `preset --relief` writes one:
+
+```
+python3 -m tools.procedural_maps preset --relief --seed relief-0 --width 200 --height 200 --out relief.json
+python3 -m tools.procedural_maps preset --relief --sea-sides E,S --seed relief-1 --out east-south.json
+python3 -m tools.procedural_maps preset --relief --islands 3,5 --seed isles-0 --width 240 --height 240 --out isles.json
+python3 -m tools.procedural_maps generate --config relief.json --out relief-bundle
+```
+
+`--sea-sides` lists the edges that face open sea (default `--coast`, or `S`).
+`--islands LO,HI` makes an archipelago of that many islands with sea on every
+edge, so it takes neither `--sea-sides` nor `--coast`. `--relief` works only
+with the SURFACE profile and not with `--legacy`, `--barren` or
+`--river-graph`. In Python the same configuration comes from `relief_preset()`
+in `tools/procedural_maps/configuration.py`.
 
 ## Underground caverns
 
