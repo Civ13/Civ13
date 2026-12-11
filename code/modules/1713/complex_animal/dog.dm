@@ -101,7 +101,11 @@
 			to_chat(usr, "You can't name this [src], as it does not belong to you or your faction.")
 			return
 	else
-		if (name == initial(name) && !istype(src, /mob/living/simple_animal/hostile) && !istype(src, /mob/living/simple_animal/mosquito))
+		// Taming changes a wildcat's species name to "cat". Naming it only changes its display name.
+		var/default_name = initial(name)
+		if (istype(src, /mob/living/simple_animal/pet/cat/wild) && !wild && real_name == "cat")
+			default_name = real_name
+		if (name == default_name && !istype(src, /mob/living/simple_animal/hostile) && !istype(src, /mob/living/simple_animal/mosquito))
 			var/yn = player_input(usr, "Name this [src]?", null, null, "anything", list("Yes", "No"), FALSE)
 			if (yn == "Yes")
 				var/new_name = sanitize(player_input(usr, "What name?", null, null, "text", null, FALSE), 50)

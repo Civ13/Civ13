@@ -42,7 +42,9 @@ var/global/list/mouser_cat_list = list()
 
 /mob/living/simple_animal/pet/cat/wild/New()
 	..()
-	make_wild()
+	// A saved tame cat omits wild because FALSE is the compiled default.
+	if (!persistence_saved_atom_construction)
+		make_wild()
 
 /mob/living/simple_animal/pet/cat/tame_done_text()
 	return "It will stay around your home and hunt the mice."
