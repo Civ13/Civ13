@@ -2,7 +2,7 @@
 // Visible messages from the room do not reach someone on the loft over the
 // spot (only at the open edge); speech through a floor is muffled; a whisper
 // stays on its storey; a sound from another storey is quieter; a sound at a
-// turf (footsteps) is not; nothing changes in a world with no lofts.
+// plain turf is not. Footsteps carry their storey explicitly.
 /world
 	hub = ""
 	visibility = 0
@@ -66,6 +66,8 @@ var/storey_hearing_probe_failures = 0
 	var/mob/living/human/storey_hearing_probe/B = storey_hearing_probe_human(4, 3)
 	storey_hearing_probe_check(!storey_sight_hidden(A, B) && storey_sound_volume(A, B, 40) == 40 && storey_heard_words(A, B, "hello there") == "hello there", "no_lofts_no_change")
 
+	storey_hearing_probe_check(!length(loft_pieces) && storey_of(A) == 0 && storey_of(B) == 0 && !storey_footstep_barriers(get_turf(A), storey_of(A), get_turf(B), storey_of(B)), "flat_map_footsteps_share_ground_storey_zero")
+
 	// A loft over (5,5)-(8,5); (9,5) is open floor at its edge.
 	for (var/x = 5 to 8)
 		new /obj/structure/loft(locate(x, 5, 1))
@@ -92,7 +94,29 @@ var/storey_hearing_probe_failures = 0
 	storey_hearing_probe_check(("MATESEEN" in up.got) && !("MATESEEN" in under.got), "loft_message_stays_up")
 
 	storey_hearing_probe_check(storey_sound_volume(under, up, 40) == 20 && storey_sound_volume(mate, up, 40) == 40, "sound_through_floor_quieter")
-	storey_hearing_probe_check(storey_sound_volume(under, get_turf(up), 30) == 30, "footsteps_at_turf_full")
+	storey_hearing_probe_check(storey_sound_volume(under, get_turf(up), 30) == 30, "generic_turf_sound_is_unchanged")
+	var/turf/step_site = get_turf(up)
+	var/turf/below = get_turf(under)
+	var/turf/open_edge = get_turf(edge)
+	var/obj/structure/loft/second_above_source = new(step_site)
+	second_above_source.storey = 2
+	var/obj/structure/loft/second_above_listener = new(below)
+	second_above_listener.storey = 2
+	storey_hearing_probe_check(storey_footstep_barriers(step_site, 1, get_turf(mate), 1) == 0, "same_floor_footsteps_clear")
+	storey_hearing_probe_check(storey_footstep_barriers(step_site, 1, open_edge, 0) == 0, "open_edge_footsteps_clear")
+	var/obj/structure/loft_stairs/stairs = new(open_edge)
+	stairs.storey = 1
+	var/obj/structure/simple_door/lid = storey_trapdoor_lay(open_edge, /obj/structure/simple_door/key_door/anyone/trapdoor, 1)
+	lid.state = FALSE
+	storey_hearing_probe_check(storey_footstep_barriers(step_site, 1, open_edge, 0) == 1, "closed_hatch_muffles_footsteps")
+	lid.state = TRUE
+	storey_hearing_probe_check(storey_footstep_barriers(step_site, 1, open_edge, 0) == 0, "open_stair_hatch_keeps_footsteps_clear")
+	storey_hearing_probe_check(storey_footstep_barriers(step_site, 1, below, 0) == 1, "one_closed_floor_muffles_footsteps")
+	storey_hearing_probe_check(storey_footstep_barriers(below, 0, step_site, 1) == 1, "footsteps_muffle_in_both_directions")
+	storey_hearing_probe_check(storey_footstep_barriers(step_site, 2, below, 0) == 2, "second_closed_floor_adds_muffling")
+	storey_hearing_probe_check(storey_footstep_barriers(step_site, 0, below, AIRCRAFT_SKY_STOREY) == -1 && storey_footstep_barriers(step_site, SEA_DIVED_STOREY, below, AIRCRAFT_SKY_STOREY) == -1 && storey_footstep_barriers(step_site, SEA_DIVED_STOREY, below, SEA_DIVED_STOREY) == 0, "vehicle_sentinel_storeys_are_not_mapped_to_hundreds_of_floors")
+	storey_hearing_probe_check(storey_footstep_volume(40, 0, 1) == 20 && storey_footstep_volume(40, 0, 2) == 10, "half_volume_per_closed_floor")
+	storey_hearing_probe_check(storey_footstep_volume(40, 4, 1) < 20 && !storey_footstep_volume(40, 20, 10), "diffuse_thuds_fade_with_distance")
 	var/obj/structure/simple_door/cabin_door = new(locate(7, 5, 1))
 	var/obj/structure/oven/fireplace/fireplace = new(locate(7, 5, 1))
 	cabin_door.storey_fitting_put(1)

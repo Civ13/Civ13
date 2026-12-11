@@ -55,6 +55,8 @@ var/global/image/hull_awash_image = null
 
 /datum/hull_ledger/remove_water(amount, turf/at = null)
 	. = ..()
+	if (length(storey_drip_patches))
+		storey_drip_clear()
 	if (deck_awash() != (awash_planks.len > 0))
 		show_awash()
 
@@ -64,6 +66,7 @@ var/global/image/hull_awash_image = null
 	show_awash()
 
 /datum/hull_ledger/Destroy()
+	storey_drip_clear(TRUE)
 	if (awash_planks && awash_planks.len)
 		var/image/film = hull_awash_overlay()
 		for (var/obj/covers/C in awash_planks)

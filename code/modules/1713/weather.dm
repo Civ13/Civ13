@@ -486,14 +486,22 @@
 
 	return loc_temp
 
+/// Returns the active carrier whose relative decks bound heat, or null for land.
+/proc/storey_heat_carrier(atom/A)
+	var/atom/movable/M = A
+	return istype(M) && M.aloft_in && aloft_aboard(M) ? M.aloft_in : null
+
 /// Returns whether a source and recipient share a floor or nearby open air path.
 /proc/storey_heat_reaches(atom/source, atom/target, radius)
 	var/turf/from_turf = get_turf(source)
 	var/turf/to_turf = get_turf(target)
 	if (!from_turf || !to_turf || from_turf.z != to_turf.z)
 		return FALSE
-	var/source_storey = storey_of(source)
-	var/target_storey = storey_of(target)
+	var/datum/carrier = storey_heat_carrier(source)
+	if (carrier != storey_heat_carrier(target))
+		return FALSE
+	var/source_storey = storey_of_own(source)
+	var/target_storey = storey_of_own(target)
 	var/lower = min(source_storey, target_storey)
 	var/upper = max(source_storey, target_storey)
 	if (upper == lower)
@@ -501,22 +509,30 @@
 	if (upper - lower > radius)
 		return FALSE
 	// An open column at a different tile is not a path through the target's floor.
-	if (to_turf == from_turf && storey_heat_column_open(from_turf, lower, upper))
+	if (to_turf == from_turf && storey_heat_column_open(from_turf, lower, upper, carrier))
 		return TRUE
 	for (var/obj/structure/loft_stairs/S in range(radius, from_turf))
-		if (QDELETED(S) || min(S.from_storey, S.storey) != lower || max(S.from_storey, S.storey) != upper || storey_trapdoor_lid_refusal(S, TRUE))
+		if (QDELETED(S) || min(S.from_storey, S.storey) != lower || max(S.from_storey, S.storey) != upper || storey_heat_carrier(S) != carrier || (S.watertight && S.lid_shut) || storey_trapdoor_lid_refusal(S, TRUE))
 			continue
 		var/turf/top = S.top_turf()
-		if (top && get_dist(to_turf, get_turf(S)) <= radius && get_dist(to_turf, top) <= radius && loft_at(top, S.storey))
-			return TRUE
+		if (!top || get_dist(to_turf, get_turf(S)) > radius || get_dist(to_turf, top) > radius)
+			continue
+		for (var/obj/structure/loft/L in top)
+			if (!QDELETED(L) && L.storey == S.storey && storey_heat_carrier(L) == carrier)
+				return TRUE
 	return FALSE
 
 /// Returns whether the vertical air path is open and not covered by a hatch.
-/proc/storey_heat_column_open(turf/T, lower, upper)
-	if (!storey_column_open(T, lower, upper))
-		return FALSE
+/proc/storey_heat_column_open(turf/T, lower, upper, datum/carrier)
+	for (var/obj/structure/loft/L in T)
+		if (QDELETED(L) || storey_heat_carrier(L) != carrier)
+			continue
+		// At/below ground, the cellar's own ceiling separates it from the floor above.
+		var/below = L.storey < 0 ? L.storey : L.storey - 1
+		if (L.storey && below >= lower && below < upper)
+			return FALSE
 	for (var/obj/structure/loft_stairs/S in T)
-		if (!QDELETED(S) && S.storey > lower && S.storey <= upper && storey_trapdoor_lid_refusal(S, TRUE))
+		if (!QDELETED(S) && max(S.from_storey, S.storey) > lower && min(S.from_storey, S.storey) < upper && storey_heat_carrier(S) == carrier && ((S.watertight && S.lid_shut) || storey_trapdoor_lid_refusal(S, TRUE)))
 			return FALSE
 	return TRUE
 
@@ -544,6 +560,7 @@
 #define LIFE_HEAT_SCAN_INTERVAL 30
 /mob/living/human/var/tmp/turf/life_heat_scan_turf = null
 /mob/living/human/var/tmp/life_heat_scan_storey = 0
+/mob/living/human/var/tmp/datum/weakref/life_heat_scan_carrier
 /mob/living/human/var/tmp/life_heat_scan_until = 0
 /mob/living/human/var/tmp/life_heat_scan_warm = null
 /mob/living/human/var/tmp/life_heat_scan_drying = null
@@ -554,10 +571,12 @@
 	var/turf/T = loc
 	if (!isturf(T))
 		return FALSE
-	var/storey = storey_of(src)
-	if (T != life_heat_scan_turf || storey != life_heat_scan_storey || world.time >= life_heat_scan_until)
+	var/storey = storey_of_own(src)
+	var/datum/carrier = storey_heat_carrier(src)
+	if (T != life_heat_scan_turf || storey != life_heat_scan_storey || carrier != life_heat_scan_carrier?.resolve() || world.time >= life_heat_scan_until)
 		life_heat_scan_turf = T
 		life_heat_scan_storey = storey
+		life_heat_scan_carrier = carrier ? WEAKREF(carrier) : null
 		life_heat_scan_until = world.time + LIFE_HEAT_SCAN_INTERVAL
 		life_heat_scan_warm = null
 		life_heat_scan_drying = null

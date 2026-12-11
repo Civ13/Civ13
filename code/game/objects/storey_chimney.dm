@@ -38,17 +38,20 @@
 
 /obj/structure/chimney/Destroy()
 	processing_objects -= src
-	var/obj/structure/chimney/below = chimney_neighbour(-1)
+	var/turf/T = get_turf(src)
+	var/storey = storey_of_own(src)
+	var/datum/carrier = storey_heat_carrier(src)
 	. = ..()
-	if (below)
-		below.chimney_refresh()
+	chimney_refresh_below(T, storey, carrier)
 
 /obj/structure/chimney/storey_fitting_put(storey)
-	var/obj/structure/chimney/was_below = chimney_neighbour(-1)
+	var/turf/T = get_turf(src)
+	var/old_storey = storey_of_own(src)
+	var/datum/carrier = storey_heat_carrier(src)
 	. = ..()
 	chimney_refresh_column()
-	if (was_below)
-		was_below.chimney_refresh()
+	if (old_storey != storey)
+		chimney_refresh_below(T, old_storey, carrier)
 
 /// Returns the turf directly above T on the next level up, or null.
 /proc/chimney_turf_above(turf/T)
@@ -60,29 +63,39 @@
 	var/level = T ? multiz_level_below(T.z) : 0
 	return level ? locate(T.x, T.y, level) : null
 
+/// Returns a live chimney on the requested deck and carrier, or a floor of the land.
+/proc/chimney_on_deck(turf/T, storey, datum/carrier)
+	for (var/obj/structure/chimney/C in T)
+		if (!QDELETED(C) && storey_of_own(C) == storey && storey_heat_carrier(C) == carrier)
+			return C
+
 /// Returns an adjacent chimney in this column, including legacy physical levels.
 /obj/structure/chimney/proc/chimney_neighbour(direction)
 	var/turf/T = get_turf(src)
 	if (!T)
 		return null
-	var/storey = storey_of(src)
-	var/adjacent_storey = storey + direction
-	for (var/obj/structure/chimney/C in T)
-		if (C != src && !QDELETED(C) && storey_of(C) == adjacent_storey)
-			return C
-	if (storey)
-		return null
+	var/storey = storey_of_own(src)
+	var/datum/carrier = storey_heat_carrier(src)
+	var/obj/structure/chimney/C = chimney_on_deck(T, storey + direction, carrier)
+	if (C || storey || carrier)
+		return C
 	var/turf/other = direction > 0 ? chimney_turf_above(T) : chimney_turf_below(T)
-	for (var/obj/structure/chimney/C in other)
-		if (!QDELETED(C) && !storey_of(C))
-			return C
+	return chimney_on_deck(other, 0, null)
 
-/// This chimney and the one beneath it look again at how they join.
+/// Refreshes both lower neighbors: either can lose a cap when a storey-0 chimney is fitted here.
+/proc/chimney_refresh_below(turf/T, storey, datum/carrier)
+	var/obj/structure/chimney/logical = chimney_on_deck(T, storey - 1, carrier)
+	if (logical)
+		logical.chimney_refresh()
+	if (!storey && !carrier)
+		var/obj/structure/chimney/physical = chimney_on_deck(chimney_turf_below(T), 0, null)
+		if (physical)
+			physical.chimney_refresh()
+
+/// This chimney and those beneath it look again at how they join.
 /obj/structure/chimney/proc/chimney_refresh_column()
 	chimney_refresh()
-	var/obj/structure/chimney/below = chimney_neighbour(-1)
-	if (below)
-		below.chimney_refresh()
+	chimney_refresh_below(get_turf(src), storey_of_own(src), storey_heat_carrier(src))
 
 /// Returns TRUE when no other chimney sits directly above this one.
 /obj/structure/chimney/proc/is_top()
@@ -112,14 +125,15 @@
 	if (lower)
 		return lower.chimney_heat(depth + 1) * CHIMNEY_CARRY
 	var/turf/T = get_turf(src)
-	var/storey = storey_of(src)
+	var/storey = storey_of_own(src)
+	var/datum/carrier = storey_heat_carrier(src)
 	var/below_storey = storey - 1
-	var/turf/B = storey || loft_at(T, below_storey) ? T : chimney_turf_below(T)
+	var/turf/B = storey || carrier || loft_at(T, below_storey) ? T : chimney_turf_below(T)
 	if (B != T)
 		below_storey = 0
 	var/power = 0
 	for (var/obj/structure/S in B)
-		if (!QDELETED(S) && !istype(S, /obj/structure/chimney) && storey_of(S) == below_storey)
+		if (!QDELETED(S) && !istype(S, /obj/structure/chimney) && storey_of_own(S) == below_storey && storey_heat_carrier(S) == carrier)
 			power += building_heat_power(S)
 	return power * CHIMNEY_CARRY
 
@@ -127,10 +141,11 @@
 /proc/nearby_flue_heat(atom/A)
 	if (!get_turf(A))
 		return 0
-	var/storey = storey_of(A)
+	var/storey = storey_of_own(A)
+	var/datum/carrier = storey_heat_carrier(A)
 	. = 0
 	for (var/obj/structure/chimney/C in range(1, A))
-		if (!QDELETED(C) && storey_of(C) == storey)
+		if (!QDELETED(C) && storey_of_own(C) == storey && storey_heat_carrier(C) == carrier)
 			. = max(., C.chimney_heat())
 
 /// The top of a stack smokes while a fire burns below; it looks every few seconds.

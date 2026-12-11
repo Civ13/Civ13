@@ -159,7 +159,7 @@ class NearbyHeat(unittest.TestCase):
     def test_cache_is_dropped_on_a_new_tile_or_after_three_seconds(self):
         self.assertIn('#define LIFE_HEAT_SCAN_INTERVAL 30', self.WEATHER)
         current = body(self.WEATHER, '/mob/living/human/proc/life_heat_scan_current()')
-        self.assertIn('if (T != life_heat_scan_turf || storey != life_heat_scan_storey || world.time >= life_heat_scan_until)', current)
+        self.assertIn('if (T != life_heat_scan_turf || storey != life_heat_scan_storey || carrier != life_heat_scan_carrier?.resolve() || world.time >= life_heat_scan_until)', current)
         self.assertIn('life_heat_scan_warm = null', current)
         self.assertIn('life_heat_scan_drying = null', current)
         # Inside a container there is no tile to remember: scan as before.

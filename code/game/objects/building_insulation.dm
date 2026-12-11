@@ -274,7 +274,7 @@ var/global/list/building_room_of = list()
 	for (var/turf/T in R.turfs)
 		for (var/obj/structure/S in T)
 			var/source_power = building_heat_power(S)
-			if (source_power <= 0)
+			if (source_power <= 0 || storey_heat_carrier(S))
 				continue
 			var/storey = storey_of(S)
 			if (!storey)

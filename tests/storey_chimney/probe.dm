@@ -50,6 +50,8 @@ var/ch_runtime_error = FALSE
 		map = new /obj/map_metadata/ch_probe
 		ch_checks()
 		ch_shared_grid_checks()
+		ch_mixed_levels_checks()
+		ch_carrier_checks()
 	catch(var/exception/e)
 		ch_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = ch_failures, "runtime_error" = ch_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -122,3 +124,51 @@ var/ch_runtime_error = FALSE
 	lid.state = TRUE
 	ch_check(storey_heat_reaches(fire, H, 1), "opening the trapdoor restores the stair heat path")
 	ch_check(!storey_heat_reaches(fire, locate(T.x, T.y, 3), 2), "unconnected physical z-level gets no direct local heat")
+
+/proc/ch_mixed_levels_checks()
+	var/turf/L = locate(9, 7, 2)
+	var/turf/U = locate(9, 7, 3)
+	var/obj/structure/chimney/below = new(L)
+	var/obj/structure/chimney/center = new(U)
+	var/obj/structure/chimney/cellar = new(U)
+	cellar.storey_fitting_put(-1)
+	ch_check(below.icon_state == "chimney" && !(below in processing_objects), "a physical column is capped even with a cellar chimney on the upper tile")
+	center.storey_fitting_put(1)
+	ch_check(below.icon_state == "chimney_top" && (below in processing_objects), "fitting the upper chimney to a virtual loft recaps its former physical neighbor")
+	center.storey_fitting_put(0)
+	ch_check(below.icon_state == "chimney" && !(below in processing_objects), "restoring a ground fitting uncaps the physical neighbor even with a cellar chimney")
+	qdel(center)
+	ch_check(below.icon_state == "chimney_top" && (below in processing_objects) && cellar.icon_state == "chimney_top", "removing the center recaps both lower neighbors and registers the physical one")
+
+/proc/ch_carrier_checks()
+	var/turf/T = locate(8, 2, 1)
+	var/datum/craft_body/built/air/B = new
+	B.z = T.z
+	B.px = T.x
+	B.py = T.y
+	B.set_offsets(list(list(0, 0), list(0, -1)))
+	B.sky = TRUE
+	var/datum/craft/air/airship = new(B)
+	var/obj/structure/loft/deck = new(T)
+	var/mob/living/human/ch_fixture/H = new(T)
+	var/obj/structure/oven/fireplace/hearth = new(T)
+	hearth.on = TRUE
+	var/obj/structure/chimney/flue = new(T)
+	flue.storey_fitting_put(1)
+	aloft_mark(deck, airship)
+	aloft_mark(H, airship)
+	aloft_mark(hearth, airship)
+	aloft_mark(flue, airship)
+	ch_check(storey_of(H) == AIRCRAFT_SKY_STOREY && H.life_near_drying_fire(), "aboard a flying ship the same-deck hearth supplies direct heat")
+	H.loft_floor = deck
+	ch_check(!H.life_nearby_heat() && !H.life_near_drying_fire() && H.life_flue_heat() == 1, "same-XY deck move in the sky keeps attenuated flue heat but not stale direct heat")
+	var/mob/living/human/ch_fixture/ground = new(T)
+	ch_check(!ground.life_nearby_heat() && !ground.life_near_drying_fire() && !ground.life_flue_heat(), "people below the craft cannot use a fire or flue aboard it")
+	var/obj/structure/loft_stairs/deck_ladder/watertight/scuttle = new(get_step(T, SOUTH))
+	scuttle.dir = NORTH
+	aloft_mark(scuttle, airship)
+	ch_check(near_drying_fire(H), "an open scuttle conducts air from the flight cabin")
+	scuttle.sub_storey_set_lid(TRUE)
+	ch_check(!near_drying_fire(H) && flue.chimney_heat() == 1, "dogging a scuttle blocks direct heat but not a built flue")
+	scuttle.sub_storey_set_lid(FALSE)
+	ch_check(near_drying_fire(H), "opening the scuttle again restores direct heat")
