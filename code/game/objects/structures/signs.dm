@@ -20,9 +20,12 @@
 		else
 	return
 
+/obj/structure/sign/proc/make_loose_sign()
+	return new /obj/item/sign(loc)
+
 /obj/structure/sign/attackby(obj/item/tool as obj, mob/user as mob)	//deconstruction
 	if (is_tool(tool, TOOL_HAMMER))
-		var/obj/item/sign/S = new(loc)
+		var/obj/item/sign/S = make_loose_sign()
 		S.name = name
 		S.desc = desc
 		S.icon = icon
@@ -46,22 +49,24 @@
 	var/mounted_dir = SOUTH // The sign face keeps its direction when the loose item moves.
 	var/signpost_all_directions = FALSE
 	value = 0
+
+/obj/item/sign/proc/make_mounted_sign(turf/site)
+	// Older loose signs also identify the kind of pole by its sprite.
+	if (sign_state == "mcd-pole" && icon == 'icons/obj/decals.dmi')
+		return new /obj/structure/sign/mcd/pole(site)
+	if (sign_state == "signpost_pole" && signpost_all_directions)
+		return new /obj/structure/sign/signpost/everywhere(site)
+	if (sign_state == "signpost_pole")
+		return new /obj/structure/sign/signpost(site)
+	return new /obj/structure/sign(site)
+
 /obj/item/sign/attackby(obj/item/tool as obj, mob/user as mob)	//construction
 	if (is_tool(tool, TOOL_HAMMER) && isturf(user.loc))
 		var/direction = WWinput(user, "Fasten it to which direction?", "Select a direction.", "North", WWinput_list_or_null(list("North", "East", "South", "West")))
 		if (direction)
 			if (QDELETED(src) || QDELETED(user) || QDELETED(tool) || user.incapacitated() || !isturf(user.loc) || !Adjacent(user) || tool.loc != user || user.get_active_hand() != tool)
 				return TRUE
-			var/obj/structure/sign/S
-			// Loose signposts already store the pole state, including in older saves.
-			if (sign_state == "mcd-pole" && icon == 'icons/obj/decals.dmi')
-				S = new /obj/structure/sign/mcd/pole(user.loc)
-			else if (sign_state == "signpost_pole" && signpost_all_directions)
-				S = new /obj/structure/sign/signpost/everywhere(user.loc)
-			else if (sign_state == "signpost_pole")
-				S = new /obj/structure/sign/signpost(user.loc)
-			else
-				S = new(user.loc)
+			var/obj/structure/sign/S = make_mounted_sign(user.loc)
 			switch(direction)
 				if ("North")
 					S.pixel_y = 32

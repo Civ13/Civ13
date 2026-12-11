@@ -841,6 +841,28 @@
 	icon_state = "f_white"
 	var/design_code = null // C13FLAG code of its design (design_codes.dm)
 
+/obj/structure/sign/flag/custom/make_loose_sign()
+	var/obj/item/sign/custom_flag/flag = new(loc)
+	flag.design_code = design_code
+	flag.overlays = overlays
+	return flag
+
+/obj/item/sign/custom_flag
+	var/design_code
+
+/obj/item/sign/custom_flag/after_load()
+	..()
+	if (design_code)
+		var/list/layers = flagmaker_parse(design_code)
+		if (layers)
+			overlays = flagmaker_overlays(layers)
+
+/obj/item/sign/custom_flag/make_mounted_sign(turf/site)
+	var/obj/structure/sign/flag/custom/flag = new(site)
+	flag.design_code = design_code
+	flag.overlays = overlays
+	return flag
+
 /// Applies flag design layers to the flag. Returns TRUE when the layers were valid.
 /obj/structure/sign/flag/custom/proc/apply_design(list/layers)
 	if (!flagmaker_layers_valid(layers))
