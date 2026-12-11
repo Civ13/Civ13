@@ -164,7 +164,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 /obj/map_metadata/extraction_survival/proc/visit_hub(mob/living/human/H)
 	if (!owned(H) || H.stat != CONSCIOUS || !extraction_hub_terminal) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
-	if (S.transitioning || S.profile["state"] != "home" || H.z != S.house.z || get_dist(H, S.house) > 4 || player_roots(H).len) return FALSE
+	if (S.transitioning || S.profile["state"] != "home" || H.z != S.house.z || storey_blocks(H, S.house) || get_dist(H, S.house) > 4 || player_roots(H).len) return FALSE
 	if (!save_home(S)) return FALSE
 	H.forceMove(get_turf(extraction_hub_terminal))
 	return TRUE

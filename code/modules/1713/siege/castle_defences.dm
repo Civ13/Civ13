@@ -127,7 +127,7 @@
 	if (slit)
 		return "\The [src] already has \a [slit_name()]."
 	var/turf/U = get_turf(user)
-	if (!U || U.z != z || !(get_dir(src, U) in cardinal) || get_dist(src, U) != 1)
+	if (!U || U.z != z || !(get_dir(src, U) in cardinal) || get_dist(src, U) != 1 || storey_out_of_reach(user, src))
 		return "Stand right against the inside of the wall, square on, to cut a loophole."
 	return null
 

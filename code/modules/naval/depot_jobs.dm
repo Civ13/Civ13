@@ -351,7 +351,7 @@ var/global/list/depot_cargo = list()
 
 /// Checks whether a lost cargo crate stands within reach of this depot.
 /obj/structure/berth/quay/depot/proc/job_crate_at_depot(obj/structure/closet/crate/K)
-	return K && isturf(K.loc) && K.z == z && get_dist(K, src) <= DEPOT_JOB_REACH
+	return K && isturf(K.loc) && K.z == z && get_dist(K, src) <= DEPOT_JOB_REACH && !storey_out_of_reach(K, src)
 
 // Takes in the crate of each lost cargo job of this character's party.
 /// Accepts H's party's lost cargo crates near the depot and pays out. Returns the number handed in.

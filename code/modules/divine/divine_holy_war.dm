@@ -282,7 +282,7 @@
 	var/other = istype(foe) ? foe.divine_champion_god() : null
 	if (!other || !divine_at_war(god, other))
 		return "they must be the Champion of a god you are at holy war with"
-	if (get_dist(H, foe) > 7 || H.z != foe.z || foe.stat != CONSCIOUS || H.stat != CONSCIOUS)
+	if (get_dist(H, foe) > 7 || H.z != foe.z || storey_blocks(H, foe) || foe.stat != CONSCIOUS || H.stat != CONSCIOUS)
 		return "they must stand near you"
 	if (!divine_holy_ground(god, get_turf(H)) && !divine_holy_ground(other, get_turf(H)))
 		return "you must stand on holy ground of either god"

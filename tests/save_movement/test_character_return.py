@@ -198,6 +198,7 @@ class ReturnFixture:
         self.env['death_legacy_now'] = lambda: 235000  # real hours (death_legacy.dm)
         self.env['persistence_round_active'] = lambda: True
         self.env['persistence_retire_starter_kit'] = lambda *args: None  # Native fixture checks the milestone file.
+        self.env['storey_bed_return_storey'] = lambda *args: 0  # No lofts in this fixture.
         self.env['accolade_meet_mob'] = lambda *args: False  # lifetime accolades (accolades.dm)
         self.env['justice_exile_refusal'] = lambda *args: None  # court exile (faction_binding.dm)
         # Mirrors tile_floor_cover (tile_occupancy.dm): a low, non-wall cover on the tile.

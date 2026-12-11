@@ -47,7 +47,7 @@
 	var/phase = "fell"
 
 /datum/faction_wood_work/proc/reachable(mob/living/human/H, atom/movable/target)
-	return target && !QDELETED(target) && isturf(target.loc) && target.z == H.z && H.Adjacent(target) && (target in view(1, H))
+	return target && !QDELETED(target) && isturf(target.loc) && target.z == H.z && !storey_blocks(H, target) && H.Adjacent(target) && (target in view(1, H))
 
 /datum/faction_wood_work/proc/safe_site(mob/living/human/H, turf/T)
 	return isturf(T) && !T.density && inactive_flint_site(H, T)
@@ -92,7 +92,7 @@
 /datum/faction_wood_work/proc/advance()
 	var/mob/living/human/H = job.body
 	var/atom/movable/target = phase == "fell" ? tree : mill
-	if (!still_authorized() || (make_plank && (!mill_usable(H) || (phase != "fit" && !own_blade()))) || QDELETED(target) || target.invisibility > H.see_invisible || target.z != H.z)
+	if (!still_authorized() || (make_plank && (!mill_usable(H) || (phase != "fit" && !own_blade()))) || QDELETED(target) || target.invisibility > H.see_invisible || target.z != H.z || storey_blocks(H, target))
 		job.faction_wood_plan = null
 		backoff("The commissioned mill, blade, or work site changed. Checking orders again.")
 		return

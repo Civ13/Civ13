@@ -357,7 +357,7 @@ var/global/list/nomads_fire_callbacks = list()
 		fire_defer(50, "fire_blood_cleanup", list(O))
 
 	for (var/obj/OB in src.loc)
-		if (prob(35) && !istype(OB, /obj/effect/decal/cleanable/blood) && OB.flammable)
+		if (prob(35) && !istype(OB, /obj/effect/decal/cleanable/blood) && OB.flammable && fire_reaches(OB))
 			OB.fire_act(1200)
 
 	for (var/obj/effect/fire/OTH in src.loc)

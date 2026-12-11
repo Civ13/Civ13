@@ -202,7 +202,7 @@ var/global/list/smart_hubs = list()
 		return FALSE
 	// Monitors that need no power only have to be near the hub.
 	if (smart_read_only_kind(D.smart_kind()))
-		return get_dist(src, D) <= SMART_HUB_SCAN_RANGE
+		return get_dist(src, D) <= SMART_HUB_SCAN_RANGE && !storey_blocks(src, D)
 	if (!powersource || !D.powersource || !(D in D.powersource.connections) || !D.cable_reach(D.powersource))
 		return FALSE
 	return powersource.component_id && D.powersource.component_id == powersource.component_id

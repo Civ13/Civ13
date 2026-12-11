@@ -80,7 +80,7 @@ var/global/list/factory_powered_drives = list()
 
 /// Returns TRUE when this running drive is in range of belt B.
 /obj/structure/factory_drive/proc/drive_covers(obj/structure/factory_belt/B)
-	return on && powered && anchored && !QDELETED(src) && isturf(loc) && B.z == z && get_dist(src, B) <= drive_range
+	return on && powered && anchored && !QDELETED(src) && isturf(loc) && B.z == z && storey_connected(src, B) && get_dist(src, B) <= drive_range
 
 /// Wakes the drive so it is processed.
 /obj/structure/factory_drive/proc/drive_wake()

@@ -275,7 +275,7 @@
 			wire_loss += cable_wire_loss(CB.cable_color)
 		for (var/obj/OB in CB.connections)
 			if (istype(OB, /obj/structure/engine))
-				if (!isturf(OB.loc) || CB.z != OB.z || get_dist(CB, OB) > 1 || !CB.wiring_reaches(OB)) continue
+				if (!isturf(OB.loc) || CB.z != OB.z || storey_blocks(CB, OB) || get_dist(CB, OB) > 1 || !CB.wiring_reaches(OB)) continue
 				var/obj/structure/engine/E = OB
 				if ((E in engines) || !(CB in E.connections) || !E.on || E.broken) continue
 				// Only single-port electrical generators can charge storage.
@@ -294,7 +294,7 @@
 					E.battery_charge_power = 0
 				available += max(0, E.maxpower - E.battery_charge_power)
 			else if (istype(OB, /obj/structure/civ_generator))
-				if (!isturf(OB.loc) || CB.z != OB.z || get_dist(CB, OB) > 1 || !CB.wiring_reaches(OB)) continue
+				if (!isturf(OB.loc) || CB.z != OB.z || storey_blocks(CB, OB) || get_dist(CB, OB) > 1 || !CB.wiring_reaches(OB)) continue
 				var/obj/structure/civ_generator/G = OB
 				if (!(G in generators) && G.powersource == CB)
 					generators += G

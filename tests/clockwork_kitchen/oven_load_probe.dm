@@ -83,6 +83,7 @@ var/oven_load_probe_runtime_error = FALSE
 
 	oven_load_fuel_cases(H, O)
 	turnspit_roast_probe_cases(H)
+	turnspit_storey_probe_cases(H)
 	oven_tool_probe_case(/obj/item/weapon/wrench, FALSE)
 	oven_tool_probe_case(/obj/item/weapon/hammer, FALSE)
 	oven_tool_probe_case(/obj/item/weapon/wrench, TRUE)
@@ -143,6 +144,36 @@ var/oven_load_probe_runtime_error = FALSE
 	fire.process()
 	oven_load_probe_check(T.turns_left == before_roast - 1, "one batch of roast food uses exactly one turn")
 	oven_load_probe_check(A.loc == site && B.loc == site && findtext(A.name, "spit-roasted") && findtext(B.name, "spit-roasted"), "both pieces in the batch are spit-roasted and delivered")
+
+
+/proc/turnspit_storey_probe_cases(mob/living/human/H)
+	var/turf/site = locate(7, 7, 1)
+	var/turf/approach = locate(7, 6, 1)
+	var/obj/structure/loft/cover = new(site)
+	var/obj/structure/loft/loft_approach = new(approach)
+	cover.loft_register()
+	loft_approach.loft_register()
+	var/obj/structure/oven/fireplace/ground_fire = new(site)
+	var/obj/structure/oven/fireplace/upper_fire = new(site)
+	upper_fire.storey_fitting_put(1)
+	H.forceMove(approach)
+	H.loft_wake_on(1)
+	var/obj/item/weapon/turnspit/kit = new(approach)
+	kit.turns_left = 4
+	oven_load_probe_check(H.put_in_active_hand(kit) && upper_fire.set_up_turnspit(kit, H), "loft cook installs a spit on their own fire")
+	var/obj/structure/turnspit/upper_spit = upper_fire.turnspit()
+	oven_load_probe_check(upper_spit && upper_spit.storey_fitting == 1 && upper_spit.fire() == upper_fire, "the mounted spit links back to its own loft fire")
+	oven_load_probe_check(!ground_fire.turnspit() && !ground_fire.turnspit_space(), "loft spit adds no room to the fire below")
+	if (!upper_spit)
+		return
+	var/obj/structure/turnspit/ground_spit = new(site)
+	ground_spit.turns_left = 2
+	oven_load_probe_check(ground_fire.turnspit() == ground_spit && ground_spit.fire() == ground_fire && upper_fire.turnspit() == upper_spit, "both fireplaces find their own spit")
+	ground_fire.turnspit_turned()
+	oven_load_probe_check(ground_spit.turns_left == 1 && upper_spit.turns_left == 4, "ground roast spends only the ground spit’s turn")
+	upper_fire.turnspit_turned()
+	oven_load_probe_check(ground_spit.turns_left == 1 && upper_spit.turns_left == 3, "loft roast spends only the loft spit’s turn")
+	H.loft_wake_on(0)
 
 /proc/oven_tool_probe_case(tool_type, interrupted)
 	var/obj/structure/oven/woodstove/oven = new(locate(4, 6, 1))

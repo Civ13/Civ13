@@ -579,7 +579,7 @@ var/global/list/magic_balance_cache = null
 /obj/proc/magic_repo_altar_near(obj/altar)
 	var/turf/A = get_turf(altar)
 	var/turf/T = get_turf(src)
-	return A && T && A.z == T.z && get_dist(A, T) <= magic_balance_num("rite_range", 3)
+	return A && T && A.z == T.z && !storey_blocks(altar, src) && get_dist(A, T) <= magic_balance_num("rite_range", 3)
 
 // arcane_offer_at(): an offering of I by H at the altar, made for this
 // repository. Returns the task it counted for, or null.

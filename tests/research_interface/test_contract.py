@@ -125,7 +125,7 @@ class ResearchInterfaceContract(unittest.TestCase):
     def test_reading_and_writing_need_light(self):
         progress = read("code/modules/research_tree/study_progress.dm")
         light = proc(progress, "/mob/living/human/proc/reading_light_problem")
-        self.assertIn("T.get_lumcount() < SCHOLAR_MIN_LIGHT", light)
+        self.assertIn("T.storey_lumcount(src) < SCHOLAR_MIN_LIGHT", light)
         wait = proc(progress, "/proc/do_reading")
         # Refuses to start in the dark, and rechecks the light between short waits.
         self.assertLess(wait.index("H.too_dark_to_read()"), wait.index("do_after(H, wait, target, TRUE, FALSE)"))

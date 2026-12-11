@@ -721,6 +721,8 @@ obj/structure/religious/monument
 			if (prob(100-power))
 				var/diseasedone = FALSE
 				for (var/mob/living/human/HH in range(10,loc))
+					if (storey_blocks(src, HH))
+						continue
 					if (diseasedone == FALSE)
 						HH.disease = TRUE
 						if (prob(99))

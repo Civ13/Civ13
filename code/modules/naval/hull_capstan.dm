@@ -121,7 +121,7 @@
 
 /// Returns TRUE while the anchor shanty should continue, with the helm, ledger and crew still in place.
 /datum/anchor_shanty/proc/working()
-	return !QDELETED(helm) && !QDELETED(ledger) && helm.craft == ledger.craft && ledger.craft?.anchored && !helm.voyage && !helm.crossing_hold_current() && fit_aboard(leader) && leader.z == helm.z && get_dist(leader, helm) <= 1 && world.time < deadline
+	return !QDELETED(helm) && !QDELETED(ledger) && helm.craft == ledger.craft && ledger.craft?.anchored && !helm.voyage && !helm.crossing_hold_current() && fit_aboard(leader) && leader.z == helm.z && within_reach(leader, helm) && world.time < deadline
 
 // Use the singer for a call and only the capstans actually answering for a
 // response. A chorus heard from multiple capstans is still one voice cue.

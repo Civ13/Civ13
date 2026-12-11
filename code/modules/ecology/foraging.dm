@@ -264,7 +264,7 @@
 /mob/living/human/proc/foraging_search_time(turf/T)
 	var/skill = clamp(getStatCoeff("farming"), 1, 1.5)
 	var/time = FORAGING_SEARCH_TIME / skill
-	if (T && T.get_lumcount() < 0.2)
+	if (T && T.storey_lumcount(src) < 0.2)
 		time *= 1.5
 	return round(clamp(time, 200, 450))
 

@@ -217,7 +217,7 @@ var/global/list/divine_invocation_names = list(
 		return FALSE
 	var/turf/A = get_turf(caster)
 	var/turf/B = get_turf(target)
-	if (!A || !B || A.z != B.z)
+	if (!A || !B || A.z != B.z || storey_blocks(caster, target))
 		return FALSE
 	if (magic_repo_rite_spell(spell))
 		return target == caster // repository_tiers.dm

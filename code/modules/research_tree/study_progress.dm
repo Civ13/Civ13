@@ -121,7 +121,7 @@
 /// Returns text warning that it is too dark to read here, or null when the light is fine.
 /mob/living/human/proc/reading_light_problem()
 	var/turf/T = get_turf(src)
-	if (!T || T.get_lumcount() < SCHOLAR_MIN_LIGHT)
+	if (!T || T.storey_lumcount(src) < SCHOLAR_MIN_LIGHT)
 		return "It's too dark to read or write here. Bring a candle, lamp or torch, or wait for daylight."
 	return null
 

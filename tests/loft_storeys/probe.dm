@@ -408,8 +408,8 @@ var/loft_storeys_probe_hit_damage = 0
 		again.loft_shot_cross(locate(23, 23, 1))
 		if (gil in loft_storeys_probe_hits)
 			through++
-			loft_storeys_probe_assert(loft_storeys_probe_hit_damage < full, "weaker_through_the_boards")
-	loft_storeys_probe_assert(through >= 15 && through < 40, "wood_lets_most_shots_through")
+	// A storey floor is a z-level floor: wood stops every shot too.
+	loft_storeys_probe_assert(full && !through, "wood_floor_stops_every_shot")
 	fay.aim_into_floor = 0
 
 	// From under the floor: a person seen through the cracks.
@@ -536,7 +536,7 @@ var/loft_storeys_probe_hit_damage = 0
 			kim_hit = TRUE
 		if (lee in loft_storeys_probe_hits)
 			room_first = TRUE
-	loft_storeys_probe_assert(room_first && !kim_hit, "room_in_between_takes_it")
+	loft_storeys_probe_assert(!room_first && !kim_hit, "loft_boards_stop_it_before_the_room")
 	lee.forceMove(locate(20, 20, 1))
 	for (var/i in 1 to 60)
 		var/obj/item/projectile/loft_storeys_probe_shot/again3 = new(both)
@@ -547,8 +547,7 @@ var/loft_storeys_probe_hit_damage = 0
 		again3.loft_shot_cross(both)
 		if (kim in loft_storeys_probe_hits)
 			kim_hit = TRUE
-			loft_storeys_probe_assert(loft_storeys_probe_hit_damage < 40 * 0.6, "weaker_through_two_floors")
-	loft_storeys_probe_assert(kim_hit, "through_two_floors")
+	loft_storeys_probe_assert(!kim_hit, "not_through_two_floors")
 	low_boards.wooden = TRUE
 	// Aim Into Floor up and down from the room.
 	var/obj/item/projectile/loft_storeys_probe_shot/blind = new(locate(26, 4, 1))

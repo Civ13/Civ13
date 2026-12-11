@@ -129,7 +129,7 @@ def project(declaration, args, world, source=MOVABLE):
     source = source.replace('thrown_list += src', 'register_throw(src)')
     source = source.replace('thrown_list -= src', 'unregister_throw(src)')
     source = source.replace('..()', 'parent()')
-    env = dict(storey_out_of_reach=lambda *args: False, throw_land_storey=lambda *args: None, EAST=4, WEST=8, NORTH=1, SOUTH=2, abs=abs,
+    env = dict(storey_out_of_reach=lambda *args: False, storey_fall_through=lambda *args: False, throw_land_storey=lambda *args: None, EAST=4, WEST=8, NORTH=1, SOUTH=2, abs=abs,
                isnull=lambda a: a is None, list=lambda: object(),
                persistence_movement_allowed=lambda actor, destination: world.movement_allowed,
                isitem=lambda a: a.kind == 'item', ishuman=lambda a: bool(a) and a.kind == 'human',

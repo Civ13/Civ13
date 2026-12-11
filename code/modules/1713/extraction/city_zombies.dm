@@ -44,7 +44,7 @@
 		for (var/owner in city.accounts.sessions)
 			var/datum/extraction_session/S = city.accounts.sessions[owner]
 			var/mob/living/human/H = S.body
-			if (!H || H.stat == DEAD || S.profile["state"] != "raid" || H.z != z || !(H in view(7, src))) continue
+			if (!H || H.stat == DEAD || S.profile["state"] != "raid" || H.z != z || storey_blocks(src, H) || !(H in view(7, src))) continue
 			var/distance = get_dist(src, H)
 			if (distance < best)
 				chosen = H

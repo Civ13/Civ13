@@ -267,7 +267,7 @@
 	// Check for an existing active dummy
 	var/obj/effect/spawner/mobspawner/training_dummy/spawner = null
 	for(var/obj/effect/spawner/mobspawner/training_dummy/S in world)
-		if(S.z == src.z && get_dist(src, S) <= 8)
+		if(S.z == src.z && !storey_blocks(S, src) && get_dist(src, S) <= 8)
 			spawner = S
 			break
 

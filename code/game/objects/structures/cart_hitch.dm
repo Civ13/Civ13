@@ -69,7 +69,7 @@
 			return "\The [A] already pulls a cart."
 		if (A.hitched_train)
 			return "\The [A] is harnessed to a rail wagon."
-		if (!isturf(A.loc) || A.z != z || get_dist(src, A) > 1)
+		if (!isturf(A.loc) || A.z != z || get_dist(src, A) > 1 || storey_blocks(src, A))
 			return "\The [src] has to stand next to \the [A]."
 		return null
 	return "\The [src] can only be hitched behind a horse, an ox or a carriage."

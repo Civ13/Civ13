@@ -234,7 +234,7 @@ var/global/list/train_instruments = list()
 			V.worked_by = null
 		levers = null
 		return "You take \the [A] off \the [src]. It is worked by hand again."
-	if (A.z != z || get_dist(A, src) > FRAME_REACH)
+	if (A.z != z || get_dist(A, src) > FRAME_REACH || storey_blocks(A, src))
 		return "\The [A] is too far from \the [src]: the wire reaches [FRAME_REACH] tiles."
 	var/list/now = worked()
 	if (now.len >= FRAME_LEVERS)
@@ -261,7 +261,7 @@ var/global/list/train_instruments = list()
 			return "You take the crossing gates off \the [src]. They are worked by hand again."
 	if (G.crossing_frame())
 		return "Those crossing gates are worked from another lever frame."
-	if (G.z != z || get_dist(G, src) > FRAME_REACH)
+	if (G.z != z || get_dist(G, src) > FRAME_REACH || storey_blocks(G, src))
 		return "\The [G] is too far from \the [src]: the rodding reaches [FRAME_REACH] tiles."
 	var/list/now = worked()
 	if (now.len >= FRAME_LEVERS)
@@ -563,7 +563,7 @@ var/global/list/train_instruments = list()
 /obj/structure/train_token_instrument/proc/pair_with(obj/structure/train_token_instrument/I)
 	if (!I || I == src)
 		return null
-	if (I.z != z || get_dist(I, src) > TOKEN_REACH)
+	if (I.z != z || get_dist(I, src) > TOKEN_REACH || storey_blocks(I, src))
 		return "\The [I] is too far away: the wire reaches [TOKEN_REACH] tiles."
 	if (train_token_out(section) || train_token_out(I.section))
 		return "A token is out. Put it back in its instrument before the wires are changed."

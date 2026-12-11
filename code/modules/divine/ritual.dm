@@ -74,7 +74,7 @@
 		var/turf/location = get_turf(member)
 		if (!participant_ready(member) || participant_identity(member) != participant_sessions[member] || !location || location != participant_origins[member])
 			return invalidate_channel()
-		if (location.z != caster_origin.z || get_dist(location, caster_origin) > channel_radius || !(member in visible_members))
+		if (location.z != caster_origin.z || storey_blocks(member, covenant.caster) || get_dist(location, caster_origin) > channel_radius || !(member in visible_members))
 			return invalidate_channel()
 	return TRUE
 

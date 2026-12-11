@@ -126,7 +126,7 @@ var/global/list/arcane_warded = list()
 		return FALSE
 	var/kept = 0
 	for (var/mob/living/human/H in arcane_imbue_vigil)
-		if (!QDELETED(H) && H.stat == CONSCIOUS && get_dist(H, src) <= ARCANE_VIGIL_RANGE && H.z == z)
+		if (!QDELETED(H) && H.stat == CONSCIOUS && get_dist(H, src) <= ARCANE_VIGIL_RANGE && H.z == z && !storey_blocks(H, src))
 			kept++
 	return kept >= 3
 

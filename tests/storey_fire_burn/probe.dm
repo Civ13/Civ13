@@ -1,7 +1,7 @@
 // Full-source probe: a ground fire and its smoke across storeys
 // (oil_fires.dm fire_reaches, fire_smoke.dm fire_smoke_reaches).
 // A fire on the ground burns the room, not the loft over it or a crawlspace
-// under it; its smoke rises into the loft but not down into a crawlspace.
+// under it; smoke reaches upper storeys through openings.
 // Run: python3 tests/ecology_spawning/run_linux.py . tests/storey_fire_burn/probe.dm
 /world
 	hub = ""
@@ -70,7 +70,7 @@ var/list/storey_fire_burn_probe_log = list()
 	up.invisibility = L.hide_level
 	storey_fire_burn_probe_check(storey_of(up) == 1 && storey_of(down) == 0, "fixture_storeys")
 	storey_fire_burn_probe_check(fire_reaches(down) && !fire_reaches(up), "fire_reaches_room_not_loft")
-	storey_fire_burn_probe_check(fire_smoke_reaches(up) && fire_smoke_reaches(down), "smoke_rises_into_loft")
+	storey_fire_burn_probe_check(!fire_smoke_reaches(up) && fire_smoke_reaches(down), "loft_boards_keep_smoke_out")
 
 	// An item up on the loft is not set alight by the fire below.
 	var/obj/item/storey_fire_burn_probe/I = new(T)

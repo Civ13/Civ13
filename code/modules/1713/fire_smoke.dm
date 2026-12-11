@@ -135,11 +135,18 @@
 	if (QDELETED(src))
 		return PROCESS_KILL
 
-// Smoke rises: it fills the room and any loft over it, but the floorboards
-// keep it out of a crawlspace below (loft_storeys.dm).
+// Smoke fills the ground storey of its tile. Like a z-level floor, loft
+// boards keep it out of the loft above and crawlspace boards out of the
+// crawlspace below; it only reaches another storey where the floors between
+// are open on that tile (loft_storeys.dm storey_column_open).
 /// Returns TRUE when smoke on A's tile reaches A.
 /proc/fire_smoke_reaches(atom/A)
-	return !length(loft_pieces) || storey_of(A) >= 0
+	if (!length(loft_pieces))
+		return TRUE
+	var/s = storey_of(A)
+	if (s == 0)
+		return TRUE
+	return storey_column_open(get_turf(A), min(s, 0), max(s, 0))
 
 /// Applies the effects of breathing smoke of the given thickness to H, unless they wear a gas mask.
 /proc/fire_smoke_breathe(mob/living/human/H, thickness)

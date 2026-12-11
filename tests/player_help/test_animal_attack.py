@@ -21,7 +21,7 @@ class AnimalAttackContracts(unittest.TestCase):
         self.assertNotIn('/AttackingTarget', alligator)
         self.assertEqual(self.attack.count('append_attack_log('), 2)
         self.assertIn('target_mob.append_attack_log(', self.attack)
-        self.assertLess(self.attack.index('if (!Adjacent(target_mob))'), self.attack.index('append_attack_log('))
+        self.assertLess(self.attack.index('if (!Adjacent(target_mob) || storey_out_of_reach(src, target_mob))'), self.attack.index('append_attack_log('))
         self.assertLess(self.attack.index('append_attack_log('), self.attack.index('H.apply_damage('))
         # Calling attack_generic too would change armor, random targeting and damage.
         self.assertNotIn('.attack_generic(', self.attack)

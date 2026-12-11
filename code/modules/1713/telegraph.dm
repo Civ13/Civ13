@@ -88,7 +88,7 @@
 
 /// Returns TRUE when H is still a valid operator at this telegraph.
 /obj/structure/telegraph/proc/clinic_operator_valid(mob/living/human/H, client/operator_client, turf/terminal)
-	return !QDELETED(src) && !QDELETED(H) && operator_client && H.client == operator_client && operator_client.mob == H && !H.incapacitated() && terminal && loc == terminal && isturf(H.loc) && H.z == terminal.z && get_dist(H, src) <= 1
+	return !QDELETED(src) && !QDELETED(H) && operator_client && H.client == operator_client && operator_client.mob == H && !H.incapacitated() && terminal && loc == terminal && isturf(H.loc) && H.z == terminal.z && within_reach(H, src)
 
 /// Returns the station name used as this telegraph's label, safe for display.
 /obj/structure/telegraph/proc/clinic_station_label()

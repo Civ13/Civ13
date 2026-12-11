@@ -219,7 +219,7 @@
 		var/obj/structure/workshop_machine/N = ordered[i++]
 		var/list/next = list()
 		for (var/obj/structure/workshop_machine/transmission/P in left)
-			if (P.z == N.z && get_dist(P, N) <= 1)
+			if (P.z == N.z && !storey_blocks(P, N) && get_dist(P, N) <= 1)
 				next += P
 		if (istype(N, /obj/structure/workshop_machine/transmission))
 			var/obj/structure/workshop_machine/transmission/L = N

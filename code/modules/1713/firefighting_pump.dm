@@ -262,7 +262,7 @@
 		return FALSE
 	if (!user || world.time < next_spray)
 		return FALSE
-	if (get_dist(user, pump) > pump.hose_length || user.z != pump.z)
+	if (get_dist(user, pump) > pump.hose_length || user.z != pump.z || storey_blocks(user, pump))
 		pump.stow_nozzle()
 		to_chat(user, SPAN_WARNING("The hose pulls taut and the nozzle is dragged out of your hands."))
 		return FALSE

@@ -37,6 +37,8 @@
 		if (prob(70))
 			var/done = FALSE
 			for (var/mob/living/human/H in range(6, src))
+				if (storey_blocks(src, H))
+					continue
 				if (map && ((map.ID == MAP_NOMADS_AFRICA && H.s_tone > -175) || map.ID != MAP_NOMADS_AFRICA))
 					if (done == FALSE)
 						npc_subtile_species_walk("towards", H, 3)

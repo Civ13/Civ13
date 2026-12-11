@@ -19,7 +19,7 @@
 	var/area/A = get_area(T)
 	if (!A || A.location != AREA_INSIDE)
 		return 1
-	if (!(locate(/obj/structure/optable) in T) && !(locate(/obj/structure/bed) in T) && !(locate(/obj/structure/table) in T))
+	if (!storey_locate(/obj/structure/optable, T, patient) && !storey_locate(/obj/structure/bed, T, patient) && !storey_locate(/obj/structure/table, T, patient))
 		return 1
 	for (var/turf/near in range(1, T))
 		for (var/obj/effect/decal/cleanable/blood/B in near)

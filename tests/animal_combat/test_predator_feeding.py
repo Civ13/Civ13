@@ -46,7 +46,7 @@ def run_prefix(source, *, distance=0, invalid=None, moving=False, same_target=Fa
         events.append('distance')
         return distance
     env = dict(DEAD=1, CONSCIOUS=0, QDELETED=lambda c: c.deleted,
-               isturf=lambda loc: loc == 'turf', get_dist=get_dist,
+               isturf=lambda loc: loc == 'turf', get_dist=get_dist, storey_blocks=lambda *a: False,
                stop_feeding=lambda: events.append('stop'),
                do_movement=lambda c: events.append('move') if c is carcass else None)
     proc = adapter.project(prefix, DECLARATION, ', '.join(context), env)

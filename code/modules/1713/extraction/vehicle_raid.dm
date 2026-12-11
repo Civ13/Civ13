@@ -214,7 +214,7 @@
 
 /// Returns TRUE when rider H may extract through exit E, checking position, state, faction and fee.
 /obj/map_metadata/extraction_survival/proc/vehicle_rider_eligible(mob/living/human/H, obj/effect/extraction_exit/E)
-	if (!vehicle_exit_allowed(E) || !owned(H) || H.stat != CONSCIOUS || !mission_z(H.z) || H.z != E.z || !E.available() || get_dist(H, E) > 4 || !H.extraction_session.house) return FALSE
+	if (!vehicle_exit_allowed(E) || !owned(H) || H.stat != CONSCIOUS || !mission_z(H.z) || H.z != E.z || storey_blocks(H, E) || !E.available() || get_dist(H, E) > 4 || !H.extraction_session.house) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
 	if (!isnum(E.extraction_fee) || E.extraction_fee < 0 || E.extraction_fee > 1000000 || round(E.extraction_fee) != E.extraction_fee || S.profile["credits"] < E.extraction_fee) return FALSE
 	return S.profile["state"] == "raid" && (E.allowed_faction == "all" || E.allowed_faction == S.profile["raid_faction"])

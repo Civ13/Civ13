@@ -348,7 +348,7 @@
 	if (A == H)
 		return TRUE
 	if (isturf(A))
-		return within_reach(A, H) && A.z == H.z
+		return within_reach(A, H) && A.z == H.z && !storey_out_of_reach(I, H)
 	if (istype(A, /obj/item/weapon/storage) || istype(A, /obj/structure/closet))
 		if (!storage_window_access(H, A))
 			return FALSE

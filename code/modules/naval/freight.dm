@@ -434,7 +434,7 @@ var/global/list/freight_crates = list()    // contract id = sealed crate
 
 /// Checks that the same crate and destination are still available to offer.
 /obj/structure/berth/quay/proc/freight_offer_current(datum/freight_board_menu/menu, obj/structure/closet/crate/box, turf/crate_site, obj/structure/berth/quay/dest, turf/dest_site)
-	if (!menu.current() || !may_post(menu.party) || QDELETED(box) || !crate_site || box.loc != crate_site || box.opened || length(box.freight_id) || box.z != z || get_dist(box, src) > FREIGHT_REACH)
+	if (!menu.current() || !may_post(menu.party) || QDELETED(box) || !crate_site || box.loc != crate_site || box.opened || length(box.freight_id) || box.z != z || get_dist(box, src) > FREIGHT_REACH || storey_out_of_reach(box, src))
 		return FALSE
 	if (QDELETED(dest) || !dest_site || dest.loc != dest_site || !(dest in sea_harbours))
 		return FALSE

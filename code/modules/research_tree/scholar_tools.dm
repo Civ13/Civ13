@@ -317,7 +317,7 @@
 /// Returns TRUE when the bench is lit well enough to read and write research.
 /obj/structure/research_bench/proc/research_lit()
 	var/turf/T = get_turf(src)
-	return T && T.get_lumcount() >= SCHOLAR_MIN_LIGHT
+	return T && T.storey_lumcount(src) >= SCHOLAR_MIN_LIGHT
 
 // ------------------------------------------------------------
 // Instruments

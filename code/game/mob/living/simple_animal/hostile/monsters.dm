@@ -574,7 +574,7 @@ var/global/list/echofiend_list = list()
 	if (T)
 		if (choking_mob)
 			alpha = 255
-		else if (T.get_lumcount() < 0.5)
+		else if (T.storey_lumcount(src) < 0.5)
 			alpha = 60
 		else
 			alpha = 255

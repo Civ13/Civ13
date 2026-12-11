@@ -380,6 +380,8 @@ var/global/list/npc_appearance_cache = list()
 /mob/living/simple_animal/hostile/human/proc/OpenFire(target, var/suppress = FALSE)
 	var/atom/final_target = target
 	if (suppress && !final_target) return
+	// No shooting through a storey floor (storey_blocks, loft_storeys.dm).
+	if (storey_blocks(src, final_target)) return
 	
 	if (grenades && prob(5) && (target_mob in view(7,src)) && !suppress)
 		var/enemies_in_sight = 0

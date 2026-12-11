@@ -105,7 +105,7 @@
 		return G
 	var/list/E = list("e", G[2])
 	var/obj/item/T = M.fueltank
-	if (T && isturf(T.loc) && T.z == M.z && abs(T.x - M.x) <= 1 && abs(T.y - M.y) <= 1)
+	if (T && isturf(T.loc) && T.z == M.z && !storey_blocks(T, M) && abs(T.x - M.x) <= 1 && abs(T.y - M.y) <= 1)
 		E += list(T.x - M.x, T.y - M.y)
 	return E
 

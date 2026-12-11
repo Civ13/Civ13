@@ -43,7 +43,7 @@ var/global/list/immigration_fires = list()
 /obj/structure/oven/fireplace/proc/immigration_host_near()
 	for (var/client/C in clients)
 		var/mob/living/human/H = C.mob
-		if (istype(H) && H.stat == CONSCIOUS && H.z == z && get_dist(H, src) <= IMMIGRATION_HOST_RANGE)
+		if (istype(H) && H.stat == CONSCIOUS && H.z == z && storey_connected(H, src) && get_dist(H, src) <= IMMIGRATION_HOST_RANGE)
 			return TRUE
 	return FALSE
 
@@ -164,7 +164,7 @@ var/global/list/immigration_fires = list()
 	to_chat(lobby, SPAN_NOTICE("You start a short walk from [F.immigration_host]'s signal fire. It is [signal_fire_bearing(T, fire_turf)]."))
 	for (var/client/C in clients)
 		var/mob/living/human/H = C.mob
-		if (istype(H) && H.stat == CONSCIOUS && H.z == F.z && get_dist(H, F) <= IMMIGRATION_HOST_RANGE)
+		if (istype(H) && H.stat == CONSCIOUS && H.z == F.z && storey_connected(H, F) && get_dist(H, F) <= IMMIGRATION_HOST_RANGE)
 			to_chat(H, SPAN_NOTICE("<b>A newcomer has answered the smoke signal and is arriving [signal_fire_bearing(get_turf(H), T)].</b>"))
 	log_game("[key_name(lobby)] starts near [F.immigration_host]'s signal fire at ([T.x],[T.y],[T.z]).")
 	return T

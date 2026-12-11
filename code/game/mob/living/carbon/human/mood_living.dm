@@ -197,7 +197,7 @@
 // that is used to people. Wild and hostile animals are no comfort.
 /mob/living/human/proc/mood_tame_animal_near()
 	for (var/mob/living/simple_animal/S in range(LIVING_ANIMAL_REACH, src))
-		if (S.stat == DEAD)
+		if (S.stat == DEAD || storey_blocks(src, S))
 			continue
 		if (istype(S, /mob/living/simple_animal/complex_animal))
 			var/mob/living/simple_animal/complex_animal/C = S

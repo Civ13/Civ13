@@ -259,7 +259,7 @@
 	if (chart_land && chart_land != cartography_land_key(here))
 		to_chat(user, SPAN_WARNING("This map shows [chart_label], not the land you are in."))
 		return
-	if (here.get_lumcount() < CARTOGRAPHY_SKETCH_LIGHT)
+	if (here.storey_lumcount(user) < CARTOGRAPHY_SKETCH_LIGHT)
 		to_chat(user, SPAN_WARNING("It is too dark to draw. Find some light first."))
 		return
 	to_chat(user, SPAN_NOTICE("You stop and start sketching the land around you..."))
@@ -269,7 +269,7 @@
 	here = get_turf(user)
 	if (!here || QDELETED(src) || loc != user)
 		return
-	if (here.get_lumcount() < CARTOGRAPHY_SKETCH_LIGHT)
+	if (here.storey_lumcount(user) < CARTOGRAPHY_SKETCH_LIGHT)
 		to_chat(user, SPAN_WARNING("It grew too dark to draw."))
 		return
 	var/list/seen = cartography_visible_turfs(user)

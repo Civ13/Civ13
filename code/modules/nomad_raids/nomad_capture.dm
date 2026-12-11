@@ -68,7 +68,7 @@
 		V = M.target_mob
 		if (!ishuman(V) || !foe_ok(V))
 			return FALSE
-	if (!within_reach(M, V) || V.z != M.z)
+	if (!within_reach(M, V) || V.z != M.z || storey_blocks(M, V))
 		if (captives[M])
 			order_move(M, V)
 			return TRUE
@@ -131,7 +131,7 @@
 // A foe M fought who ran: chase while they are close enough to the target.
 /// Returns TRUE when L is a valid human foe still within chase range of the target.
 /datum/nomad_raid/proc/chase_ok(mob/living/L)
-	return foe_ok(L) && ishuman(L) && target && L.z == target.z && get_dist(L, target) <= NOMAD_RAID_CHASE_RANGE
+	return foe_ok(L) && ishuman(L) && target && L.z == target.z && !storey_blocks(L, target) && get_dist(L, target) <= NOMAD_RAID_CHASE_RANGE
 
 /// Orders raider M to chase its quarry. Returns FALSE when it has none left.
 /datum/nomad_raid/proc/chase_step(mob/living/simple_animal/hostile/human/nomad_raider/M)
