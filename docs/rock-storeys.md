@@ -292,9 +292,37 @@ dig redraws only the people near it instead of everyone on any storey. Receipt:
 What is left is the straight-line check from the viewer and each light to each
 open tile. A person walking four steps a second now costs about 8 ms of server
 time a second (under 1% of a core), and the cost no longer grows with digging.
-Memory and the save are unchanged. Not saving rock faces (they are seeded; only
-fallen rock needs saving) would shrink the save and is left for its own change,
-since it touches the live save.
+Memory and the save are unchanged by 3b.
+
+### Rock faces left out of the save
+
+A rock face is rolled from the seed, so the save leaves it out
+(`should_save = FALSE`). After the world loads, `restore_rock_faces_after_load`
+(`code/modules/persistence/functions.dm`) calls `rock_faces_restore_all`, which
+runs `rock_faces_around` round every dug rock floor and every cellar dug into a
+rock storey, with caverns held shut as 5a's migration does. It runs after
+`load_map_metadata`, because the veins depend on the era (`map.ordinal_age`)
+and the levels load before it comes back.
+
+- Kept in the save: fallen rock (`rubble`, set by `rock_storey_fill`) and any
+  face whose vein or bedrock is not what the seed rolls now
+  (`rock_face_kept`). A face has no damage or mining progress of its own: a
+  pick takes it in one go, so there is nothing else to keep.
+- Older saves hold every face. They still load: each face comes back once, and
+  after the load the ones the seed makes again stop being saved
+  (`rock_faces_loaded`), so the next save is small.
+- A face that was rolled in one era but never dug rolls again in the next: a
+  wall that held no ore in the stone age can show iron after the bronze age
+  starts. Rock holds what the land rolls when it is made; this is the same
+  rule as a newly dug tile.
+- Size, from the save probe's 91-face fixture: about 1.34 KB a face less. A
+  vein face's ore-streak overlay used to carry the whole `icons/obj/mining.dmi`
+  (45 KB) into the save, so `overlays` is no longer saved for a face either
+  (`rock_face_look` draws it again). That fixture's old-style save was 1.9 MB.
+
+Test: `python3 tests/storey_rock_save/run.py --byond-bin <BYOND bin>` saves a
+dug world, wipes it and loads it with the era set back, then does the same
+with an old-style save that holds every face.
 
 ## Ocean depths
 

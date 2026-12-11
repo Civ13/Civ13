@@ -861,6 +861,13 @@ SUITES = {
             'code/modules/provinces/continent_resources.dm',
             'code/game/turfs/floor_attackby.dm',
             'code/__defines/turfs.dm')},
+    # Rock faces left out of the save and made again round dug rock after a load.
+    'storey_rock_save': {'files': ('tests/storey_rock_save/test_sources.py',),
+        'paths': ('tests/storey_rock_save/',), 'shared_paths': (
+            'code/modules/multiz/storey_rock.dm',
+            'code/modules/multiz/storey_rock_props.dm',
+            'code/modules/persistence/functions.dm',
+            'docs/rock-storeys.md')},
     # Storeys seen from outside: roof shadows and looking in from a hill.
     'storey_exterior': {'files': ('tests/storey_exterior/test_sources.py',),
         'paths': ('tests/storey_exterior/', 'code/modules/multiz/storey_exterior.dm'), 'shared_paths': (
