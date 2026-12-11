@@ -33,6 +33,15 @@ class SaveValidatorBootTest(unittest.TestCase):
         body = proc_body(WORLD, '/world/Topic(')
         self.assertLess(body.index('if (persistence_validate_only)\n\t\treturn'), body.index('bannedsourceaddrs[addr]'))
 
+    def test_duration_uses_the_wall_clock_across_the_validation_walk(self):
+        body = proc_body(VALIDATOR, '/proc/persistence_run_validate_only()')
+        walk = body.index('map_storage.validate_world_save()')
+        for clock in ('timeofday', 'realtime'):
+            self.assertLess(body.index(f'var/start_{clock} = world.{clock}'), walk)
+        elapsed = body.index('var/elapsed = wall_clock_elapsed(start_timeofday, start_realtime, world.timeofday, world.realtime)')
+        self.assertLess(walk, elapsed)
+        self.assertLess(elapsed, body.index('result["seconds"] = round(elapsed / 10, 0.1)'))
+
     def test_the_check_is_a_full_walk_at_the_saved_height(self):
         body = proc_body(VALIDATOR, '/proc/persistence_run_validate_only()')
         order = [body.index(text) for text in ('clear_validation_record()', 'saved_dimension_target()',
