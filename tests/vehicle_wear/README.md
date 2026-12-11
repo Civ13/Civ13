@@ -11,5 +11,6 @@ Runs `code/modules/1713/machinery/modular_vehicles/vehicle_wear.dm` in the share
 - **Speed:** the worst wheel sets the step delay factor (1, 1.05, 1.15).
 - **Fuel tanks:** a sound tank never leaks; holes (at most three) let out half a unit each per tile driven.
 - **Walls and glass:** the full health each wall type had when first drawn, damage never lowering it, steel for walls and glass for windows, 30 a piece capped at full, and a welded breach mended back to the wall's full health.
+- **Movement:** a refused reverse step while towing leaves the wheels and fuel unchanged. A successful step still wears the wheels and drains a holed tank.
 
-Not covered: a full human using the tools through `parts_attackby()` (timers, held items), a driven vehicle's movement loop calling `wear_running_gear()`, and the art.
+Not covered: a full human using the tools through `parts_attackby()` (timers, held items), and the art.
