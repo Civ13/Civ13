@@ -994,6 +994,14 @@
       "why": "Fills the emptied native sea layer cells with rock during the explicit sea migration, only once nothing was refused; checked by tests/storey_sea_migration."
     },
     {
+      "path": "code/modules/multiz/storey_underground_drop.dm",
+      "scope": "/proc/underground_drop_unform",
+      "source": "T.ChangeTurf(/turf/sky/building/unformed)",
+      "count": 1,
+      "class": "save-reconstruction",
+      "why": "Turns the emptied compiled cave level back to unformed rock during the explicit underground level drop, only once the cave and sea migrations left nothing there; checked by tests/storey_underground_drop."
+    },
+    {
       "path": "code/modules/naval/berth_breakup.dm",
       "scope": "/obj/structure/hull_tiller/proc/break_up",
       "source": "L.ChangeTurf(hull_hold_origin_path(origin[L]))",
