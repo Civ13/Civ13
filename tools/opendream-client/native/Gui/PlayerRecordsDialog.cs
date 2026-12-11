@@ -6,7 +6,7 @@ namespace Civ13.Launcher.Gui;
 // All regions > More > "Player records…": the notes, warnings, bans, watchlist and memos every region shares
 // (PlayerRecords.cs, shard_group.py records). Read-only: a summary with each region's copy of its old files,
 // every record about one player, a search (a key, words or an IP), and an export of every record to a JSON file.
-internal sealed class PlayerRecordsDialog : Form {
+internal sealed partial class PlayerRecordsDialog : Form {
     private readonly HostControl control;
     private readonly TextBox entry = new() { Width = 300, PlaceholderText = "Player key, or words to search for" };
     private readonly Label summary = new() { AutoSize = true, MaximumSize = new Size(760, 0), Margin = new Padding(0, 8, 0, 8) };
@@ -16,7 +16,7 @@ internal sealed class PlayerRecordsDialog : Form {
     private readonly Button search = new() { Text = "Search", AutoSize = true };
     private readonly Button overview = new() { Text = "Summary", AutoSize = true };
     private readonly Button export = new() { Text = "Export…", AutoSize = true };
-    private readonly Button copy = new() { Text = "Copy", AutoSize = true };
+    private readonly Button copy = new() { Text = "Copy", AutoSize = true, Enabled = false };
 
     public PlayerRecordsDialog(HostControl control) {
         this.control = control;
@@ -74,6 +74,8 @@ internal sealed class PlayerRecordsDialog : Form {
 
     private async Task Fill(string what, Func<PlayerRecords.Answer> ask) {
         lookUp.Enabled = search.Enabled = overview.Enabled = export.Enabled = false;
+        copy.Enabled = false;
+        report.Clear();
         summary.Text = "Reading the player records…";
         try {
             var answer = await Task.Run(ask);
@@ -85,6 +87,7 @@ internal sealed class PlayerRecordsDialog : Form {
             summary.Text = "The request failed: " + e.Message;
         } finally {
             lookUp.Enabled = search.Enabled = overview.Enabled = export.Enabled = true;
+            copy.Enabled = report.TextLength > 0;
         }
     }
 }

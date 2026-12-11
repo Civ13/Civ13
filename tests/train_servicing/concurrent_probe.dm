@@ -1,4 +1,4 @@
-// Check that simultaneous servicing does not double-charge supplies.
+// Check that simultaneous rail-car work preserves supplies and controls.
 /world
 	hub = ""
 	hub_password = ""
@@ -96,3 +96,18 @@ var/rail_service_runtime = FALSE
 	rail_service_check(second.put_in_active_hand(protected_shoes), "the protected set starts in the mechanic's hand")
 	car.attackby(protected_shoes, second)
 	rail_service_check(car.brake_shoes == 15 && !QDELETED(protected_shoes) && second.get_active_hand() == protected_shoes, "shoes that cannot leave the hand cannot be fitted")
+
+	// A guard can wind a brake wheel during another person's wrench action.
+	var/turf/deck = locate(6, 6, 1)
+	var/obj/structure/trains/platform/wagon = new(deck)
+	var/obj/structure/train_brake_wheel/wheel = new(deck)
+	first.forceMove(deck)
+	second.forceMove(get_step(deck, WEST))
+	second.swap_hand()
+	var/obj/item/weapon/wrench/wrench = new(deck)
+	rail_service_check(first.put_in_active_hand(wrench) && !second.get_active_hand() && wheel.brake_car() == wagon && !wagon.handbrake, "the wheel starts bolted to an unbraked wagon")
+	spawn(10)
+		wheel.attack_hand(second)
+		rail_service_check(!first.may_do_after && wagon.handbrake, "the guard winds the brake on during the wrench action")
+	wheel.attackby(wrench, first)
+	rail_service_check(wagon.handbrake && wheel.anchored && wheel.brake_car() == wagon, "the brake wheel stays bolted down while the brake is on")

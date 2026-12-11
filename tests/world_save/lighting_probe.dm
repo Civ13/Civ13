@@ -238,6 +238,14 @@
 			if(!T.lighting_overlay) new /atom/movable/lighting_overlay(T, TRUE)
 			for(var/datum/lighting_corner/C in T.corner_list())
 				C.active = TRUE
+		var/obj/structure/metal_detector/original_off_detector = new(locate(1,5,1))
+		var/obj/structure/metal_detector/original_ready_detector = new(locate(2,5,1))
+		var/mob/living/human/persistence_fire_drill_operator/detector_operator = new(locate(1,4,1))
+		detector_operator.may_do_after = TRUE
+		durable_world_check(original_off_detector.on && original_off_detector.light?.source_atom == original_off_detector && original_off_detector.icon_state == "metal_detector1", "metal detector did not start ready")
+		original_off_detector.attack_hand(detector_operator)
+		detector_operator.loc = null
+		durable_world_check(!original_off_detector.on && !original_off_detector.light && !original_off_detector.light_range && original_off_detector.icon_state == "metal_detector", "ordinary hand interaction did not switch the metal detector off")
 		var/obj/item/persistence_light_container/carrier = new(locate(3,3,1))
 		var/obj/item/persistence_custom_light/lamp = new(carrier)
 		lamp.set_light(5, 2, "#224466")
@@ -367,6 +375,11 @@
 		// Objects recover with startup daylight, before the round restores its saved phase.
 		time_of_day = "Morning"
 		durable_world_check(map_storage.Load_World(), "legacy lighting graph prevented import")
+		var/obj/structure/metal_detector/restored_off_detector = locate(/obj/structure/metal_detector) in locate(1,5,1)
+		var/obj/structure/metal_detector/restored_ready_detector = locate(/obj/structure/metal_detector) in locate(2,5,1)
+		durable_world_check(restored_off_detector && restored_off_detector != original_off_detector && !restored_off_detector.on, "switched-off metal detector did not restore its saved power state")
+		durable_world_check(!restored_off_detector.light && !restored_off_detector.light_range && restored_off_detector.icon_state == "metal_detector", "switched-off metal detector looked active after reload (on=[restored_off_detector.on], light range=[restored_off_detector.light_range], sprite=[restored_off_detector.icon_state])")
+		durable_world_check(restored_ready_detector && restored_ready_detector != original_ready_detector && restored_ready_detector.on && restored_ready_detector.light?.source_atom == restored_ready_detector && restored_ready_detector.light_range == 2 && restored_ready_detector.light_color == "#62cc53" && restored_ready_detector.icon_state == "metal_detector1", "powered metal detector did not restore its ready light")
 		var/obj/structure/floodlight/on/restored_floodlight = locate(/obj/structure/floodlight/on) in locate(2,1,1)
 		durable_world_check(restored_floodlight && restored_floodlight != original_floodlight, "switched-off map floodlight did not round trip")
 		durable_world_check(!restored_floodlight.floodlighton && !restored_floodlight.light && !restored_floodlight.light_range && restored_floodlight.icon_state == "floodlight", "switched-off map floodlight relit after reload (on=[restored_floodlight.floodlighton], light range=[restored_floodlight.light_range], sprite=[restored_floodlight.icon_state])")
@@ -435,6 +448,10 @@
 		var/list/restored_graph = lighting_graph_snapshot(lamp.light, default_lamp.light)
 		text2file(json_encode(restored_graph), "lighting-graph-after.json")
 		lighting_graph_parity(saved_graph, restored_graph)
+		var/mob/living/human/persistence_fire_drill_operator/restored_detector_operator = new(locate(1,4,1))
+		restored_off_detector.attack_hand(restored_detector_operator)
+		restored_detector_operator.loc = null
+		durable_world_check(restored_off_detector.on && restored_off_detector.light?.source_atom == restored_off_detector && restored_off_detector.light_range == 2 && restored_off_detector.light_color == "#62cc53" && restored_off_detector.icon_state == "metal_detector1", "restored metal detector did not switch back on by hand")
 		var/mob/living/human/persistence_fire_drill_operator/restored_floodlight_operator = new(locate(2,2,1))
 		restored_floodlight.attack_hand(restored_floodlight_operator)
 		restored_floodlight_operator.loc = null

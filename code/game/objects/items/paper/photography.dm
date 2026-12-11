@@ -137,6 +137,8 @@ var/global/photo_count = 0
 		if(!( istype(over_object, /obj/screen) ))
 			return ..()
 		playsound(loc, "rustle", 50, 1, -5)
+		if (istype(over_object, /obj/screen/inventory/hand))
+			return ..()
 		if((!( M.restrained() ) && !( M.stat ) && M.back == src))
 			switch(over_object.name)
 				if("r_hand")

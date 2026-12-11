@@ -64,16 +64,8 @@
     var/prefix = "{\"message\":"
     var/prefix_len = length(prefix)
 
-    // Check if the string starts with {"message":
-    // copytext() end-index is exclusive, so we add 1 to the length
-    if(copytext(text_string, 1, prefix_len + 1) == prefix)
-        text_string = copytext(text_string, prefix_len + 1)
-
-    // Check if the string ends with }
-    // Modern BYOND & OpenDream allow negative indexing to grab from the end
-    if(copytext(text_string, -1) == "}")
-        text_string = copytext(text_string, 1, -1)
-
+    if(copytext(text_string, 1, prefix_len + 1) == prefix && copytext(text_string, -1) == "}")
+        return copytext(text_string, prefix_len + 1, -1)
     return text_string
 
 /// Sends any buffered examine lines to the client as ordinary messages.

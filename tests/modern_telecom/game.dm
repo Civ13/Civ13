@@ -382,11 +382,23 @@ var/telecom_failures = 0
 		telecom_check(!H.learn_broadcast("crafting",1), "deaf learner receives no credit")
 		H.ear_deaf = 0
 		telecom_check(!H.learn_broadcast("crafting",2), "lesson must match current authoritative slot")
+		// Keep the original no-bonus curriculum check and exercise the ordinary
+		// five-percent practice bonus on a newly created second learner.
+		H.diet_reserves = list()
+		for (var/group in diet_groups)
+			H.diet_reserves[group] = 60
+		var/mob/living/human/telecom_fixture/fed = new(locate(2,2,1))
+		fed.stats["crafting"] = list(100,100)
+		telecom_check(!H.diet_practice_bonus() && abs(fed.diet_practice_bonus() - 0.05) < 0.0001, "neutral and well-fed curriculum controls")
 		for (var/line = 1, line <= 6, line++)
 			telecom_fixture_time = 600 + (line-1)*100
 			telecom_check(H.learn_broadcast("crafting",line), "unique lesson [line]")
+			telecom_check(fed.learn_broadcast("crafting",line), "well-fed learner earns unique lesson [line]")
 		var/gain = H.stats["crafting"][2]
 		telecom_check(gain > 103.03 && gain < 103.05 && H.broadcast_lessons.len == 6, "finite native baseline-100 curriculum gain")
+		var/fed_gain = fed.stats["crafting"][2]
+		telecom_check(fed_gain > 103.18 && fed_gain < 103.20 && fed.broadcast_lessons.len == 6, "six broadcasts with the well-fed practice bonus")
+		qdel(fed)
 		telecom_fixture_time = 6600
 		telecom_check(!H.learn_broadcast("crafting",1) && H.stats["crafting"][2] == gain, "rerun cannot duplicate XP")
 		H.online = FALSE

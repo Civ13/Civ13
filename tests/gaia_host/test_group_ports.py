@@ -111,6 +111,18 @@ class GroupPortsTests(unittest.TestCase):
         self.assertEqual(['port 5 is used twice: game of a and relay'],
                          group_ports.clashes([{'port': 5, 'use': 'game', 'region': 'a'}, {'port': 5, 'use': 'relay', 'region': None}]))
 
+    def test_ports_ignores_a_host_service_record_from_before_boot(self):
+        group = self.load()
+        record = self.base / 'regions' / 'host-service.json'
+        record.write_text(json.dumps({'pid': 4321, 'signature': 'stale', 'loaded_at': 1000}))
+        with mock.patch.object(shard_group, 'process_alive', return_value=True), \
+                mock.patch.object(shard_group.Platform, 'boot_time', return_value=2000):
+            self.assertEqual('none', group_ports.report(shard_group, group, self.machine)['host_service'])
+            self.machine.up.add(group_ports.doorman_port(shard_group, group))
+            self.assertEqual('old', group_ports.report(shard_group, group, self.machine)['host_service'])
+            record.write_text(json.dumps({'pid': 4321, 'signature': 'current', 'loaded_at': 2100}))
+            self.assertEqual('reloads', group_ports.report(shard_group, group, self.machine)['host_service'])
+
     def test_the_plan_swaps_the_two_game_ports_and_changes_nothing(self):
         self.machine.up = {1720, 1721}
         before = self.path.read_text()

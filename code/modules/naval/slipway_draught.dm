@@ -566,6 +566,14 @@
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when turf T contains a hull floor, vessel, or craft.
+/proc/slipway_hull_in(turf/T)
+	return hull_floor_in(T) || vessel_at(T) || craft_at(T)
+
+/// Returns TRUE when turf T contains a dense obstruction, an unflooded trench, or a hull.
+/proc/slipway_launch_blocked(turf/T)
+	return slipway_dense_in(T) || (istype(T, /turf/floor/trench) && !istype(T, /turf/floor/trench/flooded)) || slipway_hull_in(T)
+
 // Launches the finished draught. Returns her tiller, or the reason she stayed.
 /// Launches the finished drawn ship. Returns an error string when it cannot.
 /obj/structure/slipway/proc/launch_draught()
@@ -601,7 +609,7 @@
 			var/turf/D = locate(T.x + W[1] * step, T.y + W[2] * step, z)
 			if (!D || (D in berth))
 				continue
-			if (slipway_dense_in(D) || (istype(D, /turf/floor/trench) && !istype(D, /turf/floor/trench/flooded)))
+			if (slipway_launch_blocked(D))
 				return "[capitalize(D.name)] at [D.x],[D.y] is in the way down the ways."
 	// Each engine takes the fuel tank drawn beside it (ship_fittings.dm).
 	couple_draught_tanks(P.draught)

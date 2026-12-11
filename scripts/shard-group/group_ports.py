@@ -132,7 +132,10 @@ def service_state(sg, group, machine):
     before port changes, which would keep watching the old ports); 'none': no service."""
     record = read_json(Path(group['root']) / SERVICE_RECORD)
     if record and type(record.get('pid')) is int and sg.process_alive(record['pid']):
-        return 'reloads'
+        loaded_at = record.get('loaded_at')
+        boot = sg.Platform().boot_time() if type(loaded_at) is int else None
+        if boot is None or boot <= loaded_at + 60:
+            return 'reloads'
     return 'old' if machine.listening(doorman_port(sg, group)) else 'none'
 
 

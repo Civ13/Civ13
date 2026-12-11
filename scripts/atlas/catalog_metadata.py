@@ -102,7 +102,14 @@ def add_processors(files, add, records):
     finish, _ = body('/obj/structure/sawmill/proc/finish_work(')
     attack, _ = body('/obj/structure/sawmill/attackby(')
     yields = re.findall(r'current_work = new P\(null, W.amount \* (\d+), FALSE\)', saw)
-    if yields != ['10', '12', '4'] or 'give_exp' not in finish or 'clamp(ceil(this_production.amount/2' not in finish or '/obj/item/stack/material/woodplank' not in attack:
+    finish_contract = (
+        'give_exp',
+        'var/half = ceil(plank_amount / 2)',
+        'clamp(half + rand(1, half), half, plank_amount)',
+        'plank_amount = reduced_amount',
+        'new current_work.type(output_site, min(remaining, stack_limit), FALSE)',
+    )
+    if yields != ['10', '12', '4'] or not all(part in finish for part in finish_contract) or '/obj/item/stack/material/woodplank' not in attack:
         raise ValueError('Sawmill source contract changed; review atlas quantities and conditions')
     if 'new(site, 1, FALSE)' not in primitive or 'flint_blade_uses--' not in primitive or 'cut_primitive_logs(W, H)' not in attack:
         raise ValueError('Primitive sawmill source contract changed; review atlas quantities and conditions')

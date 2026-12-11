@@ -41,6 +41,7 @@ def prepare(output, control):
         command = command.replace("M.regenerate_icons(FALSE)", "M.probe_no_refresh()")
     bodies = command
     bodies += proc("code/game/atoms.dm", "/atom/proc/clean_blood()")
+    bodies += proc("code/game/objects/items.dm", "/obj/item/proc/remove_blood_appearance()")
     bodies += proc("code/game/objects/items.dm", "/obj/item/clean_blood()")
     bodies += proc("code/game/objects/items/clothing/clothing.dm", "/obj/item/clothing/clean_blood()")
     rights = proc("code/_helpers/admin.dm", "/proc/check_rights(")
@@ -86,7 +87,7 @@ def main():
     (output / "compile.log").write_text(log)
     if built.returncode or PINNED_BYOND not in log or "0 errors, 0 warnings" not in log:
         raise SystemExit(log)
-    ran = subprocess.run([str(daemon), "probe.dmb", "-invisible", "-close", "-trusted", "-ip", "127.0.0.1", "-log", "runtime.log"],
+    ran = subprocess.run([str(daemon), "probe.dmb", "none", "-invisible", "-close", "-trusted", "-ip", "127.0.0.1", "-log", "runtime.log"],
                          cwd=output, capture_output=True, text=True, timeout=30, creationflags=flags)
     (output / "daemon.log").write_text(ran.stdout + ran.stderr)
     combined = (output / "runtime.log").read_text() + ran.stdout + ran.stderr

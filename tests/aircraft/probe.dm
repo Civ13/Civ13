@@ -235,12 +235,52 @@ var/aircraft_runtime_error = FALSE
 	walker.forceMove(walker_off)
 	aircraft_check(!aloft_aboard(walker), "a passenger put off the airframe in the air is no longer aboard")
 
+	var/turf/overflow_tile = get_turf(M)
+	var/obj/item/stack/material/steel/overflow_source = new(overflow_tile, 10, FALSE)
+	overflow_source.aloft_item_settle(M)
+	var/mob/previous_user = usr
+	usr = M
+	overflow_source.change_stack(M, 3)
+	usr = previous_user
+	var/obj/item/stack/material/steel/overflow_piece
+	for (var/obj/item/stack/material/steel/piece in overflow_tile)
+		if (piece != overflow_source && piece.amount == 3)
+			overflow_piece = piece
+			break
+	aircraft_check(overflow_source.amount == 7 && aloft_aboard(overflow_piece) && overflow_piece.plane == ROOF_PLANE, "a split placed on the deck when the player's hands cannot take it stays aboard")
+	qdel(overflow_source)
+	qdel(overflow_piece)
+
+	var/obj/item/stack/material/wood/cargo_stack = new(side.loc, 10, FALSE)
+	cargo_stack.aloft_item_settle(M)
+	var/obj/item/stack/split_cargo = cargo_stack.split(3)
+	var/turf/split_start = get_turf(split_cargo)
+	var/split_aboard = cargo_stack.amount == 7 && split_cargo.amount == 3 && aloft_aboard(split_cargo)
+
+	var/turf/below_step = get_step(side.loc, SOUTH)
+	var/obj/item/stack/material/steel/deck_steel = new(side.loc, 2, FALSE)
+	deck_steel.aloft_item_settle(M)
+	var/obj/item/stack/material/steel/ground_steel = new(below_step, 4, FALSE)
+	aircraft_check(aloft_aboard(deck_steel) && !aloft_aboard(ground_steel), "the two stacks start in different storeys")
+
 	// Low flight moves with everything aboard.
 	var/y_before = aircraft_front_y(A)
 	A.currentspeed = A.speeds
 	var/turf/bystander_at = get_turf(bystander)
 	aircraft_check(aircraft_step(A) && aircraft_front_y(A) == y_before - 1 && M.aloft_in == A && aircraft_aloft(A), "low flight moves the aircraft one tile and keeps the passenger aboard")
 	aircraft_check(get_turf(bystander) == bystander_at && get_turf(walker) == walker_off && !walker.aloft_in, "the ground passes under: nobody left below is carried along")
+	// The two pieces can stack together again when they reach the next tile.
+	var/carried_wood = 0
+	for (var/obj/item/stack/piece in list(cargo_stack, split_cargo))
+		if (QDELETED(piece))
+			continue
+		if (piece.loc == side.loc && piece.aloft_in == A)
+			carried_wood += piece.amount
+		qdel(piece)
+	aircraft_check(split_aboard && side.loc != split_start && carried_wood == 10, "split cargo stays aboard the moving aircraft")
+	aircraft_check(deck_steel.loc == below_step && aloft_aboard(deck_steel) && deck_steel.amount == 2 && !QDELETED(ground_steel) && ground_steel.loc == below_step && !aloft_aboard(ground_steel) && ground_steel.amount == 4, "aircraft cargo does not merge with a ground stack below it")
+	qdel(deck_steel)
+	qdel(ground_steel)
 	qdel(bystander)
 	aircraft_check(A.altitude == 4, "each tile flown climbs two levels toward the target")
 	aircraft_check(aircraft_shadows_below(A, 1) && !(locate(/obj/effect/aircraft_shadow) in locate(nose.x, nose.y + 4, 1).vis_contents), "the shadows follow the aircraft and leave the tiles behind it")

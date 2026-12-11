@@ -14,6 +14,11 @@ import prerequisites
 DONE = "done"
 
 PREY_RANGE = 8  # tiles: animals farther away are left to exploring or the director
+PICKAXE = "/obj/item/weapon/material/pickaxe"
+PICKAXE_HEAD = "/obj/item/weapon/material/part/pickaxe"
+TOOL_HANDLE = "/obj/item/weapon/material/handle"
+TOOL_BINDINGS = ("/obj/item/stack/sinew", "/obj/item/stack/material/rope", "/obj/item/stack/crude_twine")
+PICKAXE_PART_RECIPES = {"bone pickaxe head": PICKAXE_HEAD, "stone pickaxe head": PICKAXE_HEAD, "wood handle": TOOL_HANDLE}
 
 
 def _distance(row):
@@ -25,6 +30,51 @@ def _distance(row):
 
 def _lower(name):
     return str(name or "").lower()
+
+
+def item_type(row, path):
+    kind = str(row.get("type", "")) if isinstance(row, dict) else ""
+    return kind == path or kind.startswith(path + "/")
+
+
+def finished_tool(name, tool):
+    """Fallback for the name-only worn and carried slots in older observations."""
+    words = re.findall(r"[a-z]+", _lower(name))
+    return tool in words and not {"head", "blade"}.intersection(words)
+
+
+def tool_binding(items):
+    return any(item_type(row, kind) and prerequisites.number(row.get("amount", 1)) and row.get("amount", 1) >= 1
+               for row in items for kind in TOOL_BINDINGS)
+
+
+def pickaxe_step(sit):
+    """Use verified parts or a currently offered recipe. Leave missing stock to the director."""
+    me = sit.me
+    hands = [me.get("left_hand"), me.get("right_hand")]
+    items = hands + list(me.get("items") or [])
+    if any(item_type(row, PICKAXE) for row in items) or sit.carrying(lambda name: finished_tool(name, "pickaxe")):
+        return 100, DONE
+    if prerequisites.gate(me, "pickaxe") is False:
+        return 0, None
+    head = any(item_type(row, PICKAXE_HEAD) for row in items)
+    handle = any(item_type(row, TOOL_HANDLE) for row in items)
+    binding = tool_binding(items)
+    checkpoint = 10 * head + 10 * handle + 2 * binding + sum(
+        item_type(row, path) for row in hands for path in (PICKAXE_HEAD, TOOL_HANDLE))
+    if not binding:
+        return checkpoint, None
+    if head and handle:
+        return checkpoint, [{"do": "fit_pickaxe", "target": 0}]
+    # The server lists only buildable recipes for today's active stack.
+    offer = {str(label).split("/")[-1].split(" (", 1)[0] for label in me.get("craftable") or []}
+    if not head and handle and prerequisites.gate(me, "pickaxe_head") is not False:
+        for recipe in ("bone pickaxe head", "stone pickaxe head"):
+            if recipe in offer:
+                return checkpoint, [{"do": "craft", "recipe": recipe}]
+    if head and not handle and prerequisites.gate(me, "tool_handle") is not False and "wood handle" in offer:
+        return checkpoint, [{"do": "craft", "recipe": "wood handle"}]
+    return checkpoint, None
 
 
 def amount(me, word):
@@ -344,6 +394,7 @@ SCRIPTS = {
     "stick": stick,
     "spear": spear,
     "axe": axe,
+    "pickaxe": lambda sit: pickaxe_step(sit)[1],
     "wood": wood,
     "leaves": leaves,
     "campfire": campfire,
@@ -380,7 +431,9 @@ TEXT_SCRIPTS = (
 
 def from_text(text):
     """The script a plain-sentence plan step asks for, or "" ("Find water" -> water, "Chop tree for wood logs" -> wood)."""
-    words = [word for word in re.findall(r"[a-z]+", str(text or "").lower()) if word != "pickaxe"]
+    words = re.findall(r"[a-z]+", str(text or "").lower())
+    if "pickaxe" in words and words[0] in ("make", "craft", "fit", "assemble", "lash"):
+        return "pickaxe"
     for keys, script in TEXT_SCRIPTS:
         if any(word.startswith(key) for word in words for key in keys):
             return script

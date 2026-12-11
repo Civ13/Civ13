@@ -505,11 +505,16 @@ var/global/list/slipway_designs = null
 		var/why = V.last_refusal
 		qdel(V)
 		return "There is no open deep water for her within [SLIPWAY_RUN] tiles past the berth, [dir2text(dir)] of the slipway[why ? " ([why])" : ""]."
-	// The ways: every tile she slides over on the way must be clear.
-	for (var/step = 1, step < k, step++)
+	// Check the ships and decks along the route, including the landing.
+	for (var/step = 1, step <= k, step++)
 		var/list/cells = berth_cells(V, step)
 		for (var/turf/T in cells)
 			if (T in berth)
+				continue
+			if (slipway_hull_in(T))
+				qdel(V)
+				return "A ship or deck at [T.x],[T.y] is in the way down the ways."
+			if (step == k)
 				continue
 			if (T.density || (istype(T, /turf/floor/trench) && !istype(T, /turf/floor/trench/flooded)))
 				qdel(V)

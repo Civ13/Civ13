@@ -68,7 +68,8 @@ def prepare(evidence, control=None, root=ROOT):
         'writer_count': writers,
         'writer_files': files,
         'production_sha256': {path: hashlib.sha256((root / path).read_bytes()).hexdigest()
-                              for path in (HELPER, GHOST, 'tests/attack_history/writer-migration.json')},
+                              for path in (HELPER, GHOST, 'tests/attack_history/writer-migration.json',
+                                            'tests/attack_history/reagent-writers.json')},
         'compiled_sha256': {name: hashlib.sha256(value.encode()).hexdigest()
                             for name, value in inputs.items()},
         'adapters': ['standalone one-tile world, no production startup/config/saves',

@@ -202,8 +202,29 @@
 				open_converted = candidate
 		rain_assert(open_converted && rain_registrations(open_converted) == 1 && open_converted.collection_rate() == 10, "open legacy collector becomes a collecting barrel")
 		map_storage.clear_bookkeeping()
+		rain_capacity_weather_checks(site)
 		text2file("PASS: rain barrel and native disk round trips", "result.txt")
 	catch (var/exception/E)
 		world.log << "RAIN exception: [E] at [E.file]:[E.line]"
 		text2file("FAIL: [E.name]", "result.txt")
 	shutdown()
+
+/obj/item/weapon/reagent_containers/glass/barrel/rain_weather_meter
+	var/weather_checks = 0
+
+/obj/item/weapon/reagent_containers/glass/barrel/rain_weather_meter/collection_rate()
+	weather_checks++
+	return ..()
+
+/proc/rain_capacity_weather_checks(turf/site)
+	var/obj/item/weapon/reagent_containers/glass/barrel/rain_weather_meter/barrel = new(site)
+	barrel.reagents.add_reagent("water", barrel.volume)
+	rain_step(barrel, 60)
+	var/checks_while_full = barrel.weather_checks
+	barrel.weather_checks = 0
+	barrel.reagents.remove_reagent("water", 20)
+	rain_step(barrel, 29)
+	rain_assert(barrel.reagents.total_volume == barrel.volume - 20 && barrel.weather_checks == 29, "drawing off water resumes normal ticks without backlog")
+	rain_step(barrel)
+	rain_assert(barrel.reagents.total_volume == barrel.volume - 10 && barrel.weather_checks == 30, "the barrel catches regular rain a minute after draining")
+	rain_assert(!checks_while_full, "a full open barrel skips all weather work (ran [checks_while_full] lookups in 60 ticks)")

@@ -495,7 +495,7 @@ var/global/los_eye_offsets_paused = FALSE
 /proc/los_height_sight_update(mob/M, datum/los_snapshot/S)
 	if (!M)
 		return
-	if (S && S.see_over)
+	if (S?.see_over)
 		if (M.los_height_sight != LOS_HEIGHT_SIGHT)
 			M.los_height_sight = LOS_HEIGHT_SIGHT
 			M.sight |= LOS_HEIGHT_SIGHT

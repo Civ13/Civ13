@@ -1,14 +1,25 @@
 """Measure actual production daylight/weather sweeps in an isolated BYOND world."""
-import argparse, json, os, shutil, subprocess, tempfile, uuid
+import argparse, json, os, re, shutil, subprocess, tempfile, uuid
 from pathlib import Path
 # Compile checks follow the canonical compiler pin.
 PINNED_BYOND = __import__('json').loads((__import__('pathlib').Path(__file__).resolve().parents[2] / 'tools/byond/version.json').read_text(encoding='utf-8'))['version']
 PINNED_BANNER = 'DM compiler version ' + PINNED_BYOND
 
+def procedure_span(source, path):
+    declaration = re.compile('^' + re.escape(path) + r'\(', re.M)
+    starts = list(declaration.finditer(source))
+    if len(starts) != 1:
+        raise ValueError(f'Expected one declaration for {path}')
+    start = starts[0].start()
+    following = re.search(r'^/[A-Za-z_]', source[starts[0].end():], re.M)
+    end = starts[0].end() + following.start() if following else len(source)
+    return start, end
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--byond-bin',required=True,type=Path)
     p.add_argument('--baseline',action='store_true')
+    p.add_argument('--current-rules', action='store_true', help='Replay #6670 on the historical weather worker')
     p.add_argument('--compare',type=Path)
     p.add_argument('--output-metadata',type=Path)
     p.add_argument('--compare-metadata',type=Path)
@@ -16,6 +27,8 @@ def main():
     p.add_argument('--size',type=int,choices=(128,256,384),default=256)
     p.add_argument('--areas',type=int,choices=(256,4096),default=4096)
     a=p.parse_args(); root=Path(__file__).resolve().parents[2]
+    if a.current_rules and not a.baseline:
+        p.error('--current-rules requires --baseline')
     if a.baseline and (a.compare or a.compare_metadata or a.negative_control):
         p.error('Baseline cannot compare or mutate current source')
     if a.compare_metadata:
@@ -48,8 +61,20 @@ def main():
             if helper.count(target)!=1: raise RuntimeError('Yield mutation target changed')
             files[7].write_text(helper.replace(target,'\t\treturn TRUE'),encoding='utf-8')
             source=source.replace('code\\_helpers\\game.dm',files[7].name)
-        for index,relative in ((2,'code/processes/time_of_day_change.dm'),(3,'code/modules/1713/weather.dm'),(8,'code/modules/lighting/lighting_system.dm')):
+        for index, relative, entry_point in (
+            (2, 'code/processes/time_of_day_change.dm', '/process/time_of_day_change/fire'),
+            (3, 'code/modules/1713/weather.dm', '/proc/change_weather'),
+            (8, 'code/modules/lighting/lighting_system.dm', '/proc/update_lighting'),
+        ):
             text=subprocess.check_output(['git','show','9ea42a6c5269d4970672655460ca96a3a7ec07f6:'+relative],cwd=root,text=True) if a.baseline else (root/relative).read_text(encoding='utf-8')
+            if index == 3 and a.current_rules:
+                # Replay #6670's temperate summer rule on the original traversal.
+                with tempfile.TemporaryDirectory() as directory:
+                    historical_weather = Path(directory) / 'weather.dm'
+                    historical_weather.write_bytes(text.encode())
+                    patch = Path(__file__).resolve().with_name('temperate-summer.patch')
+                    subprocess.run(['git', 'apply', '--unidiff-zero', str(patch)], cwd=directory, check=True)
+                    text = historical_weather.read_text(encoding='utf-8')
             if index==2:
                 if a.baseline:
                     text=text.replace('\tvar/O_time_of_day', '\tenvironment_lighting_enter()\n\tvar/O_time_of_day',1)
@@ -62,9 +87,9 @@ def main():
                     text=text.replace('\tupdating_lighting = TRUE','\tupdating_lighting = TRUE\n\tenvironment_lighting_enter()',1)
                     text=text.replace('\t\tupdating_lighting = FALSE','\t\tenvironment_lighting_active--\n\t\tupdating_lighting = FALSE')
                     text=text.replace('\n\tupdating_lighting = FALSE','\n\tenvironment_lighting_active--\n\tupdating_lighting = FALSE')
-                text=text.replace('\t\tCHECK_TICK','\t\tenvironment_probe_work()\n\t\tCHECK_TICK')
-                if not a.baseline and 'environment_sweep_pause' in text:
-                    text=text.replace('\t\tif (environment_sweep_pause','\t\tenvironment_probe_work()\n\t\tif (environment_sweep_pause')
+                # Keep each counter and the original statement in the same loop.
+                text=re.sub(r'^(\t+)(?=CHECK_TICK\b|if \(environment_sweep_pause\()',
+                            r'\1environment_probe_work()\n\1', text, flags=re.M)
             elif index==3:
                 if a.baseline:
                     text=text.replace('\tfor (var/area/caribbean/A in area_list)', '\tenvironment_weather_enter()\n\tfor (var/area/caribbean/A in area_list)',1)
@@ -77,6 +102,13 @@ def main():
                     text=text.replace('\tfor (var/area/caribbean/A in area_list)\n','\tfor (var/area/caribbean/A in area_list)\n\t\tenvironment_probe_work()\n',1)
                 else:
                     text=text.replace('\t\t\tfor (var/area/caribbean/A in area_list)\n','\t\t\tfor (var/area/caribbean/A in area_list)\n\t\t\t\tenvironment_probe_work()\n',1)
+            if a.baseline:
+                # Freeze the measured entry points. The surrounding game still
+                # needs today's startup, persistence and climate interfaces.
+                current = (root/relative).read_text(encoding='utf-8')
+                first, last = procedure_span(current, entry_point)
+                old_first, old_last = procedure_span(text, entry_point)
+                text = current[:first] + text[old_first:old_last].rstrip() + '\n\n' + current[last:]
             files[index].write_text(text,encoding='utf-8')
             source=source.replace(relative.replace('/','\\'),files[index].name)
         source+='\n#include "tests/environment_sweeps/probe.dm"\n'
@@ -85,6 +117,7 @@ def main():
         head=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()
         (out/'tested.patch').write_text(subprocess.check_output(['git','diff','HEAD'],cwd=root,text=True))
         metadata={'commit':head,'baseline':a.baseline,'size':a.size,'areas':a.areas,'byond':PINNED_BYOND,'evidence':str(out),'baseline_commit':'9ea42a6c5269d4970672655460ca96a3a7ec07f6' if a.baseline else None}
+        metadata['weather_rules'] = 'historical' if a.baseline and not a.current_rules else 'temperate-summer-rain'
         (out/'metadata.json').write_text(json.dumps(metadata),encoding='utf-8')
         compiler=a.byond_bin/('dm.exe' if os.name=='nt' else 'DreamMaker')
         daemon=a.byond_bin/('dd.exe' if os.name=='nt' else 'DreamDaemon')
@@ -94,9 +127,8 @@ def main():
         for f in files[4:6]: shutil.copy2(f,out/f.name)
         for rel in subprocess.check_output(['git','ls-files','config/names'],cwd=root,text=True).splitlines():
             dest=out/rel; dest.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(root/rel,dest)
-        (out/'config/config.txt').write_text('')
-        cmd=[str(daemon),str(out/files[4].name)]
-        if os.name=='nt': cmd+=['-invisible','-close']
+        (out/'config/config.txt').write_text('HUB NO\n')
+        cmd=[str(daemon),str(out/files[4].name),'none','-invisible','-close']
         cmd+=['-trusted','-params',f'size={a.size}&areas={a.areas}','-log','runtime.log']
         with (out/'daemon.log').open('w') as log:
             result=subprocess.run(cmd,cwd=out,stdout=log,stderr=subprocess.STDOUT,timeout=600,creationflags=flags)

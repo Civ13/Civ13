@@ -18,6 +18,7 @@
 	var/filled = FALSE
 	var/potted_quinine = null	// quinine left in a potted cinchona; null means a whole plant
 	var/potted_bitecount = 0
+	var/list/potted_seed_strain = null
 
 /// Asks user which plastic plant to make and finishes pot S with the chosen look.
 /obj/structure/plant_pot/proc/finish_plastic_plant(obj/item/W, mob/user, obj/structure/plant_pot/S)
@@ -74,6 +75,27 @@
 	potted_quinine = C.reagents ? C.reagents.get_reagent_amount("quinine") : 0
 	potted_bitecount = C.bitecount
 
+/// Spends one held seed on a decorative plant and records its strain for trowel removal.
+/obj/structure/plant_pot/proc/commit_potted_seed(obj/item/stack/farming/seeds/seed, mob/user, turf/site, decorated_type, container_name, design_suffix = "")
+	if (QDELETED(src) || filled_type || filled || !site || loc != site || QDELETED(user) || user.incapacitated() || !Adjacent(user) || QDELETED(seed) || seed.loc != user || user.get_active_hand() != seed)
+		return
+	var/seed_name = seed.name
+	var/seed_type = seed.type
+	var/plant = seed.plant
+	var/list/strain = list("radiation" = seed.radiation)
+	for (var/field in crop_gene_fields())
+		strain[field] = seed.vars[field]
+	if (!seed.use(1))
+		return
+	var/obj/structure/plant_pot/replacement = new decorated_type(site)
+	replacement.anchored = anchored
+	replacement.icon_state = "[planttype][plant][design_suffix]"
+	replacement.desc = "A [container_name] with a purely decorative [plant] plant."
+	replacement.filled_type = seed_type
+	replacement.potted_seed_strain = strain
+	to_chat(user, "You finish [plantverb] the [seed_name]...")
+	qdel(src)
+
 // Trowel removal returns the potted plant as it went in: a partly eaten
 // cinchona keeps only the quinine it had left (issue 6972).
 /// Removes the planted plant from the pot and returns the item created, or null when empty.
@@ -87,6 +109,13 @@
 		if (potted_quinine > 0)
 			C.reagents.add_reagent("quinine", potted_quinine)
 		C.bitecount = potted_bitecount
+	if (istype(P, /obj/item/stack/farming/seeds) && islist(potted_seed_strain))
+		var/obj/item/stack/farming/seeds/seed = P
+		seed.radiation = potted_seed_strain["radiation"]
+		for (var/field in crop_gene_fields())
+			if (field in potted_seed_strain)
+				seed.vars[field] = potted_seed_strain[field]
+		seed.update_strain_name()
 	return P
 
 // Finishes a trowel choice only while the same pot and held tool are still available.
@@ -265,18 +294,10 @@
 				to_chat(user, "<span class = 'warning'>You need to remove the current plant first with the trowel before you [plantverb] this.</span>")
 				return
 
+			var/turf/site = get_turf(src)
 			to_chat(user, "You start [plantverb] the [WS.name]...")
 			if (do_after(user, 15, src))
-				to_chat(user, "You finish [plantverb] the [WS.name]...")
-				var/obj/structure/plant_pot/clay/light/filled/S = new /obj/structure/plant_pot/clay/light/filled(loc)
-				S.anchored = anchored
-				S.icon_state = "[planttype][WS.plant]"
-				S.desc = "A pot with a purely decorative [WS.plant] plant."
-				S.filled_type = WS.type
-				WS.amount -= 1
-				if (WS.amount <= 0)
-					qdel(WS)
-				qdel(src)
+				commit_potted_seed(WS, user, site, /obj/structure/plant_pot/clay/light/filled, "pot")
 				return
 
 	if (istype(W, /obj/item/stack/material/plastic))
@@ -397,26 +418,12 @@
 			var/turf/site = get_turf(src)
 			to_chat(user, "You start [plantverb] the [WS.name]...")
 			if (do_after(user, 15, src))
-				var/plant = WS.plant
-				var/seed_type = WS.type
 				var/design
-				if (plant == "coconut")
+				if (WS?.plant == "coconut")
 					design = WWinput(user, "What type of plant?", "Choose a plant type", null, list("Decorative Coconut Tree", "Wavy Coconut Tree", "Cancel"))
 					if (design != "Decorative Coconut Tree" && design != "Wavy Coconut Tree")
 						return
-				// The style picker can outlive the empty planter or the seed in hand.
-				if (QDELETED(src) || filled_type || filled || !site || loc != site || !Adjacent(user) || QDELETED(WS) || WS.loc != user || user.get_active_hand() != WS)
-					return
-				var/seed_name = WS.name
-				if (!WS.use(1))
-					return
-				var/obj/structure/plant_pot/medium_planter/clay/yellow/filled/S = new(site)
-				S.anchored = anchored
-				S.icon_state = "[planttype][plant][design == "Wavy Coconut Tree" ? "2" : ""]"
-				S.desc = "A planter with a purely decorative [plant] plant."
-				S.filled_type = seed_type
-				to_chat(user, "You finish [plantverb] the [seed_name]...")
-				qdel(src)
+				commit_potted_seed(WS, user, site, /obj/structure/plant_pot/medium_planter/clay/yellow/filled, "planter", design == "Wavy Coconut Tree" ? "2" : "")
 				return
 
 	if (istype(W, /obj/item/stack/material/plastic))

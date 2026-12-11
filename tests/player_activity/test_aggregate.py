@@ -1,11 +1,13 @@
 """Tests for tools/player_activity/aggregate.py on small sample region folders."""
 import datetime as dt
 import json
+import os
 import pathlib
 import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools' / 'player_activity'))
@@ -176,6 +178,44 @@ class HostSideJob(unittest.TestCase):
             self.assertIn('Active players: 1 today', result['text'])
             json.dumps(result)
             self.assertEqual(shard_group.player_activity_report(group)['read'], 0)
+
+    def test_launcher_report_checks_each_archive_folder_once(self):
+        sys.path.insert(0, str(ROOT / 'scripts' / 'shard-group'))
+        import shard_group
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            group = {'root': str(root), 'regions': [{'id': 'gaia'}, {'id': 'europe'}]}
+            now = int(dt.datetime.now(dt.timezone.utc).timestamp())
+            folders = []
+            for region in group['regions']:
+                for days_ago in range(1, 4):
+                    day = (dt.date.today() - dt.timedelta(days=days_ago)).isoformat()
+                    path = write(root / region['id'], day, [{'e': 'join', 's': 600, 'a': 'fixture-player'}])
+                folders.append(path.parent / 'read')
+            self.assertEqual(shard_group.player_activity_report(group, now=now)['read'], 6)
+            expired = []
+            recent = []
+            for folder in folders:
+                path = folder / 'expired-fixture.jsonl.gz'
+                path.touch()
+                os.utime(path, (now - 8 * DAY, now - 8 * DAY))
+                expired.append(path)
+                recent.extend(copy for copy in folder.glob('*.jsonl.gz') if copy != path)
+
+            scans = []
+            glob = pathlib.Path.glob
+
+            def record_glob(folder, pattern):
+                if pattern == '*.jsonl.gz':
+                    scans.append(folder)
+                return glob(folder, pattern)
+
+            with mock.patch.object(pathlib.Path, 'glob', record_glob):
+                self.assertEqual(shard_group.player_activity_report(group, now=now)['read'], 0)
+
+            self.assertCountEqual(scans, folders)
+            self.assertTrue(all(not path.exists() for path in expired))
+            self.assertTrue(all(path.is_file() for path in recent))
 
     def test_supervise_calls_it(self):
         source = (ROOT / 'scripts/shard-group/shard_group.py').read_text(encoding='utf-8')

@@ -27,9 +27,17 @@
 		failures += caption_check(lines.len == 2 && "[lines[1]][lines[2]]" == "船船船船船船船船船船船船船船船船船船船船船船船船船船船船船船", "A long unbroken word can wrap without splitting UTF-8 bytes")
 		lines = speech_caption_lines("Look at the ship on the left. It has already set sail and probably will not be back until tomorrow.")
 		failures += caption_check(lines.len == 2 && copytext_char(lines[2], -1) == "…", "Caption overflow is marked, with no third line")
+		var/mob/caption_speaker/speaker = new
+		failures += caption_check(speaker.say_test("Café?") == "1", "Accented questions select the question bubble")
+		failures += caption_check(speaker.say_test("<span><b>Go!!</b></span>") == "2", "Styled exclamations select the exclamation bubble")
+		failures += caption_check(speaker.say_quote("船?") == "asks", "Multibyte questions keep their speech verb")
+		failures += caption_check(speaker.say_test("Café.") == "0", "Accented statements select the ordinary bubble")
 		text2file(json_encode(list("failures" = failures)), "result.json")
 		del(world)
 
 /proc/caption_check(condition, label)
 	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
 	return condition ? 0 : 1
+
+/mob/caption_speaker/New()
+	return

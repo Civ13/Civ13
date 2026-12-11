@@ -56,22 +56,24 @@
 		field_finds.Cut(CONTEXT_FINDS_MAX + 1)
 
 // Saved with the body and carried between regions: newest first, each
-// list("n" = name, "r" = region id, "x", "y", "z").
+// list("n" = name, "r" = region id, "x", "y", "z", "s" = storey). Older places have no "s".
 /mob/living/human/var/list/remembered_places = null
 
-/// Remembers T under name, replacing a place of the same name or one within CONTEXT_FIND_SAME tiles. Returns null or why not.
-/mob/living/human/proc/remember_place(name, turf/T)
+/// Remembers T on the given storey, replacing a place of the same name or a nearby place on the same floor. Returns null or why not.
+/mob/living/human/proc/remember_place(name, turf/T, storey = null)
 	if (!istype(T))
 		return "You are nowhere to remember."
 	name = istext(name) ? trim(copytext(strip_html_properly(name), 1, CONTEXT_PLACE_NAME_MAX + 1)) : ""
 	if (!length(name))
 		return "Name the place first."
+	if (isnull(storey) && T == get_turf(src))
+		storey = storey_of(src)
 	var/region = context_travel_region_id()
 	LAZYINITLIST(remembered_places)
 	for (var/list/P in remembered_places.Copy())
-		if (P["n"] == name || (P["r"] == region && P["z"] == T.z && abs(P["x"] - T.x) <= CONTEXT_FIND_SAME && abs(P["y"] - T.y) <= CONTEXT_FIND_SAME))
+		if (P["n"] == name || (P["r"] == region && P["z"] == T.z && isnum(P["s"]) && P["s"] == storey && abs(P["x"] - T.x) <= CONTEXT_FIND_SAME && abs(P["y"] - T.y) <= CONTEXT_FIND_SAME))
 			remembered_places -= list(P)
-	remembered_places.Insert(1, list(list("n" = name, "r" = region, "x" = T.x, "y" = T.y, "z" = T.z)))
+	remembered_places.Insert(1, list(list("n" = name, "r" = region, "x" = T.x, "y" = T.y, "z" = T.z, "s" = storey)))
 	if (remembered_places.len > CONTEXT_PLACES_MAX)
 		remembered_places.Cut(CONTEXT_PLACES_MAX + 1)
 	return null
@@ -86,7 +88,10 @@
 			break
 		if (!istext(P["n"]) || !length(P["n"]) || !istext(P["r"]) || !isnum(P["x"]) || !isnum(P["y"]) || !isnum(P["z"]))
 			continue
-		out += list(list("n" = copytext(P["n"], 1, CONTEXT_PLACE_NAME_MAX + 1), "r" = copytext(P["r"], 1, 41), "x" = round(P["x"]), "y" = round(P["y"]), "z" = round(P["z"])))
+		var/list/place = list("n" = copytext(P["n"], 1, CONTEXT_PLACE_NAME_MAX + 1), "r" = copytext(P["r"], 1, 41), "x" = round(P["x"]), "y" = round(P["y"]), "z" = round(P["z"]))
+		if (isnum(P["s"]))
+			place["s"] = round(P["s"])
+		out += list(place)
 	return out.len ? out : null
 
 /// Returns this world's region id, or "" off the shard group.
@@ -289,7 +294,8 @@
 	if (!R || !R.goal || !islist(R.path))
 		return null
 	var/dist = get_dist(owner, R.goal)
-	return list("dir" = way(R.goal), "dist" = measured(dist, has_compass()), "rough" = context_travel_rough(dist), "steps" = max(0, R.path.len - R.index + 1))
+	return list("dir" = way(R.goal), "floor" = context_place_floor(storey_of(owner), R.goal_storey),
+		"dist" = measured(dist, has_compass()), "rough" = context_travel_rough(dist), "steps" = R.left())
 
 // The edges of this land that lead on, on the level crossings are walked:
 // which way, how far to the border and the land beyond.
@@ -338,6 +344,19 @@
 			"dist" = at ? measured(get_dist(owner, at), compass) : -1,
 			"rough" = at ? context_travel_rough(get_dist(owner, at)) : ""))
 
+/// Gives the vertical part of a remembered place's bearing on this map level.
+/proc/context_place_floor(current, saved)
+	if (!isnum(saved))
+		return "storey unknown"
+	if (saved == AIRCRAFT_SKY_STOREY)
+		return "in the sky"
+	if (current == saved)
+		return null
+	if (current == AIRCRAFT_SKY_STOREY)
+		return "below you"
+	var/steps = abs(saved - current)
+	return "[steps] storey\s [saved > current ? "up" : "down"]"
+
 /// Returns the places the owner remembers, newest first, with the way to each one in this land.
 /obj/context_travel_survey/proc/places()
 	. = list()
@@ -346,6 +365,7 @@
 	var/turf/T = get_turf(owner)
 	var/region = context_travel_region_id()
 	var/compass = has_compass()
+	var/current_storey = storey_of(owner)
 	var/i = 0
 	for (var/list/P in owner.remembered_places)
 		i++
@@ -354,6 +374,7 @@
 		. += list(list(
 			"i" = i,
 			"name" = P["n"],
+			"floor" = at ? context_place_floor(current_storey, P["s"]) : null,
 			"where" = at ? way(at) : (P["r"] != region && shard_group ? "[shard_group.region_name(P["r"])]" : "elsewhere"),
 			"dist" = at ? measured(get_dist(owner, at), compass) : -1,
 			"rough" = at ? context_travel_rough(get_dist(owner, at)) : ""))
@@ -397,11 +418,12 @@
 			return null
 		if ("remember")
 			var/turf/at = get_turf(owner)
+			var/storey = storey_of(owner)
 			if (isnull(value)) // the window's REMEMBER key: ask for the name here
 				value = player_input(owner, "What do you call this place?", "Remember this place", null, "text", null, TRUE)
 				if (isnull(value) || !mfd_usable(owner))
 					return null
-			return owner.remember_place(value, at)
+			return owner.remember_place(value, at, storey)
 		if ("goplace", "unremember")
 			var/n = text2num(value)
 			if (!owner.remembered_places || !isnum(n) || n < 1 || n > owner.remembered_places.len)
@@ -418,7 +440,12 @@
 			var/turf/goal = locate(P["x"], P["y"], P["z"])
 			if (!goal)
 				return "That place is gone."
-			owner.click_route_to(goal)
+			var/atom/destination = goal
+			if (isnum(P["s"]) && P["s"] != 0)
+				destination = loft_at(goal, P["s"])
+				if (!destination)
+					return "There is no floor to walk to at that place."
+			owner.click_route_to(destination)
 			return null
 	return "Nothing answers."
 

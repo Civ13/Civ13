@@ -132,6 +132,7 @@
 	reagents.remove_reagent("cream", counts[2] * CHURN_CREAM)
 	reagents.add_reagent("buttermilk", counts[1] * CHURN_MILK_BUTTERMILK + counts[2] * CHURN_CREAM_BUTTERMILK)
 	var/turf/T = get_turf(src)
+	var/output_storey = storey_of_own(src)
 	. = list()
 	var/salted = 0
 	for (var/i = 1, i <= pats, i++)
@@ -142,6 +143,8 @@
 			salted++
 		else
 			B = new /obj/item/weapon/reagent_containers/food/snacks/butter(T)
+		if (output_storey)
+			B.loft_item_put_up(output_storey)
 		. += B
 	if (user)
 		to_chat(user, SPAN_NOTICE("The butter gathers. You lift out [pats == 1 ? "a pat" : "[pats] pats"] of [salted == pats ? "salted " : ""]butter[salted && salted < pats ? ", [salted] of them salted" : ""], leaving the buttermilk."))

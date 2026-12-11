@@ -171,7 +171,8 @@
 
 /obj/item/weapon/gun/attack(atom/A, mob/living/user, def_zone)
 	var/mob/living/human/H = user
-	if (istype(H) && (H.faction_text == INDIANS) && (map && (!map.ID == MAP_AFRICAN_WARLORDS || !map.ID == MAP_TADOJSVILLE)))
+	// Native factions can't use guns up close, except where INDIANS stands for a modern armed faction.
+	if (istype(H) && (H.faction_text == INDIANS) && map && !(map.ID in list(MAP_AFRICAN_WARLORDS, MAP_TADOJSVILLE, MAP_EAST_LOS_SANTOS)))
 		to_chat(user, SPAN_DANGER("You have no idea how this thing works."))
 		return
 	if (A == user)

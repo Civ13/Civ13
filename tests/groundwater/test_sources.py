@@ -74,7 +74,8 @@ class GeothermalGroundSources(unittest.TestCase):
         self.assertIn('#include "code\\modules\\1713\\geothermal_ground.dm"', read('civ13.dme'))
         self.assertIn('var/global/list/geothermal_heat_cache\n', self.GEO)
         self.assertIn('LAZYINITLIST(geothermal_heat_cache)', self.GEO)
-        for define in ('GEOTHERMAL_CELL', 'GEOTHERMAL_SALT', 'GEOTHERMAL_STOREY_WARMTH', 'GEOTHERMAL_BATH_WARMTH'):
+        for define in ('GEOTHERMAL_CELL', 'GEOTHERMAL_SALT', 'GEOTHERMAL_STOREY_WARMTH', 'GEOTHERMAL_DEPTH_WARMTH',
+                       'GEOTHERMAL_DEPTH_STOREYS', 'GEOTHERMAL_BATH_WARMTH'):
             self.assertIn('#undef ' + define, self.GEO)
 
     def test_hooks(self):

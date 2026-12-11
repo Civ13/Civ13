@@ -28,8 +28,14 @@
 
 	// merging bundles
 	else if (istype(W, /obj/item/weapon/paper_bundle))
-		user.drop_from_inventory(W)
-		for (var/obj/O in W)
+		var/obj/item/weapon/paper_bundle/source = W
+		user.drop_from_inventory(source)
+		// Browse order can differ from contents after Insert before or Insert after.
+		var/list/ordered = islist(source.pages) ? source.pages.Copy() : list()
+		ordered |= source.contents
+		for (var/obj/O in ordered)
+			if (O.loc != source)
+				continue
 			O.loc = src
 			O.add_fingerprint(usr)
 			pages.Add(O)
@@ -58,7 +64,7 @@
 
 	pages.Insert(index, sheet)
 
-	if (index <= page)
+	if (pages.len > 1 && index <= page)
 		page++
 
 /// Tries to set the bundle alight with flame source P held by user, or fails with a message.
@@ -99,6 +105,12 @@
 /// Shows user the current page of the bundle in a browser window.
 /obj/item/weapon/paper_bundle/proc/show_content(mob/user as mob)
 	var/dat
+	if (!pages.len)
+		to_chat(user, SPAN_NOTICE("The bundle is empty."))
+		return
+	// Older bundles can have the cursor one past the last sheet after clipping.
+	if (page == pages.len + 1)
+		page = 1
 	var/obj/item/weapon/W
 	if (page <= pages.len && pages[page])
 		W = pages[page]
@@ -206,13 +218,17 @@
 	var/mob/user = usr
 	if (!user)
 		return
-	if (src in user.contents)
-		user.set_using_object(src)
-		if (href_list["remove"])
+	var/carried = (src in user.contents)
+	var/turn_in_folder = (href_list["next_page"] || href_list["prev_page"]) && \
+		paper_document_held_folder(loc) && loc.loc == user && !user.stat && !user.restrained()
+	if (carried || turn_in_folder)
+		if (carried)
+			user.set_using_object(src)
+		if (carried && href_list["remove"])
 			browser_remove_page(user, locate(href_list["remove"]))
-		else if (href_list["insert_before"])
+		else if (carried && href_list["insert_before"])
 			browser_insert_page(user, locate(href_list["insert_before"]), FALSE)
-		else if (href_list["insert_after"])
+		else if (carried && href_list["insert_after"])
 			browser_insert_page(user, locate(href_list["insert_after"]), TRUE)
 		else if (href_list["next_page"])
 			if (page != pages.len)
@@ -235,7 +251,7 @@
 
 	var/n_name = sanitizeSafe(player_input(usr, "What would you like to label the bundle?", "Bundle Labelling", null, "text", null, FALSE), MAX_NAME_LEN)
 	if ((loc == usr || loc.loc && loc.loc == usr) && usr.stat == FALSE)
-		name = "[(n_name ? text("[n_name]") : "paper")]"
+		name = n_name ? n_name : initial(name)
 	add_fingerprint(usr)
 	return
 
@@ -268,7 +284,7 @@
 		qdel(src)
 
 /obj/item/weapon/paper_bundle/update_icon()
-	if (pages[1])
+	if (pages.len && pages[1])
 		var/obj/item/weapon/paper/P = pages[1]
 		icon_state = P.icon_state
 		overlays = P.overlays

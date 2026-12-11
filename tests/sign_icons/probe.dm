@@ -17,6 +17,9 @@
 /mob/living/human/sign_probe/New()
 	return
 
+/obj/structure/sign/exit/east_probe
+	dir = EAST
+
 /datum/agent_character/sign_probe
 	var/switch_hands_at_prompt = FALSE
 
@@ -77,6 +80,19 @@ var/sign_probe_runtime_error = FALSE
 		agent_characters[builder] = prompt
 		sign_refasten_check(/obj/structure/sign/signpost/everywhere, "A signpost pointing to the nearby towns.", 4, site, builder, tool, prompt)
 		sign_refasten_check(/obj/structure/sign/signpost, "<b>East:</b> Market", 1, locate(6, 6, 1), builder, tool, prompt)
+		var/turf/exit_site = locate(5, 5, 1)
+		builder.forceMove(exit_site)
+		var/obj/structure/sign/exit/east_probe/exit = new(exit_site)
+		tool.resolve_attackby(exit, builder)
+		var/obj/item/sign/loose_exit = locate() in exit_site
+		sign_check(loose_exit && loose_exit.dir == EAST, "the loose exit sign retains its east arrow")
+		if (loose_exit)
+			loose_exit.Move(get_step(exit_site, SOUTH), SOUTH)
+			prompt.pending_choice = "North"
+			prompt.pending_choice_until = world.time + 100
+			tool.resolve_attackby(loose_exit, builder)
+			var/obj/structure/sign/mounted_exit = locate() in exit_site
+			sign_check(mounted_exit && mounted_exit.dir == EAST && mounted_exit.pixel_y == 32 && mounted_exit.desc == "Exit to the right.", "the moved exit sign still points east when mounted on the north wall")
 		var/turf/last_site = locate(3, 6, 1)
 		builder.forceMove(last_site)
 		var/obj/item/sign/loose = new(last_site)

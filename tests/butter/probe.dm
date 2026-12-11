@@ -41,6 +41,8 @@ var/butter_runtime_error = FALSE
 		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		butter_churn_checks()
+		butter_churn_loft_check(FALSE)
+		butter_churn_loft_check(TRUE)
 		butter_salt_checks()
 		butter_spread_checks()
 		butter_spread_loft_checks()
@@ -55,7 +57,7 @@ var/butter_wait_ok = TRUE
 var/mob/butter_second_worker
 var/butter_second_result
 var/butter_wait_calls = 0
-/obj/item/weapon/reagent_containers/glass/butter_churn/churn_wait(mob/user)
+/obj/item/weapon/reagent_containers/glass/butter_churn/probe/churn_wait(mob/user)
 	butter_wait_calls++
 	if (butter_second_worker)
 		var/mob/second = butter_second_worker
@@ -72,7 +74,7 @@ var/butter_wait_calls = 0
 /proc/butter_churn_checks()
 	var/turf/stand = locate(3, 3, 1)
 	var/mob/living/human/butter_probe/H = new(stand)
-	var/obj/item/weapon/reagent_containers/glass/butter_churn/C = new(locate(4, 3, 1))
+	var/obj/item/weapon/reagent_containers/glass/butter_churn/probe/C = new(locate(4, 3, 1))
 	var/turf/CT = get_turf(C)
 	C.reagents.add_reagent("milk", 25)
 	C.flags &= ~OPENCONTAINER
@@ -230,3 +232,35 @@ var/butter_wait_calls = 0
 	for (var/obj/item/I in stand)
 		qdel(I)
 	qdel(H)
+
+/proc/butter_churn_loft_check(held)
+	var/turf/stand = locate(20, held ? 21 : 20, 1)
+	var/turf/site = held ? stand : get_step(stand, EAST)
+	var/obj/structure/loft/standing_floor = new(stand)
+	standing_floor.storey = 2
+	standing_floor.hide_level = storey_hide_level(2)
+	if (!held)
+		var/obj/structure/loft/churn_floor = new(site)
+		churn_floor.storey = standing_floor.storey
+		churn_floor.hide_level = standing_floor.hide_level
+	var/mob/living/human/butter_probe/worker = new(stand)
+	worker.loft_floor = standing_floor
+	var/obj/item/weapon/reagent_containers/glass/butter_churn/churn = new(site)
+	if (held)
+		worker.put_in_hands(churn)
+	else
+		churn.loft_item_put_up(standing_floor.storey)
+	churn.reagents.add_reagent("cream", 30)
+	churn.reagents.add_reagent("sodiumchloride", 1)
+	churn.attack_self(worker)
+	var/position = held ? "held" : "placed"
+	butter_check((!held || churn.loc == worker) && storey_of(churn) == 2 && worker.Adjacent(churn) && !churn.is_open_container(), "[position] churn is closed and reachable upstairs")
+	churn.AltClick(worker)
+	var/obj/item/weapon/reagent_containers/food/snacks/butter/salted/salted = locate() in site
+	var/obj/item/weapon/reagent_containers/food/snacks/butter/plain
+	for (var/obj/item/weapon/reagent_containers/food/snacks/butter/pat in site)
+		if (!pat.salted_meat)
+			plain = pat
+			break
+	butter_check(salted && plain && !churn.reagents.get_reagent_amount("cream") && churn.reagents.get_reagent_amount("buttermilk") == 10, "[position] churn completes the normal timed batch")
+	butter_check(salted && plain && storey_of(salted) == 2 && storey_of(plain) == 2 && worker.Adjacent(salted) && worker.Adjacent(plain), "[position] churn leaves both pats within reach on its floor")
