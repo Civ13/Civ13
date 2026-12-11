@@ -18,8 +18,10 @@ nothing is saved.
 ## What it changes
 
 - Every storey under hot ground is warmer: `ground_storey_temperature` takes
-  the turf and adds 6 C per level of heat two storeys down and deeper, half
-  that on the first storey down. Cellars, galleries and earth tubes
+  the turf and adds 6 C per level of heat two storeys down, half that on the
+  first storey down. Deeper rock is hotter: each storey below the second adds
+  1 C more per level of heat, down to storey -8 (12 C per level, so 36 C over
+  scalding ground), and stays there below. Cellars, galleries and earth tubes
   (`ground_heat.dm`, the room's first turf) all use it, so earth tubes on hot
   ground warm a room or greenhouse.
 - Washing at a spring, puddle, waterhole or dug well there warms the washer
@@ -29,5 +31,4 @@ nothing is saved.
 
 ## Not built yet
 
-Natural gas, strata beds, more heat with depth, props and subsidence, cave
-life (phase 2d, later slices).
+Natural gas, strata beds, props and subsidence, cave life (phase 2d, later slices).

@@ -9,8 +9,8 @@
 // rock faces dug there are warm to the touch.
 //
 // What it changes:
-// - Every storey under hot ground is warmer (ground_storey_temperature,
-//   cool_cellars.dm): galleries, cellars and the earth tubes that draw on them
+// - Every storey under hot ground is warmer, and more so the deeper it lies
+//   (ground_storey_temperature, cool_cellars.dm): galleries, cellars and the earth tubes that draw on them
 //   (ground_heat.dm), so earth tubes on hot ground warm a room or a greenhouse.
 // - Washing at a spring, puddle or well there warms you through: a hot bath.
 // - A geothermal well head (steam_stations.dm) works on hot or scalding ground.
@@ -19,7 +19,9 @@
 
 #define GEOTHERMAL_CELL 32
 #define GEOTHERMAL_SALT 9137
-#define GEOTHERMAL_STOREY_WARMTH 6 // degrees C each level of heat adds two storeys down and deeper
+#define GEOTHERMAL_STOREY_WARMTH 6 // degrees C each level of heat adds two storeys down
+#define GEOTHERMAL_DEPTH_WARMTH 1   // more degrees C each level of heat adds per storey below that
+#define GEOTHERMAL_DEPTH_STOREYS 6  // storeys below the second that keep getting hotter (to storey -8)
 #define GEOTHERMAL_BATH_WARMTH 4   // degrees C a wash in warm water brings the body toward normal
 
 // Heat of each cell once worked out, by "x,y"; runtime only and lazy.
@@ -48,7 +50,11 @@ var/global/list/geothermal_heat_cache
 	if (!heat)
 		return 0
 	// The first storey down feels half of it.
-	return storey >= -1 ? heat * GEOTHERMAL_STOREY_WARMTH / 2 : heat * GEOTHERMAL_STOREY_WARMTH
+	if (storey >= -1)
+		return heat * GEOTHERMAL_STOREY_WARMTH / 2
+	// Deeper rock lies nearer the heat: hotter each storey down to storey -8, then steady.
+	var/deeper = min(GEOTHERMAL_DEPTH_STOREYS, -2 - storey)
+	return heat * (GEOTHERMAL_STOREY_WARMTH + deeper * GEOTHERMAL_DEPTH_WARMTH)
 
 /// Returns a word for the heat of the ground: warm, hot or scalding, or null.
 /proc/geothermal_heat_word(heat)
@@ -95,4 +101,6 @@ var/global/list/geothermal_heat_cache
 #undef GEOTHERMAL_CELL
 #undef GEOTHERMAL_SALT
 #undef GEOTHERMAL_STOREY_WARMTH
+#undef GEOTHERMAL_DEPTH_WARMTH
+#undef GEOTHERMAL_DEPTH_STOREYS
 #undef GEOTHERMAL_BATH_WARMTH
