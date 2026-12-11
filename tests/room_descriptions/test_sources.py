@@ -85,7 +85,7 @@ class RoomDescriptionSource(unittest.TestCase):
         step = self.core.split("/mob/living/human/proc/room_description_step()", 1)[1].split("\n/", 1)[0]
         self.assertIn("place_landmark_step() // place_landmarks.dm", step)
         walk = landmarks.split("/mob/living/human/proc/place_landmark_step()", 1)[1].split("\n/", 1)[0]
-        self.assertIn("place_landmark_reach[loc]", walk)
+        self.assertIn("place_landmark_reach[place_landmark_reach_key(get_turf(src), storey_of(src))]", walk)
         self.assertNotIn("place_landmarks_near(", walk)
         # Landmark indexes stay lazy (civ13-global-init-limit).
         self.assertIn("var/global/list/place_landmarks = null", landmarks)

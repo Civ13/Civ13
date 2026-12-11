@@ -3980,6 +3980,7 @@ SUITES = {
                          'code/game/objects/structures/faction_work_orders.dm')},
     'room_descriptions': {'files': ('tests/room_descriptions/test_sources.py',),
         'paths': ('tests/room_descriptions/', 'code/modules/1713/room_descriptions.dm',
+                  'code/modules/1713/place_landmarks.dm',
                   'code/modules/1713/room_descriptions_view.dm', 'config/region_look_around.json'),
         'shared_paths': ('code/__defines/chat.dm', 'interface/chat/chat.html',
                          'code/game/mob/living/carbon/human/human.dm')},
