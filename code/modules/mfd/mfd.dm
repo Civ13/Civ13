@@ -19,6 +19,7 @@
 #define MFD_WINDOW "vehicle_mfd"
 #define MFD_SLOTS 2        // displays one player may have open at once
 #define MFD_STEP 5         // deciseconds between readings
+#define MFD_REPEAT 50      // resend a steady reading after five seconds
 #define MFD_ORDER_GAP 2    // deciseconds between orders from one display: a held key repeats no faster
 #define MFD_SIZE "900x640"
 
@@ -81,6 +82,8 @@
 	var/list/settings = null
 	var/timer = null
 	var/last_order = -100
+	var/last_reading_json = null
+	var/last_reading_sent = 0
 
 /datum/vehicle_mfd/Destroy()
 	if (timer)
@@ -139,9 +142,16 @@
 	R["d"] = page ? source.mfd_reading(page, viewer, src) : list()
 	return R
 
-/// Sends a reading to the window.
-/datum/vehicle_mfd/proc/send()
-	viewer << output(list2params(list(json_encode(reading()))), "[window()].browser:mfdData")
+/// Sends a reading to the window. Only timer-driven identical readings can be skipped.
+/datum/vehicle_mfd/proc/send(force = TRUE)
+	var/json = json_encode(reading())
+	if (!force && json == last_reading_json && world.time - last_reading_sent < MFD_REPEAT)
+		return
+	// The browser can still be loading when a reading goes out. Resend a
+	// steady reading periodically, and always answer page changes and orders.
+	last_reading_json = json
+	last_reading_sent = world.time
+	viewer << output(list2params(list(json)), "[window()].browser:mfdData")
 
 /// Shows a line of text in the window.
 /datum/vehicle_mfd/proc/say(text)
@@ -153,13 +163,13 @@
 		show_browse(viewer, null, "window=[window()]")
 	qdel(src)
 
-/// The timed reading: sends one and waits for the next, or shuts the display.
+/// Polls for a changed reading, or shuts the display.
 /datum/vehicle_mfd/proc/tick()
 	timer = null
 	if (!usable())
 		close()
 		return
-	send()
+	send(FALSE)
 	timer = addtimer(CALLBACK(src, PROC_REF(tick)), MFD_STEP, TIMER_STOPPABLE)
 
 // Opens a display of source for M. slot 0 takes the first free one; a page
@@ -260,5 +270,6 @@
 #undef MFD_WINDOW
 #undef MFD_SLOTS
 #undef MFD_STEP
+#undef MFD_REPEAT
 #undef MFD_ORDER_GAP
 #undef MFD_SIZE

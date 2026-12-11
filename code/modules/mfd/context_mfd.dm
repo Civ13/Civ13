@@ -195,7 +195,7 @@
 		close()
 		return
 	follow()
-	send()
+	send(FALSE)
 	timer = addtimer(CALLBACK(src, PROC_REF(tick)), MFD_CONTEXT_STEP, TIMER_STOPPABLE)
 
 /datum/vehicle_mfd/context/Topic(href, list/href_list)
