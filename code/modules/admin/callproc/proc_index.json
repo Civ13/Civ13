@@ -16536,7 +16536,7 @@
 ":exercise_can_build": ["mob/living/human/H, result_type", "Returns TRUE when H may build result_type, checking consciousness, era and crafting skill for exercise gear."],
 ":exercise_gear": ["result_type", "Returns TRUE when result_type is any kind of exercise equipment."],
 ":exercise_modern_gear": ["result_type", "Returns TRUE when result_type is modern exercise equipment such as a barbell or treadmill."],
-":exercise_recipe_era": ["result_type", "Returns TRUE when the current map era allows building the exercise item result_type."],
+":exercise_recipe_era": ["result_type", "Returns TRUE when the map permits this exercise item, including current non-Persistence era limits."],
 ":exercise_time": ["", "Returns the current world time used for exercise timing."],
 ":expedition_account_claimant": ["account", "Returns the personal claimant id for an account, or null."],
 ":expedition_land_ask": ["op, by, owner = null", "Sends a land request op by user to the transfer bridge. Returns TRUE on success."],
