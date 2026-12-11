@@ -161,6 +161,44 @@
 	qdel(A)
 	qdel(W)
 
+// A toolsmith on loft boards can use only an anvil on those boards.
+/proc/run_toolsmith_storey_checks(mob/living/human/component_ci/H, turf/T)
+	map.civilizations = TRUE
+	map.ordinal_age = 2
+	H.ci_crafting = 2
+	H.may_do_after = TRUE
+	H.l_hand = null
+	H.r_hand = null
+	var/turf/next = locate(2, 1, 1)
+	var/obj/structure/loft/bench_floor = new(T)
+	var/obj/structure/loft/anvil_floor = new(next)
+	H.loft_floor = bench_floor
+	var/obj/structure/component_workbench/toolsmith/W = new(T)
+	W.storey_fitting_put(1)
+	W.assembly_time = 1
+	var/obj/item/stack/material/iron/iron = new(W, 4, FALSE)
+	var/obj/item/stack/material/wood/wood = new(W, 2, FALSE)
+	var/obj/structure/anvil/ground = new(next)
+	component_check(!W.find_anvil() && !W.ready_count("Hatchet"), "loft toolsmith cannot select the anvil downstairs")
+	if (!W.ready_count("Hatchet"))
+		component_check(!W.assemble(H) && iron.amount == 4 && wood.amount == 2, "no local anvil leaves stock untouched")
+	else
+		component_check(FALSE, "downstairs anvil incorrectly makes a loft batch ready")
+	var/obj/structure/anvil/upper = new(next)
+	upper.storey_fitting_put(1)
+	component_check(W.find_anvil() == upper && W.ready_count("Hatchet") == 1, "same-storey anvil wins over one directly below")
+	component_check(W.assemble(H) == 1 && iron.amount == 1 && wood.amount == 1, "same-storey assembly charges each input once")
+	var/obj/item/weapon/material/hatchet/output
+	for (var/obj/item/weapon/material/hatchet/M in T)
+		if (storey_of(M) == 1)
+			output = M
+	component_check(output && output.loc == T, "completed tool lands on the bench's floor")
+	if (output)
+		qdel(output)
+	H.loft_floor = null
+	for (var/atom/movable/A in list(upper, ground, W, bench_floor, anvil_floor))
+		qdel(A)
+
 // Casting foundry: molten metal from a kiln pot, gated by age and research.
 /proc/run_foundry_checks(mob/living/human/component_ci/H, turf/T)
 	map.civilizations = TRUE

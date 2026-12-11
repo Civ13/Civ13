@@ -242,8 +242,9 @@
 	return list(/obj/item/stack/material/copper = "copper", /obj/item/stack/material/bronze = "bronze", /obj/item/stack/material/iron = "iron", /obj/item/stack/material/steel = "steel")
 
 /obj/structure/component_workbench/toolsmith/proc/find_anvil()
+	var/storey = storey_of(src)
 	for (var/obj/structure/anvil/A in range(1, src))
-		if (A.anchored && !QDELETED(A)) return A
+		if (A.anchored && !QDELETED(A) && storey_of(A) == storey) return A
 
 // Exact smelted sheet types only; relabelled subtypes and ores are refused.
 /obj/structure/component_workbench/toolsmith/proc/metal_name(obj/item/I)
@@ -328,6 +329,7 @@
 	if (trial_craft_ruined(H, "[result_type]")) return null
 	note_craft_practice(H, "[result_type]")
 	var/obj/item/made = new result_type(get_turf(src), metal_kind)
+	storey_fitting_settle(made, H)
 	apply_maker_quality(H, made) // crafting_quality.dm
 	return made
 
