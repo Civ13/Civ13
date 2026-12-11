@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+EXPECTED_CHECKS = 28
 WANTED = ['civ13.dme', 'code', 'icons', 'sound', 'UI', 'interface', 'config', 'tests/window_fittings']
 
 
@@ -39,6 +40,18 @@ def isolate(stage):
     dme.write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
+def verify_result(work, returncode):
+    if returncode:
+        raise ValueError(f'DreamDaemon exited with status {returncode}')
+    result = (work / 'result.txt').read_text(encoding='utf-8').strip()
+    if result != 'PASS':
+        raise ValueError(result or 'empty result.txt')
+    receipt = json.loads((work / 'receipt.json').read_text(encoding='utf-8'))
+    if not isinstance(receipt, dict) or receipt.get('checks') != EXPECTED_CHECKS or receipt.get('error', 'missing') is not None:
+        raise ValueError(f'Expected {EXPECTED_CHECKS} completed checks without an error, got {receipt!r}')
+    return receipt
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--byond-bin', required=True, type=Path)
@@ -58,12 +71,16 @@ def main():
         if compiled.returncode != 0 or not re.search(r'\b0 errors, 0 warnings', compiled.stdout + compiled.stderr):
             print(compiled.stdout[-4000:], compiled.stderr[-4000:])
             return 1
-        subprocess.run([str(args.byond_bin / 'DreamDaemon'), 'civ13.dmb', '-trusted', '-invisible'],
-                       cwd=work, capture_output=True, timeout=300)
-        result = (work / 'result.txt').read_text(encoding='utf-8').strip() if (work / 'result.txt').exists() else 'FAIL no result'
-        receipt = json.loads((work / 'receipt.json').read_text(encoding='utf-8')) if (work / 'receipt.json').exists() else {}
-        print(result, json.dumps(receipt))
-        return 0 if result == 'PASS' else 1
+        daemon = subprocess.run([str(args.byond_bin / 'DreamDaemon'), 'civ13.dmb', 'none',
+                                 '-ip', '127.0.0.1', '-close', '-trusted', '-invisible'],
+                                cwd=work, capture_output=True, timeout=300)
+        try:
+            receipt = verify_result(work, daemon.returncode)
+        except (OSError, ValueError) as error:
+            print(f'FAIL: {error}')
+            return 1
+        print('PASS', json.dumps(receipt))
+        return 0
     finally:
         if args.keep:
             print(f'Kept {work}')

@@ -21,4 +21,7 @@ real humans, walls and window frames, checks
 - iron shutters are tougher;
 - no runtime errors.
 
+A pass requires a clean daemon exit and a receipt with all 28 checks and no recorded error.
+Use `--keep` to retain the staged world and its result files.
+
 It needs the pinned compiler (`bash scripts/cloud_byond_setup.sh`).
