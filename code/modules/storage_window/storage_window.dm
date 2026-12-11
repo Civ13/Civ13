@@ -25,8 +25,8 @@
 
 /mob/living/human
 	var/tmp/datum/storage_window/storage_window
-	// The container last clicked open or shut through its strip, and when.
-	var/tmp/obj/item/weapon/storage/storage_click_last
+	// Non-owning last-click cache. Opening the strip owns its state separately.
+	var/tmp/datum/weakref/storage_click_last
 	var/tmp/storage_click_time = 0
 	// Set once a double-click has opened the window, so the rest of that
 	// double-click (BYOND may send a Click and a DblClick) does nothing more.
@@ -47,7 +47,7 @@
 
 /// Returns TRUE when storage S was clicked again within the double click time.
 /mob/living/human/proc/storage_click_recent(obj/item/weapon/storage/S)
-	return S && storage_click_last == S && world.time - storage_click_time <= STORAGE_DOUBLE_CLICK_TIME
+	return S && world.time - storage_click_time <= STORAGE_DOUBLE_CLICK_TIME && storage_click_last?.resolve() == S
 
 /// Handles a click on storage S, deciding between opening the strip and the window on a double click.
 /mob/living/human/proc/storage_click(obj/item/weapon/storage/S)
@@ -57,7 +57,7 @@
 		storage_click_doubled = TRUE
 		// Without a window, the second click of a double-click does nothing.
 		return storage_window_possible() ? STORAGE_CLICK_WINDOW : STORAGE_CLICK_IGNORE
-	storage_click_last = S
+	storage_click_last = WEAKREF(S)
 	storage_click_time = world.time
 	storage_click_doubled = FALSE
 	return s_active == S ? STORAGE_CLICK_CLOSE : STORAGE_CLICK_OPEN
@@ -65,7 +65,7 @@
 // BYOND may report the second half of a double-click only as a DblClick on the
 // bag or on the structure holding it.
 /mob/living/human/DblClickOn(atom/A, params)
-	var/obj/item/weapon/storage/S = storage_click_last
+	var/obj/item/weapon/storage/S = storage_click_last?.resolve()
 	if (!A || !S || QDELETED(S) || (A != S && S.loc != A) || !storage_click_recent(S))
 		return ..()
 	if (storage_window_wanted())
