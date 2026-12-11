@@ -17,6 +17,7 @@ class FakeElement {
   get textContent() { return this.text + this.children.map(child => child.textContent).join(''); }
   set textContent(text) { this.text = text; this.children.length = 0; }
   get firstChild() { return this.children[0]; }
+  find(id) { return this.id === id ? this : this.children.map(child => child.find(id)).find(Boolean); }
   addEventListener(type, callback) { this.handlers.set(type, callback); }
   setAttribute() {}
   removeAttribute() {}
@@ -66,7 +67,10 @@ function poll() {
   entry[1].callback();
 }
 
-test('completed phone-panel actions stay complete through delayed responses', async () => {
+function loadPanel() {
+  elements.clear();
+  timers.clear();
+  requests.length = 0;
   const panel = join(__dirname, '..', 'WebPanel', 'www', 'panel.js');
   vm.runInNewContext(fs.readFileSync(panel, 'utf8'), {
     document, fetch, navigator: {}, window: { addEventListener() {}, confirm: () => true },
@@ -74,7 +78,12 @@ test('completed phone-panel actions stay complete through delayed responses', as
     setTimeout(callback, ms) { timers.set(++timerId, { callback, ms }); return timerId; },
     clearTimeout(id) { timers.delete(id); }
   });
-  const drain = () => new Promise(resolve => setImmediate(resolve));
+}
+
+const drain = () => new Promise(resolve => setImmediate(resolve));
+
+test('completed phone-panel actions stay complete through delayed responses', async () => {
+  loadPanel();
   const at = '2026-12-10T23:00:00Z';
   const receipt = { id: 'fixture-first', label: 'Start', target: 'test-region', at, result: 'running', message: 'Sent.' };
   const other = { ...receipt, id: 'fixture-second', label: 'Stop', at: '2026-12-10T22:59:00Z' };
@@ -123,4 +132,28 @@ test('completed phone-panel actions stay complete through delayed responses', as
   assert.match(getElement('toast-text').textContent, /Restart.*Done/);
   respond('/api/status', { ...board, receipts: [newDone, done, failed] });
   await drain();
+});
+
+test('the phone board shows successful save times in UTC per region', async () => {
+  loadPanel();
+  respond('/api/session', { paired: true, device: 'Fixture' });
+  await drain();
+  const north = { id: 'north', name: 'Fixture North', run: 'running', lastSave: '2026-12-09T08:06:00Z' };
+  const south = { id: 'south', name: 'Fixture South', run: 'running', lastSave: '2026-12-09T12:17:00Z' };
+  const east = { id: 'east', name: 'Fixture East', run: 'running', lastSave: null };
+  const west = { id: 'west', name: 'Fixture West', run: 'running' };
+  const card = index => getElement('content').find('region-' + index).textContent;
+  respond('/api/status', { regions: [north, south, east, west] });
+  await drain();
+  assert.match(card(0), /Fixture North.*Last successful save2026-12-09 08:06 UTC/);
+  assert.match(card(1), /Fixture South.*Last successful save2026-12-09 12:17 UTC/);
+  assert.match(card(2), /Fixture East.*Last successful saveUnavailable/);
+  assert.match(card(3), /Fixture West.*Last successful saveUnavailable/);
+
+  getElement('refresh').handlers.get('click')();
+  respond('/api/status', { regions: [{ ...south, run: 'stopped' }, { ...north, run: 'working' }, { ...west, lastSave: 'invalid date' }] });
+  await drain();
+  assert.match(card(0), /Fixture South.*Last successful save2026-12-09 12:17 UTC/);
+  assert.match(card(1), /Fixture North.*Last successful save2026-12-09 08:06 UTC/);
+  assert.match(card(2), /Fixture West.*Last successful saveUnavailable/);
 });

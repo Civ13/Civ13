@@ -327,6 +327,10 @@ var/global/list/airborne_aircraft = list()
 	// The cached load may have made the taxi loop start this check early.
 	if (require_roll && runway_roll < takeoff_distance())
 		return FALSE
+	// The last ground tile can spend the rest of the fuel.
+	if (require_roll && (!engine?.on || fuel_left() <= 0))
+		runway_roll = 0
+		return FALSE
 	// Broken blades or torn-through wings (aircraft_maintenance.dm).
 	var/why = flight_part_refusal()
 	if (why)

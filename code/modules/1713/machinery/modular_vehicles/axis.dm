@@ -88,9 +88,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 					return
 				else
 					W.update_icon()
-			do_move()
-			// Every tile driven wears the running gear (vehicle_wear.dm).
-			wear_running_gear()
+			if (do_move())
+				// Every tile driven wears the running gear (vehicle_wear.dm).
+				wear_running_gear()
 			// Boarding or unloading on the way changes the pace (vehicle_load.dm).
 			if (uses_load_factor() && currentspeed > 0)
 				var/loaded_delay = get_speed()

@@ -229,7 +229,36 @@ hard beds (limestone, marble, granite, basalt) stand unpropped.
   breaks in 0.3 of the time. The stone and ore broken out land at the miner's
   feet.
 - Soft-bed faces warn on examine (`rock_roof_warning`).
-- Subsidence of the land above is not built yet.
+
+## Subsidence of the land above
+
+`storey_rock_subsidence.dm`. A wide unpropped working in a soft bed close
+under the surface (storeys -3 to -5) lets the land over it settle.
+
+- A gallery tile is a wide working when its bed is soft, no mine support or
+  stone pillar on that storey stands within 2 tiles, and at least 7 of the 9
+  tiles round it (itself included) are dug: a hall, not a tunnel or a
+  two-wide drift (`rock_subsidence_wide`).
+- Each time a face breaks and the roof holds (no roof fall, no cavern
+  break-in, not fallen rock), `rock_subsidence_roll` takes the widest such
+  tile round it (`rock_subsidence_spot`) and moves the land over it one stage
+  with a chance of 30% at storey -3, 20% at -4 and 10% at -5
+  (`rock_subsidence_chance`). Miners there are told grit sifts down.
+- The first stage cracks the ground (`/obj/structure/land_subsidence`, stage
+  1): a warning only. The next sinks it into a shallow hollow (stage 2).
+- Where something is built on the land (a built wall, a wall or floor cover, a
+  roof, or a house storey; `rock_subsidence_building`) the building takes the
+  settling instead: covers lose 40% of their strength, a built wall takes 40%
+  of its material's integrity, and roofs and storeys round it are checked
+  again (`rock_subsidence_strike`). A part that breaks lets what it held come
+  down through the collapse queue (`building_collapse.dm`).
+- Only buildings collapse: the ground never opens into the workings, a
+  natural rock wall takes nothing, and the gallery stays as dug.
+- Examining the mark says whether wide workings under it are still unpropped
+  (`rock_subsidence_active`). Once they are held, a shovel levels it in 5
+  seconds. The mark is saved; its look follows its stage after a load.
+
+Test: `python3 tests/storey_subsidence/run.py --byond-bin <BYOND bin>`.
 
 ## Cave life
 
@@ -554,8 +583,7 @@ the 2b plan (divers, submarines, seabed works, then migration).
 
 ## Not built yet
 
-Subsidence of the land above; and the migration of existing caves
-and the sea layer (Gaia first, with every build and sleeping character carried
-over).
+Migration of existing caves and the sea layer (Gaia first, with every build
+and sleeping character carried over).
 
 Test: `python3 tests/storey_rock/run.py --byond-bin <BYOND bin>`.

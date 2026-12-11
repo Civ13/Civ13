@@ -2,8 +2,8 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 10
-	maxy = 10
+	maxx = 24
+	maxy = 28
 	maxz = 1
 	turf = /turf
 	area = /area
@@ -109,9 +109,57 @@ var/wear_runtime_error = FALSE
 	F.update_icon()
 	wear_check(F.wall_full_health("front") == 50 && (F.worn_wall_sides() ~= list("front")), "a welded breach can be mended back to the wall's full health")
 
+/proc/wear_test_car(x, y, kind = /obj/effects/premadevehicles/asno/piccolino)
+	new kind(locate(x, y, 1))
+	sleep(40)
+	for (var/obj/structure/vehicleparts/axis/A in vehicle_axes)
+		var/turf/at = get_turf(A)
+		if (at?.x == x + 2 && at.y == y + 1)
+			return A
+	return null
+
+/proc/wear_blocked_step_checks()
+	var/obj/structure/vehicleparts/axis/tug = wear_test_car(14, 13, /obj/effects/premadevehicles/truck/daf)
+	var/obj/structure/vehicleparts/frame/rear = null
+	for (var/obj/structure/vehicleparts/frame/F in tug.components)
+		if (!rear || F.y > rear.y)
+			rear = F
+	var/obj/structure/vehicleparts/axis/trailer = wear_test_car(14, rear.y + 2)
+	var/datum/vehicle_tow/line = trailer.hitch_tow()
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank = tug.engine.fueltank
+	var/obj/structure/vehicleparts/movement/wheel = tug.wheels[1]
+	wear_check(line && tank?.reagents?.total_volume > 0 && wheel && tug.tow_out == line, "a fuelled tug has a tow on clear ground")
+	if (!line || !tank || !wheel)
+		return
+	tug.engine.on = TRUE
+	tug.currentspeed = 1
+	tug.reverse = TRUE
+	tank.holes = 1
+	var/turf/start = get_turf(tug)
+	var/condition_before = wheel.condition
+	var/fuel_before = tank.reagents.total_volume
+	wear_check(tug.do_vehicle_check() && tug.currentspeed > 0, "the engine and route pass their usual movement precheck")
+	tug.moving = TRUE
+	tug.movementloop()
+	tug.stopmovementloop()
+	wear_check(tug.tow_out == line && get_turf(tug) == start, "reverse refused with the tow attached")
+	wear_check(wheel.condition == condition_before && tank.reagents.total_volume == fuel_before, "a refused move causes no wheel wear or fuel leak")
+
+	line.part()
+	sleep(tug.vehicle_m_delay + 2)
+	tug.reverse = FALSE
+	tug.currentspeed = 1
+	tug.moving = TRUE
+	condition_before = wheel.condition
+	fuel_before = tank.reagents.total_volume
+	tug.movementloop()
+	tug.stopmovementloop()
+	wear_check(get_turf(tug) == get_step(start, SOUTH) && wheel.condition < condition_before && tank.reagents.total_volume < fuel_before, "a normal driven tile still wears the wheel and drains the leaking tank")
+
 /proc/wear_run()
 	try
 		wear_checks()
+		wear_blocked_step_checks()
 	catch(var/exception/e)
 		wear_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = wear_failures, "runtime_error" = wear_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
