@@ -308,10 +308,14 @@ var/global/pollution_cleaned_total = 0
 
 /// Scatters crushed charcoal from C over polluted ground to clean it, taking a short time. Returns TRUE when it was used.
 /turf/floor/proc/pollution_scatter_charcoal(obj/item/stack/ore/charcoal/C, mob/living/human/user)
-	if (!within_reach(src, user))
+	if (user.z != z || loft_reach_blocked(user, src) || !within_reach(src, user))
 		return FALSE
+	var/started_loft_move = user.loft_moved_at
 	user.visible_message(SPAN_NOTICE("[user] starts scattering crushed charcoal over the soiled ground."), SPAN_NOTICE("You start scattering crushed charcoal over the soiled ground."))
 	if (!do_after(user, 30, src))
+		return FALSE
+	// A loft transition can leave loc and pixel steps unchanged throughout the wait.
+	if (user.loft_moved_at != started_loft_move || user.z != z || loft_reach_blocked(user, src))
 		return FALSE
 	if (QDELETED(C) || C.amount < 1 || user.get_active_hand() != C || !within_reach(src, user) || pollution < 1)
 		return FALSE
