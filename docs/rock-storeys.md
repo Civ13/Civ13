@@ -642,7 +642,7 @@ rock band: depth 1 to storey -3, 2 to -9, 3 to -17, 4 to -25
   to clear ground. Vehicles stay and are named. Gaia's sea layer is skipped
   (slice 5b, below).
 
-The levels stay until the level drop removes them (slice 5c).
+The levels stay until the underground level drop removes them (slice 5c, below).
 
 Test: `python3 tests/storey_cave_migration/run.py --byond-bin <BYOND bin>`.
 
@@ -677,6 +677,49 @@ or `-params migrate_sea=1` to move and save; either writes
 
 Test: `python3 tests/storey_sea_migration/run.py --byond-bin <BYOND bin>`.
 
-Still outstanding: dropping the migrated cave levels and Gaia's sea level (5c). Dropping
-Gaia's sea level also needs Gaia's `sea_layer_surface_z` cleared, since the
-closed-sea marker goes with the level.
+## Dropping the underground levels (migration slice 5c)
+
+`code/modules/multiz/storey_underground_drop.dm` removes a land's cave levels
+once 5a (and on Gaia 5b) emptied them, on a stopped copy of a region
+(`-params drop_underground_levels=1`, or `dry` to report without saving;
+report in `underground_level_drop.json`). The host runs it with
+`shard_group.py drop-underground-levels --region ID [--dry]`
+(`drop-underground-levels.bat`), after `migrate-caves` and, on Gaia,
+`migrate-sea`; backups go to `data\shard-host\level-drop\<time>`.
+
+- It refuses and changes nothing while the sea layer is open, while any cave
+  level holds a person, body, animal, item, structure, machine or vehicle,
+  or while an open cave cell has no gallery on its storey. The report names
+  what is left and where (`left_on_caves`). A roof, a decal, or a floor or
+  wall laid on a cell the cave migration could not move (under a wall or
+  water on the land above) goes with the level and is counted in
+  `discarded`.
+- Every cave level added over the compiled map (the deeper caves, the dug
+  cave of a single-level map) is removed: the levels above move down over it
+  and `world.maxz` drops, as in the upper level drop
+  (`storey_level_drop_apply`). Saved fields that held a removed level or one
+  of its tiles point at the surface.
+- A cave compiled into the map (z 1 under a z 2 surface on Gaia, Desert,
+  Jungle, Barren and the Moon) stays allocated, because the saved surface has
+  to stay on the level its map file puts it. Its cells go back to unformed
+  rock, which has no lighting and costs almost nothing in the save, and it
+  leaves the ladder column (`multiz_column`) and the underground levels, so
+  nothing reaches it. On Gaia that also leaves `sea_layer_z()` at 0 whatever
+  `sea_layer_surface_z` says, and the closed-sea marker, being bedrock, stays.
+- A saved marker on the surface corner (`/obj/caves_retired_marker`) sets
+  `underground_caves_retired` whenever it is built, at the drop or on a
+  restore: `underground_levels()` is empty, digging down finds only bedrock,
+  and no cave level is made at boot (`dug_underground_boot_try`) or by a
+  tunnel (`underground_create`). Rock storeys are the underground from then
+  on. A second run reports `already_retired`.
+
+Cutting the compiled cave out of the map files (byond-devtools `resize` and
+shifting every z reference down by one) waits for phase 6: a save made before
+it could not load on the new map, so it needs its own boot-time conversion.
+
+Tests: `python3 tests/storey_underground_drop/run.py --byond-bin <BYOND bin>`;
+on a real map, `python3 -B tests/storey_migration/underground_drop.py
+--byond-bin <BYOND bin> --map maps/nomads/nomads_desert.dmm --output <dir>`
+(seed, a refused drop before the migration, `migrate_caves=1`, a dry drop,
+the drop, the outside validator and a restore that checks nothing comes
+back).
