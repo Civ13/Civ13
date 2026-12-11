@@ -78,7 +78,7 @@ class Project:
                             persistence_save_in_progress=False,
                             persistence_active_operation=None,
                             persistence_load_recovery_required=False)
-        self.map = Record(age='1844', research=True)
+        self.map = Record(age='1844', research=True, persistence=False)
         self.map.is_node_done = lambda _faction, _node: self.map.research
         # research_node_known(): personal knowledge in book research, else faction research.
         self.research_node_known = lambda _user, _node, _faction=None: self.map.research
@@ -653,6 +653,16 @@ class TabletAcquisitionTests(unittest.TestCase):
         stack = (ROOT/'code/game/objects/items/stacks/stack.dm').read_text()
         self.assertIn('if (use(required, (joinery || carving) ? null : H))', stack)
         self.assertIn('amount < 20', SOURCE)  # admission is not discounted to18.
+
+    def test_persistence_research_instead_of_year(self):
+        p = Project()
+        p.map.persistence = True
+        p.map.age = '5000 B.C.'
+        actor = Record(civilization='test')
+        kind = '/obj/structure/chem_master/tablet_press/constructed'
+        self.assertTrue(p.globals['tablet_press_build_allowed'](actor, kind))
+        p.map.research = False
+        self.assertFalse(p.globals['tablet_press_build_allowed'](actor, kind))
 
     def test_catalog_wait_interruption_and_predebit_guard(self):
         menu = (ROOT/'code/game/objects/items/stacks/civ_recipes.dm').read_text()

@@ -16,7 +16,7 @@ def add_tablet_press(files, add, records):
     line = source[:source.index(contract)].count('\n') + 1
     add('Press aspirin tablet', 'Processor', [('calcium_carbonate', 1), ('aspirin', 4)],
         [('/obj/item/weapon/reagent_containers/pill', 1)], path, line,
-        'Anchored tablet press; calendar >1843 and Pharmacology. Internal buffer only: '
+        'Anchored tablet press; Pharmacology. Outside Persistence: year after 1843. Internal buffer only: '
         '1 carbonate + 4 aspirin -> one 5-unit tablet. Whole selected stocks; unrelated '
         'contents retained. No new aspirin supply or medical effect.')
     records[-1].update(processor='tablet_press', processor_name='Tablet press',

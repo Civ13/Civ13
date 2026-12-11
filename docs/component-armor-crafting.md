@@ -12,6 +12,8 @@ Retrieve / cancel to collect the result and any excess stock. Inputs are real
 items stored inside the bench. Each recipe is one batch, with no failure roll,
 bulk discount, new skill threshold or added armor bonus.
 
+The era ranges below apply outside Persistence. On Persistence, only the listed research and normal assembly requirements apply.
+
 | Recipe | Inputs | Output | Unlock |
 | --- | --- | --- | --- |
 | Armor carrier | 4 cloth + 2 leather | 1 carrier | Weaving, eras 0-8 |

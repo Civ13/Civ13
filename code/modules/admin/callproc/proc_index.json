@@ -20611,7 +20611,7 @@
 ":tablet_metadata_equal": ["left, right", "Returns TRUE when two metadata values are equal, comparing lists deeply."],
 ":tablet_press_build_allowed": ["mob/living/human/user, result_path", "Returns TRUE when user may build result_path, checking the tablet press year and research."],
 ":tablet_press_finite": ["value", "Returns TRUE when value is a finite number."],
-":tablet_press_year_allowed": ["", "Returns TRUE when the map year allows the tablet press."],
+":tablet_press_year_allowed": ["", "Returns TRUE on Persistence or when the map year allows the tablet press."],
 ":tablet_reagent_type": ["id", "Returns the reagent type for a tablet reagent id, or null."],
 ":tactical_map_can_draw": ["mob/living/human/H", "Returns TRUE when H is a commander or officer and so may draw markers on the tactical map."],
 ":tactical_map_can_view": ["mob/living/human/H", "Returns TRUE when H may view the tactical map: anyone who can draw, plus squad leaders."],

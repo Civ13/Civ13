@@ -36,7 +36,8 @@
 	return armor_recipes()
 
 /obj/structure/component_workbench/armor/recipe_picker_details(choice, product, list/recipe)
-	return list(requirement_text(choice), "From [ordinal_age_name(recipe["era"])]")
+	var/datum/research_node/N = get_research_node(recipe["node"])
+	return list(requirement_text(choice), map && map.persistence ? "Requires [N ? N.name : recipe["node"]]" : "From [ordinal_age_name(recipe["era"])]")
 
 /obj/structure/component_workbench/armor/after_load()
 	..()
@@ -47,7 +48,7 @@
 
 /obj/structure/component_workbench/armor/proc/recipe_available(mob/living/human/H, choice)
 	var/list/R = armor_recipes()[choice]
-	return R && map && map.ordinal_age >= R["era"] && crafting_node_allowed(H, R["node"])
+	return R && map && (map.persistence || map.ordinal_age >= R["era"]) && crafting_node_allowed(H, R["node"])
 
 // Type and material identity only; input_valid adds the amount checks.
 /obj/structure/component_workbench/armor/proc/input_kind_matches(obj/item/I, input_type, list/cost)
@@ -94,7 +95,7 @@
 	if (!R) return null
 	if (!recipe_available(H, selected_tool))
 		var/datum/research_node/N = get_research_node(R["node"])
-		return "[selected_tool] is not unlocked for you: it needs [N ? N.name : R["node"]] research in era [R["era"]] or later."
+		return "[selected_tool] is not unlocked for you: it needs [N ? N.name : R["node"]] research[map && map.persistence ? "" : " in era [R["era"]] or later"]."
 	var/list/requirements = R["inputs"]
 	for (var/input_type in requirements)
 		var/list/cost = requirements[input_type]
@@ -214,7 +215,7 @@
 		for (var/obj/item/stored in contents)
 			if (input_requirement(stored, requirements) == input_type) staged = TRUE
 		message += "[cost[1]] [input_label(input_type)][ispath(input_type, /obj/item/stack) ? " in one stack" : ""] ([staged ? "staged" : "missing"]); "
-	return "[message]Research: [R["node"]], era [R["era"]]-8. [busy ? "Working" : "Idle"]. Retrieve returns stored items and cancels work."
+	return "[message]Research: [R["node"]][map && map.persistence ? "" : ", era [R["era"]]-8"]. [busy ? "Working" : "Idle"]. Retrieve returns stored items and cancels work."
 
 /obj/structure/component_workbench/armor/attack_hand(mob/living/human/H)
 	if (!can_use(H)) return

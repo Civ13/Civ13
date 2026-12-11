@@ -257,7 +257,7 @@ var/global/list/controlled_reactions_by_id = null
 	return recipes
 
 /obj/structure/reaction_bench/proc/can_granulate(mob/user)
-	return ishuman(user) && map && map.ordinal_age >= 6 && crafting_node_allowed(user, "industrial_plastics")
+	return ishuman(user) && map && (map.persistence || map.ordinal_age >= 6) && crafting_node_allowed(user, "industrial_plastics")
 
 // Four units of either fibre produce one ordinary cloth sheet.
 /// Turns the collector's fibre solution id into cloth. Returns TRUE on success.

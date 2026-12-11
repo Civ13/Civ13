@@ -182,7 +182,7 @@ for p,s in files.items():
             if b == '/obj/structure/grinder/constructed':
                 tool_notes += ' Scaled base time; circuits: crafting coefficient >= 2.2, nominal copper+iron. Need full listed amount. No dismantling/refund.'
             if b == '/obj/structure/chem_master/tablet_press/constructed':
-                tool_notes += ' Calendar >1843; scaled base time. Full 20 required; Production debit 18. Buffer-only carbonate+aspirin; no salvage.'
+                tool_notes += ' Outside Persistence: year after 1843. Scaled base time. Full 20 required; Production debit 18. Buffer-only carbonate+aspirin; no salvage.'
             if b == '/obj/item/stack/wooden_dowels' or n.startswith('joinery: '):
                 if not joint or joint['result_type']!=b or joint['stock_cost']!=int(c) or material_stack(canon(a))!=joint['stock_type']:
                     raise ValueError('Joinery recipe contract drift: '+n)
@@ -432,7 +432,7 @@ if foundry_line>=0 and foundry_age and toolsmith_rows and metals and 'crafting_n
         for sheet,metal_name in re.findall(r'(/obj/item/stack/material/\w+) = "(\w+)"',metals[1]):
             molten='/obj/item/weapon/clay/mold/claypot/fired#molten_'+metal_name
             sprite_variants[molten]=dict(type='/obj/item/weapon/clay/mold/claypot/fired',name=f'molten {metal_name} (kiln pot or jug)')
-            add(f'Cast {metal_name} {name.lower()}','Foundry casting',[(molten,int(metal)),('/obj/item/stack/material/wood',1)],[(result,1)],dedicated_path,dedicated[:foundry_line].count('\n')+1,f"Casting foundry; molten metal units from a fired blacksmith pot or jug; era ordinal {foundry_age[1]} and later with Machined Tools; no anvil or smithing skill; {30+15*int(metal)} ticks per tool, up to 10 per action; output beside the foundry.", 'foundry commit_tool')
+            add(f'Cast {metal_name} {name.lower()}','Foundry casting',[(molten,int(metal)),('/obj/item/stack/material/wood',1)],[(result,1)],dedicated_path,dedicated[:foundry_line].count('\n')+1,f"Casting foundry; molten metal units from a fired blacksmith pot or jug; Machined Tools; era ordinal {foundry_age[1]} and later outside Persistence; no anvil or smithing skill; {30+15*int(metal)} ticks per tool, up to 10 per action; output beside the foundry.", 'foundry commit_tool')
 elif dedicated:
     issues.append(dict(file=dedicated_path,line=1,reason='Foundry casting contract changed; inspect atlas extraction',raw='foundry'))
 armor_path='code/game/objects/structures/blacksmithing/armor_workbench.dm'
@@ -441,7 +441,7 @@ for match in re.finditer(r'^\s*"([^"]+)" = list\("node" = "([^"]+)", "era" = (\d
     name,node,era,result,inputs=match.groups()
     ingredients=[(p,int(cost)) for p,cost in re.findall(r'(/\w[\w/]+) = list\((\d+)',inputs)]
     add(name,'Armor assembly',ingredients,[(result,1)],armor_path,armor[:match.start()].count('\n')+1,
-        f'Armor assembly workbench; {node} research; era {era} and later; 100 ticks per stage. Stage complete held inputs; exact costs, no bulk discount. Cancellation retains inputs; excess stock returned on retrieval.'+(' Any steel grade pays the steel; nickel and maraging steel make the armour stronger against bullets and arrows.' if any(p=='/obj/item/stack/material/steel' for p,_ in ingredients) else ''),match[0])
+        f'Armor assembly workbench; {node} research; era {era} and later outside Persistence; 100 ticks per stage. Stage complete held inputs; exact costs, no bulk discount. Cancellation retains inputs; excess stock returned on retrieval.'+(' Any steel grade pays the steel; nickel and maraging steel make the armour stronger against bullets and arrows.' if any(p=='/obj/item/stack/material/steel' for p,_ in ingredients) else ''),match[0])
 
 tanning_routes=add_tanning(files, add, records, sprite_variants)
 rope_routes=add_rope_making(files, add, records)

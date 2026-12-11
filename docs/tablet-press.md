@@ -6,7 +6,9 @@ needs 20; Production's existing discount debits 18. The exact type maps to
 Pharmacology (tier 5, minimum bench tier 4, Apothecary+Printing Press), maximum
 recipe era 8. Circuits retain coefficient >= 2.2, nominal copper/iron and bulk costs.
 
-Canonical text integer map.age must be greater than 1843: 1843 refuses, 1844
+On Persistence, Pharmacology and the ordinary recipe requirements apply
+without a calendar cutoff. On other maps, the canonical text integer
+map.age must be greater than 1843: 1843 refuses, 1844
 admits with research and other prerequisites. Listing, construction admission,
 post-wait/pre-debit and use check it. BC, missing, malformed, ranges and fractional
 labels are not inferred from research tiers. This does not promise 1844 access:

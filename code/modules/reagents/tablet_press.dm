@@ -1,6 +1,8 @@
 // Constructed tablets reuse the pill maker's buffer, never its legacy Topic transfers.
-/// Returns TRUE when the map year allows the tablet press.
+/// Returns TRUE on Persistence or when the map year allows the tablet press.
 /proc/tablet_press_year_allowed()
+	if (map && map.persistence)
+		return TRUE
 	if (!map || !istext(map.age))
 		return FALSE
 	var/year = text2num(map.age)
