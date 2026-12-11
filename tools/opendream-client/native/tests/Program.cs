@@ -321,7 +321,14 @@ try {
     byondTransport.Offline = false;
     byondTransport.InterruptAfterCopy = true;
     await RejectAsync(() => Byond.Ensure(byondRequirement, failedRoot, byondTransport, failedByond), "interrupted BYOND download");
-    Require(Directory.GetFiles(Path.Combine(failedRoot, "BYOND", "installers"), "*.part").Length == 1 && failedByond.Installs == 0, "interrupted download was executed or lost diagnostics");
+    var interruptedInstallers = Path.Combine(failedRoot, "BYOND", "installers");
+    var initialDiagnostics = Directory.GetFiles(interruptedInstallers, "*.part");
+    Require(initialDiagnostics.Length == 1 && failedByond.Installs == 0, "interrupted download was executed or lost diagnostics");
+    File.WriteAllText(initialDiagnostics.Single(), "earlier incomplete transfer");
+    await RejectAsync(() => Byond.Ensure(byondRequirement, failedRoot, byondTransport, failedByond), "second interrupted BYOND download");
+    var latestDiagnostics = Directory.GetFiles(interruptedInstallers, "*.part");
+    Require(latestDiagnostics.Length == 1 && Updater.Hash(latestDiagnostics.Single()) == byondRequirement.Sha256
+        && failedByond.Installs == 0, "a second interrupted download did not replace the earlier diagnostic");
     byondTransport.InterruptAfterCopy = false;
     Require(await Byond.Ensure(byondRequirement, failedRoot, byondTransport, failedByond) == failedByond.Bin && failedByond.Installs == 1, "interrupted BYOND setup did not recover");
     failedByond = new FakeByondDesktop();
