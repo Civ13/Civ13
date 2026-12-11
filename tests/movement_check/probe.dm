@@ -74,3 +74,25 @@ var/movement_check_runtime_error = FALSE
 	H.next_calculate_tally = -1
 	text = jointext(H.movement_check_report(), "\n")
 	movement_check_probe(findtext(text, "Nothing on you or under you is slowing you down."), "rested report is clear")
+
+	// Same physical tile, different footing. A display query must not spend a running step.
+	H.loc = locate(6, 5, 1)
+	var/obj/structure/loft/F = new(H.loc)
+	H.loft_floor = F
+	H.m_intent = "walk"
+	text = jointext(H.movement_check_report(), "\n")
+	var/ordinary = H.loft_step_delay()
+	movement_check_probe(findtext(text, "On this storey") && findtext(text, "[movement_check_number(ordinary / 10)] s") && !findtext(text, "wading") && !findtext(text, "hills"), "loft report uses real step pace, not shallow water beneath")
+	F.step_slowdown = 2
+	text = jointext(H.movement_check_report(), "\n")
+	movement_check_probe(findtext(text, "Footing here") && abs(H.loft_step_delay() - ordinary - 2) < 0.001, "loft report includes its own footing cost")
+	H.m_intent = "run"
+	H.stats["stamina"][1] = 30
+	var/stamina_before = H.stats["stamina"][1]
+	var/quoted = H.loft_step_delay(TRUE)
+	H.movement_check_report()
+	movement_check_probe(H.stats["stamina"][1] == stamina_before && H.m_intent == "run", "report does not spend stamina or change running intent")
+	movement_check_probe(abs(H.loft_step_delay() - quoted) < 0.001 && H.stats["stamina"][1] < stamina_before, "quoted pace matches a paid step")
+	H.stats["stamina"][1] = 0
+	text = jointext(H.movement_check_report(), "\n")
+	movement_check_probe(findtext(text, "too tired to run") && H.m_intent == "run" && !H.stats["stamina"][1], "report quotes an exhausted walk without changing intent")

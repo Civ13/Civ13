@@ -213,6 +213,22 @@
 	player_activity.feature_used(src, "check_movement")
 	to_chat(src, jointext(movement_check_report(), "<br>"))
 
+/// Reports actual storey footing and pace without spending stamina.
+/mob/living/human/proc/movement_check_loft_report(list/report)
+	var/pace = m_intent == "run" && getStat("stamina") <= 0 ? "walk (too tired to run)" : m_intent == "proning" ? "crawl" : m_intent
+	report += "On this storey, a step at a [pace] takes about [movement_check_number(loft_step_delay(TRUE) / 10)] s."
+	if (loft_floor.step_slowdown)
+		report += "Footing here ([loft_floor.name]) adds [movement_check_number(loft_floor.step_slowdown / 10)] s per step."
+	else
+		report += "The footing on this storey adds no delay."
+	var/list/body = movement_check_body_parts()
+	for (var/label in body)
+		var/amount = body[label]
+		report += "- [label]: [amount > 0 ? "+" : "-"][movement_check_number(abs(amount) / 10)] s per step"
+	var/list/load_info = list()
+	carried_movement_slowdown(load_info)
+	report += "Carried weight: [movement_check_number(load_info["weight"])] kg. Weight starts to slow you above [movement_check_number(load_info["comfort"])] kg."
+
 /// Builds the list of report lines explaining what affects this mob's movement speed.
 /mob/living/human/proc/movement_check_report()
 	. = list("<b>What affects your speed here</b>")
@@ -223,6 +239,9 @@
 		return
 	var/turf/T = get_turf(src)
 	handle_stance()
+	if (loft_floor)
+		movement_check_loft_report(.)
+		return
 	var/intent_mult = movement_check_intent_mult()
 	var/base_step = movement_check_unloaded_run_delay() * (intent_mult || 1)
 	var/list/costs = movement_check_body_parts()
