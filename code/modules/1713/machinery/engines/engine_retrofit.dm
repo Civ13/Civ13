@@ -101,7 +101,7 @@
 	var/list/parts = engine_retrofit_parts(E.enginesize)
 	var/list/rows = list()
 	for (var/path in engine_retrofit_family(E.type))
-		if (!engine_age_allowed(path))
+		if (!standalone_engine_build_allowed(H, path))
 			continue
 		var/obj/structure/engine/internal/T = path
 		var/cost = engine_retrofit_steel(E.type, path, E.enginesize)
@@ -109,11 +109,11 @@
 		var/refusal = steel < cost ? "Needs [cost] steel in hand; you hold [steel]." : null
 		rows += list(picker_option(initial(T.name), null, path, list("Runs on: [facts[3]]", "Steel: [cost]", "Also needs: [machine_parts_text(parts)]", "Keeps its block, bearings, gears and shaft"), refusal, "[path]"))
 	if (!rows.len)
-		to_chat(H, SPAN_WARNING("No sister type of \the [E] can be built in this era."))
+		to_chat(H, SPAN_WARNING(map && map.persistence ? "No eligible conversion is known to you or available yet." : "No sister type of \the [E] can be built in this era."))
 		return
 	var/choice = pick_option(H, "Convert \the [E] by swapping its fuel and valve parts. It keeps its size and its bearings, gears and shaft.", "Retrofit engine", rows)
 	var/target = choice ? text2path(choice) : null
-	if (!target || !(target in engine_retrofit_family(E.type)) || !engine_age_allowed(target))
+	if (!target || !(target in engine_retrofit_family(E.type)) || !standalone_engine_build_allowed(H, target))
 		return
 	var/cost = engine_retrofit_steel(E.type, target, E.enginesize)
 	var/missing = machine_parts_refusal(H, parts, "The retrofit")
@@ -129,6 +129,8 @@
 	why = engine_retrofit_refusal(E) || machine_parts_refusal(H, parts, "The retrofit")
 	if (why)
 		to_chat(H, SPAN_WARNING(why))
+		return
+	if (!standalone_engine_build_allowed(H, target))
 		return
 	if (!enginemaker_pay_steel(H, cost))
 		to_chat(H, SPAN_WARNING("You no longer have [cost] steel in hand."))
