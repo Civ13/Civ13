@@ -520,6 +520,9 @@ var/global/datum/rock_floor_marker = null
 	// An unpropped roof in a soft bed may come down (storey_rock_props.dm); what broke out lands at the miner's feet.
 	else if (!was_rubble && rock_roof_fall(T, storey, H))
 		T = get_turf(H)
+	// The roof held: a wide unpropped working close under the land may move the ground over it (storey_rock_subsidence.dm).
+	else if (!was_rubble)
+		rock_subsidence_roll(T, storey)
 	var/list/kind = rock_face_vein_kinds()[held]
 	if (kind)
 		rock_storey_drop(T, storey, kind[1], rand(kind[2], kind[3]))
