@@ -37,7 +37,7 @@
 
 /// Returns TRUE when this map supports digging down to an underground level.
 /proc/dug_underground_supported()
-	return map && map.dig_down_underground && building_base_maxz() == DUG_SURFACE_Z
+	return map && map.dig_down_underground && building_base_maxz() == DUG_SURFACE_Z && !underground_caves_retired
 
 // An unformed cave plane costs about 14 bytes a cell until it is dug (native
 // grid plus cave area: +6 MB and +8 MB on a 1020 x 1020 plane, 2026-11-16), so
@@ -105,11 +105,19 @@
 // recognises its underground from the saved cells alone. The answer is kept
 // (underground_live_levels, turf_changing.dm) while those markers stand.
 var/global/underground_live_maxz = 0
+// The empty answer once the caves are retired, kept so multiz_column's cache holds.
+var/global/list/underground_retired_none
 
 /// Returns the list of underground level z numbers, from shallowest to deepest.
 /proc/underground_levels()
 	if (!map)
 		return list()
+	// Once the caves are retired (storey_underground_drop.dm) the map has none,
+	// and its compiled cave level, if any, is no longer one.
+	if (underground_caves_retired)
+		if (!underground_retired_none)
+			underground_retired_none = list()
+		return underground_retired_none
 	if (underground_live_maxz && underground_live_maxz == world.maxz && !building_allocating_z)
 		var/valid = TRUE
 		for (var/z in underground_live_levels)
@@ -138,7 +146,7 @@ var/global/underground_live_maxz = 0
 // How many levels this map may have under its surface, or 0 for none.
 /// Returns the number of underground levels this map allows.
 /proc/underground_depth_limit()
-	if (!map)
+	if (!map || underground_caves_retired)
 		return 0
 	if (map.underground_compiled_z)
 		return max(1, map.underground_depth)
@@ -148,7 +156,7 @@ var/global/underground_live_maxz = 0
 /// Returns how many underground levels have been added beyond the compiled one.
 /proc/underground_added_count()
 	var/list/caves = underground_levels()
-	return caves.len - (map && map.underground_compiled_z ? 1 : 0)
+	return caves.len - (map && map.underground_compiled_z && (map.underground_compiled_z in caves) ? 1 : 0)
 
 /// Returns how many more underground levels can be added.
 /proc/underground_added_limit()
@@ -180,9 +188,14 @@ var/global/underground_live_maxz = 0
 /// Returns the z level of the surface above the underground levels.
 /proc/underground_surface_z()
 	var/list/caves = underground_levels()
+	var/list/column
 	if (!caves.len)
+		// A retired compiled cave stays under the surface but out of the column.
+		if (underground_caves_retired && map && map.underground_compiled_z)
+			column = multiz_column()
+			return column.len ? column[1] : DUG_SURFACE_Z
 		return DUG_SURFACE_Z
-	var/list/column = multiz_column()
+	column = multiz_column()
 	return column.len > caves.len ? column[caves.len + 1] : DUG_SURFACE_Z
 
 // The physical z of the dug cave (the first added underground level of a
@@ -212,7 +225,7 @@ var/global/multiz_column_practice = 0
 	for (var/i = caves.len, i >= 1, i--)
 		column += caves[i]
 	for (var/z = 1 to world.maxz)
-		if (z != practice_room_z && !(z in caves))
+		if (z != practice_room_z && !(z in caves) && !underground_retired_level(z))
 			column += z
 	multiz_column_cache = column
 	multiz_column_caves = caves

@@ -96,8 +96,8 @@
 	var/dest = storey_level_drop_target(plan, T.z, surface)
 	return dest == T.z ? T : locate(T.x, T.y, dest)
 
-/// Moves level from onto level dest, cell by cell: turfs and zones first, then what stands on them.
-/proc/storey_level_drop_move_level(from, dest, list/plan, surface, list/report)
+/// Moves level from onto level dest, cell by cell: turfs and zones first, then what stands on them. Saved tiles follow refs (the plan where every level going away reads 0).
+/proc/storey_level_drop_move_level(from, dest, list/refs, surface, list/report)
 	var/list/zones = list()
 	var/turfs = 0
 	for (var/y = 1 to world.maxy)
@@ -115,7 +115,7 @@
 					var/list/L = value
 					value = L.Copy()
 				else
-					value = storey_level_drop_tile(value, plan, surface)
+					value = storey_level_drop_tile(value, refs, surface)
 				if (D.vars[key] != value)
 					D.vars[key] = value
 			var/area/A = S.loc
@@ -207,6 +207,13 @@
 			while (visited.len < dest)
 				visited += null
 			visited[dest] = persistence_visited_levels[z]
+	// A level that stays but nobody reaches any more starts unvisited.
+	var/cells = visited_chunk_columns() * visited_chunk_rows()
+	for (var/i = 1 to visited.len)
+		if (!islist(visited[i]))
+			var/list/empty = list()
+			empty.len = cells
+			visited[i] = empty
 	persistence_visited_levels = visited
 	var/elevation = 0
 	if (map && map.elevation_profile_cache)
@@ -232,16 +239,37 @@
 	if (!levels.len)
 		report["maxz_after"] = world.maxz
 		return report
-	if (practice_room_z)
-		throw EXCEPTION("A practice level is open (z [practice_room_z]); close it first")
-	if (building_allocating_z || world_z_budget.active)
-		throw EXCEPTION("A level is being added; try again")
+	storey_level_drop_check_idle()
 	var/list/left = storey_level_drop_leftovers(levels)
 	if (left.len)
 		report["left_on_upper_levels"] = left
 		throw EXCEPTION("The upper levels are not empty: [json_encode(left)]")
+	storey_level_drop_apply(levels, surface, report)
+	report["underground"] = underground_levels().Copy()
+	report["upper_after"] = storey_migration_levels().Copy()
+	return report
+
+/// Throws unless no level is being added and no practice level is open: the levels can't move under them.
+/proc/storey_level_drop_check_idle()
+	if (practice_room_z)
+		throw EXCEPTION("A practice level is open (z [practice_room_z]); close it first")
+	if (building_allocating_z || world_z_budget.active)
+		throw EXCEPTION("A level is being added; try again")
+
+// Shared by the upper level removal and the underground one
+// (storey_underground_drop.dm): levels is list("z" = TRUE) of the levels that
+// go; also_gone names levels that stay allocated but nobody reaches any more
+// (a map's compiled cave once its caves are retired), so what remembered them
+// points at the surface as for a removed level.
+/// Removes levels from the world: moves every level above them down, points what remembered them at surface and lowers world.maxz.
+/proc/storey_level_drop_apply(list/levels, surface, list/report, list/also_gone = null)
+	if (!report["levels_moved"])
+		report["levels_moved"] = list()
 	var/list/plan = storey_level_drop_plan(levels)
 	report["plan"] = plan.Copy()
+	var/list/refs = plan.Copy()
+	for (var/key in also_gone)
+		refs[key] = 0
 	var/new_maxz = world.maxz - levels.len
 	// No cave forms around cells while they are copied (dug_underground.dm).
 	var/was_forming = dug_underground_forming
@@ -250,9 +278,9 @@
 		for (var/z = 1 to world.maxz)
 			var/dest = plan["[z]"]
 			if (dest && dest != z)
-				storey_level_drop_move_level(z, dest, plan, surface, report)
-		storey_level_drop_fields(plan, surface, report)
-		storey_level_drop_records(plan, surface, new_maxz, report)
+				storey_level_drop_move_level(z, dest, refs, surface, report)
+		storey_level_drop_fields(refs, surface, report)
+		storey_level_drop_records(refs, surface, new_maxz, report)
 	catch (var/exception/e)
 		dug_underground_forming = was_forming
 		throw e
@@ -267,9 +295,7 @@
 	world.maxz = new_maxz
 	underground_levels_refresh()
 	report["maxz_after"] = world.maxz
-	report["underground"] = underground_levels().Copy()
-	report["upper_after"] = storey_migration_levels().Copy()
-	return report
+	return new_maxz
 
 /// Deletes the save files of the levels above the new top, which the save no longer writes. Returns their names.
 /proc/storey_level_drop_stale_files()
