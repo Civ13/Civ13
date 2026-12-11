@@ -109,7 +109,7 @@ var/event_regions_probe_checks = 0
 	event_regions_probe_assert(event_stash_of(C.owner_key()) == replacement && retrying.loc == replacement, "late_failure_preserves_successful_retry")
 	replacement.release()
 
-/proc/event_regions_probe_run()
+/proc/event_regions_probe_setup()
 	config = new
 	config.webhook_can_fire = FALSE
 	makeDatumRefLists()
@@ -123,6 +123,7 @@ var/event_regions_probe_checks = 0
 	map = new /obj/map_metadata/event_regions_probe
 	event_regions_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 
+/proc/event_regions_probe_run()
 	// Someone else's character, a dead one, or one riding cannot be sent.
 	var/mob/living/human/event_regions_probe/H = event_regions_probe_actor(5, 5, "alice")
 	event_regions_probe_assert(event_stash_refusal(H, "bob") == "is not playing their own character", "own_character_only")
@@ -217,7 +218,9 @@ var/event_regions_probe_checks = 0
 	var/linked_to
 	var/attempted
 	var/obj/structure/event_stash/return_stash
-	var/mode_at_link
+	var/mode_at_home
+	var/defer_home_login = FALSE
+	var/return_url
 	var/wait_for_relay = FALSE
 	prepare_link(id)
 		attempted = id
@@ -225,20 +228,26 @@ var/event_regions_probe_checks = 0
 		return ..()
 	open_link(url)
 		if(!..()) return FALSE
-		mode_at_link = return_stash?.return_mode
 		var/separator = findtext(url, "?")
 		linked_to = separator ? copytext(url, 1, separator) : url
 		if(separator)
 			var/list/options = params2list(copytext(url, separator + 1))
+			if(defer_home_login && options["event_return_ticket"])
+				return_url = url
+				return TRUE
 			var/home = shard_group.region
 			var/kind = shard_group.kind
 			shard_group.region = linked_to
 			shard_group.kind = shard_group.peers[linked_to]["kind"]
 			region_event.accept_arrival(ckey, options["event_arrival"])
+			region_event.accept_return(ckey, options["event_return_ticket"])
 			shard_group.region = home
 			shard_group.kind = kind
+		mode_at_home = return_stash?.return_mode
 		return TRUE
 
+var/global/probe_delay_return_reply = FALSE
+var/global/probe_lose_return_reply = FALSE
 var/global/probe_delay_arrival_reply = FALSE
 var/global/event_probe_lose_arrival_ack = FALSE
 
@@ -255,6 +264,12 @@ var/global/event_probe_lose_arrival_ack = FALSE
 	var/list/result = handler.Run(fields)
 	shard_group.region = home
 	shard_group.kind = kind
+	if(probe_lose_return_reply && action == "event_return")
+		probe_lose_return_reply = FALSE
+		return null
+	if(probe_delay_return_reply && action == "event_return")
+		probe_delay_return_reply = FALSE
+		sleep(2)
 	if(probe_delay_arrival_reply && action == "event_arrive")
 		probe_delay_arrival_reply = FALSE
 		sleep(2)
@@ -456,6 +471,107 @@ var/global/event_probe_lose_arrival_ack = FALSE
 	var/actual = region_event.origin_of("larch")
 	event_regions_probe_assert(actual == "land" && region_event.origins["larch"]["slot"] == 2, "after saved note and lost reply, linked traveler has home [actual], expected land slot 2")
 
+
+/proc/probe_interrupted_return_after_peer_reply()
+	var/datum/event_trip_client/trip = new
+	trip.ckey = "sorrel"
+	trip.slot = 2
+	var/mob/living/human/H = event_regions_probe_actor(11, 17, trip.owner_key())
+	var/turf/departure = get_turf(H)
+	var/obj/structure/bed/bed = new(locate(14, 17, 1))
+	bed.persistence_bed_owner_ckey = H.persistence_owner_ckey
+	var/obj/item/weapon/storage/backpack/bag = new(departure)
+	H.equip_to_slot_or_del(bag, slot_back)
+	var/obj/item/weapon/hammer/hammer = new(bag)
+	hammer.name = "Sorrel's marked hammer"
+	H.real_name = "Sorrel Reed"
+	trip.mob = H
+	var/datum/event_trip_client/peer = new
+	peer.ckey = "yew"
+	peer.mob = event_regions_probe_actor(15, 17, peer.owner_key())
+	var/obj/item/weapon/crowbar/peer_tool = new(peer.mob)
+	peer_tool.name = "Yew's marked crowbar"
+	shard_group.region = "land"
+	shard_group.kind = "LAND"
+	probe_region_event_send(null, list(trip, peer), "fair", "spot")
+	var/obj/structure/event_stash/S = event_stash_of(H.persistence_owner_ckey)
+	var/obj/structure/event_stash/other = event_stash_of(peer.owner_key())
+	event_regions_probe_assert(S?.body() == H && S.return_mode == "spot" && trip.linked_to == "fair" && peer.linked_to == "fair", "both_departures_selected_spot")
+	shard_group.region = "fair"
+	shard_group.kind = "EVENT"
+	probe_delay_return_reply = TRUE
+	peer.defer_home_login = TRUE
+	trip.linked_to = null
+	probe_region_event_send_home(null, list(trip, peer), "bed")
+	event_regions_probe_assert(S.body() == H && !trip.linked_to && trip.attempted == "land" && peer.linked_to == "land" && peer.return_url && other.return_mode == "spot", "peer_returned_before_first_dispatch")
+	del(trip)
+	sleep(3)
+	region_event = new
+	event_regions_probe_assert(region_event.origin_of("sorrel") == "land" && region_event.origins["sorrel"]["return_sequence"] == 1 && !("yew" in region_event.origins), "unopened_return_kept_home_on_disk")
+	var/savefile/F = new("interrupted-return.sav")
+	F["/format_version"] << 2
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = 1
+	var/stash_ref = map_storage.BuildVarDirectory(F, S, 1)
+	F["/stash_ref"] << stash_ref
+	var/peer_ref = map_storage.BuildVarDirectory(F, other, 1)
+	F["/peer_ref"] << peer_ref
+	F["/peer_href"] << peer.return_url
+	map_storage.clear_bookkeeping()
+	event_regions_probe_assert(stash_ref && S.return_mode == "spot" && S.offered_return_mode == "bed" && S.return_ticket, "unopened_override_only_proposed")
+
+/proc/probe_reclaim_interrupted_return()
+	shard_group.enabled = TRUE
+	shard_group.peers = list("land" = list("kind" = "LAND", "state" = "UP"), "fair" = list("kind" = "EVENT", "state" = "UP"))
+	shard_group.region = "fair"
+	shard_group.kind = "EVENT"
+	var/datum/event_trip_client/retry = new
+	retry.ckey = "sorrel"
+	probe_region_event_send_home(null, list(retry), null)
+	event_regions_probe_assert(retry.linked_to == "land", "ordinary_retry_reached_saved_home")
+	shard_group.region = "land"
+	shard_group.kind = "LAND"
+	var/turf/departure = locate(11, 17, 1)
+	var/obj/structure/bed/bed = new(locate(14, 17, 1))
+	bed.persistence_bed_owner_ckey = "@2sorrel"
+	var/savefile/F = new("interrupted-return.sav")
+	var/ref = F["/stash_ref"]
+	var/obj/structure/event_stash/S = map_storage.Load_Entry(F, ref, null, departure)
+	var/mob/living/human/H = S?.body()
+	event_regions_probe_assert(H && S.owner_ckey == "@2sorrel" && H.persistence_owner_ckey == S.owner_ckey && H.real_name == "Sorrel Reed", "restored_original_character")
+	var/obj/item/weapon/storage/backpack/bag = H.back
+	var/obj/item/weapon/hammer/hammer = locate() in bag
+	event_regions_probe_assert(istype(bag) && bag.loc == H && length(bag.contents) == 1 && hammer?.name == "Sorrel's marked hammer", "restored_equipped_bag_with_marked_hammer")
+	var/peer_ref = F["/peer_ref"]
+	var/obj/structure/event_stash/peer_stash = map_storage.Load_Entry(F, peer_ref, null, locate(15, 17, 1))
+	var/mob/living/human/peer_body = peer_stash?.body()
+	var/obj/item/weapon/crowbar/peer_tool = locate() in peer_body
+	var/obj/structure/bed/peer_bed = new(locate(12, 18, 1))
+	peer_bed.persistence_bed_owner_ckey = "yew"
+	var/peer_url = F["/peer_href"]
+	var/list/options = params2list(copytext(peer_url, findtext(peer_url, "?") + 1))
+	var/peer_ticket = options["event_return_ticket"]
+	event_regions_probe_assert(peer_stash?.return_mode == "spot" && !region_event.accept_return("sorrel", peer_ticket) && region_event.accept_return("yew", peer_ticket) && !region_event.accept_return("yew", peer_ticket), "issued_return_link_applied_once_after_restart")
+	event_regions_probe_assert(peer_body?.persistence_owner_ckey == "yew" && peer_tool?.name == "Yew's marked crowbar" && peer_stash.return_mode == "bed" && peer_stash.release() && peer_body.loc == peer_bed.loc, "completed_peer_trip_kept_its_bed_and_inventory_after_restart")
+	var/old_trip = S.trip_ticket
+	var/old_return = S.return_ticket
+	event_regions_probe_assert(old_trip && old_return && S.return_sequence == 1 && S.return_mode == "spot" && S.offered_return_mode == "bed", "reload_preserved_choice_and_offer_separately")
+	event_regions_probe_assert(S.release() && H.loc == departure && hammer.loc == bag && length(map_storage.local_character_bodies("@2sorrel")) == 1, "ordinary_return_reclaimed_one_body_and_inventory_at_departure")
+
+	var/obj/structure/event_stash/other_slot = event_stash_character(event_regions_probe_actor(16, 16, "sorrel"), "sorrel", "fair", "bed")
+	var/obj/structure/event_stash/replacement = event_stash_character(H, H.persistence_owner_ckey, "fair", "spot")
+	replacement.trip_ticket = md5("replacement trip")
+	var/fresh = md5("replacement return")
+	probe_event_deliver("land", "event_return", list("event" = "fair", "mode" = "spot", "ckeys" = json_encode(list("@2sorrel")), "trip" = replacement.trip_ticket, "offer" = fresh, "attempt" = "2"))
+	probe_event_deliver("land", "event_return", list("event" = "fair", "mode" = "bed", "ckeys" = json_encode(list("@2sorrel")), "trip" = replacement.trip_ticket, "offer" = old_return, "attempt" = 1))
+	probe_event_deliver("land", "event_return", list("event" = "fair", "mode" = "bed", "ckeys" = json_encode(list("@2sorrel")), "trip" = old_trip, "offer" = old_return, "attempt" = 3))
+	probe_event_deliver("land", "event_return", list("event" = "fair", "mode" = "bed", "ckeys" = json_encode(list("@2sorrel"))))
+	event_regions_probe_assert(!region_event.accept_return("sorrel", old_return) && !region_event.accept_return("yew", fresh) && replacement.return_ticket == fresh, "late_message_and_link_preserve_replacement")
+	event_regions_probe_assert(region_event.accept_return("sorrel", fresh) && !region_event.accept_return("sorrel", fresh) && replacement.return_mode == "spot" && other_slot.return_mode == "bed" && other_slot.body().persistence_owner_ckey == "sorrel", "new_return_applies_once_to_its_original_slot")
+
+	probe_event_deliver("land", "event_return", list("event" = "fair", "mode" = "bed", "ckeys" = json_encode(list("@2sorrel")), "trip" = replacement.trip_ticket, "offer" = fresh, "attempt" = "2"))
+	event_regions_probe_assert(!region_event.accept_return("sorrel", fresh) && replacement.return_mode == "spot", "duplicate_offer_cannot_reactivate_used_ticket")
+
 /proc/probe_event_trip_origins()
 	shard_group.enabled = TRUE
 	shard_group.peers = list("land" = list("kind" = "LAND", "state" = "UP"), "fair" = list("kind" = "EVENT", "state" = "UP"))
@@ -484,8 +600,9 @@ var/global/event_probe_lose_arrival_ack = FALSE
 		region_event = new // Reload the arrival file as an event world would after restart.
 		event_regions_probe_assert(region_event.configure() && region_event.origin_of(C.ckey) == "land", "slot_[slot]_route_reloaded")
 		C.return_stash = chosen
+		probe_lose_return_reply = slot == 2
 		probe_region_event_send_home(null, list(C), "bed")
-		event_regions_probe_assert(C.linked_to == "land" && C.mode_at_link == "bed" && chosen.return_mode == "bed" && neighbor.return_mode == "spot", "slot_[slot]_only_departing_character_gets_bed")
+		event_regions_probe_assert(C.linked_to == "land" && C.mode_at_home == "bed" && chosen.return_mode == "bed" && neighbor.return_mode == "spot", "slot_[slot]_only_departing_character_gets_bed")
 		event_regions_probe_assert(chosen.body() == H && neighbor.body() == other, "slot_[slot]_bodies_preserved")
 		chosen.release("spot")
 		neighbor.release("spot")
@@ -556,6 +673,7 @@ var/global/event_probe_lose_arrival_ack = FALSE
 	sleep(3)
 	region_event = new
 	event_regions_probe_assert(region_event.origin_of("elm") == "land" && region_event.origins["elm"]["slot"] == 2, "late_success_preserves_new_trip")
+	probe_interrupted_return_after_peer_reply()
 
 /proc/event_regions_probe_packed_food()
 	var/mob/living/human/H = event_regions_probe_actor(10, 10, "packer")
@@ -584,8 +702,12 @@ var/global/event_probe_lose_arrival_ack = FALSE
 	OpenPort("none")
 	var/error = null
 	try
-		event_regions_probe_run()
-		event_regions_probe_packed_food()
+		event_regions_probe_setup()
+		if(world.params["event_probe_stage"] == "restart")
+			probe_reclaim_interrupted_return()
+		else
+			event_regions_probe_run()
+			event_regions_probe_packed_food()
 	catch (var/exception/probe_error)
 		error = "[probe_error.name] ([probe_error.file]:[probe_error.line])"
 	text2file(error ? "FAIL [error]" : "PASS", "result.txt")
