@@ -690,6 +690,14 @@
       "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
     },
     {
+      "path": "code/modules/1713/machinery/modular_vehicles/ships/sea_layer.dm",
+      "scope": "/proc/sea_layer_close",
+      "source": "corner.ChangeTurf(/turf/wall/rockwall/bedrock/sea_layer_closed)",
+      "count": 1,
+      "class": "intentional-native-z",
+      "why": "Sets the closed-sea marker on the corner turf of the native sea layer level, only from the one-off sea migration; checked by tests/storey_sea_migration."
+    },
+    {
       "path": "code/modules/1713/natural_disasters.dm",
       "scope": "/turf/floor/lava/proc/lava_spread",
       "source": "T.ChangeTurf(/turf/floor/lava, TRUE, FALSE, nomads_event)",
@@ -976,6 +984,14 @@
       "count": 1,
       "class": "save-reconstruction",
       "why": "Moves backing turfs during the explicit physical-level retirement migration."
+    },
+    {
+      "path": "code/modules/multiz/storey_sea_migration.dm",
+      "scope": "/proc/sea_migration_migrate",
+      "source": "T.ChangeTurf(/turf/wall/rockwall)",
+      "count": 1,
+      "class": "save-reconstruction",
+      "why": "Fills the emptied native sea layer cells with rock during the explicit sea migration, only once nothing was refused; checked by tests/storey_sea_migration."
     },
     {
       "path": "code/modules/naval/berth_breakup.dm",

@@ -2199,6 +2199,7 @@
 #include "code\modules\multiz\storey_sea_diving.dm"
 #include "code\modules\multiz\storey_sea_habitats.dm"
 #include "code\modules\multiz\storey_sea_works.dm"
+#include "code\modules\multiz\storey_sea_migration.dm"
 #include "code\modules\multiz\storey_upper_migration.dm"
 #include "code\modules\multiz\storey_levels_retired.dm"
 #include "code\modules\multiz\storey_level_drop.dm"

@@ -408,7 +408,8 @@ on the turf (`sea_seabed_cache`, runtime only).
 ### Divers on the water storeys
 
 `code/modules/multiz/storey_sea_diving.dm` (slice 2), on maps without a sea
-layer (`sea_storey_diving_on`: `map.storey_diving` and no `sea_layer_surface_z`).
+layer (`sea_storey_diving_on`: `map.storey_diving` and no open sea layer;
+Gaia's closes when it migrates, below).
 
 - Dive (verb or HUD down) from deep water takes a swimmer one storey down at a
   time; Swim Up (HUD up) one storey up; Surface all the way.
@@ -606,8 +607,7 @@ cable on the surface of deep water to the sealed cable on the bottom of the
 same tile once a screwdriver opens the feedthrough on both
 (`data_storey_riser_partner`).
 
-Gaia's sea layer keeps working beside this until migration. Slices:
-the 2b plan (divers, submarines, seabed works, then migration).
+Gaia's sea layer keeps working beside this until its migration (below).
 
 ## Original lower-world roadmap
 
@@ -640,10 +640,43 @@ rock band: depth 1 to storey -3, 2 to -9, 3 to -17, 4 to -25
   of a sea or lake, too deep) is counted under `stuck`; people, items and
   crates on it go to the nearest moved cell of its level within 15 tiles, or up
   to clear ground. Vehicles stay and are named. Gaia's sea layer is skipped
-  (slice 5b).
+  (slice 5b, below).
 
 The levels stay until the level drop removes them (slice 5c).
 
 Test: `python3 tests/storey_cave_migration/run.py --byond-bin <BYOND bin>`.
 
-Still outstanding: moving Gaia’s sea layer onto water storeys (5b) and dropping the migrated cave levels (5c).
+## Moving the sea layer (migration slice 5b)
+
+`code/modules/multiz/storey_sea_migration.dm` moves what Gaia keeps on its
+sea layer (z1) onto the water storeys of the surface over it, once, on a
+restored world. Start the server with `-params migrate_sea=dry` to rehearse
+or `-params migrate_sea=1` to move and save; either writes
+`sea_migration.json` in the game folder and shuts the world down.
+
+- Dived hulls come up to the surface, then dive again onto the storeys
+  (`sea_storey_dive`); a wreck founders onto the bottom. Frame submarines
+  surface and dive again with `change_depth`.
+- Each seabed base moves whole to one storey: the deepest bottom storey over
+  any of its tiles, so the base keeps a flat floor. Habitat floor and walls
+  are laid there; the core keeps its air and machines, fittings and people
+  stand on the new floors.
+- Wrecks, plunder, subsea and data cable, cable drums, diving bells and
+  submersibles go to the bottom storey of their tile (a submersible to the
+  deepest storey with room); cable is linked again afterwards. Divers go
+  into the water on the bottom near where they were. Bodies go ashore,
+  because storey water does not keep bodies. Sea life is dropped.
+- When everything is placed the layer is closed: the closed-sea marker
+  (`/turf/wall/rockwall/bedrock/sea_layer_closed`) goes in its corner, so
+  `sea_layer_z()` reads 0 and `sea_storey_diving_on()` holds, and the moved
+  cells are filled with rock.
+- The run refuses, names what it cannot place in `cannot_place`, and saves
+  nothing when anything is left, for example a raft or vehicle part on a
+  sea cell, or a base over tiles with no water. A hull or submarine that
+  surfaced but cannot dive again stays afloat and is listed under `afloat`.
+
+Test: `python3 tests/storey_sea_migration/run.py --byond-bin <BYOND bin>`.
+
+Still outstanding: dropping the migrated cave levels and Gaia's sea level (5c). Dropping
+Gaia's sea level also needs Gaia's `sea_layer_surface_z` cleared, since the
+closed-sea marker goes with the level.

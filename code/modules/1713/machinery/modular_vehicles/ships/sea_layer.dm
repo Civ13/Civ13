@@ -84,12 +84,31 @@ var/global/sea_layer_ready_at = 0 // world.time the world was first seen ready
 /proc/sea_layer_cell(turf/T)
 	return istype(T, /turf/floor/beach/water/deep/saltwater/underwater/sea_layer)
 
-// The level the sea layer lies on for this map, or 0 when it has none.
-/// Returns the level of the sea layer below the surface, or 0 if the map has none.
+// The level the sea layer lies on for this map, or 0 when it has none: also
+// once the sea migration (storey_sea_migration.dm) has closed it, after which
+// the land dives down its water storeys like every other.
+/// Returns the level of the sea layer below the surface, or 0 if the map has none or it was closed.
 /proc/sea_layer_z()
 	if (!map || !map.sea_layer_surface_z)
 		return 0
-	return multiz_level_below(map.sea_layer_surface_z)
+	var/below = multiz_level_below(map.sea_layer_surface_z)
+	return (below && !sea_layer_closed_on(below)) ? below : 0
+
+// The sea migration closes the layer by setting this bedrock in its level's
+// corner. The corner is saved like any changed cell, so the closed layer stays
+// closed after a restore, and a bedrock corner reads as bedrock everywhere
+// else (dug_underground.dm).
+/turf/wall/rockwall/bedrock/sea_layer_closed
+
+/// Returns TRUE when the sea layer that was on level z has been closed (its corner holds the closed-sea marker).
+/proc/sea_layer_closed_on(z)
+	return z && istype(locate(1, 1, z), /turf/wall/rockwall/bedrock/sea_layer_closed)
+
+/// Closes the sea layer on level z for good: sets the closed-sea marker in its corner.
+/proc/sea_layer_close(z)
+	var/turf/corner = locate(1, 1, z)
+	if (corner && !sea_layer_closed_on(z))
+		corner.ChangeTurf(/turf/wall/rockwall/bedrock/sea_layer_closed)
 
 // TRUE when the rock at B (under surface cell S) may become sea.
 // Unformed rock (dug_underground.dm) counts as rock: the layer forms it.
