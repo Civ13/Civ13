@@ -2576,6 +2576,30 @@ var/global/platform_probe_runtime_error = FALSE
 	S.attack_hand(signalman)
 	platform_check("signals/lever_frame", needs_frame && too_far && wired && not_by_hand && pulled && locked && restored_lever && thrown && opposing && unwired_again && S.clear && ("lever_frame" in states))
 
+/proc/platform_signal_rewire_run()
+	var/mob/living/human/platform_rider/operator = new(platform_turf(108, 13))
+	var/obj/item/train_signal_wire/wire = new(operator)
+	var/obj/structure/train_lever_frame/previous = new(platform_turf(105, 12))
+	var/obj/structure/train_lever_frame/replacement = new(platform_turf(108, 12))
+	var/obj/structure/train_lineside/signal/semaphore = new(platform_turf(104, 14))
+	var/obj/structure/train_lever/lever = new(platform_turf(116, 14))
+	var/obj/structure/rails/split/switcher/points = new(platform_turf(116, 15))
+	previous.attackby(wire, operator)
+	semaphore.attackby(wire, operator)
+	lever.attackby(wire, operator)
+	platform_check("rewire/previous_frame_is_open", semaphore.worked_by == previous.frame_id && lever.worked_by == previous.frame_id && previous.worked().len == 2)
+
+	replacement.attackby(wire, operator)
+	semaphore.attackby(wire, operator)
+	var/list/remaining = previous.worked()
+	platform_check("rewire/previous_frame_keeps_its_connected_lever", remaining.len == 1 && (lever in remaining) && !(semaphore in remaining))
+	lever.attackby(wire, operator)
+	platform_check("rewire/devices_change_owner", semaphore.worked_by == replacement.frame_id && lever.worked_by == replacement.frame_id && replacement.worked().len == 2)
+	var/previous_signal = previous.pull(semaphore, operator)
+	var/previous_points = previous.pull(lever, operator)
+	platform_check("rewire/previous_frame_releases_both_devices", !previous_signal && !previous_points && !previous.worked().len && !semaphore.clear && points.switched == "forward")
+	platform_check("rewire/replacement_works_the_same_devices", replacement.pull(semaphore, operator) && replacement.pull(lever, operator))
+
 // Leaving the rails (train_derail.dm): north up column 274, then east along
 // y = 20.
 /proc/platform_derail_run()
@@ -4350,6 +4374,7 @@ var/global/platform_offset_watched = FALSE
 		platform_diesel_run()
 		platform_conductor_run()
 		platform_signals_run()
+		platform_signal_rewire_run()
 		platform_token_isolation()
 		platform_derail_run()
 		platform_stations_run()
