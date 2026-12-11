@@ -260,7 +260,8 @@
 	var/seeds = round(seed_carry / GIN_PILES_PER_SEED)
 	if (seeds > 0)
 		seed_carry -= seeds * GIN_PILES_PER_SEED
-		new /obj/item/stack/farming/seeds/cotton(T, seeds)
+		var/obj/item/stack/farming/seeds/cotton/recovered = new(T, seeds)
+		recovered.loft_item_settle(user)
 	user.put_in_hands(out)
 	return out
 

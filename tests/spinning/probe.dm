@@ -54,6 +54,8 @@ var/spin_p_runtime_error = FALSE
 		spin_p_checks()
 		spin_p_anchor_check()
 		spin_p_gin_anchor_check()
+		spin_p_gin_seed_floor_check(0)
+		spin_p_gin_seed_floor_check(2)
 		spin_p_refused_inputs()
 		spin_p_hammer_concurrency()
 	catch(var/exception/e)
@@ -212,6 +214,41 @@ var/spin_p_runtime_error = FALSE
 	wrench.resolve_attackby(gin, helper)
 	spin_p_check(was_anchored && !gin.anchored, "once the batch stops, a wrench can unfasten the gin")
 	agent_characters -= helper
+
+/proc/spin_p_gin_seed_floor_check(storey)
+	var/turf/feet = locate(25 + storey, 15, 1)
+	var/turf/site = get_step(feet, NORTH)
+	var/mob/living/human/operator = new(feet)
+	var/mob/living/human/below = new(get_step(feet, SOUTH))
+	var/obj/structure/cotton_gin/gin = new(site)
+	var/room = storey ? "loft" : "ground"
+	if (storey)
+		var/obj/structure/loft/floor = new(feet)
+		floor.storey = storey
+		floor.hide_level = storey_hide_level(storey)
+		var/obj/structure/loft/gin_floor = new(site)
+		gin_floor.storey = floor.storey
+		gin_floor.hide_level = floor.hide_level
+		operator.loft_floor = floor
+		storey_fitting_settle(gin, operator)
+
+	var/obj/item/stack/farming/seeds/cotton/existing = new(feet, 3)
+	var/obj/item/stack/material/cotton/cotton = new(null, 6, FALSE)
+	operator.hand = 0
+	spin_p_check(operator.put_in_r_hand(cotton) && operator.Adjacent(gin), "the [room] gin is within reach of an operator holding picked cotton")
+	cotton.resolve_attackby(gin, operator)
+	var/obj/item/stack/ginned_cotton/lint = operator.get_active_hand()
+	spin_p_check(QDELETED(cotton) && istype(lint) && lint.amount == 6 && gin.seed_carry == 1, "the [room] gin turns six cotton into six lint and keeps one pile toward the next seed")
+	var/obj/item/stack/farming/seeds/cotton/recovered
+	var/new_seed_count = 0
+	for (var/obj/item/stack/farming/seeds/cotton/seed in feet)
+		if (seed != existing)
+			recovered = seed
+			new_seed_count += seed.amount
+	spin_p_check(new_seed_count == 1 && existing.amount == 3 && storey_of(existing) == 0, "one new seed is produced without disturbing the existing ground seeds")
+	spin_p_check(recovered && storey_of(recovered) == storey && operator.Adjacent(recovered), "the recovered seed stays on the operator's [room] floor within reach")
+	if (storey)
+		spin_p_check(recovered && !below.Adjacent(recovered) && below.Adjacent(existing), "the person below can reach their seeds without reaching the new loft seeds")
 
 /proc/spin_p_restore_check(obj/station, filename, idle_state)
 	var/savefile/F = new(filename)
