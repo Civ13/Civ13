@@ -57,7 +57,7 @@ Each settle takes one look 5 tiles around the nest (`forage_scan()`).
   becomes a tame cat after the usual domestication feedings (6, at least 10
   minutes apart; `domestication.dm`) and then leaves the wild census.
 - Two tame adult cats within 3 tiles can raise a kitten, at most once every
-  2 real hours each, while there are fewer than 12 cats in the world.
+  2 real hours each, while there are fewer than 12 living cats in the world.
 - Each conscious cat within 7 tiles of a nest takes one mouse per settle step,
   a dog half of one, and a nest with any hunter near never spreads. Emitted
   mice still run home from people, cats and dogs, and cats still pounce on

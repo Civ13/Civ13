@@ -45,6 +45,7 @@ var/mouse_runtime_error = FALSE
 		mouse_burrow_target_checks()
 		mouse_food_checks()
 		mouse_cat_checks()
+		mouse_litter_cap_checks()
 		mouse_trap_checks()
 		mouse_bait_flea_checks()
 	catch(var/exception/e)
@@ -284,6 +285,41 @@ var/mouse_runtime_error = FALSE
 	qdel(feeder)
 	qdel(H)
 	qdel(B)
+
+// Keep the normal one-percent litter roll deterministic when Life reaches it.
+/mob/living/simple_animal/pet/cat/litter_probe
+	var/litter_seed
+
+/mob/living/simple_animal/pet/cat/litter_probe/mouser_try_litter(now = trap_now_minutes())
+	rand_seed(litter_seed)
+	return ..(now)
+
+/proc/mouse_litter_cap_checks()
+	var/turf/site = locate(2, 2, 1)
+	var/mob/living/simple_animal/pet/cat/litter_probe/parent = new(site)
+	var/mob/living/simple_animal/pet/cat/mate = new(locate(3, 2, 1))
+	for (var/seed in 1 to 1000)
+		rand_seed(seed)
+		if (prob(1))
+			parent.litter_seed = seed
+			break
+	mouse_check(parent.litter_seed, "a repeatable successful litter roll is available")
+	var/mob/living/simple_animal/pet/cat/kitten/last_kitten
+	for (var/i in 1 to 10)
+		last_kitten = new(locate(19, 19, 1))
+	parent.Life()
+	mouse_check(isnull(parent.last_litter) && !locate(/mob/living/simple_animal/pet/cat/kitten) in site, "twelve living cats prevent a litter even on a successful roll")
+	last_kitten.death()
+	mouse_check(last_kitten.stat == DEAD && isturf(last_kitten.loc), "the twelfth cat leaves a corpse in the world")
+	parent.Life()
+	var/mob/living/simple_animal/pet/cat/kitten/newborn = locate() in site
+	mouse_check(newborn && newborn.stat == CONSCIOUS && parent.last_litter && parent.last_litter == mate.last_litter, "eleven living cats and one corpse allow a kitten and start both parents' cooldowns")
+	if (newborn)
+		qdel(newborn)
+		parent.Life()
+		mouse_check(!locate(/mob/living/simple_animal/pet/cat/kitten) in site, "reopening the slot during the litter cooldown does not produce another kitten")
+	for (var/mob/living/simple_animal/pet/cat/C in mouser_cat_list.Copy())
+		qdel(C)
 
 /proc/mouse_trap_checks()
 	mouse_clear(1, 1, 20, 20)

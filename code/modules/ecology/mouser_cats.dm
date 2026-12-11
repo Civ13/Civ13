@@ -93,13 +93,21 @@ var/global/list/mouser_cat_list = list()
 
 /// Tries to have this cat give birth to a litter. Returns the kittens or null.
 /mob/living/simple_animal/pet/cat/proc/mouser_try_litter(now = trap_now_minutes())
-	if (istype(src, /mob/living/simple_animal/pet/cat/kitten) || mouser_cat_list.len >= MOUSER_CAT_CAP || !isturf(loc))
+	if (istype(src, /mob/living/simple_animal/pet/cat/kitten) || !isturf(loc))
 		return null
 	var/last = trap_minutes(last_litter)
 	if (last && now - last < MOUSER_LITTER_GAP)
 		return null
 	if (!prob(MOUSER_LITTER_CHANCE))
 		return null
+	// Corpses stay registered until deletion. Count living cats only on a potential litter.
+	if (mouser_cat_list.len >= MOUSER_CAT_CAP)
+		var/living_cats = 0
+		for (var/mob/living/simple_animal/pet/cat/C in mouser_cat_list)
+			if (C.stat != DEAD)
+				living_cats++
+				if (living_cats >= MOUSER_CAT_CAP)
+					return null
 	for (var/mob/living/simple_animal/pet/cat/mate in range(3, src))
 		if (mate == src || mate.wild || mate.stat != CONSCIOUS || istype(mate, /mob/living/simple_animal/pet/cat/kitten))
 			continue
