@@ -431,8 +431,8 @@ var/smart_failures = 0
 	return ..()
 
 /proc/smart_storey_checks()
-	var/turf/site = locate(34, 5, 1)
-	var/turf/neighbour = locate(33, 5, 1)
+	var/turf/site = locate(38, 5, 1)
+	var/turf/neighbour = locate(37, 5, 1)
 	var/obj/structure/loft/boards = new(site)
 	var/obj/structure/loft/upper_neighbour = new(neighbour)
 	var/obj/structure/smart_hub/storey_fixture/hub = new(site)
@@ -443,9 +443,9 @@ var/smart_failures = 0
 	door.smart_label = "loft door"
 	for (var/obj/O in list(hub, door, camera, sensor))
 		O.storey_fitting_put(1)
-	var/mob/living/human/smart_fixture/resident = smart_fixture_person(33, "loft_resident", "Loft Resident")
+	var/mob/living/human/smart_fixture/resident = smart_fixture_person(37, "loft_resident", "Loft Resident")
 	resident.loft_floor = upper_neighbour
-	var/mob/living/human/smart_fixture/stranger = smart_fixture_person(34, "loft_stranger", "Loft Stranger")
+	var/mob/living/human/smart_fixture/stranger = smart_fixture_person(38, "loft_stranger", "Loft Stranger")
 	hub.residents["loft_resident"] = "Loft Resident"
 	hub.fixture_door = door
 	hub.armed = TRUE
@@ -466,10 +466,10 @@ var/smart_failures = 0
 	hub.routine_step()
 	smart_check(hub.fixture_opens == 2 && hub.next_alarm > world.time, "a stranger on the door's own floor still triggers the alarm and routine")
 	stranger.loft_floor = null
-	stranger.loc = locate(35, 5, 1)
+	stranger.loc = locate(39, 5, 1)
 	detected = sensor.people()
 	smart_check(stranger in detected, "motion around an open loft edge is still visible")
-	stranger.loc = locate(34, 5, 2)
+	stranger.loc = locate(38, 5, 2)
 	detected = sensor.people()
 	smart_check(!(stranger in detected), "an unrelated physical z-level remains separate")
 	for (var/atom/movable/A in list(resident, stranger, hub, door, camera, sensor, upper_neighbour, boards))
