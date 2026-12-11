@@ -150,9 +150,10 @@ class Tile:
         tail = body(text, '/proc/nearby_heat_source(var/atom/A)')
         c = self.c
         self.calls += 1
-        loops = re.findall(r'for \(var/obj/structure/([^/]+(?:/fireplace)?)/(\w+) in range\((\d), A\)\)\n\t\tif \(\2.on\)\n\t\t\treturn TRUE', tail)
+        loops = re.findall(r'for \(var/obj/structure/([^/]+(?:/fireplace)?)/(\w+) in range\((\d), A\)\)\n\t\tif \(\2.on && storey_heat_reaches\(\2, A, \3\)\)\n\t\t\treturn TRUE', tail)
         if len(loops) != 4:
             raise AssertionError('production heat tail changed')
+        # These modeled heat sources share the flat snow tile's ground storey.
         for kind, _, radius in loops:
             if c < 22 and any(h.kind == kind and h.on and h.distance <= int(radius) for h in self.heat):
                 c = 22

@@ -436,9 +436,11 @@
 		var/datum/building_room/cellar_room = building_room_at(get_turf(A))
 		// Earth tubes and heat pumps on this storey (ground_heat.dm).
 		loc_temp = ground_heat_room_temperature(cellar_room, loc_temp, mob_area.climate, storey_of_own(A))
-		if (cellar_room && cellar_room.heat > 0)
-			loc_temp = round(loc_temp + (22 - loc_temp) * cellar_room.heat)
 		var/mob/living/human/cellar_human = A
+		var/cellar_flue = istype(cellar_human) ? cellar_human.life_flue_heat() : nearby_flue_heat(A)
+		var/cellar_heat = max(cellar_room?.heat_on_storey(storey_of(A)) || 0, clamp(cellar_flue / 4, 0, 1))
+		if (cellar_heat > 0)
+			loc_temp = round(loc_temp + (22 - loc_temp) * cellar_heat)
 		if (istype(cellar_human) ? cellar_human.life_nearby_heat() : nearby_heat_source(A))
 			loc_temp = max(loc_temp, 22)
 		return loc_temp
@@ -465,7 +467,7 @@
 			loc_temp = min(loc_temp, -10)
 		if (loc_temp < 19 && map && map.ID == MAP_ANTARCTICA)
 			for (var/obj/structure/oven/big/FN in range(5, A))
-				if (FN.on)
+				if (FN.on && storey_heat_reaches(FN, A, 5))
 					if (loc_temp < 19)
 						loc_temp = 19
 						break
@@ -473,29 +475,81 @@
 		loc_temp = ground_heat_room_temperature(room, loc_temp, mob_area.climate)
 	if (loc_temp < 22)
 		// A fire in the room warms it as far as the room can hold the heat.
-		if (room && room.heat > 0)
-			loc_temp = round(loc_temp + (22 - loc_temp) * room.heat)
-		// A human asks every Life tick; it remembers the answer for its tile for 3 seconds.
+		// A human asks every Life tick; it remembers the answer for its tile and floor for 3 seconds.
 		var/mob/living/human/H = A
+		var/flue_heat = istype(H) ? H.life_flue_heat() : nearby_flue_heat(A)
+		var/room_heat = max(room?.heat_on_storey(storey_of(A)) || 0, clamp(flue_heat / 4, 0, 1))
+		if (room_heat > 0)
+			loc_temp = round(loc_temp + (22 - loc_temp) * room_heat)
 		if (istype(H) ? H.life_nearby_heat() : nearby_heat_source(A))
 			loc_temp = 22
 
 	return loc_temp
 
+/// Returns the active carrier whose relative decks bound heat, or null for land.
+/proc/storey_heat_carrier(atom/A)
+	var/atom/movable/M = A
+	return istype(M) && M.aloft_in && aloft_aboard(M) ? M.aloft_in : null
+
+/// Returns whether a source and recipient share a floor or nearby open air path.
+/proc/storey_heat_reaches(atom/source, atom/target, radius)
+	var/turf/from_turf = get_turf(source)
+	var/turf/to_turf = get_turf(target)
+	if (!from_turf || !to_turf || from_turf.z != to_turf.z)
+		return FALSE
+	var/datum/carrier = storey_heat_carrier(source)
+	if (carrier != storey_heat_carrier(target))
+		return FALSE
+	var/source_storey = storey_of_own(source)
+	var/target_storey = storey_of_own(target)
+	var/lower = min(source_storey, target_storey)
+	var/upper = max(source_storey, target_storey)
+	if (upper == lower)
+		return TRUE
+	if (upper - lower > radius)
+		return FALSE
+	// An open column at a different tile is not a path through the target's floor.
+	if (to_turf == from_turf && storey_heat_column_open(from_turf, lower, upper, carrier))
+		return TRUE
+	for (var/obj/structure/loft_stairs/S in range(radius, from_turf))
+		if (QDELETED(S) || min(S.from_storey, S.storey) != lower || max(S.from_storey, S.storey) != upper || storey_heat_carrier(S) != carrier || (S.watertight && S.lid_shut) || storey_trapdoor_lid_refusal(S, TRUE))
+			continue
+		var/turf/top = S.top_turf()
+		if (!top || get_dist(to_turf, get_turf(S)) > radius || get_dist(to_turf, top) > radius)
+			continue
+		for (var/obj/structure/loft/L in top)
+			if (!QDELETED(L) && L.storey == S.storey && storey_heat_carrier(L) == carrier)
+				return TRUE
+	return FALSE
+
+/// Returns whether the vertical air path is open and not covered by a hatch.
+/proc/storey_heat_column_open(turf/T, lower, upper, datum/carrier)
+	for (var/obj/structure/loft/L in T)
+		if (QDELETED(L) || storey_heat_carrier(L) != carrier)
+			continue
+		// At/below ground, the cellar's own ceiling separates it from the floor above.
+		var/below = L.storey < 0 ? L.storey : L.storey - 1
+		if (L.storey && below >= lower && below < upper)
+			return FALSE
+	for (var/obj/structure/loft_stairs/S in T)
+		if (!QDELETED(S) && max(S.from_storey, S.storey) > lower && min(S.from_storey, S.storey) < upper && storey_heat_carrier(S) == carrier && ((S.watertight && S.lid_shut) || storey_trapdoor_lid_refusal(S, TRUE)))
+			return FALSE
+	return TRUE
+
 // A lit brazier or heat source within 2 tiles, or a lit fireplace or running engine next to A.
 /// Returns TRUE when a lit heat source such as a brazier or fireplace is near A.
 /proc/nearby_heat_source(var/atom/A)
 	for (var/obj/structure/brazier/BR in range(2, A))
-		if (BR.on)
+		if (BR.on && storey_heat_reaches(BR, A, 2))
 			return TRUE
 	for (var/obj/structure/heatsource/HS in range(2, A))
-		if (HS.on)
+		if (HS.on && storey_heat_reaches(HS, A, 2))
 			return TRUE
 	for (var/obj/structure/oven/fireplace/FP in range(1, A))
-		if (FP.on)
+		if (FP.on && storey_heat_reaches(FP, A, 1))
 			return TRUE
 	for (var/obj/structure/engine/EN in range(1, A))
-		if (EN.on)
+		if (EN.on && storey_heat_reaches(EN, A, 1))
 			return TRUE
 	// A powered smart heater (smart_home_sensors.dm).
 	return smart_heater_near(A)
@@ -505,20 +559,28 @@
 // instead of every second; stepping onto another tile scans again at once.
 #define LIFE_HEAT_SCAN_INTERVAL 30
 /mob/living/human/var/tmp/turf/life_heat_scan_turf = null
+/mob/living/human/var/tmp/life_heat_scan_storey = 0
+/mob/living/human/var/tmp/datum/weakref/life_heat_scan_carrier
 /mob/living/human/var/tmp/life_heat_scan_until = 0
 /mob/living/human/var/tmp/life_heat_scan_warm = null
 /mob/living/human/var/tmp/life_heat_scan_drying = null
+/mob/living/human/var/tmp/life_heat_scan_flue = null
 
 /// Refreshes the cached heat scan if the human moved or it expired. Returns FALSE when not on a turf.
 /mob/living/human/proc/life_heat_scan_current()
 	var/turf/T = loc
 	if (!isturf(T))
 		return FALSE
-	if (T != life_heat_scan_turf || world.time >= life_heat_scan_until)
+	var/storey = storey_of_own(src)
+	var/datum/carrier = storey_heat_carrier(src)
+	if (T != life_heat_scan_turf || storey != life_heat_scan_storey || carrier != life_heat_scan_carrier?.resolve() || world.time >= life_heat_scan_until)
 		life_heat_scan_turf = T
+		life_heat_scan_storey = storey
+		life_heat_scan_carrier = carrier ? WEAKREF(carrier) : null
 		life_heat_scan_until = world.time + LIFE_HEAT_SCAN_INTERVAL
 		life_heat_scan_warm = null
 		life_heat_scan_drying = null
+		life_heat_scan_flue = null
 	return TRUE
 
 /// Returns TRUE when a heat source is near this human, using the cached heat scan.
@@ -532,8 +594,15 @@
 /// Returns TRUE when this human is near a fire that dries things, using the cached heat scan.
 /mob/living/human/proc/life_near_drying_fire()
 	if (!life_heat_scan_current())
-		return near_drying_fire(get_turf(src))
+		return near_drying_fire(src)
 	if (isnull(life_heat_scan_drying))
-		life_heat_scan_drying = near_drying_fire(life_heat_scan_turf)
+		life_heat_scan_drying = near_drying_fire(src)
 	return life_heat_scan_drying
+/// Returns the heat from a nearby flue without treating it as direct fire.
+/mob/living/human/proc/life_flue_heat()
+	if (!life_heat_scan_current())
+		return nearby_flue_heat(src)
+	if (isnull(life_heat_scan_flue))
+		life_heat_scan_flue = nearby_flue_heat(src)
+	return life_heat_scan_flue
 #undef LIFE_HEAT_SCAN_INTERVAL

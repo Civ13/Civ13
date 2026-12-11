@@ -189,7 +189,7 @@
 	var/area/A = get_area(T)
 	if (A && A.location == AREA_INSIDE)
 		return "a roof over your head"
-	if ((time_of_day == "Night" || time_of_day == "Dark Night") && near_drying_fire(T))
+	if ((time_of_day == "Night" || time_of_day == "Dark Night") && life_near_drying_fire())
 		return "a fire to sit by at night"
 	return null
 

@@ -50,6 +50,11 @@ var/global/list/building_room_of = list()
 	var/edges = 0
 	/// How far the room's fires lift it towards 22 C, 0 to 1.
 	var/heat = 0
+	var/list/heat_by_storey
+
+/// Returns the part of the surveyed room warmth supplied on this floor.
+/datum/building_room/proc/heat_on_storey(storey)
+	return storey ? (heat_by_storey?["[storey]"] || 0) : heat
 
 /// Degrees this room moderates the outside temperature by.
 /datum/building_room/proc/moderation()
@@ -263,16 +268,25 @@ var/global/list/building_room_of = list()
 
 /// Returns how warm the room R is, from 0 to 1, from the heat sources inside it.
 /proc/building_room_heat(datum/building_room/R)
+	var/scale = BUILDING_HEAT_TILES * R.effective_insulation() / max(1, R.turfs.len)
 	var/power = 0
+	R.heat_by_storey = null
 	for (var/turf/T in R.turfs)
 		for (var/obj/structure/S in T)
-			power += building_heat_power(S)
-	if (power <= 0)
-		return 0
-	return min(1, power * BUILDING_HEAT_TILES * R.effective_insulation() / max(1, R.turfs.len))
+			var/source_power = building_heat_power(S)
+			if (source_power <= 0 || storey_heat_carrier(S))
+				continue
+			var/storey = storey_of(S)
+			if (!storey)
+				power += source_power
+				continue
+			LAZYINITLIST(R.heat_by_storey)
+			var/key = "[storey]"
+			R.heat_by_storey[key] = min(1, (R.heat_by_storey[key] || 0) + source_power * scale)
+	return min(1, power * scale)
 
 /// A few words on how a room holds its warmth, for Judge This Room.
-/proc/building_room_warmth_text(datum/building_room/R)
+/proc/building_room_warmth_text(datum/building_room/R, storey = 0)
 	if (!R)
 		return null
 	var/eff = R.effective_insulation()
@@ -289,9 +303,10 @@ var/global/list/building_room_of = list()
 	if (R.draughty)
 		text += ", and draughty: [R.gaps == 1 ? "a gap" : "[R.gaps] gaps"] in its walls, an open door or an empty window let the warmth out"
 	text += "."
-	if (R.heat >= 1)
+	var/heat = R.heat_on_storey(storey)
+	if (heat >= 1)
 		text += " Its fire keeps it warm."
-	else if (R.heat > 0)
+	else if (heat > 0)
 		text += " Its fire is too small for it to keep it warm."
 	text += building_room_ground_text(R)
 	return text

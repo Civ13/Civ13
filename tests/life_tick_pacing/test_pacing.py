@@ -151,7 +151,7 @@ class NearbyHeat(unittest.TestCase):
         scan = body(self.WEATHER, '/proc/nearby_heat_source(')
         # Outdoor fires warm two tiles round them; rooms are heated by building_insulation.dm.
         for kind, radius in (('brazier', 2), ('heatsource', 2), ('oven/fireplace', 1), ('engine', 1)):
-            self.assertRegex(scan, r'for \(var/obj/structure/%s/\w+ in range\(%d, A\)\)\n\t\tif \(\w+\.on\)\n\t\t\treturn TRUE' % (kind, radius))
+            self.assertRegex(scan, r'for \(var/obj/structure/%s/\w+ in range\(%d, A\)\)\n\t\tif \(\w+\.on && storey_heat_reaches\(\w+, A, %d\)\)\n\t\t\treturn TRUE' % (kind, radius, radius))
         temp = body(self.WEATHER, '/proc/get_temp(')
         self.assertIn('if (loc_temp < 22)', temp)
         self.assertIn('if (istype(H) ? H.life_nearby_heat() : nearby_heat_source(A))\n\t\t\tloc_temp = 22', temp)
@@ -159,7 +159,7 @@ class NearbyHeat(unittest.TestCase):
     def test_cache_is_dropped_on_a_new_tile_or_after_three_seconds(self):
         self.assertIn('#define LIFE_HEAT_SCAN_INTERVAL 30', self.WEATHER)
         current = body(self.WEATHER, '/mob/living/human/proc/life_heat_scan_current()')
-        self.assertIn('if (T != life_heat_scan_turf || world.time >= life_heat_scan_until)', current)
+        self.assertIn('if (T != life_heat_scan_turf || storey != life_heat_scan_storey || carrier != life_heat_scan_carrier?.resolve() || world.time >= life_heat_scan_until)', current)
         self.assertIn('life_heat_scan_warm = null', current)
         self.assertIn('life_heat_scan_drying = null', current)
         # Inside a container there is no tile to remember: scan as before.
@@ -167,7 +167,7 @@ class NearbyHeat(unittest.TestCase):
         warm = body(self.WEATHER, '/mob/living/human/proc/life_nearby_heat()')
         self.assertIn('if (!life_heat_scan_current())\n\t\treturn nearby_heat_source(src)', warm)
         drying = body(self.WEATHER, '/mob/living/human/proc/life_near_drying_fire()')
-        self.assertIn('if (!life_heat_scan_current())\n\t\treturn near_drying_fire(get_turf(src))', drying)
+        self.assertIn('if (!life_heat_scan_current())\n\t\treturn near_drying_fire(src)', drying)
         self.assertIn('if (life_near_drying_fire())\n\t\treturn FIRE_DRYING_RATE', body(self.RAIN, '/mob/living/human/proc/drying_rate('))
 
     def test_cache_model(self):
