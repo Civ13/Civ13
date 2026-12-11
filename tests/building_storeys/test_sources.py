@@ -105,7 +105,7 @@ class BuildingStoreyTests(unittest.TestCase):
         self.assertIn('if (charged <= building_base_maxz())\n\t\treturn TRUE', under)
         self.assertIn('/obj/map_metadata/var/underground_depth = 4\n', dug)
         # Levels climb in column order, not z order: the underground is appended.
-        self.assertIn('if (z != practice_room_z && !(z in caves))', dug)
+        self.assertIn('if (z != practice_room_z && !(z in caves) && !underground_retired_level(z))', dug)
         standing = read('code/modules/multiz/standing_building_level.dm')
         self.assertIn('return map && map.building_level_standing && map.building_levels && !map.storeys_replace_levels\n', standing)
         self.assertIn('return building_levels_built() > 0', standing)

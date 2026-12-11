@@ -95,7 +95,8 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'players', 'send-players', 'publish-verified-access', 'consume-verified-access',
                  'activity', 'agents', 'ports', 'set-gate', 'set-port',
                  'translator-status', 'translator-start', 'translator-stop', 'maintenance', 'maintenance-status', 'match-mainland',
-                 'migrate-underground', 'migrate-storeys', 'drop-upper-levels', 'records', 'accounts', 'add-regions', 'clear-travel-hold', 'diagnose', 'heal')
+                 'migrate-underground', 'migrate-storeys', 'drop-upper-levels', 'migrate-caves', 'migrate-sea',
+                 'drop-underground-levels', 'records', 'accounts', 'add-regions', 'clear-travel-hold', 'diagnose', 'heal')
 # send-players landings (region_admin_send.dm): the nearest dry shore facing the source,
 # exact coordinates, or the destination's normal arrival point.
 SEND_LANDINGS = ('shore', 'coords', 'arrival')
@@ -5875,7 +5876,8 @@ def main(argv=None):
     parser.add_argument('action', nargs='?', choices=GROUP_ACTIONS)
     parser.add_argument('--region')
     parser.add_argument('--confirm-region', help='fresh-world: type the exact selected region id')
-    parser.add_argument('--dry', action='store_true', help='migrate-storeys, drop-upper-levels: migrate a copy in memory and report only')
+    parser.add_argument('--dry', action='store_true', help='migrate-storeys, drop-upper-levels, migrate-caves, migrate-sea, drop-underground-levels: '
+                        'migrate a copy in memory and report only')
     parser.add_argument('--confirm-group', help='group-fresh-world: type the exact group id')
     parser.add_argument('--from', dest='source', help='adopt: the stopped standalone server folder')
     parser.add_argument('--epoch', help='epoch: the epoch to advance to, by name (2026) or index (0-9)')
@@ -5960,6 +5962,12 @@ def main(argv=None):
                 raise Refused('drop-upper-levels acts on one --region')
             [(_region, host)] = hosts(group, args.region)
             result = underground_migration.migrate(this, group, host, args.region, kind='drop_levels', dry=args.dry)
+        elif args.action in ('migrate-caves', 'migrate-sea', 'drop-underground-levels'):
+            if not args.region:
+                raise Refused('%s acts on one --region' % args.action)
+            [(_region, host)] = hosts(group, args.region)
+            kind = {'migrate-caves': 'caves', 'migrate-sea': 'sea', 'drop-underground-levels': 'drop_underground'}[args.action]
+            result = underground_migration.migrate(this, group, host, args.region, kind=kind, dry=args.dry)
         elif args.action == 'setup':
             result = setup(group, region_id=args.region)
         elif args.action == 'enrol':

@@ -2203,6 +2203,7 @@
 #include "code\modules\multiz\storey_upper_migration.dm"
 #include "code\modules\multiz\storey_levels_retired.dm"
 #include "code\modules\multiz\storey_level_drop.dm"
+#include "code\modules\multiz\storey_underground_drop.dm"
 #include "code\modules\multiz\storey_trapdoors.dm"
 #include "code\modules\multiz\storey_hoists.dm"
 #include "code\modules\naval\anti_submarine.dm"

@@ -21,7 +21,7 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 
 /datum/storey_migration_probe/New()
 	var/mode = islist(world.params) ? world.params["storey_probe"] : null
-	if (mode == "seed" || mode == "verify" || mode == "drop_seed" || mode == "drop_verify")
+	if (mode == "seed" || mode == "verify" || mode == "drop_seed" || mode == "drop_verify" || mode == "cave_seed" || mode == "cave_verify")
 		spawn(10)
 			drive(mode)
 	// Every land now goes up in storeys. The seeds stand in for a save made
@@ -360,6 +360,101 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	var/obj/structure/loft/room = piece(A, /obj/structure/loft/built, 1)
 	check(room, "the room upstairs is a loft floor on storey 1")
 
+// cave_seed  a fresh world with its compiled cave (z 1) and a deeper cave
+//            added over it: under one open surface tile a cell is opened on
+//            each, with a shovel on the first and a shovel and a ruin map
+//            marking its X on the deeper one, and a ladder down from the
+//            surface; then it saves. tests/storey_migration/underground_drop.py
+//            then runs migrate_caves=1 and drop_underground_levels=1 on it.
+// cave_verify the save after both: the world is the surface alone (z 1 is
+//            unformed rock nothing reaches), the caves are retired and stay
+//            so (no cave level comes back, digging down finds only bedrock),
+//            the shovels lie on rock storeys -3 and -9 of the tile, and the
+//            ruin map's X points at the surface.
+/datum/storey_migration_probe/proc/cave_seed()
+	while (ticker.current_state != GAME_STATE_PLAYING)
+		sleep(10)
+	var/surface = underground_surface_z()
+	var/list/caves = underground_levels()
+	if (!caves.len || caves[1] != 1 || surface != 2)
+		throw EXCEPTION("Expected the compiled cave under a z 2 surface: [json_encode(caves)], surface [surface]")
+	if (!underground_create(2))
+		throw EXCEPTION("No deeper cave: [world_z_budget.last_error]")
+	var/deep = underground_z_at(2)
+	result["seed_levels"] = list("caves" = underground_levels(), "maxz" = world.maxz, "surface" = surface)
+	var/turf/A = open_cell(surface, list())
+	if (!A)
+		throw EXCEPTION("No open cell")
+	result["cells"] = list("[A.x],[A.y]")
+	var/turf/C = dug_underground_form(locate(A.x, A.y, 1))
+	if (C.density)
+		C = C.ChangeTurf(/turf/floor/dirt)
+	var/obj/item/weapon/material/shovel/S = new(C)
+	S.name = "cave seed shovel"
+	var/obj/structure/multiz/ladder/head = new(A)
+	var/obj/structure/multiz/ladder/up/foot = new(C)
+	head.target = foot
+	foot.target = head
+	var/turf/D = dug_underground_form(locate(A.x, A.y, deep))
+	if (D.density)
+		D = D.ChangeTurf(/turf/floor/dirt)
+	var/obj/item/weapon/material/shovel/S2 = new(D)
+	S2.name = "cave seed deep shovel"
+	var/obj/item/sea_treasure_map/ruin/M = new(D)
+	M.name = "cave seed map"
+	M.mark_x = D.x
+	M.mark_y = D.y
+	M.mark_z = deep
+	result["cave_cells"] = list("first" = "[C.type]", "deep" = "[D.type]", "deep_z" = deep)
+	var/saved = FALSE
+	for (var/attempt = 1 to 60)
+		saved = ticker.savemap()
+		if (saved || !findtext("[map_storage.last_error]", "transitioning"))
+			break
+		sleep(20)
+	if (!saved)
+		throw EXCEPTION("Seed save failed: [map_storage.last_error]")
+
+/datum/storey_migration_probe/proc/cave_verify()
+	var/seen_pending = FALSE
+	while (TRUE)
+		if (persistence_startup_recovery_status == "pending")
+			seen_pending = TRUE
+		else if (seen_pending || persistence_startup_recovery_status == "unresolved")
+			break
+		sleep(10)
+	check(isnull(persistence_startup_recovery_status), "the save without cave levels restored ([persistence_startup_recovery_status])")
+	// Long enough for the boot to have added a cave level, which must not happen.
+	sleep(100)
+	result["maxz"] = world.maxz
+	result["caves"] = underground_levels()
+	result["column"] = multiz_column()
+	check(underground_caves_retired, "the restored world knows its caves are retired")
+	check(locate(/obj/caves_retired_marker) in locate(1, 1, 2), "the marker is on the surface corner")
+	check(!length(underground_levels()), "no level is underground ([json_encode(underground_levels())])")
+	check(world.maxz == building_base_maxz() + length(storey_migration_levels()), "only the compiled levels and upper levels are left ([world.maxz])")
+	check(!(1 in multiz_column()) && underground_surface_z() == 2, "the compiled cave left the column; the surface is z 2 ([json_encode(multiz_column())])")
+	check(!multiz_level_below(2), "nothing lies below the surface")
+	check(underground_dig_error(1) && !underground_create(1) && world.maxz == result["maxz"], "digging down makes no new cave level")
+	var/list/xy = splittext(splittext(world.params["cells"], "_")[1], ",")
+	var/x = text2num(xy[1])
+	var/y = text2num(xy[2])
+	var/turf/old = locate(x, y, 1)
+	check(istype(old, /turf/sky/building/unformed), "the opened cell on z 1 is unformed rock again ([old.type])")
+	var/turf/A = locate(x, y, 2)
+	var/obj/item/weapon/material/shovel/S
+	var/obj/item/weapon/material/shovel/S2
+	for (var/obj/item/weapon/material/shovel/found in A)
+		if (found.name == "cave seed shovel")
+			S = found
+		else if (found.name == "cave seed deep shovel")
+			S2 = found
+	check(S && storey_of(S) == -3, "the first cave's shovel lies on storey -3 ([S ? storey_of(S) : "missing"])")
+	check(S2 && storey_of(S2) == -9, "the deeper cave's shovel lies on storey -9 ([S2 ? storey_of(S2) : "missing"])")
+	var/obj/item/sea_treasure_map/ruin/M = locate() in A
+	check(M && M.mark_z == 2, "the ruin map's X points at the surface ([M ? M.mark_z : "missing"])")
+	check(sea_storey_diving_on(), "diving is on the storeys")
+
 /datum/storey_migration_probe/proc/drive(mode)
 	var/failure
 	try
@@ -381,6 +476,14 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 			drop_seed()
 		else if (mode == "drop_verify")
 			drop_verify()
+		else if (mode == "cave_seed")
+			if (ticker.current_state < GAME_STATE_PLAYING)
+				ticker.admin_started = TRUE
+				if (ticker.pregame_timeleft > 1)
+					ticker.pregame_timeleft = 1
+			cave_seed()
+		else if (mode == "cave_verify")
+			cave_verify()
 		else
 			verify()
 		result["map"] = map.ID

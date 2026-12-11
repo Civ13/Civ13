@@ -33,6 +33,17 @@ migrate a copy in memory and report without saving or touching the region.
 once storeys replace them (code/modules/multiz/storey_level_drop.dm): the world runs
 the storey migration, moves the cave levels above the upper levels down, lowers
 world.maxz and saves. --dry does it all in memory and reports.
+
+Once a land's caves and sea are on storeys, three more do the same steps
+(docs/rock-storeys.md), in this order and each with --dry:
+
+- `migrate-caves --region ID` moves everything on the cave levels onto rock storeys
+  of the surface (code/modules/multiz/storey_cave_migration.dm);
+- `migrate-sea --region ID` (Gaia) moves the sea layer onto the water storeys and
+  closes it (code/modules/multiz/storey_sea_migration.dm);
+- `drop-underground-levels --region ID` removes the cave levels added over the map,
+  retires the compiled cave and stops new cave levels; it refuses while either
+  migration has left anything down there (code/modules/multiz/storey_underground_drop.dm).
 """
 import json
 import os
@@ -56,9 +67,15 @@ KINDS = {
                 'backup': 'storey-migration', 'name': 'storeys'},
     'drop_levels': {'param': 'drop_upper_levels=1', 'report': 'storey_level_drop.json',
                     'backup': 'level-drop', 'name': 'drop-levels'},
+    'caves': {'param': 'migrate_caves=1', 'report': 'cave_migration.json',
+              'backup': 'cave-migration', 'name': 'caves'},
+    'sea': {'param': 'migrate_sea=1', 'report': 'sea_migration.json',
+            'backup': 'sea-migration', 'name': 'sea'},
+    'drop_underground': {'param': 'drop_underground_levels=1', 'report': 'underground_level_drop.json',
+                         'backup': 'level-drop', 'name': 'drop-underground'},
 }
 # The kinds that can migrate a copy in memory and only report.
-DRY_KINDS = ('storeys', 'drop_levels')
+DRY_KINDS = ('storeys', 'drop_levels', 'caves', 'sea', 'drop_underground')
 
 
 def migration_argv(this, group, dmb, params):
@@ -166,7 +183,7 @@ def swap_in(saves, migrated, generation, kind='underground'):
 def migrate(this, group, host, region_id, run=run_world, now=time.time, kind='underground', dry=False):
     """The whole migration for one stopped region. Returns its report.
 
-    dry (storeys and drop_levels only): migrate a copy in memory and report; nothing is saved or swapped.
+    dry (every kind but underground): migrate a copy in memory and report; nothing is saved or swapped.
 
     The region's action lock is held throughout, so the launcher (or a watchdog or
     traveller start) cannot start the region in the middle: Gaia, 2026-12-09, was
@@ -174,7 +191,7 @@ def migrate(this, group, host, region_id, run=run_world, now=time.time, kind='un
     """
     spec = KINDS[kind]
     if dry and kind not in DRY_KINDS:
-        raise Refused('only the storey migration and the level removal have a dry run')
+        raise Refused('the underground migration has no dry run')
     check_stopped(host)
     operation = secrets.token_hex(16)
     host.state_dir.mkdir(parents=True, exist_ok=True)

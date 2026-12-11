@@ -484,6 +484,7 @@
       "code/modules/multiz/storey_cave_migration.dm": 1,
       "code/modules/multiz/storey_level_drop.dm": 1,
       "code/modules/multiz/storey_sea_migration.dm": 1,
+      "code/modules/multiz/storey_underground_drop.dm": 1,
       "code/modules/multiz/storey_upper_migration.dm": 1,
       "code/modules/multiz/underground_migration.dm": 1,
       "code/modules/persistence/restart_transaction.dm": 2,
