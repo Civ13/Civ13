@@ -523,6 +523,15 @@ same tile once a screwdriver opens the feedthrough on both
 Gaia's sea layer keeps working beside this until migration. Slices:
 the 2b plan (divers, submarines, seabed works, then migration).
 
+## Original lower-world roadmap
+
+Subsidence of the land above; the deep
+shaft; and the migration of existing caves
+and the sea layer (Gaia first, with every build and sleeping character carried
+over).
+
+Test: `python3 tests/storey_rock/run.py --byond-bin <BYOND bin>`.
+
 ## Moving the caves (migration slice 5a)
 
 `storey_cave_migration.dm` moves what stands on the cave levels onto rock
@@ -553,9 +562,4 @@ The levels stay until the level drop removes them (slice 5c).
 
 Test: `python3 tests/storey_cave_migration/run.py --byond-bin <BYOND bin>`.
 
-## Not built yet
-
-Subsidence of the land above; the deep shaft; moving the sea layer onto the
-water storeys and dropping the cave levels (migration slices 5b and 5c).
-
-Test: `python3 tests/storey_rock/run.py --byond-bin <BYOND bin>`.
+Still outstanding: moving Gaia’s sea layer onto water storeys (5b) and dropping the migrated cave levels (5c).
