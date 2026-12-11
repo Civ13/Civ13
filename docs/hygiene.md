@@ -90,7 +90,9 @@ tub lays one bather down, a public tub takes one on each of its four tiles.
 After a 10 second soak an undressed bather is washed to 200; dressed, nothing
 changes. Dragging someone else onto it puts them in and bathes them. Click the
 tub again or press a direction to climb out. Alt-click (or Pull the Plug)
-empties it into a floor drain or onto the floor. A full tub puts out fire and
+empties it into a floor drain or onto the floor. A drain beside an upstairs
+tub needs a route on its own floor, or a [drain stack](river-flood.md#drain-stacks-between-storeys)
+made of matching floor sleeves and sewer pieces below. A full tub puts out fire and
 brings bathers toward the water's temperature, warning about searing or
 freezing water at most once a minute. Soap works anywhere over a full tub.
 On Persistence maps a tub or shower holds a tank (`station_water.dm`): turning

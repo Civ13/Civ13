@@ -158,6 +158,21 @@ ditch within 2 that carried waste in the last 30 minutes, or a cesspit within 2
 holding any. Covered drains foul nothing. Cesspit fill is saved; the
 recently-carried time is not.
 
+### Drain stacks between storeys
+
+Build a floor drain beside the bath or work area. For each floor the sewer
+must descend, place a clay **floor sleeve** directly above another sleeve at
+the same tile. Put a floor grate or sewer pipe on the upper sleeve, and a
+pipe or cesspit on the lower one. A continuous stack may descend multiple
+storeys, with a sewer piece and sleeve on each landing; then run the lower
+pipe to a cesspit with room or to a working surface outfall. A missing sleeve,
+a clog or a full outlet stops the water. Examine a sleeve to check whether it
+has a matching sleeve above or below, and examine the grate to check its actual
+outlet. There is no flow into an unconnected lower pipe or up a stack. These
+links can be built by hand; the Waterworks Planner still previews one storey
+at a time. Existing same-storey drains and sleeve links between native map
+levels continue to work.
+
 ## Sewers (S2)
 
 Also in `sewers.dm`. A drain on a hollow tile is an inlet: each river tick,

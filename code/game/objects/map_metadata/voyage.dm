@@ -1119,7 +1119,7 @@
 		..()
 		spawn(30)
 			for(var/obj/effect/flooding/FLD in loc)
-				if (src != FLD)
+				if (src != FLD && !QDELETED(FLD) && FLD.storey_fitting == storey_fitting)
 					flood_level = min(3,flood_level+FLD.flood_level)
 					qdel(FLD)
 			if (QDELETED(src))
@@ -1166,7 +1166,7 @@
 		overlays += water_img
 		var/edge_state = "flood_overlay[flood_level]_edges"
 		for (var/dir in cardinal)
-			if (flooding_edge_toward(T, dir))
+			if (flooding_edge_toward(T, dir, storey_fitting))
 				var/image/edge_img = image('icons/turf/beach.dmi', edge_state, dir=dir)
 				edge_img.layer = MOB_LAYER + 0.2
 				overlays += edge_img
@@ -1181,10 +1181,12 @@
 			flooding_refresh_neighbors(T, src)
 
 	attackby(obj/item/I, mob/living/human/user)
+		if (user && storey_of(user) != storey_fitting)
+			return TRUE
 		if(istype(I, /obj/item/weapon/reagent_containers/glass))
 			if (I.reagents.get_free_space() >= 50)
 				to_chat(user, "You start filling \the [I]...")
-				if (do_after(user, 15, src) && !QDELETED(src))
+				if (do_after(user, 15, src) && !QDELETED(src) && storey_of(user) == storey_fitting)
 					if (I.reagents.get_free_space() >= 50)
 						I.reagents.add_reagent("sodiumchloride", 8)
 						I.reagents.add_reagent("water", 42)
@@ -1197,13 +1199,13 @@
 
 // TRUE when the puddle on T needs an edge on its dir side: the map edge, a
 // different kind of ground, or the same ground with no puddle of its own.
-/// Returns TRUE when no flooding effect borders turf T in direction dir.
-/proc/flooding_edge_toward(turf/T, dir)
+/// Returns TRUE when no same-storey flooding effect borders T in direction dir.
+/proc/flooding_edge_toward(turf/T, dir, storey = 0)
 	var/turf/neighbor = get_step(T, dir)
 	if (!neighbor || neighbor.type != T.type)
 		return TRUE
 	for (var/obj/effect/flooding/F in neighbor)
-		if (!QDELETED(F))
+		if (!QDELETED(F) && F.storey_fitting == storey)
 			return FALSE
 	return TRUE
 

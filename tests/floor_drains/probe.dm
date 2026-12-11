@@ -33,6 +33,8 @@ var/vr_runtime_error = FALSE
 		config = new
 		config.webhook_can_fire = FALSE
 		makeDatumRefLists()
+		populate_material_list()
+		build_research_tree()
 		GLOB.all_observable_events = list()
 		GLOB.moved_event = new
 		GLOB.dir_set_event = new
@@ -43,6 +45,8 @@ var/vr_runtime_error = FALSE
 		map = new /obj/map_metadata/floor_drain_probe
 		Master.start_timer_loop()
 		vr_checks()
+		vr_drain_stack()
+		vr_craft_drain_stack()
 	catch(var/exception/e)
 		vr_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = vr_checks_run, "failures" = vr_failures, "runtime_error" = vr_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -200,3 +204,108 @@ var/vr_runtime_error = FALSE
 	map.persistence = FALSE
 	var/obj/structure/sewer_piece/drain/floor/D3 = new /obj/structure/sewer_piece/drain/floor(locate(25, 15, 1))
 	vr_check(floor_drain_route(D3), "off settlement maps a floor drain always drains")
+
+/proc/vr_drain_stack()
+	map.persistence = TRUE
+	var/turf/T = locate(7, 15, 1)
+	var/turf/bath_tile = get_step(T, WEST)
+	var/turf/outlet_tile = get_step(T, EAST)
+	new /obj/structure/loft(T)
+	new /obj/structure/loft(bath_tile)
+	var/obj/structure/sewer_piece/drain/floor/upper = new(T)
+	upper.storey_fitting_put(1)
+	upper.clog_chance = 0
+	var/obj/structure/sewer_piece/drain/stone/lower = new(T)
+	lower.clog_chance = 0
+	var/obj/structure/sewer_piece/cesspit/P = new(outlet_tile)
+	var/obj/structure/shower/bathtub/B = new(bath_tile)
+	B.storey_fitting_put(1)
+	vr_check(!floor_drain_route(upper) && !B.bath_water_contained() && !sewer_carry_waste(upper) && !P.waste, "without sleeves no upstairs waste reaches the downstairs pit")
+	B.bath_water_turned_off()
+	var/obj/effect/flooding/upper_spill = locate() in T
+	vr_check(upper_spill && storey_of(upper_spill) == 1 && !floor_drain_take_puddle(upper_spill), "an upstairs spill does not disappear down an unconnected stack")
+	var/obj/structure/floor_sleeve/S1 = new(T)
+	S1.storey_fitting_put(1)
+	vr_check(S1.invisibility && S1.layer < upper.layer && !floor_sleeve_at(T), "the upper sleeve is a visible fitting on its own storey")
+	vr_check(!floor_drain_route(upper) && !B.bath_water_contained() && !sewer_carry_waste(upper) && !P.waste, "one upper sleeve still sends no waste to the downstairs pit")
+	var/obj/structure/floor_sleeve/S0 = new(T)
+	vr_check(floor_sleeve_storey_partner(S1, FALSE) == S0 && floor_sleeve_storey_partner(S0, TRUE) == S1, "matching sleeves are found on the two storeys")
+	vr_check(floor_drain_route(upper) && B.bath_water_contained(), "the upstairs tub empties through its connected floor drain")
+	vr_check(!standing_water_delay(T) && !footwear_wet_ground(T), "an upstairs puddle does not wet or slow people downstairs")
+	var/obj/effect/decal/cleanable/vomit/upper_waste = new(T)
+	upper_waste.storey_fitting_put(1)
+	var/obj/effect/decal/cleanable/vomit/lower_waste = new(T)
+	vr_check(floor_drain_take_puddle(upper_spill) && QDELETED(upper_spill), "the connected upstairs floor grate takes bathwater")
+	vr_check(QDELETED(upper_waste) && !QDELETED(lower_waste) && P.waste == 1, "only upstairs waste is flushed and exactly one load reaches the downstairs pit")
+	B.bath_water_turned_off()
+	vr_check(!(locate(/obj/effect/flooding) in T), "emptying the connected upstairs tub leaves no floor puddle")
+	var/old_waste = P.waste
+	P.waste = P.capacity
+	vr_check(!floor_drain_route(upper) && !B.bath_water_contained() && !sewer_carry_waste(upper), "a full cesspit stops the upstairs route")
+	P.waste = old_waste
+	lower.set_clogged(TRUE)
+	vr_check(!floor_drain_route(upper) && !sewer_carry_waste(upper), "a clogged lower pipe stops waste")
+	lower.set_clogged(FALSE)
+	qdel(S0)
+	vr_check(!floor_drain_route(upper) && !sewer_carry_waste(upper) && P.waste == old_waste, "removing the lower sleeve disconnects immediately without charging the pit")
+	new /obj/structure/floor_sleeve(T)
+	var/obj/structure/sewer_piece/cesspit/upper_pit = new(outlet_tile)
+	new /obj/structure/loft(outlet_tile)
+	upper_pit.storey_fitting_put(1)
+	P.waste = P.capacity
+	vr_check(!sewer_carry_waste(lower) && !upper_pit.waste, "a downstairs pipe cannot push waste through the stack to an upstairs pit")
+	vr_check(sewer_carry_waste(upper) == upper_pit && upper_pit.waste == 1, "the upstairs grate can still discharge through its own same-floor route")
+
+/proc/vr_craft_piece(mob/living/human/H, obj/item/stack/material/stock, title)
+	stock.loc = H
+	H.hand = TRUE
+	H.l_hand = stock
+	agent_refresh_recipes(stock, H)
+	var/list/selected = agent_find_recipe(stock, title)
+	var/datum/stack_recipe/R = selected?["recipe"]
+	if (!R)
+		world.log << "No [title] recipe in [english_list(agent_stack_recipes(stock))]"
+		H.l_hand = null
+		qdel(stock)
+		return FALSE
+	var/before = stock.amount
+	stock.produce_recipe(R, 1, H, recheck_source = TRUE)
+	var/used = stock.amount == before - R.req_amount
+	H.l_hand = null
+	qdel(stock)
+	return used
+
+/proc/vr_craft_drain_stack()
+	var/turf/T = locate(19, 16, 1)
+	var/turf/N = get_step(T, EAST)
+	var/obj/structure/loft/L = new(T)
+	var/mob/living/human/floor_drain_probe/H = new(T)
+	map.civilizations = TRUE
+	map.ordinal_age = 8
+	load_recipes()
+	H.civilization = "drain_probe"
+	H.known_recipe_nodes = list("irrigation", "sanitation")
+	map.ensure_node_entry(H.civilization, "irrigation")[RNODE_ENTRY_STATUS] = RNODE_DONE
+	map.ensure_node_entry(H.civilization, "sanitation")[RNODE_ENTRY_STATUS] = RNODE_DONE
+	H.stats["crafting"] = list(220, 220)
+	H.canmove = TRUE
+	H.stat = CONSCIOUS
+	H.a_intent = I_HELP
+	var/datum/agent_character/reader = new
+	reader.body = H
+	agent_characters[H] = reader
+	vr_check(vr_craft_piece(H, new /obj/item/stack/material/clay(null, 8, FALSE), "floor sleeve") && floor_sleeve_at(T), "the configured clay recipe builds a ground sleeve")
+	H.loft_floor = L
+	vr_check(vr_craft_piece(H, new /obj/item/stack/material/clay(null, 8, FALSE), "floor sleeve") && floor_sleeve_at(T, 1), "the same recipe builds a separate sleeve on the loft")
+	vr_check(!vr_craft_piece(H, new /obj/item/stack/material/clay(null, 8, FALSE), "floor sleeve"), "a duplicate sleeve on the same loft is refused without charging clay")
+	vr_check(vr_craft_piece(H, new /obj/item/stack/material/stone(null, 8, FALSE), "floor drain"), "the configured stone recipe builds a floor grate above two sleeves")
+	var/obj/structure/sewer_piece/drain/floor/D = sewer_piece_at(T, null, 1)
+	var/obj/structure/sewer_piece/drain/stone/pipe = new(T)
+	pipe.clog_chance = 0
+	var/obj/structure/sewer_piece/cesspit/P = new(N)
+	vr_check(D && sewer_carry_waste(D) == P && P.waste == 1, "the player-built grate and two paid sleeves carry actual waste into the lower pit")
+	if (!D || !floor_sleeve_at(T, 1) || !floor_sleeve_at(T))
+		for (var/list/message in reader.messages)
+			world.log << "Crafting said: [message["text"]]"
+	agent_characters -= H
+	qdel(reader)

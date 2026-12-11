@@ -1373,7 +1373,7 @@ var/global/list/loft_treads = null
 		var/obj/structure/loft/P = A
 		return P.storey
 	// Furniture and machines built up there (storey_fittings.dm).
-	if (istype(A, /obj/structure) || istype(A, /obj/machinery))
+	if (istype(A, /obj/structure) || istype(A, /obj/machinery) || istype(A, /obj/effect/flooding))
 		var/obj/F = A
 		return F.storey_fitting
 	if (istype(A, /obj/item))

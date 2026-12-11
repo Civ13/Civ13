@@ -16,7 +16,7 @@
 
 /obj/structure/sewer_piece/drain/floor
 	name = "floor drain"
-	desc = "A stone drain set in the floor, with holes for water to run away. Spilt water, blood and slops go down it to the drain it joins: lay a drain from it to a river, a lake or a cesspit, or set it over a floor sleeve to a drain below."
+	desc = "A stone drain set in the floor, with holes for water to run away. Spilt water, blood and slops go down it to the drain it joins: lay a drain from it to a river, a lake or a cesspit, or use matching floor sleeves and a drain directly below to make a vertical stack."
 	icon = 'icons/obj/floor_drains.dmi'
 	icon_state = "floor_drain"
 	junction_prefix = "floor_drain"
@@ -48,7 +48,9 @@
 	if (clogged)
 		to_chat(user, SPAN_WARNING("It is choked with hair and scum. Pull it clear by hand."))
 	else if (!floor_drain_route(src))
-		to_chat(user, SPAN_WARNING("Nothing runs from it, or what it runs to is full or backed up. Lay a drain from it to a river, a lake or a cesspit."))
+		to_chat(user, SPAN_WARNING("Nothing runs from it, or what it runs to is full or backed up. Lay a drain to an outlet or cesspit; use matching floor sleeves and a drain directly beneath to go down a storey."))
+	else if (floor_sleeve_storey_partner(floor_sleeve_at(get_turf(src), storey_of(src)), FALSE))
+		to_chat(user, SPAN_NOTICE("It has an open drainage route and a matching sleeve on the storey directly below."))
 
 // ---- where it goes ----------------------------------------------------------
 
@@ -81,13 +83,13 @@
 	return R.found
 
 // A working floor drain on T or right beside it, or null.
-/// Returns a working floor drain on or next to turf T, or null.
-/proc/floor_drain_near(turf/T)
+/// Returns a working floor drain on or next to T, on the specified storey.
+/proc/floor_drain_near(turf/T, storey = 0)
 	if (!T)
 		return null
 	for (var/turf/N in list(T) + floor_drain_cardinals(T))
 		for (var/obj/structure/sewer_piece/drain/floor/D in N)
-			if (floor_drain_route(D))
+			if (storey_of(D) == storey && floor_drain_route(D))
 				return D
 	return null
 
@@ -109,18 +111,18 @@
 	return istype(C, /obj/effect/decal/cleanable/vomit) || istype(C, /obj/effect/decal/cleanable/urine) || istype(C, /obj/effect/decal/cleanable/mucus)
 
 // Washes the liquid stains on T down drain D. Returns how many went.
-/// Washes liquid stains on turf T down drain D. Returns how many were cleared.
-/proc/floor_drain_wash_tile(turf/T, obj/structure/sewer_piece/drain/floor/D)
+/// Washes liquid stains on the specified storey of T down drain D. Returns how many were cleared.
+/proc/floor_drain_wash_tile(turf/T, obj/structure/sewer_piece/drain/floor/D, storey = 0)
 	. = 0
 	if (!T || !D)
 		return
 	for (var/obj/effect/decal/cleanable/C in T)
-		if (QDELETED(C) || !floor_drain_liquid(C))
+		if (QDELETED(C) || C.storey_fitting != storey || !floor_drain_liquid(C))
 			continue
 		qdel(C)
 		.++
 	if (. && sewers_apply())
-		sewer_carry_waste(get_turf(D))
+		sewer_carry_waste(D)
 
 // A stain that lands on a floor drain goes down it.
 /// Washes stain C away down a floor drain on its turf, if there is one.
@@ -128,8 +130,8 @@
 	if (QDELETED(C) || !isturf(C.loc))
 		return
 	for (var/obj/structure/sewer_piece/drain/floor/D in C.loc)
-		if (floor_drain_route(D))
-			floor_drain_wash_tile(C.loc, D)
+		if (storey_of(D) == C.storey_fitting && floor_drain_route(D))
+			floor_drain_wash_tile(C.loc, D, C.storey_fitting)
 			return
 
 /obj/effect/decal/cleanable/New()
@@ -142,10 +144,10 @@
 /// Drains the puddle F through a nearby floor drain. Returns TRUE when it ran away.
 /proc/floor_drain_take_puddle(obj/effect/flooding/F)
 	var/turf/T = get_turf(F)
-	var/obj/structure/sewer_piece/drain/floor/D = floor_drain_near(T)
+	var/obj/structure/sewer_piece/drain/floor/D = floor_drain_near(T, F.storey_fitting)
 	if (!D)
 		return FALSE
-	floor_drain_wash_tile(T, D)
+	floor_drain_wash_tile(T, D, F.storey_fitting)
 	F.visible_message(SPAN_NOTICE("The water runs away down \the [D]."))
 	qdel(F)
 	return TRUE
@@ -178,19 +180,23 @@
 /// Returns TRUE when bath water is caught by a floor drain or a curtain.
 /obj/structure/shower/proc/bath_water_contained()
 	var/turf/T = get_turf(src)
-	if (floor_drain_near(T))
+	if (floor_drain_near(T, storey_of(src)))
 		return TRUE
 	if (!istype(src, /obj/structure/shower/bathtub))
 		for (var/obj/structure/curtain/C in T)
-			if (C.opacity)
+			if (C.opacity && storey_same_actual_floor(src, C))
 				return TRUE
 	return FALSE
 
-/// Creates a puddle of bath water at turf T with the given level, or returns null.
-/proc/bath_water_puddle(turf/T, level)
+/// Creates a bath puddle with the given depth on T on the specified storey.
+/proc/bath_water_puddle(turf/T, level, storey = 0)
 	if (!istype(T, /turf/floor) || T.density)
 		return null
+	if (storey == AIRCRAFT_SKY_STOREY || storey == SEA_DIVED_STOREY || (storey && !loft_at(T, storey)))
+		return null
 	var/obj/effect/flooding/F = new /obj/effect/flooding(T)
+	if (storey)
+		F.storey_fitting_put(storey)
 	F.flood_level = level
 	F.update_icon()
 	return F
@@ -201,11 +207,11 @@
 	var/turf/T = get_turf(src)
 	for (var/d in list(dir, turn(dir, 90), turn(dir, -90), turn(dir, 180)))
 		var/turf/N = get_step(T, d)
-		if (!istype(N, /turf/floor) || N.density)
+		if (!istype(N, /turf/floor) || N.density || (storey_of(src) && !loft_at(N, storey_of(src))))
 			continue
 		var/blocked = FALSE
 		for (var/obj/O in N)
-			if (O.density)
+			if (O.density && storey_of(O) == storey_of(src))
 				blocked = TRUE
 				break
 		if (!blocked)
@@ -220,7 +226,7 @@
 	next_bath_spill = world.time + BATH_SPILL_GAP
 	if (bath_water_contained())
 		return
-	bath_water_puddle(get_turf(src), 1)
+	bath_water_puddle(get_turf(src), 1, storey_of(src))
 
 /// Called when the bath is turned off, spilling the bathwater when not contained.
 /obj/structure/shower/proc/bath_water_turned_off()
@@ -228,7 +234,7 @@
 	if (!bath_water_applies() || !istype(src, /obj/structure/shower/bathtub) || bath_water_contained())
 		return
 	var/turf/T = bath_spill_turf()
-	if (T && bath_water_puddle(T, 2))
+	if (T && bath_water_puddle(T, 2, storey_of(src)))
 		visible_message(SPAN_WARNING("The bathwater slops out of \the [src] across the floor. A floor drain beside it would take it away."))
 
 /obj/structure/shower/process()
@@ -254,13 +260,16 @@
 	if (QDELETED(H) || QDELETED(src))
 		return
 	var/turf/T = H.loc
-	if (!isturf(T) || T == loc || get_dist(T, src) > 1 || bath_mat_on(T))
+	if (!isturf(T) || T == loc || get_dist(T, src) > 1 || !storey_same_actual_floor(src, H) || bath_mat_on(T, storey_of(H)))
 		return
-	bath_water_puddle(T, 1)
+	bath_water_puddle(T, 1, storey_of(H))
 
-/// Returns the bath mat on turf T, or null.
-/proc/bath_mat_on(turf/T)
-	return locate(/obj/item/bath_mat) in T
+/// Returns the bath mat on turf T on the given storey, or null.
+/proc/bath_mat_on(turf/T, storey = 0)
+	for (var/obj/item/bath_mat/M in T)
+		if (!QDELETED(M) && storey_of(M) == storey)
+			return M
+	return null
 
 /obj/item/bath_mat
 	name = "bath mat"

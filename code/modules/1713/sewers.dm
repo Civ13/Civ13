@@ -88,12 +88,12 @@ var/global/list/sewer_pumps = list()
 /obj/structure/sewer_piece/proc/foul_range()
 	return 0
 
-/// Returns a sewer piece on T other than except, or null.
-/proc/sewer_piece_at(turf/T, obj/structure/sewer_piece/except)
+/// Returns a sewer piece on T on storey, other than except, or null.
+/proc/sewer_piece_at(turf/T, obj/structure/sewer_piece/except, storey = 0)
 	if (!T)
 		return null
 	for (var/obj/structure/sewer_piece/P in T)
-		if (P != except && !QDELETED(P))
+		if (P != except && !QDELETED(P) && storey_of(P) == storey)
 			return P
 	return null
 
@@ -101,19 +101,41 @@ var/global/list/sewer_pumps = list()
 /proc/sewer_update_around(turf/T, obj/structure/sewer_piece/except)
 	if (!T)
 		return
-	var/obj/structure/sewer_piece/P = sewer_piece_at(T, except)
-	if (P)
+	var/refresh_wells = istype(except, /obj/structure/sewer_piece/drain/ditch) && !except.storey_fitting
+	for (var/obj/structure/sewer_piece/P in T)
+		if (P == except || QDELETED(P))
+			continue
 		P.sewer_update_icon()
-	var/refresh_wells = istype(P, /obj/structure/sewer_piece/drain/ditch) || istype(except, /obj/structure/sewer_piece/drain/ditch)
+		if (istype(P, /obj/structure/sewer_piece/drain/ditch) && !storey_of(P))
+			refresh_wells = TRUE
 	for (var/d in cardinal)
 		var/turf/N = get_step(T, d)
-		P = sewer_piece_at(N, except)
-		if (P)
-			P.sewer_update_icon()
+		for (var/obj/structure/sewer_piece/P in N)
+			if (P != except && !QDELETED(P))
+				P.sewer_update_icon()
 		if (refresh_wells)
 			for (var/obj/structure/sink/well/W in N)
 				if (!QDELETED(W) && W.well_drain_dir == turn(d, 180))
 					W.well_update_runoff_sprite()
+
+/obj/structure/sewer_piece/storey_fitting_put(storey)
+	var/previous = storey_fitting
+	. = ..()
+	if (previous != storey_fitting)
+		sewer_revision++
+		sewer_update_around(get_turf(src))
+
+/// Returns TRUE for pieces that can share a map tile on different sewer storeys.
+/proc/sewer_stack_recipe_piece(path)
+	return ispath(path, /obj/structure/floor_sleeve) || ispath(path, /obj/structure/sewer_piece)
+
+/// Returns TRUE when the same kind of drain stack piece already stands on the builder's floor.
+/proc/sewer_stack_piece_already_here(mob/living/human/H, path)
+	var/turf/T = get_turf(H)
+	for (var/obj/O in T)
+		if (!QDELETED(O) && istype(O, path) && storey_same_actual_floor(H, O))
+			return TRUE
+	return FALSE
 
 // ---- drains ------------------------------------------------------------
 
@@ -186,7 +208,7 @@ var/global/list/sewer_pumps = list()
 // The open water this drain spills into, or null.
 /// Returns the direction of the outfall for this drain, based on the bank.
 /obj/structure/sewer_piece/drain/proc/outfall_dir()
-	return sewer_bank_outfall_dir(get_turf(src))
+	return storey_of(src) ? 0 : sewer_bank_outfall_dir(get_turf(src))
 
 /// Returns the direction of open water next to T, or 0 if there is none.
 /proc/sewer_bank_outfall_dir(turf/T)
@@ -217,7 +239,7 @@ var/global/list/sewer_pumps = list()
 	var/obj/structure/sewer_piece/drain/ditch/D = src
 	for (var/d in cardinal)
 		var/turf/N = get_step(T, d)
-		if (sewer_piece_at(N) || (istype(D) && D.joins_well_runoff(N, turn(d, 180))))
+		if (sewer_piece_at(N, null, storey_of(src)) || (!storey_of(src) && istype(D) && D.joins_well_runoff(N, turn(d, 180))))
 			junction |= d
 	icon_state = "[junction_prefix][junction]"
 	overlays.Cut()
@@ -237,24 +259,37 @@ var/global/list/sewer_pumps = list()
 
 /// Returns the flap gate on the drain's tile, if any.
 /obj/structure/sewer_piece/drain/proc/flap_gate()
-	return locate(/obj/structure/sewer_flap_gate) in get_turf(src)
+	for (var/obj/structure/sewer_flap_gate/G in get_turf(src))
+		if (!QDELETED(G) && storey_of(G) == storey_of(src))
+			return G
+	return null
 
 // A flap gate, or a pumping station's non-return valve, shuts this outfall
 // against a river.
 /// Returns a true value when the drain has a flap gate or pump to stop backflow.
 /obj/structure/sewer_piece/drain/proc/gated()
-	return flap_gate() || (locate(/obj/structure/sewer_pump) in get_turf(src))
+	if (flap_gate())
+		return TRUE
+	for (var/obj/structure/sewer_pump/P in get_turf(src))
+		if (!QDELETED(P) && storey_of(P) == storey_of(src))
+			return TRUE
+	return FALSE
 
 // The pumping station working on this outfall now, or null.
 /// Returns the working pump on the drain's tile, or null.
 /obj/structure/sewer_piece/drain/proc/pump()
-	var/obj/structure/sewer_pump/P = locate() in get_turf(src)
-	return P && P.working() ? P : null
+	for (var/obj/structure/sewer_pump/P in get_turf(src))
+		if (!QDELETED(P) && storey_of(P) == storey_of(src) && P.working())
+			return P
+	return null
 
 // The settling tank on this outfall, or null.
 /// Returns the settling tank on the drain's tile, if any.
 /obj/structure/sewer_piece/drain/proc/settling_tank()
-	return locate(/obj/structure/sewer_settling_tank) in get_turf(src)
+	for (var/obj/structure/sewer_settling_tank/S in get_turf(src))
+		if (!QDELETED(S) && storey_of(S) == storey_of(src))
+			return S
+	return null
 
 // The level floodwater stands at over this outfall, or null when it is dry.
 /// Returns the flood water level at the outfall, or null when it is not flooded.
@@ -367,18 +402,22 @@ var/global/list/sewer_pumps = list()
 // ---- network -----------------------------------------------------------
 
 // The pieces on T and next to it, where waste or water put in at T enters.
-/// Returns the sewer pieces on T and on the tiles beside it.
-/proc/sewer_entry_pieces(turf/T)
+/// Returns the sewer pieces on or beside entry, on its own floor.
+/proc/sewer_entry_pieces(atom/entry)
 	. = list()
+	var/turf/T = get_turf(entry)
 	if (!T)
 		return
-	for (var/obj/structure/sewer_piece/P in T)
-		. |= P
-	for (var/d in cardinal)
-		var/turf/N = get_step(T, d)
-		if (N)
-			for (var/obj/structure/sewer_piece/P in N)
-				. |= P
+	// A particular grate must prove its own route, not another inlet's.
+	if (istype(entry, /obj/structure/sewer_piece))
+		if (!QDELETED(entry))
+			. += entry
+		return
+	var/storey = storey_of(entry)
+	for (var/turf/N in list(T) + floor_drain_cardinals(T))
+		for (var/obj/structure/sewer_piece/P in N)
+			if (!QDELETED(P) && storey_of(P) == storey && (!ismovable(entry) || storey_same_actual_floor(entry, P)))
+				. += P
 
 // Walks the network from the pieces in queue: through drains that are not
 // clogged, never on through a cesspit. Calls visit(P) on each piece in order;
@@ -392,6 +431,8 @@ var/global/list/sewer_pumps = list()
 	var/i = 1
 	while (i <= queue.len && i <= SEWER_WALK_LIMIT)
 		var/obj/structure/sewer_piece/P = queue[i++]
+		if (QDELETED(P))
+			continue
 		if (visit.Invoke(P))
 			break
 		if (!istype(P, /obj/structure/sewer_piece/drain))
@@ -402,17 +443,20 @@ var/global/list/sewer_pumps = list()
 		var/turf/PT = get_turf(D)
 		for (var/d in cardinal)
 			var/turf/N = get_step(PT, d)
-			if (!N)
-				continue
 			for (var/obj/structure/sewer_piece/Q in N)
-				if (!previous[Q])
+				if (!previous[Q] && !QDELETED(Q) && storey_same_actual_floor(D, Q))
 					previous[Q] = D
 					queue += Q
-		// Waste falls through a floor sleeve to the piece under it.
-		var/turf/below = floor_sleeve_link(PT, FALSE)
+		// A sewer runs down only. Require a sleeve at both ends; ordinary
+		// pieces that happen to share a BYOND turf cannot meet vertically.
+		var/own = storey_of(D)
+		var/obj/structure/floor_sleeve/S = floor_sleeve_at(PT, own)
+		var/obj/structure/floor_sleeve/lower = floor_sleeve_storey_partner(S, FALSE)
+		var/turf/below = lower ? PT : (!own && S ? floor_sleeve_link(PT, FALSE) : null)
+		var/lower_storey = lower ? lower.storey_fitting : 0
 		if (below)
 			for (var/obj/structure/sewer_piece/Q in below)
-				if (!previous[Q])
+				if (!previous[Q] && !QDELETED(Q) && storey_of(Q) == lower_storey)
 					previous[Q] = D
 					queue += Q
 	return previous
@@ -445,11 +489,11 @@ var/global/list/sewer_pumps = list()
 // or null. Every open ditch the waste passes, and the outfall, are marked as
 // carrying it, and now and then a drain silts up. sewer_last_backflow tells
 // whether a river pushing back up an outfall stopped it.
-/// Carries waste from T through the sewer. Returns the piece that receives it, or null.
-/proc/sewer_carry_waste(turf/T)
+/// Carries waste from a fixture, grate or turf through its own sewer, returning the receiver or null.
+/proc/sewer_carry_waste(atom/entry)
 	sewer_last_backflow = FALSE
 	var/datum/sewer_carry/C = new
-	var/list/previous = sewer_walk(sewer_entry_pieces(T), CALLBACK(C, /datum/sewer_carry/proc/visit))
+	var/list/previous = sewer_walk(sewer_entry_pieces(entry), CALLBACK(C, /datum/sewer_carry/proc/visit))
 	sewer_last_backflow = C.backflow && !C.outfall && !C.pit
 	var/obj/structure/sewer_piece/target = C.outfall || C.pit
 	if (!target)
@@ -536,7 +580,7 @@ var/global/list/sewer_pumps = list()
 	var/list/changed = list()
 	for (var/obj/structure/sewer_piece/drain/D in sewer_drains)
 		var/turf/T = D.loc
-		if (!isturf(T) || T.z != z_level)
+		if (!isturf(T) || T.z != z_level || storey_of(D))
 			continue
 		if (isnull(D.hollow_id))
 			D.hollow_id = hollow_at(T.x, T.y)
@@ -740,8 +784,10 @@ var/global/list/sewer_pump_fuel_rates = list(
 // The outfall drain this station stands on, or null.
 /// Returns the outfall drain on the pump's tile, or null.
 /obj/structure/sewer_pump/proc/pump_drain()
-	var/obj/structure/sewer_piece/drain/D = locate() in get_turf(src)
-	return D && D.outfall_dir() ? D : null
+	for (var/obj/structure/sewer_piece/drain/D in get_turf(src))
+		if (!QDELETED(D) && storey_of(D) == storey_of(src) && D.outfall_dir())
+			return D
+	return null
 
 // Whatever drives it: fuel or power. Electric pumps draw it here.
 /// Returns TRUE when the pump is being driven. FALSE by default.
@@ -871,7 +917,7 @@ var/global/list/sewer_pump_fuel_rates = list(
 /proc/sewer_fouls_near(atom/A)
 	for (var/obj/structure/sewer_piece/P in range(max(SEWER_OUTFALL_FOUL_RANGE, SEWER_DITCH_FOUL_RANGE, CESSPIT_FOUL_RANGE), A))
 		var/r = P.foul_range()
-		if (r && get_dist(P, A) <= r && P.recently_fouled() && P.fouls_toward(A))
+		if (r && storey_of(P) == storey_of(A) && get_dist(P, A) <= r && P.recently_fouled() && P.fouls_toward(A))
 			return TRUE
 	return FALSE
 
@@ -884,19 +930,13 @@ var/global/list/sewer_pump_fuel_rates = list(
 		return FALSE
 	if (!sewers_apply())
 		return TRUE
-	var/turf/T = get_turf(src)
-	if (sewer_piece_at(T))
-		return TRUE
-	for (var/d in cardinal)
-		if (sewer_piece_at(get_step(T, d)))
-			return TRUE
-	return FALSE
+	return length(sewer_entry_pieces(src)) > 0
 
 // Send waste V down a plumbed fixture. Returns TRUE when it went; otherwise
 // the fixture backs up and V is left on the floor.
 /// Flushes item V down the toilet. Returns TRUE when it went down the drain.
 /obj/structure/toilet/proc/flush_waste(obj/item/V)
-	if (!sewers_apply() || sewer_carry_waste(get_turf(src)))
+	if (!sewers_apply() || sewer_carry_waste(src))
 		qdel(V)
 		return TRUE
 	V.forceMove(get_turf(src))
