@@ -590,16 +590,16 @@
       "scope": "/obj/structure/closet/crate/cart/slip_scraper/proc/scrape",
       "source": "T = T.ChangeTurf(/turf/floor/dirt)",
       "count": 1,
-      "class": "legacy-unreviewed",
-      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+      "class": "physical-terrain",
+      "why": "The scraper only grades its physical ground swath; a nonzero logical storey refuses without cutting or unloading, verified by the native scraper fixture."
     },
     {
       "path": "code/modules/1713/earthworking_heavy.dm",
       "scope": "/obj/structure/closet/crate/cart/slip_scraper/proc/tip_load",
       "source": "T = T.ChangeTurf(/turf/floor/tamped_earth)",
       "count": 1,
-      "class": "legacy-unreviewed",
-      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+      "class": "physical-terrain",
+      "why": "The scraper only grades its physical ground swath; a nonzero logical storey refuses without cutting or unloading, verified by the native scraper fixture."
     },
     {
       "path": "code/modules/1713/earthworks.dm",

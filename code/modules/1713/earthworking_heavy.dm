@@ -103,6 +103,8 @@
 // draft animal can draw it through the ground.
 /// Scrapes earth in direction d into the scraper using its hitched animal. Returns the number of tiles cut.
 /obj/structure/closet/crate/cart/slip_scraper/proc/scrape(d)
+	if (storey_of(src))
+		return 0
 	var/mob/living/simple_animal/A = hitched_to
 	if (!istype(A) || !is_draft_animal(A) || A.stat == DEAD)
 		return 0
@@ -130,8 +132,11 @@
 // a tile; earth with nowhere to go is left in piles on its tile.
 /// Has H tip the scraper's load out onto the ground.
 /obj/structure/closet/crate/cart/slip_scraper/proc/scraper_tip(mob/living/human/H)
+	if (storey_of(src))
+		to_chat(H, SPAN_WARNING("Tip the scraper on ground level; its load stays in the scoop."))
+		return 0
 	H.visible_message(SPAN_NOTICE("[H] starts tipping \the [src]."), SPAN_NOTICE("You start tipping \the [src]."))
-	if (!do_after(H, work_delay(H, SCRAPER_TIP_TIME, WORK_SHIFT), src) || QDELETED(src) || blade_down || !loads)
+	if (!do_after(H, work_delay(H, SCRAPER_TIP_TIME, WORK_SHIFT), src) || QDELETED(src) || blade_down || !loads || storey_of(src))
 		return 0
 	var/built = tip_load()
 	if (!built)
@@ -144,6 +149,8 @@
 // none could be and the load was left in piles.
 /// Tips the scraper's loads onto the ground in front, building it up. Returns the number of tiles built.
 /obj/structure/closet/crate/cart/slip_scraper/proc/tip_load()
+	if (storey_of(src))
+		return 0
 	var/built = 0
 	for (var/turf/T in swath(dir))
 		if (!loads)
