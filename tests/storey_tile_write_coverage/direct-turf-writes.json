@@ -654,8 +654,8 @@
       "scope": "/obj/structure/hydraulic_monitor/proc/strip_bank",
       "source": "var/turf/G = T.ChangeTurf(/turf/floor/gravel/stripped)",
       "count": 1,
-      "class": "legacy-unreviewed",
-      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+      "class": "physical-terrain",
+      "why": "A hydraulic monitor only strips a physical bank at ground level; admission, obstruction checks and the commit all honor this, covered by the native monitor fixture."
     },
     {
       "path": "code/modules/1713/machinery/modular_vehicles/axis.dm",
