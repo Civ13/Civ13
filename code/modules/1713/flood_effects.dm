@@ -181,10 +181,14 @@ var/global/flood_items_revision = -1
 		return
 	flood_items_done[T] = TRUE
 	fish_flood_stranding(T, band) // fishing_grounds.dm
-	if (band < FLOOD_BAND_WAIST && (locate(/obj/structure/table) in T))
-		return
+	var/ground_sheltered = FALSE
+	if (band < FLOOD_BAND_WAIST)
+		for (var/obj/structure/table/table in T)
+			if (!QDELETED(table) && !storey_of(table))
+				ground_sheltered = TRUE
+				break
 	var/turf/deeper = null
-	if (band >= FLOOD_BAND_KNEE)
+	if (!ground_sheltered && band >= FLOOD_BAND_KNEE)
 		var/best = flood_depth_at(T)
 		for (var/d in cardinal)
 			var/turf/N = get_step(T, d)
@@ -197,6 +201,10 @@ var/global/flood_items_revision = -1
 	for (var/obj/item/I in T)
 		if (I.anchored)
 			continue
+		// The surface and other floors can share a turf without sharing its water.
+		var/storey = storey_of(I)
+		if (storey ? storey_water_share(T, storey) <= 0 : ground_sheltered)
+			continue
 		if (flood_ruins(I) && I.reagents && I.reagents.total_volume)
 			// An emptied flour sack falls apart; a gunpowder pouch stays, empty.
 			I.visible_message(SPAN_WARNING("Floodwater soaks \the [I] and ruins what was inside."))
@@ -205,7 +213,7 @@ var/global/flood_items_revision = -1
 			// Grain and seed left on the ground sour in floodwater; stores upstairs stay dry.
 			I.visible_message(SPAN_WARNING("Floodwater soaks \the [I] and it starts to rot."))
 			qdel(I)
-		else if (deeper && I.w_class <= ITEM_SIZE_SMALL)
+		else if (!storey && deeper && I.w_class <= ITEM_SIZE_SMALL)
 			I.Move(deeper)
 
 // ---- currents -------------------------------------------------
