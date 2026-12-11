@@ -6,6 +6,7 @@
 			mind.active = FALSE	//This is to stop say, a mind.transfer_to call on a corpse causing a ghost to re-enter its body.
 
 /mob/living/human/Logout()
+	place_landmark_last_seen = null
 	var/datum/subtile_pull_pair/paired_move = subtile_pull_ownership.owners[src]
 	if (paired_move)
 		paired_move.lifecycle_stop("controller_left", TRUE)
