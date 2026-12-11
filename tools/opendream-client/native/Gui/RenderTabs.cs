@@ -268,7 +268,12 @@ internal sealed partial class LauncherWindow {
             }
             VerifyPlayRefresh();
             await VerifyPlayPendingReselection();
-            if (host.Control is { Group: not null } translatorControl) await VerifyTranslatorRefresh(translatorControl);
+            if (host.Control is { Group: not null } control) {
+                await VerifyTranslatorRefresh(control);
+                using var records = new PlayerRecordsDialog(control);
+                await records.VerifyReportRefresh();
+                console.WriteLine("Player records refresh verified.");
+            }
             Console.SetOut(console);
             Console.WriteLine("Play Refresh routing verified.");
             Console.WriteLine("Play pending Join reselection verified.");
@@ -283,5 +288,28 @@ internal sealed partial class LauncherWindow {
         } finally {
             Close();
         }
+    }
+}
+
+internal sealed partial class PlayerRecordsDialog {
+    internal async Task VerifyReportRefresh() {
+        await Fill("Player fixture-one", () => new(true, null, "Fixture one", 0, null));
+        if (report.Text != "Fixture one" || !copy.Enabled)
+            throw new InvalidOperationException("The successful Player records result could not be copied.");
+
+        var answer = new TaskCompletionSource<PlayerRecords.Answer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var refresh = Fill("Player fixture-two", () => answer.Task.GetAwaiter().GetResult());
+        var staleWhileReading = report.TextLength > 0 || copy.Enabled;
+        answer.SetResult(new(false, "The fixture lookup failed.", "", 0, null));
+        await refresh;
+        if (staleWhileReading || summary.Text != "The fixture lookup failed." || report.TextLength > 0 || copy.Enabled)
+            throw new InvalidOperationException("Player records left an old result available during or after a failed lookup.");
+
+        await Fill("Player fixture-three", () => new(true, null, "Fixture three", 0, null));
+        if (report.Text != "Fixture three" || !copy.Enabled)
+            throw new InvalidOperationException("Player records could not show a successful result after a failed lookup.");
+        await Fill("Player fixture-four", () => throw new IOException("Fixture read failed."));
+        if (!summary.Text.Contains("Fixture read failed.") || report.TextLength > 0 || copy.Enabled)
+            throw new InvalidOperationException("Player records left an old result available after a read error.");
     }
 }

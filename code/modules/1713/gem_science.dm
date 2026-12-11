@@ -152,7 +152,7 @@
 	var/hr = parts[1]
 	var/min = parts[2]
 	var/ampm = parts[3]
-	min = round(min / 15) * 15
+	min = round(min / 15 + 0.5) * 15
 	if (min >= 60)
 		min = 0
 		hr++

@@ -204,7 +204,7 @@ internal sealed partial class LauncherWindow : Form {
             Text = "Civ13", AutoSize = true, ForeColor = HeaderText, Font = new Font("Segoe UI Semibold", 18f), Margin = new Padding(0)
         };
         var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0) };
-        signInButton.Click += (_, _) => { if (byond != null) Open(() => Program.StartByondPager(byond), "the BYOND Pager"); };
+        signInButton.Click += (_, _) => { if (byond != null) Program.StartByondPager(byond); };
         setupButton.Click += async (_, _) => await SetUpByond();
         buttons.Controls.Add(darkMode);
         buttons.Controls.Add(setupButton);

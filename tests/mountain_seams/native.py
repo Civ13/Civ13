@@ -47,11 +47,15 @@ def run(byond_bin):
         print(built.stdout, end='')
         if built.returncode or '0 errors' not in built.stdout:
             return ['fixture compile failed: ' + built.stdout + built.stderr]
-        subprocess.run([str(daemon), 'probe.dmb', '-invisible', '-trusted', '-log', 'runtime.log'],
-                       cwd=temp, capture_output=True, timeout=120)
-        log = (temp / 'runtime.log').read_text(encoding='utf-8', errors='replace')
+        result = subprocess.run(
+            [str(daemon), 'probe.dmb', 'none', '-close', '-invisible', '-trusted', '-log', 'runtime.log'],
+            cwd=temp, capture_output=True, timeout=120)
+        log_path = temp / 'runtime.log'
+        log = log_path.read_text(encoding='utf-8', errors='replace') if log_path.exists() else ''
     print(log, end='')
     failures = re.findall(r'^FAIL (.+)$', log, re.M)
+    if result.returncode:
+        failures.append(f'DreamDaemon exited with status {result.returncode}')
     if re.search(r'runtime error', log, re.I):
         failures.append('runtime error in probe')
     for text, value in re.findall(r'^HASH (.+)=(\d+)$', log, re.M):

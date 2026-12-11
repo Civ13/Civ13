@@ -215,6 +215,8 @@ SUITES = {
     'cleanables_scheduler': {'files': ('tests/cleanables_scheduler/test_resume.py',),
         'paths': ('tests/cleanables_scheduler/', 'code/processes/cleanables.dm'),
         'shared_paths': ('code/processes/_process.dm', 'code/processes/___defines.dm', 'code/_macros.dm')},
+    'native_sweep_deadline': {'files': ('tests/native_sweep/test_deadline.py',),
+        'paths': ('tests/native_sweep/test_deadline.py', 'scripts/native_runner_sweep.py')},
     'time_tracking': {'files': ('tests/time_tracking/test_time_tracking.py',),
         'paths': ('tests/time_tracking/', 'code/processes/time_track.dm')},
     'life_tick_pacing': {'files': ('tests/life_tick_pacing/test_pacing.py',),
@@ -3037,6 +3039,10 @@ SUITES = {
             'code/modules/research_tree/book_pages.dm')},
     # The CI policy files grow with every admitted suite and took ~30 s on hosted
     # runners, so the shared 30 s deadline failed master by timing alone.
+    'native_sweep_selection': {
+        'files': ('tests/native_sweep/test_selection.py',),
+        'paths': ('tests/native_sweep/', 'scripts/native_runner_sweep.py'),
+    },
     'policy': {'files': POLICY_FILES, 'always': True, 'paths': (), 'timeout': 120},
     'bootstrap': {'files': ('tests/test_byond_bootstrap.py', 'tests/test_byond_toolchain.py',
                             'tests/test_byond_runtime.py', 'tests/test_sprite_toolchain.py'), 'always': True, 'paths': ()},

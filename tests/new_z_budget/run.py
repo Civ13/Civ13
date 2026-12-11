@@ -86,7 +86,8 @@ def main():
     shutil.copytree(ROOT / 'config/names', runtime / 'config/names')
     (runtime / 'config/crafting').mkdir()
     shutil.copy2(ROOT / 'config/crafting/material_recipes_global.txt', runtime / 'config/crafting/material_recipes_global.txt')
-    completed = subprocess.run([str(daemon), 'probe.dmb', '-invisible', '-close', '-trusted', '-log', 'runtime.log'],
+    (runtime / 'config/config.txt').write_text('HUB NO\n', encoding='utf-8')
+    completed = subprocess.run([str(daemon), 'probe.dmb', 'none', '-invisible', '-close', '-trusted', '-log', 'runtime.log'],
                                cwd=runtime, capture_output=True, text=True, timeout=90, creationflags=flags)
     diagnostics = completed.stdout + completed.stderr
     (output / 'daemon.log').write_text(diagnostics, encoding='utf-8')

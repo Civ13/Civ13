@@ -611,6 +611,81 @@ class BalancedPlayTests(unittest.TestCase):
         self.assertEqual(code, expected, output.getvalue())
         return output.getvalue(), inference.call_args_list
 
+    def test_pickaxe_assembly_resumes_after_emergency_and_confirms_finished_tool(self):
+        class PickaxeReplay(MilestoneReplay):
+            def apply(self, step):
+                body = self.observation["self"]
+                hand = body["active_hand"] + "_hand"
+                rows = self.observation["nearby"]
+                target = step.get("target")
+                if step["do"] == "craft" and step["recipe"] == "stone pickaxe head":
+                    assert body[hand]["amount"] == 2
+                    body[hand] = "empty"
+                    body["craftable"] = []
+                    body["nutrition"] = 40
+                    rows.append({"ref": "[0xhead]", "type": scripts.PICKAXE_HEAD, "name": "stone pickaxe head",
+                                 "dx": 0, "dy": 0, "item": True})
+                    self.turned.append("shape head")
+                elif step["do"] == "click" and target in ("[0xhead]", "[0xpickaxe]"):
+                    if body[hand] == "empty":
+                        row = next(row for row in rows if row["ref"] == target)
+                        rows.remove(row)
+                        body[hand] = row
+                        self.turned.append("pick up " + row["name"])
+                    else:
+                        assert body[hand]["type"] == scripts.TOOL_HANDLE and target == "[0xhead]"
+                        other = "left_hand" if hand == "right_hand" else "right_hand"
+                        assert body[other]["ref"] == target and body["intent"] == "help"
+                        body[hand] = body[other] = "empty"
+                        self.pack.pop("crude twine")
+                        rows.append({"ref": "[0xpickaxe]", "type": scripts.PICKAXE + "/stone",
+                                     "name": "stone pickaxe", "dx": 0, "dy": 0, "item": True})
+                        self.turned.append("fit pickaxe")
+                elif step["do"] == "click" and target == "[0xme]":
+                    super().apply(step)
+                    body["water"] = 340
+                else:
+                    super().apply(step)
+
+        world = PickaxeReplay()
+        body = world.observation["self"]
+        body["right_hand"] = {"ref": "[0xstone]", "name": "stone", "amount": 2}
+        body["craftable"] = ["tools/stone pickaxe head (2)"]
+        body["recipe_gates"] = {"pickaxe": True, "pickaxe_head": True, "tool_handle": True}
+        world.pack = {"wood handle": {"ref": "[0xhandle]", "name": "wood handle", "type": scripts.TOOL_HANDLE},
+                      "crude twine": {"name": "crude twine", "type": "/obj/item/stack/crude_twine", "amount": 1}}
+        body["carried"] = [f"{name} (in bag)" for name in world.pack]
+        world.observation["nearby"].append({"ref": "[0xother]", "type": scripts.PICKAXE + "/bone",
+                                             "name": "bone pickaxe", "dx": 0, "dy": 0, "item": True})
+        with tempfile.TemporaryDirectory() as folder:
+            memory = autopilot.CharacterMemory.load_scoped("Ada", folder, autopilot.observation_scope(world, world.observation))
+            memory.data["progression"] = {"done": ["flint", "campfire", "basic_toolmaking"]}
+            memory.dirty = True
+            memory.save()
+            seed_milestones = '{"plan":[],"milestone":"pickaxe"}'
+            output, calls = self.replay(world, lambda *_, **__: seed_milestones, folder, steps=6, director_every=10)
+            saved = json.loads(next(Path(folder).glob("character-*.json")).read_text())["progression"]
+        self.assertEqual(world.turned, ["shape head", "pick up stone pickaxe head", "eat",
+                                        "fit pickaxe", "pick up stone pickaxe"], output)
+        self.assertIn("pickaxe", saved["done"])
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(any(row["ref"] == "[0xother]" for row in world.observation["nearby"]))
+
+    def test_pickaxe_gate_and_unfinished_head(self):
+        head = {"ref": "[0xhead]", "name": "stone pickaxe head", "type": scripts.PICKAXE_HEAD}
+        handle = {"ref": "[0xhandle]", "name": "wood handle", "type": scripts.TOOL_HANDLE}
+        body = me(left_hand=head, right_hand=handle, recipe_gates={"pickaxe": False},
+                  items=[{"name": "rope", "type": "/obj/item/stack/material/rope", "amount": 1}])
+        sit = routines.Situation(observe(body), ["[0xme]"], autopilot.routine_kit())
+        self.assertIsNone(scripts.pickaxe_step(sit)[1])
+        self.assertIn("Basic Toolmaking", autopilot.expand_skill({"skill": "fit_pickaxe", "target": "[0xme]"}, body)[1])
+        body["recipe_gates"]["pickaxe"] = True
+        self.assertEqual(autopilot.expand_skill({"skill": "fit_pickaxe", "target": "[0xme]"}, body),
+                         ([{"do": "click", "target": "[0xhead]"}], ""))
+        self.assertIn("needs pickaxe", autopilot.expand_skill({"skill": "mine", "target": "[0xwall]"}, body)[1])
+        body["items"] = []
+        self.assertIsNone(scripts.pickaxe_step(sit)[1])
+
     def test_emergency_maintenance_and_stalled_goal_recovery_through_cli(self):
         world = MilestoneReplay()
         # The director keeps requesting the same milestone and setting hunger to zero.

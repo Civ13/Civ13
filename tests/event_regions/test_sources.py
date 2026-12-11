@@ -54,8 +54,15 @@ class EventRegionSeams(unittest.TestCase):
         # prepare_character_return refuses a restored body that is not on a tile,
         # so the stash must open before the ordinary reclaim runs.
         body = EVENT.split('/map_storage/reclaim_saved_player(mob/new_player/lobby)', 1)[1].split('\n/', 1)[0]
+        self.assertLess(body.index('lobby.client.apply_pending_event_return()'), body.index('S.release()'))
         self.assertLess(body.index('S.release()'), body.index('return ..()'))
         self.assertIn('!character_recovery_unready()', body)
+
+    def test_home_join_keeps_return_ticket_through_normal_login(self):
+        relay = read('code/modules/persistence/region_relay.dm')
+        join = relay.split('/client/New(TopicData)', 1)[1].split('\n/', 1)[0]
+        self.assertLess(join.index('pending_event_return = return_ticket'), join.index('. = ..()'))
+        self.assertLess(join.index('. = ..()'), join.index('apply_pending_event_return()'))
 
     def test_the_stash_is_saved_and_never_lost(self):
         stash = EVENT.split('/obj/structure/event_stash\n', 1)[1].split('\n\n', 1)[0]
@@ -67,7 +74,7 @@ class EventRegionSeams(unittest.TestCase):
         self.assertIn('AM.forceMove(T)', destroy)
 
     def test_messages_need_the_group_token(self):
-        for keyword in ('event_arrive', 'event_return'):
+        for keyword in ('event_arrive', 'event_return', 'event_stash_status', 'event_reclaimed'):
             run = EVENT.split('/datum/world_topic/%s/Run(list/input)' % keyword, 1)[1].split('\n/', 1)[0]
             self.assertIn('input["token"] != region_event.token', run)
 

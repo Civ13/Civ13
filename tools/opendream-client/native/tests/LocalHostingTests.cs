@@ -145,7 +145,10 @@ static class LocalHostingTests {
         host = LocalHosting.Load(launcher)!;
         Require(host.Update is { Branch: "master" } && host.Update.Git == git, "update section not read");
         var ran = new List<ProcessStartInfo>();
-        (int, string) Ok(ProcessStartInfo step) { ran.Add(step); return (0, step.FileName.EndsWith("dm.exe") ? "civ13.dmb - 0 errors, 0 warnings" : ""); }
+        (int, string) Ok(ProcessStartInfo step) {
+            ran.Add(step);
+            return (0, step.FileName.EndsWith("dm.exe") ? "civ13.dmb - 0 errors, 0 warnings (12/10/26 10:09 pm)\r\nTotal time: 0:00" : "");
+        }
         started.Clear();
         lines = LocalHosting.Run(host, @"C:\BYOND\bin", _ => false, started.Add, Ok);
         Require(ran.Count == 3 && ran.All(step => step.WorkingDirectory == host.GameDirectory && step.RedirectStandardOutput && !step.UseShellExecute), "update steps not run in the game folder");
@@ -153,7 +156,11 @@ static class LocalHostingTests {
         Require(ran[1].ArgumentList.SequenceEqual(new[] { "merge", "--ff-only", "FETCH_HEAD" }), "update is not fast-forward only");
         Require(ran[2].FileName == Path.Combine(@"C:\BYOND\bin", "dm.exe") && ran[2].ArgumentList.SequenceEqual(new[] { "-max_errors", "0", "civ13.dme" }), "compile step changed");
         Require(started.Count == 1 && lines[0].StartsWith("Updated to origin/master"), "server not started after a successful update");
-        foreach (var (failAt, output, label) in new[] { (1, "fatal: Not possible to fast-forward", "diverged merge"), (2, "civ13.dmb - 0 errors, 3 warnings", "compile warnings") }) {
+        foreach (var (failAt, output, label) in new[] {
+            (1, "fatal: Not possible to fast-forward", "diverged merge"),
+            (2, "civ13.dmb - 0 errors, 3 warnings", "compile warnings"),
+            (2, "civ13.dmb - 10 errors, 0 warnings", "compile errors"),
+        }) {
             ran.Clear(); started.Clear();
             lines = LocalHosting.Run(host, @"C:\BYOND\bin", _ => false, started.Add, step => {
                 ran.Add(step);

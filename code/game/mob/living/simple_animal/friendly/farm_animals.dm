@@ -26,6 +26,12 @@
 		return TRUE
 	return FALSE
 
+/// Applies the young animal's living and dead sprites when its delayed age setup runs.
+/mob/living/simple_animal/proc/set_juvenile_sprites(living_state, dead_state)
+	icon_living = living_state
+	icon_dead = dead_state
+	icon_state = stat == DEAD ? icon_dead : icon_living
+
 /mob/living/simple_animal/cattle
 	ruminant = TRUE
 	defensive_retaliation = TRUE
@@ -151,9 +157,7 @@
 	..()
 	spawn(1)
 		if (calf)
-			icon_state = "calf"
-			icon_living = "calf"
-			icon_dead = "calf_dead"
+			set_juvenile_sprites("calf", "calf_dead")
 			meat_amount = 2
 			mob_size = MOB_SMALL
 			spawn(3000)
@@ -172,9 +176,7 @@
 	..()
 	spawn(1)
 		if (calf)
-			icon_state = "calf"
-			icon_living = "calf"
-			icon_dead = "calf_dead"
+			set_juvenile_sprites("calf", "calf_dead")
 			meat_amount = 2
 			udder.remove_reagent("milk")
 			mob_size = MOB_SMALL
@@ -496,9 +498,7 @@
 	..()
 	spawn(1)
 		if (piglet)
-			icon_state = "pig_piglet"
-			icon_living = "pig_piglet"
-			icon_dead = "pig_piglet_dead"
+			set_juvenile_sprites("pig_piglet", "pig_piglet_dead")
 			meat_amount = 2
 			mob_size = MOB_SMALL
 			spawn(3000)
@@ -517,9 +517,7 @@
 	..()
 	spawn(1)
 		if (piglet)
-			icon_state = "pig_piglet"
-			icon_living = "pig_piglet"
-			icon_dead = "pig_piglet_dead"
+			set_juvenile_sprites("pig_piglet", "pig_piglet_dead")
 			meat_amount = 2
 			udder.remove_reagent("milk")
 			mob_size = MOB_SMALL
@@ -698,9 +696,7 @@
 	..()
 	spawn(1)
 		if (piglet)
-			icon_state = "boar_piglet"
-			icon_living = "boar_piglet"
-			icon_dead = "pig_piglet_dead"
+			set_juvenile_sprites("boar_piglet", "pig_piglet_dead")
 			meat_amount = 2
 			udder.remove_reagent("milk")
 			mob_size = MOB_SMALL
@@ -811,9 +807,7 @@
 	..()
 	spawn(1)
 		if (lamb)
-			icon_state = "goat_lamb"
-			icon_living = "goat_lamb"
-			icon_dead = "goat_lamb_dead"
+			set_juvenile_sprites("goat_lamb", "goat_lamb_dead")
 			wandersounds = list('sound/animals/goat/baby_goat_1.ogg','sound/animals/goat/baby_goat_2.ogg')
 			meat_amount = 2
 			mob_size = MOB_SMALL
@@ -851,9 +845,7 @@
 	..()
 	spawn(1)
 		if (lamb)
-			icon_state = "goat_lamb"
-			icon_living = "goat_lamb"
-			icon_dead = "goat_lamb_dead"
+			set_juvenile_sprites("goat_lamb", "goat_lamb_dead")
 			meat_amount = 2
 			udder.remove_reagent("milk")
 			mob_size = MOB_SMALL
@@ -997,9 +989,7 @@
 	..()
 	spawn(1)
 		if (lamb)
-			icon_state = "sheep_lamb"
-			icon_living = "sheep_lamb"
-			icon_dead = "sheep_lamb_dead"
+			set_juvenile_sprites("sheep_lamb", "sheep_lamb_dead")
 			meat_amount = 2
 			mob_size = MOB_SMALL
 			spawn(3000)
@@ -1014,9 +1004,7 @@
 	..()
 	spawn(1)
 		if (lamb)
-			icon_state = "sheep_lamb"
-			icon_living = "sheep_lamb"
-			icon_dead = "sheep_lamb_dead"
+			set_juvenile_sprites("sheep_lamb", "sheep_lamb_dead")
 			meat_amount = 2
 			udder.remove_reagent("milk")
 			mob_size = MOB_SMALL

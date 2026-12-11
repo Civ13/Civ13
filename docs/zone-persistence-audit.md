@@ -114,6 +114,16 @@ this separate from client rendering and oversized-sprite
 
 ### Z5: partial batch relocation
 
+**Area teleporter resolved (2026-12-11); vehicle `do_move` still open.**
+`/obj/effect/area_teleporter` now checks every member's destination and the
+save guard before moving anyone, so a missing level or a save in progress moves
+nobody and the shuttle can be retried. A member refused part-way (a save started
+by a move's callbacks) is retried every 5 seconds for about a minute instead of
+leaving the area split. The shuttle's up/down now records where it is, so it can
+no longer step down repeatedly. Offline coverage is in
+`tests/save_movement/test_guard.py`. The notes below are the original finding.
+
+
 **Control-flow property confirmed; harmful gameplay result needs reproduction.**
 [`area_teleporter.dm:75-110`](https://github.com/Civ13/Civ13/blob/58404f5bd16e3fed80f1d9844c5db3edd144942c/code/modules/multiz/area_teleporter.dm#L75)
 delays and calls guarded z setters separately for area members. A missing
@@ -131,13 +141,13 @@ callback starting a save. Preflight alone is not atomicity. Coordinate with
 
 ### Z6: cover-destruction map predicate
 
-**Suspicious source expression; native predicate/lifecycle check proposed.**
-[`covers.dm:97`](https://github.com/Civ13/Civ13/blob/58404f5bd16e3fed80f1d9844c5db3edd144942c/code/game/objects/covers.dm#L97)
-uses `!map.ID == MAP_BATTLE_SHIPS`, where the constant is text `"BATTLE_SHIPS"`
-(`code/__defines/maps.dm:189`). It negates the ID instead of spelling an unequal
-comparison. Do not infer save corruption from that expression alone. Test both
-map IDs, wall/incomplete flags, paired/unpaired covers and exact restored area
-identity before a focused predicate correction; retain roof-destruction positives.
+**Resolved (2026-12-11): the dead branch was removed, behavior unchanged.**
+`/obj/covers/Destroy()` used `!map.ID == MAP_BATTLE_SHIPS`. `!` bound to the
+map ID, so the test compared `0` with `"BATTLE_SHIPS"` and never ran. Covers
+never set `current_area_type` (it stays `/area/caribbean`), so spelling the
+intended `!=` would have reset a destroyed wall's turf to a generic area on
+every map except Battle Ships. Destroyed walls keep the area they stand in, as
+they always have; roof destruction still restores its own saved area.
 
 ### Z7: silently truncated offline source projections
 

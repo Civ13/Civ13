@@ -193,6 +193,14 @@ try {
     using var linkError = new StringWriter();
     CommunityLinks.TryOpen("7", _ => throw new System.ComponentModel.Win32Exception("No browser"), linkError);
     Require(linkError.ToString().Contains("Could not open Discord") && linkError.ToString().Contains(expectedLinks[2]), "browser failure omitted usable destination");
+    using var pagerError = new StringWriter();
+    var pagerBin = Directory.CreateDirectory(Path.Combine(root, "missing-pager")).FullName;
+    var savedOutput = Console.Out;
+    try {
+        Console.SetOut(pagerError);
+        Civ13.Launcher.Program.StartByondPager(pagerBin);
+    } finally { Console.SetOut(savedOutput); }
+    Require(pagerError.ToString().Contains("Could not open the BYOND Pager"), "a missing pager did not report a recoverable menu error");
     // Local DreamDaemon receipts are Windows drive paths (C:/D:), which are not absolute on Linux (A1).
     if (!OperatingSystem.IsWindows()) Console.WriteLine("SKIP: local DreamDaemon C:/D: path controls need Windows.");
     else {

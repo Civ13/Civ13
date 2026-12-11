@@ -174,8 +174,8 @@ def archive_finished(db, now):
         with path.open('rb') as src, gzip.open(copy, 'wb') as dst:
             dst.write(src.read())
         path.unlink()
-    for row in db.execute('SELECT path, region FROM source').fetchall():
-        folder = Path(row['path']).parent / 'read'
+    folders = {Path(row['path']).parent / 'read' for row in db.execute('SELECT path FROM source')}
+    for folder in folders:
         if folder.is_dir():
             for copy in folder.glob('*.jsonl.gz'):
                 if copy.stat().st_mtime < now - RECOVERY_DAYS * DAY:

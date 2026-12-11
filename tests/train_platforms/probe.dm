@@ -96,6 +96,28 @@ var/global/platform_probe_runtime_error = FALSE
 			return i - 1
 	return count
 
+/proc/platform_train_designer_lifecycle()
+	var/turf/T = platform_turf(3, 3)
+	var/mob/living/human/platform_rider/H = new(T)
+	var/obj/item/ship_draught/first_sheet = new(T)
+	var/obj/item/ship_draught/second_sheet = new(T)
+	var/datum/weakref/observer_handle = WEAKREF(first_sheet)
+	var/datum/train_designer/A = H.begin_train_designer(first_sheet)
+	platform_check("designer/initial_session", H.train_designer_session == A && A.sheet_ref == observer_handle && A.drawer_ref.resolve() == H)
+	var/datum/train_designer/B = H.begin_train_designer(second_sheet)
+	platform_check("designer/replacement_retires_old", QDELETED(A) && H.train_designer_session == B)
+	var/mob/old_usr = usr
+	usr = H
+	A.Topic("", list("close" = "1"))
+	usr = old_usr
+	platform_check("designer/obsolete_close_preserves_replacement", H.train_designer_session == B && !QDELETED(B))
+	platform_check("designer/session_not_saved", !("train_designer_session" in H.get_saved_vars()))
+	// Model Logout after BYOND has already detached the client; no close callback.
+	H.Logout()
+	platform_check("designer/logout_retires_replacement", QDELETED(B) && !H.train_designer_session)
+	platform_check("designer/retirement_preserves_shared_handle", observer_handle.resolve() == first_sheet)
+	platform_check("designer/retirement_preserves_ground_sheets", !QDELETED(first_sheet) && first_sheet.loc == T && !QDELETED(second_sheet) && second_sheet.loc == T)
+
 /proc/platform_probe_run()
 	// Track: north along x = 10, then east along y = 20.
 	for (var/y in 2 to 20)
@@ -4296,7 +4318,10 @@ var/global/platform_offset_watched = FALSE
 	GLOB.name_set_event = new /decl/observ/name_set
 	GLOB.stat_set_event = new /decl/observ/stat_set
 	GLOB.destroyed_event = new
+	GLOB.nanomanager = new
+	config = new /datum/configuration
 	try
+		platform_train_designer_lifecycle()
 		platform_probe_run()
 		platform_warfare_run()
 		platform_warehouse_run()

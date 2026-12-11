@@ -49,13 +49,15 @@
 			to_chat(H, SPAN_NOTICE("You add \the [I] to \the [src]."))
 			update_icon()
 	if (is_tool(I, TOOL_HAMMER) && sails)
+		var/obj/item/sail/removed_sail = sails
 		playsound(loc, 'sound/items/Screwdriver.ogg', 75, TRUE)
-		to_chat(H, SPAN_NOTICE("You begin taking down \the [sails]."))
-		if (do_after(H,25,src))
-			sails = null
-			sails.forceMove(H)
-			to_chat(H, SPAN_NOTICE("You take \the [sails] off of \the [src]."))
-			update_icon()
+		to_chat(H, SPAN_NOTICE("You begin taking down \the [removed_sail]."))
+		if (!do_after(H, 25, src) || QDELETED(src) || QDELETED(removed_sail) || sails != removed_sail || removed_sail.loc != src)
+			return
+		sails = null
+		H.put_in_hands(removed_sail)
+		to_chat(H, SPAN_NOTICE("You take \the [removed_sail] off of \the [src]."))
+		update_icon()
 	else
 		..()
 

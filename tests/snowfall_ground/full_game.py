@@ -3,8 +3,7 @@
 Builds a temporary copy of civ13.dme with the Gaia map and
 tests/snowfall_ground/full_game_probe.dm, runs it once in DreamDaemon from a
 fresh evidence directory, samples the daemon's own CPU/RSS per probe phase and
-validates result.json. No client, no live server files, no ports opened to
-anything but the local daemon. Generated sources are removed afterwards.
+validates result.json. No client or live server files. The daemon starts with its port closed. Generated sources are removed afterwards.
 """
 import argparse
 import hashlib
@@ -112,6 +111,24 @@ def runtime_errors(output):
     return rows
 
 
+def acceptance_summary(result, errors, daemon_exit):
+    passed = [row['check'] for row in result.get('checks', []) if row.get('passed')]
+    missing = [name for name in REQUIRED_CHECKS if name not in passed]
+    snow_errors = {key: count for key, count in errors.items() if any(name in key for name in SNOW_SOURCES)}
+    failure = result.get('failure')
+    if daemon_exit and not failure:
+        failure = f'DreamDaemon exited with status {daemon_exit}'
+    return {
+        'passed': daemon_exit == 0 and bool(result.get('passed')) and not missing and not snow_errors,
+        'failure': failure,
+        'failed_phase': result.get('failed_phase'),
+        'missing_checks': missing,
+        'snow_runtime_errors': snow_errors,
+        'other_runtime_error_sites': len(errors) - len(snow_errors),
+        'daemon_exit': daemon_exit,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', type=Path, required=True)
@@ -135,7 +152,7 @@ def main():
                     'map': 'maps/nomads/nomads_gaia.dmm',
                     'source_sha256': {name: hashlib.sha256((repo / name).read_bytes()).hexdigest() for name in SNOW_SOURCES + ('maps/nomads/nomads_gaia.dmm',)},
                     'adapters': ['Gaia map include (swapped in when not already the default)', 'probe appended', 'Linux global_init initialisers completed by the probe before world/New',
-                                 'webhooks/ToRban off', 'round started via admin_started', 'weather process disabled; explicit production change_weather calls drive area weather', 'natural season timer cancelled after the forced WINTER; seasons are forced by the probe',
+                                 'temporary HUB NO, closed port; webhooks/ToRban off', 'round started via admin_started', 'weather process disabled; explicit production change_weather calls drive area weather', 'durable season timer and shared calendar catch-up held after each forced season and after load',
                                  'z-connection bit set only inside one connected-level check and restored']}
         (output / 'manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
         compiler = args.byond_bin / 'DreamMaker'
@@ -151,7 +168,10 @@ def main():
             dest = output / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(repo / path, dest)
-        command = [str(daemon), 'probe.dmb', '-trusted', '-ip', '127.0.0.1', '-params', 'tested_commit=' + head + ('&skip_persistence=1' if args.skip_persistence else ''), '-log', 'startup.log']
+        # The ordinary Gaia configuration enables the hub, which can reopen the port.
+        with (output / 'config/config.txt').open('a', encoding='utf-8') as config:
+            config.write('\nHUB NO\n')
+        command = [str(daemon), 'probe.dmb', 'none', '-invisible', '-trusted', '-params', 'tested_commit=' + head + ('&skip_persistence=1' if args.skip_persistence else ''), '-log', 'startup.log']
         code, wall, samples = run(command, output, args.deadline)
         (output / 'phase-summary.json').write_text(json.dumps(phase_summary(samples), indent=2), encoding='utf-8')
         errors = runtime_errors(output)
@@ -159,13 +179,8 @@ def main():
         if not (output / 'result.json').exists():
             raise RuntimeError(f'No result.json (daemon exit {code}); see {output}')
         result = json.loads((output / 'result.json').read_text())
-        passed = [row['check'] for row in result.get('checks', []) if row.get('passed')]
-        missing = [name for name in REQUIRED_CHECKS if name not in passed]
-        snow_errors = {key: count for key, count in errors.items() if any(name in key for name in SNOW_SOURCES)}
-        summary = {'passed': bool(result.get('passed')) and not missing and not snow_errors, 'failure': result.get('failure'),
-                   'failed_phase': result.get('failed_phase'), 'missing_checks': missing, 'snow_runtime_errors': snow_errors,
-                   'other_runtime_error_sites': len(errors) - len(snow_errors), 'wall_seconds': round(wall), 'daemon_exit': code,
-                   'tested_commit': head, 'output': str(output)}
+        summary = acceptance_summary(result, errors, code)
+        summary.update(wall_seconds=round(wall), tested_commit=head, output=str(output))
         (output / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
         print(json.dumps(summary, indent=2))
         if not summary['passed']:

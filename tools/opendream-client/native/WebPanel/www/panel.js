@@ -750,8 +750,9 @@
   function gotReceipt(receipt) {
     var id = str(receipt.id);
     setReceipts([receipt].concat(receipts.filter(function (item) { return str(item.id) !== id; })), true);
-    kept[id] = { receipt: receipt, at: Date.now() };
-    tell(receipt);
+    var latest = receipts.find(function (item) { return str(item.id) === id; });
+    kept[id] = { receipt: latest, at: Date.now() };
+    tell(latest);
     refresh(false);
   }
 
@@ -765,6 +766,11 @@
     });
     var before = {};
     receipts.forEach(function (receipt) { before[str(receipt.id)] = receipt; });
+    // A delayed board, poll or action response cannot put a finished receipt back in progress.
+    next = next.map(function (receipt) {
+      var old = before[str(receipt.id)];
+      return old && !isRunning(old) && isRunning(receipt) ? old : receipt;
+    });
     var ended = next.filter(function (receipt) {
       var old = before[str(receipt.id)];
       return old && isRunning(old) && !isRunning(receipt);

@@ -10,8 +10,7 @@ python3 tests/wildlife_arrival/run.py --byond-bin <byond>/bin
 ```
 
 `run.py` appends `probe.dm` to a temporary copy of `civ13.dme` and runs it once
-in DreamDaemon from a fresh output directory. It opens no client and listens
-only on localhost. The probe walks a mosquito 8 tiles towards a target with
+in DreamDaemon from a fresh output directory. It uses a closed port. The probe chooses a clear floor lane on the map’s surface. The probe walks a mosquito 8 tiles towards a target with
 lags 1, 2, 3, 3.5, 4 and 5 ds, once with a still target and once with a target
 moved 2 tiles at 1 s, first with the legacy walk and then with the sub-tile
 walker. A run takes a few minutes, most of it Gaia start-up.

@@ -615,6 +615,15 @@ var/storwin_runtime_error = FALSE
 	storwin_check(held.icon_state == "sheet-iron", "the held remainder immediately draws the smaller pile sprite")
 	usr = null
 
+// Deliberately unplaced, with no inherited storage controls or delayed work to own it.
+/obj/item/weapon/storage/storwin_unowned_click/New()
+	return
+
+/proc/storwin_click_unowned(mob/living/human/H)
+	var/obj/item/weapon/storage/storwin_unowned_click/S = new(null)
+	H.storage_click(S)
+	return WEAKREF(S)
+
 // One click opens the strip, the next click closes it, a double-click opens the window.
 /proc/storwin_click_checks(mob/living/human/storwin_probe/H, obj/item/weapon/storage/S)
 	H.storwin_window_ok = TRUE
@@ -637,4 +646,12 @@ var/storwin_runtime_error = FALSE
 	H.storage_click_last = null
 	storwin_check(hascall(other, "open_storage_window"), "every bag has the Open Storage Window right-click option")
 	storwin_check(hascall(H, "open_storage_window_here"), "the window opens with no bag, from the IC tab")
+	var/datum/weakref/unowned = storwin_click_unowned(H)
+	storwin_check(!unowned.resolve(), "remembering a click does not retain an unowned bag")
+	storwin_check(H.storage_click(S) == STORAGE_CLICK_OPEN, "an expired handle cannot turn a live bag's click into a double-click")
+	var/datum/weakref/seen = WEAKREF(S)
+	storwin_check(H.persistence_runtime_var("storage_click_last") && !issaved(H.storage_click_last), "the click handle is excluded from saves")
+	H.storage_click(other)
 	qdel(other)
+	storwin_check(!H.storage_click_recent(other), "a deleted clicked bag is not a usable recent target")
+	storwin_check(H.storage_click(S) == STORAGE_CLICK_OPEN && seen.resolve() == S, "a deleted bag does not match a different bag and replacing the cache does not dispose other observers' weak handles")

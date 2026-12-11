@@ -71,8 +71,9 @@
 	// Credit at most one normal object interval, and never twice in one tick.
 	var/elapsed = min(2, max(0, configured_seconds), max(0, (world.time - last_collection_tick) / 10))
 	last_collection_tick = world.time
-	var/rate = collection_rate()
-	if (!rate || !reagents || reagents.total_volume >= reagents.maximum_volume)
+	var/has_room = reagents && reagents.total_volume < reagents.maximum_volume
+	var/rate = has_room ? collection_rate() : 0
+	if (!rate)
 		collection_seconds = 0
 		collection_mode = 0
 		return

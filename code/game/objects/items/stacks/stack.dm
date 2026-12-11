@@ -45,7 +45,12 @@
 		var/obj/item/stack/S = AM
 		//Checking if stack types match and if it isn't thrown to avoid scooping up stacks in flight.
 		if(amount > 0 && S.amount > 0 && istype(S, stacktype) && !S.throwing)
-			merge(S)
+			var/turf/T = get_turf(src)
+			var/obj/structure/vehicleparts/axis/moving_axis = T?.vehicle_transforming
+			// Aircraft cargo moves before its frame reaches the new tile.
+			var/apart_during_move = moving_axis && ((aloft_in == moving_axis) != (S.aloft_in == moving_axis))
+			if (!apart_during_move && !storey_out_of_reach(src, S))
+				merge(S)
 	. = ..()
 
 // A successful pickup or relocation cancels the old landing, even if the stack comes back before the timer.
@@ -397,7 +402,8 @@
 			S.update_icon()
 		else
 			var/stack_type = T[2]
-			var/obj/item/stack/N = new stack_type(get_turf(user))
+			// Keep the refund separate until it can be handed back to the builder.
+			var/obj/item/stack/N = new stack_type(get_turf(user), T[3], FALSE)
 			N.amount = T[3]
 			N.update_icon()
 			user.put_in_hands(N)

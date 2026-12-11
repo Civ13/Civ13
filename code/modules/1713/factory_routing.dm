@@ -34,6 +34,14 @@ var/global/list/factory_powered_drives = list()
 	drive_stop()
 	return ..()
 
+/obj/structure/factory_drive/anchor_changed()
+	. = ..()
+	if (anchored && on)
+		drive_wake()
+	else
+		drive_stop()
+		update_icon()
+
 /obj/structure/factory_drive/persistence_runtime_var(key)
 	if (key == "powered")
 		return TRUE

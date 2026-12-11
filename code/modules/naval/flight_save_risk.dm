@@ -33,18 +33,20 @@
 	return !down || !!clear_at_level(down)
 
 /datum/craft/air
-	var/tmp/mob/living/human/last_helm_operator
+	var/tmp/datum/weakref/last_helm_operator
 	var/tmp/last_helm_operator_until = 0
 
 /// Records H as the recent operator of this airship's helm.
 /datum/craft/air/proc/note_flight_helm(mob/living/human/H)
-	last_helm_operator = H
+	last_helm_operator = WEAKREF(H)
 	last_helm_operator_until = world.time + FLIGHT_HELM_ACTIVITY
 
 /// Returns TRUE when this airship is mid-descent under a recent, able helm operator, so a scheduled save should wait.
 /datum/craft/air/proc/scheduled_save_flight_risk()
-	var/mob/living/human/H = last_helm_operator
-	if (!changing_level || world.time >= last_helm_operator_until || !flight_save_fit_operator(H))
+	if (!changing_level || world.time >= last_helm_operator_until)
+		return FALSE
+	var/mob/living/human/H = last_helm_operator?.resolve()
+	if (!flight_save_fit_operator(H))
 		return FALSE
 	var/datum/craft_body/built/air/B = body
 	if (!istype(B) || !B.placed() || B.landed())

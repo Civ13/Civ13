@@ -912,7 +912,8 @@ public static class LocalHosting {
                     var name = Path.GetFileName(step.FileName) + " " + step.ArgumentList[0];
                     var (exit, output) = (run ?? RunCaptured)(step);
                     var compile = Path.GetFileName(step.FileName).Equals("dm.exe", StringComparison.OrdinalIgnoreCase);
-                    if (exit != 0 || (compile && !output.Contains("0 errors, 0 warnings"))) {
+                    if (exit != 0 || (compile && !System.Text.RegularExpressions.Regex.IsMatch(output,
+                            @"(?im)^[^\r\n]+\.dmb - 0 errors, 0 warnings(?: \([^()\r\n]*\))?[ \t]*\r?$"))) {
                         var tail = output.Trim().Split('\n').LastOrDefault()?.Trim() ?? "";
                         report.Add($"Update failed at {name} (exit {exit}): {tail}. DreamDaemon was not started.");
                         return report;

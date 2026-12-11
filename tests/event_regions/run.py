@@ -35,10 +35,14 @@ def isolate(stage):
     # Exercise the same link code with a headless client and a controlled relay result.
     event = stage / 'code/modules/persistence/region_event.dm'
     source = event.read_text(encoding='utf-8')
+    for message in ('event_stash_status', 'event_reclaimed'):
+        source, count = re.subn(rf'\btell\(([^\n,]+), "{message}",', rf'probe_event_deliver(\1, "{message}",', source)
+        if count != 1:
+            raise RuntimeError(f'Event receipt transport boundary changed: {message}')
     declaration = '/proc/region_event_link(client/C, id, mode = null, departure_slot = null)'
     boundaries = {
         'shard_group.prepare_player_link(C, id, TRUE)': 'C.prepare_link(id)',
-        'shard_group.open_player_link(C, url)': 'C.open_link(url)',
+        'shard_group.open_player_link(C, url)': 'C?.open_link(url)',
         'region_event.tell(id, "event_return",': 'probe_event_deliver(id, "event_return",',
         'region_event.tell(id, "event_arrive",': 'probe_event_deliver(id, "event_arrive",',
     }
@@ -89,12 +93,18 @@ def main():
         if compiled.returncode != 0 or not re.search(r'\b0 errors, 0 warnings', compiled.stdout + compiled.stderr):
             print(compiled.stdout[-4000:], compiled.stderr[-4000:])
             return 1
-        subprocess.run([str(args.byond_bin / 'DreamDaemon'), 'civ13.dmb', '-trusted', '-invisible'],
-                       cwd=work, capture_output=True, timeout=300)
-        result = (work / 'result.txt').read_text(encoding='utf-8').strip() if (work / 'result.txt').exists() else 'FAIL no result'
-        receipt = json.loads((work / 'receipt.json').read_text(encoding='utf-8')) if (work / 'receipt.json').exists() else {}
-        print(result, json.dumps(receipt))
-        return 0 if result == 'PASS' else 1
+        for stage in ('initial', 'restart'):
+            result_path = work / 'result.txt'
+            result_path.unlink(missing_ok=True)
+            (work / 'receipt.json').unlink(missing_ok=True)
+            subprocess.run([str(args.byond_bin / 'DreamDaemon'), 'civ13.dmb', '-trusted', '-invisible',
+                            '-params', f'event_probe_stage={stage}'], cwd=work, capture_output=True, timeout=300)
+            result = result_path.read_text(encoding='utf-8').strip() if result_path.exists() else 'FAIL no result'
+            receipt = json.loads((work / 'receipt.json').read_text(encoding='utf-8')) if (work / 'receipt.json').exists() else {}
+            print(stage, result, json.dumps(receipt), flush=True)
+            if result != 'PASS':
+                return 1
+        return 0
     finally:
         if args.keep:
             print(f'Kept {work}')

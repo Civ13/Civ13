@@ -247,7 +247,8 @@ var/global/list/region_edge_spans = list()
 	// The cart is recorded as the traveller leaves, not when they were asked,
 	// and taken out of reach at once so its load cannot change after that.
 	var/list/cargo_ids = list()
-	var/list/load = region_edge_cart_record(H, cargo_ids)
+	var/list/bag_styles = list()
+	var/list/load = region_edge_cart_record(H, cargo_ids, bag_styles)
 	if (islist(load))
 		cart = H.pulling
 		cart_from = get_turf(cart)
@@ -256,6 +257,7 @@ var/global/list/region_edge_spans = list()
 		.["cart"] = load
 		.["cart_id"] = cart.ensure_region_cart_id()
 		.["cart_cargo_ids"] = cargo_ids
+		if(bag_styles.len) .["cart_bag_styles"] = bag_styles
 	var/list/ridden = region_edge_bike_record(bike, H)
 	if (ridden)
 		bike_from = get_turf(bike)
@@ -572,7 +574,7 @@ var/global/list/region_edge_spans = list()
 
 // list(type, list(list(kind, amount), ...)) for the cart H pulls, a sentence
 // when its load cannot cross, or null when H pulls no cart.
-/proc/region_edge_cart_record(mob/living/human/H, list/cargo_ids = null)
+/proc/region_edge_cart_record(mob/living/human/H, list/cargo_ids = null, list/bag_styles = null)
 	var/obj/structure/closet/crate/C = H.pulling
 	if (!istype(C) || QDELETED(C) || !region_edge_cart_ok(C.type) || C.pulledby != H || !isturf(C.loc) || !within_reach(C, H, 2))
 		return null
@@ -591,6 +593,7 @@ var/global/list/region_edge_spans = list()
 			if (id in cargo_ids)
 				return "Two things in \the [C] share a crossing ID. Unload them before crossing."
 			cargo_ids += id
+			region_travel_record_bag_style(bag_styles, id, I, entry[1])
 		else
 			blockers += M.name
 	if (blockers.len)
@@ -624,7 +627,7 @@ var/global/list/region_edge_spans = list()
 	return TRUE
 
 // Builds the recorded cart at T, shut, holding exactly what travelled.
-/proc/region_edge_cart_build(list/R, turf/T, id = null, list/cargo_ids = null)
+/proc/region_edge_cart_build(list/R, turf/T, id = null, list/cargo_ids = null, list/bag_styles = null)
 	if (!region_edge_cart_valid(R) || !istype(T) || (!isnull(cargo_ids) && !region_edge_cart_cargo_ids_valid(R, cargo_ids)))
 		return null
 	var/path = text2path(R[1])
@@ -641,6 +644,7 @@ var/global/list/region_edge_spans = list()
 		if (I)
 			if (cargo_ids)
 				I.region_cart_cargo_id = cargo_ids[index]
+				region_travel_restore_bag_style(bag_styles, I.region_cart_cargo_id, I, E[1])
 			I.forceMove(C)
 	C.update_capacity(length(C.contents))
 	C.update_icon()
@@ -806,7 +810,7 @@ var/global/list/region_edge_spans = list()
 	// And the cart they pulled, with its load.
 	if (islist(P["cart"]))
 		var/turf/behind = get_step(H, turn(H.dir, 180))
-		var/obj/structure/closet/crate/C = region_edge_cart_build(P["cart"], (behind && region_edge_ground(behind, TRUE)) ? behind : get_turf(H), P["cart_id"], P["cart_cargo_ids"])
+		var/obj/structure/closet/crate/C = region_edge_cart_build(P["cart"], (behind && region_edge_ground(behind, TRUE)) ? behind : get_turf(H), P["cart_id"], P["cart_cargo_ids"], P["cart_bag_styles"])
 		if (C)
 			to_chat(H, SPAN_NOTICE("You hauled \the [C] across."))
 	// And the bicycle they wheeled over.

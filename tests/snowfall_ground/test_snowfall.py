@@ -4,6 +4,7 @@ import re
 from types import SimpleNamespace as NS
 import unittest
 
+from full_game import REQUIRED_CHECKS, acceptance_summary
 from source_contract import without_season_snow
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -169,7 +170,7 @@ def shovel_action(hand=False):
         'if (T.snow_units(generated_source) <= 0)': 'if T.units(generated_source) <= 0:',
         'return': 'return',
         'H.shoveling = TRUE': 'H.shoveling = True', 'H.shoveling = FALSE': 'H.shoveling = False',
-        'if (!do_after(user, (60/(H.getStatCoeff("strength"))/SH.usespeed)))': 'if not wait(T):',
+        'if (!do_after(user, work_delay(H, 40, WORK_SHIFT, SH)))': 'if not wait(T):',
         'if (!do_after(user, rand(25,30)))': 'if not wait(T):',
         'if (!T || T.snow_units(generated_source) <= 0)': 'if T is None or T.units(generated_source) <= 0:',
         'if (!T.take_snow(snow_generation, generated_source))': 'if not T.take(snow_generation, generated_source):',
@@ -363,7 +364,7 @@ class SnowTests(unittest.TestCase):
         t.check(); self.assertEqual(t.weather_snow, 1)
 
     def test_actual_heat_tail_prevents_sticking_and_melts_existing_generated_cover(self):
-        for kind, radius in (('brazier', 3), ('heatsource', 3), ('oven/fireplace', 1), ('engine', 1)):
+        for kind, radius in (('brazier', 2), ('heatsource', 2), ('oven/fireplace', 1), ('engine', 1)):
             t = Tile(); t.heat = [NS(kind=kind, on=True, distance=radius)]
             t.check(); self.assertEqual(t.weather_snow, 0)
             t.weather_snow = 2; t.check(); self.assertEqual(t.weather_snow, 0)
@@ -438,7 +439,9 @@ class SnowTests(unittest.TestCase):
         attacks = (ROOT / 'code/game/turfs/floor_attackby.dm').read_text()
         self.assertEqual(attacks.count('if (!T.take_snow(snow_generation, generated_source))'), 2)
         self.assertEqual(attacks.count('var/snow_generation = T.snowfall_ground_generation'), 2)
-        self.assertEqual(attacks.count('if (!T || T.weather_snow > 0)'), 3)
+        self.assertEqual(attacks.count('if (!T || T.weather_snow > 0)'), 2)
+        road_guard = 'if (!T || T.weather_snow > 0 || (locate(/obj/covers) in T))'
+        self.assertEqual(attacks.count(road_guard + '\n\t\t\t\t\t\treturn'), 1)
         self.assertEqual(attacks.count('T.has_snow_cover()'), 2)
         self.assertEqual(attacks.count('if (has_snow_cover() ||'), 2)
         self.assertIn('Clear the snow before working the ground.', attacks)
@@ -466,6 +469,16 @@ class SnowTests(unittest.TestCase):
         floor = body((ROOT / 'code/modules/1713/trench.dm').read_text(), '/turf/floor/attackby(obj/item/C as obj, mob/user as mob)')
         self.assertIn('is_tool(C, TOOL_SHOVEL) || istype(C, /obj/item/weapon/material/kitchen/utensil/spoon)', floor)
         self.assertIn('if (irrigation && irrigation_overlay && !(snow_tool && weather_snow > 0))', floor)
+
+    def test_complete_receipt_requires_successful_daemon_exit(self):
+        receipt = {'passed': True, 'checks': [{'check': name, 'passed': True} for name in REQUIRED_CHECKS]}
+        self.assertTrue(acceptance_summary(receipt, {}, 0)['passed'])
+        failed = acceptance_summary(receipt, {}, 23)
+        self.assertFalse(failed['passed'])
+        self.assertEqual(failed['daemon_exit'], 23)
+        self.assertEqual(failed['failure'], 'DreamDaemon exited with status 23')
+        receipt.update(passed=False, failure='snow assertion failed')
+        self.assertEqual(acceptance_summary(receipt, {}, 23)['failure'], 'snow assertion failed')
 
     def test_full_game_probe_is_test_only_and_checks_every_required_step(self):
         self.assertNotIn('full_game_probe', (ROOT / 'civ13.dme').read_text(encoding='utf-8-sig'))
