@@ -43,6 +43,7 @@ var/global/list/factory_active_tanning_drums = list()
 	// Hide pieces by stack type, as "[type]" = count, so ejection returns them as loaded.
 	var/list/hides = list()
 	var/bark = 0
+	var/crushed_bark = 0 // The portion of the bark hopper loaded as tanbark.
 	var/tmp/work_steps = 0
 	var/tmp/working = FALSE
 	var/tmp/wait_reason = null
@@ -71,6 +72,7 @@ var/global/list/factory_active_tanning_drums = list()
 		total += count
 	hides = clean
 	bark = clamp(round(bark), 0, TANNING_DRUM_BARK)
+	crushed_bark = clamp(round(crushed_bark), 0, bark)
 	work_steps = 0
 	working = FALSE
 	powered = FALSE
@@ -112,10 +114,13 @@ var/global/list/factory_active_tanning_drums = list()
 			var/path = text2path("[key]")
 			if (tanning_drum_hide_type(path) && hides[key] > 0)
 				new path(T, hides[key], FALSE)
-		if (bark > 0)
-			new /obj/item/stack/bark(T, bark)
+		if (bark > crushed_bark)
+			new /obj/item/stack/bark(T, bark - crushed_bark, FALSE)
+		if (crushed_bark > 0)
+			new /obj/item/stack/bark/crushed(T, crushed_bark, FALSE)
 	hides = list()
 	bark = 0
+	crushed_bark = 0
 	work_steps = 0
 	working = FALSE
 	update_icon()
@@ -151,6 +156,8 @@ var/global/list/factory_active_tanning_drums = list()
 	amount = factory_consume_units(S, amount)
 	if (is_bark)
 		bark += amount
+		if (ispath(path, /obj/item/stack/bark/crushed))
+			crushed_bark += amount
 	else
 		hides["[path]"] = (hides["[path]"] || 0) + amount
 	drum_wake()
@@ -278,6 +285,9 @@ var/global/list/factory_active_tanning_drums = list()
 /obj/structure/tanning_drum/proc/drum_brew()
 	if (!drum_can_brew())
 		return FALSE
+	// Use the raw bark first when both kinds are loaded.
+	if (bark == crushed_bark)
+		crushed_bark--
 	bark--
 	reagents.remove_reagent("water", TANNING_DRUM_BARK_YIELD)
 	reagents.add_reagent("tannin", TANNING_DRUM_BARK_YIELD)

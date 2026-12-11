@@ -151,6 +151,7 @@ Fixture checks do not establish graphical interaction, a full disk save and relo
 - Liquids: pipes fill up to a hundred water and a hundred tannin and nothing else.
 - Work: nothing without power, and it says why; a powered drum soaks one bark in ten water for ten tannin when it runs low, tans a dry hide for five tannin in two powered seconds, washes and tans a pelt for five water and five tannin, merges leather on its tile and offers it to an arm; without water an unwashed hide waits and gives its power reservation back.
 - Saving: hoppers are saved and progress is not; load drops unknown entries, clamps the hoppers and resumes; removing the drum returns its hides and bark as loaded.
+- Bark returns: load both types through the factory port, empty the hopper by hand, and check that a partially used batch keeps its tanbark through a disk save and reload. Old totals still return tree bark.
 
 ## Pipe networks on the factory monitor
 

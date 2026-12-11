@@ -66,6 +66,7 @@ var/machine_runtime_error = FALSE
 		machine_check(!world.port, "fixture has no listening port")
 		tanning_catalog_checks()
 		tanning_drum_checks()
+		tanning_bark_return_checks()
 	catch(var/exception/e)
 		machine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = machine_failures, "runtime_error" = machine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -164,3 +165,57 @@ var/machine_runtime_error = FALSE
 	machine_check(back && back.amount == 30 && back_bark && back_bark.amount == 20 && !(D in factory_active_tanning_drums), "removing the drum returns its hides and bark")
 	for (var/obj/O in list(pelts, bark, stone, C, back, back_bark) + power)
 		qdel(O)
+
+/proc/tanning_bark_return_checks()
+	var/turf/site = locate(6, 8, 1)
+	var/turf/stand = locate(6, 7, 1)
+	var/mob/living/human/machine_probe/worker = new(stand)
+	worker.stat = CONSCIOUS
+	var/obj/structure/tanning_drum/drum = new(site)
+	var/obj/item/stack/bark/raw = new(stand, 2, FALSE)
+	var/obj/item/stack/bark/crushed/processed = new(stand, 3, FALSE)
+	var/obj/item/stack/bark/crushed/old_pile = new(site, 1, FALSE)
+	machine_check(drum.factory_insert(raw) == 2 && drum.factory_insert(processed) == 3 && drum.bark == 5, "the factory port accepts both raw bark and tanbark into the same capacity")
+	drum.attack_hand(worker)
+	machine_check(!drum.bark && belt_count(site, /obj/item/stack/bark) == 2 && belt_count(site, /obj/item/stack/bark/crushed) == 4 && old_pile.amount == 1, "the empty-hand action returns both types and leaves the existing pile alone")
+	drum.attack_hand(worker)
+	machine_check(belt_count(site, /obj/item/stack/bark) + belt_count(site, /obj/item/stack/bark/crushed) == 6, "a second empty-hand action refunds no more bark")
+
+	var/obj/structure/tanning_drum/working = new(locate(10, 8, 1))
+	var/obj/item/stack/bark/one_raw = new(locate(10, 7, 1), 1, FALSE)
+	var/obj/item/stack/bark/crushed/three_processed = new(locate(10, 7, 1), 3, FALSE)
+	machine_check(working.factory_insert(one_raw) == 1 && working.factory_insert(three_processed) == 3 && working.fluid_receive("water", 20, null) == 20, "a second drum is stocked for two brews")
+	machine_check(working.drum_brew() && working.reagents.get_reagent_amount("tannin") == 10, "the first brew supplies ten tannin")
+	working.reagents.remove_reagent("tannin", 10)
+	machine_check(working.drum_brew() && working.bark == 2 && working.reagents.get_reagent_amount("tannin") == 10 && !working.reagents.get_reagent_amount("water"), "the next brew consumes one more bark and ten water")
+	var/turf/reload_site = locate(8, 8, 1)
+	var/obj/structure/tanning_drum/loaded = tanning_reload_bark(working, reload_site)
+	machine_check(loaded && loaded.bark == 2 && loaded.reagents.get_reagent_amount("tannin") == 10, "a real disk round trip restores the unused feed and produced tannin")
+	if (loaded)
+		worker.forceMove(locate(8, 7, 1))
+		loaded.attack_hand(worker)
+		machine_check(!loaded.bark && !belt_count(reload_site, /obj/item/stack/bark) && belt_count(reload_site, /obj/item/stack/bark/crushed) == 2, "ejection after two brews and reload returns the two unused crushed pieces")
+
+	var/turf/legacy_site = locate(12, 8, 1)
+	var/obj/structure/tanning_drum/legacy = new(legacy_site)
+	legacy.bark = 4 // Legacy saves only knew the total.
+	legacy.after_load()
+	worker.forceMove(locate(12, 7, 1))
+	legacy.attack_hand(worker)
+	machine_check(!legacy.bark && belt_count(legacy_site, /obj/item/stack/bark) == 4 && !belt_count(legacy_site, /obj/item/stack/bark/crushed), "an old total without type metadata returns ordinary bark")
+
+/proc/tanning_reload_bark(obj/structure/tanning_drum/drum, turf/site)
+	var/filename = "tanning-bark-probe.sav"
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = 1
+	var/savefile/F = new(filename)
+	F["/format_version"] << 2
+	var/id = map_storage.BuildVarDirectory(F, drum, 1)
+	F.Flush()
+	F = null
+	F = new(filename)
+	map_storage.clear_bookkeeping()
+	var/obj/structure/tanning_drum/loaded = map_storage.Load_Entry(F, id, starting_loc = site)
+	for (var/datum/D in map_storage.all_loaded)
+		D.after_load()
+	return loaded
