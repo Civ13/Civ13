@@ -170,7 +170,7 @@
 				E.pixel_x = rand(-6,6)
 				E.pixel_y = rand(-6,6)
 
-/obj/item/weapon/reagent_containers/food/snacks/egg/New()
+/obj/item/weapon/reagent_containers/food/snacks/egg/on_runtime_spawn()
 	..()
 	var/malearound = FALSE
 	var/nearbyObjects = range(3,src) //3x3 area around chicken
@@ -619,7 +619,7 @@
 	spawn(50)
 		grow()
 
-/obj/item/weapon/reagent_containers/food/snacks/turkeyegg/New()
+/obj/item/weapon/reagent_containers/food/snacks/turkeyegg/on_runtime_spawn()
 	..()
 	var/malearound = FALSE
 	var/nearbyObjects = range(3,src) //3x3 area around turkey
