@@ -203,8 +203,14 @@
 		var/turf/T = loc
 		if (!isturf(T) || QDELETED(src))
 			return
+		var/storey = storey_of_own(src)
 		qdel(src)
-		new coil_type(T, 1)
+		if (storey)
+			// Assign the recovered floor before the coil can join any pile.
+			var/obj/item/stack/data_lan_cable/recovered = new coil_type(T, 1, FALSE)
+			recovered.loft_item_put_up(storey)
+		else
+			new coil_type(T, 1)
 		to_chat(H, "You cut and recover the data cable segment.")
 		return
 	return ..()

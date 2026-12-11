@@ -316,7 +316,7 @@ var/global/civ_telecom_cursor = 1
 /// Returns TRUE when an antenna is connected next to the station.
 /obj/structure/telecom/station/proc/has_antenna()
 	for (var/obj/structure/telecom/antenna/A in range(1, src))
-		if (!A.retired && (A in civ_telecom_devices) && A.anchored && isturf(A.loc) && A.z == z)
+		if (!A.retired && (A in civ_telecom_devices) && A.anchored && isturf(A.loc) && A.z == z && storey_same_actual_floor(A, src))
 			return TRUE
 	return FALSE
 
