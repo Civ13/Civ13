@@ -21,9 +21,17 @@ var/global/civ_telecom_cursor = 1
 		return CIV_TELECOM_RADIO_AGE
 	return CIV_TELECOM_MODERN_AGE
 
-/// Returns TRUE when the current map era is advanced enough to build result_type.
+// The five player-built television devices all have an Automation unlock.
+// Keep other telecom products and scenario variants out of this exception.
+/// Returns TRUE when this telecom device is available under the map's progression rules.
 /proc/civ_telecom_era_allowed(result_type)
-	return map && map.ordinal_age >= civ_telecom_required_age(result_type)
+	if (!map)
+		return FALSE
+	if (map.persistence)
+		switch (result_type)
+			if (/obj/structure/telecom/tv, /obj/structure/telecom/station/tv, /obj/item/tv_camera, /obj/item/tv_camera/street, /obj/item/tv_camera/helmet)
+				return TRUE
+	return map.ordinal_age >= civ_telecom_required_age(result_type)
 
 /// Returns the crafting skill needed to build the given telecom result_type, 0 if none.
 /proc/civ_telecom_crafting_skill(result_type)

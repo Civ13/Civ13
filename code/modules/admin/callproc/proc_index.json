@@ -15871,7 +15871,7 @@
 ":civ_relay_tick": ["", "Periodic tick that wears down relay masts according to the weather over each."],
 ":civ_telecom_can_build": ["mob/living/human/H, result_type", "Returns TRUE when H meets the era, skill and research requirements to build result_type."],
 ":civ_telecom_crafting_skill": ["result_type", "Returns the crafting skill needed to build the given telecom result_type, 0 if none."],
-":civ_telecom_era_allowed": ["result_type", "Returns TRUE when the current map era is advanced enough to build result_type."],
+":civ_telecom_era_allowed": ["result_type", "Returns TRUE when this telecom device is available under the map's progression rules."],
 ":civ_telecom_required_age": ["result_type", "Returns the minimum map era needed to build the given telecom result_type."],
 ":civ_tick_node_lessons": ["", "Process tick that advances the lesson on every active telecom station."],
 ":civ_tick_television": ["", "Per-tick television update: drains portable camera batteries and refreshes the views."],
