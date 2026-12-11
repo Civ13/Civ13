@@ -107,6 +107,12 @@ var/sub_storeys_runtime_error = FALSE
 	var/datum/hull_ledger/L = C.ledger
 	new /obj/structure/hull_dive_station(locate(4, 4, 3))
 	new /obj/structure/hull_ballast(locate(6, 6, 3))
+	// The same physical level without a constructed upper deck keeps ordinary bilge behavior.
+	L.add_water(1)
+	var/flat_water = L.water
+	L.step_storey_water(1)
+	sub_storeys_check(flat_water > 0 && L.water == flat_water && !length(L.storey_drip_patches), "ordinary water on a flat hull does not make a false overhead drip")
+	L.remove_water(flat_water)
 
 	// ---- Her upper deck: roofs over her deck are storey 1 of her own tiles ----
 	for (var/x = 3 to 7)
@@ -274,15 +280,51 @@ var/sub_storeys_runtime_error = FALSE
 	L.step_storey_water(2)
 	var/w1 = L.storey_water_at(mid, 1)
 	sub_storeys_check(!L.storey_water_at(mid, 2) && abs(w1 - 1 / 9) < 0.01, "water on her second storey runs down the ladder and spreads over the room below ([json_encode(L.storey_water)])")
+	var/obj/loft_patch
+	for (var/obj/F in L.storey_drip_patches)
+		var/list/drip = L.storey_drip_patches[F]
+		if (drip[1] == 1)
+			loft_patch = F
+			break
+	var/turf/drip_turf = get_turf(loft_patch)
+	var/obj/main_patch = L.storey_drip_floor(mid, 0)
+	sub_storeys_check((loft_patch in L.storey_drip_patches) && !(main_patch in L.storey_drip_patches), "the open ladder marks only the newly damp receiving floor")
+	var/patch_count = L.storey_drip_patches.len
+	var/mob/living/human/sub_storeys_probe/listener = new(mid)
+	sub_storeys_check(storey_of(listener) == 0 && !L.storey_drip_listener(mid, 1, listener), "a listener on bare deck beneath the receiving room gets no drip")
+	listener.loft_floor = upper
+	sub_storeys_check(L.storey_drip_listener(mid, 1, listener), "a nearby listener on the wet floor gets the drip cue")
+	listener.loc = locate(mid.x, mid.y, mid.z + 1)
+	sub_storeys_check(!L.storey_drip_listener(mid, 1, listener), "a listener on a different physical level gets no drip cue")
+	listener.loft_floor = null
+	qdel(listener)
+	sub_storeys_check(!L.storey_drip_show(drip_turf, 1) && L.storey_drip_patches.len == patch_count, "a second drip in an already damp spot does not replay the cue")
+	if (loft_patch)
+		var/list/drip = L.storey_drip_patches[loft_patch]
+		var/obj/effect/storey_drip_patch/patch = drip[2]
+		loft_patch.update_icon()
+		sub_storeys_check(!patch.loc && (patch in loft_patch.vis_contents) && !length(patch.vis_contents), "floor redraw preserves a non-map wet patch")
 	L.step_storey_water(10)
 	sub_storeys_check(abs(L.storey_water_at(mid, 1) - w1) < 0.001, "a sealed room on the surface keeps its water while the scuttle under it is dogged shut")
+	sub_storeys_check(!(main_patch in L.storey_drip_patches), "a dogged scuttle leaves no leak cue on the dry deck underneath")
 	var/bilge_before = L.water
 	scuttle.sub_storey_set_lid(FALSE)
 	L.pressure_mapped_at = -1
+	L.step_storey_water(0.1)
+	var/deck_marked = FALSE
+	for (var/obj/F in L.storey_drip_patches)
+		var/list/drip = L.storey_drip_patches[F]
+		if (drip[1] == 0)
+			deck_marked = TRUE
+			break
+	sub_storeys_check(L.water > bilge_before && deck_marked, "opening the scuttle marks the deck as soon as the first water reaches it")
 	L.step_storey_water(10)
 	sub_storeys_check(!L.storey_water_at(mid, 1) && L.water > bilge_before, "opened, the scuttle lets it down into her bilge ([L.water] from [bilge_before])")
+	sub_storeys_check(!(loft_patch in L.storey_drip_patches), "the upper wet patch is removed after it drains into her bilge")
 	L.remove_water(L.water)
 	scuttle.sub_storey_set_lid(TRUE)
+	L.step_storey_water(1)
+	sub_storeys_check(!length(L.storey_drip_patches), "pumped-out receiving floors lose their wet patch")
 	// Open the upper deck room to the sea on one side, and dive.
 	var/turf/gap = locate(3, 5, 3)
 	for (var/obj/structure/hull_bulkhead/W in gap)
