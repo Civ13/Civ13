@@ -416,7 +416,7 @@
 		if (is_pot(pot)) return pot
 
 /obj/structure/component_workbench/toolsmith/foundry/smith_refusal(mob/living/human/H)
-	if (!map || map.ordinal_age < FOUNDRY_MIN_AGE)
+	if (!map || (!map.persistence && map.ordinal_age < FOUNDRY_MIN_AGE))
 		return "Casting tools needs the industrial age."
 	if (!crafting_node_allowed(H, "machined_tools"))
 		return "Casting tools needs Machined Tools research."
@@ -467,7 +467,7 @@
 	var/list/R = toolsmith_recipes()[selected_tool]
 	var/obj/item/weapon/clay/mold/pot = stored_pot()
 	var/obj/item/stack/material/wood = stored_wood()
-	return "[selected_tool]: [R["metal"]] units of molten metal and 1 wood each. Loaded: [pot ? "[pot.name] with [pot.capacity] [pot.current_material ? pot.current_material : "empty"]" : "no metal vessel"], [wood ? wood.amount : 0] wood. Needs the industrial age and Machined Tools. [ready_count(selected_tool)] ready. [busy ? "Working" : "Idle"]. Retrieve returns stored items and cancels work."
+	return "[selected_tool]: [R["metal"]] units of molten metal and 1 wood each. Loaded: [pot ? "[pot.name] with [pot.capacity] [pot.current_material ? pot.current_material : "empty"]" : "no metal vessel"], [wood ? wood.amount : 0] wood. Needs Machined Tools[map && map.persistence ? "" : " and the industrial age"]. [ready_count(selected_tool)] ready. [busy ? "Working" : "Idle"]. Retrieve returns stored items and cancels work."
 
 #undef FOUNDRY_MAX_BATCH
 #undef FOUNDRY_MIN_AGE
