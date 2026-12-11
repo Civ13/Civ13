@@ -7,7 +7,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 LEDGER = Path(__file__).with_name("direct-turf-writes.json")
-IGNORED = re.compile(r'/\*.*?\*/|//[^\n]*|\{"(?:\\.|.)*?"\}|"(?:(?:\\.)|[^"\\\n])*"|\'(?:(?:\\.)|[^\'\\\n])*\'', re.S)
+# Escape, ordinary character, and nonclosing quote never match the same start.
+IGNORED = re.compile(r'/\*.*?\*/|//[^\n]*|\{"(?:\\.|"(?!\})|[^"\\])*"\}|"(?:(?:\\.)|[^"\\\n])*"|\'(?:(?:\\.)|[^\'\\\n])*\'', re.S)
 DIRECT_WRITE = re.compile(r'(?<![\w/])ChangeTurf\s*\(')
 DECLARATION = re.compile(r'^(?:/[^\s(]+/)?ChangeTurf\s*\(')
 CLASSES = {"legacy-unreviewed", "physical-terrain", "world-initialization",
