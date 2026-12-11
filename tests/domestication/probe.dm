@@ -43,6 +43,7 @@ var/tame_runtime_error = FALSE
 		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		tame_named_cattle_reload()
+		tame_wildcat_naming()
 		tame_juvenile_corpse_reload()
 		tame_flag_checks()
 		tame_feeding_checks()
@@ -64,6 +65,56 @@ var/tame_runtime_error = FALSE
 	if (message == "What name?")
 		return pet_label
 	return ..()
+
+/proc/tame_reload_wildcat(mob/living/simple_animal/pet/cat/wild/C)
+	var/turf/site = get_turf(C)
+	var/savefile/F = new
+	F["/format_version"] << 2
+	map_storage.clear_bookkeeping()
+	map_storage.saving_z = 1
+	var/ref = map_storage.BuildVarDirectory(F, C, 1)
+	qdel(C)
+	map_storage.clear_bookkeeping()
+	var/mob/living/simple_animal/pet/cat/wild/restored = map_storage.Load_Entry(F, ref, starting_loc = site)
+	restored.after_load()
+	map_storage.clear_bookkeeping()
+	return restored
+
+/proc/tame_wildcat_naming()
+	var/turf/site = locate(3, 15, 1)
+	var/mob/living/human/tame_probe/H = new(locate(3, 14, 1))
+	var/datum/agent_character/tame_cattle_namer/namer = new
+	agent_characters[H] = namer
+	for (var/pre_named in 0 to 1)
+		var/mob/living/simple_animal/pet/cat/wild/C = new(site)
+		usr = H
+		if (pre_named)
+			namer.pet_label = "cat"
+			C.name_pet()
+			tame_check(C.name == "cat" && C.wild, "a player can name a wildcat before taming")
+		for (var/i in 1 to 6)
+			C.tame_fed = trap_minutes_text(trap_now_minutes() - 20)
+			C.attackby(new /obj/item/weapon/reagent_containers/food/snacks/meat(site), H)
+			if (i == 3)
+				C = tame_reload_wildcat(C)
+				tame_check(C.wild && C.tame_trust == 3, "a partially trained wildcat reloads wild with its trust intact")
+		tame_check(!C.wild && C.name == "cat", "hand feeding completes taming with the expected display name")
+		C = tame_reload_wildcat(C)
+		tame_check(!C.wild && C.name == "cat", "a domesticated wildcat reloads tame")
+		usr = H
+		namer.pet_label = "Miso"
+		C.name_pet()
+		if (pre_named)
+			tame_check(C.name == "cat", "a name chosen before taming survives even when it matches the tame species")
+		else
+			tame_check(C.name == "Miso", "the Name action gives a tamed wildcat its first chosen name")
+			namer.pet_label = "Mochi"
+			C.name_pet()
+			tame_check(C.name == "Miso", "a tamed cat keeps its chosen name on another attempt")
+		qdel(C)
+	agent_characters -= H
+	qdel(namer)
+	qdel(H)
 
 /proc/tame_named_cattle_reload()
 	var/turf/site = locate(3, 15, 1)
