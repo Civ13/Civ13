@@ -132,6 +132,11 @@
 /obj/structure/pot/tanning_liquid_accessible()
 	return is_open_container() && !meal_cooking && !meal_portions
 
+/// Returns whether a held tanning material should use the target as a hand-work vessel.
+/proc/tanning_liquid_click_target(atom/target)
+	// A drum has a tank, but its material click belongs to the hopper.
+	return isobj(target) && target.reagents && !istype(target, /obj/structure/tanning_drum)
+
 /proc/hide_liquid_valid(mob/living/user, obj/item/source, obj/vessel, reagent_id, cost)
 	return hide_worker_can_reach(user, source) && !QDELETED(vessel) && vessel.tanning_liquid_accessible() && ((vessel.loc == user && user.item_is_in_hands(vessel)) || (isturf(vessel.loc) && user.Adjacent(vessel) && source.loc == user && user.item_is_in_hands(source))) && vessel.reagents && vessel.reagents.has_reagent(reagent_id, cost)
 
@@ -159,7 +164,7 @@
 	if (hide_wash_water(A) || istype(A, /turf/floor/beach/water/ice))
 		wash_in_water(user, A)
 		return TRUE
-	if (isobj(A) && A.reagents)
+	if (tanning_liquid_click_target(A))
 		return attackby(A, user) // Resolve before pot insertion, pouring or splashing.
 	return ..()
 
@@ -264,7 +269,7 @@
 	return ..()
 
 /obj/item/stack/material/dryhide/resolve_attackby(atom/A, mob/user, icon_x, icon_y)
-	if (isobj(A) && A.reagents)
+	if (tanning_liquid_click_target(A))
 		return attackby(A, user)
 	return ..()
 
@@ -297,7 +302,7 @@
 	return ..()
 
 /obj/item/stack/bark/resolve_attackby(atom/A, mob/user, icon_x, icon_y)
-	if (isobj(A) && A.reagents)
+	if (tanning_liquid_click_target(A))
 		return attackby(A, user)
 	return ..()
 
