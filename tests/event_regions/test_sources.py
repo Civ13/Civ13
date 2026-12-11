@@ -74,7 +74,7 @@ class EventRegionSeams(unittest.TestCase):
         self.assertIn('AM.forceMove(T)', destroy)
 
     def test_messages_need_the_group_token(self):
-        for keyword in ('event_arrive', 'event_return'):
+        for keyword in ('event_arrive', 'event_return', 'event_stash_status', 'event_reclaimed'):
             run = EVENT.split('/datum/world_topic/%s/Run(list/input)' % keyword, 1)[1].split('\n/', 1)[0]
             self.assertIn('input["token"] != region_event.token', run)
 

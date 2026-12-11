@@ -222,8 +222,13 @@ var/event_regions_probe_checks = 0
 	var/defer_home_login = FALSE
 	var/return_url
 	var/wait_for_relay = FALSE
+	var/hold_checkpoint_route = FALSE
 	prepare_link(id)
 		attempted = id
+		if(hold_checkpoint_route)
+			var/deadline = world.time + 300
+			while(hold_checkpoint_route && world.time < deadline) sleep(1)
+			if(hold_checkpoint_route) return FALSE
 		if(wait_for_relay) sleep(2)
 		return ..()
 	open_link(url)
@@ -246,6 +251,9 @@ var/event_regions_probe_checks = 0
 		mode_at_home = return_stash?.return_mode
 		return TRUE
 
+var/global/probe_drop_reclaim = FALSE
+var/global/probe_delay_stash_status = FALSE
+var/global/probe_stash_status_unavailable = FALSE
 var/global/probe_delay_return_reply = FALSE
 var/global/probe_lose_return_reply = FALSE
 var/global/probe_delay_arrival_reply = FALSE
@@ -253,17 +261,26 @@ var/global/event_probe_lose_arrival_ack = FALSE
 
 // Only client I/O and the transport are substituted. Both worlds' ordinary
 // message handlers consume the fields produced by their peers' send loops.
-/proc/probe_event_deliver(destination, action, list/fields)
-	if(!region_event.ready()) return null
+/proc/probe_event_deliver(destination, action, list/fields, wake = TRUE)
+	if(!region_event.ready() || (action == "event_reclaimed" && probe_drop_reclaim) || (action == "event_stash_status" && probe_stash_status_unavailable)) return null
 	fields["token"] = region_event.token
 	var/home = shard_group.region
 	var/kind = shard_group.kind
 	shard_group.region = destination
 	shard_group.kind = shard_group.peers[destination]["kind"]
-	var/datum/world_topic/handler = action == "event_arrive" ? new /datum/world_topic/event_arrive : new /datum/world_topic/event_return
+	var/datum/world_topic/handler
+	switch(action)
+		if("event_arrive") handler = new /datum/world_topic/event_arrive
+		if("event_return") handler = new /datum/world_topic/event_return
+		if("event_reclaimed") handler = new /datum/world_topic/event_reclaimed
+		if("event_stash_status") handler = new /datum/world_topic/event_stash_status
+		else CRASH("Unknown probe message [action]")
 	var/list/result = handler.Run(fields)
 	shard_group.region = home
 	shard_group.kind = kind
+	if(probe_delay_stash_status && action == "event_stash_status")
+		probe_delay_stash_status = FALSE
+		sleep(2)
 	if(probe_lose_return_reply && action == "event_return")
 		probe_lose_return_reply = FALSE
 		return null
@@ -507,7 +524,7 @@ var/global/event_probe_lose_arrival_ack = FALSE
 	del(trip)
 	sleep(3)
 	region_event = new
-	event_regions_probe_assert(region_event.origin_of("sorrel") == "land" && region_event.origins["sorrel"]["return_sequence"] == 1 && !("yew" in region_event.origins), "unopened_return_kept_home_on_disk")
+	event_regions_probe_assert(region_event.origin_of("sorrel") == "land" && region_event.origins["sorrel"]["return_sequence"] == 1 && region_event.origins["yew"]["home"] == "land" && region_event.origins["yew"]["receipt"] == other.trip_ticket, "unclaimed_peer_return_kept_home_on_disk")
 	var/savefile/F = new("interrupted-return.sav")
 	F["/format_version"] << 2
 	map_storage.clear_bookkeeping()
@@ -553,6 +570,7 @@ var/global/event_probe_lose_arrival_ack = FALSE
 	var/peer_ticket = options["event_return_ticket"]
 	event_regions_probe_assert(peer_stash?.return_mode == "spot" && !region_event.accept_return("sorrel", peer_ticket) && region_event.accept_return("yew", peer_ticket) && !region_event.accept_return("yew", peer_ticket), "issued_return_link_applied_once_after_restart")
 	event_regions_probe_assert(peer_body?.persistence_owner_ckey == "yew" && peer_tool?.name == "Yew's marked crowbar" && peer_stash.return_mode == "bed" && peer_stash.release() && peer_body.loc == peer_bed.loc, "completed_peer_trip_kept_its_bed_and_inventory_after_restart")
+	event_regions_probe_assert(!("yew" in region_event.origins) && region_event.origins["sorrel"], "home_reclaim_clears_only_completed_peer")
 	var/old_trip = S.trip_ticket
 	var/old_return = S.return_ticket
 	event_regions_probe_assert(old_trip && old_return && S.return_sequence == 1 && S.return_mode == "spot" && S.offered_return_mode == "bed", "reload_preserved_choice_and_offer_separately")
@@ -571,6 +589,110 @@ var/global/event_probe_lose_arrival_ack = FALSE
 
 	probe_event_deliver("land", "event_return", list("event" = "fair", "mode" = "bed", "ckeys" = json_encode(list("@2sorrel")), "trip" = replacement.trip_ticket, "offer" = fresh, "attempt" = "2"))
 	event_regions_probe_assert(!region_event.accept_return("sorrel", fresh) && replacement.return_mode == "spot", "duplicate_offer_cannot_reactivate_used_ticket")
+
+/proc/probe_unjoined_home(restarted)
+	transfer_bridge = null
+	shard_group.enabled = TRUE
+	shard_group.peers = list("north" = list("kind" = "LAND", "state" = "UP"), "south" = list("kind" = "LAND", "state" = "UP"), "fair" = list("kind" = "EVENT", "state" = "UP"), "land" = list("kind" = "LAND", "state" = "UP"))
+	shard_group.start_region = "south"
+	shard_group.region = "north"
+	shard_group.kind = "LAND"
+	var/datum/event_trip_client/C = new
+	C.ckey = "linden"
+	C.slot = 2
+	var/turf/departure = locate(16, 15, 1)
+	var/savefile/F = new("unjoined-home.sav")
+	if(!restarted)
+		var/mob/living/human/H = event_regions_probe_actor(16, 15, C.owner_key())
+		H.real_name = "Linden Moss"
+		var/obj/item/weapon/hammer/hammer = new(H)
+		hammer.name = "Linden's marked hammer"
+		C.mob = H
+		C.hold_checkpoint_route = TRUE
+		probe_region_event_send(null, list(C), "fair", "spot")
+		var/obj/structure/event_stash/S = event_stash_of(C.owner_key())
+		var/obj/structure/event_stash/neighbor = event_stash_character(event_regions_probe_actor(15, 15, "linden"), "linden", "fair", "bed")
+		event_regions_probe_assert(!C.linked_to && S?.body() == H && S.trip_ticket && neighbor, "checkpoint_during_outbound_route_wait")
+		// Save the stashed body before its outbound link is ready. The later home link is never followed.
+		map_storage.clear_bookkeeping()
+		map_storage.saving_z = 1
+		F["/format_version"] << 2
+		var/checkpoint_trip = S.trip_ticket
+		F["/stash"] << map_storage.BuildVarDirectory(F, S, 1)
+		F["/neighbor"] << map_storage.BuildVarDirectory(F, neighbor, 1)
+		map_storage.clear_bookkeeping()
+		event_regions_probe_assert(!C.linked_to && S.trip_ticket == checkpoint_trip, "checkpoint_finished_before_outbound_dispatch")
+		C.hold_checkpoint_route = FALSE
+		sleep(3)
+		event_regions_probe_assert(C.linked_to == "fair" && S.trip_ticket == checkpoint_trip, "same_departure_verified_after_checkpoint")
+		shard_group.region = "fair"
+		shard_group.kind = "EVENT"
+		C.slot = 1
+		probe_region_event_send_home(null, list(C), null)
+		event_regions_probe_assert(C.linked_to == "north" && S.body() == H && hammer.loc == H, "return_link_issued_to_original_home")
+		del(C)
+		return
+
+	var/stash_ref = F["/stash"]
+	var/neighbor_ref = F["/neighbor"]
+	var/obj/structure/event_stash/S = map_storage.Load_Entry(F, stash_ref, null, departure)
+	var/obj/structure/event_stash/neighbor = map_storage.Load_Entry(F, neighbor_ref, null, locate(15, 15, 1))
+	var/mob/living/human/H = S?.body()
+	var/obj/item/weapon/hammer/hammer = locate() in H
+	probe_event_deliver("north", "event_return", list("event" = "fair", "mode" = "bed", "ckeys" = json_encode(list("@2linden"))))
+	event_regions_probe_assert(S.return_mode == "spot", "old_untagged_return_leaves_checkpoint_choice_alone")
+	event_regions_probe_assert(H?.persistence_owner_ckey == "@2linden" && H.real_name == "Linden Moss" && hammer?.name == "Linden's marked hammer" && neighbor?.body()?.persistence_owner_ckey == "linden", "reloaded_original_character_cargo_and_neighbor")
+	shard_group.region = "fair"
+	shard_group.kind = "EVENT"
+	C.slot = 1
+	probe_region_event_send_home(null, list(C), null)
+	event_regions_probe_assert(C.linked_to == "north", "unjoined_retry_followed_[C.linked_to]_expected_north")
+
+	var/receipt = region_event.origins[C.ckey]["receipt"]
+	C.linked_to = null
+	probe_stash_status_unavailable = TRUE
+	probe_region_event_send_home(null, list(C), null)
+	probe_stash_status_unavailable = FALSE
+	persistence_load_recovery_required = TRUE
+	probe_region_event_send_home(null, list(C), null)
+	persistence_load_recovery_required = FALSE
+	event_regions_probe_assert(!C.linked_to && region_event.origins[C.ckey]["receipt"] == receipt && receipt, "unavailable_home_keeps_verified_route")
+	shard_group.region = "north"
+	shard_group.kind = "LAND"
+	probe_drop_reclaim = TRUE
+	event_regions_probe_assert(S.release() && H.loc == departure && hammer.loc == H && map_storage.local_character_bodies("@2linden").len == 1, "reclaimed_original_body_and_hammer_once")
+	probe_drop_reclaim = FALSE
+	var/obj/structure/event_stash/replacement = event_stash_character(H, "@2linden", "fair", "bed")
+	replacement.trip_ticket = md5("later trip")
+	shard_group.region = "fair"
+	shard_group.kind = "EVENT"
+	region_event = new
+	probe_region_event_send_home(null, list(C), null)
+	event_regions_probe_assert(C.linked_to == "south" && !(C.ckey in region_event.origins) && replacement.body() == H && neighbor.return_mode == "bed", "lost_reclaim_notice_cannot_route_a_completed_trip")
+
+	// The old home's delayed notice and status reply cannot erase a new slot's trip.
+	region_event.remember_origin(C.ckey, "north", 2, replacement.trip_ticket)
+	probe_region_event_send_home(null, list(C), null)
+	event_regions_probe_assert(region_event.origins[C.ckey]["receipt"] == replacement.trip_ticket, "replacement_trip_has_its_own_receipt")
+	probe_event_deliver("fair", "event_reclaimed", list("home" = "north", "owner" = "@2linden", "receipt" = receipt))
+	probe_event_deliver("fair", "event_reclaimed", list("home" = "north", "owner" = "linden", "receipt" = replacement.trip_ticket))
+	event_regions_probe_assert(region_event.origins[C.ckey]["receipt"] == replacement.trip_ticket && region_event.origins[C.ckey]["slot"] == 2, "only_original_slot_and_receipt_can_retire_route")
+	C.linked_to = null
+	probe_delay_stash_status = TRUE
+	probe_region_event_send_home(null, list(C), null)
+	region_event.remember_origin(C.ckey, "south", 1, md5("other slot's trip"))
+	region_event.save_origins()
+	sleep(3)
+	event_regions_probe_assert(!C.linked_to && region_event.origin_of(C.ckey) == "south" && region_event.origins[C.ckey]["slot"] == 1 && neighbor.body()?.persistence_owner_ckey == "linden", "late_status_preserves_new_slot_and_home")
+
+	// A saved slotted arrival without a trip ID can still be verified by its home.
+	region_event.remember_origin("linden", "north", 1)
+	probe_region_event_send_home(null, list(C), null)
+	var/legacy_receipt = neighbor.return_receipt
+	event_regions_probe_assert(C.linked_to == "north" && legacy_receipt && region_event.origins["linden"]["receipt"] == legacy_receipt, "legacy_slot_bound_to_original_stash")
+	shard_group.region = "north"
+	shard_group.kind = "LAND"
+	event_regions_probe_assert(neighbor.release() && !("linden" in region_event.origins) && replacement.body() == H && hammer.loc == H, "legacy_reclaim_clears_only_completed_slot")
 
 /proc/probe_event_trip_origins()
 	shard_group.enabled = TRUE
@@ -704,9 +826,13 @@ var/global/event_probe_lose_arrival_ack = FALSE
 	try
 		event_regions_probe_setup()
 		if(world.params["event_probe_stage"] == "restart")
+			probe_unjoined_home(TRUE)
+			// These independent savefiles each start their object IDs at one.
+			map_storage.clear_bookkeeping()
 			probe_reclaim_interrupted_return()
 		else
 			event_regions_probe_run()
+			probe_unjoined_home(FALSE)
 			event_regions_probe_packed_food()
 	catch (var/exception/probe_error)
 		error = "[probe_error.name] ([probe_error.file]:[probe_error.line])"

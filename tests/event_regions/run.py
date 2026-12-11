@@ -35,6 +35,10 @@ def isolate(stage):
     # Exercise the same link code with a headless client and a controlled relay result.
     event = stage / 'code/modules/persistence/region_event.dm'
     source = event.read_text(encoding='utf-8')
+    for message in ('event_stash_status', 'event_reclaimed'):
+        source, count = re.subn(rf'\btell\(([^\n,]+), "{message}",', rf'probe_event_deliver(\1, "{message}",', source)
+        if count != 1:
+            raise RuntimeError(f'Event receipt transport boundary changed: {message}')
     declaration = '/proc/region_event_link(client/C, id, mode = null, departure_slot = null)'
     boundaries = {
         'shard_group.prepare_player_link(C, id, TRUE)': 'C.prepare_link(id)',
