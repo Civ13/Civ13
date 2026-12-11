@@ -15,6 +15,11 @@ var/tv_failures = 0
 	return
 /mob/living/human/tv_fixture
 	var/active = TRUE
+	var/test_crafting = null
+/mob/living/human/tv_fixture/getStat(statname)
+	if (statname == "crafting" && isnum(test_crafting))
+		return test_crafting
+	return ..()
 /mob/living/human/tv_fixture/New()
 	species = new /datum/species/human
 	body_build = new /datum/body_build
@@ -88,9 +93,27 @@ var/tv_failures = 0
 		K.powersource = C
 		C.connections |= K
 		map.ordinal_age = 6
-		tv_check(!S.operational() && !R.operational() && !K.operational(), "pre-1969 blocks all TV equipment")
+		tv_check(S.operational() && R.operational() && K.operational(), "powered TV equipment operates before 1969 on Persistence")
+		map.ordinal_age = 8
+		var/list/original_recipe_nodes = teacher.known_recipe_nodes
+		teacher.known_recipe_nodes = null
+		teacher.test_crafting = 160
+		var/list/tv_types = list(S.type, R.type, K.type, /obj/item/tv_camera/street, /obj/item/tv_camera/helmet)
+		for (var/device_type in tv_types)
+			tv_check(!civ_telecom_can_build(teacher, device_type), "late epoch without Automation refuses [device_type]")
+		teacher.known_recipe_nodes = list("automation")
+		map.ordinal_age = 6
+		for (var/device_type in tv_types)
+			tv_check(civ_telecom_can_build(teacher, device_type), "Automation permits [device_type] before 1969")
+		teacher.test_crafting = 130
+		tv_check(!civ_telecom_can_build(teacher, S.type), "Automation does not bypass crafting skill")
+		teacher.test_crafting = null
+		teacher.known_recipe_nodes = original_recipe_nodes
+		map.persistence = FALSE
+		tv_check(!S.operational() && !R.operational() && !K.operational(), "other modes still block TV equipment before 1969")
 		map.ordinal_age = 7
-		tv_check(S.operational() && R.operational() && K.operational(), "1969 powers TV equipment")
+		tv_check(S.operational() && R.operational() && K.operational(), "1969 still powers TV equipment in other modes")
+		map.persistence = TRUE
 		tv_check(!civ_telecom_era_allowed(/obj/item/weapon/telephone/landline) && !civ_telecom_era_allowed(/obj/structure/telecom/terminal), "phones and terminals remain 2013")
 		S.station_name = "Test Television"
 		S.faction_tag = "Roleplay"
