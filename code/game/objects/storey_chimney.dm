@@ -38,12 +38,17 @@
 
 /obj/structure/chimney/Destroy()
 	processing_objects -= src
-	var/turf/T = get_turf(src)
+	var/obj/structure/chimney/below = chimney_neighbour(-1)
 	. = ..()
-	if (T)
-		var/obj/structure/chimney/below = chimney_below_turf(T)
-		if (below)
-			below.chimney_refresh()
+	if (below)
+		below.chimney_refresh()
+
+/obj/structure/chimney/storey_fitting_put(storey)
+	var/obj/structure/chimney/was_below = chimney_neighbour(-1)
+	. = ..()
+	chimney_refresh_column()
+	if (was_below)
+		was_below.chimney_refresh()
 
 /// Returns the turf directly above T on the next level up, or null.
 /proc/chimney_turf_above(turf/T)
@@ -55,22 +60,33 @@
 	var/level = T ? multiz_level_below(T.z) : 0
 	return level ? locate(T.x, T.y, level) : null
 
-/// Returns the chimney on the turf below T, or null.
-/proc/chimney_below_turf(turf/T)
-	var/turf/B = chimney_turf_below(T)
-	return B ? locate(/obj/structure/chimney) in B : null
+/// Returns an adjacent chimney in this column, including legacy physical levels.
+/obj/structure/chimney/proc/chimney_neighbour(direction)
+	var/turf/T = get_turf(src)
+	if (!T)
+		return null
+	var/storey = storey_of(src)
+	var/adjacent_storey = storey + direction
+	for (var/obj/structure/chimney/C in T)
+		if (C != src && !QDELETED(C) && storey_of(C) == adjacent_storey)
+			return C
+	if (storey)
+		return null
+	var/turf/other = direction > 0 ? chimney_turf_above(T) : chimney_turf_below(T)
+	for (var/obj/structure/chimney/C in other)
+		if (!QDELETED(C) && !storey_of(C))
+			return C
 
 /// This chimney and the one beneath it look again at how they join.
 /obj/structure/chimney/proc/chimney_refresh_column()
 	chimney_refresh()
-	var/obj/structure/chimney/below = chimney_below_turf(get_turf(src))
+	var/obj/structure/chimney/below = chimney_neighbour(-1)
 	if (below)
 		below.chimney_refresh()
 
 /// Returns TRUE when no other chimney sits directly above this one.
 /obj/structure/chimney/proc/is_top()
-	var/turf/up = chimney_turf_above(get_turf(src))
-	return !up || !(locate(/obj/structure/chimney) in up)
+	return !chimney_neighbour(1)
 
 /// Updates whether this chimney is smoking and registers it for processing if it is the top one.
 /obj/structure/chimney/proc/chimney_refresh()
@@ -92,17 +108,30 @@
 /obj/structure/chimney/proc/chimney_heat(depth = 0)
 	if (depth >= CHIMNEY_MAX_STOREYS)
 		return 0
-	var/turf/B = chimney_turf_below(get_turf(src))
-	if (!B)
-		return 0
-	var/obj/structure/chimney/lower = locate(/obj/structure/chimney) in B
+	var/obj/structure/chimney/lower = chimney_neighbour(-1)
 	if (lower)
 		return lower.chimney_heat(depth + 1) * CHIMNEY_CARRY
+	var/turf/T = get_turf(src)
+	var/storey = storey_of(src)
+	var/below_storey = storey - 1
+	var/turf/B = storey || loft_at(T, below_storey) ? T : chimney_turf_below(T)
+	if (B != T)
+		below_storey = 0
 	var/power = 0
 	for (var/obj/structure/S in B)
-		if (!istype(S, /obj/structure/chimney))
+		if (!QDELETED(S) && !istype(S, /obj/structure/chimney) && storey_of(S) == below_storey)
 			power += building_heat_power(S)
 	return power * CHIMNEY_CARRY
+
+/// Returns warmth from the strongest nearby chimney on the recipient's floor.
+/proc/nearby_flue_heat(atom/A)
+	if (!get_turf(A))
+		return 0
+	var/storey = storey_of(A)
+	. = 0
+	for (var/obj/structure/chimney/C in range(1, A))
+		if (!QDELETED(C) && storey_of(C) == storey)
+			. = max(., C.chimney_heat())
 
 /// The top of a stack smokes while a fire burns below; it looks every few seconds.
 /obj/structure/chimney/process_interval(configured_seconds = 2)
@@ -125,7 +154,7 @@
 	var/heat = chimney_heat()
 	if (heat > 0)
 		to_chat(user, SPAN_NOTICE("It is warm to the touch: a fire burns below."))
-	else if (!chimney_turf_below(get_turf(src)))
+	else if (!storey_of(src) && !chimney_turf_below(get_turf(src)))
 		to_chat(user, SPAN_NOTICE("There is nothing below it to draw from."))
 	else
 		to_chat(user, SPAN_NOTICE("It is cold. Build it straight over a hearth, or over another chimney."))

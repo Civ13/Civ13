@@ -262,7 +262,7 @@
 /// Returns TRUE when a heating smart heater is within range of A.
 /proc/smart_heater_near(atom/A)
 	for (var/obj/structure/smart_heater/SH in range(SMART_HEATER_RANGE, A))
-		if (SH.heating())
+		if (storey_heat_reaches(SH, A, SMART_HEATER_RANGE) && SH.heating())
 			return TRUE
 	return FALSE
 

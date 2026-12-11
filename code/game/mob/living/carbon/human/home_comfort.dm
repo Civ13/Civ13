@@ -377,7 +377,7 @@ var/list/home_comfort_categories = list(
 		else
 			text += "<br>Furnish this room with a proper bed, a seat and a table before sleeping here to earn rested research points."
 		text += " You have [rested_research_points] banked."
-	var/warmth = building_room_warmth_text(building_room_at(get_turf(src)))
+	var/warmth = building_room_warmth_text(building_room_at(get_turf(src)), storey_of(src))
 	if (warmth)
 		text += "<br>[warmth]"
 	to_chat(src, "<span class='info'>[text]</span>")

@@ -498,18 +498,18 @@
 		U.wind_step(src, rain_gear_wind_at(get_turf(src)))
 
 // A lit fire close enough to dry clothes by.
-/// Returns TRUE when a lit brazier, heat source or fireplace is near enough to T to dry clothes.
-/proc/near_drying_fire(turf/T)
-	if (!T)
+/// Returns TRUE when a lit brazier, heat source or fireplace is near enough to A to dry clothes.
+/proc/near_drying_fire(atom/A)
+	if (!get_turf(A))
 		return FALSE
-	for (var/obj/structure/brazier/BR in range(FIRE_DRYING_RANGE, T))
-		if (BR.on)
+	for (var/obj/structure/brazier/BR in range(FIRE_DRYING_RANGE, A))
+		if (BR.on && storey_heat_reaches(BR, A, FIRE_DRYING_RANGE))
 			return TRUE
-	for (var/obj/structure/heatsource/HS in range(FIRE_DRYING_RANGE, T))
-		if (HS.on)
+	for (var/obj/structure/heatsource/HS in range(FIRE_DRYING_RANGE, A))
+		if (HS.on && storey_heat_reaches(HS, A, FIRE_DRYING_RANGE))
 			return TRUE
-	for (var/obj/structure/oven/fireplace/FP in range(FIRE_DRYING_RANGE, T))
-		if (FP.on)
+	for (var/obj/structure/oven/fireplace/FP in range(FIRE_DRYING_RANGE, A))
+		if (FP.on && storey_heat_reaches(FP, A, FIRE_DRYING_RANGE))
 			return TRUE
 	return FALSE
 
@@ -519,6 +519,8 @@
 	if (life_near_drying_fire())
 		return FIRE_DRYING_RATE
 	var/rate = loc_temp_c >= 18 ? 0.01 : 0.002
+	var/flue_share = clamp(life_flue_heat() / 2, 0, 1)
+	rate += (FIRE_DRYING_RATE - rate) * flue_share
 	return (map && map.civilizations && hair_unbound_long()) ? rate * 0.9 : rate
 
 // Open umbrellas shade the wearer from hot sun outdoors.
