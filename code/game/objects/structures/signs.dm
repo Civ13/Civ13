@@ -206,7 +206,7 @@
 /obj/structure/sign/abashiri/solitary
 	name = "Kodoku"
 	desc = "Kodoku (Solitary)."
-	icon_state = "wing3"
+	icon_state = "solitary"
 
 /obj/structure/sign/japsign
 	name = "street sign"
