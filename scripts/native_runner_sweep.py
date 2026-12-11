@@ -96,7 +96,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--byond-bin', type=Path, required=True)
     parser.add_argument('--jobs', type=int, default=1)
-    parser.add_argument('--only', nargs='*', help='run only runners whose path contains one of these')
+    parser.add_argument('--only', action='extend', nargs='+', help='run only runners whose path contains one of these')
     parser.add_argument('--output', type=Path, help='write the full JSON report here')
     parser.add_argument('--list', action='store_true', help='list runners and their settings, run nothing')
     args = parser.parse_args()
@@ -106,6 +106,9 @@ def main():
     if stale:
         raise SystemExit('Manifest names runners that no longer exist: ' + ', '.join(stale))
     if args.only:
+        for part in args.only:
+            if not part.strip() or not any(part in runner for runner in runners):
+                parser.error(f'--only filter matches no native runner: {part!r}')
         runners = [r for r in runners if any(part in r for part in args.only)]
     if args.list:
         for runner in runners:
