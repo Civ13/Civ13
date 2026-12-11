@@ -280,7 +280,9 @@ In the Modern era you can link **land data terminals** with physical cable and s
 - **Send** a message of up to 200 characters to any powered terminal on the same cable route. It appears to everyone within three tiles of the recipient, so it isn't private. Each terminal can send once every two seconds.
 - **Cut** a segment with wirecutters to recover it. A broken route stops delivery unless another continuous route remains. A network of more than 256 segments doesn't deliver at all.
 
-**Under the sea.** Sealed cable can also be laid on the open seabed, reached by ordinary diving. To join the surface to the seabed, lay a sealed segment on open deep salt water and another directly beneath it on the seabed, then use a screwdriver on both. Examine either one to see whether they're connected. Keep the powered terminals on dry land.
+**Under the sea.** Sealed cable can also be laid on the open seabed, reached by ordinary diving. To join the surface to the seabed, lay a sealed segment on open deep salt water and another directly beneath it on the seabed, then use a screwdriver on both. Examine either one to see whether they're connected. On lands other than Gaia the seabed is the bottom of the sea, storeys down: a diver lays sealed cable only on the bottom, and the segment on the surface joins the one on the bottom of the same tile. Keep the powered terminals on dry land; the floor of an underwater base counts.
+
+**Upper floors.** Data cable laid on an upper floor, below deck or in a base joins only cable on that same floor, and terminals and computers plug into the cable on their own floor. A terminal on an upper floor has the floor added to its address.
 
 ## Clocks and bells
 

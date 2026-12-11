@@ -9,7 +9,7 @@ Anything that floats is built from the crafting menu's **vehicle parts** section
 | [Outrigger canoe](#outrigger-canoe) | Coasts and open sea crossings | 2 + 1 cargo | Paddling, then a sail or an engine if you add one |
 | [Rigid hull inflatable boat (RHIB)](#rigid-hull-inflatable-boat) | Sturdier motorboat with a bigger engine | 2 + 1 cargo | Engine |
 | [Modular ship](#modular-ships) | Carrying a crew, cargo and guns | As many as fit | Masts and sails, or an engine |
-| [Submarine](#submarines) | Travelling unseen under the open ocean (Gaia) | As many as fit | Diesel engine |
+| [Submarine](#submarines) | Travelling unseen under the open ocean | As many as fit | Diesel engine |
 | [Slipway ships](#slipway-ships) | A big ship built piece by piece on the shore | As many as fit | Sails (schooner) or a diesel engine (freighter) |
 
 ![A raft, an outrigger canoe, an outrigger under sail, an outrigger with an outboard engine and a rigid hull inflatable boat on water](../images/civ13-small-boats-sprites.png)
@@ -334,7 +334,7 @@ Where the sea runs on over the edge of the map into another land or ocean (see [
 
 A submarine is a steel boat that can dive under the open ocean. On the surface it handles like any engine-driven [modular ship](#modular-ships). Submerged, it travels on the dark water under the sea, where ships on the surface can't see it.
 
-Diving only works on **Gaia**, which has open sea under its deep ocean. Anywhere else a submarine is just a surface boat.
+On **Gaia** a submarine dives onto the dark water of its seabed level, as described below. On every other land it dives down through the sea storey by storey instead: see [Submarines off other lands](#submarines-off-other-lands).
 
 ![Render using Civ13 sprites: a Scout submarine above and an Explorer submarine below, each shown twice, once with the deck plan the crew see and once with the rounded steel hull seen from outside; the bows point down](../images/civ13-submarines-scout-explorer.png)
 
@@ -561,6 +561,22 @@ Only Gaia has a seabed level under its sea. On every other land the sea itself g
 - Anything you let go of under the water sinks to the bottom of its tile.
 - Ice closes the surface. Cut a hole in it to come up through.
 - A diving bell lowered from the open sea goes down to the bottom of its tile, and only divers down there breathe from it.
+- A **marker buoy** over deep water marks the bottom under it. A diver in a sealed suit beside it climbs down its line to the bottom, or, where a base stands down there, into the water beside the base.
+- A ship that founders over deep water sinks with everything aboard and lies on the bottom of her tiles as a wreck. Cargo washed off her sinks to the bottom too, so nothing is lost. A diver in a sealed suit climbs aboard a wreck at her deck's depth wherever her deck edge is open: an open door, a smashed bulkhead or a gap with nothing standing in it. A shut door keeps divers out. Patched and pumped out, a wreck rises a storey at a time and floats again where the water over her is open.
+- Ships sail over whatever lies under them. Divers, things on the bottom and cable laid there stay where they are.
+
+### Submarines off other lands
+
+Every kind of submarine dives down through the sea storeys on lands other than Gaia:
+
+- **Scout and Explorer submarines** dive to periscope depth, one storey down. The ballast and periscope station then also offers **Deeper** and **Rise**, a storey at a time, down to what her hull is built for. Under way she passes over everything below and under the ice.
+- **A hull you built** dives the same way from her diving station, whose keys become **Deeper**, **Rise** and **Surface**. Her lowest deck always keeps off the bottom. Flooded too far, she settles on the shallowest bottom under her; pumped out, she holds her trim again.
+- **The personal submersible** uses **Deeper** and **Rise** a storey at a time, and **Surface** where the water over it is open or cut through the ice.
+- Everything on her decks goes down with her. Her crew walk her decks, but nobody steps off into the sea from them.
+- **Lock-out hatch:** a diver in a sealed suit locks out of a Scout or Explorer into the water beside her at her depth, and back in. On the shelf or in open water her crew can also make a free ascent to the surface where the water over the hatch is open. A diver can also lock out through a torpedo tube into the water ahead of her bow.
+- **Torpedoes** fired from below periscope depth run at her depth and strike only a hull at that depth. One fired at periscope depth or on the surface runs just under the surface and passes over a deeper submarine. A **depth charge** dropped over a dived submarine bursts down through the water and hits any submarine dived within reach, and a **hydrophone** hears submarines dived beneath it.
+- **Moon pool:** a hull you built can have a **moon pool** (30 steel, drawn on her [design sheet](#design-sheets) in the **Diving** group, after **Sealed Habitats**), an open well in her lowest deck. It works only while she floats on the surface, and a hull with one cannot dive. From it, someone aboard drops into the water under her, a diver under her climbs back in, and a personal submersible docks up into it and launches back down.
+- A dived submarine docks to a [seabed base](Guide_to_Underwater_Bases.md#bases-off-other-lands) at her main deck's depth, and a personal submersible docks in a submarine's submersible bay at her depth.
 
 ### Sea life
 
@@ -1071,7 +1087,7 @@ Any hull you built can be holed, whatever her size and whether she is wood or st
 
 ### Diving a hull you built
 
-On **Gaia** a steel [hull you built yourself](#building-your-own-hull) can be fitted out as a submarine and dive under the open sea. The fittings are in the crafting menu's **spaceflight** section after **Sealed Habitats** research:
+A steel [hull you built yourself](#building-your-own-hull) can be fitted out as a submarine and dive under the open sea. This section describes diving on **Gaia**; on other lands she dives down the sea storeys instead (see [Submarines off other lands](#submarines-off-other-lands)). The fittings are in the crafting menu's **spaceflight** section after **Sealed Habitats** research:
 
 | Fitting | Cost | What it does |
 | --- | --- | --- |
