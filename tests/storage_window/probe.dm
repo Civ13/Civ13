@@ -50,6 +50,7 @@ var/storwin_runtime_error = FALSE
 		storwin_carried_move_checks()
 		storwin_carried_hand_checks()
 		storwin_clipboard_hand_checks()
+		storwin_clipboard_art_checks()
 		storwin_inventory_drag_checks()
 		storwin_album_hand_checks()
 		storwin_search_checks()
@@ -249,6 +250,18 @@ var/storwin_runtime_error = FALSE
 	usr = null
 	qdel(left)
 	qdel(right)
+
+/proc/storwin_clipboard_art_checks()
+	var/mob/living/human/storwin_probe/user = new(locate(4, 3, 1))
+	var/obj/item/weapon/clipboard/board = new(user)
+	user.l_hand = board
+	user.hand = 0
+	for (var/paper_type in list(/obj/item/weapon/paper/parchment, /obj/item/weapon/paper/polar_log))
+		var/obj/item/weapon/paper/paper = new paper_type(user)
+		user.r_hand = paper
+		paper.resolve_attackby(board, user)
+		var/image/sheet = board.overlays.len ? board.overlays[1] : null
+		storwin_check(board.contained_top_paper() == paper && sheet && sheet.icon == paper.icon && sheet.icon_state == paper.icon_state && sheet.color == paper.color, "clipped [paper.name] keeps its sprite and tint")
 
 /proc/storwin_inventory_drag_checks()
 	var/turf/start = locate(7, 1, 1)
