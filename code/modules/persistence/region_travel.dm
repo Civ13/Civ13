@@ -227,7 +227,7 @@ var/global/list/region_travel_carry_types = list(
 		P["known_recipe_nodes"] = clean_recipe_node_ids(known_recipe_nodes)
 		P["recipe_knowledge_initialized"] = !!recipe_knowledge_initialized
 	for(var/list/entry in carried)
-		if(copytext(entry[2], 1, 6) == "node:" || copytext(entry[2], 1, 12) == "compendium:")
+		if(istype(items[entry[1]], /obj/item/weapon/book/node_book) || copytext(entry[2], 1, 12) == "compendium:")
 			P["v"] = max(P["v"], 2)
 	// Optional and harmless to drop on older peers; keep it out of strict look keys.
 	if(hair_tied_back && hair_can_tie_back())

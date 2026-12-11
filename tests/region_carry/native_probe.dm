@@ -54,6 +54,73 @@ var/global/datum/region_carry_probe/region_carry_probe = new
 	if (islist(G.loaded))
 		G.loaded.Cut()
 
+/datum/agent_character/manual_label_probe
+	var/label
+
+/datum/agent_character/manual_label_probe/answer_prompt(message, title, default, kind, list/choices, can_cancel)
+	return label
+
+/datum/region_carry_probe/proc/manual_cover(turf/site)
+	var/mob/living/human/traveler = new(site)
+	traveler.persistence_owner_ckey = "manualcoverprobe"
+	var/obj/item/weapon/book/node_book/book = create_node_book(site, "basic_tools")
+	var/obj/item/weapon/storage/backpack/bag = new(site)
+	traveler.equip_to_slot_or_del(bag, slot_back)
+	traveler.put_in_l_hand(book)
+	var/obj/item/weapon/book/node_book/packed = create_node_book(bag, book.node_id)
+	var/obj/item/weapon/book/node_book/plain = create_node_book(site, book.node_id)
+	traveler.put_in_r_hand(plain)
+	var/datum/agent_character/manual_label_probe/prompt = new
+	prompt.body = traveler
+	agent_characters[traveler] = prompt
+	usr = traveler
+	prompt.label = "Workshop copy"
+	book.rename()
+	prompt.label = initial(packed.name)
+	packed.rename()
+	agent_characters -= traveler
+	require(book.name == "Workshop copy" && packed.name == initial(packed.name), "Rename book did not label both copies")
+	var/list/items = traveler.region_travel_items()
+	require(islist(items), "renamed manual blocked departure")
+	var/list/P = region_travel_decode(traveler.region_travel_payload(items))
+	require(P && P["v"] >= 2, "manual transfer lost its knowledge version")
+	var/mob/living/human/arrived = region_travel_build(P, locate(37, 37, 1))
+	var/obj/item/weapon/book/node_book/held_copy = arrived?.l_hand
+	var/obj/item/weapon/book/node_book/packed_copy = locate() in arrived.back
+	var/obj/item/weapon/book/node_book/plain_copy = arrived.r_hand
+	require(istype(held_copy) && istype(plain_copy) && istype(packed_copy) && arrived.back.contents.len == 1, "manual missing or duplicated at arrival")
+	require(held_copy.node_id == book.node_id && packed_copy.node_id == book.node_id && plain_copy.node_id == book.node_id && plain_copy.name == plain.name, "manual subject or unlabeled control changed")
+	var/map_storage/storage = new("manual-cover")
+	var/savefile/F = new("manual-cover.sav")
+	F["/format_version"] << 3
+	storage.saving_z = 1
+	var/book_ref = storage.BuildVarDirectory(F, book, 1)
+	storage.clear_bookkeeping()
+	del(F)
+	F = new("manual-cover.sav")
+	storage.loading_z = 1
+	var/obj/item/weapon/book/node_book/reloaded = storage.Load_Entry(F, book_ref, null, site)
+	for(var/datum/loaded in storage.all_loaded.Copy()) loaded.after_load()
+	require(istype(reloaded) && reloaded.node_id == book.node_id, "save lost the manual or subject")
+	require(held_copy.name == book.name && packed_copy.name == packed.name && reloaded.name == book.name, "manual covers after travel: '[held_copy.name]', '[packed_copy.name]'; after load: '[reloaded.name]'")
+	// A save made before explicit cover labels still carries the name written by Rename book.
+	F.cd = storage.entry_path(F, book_ref)
+	F.dir -= "cover_label"
+	storage.clear_bookkeeping()
+	var/obj/item/weapon/book/node_book/legacy = storage.Load_Entry(F, book_ref, null, site)
+	legacy.after_load()
+	require(legacy.name == book.name && legacy.node_id == book.node_id, "legacy saved cover did not survive reload")
+	var/obj/item/weapon/book/node_book/onward = region_travel_make_worn(region_travel_worn_kind(legacy), 1, site)
+	require(istype(onward) && onward.name == book.name && onward.node_id == book.node_id, "legacy saved label did not travel onward")
+	var/obj/item/weapon/book/node_book/old_copy = create_node_book(site, book.node_id)
+	old_copy.name = "Workshop copy"
+	var/obj/item/weapon/book/node_book/old_arrival = region_travel_make_worn(region_travel_worn_kind(old_copy), 1, site)
+	require(istype(old_arrival) && old_arrival.name == old_copy.name && old_arrival.node_id == old_copy.node_id, "cover saved in name alone was lost on transfer")
+	legacy.node_id = null
+	legacy.after_load()
+	require(legacy.name == "unreadable recipe manual", "a label hid an invalid subject")
+	pass("manual_cover")
+
 /datum/region_carry_probe/proc/require_bag_craft(obj/item/restored, obj/item/source_bag, label)
 	require(restored.crafted_by == source_bag.crafted_by && restored.masterwork == source_bag.masterwork, "[label]: arriving bag lost its maker or masterwork mark")
 	require(abs(restored.maker_quality - source_bag.maker_quality) < 0.0001 && abs(restored.crafting_quality - source_bag.crafting_quality) < 0.0001, "[label]: arriving bag's quality changed")
@@ -497,6 +564,8 @@ var/global/datum/region_carry_probe/region_carry_probe = new
 		require(!legacy_reader.recipe_knowledge_initialized && !length(legacy_reader.known_recipe_nodes), "legacy migration marker changed")
 		require(!region_travel_item_path("node:not_a_real_node", 1) && !region_travel_item_path("node:basic_tools", 2), "malformed manual admitted")
 		pass("recipe_knowledge")
+		mark("manual cover")
+		manual_cover(locate(35, 35, 1))
 
 	catch (var/exception/e)
 		failure = "[e.name] ([e.file]:[e.line])"

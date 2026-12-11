@@ -178,10 +178,13 @@
 
 	// Relabel the cover, including in carried containers, without changing the book itself.
 	if ((loc == usr || loc.loc && loc.loc == usr) && usr.stat == FALSE && n_name)
-		name = n_name
+		set_cover_label(n_name)
 		add_fingerprint(usr)
 	return
 
+
+/obj/item/weapon/book/proc/set_cover_label(label)
+	name = label
 
 /// Returns the signature to use for user, from pen P if given.
 /obj/item/weapon/book/proc/get_signature(var/obj/item/weapon/pen/P, mob/user as mob)

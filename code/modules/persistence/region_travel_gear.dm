@@ -28,6 +28,10 @@
 
 // How an item inside a bag travels: a narrow kind, else whole as "item:".
 /proc/region_travel_held_kind(obj/item/I)
+	var/obj/item/weapon/book/node_book/manual = I
+	if(istype(manual) && manual.saved_cover_label())
+		// The compact node entry stores only the subject.
+		return region_travel_generic_kind(manual)
 	var/kind = region_travel_item_kind(I)
 	// Rebuilding by type alone would lose a name, colour or material.
 	if(kind == "type")
