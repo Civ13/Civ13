@@ -29,8 +29,8 @@
 var/global/list/place_landmarks = null
 /// Tile -> the landmark whose reach covers it (reaches never overlap, see spacing).
 var/global/list/place_landmark_reach = null
-/// Player ckey -> the landmark they last walked up to.
-var/global/list/place_landmark_last_seen = null
+/// The last notice this body saw during its current approach; never saved.
+/mob/living/human/var/tmp/datum/weakref/place_landmark_last_seen
 
 // Its name is set at creation, not declared, so the Crafting Atlas never offers it.
 /obj/structure/place_landmark
@@ -300,19 +300,22 @@ var/global/list/place_landmark_last_seen = null
 /mob/living/human/proc/place_landmark_step()
 	if (!place_landmark_reach || !ckey || !client)
 		return
-	var/obj/structure/place_landmark/L = place_landmark_reach[loc]
-	var/obj/structure/place_landmark/last = place_landmark_last_seen ? place_landmark_last_seen[ckey] : null
-	if (L == last)
-		return
-	LAZYINITLIST(place_landmark_last_seen)
-	if (!L || QDELETED(L))
-		place_landmark_last_seen -= ckey
-		return
+	var/obj/structure/place_landmark/L = place_landmark_approach(place_landmark_reach[loc])
+	if (L)
+		to_chat(src, place_landmark_chat_line(L)) // room_descriptions_view.dm
+
+// Returns a landmark to announce once per approach, when the body can read it.
+/mob/living/human/proc/place_landmark_approach(obj/structure/place_landmark/L)
+	if (QDELETED(L))
+		place_landmark_last_seen = null
+		return null
+	if (place_landmark_last_seen?.resolve() == L)
+		return null
 	// Someone who cannot see on the way past reads it on a later step instead.
 	if (!room_description_can_look(src))
-		return
-	place_landmark_last_seen[ckey] = L
-	to_chat(src, place_landmark_chat_line(L)) // room_descriptions_view.dm
+		return null
+	place_landmark_last_seen = WEAKREF(L)
+	return L
 
 #undef PLACE_LANDMARK_NAME_MAX
 #undef PLACE_LANDMARK_TEXT_MAX
