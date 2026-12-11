@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'e34fd33a260d477c556524f2d6fea5e5a6125814'
+WIKI_REVIEWED_REVISION = '37452bedd3ad5cd132cae29a8f281252e117ae81'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -134,7 +134,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
     'guides/Guide_to_Cooking.md': ('d52a5dbb7c66e67cef1392f8f5847befc5a90690928cc80f587e6e0d4ab153eb', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
     'guides/Guide_to_Exercise.md': ('20b6faea72a31ca885745b3245f751b6dc47424117879aa0d27ad569b5a8feb1', 'exercise training strength weights running fatigue'),
-    'guides/Guide_to_Mines.md': ('6b6099035a4cd5110da2b124295c55026afbdc9c3d20e677868d47bc09b57684', 'mine mines mining mine head pit mine deep shaft ore veins dig cave in'),
+    'guides/Guide_to_Mines.md': ('e3b029386a62d3cc62fab4991cc5f4d6f18c34a4970b2901eb01d3b0ae2e372b', 'mine mines mining mine head pit mine deep shaft ore veins dig cave in'),
     'guides/Guide_to_Room_Descriptions.md': ('c6b5c7799f0a3d4bc335f508ab4aea276ddcccf4c325599ed398adca7e81bddb', 'room rooms describe description look around flavor flavour name detail details'),
     'guides/Guide_to_Ship_Damage_Control.md': ('2693d6b232e66f93836c08400f7d433c56007605e77c9f4f375cbe815e2085a6', 'ship damage control leak hull holed flooding bilge pump bail caulk patch watertight doors tiller'),
     'guides/Guide_to_Smart_Homes.md': ('1a50a368692f8a16e016555362d283ba70736f8108bf594994e6242e470dc167', 'smart home hub speaker lights plugs locks sensors steward voice automation'),
