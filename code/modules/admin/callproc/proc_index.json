@@ -20181,6 +20181,7 @@
 ":stairs_soft_descent": ["atom/movable/A, turf/below", "Returns TRUE when A lands softly on stairs in the turf below."],
 ":stairs_step_on": ["mob/living/human/H, turf/T, atom/OL", "Moves H up the stairs on T when they walk onto them from OL facing the right way."],
 ":stairs_step_up_later": ["mob/living/human/H, turf/T, obj/covers/S", "Climbs H up stairs S just after the current step finishes."],
+":standalone_engine_build_allowed": ["mob/living/human/H, path", "Checks standalone engine work; vehicle drafts retain their own rules."],
 ":standing_request_good_name": ["key", "Returns the display name of the requested good key, or key itself when unknown."],
 ":standing_request_goods": ["", "Returns the table of goods a standing request can ask for, keyed by good name."],
 ":standing_request_is_fuel": ["key", "Returns TRUE when the requested good key is a fuel measured in reagent units."],

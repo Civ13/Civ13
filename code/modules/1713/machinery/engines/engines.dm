@@ -538,6 +538,12 @@
 		details += "Up to [min(facts[2], Floor(steel / per_litre * 1000))] cc with your steel"
 	return picker_option(copytext(label, 1, bracket), null, path, details, refusal, label)
 
+/// Checks standalone engine work; vehicle drafts retain their own rules.
+/proc/standalone_engine_build_allowed(mob/living/human/H, path)
+	if (map && map.persistence && path == /obj/structure/engine/internal/hesselman)
+		return crafting_node_allowed(H, "machined_tools")
+	return engine_age_allowed(path)
+
 /obj/item/weapon/enginemaker/attack_self(mob/living/human/H)
 	if (!istype(H.l_hand, /obj/item/stack/material/steel) && !istype(H.r_hand, /obj/item/stack/material/steel))
 		to_chat(H, "<span class = 'warning'>You need to have a steel stack in one of your hands in order to make this.</span>")
@@ -563,9 +569,9 @@
 			"Diesel Engine (40 sheets per 1000 cc)" = /obj/structure/engine/internal/diesel,
 			"Biodiesel Engine (45 sheets per 1000 cc)" = /obj/structure/engine/internal/diesel/biodiesel,
 			"Hesselman Engine (43 sheets per 1000 cc)" = /obj/structure/engine/internal/hesselman)
-		// Later engines wait for their era (engine_age_allowed).
+		// Availability is checked again when a selected Hesselman is committed.
 		for (var/label in offered)
-			if (engine_age_allowed(offered[label]))
+			if (standalone_engine_build_allowed(H, offered[label]))
 				rows += list(enginemaker_row(label, offered[label], steelamt))
 		var/choice = pick_option(H, "What engine do you want to make? You choose its size next; a bigger engine costs more steel and gives more power.", "Engines", rows)
 		if (!choice)
@@ -819,6 +825,8 @@
 					done = FALSE
 					return
 		else if (choice == "Hesselman Engine (43 sheets per 1000 cc)")
+			if (!(choice in offered) || !standalone_engine_build_allowed(H, offered[choice]))
+				return
 			enginesize = player_input(H, "Choose the engine size, in cc: (minimum 200, maximum 55000)", null, null, "num", null, FALSE)
 			enginesize = Clamp(enginesize, 200, 55000)
 			if ((enginesize/1000)*43 > steelamt)
@@ -831,6 +839,9 @@
 				done = TRUE
 				if (do_after(H,trade_time(H, 240, "mechanic"),src))
 					if (done)
+						if (!standalone_engine_build_allowed(H, offered[choice]))
+							done = FALSE
+							return
 						if (!enginemaker_has_parts(H, /obj/structure/engine/internal/hesselman, enginesize))
 							return
 						if (!enginemaker_pay_steel(H, (enginesize/1000)*43))
