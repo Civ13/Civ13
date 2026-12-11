@@ -24,7 +24,8 @@ var/global/persistence_validate_only = FALSE
 	set waitfor = FALSE
 	sleep(1) // Let world/New return first.
 	var/list/result = list("version" = 1, "ok" = FALSE, "generation" = null, "record" = FALSE)
-	var/started = world.timeofday
+	var/start_timeofday = world.timeofday
+	var/start_realtime = world.realtime
 	try
 		if(fexists("map_saves/save_complete.txt")) result["generation"] = trim(file2text("map_saves/save_complete.txt"))
 		// A stale record must not stand in for the walk this process exists to run.
@@ -43,7 +44,8 @@ var/global/persistence_validate_only = FALSE
 	catch(var/exception/e)
 		result["ok"] = FALSE
 		result["error"] = "[e]"
-	result["seconds"] = round((world.timeofday - started) / 10, 0.1)
+	var/elapsed = wall_clock_elapsed(start_timeofday, start_realtime, world.timeofday, world.realtime)
+	result["seconds"] = round(elapsed / 10, 0.1)
 	world.log << "Save validator: [json_encode(result)]"
 	if(fexists("validation_result.json")) fdel("validation_result.json")
 	text2file(json_encode(result), "validation_result.json")
