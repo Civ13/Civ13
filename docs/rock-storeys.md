@@ -494,18 +494,38 @@ dived submarine's bay.
 Probes: `tests/naval_carrier/sea_storey_habitat_probe.dm`; hull docking in
 `tests/naval_carrier/sea_storey_dive_probe.dm`.
 
-Offshore rigs keep their shelf test (distance from real shore, the same
-distances as the seabed's shelf band). Data cable risers and the seabed works
-office's bases are slice 4b.
+A hull lying on the bottom (foundered, or a submarine settled there) is open
+to divers at her main deck's storey. A sealed diver in the water beside her
+climbs aboard over any edge of her deck that nothing dense stands on, such
+as an open door or a smashed bulkhead, and anyone aboard swims out the same
+way (`sea_wreck_cross` in `storey_sea_works.dm`, from `loft_step` and
+`sea_dived_step`). A swimmer without a sealed suit cannot climb aboard.
+
+An offshore platform stands where the bottom storey under it lies in the
+shelf band (`offshore_on_shelf`), so its piles and drill reach that bottom;
+the survey kit also reads the depth there (`sea_depth_text`). Maps with
+`storey_diving` off keep the distance-from-shore test.
+
+Data cable (`code/modules/multiz/storey_data_lan.dm`) laid on a storey,
+below deck, in a seabed base or on the bottom is a fitting of that storey
+and joins only the data cable of its own storey (`civ_data_lan_next`, from
+`civ_data_lan_component`). Terminals, computers, modems, routers and dishes
+plug into the cable of the storey they stand on (`civ_data_lan_under`,
+`computer_lan_network_at(T, storey)`), and a terminal up on a storey adds the
+storey to its address. A habitat floor is dry floor for land data cable
+(`civ_data_lan_dry_at`). Sealed data cable goes under the water only on the
+bottom, where a diver lays it (`civ_data_lan_lay_storey`), and bottom pieces
+of neighbouring tiles meet across a step. The data riser joins the sealed
+cable on the surface of deep water to the sealed cable on the bottom of the
+same tile once a screwdriver opens the feedthrough on both
+(`data_storey_riser_partner`).
 
 Gaia's sea layer keeps working beside this until migration. Slices:
 the 2b plan (divers, submarines, seabed works, then migration).
 
 ## Not built yet
 
-Subsidence of the land above; for the oceans, divers boarding a wreck on the
-bottom, data cable risers, the seabed works office founding bases and docking at
-bases on the water storeys; the deep
+Subsidence of the land above; the deep
 shaft; and the migration of existing caves
 and the sea layer (Gaia first, with every build and sleeping character carried
 over).

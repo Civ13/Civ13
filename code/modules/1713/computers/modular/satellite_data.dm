@@ -79,7 +79,7 @@
 
 /// Returns TRUE when the dish is anchored on data cable and powered.
 /obj/structure/data_dish/proc/powered()
-	return anchored && isturf(loc) && (locate(/obj/structure/data_lan_cable) in loc) && draw_cable_power()
+	return anchored && civ_data_lan_under(src) && draw_cable_power()
 
 // Other working dishes the relay chain over this one reaches.
 /// Returns the other dishes linked to this one through the relay chain.
@@ -102,10 +102,10 @@
 /// Returns the networks reachable from network N through linked dishes.
 /obj/structure/data_dish/proc/far_networks(datum/data_network/N)
 	. = list()
-	if (computer_lan_network_at(loc) != N)
+	if (computer_lan_network_at(loc, storey_of_own(src)) != N)
 		return
 	for (var/obj/structure/data_dish/D in linked_dishes())
-		var/datum/data_network/M = computer_lan_network_at(D.loc)
+		var/datum/data_network/M = computer_lan_network_at(D.loc, storey_of_own(D))
 		if (M && M != N && !(M in .))
 			. += M
 

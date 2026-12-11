@@ -305,6 +305,29 @@ var/sea_storey_dive_runtime_error = FALSE
 	L.depth_disabled = TRUE
 	sea_storey_dive_check(L.sea_storey_founder() && C.sea_dived() && !L.dived && L.dive_storey < -1 && crew.aloft_in == C && crew.invisibility >= storey_hide_level(L.dive_storey), "foundering over deep water she settles on the bottom with her crew aboard ([L.dive_storey])")
 	var/wreck_storey = L.dive_storey
+	// Divers climb aboard her where she lies, and swim out (multiz/storey_sea_works.dm).
+	var/turf/beside_door = locate(WD.x + 1, WD.y, 1)
+	var/obj/structure/loft/sea_water/beside_water = sea_storey_piece(beside_door, wreck_storey)
+	sea_storey_dive_check(beside_water, "open water beside her door at her storey")
+	if (beside_water)
+		var/mob/living/human/sea_storey_dive_probe/suited/wreck_diver = new(beside_door)
+		wreck_diver.next_calculate_tally = world.time + 100000
+		wreck_diver.loft_board(beside_water)
+		var/mob/living/human/sea_storey_dive_probe/bare_swimmer = new(beside_door)
+		bare_swimmer.next_calculate_tally = world.time + 100000
+		bare_swimmer.loft_board(beside_water)
+		sea_storey_dive_check(!wreck_diver.loft_step(WEST) && !wreck_diver.aloft_in, "her shut door keeps a diver out")
+		WD.density = FALSE
+		WD.state = TRUE
+		sea_storey_dive_check(!bare_swimmer.loft_step(WEST) && !bare_swimmer.aloft_in, "only a sealed diver climbs aboard")
+		sea_storey_dive_check(wreck_diver.loft_step(WEST) && wreck_diver.loc == get_turf(WD) && wreck_diver.aloft_in == C && !wreck_diver.loft_floor, "through her open door a diver climbs aboard the wreck")
+		sea_storey_dive_check(wreck_diver.sea_dived_step(EAST) && wreck_diver.loc == beside_door && !wreck_diver.aloft_in && storey_of(wreck_diver) == wreck_storey && sea_storey_under(wreck_diver), "and swims back out")
+		wreck_diver.loft_leave(null, "moved")
+		bare_swimmer.loft_leave(null, "moved")
+		qdel(wreck_diver)
+		qdel(bare_swimmer)
+		WD.density = TRUE
+		WD.state = FALSE
 	sea_storey_dive_check(L.sea_step_sunk() && L.dive_storey == wreck_storey + 1, "pumped out, she lifts a storey from the bottom")
 	for (var/i = 1 to 40)
 		if (!L.dive_storey)

@@ -42,7 +42,7 @@
 
 /// Returns TRUE when the uplink is anchored on data cable and powered.
 /obj/structure/data_uplink/proc/powered()
-	return anchored && isturf(loc) && (locate(/obj/structure/data_lan_cable) in loc) && draw_cable_power()
+	return anchored && civ_data_lan_under(src) && draw_cable_power()
 
 // On-air relays beside it.
 /// Returns the telecom relays on air near the uplink.
@@ -235,7 +235,7 @@
 /// Files a message for recipient on server from from, with subject and body, on the first uplink network that can take it.
 /proc/computer_uplink_file(list/uplinks, recipient, server, from, subject, body)
 	for (var/obj/structure/data_uplink/U in uplinks)
-		var/datum/data_network/start = computer_lan_network_at(U.loc)
+		var/datum/data_network/start = computer_lan_network_at(U.loc, storey_of_own(U))
 		if (!start || start.overloaded())
 			continue
 		var/list/networks = start.has_bridges() ? computer_lan_reach(start, server) : list(start)

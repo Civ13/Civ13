@@ -51,7 +51,7 @@
 			clients -= M
 			continue
 		var/obj/structure/radio = M.wireless_link()
-		if (!radio || computer_lan_network_at(radio.loc) != N)
+		if (!radio || computer_lan_network_at(radio.loc, storey_of_own(radio)) != N)
 			continue
 		var/count = served[radio] ? served[radio] : 0
 		if (count >= radio.data_radio_clients())
@@ -102,7 +102,7 @@
 	var/obj/structure/radio = wireless_link()
 	if (!radio)
 		return card.cellular ? "No signal: no cell tower or access point is in range." : "No wireless access point is in range."
-	var/datum/data_network/N = computer_lan_network_at(radio.loc)
+	var/datum/data_network/N = computer_lan_network_at(radio.loc, storey_of_own(radio))
 	if (!N)
 		return "The network is too large: no more than [COMPUTER_LAN_MAX_SEGMENTS] cable segments."
 	if (N.overloaded())
@@ -159,7 +159,7 @@
 
 /// Returns TRUE when the access point is anchored on data cable and powered.
 /obj/structure/data_access_point/proc/working()
-	return anchored && isturf(loc) && (locate(/obj/structure/data_lan_cable) in loc) && draw_cable_power()
+	return anchored && civ_data_lan_under(src) && draw_cable_power()
 
 /obj/structure/data_access_point/data_radio_range(obj/item/computer_module/network_card/card)
 	return working() ? COMPUTER_AP_RANGE : 0
@@ -183,7 +183,7 @@
 	if (!working())
 		to_chat(user, "It is not working: fasten it on data cable and power it.")
 		return
-	var/datum/data_network/N = computer_lan_network_at(loc)
+	var/datum/data_network/N = computer_lan_network_at(loc, storey_of_own(src))
 	if (!N)
 		to_chat(user, "Its network is too large to work out: split it with fewer cable segments.")
 		return
@@ -214,7 +214,7 @@
 	computer_radio_register(src)
 
 /obj/structure/cell_tower/data_radio_range(obj/item/computer_module/network_card/card)
-	if (!card.cellular || !isturf(loc) || !(locate(/obj/structure/data_lan_cable) in loc))
+	if (!card.cellular || !civ_data_lan_under(src))
 		return 0
 	return maxrange
 

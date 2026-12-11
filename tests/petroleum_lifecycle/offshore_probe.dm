@@ -186,7 +186,17 @@ var/offshore_runtime_error = FALSE
 	qdel(R)
 	map = new /obj/map_metadata/offshore_probe
 	map.sea_layer_surface_z = 0
+	// The shore-distance rule is for maps that dive no storeys.
+	map.storey_diving = FALSE
 	var/turf/near = new /turf/floor/beach/water/deep/saltwater(locate(10, 4, 1))
 	new /turf/floor/dirt(locate(11, 4, 1))
 	var/turf/far = new /turf/floor/beach/water/deep/saltwater(locate(23, 4, 1))
 	offshore_check(offshore_on_shelf(near) && !offshore_on_shelf(far), "ocean maps without a seabed use real nearby shore, not map edges")
+	// On the water storeys the shelf is where the bottom under the tile lies shallow.
+	map.storey_diving = TRUE
+	offshore_check(sea_storey_diving_on(), "a land with no sea layer dives the water storeys")
+	var/shelf_bed = sea_seabed_storey(near)
+	offshore_check(shelf_bed < 0 && (offshore_on_shelf(near) == (sea_zone_for_storey(shelf_bed) == SEA_ZONE_SHELF)), "a platform stands where the bottom storey under it is shelf ([shelf_bed])")
+	near.sea_seabed_cache = -9
+	offshore_check(!offshore_on_shelf(near), "and not where the bottom lies past the shelf")
+	map.storey_diving = FALSE

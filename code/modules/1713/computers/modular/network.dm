@@ -110,30 +110,30 @@ var/global/list/computer_lan_state = null
 		S.lan_network = N
 		for (var/obj/structure/modular_computer/M in S.loc)
 			var/obj/item/computer_module/network_card/card = M.network_card()
-			if (M.anchored && card && !card.wireless)
+			if (M.anchored && M.storey_fitting == S.storey_fitting && card && !card.wireless)
 				N.hosts += M
 				keys += (M.z * 1000000) + (M.y * 1000) + M.x
 		for (var/obj/structure/data_switch/W in S.loc)
-			if (W.anchored)
+			if (W.anchored && W.storey_fitting == S.storey_fitting)
 				N.switches += W
 		for (var/obj/structure/data_router/R in S.loc)
-			if (R.anchored)
+			if (R.anchored && R.storey_fitting == S.storey_fitting)
 				N.routers |= R
 		for (var/obj/structure/smart_hub/H in S.loc)
-			if (H.anchored)
+			if (H.anchored && H.storey_fitting == S.storey_fitting)
 				N.hubs += H
 		for (var/obj/structure/data_modem/D in S.loc)
-			if (D.anchored)
+			if (D.anchored && D.storey_fitting == S.storey_fitting)
 				N.modems += D
 		for (var/obj/structure/data_uplink/U in S.loc)
-			if (U.anchored)
+			if (U.anchored && U.storey_fitting == S.storey_fitting)
 				N.uplinks += U
 		for (var/obj/structure/data_dish/D in S.loc)
-			if (D.anchored)
+			if (D.anchored && D.storey_fitting == S.storey_fitting)
 				N.dishes += D
 		for (var/side in list(NORTH, SOUTH, EAST, WEST))
 			for (var/obj/structure/data_router/R in get_step(S, side))
-				if (R.anchored && get_step(R, R.dir) == S.loc)
+				if (R.anchored && R.storey_fitting == S.storey_fitting && get_step(R, R.dir) == S.loc)
 					N.routers |= R
 	// Insertion sort by position: addresses stay put across rebuilds.
 	for (var/i = 2 to N.hosts.len)
@@ -146,8 +146,9 @@ var/global/list/computer_lan_state = null
 
 // The network under a tile's data cable, or null.
 /// Returns the data network of the LAN cable on turf T, or null.
-/proc/computer_lan_network_at(turf/T)
-	return isturf(T) ? computer_lan_network(locate(/obj/structure/data_lan_cable) in T) : null
+/proc/computer_lan_network_at(turf/T, storey = null)
+	// With a storey, only the cable of that storey (multiz/storey_data_lan.dm).
+	return isturf(T) ? computer_lan_network(civ_data_lan_at(T, storey)) : null
 
 /// Returns name cleaned up for use as a computer host name.
 /proc/computer_clean_hostname(name)
@@ -227,7 +228,7 @@ var/global/list/computer_lan_state = null
 
 /// Returns TRUE when the switch is fastened on data cable and powered.
 /obj/structure/data_switch/proc/working()
-	return anchored && isturf(loc) && (locate(/obj/structure/data_lan_cable) in loc) && draw_cable_power()
+	return anchored && civ_data_lan_under(src) && draw_cable_power()
 
 /obj/structure/data_switch/update_icon()
 	icon_state = working() ? "hub" : "hub_off"
@@ -242,7 +243,7 @@ var/global/list/computer_lan_state = null
 
 /obj/structure/data_switch/examine(mob/user)
 	..()
-	var/obj/structure/data_lan_cable/C = isturf(loc) ? locate(/obj/structure/data_lan_cable) in loc : null
+	var/obj/structure/data_lan_cable/C = civ_data_lan_under(src)
 	if (!C)
 		to_chat(user, "It is not standing on data cable.")
 		return
