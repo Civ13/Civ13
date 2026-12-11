@@ -499,14 +499,23 @@ var/global/list/anvil_steel_face_nodes = list("steelmaking", "tatara_smelting", 
 
 #undef ANVIL_STEEL_FACE_COST
 
-// Stack recipe guard: a solid steel anvil needs the Industrial Age. Earlier
-// smiths forge-weld a steel face onto an iron anvil instead.
+// A solid steel anvil is gated by Steelmaking on Persistence. Other
+// game modes keep the Industrial Age cutoff and the steel-faced alternative.
 /datum/craft_guard/skill_gate/cast_steel_anvil
 	order = 35
 	message = "Solid steel anvils are cast only from the Industrial Age. Until then, forge-weld a steel face onto an iron anvil by using 5 steel sheets on it."
 
 /datum/craft_guard/skill_gate/cast_steel_anvil/allowed(mob/living/human/H, result_type)
-	return !ispath(result_type, /obj/structure/anvil/steel) || (map && map.ordinal_age >= 4)
+	if (!ispath(result_type, /obj/structure/anvil/steel))
+		return TRUE
+	if (map && map.persistence)
+		return crafting_node_allowed(H, "steelmaking")
+	return map && map.ordinal_age >= 4
+
+/datum/craft_guard/skill_gate/cast_steel_anvil/refusal(mob/living/human/H, datum/stack_recipe/R, phase)
+	. = ..()
+	if (. && map && map.persistence)
+		return "Learn Steelmaking before casting a solid steel anvil."
 
 /obj/structure/anvil/steel_faced
 	name = "steel-faced anvil"
