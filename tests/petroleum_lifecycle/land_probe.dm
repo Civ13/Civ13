@@ -120,7 +120,7 @@ var/land_runtime_error = FALSE
 		var/obj/item/weapon/seismic_survey_set/SS = new(P)
 		land_check(SS.icon_state == "seismic_survey_set" && ("seismic_survey_set" in icon_states(SS.icon)), "the seismic set has its sprite")
 
-		var/mob/living/human/surveyor = new(P)
+		var/mob/surveyor = new(P)
 		var/turf/near = get_step(P, EAST)
 		land_check(land_oil_surface_reachable(P, surveyor, 0) && land_oil_surface_reachable(near, surveyor), "surface ground at and beside the surveyor is reachable")
 		land_check(!land_oil_surface_reachable(get_step(near, EAST), surveyor), "kit cannot sample beyond its reach")
