@@ -37,7 +37,8 @@
 
 /// Lays rail sleepers on turf T for user after a delay. Returns FALSE if it cannot be done.
 /obj/item/stack/rail_sleepers/proc/track_lay_sleepers(turf/T, mob/user, facing = user.dir)
-	var/problem = track_lay_problem(T)
+	var/floor = storey_of(user)
+	var/problem = track_lay_problem(T, floor)
 	if (problem)
 		to_chat(user, SPAN_WARNING(problem))
 		return FALSE
@@ -45,13 +46,15 @@
 	if (!do_after(user, TRACK_SLEEPER_TIME, T))
 		return FALSE
 	// Someone may have laid track here while we worked.
-	problem = track_lay_problem(T)
+	if (floor != storey_of(user))
+		return FALSE
+	problem = track_lay_problem(T, floor)
 	if (problem)
 		to_chat(user, SPAN_WARNING(problem))
 		return FALSE
 	if (!use(1))
 		return FALSE
-	track_place_bed(T, facing)
+	track_place_bed(T, facing, floor)
 	playsound(T, 'sound/effects/woodhit.ogg', 50, TRUE)
 	user.visible_message(SPAN_NOTICE("[user] lays railway sleepers on the ground."), SPAN_NOTICE("You lay the sleepers; they line up with the track beside them."))
 	return TRUE
@@ -70,16 +73,16 @@
 
 /obj/item/stack/rail_lengths/attack_self(mob/user)
 	var/turf/T = get_step(user, user.dir)
-	var/obj/structure/rail_bed/B = T ? (locate(/obj/structure/rail_bed) in T) : null
+	var/obj/structure/rail_bed/B = track_bed_at(T, storey_of(user))
 	if (!B)
-		B = locate(/obj/structure/rail_bed) in get_turf(user)
+		B = track_bed_at(get_turf(user), storey_of(user))
 	if (B)
 		B.lay_rails(src, user)
 	else
 		to_chat(user, SPAN_WARNING("Lay railway sleepers first, then put the rails on them."))
 
 /obj/item/stack/rail_lengths/resolve_attack_turf(atom/A, mob/user, icon_x, icon_y)
-	var/obj/structure/rail_bed/B = locate(/obj/structure/rail_bed) in A
+	var/obj/structure/rail_bed/B = track_bed_at(get_turf(A), storey_of(user))
 	if (!B || !user.Adjacent(A))
 		return ..()
 	B.lay_rails(src, user)
@@ -88,34 +91,45 @@
 // Lays sleepers on T shaped to the track around them; loose ends they lead to
 // turn to meet them.
 /// Places a rail bed on turf T shaped to the given facing and reshapes its neighbours.
-/proc/track_place_bed(turf/T, facing)
+/proc/track_place_bed(turf/T, facing, floor = 0)
 	var/obj/structure/rail_bed/B = new(T)
+	if (floor)
+		B.storey_fitting_put(floor)
 	B.reshape(facing)
 	B.reshape_neighbours()
 	return B
 
 // Why track cannot be laid on T, or null.
 /// Returns a message explaining why track cannot be laid on turf T, or null when it can.
-/proc/track_lay_problem(turf/T)
-	if (!istype(T, /turf/floor) || T.density)
+/proc/track_lay_problem(turf/T, floor = 0)
+	var/obj/structure/loft/L = floor ? loft_at(T, floor) : null
+	if (floor ? (!L || L.blocks || !L.room_for_fittings || istype(L, /obj/structure/loft/sea_water)) : (!istype(T, /turf/floor) || T.density))
 		return "You can't lay track there."
-	if ((istype(T, /turf/floor/beach/water) && !bridge_deck_at(T)) || istype(T, /turf/floor/trench))
+	if (!floor && ((istype(T, /turf/floor/beach/water) && !bridge_deck_at(T)) || istype(T, /turf/floor/trench)))
 		return "Track needs firm, dry ground."
-	if (rail_at(T))
+	if (lift_platform_on_storey(T, floor))
+		return "The lift car already carries its own rails."
+	if (rail_at(T, floor))
 		return "There is already track there."
-	if (locate(/obj/structure/rail_bed) in T)
+	if (track_bed_at(T, floor))
 		return "There are already sleepers there."
 	for (var/obj/O in T)
-		if (O.density)
+		if (O.density && storey_of(O) == floor)
 			return "\The [O] is in the way."
 	return null
 
 // The piece of track on T: finished rails first, then an unfinished bed.
 /// Returns the rail or rail bed on turf T, or null if there is none.
-/proc/track_piece_at(turf/T)
+/proc/track_piece_at(turf/T, floor = 0)
+	return rail_at(T, floor) || track_bed_at(T, floor)
+
+/// Returns unfinished sleepers only on the requested floor.
+/proc/track_bed_at(turf/T, floor)
 	if (!T)
 		return null
-	return rail_at(T) || (locate(/obj/structure/rail_bed) in T)
+	for (var/obj/structure/rail_bed/B in T)
+		if (!QDELETED(B) && B.storey_fitting == floor)
+			return B
 
 // The directions a piece of track leads to (rails answer for their own
 // shape: /obj/structure/rails/proc/exits() in trains.dm).
@@ -134,10 +148,20 @@
 /proc/track_linked_dirs(atom/piece)
 	. = list()
 	var/turf/T = get_turf(piece)
+	var/floor = storey_of(piece)
 	for (var/d in track_piece_dirs(piece))
-		var/atom/N = track_piece_at(get_step(T, d))
+		var/atom/N = track_piece_at(get_step(T, d), floor)
 		if (N && (OPPOSITE_DIR(d) in track_piece_dirs(N)))
 			. += d
+
+/// Returns TRUE when a wagon actually occupies this floor of the track tile.
+/proc/track_occupied(turf/T, floor)
+	if (!T)
+		return FALSE
+	for (var/obj/structure/trains/C in T)
+		if (!QDELETED(C) && C.storey_fitting == floor)
+			return TRUE
+	return FALSE
 
 // Whether a piece may still turn to meet new track: an unfinished bed, or a
 // finished plain tile at the loose end of a line with no wagon on it.
@@ -148,7 +172,7 @@
 		return linked.len < 2
 	if (!track_plain_rail(piece))
 		return FALSE
-	if (locate(/obj/structure/trains) in get_turf(piece))
+	if (track_occupied(get_turf(piece), storey_of(piece)))
 		return FALSE
 	var/list/linked = track_linked_dirs(piece)
 	return linked.len < 2
@@ -163,11 +187,11 @@
 // Track already leading to T wins; otherwise a loose end in line with the
 // layer joins it; a lone tile follows fallback_dir (the way the layer faces).
 /// Works out the track shape for turf T from neighbouring track, using fallback_dir when none links.
-/proc/track_shape_for(turf/T, fallback_dir)
+/proc/track_shape_for(turf/T, fallback_dir, floor = 0)
 	var/list/linked = list()
 	var/list/loose = list()
 	for (var/d in cardinal)
-		var/atom/N = track_piece_at(get_step(T, d))
+		var/atom/N = track_piece_at(get_step(T, d), floor)
 		if (!N)
 			continue
 		if (OPPOSITE_DIR(d) in track_piece_dirs(N))
@@ -224,27 +248,30 @@
 /// Bends rail R to fit the shape its surroundings call for.
 /proc/track_bend_rail(obj/structure/rails/R)
 	var/turf/T = get_turf(R)
-	var/list/shape = track_shape_for(T, R.dir)
+	var/list/shape = track_shape_for(T, R.dir, R.storey_fitting)
 	var/curved = shape[2]
 	if (curved == istype(R, /obj/structure/rails/turn) && (curved ? R.dir == shape[1] : (shape[1] in list(R.dir, OPPOSITE_DIR(R.dir)))))
 		return R
 	var/was_wooden = R.wooden
 	var/was_worn = R.wear
+	var/floor = R.storey_fitting
 	qdel(R)
-	var/obj/structure/rails/bent = track_make_rail(T, shape[1], curved)
+	var/obj/structure/rails/bent = track_make_rail(T, shape[1], curved, floor)
 	bent.wear = was_worn
 	bent.set_wooden(was_wooden)
 	bent.show_wear()
 	return bent
 
 /// Creates a rail on turf T facing d, curved or straight.
-/proc/track_make_rail(turf/T, d, curved)
+/proc/track_make_rail(turf/T, d, curved, floor = 0)
 	var/obj/structure/rails/R
 	if (curved)
 		R = new /obj/structure/rails/turn(T)
 	else
 		R = new /obj/structure/rails/regular(T)
 	R.set_dir(d)
+	if (floor)
+		R.storey_fitting_put(floor)
 	return R
 
 /obj/structure/rail_bed
@@ -292,7 +319,7 @@
 
 /// Recomputes the rail bed's shape and direction from its neighbours.
 /obj/structure/rail_bed/proc/reshape(fallback_dir = dir)
-	var/list/shape = track_shape_for(get_turf(src), fallback_dir)
+	var/list/shape = track_shape_for(get_turf(src), fallback_dir, storey_fitting)
 	curved = shape[2]
 	set_dir(shape[1])
 	update_icon()
@@ -301,8 +328,9 @@
 /// Reshapes the neighbouring track pieces so they connect to this rail bed.
 /obj/structure/rail_bed/proc/reshape_neighbours()
 	var/turf/T = get_turf(src)
+	var/floor = storey_fitting
 	for (var/d in shape_dirs())
-		var/atom/N = track_piece_at(get_step(T, d))
+		var/atom/N = track_piece_at(get_step(T, d), floor)
 		if (!N || (OPPOSITE_DIR(d) in track_piece_dirs(N)) || !track_piece_bendable(N))
 			continue
 		if (istype(N, /obj/structure/rail_bed))
@@ -321,6 +349,8 @@
 
 /// Lays rail lengths R on the bed for user after a delay. Returns FALSE if it cannot be done.
 /obj/structure/rail_bed/proc/lay_rails(obj/item/stack/rail_lengths/R, mob/user)
+	if (!storey_same_actual_floor(src, user))
+		return FALSE
 	if (railed)
 		to_chat(user, SPAN_WARNING("There are already rails on \the [src]. Spike them down with a hammer."))
 		return FALSE
@@ -328,7 +358,7 @@
 	if (!do_after(user, TRACK_RAIL_TIME, src))
 		return FALSE
 	var/wood = istype(R, /obj/item/stack/rail_lengths/wooden)
-	if (railed || QDELETED(src) || !R.use(1))
+	if (railed || QDELETED(src) || !storey_same_actual_floor(src, user) || !R.use(1))
 		return FALSE
 	wooden = wood
 	place_rails()
@@ -346,8 +376,9 @@
 	var/c = curved
 	var/w = wooden
 	var/worn = wear
+	var/floor = storey_fitting
 	qdel(src)
-	var/obj/structure/rails/R = track_make_rail(T, d, c)
+	var/obj/structure/rails/R = track_make_rail(T, d, c, floor)
 	R.set_wooden(w)
 	// Pulling the spikes and driving them again does not mend the sleepers.
 	R.wear = worn
@@ -363,11 +394,20 @@
 		railed = FALSE
 		wooden = FALSE
 		update_icon()
-		return new kind(T, 1)
+		var/obj/item/I = new kind(T, 1)
+		if (storey_fitting)
+			I.loft_item_put_up(storey_fitting)
+		return I
+	var/floor = storey_fitting
 	qdel(src)
-	return new /obj/item/stack/rail_sleepers(T, 1)
+	var/obj/item/I = new /obj/item/stack/rail_sleepers(T, 1)
+	if (floor)
+		I.loft_item_put_up(floor)
+	return I
 
 /obj/structure/rail_bed/attackby(obj/item/W, mob/user)
+	if (!storey_same_actual_floor(src, user))
+		return TRUE
 	if (istype(W, /obj/item/stack/rail_lengths))
 		lay_rails(W, user)
 		return TRUE
@@ -376,28 +416,28 @@
 			to_chat(user, SPAN_WARNING("Put rails on the sleepers before spiking them."))
 			return TRUE
 		// Bends need room between them for a car to turn (train_bends.dm).
-		var/bend_problem = track_bend_problem(get_turf(src))
+		var/bend_problem = storey_fitting ? null : track_bend_problem(get_turf(src))
 		if (bend_problem)
 			to_chat(user, SPAN_WARNING(bend_problem))
 			return TRUE
 		to_chat(user, SPAN_NOTICE("You start driving spikes into \the [src]."))
 		playsound(loc, 'sound/effects/clang.ogg', 50, TRUE)
-		if (!do_after(user, TRACK_SPIKE_TIME, src) || QDELETED(src) || !railed)
+		if (!do_after(user, TRACK_SPIKE_TIME, src) || QDELETED(src) || !railed || !storey_same_actual_floor(src, user))
 			return TRUE
 		var/turf/T = get_turf(src)
-		if (track_bend_problem(T))
+		if (!storey_fitting && track_bend_problem(T))
 			return TRUE
 		spike()
 		playsound(T, 'sound/effects/clang.ogg', 50, TRUE)
 		user.visible_message(SPAN_NOTICE("[user] spikes the rails down."), SPAN_NOTICE("You spike the rails down. The track is ready for trains."))
-		var/bend_warning = track_bend_warning(T)
+		var/bend_warning = storey_of(user) ? null : track_bend_warning(T)
 		if (bend_warning)
 			to_chat(user, SPAN_NOTICE(bend_warning))
 		return TRUE
 	if (is_tool(W, TOOL_CROWBAR))
 		var/had_rails = railed
 		to_chat(user, SPAN_NOTICE(had_rails ? "You start lifting the rails off \the [src]." : "You start prying up \the [src]."))
-		if (!do_after(user, TRACK_PRY_TIME, src) || QDELETED(src) || railed != had_rails)
+		if (!do_after(user, TRACK_PRY_TIME, src) || QDELETED(src) || railed != had_rails || !storey_same_actual_floor(src, user))
 			return TRUE
 		pry()
 		if (had_rails)
@@ -413,7 +453,7 @@
 /// Pries finished rails apart back into a rail bed. Returns null if a train is on them or they cannot be split.
 /obj/structure/rails/proc/pry_apart()
 	var/turf/T = get_turf(src)
-	if (!T || (locate(/obj/structure/trains) in T))
+	if (!T || track_occupied(T, storey_fitting))
 		return null
 	. = null
 	if (track_plain_rail(src))
@@ -423,6 +463,8 @@
 		B.railed = TRUE
 		B.wooden = wooden
 		B.wear = wear
+		if (storey_fitting)
+			B.storey_fitting_put(storey_fitting)
 		B.update_icon()
 		. = B
 	else
@@ -432,6 +474,8 @@
 
 // A crowbar takes finished track apart; a hammer no longer turns rails into wood.
 /obj/structure/rails/attackby(obj/item/W, mob/user)
+	if (!storey_same_actual_floor(src, user))
+		return TRUE
 	// Packing and resleepering worn track (train_trackwear.dm).
 	if (track_maintain(W, user))
 		return TRUE
@@ -440,12 +484,12 @@
 		return TRUE
 	if (!is_tool(W, TOOL_CROWBAR))
 		return ..()
-	if (locate(/obj/structure/trains) in get_turf(src))
+	if (track_occupied(get_turf(src), storey_fitting))
 		to_chat(user, SPAN_WARNING("Move the wagon off this track first."))
 		return TRUE
 	var/plain = track_plain_rail(src)
 	to_chat(user, SPAN_NOTICE(plain ? "You start pulling the spikes from \the [src]." : "You start dismantling \the [src]."))
-	if (!do_after(user, TRACK_PRY_TIME, src) || QDELETED(src))
+	if (!do_after(user, TRACK_PRY_TIME, src) || QDELETED(src) || !storey_same_actual_floor(src, user))
 		return TRUE
 	var/turf/T = get_turf(src)
 	if (!pry_apart())

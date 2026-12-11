@@ -49,7 +49,7 @@
 
 /obj/structure/lift_platform/iron
 	name = "lift car"
-	desc = "An iron-framed lift car with a railing, hung on cables in a shaft between storeys. It takes heavy machines as well as people. Stand on it and click it to ride up or down."
+	desc = "An iron-framed lift car with a railing, hung on cables in a shaft between storeys. It takes heavy machines as well as people. Hand-push one uncoupled mining cart straight on from the landing rails. Click to ride or wind loaded freight from beside it. Iron rails fit a shaft guide down to an excavated floor."
 	icon_state = "lift_iron"
 	flammable = FALSE
 	carries_heavy = TRUE
@@ -308,6 +308,225 @@
 	var/index = levels.Find(z)
 	return index ? "[building_storey_name(index)] stop" : "stop"
 
+// The iron car has a built-in travelling rail. It is not fixed network
+// track: engines and full consists cannot route through a lift shaft.
+/// Returns TRUE if a hand-pushed cart may use this lift's deck rail.
+/obj/structure/lift_platform/proc/freight_rail_ready()
+	return carries_heavy && !moving && !QDELETED(src)
+
+/// Returns why this mining cart cannot ride a lift, or null.
+/obj/structure/trains/storage/miningcart/proc/freight_lift_refusal()
+	if (moving_train || automovement || roll_speed || connected || lead_car())
+		return "Stop and uncouple the mining cart before loading it on a lift."
+	return null
+
+/// Returns TRUE if a fixed rail on this floor points toward the next tile.
+/proc/lift_freight_rail_at(turf/T, floor, heading)
+	for (var/obj/structure/rails/R in T)
+		if (!QDELETED(R) && R.storey_fitting == floor && (heading in R.exits()))
+			return TRUE
+	return FALSE
+
+// Ground pushes unrelated to a lift return null and use their old path. Upper
+// and lower storeys use the same mine-cart push, including fixed rail segments.
+/// Hand-rolls one mining cart along fixed rails or onto/off a stopped lift.
+/obj/structure/trains/storage/miningcart/proc/freight_lift_push(mob/living/H, heading, from_beside = FALSE)
+	var/turf/start = get_turf(src)
+	var/floor = storey_of(src)
+	var/turf/target = start ? get_step(start, heading) : null
+	if (!target)
+		return floor ? FALSE : null
+	var/obj/structure/lift_platform/from = lift_platform_on_storey(start, floor)
+	var/obj/structure/lift_platform/target_lift = lift_platform_on_storey(target, floor)
+	if (!floor && !from && !target_lift)
+		return null
+	if (!istype(H) || H.z != z || !storey_same_actual_floor(src, H) || !(heading in cardinal) || (heading != dir && heading != OPPOSITE_DIR(dir)))
+		return FALSE
+	if (from_beside ? (!from || !Adjacent(H)) : (get_step(start, OPPOSITE_DIR(heading)) != H.loc))
+		return FALSE
+	if ((from && !from.freight_rail_ready()) || (target_lift && !target_lift.freight_rail_ready()) || (from && target_lift) || freight_lift_refusal() || handbrake || H.mob_size < MOB_MEDIUM || H.incapacitated() || persistence_save_in_progress)
+		return FALSE
+	if ((!from && !lift_freight_rail_at(start, floor, heading)) || (!target_lift && !lift_freight_rail_at(target, floor, OPPOSITE_DIR(heading))))
+		return FALSE
+	if ((!floor && (target.density || (!target_lift && building_open_turf(target)))) || (floor && (!loft_at(target, floor) || loft_at(target, floor).blocks || storey_fitting_edge_blocks(start, target, floor))))
+		return FALSE
+	for (var/atom/movable/B in target)
+		if (!QDELETED(B) && storey_of(B) == floor && (B.density || isliving(B)))
+			return FALSE
+	// The ordinary wagon Move gathers unrelated people from its old turf.
+	// A freight push moves only the cart (and its existing internal storage).
+	if ((movement_disabled && H.ckey != movement_disabled_exception) || (!floor && !target.Enter(src)) || !persistence_set_loc(target))
+		return FALSE
+	set_dir(heading)
+	if (floor)
+		storey_fitting_show()
+	return TRUE
+
+// A landing can have track only on the near side, so a worker can roll the
+// cart out from beside the lift without stepping into the open shaft.
+/// Rolls a mining cart out onto a chosen landing from the side.
+/obj/structure/trains/storage/miningcart/verb/roll_off_freight_lift()
+	set name = "Roll Off Freight Lift"
+	set category = null
+	set src in view(1)
+	var/mob/living/user = usr
+	var/obj/structure/lift_platform/P = lift_platform_on_storey(get_turf(src), storey_of(src))
+	if (!istype(user) || !P || !Adjacent(user) || !storey_same_actual_floor(src, user))
+		return
+	var/list/choices = list()
+	for (var/d in list(dir, OPPOSITE_DIR(dir)))
+		if (lift_freight_rail_at(get_step(src, d), storey_of(src), OPPOSITE_DIR(d)))
+			choices[capitalize(dir2text(d))] = d
+	if (!choices.len)
+		to_chat(user, SPAN_WARNING("There is no aligned landing track beside the car."))
+		return
+	var/pick = WWinput(user, "Roll onto which landing?", "Freight lift", null, choices)
+	if (istext(pick) && (pick in choices) && !QDELETED(src) && !QDELETED(user) && !freight_lift_push(user, choices[pick], TRUE))
+		to_chat(user, SPAN_WARNING("The cart cannot roll onto that landing. Clear the way and release its brake."))
+
+// A real shaft uses an aligned ladder/shaft connector, never a bare overlap.
+/// Returns TRUE when an existing shaft connector joins these shared storeys.
+/obj/structure/lift_platform/proc/freight_shaft_link(low, high, open_only = TRUE)
+	var/turf/T = get_turf(src)
+	if (!T || high != low + 1)
+		return FALSE
+	if (open_only)
+		if (!high && trapdoor_shut_at(T))
+			return FALSE
+		for (var/obj/structure/simple_door/D in T)
+			if (!QDELETED(D) && D.storey_fitting == high && D.is_trapdoor() && !D.state)
+				return FALSE
+	for (var/obj/structure/loft_stairs/upper_ladder/S in T)
+		if (QDELETED(S) || S.top_turf() != T)
+			continue
+		if (min(S.from_storey, S.storey) == low && max(S.from_storey, S.storey) == high && (!open_only || !storey_trapdoor_lid_refusal(S, TRUE)))
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when the shared-storey lift can use this clear shaft stop.
+/obj/structure/lift_platform/proc/freight_stop_clear(floor)
+	var/turf/T = get_turf(src)
+	if (!T || (!floor && (T.density || trapdoor_shut_at(T))))
+		return FALSE
+	var/obj/structure/loft/L = floor ? loft_at(T, floor) : null
+	if (floor && (!L || L.blocks || istype(L, /obj/structure/loft/sea_water)))
+		return FALSE
+	for (var/atom/movable/A in T)
+		if (A != src && !QDELETED(A) && storey_of(A) == floor && (A.density || isliving(A) || istype(A, /obj/structure/lift_platform)))
+			return FALSE
+	return TRUE
+
+/// Lists clear shared-storey destinations in this lift's shaft.
+/obj/structure/lift_platform/proc/freight_stops()
+	. = list()
+	if (!carries_heavy || !length(loft_pieces))
+		return
+	var/from = storey_fitting
+	for (var/delta in list(-1, 1))
+		for (var/n in 1 to LIFT_MAX_STOREYS)
+			var/stop = from + delta * n
+			if (!freight_shaft_link(min(stop, stop - delta), max(stop, stop - delta)) || !freight_stop_clear(stop))
+				break
+			. += stop
+
+// A newly excavated gallery can be linked by fitting a guide from the iron
+// car with a pair of rails; a migrated in-line shaft ladder already works.
+/obj/structure/lift_platform/iron/attackby(obj/item/I, mob/living/user)
+	if (!istype(I, /obj/item/stack/rail_lengths) || istype(I, /obj/item/stack/rail_lengths/wooden))
+		return ..()
+	var/obj/item/stack/rail_lengths/guide = I
+	var/turf/T = get_turf(src)
+	var/from = storey_fitting
+	var/obj/structure/loft/L = loft_at(T, from - 1)
+	if (!istype(user) || user.incapacitated() || !Adjacent(user) || !storey_same_actual_floor(src, user) || !L || !L.earth_bound || L.blocks || freight_shaft_link(from - 1, from, FALSE) || moving || persistence_save_in_progress)
+		return
+	if (!do_after(user, 30, src) || QDELETED(src) || QDELETED(guide) || QDELETED(user) || user.get_active_hand() != guide || !Adjacent(user) || !storey_same_actual_floor(src, user) || T != loc || from != storey_fitting || loft_at(T, from - 1) != L || L.blocks || freight_shaft_link(from - 1, from, FALSE) || moving || persistence_save_in_progress || !guide.use(1))
+		return
+	var/obj/structure/loft_stairs/upper_ladder/shaft/S = new(T)
+	S.from_storey = from
+	S.storey = from - 1
+	if (from)
+		S.storey_fitting_put(from)
+	to_chat(user, SPAN_NOTICE("You fit a freight shaft guide down to the excavated floor."))
+
+/// Returns whether this operator can work the lift from aboard, or beside a loaded iron car.
+/obj/structure/lift_platform/proc/freight_operator(mob/living/user)
+	if (!istype(user) || user.incapacitated() || user.z != z || !storey_same_actual_floor(src, user))
+		return FALSE
+	if (get_turf(user) == get_turf(src))
+		return TRUE
+	if (!carries_heavy || !Adjacent(user))
+		return FALSE
+	for (var/obj/structure/trains/storage/miningcart/C in get_turf(src))
+		if (storey_same_actual_floor(src, C))
+			return TRUE
+	return FALSE
+
+/// Moves the lift and existing load to a checked shared stop without changing native z.
+/obj/structure/lift_platform/proc/freight_storey_arrive(floor)
+	var/list/carried = riders()
+	if (!(floor in freight_stops()) || load_refusal(carried) || persistence_save_in_progress)
+		return FALSE
+	// Only humans have the full shared-floor boarding/appearance path. A
+	// nonhuman or a buckled passenger may use the existing physical-z lift.
+	for (var/mob/M in carried)
+		if (!ishuman(M) || M.buckled)
+			return FALSE
+	var/turf/T = get_turf(src)
+	var/obj/structure/loft/L = floor ? loft_at(T, floor) : null
+	storey_fitting_put(floor)
+	for (var/atom/movable/A in carried)
+		if (QDELETED(A) || A.loc != T)
+			continue
+		if (ishuman(A))
+			var/mob/living/human/H = A
+			if (L)
+				H.loft_board(L)
+			else
+				H.loft_leave(null, "moved")
+		else if (isitem(A))
+			var/obj/item/I = A
+			if (floor)
+				I.loft_item_put_up(floor)
+			else
+				I.loft_item_lift()
+		else if (isobj(A))
+			var/obj/O = A
+			O.storey_fitting_put(floor)
+	playsound(src, 'sound/effects/ladder.ogg', 40, TRUE)
+	return TRUE
+
+/// Finds a powered lift drive on the same shaft and between the two shared stops.
+/obj/structure/lift_platform/proc/freight_storey_drive(floor)
+	var/obj/structure/lift_drive/best
+	var/low = min(floor, storey_fitting)
+	var/high = max(floor, storey_fitting)
+	for (var/obj/structure/lift_drive/D in range(1, src))
+		if (!QDELETED(D) && D.storey_fitting >= low && D.storey_fitting <= high && D.ready() && !machine_parts_stopped(D) && (!best || D.lift_drive_kind() > best.lift_drive_kind()))
+			best = D
+	return best
+
+/// Winds the same platform to a shared stop, rechecking the shaft after the wait.
+/obj/structure/lift_platform/proc/freight_storey_travel(mob/living/user, floor)
+	if (moving || QDELETED(user) || !freight_operator(user) || !(floor in freight_stops()) || load_refusal() || persistence_save_in_progress)
+		return FALSE
+	var/turf/start = get_turf(src)
+	var/from = storey_fitting
+	var/drive = freight_storey_drive(floor)
+	var/steps = abs(floor - from)
+	var/obj/structure/lift_drive/D = istype(drive, /obj/structure/lift_drive) ? drive : null
+	if (D && !D.spend(steps))
+		return FALSE
+	moving = TRUE
+	if (D)
+		machine_driven_tick(D, steps * 0.25)
+		D.run_icon(TRUE)
+	var/done = do_after(user, travel_time(drive, steps), src)
+	if (D && !QDELETED(D))
+		D.run_icon(FALSE)
+	moving = FALSE
+	return done && !QDELETED(src) && !QDELETED(user) && get_turf(src) == start && storey_fitting == from && freight_operator(user) && freight_storey_arrive(floor)
+
 // What on the platform's tile rides with it.
 /// Returns the movable things riding on the lift platform.
 /obj/structure/lift_platform/proc/riders()
@@ -318,7 +537,7 @@
 	for (var/atom/movable/A in T)
 		if (A == src || isobserver(A) || istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright) || istype(A, /obj/effect))
 			continue
-		if ((A.anchored && !ismob(A)) || !storey_same_actual_floor(src, A))
+		if ((A.anchored && !ismob(A) && !istype(A, /obj/structure/trains/storage/miningcart)) || !storey_same_actual_floor(src, A))
 			continue
 		. += A
 	// Keep a rider with their seat. Fixed furniture isn't part of the load.
@@ -330,14 +549,59 @@
 // Why the platform refuses to carry what is on it, or null.
 /// Returns the reason the platform cannot carry its load (too heavy), or null if it can.
 /obj/structure/lift_platform/proc/load_refusal(list/carried = null)
-	if (carries_heavy)
-		return null
 	if (isnull(carried))
 		carried = riders()
+	var/carts = 0
 	for (var/atom/movable/A in carried)
-		if (needs_hoist(A))
+		if (istype(A, /obj/structure/trains/storage/miningcart))
+			if (++carts > 1)
+				return "Only one mining cart fits on the lift car."
+			var/obj/structure/trains/storage/miningcart/C = A
+			if (!carries_heavy)
+				return "Only the iron lift car takes mining carts."
+			var/refusal = C.freight_lift_refusal()
+			if (refusal)
+				return refusal
+		if (!carries_heavy && needs_hoist(A))
 			return "\The [A] is too heavy for \the [src]. An iron lift car or a hoist could take it."
 	return null
+
+// A loaded freight car is one move: check every rider before starting,
+// move portable seats before their occupants, and undo earlier moves if one
+// of the participants refuses. No rollback bypasses the persistence guard.
+/// Moves loaded freight and its riders together between physical levels.
+/obj/structure/lift_platform/proc/freight_native_arrive(turf/here, turf/there, list/carried)
+	for (var/mob/living/M in there)
+		if (storey_same_actual_floor(src, M))
+			return FALSE
+	var/list/ordered = list()
+	var/list/seated = list()
+	for (var/atom/movable/A in carried)
+		var/mob/living/M = A
+		if (istype(M) && M.buckled)
+			if (!(M.buckled in carried))
+				return FALSE
+			seated += M
+		else
+			ordered += A
+	ordered += seated
+	ordered += src
+	for (var/atom/movable/A in ordered)
+		if (QDELETED(A) || A.loc != here || !persistence_movement_allowed(A, there))
+			return FALSE
+	var/list/moved = list()
+	for (var/atom/movable/A in ordered)
+		if (!QDELETED(A) && A.loc == here && A.persistence_set_loc(there) && A.loc == there)
+			moved += A
+			continue
+		if (!QDELETED(A) && A.loc == there)
+			moved += A
+		for (var/atom/movable/B in moved)
+			if (!QDELETED(B) && B.loc == there && !B.persistence_set_loc(here))
+				log_debug("Freight lift rollback could not return [B] to its departure stop.")
+		return FALSE
+	playsound(there, 'sound/effects/ladder.ogg', 40, TRUE)
+	return TRUE
 
 // Moves the platform and its riders to level z. TRUE when it got there.
 /// Moves the platform and its load to level z. Returns FALSE if the stop is blocked.
@@ -354,6 +618,10 @@
 		for (var/atom/movable/A in carried.Copy())
 			if (QDELETED(A) || A.loc != here || !storey_same_actual_floor(src, A))
 				carried -= A
+	if (load_refusal(carried))
+		return FALSE
+	for (var/obj/structure/trains/storage/miningcart/C in carried)
+		return freight_native_arrive(here, there, carried)
 	if (!persistence_set_loc(there))
 		return FALSE
 	var/list/seated = list()
@@ -376,7 +644,7 @@
 // Rides to level z, worked by user (the rider, or whoever called it).
 /// Starts a trip of the platform to level z for user. Returns FALSE if it cannot go.
 /obj/structure/lift_platform/proc/travel(mob/living/user, z, rider = TRUE)
-	if (moving || !z || z == src.z || (rider && (get_turf(user) != get_turf(src) || !storey_same_actual_floor(src, user))))
+	if (moving || storey_fitting || !z || z == src.z || (rider && !freight_operator(user)))
 		return FALSE
 	var/list/levels = shaft_levels()
 	if (!(z in levels))
@@ -407,7 +675,7 @@
 	moving = FALSE
 	if (QDELETED(src) || !done || get_turf(src) != start)
 		return FALSE
-	if (rider && (get_turf(user) != start || !storey_same_actual_floor(src, user)))
+	if (rider && !freight_operator(user))
 		return FALSE
 	return finish_travel(user, z, levels)
 
@@ -428,13 +696,14 @@
 /obj/structure/lift_platform/attack_hand(mob/living/user)
 	if (!isliving(user) || user.incapacitated())
 		return
-	if (get_turf(user) != get_turf(src) || !storey_same_actual_floor(src, user))
-		to_chat(user, SPAN_NOTICE("Stand on \the [src] to ride it."))
+	if (!freight_operator(user))
+		to_chat(user, SPAN_NOTICE("Stand on \the [src] to ride it, or beside a loaded freight car."))
 		return
 	if (moving)
 		return
-	var/list/levels = shaft_levels()
-	if (levels.len < 2)
+	var/list/levels = storey_fitting ? list() : shaft_levels()
+	var/list/freight = freight_stops()
+	if (levels.len < 2 && !freight.len)
 		to_chat(user, SPAN_WARNING("There is no open shaft above or below \the [src]. Keep the shaft clear and open any floor hatches."))
 		return
 	var/list/choices = list()
@@ -444,20 +713,31 @@
 	var/list/options = list()
 	for (var/label in choices)
 		options += label
+	var/list/storey_choices = list()
+	for (var/floor in freight)
+		var/label = "Storey [floor] shaft stop"
+		storey_choices[label] = floor
+		options += label
 	options += "Cancel"
 	var/pick = WWinput(user, "Which stop?", "Lift", "Cancel", options)
-	if (!istext(pick) || !(pick in choices) || QDELETED(src) || get_turf(user) != get_turf(src))
+	if (!istext(pick) || QDELETED(src) || QDELETED(user) || !freight_operator(user))
 		return
-	travel(user, choices[pick], TRUE)
+	if (pick in storey_choices)
+		freight_storey_travel(user, storey_choices[pick])
+	else if (pick in choices)
+		travel(user, choices[pick], TRUE)
 
 /obj/structure/lift_platform/examine(mob/user, distance = -1)
 	..()
 	if (get_dist(user, src) > 2)
 		return
-	var/list/levels = shaft_levels()
-	if (levels.len < 2)
+	var/list/levels = storey_fitting ? list() : shaft_levels()
+	var/list/freight = freight_stops()
+	if (freight.len)
+		to_chat(user, SPAN_NOTICE("Clear shared shaft stops: [jointext(freight, ", ")]. Use iron rails on the car to fit a guide down to an excavated storey."))
+	if (levels.len < 2 && !freight.len)
 		to_chat(user, SPAN_NOTICE("There is no open shaft above or below it."))
-	else
+	else if (levels.len >= 2)
 		to_chat(user, SPAN_NOTICE("Its shaft has [levels.len] stops; it is at the [storey_label(levels, z)]."))
 	switch (drive_kind(best_drive()))
 		if (LIFT_DRIVE_ELECTRIC)

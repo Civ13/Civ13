@@ -12,8 +12,12 @@
 var/global/rail_network_serial = 0
 
 /// Returns the rail at turf T, or null.
-/proc/rail_at(turf/T)
-	return T && (locate(/obj/structure/rails) in T)
+/proc/rail_at(turf/T, floor = 0)
+	if (!T)
+		return null
+	for (var/obj/structure/rails/R in T)
+		if (!QDELETED(R) && R.storey_fitting == floor)
+			return R
 
 // Whether T is straight plain track running along heading: every rail there
 // is plain (no switch, curve, rotator or turntable) and lies that way. Car
@@ -24,6 +28,8 @@ var/global/rail_network_serial = 0
 		return FALSE
 	var/found = FALSE
 	for (var/obj/structure/rails/R in T)
+		if (R.storey_fitting || QDELETED(R))
+			continue
 		if (istype(R, /obj/structure/rails/split) || istype(R, /obj/structure/rails/turn) || istype(R, /obj/structure/rails/arc) || istype(R, /obj/structure/rails/rotate) || istype(R, /obj/structure/rails/turntable))
 			return FALSE
 		if (R.dir != heading && R.dir != OPPOSITE_DIR(heading))
