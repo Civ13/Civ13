@@ -7,6 +7,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/gaia-host'))
@@ -234,6 +235,38 @@ class DailyMaintenanceTests(unittest.TestCase):
         self.assertIn('running', daily_maintenance.holds_empty_updates(live, group, at(12, 0)))
         off = self.load(maintenance={'enabled': False})
         self.assertIsNone(daily_maintenance.holds_empty_updates(idle, off, at(2, 50)))
+
+    def test_preboot_maintenance_record_does_not_hold_a_new_run(self):
+        group = self.load(maintenance={'enabled': True, 'time': '03:00'})
+        host = FakeHost('gaia')
+        this = self.this([host])
+        this.Platform = lambda: host.platform
+        this.process_alive = lambda pid: pid == 4242
+        boot = self.clock() - 100
+        host.platform.boot_time = lambda: boot
+        lock = daily_maintenance.folder(group) / 'run.json'
+        daily_maintenance.write_json(lock, {'pid': 4242, 'started': boot - 600})
+
+        self.assertFalse(daily_maintenance.status(this, group, self.clock())['running'])
+        started = []
+        answer = daily_maintenance.request(this, group, lambda *args: started.append(args) or 5151)
+        self.assertTrue(answer['accepted'])
+        self.assertEqual(len(started), 1)
+
+        with mock.patch.object(daily_maintenance.Run, 'steps', return_value={}), \
+                mock.patch.object(daily_maintenance.Run, 'start_services'):
+            self.assertEqual(daily_maintenance.run(this, group, platform=host.platform, clock=self.clock), {})
+        self.assertFalse(lock.exists())
+
+        for record in ({'pid': 4242, 'started': boot + 10}, {'pid': 4242}):
+            daily_maintenance.write_json(lock, record)
+            self.assertTrue(daily_maintenance.status(this, group, self.clock())['running'])
+            with self.assertRaisesRegex(daily_maintenance.Refused, 'already running'):
+                daily_maintenance.request(this, group, lambda *args: self.fail('started a second worker'))
+
+        daily_maintenance.write_json(lock, {'pid': 4242, 'started': boot - 600})
+        host.platform.boot_time = lambda: None
+        self.assertTrue(daily_maintenance.status(this, group, self.clock())['running'])
 
     def test_every_run_ends_by_starting_the_groups_services(self):
         # Val, 2026-12-07: maintenance leaves everything running, a failed run included.
