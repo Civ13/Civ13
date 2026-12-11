@@ -243,6 +243,9 @@ var/global/list/train_instruments = list()
 		S.worked_by = frame_id
 	else
 		V.worked_by = frame_id
+	var/obj/structure/train_lever_frame/previous = train_frame_by_id(theirs, A)
+	if (previous)
+		previous.levers = null
 	levers = null
 	return "You wire \the [A] to \the [src]. It is worked from the frame now."
 
