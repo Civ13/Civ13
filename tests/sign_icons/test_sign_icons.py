@@ -37,6 +37,13 @@ def states(path):
 
 
 class SignIcons(unittest.TestCase):
+    def test_abashiri_wings_and_solitary_use_their_own_artwork(self):
+        available = states('icons/obj/decals.dmi')
+        for state in ('wing1', 'wing2', 'wing3', 'solitary'):
+            with self.subTest(state=state):
+                self.assertIn(state, available)
+                self.assertIn(f'icon_state = "{state}"', proc(f'/obj/structure/sign/abashiri/{state}\n'))
+
     def test_courthouse_sign_survives_removal_and_replacement(self):
         self.assertIn('court', states('icons/obj/decals_wide.dmi'))
         self.assertNotIn('court', states('icons/obj/decals.dmi'))
