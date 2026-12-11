@@ -70,7 +70,7 @@
 /// Returns a nearby fresh water turf that feeds the monitor, or null.
 /obj/structure/hydraulic_monitor/proc/water_feed()
 	var/turf/T = get_turf(src)
-	if (!T)
+	if (!T || storey_of(src))
 		return null
 	for (var/turf/floor/beach/water/W in range(1, T))
 		if (!W.salty && W.watertile)
@@ -80,6 +80,8 @@
 // Why the monitor cannot strip its target now, or null.
 /// Returns the reason the monitor cannot work now, or null when it can.
 /obj/structure/hydraulic_monitor/proc/monitor_refusal()
+	if (storey_of(src))
+		return "Set the monitor at ground level, next to the bank you want to strip."
 	if (!anchored)
 		return "Fasten \the [src] down with a wrench first."
 	if (!water_feed())
@@ -90,7 +92,7 @@
 	if (!T || !T.can_sift_resources())
 		return "\The [src] must be aimed at an uncovered dirt or sand bank."
 	for (var/atom/movable/A in T)
-		if (A.density)
+		if (A.density && !storey_of(A))
 			return "Something is in the way of the jet."
 	return null
 
@@ -103,7 +105,7 @@
 /obj/structure/hydraulic_monitor/attack_hand(mob/living/human/H)
 	if (!istype(H) || jetting)
 		return ..()
-	if (!crafting_node_allowed_or_warn(H, "industrial_milling"))
+	if (storey_of(H) != storey_of(src) || !crafting_node_allowed_or_warn(H, "industrial_milling"))
 		return
 	var/why = monitor_refusal()
 	if (why)
@@ -118,7 +120,7 @@
 	if (QDELETED(src))
 		return
 	icon_state = "hydraulic_monitor"
-	if (!done || get_step(src, dir) != T || monitor_refusal())
+	if (!done || storey_of(H) != storey_of(src) || get_step(src, dir) != T || monitor_refusal())
 		return
 	strip_bank(T)
 	to_chat(H, SPAN_NOTICE("The bank collapses into a heap of wet gravel. Muddy water pours into the river."))
@@ -126,6 +128,8 @@
 // Tears T down into pay dirt and leaves stripped gravel.
 /// Strips the bank on turf T, turning it to stripped gravel and producing pay dirt.
 /obj/structure/hydraulic_monitor/proc/strip_bank(turf/T)
+	if (!T || T.z != z || storey_of(src))
+		return null
 	var/grade = pay_dirt_grade(T.x, T.y)
 	pay_dirt_stock -= "[T.x],[T.y],[T.z]"
 	var/turf/G = T.ChangeTurf(/turf/floor/gravel/stripped)
