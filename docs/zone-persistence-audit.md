@@ -131,13 +131,13 @@ callback starting a save. Preflight alone is not atomicity. Coordinate with
 
 ### Z6: cover-destruction map predicate
 
-**Suspicious source expression; native predicate/lifecycle check proposed.**
-[`covers.dm:97`](https://github.com/Civ13/Civ13/blob/58404f5bd16e3fed80f1d9844c5db3edd144942c/code/game/objects/covers.dm#L97)
-uses `!map.ID == MAP_BATTLE_SHIPS`, where the constant is text `"BATTLE_SHIPS"`
-(`code/__defines/maps.dm:189`). It negates the ID instead of spelling an unequal
-comparison. Do not infer save corruption from that expression alone. Test both
-map IDs, wall/incomplete flags, paired/unpaired covers and exact restored area
-identity before a focused predicate correction; retain roof-destruction positives.
+**Resolved (2026-12-11): the dead branch was removed, behavior unchanged.**
+`/obj/covers/Destroy()` used `!map.ID == MAP_BATTLE_SHIPS`. `!` bound to the
+map ID, so the test compared `0` with `"BATTLE_SHIPS"` and never ran. Covers
+never set `current_area_type` (it stays `/area/caribbean`), so spelling the
+intended `!=` would have reset a destroyed wall's turf to a generic area on
+every map except Battle Ships. Destroyed walls keep the area they stand in, as
+they always have; roof destruction still restores its own saved area.
 
 ### Z7: silently truncated offline source projections
 
