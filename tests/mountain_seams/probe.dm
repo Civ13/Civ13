@@ -7,11 +7,17 @@
 #define SPAN_GREEN_BOLD(X) X
 
 /world
+	visibility = 0
+	hub = ""
+	hub_password = ""
 	maxx = 240
 	maxy = 240
 	maxz = 2
 	turf = /turf/floor/dirt
 	area = /area/caribbean/void/caves
+
+/world/OpenPort(port)
+	return port == "none" ? ..() : FALSE
 
 /area/caribbean/void/caves
 /area/plain
@@ -81,6 +87,8 @@
 	var/may_do_after = TRUE
 	var/pickaxe_mining_action = null
 	var/strength_gained = 0
+	var/finished_work = 0
+	var/finish_do_after = TRUE
 /mob/living/human/proc/getStatCoeff(stat)
 	return 1
 /mob/living/human/proc/adaptStat(stat, amount)
@@ -103,8 +111,8 @@ var/global/list/probe_chat = list()
 	return istype(A, /mob/living/human)
 /proc/playsound()
 	return
-/proc/do_after(mob/user, delay, atom/target)
-	return TRUE
+/proc/do_after(mob/living/human/user, delay, atom/target)
+	return user.finish_do_after
 // Production helpers the seam code calls, reduced to what the fixture checks.
 #define WORK_MINE "mine"
 /proc/within_reach(atom/A, atom/B, dist = 1)
@@ -113,6 +121,8 @@ var/global/list/probe_chat = list()
 	return time_per_speed
 /proc/resource_power_delay(mob/user, delay, base_cost)
 	return delay
+/proc/resource_work_finished(mob/living/human/user)
+	user.finished_work++
 /mob/living/human/proc/hair_dusty_work_delay(delay)
 	return delay
 /proc/continent_seam_amount(ore_type, amount, turf/T = null)
@@ -157,6 +167,7 @@ var/global/probe_failures = 0
 			return locate(x, 1, 1)
 
 /proc/run_probe()
+	check(!world.port && !world.visibility, "the seam fixture runs with a closed port")
 	map = new
 	// Hash parity with the Python mirror in test_source.py.
 	for (var/text in list("1,1,NOMADS_AMERICAS_NORTH", "517,233,NOMADS_AMERICAS_SOUTH", "3,4,NOMADS_AMERICAS_NORTH,ore"))
@@ -250,7 +261,14 @@ var/global/probe_failures = 0
 	check(bed.attackby(pick, H), "a pickaxe on seam ground is handled")
 	check(count_type(bed, /obj/item/stack/material/stone) >= 6, "the action quarries stone")
 	check(H.strength_gained == 1, "the action trains strength once")
+	check(H.finished_work == 1, "successful mining reports completion once for the miner")
 	check(!length(mountain_seam_busy), "busy flags are cleared")
+	clear_tile(bed)
+	H.finish_do_after = FALSE
+	check(!mountain_seam_work(H, pick, bed), "interrupted mining does not finish")
+	check(!count_type(bed, /obj/item/stack/material/stone) && H.strength_gained == 1 && H.finished_work == 1, "interrupted mining gives no rewards or completion")
+	check(!length(mountain_seam_busy), "interrupted mining releases the miner and tile")
+	H.finish_do_after = TRUE
 	H.loc = locate(bed.x + 5, bed.y, 1)
 	clear_tile(bed)
 	check(!mountain_seam_work(H, pick, bed), "too far away does nothing")
