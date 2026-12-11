@@ -5,7 +5,7 @@
 	visibility = 0
 	maxx = 12
 	maxy = 12
-	maxz = 1
+	maxz = 2
 	fps = 20
 	turf = /turf/floor/grass
 	area = /area
@@ -25,7 +25,19 @@
 /obj/map_metadata/pollution_probe/New()
 	map = src
 
+/mob/living/human/pollution_worker/New()
+	icon_update = FALSE
+
+/obj/structure/loft/pollution_probe/New()
+	return
+
 var/pollution_probe_checks = 0
+var/pollution_probe_runtime = FALSE
+
+/world/Error(exception/e)
+	pollution_probe_runtime = TRUE
+	world.log << "[e] ([e.file]:[e.line])"
+
 
 /proc/pollution_probe_assert(ok, label)
 	pollution_probe_checks++
@@ -51,7 +63,7 @@ var/pollution_probe_checks = 0
 
 /proc/pollution_probe_run()
 	map = new /obj/map_metadata/pollution_probe
-	var/turf/center = locate(6, 6, 1)
+	var/turf/floor/center = locate(6, 6, 1)
 	var/turf/wall_turf = locate(12, 6, 1)
 	wall_turf.ChangeTurf(/turf/wall/rockwall)
 	wall_turf = locate(12, 6, 1)
@@ -217,6 +229,26 @@ var/pollution_probe_checks = 0
 	pollution_probe_assert(-pollution_spread(center, -20, 1) > 20 && center.pollution == 0 && near.pollution == 0, "charcoal_spread")
 	pollution_probe_assert(pollution_probe_registry_ok(), "registry_end")
 
+	// A physical floor transition may change the storey without changing loc.
+	var/mob/living/human/pollution_worker/worker = new (center)
+	var/obj/item/stack/ore/charcoal/charcoal = new (worker, 3, FALSE)
+	var/obj/structure/loft/pollution_probe/loft = new (center)
+	worker.r_hand = charcoal
+	worker.hand = FALSE
+	center.pollution_set(20)
+	pollution_probe_assert(center.pollution_scatter_charcoal(charcoal, worker), "ground_cleanup")
+	pollution_probe_assert(center.pollution == 0 && charcoal.amount == 2, "ground_cleanup_spends_one")
+	center.pollution_set(20)
+	spawn(5)
+		worker.loft_floor = loft
+	var/completed = center.pollution_scatter_charcoal(charcoal, worker)
+	pollution_probe_assert(worker.loc == center && storey_of(worker) == 1, "worker_changed_storey_without_changing_turf")
+	pollution_probe_assert(!completed && center.pollution == 20 && charcoal.amount == 2, "loft_transition_keeps_soil_and_charcoal")
+	pollution_probe_assert(!center.pollution_scatter_charcoal(charcoal, worker), "loft_start_refused")
+	worker.loft_floor = null
+	worker.loc = locate(center.x, center.y, 2)
+	pollution_probe_assert(!center.pollution_scatter_charcoal(charcoal, worker), "physical_level_refused")
+
 /world/New()
 	OpenPort("none")
 	var/error = null
@@ -224,6 +256,8 @@ var/pollution_probe_checks = 0
 		pollution_probe_run()
 	catch (var/exception/probe_error)
 		error = "[probe_error.name] ([probe_error.file]:[probe_error.line])"
+	if (pollution_probe_runtime && !error)
+		error = "engine runtime error"
 	text2file(error ? "FAIL [error]" : "PASS", "result.txt")
 	text2file(json_encode(list("checks" = pollution_probe_checks, "error" = error, "byond_build" = byond_build)), "receipt.json")
 	del(world)
