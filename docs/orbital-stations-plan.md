@@ -85,12 +85,19 @@ breaches and strikes).
   hours of air and power, one claimable bunk, vacuum cold outside and no dust
   storms.
 - **Deorbit.** Crew strap in on the capsule's tile and deorbit; they travel
-  home to the mainland's ordinary arrival point as a flight home. A capsule
+  home to the mainland as a flight home. A capsule
   will not deorbit while someone else is in its cabin or keeps its bunk as
   home. The capsule is then spent: its deck turns back to vacuum, its bunk
   goes, and its plane is released only when nothing else stands on it.
-- Landing home beside a launch pad, and docking a capsule to a station, come
-  with the station steps.
+- **Landing home beside a pad.** A flight home sets down on a clear tile
+  beside a launch pad on the mainland: first a pad set to fly back to the
+  world the crew left, then any other pad. The first arrival picks the spot
+  and the rest of the crew land on it. With no pad, or every pad hemmed in on
+  all sides, the crew arrive at the mainland's ordinary arrival point. The
+  same holds for a sortie lander's lift-off from the Moon or Mars and for a
+  launch from a pad set for the mainland. A modular rocket's capsule comes
+  down near its crew as before, so beside the pad too. Docking a capsule to a
+  station is step 22.
 
 The arrival plane's `JoinLateCiv` landmark is a fallback for travellers who
 arrive with no capsule. A live orbit region still needs Val's rollout step.

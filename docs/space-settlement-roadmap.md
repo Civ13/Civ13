@@ -393,7 +393,8 @@ come with phase 3, when there is something to save.
   units of rocket propellant per tick while someone is playing, into a
   300-unit tank, enough for one lander. A launch pad on a mapped world can be
   pointed home at the mainland region; that flight needs no survey map and
-  lands like any traveller at the mainland's arrival point. Not built: the
+  lands beside a launch pad on the mainland, or at its arrival point when
+  no pad is clear (`docs/orbital-stations-plan.md`). Not built: the
   balance pass, which needs Val.
 - Built (second body): the barren region is Mars, and the Moon is its own
   world (`code/modules/space/moon_world.dm`, region id `moon`,
