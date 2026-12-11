@@ -245,7 +245,6 @@
 	var/storey = storey_of(src)
 	for (var/obj/structure/anvil/A in range(1, src))
 		if (A.anchored && !QDELETED(A) && storey_of(A) == storey) return A
-
 // Exact smelted sheet types only; relabelled subtypes and ores are refused.
 /obj/structure/component_workbench/toolsmith/proc/metal_name(obj/item/I)
 	if (!istype(I, /obj/item/stack/material) || QDELETED(I)) return null
@@ -332,7 +331,6 @@
 	storey_fitting_settle(made, H)
 	apply_maker_quality(H, made) // crafting_quality.dm
 	return made
-
 /obj/structure/component_workbench/toolsmith/assemble(mob/living/human/H)
 	if (busy || !can_use(H) || !recipe_available(selected_tool) || !recipe_research_allowed(H, selected_tool)) return 0
 	var/refusal = smith_refusal(H)
@@ -366,7 +364,7 @@
 	var/obj/item/stack/material/metal = stored_metal()
 	var/obj/item/stack/material/wood = stored_wood()
 	var/obj/structure/anvil/A = find_anvil()
-	return "[selected_tool]: [R["metal"]] metal and 1 wood each. Loaded: [metal ? "[metal.amount] [metal_name(metal)]" : "no metal"], [wood ? wood.amount : 0] wood. [A ? "Anvil: [A.name]." : "Needs an anchored anvil beside the bench."] [ready_count(selected_tool)] ready. [busy ? "Working" : "Idle"]. Retrieve returns stored items and cancels work."
+	return "[selected_tool]: [R["metal"]] metal and 1 wood each. Loaded: [metal ? "[metal.amount] [metal_name(metal)]" : "no metal"], [wood ? wood.amount : 0] wood. [A ? "Anvil: [A.name]." : "Needs an anchored anvil beside the bench on the same floor."] [ready_count(selected_tool)] ready. [busy ? "Working" : "Idle"]. Retrieve returns stored items and cancels work."
 
 /obj/structure/component_workbench/toolsmith/attack_hand(mob/living/human/H)
 	if (!can_use(H)) return
