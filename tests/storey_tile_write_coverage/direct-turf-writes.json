@@ -1,0 +1,1317 @@
+{
+  "version": 1,
+  "sites": [
+    {
+      "path": "code/_helpers/turfs.dm",
+      "scope": "/proc/transport_turf_contents",
+      "source": "var/turf/new_turf = target.ChangeTurf(source.type, 1, 1)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/covers_types/cover_roads.dm",
+      "scope": "/obj/covers/roads/dirt/worked/attackby",
+      "source": "var/turf/floor/dirt/ploughed/garden = ground.ChangeTurf(/turf/floor/dirt/ploughed)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/effects/spawner.dm",
+      "scope": "/obj/effect/spawner/orespawner/proc/do_spawn",
+      "source": "sourceturf.ChangeTurf(/turf/floor/mining)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/effects/spawner.dm",
+      "scope": "/obj/effect/spawner/orespawner/proc/do_spawn",
+      "source": "sourceturf.ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/items/weapons/material/misc.dm",
+      "scope": "/turf/floor/grass/attackby",
+      "source": "ChangeTurf(/turf/floor/dirt/dust)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/items/weapons/material/misc.dm",
+      "scope": "/turf/floor/grass/attackby",
+      "source": "ChangeTurf(/turf/floor/dirt/jungledirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/items/weapons/material/misc.dm",
+      "scope": "/turf/floor/grass/attackby",
+      "source": "ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/_map_metadata.dm",
+      "scope": "/obj/map_metadata/proc/season_replace_terrain",
+      "source": "T.ChangeTurf(new_type)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/_map_metadata.dm",
+      "scope": "/obj/map_metadata/proc/season_apply",
+      "source": "D.ChangeTurf(/turf/floor/beach/water/flooded)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/_map_metadata.dm",
+      "scope": "/obj/map_metadata/proc/season_apply",
+      "source": "B.ChangeTurf(/turf/floor/beach/water/swamp)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/_map_metadata.dm",
+      "scope": "/obj/map_metadata/proc/season_apply",
+      "source": "C.ChangeTurf(/turf/floor/beach/water/deep/swamp)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/_map_metadata.dm",
+      "scope": "/obj/map_metadata/proc/season_apply",
+      "source": "JD.ChangeTurf(/turf/floor/grass/jungle)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/_map_metadata.dm",
+      "scope": "/obj/map_metadata/proc/season_apply",
+      "source": "JD2.ChangeTurf(/turf/floor/grass/jungle)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/_map_metadata.dm",
+      "scope": "/obj/map_metadata/proc/season_apply",
+      "source": "BD.ChangeTurf(/turf/floor/dirt)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/_map_metadata.dm",
+      "scope": "/obj/map_metadata/proc/season_apply",
+      "source": "BDD.ChangeTurf(/turf/floor/dirt/jungledirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/_map_metadata.dm",
+      "scope": "/obj/map_metadata/proc/season_apply",
+      "source": "BDD2.ChangeTurf(/turf/floor/dirt/jungledirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/_map_metadata.dm",
+      "scope": "/obj/map_metadata/proc/season_apply",
+      "source": "D.ChangeTurf(/turf/floor/beach/drywater)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/_map_metadata.dm",
+      "scope": "/obj/map_metadata/proc/season_apply",
+      "source": "DS.ChangeTurf(/turf/floor/beach/drywater2)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/_map_metadata.dm",
+      "scope": "/obj/map_metadata/proc/season_apply",
+      "source": "DF.ChangeTurf(/turf/floor/dirt/flooded)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/_map_metadata.dm",
+      "scope": "/obj/map_metadata/proc/season_apply",
+      "source": "BD.ChangeTurf(/turf/floor/dirt/jungledirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/_map_metadata.dm",
+      "scope": "/obj/map_metadata/proc/season_phase_5",
+      "source": "D.ChangeTurf(/turf/floor/grass)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/civilizations.dm",
+      "scope": "/obj/map_metadata/civilizations/proc/walldown",
+      "source": "RW.ChangeTurf(/turf/floor/dirt/jungledirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/civilizations.dm",
+      "scope": "/obj/map_metadata/civilizations/proc/wallup",
+      "source": "JD.ChangeTurf(/turf/wall/rockwall)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/colonia.dm",
+      "scope": "/obj/map_metadata/colonia/seasons",
+      "source": "D.ChangeTurf(/turf/floor/beach/water/flooded)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/colonia.dm",
+      "scope": "/obj/map_metadata/colonia/seasons",
+      "source": "B.ChangeTurf(/turf/floor/beach/water/swamp)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/colonia.dm",
+      "scope": "/obj/map_metadata/colonia/seasons",
+      "source": "C.ChangeTurf(/turf/floor/beach/water/deep/swamp)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/colonia.dm",
+      "scope": "/obj/map_metadata/colonia/seasons",
+      "source": "JD.ChangeTurf(/turf/floor/grass/jungle)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/colonia.dm",
+      "scope": "/obj/map_metadata/colonia/seasons",
+      "source": "JD2.ChangeTurf(/turf/floor/grass/jungle)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/colonia.dm",
+      "scope": "/obj/map_metadata/colonia/seasons",
+      "source": "BD.ChangeTurf(/turf/floor/dirt)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/colonia.dm",
+      "scope": "/obj/map_metadata/colonia/seasons",
+      "source": "BDD.ChangeTurf(/turf/floor/dirt/jungledirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/colonia.dm",
+      "scope": "/obj/map_metadata/colonia/seasons",
+      "source": "BDD2.ChangeTurf(/turf/floor/dirt/jungledirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/colonia.dm",
+      "scope": "/obj/map_metadata/colonia/seasons",
+      "source": "D.ChangeTurf(/turf/floor/beach/drywater)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/colonia.dm",
+      "scope": "/obj/map_metadata/colonia/seasons",
+      "source": "DS.ChangeTurf(/turf/floor/beach/drywater2)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/colonia.dm",
+      "scope": "/obj/map_metadata/colonia/seasons",
+      "source": "DF.ChangeTurf(/turf/floor/dirt/flooded)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/colonia.dm",
+      "scope": "/obj/map_metadata/colonia/seasons",
+      "source": "D.ChangeTurf(/turf/floor/grass)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/colonia.dm",
+      "scope": "/obj/map_metadata/colonia/seasons",
+      "source": "BD.ChangeTurf(/turf/floor/dirt/jungledirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/nomads/nomads_asia.dm",
+      "scope": "/obj/map_metadata/nomads/asia/season_transition_complete",
+      "source": "DF.ChangeTurf(/turf/floor/dirt/flooded)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/nomads/nomads_asia.dm",
+      "scope": "/obj/map_metadata/nomads/asia/season_transition_complete",
+      "source": "DF.ChangeTurf(/turf/floor/beach/water/flooded)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/nomads/nomads_ice_age.dm",
+      "scope": "/obj/map_metadata/nomads/ice_age/seasons",
+      "source": "W.ChangeTurf(/turf/floor/beach/water/ice/salty)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/nomads/nomads_ice_age.dm",
+      "scope": "/obj/map_metadata/nomads/ice_age/seasons",
+      "source": "B.ChangeTurf(/turf/floor/grass)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/nomads/nomads_ice_age.dm",
+      "scope": "/obj/map_metadata/nomads/ice_age/seasons",
+      "source": "W.ChangeTurf(/turf/floor/beach/water/shallowsaltwater)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/nomads/nomads_mountain.dm",
+      "scope": "/obj/map_metadata/nomads/mountain/seasons",
+      "source": "D.ChangeTurf(/turf/floor/beach/water/swamp)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/nomads/nomads_mountain.dm",
+      "scope": "/obj/map_metadata/nomads/mountain/seasons",
+      "source": "D.ChangeTurf(/turf/floor/beach/drywater)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/pepelsibirsk.dm",
+      "scope": "/obj/map_metadata/pepelsibirsk/seasons",
+      "source": "D.ChangeTurf(/turf/floor/beach/water/flooded)",
+      "count": 4,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/pepelsibirsk.dm",
+      "scope": "/obj/map_metadata/pepelsibirsk/seasons",
+      "source": "B.ChangeTurf(/turf/floor/beach/water/swamp)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/pepelsibirsk.dm",
+      "scope": "/obj/map_metadata/pepelsibirsk/seasons",
+      "source": "C.ChangeTurf(/turf/floor/beach/water/deep/swamp)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/pepelsibirsk.dm",
+      "scope": "/obj/map_metadata/pepelsibirsk/seasons",
+      "source": "JD.ChangeTurf(/turf/floor/grass/jungle)",
+      "count": 4,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/pepelsibirsk.dm",
+      "scope": "/obj/map_metadata/pepelsibirsk/seasons",
+      "source": "JD2.ChangeTurf(/turf/floor/grass/jungle)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/pepelsibirsk.dm",
+      "scope": "/obj/map_metadata/pepelsibirsk/seasons",
+      "source": "BD.ChangeTurf(/turf/floor/dirt)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/pepelsibirsk.dm",
+      "scope": "/obj/map_metadata/pepelsibirsk/seasons",
+      "source": "BDD.ChangeTurf(/turf/floor/dirt/jungledirt)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/pepelsibirsk.dm",
+      "scope": "/obj/map_metadata/pepelsibirsk/seasons",
+      "source": "BDD2.ChangeTurf(/turf/floor/dirt/jungledirt)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/pepelsibirsk.dm",
+      "scope": "/obj/map_metadata/pepelsibirsk/seasons",
+      "source": "D.ChangeTurf(/turf/floor/beach/drywater)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/pepelsibirsk.dm",
+      "scope": "/obj/map_metadata/pepelsibirsk/seasons",
+      "source": "DS.ChangeTurf(/turf/floor/beach/drywater2)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/pepelsibirsk.dm",
+      "scope": "/obj/map_metadata/pepelsibirsk/seasons",
+      "source": "DF.ChangeTurf(/turf/floor/dirt/flooded)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/objects/map_metadata/shrinking_zone.dm",
+      "scope": "/obj/map_metadata/proc/close_area",
+      "source": "T.ChangeTurf(/turf/wall/indestructable/black)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/floor_attackby.dm",
+      "scope": "/turf/floor/dirt/underground/collapse_check",
+      "source": "DT.ChangeTurf(/turf/floor/dirt/underground/empty)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/floor_attackby.dm",
+      "scope": "/turf/floor/dirt/underground/collapse_check",
+      "source": "UT.ChangeTurf(/turf/floor/dirt/underground/empty)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/floor_attackby.dm",
+      "scope": "/turf/floor/attackby",
+      "source": "T.ChangeTurf(/turf/floor/grass)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/floor_attackby.dm",
+      "scope": "/turf/floor/attackby",
+      "source": "T.ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/floor_attackby.dm",
+      "scope": "/turf/floor/attackby",
+      "source": "src.ChangeTurf(/turf/floor/dirt/jungledirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/floor_attackby.dm",
+      "scope": "/turf/floor/attackby",
+      "source": "src.ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/floor_attackby.dm",
+      "scope": "/turf/floor/attackby",
+      "source": "ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/floor_attackby.dm",
+      "scope": "/turf/proc/change_the_turf",
+      "source": "ChangeTurf(/turf/floor/dirt/dust)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/floor_attackby.dm",
+      "scope": "/turf/proc/change_the_turf",
+      "source": "ChangeTurf(/turf/floor/dirt/jungledirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/floor_attackby.dm",
+      "scope": "/turf/proc/change_the_turf",
+      "source": "ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/floor_attackby.dm",
+      "scope": "/turf/floor/attack_hand",
+      "source": "T.ChangeTurf(/turf/floor/grass)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/floor_attackby.dm",
+      "scope": "/turf/floor/attack_hand",
+      "source": "T.ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/floor_attackby.dm",
+      "scope": "/turf/floor/verb/Dig",
+      "source": "BL.ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/flooring/flooring_premade.dm",
+      "scope": "/turf/proc/till_into_field",
+      "source": "return ChangeTurf(field_type)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/flooring/flooring_premade.dm",
+      "scope": "/turf/proc/till_into_field",
+      "source": "var/turf/floor/dirt/ploughed/field = ChangeTurf(field_type)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/flooring/flooring_premade.dm",
+      "scope": "/turf/floor/dirt/underground/empty/proc/mining_clear_debris",
+      "source": "ChangeTurf(/turf/floor/dirt/dust)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/flooring/flooring_premade.dm",
+      "scope": "/turf/floor/dirt/underground/empty/proc/mining_clear_debris",
+      "source": "ChangeTurf(/turf/floor/dirt/jungledirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/game/turfs/flooring/flooring_premade.dm",
+      "scope": "/turf/floor/dirt/underground/empty/proc/mining_clear_debris",
+      "source": "ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/earthworking_heavy.dm",
+      "scope": "/obj/structure/closet/crate/cart/slip_scraper/proc/scrape",
+      "source": "T = T.ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/earthworking_heavy.dm",
+      "scope": "/obj/structure/closet/crate/cart/slip_scraper/proc/tip_load",
+      "source": "T = T.ChangeTurf(/turf/floor/tamped_earth)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/earthworks.dm",
+      "scope": "/obj/structure/workshop_machine/steam_site/steam_shovel/proc/cut_down",
+      "source": "T = T.ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/ice_breaking.dm",
+      "scope": "/proc/ice_break_turf",
+      "source": "var/turf/W = T.ChangeTurf(water_type)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/ice_breaking.dm",
+      "scope": "/obj/structure/broken_ice/proc/freeze_over",
+      "source": "var/turf/I = T.ChangeTurf(ice_type_for(salty, shallow))",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/ice_breaking.dm",
+      "scope": "/obj/structure/broken_ice/proc/thaw",
+      "source": "var/turf/W = T.ChangeTurf(water_type)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/ice_dynamics.dm",
+      "scope": "/proc/ice_front_freeze",
+      "source": "var/turf/I = T.ChangeTurf(ice_type_for(salty, shallow))",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/ice_dynamics.dm",
+      "scope": "/proc/ice_front_melt",
+      "source": "var/turf/W = T.ChangeTurf(water_type)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/late_mining.dm",
+      "scope": "/obj/structure/hydraulic_monitor/proc/strip_bank",
+      "source": "var/turf/G = T.ChangeTurf(/turf/floor/gravel/stripped)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/machinery/modular_vehicles/axis.dm",
+      "scope": "/obj/structure/vehicleparts/axis/proc/do_vehicle_check",
+      "source": "TF.ChangeTurf (/turf/floor/dirt/jungledirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/machinery/modular_vehicles/axis.dm",
+      "scope": "/obj/structure/vehicleparts/axis/proc/do_vehicle_check",
+      "source": "TF.ChangeTurf (/turf/floor/dirt)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/machinery/modular_vehicles/axis.dm",
+      "scope": "/obj/structure/vehicleparts/axis/proc/do_vehicle_check",
+      "source": "TF.ChangeTurf (/turf/floor/dirt/flooded)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/machinery/modular_vehicles/ships/sea_layer.dm",
+      "scope": "/proc/sea_layer_build",
+      "source": "B.ChangeTurf(/turf/floor/beach/water/deep/saltwater/underwater/sea_layer)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/natural_disasters.dm",
+      "scope": "/turf/floor/lava/proc/lava_spread",
+      "source": "T.ChangeTurf(/turf/floor/lava, TRUE, FALSE, nomads_event)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/natural_disasters.dm",
+      "scope": "/turf/floor/lava/proc/dryproc",
+      "source": "src.ChangeTurf(/turf/floor/dirt/dry_lava)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/natural_disasters.dm",
+      "scope": "/turf/wall/rockwall/lavaspawner/proc/start_lava_flow",
+      "source": "T.ChangeTurf(/turf/floor/lava, TRUE, FALSE, event)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/oil_fires.dm",
+      "scope": "/obj/effect/fire/proc/burningproc_work",
+      "source": "T.ChangeTurf(/turf/floor/dirt/burned)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/oil_fires.dm",
+      "scope": "/obj/effect/fire/proc/burningproc_work",
+      "source": "T.ChangeTurf(/turf/floor/wood_broken)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/practice_rooms.dm",
+      "scope": "/datum/practice_rooms/proc/clear_column",
+      "source": "T.ChangeTurf(/turf/sky/building/unformed)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/practice_rooms.dm",
+      "scope": "/datum/practice_rooms/proc/clear_column",
+      "source": "T.ChangeTurf(/turf/sky/building)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/practice_rooms.dm",
+      "scope": "/datum/practice_rooms/proc/wall_underground",
+      "source": "T.ChangeTurf(/turf/wall/rockwall/bedrock)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/radiation.dm",
+      "scope": "/proc/nuke_map_phase",
+      "source": "TF = TF.ChangeTurf(/turf/floor/dirt/burned)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/road_tamping.dm",
+      "scope": "/obj/item/weapon/stone_rammer/proc/tamp",
+      "source": "T.ChangeTurf(/turf/floor/tamped_earth)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/road_tamping.dm",
+      "scope": "/turf/floor/tamped_earth/attackby",
+      "source": "ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/road_tamping.dm",
+      "scope": "/proc/terrain_grade_finish",
+      "source": "T = T.ChangeTurf(/turf/floor/tamped_earth)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/road_tamping.dm",
+      "scope": "/proc/terrain_grade_finish",
+      "source": "T = T.ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/tools.dm",
+      "scope": "/obj/item/weapon/material/shovel/attack_self",
+      "source": "BL.ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/trench.dm",
+      "scope": "/turf/floor/trench/proc/trench_change_water",
+      "source": "var/turf/floor/trench/next = ChangeTurf(path)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/trench.dm",
+      "scope": "/turf/floor/trench/proc/check_filling",
+      "source": "ChangeTurf(get_base_turf_by_area(src))",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/trench.dm",
+      "scope": "/turf/floor/beach/sand/attackby",
+      "source": "ChangeTurf(/turf/floor/trench)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/trench.dm",
+      "scope": "/turf/floor/dirt/attackby",
+      "source": "ChangeTurf(/turf/floor/trench)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/trench.dm",
+      "scope": "/turf/floor/grass/attackby",
+      "source": "ChangeTurf(/turf/floor/dirt/jungledirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/trench.dm",
+      "scope": "/turf/floor/grass/attackby",
+      "source": "ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/trench.dm",
+      "scope": "/turf/floor/winter/attackby",
+      "source": "ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/1713/underground_excavation.dm",
+      "scope": "/proc/tunnel_backfill_finish",
+      "source": "T.ChangeTurf(/turf/floor/dirt/underground/empty/packed)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/admin/spawn_menu.dm",
+      "scope": "/proc/admin_spawn_type",
+      "source": "T.ChangeTurf(path)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/admin/topic.dm",
+      "scope": "/datum/admins/Topic",
+      "source": "var/turf/N = O.ChangeTurf(path)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/craft/plane_pool.dm",
+      "scope": "/datum/plane_pool/proc/clear",
+      "source": "T = T.ChangeTurf(base) || T",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/craft/turf_body.dm",
+      "scope": "/datum/craft_body/turfs/proc/shift",
+      "source": "D.ChangeTurf(kinds[i], FALSE, FALSE)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/craft/turf_body.dm",
+      "scope": "/datum/craft_body/turfs/proc/shift",
+      "source": "S.ChangeTurf(open_turf, FALSE, FALSE)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/dmm_suite/reader.dm",
+      "scope": "<file scope>",
+      "source": "location.ChangeTurf(atomPath)",
+      "count": 1,
+      "class": "world-initialization",
+      "why": "Map loader instantiates the authored backing turf."
+    },
+    {
+      "path": "code/modules/multiz/dug_underground.dm",
+      "scope": "/turf/sky/building/Entered",
+      "source": "ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/multiz/dug_underground.dm",
+      "scope": "/proc/dug_underground_form",
+      "source": "var/turf/W = T.ChangeTurf(path)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/multiz/dug_underground.dm",
+      "scope": "/proc/underground_create",
+      "source": "marker.ChangeTurf(/turf/wall/rockwall/bedrock)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/multiz/dug_underground.dm",
+      "scope": "/proc/dug_underground_open_below",
+      "source": "below.ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/multiz/dug_underground.dm",
+      "scope": "/proc/dug_underground_tunnel_up",
+      "source": "above = above.ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/multiz/explosion_remains.dm",
+      "scope": "/turf/proc/become_destroyed_turf",
+      "source": "ChangeTurf(remains)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/multiz/explosion_remains.dm",
+      "scope": "/turf/proc/scorch_ground",
+      "source": "ChangeTurf(/turf/floor/dirt/burned)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/multiz/storey_level_drop.dm",
+      "scope": "/proc/storey_level_drop_move_level",
+      "source": "D = D.ChangeTurf(S.type)",
+      "count": 1,
+      "class": "save-reconstruction",
+      "why": "Moves backing turfs during the explicit physical-level retirement migration."
+    },
+    {
+      "path": "code/modules/naval/berth_breakup.dm",
+      "scope": "/obj/structure/hull_tiller/proc/break_up",
+      "source": "L.ChangeTurf(hull_hold_origin_path(origin[L]))",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/hull_depth.dm",
+      "scope": "/datum/craft_body/built/proc/shift_foundering_level",
+      "source": "D.ChangeTurf(/turf/floor/plating/ship_hold)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/hull_hold.dm",
+      "scope": "/proc/hull_restore_hold_terrain",
+      "source": "T = T.ChangeTurf(path)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/hull_hold.dm",
+      "scope": "/proc/hull_hold_lay",
+      "source": "T.ChangeTurf(/turf/floor/plating/ship_hold)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/hull_hold.dm",
+      "scope": "/datum/craft_body/built/proc/before_hold_move",
+      "source": "D.ChangeTurf(/turf/floor/plating/ship_hold)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/ocean_sites.dm",
+      "scope": "/datum/ocean_site/proc/lower",
+      "source": "T.ChangeTurf(OCEAN_SITE_BASE)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/ocean_sites.dm",
+      "scope": "/datum/ocean_site/reef/build",
+      "source": "T = T.ChangeTurf(/turf/floor/beach/water/shallowsaltwater) || T",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/ocean_sites.dm",
+      "scope": "/datum/ocean_site/mark/build",
+      "source": "T.ChangeTurf(/turf/floor/beach/water/shallowsaltwater)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/ocean_sites.dm",
+      "scope": "/datum/ocean_site/mark/build",
+      "source": "T.ChangeTurf(/turf/floor/beach/sand)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/open_sea.dm",
+      "scope": "/proc/open_sea_lay_races",
+      "source": "T.ChangeTurf(/turf/floor/beach/water/deep/saltwater/tide_race)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/open_sea.dm",
+      "scope": "/datum/plane_pool/sea/clear",
+      "source": "T.ChangeTurf(base)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/open_sea_sites.dm",
+      "scope": "/datum/chart_site/sea/island/build",
+      "source": "T.ChangeTurf(/turf/floor/beach/water/shallowsaltwater)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/open_sea_sites.dm",
+      "scope": "/datum/chart_site/sea/island/build",
+      "source": "T.ChangeTurf(/turf/floor/beach/water)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/open_sea_sites.dm",
+      "scope": "/datum/chart_site/sea/island/build",
+      "source": "T.ChangeTurf(/turf/floor/dirt/underground)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/open_sea_sites.dm",
+      "scope": "/datum/chart_site/sea/island/build",
+      "source": "sand += T.ChangeTurf(/turf/floor/beach/sand) || T",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/open_sea_sites.dm",
+      "scope": "/datum/chart_site/sea/island/build",
+      "source": "grass += T.ChangeTurf(/turf/floor/grass) || T",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/ship_crossing.dm",
+      "scope": "/proc/sea_crossing_build",
+      "source": "L.ChangeTurf(hull_hold_origin_path(hollowed[L]))",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/ship_crossing.dm",
+      "scope": "/proc/sea_crossing_strip",
+      "source": "L.ChangeTurf(hull_hold_origin_path(origin[L]))",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/vessel.dm",
+      "scope": "/datum/vessel/proc/remove",
+      "source": "T.ChangeTurf(original)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/vessel.dm",
+      "scope": "/datum/vessel/proc/relocate",
+      "source": "var/turf/N = D.ChangeTurf(spec[ ])",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/naval/vessel.dm",
+      "scope": "/datum/vessel/proc/relocate",
+      "source": "S.ChangeTurf(original)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/persistence/durable_nomads.dm",
+      "scope": "/obj/map_metadata/proc/durable_nomads_replace",
+      "source": "T.ChangeTurf(new_type)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/persistence/durable_nomads.dm",
+      "scope": "/obj/map_metadata/proc/durable_nomads_apply_work",
+      "source": "if(season_candidate_valid(B, /turf/floor/dirt/burned) && prob(60)) B.ChangeTurf(/turf/floor/grass)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/persistence/loading.dm",
+      "scope": "/map_storage/proc/Load_Entry",
+      "source": "old_turf.ChangeTurf(type, FALSE, FALSE)",
+      "count": 1,
+      "class": "save-reconstruction",
+      "why": "Restores backing turfs from the world save, not a player-selected floor finish."
+    },
+    {
+      "path": "code/modules/persistence/loading.dm",
+      "scope": "/map_storage/proc/load_world_contents",
+      "source": "T.ChangeTurf(saved_type, FALSE, FALSE)",
+      "count": 1,
+      "class": "save-reconstruction",
+      "why": "Restores backing turfs from the world save, not a player-selected floor finish."
+    },
+    {
+      "path": "code/modules/persistence/loading.dm",
+      "scope": "/map_storage/proc/load_world_contents",
+      "source": "T.ChangeTurf(unsaved_type, FALSE, FALSE)",
+      "count": 1,
+      "class": "save-reconstruction",
+      "why": "Restores backing turfs from the world save, not a player-selected floor finish."
+    },
+    {
+      "path": "code/modules/persistence/loading.dm",
+      "scope": "/map_storage/proc/load_world_contents",
+      "source": "T.ChangeTurf(type, FALSE, FALSE)",
+      "count": 1,
+      "class": "save-reconstruction",
+      "why": "Restores backing turfs from the world save, not a player-selected floor finish."
+    },
+    {
+      "path": "code/modules/persistence/loading.dm",
+      "scope": "/map_storage/proc/restore_plain_cell",
+      "source": "T.ChangeTurf(type, FALSE, FALSE)",
+      "count": 1,
+      "class": "save-reconstruction",
+      "why": "Restores backing turfs from the world save, not a player-selected floor finish."
+    },
+    {
+      "path": "code/modules/persistence/region_edge_deep.dm",
+      "scope": "/proc/region_edge_deep_open",
+      "source": "T = T.ChangeTurf(/turf/floor/dirt)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/persistence/standby_prepare.dm",
+      "scope": "/map_storage/proc/prepare_standby_turfs",
+      "source": "T = T.ChangeTurf(type, FALSE, FALSE)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/space/habitat_modules.dm",
+      "scope": "/proc/habitat_unfold",
+      "source": "T.ChangeTurf(/turf/floor/habitat, FALSE, FALSE)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/space/habitat_modules.dm",
+      "scope": "/proc/habitat_unfold",
+      "source": "T.ChangeTurf(/turf/wall/habitat_shell, FALSE, FALSE)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/space/habitat_modules.dm",
+      "scope": "/proc/habitat_place_hatch",
+      "source": "T = T.ChangeTurf(/turf/floor/habitat, FALSE, FALSE)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/space/habitat_modules.dm",
+      "scope": "/obj/item/habitat_sealant/afterattack",
+      "source": "T.ChangeTurf(/turf/wall/habitat_shell, FALSE, FALSE)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/space/lander.dm",
+      "scope": "/obj/structure/landed_lander/proc/deploy",
+      "source": "T.ChangeTurf(/turf/floor/lander_deck, FALSE, FALSE)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/space/lander.dm",
+      "scope": "/obj/structure/landed_lander/proc/spend",
+      "source": "T.ChangeTurf(ground, FALSE, FALSE)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/space/orbit_pods.dm",
+      "scope": "/obj/structure/habitat_core/proc/fold",
+      "source": "T.ChangeTurf(/turf/wall/habitat_shell, FALSE, FALSE)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/space/orbit_pods.dm",
+      "scope": "/obj/structure/habitat_core/proc/fold",
+      "source": "T.ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)",
+      "count": 2,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/space/orbit_sites.dm",
+      "scope": "/datum/chart_site/orbit/derelict/build",
+      "source": "hole.ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/space/surface_hazards.dm",
+      "scope": "/proc/barren_meteor_strike",
+      "source": "hit.ChangeTurf(in_orbit ? /turf/floor/space/orbit : /turf/floor/dirt/dust/regolith/crater, FALSE, FALSE)",
+      "count": 1,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/processes/mapswap.dm",
+      "scope": "/process/gamemode/proc/swap",
+      "source": "W.ChangeTurf(/turf/floor/winter)",
+      "count": 4,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/processes/mapswap.dm",
+      "scope": "/process/gamemode/proc/swap",
+      "source": "WW.ChangeTurf(/turf/floor/winter)",
+      "count": 4,
+      "class": "legacy-unreviewed",
+      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    }
+  ]
+}

@@ -36,6 +36,7 @@ _toolchain_spec = importlib.util.spec_from_file_location('ci_byond_toolchain', R
 toolchain = importlib.util.module_from_spec(_toolchain_spec)
 _toolchain_spec.loader.exec_module(toolchain)
 POLICY_FILES = tuple('tests/' + name for name in (
+    'storey_tile_write_coverage/test_coverage.py',
     'test_ci_selection.py', 'test_ci_regression_policy.py',
     'test_ci_build_prefix.py', 'test_ci_baseline.py', 'test_ci_checkout_refs.py'))
 # Review the complete imports/call graph before adding files. No wildcard test
@@ -4016,6 +4017,7 @@ SUITES = {
                   'icons/mob/screen/squad_camera_tile.dmi'),
         'shared_paths': ('code/modules/1713/cmss13_overwatch.dm', 'tests/cm_ports/probe.dm',
                          'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
+    # Any production DM change can introduce a direct backing-turf write.
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
