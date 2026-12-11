@@ -222,7 +222,7 @@ class GistIdeaTests(unittest.TestCase):
         self.assertIn("agent.note_prompt(message, title, choices, toc1, taken)", wrapper)
         sound = (ROOT / "code/game/sound.dm").read_text(encoding="utf-8")
         self.assertIn("var/requested = soundin", sound)
-        self.assertIn("agent_hear_sound(turf_source, requested, soundin, vol, extrarange, excluded)", sound)
+        self.assertIn("agent_hear_sound(turf_source, requested, soundin, vol, extrarange, excluded, footstep_storey)", sound)
         hear = re.search(r"/proc/agent_hear_sound\(.*?(?=\n/)", chars, re.S).group(0)
         self.assertIn("M.ear_deaf > 0", hear)
         self.assertIn("T.z != source.z", hear)

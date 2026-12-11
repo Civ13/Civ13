@@ -131,7 +131,7 @@ var/list/charge_sounds_generic_female
 // pain, etc sounds from Interbay
 
 /// Plays soundin from source to nearby listeners at volume vol, with optional frequency variation, extra range and falloff.
-/proc/playsound(var/atom/source, soundin, vol as num, vary, extrarange as num, falloff, var/is_global, var/list/excluded = list())
+/proc/playsound(var/atom/source, soundin, vol as num, vary, extrarange as num, falloff, var/is_global, var/list/excluded = list(), footstep_storey = null)
 
 	var/requested = soundin // the sound's name, before it becomes a file
 	soundin = get_sfx(soundin) // same sound for everyone
@@ -163,13 +163,24 @@ var/list/charge_sounds_generic_female
 		if (distance <= ((7 * 3) + extrarange))
 			var/turf/T = get_turf(M)
 			if (T && T.z == turf_source.z)
-				// Muffled when it comes through a floor (storey_hearing.dm).
-				M.playsound_local(turf_source, soundin, storey_sound_volume(M, source, vol), vary, frequency, falloff, is_global)
+				var/floors = 0
+				if (!isnull(footstep_storey) && (length(loft_pieces) || aloft_any()))
+					floors = storey_footstep_barriers(turf_source, footstep_storey, T, storey_of(M))
+				if (floors < 0)
+					continue
+				if (floors)
+					var/heard_volume = storey_footstep_volume(vol, distance, floors)
+					if (!heard_volume)
+						continue
+					// Through boards, play a diffuse thud, not a positional clue for the exact tile.
+					M.playsound_local(null, 'sound/effects/thud.ogg', heard_volume, vary, frequency, falloff, is_global)
+				else
+					M.playsound_local(turf_source, soundin, storey_sound_volume(M, source, vol), vary, frequency, falloff, is_global)
 				players_who_heard += M
 
 	// Agent characters have no client to play it to; they note it instead.
 	if (agent_characters.len && turf_source)
-		agent_hear_sound(turf_source, requested, soundin, vol, extrarange, excluded)
+		agent_hear_sound(turf_source, requested, soundin, vol, extrarange, excluded, footstep_storey)
 
 	return players_who_heard
 
