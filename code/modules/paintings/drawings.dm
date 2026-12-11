@@ -12,9 +12,9 @@
 
 var/global/list/drawing_holders = list() // papers and books with drawings
 
-/// Returns how many drawings the item A can hold, books holding more than paper.
-/proc/drawing_limit(atom/A)
-	return istype(A, /obj/item/weapon/book) ? DRAWINGS_PER_BOOK : DRAWINGS_PER_PAPER
+/// Returns how many drawings this paper or book can hold, accepting an item or its type.
+/proc/drawing_limit(holder)
+	return (istype(holder, /obj/item/weapon/book) || ispath(holder, /obj/item/weapon/book)) ? DRAWINGS_PER_BOOK : DRAWINGS_PER_PAPER
 
 /// Returns the drawings list of paper or book A, or null for other things.
 /proc/drawing_list(atom/A)

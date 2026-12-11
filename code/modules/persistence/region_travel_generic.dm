@@ -130,6 +130,13 @@ var/global/list/region_travel_generic_defaults = list()
 		return FALSE
 	return json_encode(back) == text
 
+// Player drawings are an ordered list of records, rather than a plain saved list.
+/proc/region_travel_drawings_valid(path, list/pictures)
+	if(!islist(pictures) || pictures.len > drawing_limit(path)) return FALSE
+	for(var/picture in pictures)
+		if(!islist(picture) || !isnull(pictures[picture]) || !region_travel_generic_value_ok(picture) || !drawing_valid(picture)) return FALSE
+	return TRUE
+
 // How a field value is compared with a new item's: JSON, or null for a link.
 /proc/region_travel_generic_wire(value)
 	if(istype(value, /material))
@@ -224,6 +231,10 @@ var/global/list/region_travel_generic_defaults = list()
 	for(var/key in region_travel_generic_fields_of(I))
 		if(persistence_runtime_var_instance_keys[key] && I.persistence_runtime_var(key)) continue
 		var/value = I.vars[key]
+		if(key == "drawings" && length(drawing_list(I)))
+			if(!region_travel_drawings_valid(I.type, value)) return null
+			fields[key] = value
+			continue
 		if(isnull(value) || isnum(value) || istext(value))
 			// Cheap first test: unchanged plain fields are most of them.
 			if(value == initial(I.vars[key]) && region_travel_generic_default(I, key) == region_travel_generic_wire(value)) continue
@@ -310,7 +321,9 @@ var/global/list/region_travel_generic_defaults = list()
 		var/list/fields = R["v"]
 		if(!islist(fields) || fields.len > REGION_TRAVEL_GENERIC_FIELDS) return FALSE
 		for(var/key in fields)
-			if(!region_travel_generic_field_ok(key) || !region_travel_generic_value_ok(fields[key])) return FALSE
+			if(key == "drawings" && !isnull(fields[key]) && (ispath(path, /obj/item/weapon/book) || ispath(path, /obj/item/weapon/paper)))
+				if(!region_travel_drawings_valid(path, fields[key])) return FALSE
+			else if(!region_travel_generic_field_ok(key) || !region_travel_generic_value_ok(fields[key])) return FALSE
 	if(!isnull(R["n"]))
 		var/list/nums = R["n"]
 		if(!islist(nums) || nums.len > REGION_TRAVEL_GENERIC_FIELDS) return FALSE
@@ -416,6 +429,9 @@ var/global/list/region_travel_generic_defaults = list()
 	if(islist(value))
 		var/list/L = value
 		value = L.Copy()
+	if(key == "drawings" && (istype(I, /obj/item/weapon/book) || istype(I, /obj/item/weapon/paper)))
+		drawing_set_list(I, value)
+		return
 	try
 		I.vars[key] = value
 	catch
