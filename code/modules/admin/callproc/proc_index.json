@@ -15855,7 +15855,7 @@
 ":civ_data_lan_site_at": ["turf/T, sealed, storey", "Returns TRUE when data cable can lie on storey of T: dry floor, or for sealed cable the water on the ground or on the bottom."],
 ":civ_data_lan_under": ["obj/O", "Returns the data cable beneath O, on the storey O stands on, or null."],
 ":civ_generation_can_build": ["mob/living/human/H, result_type", "Returns TRUE when H may build the generation structure result_type."],
-":civ_generation_era": ["result_type", "Returns TRUE when the map age allows building this generation type."],
+":civ_generation_era": ["result_type", "Returns TRUE when this generation type is available under the map's progression rules."],
 ":civ_generation_min_age": ["result_type", "Returns the minimum map age needed to build the generator type result_type."],
 ":civ_phone_route": ["obj/item/weapon/telephone/landline/A, obj/item/weapon/telephone/landline/B", "Returns TRUE when landlines A and B are distinct, active and connected to the same network."],
 ":civ_relay_frequency_matches": ["obj/radio, freq", "Returns TRUE when the radio is tuned to freq, including multifrequency radios."],
