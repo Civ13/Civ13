@@ -9,9 +9,9 @@
 // tracks of its own, but its weight is added to the tug's.
 //
 // The line parts when the towed vehicle falls more than TOW_SLACK tiles
-// behind (something is in its way, or it cannot make a turn), when either
-// vehicle is destroyed, or when somebody casts it off. A tug cannot reverse
-// with a line out. Nothing of it is saved.
+// behind, when either vehicle is destroyed, or when the line is cast off.
+// Steering or driving a towed vehicle separately casts off its incoming line.
+// A tug cannot reverse with a line out. Nothing of it is saved.
 //
 // Everything here hooks the vehicle code by overriding its procs and calling
 // on to them, so the vehicle files stay as they are.
@@ -36,6 +36,7 @@
 	// What the towed vehicle has still to do: TOW_MOVE, "left" or "right".
 	var/list/queue = list()
 	var/last_warning = 0
+	var/following = FALSE // The line is moving its own follower.
 
 /datum/vehicle_tow/New(obj/structure/vehicleparts/axis/new_tug, obj/structure/vehicleparts/axis/new_towed, new_gap)
 	..()
@@ -142,7 +143,9 @@
 				break
 			var/was_reverse = B.reverse
 			B.reverse = FALSE
+			following = TRUE
 			var/rolled = B.do_move()
+			following = FALSE
 			B.reverse = was_reverse
 			if (!rolled)
 				break
@@ -153,7 +156,10 @@
 			B.check_corners()
 		if (isemptylist(B.matrix))
 			B.check_matrix()
-		if (!B.do_matrix(B.dir, turn(B.dir, act == "left" ? 90 : -90), act))
+		following = TRUE
+		var/turned = B.do_matrix(B.dir, turn(B.dir, act == "left" ? 90 : -90), act)
+		following = FALSE
+		if (!turned)
 			break
 		queue.Cut(1, 2)
 	if (owed() > TOW_SLACK)
@@ -181,13 +187,19 @@
 			visible_message(SPAN_WARNING("\The [src] cannot reverse with a tow line out. Cast it off first."))
 		return FALSE
 	. = ..()
-	if (. && tow_out)
-		tow_out.tug_moved()
+	if (.)
+		if (tow_in && !tow_in.following)
+			tow_in.part("The tow line comes loose as \the [src] moves on its own.", TRUE)
+		if (tow_out)
+			tow_out.tug_moved()
 
 /obj/structure/vehicleparts/axis/do_matrix(var/olddir = 0, var/newdir = 0, var/tdir = "none", var/mob/user = null)
 	. = ..()
-	if (. && tow_out)
-		tow_out.tug_turned(tdir)
+	if (.)
+		if (tow_in && !tow_in.following)
+			tow_in.part("The tow line comes loose as \the [src] turns out of line.", TRUE)
+		if (tow_out)
+			tow_out.tug_turned(tdir)
 
 // A tug pulls the weight of what it tows.
 /obj/structure/vehicleparts/axis/get_weight()
