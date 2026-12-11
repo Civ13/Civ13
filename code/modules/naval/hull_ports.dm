@@ -236,14 +236,15 @@
 		H.visible_message(SPAN_NOTICE("[H] lowers \the [A] down through \the [src]."))
 		if (!do_after(H, HULL_HATCH_LOWER_TIME, src) || !open || !hold_below() || A.anchored || !A.Adjacent(src))
 			return FALSE
+	var/obj/item/I = A
+	if (istype(I))
+		// Arrive on the hold storey so a stack on the deck stays separate.
+		I.loft_item_put_up(storey)
 	A.forceMove(get_turf(src))
 	if (istype(A, /obj/structure))
 		var/obj/structure/S = A
 		S.storey_fitting_put(storey)
-	else if (istype(A, /obj/item))
-		var/obj/item/I = A
-		I.loft_item_put_up(storey)
-	else
+	else if (!istype(I))
 		return FALSE
 	return TRUE
 
