@@ -121,6 +121,47 @@ var/global/datum/region_carry_probe/region_carry_probe = new
 	require(legacy.name == "unreadable recipe manual", "a label hid an invalid subject")
 	pass("manual_cover")
 
+/datum/region_carry_probe/proc/book_illustrations(turf/site)
+	var/mob/living/human/artist = new(site)
+	artist.persistence_owner_ckey = "illustratedbookprobe"
+	var/obj/item/weapon/book/book = new(site)
+	var/obj/item/weapon/book/node_compendium/folio = new(site)
+	folio.node_ids = list("basic_tools", "primitive_construction")
+	artist.put_in_r_hand(book)
+	artist.put_in_l_hand(folio)
+	var/obj/item/weapon/storage/backpack/bag = new(site)
+	artist.equip_to_slot_or_del(bag, slot_back)
+	var/obj/item/weapon/paper/page = new(bag)
+	var/obj/item/weapon/book/node_book/manual = create_node_book(bag, "basic_tools")
+	var/list/ink = list("w" = 32, "h" = 32, "palette" = "#ffffff,#000000", "data" = painting_pack(painting_repeat("0", 512) + painting_repeat("1", 512)), "title" = "Bridge plan", "by" = "Ada", "ckey" = "artist", "date" = "2026-12-11")
+	var/list/dye = list("w" = 64, "h" = 64, "palette" = "#ffffff,#3366aa", "data" = painting_pack(painting_repeat("1", 4096)), "title" = "Survey", "imported" = 1)
+	require(drawing_add(book, ink.Copy()) && drawing_add(book, dye.Copy()) && drawing_add(folio, dye.Copy()) && drawing_add(page, ink.Copy()) && drawing_add(manual, ink.Copy()), "could not draw the source pages")
+	var/list/items = artist.region_travel_items()
+	require(islist(items), "illustrated items blocked departure")
+	var/list/P = region_travel_decode(artist.region_travel_payload(items))
+	require(P && P["v"] >= 2, "illustrated compendium lost its knowledge version")
+	var/mob/living/human/arrived = region_travel_build(P, locate(39,39,1))
+	var/obj/item/weapon/book/book_copy = arrived?.r_hand
+	var/obj/item/weapon/book/node_compendium/folio_copy = arrived?.l_hand
+	var/obj/item/weapon/paper/page_copy = locate() in arrived.back
+	var/obj/item/weapon/book/node_book/manual_copy = locate() in arrived.back
+	require(istype(book_copy) && istype(folio_copy) && istype(page_copy) && istype(manual_copy) && arrived.back.contents.len == 2, "missing or duplicated illustrated item")
+	require(json_encode(book_copy.drawings) == json_encode(book.drawings) && json_encode(folio_copy.drawings) == json_encode(folio.drawings), "a held book lost its drawings or artist details")
+	require(json_encode(manual_copy.drawings) == json_encode(manual.drawings) && json_encode(page_copy.drawings) == json_encode(page.drawings), "a packed manual or page lost its illustration")
+	require(manual_copy.node_id == manual.node_id && json_encode(folio_copy.node_ids) == json_encode(folio.node_ids), "illustrated books lost their subjects")
+	for(var/obj/item/I in list(book_copy, folio_copy, page_copy, manual_copy))
+		require(I in drawing_holders, "[I.type] missing from the drawing registry")
+	var/obj/item/weapon/book/node_compendium/legacy = region_travel_make_item("compendium:[json_encode(folio.node_ids)]", 1, site)
+	require(istype(legacy) && !length(legacy.drawings) && json_encode(legacy.node_ids) == json_encode(folio.node_ids), "a legacy compendium changed")
+	var/list/record = region_travel_generic_record(region_travel_generic_kind(page))
+	record["v"]["drawings"] = list(ink, ink, ink)
+	require(!region_travel_generic_record_valid(record), "paper accepted too many drawings")
+	var/list/incomplete = ink.Copy()
+	incomplete["data"] = "1"
+	record["v"]["drawings"] = list(incomplete)
+	require(!region_travel_generic_record_valid(record), "an incomplete drawing was accepted")
+	pass("book_illustrations")
+
 /datum/region_carry_probe/proc/require_bag_craft(obj/item/restored, obj/item/source_bag, label)
 	require(restored.crafted_by == source_bag.crafted_by && restored.masterwork == source_bag.masterwork, "[label]: arriving bag lost its maker or masterwork mark")
 	require(abs(restored.maker_quality - source_bag.maker_quality) < 0.0001 && abs(restored.crafting_quality - source_bag.crafting_quality) < 0.0001, "[label]: arriving bag's quality changed")
@@ -566,6 +607,8 @@ var/global/datum/region_carry_probe/region_carry_probe = new
 		pass("recipe_knowledge")
 		mark("manual cover")
 		manual_cover(locate(35, 35, 1))
+		mark("book illustrations")
+		book_illustrations(locate(38,38,1))
 
 	catch (var/exception/e)
 		failure = "[e.name] ([e.file]:[e.line])"

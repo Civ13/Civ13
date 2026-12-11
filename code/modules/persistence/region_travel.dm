@@ -82,11 +82,11 @@ var/global/list/region_travel_carry_types = list(
 	if(istype(I, /obj/item/weapon/book/node_compendium))
 		var/obj/item/weapon/book/node_compendium/C = I
 		var/kind = "compendium:[json_encode(C.node_ids)]"
-		// Only the subjects travel, so a manual with notes written in it stays.
-		return !length(C.contents) && !C.dat && recipe_compendium_wire_ids(kind) ? kind : null
+		// The compact record carries only the subjects. Illustrated or annotated books need a whole-item record.
+		return !length(C.contents) && !C.dat && !length(C.drawings) && recipe_compendium_wire_ids(kind) ? kind : null
 	if(istype(I, /obj/item/weapon/book/node_book))
 		var/obj/item/weapon/book/node_book/B = I
-		return valid_recipe_node_id(B.node_id) && !length(B.contents) && !B.dat ? "node:[B.node_id]" : null
+		return valid_recipe_node_id(B.node_id) && !length(B.contents) && !B.dat && !length(B.drawings) ? "node:[B.node_id]" : null
 	if(istype(I, /obj/item/stack))
 		if(region_travel_quarry_stack(I.type) && !length(I.contents))
 			return "stack:quarry:[I.type]"
@@ -227,7 +227,7 @@ var/global/list/region_travel_carry_types = list(
 		P["known_recipe_nodes"] = clean_recipe_node_ids(known_recipe_nodes)
 		P["recipe_knowledge_initialized"] = !!recipe_knowledge_initialized
 	for(var/list/entry in carried)
-		if(istype(items[entry[1]], /obj/item/weapon/book/node_book) || copytext(entry[2], 1, 12) == "compendium:")
+		if(istype(items[entry[1]], /obj/item/weapon/book/node_book) || istype(items[entry[1]], /obj/item/weapon/book/node_compendium))
 			P["v"] = max(P["v"], 2)
 	// Optional and harmless to drop on older peers; keep it out of strict look keys.
 	if(hair_tied_back && hair_can_tie_back())
