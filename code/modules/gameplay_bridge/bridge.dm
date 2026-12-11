@@ -163,7 +163,7 @@ var/datum/gameplay_bridge/gameplay_bridge = new
 		return FALSE
 	if (!isturf(A) && !isturf(A.loc))
 		return FALSE
-	if (!(A in view(3, actor)) || get_dist(actor, A) > 3 || A.z != actor.z)
+	if (!(A in view(3, actor)) || get_dist(actor, A) > 3 || A.z != actor.z || storey_blocks(A, actor))
 		return FALSE
 	// Same geometric line-of-sight authority as hover and examine: an entity
 	// masked on the actor's screen is not reported to the agent either.

@@ -106,7 +106,7 @@
 /obj/structure/treadwheel/proc/step_in_refusal(mob/living/human/H)
 	if (H.stat != CONSCIOUS || H.lying || H.restrained() || H.buckled || !isturf(H.loc))
 		return "You must be on your feet and free to train."
-	if (H.z != z || !within_reach(H, src))
+	if (H.z != z || storey_blocks(H, src) || !within_reach(H, src))
 		return "You are too far away."
 	if (!exercise_recipe_era(type))
 		return "Nobody has worked out how to train on this yet."

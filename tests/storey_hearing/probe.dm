@@ -100,7 +100,7 @@ var/storey_hearing_probe_failures = 0
 			muffled = TRUE
 	storey_hearing_probe_check(muffled, "speech_through_floor_muffled")
 	var/list/heard = storey_same_floor_only(list(up, mate, under, edge), up)
-	storey_hearing_probe_check((mate in heard) && !(under in heard) && !(edge in heard), "whisper_stays_on_storey")
+	storey_hearing_probe_check((mate in heard) && !(under in heard) && (edge in heard), "whisper_stays_on_storey_except_open_edge")
 
 /world/New()
 	OpenPort("none")

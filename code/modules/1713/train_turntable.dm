@@ -430,7 +430,7 @@
 		var/alignment = upright(turn(facing, angle)) ? "North and south" : "East and west"
 		rows += list(picker_option(label, "", src, list(alignment), value = angle))
 	var/turn_angle = pick_option(user, "The bridge lies [upright(facing) ? "north and south" : "east and west"]. How far do you push it?", name, rows)
-	if (!turn_angle || QDELETED(src) || QDELETED(user) || get_turf(src) != pivot || user.z != z || !laid || dir != facing || QDELETED(centre_rail) || centre_rail.loc != pivot)
+	if (!turn_angle || QDELETED(src) || QDELETED(user) || get_turf(src) != pivot || user.z != z || storey_blocks(user, src) || !laid || dir != facing || QDELETED(centre_rail) || centre_rail.loc != pivot)
 		return
 	if (user.client == operator && (!operator || operator.mob == user))
 		work(user, turn_angle)

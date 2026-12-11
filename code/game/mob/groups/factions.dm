@@ -399,7 +399,7 @@
 
 /// Returns TRUE when H is standing next to the banner and able to handle it.
 /obj/structure/banner/proc/banner_can_handle(mob/living/human/H)
-	return istype(H) && isturf(loc) && H.z == z && H.Adjacent(src) && H.stat == CONSCIOUS && !H.restrained()
+	return istype(H) && isturf(loc) && H.z == z && !storey_blocks(H, src) && H.Adjacent(src) && H.stat == CONSCIOUS && !H.restrained()
 
 /// Handles a wall mounting tool W used on the banner by H. Returns TRUE when the tool was handled.
 /obj/structure/banner/proc/banner_wall_tool(obj/item/W, mob/living/human/H)

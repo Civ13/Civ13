@@ -89,7 +89,7 @@
 		return "the ground here gives nothing up"
 	var/turf/X = M.spot()
 	var/turf/T = get_turf(H)
-	if(!X || !T || T.z != X.z || get_dist(T, X) > RUIN_MAP_NEAR)
+	if(!X || !T || T.z != X.z || storey_of(H) || get_dist(T, X) > RUIN_MAP_NEAR)
 		return "this is not the place the X marks"
 	return ruin_map_site_problem(X)
 

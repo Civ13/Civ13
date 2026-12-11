@@ -10,4 +10,6 @@
 	if (!turf_obj || !turf_usr)
 		return STATUS_CLOSE
 
+	if (storey_blocks(src_object, user))
+		return STATUS_CLOSE
 	return turf_obj.z == turf_usr.z ? STATUS_INTERACTIVE : STATUS_CLOSE

@@ -85,7 +85,7 @@
 
 /// Returns the campfire or fire pit this turnspit stands over, or null.
 /obj/structure/turnspit/proc/fire()
-	return locate(/obj/structure/oven/fireplace) in loc
+	return storey_locate(/obj/structure/oven/fireplace, get_turf(src), src)
 
 /obj/structure/turnspit/update_icon()
 	var/obj/structure/oven/fireplace/F = fire()
@@ -145,7 +145,7 @@
 /obj/structure/oven/proc/turnspit()
 	if (!istype(src, /obj/structure/oven/fireplace))
 		return null
-	return locate(/obj/structure/turnspit) in loc
+	return storey_locate(/obj/structure/turnspit, get_turf(src), src)
 
 /// Returns the extra room a turnspit over this fire gives.
 /obj/structure/oven/proc/turnspit_space()
@@ -187,6 +187,7 @@
 		return FALSE
 	H.visible_message(SPAN_NOTICE("[H] sets \the [I] up over \the [src]."), SPAN_NOTICE("You set \the [I] up over \the [src]."))
 	var/obj/structure/turnspit/T = new(loc)
+	T.storey_fitting_put(storey_fitting)
 	T.turns_left = I.turns_left
 	machine_copy_parts(I, T)
 	H.drop_from_inventory(I)

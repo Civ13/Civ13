@@ -208,7 +208,7 @@
 	var/obj/R = faith_temple_here(religion)
 	var/turf/here = get_turf(src)
 	var/turf/there = R ? get_turf(R) : null
-	if (R && here && there && here.z == there.z && get_dist(here, there) <= FAITH_TEMPLE_RANGE)
+	if (R && here && there && here.z == there.z && !storey_blocks(src, R) && get_dist(here, there) <= FAITH_TEMPLE_RANGE)
 		ward_drain(R, R.magic_repo_capacity * FAITH_TEMPLE_DESECRATE, user)
 	var/excused = divine_altar_broken(user) // divine_holy_war.dm: ruin, war count or defiler mark
 	if (!excused && istype(user) && user.religion != religion)

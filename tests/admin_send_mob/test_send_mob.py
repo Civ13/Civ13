@@ -30,7 +30,7 @@ def destination_problems(body):
         return problems + ['does not collect turfs from A.contents']
     name = loop.group(1)
     guard = body.find('if (!%s.len)' % name)
-    move = body.find('M.loc = pick(%s)' % name)
+    move = max(body.find('M.loc = pick(%s)' % name), body.find('storey_relocate(M, pick(%s))' % name))
     jump = body.find('M.on_mob_jump()')
     if move == -1:
         problems.append('does not pick from the collected turfs')

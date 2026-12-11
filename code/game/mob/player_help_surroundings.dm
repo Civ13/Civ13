@@ -29,7 +29,7 @@
 	var/area/A = get_area(H)
 	var/list/result = list("can_see" = TRUE, "range" = PLAYER_HELP_SURROUND_RANGE)
 	result["place"] = in_room ? "closed room" : ((A && A.location == AREA_INSIDE) ? "indoors" : "outdoors")
-	var/here_light = here.get_lumcount()
+	var/here_light = here.storey_lumcount(H)
 	result["light"] = here_light < PLAYER_HELP_SURROUND_DARK ? "dark" : (here_light < 0.4 ? "dim" : "bright")
 	if (in_room)
 		var/list/room = list("floor_tiles" = room_tiles.len)

@@ -428,7 +428,7 @@
 			else
 				mob_faction = H.faction_text
 
-			if (H.loc && H.z == z && H_area_check && H.client && H.stat == CONSCIOUS && mob_faction != faction)
+			if (H.loc && H.z == z && !storey_blocks(src, H) && H_area_check && H.client && H.stat == CONSCIOUS && mob_faction != faction)
 
 				if (H_area.is_void_area && H_area != src_area)
 					continue

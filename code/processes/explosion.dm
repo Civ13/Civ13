@@ -127,7 +127,8 @@
 	var/damage_range = max(devastation_range, heavy_impact_range, light_impact_range)
 
 	for (var/turf/T in trange(damage_range, epicenter))
-		var/dist = sqrt((T.x - x0)**2 + (T.y - y0)**2)
+		var/real_dist = sqrt((T.x - x0)**2 + (T.y - y0)**2)
+		var/dist = real_dist
 
 		if (dist < devastation_range)		dist = 1
 		else if (dist < heavy_impact_range)	dist = 2
@@ -140,13 +141,13 @@
 		var/found_target = sky ? explosion_ground_frame(T) : ((locate(/obj/structure/vehicleparts/frame) in T) ? TRUE : FALSE)
 		if (data.aloft || found_target == found_epicenter)
 			// The ground storey's floor is shielded from a blast upstairs; walls stand through every storey.
-			var/turf_dist = (data.storey && !T.density) ? storey_blast_severity(T, dist, data.storey, null) : dist
+			var/turf_dist = (data.storey && !T.density) ? storey_blast_severity(T, real_dist, data.storey, null, devastation_range, heavy_impact_range, light_impact_range) : dist
 			// Which floors shield what is decided before anything breaks, so the order of T's contents does not matter.
 			var/list/storey_dists = null
 			if (length(loft_pieces) && loft_at(T))
 				storey_dists = list()
 				for (var/atom/movable/S in T)
-					storey_dists[S] = storey_blast_severity(T, dist, data.storey, S)
+					storey_dists[S] = storey_blast_severity(T, real_dist, data.storey, S, devastation_range, heavy_impact_range, light_impact_range)
 			if (turf_dist && !data.aloft)
 				T.ex_act(turf_dist)
 			if (T && !data.objects_with_immunity.Find(T))

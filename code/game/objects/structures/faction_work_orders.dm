@@ -105,7 +105,7 @@ var/global/list/faction_work_boards
 				held.forceMove(T)
 
 /obj/structure/noticeboard/proc/work_orders_local(mob/living/human/H)
-	return istype(H) && noticeboard_can_handle(H) && H.can_use_hands() && !H.incapacitated() && !H.travel_held() && isturf(H.loc) && H.z == z && isturf(loc) && anchored && (src in view(1, H))
+	return istype(H) && noticeboard_can_handle(H) && H.can_use_hands() && !H.incapacitated() && !H.travel_held() && isturf(H.loc) && H.z == z && !storey_out_of_reach(H, src) && isturf(loc) && anchored && (src in view(1, H))
 
 /obj/structure/noticeboard/proc/work_orders_member(mob/living/human/H)
 	return work_orders_local(H) && length(work_order_faction) && H.civilization == work_order_faction && (work_order_faction in map?.custom_civs)

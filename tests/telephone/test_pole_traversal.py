@@ -247,7 +247,7 @@ class PoleTraversalTests(unittest.TestCase):
             'isnull': lambda value: value is None, 'istype': lambda value: isinstance(value, Human),
             'get_turf': lambda value: value.loc, 'isturf': lambda value: isinstance(value, Turf),
             'QDELETED': lambda value: False,
-            'get_dist': lambda a, b: max(abs(a.x - b.x), abs(a.y - b.y)),
+            'within_reach': lambda a, b: max(abs(a.x - b.x), abs(a.y - b.y)) <= 1, 'get_dist': lambda a, b: max(abs(a.x - b.x), abs(a.y - b.y)),
             'player_input': lambda *args: next(answers), 'sanitize': lambda value, size: value[:size],
             'lowertext': str.lower, 'html_encode': lambda value: value, 'html_decode': lambda value: value,
             'SPAN_WARNING': lambda value: value, 'SPAN_NOTICE': lambda value: value,

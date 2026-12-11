@@ -110,7 +110,7 @@
 /// Returns TRUE when the tile user stands on is bright enough to copy map marks.
 /proc/cartography_copy_light(mob/user)
 	var/turf/T = get_turf(user)
-	return T && T.get_lumcount() >= MAP_MARK_LIGHT
+	return T && T.storey_lumcount(user) >= MAP_MARK_LIGHT
 
 /////////////////////////////// Copying by hand ///////////////////////////////
 

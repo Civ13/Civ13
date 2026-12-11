@@ -172,7 +172,7 @@
 
 // Used to get a scaled lumcount.
 /// Returns the light level of this turf, clamped between minlum and maxlum.
-/turf/proc/get_lumcount(var/minlum = 0, var/maxlum = 1)
+/turf/proc/get_lumcount(var/minlum = 0, var/maxlum = 1, var/excluded_lum = 0)
 	if (!lighting_overlay)
 		// Only an intentional omission can use the retained production graph.
 		// Ordinary mask-free cells and incomplete startup keep their fallback.
@@ -193,7 +193,7 @@
 
 	totallums /= 12 // 4 corners, each with 3 channels, get the average.
 
-	totallums = (totallums - minlum) / (maxlum - minlum)
+	totallums = (totallums - excluded_lum - minlum) / (maxlum - minlum)
 
 	return CLAMP01(totallums)
 
@@ -329,3 +329,23 @@
 				T.lighting_overlay.update_overlay()
 				if (processes.time_of_day_change && processes.time_of_day_change.setup_lighting)
 					T.lighting_overlay.invisibility = 0
+
+// Storeys (loft_storeys.dm) share their tiles' lighting corners, so a lamp on
+// a loft draws a glow on the room below too; that glow is kept as a sensory
+// effect. A real z-level floor stops light (a light source lights only its own
+// z), so anything that needs light to work (reading, research, sketching,
+// light-shy creatures) counts only light from storeys connected to the viewer:
+// the same storey, loft stairs or open loft floor (storey_connected).
+/// Returns get_lumcount for viewer, without the light of sources a storey floor separates from it.
+/turf/proc/storey_lumcount(atom/viewer, minlum = 0, maxlum = 1)
+	if (!length(loft_pieces) || !viewer || !length(affecting_lights) || !lighting_overlay)
+		return get_lumcount(minlum, maxlum)
+	var/cut = 0
+	for (var/datum/light_source/S in affecting_lights)
+		if (!S.top_atom || !storey_blocks(S.top_atom, viewer))
+			continue
+		for (var/i = 1 to 4)
+			var/datum/lighting_corner/C = get_corner(i)
+			if (C && S.effect_str && (C in S.effect_str))
+				cut += S.effect_str[C] * (S.applied_lum_r + S.applied_lum_g + S.applied_lum_b)
+	return get_lumcount(minlum, maxlum, cut / 12)

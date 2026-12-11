@@ -369,7 +369,7 @@
 			return TRUE
 	if (istype(mover) && mover.checkpass(PASSTABLE))
 		return TRUE
-	if (locate(/obj/structure/table) in get_turf(mover))
+	if (storey_locate(/obj/structure/table, get_turf(mover), mover))
 		return TRUE
 	return FALSE
 

@@ -998,7 +998,7 @@ TOXIN_SOURCE_SECTIONS = (
      '68cb32c814e8c813aa7ea399da933c653f0e753608a981fe1f4116f4435e54fc'),
     ('code/game/mob/living/carbon/human/human_life.dm',
      '/mob/living/human/handle_chemicals_in_body()', '/mob/living/human/handle_regular_status_updates()',
-     '6617bf5ecc8f8d3a5530534b2b3042724af964338892879bfcab05c174215291'),
+     'ab96cfa9cc1a4e2e25dd3ee4e3b6506357afce990de14d1f1a1a0b100de143f1'),
     ('code/modules/reagents/Chemistry-Reagents.dm',
      '/datum/reagent/proc/remove_self(', '/datum/reagent/proc/initialize_data(',
      '976cd4701389f48b556bd64230267d39e4c6f4065e425931b6df66ef7edf7974'),

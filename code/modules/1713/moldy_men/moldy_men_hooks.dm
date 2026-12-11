@@ -17,7 +17,7 @@
 // click or verb is still running; a stale usr far from the object earns nothing.
 /proc/moldy_school_property_destroyed(obj/structure/S)
 	var/mob/living/human/H = usr
-	if (!istype(H) || H.stat != CONSCIOUS || H.z != S.z || get_dist(H, S) > 7)
+	if (!istype(H) || H.stat != CONSCIOUS || H.z != S.z || storey_blocks(H, S) || get_dist(H, S) > 7)
 		return
 	moldy_school_destroyed(H)
 

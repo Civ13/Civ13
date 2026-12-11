@@ -387,7 +387,7 @@ var/global/list/controlled_reactions_by_id = null
 /obj/item/weapon/laboratory_burner/proc/heat_bench(obj/structure/reaction_bench/bench)
 	var/turf/burner_turf = get_turf(src)
 	var/turf/bench_turf = get_turf(bench)
-	if(!burner_turf || !bench_turf || burner_turf.z != bench_turf.z || get_dist(burner_turf, bench_turf) > 1 || !bench.collector || bench.collector.loc != bench || !reagents.has_reagent("pethanol", 1))
+	if(!burner_turf || !bench_turf || burner_turf.z != bench_turf.z || get_dist(burner_turf, bench_turf) > 1 || storey_blocks(src, bench) || !bench.collector || bench.collector.loc != bench || !reagents.has_reagent("pethanol", 1))
 		return FALSE
 	reagents.remove_reagent("pethanol", 1)
 	bench.heated_until = world.time + 1 MINUTE

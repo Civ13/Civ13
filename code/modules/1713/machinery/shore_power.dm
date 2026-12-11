@@ -83,7 +83,7 @@
 	if (shore_tether_image)
 		overlays -= shore_tether_image
 		shore_tether_image = null
-	if (!peer || QDELETED(peer) || !isturf(loc) || !isturf(peer.loc) || peer.z != z || get_dist(src, peer) != 1)
+	if (!peer || QDELETED(peer) || !isturf(loc) || !isturf(peer.loc) || peer.z != z || storey_blocks(src, peer) || get_dist(src, peer) != 1)
 		return
 	shore_tether_image = image('icons/obj/machines/cables.dmi', "0-[get_dir(src, peer)]")
 	shore_tether_image.color = "#303030"

@@ -171,7 +171,7 @@
 /obj/structure/container_crane/proc/hoist(obj/structure/closet/crate/C)
 	if (held)
 		return "The spreader already holds \the [held]."
-	if (!freight_liftable(C) || get_dist(src, C) > CONTAINER_CRANE_REACH || C.z != z)
+	if (!freight_liftable(C) || get_dist(src, C) > CONTAINER_CRANE_REACH || C.z != z || storey_blocks(src, C))
 		return "The crane cannot reach that."
 	if (C.opened)
 		return "Shut \the [C] first."

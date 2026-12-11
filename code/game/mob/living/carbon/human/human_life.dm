@@ -850,7 +850,7 @@
 		var/light_amount = FALSE
 		if (isturf(loc))
 			var/turf/T = loc
-			light_amount = round((T.get_lumcount()*10)-5)
+			light_amount = round((T.storey_lumcount(src)*10)-5)
 
 		if (light_amount > species.light_dam) //if there's enough light, start dying
 			take_overall_damage(1,1)

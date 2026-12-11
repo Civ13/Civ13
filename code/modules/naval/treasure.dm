@@ -99,7 +99,7 @@
 		return "it has been dug out already"
 	var/turf/X = M.spot()
 	var/turf/T = get_turf(H)
-	if (!X || !T || T.z != X.z || get_dist(T, X) > SEA_TREASURE_NEAR)
+	if (!X || !T || T.z != X.z || storey_of(H) || get_dist(T, X) > SEA_TREASURE_NEAR)
 		return "this is not the place the X marks"
 	if (istype(T, /turf/floor/beach/water) || locate(/obj/covers) in T)
 		return "you need dry ground under you to dig"

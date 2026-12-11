@@ -84,10 +84,10 @@ var/sf_runtime_error = FALSE
 	var/obj/structure/se_crate/below = new(T)
 	var/obj/structure/se_crate/above = new(T)
 	above.storey_fitting = 1
-	sf_check(storey_blast_severity(T, 1, 1, below) == 2, "boards soften a loft blast by one step for the room below")
-	sf_check(storey_blast_severity(T, 3, 1, below) == 0, "a light loft blast does not reach the room below")
-	sf_check(storey_blast_severity(T, 1, 1, above) == 1, "a loft blast hits its own storey in full")
-	sf_check(storey_blast_severity(T, 1, 0, L) == 1, "the boards take a blast from below in full")
+	sf_check(storey_blast_severity(T, 0, 1, below, 1, 2, 3) == 0, "boards stop a small loft blast before the room below")
+	sf_check(storey_blast_severity(T, 2, 1, below, 0, 0, 3) == 0, "a light loft blast does not reach the room below")
+	sf_check(storey_blast_severity(T, 0, 1, above, 1, 2, 3) == 1, "a loft blast hits its own storey in full")
+	sf_check(storey_blast_severity(T, 0, 0, L, 1, 2, 3) == 0 && storey_blast_severity(T, 0, 1, L, 1, 2, 3) == 1, "small blasts reach boards only on the boards’ own floor")
 	// A grenade on the loft: the room below keeps its crate under a light blast.
 	var/obj/item/I = new(T)
 	I.loft_item = TRUE
@@ -96,13 +96,13 @@ var/sf_runtime_error = FALSE
 	sf_check(!QDELETED(below), "a light blast on the loft leaves the room below standing")
 	// Stone stops it outright.
 	L.wooden = FALSE
-	sf_check(storey_blast_severity(T, 1, 1, below) == 0, "a stone floor stops a blast from above")
+	sf_check(storey_blast_severity(T, 0, 1, below, 1, 2, 3) == 0, "a stone floor stops a blast from above")
 	var/obj/structure/se_crate/b2 = new(T)
 	var/obj/item/I2 = new(T)
 	I2.loft_item = TRUE
 	I2.invisibility = 30
 	se_blast(T, I2, 2, 0, 2)
-	sf_check(!QDELETED(b2), "a devastating blast on a stone loft leaves the room below standing")
+	sf_check(!QDELETED(b2), "a small high-severity blast on a stone loft leaves the room below standing")
 	var/obj/structure/se_crate/b3 = new(T)
 	se_blast(T, T, 2, 0, 2)
 	sf_check(QDELETED(b3), "a ground blast still destroys the room")

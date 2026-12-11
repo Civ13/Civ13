@@ -629,6 +629,10 @@
 	if (!(target_mob in view(aggro_vision_range, src)))
 		LostTarget()
 		return FALSE
+	// Gone through a storey floor: lost, as on another z-level.
+	if (storey_blocks(src, target_mob))
+		LostTarget()
+		return FALSE
 	if (within_reach(src, target_mob))
 		// Turf adjacency alone is insufficient after an interrupted owned pulse.
 		if (npc_subtile_pursuit_enabled && npc_subtile_pursuit_unsettled())
@@ -650,7 +654,7 @@
 		MoveToTarget()
 
 /mob/living/simple_animal/proc/AttackingTarget()
-	if (!Adjacent(target_mob))
+	if (!Adjacent(target_mob) || storey_out_of_reach(src, target_mob))
 		return
 	playsound(src.loc, attack_sound, 100, TRUE, 2)
 	custom_emote(1, "[attack_verb] [target_mob]!")
@@ -874,7 +878,7 @@
 
 // A natural predator that brings its prey down stays with the kill and eats.
 /mob/living/simple_animal/proc/start_feeding(mob/living/C)
-	if (!istype(C) || C.stat != DEAD || C == src || !isturf(C.loc) || C.z != z)
+	if (!istype(C) || C.stat != DEAD || C == src || !isturf(C.loc) || C.z != z || storey_blocks(src, C))
 		return FALSE
 	if (feeding_on == C)
 		return TRUE
@@ -905,7 +909,7 @@
 	if (!feeding_on)
 		return FALSE
 	var/mob/living/C = feeding_on
-	if (QDELETED(C) || C.stat != DEAD || !isturf(C.loc) || C.z != z || stat != CONSCIOUS || client || simplehunger >= predator_sated_hunger)
+	if (QDELETED(C) || C.stat != DEAD || !isturf(C.loc) || C.z != z || storey_blocks(src, C) || stat != CONSCIOUS || client || simplehunger >= predator_sated_hunger)
 		stop_feeding()
 		return FALSE
 	var/distance = get_dist(src, C)
@@ -1044,7 +1048,13 @@
 	walk(src, FALSE)
 
 /mob/living/simple_animal/proc/ListTargets(var/dist = 7)
-	return view(dist, src)
+	. = view(dist, src)
+	// Nothing is seen through a storey floor, as across z-levels (storey_blocks, loft_storeys.dm).
+	if (length(loft_pieces))
+		var/list/seen = .
+		for (var/atom/movable/A in seen)
+			if (storey_blocks(src, A))
+				seen -= A
 
 /mob/living/simple_animal/proc/SA_attackable(target_mob)
 	if (isliving(target_mob))

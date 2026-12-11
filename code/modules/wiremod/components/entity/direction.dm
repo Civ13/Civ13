@@ -30,7 +30,7 @@
 /obj/item/circuit_component/direction/proc/find_target(datum/port/input/input)
 	var/turf/here = get_turf(wiremod_anchor(parent))
 	var/turf/there = get_turf(wiremod_entity(target_input.value))
-	if(!here || !there || here.z != there.z || get_dist(here, there) > CIRCUIT_DIRECTION_RANGE)
+	if(!here || !there || here.z != there.z || storey_blocks(wiremod_anchor(parent), wiremod_entity(target_input.value)) || get_dist(here, there) > CIRCUIT_DIRECTION_RANGE)
 		direction_output.set_output(null)
 		distance_output.set_output(null)
 		return

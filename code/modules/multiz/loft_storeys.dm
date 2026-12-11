@@ -80,9 +80,6 @@
 #define LOFT_WALL_BLANK_LAYER 9.9
 // How far someone under the floorboards sees the room through the slats, in tiles.
 #define LOFT_CRAWL_SIGHT 1
-// Percent chance that boards stop a shot outright, and the share of its damage left after going through.
-#define LOFT_BOARDS_STOP_CHANCE 25
-#define LOFT_BOARDS_DAMAGE_SHARE 0.6
 
 /obj/structure/loft
 	name = "loft floor"
@@ -1141,13 +1138,10 @@ var/global/list/loft_treads = null
 		return TRUE
 	return FALSE
 
-// A shot through boards: wood lets most through, weaker; anything else stops it.
-/// Takes this shot through the boards of loft piece P on T. Returns FALSE when they stopped it (and it is gone).
+// A storey floor is a z-level floor: no shot crosses between z-levels except
+// down through open space (storey_fire.dm), so boards, stone or metal stop it.
+/// Stops this shot at the boards of loft piece P on T. Returns FALSE (it is gone).
 /obj/item/projectile/proc/loft_shot_boards(turf/T, obj/structure/loft/P)
-	if (P && P.wooden && !prob(LOFT_BOARDS_STOP_CHANCE))
-		if (damage > 0)
-			damage = max(1, round(damage * LOFT_BOARDS_DAMAGE_SHARE))
-		return TRUE
 	permutated += T
 	playsound(T, "woodfootsteps", 20, TRUE)
 	on_impact(T)
@@ -1191,12 +1185,10 @@ var/global/list/loft_treads = null
 		var/next = from + way
 		// The floor between from and next is the boards of the storey above.
 		var/upper = max(from, next)
-		var/obj/structure/loft/P = loft_at(T, upper == 0 ? -1 : upper)
-		var/free = FALSE
-		if (upper == 1)
-			// The loft's floor: none here, or seen over its open edge from out in the room.
-			free = !P || (from == 0 && starting && !loft_at(starting, 1) && loft_near_open_edge(T))
-		else if (!P)
+		var/obj/structure/loft/P = loft_at(T, upper > 0 ? upper : min(from, next))
+		// Only open loft floor lets it through, as open space does between z-levels.
+		var/free = storey_open_above(T, min(from, next))
+		if (upper < 1 && !P)
 			// No space under the floor here: the shot goes into the earth.
 			permutated += T
 			on_impact(T)
@@ -1452,6 +1444,65 @@ var/global/list/loft_treads = null
 	if (storey_trapdoor_reach(A, B) || storey_trapdoor_reach(B, A))
 		return FALSE
 	return storey_of(A) != storey_of(B)
+
+// Storey connectors: the storey equivalents of the z-level primitives
+// (HasAbove/HasBelow with open_space, z stairs and ladders, helpers.dm and
+// open_space.dm). Between two real z-levels only open space or stairs/ladders
+// let anything through; a floor is a floor. Between storeys the floor of the
+// upper storey is the barrier: a loft piece of storey s+1 for s >= 0, the
+// crawlspace piece itself (its floorboards) for s < 0. A tile with no such
+// piece is open loft floor, the storey's open_space. Every helper is free
+// while the world has no loft pieces.
+
+/// Returns TRUE when nothing separates storey from storey + 1 on T (no boards, wall or crawlspace boards): the storey HasAbove with open space.
+/proc/storey_open_above(turf/T, storey = 0)
+	if (!length(loft_pieces))
+		return TRUE
+	if (!T)
+		return FALSE
+	// The barrier between storey and the one above it.
+	var/barrier = storey >= 0 ? storey + 1 : storey
+	for (var/obj/structure/loft/L in T)
+		if (!QDELETED(L) && L.storey == barrier)
+			return FALSE
+	return TRUE
+
+/// Returns TRUE when nothing separates storey from storey - 1 on T: the storey HasBelow with open space.
+/proc/storey_open_below(turf/T, storey = 0)
+	return storey_open_above(T, storey - 1)
+
+/// Returns TRUE when every floor between storeys low and high is open on T.
+/proc/storey_column_open(turf/T, low, high)
+	for (var/s = low to high - 1)
+		if (!storey_open_above(T, s))
+			return FALSE
+	return TRUE
+
+/// Returns TRUE when A and B are connected like adjacent z-levels: the same storey, either is loft stairs (they belong to both ends), or the floors between their storeys are open where A or B stands. Turfs are the ground of every storey. Range is left to the caller.
+/proc/storey_connected(atom/A, atom/B)
+	if (!length(loft_pieces) || A == B || !isatom(A) || !isatom(B) || isarea(A) || isarea(B) || isturf(A) || isturf(B))
+		return TRUE
+	if (istype(A, /obj/structure/loft_stairs) || istype(B, /obj/structure/loft_stairs))
+		return TRUE
+	var/sa = storey_of(A)
+	var/sb = storey_of(B)
+	if (sa == sb)
+		return TRUE
+	var/low = min(sa, sb)
+	var/high = max(sa, sb)
+	var/turf/TA = get_turf(A)
+	var/turf/TB = get_turf(B)
+	if (TA && storey_column_open(TA, low, high))
+		return TRUE
+	if (TB && TB != TA && storey_column_open(TB, low, high))
+		return TRUE
+	return FALSE
+
+/// Returns TRUE when a storey floor stands between A and B with no connector: the inverse of storey_connected, for effect checks.
+/proc/storey_blocks(atom/A, atom/B)
+	if (!length(loft_pieces))
+		return FALSE
+	return !storey_connected(A, B)
 
 /// loft_reach_blocked with a message to the user.
 /proc/loft_reach_refused(mob/user, atom/A)
@@ -1933,11 +1984,29 @@ var/global/list/loft_treads = null
 /obj/item/throw_land_storey(turf/T)
 	if (!loft_item || !isturf(loc) || !T)
 		return
-	var/storey = storey_from_hide_level(invisibility) || 1
-	if (loft_at(T, storey))
+	if (!storey_fall_through(T))
 		layer = LOFT_ITEM_LAYER
+
+/// Over open loft floor (no boards under its storey on T) this item falls, as
+/// over open_space between z-levels: mid-flight too, and down to the first
+/// storey whose floor holds it. Returns TRUE when it fell.
+/atom/movable/proc/storey_fall_through(turf/T)
+	return FALSE
+
+/obj/item/storey_fall_through(turf/T)
+	if (!length(loft_pieces) || !loft_item || !T || (aloft_in && aloft_aboard(src)))
+		return FALSE
+	var/storey = storey_from_hide_level(invisibility) || 1
+	if (storey <= 0 || !storey_open_below(T, storey))
+		return FALSE
+	var/to_storey = storey - 1
+	while (to_storey > 0 && storey_open_below(T, to_storey))
+		to_storey--
+	if (to_storey > 0)
+		loft_item_put_up(to_storey)
 	else
 		loft_item_lift()
+	return TRUE
 
 /// Clears the loft state of this item when it is picked up.
 /obj/item/proc/loft_item_lift()
@@ -2057,5 +2126,3 @@ var/global/list/loft_treads = null
 #undef LOFT_CRAWL_SIGHT
 #undef LOFT_WALL_SIGHT_REFRESH
 #undef LOFT_UNDER_SIGHT_REFRESH
-#undef LOFT_BOARDS_STOP_CHANCE
-#undef LOFT_BOARDS_DAMAGE_SHARE

@@ -348,7 +348,7 @@
 // buffer. No hose crosses regions and no loading from inside other containers.
 /// Returns TRUE when barrel B is beside the rig and a ready, anchored vessel can take its cargo.
 /obj/structure/oilwell/offshore/proc/offshore_cargo_ready(obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/B)
-	if (!B || QDELETED(B) || !isturf(B.loc) || B.z != z || get_dist(src, B) > 1 || !B.reagents)
+	if (!B || QDELETED(B) || !isturf(B.loc) || B.z != z || storey_blocks(src, B) || get_dist(src, B) > 1 || !B.reagents)
 		return FALSE
 	var/datum/craft/C = offshore_vessel(get_turf(B))
 	return C && C.anchored && !C.making_way() && C.ledger.held() && !C.turning_to
@@ -384,7 +384,7 @@
 		to_chat(H, SPAN_WARNING("Put an offshore oil tank on an anchored ship beside the rig."))
 		return
 	var/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/B = WWinput(H, "Which deck tank should take the crude?", "Offshore Oil Cargo", "Cancel", options + list("Cancel"))
-	if (QDELETED(src) || QDELETED(H) || H.incapacitated() || H.z != z || !Adjacent(H) || !(B in options))
+	if (QDELETED(src) || QDELETED(H) || H.incapacitated() || H.z != z || storey_blocks(H, src) || !Adjacent(H) || !(B in options))
 		return
 	var/amount = offshore_load_cargo(B)
 	to_chat(H, amount ? SPAN_NOTICE("You load [amount] units of crude petroleum.") : SPAN_WARNING("Loading stopped. Check the tank, rig, ship and weather."))

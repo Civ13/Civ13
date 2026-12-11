@@ -227,7 +227,7 @@ var/global/list/specimen_organ_names = list(
 /obj/item/organ_specimen/proc/studyable()
 	if (studies_left <= 0 || !organ_kind || !isturf(loc))
 		return FALSE
-	return locate(/obj/structure/table/wood/anatomy) in loc
+	return storey_locate(/obj/structure/table/wood/anatomy, loc, src)
 
 /// Returns the study kind key for this specimen.
 /obj/item/organ_specimen/proc/find_kind()

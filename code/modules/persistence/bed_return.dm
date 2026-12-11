@@ -279,6 +279,9 @@
 		if(!H.release_protected_sleep_buckle() || character_recovery_unready()) return FALSE
 		if(!H || !destination || !persistence_character_turf_safe(destination, H)) return FALSE
 		H.forceMove(destination)
+		// A bed built up on a loft: wake on its storey, as on its z (storey_relocation.dm).
+		var/bed_storey = storey_bed_return_storey(H, destination)
+		if(bed_storey) H.loft_wake_on(bed_storey)
 	if(!H || H.loc != destination || !persistence_character_turf_safe(destination, H) || character_recovery_unready()) return FALSE
 	return TRUE
 

@@ -15,7 +15,7 @@
 		log_admin("[key_name(usr)] jumped to [T.x],[T.y],[T.z] in [T.loc]")
 		message_admins("[key_name_admin(usr)] jumped to [T.x],[T.y],[T.z] in [T.loc]", key_name_admin(usr))
 		usr.on_mob_jump()
-		usr.loc = T
+		storey_relocate(usr, T)
 
 	else
 		WWalert(src, "Admin jumping is disabled", "Admin Jump")
@@ -37,7 +37,7 @@
 			if (T && isturf(T))
 
 				A.on_mob_jump()
-				A.loc = T
+				storey_relocate(A, T, storey_of(M)) // storey_relocation.dm: their storey, as their z
 			else
 				to_chat(A, "This mob is not located in the game world.")
 	else
@@ -90,7 +90,10 @@
 		log_admin("[key_name(usr)] jumped to [key_name(M)]")
 		message_admins("[key_name_admin(usr)] jumped to [key_name_admin(M)]", key_name_admin(usr))
 		usr.on_mob_jump()
-		usr.loc = M.loc
+		if (isturf(M.loc))
+			storey_relocate(usr, M.loc, storey_of(M))
+		else
+			usr.loc = M.loc
 
 	else
 		WWalert(src, "Admin jumping is disabled", "Admin Jump")
@@ -106,7 +109,7 @@
 		log_admin("[key_name(usr)] teleported [key_name(M)]")
 		message_admins("[key_name_admin(usr)] teleported [key_name_admin(M)]", key_name_admin(usr))
 		M.on_mob_jump()
-		M.loc = get_turf(usr)
+		storey_relocate(M, get_turf(usr), storey_of(usr))
 
 	else
 		WWalert(src, "Admin jumping is disabled", "Admin Jump")
@@ -183,7 +186,7 @@ var/turf/default_adminzone_turf = null
 		message_admins("[key_name_admin(usr)] teleported [key_name(M)]", key_name_admin(usr))
 		if (M)
 			M.on_mob_jump()
-			M.loc = get_turf(usr)
+			storey_relocate(M, get_turf(usr), storey_of(usr))
 
 	else
 		WWalert(src, "Admin jumping is disabled", "Admin Jump")
@@ -205,7 +208,7 @@ var/turf/default_adminzone_turf = null
 				to_chat(usr, "<span class='warning'>[A] has no turfs to send [M] to.</span>")
 				return
 			M.on_mob_jump()
-			M.loc = pick(destinations)
+			storey_relocate(M, pick(destinations))
 			log_admin("[key_name(usr)] teleported [key_name(M)] to [A]")
 			message_admins("[key_name_admin(usr)] teleported [key_name_admin(M)] to [A]", key_name_admin(usr))
 		else

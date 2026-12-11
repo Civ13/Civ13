@@ -298,7 +298,7 @@
         {
           "owner": "",
           "declaration": "/obj/structure/table/CanPass(atom/movable/mover, turf/target)",
-          "sha256_body": "0baac2871473bf0297d11c34e943c64d9a19a8822aa893523f7bc9dc3bc48eb3"
+          "sha256_body": "4bb6877adbd46d18a40d82ca70aa003be9b1991131b72571816c63f1b7fddae0"
         },
         {
           "owner": "",

@@ -153,7 +153,7 @@
 		if (Adjacent(extraction_target))
 			extraction_target = null
 			return FALSE
-		if (!extraction_target.available() || extraction_target.z != z || get_dist(src, extraction_target) > 12)
+		if (!extraction_target.available() || extraction_target.z != z || storey_blocks(src, extraction_target) || get_dist(src, extraction_target) > 12)
 			extraction_target = null
 			return FALSE
 		if (world.time >= next_step)

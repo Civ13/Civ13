@@ -41,7 +41,7 @@
 		return "that is not a hull"
 	if (H.stat || H.lying || H.restrained() || H.buckled)
 		return "you are in no state to push"
-	if (!at || at.z != plank.z || get_dist(at, plank) != 1 || !(get_dir(at, plank) in cardinal))
+	if (!at || at.z != plank.z || storey_blocks(H, plank) || get_dist(at, plank) != 1 || !(get_dir(at, plank) in cardinal))
 		return "stand right beside her to push"
 	if (C.body.contains(at))
 		return "you cannot push her from her own deck"

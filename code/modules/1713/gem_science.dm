@@ -547,7 +547,7 @@
 	. = ..()
 	if (. && (istype(l_hand, /obj/item/reading_stone) || istype(r_hand, /obj/item/reading_stone)))
 		var/turf/T = get_turf(src)
-		if (T && T.get_lumcount() >= SCHOLAR_MIN_LIGHT * READING_STONE_LIGHT)
+		if (T && T.storey_lumcount(src) >= SCHOLAR_MIN_LIGHT * READING_STONE_LIGHT)
 			return null
 
 /obj/item/stack/emery_powder

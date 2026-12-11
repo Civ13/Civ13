@@ -187,7 +187,7 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 /// Returns TRUE when this mob is resting in a bed or on an operating table.
 /mob/living/human/proc/resting_in_bed()
 	if (!buckled)
-		return (inducedSSD && isturf(loc) && (locate(/obj/structure/bed) in loc)) ? TRUE : FALSE
+		return (inducedSSD && isturf(loc) && storey_locate(/obj/structure/bed, loc, src)) ? TRUE : FALSE
 	if (istype(buckled, /obj/structure/bed/chair))
 		return FALSE
 	return istype(buckled, /obj/structure/bed) || istype(buckled, /obj/structure/medicalbed) || istype(buckled, /obj/structure/optable)
@@ -206,6 +206,9 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 	var/list/seen = null
 	for (var/mob/living/human/H in range(2, src))
 		if (H == src || !H.disease || !(H.disease_type in contagious_diseases))
+			continue
+		// A storey floor stops contagion like a z-level floor (loft_storeys.dm).
+		if (storey_blocks(src, H))
 			continue
 		var/chance
 		if (H.disease_type == "flu")

@@ -45,33 +45,37 @@
 
 	return data
 
-// Storeys and blasts: a blast hits its own storey in full. Each floor between
-// it and another storey on the same tile takes the blast itself and shields
-// what is past it: boards (wooden) soften it by one severity step, as boards
-// let a shot through weakened (LOFT_BOARDS_DAMAGE_SHARE); stone or metal stops
-// it, as it stops a shot. Where no floor piece lies between (an open hall,
-// the stairs), the blast goes through in full.
-/// Returns the severity (1-3) a blast of severity on storey from deals to A on turf T, or 0 when floors stop it.
-/proc/storey_blast_severity(turf/T, severity, from, atom/A)
-	if (!length(loft_pieces) || !T || isturf(A) || istype(A, /obj/structure/loft_stairs))
-		return severity
-	var/dest = storey_of(A)
-	// A floor piece faces the blast from its nearer side.
-	if (istype(A, /obj/structure/loft))
-		var/obj/structure/loft/P = A
-		var/other = P.storey > 0 ? P.storey - 1 : P.storey + 1
-		if (abs(other - from) < abs(P.storey - from))
-			dest = other
-	while (from != dest && severity <= 3)
+// Storeys and blasts mirror z-levels (code/processes/explosion.dm): a blast
+// only reaches another z-level when its devastation or heavy range is over 2,
+// and arrives there with every range 2 shorter. A solid storey floor between
+// the blast and the target (storey_open_above) is such a z-level boundary;
+// open loft floor is open space and lets it through unchanged, and loft
+// stairs belong to both storeys. A floor piece is part of its own storey.
+/// Returns the severity band (1-3) for distance dist from a blast with these ranges, or 0 outside them.
+/proc/blast_band(dist, dev, heavy, light)
+	if (dist < dev)
+		return 1
+	if (dist < heavy)
+		return 2
+	if (dist < light)
+		return 3
+	return 0
+
+/// Returns the severity (1-3) a blast on storey from with ranges dev/heavy/light deals at distance dist to A on turf T (null A: the turf), or 0 when storey floors stop it.
+/proc/storey_blast_severity(turf/T, dist, from, atom/A, dev, heavy, light)
+	if (!length(loft_pieces) || !T || istype(A, /obj/structure/loft_stairs))
+		return blast_band(dist, dev, heavy, light)
+	var/dest = A && !isturf(A) ? storey_of(A) : 0
+	while (from != dest)
 		var/next = from + (dest > from ? 1 : -1)
-		// The floor between storeys from and next: an upper storey's boards, or a crawlspace's.
-		var/obj/structure/loft/L = loft_at(T, max(from, next) > 0 ? max(from, next) : min(from, next))
-		if (L)
-			if (!L.wooden)
+		if (!storey_open_above(T, min(from, next)))
+			if (dev <= 2 && heavy <= 2)
 				return 0
-			severity++
+			dev = max(0, dev - 2)
+			heavy = max(0, heavy - 2)
+			light = max(0, light - 2)
 		from = next
-	return severity <= 3 ? severity : 0
+	return blast_band(dist, dev, heavy, light)
 
 /// Sets creatures on target on fire, burning them for damage, and creates a fire lasting duration seconds.
 /proc/ignite_turf(turf/target, duration, damage)

@@ -87,6 +87,8 @@ def restore_crafting_projection(path, source):
         )
     elif path == BRIDGE:
         edits = (
+            # Storeys as z-levels (loft_storeys.dm): a storey floor hides like a z-level.
+            (' || A.z != actor.z || storey_blocks(A, actor))', ' || A.z != actor.z)'),
             # Bridge actions reuse gameplay without being classified as player input.
             ('actor.set_action_intent(', 'actor.a_intent_change('),
             ('actor_client.cycle_movement_intent()', 'actor_client.m_intent_change()'),

@@ -173,7 +173,7 @@
 
 /// Returns TRUE when H can still work on the trench with tool and nothing has changed since admission.
 /turf/floor/trench/proc/trench_can_work(mob/living/human/H, obj/item/tool, datum/admission)
-	if (persistence_admission_changed(admission) || !istype(H) || QDELETED(H) || QDELETED(tool) || tool.loc != H || H.get_active_hand() != tool || !isturf(H.loc) || H.z != z || !H.Adjacent(src) || H.incapacitated() || H.restrained())
+	if (persistence_admission_changed(admission) || !istype(H) || QDELETED(H) || QDELETED(tool) || tool.loc != H || H.get_active_hand() != tool || !isturf(H.loc) || H.z != z || storey_of(H) != 0 || !H.Adjacent(src) || H.incapacitated() || H.restrained())
 		return FALSE
 	var/obj/structure/canal_lock/dock_gate/gate = dock_basin_turfs[src]
 	if ((gate && !QDELETED(gate) && gate.busy) || craft_at(src))

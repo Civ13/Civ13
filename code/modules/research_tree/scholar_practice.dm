@@ -83,7 +83,7 @@
 	if (scholar_level(discipline) >= SCHOLAR_PRACTICE_CAP)
 		return "Practice can't teach you more [scholar_disciplines[discipline]]. Research and study to go further."
 	var/turf/T = get_turf(src)
-	if (!T || T.get_lumcount() < SCHOLAR_MIN_LIGHT)
+	if (!T || T.storey_lumcount(src) < SCHOLAR_MIN_LIGHT)
 		return "It's too dark to practise."
 	if (!training_has_stamina(SCHOLAR_PRACTICE_TICK, starting))
 		return starting ? "You are too tired to practise now." : "You are too tired to keep practising."
