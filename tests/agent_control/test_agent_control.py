@@ -2047,7 +2047,9 @@ class MiningGoalTest(unittest.TestCase):
     def test_mining_goal_names_the_next_concrete_step(self):
         me = {"right_hand": {"name": "bone pickaxe"}, "carried": ["bone shovel (in leather bag)"]}
         self.assertIn('"dig_down"', autopilot._mining_goal({"here": {"type": "/turf/floor/grass"}}, me))
-        self.assertIn("craft a bone shovel", autopilot._mining_goal({"here": {}}, {"right_hand": {"name": "bone pickaxe"}}))
+        self.assertIn("fit a bone shovel head", autopilot._mining_goal({"here": {}}, {"right_hand": {"name": "bone pickaxe"}}))
+        me["carried"] = ["bone shovel head (in leather bag)"]
+        self.assertNotIn('"dig_down"', autopilot._mining_goal({"here": {"type": "/turf/floor/grass"}}, me))
         below = {"here": {"type": "/turf/floor/dirt/underground/empty", "cave_supported": True}}
         self.assertIn("walk along the tunnel", autopilot._mining_goal(below, me))
         below["terrain"] = [{"name": "rock debris", "type": "/turf/floor/dirt/underground/empty"}]  # dug-out floor is not a rock face

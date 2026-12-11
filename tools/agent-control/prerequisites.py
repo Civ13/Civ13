@@ -9,6 +9,7 @@ SCHOLARSHIP = ("mathematics", "engineering", "natural_science", "medicine", "agr
 DIET_GROUPS = ("carbohydrate", "protein", "fat", "vitamins")
 DIET_LEVELS = ("plenty", "adequate", "low", "depleted")
 RESEARCH_LABELS = {"digging_stick": "Basic Toolmaking for a digging stick", "sharpen_flint": "Stone Arms for sharpening flint on a rock"}
+TOOL_RECIPE_GATES = {"stone pickaxe head": "pickaxe_head", "bone pickaxe head": "pickaxe_head", "wood handle": "tool_handle"}
 PROFILE_BUDGET = 520  # character cap for this added prompt line, independent of Ollama's configured context
 
 
@@ -81,6 +82,9 @@ def plan_problem(plan, me):
         if step.get("do") not in ("craft", "build"):
             continue
         recipe = re.sub(r"\s*\(\d+\)$", "", step.get("recipe", "").split("/")[-1].strip().lower())
+        tool_gate = TOOL_RECIPE_GATES.get(recipe)
+        if tool_gate and gate(me, tool_gate) is False:
+            return f"{recipe} requires Basic Toolmaking here"
         if recipe == "digging stick" and gate(me, "digging_stick") is False:
             return "digging stick requires Basic Toolmaking here; work on research or choose another recipe"
         if recipe == "log wall" and flag(fields(me, "log_wall_skill").get("ok")) is False:

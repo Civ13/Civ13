@@ -1114,6 +1114,12 @@ observations, action parser, hand and tool checks, and guarded action queue.
   milestone and waits six observed turns before reconsidering the stalled one.
   Character memory retains the active milestone, completed milestones and
   milestone cooldowns.
+- The **pickaxe** milestone can finish a carried head and handle with sinew,
+  rope, or crude twine. If one part is missing, it can craft that part from
+  a recipe currently offered on the active stack. It respects the observed
+  research gates and uses the ordinary handle-on-head click. The milestone
+  completes when the finished tool is in inventory. Finding missing stock
+  and choosing a mining site remain separate tasks.
 - A quiet review asks for `{"plan":[],"milestone":"flint"}` or another listed
   option. The active goal stays selected until observed completion or stall.
   Invalid choices fall back to script selection. `--director-every` sets the
