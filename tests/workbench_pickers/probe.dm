@@ -81,4 +81,18 @@ var/workbench_picker_runtime = FALSE
 	B.busy = TRUE
 	workbench_picker_check(!B.select_recipe(H, "Primitive bow") && staged.loc == B, "busy bench cannot be retargeted")
 	B.busy = FALSE
-	workbench_picker_check(B.select_recipe(H, "Primitive bow") && staged.loc == T, "valid changed recipe returns stored stock")
+	workbench_picker_check(B.select_recipe(H, "Primitive bow") && staged.loc == T && storey_of(staged) == 0, "valid changed recipe returns stored stock to ground storey 0")
+
+	// An upper workshop and its downstairs neighbour share their turf.
+	var/obj/structure/loft/bench_floor = new(T)
+	var/obj/structure/loft/user_floor = new(get_turf(H))
+	B.storey_fitting_put(bench_floor.storey)
+	var/obj/item/stack/material/iron/input_stock = new(B)
+	workbench_picker_check(!B.retrieve(H) && input_stock.loc == B, "downstairs worker cannot empty the loft bench")
+	H.loft_floor = user_floor
+	workbench_picker_check(B.retrieve(H) && input_stock.loc == T && storey_of(input_stock) == 1, "retrieving stock leaves it on the loft")
+	var/obj/item/stack/material/wood/retarget_stock = new(B)
+	workbench_picker_check(B.select_recipe(H, "Shortbow") && retarget_stock.loc == T && storey_of(retarget_stock) == 1, "retargeting returns stock to the loft")
+	var/obj/item/weapon/gun/projectile/bow/finished = new(B)
+	qdel(B)
+	workbench_picker_check(finished.loc == T && storey_of(finished) == 1, "destroyed bench drops its finished item on the loft")
