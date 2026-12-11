@@ -117,6 +117,19 @@
 	unique = TRUE
 	flammable = TRUE
 	var/node_id = null
+	var/cover_label
+
+/obj/item/weapon/book/node_book/set_cover_label(label)
+	..()
+	cover_label = label
+
+// Older saves kept the cover only in name. A stock subtype can also have its own initial name.
+/obj/item/weapon/book/node_book/proc/saved_cover_label()
+	if (cover_label || !name || name == initial(name) || !istext(node_id))
+		return cover_label
+	var/datum/research_node/N = get_research_node(node_id)
+	if (N && name != "[N.name] manual")
+		return name
 
 /// Updates the manual's name from its node id. Returns FALSE when the node id is invalid.
 /obj/item/weapon/book/node_book/proc/refresh_node_title()
@@ -124,13 +137,15 @@
 		name = "unreadable recipe manual"
 		return FALSE
 	var/datum/research_node/N = get_research_node(node_id)
-	name = "[N.name] manual"
+	name = cover_label || "[N.name] manual"
 	return TRUE
 
 /obj/item/weapon/book/node_book/after_load()
 	. = ..()
 	if (!valid_recipe_node_id(node_id))
 		node_id = null
+	else
+		cover_label = saved_cover_label()
 	refresh_node_title()
 
 /// Creates a book at location holding the recipe node node_id. Returns null if the id is invalid.
