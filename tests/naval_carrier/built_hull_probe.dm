@@ -311,9 +311,25 @@ var/naval_runtime_error = FALSE
 	naval_check(point_of_sail(NORTHEAST) == SAIL_POINT_CLOSE && point_of_sail(SOUTHEAST) == SAIL_POINT_BROAD && sail_delay_factor(NORTHEAST) == SAIL_DELAY_CLOSE && sail_delay_factor(SOUTHEAST) == SAIL_DELAY_REACH, "close-hauled and broad reaches sit between")
 	naval_check(sail_step_delay(3) == 7 && sail_delay_factor(EAST) == SAIL_DELAY_REACH && sail_delay_factor(SOUTH) == SAIL_DELAY_RUNNING && sail_delay_factor(NORTH) == SAIL_DELAY_BEATING, "a frame ship's step: a reach is fastest, a run 1.3 times and a beat 3.5 times as long")
 	map.winddirection = wind_was
+	var/turf/rigging_deck = get_turf(mast)
+	var/mob/living/human/naval_probe/sailor = new(rigging_deck)
+	var/obj/item/weapon/hammer/hammer = new(sailor)
+	var/obj/item/sail/canvas = mast.sails
+	naval_check(sailor.put_in_active_hand(hammer) && canvas && canvas.loc == mast, "hammer and distinct original canvas are ready")
+	mast.attackby(hammer, sailor)
+	naval_check(!mast.sails && mast.icon_state == initial(mast.icon_state) && canvas.loc == sailor && sailor.get_inactive_hand() == canvas, "hammer removes the same canvas and gives it to the sailor")
+	sailor.swap_hand()
+	mast.attackby(canvas, sailor)
+	naval_check(mast.sails == canvas && canvas.loc == mast && sailor.get_active_hand() == null, "the recovered canvas can be mounted again")
+
+	var/obj/item/weapon/wrench/spare_tool = new(sailor)
+	var/both_hands_full = sailor.put_in_active_hand(spare_tool)
+	sailor.swap_hand()
+	mast.attackby(hammer, sailor)
+	naval_check(both_hands_full && !mast.sails && canvas.loc == rigging_deck, "with both hands full the original canvas lands on the deck")
+	qdel(canvas)
+	qdel(sailor)
 	C.set_anchor(FALSE)
-	qdel(mast.sails)
-	mast.sails = null
 	naval_check(hull_leg(C) && C.speed == VESSEL_SPEED_SLOW && tiller.y == y_was + 6, "with the sail gone she loses way to slow ahead ([tiller.y])")
 	mast.sails = new /obj/item/sail(mast)
 	var/datum/craft_drive/fitted/sail/drive = new(mast)
