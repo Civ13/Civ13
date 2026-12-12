@@ -405,7 +405,22 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 	M.mark_x = D.x
 	M.mark_y = D.y
 	M.mark_z = deep
-	result["cave_cells"] = list("first" = "[C.type]", "deep" = "[D.type]", "deep_z" = deep)
+	// Copper on both caves and on the ground over them: three piles of one tile once moved.
+	var/obj/item/stack/ore/copper/P1 = new(C, 15, FALSE)
+	P1.amount = 15
+	var/obj/item/stack/ore/copper/P2 = new(D, 22, FALSE)
+	P2.amount = 22
+	var/obj/item/stack/ore/copper/P0 = new(A, 9, FALSE)
+	P0.amount = 9
+	// A cave room under a rock wall of the land above can't move; its anvil goes to a gallery near it.
+	var/turf/B = locate(A.x + 1, A.y, surface)
+	B.ChangeTurf(/turf/wall/rockwall)
+	var/turf/E = dug_underground_form(locate(B.x, B.y, 1))
+	if (E.density)
+		E = E.ChangeTurf(/turf/floor/dirt)
+	var/obj/structure/anvil/V = new(E)
+	V.name = "cave seed anvil"
+	result["cave_cells"] = list("first" = "[C.type]", "deep" = "[D.type]", "deep_z" = deep, "walled" = "[E.type]")
 	var/saved = FALSE
 	for (var/attempt = 1 to 60)
 		saved = ticker.savemap()
@@ -451,6 +466,16 @@ var/global/datum/storey_migration_probe/storey_migration_probe = new
 			S2 = found
 	check(S && storey_of(S) == -3, "the first cave's shovel lies on storey -3 ([S ? storey_of(S) : "missing"])")
 	check(S2 && storey_of(S2) == -9, "the deeper cave's shovel lies on storey -9 ([S2 ? storey_of(S2) : "missing"])")
+	var/list/copper = list()
+	for (var/obj/item/stack/ore/copper/P in A)
+		copper["[storey_of(P)]"] = (copper["[storey_of(P)]"] || 0) + P.amount
+	result["copper"] = copper
+	check(copper["-3"] == 15 && copper["-9"] == 22 && copper["0"] == 9, "each copper pile keeps its storey and amount ([json_encode(copper)])")
+	var/obj/structure/anvil/V
+	for (var/obj/structure/anvil/found in world)
+		if (found.name == "cave seed anvil")
+			V = found
+	check(V && V.z == 2 && storey_of(V) == -3, "the anvil from under the rock wall stands in a gallery of storey -3 ([V ? "[V.x],[V.y],[V.z] storey [storey_of(V)]" : "missing"])")
 	var/obj/item/sea_treasure_map/ruin/M = locate() in A
 	check(M && M.mark_z == 2, "the ruin map's X points at the surface ([M ? M.mark_z : "missing"])")
 	check(sea_storey_diving_on(), "diving is on the storeys")

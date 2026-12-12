@@ -436,9 +436,9 @@
 	value = 0
 	flammable = TRUE
 
-/obj/item/stack/material/leaves/fern/New()
-		..()
-		icon_state = pick("fernleaves1","fernleaves2")
+/obj/item/stack/material/leaves/fern/on_runtime_spawn() // First spawn only: a restored pile keeps its saved look.
+	..()
+	icon_state = pick("fernleaves1","fernleaves2")
 
 /obj/item/stack/material/tobacco_green
 	name = "fresh tobacco leaves"

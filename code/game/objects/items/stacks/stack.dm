@@ -31,8 +31,10 @@
 		stacktype = type
 	if (_amount)
 		amount = _amount
-	//Check if it should be merged on creation
-	if(merge)
+	//Check if it should be merged on creation. A pile restored from a save keeps its own
+	//saved amount and storey: merged here at its default amount, it would fold into a pile
+	//of another storey on the same tile and leave only one unit of itself behind.
+	if(merge && !persistence_saved_atom_construction)
 		//For every stack in location, repeat the code.
 		for(var/obj/item/stack/S in loc)
 			if(istype(S, src)) // If stack types match, we merge.
