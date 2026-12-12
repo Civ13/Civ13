@@ -177,8 +177,11 @@ var/ore_kit_waits = 0
 		ore_stack_click_case(H, T, 39, 50, 39, 50)
 		ore_stack_click_case(H, T, 50, 32, 50, 32)
 		ore_stack_click_case(H, T, 39, 32, 21, 50)
-		var/obj/item/stack/ore/uranium/random/find = new(locate(10, 10, 1), 50, FALSE)
+		// The roll happens on first spawn (on_runtime_spawn); an amount asked for keeps that amount.
+		var/obj/item/stack/ore/uranium/random/find = new(locate(10, 10, 1), 0, FALSE)
 		ore_kit_check(find.amount >= 1 && find.amount <= 25 && find.icon_state == "[initial(find.icon_state)][pile_suffix(find.amount, list(13, 25, 37))]", "random uranium draws its final rolled amount")
+		var/obj/item/stack/ore/uranium/random/asked = new(locate(11, 10, 1), 40, FALSE)
+		ore_kit_check(asked.amount == 40 && asked.icon_state == "[initial(asked.icon_state)][pile_suffix(asked.amount, list(13, 25, 37))]", "random uranium keeps an amount asked for")
 		ore_kit_checks(H, T)
 		ore_kit_check_diamond_piles(H, T)
 	catch(var/exception/e)
