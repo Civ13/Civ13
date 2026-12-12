@@ -436,8 +436,7 @@
 	value = 0
 	flammable = TRUE
 
-// First spawn only: a restored pile keeps the look it was saved with (restore_contract.dm).
-/obj/item/stack/material/leaves/fern/on_runtime_spawn()
+/obj/item/stack/material/leaves/fern/on_runtime_spawn() // First spawn only: a restored pile keeps its saved look.
 	..()
 	icon_state = pick("fernleaves1","fernleaves2")
 
