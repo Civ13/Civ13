@@ -143,9 +143,7 @@
 		storey_migration_count(report, "fitting_types", "[S.type]")
 		return TRUE
 	if (istype(AM, /obj/item))
-		var/obj/item/I = AM
-		I.forceMove(G)
-		I.loft_item_put_up(storey)
+		storey_migration_item_to(AM, G, storey) // storey_upper_migration.dm
 		report["items"]++
 		return TRUE
 	if (istype(AM, /obj/effect/decal))
@@ -201,6 +199,12 @@
 		.++
 	report["shaft_ladders"] += .
 
+/// Returns TRUE when AM is a fixed thing (a bed, kiln or mine support) a cell that can't move carries to a moved cell near it.
+/proc/cave_migration_carried(atom/movable/AM)
+	if (!(istype(AM, /obj/structure) || istype(AM, /obj/machinery)))
+		return FALSE
+	return !istype(AM, /obj/structure/multiz) && !istype(AM, /obj/structure/loft) && !istype(AM, /obj/structure/rock_face) && !cave_migration_vehicle(AM)
+
 /// Returns a moved cell of depth's level near x, y (within CAVE_MIGRATION_REACH), as list(surface tile, storey), or null.
 /proc/cave_migration_near(list/moved, x, y, depth)
 	for (var/r = 1 to CAVE_MIGRATION_REACH)
@@ -215,7 +219,7 @@
 
 /// Moves everything on the cave levels onto rock storeys of the surface. Returns the report.
 /proc/cave_migration_migrate()
-	var/list/report = list("floors" = 0, "floors_already_dug" = 0, "pools" = 0, "lava" = 0, "walls" = 0, "fittings" = 0, "items" = 0, "decals" = 0, "people" = list(), "bodies" = 0, "animals" = 0, "roofs_removed" = 0, "shafts" = 0, "shaft_floors" = 0, "shaft_ladders" = 0, "vehicle_tiles" = 0, "stuck_cells" = 0, "stuck_moved_near" = 0, "stuck_moved_up" = 0, "sea_layer_cells" = 0, "sea_layer_things" = 0)
+	var/list/report = list("floors" = 0, "floors_already_dug" = 0, "pools" = 0, "lava" = 0, "walls" = 0, "fittings" = 0, "items" = 0, "decals" = 0, "people" = list(), "bodies" = 0, "animals" = 0, "roofs_removed" = 0, "shafts" = 0, "shaft_floors" = 0, "shaft_ladders" = 0, "vehicle_tiles" = 0, "stuck_cells" = 0, "stuck_moved_near" = 0, "stuck_moved_up" = 0, "dropped_moved" = 0, "sea_layer_cells" = 0, "sea_layer_things" = 0)
 	var/list/caves = underground_levels()
 	var/surface = underground_surface_z()
 	report["surface_z"] = surface
@@ -333,7 +337,7 @@
 		for (var/atom/movable/AM in T)
 			if (storey_migration_ignored(AM) || QDELETED(AM) || AM.loc != T)
 				continue
-			if (!(ishuman(AM) || isliving(AM) || istype(AM, /obj/item) || istype(AM, /obj/structure/closet)))
+			if (!(ishuman(AM) || isliving(AM) || istype(AM, /obj/item) || cave_migration_carried(AM)))
 				if (!istype(AM, /obj/covers) && !istype(AM, /obj/roof) && !istype(AM, /obj/effect))
 					storey_migration_count(report, "left_behind", "[AM.type]")
 				continue
@@ -347,6 +351,16 @@
 					var/mob/living/human/H = AM
 					H.loft_wake_on(0)
 				report["stuck_moved_up"]++
+	// Anything a cell's own move dropped on it (planks from a floor taken up) follows to its gallery.
+	for (var/key in moved)
+		var/list/parts = splittext(key, ",")
+		var/turf/T = locate(text2num(parts[1]), text2num(parts[2]), caves[text2num(parts[3])])
+		var/list/spot = moved[key]
+		for (var/atom/movable/AM in T)
+			if (storey_migration_ignored(AM) || QDELETED(AM) || AM.loc != T || istype(AM, /obj/covers) || istype(AM, /obj/roof) || istype(AM, /obj/effect))
+				continue
+			if (cave_migration_place(AM, spot[1], spot[2], report))
+				report["dropped_moved"]++
 	// Rock faces close in every gallery; caverns stay shut until someone breaks in for real.
 	var/was_opening = rock_cavern_opening
 	rock_cavern_opening = TRUE

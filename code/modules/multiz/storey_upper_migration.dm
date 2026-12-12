@@ -86,6 +86,15 @@ var/global/storey_migration_holding = FALSE
 /proc/storey_migration_ignored(atom/movable/AM)
 	return istype(AM, /atom/movable/lighting_overlay) || istype(AM, /atom/movable/lighting_fullbright) || isobserver(AM) || istype(AM, /mob/new_player) || istype(AM, /obj/map_metadata) || istype(AM, /obj/effect/loft_ghost) || istype(AM, /obj/effect/loft_tread)
 
+/// Moves item I onto storey of surface tile G. It is up on that storey before it lands,
+/// so a pile does not fold into a pile of another storey already on G.
+/proc/storey_migration_item_to(obj/item/I, turf/G, storey)
+	if (storey)
+		I.loft_item_put_up(storey)
+	I.forceMove(G)
+	if (storey)
+		I.loft_item_put_up(storey)
+
 /// Returns TRUE when cover C is a stone, brick, clay, concrete or metal wall (a stone loft wall).
 /proc/storey_migration_hard(obj/covers/C)
 	return !(lowertext(C.material) in list("wood", "")) || istype(C, /obj/covers/cement_wall)
@@ -247,8 +256,7 @@ var/global/storey_migration_holding = FALSE
 					continue
 				if (istype(AM, /obj/item))
 					var/obj/item/I = AM
-					I.forceMove(G)
-					I.loft_item_put_up(storey)
+					storey_migration_item_to(I, G, storey)
 					report["items"]++
 					continue
 				if (istype(AM, /obj/effect/decal))
@@ -349,9 +357,7 @@ var/global/storey_migration_holding = FALSE
 				if (QDELETED(I) || I.loc != T || storey_migration_ignored(I))
 					continue
 				var/turf/G = locate(T.x, T.y, surface)
-				I.forceMove(G)
-				if (storey_structural_at(G, storey))
-					I.loft_item_put_up(storey)
+				storey_migration_item_to(I, G, storey_structural_at(G, storey) ? storey : 0)
 				report["loose_items_brought_down"]++
 				storey_migration_count(report, "loose_items_at", "[T.x],[T.y],[T.z] [I.type]")
 			TICK_CHECK

@@ -135,9 +135,7 @@
 			storey_migration_count(report, "fitting_types", "[O.type]")
 		return null
 	if (istype(AM, /obj/item))
-		var/obj/item/I = AM
-		I.forceMove(G)
-		I.loft_item_put_up(storey)
+		storey_migration_item_to(AM, G, storey) // storey_upper_migration.dm
 		report["items"]++
 		return null
 	if (istype(AM, /obj/effect/decal))
