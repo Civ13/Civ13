@@ -638,9 +638,15 @@ rock band: depth 1 to storey -3, 2 to -9, 3 to -17, 4 to -25
   breaks in. Undug rock is not moved: the seed makes it again.
 - A cell that can't move (under a wall of the land above, in the water column
   of a sea or lake, too deep) is counted under `stuck`; people, items and
-  crates on it go to the nearest moved cell of its level within 15 tiles, or up
-  to clear ground. Vehicles stay and are named. Gaia's sea layer is skipped
-  (slice 5b, below).
+  fixed things (beds, kilns, anvils, mine supports, crates) on it go to the
+  nearest moved cell of its level within 15 tiles, or up to clear ground.
+  Vehicles stay and are named. Gaia's sea layer is skipped (slice 5b, below).
+- Each item is put up on its storey before it lands, so a pile never folds into
+  a pile of another storey on the same tile. Anything a cell's own move drops
+  on it (planks from a floor taken up) follows to its gallery (`dropped_moved`).
+- A pile restored from a save keeps its saved amount: it does not merge on
+  creation, which used to fold it into any same-type pile on its tile at one
+  unit, whatever the storey.
 
 The levels stay until the underground level drop removes them (slice 5c, below).
 
