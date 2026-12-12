@@ -640,6 +640,10 @@ rock band: depth 1 to storey -3, 2 to -9, 3 to -17, 4 to -25
   of a sea or lake, too deep) is counted under `stuck`; people, items and
   fixed things (beds, kilns, anvils, mine supports, crates) on it go to the
   nearest moved cell of its level within 15 tiles, or up to clear ground.
+  A fixed thing with neither stays and is named under `left_behind`, so the
+  drop refuses until someone moves it. A person whose gallery a carried
+  fitting has just filled goes up to clear ground instead (`people_up`).
+  Cables join up where they land, as after the sea move.
   Vehicles stay and are named. Gaia's sea layer is skipped (slice 5b, below).
 - Each item is put up on its storey before it lands, so a pile never folds into
   a pile of another storey on the same tile. Anything a cell's own move drops
