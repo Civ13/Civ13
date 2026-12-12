@@ -2187,7 +2187,7 @@ var/global/world_save_notice_started = null
 		var/list/rows = list()
 		for(var/row in F.dir.Copy())
 			var/y = text2num(row)
-			if(!isnum(y) || "[y]" != row || y < 1 || y > world.maxy || y != round(y)) throw EXCEPTION("Sparse level row outside the world on z=[z]")
+			if(!isnum(y) || "[y]" != row || y < 1 || y > world.maxy || y != round(y)) throw EXCEPTION("Sparse level row outside the world on z=[z]: row \"[row]\" (maxy [world.maxy], file [F.name])")
 			rows[row] = TRUE
 		// Ascending order without a sort helper: the grids are small.
 		for(var/y = 1, y <= world.maxy, y++)
@@ -2196,7 +2196,7 @@ var/global/world_save_notice_started = null
 			var/list/present = list()
 			for(var/column in F.dir.Copy())
 				var/x = text2num(column)
-				if(!isnum(x) || "[x]" != column || x < 1 || x > world.maxx || x != round(x)) throw EXCEPTION("Sparse level column outside the world on z=[z]")
+				if(!isnum(x) || "[x]" != column || x < 1 || x > world.maxx || x != round(x)) throw EXCEPTION("Sparse level column outside the world on z=[z]: row [y], column \"[column]\" (maxx [world.maxx], file [F.name])")
 				present[column] = TRUE
 			var/list/columns = list()
 			for(var/x = 1, x <= world.maxx, x++)
