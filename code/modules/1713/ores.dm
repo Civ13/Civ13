@@ -351,11 +351,12 @@
 	..()
 	process_radioactivity()
 /obj/item/stack/ore/uranium/random
-	New()
-		..()
-		amount = rand(1,25)
-		if (!QDELETED(src))
-			update_icon()
+// First spawn only: a restored pile keeps its saved amount (restore_contract.dm).
+/obj/item/stack/ore/uranium/random/on_runtime_spawn()
+	..()
+	amount = rand(1,25)
+	if (!QDELETED(src))
+		update_icon()
 /obj/item/stack/ore/saltpeter
 	name = "saltpeter rock"
 	desc = "A yellowish cristal, consisting of potassium nitrate. A common precursor to many explosives, including gunpowder."
