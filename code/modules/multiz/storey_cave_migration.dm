@@ -134,11 +134,13 @@
 	M.update_sight()
 
 /// Moves movable AM from a cave cell onto storey on surface tile G, the way its kind goes. Returns TRUE when moved.
-/proc/cave_migration_place(atom/movable/AM, turf/G, storey, list/report)
+/proc/cave_migration_place(atom/movable/AM, turf/G, storey, list/report, list/cables = null)
 	if (istype(AM, /obj/structure) || istype(AM, /obj/machinery))
 		var/obj/S = AM
 		S.forceMove(G)
 		S.storey_fitting_put(storey)
+		if (cables && istype(S, /obj/structure/cable))
+			cables += S
 		report["fittings"]++
 		storey_migration_count(report, "fitting_types", "[S.type]")
 		return TRUE
@@ -154,7 +156,11 @@
 	if (ishuman(AM))
 		var/mob/living/human/H = AM
 		H.forceMove(G)
-		H.loft_wake_on(storey)
+		if (!H.loft_wake_on(storey) && storey)
+			// A gallery a carried fitting has just filled: the nearest clear ground instead.
+			H.forceMove(underground_migration_spot(G.x, G.y, G.z))
+			H.loft_wake_on(0)
+			report["people_up"]++
 		if (H.ckey)
 			var/list/people = report["people"]
 			people += H.ckey
@@ -219,7 +225,7 @@
 
 /// Moves everything on the cave levels onto rock storeys of the surface. Returns the report.
 /proc/cave_migration_migrate()
-	var/list/report = list("floors" = 0, "floors_already_dug" = 0, "pools" = 0, "lava" = 0, "walls" = 0, "fittings" = 0, "items" = 0, "decals" = 0, "people" = list(), "bodies" = 0, "animals" = 0, "roofs_removed" = 0, "shafts" = 0, "shaft_floors" = 0, "shaft_ladders" = 0, "vehicle_tiles" = 0, "stuck_cells" = 0, "stuck_moved_near" = 0, "stuck_moved_up" = 0, "dropped_moved" = 0, "sea_layer_cells" = 0, "sea_layer_things" = 0)
+	var/list/report = list("floors" = 0, "floors_already_dug" = 0, "pools" = 0, "lava" = 0, "walls" = 0, "fittings" = 0, "items" = 0, "decals" = 0, "people" = list(), "people_up" = 0, "bodies" = 0, "animals" = 0, "roofs_removed" = 0, "shafts" = 0, "shaft_floors" = 0, "shaft_ladders" = 0, "vehicle_tiles" = 0, "stuck_cells" = 0, "stuck_moved_near" = 0, "stuck_moved_up" = 0, "dropped_moved" = 0, "sea_layer_cells" = 0, "sea_layer_things" = 0)
 	var/list/caves = underground_levels()
 	var/surface = underground_surface_z()
 	report["surface_z"] = surface
@@ -255,6 +261,7 @@
 	var/list/moved = list()
 	var/list/stuck = list()
 	var/list/galleries = list()
+	var/list/cables = list()
 	for (var/depth = 1 to caves.len)
 		var/z = caves[depth]
 		var/storey = cave_migration_storey(depth)
@@ -315,7 +322,7 @@
 				report["walls"]++
 				qdel(C)
 			for (var/atom/movable/AM in rest)
-				if (!QDELETED(AM) && AM.loc == T && !cave_migration_place(AM, G, storey, report))
+				if (!QDELETED(AM) && AM.loc == T && !cave_migration_place(AM, G, storey, report, cables))
 					storey_migration_count(report, "left_behind", "[AM.type]")
 			TICK_CHECK
 	// Shafts, once every gallery they join is laid.
@@ -342,10 +349,14 @@
 					storey_migration_count(report, "left_behind", "[AM.type]")
 				continue
 			if (spot)
-				cave_migration_place(AM, spot[1], spot[2], report)
+				cave_migration_place(AM, spot[1], spot[2], report, cables)
 				report["stuck_moved_near"]++
 			else
 				var/turf/up = underground_migration_spot(T.x, T.y, surface)
+				if (!(ismob(AM) || istype(AM, /obj/item)) && !underground_migration_clear(up))
+					// No gallery near and no clear ground: it stays put and the drop refuses until someone moves it.
+					storey_migration_count(report, "left_behind", "[AM.type]")
+					continue
 				AM.forceMove(up)
 				if (ishuman(AM))
 					var/mob/living/human/H = AM
@@ -359,8 +370,15 @@
 		for (var/atom/movable/AM in T)
 			if (storey_migration_ignored(AM) || QDELETED(AM) || AM.loc != T || istype(AM, /obj/covers) || istype(AM, /obj/roof) || istype(AM, /obj/effect))
 				continue
-			if (cave_migration_place(AM, spot[1], spot[2], report))
+			if (cave_migration_place(AM, spot[1], spot[2], report, cables))
 				report["dropped_moved"]++
+	// Cables join up where they now lie, as after the sea move.
+	for (var/obj/structure/cable/C in cables)
+		if (!QDELETED(C))
+			C.link_end_neighbors(null, FALSE)
+	for (var/obj/structure/cable/C in cables)
+		if (!QDELETED(C))
+			C.rebuild_supply()
 	// Rock faces close in every gallery; caverns stay shut until someone breaks in for real.
 	var/was_opening = rock_cavern_opening
 	rock_cavern_opening = TRUE

@@ -15768,7 +15768,7 @@
 ":cave_migration_migrate": ["", "Moves everything on the cave levels onto rock storeys of the surface. Returns the report."],
 ":cave_migration_near": ["list/moved, x, y, depth", "Returns a moved cell of depth's level near x, y (within CAVE_MIGRATION_REACH), as list(surface tile, storey), or null."],
 ":cave_migration_open": ["turf/T", "Returns TRUE when cave cell T is open: formed, not rock, not the bedrock rim."],
-":cave_migration_place": ["atom/movable/AM, turf/G, storey, list/report", "Moves movable AM from a cave cell onto storey on surface tile G, the way its kind goes. Returns TRUE when moved."],
+":cave_migration_place": ["atom/movable/AM, turf/G, storey, list/report, list/cables = null", "Moves movable AM from a cave cell onto storey on surface tile G, the way its kind goes. Returns TRUE when moved."],
 ":cave_migration_refusal": ["turf/G, storey", "Returns why the cave cell under surface tile G can't become a gallery of storey, or null."],
 ":cave_migration_requested": ["", "Returns \"1\" or \"dry\" when the world was started with the cave migration option, or null."],
 ":cave_migration_run": ["dry = FALSE", "Runs the cave migration on a restored world, saves it unless dry, records a report and ends the world."],

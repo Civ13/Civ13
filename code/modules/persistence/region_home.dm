@@ -223,6 +223,9 @@ var/global/list/region_home_summoned = list()
 	// A bed afloat counts only at its owner's mooring (naval/floating_homes.dm).
 	if(!B || !B.valid_start_bed(H)) return FALSE
 	H.forceMove(get_turf(B))
+	// A bed on a cellar or cave storey puts them on that floor (storey_fittings.dm).
+	if(B.storey_fitting)
+		H.loft_wake_on(B.storey_fitting)
 	to_chat(H, SPAN_NOTICE("You start out beside your bed."))
 	return TRUE
 
