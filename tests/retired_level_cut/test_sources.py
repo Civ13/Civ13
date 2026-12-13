@@ -76,6 +76,32 @@ class RetiredLevelCutTests(unittest.TestCase):
         self.assertIn('del(world)', run)
         self.assertIn('#include "code\\modules\\multiz\\retired_level_cut.dm"', read('civ13.dme'))
 
+    def test_map_made_zones_take_the_cut_files_names(self):
+        # Saved "map:" zone names count cells from the file's bottom level; after the cut they must match the
+        # names the cut file gives its areas, or every boot retires the map's areas (a live cut failed on this).
+        source = read(CUT)
+        levels = body(source, '/proc/retired_level_cut_levels()')
+        self.assertLess(levels.index('storey_level_drop_apply(levels, surface, report)'),
+                        levels.index('retired_level_cut_zone_ids(cut, report)'))
+        ids = body(source, '/proc/retired_level_cut_zone_ids(levels_cut, list/report)')
+        for needle in ('world.maxx * world.maxy * levels_cut', 'findtext(id, "map:") != 1', 'anchor <= shift',
+                       'anchor - shift', 'which another zone keeps', 'report["zone_ids_moved"]'):
+            self.assertIn(needle, ids)
+        # Same anchor rule as the boot (zone_topology.dm): z counts from 1, cells row by row.
+        self.assertIn('((T.z - 1) * world.maxy + T.y - 1) * world.maxx + T.x', read('code/modules/persistence/zone_topology.dm'))
+
+    def test_roofs_never_put_a_cell_in_a_retired_area(self):
+        # new type(T) joins the first area of that type, even one a restore retired; the save then refuses it.
+        areas = read('code/game/area/areas.dm')
+        take = body(areas, '/proc/area_take_turf(area_type, turf/T)')
+        for needle in ('area_list | P.zone_restore.pending', 'for (var/area/A in candidates)', '!QDELETED(A) && !A.gcDestroyed', 'A.contents += T',
+                       'new area_type()', 'fresh.contents += T'):
+            self.assertIn(needle, take)
+        roofs = read('code/game/objects/roof_stuff.dm')
+        self.assertNotRegex(roofs, r'new ?/area|new current_area_type')
+        self.assertIn('area_take_turf(current_area_type, get_turf(src))', roofs)
+        self.assertEqual(roofs.count('area_take_turf(/area/caribbean/roofed/'), 8)
+
     def test_spots_keep_their_kind_and_land(self):
         parse = body(read(CUT), '/proc/retired_level_cut_parse(text)')
         # "f:gaia:3,4,2" (faith tiles) names its land after the kind tag.
