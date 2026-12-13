@@ -532,7 +532,8 @@
 /mob/living/human/proc/body_motion_crawl(duration)
 	if (!lying && !prone)
 		return FALSE
-	var/forward = (dir == WEST) ? -1 : 1
+	// Along the body toward the head (posture_transform()).
+	var/forward = (prone && posture_side == WEST) ? -1 : 1
 	var/list/keys = list()
 	for (var/i in 1 to max(1, round(duration / 6)))
 		keys += list(list(forward, 1, 0, 1, 2, QUAD_EASING | EASE_OUT))
