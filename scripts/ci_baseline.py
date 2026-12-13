@@ -3118,6 +3118,12 @@ SUITES = {
     'forbidden_patterns': {'files': ('tests/forbidden_patterns/test_forbidden_patterns.py',),
         'paths': ('tests/forbidden_patterns/', 'scripts/check_forbidden_patterns.py',
                   'tools/lint/forbidden_patterns_baseline.json'), 'shared_paths': ()},
+    # Scanner, rule and comparison contracts for scripts/check_player_text.py; stdlib only.
+    # The review of a change's own text is an advisory step of the baseline job,
+    # so game source changes do not select this suite.
+    'player_text': {'files': ('tests/player_text/test_player_text.py',),
+        'paths': ('tests/player_text/', 'scripts/check_player_text.py', 'tools/lint/player_text.json',
+                  'docs/player-text-check.md'), 'shared_paths': ()},
     # Dreamchecker output parsing and baseline ratchet; synthetic log, no download.
     'dreamchecker_lint': {'files': ('tests/dreamchecker_lint/test_dreamchecker_lint.py',),
         'paths': ('tests/dreamchecker_lint/', 'scripts/dreamchecker_lint.py', 'tools/lint/dreamchecker.json',
@@ -3750,6 +3756,10 @@ SUITES = {
         'paths': ('tests/log_wall_building/', 'code/game/objects/covers_types/log_wall_building.dm',
                   'code/game/objects/covers_types/cover_walltypes.dm', 'code/game/objects/building_insulation.dm',
                   'icons/obj/log_wall_build.dmi', 'tests/sprites/create_log_wall_build.py')},
+    'earth_building': {'files': ('tests/earth_building/test_earth_building.py',),
+        'paths': ('tests/earth_building/', 'code/modules/1713/earth_building.dm',
+                  'icons/obj/earth_building.dmi', 'tests/sprites/create_earth_building.py'),
+        'shared_paths': ('code/game/objects/building_insulation.dm', 'code/modules/1713/weather.dm')},
     'fire_smoke_breathing': {'files': ('tests/fire_smoke/test_breathing.py',),
         'paths': ('tests/fire_smoke/', 'code/modules/1713/fire_smoke.dm')},
     'firefighting': {'files': ('tests/firefighting/test_firefighting.py',),

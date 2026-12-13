@@ -99,6 +99,7 @@ when you skip the full preflight for a quick merge.
 ```bash
 python3 scripts/agent_preflight.py patterns          # forbidden patterns vs tools/lint/forbidden_patterns_baseline.json
 python3 scripts/agent_preflight.py patterns --write  # record a lowered count
+python3 scripts/agent_preflight.py text              # player-facing text this branch adds or edits (advisory)
 ```
 
 A new `spawn(`, `in world` loop, untyped `WWinput()` result or merge marker in
@@ -108,6 +109,12 @@ new code. The hosted `dreamchecker` job is advisory too: read its step summary
 when it warns, and lower `tools/lint/dreamchecker_baseline.json` with
 `python3 scripts/dreamchecker_lint.py check --receipt <ci-dreamchecker artifact>/dreamchecker.json --write`
 after fixing a category.
+
+`text` lists player-facing strings your branch adds or edits that need another
+look. Fix every `fix` line (wrong article, doubled word, missing space,
+developer wording) and reread every `review` line (closing one-liner, restated
+sentence, copy of existing text) against docs/player-text-check.md. It never
+fails the preflight.
 
 ## 4. Run the offline suites exactly as CI does
 

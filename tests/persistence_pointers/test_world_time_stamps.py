@@ -22,6 +22,8 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 
 # Reviewed: not a world.time stamp on that type, or deliberately left alone.
 REVIEWED = {
+    'dry_at': 'declared var/tmp on adobe bricks (earth_building.dm), so never saved; reloaded bricks are dry',
+    'wet_until': 'declared var/tmp on half-built cob walls (earth_building.dm), so never saved; a reloaded lift is firm',
     'loft_under_keyed_at': 'declared var/tmp on humans (loft_storeys.dm), so never saved',
     'hvac_next_crawl': 'declared var/tmp on humans (hvac_ducts.dm), so never saved',
     'hvac_next_bump': 'declared var/tmp on humans (hvac_ducts.dm), so never saved',
