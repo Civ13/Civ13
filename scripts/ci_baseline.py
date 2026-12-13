@@ -907,7 +907,14 @@ SUITES = {
     # Climbable scaffolding: frames and platforms up the outside of a building.
     'storey_scaffolding': {'files': ('tests/storey_scaffolding/test_sources.py',),
         'paths': ('tests/storey_scaffolding/', 'code/modules/multiz/storey_scaffolding.dm', 'icons/obj/scaffolding.dmi',
-            'tests/sprites/create_scaffolding.py')},
+            'tests/sprites/create_scaffolding.py'), 'shared_paths': (
+            'code/game/objects/tile_occupancy.dm',
+            'code/modules/multiz/storey_fittings.dm',
+            'code/modules/multiz/storey_npcs.dm',
+            'code/modules/research_tree/research_node.dm',
+            'config/craft_needs.json',
+            'config/crafting/material_recipes_global.txt',
+            'civ13.dme')},
     # Lifts through storeys and how many storeys each crane hauls.
     'storey_lifts': {'files': ('tests/storey_lifts/test_sources.py',),
         'paths': ('tests/storey_lifts/', 'code/modules/multiz/storey_lifts.dm'), 'shared_paths': (

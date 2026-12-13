@@ -54,6 +54,21 @@
 /obj/structure/loft_stairs/scaffold/top_turf()
 	return get_turf(src)
 
+// Animals don't climb scaffolding (storey_npcs.dm); saying so here keeps the
+// route planner (storey_routes.dm) from choosing it for them too.
+/obj/structure/loft_stairs/scaffold/climb_refusal(mob/living/H)
+	return scaffold_animal_refusal(H) || ..()
+
+/obj/structure/loft_stairs/scaffold/descent_refusal(mob/living/H)
+	return scaffold_animal_refusal(H) || ..()
+
+/// Returns why M, an animal, can't take scaffold frame S, or null.
+/obj/structure/loft_stairs/scaffold/proc/scaffold_animal_refusal(mob/living/M)
+	if (!istype(M, /mob/living/simple_animal))
+		return null
+	var/mob/living/simple_animal/A = M
+	return A.npc_storey_can_take(src) ? null : "Animals can't climb scaffolding."
+
 // The frame holds up the platform on its own tile (building_support_reach is 0).
 /obj/structure/loft_stairs/scaffold/building_support_tier()
 	return QDELETED(src) ? 0 : support_tier
@@ -172,6 +187,12 @@
 		for (var/obj/structure/loft_stairs/scaffold/F in T)
 			if (!QDELETED(F) && (F.storey == storey || F.from_storey == storey))
 				qdel(F)
+		// What else stood on it drops to the floor below, or the ground (as storey_fall does,
+		// which has already moved them when it is the way this platform goes).
+		var/landing = storey_fall_landing(T, storey)
+		for (var/obj/O in T)
+			if (!QDELETED(O) && O.storey_fitting == storey && (istype(O, /obj/structure) || istype(O, /obj/machinery)))
+				O.storey_fitting_put(landing)
 	return ..()
 
 // Its frame gave way: the sections over it come down first, then this one
@@ -195,8 +216,12 @@
 	var/from = user ? storey_of(user) : 0
 	if (from < 0)
 		return "You can't put up scaffolding down here."
-	if (from > 0 && (!loft_at(T, from) || loft_at(T, from).blocks))
-		return "Stand on a floor or a scaffold platform to build the next section."
+	if (from > 0)
+		if (!loft_at(T, from))
+			return "Stand on a floor or a scaffold platform to build the next section."
+		for (var/obj/structure/loft/L in T)
+			if (!QDELETED(L) && L.storey == from && L.blocks)
+				return "There is a wall in the way."
 	if (storey_ladder_under_roof(T, from)) // storey_levels_retired.dm
 		return "Scaffolding goes up under the open sky. Indoors, build loft stairs."
 	var/up = from + 1

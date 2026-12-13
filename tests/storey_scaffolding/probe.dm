@@ -135,6 +135,19 @@ var/storey_scaffolding_probe_checks = 0
 	scaffold_climb_down(ann)
 	storey_scaffolding_probe_assert(ann.loft_floor == p1 && isnull(f2.scaffold_dismantle_refusal()), "clear_top_can_come_down")
 
+	// A loft wall on the platform: no section up through it.
+	var/obj/structure/loft/wall/built/lw = new(T)
+	lw.storey = 1
+	storey_scaffolding_probe_assert(findtext(scaffold_build_refusal(T, wood, ann), "wall"), "not_up_through_a_loft_wall")
+	qdel(lw)
+
+	// A fitting on platform 2 drops to platform 1 when platform 2 goes.
+	var/obj/structure/closet/crate/box = new(T)
+	box.storey_fitting_put(2)
+	qdel(p2)
+	storey_scaffolding_probe_assert(box.storey_fitting == 1 && QDELETED(f2), "fitting_drops_a_storey")
+	qdel(box)
+
 	// Not through a wall.
 	var/turf/W = locate(9, 9, 1)
 	W.density = TRUE
@@ -143,7 +156,7 @@ var/storey_scaffolding_probe_checks = 0
 
 	// The bottom frame goes (a fire, a blast): the tower comes down, Ann falls to the ground.
 	qdel(f1)
-	storey_scaffolding_probe_assert(QDELETED(p1) && QDELETED(f2) && QDELETED(p2) && !loft_at(T, 1) && !loft_at(T, 2), "tower_comes_down")
+	storey_scaffolding_probe_assert(QDELETED(p1) && !loft_at(T, 1) && !loft_at(T, 2), "tower_comes_down")
 	storey_scaffolding_probe_assert(!ann.loft_floor && storey_of(ann) == 0, "ann_falls")
 	storey_scaffolding_probe_assert(loft_at(locate(6, 5, 1), 1), "neighbour_section_stays")
 
@@ -160,7 +173,9 @@ var/storey_scaffolding_probe_checks = 0
 
 	// Animals don't climb scaffolding.
 	var/mob/living/simple_animal/A = new(locate(20, 20, 1))
-	storey_scaffolding_probe_assert(!A.npc_storey_can_take(locate(/obj/structure/loft_stairs/scaffold) in locate(6, 5, 1)), "animals_dont_climb")
+	var/obj/structure/loft_stairs/scaffold/side = locate(/obj/structure/loft_stairs/scaffold) in locate(6, 5, 1)
+	storey_scaffolding_probe_assert(!A.npc_storey_can_take(side) && side.climb_refusal(A) && side.descent_refusal(A), "animals_dont_climb")
+	storey_scaffolding_probe_assert(isnull(side.climb_refusal(ann)), "people_climb")
 
 /world/New()
 	OpenPort("none")
