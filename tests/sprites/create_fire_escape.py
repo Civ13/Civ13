@@ -22,27 +22,36 @@ Six 32x32 states; the two ladder slides are played once with flick():
   drop_ladder     one direction. The counterweighted drop ladder let down to
                   the ground: two rails and rungs the full height of the tile,
                   a bracket bar with a sheave wheel across the head and the
-                  cable running over it to a small iron counterweight hanging
-                  at the right.
+                  cable running over it to a small iron counterweight drawn up
+                  under the sheave at the right.
   drop_ladder_up  one direction. The same ladder drawn up out of reach: only
-                  its bottom rungs and feet hang in the top third of the tile,
-                  held by a hooked catch at the left; the rest of the tile is
-                  empty. Its ladder is the foot of drop_ladder moved up 21px,
-                  pixel for pixel, so the two are one ladder.
+                  its bottom rung and feet hang in the top third of the tile,
+                  behind the same bracket bar and sheave, held by a hooked
+                  catch at the left. Its ladder is the foot of drop_ladder
+                  moved up 21px, pixel for pixel, so the two are one ladder.
+                  The counterweight has gone the other way: it hangs low at
+                  the right edge on a long cable. Nothing else is below the
+                  top third.
   drop_ladder_lowering
                   one direction, 4 frames of 1,1,0.5,0.5 ds, loop = 1. The
-                  ladder slides down out of the catch, quickening: the whole
-                  let-down picture (rails, rungs, feet, then the weight on its
-                  cable and last the head bracket and sheave) comes down
-                  through the head of the tile 2, 7, 13 and 19px of the 21px
-                  run, the bottom rung leading, while the catch lifts clear.
-                  The last frame is 2px short of drop_ladder; no bounce.
+                  ladder slides down out of the catch, quickening: rails,
+                  rungs and feet come down behind the fixed head bracket 2, 7,
+                  13 and 19px of the 21px run, the bottom rung leading, while
+                  the catch lifts clear and the counterweight climbs its cable
+                  toward the sheave. The last frame is 2px short of
+                  drop_ladder; no bounce.
   drop_ladder_raising
                   one direction, 5 frames of 1 ds, loop = 1. The way back,
-                  slow at first: the ladder rides up 1, 3, 7, 12 and 18px,
-                  its head gear leaving through the head of the tile, and the
+                  slow at first: the ladder rides up 1, 3, 7, 12 and 18px
+                  behind the head bracket, the counterweight sinks, and the
                   catch comes back down to take it. The last frame is 3px
                   short of drop_ladder_up.
+
+Every ladder picture is drawn in layers: the ladder, the catch, the fixed head
+bracket and sheave, then the cable and counterweight. The weight moves against
+the ladder on a scaled run, 17px for the ladder's 21px (rounded to the pixel),
+because an equal 21px would take it out of the bottom of the tile or up into
+the sheave.
 
 Every pixel is placed by this script from the fixed palettes below (Pillow
 only); no external or generated artwork. The painted iron ramp is sampled from
@@ -279,13 +288,24 @@ def feet(im, y):
         rect(im, x0, y, x0 + 3, y, IRON[3])
 
 
-def drop_ladder():
-    im = new()
-    ladder_rails(im, 4, 29)
+LADDER_RUN = 21                 # px the ladder travels between drawn up and let down
+CABLE_X = 27
+HEAD_ROWS = 6                   # the head bracket and sheave fill rows 0 .. 5 in every ladder picture
+WEIGHT_HIGH, WEIGHT_LOW = 7, 24  # top row of the counterweight: ladder let down, ladder drawn up
+WEIGHT_RUN = WEIGHT_LOW - WEIGHT_HIGH
+
+
+def ladder_layer(im, short):
+    """The ladder itself (rails, rungs, feet), short px above its place on the ground."""
+    ladder_rails(im, 4 - short, 29 - short)
     for y in range(8, 29, 5):
-        rung(im, y)
-    feet(im, 30)
-    # head bracket with the sheave and the counterweight on its cable
+        if y - short + 2 >= 0:
+            rung(im, y - short)
+    feet(im, 30 - short)
+
+
+def head_gear(im):
+    """The head bracket and its sheave wheel, bolted to the landing: the ladder slides behind them."""
     rect(im, 7, 1, 28, 4, OUT)
     rect(im, 8, 2, 27, 2, IRON[1])
     rect(im, 8, 3, 27, 3, IRON[4])
@@ -297,19 +317,29 @@ def drop_ladder():
     put(im, 24, 2, IRON[0])
     rect(im, 25, 2, 26, 3, IRON[6])
     put(im, 27, 4, IRON[5])
-    for y in range(6, 14):                     # cable
-        put(im, 27, y, IRON[2] if y % 2 else IRON[4])
-    rect(im, 25, 14, 29, 21, OUT)              # counterweight
-    rect(im, 26, 15, 28, 20, IRON[4])
-    rect(im, 26, 15, 26, 20, IRON[2])
-    rect(im, 26, 15, 28, 15, IRON[1])
-    put(im, 28, 20, IRON[6])
-    put(im, 27, 14, IRON[3])                   # its eye
-    return im
 
 
-LADDER_RUN = 21                 # px the ladder travels between drawn up and let down
-CABLE_X = 27
+def weight_top(short):
+    """Top row of the counterweight while the ladder is short px above the ground.
+
+    The weight goes the other way to the ladder: up under the sheave when the
+    ladder is down, low on a long cable when the ladder is up. Its run is
+    scaled, WEIGHT_RUN px for the ladder's LADDER_RUN, so that the weight stays
+    inside the tile at the bottom and clear of the sheave at the top.
+    """
+    return WEIGHT_HIGH + (short * WEIGHT_RUN * 2 + LADDER_RUN) // (LADDER_RUN * 2)
+
+
+def weight_layer(im, top):
+    """The cable from the sheave down to the counterweight, whose top row is top."""
+    for y in range(HEAD_ROWS, top):
+        put(im, CABLE_X, y, IRON[2] if y % 2 else IRON[4])
+    rect(im, 25, top, 29, top + 7, OUT)
+    rect(im, 26, top + 1, 28, top + 6, IRON[4])
+    rect(im, 26, top + 1, 26, top + 6, IRON[2])
+    rect(im, 26, top + 1, 28, top + 1, IRON[1])
+    put(im, 28, top + 6, IRON[6])
+    put(im, CABLE_X, top, IRON[3])             # its eye
 
 
 def catch(im, lift=0):
@@ -322,57 +352,35 @@ def catch(im, lift=0):
     rect(im, 6, 8 - lift, 9, 8 - lift, IRON[5])
 
 
-def cable_end(im):
-    """The cable drawn down at the right when the ladder is up; the weight is out of sight over the landing."""
-    for y in range(0, 5):
-        put(im, CABLE_X, y, IRON[2] if y % 2 else IRON[4])
-    rect(im, 26, 5, 28, 6, OUT)
-    put(im, 27, 5, IRON[3])
+def ladder_picture(short, lift=None):
+    """One ladder picture: the ladder short px above the ground, drawn in separate layers.
+
+    The ladder slides as one piece, so rails, rungs and feet keep their
+    spacing. The catch comes next, then the head bracket and sheave, which never
+    move and stand in front of both, and last the cable and the counterweight at
+    weight_top(short). lift is how far the catch is raised clear of the ladder,
+    None when it is out of sight.
+    """
+    im = new()
+    ladder_layer(im, short)
+    if lift is not None:
+        catch(im, lift)
+    head_gear(im)
+    weight_layer(im, weight_top(short))
+    return im
+
+
+def drop_ladder():
+    return ladder_picture(0)
 
 
 def drop_ladder_up():
-    im = new()
-    # the foot of the let-down ladder, LADDER_RUN px up: rungs and feet keep their places on the rails
-    ladder_rails(im, 0, 29 - LADDER_RUN)
-    for y in range(8, 29, 5):
-        if y - LADDER_RUN > 0:
-            rung(im, y - LADDER_RUN)
-    feet(im, 30 - LADDER_RUN)
-    catch(im)
-    cable_end(im)
-    return im
+    return ladder_picture(LADDER_RUN, 0)
 
 
 def ladder_slide(short, lift=None):
-    """One frame of the slide: the let-down ladder short px above its place on the ground.
-
-    The whole let-down picture moves as one piece through the head of the tile,
-    so rails, rungs and feet keep their spacing. The cable stays where it hangs:
-    it runs from the head of the tile (or the sheave, once that is in sight)
-    down to the weight, and while the weight is still above the cable's end
-    knob of the drawn-up picture, that knob shows under it. lift is how far the
-    catch is raised clear of the ladder, None once it is out of sight.
-    """
-    im = new()
-    down = drop_ladder()
-    for y in range(short, SIZE):
-        for x in range(SIZE):
-            px = down.getpixel((x, y))
-            if px[3]:
-                im.putpixel((x, y - short), px)
-    weight_top, weight_low = 14 - short, 21 - short
-    if weight_low < 6:                         # the cable's end still hangs below the weight
-        cable_end(im)
-        for y in range(0, weight_low + 1):     # the weight in front of the cable
-            for x in range(25, 30):
-                px = down.getpixel((x, y + short))
-                if px[3]:
-                    im.putpixel((x, y), px)
-    for y in range(max(0, 6 - short), weight_top):
-        put(im, CABLE_X, y, IRON[2] if y % 2 else IRON[4])
-    if lift is not None:
-        catch(im, lift)
-    return im
+    """One frame of a slide; see ladder_picture."""
+    return ladder_picture(short, lift)
 
 
 # (px short of the ground, catch lift or None, delay in ds) for each frame
@@ -466,9 +474,14 @@ def check_drawing(states):
     solid = sum(1 for a in deck.getchannel('A').tobytes() if a == 255)
     if not 500 <= solid <= 900:
         problems.append('landing: %d solid pixels, should read as an open floor' % solid)
-    up = by_name['drop_ladder_up'][0].getchannel('A').getbbox()
-    if up[3] > 11:
-        problems.append('drop_ladder_up: reaches row %d' % (up[3] - 1))
+    # drawn up, the ladder keeps to the top third; only the cable and the weight hang below, at the right edge
+    up = by_name['drop_ladder_up'][0].getchannel('A')
+    reach = up.crop((0, 0, 25, SIZE)).getbbox()
+    if reach[3] > 11:
+        problems.append('drop_ladder_up: the ladder reaches row %d' % (reach[3] - 1))
+    low = up.crop((0, 11, SIZE, SIZE)).getbbox()
+    if not low or low[0] < 25 or low[2] > 30:
+        problems.append('drop_ladder_up: something other than the cable and weight hangs below the top third')
     down = by_name['drop_ladder'][0].getchannel('A').getbbox()
     if down[1] > 1 or down[3] < 31:
         problems.append('drop_ladder: does not run the height of the tile')
@@ -481,27 +494,65 @@ def ladder_body(im):
     return [tuple(im.getpixel((x, y)) for x in range(11, 23)) for y in range(SIZE)]
 
 
+def measured_weight(im):
+    """Top row of the counterweight as drawn: the first row under the head gear that is wider than the cable."""
+    for y in range(HEAD_ROWS, SIZE):
+        if im.getpixel((25, y))[3]:
+            return y
+    return None
+
+
 def check_slides(states):
     """The two slides are one ladder moving one way, between the two still pictures."""
     problems = []
     still = stills(states)
-    down, up = ladder_body(still['drop_ladder'][0]), ladder_body(still['drop_ladder_up'][0])
-    if up[:SIZE - LADDER_RUN] != down[LADDER_RUN:]:
+    down_im, up_im = still['drop_ladder'][0], still['drop_ladder_up'][0]
+    down, up = ladder_body(down_im), ladder_body(up_im)
+    # the head bracket stands in front of the ladder in rows 0 .. HEAD_ROWS - 1, so the ladder is compared below it
+    if up[HEAD_ROWS:SIZE - LADDER_RUN] != down[HEAD_ROWS + LADDER_RUN:]:
         problems.append('drop_ladder_up: its ladder is not the foot of drop_ladder moved up %dpx' % LADDER_RUN)
+    head = lambda im: im.crop((7, 1, 29, HEAD_ROWS - 1)).tobytes()
+    sheave = lambda im: im.crop((23, 0, 29, HEAD_ROWS)).tobytes()
+    weight = lambda im, top: im.crop((25, top, 30, top + 8)).tobytes()
+    high, low = measured_weight(down_im), measured_weight(up_im)
+    if (high, low) != (WEIGHT_HIGH, WEIGHT_LOW) or low + 7 > SIZE - 1 or high < HEAD_ROWS + 1:
+        problems.append('counterweight: not up under the sheave when the ladder is down and low when it is up')
+    elif weight(down_im, high) != weight(up_im, low):
+        problems.append('counterweight: not the same weight in the two still pictures')
+    if head(down_im) != head(up_im) or sheave(down_im) != sheave(up_im):
+        problems.append('drop_ladder_up: its head bracket and sheave are not those of drop_ladder')
     for (name, frames, delays), steps, total in zip(states[-2:], (LOWERING, RAISING), (3, 5)):
+        lowering = name.endswith('lowering')
         shorts = [short for short, _, _ in steps]
-        if shorts != sorted(shorts, reverse=name.endswith('lowering')) or len(set(shorts)) != len(shorts):
+        if shorts != sorted(shorts, reverse=lowering) or len(set(shorts)) != len(shorts):
             problems.append('%s: the ladder does not keep moving one way' % name)
         if not all(0 < short < LADDER_RUN for short in shorts):
             problems.append('%s: a frame is no nearer than a still picture' % name)
         if sum(delays) != total:
             problems.append('%s: plays for %g ds, not %g' % (name, sum(delays), total))
-        ends = (LADDER_RUN - shorts[0], shorts[-1]) if name.endswith('lowering') else (shorts[0], LADDER_RUN - shorts[-1])
+        ends = (LADDER_RUN - shorts[0], shorts[-1]) if lowering else (shorts[0], LADDER_RUN - shorts[-1])
         if max(ends) > 3:
             problems.append('%s: starts or ends more than 3px from its still picture' % name)
-        for dirs, short in zip(frames, shorts):
-            if ladder_body(dirs[0])[:SIZE - short] != down[short:]:
+        tops = [measured_weight(dirs[0]) for dirs in frames]
+        # the weight goes against the ladder: it rises while the ladder lowers, and never stops or turns back
+        if None in tops or tops != sorted(tops, reverse=lowering) or len(set(tops)) != len(tops):
+            problems.append('%s: the counterweight does not keep moving against the ladder' % name)
+        elif not all(high < top < low for top in tops):
+            problems.append('%s: the counterweight leaves its run between the still pictures' % name)
+        else:
+            w_ends = (low - tops[0], tops[-1] - high) if lowering else (tops[0] - high, low - tops[-1])
+            if max(w_ends) > 3:
+                problems.append('%s: the counterweight starts or ends more than 3px from its still picture' % name)
+        for dirs, short, top in zip(frames, shorts, tops):
+            im = dirs[0]
+            if ladder_body(im)[HEAD_ROWS:SIZE - short] != down[HEAD_ROWS + short:]:
                 problems.append('%s: the frame %dpx short is not drop_ladder moved up' % (name, short))
+            if head(im) != head(down_im) or sheave(im) != sheave(down_im):
+                problems.append('%s: the head bracket or sheave moves in the frame %dpx short' % (name, short))
+            if top is not None and weight(im, top) != weight(down_im, high):
+                problems.append('%s: the counterweight changes in the frame %dpx short' % (name, short))
+            if any(not im.getpixel((CABLE_X, y))[3] for y in range(HEAD_ROWS, top or 0)):
+                problems.append('%s: the cable does not reach the weight in the frame %dpx short' % (name, short))
     return problems
 
 
