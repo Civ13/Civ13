@@ -11,7 +11,6 @@ import zlib
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / 'code/modules/1713/earth_building.dm').read_text(encoding='utf-8')
 INSULATION = (ROOT / 'code/game/objects/building_insulation.dm').read_text(encoding='utf-8')
-SHEETS = (ROOT / 'code/modules/materials/material_sheets.dm').read_text(encoding='utf-8')
 DMI = ROOT / 'icons/obj/earth_building.dmi'
 
 
@@ -47,8 +46,8 @@ class EarthBuildingTests(unittest.TestCase):
         self.assertFalse(named - states, f'missing sprite states: {sorted(named - states)}')
 
     def test_straw_on_clay_reaches_the_mixer(self):
-        attack = SHEETS.split('/obj/item/stack/material/clay/attackby(', 1)[1].split('\n/', 1)[0]
-        self.assertIn('earth_building_mix(src, W, user)', attack)
+        attack = SOURCE.split('/obj/item/stack/material/straw/attackby(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('earth_building_mix(W, src, user)', attack)
 
     def test_materials_trade_off(self):
         ins = lambda n: material_value('building_insulation_material', n)

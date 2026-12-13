@@ -1,6 +1,6 @@
 // Cob and adobe: earthen walls from clay and straw, no kiln needed.
 //
-// Hit a clay lump with straw (one of each) to make either:
+// Hit straw with a clay lump (one of each) to make either:
 // - cob mix, piled straight onto the wall in lifts. Each lift has to firm up
 //   before the next goes on, and cannot be laid in the rain under open sky.
 // - wet adobe bricks, which dry by themselves after a few minutes (not while
@@ -18,6 +18,9 @@
 #define COB_LIFT_DRY (90 SECONDS)
 /// How long fresh adobe bricks take to dry.
 #define ADOBE_BRICK_DRY (5 MINUTES)
+/// Counted seasons a limewashed earth wall lasts; the same as a dirt wall
+/// (CONSTRUCTION_EARTH_SEASONS, checked by tests/earth_building/probe.dm).
+#define EARTH_WALL_SEASONS 128
 
 /// Whether rain falls straight onto T.
 /proc/earth_building_rained_on(turf/T)
@@ -47,6 +50,11 @@
 		new /obj/item/weapon/cob_mix(T)
 		to_chat(user, SPAN_NOTICE("You knead a heap of cob, ready to pile onto a wall."))
 	return TRUE
+
+/obj/item/stack/material/straw/attackby(obj/item/W, mob/user)
+	if (istype(W, /obj/item/stack/material/clay) && earth_building_mix(W, src, user))
+		return
+	return ..()
 
 // ---- materials ----------------------------------------------------------
 
@@ -183,10 +191,10 @@
 
 // Earth weathers like a dirt wall, twice as fast while bare.
 /obj/covers/cob_wall/seasonal_construction_lifetime()
-	return wall && !incomplete ? CONSTRUCTION_EARTH_SEASONS : 0
+	return wall && !incomplete ? EARTH_WALL_SEASONS : 0
 
 /obj/covers/adobe_wall/seasonal_construction_lifetime()
-	return wall && !incomplete ? CONSTRUCTION_EARTH_SEASONS : 0
+	return wall && !incomplete ? EARTH_WALL_SEASONS : 0
 
 /obj/covers/cob_wall/seasonal_construction_rate()
 	return ..() * (home_finished() ? 1 : 2)
@@ -316,3 +324,4 @@
 #undef EARTH_MIX_STRAW
 #undef COB_LIFT_DRY
 #undef ADOBE_BRICK_DRY
+#undef EARTH_WALL_SEASONS
