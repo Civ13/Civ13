@@ -67,7 +67,7 @@ class JoinedWindowSources(unittest.TestCase):
         self.assertLess(body.index('joined_window_at_corner(C)'), body.index('do_after(user, 80, C)'))
         self.assertLess(body.index('Something already fills'), body.index('do_after(user, 80, C)'))
         # The frame goes in before the wall goes, so a roof never loses its support.
-        self.assertLess(body.index('new frame_type(site)'), body.index('qdel(C)'))
+        self.assertLess(body.index('new frame_type(site, heights[pick])'), body.index('qdel(C)'))
 
     def test_shatter_and_crowbar_keep_the_family_and_sill(self):
         source = SOURCE.read_text(encoding='utf-8')
