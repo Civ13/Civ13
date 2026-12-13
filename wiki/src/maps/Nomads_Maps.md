@@ -178,7 +178,7 @@ Europe has hills: slopes are shaded, climbing is slower and descending quicker, 
 
 Europe is a persistent land. Roofs carry up to four floors and planes fly over the land.
 
-Under Europe lies solid rock. Use a shovel to dig a tunnel down and the rock opens up as you dig, with open pockets and veins of hard rock; a tunnel dug up from below comes out on the surface (see [Digging down](../guides/Guide_to_Resource_Extraction.md#digging-down)).
+Under Europe lies solid rock. Dig a cellar with a shovel, then cut steps down into the rock with a pickaxe, storey by storey (see [Digging down](../guides/Guide_to_Resource_Extraction.md#digging-down)).
 
 Section of Nomads_World project (1/4)
 
@@ -225,7 +225,7 @@ Full-resolution layers: <a href="https://github.com/civ13/civ13-wiki/releases/do
 </figcaption>
 </figure>
 
-Asia is a persistent land. Roofs carry up to four floors, planes fly over the land, and mined-out mountain floor keeps giving stone and regrowing ore seams, as on [North and South America](The_Americas.md). Crops, mushrooms and wild seeds follow climate and season, as on Gaia and Europe. Like Europe, Asia starts with only the surface: the first time someone uses a shovel to dig a tunnel down, a cave level forms underneath the whole land, and later tunnels lead into the same caves.
+Asia is a persistent land. Roofs carry up to four floors, planes fly over the land, and mined-out mountain floor keeps giving stone and regrowing ore seams, as on [North and South America](The_Americas.md). Crops, mushrooms and wild seeds follow climate and season, as on Gaia and Europe. As under every land, the rock under Asia is dug storey by storey from a cellar (see [Digging down](../guides/Guide_to_Resource_Extraction.md#digging-down)).
 
 Asia has hills: slopes are shaded, climbing is slower and descending quicker, and built floors level the ground. They work as on [North and South America](The_Americas.md#hills).
 
