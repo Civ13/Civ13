@@ -520,6 +520,7 @@ RECIPE: /material/electronics/,punch card assembler,/obj/structure/punch_assembl
 //*****************| ELECTRONICS RADIO & COMMUNICATION |***************************
 
 RECIPE: /material/electronics/,telephone,/obj/item/weapon/telephone,2,120,1,1,none,100,0,0,8,null
+RECIPE: /material/electronics/,telephone switchboard,/obj/item/weapon/telephone/switchboard,5,150,1,1,none,100,0,0,8,null
 RECIPE: /material/electronics/,radio transmitter,/obj/structure/radio/transmitter,6,150,1,1,none,105,0,0,8,null
 RECIPE: /material/electronics/,radio receiver,/obj/structure/radio,3,80,1,1,none,105,0,0,8,null
 RECIPE: /material/electronics/,2-way radio,/obj/structure/radio/transmitter_receiver,10,150,1,1,none,137,0,0,8,null
