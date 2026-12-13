@@ -69,7 +69,7 @@
 
 /obj/item/weapon/sledgehammer/iron/sledgehammer
 	name = "Iron Sledgehammer"
-	desc = "A Iron sledgehammer, very heavy, but good for crushing things."
+	desc = "An Iron sledgehammer, very heavy, but good for crushing things."
 	icon = 'icons/obj/weapons.dmi'
 	icon_state = "iron_sledgehammer"
 	item_state = "Iron_sledgehammer"

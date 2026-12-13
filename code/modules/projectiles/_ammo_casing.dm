@@ -53,7 +53,7 @@
 
 /obj/item/ammo_casing/arrow/gods
 	name = "gods finger"
-	desc = "A arrow that radiates holy wrath."
+	desc = "An arrow that radiates holy wrath."
 	icon = 'icons/obj/weapons.dmi'
 	icon_state = "arrow_god"
 	projectile_type = /obj/item/projectile/arrow/arrow/fire/gods
@@ -89,7 +89,7 @@
 
 /obj/item/ammo_casing/arrow/iron
 	name = "iron arrow"
-	desc = "An arrow with a iron tip."
+	desc = "An arrow with an iron tip."
 	icon_state = "arrow_iron"
 	projectile_type = /obj/item/projectile/arrow/arrow/iron
 	weight = 0.16
@@ -146,28 +146,28 @@
 
 /obj/item/ammo_casing/bolt/flint
 	name = "flint bolt"
-	desc = "An bolt with a flint tip."
+	desc = "A bolt with a flint tip."
 	icon_state = "bolt_flint"
 	projectile_type = /obj/item/projectile/arrow/bolt/flint
 	weight = 0.15
 
 /obj/item/ammo_casing/bolt/stone
 	name = "stone bolt"
-	desc = "An bolt with a stone tip."
+	desc = "A bolt with a stone tip."
 	icon_state = "bolt_stone"
 	projectile_type = /obj/item/projectile/arrow/bolt/stone
 	weight = 0.17
 
 /obj/item/ammo_casing/bolt/sandstone
 	name = "sandstone bolt"
-	desc = "An bolt with a sandstone tip."
+	desc = "A bolt with a sandstone tip."
 	icon_state = "bolt_sandstone"
 	projectile_type = /obj/item/projectile/arrow/bolt/sandstone
 	weight = 0.17
 
 /obj/item/ammo_casing/bolt/copper
 	name = "copper bolt"
-	desc = "An bolt with a copper tip."
+	desc = "A bolt with a copper tip."
 	icon_state = "bolt_copper"
 	projectile_type = /obj/item/projectile/arrow/bolt/copper
 	weight = 0.16
@@ -181,7 +181,7 @@
 
 /obj/item/ammo_casing/bolt/iron
 	name = "iron bolt"
-	desc = "A crossbow bolt with a iron tip."
+	desc = "A crossbow bolt with an iron tip."
 	icon_state = "bolt_iron"
 	projectile_type = /obj/item/projectile/arrow/bolt/iron
 	weight = 0.17
@@ -305,32 +305,32 @@
 
 /obj/item/stack/arrowhead/stone
 	name = "stone arrowhead"
-	desc = "Attach it to a arrow shaft."
+	desc = "Attach it to an arrow shaft."
 	icon_state = "stone_arrowhead"
 
 /obj/item/stack/arrowhead/copper
 	name = "copper arrowhead"
-	desc = "Attach it to a arrow shaft."
+	desc = "Attach it to an arrow shaft."
 	icon_state = "copper_arrowhead"
 
 /obj/item/stack/arrowhead/iron
 	name = "iron arrowhead"
-	desc = "Attach it to a arrow shaft."
+	desc = "Attach it to an arrow shaft."
 	icon_state = "iron_arrowhead"
 
 /obj/item/stack/arrowhead/bronze
 	name = "bronze arrowhead"
-	desc = "Attach it to a arrow shaft."
+	desc = "Attach it to an arrow shaft."
 	icon_state = "bronze_arrowhead"
 
 /obj/item/stack/arrowhead/steel
 	name = "steel arrowhead"
-	desc = "Attach it to a arrow shaft."
+	desc = "Attach it to an arrow shaft."
 	icon_state = "steel_arrowhead"
 
 /obj/item/stack/arrowhead/vial
 	name = "vial arrowhead"
-	desc = "Attach it to a arrow shaft."
+	desc = "Attach it to an arrow shaft."
 	icon_state = "vial_arrowhead"
 
 //Ammo with gunpoweder

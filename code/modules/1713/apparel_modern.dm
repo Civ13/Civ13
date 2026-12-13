@@ -597,7 +597,7 @@
 
 /obj/item/clothing/under/us_uni/us_lightuni_modern
 	name = "U.S. Army training uniform"
-	desc = "An informal outfit made of OCP pattern trousers and a olive drab shirt."
+	desc = "An informal outfit made of OCP pattern trousers and an olive drab shirt."
 	icon_state = "us_lightuni_modern"
 	item_state = "us_lightuni_modern"
 	body_parts_covered = UPPER_TORSO|LOWER_TORSO|LEGS
@@ -1474,7 +1474,7 @@
 
 /obj/item/clothing/under/tacti
 	name = "tactical outfit"
-	desc = "A outfit used by tactical units."
+	desc = "An outfit used by tactical units."
 	icon_state = "tacti"
 	item_state = "tacti"
 	body_parts_covered = UPPER_TORSO|LOWER_TORSO|LEGS|ARMS

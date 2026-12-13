@@ -151,7 +151,8 @@ Everything tunable is in `tools/lint/player_text.json`:
   `case_sensitive` turns off case folding.
 - `allow`: text that is fine as written. Each row needs the `text`, the `rules`
   it is excused from and a `reason`. Matching ignores case, spacing and
-  punctuation. A test fails when an allowed text no longer exists, so the list
+  punctuation, and `[...]` stands for an embedded expression, as it does in the
+  report. A test fails when an allowed text no longer exists, so the list
   cannot collect dead rows.
 - `exclude_paths` and `exclude_contexts`: folders and call names whose strings
   players never see.

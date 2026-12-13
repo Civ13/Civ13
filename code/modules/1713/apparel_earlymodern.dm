@@ -662,31 +662,31 @@
 
 /obj/item/clothing/under/expensive
 	name = "shirt outfit"
-	desc = "An outfit composed of a expensive white shirt and black trousers."
+	desc = "An outfit composed of an expensive white shirt and black trousers."
 	icon_state = "bman"
 	item_state = "bman"
 
 /obj/item/clothing/under/expensive/green
 	name = "green tie shirt outfit"
-	desc = "An outfit composed of a expensive white shirt and black trousers, with a green tie."
+	desc = "An outfit composed of an expensive white shirt and black trousers, with a green tie."
 	icon_state = "bman_green"
 	item_state = "bman_green"
 
 /obj/item/clothing/under/expensive/blue
 	name = "blue tie shirt outfit"
-	desc = "An outfit composed of a expensive white shirt and black trousers, with a blue tie."
+	desc = "An outfit composed of an expensive white shirt and black trousers, with a blue tie."
 	icon_state = "bman_blue"
 	item_state = "bman_blue"
 
 /obj/item/clothing/under/expensive/red
 	name = "red tie shirt outfit"
-	desc = "An outfit composed of a expensive white shirt and black trousers, with a red tie."
+	desc = "An outfit composed of an expensive white shirt and black trousers, with a red tie."
 	icon_state = "bman_red"
 	item_state = "bman_red"
 
 /obj/item/clothing/under/expensive/yellow
 	name = "yellow tie shirt outfit"
-	desc = "An outfit composed of a expensive white shirt and black trousers, with a yellow tie."
+	desc = "An outfit composed of an expensive white shirt and black trousers, with a yellow tie."
 	icon_state = "bman_yellow"
 	item_state = "bman_yellow"
 
@@ -766,19 +766,19 @@
 
 /obj/item/clothing/under/pmc
 	name = "pmc outfit"
-	desc = "A outfit used by PMC units."
+	desc = "An outfit used by PMC units."
 	icon_state = "pmc"
 	item_state = "pmc"
 
 /obj/item/clothing/under/mafia
 	name = "fancy outfit"
-	desc = "A outfit that is expensive and has style."
+	desc = "An outfit that is expensive and has style."
 	icon_state = "mafia"
 	item_state = "mafia"
 
 /obj/item/clothing/under/engi
 	name = "worker outfit"
-	desc = "A outfit used by construction workers."
+	desc = "An outfit used by construction workers."
 	icon_state = "engi"
 	item_state = "engi"
 
@@ -819,7 +819,7 @@
 
 /obj/item/clothing/under/constable
 	name = "constable outfit"
-	desc = "An black outfit used by enforcers of the law."
+	desc = "A black outfit used by enforcers of the law."
 	icon_state = "constable"
 	item_state = "constable"
 
@@ -831,7 +831,7 @@
 
 /obj/item/clothing/under/blacktango
 	name = "black dress"
-	desc = "An dress used by fancy woman."
+	desc = "A dress used by fancy woman."
 	icon_state = "black_tango_alt_s"
 	item_state = "black_tango_alt_s"
 
@@ -863,31 +863,31 @@
 
 /obj/item/clothing/under/tradwife
 	name = "blue traditional dress"
-	desc = "A early 20th century style dress made to be well fitting, often worn by housewives"
+	desc = "An early 20th century style dress made to be well fitting, often worn by housewives"
 	icon_state = "tradwife_blue"
 	item_state = "tradwife_blue"
 
 /obj/item/clothing/under/tradwife/yellow
 	name = "yellow traditional dress"
-	desc = "A early 20th century style dress made to be well fitting, often worn by housewives"
+	desc = "An early 20th century style dress made to be well fitting, often worn by housewives"
 	icon_state = "tradwife_yellow"
 	item_state = "tradwife_yellow"
 
 /obj/item/clothing/under/tradwife/orange
 	name = "orange traditional dress"
-	desc = "A early 20th century style dress made to be well fitting, often worn by housewives"
+	desc = "An early 20th century style dress made to be well fitting, often worn by housewives"
 	icon_state = "tradwife_orange"
 	item_state = "tradwife_orange"
 
 /obj/item/clothing/under/tradwife/purple
 	name = "purple traditional dress"
-	desc = "A early 20th century style dress made to be well fitting, often worn by housewives"
+	desc = "An early 20th century style dress made to be well fitting, often worn by housewives"
 	icon_state = "tradwife_purple"
 	item_state = "tradwife_purple"
 
 /obj/item/clothing/under/tradwife/red
 	name = "red traditional dress"
-	desc = "A early 20th century style dress made to be well fitting, often worn by housewives"
+	desc = "An early 20th century style dress made to be well fitting, often worn by housewives"
 	icon_state = "tradwife_red"
 	item_state = "tradwife_red"
 

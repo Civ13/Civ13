@@ -25,7 +25,7 @@ FROZEN = {
                     ('desc', 'Choose a description for this sign:', 'text', '', 'An empty sign.')],
     'signpost': [('west', 'Add a West sign? Leave empty to not add one.', 'text', '', ''),
                  ('north', 'Add a North sign? Leave empty to not add one.', 'text', '', ''),
-                 ('east', 'Add a East sign? Leave empty to not add one.', 'text', '', ''),
+                 ('east', 'Add an East sign? Leave empty to not add one.', 'text', '', ''),
                  ('south', 'Add a South sign? Leave empty to not add one.', 'text', '', '')],
     'locked_door': [('name', 'Choose a name for the door:', 'text', '', 'Locked')],
     'tin_can': [('name', 'Choose a brand for this can:', 'text', '', ''),

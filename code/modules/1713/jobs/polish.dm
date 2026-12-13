@@ -371,7 +371,7 @@
 	var/obj/item/clothing/accessory/armband/poland/white = new /obj/item/clothing/accessory/armband/poland(null)
 	uniform.attackby(white, H)
 
-	H.add_note("Role", "You are a <b>[title]</b>, you are a inexperienced pole who decided to join the uprising,use teamwork and ambushes in order to destroy the fascists! Follow your <b>Squad Leader's</b> orders!")
+	H.add_note("Role", "You are a <b>[title]</b>, you are an inexperienced pole who decided to join the uprising,use teamwork and ambushes in order to destroy the fascists! Follow your <b>Squad Leader's</b> orders!")
 	give_random_name(H)
 	apply_job_stats(H)
 	return TRUE

@@ -66,7 +66,7 @@
 
 /obj/item/clothing/mask/owl
 	name = "owl mask"
-	desc = "A plastic mask in the form of a all seeing owl."
+	desc = "A plastic mask in the form of an all seeing owl."
 	icon_state = "owl"
 	item_state = "owl"
 	flags_inv = HIDEFACE

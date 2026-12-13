@@ -234,7 +234,7 @@
 
 /obj/structure/gate/blast
 	name = "blast door"
-	desc = "An thick steel blast door."
+	desc = "A thick steel blast door."
 	icon = 'icons/obj/doors/material_doors.dmi'
 	icon_state = "blast"
 	anchored = TRUE
@@ -247,7 +247,7 @@
 
 /obj/structure/gate/blast/open
 	name = "blast door"
-	desc = "An thick steel blast door."
+	desc = "A thick steel blast door."
 	icon = 'icons/obj/doors/material_doors.dmi'
 	icon_state = "blastopen"
 	opacity = FALSE

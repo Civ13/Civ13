@@ -31,7 +31,7 @@
 
 /obj/item/clothing/head/peakyblinder
 	name = "flat cap"
-	desc = "It's an common cap."
+	desc = "It's a common cap."
 	icon_state = "peakyblindercap"
 	item_state = "peakyblindercap"
 	siemens_coefficient = 2.0
@@ -39,7 +39,7 @@
 
 /obj/item/clothing/head/peakyblinderblade
 	name = "flat cap"
-	desc = "It's an common cap. Has razor blades in it."
+	desc = "It's a common cap. Has razor blades in it."
 	icon_state = "peakyblindercap"
 	item_state = "peakyblindercap"
 	siemens_coefficient = 2.0

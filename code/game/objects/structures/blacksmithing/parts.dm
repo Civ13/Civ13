@@ -3,7 +3,7 @@
 	name = "weapon part"
 	icon = 'icons/obj/metallurgy.dmi'
 	icon_state = "crude_axehead"
-	desc = "A unfinished weapon part."
+	desc = "An unfinished weapon part."
 	flags = CONDUCT
 	sharp = TRUE
 	edge = TRUE
