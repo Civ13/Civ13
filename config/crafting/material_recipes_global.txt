@@ -3810,6 +3810,7 @@ RECIPE: /material/concrete/,concrete pole,/obj/structure/power_point/pole/concre
 RECIPE: /material/iron/,fuse box,/obj/structure/power_protection,2,40,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,circuit breaker,/obj/structure/power_protection/breaker,6,120,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,isolator switch,/obj/structure/power_protection/isolator,4,80,1,1,none,105,0,0,8,null
+RECIPE: /material/brass/,synchroscope,/obj/structure/synchroscope,4,80,1,1,none,105,0,0,8,null
 RECIPE: /material/aluminium/,high-voltage cable coil (10m),/obj/item/stack/cable_coil/high_voltage,4,60,0,1,electrical,105,0,0,8,null
 RECIPE: /material/steel/,transmission pylon,/obj/structure/power_point/pole/pylon,12,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,substation transformer,/obj/structure/civ_generator/power_converter/transformer/substation,30,400,1,1,none,105,0,0,8,null
