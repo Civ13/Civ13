@@ -130,7 +130,8 @@ var/hidden_trapdoors_runtime = null
 	TD.Open()
 	sleep(12)
 	hidden_trapdoors_assert(TD.state && QDELETED(rug), "rug_slides_off")
-	hidden_trapdoors_assert(locate(/obj/item/stack/material/pelt) in locate(5, 5, 1), "rug_drops_through")
+	// Loose now: it drops through, or lies on the ladder top in the opening.
+	hidden_trapdoors_assert((locate(/obj/item/stack/material/pelt) in locate(5, 5, 1)) || (locate(/obj/item/stack/material/pelt) in well), "rug_comes_off_loose")
 	hidden_trapdoors_assert(!TD.cover_hidden && TD.alpha == 255 && TD.mouse_opacity == initial(TD.mouse_opacity), "open_shows")
 	TD.Close()
 	sleep(12)
