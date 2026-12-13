@@ -22,6 +22,7 @@
 	icon = 'icons/obj/transmission.dmi'
 	icon_state = "dynamo"
 	min_age = 5
+	power_current = POWER_DC
 	flammable = FALSE
 	drive_draw = 0 // its field while switched on, nothing while off
 	var/field = 4 // draw while switched on: half a kilowatt a unit

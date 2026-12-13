@@ -39,3 +39,34 @@ wiring, barriers and movement, failed demand expiry, sustained shortage alarms,
 and preemption versus an oversized request. Run only through the authorized
 isolated runner. The normal repository checks and pinned compiler can be used
 without launching a world.
+
+## Current
+
+Every grid carries direct current (DC) or alternating current (AC), decided by
+its live sources (`machinery/power_current.dm`). Dynamos, cells, lead-acid
+storage, solar panels, small wind chargers, waterwheel generators, fuel cells
+and radioisotope generators give DC. Alternators, steam and hydro turbines,
+utility wind turbines and reactor plants give AC. An engine cabled straight to
+a grid drives a dynamo unless its generator is swapped to an alternator (a
+right-click verb while it is stopped). Lithium-ion banks, interconnectors and
+vehicle shore inlets follow their grid.
+
+The kind with the most live output wins; ties go to AC. Sources of the other
+kind stay connected but idle, are not billed for fuel, and the cable, meter
+and their own examine say so. DC storage on an AC grid neither discharges nor
+charges.
+
+Consumers run on either kind unless they set `power_current_need`. Electrolysis
+(electroplating bath, electrolysis tank, chlor-alkali cell) needs DC. A load of
+the wrong kind is refused and loses any reservation when the grid changes kind;
+this is not counted as a shortage.
+
+A converter (`machinery/power_conversion.dm`) joins two grids of different
+kinds: its output is the cable on its own tile, its input the cable on the tile
+behind it, and it cuts the direct link between the two. Once a second it asks
+the input grid's spare generation, or discharging storage, for what the output
+grid wants beyond its other sources plus a small standing offer, and publishes
+that times its efficiency. The motor-generator set (85%, 50 kW) runs either
+way (Alt-click to swap); the rotary converter (90%, 200 kW) turns AC into DC.
+
+Fixture: `tests/power_current/` (README has the command).

@@ -93,6 +93,7 @@ var/global/list/plating_base_materials = list("iron", "steel", "bronze", "brass"
 	not_disassemblable = FALSE
 	flags = NOREACT
 	powerneeded = 3
+	power_current_need = POWER_DC // plating runs one way: direct current only
 	var/anode = null // metal id of the hung sheet
 	var/tmp/progress = 0
 
@@ -286,6 +287,7 @@ var/global/list/plating_base_materials = list("iron", "steel", "bronze", "brass"
 	var/obj/item/I = workpiece()
 	if (I)
 		to_chat(user, SPAN_NOTICE("\The [I] is in the bath, [round(100 * progress / PLATING_STEPS)]% coated[powered ? "" : ", waiting for power"]."))
+	consumer_current_examine(user)
 
 // Pipes may top the bath up with sulphuric acid.
 /obj/structure/plating_bath/fluid_demand_tier()

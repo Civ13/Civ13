@@ -53,6 +53,7 @@
 	base_state = "electrolysis_tank"
 	icon_state = "electrolysis_tank"
 	powerneeded = 6
+	power_current_need = POWER_DC // electrolysis needs direct current
 	water_capacity = 120
 	var/salt = 0
 
