@@ -587,7 +587,8 @@ class TrainPlatformSourceTests(unittest.TestCase):
         self.assertIn('if (!P.braced)', crane)
         # The hoists share one reach hook; only the rail crane slings at a distance.
         self.assertIn('/obj/structure/workshop_machine/shear_legs/proc/sling_reach()\n\treturn 1', lifting)
-        self.assertEqual(lifting.count('!within_reach(src, dropping, sling_reach())'), 2)
+        # The drop, its recheck after the haul choice and after the landing spot pick.
+        self.assertEqual(lifting.count('!within_reach(src, dropping, sling_reach())'), 3)
         self.assertIn(rail + '/sling_reach()\n\treturn reach', crane)
         goods = (ROOT / 'code/modules/1713/train_goods.dm').read_text(encoding='utf-8')
         self.assertIn('return train_crane_swings(src, load, choices, mine.car_id, destination_checks)', crane)

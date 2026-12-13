@@ -896,6 +896,10 @@ SUITES = {
             'code/modules/1713/room_descriptions.dm',
             'code/modules/1713/room_descriptions_view.dm',
             'code/modules/multiz/loft_storeys.dm')},
+    # Air ducts, vent grilles, furnaces and air handlers; crawlable ducts.
+    'hvac_ducts': {'files': ('tests/hvac_ducts/test_sources.py',),
+        'paths': ('tests/hvac_ducts/', 'code/modules/1713/hvac_ducts.dm', 'icons/obj/hvac.dmi',
+            'tests/sprites/create_hvac.py')},
     # Trash chutes, laundry chutes and dumbwaiters between storeys.
     'storey_chutes': {'files': ('tests/storey_chutes/test_sources.py',),
         'paths': ('tests/storey_chutes/', 'code/modules/multiz/storey_chutes.dm', 'icons/obj/storey_chutes.dmi',
@@ -904,6 +908,13 @@ SUITES = {
     'storey_scaffolding': {'files': ('tests/storey_scaffolding/test_sources.py',),
         'paths': ('tests/storey_scaffolding/', 'code/modules/multiz/storey_scaffolding.dm', 'icons/obj/scaffolding.dmi',
             'tests/sprites/create_scaffolding.py')},
+    # Lifts through storeys and how many storeys each crane hauls.
+    'storey_lifts': {'files': ('tests/storey_lifts/test_sources.py',),
+        'paths': ('tests/storey_lifts/', 'code/modules/multiz/storey_lifts.dm'), 'shared_paths': (
+            'code/modules/multiz/lifts.dm',
+            'code/modules/multiz/storey_hoists.dm',
+            'code/modules/1713/lifting_machines.dm',
+            'code/modules/1713/power_cranes.dm')},
     # Gap jumps: Jump Across, catching an edge you come up short of or walk off, hanging.
     'gap_jump': {'files': ('tests/gap_jump/test_sources.py',),
         'paths': ('tests/gap_jump/', 'code/modules/multiz/gap_jump.dm'), 'shared_paths': (
@@ -2249,11 +2260,12 @@ SUITES = {
         'paths': ('tests/aqueducts/',), 'shared_paths': (
             'code/modules/1713/aqueducts.dm', 'icons/obj/aqueducts.dmi', 'tests/sprites/create_aqueducts.py',
             'code/modules/1713/mechanical_power.dm')},
-    # Siege engines and castle defences: source contracts (the native probe is tests/siege_engines/probe.dm).
+    # Siege engines and castle defences: source contracts (native probes tests/siege_engines/probe.dm, tests/siege_tower/run.py).
     'siege_engines': {'files': ('tests/siege_engines/test_source.py', 'tests/siege_engines/test_turret_autoload.py',
             'tests/siege_engines/test_tank_crew_hud.py'),
-        'paths': ('tests/siege_engines/',), 'shared_paths': (
-            'code/modules/1713/siege/siege_engines.dm', 'code/modules/1713/siege/catapult.dm',
+        'paths': ('tests/siege_engines/', 'tests/siege_tower/'), 'shared_paths': (
+            'code/modules/1713/siege/siege_engines.dm', 'code/modules/1713/siege/siege_tower.dm',
+            'code/modules/multiz/storey_fittings.dm', 'code/modules/1713/siege/catapult.dm',
             'code/modules/1713/siege/turret.dm', 'code/_onclick/hud/hud_tanks.dm', 'code/__defines/tank_crew.dm',
             'code/modules/1713/machinery/modular_vehicles/tank_crew_hud.dm', 'icons/mob/screen/tank.dmi',
             'tests/sprites/create_tank_crew_hud.py',

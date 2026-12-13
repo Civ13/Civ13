@@ -148,6 +148,8 @@ class Sources(unittest.TestCase):
             '\t\tvar/turf/upkeep_start = loc\n',
             '\t\tif (loc != upkeep_start)\n\t\t\tupkeep_step(upkeep_start)\n',
             '\tvar/upkeep_why = upkeep_move_refusal()\n\tif (upkeep_why)\n\t\tif (driver)\n\t\t\tto_chat(driver, SPAN_WARNING("\\The [src] won\'t go: [upkeep_why]."))\n\t\tmoving = FALSE\n\t\tstopmovementloop()\n\t\treturn FALSE\n',
+            # Banks and slopes (modular_vehicles/vehicle_ground.dm).
+            '\t// Banks and slopes ahead (modular_vehicles/vehicle_ground.dm).\n\tif (!terrain_grade_ok())\n\t\treturn FALSE\n',
         )
         for hook in upkeep_hooks:
             self.assertEqual(s.count(hook), 1)

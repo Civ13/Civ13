@@ -3972,6 +3972,15 @@ RECIPE: /material/wood/soft/,pigeon loft,/obj/structure/pigeon_loft,6,75,1,1,pap
 RECIPE: /material/steel/,grow light,/obj/structure/lamp/grow_light,4,40,0,1,electrical,115,0,0,8,null
 RECIPE: /material/steel/,greenhouse climate controller,/obj/structure/lamp/grow_light/climate_controller,8,60,0,1,electrical,115,0,0,8,null
 
+// Air ducts, vent grilles and air units (hvac_ducts.dm)
+RECIPE: /material/iron/,air duct section,/obj/item/hvac_duct_section,2,40,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,air duct riser,/obj/item/hvac_duct_section/riser,2,50,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,crawlway duct section,/obj/item/hvac_duct_section/crawlway,4,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,crawlway riser,/obj/item/hvac_duct_section/crawlway/riser,5,80,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,vent grille,/obj/structure/hvac_vent,1,40,0,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,warm-air furnace,/obj/structure/hvac_unit/furnace,15,200,0,1,construction,0,0,0,8,null
+RECIPE: /material/steel/,air handler,/obj/structure/hvac_unit/air_handler,12,200,0,1,electrical,0,0,0,8,null
+
 // Postwar home appliances and music (postwar_home.dm)
 RECIPE: /material/steel/,air conditioner,/obj/structure/postwar_appliance/air_conditioner,10,150,1,1,electrical,130,0,0,8,null
 RECIPE: /material/steel/,ground-source heat pump,/obj/structure/ground_heat_pump,20,300,1,1,electrical,130,0,0,8,null

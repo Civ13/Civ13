@@ -2231,6 +2231,14 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/workshop_machine/shear_legs/crane" = "imperial_architecture",
 		"/obj/structure/lift_platform" = "imperial_architecture",
 		"/obj/structure/lift_call" = "imperial_architecture",
+		// air ducts, vent grilles and air units (hvac_ducts.dm)
+		"/obj/item/hvac_duct_section" = "steam_power",
+		"/obj/item/hvac_duct_section/riser" = "steam_power",
+		"/obj/item/hvac_duct_section/crawlway" = "steam_power",
+		"/obj/item/hvac_duct_section/crawlway/riser" = "steam_power",
+		"/obj/structure/hvac_vent" = "steam_power",
+		"/obj/structure/hvac_unit/furnace" = "steam_power",
+		"/obj/structure/hvac_unit/air_handler" = "automation",
 		// chutes and dumbwaiters between storeys (storey_chutes.dm)
 		"/obj/structure/closet/crate/dumbwaiter" = "imperial_architecture",
 		"/obj/structure/chute_inlet" = "sanitation",

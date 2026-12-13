@@ -31,6 +31,8 @@
 		if (CV.density && is_structure_impact_part(CV))
 			parts += CV
 	for (var/obj/structure/O in T)
+		if (vehicle_ground_leaves(O, T))
+			continue
 		if (crush_crushable && O.crushable)
 			continue
 		if (O.density && is_structure_impact_part(O) && !istype(O, /obj/structure/vehicleparts))
