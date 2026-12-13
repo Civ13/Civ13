@@ -24,8 +24,8 @@
 	update_icon()
 
 /obj/structure/civ_generator/wind/rated_output()
-	var/area/A = get_area(src)
-	if (!map || !A || A.location != AREA_OUTSIDE || !isturf(loc))
+	// Out of doors, on a rooftop, and not in a cellar or under a floor (storey_sky.dm).
+	if (!map || !isturf(loc) || !storey_open_sky(src))
 		return 0
 	var/fraction = wind_fraction(clamp(round(weather_wind_at(src)), 0, 4))
 	// Rotors closer than three tiles share the same air and lose half.

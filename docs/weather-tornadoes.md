@@ -47,7 +47,8 @@ thresholds; see [NOAA's tornado overview](https://www.noaa.gov/education/resourc
 - The tight core can kill exposed crops and scuff thatch or palm roofs.
   The damage is repairable; the tornado cannot collapse those roofs.
   An enclosed solid shelter with a roof or a proper underground level
-  protects occupants. Open doors, glass and an unsupported or fragile
+  protects occupants, and so does a cellar or gallery under the tile; whoever
+  is up on the rooftop of a sealed house is not sheltered (`storey_sky.dm`). Open doors, glass and an unsupported or fragile
   covering are not treated as solid shelter. Effects are bounded per pulse
   and target, and do not modify a world while saves or loads hold it.
 

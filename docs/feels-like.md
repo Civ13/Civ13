@@ -3,8 +3,9 @@
 `code/modules/1713/feels_like.dm` turns the air's temperature (`get_temp()`,
 [climate-normals.md](climate-normals.md)) into what a person out of doors
 actually feels, and `handle_environment()` in `human_life.dm` warms or chills
-the body toward that. Indoors, under a roof and on barren worlds with their
-own air, nothing changes. The thermometer still reads the air.
+the body toward that. Indoors, under a roof, in a cellar or gallery and on
+barren worlds with their own air, nothing changes; up on a rooftop counts as
+out of doors (`code/modules/multiz/storey_sky.dm`). The thermometer still reads the air.
 
 | Effect | When | How much |
 | --- | --- | --- |

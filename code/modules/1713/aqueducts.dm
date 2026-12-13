@@ -636,7 +636,8 @@ var/global/list/aqueduct_cisterns
 		var/level = P.carry_level(arriving[1])
 		if (isnull(level))
 			continue
-		var/is_foul = arriving[2] || P.fouled_here()
+		// A sand filter can clean foul water (water_treatment.dm).
+		var/is_foul = P.treats_water(arriving[2] || P.fouled_here())
 		var/list/known = .[P]
 		if (known && known[1] >= level && (known[2] || !is_foul))
 			continue
