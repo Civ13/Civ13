@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '8c62362426ab55870a49201bf7b1ba509c0fb3d9'
+WIKI_REVIEWED_REVISION = '061d2030b63e7764671fff70893665cf1761c63a'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('aa69ce2427e61393d0cca86f926987663a446ac207ccd3fc2e9ea991e6250914', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('ab76f95ad1b07b1ab261747b93ad3f431125f4950b572aa5fa22353e04b9315a', 'character skills traits languages'),
@@ -128,7 +128,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Laws_and_Courts.md': ('21af1b0b33241a30812f44dceaa828168947f039d8676b417dc0d896a6662063', 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness'),
     'guides/Guide_to_Knowing_People.md': ('64d10a570b98a8f2d874806a0d7e618106aa6e9e04a9de29c3ff3752464f0cff', 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record'),
     'guides/Guide_to_Criminal_Investigation.md': ('b7f0c32c2471a6140ecae69eb9abf053250c03e64443833c5e4d6f94d2e3c18c', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
-    'guides/Guide_to_Communications.md': ('e4b768329c6b74dda303fb09a378ba4ebb9c096dff1b0b145831be18ce2d96e7', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
+    'guides/Guide_to_Communications.md': ('0ca4939bf33e47016efea9591b463c4e7bb9901b882f083ccac5e08c445e5d48', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
     'guides/Guide_to_Construction.md': ('baa61378d8911600597f1bca64677ce26f1245e2965cc89c777734f3218b8561', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('3a57a2e63a23c2f52ee24ec9d668a49b7b921198c893784c263838d63937fc2a', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
@@ -208,7 +208,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Chat.md': ('628334eaede3cb8fcc6ea8e06fa63866bdbf2a09bf479efcfba2e584d0af5750', 'chat window tabs tab filter translate translation translated language ooc looc repeated messages history connection lost ghost ears flavor room description'),
     'guides/Guide_to_Factions.md': ('75c546cfa0ead9769b0bd791ccdf8e5f4104ebe6ed340aa5d40dce90a4f20658', 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax'),
     'guides/Guide_to_Companies.md': ('8f07a28b2786dc0cb614899b9a0c71da64db9a12f2002e39920fabb64652884f', 'company companies stock market shares shareholder stall stalls profits dividend business'),
-    'guides/Guide_to_Computers.md': ('c36f2b7a4a5917ae41f5abffdc6927e7ad2a34d89c9885c6bcbeaf92fee9c738', 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing'),
+    'guides/Guide_to_Computers.md': ('d9a9821e961dbaffa404b27d8d6a35ecc7e58a601612c5b1761aa6b130ea7be8', 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing'),
     'guides/Guide_to_Electroplating.md': ('cb4d98759963fa316d4de487a7061b7cbf0b1a99255cfb2c3c8a53bea46230e2', 'electroplating plating plated gilding silver gold nickel chrome bath anode'),
     'guides/Guide_to_Flint.md': ('7ed155ab6e1da94bdc9e54cb948e434d59341d73325ba8f7d0107d5930c513ad', 'flint knapping knap nodule hand axe stone age tools hammerstone fire striker gunflint'),
     'guides/Guide_to_Floods.md': ('82776a18922ce15756846327208f4da963b2ccf0579b511c9917cf37bdd9879b', 'flood floods flooding floodwater river rivers rise sewer sewers drain aqueduct aqueducts levee dam downstream'),

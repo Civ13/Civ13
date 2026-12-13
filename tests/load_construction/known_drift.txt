@@ -263,7 +263,6 @@
 /obj/item/weapon/telephone/mobile/smartphone phonenumber
 /obj/item/weapon/telephone/public desc
 /obj/item/weapon/telephone/public phonenumber
-/obj/item/weapon/telephone/switchboard desc
 /obj/item/weapon/telephone/switchboard phonenumber
 /obj/item/weapon/telephone/wireless desc
 /obj/item/weapon/telephone/wireless phonenumber
