@@ -4104,6 +4104,13 @@ SUITES = {
         'shared_paths': ('code/modules/1713/cmss13_overwatch.dm', 'tests/cm_ports/probe.dm',
                          'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
     # Any production DM change can introduce a direct backing-turf write.
+    'joined_windows': {'files': ('tests/joined_windows/test_sources.py',),
+        'paths': ('tests/joined_windows/', 'code/game/objects/structures/window_joined.dm',
+            'icons/obj/windows_joined.dmi', 'tests/sprites/create_joined_windows.py'), 'shared_paths': (
+            'civ13.dme',
+            'icons/turf/walls.dmi',
+            'code/game/objects/covers_types/cover_walltypes.dm',
+            'code/game/objects/covers_types/covers_buildable.dm')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

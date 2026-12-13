@@ -5,6 +5,9 @@
 /obj/covers/can_join_with(var/atom/W)
 	if (istype(W,src))
 		return TRUE
+	// Joined windows (window_joined.dm) of this wall's family.
+	if (wall && adjusts && joined_window_family(W) == base_icon_state)
+		return TRUE
 	return FALSE
 
 /obj/covers/update_icon()
