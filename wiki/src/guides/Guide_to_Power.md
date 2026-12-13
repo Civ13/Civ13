@@ -15,6 +15,8 @@ These recipes are in the global crafting catalog. Map catalogs, era and characte
 
 Output and demand are shown in kilowatts (kW) and stored energy in watt-hours (Wh, kWh).
 
+Batteries give direct current. For alternating and direct current, voltage levels, cable ratings and fuses, long-distance lines and wireless power, see [Electrical Grids](Guide_to_Electrical_Grids.md).
+
 ## Wind, water and solar generators
 
 These feed the cable grid from the weather instead of fuel. Build them outdoors under open sky; they produce nothing indoors. A flat rooftop with nothing built over it counts as open sky, so wind chargers and photovoltaic panels work up there. A cellar or a mine does not, even under an open field.
@@ -69,11 +71,11 @@ To turn a corner, stand on the corner tile facing the new direction and lay the 
 
 ### Cable of other metals
 
-Copper cable loses no power. With Electricity research you can also make cable coils from iron, aluminium, silver or gold, one ingot for a 10-piece coil like copper, in the **electrical** section.
+Every cable loses a little power as the grid's load rises (see [Voltage levels](Guide_to_Electrical_Grids.md#voltage-levels)). With Electricity research you can also make cable coils from iron, aluminium, silver or gold, one ingot for a 10-piece coil like copper, in the **electrical** section. These lose extra power on top:
 
-| Cable | Power lost for every tile of it |
+| Cable | Extra power lost for every tile of it |
 | --- | --- |
-| Copper, silver | None |
+| Copper, silver | None extra |
 | Gold | 0.2% of the grid's supply |
 | Aluminium | 0.3% |
 | Iron | 2.4% |
@@ -96,7 +98,7 @@ A **distribution transformer** (10 iron, Electricity research) powers machines w
 
 A **wall outlet** (2 copper, Electricity research) works like a small transformer for a room. Lay a cable beside a wall, put the outlet on that tile and fasten it with a wrench: it turns to face the wall, does not block the way, and powers machines within 3 tiles in the same way.
 
-A **utility pole** (6 wood, Electricity research) also powers machines within 3 tiles, and carries **overhead wires** to other poles. Fasten each pole on a cable, then use a cable coil on one pole and then on another within 8 tiles: the wire costs one piece of cable per tile and joins the two grids into one, across roads, fields or rivers. A pole holds up to four wires. Wirecutters take a pole's wires down and give the cable back; unfastening or moving the pole does the same.
+A **utility pole** (6 wood, Electricity research) also powers machines within 3 tiles, and carries **overhead wires** to other poles. Fasten each pole on a cable, then use a cable coil on one pole and then on another within 8 tiles: the wire costs one piece of cable per tile and joins the two grids into one, across roads, fields or rivers. A pole holds up to four wires. Wirecutters take a pole's wires down and give the cable back; unfastening or moving the pole does the same. Concrete poles and steel pylons reach farther, and poles can stand more than one storey tall: see [Poles and pylons](Guide_to_Electrical_Grids.md#poles-and-pylons).
 
 A **power meter** (3 iron, Electricity research) shows what a grid is doing. Fasten it on a cable with a wrench, then click it. It shows the grid's supply, demand and load, with a chart of the last minute that keeps updating while you stand next to it. Examine it for a quick reading.
 
@@ -119,7 +121,7 @@ A **bus tie switch** (2 copper, same section) is a connector you can open and cl
 - **No power:** check commissioning, anchoring, cable attachment, mode and remaining energy. For an accumulator, adding acid does not supply charge.
 - **A corner did not join:** lay the corner piece while standing on the corner tile and facing the new direction, with the incoming cable beside you. Otherwise use a cable connector there.
 - **A machine near a transformer, outlet or pole has no power:** check it is within reach (5 tiles for a transformer, 3 for an outlet or pole), with no wall, closed door or window on the straight line, and click the transformer, outlet or pole to look for machines again.
-- **Overhead wire does nothing:** both poles must be fastened on a cable; examine a pole to count its wires.
+- **Overhead wire does nothing:** both poles must be fastened on a cable, carry the same voltage and stand within a storey of each other's height; examine a pole to count its wires.
 - **Nothing upstairs:** a riser needs a secured partner at the same spot on the next floor or storey, and a cable on both tiles. A cable laid on one storey never joins a cable on another, even on the same tile.
 - **Machine exceeds output:** one accumulator supplies at most 10 kW. The laboratory centrifuge requires 30 kW, so one battery cannot run it. Provide sufficient connected generation; stored capacity alone does not raise output.
 - **Cannot craft cables:** check the map catalog, era, skill and Electricity research. Battery availability does not bypass those gates.

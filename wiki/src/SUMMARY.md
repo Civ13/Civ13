@@ -80,6 +80,7 @@
     - [Books and Scholars](guides/Guide_to_Books_and_Scholars.md)
     - [Chemistry](guides/Guide_to_Chemistry.md)
     - [Power & Batteries](guides/Guide_to_Power.md)
+    - [Electrical Grids](guides/Guide_to_Electrical_Grids.md)
     - [Factory Automation](guides/Guide_to_Factory_Automation.md)
     - [Mechanical Power](guides/Guide_to_Mechanical_Power.md)
     - [Steam & Nuclear Power](guides/Guide_to_Steam_and_Nuclear_Power.md)
