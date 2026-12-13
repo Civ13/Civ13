@@ -343,6 +343,16 @@
       ]
     },
     {
+      "path": "code/game/objects/structures/window_joined.dm",
+      "declarations": [
+        {
+          "owner": "",
+          "declaration": "/obj/structure/window_frame/joined/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)",
+          "sha256_body": "d377d4f5046c035f00899248142353deb80b55740dc95f198b78fdf78983f3d9"
+        }
+      ]
+    },
+    {
       "path": "code/game/objects/structures.dm",
       "declarations": [
         {
