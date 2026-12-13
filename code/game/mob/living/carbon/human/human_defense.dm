@@ -235,8 +235,8 @@ bullet_act
 				qdel(FM)
 				adjustBurnLoss(100)
 				for(var/turf/T in range(1,src))
-					new/obj/effect/fire(T)
-					ignite_turf(T,15,30)
+					new/obj/effect/fire(T, storey_of(src))
+					ignite_turf(T,15,30, storey_of(src))
 	if (def_zone == "mouth")
 		if (wear_mask && istype(wear_mask, /obj/item/weapon/grenade))
 			var/obj/item/weapon/grenade/G = wear_mask

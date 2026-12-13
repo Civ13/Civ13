@@ -362,7 +362,7 @@
 /// Lights a fire on this cover when it is burning wood.
 /obj/covers/proc/start_fire()
 	if (onfire && wood)
-		var/obj/effect/fire/NF = new/obj/effect/fire(src.loc)
+		var/obj/effect/fire/NF = new/obj/effect/fire(src.loc, 0)
 		start_fire_dmg(NF)
 
 /// Damages this cover while fire SF keeps burning on it.

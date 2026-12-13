@@ -151,6 +151,8 @@
 
 	if (rag && rag.on_fire && alcohol_power)
 
+		// The storey it bursts on: where it was thrown or swung (fire_storeys.dm).
+		var/burst_storey = storey_of(src)
 		forceMove(newloc)
 
 		if (against && isliving(against))
@@ -170,9 +172,11 @@
 					for (var/obj/structure/S in T)
 						if (S.density && !S.low)
 							continue mainloop
-					new/obj/effect/fire(T)
+					var/obj/effect/fire/flames = new/obj/effect/fire(T, burst_storey)
+					if (QDELETED(flames))
+						continue
 					for (var/mob/living/L in T)
-						if (L.on_fire)
+						if (L.on_fire || !fire_reaches(L, flames))
 							continue
 						L.fire_stacks += ceil(alcohol_power/1000)
 						L.IgniteMob()

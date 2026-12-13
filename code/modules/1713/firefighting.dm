@@ -192,7 +192,7 @@
 		return ..()
 	// A fire hidden under something else on the tile still gets beaten.
 	var/turf/T = isturf(A) ? A : null
-	var/obj/effect/fire/F = T ? (locate(/obj/effect/fire) in T) : null
+	var/obj/effect/fire/F = T ? storey_fire_at(T, storey_of(user)) : null
 	if (F)
 		beat_fire(F, user)
 		return TRUE

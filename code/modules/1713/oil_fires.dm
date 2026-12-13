@@ -255,7 +255,10 @@ var/global/list/nomads_fire_callbacks = list()
 	var/timer = 180
 	var/runonce = FALSE
 	var/tmp/list/nomads_pending_callbacks = list()
-/obj/effect/fire/New()
+// storey: the storey of its tile the fire burns on (fire_storeys.dm). Leave it
+// out and the fire burns where whoever lit it stands; fire that spreads by
+// itself passes its own storey.
+/obj/effect/fire/New(newloc, storey = null)
 	var/datum/nomads_fire_callback/construction = new(src)
 	construction.running = TRUE
 	try
@@ -263,10 +266,14 @@ var/global/list/nomads_fire_callbacks = list()
 		icon = 'icons/effects/effects.dmi'
 		icon_state = "burning_fire2"
 		alpha = 230
-		fire_defer(30, "fire_start_burning")
-		set_light(3)
-		light_color = "#FF9900"
-		fire_defer(timer, "fire_expire")
+		// Up on a storey or down in a cellar: seen and felt there only.
+		if (length(loft_pieces))
+			fire_take_storey(storey)
+		if (!isDeleted(src) && loc)
+			fire_defer(30, "fire_start_burning")
+			set_light(3)
+			light_color = "#FF9900"
+			fire_defer(timer, "fire_expire")
 	catch(var/exception/E)
 		construction.failed = TRUE
 		construction.running = FALSE
@@ -310,24 +317,41 @@ var/global/list/nomads_fire_callbacks = list()
 	if(isDeleted(src) || !loc) return
 	var/datum/nomads_fire_callback/C = new(src)
 	C.invoke("burningproc_work", list())
-// A tile fire burns on the ground storey: the floorboards of a loft keep it
-// from the people and things up there, and from a crawlspace under the floor
-// (loft_storeys.dm). Free while the world has no loft pieces.
-/// Returns TRUE when a ground fire on A's tile reaches A.
-/proc/fire_reaches(atom/A)
-	return !length(loft_pieces) || storey_of(A) == 0
+// A tile fire burns on one storey of its tile, the ground unless it was lit
+// on another (fire_storeys.dm): the floorboards of a loft keep a fire below
+// from the people and things up there, and a fire up there from the room
+// below. Free while the world has no loft pieces.
+/// Returns TRUE when fire F (a ground fire when null) on A's tile reaches A.
+/proc/fire_reaches(atom/A, obj/effect/fire/F = null)
+	if (!length(loft_pieces))
+		return TRUE
+	var/level = F ? F.storey_fitting : 0
+	// The roof burns from the top storey of its tile only.
+	if (istype(A, /obj/roof))
+		return storey_fire_under_roof(get_turf(A), level)
+	// The floors and walls of a storey have no burning state yet.
+	if (level && istype(A, /obj/structure/loft))
+		return FALSE
+	return storey_of(A) == level
 
-// Fire spreads onto a tile unless a shut, rated fire door stands there.
-/proc/fire_spread_to(T)
+// Fire spreads onto a tile unless a shut, rated fire door stands there. It
+// spreads on the ground unless storey says otherwise.
+/proc/fire_spread_to(T, storey = 0)
 	var/turf/target = get_turf(T)
-	if (!target || fire_blocked_at(target))
+	if (!target || fire_blocked_at(target, storey))
 		return null
-	return new/obj/effect/fire(target)
+	return new/obj/effect/fire(target, storey)
 
 /// Performs the fire's burning work. Overridden by fire subtypes.
 /obj/effect/fire/proc/burningproc_work()
 //this tile
-	if (prob(3))
+	// The storey of its tile this fire burns on: 0 the ground (fire_storeys.dm).
+	var/level = storey_fitting
+	if (level && !storey_fire_floor(get_turf(src), level))
+		// Its floor is gone from under it.
+		qdel(src)
+		return
+	if (!level && prob(3))
 		new/obj/effect/effect/smoke(loc)
 	var/area/A = get_area(get_turf(src))
 	if (!A)
@@ -346,7 +370,7 @@ var/global/list/nomads_fire_callbacks = list()
 		return
 
 	for (var/mob/living/L in src.loc)
-		if (!fire_reaches(L))
+		if (!fire_reaches(L, src))
 			continue
 		L.adjustBurnLoss(rand(20, 40))
 		if (prob(40))
@@ -354,17 +378,20 @@ var/global/list/nomads_fire_callbacks = list()
 		L.IgniteMob()
 
 	for (var/obj/effect/decal/cleanable/blood/O in src.loc)
-		fire_defer(50, "fire_blood_cleanup", list(O))
+		if (storey_fire_decal_level(O) == level)
+			fire_defer(50, "fire_blood_cleanup", list(O))
 
 	for (var/obj/OB in src.loc)
-		if (prob(35) && !istype(OB, /obj/effect/decal/cleanable/blood) && OB.flammable && fire_reaches(OB))
+		if (prob(35) && !istype(OB, /obj/effect/decal/cleanable/blood) && OB.flammable && fire_reaches(OB, src))
 			OB.fire_act(1200)
 
 	for (var/obj/effect/fire/OTH in src.loc)
-		if (OTH != src)
+		if (OTH != src && OTH.storey_fitting == level)
 			qdel(OTH)
 
 	for (var/obj/structure/oil_spring/OS in src.loc)
+		if (level)
+			break
 		if (OS.counter > 0)
 			OS.oil_explode()
 			OS.counter = 0
@@ -374,8 +401,23 @@ var/global/list/nomads_fire_callbacks = list()
 
 	// Fusible links melt and rated fire doors spend their minutes (fire_doors.dm).
 	fire_nearby_doors(src)
-	// The fire fills its room with smoke (fire_smoke.dm).
-	add_fire_smoke(get_turf(src), 2)
+	// The fire fills its room with smoke (fire_smoke.dm). Smoke is kept on the
+	// ground storey, so a fire on another storey makes none yet.
+	if (!level)
+		add_fire_smoke(get_turf(src), 2)
+
+	// Along the boards of its storey, and up through the boards over it (fire_storeys.dm).
+	storey_fire_spread()
+	if (level)
+		// The ground under a storey does not burn with it.
+		for (var/obj/effect/decal/cleanable/blood/OL in orange(1, src))
+			if (storey_fire_decal_level(OL) != level)
+				continue
+			if (istype(OL, /obj/effect/decal/cleanable/blood/oil) || (istype(OL, /obj/effect/decal/cleanable/blood/tracks) && OL.color == "#030303"))
+				if (prob(35) && storey_fire_floor(get_turf(OL), level))
+					fire_spread_to(OL.loc, level)
+		fire_defer(50, "burningproc_work")
+		return
 
 //burn floors
 	if (istype(get_turf(src), /turf/floor/grass))
@@ -388,6 +430,8 @@ var/global/list/nomads_fire_callbacks = list()
 
 //bordering tiles
 	for (var/obj/effect/decal/cleanable/blood/OL in orange(1, src))
+		if (storey_fire_decal_level(OL))
+			continue // spilt on another storey
 		if (istype(OL, /obj/effect/decal/cleanable/blood/oil))
 			if (prob(35))
 				fire_spread_to(OL.loc)
@@ -418,7 +462,7 @@ var/global/list/nomads_fire_callbacks = list()
 
 //remove duplicates
 	for (var/obj/effect/fire/OTH in src.loc)
-		if (OTH != src)
+		if (OTH != src && OTH.storey_fitting == level)
 			qdel(OTH)
 	fire_defer(50, "burningproc_work")
 	return
@@ -433,7 +477,7 @@ var/global/list/nomads_fire_callbacks = list()
 		var/obj/item/flashlight/torch/OO = W
 		if (OO.on)
 			user.visible_message("<span class = 'red'>[user.name] sets \the [src] on fire!</span>", "<span class = 'red'>You set \the [src] on fire!</span>")
-			ignite_turf(src.loc, 18, 20)
+			ignite_turf(src.loc, 18, 20, storey_fire_decal_level(src))
 			return
 
 /obj/effect/decal/cleanable/blood/oil/dry()

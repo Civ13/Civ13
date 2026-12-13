@@ -55,11 +55,17 @@
 		return null
 	for (var/obj/effect/fire/greek/G in T)
 		return G
+	// On the storey of whoever threw or pumped it (fire_storeys.dm).
+	var/obj/effect/fire/greek/flames = new(T)
+	if (QDELETED(flames))
+		return null
 	for (var/mob/living/L in T)
+		if (!fire_reaches(L, flames))
+			continue
 		L.adjustBurnLoss(damage)
 		L.fire_stacks += rand(2, 4)
 		L.IgniteMob()
-	return new /obj/effect/fire/greek(T)
+	return flames
 
 // ---- fire pot -------------------------------------------------------------
 
