@@ -1187,14 +1187,15 @@ What you pull comes with you between storeys when it makes sense:
 
 Shear legs move one unfastened object at a time between a storey and the one above or below it. The load travels through open air, so stand the legs beside the drop: on the ground against the building, or on the upper floor at its edge.
 
-- **Raise or lower:** pull the load next to the legs, then drag it onto them and choose **Raise it to the level above** or **Lower it to the level below**. To raise it, there must be open air over the load and a clear floor tile within 2 tiles of the legs upstairs. To lower it, there must be open air beside the legs with clear ground under it.
-- **Haul up from below:** click the legs with an **empty hand** and pick something lying below them. It lands on the nearest clear tile beside the legs.
+- **Raise or lower:** pull the load next to the legs, then drag it onto them and choose where it goes, such as **Raise it onto the storey above** or **Lower it to the ground**. To raise it, there must be open air over the load and a clear floor within 2 tiles of the legs on the storey above, such as a rooftop. To lower it, there must be open air beside the legs with a clear floor or ground under it.
+- **Pick the spot:** when more than one clear spot is in reach, you choose where the load is set down from a list of tiles counted from the legs, nearest first (for example "2 north, 1 east").
+- **Haul up from below:** up on a storey, click the legs with an **empty hand** and pick something lying below them under open air, then where to set it down.
 
 A haul takes 6 seconds, or 10 for one of the heavy objects above. Stay beside the legs until it finishes. Unfasten a machine with a wrench before you sling it. Light objects such as crates can be hoisted too.
 
 Fasten or unfasten the legs with a wrench, and hit them with a hammer on **Harm intent** to take them apart. The legs themselves can be dragged up stairs.
 
-A **treadwheel crane** hoists the same way but reaches **3 tiles**. It takes 16 wood plus a shaft, two bearings and a drive belt, and you need to know Imperial Architecture.
+A **treadwheel crane** hoists the same way but reaches **3 tiles** and moves a load up to **2 storeys** at once. It takes 16 wood plus a shaft, two bearings and a drive belt, and you need to know Imperial Architecture.
 
 <img src="../images/Treadwheel_crane.png">
 
@@ -1204,10 +1205,12 @@ Two later cranes carry their own engine. They only haul while they have fuel, ea
 
 | | Crane | Made from | Research | Reach | Fuel |
 | --- | --- | --- | --- | --- | --- |
-| <img src="../images/Steam_crane.png"> | **Steam crane** | 20 iron, 1 gear set, 1 shaft, 2 bearings | Steam Power | 4 tiles, one level up or down | coal, charcoal, wood, planks or bamboo used on the crane. One coal pays for 4 hauls, one charcoal for 3, one piece of wood for 1. It holds 40 hauls. |
-| <img src="../images/Tower_crane.png"> | **Tower crane** | 30 steel, 2 gear sets, 1 shaft, 2 bearings | Modern Construction | 6 tiles, up to **3 levels** up or down | diesel, biodiesel or gasoline poured from a container used on the crane. A haul burns 5 units. It holds 60 hauls. |
+| <img src="../images/Steam_crane.png"> | **Steam crane** | 20 iron, 1 gear set, 1 shaft, 2 bearings | Steam Power | 4 tiles, up to **3 storeys** up or down | coal, charcoal, wood, planks or bamboo used on the crane. One coal pays for 4 hauls, one charcoal for 3, one piece of wood for 1. It holds 40 hauls. |
+| <img src="../images/Tower_crane.png"> | **Tower crane** | 30 steel, 2 gear sets, 1 shaft, 2 bearings | Modern Construction | 6 tiles, up to **6 storeys** up or down, more with mast sections | diesel, biodiesel or gasoline poured from a container used on the crane. A haul burns 5 units. It holds 60 hauls. |
 
-With the tower crane, drag the load onto it and pick how many levels to raise or lower it. The load only travels through open air: every level it passes on the way up must be open above the load, and on the way down it follows a gap in the floors within reach of the crane. Examine either crane to see how many hauls of fuel it has left.
+Drag the load onto a crane and pick how many storeys to raise or lower it, then where to set it down. The load only travels through open air: every storey it passes on the way up must be open above the load, and on the way down it follows a gap in the floors within reach of the crane. A crane standing up on a storey can haul up anything lying on the storeys below it, or the ground, as far down as it reaches.
+
+The tower crane's mast can be built taller: use **5 steel sheets** on it to bolt in a mast section, which lets it haul one storey higher. It takes up to 4 sections, for 10 storeys. Examine a crane to see how many hauls of fuel it has left, and the tower crane to see how tall its mast is.
 
 #### Lifts
 
@@ -1222,14 +1225,15 @@ A lift carries you, and whatever stands on the platform with you, up and down a 
 | <img src="../images/Electric_lift_motor.png"> | **Electric lift motor** | 10 steel, a gear set, a shaft and 2 bushings | Electricity |
 | <img src="../images/Lift_call_button.png"> | **Lift call button** | 2 copper | Electricity |
 
-- **The shaft:** build the platform on the bottom storey and leave the same tile open on every storey above it. The platform stops at each storey the open column reaches. Laying a floor across the shaft cuts it off there. While the platform is at a stop, it counts as floor and you can walk over it.
-- **Riding:** stand on the platform and click it, then pick a stop. Everything loose on the platform rides with you. A wooden lift won't take anvils, furnaces, machines and the other loads that need shear legs; an iron **lift car** takes them.
+- **The shaft:** build the platform on the ground and leave the floor of that tile unlaid on every storey above it. The lift stops at each storey that has a landing floor beside the shaft. A floor laid across the shaft is its top. A rooftop over the shaft rises to the height of the rooftops beside it, so the lift reaches every floor under the roof.
+- **At a stop:** the car brings its floor with it, so you step straight off onto the landing, and others can step on. Where the car isn't, the open shaft is an edge that nobody can walk into.
+- **Riding:** stand on the platform and click it, then pick a stop. Everything loose on the platform rides with you. Animals don't ride up off the ground, and anyone sitting on the platform has to get up first. A wooden lift won't take anvils, furnaces, machines and the other loads that need shear legs; an iron **lift car** takes them.
 - **Winding:** on its own, a lift is wound by hand by whoever rides it, which takes 6 seconds a storey. A treadwheel, horse gin, mill wheel or windmill turning beside any stop of the shaft winds it faster.
 - **Steam lift engine:** set it beside any stop of the shaft, bolt it down with a wrench and load it with coal, charcoal or wood like a steam crane. Each storey travelled burns one haul of fuel, and it holds 40. The lift moves about three times faster than by hand.
 - **Electric lift motor:** set it beside any stop, bolt it down with a wrench and connect a powered cable to it. It draws power only while the lift moves, about a second a storey.
-- **Calling the lift:** put a **lift bell** or a **lift call button** beside the shaft on any storey and use it to bring the lift there. With an engine or a motor the lift comes on its own. A hand-wound lift can't: the bell rings, and whoever is on the platform has to wind it down to you.
+- **Calling the lift:** put a **lift bell** or a **lift call button** beside the shaft on any landing and use it to bring the lift there. With an engine or a motor the lift comes on its own. A hand-wound lift can't: the bell rings, and whoever is on the platform has to wind it down to you.
 
-Examine a lift to see how many stops its shaft has and what drives it, and a steam engine to see how much fuel it has left.
+Examine a lift to see which storey it is at, where its shaft stops and what drives it, and a steam engine to see how much fuel it has left.
 
 #### Chutes and dumbwaiters
 
