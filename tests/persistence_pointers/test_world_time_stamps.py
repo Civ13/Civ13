@@ -42,6 +42,7 @@ REVIEWED = {
     'next_burst': 'declared var/tmp on the Huey (huey_assault.dm), which has should_save FALSE',
     'last_send': 'declared var/tmp on the circuit Network Port (network_port.dm); circuits are never saved',
     'island_unwelcome_since': 'declared var/tmp on humans (island_access.dm), so never saved',
+    'patch_deadline': 'declared var/tmp on the telephone switchboard (telephone_exchange.dm), so never saved',
     'next_usage': 'temporary produce basket cooldown, checked against its declaration below',
     'next_cutting': 'declared var/tmp on bushes (garden_design.dm), so never saved',
     'berry_regrow_remaining': 'saved duration, not a world.time stamp; the restart schedules a new deadline',

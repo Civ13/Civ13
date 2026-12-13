@@ -92,7 +92,7 @@
 		return exchange_tell(operator, "A call is already being put through.")
 	if (!connected || !origincall || QDELETED(origincall))
 		return exchange_tell(operator, "No caller is on the line. Answer a call first.")
-	var/input = input(operator, "Put the caller through to which number? (4 digits)") as num|null
+	var/input = player_input(operator, "Put the caller through to which number? (4 digits)", name, null, "num", null, TRUE)
 	if (!input || QDELETED(src) || !in_range(src, operator) || !connected || !origincall)
 		return ""
 	return patch_to(round(input), operator)
