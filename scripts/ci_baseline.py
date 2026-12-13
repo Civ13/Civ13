@@ -2245,11 +2245,12 @@ SUITES = {
         'paths': ('tests/aqueducts/',), 'shared_paths': (
             'code/modules/1713/aqueducts.dm', 'icons/obj/aqueducts.dmi', 'tests/sprites/create_aqueducts.py',
             'code/modules/1713/mechanical_power.dm')},
-    # Siege engines and castle defences: source contracts (the native probe is tests/siege_engines/probe.dm).
+    # Siege engines and castle defences: source contracts (native probes tests/siege_engines/probe.dm, tests/siege_tower/run.py).
     'siege_engines': {'files': ('tests/siege_engines/test_source.py', 'tests/siege_engines/test_turret_autoload.py',
             'tests/siege_engines/test_tank_crew_hud.py'),
-        'paths': ('tests/siege_engines/',), 'shared_paths': (
-            'code/modules/1713/siege/siege_engines.dm', 'code/modules/1713/siege/catapult.dm',
+        'paths': ('tests/siege_engines/', 'tests/siege_tower/'), 'shared_paths': (
+            'code/modules/1713/siege/siege_engines.dm', 'code/modules/1713/siege/siege_tower.dm',
+            'code/modules/multiz/storey_fittings.dm', 'code/modules/1713/siege/catapult.dm',
             'code/modules/1713/siege/turret.dm', 'code/_onclick/hud/hud_tanks.dm', 'code/__defines/tank_crew.dm',
             'code/modules/1713/machinery/modular_vehicles/tank_crew_hud.dm', 'icons/mob/screen/tank.dmi',
             'tests/sprites/create_tank_crew_hud.py',

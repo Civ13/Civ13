@@ -38,7 +38,21 @@ class SiegeSource(unittest.TestCase):
             for end in 'wcenms':
                 self.assertIn('portcullis_%s_%s' % (s, end), states)
         self.assertTrue({'trebuchet0', 'trebuchet1', 'trebuchet_fire'} <= dmi_states('icons/obj/trebuchet.dmi'))
-        self.assertTrue({'siege_tower', 'siege_tower_bridge'} <= dmi_states('icons/obj/siege_tower.dmi'))
+        self.assertTrue({'siege_tower', 'siege_tower_bridge', 'siege_tower_base', 'siege_tower_storey', 'siege_tower_top',
+                         'siege_tower_top_open', 'siege_tower_drop'} <= dmi_states('icons/obj/siege_tower.dmi'))
+
+    def test_siege_tower_decks_are_storeys_crossed_only_by_the_bridge(self):
+        tower = (ROOT / 'code/modules/1713/siege/siege_tower.dm').read_text(encoding='utf-8')
+        fittings = (ROOT / 'code/modules/multiz/storey_fittings.dm').read_text(encoding='utf-8')
+        edge = fittings.split('/proc/storey_fitting_edge_blocks(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('siege_tower_edge_rule(here, dest, storey)', edge)
+        self.assertIn('/obj/structure/loft/siege_tower_deck', tower)
+        self.assertIn('/obj/structure/loft_stairs/upper_ladder/siege_tower', tower)
+        self.assertIn('/obj/structure/loft_stairs/siege_tower_back', tower)
+        # Decks and ladders are rebuilt from the tower's storeys, never saved.
+        self.assertEqual(tower.count('should_save = FALSE'), 3)
+        self.assertIn('tower_build_decks()', tower.split('/after_load()', 1)[1])
+        self.assertNotIn('/obj/structure/siege_engine/tower', SRC)
 
     def test_iron_gate_winch_discovery_is_exact_and_follows_whole_runs(self):
         controls = (ROOT / 'code/game/objects/controls.dm').read_text(encoding='utf-8')

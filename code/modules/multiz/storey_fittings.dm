@@ -179,6 +179,10 @@
 /proc/storey_fitting_edge_blocks(turf/here, turf/dest, storey)
 	if (!here || !dest)
 		return FALSE
+	// Off a siege tower deck only across its lowered bridge (siege_tower.dm).
+	var/tower_rule = siege_tower_edge_rule(here, dest, storey)
+	if (tower_rule)
+		return tower_rule > 0
 	var/way = get_dir(here, dest)
 	for (var/obj/S in here)
 		if (S.storey_fitting && S.storey_fitting == storey && S.density && (S.flags & ON_BORDER) && (S.dir & way))
