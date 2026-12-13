@@ -19227,6 +19227,7 @@
 ":province_ring_stone": ["atom/A", "Returns TRUE when atom A is a turf or stone or brick wall counting as stone for the ring."],
 ":province_ring_wall": ["turf/N", "Returns the dense wall turf or object on turf N that blocks the ring, or null."],
 ":province_rival": ["list/S, holder, margin = 1.25", "Returns the rival group whose stake in S beats the holder's by the given margin, or null."],
+":province_roofed_storey": ["turf/T", "Returns TRUE when T holds an upper storey floor under a roof."],
 ":province_ruin_text": ["faction", "Returns the text describing the ruined provinces of faction, or null."],
 ":province_ruins_update": ["list/stakes", "Updates which provinces have fallen into ruin from the given stakes."],
 ":province_rules_active": ["", "Returns TRUE when province holding rules are active on this map."],
