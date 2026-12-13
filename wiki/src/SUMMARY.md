@@ -68,6 +68,7 @@
 - [Building & Homes](topics/Building_and_Homes.md)
     - [Construction](guides/Guide_to_Construction.md)
     - [Making a Home](guides/Guide_to_Homes.md)
+    - [Lighting](guides/Guide_to_Lighting.md)
     - [Describing Rooms](guides/Guide_to_Room_Descriptions.md)
     - [Decorative Crafts](guides/Guide_to_Decorative_Crafts.md)
     - [Levers & Mechanisms](guides/Guide_to_Levers_and_Mechanisms.md)
