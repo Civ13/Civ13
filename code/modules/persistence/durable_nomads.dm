@@ -181,7 +181,7 @@
 	if(!epicenter || map != src) throw EXCEPTION("Nomads nuke lost its captured target")
 	var/datum/durable_nomads_event/event = new(src)
 	try
-		to_chat(world, "<font size=4 color='red'>A nuclear explosion has happened! <br><i>(Game might freeze/lag for a while while processing, please wait)</i></font>")
+		to_chat(world, "<font size=4 color='red'>A nuclear explosion has happened! <br><i>(Game might freeze/lag for a while during processing, please wait)</i></font>")
 		durable_nomads_nuke_effect(epicenter, event)
 		message_admins("Automatic nuke deployed at ([epicenter.x],[epicenter.y],[epicenter.z]) in area [epicenter.loc.name].")
 		log_game("Automatic nuke deployed at ([epicenter.x],[epicenter.y],[epicenter.z]) in area [epicenter.loc.name].")

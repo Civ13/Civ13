@@ -431,7 +431,7 @@
 
 /obj/item/weapon/gun/projectile/semiautomatic/m1carbine
 	name = "M1 Carbine"
-	desc = "An American Light semi-automatic rifle using 7.62×33mm (Rimless.30 Carbine) ammunition in a external magazine."
+	desc = "An American Light semi-automatic rifle using 7.62×33mm (Rimless.30 Carbine) ammunition in an external magazine."
 	icon_state = "mcar"
 	item_state = "mcar"
 	base_icon = "mcar"
@@ -554,7 +554,7 @@
 
 /obj/item/weapon/gun/projectile/semiautomatic/bamr/telescope
 	name = "BAMR-T"
-	desc = "An old blugoslavian semi-auto, anti-tank rifle chambered in 15x115. This one comes with a integrated Scope."
+	desc = "An old blugoslavian semi-auto, anti-tank rifle chambered in 15x115. This one comes with an integrated Scope."
 	icon_state = "bamt"
 	has_telescopic = TRUE
 	equiptimer = 14

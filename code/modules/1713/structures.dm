@@ -1594,7 +1594,7 @@
 			if(W.amount >= 6)
 				if (do_after(H, 40, src) && pay_for_build(W, H, 6))
 					var/obj/covers/wood_wall/oriental/doorway = new /obj/covers/wood_wall/oriental(loc)
-					finish_doorway(doorway, "oriental-door", "oriental doorway", "A east-oriental style doorway.")
+					finish_doorway(doorway, "oriental-door", "oriental doorway", "An east-oriental style doorway.")
 		else if(input == "Oriental Two Panelled Wall (|) - 6")
 			if(W.amount >= 6)
 				if (do_after(H, 42, src) && pay_for_build(W, H, 6))

@@ -1011,7 +1011,7 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 
 /obj/item/weapon/reagent_containers/glass/barrel/fueltank
 	name = "large fueltank"
-	desc = "A metallic fueltank. Used to connect to a engine and supply it with fuel."
+	desc = "A metallic fueltank. Used to connect to an engine and supply it with fuel."
 	icon = 'icons/obj/vehicles/vehicleparts.dmi'
 	icon_state = "fueltank_large"
 	volume = 250

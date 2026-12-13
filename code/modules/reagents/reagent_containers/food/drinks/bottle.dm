@@ -375,7 +375,7 @@
 
 /obj/item/weapon/reagent_containers/food/drinks/bottle/bluegoose
 	name = "Blue Goose Vodka"
-	desc = "A expensive vodka which is only for flexing."
+	desc = "An expensive vodka which is only for flexing."
 	icon_state = "bluegoose"
 	center_of_mass = list("x"=17, "y"=3)
 	New()
@@ -797,7 +797,7 @@
 
 /obj/item/weapon/reagent_containers/food/drinks/bottle/small/healing/vigorous
 	name = "potion of vigorous healing"
-	desc = "A bottle of a extreme healing chemical."
+	desc = "A bottle of an extreme healing chemical."
 	icon_state = "health_vigor"
 	value = 60
 	slot_flags = SLOT_BELT
@@ -808,7 +808,7 @@
 
 /obj/item/weapon/reagent_containers/food/drinks/bottle/small/healing/draught
 	name = "potion of vigorous healing"
-	desc = "A bottle of a extreme healing chemical."
+	desc = "A bottle of an extreme healing chemical."
 	icon_state = "health_vigor"
 	value = 200
 	slot_flags = SLOT_BELT

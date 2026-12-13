@@ -14,7 +14,7 @@
 
 /obj/item/weapon/gun/projectile/shotgun/pump
 	name = "Pump-Action Shotgun"
-	desc = "A placeholder shotgun chambered in 12 gauge rounds."
+	desc = "A pump-action shotgun chambered in 12 gauge rounds."
 	icon_state = "shotgun"
 	item_state = "shotgun"
 	max_shells = 6

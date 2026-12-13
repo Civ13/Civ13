@@ -138,14 +138,14 @@
 
 /obj/covers/wood_wall/medieval/y/r
 	name = "medieval wall crossbeam"
-	desc = "A dark-ages wall with an slanted support."
+	desc = "A dark-ages wall with a slanted support."
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "medieval_wall_y1"
 	health = 335
 
 /obj/covers/wood_wall/medieval/y/l
 	name = "medieval wall crossbeam"
-	desc = "A dark-ages wall with an slanted support."
+	desc = "A dark-ages wall with a slanted support."
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "medieval_wall_y2"
 	health = 335
@@ -160,7 +160,7 @@
 
 /obj/covers/wood_wall/oriental
 	name = "oriental wall"
-	desc = "A east-oriental style wall."
+	desc = "An east-oriental style wall."
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "oriental"
 	health = 330
@@ -173,7 +173,7 @@
 
 /obj/covers/wood_wall/oriental/doorway
 	name = "oriental doorway"
-	desc = "A east-oriental style doorway."
+	desc = "An east-oriental style doorway."
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "oriental-door"
 	density = FALSE

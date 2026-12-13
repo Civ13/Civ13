@@ -527,7 +527,7 @@
 
 /obj/structure/oil_deposits
 	name = "oil deposit"
-	desc = "This deposit doesn't have a owner yet."
+	desc = "This deposit doesn't have an owner yet."
 	icon = 'icons/obj/structures.dmi'
 	icon_state = "nboard_oil"
 	anchored = TRUE
