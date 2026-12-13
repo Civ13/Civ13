@@ -8,15 +8,17 @@ opening cut down to sill height and seen from above.
 
 States, for each family in FAMILIES (the wall's icon state prefix):
 
-  {fam}_winframe{0..15}       empty timber frame in the opening, see-through
+  {fam}_winframe{0..15}       empty timber frame of a middle window, on the
+                              wall face at mid-height, see-through
   {fam}_window{0..15}         the same opening glazed
-  {fam}_winframe_high{0..15}  empty frame of a high window under the wall top
+  {fam}_winframe_high{0..15}  empty frame of a high window in the wall top
   {fam}_window_high{0..15}    the high window glazed
   {fam}_winframe_low{0..15}   empty frame of a low window at the floor
   {fam}_window_low{0..15}     the low window glazed
   {fam}_sill{1,2,4,8}         overlay: a sill shelf on the north, south, east
-                              or west face of the tile (BYOND dir values);
-                              middle windows only
+                              or west face of the tile (BYOND dir values),
+                              right under the middle opening; middle windows
+                              only
 
 The unsuffixed states are the middle height. A window comes at three heights
 (HEIGHTS): middle, high and low.
@@ -24,28 +26,33 @@ The unsuffixed states are the middle height. A window comes at three heights
 The number on a window state is the junction mask of the joined cardinal
 neighbours (NORTH=1, SOUTH=2, EAST=4, WEST=8), the same as the wall's.
 
-How a middle tile is cut (see opening()):
-  - east-west run: the wall top between the two jambs becomes the glazing
-    band (rows 2-10), the inner sill lies below it (rows 11-15) and the
-    wall face carries on under the sill. Rows 0-1, the far edge of the
-    wall top, stay as they are, so the wall line runs through.
-  - north-south run: the wall top between the jambs becomes the glazing
-    band (columns 12-19) with an inner sill on both faces.
-  - corners, tees and crosses (a north or south arm plus an east or west
-    arm) take no window: the state is the wall tile unchanged, and the game
-    refuses to cut a window there. This holds for every height.
+Every height uses the same span along the wall (see opening()) and leaves
+the rest of the wall tile as it is. Corners, tees and crosses (a north or
+south arm plus an east or west arm) take no window: the state is the wall
+tile unchanged, and the game refuses to cut a window there.
 
-The other heights use the same span along the wall and leave the rest of the
-wall tile as it is, with no sill:
-  - high, east-west run: a slim glazing strip on rows 1-5, hugging the far
-    edge of the wall top; the near half of the wall top and the whole face
-    stay solid.
-  - high, north-south run: a slim strip down the centre of the wall top
-    (columns 14-17), with solid wall top either side.
+  - high, east-west run: the wall top between the two jambs becomes the
+    glazing band (rows 2-10), an inner ledge lies below it (rows 11-15) and
+    the wall face carries on under the ledge. Rows 0-1, the far edge of the
+    wall top, stay as they are, so the wall line runs through.
+  - high, north-south run: the wall top between the jambs becomes the
+    glazing band (columns 12-19) with an inner ledge on both faces.
+  - middle, east-west run: the wall top carries through solid; the opening
+    sits on the wall face at mid-height (rows 11-19) with a narrow ledge
+    right under it (rows 20-22) and wall face below that.
+  - middle, north-south run: the wall top carries through solid; each face
+    has an opening at mid slope, next to the wall top (columns 6-10 and
+    21-25), with a narrow ledge on its outer side (columns 3-5 and 26-28).
   - low, east-west run: the wall top carries through solid and the opening
-    sits at the foot of the wall face (rows 23-30), just above the floor.
+    sits at the foot of the wall face (rows 23-30), just above the floor,
+    with no ledge.
   - low, north-south run: the wall top carries through solid and a slot
     sits at the foot of each face (columns 1-5 and 26-30).
+
+The sill overlays are a deeper shelf that covers the middle window's ledge:
+south rows 20-25, east columns 26-30, west columns 5-1. The north face is
+hidden behind the wall, so its shelf is drawn on rows 0-4 and the game
+shifts it 4 pixels up, past the far edge of the wall top.
 
 Usage:
   python3 tests/sprites/create_joined_windows.py            write the sheet
@@ -95,11 +102,15 @@ NS_STILE_W, NS_STILE_E = 12, 19
 NS_SILL_W = (8, 11)
 NS_SILL_E = (20, 23)
 
-# Window heights. "" is the middle one, whose states carry no suffix.
+# Window heights. "" is the middle one, whose states carry no suffix. The
+# high window uses the EW_RAIL/EW_SILL and NS_STILE/NS_SILL layout above.
 HEIGHTS = ("", "high", "low")
-EW_HIGH = (1, 5)            # rows, on the far edge of the wall top
+EW_MID = (11, 19)           # rows, the wall face at mid-height
+EW_MID_LEDGE = 20           # first of the three ledge rows under it
 EW_LOW = (23, 30)           # rows, at the foot of the wall face
-NS_HIGH = (14, 17)          # columns, the centre of the wall top
+# columns of the opening on the west and east face, then the ledge columns
+# from the opening outwards
+NS_MID = (((6, 10), (5, 4, 3)), ((21, 25), (26, 27, 28)))
 NS_LOW = ((1, 5), (26, 30))  # columns, the foot of the west and east face
 
 
@@ -276,6 +287,31 @@ def cut_box(im, x0, y0, x1, y1, along_x, glazed):
                 px[x, mid + 1] = FRAME
 
 
+def ledge_colours(fam, i, end):
+    """The three ledge pixels from the opening outwards, i along the wall."""
+    outline, shade, top, light = SILL[fam]
+    if end:
+        return (outline, outline, outline)
+    return (sill_grain(fam, top, i), light, outline)
+
+
+def cut_mid_ew(im, fam, xa, xb, glazed):
+    cut_box(im, xa, EW_MID[0], xb, EW_MID[1], True, glazed)
+    px = im.load()
+    for x in range(xa, xb + 1):
+        for j, c in enumerate(ledge_colours(fam, x, x in (xa, xb))):
+            px[x, EW_MID_LEDGE + j] = c
+
+
+def cut_mid_ns(im, fam, ra, rb, glazed):
+    px = im.load()
+    for (x0, x1), ledge in NS_MID:
+        cut_box(im, x0, ra, x1, rb, False, glazed)
+        for y in range(ra, rb + 1):
+            for x, c in zip(ledge, ledge_colours(fam, y, y in (ra, rb))):
+                px[x, y] = c
+
+
 def is_corner(mask):
     return bool(mask & (N | S)) and bool(mask & (E | W))
 
@@ -285,16 +321,18 @@ def build_window(wall, fam, mask, glazed, height=""):
     if is_corner(mask):
         return im
     kind, a, b = opening(mask)
-    if height == "":
+    if height == "high":
         if kind == "ew":
             cut_ew(im, fam, a, b, glazed)
         else:
             cut_ns(im, fam, mask, a, b, glazed)
+    elif height == "":
+        if kind == "ew":
+            cut_mid_ew(im, fam, a, b, glazed)
+        else:
+            cut_mid_ns(im, fam, a, b, glazed)
     elif kind == "ew":
-        y0, y1 = EW_HIGH if height == "high" else EW_LOW
-        cut_box(im, a, y0, b, y1, True, glazed)
-    elif height == "high":
-        cut_box(im, NS_HIGH[0], a, NS_HIGH[1], b, False, glazed)
+        cut_box(im, a, EW_LOW[0], b, EW_LOW[1], True, glazed)
     else:
         for x0, x1 in NS_LOW:
             cut_box(im, x0, a, x1, b, False, glazed)
@@ -319,25 +357,26 @@ def build_sill(fam, d):
     outline = SILL[fam][0]
     a, b = SHELF
     if d == S:
-        prof = shelf_profile(fam, 8)          # rows 11..18
+        prof = shelf_profile(fam, 6)          # rows 20..25, under the opening
         for i in range(a, b + 1):
             for j, c in enumerate(prof):
-                px[i, 11 + j] = outline if i in (a, b) else sill_grain(fam, c, i)
+                px[i, EW_MID_LEDGE + j] = outline if i in (a, b) else sill_grain(fam, c, i)
             if a < i:
-                px[i, 19] = SHADOW
+                px[i, EW_MID_LEDGE + 6] = SHADOW
     elif d == N:
-        prof = shelf_profile(fam, 5)          # rows 4..0, lip at the tile edge
+        # rows 4..0, lip at the tile edge; the game draws it 4 pixels up
+        prof = shelf_profile(fam, 5)
         for i in range(a, b + 1):
             for j, c in enumerate(prof):
                 px[i, 4 - j] = outline if i in (a, b) else sill_grain(fam, c, i)
     else:
-        prof = shelf_profile(fam, 8)          # columns 20..27, or 11..4
+        prof = shelf_profile(fam, 5)          # columns 26..30, or 5..1
         for i in range(a, b + 1):
             for j, c in enumerate(prof):
-                x = 20 + j if d == E else 11 - j
+                x = 26 + j if d == E else 5 - j
                 px[x, i] = outline if i in (a, b) else sill_grain(fam, c, i)
             if a < i:
-                px[28 if d == E else 3, i] = SHADOW
+                px[31 if d == E else 0, i] = SHADOW
     return im
 
 
@@ -443,7 +482,9 @@ def render_scene(art, fam, rows, sills=None, old=None, heights=None):
                 im = art.new[state_name(fam, kind, heights.get((x, y), ""), mask)]
             out.alpha_composite(im, (x * TILE, y * TILE))
             if (x, y) in sills:
-                out.alpha_composite(art.new[f"{fam}_sill{sills[(x, y)]}"], (x * TILE, y * TILE))
+                # the game draws the north sill 4 pixels up (pixel_y = 4)
+                lift = 4 if sills[(x, y)] == N and y else 0
+                out.alpha_composite(art.new[f"{fam}_sill{sills[(x, y)]}"], (x * TILE, y * TILE - lift))
     return out
 
 
@@ -543,7 +584,8 @@ def masks_preview(path):
 
 def heights_preview(path):
     """Per family: wall, high, middle, low, wall in an east-west and a
-    north-south run, glazed and as empty frames, each window labelled."""
+    north-south run, glazed and as empty frames, each window labelled, then
+    a middle window with its south sill and one with its east sill."""
     art = Art()
     order = ("high", "", "low")
     small = font(15)
@@ -565,6 +607,14 @@ def heights_preview(path):
                     draw.text((x, y), h or "middle", fill=(255, 255, 255, 255), font=small,
                               stroke_width=2, stroke_fill=(0, 0, 0, 255))
                 cells.append((big, im.width))
+        sew = render_scene(art, fam, [".....", ".WGW.", ",,,,,"], sills={(2, 1): S})
+        sns = render_scene(art, fam, ["..W,", "..G,", "..W,"], sills={(2, 1): E})
+        actual += [sew, sns]
+        for im, text in ((sew, "middle + south sill"), (sns, "middle + east sill")):
+            big = im.resize((im.width * SCALE, im.height * SCALE), Image.NEAREST)
+            ImageDraw.Draw(big).text((8, 8), text, fill=(255, 255, 255, 255), font=small,
+                                     stroke_width=2, stroke_fill=(0, 0, 0, 255))
+            cells.append((big, im.width))
         # labelled_rows scales by SCALE, so place the already scaled images by hand.
         rows.append((fam, cells))
     pad, gap = 16, 24
@@ -572,7 +622,7 @@ def heights_preview(path):
     height = pad + 34 + sum(34 + max(big.height for big, _ in cells) + gap for _, cells in rows) + 5 * TILE + 40
     sheet = Image.new("RGBA", (width, height), (38, 40, 44, 255))
     draw = ImageDraw.Draw(sheet)
-    draw.text((pad, pad), "Window heights: high, middle, low (4x) - east-west and north-south runs, glazed then empty frames",
+    draw.text((pad, pad), "Window heights: high, middle, low (4x) - east-west and north-south runs, glazed then empty frames, then middle windows with a sill",
               fill=(240, 240, 240, 255), font=font(22))
     y = pad + 34
     for fam, cells in rows:
