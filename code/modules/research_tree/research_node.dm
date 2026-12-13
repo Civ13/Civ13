@@ -3442,6 +3442,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/lightbulb" = "utilities",
 		"/obj/item/lightbulb/tube" = "utilities",
 		"/obj/item/weapon/telephone" = "utilities",
+		"/obj/item/weapon/telephone/switchboard" = "utilities",
 		"/obj/structure/lamp/lamp_big" = "utilities",
 		"/obj/structure/lamp/lamp_small" = "utilities",
 		"/obj/structure/lamp/grow_light" = "utilities",
