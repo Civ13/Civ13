@@ -1256,5 +1256,39 @@
     "inputs": {
       "/obj/item/stack/material/glass": 1
     }
+  },
+  "/obj/structure/light_fixture/electric/pendant": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1,
+      "/obj/item/stack/material/copper": 1
+    }
+  },
+  "/obj/structure/light_fixture/electric/chandelier": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 5,
+      "/obj/item/stack/material/copper": 2
+    }
+  },
+  "/obj/structure/light_fixture/electric/wall_sconce": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/glass": 1,
+      "/obj/item/stack/material/copper": 1
+    }
+  },
+  "/obj/structure/light_fixture/electric/standard_lamp": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/cloth": 1,
+      "/obj/item/stack/material/copper": 1
+    }
+  },
+  "/obj/structure/light_fixture/electric/tube_fitting": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/copper": 1
+    }
   }
 }
