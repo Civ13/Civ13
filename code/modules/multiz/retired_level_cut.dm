@@ -346,6 +346,7 @@ var/global/retired_level_cut_pending = FALSE
 	// old surface's turfs go.
 	retired_level_cut_records(plan, surface, report)
 	storey_level_drop_apply(levels, surface, report)
+	retired_level_cut_zone_ids(cut, report)
 	report["underground"] = underground_levels().Copy()
 	report["surface_things"] = 0
 	for (var/turf/T in block(locate(1, 1, 1), locate(world.maxx, world.maxy, 1)))
@@ -354,6 +355,37 @@ var/global/retired_level_cut_pending = FALSE
 				report["surface_things"]++
 		TICK_CHECK
 	return report
+
+/// Gives the zones made from the map file the names the cut file gives them.
+/// Such a zone is saved as "map:", its type and its first cell counted from the
+/// bottom level of the file it came from. With the bottom level cut, that cell
+/// counts one level of cells less, so without this every boot after the cut
+/// would retire each area of the map file and use the saved copy instead.
+/// A zone that started on the cut level keeps its name. Returns how many changed.
+/proc/retired_level_cut_zone_ids(levels_cut, list/report)
+	var/shift = world.maxx * world.maxy * levels_cut
+	var/list/taken = list()
+	var/list/moves = list()
+	for (var/area/A in area_list)
+		var/id = A.persistence_zone_id
+		if (!istext(id))
+			continue
+		taken[id] = A
+		if (findtext(id, "map:") != 1)
+			continue
+		var/sep = findlasttext(id, ":")
+		var/anchor = text2num(copytext(id, sep + 1))
+		if (!isnum(anchor) || anchor <= shift)
+			continue
+		moves[A] = "[copytext(id, 1, sep + 1)][anchor - shift]"
+	for (var/area/A in moves)
+		var/new_id = moves[A]
+		if (taken[new_id] && !moves[taken[new_id]])
+			throw EXCEPTION("Zone [A.persistence_zone_id] would take the name [new_id], which another zone keeps")
+	for (var/area/A in moves)
+		A.persistence_zone_id = moves[A]
+	report["zone_ids_moved"] = moves.len
+	return moves.len
 
 /// Runs the retired level cut on a restored world, saves it unless dry, records a report and ends the world.
 /proc/retired_level_cut_run(dry = FALSE)

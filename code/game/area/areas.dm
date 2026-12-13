@@ -59,6 +59,28 @@
 	persistence_unregister_area(src)
 	return ..()
 
+/// Moves T into the live area of type, as new type(T) does, and returns it.
+/// new type(T) puts T in the first area of that type in the world, even one a
+/// save restore has retired (restore_zone_spawns, zone_topology.dm): after the
+/// retired level cut, every area made from Gaia's map file is retired at load
+/// and replaced by a restored copy, and a roof falling then put its cell in a
+/// retired area, which the next save refuses to write.
+/proc/area_take_turf(area_type, turf/T)
+	if (!T)
+		return null
+	var/list/candidates = area_list
+	var/datum/persistence_world_operation/P = persistence_active_operation
+	if (P && P.zone_restore && !P.zone_restore.committed)
+		candidates = area_list | P.zone_restore.pending
+	for (var/area/A in candidates)
+		if (A.type == area_type && !QDELETED(A) && !A.gcDestroyed)
+			if (T.loc != A)
+				A.contents += T
+			return A
+	var/area/fresh = new area_type()
+	fresh.contents += T
+	return fresh
+
 /// Returns a list of all turfs in this area.
 /area/proc/get_turfs()
 	. = list()
