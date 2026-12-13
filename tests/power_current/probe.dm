@@ -1,7 +1,7 @@
 // AC/DC current fixture (tests/power_current/README.md). Run with
 // python3 tests/ecology_spawning/run_linux.py . tests/power_current/probe.dm 300
 /world
-	maxx = 40
+	maxx = 72
 	maxy = 34
 	maxz = 1
 	turf = /turf/floor/plating
@@ -400,6 +400,84 @@ var/global/pc_failures = 0
 			if (QDELETED(hot))
 				burned++
 		pc_check("a held overload burns out one cable", burned, 1)
+
+		// ---------------- transmission (power_transmission.dm), x 42 and up
+		var/obj/structure/cable/hv_a = pc_cable(42, 2, /obj/structure/cable/high_voltage)
+		var/obj/structure/cable/mv_b = pc_cable(43, 2, /obj/structure/cable/medium_voltage)
+		hv_a.rebuild_supply()
+		mv_b.rebuild_supply()
+		pc_check("HV cable never joins MV cable", hv_a.component_id != mv_b.component_id ? 1 : 0, 1)
+		pc_check("HV cable is rated 500 MW", hv_a.cable_rating(), 500000)
+		pc_check("HV cable salvages as an HV coil", cable_coil_type("hv"), /obj/item/stack/cable_coil/high_voltage)
+		// Two pylons 24 tiles apart carry one HV line.
+		var/obj/structure/cable/hv_left = pc_cable(42, 6, /obj/structure/cable/high_voltage)
+		var/obj/structure/cable/hv_right = pc_cable(72, 6, /obj/structure/cable/high_voltage)
+		var/obj/structure/engine/pc_tester/hv_gen = new(locate(72, 6, 1))
+		hv_gen.maxpower = 300
+		hv_gen.generator_current = POWER_AC
+		pc_attach(hv_right, hv_gen)
+		var/obj/structure/power_point/pole/pylon/PY1 = new(locate(42, 6, 1))
+		var/obj/structure/power_point/pole/pylon/PY2 = new(locate(72, 6, 1))
+		PY1.anchored = TRUE
+		PY1.attach_cable()
+		PY2.anchored = TRUE
+		PY2.attach_cable()
+		pc_check("pylons span thirty tiles", PY1.span_ok(PY2) ? 1 : 0, 1)
+		pc_check("HV line strung between pylons", PY1.link_span(PY2) ? 1 : 0, 1)
+		hv_left.rebuild_supply()
+		pc_check("the line makes one HV grid", hv_left.component_id == hv_right.component_id ? 1 : 0, 1)
+		pc_check("the far end carries the station's supply", hv_left.powerflow > 0 ? 1 : 0, 1)
+		pc_check("pylons string only HV coil", PY1.span_coil_type(), /obj/item/stack/cable_coil/high_voltage)
+		var/obj/structure/power_point/pole/wooden_on_hv = new(locate(44, 6, 1))
+		pc_check("a wooden pole cannot carry HV overhead", wooden_on_hv.carries_tier(POWER_TIER_HV) ? 1 : 0, 0)
+		pc_check("a pylon carries nothing but HV", PY1.carries_tier(POWER_TIER_MV) ? 1 : 0, 0)
+		var/obj/structure/pc_lamp/under_pylon = new(locate(43, 6, 1))
+		pc_check("a pylon feeds no machines", PY1.can_serve(under_pylon) ? 1 : 0, 0)
+		qdel(wooden_on_hv)
+		// A substation steps HV down to MV.
+		var/obj/structure/cable/sub_hv1 = pc_cable(48, 10, /obj/structure/cable/high_voltage)
+		var/obj/structure/cable/sub_hv2 = pc_cable(49, 10, /obj/structure/cable/high_voltage)
+		var/obj/structure/engine/pc_tester/sub_gen = new(locate(48, 10, 1))
+		sub_gen.maxpower = 300
+		sub_gen.generator_current = POWER_AC
+		pc_attach(sub_hv1, sub_gen)
+		var/obj/structure/civ_generator/power_converter/transformer/substation/SUB = new(locate(50, 10, 1))
+		SUB.set_dir(EAST)
+		SUB.anchored = TRUE
+		var/obj/structure/cable/sub_mv1 = pc_cable(50, 10, /obj/structure/cable/medium_voltage)
+		var/obj/structure/cable/sub_mv2 = pc_cable(51, 10, /obj/structure/cable/medium_voltage)
+		pc_attach(sub_mv1, SUB)
+		sub_hv2.rebuild_supply()
+		sub_mv2.rebuild_supply()
+		SUB.enabled = TRUE
+		SUB.settle_generation()
+		pc_check("substation has no complaint", SUB.status, "")
+		pc_check("substation puts power on the MV run", sub_mv2.powerflow > 0 ? 1 : 0, 1)
+		pc_check("the town's MV grid is AC", sub_mv2.grid_current, POWER_AC)
+		// A mercury-arc rectifier turns AC into DC.
+		var/obj/structure/cable/rec_in1 = pc_cable(54, 12)
+		var/obj/structure/cable/rec_in2 = pc_cable(55, 12)
+		var/obj/structure/engine/pc_tester/rec_gen = new(locate(54, 12, 1))
+		rec_gen.maxpower = 100
+		rec_gen.generator_current = POWER_AC
+		pc_attach(rec_in1, rec_gen)
+		var/obj/structure/civ_generator/power_converter/mercury_arc/MA = new(locate(56, 12, 1))
+		MA.set_dir(EAST)
+		MA.anchored = TRUE
+		var/obj/structure/cable/rec_out1 = pc_cable(56, 12)
+		var/obj/structure/cable/rec_out2 = pc_cable(57, 12)
+		pc_attach(rec_out1, MA)
+		var/obj/structure/pc_lamp/dc/dc_bath = new(locate(57, 12, 1))
+		pc_attach(rec_out2, dc_bath)
+		rec_in2.rebuild_supply()
+		MA.enabled = TRUE
+		MA.settle_generation()
+		pc_check("rectifier output grid is DC", rec_out2.grid_current, POWER_DC)
+		dc_bath.draw_cable_power()
+		sleep(11)
+		MA.settle_generation()
+		pc_check("a DC load runs on the rectifier", dc_bath.draw_cable_power() ? 1 : 0, 1)
+		pc_check("the rectifier only works one way", MA.reversible ? 1 : 0, 0)
 	catch (var/exception/ex)
 		world.log << "POWER CURRENT EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		pc_failures++
