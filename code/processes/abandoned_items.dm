@@ -4,6 +4,8 @@
 #define ABANDONED_ITEM_SEASON_WARNING 2
 #define ABANDONED_ITEM_SEASON_LIFETIME 4
 #define ABANDONED_ITEM_BATCH 256
+// Longest gap between looks at one candidate, so storage and seasons are noticed.
+#define ABANDONED_ITEM_RECHECK (30 * 60 * 10)
 
 var/global/abandonment_season_changes = 0
 
@@ -36,15 +38,22 @@ var/global/abandonment_season_changes = 0
 		return FALSE
 	return map.abandonment_uses_seasons()
 
-var/global/list/abandoned_items = list()
-var/global/abandoned_item_cursor = 1
+// Candidates wake only when their deadline or recheck is due. Lazy: no
+// eager global list (global init limit).
+var/global/datum/deadline_queue/abandoned_items
+
+/// Returns the abandoned item deadline queue, creating it on first use.
+/proc/abandoned_item_queue()
+	if (!abandoned_items)
+		abandoned_items = new /datum/deadline_queue(60 SECONDS)
+	return abandoned_items
 
 /obj/item
 	// Explicit opt-in. Do not enable at the item root or broad useful-gear parents.
 	var/abandonment_decay = FALSE
 	var/tmp/abandonment_season_since = null
 	var/tmp/abandonment_seasonal = FALSE
-	var/tmp/abandonment_index = 0
+	var/tmp/abandonment_index = 0 // TRUE while queued
 	var/tmp/abandonment_since = null
 	var/tmp/abandonment_location = null // ref text, never a retained location datum
 
@@ -72,31 +81,35 @@ var/global/abandoned_item_cursor = 1
 /obj/item/proc/register_abandoned_item()
 	if (!is_abandonment_waste() || gcDestroyed || abandonment_index)
 		return
-	abandoned_items += src
-	abandonment_index = abandoned_items.len
+	abandonment_index = TRUE
 	reset_abandonment()
 
 /// Removes the item from the abandoned item list.
 /obj/item/proc/unregister_abandoned_item()
-	var/index = abandonment_index
-	if (!index)
+	if (!abandonment_index)
 		return
-	var/obj/item/last = abandoned_items[abandoned_items.len]
-	abandoned_items[index] = last
-	last.abandonment_index = index
-	abandoned_items.Cut(abandoned_items.len, abandoned_items.len + 1)
+	if (abandoned_items)
+		abandoned_items.cancel(src)
 	abandonment_index = 0
 	abandonment_since = null
 	abandonment_season_since = null
 	abandonment_seasonal = FALSE
 	abandonment_location = null
 
-/// Clears the item's abandonment timers and location.
+/// Clears the item's abandonment timers and location, and asks for a fresh look on the next pass.
 /obj/item/proc/reset_abandonment()
 	abandonment_since = null
 	abandonment_season_since = null
 	abandonment_seasonal = FALSE
 	abandonment_location = null
+	if (abandonment_index)
+		abandoned_item_queue().schedule(src, 0)
+
+/// Returns the world.time of the next look this candidate needs: its expiry, or a recheck for storage and season changes.
+/obj/item/proc/abandonment_next_check(now)
+	. = now + ABANDONED_ITEM_RECHECK
+	if (!isnull(abandonment_since) && !abandonment_seasonal)
+		. = min(., abandonment_since + ABANDONED_ITEM_LIFETIME)
 
 /obj/item/Del()
 	unregister_abandoned_item()
@@ -198,15 +211,14 @@ var/global/abandoned_item_cursor = 1
 	processes.abandoned_items = src
 
 /process/abandoned_items/fire()
-	var/checks = min(ABANDONED_ITEM_BATCH, abandoned_items.len)
-	while (checks-- > 0 && abandoned_items.len)
-		if (abandoned_item_cursor > abandoned_items.len)
-			abandoned_item_cursor = 1
-		var/obj/item/I = abandoned_items[abandoned_item_cursor]
-		var/index = abandoned_item_cursor
-		I.check_abandonment(world.time)
-		if (I && I.abandonment_index == index)
-			abandoned_item_cursor++
+	if (!abandoned_items)
+		return
+	var/now = world.time
+	for (var/obj/item/I in abandoned_items.pop_due(now, ABANDONED_ITEM_BATCH))
+		if (I.check_abandonment(now) || QDELETED(I) || !I.abandonment_index)
+			continue
+		var/due = I.abandonment_next_check(now)
+		abandoned_items.schedule(I, due > now ? due : 0)
 
 /process/abandoned_items/reset_current_list()
 	return // Never copy or retain a second candidate list.
