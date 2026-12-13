@@ -20,8 +20,8 @@
 		"grass" = grass_turf_list.len,
 		"water" = water_turf_list.len,
 		"cleanables" = timed_cleanables ? timed_cleanables.count : 0,
-		"abandoned_items" = abandoned_items.len,
-		"corpse_candidates" = corpse_decay_candidates.len)
+		"abandoned_items" = abandoned_items ? abandoned_items.count : 0,
+		"corpse_candidates" = corpse_decay_candidates ? corpse_decay_candidates.count : 0)
 
 /datum/memory_lifetime_recorder
 	var/tmp/active = FALSE

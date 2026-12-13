@@ -55,7 +55,7 @@ var/decay_assertions = 0
 		waste++
 		if (I.gcDestroyed)
 			pending++
-	return list("objects" = waste, "pending" = pending, "registry" = abandoned_items.len)
+	return list("objects" = waste, "pending" = pending, "registry" = abandoned_item_queue().count)
 
 /proc/decay_test_manure(turf/ground, process/abandoned_items/P)
 	var/four_hours = 4 * 60 * 60 * 10
@@ -132,7 +132,7 @@ var/decay_assertions = 0
 	decay_assert(QDELETED(legacy_restored) && !compost.gcDestroyed && !dry.gcDestroyed, "bounded processor removes only expired loose manure")
 	map_storage.clear_bookkeeping()
 	qdel(manure); qdel(compost); qdel(dry); qdel(bag); qdel(holder)
-	decay_assert(!abandoned_items.len, "manure fixture leaves no registry entries")
+	decay_assert(!abandoned_item_queue().count, "manure fixture leaves no registry entries")
 
 /world/New()
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "byond" = "[world.byond_version].[world.byond_build]", "maxx" = world.maxx, "maxy" = world.maxy, "maxz" = world.maxz)), "metadata.json")
@@ -211,7 +211,7 @@ var/decay_assertions = 0
 		var/obj/item/trash/decay_probe/I = new(T)
 		decay_assert(I.abandonment_index > 0, "New registers waste")
 		I.register_abandoned_item()
-		decay_assert(abandoned_items.len == 1, "duplicate registration is idempotent")
+		decay_assert(abandoned_item_queue().count == 1, "duplicate registration is idempotent")
 		I.check_abandonment(0)
 		decay_assert(!I.check_abandonment(ABANDONED_ITEM_LIFETIME-1), "full recovery window")
 		decay_assert(I.check_abandonment(ABANDONED_ITEM_LIFETIME), "expired exposed waste decays")
@@ -345,7 +345,7 @@ var/decay_assertions = 0
 		// Force legitimate qdel for retained fixtures before repeated production.
 		qdel(I); qdel(bag); qdel(M); qdel(C); qdel(fake)
 		qdel(cash); qdel(candle); qdel(tray); qdel(tool); qdel(arrow)
-		decay_assert(!abandoned_items.len, "fixture registry returns to baseline")
+		decay_assert(!abandoned_item_queue().count, "fixture registry returns to baseline")
 		decay_test_manure(T, P)
 		// Mixed preservation and swap removals cannot starve exposed entries.
 		var/obj/item/weapon/storage/backpack/protected_bag = new(T)
@@ -356,13 +356,13 @@ var/decay_assertions = 0
 			exposed.abandonment_location = "\ref[T]"
 		for (var/batch = 1, batch <= 10, batch++)
 			P.fire()
-		decay_assert(abandoned_items.len == 600, "mixed sweep preserves600 and removes600 without starvation")
+		decay_assert(abandoned_item_queue().count == 600, "mixed sweep preserves600 and removes600 without starvation")
 		qdel(protected_bag)
-		decay_assert(!abandoned_items.len, "container deletion unregisters all children")
+		decay_assert(!abandoned_item_queue().count, "container deletion unregisters all children")
 		var/obj/item/trash/decay_probe/raw = new(T)
 		raw.loc = null
 		del(raw)
-		decay_assert(!abandoned_items.len, "native Del releases registry")
+		decay_assert(!abandoned_item_queue().count, "native Del releases registry")
 		for (var/cycle = 1, cycle <= 60, cycle++)
 			fdel("phase.json")
 			text2file(json_encode(list("phase" = "allocating", "cycle" = cycle)), "phase.json")
@@ -370,12 +370,12 @@ var/decay_assertions = 0
 				var/obj/item/trash/decay_probe/waste = new(T)
 				waste.abandonment_since = world.time - ABANDONED_ITEM_LIFETIME
 				waste.abandonment_location = "\ref[T]"
-			var/before = abandoned_items.len
+			var/before = abandoned_item_queue().count
 			P.fire()
-			decay_assert(before - abandoned_items.len == ABANDONED_ITEM_BATCH, "batch cap exactly 256")
+			decay_assert(before - abandoned_item_queue().count == ABANDONED_ITEM_BATCH, "batch cap exactly 256")
 			for (var/batch = 1, batch <= 3, batch++)
 				P.fire()
-			decay_assert(!abandoned_items.len, "burst sweep visits every swapped candidate")
+			decay_assert(!abandoned_item_queue().count, "burst sweep visits every swapped candidate")
 			// Flush only probe's queued garbage by aging its numeric GC timestamps.
 			// Keep production AddTrash/fire logic and cap; no direct del shortcut.
 			for (var/ref_id in G.destroyed)
@@ -392,7 +392,7 @@ var/decay_assertions = 0
 			fdel("phase.json")
 			text2file(json_encode(list("phase" = "settled", "cycle" = cycle)), "phase.json")
 			sleep(3)
-			world.log << "DECAY CYCLE [cycle]: registry=[abandoned_items.len] objects=[counts["objects"]] queued=[G.destroyed.len]"
+			world.log << "DECAY CYCLE [cycle]: registry=[abandoned_item_queue().count] objects=[counts["objects"]] queued=[G.destroyed.len]"
 		text2file("PASS: [decay_assertions] assertions; 60 cycles x 1024 discarded items", "result.txt")
 	catch(var/exception/error)
 		text2file("FAIL: [error] at [error.file]:[error.line]", "result.txt")
