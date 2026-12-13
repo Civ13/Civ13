@@ -63,7 +63,7 @@ Bath materials depend on the epoch. Search for "bath" in the [Full Crafting List
 
 A bath holds one person lying down; a public bath fits four. Drag someone else onto a bath to put them in and wash them. Alt-click a bath (or right-click it and choose **Pull the Plug**) to empty it.
 
-Every bath and shower gets you equally clean. On the persistent world a bath or shower needs water: pour it in with a bucket, or build it beside running water (a river with a current, an aqueduct channel, a fountain, a tap or a sink) and it fills itself. Each filling takes a tubful, 100 units, or 80 for bronze and steel baths, so better baths use less water.
+Every bath and shower gets you equally clean. On the persistent world a bath or shower needs water from the mains: build it beside an aqueduct channel or water pipe, or join it to a pumped pipe network, and it fills itself; or pour water in with a bucket. A river or sink beside it does not count. Filling a bath takes a tubful, 100 units, or 80 for bronze and steel baths, so better baths use less water. A shower uses water the whole time it runs and turns itself off when it runs dry. See [Water in the house](Guide_to_Floods.md#water-in-the-house) for sinks, toilets and drains.
 
 ## Soap
 

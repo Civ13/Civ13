@@ -273,8 +273,9 @@
 // Recovery runs from the shared soil_recovery process (code/processes/soil_recovery.dm)
 // instead of one sleeping spawn chain per dirt turf: Gaia has ~134k dirt turfs
 // and each chain held about 400 bytes of closure and token for the whole round.
-// A turf is only registered while its nutrition is below the maximum.
-/turf/floor/dirt/var/tmp/soil_recovery_index = 0
+// A turf is only registered while its nutrition is below the maximum, and is
+// filed by its deadline so a pass touches only the turfs that are due.
+/turf/floor/dirt/var/tmp/soil_recovery_index = 0 // TRUE while queued (farming.dm reads it)
 /turf/floor/dirt/var/tmp/soil_recovery_deadline = null
 
 /turf/floor/dirt/New()
@@ -311,24 +312,13 @@
 	if (isnull(delay))
 		delay = rand(1, rand(12000,12010))
 	soil_recovery_deadline = world.time + delay
-	if (!soil_recovery_index)
-		soil_recovery_pending += src
-		soil_recovery_index = soil_recovery_pending.len
+	soil_recovery_queue().schedule(src, soil_recovery_deadline)
+	soil_recovery_index = TRUE
 
-// Swap-remove avoids a linear search through the pending registry.
-/// Removes this dirt from the pending soil recovery list.
+/// Removes this dirt from the pending soil recovery queue.
 /turf/floor/dirt/proc/soil_recovery_unregister()
-	if (!soil_recovery_index)
-		return
-	var/last_index = soil_recovery_pending.len
-	if (soil_recovery_index <= last_index && soil_recovery_pending[soil_recovery_index] == src)
-		var/turf/floor/dirt/last_dirt = soil_recovery_pending[last_index]
-		soil_recovery_pending[soil_recovery_index] = last_dirt
-		if (istype(last_dirt))
-			last_dirt.soil_recovery_index = soil_recovery_index
-		soil_recovery_pending.Cut(last_index, last_index + 1)
-	else
-		soil_recovery_pending -= src
+	if (soil_recovery_pending)
+		soil_recovery_pending.cancel(src)
 	soil_recovery_index = 0
 	soil_recovery_deadline = null
 

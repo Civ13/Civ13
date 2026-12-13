@@ -1,9 +1,15 @@
 #define SOIL_RECOVERY_BATCH 512
-/// Dirt turfs whose soil nutrition is below the maximum. Full turfs are not
-/// registered, so the registry stays small; see /turf/floor/dirt in
+/// Dirt turfs whose soil nutrition is below the maximum, filed by when their
+/// next recovery step falls due (code/datums/deadline_queue.dm). Full turfs
+/// are not filed; see /turf/floor/dirt in
 /// code/game/turfs/flooring/flooring_premade.dm for registration.
-var/global/list/soil_recovery_pending = list()
-var/global/soil_recovery_cursor = 1
+var/global/datum/deadline_queue/soil_recovery_pending
+
+/// The soil recovery queue, made on first use.
+/proc/soil_recovery_queue()
+	if (!soil_recovery_pending)
+		soil_recovery_pending = new /datum/deadline_queue(1 SECOND)
+	return soil_recovery_pending
 
 /process/soil_recovery/setup()
 	name = "soil nutrition recovery"
@@ -14,24 +20,15 @@ var/global/soil_recovery_cursor = 1
 	processes.soil_recovery = src
 
 /process/soil_recovery/fire()
-	var/checks = min(SOIL_RECOVERY_BATCH, soil_recovery_pending.len)
-	while (checks-- > 0 && soil_recovery_pending.len)
-		if (soil_recovery_cursor > soil_recovery_pending.len)
-			soil_recovery_cursor = 1
-		var/index = soil_recovery_cursor
-		var/turf/floor/dirt/D = soil_recovery_pending[index]
-		if (!istype(D))
-			var/last_index = soil_recovery_pending.len
-			var/turf/floor/dirt/last_dirt = soil_recovery_pending[last_index]
-			soil_recovery_pending[index] = last_dirt
-			if (istype(last_dirt))
-				last_dirt.soil_recovery_index = index
-			soil_recovery_pending.Cut(last_index, last_index + 1)
+	if (!soil_recovery_pending || !soil_recovery_pending.count)
+		return
+	for (var/turf/floor/dirt/D in soil_recovery_pending.pop_due(world.time, SOIL_RECOVERY_BATCH))
+		if (isnull(D.soil_recovery_deadline))
 			continue
-		if (!isnull(D.soil_recovery_deadline) && world.time >= D.soil_recovery_deadline)
+		if (world.time >= D.soil_recovery_deadline)
 			D.soil_nutrition_recover()
-		if (D.soil_recovery_index == index)
-			soil_recovery_cursor++
+		else
+			soil_recovery_pending.schedule(D, D.soil_recovery_deadline)
 
 /process/soil_recovery/reset_current_list()
 	return // No copied candidate list or per-turf sleeping callback.

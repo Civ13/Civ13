@@ -19,7 +19,7 @@
 		"helper_high_water" = C ? C.queue_high_water : 0,
 		"grass" = grass_turf_list.len,
 		"water" = water_turf_list.len,
-		"cleanables" = timed_cleanables.len,
+		"cleanables" = timed_cleanables ? timed_cleanables.count : 0,
 		"abandoned_items" = abandoned_items.len,
 		"corpse_candidates" = corpse_decay_candidates.len)
 
