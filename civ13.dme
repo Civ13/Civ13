@@ -206,6 +206,7 @@
 #include "code\datums\category.dm"
 #include "code\datums\configuration.dm"
 #include "code\datums\datum.dm"
+#include "code\datums\deadline_queue.dm"
 #include "code\datums\http.dm"
 #include "code\datums\hud.dm"
 #include "code\datums\mind.dm"
