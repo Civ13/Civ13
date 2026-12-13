@@ -362,7 +362,7 @@ var/global/house_probe_checks = 0
 				house_assert(building_support_reach(W) == braced.support_reach(1, 10, 10), "a [pieces[wall]["name"]] with a [P["name"]] reaches [braced.support_reach(1, 10, 10)] tile\s as built")
 				house_assert(!braced.brace_side(1, 10 - P["distance"], 10) == (P["masonry"] && !pieces[wall]["masonry"]), "a [P["name"]] [P["masonry"] && !pieces[wall]["masonry"] ? "does not brace" : "braces"] a [pieces[wall]["name"]]")
 				qdel(braced)
-		house_assert(house_plan_pieces()["S"]["tier"] + 1 == 5, "a buttressed stone wall carries five storeys")
+		house_assert(house_plan_pieces()["S"]["tier"] == BUILDING_TIER_STONE && house_plan_pieces()["T"]["tier"] == BUILDING_TIER_WOOD && house_plan_pieces()["C"]["tier"] == BUILDING_TIER_CONCRETE, "the pieces carry what their materials do")
 		// A hall three tiles across, its middle tile two from the walls: a
 		// flying buttress lets the west wall reach it.
 		var/datum/house_plan/hall = new
@@ -428,19 +428,21 @@ var/global/house_probe_checks = 0
 					soft.set_floor(1, x, y, "s")
 		house_assert(!length(soft.problems()) && house_probe_build(soft, "stone on a stone floor") == 0, "a stone floor under the walls mends it")
 
-		// Three storeys of timber: timber carries two.
+		// Four storeys of timber stand; a fifth is one more than timber carries.
 		var/datum/house_plan/timber = new
-		for (var/s = 1, s <= 3, s++)
+		for (var/s = 1, s <= BUILDING_TIER_WOOD, s++)
 			house_probe_box(timber, s, 4, 4, "T", "s")
+		house_assert(!length(timber.problems()) && house_probe_build(timber, "four timber storeys") == 0, "timber carries four storeys: [jointext(timber.problems(), " | ")]")
+		house_probe_box(timber, BUILDING_TIER_WOOD + 1, 4, 4, "T", "s")
 		faults = house_probe_faults(timber)
-		house_assert(faults.len == 1 && faults["weak"] == 16, "timber does not carry a third storey")
-		house_assert(house_probe_build(timber, "three timber storeys") == 16, "the game refuses the same sixteen tiles")
+		house_assert(faults.len == 1 && faults["weak"] == 16, "timber does not carry a fifth storey")
+		house_assert(house_probe_build(timber, "five timber storeys") == 16, "the game refuses the same sixteen tiles")
 		// Stone over timber is as weak as the timber.
 		for (var/y = 6, y <= 9, y++)
 			for (var/x = 6, x <= 9, x++)
 				if (timber.piece_key(3, x, y))
-					timber.set_piece(3, x, y, "S")
-					timber.set_piece(2, x, y, "S")
+					for (var/s = 3, s <= BUILDING_TIER_WOOD + 1, s++)
+						timber.set_piece(s, x, y, "S")
 		faults = house_probe_faults(timber)
 		house_assert(faults["weak"] == 16, "stone over timber is as weak as the timber")
 		house_assert(house_probe_build(timber, "stone over timber") == 16, "the game agrees")

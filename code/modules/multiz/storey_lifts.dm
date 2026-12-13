@@ -26,7 +26,8 @@
 // they glide in from the far side and settle. A ride that stops short eases
 // back. The drawing never changes where anything is.
 
-#define STOREY_LIFT_MAX 8
+// Storeys a car rides up or down its shaft from where it stands: every storey a house can have.
+#define STOREY_LIFT_MAX BUILDING_TIER_STEEL
 #define STOREY_LIFT_BLOCKED 0
 #define STOREY_LIFT_OPEN 1
 #define STOREY_LIFT_FLOOR 2

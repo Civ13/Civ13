@@ -4,10 +4,16 @@
 	if (!A || A.gc_destroyed || A.gcDestroyed)
 		return 0
 	var/path = "[A.type]"
-	for (var/masonry in list("clay", "redearth", "villa", "brick", "stone", "marble", "sandstone", "sumerian"))
+	for (var/screen in list("shoji", "bamboo"))
+		if (findtext(path, "/[screen]"))
+			return BUILDING_TIER_LIGHT
+	for (var/mud_brick in list("clay", "redearth", "sumerian"))
+		if (findtext(path, "/[mud_brick]"))
+			return BUILDING_TIER_CLAY
+	for (var/masonry in list("villa", "brick", "stone", "marble", "sandstone"))
 		if (findtext(path, "/[masonry]"))
-			return 4
-	return 2
+			return BUILDING_TIER_STONE
+	return BUILDING_TIER_WOOD
 
 /// Returns TRUE when A is a window frame or window that counts as window support.
 /proc/building_is_window_support(atom/A)

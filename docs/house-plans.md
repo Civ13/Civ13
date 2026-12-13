@@ -13,7 +13,7 @@ regret.
 
 ## The plan
 
-- 20 by 20 tiles a storey, north to the top; 6 storeys (what concrete carries).
+- 20 by 20 tiles a storey, north to the top; 6 storeys.
 - A tile of a storey holds one floor, one piece and one roofing.
 - Pieces: timber wall, stone wall, concrete wall, door, timber window, stone
   window, roof support, stone pillar, concrete pillar, stairs, ladder, and the
@@ -25,8 +25,11 @@ regret.
 - Up to 12 notes of 80 plain characters, each pinned to a tile.
 - A cellar (storey 0) under the ground floor: see below.
 
-A piece stands for its class: "timber wall" is any wall that carries two
-storeys, "stone wall" any that carries four. The bill of materials uses one
+A piece stands for its class: "timber wall" is any wooden wall (timber
+carries four storeys), "stone wall" any masonry wall (stone and brick carry
+ten, clay brick six). A straw, bamboo, paper, cloth or earth wall is drawn as
+a timber wall but carries only two. The numbers are in
+`code/__defines/building_tiers.dm`. The bill of materials uses one
 usual recipe for each (a log wall, a stone wall, a wooden door and so on) and
 says so.
 

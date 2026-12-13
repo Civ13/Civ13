@@ -420,6 +420,12 @@ var/global/storey_plan_epoch = 0
 		if (low < 0 && low != mine && !ways_down["[low]"])
 			continue
 		. += low
+	// A house taller than one plan lists: the storeys nearest the viewer's own.
+	var/list/all = .
+	if (all.len > STOREY_PLAN_MAX_STOREYS && !isnull(mine))
+		var/at = all.Find(mine) || 1
+		var/first = min(max(1, at - round(STOREY_PLAN_MAX_STOREYS / 2)), all.len - STOREY_PLAN_MAX_STOREYS + 1)
+		. = all.Copy(first, first + STOREY_PLAN_MAX_STOREYS)
 
 /// The name of storey s of level (0 the viewer's own) on z.
 /proc/storey_plan_name(level, s, z, ox, oy, w, h, list/columns)
@@ -637,7 +643,7 @@ var/global/storey_plan_epoch = 0
 		if (QDELETED(L) || L.storey != s)
 			continue
 		if (L.blocks)
-			piece = L.building_support_tier() >= 4 ? "S" : "T"
+			piece = L.building_support_tier() >= BUILDING_TIER_CLAY ? "S" : "T"
 			continue
 		base = L
 		if (istype(L, /obj/structure/loft/crawlspace))

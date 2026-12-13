@@ -23,23 +23,23 @@
 // up a floor laid a storey higher, as a built wall does on the ground.
 /obj/structure/loft/wall/built
 	name = "loft wall"
-	desc = "A wooden wall on the upper storey. Like a wall downstairs, it can hold up a floor laid over it, but wood carries no more than two storeys."
+	desc = "A wooden wall on the upper storey. Like a wall downstairs, it can hold up a floor laid over it, but wood carries no more than four storeys."
 	structural = TRUE
 	not_disassemblable = FALSE
 	flammable = TRUE
 
 /obj/structure/loft/wall/built/building_support_tier()
-	return !QDELETED(src) && storey > 0 ? 2 : 0
+	return !QDELETED(src) && storey > 0 ? BUILDING_TIER_WOOD : 0
 
 /obj/structure/loft/wall/built/stone
 	name = "stone loft wall"
-	desc = "A stone wall on the upper storey. It holds up floors laid over it, up to four storeys from the ground."
+	desc = "A stone wall on the upper storey. It holds up floors laid over it, up to ten storeys from the ground."
 	icon_state = "b_stone_wall"
 	wooden = FALSE
 	flammable = FALSE
 
 /obj/structure/loft/wall/built/stone/building_support_tier()
-	return !QDELETED(src) && storey > 0 ? 4 : 0
+	return !QDELETED(src) && storey > 0 ? BUILDING_TIER_STONE : 0
 
 /// Returns why a loft floor, loft wall or loft stairs cannot be built on T by user, or null (tile_build_refusal).
 /proc/storey_land_build_refusal(turf/T, new_type, mob/user = null)

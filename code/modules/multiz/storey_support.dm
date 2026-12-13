@@ -9,8 +9,10 @@
 //     beam or doorway one storey down (s - 1) within that support's reach
 //     (built wall 1, natural wall and stone pillar 2, wooden beam 3).
 //   - Load adds up: a chain is as strong as its weakest support, and the
-//     ground under the bottom one counts too. Wood carries 2 storeys, stone
-//     and clay 4, concrete 6, steel 8; unfounded soil 2, founded ground all.
+//     ground under the bottom one counts too. Each material carries its own
+//     number of storeys (code/__defines/building_tiers.dm): timber 4, clay
+//     brick 6, stone 10, concrete 20, steel 36; unfounded soil 2, founded
+//     ground all.
 //     A loft in a room on the second level of a building is one storey higher
 //     than the same loft on the ground.
 //   - The hill holds it: where the ground beside a loft tile rises to the
@@ -110,7 +112,7 @@ var/global/list/storey_sagging_pieces = null
 	return null
 
 /// What the floor of storey on T stands on for a support built up there: list(storey, strength) as building_slab_info gives, or null.
-/proc/storey_piece_base(turf/T, storey, list/memo, depth = 0)
+/proc/storey_piece_base(turf/T, storey, list/memo, depth = 0, need = 0)
 	if (!T || storey <= 0)
 		return null
 	var/obj/structure/loft/P = storey_structural_at(T, storey)
@@ -119,11 +121,37 @@ var/global/list/storey_sagging_pieces = null
 	if (!P.structural)
 		// A ship's deck or an admin's loft is carried by her hull, or as laid.
 		return list(storey, BUILDING_GROUND_STRENGTH)
-	return storey_support_info(T, storey, memo, depth)
+	return storey_support_info(T, storey, memo, depth, need)
+
+/// The supports standing on N, found once for each tile in one check: a list by storey ("0" the ground) of flat (support, tier, reach) triples.
+/proc/storey_supports_on(turf/N, list/memo)
+	var/key = "on [N.x],[N.y],[N.z]"
+	var/list/by_storey = memo[key]
+	if (by_storey)
+		return by_storey
+	by_storey = list()
+	memo[key] = by_storey
+	var/tier = N.building_support_tier()
+	if (tier)
+		by_storey["0"] = list(N, tier, building_support_reach(N))
+	for (var/atom/movable/A in N)
+		tier = A.building_support_tier()
+		if (!tier)
+			continue
+		var/on = "[storey_of(A)]"
+		var/list/there = by_storey[on]
+		if (!there)
+			there = list()
+			by_storey[on] = there
+		there += A
+		there += tier
+		there += building_support_reach(A)
+	return by_storey
 
 /// The storey a loft floor of storey on T makes, counted from the ground, and the storeys its strongest support chain carries: list(storey, strength), or null when nothing holds it there.
-/proc/storey_support_info(turf/T, storey, list/memo, depth = 0)
-	if (!T || storey <= 0 || depth > BUILDING_EXTRA_LEVELS * 2)
+/// With need set, the search stops at the first chain that carries need storeys and leaves weaker supports out: its answer then says whether one does, not which is strongest.
+/proc/storey_support_info(turf/T, storey, list/memo, depth = 0, need = 0)
+	if (!T || storey <= 0 || depth > STOREY_SUPPORT_DEPTH)
 		return null
 	if (!memo)
 		memo = list()
@@ -137,36 +165,55 @@ var/global/list/storey_sagging_pieces = null
 	if (!building_open_turf(T) && storey_hillside_beside(T, storey))
 		best = list(storey, BUILDING_GROUND_STRENGTH)
 	if (!best)
-		for (var/atom/A in range(3, T))
-			var/tier = A.building_support_tier()
-			if (!tier || get_dist(A, T) > building_support_reach(A))
+		var/on = "[storey - 1]"
+		for (var/turf/N in range(3, T))
+			var/list/there = storey_supports_on(N, memo)[on]
+			if (!there)
 				continue
-			if (storey_of(A) != storey - 1)
-				continue
-			var/list/under = storey - 1 > 0 ? storey_piece_base(get_turf(A), storey - 1, memo, depth + 1) : building_support_base(A, memo, depth + 1)
-			if (!under)
-				continue
-			var/h = under[1] + 1
-			var/cap = min(tier, under[2])
-			if (h > cap)
-				continue
-			if (!best || cap > best[2])
-				best = list(h, cap)
+			var/dist = get_dist(N, T)
+			for (var/i = 1, i <= there.len, i += 3)
+				var/tier = there[i + 1]
+				if (dist > there[i + 2] || tier < need)
+					continue
+				var/atom/A = there[i]
+				var/list/under = storey - 1 > 0 ? storey_piece_base(N, storey - 1, memo, depth + 1, need) : building_support_base(A, memo, depth + 1)
+				if (!under)
+					continue
+				// Over a real building level the storeys below count too, so a quick search may stop too soon (storey_held).
+				if (need && storey == 1 && under[1])
+					memo["deep"] = TRUE
+				var/h = under[1] + 1
+				var/cap = min(tier, under[2])
+				if (h > cap)
+					continue
+				if (!best || cap > best[2])
+					best = list(h, cap)
+				if (need && cap >= need)
+					break
+			if (need && best && best[2] >= need)
+				break
 	if (best)
 		memo[key] = best
 	return best
 
+/// Returns TRUE when a loft floor of storey on T is, or would be, held up. Looks for one chain strong enough, not the strongest, so a tall house costs little to check.
+/proc/storey_held(turf/T, storey)
+	var/list/memo = list()
+	if (storey_support_info(T, storey, memo, 0, storey))
+		return TRUE
+	return memo["deep"] ? !!storey_support_info(T, storey) : FALSE
+
 /// Returns why a loft floor of storey on T would not be held up, or null when it would.
 /proc/storey_support_error(turf/T, storey)
-	if (storey_support_info(T, storey))
+	if (storey_held(T, storey))
 		return null
-	return "Nothing would hold a loft floor up there. A built wall holds the boards next to it, a stone pillar two tiles out and a wooden beam three. A storey needs supports strong enough for its height: wood carries two storeys, stone or clay four."
+	return "Nothing would hold a loft floor up there. A built wall holds the boards next to it, a stone pillar two tiles out and a wooden beam three. A storey needs supports strong enough for its height, all the way down. [building_tier_summary()]"
 
 /// Returns TRUE when this piece is held up (or need not be).
 /obj/structure/loft/proc/storey_supported()
 	if (!structural || storey <= 0 || !isturf(loc))
 		return TRUE
-	return !!storey_support_info(loc, storey)
+	return storey_held(loc, storey)
 
 /// Asks the collapse queue to check this piece; slow when its support wore out.
 /obj/structure/loft/proc/storey_collapse_check(slow = FALSE)
