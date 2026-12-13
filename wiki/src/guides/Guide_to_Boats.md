@@ -332,9 +332,9 @@ Where the sea runs on over the edge of the map into another land or ocean (see [
 
 ## Submarines
 
-A submarine is a steel boat that can dive under the open ocean. On the surface it handles like any engine-driven [modular ship](#modular-ships). Submerged, it travels on the dark water under the sea, where ships on the surface can't see it.
+A submarine is a steel boat that can dive under the open ocean. On the surface it handles like any engine-driven [modular ship](#modular-ships). Submerged, it travels in the dark water under the surface, where ships on the surface can't see it.
 
-On **Gaia** a submarine dives onto the dark water of its seabed level, as described below. On every other land it dives down through the sea storey by storey instead: see [Submarines off other lands](#submarines-off-other-lands).
+A submarine dives down through the sea storey by storey: see [Submarines under the sea](#submarines-under-the-sea).
 
 ![Render using Civ13 sprites: a Scout submarine above and an Explorer submarine below, each shown twice, once with the deck plan the crew see and once with the rounded steel hull seen from outside; the bows point down](../images/civ13-submarines-scout-explorer.png)
 
@@ -473,7 +473,7 @@ Surface next to a pier, a beach or another ship. Then walk off through the lock-
 
 ### Diving on the seabed
 
-Under the open ocean lies the seabed: cold, dark water where nothing can breathe. You can walk it if you are sealed in diving gear. From 1969 a party can also build a sealed base down there (see [Underwater Bases](Guide_to_Underwater_Bases.md)). All three pieces need **Submarines** research:
+The sea goes down storey by storey to its bottom, the seabed: cold, dark water where nothing can breathe (see [Diving down through the sea](#diving-down-through-the-sea)). You can walk it if you are sealed in diving gear. From 1969 a party can also build a sealed base down there (see [Underwater Bases](Guide_to_Underwater_Bases.md)). All three pieces need **Submarines** research:
 
 - **Diving dress**: 12 cloth.
 - **Diving helmet**: 8 brass. Use it in your hand to turn its lamp on or off. The seabed is pitch dark.
@@ -485,15 +485,15 @@ Wear the dress, the helmet and a bottle with air in it, and you are sealed.
 
 The top row is the diving dress with the diving helmet. The second row is the hard dive suit with its helmet. The air bottles show on your back.
 
-**Leaving the boat.** When the boat is submerged, the two lock-out chambers amidships (the side sections with the yellow hatches) work as **lock-out hatches**. Stand next to one inside the boat, click it and choose **Lock out**. The chamber floods, and after a few seconds you step out onto the seabed beside the hull. To get back in, stand next to the same hatch on the outside and click it. Compressed air from the boat's air bank blows the chamber dry and you are back aboard. If the bank is empty you have to pump the chamber out by hand, which takes about 20 seconds. You can't use a lock-out hatch without sealed gear, or if rock or wreckage is pressed against it.
+**Leaving the boat.** When the boat is submerged, the two lock-out chambers amidships (the side sections with the yellow hatches) work as **lock-out hatches**. Stand next to one inside the boat, click it and choose **Lock out**. The chamber floods, and after a few seconds you step out into the water beside the hull, at her depth. To get back in, stand next to the same hatch on the outside and click it. Compressed air from the boat's air bank blows the chamber dry and you are back aboard. If the bank is empty you have to pump the chamber out by hand, which takes about 20 seconds. You can't use a lock-out hatch without sealed gear, or if rock or wreckage is pressed against it.
 
-**Securing the hatch.** From inside, click a lock-out hatch and choose **Dog the outer hatch**. A dogged hatch can't be opened from the seabed, so divers outside can't get in. They can only hammer on it, and everyone aboard hears it. Choose **Free the outer hatch** to let them in again. Whoever goes out through a hatch undogs it on the way out, so dog it again behind them.
+**Securing the hatch.** From inside, click a lock-out hatch and choose **Dog the outer hatch**. A dogged hatch can't be opened from outside, so divers out there can't get in. They can only hammer on it, and everyone aboard hears it. Choose **Free the outer hatch** to let them in again. Whoever goes out through a hatch undogs it on the way out, so dog it again behind them.
 
-**Torpedo tubes.** A submarine can carry torpedo tubes in her bow row, drawn as the **torpedo tube** fitting on her sheet (25 steel each). A tube anywhere else is refused. A tube in a submarine always fires along her heading. Submerged, she fires from periscope depth: the torpedo runs along the surface above her bow, or below it when something is floating there, so it can strike another submerged boat.
+**Torpedo tubes.** A submarine can carry torpedo tubes in her bow row, drawn as the **torpedo tube** fitting on her sheet (25 steel each). A tube anywhere else is refused. A tube in a submarine always fires along her heading. For how deep a torpedo runs, see [Submarines under the sea](#submarines-under-the-sea).
 
 **Locking out through a tube.** From inside a submerged boat, click a torpedo tube for its menu:
 
-- **Lock out through the tube** puts a diver in sealed gear out onto the seabed ahead of her bow. It takes 20 seconds, and the tube must be empty.
+- **Lock out through the tube** puts a diver in sealed gear out into the water ahead of her bow. It takes 20 seconds, and the tube must be empty.
 - **Open or shut the outer door for divers** controls who can come back in. A diver outside can climb back in only through an open outer door and an empty tube. That takes 20 seconds with air in the bank, or 40 seconds pumped by hand. The door shuts behind them.
 - At a shut outer door, a diver can only hammer for the crew.
 - A tube can't fire or be loaded while a diver is inside it.
@@ -515,16 +515,14 @@ To go deeper, build a **hard dive suit** (20 steel) and a **hard dive helmet** (
 
 **Getting out in trouble.** If you can't get back to your boat, use **Drop Weights and Ascend** (IC tab). After about 15 seconds you swim up to the open sea straight above, as long as nothing is floating there. The dress keeps you afloat and breathing while your air lasts, so swim for a boat or the shore.
 
-Anything you drop on the seabed stays where it fell.
-
 ### Free diving
 
-You don't need a suit to visit the shelf. Swimming in the open sea, use **Dive** (IC tab) or the HUD down arrow and after two seconds you are on the seabed straight below, holding your breath. You need to be rested: not nearly spent, and with your breath back from the last dive.
+You don't need a suit to visit the shelf. Swimming in the open sea, use **Dive** (IC tab) or the HUD down arrow and after two seconds you are a storey down under the water, holding your breath. Dive again to go deeper, down to the seabed. You need to be rested: not nearly spent, and with your breath back from the last dive.
 
 - Your breath lasts as long as your swimming skill allows: about 10 seconds for a beginner, up to a minute for a master. You are warned when your chest starts to burn.
 - Down there you swim as fast as you do at the surface. Pick up whatever has sunk to the seabed: lost tools, cargo, weapons.
 - Anyone can reach the shelf. **Open water** needs a swimming skill of 200. The deep and the abyss are only for sealed suits.
-- Use **Surface** (IC tab) or the HUD up arrow to swim back up: about 3 seconds from the shelf and 6 from open water, and it uses breath on the way.
+- Use **Surface** (IC tab) to swim all the way back up: about 3 seconds, and a second more for every storey past the third, and it uses breath on the way.
 - If your breath runs out you claw your way up half drowned. Under a boat or raft there is no way up, so you drown where you are. Anyone who passes out down there drowns.
 
 Diving teaches swimming too, open water more than the shelf.
@@ -550,13 +548,13 @@ Wear the mask and a scuba set with air in it, then **Dive** from the open sea as
 
 Short dives and dives on the shelf never give you the bends.
 
-### Diving off other lands
+### Diving down through the sea
 
-Only Gaia has a seabed level under its sea. On every other land the sea itself goes down storey by storey to its bottom, and you dive down through the water:
+The sea goes down storey by storey to its bottom, and you dive down through the water:
 
 - **Dive** (IC tab or the HUD down arrow) from deep water takes you one storey down. **Swim Up** (the HUD up arrow) takes you one storey up, and **Surface** brings you all the way up.
 - The farther from shore, the deeper the bottom. Near land it is two to four storeys down (the shelf); farther out it is open water down to about twelve storeys, then the deep and the abyss. Lakes are only a storey or three deep.
-- Free divers reach the shelf. Open water needs a swimming skill of 200, a scuba set or a diving bell, as on Gaia. Below that only sealed suits go, and they wear past their rating.
+- Free divers reach the shelf. Open water needs a swimming skill of 200, a scuba set or a diving bell. Below that only sealed suits go, and they wear past their rating.
 - You see only a few tiles through the water: about five near the surface and less the deeper you go.
 - Anything you let go of under the water sinks to the bottom of its tile.
 - Ice closes the surface. Cut a hole in it to come up through.
@@ -565,9 +563,9 @@ Only Gaia has a seabed level under its sea. On every other land the sea itself g
 - A ship that founders over deep water sinks with everything aboard and lies on the bottom of her tiles as a wreck. Cargo washed off her sinks to the bottom too, so nothing is lost. A diver in a sealed suit climbs aboard a wreck at her deck's depth wherever her deck edge is open: an open door, a smashed bulkhead or a gap with nothing standing in it. A shut door keeps divers out. Patched and pumped out, a wreck rises a storey at a time and floats again where the water over her is open.
 - Ships sail over whatever lies under them. Divers, things on the bottom and cable laid there stay where they are.
 
-### Submarines off other lands
+### Submarines under the sea
 
-Every kind of submarine dives down through the sea storeys on lands other than Gaia:
+Every kind of submarine dives down through the sea storeys:
 
 - **Scout and Explorer submarines** dive to periscope depth, one storey down. The ballast and periscope station then also offers **Deeper** and **Rise**, a storey at a time, down to what her hull is built for. Under way she passes over everything below and under the ice.
 - **A hull you built** dives the same way from her diving station, whose keys become **Deeper**, **Rise** and **Surface**. Her lowest deck always keeps off the bottom. Flooded too far, she settles on the shallowest bottom under her; pumped out, she holds her trim again.
@@ -576,36 +574,20 @@ Every kind of submarine dives down through the sea storeys on lands other than G
 - **Lock-out hatch:** a diver in a sealed suit locks out of a Scout or Explorer into the water beside her at her depth, and back in. On the shelf or in open water her crew can also make a free ascent to the surface where the water over the hatch is open. A diver can also lock out through a torpedo tube into the water ahead of her bow.
 - **Torpedoes** fired from below periscope depth run at her depth and strike only a hull at that depth. One fired at periscope depth or on the surface runs just under the surface and passes over a deeper submarine. A **depth charge** dropped over a dived submarine bursts down through the water and hits any submarine dived within reach, and a **hydrophone** hears submarines dived beneath it.
 - **Moon pool:** a hull you built can have a **moon pool** (30 steel, drawn on her [design sheet](#design-sheets) in the **Diving** group, after **Sealed Habitats**), an open well in her lowest deck. It works only while she floats on the surface, and a hull with one cannot dive. From it, someone aboard drops into the water under her, a diver under her climbs back in, and a personal submersible docks up into it and launches back down.
-- A dived submarine docks to a [seabed base](Guide_to_Underwater_Bases.md#bases-off-other-lands) at her main deck's depth, and a personal submersible docks in a submarine's submersible bay at her depth.
-
-### Sea life
-
-The seabed has its own animals. They turn up around divers and submarine crews and drift off again once nobody is down there. They live only in the water and keep to their own depths. None of them can get into a boat.
-
-- **Silverfin shoals** (shelf and open water) and **reef darters** (shelf) swim in schools. They scatter from a diver who comes close, from a diver with a lit lamp farther off, from a boat's floodlights and from a sonar ping, then gather again. Butcher a dead shoal with a knife for raw fish.
-- **Kelp turtles** graze slowly along the shelf and hurry away when they are hurt or startled. They give meat.
-- **Reef eels** hide in crevices where the water meets rock. Swim within two tiles of one and it lunges out and bites, then goes back to its hole. A bite hurts and scores your suit, so keep an eye on its integrity.
-- **Drift jellies** glow softly as they drift through open and deep water. Swimming into one gets you stung. The threads can't get through a hard dive suit.
-
-Deeper down there are predators. Like the rest of the sea life, they only appear around people who are down in the sea.
-
-- **Grey hunter sharks** hunt open and deep water in packs of two or three. They circle divers, and close in on a diver who is on their own or bleeding. A bleeding diver draws them from twice as far, and a sonar ping brings them over to look. Dive in pairs and stay close together: they circle two divers but don't attack. A badly hurt shark flees.
-- **Bone crabs** pick over dead animals in the deep and the abyss. They nip divers who stand still next to them, so keep moving.
-- **Deep rays** are rare. Each one keeps to its own stretch of the deep and goes after light. A diver carrying a lit lamp, or one who swims close to where the ray lives, gets lashed by its tail. It also rams submarines and submersibles that show their lights or ping their sonar. Each ram springs a leak or dents the hull. A ray rams the same boat at most twice and then leaves it alone for a while. Switch off the lights and stop pinging, and it loses interest straight away.
-- **Abyssal hunters** live only in the abyss and are rarer still. They attack any diver they see and ram lit or noisy boats the way deep rays do.
+- A dived submarine docks to a [seabed base](Guide_to_Underwater_Bases.md#bases-on-the-bottom) at her main deck's depth, and a personal submersible docks in a submarine's submersible bay at her depth.
 
 ### Personal submersible
 
 The **personal submersible** is a small sealed submersible for two. Craft it from 40 steel in the vehicle parts section once your faction has **Naval Aviation**. You also need a **submersible charger** (10 steel) to charge it. Cable the charger to a power grid like any other machine.
 
-- **Getting in:** click it, or drag yourself onto it, while you stand next to it. The first person aboard is the pilot and steers with the movement keys. Its verbs are in the **Submersible** tab. The hatch only opens on the surface or in a docking bay. Nobody can get in or out on the seabed.
-- **On the surface** it runs over water like a small boat. **Dive** takes it straight down to the seabed where the sea is deep and open enough for a free dive. **Surface** brings it back up, as long as nothing is floating above it.
+- **Getting in:** click it, or drag yourself onto it, while you stand next to it. The first person aboard is the pilot and steers with the movement keys. Its verbs are in the **Submersible** tab. The hatch only opens on the surface or in a docking bay. Nobody can get in or out under the water.
+- **On the surface** it runs over water like a small boat. **Dive** takes it a storey down where the sea is deep and open, **Deeper** and **Rise** move it a storey at a time, and **Surface** brings it back up where the water over it is open.
 - **Depth:** the hull is built for open water. It won't go into the deep. If the hull falls below half strength, it is only safe on the shelf. Repair it with a welder on the surface.
 - **Battery:** moving, the lamps and the air scrubbers all run on the battery. Check it with **Gauges**. If the battery goes flat, the lamps go out and the submersible stops where it is. A powered submersible charger within two tiles recharges it, either at a pier on the surface or in a docking bay.
 - **Air:** the cabin holds its own air. While there is charge, an oxygen flask and the scrubbers keep that air fresh. The cabin airs out every time the submersible is on the surface or docked.
-- **Lamps and sonar:** **Toggle Lamps** lights the water around you, and **Sonar Ping** reports the depth and the rock around you. Both scare off shoals, but both also draw deep rays and abyssal hunters. A ram dents the hull but can't wreck the submersible on its own.
+- **Lamps and sonar:** **Toggle Lamps** lights the water around you, and **Sonar Ping** reports the depth and the rock around you.
 - **Displays:** choose **Displays** in the Submersible tab to open its DIVE window, which you can drag onto a second monitor. It shows whether you are on the surface, under water or docked, the depth against what the hull is rated for, the last sonar ping drawn as a compass rose, battery, hull and oxygen flask, the cabin air and who sits where. The pilot's keys dive, surface, dock and launch; anyone aboard can work the lamps and the sonar.
-- **Docking:** a [moon pool module](Guide_to_Underwater_Bases.md) on the seabed works as a docking bay for one submersible, and so does a [submersible bay](#diving-a-hull-you-built) in a dived submarine. Bring the submersible within a few tiles of the module and choose **Dock or Launch**. It rises into the pool, and the crew can climb out into the module. A charger inside the module recharges it. Choose **Dock or Launch** again to drop back out into the sea.
+- **Docking:** a [moon pool module](Guide_to_Underwater_Bases.md) of a base under the sea works as a docking bay for one submersible, and so does a [submersible bay](#diving-a-hull-you-built) in a dived submarine. Bring the submersible within a few tiles of the module and choose **Dock or Launch**. It rises into the pool, and the crew can climb out into the module. A charger inside the module recharges it. Choose **Dock or Launch** again to drop back out into the sea.
 
 ## Slipway ships
 
@@ -1087,7 +1069,7 @@ Any hull you built can be holed, whatever her size and whether she is wood or st
 
 ### Diving a hull you built
 
-A steel [hull you built yourself](#building-your-own-hull) can be fitted out as a submarine and dive under the open sea. This section describes diving on **Gaia**; on other lands she dives down the sea storeys instead (see [Submarines off other lands](#submarines-off-other-lands)). The fittings are in the crafting menu's **spaceflight** section after **Sealed Habitats** research:
+A steel [hull you built yourself](#building-your-own-hull) can be fitted out as a submarine and dive under the open sea, down the sea storeys (see [Submarines under the sea](#submarines-under-the-sea)). The fittings are in the crafting menu's **spaceflight** section after **Sealed Habitats** research:
 
 | Fitting | Cost | What it does |
 | --- | --- | --- |
@@ -1104,7 +1086,7 @@ To dive she needs:
 - no cargo hold, no holes, and her bilge nearly dry;
 - open sea under her, no deeper than her hull is built for. A steel hull is built for open water. To rate her for the deep, use [deep hull plating](#battery-floodlights-and-depth) on her diving station while she is on the surface: one sheet for every 40 tiles of her hull.
 
-Use the diving station and choose **Dive**. She goes down onto the dark water under the sea, with her compartments full of air. Under water:
+Use the diving station and choose **Dive**. She goes down under the water with her compartments full of air, and the station's keys become **Deeper**, **Rise** and **Surface**. Under water:
 
 - She makes way at **half ahead** at most and turns as usual. She will not go into water deeper than her hull is built for, and she must surface before she leaves the map.
 - Her **air bank** tops up the air in her compartments. It fills on the surface, and under water only from a cabled, powered diving station.
@@ -1114,7 +1096,7 @@ Use the diving station and choose **Dive**. She goes down onto the dark water un
 
 **Docking to a seabed base.** Build a watertight door into the edge of her hull. Dived, bring that door right up against a hatch in the hull of an [underwater base](Guide_to_Underwater_Bases.md) module, such as an airlock's outer hatch. The door and the hatch then make a sealed collar: open both and her crew walk between the base and the submarine without diving suits, and neither floods. Shut the door and the hatch before she leaves. If she moves off with them open, or the module floods, the sea comes in as usual.
 
-**Carrying a personal submersible.** Build a **submersible bay** on her deck. While she is dived, bring a personal submersible within a few tiles of the bay and choose **Dock or Launch**. It settles into the cradle inside her, its hatch opens and the crew climb out onto her deck. It stays in the bay while she moves. A submersible charger within two tiles of the bay recharges it. Choose **Dock or Launch** again to drop it out onto the seabed beside her. The bay holds one submersible.
+**Carrying a personal submersible.** Build a **submersible bay** on her deck. While she is dived, bring a personal submersible within a few tiles of the bay and choose **Dock or Launch**. It settles into the cradle inside her, its hatch opens and the crew climb out onto her deck. It stays in the bay while she moves. A submersible charger within two tiles of the bay recharges it. Choose **Dock or Launch** again to drop it out into the water beside her. The bay holds one submersible.
 
 ### Decks above and below a submarine
 

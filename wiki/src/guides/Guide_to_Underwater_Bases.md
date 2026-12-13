@@ -1,8 +1,8 @@
 # Underwater Bases
 
-From 1969 a party can build a sealed base on the seabed under Gaia's open ocean. A base is a set of habitat modules, the same kind used for [space stations](Guide_to_Space_Stations.md). On the seabed the sea is what you keep out: a hole floods a module instead of letting the air out.
+From 1969 a party can build a sealed base on the bottom of the sea. A base is a set of habitat modules, the same kind used for [space stations](Guide_to_Space_Stations.md). On the seabed the sea is what you keep out: a hole floods a module instead of letting the air out.
 
-On **Gaia** a base stands on the open seabed level under its deep ocean. On every other land it stands on the bottom of the sea, storeys down under the water: see [Bases off other lands](#bases-off-other-lands). See [Diving on the seabed](Guide_to_Boats.md#diving-on-the-seabed) for diving suits and the depth zones.
+A base stands on the bottom of the sea, storeys down under the water: see [Bases on the bottom](#bases-on-the-bottom). See [Diving on the seabed](Guide_to_Boats.md#diving-on-the-seabed) for diving suits and the depth zones.
 
 ## Research
 
@@ -54,20 +54,20 @@ The command module comes with its machines already cabled to a fuelled fuel cell
 
 ## Getting in and out
 
-Divers in a sealed diving suit with air can reach the base on foot across the seabed. You can also stand beside the marker buoy and use it to climb down its line to the seabed next to the base.
+Divers in a sealed diving suit with air can swim down to the base. You can also stand beside the marker buoy and use it to climb down its line into the water beside the base.
 
-- **Moon pool:** from inside, use the moon pool to drop through it to the seabed. From outside, use the moon pool module's hull to swim up into it.
+- **Moon pool:** from inside, use the moon pool to drop through it into the water beside it, at the base's depth. From outside, use the moon pool module's hull to swim up into it.
 - **Personal submersible:** a dry moon pool is also a docking bay for one [personal submersible](Guide_to_Boats.md#personal-submersible). Its crew dock up into the pool and climb out into the module, and a submersible charger in the module recharges it.
 - **Airlock:** shut both hatches and use the airlock's pump to **Pump down**, then open the outer hatch. The airlock floods and you can walk out. To come back in, shut the outer hatch and **Pressurise**: the air blows the water out.
 - **Submarine:** a dived submarine you built can dock with a watertight door against a module's hatch, so her crew walk straight in without diving suits. See [Diving a hull you built](Guide_to_Boats.md#diving-a-hull-you-built).
 
-## Bases off other lands
+## Bases on the bottom
 
-On lands other than Gaia the sea goes down storey by storey to its bottom ([Diving off other lands](Guide_to_Boats.md#diving-off-other-lands)), and a base is built down there:
+The sea goes down storey by storey to its bottom ([Diving down through the sea](Guide_to_Boats.md#diving-down-through-the-sea)), and a base is built down there:
 
 - **From the office:** the seabed works office founds the base on the shallowest bottom under the marker buoy, with the command module under the buoy. Its hull rating must cover that depth.
 - **From a kit:** a diver in a sealed suit in the water uses a module kit where they swim. The module unfolds at that depth if every tile of it is open water with nobody else in the way. A kit unfolded next to a module at the same depth docks to it, with a hatch in the shared wall.
-- Inside, the modules are dry floors: you breathe the base's air, feel its warmth and walk instead of swimming. A missing hull piece lets the sea in, as on Gaia.
+- Inside, the modules are dry floors: you breathe the base's air, feel its warmth and walk instead of swimming. A missing hull piece lets the sea in (see [Flooding](#flooding)).
 - The **marker buoy's line** lands a diver in the water beside the base. A **moon pool** module lets a sealed diver out into the water beside it at the base's depth, and a diver beside its hull comes back up through the pool.
 - A **submarine** dived with her main deck at the base's depth docks where a watertight door on her deck edge stands against a module's hatch. Open both, and her crew walk across. A **personal submersible** at a moon pool's depth docks in the pool.
 
@@ -102,12 +102,12 @@ The fuel cell runs out in time. To run a base on the land's generators, bring th
 | **Cable landing station** | 30 steel | Brings a subsea cable ashore and reports on the run. |
 | **Cable drum** | 25 steel | Built on a ship's deck. Lays subsea cable on the seabed as she sails. |
 
-- Ordinary cable laid on the open seabed **shorts out** in the sea and carries nothing. Use subsea cable there.
+- Ordinary cable laid on the seabed **shorts out** in the sea and carries nothing. Use subsea cable there.
 - Build a **cable landing station** on the shore. Use a coil of cable on it to run your land cable in, and a coil of subsea cable to run the subsea cable in. Every cable on its tile joins the others.
 - Lay the subsea cable out across the water to open sea. Where a subsea cable on the open sea lies straight above a subsea cable on the seabed, the two join. A diver then lays the rest of the run along the seabed to the base.
 - To get the cable inside, stand beside a hull panel, inside the module or outside it, and use a **hull cable gland** on the panel. Lay cable up to the gland from both sides. A wrench takes the gland out again.
 - Sealed data cable can be laid through a gland too, so the base can join the land's data network.
-- **On lands other than Gaia** cable lies on the bottom of the sea: a diver lays subsea cable only on the bottom, never in open water above it, and runs on neighbouring tiles join even where the bottom drops a storey. A subsea cable on the surface of deep water joins the one on the bottom straight below it. The cable drum pays out onto the bottom, and anchors and trawls snag only cable lying there. Data cable, terminals and computers in a base work on the base's own floor.
+- Cable lies on the bottom of the sea: a diver lays subsea cable only on the bottom, never in open water above it, and runs on neighbouring tiles join even where the bottom drops a storey. A subsea cable on the surface of deep water joins the one on the bottom straight below it. The cable drum pays out onto the bottom, and anchors and trawls snag only cable lying there. Data cable, terminals and computers in a base work on the base's own floor.
 
 ### Laying cable from a ship
 

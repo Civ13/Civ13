@@ -1,6 +1,6 @@
 # Mines
 
-A **mine** is a small world of its own under a mine head you dig. When you open it, the rock forms fresh with new veins. You work it, and once everyone has left it falls in. The next time it is opened it forms again with new rock. A mine never runs out for good, and it keeps the crowding out of your land's own caves.
+A **mine** is a small world of its own under a mine head you dig. When you open it, the rock forms fresh with new veins. You work it, and once everyone has left it falls in. The next time it is opened it forms again with new rock. A mine never runs out for good, and it keeps the crowding out of the rock under your land.
 
 Lands across the sea have no mines.
 
@@ -9,10 +9,10 @@ Lands across the sea have no mines.
 | Mine | Where you dig its head | Floors | Floor size |
 | --- | --- | --- | --- |
 | **Pit mine** | Open ground on the surface | 2 | 64 x 64 |
-| **Deep shaft** | A gallery in the rock 25 or more storeys under the ground, or the land's deepest underground level | 4 | 96 x 96 |
+| **Deep shaft** | A gallery in the rock 25 or more storeys under the ground | 4 | 96 x 96 |
 | **Drift** | Inside another mine, beside the bedrock wall around one of its floors | 1 | 128 x 128 |
 
-Ore is richer the deeper a floor lies below the surface, so a deep shaft, dug from a gallery 25 or more storeys down or on a land's fourth underground level, reaches deeper and richer rock than any cave. A mine has the same ores as the land it was dug from, at the same era, so depth makes an ore richer but never finds it earlier. A drift lies at the depth of the floor it was dug from.
+Ore is richer the deeper a floor lies below the surface, so a deep shaft, dug from a gallery 25 or more storeys down, reaches deeper and richer rock than the galleries under the land. A mine has the same ores as the land it was dug from, at the same era, so depth makes an ore richer but never finds it earlier. A drift lies at the depth of the floor it was dug from.
 
 ## Digging a mine head
 
@@ -34,7 +34,7 @@ The mine takes a few minutes to form. Until it is ready, the head tells you that
 
 Once the mine is open, using the head takes you down like any trip between lands (see [Travel](Guide_to_Travel.md#what-you-can-take)). You take what you wear and carry, and you arrive in the landing chamber at the way up. Carts and anything you pull cannot go down the shaft yet.
 
-Inside, dig as you would underground: pick **Tunnel**, then **Down**, to open the next floor, down to the mine's last one. See [Resource Extraction](Guide_to_Resource_Extraction.md) for digging and the rock you find.
+Inside, pick **Tunnel** with a shovel, then **Down**, to open the next floor, down to the mine's last one, or **Up** to dig back toward the floor above. See [Resource Extraction](Guide_to_Resource_Extraction.md) for digging and the rock you find.
 
 The **way up** in the landing chamber is the only way out. It takes you back to the mine head, or to the nearest clear floor beside it if something was built over it. From a deep shaft dug in the rock you come out on its gallery, on the same storey. It works even when you are hurt, and nothing can destroy it. If you die in a mine, your home goes back to the land the mine was dug from.
 
