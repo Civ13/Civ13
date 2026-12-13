@@ -1231,6 +1231,25 @@ A lift carries you, and whatever stands on the platform with you, up and down a 
 
 Examine a lift to see how many stops its shaft has and what drives it, and a steam engine to see how much fuel it has left.
 
+#### Chutes and dumbwaiters
+
+A chute or a dumbwaiter runs straight down through the floors of one tile, so you build its parts on different storeys of the same spot.
+
+| | Part | Made from | You need to know |
+| --- | --- | --- | --- |
+| <img src="../images/Trash_chute.png"> | **Trash chute** | 3 wood | Sanitation |
+| <img src="../images/Iron_trash_chute.png"> | **Iron trash chute** | 3 iron | Iron Smithing |
+| <img src="../images/Laundry_chute.png"> | **Laundry chute** | 3 wood | Sanitation |
+| <img src="../images/Chute_bin.png"> | **Chute bin** | 5 wood | Sanitation |
+| <img src="../images/Iron_chute_bin.png"> | **Iron chute bin** | 5 iron | Iron Smithing |
+| <img src="../images/Laundry_hamper.png"> | **Laundry hamper** | 3 rope or 4 bamboo | Sanitation |
+| <img src="../images/Dumbwaiter.png"> | **Dumbwaiter** | 4 wood, 2 rope and a bearing | Imperial Architecture |
+
+- **Chutes:** build the chute hatch on an upper storey and click it with something in your hand to drop it down. A trash chute drops into the nearest chute bin below it on the same tile. A laundry chute drops into the nearest laundry hamper below it, and only takes clothes, towels and bedsheets. Neither takes anything bigger than a normal-sized item, or anything with a creature in it.
+- **No bin, or a full one:** if the bin below is open or full, things land on the floor beside it. With no bin at all, they fall to the lowest floor under the hatch: the ground floor, or a cellar. Examine a hatch to see where it leads.
+- **Dumbwaiters:** build a dumbwaiter hatch on each storey of the same tile. They share one small car on a rope, and only the hatch where the car is opens. Put things in, shut it, then Alt-click it (or use **Send Dumbwaiter**) to send the car to another hatch. Click a hatch where the car isn't to haul it there. Hauling takes longer the more storeys the car travels.
+- The car carries things, never people, and won't move while its hatch is open. Taking down the hatch that has the car spills what's in it, and the car moves to another hatch.
+
 #### Building out over water
 
 A wooden pier or trestle bridge can cross shallow water once you have a **pile driver** (14 wood, Imperial Architecture) and **timber pier spans** (8 wood each). Deep water needs steel or concrete spans. See [Bridges over water](Guide_to_Trains.md#bridges-over-water) for how to lay them.
@@ -1345,7 +1364,18 @@ A built wall can carry one power cable and one pipe inside it.
 
 Examine the wall to see what runs through it. When the wall breaks, the cable snaps and the pipe bursts.
 
-**Through floors.** A **floor sleeve** (1 clay, Irrigation) lets pipes cross between storeys. Set one sleeve on a tile and another at the same spot on the level above or below, and the pipes on the two tiles join. Factory pipes join both ways, since a pump drives them. Aqueduct water and drains only run downhill: a water pipe or drain over a sleeve feeds the one under the sleeve below, never the other way. To bring water up a storey, pump it through factory pipes or fill a cistern upstairs. A **floor drain** lets spilt water and slops run down to the drains; see [Sewers](Guide_to_Floods.md#sewers). Power already crosses between storeys through cable risers; see the [Guide to Power](Guide_to_Power.md).
+Upstairs walls take a chase the same way. Stand on that storey beside the wall to cut it, run the cable or push in the pipe. What runs through an upstairs wall belongs to that storey, and a wall on the floor below keeps to its own chase.
+
+**Each storey has its own pipes.** Water pipes, factory pipes, taps, showers, tanks and fountains built upstairs join only the pipes and fittings on their own storey, never the ones on the floor above or below, even on the same tile. Cables work the same way.
+
+**Through floors.** A **floor sleeve** (1 clay, Irrigation) joins the pipes of two storeys. Set one sleeve on a tile and another at the same spot on the storey above or below, and the pipes of the same kind on that tile join. Each pair joins one storey to the next, so a pipe up three floors needs a pair at every floor.
+- **Factory pipes** join both ways, since a pump drives them. Pump water up to a tap or a piped shower on any floor.
+- **Water pipes** from an aqueduct carry water down through a sleeve pair, and up only as high as the water stands. Water from an intake on a hill can reach the upper floors of a house below it; water from a river intake at the same height as the house stays on the ground.
+- **Drains** only carry waste down. A floor drain upstairs needs a sleeve at both ends and a drain under the lower sleeve; see [Sewers](Guide_to_Floods.md#sewers).
+
+**Header cistern.** A stone **cistern** set up on an upper floor feeds the water pipes beside it on that floor, and through sleeve pairs the floors below, as long as it holds water. Each fountain, bath or cistern it fills draws on it. Fill it with buckets, with rain (on a roof or from the roofs around it), or by pumping water up a factory pipe beside it. A cistern on the ground does not feed pipes.
+
+Power crosses between storeys through cable risers; see the [Guide to Power](Guide_to_Power.md).
 
 ## Keeping a building warm
 
