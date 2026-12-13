@@ -626,7 +626,7 @@
 	var/burn_time = amount * 1
 	var/old_amount = amount
 	if (onfire)
-		var/obj/effect/fire/NF = new/obj/effect/fire(src.loc)
+		var/obj/effect/fire/NF = new/obj/effect/fire(src.loc, storey_of(src))
 		spawn(burn_time)
 			for(var/i = 0, i < old_amount, i++)
 				new/obj/item/wood_ash(src.loc)
@@ -710,7 +710,7 @@
 	var/burn_time = amount * 1
 	var/old_amount = amount
 	if (onfire)
-		var/obj/effect/fire/NF = new/obj/effect/fire(src.loc)
+		var/obj/effect/fire/NF = new/obj/effect/fire(src.loc, storey_of(src))
 		spawn(burn_time)
 			for(var/i = 0, i < old_amount, i++)
 				new/obj/item/wood_ash(src.loc)

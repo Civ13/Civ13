@@ -197,5 +197,48 @@ class FirefightingSourceTests(unittest.TestCase):
         self.assertNotIn('spawn', ext)
 
 
+class FireOnStoreys(unittest.TestCase):
+    """A tile fire burns on one storey of its tile. Behaviour is in the native probe:
+    python3 tests/ecology_spawning/run_linux.py . tests/storey_fire_burn/storeys_probe.dm
+    """
+
+    def test_fire_takes_a_storey(self):
+        fire = FIRE.read_text(encoding='utf-8')
+        storeys = (ROOT / 'code/modules/1713/fire_storeys.dm').read_text(encoding='utf-8')
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        self.assertIn('#include "code\\modules\\1713\\fire_storeys.dm"', dme)
+        self.assertIn('/obj/effect/fire/New(newloc, storey = null)', fire)
+        self.assertIn('fire_take_storey(storey)', fire)
+        self.assertIn('/proc/fire_reaches(atom/A, obj/effect/fire/F = null)', fire)
+        # Fire that spreads by itself never guesses its storey from whoever lit the first one.
+        self.assertIn('/proc/fire_spread_to(T, storey = 0)', fire)
+        self.assertIn('return new/obj/effect/fire(target, storey)', fire)
+        # Fires of two storeys share a tile; only those of one storey merge.
+        self.assertEqual(fire.count('if (OTH != src && OTH.storey_fitting == level)'), 2)
+        self.assertNotIn('if (OTH != src)\n', fire)
+        # The ground under a storey fire is left alone.
+        work = fire[fire.index('/obj/effect/fire/proc/burningproc_work()'):]
+        self.assertLess(work.index('storey_fire_spread()'), work.index('//burn floors'))
+        self.assertLess(work.index('if (level)\n\t\t// The ground under a storey does not burn with it.'), work.index('//burn floors'))
+        # The storey code reads the fire's storey like any fitting's.
+        lofts = (ROOT / 'code/modules/multiz/loft_storeys.dm').read_text(encoding='utf-8')
+        self.assertIn('istype(A, /obj/effect/flooding) || istype(A, /obj/effect/fire))', lofts)
+        for needed in ('/proc/storey_fire_floor(turf/T, storey)', '/proc/storey_fire_can_catch(turf/T, storey)',
+                       '/obj/effect/fire/proc/storey_fire_spread()', 'storey_fire_mark_spent(T, storey)',
+                       '!floor.wooden || floor.earth_bound'):
+            self.assertIn(needed, storeys)
+
+    def test_flames_burn_their_own_storey(self):
+        blast = (ROOT / 'code/game/objects/explosion.dm').read_text(encoding='utf-8')
+        self.assertIn('/proc/ignite_turf(turf/target, duration, damage, storey = null)', blast)
+        self.assertIn('if (!fire_reaches(HM, F))', blast)
+        doors = (ROOT / 'code/game/objects/structures/fire_doors.dm').read_text(encoding='utf-8')
+        self.assertIn('/proc/fire_blocked_at(turf/T, storey = 0)', doors)
+        self.assertIn('storey_of(D) != F.storey_fitting', doors)
+        self.assertIn('storey_fire_at(T, storey_of(user))', SOURCE.read_text(encoding='utf-8'))
+        damp = (ROOT / 'code/modules/1713/mine_damp.dm').read_text(encoding='utf-8')
+        self.assertIn('isflamesource(A) || istype(A, /obj/effect/fire)', damp)
+
+
 if __name__ == '__main__':
     unittest.main()
