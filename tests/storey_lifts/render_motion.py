@@ -42,7 +42,7 @@ SETTLE = define(LIFTS, 'STOREY_LIFT_SETTLE')
 UP_SCALE = define(ESCAPE, 'DROP_LADDER_UP_SCALE')
 DROP_TIME = define(ESCAPE, 'DROP_LADDER_DROP_TIME')
 HAUL_TIME = define(ESCAPE, 'DROP_LADDER_HAUL_TIME')
-JOLT = 1.0  # px and ds of each half of the landing jolt (slide_drawn)
+JOLT = 0.0  # no landing jolt: the ladder stops dead (slide_drawn, Val 2026-12-13)
 
 
 def sine_in(u):
@@ -302,7 +302,7 @@ def drop_ladder(out):
     sheet_of(frames,
         [0, at(down), at(down + DROP_TIME * 2 / 3), at(down + DROP_TIME + JOLT), at(down + DROP_TIME + 2 * JOLT),
             at(haul + HAUL_TIME * 0.6), at(haul + HAUL_TIME) - 1, at(haul + HAUL_TIME)],
-        ['drawn up', 'let go: full ladder, squashed', 'two thirds of the drop', 'landed: 1 px jolt', 'let down',
+        ['drawn up', 'let go: full ladder, squashed', 'two thirds of the drop', 'landed: stops dead', 'let down',
             'hauling: three fifths of the time', 'last frame of the haul', 'drawn up: the picture changes'],
         out / 'drop_ladder_sheet.png')
     return total

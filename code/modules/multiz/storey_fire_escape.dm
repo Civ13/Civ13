@@ -220,8 +220,8 @@
 	return TRUE
 
 // The ladder is drawn sliding: let down, it runs out of the catch to the ground,
-// quickening as it drops, and jolts when it lands; drawn up, it rides up into the
-// catch. One animate on transform, squashing the full ladder towards the head of
+// quickening as it drops, and stops dead on the ground; drawn up, it rides up into the
+// catch. One animate on transform, no bounce, squashing the full ladder towards the head of
 // the tile, the height of the drawn-up picture.
 #define DROP_LADDER_UP_SCALE 0.34
 #define DROP_LADDER_DROP_TIME 3
@@ -251,8 +251,6 @@
 	icon_state = "drop_ladder"
 	transform = drop_ladder_up_matrix()
 	animate(src, transform = null, time = DROP_LADDER_DROP_TIME, easing = QUAD_EASING | EASE_IN)
-	animate(pixel_z = -1, time = 1)
-	animate(pixel_z = 0, time = 1)
 
 #undef DROP_LADDER_UP_SCALE
 #undef DROP_LADDER_DROP_TIME

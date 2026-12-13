@@ -71,11 +71,12 @@ class FireEscapeSeams(unittest.TestCase):
         self.assertNotIn('flammable = TRUE', CODE)
 
     def test_ladder_slide_is_drawn_cheaply(self):
-        # Drawn only near players, on transform and a 1 px jolt, ending on the new picture.
+        # Drawn only near players, on transform only (no bounce), ending on the new picture.
         slide = CODE.split('/proc/slide(up)', 1)[1]
         self.assertIn('storey_lift_glide_watched(T)', slide)
         self.assertNotIn('vis_contents', CODE)
         self.assertNotIn('loop =', CODE)
+        self.assertNotIn('pixel_z =', slide)
         self.assertIn('animate(icon_state = "drop_ladder_up", transform = null, time = 0)', slide)
         set_up = CODE.split('/proc/set_drawn_up(', 1)[1].split('\n/', 1)[0]
         self.assertIn('slide(up)', set_up)
