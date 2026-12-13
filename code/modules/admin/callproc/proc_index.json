@@ -20323,6 +20323,7 @@
 ":storey_ledge_destination": ["mob/living/human/H, direction, list/why", "Returns the floor H would reach by climbing the wall in direction onto the storey above, or null with `why[1]` naming the reason."],
 ":storey_level_drop_apply": ["list/levels, surface, list/report, list/also_gone = null", "Removes levels from the world: moves every level above them down, points what remembered them at surface and lowers world.maxz."],
 ":storey_level_drop_check_idle": ["", "Throws unless no level is being added and no practice level is open: the levels can't move under them."],
+":storey_level_drop_clear_levels": ["new_maxz", "Before world.maxz drops: qdels the lighting on the levels above new_maxz. Lowering maxz with it still there hard-deletes the overlays one by one, which did not finish in 15 minutes on Gaia's surface; this takes about two."],
 ":storey_level_drop_fields": ["list/plan, surface, list/report", "Points every saved field on movable things at the levels' new numbers: tiles, and level numbers in \"..._z\" fields."],
 ":storey_level_drop_leftovers": ["list/levels", "Returns what is left on the upper levels besides open air (or a floor that broke away): list(\"turfs\" = list(type = n), \"things\" = list(type = n))."],
 ":storey_level_drop_level_field": ["name", "Returns TRUE when field name holds a level number (\"home_z\", \"z_level\"...)."],
