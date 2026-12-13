@@ -51,3 +51,9 @@ other, another tunnel and the trunk's own machines staying apart, the
 router's filter applying to its tunnel, a router facing copper carrying
 nothing, unfastening it cutting the tunnel, and a save round trip of the
 tunnel label and facing).
+
+Microwave link checks: dishes not facing each other staying apart, two
+facing dishes with a clear line joining their networks, the masts clearing
+a built wall, natural rock blocking the beam, a passive reflector both dishes
+face bending the link round the rock, an unfastened reflector carrying
+nothing, the range limit, and a save round trip of a dish's facing and link.

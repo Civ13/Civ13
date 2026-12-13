@@ -60,6 +60,11 @@
 #define COMPUTER_COPPER_RUN 100
 // Longest tunnel label a backbone router holds (backbone.dm).
 #define COMPUTER_TUNNEL_MAX 12
+// Microwave link dishes (microwave.dm): longest link, a dish's mast height in
+// terrain levels above its tile, and how tall natural rock stands to a beam.
+#define COMPUTER_MICROWAVE_RANGE 60
+#define COMPUTER_MICROWAVE_MAST 2
+#define COMPUTER_MICROWAVE_ROCK 3
 // Drive files whose names start with this are a site's pages.
 #define COMPUTER_WEB_PREFIX "WWW-"
 #define COMPUTER_MARKET_ADS 40

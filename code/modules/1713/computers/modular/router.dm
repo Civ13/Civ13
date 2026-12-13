@@ -153,6 +153,9 @@
 		var/obj/structure/data_modem/D = B
 		if (D.other_side(N))
 			. += D.other_side(N)
+	else if (istype(B, /obj/structure/data_microwave))
+		var/obj/structure/data_microwave/W = B
+		. += W.far_networks(N)
 	else if (istype(B, /obj/structure/data_dish))
 		var/obj/structure/data_dish/S = B
 		. += S.far_networks(N)
