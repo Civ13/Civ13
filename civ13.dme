@@ -2828,6 +2828,7 @@
 #include "code\modules\1713\earth_building.dm"
 #include "code\modules\1713\era_paints.dm"
 #include "code\modules\1713\wall_layers.dm"
+#include "code\modules\1713\wallpaper.dm"
 #include "code\modules\1713\earthworking_heavy.dm"
 #include "code\modules\1713\earthworking_tools.dm"
 #include "code\modules\1713\earthworks.dm"
