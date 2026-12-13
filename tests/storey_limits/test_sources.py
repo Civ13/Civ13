@@ -97,6 +97,19 @@ class StoreyLimitSources(unittest.TestCase):
         self.assertIn('/obj/structure/loft/wall/built/building_support_tier()\n\treturn !QDELETED(src) && storey > 0 ? BUILDING_TIER_WOOD : 0\n', BUILDING)
         self.assertIn('/obj/structure/loft/wall/built/stone/building_support_tier()\n\treturn !QDELETED(src) && storey > 0 ? BUILDING_TIER_STONE : 0\n', BUILDING)
 
+    def test_jail_bars_hold_a_roof_and_no_storey(self):
+        self.assertEqual(tier('BARS'), 1)
+        self.assertLess(tier('BARS'), tier('LIGHT'))
+        bars = LEVELS.split('/obj/covers/jail/building_support_tier()\n', 1)[1].split('\n\n', 1)[0]
+        self.assertIn('\treturn BUILDING_TIER_BARS', bars)
+        self.assertNotIn('building_brace_tier_bonus', bars)
+        # Bars stay wall pieces, so the plain roof rule still counts them (roof_stuff.dm).
+        jail = read('code/game/objects/covers_types/cover_jail.dm')
+        for kind in ('woodjail', 'steeljail'):
+            body = jail.split('/obj/covers/jail/%s\n' % kind, 1)[1].split('\n\n', 1)[0]
+            self.assertIn('\twall = TRUE\n', body)
+            self.assertNotIn('building_support_tier', body)
+
     def test_the_builder_is_told_every_number(self):
         summary = LEVELS.split('/proc/building_tier_summary()\n', 1)[1].split('\n\n', 1)[0]
         for name in NAMES:
