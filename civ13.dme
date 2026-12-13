@@ -1851,6 +1851,7 @@
 #include "code\modules\craft\craft_register.dm"
 #include "code\modules\craft\deck_berth.dm"
 #include "code\modules\craft\design_checks.dm"
+#include "code\modules\craft\designer_sessions.dm"
 #include "code\modules\craft\glide.dm"
 #include "code\modules\craft\plane_pool.dm"
 #include "code\modules\craft\rigid_move.dm"
