@@ -572,6 +572,8 @@ obj/structure/religious/monument
 /obj/structure/religious/grave/proc/cover_grave()
 	// The grave can't carry a seat or pin with its occupant. Refuse before moving anything.
 	for (var/mob/living/L in loc)
+		if (!grave_takes(L))
+			continue
 		if (L.buckled || L.pinned.len)
 			return FALSE
 	open = FALSE
@@ -579,10 +581,16 @@ obj/structure/religious/monument
 	name = "grave"
 	desc = "A grave."
 	for (var/obj/structure/religious/remains/RMN in src.loc)
+		if (!grave_takes(RMN))
+			continue
 		RMN.forceMove(src)
 	for (var/obj/item/IT in src.loc)
+		if (!grave_takes(IT))
+			continue
 		IT.forceMove(src)
 	for (var/mob/living/ML in src.loc)
+		if (!grave_takes(ML))
+			continue
 		if (istype(ML, /mob/living/human))
 			ML.forceMove(src)
 			var/mob/living/human/H = ML
@@ -591,10 +599,19 @@ obj/structure/religious/monument
 			ML.stat = DEAD
 			ML.forceMove(src)
 	for (var/obj/structure/closet/coffin/CF in src.loc)
+		if (!grave_takes(CF))
+			continue
 		CF.forceMove(src)
 		for (var/mob/living/human/HM in CF)
 			HM.burial_start(src)
 	return TRUE
+
+// The grave is dug on one storey of its tile. Whoever stands in the cellar
+// under it or on the floor over it, and what lies there, is not in the grave
+// (loft_storeys.dm).
+/// Returns TRUE when A lies on the grave's own storey.
+/obj/structure/religious/grave/proc/grave_takes(atom/movable/A)
+	return !length(loft_pieces) || storey_of(A) == storey_of(src)
 
 // Opens the grave and lays what it held back on the ground.
 /// Opens the grave again and resets its mound.
@@ -629,7 +646,7 @@ obj/structure/religious/monument
 		var/obj/item/I
 		icon_state = "grave_filled"
 		for (I in loc)
-			if (I.density || I.anchored || I == src) continue
+			if (I.density || I.anchored || I == src || !grave_takes(I)) continue
 			I.forceMove(src)
 	update_icon()
 
