@@ -119,6 +119,25 @@ var/storey_lifts_probe_checks = 0
 	var/obj/structure/lift_call/far = new(locate(20, 20, 1))
 	storey_lifts_probe_assert(!far.find_platform(), "no_lift_beside_a_far_bell")
 
+	// The ride is drawn: drifting while wound, gliding in and settling back to where each stood.
+	P.storey_glide_depart(list(P, ann), 1, 10)
+	storey_lifts_probe_assert(isnull(P.storey_glide_bases) && !P.pixel_z && !ann.pixel_z, "unwatched_ride_not_drawn")
+	ann.pixel_z = 3
+	P.storey_glide_start(list(P, P.storey_car_floor(1), ann, ann), 1, 10)
+	storey_lifts_probe_assert(P.storey_glide_bases.len == 3 && P.pixel_z == 10 && ann.pixel_z == 13, "ride_drifts_the_way_it_goes")
+	var/obj/item/weapon/hammer/stepped_off = new(locate(13, 11, 1))
+	P.storey_glide_bases[stepped_off] = 0
+	stepped_off.pixel_z = 10
+	P.storey_glide_settle(-1, list(P, ann))
+	storey_lifts_probe_assert(isnull(P.storey_glide_bases) && !P.pixel_z && ann.pixel_z == 3 && !stepped_off.pixel_z, "ride_settles_where_each_stood")
+	P.storey_glide_start(list(P), -1, 10)
+	P.storey_glide_settle(0)
+	storey_lifts_probe_assert(!P.pixel_z && isnull(P.storey_glide_bases), "stopped_ride_eases_back")
+	P.storey_glide_settle(1, list(P))
+	storey_lifts_probe_assert(!P.pixel_z, "settle_without_a_ride_does_nothing")
+	ann.pixel_z = 0
+	qdel(stepped_off)
+
 	// Back to the ground.
 	storey_lifts_probe_assert(P.storey_lift_arrive(0, P.riders()), "rode_to_the_ground")
 	storey_lifts_probe_assert(!P.storey_car_floor(1) && !ann.loft_floor && storey_of(ann) == 0 && storey_of(hammer) == 0 && !P.storey_fitting, "back_on_the_ground")
