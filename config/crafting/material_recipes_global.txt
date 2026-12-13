@@ -3831,6 +3831,9 @@ RECIPE: /material/steel/,inverter,/obj/structure/civ_generator/power_converter/i
 RECIPE: /material/steel/,HVDC converter station,/obj/structure/civ_generator/power_converter/hvdc_station,40,600,1,1,none,105,0,0,8,null
 RECIPE: /material/copper/,subsea HVDC cable (10m),/obj/item/stack/cable_coil/subsea/high_voltage,6,80,0,1,electrical,105,0,0,8,null
 RECIPE: /material/steel/,grid control panel,/obj/structure/grid_panel,8,200,1,1,none,105,0,0,8,null
+RECIPE: /material/copper/,inductive charging pad,/obj/structure/inductive_pad,4,150,1,1,none,105,0,0,8,null
+RECIPE: /material/aluminium/,microwave power transmitter,/obj/structure/power_beam_transmitter,12,300,1,1,none,105,0,0,8,null
+RECIPE: /material/aluminium/,rectenna,/obj/structure/civ_generator/power_converter/rectenna,10,300,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,electric motor,/obj/structure/workshop_machine/mover/electric_motor,10,200,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,shipping container,/obj/structure/closet/crate/shipping_container,25,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,forklift,/obj/structure/vehicle/motorcycle/forklift,30,400,1,1,none,105,0,0,8,null
