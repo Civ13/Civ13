@@ -209,9 +209,35 @@
 /obj/structure/proc/pour_target()
 	return null
 
+// Storeys (multiz/loft_storeys.dm): something poured or dropped from a wall
+// walk or a floor on storey `from` falls past the storeys under it on its
+// tile until a floor catches it, the highest one under `from` (a lower walk,
+// a siege tower's top deck), or the ground. Only the people on that storey
+// are hit; the decks and rooms under a floor are sheltered by it.
+/// Returns the storey that something poured or dropped from storey from comes to rest on at T: the highest floor below from, or 0 for the ground.
+/proc/castle_pour_storey(turf/T, from)
+	if (!T || from <= 0)
+		return min(from, 0)
+	. = 0
+	for (var/obj/structure/loft/L in T)
+		if (!QDELETED(L) && L.storey < from && L.storey > .)
+			. = L.storey
+
+/// Returns the storey the opening pours and drops from onto T: its own storey on the same level, the ground of a real level below.
+/proc/castle_pour_from(atom/opening, turf/T)
+	if (!opening || !T || T.z != opening.z)
+		return 0
+	return storey_of(opening)
+
+/// Returns TRUE when L stands where a pour or drop that came to rest on storey landed reaches: on that storey, not aboard an aircraft overhead.
+/proc/castle_pour_reaches(mob/living/L, landed)
+	if (!L || (L.aloft_in && aloft_aboard(L)))
+		return FALSE
+	return storey_of(L) == landed
+
 // Pours RG through `opening` onto T. Returns TRUE if anything was poured.
-/// Pours the liquid in RG down through opening onto turf T. Returns TRUE when something was poured.
-/proc/castle_pour(atom/opening, obj/item/weapon/reagent_containers/RG, mob/user, turf/T)
+/// Pours the liquid in RG down through opening onto turf T, from storey from. Returns TRUE when something was poured.
+/proc/castle_pour(atom/opening, obj/item/weapon/reagent_containers/RG, mob/user, turf/T, from = 0)
 	var/liquid = pour_liquid_of(RG)
 	if (!liquid || !T)
 		return FALSE
@@ -228,10 +254,13 @@
 		for (var/turf/N in orange(1, T))
 			strengths[N] = 0.5
 	for (var/turf/hit in strengths)
+		var/landed = castle_pour_storey(hit, from)
 		pour_splash_effect(hit, liquid)
 		for (var/mob/living/L in hit)
-			pour_hit(L, liquid, hot, strengths[hit], wet_with_lime)
-		if (liquid == "oil" || liquid == "pitch")
+			if (castle_pour_reaches(L, landed))
+				pour_hit(L, liquid, hot, strengths[hit], wet_with_lime)
+		// A slick is left on the ground; a deck or walk it lands on drains it off.
+		if (!landed && (liquid == "oil" || liquid == "pitch"))
 			var/obj/effect/castle_slick/old = locate() in hit
 			if (old)
 				old.expires_at = world.time + 600
@@ -299,9 +328,10 @@
 			return rand(5, 10)
 	return rand(0, 5)
 
-// I has just landed on T from above: it hits whoever stands there.
-/// Spawns a falling item strike effect for item I on turf T.
-/proc/falling_item_strike(obj/item/I, turf/T)
+// I has just landed on T from above: it hits whoever stands there (on storey,
+// when given: the storey it came to rest on).
+/// Spawns a falling item strike effect for item I on turf T, hitting someone there on storey (anyone when null).
+/proc/falling_item_strike(obj/item/I, turf/T, storey = null)
 	if (!istype(I) || !T)
 		return
 	var/obj/effect/castle_falling_stone/F = new(T)
@@ -309,6 +339,8 @@
 	for (var/mob/living/L in T)
 		// Not whoever rides overhead in the sky storey (aircraft_surface_flight.dm).
 		if (L.lying || (L.aloft_in && aloft_aboard(L)))
+			continue
+		if (!isnull(storey) && storey_of(L) != storey)
 			continue
 		var/damage = falling_item_damage(I)
 		if (!damage)
@@ -322,13 +354,18 @@
 		break
 
 // Drops a held item through `opening` onto T.
-/// Drops item I from user down through opening onto turf T. Returns TRUE when dropped.
-/proc/castle_drop(atom/opening, obj/item/I, mob/user, turf/T)
+/// Drops item I from user down through opening onto turf T, from storey from. Returns TRUE when dropped.
+/proc/castle_drop(atom/opening, obj/item/I, mob/user, turf/T, from = 0)
 	if (!T || !user.unEquip(I))
 		return FALSE
 	user.visible_message(SPAN_DANGER("[user] drops \the [I] down \the [opening]!"), SPAN_DANGER("You drop \the [I] down \the [opening]."))
+	var/landed = castle_pour_storey(T, from)
 	I.forceMove(T)
-	falling_item_strike(I, T)
+	// Caught by a floor under the opening: it lies up there.
+	I.loft_item_lift()
+	if (landed > 0)
+		I.loft_item_put_up(landed)
+	falling_item_strike(I, T, landed)
 	return TRUE
 
 // Shared by every opening: a container is poured, anything else dropped.
@@ -339,14 +376,15 @@
 	var/turf/T = opening.pour_target()
 	if (!T)
 		return FALSE
+	var/from = castle_pour_from(opening, T)
 	if (istype(W, /obj/item/weapon/reagent_containers))
 		var/obj/item/weapon/reagent_containers/RG = W
 		if (RG.is_open_container() && RG.reagents && RG.reagents.total_volume)
-			castle_pour(opening, RG, user, T)
+			castle_pour(opening, RG, user, T, from)
 			return TRUE
 	if (is_tool(W, TOOL_HAMMER) || is_tool(W, TOOL_WRENCH))
 		return FALSE
-	castle_drop(opening, W, user, T)
+	castle_drop(opening, W, user, T, from)
 	return TRUE
 
 // ---- effects --------------------------------------------------------------------

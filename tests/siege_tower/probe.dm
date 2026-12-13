@@ -223,6 +223,75 @@ var/siege_tower_probe_checks = 0
 	siege_tower_probe_assert(P.cross(bob, TRUE) && bob.loc == locate(21, 3, 1), "leaps_down_beyond_the_wall")
 	siege_tower_probe_assert(siege_tower_probe_has_overlay(P, "siege_tower_drop"), "old_bridge_drawn_from_the_top")
 
+	siege_tower_probe_pours()
+
+/proc/siege_tower_probe_crew(obj/structure/siege_engine/tower/T, deck, char_name)
+	var/turf/behind = get_step(T, turn(T.dir, 180))
+	var/mob/living/human/siege_tower_probe/H = siege_tower_probe_actor(behind.x, behind.y, char_name)
+	H.loft_climb(T.back_ladder)
+	while (storey_of_own(H) < deck)
+		H.loft_moved_at -= 10
+		if (!H.updown_loft_press(UP))
+			break
+	return H
+
+// Castle defences poured and dropped from a storey (castle_pour.dm).
+/proc/siege_tower_probe_pours()
+	var/obj/structure/siege_engine/tower/Q = new(locate(5, 20, 1))
+	Q.set_dir(EAST)
+	Q.siege_rotated()
+	var/mob/living/human/siege_tower_probe/top = siege_tower_probe_crew(Q, 2, "Cy")
+	var/mob/living/human/siege_tower_probe/low = siege_tower_probe_crew(Q, 1, "Di")
+	siege_tower_probe_assert(storey_of(top) == 2 && storey_of(low) == 1 && top.loc == Q.loc && low.loc == Q.loc, "crew_on_both_decks")
+	siege_tower_probe_assert(castle_pour_storey(Q.loc, 3) == 2 && castle_pour_storey(Q.loc, 2) == 1 && castle_pour_storey(Q.loc, 0) == 0, "a_pour_comes_to_rest_on_the_highest_floor_under_it")
+	siege_tower_probe_assert(castle_pour_reaches(top, 2) && !castle_pour_reaches(low, 2), "only_that_storey_is_reached")
+	// A machicolation on a storey-3 wall walk facing the tower: the stone lands on the top deck.
+	var/obj/structure/castle_overhang/M = new(locate(6, 20, 1))
+	M.dir = WEST
+	M.storey_fitting_put(3)
+	var/turf/target = M.pour_target()
+	siege_tower_probe_assert(target == Q.loc && castle_pour_from(M, target) == 3, "machicolation_pours_from_its_storey")
+	var/mob/living/human/siege_tower_probe/defender = siege_tower_probe_actor(6, 21, "Ed")
+	var/obj/item/stack/material/stone/rock = new(defender.loc)
+	rock.amount = 1
+	defender.put_in_active_hand(rock)
+	top.lying = FALSE
+	low.lying = FALSE
+	var/top_brute = top.getBruteLoss()
+	var/low_brute = low.getBruteLoss()
+	siege_tower_probe_assert(castle_drop(M, rock, defender, target, 3), "stone_dropped")
+	siege_tower_probe_assert(top.getBruteLoss() > top_brute && low.getBruteLoss() == low_brute, "stone_hits_the_top_deck_not_the_deck_under_it")
+	siege_tower_probe_assert(rock.loft_item && storey_of(rock) == 2, "stone_lies_on_the_deck_that_caught_it")
+	// A boiling oil pot on the wall walk: burns the top deck only.
+	var/obj/structure/boiling_oil/pot = new(locate(6, 20, 1))
+	pot.direction = WEST
+	pot.storey_fitting_put(3)
+	var/top_burn = top.getBurnLoss()
+	var/low_burn = low.getBurnLoss()
+	pot.pour_out()
+	siege_tower_probe_assert(top.getBurnLoss() > top_burn && low.getBurnLoss() == low_burn, "oil_pot_burns_the_top_deck_only")
+	// On the ground, a pot burns only the ground in front, not a loft over it.
+	var/obj/structure/loft/over = new(locate(9, 26, 1))
+	var/mob/living/human/siege_tower_probe/aloft = siege_tower_probe_actor(9, 26, "Fy")
+	aloft.loft_wake_on(1)
+	var/mob/living/human/siege_tower_probe/under = siege_tower_probe_actor(9, 26, "Gu")
+	var/obj/structure/boiling_oil/ground_pot = new(locate(9, 25, 1))
+	ground_pot.direction = NORTH
+	siege_tower_probe_assert(storey_of(aloft) == 1 && storey_of(under) == 0 && over, "one_up_one_under")
+	var/aloft_burn = aloft.getBurnLoss()
+	var/under_burn = under.getBurnLoss()
+	ground_pot.pour_out()
+	siege_tower_probe_assert(under.getBurnLoss() > under_burn && aloft.getBurnLoss() == aloft_burn, "ground_pot_spares_the_loft_over_it")
+	// A murder hole in a storey floor drops straight down to the storey under it.
+	new /obj/structure/loft(locate(14, 25, 1))
+	var/obj/structure/murder_hole/MH = new(locate(14, 25, 1))
+	MH.dir = SOUTH
+	MH.storey_fitting_put(2)
+	siege_tower_probe_assert(MH.drop_turf() == locate(14, 25, 1) && castle_pour_storey(MH.drop_turf(), castle_pour_from(MH, MH.drop_turf())) == 1, "storey_murder_hole_drops_to_the_storey_under_it")
+	var/obj/structure/murder_hole/ground_hole = new(locate(16, 25, 1))
+	ground_hole.dir = SOUTH
+	siege_tower_probe_assert(ground_hole.drop_turf() == locate(16, 24, 1), "single_level_murder_hole_still_drops_in_front")
+
 /world/New()
 	OpenPort("none")
 	var/error = null
