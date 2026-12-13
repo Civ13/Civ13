@@ -99,6 +99,9 @@
 	if (wall_plaster)
 		to_chat(user, SPAN_WARNING("\The [src] is already [wall_plaster_name(wall_plaster)]."))
 		return
+	if (wall_surface)
+		to_chat(user, SPAN_WARNING("Strip \the [src] with a crowbar before you plaster it."))
+		return
 	var/node = wall_plaster_node(kind)
 	if (node && !research_node_known(user, node))
 		to_chat(user, SPAN_WARNING("You don't know how to plaster a wall with that."))
@@ -136,6 +139,15 @@
 	if (wall_plaster_kind(W))
 		wall_lay_plaster(W, user)
 		return TRUE
+	// Paper and tiles over the plaster (wallpaper.dm).
+	if (istype(W, /obj/item/wallpaper_roll))
+		wall_hang_paper(W, user)
+		return TRUE
+	if (istype(W, /obj/item/stack/material/terracotta))
+		wall_set_tiles(W, user)
+		return TRUE
+	if (is_tool(W, TOOL_CROWBAR) && wall_surface)
+		return wall_strip_surface(user)
 	if (is_tool(W, TOOL_CROWBAR) && wall_plaster)
 		return wall_strip_plaster(user)
 	return FALSE

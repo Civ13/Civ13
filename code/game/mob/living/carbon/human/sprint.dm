@@ -40,11 +40,16 @@
 		return FALSE
 	return TRUE
 
-/// Refreshes the movement intent button on this mob's HUD.
+/// Refreshes the speed and stance buttons on this mob's HUD.
 /mob/living/human/proc/update_move_intent_hud()
-	if (HUDneed && HUDneed.Find("m_intent"))
+	if (!HUDneed)
+		return
+	if (HUDneed.Find("m_intent"))
 		var/obj/screen/mov_intent/I = HUDneed["m_intent"]
 		I.update_icon()
+	if (HUDneed.Find("stance"))
+		var/obj/screen/stance/S = HUDneed["stance"]
+		S.update_icon()
 
 // Break into a sprint, standing up from a crawl first. Returns TRUE on success.
 /// Starts sprinting. Returns TRUE when it began.
@@ -95,7 +100,7 @@
 	if (H.is_sprinting())
 		H.stop_sprint()
 	else
-		H.start_sprint()
+		H.set_speed("sprint")
 
 // ---- collisions ------------------------------------------------------------
 

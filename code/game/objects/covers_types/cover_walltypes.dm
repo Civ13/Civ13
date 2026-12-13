@@ -15,6 +15,11 @@
 		var/image/F = finish_overlay(finish_color, finish_faded())
 		if (F)
 			overlays += F
+	else if (wall_surface)
+		// Wallpaper or tiles, masked to the wall's shape (wallpaper.dm).
+		var/list/surface = wall_surface_overlays()
+		if (surface)
+			overlays += surface
 	else if (wall_plaster)
 		// Bare plaster shows its own tone through the finish wash (wall_layers.dm).
 		var/image/P = finish_overlay(wall_plaster_color(wall_plaster), FALSE)
