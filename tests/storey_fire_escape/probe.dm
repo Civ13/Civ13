@@ -52,6 +52,10 @@ var/storey_fire_escape_probe_checks = 0
 /proc/storey_fire_escape_probe_refusal(x, y, path, mob/user)
 	return storey_land_build_refusal(locate(x, y, 1), path, user)
 
+/proc/storey_fire_escape_probe_unsquashed(atom/A)
+	var/matrix/M = A.transform
+	return !M || (M.a == 1 && M.b == 0 && M.c == 0 && M.d == 0 && M.e == 1 && M.f == 0)
+
 /proc/storey_fire_escape_probe_run()
 	config = new
 	config.webhook_can_fire = FALSE
@@ -155,6 +159,14 @@ var/storey_fire_escape_probe_checks = 0
 	storey_fire_escape_probe_assert(bob.loft_descend(D) && !bob.loft_floor && bob.loc == D.loc, "bob_climbs_down")
 	D.AltClick(bob)
 	storey_fire_escape_probe_assert(D.drawn_up, "pushed_up_from_the_ground")
+
+	// The slide is drawn for whoever watches and ends on the new picture, unsquashed.
+	D.set_drawn_up(FALSE, null)
+	storey_fire_escape_probe_assert(D.icon_state == "drop_ladder" && storey_fire_escape_probe_unsquashed(D), "unwatched_ladder_just_changes")
+	D.slide_drawn(TRUE)
+	storey_fire_escape_probe_assert(D.icon_state == "drop_ladder_up" && storey_fire_escape_probe_unsquashed(D) && !D.pixel_z, "drawn_haul_ends_drawn_up")
+	D.slide_drawn(FALSE)
+	storey_fire_escape_probe_assert(D.icon_state == "drop_ladder" && storey_fire_escape_probe_unsquashed(D) && !D.pixel_z, "drawn_drop_ends_let_down")
 
 	// Built from the ground, it is left down.
 	qdel(D)
