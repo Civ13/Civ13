@@ -122,3 +122,6 @@
 
 /obj/structure/power_point/pole/concrete/span_reach()
 	return 12
+
+/obj/structure/power_point/pole/concrete/max_pole_height()
+	return 3
