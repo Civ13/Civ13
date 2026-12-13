@@ -39,6 +39,9 @@
 		return TRUE
 	if (istype(O, /obj/structure/sewer_piece) && !istype(O, /obj/structure/sewer_piece/drain) && !istype(O, /obj/structure/sewer_piece/cesspit))
 		return TRUE
+	// Covered drains run through a wall too, so a sink's drain need not cross the floor.
+	if (istype(O, /obj/structure/sewer_piece/drain/stone) || istype(O, /obj/structure/sewer_piece/drain/brick))
+		return TRUE
 	return FALSE
 
 /// Returns the cable running through this cover's tile, on its storey, or null.
